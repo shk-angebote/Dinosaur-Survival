@@ -1,14 +1,29 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useMultiplayer } from '../hooks/useMultiplayer';
 import { ALLIANCE_RANKS } from '../shared/allianceConfig';
 
 interface WorldChatDrawerProps {
   bonfireLevel: number;
+  visible?: boolean;
 }
 
 type ChatChannel = 'world' | 'alliance';
 
-export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({ bonfireLevel }) => {
+interface ChatPreviewLine {
+  id: string;
+  tag?: string;
+  sender: string;
+  text: string;
+  channel: ChatChannel;
+  createdAt: number;
+  isSystem?: boolean;
+}
+
+export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
+  bonfireLevel,
+  visible = true,
+}) => {
   const {
     session,
     chat,
@@ -23,12 +38,29 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({ bonfireLevel }
   const [draft, setDraft] = useState('');
   const [errorText, setErrorText] = useState<string | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
 
   const lastSeenWorldRef = useRef<string | null>(null);
   const lastSeenAliRef = useRef<string | null>(null);
   const initWorldRef = useRef(false);
   const initAliRef = useRef(false);
   const listRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let rafId = 0;
+    const findHost = () => {
+      const host = document.querySelector<HTMLElement>('.phone-shell');
+      if (host) {
+        setPortalHost(host);
+      } else {
+        rafId = window.requestAnimationFrame(findHost);
+      }
+    };
+    findHost();
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [visible]);
 
   useEffect(() => {
     if (!myAlliance && channel === 'alliance') {
@@ -85,6 +117,49 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({ bonfireLevel }
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
+  const myAllianceMemberUids = useMemo(() => {
+    const set = new Set<string>();
+    if (myAlliance?.members) {
+      for (const m of myAlliance.members) {
+        if (m.uid) set.add(m.uid);
+      }
+    }
+    return set;
+  }, [myAlliance]);
+
+  const previewLines = useMemo<ChatPreviewLine[]>(() => {
+    const items: ChatPreviewLine[] = [];
+
+    for (const m of chat) {
+      const tag = myAlliance && myAllianceMemberUids.has(m.uid) ? myAlliance.tag : undefined;
+      items.push({
+        id: `w:${m.messageId}`,
+        tag,
+        sender: m.tribeName || 'Stamm',
+        text: m.text,
+        channel: 'world',
+        createdAt: m.createdAt || 0,
+      });
+    }
+
+    if (myAlliance) {
+      for (const m of allianceChat) {
+        items.push({
+          id: `a:${m.messageId}`,
+          tag: m.isSystem ? undefined : myAlliance.tag,
+          sender: m.tribeName || myAlliance.name,
+          text: m.text,
+          channel: 'alliance',
+          createdAt: m.createdAt || 0,
+          isSystem: m.isSystem,
+        });
+      }
+    }
+
+    items.sort((a, b) => a.createdAt - b.createdAt);
+    return items.slice(-2);
+  }, [chat, allianceChat, myAlliance, myAllianceMemberUids]);
+
   const handleToggle = () => {
     setOpen((prev) => {
       const next = !prev;
@@ -116,33 +191,75 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({ bonfireLevel }
     }
   };
 
+  if (!visible) return null;
+
   const onlineCount = Math.max(1, onlinePlayers || 1);
   const showingAlliance = channel === 'alliance' && Boolean(myAlliance);
 
-  return (
+  const content = (
     <>
+      {open && (
+        <div
+          className="mp-chat-backdrop"
+          aria-hidden="true"
+          onClick={() => setOpen(false)}
+        />
+      )}
+
       <button
         type="button"
-        className="mp-chat-fab"
+        className={`mp-chat-bar${open ? ' is-open' : ''}`}
         aria-label="Chat öffnen"
+        aria-expanded={open}
         onClick={handleToggle}
       >
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="#fbbf24"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-        </svg>
-        <span>{myAlliance ? 'Chat' : 'Welt-Chat'}</span>
-        {!open && unreadCount > 0 && (
-          <span className="mp-chat-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
-        )}
+        <span className="mp-chat-bar-icon" aria-hidden="true">
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="12" cy="12" r="9.5" />
+            <ellipse cx="12" cy="12" rx="4.4" ry="9.5" />
+            <line x1="2.8" y1="9" x2="21.2" y2="9" />
+            <line x1="2.8" y1="15" x2="21.2" y2="15" />
+          </svg>
+          {!open && unreadCount > 0 && (
+            <span className="mp-chat-bar-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
+          )}
+        </span>
+
+        <span className="mp-chat-preview-lines">
+          {previewLines.length === 0 ? (
+            <>
+              <span className="mp-chat-preview-line is-placeholder">
+                <span className="mp-chat-preview-name">Welt-Chat:</span>{' '}
+                <span className="mp-chat-preview-text">Tippen, um mit anderen Stämmen zu schreiben...</span>
+              </span>
+              <span className="mp-chat-preview-line is-placeholder">
+                <span className="mp-chat-preview-text">
+                  {onlineCount} {onlineCount === 1 ? 'Stamm' : 'Stämme'} gerade aktiv
+                </span>
+              </span>
+            </>
+          ) : (
+            previewLines.map((line) => (
+              <span
+                key={line.id}
+                className={`mp-chat-preview-line${line.channel === 'alliance' ? ' is-alliance' : ''}`}
+              >
+                {line.tag && <span className="mp-chat-preview-tag">[{line.tag}]</span>}
+                <span className="mp-chat-preview-name">{line.sender}:</span>{' '}
+                <span className="mp-chat-preview-text">{line.text}</span>
+              </span>
+            ))
+          )}
+        </span>
       </button>
 
       <aside
@@ -213,9 +330,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({ bonfireLevel }
         <div className="mp-chat-list" ref={listRef}>
           {showingAlliance ? (
             allianceChat.length === 0 ? (
-              <div style={{ fontSize: 12, color: '#a8a29e', textAlign: 'center', marginTop: 24 }}>
-                Noch keine Nachrichten im Allianz-Chat.
-              </div>
+              <div className="mp-chat-empty">Noch keine Nachrichten im Allianz-Chat.</div>
             ) : (
               allianceChat.map((m) => {
                 const isMine = session.uid === m.uid;
@@ -233,6 +348,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({ bonfireLevel }
                   >
                     <div className="mp-chat-msg-meta">
                       <span className="mp-chat-sender">
+                        {!m.isSystem && myAlliance ? `[${myAlliance.tag}]` : ''}
                         {m.tribeName || 'Stamm'}
                         {!m.isSystem && (
                           <span className="mp-chat-lvl" style={{ color: rMeta.color }}>
@@ -249,12 +365,11 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({ bonfireLevel }
               })
             )
           ) : chat.length === 0 ? (
-            <div style={{ fontSize: 12, color: '#a8a29e', textAlign: 'center', marginTop: 24 }}>
-              Noch keine Nachrichten im Welt-Chat.
-            </div>
+            <div className="mp-chat-empty">Noch keine Nachrichten im Welt-Chat.</div>
           ) : (
             chat.map((m) => {
               const isMine = session.uid === m.uid;
+              const tag = myAlliance && myAllianceMemberUids.has(m.uid) ? myAlliance.tag : undefined;
               const dt = new Date(m.createdAt || Date.now());
               const timeStr = `${String(dt.getHours()).padStart(2, '0')}:${String(
                 dt.getMinutes()
@@ -263,6 +378,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({ bonfireLevel }
                 <div key={m.messageId} className={`mp-chat-msg${isMine ? ' is-mine' : ''}`}>
                   <div className="mp-chat-msg-meta">
                     <span className="mp-chat-sender">
+                      {tag ? `[${tag}]` : ''}
                       {m.tribeName || 'Stamm'}{' '}
                       <span className="mp-chat-lvl">· Feuer St.{m.bonfireLevel || 1}</span>
                     </span>
@@ -275,9 +391,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({ bonfireLevel }
           )}
         </div>
 
-        {errorText && (
-          <div style={{ padding: '4px 10px', fontSize: 11, color: '#fca5a5' }}>{errorText}</div>
-        )}
+        {errorText && <div className="mp-chat-error">{errorText}</div>}
 
         <form className="mp-chat-form" onSubmit={handleSubmit} autoComplete="off">
           <input
@@ -299,4 +413,6 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({ bonfireLevel }
       </aside>
     </>
   );
+
+  return portalHost ? createPortal(content, portalHost) : null;
 };

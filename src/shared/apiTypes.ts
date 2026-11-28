@@ -154,6 +154,35 @@ export interface WorldVolcanoBattleLogDTO {
   timestamp: number;
 }
 
+export interface VolcanoBuffBreakdownItemDTO {
+  sourceId: string;
+  sourceLabel: string;
+  sourceKind: 'hero' | 'troops' | 'tier';
+  resourceProdPct: number;
+  troopSpeedPct: number;
+  note: string;
+}
+
+export interface VolcanoAllianceBuffsDTO {
+  active: boolean;
+  holderAllianceId: string | null;
+  holderAllianceTag: string | null;
+  holderAllianceName: string | null;
+  holderTribeName: string | null;
+  tier: number;
+  tierLabel: string;
+  stationedTroopsTotal: number;
+  nextTierTroops: number | null;
+  resourceProdPct: number;
+  troopSpeedPct: number;
+  heroResourceProdPct: number;
+  heroTroopSpeedPct: number;
+  troopResourceProdPct: number;
+  troopSpeedFromUnitsPct: number;
+  expiresAt: number;
+  breakdown: VolcanoBuffBreakdownItemDTO[];
+}
+
 export interface WorldVolcanoStateDTO {
   cycleNumber: number;
   cycleIntervalMs: number;
@@ -164,11 +193,15 @@ export interface WorldVolcanoStateDTO {
   nextBattleStartAt: number;
   holderUid: string | null;
   holderTribeName: string | null;
+  holderAllianceId?: string | null;
+  holderAllianceTag?: string | null;
+  holderAllianceName?: string | null;
   holderSince: number | null;
   garrisonPower: number;
   garrisonHeroIds?: string[];
   garrisonHeroNames: string[];
   garrisonTroops: Record<TroopKey, number>;
+  activeBuffs?: VolcanoAllianceBuffsDTO;
   reignCount: number;
   recentBattles: WorldVolcanoBattleLogDTO[];
   updatedAt: number;
@@ -300,6 +333,41 @@ export interface AllianceChatMessageDTO {
   createdAt: number;
 }
 
+export interface AllianceHQDTO {
+  tileX: number;
+  tileY: number;
+  fieldSize: number; // 15x15 Kerngebiet
+  builtAt: number;
+  builtByUid: string;
+  builtByTribeName: string;
+}
+
+export interface AllianceTotemDTO {
+  totemId: string;
+  tileX: number;
+  tileY: number;
+  fieldSize: number; // 15x15 Allianz-Gebietsfeld
+  builtAt: number;
+  builtByUid: string;
+  builtByTribeName: string;
+}
+
+export interface WorldAllianceNodeDTO {
+  nodeId: string;
+  name: string;
+  resource: ResourceKey;
+  tileX: number;
+  tileY: number;
+  ratePerMin: number;
+  ownerAllianceId: string | null;
+  ownerAllianceTag: string | null;
+  ownerAllianceName: string | null;
+  ownerEmblemColor: string | null;
+  capturedByStructureId: string | null;
+  totalHarvested: number;
+  lastHarvestAt: number;
+}
+
 export interface AllianceSummaryDTO {
   allianceId: string;
   name: string;
@@ -315,15 +383,38 @@ export interface AllianceSummaryDTO {
   territoryCenter: { tileX: number; tileY: number };
   territoryRadius: number;
   totalSkillLevels: number;
+  hq: AllianceHQDTO | null;
+  totems: AllianceTotemDTO[];
+  maxTotems: number;
+  hqUnlocked: boolean;
+  totemUnlocked: boolean;
+  capturedNodeCount: number;
   createdAt: number;
   updatedAt: number;
+}
+
+export type AllianceActivityCategory = 'donation' | 'member' | 'project' | 'territory';
+
+export interface AllianceActivityDTO {
+  activityId: string;
+  category: AllianceActivityCategory;
+  actorUid?: string;
+  actorName: string;
+  title: string;
+  detail: string;
+  createdAt: number;
 }
 
 export interface AllianceDTO extends AllianceSummaryDTO {
   notice: string;
   prioritySkillId: string | null;
+  warehouse: Record<ResourceKey, number>;
+  warehouseCapacity: number;
+  warehouseTotalDonated: number;
+  lastWarehouseHarvestAt: number;
   members: AllianceMemberDTO[];
   skills: Record<string, AllianceSkillStateDTO>;
+  activityLog?: AllianceActivityDTO[];
 }
 
 export interface WorldStateResponse {
@@ -337,6 +428,7 @@ export interface WorldStateResponse {
   dynamicSpawns?: WorldDynamicSpawnDTO[];
   volcano?: WorldVolcanoStateDTO;
   alliances?: AllianceSummaryDTO[];
+  allianceNodes?: WorldAllianceNodeDTO[];
 }
 
 export interface TeleportRequest {
@@ -388,6 +480,7 @@ export type RealtimeEvent =
   | { type: 'world:node_contest'; payload: WorldNodeContestResultDTO }
   | { type: 'world:spawn_update'; payload: WorldDynamicSpawnDTO }
   | { type: 'world:volcano'; payload: WorldVolcanoStateDTO }
+  | { type: 'world:alliance_nodes'; payload: WorldAllianceNodeDTO[] }
   | { type: 'alliance:summary'; payload: AllianceSummaryDTO }
   | { type: 'alliance:removed'; payload: { allianceId: string } }
   | { type: 'alliance:detail'; payload: AllianceDTO }

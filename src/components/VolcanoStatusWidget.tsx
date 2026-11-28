@@ -1,10 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useMultiplayer } from '../hooks/useMultiplayer';
 import type { TroopKey, VolcanoMobilizationSnapshot } from '../game/gameRuntime';
 import type { WorldVolcanoStateDTO } from '../shared/apiTypes';
+import {
+  computeVolcanoAllianceBuffs,
+  VOLCANO_GARRISON_TIERS,
+  VOLCANO_HERO_BUFF_PROFILES,
+} from '../shared/volcanoBuffs';
+import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
 import { VolcanoStrengthChart } from './VolcanoStrengthChart';
 
 interface VolcanoStatusWidgetProps {
+  visible?: boolean;
   mobilization: VolcanoMobilizationSnapshot | null;
   onFocusVolcano: () => void;
   onOpenVolcano: () => void;
@@ -13,6 +21,7 @@ interface VolcanoStatusWidgetProps {
   onClearTroops: () => void;
 }
 
+type EventTabId = 'volcano' | 'buffs' | 'territory';
 type PanelTab = 'control' | 'rewards';
 
 const UNIT_ROWS: Array<{ key: TroopKey; label: string }> = [
@@ -95,6 +104,7 @@ function formatTimeDe(ts: number): string {
 }
 
 export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
+  visible = true,
   mobilization,
   onFocusVolcano,
   onOpenVolcano,
@@ -102,11 +112,30 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
   onFillAllTroops,
   onClearTroops,
 }) => {
-  const { session, volcano, refreshVolcanoState } = useMultiplayer();
+  const { session, volcano, alliances, allianceNodes, myAlliance, refreshVolcanoState } =
+    useMultiplayer();
   const [open, setOpen] = useState(false);
+  const [activeEventTab, setActiveEventTab] = useState<EventTabId>('volcano');
   const [activeTab, setActiveTab] = useState<PanelTab>('control');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [refreshing, setRefreshing] = useState(false);
+  const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    let rafId = 0;
+    const findHost = () => {
+      const host = document.querySelector<HTMLElement>('.phone-shell');
+      if (host) {
+        setPortalHost(host);
+      } else {
+        rafId = window.requestAnimationFrame(findHost);
+      }
+    };
+    findHost();
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [visible]);
 
   // Live 1-Sekunden-Takt für präzisen Countdown
   useEffect(() => {
@@ -189,16 +218,37 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
 
   const isOwnRuler = Boolean(effective.holderUid && session.uid && effective.holderUid === session.uid);
   const hasRuler = Boolean(effective.holderUid && effective.holderTribeName);
+  const liveBuffs = useMemo(
+    () => effective.activeBuffs || computeVolcanoAllianceBuffs(effective),
+    [effective]
+  );
+  const isAllianceRuler = Boolean(
+    myAlliance && liveBuffs.holderAllianceId && myAlliance.allianceId === liveBuffs.holderAllianceId
+  );
+  const isBuffBeneficiary = Boolean(liveBuffs.active && (isOwnRuler || isAllianceRuler));
   const controlLabel = isOwnRuler
     ? 'Eigener Stamm regiert'
+    : isAllianceRuler
+    ? `Deine Allianz [${liveBuffs.holderAllianceTag}] regiert`
     : hasRuler
-    ? 'Fremder Stamm regiert'
+    ? liveBuffs.holderAllianceTag
+      ? `Allianz [${liveBuffs.holderAllianceTag}] regiert`
+      : 'Fremder Stamm regiert'
     : 'Unbesetzt (Neutral)';
-  const rulerDisplay = effective.holderTribeName || 'Vulkan-Wächter';
+  const rulerDisplay = effective.holderTribeName
+    ? liveBuffs.holderAllianceTag
+      ? `[${liveBuffs.holderAllianceTag}] ${effective.holderTribeName}`
+      : effective.holderTribeName
+    : 'Vulkan-Wächter';
 
   const troops = effective.garrisonTroops || { slinger: 0, clubman: 0, dinorider: 0 };
   const totalGarrisonTroops = (troops.slinger || 0) + (troops.clubman || 0) + (troops.dinorider || 0);
   const recentBattles = Array.isArray(effective.recentBattles) ? effective.recentBattles : [];
+  const tierProgressPct = liveBuffs.nextTierTroops
+    ? Math.min(100, Math.round((liveBuffs.stationedTroopsTotal / liveBuffs.nextTierTroops) * 100))
+    : liveBuffs.tier > 0
+    ? 100
+    : 0;
 
   const mob = mobilization ?? DEFAULT_MOBILIZATION;
   const isMobilizationMarching = mob.status === 'marching';
@@ -239,105 +289,389 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
     onOpenVolcano();
   };
 
-  return (
+  const territoryRanking = useMemo(() => {
+    return [...alliances]
+      .sort(
+        (a, b) =>
+          (b.capturedNodeCount || 0) - (a.capturedNodeCount || 0) ||
+          (b.totems?.length || 0) - (a.totems?.length || 0) ||
+          (b.totalPower || 0) - (a.totalPower || 0)
+      )
+      .slice(0, 12);
+  }, [alliances]);
+
+  const claimedNodesTotal = useMemo(
+    () => allianceNodes.filter((n) => Boolean(n.ownerAllianceId)).length,
+    [allianceNodes]
+  );
+
+  const eventTabs: SwipeableTabItem<EventTabId>[] = useMemo(
+    () => [
+      {
+        id: 'volcano',
+        label: 'Schlacht um die Vulkan Zitadelle',
+        leading: (
+          <span
+            className={`events-tab-dot${isBattle ? ' is-battle' : ' is-peace'}`}
+            aria-hidden="true"
+          />
+        ),
+        trailing: <span className="events-tab-timer mono">{countdown.compact}</span>,
+      },
+      {
+        id: 'buffs',
+        label: 'Vulkan-Buffs',
+        leading: (
+          <span
+            className={`events-tab-dot${isBuffBeneficiary ? ' is-buff-live' : ' is-territory'}`}
+            aria-hidden="true"
+          />
+        ),
+        trailing: (
+          <span className="events-tab-timer mono">
+            {liveBuffs.active
+              ? `+${liveBuffs.resourceProdPct}% / +${liveBuffs.troopSpeedPct}%`
+              : 'Inaktiv'}
+          </span>
+        ),
+      },
+      {
+        id: 'territory',
+        label: 'Gebietseroberung',
+        leading: <span className="events-tab-dot is-territory" aria-hidden="true" />,
+        trailing: (
+          <span className="events-tab-timer mono">
+            {claimedNodesTotal}/{allianceNodes.length}
+          </span>
+        ),
+      },
+    ],
+    [
+      isBattle,
+      countdown.compact,
+      isBuffBeneficiary,
+      liveBuffs.active,
+      liveBuffs.resourceProdPct,
+      liveBuffs.troopSpeedPct,
+      claimedNodesTotal,
+      allianceNodes.length,
+    ]
+  );
+
+  if (!visible || !portalHost) return null;
+
+  const content = (
     <>
       <button
         type="button"
-        className={`volc-hud-trigger${isBattle ? ' is-battle' : ' is-peace'}${isOwnRuler ? ' is-own' : ''}`}
+        className={`events-hud-btn${isBattle ? ' is-battle' : ''}${open ? ' is-open' : ''}`}
         aria-expanded={open}
-        aria-controls="volcano-status-panel"
-        aria-label={`Vulkan-Status: ${isBattle ? 'Kampf aktiv' : 'Kaldera-Schild'}, verbleibend ${countdown.compact}`}
+        aria-controls="events-hub-modal"
+        aria-label={`Events öffnen (${isBattle ? 'Schlacht um die Vulkan Zitadelle aktiv' : 'Kaldera-Schild'})`}
         onClick={() => setOpen((prev) => !prev)}
       >
-        <svg
-          width="15"
-          height="15"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke={isOwnRuler ? '#4ade80' : isBattle ? '#fb923c' : '#7dd3fc'}
-          strokeWidth="2.1"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          {isBattle ? (
-            <path d="M12 2c.9 3.2 4 5.2 4 9a4 4 0 0 1-8 0c0-1.9.9-3.6 2-5-.2 1.8.8 2.8 2 3 .4-2.2-.2-4.6 0-7ZM4 20l4.5-9h7L20 20H4Z" />
-          ) : (
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
-          )}
-        </svg>
-        <span className="volc-hud-trigger-label">
-          {isBattle ? 'Vulkan-Kampf' : 'Vulkan-Schild'}
+        <span className="events-hud-icon-wrap" aria-hidden="true">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="3" y="4" width="18" height="17" rx="3" />
+            <line x1="16" y1="2.5" x2="16" y2="6" />
+            <line x1="8" y1="2.5" x2="8" y2="6" />
+            <line x1="3" y1="9.5" x2="21" y2="9.5" />
+            <path d="m12 12.2 1.2 2.4 2.6.4-1.9 1.8.5 2.6L12 18.2 9.6 19.4l.5-2.6-1.9-1.8 2.6-.4L12 12.2Z" />
+          </svg>
+          {isBattle && <span className="events-hud-live-dot" />}
         </span>
-        <span className="volc-hud-trigger-sep" aria-hidden="true">
-          ·
-        </span>
-        <span className="volc-hud-trigger-time mono">{countdown.compact}</span>
+        <span className="events-hud-label">Events</span>
       </button>
 
-      <aside
-        id="volcano-status-panel"
-        className={`volc-hud-panel${open ? ' open' : ''}`}
-        aria-label="Status der Vulkan-Zitadelle"
-      >
-        <div className="volc-hud-header">
-          <div className="volc-hud-heading-block">
-            <h2 className="volc-hud-title">Vulkan-Zitadelle</h2>
-            <p className="volc-hud-meta">
-              <span>Zyklus {effective.cycleNumber}</span>
-              <span aria-hidden="true">·</span>
-              <span>Zentrum 600, 600</span>
-              <span aria-hidden="true">·</span>
-              <span>Alle 4 Wochen</span>
-            </p>
-          </div>
-          <div className="volc-hud-head-actions">
-            <button
-              type="button"
-              className="volc-hud-icon-btn"
-              aria-label="Vulkan-Status aktualisieren"
-              onClick={handleManualRefresh}
-              disabled={refreshing}
-            >
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className={refreshing ? 'volc-spin' : undefined}
-                aria-hidden="true"
-              >
-                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-                <path d="M21 3v6h-6" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              className="volc-hud-icon-btn"
-              aria-label="Vulkan-Status schließen"
-              onClick={() => setOpen(false)}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-        </div>
+      {open && (
+        <div
+          className="events-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Events"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOpen(false);
+          }}
+        >
+          <aside id="events-hub-modal" className="events-modal">
+            <div className="volc-hud-header">
+              <div className="volc-hud-heading-block">
+                <h2 className="volc-hud-title">Events</h2>
+                <p className="volc-hud-meta">
+                  <span>
+                    {activeEventTab === 'volcano'
+                      ? `Zyklus ${effective.cycleNumber} · Zentrum 600, 600`
+                      : activeEventTab === 'buffs'
+                      ? isBuffBeneficiary
+                        ? `Aktiv für ${liveBuffs.holderAllianceTag ? `[${liveBuffs.holderAllianceTag}]` : 'deinen Stamm'} · ${liveBuffs.tierLabel}`
+                        : 'Temporäre Allianz-Boni nach Helden & Einheiten im Vulkan'
+                      : `${claimedNodesTotal}/${allianceNodes.length} Allianz-Sammelstellen besetzt`}
+                  </span>
+                </p>
+              </div>
+              <div className="volc-hud-head-actions">
+                {(activeEventTab === 'volcano' || activeEventTab === 'buffs') && (
+                  <button
+                    type="button"
+                    className="volc-hud-icon-btn"
+                    aria-label="Event-Status aktualisieren"
+                    onClick={handleManualRefresh}
+                    disabled={refreshing}
+                  >
+                    <svg
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className={refreshing ? 'volc-spin' : undefined}
+                      aria-hidden="true"
+                    >
+                      <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                      <path d="M21 3v6h-6" />
+                    </svg>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="volc-hud-icon-btn"
+                  aria-label="Events schließen"
+                  onClick={() => setOpen(false)}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
 
-        <div className="volc-hud-body">
+            {/* Wisch- & Klickbare Event-Reiter */}
+            <SwipeableTabStrip
+              tabs={eventTabs}
+              activeId={activeEventTab}
+              onSelect={setActiveEventTab}
+              ariaLabel="Aktive Events"
+              variant="events"
+            />
+
+            {activeEventTab === 'buffs' ? (
+              <div className="volc-hud-body">
+                <section className={`volc-buff-hero-card${isBuffBeneficiary ? ' is-active' : ''}`}>
+                  <div className="volc-buff-hero-top">
+                    <div>
+                      <div className="volc-buff-hero-title">Vulkan-Allianz-Buffs</div>
+                      <div className="volc-buff-hero-sub">
+                        {liveBuffs.active
+                          ? liveBuffs.holderAllianceTag
+                            ? `Gehalten von [${liveBuffs.holderAllianceTag}] ${liveBuffs.holderAllianceName || ''} · temporär (${countdown.compact})`
+                            : `Gehalten von ${liveBuffs.holderTribeName || 'Stamm'} · temporär (${countdown.compact})`
+                          : 'Erobert die Vulkan-Zitadelle, um temporäre Boni für alle Allianzmitglieder zu aktivieren.'}
+                      </div>
+                    </div>
+                    <span className={`volc-buff-state${isBuffBeneficiary ? ' is-active' : ''}`}>
+                      {isBuffBeneficiary ? 'Für dich aktiv' : liveBuffs.active ? 'Fremde Allianz' : 'Inaktiv'}
+                    </span>
+                  </div>
+
+                  <div className="volc-buff-kpi-grid">
+                    <div className={`volc-buff-kpi is-prod${isBuffBeneficiary ? ' is-live' : ''}`}>
+                      <span className="volc-buff-kpi-label">Ressourcen-Produktion</span>
+                      <strong className="volc-buff-kpi-val mono">+{liveBuffs.resourceProdPct} %</strong>
+                      <span className="volc-buff-kpi-sub mono">
+                        Helden +{liveBuffs.heroResourceProdPct}% · Truppen +{liveBuffs.troopResourceProdPct}%
+                      </span>
+                    </div>
+                    <div className={`volc-buff-kpi is-speed${isBuffBeneficiary ? ' is-live' : ''}`}>
+                      <span className="volc-buff-kpi-label">Truppengeschwindigkeit</span>
+                      <strong className="volc-buff-kpi-val mono">+{liveBuffs.troopSpeedPct} %</strong>
+                      <span className="volc-buff-kpi-sub mono">
+                        Helden +{liveBuffs.heroTroopSpeedPct}% · Truppen +{liveBuffs.troopSpeedFromUnitsPct}%
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="volc-buff-tier-bar">
+                    <div className="volc-buff-tier-meta">
+                      <span>{liveBuffs.tierLabel}</span>
+                      <span className="mono">
+                        {formatNumberDe(liveBuffs.stationedTroopsTotal)}
+                        {liveBuffs.nextTierTroops
+                          ? ` / ${formatNumberDe(liveBuffs.nextTierTroops)} Einheiten`
+                          : ' Einheiten (Max)'}
+                      </span>
+                    </div>
+                    <div className="volc-progress-track">
+                      <div
+                        className="volc-progress-fill is-battle"
+                        style={{ width: `${Math.max(4, tierProgressPct)}%` }}
+                      />
+                    </div>
+                  </div>
+                </section>
+
+                <section className="volc-hud-section">
+                  <h3 className="volc-section-heading">Garnison-Stufen (Einheiten-Anzahl)</h3>
+                  <div className="volc-buff-tier-grid">
+                    {VOLCANO_GARRISON_TIERS.filter((t) => t.tier > 0).map((t) => {
+                      const reached = liveBuffs.tier >= t.tier && liveBuffs.active;
+                      return (
+                        <div
+                          key={t.tier}
+                          className={`volc-buff-tier-row${reached ? ' is-reached' : ''}`}
+                        >
+                          <div>
+                            <div className="volc-buff-tier-name">{t.label}</div>
+                            <div className="volc-buff-tier-req mono">ab {t.minTroops} Einheiten</div>
+                          </div>
+                          <div className="volc-buff-tier-vals mono">
+                            <span className="is-prod">+{t.resourceProdPct}% Prod</span>
+                            <span className="is-speed">+{t.troopSpeedPct}% Tempo</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p className="volc-phase-note">
+                    Zusätzlich zählen Truppentypen: <strong>Keulenkämpfer</strong> verstärken Produktion,{' '}
+                    <strong>Dino-Reiter</strong> erhöhen Truppengeschwindigkeit,{' '}
+                    <strong>Steinschleuderer</strong> geben Mischboni.
+                  </p>
+                </section>
+
+                <section className="volc-hud-section">
+                  <h3 className="volc-section-heading">Helden-Buffs im Vulkan</h3>
+                  <ul className="volc-hero-buff-list">
+                    {VOLCANO_HERO_BUFF_PROFILES.map((hp) => {
+                      const isStationed = Boolean(
+                        liveBuffs.active &&
+                          ((effective.garrisonHeroIds || []).includes(hp.heroId) ||
+                            (effective.garrisonHeroNames || []).some((n) =>
+                              n.toLowerCase().includes(hp.shortName.toLowerCase())
+                            ))
+                      );
+                      return (
+                        <li
+                          key={hp.heroId}
+                          className={`volc-hero-buff-row${isStationed ? ' is-stationed' : ''}`}
+                        >
+                          <div className="volc-hero-buff-copy">
+                            <div className="volc-hero-buff-name">
+                              <span>{hp.name}</span>
+                              {isStationed && (
+                                <span className="volc-hero-stationed-tag">Im Vulkan</span>
+                              )}
+                            </div>
+                            <div className="volc-hero-buff-note">
+                              {hp.buffTitle} · {hp.note}
+                            </div>
+                          </div>
+                          <div className="volc-hero-buff-nums mono">
+                            {hp.resourceProdPct > 0 && (
+                              <span className="is-prod">+{hp.resourceProdPct}% Prod</span>
+                            )}
+                            {hp.troopSpeedPct > 0 && (
+                              <span className="is-speed">+{hp.troopSpeedPct}% Tempo</span>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              </div>
+            ) : activeEventTab === 'territory' ? (
+              <div className="volc-hud-body">
+                <section className="events-terr-hero">
+                  <div className="events-terr-title">Allianz-Gebietseroberung</div>
+                  <p className="events-terr-sub">
+                    Errichtet euren Allianz-Hauptstützpunkt und 15×15 Totempfähle, um Allianz-Sammelstellen auf der Weltkarte zu sichern.
+                  </p>
+                  <div className="events-terr-stats">
+                    <div className="events-terr-stat">
+                      <span>Sammelstellen</span>
+                      <strong className="mono">
+                        {claimedNodesTotal}/{allianceNodes.length}
+                      </strong>
+                    </div>
+                    <div className="events-terr-stat">
+                      <span>Aktive Allianzen</span>
+                      <strong className="mono">{alliances.length}</strong>
+                    </div>
+                    <div className="events-terr-stat">
+                      <span>Eigene Kontrolle</span>
+                      <strong className="mono">
+                        {myAlliance ? myAlliance.capturedNodeCount || 0 : 0}
+                      </strong>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="volc-section">
+                  <h3 className="volc-section-heading">Gebiets-Rangliste</h3>
+                  {territoryRanking.length === 0 ? (
+                    <p className="volc-empty-note">
+                      Noch keine Allianzen auf dieser Welt gegründet. Öffne den Allianz-Reiter unten, um die erste Allianz zu gründen!
+                    </p>
+                  ) : (
+                    <ol className="events-terr-rank-list">
+                      {territoryRanking.map((ali, idx) => {
+                        const isMine = Boolean(myAlliance && myAlliance.allianceId === ali.allianceId);
+                        return (
+                          <li
+                            key={ali.allianceId}
+                            className={`events-terr-rank-row${isMine ? ' is-mine' : ''}`}
+                          >
+                            <span className="events-terr-rank-num mono">#{idx + 1}</span>
+                            <span
+                              className="events-terr-tag mono"
+                              style={{
+                                borderColor: ali.emblemColor || '#ea580c',
+                                color: ali.emblemColor || '#fb923c',
+                              }}
+                            >
+                              {ali.tag}
+                            </span>
+                            <div className="events-terr-rank-copy">
+                              <strong>{ali.name}</strong>
+                              <span>
+                                {ali.hq ? 'HQ aktiv' : 'Kein HQ'} · {ali.totems?.length || 0} Totems ·{' '}
+                                {formatNumberDe(ali.totalPower)} KK
+                              </span>
+                            </div>
+                            <span className="events-terr-nodes mono">
+                              {ali.capturedNodeCount || 0} Punkte
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                </section>
+              </div>
+            ) : (
+              <>
+                <div className="volc-hud-body">
           {/* Phase & Live-Countdown */}
           <section className="volc-hud-section" aria-label="Kampf-Countdown">
             <div className="volc-phase-row">
@@ -652,37 +986,95 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                 )}
               </section>
 
-              {/* Aktive Herrscher-Segen */}
+              {/* Dynamische Allianz-Vulkan-Buffs */}
               <section className="volc-hud-section">
                 <div className="volc-section-head-inline">
-                  <h3 className="volc-section-heading">Herrscher-Segen</h3>
-                  <span className={`volc-buff-state${isOwnRuler ? ' is-active' : ''}`}>
-                    {isOwnRuler ? 'Aktiv für deinen Stamm' : 'Für den siegreichen Stamm'}
+                  <h3 className="volc-section-heading">Allianz-Vulkan-Buffs</h3>
+                  <span className={`volc-buff-state${isBuffBeneficiary ? ' is-active' : ''}`}>
+                    {isBuffBeneficiary
+                      ? liveBuffs.holderAllianceTag
+                        ? `Aktiv für [${liveBuffs.holderAllianceTag}]`
+                        : 'Aktiv für deinen Stamm'
+                      : liveBuffs.active
+                      ? liveBuffs.holderAllianceTag
+                        ? `Aktiv für [${liveBuffs.holderAllianceTag}]`
+                        : 'Fremder Herrscher'
+                      : 'Bei Eroberung aktiv'}
                   </span>
                 </div>
-                <ul className="volc-reward-list">
-                  <li className="volc-reward-row">
-                    <div>
-                      <div className="volc-reward-name">Dorf-Ressourcenproduktion</div>
-                      <div className="volc-reward-desc">Fleisch, Holz, Stein &amp; Fell im gesamten Dorf</div>
-                    </div>
-                    <span className={`volc-reward-val mono${isOwnRuler ? ' is-active' : ''}`}>+20 %</span>
-                  </li>
-                  <li className="volc-reward-row">
-                    <div>
-                      <div className="volc-reward-name">Trupp-Kampfkraft</div>
-                      <div className="volc-reward-desc">Verstärkt alle Weltkarten- &amp; PvP-Trupps</div>
-                    </div>
-                    <span className={`volc-reward-val mono${isOwnRuler ? ' is-active' : ''}`}>+15 %</span>
-                  </li>
-                  <li className="volc-reward-row">
-                    <div>
-                      <div className="volc-reward-name">Herrschafts-Zyklus</div>
-                      <div className="volc-reward-desc">Souveränität unter dem Kaldera-Schild</div>
-                    </div>
-                    <span className="volc-reward-val mono">4 Wochen</span>
-                  </li>
-                </ul>
+
+                <div className="volc-buff-kpi-grid">
+                  <div className={`volc-buff-kpi is-prod${isBuffBeneficiary ? ' is-live' : ''}`}>
+                    <span className="volc-buff-kpi-label">Ressourcen-Produktion</span>
+                    <strong className="volc-buff-kpi-val mono">
+                      +{liveBuffs.resourceProdPct} %
+                    </strong>
+                    <span className="volc-buff-kpi-sub">
+                      Für alle Allianzmitglieder · temporär
+                    </span>
+                  </div>
+                  <div className={`volc-buff-kpi is-speed${isBuffBeneficiary ? ' is-live' : ''}`}>
+                    <span className="volc-buff-kpi-label">Truppengeschwindigkeit</span>
+                    <strong className="volc-buff-kpi-val mono">
+                      +{liveBuffs.troopSpeedPct} %
+                    </strong>
+                    <span className="volc-buff-kpi-sub">
+                      Weltkarten-Märsche &amp; Expeditionen
+                    </span>
+                  </div>
+                </div>
+
+                <div className="volc-buff-tier-bar">
+                  <div className="volc-buff-tier-meta">
+                    <span>{liveBuffs.tierLabel}</span>
+                    <span className="mono">
+                      {formatNumberDe(liveBuffs.stationedTroopsTotal)}
+                      {liveBuffs.nextTierTroops
+                        ? ` / ${formatNumberDe(liveBuffs.nextTierTroops)} Einheiten`
+                        : ' Einheiten'}
+                    </span>
+                  </div>
+                  <div className="volc-progress-track">
+                    <div
+                      className="volc-progress-fill is-battle"
+                      style={{ width: `${Math.max(4, tierProgressPct)}%` }}
+                    />
+                  </div>
+                </div>
+
+                {liveBuffs.breakdown.length > 0 ? (
+                  <ul className="volc-buff-breakdown">
+                    {liveBuffs.breakdown.map((item) => (
+                      <li key={item.sourceId} className="volc-buff-breakdown-row">
+                        <div className="volc-buff-breakdown-copy">
+                          <strong>{item.sourceLabel}</strong>
+                          <span>{item.note}</span>
+                        </div>
+                        <div className="volc-buff-breakdown-vals mono">
+                          {item.resourceProdPct > 0 && (
+                            <span className="is-prod">+{item.resourceProdPct}% Prod</span>
+                          )}
+                          {item.troopSpeedPct > 0 && (
+                            <span className="is-speed">+{item.troopSpeedPct}% Tempo</span>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="volc-empty-note">
+                    Stationiere Helden und Einheiten im Vulkan, um temporäre Produktions- und Tempo-Boni für deine gesamte Allianz freizuschalten.
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  className="volc-mob-quick-btn"
+                  style={{ width: '100%', marginTop: 6 }}
+                  onClick={() => setActiveEventTab('buffs')}
+                >
+                  Alle Helden- &amp; Truppen-Buffs ansehen →
+                </button>
               </section>
             </div>
           ) : (
@@ -765,23 +1157,29 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
           )}
         </div>
 
-        <div className="volc-hud-footer">
-          <button
-            type="button"
-            className="volc-btn-primary"
-            onClick={handleOpenCitadelClick}
-          >
-            {isBattle ? 'Kampfmenü öffnen' : 'Zitadelle öffnen'}
-          </button>
-          <button
-            type="button"
-            className="volc-btn-secondary"
-            onClick={handleFocusClick}
-          >
-            Auf Karte zeigen
-          </button>
+                <div className="volc-hud-footer">
+                  <button
+                    type="button"
+                    className="volc-btn-primary"
+                    onClick={handleOpenCitadelClick}
+                  >
+                    {isBattle ? 'Kampfmenü öffnen' : 'Zitadelle öffnen'}
+                  </button>
+                  <button
+                    type="button"
+                    className="volc-btn-secondary"
+                    onClick={handleFocusClick}
+                  >
+                    Auf Karte zeigen
+                  </button>
+                </div>
+              </>
+            )}
+          </aside>
         </div>
-      </aside>
+      )}
     </>
   );
+
+  return createPortal(content, portalHost);
 };

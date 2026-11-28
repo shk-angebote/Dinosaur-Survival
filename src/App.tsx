@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { AllianceDrawer } from './components/AllianceDrawer';
+import { AllianceDashboard } from './components/AllianceDashboard';
 import { GameShell } from './components/GameShell';
 import { MultiplayerHubDrawer } from './components/MultiplayerHubDrawer';
 import { VillageTrainingWidget } from './components/VillageTrainingWidget';
@@ -92,6 +92,7 @@ export default function App() {
   const [started, setStarted] = useState<boolean>(false);
   const [homeTile, setHomeTile] = useState<{ x: number; y: number }>({ x: 240, y: 940 });
   const [resources, setResources] = useState<ResourceStock>(DEFAULT_RESOURCES);
+  const [sapphires, setSapphires] = useState<number>(120);
   const [volcanoMobilization, setVolcanoMobilization] = useState<VolcanoMobilizationSnapshot | null>(null);
   const [troopTraining, setTroopTraining] = useState<TroopTrainingSnapshot | null>(null);
   const runtimeRef = useRef<GameRuntimeHandle | null>(null);
@@ -101,6 +102,9 @@ export default function App() {
     setPower((prev) => (prev === snapshot.power ? prev : snapshot.power));
     setActiveTab((prev) => (prev === snapshot.activeTab ? prev : snapshot.activeTab));
     setStarted((prev) => (prev === snapshot.started ? prev : snapshot.started));
+    if (typeof snapshot.sapphires === 'number') {
+      setSapphires((prev) => (prev === snapshot.sapphires ? prev : snapshot.sapphires));
+    }
     if (snapshot.homeTile) {
       setHomeTile((prev) =>
         prev.x === snapshot.homeTile.x && prev.y === snapshot.homeTile.y ? prev : snapshot.homeTile
@@ -168,6 +172,11 @@ export default function App() {
     runtimeRef.current?.openBarracksBuilding(troopType);
   }, []);
 
+  const handleAccelerateTraining = useCallback((troopType: TroopKey): boolean => {
+    if (!runtimeRef.current) return false;
+    return runtimeRef.current.accelerateWithSapphires('train', troopType);
+  }, []);
+
   const handleVisitSettlement = useCallback((target: VisitSettlementTarget) => {
     runtimeRef.current?.visitSettlement(target);
   }, []);
@@ -192,17 +201,24 @@ export default function App() {
     runtimeRef.current?.refundResources(refund);
   }, []);
 
+  const handleStartAlliancePlacement = useCallback((kind: 'hq' | 'totem') => {
+    runtimeRef.current?.startAlliancePlacement(kind);
+  }, []);
+
   return (
     <>
       <GameShell onSnapshot={handleSnapshot} onRuntimeReady={handleRuntimeReady} />
       <VillageTrainingWidget
         visible={started && activeTab === 'village'}
         resources={resources}
+        sapphires={sapphires}
         training={troopTraining}
         onTrainMultiple={handleTrainMultipleTroops}
+        onAccelerateTraining={handleAccelerateTraining}
         onOpenBarracks={handleOpenBarracks}
       />
       <VolcanoStatusWidget
+        visible={started}
         mobilization={volcanoMobilization}
         onFocusVolcano={handleFocusVolcano}
         onOpenVolcano={handleOpenVolcano}
@@ -210,7 +226,8 @@ export default function App() {
         onFillAllTroops={handleFillAllVolcanoTroops}
         onClearTroops={handleClearVolcanoTroops}
       />
-      <AllianceDrawer
+      <AllianceDashboard
+        isTabActive={activeTab === 'alliance'}
         bonfireLevel={bonfireLevel}
         power={power}
         homeTile={homeTile}
@@ -218,6 +235,7 @@ export default function App() {
         onJumpToTile={handleJumpToTile}
         onSpendResources={handleSpendResources}
         onRefundResources={handleRefundResources}
+        onStartAlliancePlacement={handleStartAlliancePlacement}
       />
       <MultiplayerHubDrawer
         homeTile={homeTile}
@@ -227,7 +245,7 @@ export default function App() {
         onSupportBonfire={handleSupportBonfire}
         onForceSave={handleForceSave}
       />
-      <WorldChatDrawer bonfireLevel={bonfireLevel} />
+      <WorldChatDrawer bonfireLevel={bonfireLevel} visible={started} />
     </>
   );
 }

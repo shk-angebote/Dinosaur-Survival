@@ -10,6 +10,7 @@ import type {
   AllianceRank,
   AllianceSummaryDTO,
   ResourceKey,
+  WorldAllianceNodeDTO,
   WorldChatMessageDTO,
   WorldMarchDTO,
   WorldSettlementDTO,
@@ -25,6 +26,7 @@ export interface MultiplayerSnapshot {
   trades: WorldTradeDTO[];
   volcano: WorldVolcanoStateDTO | null;
   alliances: AllianceSummaryDTO[];
+  allianceNodes: WorldAllianceNodeDTO[];
   myAlliance: AllianceDTO | null;
   allianceChat: AllianceChatMessageDTO[];
   onlinePlayers: number;
@@ -43,6 +45,7 @@ function readSnapshot(): MultiplayerSnapshot {
     trades: world.trades,
     volcano: world.volcano,
     alliances: world.alliances,
+    allianceNodes: world.allianceNodes,
     myAlliance: world.myAlliance,
     allianceChat: world.allianceChat,
     onlinePlayers: world.onlinePlayers,
@@ -173,6 +176,33 @@ export function useMultiplayer() {
     return bridge.upgradeAllianceSkill(skillId);
   }, []);
 
+  const donateToAllianceWarehouse = useCallback(async (resource: ResourceKey, amount: number) => {
+    return bridge.donateToAllianceWarehouse(resource, amount);
+  }, []);
+
+  const fundAllianceSkillFromWarehouse = useCallback(
+    async (payload: { skillId: string; resource?: ResourceKey; amount?: number; autoFill?: boolean }) => {
+      return bridge.fundAllianceSkillFromWarehouse(payload);
+    },
+    []
+  );
+
+  const buildAllianceHQ = useCallback(async (tileX: number, tileY: number) => {
+    return bridge.buildAllianceHQ(tileX, tileY);
+  }, []);
+
+  const dismantleAllianceHQ = useCallback(async () => {
+    return bridge.dismantleAllianceHQ();
+  }, []);
+
+  const buildAllianceTotem = useCallback(async (tileX: number, tileY: number) => {
+    return bridge.buildAllianceTotem(tileX, tileY);
+  }, []);
+
+  const dismantleAllianceTotem = useCallback(async (totemId: string) => {
+    return bridge.dismantleAllianceTotem(totemId);
+  }, []);
+
   return {
     ...snapshot,
     sendChat,
@@ -196,5 +226,11 @@ export function useMultiplayer() {
     sendAllianceChat,
     contributeAllianceSkill,
     upgradeAllianceSkill,
+    donateToAllianceWarehouse,
+    fundAllianceSkillFromWarehouse,
+    buildAllianceHQ,
+    dismantleAllianceHQ,
+    buildAllianceTotem,
+    dismantleAllianceTotem,
   };
 }

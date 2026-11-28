@@ -44,16 +44,47 @@ export interface WorldMapVolcanoState {
   holderStatus: 'neutral' | 'own' | 'enemy';
 }
 
+export interface WorldMapAllianceStructureItem {
+  id: string;
+  kind: 'hq' | 'totem';
+  allianceId: string;
+  tag: string;
+  color: string;
+  wx: number;
+  wy: number;
+  fieldSize: number;
+}
+
+export interface WorldMapAllianceNodeItem {
+  id: string;
+  resource: 'wood' | 'stone' | 'meat' | 'fur' | string;
+  wx: number;
+  wy: number;
+  ownerColor: string | null;
+}
+
+export interface WorldMapAllianceBuildGhostState {
+  active: boolean;
+  kind: 'hq' | 'totem';
+  cx: number;
+  cy: number;
+  fieldSize: number;
+  valid: boolean;
+}
+
 export interface WorldMapEntitiesPayload {
   settlements: WorldMapSettlementItem[];
   nodes: WorldMapNodeItem[];
   dinos: WorldMapDinoItem[];
   teleportGhost: WorldMapTeleportGhostState;
   volcano?: WorldMapVolcanoState;
+  allianceStructures?: WorldMapAllianceStructureItem[];
+  allianceNodes?: WorldMapAllianceNodeItem[];
+  allianceBuildGhost?: WorldMapAllianceBuildGhostState;
 }
 
 export interface WorldMapPickResult {
-  kind: 'home' | 'player' | 'node' | 'dino' | 'volcano';
+  kind: 'home' | 'player' | 'node' | 'dino' | 'volcano' | 'alliance_node' | 'alliance_hq' | 'alliance_totem';
   id: string;
 }
 
@@ -748,6 +779,265 @@ interface DinoEntry {
   phase: number;
 }
 
+interface AllianceStructureEntry {
+  id: string;
+  kind: 'hq' | 'totem';
+  color: string;
+  modelRoot: THREE.Group;
+  territoryRoot: THREE.Group;
+  crownMesh: THREE.Mesh;
+  hitMesh: THREE.Mesh;
+}
+
+interface AllianceNodeEntry {
+  id: string;
+  resource: string;
+  ownerColor: string | null;
+  root: THREE.Group;
+  crystalMesh: THREE.Mesh;
+  ringMesh: THREE.Mesh;
+  hitMesh: THREE.Mesh;
+}
+
+function buildTerritoryFieldMesh(fieldSize: number, colorHex: string, isHQ: boolean): THREE.Group {
+  const g = new THREE.Group();
+  const half = fieldSize / 2;
+  const col = new THREE.Color(colorHex || '#ea580c');
+
+  const fillMat = new THREE.MeshBasicMaterial({
+    color: col,
+    transparent: true,
+    opacity: isHQ ? 0.2 : 0.16,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(fieldSize, fieldSize), fillMat);
+  quad.rotation.x = -Math.PI / 2;
+  quad.position.y = 0.28;
+  g.add(quad);
+
+  const pts = [
+    new THREE.Vector3(-half, 0.34, -half),
+    new THREE.Vector3(half, 0.34, -half),
+    new THREE.Vector3(half, 0.34, half),
+    new THREE.Vector3(-half, 0.34, half),
+    new THREE.Vector3(-half, 0.34, -half)
+  ];
+  const borderMat = new THREE.LineBasicMaterial({
+    color: col,
+    transparent: true,
+    opacity: isHQ ? 0.92 : 0.82
+  });
+  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), borderMat));
+  return g;
+}
+
+function buildAllianceHQModel(
+  colorHex: string,
+  mats: WorldMats
+): { group: THREE.Group; crownMesh: THREE.Mesh } {
+  const g = new THREE.Group();
+  addShadowDisc(g, 2.2, mats);
+  const col = new THREE.Color(colorHex || '#ea580c');
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: col,
+    emissive: col,
+    emissiveIntensity: 0.45,
+    roughness: 0.42,
+    metalness: 0.22
+  });
+  const bronzeMat = new THREE.MeshStandardMaterial({
+    color: 0xc28a42,
+    roughness: 0.38,
+    metalness: 0.65
+  });
+
+  // Heavy octagonal basalt fortress base
+  const dais = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.98, 0.45, 8), mats.basaltDark);
+  dais.position.y = 0.22;
+  g.add(dais);
+
+  const keep = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.18, 1.45, 8), mats.basalt);
+  keep.position.y = 1.15;
+  g.add(keep);
+
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.06, 0.22, 8), bronzeMat);
+  collar.position.y = 1.88;
+  g.add(collar);
+
+  // 4 corner fortress towers with glowing ember braziers
+  const corners: [number, number][] = [
+    [-1.18, -1.18],
+    [1.18, -1.18],
+    [-1.18, 1.18],
+    [1.18, 1.18]
+  ];
+  for (const [cx, cz] of corners) {
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 1.25, 6), mats.basaltDark);
+    tower.position.set(cx, 0.72, cz);
+    g.add(tower);
+    const brazier = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.48, 5), mats.flameOuter);
+    brazier.position.set(cx, 1.56, cz);
+    g.add(brazier);
+  }
+
+  // Tall sovereign alliance banner
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.55, 6), mats.woodDark);
+  pole.position.set(0.75, 1.55, -0.75);
+  g.add(pole);
+  const flag = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.52, 0.06), accentMat);
+  flag.position.set(1.18, 2.5, -0.75);
+  g.add(flag);
+
+  // Glowing rotating crown crystal at apex
+  const crownMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), accentMat);
+  crownMesh.position.y = 2.55;
+  g.add(crownMesh);
+
+  return { group: g, crownMesh };
+}
+
+function buildAllianceTotemModel(
+  colorHex: string,
+  mats: WorldMats
+): { group: THREE.Group; crownMesh: THREE.Mesh } {
+  const g = new THREE.Group();
+  addShadowDisc(g, 1.35, mats);
+  const col = new THREE.Color(colorHex || '#ea580c');
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: col,
+    emissive: col,
+    emissiveIntensity: 0.6,
+    roughness: 0.35,
+    metalness: 0.18
+  });
+
+  // Carved stone plinth
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 1.0, 0.34, 6), mats.basaltDark);
+  plinth.position.y = 0.17;
+  g.add(plinth);
+
+  // Carved totem trunk
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 1.95, 6), mats.woodDark);
+  shaft.position.y = 1.25;
+  g.add(shaft);
+
+  // Totem carved wings
+  const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.24, 0.14), mats.wood);
+  wingL.position.set(-0.55, 1.58, 0);
+  wingL.rotation.z = 0.28;
+  g.add(wingL);
+  const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.24, 0.14), mats.wood);
+  wingR.position.set(0.55, 1.58, 0);
+  wingR.rotation.z = -0.28;
+  g.add(wingR);
+
+  // Glowing alliance rune collar
+  const runeRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.08, 6, 12), accentMat);
+  runeRing.rotation.x = Math.PI / 2;
+  runeRing.position.y = 1.15;
+  g.add(runeRing);
+
+  // Floating glowing crystal atop totem
+  const crownMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), accentMat);
+  crownMesh.position.y = 2.52;
+  g.add(crownMesh);
+
+  return { group: g, crownMesh };
+}
+
+function buildAllianceNodeModel(
+  resource: string,
+  ownerColor: string | null,
+  mats: WorldMats
+): { group: THREE.Group; crystalMesh: THREE.Mesh; ringMesh: THREE.Mesh } {
+  const g = new THREE.Group();
+  addShadowDisc(g, 1.4, mats);
+
+  const ringColor = ownerColor ? new THREE.Color(ownerColor) : new THREE.Color(0xf59e0b);
+  const bronzeMat = new THREE.MeshStandardMaterial({
+    color: 0xd49b4b,
+    roughness: 0.38,
+    metalness: 0.62
+  });
+  const crystalMat = new THREE.MeshStandardMaterial({
+    color: ringColor,
+    emissive: ringColor,
+    emissiveIntensity: ownerColor ? 0.72 : 0.42,
+    roughness: 0.28,
+    metalness: 0.15
+  });
+
+  // Grand stone & bronze alliance deposit dais
+  const dais = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.32, 0.26, 8), mats.basalt);
+  dais.position.y = 0.13;
+  g.add(dais);
+
+  const trim = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.08, 6, 16), bronzeMat);
+  trim.rotation.x = Math.PI / 2;
+  trim.position.y = 0.28;
+  g.add(trim);
+
+  // Resource-specific centerpiece
+  if (resource === 'wood') {
+    for (let i = 0; i < 3; i++) {
+      const ang = (i / 3) * Math.PI * 2;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.7, 5), mats.woodDark);
+      trunk.position.set(Math.cos(ang) * 0.45, 0.55, Math.sin(ang) * 0.45);
+      g.add(trunk);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.9, 6), mats.foliageOlive);
+      cone.position.set(Math.cos(ang) * 0.45, 1.15, Math.sin(ang) * 0.45);
+      g.add(cone);
+    }
+  } else if (resource === 'stone') {
+    const b1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 0), mats.stoneLight);
+    b1.position.set(-0.2, 0.62, -0.1);
+    g.add(b1);
+    const b2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.44, 0), mats.basaltDark);
+    b2.position.set(0.42, 0.48, 0.24);
+    g.add(b2);
+  } else if (resource === 'meat') {
+    const lodge = new THREE.Mesh(new THREE.ConeGeometry(0.66, 1.05, 6), mats.hide);
+    lodge.position.set(-0.15, 0.72, -0.1);
+    g.add(lodge);
+    const fire = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.52, 5), mats.flameOuter);
+    fire.position.set(0.46, 0.48, 0.34);
+    g.add(fire);
+  } else {
+    const s1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), mats.amber);
+    s1.scale.set(0.75, 1.5, 0.75);
+    s1.position.set(-0.18, 0.72, -0.1);
+    g.add(s1);
+    const s2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), mats.amber);
+    s2.scale.set(0.75, 1.4, 0.75);
+    s2.position.set(0.38, 0.58, 0.22);
+    g.add(s2);
+  }
+
+  // Alliance capture crystal hovering above deposit
+  const crystalMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), crystalMat);
+  crystalMesh.position.y = 1.98;
+  g.add(crystalMesh);
+
+  // Outer alliance capture halo on the ground
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: ringColor,
+    transparent: true,
+    opacity: ownerColor ? 0.85 : 0.48,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const ringMesh = new THREE.Mesh(new THREE.RingGeometry(1.32, 1.56, 24), ringMat);
+  ringMesh.rotation.x = -Math.PI / 2;
+  ringMesh.position.y = 0.14;
+  g.add(ringMesh);
+
+  return { group: g, crystalMesh, ringMesh };
+}
+
 class WorldMap3DController implements WorldMap3DAPI {
   private mountEl: HTMLElement | null = null;
   private renderer: THREE.WebGLRenderer | null = null;
@@ -772,10 +1062,16 @@ class WorldMap3DController implements WorldMap3DAPI {
   private ghostGroup: THREE.Group | null = null;
   private ghostFillMat: THREE.MeshBasicMaterial | null = null;
   private ghostBorderMat: THREE.LineBasicMaterial | null = null;
+  private aliGhostGroup: THREE.Group | null = null;
+  private aliGhostFillMat: THREE.MeshBasicMaterial | null = null;
+  private aliGhostBorderMat: THREE.LineBasicMaterial | null = null;
+  private aliGhostPillarMat: THREE.MeshBasicMaterial | null = null;
 
   private settlementEntries = new Map<string, SettlementEntry>();
   private nodeEntries = new Map<string, NodeEntry>();
   private dinoEntries = new Map<string, DinoEntry>();
+  private allianceStructureEntries = new Map<string, AllianceStructureEntry>();
+  private allianceNodeEntries = new Map<string, AllianceNodeEntry>();
   private hitMeshes: THREE.Mesh[] = [];
 
   private initialized = false;
@@ -857,6 +1153,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       this.buildInstancedNature(scene, mats);
       this.buildTacticalGrid(scene);
       this.buildTeleportGhost3D(scene);
+      this.buildAllianceGhost3D(scene);
       this.initCalderaEmbers(scene);
 
       renderer.domElement.addEventListener('webglcontextlost', (e) => {
@@ -1423,6 +1720,51 @@ class WorldMap3DController implements WorldMap3DAPI {
     this.ghostBorderMat = borderMat;
   }
 
+  private buildAllianceGhost3D(scene: THREE.Scene): void {
+    const g = new THREE.Group();
+    const half = 7.5;
+    const fillMat = new THREE.MeshBasicMaterial({
+      color: 0x22c55e,
+      transparent: true,
+      opacity: 0.26,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    });
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(15, 15), fillMat);
+    pad.rotation.x = -Math.PI / 2;
+    pad.position.y = 0.46;
+    g.add(pad);
+
+    const bPts = [
+      new THREE.Vector3(-half, 0.52, -half),
+      new THREE.Vector3(half, 0.52, -half),
+      new THREE.Vector3(half, 0.52, half),
+      new THREE.Vector3(-half, 0.52, half),
+      new THREE.Vector3(-half, 0.52, -half)
+    ];
+    const borderMat = new THREE.LineBasicMaterial({ color: 0x4ade80 });
+    g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(bPts), borderMat));
+
+    const pillarMat = new THREE.MeshBasicMaterial({
+      color: 0x4ade80,
+      transparent: true,
+      opacity: 0.62
+    });
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.15, 10, 6), pillarMat);
+    pillar.position.y = 5.2;
+    g.add(pillar);
+
+    g.visible = false;
+    scene.add(g);
+    this.aliGhostGroup = g;
+    this.aliGhostFillMat = fillMat;
+    this.aliGhostBorderMat = borderMat;
+    this.aliGhostPillarMat = pillarMat;
+  }
+
   private initCalderaEmbers(scene: THREE.Scene): void {
     const count = 72;
     const geo = new THREE.OctahedronGeometry(1.75, 0);
@@ -1465,6 +1807,14 @@ class WorldMap3DController implements WorldMap3DAPI {
     }
     for (const entry of this.dinoEntries.values()) {
       entry.root.scale.set(dino, dino, dino);
+    }
+    for (const entry of this.allianceStructureEntries.values()) {
+      const s = entry.kind === 'hq' ? settle * 1.12 : settle * 0.92;
+      entry.modelRoot.scale.set(s, s, s);
+    }
+    for (const entry of this.allianceNodeEntries.values()) {
+      const s = settle * 0.78;
+      entry.root.scale.set(s, s, s);
     }
   }
 
@@ -1681,9 +2031,114 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
     }
 
+    // 6. Sync Alliance HQs & 15×15 Totems (true-scale 15×15 territory field + scaled 3D structure)
+    const activeAliStructIds = new Set<string>();
+    for (const st of payload.allianceStructures || []) {
+      activeAliStructIds.add(st.id);
+      let entry = this.allianceStructureEntries.get(st.id);
+      if (entry && (entry.kind !== st.kind || entry.color !== st.color)) {
+        scene.remove(entry.modelRoot);
+        scene.remove(entry.territoryRoot);
+        this.allianceStructureEntries.delete(st.id);
+        entry = undefined;
+      }
+      if (!entry) {
+        const built =
+          st.kind === 'hq'
+            ? buildAllianceHQModel(st.color, mats)
+            : buildAllianceTotemModel(st.color, mats);
+        const territoryRoot = buildTerritoryFieldMesh(st.fieldSize || 15, st.color, st.kind === 'hq');
+        const hitMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(st.kind === 'hq' ? 2.0 : 1.3, st.kind === 'hq' ? 2.1 : 1.4, 3.0, 8),
+          mats.hitMat
+        );
+        hitMesh.position.y = 1.5;
+        hitMesh.layers.set(1);
+        hitMesh.userData.pickKind = st.kind === 'hq' ? 'alliance_hq' : 'alliance_totem';
+        hitMesh.userData.pickId = st.id;
+        built.group.add(hitMesh);
+        scene.add(territoryRoot);
+        scene.add(built.group);
+        entry = {
+          id: st.id,
+          kind: st.kind,
+          color: st.color,
+          modelRoot: built.group,
+          territoryRoot,
+          crownMesh: built.crownMesh,
+          hitMesh
+        };
+        this.allianceStructureEntries.set(st.id, entry);
+      }
+      const px = st.wx - HALF_WORLD;
+      const pz = st.wy - HALF_WORLD;
+      entry.modelRoot.position.set(px, 0, pz);
+      entry.territoryRoot.position.set(px, 0, pz);
+    }
+    for (const [id, entry] of this.allianceStructureEntries.entries()) {
+      if (!activeAliStructIds.has(id)) {
+        scene.remove(entry.modelRoot);
+        scene.remove(entry.territoryRoot);
+        this.allianceStructureEntries.delete(id);
+      }
+    }
+
+    // 7. Sync Alliance Gathering Nodes (world-map alliance deposits)
+    const activeAliNodeIds = new Set<string>();
+    for (const an of payload.allianceNodes || []) {
+      activeAliNodeIds.add(an.id);
+      let entry = this.allianceNodeEntries.get(an.id);
+      if (entry && (entry.resource !== an.resource || entry.ownerColor !== an.ownerColor)) {
+        scene.remove(entry.root);
+        this.allianceNodeEntries.delete(an.id);
+        entry = undefined;
+      }
+      if (!entry) {
+        const built = buildAllianceNodeModel(an.resource, an.ownerColor, mats);
+        const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.55, 2.3, 8), mats.hitMat);
+        hitMesh.position.y = 1.15;
+        hitMesh.layers.set(1);
+        hitMesh.userData.pickKind = 'alliance_node';
+        hitMesh.userData.pickId = an.id;
+        built.group.add(hitMesh);
+        scene.add(built.group);
+        entry = {
+          id: an.id,
+          resource: an.resource,
+          ownerColor: an.ownerColor,
+          root: built.group,
+          crystalMesh: built.crystalMesh,
+          ringMesh: built.ringMesh,
+          hitMesh
+        };
+        this.allianceNodeEntries.set(an.id, entry);
+      }
+      entry.root.position.set(an.wx - HALF_WORLD, 0, an.wy - HALF_WORLD);
+    }
+    for (const [id, entry] of this.allianceNodeEntries.entries()) {
+      if (!activeAliNodeIds.has(id)) {
+        scene.remove(entry.root);
+        this.allianceNodeEntries.delete(id);
+      }
+    }
+
+    // 8. Sync 15×15 Alliance Build Ghost Preview (HQ / Totem)
+    if (this.aliGhostGroup && this.aliGhostFillMat && this.aliGhostBorderMat && this.aliGhostPillarMat) {
+      const ag = payload.allianceBuildGhost;
+      this.aliGhostGroup.visible = Boolean(ag && ag.active);
+      if (ag && ag.active) {
+        this.aliGhostGroup.position.set(ag.cx - HALF_WORLD, 0, ag.cy - HALF_WORLD);
+        this.aliGhostFillMat.color.setHex(ag.valid ? 0x22c55e : 0xef4444);
+        this.aliGhostBorderMat.color.setHex(ag.valid ? 0x4ade80 : 0xf87171);
+        this.aliGhostPillarMat.color.setHex(ag.valid ? 0x4ade80 : 0xf87171);
+      }
+    }
+
     // Rebuild flat hitMesh array for O(fast) raycasting on tap (entities first, volcano monument fallback)
     this.hitMeshes = [];
     for (const e of this.settlementEntries.values()) this.hitMeshes.push(e.hitMesh);
+    for (const e of this.allianceStructureEntries.values()) this.hitMeshes.push(e.hitMesh);
+    for (const e of this.allianceNodeEntries.values()) this.hitMeshes.push(e.hitMesh);
     for (const e of this.nodeEntries.values()) if (e.hitMesh.visible) this.hitMeshes.push(e.hitMesh);
     for (const e of this.dinoEntries.values()) if (e.hitMesh.visible) this.hitMeshes.push(e.hitMesh);
     if (this.volcanoHitMesh) this.hitMeshes.push(this.volcanoHitMesh);
@@ -1813,6 +2268,16 @@ class WorldMap3DController implements WorldMap3DAPI {
     for (const d of this.dinoEntries.values()) {
       if (!d.root.visible) continue;
       d.root.rotation.y = Math.sin(t * 0.7 + d.phase) * 0.35;
+    }
+
+    // Floating alliance crystal rotation on HQs, Totems & Alliance Gathering Nodes
+    for (const st of this.allianceStructureEntries.values()) {
+      st.crownMesh.rotation.y = t * 1.1;
+      st.crownMesh.position.y = (st.kind === 'hq' ? 2.55 : 2.52) + Math.sin(t * 2.4) * 0.12;
+    }
+    for (const an of this.allianceNodeEntries.values()) {
+      an.crystalMesh.rotation.y = t * 1.35;
+      an.crystalMesh.position.y = 1.98 + Math.sin(t * 2.1) * 0.1;
     }
 
     // Pulsing central volcanic caldera magma glow, roaring Citadel flames, lava falls & erupting embers

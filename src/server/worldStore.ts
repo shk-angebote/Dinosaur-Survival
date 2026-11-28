@@ -7,9 +7,15 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type {
+  AllianceActivityCategory,
+  AllianceActivityDTO,
   AllianceChatMessageDTO,
   AllianceDTO,
+  AllianceHQDTO,
   AllianceSummaryDTO,
+  AllianceTotemDTO,
+  ResourceKey,
+  WorldAllianceNodeDTO,
   WorldChatMessageDTO,
   WorldDynamicSpawnDTO,
   WorldMarchDTO,
@@ -18,7 +24,14 @@ import type {
   WorldTradeDTO,
   WorldVolcanoStateDTO,
 } from '../shared/apiTypes.ts';
-import { computeAllianceTerritoryStats } from '../shared/allianceConfig.ts';
+import {
+  ALLIANCE_TERRITORY_FIELD_SIZE,
+  computeAllianceTerritoryStats,
+  createEmptyWarehouse,
+  isTileInside15x15Field,
+} from '../shared/allianceConfig.ts';
+import { getStaticWorldTileState, TILE_FREE } from '../shared/gameEngine.ts';
+import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs.ts';
 
 export const VOLCANO_CYCLE_INTERVAL_MS = 28 * 24 * 60 * 60 * 1000; // Exakt 4 Wochen (28 Tage)
 export const VOLCANO_BATTLE_DURATION_MS = 6 * 60 * 60 * 1000; // 6 Stunden epische Server-Vulkanschlacht pro Zyklus
@@ -58,6 +71,68 @@ interface PersistedWorldSnapshot {
   volcanoState?: WorldVolcanoStateDTO;
   alliances?: AllianceDTO[];
   allianceChats?: Record<string, AllianceChatMessageDTO[]>;
+  allianceNodes?: WorldAllianceNodeDTO[];
+}
+
+interface AllianceNodeSeed {
+  nodeId: string;
+  name: string;
+  resource: ResourceKey;
+  tileX: number;
+  tileY: number;
+  ratePerMin: number;
+}
+
+const ALLIANCE_NODE_SEEDS: AllianceNodeSeed[] = [
+  // Südwest-Startquadrant (nahe Startdorf 240/940)
+  { nodeId: 'ali_node_sw_wood_1', name: 'Allianz-Urwald-Sägewerk', resource: 'wood', tileX: 254, tileY: 932, ratePerMin: 28 },
+  { nodeId: 'ali_node_sw_stone_1', name: 'Allianz-Basaltbruch', resource: 'stone', tileX: 224, tileY: 950, ratePerMin: 24 },
+  { nodeId: 'ali_node_sw_meat_1', name: 'Allianz-Jagdrevier', resource: 'meat', tileX: 268, tileY: 956, ratePerMin: 30 },
+  { nodeId: 'ali_node_sw_fur_1', name: 'Allianz-Mammutpfad', resource: 'fur', tileX: 212, tileY: 920, ratePerMin: 18 },
+  // Südwest-Umland
+  { nodeId: 'ali_node_sw_wood_2', name: 'Allianz-Zedernhain', resource: 'wood', tileX: 320, tileY: 880, ratePerMin: 30 },
+  { nodeId: 'ali_node_sw_stone_2', name: 'Allianz-Obsidianader', resource: 'stone', tileX: 180, tileY: 820, ratePerMin: 26 },
+  { nodeId: 'ali_node_sw_meat_2', name: 'Allianz-Herdenweide', resource: 'meat', tileX: 370, tileY: 990, ratePerMin: 30 },
+  { nodeId: 'ali_node_sw_fur_2', name: 'Allianz-Nebelgrat', resource: 'fur', tileX: 430, tileY: 890, ratePerMin: 22 },
+  // Nordwest-Quadrant
+  { nodeId: 'ali_node_nw_wood_1', name: 'Allianz-Mammutwald Nord', resource: 'wood', tileX: 220, tileY: 310, ratePerMin: 32 },
+  { nodeId: 'ali_node_nw_stone_1', name: 'Allianz-Schieferklippe', resource: 'stone', tileX: 310, tileY: 220, ratePerMin: 28 },
+  { nodeId: 'ali_node_nw_meat_1', name: 'Allianz-Saurier-Senke', resource: 'meat', tileX: 390, tileY: 340, ratePerMin: 32 },
+  { nodeId: 'ali_node_nw_fur_1', name: 'Allianz-Gletscherkamm', resource: 'fur', tileX: 170, tileY: 410, ratePerMin: 22 },
+  // Nordost-Quadrant
+  { nodeId: 'ali_node_ne_wood_1', name: 'Allianz-Farnwald Ost', resource: 'wood', tileX: 840, tileY: 260, ratePerMin: 32 },
+  { nodeId: 'ali_node_ne_stone_1', name: 'Allianz-Granitspalte', resource: 'stone', tileX: 920, tileY: 340, ratePerMin: 28 },
+  { nodeId: 'ali_node_ne_meat_1', name: 'Allianz-Steppental', resource: 'meat', tileX: 780, tileY: 190, ratePerMin: 32 },
+  { nodeId: 'ali_node_ne_fur_1', name: 'Allianz-Frostpelz-Höhle', resource: 'fur', tileX: 1010, tileY: 290, ratePerMin: 22 },
+  // Südost-Quadrant
+  { nodeId: 'ali_node_se_wood_1', name: 'Allianz-Aschenhain', resource: 'wood', tileX: 840, tileY: 860, ratePerMin: 32 },
+  { nodeId: 'ali_node_se_stone_1', name: 'Allianz-Vulkansteinbruch', resource: 'stone', tileX: 930, tileY: 790, ratePerMin: 28 },
+  { nodeId: 'ali_node_se_meat_1', name: 'Allianz-Küstengrund', resource: 'meat', tileX: 780, tileY: 980, ratePerMin: 32 },
+  { nodeId: 'ali_node_se_fur_1', name: 'Allianz-Säbelzahnpfad', resource: 'fur', tileX: 1020, tileY: 860, ratePerMin: 22 },
+  // Äußerer Kaldera-Ring (besonders ergiebig!)
+  { nodeId: 'ali_node_ring_stone', name: 'Kaldera-Basaltmine', resource: 'stone', tileX: 420, tileY: 560, ratePerMin: 38 },
+  { nodeId: 'ali_node_ring_fur', name: 'Kaldera-Urzeit-Horst', resource: 'fur', tileX: 780, tileY: 640, ratePerMin: 30 },
+  { nodeId: 'ali_node_ring_meat', name: 'Kaldera-Weidegrund', resource: 'meat', tileX: 600, tileY: 390, ratePerMin: 42 },
+  { nodeId: 'ali_node_ring_wood', name: 'Kaldera-Glutwald', resource: 'wood', tileX: 600, tileY: 810, ratePerMin: 42 },
+];
+
+function findFreeTileNear(baseX: number, baseY: number): { tileX: number; tileY: number } {
+  if (getStaticWorldTileState(baseX, baseY) === TILE_FREE) {
+    return { tileX: baseX, tileY: baseY };
+  }
+  for (let r = 1; r <= 30; r++) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
+        const tx = baseX + dx;
+        const ty = baseY + dy;
+        if (getStaticWorldTileState(tx, ty) === TILE_FREE) {
+          return { tileX: tx, tileY: ty };
+        }
+      }
+    }
+  }
+  return { tileX: baseX, tileY: baseY };
 }
 
 function createInitialVolcanoState(nowMs: number): WorldVolcanoStateDTO {
@@ -92,6 +167,7 @@ export class PersistentWorldStore {
   readonly playerSaves = new Map<string, PersistedPlayerSave>();
   readonly alliances = new Map<string, AllianceDTO>();
   readonly allianceChats = new Map<string, AllianceChatMessageDTO[]>();
+  readonly allianceNodes = new Map<string, WorldAllianceNodeDTO>();
   volcanoState: WorldVolcanoStateDTO = createInitialVolcanoState(Date.now());
 
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -99,6 +175,8 @@ export class PersistentWorldStore {
 
   constructor() {
     this.loadFromDisk();
+    this.ensureDefaultAllianceNodes(Date.now());
+    this.recomputeAllianceNodeOwnership(Date.now());
     if (this.chatHistory.length === 0) {
       this.chatHistory.push({
         messageId: 'sys_welcome_1',
@@ -109,6 +187,33 @@ export class PersistentWorldStore {
         channel: 'world',
         createdAt: Date.now(),
       });
+    }
+  }
+
+  private ensureDefaultAllianceNodes(nowMs: number): void {
+    let added = false;
+    for (const seed of ALLIANCE_NODE_SEEDS) {
+      if (this.allianceNodes.has(seed.nodeId)) continue;
+      const spot = findFreeTileNear(seed.tileX, seed.tileY);
+      this.allianceNodes.set(seed.nodeId, {
+        nodeId: seed.nodeId,
+        name: seed.name,
+        resource: seed.resource,
+        tileX: spot.tileX,
+        tileY: spot.tileY,
+        ratePerMin: seed.ratePerMin,
+        ownerAllianceId: null,
+        ownerAllianceTag: null,
+        ownerAllianceName: null,
+        ownerEmblemColor: null,
+        capturedByStructureId: null,
+        totalHarvested: 0,
+        lastHarvestAt: nowMs,
+      });
+      added = true;
+    }
+    if (added) {
+      this.schedulePersist();
     }
   }
 
@@ -184,6 +289,34 @@ export class PersistentWorldStore {
           }
         }
       }
+      if (Array.isArray(parsed.allianceNodes)) {
+        const nowMs = Date.now();
+        for (const n of parsed.allianceNodes) {
+          if (
+            n &&
+            typeof n.nodeId === 'string' &&
+            typeof n.tileX === 'number' &&
+            typeof n.tileY === 'number' &&
+            (n.resource === 'meat' || n.resource === 'wood' || n.resource === 'stone' || n.resource === 'fur')
+          ) {
+            this.allianceNodes.set(n.nodeId, {
+              nodeId: n.nodeId,
+              name: typeof n.name === 'string' ? n.name : 'Allianz-Sammelstelle',
+              resource: n.resource,
+              tileX: Math.floor(n.tileX),
+              tileY: Math.floor(n.tileY),
+              ratePerMin: Math.max(5, Math.floor(Number(n.ratePerMin || 24))),
+              ownerAllianceId: typeof n.ownerAllianceId === 'string' ? n.ownerAllianceId : null,
+              ownerAllianceTag: typeof n.ownerAllianceTag === 'string' ? n.ownerAllianceTag : null,
+              ownerAllianceName: typeof n.ownerAllianceName === 'string' ? n.ownerAllianceName : null,
+              ownerEmblemColor: typeof n.ownerEmblemColor === 'string' ? n.ownerEmblemColor : null,
+              capturedByStructureId: typeof n.capturedByStructureId === 'string' ? n.capturedByStructureId : null,
+              totalHarvested: Math.max(0, Math.floor(Number(n.totalHarvested || 0))),
+              lastHarvestAt: typeof n.lastHarvestAt === 'number' ? n.lastHarvestAt : nowMs,
+            });
+          }
+        }
+      }
     } catch (err) {
       console.error('[WorldStore] Laden fehlgeschlagen, starte mit leerem Weltstand:', err);
     }
@@ -224,7 +357,7 @@ export class PersistentWorldStore {
       }
 
       const payload: PersistedWorldSnapshot = {
-        version: 2,
+        version: 3,
         savedAt: Date.now(),
         settlements: Array.from(this.settlements.values()),
         chatHistory: this.chatHistory.slice(-100),
@@ -234,6 +367,7 @@ export class PersistentWorldStore {
         volcanoState: this.volcanoState,
         alliances: Array.from(this.alliances.values()),
         allianceChats: allianceChatsObj,
+        allianceNodes: Array.from(this.allianceNodes.values()),
       };
       fs.writeFileSync(TEMP_FILE, JSON.stringify(payload), 'utf8');
       fs.renameSync(TEMP_FILE, STATE_FILE);
@@ -319,13 +453,25 @@ export class PersistentWorldStore {
       }
     }
 
+    this.enrichVolcanoState(v);
+
     if (changed) {
       this.schedulePersist();
     }
     return { state: v, changed, announcement };
   }
 
+  enrichVolcanoState(v: WorldVolcanoStateDTO): WorldVolcanoStateDTO {
+    const holderAlliance = v.holderUid ? this.getAllianceByUid(v.holderUid) : null;
+    v.holderAllianceId = holderAlliance ? holderAlliance.allianceId : null;
+    v.holderAllianceTag = holderAlliance ? holderAlliance.tag : null;
+    v.holderAllianceName = holderAlliance ? holderAlliance.name : null;
+    v.activeBuffs = computeVolcanoAllianceBuffs(v, holderAlliance);
+    return v;
+  }
+
   setVolcanoState(next: WorldVolcanoStateDTO): void {
+    this.enrichVolcanoState(next);
     this.volcanoState = next;
     this.schedulePersist();
   }
@@ -459,6 +605,116 @@ export class PersistentWorldStore {
     const leader = members.find((m) => m.rank === 5) || members[0];
     const totalPower = members.reduce((sum, m) => sum + Math.max(0, Math.floor(m.power || 0)), 0);
 
+    const rawWh = alliance.warehouse || createEmptyWarehouse();
+    const cap = stats.warehouseCapacity;
+    const warehouse: Record<ResourceKey, number> = {
+      meat: Math.max(0, Math.min(cap, Math.floor(Number(rawWh.meat || 0)))),
+      wood: Math.max(0, Math.min(cap, Math.floor(Number(rawWh.wood || 0)))),
+      stone: Math.max(0, Math.min(cap, Math.floor(Number(rawWh.stone || 0)))),
+      fur: Math.max(0, Math.min(cap, Math.floor(Number(rawWh.fur || 0)))),
+    };
+
+    const hq: AllianceHQDTO | null =
+      alliance.hq &&
+      typeof alliance.hq.tileX === 'number' &&
+      typeof alliance.hq.tileY === 'number'
+        ? {
+            tileX: Math.floor(alliance.hq.tileX),
+            tileY: Math.floor(alliance.hq.tileY),
+            fieldSize: ALLIANCE_TERRITORY_FIELD_SIZE,
+            builtAt: Number(alliance.hq.builtAt || alliance.createdAt || Date.now()),
+            builtByUid: String(alliance.hq.builtByUid || alliance.leaderUid || ''),
+            builtByTribeName: String(alliance.hq.builtByTribeName || alliance.leaderTribeName || 'Anführer'),
+          }
+        : null;
+
+    const totems: AllianceTotemDTO[] = Array.isArray(alliance.totems)
+      ? alliance.totems
+          .filter(
+            (t): t is AllianceTotemDTO =>
+              Boolean(t) &&
+              typeof t.totemId === 'string' &&
+              typeof t.tileX === 'number' &&
+              typeof t.tileY === 'number'
+          )
+          .map((t) => ({
+            totemId: t.totemId,
+            tileX: Math.floor(t.tileX),
+            tileY: Math.floor(t.tileY),
+            fieldSize: ALLIANCE_TERRITORY_FIELD_SIZE,
+            builtAt: Number(t.builtAt || Date.now()),
+            builtByUid: String(t.builtByUid || alliance.leaderUid || ''),
+            builtByTribeName: String(t.builtByTribeName || alliance.leaderTribeName || 'Anführer'),
+          }))
+      : [];
+
+    let capturedNodeCount = 0;
+    for (const node of this.allianceNodes.values()) {
+      if (node.ownerAllianceId === alliance.allianceId) {
+        capturedNodeCount++;
+      }
+    }
+
+    const rawActivity = Array.isArray(alliance.activityLog) ? alliance.activityLog : [];
+    const validCategories = new Set<AllianceActivityCategory>(['donation', 'member', 'project', 'territory']);
+    let activityLog: AllianceActivityDTO[] = rawActivity
+      .filter(
+        (entry): entry is AllianceActivityDTO =>
+          Boolean(entry) &&
+          typeof entry.activityId === 'string' &&
+          typeof entry.title === 'string' &&
+          typeof entry.detail === 'string'
+      )
+      .map((entry) => ({
+        activityId: entry.activityId,
+        category: validCategories.has(entry.category) ? entry.category : 'project',
+        actorUid: typeof entry.actorUid === 'string' ? entry.actorUid : undefined,
+        actorName: String(entry.actorName || alliance.leaderTribeName || 'Allianz'),
+        title: String(entry.title).slice(0, 80),
+        detail: String(entry.detail).slice(0, 260),
+        createdAt: Number(entry.createdAt || alliance.createdAt || Date.now()),
+      }))
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, 80);
+
+    if (activityLog.length === 0) {
+      const synthesized: AllianceActivityDTO[] = [
+        {
+          activityId: `act_init_${alliance.allianceId}`,
+          category: 'member',
+          actorUid: leader ? leader.uid : alliance.leaderUid,
+          actorName: leader ? leader.tribeName : alliance.leaderTribeName,
+          title: 'Allianz gegründet',
+          detail: `${leader ? leader.tribeName : alliance.leaderTribeName} hat [${alliance.tag}] ${alliance.name} gegründet.`,
+          createdAt: Number(alliance.createdAt || Date.now()),
+        },
+      ];
+      if (hq) {
+        synthesized.push({
+          activityId: `act_hq_${alliance.allianceId}`,
+          category: 'territory',
+          actorUid: hq.builtByUid,
+          actorName: hq.builtByTribeName,
+          title: 'Hauptstützpunkt errichtet',
+          detail: `${hq.builtByTribeName} errichtete den Allianz-Hauptstützpunkt bei (${hq.tileX} | ${hq.tileY}).`,
+          createdAt: hq.builtAt,
+        });
+      }
+      for (let i = 0; i < totems.length; i++) {
+        const t = totems[i];
+        synthesized.push({
+          activityId: `act_totem_${t.totemId}`,
+          category: 'territory',
+          actorUid: t.builtByUid,
+          actorName: t.builtByTribeName,
+          title: `Totempfahl #${i + 1} errichtet`,
+          detail: `${t.builtByTribeName} errichtete einen 15×15 Allianz-Totempfahl bei (${t.tileX} | ${t.tileY}).`,
+          createdAt: t.builtAt,
+        });
+      }
+      activityLog = synthesized.sort((a, b) => b.createdAt - a.createdAt);
+    }
+
     return {
       ...alliance,
       leaderUid: leader ? leader.uid : alliance.leaderUid,
@@ -466,10 +722,22 @@ export class PersistentWorldStore {
       memberCount: members.length,
       memberLimit: stats.memberLimit,
       totalPower,
+      territoryCenter: hq ? { tileX: hq.tileX, tileY: hq.tileY } : alliance.territoryCenter,
       territoryRadius: stats.territoryRadius,
       totalSkillLevels: stats.totalSkillLevels,
+      hq,
+      totems,
+      maxTotems: stats.maxTotems,
+      hqUnlocked: stats.hqUnlocked,
+      totemUnlocked: stats.totemUnlocked,
+      capturedNodeCount,
+      warehouse,
+      warehouseCapacity: cap,
+      warehouseTotalDonated: Math.max(0, Math.floor(Number(alliance.warehouseTotalDonated || 0))),
+      lastWarehouseHarvestAt: Number(alliance.lastWarehouseHarvestAt || alliance.updatedAt || Date.now()),
       members,
       skills: alliance.skills || {},
+      activityLog,
     };
   }
 
@@ -490,6 +758,12 @@ export class PersistentWorldStore {
       territoryCenter: norm.territoryCenter,
       territoryRadius: norm.territoryRadius,
       totalSkillLevels: norm.totalSkillLevels,
+      hq: norm.hq,
+      totems: norm.totems,
+      maxTotems: norm.maxTotems,
+      hqUnlocked: norm.hqUnlocked,
+      totemUnlocked: norm.totemUnlocked,
+      capturedNodeCount: norm.capturedNodeCount,
       createdAt: norm.createdAt,
       updatedAt: norm.updatedAt,
     };
@@ -499,6 +773,153 @@ export class PersistentWorldStore {
     return Array.from(this.alliances.values())
       .map((a) => this.toAllianceSummary(a))
       .sort((a, b) => b.totalPower - a.totalPower || b.memberCount - a.memberCount || a.createdAt - b.createdAt);
+  }
+
+  getAllianceNodes(): WorldAllianceNodeDTO[] {
+    return Array.from(this.allianceNodes.values());
+  }
+
+  /**
+   * Ordnet jede Allianz-Sammelstelle auf der Karte automatisch der Allianz zu,
+   * deren Totempfahl-Gebiet (15×15) den Sammelpunkt umschließt (ältester Totempfahl gewinnt).
+   */
+  recomputeAllianceNodeOwnership(nowMs: number): {
+    changed: boolean;
+    newlyCapturedByAlliance: Map<string, WorldAllianceNodeDTO[]>;
+    affectedAllianceIds: Set<string>;
+  } {
+    const totemEntries: Array<{
+      alliance: AllianceDTO;
+      totem: AllianceTotemDTO;
+    }> = [];
+    for (const ali of this.alliances.values()) {
+      if (!ali.hq || !Array.isArray(ali.totems)) continue;
+      for (const totem of ali.totems) {
+        totemEntries.push({ alliance: ali, totem });
+      }
+    }
+    totemEntries.sort((a, b) => a.totem.builtAt - b.totem.builtAt);
+
+    let changed = false;
+    const newlyCapturedByAlliance = new Map<string, WorldAllianceNodeDTO[]>();
+    const affectedAllianceIds = new Set<string>();
+
+    for (const node of this.allianceNodes.values()) {
+      const match = totemEntries.find((entry) =>
+        isTileInside15x15Field(node.tileX, node.tileY, entry.totem.tileX, entry.totem.tileY)
+      );
+      const prevOwner = node.ownerAllianceId;
+      const nextOwner = match ? match.alliance.allianceId : null;
+      const nextTag = match ? match.alliance.tag : null;
+      const nextName = match ? match.alliance.name : null;
+      const nextColor = match ? match.alliance.emblemColor : null;
+      const nextStruct = match ? match.totem.totemId : null;
+
+      if (
+        prevOwner !== nextOwner ||
+        node.ownerAllianceTag !== nextTag ||
+        node.ownerAllianceName !== nextName ||
+        node.ownerEmblemColor !== nextColor ||
+        node.capturedByStructureId !== nextStruct
+      ) {
+        if (prevOwner) affectedAllianceIds.add(prevOwner);
+        if (nextOwner) affectedAllianceIds.add(nextOwner);
+        node.ownerAllianceId = nextOwner;
+        node.ownerAllianceTag = nextTag;
+        node.ownerAllianceName = nextName;
+        node.ownerEmblemColor = nextColor;
+        node.capturedByStructureId = nextStruct;
+        if (prevOwner !== nextOwner) {
+          node.lastHarvestAt = nowMs;
+          if (nextOwner) {
+            const list = newlyCapturedByAlliance.get(nextOwner) || [];
+            list.push(node);
+            newlyCapturedByAlliance.set(nextOwner, list);
+          }
+        }
+        changed = true;
+      }
+    }
+
+    // Aktualisiere capturedNodeCount für alle Allianzen
+    for (const [aid, ali] of this.alliances.entries()) {
+      const normalized = this.normalizeAlliance(ali);
+      if (normalized.capturedNodeCount !== ali.capturedNodeCount) {
+        affectedAllianceIds.add(aid);
+      }
+      this.alliances.set(aid, normalized);
+    }
+
+    if (changed) {
+      this.schedulePersist();
+    }
+    return { changed, newlyCapturedByAlliance, affectedAllianceIds };
+  }
+
+  /**
+   * Sammelt automatisch Ressourcen von allen durch Totem-Gebiete angeschlossenen
+   * Allianz-Sammelstellen direkt ins gemeinsame Allianz-Lager.
+   */
+  harvestAllianceNodes(nowMs: number): {
+    changedAllianceIds: string[];
+    nodesUpdated: boolean;
+  } {
+    const changedSet = new Set<string>();
+    let nodesUpdated = false;
+
+    for (const node of this.allianceNodes.values()) {
+      if (!node.ownerAllianceId) continue;
+      const ali = this.alliances.get(node.ownerAllianceId);
+      if (!ali) {
+        node.ownerAllianceId = null;
+        node.ownerAllianceTag = null;
+        node.ownerAllianceName = null;
+        node.ownerEmblemColor = null;
+        node.capturedByStructureId = null;
+        nodesUpdated = true;
+        continue;
+      }
+      const elapsedMs = Math.max(0, nowMs - (node.lastHarvestAt || nowMs));
+      if (elapsedMs < 10_000) continue;
+
+      const stats = computeAllianceTerritoryStats(ali.skills);
+      const yieldMult = 1 + stats.allianceNodeYieldBonusPct / 100;
+      const effectivePerMin = node.ratePerMin * yieldMult;
+      const exactUnits = (elapsedMs / 60_000) * effectivePerMin;
+      const wholeUnits = Math.floor(exactUnits);
+      if (wholeUnits < 1) continue;
+
+      const currentStock = ali.warehouse?.[node.resource] || 0;
+      const cap = stats.warehouseCapacity;
+      const added = Math.max(0, Math.min(wholeUnits, cap - currentStock));
+      const consumedMs = Math.floor((wholeUnits / effectivePerMin) * 60_000);
+      node.lastHarvestAt = Math.min(nowMs, (node.lastHarvestAt || nowMs) + Math.max(1000, consumedMs));
+
+      if (added > 0) {
+        if (!ali.warehouse) ali.warehouse = createEmptyWarehouse();
+        ali.warehouse[node.resource] = currentStock + added;
+        ali.lastWarehouseHarvestAt = nowMs;
+        ali.updatedAt = nowMs;
+        node.totalHarvested = (node.totalHarvested || 0) + added;
+        changedSet.add(ali.allianceId);
+        nodesUpdated = true;
+      }
+    }
+
+    if (changedSet.size > 0 || nodesUpdated) {
+      for (const aid of changedSet) {
+        const ali = this.alliances.get(aid);
+        if (ali) {
+          this.alliances.set(aid, this.normalizeAlliance(ali));
+        }
+      }
+      this.schedulePersist();
+    }
+
+    return {
+      changedAllianceIds: Array.from(changedSet),
+      nodesUpdated,
+    };
   }
 
   getAllianceByUid(uid: string): AllianceDTO | null {
@@ -520,6 +941,7 @@ export class PersistentWorldStore {
   deleteAlliance(allianceId: string): void {
     this.alliances.delete(allianceId);
     this.allianceChats.delete(allianceId);
+    this.recomputeAllianceNodeOwnership(Date.now());
     this.schedulePersist();
   }
 
@@ -539,5 +961,30 @@ export class PersistentWorldStore {
     this.allianceChats.set(msg.allianceId, list);
     this.schedulePersist();
     return true;
+  }
+
+  appendAllianceActivity(
+    allianceId: string,
+    entry: Omit<AllianceActivityDTO, 'activityId'> & { activityId?: string }
+  ): AllianceDTO | null {
+    const existing = this.alliances.get(allianceId);
+    if (!existing) return null;
+    const norm = this.normalizeAlliance(existing);
+    const nextEntry: AllianceActivityDTO = {
+      activityId:
+        entry.activityId ||
+        `act_${(entry.createdAt || Date.now()).toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+      category: entry.category,
+      actorUid: entry.actorUid,
+      actorName: entry.actorName,
+      title: entry.title,
+      detail: entry.detail,
+      createdAt: entry.createdAt || Date.now(),
+    };
+    const nextLog = [nextEntry, ...(norm.activityLog || [])].slice(0, 80);
+    return this.upsertAlliance({
+      ...norm,
+      activityLog: nextLog,
+    });
   }
 }

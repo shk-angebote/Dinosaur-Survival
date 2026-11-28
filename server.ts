@@ -15,6 +15,7 @@ import type {
   AllianceDTO,
   AllianceMemberDTO,
   AllianceRank,
+  AllianceTotemDTO,
   BuildValidationRequest,
   DinoHuntCombatRequest,
   NodeOccupyRequest,
@@ -34,15 +35,27 @@ import type {
 import {
   ALLIANCE_CONTRIBUTION_PACKS,
   ALLIANCE_EMBLEM_COLORS,
+  ALLIANCE_HQ_BUILD_COST,
+  ALLIANCE_HQ_MIN_MEMBERS,
   ALLIANCE_RANKS,
+  ALLIANCE_RESOURCE_LABELS,
   ALLIANCE_SKILL_MAP,
+  ALLIANCE_STRUCTURE_MIN_SPACING,
+  ALLIANCE_TERRITORY_FIELD_SIZE,
+  ALLIANCE_TOTEM_BUILD_COST,
+  ALLIANCE_WAREHOUSE_XP_PER_UNIT,
+  are15x15FieldsConnected,
   canAssignRank,
+  canBuildAllianceStructure,
   canEditAllianceSettings,
   canKickMember,
   canSetPrioritySkill,
+  canSpendAllianceWarehouse,
   canUpgradeAllianceSkill,
   computeAllianceTerritoryStats,
+  createEmptyWarehouse,
   getSkillXpRequiredForNextLevel,
+  hasWarehouseResources,
   isSkillPrerequisiteMet,
   isValidAllianceRank,
 } from './src/shared/allianceConfig.ts';
@@ -51,7 +64,9 @@ import {
   createStaticWorldGrid,
   findFree2x2Spot,
   getChunkKey,
+  getStaticWorldTileState,
   resolveAuthoritativeDinoHunt,
+  TILE_FREE,
   validateBuildingUpgrade,
   validateSettlementPlacement2x2,
 } from './src/shared/gameEngine.ts';
@@ -192,10 +207,11 @@ async function startServer() {
       dynamicSpawns: Array.from(worldStore.dynamicSpawns.values()),
       volcano: volcanoSync.state,
       alliances: worldStore.getAllianceSummaries(),
+      allianceNodes: worldStore.getAllianceNodes(),
     };
   }
 
-  // Automatische 4-Wochen-Zyklus-Überwachung für die zentrale Vulkan-Zitadelle
+  // Automatische 4-Wochen-Zyklus-Überwachung (Vulkan) & Allianz-Sammelstellen-Ernte
   setInterval(() => {
     const nowMs = Date.now();
     const synced = worldStore.syncVolcanoCycle(nowMs);
@@ -213,6 +229,17 @@ async function startServer() {
         };
         worldStore.appendChat(sysMsg);
         broadcast({ type: 'chat:message', payload: sysMsg });
+      }
+    }
+
+    const harvested = worldStore.harvestAllianceNodes(nowMs);
+    if (harvested.nodesUpdated) {
+      broadcast({ type: 'world:alliance_nodes', payload: worldStore.getAllianceNodes() });
+    }
+    for (const aid of harvested.changedAllianceIds) {
+      const ali = worldStore.alliances.get(aid);
+      if (ali) {
+        publishAllianceUpdate(ali);
       }
     }
   }, 15000);
@@ -1045,6 +1072,25 @@ async function startServer() {
       v.recentBattles = [reinforceLog, ...(v.recentBattles || [])].slice(0, 24);
       worldStore.setVolcanoState(v);
       broadcast({ type: 'world:volcano', payload: v });
+      if (v.holderAllianceId && v.activeBuffs) {
+        const buffSummary = `+${v.activeBuffs.resourceProdPct}% Produktion · +${v.activeBuffs.troopSpeedPct}% Truppentempo (${v.activeBuffs.tierLabel})`;
+        const aliAfter = worldStore.appendAllianceActivity(v.holderAllianceId, {
+          category: 'territory',
+          actorUid: identity.uid,
+          actorName: tribeName,
+          title: 'Vulkan-Garnison verstärkt',
+          detail: `${tribeName} verstärkte die Vulkan-Zitadelle. Temporäre Allianz-Buffs: ${buffSummary}.`,
+          createdAt: nowMs,
+        });
+        if (aliAfter) {
+          appendAllianceSystemNotice(
+            aliAfter.allianceId,
+            `🌋 ${tribeName} hat die Vulkan-Garnison verstärkt! Alle Mitglieder erhalten jetzt ${buffSummary}.`,
+            nowMs
+          );
+          publishAllianceUpdate(aliAfter);
+        }
+      }
       res.json({
         ok: true,
         won: true,
@@ -1148,8 +1194,27 @@ async function startServer() {
     worldStore.setVolcanoState(v);
     broadcast({ type: 'world:volcano', payload: v });
 
-    // Server-Chronik im Welt-Chat bei Machtwechsel
+    // Server-Chronik im Welt-Chat & Allianz-Aktivitäten bei Machtwechsel
     if (attackerWon) {
+      if (v.holderAllianceId && v.activeBuffs) {
+        const buffSummary = `+${v.activeBuffs.resourceProdPct}% Produktion · +${v.activeBuffs.troopSpeedPct}% Truppentempo (${v.activeBuffs.tierLabel})`;
+        const aliAfter = worldStore.appendAllianceActivity(v.holderAllianceId, {
+          category: 'territory',
+          actorUid: identity.uid,
+          actorName: tribeName,
+          title: 'Vulkan-Zitadelle erobert',
+          detail: `${tribeName} eroberte den Vulkan! Alle Allianzmitglieder erhalten ${buffSummary}.`,
+          createdAt: nowMs,
+        });
+        if (aliAfter) {
+          appendAllianceSystemNotice(
+            aliAfter.allianceId,
+            `🌋 Sieg an der Vulkan-Zitadelle durch ${tribeName}! Temporäre Allianz-Buffs aktiviert: ${buffSummary}.`,
+            nowMs
+          );
+          publishAllianceUpdate(aliAfter);
+        }
+      }
       const chatNotice: WorldChatMessageDTO = {
         messageId: `sys_volc_win_${nowMs}_${Math.floor(Math.random() * 999)}`,
         uid: 'system_caldera',
@@ -1326,7 +1391,7 @@ async function startServer() {
       name,
       tag: rawTag,
       description,
-      notice: 'Willkommen! Spendet gemeinsam Rohstoffe im Allianz-Skillbaum, um unser Allianzgebiet auszubauen.',
+      notice: 'Willkommen! Spendet Rohstoffe ins Allianz-Lager, schaltet den Hauptstützpunkt (ab 10 Mitgliedern) und 15×15 Totempfähle frei!',
       emblemColor,
       openJoin,
       leaderUid: identity.uid,
@@ -1337,9 +1402,30 @@ async function startServer() {
       territoryCenter: { tileX, tileY },
       territoryRadius: baseStats.territoryRadius,
       totalSkillLevels: 0,
-      prioritySkillId: 'territory_outpost',
+      hq: null,
+      totems: [],
+      maxTotems: 0,
+      hqUnlocked: false,
+      totemUnlocked: false,
+      capturedNodeCount: 0,
+      prioritySkillId: 'territory_capacity',
+      warehouse: createEmptyWarehouse(),
+      warehouseCapacity: baseStats.warehouseCapacity,
+      warehouseTotalDonated: 0,
+      lastWarehouseHarvestAt: nowMs,
       members: [founder],
       skills: {},
+      activityLog: [
+        {
+          activityId: `act_create_${nowMs.toString(36)}`,
+          category: 'member',
+          actorUid: identity.uid,
+          actorName: tribeName,
+          title: 'Allianz gegründet',
+          detail: `${tribeName} hat [${rawTag}] ${name} gegründet (R5: Anführer).`,
+          createdAt: nowMs,
+        },
+      ],
       createdAt: nowMs,
       updatedAt: nowMs,
     });
@@ -1350,6 +1436,10 @@ async function startServer() {
       nowMs
     );
     publishAllianceUpdate(created);
+    if (worldStore.volcanoState.holderUid === identity.uid) {
+      worldStore.enrichVolcanoState(worldStore.volcanoState);
+      broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
+    }
 
     res.json({
       ok: true,
@@ -1418,13 +1508,25 @@ async function startServer() {
       joinedAt: nowMs,
     });
 
-    const updated = worldStore.upsertAlliance(normalized);
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(normalized).allianceId, {
+        category: 'member',
+        actorUid: identity.uid,
+        actorName: tribeName,
+        title: 'Neues Mitglied beigetreten',
+        detail: `${tribeName} ist der Allianz als Rekrut (R1) beigetreten.`,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(normalized);
     appendAllianceSystemNotice(
       updated.allianceId,
       `${tribeName} ist der Allianz als Rekrut (R1) beigetreten.`,
       nowMs
     );
     publishAllianceUpdate(updated);
+    if (worldStore.volcanoState.holderUid === identity.uid) {
+      worldStore.enrichVolcanoState(worldStore.volcanoState);
+      broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
+    }
 
     res.json({
       ok: true,
@@ -1454,6 +1556,11 @@ async function startServer() {
     if (remaining.length === 0) {
       worldStore.deleteAlliance(current.allianceId);
       broadcast({ type: 'alliance:removed', payload: { allianceId: current.allianceId } });
+      broadcast({ type: 'world:alliance_nodes', payload: worldStore.getAllianceNodes() });
+      if (worldStore.volcanoState.holderAllianceId === current.allianceId) {
+        worldStore.enrichVolcanoState(worldStore.volcanoState);
+        broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
+      }
       res.json({ ok: true, dissolved: true, serverTimeMs: nowMs });
       return;
     }
@@ -1466,15 +1573,24 @@ async function startServer() {
     }
 
     current.members = remaining;
-    const updated = worldStore.upsertAlliance(current);
-    appendAllianceSystemNotice(
-      updated.allianceId,
-      promotedName
-        ? `${leavingMember?.tribeName || 'Ein Mitglied'} hat die Allianz verlassen. ${promotedName} übernimmt als neuer Anführer (R5).`
-        : `${leavingMember?.tribeName || 'Ein Mitglied'} hat die Allianz verlassen.`,
-      nowMs
-    );
+    const leaveNotice = promotedName
+      ? `${leavingMember?.tribeName || 'Ein Mitglied'} hat die Allianz verlassen. ${promotedName} übernimmt als neuer Anführer (R5).`
+      : `${leavingMember?.tribeName || 'Ein Mitglied'} hat die Allianz verlassen.`;
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(current).allianceId, {
+        category: 'member',
+        actorUid: identity.uid,
+        actorName: leavingMember?.tribeName || 'Mitglied',
+        title: promotedName ? 'Austritt & Führungswechsel' : 'Mitglied ausgetreten',
+        detail: leaveNotice,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(current);
+    appendAllianceSystemNotice(updated.allianceId, leaveNotice, nowMs);
     publishAllianceUpdate(updated);
+    if (worldStore.volcanoState.holderUid === identity.uid) {
+      worldStore.enrichVolcanoState(worldStore.volcanoState);
+      broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
+    }
 
     res.json({ ok: true, dissolved: false, serverTimeMs: nowMs });
   });
@@ -1520,7 +1636,15 @@ async function startServer() {
       noticeText = `${actor.tribeName} hat ${target.tribeName} auf ${meta.code}: ${meta.name} gesetzt.`;
     }
 
-    const updated = worldStore.upsertAlliance(alliance);
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
+        category: 'member',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title: actor.rank === 4 && target.rank === 5 ? 'Führung übergeben' : 'Rang geändert',
+        detail: noticeText,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(alliance);
     appendAllianceSystemNotice(updated.allianceId, noticeText, nowMs);
     publishAllianceUpdate(updated);
     res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
@@ -1557,15 +1681,24 @@ async function startServer() {
     const nowMs = Date.now();
     const kickedUid = target.uid;
     alliance.members = alliance.members.filter((m) => m.uid !== kickedUid);
-    const updated = worldStore.upsertAlliance(alliance);
-    appendAllianceSystemNotice(
-      updated.allianceId,
-      `${target.tribeName} wurde von ${actor.tribeName} (${ALLIANCE_RANKS[actor.rank].name}) aus der Allianz entfernt.`,
-      nowMs
-    );
+    const kickNotice = `${target.tribeName} wurde von ${actor.tribeName} (${ALLIANCE_RANKS[actor.rank].name}) aus der Allianz entfernt.`;
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
+        category: 'member',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title: 'Mitglied entfernt',
+        detail: kickNotice,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(alliance);
+    appendAllianceSystemNotice(updated.allianceId, kickNotice, nowMs);
     publishAllianceUpdate(updated);
     // Informiere den entfernten Client, damit dessen Allianz-Ansicht sofort geleert wird
     sendToUid(kickedUid, { type: 'alliance:detail', payload: updated });
+    if (worldStore.volcanoState.holderUid === kickedUid) {
+      worldStore.enrichVolcanoState(worldStore.volcanoState);
+      broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
+    }
 
     res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
   });
@@ -1743,14 +1876,23 @@ async function startServer() {
     };
     actor.contributionXp = (actor.contributionXp || 0) + pack.xpGain;
 
-    const updated = worldStore.upsertAlliance(alliance);
+    const nowMs = Date.now();
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
+        category: 'donation',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title: `Skill-Spende: ${skillDef.name}`,
+        detail: `${actor.tribeName} spendete ${pack.amount} ${ALLIANCE_RESOURCE_LABELS[pack.resource]} für „${skillDef.name}“ (+${pack.xpGain} XP).`,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(alliance);
     publishAllianceUpdate(updated);
 
     res.json({
       ok: true,
       alliance: updated,
       xpGained: pack.xpGain,
-      serverTimeMs: Date.now(),
+      serverTimeMs: nowMs,
     });
   });
 
@@ -1812,12 +1954,17 @@ async function startServer() {
       xp: Math.max(0, cur.xp - reqXp),
     };
 
-    const updated = worldStore.upsertAlliance(alliance);
-    appendAllianceSystemNotice(
-      updated.allianceId,
-      `${actor.tribeName} (${ALLIANCE_RANKS[actor.rank].name}) hat „${skillDef.name}“ auf Stufe ${nextLevel} im Allianzgebiet ausgebaut!`,
-      nowMs
-    );
+    const upgradeNotice = `${actor.tribeName} (${ALLIANCE_RANKS[actor.rank].name}) hat „${skillDef.name}“ auf Stufe ${nextLevel} im Allianzgebiet ausgebaut!`;
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
+        category: 'project',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title: `Projekt abgeschlossen: ${skillDef.name} St.${nextLevel}`,
+        detail: upgradeNotice,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(alliance);
+    appendAllianceSystemNotice(updated.allianceId, upgradeNotice, nowMs);
     publishAllianceUpdate(updated);
 
     res.json({
@@ -1826,6 +1973,616 @@ async function startServer() {
       upgradedLevel: nextLevel,
       serverTimeMs: nowMs,
     });
+  });
+
+  // 17l. Gemeinsames Allianz-Lager: Ressourcen aus eigenem Dorf spenden (alle Ränge R1–R5)
+  app.post('/api/v1/alliances/warehouse/donate', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const actor = alliance.members.find((m) => m.uid === identity.uid);
+    if (!actor) {
+      res.status(403).json({ ok: false, error: 'Kein Mitglied dieser Allianz.' });
+      return;
+    }
+    const body = (req.body || {}) as { resource?: string; amount?: number };
+    const resource = body.resource as ResourceKey;
+    if (!VALID_TRADE_RESOURCES.has(resource)) {
+      res.status(400).json({ ok: false, error: 'Ungültige Ressource (meat, wood, stone, fur).' });
+      return;
+    }
+    const rawAmount = Math.floor(Number(body.amount || 0));
+    if (!Number.isFinite(rawAmount) || rawAmount < 1 || rawAmount > 2000) {
+      res.status(400).json({ ok: false, error: 'Spendenmenge muss zwischen 1 und 2.000 liegen.' });
+      return;
+    }
+
+    const stats = computeAllianceTerritoryStats(alliance.skills);
+    const currentStock = alliance.warehouse?.[resource] || 0;
+    const freeSpace = Math.max(0, stats.warehouseCapacity - currentStock);
+    if (freeSpace <= 0) {
+      res.status(409).json({
+        ok: false,
+        error: `Allianz-Lager für ${ALLIANCE_RESOURCE_LABELS[resource]} ist voll (${stats.warehouseCapacity}). Baut „Allianz-Lagerhaus“ aus.`,
+      });
+      return;
+    }
+
+    const donatedAmount = Math.min(rawAmount, freeSpace);
+    const xpEarned = Math.max(1, Math.round(donatedAmount * 0.5));
+    if (!alliance.warehouse) alliance.warehouse = createEmptyWarehouse();
+    alliance.warehouse[resource] = currentStock + donatedAmount;
+    alliance.warehouseTotalDonated = (alliance.warehouseTotalDonated || 0) + donatedAmount;
+    actor.contributionXp = (actor.contributionXp || 0) + xpEarned;
+
+    const nowMs = Date.now();
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
+        category: 'donation',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title: `Lager-Spende (+${donatedAmount} ${ALLIANCE_RESOURCE_LABELS[resource]})`,
+        detail: `${actor.tribeName} spendete ${donatedAmount} ${ALLIANCE_RESOURCE_LABELS[resource]} ins gemeinsame Allianz-Lager (+${xpEarned} XP).`,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(alliance);
+    publishAllianceUpdate(updated);
+    res.json({
+      ok: true,
+      alliance: updated,
+      donatedAmount,
+      xpEarned,
+      serverTimeMs: nowMs,
+    });
+  });
+
+  // 17m. Allianz-Skill aus dem gemeinsamen Allianz-Lager fördern (R4/R5, Einzel-Ressource oder Auto-Fill)
+  app.post('/api/v1/alliances/skill/fund-warehouse', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const actor = alliance.members.find((m) => m.uid === identity.uid);
+    if (!actor || !canSpendAllianceWarehouse(actor.rank)) {
+      res.status(403).json({
+        ok: false,
+        error: 'Nur Anführer (R5) und Vize-Anführer (R4) können Ressourcen aus dem Allianz-Lager einsetzen.',
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      skillId?: string;
+      resource?: string;
+      amount?: number;
+      autoFill?: boolean;
+    };
+    const skillId = typeof body.skillId === 'string' ? body.skillId.trim() : '';
+    const skillDef = ALLIANCE_SKILL_MAP[skillId];
+    if (!skillDef) {
+      res.status(400).json({ ok: false, error: 'Unbekannter Allianz-Skill.' });
+      return;
+    }
+    const pre = isSkillPrerequisiteMet(skillId, alliance.skills);
+    if (!pre.met) {
+      res.status(409).json({
+        ok: false,
+        error: `Voraussetzung fehlt: ${pre.requiredSkillName} Stufe ${pre.requiredLevel} benötigt.`,
+      });
+      return;
+    }
+    const cur = alliance.skills[skillId] || { level: 0, xp: 0 };
+    if (cur.level >= skillDef.maxLevel) {
+      res.status(409).json({ ok: false, error: `${skillDef.name} hat bereits die Maximalstufe erreicht.` });
+      return;
+    }
+    const reqXp = getSkillXpRequiredForNextLevel(skillId, cur.level);
+    const neededXp = Math.max(0, reqXp - cur.xp);
+    if (neededXp <= 0) {
+      res.status(409).json({
+        ok: false,
+        error: `${skillDef.name} hat bereits 100 % XP und kann sofort ausgebaut werden.`,
+      });
+      return;
+    }
+
+    if (!alliance.warehouse) alliance.warehouse = createEmptyWarehouse();
+    const spent: Partial<Record<ResourceKey, number>> = {};
+    let xpGained = 0;
+
+    if (body.autoFill) {
+      const order: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
+      let remXp = neededXp;
+      for (const resKey of order) {
+        if (remXp <= 0) break;
+        const available = Math.max(0, Math.floor(alliance.warehouse[resKey] || 0));
+        if (available <= 0) continue;
+        const rate = ALLIANCE_WAREHOUSE_XP_PER_UNIT[resKey];
+        const unitsForRem = Math.ceil(remXp / rate);
+        const toSpend = Math.min(available, unitsForRem);
+        if (toSpend <= 0) continue;
+        alliance.warehouse[resKey] = available - toSpend;
+        spent[resKey] = toSpend;
+        const gained = Math.min(remXp, Math.round(toSpend * rate));
+        xpGained += gained;
+        remXp = Math.max(0, remXp - gained);
+      }
+      if (xpGained <= 0) {
+        res.status(409).json({ ok: false, error: 'Das Allianz-Lager ist leer. Mitglieder müssen zuerst Rohstoffe spenden.' });
+        return;
+      }
+    } else {
+      const resKey = body.resource as ResourceKey;
+      if (!VALID_TRADE_RESOURCES.has(resKey)) {
+        res.status(400).json({ ok: false, error: 'Ungültige Lager-Ressource.' });
+        return;
+      }
+      const reqAmount = Math.floor(Number(body.amount || 0));
+      if (!Number.isFinite(reqAmount) || reqAmount < 1 || reqAmount > 5000) {
+        res.status(400).json({ ok: false, error: 'Ungültige Einsatzmenge (1–5.000).' });
+        return;
+      }
+      const available = Math.max(0, Math.floor(alliance.warehouse[resKey] || 0));
+      if (available < 1) {
+        res.status(409).json({ ok: false, error: `Kein ${ALLIANCE_RESOURCE_LABELS[resKey]} im Allianz-Lager vorhanden.` });
+        return;
+      }
+      const rate = ALLIANCE_WAREHOUSE_XP_PER_UNIT[resKey];
+      const maxUsefulUnits = Math.ceil(neededXp / rate);
+      const toSpend = Math.min(available, reqAmount, maxUsefulUnits);
+      alliance.warehouse[resKey] = available - toSpend;
+      spent[resKey] = toSpend;
+      xpGained = Math.min(neededXp, Math.max(1, Math.round(toSpend * rate)));
+    }
+
+    const nextXp = Math.min(reqXp, cur.xp + xpGained);
+    alliance.skills[skillId] = { level: cur.level, xp: nextXp };
+
+    const nowMs = Date.now();
+    const spentSummary = Object.entries(spent)
+      .filter(([, amt]) => (amt || 0) > 0)
+      .map(([k, amt]) => `${amt} ${ALLIANCE_RESOURCE_LABELS[k as ResourceKey]}`)
+      .join(', ');
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
+        category: nextXp >= reqXp ? 'project' : 'donation',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title:
+          nextXp >= reqXp
+            ? `Projekt bereit: ${skillDef.name}`
+            : `Lager-Förderung: ${skillDef.name}`,
+        detail: `${actor.tribeName} investierte ${spentSummary || 'Lager-Ressourcen'} in „${skillDef.name}“ (+${xpGained} XP).`,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(alliance);
+    if (nextXp >= reqXp) {
+      appendAllianceSystemNotice(
+        updated.allianceId,
+        `${actor.tribeName} hat „${skillDef.name}“ mit Mitteln aus dem Allianz-Lager vollständig gefüllt (${reqXp} XP)!`,
+        nowMs
+      );
+    }
+    publishAllianceUpdate(updated);
+    res.json({
+      ok: true,
+      alliance: updated,
+      xpGained,
+      spent,
+      serverTimeMs: nowMs,
+    });
+  });
+
+  // 17n. Allianz-Hauptstützpunkt (HQ) auf der Weltkarte bauen (Skill + mind. 10 Mitglieder erforderlich!)
+  app.post('/api/v1/alliances/hq/build', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const actor = alliance.members.find((m) => m.uid === identity.uid);
+    if (!actor || !canBuildAllianceStructure(actor.rank)) {
+      res.status(403).json({
+        ok: false,
+        error: 'Nur Anführer (R5) und Vize-Anführer (R4) können den Allianz-Hauptstützpunkt bauen.',
+      });
+      return;
+    }
+
+    const stats = computeAllianceTerritoryStats(alliance.skills);
+    if (!stats.hqUnlocked) {
+      res.status(409).json({
+        ok: false,
+        error: 'Schaltet zuerst den Skill „Allianz-Hauptstützpunkt“ (Stufe 1) im Allianz-Skillbaum frei.',
+      });
+      return;
+    }
+    if (alliance.members.length < ALLIANCE_HQ_MIN_MEMBERS) {
+      res.status(409).json({
+        ok: false,
+        error: `Mindestens ${ALLIANCE_HQ_MIN_MEMBERS} Allianz-Mitglieder erforderlich (aktuell ${alliance.members.length}/${ALLIANCE_HQ_MIN_MEMBERS}).`,
+      });
+      return;
+    }
+    if (alliance.hq) {
+      res.status(409).json({
+        ok: false,
+        error: `Euer Hauptstützpunkt steht bereits bei (${alliance.hq.tileX} | ${alliance.hq.tileY}).`,
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as { tileX?: number; tileY?: number };
+    const tileX = Math.floor(Number(body.tileX));
+    const tileY = Math.floor(Number(body.tileY));
+    if (!Number.isFinite(tileX) || !Number.isFinite(tileY) || tileX < 12 || tileY < 12 || tileX > 1188 || tileY > 1188) {
+      res.status(400).json({ ok: false, error: 'Koordinaten liegen zu nah am Kartenrand.' });
+      return;
+    }
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (getStaticWorldTileState(tileX + dx, tileY + dy) !== TILE_FREE) {
+          res.status(409).json({
+            ok: false,
+            error: 'Bauplatz blockiert (Vulkan-Caldera, Klippe oder NPC-Lager). Bitte freies Terrain wählen.',
+          });
+          return;
+        }
+      }
+    }
+    // Abstand zu fremden Hauptstützpunkten & Totems
+    for (const other of worldStore.alliances.values()) {
+      if (other.allianceId === alliance.allianceId) continue;
+      if (other.hq && Math.max(Math.abs(other.hq.tileX - tileX), Math.abs(other.hq.tileY - tileY)) < 10) {
+        res.status(409).json({
+          ok: false,
+          error: `Zu nah am Hauptstützpunkt von [${other.tag}] ${other.name}.`,
+        });
+        return;
+      }
+      for (const t of other.totems || []) {
+        if (Math.max(Math.abs(t.tileX - tileX), Math.abs(t.tileY - tileY)) < 8) {
+          res.status(409).json({
+            ok: false,
+            error: `Zu nah am Totempfahl-Gebiet von [${other.tag}] ${other.name}.`,
+          });
+          return;
+        }
+      }
+    }
+
+    if (!hasWarehouseResources(alliance.warehouse, ALLIANCE_HQ_BUILD_COST)) {
+      res.status(409).json({
+        ok: false,
+        error: `Nicht genug Rohstoffe im Allianz-Lager (benötigt: ${ALLIANCE_HQ_BUILD_COST.meat} Fleisch, ${ALLIANCE_HQ_BUILD_COST.wood} Holz, ${ALLIANCE_HQ_BUILD_COST.stone} Stein, ${ALLIANCE_HQ_BUILD_COST.fur} Fell).`,
+      });
+      return;
+    }
+
+    const nowMs = Date.now();
+    alliance.warehouse.meat -= ALLIANCE_HQ_BUILD_COST.meat;
+    alliance.warehouse.wood -= ALLIANCE_HQ_BUILD_COST.wood;
+    alliance.warehouse.stone -= ALLIANCE_HQ_BUILD_COST.stone;
+    alliance.warehouse.fur -= ALLIANCE_HQ_BUILD_COST.fur;
+
+    alliance.hq = {
+      tileX,
+      tileY,
+      fieldSize: ALLIANCE_TERRITORY_FIELD_SIZE,
+      builtAt: nowMs,
+      builtByUid: actor.uid,
+      builtByTribeName: actor.tribeName,
+    };
+    alliance.territoryCenter = { tileX, tileY };
+
+    const hqNotice = `${actor.tribeName} hat den Allianz-Hauptstützpunkt bei (${tileX} | ${tileY}) errichtet! Von hier aus können nun Allianz-Totempfähle (15×15) gebaut werden.`;
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
+        category: 'territory',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title: 'Hauptstützpunkt errichtet',
+        detail: hqNotice,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(alliance);
+    appendAllianceSystemNotice(updated.allianceId, `🏰 ${hqNotice}`, nowMs);
+    publishAllianceUpdate(updated);
+    res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
+  });
+
+  // 17o. Allianz-Hauptstützpunkt abbauen (nur Anführer R5; entfernt auch angeschlossene Totems, 50% Lager-Rückerstattung)
+  app.post('/api/v1/alliances/hq/dismantle', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const actor = alliance.members.find((m) => m.uid === identity.uid);
+    if (!actor || actor.rank !== 5) {
+      res.status(403).json({ ok: false, error: 'Nur der Anführer (R5) kann den Hauptstützpunkt abbauen.' });
+      return;
+    }
+    if (!alliance.hq) {
+      res.status(409).json({ ok: false, error: 'Es steht aktuell kein Allianz-Hauptstützpunkt.' });
+      return;
+    }
+
+    const nowMs = Date.now();
+    const stats = computeAllianceTerritoryStats(alliance.skills);
+    const cap = stats.warehouseCapacity;
+    alliance.warehouse.meat = Math.min(cap, (alliance.warehouse.meat || 0) + Math.floor(ALLIANCE_HQ_BUILD_COST.meat * 0.5));
+    alliance.warehouse.wood = Math.min(cap, (alliance.warehouse.wood || 0) + Math.floor(ALLIANCE_HQ_BUILD_COST.wood * 0.5));
+    alliance.warehouse.stone = Math.min(cap, (alliance.warehouse.stone || 0) + Math.floor(ALLIANCE_HQ_BUILD_COST.stone * 0.5));
+    alliance.warehouse.fur = Math.min(cap, (alliance.warehouse.fur || 0) + Math.floor(ALLIANCE_HQ_BUILD_COST.fur * 0.5));
+    alliance.hq = null;
+    alliance.totems = [];
+
+    worldStore.upsertAlliance(alliance);
+    const recomputed = worldStore.recomputeAllianceNodeOwnership(nowMs);
+    const hqDismantleNotice = `${actor.tribeName} hat den Allianz-Hauptstützpunkt abgebaut (50 % Baukosten ins Allianz-Lager erstattet).`;
+    const finalAlliance =
+      worldStore.appendAllianceActivity(alliance.allianceId, {
+        category: 'territory',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title: 'Hauptstützpunkt abgebaut',
+        detail: hqDismantleNotice,
+        createdAt: nowMs,
+      }) ||
+      worldStore.alliances.get(alliance.allianceId) ||
+      alliance;
+
+    appendAllianceSystemNotice(finalAlliance.allianceId, hqDismantleNotice, nowMs);
+    if (recomputed.changed) {
+      broadcast({ type: 'world:alliance_nodes', payload: worldStore.getAllianceNodes() });
+    }
+    publishAllianceUpdate(finalAlliance);
+    res.json({ ok: true, alliance: finalAlliance, serverTimeMs: nowMs });
+  });
+
+  // 17p. Allianz-Totempfahl (15×15 Gebietsfeld) vom HQ oder bestehenden Totempfahl aus bauen
+  app.post('/api/v1/alliances/totem/build', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const actor = alliance.members.find((m) => m.uid === identity.uid);
+    if (!actor || !canBuildAllianceStructure(actor.rank)) {
+      res.status(403).json({
+        ok: false,
+        error: 'Nur Anführer (R5) und Vize-Anführer (R4) können Allianz-Totempfähle errichten.',
+      });
+      return;
+    }
+    if (!alliance.hq) {
+      res.status(409).json({
+        ok: false,
+        error: 'Errichtet zuerst den Allianz-Hauptstützpunkt (ab 10 Mitgliedern), bevor Totempfähle gebaut werden können.',
+      });
+      return;
+    }
+
+    const stats = computeAllianceTerritoryStats(alliance.skills);
+    if (!stats.totemUnlocked || stats.maxTotems <= 0) {
+      res.status(409).json({
+        ok: false,
+        error: 'Schaltet zuerst den Skill „Allianz-Totempfähle“ im Allianz-Skillbaum frei.',
+      });
+      return;
+    }
+    if (alliance.totems.length >= stats.maxTotems) {
+      res.status(409).json({
+        ok: false,
+        error: `Totempfahl-Limit erreicht (${alliance.totems.length}/${stats.maxTotems}). Baut „Allianz-Totempfähle“ weiter aus.`,
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as { tileX?: number; tileY?: number };
+    const tileX = Math.floor(Number(body.tileX));
+    const tileY = Math.floor(Number(body.tileY));
+    if (!Number.isFinite(tileX) || !Number.isFinite(tileY) || tileX < 10 || tileY < 10 || tileX > 1190 || tileY > 1190) {
+      res.status(400).json({ ok: false, error: 'Koordinaten liegen zu nah am Kartenrand.' });
+      return;
+    }
+    if (getStaticWorldTileState(tileX, tileY) !== TILE_FREE) {
+      res.status(409).json({ ok: false, error: 'Bauplatz ist durch Terrain blockiert.' });
+      return;
+    }
+
+    // Muss vom Hauptstützpunkt oder einem bestehenden Totempfahl derselben Allianz ausgehen (15×15-Verbindung)
+    const connectedToHQ = are15x15FieldsConnected(tileX, tileY, alliance.hq.tileX, alliance.hq.tileY);
+    const connectedToTotem = alliance.totems.some((t) =>
+      are15x15FieldsConnected(tileX, tileY, t.tileX, t.tileY)
+    );
+    if (!connectedToHQ && !connectedToTotem) {
+      res.status(409).json({
+        ok: false,
+        error: 'Totempfahl muss an das 15×15-Gebiet eures Hauptstützpunkts oder eines bestehenden Totempfahls anschließen (max. 15 Kacheln Abstand).',
+      });
+      return;
+    }
+
+    // Mindestabstand zu eigenen Bauwerken & fremden Bauwerken
+    if (
+      Math.max(Math.abs(alliance.hq.tileX - tileX), Math.abs(alliance.hq.tileY - tileY)) <
+      ALLIANCE_STRUCTURE_MIN_SPACING
+    ) {
+      res.status(409).json({ ok: false, error: 'Zu nah am eigenen Hauptstützpunkt (mind. 3 Kacheln Abstand).' });
+      return;
+    }
+    for (const t of alliance.totems) {
+      if (Math.max(Math.abs(t.tileX - tileX), Math.abs(t.tileY - tileY)) < ALLIANCE_STRUCTURE_MIN_SPACING) {
+        res.status(409).json({ ok: false, error: 'Zu nah an einem eigenen Totempfahl (mind. 3 Kacheln Abstand).' });
+        return;
+      }
+    }
+    for (const other of worldStore.alliances.values()) {
+      if (other.allianceId === alliance.allianceId) continue;
+      if (other.hq && Math.max(Math.abs(other.hq.tileX - tileX), Math.abs(other.hq.tileY - tileY)) < 8) {
+        res.status(409).json({ ok: false, error: `Zu nah am Hauptstützpunkt von [${other.tag}].` });
+        return;
+      }
+      for (const t of other.totems || []) {
+        if (Math.max(Math.abs(t.tileX - tileX), Math.abs(t.tileY - tileY)) < ALLIANCE_STRUCTURE_MIN_SPACING) {
+          res.status(409).json({ ok: false, error: `Bauplatz durch Totempfahl von [${other.tag}] belegt.` });
+          return;
+        }
+      }
+    }
+
+    if (!hasWarehouseResources(alliance.warehouse, ALLIANCE_TOTEM_BUILD_COST)) {
+      res.status(409).json({
+        ok: false,
+        error: `Nicht genug Rohstoffe im Allianz-Lager (benötigt: ${ALLIANCE_TOTEM_BUILD_COST.meat} Fleisch, ${ALLIANCE_TOTEM_BUILD_COST.wood} Holz, ${ALLIANCE_TOTEM_BUILD_COST.stone} Stein, ${ALLIANCE_TOTEM_BUILD_COST.fur} Fell).`,
+      });
+      return;
+    }
+
+    const nowMs = Date.now();
+    alliance.warehouse.meat -= ALLIANCE_TOTEM_BUILD_COST.meat;
+    alliance.warehouse.wood -= ALLIANCE_TOTEM_BUILD_COST.wood;
+    alliance.warehouse.stone -= ALLIANCE_TOTEM_BUILD_COST.stone;
+    alliance.warehouse.fur -= ALLIANCE_TOTEM_BUILD_COST.fur;
+
+    const newTotem: AllianceTotemDTO = {
+      totemId: `totem_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      tileX,
+      tileY,
+      fieldSize: ALLIANCE_TERRITORY_FIELD_SIZE,
+      builtAt: nowMs,
+      builtByUid: actor.uid,
+      builtByTribeName: actor.tribeName,
+    };
+    alliance.totems.push(newTotem);
+
+    worldStore.upsertAlliance(alliance);
+    const recomputed = worldStore.recomputeAllianceNodeOwnership(nowMs);
+    const capturedNow = recomputed.newlyCapturedByAlliance.get(alliance.allianceId) || [];
+    const baseTotemCount = (worldStore.alliances.get(alliance.allianceId) || alliance).totems.length;
+    const captureSummary =
+      capturedNow.length > 0
+        ? ` Angeschlossene Allianz-Sammelstellen: ${capturedNow.map((n) => n.name).join(', ')} (sammeln jetzt automatisch fürs Allianz-Lager!).`
+        : '';
+    const totemDetail = `${actor.tribeName} hat Totempfahl #${baseTotemCount} bei (${tileX} | ${tileY}) errichtet (15×15 Gebietsfeld).${captureSummary}`;
+    const finalAlliance =
+      worldStore.appendAllianceActivity(alliance.allianceId, {
+        category: 'territory',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title:
+          capturedNow.length > 0
+            ? `Totempfahl #${baseTotemCount} & ${capturedNow.length} Sammelstelle${capturedNow.length > 1 ? 'n' : ''}`
+            : `Totempfahl #${baseTotemCount} errichtet`,
+        detail: totemDetail,
+        createdAt: nowMs,
+      }) ||
+      worldStore.alliances.get(alliance.allianceId) ||
+      alliance;
+
+    appendAllianceSystemNotice(finalAlliance.allianceId, `🗿 ${totemDetail}`, nowMs);
+
+    if (recomputed.changed) {
+      broadcast({ type: 'world:alliance_nodes', payload: worldStore.getAllianceNodes() });
+    }
+    for (const aid of recomputed.affectedAllianceIds) {
+      if (aid !== finalAlliance.allianceId) {
+        const other = worldStore.alliances.get(aid);
+        if (other) publishAllianceUpdate(other);
+      }
+    }
+    publishAllianceUpdate(finalAlliance);
+    res.json({
+      ok: true,
+      alliance: finalAlliance,
+      capturedNodes: capturedNow.length,
+      serverTimeMs: nowMs,
+    });
+  });
+
+  // 17q. Allianz-Totempfahl abbauen (R4/R5)
+  app.post('/api/v1/alliances/totem/dismantle', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const actor = alliance.members.find((m) => m.uid === identity.uid);
+    if (!actor || !canBuildAllianceStructure(actor.rank)) {
+      res.status(403).json({
+        ok: false,
+        error: 'Nur Anführer (R5) und Vize-Anführer (R4) können Totempfähle abbauen.',
+      });
+      return;
+    }
+    const body = (req.body || {}) as { totemId?: string };
+    if (!isValidId(body.totemId)) {
+      res.status(400).json({ ok: false, error: 'Ungültige Totempfahl-ID.' });
+      return;
+    }
+    const idx = alliance.totems.findIndex((t) => t.totemId === body.totemId);
+    if (idx === -1) {
+      res.status(404).json({ ok: false, error: 'Totempfahl nicht gefunden.' });
+      return;
+    }
+
+    const nowMs = Date.now();
+    const removed = alliance.totems[idx];
+    alliance.totems.splice(idx, 1);
+
+    worldStore.upsertAlliance(alliance);
+    const recomputed = worldStore.recomputeAllianceNodeOwnership(nowMs);
+    const totemDismantleDetail = `${actor.tribeName} hat den Totempfahl bei (${removed.tileX} | ${removed.tileY}) abgebaut.`;
+    const finalAlliance =
+      worldStore.appendAllianceActivity(alliance.allianceId, {
+        category: 'territory',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title: 'Totempfahl abgebaut',
+        detail: totemDismantleDetail,
+        createdAt: nowMs,
+      }) ||
+      worldStore.alliances.get(alliance.allianceId) ||
+      alliance;
+
+    appendAllianceSystemNotice(finalAlliance.allianceId, totemDismantleDetail, nowMs);
+    if (recomputed.changed) {
+      broadcast({ type: 'world:alliance_nodes', payload: worldStore.getAllianceNodes() });
+    }
+    publishAllianceUpdate(finalAlliance);
+    res.json({ ok: true, alliance: finalAlliance, serverTimeMs: nowMs });
   });
 
   // ==================== FRONTEND AUSLIEFERUNG (VITE DEV ODER PROD DIST) ====================

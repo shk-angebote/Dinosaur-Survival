@@ -11,8 +11,10 @@ import type {
 interface VillageTrainingWidgetProps {
   visible: boolean;
   resources: ResourceStock;
+  sapphires: number;
   training: TroopTrainingSnapshot | null;
   onTrainMultiple: (orders: Partial<Record<TroopKey, number>>) => BatchTrainResult;
+  onAccelerateTraining: (troopType: TroopKey) => boolean;
   onOpenBarracks: (troopType: TroopKey) => void;
 }
 
@@ -73,8 +75,10 @@ function calcUnitOrderDurationSec(slot: BarracksSlotSnapshot, qty: number): numb
 export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
   visible,
   resources,
+  sapphires,
   training,
   onTrainMultiple,
+  onAccelerateTraining,
   onOpenBarracks,
 }) => {
   const [open, setOpen] = useState(false);
@@ -569,17 +573,44 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                     </div>
                   )}
 
-                  {isRunning && slot.activeJob && (
-                    <div className="vtr-row-progress">
-                      <div className="vtr-row-foot">
-                        <span>{fmtNum(slot.activeJob.count)}× in Ausbildung</span>
-                        <span className="mono">{Math.round(activePct)}%</span>
+                  {isRunning && slot.activeJob && (() => {
+                    const sapCost = Math.max(1, Math.ceil(Math.max(0, activeRem) / 30));
+                    const canPaySap = sapphires >= sapCost;
+                    return (
+                      <div className="vtr-row-progress">
+                        <div className="vtr-row-foot">
+                          <span>{fmtNum(slot.activeJob.count)}× in Ausbildung</span>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <span className="mono">{Math.round(activePct)}%</span>
+                            <button
+                              type="button"
+                              className="sapphire-inline-btn"
+                              disabled={!canPaySap}
+                              onClick={() => {
+                                const ok = onAccelerateTraining(tk);
+                                setFeedback({
+                                  kind: ok ? 'ok' : 'err',
+                                  text: ok
+                                    ? `${slot.name} mit ${sapCost} Saphiren sofort fertiggestellt!`
+                                    : `Nicht genügend Saphire (${sapphires}/${sapCost}).`,
+                                });
+                              }}
+                              title={`Mit ${sapCost} Saphiren sofort abschließen`}
+                            >
+                              <svg width="11" height="11" viewBox="0 0 24 24" fill="rgba(56,189,248,0.28)" stroke="#38bdf8" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <polygon points="6 3 18 3 22 9 12 22 2 9 6 3" />
+                              </svg>
+                              <span className="mono">{sapCost}</span>
+                              <span>Sofort</span>
+                            </button>
+                          </div>
+                        </div>
+                        <div className="vtr-prog-track">
+                          <div className="vtr-prog-fill" style={{ width: `${activePct.toFixed(1)}%` }} />
+                        </div>
                       </div>
-                      <div className="vtr-prog-track">
-                        <div className="vtr-prog-fill" style={{ width: `${activePct.toFixed(1)}%` }} />
-                      </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   {isReady && (
                     <div className="vtr-row-foot">

@@ -15,6 +15,7 @@ import type {
   TeleportResponse,
   VolcanoAttackRequest,
   VolcanoAttackResponse,
+  WorldAllianceNodeDTO,
   WorldChatMessageDTO,
   WorldDynamicSpawnDTO,
   WorldMarchDTO,
@@ -52,11 +53,17 @@ import {
   fetchWorldState,
   GameRealtimeSocket,
   postAllianceChat,
+  postAllianceHQBuild,
+  postAllianceHQDismantle,
   postAllianceKick,
   postAllianceRank,
   postAllianceSettings,
   postAllianceSkillContribute,
+  postAllianceSkillFundFromWarehouse,
   postAllianceSkillUpgrade,
+  postAllianceTotemBuild,
+  postAllianceTotemDismantle,
+  postAllianceWarehouseDonate,
   postAuthGuest,
   postChatMessage,
   postCreateAlliance,
@@ -144,6 +151,8 @@ export interface BridgeCallbacks {
     nodeOccupants: WorldNodeOccupantDTO[];
     dynamicSpawns: WorldDynamicSpawnDTO[];
     volcano: WorldVolcanoStateDTO | null;
+    alliances: AllianceSummaryDTO[];
+    allianceNodes: WorldAllianceNodeDTO[];
     onlinePlayers: number;
   }) => void;
   onNodeContest?: (contest: WorldNodeContestResultDTO, myUid: string) => void;
@@ -227,6 +236,7 @@ class DinoMultiplayerBridge {
   private dynamicSpawnsMap = new Map<string, WorldDynamicSpawnDTO>();
   private volcanoState: WorldVolcanoStateDTO | null = null;
   private alliancesMap = new Map<string, AllianceSummaryDTO>();
+  private allianceNodesMap = new Map<string, WorldAllianceNodeDTO>();
   private myAlliance: AllianceDTO | null = null;
   private allianceChatMap = new Map<string, AllianceChatMessageDTO>();
   private handledContestIds = new Set<string>();
@@ -442,6 +452,7 @@ class DinoMultiplayerBridge {
     dynamicSpawns: WorldDynamicSpawnDTO[];
     volcano: WorldVolcanoStateDTO | null;
     alliances: AllianceSummaryDTO[];
+    allianceNodes: WorldAllianceNodeDTO[];
     myAlliance: AllianceDTO | null;
     allianceChat: AllianceChatMessageDTO[];
     chat: WorldChatMessageDTO[];
@@ -463,6 +474,7 @@ class DinoMultiplayerBridge {
     const alliances = Array.from(this.alliancesMap.values()).sort(
       (a, b) => b.totalPower - a.totalPower || b.memberCount - a.memberCount || a.createdAt - b.createdAt
     );
+    const allianceNodes = Array.from(this.allianceNodesMap.values());
     const allianceChat = this.myAlliance
       ? Array.from(this.allianceChatMap.values())
           .filter((m) => m.allianceId === this.myAlliance?.allianceId)
@@ -484,6 +496,7 @@ class DinoMultiplayerBridge {
       dynamicSpawns,
       volcano: this.volcanoState,
       alliances,
+      allianceNodes,
       myAlliance: this.myAlliance,
       allianceChat,
       chat,
@@ -691,6 +704,10 @@ class DinoMultiplayerBridge {
       for (const ali of world.alliances || []) {
         this.alliancesMap.set(ali.allianceId, ali);
       }
+      this.allianceNodesMap.clear();
+      for (const node of world.allianceNodes || []) {
+        this.allianceNodesMap.set(node.nodeId, node);
+      }
       this.syncState = 'synced';
       this.emitSession();
       this.emitWorld();
@@ -775,6 +792,12 @@ class DinoMultiplayerBridge {
           this.alliancesMap.set(ali.allianceId, ali);
         }
       }
+      if (Array.isArray(w.allianceNodes)) {
+        this.allianceNodesMap.clear();
+        for (const node of w.allianceNodes) {
+          this.allianceNodesMap.set(node.nodeId, node);
+        }
+      }
       this.emitSession();
       this.emitWorld();
       this.emitChat();
@@ -814,16 +837,22 @@ class DinoMultiplayerBridge {
     } else if (ev.type === 'world:volcano') {
       this.volcanoState = ev.payload;
       this.emitWorld();
+    } else if (ev.type === 'world:alliance_nodes') {
+      this.allianceNodesMap.clear();
+      for (const node of ev.payload || []) {
+        this.allianceNodesMap.set(node.nodeId, node);
+      }
+      this.emitWorld();
     } else if (ev.type === 'alliance:summary') {
       this.alliancesMap.set(ev.payload.allianceId, ev.payload);
-      this.notifyListeners();
+      this.emitWorld();
     } else if (ev.type === 'alliance:removed') {
       this.alliancesMap.delete(ev.payload.allianceId);
       if (this.myAlliance?.allianceId === ev.payload.allianceId) {
         this.myAlliance = null;
         this.allianceChatMap.clear();
       }
-      this.notifyListeners();
+      this.emitWorld();
     } else if (ev.type === 'alliance:detail') {
       const myUid = this.getSession().uid;
       const isStillMember = ev.payload.members.some((m) => m.uid === myUid);
@@ -2003,6 +2032,12 @@ class DinoMultiplayerBridge {
         territoryCenter: alliance.territoryCenter,
         territoryRadius: alliance.territoryRadius,
         totalSkillLevels: alliance.totalSkillLevels,
+        hq: alliance.hq,
+        totems: alliance.totems,
+        maxTotems: alliance.maxTotems,
+        hqUnlocked: alliance.hqUnlocked,
+        totemUnlocked: alliance.totemUnlocked,
+        capturedNodeCount: alliance.capturedNodeCount,
         createdAt: alliance.createdAt,
         updatedAt: alliance.updatedAt,
       };
@@ -2016,7 +2051,7 @@ class DinoMultiplayerBridge {
     } else {
       this.allianceChatMap.clear();
     }
-    this.notifyListeners();
+    this.emitWorld();
   }
 
   async refreshMyAlliance(): Promise<AllianceDTO | null> {
@@ -2258,6 +2293,112 @@ class DinoMultiplayerBridge {
     }
   }
 
+  async donateToAllianceWarehouse(
+    resource: ResourceKey,
+    amount: number
+  ): Promise<{ ok: boolean; alliance?: AllianceDTO; donatedAmount?: number; xpEarned?: number; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    try {
+      const resp = await postAllianceWarehouseDonate({ resource, amount }, token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance, donatedAmount: resp.donatedAmount, xpEarned: resp.xpEarned };
+      }
+      return { ok: false, error: resp.error || 'Spende ins Allianz-Lager fehlgeschlagen.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async fundAllianceSkillFromWarehouse(payload: {
+    skillId: string;
+    resource?: ResourceKey;
+    amount?: number;
+    autoFill?: boolean;
+  }): Promise<{ ok: boolean; alliance?: AllianceDTO; xpGained?: number; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    try {
+      const resp = await postAllianceSkillFundFromWarehouse(payload, token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance, xpGained: resp.xpGained };
+      }
+      return { ok: false, error: resp.error || 'Skill-Förderung aus dem Allianz-Lager fehlgeschlagen.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async buildAllianceHQ(
+    tileX: number,
+    tileY: number
+  ): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    try {
+      const resp = await postAllianceHQBuild({ tileX, tileY }, token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance };
+      }
+      return { ok: false, error: resp.error || 'Hauptstützpunkt konnte nicht gebaut werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async dismantleAllianceHQ(): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    try {
+      const resp = await postAllianceHQDismantle(token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance };
+      }
+      return { ok: false, error: resp.error || 'Hauptstützpunkt konnte nicht abgebaut werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async buildAllianceTotem(
+    tileX: number,
+    tileY: number
+  ): Promise<{ ok: boolean; alliance?: AllianceDTO; capturedNodes?: number; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    try {
+      const resp = await postAllianceTotemBuild({ tileX, tileY }, token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance, capturedNodes: resp.capturedNodes };
+      }
+      return { ok: false, error: resp.error || 'Totempfahl konnte nicht gebaut werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async dismantleAllianceTotem(
+    totemId: string
+  ): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    try {
+      const resp = await postAllianceTotemDismantle({ totemId }, token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance };
+      }
+      return { ok: false, error: resp.error || 'Totempfahl konnte nicht abgebaut werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
   private emitSession(): void {
     this.callbacks.onSessionChange?.(this.getSession());
     this.notifyListeners();
@@ -2271,6 +2412,8 @@ class DinoMultiplayerBridge {
       nodeOccupants: w.nodeOccupants,
       dynamicSpawns: w.dynamicSpawns,
       volcano: w.volcano,
+      alliances: w.alliances,
+      allianceNodes: w.allianceNodes,
       onlinePlayers: w.onlinePlayers,
     });
     this.notifyListeners();

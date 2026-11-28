@@ -1,8 +1,15 @@
 /* eslint-disable */
+import {
+  computeVolcanoAllianceBuffs,
+  getVolcanoHeroBuffProfile,
+  previewVolcanoSquadBuffs,
+} from '../shared/volcanoBuffs';
+
 // Extrahierte Spiel-Engine aus dem ursprünglichen Monolithen — sauber eingebunden in die React/TypeScript-Struktur.
 let runtimeInitialized = false;
 let runtimeHandle = {
   jumpToWorldTile() {},
+  startAlliancePlacement() {},
   forceSave() {},
 };
 
@@ -1612,6 +1619,7 @@ export function initGameRuntime(hooks = {}) {
               stone: 110,
               fur: 70
             },
+            sapphires: 120,
             ember: 92,
             fireMode: 'normal',      // 'normal' | 'overheat' (dauerhaft gespeichert)
             morale: 100,
@@ -1994,6 +2002,8 @@ export function initGameRuntime(hooks = {}) {
           nodeOccupants: [],
           dynamicSpawns: [],
           volcano: null,
+          alliances: [],
+          allianceNodes: [],
           chat: [],
           onlinePlayers: 1,
           chatOpen: false,
@@ -2118,6 +2128,132 @@ export function initGameRuntime(hooks = {}) {
           offsetTileY: 0
         };
 
+        // Zustand der 15x15 Allianz-Bauvorschau (Allianz-Hauptstützpunkt & Allianz-Totempfahl)
+        const ALLIANCE_FIELD_SIZE = 15;
+        const ALLIANCE_FIELD_HALF = 7;
+        const ALLIANCE_STRUCT_MIN_SPACING = 3;
+        const allianceBuildGhost = {
+          active: false,
+          kind: 'hq', // 'hq' | 'totem'
+          cx: DEFAULT_HOME_TILE.x + 10,
+          cy: DEFAULT_HOME_TILE.y,
+          valid: false,
+          validation: null,
+          dragging: false,
+          pointerId: null,
+          offsetTileX: 0,
+          offsetTileY: 0,
+          submitting: false
+        };
+
+        function getMyAllianceLive() {
+          if (window.DinoMultiplayer && typeof window.DinoMultiplayer.getWorldData === 'function') {
+            const wd = window.DinoMultiplayer.getWorldData();
+            if (wd && wd.myAlliance) return wd.myAlliance;
+          }
+          return null;
+        }
+
+        function validateAlliancePlacement(kind, cx, cy) {
+          const tx = Math.round(Number(cx) || 0);
+          const ty = Math.round(Number(cy) || 0);
+          const myAli = getMyAllianceLive();
+          if (!myAli) {
+            return { valid: false, reason: 'Du bist in keiner Allianz.', capturedNodes: [], newlyCaptured: 0 };
+          }
+          const inBounds =
+            tx >= ALLIANCE_FIELD_HALF + 1 &&
+            tx <= WORLD_GRID_COLS - ALLIANCE_FIELD_HALF - 2 &&
+            ty >= ALLIANCE_FIELD_HALF + 1 &&
+            ty <= WORLD_GRID_ROWS - ALLIANCE_FIELD_HALF - 2;
+          let valid = true;
+          let reason = '';
+
+          if (!inBounds) {
+            valid = false;
+            reason = 'Zu nah am Kartenrand (15×15 Feld)';
+          } else {
+            const tileSt = getWorldTileState(tx, ty);
+            if (tileSt !== TILE_FREE) {
+              valid = false;
+              reason =
+                tileSt === TILE_BLOCKED
+                  ? 'Hindernis (Vulkan / Höhle / Klippe)'
+                  : 'Kachel durch Sammelstelle oder Lager belegt';
+            }
+          }
+
+          // Prüfe 2×2-Fußabdruck aller Siedlungen
+          if (valid) {
+            const home = getHomePos();
+            if (tx >= home.tileX && tx <= home.tileX + 1 && ty >= home.tileY && ty <= home.tileY + 1) {
+              valid = false;
+              reason = 'Auf eigener Siedlung nicht baubar';
+            }
+          }
+          if (valid && Array.isArray(mpWorld.settlements)) {
+            for (const s of mpWorld.settlements) {
+              if (tx >= s.tileX && tx <= s.tileX + 1 && ty >= s.tileY && ty <= s.tileY + 1) {
+                valid = false;
+                reason = `Belegt durch ${s.tribeName || 'Spielerstamm'}`;
+                break;
+              }
+            }
+          }
+
+          // Prüfe Mindestabstand (3 Kacheln) zu bestehenden HQs und Totempfählen aller Allianzen
+          if (valid) {
+            for (const ali of mpWorld.alliances || []) {
+              if (ali.hq) {
+                if (Math.max(Math.abs(tx - ali.hq.tileX), Math.abs(ty - ali.hq.tileY)) < ALLIANCE_STRUCT_MIN_SPACING) {
+                  valid = false;
+                  reason = `Zu nah an [${ali.tag}] HQ (min. ${ALLIANCE_STRUCT_MIN_SPACING} Kacheln)`;
+                  break;
+                }
+              }
+              for (const t of ali.totems || []) {
+                if (Math.max(Math.abs(tx - t.tileX), Math.abs(ty - t.tileY)) < ALLIANCE_STRUCT_MIN_SPACING) {
+                  valid = false;
+                  reason = `Zu nah an [${ali.tag}] Totempfahl (min. ${ALLIANCE_STRUCT_MIN_SPACING} Kacheln)`;
+                  break;
+                }
+              }
+              if (!valid) break;
+            }
+          }
+
+          // Für Totempfähle: muss nahtlos an HQ oder bestehenden eigenen Totempfahl anschließen (Chebyshev <= 15)
+          if (valid && kind === 'totem') {
+            if (!myAli.hq) {
+              valid = false;
+              reason = 'Zuerst Allianz-Hauptstützpunkt errichten';
+            } else {
+              const anchors = [myAli.hq, ...(myAli.totems || [])];
+              const connected = anchors.some(
+                (a) => Math.max(Math.abs(tx - a.tileX), Math.abs(ty - a.tileY)) <= ALLIANCE_FIELD_SIZE
+              );
+              if (!connected) {
+                valid = false;
+                reason = 'Muss an HQ oder bestehenden Totempfahl (max. 15 Kacheln) anschließen';
+              }
+            }
+          }
+
+          // Ermittle alle Allianz-Sammelstellen innerhalb des 15×15-Gebietsfelds [tx-7..tx+7] × [ty-7..ty+7]
+          const capturedNodes = [];
+          let newlyCaptured = 0;
+          for (const an of mpWorld.allianceNodes || []) {
+            if (Math.abs(an.tileX - tx) <= ALLIANCE_FIELD_HALF && Math.abs(an.tileY - ty) <= ALLIANCE_FIELD_HALF) {
+              capturedNodes.push(an);
+              if (an.ownerAllianceId !== myAli.allianceId) {
+                newlyCaptured += 1;
+              }
+            }
+          }
+
+          return { valid, reason, capturedNodes, newlyCaptured };
+        }
+
         function isOverheatMode() {
           return state.fireMode === 'overheat';
         }
@@ -2149,6 +2285,9 @@ export function initGameRuntime(hooks = {}) {
               ...fresh,
               ...parsed,
               resources: { ...fresh.resources, ...(parsed.resources || {}) },
+              sapphires: Number.isFinite(Number(parsed.sapphires))
+                ? Math.max(0, Math.floor(Number(parsed.sapphires)))
+                : fresh.sapphires,
               pop: { ...fresh.pop, ...(parsed.pop || {}) },
               weather: { ...fresh.weather, ...(parsed.weather || {}) },
               troops: { ...fresh.troops, ...(parsed.troops || {}) },
@@ -2406,7 +2545,9 @@ export function initGameRuntime(hooks = {}) {
         function getExpeditionDuration(expDef) {
           const trackers = state.buildings.scout.workers || 0;
           const heroBonus = getHeroBonuses();
-          let dur = expDef.duration / (1 + trackers * 0.06 + heroBonus.march);
+          const volcBuffs = getActiveVolcanoAllianceBuffs();
+          const volcSpeedBonus = volcBuffs.active ? volcBuffs.troopSpeedPct / 100 : 0;
+          let dur = expDef.duration / (1 + trackers * 0.06 + heroBonus.march + volcSpeedBonus);
           if (hasTech('nets')) dur *= 0.8; // -20% Expeditionsdauer
           return Math.max(15, Math.round(dur));
         }
@@ -3157,6 +3298,12 @@ export function initGameRuntime(hooks = {}) {
             state.inventory[itemId] -= 1;
             SoundFX.play('stoke');
             showToast(`${targetLabel} um ${fmtDuration(itemDef.seconds)} beschleunigt!`, 'ok');
+            pushVillageNotice({
+              key: `speedup-${targetLabel}`,
+              kind: 'sapphire',
+              title: 'Beschleuniger eingesetzt',
+              detail: `${targetLabel} um ${fmtDuration(itemDef.seconds)} verkürzt`
+            });
             saveState();
             renderAll();
           }
@@ -3305,6 +3452,13 @@ export function initGameRuntime(hooks = {}) {
           };
           SoundFX.play('build');
           showToast(`${count}× ${def.name} werden ausgebildet!`, 'ok');
+          pushVillageNotice({
+            key: `train-${troopType}`,
+            kind: 'train',
+            title: 'Ausbildung gestartet',
+            detail: `${fmtNum(count)}× ${def.name} · Dauer ${fmtDuration(dur)}`,
+            pct: 5
+          });
           saveState();
           renderAll();
         }
@@ -3905,8 +4059,10 @@ export function initGameRuntime(hooks = {}) {
             targetMorale -= Math.round(14 * coldRes);
           }
           targetMorale = Math.max(30, Math.min(100, targetMorale));
-          const sovereignProdMult = isOwnTribeVolcanoRuler() ? 1.2 : 1.0;
-          const prodMult = (0.5 + (targetMorale / 100) * 0.5) * sovereignProdMult; // 65%..100% (+20% als Vulkan-Herrscher)
+          const volcBuffs = getActiveVolcanoAllianceBuffs();
+          const volcanoProdBonus = volcBuffs.active ? volcBuffs.resourceProdPct / 100 : 0;
+          const sovereignProdMult = (isOwnTribeVolcanoRuler() ? 1.2 : 1.0) + volcanoProdBonus;
+          const prodMult = (0.5 + (targetMorale / 100) * 0.5) * sovereignProdMult; // 65%..100% + Vulkan-Allianz-Buffs
 
           // Jagdhütte (Fleisch & Fell)
           const hLvl = state.buildings.hunter.level;
@@ -4036,6 +4192,178 @@ export function initGameRuntime(hooks = {}) {
           }, 3200);
         }
 
+        /* --- SAPHIRE-WÄHRUNG & IN-GAME-BENACHRICHTIGUNGSLEISTE IM DORF --- */
+        const SAPPHIRE_ICON_SVG =
+          '<svg width="13" height="13" viewBox="0 0 24 24" fill="rgba(56,189,248,0.28)" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 18 3 22 9 12 22 2 9 6 3"/><path d="M2 9h20M12 22 8.5 9 12 3l3.5 6L12 22Z"/></svg>';
+
+        function getSapphireBalance() {
+          return Math.max(0, Math.floor(Number(state && state.sapphires ? state.sapphires : 0)));
+        }
+
+        function addSapphires(amount) {
+          const n = Math.floor(Number(amount || 0));
+          if (!Number.isFinite(n) || n <= 0) return;
+          state.sapphires = getSapphireBalance() + n;
+        }
+
+        function getSapphireInstantCost(remSec) {
+          const sec = Math.max(0, Number(remSec || 0));
+          return Math.max(1, Math.ceil(sec / 30));
+        }
+
+        function pushVillageNotice({ key, kind = 'build', title, detail, pct = null, done = false }) {
+          const bar = document.getElementById('villageNotifyBar');
+          if (!bar || !title) return;
+
+          const noticeKey = String(key || `${kind}:${title}`);
+          const existing = Array.from(bar.children).find((node) => node.dataset.noticeKey === noticeKey);
+          if (existing) {
+            if (existing._hideTimer) clearTimeout(existing._hideTimer);
+            existing.remove();
+          }
+
+          while (bar.children.length >= 2) {
+            const oldest = bar.firstElementChild;
+            if (oldest && oldest._hideTimer) clearTimeout(oldest._hideTimer);
+            if (oldest) oldest.remove();
+          }
+
+          let iconSvg =
+            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg>';
+          if (kind === 'train') {
+            iconSvg =
+              '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19 19 13"/><path d="M16 16 20 20"/><path d="M19 21 21 19"/></svg>';
+          } else if (kind === 'sapphire') {
+            iconSvg = SAPPHIRE_ICON_SVG;
+          }
+
+          const card = document.createElement('div');
+          card.className = `village-notice-card is-${kind}${done ? ' is-done' : ''}`;
+          card.dataset.noticeKey = noticeKey;
+
+          const showBar = typeof pct === 'number' && Number.isFinite(pct);
+          const clampedPct = showBar ? Math.max(0, Math.min(100, pct)) : 0;
+
+          card.innerHTML = `
+            <span class="village-notice-icon">${iconSvg}</span>
+            <div class="village-notice-copy">
+              <div class="village-notice-title">${escapeHtmlMp(title)}</div>
+              ${detail ? `<div class="village-notice-detail">${escapeHtmlMp(detail)}</div>` : ''}
+              ${
+                showBar
+                  ? `<div class="village-notice-track"><div class="village-notice-fill" style="width:${clampedPct.toFixed(0)}%;"></div></div>`
+                  : ''
+              }
+            </div>
+          `;
+          bar.appendChild(card);
+
+          card._hideTimer = setTimeout(() => {
+            card.classList.add('is-leaving');
+            setTimeout(() => card.remove(), 240);
+          }, 4600);
+        }
+
+        function accelerateWithSapphires(kind, targetId) {
+          const now = Date.now();
+          let remSec = 0;
+          if (kind === 'build') {
+            if (!state.activeBuild) return false;
+            remSec = Math.max(0, (state.activeBuild.endsAt - now) / 1000);
+          } else if (kind === 'research') {
+            if (!state.activeResearch) return false;
+            remSec = Math.max(0, (state.activeResearch.endsAt - now) / 1000);
+          } else if (kind === 'train') {
+            const tk = targetId || (getAllActiveTrainings().sort((a, b) => a.endsAt - b.endsAt)[0]?.troopType);
+            const job = tk ? getActiveTraining(tk) : null;
+            if (!job) return false;
+            targetId = tk;
+            remSec = Math.max(0, (job.endsAt - now) / 1000);
+          } else if (kind === 'heal') {
+            if (!state.activeHealing) return false;
+            remSec = Math.max(0, (state.activeHealing.endsAt - now) / 1000);
+          } else {
+            return false;
+          }
+
+          const cost = getSapphireInstantCost(remSec);
+          const have = getSapphireBalance();
+          if (have < cost) {
+            SoundFX.play('error');
+            showToast(`Nicht genügend Saphire (${have} / ${cost}).`, 'err');
+            return false;
+          }
+
+          state.sapphires = have - cost;
+
+          if (kind === 'build') {
+            const done = finishActiveBuild();
+            if (done) {
+              SoundFX.play('complete');
+              showToast(`${done.name} mit ${cost} Saphiren sofort auf Stufe ${done.level} fertiggestellt!`, 'ok');
+              pushVillageNotice({
+                key: `build-done-${done.name}`,
+                kind: 'sapphire',
+                title: 'Ausbau abgeschlossen',
+                detail: `${done.name} erreicht Stufe ${done.level} (−${cost} Saphire)`,
+                pct: 100,
+                done: true
+              });
+              if (done.newlyUnlocked && done.newlyUnlocked.length > 0) {
+                showToast(`Neu im Dorf freigeschaltet: ${done.newlyUnlocked.join(', ')}!`, 'ok');
+              }
+            }
+          } else if (kind === 'research') {
+            const name = finishActiveResearch();
+            if (name) {
+              SoundFX.play('complete');
+              showToast(`Forschung „${name}“ mit ${cost} Saphiren abgeschlossen!`, 'ok');
+              pushVillageNotice({
+                key: `research-done-${name}`,
+                kind: 'sapphire',
+                title: 'Forschung abgeschlossen',
+                detail: `${name} sofort beendet (−${cost} Saphire)`,
+                pct: 100,
+                done: true
+              });
+            }
+          } else if (kind === 'train' && targetId) {
+            const tr = finishActiveTraining(targetId);
+            if (tr) {
+              SoundFX.play('horn');
+              showToast(`Ausbildung sofort fertig: +${tr.count} ${tr.name} (−${cost} Saphire)!`, 'ok');
+              pushVillageNotice({
+                key: `train-${tr.troopType}`,
+                kind: 'train',
+                title: 'Ausbildung abgeschlossen',
+                detail: `+${fmtNum(tr.count)} ${tr.name} einsatzbereit (−${cost} Saphire)`,
+                pct: 100,
+                done: true
+              });
+            }
+          } else if (kind === 'heal') {
+            const hl = finishActiveHealing();
+            if (hl) {
+              SoundFX.play('complete');
+              showToast(`Krankenzelt: ${hl.totalCount} Einheiten mit ${cost} Saphiren sofort geheilt!`, 'ok');
+              pushVillageNotice({
+                key: 'heal-done',
+                kind: 'sapphire',
+                title: 'Heilung abgeschlossen',
+                detail: `${hl.totalCount} Einheiten genesen (−${cost} Saphire)`,
+                pct: 100,
+                done: true
+              });
+            }
+          }
+
+          saveState();
+          renderAll();
+          if (openSheet) renderSheet();
+          if (typeof emitSnapshot === 'function') emitSnapshot();
+          return true;
+        }
+
         /* =====================================================================
            6. GAME-LOOP (1-SEKUNDEN-TICK) & OFFLINE-SIMULATION
            ===================================================================== */
@@ -4079,8 +4407,9 @@ export function initGameRuntime(hooks = {}) {
           const target = state.activeBuild.targetLevel;
           state.buildings[bId].level = target;
           state.activeBuild = null;
-          // Belohnung für Ausbau: Knochen & bei Signalfeuer Goldener Knochen + Beschleuniger
+          // Belohnung für Ausbau: Knochen, Saphire & bei Signalfeuer Goldener Knochen + Beschleuniger
           addInventoryItem('bones', 1);
+          addSapphires(bId === 'bonfire' ? 10 : 5);
           if (bId === 'bonfire') {
             addInventoryItem('goldenBones', 1);
             addInventoryItem('speedup5m', 1);
@@ -4100,6 +4429,7 @@ export function initGameRuntime(hooks = {}) {
           state.activeResearch = null;
           addInventoryItem('bones', 1);
           addInventoryItem('heroXp', 120);
+          addSapphires(5);
           const tech = RESEARCH_LIST.find((t) => t.id === techId);
           return tech ? tech.name : techId;
         }
@@ -4196,8 +4526,10 @@ export function initGameRuntime(hooks = {}) {
           const dy = ty - home.yPct;
           const dist = Math.hypot(dx, dy);
           const heroBonus = getHeroBonuses();
-          let sec = Math.max(10, Math.round((7 + dist * 0.42) / (1 + heroBonus.march)));
-          if (hasTech('nets')) sec = Math.max(8, Math.round(sec * 0.8));
+          const volcBuffs = getActiveVolcanoAllianceBuffs();
+          const volcSpeedBonus = volcBuffs.active ? volcBuffs.troopSpeedPct / 100 : 0;
+          let sec = Math.max(8, Math.round((7 + dist * 0.42) / (1 + heroBonus.march + volcSpeedBonus)));
+          if (hasTech('nets')) sec = Math.max(6, Math.round(sec * 0.8));
           return sec;
         }
 
@@ -5513,10 +5845,48 @@ export function initGameRuntime(hooks = {}) {
           return Boolean(v && ownUid && v.holderUid && v.holderUid === ownUid);
         }
 
+        function getActiveVolcanoAllianceBuffs() {
+          const v = mpWorld.volcano;
+          const ownUid = mpWorld.session ? mpWorld.session.uid : null;
+          const myAli = getMyAllianceLive();
+          const rawBuffs = v ? (v.activeBuffs || computeVolcanoAllianceBuffs(v)) : null;
+          if (!v || !v.holderUid || !rawBuffs || !rawBuffs.active) {
+            return {
+              active: false,
+              isOwnBeneficiary: false,
+              isAllianceShared: false,
+              resourceProdPct: 0,
+              troopSpeedPct: 0,
+              tier: 0,
+              tierLabel: 'Unbesetzt',
+              holderAllianceTag: null,
+              holderAllianceName: null,
+              breakdown: []
+            };
+          }
+          const isOwnRuler = Boolean(ownUid && v.holderUid === ownUid);
+          const isAllianceBeneficiary = Boolean(
+            myAli &&
+              rawBuffs.holderAllianceId &&
+              myAli.allianceId === rawBuffs.holderAllianceId
+          );
+          const isBeneficiary = isOwnRuler || isAllianceBeneficiary;
+          return {
+            ...rawBuffs,
+            active: isBeneficiary && (rawBuffs.resourceProdPct > 0 || rawBuffs.troopSpeedPct > 0),
+            isOwnBeneficiary: isBeneficiary,
+            isAllianceShared: isAllianceBeneficiary,
+            resourceProdPct: isBeneficiary ? rawBuffs.resourceProdPct : 0,
+            troopSpeedPct: isBeneficiary ? rawBuffs.troopSpeedPct : 0
+          };
+        }
+
         function getVolcanoHolderStatus(v) {
           const ownUid = mpWorld.session ? mpWorld.session.uid : null;
           if (!v || !v.holderUid) return 'neutral';
           if (ownUid && v.holderUid === ownUid) return 'own';
+          const myAli = getMyAllianceLive();
+          if (myAli && v.holderAllianceId && myAli.allianceId === v.holderAllianceId) return 'alliance';
           return 'enemy';
         }
 
@@ -6662,12 +7032,49 @@ export function initGameRuntime(hooks = {}) {
             showToast('Verletzte Späher sind wieder einsatzbereit.', 'ok');
           }
 
+          // Baufortschritt-Meilenstein in der Dorf-Benachrichtigungsleiste (50% & 80%)
+          if (state.activeBuild && now < state.activeBuild.endsAt) {
+            const totalB = Math.max(1, (state.activeBuild.endsAt - state.activeBuild.startedAt) / 1000);
+            const remB = Math.max(0, (state.activeBuild.endsAt - now) / 1000);
+            const pctB = ((totalB - remB) / totalB) * 100;
+            const bDef = BUILDINGS[state.activeBuild.buildingId];
+            if (bDef) {
+              if (pctB >= 50 && pctB < 80 && !state.activeBuild._notified50) {
+                state.activeBuild._notified50 = true;
+                pushVillageNotice({
+                  key: `build-prog-${state.activeBuild.buildingId}`,
+                  kind: 'build',
+                  title: `Baufortschritt (${Math.round(pctB)}%)`,
+                  detail: `${bDef.shortName} → St. ${state.activeBuild.targetLevel} · noch ${fmtClock(remB)}`,
+                  pct: pctB
+                });
+              } else if (pctB >= 80 && !state.activeBuild._notified80) {
+                state.activeBuild._notified80 = true;
+                pushVillageNotice({
+                  key: `build-prog-${state.activeBuild.buildingId}`,
+                  kind: 'build',
+                  title: `Fast fertig (${Math.round(pctB)}%)`,
+                  detail: `${bDef.shortName} → St. ${state.activeBuild.targetLevel} · noch ${fmtClock(remB)}`,
+                  pct: pctB
+                });
+              }
+            }
+          }
+
           // Aktiver Bauauftrag fertig?
           if (state.activeBuild && now >= state.activeBuild.endsAt) {
             const done = finishActiveBuild();
             if (done) {
               SoundFX.play('complete');
-              showToast(`${done.name} erreicht Stufe ${done.level}! (+1 Knochen)`, 'ok');
+              showToast(`${done.name} erreicht Stufe ${done.level}! (+1 Knochen, +Saphire)`, 'ok');
+              pushVillageNotice({
+                key: `build-done-${done.name}`,
+                kind: 'build',
+                title: 'Ausbau abgeschlossen',
+                detail: `${done.name} erreicht Stufe ${done.level}!`,
+                pct: 100,
+                done: true
+              });
               if (done.newlyUnlocked && done.newlyUnlocked.length > 0) {
                 showToast(`Neu im Dorf freigeschaltet: ${done.newlyUnlocked.join(', ')}!`, 'ok');
               }
@@ -6680,7 +7087,7 @@ export function initGameRuntime(hooks = {}) {
             const name = finishActiveResearch();
             if (name) {
               SoundFX.play('complete');
-              showToast(`Forschung „${name}“ abgeschlossen! (+1 Knochen)`, 'ok');
+              showToast(`Forschung „${name}“ abgeschlossen! (+1 Knochen, +5 Saphire)`, 'ok');
               if (openSheet && openSheet.type === 'research') renderSheet();
             }
           }
@@ -6691,6 +7098,14 @@ export function initGameRuntime(hooks = {}) {
             SoundFX.play('horn');
             for (const tr of finishedTrainings) {
               showToast(`Ausbildung fertig: +${tr.count} ${tr.name}!`, 'ok');
+              pushVillageNotice({
+                key: `train-${tr.troopType}`,
+                kind: 'train',
+                title: 'Ausbildung abgeschlossen',
+                detail: `+${fmtNum(tr.count)} ${tr.name} einsatzbereit!`,
+                pct: 100,
+                done: true
+              });
             }
             if (openSheet && openSheet.type === 'building') renderSheet();
           }
@@ -6788,6 +7203,13 @@ export function initGameRuntime(hooks = {}) {
           SoundFX.play('build');
           saveState();
           showToast(`${BUILDINGS[buildingId].name} (Stufe ${evalReq.targetLevel}) wird errichtet.`, 'ok');
+          pushVillageNotice({
+            key: `build-prog-${buildingId}`,
+            kind: 'build',
+            title: 'Ausbau gestartet',
+            detail: `${BUILDINGS[buildingId].shortName} → St. ${evalReq.targetLevel} (${fmtDuration(dur)})`,
+            pct: 5
+          });
           renderAll();
           if (openSheet) renderSheet();
         }
@@ -6800,6 +7222,14 @@ export function initGameRuntime(hooks = {}) {
           if (done) {
             SoundFX.play('complete');
             showToast(`${done.name} sofort auf Stufe ${done.level} fertiggestellt!`, 'ok');
+            pushVillageNotice({
+              key: `build-done-${done.name}`,
+              kind: 'build',
+              title: 'Ausbau abgeschlossen',
+              detail: `${done.name} erreicht Stufe ${done.level}!`,
+              pct: 100,
+              done: true
+            });
             if (done.newlyUnlocked && done.newlyUnlocked.length > 0) {
               showToast(`Neu im Dorf freigeschaltet: ${done.newlyUnlocked.join(', ')}!`, 'ok');
             }
@@ -7188,6 +7618,7 @@ export function initGameRuntime(hooks = {}) {
           const woodEl = document.getElementById('hud-wood');
           const stoneEl = document.getElementById('hud-stone');
           const furEl = document.getElementById('hud-fur');
+          const sapEl = document.getElementById('hud-sapphires');
           const popEl = document.getElementById('hud-pop');
           if (!meatEl || !woodEl || !stoneEl || !furEl || !popEl) return;
 
@@ -7197,6 +7628,7 @@ export function initGameRuntime(hooks = {}) {
           woodEl.textContent = fmtNum(state.resources.wood);
           stoneEl.textContent = fmtNum(state.resources.stone);
           furEl.textContent = fmtNum(state.resources.fur);
+          if (sapEl) sapEl.textContent = fmtNum(getSapphireBalance());
           popEl.textContent = `${getFreePop()}/${state.pop.total}`;
 
           const setRate = (id, val) => {
@@ -7431,6 +7863,7 @@ export function initGameRuntime(hooks = {}) {
           // Bau- oder Ausbildungs-Fortschrittsleiste am unteren Rand der Karte
           const qBar = document.getElementById('villageQueueBar');
           const freeBtn = document.getElementById('btnQueueFreeFinish');
+          const sapBtn = document.getElementById('btnQueueSapphireFinish');
           const qNameEl = document.getElementById('queueBuildName');
           const qTimeEl = document.getElementById('queueBuildTime');
           const qFillEl = document.getElementById('queueBuildFill');
@@ -7440,11 +7873,23 @@ export function initGameRuntime(hooks = {}) {
               const total = Math.max(1, (state.activeBuild.endsAt - state.activeBuild.startedAt) / 1000);
               const rem = Math.max(0, (state.activeBuild.endsAt - now) / 1000);
               const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
+              const isFree = rem <= FREE_FINISH_SEC;
               qBar.classList.add('visible');
               qNameEl.textContent = `${bDef.shortName} → St. ${state.activeBuild.targetLevel}`;
               qTimeEl.textContent = fmtClock(rem);
               qFillEl.style.width = `${pct.toFixed(1)}%`;
-              freeBtn.style.display = rem <= FREE_FINISH_SEC ? 'inline-flex' : 'none';
+              freeBtn.style.display = isFree ? 'inline-flex' : 'none';
+              if (sapBtn) {
+                if (isFree) {
+                  sapBtn.style.display = 'none';
+                } else {
+                  const cost = getSapphireInstantCost(rem);
+                  sapBtn.style.display = 'inline-flex';
+                  sapBtn.disabled = getSapphireBalance() < cost;
+                  sapBtn.dataset.queueSapTarget = 'build';
+                  sapBtn.innerHTML = `${SAPPHIRE_ICON_SVG}<span class="mono">${cost}</span>`;
+                }
+              }
             } else if (hasAnyActiveTraining()) {
               const allJobs = getAllActiveTrainings().sort((a, b) => a.endsAt - b.endsAt);
               const soonest = allJobs[0];
@@ -7460,8 +7905,16 @@ export function initGameRuntime(hooks = {}) {
               qTimeEl.textContent = fmtClock(rem);
               qFillEl.style.width = `${pct.toFixed(1)}%`;
               freeBtn.style.display = 'none';
+              if (sapBtn) {
+                const cost = getSapphireInstantCost(rem);
+                sapBtn.style.display = 'inline-flex';
+                sapBtn.disabled = getSapphireBalance() < cost;
+                sapBtn.dataset.queueSapTarget = `train:${soonest.troopType}`;
+                sapBtn.innerHTML = `${SAPPHIRE_ICON_SVG}<span class="mono">${cost}</span>`;
+              }
             } else {
               qBar.classList.remove('visible');
+              if (sapBtn) sapBtn.style.display = 'none';
             }
           }
         }
@@ -8336,6 +8789,13 @@ export function initGameRuntime(hooks = {}) {
             if (remEl) remEl.textContent = fmtClock(rem);
             const fillEl = bodyEl.querySelector('[data-train-active-fill]');
             if (fillEl) fillEl.style.width = `${pct.toFixed(1)}%`;
+            const sapBtn = bodyEl.querySelector(`[data-sapphire-speedup="train:${troopType}"]`);
+            if (sapBtn) {
+              const sapCost = getSapphireInstantCost(rem);
+              sapBtn.disabled = getSapphireBalance() < sapCost;
+              const costSpan = sapBtn.querySelector('[data-sap-cost]');
+              if (costSpan) costSpan.textContent = String(sapCost);
+            }
             return;
           }
 
@@ -8471,10 +8931,16 @@ export function initGameRuntime(hooks = {}) {
             const total = Math.max(1, (activeJob.endsAt - activeJob.startedAt) / 1000);
             const rem = Math.max(0, (activeJob.endsAt - now) / 1000);
             const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
+            const sapCost = getSapphireInstantCost(rem);
+            const canSap = getSapphireBalance() >= sapCost;
             html += `
               <div class="barracks-active-card">
                 <div class="queue-title"><span>Ausbildung (${fmtNum(activeJob.count)}× ${def.name}) läuft...</span><span class="mono" data-train-active-rem>${fmtClock(rem)}</span></div>
                 <div class="prog-bar"><div class="prog-fill" data-train-active-fill style="width:${pct.toFixed(1)}%"></div></div>
+                <button type="button" class="sapphire-speedup-btn" data-sapphire-speedup="train:${troopType}" ${canSap ? '' : 'disabled'}>
+                  ${SAPPHIRE_ICON_SVG}
+                  <span>Mit <strong class="mono" data-sap-cost>${sapCost}</strong> Saphiren sofort abschließen</span>
+                </button>
                 <p class="info-line" style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">
                   Wechsle oben auf eine andere Kaserne, um gleichzeitig weitere Truppentypen auszubilden.
                 </p>
@@ -8713,6 +9179,17 @@ export function initGameRuntime(hooks = {}) {
           if (freeWrap) {
             freeWrap.style.display = rem <= FREE_FINISH_SEC ? 'block' : 'none';
           }
+          const sapHealWrap = bodyEl.querySelector('[data-heal-sapphire-wrap]');
+          if (sapHealWrap) {
+            sapHealWrap.style.display = rem > FREE_FINISH_SEC ? 'block' : 'none';
+            const sapBtn = sapHealWrap.querySelector('[data-sapphire-speedup="heal"]');
+            if (sapBtn) {
+              const sapCost = getSapphireInstantCost(rem);
+              sapBtn.disabled = getSapphireBalance() < sapCost;
+              const costSpan = sapBtn.querySelector('[data-sap-cost]');
+              if (costSpan) costSpan.textContent = String(sapCost);
+            }
+          }
         }
 
         function buildInfirmaryHTML() {
@@ -8875,6 +9352,13 @@ export function initGameRuntime(hooks = {}) {
 
                 <div data-heal-free-wrap="1" style="display:${rem <= FREE_FINISH_SEC ? 'block' : 'none'}; margin-top:10px;">
                   <button class="btn-primary" style="background:var(--state-ok); color:#052e16;" data-free-heal="1">Gratis sofort heilen</button>
+                </div>
+                <div data-heal-sapphire-wrap="1" style="display:${rem > FREE_FINISH_SEC ? 'block' : 'none'}; margin-top:10px;">
+                  ${(() => {
+                    const sapCost = getSapphireInstantCost(rem);
+                    const canSap = getSapphireBalance() >= sapCost;
+                    return `<button type="button" class="sapphire-speedup-btn" data-sapphire-speedup="heal" ${canSap ? '' : 'disabled'}>${SAPPHIRE_ICON_SVG}<span>Mit <strong class="mono" data-sap-cost>${sapCost}</strong> Saphiren sofort heilen</span></button>`;
+                  })()}
                 </div>
               </section>
             `;
@@ -9726,6 +10210,45 @@ export function initGameRuntime(hooks = {}) {
             }
           }
 
+          // 2b. 15×15 Allianz-Gebietsfelder (HQ & Totempfähle) im 2D-Fallback zeichnen
+          const fieldPx = ALLIANCE_FIELD_SIZE * zoom;
+          if (fieldPx >= 2) {
+            for (const ali of mpWorld.alliances || []) {
+              const col = ali.emblemColor || '#ea580c';
+              const drawAliField = (cx, cy, isHq) => {
+                const fx = mapLeft + (cx - ALLIANCE_FIELD_HALF) * zoom;
+                const fy = mapTop + (cy - ALLIANCE_FIELD_HALF) * zoom;
+                if (fx + fieldPx < 0 || fx > vw || fy + fieldPx < 0 || fy > vh) return;
+                ctx.save();
+                ctx.globalAlpha = isHq ? 0.18 : 0.13;
+                ctx.fillStyle = col;
+                ctx.fillRect(fx, fy, fieldPx, fieldPx);
+                ctx.globalAlpha = isHq ? 0.85 : 0.65;
+                ctx.strokeStyle = col;
+                ctx.lineWidth = isHq ? 2 : 1.4;
+                if (!isHq) ctx.setLineDash([5, 3]);
+                ctx.strokeRect(fx + 0.5, fy + 0.5, fieldPx - 1, fieldPx - 1);
+                ctx.restore();
+              };
+              if (ali.hq) drawAliField(ali.hq.tileX, ali.hq.tileY, true);
+              for (const t of ali.totems || []) {
+                drawAliField(t.tileX, t.tileY, false);
+              }
+            }
+            if (allianceBuildGhost.active) {
+              const gx = mapLeft + (allianceBuildGhost.cx - ALLIANCE_FIELD_HALF) * zoom;
+              const gy = mapTop + (allianceBuildGhost.cy - ALLIANCE_FIELD_HALF) * zoom;
+              ctx.save();
+              ctx.fillStyle = allianceBuildGhost.valid ? 'rgba(34, 197, 94, 0.22)' : 'rgba(239, 68, 68, 0.25)';
+              ctx.fillRect(gx, gy, fieldPx, fieldPx);
+              ctx.strokeStyle = allianceBuildGhost.valid ? '#4ade80' : '#f87171';
+              ctx.lineWidth = 2.2;
+              ctx.setLineDash([6, 4]);
+              ctx.strokeRect(gx + 0.5, gy + 0.5, fieldPx - 1, fieldPx - 1);
+              ctx.restore();
+            }
+          }
+
           // 3. Adaptives Raster (50er Sektoren -> 10er Blöcke -> 1×1 Einzelkacheln je nach Zoom)
           const drawGridLines = (step, strokeStyle, lineWidth) => {
             ctx.beginPath();
@@ -9793,6 +10316,7 @@ export function initGameRuntime(hooks = {}) {
           if (!markersEl) return;
           const is3d = isWorldMap3DReady();
           markersEl.classList.toggle('wm-zoom-far', worldCam.zoom < WORLD_CAM_DEFAULT_ZOOM * 0.72);
+          markersEl.classList.toggle('wm-zoom-very-far', worldCam.zoom < WORLD_CAM_DEFAULT_ZOOM * 0.45);
           const scale = Math.max(
             0.78,
             Math.min(1.06, 0.84 + Math.log2(Math.max(0.25, worldCam.zoom) / 0.65) * 0.055)
@@ -9886,6 +10410,19 @@ export function initGameRuntime(hooks = {}) {
           preview.style.height = `${heightPx.toFixed(1)}px`;
         }
 
+        function positionAllianceBuildGhostElement(vw, vh) {
+          const preview = document.getElementById('wmAliGhostPreview');
+          if (!preview) return;
+          const isoY = getWorldIsoYScale();
+          const sizePx = Math.max(64, ALLIANCE_FIELD_SIZE * worldCam.zoom);
+          const heightPx = Math.max(48, sizePx * isoY);
+          const centerPt = worldToScreen(allianceBuildGhost.cx + 0.5, allianceBuildGhost.cy + 0.5, vw, vh);
+          preview.style.left = `${(centerPt.sx - sizePx / 2).toFixed(1)}px`;
+          preview.style.top = `${(centerPt.sy - heightPx / 2).toFixed(1)}px`;
+          preview.style.width = `${sizePx.toFixed(1)}px`;
+          preview.style.height = `${heightPx.toFixed(1)}px`;
+        }
+
         function applyWorldCamera(cx, cy, zoom = worldCam.zoom) {
           const clamped = clampWorldCameraState(cx, cy, zoom);
           worldCam.cx = clamped.cx;
@@ -9911,6 +10448,9 @@ export function initGameRuntime(hooks = {}) {
           renderWorldMinimapViewport(clamped.vw, clamped.vh);
           if (teleportGhost.active) {
             positionTeleportGhostElement(clamped.vw, clamped.vh);
+          }
+          if (allianceBuildGhost.active) {
+            positionAllianceBuildGhostElement(clamped.vw, clamped.vh);
           }
         }
 
@@ -9956,11 +10496,71 @@ export function initGameRuntime(hooks = {}) {
           renderTeleportGhostUI();
         }
 
-        function enterTeleportGhostMode() {
+        let selectedEmptyTile = null;
+
+        function clearEmptyTileSelection() {
+          selectedEmptyTile = null;
+          const bar = document.getElementById('wmEmptyTileBar');
+          if (bar) bar.classList.remove('visible');
+        }
+
+        function renderEmptyTileBar() {
+          const bar = document.getElementById('wmEmptyTileBar');
+          if (!bar) return;
+          if (!selectedEmptyTile || teleportGhost.active || allianceBuildGhost.active) {
+            bar.classList.remove('visible');
+            return;
+          }
+          const { ax, ay } = selectedEmptyTile;
+          const check = validateGhost2x2(ax, ay);
+          const tpCount = (state.inventory && state.inventory.teleportItem) || 0;
+          const coordEl = document.getElementById('wmEmptyTileCoord');
+          const subEl = document.getElementById('wmEmptyTileSub');
+          const ctaBtn = document.getElementById('btnWmEmptyTeleport');
+          const ctaLabel = document.getElementById('wmEmptyTpBtnLabel');
+          if (coordEl) coordEl.textContent = `[X: ${ax}, Y: ${ay}]`;
+          if (subEl) {
+            subEl.textContent = check.valid
+              ? `2×2 Fläche frei · ${tpCount}× Teleport-Item verfügbar`
+              : `2×2 Prüfung: ${check.reason}`;
+          }
+          if (ctaLabel) {
+            ctaLabel.textContent = `Siedlung teleportieren (${tpCount})`;
+          }
+          if (ctaBtn) {
+            ctaBtn.disabled = false;
+          }
+          bar.classList.add('visible');
+        }
+
+        function selectWorldEmptyTile(wx, wy) {
+          const ax = Math.max(0, Math.min(WORLD_GRID_COLS - 2, Math.floor(wx - 0.5)));
+          const ay = Math.max(0, Math.min(WORLD_GRID_ROWS - 2, Math.floor(wy - 0.5)));
+          selectedEmptyTile = { ax, ay };
+          SoundFX.play('tap');
+          renderEmptyTileBar();
+        }
+
+        function enterTeleportGhostMode(targetAx, targetAy) {
+          clearEmptyTileSelection();
+          if (allianceBuildGhost.active) {
+            allianceBuildGhost.active = false;
+            allianceBuildGhost.dragging = false;
+          }
           const home = getHomePos();
           teleportGhost.active = true;
-          const startX = worldCam.initialized ? Math.floor(worldCam.cx) - 1 : home.tileX + 2;
-          const startY = worldCam.initialized ? Math.floor(worldCam.cy) - 1 : home.tileY;
+          const startX =
+            typeof targetAx === 'number' && Number.isFinite(targetAx)
+              ? Math.floor(targetAx)
+              : worldCam.initialized
+              ? Math.floor(worldCam.cx) - 1
+              : home.tileX + 2;
+          const startY =
+            typeof targetAy === 'number' && Number.isFinite(targetAy)
+              ? Math.floor(targetAy)
+              : worldCam.initialized
+              ? Math.floor(worldCam.cy) - 1
+              : home.tileY;
           setGhostAnchor(startX, startY);
           // Zoome angenehm nah an das 1×1-Kachelraster heran, damit 2×2-Platzierung präzise ist
           const comfortableZoom = Math.max(worldCam.zoom, 22);
@@ -9972,6 +10572,7 @@ export function initGameRuntime(hooks = {}) {
         function exitTeleportGhostMode() {
           teleportGhost.active = false;
           teleportGhost.dragging = false;
+          clearEmptyTileSelection();
           renderWorldMap();
         }
 
@@ -10018,6 +10619,184 @@ export function initGameRuntime(hooks = {}) {
           saveState();
           renderAll();
           centerWorldMapOn(home.xPct, home.yPct, { animate: true });
+        }
+
+        function setAllianceGhostPos(rawX, rawY) {
+          const tx = Math.max(ALLIANCE_FIELD_HALF + 1, Math.min(WORLD_GRID_COLS - ALLIANCE_FIELD_HALF - 2, Math.round(rawX)));
+          const ty = Math.max(ALLIANCE_FIELD_HALF + 1, Math.min(WORLD_GRID_ROWS - ALLIANCE_FIELD_HALF - 2, Math.round(rawY)));
+          allianceBuildGhost.cx = tx;
+          allianceBuildGhost.cy = ty;
+          allianceBuildGhost.validation = validateAlliancePlacement(allianceBuildGhost.kind, tx, ty);
+          allianceBuildGhost.valid = Boolean(allianceBuildGhost.validation && allianceBuildGhost.validation.valid);
+          renderAllianceBuildGhostUI();
+        }
+
+        function enterAlliancePlacementMode(kind) {
+          const mode = kind === 'totem' ? 'totem' : 'hq';
+          const myAli = getMyAllianceLive();
+          if (!myAli) {
+            showToast('Tritt zuerst einer Allianz bei.', 'err');
+            return;
+          }
+          if (teleportGhost.active) {
+            teleportGhost.active = false;
+            teleportGhost.dragging = false;
+          }
+          allianceBuildGhost.active = true;
+          allianceBuildGhost.kind = mode;
+          allianceBuildGhost.submitting = false;
+
+          // Günstige Startposition: für Totem direkt neben dem HQ (oder letztem Totem), für HQ nahe eigenem Dorf
+          const home = getHomePos();
+          let startX = home.tileX + 8;
+          let startY = home.tileY;
+          if (mode === 'totem' && myAli.hq) {
+            const lastAnchor =
+              Array.isArray(myAli.totems) && myAli.totems.length > 0
+                ? myAli.totems[myAli.totems.length - 1]
+                : myAli.hq;
+            startX = lastAnchor.tileX + 12;
+            startY = lastAnchor.tileY;
+          }
+          setAllianceGhostPos(startX, startY);
+          // Zoom ~10, damit ein 15×15-Feld komplett auf dem Bildschirm sichtbar ist
+          setWorldCameraTarget(allianceBuildGhost.cx + 0.5, allianceBuildGhost.cy + 0.5, 10, true);
+          SoundFX.play('tap');
+          renderWorldMap();
+        }
+
+        function exitAlliancePlacementMode() {
+          allianceBuildGhost.active = false;
+          allianceBuildGhost.dragging = false;
+          allianceBuildGhost.submitting = false;
+          renderWorldMap();
+        }
+
+        function renderAllianceBuildGhostUI() {
+          const ghostLayer = document.getElementById('wmGhostLayer');
+          const bar = document.getElementById('wmAllianceBuildBar');
+          syncWorldMap3DEntities();
+
+          if (!allianceBuildGhost.active) {
+            if (bar) bar.classList.remove('visible');
+            if (!teleportGhost.active && ghostLayer) ghostLayer.innerHTML = '';
+            return;
+          }
+
+          if (bar) bar.classList.add('visible');
+          const { vw, vh } = getWorldViewportSize();
+          const isoY = getWorldIsoYScale();
+          const v =
+            allianceBuildGhost.validation ||
+            validateAlliancePlacement(allianceBuildGhost.kind, allianceBuildGhost.cx, allianceBuildGhost.cy);
+          const isTotem = allianceBuildGhost.kind === 'totem';
+          const label = isTotem ? 'Allianz-Totempfahl (15×15)' : 'Allianz-Hauptstützpunkt (HQ)';
+          const sizePx = Math.max(64, ALLIANCE_FIELD_SIZE * worldCam.zoom);
+          const heightPx = Math.max(48, sizePx * isoY);
+          const centerPt = worldToScreen(allianceBuildGhost.cx + 0.5, allianceBuildGhost.cy + 0.5, vw, vh);
+          const leftPx = centerPt.sx - sizePx / 2;
+          const topPx = centerPt.sy - heightPx / 2;
+
+          if (ghostLayer) {
+            const capNote =
+              isTotem && v.capturedNodes.length > 0
+                ? ` · ${v.capturedNodes.length} Sammelstelle${v.capturedNodes.length === 1 ? '' : 'n'} im 15×15-Feld`
+                : '';
+            ghostLayer.innerHTML = `
+              <div
+                class="wm-ghost-15x15 ${v.valid ? 'is-valid' : 'is-invalid'} ${allianceBuildGhost.dragging ? 'dragging' : ''}"
+                id="wmAliGhostPreview"
+                style="left:${leftPx.toFixed(1)}px; top:${topPx.toFixed(1)}px; width:${sizePx.toFixed(1)}px; height:${heightPx.toFixed(1)}px;"
+              >
+                <div class="wm-ghost-15x15-core">
+                  <span>${isTotem ? 'TOTEM' : 'HQ'}</span>
+                </div>
+                <span class="wm-ghost-badge">${v.valid ? `✓ 15×15 [${allianceBuildGhost.cx}, ${allianceBuildGhost.cy}]${capNote}` : `✕ ${escapeHtmlMp(v.reason)}`}</span>
+                <span class="wm-ghost-drag-hint">15×15 Ziehen oder Tippen</span>
+              </div>
+            `;
+          }
+
+          const statusEl = document.getElementById('wmAliBuildStatusText');
+          const coordEl = document.getElementById('wmAliBuildCoordText');
+          const helpEl = document.getElementById('wmAliBuildHelpText');
+          const confirmBtn = document.getElementById('btnWmAliBuildConfirm');
+
+          if (statusEl) {
+            statusEl.className = 'wm-tp-status-pill ' + (v.valid ? 'valid' : 'invalid');
+            statusEl.textContent = v.valid
+              ? `✓ ${label} gültig`
+              : `✕ ${v.reason || 'Position nicht erlaubt'}`;
+          }
+          if (coordEl) {
+            coordEl.textContent = `Zentrum [${allianceBuildGhost.cx}, ${allianceBuildGhost.cy}] · 15×15`;
+          }
+          if (helpEl) {
+            if (isTotem) {
+              helpEl.textContent =
+                v.capturedNodes.length > 0
+                  ? `${v.capturedNodes.length} Allianz-Sammelstelle${v.capturedNodes.length === 1 ? '' : 'n'} im 15×15-Gebiet (${v.newlyCaptured} neu für euer Allianz-Lager).`
+                  : 'Ziehe das 15×15-Feld an eine Allianz-Sammelstelle (muss an HQ oder bestehenden Totempfahl anschließen).';
+            } else {
+              helpEl.textContent =
+                'Ziehe die Vorschau oder tippe auf ein freies Feld. Von diesem HQ aus errichtet ihr eure 15×15 Allianz-Totempfähle.';
+            }
+          }
+          if (confirmBtn) {
+            confirmBtn.disabled = !v.valid || allianceBuildGhost.submitting;
+            confirmBtn.textContent = allianceBuildGhost.submitting
+              ? 'Wird errichtet...'
+              : isTotem
+              ? 'Totempfahl errichten'
+              : 'Hauptstützpunkt errichten';
+          }
+        }
+
+        async function confirmAllianceBuildGhost() {
+          if (!allianceBuildGhost.active || allianceBuildGhost.submitting) return;
+          const v = validateAlliancePlacement(allianceBuildGhost.kind, allianceBuildGhost.cx, allianceBuildGhost.cy);
+          if (!v.valid) {
+            SoundFX.play('error');
+            showToast(v.reason || 'Ungültige Position.', 'err');
+            return;
+          }
+          if (!window.DinoMultiplayer) {
+            showToast('Multiplayer-Verbindung nicht bereit.', 'err');
+            return;
+          }
+          allianceBuildGhost.submitting = true;
+          renderAllianceBuildGhostUI();
+          const res =
+            allianceBuildGhost.kind === 'totem'
+              ? await window.DinoMultiplayer.buildAllianceTotem(allianceBuildGhost.cx, allianceBuildGhost.cy)
+              : await window.DinoMultiplayer.buildAllianceHQ(allianceBuildGhost.cx, allianceBuildGhost.cy);
+          allianceBuildGhost.submitting = false;
+
+          if (!res || !res.ok) {
+            SoundFX.play('error');
+            showToast((res && res.error) || 'Bau fehlgeschlagen.', 'err');
+            renderAllianceBuildGhostUI();
+            return;
+          }
+
+          const builtKind = allianceBuildGhost.kind;
+          const bx = allianceBuildGhost.cx;
+          const by = allianceBuildGhost.cy;
+          allianceBuildGhost.active = false;
+          allianceBuildGhost.dragging = false;
+          SoundFX.play('horn');
+          if (builtKind === 'totem') {
+            const cap = Number(res.capturedCount || 0);
+            showToast(
+              cap > 0
+                ? `Allianz-Totempfahl bei [${bx}, ${by}] errichtet! ${cap} Allianz-Sammelstelle${cap === 1 ? '' : 'n'} sammeln nun fürs Allianz-Lager.`
+                : `Allianz-Totempfahl (15×15) bei [${bx}, ${by}] errichtet!`,
+              'ok'
+            );
+          } else {
+            showToast(`Allianz-Hauptstützpunkt bei [${bx}, ${by}] errichtet!`, 'ok');
+          }
+          renderWorldMap();
         }
 
         function syncWorldMap3DEntities() {
@@ -10086,6 +10865,43 @@ export function initGameRuntime(hooks = {}) {
             });
           }
 
+          const allianceStructures = [];
+          for (const ali of mpWorld.alliances || []) {
+            const col = ali.emblemColor || '#ea580c';
+            if (ali.hq) {
+              allianceStructures.push({
+                id: `hq:${ali.allianceId}`,
+                kind: 'hq',
+                allianceId: ali.allianceId,
+                tag: ali.tag,
+                color: col,
+                wx: Number(ali.hq.tileX) + 0.5,
+                wy: Number(ali.hq.tileY) + 0.5,
+                fieldSize: ALLIANCE_FIELD_SIZE
+              });
+            }
+            for (const t of ali.totems || []) {
+              allianceStructures.push({
+                id: `${ali.allianceId}|${t.totemId}`,
+                kind: 'totem',
+                allianceId: ali.allianceId,
+                tag: ali.tag,
+                color: col,
+                wx: Number(t.tileX) + 0.5,
+                wy: Number(t.tileY) + 0.5,
+                fieldSize: ALLIANCE_FIELD_SIZE
+              });
+            }
+          }
+
+          const allianceNodes = (mpWorld.allianceNodes || []).map((an) => ({
+            id: an.nodeId,
+            resource: an.resource,
+            wx: Number(an.tileX) + 0.5,
+            wy: Number(an.tileY) + 0.5,
+            ownerColor: an.ownerEmblemColor || null
+          }));
+
           const volcanoState = getVolcanoState();
           window.WorldMap3D.syncEntities({
             settlements,
@@ -10100,6 +10916,16 @@ export function initGameRuntime(hooks = {}) {
               anchorX: teleportGhost.anchorX,
               anchorY: teleportGhost.anchorY,
               valid: Boolean(teleportGhost.valid)
+            },
+            allianceStructures,
+            allianceNodes,
+            allianceBuildGhost: {
+              active: Boolean(allianceBuildGhost.active),
+              kind: allianceBuildGhost.kind,
+              cx: allianceBuildGhost.cx + 0.5,
+              cy: allianceBuildGhost.cy + 0.5,
+              fieldSize: ALLIANCE_FIELD_SIZE,
+              valid: Boolean(allianceBuildGhost.valid)
             }
           });
         }
@@ -10117,7 +10943,7 @@ export function initGameRuntime(hooks = {}) {
           syncWorldMap3DEntities();
 
           if (!teleportGhost.active) {
-            if (ghostLayer) ghostLayer.innerHTML = '';
+            if (ghostLayer && !allianceBuildGhost.active) ghostLayer.innerHTML = '';
             if (tpBar) tpBar.classList.remove('visible');
             return;
           }
@@ -10257,10 +11083,11 @@ export function initGameRuntime(hooks = {}) {
             >
               <div class="wm-caption">
                 <div class="wm-cap-row">
+                  <span class="wm-home-house-ico" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9.5 20v-5.5h5V20"/></svg></span>
                   <span class="wm-cap-lvl">St.${bfLvl}</span>
                   <span class="wm-cap-name">${ownTribeLabel}</span>
                 </div>
-                <span class="wm-cap-meta">Signalfeuer · [${home.coordX}, ${home.coordY}]</span>
+                <span class="wm-cap-meta">Meine Siedlung · [${home.coordX}, ${home.coordY}]</span>
               </div>
             </button>
           `;
@@ -10386,6 +11213,85 @@ export function initGameRuntime(hooks = {}) {
               </button>
             `;
           }
+
+          // Allianz-Hauptstützpunkte & 15×15 Totempfähle
+          const myAliLive = getMyAllianceLive();
+          for (const ali of mpWorld.alliances || []) {
+            const isOwnAli = Boolean(myAliLive && myAliLive.allianceId === ali.allianceId);
+            const col = ali.emblemColor || '#ea580c';
+            const safeTag = escapeHtmlMp(ali.tag || 'ALI');
+            const safeAliName = escapeHtmlMp(ali.name || 'Allianz');
+            if (ali.hq) {
+              markersHtml += `
+                <button
+                  class="wm-node is-ali-hq ${isOwnAli ? 'is-own' : ''}"
+                  data-wm-ali-hq="${escapeHtmlMp(ali.allianceId)}"
+                  data-wx="${(Number(ali.hq.tileX) + 0.5).toFixed(2)}"
+                  data-wy="${(Number(ali.hq.tileY) + 0.5).toFixed(2)}"
+                  data-y-off="16"
+                  style="--ali-accent:${col};"
+                  aria-label="Allianz-Hauptstützpunkt [${safeTag}] ${safeAliName}"
+                >
+                  <div class="wm-caption">
+                    <div class="wm-cap-row">
+                      <span class="wm-cap-lvl">HQ</span>
+                      <span class="wm-cap-name">[${safeTag}] ${safeAliName}</span>
+                    </div>
+                    <span class="wm-cap-meta">15×15 Kern · [${ali.hq.tileX}, ${ali.hq.tileY}]</span>
+                  </div>
+                </button>
+              `;
+            }
+            for (let ti = 0; ti < (ali.totems || []).length; ti++) {
+              const t = ali.totems[ti];
+              markersHtml += `
+                <button
+                  class="wm-node is-ali-totem ${isOwnAli ? 'is-own' : ''}"
+                  data-wm-ali-totem="${escapeHtmlMp(ali.allianceId)}|${escapeHtmlMp(t.totemId)}"
+                  data-wx="${(Number(t.tileX) + 0.5).toFixed(2)}"
+                  data-wy="${(Number(t.tileY) + 0.5).toFixed(2)}"
+                  data-y-off="11"
+                  style="--ali-accent:${col};"
+                  aria-label="Allianz-Totempfahl [${safeTag}] #${ti + 1}"
+                >
+                  <div class="wm-caption">
+                    <div class="wm-cap-row">
+                      <span class="wm-cap-lvl">15×15</span>
+                      <span class="wm-cap-name">[${safeTag}] Totem #${ti + 1}</span>
+                    </div>
+                  </div>
+                </button>
+              `;
+            }
+          }
+
+          // Allianz-Sammelstellen auf der Weltkarte
+          for (const an of mpWorld.allianceNodes || []) {
+            const resAccent = RESOURCE_COLORS[an.resource] || '#fbbf24';
+            const ownerCol = an.ownerEmblemColor || resAccent;
+            const isOwnNode = Boolean(myAliLive && an.ownerAllianceId === myAliLive.allianceId);
+            const ownerBadge = an.ownerAllianceTag ? `[${escapeHtmlMp(an.ownerAllianceTag)}]` : 'Frei';
+            markersHtml += `
+              <button
+                class="wm-node is-ali-node ${an.ownerAllianceId ? 'is-claimed' : ''} ${isOwnNode ? 'is-own' : ''}"
+                data-wm-ali-node="${escapeHtmlMp(an.nodeId)}"
+                data-wx="${(Number(an.tileX) + 0.5).toFixed(2)}"
+                data-wy="${(Number(an.tileY) + 0.5).toFixed(2)}"
+                data-y-off="10"
+                style="--node-accent:${resAccent}; --ali-accent:${ownerCol};"
+                aria-label="Allianz-Sammelstelle ${escapeHtmlMp(an.name)}"
+              >
+                <div class="wm-caption">
+                  <div class="wm-cap-row">
+                    <span class="wm-cap-dot"></span>
+                    <span class="wm-cap-lvl">${ownerBadge}</span>
+                    <span class="wm-cap-name">${escapeHtmlMp(an.name)}</span>
+                  </div>
+                  <span class="wm-cap-meta">+${an.ratePerMin} ${RESOURCE_LABELS[an.resource] || an.resource}/Min</span>
+                </div>
+              </button>
+            `;
+          }
           markersEl.innerHTML = markersHtml;
 
           // 2. Interaktive quadratische 1:1 Minimap (1200×1200 -> 120×120)
@@ -10401,6 +11307,27 @@ export function initGameRuntime(hooks = {}) {
             <circle cx="60" cy="60" r="15" fill="${vIsBattle ? 'rgba(249,115,22,0.34)' : 'rgba(56,189,248,0.18)'}" stroke="${vMiniRingColor}" stroke-width="1" />
             <circle cx="60" cy="60" r="6.5" fill="${vHolderStatus === 'own' ? '#22c55e' : '#ea580c'}" />
           `;
+          // 15×15 Allianz-Gebiete auf der Minimap
+          for (const ali of mpWorld.alliances || []) {
+            const col = ali.emblemColor || '#ea580c';
+            const sizeMini = Math.max(1.8, ALLIANCE_FIELD_SIZE * mScale);
+            if (ali.hq) {
+              const hx = (ali.hq.tileX - ALLIANCE_FIELD_HALF) * mScale;
+              const hy = (ali.hq.tileY - ALLIANCE_FIELD_HALF) * mScale;
+              miniHtml += `<rect x="${hx.toFixed(1)}" y="${hy.toFixed(1)}" width="${sizeMini.toFixed(1)}" height="${sizeMini.toFixed(1)}" fill="${col}" fill-opacity="0.35" stroke="${col}" stroke-width="0.9" />`;
+            }
+            for (const t of ali.totems || []) {
+              const tx = (t.tileX - ALLIANCE_FIELD_HALF) * mScale;
+              const ty = (t.tileY - ALLIANCE_FIELD_HALF) * mScale;
+              miniHtml += `<rect x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" width="${sizeMini.toFixed(1)}" height="${sizeMini.toFixed(1)}" fill="${col}" fill-opacity="0.28" stroke="${col}" stroke-width="0.6" />`;
+            }
+          }
+          for (const an of mpWorld.allianceNodes || []) {
+            const ax = (an.tileX + 0.5) * mScale;
+            const ay = (an.tileY + 0.5) * mScale;
+            const col = an.ownerEmblemColor || '#fbbf24';
+            miniHtml += `<rect x="${(ax - 1.3).toFixed(1)}" y="${(ay - 1.3).toFixed(1)}" width="2.6" height="2.6" transform="rotate(45 ${ax.toFixed(1)} ${ay.toFixed(1)})" fill="${col}" stroke="#14100d" stroke-width="0.4" />`;
+          }
           for (const march of state.worldMarches || []) {
             const isHunt = march.kind === 'hunt';
             const isVolcano = march.kind === 'volcano';
@@ -10442,13 +11369,14 @@ export function initGameRuntime(hooks = {}) {
             applyWorldCamera(worldCam.cx, worldCam.cy, worldCam.zoom);
           }
 
-          // 4. Ghost-Teleport-Modus oder Marsch-Warteschlange
+          // 4. Ghost-Teleport-Modus, Allianz-Bau-Modus oder Marsch-Warteschlange
           renderTeleportGhostUI();
+          renderAllianceBuildGhostUI();
 
           const marchBar = document.getElementById('wmMarchBar');
           const hintStrip = document.getElementById('wmHintStrip');
           const marches = state.worldMarches || [];
-          if (teleportGhost.active) {
+          if (teleportGhost.active || allianceBuildGhost.active) {
             marchBar.classList.remove('visible');
             hintStrip.style.display = 'none';
           } else if (marches.length === 0) {
@@ -10624,6 +11552,152 @@ export function initGameRuntime(hooks = {}) {
           renderSheet();
         }
 
+        function openAllianceNodeSheet(nodeId) {
+          openSheet = { type: 'allianceNode', id: String(nodeId) };
+          document.getElementById('detailBackdrop')?.classList.add('open');
+          renderSheet();
+        }
+
+        function renderAllianceNodeSheet(nodeId) {
+          const an = (mpWorld.allianceNodes || []).find((n) => n.nodeId === nodeId);
+          if (!an) {
+            closeSheet();
+            return;
+          }
+          const myAli = getMyAllianceLive();
+          const resLabel = RESOURCE_LABELS[an.resource] || an.resource;
+          const isOwnedByMe = Boolean(myAli && an.ownerAllianceId === myAli.allianceId);
+          const ownerText = an.ownerAllianceId
+            ? `[${escapeHtmlMp(an.ownerAllianceTag || 'ALI')}] ${escapeHtmlMp(an.ownerAllianceName || 'Allianz')}`
+            : 'Noch unbesetzt (Frei)';
+          document.getElementById('sheetTitle').textContent = an.name || 'Allianz-Sammelstelle';
+          document.getElementById('sheetSub').textContent = `Allianz-Sammelstelle · ${resLabel} · [X: ${an.tileX}, Y: ${an.tileY}]`;
+
+          const canBuildTotemHere =
+            Boolean(myAli && myAli.hq && !isOwnedByMe) &&
+            Number(myAli.skills?.territory_totems?.level || 0) >= 1;
+
+          document.getElementById('sheetBody').innerHTML = `
+            <div class="stat-grid">
+              <div class="stat-box">
+                <div class="stat-label">Rohstoff</div>
+                <div class="stat-value" style="color:${RESOURCE_COLORS[an.resource] || '#fbbf24'};">${resLabel}</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Basis-Ertrag fürs Lager</div>
+                <div class="stat-value mono">+${an.ratePerMin} / Min</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Zugeordnete Allianz</div>
+                <div class="stat-value" style="color:${isOwnedByMe ? '#4ade80' : an.ownerAllianceId ? '#fb923c' : '#fde68a'};">${ownerText}</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Bisher gesammelt</div>
+                <div class="stat-value mono">${fmtNum(an.totalHarvested || 0)} ${resLabel}</div>
+              </div>
+            </div>
+            <div class="stat-box" style="font-size:12px; color:var(--text-secondary); line-height:1.45;">
+              Sobald diese Allianz-Sammelstelle von dem <strong>15×15-Gebietsfeld eines Allianz-Totempfahls</strong> erreicht wird, wird sie automatisch dieser Allianz zugeordnet und liefert laufend <strong>${resLabel}</strong> direkt ins gemeinsame <strong>Allianz-Lager</strong>.
+            </div>
+            ${
+              canBuildTotemHere
+                ? `<button class="btn-primary" data-ali-place-from-sheet="totem|${an.tileX}|${an.tileY}">Totempfahl in Richtung dieser Sammelstelle bauen</button>`
+                : ''
+            }
+          `;
+        }
+
+        function openAllianceStructureSheet(kind, refId) {
+          openSheet = { type: 'allianceStructure', id: String(refId), subTab: kind };
+          document.getElementById('detailBackdrop')?.classList.add('open');
+          renderSheet();
+        }
+
+        function renderAllianceStructureSheet(kind, refId) {
+          const isHq = kind === 'hq';
+          let ali = null;
+          let struct = null;
+          let totemIdx = 0;
+          if (isHq) {
+            const cleanId = String(refId).replace(/^hq:/, '');
+            ali = (mpWorld.alliances || []).find((a) => a.allianceId === cleanId);
+            struct = ali ? ali.hq : null;
+          } else {
+            const [aliId, totemId] = String(refId).split('|');
+            ali = (mpWorld.alliances || []).find((a) => a.allianceId === aliId);
+            if (ali && Array.isArray(ali.totems)) {
+              totemIdx = ali.totems.findIndex((t) => t.totemId === totemId);
+              struct = totemIdx >= 0 ? ali.totems[totemIdx] : null;
+            }
+          }
+          if (!ali || !struct) {
+            closeSheet();
+            return;
+          }
+          const myAli = getMyAllianceLive();
+          const isOwn = Boolean(myAli && myAli.allianceId === ali.allianceId);
+          const tx = Number(struct.tileX);
+          const ty = Number(struct.tileY);
+          const coveredNodes = (mpWorld.allianceNodes || []).filter(
+            (n) => Math.abs(n.tileX - tx) <= ALLIANCE_FIELD_HALF && Math.abs(n.tileY - ty) <= ALLIANCE_FIELD_HALF
+          );
+
+          document.getElementById('sheetTitle').textContent = isHq
+            ? `[${ali.tag}] Allianz-Hauptstützpunkt`
+            : `[${ali.tag}] Allianz-Totempfahl #${totemIdx + 1}`;
+          document.getElementById('sheetSub').textContent = `${ali.name} · 15×15 Gebietsfeld · [X: ${tx}, Y: ${ty}]`;
+
+          const canExpandTotem =
+            isOwn &&
+            Boolean(myAli && myAli.hq) &&
+            Number(myAli.skills?.territory_totems?.level || 0) >= 1;
+
+          document.getElementById('sheetBody').innerHTML = `
+            <div class="stat-grid">
+              <div class="stat-box">
+                <div class="stat-label">Allianz</div>
+                <div class="stat-value" style="color:${ali.emblemColor || '#fbbf24'};">[${escapeHtmlMp(ali.tag)}] ${escapeHtmlMp(ali.name)}</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Gebietsfeld</div>
+                <div class="stat-value mono">15×15 (${tx - 7}..${tx + 7}, ${ty - 7}..${ty + 7})</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Errichtet von</div>
+                <div class="stat-value">${escapeHtmlMp(struct.builtByTribeName || 'Allianzführung')}</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Sammelstellen im Feld</div>
+                <div class="stat-value mono">${coveredNodes.length}</div>
+              </div>
+            </div>
+            ${
+              coveredNodes.length > 0
+                ? `<div class="stat-box" style="font-size:12px; color:var(--text-secondary);">
+                    <strong style="color:var(--text-primary); display:block; margin-bottom:4px;">Umschlossene Allianz-Sammelstellen:</strong>
+                    ${coveredNodes
+                      .map(
+                        (n) =>
+                          `<div>• ${escapeHtmlMp(n.name)} (+${n.ratePerMin} ${RESOURCE_LABELS[n.resource] || n.resource}/Min)</div>`
+                      )
+                      .join('')}
+                  </div>`
+                : `<div class="stat-box" style="font-size:12px; color:var(--text-secondary);">
+                    ${
+                      isHq
+                        ? 'Von diesem Hauptstützpunkt aus können angrenzende 15×15 Allianz-Totempfähle errichtet werden, um Allianz-Sammelstellen anzuschließen.'
+                        : 'Dieses 15×15-Feld erweitert euer Allianzgebiet. Verbinde weitere Totempfähle, um neue Allianz-Sammelstellen zu erreichen.'
+                    }
+                  </div>`
+            }
+            ${
+              canExpandTotem
+                ? `<button class="btn-primary" data-ali-place-from-sheet="totem|${tx + 12}|${ty}">Nächsten 15×15 Totempfahl anschließen</button>`
+                : ''
+            }
+          `;
+        }
+
         function openVolcanoSheet() {
           initVolcanoDraft();
           openSheet = { type: 'volcano', id: 'central_volcano' };
@@ -10730,23 +11804,46 @@ export function initGameRuntime(hooks = {}) {
               </div>
             </div>
 
-            <div>
-              <p class="sheet-section-title">Herrscher-Segen der Vulkan-Zitadelle ${holderStatus === 'own' ? '(AKTIV FÜR DEINEN STAMM!)' : '(Für den siegreichen Stamm)'}</p>
-              <div class="volcano-buff-grid">
-                <div class="volcano-buff-chip">
-                  <div class="volcano-buff-val">+20%</div>
-                  <div class="volcano-buff-lbl">Dorf-Produktion</div>
+            ${(() => {
+              const liveBuffs = v.activeBuffs || computeVolcanoAllianceBuffs(v);
+              const myActiveBuffs = getActiveVolcanoAllianceBuffs();
+              const isBeneficiary = myActiveBuffs.isOwnBeneficiary;
+              const allianceLabel = liveBuffs.holderAllianceTag
+                ? `[${escapeHtmlMp(liveBuffs.holderAllianceTag)}] ${escapeHtmlMp(liveBuffs.holderAllianceName || '')}`
+                : v.holderTribeName
+                ? escapeHtmlMp(v.holderTribeName)
+                : 'Unbesetzt';
+              return `
+                <div>
+                  <p class="sheet-section-title">
+                    Allianz-Vulkan-Buffs ${
+                      isBeneficiary
+                        ? '(AKTIV FÜR DEINE ALLIANZ!)'
+                        : liveBuffs.active
+                        ? `(Aktiv für ${allianceLabel})`
+                        : '(Je nach Helden & Einheiten)'
+                    }
+                  </p>
+                  <div class="volcano-buff-grid">
+                    <div class="volcano-buff-chip" style="${isBeneficiary ? 'border-color:rgba(74,222,128,0.45);' : ''}">
+                      <div class="volcano-buff-val" style="color:${isBeneficiary ? '#4ade80' : '#fbbf24'};">+${liveBuffs.resourceProdPct || 0}%</div>
+                      <div class="volcano-buff-lbl">Ressourcen-Prod.</div>
+                    </div>
+                    <div class="volcano-buff-chip" style="${isBeneficiary ? 'border-color:rgba(56,189,248,0.45);' : ''}">
+                      <div class="volcano-buff-val" style="color:${isBeneficiary ? '#38bdf8' : '#7dd3fc'};">+${liveBuffs.troopSpeedPct || 0}%</div>
+                      <div class="volcano-buff-lbl">Truppentempo</div>
+                    </div>
+                    <div class="volcano-buff-chip">
+                      <div class="volcano-buff-val">${liveBuffs.tier > 0 ? `Stufe ${liveBuffs.tier}` : '—'}</div>
+                      <div class="volcano-buff-lbl">${escapeHtmlMp(liveBuffs.tierLabel || 'Garnison')}</div>
+                    </div>
+                  </div>
+                  <div style="font-size:10.5px; color:var(--text-muted); margin-top:5px; line-height:1.4;">
+                    Temporärer Allianz-Segen aus stationierten Helden &amp; ${fmtNum(liveBuffs.stationedTroopsTotal || 0)} Einheiten im Vulkan${liveBuffs.nextTierTroops ? ` (nächste Stufe ab ${fmtNum(liveBuffs.nextTierTroops)} Einheiten)` : ' (Max-Stufe erreicht)'}.
+                  </div>
                 </div>
-                <div class="volcano-buff-chip">
-                  <div class="volcano-buff-val">+15%</div>
-                  <div class="volcano-buff-lbl">Trupp-Kampfkraft</div>
-                </div>
-                <div class="volcano-buff-chip">
-                  <div class="volcano-buff-val">+3 🦴</div>
-                  <div class="volcano-buff-lbl">Gold-Knochen / Sieg</div>
-                </div>
-              </div>
-            </div>
+              `;
+            })()}
             ${
               state.volcanoGarrison && state.volcanoGarrison.active
                 ? (() => {
@@ -10807,6 +11904,15 @@ export function initGameRuntime(hooks = {}) {
                       const busy = busyHeroes.has(h.id);
                       const sel = volcanoDraft.heroIds.includes(h.id);
                       const pwr = getHeroPower(h, hSt);
+                      const buffProf = getVolcanoHeroBuffProfile(h.id);
+                      const buffTag = buffProf
+                        ? [
+                            buffProf.resourceProdPct > 0 ? `+${buffProf.resourceProdPct}% Prod` : '',
+                            buffProf.troopSpeedPct > 0 ? `+${buffProf.troopSpeedPct}% Tempo` : ''
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                        : '';
                       return `
                         <button class="hunt-hero-btn ${sel ? 'selected' : ''}" data-volcano-toggle-hero="${h.id}" ${busy ? 'disabled' : ''}>
                           <div style="display:flex; width:100%; justify-content:space-between; align-items:center; gap:4px;">
@@ -10814,6 +11920,7 @@ export function initGameRuntime(hooks = {}) {
                             <span class="mono" style="font-size:10px; color:${inVolcano ? '#4ade80' : busy ? '#f87171' : sel ? '#fbbf24' : 'var(--text-muted)'};">${inVolcano ? 'Im Vulkan' : busy ? 'Im Einsatz' : `KK ${fmtNum(pwr)}`}</span>
                           </div>
                           <span style="font-size:10px; color:var(--text-secondary);">St. ${hSt.level} · ${h.role}</span>
+                          ${buffTag ? `<span class="mono" style="font-size:9.5px; color:#fbbf24; margin-top:1px;">${buffTag}</span>` : ''}
                         </button>
                       `;
                     })
@@ -10833,10 +11940,16 @@ export function initGameRuntime(hooks = {}) {
                     .map(([tk, td]) => {
                       const avail = getAvailableTroopCount(tk);
                       const chosen = volcanoDraft.troops[tk] || 0;
+                      const unitHint =
+                        tk === 'dinorider'
+                          ? 'Tempo-Fokus'
+                          : tk === 'clubman'
+                          ? 'Prod.-Fokus'
+                          : 'Mix-Buff';
                       return `
                         <div class="hunt-troop-row">
                           <div>
-                            <div style="font-size:12px; font-weight:700; color:var(--text-primary);">${td.name}</div>
+                            <div style="font-size:12px; font-weight:700; color:var(--text-primary);">${td.name} <span style="font-size:9.5px; font-weight:600; color:#fbbf24;">(${unitHint})</span></div>
                             <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">Gewählt: ${chosen} / ${avail} frei</div>
                           </div>
                           <div class="hunt-troop-controls">
@@ -10851,10 +11964,41 @@ export function initGameRuntime(hooks = {}) {
                     .join('')}
                 </div>
               </div>
-              <div class="stat-box" style="display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:11.5px; color:var(--text-secondary);">Sturmtrupp-KK: <strong class="mono" style="color:var(--text-primary);">${fmtNum(squadInfo.total)}</strong></span>
-                <span style="font-size:11.5px; font-weight:700; color:${oddsColor};">${oddsLabel}</span>
-              </div>
+              ${(() => {
+                const draftHeroNames = volcanoDraft.heroIds.map((id) => {
+                  const hd = HEROES_LIST.find((h) => h.id === id);
+                  return hd ? hd.name.split(' ')[0] : id;
+                });
+                const combinedHeroIds =
+                  holderStatus === 'own' && Array.isArray(v.garrisonHeroIds)
+                    ? Array.from(new Set([...v.garrisonHeroIds, ...volcanoDraft.heroIds])).slice(0, 3)
+                    : volcanoDraft.heroIds;
+                const combinedHeroNames =
+                  holderStatus === 'own' && Array.isArray(v.garrisonHeroNames)
+                    ? Array.from(new Set([...v.garrisonHeroNames, ...draftHeroNames])).slice(0, 3)
+                    : draftHeroNames;
+                const combinedTroops =
+                  holderStatus === 'own'
+                    ? {
+                        slinger: (v.garrisonTroops?.slinger || 0) + (volcanoDraft.troops.slinger || 0),
+                        clubman: (v.garrisonTroops?.clubman || 0) + (volcanoDraft.troops.clubman || 0),
+                        dinorider: (v.garrisonTroops?.dinorider || 0) + (volcanoDraft.troops.dinorider || 0)
+                      }
+                    : volcanoDraft.troops;
+                const draftPreview = previewVolcanoSquadBuffs(combinedHeroIds, combinedHeroNames, combinedTroops);
+                return `
+                  <div class="stat-box" style="display:flex; flex-direction:column; gap:4px; border-color:rgba(245,158,11,0.34);">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                      <span style="font-size:11.5px; color:var(--text-secondary);">Sturmtrupp-KK: <strong class="mono" style="color:var(--text-primary);">${fmtNum(squadInfo.total)}</strong></span>
+                      <span style="font-size:11.5px; font-weight:700; color:${oddsColor};">${oddsLabel}</span>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:10.5px; color:var(--text-secondary); padding-top:4px; border-top:1px solid rgba(255,255,255,0.06);">
+                      <span>Allianz-Buff-Vorschau (${escapeHtmlMp(draftPreview.tierLabel)}):</span>
+                      <span class="mono" style="font-weight:700; color:#fde68a;">+${draftPreview.resourceProdPct}% Prod · +${draftPreview.troopSpeedPct}% Tempo</span>
+                    </div>
+                  </div>
+                `;
+              })()}
               <button
                 class="btn-primary"
                 data-volcano-launch="1"
@@ -11065,6 +12209,10 @@ export function initGameRuntime(hooks = {}) {
             renderVolcanoSheet();
           } else if (openSheet.type === 'shamanTotem') {
             renderShamanTotemSheet();
+          } else if (openSheet.type === 'allianceNode') {
+            renderAllianceNodeSheet(openSheet.id);
+          } else if (openSheet.type === 'allianceStructure') {
+            renderAllianceStructureSheet(openSheet.subTab || 'hq', openSheet.id);
           }
         }
 
@@ -11335,9 +12483,9 @@ export function initGameRuntime(hooks = {}) {
               </div>
             </div>
             <div class="btn-row">
-              <button class="btn-secondary" data-start-teleport="1">Siedlung teleportieren (2×2)</button>
               <button class="btn-primary" data-enter-village="1">Dorf betreten</button>
             </div>
+            <p class="info-line" style="font-size:11px; color:var(--text-muted); margin-top:4px;">Tipp: Tippe eine leere Fläche auf der Weltkarte an, um deine Siedlung dorthin zu teleportieren.</p>
           `;
           document.getElementById('sheetBody').innerHTML = html;
         }
@@ -11959,6 +13107,8 @@ export function initGameRuntime(hooks = {}) {
               const total = Math.max(1, (state.activeBuild.endsAt - state.activeBuild.startedAt) / 1000);
               const rem = Math.max(0, (state.activeBuild.endsAt - now) / 1000);
               const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
+              const sapCost = getSapphireInstantCost(rem);
+              const canSap = getSapphireBalance() >= sapCost;
               html += `
                 <div>
                   <div class="queue-title"><span>Ausbau auf Stufe ${target} läuft...</span><span class="mono">${fmtClock(rem)}</span></div>
@@ -11966,7 +13116,7 @@ export function initGameRuntime(hooks = {}) {
                   ${
                     rem <= FREE_FINISH_SEC
                       ? `<button class="btn-primary" style="margin-top:10px; background:var(--state-ok); color:#052e16;" data-action="free-build">Gratis sofort fertigstellen</button>`
-                      : ''
+                      : `<button type="button" class="sapphire-speedup-btn" data-sapphire-speedup="build" ${canSap ? '' : 'disabled'}>${SAPPHIRE_ICON_SVG}<span>Mit <strong class="mono">${sapCost}</strong> Saphiren sofort fertigstellen</span></button>`
                   }
                 </div>
               `;
@@ -12050,6 +13200,8 @@ export function initGameRuntime(hooks = {}) {
               const total = Math.max(1, (state.activeResearch.endsAt - state.activeResearch.startedAt) / 1000);
               const rem = Math.max(0, (state.activeResearch.endsAt - now) / 1000);
               const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
+              const sapCost = getSapphireInstantCost(rem);
+              const canSap = getSapphireBalance() >= sapCost;
               html += `
                 <div>
                   <div class="queue-title"><span>Forschung läuft...</span><span class="mono">${fmtClock(rem)}</span></div>
@@ -12057,7 +13209,7 @@ export function initGameRuntime(hooks = {}) {
                   ${
                     rem <= FREE_FINISH_SEC
                       ? `<button class="btn-primary" style="margin-top:10px; background:var(--state-ok); color:#052e16;" data-action="free-research">Gratis sofort abschließen</button>`
-                      : ''
+                      : `<button type="button" class="sapphire-speedup-btn" data-sapphire-speedup="research" ${canSap ? '' : 'disabled'}>${SAPPHIRE_ICON_SVG}<span>Mit <strong class="mono">${sapCost}</strong> Saphiren sofort abschließen</span></button>`
                   }
                 </div>
               `;
@@ -12092,7 +13244,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function switchTab(tabName) {
-          const valid = ['village', 'worldmap', 'heroes', 'inventory', 'wilderness'];
+          const valid = ['village', 'worldmap', 'heroes', 'inventory', 'wilderness', 'alliance'];
           if (!valid.includes(tabName)) tabName = 'village';
           activeTab = tabName;
           document.querySelectorAll('.tab-view').forEach((v) => v.classList.remove('active'));
@@ -13029,6 +14181,15 @@ export function initGameRuntime(hooks = {}) {
 
           // Signalfeuer-Modus wird jetzt ausschließlich über das Signalfeuer-Menü umgestellt
           document.getElementById('btnQueueFreeFinish')?.addEventListener('click', tryFreeFinishBuild);
+          document.getElementById('btnQueueSapphireFinish')?.addEventListener('click', (e) => {
+            const btn = e.currentTarget;
+            const target = btn && btn.dataset ? btn.dataset.queueSapTarget : '';
+            if (target === 'build') {
+              accelerateWithSapphires('build');
+            } else if (target && target.startsWith('train:')) {
+              accelerateWithSapphires('train', target.slice(6));
+            }
+          });
           document.getElementById('btnSettings').addEventListener('click', () => {
             SoundFX.play('tap');
             openSettingsModal();
@@ -13105,7 +14266,30 @@ export function initGameRuntime(hooks = {}) {
           });
 
           wmViewport.addEventListener('pointerdown', (e) => {
-            if (e.target.closest('.wm-top-bar') || e.target.closest('.wm-march-bar') || e.target.closest('.wm-teleport-bar')) return;
+            if (
+              e.target.closest('.wm-top-bar') ||
+              e.target.closest('.wm-march-bar') ||
+              e.target.closest('.wm-teleport-bar') ||
+              e.target.closest('.wm-ali-build-bar')
+            ) {
+              return;
+            }
+
+            // Direktes Ziehen der 15×15 Allianz-Bauvorschau
+            const aliGhostEl = e.target.closest('#wmAliGhostPreview');
+            if (allianceBuildGhost.active && aliGhostEl) {
+              e.stopPropagation();
+              const pt = clientToWorldTile(e.clientX, e.clientY);
+              allianceBuildGhost.dragging = true;
+              allianceBuildGhost.pointerId = e.pointerId;
+              allianceBuildGhost.offsetTileX = pt.wx - allianceBuildGhost.cx;
+              allianceBuildGhost.offsetTileY = pt.wy - allianceBuildGhost.cy;
+              try {
+                wmViewport.setPointerCapture(e.pointerId);
+              } catch (_) {}
+              renderAllianceBuildGhostUI();
+              return;
+            }
 
             // Direktes Ziehen der 2x2-Ghost-Vorschau über das 1200×1200-Raster
             const ghostEl = e.target.closest('#wmGhostPreview');
@@ -13156,6 +14340,15 @@ export function initGameRuntime(hooks = {}) {
           });
 
           wmViewport.addEventListener('pointermove', (e) => {
+            if (allianceBuildGhost.active && allianceBuildGhost.dragging && e.pointerId === allianceBuildGhost.pointerId) {
+              const pt = clientToWorldTile(e.clientX, e.clientY);
+              const nextCx = Math.round(pt.wx - allianceBuildGhost.offsetTileX);
+              const nextCy = Math.round(pt.wy - allianceBuildGhost.offsetTileY);
+              if (nextCx !== allianceBuildGhost.cx || nextCy !== allianceBuildGhost.cy) {
+                setAllianceGhostPos(nextCx, nextCy);
+              }
+              return;
+            }
             if (teleportGhost.active && teleportGhost.dragging && e.pointerId === teleportGhost.pointerId) {
               const pt = clientToWorldTile(e.clientX, e.clientY);
               const nextAx = Math.round(pt.wx - teleportGhost.offsetTileX);
@@ -13209,6 +14402,14 @@ export function initGameRuntime(hooks = {}) {
           });
 
           const endWorldDrag = (e) => {
+            if (allianceBuildGhost.dragging && e.pointerId === allianceBuildGhost.pointerId) {
+              allianceBuildGhost.dragging = false;
+              try {
+                if (wmViewport.hasPointerCapture(e.pointerId)) wmViewport.releasePointerCapture(e.pointerId);
+              } catch (_) {}
+              renderAllianceBuildGhostUI();
+              return;
+            }
             if (teleportGhost.dragging && e.pointerId === teleportGhost.pointerId) {
               teleportGhost.dragging = false;
               try {
@@ -13249,8 +14450,17 @@ export function initGameRuntime(hooks = {}) {
               if (wmViewport.hasPointerCapture(e.pointerId)) wmViewport.releasePointerCapture(e.pointerId);
             } catch (_) {}
 
-            // Tippen auf die Weltkarte im Teleport-Modus snappt die 2x2-Vorschau direkt dorthin
-            if (!wasMoved && teleportGhost.active && !e.target.closest('.wm-top-bar') && !e.target.closest('.wm-teleport-bar')) {
+            // Tippen auf die Weltkarte im Allianz-Bau-Modus snappt das 15×15-Feld direkt dorthin
+            if (
+              !wasMoved &&
+              allianceBuildGhost.active &&
+              !e.target.closest('.wm-top-bar') &&
+              !e.target.closest('.wm-ali-build-bar')
+            ) {
+              const pt = clientToWorldTile(e.clientX, e.clientY);
+              SoundFX.play('tap');
+              setAllianceGhostPos(Math.floor(pt.wx), Math.floor(pt.wy));
+            } else if (!wasMoved && teleportGhost.active && !e.target.closest('.wm-top-bar') && !e.target.closest('.wm-teleport-bar')) {
               const pt = clientToWorldTile(e.clientX, e.clientY);
               const targetAx = Math.floor(pt.wx - 0.5);
               const targetAy = Math.floor(pt.wy - 0.5);
@@ -13259,16 +14469,21 @@ export function initGameRuntime(hooks = {}) {
             } else if (
               !wasMoved &&
               !teleportGhost.active &&
-              isWorldMap3DReady() &&
+              !allianceBuildGhost.active &&
               !e.target.closest('.wm-node') &&
               !e.target.closest('.wm-top-bar') &&
               !e.target.closest('.wm-march-bar') &&
-              !e.target.closest('.wm-teleport-bar')
+              !e.target.closest('.wm-empty-tile-bar') &&
+              !e.target.closest('.wm-teleport-bar') &&
+              !e.target.closest('.wm-ali-build-bar')
             ) {
-              // Direktes Antippen auf ein 3D-Modell (Siedlung, Sammelstelle oder Dino) per Raycast
+              // Direktes Antippen auf ein 3D-Modell (Siedlung, Sammelstelle, Dino oder Allianz-Struktur) per Raycast
               const rect = wmViewport.getBoundingClientRect();
-              const pick = window.WorldMap3D.pickEntityAt(e.clientX - rect.left, e.clientY - rect.top);
+              const pick = isWorldMap3DReady()
+                ? window.WorldMap3D.pickEntityAt(e.clientX - rect.left, e.clientY - rect.top)
+                : null;
               if (pick) {
+                clearEmptyTileSelection();
                 SoundFX.play('tap');
                 if (pick.kind === 'volcano') {
                   openVolcanoSheet();
@@ -13283,11 +14498,22 @@ export function initGameRuntime(hooks = {}) {
                   openWorldNodeSheet(pick.id);
                 } else if (pick.kind === 'dino') {
                   openWorldDinoSheet(pick.id);
+                } else if (pick.kind === 'alliance_node') {
+                  openAllianceNodeSheet(pick.id);
+                } else if (pick.kind === 'alliance_hq') {
+                  openAllianceStructureSheet('hq', pick.id);
+                } else if (pick.kind === 'alliance_totem') {
+                  openAllianceStructureSheet('totem', pick.id);
                 }
+              } else {
+                // Leere Fläche auf der Weltkarte angetippt -> Siedlung-Teleport-Leiste anzeigen
+                const pt = clientToWorldTile(e.clientX, e.clientY);
+                selectWorldEmptyTile(pt.wx, pt.wy);
               }
             }
 
             if (wasMoved) {
+              clearEmptyTileSelection();
               setTimeout(() => {
                 worldCam.moved = false;
               }, 0);
@@ -13297,7 +14523,8 @@ export function initGameRuntime(hooks = {}) {
           wmViewport.addEventListener('pointercancel', endWorldDrag);
 
           document.getElementById('worldMapMarkers').addEventListener('click', (e) => {
-            if (teleportGhost.active) return;
+            if (teleportGhost.active || allianceBuildGhost.active) return;
+            clearEmptyTileSelection();
             if (worldCam.moved) {
               worldCam.moved = false;
               return;
@@ -13312,6 +14539,24 @@ export function initGameRuntime(hooks = {}) {
             if (homeBtn) {
               SoundFX.play('tap');
               openOwnSettlementSheet();
+              return;
+            }
+            const aliNodeBtn = e.target.closest('[data-wm-ali-node]');
+            if (aliNodeBtn) {
+              SoundFX.play('tap');
+              openAllianceNodeSheet(aliNodeBtn.dataset.wmAliNode);
+              return;
+            }
+            const aliHqBtn = e.target.closest('[data-wm-ali-hq]');
+            if (aliHqBtn) {
+              SoundFX.play('tap');
+              openAllianceStructureSheet('hq', aliHqBtn.dataset.wmAliHq);
+              return;
+            }
+            const aliTotemBtn = e.target.closest('[data-wm-ali-totem]');
+            if (aliTotemBtn) {
+              SoundFX.play('tap');
+              openAllianceStructureSheet('totem', aliTotemBtn.dataset.wmAliTotem);
               return;
             }
             const playerBtn = e.target.closest('[data-wm-player]');
@@ -13373,7 +14618,7 @@ export function initGameRuntime(hooks = {}) {
             });
           }
 
-          document.getElementById('btnWmTeleportMode').addEventListener('click', () => {
+          document.getElementById('btnWmTeleportMode')?.addEventListener('click', () => {
             if (teleportGhost.active) {
               SoundFX.play('tap');
               exitTeleportGhostMode();
@@ -13382,12 +14627,55 @@ export function initGameRuntime(hooks = {}) {
             }
           });
 
+          document.getElementById('btnWmEmptyTeleport')?.addEventListener('click', () => {
+            if (selectedEmptyTile) {
+              enterTeleportGhostMode(selectedEmptyTile.ax, selectedEmptyTile.ay);
+            } else {
+              enterTeleportGhostMode();
+            }
+          });
+
+          document.getElementById('btnWmEmptyClose')?.addEventListener('click', () => {
+            SoundFX.play('tap');
+            clearEmptyTileSelection();
+          });
+
           document.getElementById('btnWmTpCancel').addEventListener('click', () => {
             SoundFX.play('tap');
             exitTeleportGhostMode();
           });
 
           document.getElementById('btnWmTpConfirm').addEventListener('click', confirmTeleportGhost);
+
+          const btnWmAliBuildCancel = document.getElementById('btnWmAliBuildCancel');
+          if (btnWmAliBuildCancel) {
+            btnWmAliBuildCancel.addEventListener('click', () => {
+              SoundFX.play('tap');
+              exitAlliancePlacementMode();
+            });
+          }
+          const btnWmAliBuildConfirm = document.getElementById('btnWmAliBuildConfirm');
+          if (btnWmAliBuildConfirm) {
+            btnWmAliBuildConfirm.addEventListener('click', confirmAllianceBuildGhost);
+          }
+
+          const sheetBodyEl = document.getElementById('sheetBody');
+          if (sheetBodyEl) {
+            sheetBodyEl.addEventListener('click', (e) => {
+              const placeBtn = e.target.closest('[data-ali-place-from-sheet]');
+              if (placeBtn) {
+                const [kind, sx, sy] = String(placeBtn.dataset.aliPlaceFromSheet || '').split('|');
+                closeSheet();
+                enterAlliancePlacementMode(kind === 'hq' ? 'hq' : 'totem');
+                const nx = Number(sx);
+                const ny = Number(sy);
+                if (Number.isFinite(nx) && Number.isFinite(ny)) {
+                  setAllianceGhostPos(nx, ny);
+                  setWorldCameraTarget(nx + 0.5, ny + 0.5, 10, true);
+                }
+              }
+            });
+          }
 
           document.getElementById('wmMinimap').addEventListener('click', (e) => {
             const rect = e.currentTarget.getBoundingClientRect();
@@ -13716,6 +15004,20 @@ export function initGameRuntime(hooks = {}) {
               closeSheet();
               wildernessSubTab = 'bestiary';
               switchTab('wilderness');
+              return;
+            }
+            const sapSpeedupBtn = e.target.closest('[data-sapphire-speedup]');
+            if (sapSpeedupBtn) {
+              const spec = String(sapSpeedupBtn.dataset.sapphireSpeedup || '');
+              if (spec === 'build') {
+                accelerateWithSapphires('build');
+              } else if (spec === 'research') {
+                accelerateWithSapphires('research');
+              } else if (spec === 'heal') {
+                accelerateWithSapphires('heal');
+              } else if (spec.startsWith('train:')) {
+                accelerateWithSapphires('train', spec.slice(6));
+              }
               return;
             }
             const startTpBtn = e.target.closest('[data-start-teleport]');
@@ -14234,11 +15536,17 @@ export function initGameRuntime(hooks = {}) {
               }
               renderWorldChatUI();
             },
-            onWorldUpdate: ({ settlements, marches, nodeOccupants, dynamicSpawns, volcano, onlinePlayers }) => {
+            onWorldUpdate: ({ settlements, marches, nodeOccupants, dynamicSpawns, volcano, alliances, allianceNodes, onlinePlayers }) => {
               mpWorld.settlements = settlements || [];
               mpWorld.marches = marches || [];
               mpWorld.nodeOccupants = nodeOccupants || [];
               mpWorld.dynamicSpawns = dynamicSpawns || [];
+              if (Array.isArray(alliances)) {
+                mpWorld.alliances = alliances;
+              }
+              if (Array.isArray(allianceNodes)) {
+                mpWorld.allianceNodes = allianceNodes;
+              }
               if (volcano) {
                 mpWorld.volcano = volcano;
                 reconcileVolcanoGarrisonWithServer(volcano);
@@ -14252,6 +15560,10 @@ export function initGameRuntime(hooks = {}) {
                 renderWorldNodeSheet(openSheet.id);
               } else if (openSheet && openSheet.type === 'volcano') {
                 renderVolcanoSheet();
+              } else if (openSheet && openSheet.type === 'allianceNode') {
+                renderAllianceNodeSheet(openSheet.id);
+              } else if (openSheet && openSheet.type === 'allianceStructure') {
+                renderAllianceStructureSheet(openSheet.subTab || 'hq', openSheet.id);
               }
               renderWorldChatUI();
             },
@@ -14515,6 +15827,7 @@ export function initGameRuntime(hooks = {}) {
       activeTab: typeof activeTab === "string" ? activeTab : "village",
       started: Boolean(state?.started),
       ember: Math.round(Number(state?.ember || 0)),
+      sapphires: getSapphireBalance(),
       resources: {
         meat: Math.floor(Number(state?.resources?.meat || 0)),
         wood: Math.floor(Number(state?.resources?.wood || 0)),
@@ -14572,6 +15885,19 @@ export function initGameRuntime(hooks = {}) {
         if (typeof centerWorldMapOn === "function") {
           setTimeout(() => centerWorldMapOn(xPct, yPct, { minZoom: 6, animate: true }), 60);
         }
+      } catch {
+        // ignore
+      }
+    },
+    startAlliancePlacement(kind) {
+      try {
+        if (typeof closeSheet === "function") closeSheet();
+        if (typeof switchTab === "function") switchTab("worldmap");
+        setTimeout(() => {
+          if (typeof enterAlliancePlacementMode === "function") {
+            enterAlliancePlacementMode(kind === "totem" ? "totem" : "hq");
+          }
+        }, 70);
       } catch {
         // ignore
       }
@@ -14706,12 +16032,28 @@ export function initGameRuntime(hooks = {}) {
         const summary = started.map((s) => `${s.count}× ${s.name}`).join(" · ");
         const msg = `Ausbildung gestartet: ${summary}`;
         if (typeof showToast === "function") showToast(msg, "ok");
+        if (typeof pushVillageNotice === "function") {
+          pushVillageNotice({
+            key: `train-batch-${started.map((s) => s.troopType).join("-")}`,
+            kind: "train",
+            title: started.length > 1 ? `Ausbildung (${started.length} Kasernen)` : "Ausbildung gestartet",
+            detail: summary,
+            pct: 5
+          });
+        }
         if (typeof saveState === "function") saveState();
         if (typeof renderAll === "function") renderAll();
         emitSnapshot();
         return { ok: true, started, message: msg };
       } catch {
         return { ok: false, started: [], message: "Ausbildung konnte nicht gestartet werden." };
+      }
+    },
+    accelerateWithSapphires(kind, targetId) {
+      try {
+        return accelerateWithSapphires(kind, targetId);
+      } catch {
+        return false;
       }
     },
     openBarracksBuilding(troopType) {

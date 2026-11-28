@@ -99,6 +99,7 @@ export interface GameRuntimeSnapshot {
   activeTab: string;
   started: boolean;
   ember: number;
+  sapphires: number;
   resources: ResourceStock;
   homeTile: {
     x: number;
@@ -116,12 +117,14 @@ export interface GameRuntimeHandle {
   fillAllVolcanoMobilization: () => void;
   clearVolcanoMobilization: () => void;
   trainMultipleTroops: (orders: Partial<Record<TroopKey, number>>) => BatchTrainResult;
+  accelerateWithSapphires: (kind: 'build' | 'research' | 'train' | 'heal', targetId?: string) => boolean;
   openBarracksBuilding: (troopType: TroopKey) => void;
   visitSettlement: (target: VisitSettlementTarget) => void;
   tradeResourcesWithNeighbor: (req: NeighborTradeRequest) => NeighborActionResult;
   supportNeighborBonfire: (target: VisitSettlementTarget) => NeighborActionResult;
   spendResources: (cost: Partial<ResourceStock>) => boolean;
   refundResources: (refund: Partial<ResourceStock>) => void;
+  startAlliancePlacement: (kind: 'hq' | 'totem') => void;
   forceSave: () => void;
 }
 

@@ -493,6 +493,106 @@ export async function postAllianceSkillUpgrade(
   );
 }
 
+export async function postAllianceWarehouseDonate(
+  payload: { resource: ResourceKey; amount: number },
+  bearerToken: string
+): Promise<{
+  ok: boolean;
+  alliance?: AllianceDTO;
+  donatedAmount?: number;
+  xpEarned?: number;
+  error?: string;
+  serverTimeMs?: number;
+}> {
+  return fetchStructuredJson(
+    '/api/v1/alliances/warehouse/donate',
+    { method: 'POST', body: JSON.stringify(payload) },
+    bearerToken
+  );
+}
+
+export async function postAllianceSkillFundFromWarehouse(
+  payload: { skillId: string; resource?: ResourceKey; amount?: number; autoFill?: boolean },
+  bearerToken: string
+): Promise<{
+  ok: boolean;
+  alliance?: AllianceDTO;
+  xpGained?: number;
+  spent?: Partial<Record<ResourceKey, number>>;
+  error?: string;
+  serverTimeMs?: number;
+}> {
+  return fetchStructuredJson(
+    '/api/v1/alliances/skill/fund-warehouse',
+    { method: 'POST', body: JSON.stringify(payload) },
+    bearerToken
+  );
+}
+
+export async function postAllianceHQBuild(
+  payload: { tileX: number; tileY: number },
+  bearerToken: string
+): Promise<{
+  ok: boolean;
+  alliance?: AllianceDTO;
+  error?: string;
+  serverTimeMs?: number;
+}> {
+  return fetchStructuredJson(
+    '/api/v1/alliances/hq/build',
+    { method: 'POST', body: JSON.stringify(payload) },
+    bearerToken
+  );
+}
+
+export async function postAllianceHQDismantle(
+  bearerToken: string
+): Promise<{
+  ok: boolean;
+  alliance?: AllianceDTO;
+  error?: string;
+  serverTimeMs?: number;
+}> {
+  return fetchStructuredJson(
+    '/api/v1/alliances/hq/dismantle',
+    { method: 'POST', body: '{}' },
+    bearerToken
+  );
+}
+
+export async function postAllianceTotemBuild(
+  payload: { tileX: number; tileY: number },
+  bearerToken: string
+): Promise<{
+  ok: boolean;
+  alliance?: AllianceDTO;
+  capturedNodes?: number;
+  error?: string;
+  serverTimeMs?: number;
+}> {
+  return fetchStructuredJson(
+    '/api/v1/alliances/totem/build',
+    { method: 'POST', body: JSON.stringify(payload) },
+    bearerToken
+  );
+}
+
+export async function postAllianceTotemDismantle(
+  payload: { totemId: string },
+  bearerToken: string
+): Promise<{
+  ok: boolean;
+  alliance?: AllianceDTO;
+  error?: string;
+  serverTimeMs?: number;
+}> {
+  return fetchStructuredJson(
+    '/api/v1/alliances/totem/dismantle',
+    { method: 'POST', body: JSON.stringify(payload) },
+    bearerToken
+  );
+}
+
 export interface SocketDebugEvent {
   phase: 'connecting' | 'open' | 'close' | 'error';
   url: string;

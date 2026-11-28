@@ -21,7 +21,7 @@ export const ALLIANCE_RANKS: Record<AllianceRank, AllianceRankMeta> = {
     code: 'R5',
     name: 'Anführer',
     shortName: 'Anführer',
-    description: 'Oberste Führung: Ränge 1–5 verwalten, Führung übergeben, Gebiet & Skills freischalten.',
+    description: 'Oberste Führung: Ränge 1–5 verwalten, Führung übergeben, HQ/Totems bauen & Allianz-Lager einsetzen.',
     color: '#fbbf24',
   },
   4: {
@@ -29,7 +29,7 @@ export const ALLIANCE_RANKS: Record<AllianceRank, AllianceRankMeta> = {
     code: 'R4',
     name: 'Vize-Anführer',
     shortName: 'Vize-Anführer',
-    description: 'Stellvertretung: Ränge 1–3 verwalten, Mitglieder entfernen, Bekanntmachung & Skills ausbauen.',
+    description: 'Stellvertretung: Ränge 1–3 verwalten, Mitglieder entfernen, HQ/Totems bauen & Skills aus dem Lager fördern.',
     color: '#fb923c',
   },
   3: {
@@ -45,7 +45,7 @@ export const ALLIANCE_RANKS: Record<AllianceRank, AllianceRankMeta> = {
     code: 'R2',
     name: 'Jäger',
     shortName: 'Jäger',
-    description: 'Bewährtes Mitglied: Voller Zugriff auf Allianzchat, Spenden und Gebietsboni.',
+    description: 'Bewährtes Mitglied: Voller Zugriff auf Allianzchat, Allianz-Lager-Spenden und Gebietsboni.',
     color: '#4ade80',
   },
   1: {
@@ -53,7 +53,7 @@ export const ALLIANCE_RANKS: Record<AllianceRank, AllianceRankMeta> = {
     code: 'R1',
     name: 'Rekrut',
     shortName: 'Rekrut',
-    description: 'Neues Mitglied: Zugriff auf Allianzchat, Ressourcenspenden und Gebietsboni.',
+    description: 'Neues Mitglied: Zugriff auf Allianzchat, Spenden ins Allianz-Lager und Gebietsboni.',
     color: '#a8a29e',
   },
 };
@@ -75,6 +75,14 @@ export function canEditAllianceSettings(rank: AllianceRank): boolean {
 }
 
 export function canUpgradeAllianceSkill(rank: AllianceRank): boolean {
+  return rank >= 4;
+}
+
+export function canSpendAllianceWarehouse(rank: AllianceRank): boolean {
+  return rank >= 4;
+}
+
+export function canBuildAllianceStructure(rank: AllianceRank): boolean {
   return rank >= 4;
 }
 
@@ -105,12 +113,102 @@ export function canAssignRank(
   return false;
 }
 
+// ==================== ALLIANZ-LAGER, HAUPTSTÜTZPUNKT & 15x15 TOTEMPFÄHLE ====================
+
+export const ALLIANCE_HQ_MIN_MEMBERS = 10;
+export const ALLIANCE_TERRITORY_FIELD_SIZE = 15; // Exakt 15x15 Kacheln pro Totempfahl / HQ-Kern
+export const ALLIANCE_TERRITORY_HALF = 7; // [cx - 7 .. cx + 7] => 15 Kacheln Breite/Höhe
+export const ALLIANCE_STRUCTURE_MIN_SPACING = 3; // Mindestabstand zwischen zwei Bauwerken
+export const ALLIANCE_WAREHOUSE_BASE_CAPACITY = 10000;
+export const ALLIANCE_WAREHOUSE_CAPACITY_PER_LEVEL = 3500;
+export const ALLIANCE_TOTEMS_PER_SKILL_LEVEL = 3;
+
+export const ALLIANCE_HQ_BUILD_COST: Record<ResourceKey, number> = {
+  meat: 200,
+  wood: 400,
+  stone: 400,
+  fur: 120,
+};
+
+export const ALLIANCE_TOTEM_BUILD_COST: Record<ResourceKey, number> = {
+  meat: 80,
+  wood: 160,
+  stone: 140,
+  fur: 40,
+};
+
+/**
+ * Umrechnung von Ressourcen aus dem gemeinsamen Allianz-Lager in Skill-XP.
+ * Ermöglicht es der Allianz, teure Skills gemeinsam deutlich schneller freizuschalten.
+ */
+export const ALLIANCE_WAREHOUSE_XP_PER_UNIT: Record<ResourceKey, number> = {
+  meat: 1.2,
+  wood: 1.2,
+  stone: 1.5,
+  fur: 2.2,
+};
+
+export const ALLIANCE_RESOURCE_LABELS: Record<ResourceKey, string> = {
+  meat: 'Fleisch',
+  wood: 'Holz',
+  stone: 'Stein',
+  fur: 'Fell',
+};
+
+export const ALLIANCE_WAREHOUSE_DONATE_PRESETS: number[] = [50, 200, 500];
+
+export function createEmptyWarehouse(): Record<ResourceKey, number> {
+  return { meat: 0, wood: 0, stone: 0, fur: 0 };
+}
+
+export function hasWarehouseResources(
+  warehouse: Record<ResourceKey, number> | undefined,
+  cost: Record<ResourceKey, number>
+): boolean {
+  if (!warehouse) return false;
+  return (
+    (warehouse.meat || 0) >= (cost.meat || 0) &&
+    (warehouse.wood || 0) >= (cost.wood || 0) &&
+    (warehouse.stone || 0) >= (cost.stone || 0) &&
+    (warehouse.fur || 0) >= (cost.fur || 0)
+  );
+}
+
+/**
+ * Prüft, ob eine Weltkarten-Kachel (tileX, tileY) innerhalb eines 15×15-Gebietsfelds
+ * rund um (centerX, centerY) liegt.
+ */
+export function isTileInside15x15Field(
+  tileX: number,
+  tileY: number,
+  centerX: number,
+  centerY: number
+): boolean {
+  return (
+    Math.abs(tileX - centerX) <= ALLIANCE_TERRITORY_HALF &&
+    Math.abs(tileY - centerY) <= ALLIANCE_TERRITORY_HALF
+  );
+}
+
+/**
+ * Prüft, ob sich zwei 15×15-Felder berühren oder überlappen, sodass ein neuer Totempfahl
+ * nahtlos vom Hauptstützpunkt oder einem bestehenden Totempfahl aus gebaut werden kann.
+ */
+export function are15x15FieldsConnected(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number
+): boolean {
+  return Math.max(Math.abs(ax - bx), Math.abs(ay - by)) <= ALLIANCE_TERRITORY_FIELD_SIZE;
+}
+
 export type AllianceSkillBranch = 'territory' | 'economy' | 'warfare';
 
 export interface AllianceSkillDefinition {
   id: string;
   branch: AllianceSkillBranch;
-  tier: 1 | 2 | 3;
+  tier: 1 | 2 | 3 | 4;
   name: string;
   shortEffect: string;
   description: string;
@@ -132,13 +230,13 @@ export const ALLIANCE_SKILL_BRANCHES: Array<{
 }> = [
   {
     id: 'territory',
-    title: 'Allianzgebiet',
-    subtitle: 'Grenzen erweitern, Plätze erhöhen & Schutzwall freischalten',
+    title: 'Gebiet & Bauwerke',
+    subtitle: 'Mitglieder-Plätze, Hauptstützpunkt & 15×15 Totempfähle freischalten',
   },
   {
     id: 'economy',
-    title: 'Gebiets-Wirtschaft',
-    subtitle: 'Rohstoffausbeute, Jagdgründe & gemeinsames Wärme-Netzwerk',
+    title: 'Lager & Wirtschaft',
+    subtitle: 'Allianz-Lagerhaus, Allianz-Sammelstellen & Wärme-Netzwerk ausbauen',
   },
   {
     id: 'warfare',
@@ -148,73 +246,101 @@ export const ALLIANCE_SKILL_BRANCHES: Array<{
 ];
 
 export const ALLIANCE_SKILLS: AllianceSkillDefinition[] = [
-  // Branch 1: Allianzgebiet (Territorium)
-  {
-    id: 'territory_outpost',
-    branch: 'territory',
-    tier: 1,
-    name: 'Allianz-Grenzpfähle',
-    shortEffect: '+20 Kacheln Gebiets-Radius / St.',
-    description: 'Erweitert den Einflussradius des Allianzgebiets auf der Weltkarte und sichert neue Bau- & Sammelzonen.',
-    maxLevel: 5,
-    baseXpRequired: 120,
-    xpStepMultiplier: 1.55,
-    perLevelValue: 20,
-    valueUnit: 'Kacheln Radius',
-  },
+  // Branch 1: Gebiet & Bauwerke
   {
     id: 'territory_capacity',
     branch: 'territory',
-    tier: 2,
+    tier: 1,
     name: 'Stammes-Versammlung',
     shortEffect: '+5 Mitglieder-Plätze / St.',
-    description: 'Vergrößert das zentrale Versammlungslager im Allianzgebiet für mehr verbündete Stämme.',
+    description: 'Vergrößert das Versammlungslager, damit genügend Stämme für den Hauptstützpunkt (ab 10 Mitgliedern) beitreten können.',
     maxLevel: 5,
-    baseXpRequired: 200,
-    xpStepMultiplier: 1.6,
-    prerequisite: { skillId: 'territory_outpost', minLevel: 1 },
+    baseXpRequired: 120,
+    xpStepMultiplier: 1.5,
     perLevelValue: 5,
     valueUnit: 'Mitglieder-Plätze',
   },
   {
-    id: 'territory_fortress',
+    id: 'territory_hq',
+    branch: 'territory',
+    tier: 2,
+    name: 'Allianz-Hauptstützpunkt',
+    shortEffect: 'Schaltet HQ-Bau auf der Karte frei (ab 10 Mitgliedern)',
+    description: 'Erlaubt Anführer (R5) & Vize-Anführer (R4), den Allianz-Hauptstützpunkt auf der Weltkarte zu errichten. Voraussetzung für den Bau: mindestens 10 Allianz-Mitglieder.',
+    maxLevel: 1,
+    baseXpRequired: 260,
+    xpStepMultiplier: 1.5,
+    prerequisite: { skillId: 'territory_capacity', minLevel: 1 },
+    perLevelValue: 1,
+    valueUnit: 'Hauptstützpunkt',
+  },
+  {
+    id: 'territory_totems',
     branch: 'territory',
     tier: 3,
+    name: 'Allianz-Totempfähle',
+    shortEffect: '+3 Totempfähle (je 15×15 Feld) / St.',
+    description: 'Schaltet baubare Allianz-Totempfähle frei, die vom Hauptstützpunkt aus errichtet werden und jeweils ein 15×15 Allianz-Gebietsfeld erzeugen. Umschlossene Allianz-Sammelstellen sammeln automatisch fürs Allianz-Lager.',
+    maxLevel: 5,
+    baseXpRequired: 320,
+    xpStepMultiplier: 1.65,
+    prerequisite: { skillId: 'territory_hq', minLevel: 1 },
+    perLevelValue: ALLIANCE_TOTEMS_PER_SKILL_LEVEL,
+    valueUnit: 'Totempfähle (15×15)',
+  },
+  {
+    id: 'territory_fortress',
+    branch: 'territory',
+    tier: 4,
     name: 'Basalt-Zitadelle',
     shortEffect: '+15 % Gebiets-Verteidigung / St.',
-    description: 'Schaltet den verstärkten Basaltwall im Allianzgebiet frei und stärkt alle verbündeten Garnisonen.',
+    description: 'Verstärkt den Hauptstützpunkt und alle Totempfahl-Zonen mit einem Basaltwall für alle verbündeten Garnisonen.',
     maxLevel: 3,
-    baseXpRequired: 360,
+    baseXpRequired: 480,
     xpStepMultiplier: 1.75,
-    prerequisite: { skillId: 'territory_capacity', minLevel: 2 },
+    prerequisite: { skillId: 'territory_totems', minLevel: 1 },
     perLevelValue: 15,
     valueUnit: '% Verteidigung',
   },
 
-  // Branch 2: Gebiets-Wirtschaft
+  // Branch 2: Lager & Wirtschaft
+  {
+    id: 'territory_warehouse',
+    branch: 'economy',
+    tier: 1,
+    name: 'Allianz-Lagerhaus',
+    shortEffect: '+20 % Sammelstellen-Ertrag & +3.500 Lager / St.',
+    description: 'Erweitert das gemeinsame Allianz-Lager und erhöht die automatische Sammelgeschwindigkeit aller angeschlossenen Allianz-Sammelstellen.',
+    maxLevel: 5,
+    baseXpRequired: 120,
+    xpStepMultiplier: 1.55,
+    perLevelValue: 20,
+    valueUnit: '% Lager-Sammelrate',
+  },
   {
     id: 'territory_quarries',
     branch: 'economy',
-    tier: 1,
+    tier: 2,
     name: 'Vulkan-Steinbrüche',
     shortEffect: '+6 % Holz & Stein / St.',
     description: 'Erschließt ergiebige Basalt- und Waldflächen im Allianzgebiet für alle Mitglieder.',
     maxLevel: 5,
-    baseXpRequired: 120,
+    baseXpRequired: 180,
     xpStepMultiplier: 1.55,
+    prerequisite: { skillId: 'territory_warehouse', minLevel: 1 },
     perLevelValue: 6,
     valueUnit: '% Holz & Stein',
   },
   {
     id: 'territory_hunting',
     branch: 'economy',
-    tier: 2,
+    tier: 3,
     name: 'Fruchtbare Jagdgründe',
     shortEffect: '+8 % Fleisch & Fell / St.',
     description: 'Koordinierte Jagdrouten im Allianzgebiet erhöhen Fleisch- und Fell-Erträge deutlich.',
     maxLevel: 5,
-    baseXpRequired: 200,
-    xpStepMultiplier: 1.6,
+    baseXpRequired: 280,
+    xpStepMultiplier: 1.65,
     prerequisite: { skillId: 'territory_quarries', minLevel: 1 },
     perLevelValue: 8,
     valueUnit: '% Fleisch & Fell',
@@ -222,12 +348,12 @@ export const ALLIANCE_SKILLS: AllianceSkillDefinition[] = [
   {
     id: 'territory_beacon',
     branch: 'economy',
-    tier: 3,
+    tier: 4,
     name: 'Allianz-Signalfeuer',
     shortEffect: '−10 % Feuerholz-Verbrauch / St.',
     description: 'Schaltet das gemeinsame Glutfeld im Allianzgebiet frei und senkt den Brennholzbedarf im Sturm.',
     maxLevel: 3,
-    baseXpRequired: 360,
+    baseXpRequired: 440,
     xpStepMultiplier: 1.75,
     prerequisite: { skillId: 'territory_hunting', minLevel: 2 },
     perLevelValue: 10,
@@ -256,8 +382,8 @@ export const ALLIANCE_SKILLS: AllianceSkillDefinition[] = [
     shortEffect: '+10 % Heiltempo & Kapazität / St.',
     description: 'Schaltet gemeinsame Kräuterlager im Allianzgebiet frei für schnellere Genesung nach Gefechten.',
     maxLevel: 5,
-    baseXpRequired: 220,
-    xpStepMultiplier: 1.6,
+    baseXpRequired: 240,
+    xpStepMultiplier: 1.65,
     prerequisite: { skillId: 'territory_barracks', minLevel: 1 },
     perLevelValue: 10,
     valueUnit: '% Lazarett-Bonus',
@@ -270,7 +396,7 @@ export const ALLIANCE_SKILLS: AllianceSkillDefinition[] = [
     shortEffect: '+10 % Vulkan-Kampfkraft / St.',
     description: 'Schaltet gemeinsame Belagerungsstrategien für den 4-Wochen-Kampf um die Vulkan-Zitadelle frei.',
     maxLevel: 3,
-    baseXpRequired: 400,
+    baseXpRequired: 460,
     xpStepMultiplier: 1.8,
     prerequisite: { skillId: 'territory_infirmary', minLevel: 2 },
     perLevelValue: 10,
@@ -283,7 +409,7 @@ export const ALLIANCE_SKILL_MAP: Record<string, AllianceSkillDefinition> = Objec
 );
 
 export const ALLIANCE_BASE_MEMBER_LIMIT = 20;
-export const ALLIANCE_BASE_TERRITORY_RADIUS = 45;
+export const ALLIANCE_BASE_TERRITORY_RADIUS = 15;
 
 export function getSkillXpRequiredForNextLevel(skillId: string, currentLevel: number): number {
   const def = ALLIANCE_SKILL_MAP[skillId];
@@ -327,6 +453,11 @@ export interface AllianceTerritoryStats {
   territoryRadius: number;
   memberLimit: number;
   totalSkillLevels: number;
+  hqUnlocked: boolean;
+  totemUnlocked: boolean;
+  maxTotems: number;
+  warehouseCapacity: number;
+  allianceNodeYieldBonusPct: number;
   defenseBonusPct: number;
   woodStoneBonusPct: number;
   meatFurBonusPct: number;
@@ -341,10 +472,25 @@ export function computeAllianceTerritoryStats(
 ): AllianceTerritoryStats {
   const lvl = (id: string) => Math.max(0, Math.floor(Number(skills?.[id]?.level || 0)));
   const totalSkillLevels = ALLIANCE_SKILLS.reduce((sum, s) => sum + lvl(s.id), 0);
+  const hqLevel = lvl('territory_hq');
+  const totemLevel = lvl('territory_totems');
+  const warehouseLevel = lvl('territory_warehouse');
+  const legacyOutpost = lvl('territory_outpost');
+
   return {
-    territoryRadius: ALLIANCE_BASE_TERRITORY_RADIUS + lvl('territory_outpost') * 20,
+    territoryRadius:
+      ALLIANCE_BASE_TERRITORY_RADIUS +
+      hqLevel * 15 +
+      totemLevel * 15 +
+      legacyOutpost * 10,
     memberLimit: ALLIANCE_BASE_MEMBER_LIMIT + lvl('territory_capacity') * 5,
     totalSkillLevels,
+    hqUnlocked: hqLevel >= 1,
+    totemUnlocked: totemLevel >= 1,
+    maxTotems: totemLevel * ALLIANCE_TOTEMS_PER_SKILL_LEVEL,
+    warehouseCapacity:
+      ALLIANCE_WAREHOUSE_BASE_CAPACITY + warehouseLevel * ALLIANCE_WAREHOUSE_CAPACITY_PER_LEVEL,
+    allianceNodeYieldBonusPct: warehouseLevel * 20,
     defenseBonusPct: lvl('territory_fortress') * 15,
     woodStoneBonusPct: lvl('territory_quarries') * 6,
     meatFurBonusPct: lvl('territory_hunting') * 8,
