@@ -63,6 +63,36 @@ export interface VolcanoMobilizationSnapshot {
   injuredTotal?: number;
 }
 
+export interface BarracksSlotSnapshot {
+  troopType: TroopKey;
+  name: string;
+  role: string;
+  buildingLevel: number;
+  ownedCount: number;
+  powerPerUnit: number;
+  baseBatch: number;
+  maxBatch: number;
+  baseDurationSec: number;
+  baseCost: Partial<ResourceStock>;
+  activeJob: {
+    count: number;
+    startedAt: number;
+    endsAt: number;
+  } | null;
+}
+
+export interface TroopTrainingSnapshot {
+  activeCount: number;
+  totalPower: number;
+  slots: Record<TroopKey, BarracksSlotSnapshot>;
+}
+
+export interface BatchTrainResult {
+  ok: boolean;
+  started: Array<{ troopType: TroopKey; name: string; count: number }>;
+  message: string;
+}
+
 export interface GameRuntimeSnapshot {
   bonfireLevel: number;
   power: number;
@@ -75,6 +105,7 @@ export interface GameRuntimeSnapshot {
     y: number;
   };
   volcanoMobilization?: VolcanoMobilizationSnapshot;
+  troopTraining?: TroopTrainingSnapshot;
 }
 
 export interface GameRuntimeHandle {
@@ -84,9 +115,13 @@ export interface GameRuntimeHandle {
   adjustVolcanoMobilizationTroop: (troopType: TroopKey, delta: number) => void;
   fillAllVolcanoMobilization: () => void;
   clearVolcanoMobilization: () => void;
+  trainMultipleTroops: (orders: Partial<Record<TroopKey, number>>) => BatchTrainResult;
+  openBarracksBuilding: (troopType: TroopKey) => void;
   visitSettlement: (target: VisitSettlementTarget) => void;
   tradeResourcesWithNeighbor: (req: NeighborTradeRequest) => NeighborActionResult;
   supportNeighborBonfire: (target: VisitSettlementTarget) => NeighborActionResult;
+  spendResources: (cost: Partial<ResourceStock>) => boolean;
+  refundResources: (refund: Partial<ResourceStock>) => void;
   forceSave: () => void;
 }
 

@@ -272,6 +272,60 @@ export interface DinoHuntCombatResponse {
   rounds: DinoCombatRoundDTO[];
 }
 
+export type AllianceRank = 1 | 2 | 3 | 4 | 5;
+
+export interface AllianceMemberDTO {
+  uid: string;
+  tribeName: string;
+  rank: AllianceRank;
+  bonfireLevel: number;
+  power: number;
+  contributionXp: number;
+  joinedAt: number;
+}
+
+export interface AllianceSkillStateDTO {
+  level: number;
+  xp: number;
+}
+
+export interface AllianceChatMessageDTO {
+  messageId: string;
+  allianceId: string;
+  uid: string;
+  tribeName: string;
+  rank: AllianceRank;
+  text: string;
+  isSystem?: boolean;
+  createdAt: number;
+}
+
+export interface AllianceSummaryDTO {
+  allianceId: string;
+  name: string;
+  tag: string;
+  description: string;
+  emblemColor: string;
+  openJoin: boolean;
+  leaderUid: string;
+  leaderTribeName: string;
+  memberCount: number;
+  memberLimit: number;
+  totalPower: number;
+  territoryCenter: { tileX: number; tileY: number };
+  territoryRadius: number;
+  totalSkillLevels: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AllianceDTO extends AllianceSummaryDTO {
+  notice: string;
+  prioritySkillId: string | null;
+  members: AllianceMemberDTO[];
+  skills: Record<string, AllianceSkillStateDTO>;
+}
+
 export interface WorldStateResponse {
   serverTimeMs: number;
   onlinePlayers: number;
@@ -282,6 +336,7 @@ export interface WorldStateResponse {
   nodeOccupants?: WorldNodeOccupantDTO[];
   dynamicSpawns?: WorldDynamicSpawnDTO[];
   volcano?: WorldVolcanoStateDTO;
+  alliances?: AllianceSummaryDTO[];
 }
 
 export interface TeleportRequest {
@@ -333,6 +388,11 @@ export type RealtimeEvent =
   | { type: 'world:node_contest'; payload: WorldNodeContestResultDTO }
   | { type: 'world:spawn_update'; payload: WorldDynamicSpawnDTO }
   | { type: 'world:volcano'; payload: WorldVolcanoStateDTO }
+  | { type: 'alliance:summary'; payload: AllianceSummaryDTO }
+  | { type: 'alliance:removed'; payload: { allianceId: string } }
+  | { type: 'alliance:detail'; payload: AllianceDTO }
+  | { type: 'alliance:chat'; payload: AllianceChatMessageDTO }
   | { type: 'chat:message'; payload: WorldChatMessageDTO }
   | { type: 'world:presence'; payload: { onlinePlayers: number; serverTimeMs: number } };
+
 

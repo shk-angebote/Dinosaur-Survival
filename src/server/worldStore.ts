@@ -7,6 +7,9 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type {
+  AllianceChatMessageDTO,
+  AllianceDTO,
+  AllianceSummaryDTO,
   WorldChatMessageDTO,
   WorldDynamicSpawnDTO,
   WorldMarchDTO,
@@ -15,6 +18,7 @@ import type {
   WorldTradeDTO,
   WorldVolcanoStateDTO,
 } from '../shared/apiTypes.ts';
+import { computeAllianceTerritoryStats } from '../shared/allianceConfig.ts';
 
 export const VOLCANO_CYCLE_INTERVAL_MS = 28 * 24 * 60 * 60 * 1000; // Exakt 4 Wochen (28 Tage)
 export const VOLCANO_BATTLE_DURATION_MS = 6 * 60 * 60 * 1000; // 6 Stunden epische Server-Vulkanschlacht pro Zyklus
@@ -52,6 +56,8 @@ interface PersistedWorldSnapshot {
   trades?: WorldTradeDTO[];
   dynamicSpawns?: WorldDynamicSpawnDTO[];
   volcanoState?: WorldVolcanoStateDTO;
+  alliances?: AllianceDTO[];
+  allianceChats?: Record<string, AllianceChatMessageDTO[]>;
 }
 
 function createInitialVolcanoState(nowMs: number): WorldVolcanoStateDTO {
@@ -84,6 +90,8 @@ export class PersistentWorldStore {
   readonly trades = new Map<string, WorldTradeDTO>();
   readonly chatHistory: WorldChatMessageDTO[] = [];
   readonly playerSaves = new Map<string, PersistedPlayerSave>();
+  readonly alliances = new Map<string, AllianceDTO>();
+  readonly allianceChats = new Map<string, AllianceChatMessageDTO[]>();
   volcanoState: WorldVolcanoStateDTO = createInitialVolcanoState(Date.now());
 
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -157,6 +165,25 @@ export class PersistentWorldStore {
           recentBattles: Array.isArray(vs.recentBattles) ? vs.recentBattles.slice(0, 24) : [],
         };
       }
+      if (Array.isArray(parsed.alliances)) {
+        for (const a of parsed.alliances) {
+          if (a && typeof a.allianceId === 'string' && typeof a.name === 'string' && Array.isArray(a.members)) {
+            this.alliances.set(a.allianceId, this.normalizeAlliance(a));
+          }
+        }
+      }
+      if (parsed.allianceChats && typeof parsed.allianceChats === 'object') {
+        for (const [aid, list] of Object.entries(parsed.allianceChats)) {
+          if (this.alliances.has(aid) && Array.isArray(list)) {
+            this.allianceChats.set(
+              aid,
+              list
+                .filter((m) => m && typeof m.messageId === 'string' && typeof m.text === 'string')
+                .slice(-100)
+            );
+          }
+        }
+      }
     } catch (err) {
       console.error('[WorldStore] Laden fehlgeschlagen, starte mit leerem Weltstand:', err);
     }
@@ -189,8 +216,15 @@ export class PersistentWorldStore {
         .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
         .slice(0, 200);
 
+      const allianceChatsObj: Record<string, AllianceChatMessageDTO[]> = {};
+      for (const [aid, list] of this.allianceChats.entries()) {
+        if (this.alliances.has(aid)) {
+          allianceChatsObj[aid] = list.slice(-100);
+        }
+      }
+
       const payload: PersistedWorldSnapshot = {
-        version: 1,
+        version: 2,
         savedAt: Date.now(),
         settlements: Array.from(this.settlements.values()),
         chatHistory: this.chatHistory.slice(-100),
@@ -198,6 +232,8 @@ export class PersistentWorldStore {
         trades: recentTrades,
         dynamicSpawns: Array.from(this.dynamicSpawns.values()),
         volcanoState: this.volcanoState,
+        alliances: Array.from(this.alliances.values()),
+        allianceChats: allianceChatsObj,
       };
       fs.writeFileSync(TEMP_FILE, JSON.stringify(payload), 'utf8');
       fs.renameSync(TEMP_FILE, STATE_FILE);
@@ -378,9 +414,130 @@ export class PersistentWorldStore {
       migratedVolcano = true;
     }
 
-    if (removedGuestUid || guestSave || migratedVolcano) {
+    let migratedAlliance = false;
+    const guestAlliance = this.getAllianceByUid(guestUid);
+    if (guestAlliance) {
+      const existingVerified = guestAlliance.members.find((m) => m.uid === verifiedUid);
+      const guestMember = guestAlliance.members.find((m) => m.uid === guestUid);
+      if (guestMember) {
+        if (existingVerified) {
+          if (guestMember.rank > existingVerified.rank) {
+            existingVerified.rank = guestMember.rank;
+          }
+          existingVerified.contributionXp += guestMember.contributionXp;
+          guestAlliance.members = guestAlliance.members.filter((m) => m.uid !== guestUid);
+        } else {
+          guestMember.uid = verifiedUid;
+        }
+        if (guestAlliance.leaderUid === guestUid) {
+          guestAlliance.leaderUid = verifiedUid;
+        }
+        this.upsertAlliance(guestAlliance);
+        migratedAlliance = true;
+      }
+    }
+
+    if (removedGuestUid || guestSave || migratedVolcano || migratedAlliance) {
       this.schedulePersist();
     }
     return { removedGuestUid, migratedSettlement };
+  }
+
+  normalizeAlliance(alliance: AllianceDTO): AllianceDTO {
+    const stats = computeAllianceTerritoryStats(alliance.skills);
+    const members = Array.isArray(alliance.members) ? alliance.members : [];
+    // Synchronisiere aktuelle Siedlungswerte (Macht, Signalfeuer, Name) der Mitglieder
+    for (const m of members) {
+      const s = this.settlements.get(m.uid);
+      if (s) {
+        m.tribeName = s.tribeName || m.tribeName;
+        m.bonfireLevel = s.bonfireLevel || m.bonfireLevel;
+        m.power = s.power || m.power;
+      }
+    }
+    members.sort((a, b) => b.rank - a.rank || b.power - a.power || a.joinedAt - b.joinedAt);
+    const leader = members.find((m) => m.rank === 5) || members[0];
+    const totalPower = members.reduce((sum, m) => sum + Math.max(0, Math.floor(m.power || 0)), 0);
+
+    return {
+      ...alliance,
+      leaderUid: leader ? leader.uid : alliance.leaderUid,
+      leaderTribeName: leader ? leader.tribeName : alliance.leaderTribeName,
+      memberCount: members.length,
+      memberLimit: stats.memberLimit,
+      totalPower,
+      territoryRadius: stats.territoryRadius,
+      totalSkillLevels: stats.totalSkillLevels,
+      members,
+      skills: alliance.skills || {},
+    };
+  }
+
+  toAllianceSummary(alliance: AllianceDTO): AllianceSummaryDTO {
+    const norm = this.normalizeAlliance(alliance);
+    return {
+      allianceId: norm.allianceId,
+      name: norm.name,
+      tag: norm.tag,
+      description: norm.description,
+      emblemColor: norm.emblemColor,
+      openJoin: norm.openJoin,
+      leaderUid: norm.leaderUid,
+      leaderTribeName: norm.leaderTribeName,
+      memberCount: norm.memberCount,
+      memberLimit: norm.memberLimit,
+      totalPower: norm.totalPower,
+      territoryCenter: norm.territoryCenter,
+      territoryRadius: norm.territoryRadius,
+      totalSkillLevels: norm.totalSkillLevels,
+      createdAt: norm.createdAt,
+      updatedAt: norm.updatedAt,
+    };
+  }
+
+  getAllianceSummaries(): AllianceSummaryDTO[] {
+    return Array.from(this.alliances.values())
+      .map((a) => this.toAllianceSummary(a))
+      .sort((a, b) => b.totalPower - a.totalPower || b.memberCount - a.memberCount || a.createdAt - b.createdAt);
+  }
+
+  getAllianceByUid(uid: string): AllianceDTO | null {
+    for (const a of this.alliances.values()) {
+      if (a.members.some((m) => m.uid === uid)) {
+        return this.normalizeAlliance(a);
+      }
+    }
+    return null;
+  }
+
+  upsertAlliance(alliance: AllianceDTO): AllianceDTO {
+    const normalized = this.normalizeAlliance({ ...alliance, updatedAt: Date.now() });
+    this.alliances.set(normalized.allianceId, normalized);
+    this.schedulePersist();
+    return normalized;
+  }
+
+  deleteAlliance(allianceId: string): void {
+    this.alliances.delete(allianceId);
+    this.allianceChats.delete(allianceId);
+    this.schedulePersist();
+  }
+
+  getAllianceChat(allianceId: string): AllianceChatMessageDTO[] {
+    return (this.allianceChats.get(allianceId) || []).slice(-80);
+  }
+
+  appendAllianceChat(msg: AllianceChatMessageDTO): boolean {
+    const list = this.allianceChats.get(msg.allianceId) || [];
+    if (list.some((m) => m.messageId === msg.messageId)) {
+      return false;
+    }
+    list.push(msg);
+    if (list.length > 100) {
+      list.shift();
+    }
+    this.allianceChats.set(msg.allianceId, list);
+    this.schedulePersist();
+    return true;
   }
 }

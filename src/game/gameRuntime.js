@@ -3190,6 +3190,8 @@ export function initGameRuntime(hooks = {}) {
           return getAllActiveTrainings().length > 0;
         }
 
+        const trainingAmountDraft = { slinger: null, clubman: null, dinorider: null };
+
         function getTroopBatchSize(troopType, bLvl) {
           const def = TROOP_DEFS[troopType];
           if (!def) return 0;
@@ -3198,7 +3200,79 @@ export function initGameRuntime(hooks = {}) {
           return def.batchSize + (level - 1) * perLvl;
         }
 
-        function startTroopTraining(troopType) {
+        function getTroopMaxBatchSize(troopType, bLvl) {
+          const base = getTroopBatchSize(troopType, bLvl);
+          if (base <= 0) return 1;
+          return Math.max(50, base * 4);
+        }
+
+        function getSelectedTrainingCount(troopType, bLvl) {
+          const base = Math.max(1, getTroopBatchSize(troopType, bLvl));
+          const max = Math.max(base, getTroopMaxBatchSize(troopType, bLvl));
+          const draft = trainingAmountDraft[troopType];
+          if (typeof draft === 'number' && Number.isFinite(draft) && draft >= 1) {
+            return Math.max(1, Math.min(max, Math.floor(draft)));
+          }
+          return base;
+        }
+
+        function getTroopTrainingCost(troopType, count, bLvl) {
+          const def = TROOP_DEFS[troopType];
+          if (!def) return {};
+          const base = Math.max(1, getTroopBatchSize(troopType, bLvl));
+          const qty = Math.max(1, Math.floor(Number(count || base)));
+          const ratio = qty / base;
+          const out = {};
+          for (const [res, amt] of Object.entries(def.cost)) {
+            out[res] = Math.max(1, Math.round(amt * ratio));
+          }
+          return out;
+        }
+
+        function getTroopTrainingDurationSec(troopType, count, bLvl) {
+          const def = TROOP_DEFS[troopType];
+          if (!def) return 12;
+          const level = Math.max(1, Math.floor(Number(bLvl || 1)));
+          const base = Math.max(1, getTroopBatchSize(troopType, level));
+          const qty = Math.max(1, Math.floor(Number(count || base)));
+          const baseDur = Math.max(12, Math.round(def.durationSec / (1 + (level - 1) * 0.08)));
+          const ratio = qty / base;
+          return Math.max(5, Math.round(baseDur * ratio));
+        }
+
+        function getMaxAffordableTroopCount(troopType, bLvl) {
+          const max = getTroopMaxBatchSize(troopType, bLvl);
+          if (max <= 0) return 0;
+          if (!canAfford(getTroopTrainingCost(troopType, 1, bLvl))) return 0;
+          let lo = 1;
+          let hi = max;
+          let best = 1;
+          while (lo <= hi) {
+            const mid = (lo + hi) >> 1;
+            if (canAfford(getTroopTrainingCost(troopType, mid, bLvl))) {
+              best = mid;
+              lo = mid + 1;
+            } else {
+              hi = mid - 1;
+            }
+          }
+          return best;
+        }
+
+        function setSelectedTrainingCount(troopType, rawValue, syncSource) {
+          const bLvl = state.buildings[troopType] ? state.buildings[troopType].level : 1;
+          const max = getTroopMaxBatchSize(troopType, bLvl);
+          const parsed = Math.floor(Number(rawValue));
+          if (!Number.isFinite(parsed)) return;
+          const clamped = Math.max(1, Math.min(max, parsed));
+          trainingAmountDraft[troopType] = clamped;
+          const bodyEl = document.getElementById('sheetBody');
+          if (bodyEl && bodyEl.querySelector(`[data-barracks-train-root="${troopType}"]`)) {
+            updateBarracksTrainDOM(bodyEl, troopType, syncSource);
+          }
+        }
+
+        function startTroopTraining(troopType, customCount) {
           const def = TROOP_DEFS[troopType];
           const bLvl = state.buildings[troopType] ? state.buildings[troopType].level : 0;
           if (!def || bLvl <= 0) return;
@@ -3208,14 +3282,20 @@ export function initGameRuntime(hooks = {}) {
             showToast(`In der ${BUILDINGS[troopType].shortName}-Kaserne läuft bereits eine Ausbildung.`, 'warn');
             return;
           }
-          if (!canAfford(def.cost)) {
+          const max = getTroopMaxBatchSize(troopType, bLvl);
+          const requested =
+            typeof customCount === 'number' && Number.isFinite(customCount)
+              ? customCount
+              : getSelectedTrainingCount(troopType, bLvl);
+          const count = Math.max(1, Math.min(max, Math.floor(requested)));
+          const cost = getTroopTrainingCost(troopType, count, bLvl);
+          if (!canAfford(cost)) {
             SoundFX.play('error');
-            showToast('Nicht genügend Ressourcen für die Ausbildung.', 'err');
+            showToast('Nicht genügend Ressourcen für diese Ausbildungsmenge.', 'err');
             return;
           }
-          payCost(def.cost);
-          const count = getTroopBatchSize(troopType, bLvl);
-          const dur = Math.max(12, Math.round(def.durationSec / (1 + (bLvl - 1) * 0.08)));
+          payCost(cost);
+          const dur = getTroopTrainingDurationSec(troopType, count, bLvl);
           const now = Date.now();
           slots[troopType] = {
             troopType,
@@ -3332,13 +3412,17 @@ export function initGameRuntime(hooks = {}) {
           state.injuredTroops = { slinger: 0, clubman: 0, dinorider: 0 };
           state.volcanoInjuredTroops = { slinger: 0, clubman: 0, dinorider: 0 };
           const now = Date.now();
+          const baseDurationMs = plan.durationSec * 1000;
           state.activeHealing = {
             troops: plan.troops,
             totalCount: plan.total,
             volcanoTroops,
             volcanoCount,
+            createdAt: now,
             startedAt: now,
-            endsAt: now + plan.durationSec * 1000
+            endsAt: now + baseDurationMs,
+            baseDurationMs,
+            herbalUsedCount: 0
           };
           SoundFX.play('build');
           showToast(
@@ -3350,6 +3434,144 @@ export function initGameRuntime(hooks = {}) {
           saveState();
           renderAll();
           if (openSheet) renderSheet();
+        }
+
+        function getHerbalMedicineOptions(ah) {
+          const healing = ah || state.activeHealing;
+          const totalCount = Math.max(1, Number(healing?.totalCount || 1));
+          const baseMs = Math.max(
+            1000,
+            Number(healing?.baseDurationMs || (healing ? healing.endsAt - healing.startedAt : 1000))
+          );
+          const cutSec = Math.max(1, Math.round((baseMs * 0.25) / 1000));
+          const meatCost = Math.max(25, Math.round(totalCount * 6));
+          const furCost = Math.max(12, Math.round(totalCount * 3));
+          const bonesCost = Math.max(1, Math.ceil(totalCount / 15));
+
+          const meatHave = Math.floor(Number(state?.resources?.meat || 0));
+          const furHave = Math.floor(Number(state?.resources?.fur || 0));
+          const bonesHave = Math.floor(Number(state?.inventory?.bones || 0));
+
+          return {
+            cutMs: Math.max(1000, Math.round(baseMs * 0.25)),
+            cutSec,
+            options: [
+              {
+                id: 'meat',
+                label: 'Fleisch',
+                tier: 'Vorrat',
+                cost: meatCost,
+                have: meatHave,
+                unitLabel: 'Fleisch',
+                canAfford: meatHave >= meatCost
+              },
+              {
+                id: 'fur',
+                label: 'Fell',
+                tier: 'Selten',
+                cost: furCost,
+                have: furHave,
+                unitLabel: 'Fell',
+                canAfford: furHave >= furCost
+              },
+              {
+                id: 'bones',
+                label: 'Urzeit-Knochen',
+                tier: 'Selten',
+                cost: bonesCost,
+                have: bonesHave,
+                unitLabel: bonesCost === 1 ? 'Knochen' : 'Knochen',
+                canAfford: bonesHave >= bonesCost
+              }
+            ]
+          };
+        }
+
+        function applyHerbalMedicine(paymentId) {
+          if (!state.activeHealing) {
+            SoundFX.play('error');
+            showToast('Derzeit läuft keine Heilung im Krankenzelt.', 'warn');
+            return;
+          }
+          const ah = state.activeHealing;
+          const now = Date.now();
+          if (now >= ah.endsAt) {
+            const doneNow = finishActiveHealing();
+            if (doneNow) {
+              SoundFX.play('complete');
+              showToast(`${doneNow.totalCount} Einheiten sind vollständig genesen!`, 'ok');
+              saveState();
+              renderAll();
+              if (openSheet) renderSheet();
+            }
+            return;
+          }
+
+          const herbal = getHerbalMedicineOptions(ah);
+          const opt = herbal.options.find((o) => o.id === paymentId);
+          if (!opt) return;
+
+          if (!opt.canAfford) {
+            SoundFX.play('error');
+            showToast(`Nicht genug ${opt.label} für Kräutermedizin (${fmtNum(opt.have)} / ${fmtNum(opt.cost)}).`, 'err');
+            return;
+          }
+
+          if (opt.id === 'meat') {
+            state.resources.meat = Math.max(0, Number(state.resources.meat || 0) - opt.cost);
+          } else if (opt.id === 'fur') {
+            state.resources.fur = Math.max(0, Number(state.resources.fur || 0) - opt.cost);
+          } else if (opt.id === 'bones') {
+            if (!state.inventory) state.inventory = {};
+            state.inventory.bones = Math.max(0, Number(state.inventory.bones || 0) - opt.cost);
+          }
+
+          if (!ah.baseDurationMs) {
+            ah.baseDurationMs = Math.max(1000, ah.endsAt - ah.startedAt);
+          }
+          if (!ah.createdAt) {
+            ah.createdAt = ah.startedAt;
+          }
+
+          // Heilungsfortschritt sofort um 25 % der Gesamtdauer vorspulen
+          ah.startedAt -= herbal.cutMs;
+          ah.endsAt -= herbal.cutMs;
+          ah.herbalUsedCount = (ah.herbalUsedCount || 0) + 1;
+
+          if (now >= ah.endsAt) {
+            const done = finishActiveHealing();
+            SoundFX.play('complete');
+            if (done) {
+              showToast(
+                `Kräutermedizin (${fmtNum(opt.cost)} ${opt.unitLabel}) angewendet: Alle ${done.totalCount} Soldaten sind sofort genesen!`,
+                'ok'
+              );
+            }
+            saveState();
+            renderAll();
+            if (openSheet) renderSheet();
+            if (typeof emitSnapshot === 'function') emitSnapshot();
+            return;
+          }
+
+          SoundFX.play('stoke');
+          showToast(
+            `Kräutermedizin (${fmtNum(opt.cost)} ${opt.unitLabel}): Heilzeit sofort um 25 % (−${fmtDuration(herbal.cutSec)}) verkürzt!`,
+            'ok'
+          );
+          saveState();
+          renderAll();
+          if (openSheet) renderSheet();
+          if (typeof emitSnapshot === 'function') emitSnapshot();
+
+          // Kurzer visueller Kräuter-Impuls auf der Lazarett-Bühne
+          const stageEl = document.querySelector('[data-infirmary-heal-stage="1"]');
+          if (stageEl) {
+            stageEl.classList.remove('is-herbal-boost');
+            void stageEl.offsetWidth;
+            stageEl.classList.add('is-herbal-boost');
+            setTimeout(() => stageEl.classList.remove('is-herbal-boost'), 950);
+          }
         }
 
         function finishActiveHealing() {
@@ -8059,45 +8281,190 @@ export function initGameRuntime(hooks = {}) {
           return html;
         }
 
+        function getBarracksTrainRenderSignature(troopType) {
+          const bLvl = state.buildings[troopType] ? state.buildings[troopType].level : 0;
+          const activeJob = getActiveTraining(troopType);
+          const slotSig = ['slinger', 'clubman', 'dinorider']
+            .map((tk) => {
+              const lvl = state.buildings[tk] ? state.buildings[tk].level : 0;
+              const job = getActiveTraining(tk);
+              return `${tk}:${lvl > 0 ? 1 : 0}:${job ? 1 : 0}`;
+            })
+            .join('|');
+          return `${troopType}:${bLvl}:${activeJob ? 'active' : 'idle'}:${slotSig}`;
+        }
+
+        function updateBarracksTrainDOM(bodyEl, troopType, syncSource) {
+          if (!bodyEl) return;
+          const def = TROOP_DEFS[troopType];
+          if (!def) return;
+          const bState = state.buildings[troopType];
+          const bLvl = bState ? bState.level : 0;
+          const count = (state.troops && state.troops[troopType]) || 0;
+          const now = Date.now();
+
+          const tabBtn = bodyEl.querySelector('[data-barracks-tab="train"]');
+          if (tabBtn) tabBtn.textContent = `Ausbildung (${count})`;
+
+          const statCountEl = bodyEl.querySelector('[data-train-stat-count]');
+          if (statCountEl) statCountEl.textContent = `${fmtNum(count)} (${def.role})`;
+          const statPowerEl = bodyEl.querySelector('[data-train-stat-power]');
+          if (statPowerEl) statPowerEl.textContent = `${fmtNum(count * def.powerPerUnit)} (${def.powerPerUnit}/Einh.)`;
+
+          // Simultan-Übersicht aller 3 Kasernen live aktualisieren
+          for (const tk of ['slinger', 'clubman', 'dinorider']) {
+            const chipStatus = bodyEl.querySelector(`[data-parallel-status="${tk}"]`);
+            if (!chipStatus) continue;
+            const tLvl = state.buildings[tk] ? state.buildings[tk].level : 0;
+            const job = getActiveTraining(tk);
+            if (tLvl <= 0) {
+              chipStatus.textContent = 'Nicht gebaut';
+            } else if (job) {
+              const rem = Math.max(0, (job.endsAt - now) / 1000);
+              chipStatus.textContent = `${job.count}× · ${fmtClock(rem)}`;
+            } else {
+              chipStatus.textContent = 'Bereit';
+            }
+          }
+
+          const activeJob = getActiveTraining(troopType);
+          if (activeJob) {
+            const total = Math.max(1, (activeJob.endsAt - activeJob.startedAt) / 1000);
+            const rem = Math.max(0, (activeJob.endsAt - now) / 1000);
+            const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
+            const remEl = bodyEl.querySelector('[data-train-active-rem]');
+            if (remEl) remEl.textContent = fmtClock(rem);
+            const fillEl = bodyEl.querySelector('[data-train-active-fill]');
+            if (fillEl) fillEl.style.width = `${pct.toFixed(1)}%`;
+            return;
+          }
+
+          const selected = getSelectedTrainingCount(troopType, bLvl);
+          const maxBatch = getTroopMaxBatchSize(troopType, bLvl);
+          const maxAff = getMaxAffordableTroopCount(troopType, bLvl);
+          const cost = getTroopTrainingCost(troopType, selected, bLvl);
+          const dur = getTroopTrainingDurationSec(troopType, selected, bLvl);
+          const affordable = canAfford(cost);
+
+          const rangeEl = bodyEl.querySelector(`[data-train-range="${troopType}"]`);
+          const inputEl = bodyEl.querySelector(`[data-train-input="${troopType}"]`);
+          if (rangeEl && syncSource !== 'range') {
+            rangeEl.max = String(maxBatch);
+            rangeEl.value = String(selected);
+          }
+          if (inputEl && syncSource !== 'input' && document.activeElement !== inputEl) {
+            inputEl.max = String(maxBatch);
+            inputEl.value = String(selected);
+          }
+
+          const affHintEl = bodyEl.querySelector('[data-train-affordable-hint]');
+          if (affHintEl) {
+            affHintEl.textContent =
+              maxAff > 0 ? `Max. leistbar: ${fmtNum(maxAff)} / ${fmtNum(maxBatch)}` : `Max. Kapazität: ${fmtNum(maxBatch)}`;
+          }
+
+          const summaryEl = bodyEl.querySelector('[data-train-summary]');
+          if (summaryEl) {
+            summaryEl.textContent = `+${fmtNum(selected * def.powerPerUnit)} Kampfkraft · Dauer: ${fmtDuration(dur)}`;
+          }
+
+          const costTitleEl = bodyEl.querySelector('[data-train-cost-title]');
+          if (costTitleEl) {
+            costTitleEl.textContent = `Ausbildungskosten für ${fmtNum(selected)}× ${def.name} (${fmtDuration(dur)})`;
+          }
+
+          for (const [res, amt] of Object.entries(cost)) {
+            const have = Math.floor(state.resources[res] || 0);
+            const itemEl = bodyEl.querySelector(`[data-train-cost-item="${res}"]`);
+            if (itemEl) {
+              itemEl.classList.toggle('enough', have >= amt);
+              itemEl.classList.toggle('short', have < amt);
+            }
+            const numsEl = bodyEl.querySelector(`[data-train-cost-nums="${res}"]`);
+            if (numsEl) {
+              numsEl.textContent = `${fmtNum(have)} / ${fmtNum(amt)}`;
+            }
+          }
+
+          const affPresetBtn = bodyEl.querySelector('[data-train-preset="affordable"]');
+          if (affPresetBtn) {
+            affPresetBtn.disabled = maxAff <= 0;
+            affPresetBtn.textContent = maxAff > 0 ? `Leistbar (${fmtNum(maxAff)})` : 'Leistbar (0)';
+          }
+
+          const ctaBtn = bodyEl.querySelector(`[data-train-troop="${troopType}"]`);
+          if (ctaBtn) {
+            const enabled = bLvl > 0 && affordable;
+            ctaBtn.disabled = !enabled;
+            ctaBtn.textContent =
+              bLvl <= 0
+                ? 'Gebäude zuerst errichten'
+                : !affordable
+                ? 'Ressourcen fehlen'
+                : `${fmtNum(selected)}× ${def.name} ausbilden (${fmtDuration(dur)})`;
+          }
+        }
+
         function buildBarracksTrainHTML(troopType) {
           const def = TROOP_DEFS[troopType];
           const bState = state.buildings[troopType];
           const count = (state.troops && state.troops[troopType]) || 0;
           const bLvl = bState ? bState.level : 0;
-          const batch = getTroopBatchSize(troopType, bLvl);
-          const dur = Math.max(12, Math.round(def.durationSec / (1 + Math.max(0, bLvl - 1) * 0.08)));
+          const baseBatch = getTroopBatchSize(troopType, bLvl);
+          const maxBatch = getTroopMaxBatchSize(troopType, bLvl);
+          const selected = getSelectedTrainingCount(troopType, bLvl);
+          const maxAff = getMaxAffordableTroopCount(troopType, bLvl);
+          const cost = getTroopTrainingCost(troopType, selected, bLvl);
+          const dur = getTroopTrainingDurationSec(troopType, selected, bLvl);
           const now = Date.now();
           const activeJob = getActiveTraining(troopType);
           const activeTotalCount = getAllActiveTrainings().length;
 
+          const parallelCards = ['slinger', 'clubman', 'dinorider']
+            .map((tk) => {
+              const tDef = TROOP_DEFS[tk];
+              const tLvl = state.buildings[tk] ? state.buildings[tk].level : 0;
+              const job = getActiveTraining(tk);
+              const isCurrent = tk === troopType;
+              let statusText = 'Bereit';
+              let stateClass = 'is-idle';
+              if (tLvl <= 0) {
+                statusText = 'Nicht gebaut';
+                stateClass = 'is-locked';
+              } else if (job) {
+                const rem = Math.max(0, (job.endsAt - now) / 1000);
+                statusText = `${job.count}× · ${fmtClock(rem)}`;
+                stateClass = 'is-running';
+              }
+              return `
+                <button type="button" class="barracks-parallel-chip ${stateClass} ${isCurrent ? 'is-current' : ''}" data-switch-barracks="${tk}">
+                  <span class="barracks-parallel-name">${tDef.name}</span>
+                  <span class="barracks-parallel-status mono" data-parallel-status="${tk}">${statusText}</span>
+                </button>
+              `;
+            })
+            .join('');
+
           let html = `
-            <p class="info-line">${BUILDINGS[troopType].desc}</p>
-            <div class="stat-grid">
-              <div class="stat-box">
-                <div class="stat-label">Ausgebildete ${def.name}</div>
-                <div class="stat-value">${fmtNum(count)} (${def.role})</div>
+            <div data-barracks-train-root="${troopType}">
+              <p class="info-line">${BUILDINGS[troopType].desc}</p>
+              <div class="barracks-parallel-wrap">
+                <div class="barracks-parallel-head">
+                  <span class="sheet-section-title" style="margin:0;">Simultan-Ausbildung (${activeTotalCount} / 3 Kasernen aktiv)</span>
+                  <span class="barracks-parallel-hint">Antippen zum Wechseln</span>
+                </div>
+                <div class="barracks-parallel-grid">${parallelCards}</div>
               </div>
-              <div class="stat-box">
-                <div class="stat-label">Kampfkraft dieser Einheit</div>
-                <div class="stat-value" style="color:#fbbf24;">${fmtNum(count * def.powerPerUnit)} (${def.powerPerUnit}/Einh.)</div>
+              <div class="stat-grid">
+                <div class="stat-box">
+                  <div class="stat-label">Ausgebildete ${def.name}</div>
+                  <div class="stat-value" data-train-stat-count>${fmtNum(count)} (${def.role})</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">Kampfkraft dieser Einheit</div>
+                  <div class="stat-value" style="color:#fbbf24;" data-train-stat-power>${fmtNum(count * def.powerPerUnit)} (${def.powerPerUnit}/Einh.)</div>
+                </div>
               </div>
-            </div>
-            <div>
-              <p class="sheet-section-title">Ausbildungskosten für ${batch}× ${def.name} (${fmtDuration(dur)})</p>
-              <div class="cost-grid">
-                ${Object.entries(def.cost)
-                  .map(([res, amt]) => {
-                    const have = Math.floor(state.resources[res] || 0);
-                    return `
-                      <div class="cost-item ${have >= amt ? 'enough' : 'short'}">
-                        <span>${RESOURCE_LABELS[res]}</span>
-                        <span class="cost-nums">${fmtNum(have)} / ${fmtNum(amt)}</span>
-                      </div>
-                    `;
-                  })
-                  .join('')}
-              </div>
-            </div>
           `;
 
           if (activeJob) {
@@ -8105,31 +8472,90 @@ export function initGameRuntime(hooks = {}) {
             const rem = Math.max(0, (activeJob.endsAt - now) / 1000);
             const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
             html += `
-              <div>
-                <div class="queue-title"><span>Ausbildung (${activeJob.count}× ${def.name}) läuft...</span><span class="mono">${fmtClock(rem)}</span></div>
-                <div class="prog-bar"><div class="prog-fill" style="width:${pct.toFixed(1)}%"></div></div>
-                ${
-                  activeTotalCount > 1
-                    ? `<p class="info-line" style="font-size:11.5px; color:var(--text-muted); margin-top:6px;">Parallel-Ausbildung aktiv (${activeTotalCount} / 3 Kasernen arbeiten gleichzeitig).</p>`
-                    : ''
-                }
+              <div class="barracks-active-card">
+                <div class="queue-title"><span>Ausbildung (${fmtNum(activeJob.count)}× ${def.name}) läuft...</span><span class="mono" data-train-active-rem>${fmtClock(rem)}</span></div>
+                <div class="prog-bar"><div class="prog-fill" data-train-active-fill style="width:${pct.toFixed(1)}%"></div></div>
+                <p class="info-line" style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">
+                  Wechsle oben auf eine andere Kaserne, um gleichzeitig weitere Truppentypen auszubilden.
+                </p>
               </div>
             `;
           } else {
-            const affordable = canAfford(def.cost);
+            const affordable = canAfford(cost);
             const enabled = bLvl > 0 && affordable;
             const btnLabel =
               bLvl <= 0
                 ? 'Gebäude zuerst errichten'
                 : !affordable
                 ? 'Ressourcen fehlen'
-                : `${batch}× ${def.name} ausbilden (${fmtDuration(dur)})`;
-            html += `<button class="btn-primary" data-train-troop="${troopType}" ${enabled ? '' : 'disabled'}>${btnLabel}</button>`;
-            if (activeTotalCount > 0) {
-              html += `<p class="info-line" style="font-size:11.5px; color:var(--text-muted); margin-top:6px;">Du kannst alle 3 Truppentypen gleichzeitig ausbilden (${activeTotalCount} / 3 Kasernen aktiv).</p>`;
-            }
+                : `${fmtNum(selected)}× ${def.name} ausbilden (${fmtDuration(dur)})`;
+
+            const doubleBatch = Math.min(maxBatch, baseBatch * 2);
+
+            html += `
+              <div class="barracks-qty-card">
+                <div class="barracks-qty-head">
+                  <span class="barracks-qty-title">Ausbildungsmenge wählen</span>
+                  <span class="barracks-qty-hint" data-train-affordable-hint>${
+                    maxAff > 0 ? `Max. leistbar: ${fmtNum(maxAff)} / ${fmtNum(maxBatch)}` : `Max. Kapazität: ${fmtNum(maxBatch)}`
+                  }</span>
+                </div>
+                <div class="barracks-qty-controls">
+                  <input
+                    type="range"
+                    class="barracks-qty-slider"
+                    data-train-range="${troopType}"
+                    min="1"
+                    max="${maxBatch}"
+                    step="1"
+                    value="${selected}"
+                    aria-label="Anzahl ${def.name} für die Ausbildung"
+                    ${bLvl <= 0 ? 'disabled' : ''}
+                  />
+                  <input
+                    type="number"
+                    class="barracks-qty-input mono"
+                    data-train-input="${troopType}"
+                    min="1"
+                    max="${maxBatch}"
+                    step="1"
+                    inputmode="numeric"
+                    value="${selected}"
+                    aria-label="Menge ${def.name} eingeben"
+                    ${bLvl <= 0 ? 'disabled' : ''}
+                  />
+                </div>
+                <div class="barracks-qty-presets">
+                  <button type="button" class="barracks-preset-btn" data-train-preset="base" data-train-troop-target="${troopType}" ${bLvl <= 0 ? 'disabled' : ''}>Standard (${fmtNum(baseBatch)})</button>
+                  <button type="button" class="barracks-preset-btn" data-train-preset="double" data-train-troop-target="${troopType}" ${bLvl <= 0 ? 'disabled' : ''}>2× (${fmtNum(doubleBatch)})</button>
+                  <button type="button" class="barracks-preset-btn" data-train-preset="affordable" data-train-troop-target="${troopType}" ${bLvl <= 0 || maxAff <= 0 ? 'disabled' : ''}>${
+                    maxAff > 0 ? `Leistbar (${fmtNum(maxAff)})` : 'Leistbar (0)'
+                  }</button>
+                  <button type="button" class="barracks-preset-btn" data-train-preset="max" data-train-troop-target="${troopType}" ${bLvl <= 0 ? 'disabled' : ''}>Max (${fmtNum(maxBatch)})</button>
+                </div>
+                <div class="barracks-qty-summary" data-train-summary>+${fmtNum(selected * def.powerPerUnit)} Kampfkraft · Dauer: ${fmtDuration(dur)}</div>
+              </div>
+              <div>
+                <p class="sheet-section-title" data-train-cost-title>Ausbildungskosten für ${fmtNum(selected)}× ${def.name} (${fmtDuration(dur)})</p>
+                <div class="cost-grid">
+                  ${Object.entries(cost)
+                    .map(([res, amt]) => {
+                      const have = Math.floor(state.resources[res] || 0);
+                      return `
+                        <div class="cost-item ${have >= amt ? 'enough' : 'short'}" data-train-cost-item="${res}">
+                          <span>${RESOURCE_LABELS[res]}</span>
+                          <span class="cost-nums" data-train-cost-nums="${res}">${fmtNum(have)} / ${fmtNum(amt)}</span>
+                        </div>
+                      `;
+                    })
+                    .join('')}
+                </div>
+              </div>
+              <button class="btn-primary" data-train-troop="${troopType}" ${enabled ? '' : 'disabled'}>${btnLabel}</button>
+            `;
           }
 
+          html += `</div>`;
           return html;
         }
 
@@ -8211,7 +8637,7 @@ export function initGameRuntime(hooks = {}) {
           const vinj = state.volcanoInjuredTroops || { slinger: 0, clubman: 0, dinorider: 0 };
           const ah = state.activeHealing;
           const ahSig = ah
-            ? `on:${ah.startedAt}:${ah.totalCount}:${ah.volcanoCount || 0}:${ah.troops?.slinger || 0}:${ah.troops?.clubman || 0}:${ah.troops?.dinorider || 0}`
+            ? `on:${ah.createdAt || ah.startedAt}:${ah.totalCount}:${ah.volcanoCount || 0}:${ah.troops?.slinger || 0}:${ah.troops?.clubman || 0}:${ah.troops?.dinorider || 0}`
             : 'off';
           const canAffordSig = ah ? 'n' : canAfford(getHealingCostAndDuration().cost) ? 'y' : 'n';
           return `inf:${lvl}:${bState?.workers || 0}:${inj.slinger || 0}:${inj.clubman || 0}:${inj.dinorider || 0}:${vinj.slinger || 0}:${vinj.clubman || 0}:${vinj.dinorider || 0}:${ahSig}:${canAffordSig}`;
@@ -8259,6 +8685,29 @@ export function initGameRuntime(hooks = {}) {
               node.classList.add('is-wounded');
             }
           });
+
+          // Kräutermedizin-Buttons live aktualisieren
+          const herbal = getHerbalMedicineOptions(ah);
+          const herbalMetaEl = bodyEl.querySelector('[data-herbal-meta]');
+          if (herbalMetaEl) {
+            const used = ah.herbalUsedCount || 0;
+            herbalMetaEl.textContent =
+              used > 0
+                ? `−25 % sofort (−${fmtDuration(herbal.cutSec)}) · ${used}× angewendet`
+                : `−25 % sofort (−${fmtDuration(herbal.cutSec)})`;
+          }
+          for (const opt of herbal.options) {
+            const btn = bodyEl.querySelector(`[data-herbal-heal="${opt.id}"]`);
+            if (btn) {
+              btn.disabled = !opt.canAfford;
+              btn.classList.toggle('is-affordable', opt.canAfford);
+              btn.classList.toggle('is-short', !opt.canAfford);
+            }
+            const stockEl = bodyEl.querySelector(`[data-herbal-stock="${opt.id}"]`);
+            if (stockEl) {
+              stockEl.textContent = `${fmtNum(opt.have)} / ${fmtNum(opt.cost)}`;
+            }
+          }
 
           const freeWrap = bodyEl.querySelector('[data-heal-free-wrap]');
           if (freeWrap) {
@@ -8380,6 +8829,50 @@ export function initGameRuntime(hooks = {}) {
                   <div class="inf-heal-stage-text" data-heal-stage-text="1">${getInfirmaryHealingStageText(pct, isVolcanoHeal)}</div>
                 </div>
 
+                ${(() => {
+                  const herbal = getHerbalMedicineOptions(ah);
+                  const used = ah.herbalUsedCount || 0;
+                  return `
+                    <div class="inf-herbal-box" aria-label="Kräutermedizin zur Heilungsverkürzung">
+                      <div class="inf-herbal-head">
+                        <span class="inf-herbal-title">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+                            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+                          </svg>
+                          <span>Kräutermedizin</span>
+                        </span>
+                        <span class="inf-herbal-meta mono" data-herbal-meta="1">${
+                          used > 0
+                            ? `−25 % sofort (−${fmtDuration(herbal.cutSec)}) · ${used}× angewendet`
+                            : `−25 % sofort (−${fmtDuration(herbal.cutSec)})`
+                        }</span>
+                      </div>
+                      <p class="inf-herbal-desc">Verabreiche Fleisch oder seltene Ressourcen, um die Heilung sofort um 25 % voranzutreiben.</p>
+                      <div class="inf-herbal-grid">
+                        ${herbal.options
+                          .map(
+                            (opt) => `
+                              <button
+                                type="button"
+                                class="inf-herbal-btn ${opt.canAfford ? 'is-affordable' : 'is-short'}"
+                                data-herbal-heal="${opt.id}"
+                                ${opt.canAfford ? '' : 'disabled'}
+                              >
+                                <span class="inf-herbal-btn-top">
+                                  <span class="inf-herbal-btn-name">${opt.label}</span>
+                                  <span class="inf-herbal-btn-tier">${opt.tier}</span>
+                                </span>
+                                <span class="inf-herbal-btn-cost mono" data-herbal-stock="${opt.id}">${fmtNum(opt.have)} / ${fmtNum(opt.cost)}</span>
+                              </button>
+                            `
+                          )
+                          .join('')}
+                      </div>
+                    </div>
+                  `;
+                })()}
+
                 <div data-heal-free-wrap="1" style="display:${rem <= FREE_FINISH_SEC ? 'block' : 'none'}; margin-top:10px;">
                   <button class="btn-primary" style="background:var(--state-ok); color:#052e16;" data-free-heal="1">Gratis sofort heilen</button>
                 </div>
@@ -8448,6 +8941,9 @@ export function initGameRuntime(hooks = {}) {
                 <button class="btn-primary" data-start-heal="1" ${canAfford(plan.cost) ? '' : 'disabled'}>
                   ${canAfford(plan.cost) ? `Alle ${plan.total} Einheiten heilen (${fmtDuration(plan.durationSec)})` : 'Ressourcen fehlen'}
                 </button>
+                <p class="info-line" style="font-size:11.5px; color:var(--text-muted); margin-top:6px;">
+                  Tipp: Während die Heilung läuft, verkürzt Kräutermedizin (Fleisch, Fell oder Urzeit-Knochen) den Heilungsprozess sofort um 25 %.
+                </p>
               `;
             } else {
               html += `<div class="req-row met"><div class="req-main"><span class="req-mark">✓</span><span>Alle Einheiten sind wohlauf — keine Verletzten im Krankenzelt.</span></div></div>`;
@@ -11142,6 +11638,17 @@ export function initGameRuntime(hooks = {}) {
           // Für Kasernen (Steinschleuderer, Keulenschwinger, Dinoreiter): Ausbildung <-> Gebäude & Ausbau
           if (def.troopType) {
             const tCount = (state.troops && state.troops[def.troopType]) || 0;
+            const bodyEl = document.getElementById('sheetBody');
+            if (subTab === 'train' && bodyEl) {
+              const nextSig = getBarracksTrainRenderSignature(def.troopType);
+              if (
+                bodyEl.dataset.barracksTrainSig === nextSig &&
+                bodyEl.querySelector(`[data-barracks-train-root="${def.troopType}"]`)
+              ) {
+                updateBarracksTrainDOM(bodyEl, def.troopType);
+                return;
+              }
+            }
             html += `
               <div class="sheet-tabs" role="tablist">
                 <button class="sheet-tab-btn ${subTab === 'train' ? 'active' : ''}" data-barracks-tab="train">Ausbildung (${tCount})</button>
@@ -11150,7 +11657,10 @@ export function initGameRuntime(hooks = {}) {
             `;
             if (subTab === 'train') {
               html += buildBarracksTrainHTML(def.troopType);
-              document.getElementById('sheetBody').innerHTML = html;
+              if (bodyEl) {
+                bodyEl.innerHTML = html;
+                bodyEl.dataset.barracksTrainSig = getBarracksTrainRenderSignature(def.troopType);
+              }
               return;
             }
           }
@@ -11601,6 +12111,7 @@ export function initGameRuntime(hooks = {}) {
           if (tabName === 'village') resizeVillageScene();
           if (tabName === 'worldmap' && window.WorldMap3D) window.WorldMap3D.resize();
           renderAll();
+          if (typeof emitSnapshot === 'function') emitSnapshot();
         }
 
         /* =====================================================================
@@ -12496,6 +13007,7 @@ export function initGameRuntime(hooks = {}) {
             document.getElementById('titleScreen')?.classList.add('hidden');
             saveState();
             renderAll();
+            if (typeof emitSnapshot === 'function') emitSnapshot();
           });
 
           // Tastatur-Start auf Titelbildschirm + Escape schließt Sheet
@@ -13345,6 +13857,11 @@ export function initGameRuntime(hooks = {}) {
               tryFreeFinishHealing();
               return;
             }
+            const herbalHealBtn = e.target.closest('[data-herbal-heal]');
+            if (herbalHealBtn) {
+              applyHerbalMedicine(herbalHealBtn.dataset.herbalHeal);
+              return;
+            }
             const reviveFallenBtn = e.target.closest('[data-revive-fallen]');
             if (reviveFallenBtn) {
               reviveFallenTroops('auto');
@@ -13416,6 +13933,36 @@ export function initGameRuntime(hooks = {}) {
               renderSheet();
               return;
             }
+            const switchBarracksBtn = e.target.closest('[data-switch-barracks]');
+            if (switchBarracksBtn) {
+              const targetTk = switchBarracksBtn.dataset.switchBarracks;
+              if (targetTk && BUILDINGS[targetTk]) {
+                SoundFX.play('tap');
+                if (window.Village3D && activeTab === 'village') {
+                  window.Village3D.centerOn(targetTk);
+                }
+                const targetLvl = state.buildings[targetTk] ? state.buildings[targetTk].level : 0;
+                openBuildingSheet(targetTk, targetLvl > 0 ? 'train' : 'building');
+              }
+              return;
+            }
+            const trainPresetBtn = e.target.closest('[data-train-preset]');
+            if (trainPresetBtn) {
+              const targetTk = trainPresetBtn.dataset.trainTroopTarget;
+              const preset = trainPresetBtn.dataset.trainPreset;
+              if (targetTk && TROOP_DEFS[targetTk]) {
+                const bLvl = state.buildings[targetTk] ? state.buildings[targetTk].level : 1;
+                const base = getTroopBatchSize(targetTk, bLvl);
+                const max = getTroopMaxBatchSize(targetTk, bLvl);
+                let nextVal = base;
+                if (preset === 'double') nextVal = Math.min(max, base * 2);
+                else if (preset === 'affordable') nextVal = Math.max(1, getMaxAffordableTroopCount(targetTk, bLvl));
+                else if (preset === 'max') nextVal = max;
+                SoundFX.play('tap');
+                setSelectedTrainingCount(targetTk, nextVal);
+              }
+              return;
+            }
             const trainBtn = e.target.closest('[data-train-troop]');
             if (trainBtn) {
               startTroopTraining(trainBtn.dataset.trainTroop);
@@ -13472,6 +14019,36 @@ export function initGameRuntime(hooks = {}) {
               const act = actionBtn.dataset.action;
               if (act === 'free-build') tryFreeFinishBuild();
               else if (act === 'free-research') tryFreeFinishResearch();
+            }
+          });
+
+          // Live-Updates für Ausbildungs-Schieberegler & Mengen-Eingabefeld im Detail-Sheet
+          document.getElementById('detailBackdrop').addEventListener('input', (e) => {
+            const rangeEl = e.target.closest('[data-train-range]');
+            if (rangeEl) {
+              const tk = rangeEl.dataset.trainRange;
+              setSelectedTrainingCount(tk, rangeEl.value, 'range');
+              const bodyEl = document.getElementById('sheetBody');
+              const inputEl = bodyEl?.querySelector(`[data-train-input="${tk}"]`);
+              if (inputEl) inputEl.value = String(getSelectedTrainingCount(tk, state.buildings[tk]?.level || 1));
+              return;
+            }
+            const inputEl = e.target.closest('[data-train-input]');
+            if (inputEl) {
+              const tk = inputEl.dataset.trainInput;
+              if (inputEl.value === '') return;
+              setSelectedTrainingCount(tk, inputEl.value, 'input');
+            }
+          });
+
+          document.getElementById('detailBackdrop').addEventListener('change', (e) => {
+            const inputEl = e.target.closest('[data-train-input]');
+            if (inputEl) {
+              const tk = inputEl.dataset.trainInput;
+              const bLvl = state.buildings[tk] ? state.buildings[tk].level : 1;
+              const raw = inputEl.value === '' ? getTroopBatchSize(tk, bLvl) : inputEl.value;
+              setSelectedTrainingCount(tk, raw);
+              inputEl.value = String(getSelectedTrainingCount(tk, bLvl));
             }
           });
 
@@ -13892,8 +14469,46 @@ export function initGameRuntime(hooks = {}) {
   // Starte das Spiel im gemounteten React-DOM
   init();
 
+  function getTroopTrainingSnapshot() {
+    const keys = ["slinger", "clubman", "dinorider"];
+    const slots = {};
+    let activeCount = 0;
+    let totalPower = 0;
+    for (const tk of keys) {
+      const def = TROOP_DEFS[tk];
+      const bLvl = state?.buildings?.[tk]?.level || 0;
+      const ownedCount = Math.max(0, Math.floor(Number(state?.troops?.[tk] || 0)));
+      const baseBatch = getTroopBatchSize(tk, Math.max(1, bLvl));
+      const maxBatch = getTroopMaxBatchSize(tk, Math.max(1, bLvl));
+      const baseDurationSec = getTroopTrainingDurationSec(tk, baseBatch, Math.max(1, bLvl));
+      const job = getActiveTraining(tk);
+      if (job) activeCount += 1;
+      totalPower += ownedCount * (def?.powerPerUnit || 0);
+      slots[tk] = {
+        troopType: tk,
+        name: def?.name || tk,
+        role: def?.role || "",
+        buildingLevel: bLvl,
+        ownedCount,
+        powerPerUnit: def?.powerPerUnit || 0,
+        baseBatch,
+        maxBatch,
+        baseDurationSec,
+        baseCost: { ...(def?.cost || {}) },
+        activeJob: job
+          ? {
+              count: Number(job.count || 0),
+              startedAt: Number(job.startedAt || 0),
+              endsAt: Number(job.endsAt || 0)
+            }
+          : null
+      };
+    }
+    return { activeCount, totalPower, slots };
+  }
+
   // Synchronisiere aktuelle Kerndaten (Signalfeuer-Stufe, Macht, Tab, Ressourcen, Glut, Heimat-Kachel) regelmäßig mit React-Komponenten
-  const emitSnapshot = () => {
+  function emitSnapshot() {
     notifyReact({
       bonfireLevel: state?.buildings?.bonfire?.level || 1,
       power: typeof computeVillagePowerMp === "function" ? computeVillagePowerMp() : 100,
@@ -13911,9 +14526,10 @@ export function initGameRuntime(hooks = {}) {
         y: typeof state?.homeTile?.y === "number" ? state.homeTile.y : DEFAULT_HOME_TILE.y
       },
       volcanoMobilization:
-        typeof getVolcanoMobilizationSnapshot === "function" ? getVolcanoMobilizationSnapshot() : undefined
+        typeof getVolcanoMobilizationSnapshot === "function" ? getVolcanoMobilizationSnapshot() : undefined,
+      troopTraining: getTroopTrainingSnapshot()
     });
-  };
+  }
   emitSnapshot();
   setInterval(emitSnapshot, 1000);
 
@@ -14014,6 +14630,105 @@ export function initGameRuntime(hooks = {}) {
         if (typeof getActiveMarchForVolcano === "function" && getActiveMarchForVolcano()) return;
         if (typeof clearVolcanoDraftTroops === "function") {
           clearVolcanoDraftTroops();
+        }
+      } catch {
+        // ignore
+      }
+    },
+    trainMultipleTroops(orders) {
+      try {
+        if (!orders || typeof orders !== "object") {
+          return { ok: false, started: [], message: "Keine Truppen ausgewählt." };
+        }
+        const slots = ensureActiveTrainings();
+        const validKeys = ["slinger", "clubman", "dinorider"];
+        const queue = [];
+        const totalCost = { meat: 0, wood: 0, stone: 0, fur: 0 };
+
+        for (const tk of validKeys) {
+          const rawQty = Number(orders[tk] || 0);
+          if (!Number.isFinite(rawQty) || rawQty <= 0) continue;
+          const def = TROOP_DEFS[tk];
+          const bLvl = state?.buildings?.[tk]?.level || 0;
+          if (!def || bLvl <= 0) continue;
+          if (slots[tk]) continue;
+          const maxBatch = getTroopMaxBatchSize(tk, bLvl);
+          const count = Math.max(1, Math.min(maxBatch, Math.floor(rawQty)));
+          const cost = getTroopTrainingCost(tk, count, bLvl);
+          const dur = getTroopTrainingDurationSec(tk, count, bLvl);
+          for (const [res, amt] of Object.entries(cost)) {
+            totalCost[res] = (totalCost[res] || 0) + amt;
+          }
+          queue.push({ troopType: tk, def, count, dur });
+        }
+
+        if (queue.length === 0) {
+          if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+            SoundFX.play("error");
+          }
+          return {
+            ok: false,
+            started: [],
+            message: "Keine bereiten Kasernen ausgewählt (gebaut & frei)."
+          };
+        }
+
+        if (!canAfford(totalCost)) {
+          if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+            SoundFX.play("error");
+          }
+          const msg = "Nicht genügend Ressourcen für die kombinierte Ausbildung.";
+          if (typeof showToast === "function") showToast(msg, "err");
+          return { ok: false, started: [], message: msg };
+        }
+
+        payCost(totalCost);
+        const now = Date.now();
+        const started = [];
+        for (const item of queue) {
+          trainingAmountDraft[item.troopType] = item.count;
+          slots[item.troopType] = {
+            troopType: item.troopType,
+            count: item.count,
+            startedAt: now,
+            endsAt: now + item.dur * 1000
+          };
+          started.push({
+            troopType: item.troopType,
+            name: item.def.name,
+            count: item.count
+          });
+        }
+
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+          SoundFX.play("build");
+        }
+        const summary = started.map((s) => `${s.count}× ${s.name}`).join(" · ");
+        const msg = `Ausbildung gestartet: ${summary}`;
+        if (typeof showToast === "function") showToast(msg, "ok");
+        if (typeof saveState === "function") saveState();
+        if (typeof renderAll === "function") renderAll();
+        emitSnapshot();
+        return { ok: true, started, message: msg };
+      } catch {
+        return { ok: false, started: [], message: "Ausbildung konnte nicht gestartet werden." };
+      }
+    },
+    openBarracksBuilding(troopType) {
+      try {
+        if (!BUILDINGS[troopType]) return;
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+          SoundFX.play("tap");
+        }
+        if (typeof switchTab === "function" && activeTab !== "village") {
+          switchTab("village");
+        }
+        if (window.Village3D) {
+          window.Village3D.centerOn(troopType);
+        }
+        const lvl = state?.buildings?.[troopType]?.level || 0;
+        if (typeof openBuildingSheet === "function") {
+          openBuildingSheet(troopType, lvl > 0 ? "train" : "building");
         }
       } catch {
         // ignore
@@ -14145,6 +14860,50 @@ export function initGameRuntime(hooks = {}) {
     },
     getShamanTotemSystem() {
       return ShamanTotemSystem;
+    },
+    spendResources(cost) {
+      try {
+        if (!cost || typeof cost !== "object" || !state?.resources) return false;
+        const keys = ["meat", "wood", "stone", "fur"];
+        for (const k of keys) {
+          const amt = Math.max(0, Math.floor(Number(cost[k] || 0)));
+          if (amt > 0 && Math.floor(Number(state.resources[k] || 0)) < amt) {
+            return false;
+          }
+        }
+        for (const k of keys) {
+          const amt = Math.max(0, Math.floor(Number(cost[k] || 0)));
+          if (amt > 0) {
+            state.resources[k] = Math.max(0, Number(state.resources[k] || 0) - amt);
+          }
+        }
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+          SoundFX.play("upgrade");
+        }
+        if (typeof saveState === "function") saveState();
+        if (typeof renderAll === "function") renderAll();
+        emitSnapshot();
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    refundResources(refund) {
+      try {
+        if (!refund || typeof refund !== "object" || !state?.resources) return;
+        const keys = ["meat", "wood", "stone", "fur"];
+        for (const k of keys) {
+          const amt = Math.max(0, Math.floor(Number(refund[k] || 0)));
+          if (amt > 0) {
+            state.resources[k] = Number(state.resources[k] || 0) + amt;
+          }
+        }
+        if (typeof saveState === "function") saveState();
+        if (typeof renderAll === "function") renderAll();
+        emitSnapshot();
+      } catch {
+        // ignore refund failure
+      }
     },
     forceSave() {
       try {

@@ -11,6 +11,10 @@ import { fileURLToPath } from 'url';
 import express from 'express';
 import { WebSocketServer, WebSocket } from 'ws';
 import type {
+  AllianceChatMessageDTO,
+  AllianceDTO,
+  AllianceMemberDTO,
+  AllianceRank,
   BuildValidationRequest,
   DinoHuntCombatRequest,
   NodeOccupyRequest,
@@ -27,6 +31,21 @@ import type {
   WorldTradeDTO,
   WorldVolcanoBattleLogDTO,
 } from './src/shared/apiTypes.ts';
+import {
+  ALLIANCE_CONTRIBUTION_PACKS,
+  ALLIANCE_EMBLEM_COLORS,
+  ALLIANCE_RANKS,
+  ALLIANCE_SKILL_MAP,
+  canAssignRank,
+  canEditAllianceSettings,
+  canKickMember,
+  canSetPrioritySkill,
+  canUpgradeAllianceSkill,
+  computeAllianceTerritoryStats,
+  getSkillXpRequiredForNextLevel,
+  isSkillPrerequisiteMet,
+  isValidAllianceRank,
+} from './src/shared/allianceConfig.ts';
 import { getPublicGameConfig } from './src/shared/gameConfig.ts';
 import {
   createStaticWorldGrid,
@@ -96,6 +115,8 @@ async function startServer() {
     }
   });
 
+  const socketUidMap = new WeakMap<WebSocket, string>();
+
   function getOnlineCount(): number {
     let count = 0;
     wss.clients.forEach((c) => {
@@ -113,6 +134,49 @@ async function startServer() {
     });
   }
 
+  function sendToUid(uid: string, event: RealtimeEvent) {
+    const raw = JSON.stringify(event);
+    wss.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN && socketUidMap.get(client) === uid) {
+        client.send(raw);
+      }
+    });
+  }
+
+  function sendToAllianceMembers(allianceId: string, event: RealtimeEvent) {
+    const alliance = worldStore.alliances.get(allianceId);
+    if (!alliance) return;
+    const memberUids = new Set(alliance.members.map((m) => m.uid));
+    const raw = JSON.stringify(event);
+    wss.clients.forEach((client) => {
+      if (client.readyState !== WebSocket.OPEN) return;
+      const clientUid = socketUidMap.get(client);
+      if (clientUid && memberUids.has(clientUid)) {
+        client.send(raw);
+      }
+    });
+  }
+
+  function publishAllianceUpdate(alliance: AllianceDTO) {
+    broadcast({ type: 'alliance:summary', payload: worldStore.toAllianceSummary(alliance) });
+    sendToAllianceMembers(alliance.allianceId, { type: 'alliance:detail', payload: alliance });
+  }
+
+  function appendAllianceSystemNotice(allianceId: string, text: string, nowMs: number) {
+    const msg: AllianceChatMessageDTO = {
+      messageId: `alisys_${nowMs}_${Math.floor(Math.random() * 9999)}`,
+      allianceId,
+      uid: 'system_alliance',
+      tribeName: 'Allianz-Chronik',
+      rank: 5,
+      text: sanitizeText(text, 240),
+      isSystem: true,
+      createdAt: nowMs,
+    };
+    worldStore.appendAllianceChat(msg);
+    sendToAllianceMembers(allianceId, { type: 'alliance:chat', payload: msg });
+  }
+
   function buildWorldSnapshot() {
     const nowMs = Date.now();
     worldStore.pruneExpiredMarches(nowMs);
@@ -127,6 +191,7 @@ async function startServer() {
       nodeOccupants: Array.from(worldStore.nodeOccupants.values()),
       dynamicSpawns: Array.from(worldStore.dynamicSpawns.values()),
       volcano: volcanoSync.state,
+      alliances: worldStore.getAllianceSummaries(),
     };
   }
 
@@ -160,7 +225,28 @@ async function startServer() {
       payload: { onlinePlayers: getOnlineCount(), serverTimeMs: Date.now() },
     });
 
+    ws.on('message', async (raw) => {
+      try {
+        const text = typeof raw === 'string' ? raw : raw.toString('utf8');
+        if (text.length > 8192) return;
+        const parsed = JSON.parse(text) as { type?: string; token?: string };
+        if (parsed?.type === 'auth' && typeof parsed.token === 'string' && parsed.token.trim().length > 8) {
+          const identity = await verifyBearerHeader(`Bearer ${parsed.token.trim()}`);
+          if (identity && ws.readyState === WebSocket.OPEN) {
+            socketUidMap.set(ws, identity.uid);
+            const myAlliance = worldStore.getAllianceByUid(identity.uid);
+            if (myAlliance) {
+              ws.send(JSON.stringify({ type: 'alliance:detail', payload: myAlliance } satisfies RealtimeEvent));
+            }
+          }
+        }
+      } catch {
+        // ignore malformed client socket messages
+      }
+    });
+
     ws.on('close', () => {
+      socketUidMap.delete(ws);
       broadcast({
         type: 'world:presence',
         payload: { onlinePlayers: getOnlineCount(), serverTimeMs: Date.now() },
@@ -284,6 +370,10 @@ async function startServer() {
     if (migrated.migratedSettlement) {
       broadcast({ type: 'world:settlement', payload: migrated.migratedSettlement });
     }
+    const migratedAlliance = worldStore.getAllianceByUid(identity.uid);
+    if (migratedAlliance) {
+      publishAllianceUpdate(migratedAlliance);
+    }
     res.json({
       ok: true,
       removedGuestUid: migrated.removedGuestUid,
@@ -392,6 +482,11 @@ async function startServer() {
     };
     worldStore.upsertSettlement(dto);
     broadcast({ type: 'world:settlement', payload: dto });
+    const memberAlliance = worldStore.getAllianceByUid(verifiedUid);
+    if (memberAlliance) {
+      const updatedAli = worldStore.upsertAlliance(memberAlliance);
+      publishAllianceUpdate(updatedAli);
+    }
     res.json({ ok: true, settlement: dto, serverTimeMs: dto.updatedAt });
   });
 
@@ -1079,6 +1174,656 @@ async function startServer() {
       defenderPower,
       battle,
       volcano: v,
+      serverTimeMs: nowMs,
+    });
+  });
+
+  // ==================== 17. ALLIANZSYSTEM (SUCHE, GRÜNDUNG, 5 RÄNGE, SKILLBAUM, CHAT) ====================
+
+  const VALID_EMBLEM_HEXES = new Set(ALLIANCE_EMBLEM_COLORS.map((c) => c.hex.toLowerCase()));
+  const CONTRIBUTION_PACK_MAP = new Map(ALLIANCE_CONTRIBUTION_PACKS.map((p) => [p.resource, p]));
+
+  // 17a. Allianz-Verzeichnis & Such-Tool (Name, [TAG], Anführer, Filter, Sortierung)
+  app.get('/api/v1/alliances', (req, res) => {
+    const q = sanitizeText(typeof req.query.q === 'string' ? req.query.q : '', 40).toLowerCase();
+    const onlyOpen = req.query.onlyOpen === '1' || req.query.onlyOpen === 'true';
+    const sort = typeof req.query.sort === 'string' ? req.query.sort : 'power';
+
+    let list = worldStore.getAllianceSummaries();
+    if (onlyOpen) {
+      list = list.filter((a) => a.openJoin && a.memberCount < a.memberLimit);
+    }
+    if (q) {
+      list = list.filter(
+        (a) =>
+          a.name.toLowerCase().includes(q) ||
+          a.tag.toLowerCase().includes(q) ||
+          a.leaderTribeName.toLowerCase().includes(q)
+      );
+    }
+    if (sort === 'members') {
+      list.sort((a, b) => b.memberCount - a.memberCount || b.totalPower - a.totalPower);
+    } else if (sort === 'newest') {
+      list.sort((a, b) => b.createdAt - a.createdAt);
+    } else {
+      list.sort((a, b) => b.totalPower - a.totalPower || b.memberCount - a.memberCount);
+    }
+
+    res.json({
+      ok: true,
+      alliances: list.slice(0, 80),
+      serverTimeMs: Date.now(),
+    });
+  });
+
+  // 17b. Eigene Allianz & privater Allianzchat (nur für Mitglieder)
+  app.get('/api/v1/alliances/mine', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    const chat = alliance ? worldStore.getAllianceChat(alliance.allianceId) : [];
+    res.json({
+      ok: true,
+      alliance,
+      chat,
+      serverTimeMs: Date.now(),
+    });
+  });
+
+  // 17c. Neue Allianz gründen (Gründer erhält automatisch Rang 5: Anführer)
+  app.post('/api/v1/alliances/create', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    if (worldStore.getAllianceByUid(identity.uid)) {
+      res.status(409).json({ ok: false, error: 'Du bist bereits Mitglied einer Allianz.' });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      name?: string;
+      tag?: string;
+      description?: string;
+      emblemColor?: string;
+      openJoin?: boolean;
+      tribeName?: string;
+      bonfireLevel?: number;
+      power?: number;
+      tileX?: number;
+      tileY?: number;
+    };
+
+    const name = sanitizeText(body.name, 32);
+    if (name.length < 3) {
+      res.status(400).json({ ok: false, error: 'Allianzname muss zwischen 3 und 32 Zeichen lang sein.' });
+      return;
+    }
+    const rawTag = sanitizeText(body.tag, 5)
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
+    if (rawTag.length < 2 || rawTag.length > 5) {
+      res.status(400).json({ ok: false, error: 'Allianz-Kürzel [TAG] muss 2 bis 5 Buchstaben/Zahlen haben.' });
+      return;
+    }
+    const description =
+      sanitizeText(body.description, 160) || 'Gemeinsam stark in der vulkanischen Urzeit.';
+
+    for (const existing of worldStore.alliances.values()) {
+      if (existing.name.toLowerCase() === name.toLowerCase()) {
+        res.status(409).json({ ok: false, error: 'Dieser Allianzname ist bereits vergeben.' });
+        return;
+      }
+      if (existing.tag.toLowerCase() === rawTag.toLowerCase()) {
+        res.status(409).json({ ok: false, error: `Das Kürzel [${rawTag}] ist bereits vergeben.` });
+        return;
+      }
+    }
+
+    const rawColor = typeof body.emblemColor === 'string' ? body.emblemColor.trim().toLowerCase() : '';
+    const emblemColor = VALID_EMBLEM_HEXES.has(rawColor) ? rawColor : '#ea580c';
+    const openJoin = body.openJoin !== false;
+
+    const nowMs = Date.now();
+    const settlement = worldStore.settlements.get(identity.uid);
+    const tribeName =
+      sanitizeText(body.tribeName || settlement?.tribeName || 'Glutstamm', 28) || 'Glutstamm';
+    const bonfireLevel = Math.max(
+      1,
+      Math.min(25, Math.floor(Number(settlement?.bonfireLevel ?? body.bonfireLevel ?? 1)))
+    );
+    const power = Math.max(
+      0,
+      Math.min(100_000_000, Math.floor(Number(settlement?.power ?? body.power ?? 120)))
+    );
+    const tileX = Math.max(
+      10,
+      Math.min(1190, Math.floor(Number(settlement?.tileX ?? body.tileX ?? 240)))
+    );
+    const tileY = Math.max(
+      10,
+      Math.min(1190, Math.floor(Number(settlement?.tileY ?? body.tileY ?? 940)))
+    );
+
+    const allianceId = `ali_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const baseStats = computeAllianceTerritoryStats({});
+    const founder: AllianceMemberDTO = {
+      uid: identity.uid,
+      tribeName,
+      rank: 5,
+      bonfireLevel,
+      power,
+      contributionXp: 0,
+      joinedAt: nowMs,
+    };
+
+    const created = worldStore.upsertAlliance({
+      allianceId,
+      name,
+      tag: rawTag,
+      description,
+      notice: 'Willkommen! Spendet gemeinsam Rohstoffe im Allianz-Skillbaum, um unser Allianzgebiet auszubauen.',
+      emblemColor,
+      openJoin,
+      leaderUid: identity.uid,
+      leaderTribeName: tribeName,
+      memberCount: 1,
+      memberLimit: baseStats.memberLimit,
+      totalPower: power,
+      territoryCenter: { tileX, tileY },
+      territoryRadius: baseStats.territoryRadius,
+      totalSkillLevels: 0,
+      prioritySkillId: 'territory_outpost',
+      members: [founder],
+      skills: {},
+      createdAt: nowMs,
+      updatedAt: nowMs,
+    });
+
+    appendAllianceSystemNotice(
+      created.allianceId,
+      `${tribeName} hat die Allianz [${created.tag}] ${created.name} gegründet (Rang 5: Anführer).`,
+      nowMs
+    );
+    publishAllianceUpdate(created);
+
+    res.json({
+      ok: true,
+      alliance: created,
+      chat: worldStore.getAllianceChat(created.allianceId),
+      serverTimeMs: nowMs,
+    });
+  });
+
+  // 17d. Offener Allianz beitreten (Beitritt als Rang 1: Rekrut)
+  app.post('/api/v1/alliances/join', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    if (worldStore.getAllianceByUid(identity.uid)) {
+      res.status(409).json({ ok: false, error: 'Du bist bereits Mitglied einer Allianz.' });
+      return;
+    }
+    const body = (req.body || {}) as {
+      allianceId?: string;
+      tribeName?: string;
+      bonfireLevel?: number;
+      power?: number;
+    };
+    if (!isValidId(body.allianceId)) {
+      res.status(400).json({ ok: false, error: 'Ungültige Allianz-ID.' });
+      return;
+    }
+    const target = worldStore.alliances.get(body.allianceId);
+    if (!target) {
+      res.status(404).json({ ok: false, error: 'Allianz nicht gefunden.' });
+      return;
+    }
+    const normalized = worldStore.normalizeAlliance(target);
+    if (!normalized.openJoin) {
+      res.status(403).json({ ok: false, error: 'Diese Allianz nimmt aktuell keine freien Beitritte an.' });
+      return;
+    }
+    if (normalized.members.length >= normalized.memberLimit) {
+      res.status(409).json({ ok: false, error: 'Allianz ist voll. Erweitert zuerst „Stammes-Versammlung“.' });
+      return;
+    }
+
+    const nowMs = Date.now();
+    const settlement = worldStore.settlements.get(identity.uid);
+    const tribeName =
+      sanitizeText(body.tribeName || settlement?.tribeName || 'Glutstamm', 28) || 'Glutstamm';
+    const bonfireLevel = Math.max(
+      1,
+      Math.min(25, Math.floor(Number(settlement?.bonfireLevel ?? body.bonfireLevel ?? 1)))
+    );
+    const power = Math.max(
+      0,
+      Math.min(100_000_000, Math.floor(Number(settlement?.power ?? body.power ?? 100)))
+    );
+
+    normalized.members.push({
+      uid: identity.uid,
+      tribeName,
+      rank: 1,
+      bonfireLevel,
+      power,
+      contributionXp: 0,
+      joinedAt: nowMs,
+    });
+
+    const updated = worldStore.upsertAlliance(normalized);
+    appendAllianceSystemNotice(
+      updated.allianceId,
+      `${tribeName} ist der Allianz als Rekrut (R1) beigetreten.`,
+      nowMs
+    );
+    publishAllianceUpdate(updated);
+
+    res.json({
+      ok: true,
+      alliance: updated,
+      chat: worldStore.getAllianceChat(updated.allianceId),
+      serverTimeMs: nowMs,
+    });
+  });
+
+  // 17e. Allianz verlassen (bei R5-Austritt rückt höchster Rang nach; bei 0 Mitgliedern Auflösung)
+  app.post('/api/v1/alliances/leave', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const current = worldStore.getAllianceByUid(identity.uid);
+    if (!current) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+
+    const nowMs = Date.now();
+    const leavingMember = current.members.find((m) => m.uid === identity.uid);
+    const remaining = current.members.filter((m) => m.uid !== identity.uid);
+
+    if (remaining.length === 0) {
+      worldStore.deleteAlliance(current.allianceId);
+      broadcast({ type: 'alliance:removed', payload: { allianceId: current.allianceId } });
+      res.json({ ok: true, dissolved: true, serverTimeMs: nowMs });
+      return;
+    }
+
+    let promotedName: string | null = null;
+    if (leavingMember?.rank === 5) {
+      remaining.sort((a, b) => b.rank - a.rank || b.power - a.power || a.joinedAt - b.joinedAt);
+      remaining[0].rank = 5;
+      promotedName = remaining[0].tribeName;
+    }
+
+    current.members = remaining;
+    const updated = worldStore.upsertAlliance(current);
+    appendAllianceSystemNotice(
+      updated.allianceId,
+      promotedName
+        ? `${leavingMember?.tribeName || 'Ein Mitglied'} hat die Allianz verlassen. ${promotedName} übernimmt als neuer Anführer (R5).`
+        : `${leavingMember?.tribeName || 'Ein Mitglied'} hat die Allianz verlassen.`,
+      nowMs
+    );
+    publishAllianceUpdate(updated);
+
+    res.json({ ok: true, dissolved: false, serverTimeMs: nowMs });
+  });
+
+  // 17f. Mitgliederrang ändern (5 Ränge: R5 Anführer, R4 Vize-Anführer, R3 Kriegsherr, R2 Jäger, R1 Rekrut)
+  app.post('/api/v1/alliances/rank', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const body = (req.body || {}) as { targetUid?: string; nextRank?: number };
+    if (!isValidId(body.targetUid) || !isValidAllianceRank(Number(body.nextRank))) {
+      res.status(400).json({ ok: false, error: 'Ungültige Ziel-ID oder ungültiger Rang (1–5).' });
+      return;
+    }
+    const nextRank = Number(body.nextRank) as AllianceRank;
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const actor = alliance.members.find((m) => m.uid === identity.uid);
+    const target = alliance.members.find((m) => m.uid === body.targetUid);
+    if (!actor || !target || actor.uid === target.uid) {
+      res.status(400).json({ ok: false, error: 'Zielmitglied nicht gefunden.' });
+      return;
+    }
+    if (!canAssignRank(actor.rank, target.rank, nextRank)) {
+      res.status(403).json({ ok: false, error: 'Dein Rang reicht für diese Beförderung/Degradierung nicht aus.' });
+      return;
+    }
+
+    const nowMs = Date.now();
+    let noticeText: string;
+    if (actor.rank === 5 && nextRank === 5) {
+      target.rank = 5;
+      actor.rank = 4;
+      noticeText = `${actor.tribeName} hat die Führung an ${target.tribeName} (R5: Anführer) übergeben und ist nun Vize-Anführer (R4).`;
+    } else {
+      target.rank = nextRank;
+      const meta = ALLIANCE_RANKS[nextRank];
+      noticeText = `${actor.tribeName} hat ${target.tribeName} auf ${meta.code}: ${meta.name} gesetzt.`;
+    }
+
+    const updated = worldStore.upsertAlliance(alliance);
+    appendAllianceSystemNotice(updated.allianceId, noticeText, nowMs);
+    publishAllianceUpdate(updated);
+    res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
+  });
+
+  // 17g. Mitglied entfernen (nur Anführer R5 & Vize-Anführer R4 mit strenger Hierarchie-Prüfung)
+  app.post('/api/v1/alliances/kick', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const body = (req.body || {}) as { targetUid?: string };
+    if (!isValidId(body.targetUid)) {
+      res.status(400).json({ ok: false, error: 'Ungültige Ziel-ID.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const actor = alliance.members.find((m) => m.uid === identity.uid);
+    const target = alliance.members.find((m) => m.uid === body.targetUid);
+    if (!actor || !target || actor.uid === target.uid) {
+      res.status(400).json({ ok: false, error: 'Mitglied nicht gefunden.' });
+      return;
+    }
+    if (!canKickMember(actor.rank, target.rank)) {
+      res.status(403).json({ ok: false, error: 'Keine Berechtigung, dieses Mitglied zu entfernen.' });
+      return;
+    }
+
+    const nowMs = Date.now();
+    const kickedUid = target.uid;
+    alliance.members = alliance.members.filter((m) => m.uid !== kickedUid);
+    const updated = worldStore.upsertAlliance(alliance);
+    appendAllianceSystemNotice(
+      updated.allianceId,
+      `${target.tribeName} wurde von ${actor.tribeName} (${ALLIANCE_RANKS[actor.rank].name}) aus der Allianz entfernt.`,
+      nowMs
+    );
+    publishAllianceUpdate(updated);
+    // Informiere den entfernten Client, damit dessen Allianz-Ansicht sofort geleert wird
+    sendToUid(kickedUid, { type: 'alliance:detail', payload: updated });
+
+    res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
+  });
+
+  // 17h. Allianz-Einstellungen, Bekanntmachung & Fokus-Skill
+  app.post('/api/v1/alliances/settings', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const actor = alliance.members.find((m) => m.uid === identity.uid);
+    if (!actor) {
+      res.status(403).json({ ok: false, error: 'Kein Mitglied dieser Allianz.' });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      description?: string;
+      notice?: string;
+      openJoin?: boolean;
+      emblemColor?: string;
+      prioritySkillId?: string | null;
+    };
+
+    const editingGeneral =
+      body.description !== undefined ||
+      body.notice !== undefined ||
+      body.openJoin !== undefined ||
+      body.emblemColor !== undefined;
+
+    if (editingGeneral && !canEditAllianceSettings(actor.rank)) {
+      res.status(403).json({ ok: false, error: 'Nur Anführer (R5) und Vize-Anführer (R4) können Einstellungen ändern.' });
+      return;
+    }
+    if (body.prioritySkillId !== undefined && !canSetPrioritySkill(actor.rank)) {
+      res.status(403).json({ ok: false, error: 'Mindestens Rang 3 (Kriegsherr) erforderlich, um den Fokus-Skill zu wählen.' });
+      return;
+    }
+
+    if (typeof body.description === 'string') {
+      alliance.description = sanitizeText(body.description, 160);
+    }
+    if (typeof body.notice === 'string') {
+      alliance.notice = sanitizeText(body.notice, 240);
+    }
+    if (typeof body.openJoin === 'boolean') {
+      alliance.openJoin = body.openJoin;
+    }
+    if (typeof body.emblemColor === 'string') {
+      const hex = body.emblemColor.trim().toLowerCase();
+      if (VALID_EMBLEM_HEXES.has(hex)) {
+        alliance.emblemColor = hex;
+      }
+    }
+    if (body.prioritySkillId !== undefined) {
+      if (body.prioritySkillId === null || body.prioritySkillId === '') {
+        alliance.prioritySkillId = null;
+      } else if (typeof body.prioritySkillId === 'string' && ALLIANCE_SKILL_MAP[body.prioritySkillId]) {
+        alliance.prioritySkillId = body.prioritySkillId;
+      } else {
+        res.status(400).json({ ok: false, error: 'Unbekannter Allianz-Skill.' });
+        return;
+      }
+    }
+
+    const updated = worldStore.upsertAlliance(alliance);
+    publishAllianceUpdate(updated);
+    res.json({ ok: true, alliance: updated, serverTimeMs: Date.now() });
+  });
+
+  // 17i. Privater Allianzchat (Echtzeit-Zustellung ausschließlich an Mitglieder derselben Allianz)
+  app.post('/api/v1/alliances/chat', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(403).json({ ok: false, error: 'Nur Allianzmitglieder können den Allianzchat nutzen.' });
+      return;
+    }
+    const actor = alliance.members.find((m) => m.uid === identity.uid);
+    if (!actor) {
+      res.status(403).json({ ok: false, error: 'Kein Mitglied dieser Allianz.' });
+      return;
+    }
+    const body = (req.body || {}) as { text?: string; messageId?: string };
+    const text = sanitizeText(body.text, 240);
+    if (!text) {
+      res.status(400).json({ ok: false, error: 'Nachricht darf nicht leer sein.' });
+      return;
+    }
+
+    const nowMs = Date.now();
+    const msg: AllianceChatMessageDTO = {
+      messageId: isValidId(body.messageId)
+        ? body.messageId
+        : `alimsg_${nowMs}_${Math.floor(Math.random() * 9999)}`,
+      allianceId: alliance.allianceId,
+      uid: identity.uid,
+      tribeName: actor.tribeName,
+      rank: actor.rank,
+      text,
+      createdAt: nowMs,
+    };
+    worldStore.appendAllianceChat(msg);
+    sendToAllianceMembers(alliance.allianceId, { type: 'alliance:chat', payload: msg });
+    res.json({ ok: true, message: msg, serverTimeMs: nowMs });
+  });
+
+  // 17j. Allianz-Skillbaum: Rohstoffe in einen Gebiets-Skill spenden
+  app.post('/api/v1/alliances/skill/contribute', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const actor = alliance.members.find((m) => m.uid === identity.uid);
+    if (!actor) {
+      res.status(403).json({ ok: false, error: 'Kein Mitglied dieser Allianz.' });
+      return;
+    }
+
+    const body = (req.body || {}) as { skillId?: string; resource?: ResourceKey };
+    const skillId = typeof body.skillId === 'string' ? body.skillId.trim() : '';
+    const skillDef = ALLIANCE_SKILL_MAP[skillId];
+    if (!skillDef) {
+      res.status(400).json({ ok: false, error: 'Unbekannter Allianz-Skill.' });
+      return;
+    }
+    const pack = typeof body.resource === 'string' ? CONTRIBUTION_PACK_MAP.get(body.resource as ResourceKey) : undefined;
+    if (!pack) {
+      res.status(400).json({ ok: false, error: 'Ungültige Spenden-Ressource.' });
+      return;
+    }
+
+    const pre = isSkillPrerequisiteMet(skillId, alliance.skills);
+    if (!pre.met) {
+      res.status(409).json({
+        ok: false,
+        error: `Voraussetzung fehlt: ${pre.requiredSkillName} Stufe ${pre.requiredLevel} benötigt.`,
+      });
+      return;
+    }
+
+    const cur = alliance.skills[skillId] || { level: 0, xp: 0 };
+    if (cur.level >= skillDef.maxLevel) {
+      res.status(409).json({ ok: false, error: `${skillDef.name} hat bereits die Maximalstufe erreicht.` });
+      return;
+    }
+    const reqXp = getSkillXpRequiredForNextLevel(skillId, cur.level);
+    if (cur.xp >= reqXp) {
+      res.status(409).json({
+        ok: false,
+        error: `${skillDef.name} ist bereit zum Ausbau! Ein Anführer (R5) oder Vize-Anführer (R4) kann die Stufe freischalten.`,
+      });
+      return;
+    }
+
+    alliance.skills[skillId] = {
+      level: cur.level,
+      xp: Math.min(reqXp, cur.xp + pack.xpGain),
+    };
+    actor.contributionXp = (actor.contributionXp || 0) + pack.xpGain;
+
+    const updated = worldStore.upsertAlliance(alliance);
+    publishAllianceUpdate(updated);
+
+    res.json({
+      ok: true,
+      alliance: updated,
+      xpGained: pack.xpGain,
+      serverTimeMs: Date.now(),
+    });
+  });
+
+  // 17k. Allianz-Skillbaum: Gebiets-Skill freischalten / ausbauen (nur R5 Anführer & R4 Vize-Anführer)
+  app.post('/api/v1/alliances/skill/upgrade', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const actor = alliance.members.find((m) => m.uid === identity.uid);
+    if (!actor || !canUpgradeAllianceSkill(actor.rank)) {
+      res.status(403).json({
+        ok: false,
+        error: 'Nur Anführer (R5) und Vize-Anführer (R4) können Allianz-Skills freischalten oder ausbauen.',
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as { skillId?: string };
+    const skillId = typeof body.skillId === 'string' ? body.skillId.trim() : '';
+    const skillDef = ALLIANCE_SKILL_MAP[skillId];
+    if (!skillDef) {
+      res.status(400).json({ ok: false, error: 'Unbekannter Allianz-Skill.' });
+      return;
+    }
+    const pre = isSkillPrerequisiteMet(skillId, alliance.skills);
+    if (!pre.met) {
+      res.status(409).json({
+        ok: false,
+        error: `Voraussetzung fehlt: ${pre.requiredSkillName} Stufe ${pre.requiredLevel} benötigt.`,
+      });
+      return;
+    }
+
+    const cur = alliance.skills[skillId] || { level: 0, xp: 0 };
+    if (cur.level >= skillDef.maxLevel) {
+      res.status(409).json({ ok: false, error: `${skillDef.name} ist bereits vollständig ausgebaut.` });
+      return;
+    }
+    const reqXp = getSkillXpRequiredForNextLevel(skillId, cur.level);
+    if (cur.xp < reqXp) {
+      res.status(409).json({
+        ok: false,
+        error: `Noch nicht genug Allianz-XP (${cur.xp}/${reqXp}). Mitglieder können Rohstoffe spenden.`,
+      });
+      return;
+    }
+
+    const nowMs = Date.now();
+    const nextLevel = cur.level + 1;
+    alliance.skills[skillId] = {
+      level: nextLevel,
+      xp: Math.max(0, cur.xp - reqXp),
+    };
+
+    const updated = worldStore.upsertAlliance(alliance);
+    appendAllianceSystemNotice(
+      updated.allianceId,
+      `${actor.tribeName} (${ALLIANCE_RANKS[actor.rank].name}) hat „${skillDef.name}“ auf Stufe ${nextLevel} im Allianzgebiet ausgebaut!`,
+      nowMs
+    );
+    publishAllianceUpdate(updated);
+
+    res.json({
+      ok: true,
+      alliance: updated,
+      upgradedLevel: nextLevel,
       serverTimeMs: nowMs,
     });
   });

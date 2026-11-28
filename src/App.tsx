@@ -1,14 +1,18 @@
 import { useCallback, useRef, useState } from 'react';
+import { AllianceDrawer } from './components/AllianceDrawer';
 import { GameShell } from './components/GameShell';
 import { MultiplayerHubDrawer } from './components/MultiplayerHubDrawer';
+import { VillageTrainingWidget } from './components/VillageTrainingWidget';
 import { VolcanoStatusWidget } from './components/VolcanoStatusWidget';
 import { WorldChatDrawer } from './components/WorldChatDrawer';
 import type {
+  BatchTrainResult,
   GameRuntimeHandle,
   GameRuntimeSnapshot,
   NeighborActionResult,
   ResourceStock,
   TroopKey,
+  TroopTrainingSnapshot,
   VisitSettlementTarget,
   VolcanoMobilizationSnapshot,
 } from './game/gameRuntime';
@@ -53,15 +57,50 @@ function isSameMobilization(
   );
 }
 
+function isSameTroopTraining(
+  a: TroopTrainingSnapshot | null,
+  b: TroopTrainingSnapshot | undefined
+): boolean {
+  if (!b) return a === null;
+  if (!a) return false;
+  if (a.activeCount !== b.activeCount || a.totalPower !== b.totalPower) return false;
+  const keys: TroopKey[] = ['slinger', 'clubman', 'dinorider'];
+  for (const tk of keys) {
+    const sa = a.slots[tk];
+    const sb = b.slots[tk];
+    if (!sa || !sb) return false;
+    if (
+      sa.buildingLevel !== sb.buildingLevel ||
+      sa.ownedCount !== sb.ownedCount ||
+      sa.baseBatch !== sb.baseBatch ||
+      sa.maxBatch !== sb.maxBatch ||
+      sa.baseDurationSec !== sb.baseDurationSec ||
+      Boolean(sa.activeJob) !== Boolean(sb.activeJob) ||
+      (sa.activeJob?.count || 0) !== (sb.activeJob?.count || 0) ||
+      (sa.activeJob?.endsAt || 0) !== (sb.activeJob?.endsAt || 0)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export default function App() {
   const [bonfireLevel, setBonfireLevel] = useState<number>(1);
+  const [power, setPower] = useState<number>(120);
+  const [activeTab, setActiveTab] = useState<string>('village');
+  const [started, setStarted] = useState<boolean>(false);
   const [homeTile, setHomeTile] = useState<{ x: number; y: number }>({ x: 240, y: 940 });
   const [resources, setResources] = useState<ResourceStock>(DEFAULT_RESOURCES);
   const [volcanoMobilization, setVolcanoMobilization] = useState<VolcanoMobilizationSnapshot | null>(null);
+  const [troopTraining, setTroopTraining] = useState<TroopTrainingSnapshot | null>(null);
   const runtimeRef = useRef<GameRuntimeHandle | null>(null);
 
   const handleSnapshot = useCallback((snapshot: GameRuntimeSnapshot) => {
     setBonfireLevel((prev) => (prev === snapshot.bonfireLevel ? prev : snapshot.bonfireLevel));
+    setPower((prev) => (prev === snapshot.power ? prev : snapshot.power));
+    setActiveTab((prev) => (prev === snapshot.activeTab ? prev : snapshot.activeTab));
+    setStarted((prev) => (prev === snapshot.started ? prev : snapshot.started));
     if (snapshot.homeTile) {
       setHomeTile((prev) =>
         prev.x === snapshot.homeTile.x && prev.y === snapshot.homeTile.y ? prev : snapshot.homeTile
@@ -80,6 +119,10 @@ export default function App() {
     if (snapshot.volcanoMobilization) {
       const nextMob = snapshot.volcanoMobilization;
       setVolcanoMobilization((prev) => (isSameMobilization(prev, nextMob) ? prev : nextMob));
+    }
+    if (snapshot.troopTraining) {
+      const nextTr = snapshot.troopTraining;
+      setTroopTraining((prev) => (isSameTroopTraining(prev, nextTr) ? prev : nextTr));
     }
   }, []);
 
@@ -111,6 +154,20 @@ export default function App() {
     runtimeRef.current?.clearVolcanoMobilization();
   }, []);
 
+  const handleTrainMultipleTroops = useCallback(
+    (orders: Partial<Record<TroopKey, number>>): BatchTrainResult => {
+      if (!runtimeRef.current) {
+        return { ok: false, started: [], message: 'Spiel-Runtime noch nicht bereit.' };
+      }
+      return runtimeRef.current.trainMultipleTroops(orders);
+    },
+    []
+  );
+
+  const handleOpenBarracks = useCallback((troopType: TroopKey) => {
+    runtimeRef.current?.openBarracksBuilding(troopType);
+  }, []);
+
   const handleVisitSettlement = useCallback((target: VisitSettlementTarget) => {
     runtimeRef.current?.visitSettlement(target);
   }, []);
@@ -126,9 +183,25 @@ export default function App() {
     runtimeRef.current?.forceSave();
   }, []);
 
+  const handleSpendResources = useCallback((cost: Partial<ResourceStock>): boolean => {
+    if (!runtimeRef.current) return false;
+    return runtimeRef.current.spendResources(cost);
+  }, []);
+
+  const handleRefundResources = useCallback((refund: Partial<ResourceStock>) => {
+    runtimeRef.current?.refundResources(refund);
+  }, []);
+
   return (
     <>
       <GameShell onSnapshot={handleSnapshot} onRuntimeReady={handleRuntimeReady} />
+      <VillageTrainingWidget
+        visible={started && activeTab === 'village'}
+        resources={resources}
+        training={troopTraining}
+        onTrainMultiple={handleTrainMultipleTroops}
+        onOpenBarracks={handleOpenBarracks}
+      />
       <VolcanoStatusWidget
         mobilization={volcanoMobilization}
         onFocusVolcano={handleFocusVolcano}
@@ -136,6 +209,15 @@ export default function App() {
         onAdjustTroop={handleAdjustVolcanoTroop}
         onFillAllTroops={handleFillAllVolcanoTroops}
         onClearTroops={handleClearVolcanoTroops}
+      />
+      <AllianceDrawer
+        bonfireLevel={bonfireLevel}
+        power={power}
+        homeTile={homeTile}
+        resources={resources}
+        onJumpToTile={handleJumpToTile}
+        onSpendResources={handleSpendResources}
+        onRefundResources={handleRefundResources}
       />
       <MultiplayerHubDrawer
         homeTile={homeTile}

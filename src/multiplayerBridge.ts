@@ -1,5 +1,9 @@
 import type { User } from 'firebase/auth';
 import type {
+  AllianceChatMessageDTO,
+  AllianceDTO,
+  AllianceRank,
+  AllianceSummaryDTO,
   BuildValidationRequest,
   BuildValidationResponse,
   DinoHuntCombatRequest,
@@ -41,13 +45,24 @@ import {
   syncPublicProfileAndSettlement,
 } from './services/firebaseClient';
 import {
+  fetchAlliances,
+  fetchMyAlliance,
   fetchServerPlayerSave,
   fetchVolcanoState,
   fetchWorldState,
   GameRealtimeSocket,
+  postAllianceChat,
+  postAllianceKick,
+  postAllianceRank,
+  postAllianceSettings,
+  postAllianceSkillContribute,
+  postAllianceSkillUpgrade,
   postAuthGuest,
   postChatMessage,
+  postCreateAlliance,
   postDinoHuntCombat,
+  postJoinAlliance,
+  postLeaveAlliance,
   postMarch,
   postMigrateGuest,
   postNodeOccupy,
@@ -211,6 +226,9 @@ class DinoMultiplayerBridge {
   private nodeOccupantsMap = new Map<string, WorldNodeOccupantDTO>();
   private dynamicSpawnsMap = new Map<string, WorldDynamicSpawnDTO>();
   private volcanoState: WorldVolcanoStateDTO | null = null;
+  private alliancesMap = new Map<string, AllianceSummaryDTO>();
+  private myAlliance: AllianceDTO | null = null;
+  private allianceChatMap = new Map<string, AllianceChatMessageDTO>();
   private handledContestIds = new Set<string>();
   private chatMap = new Map<string, WorldChatMessageDTO>();
   private tradesMap = new Map<string, WorldTradeDTO>();
@@ -423,6 +441,9 @@ class DinoMultiplayerBridge {
     nodeOccupants: WorldNodeOccupantDTO[];
     dynamicSpawns: WorldDynamicSpawnDTO[];
     volcano: WorldVolcanoStateDTO | null;
+    alliances: AllianceSummaryDTO[];
+    myAlliance: AllianceDTO | null;
+    allianceChat: AllianceChatMessageDTO[];
     chat: WorldChatMessageDTO[];
     trades: WorldTradeDTO[];
     onlinePlayers: number;
@@ -439,6 +460,15 @@ class DinoMultiplayerBridge {
     const chat = Array.from(this.chatMap.values())
       .sort((a, b) => a.createdAt - b.createdAt)
       .slice(-60);
+    const alliances = Array.from(this.alliancesMap.values()).sort(
+      (a, b) => b.totalPower - a.totalPower || b.memberCount - a.memberCount || a.createdAt - b.createdAt
+    );
+    const allianceChat = this.myAlliance
+      ? Array.from(this.allianceChatMap.values())
+          .filter((m) => m.allianceId === this.myAlliance?.allianceId)
+          .sort((a, b) => a.createdAt - b.createdAt)
+          .slice(-80)
+      : [];
     const trades = Array.from(this.tradesMap.values())
       .filter((t) => t.fromUid === myUid || t.toUid === myUid)
       .sort((a, b) => {
@@ -453,6 +483,9 @@ class DinoMultiplayerBridge {
       nodeOccupants,
       dynamicSpawns,
       volcano: this.volcanoState,
+      alliances,
+      myAlliance: this.myAlliance,
+      allianceChat,
       chat,
       trades,
       onlinePlayers: this.onlinePlayers,
@@ -569,7 +602,9 @@ class DinoMultiplayerBridge {
         this.syncState = connected || this.isCloudLive() ? 'synced' : 'offline';
         this.emitSession();
         if (connected) {
+          void this.syncSocketAuth();
           void this.pushCurrentSettlement(true);
+          void this.refreshMyAlliance();
         }
       },
       (dbg: SocketDebugEvent) => {
@@ -652,10 +687,16 @@ class DinoMultiplayerBridge {
       if (world.volcano) {
         this.volcanoState = world.volcano;
       }
+      this.alliancesMap.clear();
+      for (const ali of world.alliances || []) {
+        this.alliancesMap.set(ali.allianceId, ali);
+      }
       this.syncState = 'synced';
       this.emitSession();
       this.emitWorld();
       this.emitChat();
+      await this.syncSocketAuth();
+      await this.refreshMyAlliance();
 
       // Wenn Gast-Spieler einen neueren Server-Spielstand hat (z. B. nach Browser-Reset), wiederherstellen
       if (!this.firebaseUser && guestToken) {
@@ -728,6 +769,12 @@ class DinoMultiplayerBridge {
       if (w.volcano) {
         this.volcanoState = w.volcano;
       }
+      if (Array.isArray(w.alliances)) {
+        this.alliancesMap.clear();
+        for (const ali of w.alliances) {
+          this.alliancesMap.set(ali.allianceId, ali);
+        }
+      }
       this.emitSession();
       this.emitWorld();
       this.emitChat();
@@ -767,6 +814,31 @@ class DinoMultiplayerBridge {
     } else if (ev.type === 'world:volcano') {
       this.volcanoState = ev.payload;
       this.emitWorld();
+    } else if (ev.type === 'alliance:summary') {
+      this.alliancesMap.set(ev.payload.allianceId, ev.payload);
+      this.notifyListeners();
+    } else if (ev.type === 'alliance:removed') {
+      this.alliancesMap.delete(ev.payload.allianceId);
+      if (this.myAlliance?.allianceId === ev.payload.allianceId) {
+        this.myAlliance = null;
+        this.allianceChatMap.clear();
+      }
+      this.notifyListeners();
+    } else if (ev.type === 'alliance:detail') {
+      const myUid = this.getSession().uid;
+      const isStillMember = ev.payload.members.some((m) => m.uid === myUid);
+      if (isStillMember) {
+        this.myAlliance = ev.payload;
+      } else if (this.myAlliance?.allianceId === ev.payload.allianceId) {
+        this.myAlliance = null;
+        this.allianceChatMap.clear();
+      }
+      this.notifyListeners();
+    } else if (ev.type === 'alliance:chat') {
+      if (this.myAlliance && ev.payload.allianceId === this.myAlliance.allianceId) {
+        this.allianceChatMap.set(ev.payload.messageId, ev.payload);
+        this.notifyListeners();
+      }
     } else if (ev.type === 'world:trade') {
       this.upsertTradeAndCheckSettlement(ev.payload);
       this.notifyListeners();
@@ -803,7 +875,9 @@ class DinoMultiplayerBridge {
       this.pushLog('info', 'Auth', 'Kein Google-Konto angemeldet — Gast-Modus aktiv', `guestUid: ${this.guestUid}`);
       this.emitSession();
       await this.ensureGuestToken();
+      await this.syncSocketAuth();
       await this.pushCurrentSettlement(true);
+      await this.refreshMyAlliance();
       return;
     }
 
@@ -857,6 +931,8 @@ class DinoMultiplayerBridge {
         this.pushLog('warn', 'API', 'Gast-Migration auf Server übersprungen', this.formatErrorDetail(err));
       }
     }
+    await this.syncSocketAuth();
+    await this.refreshMyAlliance();
 
     // 1b. Direkt-Ping an Firestore-Server (erkennt sofort "client is offline" oder Konfigurationsfehler)
     const probe = await probeFirestoreConnection();
@@ -1896,6 +1972,289 @@ class DinoMultiplayerBridge {
     } catch (err) {
       this.pushLog('error', 'API', 'Vulkan-Angriff fehlgeschlagen', this.formatErrorDetail(err));
       return null;
+    }
+  }
+
+  // ==================== ALLIANZSYSTEM (SUCHE, GRÜNDUNG, 5 RÄNGE, SKILLBAUM, CHAT) ====================
+
+  private async syncSocketAuth(): Promise<void> {
+    const token = await this.getActiveBearerToken();
+    this.socket?.setAuthToken(token);
+  }
+
+  private applyMyAllianceResponse(
+    alliance: AllianceDTO | null | undefined,
+    chat?: AllianceChatMessageDTO[]
+  ): void {
+    this.myAlliance = alliance || null;
+    if (alliance) {
+      const summary: AllianceSummaryDTO = {
+        allianceId: alliance.allianceId,
+        name: alliance.name,
+        tag: alliance.tag,
+        description: alliance.description,
+        emblemColor: alliance.emblemColor,
+        openJoin: alliance.openJoin,
+        leaderUid: alliance.leaderUid,
+        leaderTribeName: alliance.leaderTribeName,
+        memberCount: alliance.memberCount,
+        memberLimit: alliance.memberLimit,
+        totalPower: alliance.totalPower,
+        territoryCenter: alliance.territoryCenter,
+        territoryRadius: alliance.territoryRadius,
+        totalSkillLevels: alliance.totalSkillLevels,
+        createdAt: alliance.createdAt,
+        updatedAt: alliance.updatedAt,
+      };
+      this.alliancesMap.set(summary.allianceId, summary);
+      if (Array.isArray(chat)) {
+        this.allianceChatMap.clear();
+        for (const msg of chat) {
+          this.allianceChatMap.set(msg.messageId, msg);
+        }
+      }
+    } else {
+      this.allianceChatMap.clear();
+    }
+    this.notifyListeners();
+  }
+
+  async refreshMyAlliance(): Promise<AllianceDTO | null> {
+    if (!this.serverAvailable && !this.wsConnected) return this.myAlliance;
+    const token = await this.getActiveBearerToken();
+    if (!token) return this.myAlliance;
+    try {
+      const resp = await fetchMyAlliance(token);
+      if (resp.ok) {
+        this.applyMyAllianceResponse(resp.alliance ?? null, resp.chat);
+        return resp.alliance ?? null;
+      }
+    } catch {
+      // ignore non-fatal alliance refresh failure
+    }
+    return this.myAlliance;
+  }
+
+  async searchAlliances(params?: {
+    q?: string;
+    onlyOpen?: boolean;
+    sort?: 'power' | 'members' | 'newest';
+  }): Promise<{ ok: boolean; alliances: AllianceSummaryDTO[]; error?: string }> {
+    try {
+      const resp = await fetchAlliances(params);
+      if (resp.ok && Array.isArray(resp.alliances)) {
+        if (!params?.q && !params?.onlyOpen) {
+          this.alliancesMap.clear();
+          for (const a of resp.alliances) {
+            this.alliancesMap.set(a.allianceId, a);
+          }
+          this.notifyListeners();
+        }
+        return { ok: true, alliances: resp.alliances };
+      }
+      return {
+        ok: false,
+        alliances: Array.from(this.alliancesMap.values()),
+        error: resp.error || 'Allianzen konnten nicht geladen werden.',
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        alliances: Array.from(this.alliancesMap.values()),
+        error: this.formatErrorDetail(err),
+      };
+    }
+  }
+
+  async createAlliance(payload: {
+    name: string;
+    tag: string;
+    description: string;
+    emblemColor: string;
+    openJoin: boolean;
+    bonfireLevel?: number;
+    power?: number;
+    tileX?: number;
+    tileY?: number;
+  }): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    const meta = this.callbacks.getCurrentSettlementMeta?.();
+    try {
+      const resp = await postCreateAlliance(
+        {
+          name: payload.name,
+          tag: payload.tag,
+          description: payload.description,
+          emblemColor: payload.emblemColor,
+          openJoin: payload.openJoin,
+          tribeName: this.tribeName,
+          bonfireLevel: payload.bonfireLevel ?? meta?.bonfireLevel ?? 1,
+          power: payload.power ?? meta?.power ?? 120,
+          tileX: payload.tileX ?? meta?.tileX ?? 240,
+          tileY: payload.tileY ?? meta?.tileY ?? 940,
+        },
+        token
+      );
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance, resp.chat);
+        await this.syncSocketAuth();
+        return { ok: true, alliance: resp.alliance };
+      }
+      return { ok: false, error: resp.error || 'Allianz konnte nicht erstellt werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async joinAlliance(allianceId: string): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    const meta = this.callbacks.getCurrentSettlementMeta?.();
+    try {
+      const resp = await postJoinAlliance(
+        {
+          allianceId,
+          tribeName: this.tribeName,
+          bonfireLevel: meta?.bonfireLevel ?? 1,
+          power: meta?.power ?? 100,
+        },
+        token
+      );
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance, resp.chat);
+        await this.syncSocketAuth();
+        return { ok: true, alliance: resp.alliance };
+      }
+      return { ok: false, error: resp.error || 'Beitritt fehlgeschlagen.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async leaveAlliance(): Promise<{ ok: boolean; dissolved?: boolean; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    const prevId = this.myAlliance?.allianceId;
+    try {
+      const resp = await postLeaveAlliance(token);
+      if (resp.ok) {
+        if (resp.dissolved && prevId) {
+          this.alliancesMap.delete(prevId);
+        }
+        this.applyMyAllianceResponse(null);
+        return { ok: true, dissolved: resp.dissolved };
+      }
+      return { ok: false, error: resp.error || 'Austritt fehlgeschlagen.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async setAllianceMemberRank(
+    targetUid: string,
+    nextRank: AllianceRank
+  ): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    try {
+      const resp = await postAllianceRank({ targetUid, nextRank }, token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance };
+      }
+      return { ok: false, error: resp.error || 'Rang konnte nicht geändert werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async kickAllianceMember(targetUid: string): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    try {
+      const resp = await postAllianceKick({ targetUid }, token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance };
+      }
+      return { ok: false, error: resp.error || 'Mitglied konnte nicht entfernt werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async updateAllianceSettings(payload: {
+    description?: string;
+    notice?: string;
+    openJoin?: boolean;
+    emblemColor?: string;
+    prioritySkillId?: string | null;
+  }): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    try {
+      const resp = await postAllianceSettings(payload, token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance };
+      }
+      return { ok: false, error: resp.error || 'Einstellungen konnten nicht gespeichert werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async sendAllianceChat(text: string): Promise<{ ok: boolean; message?: AllianceChatMessageDTO; error?: string }> {
+    const clean = text.trim().slice(0, 240);
+    if (!clean) return { ok: false, error: 'Nachricht darf nicht leer sein.' };
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    try {
+      const resp = await postAllianceChat({ text: clean }, token);
+      if (resp.ok && resp.message) {
+        this.allianceChatMap.set(resp.message.messageId, resp.message);
+        this.notifyListeners();
+        return { ok: true, message: resp.message };
+      }
+      return { ok: false, error: resp.error || 'Allianznachricht konnte nicht gesendet werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async contributeAllianceSkill(
+    skillId: string,
+    resource: ResourceKey
+  ): Promise<{ ok: boolean; alliance?: AllianceDTO; xpGained?: number; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    try {
+      const resp = await postAllianceSkillContribute({ skillId, resource }, token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance, xpGained: resp.xpGained };
+      }
+      return { ok: false, error: resp.error || 'Spende fehlgeschlagen.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async upgradeAllianceSkill(
+    skillId: string
+  ): Promise<{ ok: boolean; alliance?: AllianceDTO; upgradedLevel?: number; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    try {
+      const resp = await postAllianceSkillUpgrade({ skillId }, token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance, upgradedLevel: resp.upgradedLevel };
+      }
+      return { ok: false, error: resp.error || 'Skill-Ausbau fehlgeschlagen.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
     }
   }
 

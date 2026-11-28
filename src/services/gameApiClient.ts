@@ -1,4 +1,8 @@
 import type {
+  AllianceChatMessageDTO,
+  AllianceDTO,
+  AllianceRank,
+  AllianceSummaryDTO,
   BuildValidationRequest,
   BuildValidationResponse,
   DinoHuntCombatRequest,
@@ -41,6 +45,41 @@ async function fetchJson<T>(url: string, init?: RequestInit, bearerToken?: strin
     const data = (await res.json()) as T;
     if (!res.ok && res.status !== 409) {
       throw new Error(`API ${url} fehlgeschlagen (${res.status})`);
+    }
+    return data;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function fetchStructuredJson<T extends { ok: boolean; error?: string }>(
+  url: string,
+  init?: RequestInit,
+  bearerToken?: string | null
+): Promise<T> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 8000);
+  try {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...((init?.headers as Record<string, string> | undefined) || {}),
+    };
+    if (bearerToken) {
+      headers.Authorization = `Bearer ${bearerToken}`;
+    }
+    const res = await fetch(url, {
+      ...init,
+      headers,
+      signal: controller.signal,
+    });
+    let data: T;
+    try {
+      data = (await res.json()) as T;
+    } catch {
+      return { ok: false, error: `Serverfehler (${res.status})` } as T;
+    }
+    if (!res.ok && !data.error) {
+      return { ...data, ok: false, error: `Anfrage fehlgeschlagen (${res.status})` };
     }
     return data;
   } finally {
@@ -289,6 +328,171 @@ export async function postVolcanoAttack(
   );
 }
 
+export async function fetchAlliances(params?: {
+  q?: string;
+  onlyOpen?: boolean;
+  sort?: 'power' | 'members' | 'newest';
+}): Promise<{ ok: boolean; alliances?: AllianceSummaryDTO[]; error?: string; serverTimeMs?: number }> {
+  const sp = new URLSearchParams();
+  if (params?.q && params.q.trim()) sp.set('q', params.q.trim());
+  if (params?.onlyOpen) sp.set('onlyOpen', '1');
+  if (params?.sort) sp.set('sort', params.sort);
+  const qs = sp.toString();
+  return fetchStructuredJson(`/api/v1/alliances${qs ? `?${qs}` : ''}`, { method: 'GET' });
+}
+
+export async function fetchMyAlliance(
+  bearerToken: string
+): Promise<{
+  ok: boolean;
+  alliance?: AllianceDTO | null;
+  chat?: AllianceChatMessageDTO[];
+  error?: string;
+  serverTimeMs?: number;
+}> {
+  return fetchStructuredJson('/api/v1/alliances/mine', { method: 'GET' }, bearerToken);
+}
+
+export async function postCreateAlliance(
+  payload: {
+    name: string;
+    tag: string;
+    description: string;
+    emblemColor: string;
+    openJoin: boolean;
+    tribeName: string;
+    bonfireLevel: number;
+    power: number;
+    tileX: number;
+    tileY: number;
+  },
+  bearerToken: string
+): Promise<{
+  ok: boolean;
+  alliance?: AllianceDTO;
+  chat?: AllianceChatMessageDTO[];
+  error?: string;
+  serverTimeMs?: number;
+}> {
+  return fetchStructuredJson(
+    '/api/v1/alliances/create',
+    { method: 'POST', body: JSON.stringify(payload) },
+    bearerToken
+  );
+}
+
+export async function postJoinAlliance(
+  payload: {
+    allianceId: string;
+    tribeName: string;
+    bonfireLevel: number;
+    power: number;
+  },
+  bearerToken: string
+): Promise<{
+  ok: boolean;
+  alliance?: AllianceDTO;
+  chat?: AllianceChatMessageDTO[];
+  error?: string;
+  serverTimeMs?: number;
+}> {
+  return fetchStructuredJson(
+    '/api/v1/alliances/join',
+    { method: 'POST', body: JSON.stringify(payload) },
+    bearerToken
+  );
+}
+
+export async function postLeaveAlliance(
+  bearerToken: string
+): Promise<{ ok: boolean; dissolved?: boolean; error?: string; serverTimeMs?: number }> {
+  return fetchStructuredJson('/api/v1/alliances/leave', { method: 'POST', body: '{}' }, bearerToken);
+}
+
+export async function postAllianceRank(
+  payload: { targetUid: string; nextRank: AllianceRank },
+  bearerToken: string
+): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string; serverTimeMs?: number }> {
+  return fetchStructuredJson(
+    '/api/v1/alliances/rank',
+    { method: 'POST', body: JSON.stringify(payload) },
+    bearerToken
+  );
+}
+
+export async function postAllianceKick(
+  payload: { targetUid: string },
+  bearerToken: string
+): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string; serverTimeMs?: number }> {
+  return fetchStructuredJson(
+    '/api/v1/alliances/kick',
+    { method: 'POST', body: JSON.stringify(payload) },
+    bearerToken
+  );
+}
+
+export async function postAllianceSettings(
+  payload: {
+    description?: string;
+    notice?: string;
+    openJoin?: boolean;
+    emblemColor?: string;
+    prioritySkillId?: string | null;
+  },
+  bearerToken: string
+): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string; serverTimeMs?: number }> {
+  return fetchStructuredJson(
+    '/api/v1/alliances/settings',
+    { method: 'POST', body: JSON.stringify(payload) },
+    bearerToken
+  );
+}
+
+export async function postAllianceChat(
+  payload: { text: string; messageId?: string },
+  bearerToken: string
+): Promise<{ ok: boolean; message?: AllianceChatMessageDTO; error?: string; serverTimeMs?: number }> {
+  return fetchStructuredJson(
+    '/api/v1/alliances/chat',
+    { method: 'POST', body: JSON.stringify(payload) },
+    bearerToken
+  );
+}
+
+export async function postAllianceSkillContribute(
+  payload: { skillId: string; resource: ResourceKey },
+  bearerToken: string
+): Promise<{
+  ok: boolean;
+  alliance?: AllianceDTO;
+  xpGained?: number;
+  error?: string;
+  serverTimeMs?: number;
+}> {
+  return fetchStructuredJson(
+    '/api/v1/alliances/skill/contribute',
+    { method: 'POST', body: JSON.stringify(payload) },
+    bearerToken
+  );
+}
+
+export async function postAllianceSkillUpgrade(
+  payload: { skillId: string },
+  bearerToken: string
+): Promise<{
+  ok: boolean;
+  alliance?: AllianceDTO;
+  upgradedLevel?: number;
+  error?: string;
+  serverTimeMs?: number;
+}> {
+  return fetchStructuredJson(
+    '/api/v1/alliances/skill/upgrade',
+    { method: 'POST', body: JSON.stringify(payload) },
+    bearerToken
+  );
+}
+
 export interface SocketDebugEvent {
   phase: 'connecting' | 'open' | 'close' | 'error';
   url: string;
@@ -302,6 +506,7 @@ export class GameRealtimeSocket {
   private reconnectTimer: number | null = null;
   private closedByClient = false;
   private attempt = 0;
+  private authToken: string | null = null;
   private onEvent: (ev: RealtimeEvent) => void;
   private onStatusChange: (connected: boolean) => void;
   private onDebug?: (info: SocketDebugEvent) => void;
@@ -314,6 +519,17 @@ export class GameRealtimeSocket {
     this.onEvent = onEvent;
     this.onStatusChange = onStatusChange;
     this.onDebug = onDebug;
+  }
+
+  setAuthToken(token: string | null): void {
+    this.authToken = token;
+    if (token && this.ws && this.ws.readyState === WebSocket.OPEN) {
+      try {
+        this.ws.send(JSON.stringify({ type: 'auth', token }));
+      } catch {
+        // ignore send errors
+      }
+    }
   }
 
   connect(): void {
@@ -345,6 +561,13 @@ export class GameRealtimeSocket {
       socket.onopen = () => {
         this.attempt = 0;
         this.onDebug?.({ phase: 'open', url: wsUrl, attempt: 0 });
+        if (this.authToken) {
+          try {
+            socket.send(JSON.stringify({ type: 'auth', token: this.authToken }));
+          } catch {
+            // ignore
+          }
+        }
         this.onStatusChange(true);
       };
 

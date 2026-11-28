@@ -5,6 +5,10 @@ import bridge, {
   type PlayerSession,
 } from '../multiplayerBridge';
 import type {
+  AllianceChatMessageDTO,
+  AllianceDTO,
+  AllianceRank,
+  AllianceSummaryDTO,
   ResourceKey,
   WorldChatMessageDTO,
   WorldMarchDTO,
@@ -20,6 +24,9 @@ export interface MultiplayerSnapshot {
   chat: WorldChatMessageDTO[];
   trades: WorldTradeDTO[];
   volcano: WorldVolcanoStateDTO | null;
+  alliances: AllianceSummaryDTO[];
+  myAlliance: AllianceDTO | null;
+  allianceChat: AllianceChatMessageDTO[];
   onlinePlayers: number;
   diagnostics: ConnectionDiagnostics;
   logs: DiagnosticLogEntry[];
@@ -35,6 +42,9 @@ function readSnapshot(): MultiplayerSnapshot {
     chat: world.chat,
     trades: world.trades,
     volcano: world.volcano,
+    alliances: world.alliances,
+    myAlliance: world.myAlliance,
+    allianceChat: world.allianceChat,
     onlinePlayers: world.onlinePlayers,
     diagnostics: bridge.getDiagnostics(),
     logs: bridge.getLogs(),
@@ -98,6 +108,71 @@ export function useMultiplayer() {
     return bridge.cancelTrade(tradeId);
   }, []);
 
+  const refreshMyAlliance = useCallback(async () => {
+    return bridge.refreshMyAlliance();
+  }, []);
+
+  const searchAlliances = useCallback(
+    async (params?: { q?: string; onlyOpen?: boolean; sort?: 'power' | 'members' | 'newest' }) => {
+      return bridge.searchAlliances(params);
+    },
+    []
+  );
+
+  const createAlliance = useCallback(
+    async (payload: {
+      name: string;
+      tag: string;
+      description: string;
+      emblemColor: string;
+      openJoin: boolean;
+      bonfireLevel?: number;
+      power?: number;
+      tileX?: number;
+      tileY?: number;
+    }) => bridge.createAlliance(payload),
+    []
+  );
+
+  const joinAlliance = useCallback(async (allianceId: string) => {
+    return bridge.joinAlliance(allianceId);
+  }, []);
+
+  const leaveAlliance = useCallback(async () => {
+    return bridge.leaveAlliance();
+  }, []);
+
+  const setAllianceMemberRank = useCallback(async (targetUid: string, nextRank: AllianceRank) => {
+    return bridge.setAllianceMemberRank(targetUid, nextRank);
+  }, []);
+
+  const kickAllianceMember = useCallback(async (targetUid: string) => {
+    return bridge.kickAllianceMember(targetUid);
+  }, []);
+
+  const updateAllianceSettings = useCallback(
+    async (payload: {
+      description?: string;
+      notice?: string;
+      openJoin?: boolean;
+      emblemColor?: string;
+      prioritySkillId?: string | null;
+    }) => bridge.updateAllianceSettings(payload),
+    []
+  );
+
+  const sendAllianceChat = useCallback(async (text: string) => {
+    return bridge.sendAllianceChat(text);
+  }, []);
+
+  const contributeAllianceSkill = useCallback(async (skillId: string, resource: ResourceKey) => {
+    return bridge.contributeAllianceSkill(skillId, resource);
+  }, []);
+
+  const upgradeAllianceSkill = useCallback(async (skillId: string) => {
+    return bridge.upgradeAllianceSkill(skillId);
+  }, []);
+
   return {
     ...snapshot,
     sendChat,
@@ -110,5 +185,16 @@ export function useMultiplayer() {
     proposeTrade,
     confirmTrade,
     cancelTrade,
+    refreshMyAlliance,
+    searchAlliances,
+    createAlliance,
+    joinAlliance,
+    leaveAlliance,
+    setAllianceMemberRank,
+    kickAllianceMember,
+    updateAllianceSettings,
+    sendAllianceChat,
+    contributeAllianceSkill,
+    upgradeAllianceSkill,
   };
 }
