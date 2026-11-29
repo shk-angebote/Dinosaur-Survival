@@ -260,7 +260,16 @@ export default function App() {
         onSupportBonfire={handleSupportBonfire}
         onForceSave={handleForceSave}
       />
-      <WorldChatDrawer bonfireLevel={bonfireLevel} visible={started} />
+      <WorldChatDrawer
+        bonfireLevel={bonfireLevel}
+        visible={
+          started &&
+          activeTab !== 'heroes' &&
+          activeTab !== 'inventory' &&
+          activeTab !== 'wilderness' &&
+          activeTab !== 'alliance'
+        }
+      />
     </>
   );
 }

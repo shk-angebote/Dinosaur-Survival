@@ -11,6 +11,7 @@ import {
 } from '../shared/volcanoBuffs';
 import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
 import { VolcanoStrengthChart } from './VolcanoStrengthChart';
+import { useTabSwipe } from '../hooks/useTabSwipe';
 
 interface VolcanoStatusWidgetProps {
   visible?: boolean;
@@ -437,6 +438,15 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
     ]
   );
 
+  const eventTabIds = useMemo(() => eventTabs.map((t) => t.id), [eventTabs]);
+
+  const eventSwipe = useTabSwipe({
+    tabs: eventTabIds,
+    activeId: activeEventTab,
+    onSelect: setActiveEventTab,
+    enabled: open,
+  });
+
   if (!visible || !portalHost) return null;
 
   const content = (
@@ -554,6 +564,15 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
               variant="events"
             />
 
+            <div
+              className={`events-swipe-pane${eventSwipe.isSwiping ? ' is-swiping' : ''}`}
+              {...eventSwipe.bind()}
+              style={
+                eventSwipe.dragOffsetX !== 0
+                  ? { transform: `translate3d(${eventSwipe.dragOffsetX}px, 0, 0)` }
+                  : undefined
+              }
+            >
             {activeEventTab === 'buffs' ? (
               <div className="volc-hud-body">
                 <section className={`volc-buff-hero-card${isBuffBeneficiary ? ' is-active' : ''}`}>
@@ -1412,6 +1431,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                 </div>
               </>
             )}
+            </div>
           </aside>
         </div>
       )}

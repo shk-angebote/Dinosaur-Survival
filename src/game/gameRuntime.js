@@ -4,6 +4,12 @@ import {
   getVolcanoHeroBuffProfile,
   previewVolcanoSquadBuffs,
 } from '../shared/volcanoBuffs';
+import heroRexarImg from '../assets/images/hero_rexar_portrait_1795947594048.jpg';
+import heroAureliaImg from '../assets/images/hero_aurelia_portrait_1795947593952.jpg';
+import heroTorvImg from '../assets/images/hero_torv_portrait_1795947595739.jpg';
+import heroSeraImg from '../assets/images/hero_sera_portrait_1795947596183.jpg';
+import heroMiraImg from '../assets/images/hero_mira_portrait_1795947597992.jpg';
+import heroValkorImg from '../assets/images/hero_valkor_portrait_1795947597791.jpg';
 
 // Extrahierte Spiel-Engine aus dem ursprünglichen Monolithen — sauber eingebunden in die React/TypeScript-Struktur.
 let runtimeInitialized = false;
@@ -972,6 +978,32 @@ export function initGameRuntime(hooks = {}) {
             accent: '#2dd4bf',
             desc: 'Aktives Ritual-Item: Direkt im Inventar oder am Friedhof einsetzbar, um gefallene Einheiten wiederzubeleben.',
             actionType: 'use_shaman_totem'
+          },
+          {
+            id: 'amethystSmall',
+            name: 'Splitter-Amethyst',
+            category: 'other',
+            accent: '#4ade80',
+            xpValue: 10,
+            desc: 'Gewährt +10 Ausrüstungs-XP beim Aufwerten der Ausrüstungs-Stufe (+XX). Fundort: Dinojagd & Wildnis.',
+            actionType: 'goto_gear_enhance'
+          },
+          {
+            id: 'amethystLarge',
+            name: 'Urzeit-Amethyst',
+            category: 'other',
+            accent: '#c084fc',
+            xpValue: 100,
+            desc: 'Gewährt +100 Ausrüstungs-XP beim Aufwerten der Ausrüstungs-Stufe (+XX). Fundort: Dinojagd-Bosse & Event-Belohnungen.',
+            actionType: 'goto_gear_enhance'
+          },
+          {
+            id: 'dodoEssence',
+            name: 'Riesen-Dodo-Runenstein',
+            category: 'other',
+            accent: '#a855f7',
+            desc: 'Seltener Runenkristall für das Meister-Schmieden (Erhöht das Meisterschafts-Level Lv. deiner Ausrüstung). Quelle: Event „Riesen-Dodo-Jagd“.',
+            actionType: 'goto_gear_mastery'
           }
         ];
 
@@ -1659,6 +1691,7 @@ export function initGameRuntime(hooks = {}) {
               unlocked: false,
               level: 1,
               stars: 1,
+              starTier: 0,
               shards: 0,
               equipped: createEmptyEquipped(),
               skills: createInitialHeroSkills()
@@ -1679,8 +1712,11 @@ export function initGameRuntime(hooks = {}) {
               role: 'melee',
               name: 'Obsidian-Keule (Ungewöhnlich)',
               rarity: 'green',
-              bonus: 240,
-              stat: '+240 ATK'
+              enhanceLevel: 0,
+              enhanceXp: 0,
+              masteryLevel: 0,
+              bonus: 220,
+              stat: '+220 ATK'
             },
             {
               id: 'gear_init_2',
@@ -1688,8 +1724,11 @@ export function initGameRuntime(hooks = {}) {
               role: 'melee',
               name: 'Knochenwams (Selten)',
               rarity: 'blue',
-              bonus: 380,
-              stat: '+380 DEF/LP'
+              enhanceLevel: 0,
+              enhanceXp: 0,
+              masteryLevel: 0,
+              bonus: 420,
+              stat: '+420 DEF/LP'
             },
             {
               id: 'gear_init_3',
@@ -1697,8 +1736,11 @@ export function initGameRuntime(hooks = {}) {
               role: 'tank',
               name: 'Hornstoß-Lanze (Episch)',
               rarity: 'purple',
+              enhanceLevel: 0,
+              enhanceXp: 0,
+              masteryLevel: 0,
               bonus: 750,
-              stat: '+450 DEF / +1200 LP'
+              stat: '+750 DEF/LP'
             },
             {
               id: 'gear_init_4',
@@ -1706,8 +1748,35 @@ export function initGameRuntime(hooks = {}) {
               role: 'ranged',
               name: 'Flugsehnen-Schleuder (Mythisch)',
               rarity: 'gold',
+              enhanceLevel: 0,
+              enhanceXp: 0,
+              masteryLevel: 0,
               bonus: 1300,
-              stat: '+890 ATK / +12% Krit'
+              stat: '+1300 ATK'
+            },
+            {
+              id: 'gear_init_5',
+              slot: 'amulett',
+              role: 'ranged',
+              name: 'Späher-Jagdstiefel (Mythisch)',
+              rarity: 'gold',
+              enhanceLevel: 0,
+              enhanceXp: 0,
+              masteryLevel: 0,
+              bonus: 1300,
+              stat: '+1300 ATK'
+            },
+            {
+              id: 'gear_init_6',
+              slot: 'helm',
+              role: 'tank',
+              name: 'Bollwerk-Visierbrille (Mythisch)',
+              rarity: 'gold',
+              enhanceLevel: 0,
+              enhanceXp: 0,
+              masteryLevel: 0,
+              bonus: 1300,
+              stat: '+1300 DEF/LP'
             }
           ];
         }
@@ -1727,7 +1796,10 @@ export function initGameRuntime(hooks = {}) {
             speedup5m: 2,
             speedup15m: 0,
             teleportItem: 3,
-            shamanTotem: 2
+            shamanTotem: 2,
+            amethystSmall: 35,
+            amethystLarge: 12,
+            dodoEssence: 40
           };
         }
 
@@ -2188,12 +2260,28 @@ export function initGameRuntime(hooks = {}) {
         let openSheet = null; // { type: 'building' | 'research' | 'worldNode' | 'ownSettlement', id: string, subTab?: string }
         let lastWoodEmptyWarned = false;
         let heroFilter = 'all';
-        let heroSubTab = 'heroes'; // 'heroes' | 'skills' | 'gear' | 'battles'
+        let heroSubTab = 'heroes'; // 'heroes' | 'stats' | 'skills' | 'gear' | 'battles'
         let battleLogFilter = 'all'; // 'all' | 'victory' | 'defeat'
         let selectedGearHeroId = 'torv';
+        let heroDetailLoreOpen = false;
+        let selectedGearSlotFilter = null; // null | 'helm' | 'ruestung' | 'waffe' | 'amulett'
         let gearBagShowAll = false;
         let lastGearDrops = [];
-        let invFilter = 'all';
+        let invFilter = 'gear'; // 'resources' | 'boosts' | 'bonus' | 'gear' | 'other'
+        let selectedRucksackKey = null;
+        let rucksackSummaryOpen = false;
+        // Modal-Status für das 3-teilige Ausrüstungs-System (Bild 1: Details, Bild 2: Meister-Schmieden/Level, Bild 3: Aufwertungs-Stufe mit Amethysten)
+        let gearModalState = {
+          open: false,
+          mode: 'details', // 'details' | 'mastery' | 'enhance'
+          entryKey: null,  // 'eq:heroId:slotKey' | 'bag:itemId'
+          swapDrawerOpen: false,
+          goldPickerOpen: false,
+          selectedGoldIds: [],
+          queuedSmallAmethyst: 0,
+          queuedLargeAmethyst: 0,
+          queuedFodderIds: []
+        };
         let lastSummonResults = [];
         let wildernessSubTab = 'expeditions'; // 'expeditions' | 'bestiary'
         let bestiaryFilter = 'all'; // 'all' | 'discovered' | 'hunted'
@@ -2858,13 +2946,151 @@ export function initGameRuntime(hooks = {}) {
         /* =====================================================================
            4B. HELDEN-BONI, KAMPFKRAFT, HELDENHÖHLE & INVENTAR-LOGIK
            ===================================================================== */
+        const HERO_STAR_PARTS = 5;
+        // 5 Teile pro Stern: Teile 1–4 kosten gleich viele Splitter, Teil 5 (Stern-Abschluss) kostet immer deutlich mehr.
+        // Beim letzten Stern (4★ → 5★) kosten die ersten 4 Teile bereits je 100 Splitter, der Abschluss-Teil 200 Splitter.
+        const HERO_STAR_PART_COSTS = {
+          0: [5, 5, 5, 5, 10],
+          1: [10, 10, 10, 10, 20],
+          2: [25, 25, 25, 25, 50],
+          3: [50, 50, 50, 50, 100],
+          4: [100, 100, 100, 100, 200]
+        };
+
+        function getHeroStarTier(hState) {
+          if (!hState || (hState.stars || 1) >= 5) return 0;
+          return Math.max(0, Math.min(HERO_STAR_PARTS - 1, Math.floor(Number(hState.starTier || 0))));
+        }
+
+        function getHeroEffectiveStars(hState) {
+          if (!hState || !hState.unlocked) return 0;
+          const full = Math.max(1, Math.min(5, Math.floor(Number(hState.stars || 1))));
+          if (full >= 5) return 5;
+          return full + getHeroStarTier(hState) / HERO_STAR_PARTS;
+        }
+
+        function getHeroStarPartCost(stars, starTier = 0) {
+          const table = HERO_STAR_PART_COSTS[stars];
+          if (!table) return 999;
+          const idx = Math.max(0, Math.min(HERO_STAR_PARTS - 1, Math.floor(Number(starTier || 0))));
+          return table[idx] || 999;
+        }
+
+        function getHeroStarPartsForIndex(hState, starIdx) {
+          if (!hState || !hState.unlocked) return 0;
+          const full = Math.max(1, Math.min(5, Math.floor(Number(hState.stars || 1))));
+          if (starIdx < full) return HERO_STAR_PARTS;
+          if (starIdx === full && full < 5) return getHeroStarTier(hState);
+          return 0;
+        }
+
         function getHeroEffectiveBonusPct(heroDef, hState) {
           if (!hState || !hState.unlocked) return heroDef.baseBonusPct;
-          return Math.round(heroDef.baseBonusPct * (1 + (hState.stars - 1) * 0.25 + (hState.level - 1) * 0.03));
+          const effStars = Math.max(1, getHeroEffectiveStars(hState));
+          return Math.round(heroDef.baseBonusPct * (1 + (effStars - 1) * 0.25 + (hState.level - 1) * 0.03));
         }
 
         function getHeroRoleKey(roleLabel) {
           return GEAR_ROLE_FROM_LABEL[roleLabel] || 'melee';
+        }
+
+        // ==================== AUSRÜSTUNGS-BERECHNUNG (STUFEN +XX & MEISTERSCHAFTS-LEVEL Lv.X) ====================
+        function getGearEnhanceXpRequired(enhanceLevel = 0) {
+          const st = Math.max(0, Math.floor(Number(enhanceLevel) || 0));
+          return 10 + st * 15;
+        }
+
+        function getRequiredGoldenGearForMastery(masteryLevel = 0) {
+          const lv = Math.max(0, Math.floor(Number(masteryLevel) || 0));
+          if (lv < 2) return 1;
+          if (lv < 5) return 2;
+          if (lv < 9) return 3;
+          if (lv < 14) return 4;
+          return 5;
+        }
+
+        function getRequiredDodoEssenceForMastery(masteryLevel = 0) {
+          const lv = Math.max(0, Math.floor(Number(masteryLevel) || 0));
+          return (lv + 1) * 10;
+        }
+
+        function computeGearDetailedStats(item, overrideMasteryLv = null, overrideEnhanceLv = null) {
+          if (!item) {
+            return {
+              enhanceLevel: 0,
+              masteryLevel: 0,
+              masteryPct: 0,
+              totalBonus: 0,
+              heroAtk: 0,
+              heroHp: 0,
+              escortAtk: 0,
+              escortHp: 0,
+              lethalityPct: '0.00',
+              lethalityLabel: 'Nahkampf-Durchschlag'
+            };
+          }
+          const rDef = GEAR_RARITY_MAP[item.rarity] || GEAR_RARITIES[0];
+          const baseBonus = Number(rDef.bonus || 100);
+          const enhanceLevel =
+            overrideEnhanceLv !== null
+              ? Math.max(0, Math.min(100, Math.floor(Number(overrideEnhanceLv) || 0)))
+              : Math.max(0, Math.min(100, Math.floor(Number(item.enhanceLevel ?? 0))));
+          const masteryLevel =
+            overrideMasteryLv !== null
+              ? Math.max(0, Math.min(20, Math.floor(Number(overrideMasteryLv) || 0)))
+              : Math.max(0, Math.min(20, Math.floor(Number(item.masteryLevel ?? 0))));
+
+          // Jede +1 Aufwertungsstufe erhöht die Basiswerte, jedes Meisterschafts-Level (Lv. X) gewährt +10% auf alle Ausrüstungs-Werte
+          const stageGain = enhanceLevel * Math.max(12, Math.round(baseBonus * 0.085));
+          const masteryMultiplier = 1 + masteryLevel * 0.1;
+          const totalBonus = Math.round((baseBonus + stageGain) * masteryMultiplier);
+
+          const slotWeights =
+            item.slot === 'waffe'
+              ? { atk: 0.92, hp: 1.85, escAtk: 0.32, escHp: 0.72, leth: 1.22 }
+              : item.slot === 'helm'
+                ? { atk: 0.68, hp: 2.35, escAtk: 0.24, escHp: 0.88, leth: 1.05 }
+                : item.slot === 'ruestung'
+                  ? { atk: 0.56, hp: 2.85, escAtk: 0.21, escHp: 1.04, leth: 0.96 }
+                  : { atk: 0.82, hp: 2.15, escAtk: 0.28, escHp: 0.82, leth: 1.15 };
+
+          const heroAtk = Math.max(8, Math.round(totalBonus * slotWeights.atk));
+          const heroHp = Math.max(24, Math.round(totalBonus * slotWeights.hp));
+          const escortAtk = Math.max(4, Math.round(totalBonus * slotWeights.escAtk));
+          const escortHp = Math.max(12, Math.round(totalBonus * slotWeights.escHp));
+          const lethalityNum = Math.max(1.2, (totalBonus / 24) * slotWeights.leth);
+
+          const lethalityLabel =
+            item.role === 'ranged'
+              ? 'Fernkampf-Tödlichkeit'
+              : item.role === 'tank'
+                ? 'Tank-Widerstand'
+                : 'Nahkampf-Durchschlag';
+
+          return {
+            enhanceLevel,
+            masteryLevel,
+            masteryPct: masteryLevel * 10,
+            totalBonus,
+            heroAtk,
+            heroHp,
+            escortAtk,
+            escortHp,
+            lethalityPct: lethalityNum.toFixed(2),
+            lethalityLabel
+          };
+        }
+
+        function syncGearItemComputedStats(item) {
+          if (!item) return item;
+          if (typeof item.enhanceLevel !== 'number') item.enhanceLevel = 0;
+          if (typeof item.enhanceXp !== 'number') item.enhanceXp = 0;
+          if (typeof item.masteryLevel !== 'number') item.masteryLevel = 0;
+          const st = computeGearDetailedStats(item);
+          item.bonus = st.totalBonus;
+          const statKind = item.slot === 'ruestung' || item.slot === 'helm' ? 'DEF/LP' : 'ATK';
+          item.stat = `+${st.totalBonus} ${statKind}`;
+          return item;
         }
 
         function getHeroGearPower(hState) {
@@ -2873,8 +3099,8 @@ export function initGameRuntime(hooks = {}) {
           for (const slot of GEAR_SLOTS) {
             const item = hState.equipped[slot.key];
             if (item) {
-              const rDef = GEAR_RARITY_MAP[item.rarity];
-              bonus += Number(item.bonus || (rDef ? rDef.bonus : 100));
+              syncGearItemComputedStats(item);
+              bonus += Number(item.bonus || 100);
             }
           }
           return bonus;
@@ -2900,6 +3126,14 @@ export function initGameRuntime(hooks = {}) {
           return currentLevel * 2;
         }
 
+        // Fähigkeits-Limit nach vollständigen Sternen:
+        // Kein Stern (0★) -> max. Lv. 1 | 1★ -> max. Lv. 2 | 2★ -> max. Lv. 3 | 3★ -> max. Lv. 4 | 4★ -> max. Lv. 5 | 5★ -> max. Lv. 6
+        function getHeroMaxSkillLevel(hState) {
+          if (!hState || !hState.unlocked) return 1;
+          const fullStars = Math.max(0, Math.min(5, Math.floor(Number(hState.stars ?? 0))));
+          return Math.min(MAX_SKILL_LEVEL, fullStars + 1);
+        }
+
         function getHeroSkillTotalLevels(hState) {
           if (!hState || !hState.skills) return 6;
           const pvp = Array.isArray(hState.skills.pvp) ? hState.skills.pvp : [1, 1, 1];
@@ -2916,7 +3150,8 @@ export function initGameRuntime(hooks = {}) {
         function getHeroPower(heroDef, hState) {
           if (!hState || !hState.unlocked) return 0;
           const base = RARITY_META[heroDef.rarity].basePower;
-          const baseHeroPower = Math.round(base * (1 + (hState.level - 1) * 0.14) * (1 + (hState.stars - 1) * 0.35));
+          const effStars = Math.max(1, getHeroEffectiveStars(hState));
+          const baseHeroPower = Math.round(base * (1 + (hState.level - 1) * 0.14) * (1 + (effStars - 1) * 0.35));
           return baseHeroPower + getHeroGearPower(hState) + getHeroSkillPower(hState);
         }
 
@@ -2924,8 +3159,8 @@ export function initGameRuntime(hooks = {}) {
           return Math.round(60 * Math.pow(1.22, level - 1));
         }
 
-        function getHeroStarShardCost(stars) {
-          return [0, 10, 20, 35, 50][stars] || 999;
+        function getHeroStarShardCost(stars, starTier = 0) {
+          return getHeroStarPartCost(stars, starTier);
         }
 
         function getHeroBonuses() {
@@ -3058,24 +3293,46 @@ export function initGameRuntime(hooks = {}) {
             if (hState.shards >= 10) {
               hState.shards -= 10;
               hState.unlocked = true;
+              hState.stars = 1;
+              hState.starTier = 0;
               SoundFX.play('horn');
               showToast(`${def.name} wurde über Splitter freigeschaltet!`, 'ok');
               saveState();
               renderAll();
+            } else {
+              SoundFX.play('error');
+              showToast(`Benötigt 10 Splitter zum Freischalten (${hState.shards || 0}/10).`, 'err');
             }
             return;
           }
-          if (hState.stars >= 5) return;
-          const req = getHeroStarShardCost(hState.stars);
-          if (hState.shards < req) {
+          if ((hState.stars || 1) >= 5) return;
+          const curTier = getHeroStarTier(hState);
+          const req = getHeroStarPartCost(hState.stars, curTier);
+          if ((hState.shards || 0) < req) {
             SoundFX.play('error');
-            showToast(`Benötigt ${req} Splitter für Stern ${hState.stars + 1}.`, 'err');
+            const stepLabel = curTier === HERO_STAR_PARTS - 1
+              ? `Abschluss-Teil 5/5 von Stern ${hState.stars + 1}`
+              : `Stern-Teil ${curTier + 1}/5 (Stern ${hState.stars + 1})`;
+            showToast(`Benötigt ${req} Splitter für ${stepLabel}.`, 'err');
             return;
           }
           hState.shards -= req;
-          hState.stars += 1;
-          SoundFX.play('horn');
-          showToast(`${def.name} steigt auf ${hState.stars}★ auf!`, 'ok');
+          if (curTier < HERO_STAR_PARTS - 1) {
+            hState.starTier = curTier + 1;
+            SoundFX.play('complete');
+            showToast(
+              `${def.name}: Stern-Teil ${hState.starTier}/5 aufgewertet (★${getHeroEffectiveStars(hState).toFixed(1)})!`,
+              'ok'
+            );
+          } else {
+            hState.starTier = 0;
+            hState.stars += 1;
+            SoundFX.play('horn');
+            showToast(
+              `${def.name} vollendet Stern ${hState.stars}★! Fähigkeiten jetzt bis Lv. ${getHeroMaxSkillLevel(hState)}/${MAX_SKILL_LEVEL} freigeschaltet.`,
+              'ok'
+            );
+          }
           saveState();
           renderAll();
         }
@@ -3262,15 +3519,18 @@ export function initGameRuntime(hooks = {}) {
           }
 
           const statType = pickedSlot === 'ruestung' || pickedSlot === 'helm' ? 'DEF/LP' : 'ATK';
-          return {
+          return syncGearItemComputedStats({
             id: `gear_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
             slot: pickedSlot,
             role: pickedRole,
             name: `${GEAR_NAMES[pickedRole][pickedSlot]} (${pickedRarity.label})`,
             rarity: pickedRarity.key,
+            enhanceLevel: 0,
+            enhanceXp: 0,
+            masteryLevel: 0,
             bonus: pickedRarity.bonus,
             stat: `+${pickedRarity.bonus} ${statType}`
-          };
+          });
         }
 
         function openGearChest(openAll = false) {
@@ -3357,6 +3617,84 @@ export function initGameRuntime(hooks = {}) {
           renderAll();
         }
 
+        function unequipAllHeroGear(heroId) {
+          const heroDef = HEROES_LIST.find((h) => h.id === heroId);
+          const hState = state.heroes && state.heroes[heroId];
+          if (!heroDef || !hState || !hState.equipped) return;
+          if (!Array.isArray(state.equipmentBag)) state.equipmentBag = [];
+
+          let removedCount = 0;
+          for (const slot of GEAR_SLOTS) {
+            if (hState.equipped[slot.key]) {
+              state.equipmentBag.unshift(hState.equipped[slot.key]);
+              hState.equipped[slot.key] = null;
+              removedCount++;
+            }
+          }
+          if (removedCount === 0) {
+            SoundFX.play('tap');
+            showToast(`${heroDef.name.split(' ')[0]} trägt keine Ausrüstung.`, 'info');
+            return;
+          }
+          SoundFX.play('tap');
+          showToast(`${removedCount} Ausrüstungsteile von ${heroDef.name.split(' ')[0]} abgelegt.`, 'info');
+          saveState();
+          renderAll();
+        }
+
+        function quickEquipHeroGear(heroId) {
+          const heroDef = HEROES_LIST.find((h) => h.id === heroId);
+          const hState = state.heroes && state.heroes[heroId];
+          if (!heroDef || !hState) return;
+          if (!hState.unlocked) {
+            SoundFX.play('error');
+            showToast(`Schalte ${heroDef.name} zuerst frei.`, 'warn');
+            return;
+          }
+          if (!Array.isArray(state.equipmentBag)) state.equipmentBag = [];
+          if (!hState.equipped) hState.equipped = createEmptyEquipped();
+
+          const roleKey = getHeroRoleKey(heroDef.role);
+          let changedCount = 0;
+
+          for (const slot of GEAR_SLOTS) {
+            const currentEq = hState.equipped[slot.key];
+            const currentBonus = currentEq ? Number(currentEq.bonus || (GEAR_RARITY_MAP[currentEq.rarity]?.bonus || 0)) : -1;
+            let bestIdx = -1;
+            let bestBonus = currentBonus;
+
+            for (let i = 0; i < state.equipmentBag.length; i++) {
+              const cand = state.equipmentBag[i];
+              if (!cand || cand.role !== roleKey || cand.slot !== slot.key) continue;
+              const candBonus = Number(cand.bonus || (GEAR_RARITY_MAP[cand.rarity]?.bonus || 0));
+              if (candBonus > bestBonus) {
+                bestBonus = candBonus;
+                bestIdx = i;
+              }
+            }
+
+            if (bestIdx !== -1) {
+              const chosen = state.equipmentBag.splice(bestIdx, 1)[0];
+              if (currentEq) {
+                state.equipmentBag.push(currentEq);
+              }
+              hState.equipped[slot.key] = chosen;
+              changedCount++;
+            }
+          }
+
+          if (changedCount === 0) {
+            SoundFX.play('tap');
+            showToast(`Bereits optimal ausgerüstet für ${GEAR_ROLE_INFO[roleKey].label}.`, 'info');
+            return;
+          }
+
+          SoundFX.play('complete');
+          showToast(`${changedCount}× stärkere Ausrüstung an ${heroDef.name.split(' ')[0]} angelegt!`, 'ok');
+          saveState();
+          renderAll();
+        }
+
         function dismantleGearItem(itemId) {
           if (!Array.isArray(state.equipmentBag)) return;
           const idx = state.equipmentBag.findIndex((it) => String(it.id) === String(itemId));
@@ -3394,6 +3732,17 @@ export function initGameRuntime(hooks = {}) {
             return;
           }
 
+          const maxAllowedLv = getHeroMaxSkillLevel(hState);
+          if (curLv >= maxAllowedLv) {
+            SoundFX.play('error');
+            const reqStars = curLv;
+            showToast(
+              `Stern-Limit erreicht! Benötigt ${reqStars}★ (vollständige Sterne) für Fähigkeits-Stufe ${curLv + 1}.`,
+              'warn'
+            );
+            return;
+          }
+
           const cost = getSkillUpgradeCost(curLv);
           const paintKey = branch === 'pvp' ? 'pvpPaint' : 'pvePaint';
           const paintLabel = branch === 'pvp' ? 'PvP-Malerei' : 'PvE-Malerei';
@@ -3427,6 +3776,17 @@ export function initGameRuntime(hooks = {}) {
           if (itemDef.actionType === 'goto_skills') {
             heroSubTab = 'skills';
             switchTab('heroes');
+            return;
+          }
+          if (itemDef.actionType === 'goto_gear_enhance' || itemDef.actionType === 'goto_gear_mastery') {
+            invFilter = 'gear';
+            const entries = getRucksackGearEntries();
+            if (entries.length > 0) {
+              openGearSystemModal(entries[0].key, itemDef.actionType === 'goto_gear_mastery' ? 'mastery' : 'enhance');
+            } else {
+              renderInventoryTab();
+              showToast('Öffne zuerst eine Ausrüstungskiste, um Ausrüstung aufzuwerten.', 'info');
+            }
             return;
           }
           if (itemDef.actionType === 'goto_cave') {
@@ -5839,6 +6199,12 @@ export function initGameRuntime(hooks = {}) {
               }
               xp = march.dinoLevel * 35;
             }
+            // Dinojagd-Belohnung: Amethysten für das Ausrüstungs-Stufensystem
+            const smallAmethystDrop = Math.max(1, Math.min(6, Math.round(march.dinoLevel / 3) + 1));
+            items.amethystSmall = (items.amethystSmall || 0) + smallAmethystDrop;
+            if (march.dinoLevel >= 6 || Math.random() < 0.45) {
+              items.amethystLarge = (items.amethystLarge || 0) + 1;
+            }
             // Erlegter Dino verschwindet sofort und spawnt an einer neuen freien Position auf der 1200×1200-Karte
             relocateWorldDino(march.dinoId, true);
           }
@@ -8042,6 +8408,41 @@ export function initGameRuntime(hooks = {}) {
           if (itemId.startsWith('speedup')) {
             return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
           }
+          if (itemId === 'amethystSmall') {
+            return `<svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <polygon points="16,3 26,10 23,26 9,26 6,10" fill="#a855f7" stroke="#f3e8ff" stroke-width="1.8" stroke-linejoin="round"/>
+              <polygon points="16,3 26,10 16,15 6,10" fill="#d8b4fe" fill-opacity="0.75"/>
+              <polygon points="16,15 26,10 23,26 16,28" fill="#7e22ce" fill-opacity="0.75"/>
+              <circle cx="13" cy="10" r="1.6" fill="#ffffff"/>
+            </svg>`;
+          }
+          if (itemId === 'amethystLarge') {
+            return `<svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <polygon points="7,12 12,6 16,13 13,26 5,23" fill="#9333ea" stroke="#f3e8ff" stroke-width="1.4" stroke-linejoin="round"/>
+              <polygon points="25,11 20,6 16,14 19,26 27,23" fill="#7e22ce" stroke="#f3e8ff" stroke-width="1.4" stroke-linejoin="round"/>
+              <polygon points="16,2 23,9 20,28 12,28 9,9" fill="#c084fc" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+              <polygon points="16,2 23,9 16,15 9,9" fill="#f3e8ff" fill-opacity="0.8"/>
+              <path d="M16 15v13" stroke="#f3e8ff" stroke-width="1.4"/>
+            </svg>`;
+          }
+          if (itemId === 'dodoEssence') {
+            return `<svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <ellipse cx="16" cy="25.5" rx="12" ry="4" fill="#78350f" stroke="#fbbf24" stroke-width="1.3"/>
+              <path d="M5 24.5 C9 27.5 23 27.5 27 24.5" stroke="#d97706" stroke-width="1.8" stroke-linecap="round"/>
+              <!-- Linkes Dodo-Ei -->
+              <path d="M11.5 8 C7.8 8 5.8 13.5 6.2 18.5 C6.5 22.2 8.8 24.5 12 24.5 C15.2 24.5 17 22 17 18.2 C17 13.2 15.2 8 11.5 8 Z" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+              <circle cx="10" cy="14" r="1.5" fill="#d97706"/>
+              <circle cx="13.5" cy="18" r="1.8" fill="#c084fc"/>
+              <circle cx="9.5" cy="20" r="1.1" fill="#d97706"/>
+              <!-- Rechtes größeres Riesen-Dodo-Ei im Vordergrund -->
+              <path d="M19.5 5.5 C15.2 5.5 13 12 13.4 17.8 C13.8 22.4 16.4 25 20 25 C23.6 25 26 22.2 26 17.6 C26 11.8 23.8 5.5 19.5 5.5 Z" fill="#fffbeb" stroke="#d97706" stroke-width="1.7"/>
+              <circle cx="18" cy="11.5" r="1.7" fill="#f59e0b"/>
+              <circle cx="22" cy="15.5" r="2.1" fill="#a855f7"/>
+              <circle cx="17.5" cy="19" r="1.6" fill="#d97706"/>
+              <circle cx="21.8" cy="21" r="1.2" fill="#f59e0b"/>
+              <path d="M17.5 8.2 C18.5 7.4 20 7.4 21 8.2" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>`;
+          }
           return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>`;
         }
 
@@ -8101,7 +8502,7 @@ export function initGameRuntime(hooks = {}) {
             const hs = state.heroes && state.heroes[h.id];
             if (!hs) continue;
             if (!hs.unlocked && hs.shards >= 10) heroActionCount++;
-            else if (hs.unlocked && hs.stars < 5 && hs.shards >= getHeroStarShardCost(hs.stars)) heroActionCount++;
+            else if (hs.unlocked && hs.stars < 5 && hs.shards >= getHeroStarPartCost(hs.stars, getHeroStarTier(hs))) heroActionCount++;
           }
           setTabDot('navHeroesHint', heroActionCount);
 
@@ -8351,64 +8752,1178 @@ export function initGameRuntime(hooks = {}) {
           }
         }
 
+        const HERO_PORTRAIT_IMAGES = {
+          rexar: heroRexarImg,
+          aurelia: heroAureliaImg,
+          torv: heroTorvImg,
+          sera: heroSeraImg,
+          mira: heroMiraImg,
+          valkor: heroValkorImg
+        };
+
+        const HERO_RELIC_META = {
+          rexar: { name: 'Caldera-Siegel', short: 'Holz & Stein' },
+          aurelia: { name: 'Obsidian-Kodex', short: 'Feuer & Wissen' },
+          valkor: { name: 'Mammut-Banner', short: 'Steinbruch' },
+          zara: { name: 'Raptor-Talisman', short: 'Jagd & Fell' },
+          brak: { name: 'Ascheaxt-Totem', short: 'Holzfäller' },
+          krag: { name: 'Basalt-Siegel', short: 'Steinbruch' },
+          mira: { name: 'Späher-Kompass', short: 'Marschtempo' },
+          torv: { name: 'Stammes-Fackel', short: 'Holzvorrat' },
+          sera: { name: 'Winterfell-Fibel', short: 'Fell-Ertrag' }
+        };
+
+        function getHeroShortName(heroDef) {
+          return heroDef && heroDef.name ? heroDef.name.split(' ')[0] : 'Held';
+        }
+
+        function getHeroRarityBadgeCode(rarity) {
+          if (rarity === 'legendary') return 'SSR';
+          if (rarity === 'epic') return 'SR';
+          return 'R';
+        }
+
+        function computeHeroTroopCap(heroDef, hState) {
+          const baseByRarity = heroDef.rarity === 'legendary' ? 1600 : heroDef.rarity === 'epic' ? 1150 : 800;
+          const lvl = hState && hState.unlocked ? Math.max(1, hState.level || 1) : 1;
+          const effStars = hState && hState.unlocked ? Math.max(1, getHeroEffectiveStars(hState)) : 1;
+          const gearBonus = hState && hState.unlocked ? Math.round(getHeroGearPower(hState) * 0.45) : 0;
+          return Math.round(baseByRarity + (lvl - 1) * 145 + (effStars - 1) * 620 + gearBonus);
+        }
+
+        function getHeroCombatStats(heroDef, hState) {
+          const power = Math.max(RARITY_META[heroDef.rarity].basePower, getHeroPower(heroDef, hState));
+          const roleWeights =
+            heroDef.role === 'Tank'
+              ? { atk: 0.72, def: 1.32, hp: 1.45 }
+              : heroDef.role === 'Fernkampf'
+                ? { atk: 1.38, def: 0.76, hp: 0.92 }
+                : { atk: 1.15, def: 1.05, hp: 1.12 };
+          return {
+            atk: Math.round(power * 0.34 * roleWeights.atk),
+            def: Math.round(power * 0.28 * roleWeights.def),
+            hp: Math.round(power * 2.15 * roleWeights.hp)
+          };
+        }
+
+        function getSortedHeroesList() {
+          const rarityOrder = { legendary: 0, epic: 1, rare: 2 };
+          return [...HEROES_LIST].sort((a, b) => {
+            const ha = (state.heroes && state.heroes[a.id]) || { unlocked: false, level: 1, stars: 1, shards: 0 };
+            const hb = (state.heroes && state.heroes[b.id]) || { unlocked: false, level: 1, stars: 1, shards: 0 };
+            if (ha.unlocked !== hb.unlocked) return ha.unlocked ? -1 : 1;
+            const rDiff = (rarityOrder[a.rarity] ?? 3) - (rarityOrder[b.rarity] ?? 3);
+            if (rDiff !== 0) return rDiff;
+            if (ha.unlocked) return (hb.level || 1) - (ha.level || 1);
+            return (hb.shards || 0) - (ha.shards || 0);
+          });
+        }
+
+        function getBestBagItemForSlot(roleKey, slotKey) {
+          const bag = Array.isArray(state.equipmentBag) ? state.equipmentBag : [];
+          let best = null;
+          let bestBonus = -1;
+          for (const it of bag) {
+            if (!it || it.role !== roleKey || it.slot !== slotKey) continue;
+            const b = Number(it.bonus || (GEAR_RARITY_MAP[it.rarity]?.bonus || 0));
+            if (b > bestBonus) {
+              bestBonus = b;
+              best = it;
+            }
+          }
+          return best;
+        }
+
+        function heroSlotHasBetterGear(heroDef, hState, slotKey) {
+          if (!hState || !hState.unlocked) return false;
+          const roleKey = getHeroRoleKey(heroDef.role);
+          const best = getBestBagItemForSlot(roleKey, slotKey);
+          if (!best) return false;
+          const eq = hState.equipped && hState.equipped[slotKey];
+          const eqBonus = eq ? Number(eq.bonus || (GEAR_RARITY_MAP[eq.rarity]?.bonus || 0)) : -1;
+          const bestBonus = Number(best.bonus || (GEAR_RARITY_MAP[best.rarity]?.bonus || 0));
+          return bestBonus > eqBonus;
+        }
+
+        function heroHasBetterGearAvailable(heroDef, hState) {
+          if (!hState || !hState.unlocked) return false;
+          return GEAR_SLOTS.some((s) => heroSlotHasBetterGear(heroDef, hState, s.key));
+        }
+
+        function heroHasUpgradeableSkill(heroDef, hState) {
+          if (!hState || !hState.unlocked) return false;
+          const skillsState = ensureHeroSkills(hState);
+          const maxAllowedLv = getHeroMaxSkillLevel(hState);
+          const pvpPaint = (state.inventory && state.inventory.pvpPaint) || 0;
+          const pvePaint = (state.inventory && state.inventory.pvePaint) || 0;
+          const defs = HERO_SKILLS_MAP[heroDef.id] || { pvp: [], pve: [] };
+          for (let i = 0; i < (defs.pvp || []).length; i++) {
+            const lv = (skillsState.pvp && skillsState.pvp[i]) || 1;
+            if (lv < maxAllowedLv && pvpPaint >= getSkillUpgradeCost(lv)) return true;
+          }
+          for (let i = 0; i < (defs.pve || []).length; i++) {
+            const lv = (skillsState.pve && skillsState.pve[i]) || 1;
+            if (lv < maxAllowedLv && pvePaint >= getSkillUpgradeCost(lv)) return true;
+          }
+          return false;
+        }
+
+        function heroHasAnyNotification(heroDef, hState) {
+          if (!hState) return false;
+          if (!hState.unlocked) return (hState.shards || 0) >= 10;
+          const heroXp = (state.inventory && state.inventory.heroXp) || 0;
+          const canLvl = (hState.level || 1) < 50 && heroXp >= getHeroLevelCost(hState.level || 1);
+          const canAsc = (hState.stars || 1) < 5 && (hState.shards || 0) >= getHeroStarPartCost(hState.stars || 1, getHeroStarTier(hState));
+          return canLvl || canAsc || heroHasBetterGearAvailable(heroDef, hState) || heroHasUpgradeableSkill(heroDef, hState);
+        }
+
+        function renderHeroClassCrestSVG(role, size = 14) {
+          if (role === 'Tank') {
+            return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5 4.5 5.6v6.2c0 4.9 3.1 8.5 7.5 9.8 4.4-1.3 7.5-4.9 7.5-9.8V5.6L12 2.5Z" fill="#2563eb" stroke="#bfdbfe" stroke-width="1.8"/><path d="M12 6.5v10.5M7.5 11.2h9" stroke="#eff6ff" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+          }
+          if (role === 'Fernkampf') {
+            return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5 4.5 5.6v6.2c0 4.9 3.1 8.5 7.5 9.8 4.4-1.3 7.5-4.9 7.5-9.8V5.6L12 2.5Z" fill="#0d9488" stroke="#99f6e4" stroke-width="1.8"/><path d="M8.5 15.5c1.2-3.5 3.8-6.2 7-7.2M15.5 8.3l-2.8.3m2.8-.3-.3 2.8M8 10.5c2.2.8 4.2 2.8 5 5" stroke="#f0fdfa" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+          }
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5 4.5 5.6v6.2c0 4.9 3.1 8.5 7.5 9.8 4.4-1.3 7.5-4.9 7.5-9.8V5.6L12 2.5Z" fill="#b45309" stroke="#fde68a" stroke-width="1.8"/><path d="m8.2 15.8 7.6-7.6M13.5 7.8l2.7 2.7M8.2 8.2l7.6 7.6" stroke="#fffbeb" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+        }
+
+        // 5-teiliger Kristall-Stern (0..5 gefüllte Zacken im Uhrzeigersinn)
+        const HERO_STAR_PETAL_PATHS = (() => {
+          const cx = 12;
+          const cy = 12;
+          const R = 9.8;
+          const r = 4.45;
+          const toRad = (deg) => (deg * Math.PI) / 180;
+          const pt = (rad, dist) => `${(cx + Math.cos(rad) * dist).toFixed(2)},${(cy + Math.sin(rad) * dist).toFixed(2)}`;
+          const paths = [];
+          for (let k = 0; k < 5; k++) {
+            const tipDeg = -90 + k * 72;
+            const leftDeg = tipDeg - 36;
+            const rightDeg = tipDeg + 36;
+            paths.push(`M${cx},${cy} L${pt(toRad(leftDeg), r)} L${pt(toRad(tipDeg), R)} L${pt(toRad(rightDeg), r)} Z`);
+          }
+          return paths;
+        })();
+
+        function renderHeroStarSVG(fillPartsOrBool, size = 14) {
+          const parts =
+            typeof fillPartsOrBool === 'boolean'
+              ? fillPartsOrBool
+                ? HERO_STAR_PARTS
+                : 0
+              : Math.max(0, Math.min(HERO_STAR_PARTS, Math.floor(Number(fillPartsOrBool || 0))));
+          const isFull = parts >= HERO_STAR_PARTS;
+          const isPartial = parts > 0 && parts < HERO_STAR_PARTS;
+          const petalsHtml = HERO_STAR_PETAL_PATHS.map((d, idx) => {
+            const lit = idx < parts;
+            const fill = lit ? (isFull ? '#38f2ff' : '#22d3ee') : 'rgba(148, 184, 218, 0.2)';
+            const stroke = lit ? '#e0ffff' : 'rgba(148, 184, 218, 0.34)';
+            return `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="0.95" stroke-linejoin="round"/>`;
+          }).join('');
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="hd-star-svg ${isFull ? 'is-filled' : isPartial ? 'is-partial' : ''}">${petalsHtml}</svg>`;
+        }
+
+        function renderGearSlotIconSVG(slotKey, color = '#e2e8f0') {
+          if (slotKey === 'helm') {
+            return `<svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+              <path d="M8 21c0-6.2 4.3-11 10-11s10 4.8 10 11v4H8v-4Z" fill="${color}" fill-opacity="0.28" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M12 16.5c1.8-1 4-1.4 6-1.4s4.2.4 6 1.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M11 22h14v4H11z" fill="rgba(15,23,42,0.72)" stroke="${color}" stroke-width="1.6"/>
+              <path d="M18 7v5M14 9l1.5 2.5M22 9l-1.5 2.5" stroke="#fde68a" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>`;
+          }
+          if (slotKey === 'ruestung') {
+            return `<svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+              <path d="M11 8 6 12.5 9.5 17l2.5-1.5V28h12V15.5L26.5 17 30 12.5 25 8l-3.5 2.5h-7L11 8Z" fill="${color}" fill-opacity="0.28" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M18 11v16M13 18h10" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity="0.85"/>
+            </svg>`;
+          }
+          if (slotKey === 'waffe') {
+            return `<svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+              <path d="m26.5 7.5-9.8 9.8-3.8-1.4-2.8 2.8 4.2 1.8-5.3 5.3 2.6 2.6 5.3-5.3 1.8 4.2 2.8-2.8-1.4-3.8 9.8-9.8c.9-.9.9-2.5 0-3.4-.9-.9-2.5-.9-3.4 0Z" fill="${color}" fill-opacity="0.3" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>
+              <path d="m21 13 4.5-4.5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>`;
+          }
+          return `<svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <path d="M12 10c0-3.3 2.7-6 6-6s6 2.7 6 6c0 2.4-1.5 4.6-3.5 5.8h-5C13.5 14.6 12 12.4 12 10Z" stroke="${color}" stroke-width="1.8" opacity="0.8"/>
+            <polygon points="18,14 25,21 18,30 11,21" fill="${color}" fill-opacity="0.34" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>
+            <polygon points="18,17.5 21.5,21 18,25.5 14.5,21" fill="#fff" fill-opacity="0.72"/>
+          </svg>`;
+        }
+
+        function renderFallbackHeroSVG(heroDef) {
+          const palettes = {
+            zara: { bg1: '#581c87', bg2: '#1e1b4b', skin: '#eab896', hair: '#f43f5e', cloak: '#7c2d12', accent: '#f0abfc', trim: '#fbbf24' },
+            brak: { bg1: '#7c2d12', bg2: '#292524', skin: '#d89b72', hair: '#451a03', cloak: '#9a3412', accent: '#fb923c', trim: '#fde68a' },
+            krag: { bg1: '#1e3a8a', bg2: '#0f172a', skin: '#dca57c', hair: '#334155', cloak: '#475569', accent: '#38bdf8', trim: '#cbd5e1' }
+          };
+          const p = palettes[heroDef.id] || {
+            bg1: '#1d4ed8',
+            bg2: '#0f172a',
+            skin: '#e5b28c',
+            hair: '#3f2a1d',
+            cloak: '#334155',
+            accent: '#38bdf8',
+            trim: '#fde68a'
+          };
+          const isFemale = heroDef.id === 'zara';
+          return `
+            <svg class="hl-portrait-svg" viewBox="0 0 180 240" preserveAspectRatio="xMidYMid slice" aria-label="${heroDef.name}">
+              <defs>
+                <radialGradient id="hbg_${heroDef.id}" cx="50%" cy="34%" r="68%">
+                  <stop offset="0%" stop-color="${p.accent}" stop-opacity="0.48"/>
+                  <stop offset="55%" stop-color="${p.bg1}"/>
+                  <stop offset="100%" stop-color="${p.bg2}"/>
+                </radialGradient>
+              </defs>
+              <rect width="180" height="240" fill="url(#hbg_${heroDef.id})"/>
+              <circle cx="90" cy="76" r="56" fill="${p.accent}" opacity="0.16"/>
+              <!-- Shoulders & Fur Mantle -->
+              <path d="M24 240c6-52 28-88 66-88s60 36 66 88H24Z" fill="${p.cloak}" stroke="${p.trim}" stroke-width="2.5"/>
+              <path d="M40 162c14-14 32-18 50-18s36 4 50 18c-8 14-24 22-50 22s-42-8-50-22Z" fill="#e7e5e4" stroke="#94a3b8" stroke-width="2"/>
+              <path d="M56 178l34 18 34-18v62H56v-62Z" fill="rgba(15,23,42,0.46)"/>
+              <!-- Head & Hair -->
+              ${
+                isFemale
+                  ? `<path d="M48 96c2-36 18-56 42-56s40 20 42 56c2 22-8 44-16 54H64c-8-10-18-32-16-54Z" fill="${p.hair}"/>`
+                  : `<path d="M52 88c2-28 16-44 38-44s36 16 38 44H52Z" fill="${p.hair}"/>`
+              }
+              <rect x="78" y="122" width="24" height="26" rx="10" fill="${p.skin}"/>
+              <ellipse cx="90" cy="96" rx="30" ry="34" fill="${p.skin}"/>
+              <!-- Eyes & War Paint -->
+              <path d="M68 92h14M98 92h14" stroke="#1e293b" stroke-width="3.2" stroke-linecap="round"/>
+              <circle cx="75" cy="97" r="3.4" fill="#0f172a"/>
+              <circle cx="105" cy="97" r="3.4" fill="#0f172a"/>
+              <circle cx="76" cy="96" r="1.1" fill="#fff"/>
+              <circle cx="106" cy="96" r="1.1" fill="#fff"/>
+              <path d="M65 104l12 3M115 104l-12 3" stroke="${p.accent}" stroke-width="2.4" stroke-linecap="round"/>
+              ${
+                isFemale
+                  ? `<path d="M82 114c4 3 12 3 16 0" stroke="#9f1239" stroke-width="2.6" fill="none" stroke-linecap="round"/>`
+                  : `<path d="M64 110c6 20 18 28 26 28s20-8 26-28c-8 6-16 9-26 9s-18-3-26-9Z" fill="${p.hair}"/>`
+              }
+              <!-- Headband / Crest -->
+              <path d="M58 76c18-8 46-8 64 0v9c-18-7-46-7-64 0v-9Z" fill="${p.trim}"/>
+              <polygon points="90,62 98,74 90,82 82,74" fill="${p.accent}" stroke="#fff" stroke-width="1.4"/>
+              <!-- Weapon Silhouette -->
+              <path d="M144 64l10 132" stroke="#d6d3d1" stroke-width="6" stroke-linecap="round"/>
+              <path d="M132 76c14-14 26-10 34 6-12 8-22 10-34-6Z" fill="${p.accent}" stroke="#fff" stroke-width="1.6"/>
+            </svg>
+          `;
+        }
+
+        function renderHeroPortraitHTML(heroDef, mode = 'card') {
+          const imgSrc = HERO_PORTRAIT_IMAGES[heroDef.id];
+          if (imgSrc) {
+            return `
+              <img
+                class="hl-portrait-img is-${mode}"
+                src="${imgSrc}"
+                alt="${heroDef.name}"
+                referrerPolicy="no-referrer"
+                loading="lazy"
+                onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='flex';}"
+              />
+              <div class="hl-portrait-fallback" style="display:none;">${renderFallbackHeroSVG(heroDef)}</div>
+            `;
+          }
+          return `<div class="hl-portrait-fallback" style="display:flex;">${renderFallbackHeroSVG(heroDef)}</div>`;
+        }
+
+        let gearInvRarityFilter = 'all'; // 'all' | 'gold' | 'purple' | 'blue' | 'green' | 'grey'
+        let gearInvTypeFilter = 'all'; // 'all' | 'helm' | 'waffe' | 'ruestung' | 'amulett'
+        let gearInvSortBy = 'default'; // 'default' | 'rarity_desc' | 'rarity_asc' | 'power_desc' | 'enhance_desc' | 'mastery_desc' | 'type'
+
+        const GEAR_RARITY_FILTER_OPTIONS = [
+          { id: 'all', label: 'Alle' },
+          { id: 'gold', label: 'Mythisch', short: 'Gold' },
+          { id: 'purple', label: 'Episch', short: 'Lila' },
+          { id: 'blue', label: 'Selten', short: 'Blau' },
+          { id: 'green', label: 'Ungew.', short: 'Grün' },
+          { id: 'grey', label: 'Gewöhnl.', short: 'Grau' }
+        ];
+
+        const GEAR_TYPE_FILTER_OPTIONS = [
+          { id: 'all', label: 'Alle Typen' },
+          { id: 'helm', label: 'Helm' },
+          { id: 'waffe', label: 'Waffe' },
+          { id: 'ruestung', label: 'Panzer' },
+          { id: 'amulett', label: 'Amulett' }
+        ];
+
+        const GEAR_SORT_OPTIONS = [
+          { id: 'default', label: 'Standard' },
+          { id: 'rarity_desc', label: 'Seltenheit ↓' },
+          { id: 'rarity_asc', label: 'Seltenheit ↑' },
+          { id: 'power_desc', label: 'Kampfkraft ↓' },
+          { id: 'enhance_desc', label: 'Stufe (+XX) ↓' },
+          { id: 'mastery_desc', label: 'Level (Lv.) ↓' },
+          { id: 'type', label: 'Gegenstandstyp' }
+        ];
+
+        function filterAndSortGearItems(list, getItemFn = (x) => x, opts = {}) {
+          const rarityOrder = { gold: 0, purple: 1, blue: 2, green: 3, grey: 4 };
+          const slotOrder = { helm: 0, waffe: 1, ruestung: 2, amulett: 3 };
+          const rFilter = opts.rarityFilter ?? gearInvRarityFilter;
+          const tFilter = opts.typeFilter ?? gearInvTypeFilter;
+          const sMode = opts.sortBy ?? gearInvSortBy;
+
+          const filtered = (list || []).filter((entry) => {
+            const it = getItemFn(entry);
+            if (!it) return false;
+            if (rFilter && rFilter !== 'all' && it.rarity !== rFilter) return false;
+            if (tFilter && tFilter !== 'all' && it.slot !== tFilter) return false;
+            return true;
+          });
+
+          filtered.sort((a, b) => {
+            const itA = getItemFn(a);
+            const itB = getItemFn(b);
+            const rA = rarityOrder[itA.rarity] ?? 5;
+            const rB = rarityOrder[itB.rarity] ?? 5;
+            const pwrA = Number(itA.bonus || 0);
+            const pwrB = Number(itB.bonus || 0);
+            const enhA = Number(itA.enhanceLevel || 0);
+            const enhB = Number(itB.enhanceLevel || 0);
+            const mastA = Number(itA.masteryLevel || 0);
+            const mastB = Number(itB.masteryLevel || 0);
+            const slotA = slotOrder[itA.slot] ?? 9;
+            const slotB = slotOrder[itB.slot] ?? 9;
+
+            if (sMode === 'rarity_desc') {
+              return rA - rB || pwrB - pwrA || enhB - enhA;
+            }
+            if (sMode === 'rarity_asc') {
+              return rB - rA || pwrA - pwrB || enhA - enhB;
+            }
+            if (sMode === 'power_desc') {
+              return pwrB - pwrA || rA - rB || enhB - enhA;
+            }
+            if (sMode === 'enhance_desc') {
+              return enhB - enhA || mastB - mastA || rA - rB || pwrB - pwrA;
+            }
+            if (sMode === 'mastery_desc') {
+              return mastB - mastA || enhB - enhA || rA - rB || pwrB - pwrA;
+            }
+            if (sMode === 'type') {
+              return slotA - slotB || rA - rB || pwrB - pwrA;
+            }
+            // Standard: Angelegt zuerst (falls source vorhanden), dann Seltenheit, Level, Stufe, Kampfkraft
+            if (a && b && a.source && b.source && a.source !== b.source) {
+              return a.source === 'equipped' ? -1 : 1;
+            }
+            return rA - rB || mastB - mastA || enhB - enhA || pwrB - pwrA;
+          });
+
+          return filtered;
+        }
+
+        function buildGearFilterSortBarHTML(totalCount, filteredCount, compact = false) {
+          const hasActiveFilter = gearInvRarityFilter !== 'all' || gearInvTypeFilter !== 'all' || gearInvSortBy !== 'default';
+          return `
+            <div class="rk-filter-toolbar ${compact ? 'is-compact' : ''}" role="region" aria-label="Ausrüstungs-Filter und Sortierung">
+              <div class="rk-filter-row">
+                <span class="rk-filter-label">Seltenheit:</span>
+                <div class="rk-filter-pills">
+                  ${GEAR_RARITY_FILTER_OPTIONS.map(
+                    (opt) => `
+                      <button
+                        type="button"
+                        class="rk-filter-pill is-rarity-${opt.id} ${gearInvRarityFilter === opt.id ? 'active' : ''}"
+                        data-gear-rarity-filter="${opt.id}"
+                      >
+                        ${compact && opt.short ? opt.short : opt.label}
+                      </button>
+                    `
+                  ).join('')}
+                </div>
+              </div>
+              <div class="rk-filter-row">
+                <span class="rk-filter-label">Typ:</span>
+                <div class="rk-filter-pills">
+                  ${GEAR_TYPE_FILTER_OPTIONS.map(
+                    (opt) => `
+                      <button
+                        type="button"
+                        class="rk-filter-pill ${gearInvTypeFilter === opt.id ? 'active' : ''}"
+                        data-gear-type-filter="${opt.id}"
+                      >
+                        ${opt.label}
+                      </button>
+                    `
+                  ).join('')}
+                </div>
+              </div>
+              <div class="rk-filter-row is-sort-row">
+                <span class="rk-filter-label">Sortieren:</span>
+                <div class="rk-filter-pills">
+                  ${GEAR_SORT_OPTIONS.map(
+                    (opt) => `
+                      <button
+                        type="button"
+                        class="rk-filter-pill is-sort-pill ${gearInvSortBy === opt.id ? 'active' : ''}"
+                        data-gear-sort-by="${opt.id}"
+                      >
+                        ${opt.label}
+                      </button>
+                    `
+                  ).join('')}
+                </div>
+                <span class="rk-filter-count mono">${filteredCount}/${totalCount}</span>
+                ${
+                  hasActiveFilter
+                    ? `<button type="button" class="rk-filter-reset" data-gear-filter-reset="1" title="Filter & Sortierung zurücksetzen">✕ Reset</button>`
+                    : ''
+                }
+              </div>
+            </div>
+          `;
+        }
+
+        function handleGearFilterSortClick(e) {
+          const rBtn = e.target.closest('[data-gear-rarity-filter]');
+          if (rBtn) {
+            SoundFX.play('tap');
+            const val = rBtn.dataset.gearRarityFilter;
+            gearInvRarityFilter = gearInvRarityFilter === val && val !== 'all' ? 'all' : val;
+            renderAll();
+            return true;
+          }
+          const tBtn = e.target.closest('[data-gear-type-filter]');
+          if (tBtn) {
+            SoundFX.play('tap');
+            const val = tBtn.dataset.gearTypeFilter;
+            gearInvTypeFilter = gearInvTypeFilter === val && val !== 'all' ? 'all' : val;
+            if (activeTab === 'heroes' && heroSubTab === 'gear') {
+              selectedGearSlotFilter = gearInvTypeFilter === 'all' ? null : gearInvTypeFilter;
+            }
+            renderAll();
+            return true;
+          }
+          const sBtn = e.target.closest('[data-gear-sort-by]');
+          if (sBtn) {
+            SoundFX.play('tap');
+            gearInvSortBy = sBtn.dataset.gearSortBy || 'default';
+            renderAll();
+            return true;
+          }
+          const resetBtn = e.target.closest('[data-gear-filter-reset]');
+          if (resetBtn) {
+            SoundFX.play('tap');
+            gearInvRarityFilter = 'all';
+            gearInvTypeFilter = 'all';
+            gearInvSortBy = 'default';
+            if (activeTab === 'heroes' && heroSubTab === 'gear') {
+              selectedGearSlotFilter = null;
+            }
+            renderAll();
+            return true;
+          }
+          return false;
+        }
+
+        // Verhindert unnötige DOM-Rebuilds beim 1-Sekunden-Tick und bewahrt alle Scroll-Positionen
+        function setHtmlPreservingScroll(container, html) {
+          if (!container) return;
+          if (container._lastRenderedHtml === html) return;
+
+          const scrollSelectors = [
+            '.hl-scroll-body',
+            '.hd-scroll-body',
+            '.hd-bag-list',
+            '.rk-scroll-body',
+            '.gm-overlay',
+            '.gm-fodder-tray',
+            '.gm-swap-list'
+          ];
+          const savedScrolls = {};
+          for (const sel of scrollSelectors) {
+            const el = container.querySelector(sel);
+            if (el && el.scrollTop > 0) {
+              savedScrolls[sel] = el.scrollTop;
+            }
+          }
+          const parentScroll = container.scrollTop;
+
+          container.innerHTML = html;
+          container._lastRenderedHtml = html;
+
+          if (parentScroll > 0) container.scrollTop = parentScroll;
+          for (const [sel, top] of Object.entries(savedScrolls)) {
+            const el = container.querySelector(sel);
+            if (el) el.scrollTop = top;
+          }
+        }
+
         function renderHeroesTab() {
           const container = document.getElementById('heroesContainer');
           if (!container) return;
 
-          const unlockedCount = HEROES_LIST.filter((h) => state.heroes && state.heroes[h.id] && state.heroes[h.id].unlocked).length;
-          const totalPower = getTotalTribePower();
-          const troopPower = getTroopTotalPower();
+          const sortedHeroes = getSortedHeroesList();
           const heroXp = (state.inventory && state.inventory.heroXp) || 0;
           const bones = (state.inventory && state.inventory.bones) || 0;
           const goldenBones = (state.inventory && state.inventory.goldenBones) || 0;
           const gearChests = (state.inventory && state.inventory.gearChest) || 0;
+          const pvpPaint = (state.inventory && state.inventory.pvpPaint) || 0;
+          const pvePaint = (state.inventory && state.inventory.pvePaint) || 0;
           const bag = Array.isArray(state.equipmentBag) ? state.equipmentBag : [];
+          const huntLogs = Array.isArray(state.huntLogs) ? state.huntLogs : [];
+          const unreadBattles = getUnreadBattleCount();
+          const activeHuntMarches = (state.worldMarches || []).filter((m) => m.kind === 'hunt');
+          const newestBattle = huntLogs[0] || null;
+          const canRecruitNow = bones > 0 || goldenBones > 0;
 
-          let html = `
-            <div class="section-head">
-              <h2 class="section-title">Stammes-Helden & Klassen-Gear</h2>
-              <p class="section-sub">Rekrutiere Helden, öffne Ausrüstungskisten und rüste Nahkampf-, Tank- und Fernkampf-Helden klassenspezifisch aus.</p>
-            </div>
+          if (!HEROES_LIST.some((h) => h.id === selectedGearHeroId)) {
+            selectedGearHeroId = sortedHeroes[0].id;
+          }
 
-            <div class="gear-chest-bar">
-              <div class="gear-chest-info">
-                <div class="gear-chest-icon">${getInventoryIconSVG('gearChest', '#fbbf24')}</div>
-                <div>
-                  <div class="gear-chest-title">Ausrüstungskisten: <strong>${gearChests}</strong></div>
-                  <div class="gear-chest-sub">Wildnis-Beute & Heldenhöhle · ${bag.length} Teile im Rucksack</div>
+          // ==================== VIEW A: KAMPFBERICHTE ====================
+          if (heroSubTab === 'battles') {
+            let html = `
+              <div class="hl-shell">
+                <header class="hl-header">
+                  <button class="hl-back-btn" data-hero-back-list="1" aria-label="Zur Heldenliste">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                  </button>
+                  <h2 class="hl-title">Kampfberichte</h2>
+                  <div class="hl-header-right">
+                    <span class="hl-count-chip mono">${huntLogs.length}</span>
+                  </div>
+                </header>
+                <div class="hl-scroll-body">
+                  ${buildHeroBattleLogSubTabHTML(huntLogs, activeHuntMarches)}
                 </div>
               </div>
-              <div class="gear-chest-actions">
-                <button class="gear-open-btn" data-open-gear-chest="1" ${gearChests > 0 ? '' : 'disabled'}>Öffnen</button>
-                ${gearChests > 1 ? `<button class="gear-open-btn all" data-open-gear-chest="all">Alle (${Math.min(gearChests, 10)})</button>` : ''}
+            `;
+            setHtmlPreservingScroll(container, html);
+            return;
+          }
+
+          // ==================== VIEW B: HELDENLISTE (SCREENSHOT 1) ====================
+          if (heroSubTab === 'heroes') {
+            let alertBannerHtml = '';
+            if (activeHuntMarches.length > 0) {
+              const m = activeHuntMarches[0];
+              const sp = getDinoSpecies(m.speciesId);
+              const rem = Math.max(0, (m.phaseEndsAt - Date.now()) / 1000);
+              const hasBattle = Boolean(m.battleId);
+              alertBannerHtml = `
+                <div class="hl-alert-strip ${m.outcome && m.outcome.victory ? 'victory' : ''}">
+                  <div class="hl-alert-meta">
+                    <div class="hl-alert-title">${hasBattle ? (m.outcome && m.outcome.victory ? `Sieg: ${sp ? sp.name : 'Saurier'} St. ${m.dinoLevel}` : `Rückzug: ${sp ? sp.name : 'Saurier'}`) : `Jagdtrupp: ${sp ? sp.name : 'Saurier'} St. ${m.dinoLevel}`}</div>
+                    <div class="hl-alert-sub">${hasBattle ? `Heimkehr in ${fmtClock(rem)}` : `Eintreffen in ${fmtClock(rem)}`}</div>
+                  </div>
+                  ${
+                    hasBattle
+                      ? `<button class="hl-alert-btn" data-open-battle="${m.battleId}">Kampf</button>`
+                      : `<button class="hl-alert-btn" data-goto-world-dino="${m.dinoId}">Karte</button>`
+                  }
+                </div>
+              `;
+            } else if (newestBattle && !newestBattle.read) {
+              alertBannerHtml = `
+                <div class="hl-alert-strip ${newestBattle.victory ? 'victory' : ''}">
+                  <div class="hl-alert-meta">
+                    <div class="hl-alert-title">Neues Gefecht: ${newestBattle.speciesName} St. ${newestBattle.dinoLevel}</div>
+                    <div class="hl-alert-sub">${newestBattle.victory ? 'Sieg' : 'Niederlage'} · ${newestBattle.rounds.length} Runden</div>
+                  </div>
+                  <button class="hl-alert-btn" data-open-battle="${newestBattle.id}">Abspielen</button>
+                </div>
+              `;
+            }
+
+            let html = `
+              <div class="hl-shell">
+                <header class="hl-header">
+                  <button class="hl-back-btn" data-hero-back-village="1" aria-label="Zurück zum Dorf" title="Zurück zum Dorf">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                  </button>
+                  <h2 class="hl-title">Heldenliste</h2>
+                  <div class="hl-header-right">
+                    <button class="hl-icon-btn" data-hero-subtab="battles" title="Kampfberichte" aria-label="Kampfberichte">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 17.5 3 3 3-3-3-3-3 3ZM3 21l9-9M13 3l8 8-4 4-8-8 4-4Z"/></svg>
+                      ${unreadBattles > 0 ? `<span class="hl-dot-badge"></span>` : ''}
+                    </button>
+                  </div>
+                </header>
+
+                <div class="hl-scroll-body">
+                  ${alertBannerHtml}
+                  <div class="hl-grid" role="list">
+            `;
+
+            for (const hero of sortedHeroes) {
+              const hs = (state.heroes && state.heroes[hero.id]) || {
+                unlocked: false,
+                level: 1,
+                stars: 1,
+                shards: 0,
+                equipped: createEmptyEquipped(),
+                skills: createInitialHeroSkills()
+              };
+              const hasNotif = heroHasAnyNotification(hero, hs);
+              const rarityCls = `is-${hero.rarity}`;
+              const shardPct = Math.min(100, Math.round(((hs.shards || 0) / 10) * 100));
+
+              let bottomOverlay = '';
+              if (hs.unlocked) {
+                const starsHtml = Array.from({ length: 5 }, (_, i) => renderHeroStarSVG(getHeroStarPartsForIndex(hs, i), 11)).join('');
+                bottomOverlay = `
+                  <div class="hl-card-bottom is-unlocked">
+                    <div class="hl-card-lv-row">
+                      <span class="hl-card-lv">Lv. ${hs.level || 1}</span>
+                      <span class="hl-card-crest-glow">${renderHeroStarSVG(5, 13)}</span>
+                    </div>
+                    <div class="hl-card-stars">${starsHtml}</div>
+                  </div>
+                `;
+              } else {
+                bottomOverlay = `
+                  <div class="hl-card-bottom is-locked">
+                    <div class="hl-shard-bar">
+                      <div class="hl-shard-fill" style="width:${shardPct}%;"></div>
+                      <span class="hl-shard-text mono">${hs.shards || 0}/10</span>
+                    </div>
+                  </div>
+                `;
+              }
+
+              html += `
+                <button
+                  type="button"
+                  class="hl-card ${rarityCls} ${hs.unlocked ? 'unlocked' : 'locked'}"
+                  data-hero-open-detail="${hero.id}"
+                  aria-label="${hero.name}"
+                >
+                  <div class="hl-card-art">
+                    ${renderHeroPortraitHTML(hero, 'card')}
+                  </div>
+                  <span class="hl-card-role">${renderHeroClassCrestSVG(hero.role, 15)}</span>
+                  ${hasNotif ? `<span class="hl-card-notif" aria-hidden="true"></span>` : ''}
+                  ${bottomOverlay}
+                </button>
+              `;
+            }
+
+            html += `
+                  </div>
+                </div>
+
+                <div class="hl-footer">
+                  <button type="button" class="hl-recruit-btn" data-goto-cave="1">
+                    <span>Held rekrutieren</span>
+                    ${canRecruitNow ? `<span class="hl-recruit-dot" aria-hidden="true"></span>` : ''}
+                  </button>
+                </div>
               </div>
-            </div>
+            `;
+
+            setHtmlPreservingScroll(container, html);
+            return;
+          }
+
+          // ==================== VIEW C: HERO DETAIL VIEW (STATS / SKILLS / GEAR — SCREENSHOTS 2 & 3) ====================
+          const activeHero = HEROES_LIST.find((h) => h.id === selectedGearHeroId) || sortedHeroes[0];
+          const activeState = (state.heroes && state.heroes[activeHero.id]) || {
+            unlocked: false,
+            level: 1,
+            stars: 1,
+            shards: 0,
+            equipped: createEmptyEquipped(),
+            skills: createInitialHeroSkills()
+          };
+          const activeRoleKey = getHeroRoleKey(activeHero.role);
+          const activeRoleInfo = GEAR_ROLE_INFO[activeRoleKey];
+          const activeRarity = RARITY_META[activeHero.rarity];
+          const rarityCode = getHeroRarityBadgeCode(activeHero.rarity);
+          const shortName = getHeroShortName(activeHero);
+          const heroTotalPower = activeState.unlocked ? getHeroPower(activeHero, activeState) : activeRarity.basePower;
+          const heroGearBonus = getHeroGearPower(activeState);
+          const heroSkillBonus = getHeroSkillPower(activeState);
+          const bonusPct = getHeroEffectiveBonusPct(activeHero, activeState);
+          const troopCap = computeHeroTroopCap(activeHero, activeState);
+          const combatStats = getHeroCombatStats(activeHero, activeState);
+          const lvlCost = getHeroLevelCost(activeState.level || 1);
+          const activeStarTier = getHeroStarTier(activeState);
+          const activeEffStars = getHeroEffectiveStars(activeState);
+          const isMaxStar = (activeState.stars || 1) >= 5;
+          const isFinalStarPart = activeState.unlocked && !isMaxStar && activeStarTier === HERO_STAR_PARTS - 1;
+          const shardReq = activeState.unlocked ? getHeroStarPartCost(activeState.stars || 1, activeStarTier) : 10;
+          const canLevelUp = activeState.unlocked && (activeState.level || 1) < 50 && heroXp >= lvlCost;
+          const canAscend = activeState.unlocked
+            ? !isMaxStar && (activeState.shards || 0) >= shardReq
+            : (activeState.shards || 0) >= 10;
+          const skillsNotif = heroHasUpgradeableSkill(activeHero, activeState);
+          const gearNotif = heroHasBetterGearAvailable(activeHero, activeState) || gearChests > 0;
+          const relicMeta = HERO_RELIC_META[activeHero.id] || { name: 'Stammes-Siegel', short: 'Siedlungsbonus' };
+          const equippedCount = getHeroEquippedCount(activeState);
+
+          // Shared Bottom 3-Tab Switcher (Werte | Fertigkeiten | Ausrüstung)
+          const bottomTabsHtml = `
+            <nav class="hd-bottom-tabs" role="tablist" aria-label="Helden-Details">
+              <button type="button" class="hd-tab-btn ${heroSubTab === 'stats' ? 'active' : ''}" data-hero-subtab="stats">
+                <span>Werte</span>
+                ${canLevelUp || canAscend ? `<span class="hd-tab-dot"></span>` : ''}
+              </button>
+              <button type="button" class="hd-tab-btn ${heroSubTab === 'skills' ? 'active' : ''}" data-hero-subtab="skills">
+                <span>Fertigkeiten</span>
+                ${skillsNotif ? `<span class="hd-tab-dot"></span>` : ''}
+              </button>
+              <button type="button" class="hd-tab-btn ${heroSubTab === 'gear' ? 'active' : ''}" data-hero-subtab="gear">
+                <span>Ausrüstung</span>
+                ${gearNotif ? `<span class="hd-tab-dot"></span>` : ''}
+              </button>
+            </nav>
           `;
 
-          if (lastGearDrops && lastGearDrops.length > 0) {
-            html += `
-              <div class="gear-reveal-box">
-                <div class="gear-reveal-head">
-                  <span>Neu aus Ausrüstungskiste (${lastGearDrops.length}×)</span>
-                  <button class="jump-btn" data-dismiss-gear-drop="1">Schließen</button>
-                </div>
-                <div class="gear-reveal-list">
-                  ${lastGearDrops
-                    .slice(0, 5)
-                    .map((d) => {
-                      const roleInfo = GEAR_ROLE_INFO[d.role] || GEAR_ROLE_INFO.melee;
-                      const slotObj = GEAR_SLOTS.find((s) => s.key === d.slot);
-                      return `
-                        <div class="gear-bag-item gear-rarity-${d.rarity}">
-                          <div class="gear-bag-meta">
-                            <div class="gear-bag-name">${d.name}</div>
-                            <div class="gear-bag-sub">
-                              <span class="gear-role-tag ${roleInfo.cssClass}">${roleInfo.label}</span>
-                              <span>${slotObj ? slotObj.title : d.slot}</span>
-                              <span class="mono" style="color:#fde68a;">${d.stat}</span>
-                            </div>
+          // Optional Lore Drawer
+          const loreDrawerHtml = heroDetailLoreOpen
+            ? `
+              <div class="hd-lore-drawer">
+                <div class="hd-lore-title">${activeHero.name} · <span>${activeRarity.label}</span></div>
+                <p class="hd-lore-text">${activeHero.lore}</p>
+                <div class="hd-lore-bonus">${activeHero.bonusLabel(bonusPct)}</div>
+              </div>
+            `
+            : '';
+
+          // ---------- SUB-VIEW 1: WERTE (SCREENSHOT 2) ----------
+          if (heroSubTab === 'stats') {
+            const starsRowHtml = Array.from({ length: 5 }, (_, i) =>
+              renderHeroStarSVG(getHeroStarPartsForIndex(activeState, i), 24)
+            ).join('');
+
+            const starPartsStripHtml =
+              activeState.unlocked && !isMaxStar
+                ? (() => {
+                    const costs = HERO_STAR_PART_COSTS[activeState.stars || 1] || [10, 10, 10, 10, 20];
+                    return `
+                      <div class="hd-star-parts-strip" aria-label="Stern-Fortschritt in 5 Teilen">
+                        <div class="hd-star-parts-head">
+                          <span>Stern ${(activeState.stars || 1) + 1} · Teil ${activeStarTier}/5</span>
+                          <span class="mono">★ ${activeEffStars.toFixed(1)}</span>
+                        </div>
+                        <div class="hd-star-parts-track">
+                          ${costs
+                            .map((c, idx) => {
+                              const done = idx < activeStarTier;
+                              const isNext = idx === activeStarTier;
+                              const isFinal = idx === HERO_STAR_PARTS - 1;
+                              return `
+                                <div class="hd-star-part-pill ${done ? 'is-done' : ''} ${isNext ? 'is-next' : ''} ${isFinal ? 'is-final' : ''}" title="${isFinal ? `Abschluss-Teil 5/5: ${c} Splitter` : `Teil ${idx + 1}/5: ${c} Splitter`}">
+                                  <span class="hd-star-part-idx">${isFinal ? '5★' : `${idx + 1}/5`}</span>
+                                  <span class="hd-star-part-cost mono">${done ? '✓' : `${c}`}</span>
+                                </div>
+                              `;
+                            })
+                            .join('')}
+                        </div>
+                      </div>
+                    `;
+                  })()
+                : activeState.unlocked && isMaxStar
+                  ? `<div class="hd-star-parts-strip is-maxed"><div class="hd-star-parts-head"><span>Alle 5 Sterne vollendet</span><span class="mono">★ 5.0 MAX</span></div></div>`
+                  : '';
+
+            let html = `
+              <div class="hd-shell is-${activeHero.rarity}">
+                <header class="hd-header">
+                  <button type="button" class="hl-back-btn" data-hero-back-list="1" aria-label="Zurück zur Heldenliste">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                  </button>
+                  <div class="hd-title-cluster">
+                    <div class="hd-name-line">
+                      <span class="hd-name">${shortName}</span>
+                      <span class="hd-gen-badge">S1</span>
+                    </div>
+                    <div class="hd-crest-row">
+                      <span class="hd-crest-line"></span>
+                      <span class="hd-mini-crest" title="${activeHero.role}">${renderHeroClassCrestSVG(activeHero.role, 18)}</span>
+                      <span class="hd-mini-crest is-combat" title="Kampf & Siedlung">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="#c2410c" stroke="#fed7aa" stroke-width="1.6"/><path d="M8 8l8 8M16 8l-8 8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+                      </span>
+                      <span class="hd-crest-line"></span>
+                    </div>
+                  </div>
+                  <button type="button" class="hd-lore-btn ${heroDetailLoreOpen ? 'active' : ''}" data-hero-toggle-lore="1" title="Helden-Infos" aria-label="Helden-Infos">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v17H4.5A2.5 2.5 0 0 0 2 22V5.5Z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v17h6.5a2.5 2.5 0 0 1 2.5 2V5.5Z"/></svg>
+                  </button>
+                </header>
+
+                <div class="hd-scroll-body">
+                  ${loreDrawerHtml}
+
+                  <div class="hd-stage">
+                    <div class="hd-rarity-stamp is-${activeHero.rarity}">${rarityCode}</div>
+                    <button type="button" class="hd-nav-arrow left" data-hero-nav="-1" aria-label="Vorheriger Held">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                    </button>
+                    <div class="hd-hero-figure ${activeState.unlocked ? '' : 'is-locked'}">
+                      <div class="hd-figure-frame is-${activeHero.rarity}">
+                        ${renderHeroPortraitHTML(activeHero, 'detail')}
+                      </div>
+                      <div class="hd-ground-shadow"></div>
+                    </div>
+                    <button type="button" class="hd-nav-arrow right" data-hero-nav="1" aria-label="Nächster Held">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                    </button>
+
+                    <div class="hd-power-banner">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.6" aria-hidden="true"><path d="M12 2.5 4.5 5.6v6.2c0 4.9 3.1 8.5 7.5 9.8 4.4-1.3 7.5-4.9 7.5-9.8V5.6L12 2.5Z"/></svg>
+                      <span class="mono">${fmtNum(heroTotalPower)}</span>
+                    </div>
+                  </div>
+
+                  <div class="hd-star-bar">
+                    <div class="hd-stars-group">${starsRowHtml}</div>
+                    <button
+                      type="button"
+                      class="hd-ascend-sq-btn ${canAscend ? 'is-ready' : ''} ${isFinalStarPart ? 'is-final' : ''}"
+                      data-hero-ascend="${activeHero.id}"
+                      title="${activeState.unlocked ? (isMaxStar ? '5★ Maximum erreicht' : `Stern ${(activeState.stars || 1) + 1} · Teil ${activeStarTier + 1}/5 (${activeState.shards || 0}/${shardReq} Splitter)`) : `Freischalten (${activeState.shards || 0}/10 Splitter)`}"
+                      ${activeState.unlocked && isMaxStar ? 'disabled' : ''}
+                    >
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                    </button>
+                  </div>
+
+                  ${starPartsStripHtml}
+
+                  <div class="hd-stat-trio">
+                    <div class="hd-trio-cell">
+                      <span class="hd-trio-label">${activeHero.role}</span>
+                      <span class="hd-trio-val mono">+${bonusPct}%</span>
+                    </div>
+                    <div class="hd-trio-cell is-center">
+                      <span class="hd-trio-label">Level</span>
+                      <span class="hd-trio-level mono">${activeState.unlocked ? activeState.level || 1 : 0}</span>
+                    </div>
+                    <div class="hd-trio-cell">
+                      <span class="hd-trio-label">Truppenkapazität</span>
+                      <span class="hd-trio-val mono">${fmtNum(troopCap)}</span>
+                    </div>
+                  </div>
+
+                  <div class="hd-combat-strip">
+                    <div class="hd-mini-stat"><span>Angriff</span><strong class="mono">${fmtNum(combatStats.atk)}</strong></div>
+                    <div class="hd-mini-stat"><span>Verteidigung</span><strong class="mono">${fmtNum(combatStats.def)}</strong></div>
+                    <div class="hd-mini-stat"><span>LP</span><strong class="mono">${fmtNum(combatStats.hp)}</strong></div>
+                  </div>
+
+                  <div class="hd-upgrade-box">
+                    <div class="hd-passive-note">${activeHero.bonusLabel(bonusPct)}</div>
+                    ${
+                      activeState.unlocked
+                        ? `
+                          <div class="hd-upgrade-meta">
+                            <span>Helden-XP: <strong class="mono">${fmtNum(heroXp)}</strong></span>
+                            <span>Splitter: <strong class="mono">${activeState.shards || 0}/${isMaxStar ? 'MAX' : shardReq}</strong></span>
                           </div>
-                          <button class="gear-slot-btn" data-hero-subtab="gear">Ansehen</button>
+                          <div class="hd-upgrade-actions">
+                            <button type="button" class="hd-btn-primary" data-hero-levelup="${activeHero.id}" ${canLevelUp ? '' : 'disabled'}>
+                              ${(activeState.level || 1) >= 50 ? 'Max Level (50)' : `Level +1 (${fmtNum(lvlCost)} XP)`}
+                            </button>
+                            <button type="button" class="hd-btn-secondary ${isFinalStarPart ? 'is-final' : ''}" data-hero-ascend="${activeHero.id}" ${canAscend ? '' : 'disabled'}>
+                              ${
+                                isMaxStar
+                                  ? '5★ Max'
+                                  : isFinalStarPart
+                                    ? `Stern ${(activeState.stars || 1) + 1}★ (${shardReq})`
+                                    : `Teil ${activeStarTier + 1}/5 (${shardReq})`
+                              }
+                            </button>
+                          </div>
+                        `
+                        : activeState.shards >= 10
+                          ? `
+                            <button type="button" class="hd-btn-primary" data-hero-ascend="${activeHero.id}">
+                              Mit 10 Splittern freischalten!
+                            </button>
+                          `
+                          : `
+                            <div class="hd-locked-hint">Noch nicht rekrutiert · ${activeState.shards || 0}/10 Splitter gesammelt</div>
+                            <button type="button" class="hd-btn-primary" data-goto-cave="1">
+                              In Heldenhöhle ziehen
+                            </button>
+                          `
+                    }
+                  </div>
+                </div>
+
+                ${bottomTabsHtml}
+              </div>
+            `;
+            setHtmlPreservingScroll(container, html);
+            return;
+          }
+
+          // ---------- SUB-VIEW 2: AUSRÜSTUNG (SCREENSHOT 3) ----------
+          if (heroSubTab === 'gear') {
+            sanitizeActualGearState();
+            const leftSlots = ['helm', 'ruestung'];
+            const rightSlots = ['waffe', 'amulett'];
+
+            const renderGearSquareSlot = (slotKey) => {
+              const slotDef = GEAR_SLOTS.find((s) => s.key === slotKey) || { key: slotKey, title: slotKey };
+              const eq = activeState.equipped ? activeState.equipped[slotKey] : null;
+              if (eq) syncGearItemComputedStats(eq);
+              const rInfo = eq ? GEAR_RARITY_MAP[eq.rarity] || GEAR_RARITIES[0] : null;
+              const hasBetter = heroSlotHasBetterGear(activeHero, activeState, slotKey);
+              const isSelected = selectedGearSlotFilter === slotKey;
+              const enhLv = eq ? Number(eq.enhanceLevel || 0) : 0;
+              const mastLv = eq ? Number(eq.masteryLevel || 0) : 0;
+              return `
+                <button
+                  type="button"
+                  class="hd-gear-slot ${eq ? `is-filled gear-rarity-${eq.rarity}` : 'is-empty'} ${isSelected ? 'is-selected' : ''}"
+                  data-gear-slot-click="${slotKey}"
+                  title="${eq ? `${eq.name} (+${enhLv} · Lv.${mastLv} · ${eq.stat})` : `${slotDef.title} (Leer)`}"
+                >
+                  <span class="hd-gear-slot-role">${renderHeroClassCrestSVG(activeHero.role, 14)}</span>
+                  ${hasBetter ? `<span class="hd-gear-slot-up" aria-label="Bessere Ausrüstung verfügbar">▲</span>` : ''}
+                  ${eq ? `<span class="hd-gear-slot-bonus mono">+${enhLv}</span>` : ''}
+                  <div class="hd-gear-slot-icon">${eq ? renderRucksackGearArtSVG(slotKey, eq.rarity) : renderGearSlotIconSVG(slotKey, rInfo ? rInfo.color : '#93c5fd')}</div>
+                  <span class="hd-gear-slot-label">${eq ? `Lv.${mastLv}` : slotDef.title}</span>
+                </button>
+              `;
+            };
+
+            const roleScopedBag = bag.filter((it) => {
+              if (!it) return false;
+              if (!gearBagShowAll && it.role !== activeRoleKey) return false;
+              return true;
+            });
+            const effectiveTypeFilter = selectedGearSlotFilter || gearInvTypeFilter;
+            const matchingBag = filterAndSortGearItems(roleScopedBag, (it) => it, {
+              rarityFilter: gearInvRarityFilter,
+              typeFilter: effectiveTypeFilter,
+              sortBy: gearInvSortBy
+            });
+
+            const selectedSlotEq = selectedGearSlotFilter && activeState.equipped ? activeState.equipped[selectedGearSlotFilter] : null;
+            const selectedSlotDef = selectedGearSlotFilter ? GEAR_SLOTS.find((s) => s.key === selectedGearSlotFilter) : null;
+
+            let dropsHtml = '';
+            if (lastGearDrops && lastGearDrops.length > 0) {
+              dropsHtml = `
+                <div class="hd-gear-drops">
+                  <div class="hd-gear-drops-head">
+                    <span>Neu aus Kiste (${lastGearDrops.length}×)</span>
+                    <button type="button" class="hd-mini-pill-btn" data-dismiss-gear-drop="1">OK</button>
+                  </div>
+                  <div class="hd-gear-drops-list">
+                    ${lastGearDrops
+                      .slice(0, 4)
+                      .map((d) => `<span class="hd-drop-chip gear-rarity-${d.rarity}">${d.name.replace(/\s*\([^)]*\)$/, '')} ${d.stat}</span>`)
+                      .join('')}
+                  </div>
+                </div>
+              `;
+            }
+
+            let html = `
+              <div class="hd-shell is-gear-view is-${activeHero.rarity}">
+                <header class="hd-header">
+                  <button type="button" class="hl-back-btn" data-hero-back-list="1" aria-label="Zurück zur Heldenliste">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                  </button>
+                  <div class="hd-title-cluster">
+                    <div class="hd-name-line">
+                      <span class="hd-name">${shortName}</span>
+                    </div>
+                  </div>
+                  <button type="button" class="hd-lore-btn ${gearChests > 0 ? 'has-chests' : ''}" data-open-gear-chest="1" ${gearChests > 0 ? '' : 'disabled'} title="Ausrüstungskiste öffnen (${gearChests})">
+                    <span class="hd-chest-mini-icon">${getInventoryIconSVG('gearChest', '#fbbf24')}</span>
+                    <span class="hd-chest-badge mono">${gearChests}</span>
+                  </button>
+                </header>
+
+                <div class="hd-scroll-body">
+                  <div class="hd-gear-rating-line">
+                    <span class="hd-gear-star-score">★ ${activeState.unlocked ? activeEffStars.toFixed(1) : '0.0'} Sterne</span>
+                    <span class="hd-gear-power-sub mono">Gear +${fmtNum(heroGearBonus)}</span>
+                  </div>
+
+                  <div class="hd-gear-stage">
+                    <div class="hd-gear-col left">
+                      ${leftSlots.map(renderGearSquareSlot).join('')}
+                    </div>
+
+                    <div class="hd-gear-center">
+                      <div class="hd-gear-figure ${activeState.unlocked ? '' : 'is-locked'}">
+                        <div class="hd-figure-frame is-gear is-${activeHero.rarity}">
+                          ${renderHeroPortraitHTML(activeHero, 'detail')}
+                        </div>
+                        <div class="hd-ground-shadow"></div>
+                      </div>
+                    </div>
+
+                    <div class="hd-gear-col right">
+                      ${rightSlots.map(renderGearSquareSlot).join('')}
+                    </div>
+
+                    <button type="button" class="hd-nav-arrow left is-low" data-hero-nav="-1" aria-label="Vorheriger Held">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                    </button>
+                    <button type="button" class="hd-nav-arrow right is-low" data-hero-nav="1" aria-label="Nächster Held">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                    </button>
+                  </div>
+
+                  <div class="hd-relic-section">
+                    <button type="button" class="hd-relic-slot" data-hero-toggle-lore="1" title="${relicMeta.name}: ${activeHero.bonusLabel(bonusPct)}">
+                      <div class="hd-relic-frame">
+                        <svg width="32" height="32" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                          <rect x="7" y="6" width="22" height="24" rx="4" fill="rgba(56,189,248,0.28)" stroke="#e0f2fe" stroke-width="2"/>
+                          <circle cx="18" cy="16" r="5" fill="#fbbf24" stroke="#fff" stroke-width="1.5"/>
+                          <path d="M12 24h12" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                      </div>
+                      <span class="hd-relic-name">${relicMeta.name}</span>
+                      <span class="hd-relic-sub">+${bonusPct}% ${relicMeta.short}</span>
+                    </button>
+                  </div>
+
+                  ${loreDrawerHtml}
+
+                  <div class="hd-gear-actions-row">
+                    <button type="button" class="hd-gear-cta unequip" data-gear-unequip-all="${activeHero.id}" ${equippedCount > 0 ? '' : 'disabled'}>
+                      Alle ablegen
+                    </button>
+                    <button type="button" class="hd-gear-cta quick ${heroHasBetterGearAvailable(activeHero, activeState) ? 'has-upgrade' : ''}" data-gear-quick-equip="${activeHero.id}" ${activeState.unlocked ? '' : 'disabled'}>
+                      Schnell ausrüsten
+                    </button>
+                  </div>
+
+                  ${dropsHtml}
+
+                  <div class="hd-bag-drawer">
+                    <div class="hd-bag-head">
+                      <div class="hd-bag-title-wrap">
+                        <span class="hd-bag-title">
+                          ${selectedSlotDef ? `${selectedSlotDef.title}-Rucksack` : `${activeRoleInfo.label}-Rucksack`} (${matchingBag.length}/${roleScopedBag.length})
+                        </span>
+                        ${
+                          selectedSlotDef
+                            ? `<button type="button" class="hd-mini-pill-btn" data-gear-slot-click="${selectedSlotDef.key}">Alle Slots</button>`
+                            : ''
+                        }
+                      </div>
+                      <div class="hd-bag-head-btns">
+                        ${gearChests > 1 ? `<button type="button" class="hd-mini-pill-btn is-gold" data-open-gear-chest="all">Kisten (${Math.min(gearChests, 10)})</button>` : ''}
+                        <button type="button" class="hd-mini-pill-btn" data-gear-toggle-all="1">
+                          ${gearBagShowAll ? `Nur ${activeRoleInfo.label}` : `Alle Klassen (${bag.length})`}
+                        </button>
+                      </div>
+                    </div>
+
+                    ${buildGearFilterSortBarHTML(roleScopedBag.length, matchingBag.length, true)}
+
+                    ${
+                      selectedSlotDef && selectedSlotEq
+                        ? `
+                          <div class="hd-equipped-strip gear-rarity-${selectedSlotEq.rarity}">
+                            <div>
+                              <div class="hd-bag-item-name">Angelegt: ${selectedSlotEq.name.replace(/\s*\([^)]*\)$/, '')}</div>
+                              <div class="hd-bag-item-sub">${selectedSlotDef.title} · <span class="mono">${selectedSlotEq.stat}</span></div>
+                            </div>
+                            <button type="button" class="hd-bag-btn is-unequip" data-gear-unequip="${activeHero.id}|${selectedSlotDef.key}">Ablegen</button>
+                          </div>
+                        `
+                        : ''
+                    }
+
+                    <div class="hd-bag-list">
+                      ${
+                        matchingBag.length === 0
+                          ? `<div class="hd-bag-empty">Keine passende Ausrüstung für diesen Filter im Rucksack.</div>`
+                          : matchingBag
+                              .map((item) => {
+                                syncGearItemComputedStats(item);
+                                const roleInfo = GEAR_ROLE_INFO[item.role] || GEAR_ROLE_INFO.melee;
+                                const slotObj = GEAR_SLOTS.find((s) => s.key === item.slot);
+                                const matchesHero = item.role === activeRoleKey && activeState.unlocked;
+                                return `
+                                  <div class="hd-bag-row gear-rarity-${item.rarity}">
+                                    <div class="hd-bag-icon" data-open-gear-modal="bag:${item.id}" style="cursor:pointer;">${renderRucksackGearArtSVG(item.slot, item.rarity)}</div>
+                                    <div class="hd-bag-meta" data-open-gear-modal="bag:${item.id}" style="cursor:pointer;">
+                                      <div class="hd-bag-item-name">${item.name.replace(/\s*\([^)]*\)$/, '')} <span class="mono" style="color:#7dd3fc;font-size:11px;">+${item.enhanceLevel || 0} · Lv.${item.masteryLevel || 0}</span></div>
+                                      <div class="hd-bag-item-sub">
+                                        <span class="gear-role-tag ${roleInfo.cssClass}">${roleInfo.label}</span>
+                                        <span>${slotObj ? slotObj.title : item.slot}</span>
+                                        <span class="mono" style="color:#fde68a;">${item.stat}</span>
+                                      </div>
+                                    </div>
+                                    <div class="hd-bag-row-btns">
+                                      <button type="button" class="hd-bag-btn" data-open-gear-modal="bag:${item.id}">Details</button>
+                                      <button type="button" class="hd-bag-btn is-equip" data-gear-equip="${activeHero.id}|${item.id}" ${matchesHero ? '' : 'disabled'}>
+                                        ${!activeState.unlocked ? 'Gesperrt' : item.role === activeRoleKey ? 'Anlegen' : roleInfo.label}
+                                      </button>
+                                    </div>
+                                  </div>
+                                `;
+                              })
+                              .join('')
+                      }
+                    </div>
+                  </div>
+                </div>
+
+                ${bottomTabsHtml}
+                ${gearModalState.open ? buildGearSystemModalHTML() : ''}
+              </div>
+            `;
+            setHtmlPreservingScroll(container, html);
+            return;
+          }
+
+          // ---------- SUB-VIEW 3: FERTIGKEITEN (SKILLS) ----------
+          const skillsState = ensureHeroSkills(activeState);
+          const totalSkLv = getHeroSkillTotalLevels(activeState);
+          const heroSkillDefs = HERO_SKILLS_MAP[activeHero.id] || { pvp: [], pve: [] };
+          const maxAllowedSkillLv = getHeroMaxSkillLevel(activeState);
+          const fullStarsCount = activeState.unlocked
+            ? Math.max(0, Math.min(5, Math.floor(Number(activeState.stars ?? 0))))
+            : 0;
+
+          const renderBranchHTML = (branch, title, reqLabel, paintHave, paintName) => {
+            const list = heroSkillDefs[branch] || [];
+            return `
+              <div class="hd-skill-card ${branch}">
+                <div class="hd-skill-card-head">
+                  <span class="hd-skill-card-title">${title}</span>
+                  <span class="hd-skill-card-req">${reqLabel}</span>
+                </div>
+                <div class="hd-skill-list">
+                  ${list
+                    .map((sk, idx) => {
+                      const lv = (skillsState[branch] && skillsState[branch][idx]) || 1;
+                      const isMax = lv >= MAX_SKILL_LEVEL;
+                      const isStarCapped = activeState.unlocked && !isMax && lv >= maxAllowedSkillLv;
+                      const cost = getSkillUpgradeCost(lv);
+                      const canUp = activeState.unlocked && !isMax && !isStarCapped && paintHave >= cost;
+                      return `
+                        <div class="hd-skill-row">
+                          <div class="hd-skill-meta">
+                            <div class="hd-skill-row-head">
+                              <span class="hd-skill-name">${sk.name}</span>
+                              <span class="hd-skill-lv ${isMax ? 'max' : isStarCapped ? 'capped' : ''}">Lv. ${lv}/${maxAllowedSkillLv}</span>
+                            </div>
+                            <div class="hd-skill-desc">${sk.desc(lv)}</div>
+                          </div>
+                          ${
+                            isMax
+                              ? `<span class="skill-max-tag">MAX</span>`
+                              : isStarCapped
+                                ? `<button type="button" class="skill-up-btn is-star-locked" data-upgrade-skill="${activeHero.id}|${branch}|${idx}">
+                                    <span>Stern-Limit</span>
+                                    <span>Ab ${lv}★</span>
+                                  </button>`
+                                : `<button type="button" class="skill-up-btn ${branch}" data-upgrade-skill="${activeHero.id}|${branch}|${idx}" ${canUp ? '' : 'disabled'}>
+                                    <span>${activeState.unlocked ? 'Aufwerten' : 'Gesperrt'}</span>
+                                    <span>${cost} ${paintName}</span>
+                                  </button>`
+                          }
                         </div>
                       `;
                     })
@@ -8416,662 +9931,1734 @@ export function initGameRuntime(hooks = {}) {
                 </div>
               </div>
             `;
-          }
+          };
 
-          const pvpPaint = (state.inventory && state.inventory.pvpPaint) || 0;
-          const pvePaint = (state.inventory && state.inventory.pvePaint) || 0;
-          const huntLogs = Array.isArray(state.huntLogs) ? state.huntLogs : [];
-          const unreadBattles = getUnreadBattleCount();
-          const activeHuntMarches = (state.worldMarches || []).filter((m) => m.kind === 'hunt');
-          const newestBattle = huntLogs[0] || null;
-
-          // Live-Jagdtrupp- oder Kampf-Banner im Helden-Reiter
-          if (activeHuntMarches.length > 0) {
-            const m = activeHuntMarches[0];
-            const sp = getDinoSpecies(m.speciesId);
-            const rem = Math.max(0, (m.phaseEndsAt - Date.now()) / 1000);
-            const hasBattle = Boolean(m.battleId);
-            html += `
-              <div class="hero-hunt-banner ${m.outcome && m.outcome.victory ? 'victory' : ''}">
-                <div class="hero-hunt-banner-info">
-                  <div class="hero-hunt-banner-title">
-                    ${hasBattle ? (m.outcome && m.outcome.victory ? `Sieg über ${sp ? sp.name : 'Saurier'} St. ${m.dinoLevel}!` : `Rückzug von ${sp ? sp.name : 'Saurier'} St. ${m.dinoLevel}`) : `Jagdtrupp unterwegs: ${sp ? sp.name : 'Saurier'} St. ${m.dinoLevel}`}
+          let html = `
+            <div class="hd-shell is-${activeHero.rarity}">
+              <header class="hd-header">
+                <button type="button" class="hl-back-btn" data-hero-back-list="1" aria-label="Zurück zur Heldenliste">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                </button>
+                <div class="hd-title-cluster">
+                  <div class="hd-name-line">
+                    <span class="hd-name">${shortName}</span>
+                    <span class="hd-gen-badge">S1</span>
                   </div>
-                  <div class="hero-hunt-banner-sub">
-                    ${hasBattle ? `Heimkehr in ${fmtClock(rem)} · Kampfbericht bereit` : `Eintreffen in ${fmtClock(rem)} · ${(m.heroes || []).length} Helden`}
+                  <div class="hd-crest-row">
+                    <span class="hd-crest-line"></span>
+                    <span class="hd-mini-crest">${renderHeroClassCrestSVG(activeHero.role, 18)}</span>
+                    <span class="hd-skill-sum-pill mono">Skills ${totalSkLv}/36 · +${fmtNum(heroSkillBonus)}</span>
+                    <span class="hd-crest-line"></span>
                   </div>
                 </div>
-                ${
-                  hasBattle
-                    ? `<button class="battle-watch-btn" data-open-battle="${m.battleId}">Kampf ansehen</button>`
-                    : `<button class="jump-btn" data-goto-world-dino="${m.dinoId}">Auf Karte</button>`
+                <div class="hd-skills-nav-pair">
+                  <button type="button" class="hd-mini-nav" data-hero-nav="-1" aria-label="Vorheriger Held">‹</button>
+                  <button type="button" class="hd-mini-nav" data-hero-nav="1" aria-label="Nächster Held">›</button>
+                </div>
+              </header>
+
+              <div class="hd-scroll-body">
+                <div class="hd-skill-cap-banner">
+                  <div class="hd-skill-cap-main">
+                    <span class="hd-skill-cap-title">Fähigkeits-Limit: <strong class="mono">Max. Lv. ${maxAllowedSkillLv}/${MAX_SKILL_LEVEL}</strong></span>
+                    <span class="hd-skill-cap-stars mono">${fullStarsCount}★ / 5★</span>
+                  </div>
+                  <div class="hd-skill-cap-scale mono">0★→Lv.1 · 1★→Lv.2 · 2★→Lv.3 · 3★→Lv.4 · 4★→Lv.5 · 5★→Lv.6</div>
+                </div>
+
+                <div class="hd-paint-row">
+                  <div class="hd-paint-box pvp">
+                    <div class="hd-paint-left">
+                      <div class="paint-icon">${getInventoryIconSVG('pvpPaint', '#f87171')}</div>
+                      <div>
+                        <div class="paint-label">PvP-Malerei</div>
+                        <div class="paint-val mono">${fmtNum(pvpPaint)}</div>
+                      </div>
+                    </div>
+                    <button type="button" class="hd-mini-pill-btn" data-goto-cave="1">Höhle</button>
+                  </div>
+                  <div class="hd-paint-box pve">
+                    <div class="hd-paint-left">
+                      <div class="paint-icon">${getInventoryIconSVG('pvePaint', '#34d399')}</div>
+                      <div>
+                        <div class="paint-label">PvE-Malerei</div>
+                        <div class="paint-val mono">${fmtNum(pvePaint)}</div>
+                      </div>
+                    </div>
+                    <button type="button" class="hd-mini-pill-btn" data-goto-wilderness="1">Wildnis</button>
+                  </div>
+                </div>
+
+                ${renderBranchHTML('pvp', '3× PvP-Fähigkeiten', 'PvP-Malerei', pvpPaint, 'PvP')}
+                ${renderBranchHTML('pve', '3× Dinojagd & Wildnis', 'PvE-Malerei', pvePaint, 'PvE')}
+              </div>
+
+              ${bottomTabsHtml}
+            </div>
+          `;
+          setHtmlPreservingScroll(container, html);
+        }
+
+        // ==================== RUCKSACK & 3-FENSTER AUSRÜSTUNGS-SYSTEM (DETAILS / LEVEL / STUFE) ====================
+        const RUCKSACK_TABS = [
+          { id: 'resources', labelHtml: 'Ressour-<br>cen' },
+          { id: 'boosts', labelHtml: 'Beschleuni-<br>gung' },
+          { id: 'bonus', labelHtml: 'Bonus' },
+          { id: 'gear', labelHtml: 'Ausrüs-<br>tung' },
+          { id: 'other', labelHtml: 'Andere' }
+        ];
+
+        // Bereinigt frühere Fake-Presets und synchronisiert ausschließlich die tatsächlichen Ausrüstungsgegenstände
+        function sanitizeActualGearState() {
+          if (!state) return;
+          if (!Array.isArray(state.equipmentBag)) state.equipmentBag = [];
+
+          // Stelle sicher, dass Amethysten & Riesen-Dodo-Runensteine in bestehenden Spielständen initialisiert sind
+          if (!state.inventory) state.inventory = createInitialInventory();
+          if (typeof state.inventory.amethystSmall !== 'number') state.inventory.amethystSmall = 35;
+          if (typeof state.inventory.amethystLarge !== 'number') state.inventory.amethystLarge = 12;
+          if (typeof state.inventory.dodoEssence !== 'number') state.inventory.dodoEssence = 40;
+
+          if (!state.actualGearCleanedV2) {
+            state.actualGearCleanedV2 = true;
+            // Entferne künstliche rk_preset_* und rk_purple_* Platzhalter aus dem vorherigen Turn
+            state.equipmentBag = state.equipmentBag.filter(
+              (it) => it && !String(it.id || '').startsWith('rk_preset_') && !String(it.id || '').startsWith('rk_purple_')
+            );
+            for (const hDef of HEROES_LIST) {
+              const hState = state.heroes && state.heroes[hDef.id];
+              if (!hState || !hState.equipped) continue;
+              for (const slot of GEAR_SLOTS) {
+                const eq = hState.equipped[slot.key];
+                if (eq && (String(eq.id || '').startsWith('rk_preset_') || String(eq.id || '').startsWith('rk_purple_'))) {
+                  hState.equipped[slot.key] = null;
                 }
-              </div>
-            `;
-          } else if (newestBattle && !newestBattle.read) {
-            html += `
-              <div class="hero-hunt-banner ${newestBattle.victory ? 'victory' : ''}">
-                <div class="hero-hunt-banner-info">
-                  <div class="hero-hunt-banner-title">
-                    Neues Gefecht: ${newestBattle.speciesName} St. ${newestBattle.dinoLevel} (${newestBattle.victory ? 'Sieg' : 'Niederlage'})
-                  </div>
-                  <div class="hero-hunt-banner-sub">
-                    ${newestBattle.heroes.map((h) => h.shortName).join(', ') || 'Jagdtrupp'} · ${newestBattle.rounds.length} Runden
-                  </div>
-                </div>
-                <button class="battle-watch-btn" data-open-battle="${newestBattle.id}">Abspielen</button>
-              </div>
-            `;
-          }
-
-          html += `
-            <div class="gear-subtabs" role="tablist">
-              <button class="gear-subtab-btn ${heroSubTab === 'heroes' ? 'active' : ''}" data-hero-subtab="heroes">
-                Helden (${unlockedCount})
-              </button>
-              <button class="gear-subtab-btn ${heroSubTab === 'skills' ? 'active' : ''}" data-hero-subtab="skills">
-                Skills
-              </button>
-              <button class="gear-subtab-btn ${heroSubTab === 'gear' ? 'active' : ''}" data-hero-subtab="gear">
-                Gear (${bag.length})
-              </button>
-              <button class="gear-subtab-btn ${heroSubTab === 'battles' ? 'active' : ''}" data-hero-subtab="battles">
-                <span>Kämpfe</span>
-                ${unreadBattles > 0 ? `<span class="subtab-unread">${unreadBattles}</span>` : huntLogs.length > 0 ? `<span class="mono" style="opacity:0.75;">(${huntLogs.length})</span>` : ''}
-              </button>
-            </div>
-          `;
-
-          if (heroSubTab === 'battles') {
-            html += buildHeroBattleLogSubTabHTML(huntLogs, activeHuntMarches);
-            container.innerHTML = html;
-            return;
-          }
-
-          if (heroSubTab === 'skills') {
-            const sortedHeroes = [...HEROES_LIST].sort((a, b) => {
-              const ha = (state.heroes && state.heroes[a.id]) || { unlocked: false };
-              const hb = (state.heroes && state.heroes[b.id]) || { unlocked: false };
-              if (ha.unlocked !== hb.unlocked) return ha.unlocked ? -1 : 1;
-              return 0;
-            });
-            if (!HEROES_LIST.some((h) => h.id === selectedGearHeroId)) {
-              selectedGearHeroId = sortedHeroes[0].id;
-            }
-            const activeHero = HEROES_LIST.find((h) => h.id === selectedGearHeroId) || sortedHeroes[0];
-            const activeState = (state.heroes && state.heroes[activeHero.id]) || {
-              unlocked: false,
-              level: 1,
-              stars: 1,
-              shards: 0,
-              equipped: createEmptyEquipped(),
-              skills: createInitialHeroSkills()
-            };
-            const skillsState = ensureHeroSkills(activeState);
-            const activeRoleInfo = GEAR_ROLE_INFO[getHeroRoleKey(activeHero.role)];
-            const activeRarity = RARITY_META[activeHero.rarity];
-            const heroTotalPower = getHeroPower(activeHero, activeState);
-            const skillPowerBonus = getHeroSkillPower(activeState);
-            const totalSkLv = getHeroSkillTotalLevels(activeState);
-            const heroSkillDefs = HERO_SKILLS_MAP[activeHero.id] || { pvp: [], pve: [] };
-
-            html += `
-              <div class="paint-bar">
-                <div class="paint-card pvp">
-                  <div class="paint-left">
-                    <div class="paint-icon">${getInventoryIconSVG('pvpPaint', '#f87171')}</div>
-                    <div>
-                      <div class="paint-label">PvP-Malerei</div>
-                      <div class="paint-val">${fmtNum(pvpPaint)}</div>
-                    </div>
-                  </div>
-                  <button class="paint-src-btn" data-goto-cave="1">Höhle</button>
-                </div>
-                <div class="paint-card pve">
-                  <div class="paint-left">
-                    <div class="paint-icon">${getInventoryIconSVG('pvePaint', '#34d399')}</div>
-                    <div>
-                      <div class="paint-label">PvE-Malerei</div>
-                      <div class="paint-val">${fmtNum(pvePaint)}</div>
-                    </div>
-                  </div>
-                  <button class="paint-src-btn" data-goto-wilderness="1">Wildnis</button>
-                </div>
-              </div>
-            `;
-
-            html += `<div class="gear-hero-strip" role="tablist">`;
-            for (const h of sortedHeroes) {
-              const hs = (state.heroes && state.heroes[h.id]) || { unlocked: false, skills: createInitialHeroSkills() };
-              const skSum = getHeroSkillTotalLevels(hs);
-              const shortName = h.name.split(' ')[0];
-              html += `
-                <button
-                  class="gear-hero-pill ${h.id === activeHero.id ? 'active' : ''} ${hs.unlocked ? '' : 'locked'}"
-                  data-gear-select-hero="${h.id}"
-                >
-                  <span class="gear-hero-pill-name">${shortName}${hs.unlocked ? '' : ' 🔒'}</span>
-                  <span class="gear-hero-pill-sub">${h.role} · Lv.${skSum}/36</span>
-                </button>
-              `;
-            }
-            html += `</div>`;
-
-            html += `
-              <div class="hero-card" style="--rarity-col:${activeRarity.color}; margin-bottom:10px;">
-                <div class="hero-top">
-                  <div class="hero-avatar">${getHeroRoleIconSVG(activeHero.role, activeRarity.color)}</div>
-                  <div class="hero-info">
-                    <div class="hero-name-row">
-                      <span class="hero-name">${activeHero.name}</span>
-                      <span class="gear-role-tag ${activeRoleInfo.cssClass}">${activeRoleInfo.label}</span>
-                    </div>
-                    <div class="hero-bonus-text" style="margin-top:3px;">
-                      ${
-                        activeState.unlocked
-                          ? `Macht: <strong class="mono" style="color:#fbbf24;">${fmtNum(heroTotalPower)}</strong> <span class="mono" style="color:#4ade80;">(Skills +${fmtNum(skillPowerBonus)} · ${totalSkLv}/36)</span>`
-                          : '<span style="color:#fca5a5;">Noch nicht freigeschaltet — in der Heldenhöhle ziehen</span>'
-                      }
-                    </div>
-                  </div>
-                </div>
-              </div>
-            `;
-
-            const renderBranchHTML = (branch, title, reqLabel, paintHave, paintName) => {
-              const list = heroSkillDefs[branch] || [];
-              return `
-                <div class="skill-section ${branch}">
-                  <div class="skill-section-head">
-                    <span class="skill-section-title">${title}</span>
-                    <span class="skill-section-req">${reqLabel}</span>
-                  </div>
-                  <div class="skill-list">
-                    ${list
-                      .map((sk, idx) => {
-                        const lv = (skillsState[branch] && skillsState[branch][idx]) || 1;
-                        const isMax = lv >= MAX_SKILL_LEVEL;
-                        const cost = getSkillUpgradeCost(lv);
-                        const canUp = activeState.unlocked && !isMax && paintHave >= cost;
-                        return `
-                          <div class="skill-row">
-                            <div class="skill-meta">
-                              <div class="skill-row-head">
-                                <span class="skill-name">${sk.name}</span>
-                                <span class="skill-lvl-badge ${isMax ? 'max' : ''}">Lv. ${lv}/${MAX_SKILL_LEVEL}</span>
-                              </div>
-                              <div class="skill-desc">${sk.desc(lv)}</div>
-                              <div class="skill-source">Quelle: Heldenhöhle & Wildnis</div>
-                            </div>
-                            ${
-                              isMax
-                                ? `<span class="skill-max-tag">MAX</span>`
-                                : `<button class="skill-up-btn ${branch}" data-upgrade-skill="${activeHero.id}|${branch}|${idx}" ${canUp ? '' : 'disabled'}>
-                                    <span>${activeState.unlocked ? 'Aufwerten' : 'Gesperrt'}</span>
-                                    <span>${cost} ${paintName}</span>
-                                  </button>`
-                            }
-                          </div>
-                        `;
-                      })
-                      .join('')}
-                  </div>
-                </div>
-              `;
-            };
-
-            html += `
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;padding:0 2px;">
-                <span style="font-size:11.5px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:#fde68a;">6 Fähigkeiten (Max. Lv. 6)</span>
-                <span style="font-size:10px;color:var(--text-muted);">+120 Macht pro Stufe</span>
-              </div>
-            `;
-            html += renderBranchHTML('pvp', '3× PvP-Fähigkeiten', 'Bedarf: PvP-Malerei', pvpPaint, 'PvP-Malerei');
-            html += renderBranchHTML('pve', '3× Dinojagd & Wildnis', 'Bedarf: PvE-Malerei', pvePaint, 'PvE-Malerei');
-
-            container.innerHTML = html;
-            return;
-          }
-
-          if (heroSubTab === 'gear') {
-            // Sicherstellen, dass ein gültiger Held ausgewählt ist
-            const sortedHeroes = [...HEROES_LIST].sort((a, b) => {
-              const ha = (state.heroes && state.heroes[a.id]) || { unlocked: false };
-              const hb = (state.heroes && state.heroes[b.id]) || { unlocked: false };
-              if (ha.unlocked !== hb.unlocked) return ha.unlocked ? -1 : 1;
-              return 0;
-            });
-            if (!HEROES_LIST.some((h) => h.id === selectedGearHeroId)) {
-              selectedGearHeroId = sortedHeroes[0].id;
-            }
-            const activeHero = HEROES_LIST.find((h) => h.id === selectedGearHeroId) || sortedHeroes[0];
-            const activeState = (state.heroes && state.heroes[activeHero.id]) || {
-              unlocked: false,
-              level: 1,
-              stars: 1,
-              shards: 0,
-              equipped: createEmptyEquipped()
-            };
-            const activeRoleKey = getHeroRoleKey(activeHero.role);
-            const activeRoleInfo = GEAR_ROLE_INFO[activeRoleKey];
-            const activeRarity = RARITY_META[activeHero.rarity];
-            const heroTotalPower = getHeroPower(activeHero, activeState);
-            const heroGearBonus = getHeroGearPower(activeState);
-
-            html += `<div class="gear-hero-strip" role="tablist">`;
-            for (const h of sortedHeroes) {
-              const hs = (state.heroes && state.heroes[h.id]) || { unlocked: false, equipped: createEmptyEquipped() };
-              const eqCount = getHeroEquippedCount(hs);
-              const shortName = h.name.split(' ')[0];
-              html += `
-                <button
-                  class="gear-hero-pill ${h.id === activeHero.id ? 'active' : ''} ${hs.unlocked ? '' : 'locked'}"
-                  data-gear-select-hero="${h.id}"
-                >
-                  <span class="gear-hero-pill-name">${shortName}${hs.unlocked ? '' : ' 🔒'}</span>
-                  <span class="gear-hero-pill-sub">${h.role} · ${eqCount}/4</span>
-                </button>
-              `;
-            }
-            html += `</div>`;
-
-            // Ausgewählter Held + 2x2 Ausrüstungs-Slots
-            html += `
-              <div class="hero-card" style="--rarity-col:${activeRarity.color}; margin-bottom:10px;">
-                <div class="hero-top">
-                  <div class="hero-avatar">${getHeroRoleIconSVG(activeHero.role, activeRarity.color)}</div>
-                  <div class="hero-info">
-                    <div class="hero-name-row">
-                      <span class="hero-name">${activeHero.name}</span>
-                      <span class="gear-role-tag ${activeRoleInfo.cssClass}">${activeRoleInfo.label}</span>
-                    </div>
-                    <div class="hero-bonus-text" style="margin-top:3px;">
-                      ${
-                        activeState.unlocked
-                          ? `Gesamtmacht: <strong class="mono" style="color:#fbbf24;">${fmtNum(heroTotalPower)}</strong> <span class="mono" style="color:#4ade80;">(Gear +${fmtNum(heroGearBonus)})</span>`
-                          : '<span style="color:#fca5a5;">Noch nicht freigeschaltet — in der Heldenhöhle ziehen</span>'
-                      }
-                    </div>
-                  </div>
-                </div>
-
-                <div style="font-size:11.5px; font-weight:700; color:#fdba74;">Angelegte ${activeRoleInfo.label}-Ausrüstung (4 Slots):</div>
-                <div class="gear-equip-grid">
-            `;
-
-            for (const slot of GEAR_SLOTS) {
-              const eq = activeState.equipped ? activeState.equipped[slot.key] : null;
-              if (eq) {
-                const rInfo = GEAR_RARITY_MAP[eq.rarity] || GEAR_RARITIES[0];
-                html += `
-                  <div class="gear-slot filled gear-rarity-${eq.rarity}">
-                    <div>
-                      <div class="gear-slot-head">
-                        <span>${slot.title}</span>
-                        <span style="color:${rInfo.color};">${rInfo.label}</span>
-                      </div>
-                      <div class="gear-slot-name">${eq.name.replace(/\s*\([^)]*\)$/, '')}</div>
-                      <div class="gear-slot-stat">${eq.stat}</div>
-                    </div>
-                    <button class="gear-slot-btn unequip" data-gear-unequip="${activeHero.id}|${slot.key}">Ablegen</button>
-                  </div>
-                `;
-              } else {
-                html += `
-                  <div class="gear-slot">
-                    <div class="gear-slot-head">
-                      <span>${slot.title}</span>
-                      <span>Leer</span>
-                    </div>
-                    <div style="font-size:10.5px; color:var(--text-muted);">Klasse: ${activeRoleInfo.label}</div>
-                  </div>
-                `;
               }
             }
-
-            html += `</div></div>`;
-
-            // Verfügbares Gear-Inventar (gefiltert nach Helden-Klasse oder alle)
-            const rarityRank = { gold: 0, purple: 1, blue: 2, green: 3, grey: 4 };
-            const matchingBag = bag
-              .filter((it) => gearBagShowAll || it.role === activeRoleKey)
-              .sort((a, b) => (rarityRank[a.rarity] ?? 5) - (rarityRank[b.rarity] ?? 5) || (b.bonus || 0) - (a.bonus || 0));
-
-            html += `
-              <div class="hero-card" style="--rarity-col:rgba(214,158,92,0.55);">
-                <div class="hero-name-row" style="margin-bottom:2px;">
-                  <span style="font-size:12.5px; font-weight:700; color:#fde68a;">
-                    ${gearBagShowAll ? `Gesamter Ausrüstungs-Rucksack (${matchingBag.length})` : `Verfügbar für ${activeRoleInfo.label} (${matchingBag.length})`}
-                  </span>
-                  <button class="jump-btn" data-gear-toggle-all="1">
-                    ${gearBagShowAll ? `Nur ${activeRoleInfo.label}` : `Alle Klassen (${bag.length})`}
-                  </button>
-                </div>
-                <div class="gear-bag-list">
-            `;
-
-            if (matchingBag.length === 0) {
-              html += `
-                <div style="font-size:11.5px; color:var(--text-muted); padding:6px 2px; line-height:1.4;">
-                  Keine ungenutzte ${activeRoleInfo.label}-Ausrüstung im Rucksack. Öffne Ausrüstungskisten oder sende Späher in die Wildnis!
-                </div>
-              `;
+            // Falls gar keine Ausrüstung vorhanden ist, stelle die echten Starter-Gegenstände bereit
+            const hasAnyEquipped = HEROES_LIST.some((h) => {
+              const hs = state.heroes && state.heroes[h.id];
+              return hs && hs.equipped && GEAR_SLOTS.some((s) => Boolean(hs.equipped[s.key]));
+            });
+            if (state.equipmentBag.length === 0 && !hasAnyEquipped) {
+              state.equipmentBag = createInitialEquipmentBag();
             } else {
-              for (const item of matchingBag) {
-                const roleInfo = GEAR_ROLE_INFO[item.role] || GEAR_ROLE_INFO.melee;
-                const slotObj = GEAR_SLOTS.find((s) => s.key === item.slot);
-                const rMeta = GEAR_RARITY_MAP[item.rarity] || GEAR_RARITIES[0];
-                const matchesHero = item.role === activeRoleKey && activeState.unlocked;
-                html += `
-                  <div class="gear-bag-item gear-rarity-${item.rarity}">
-                    <div class="gear-bag-meta">
-                      <div class="gear-bag-name">${item.name}</div>
-                      <div class="gear-bag-sub">
-                        <span class="gear-role-tag ${roleInfo.cssClass}">${roleInfo.label}</span>
-                        <span>${slotObj ? slotObj.title : item.slot}</span>
-                        <span class="mono" style="color:#fde68a;">${item.stat}</span>
-                      </div>
-                    </div>
-                    <div class="gear-bag-btns">
-                      <button
-                        class="gear-slot-btn"
-                        data-gear-equip="${activeHero.id}|${item.id}"
-                        ${matchesHero ? '' : 'disabled'}
-                      >
-                        ${!activeState.unlocked ? 'Gesperrt' : item.role === activeRoleKey ? 'Anlegen' : roleInfo.label}
-                      </button>
-                      <button class="gear-slot-btn dismantle" data-gear-dismantle="${item.id}">
-                        +${rMeta.xpValue} XP
-                      </button>
-                    </div>
-                  </div>
-                `;
+              // Stelle sicher, dass mindestens 2 goldene Ausrüstungsteile im Rucksack sind, um das Opfern beim Meister-Schmieden zu testen
+              const goldInBag = state.equipmentBag.filter((it) => it && it.rarity === 'gold').length;
+              if (goldInBag < 2) {
+                const starters = createInitialEquipmentBag().filter((it) => it.rarity === 'gold');
+                for (const stItem of starters) {
+                  if (!state.equipmentBag.some((b) => b.id === stItem.id)) {
+                    state.equipmentBag.push(stItem);
+                  }
+                }
               }
             }
-
-            html += `</div></div>`;
-            container.innerHTML = html;
-            return;
           }
 
-          // Standard-Ansicht: Helden-Übersicht & Aufwertung
-          const filters = [
-            { id: 'all', label: `Alle (${HEROES_LIST.length})` },
-            { id: 'unlocked', label: `Aktiv (${unlockedCount})` },
-            { id: 'Tank', label: 'Tank' },
-            { id: 'Fernkampf', label: 'Fernkampf' },
-            { id: 'Nahkampf', label: 'Nahkampf' }
-          ];
+          // Synchronisiere die berechneten Werte (+XX Stufe, Lv.X Meisterschaft, Kampfkraft) auf allen echten Items
+          for (const hDef of HEROES_LIST) {
+            const hState = state.heroes && state.heroes[hDef.id];
+            if (!hState || !hState.equipped) continue;
+            for (const slot of GEAR_SLOTS) {
+              if (hState.equipped[slot.key]) {
+                syncGearItemComputedStats(hState.equipped[slot.key]);
+              }
+            }
+          }
+          for (const item of state.equipmentBag) {
+            if (item) {
+              delete item.ownerHeroId;
+              syncGearItemComputedStats(item);
+            }
+          }
+        }
 
-          html += `
-            <div class="stat-grid" style="margin-bottom:10px;">
-              <div class="stat-box">
-                <div class="stat-label">Stammes-Macht (Helden + Gear + Truppen)</div>
-                <div class="stat-value" style="color:#fbbf24;">${fmtNum(totalPower)} <span style="font-size:10.5px;color:var(--text-muted);font-weight:500;">(Truppen ${fmtNum(troopPower)})</span></div>
-              </div>
-              <div class="stat-box">
-                <div class="stat-label">Verfügbare Helden-XP</div>
-                <div class="stat-value" style="color:#60a5fa;">${fmtNum(heroXp)} XP</div>
-              </div>
-            </div>
-            <button class="btn-primary" style="margin-bottom:12px;" data-goto-cave="1">
-              Heldenhöhle öffnen · ${bones} Knochen · ${goldenBones} Gold
-            </button>
-            <div class="filter-row" role="tablist">
-              ${filters
-                .map((f) => `<button class="filter-btn ${heroFilter === f.id ? 'active' : ''}" data-hero-filter="${f.id}">${f.label}</button>`)
-                .join('')}
-            </div>
-            <div class="card-list">
+        function renderRucksackGearArtSVG(slotKey, rarityKey = 'gold') {
+          const isPurple = rarityKey === 'purple';
+          const isBlue = rarityKey === 'blue';
+          const isGreen = rarityKey === 'green';
+          const metalLight = isPurple ? '#e9d5ff' : isBlue ? '#bfdbfe' : isGreen ? '#bbf7d0' : '#fde68a';
+          const metalMid = isPurple ? '#9333ea' : isBlue ? '#2563eb' : isGreen ? '#16a34a' : '#d97706';
+          const leatherDark = isPurple ? '#3b1d5e' : isBlue ? '#1e3a8a' : isGreen ? '#14532d' : '#451a03';
+          const leatherMid = isPurple ? '#6d28d9' : isBlue ? '#1d4ed8' : isGreen ? '#15803d' : '#92400e';
+          const leatherLight = isPurple ? '#a78bfa' : isBlue ? '#60a5fa' : isGreen ? '#4ade80' : '#d97706';
+          const glowCol = isPurple ? '#4ade80' : isBlue ? '#38bdf8' : '#ef4444';
+
+          if (slotKey === 'waffe') {
+            return `
+              <svg class="rk-gear-art-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                <ellipse cx="32" cy="52" rx="18" ry="5" fill="rgba(9,18,34,0.35)"/>
+                <path d="M18 38 L36 14 C39 11 45 11 48 15 L52 21 C54 25 51 31 46 34 L34 42 L26 52 L16 46 Z" fill="${leatherDark}" stroke="#1e1b18" stroke-width="2.2" stroke-linejoin="round"/>
+                <path d="M22 35 L37 16 C40 13 45 14 48 18 L43 29 L29 39 Z" fill="${leatherMid}"/>
+                <path d="M28 27 L41 16 L47 21 L34 33 Z" fill="${metalMid}" stroke="${metalLight}" stroke-width="1.4"/>
+                <path d="M16 42 L26 35 L31 41 L22 50 Z" fill="${leatherLight}" stroke="#1e1b18" stroke-width="1.8"/>
+                <path d="M23 47 L27 54 M28 43 L33 51 M33 39 L38 46" stroke="#1e1b18" stroke-width="2.6" stroke-linecap="round"/>
+                <circle cx="37" cy="24" r="2.6" fill="${glowCol}" stroke="#fff" stroke-width="0.9"/>
+              </svg>
+            `;
+          }
+          if (slotKey === 'ruestung') {
+            return `
+              <svg class="rk-gear-art-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                <ellipse cx="32" cy="48" rx="22" ry="6" fill="rgba(9,18,34,0.38)"/>
+                <path d="M10 28 C10 20 54 20 54 28 L52 40 C52 47 12 47 12 40 Z" fill="${leatherDark}" stroke="#1e1b18" stroke-width="2.4"/>
+                <path d="M12 27 C12 21 52 21 52 27 C52 33 12 33 12 27 Z" fill="${leatherMid}" stroke="${leatherLight}" stroke-width="1.5"/>
+                <rect x="23" y="27" width="18" height="17" rx="3.5" fill="${metalMid}" stroke="${metalLight}" stroke-width="2"/>
+                <rect x="27" y="31" width="10" height="9" rx="1.8" fill="${glowCol}" stroke="#fff" stroke-width="1.1"/>
+                <path d="M30 31v9M34 31v9" stroke="#1e1b18" stroke-width="1.4"/>
+                <circle cx="17" cy="35" r="2.2" fill="${metalLight}"/>
+                <circle cx="47" cy="35" r="2.2" fill="${metalLight}"/>
+              </svg>
+            `;
+          }
+          if (slotKey === 'helm') {
+            return `
+              <svg class="rk-gear-art-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                <ellipse cx="32" cy="48" rx="22" ry="6" fill="rgba(9,18,34,0.38)"/>
+                <path d="M11 33 C11 22 24 17 32 17 C40 17 53 22 53 33 C53 41 44 45 32 45 C20 45 11 41 11 33 Z" fill="${leatherDark}" stroke="#1e1b18" stroke-width="2.3"/>
+                <path d="M14 31 C16 23 25 20 32 20 C39 20 48 23 50 31" fill="${leatherMid}"/>
+                <rect x="13" y="25" width="16" height="13" rx="4" fill="#1e293b" stroke="${metalLight}" stroke-width="2.2"/>
+                <rect x="35" y="25" width="16" height="13" rx="4" fill="#1e293b" stroke="${metalLight}" stroke-width="2.2"/>
+                <rect x="15.5" y="27.5" width="11" height="8" rx="2.2" fill="${isPurple ? '#4ade80' : '#38bdf8'}" fill-opacity="0.78"/>
+                <rect x="37.5" y="27.5" width="11" height="8" rx="2.2" fill="${isPurple ? '#4ade80' : '#38bdf8'}" fill-opacity="0.78"/>
+                <path d="M17 29h5M39 29h5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+                <path d="M29 30h6" stroke="${metalLight}" stroke-width="2.6" stroke-linecap="round"/>
+              </svg>
+            `;
+          }
+          return `
+            <svg class="rk-gear-art-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <ellipse cx="33" cy="51" rx="20" ry="5.5" fill="rgba(9,18,34,0.38)"/>
+              <path d="M20 14 H36 L38 33 L50 40 C53 42 53 48 48 49 H18 C15 49 14 45 15 40 L18 22 Z" fill="${leatherDark}" stroke="#1e1b18" stroke-width="2.3" stroke-linejoin="round"/>
+              <path d="M21 16 H35 L36 33 L47 39 C49 40 49 44 46 45 H19 L21 16 Z" fill="${leatherMid}"/>
+              <rect x="18" y="13" width="19" height="6" rx="2.5" fill="#e7e5e4" stroke="#94a3b8" stroke-width="1.3"/>
+              <path d="M15 45 H51 V49 H15 Z" fill="${metalMid}" stroke="${metalLight}" stroke-width="1.4"/>
+              <path d="M22 27 H36 M22 33 H37" stroke="${metalLight}" stroke-width="2" stroke-linecap="round"/>
+              <circle cx="34" cy="38" r="2.3" fill="${glowCol}" stroke="#fff" stroke-width="0.9"/>
+            </svg>
           `;
+        }
 
-          const rarityOrder = { legendary: 0, epic: 1, rare: 2 };
-          const filtered = HEROES_LIST.filter((h) => {
-            const hs = state.heroes && state.heroes[h.id];
-            if (heroFilter === 'unlocked') return hs && hs.unlocked;
-            if (heroFilter === 'Tank' || heroFilter === 'Fernkampf' || heroFilter === 'Nahkampf') return h.role === heroFilter;
-            return true;
-          }).sort((a, b) => {
-            const ha = (state.heroes && state.heroes[a.id]) || { unlocked: false };
-            const hb = (state.heroes && state.heroes[b.id]) || { unlocked: false };
-            if (ha.unlocked !== hb.unlocked) return ha.unlocked ? -1 : 1;
-            return rarityOrder[a.rarity] - rarityOrder[b.rarity];
+        // Gibt ausschließlich die TATSÄCHLICHEN Ausrüstungsgegenstände zurück (1:1 identisch mit Helden & Rucksack)
+        function getRucksackGearEntries() {
+          sanitizeActualGearState();
+          const entries = [];
+          const bag = Array.isArray(state.equipmentBag) ? state.equipmentBag : [];
+
+          // 1. Tatsächlich angelegte Ausrüstung auf den Helden
+          for (const hDef of HEROES_LIST) {
+            const hState = state.heroes && state.heroes[hDef.id];
+            if (!hState || !hState.equipped) continue;
+            for (const slot of GEAR_SLOTS) {
+              const eq = hState.equipped[slot.key];
+              if (eq) {
+                syncGearItemComputedStats(eq);
+                entries.push({
+                  key: `eq:${hDef.id}:${slot.key}`,
+                  source: 'equipped',
+                  heroId: hDef.id,
+                  slotKey: slot.key,
+                  item: eq
+                });
+              }
+            }
+          }
+
+          // 2. Tatsächlich unangelegte Ausrüstung im Rucksack (ohne Fake-Heldenporträt)
+          for (const item of bag) {
+            if (!item) continue;
+            syncGearItemComputedStats(item);
+            entries.push({
+              key: `bag:${item.id}`,
+              source: 'bag',
+              heroId: null,
+              slotKey: item.slot,
+              item
+            });
+          }
+
+          const rarityOrder = { gold: 0, purple: 1, blue: 2, green: 3, grey: 4 };
+          entries.sort((a, b) => {
+            // Angelegte Items zuerst, danach nach Seltenheit, Meisterschafts-Level und Aufwertungs-Stufe
+            if (a.source !== b.source) return a.source === 'equipped' ? -1 : 1;
+            const rDiff = (rarityOrder[a.item.rarity] ?? 5) - (rarityOrder[b.item.rarity] ?? 5);
+            if (rDiff !== 0) return rDiff;
+            const lvDiff = (b.item.masteryLevel || 0) - (a.item.masteryLevel || 0);
+            if (lvDiff !== 0) return lvDiff;
+            return (b.item.enhanceLevel || 0) - (a.item.enhanceLevel || 0);
           });
 
-          if (!filtered.length) {
-            html += `<div class="stat-box"><p class="info-line">Keine Helden in dieser Kategorie.</p></div>`;
+          return entries;
+        }
+
+        function resolveGearEntryByKey(entryKey) {
+          const entries = getRucksackGearEntries();
+          if (!entryKey) return entries[0] || null;
+          return entries.find((e) => e.key === entryKey) || entries[0] || null;
+        }
+
+        function openGearSystemModal(entryKey, mode = 'details') {
+          const entry = resolveGearEntryByKey(entryKey);
+          if (!entry) {
+            SoundFX.play('error');
+            showToast('Keine Ausrüstung vorhanden. Öffne zuerst eine Ausrüstungskiste!', 'warn');
+            return;
+          }
+          gearModalState = {
+            open: true,
+            mode: mode || 'details',
+            entryKey: entry.key,
+            swapDrawerOpen: false,
+            goldPickerOpen: false,
+            selectedGoldIds: [],
+            queuedSmallAmethyst: 0,
+            queuedLargeAmethyst: 0,
+            queuedFodderIds: []
+          };
+          selectedRucksackKey = entry.key;
+          renderAll();
+        }
+
+        function closeGearSystemModal() {
+          gearModalState.open = false;
+          renderAll();
+        }
+
+        function computeQueuedEnhancePreview(item) {
+          const inv = state.inventory || {};
+          const bag = Array.isArray(state.equipmentBag) ? state.equipmentBag : [];
+          const qSmall = Math.max(0, Math.min(inv.amethystSmall || 0, gearModalState.queuedSmallAmethyst || 0));
+          const qLarge = Math.max(0, Math.min(inv.amethystLarge || 0, gearModalState.queuedLargeAmethyst || 0));
+          const validFodderIds = (gearModalState.queuedFodderIds || []).filter((fid) =>
+            bag.some((b) => b && String(b.id) === String(fid) && String(b.id) !== String(item.id))
+          );
+
+          let fodderXp = 0;
+          for (const fid of validFodderIds) {
+            const bItem = bag.find((b) => b && String(b.id) === String(fid));
+            if (bItem) {
+              const rMeta = GEAR_RARITY_MAP[bItem.rarity] || GEAR_RARITIES[0];
+              fodderXp += Number(rMeta.xpValue || 15) + Number(bItem.investedEnhanceXp || 0);
+            }
           }
 
-          for (const hero of filtered) {
-            const hs = (state.heroes && state.heroes[hero.id]) || {
-              unlocked: false,
-              level: 1,
-              stars: 1,
-              shards: 0,
-              equipped: createEmptyEquipped()
-            };
-            const rMeta = RARITY_META[hero.rarity];
-            const bonusPct = getHeroEffectiveBonusPct(hero, hs);
-            const power = getHeroPower(hero, hs);
-            const gearCount = getHeroEquippedCount(hs);
-            const starsStr = hs.unlocked ? '★'.repeat(hs.stars) + '☆'.repeat(5 - hs.stars) : 'Noch nicht rekrutiert';
-            const lvlCost = getHeroLevelCost(hs.level);
-            const shardReq = hs.unlocked ? getHeroStarShardCost(hs.stars) : 10;
+          const addedXp = qSmall * 10 + qLarge * 100 + fodderXp;
+          let simLevel = Math.max(0, Math.floor(Number(item.enhanceLevel || 0)));
+          let simXp = Math.max(0, Math.floor(Number(item.enhanceXp || 0))) + addedXp;
 
-            const pipsHtml = hs.unlocked
-              ? `<div class="hero-gear-pips">
-                  ${GEAR_SLOTS.map((s) => {
-                    const eq = hs.equipped && hs.equipped[s.key];
-                    return `<span class="hero-gear-pip ${eq ? `filled gear-rarity-${eq.rarity}` : ''}" title="${s.title}">${s.short}</span>`;
-                  }).join('')}
-                  <span style="font-size:10px;color:var(--text-muted);margin-left:2px;">Gear ${gearCount}/4</span>
-                </div>`
+          while (simLevel < 100 && simXp >= getGearEnhanceXpRequired(simLevel)) {
+            simXp -= getGearEnhanceXpRequired(simLevel);
+            simLevel += 1;
+          }
+          const nextReq = getGearEnhanceXpRequired(simLevel);
+          return {
+            qSmall,
+            qLarge,
+            validFodderIds,
+            addedXp,
+            simLevel,
+            simXp,
+            nextReq
+          };
+        }
+
+        function autoSelectAmethystsForNextStage(item) {
+          const inv = state.inventory || {};
+          const curLv = Math.max(0, Math.floor(Number(item.enhanceLevel || 0)));
+          if (curLv >= 100) {
+            showToast('Maximale Aufwertungs-Stufe (+100) bereits erreicht!', 'info');
+            return;
+          }
+          const preview = computeQueuedEnhancePreview(item);
+          // Berechne wie viel XP bis zur nächsten Stufe ab preview.simLevel fehlt
+          const neededToNext = Math.max(10, preview.nextReq - preview.simXp);
+          let rem = neededToNext;
+
+          const availLarge = Math.max(0, (inv.amethystLarge || 0) - preview.qLarge);
+          const availSmall = Math.max(0, (inv.amethystSmall || 0) - preview.qSmall);
+
+          let addLarge = 0;
+          let addSmall = 0;
+
+          if (rem >= 100 && availLarge > 0) {
+            addLarge = Math.min(availLarge, Math.floor(rem / 100));
+            rem -= addLarge * 100;
+          }
+          if (rem > 0 && availSmall > 0) {
+            addSmall = Math.min(availSmall, Math.ceil(rem / 10));
+            rem -= addSmall * 10;
+          }
+          if (rem > 0 && availLarge > addLarge) {
+            addLarge += 1;
+            rem = 0;
+          }
+
+          if (addLarge === 0 && addSmall === 0) {
+            SoundFX.play('error');
+            showToast('Keine weiteren Amethysten verfügbar! Jage Dinos auf der Weltkarte für Nachschub.', 'warn');
+            return;
+          }
+          gearModalState.queuedLargeAmethyst = preview.qLarge + addLarge;
+          gearModalState.queuedSmallAmethyst = preview.qSmall + addSmall;
+          SoundFX.play('tap');
+          renderAll();
+        }
+
+        function confirmGearEnhancement() {
+          const entry = resolveGearEntryByKey(gearModalState.entryKey);
+          if (!entry || !entry.item) return;
+          const item = entry.item;
+          const preview = computeQueuedEnhancePreview(item);
+          if (preview.addedXp <= 0) {
+            // Falls noch nichts ausgewählt wurde, versuche automatisch für +1 Stufe auszuwählen
+            autoSelectAmethystsForNextStage(item);
+            const afterAuto = computeQueuedEnhancePreview(item);
+            if (afterAuto.addedXp <= 0) return;
+            return confirmGearEnhancement();
+          }
+
+          // Materialien & Futter-Ausrüstung abziehen
+          state.inventory.amethystSmall = Math.max(0, (state.inventory.amethystSmall || 0) - preview.qSmall);
+          state.inventory.amethystLarge = Math.max(0, (state.inventory.amethystLarge || 0) - preview.qLarge);
+          if (preview.validFodderIds.length > 0 && Array.isArray(state.equipmentBag)) {
+            state.equipmentBag = state.equipmentBag.filter((b) => !preview.validFodderIds.includes(String(b.id)));
+          }
+
+          const oldLv = Number(item.enhanceLevel || 0);
+          item.enhanceLevel = preview.simLevel;
+          item.enhanceXp = preview.simXp;
+          item.investedEnhanceXp = Number(item.investedEnhanceXp || 0) + preview.addedXp;
+          syncGearItemComputedStats(item);
+
+          gearModalState.queuedSmallAmethyst = 0;
+          gearModalState.queuedLargeAmethyst = 0;
+          gearModalState.queuedFodderIds = [];
+
+          if (item.enhanceLevel > oldLv) {
+            SoundFX.play('horn');
+            showToast(`${item.name.replace(/\s*\([^)]*\)$/, '')} auf Stufe +${item.enhanceLevel} aufgewertet (${item.stat})!`, 'ok');
+          } else {
+            SoundFX.play('complete');
+            showToast(`+${preview.addedXp} Ausrüstungs-XP hinzugefügt (${item.enhanceXp}/${preview.nextReq}).`, 'ok');
+          }
+          saveState();
+          renderAll();
+        }
+
+        function confirmGearMasteryForging() {
+          const entry = resolveGearEntryByKey(gearModalState.entryKey);
+          if (!entry || !entry.item) return;
+          const item = entry.item;
+          const curMastery = Math.max(0, Math.floor(Number(item.masteryLevel || 0)));
+          if (curMastery >= 20) {
+            SoundFX.play('tap');
+            showToast('Maximales Meisterschafts-Level (Lv. 20) bereits erreicht!', 'info');
+            return;
+          }
+
+          const reqDodo = getRequiredDodoEssenceForMastery(curMastery);
+          const reqGold = getRequiredGoldenGearForMastery(curMastery);
+          const haveDodo = (state.inventory && state.inventory.dodoEssence) || 0;
+
+          if (haveDodo < reqDodo) {
+            SoundFX.play('error');
+            showToast(`Benötigt ${reqDodo} Dodoeier (${haveDodo}/${reqDodo}) aus dem Event „Riesen-Dodo-Jagd“.`, 'err');
+            return;
+          }
+
+          const bag = Array.isArray(state.equipmentBag) ? state.equipmentBag : [];
+          const availGoldItems = bag.filter((b) => b && b.rarity === 'gold' && String(b.id) !== String(item.id));
+          let chosenIds = (gearModalState.selectedGoldIds || []).filter((gid) =>
+            availGoldItems.some((g) => String(g.id) === String(gid))
+          );
+
+          // Falls noch nicht genug manuell ausgewählt wurden, fülle automatisch mit verfügbaren goldenen Items auf
+          if (chosenIds.length < reqGold) {
+            for (const g of availGoldItems) {
+              if (!chosenIds.includes(String(g.id))) {
+                chosenIds.push(String(g.id));
+              }
+              if (chosenIds.length >= reqGold) break;
+            }
+          }
+
+          if (chosenIds.length < reqGold) {
+            SoundFX.play('error');
+            showToast(
+              `Benötigt ${reqGold}× goldene (Mythische) Ausrüstung im Rucksack zum Opfern (${availGoldItems.length}/${reqGold} verfügbar).`,
+              'err'
+            );
+            return;
+          }
+
+          const sacrificeIds = chosenIds.slice(0, reqGold);
+          state.inventory.dodoEssence -= reqDodo;
+          state.equipmentBag = bag.filter((b) => !sacrificeIds.includes(String(b.id)));
+
+          item.masteryLevel = curMastery + 1;
+          item.investedDodoEssence = Number(item.investedDodoEssence || 0) + reqDodo;
+          syncGearItemComputedStats(item);
+
+          gearModalState.selectedGoldIds = [];
+          gearModalState.goldPickerOpen = false;
+
+          SoundFX.play('horn');
+          showToast(
+            `Meister-Schmieden erfolgreich! ${item.name.replace(/\s*\([^)]*\)$/, '')} erreicht Lv. ${item.masteryLevel} (+${item.masteryLevel * 10}% Werte)!`,
+            'ok'
+          );
+          saveState();
+          renderAll();
+        }
+
+        function computeGearReforgeRefund(item) {
+          if (!item) return { canReforge: false, totalXp: 0, refundXp: 0, refundLarge: 0, refundSmall: 0, totalDodo: 0, refundDodo: 0 };
+          const enhLv = Number(item.enhanceLevel || 0);
+          const mastLv = Number(item.masteryLevel || 0);
+          const enhXp = Number(item.enhanceXp || 0);
+          if (enhLv <= 0 && mastLv <= 0 && enhXp <= 0) {
+            return { canReforge: false, totalXp: 0, refundXp: 0, refundLarge: 0, refundSmall: 0, totalDodo: 0, refundDodo: 0 };
+          }
+          let totalXp = Number(item.investedEnhanceXp || 0);
+          if (totalXp <= 0) {
+            for (let l = 0; l < enhLv; l++) totalXp += getGearEnhanceXpRequired(l);
+            totalXp += enhXp;
+          }
+          let totalDodo = Number(item.investedDodoEssence || 0);
+          if (totalDodo <= 0) {
+            for (let m = 0; m < mastLv; m++) totalDodo += getRequiredDodoEssenceForMastery(m);
+          }
+
+          // Hälfte (50%) der verwendeten Ressourcen zurückerstatten
+          const refundXp = Math.floor(totalXp * 0.5);
+          const refundLarge = Math.floor(refundXp / 100);
+          const refundSmall = Math.max(totalXp > 0 && refundLarge === 0 ? 1 : 0, Math.floor((refundXp % 100) / 10));
+          const refundDodo = totalDodo > 0 ? Math.max(1, Math.floor(totalDodo * 0.5)) : 0;
+
+          return {
+            canReforge: true,
+            totalXp,
+            refundXp,
+            refundLarge,
+            refundSmall,
+            totalDodo,
+            refundDodo
+          };
+        }
+
+        function requestReforgeGearEntry() {
+          const entry = resolveGearEntryByKey(gearModalState.entryKey);
+          if (!entry || !entry.item) return;
+          const refundInfo = computeGearReforgeRefund(entry.item);
+          if (!refundInfo.canReforge) {
+            SoundFX.play('tap');
+            showToast('Diese Ausrüstung ist bereits auf Stufe 0 (+0 / Lv. 0).', 'info');
+            return;
+          }
+          SoundFX.play('tap');
+          gearModalState.reforgeConfirmOpen = true;
+          renderAll();
+        }
+
+        function executeReforgeGearEntry() {
+          const entry = resolveGearEntryByKey(gearModalState.entryKey);
+          if (!entry || !entry.item) return;
+          const item = entry.item;
+          const refund = computeGearReforgeRefund(item);
+          if (!refund.canReforge) {
+            gearModalState.reforgeConfirmOpen = false;
+            renderAll();
+            return;
+          }
+
+          if (refund.refundLarge > 0) addInventoryItem('amethystLarge', refund.refundLarge);
+          if (refund.refundSmall > 0) addInventoryItem('amethystSmall', refund.refundSmall);
+          if (refund.refundDodo > 0) addInventoryItem('dodoEssence', refund.refundDodo);
+
+          item.enhanceLevel = 0;
+          item.enhanceXp = 0;
+          item.masteryLevel = 0;
+          item.investedEnhanceXp = 0;
+          item.investedDodoEssence = 0;
+          syncGearItemComputedStats(item);
+
+          gearModalState.reforgeConfirmOpen = false;
+
+          SoundFX.play('stoke');
+          showToast(
+            `Auf 0 zurückgesetzt! 50% Rückerstattung: +${refund.refundLarge} Urzeit-Amethyst, +${refund.refundSmall} Splitter-Amethyst & +${refund.refundDodo} Dodoeier!`,
+            'ok'
+          );
+          saveState();
+          renderAll();
+        }
+
+        function renderEmpowermentMilestonesHTML(roleLabel, currentEnhanceLv, highlightNext = false) {
+          const milestones = [
+            { req: 20, badgeCls: 'm20', text: `(Expedition) ${roleLabel}-Verteidigung`, val: '+20.0%' },
+            { req: 40, badgeCls: 'm40', text: '(Wildnis) Helden-Lebenspunkte', val: '+7.5%' },
+            { req: 60, badgeCls: 'm60', text: `(Expedition) ${roleLabel}-Angriff`, val: '+30.0%' },
+            { req: 80, badgeCls: 'm80', text: '(Wildnis) Helden-Verteidigung', val: '+15.0%' }
+          ];
+          return milestones
+            .map((m) => {
+              const unlocked = currentEnhanceLv >= m.req;
+              const isHighlighted = highlightNext && (unlocked || m.req === 60);
+              return `
+                <div class="gm-emp-row ${unlocked ? 'is-unlocked' : ''} ${isHighlighted ? 'is-highlight' : ''}">
+                  <span class="gm-emp-badge ${m.badgeCls} mono">+${m.req}</span>
+                  <span class="gm-emp-desc">${m.text}</span>
+                  <strong class="gm-emp-val mono">${m.val}</strong>
+                </div>
+              `;
+            })
+            .join('');
+        }
+
+        function buildGearSystemModalHTML() {
+          if (!gearModalState.open) return '';
+          const entries = getRucksackGearEntries();
+          const entry = resolveGearEntryByKey(gearModalState.entryKey);
+          if (!entry || !entry.item) return '';
+          gearModalState.entryKey = entry.key;
+
+          const item = entry.item;
+          syncGearItemComputedStats(item);
+          const rMeta = GEAR_RARITY_MAP[item.rarity] || GEAR_RARITIES[0];
+          const roleInfo = GEAR_ROLE_INFO[item.role] || GEAR_ROLE_INFO.melee;
+          const slotDef = GEAR_SLOTS.find((s) => s.key === item.slot) || { key: item.slot, title: item.slot };
+          const cleanName = item.name.replace(/\s*\([^)]*\)$/, '');
+          const wearingHero = entry.source === 'equipped' && entry.heroId ? HEROES_LIST.find((h) => h.id === entry.heroId) : null;
+          const stats = computeGearDetailedStats(item);
+          const inv = state.inventory || {};
+          const bag = Array.isArray(state.equipmentBag) ? state.equipmentBag : [];
+
+          const renderMiniTileHTML = (enhLv, mastLv, showHero = true) => `
+            <div class="rk-gear-tile gm-mini-tile is-${item.rarity || 'gold'}">
+              <span class="rk-tile-crest">${renderHeroClassCrestSVG(roleInfo.label, 18)}</span>
+              <span class="rk-tile-plus mono">+${enhLv}</span>
+              <div class="rk-tile-art">${renderRucksackGearArtSVG(item.slot, item.rarity)}</div>
+              ${
+                showHero && wearingHero
+                  ? `<span class="rk-tile-hero">${renderHeroPortraitHTML(wearingHero, 'mini')}</span>`
+                  : ''
+              }
+              <span class="rk-tile-lv mono">Lv. ${mastLv}</span>
+            </div>
+          `;
+
+          // ==================== FENSTER 2 (BILD 2): MEISTER-SCHMIEDEN (LEVEL Lv.X ERHÖHEN) ====================
+          if (gearModalState.mode === 'mastery') {
+            const curLv = stats.masteryLevel;
+            const nextLv = Math.min(20, curLv + 1);
+            const nextStats = computeGearDetailedStats(item, nextLv, stats.enhanceLevel);
+            const reqDodo = getRequiredDodoEssenceForMastery(curLv);
+            const haveDodo = inv.dodoEssence || 0;
+            const reqGold = getRequiredGoldenGearForMastery(curLv);
+            const availGoldItems = bag.filter((b) => b && b.rarity === 'gold' && String(b.id) !== String(item.id));
+            const selectedGoldIds = (gearModalState.selectedGoldIds || []).filter((gid) =>
+              availGoldItems.some((g) => String(g.id) === String(gid))
+            );
+            gearModalState.selectedGoldIds = selectedGoldIds;
+
+            const goldPickerHtml = gearModalState.goldPickerOpen
+              ? `
+                <div class="gm-gold-picker">
+                  <div class="gm-gold-picker-head">
+                    <span>Goldene Ausrüstung zum Opfern wählen (${selectedGoldIds.length}/${reqGold})</span>
+                    <button type="button" class="hd-mini-pill-btn" data-gm-toggle-gold-picker="1">Fertig</button>
+                  </div>
+                  ${
+                    availGoldItems.length === 0
+                      ? `<div class="gm-gold-picker-empty">Keine unangelegte goldene (Mythische) Ausrüstung im Rucksack. Öffne Ausrüstungskisten oder lege ein goldenes Teil ab!</div>`
+                      : `<div class="gm-gold-picker-grid">
+                          ${availGoldItems
+                            .map((gItem) => {
+                              const gSel = selectedGoldIds.includes(String(gItem.id));
+                              const gRole = GEAR_ROLE_INFO[gItem.role] || GEAR_ROLE_INFO.melee;
+                              return `
+                                <button
+                                  type="button"
+                                  class="rk-gear-tile is-gold ${gSel ? 'is-selected' : ''}"
+                                  data-gm-select-gold="${gItem.id}"
+                                  title="${gItem.name}"
+                                >
+                                  <span class="rk-tile-crest">${renderHeroClassCrestSVG(gRole.label, 16)}</span>
+                                  <span class="rk-tile-plus mono">${gSel ? '✓' : `+${gItem.enhanceLevel || 0}`}</span>
+                                  <div class="rk-tile-art">${renderRucksackGearArtSVG(gItem.slot, 'gold')}</div>
+                                  <span class="rk-tile-lv mono">Lv.${gItem.masteryLevel || 0}</span>
+                                </button>
+                              `;
+                            })
+                            .join('')}
+                        </div>`
+                  }
+                </div>
+              `
               : '';
 
-            const skillSum = getHeroSkillTotalLevels(hs);
-            let actionsHtml = '';
-            if (hs.unlocked) {
-              const canLvl = hs.level < 50 && heroXp >= lvlCost;
-              const canAsc = hs.stars < 5 && hs.shards >= shardReq;
-              actionsHtml = `
-                <button class="btn-primary" data-hero-levelup="${hero.id}" ${canLvl ? '' : 'disabled'}>
-                  ${hs.level >= 50 ? 'Max Level' : `Level +1 (${lvlCost} XP)`}
-                </button>
-                <button class="btn-secondary" data-hero-ascend="${hero.id}" ${canAsc ? '' : 'disabled'}>
-                  ${hs.stars >= 5 ? '5★ Max' : `Stern +1 (${hs.shards}/${shardReq})`}
-                </button>
-                <button class="btn-secondary" data-hero-open-skills="${hero.id}">
-                  Fähigkeiten (${skillSum}/36)
-                </button>
-                <button class="btn-secondary" data-hero-open-gear="${hero.id}">
-                  Ausrüstung (${gearCount}/4)
-                </button>
-              `;
-            } else if (hs.shards >= 10) {
-              actionsHtml = `
-                <button class="btn-primary" data-hero-ascend="${hero.id}">
-                  Mit 10 Splittern freischalten!
-                </button>
-              `;
-            } else {
-              actionsHtml = `
-                <button class="btn-secondary" data-goto-cave="1">
-                  In Heldenhöhle ziehen (${hs.shards}/10 Splitter)
-                </button>
-              `;
-            }
+            return `
+              <div class="gm-overlay is-full-blue" role="dialog" aria-modal="true" aria-label="Meister-Schmieden">
+                <div class="gm-mastery-screen">
+                  <header class="gm-mastery-top">
+                    <button type="button" class="hl-back-btn" data-gm-mode="details" aria-label="Zurück zu Ausrüstungs-Details">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                    </button>
+                    <h3 class="gm-mastery-title">Meister-Schmieden (Level)</h3>
+                    <button type="button" class="gm-close-btn" data-gm-close="1" aria-label="Schließen">✕</button>
+                  </header>
 
-            html += `
-              <div class="hero-card ${hs.unlocked ? '' : 'locked'}" style="--rarity-col:${rMeta.color};">
-                <div class="hero-top">
-                  <div class="hero-avatar">${getHeroRoleIconSVG(hero.role, rMeta.color)}</div>
-                  <div class="hero-info">
-                    <div class="hero-name-row">
-                      <span class="hero-name">${hero.name}</span>
-                      <span class="hero-rarity-tag">${rMeta.label} · ${hero.role}</span>
+                  <div class="gm-mastery-preview-pair">
+                    ${renderMiniTileHTML(stats.enhanceLevel, curLv, false)}
+                    <span class="gm-big-chevron" aria-hidden="true">❯</span>
+                    ${renderMiniTileHTML(stats.enhanceLevel, nextLv, false)}
+                  </div>
+
+                  <div class="gm-mastery-card">
+                    <div class="gm-cmp-head">
+                      <span>Meisterschafts-Level</span>
+                      <div class="gm-cmp-pills">
+                        <span class="gm-stage-pill mono">Lv. ${curLv}</span>
+                        <span class="gm-green-arr">➜</span>
+                        <span class="gm-stage-pill is-purple mono">Lv. ${nextLv}</span>
+                      </div>
                     </div>
-                    <div class="hero-stars">${starsStr}${hs.unlocked ? ` · <span class="mono" style="color:var(--text-secondary);">Lv.${hs.level} · Macht ${fmtNum(power)}</span>` : ''}</div>
-                    <div class="hero-bonus-text" style="margin-top:3px; color:#fde68a;">${hero.bonusLabel(bonusPct)}</div>
-                    ${pipsHtml}
+
+                    <div class="gm-cmp-rows">
+                      <div class="gm-cmp-row">
+                        <span class="gm-stat-label">✊ Kampfkraft</span>
+                        <span class="gm-cmp-vals mono">
+                          <strong>${fmtNum(stats.totalBonus)}</strong>
+                          <span class="gm-green-arr">➜</span>
+                          <strong class="is-up">${fmtNum(nextStats.totalBonus)}</strong>
+                        </span>
+                      </div>
+                      <div class="gm-cmp-row">
+                        <span class="gm-stat-label">🗡️ Helden-Angriff</span>
+                        <span class="gm-cmp-vals mono">
+                          <strong>${fmtNum(stats.heroAtk)}</strong>
+                          <span class="gm-green-arr">➜</span>
+                          <strong class="is-up">${fmtNum(nextStats.heroAtk)}</strong>
+                        </span>
+                      </div>
+                      <div class="gm-cmp-row">
+                        <span class="gm-stat-label">❤️ Helden-Lebenspunkte</span>
+                        <span class="gm-cmp-vals mono">
+                          <strong>${fmtNum(stats.heroHp)}</strong>
+                          <span class="gm-green-arr">➜</span>
+                          <strong class="is-up">${fmtNum(nextStats.heroHp)}</strong>
+                        </span>
+                      </div>
+                      <div class="gm-cmp-row">
+                        <span class="gm-stat-label">⚔️ Eskorten-Angriff</span>
+                        <span class="gm-cmp-vals mono">
+                          <strong>${fmtNum(stats.escortAtk)}</strong>
+                          <span class="gm-green-arr">➜</span>
+                          <strong class="is-up">${fmtNum(nextStats.escortAtk)}</strong>
+                        </span>
+                      </div>
+                      <div class="gm-cmp-row">
+                        <span class="gm-stat-label">🛡️ Eskorten-Lebenspunkte</span>
+                        <span class="gm-cmp-vals mono">
+                          <strong>${fmtNum(stats.escortHp)}</strong>
+                          <span class="gm-green-arr">➜</span>
+                          <strong class="is-up">${fmtNum(nextStats.escortHp)}</strong>
+                        </span>
+                      </div>
+                      <div class="gm-cmp-row">
+                        <span class="gm-stat-label">🏹 ${stats.lethalityLabel}</span>
+                        <span class="gm-cmp-vals mono">
+                          <strong>+${stats.lethalityPct}%</strong>
+                          <span class="gm-green-arr">➜</span>
+                          <strong class="is-up">+${nextStats.lethalityPct}%</strong>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div class="gm-sub-banner">Truppen-Meisterschaft &amp; Verstärkungs-Boni</div>
+                    <div class="gm-emp-list">
+                      <div class="gm-emp-row is-highlight">
+                        <span class="gm-emp-badge m60 mono">Lv.${nextLv}</span>
+                        <span class="gm-emp-desc">Truppen-Meisterschaft: Alle Ausrüstungs-Werte</span>
+                        <strong class="gm-emp-val mono">+${nextLv * 10}.0%</strong>
+                      </div>
+                      ${renderEmpowermentMilestonesHTML(roleInfo.label, stats.enhanceLevel, false)}
+                    </div>
+                  </div>
+
+                  ${goldPickerHtml}
+
+                  <div class="gm-req-pair">
+                    <div class="gm-req-slot" title="Dodoeier (Quelle: Event Riesen-Dodo-Jagd)">
+                      <div class="gm-req-icon">${getInventoryIconSVG('dodoEssence', '#f59e0b')}</div>
+                      <span class="gm-req-count mono ${haveDodo < reqDodo ? 'is-low' : ''}">${haveDodo}/${reqDodo}</span>
+                      <span class="gm-req-caption">Dodoeier (Riesen-Dodo-Jagd)</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      class="gm-req-slot is-plus-slot"
+                      data-gm-toggle-gold-picker="1"
+                      title="Goldene Ausrüstung opfern (${selectedGoldIds.length}/${reqGold})"
+                    >
+                      ${
+                        availGoldItems.length >= reqGold
+                          ? `<span class="hl-dot-badge"></span>`
+                          : ''
+                      }
+                      <div class="gm-plus-cross" aria-hidden="true">+</div>
+                      <span class="gm-req-count mono ${selectedGoldIds.length < reqGold ? 'is-low' : ''}">${selectedGoldIds.length}/${reqGold}</span>
+                      <span class="gm-req-caption">Gold-Ausrüstung</span>
+                    </button>
+                  </div>
+
+                  <div class="gm-mastery-footer">
+                    <button
+                      type="button"
+                      class="gm-big-blue-btn"
+                      data-gm-confirm-mastery="1"
+                      ${curLv >= 20 ? 'disabled' : ''}
+                    >
+                      ${curLv >= 20 ? 'Max. Level (Lv. 20)' : 'Level erhöhen'}
+                    </button>
                   </div>
                 </div>
-                <div class="hero-bonus-text">${hero.lore}</div>
-                <div class="hero-actions">${actionsHtml}</div>
               </div>
             `;
           }
 
-          html += `</div>`;
-          container.innerHTML = html;
+          // ==================== FENSTER 3 (BILD 3): AUSRÜSTUNGS-AUFWERTUNG (STUFE +XX MIT AMETHYSTEN) ====================
+          if (gearModalState.mode === 'enhance') {
+            const preview = computeQueuedEnhancePreview(item);
+            const previewStats = computeGearDetailedStats(item, stats.masteryLevel, preview.simLevel);
+            const fillPct = Math.min(100, Math.round((preview.simXp / Math.max(1, preview.nextReq)) * 100));
+            const availSmall = inv.amethystSmall || 0;
+            const availLarge = inv.amethystLarge || 0;
+            const rawFodderBag = bag.filter((b) => b && String(b.id) !== String(item.id));
+            const fodderBag = filterAndSortGearItems(rawFodderBag);
+
+            return `
+              <div class="gm-overlay" role="dialog" aria-modal="true" aria-label="Ausrüstungs-Aufwertung">
+                <div class="gm-enhance-layout">
+                  <div class="gm-white-dialog">
+                    <header class="gm-dialog-head">
+                      <button type="button" class="gm-head-back" data-gm-mode="details" aria-label="Zurück zu Details">‹</button>
+                      <h3 class="gm-dialog-title">Ausrüstungs-Aufwertung</h3>
+                      <button type="button" class="gm-dialog-close" data-gm-close="1" aria-label="Schließen">✕</button>
+                    </header>
+
+                    <button type="button" class="gm-side-nav left" data-gm-nav="-1" aria-label="Vorherige Ausrüstung">‹</button>
+                    <button type="button" class="gm-side-nav right" data-gm-nav="1" aria-label="Nächste Ausrüstung">›</button>
+
+                    <div class="gm-dialog-body">
+                      <div class="gm-enhance-top-tile">
+                        ${renderMiniTileHTML(preview.simLevel, stats.masteryLevel, true)}
+                      </div>
+
+                      <div class="gm-enhance-stat-card">
+                        <div class="gm-enh-head-row">
+                          <span>Aufwertungs-Stufe</span>
+                          <strong class="mono">
+                            Stufe +${stats.enhanceLevel}
+                            ${preview.simLevel > stats.enhanceLevel ? `<span class="gm-val-up"> ➜ +${preview.simLevel}</span>` : ''}
+                          </strong>
+                        </div>
+                        <div class="gm-enh-row">
+                          <span>✊ Kampfkraft</span>
+                          <strong class="mono">
+                            ${fmtNum(stats.totalBonus)}
+                            ${previewStats.totalBonus > stats.totalBonus ? `<span class="gm-val-up"> ➜ ${fmtNum(previewStats.totalBonus)}</span>` : ''}
+                          </strong>
+                        </div>
+                        <div class="gm-enh-row">
+                          <span>🗡️ Helden-Angriff</span>
+                          <strong class="mono">
+                            ${fmtNum(stats.heroAtk)}
+                            ${previewStats.heroAtk > stats.heroAtk ? `<span class="gm-val-up"> ➜ ${fmtNum(previewStats.heroAtk)}</span>` : ''}
+                          </strong>
+                        </div>
+                        <div class="gm-enh-row">
+                          <span>❤️ Helden-Lebenspunkte</span>
+                          <strong class="mono">
+                            ${fmtNum(stats.heroHp)}
+                            ${previewStats.heroHp > stats.heroHp ? `<span class="gm-val-up"> ➜ ${fmtNum(previewStats.heroHp)}</span>` : ''}
+                          </strong>
+                        </div>
+                        <div class="gm-enh-row">
+                          <span>⚔️ Eskorten-Angriff</span>
+                          <strong class="mono">
+                            ${fmtNum(stats.escortAtk)}
+                            ${previewStats.escortAtk > stats.escortAtk ? `<span class="gm-val-up"> ➜ ${fmtNum(previewStats.escortAtk)}</span>` : ''}
+                          </strong>
+                        </div>
+                        <div class="gm-enh-row">
+                          <span>🛡️ Eskorten-Lebenspunkte</span>
+                          <strong class="mono">
+                            ${fmtNum(stats.escortHp)}
+                            ${previewStats.escortHp > stats.escortHp ? `<span class="gm-val-up"> ➜ ${fmtNum(previewStats.escortHp)}</span>` : ''}
+                          </strong>
+                        </div>
+                        <div class="gm-enh-row">
+                          <span>🏹 ${stats.lethalityLabel}</span>
+                          <strong class="mono">
+                            +${stats.lethalityPct}%
+                            ${preview.simLevel > stats.enhanceLevel ? `<span class="gm-val-up"> ➜ +${previewStats.lethalityPct}%</span>` : ''}
+                          </strong>
+                        </div>
+                      </div>
+
+                      <div class="gm-xp-bar-row">
+                        <span class="gm-xp-lv mono">Stufe +${preview.simLevel}</span>
+                        <div class="gm-xp-track">
+                          <div class="gm-xp-fill" style="width:${fillPct}%;"></div>
+                          <span class="gm-xp-text mono">${preview.simXp}/${preview.nextReq}${preview.addedXp > 0 ? ` (+${preview.addedXp} XP)` : ''}</span>
+                        </div>
+                      </div>
+
+                      <div class="gm-enh-actions">
+                        <button type="button" class="gm-blue-action-btn secondary" data-gm-enhance-auto="1">
+                          Auto-Auswahl
+                        </button>
+                        ${
+                          preview.addedXp > 0
+                            ? `<button type="button" class="gm-blue-action-btn ghost" data-gm-enhance-clear="1">Leeren</button>`
+                            : ''
+                        }
+                        <button type="button" class="gm-blue-action-btn primary" data-gm-confirm-enhance="1">
+                          Stufe aufwerten
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Unteres 5-Spalten Material- & Ausrüstungs-Tablett (2 Amethysten vorne + Rucksack-Ausrüstung) -->
+                  <div class="gm-fodder-tray">
+                    ${buildGearFilterSortBarHTML(rawFodderBag.length, fodderBag.length, true)}
+                    <div class="gm-fodder-grid">
+                      <!-- 1. Splitter-Amethyst (+10 XP, Dinojagd & Wildnis) -->
+                      <button
+                        type="button"
+                        class="gm-fodder-tile is-amethyst-green ${preview.qSmall > 0 ? 'is-queued' : ''}"
+                        data-gm-add-amethyst="small"
+                        title="Splitter-Amethyst (+10 Ausrüstungs-XP · Quelle: Dinojagd & Wildnis)"
+                      >
+                        <span class="gm-fodder-xp-tag mono">+10 XP</span>
+                        ${preview.qSmall > 0 ? `<span class="gm-fodder-sel-badge mono">-${preview.qSmall}</span>` : ''}
+                        <div class="gm-fodder-art">${getInventoryIconSVG('amethystSmall', '#4ade80')}</div>
+                        <span class="gm-fodder-qty mono">${availSmall}</span>
+                      </button>
+
+                      <!-- 2. Urzeit-Amethyst (+100 XP, Dinojagd-Bosse & Events) -->
+                      <button
+                        type="button"
+                        class="gm-fodder-tile is-amethyst-purple ${preview.qLarge > 0 ? 'is-queued' : ''}"
+                        data-gm-add-amethyst="large"
+                        title="Urzeit-Amethyst (+100 Ausrüstungs-XP · Quelle: Dinojagd & Event-Belohnung)"
+                      >
+                        <span class="gm-fodder-xp-tag mono">+100 XP</span>
+                        ${preview.qLarge > 0 ? `<span class="gm-fodder-sel-badge mono">-${preview.qLarge}</span>` : ''}
+                        <div class="gm-fodder-art">${getInventoryIconSVG('amethystLarge', '#c084fc')}</div>
+                        <span class="gm-fodder-qty mono">${availLarge}</span>
+                      </button>
+
+                      <!-- 3+. Unangelegte Ausrüstung aus dem Rucksack als Aufwertungs-Material -->
+                      ${fodderBag
+                        .map((bItem) => {
+                          const bRole = GEAR_ROLE_INFO[bItem.role] || GEAR_ROLE_INFO.melee;
+                          const bRarity = GEAR_RARITY_MAP[bItem.rarity] || GEAR_RARITIES[0];
+                          const isQueued = preview.validFodderIds.includes(String(bItem.id));
+                          const xpVal = Number(bRarity.xpValue || 15) + Number(bItem.investedEnhanceXp || 0);
+                          return `
+                            <button
+                              type="button"
+                              class="gm-fodder-tile is-gear-${bItem.rarity || 'grey'} ${isQueued ? 'is-queued' : ''}"
+                              data-gm-toggle-fodder="${bItem.id}"
+                              title="${bItem.name} (+${xpVal} Ausrüstungs-XP)"
+                            >
+                              <span class="rk-tile-crest">${renderHeroClassCrestSVG(bRole.label, 15)}</span>
+                              ${isQueued ? `<span class="gm-fodder-sel-badge mono">✓</span>` : ''}
+                              <div class="gm-fodder-art">${renderRucksackGearArtSVG(bItem.slot, bItem.rarity)}</div>
+                              <span class="gm-fodder-qty mono">+${xpVal}</span>
+                            </button>
+                          `;
+                        })
+                        .join('')}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+
+          // ==================== FENSTER 1 (BILD 1): AUSRÜSTUNGS-DETAILS ====================
+          const targetHeroId = wearingHero
+            ? wearingHero.id
+            : HEROES_LIST.find((h) => state.heroes?.[h.id]?.unlocked && getHeroRoleKey(h.role) === item.role)?.id || selectedGearHeroId;
+          const targetHeroDef = HEROES_LIST.find((h) => h.id === targetHeroId) || HEROES_LIST[0];
+          const targetHeroState = state.heroes && state.heroes[targetHeroDef.id];
+
+          const swapCandidates = bag.filter(
+            (b) => b && b.slot === item.slot && b.role === item.role && String(b.id) !== String(item.id)
+          );
+
+          const canMasteryDot =
+            (inv.dodoEssence || 0) >= getRequiredDodoEssenceForMastery(stats.masteryLevel) &&
+            bag.filter((b) => b && b.rarity === 'gold' && String(b.id) !== String(item.id)).length >=
+              getRequiredGoldenGearForMastery(stats.masteryLevel);
+          const canEnhanceDot =
+            (inv.amethystSmall || 0) * 10 + (inv.amethystLarge || 0) * 100 >=
+            getGearEnhanceXpRequired(stats.enhanceLevel) - (item.enhanceXp || 0);
+
+          const swapDrawerHtml = gearModalState.swapDrawerOpen
+            ? `
+              <div class="gm-swap-drawer">
+                <div class="gm-swap-head">
+                  <span>Passende ${slotDef.title} (${roleInfo.label}) im Rucksack (${swapCandidates.length})</span>
+                  <button type="button" class="hd-mini-pill-btn" data-gm-toggle-swap="1">Schließen</button>
+                </div>
+                ${
+                  swapCandidates.length === 0
+                    ? `<div class="gm-swap-empty">Keine weitere ${slotDef.title} für ${roleInfo.label} im Rucksack vorhanden.</div>`
+                    : `<div class="gm-swap-list">
+                        ${swapCandidates
+                          .map((cand) => {
+                            syncGearItemComputedStats(cand);
+                            return `
+                              <div class="gm-swap-row">
+                                <span class="gm-swap-name">${cand.name.replace(/\s*\([^)]*\)$/, '')} <strong class="mono">+${cand.enhanceLevel || 0} · Lv.${cand.masteryLevel || 0}</strong></span>
+                                <span class="gm-swap-stat mono">${cand.stat}</span>
+                                <button type="button" class="hd-mini-pill-btn is-gold" data-gm-swap-with="${targetHeroDef.id}|${cand.id}">Anlegen</button>
+                              </div>
+                            `;
+                          })
+                          .join('')}
+                      </div>`
+                }
+              </div>
+            `
+            : '';
+
+          // Untere 4-Slot-Leiste des Helden + Umschmieden-Button (wie unten in Bild 1)
+          const bottomSlotsOrder = ['helm', 'waffe', 'ruestung', 'amulett'];
+          const bottomHeroSlotsHtml = bottomSlotsOrder
+            .map((sKey) => {
+              const sEq = targetHeroState && targetHeroState.equipped ? targetHeroState.equipped[sKey] : null;
+              if (sEq) syncGearItemComputedStats(sEq);
+              const isCurrentSlot = sKey === item.slot && (wearingHero ? wearingHero.id === targetHeroDef.id : true);
+              const sRoleLabel = targetHeroDef.role;
+              return `
+                <button
+                  type="button"
+                  class="rk-gear-tile gm-bottom-slot is-${sEq ? sEq.rarity : 'grey'} ${isCurrentSlot ? 'is-glow-active' : ''} ${sEq ? '' : 'is-depleted'}"
+                  data-gm-switch-hero-slot="${targetHeroDef.id}|${sKey}"
+                  title="${sEq ? sEq.name : 'Leerer Slot'}"
+                >
+                  <span class="rk-tile-crest">${renderHeroClassCrestSVG(sRoleLabel, 16)}</span>
+                  <span class="rk-tile-plus mono">${sEq ? `+${sEq.enhanceLevel || 0}` : '—'}</span>
+                  <div class="rk-tile-art">${renderRucksackGearArtSVG(sKey, sEq ? sEq.rarity : 'grey')}</div>
+                  <span class="rk-tile-lv mono">${sEq ? `Lv.${sEq.masteryLevel || 0}` : 'Leer'}</span>
+                </button>
+              `;
+            })
+            .join('');
+
+          const reforgePreview = computeGearReforgeRefund(item);
+          const reforgeConfirmHtml =
+            gearModalState.reforgeConfirmOpen && reforgePreview.canReforge
+              ? `
+                <div class="gm-reforge-confirm-box" role="alertdialog" aria-label="Umschmieden bestätigen">
+                  <div class="gm-reforge-confirm-title">⚒️ Ausrüstung auf 0 zurücksetzen?</div>
+                  <p class="gm-reforge-confirm-desc">
+                    <strong>${cleanName}</strong> wird auf <strong>+0 · Lv. 0</strong> zurückgesetzt. Du erhältst die <strong>Hälfte (50%)</strong> der verwendeten Ressourcen zurück:
+                  </p>
+                  <div class="gm-reforge-refund-pills mono">
+                    <span>🟣 +${reforgePreview.refundLarge} Urzeit-Amethyst</span>
+                    <span>🟢 +${reforgePreview.refundSmall} Splitter-Amethyst</span>
+                    ${reforgePreview.refundDodo > 0 ? `<span>🥚 +${reforgePreview.refundDodo} Dodoeier</span>` : ''}
+                  </div>
+                  <div class="gm-reforge-confirm-actions">
+                    <button type="button" class="gm-pill-btn is-blue" data-gm-reforge-cancel="1">Abbrechen</button>
+                    <button type="button" class="gm-pill-btn is-orange" data-gm-reforge-confirm="1">Umschmieden bestätigen (50%)</button>
+                  </div>
+                </div>
+              `
+              : '';
+
+          return `
+            <div class="gm-overlay" role="dialog" aria-modal="true" aria-label="Ausrüstungs-Details">
+              <div class="gm-details-wrap">
+                <div class="gm-white-dialog">
+                  <header class="gm-dialog-head">
+                    <h3 class="gm-dialog-title">Ausrüstungs-Details</h3>
+                    <button type="button" class="gm-dialog-close" data-gm-close="1" aria-label="Schließen">✕</button>
+                  </header>
+
+                  ${
+                    entries.length > 1
+                      ? `
+                        <button type="button" class="gm-side-nav left" data-gm-nav="-1" aria-label="Vorherige Ausrüstung">‹</button>
+                        <button type="button" class="gm-side-nav right" data-gm-nav="1" aria-label="Nächste Ausrüstung">›</button>
+                      `
+                      : ''
+                  }
+
+                  <div class="gm-dialog-body">
+                    <div class="gm-top-summary">
+                      ${renderMiniTileHTML(stats.enhanceLevel, stats.masteryLevel, true)}
+                      <div class="gm-top-meta">
+                        <div class="gm-item-title">${cleanName}</div>
+                        <div class="gm-item-rarity is-${item.rarity}">${rMeta.label} · ${roleInfo.label}</div>
+                        <div class="gm-item-power mono">✊ ${fmtNum(stats.totalBonus)}</div>
+                        <div class="gm-item-wearer">
+                          ${wearingHero ? `Angelegt an <strong>${getHeroShortName(wearingHero)}</strong>` : 'Im Rucksack verfügbar'}
+                        </div>
+                      </div>
+                      <div class="gm-top-btns">
+                        ${
+                          wearingHero
+                            ? `<button type="button" class="gm-pill-btn is-orange" data-gm-unequip="${wearingHero.id}|${item.slot}">Ablegen</button>`
+                            : `<button type="button" class="gm-pill-btn is-orange" data-gm-equip="${targetHeroDef.id}|${item.id}">Anlegen</button>`
+                        }
+                        <button type="button" class="gm-pill-btn is-blue" data-gm-toggle-swap="1">Wechseln</button>
+                      </div>
+                    </div>
+
+                    ${swapDrawerHtml}
+                    ${reforgeConfirmHtml}
+
+                    <div class="gm-sec-title">Ausrüstungs-Werte</div>
+                    <div class="gm-stats-box">
+                      <div class="gm-stat-line">
+                        <span>🗡️ Helden-Angriff</span>
+                        <strong class="mono">${fmtNum(stats.heroAtk)}</strong>
+                      </div>
+                      <div class="gm-stat-line">
+                        <span>❤️ Helden-Lebenspunkte</span>
+                        <strong class="mono">${fmtNum(stats.heroHp)}</strong>
+                      </div>
+                      <div class="gm-stat-line">
+                        <span>⚔️ Eskorten-Angriff</span>
+                        <strong class="mono">${fmtNum(stats.escortAtk)}</strong>
+                      </div>
+                      <div class="gm-stat-line">
+                        <span>🛡️ Eskorten-Lebenspunkte</span>
+                        <strong class="mono">${fmtNum(stats.escortHp)}</strong>
+                      </div>
+                      <div class="gm-stat-line">
+                        <span>🏹 ${stats.lethalityLabel}</span>
+                        <strong class="mono">+${stats.lethalityPct}%</strong>
+                      </div>
+                    </div>
+
+                    <div class="gm-sec-title">Truppen-Meisterschaft</div>
+                    <div class="gm-mastery-box mono">
+                      Lv. ${stats.masteryLevel}: +${stats.masteryPct}% Ausrüstungs-Werte
+                    </div>
+
+                    <div class="gm-sec-title">Verstärkungs-Boni</div>
+                    <div class="gm-emp-box">
+                      ${renderEmpowermentMilestonesHTML(roleInfo.label, stats.enhanceLevel, false)}
+                    </div>
+
+                    <div class="gm-bottom-cta-pair">
+                      <button type="button" class="gm-main-cta" data-gm-mode="mastery">
+                        <span>Meister-Schmieden</span>
+                        ${canMasteryDot ? `<span class="hl-dot-badge"></span>` : ''}
+                      </button>
+                      <button type="button" class="gm-main-cta" data-gm-mode="enhance">
+                        <span>Stufe aufwerten</span>
+                        ${canEnhanceDot ? `<span class="hl-dot-badge"></span>` : ''}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="gm-below-bar">
+                  <div class="gm-below-slots">
+                    ${bottomHeroSlotsHtml}
+                  </div>
+                  <button type="button" class="gm-reforge-btn" data-gm-reforge="1" title="Ausrüstung auf 0 zurücksetzen und 50% der Amethysten/Dodoeier zurückerhalten">
+                    <span class="gm-reforge-icon">⚒️</span>
+                    <span>Umschmieden</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        function handleGearSystemModalClick(e) {
+          if (handleGearFilterSortClick(e)) {
+            return true;
+          }
+          const closeBtn = e.target.closest('[data-gm-close]');
+          if (closeBtn) {
+            SoundFX.play('tap');
+            gearModalState.reforgeConfirmOpen = false;
+            closeGearSystemModal();
+            return true;
+          }
+          const openModalBtn = e.target.closest('[data-open-gear-modal]');
+          if (openModalBtn) {
+            SoundFX.play('tap');
+            gearModalState.reforgeConfirmOpen = false;
+            openGearSystemModal(openModalBtn.dataset.openGearModal, 'details');
+            return true;
+          }
+          const modeBtn = e.target.closest('[data-gm-mode]');
+          if (modeBtn) {
+            SoundFX.play('tap');
+            gearModalState.mode = modeBtn.dataset.gmMode;
+            gearModalState.swapDrawerOpen = false;
+            gearModalState.goldPickerOpen = false;
+            gearModalState.reforgeConfirmOpen = false;
+            renderAll();
+            return true;
+          }
+          const navBtn = e.target.closest('[data-gm-nav]');
+          if (navBtn) {
+            SoundFX.play('tap');
+            const delta = Number(navBtn.dataset.gmNav) || 1;
+            const entries = getRucksackGearEntries();
+            if (entries.length > 0) {
+              const curIdx = entries.findIndex((en) => en.key === gearModalState.entryKey);
+              const nextIdx = (curIdx < 0 ? 0 : curIdx + delta + entries.length) % entries.length;
+              gearModalState.entryKey = entries[nextIdx].key;
+              selectedRucksackKey = entries[nextIdx].key;
+              gearModalState.swapDrawerOpen = false;
+              gearModalState.goldPickerOpen = false;
+              gearModalState.reforgeConfirmOpen = false;
+              gearModalState.queuedSmallAmethyst = 0;
+              gearModalState.queuedLargeAmethyst = 0;
+              gearModalState.queuedFodderIds = [];
+              renderAll();
+            }
+            return true;
+          }
+          const unequipBtn = e.target.closest('[data-gm-unequip]');
+          if (unequipBtn) {
+            const [hId, slotKey] = unequipBtn.dataset.gmUnequip.split('|');
+            const eq = state.heroes?.[hId]?.equipped?.[slotKey];
+            const itemId = eq ? eq.id : null;
+            unequipGearItem(hId, slotKey);
+            if (itemId) {
+              gearModalState.entryKey = `bag:${itemId}`;
+              selectedRucksackKey = gearModalState.entryKey;
+            }
+            renderAll();
+            return true;
+          }
+          const equipBtn = e.target.closest('[data-gm-equip]');
+          if (equipBtn) {
+            const [hId, itemId] = equipBtn.dataset.gmEquip.split('|');
+            const bagItem = (state.equipmentBag || []).find((b) => b && String(b.id) === String(itemId));
+            const slotKey = bagItem ? bagItem.slot : null;
+            // Falls der gewählte Held nicht zur Klasse passt, finde passenden freigeschalteten Helden
+            let targetHeroId = hId;
+            if (bagItem) {
+              const hDef = HEROES_LIST.find((h) => h.id === targetHeroId);
+              if (!hDef || getHeroRoleKey(hDef.role) !== bagItem.role || !state.heroes?.[targetHeroId]?.unlocked) {
+                const match = HEROES_LIST.find((h) => state.heroes?.[h.id]?.unlocked && getHeroRoleKey(h.role) === bagItem.role);
+                if (match) targetHeroId = match.id;
+              }
+            }
+            equipGearItem(targetHeroId, itemId);
+            if (slotKey && state.heroes?.[targetHeroId]?.equipped?.[slotKey]?.id === itemId) {
+              gearModalState.entryKey = `eq:${targetHeroId}:${slotKey}`;
+              selectedRucksackKey = gearModalState.entryKey;
+            }
+            renderAll();
+            return true;
+          }
+          const toggleSwap = e.target.closest('[data-gm-toggle-swap]');
+          if (toggleSwap) {
+            SoundFX.play('tap');
+            gearModalState.swapDrawerOpen = !gearModalState.swapDrawerOpen;
+            renderAll();
+            return true;
+          }
+          const swapWithBtn = e.target.closest('[data-gm-swap-with]');
+          if (swapWithBtn) {
+            const [hId, itemId] = swapWithBtn.dataset.gmSwapWith.split('|');
+            const bagItem = (state.equipmentBag || []).find((b) => b && String(b.id) === String(itemId));
+            const slotKey = bagItem ? bagItem.slot : null;
+            equipGearItem(hId, itemId);
+            gearModalState.swapDrawerOpen = false;
+            if (slotKey) {
+              gearModalState.entryKey = `eq:${hId}:${slotKey}`;
+              selectedRucksackKey = gearModalState.entryKey;
+            }
+            renderAll();
+            return true;
+          }
+          const switchHeroSlot = e.target.closest('[data-gm-switch-hero-slot]');
+          if (switchHeroSlot) {
+            const [hId, slotKey] = switchHeroSlot.dataset.gmSwitchHeroSlot.split('|');
+            const eq = state.heroes?.[hId]?.equipped?.[slotKey];
+            if (eq) {
+              SoundFX.play('tap');
+              gearModalState.entryKey = `eq:${hId}:${slotKey}`;
+              selectedRucksackKey = gearModalState.entryKey;
+              gearModalState.reforgeConfirmOpen = false;
+              renderAll();
+            } else {
+              SoundFX.play('tap');
+              showToast('Dieser Slot ist aktuell leer.', 'info');
+            }
+            return true;
+          }
+          const reforgeBtn = e.target.closest('[data-gm-reforge]');
+          if (reforgeBtn) {
+            requestReforgeGearEntry();
+            return true;
+          }
+          const reforgeConfirmBtn = e.target.closest('[data-gm-reforge-confirm]');
+          if (reforgeConfirmBtn) {
+            executeReforgeGearEntry();
+            return true;
+          }
+          const reforgeCancelBtn = e.target.closest('[data-gm-reforge-cancel]');
+          if (reforgeCancelBtn) {
+            SoundFX.play('tap');
+            gearModalState.reforgeConfirmOpen = false;
+            renderAll();
+            return true;
+          }
+          const toggleGoldPicker = e.target.closest('[data-gm-toggle-gold-picker]');
+          if (toggleGoldPicker) {
+            SoundFX.play('tap');
+            gearModalState.goldPickerOpen = !gearModalState.goldPickerOpen;
+            renderAll();
+            return true;
+          }
+          const selectGoldBtn = e.target.closest('[data-gm-select-gold]');
+          if (selectGoldBtn) {
+            SoundFX.play('tap');
+            const gid = String(selectGoldBtn.dataset.gmSelectGold);
+            const cur = gearModalState.selectedGoldIds || [];
+            if (cur.includes(gid)) {
+              gearModalState.selectedGoldIds = cur.filter((id) => id !== gid);
+            } else {
+              gearModalState.selectedGoldIds = [...cur, gid];
+            }
+            renderAll();
+            return true;
+          }
+          const confirmMasteryBtn = e.target.closest('[data-gm-confirm-mastery]');
+          if (confirmMasteryBtn) {
+            confirmGearMasteryForging();
+            return true;
+          }
+          const addAmethystBtn = e.target.closest('[data-gm-add-amethyst]');
+          if (addAmethystBtn) {
+            const kind = addAmethystBtn.dataset.gmAddAmethyst;
+            if (kind === 'small') {
+              const avail = (state.inventory && state.inventory.amethystSmall) || 0;
+              if ((gearModalState.queuedSmallAmethyst || 0) < avail) {
+                SoundFX.play('tap');
+                gearModalState.queuedSmallAmethyst = (gearModalState.queuedSmallAmethyst || 0) + 1;
+                renderAll();
+              } else {
+                SoundFX.play('error');
+                showToast('Keine weiteren Splitter-Amethysten im Rucksack (Quelle: Dinojagd).', 'warn');
+              }
+            } else {
+              const avail = (state.inventory && state.inventory.amethystLarge) || 0;
+              if ((gearModalState.queuedLargeAmethyst || 0) < avail) {
+                SoundFX.play('tap');
+                gearModalState.queuedLargeAmethyst = (gearModalState.queuedLargeAmethyst || 0) + 1;
+                renderAll();
+              } else {
+                SoundFX.play('error');
+                showToast('Keine weiteren Urzeit-Amethysten im Rucksack (Quelle: Dinojagd & Events).', 'warn');
+              }
+            }
+            return true;
+          }
+          const toggleFodderBtn = e.target.closest('[data-gm-toggle-fodder]');
+          if (toggleFodderBtn) {
+            SoundFX.play('tap');
+            const fid = String(toggleFodderBtn.dataset.gmToggleFodder);
+            const cur = gearModalState.queuedFodderIds || [];
+            if (cur.includes(fid)) {
+              gearModalState.queuedFodderIds = cur.filter((id) => id !== fid);
+            } else {
+              gearModalState.queuedFodderIds = [...cur, fid];
+            }
+            renderAll();
+            return true;
+          }
+          const enhanceAutoBtn = e.target.closest('[data-gm-enhance-auto]');
+          if (enhanceAutoBtn) {
+            const entry = resolveGearEntryByKey(gearModalState.entryKey);
+            if (entry && entry.item) {
+              autoSelectAmethystsForNextStage(entry.item);
+            }
+            return true;
+          }
+          const enhanceClearBtn = e.target.closest('[data-gm-enhance-clear]');
+          if (enhanceClearBtn) {
+            SoundFX.play('tap');
+            gearModalState.queuedSmallAmethyst = 0;
+            gearModalState.queuedLargeAmethyst = 0;
+            gearModalState.queuedFodderIds = [];
+            renderAll();
+            return true;
+          }
+          const confirmEnhanceBtn = e.target.closest('[data-gm-confirm-enhance]');
+          if (confirmEnhanceBtn) {
+            confirmGearEnhancement();
+            return true;
+          }
+          return false;
         }
 
         function renderInventoryTab() {
           const container = document.getElementById('inventoryContainer');
           if (!container) return;
 
+          sanitizeActualGearState();
           const inv = state.inventory || {};
-          const bag = Array.isArray(state.equipmentBag) ? state.equipmentBag : [];
-          const filters = [
-            { id: 'all', label: 'Alle' },
-            { id: 'gear', label: `Ausrüstung (${(inv.gearChest || 0) + bag.length})` },
-            { id: 'bones', label: 'Knochen & Totems' },
-            { id: 'resources', label: 'Ressourcen' },
-            { id: 'boosts', label: 'Beschleuniger' }
-          ];
+          const validTabIds = RUCKSACK_TABS.map((t) => t.id);
+          if (!validTabIds.includes(invFilter)) {
+            invFilter = 'gear';
+          }
 
+          const gearChests = inv.gearChest || 0;
           const totalCrates = (inv.crateMeat || 0) + (inv.crateWood || 0) + (inv.crateStone || 0) + (inv.crateFur || 0);
           const totalBoosts = (inv.speedup5m || 0) + (inv.speedup15m || 0);
 
-          let html = `
-            <div class="section-head">
-              <h2 class="section-title">Stammes-Inventar</h2>
-              <p class="section-sub">Öffne Ausrüstungskisten, nutze Schamanen-Totems zur Wiederbelebung gefallener Krieger und verwalte Pakete sowie Beschleuniger.</p>
-            </div>
-            <div class="summary-strip">
-              <span>Kisten: <strong class="mono" style="color:#fbbf24;">${inv.gearChest || 0}</strong> · Gear: <strong class="mono" style="color:#86efac;">${bag.length}</strong> · Totems: <strong class="mono" style="color:#2dd4bf;">${inv.shamanTotem || 0}</strong></span>
-              <span>Knochen: <strong class="mono" style="color:#fde68a;">${inv.bones || 0}</strong> · Pakete: <strong class="mono">${totalCrates}</strong> · Boosts: <strong class="mono">${totalBoosts}</strong></span>
-            </div>
-            <div class="filter-row" role="tablist">
-              ${filters
-                .map((f) => `<button class="filter-btn ${invFilter === f.id ? 'active' : ''}" data-inv-filter="${f.id}">${f.label}</button>`)
-                .join('')}
-            </div>
-            <div class="inv-grid">
-          `;
+          let tilesHtml = '';
+          let dockHtml = '';
+          let filterToolbarHtml = '';
 
-          const list = INVENTORY_ITEMS.filter((it) => invFilter === 'all' || it.category === invFilter);
-
-          for (const item of list) {
-            const qty = inv[item.id] || 0;
-            let btnHtml = '';
-            let extraMetaHtml = '';
-            if (item.actionType === 'open_gear_chest') {
-              btnHtml = `
-                <button class="inv-use-btn" data-inv-use="${item.id}" ${qty > 0 ? '' : 'disabled'}>Öffnen</button>
-                ${qty > 1 ? `<button class="inv-use-btn secondary" data-inv-use-all="${item.id}">Alle (${Math.min(qty, 10)})</button>` : ''}
-              `;
-            } else if (item.actionType === 'open_crate') {
-              btnHtml = `
-                <button class="inv-use-btn" data-inv-use="${item.id}" ${qty > 0 ? '' : 'disabled'}>Öffnen</button>
-                ${qty > 1 ? `<button class="inv-use-btn secondary" data-inv-use-all="${item.id}">Alle (${qty})</button>` : ''}
-              `;
-            } else if (item.actionType === 'speedup') {
-              const hasActiveTimer = Boolean(state.activeBuild || state.activeResearch || hasAnyActiveTraining() || state.activeHealing);
-              btnHtml = `
-                <button class="inv-use-btn" data-inv-use="${item.id}" ${qty > 0 && hasActiveTimer ? '' : 'disabled'}>
-                  ${hasActiveTimer ? 'Einsetzen' : 'Kein Timer'}
-                </button>
-              `;
-            } else if (item.actionType === 'teleport') {
-              btnHtml = `<button class="inv-use-btn" data-inv-use="${item.id}" ${qty > 0 ? '' : 'disabled'}>Weltkarte</button>`;
-            } else if (item.actionType === 'goto_skills') {
-              btnHtml = `<button class="inv-use-btn" data-inv-use="${item.id}">Fähigkeiten</button>`;
-            } else if (item.actionType === 'goto_cave') {
-              btnHtml = `<button class="inv-use-btn" data-inv-use="${item.id}">Heldenhöhle</button>`;
-            } else if (item.actionType === 'use_shaman_totem') {
-              const totemStatus = ShamanTotemSystem.getStatus(state);
-              if (!totemStatus.graveyardVisible) {
-                const missingText = BuildingRegistry.getMissingRequirementsText('graveyard', state);
-                extraMetaHtml = `<div class="inv-desc" style="color:#fbbf24; margin-top:3px;">Friedhof gesperrt · Benötigt: ${missingText}</div>`;
-                btnHtml = `<button class="inv-use-btn secondary" data-inv-use="${item.id}" title="Benötigt: ${missingText}">Gesperrt</button>`;
-              } else if (!totemStatus.graveyardBuilt) {
-                extraMetaHtml = `<div class="inv-desc" style="color:#fbbf24; margin-top:3px;">Friedhof noch nicht errichtet${totemStatus.totalFallen > 0 ? ` · ${totemStatus.totalFallen} Gefallene warten` : ''}</div>`;
-                btnHtml = `<button class="inv-use-btn secondary" data-inv-use="${item.id}">Friedhof bauen</button>`;
-              } else {
-                extraMetaHtml = `<div class="inv-desc" style="color:${totemStatus.totalFallen > 0 ? '#5eead4' : 'var(--text-muted)'}; margin-top:3px;">Friedhof St. ${totemStatus.graveyardLevel} · ${totemStatus.totalFallen} Gefallene · 1 Totem → bis ${totemStatus.revivePerTotem} Einh.</div>`;
-                if (totemStatus.canRevive) {
-                  btnHtml = `
-                    <button class="inv-use-btn" data-inv-use="${item.id}">Einsetzen</button>
-                    <button class="inv-use-btn secondary" data-inv-use-all="${item.id}">
-                      ${totemStatus.usableTotemsForAll > 1 ? `Alle (${totemStatus.usableTotemsForAll}×)` : 'Sofort (1×)'}
-                    </button>
-                  `;
-                } else if (totemStatus.totems <= 0) {
-                  btnHtml = `<button class="inv-use-btn" data-inv-use="${item.id}" disabled>Kein Totem</button>`;
-                } else {
-                  btnHtml = `<button class="inv-use-btn" data-inv-use="${item.id}" disabled>0 Gefallene</button>`;
-                }
-              }
-            } else if (item.actionType === 'goto_heroes') {
-              btnHtml = `<button class="inv-use-btn secondary" data-inv-use="${item.id}">Zu Helden</button>`;
+          if (invFilter === 'gear') {
+            const allGearEntries = getRucksackGearEntries();
+            const gearEntries = filterAndSortGearItems(allGearEntries, (e) => e.item);
+            filterToolbarHtml = buildGearFilterSortBarHTML(allGearEntries.length, gearEntries.length, false);
+            if (!selectedRucksackKey || !gearEntries.some((e) => e.key === selectedRucksackKey)) {
+              selectedRucksackKey = gearEntries[0] ? gearEntries[0].key : null;
             }
 
-            html += `
-              <div class="inv-card">
-                <div class="inv-icon-box" style="--inv-accent:${item.accent};">
-                  ${getInventoryIconSVG(item.id, item.accent)}
-                  <span class="inv-qty">${fmtNum(qty)}</span>
-                </div>
-                <div class="inv-meta">
-                  <div class="inv-name">${item.name}</div>
-                  <div class="inv-desc">${item.desc}</div>
-                  ${extraMetaHtml}
-                </div>
-                <div class="inv-btn-col">${btnHtml}</div>
-              </div>
-            `;
-          }
+            // Falls ungenutzte Ausrüstungskisten vorhanden sind, zeige sie als Kisten-Kachel im Rucksack-Grid
+            if (gearChests > 0) {
+              tilesHtml += `
+                <button
+                  type="button"
+                  class="rk-gear-tile is-gold is-chest-tile"
+                  data-inv-use="gearChest"
+                  title="Ausrüstungskiste öffnen (${gearChests} verfügbar)"
+                >
+                  <span class="rk-tile-plus mono">×${gearChests}</span>
+                  <span class="rk-tile-up" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 2 18 10h-4.5v8h-7v-8H2L10 2Z" fill="#4ade80" stroke="#052e16" stroke-width="1.6"/></svg>
+                  </span>
+                  <div class="rk-tile-art">${getInventoryIconSVG('gearChest', '#fde047')}</div>
+                  <span class="rk-tile-lv">Kiste</span>
+                </button>
+              `;
+            }
 
-          if (invFilter === 'all' || invFilter === 'gear') {
-            html += `
-              <div class="inv-card" style="flex-direction:column; align-items:stretch; gap:8px;">
-                <div class="hero-name-row">
-                  <div class="inv-name">Ausrüstungs-Rucksack (${bag.length} Teile)</div>
-                  <button class="inv-use-btn secondary" data-goto-gear="1">An Helden anlegen</button>
-                </div>
-                ${
-                  bag.length === 0
-                    ? `<div class="inv-desc">Noch keine ungenutzte Klassen-Ausrüstung im Rucksack. Öffne oben eine Ausrüstungskiste!</div>`
-                    : `<div class="gear-bag-list">
-                        ${bag
-                          .slice(0, 8)
-                          .map((g) => {
-                            const rInfo = GEAR_ROLE_INFO[g.role] || GEAR_ROLE_INFO.melee;
-                            const sInfo = GEAR_SLOTS.find((s) => s.key === g.slot);
-                            return `
-                              <div class="gear-bag-item gear-rarity-${g.rarity}">
-                                <div class="gear-bag-meta">
-                                  <div class="gear-bag-name">${g.name}</div>
-                                  <div class="gear-bag-sub">
-                                    <span class="gear-role-tag ${rInfo.cssClass}">${rInfo.label}</span>
-                                    <span>${sInfo ? sInfo.title : g.slot}</span>
-                                    <span class="mono" style="color:#fde68a;">${g.stat}</span>
-                                  </div>
-                                </div>
-                                <button class="gear-slot-btn" data-goto-gear="1">Ausrüsten</button>
-                              </div>
-                            `;
-                          })
-                          .join('')}
-                        ${bag.length > 8 ? `<div class="inv-desc" style="text-align:center;">+ ${bag.length - 8} weitere Teile im Helden-Reiter</div>` : ''}
-                      </div>`
+            const totalAmethystXp = (inv.amethystSmall || 0) * 10 + (inv.amethystLarge || 0) * 100;
+
+            tilesHtml += gearEntries
+              .map((entry) => {
+                const it = entry.item;
+                const roleInfo = GEAR_ROLE_INFO[it.role] || GEAR_ROLE_INFO.melee;
+                const roleLabel = roleInfo.label;
+                const enhVal = Number(it.enhanceLevel || 0);
+                const mastVal = Number(it.masteryLevel || 0);
+                const reqXp = getGearEnhanceXpRequired(enhVal) - Number(it.enhanceXp || 0);
+                const showUpArrow = totalAmethystXp >= reqXp;
+                // Nur tatsächlich auf einem Helden angelegte Ausrüstung zeigt das Helden-Porträt unten links
+                const wearingHero = entry.source === 'equipped' && entry.heroId ? HEROES_LIST.find((h) => h.id === entry.heroId) : null;
+                const isSelected = selectedRucksackKey === entry.key;
+
+                return `
+                  <button
+                    type="button"
+                    class="rk-gear-tile is-${it.rarity || 'gold'} ${isSelected ? 'is-selected' : ''}"
+                    data-rk-select="${entry.key}"
+                    title="${it.name} (+${enhVal} · Lv.${mastVal} · ${it.stat})"
+                  >
+                    <span class="rk-tile-crest">${renderHeroClassCrestSVG(roleLabel, 18)}</span>
+                    <span class="rk-tile-plus mono">+${enhVal}</span>
+                    ${
+                      showUpArrow
+                        ? `<span class="rk-tile-up" aria-hidden="true">
+                            <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                              <path d="M10 2 18 10h-4.5v8h-7v-8H2L10 2Z" fill="#4ade80" stroke="#064e3b" stroke-width="1.5" stroke-linejoin="round"/>
+                            </svg>
+                          </span>`
+                        : ''
+                    }
+                    <div class="rk-tile-art">
+                      ${renderRucksackGearArtSVG(it.slot, it.rarity)}
+                    </div>
+                    ${
+                      wearingHero
+                        ? `<span class="rk-tile-hero" title="Getragen von ${wearingHero.name}">
+                            ${renderHeroPortraitHTML(wearingHero, 'mini')}
+                          </span>`
+                        : ''
+                    }
+                    <span class="rk-tile-lv mono">Lv.${mastVal}</span>
+                  </button>
+                `;
+              })
+              .join('');
+
+            if (gearEntries.length === 0 && gearChests === 0) {
+              tilesHtml = `<div class="rk-empty-filter">Keine Ausrüstung für den aktuellen Filter gefunden.</div>`;
+            }
+
+            const activeEntry = gearEntries.find((e) => e.key === selectedRucksackKey) || gearEntries[0];
+            if (activeEntry) {
+              const it = activeEntry.item;
+              const roleInfo = GEAR_ROLE_INFO[it.role] || GEAR_ROLE_INFO.melee;
+              const slotDef = GEAR_SLOTS.find((s) => s.key === it.slot);
+              const wearingHero = activeEntry.source === 'equipped' && activeEntry.heroId ? HEROES_LIST.find((h) => h.id === activeEntry.heroId) : null;
+              dockHtml = `
+                <footer class="rk-dock">
+                  <div class="rk-dock-info">
+                    <div class="rk-dock-title">
+                      <span>${it.name.replace(/\s*\([^)]*\)$/, '')}</span>
+                      <span class="rk-dock-badge mono">+${it.enhanceLevel || 0} · Lv.${it.masteryLevel || 0}</span>
+                    </div>
+                    <div class="rk-dock-sub">
+                      ${roleInfo.label} · ${slotDef ? slotDef.title : it.slot} · <span class="mono">✊ ${fmtNum(it.bonus)}</span>
+                      ${wearingHero ? ` · Angelegt an <strong>${getHeroShortName(wearingHero)}</strong>` : ' · Im Rucksack'}
+                    </div>
+                  </div>
+                  <div class="rk-dock-actions">
+                    <button type="button" class="rk-dock-btn primary" data-open-gear-modal="${activeEntry.key}">
+                      Details &amp; Aufwerten
+                    </button>
+                  </div>
+                </footer>
+              `;
+            }
+          } else {
+            const tabCategoryMap = {
+              resources: (it) => it.category === 'resources',
+              boosts: (it) => it.id === 'speedup5m' || it.id === 'speedup15m',
+              bonus: (it) => it.id === 'teleportItem' || it.id === 'shamanTotem' || it.id === 'pvpPaint' || it.id === 'pvePaint',
+              other: (it) =>
+                it.id === 'amethystSmall' ||
+                it.id === 'amethystLarge' ||
+                it.id === 'dodoEssence' ||
+                it.id === 'bones' ||
+                it.id === 'goldenBones' ||
+                it.id === 'heroXp' ||
+                it.id === 'gearChest'
+            };
+            const matcher = tabCategoryMap[invFilter] || (() => true);
+            const items = INVENTORY_ITEMS.filter(matcher);
+
+            const tileEntries = items.map((item) => ({
+              key: `item:${item.id}`,
+              kind: 'item',
+              item,
+              qty: inv[item.id] || 0
+            }));
+
+            if (invFilter === 'other') {
+              for (const hDef of HEROES_LIST) {
+                const hState = state.heroes && state.heroes[hDef.id];
+                const shards = (hState && hState.shards) || 0;
+                tileEntries.push({
+                  key: `shard:${hDef.id}`,
+                  kind: 'shard',
+                  heroDef: hDef,
+                  qty: shards
+                });
+              }
+            }
+
+            if (!selectedRucksackKey || !tileEntries.some((e) => e.key === selectedRucksackKey)) {
+              selectedRucksackKey = tileEntries[0] ? tileEntries[0].key : null;
+            }
+
+            tilesHtml = tileEntries
+              .map((entry) => {
+                const isSelected = selectedRucksackKey === entry.key;
+                if (entry.kind === 'shard') {
+                  const h = entry.heroDef;
+                  const rarityCls = h.rarity === 'legendary' ? 'gold' : h.rarity === 'epic' ? 'purple' : 'blue';
+                  return `
+                    <button
+                      type="button"
+                      class="rk-gear-tile is-${rarityCls} ${isSelected ? 'is-selected' : ''}"
+                      data-rk-select="${entry.key}"
+                      title="${h.name}-Splitter (${entry.qty})"
+                    >
+                      <span class="rk-tile-crest">${renderHeroClassCrestSVG(h.role, 18)}</span>
+                      <span class="rk-tile-plus mono">×${fmtNum(entry.qty)}</span>
+                      <div class="rk-tile-art rk-shard-portrait">
+                        ${renderHeroPortraitHTML(h, 'mini')}
+                      </div>
+                      <span class="rk-tile-lv">${getHeroShortName(h)}</span>
+                    </button>
+                  `;
                 }
-              </div>
-            `;
+
+                const it = entry.item;
+                const qty = entry.qty;
+                const tileTone =
+                  it.id === 'amethystSmall'
+                    ? 'green'
+                    : it.id === 'amethystLarge' || it.id === 'dodoEssence'
+                      ? 'purple'
+                      : invFilter === 'resources'
+                        ? 'gold'
+                        : invFilter === 'boosts'
+                          ? 'blue'
+                          : invFilter === 'bonus'
+                            ? 'purple'
+                            : 'gold';
+
+                return `
+                  <button
+                    type="button"
+                    class="rk-gear-tile is-${tileTone} ${isSelected ? 'is-selected' : ''} ${qty <= 0 ? 'is-depleted' : ''}"
+                    data-rk-select="${entry.key}"
+                    title="${it.name} (×${fmtNum(qty)})"
+                  >
+                    <span class="rk-tile-plus mono">×${fmtNum(qty)}</span>
+                    <div class="rk-tile-art rk-item-art">
+                      ${getInventoryIconSVG(it.id, it.accent)}
+                    </div>
+                    <span class="rk-tile-lv">${it.name.split(' ')[0].replace(/-$/, '')}</span>
+                  </button>
+                `;
+              })
+              .join('');
+
+            const activeEntry = tileEntries.find((e) => e.key === selectedRucksackKey) || tileEntries[0];
+            if (activeEntry) {
+              if (activeEntry.kind === 'shard') {
+                const h = activeEntry.heroDef;
+                dockHtml = `
+                  <footer class="rk-dock">
+                    <div class="rk-dock-info">
+                      <div class="rk-dock-title">
+                        <span>${h.name} · Helden-Splitter</span>
+                        <span class="rk-dock-badge mono">×${fmtNum(activeEntry.qty)}</span>
+                      </div>
+                      <div class="rk-dock-sub">Wird zum Freischalten und für den 5-teiligen Stern-Aufstieg von ${getHeroShortName(h)} benötigt.</div>
+                    </div>
+                    <div class="rk-dock-actions">
+                      <button type="button" class="rk-dock-btn primary" data-rk-open-hero="${h.id}">Zum Helden</button>
+                    </div>
+                  </footer>
+                `;
+              } else {
+                const it = activeEntry.item;
+                const qty = activeEntry.qty;
+                const canUseMultiple = (it.actionType === 'open_crate' || it.actionType === 'open_gear_chest' || it.actionType === 'use_shaman_totem') && qty > 1;
+                const alwaysClickable =
+                  it.actionType === 'goto_skills' ||
+                  it.actionType === 'goto_cave' ||
+                  it.actionType === 'goto_heroes' ||
+                  it.actionType === 'goto_gear_enhance' ||
+                  it.actionType === 'goto_gear_mastery';
+                dockHtml = `
+                  <footer class="rk-dock">
+                    <div class="rk-dock-info">
+                      <div class="rk-dock-title">
+                        <span>${it.name}</span>
+                        <span class="rk-dock-badge mono">×${fmtNum(qty)}</span>
+                      </div>
+                      <div class="rk-dock-sub">${it.desc}</div>
+                    </div>
+                    <div class="rk-dock-actions">
+                      <button type="button" class="rk-dock-btn primary" data-inv-use="${it.id}" ${qty > 0 || alwaysClickable ? '' : 'disabled'}>
+                        Verwenden
+                      </button>
+                      ${
+                        canUseMultiple
+                          ? `<button type="button" class="rk-dock-btn secondary" data-inv-use-all="${it.id}">Alle (${Math.min(qty, 10)})</button>`
+                          : ''
+                      }
+                    </div>
+                  </footer>
+                `;
+              }
+            }
           }
 
-          html += `</div>`;
-          container.innerHTML = html;
+          const summaryDrawerHtml = rucksackSummaryOpen
+            ? `
+              <div class="rk-summary-drawer">
+                <span>Kisten: <strong class="mono">${gearChests}</strong></span>
+                <span>Amethysten: <strong class="mono">${inv.amethystSmall || 0} / ${inv.amethystLarge || 0}</strong></span>
+                <span>Dodoeier: <strong class="mono">${inv.dodoEssence || 0}</strong></span>
+                <span>Pakete: <strong class="mono">${totalCrates}</strong></span>
+                ${gearChests > 0 ? `<button type="button" class="hd-mini-pill-btn is-gold" data-inv-use="gearChest">Kiste öffnen</button>` : ''}
+              </div>
+            `
+            : '';
+
+          const html = `
+            <div class="rk-shell">
+              <header class="rk-header">
+                <div class="rk-header-left">
+                  <button type="button" class="hl-back-btn" data-inv-back-village="1" aria-label="Zurück zum Dorf">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                  </button>
+                  <h2 class="rk-title">Rucksack</h2>
+                </div>
+                <button
+                  type="button"
+                  class="rk-stats-btn ${rucksackSummaryOpen ? 'active' : ''}"
+                  data-inv-toggle-summary="1"
+                  aria-label="Rucksack-Übersicht"
+                  title="Rucksack-Statistik & Schnellaktionen"
+                >
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="4" y="12" width="4" height="7" rx="1" fill="currentColor"/>
+                    <rect x="10" y="6" width="4" height="13" rx="1" fill="currentColor"/>
+                    <rect x="16" y="10" width="4" height="9" rx="1" fill="currentColor"/>
+                    <path d="M3 20.5h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                  ${gearChests > 0 ? `<span class="hl-dot-badge"></span>` : ''}
+                </button>
+              </header>
+
+              ${summaryDrawerHtml}
+
+              <nav class="rk-top-tabs" role="tablist" aria-label="Rucksack Kategorien">
+                ${RUCKSACK_TABS.map(
+                  (t) => `
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected="${invFilter === t.id}"
+                      class="rk-tab-btn ${invFilter === t.id ? 'active' : ''}"
+                      data-inv-filter="${t.id}"
+                    >
+                      <span>${t.labelHtml}</span>
+                    </button>
+                  `
+                ).join('')}
+              </nav>
+
+              <div class="rk-frame">
+                ${filterToolbarHtml}
+                <div class="rk-scroll-body">
+                  <div class="rk-grid">
+                    ${tilesHtml}
+                  </div>
+                </div>
+                ${dockHtml}
+              </div>
+
+              ${gearModalState.open ? buildGearSystemModalHTML() : ''}
+            </div>
+          `;
+
+          setHtmlPreservingScroll(container, html);
         }
 
         function buildHeroCaveSummonHTML() {
@@ -11035,6 +13622,205 @@ export function initGameRuntime(hooks = {}) {
           }
         }
 
+        // Prüft strikt, ob ein Trupp aktuell auf der Weltkarte unterwegs ist (Hin- oder Rückmarsch, Ziel noch nicht erreicht)
+        function isMarchActivelyTraveling(march, nowMs = Date.now()) {
+          if (!march) return false;
+          if (march.phase !== 'marching_out' && march.phase !== 'marching_back') return false;
+          const startedAt = Number(march.startedAt || 0);
+          const endsAt = Number(march.phaseEndsAt || 0);
+          if (nowMs >= endsAt) return false;
+          const total = Math.max(1000, endsAt - startedAt);
+          const prog = (nowMs - startedAt) / total;
+          return prog >= 0 && prog < 1;
+        }
+
+        // Epische 5-Stufen-Evolutionsdaten für Dorfgebäude & das Signalfeuer auf der Weltkarte
+        const BUILDING_EPIC_TIERS = [
+          {
+            tier: 0,
+            roman: '',
+            minLevel: 1,
+            title: 'Urzeit-Stammesbau',
+            shortBadge: 'Stammesbau',
+            color: '#d6d3d1',
+            desc: 'Grundlegende Holz-, Flechtwerk- und Basaltbauweise des Stammes.'
+          },
+          {
+            tier: 1,
+            roman: 'I',
+            minLevel: 5,
+            title: 'Bronze-Ausbau',
+            shortBadge: '★I Bronze',
+            color: '#d97706',
+            desc: 'Geschmiedete Bronzeringe, verstärkte Basaltpfeiler und Kriegsbanner.'
+          },
+          {
+            tier: 2,
+            roman: 'II',
+            minLevel: 10,
+            title: 'Obsidian-Bastion',
+            shortBadge: '★II Obsidian',
+            color: '#f97316',
+            desc: 'Schwarze Obsidian-Strebepfeiler, glühender Runenring und Feuerschalen.'
+          },
+          {
+            tier: 3,
+            roman: 'III',
+            minLevel: 15,
+            title: 'Glutrunen-Heiligtum',
+            shortBadge: '★III Glutrunen',
+            color: '#fbbf24',
+            desc: '4 Eck-Obsidianpylone mit schwebenden Kristallen und Prunk-Torbogen.'
+          },
+          {
+            tier: 4,
+            roman: 'IV',
+            minLevel: 20,
+            title: 'Erhabenes Ahnen-Monument',
+            shortBadge: '★IV Monument',
+            color: '#38bdf8',
+            desc: 'Schwebender Ahnen-Runenkranz mit kreisenden Kristallen und Herrscherbannern.'
+          },
+          {
+            tier: 5,
+            roman: 'V',
+            minLevel: 25,
+            title: 'Mythische Titanen-Zitadelle',
+            shortBadge: '★V Titan',
+            color: '#f43f5e',
+            desc: 'Pulsierender Magmagraben, schwebender Titanen-Kristallobelisk und Zitadellenkrone.'
+          }
+        ];
+
+        function getBuildingEpicTierInfo(level) {
+          const lvl = Math.max(0, Math.floor(Number(level) || 0));
+          const tier = lvl > 0 ? Math.min(5, Math.floor(lvl / 5)) : 0;
+          const current = BUILDING_EPIC_TIERS[tier] || BUILDING_EPIC_TIERS[0];
+          const next = tier < 5 ? BUILDING_EPIC_TIERS[tier + 1] : null;
+          return { tier, current, next };
+        }
+
+        // Dynamische Marsch-Marker-Animation: 3 laufende Raptoren in V-Formation (nur sichtbar solange der Trupp unterwegs ist)
+        function renderMarchRaptorSVG(mx, my, fromPt, toPt, accentColor = '#fbbf24', nowMs = Date.now(), remSec = null) {
+          const dx = toPt.sx - fromPt.sx;
+          const dy = toPt.sy - fromPt.sy;
+          const flipX = dx < 0 ? -1 : 1;
+          // Leichte Neigung in Laufrichtung (begrenzt auf ±22° für klare Lesbarkeit)
+          const rawAngle = Math.atan2(dy, Math.abs(dx) || 1) * (180 / Math.PI);
+          const tiltDeg = Math.max(-22, Math.min(22, rawAngle * 0.45));
+          const tSec = nowMs * 0.001;
+
+          const renderSingleRunningDinoUnit = (
+            offsetX,
+            offsetY,
+            unitScale,
+            unitClass,
+            bodyColor,
+            tailColor,
+            headColor,
+            legFrontColor,
+            phaseOffset
+          ) => {
+            // Echtzeit-Laufkinematik für jeden der 3 Raptoren (versetzte Schrittphase in V-Formation)
+            const stride = tSec * 16.5 + phaseOffset;
+            const sinS = Math.sin(stride);
+            const cosS = Math.cos(stride);
+            const bobY = (-Math.abs(sinS) * 2.4).toFixed(2);
+            const pitchDeg = (cosS * 4.2).toFixed(2);
+            const legFrontDeg = (sinS * 28).toFixed(1);
+            const legBackDeg = (-sinS * 28).toFixed(1);
+            const tailDeg = (Math.sin(stride * 0.5) * 9.5).toFixed(1);
+            const dust1X = (-12 - ((stride * 3.2) % 9)).toFixed(1);
+            const dust1Op = Math.max(0.15, 0.72 - ((stride * 0.35) % 0.6)).toFixed(2);
+            const dust2X = (-16 - (((stride + 1.5) * 3.2) % 10)).toFixed(1);
+
+            return `
+            <g class="wm-dino-unit ${unitClass}" transform="translate(${offsetX}, ${offsetY}) scale(${unitScale})">
+              <ellipse class="wm-raptor-shadow" cx="0" cy="11" rx="12.5" ry="4.4" fill="rgba(10, 14, 22, 0.68)" stroke="${accentColor}" stroke-width="1.25"/>
+              <!-- Dynamische Staubwolken hinter den Krallen -->
+              <circle class="wm-raptor-dust d1" cx="${dust1X}" cy="9.2" r="2.6" fill="${accentColor}" fill-opacity="${dust1Op}"/>
+              <circle class="wm-raptor-dust d2" cx="${dust2X}" cy="7.2" r="1.9" fill="#fde68a" fill-opacity="0.48"/>
+              <g class="wm-raptor-body-bob" transform="translate(0, ${bobY}) rotate(${pitchDeg})">
+                <!-- Hinteres Laufbein (gegenläufig animiert) -->
+                <g class="wm-raptor-leg-back" transform="translate(-2, 2) rotate(${legBackDeg}) translate(2, -2)">
+                  <path d="M-2 2 L-7 7 L-4 11 M-4 11 L-1 11 M-4 11 L-6 12" stroke="#7c2d12" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                </g>
+                <!-- Langer ausbalancierender Raptor-Schwanz -->
+                <g transform="translate(-4, 1) rotate(${tailDeg}) translate(4, -1)">
+                  <path class="wm-raptor-tail" d="M-4 0 C-12 -1 -19 -4 -25 -7 C-19 -2 -12 3 -3 4 Z" fill="${tailColor}" stroke="#1c1917" stroke-width="1.35" stroke-linejoin="round"/>
+                </g>
+                <!-- Athletischer Dino-Körper & Hals -->
+                <path d="M-6 2 C-6 -4 1 -7 8 -6 L13 -12 C15 -14 19 -14 21 -11 L17 -5 C15 -2 11 3 5 4 C0 5 -5 4 -6 2 Z" fill="${bodyColor}" stroke="#1c1917" stroke-width="1.45" stroke-linejoin="round"/>
+                <!-- Rückenstreifen & Stammes-Satteldecke in Marschfarbe -->
+                <path d="M-3 -3 C1 -5 5 -5 8 -3 L5 2 C1 2 -2 1 -3 -3 Z" fill="${accentColor}" stroke="#fff" stroke-width="0.95"/>
+                <!-- Dino-Kopf, Federkamm, Kiefer & leuchtendes Auge -->
+                <path d="M12 -12 L16 -16 M14 -13 L19 -16" stroke="${accentColor}" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M13 -12 L23 -12 C24 -10 22 -8 19 -8 L14 -8 Z" fill="${headColor}" stroke="#1c1917" stroke-width="1.25" stroke-linejoin="round"/>
+                <path d="M15 -8 L22 -6 L15 -6 Z" fill="#7c2d12" stroke="#1c1917" stroke-width="1"/>
+                <circle cx="17.5" cy="-10.5" r="1.25" fill="#fef08a"/>
+                <!-- Kurze Greifklaue vorne -->
+                <path d="M8 -2 L12 1 L10 3" stroke="#fed7aa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <!-- Vorderes Laufbein mit Sichelkralle -->
+                <g class="wm-raptor-leg-front" transform="translate(2, 2) rotate(${legFrontDeg}) translate(-2, -2)">
+                  <path d="M2 2 L6 7 L3 11 L8 11" stroke="${legFrontColor}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                  <path d="M6 9 L9 7" stroke="#fef08a" stroke-width="1.5" stroke-linecap="round"/>
+                </g>
+              </g>
+            </g>
+          `;
+          };
+
+          const timerBadgeHtml =
+            typeof remSec === 'number' && remSec > 0
+              ? `<g transform="translate(0, 22)">
+                  <rect x="-22" y="-7" width="44" height="14" rx="7" fill="rgba(12, 10, 9, 0.86)" stroke="${accentColor}" stroke-width="1.1"/>
+                  <text x="0" y="3" text-anchor="middle" fill="#fef3c7" font-size="8.5" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${fmtClock(remSec)}</text>
+                </g>`
+              : '';
+
+          return `
+            <g class="wm-march-raptor wm-march-pack-3" transform="translate(${mx.toFixed(1)}, ${my.toFixed(1)})">
+              <g transform="scale(${flipX}, 1) rotate(${tiltDeg.toFixed(1)})">
+                <!-- Raptor 1: Obere/hintere Flanke -->
+                ${renderSingleRunningDinoUnit(-15, -9, 0.74, 'dino-flank-1', '#d97706', '#b45309', '#f59e0b', '#fbbf24', 2.1)}
+                <!-- Raptor 2: Untere/hintere Flanke -->
+                ${renderSingleRunningDinoUnit(-12, 9, 0.78, 'dino-flank-2', '#16a34a', '#15803d', '#22c55e', '#4ade80', 4.2)}
+                <!-- Raptor 3: Alpha-Raptor an der Spitze -->
+                ${renderSingleRunningDinoUnit(6, 0, 0.96, 'dino-alpha', '#ea580c', '#c2410c', '#f97316', '#fb923c', 0.0)}
+              </g>
+              ${timerBadgeHtml}
+            </g>
+          `;
+        }
+
+        let worldMarchAnimRaf = null;
+        function ensureWorldMarchAnimLoop() {
+          if (worldMarchAnimRaf) return;
+          let lastDraw = 0;
+          const tick = (ts) => {
+            if (activeTab !== 'worldmap') {
+              worldMarchAnimRaf = null;
+              return;
+            }
+            const now = Date.now();
+            const hasMovingOwn = (state.worldMarches || []).some((m) => isMarchActivelyTraveling(m, now));
+            const hasMovingOther = (mpWorld.marches || []).some(
+              (om) => om.status === 'active' && now < (om.endsAt || 0)
+            );
+            if (ts - lastDraw >= 36 || (!hasMovingOwn && !hasMovingOther)) {
+              lastDraw = ts;
+              const { vw, vh } = getWorldViewportSize();
+              renderWorldMarchSvg(vw, vh);
+            }
+            if (!hasMovingOwn && !hasMovingOther) {
+              worldMarchAnimRaf = null;
+              return;
+            }
+            worldMarchAnimRaf = requestAnimationFrame(tick);
+          };
+          worldMarchAnimRaf = requestAnimationFrame(tick);
+        }
+
         function renderWorldMarchSvg(vw, vh) {
           const svgEl = document.getElementById('worldMarchSvg');
           if (!svgEl) return;
@@ -11044,8 +13830,13 @@ export function initGameRuntime(hooks = {}) {
           const ownUid = mpWorld.session ? mpWorld.session.uid : null;
           const homePt = worldToScreen(home.wx, home.wy, vw, vh);
           let svgHtml = '';
+          let anyMoving = false;
 
           for (const march of state.worldMarches || []) {
+            // Logik: Die 3 laufenden Raptoren & die Marschroute werden NUR angezeigt, solange der Trupp unterwegs ist,
+            // und sofort ausgeblendet, sobald das Ziel erreicht wurde (prog >= 1 oder gathering/occupying/attacking).
+            if (!isMarchActivelyTraveling(march, now)) continue;
+
             const isHunt = march.kind === 'hunt';
             const isVolcano = march.kind === 'volcano';
             const livePos = isVolcano ? VOLCANO_POS : isHunt ? getDinoPos(march.dinoId) : getNodePos(march.nodeId);
@@ -11055,40 +13846,46 @@ export function initGameRuntime(hooks = {}) {
             const tPt = worldToScreen((txPct / 100) * WORLD_GRID_COLS, (tyPct / 100) * WORLD_GRID_ROWS, vw, vh);
             const total = Math.max(1000, march.phaseEndsAt - march.startedAt);
             const prog = Math.min(1, Math.max(0, (now - march.startedAt) / total));
+            if (prog >= 1) continue;
 
+            const remSec = Math.max(0, (march.phaseEndsAt - now) / 1000);
             if (march.phase === 'marching_out') {
+              anyMoving = true;
               const mx = homePt.sx + (tPt.sx - homePt.sx) * prog;
               const my = homePt.sy + (tPt.sy - homePt.sy) * prog;
               const strokeCol = isVolcano ? '#f97316' : isHunt ? '#f87171' : '#fbbf24';
               const lineCls = isVolcano ? 'volcano-out' : isHunt ? 'hunt-out' : 'out';
               svgHtml += `<line class="wm-march-line ${lineCls}" x1="${homePt.sx.toFixed(1)}" y1="${homePt.sy.toFixed(1)}" x2="${tPt.sx.toFixed(1)}" y2="${tPt.sy.toFixed(1)}" />`;
-              svgHtml += `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="8" fill="#171412" stroke="${strokeCol}" stroke-width="2.4" />`;
-              svgHtml += `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="3.4" fill="${strokeCol}" />`;
-            } else if (march.phase === 'gathering' || march.phase === 'occupying' || march.phase === 'attacking') {
-              svgHtml += `<line class="wm-march-line gather" x1="${homePt.sx.toFixed(1)}" y1="${homePt.sy.toFixed(1)}" x2="${tPt.sx.toFixed(1)}" y2="${tPt.sy.toFixed(1)}" />`;
+              svgHtml += renderMarchRaptorSVG(mx, my, homePt, tPt, strokeCol, now, remSec);
             } else if (march.phase === 'marching_back') {
+              anyMoving = true;
               const mx = tPt.sx + (homePt.sx - tPt.sx) * prog;
               const my = tPt.sy + (homePt.sy - tPt.sy) * prog;
               svgHtml += `<line class="wm-march-line ${isHunt ? 'hunt-back' : 'back'}" x1="${tPt.sx.toFixed(1)}" y1="${tPt.sy.toFixed(1)}" x2="${homePt.sx.toFixed(1)}" y2="${homePt.sy.toFixed(1)}" />`;
-              svgHtml += `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="8" fill="#171412" stroke="#4ade80" stroke-width="2.4" />`;
-              svgHtml += `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="3.4" fill="#4ade80" />`;
+              svgHtml += renderMarchRaptorSVG(mx, my, tPt, homePt, '#4ade80', now, remSec);
             }
           }
 
-          // Fremde Spielermärsche auf der gemeinsamen Weltkarte einzeichnen
+          // Fremde Spielermärsche auf der gemeinsamen Weltkarte einzeichnen (nur solange unterwegs)
           for (const om of mpWorld.marches || []) {
             if (ownUid && om.uid === ownUid) continue;
             if (om.status !== 'active') continue;
-            const p1 = worldToScreen((om.fromX / 100) * WORLD_GRID_COLS, (om.fromY / 100) * WORLD_GRID_ROWS, vw, vh);
-            const p2 = worldToScreen((om.toX / 100) * WORLD_GRID_COLS, (om.toY / 100) * WORLD_GRID_ROWS, vw, vh);
             const dur = Math.max(1000, (om.endsAt || now + 10000) - (om.startedAt || now));
             const p = Math.min(1, Math.max(0, (now - (om.startedAt || now)) / dur));
+            if (p >= 1) continue;
+            anyMoving = true;
+            const p1 = worldToScreen((om.fromX / 100) * WORLD_GRID_COLS, (om.fromY / 100) * WORLD_GRID_ROWS, vw, vh);
+            const p2 = worldToScreen((om.toX / 100) * WORLD_GRID_COLS, (om.toY / 100) * WORLD_GRID_ROWS, vw, vh);
             const cx = p1.sx + (p2.sx - p1.sx) * p;
             const cy = p1.sy + (p2.sy - p1.sy) * p;
+            const remSec = Math.max(0, ((om.endsAt || now) - now) / 1000);
             svgHtml += `<line class="wm-march-line other-player" x1="${p1.sx.toFixed(1)}" y1="${p1.sy.toFixed(1)}" x2="${p2.sx.toFixed(1)}" y2="${p2.sy.toFixed(1)}" />`;
-            svgHtml += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="6.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2" />`;
+            svgHtml += renderMarchRaptorSVG(cx, cy, p1, p2, '#38bdf8', now, remSec);
           }
           svgEl.innerHTML = svgHtml;
+          if (anyMoving && activeTab === 'worldmap') {
+            ensureWorldMarchAnimLoop();
+          }
         }
 
         function positionTeleportGhostElement(vw, vh) {
@@ -11892,6 +14689,46 @@ export function initGameRuntime(hooks = {}) {
             ownerColor: an.ownerEmblemColor || null
           }));
 
+          // Aktive Märsche (nur solange der Trupp unterwegs ist) an die 3D-Weltkarte übergeben
+          const marches3D = [];
+          for (const march of state.worldMarches || []) {
+            if (!isMarchActivelyTraveling(march, now)) continue;
+            const isHunt = march.kind === 'hunt';
+            const isVolcano = march.kind === 'volcano';
+            const livePos = isVolcano ? VOLCANO_POS : isHunt ? getDinoPos(march.dinoId) : getNodePos(march.nodeId);
+            const txPct = typeof march.targetX === 'number' ? march.targetX : livePos ? livePos.xPct : null;
+            const tyPct = typeof march.targetY === 'number' ? march.targetY : livePos ? livePos.yPct : null;
+            if (txPct === null || tyPct === null) continue;
+            const targetWx = (txPct / 100) * WORLD_GRID_COLS;
+            const targetWy = (tyPct / 100) * WORLD_GRID_ROWS;
+            const isBack = march.phase === 'marching_back';
+            const color = isBack ? '#4ade80' : isVolcano ? '#f97316' : isHunt ? '#f87171' : '#fbbf24';
+            marches3D.push({
+              id: String(march.id),
+              fromWx: isBack ? targetWx : home.wx,
+              fromWy: isBack ? targetWy : home.wy,
+              toWx: isBack ? home.wx : targetWx,
+              toWy: isBack ? home.wy : targetWy,
+              startedAt: Number(march.startedAt),
+              endsAt: Number(march.phaseEndsAt),
+              color
+            });
+          }
+          for (const om of mpWorld.marches || []) {
+            if (ownUid && om.uid === ownUid) continue;
+            if (om.status !== 'active' || now >= (om.endsAt || 0)) continue;
+            marches3D.push({
+              id: `mp:${om.marchId || om.uid}`,
+              fromWx: (Number(om.fromX) / 100) * WORLD_GRID_COLS,
+              fromWy: (Number(om.fromY) / 100) * WORLD_GRID_ROWS,
+              toWx: (Number(om.toX) / 100) * WORLD_GRID_COLS,
+              toWy: (Number(om.toY) / 100) * WORLD_GRID_ROWS,
+              startedAt: Number(om.startedAt || now),
+              endsAt: Number(om.endsAt || now + 10000),
+              color: '#38bdf8'
+            });
+          }
+
           const volcanoState = getVolcanoState();
           window.WorldMap3D.syncEntities({
             settlements,
@@ -11916,7 +14753,8 @@ export function initGameRuntime(hooks = {}) {
               cy: allianceBuildGhost.cy + 0.5,
               fieldSize: ALLIANCE_FIELD_SIZE,
               valid: Boolean(allianceBuildGhost.valid)
-            }
+            },
+            marches: marches3D
           });
         }
 
@@ -12046,6 +14884,11 @@ export function initGameRuntime(hooks = {}) {
           const vRulerLabel = volcanoState.holderTribeName
             ? `👑 ${escapeHtmlMp(volcanoState.holderTribeName)}`
             : 'Vulkan-Wächter';
+          const ownEpic = getBuildingEpicTierInfo(bfLvl);
+          const ownEpicBadgeHtml =
+            ownEpic.tier > 0
+              ? `<span class="wm-epic-tier-badge tier-${ownEpic.tier}" title="Signalfeuer-Evolutionsstufe: ${ownEpic.current.title}">★${ownEpic.current.roman}</span>`
+              : '';
           let markersHtml = `
             <button
               class="wm-node is-volcano ${vIsBattle ? 'is-battle' : 'is-peace'} ${vHolderStatus === 'own' ? 'is-own' : vHolderStatus === 'enemy' ? 'is-enemy' : ''}"
@@ -12064,41 +14907,48 @@ export function initGameRuntime(hooks = {}) {
               </div>
             </button>
             <button
-              class="wm-node own-settlement"
+              class="wm-node own-settlement wm-tier-${ownEpic.tier}"
               data-wm-home="1"
               data-wx="${home.wx}"
               data-wy="${home.wy}"
               data-y-off="14"
-              aria-label="${ownTribeLabel} Stufe ${bfLvl}"
+              aria-label="${ownTribeLabel} Stufe ${bfLvl} (${ownEpic.current.title})"
             >
               <div class="wm-caption">
                 <div class="wm-cap-row">
-                  <span class="wm-home-house-ico" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9.5 20v-5.5h5V20"/></svg></span>
+                  <span class="wm-home-house-ico" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1.8 3.2 4.5 5.4 4.5 9a4.5 4.5 0 1 1-9 0c0-2.2 1.2-4.4 2.5-6.2.4 1.6 1.2 2.4 2 2.4 0-1.8 0-3.4 0-5.2Z"/><path d="M4 20h16"/></svg></span>
+                  ${ownEpicBadgeHtml}
                   <span class="wm-cap-lvl">St.${bfLvl}</span>
                   <span class="wm-cap-name">${ownTribeLabel}</span>
                 </div>
-                <span class="wm-cap-meta">Meine Siedlung · [${home.coordX}, ${home.coordY}]</span>
+                <span class="wm-cap-meta">${ownEpic.current.title} · [${home.coordX}, ${home.coordY}]</span>
               </div>
             </button>
           `;
 
-          // Andere echte Spielerdörfer auf der gemeinsamen 1200×1200-Weltkarte
+          // Andere echte Spielerdörfer auf der gemeinsamen 1200×1200-Weltkarte (synchronisiert mit deren Signalfeuer-Stufe)
           for (const pl of mpWorld.settlements || []) {
             if (ownUid && pl.uid === ownUid) continue;
             const wx = Number(pl.tileX) + 1;
             const wy = Number(pl.tileY) + 1;
             const safeName = escapeHtmlMp(pl.tribeName || 'Fremdstamm');
+            const plEpic = getBuildingEpicTierInfo(pl.bonfireLevel || 1);
+            const plEpicBadge =
+              plEpic.tier > 0
+                ? `<span class="wm-epic-tier-badge tier-${plEpic.tier}" title="${plEpic.current.title}">★${plEpic.current.roman}</span>`
+                : '';
             markersHtml += `
               <button
-                class="wm-node other-settlement"
+                class="wm-node other-settlement wm-tier-${plEpic.tier}"
                 data-wm-player="${escapeHtmlMp(pl.uid)}"
                 data-wx="${wx}"
                 data-wy="${wy}"
                 data-y-off="13"
-                aria-label="Spielerstamm ${safeName} Stufe ${pl.bonfireLevel}"
+                aria-label="Spielerstamm ${safeName} Stufe ${pl.bonfireLevel} (${plEpic.current.title})"
               >
                 <div class="wm-caption">
                   <div class="wm-cap-row">
+                    ${plEpicBadge}
                     <span class="wm-cap-lvl">St.${pl.bonfireLevel}</span>
                     <span class="wm-cap-name">${safeName}</span>
                   </div>
@@ -12319,6 +15169,10 @@ export function initGameRuntime(hooks = {}) {
             miniHtml += `<rect x="${(ax - 1.3).toFixed(1)}" y="${(ay - 1.3).toFixed(1)}" width="2.6" height="2.6" transform="rotate(45 ${ax.toFixed(1)} ${ay.toFixed(1)})" fill="${col}" stroke="#14100d" stroke-width="0.4" />`;
           }
           for (const march of state.worldMarches || []) {
+            if (march.phase !== 'marching_out' && march.phase !== 'marching_back') continue;
+            const total = Math.max(1000, march.phaseEndsAt - march.startedAt);
+            const prog = Math.min(1, Math.max(0, (now - march.startedAt) / total));
+            if (prog >= 1) continue;
             const isHunt = march.kind === 'hunt';
             const isVolcano = march.kind === 'volcano';
             const livePos = isVolcano ? VOLCANO_POS : isHunt ? getDinoPos(march.dinoId) : getNodePos(march.nodeId);
@@ -13919,6 +16773,38 @@ export function initGameRuntime(hooks = {}) {
 
           html += `<p class="info-line">${def.desc}</p>`;
 
+          // Epische 5-Stufen-Gebäude-Evolution (Stufe 5, 10, 15, 20, 25)
+          const epicInfo = getBuildingEpicTierInfo(bState.level);
+          const nextEpicMilestone = epicInfo.next
+            ? `Nächste epische Optik-Verwandlung ab <strong>Stufe ${epicInfo.next.minLevel}</strong> (${epicInfo.next.title})`
+            : 'Höchste epische Evolutionsstufe erreicht!';
+          const worldSyncNote =
+            buildingId === 'bonfire'
+              ? '<div style="margin-top:4px; font-size:10.5px; color:#86efac;">🌍 <strong>Weltkarten-Synchronisation aktiv:</strong> Jede 5-Stufen-Verwandlung des Signalfeuers verändert sofort auch das Aussehen deiner Siedlung auf der Weltkarte!</div>'
+              : '';
+          html += `
+            <div class="building-epic-tier-card tier-${epicInfo.tier}" style="--epic-accent:${epicInfo.current.color};">
+              <div class="building-epic-tier-head">
+                <span class="building-epic-tier-title">
+                  ${epicInfo.tier > 0 ? `<span class="b-epic-badge tier-${epicInfo.tier}">★${epicInfo.current.roman}</span>` : ''}
+                  <span>Optik-Stufe: ${epicInfo.current.title}</span>
+                </span>
+                <span class="mono" style="font-size:10.5px; color:${epicInfo.current.color};">Alle 5 Stufen</span>
+              </div>
+              <div class="building-epic-tier-desc">${epicInfo.current.desc}</div>
+              <div class="building-epic-tier-steps">
+                ${BUILDING_EPIC_TIERS.slice(1)
+                  .map(
+                    (t) =>
+                      `<span class="epic-step-chip ${bState.level >= t.minLevel ? 'unlocked' : ''}" style="--chip-col:${t.color};">St.${t.minLevel} ★${t.roman}</span>`
+                  )
+                  .join('')}
+              </div>
+              <div class="building-epic-tier-next">${nextEpicMilestone}</div>
+              ${worldSyncNote}
+            </div>
+          `;
+
           // Leistungs-Übersicht
           if (buildingId === 'bonfire') {
             const emberPct = Math.round(state.ember);
@@ -15226,7 +18112,7 @@ export function initGameRuntime(hooks = {}) {
           total += getTroopTotalPower();
           if (state.heroes) {
             for (const h of Object.values(state.heroes)) {
-              if (h && h.unlocked) total += (h.level || 1) * 45 + (h.stars || 1) * 90;
+              if (h && h.unlocked) total += (h.level || 1) * 45 + Math.round(getHeroEffectiveStars(h) * 90);
             }
           }
           return Math.max(100, Math.round(total));
@@ -15513,6 +18399,49 @@ export function initGameRuntime(hooks = {}) {
               SoundFX.play('tap');
               if (window.Village3D) window.Village3D.centerOn('bonfire');
             });
+          }
+
+          // Admin-Test-Button: Alle Gebäude auf Knopfdruck auf Level 1, 5, 10, 15, 20 oder 25 setzen
+          const villageAdminBar = document.getElementById('villageAdminBar');
+          const syncAdminLevelButtonHighlight = () => {
+            if (!villageAdminBar || !state || !state.buildings) return;
+            const bfLvl = state.buildings.bonfire ? state.buildings.bonfire.level : 1;
+            const allSame = Object.keys(BUILDINGS).every(
+              (id) => state.buildings[id] && state.buildings[id].level === bfLvl
+            );
+            villageAdminBar.querySelectorAll('[data-admin-bldg-lvl]').forEach((btn) => {
+              const lvl = Number(btn.getAttribute('data-admin-bldg-lvl'));
+              btn.classList.toggle('active', allSame && lvl === bfLvl);
+            });
+          };
+          if (villageAdminBar) {
+            villageAdminBar.addEventListener('click', (e) => {
+              const btn = e.target.closest('[data-admin-bldg-lvl]');
+              if (!btn) return;
+              const targetLevel = Math.max(1, Math.min(25, Number(btn.getAttribute('data-admin-bldg-lvl')) || 5));
+              for (const id of Object.keys(BUILDINGS)) {
+                if (!state.buildings[id]) {
+                  state.buildings[id] = { level: targetLevel, workers: 0 };
+                } else {
+                  state.buildings[id].level = targetLevel;
+                }
+              }
+              state.activeBuild = null;
+              state.ember = 100;
+              const tierInfo = getBuildingEpicTierInfo(targetLevel);
+              SoundFX.play('complete');
+              saveState();
+              renderAll();
+              if (typeof syncWorldMap3DEntities === 'function') {
+                syncWorldMap3DEntities();
+              }
+              syncAdminLevelButtonHighlight();
+              showToast(
+                `⚡ Admin-Test: Alle 15 Gebäude auf St. ${targetLevel} (${tierInfo.badge}: ${tierInfo.title}) gesetzt!`,
+                'ok'
+              );
+            });
+            syncAdminLevelButtonHighlight();
           }
 
           // Gebäude-Plaketten auf der 3D-Karte anklicken
@@ -16096,6 +19025,78 @@ export function initGameRuntime(hooks = {}) {
 
           // Helden-Tab Klicks
           document.getElementById('heroesContainer').addEventListener('click', (e) => {
+            const openDetailCard = e.target.closest('[data-hero-open-detail]');
+            if (openDetailCard) {
+              SoundFX.play('tap');
+              selectedGearHeroId = openDetailCard.dataset.heroOpenDetail;
+              heroSubTab = 'stats';
+              selectedGearSlotFilter = null;
+              heroDetailLoreOpen = false;
+              renderHeroesTab();
+              return;
+            }
+            const backToListBtn = e.target.closest('[data-hero-back-list]');
+            if (backToListBtn) {
+              SoundFX.play('tap');
+              heroSubTab = 'heroes';
+              selectedGearSlotFilter = null;
+              heroDetailLoreOpen = false;
+              renderHeroesTab();
+              return;
+            }
+            const backToVillageBtn = e.target.closest('[data-hero-back-village]');
+            if (backToVillageBtn) {
+              SoundFX.play('tap');
+              switchTab('village');
+              return;
+            }
+            const navHeroBtn = e.target.closest('[data-hero-nav]');
+            if (navHeroBtn) {
+              SoundFX.play('tap');
+              const delta = Number(navHeroBtn.dataset.heroNav) || 1;
+              const list = getSortedHeroesList();
+              const curIdx = list.findIndex((h) => h.id === selectedGearHeroId);
+              const nextIdx = (curIdx < 0 ? 0 : curIdx + delta + list.length) % list.length;
+              selectedGearHeroId = list[nextIdx].id;
+              selectedGearSlotFilter = null;
+              heroDetailLoreOpen = false;
+              renderHeroesTab();
+              return;
+            }
+            const toggleLoreBtn = e.target.closest('[data-hero-toggle-lore]');
+            if (toggleLoreBtn) {
+              SoundFX.play('tap');
+              heroDetailLoreOpen = !heroDetailLoreOpen;
+              renderHeroesTab();
+              return;
+            }
+            if (handleGearSystemModalClick(e)) {
+              return;
+            }
+            const gearSlotBtn = e.target.closest('[data-gear-slot-click]');
+            if (gearSlotBtn) {
+              SoundFX.play('tap');
+              const key = gearSlotBtn.dataset.gearSlotClick;
+              const activeState = state.heroes && state.heroes[selectedGearHeroId];
+              const eq = activeState && activeState.equipped ? activeState.equipped[key] : null;
+              if (eq) {
+                openGearSystemModal(`eq:${selectedGearHeroId}:${key}`, 'details');
+                return;
+              }
+              selectedGearSlotFilter = selectedGearSlotFilter === key ? null : key;
+              renderHeroesTab();
+              return;
+            }
+            const unequipAllBtn = e.target.closest('[data-gear-unequip-all]');
+            if (unequipAllBtn) {
+              unequipAllHeroGear(unequipAllBtn.dataset.gearUnequipAll);
+              return;
+            }
+            const quickEquipBtn = e.target.closest('[data-gear-quick-equip]');
+            if (quickEquipBtn) {
+              quickEquipHeroGear(quickEquipBtn.dataset.gearQuickEquip);
+              return;
+            }
             const openBattleBtn = e.target.closest('[data-open-battle]');
             if (openBattleBtn) {
               SoundFX.play('tap');
@@ -16155,6 +19156,8 @@ export function initGameRuntime(hooks = {}) {
             if (subTabBtn) {
               SoundFX.play('tap');
               heroSubTab = subTabBtn.dataset.heroSubtab;
+              selectedGearSlotFilter = null;
+              heroDetailLoreOpen = false;
               renderHeroesTab();
               return;
             }
@@ -16242,8 +19245,125 @@ export function initGameRuntime(hooks = {}) {
             }
           });
 
-          // Inventar-Tab Klicks
-          document.getElementById('inventoryContainer').addEventListener('click', (e) => {
+          // Helden-Menü Swipe-Logik (Wischen wechselt zwischen den Helden, nicht zwischen Werte/Fertigkeiten/Ausrüstung)
+          (() => {
+            const hc = document.getElementById('heroesContainer');
+            if (!hc) return;
+            const HERO_DETAIL_TABS = ['stats', 'skills', 'gear'];
+            let swipeState = null;
+
+            const resetVisual = () => {
+              const body = hc.querySelector('.hd-scroll-body');
+              if (body) {
+                body.style.transform = '';
+                body.classList.remove('is-swiping');
+              }
+            };
+
+            hc.addEventListener('pointerdown', (e) => {
+              if (!HERO_DETAIL_TABS.includes(heroSubTab)) return;
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              if (e.target && e.target.closest && e.target.closest('input, textarea, select, [role="slider"], [data-no-tab-swipe]')) {
+                return;
+              }
+              swipeState = {
+                pointerId: e.pointerId,
+                startX: e.clientX,
+                startY: e.clientY,
+                startTime: performance.now(),
+                axis: null
+              };
+            });
+
+            hc.addEventListener('pointermove', (e) => {
+              if (!swipeState || e.pointerId !== swipeState.pointerId) return;
+              const dx = e.clientX - swipeState.startX;
+              const dy = e.clientY - swipeState.startY;
+              if (!swipeState.axis) {
+                if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+                swipeState.axis = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'x' : 'y';
+              }
+              if (swipeState.axis !== 'x') return;
+
+              const damped = Math.max(-32, Math.min(32, dx * 0.28));
+              const body = hc.querySelector('.hd-scroll-body');
+              if (body) {
+                body.classList.add('is-swiping');
+                body.style.transform = `translate3d(${damped}px, 0, 0)`;
+              }
+            });
+
+            const finishSwipe = (e, canceled = false) => {
+              if (!swipeState || e.pointerId !== swipeState.pointerId) return;
+              const st = swipeState;
+              swipeState = null;
+              resetVisual();
+
+              if (canceled || st.axis !== 'x' || !HERO_DETAIL_TABS.includes(heroSubTab)) return;
+              const dx = e.clientX - st.startX;
+              const dy = e.clientY - st.startY;
+              const dt = Math.max(16, performance.now() - st.startTime);
+              const velocity = Math.abs(dx) / dt;
+              const passed = Math.abs(dx) >= 48 || (Math.abs(dx) >= 24 && velocity >= 0.35);
+
+              if (passed && Math.abs(dx) > Math.abs(dy) * 1.15) {
+                const delta = dx < 0 ? 1 : -1;
+                const list = getSortedHeroesList();
+                if (list.length > 1) {
+                  const curIdx = list.findIndex((h) => h.id === selectedGearHeroId);
+                  const nextIdx = (curIdx < 0 ? 0 : curIdx + delta + list.length) % list.length;
+                  SoundFX.play('tap');
+                  selectedGearHeroId = list[nextIdx].id;
+                  selectedGearSlotFilter = null;
+                  heroDetailLoreOpen = false;
+                  renderHeroesTab();
+                }
+              }
+            };
+
+            hc.addEventListener('pointerup', (e) => finishSwipe(e, false));
+            hc.addEventListener('pointercancel', (e) => finishSwipe(e, true));
+          })();
+
+          // Inventar-Tab (Rucksack) Klicks & Swipe-Logik
+          const invContainer = document.getElementById('inventoryContainer');
+          invContainer.addEventListener('click', (e) => {
+            if (handleGearSystemModalClick(e)) {
+              return;
+            }
+            const backVillage = e.target.closest('[data-inv-back-village]');
+            if (backVillage) {
+              SoundFX.play('tap');
+              switchTab('village');
+              return;
+            }
+            const toggleSummary = e.target.closest('[data-inv-toggle-summary]');
+            if (toggleSummary) {
+              SoundFX.play('tap');
+              rucksackSummaryOpen = !rucksackSummaryOpen;
+              renderInventoryTab();
+              return;
+            }
+            const selectTile = e.target.closest('[data-rk-select]');
+            if (selectTile) {
+              SoundFX.play('tap');
+              const rkKey = selectTile.dataset.rkSelect;
+              selectedRucksackKey = rkKey;
+              if (invFilter === 'gear' && (rkKey.startsWith('eq:') || rkKey.startsWith('bag:'))) {
+                openGearSystemModal(rkKey, 'details');
+                return;
+              }
+              renderInventoryTab();
+              return;
+            }
+            const openHeroBtn = e.target.closest('[data-rk-open-hero]');
+            if (openHeroBtn) {
+              SoundFX.play('tap');
+              selectedGearHeroId = openHeroBtn.dataset.rkOpenHero || selectedGearHeroId;
+              heroSubTab = invFilter === 'gear' ? 'gear' : 'stats';
+              switchTab('heroes');
+              return;
+            }
             const gotoGear = e.target.closest('[data-goto-gear]');
             if (gotoGear) {
               SoundFX.play('tap');
@@ -16255,6 +19375,7 @@ export function initGameRuntime(hooks = {}) {
             if (filterBtn) {
               SoundFX.play('tap');
               invFilter = filterBtn.dataset.invFilter;
+              selectedRucksackKey = null;
               renderInventoryTab();
               return;
             }
@@ -16268,6 +19389,78 @@ export function initGameRuntime(hooks = {}) {
               useInventoryItem(useBtn.dataset.invUse, false);
             }
           });
+
+          // Rucksack Horizontal-Swipe zwischen den 5 Reitern (Ressourcen | Beschleunigung | Bonus | Ausrüstung | Andere)
+          (() => {
+            if (!invContainer) return;
+            const TAB_IDS = RUCKSACK_TABS.map((t) => t.id);
+            let swipeState = null;
+
+            const resetVisual = () => {
+              const body = invContainer.querySelector('.rk-scroll-body');
+              if (body) {
+                body.style.transform = '';
+                body.classList.remove('is-swiping');
+              }
+            };
+
+            invContainer.addEventListener('pointerdown', (e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              if (e.target && e.target.closest && e.target.closest('input, textarea, select, [role="slider"]')) return;
+              swipeState = {
+                pointerId: e.pointerId,
+                startX: e.clientX,
+                startY: e.clientY,
+                startTime: performance.now(),
+                axis: null
+              };
+            });
+
+            invContainer.addEventListener('pointermove', (e) => {
+              if (!swipeState || e.pointerId !== swipeState.pointerId) return;
+              const dx = e.clientX - swipeState.startX;
+              const dy = e.clientY - swipeState.startY;
+              if (!swipeState.axis) {
+                if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+                swipeState.axis = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'x' : 'y';
+              }
+              if (swipeState.axis !== 'x') return;
+              const curIdx = TAB_IDS.indexOf(invFilter);
+              const atEdge = (curIdx === 0 && dx > 0) || (curIdx === TAB_IDS.length - 1 && dx < 0);
+              const damped = Math.max(-28, Math.min(28, dx * (atEdge ? 0.14 : 0.28)));
+              const body = invContainer.querySelector('.rk-scroll-body');
+              if (body) {
+                body.classList.add('is-swiping');
+                body.style.transform = `translate3d(${damped}px, 0, 0)`;
+              }
+            });
+
+            const finishInvSwipe = (e, canceled = false) => {
+              if (!swipeState || e.pointerId !== swipeState.pointerId) return;
+              const st = swipeState;
+              swipeState = null;
+              resetVisual();
+              if (canceled || st.axis !== 'x') return;
+              const dx = e.clientX - st.startX;
+              const dy = e.clientY - st.startY;
+              const dt = Math.max(16, performance.now() - st.startTime);
+              const velocity = Math.abs(dx) / dt;
+              const passed = Math.abs(dx) >= 48 || (Math.abs(dx) >= 24 && velocity >= 0.35);
+              if (passed && Math.abs(dx) > Math.abs(dy) * 1.15) {
+                const curIdx = TAB_IDS.indexOf(invFilter);
+                const nextIdx = dx < 0 ? curIdx + 1 : curIdx - 1;
+                if (nextIdx >= 0 && nextIdx < TAB_IDS.length) {
+                  SoundFX.play('tap');
+                  invFilter = TAB_IDS[nextIdx];
+                  selectedRucksackKey = null;
+                  renderInventoryTab();
+                }
+              }
+            };
+
+            invContainer.addEventListener('pointerup', (e) => finishInvSwipe(e, false));
+            invContainer.addEventListener('pointercancel', (e) => finishInvSwipe(e, true));
+          })();
 
           // Wildnis-Tab Klicks (Expeditionen & Dino-Bestiarium)
           document.getElementById('wildernessContainer').addEventListener('click', (e) => {

@@ -82,21 +82,21 @@ interface BuildingLayout {
 }
 
 const BUILDING_LAYOUTS: Record<BuildingId, BuildingLayout> = {
-  bonfire: { x: 0.0, z: 0.0, radius: 2.55, hitHeight: 3.4, labelOffsetY: 0.25, labelOffsetZ: 2.35 },
-  hero_cave: { x: -0.2, z: -9.4, radius: 2.6, hitHeight: 3.2, labelOffsetY: 0.25, labelOffsetZ: 2.2 },
-  quarry: { x: -4.9, z: -5.6, radius: 2.35, hitHeight: 2.6, labelOffsetY: 0.2, labelOffsetZ: 2.15 },
-  hut: { x: 5.2, z: -4.8, radius: 2.75, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 2.35 },
-  lumber: { x: -7.2, z: -1.1, radius: 2.25, hitHeight: 2.3, labelOffsetY: 0.2, labelOffsetZ: 2.0 },
-  hunter: { x: 7.0, z: -0.2, radius: 2.25, hitHeight: 2.3, labelOffsetY: 0.2, labelOffsetZ: 2.0 },
-  slinger: { x: -7.0, z: 3.9, radius: 2.35, hitHeight: 2.2, labelOffsetY: 0.2, labelOffsetZ: 2.1 },
-  clubman: { x: 6.7, z: 3.9, radius: 2.4, hitHeight: 2.2, labelOffsetY: 0.2, labelOffsetZ: 2.15 },
-  dinorider: { x: -4.7, z: 8.6, radius: 2.75, hitHeight: 2.4, labelOffsetY: 0.2, labelOffsetZ: 2.45 },
-  scout: { x: 4.8, z: 8.4, radius: 2.05, hitHeight: 3.8, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
-  workshop: { x: 0.0, z: 10.6, radius: 2.15, hitHeight: 3.1, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
-  warehouse: { x: -9.6, z: -5.6, radius: 2.35, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 2.15 },
-  marketplace: { x: 9.8, z: -4.6, radius: 2.35, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 2.15 },
-  infirmary: { x: -9.4, z: 8.6, radius: 2.35, hitHeight: 2.5, labelOffsetY: 0.2, labelOffsetZ: 2.15 },
-  graveyard: { x: 9.5, z: 8.4, radius: 2.35, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 2.15 }
+  bonfire: { x: 0.0, z: 0.0, radius: 2.35, hitHeight: 3.4, labelOffsetY: 0.25, labelOffsetZ: 2.15 },
+  hero_cave: { x: 0.0, z: -13.2, radius: 2.4, hitHeight: 3.2, labelOffsetY: 0.25, labelOffsetZ: 2.05 },
+  quarry: { x: -6.8, z: -7.6, radius: 2.15, hitHeight: 2.6, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
+  hut: { x: 7.0, z: -7.2, radius: 2.35, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 2.1 },
+  lumber: { x: -9.8, z: -1.2, radius: 2.1, hitHeight: 2.3, labelOffsetY: 0.2, labelOffsetZ: 1.85 },
+  hunter: { x: 9.8, z: -1.2, radius: 2.1, hitHeight: 2.3, labelOffsetY: 0.2, labelOffsetZ: 1.85 },
+  slinger: { x: -9.6, z: 5.8, radius: 2.15, hitHeight: 2.2, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
+  clubman: { x: 9.6, z: 5.8, radius: 2.2, hitHeight: 2.2, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
+  dinorider: { x: -6.8, z: 12.2, radius: 2.4, hitHeight: 2.4, labelOffsetY: 0.2, labelOffsetZ: 2.15 },
+  scout: { x: 6.8, z: 12.0, radius: 1.95, hitHeight: 3.8, labelOffsetY: 0.2, labelOffsetZ: 1.85 },
+  workshop: { x: 0.0, z: 15.0, radius: 2.05, hitHeight: 3.1, labelOffsetY: 0.2, labelOffsetZ: 1.85 },
+  warehouse: { x: -14.4, z: -7.8, radius: 2.15, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
+  marketplace: { x: 14.6, z: -7.0, radius: 2.15, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
+  infirmary: { x: -14.2, z: 12.2, radius: 2.15, hitHeight: 2.5, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
+  graveyard: { x: 14.2, z: 12.0, radius: 2.15, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 1.95 }
 };
 
 const BUILDING_IDS = Object.keys(BUILDING_LAYOUTS) as BuildingId[];
@@ -111,8 +111,8 @@ const _dummy = new THREE.Object3D();
 
 // Fixed isometric viewing direction (strictly locked — never orbits/rotates)
 const FIXED_CAM_DIR = new THREE.Vector3(0.0, 1.08, 0.94).normalize();
-const PAN_BOUNDS = { minX: -10.2, maxX: 10.2, minZ: -9.8, maxZ: 11.4 };
-const ZOOM_BOUNDS = { min: 15.0, max: 33.5 };
+const PAN_BOUNDS = { minX: -15.5, maxX: 15.5, minZ: -14.5, maxZ: 16.0 };
+const ZOOM_BOUNDS = { min: 15.0, max: 42.0 };
 
 interface BuildingRig {
   id: BuildingId;
@@ -120,6 +120,11 @@ interface BuildingRig {
   builtGroup: THREE.Group;
   unbuiltGroup: THREE.Group;
   scaffoldGroup: THREE.Group;
+  epicTiers: THREE.Group[];
+  currentEpicTier: number;
+  evolvePop: number;
+  builtUpdate: (t: number, dt: number, snap: BuildingSnapshot | undefined, globalSnap: VillageSnapshot) => void;
+  epicUpdate: (t: number, activeTier: number) => void;
   hitMesh: THREE.Mesh;
   labelAnchor: THREE.Vector3;
   baseScale: number;
@@ -217,17 +222,17 @@ function createGroundTexture(maxAniso: number): { map: THREE.CanvasTexture; bump
     bCtx.fill();
   }
 
-  // Convert world coordinates (-26..26) to UV pixel coords
+  // Convert world coordinates (-34..34) to UV pixel coords
   const toPx = (wx: number, wz: number): [number, number] => [
-    ((wx + 26) / 52) * size,
-    ((wz + 26) / 52) * size
+    ((wx + 34) / 68) * size,
+    ((wz + 34) / 68) * size
   ];
 
   // Packed dirt clearings around each building
   for (const id of BUILDING_IDS) {
     const lay = BUILDING_LAYOUTS[id];
     const [px, py] = toPx(lay.x, lay.z);
-    const pr = (lay.radius * 1.48 / 52) * size;
+    const pr = (lay.radius * 1.42 / 68) * size;
     const cGrad = ctx.createRadialGradient(px, py, pr * 0.15, px, py, pr);
     cGrad.addColorStop(0, id === 'bonfire' ? 'rgba(94, 67, 46, 0.72)' : 'rgba(84, 64, 48, 0.56)');
     cGrad.addColorStop(0.7, 'rgba(66, 51, 39, 0.28)');
@@ -247,24 +252,24 @@ function createGroundTexture(maxAniso: number): { map: THREE.CanvasTexture; bump
 
     // Dirt footpath base
     ctx.strokeStyle = 'rgba(72, 57, 45, 0.52)';
-    ctx.lineWidth = 17;
+    ctx.lineWidth = 14;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    const midX = (cx + tx) * 0.5 + (rand() - 0.5) * 18;
-    const midY = (cy + ty) * 0.5 + (rand() - 0.5) * 18;
+    const midX = (cx + tx) * 0.5 + (rand() - 0.5) * 16;
+    const midY = (cy + ty) * 0.5 + (rand() - 0.5) * 16;
     ctx.quadraticCurveTo(midX, midY, tx, ty);
     ctx.stroke();
 
     // Individual flat volcanic stepping stones
-    const steps = 11;
+    const steps = 14;
     for (let s = 2; s < steps - 1; s++) {
       const u = s / steps;
       const omt = 1 - u;
-      const sx = omt * omt * cx + 2 * omt * u * midX + u * u * tx + (rand() - 0.5) * 4;
-      const sy = omt * omt * cy + 2 * omt * u * midY + u * u * ty + (rand() - 0.5) * 4;
-      const rw = 4.5 + rand() * 4.5;
-      const rh = 3.2 + rand() * 3.2;
+      const sx = omt * omt * cx + 2 * omt * u * midX + u * u * tx + (rand() - 0.5) * 3.5;
+      const sy = omt * omt * cy + 2 * omt * u * midY + u * u * ty + (rand() - 0.5) * 3.5;
+      const rw = 4.0 + rand() * 4.0;
+      const rh = 2.8 + rand() * 2.8;
       ctx.save();
       ctx.translate(sx, sy);
       ctx.rotate(rand() * Math.PI);
@@ -286,9 +291,9 @@ function createGroundTexture(maxAniso: number): { map: THREE.CanvasTexture; bump
 
   // Central stone ring around Signalfeuer
   ctx.strokeStyle = 'rgba(116, 102, 92, 0.55)';
-  ctx.lineWidth = 10;
+  ctx.lineWidth = 9;
   ctx.beginPath();
-  ctx.arc(cx, cy, (2.65 / 52) * size, 0, Math.PI * 2);
+  ctx.arc(cx, cy, (2.45 / 68) * size, 0, Math.PI * 2);
   ctx.stroke();
 
   const map = new THREE.CanvasTexture(canvas);
@@ -725,6 +730,520 @@ function createScaffoldOverlay(radius: number, mats: SharedMaterials): {
 
   group.visible = false;
   return { group, hammerPivot };
+}
+
+/**
+ * Creates a distinct material palette for each 5-level Epic Evolution Tier (Tiers 0..5)
+ * so that swapping a building's 3D model at Level 5, 10, 15, 20, 25 visibly transforms
+ * its walls, roofs, timber, stonework, and glowing accents into a more epic variant.
+ */
+function createTierMaterialVariant(base: SharedMaterials, epicTier: number): SharedMaterials {
+  if (epicTier <= 0) return base;
+
+  const cloneMat = (
+    m: THREE.MeshStandardMaterial,
+    opts: {
+      color?: number;
+      roughness?: number;
+      metalness?: number;
+      emissive?: number;
+      emissiveIntensity?: number;
+    }
+  ): THREE.MeshStandardMaterial => {
+    const c = m.clone();
+    if (opts.color !== undefined) c.color.setHex(opts.color);
+    if (opts.roughness !== undefined) c.roughness = opts.roughness;
+    if (opts.metalness !== undefined) c.metalness = opts.metalness;
+    if (opts.emissive !== undefined) c.emissive.setHex(opts.emissive);
+    if (opts.emissiveIntensity !== undefined) c.emissiveIntensity = opts.emissiveIntensity;
+    return c;
+  };
+
+  if (epicTier === 1) {
+    // Tier 1 (Level 5–9): Bronze-Ausbau — Burnished bronze roofs, dark ironwood & dressed basalt
+    return {
+      ...base,
+      wood: cloneMat(base.wood, { color: 0x6e472b, roughness: 0.72, metalness: 0.12 }),
+      woodDark: cloneMat(base.woodDark, { color: 0x422918, roughness: 0.74, metalness: 0.15 }),
+      thatch: cloneMat(base.thatch, { color: 0xb87b3e, roughness: 0.46, metalness: 0.52 }),
+      hide: cloneMat(base.hide, { color: 0xa67042, roughness: 0.52, metalness: 0.35 }),
+      tipi: cloneMat(base.tipi, { color: 0xd9a76a, roughness: 0.58, metalness: 0.25 }),
+      basalt: cloneMat(base.basalt, { color: 0x544b46, roughness: 0.78, metalness: 0.18 }),
+      dirtPad: cloneMat(base.dirtPad, { color: 0x46382e, roughness: 0.86, metalness: 0.08 })
+    };
+  }
+
+  if (epicTier === 2) {
+    // Tier 2 (Level 10–14): Obsidian-Bastion — Dark volcanic obsidian walls & crimson-bronze armor roofs
+    return {
+      ...base,
+      wood: cloneMat(base.wood, { color: 0x35292e, roughness: 0.54, metalness: 0.32 }),
+      woodDark: cloneMat(base.woodDark, { color: 0x221a1f, roughness: 0.48, metalness: 0.38 }),
+      thatch: cloneMat(base.thatch, {
+        color: 0xa84324,
+        roughness: 0.38,
+        metalness: 0.58,
+        emissive: 0x3b0d04,
+        emissiveIntensity: 0.35
+      }),
+      hide: cloneMat(base.hide, { color: 0x8f3922, roughness: 0.44, metalness: 0.42 }),
+      tipi: cloneMat(base.tipi, { color: 0xb85d38, roughness: 0.48, metalness: 0.35 }),
+      basalt: cloneMat(base.basalt, { color: 0x2c2429, roughness: 0.56, metalness: 0.34 }),
+      basaltDark: cloneMat(base.basaltDark, { color: 0x1a151a, roughness: 0.46, metalness: 0.44 }),
+      dirtPad: cloneMat(base.dirtPad, { color: 0x2d2426, roughness: 0.75, metalness: 0.2 })
+    };
+  }
+
+  if (epicTier === 3) {
+    // Tier 3 (Level 15–19): Glutrunen-Heiligtum — Gleaming golden-bronze roofs & ember-veined obsidian
+    return {
+      ...base,
+      wood: cloneMat(base.wood, { color: 0x2b2128, roughness: 0.44, metalness: 0.45 }),
+      woodDark: cloneMat(base.woodDark, { color: 0x1c151a, roughness: 0.38, metalness: 0.52 }),
+      thatch: cloneMat(base.thatch, {
+        color: 0xd99b2e,
+        roughness: 0.3,
+        metalness: 0.72,
+        emissive: 0x78350f,
+        emissiveIntensity: 0.42
+      }),
+      hide: cloneMat(base.hide, {
+        color: 0xc88a28,
+        roughness: 0.34,
+        metalness: 0.65,
+        emissive: 0x451a03,
+        emissiveIntensity: 0.3
+      }),
+      tipi: cloneMat(base.tipi, { color: 0xe6b44c, roughness: 0.35, metalness: 0.62 }),
+      basalt: cloneMat(base.basalt, { color: 0x241d24, roughness: 0.46, metalness: 0.45 }),
+      basaltDark: cloneMat(base.basaltDark, {
+        color: 0x171219,
+        roughness: 0.38,
+        metalness: 0.55,
+        emissive: 0x3b1506,
+        emissiveIntensity: 0.25
+      }),
+      dirtPad: cloneMat(base.dirtPad, { color: 0x231b1f, roughness: 0.68, metalness: 0.28 })
+    };
+  }
+
+  if (epicTier === 4) {
+    // Tier 4 (Level 20–24): Erhabenes Ahnen-Monument — Sovereign royal gold & azure-obsidian marble
+    return {
+      ...base,
+      wood: cloneMat(base.wood, { color: 0x1e2636, roughness: 0.36, metalness: 0.58 }),
+      woodDark: cloneMat(base.woodDark, { color: 0x131924, roughness: 0.32, metalness: 0.64 }),
+      thatch: cloneMat(base.thatch, {
+        color: 0xf5b82e,
+        roughness: 0.24,
+        metalness: 0.82,
+        emissive: 0x92400e,
+        emissiveIntensity: 0.5
+      }),
+      hide: cloneMat(base.hide, {
+        color: 0xe0a82e,
+        roughness: 0.28,
+        metalness: 0.76,
+        emissive: 0x78350f,
+        emissiveIntensity: 0.4
+      }),
+      tipi: cloneMat(base.tipi, {
+        color: 0xfcd34d,
+        roughness: 0.26,
+        metalness: 0.78,
+        emissive: 0x78350f,
+        emissiveIntensity: 0.35
+      }),
+      basalt: cloneMat(base.basalt, { color: 0x1d2533, roughness: 0.38, metalness: 0.56 }),
+      basaltDark: cloneMat(base.basaltDark, {
+        color: 0x111722,
+        roughness: 0.32,
+        metalness: 0.66,
+        emissive: 0x0c4a6e,
+        emissiveIntensity: 0.32
+      }),
+      stoneLight: cloneMat(base.stoneLight, { color: 0xd8e2ec, roughness: 0.42, metalness: 0.35 }),
+      dirtPad: cloneMat(base.dirtPad, { color: 0x18202c, roughness: 0.55, metalness: 0.4 })
+    };
+  }
+
+  // Tier 5 (Level 25–30): Mythische Titanen-Zitadelle — Crimson-gold Titan armor & magma-infused obsidian
+  return {
+    ...base,
+    wood: cloneMat(base.wood, {
+      color: 0x231419,
+      roughness: 0.28,
+      metalness: 0.68,
+      emissive: 0x4c0519,
+      emissiveIntensity: 0.35
+    }),
+    woodDark: cloneMat(base.woodDark, {
+      color: 0x160c10,
+      roughness: 0.25,
+      metalness: 0.74,
+      emissive: 0x3b0712,
+      emissiveIntensity: 0.3
+    }),
+    thatch: cloneMat(base.thatch, {
+      color: 0xffbe2e,
+      roughness: 0.18,
+      metalness: 0.88,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.65
+    }),
+    hide: cloneMat(base.hide, {
+      color: 0xf59e0b,
+      roughness: 0.22,
+      metalness: 0.84,
+      emissive: 0x9a3412,
+      emissiveIntensity: 0.55
+    }),
+    tipi: cloneMat(base.tipi, {
+      color: 0xfde047,
+      roughness: 0.2,
+      metalness: 0.85,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.5
+    }),
+    basalt: cloneMat(base.basalt, {
+      color: 0x1f1318,
+      roughness: 0.32,
+      metalness: 0.65,
+      emissive: 0x450a0a,
+      emissiveIntensity: 0.35
+    }),
+    basaltDark: cloneMat(base.basaltDark, {
+      color: 0x130b0e,
+      roughness: 0.26,
+      metalness: 0.75,
+      emissive: 0x7f1d1d,
+      emissiveIntensity: 0.42
+    }),
+    stoneLight: cloneMat(base.stoneLight, {
+      color: 0xfef3c7,
+      roughness: 0.28,
+      metalness: 0.72,
+      emissive: 0x78350f,
+      emissiveIntensity: 0.3
+    }),
+    dirtPad: cloneMat(base.dirtPad, { color: 0x1a1014, roughness: 0.46, metalness: 0.52 })
+  };
+}
+
+/**
+ * Builds 5 cumulative Epic Upgrade visual tiers AND central architectural superstructures for any village building (unlocked at Lv. 5, 10, 15, 20, 25).
+ * Tier 1 (Lv 5+):  Bronze-Ausbau — Stepped bronze-trimmed podium, 4 corner bronze-capped basalt bollards, roof crestspire & tribal war banner.
+ * Tier 2 (Lv 10+): Obsidian-Bastion — Obsidian central dorsal keep ridge, 4 angled dark obsidian buttress monoliths, glowing ground rune ring & front flame braziers.
+ * Tier 3 (Lv 15+): Glutrunen-Heiligtum — Elevated Second-Tier Sovereign Sanctum Dome on the building core, 4 corner obsidian spire pylons with levitating glowing crystals & bronze-stone arch portal.
+ * Tier 4 (Lv 20+): Ahnen-Monument — Towering Ahnen-Citadel central keep spire + twin flanking watchtowers, sovereign golden-bronze halo ring with 4 orbiting rune crystals & royal banners.
+ * Tier 5 (Lv 25+): Titanen-Zitadelle — Colossal Mythic Titan Citadel bastion wings, stepped magma-channeled outer moat, levitating apex titan crystal obelisk & counter-rotating golden rings.
+ */
+function buildEpicUpgradeRig(
+  id: BuildingId,
+  lay: BuildingLayout,
+  mats: SharedMaterials
+): {
+  tiers: THREE.Group[];
+  update: (t: number, activeTier: number) => void;
+} {
+  const r = lay.radius * 0.84;
+  const hTop = Math.max(2.1, lay.hitHeight * 0.85);
+  const isMystic = id === 'hero_cave' || id === 'graveyard' || id === 'infirmary';
+  const isMilitary = id === 'slinger' || id === 'clubman' || id === 'dinorider' || id === 'scout';
+  const isBonfire = id === 'bonfire';
+  const crystalMat = isMystic ? mats.spiritGlow : isMilitary ? mats.lava : mats.amberGlow;
+
+  // --- TIER 1 (Stufe 5–9): Bronze-Ausbau ---
+  const t1 = new THREE.Group();
+  t1.visible = false;
+  const t1Ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.88, 0.055, 6, 12), mats.bronze);
+  t1Ring.rotation.x = Math.PI / 2;
+  t1Ring.position.y = 0.16;
+  t1.add(t1Ring);
+
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2 + Math.PI / 4;
+    const px = Math.cos(a) * (r * 0.84);
+    const pz = Math.sin(a) * (r * 0.84);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.68, 6), mats.basaltDark);
+    post.position.set(px, 0.34, pz);
+    post.castShadow = true;
+    t1.add(post);
+
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.14, 6), mats.bronze);
+    cap.position.set(px, 0.72, pz);
+    t1.add(cap);
+  }
+
+  // Tier 1 Tribal Banner Pole
+  const bannerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.048, 1.85, 6), mats.woodDark);
+  bannerPole.position.set(r * 0.74, 0.95, r * 0.56);
+  bannerPole.castShadow = true;
+  t1.add(bannerPole);
+  const bannerFinial = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), mats.bronze);
+  bannerFinial.position.set(r * 0.74, 1.92, r * 0.56);
+  t1.add(bannerFinial);
+  const bannerCloth = new THREE.Mesh(
+    new THREE.BoxGeometry(0.46, 0.52, 0.03),
+    isMilitary ? mats.clothRed : mats.awningGold
+  );
+  bannerCloth.position.set(r * 0.74 + 0.22, 1.54, r * 0.56);
+  t1.add(bannerCloth);
+
+  // --- TIER 2 (Stufe 10–14): Obsidian-Bastion ---
+  const t2 = new THREE.Group();
+  t2.visible = false;
+  const t2RuneRing = new THREE.Mesh(new THREE.TorusGeometry(r * 0.94, 0.045, 6, 16), mats.runeGlow);
+  t2RuneRing.rotation.x = Math.PI / 2;
+  t2RuneRing.position.y = 0.19;
+  t2.add(t2RuneRing);
+
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    const bx = Math.cos(a) * (r * 0.92);
+    const bz = Math.sin(a) * (r * 0.92);
+    const monolith = new THREE.Mesh(new THREE.ConeGeometry(0.19, 1.15, 5), mats.basaltDark);
+    monolith.position.set(bx, 0.58, bz);
+    monolith.rotation.y = -a;
+    monolith.castShadow = true;
+    t2.add(monolith);
+
+    const vein = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.72, 0.22), crystalMat);
+    vein.position.set(bx * 0.96, 0.52, bz * 0.96);
+    vein.rotation.y = -a;
+    t2.add(vein);
+  }
+
+  const t2Flames: THREE.Mesh[] = [];
+  for (const side of [-1, 1]) {
+    const fx = side * (r * 0.56);
+    const fz = r * 0.84;
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.88, 6), mats.basalt);
+    stand.position.set(fx, 0.44, fz);
+    t2.add(stand);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.1, 0.18, 6), mats.bronze);
+    bowl.position.set(fx, 0.92, fz);
+    t2.add(bowl);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.38, 5), mats.flameOuter);
+    flame.position.set(fx, 1.16, fz);
+    t2.add(flame);
+    t2Flames.push(flame);
+  }
+
+  // --- TIER 3 (Stufe 15–19): Glutrunen-Heiligtum ---
+  const t3 = new THREE.Group();
+  t3.visible = false;
+  const t3Crystals: THREE.Mesh[] = [];
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2 + Math.PI / 4;
+    const px = Math.cos(a) * (r * 0.95);
+    const pz = Math.sin(a) * (r * 0.95);
+    const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 1.48, 6), mats.basaltDark);
+    pylon.position.set(px, 0.74, pz);
+    pylon.castShadow = true;
+    t3.add(pylon);
+
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.035, 5, 8), mats.bronze);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.set(px, 1.42, pz);
+    t3.add(collar);
+
+    const crys = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), crystalMat);
+    crys.position.set(px, 1.76, pz);
+    crys.scale.set(0.85, 1.35, 0.85);
+    t3.add(crys);
+    t3Crystals.push(crys);
+  }
+
+  // Front ceremonial bronze-crowned arch
+  const archW = r * 0.76;
+  const archZ = r * 0.88;
+  for (const s of [-1, 1]) {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.45, 0.16), mats.basaltDark);
+    col.position.set(s * archW * 0.5, 0.72, archZ);
+    t3.add(col);
+  }
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(archW + 0.34, 0.16, 0.22), mats.bronze);
+  lintel.position.set(0, 1.48, archZ);
+  t3.add(lintel);
+  const keystone = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), crystalMat);
+  keystone.position.set(0, 1.62, archZ);
+  t3.add(keystone);
+
+  // --- TIER 4 (Stufe 20–24): Erhabenes Ahnen-Monument ---
+  const t4 = new THREE.Group();
+  t4.visible = false;
+  const t4OrbitGroup = new THREE.Group();
+  t4OrbitGroup.position.y = hTop + 0.35;
+  t4.add(t4OrbitGroup);
+
+  const haloRing = new THREE.Mesh(new THREE.TorusGeometry(r * 0.56, 0.045, 6, 18), mats.bronze);
+  haloRing.rotation.x = Math.PI / 2;
+  t4OrbitGroup.add(haloRing);
+
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), mats.runeGlow);
+    orb.position.set(Math.cos(a) * (r * 0.56), 0.08, Math.sin(a) * (r * 0.56));
+    orb.scale.set(0.85, 1.3, 0.85);
+    t4OrbitGroup.add(orb);
+  }
+
+  // Twin sovereign golden banners at entrance
+  for (const s of [-1, 1]) {
+    const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 2.05, 6), mats.bronze);
+    sp.position.set(s * (archW * 0.5 + 0.24), 1.02, archZ);
+    t4.add(sp);
+    const sb = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.68, 0.03), mats.clothRed);
+    sb.position.set(s * (archW * 0.5 + 0.24), 1.45, archZ + 0.06);
+    t4.add(sb);
+  }
+
+  // --- TIER 5 (Stufe 25–30): Mythische Titanen-Zitadelle ---
+  const t5 = new THREE.Group();
+  t5.visible = false;
+  const t5LavaMoat = new THREE.Mesh(new THREE.TorusGeometry(r * 1.02, 0.065, 6, 20), mats.lava);
+  t5LavaMoat.rotation.x = Math.PI / 2;
+  t5LavaMoat.position.y = 0.14;
+  t5.add(t5LavaMoat);
+
+  // 4 radiating magma veins on the ground pad
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2 + Math.PI / 4;
+    const channel = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, r * 0.55), mats.lava);
+    channel.position.set(Math.sin(a) * (r * 0.72), 0.15, Math.cos(a) * (r * 0.72));
+    channel.rotation.y = a;
+    t5.add(channel);
+  }
+
+  // Levitating Titan Apex Obelisk Crown above the building
+  const t5CrownGroup = new THREE.Group();
+  t5CrownGroup.position.y = hTop + 0.78;
+  t5.add(t5CrownGroup);
+
+  const apexCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), mats.flameInner);
+  apexCrystal.scale.set(0.85, 1.55, 0.85);
+  t5CrownGroup.add(apexCrystal);
+
+  const outerCrownRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.04, 6, 16), mats.amberGlow);
+  outerCrownRing.rotation.x = Math.PI * 0.35;
+  t5CrownGroup.add(outerCrownRing);
+
+  const innerCrownRing = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.032, 6, 14), mats.bronze);
+  innerCrownRing.rotation.y = Math.PI * 0.25;
+  t5CrownGroup.add(innerCrownRing);
+
+  // Tier 1 Central Architectural Superstructure: Stepped octagonal basalt podium + bronze roof finial spire
+  const t1Podium = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.86, r * 0.94, 0.22, 8), mats.basaltDark);
+  t1Podium.position.y = 0.11;
+  t1Podium.receiveShadow = true;
+  t1.add(t1Podium);
+  if (!isBonfire) {
+    const t1RoofSpire = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.65, 6), mats.bronze);
+    t1RoofSpire.position.set(0, hTop * 0.72, 0);
+    t1RoofSpire.castShadow = true;
+    t1.add(t1RoofSpire);
+  }
+
+  // Tier 2 Central Architectural Superstructure: Obsidian dorsal keep buttresses on building core
+  if (!isBonfire) {
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4;
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.22, hTop * 0.65, 0.36), mats.basaltDark);
+      rib.position.set(Math.sin(a) * (r * 0.42), hTop * 0.35, Math.cos(a) * (r * 0.42));
+      rib.rotation.y = a;
+      rib.castShadow = true;
+      t2.add(rib);
+    }
+  }
+
+  // Tier 3 Central Architectural Superstructure: Second-Tier Sovereign Sanctum Dome & Bronze Crown
+  if (!isBonfire) {
+    const sanctumDrum = new THREE.Mesh(
+      new THREE.CylinderGeometry(r * 0.36, r * 0.44, hTop * 0.45, 8),
+      mats.basaltDark
+    );
+    sanctumDrum.position.y = hTop * 0.64;
+    sanctumDrum.castShadow = true;
+    t3.add(sanctumDrum);
+
+    const sanctumDome = new THREE.Mesh(new THREE.ConeGeometry(r * 0.46, hTop * 0.42, 8), mats.bronze);
+    sanctumDome.position.y = hTop * 0.96;
+    sanctumDome.castShadow = true;
+    t3.add(sanctumDome);
+  }
+
+  // Tier 4 Central Architectural Superstructure: Twin Flanking Ahnen-Watchtowers on the building
+  for (const side of [-1, 1]) {
+    const tx = side * (r * 0.64);
+    const tz = -r * 0.32;
+    const towerShaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.31, hTop * 0.92, 6),
+      mats.basaltDark
+    );
+    towerShaft.position.set(tx, hTop * 0.46, tz);
+    towerShaft.castShadow = true;
+    t4.add(towerShaft);
+
+    const towerRoof = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.56, 6), mats.bronze);
+    towerRoof.position.set(tx, hTop * 0.92 + 0.24, tz);
+    towerRoof.castShadow = true;
+    t4.add(towerRoof);
+
+    const towerRune = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.035, 5, 10), crystalMat);
+    towerRune.rotation.x = Math.PI / 2;
+    towerRune.position.set(tx, hTop * 0.74, tz);
+    t4.add(towerRune);
+  }
+
+  // Tier 5 Central Architectural Superstructure: 4 Corner Blazing Titan Bastion Towers & Citadel Crown
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    const bx = Math.cos(a) * (r * 0.78);
+    const bz = Math.sin(a) * (r * 0.78);
+    const bastion = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, hTop * 0.78, 6), mats.basaltDark);
+    bastion.position.set(bx, hTop * 0.39, bz);
+    bastion.castShadow = true;
+    t5.add(bastion);
+
+    const goldCollar = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.04, 5, 10), mats.bronze);
+    goldCollar.rotation.x = Math.PI / 2;
+    goldCollar.position.set(bx, hTop * 0.75, bz);
+    t5.add(goldCollar);
+
+    const titanFlame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.5, 6), mats.flameInner);
+    titanFlame.position.set(bx, hTop * 0.78 + 0.24, bz);
+    t5.add(titanFlame);
+  }
+
+  return {
+    tiers: [t1, t2, t3, t4, t5],
+    update: (t, activeTier) => {
+      if (activeTier >= 2) {
+        for (let i = 0; i < t2Flames.length; i++) {
+          const f = 0.84 + Math.sin(t * 10.5 + i * 2.1) * 0.18;
+          t2Flames[i].scale.set(1, f, 1);
+        }
+      }
+      if (activeTier >= 3) {
+        for (let i = 0; i < t3Crystals.length; i++) {
+          const c = t3Crystals[i];
+          c.rotation.y = t * 1.4 + i * 1.57;
+          c.position.y = 1.76 + Math.sin(t * 2.6 + i * 1.3) * 0.08;
+        }
+      }
+      if (activeTier >= 4) {
+        t4OrbitGroup.rotation.y = t * 0.85;
+        t4OrbitGroup.position.y = hTop + 0.35 + Math.sin(t * 2.1) * 0.07;
+      }
+      if (activeTier >= 5) {
+        t5CrownGroup.position.y = hTop + 0.78 + Math.sin(t * 2.8) * 0.1;
+        apexCrystal.rotation.y = -t * 1.8;
+        outerCrownRing.rotation.z = t * 1.3;
+        innerCrownRing.rotation.x = -t * 1.6;
+      }
+    }
+  };
 }
 
 function buildBonfire(mats: SharedMaterials): {
@@ -2126,7 +2645,7 @@ function buildVolcanicEnvironment(
   // Extended volcanic ground plane (extends far into horizon fog so no edges ever show)
   const { map, bumpMap } = createGroundTexture(maxAniso);
   const innerGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(52, 52),
+    new THREE.PlaneGeometry(68, 68),
     new THREE.MeshStandardMaterial({
       map,
       bumpMap,
@@ -2141,7 +2660,7 @@ function buildVolcanicEnvironment(
 
   // Infinite outer volcanic apron seamlessly blending into fog
   const outerApron = new THREE.Mesh(
-    new THREE.RingGeometry(25.2, 95, 32),
+    new THREE.RingGeometry(33.2, 115, 32),
     new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: 0.96, metalness: 0.02 })
   );
   outerApron.rotation.x = -Math.PI / 2;
@@ -2151,15 +2670,15 @@ function buildVolcanicEnvironment(
   // Glowing volcanic lava fissures & magma pools ringing the outer rim (matches reference art)
   const lavaPools: THREE.Mesh[] = [];
   const fissureSpecs: [number, number, number, number, number][] = [
-    [-14.2, -13.2, 4.4, 0.92, 0.45],
-    [14.0, -12.6, 4.0, 0.85, -0.55],
-    [-14.6, 1.5, 3.6, 0.72, 1.15],
-    [14.8, 2.2, 3.4, 0.7, -1.2],
-    [-12.2, 15.2, 4.8, 1.05, 0.25],
-    [1.8, 15.8, 5.2, 1.15, -0.15],
-    [12.8, 14.8, 4.5, 0.98, -0.38],
-    [-6.2, -14.8, 4.4, 0.82, 0.18],
-    [6.6, -14.6, 4.2, 0.85, -0.22]
+    [-19.5, -17.5, 4.8, 0.95, 0.45],
+    [19.2, -16.8, 4.4, 0.88, -0.55],
+    [-20.2, 1.8, 4.0, 0.78, 1.15],
+    [20.4, 2.4, 3.8, 0.75, -1.2],
+    [-16.8, 19.6, 5.2, 1.08, 0.25],
+    [2.2, 20.4, 5.6, 1.18, -0.15],
+    [17.4, 19.2, 4.8, 1.0, -0.38],
+    [-8.4, -19.4, 4.6, 0.85, 0.18],
+    [8.8, -19.2, 4.4, 0.88, -0.22]
   ];
   for (const [fx, fz, fw, fd, rot] of fissureSpecs) {
     const fissure = new THREE.Mesh(new THREE.PlaneGeometry(fw, fd), mats.lava);
@@ -2186,8 +2705,8 @@ function buildVolcanicEnvironment(
 
   for (let i = 0; i < rockCount; i++) {
     const angle = (i / rockCount) * Math.PI * 2 + (rand() - 0.5) * 0.14;
-    const distX = 14.6 + rand() * 7.5;
-    const distZ = 15.2 + rand() * 6.5;
+    const distX = 20.4 + rand() * 8.5;
+    const distZ = 21.0 + rand() * 7.5;
     const rx = Math.cos(angle) * distX;
     const rz = Math.sin(angle) * distZ;
     const sx = 1.1 + rand() * 2.2;
@@ -2207,9 +2726,9 @@ function buildVolcanicEnvironment(
 
   // Decorative wooden fence segments & stacked firewood near central paths
   const fenceLocations: [number, number, number][] = [
-    [-3.1, -1.7, 0.35],
-    [3.8, 1.3, -0.45],
-    [9.2, 6.2, 0.52]
+    [-4.2, -2.4, 0.35],
+    [4.8, 1.8, -0.45],
+    [12.2, 8.2, 0.52]
   ];
   for (const [fx, fz, rot] of fenceLocations) {
     const fg = new THREE.Group();
@@ -2237,8 +2756,8 @@ function buildVolcanicEnvironment(
   trunkInst.castShadow = true;
   for (let i = 0; i < treeCount; i++) {
     const a = (i / treeCount) * Math.PI * 2 + 0.25;
-    const rx = Math.cos(a) * (13.6 + rand() * 5.2);
-    const rz = Math.sin(a) * (14.4 + rand() * 4.5);
+    const rx = Math.cos(a) * (19.0 + rand() * 5.8);
+    const rz = Math.sin(a) * (19.8 + rand() * 5.2);
     const sc = 0.8 + rand() * 0.8;
     _dummy.position.set(rx, 0.85 * sc, rz);
     _dummy.rotation.set((rand() - 0.5) * 0.25, rand() * Math.PI * 2, (rand() - 0.5) * 0.25);
@@ -2251,14 +2770,14 @@ function buildVolcanicEnvironment(
 
   // Animated tribal villagers strolling between the central bonfire & workplaces
   const routes: [THREE.Vector2, THREE.Vector2][] = [
-    [new THREE.Vector2(-1.6, 1.8), new THREE.Vector2(3.6, -3.2)],
-    [new THREE.Vector2(1.8, 1.4), new THREE.Vector2(-4.8, -1.2)],
-    [new THREE.Vector2(-2.2, 0.6), new THREE.Vector2(-4.5, 4.2)],
-    [new THREE.Vector2(2.4, 0.2), new THREE.Vector2(4.8, 3.6)],
-    [new THREE.Vector2(0.4, 2.4), new THREE.Vector2(-2.8, 6.8)],
-    [new THREE.Vector2(-0.8, -2.5), new THREE.Vector2(-3.2, -4.8)],
-    [new THREE.Vector2(1.4, -2.4), new THREE.Vector2(4.8, -1.0)],
-    [new THREE.Vector2(0.0, 2.8), new THREE.Vector2(2.6, 7.2)]
+    [new THREE.Vector2(-2.2, 2.2), new THREE.Vector2(5.2, -4.8)],
+    [new THREE.Vector2(2.4, 1.8), new THREE.Vector2(-6.8, -1.4)],
+    [new THREE.Vector2(-2.8, 0.8), new THREE.Vector2(-6.6, 5.4)],
+    [new THREE.Vector2(3.0, 0.4), new THREE.Vector2(6.8, 4.8)],
+    [new THREE.Vector2(0.6, 3.0), new THREE.Vector2(-4.4, 9.2)],
+    [new THREE.Vector2(-1.2, -3.2), new THREE.Vector2(-4.8, -6.2)],
+    [new THREE.Vector2(1.8, -3.0), new THREE.Vector2(6.8, -1.2)],
+    [new THREE.Vector2(0.0, 3.4), new THREE.Vector2(4.2, 9.6)]
   ];
 
   const villagers: VillagerAgent[] = [];
@@ -2310,6 +2829,8 @@ class Village3DController implements Village3DAPI {
   private keyLight: THREE.DirectionalLight | null = null;
   private hemiLight: THREE.HemisphereLight | null = null;
   private fog: THREE.FogExp2 | null = null;
+  private sharedMats: SharedMaterials | null = null;
+  private tierMatsCache = new Map<number, SharedMaterials>();
 
   // 3D Bonfire rising ember particles
   private emberInst: THREE.InstancedMesh | null = null;
@@ -2406,11 +2927,11 @@ class Village3DController implements Village3DAPI {
     key.castShadow = !this.isSoftGl;
     key.shadow.mapSize.set(1024, 1024);
     key.shadow.camera.near = 4;
-    key.shadow.camera.far = 65;
-    key.shadow.camera.left = -16;
-    key.shadow.camera.right = 16;
-    key.shadow.camera.top = 16;
-    key.shadow.camera.bottom = -16;
+    key.shadow.camera.far = 75;
+    key.shadow.camera.left = -22;
+    key.shadow.camera.right = 22;
+    key.shadow.camera.top = 22;
+    key.shadow.camera.bottom = -22;
     key.shadow.bias = -0.0005;
     key.shadow.normalBias = 0.025;
     scene.add(key);
@@ -2421,27 +2942,30 @@ class Village3DController implements Village3DAPI {
     scene.add(rim);
 
     // Central Signalfeuer flickering warm PointLight
-    const fireLight = new THREE.PointLight(0xff7a22, 16, 20, 1.55);
+    const fireLight = new THREE.PointLight(0xff7a22, 16, 26, 1.55);
     fireLight.position.set(0, 3.2, 0);
     scene.add(fireLight);
     this.bonfireLight = fireLight;
 
     const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const mats = createSharedMaterials(maxAniso);
+    this.sharedMats = mats;
+    this.tierMatsCache.clear();
+    this.tierMatsCache.set(0, mats);
 
     // Build terrain, lava fissures, perimeter cliffs, dead trees, and strolling villagers
     const env = buildVolcanicEnvironment(scene, mats, maxAniso);
     this.lavaPools = env.lavaPools;
     this.villagers = env.villagers;
 
-    // Build all 11 animated composite 3D buildings
+    // Build all 15 animated composite 3D buildings
     this.buildAllBuildings(scene, mats);
 
     // 3D rising bonfire embers via InstancedMesh
     this.initEmberParticles(scene);
 
     // Adjust initial zoom for narrow portrait vs wider viewport
-    const initialZoom = width < 440 ? 23.6 : 20.5;
+    const initialZoom = width < 440 ? 28.2 : 24.6;
     this.zoomDist = initialZoom;
     this.targetZoomDist = initialZoom;
     this.applyCameraTransform();
@@ -2457,7 +2981,27 @@ class Village3DController implements Village3DAPI {
     this.scheduleNextFrame();
   }
 
-  private buildAllBuildings(scene: THREE.Scene, mats: SharedMaterials): void {
+  private getTierMaterials(epicTier: number): SharedMaterials {
+    const base = this.sharedMats!;
+    let cached = this.tierMatsCache.get(epicTier);
+    if (!cached) {
+      cached = createTierMaterialVariant(base, epicTier);
+      this.tierMatsCache.set(epicTier, cached);
+    }
+    return cached;
+  }
+
+  private buildBuildingVariantForTier(
+    id: BuildingId,
+    epicTier: number
+  ): {
+    group: THREE.Group;
+    epicTiers: THREE.Group[];
+    builtUpdate: (t: number, dt: number, snap: BuildingSnapshot | undefined, g: VillageSnapshot) => void;
+    epicUpdate: (t: number, activeTier: number) => void;
+  } {
+    const mats = this.getTierMaterials(epicTier);
+    const lay = BUILDING_LAYOUTS[id];
     const builders: Record<
       BuildingId,
       () => {
@@ -2482,6 +3026,22 @@ class Village3DController implements Village3DAPI {
       warehouse: () => buildWarehouse(mats)
     };
 
+    const built = builders[id]();
+    const epicUpgrade = buildEpicUpgradeRig(id, lay, mats);
+    for (let ti = 0; ti < epicUpgrade.tiers.length; ti++) {
+      const tg = epicUpgrade.tiers[ti];
+      tg.visible = epicTier >= ti + 1;
+      built.group.add(tg);
+    }
+    return {
+      group: built.group,
+      epicTiers: epicUpgrade.tiers,
+      builtUpdate: built.update,
+      epicUpdate: epicUpgrade.update
+    };
+  }
+
+  private buildAllBuildings(scene: THREE.Scene, mats: SharedMaterials): void {
     for (const id of BUILDING_IDS) {
       const lay = BUILDING_LAYOUTS[id];
       const root = new THREE.Group();
@@ -2489,8 +3049,8 @@ class Village3DController implements Village3DAPI {
 
       addContactShadow(root, lay.radius, mats);
 
-      const built = builders[id]();
-      root.add(built.group);
+      const variant = this.buildBuildingVariantForTier(id, 0);
+      root.add(variant.group);
 
       const unbuilt = createUnbuiltPlot(lay.radius, mats);
       unbuilt.visible = false;
@@ -2515,16 +3075,24 @@ class Village3DController implements Village3DAPI {
       const rig: BuildingRig = {
         id,
         root,
-        builtGroup: built.group,
+        builtGroup: variant.group,
         unbuiltGroup: unbuilt,
         scaffoldGroup: scaffold.group,
+        epicTiers: variant.epicTiers,
+        currentEpicTier: 0,
+        evolvePop: 0,
+        builtUpdate: variant.builtUpdate,
+        epicUpdate: variant.epicUpdate,
         hitMesh,
         labelAnchor: new THREE.Vector3(lay.x, lay.labelOffsetY, lay.z + lay.labelOffsetZ),
         baseScale: 1,
         hoverAmount: 0,
         animate: (t, dt, snap, g) => {
           if (snap && snap.level > 0) {
-            built.update(t, dt, snap, g);
+            rig.builtUpdate(t, dt, snap, g);
+            if (rig.currentEpicTier > 0) {
+              rig.epicUpdate(t, rig.currentEpicTier);
+            }
           }
           if (scaffold.group.visible) {
             scaffold.hammerPivot.rotation.z = -0.3 + Math.sin(t * 7.2) * 0.55;
@@ -2569,19 +3137,48 @@ class Village3DController implements Village3DAPI {
 
     if (!this.initialized || !this.labelLayerEl) return;
 
-    // Update 3D building visibility & state (hidden until unlocked, built vs unbuilt plot, scaffolding, subtle level scale)
+    const EPIC_ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+    const EPIC_TITLES = [
+      'Urzeit-Bau',
+      'Bronze-Ausbau',
+      'Obsidian-Bastion',
+      'Glutrunen-Heiligtum',
+      'Ahnen-Monument',
+      'Titanen-Zitadelle'
+    ];
+
+    // Visual Evolution Logic: Check building level and swap the 3D model for a more epic variant at multiples of 5 (Lv 5, 10, 15, 20, 25)
     for (const b of snapshot.buildings) {
       const rig = this.rigs.get(b.id);
       if (!rig) continue;
       const isVisibleInUi = b.isVisible !== false;
       const isBuilt = b.level > 0;
+      const epicTier = isBuilt ? Math.min(5, Math.floor(b.level / 5)) : 0;
+
+      if (isBuilt && rig.currentEpicTier !== epicTier && this.sharedMats) {
+        // Swap out the old 3D model group for the new epic tier 3D model variant
+        rig.root.remove(rig.builtGroup);
+        const swapped = this.buildBuildingVariantForTier(b.id, epicTier);
+        rig.root.add(swapped.group);
+        rig.builtGroup = swapped.group;
+        rig.epicTiers = swapped.epicTiers;
+        rig.builtUpdate = swapped.builtUpdate;
+        rig.epicUpdate = swapped.epicUpdate;
+        rig.currentEpicTier = epicTier;
+        rig.evolvePop = 1.0;
+      }
 
       rig.root.visible = isVisibleInUi;
       rig.hitMesh.visible = isVisibleInUi;
       rig.builtGroup.visible = isVisibleInUi && isBuilt;
       rig.unbuiltGroup.visible = isVisibleInUi && !isBuilt;
       rig.scaffoldGroup.visible = isVisibleInUi && b.isBuilding;
-      rig.baseScale = isBuilt ? Math.min(1.12, 1.0 + Math.max(0, b.level - 1) * 0.018) : 1.0;
+      for (let ti = 0; ti < rig.epicTiers.length; ti++) {
+        rig.epicTiers[ti].visible = isBuilt && epicTier >= ti + 1;
+      }
+      rig.baseScale = isBuilt
+        ? 0.82 + Math.min(0.16, Math.max(0, b.level - 1) * 0.004 + epicTier * 0.014)
+        : 0.84;
 
       let btn = this.labelEls.get(b.id);
       if (!isVisibleInUi) {
@@ -2610,6 +3207,7 @@ class Village3DController implements Village3DAPI {
       const classes = [
         'b-node',
         'b-node-3d',
+        `epic-tier-${epicTier}`,
         b.isMain ? 'is-bonfire' : '',
         b.isHeroCave ? 'is-hero-cave' : '',
         b.level === 0 ? 'unbuilt' : '',
@@ -2618,18 +3216,23 @@ class Village3DController implements Village3DAPI {
         .filter(Boolean)
         .join(' ');
       if (btn.className !== classes) btn.className = classes;
-      btn.setAttribute('aria-label', `${b.name}, Stufe ${b.level}`);
+      btn.setAttribute('aria-label', `${b.name}, Stufe ${b.level} (${EPIC_TITLES[epicTier]})`);
 
       const lockBadge = b.isLocked
         ? `<span class="b-lock-badge" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>`
         : '';
+
+      const epicBadge =
+        epicTier > 0
+          ? `<span class="b-epic-badge tier-${epicTier}" title="${EPIC_TITLES[epicTier]} (ab Stufe ${epicTier * 5})">★${EPIC_ROMAN[epicTier]}</span>`
+          : '';
 
       const progBar =
         b.progressPct !== null
           ? `<div class="b-mini-progress"><div class="b-mini-progress-fill" style="width:${b.progressPct.toFixed(1)}%"></div></div>`
           : '';
 
-      const nextHtml = `<div class="b-caption">${lockBadge}<span class="b-name">${b.shortName}</span><span class="b-meta ${b.metaClass}">${b.metaText}</span>${progBar}</div>`;
+      const nextHtml = `<div class="b-caption">${lockBadge}${epicBadge}<span class="b-name">${b.shortName}</span><span class="b-meta ${b.metaClass}">${b.metaText}</span>${progBar}</div>`;
       if (btn.innerHTML !== nextHtml) {
         btn.innerHTML = nextHtml;
       }
@@ -2680,7 +3283,8 @@ class Village3DController implements Village3DAPI {
       return Boolean(
         target.closest('.village-status-strip') ||
           target.closest('.village-queue-bar') ||
-          target.closest('.village-center-btn')
+          target.closest('.village-center-btn') ||
+          target.closest('.village-admin-bar')
       );
     };
 
@@ -2970,14 +3574,20 @@ class Village3DController implements Village3DAPI {
       this.keyLight.intensity = THREE.MathUtils.damp(this.keyLight.intensity, isAshStorm ? 1.15 : 1.48, 2.5, dt);
     }
 
-    // Animate visible buildings + hover polish
+    // Animate visible buildings + hover polish + 3D model swap pop pulse
     for (const [id, rig] of this.rigs) {
       if (!rig.root.visible) continue;
       const bSnap = this.snapMap.get(id);
       rig.animate(t, dt, bSnap, snap);
       const targetHover = this.hoveredId === id ? 1 : 0;
       rig.hoverAmount = THREE.MathUtils.damp(rig.hoverAmount, targetHover, 12, dt);
-      const s = rig.baseScale * (1 + rig.hoverAmount * 0.038);
+      if (rig.evolvePop > 0.001) {
+        rig.evolvePop = THREE.MathUtils.damp(rig.evolvePop, 0, 7.5, dt);
+      } else {
+        rig.evolvePop = 0;
+      }
+      const popPulse = Math.sin(rig.evolvePop * Math.PI) * 0.16;
+      const s = rig.baseScale * (1 + rig.hoverAmount * 0.038 + popPulse);
       rig.root.scale.setScalar(s);
     }
 

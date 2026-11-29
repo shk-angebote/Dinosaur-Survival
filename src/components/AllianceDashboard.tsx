@@ -42,6 +42,7 @@ import {
 } from '../shared/allianceConfig';
 import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs';
 import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
+import { useTabSwipe } from '../hooks/useTabSwipe';
 
 const RESOURCE_KEYS: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 
@@ -1259,6 +1260,24 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     }
   };
 
+  const dashboardTabIds = useMemo(() => dashboardTabs.map((t) => t.id), [dashboardTabs]);
+
+  const handleSelectDashboardTab = (tabId: DashboardTab) => {
+    setActiveTab(tabId);
+    if (tabId === 'discover') {
+      void runSearch(searchQuery, onlyOpen, sortBy);
+    } else if (tabId === 'chat') {
+      setUnreadChat(0);
+    }
+  };
+
+  const dashboardSwipe = useTabSwipe({
+    tabs: dashboardTabIds,
+    activeId: activeTab,
+    onSelect: handleSelectDashboardTab,
+    enabled: isTabActive,
+  });
+
   if (!mountEl) return null;
 
   return createPortal(
@@ -1292,14 +1311,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       <SwipeableTabStrip
         tabs={dashboardTabs}
         activeId={activeTab}
-        onSelect={(tabId) => {
-          setActiveTab(tabId);
-          if (tabId === 'discover') {
-            void runSearch(searchQuery, onlyOpen, sortBy);
-          } else if (tabId === 'chat') {
-            setUnreadChat(0);
-          }
-        }}
+        onSelect={handleSelectDashboardTab}
         ariaLabel="Allianz-Dashboard Tabs"
         variant="alliance"
       />
@@ -1318,7 +1330,15 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
               </div>
             )}
 
-            <div className="ali-body">
+            <div
+              className={`ali-body ali-swipe-pane${dashboardSwipe.isSwiping ? ' is-swiping' : ''}`}
+              {...dashboardSwipe.bind()}
+              style={
+                dashboardSwipe.dragOffsetX !== 0
+                  ? { transform: `translate3d(${dashboardSwipe.dragOffsetX}px, 0, 0)` }
+                  : undefined
+              }
+            >
               {/* ==================== TAB 1: MITGLIEDERLISTE & RÄNGE ==================== */}
               {activeTab === 'members' && (
                 <div className="ali-stack">

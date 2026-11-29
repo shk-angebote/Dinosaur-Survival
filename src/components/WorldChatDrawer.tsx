@@ -63,6 +63,12 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
   }, [visible]);
 
   useEffect(() => {
+    if (!visible) {
+      setOpen(false);
+    }
+  }, [visible]);
+
+  useEffect(() => {
     if (!myAlliance && channel === 'alliance') {
       setChannel('world');
     }

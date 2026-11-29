@@ -72,6 +72,17 @@ export interface WorldMapAllianceBuildGhostState {
   valid: boolean;
 }
 
+export interface WorldMapMarchItem {
+  id: string;
+  fromWx: number;
+  fromWy: number;
+  toWx: number;
+  toWy: number;
+  startedAt: number;
+  endsAt: number;
+  color: string;
+}
+
 export interface WorldMapEntitiesPayload {
   settlements: WorldMapSettlementItem[];
   nodes: WorldMapNodeItem[];
@@ -81,6 +92,7 @@ export interface WorldMapEntitiesPayload {
   allianceStructures?: WorldMapAllianceStructureItem[];
   allianceNodes?: WorldMapAllianceNodeItem[];
   allianceBuildGhost?: WorldMapAllianceBuildGhostState;
+  marches?: WorldMapMarchItem[];
 }
 
 export interface WorldMapPickResult {
@@ -488,68 +500,232 @@ function addShadowDisc(parent: THREE.Group, radius: number, mats: WorldMats): vo
   parent.add(disc);
 }
 
-// Composite 3D miniature settlement matching the Village Signalfeuer + Huts + Palisade design
-function buildSettlementModel(isOwn: boolean, mats: WorldMats): { group: THREE.Group; flame: THREE.Group } {
+// Composite 3D miniature settlement whose Signalfeuer & fortification evolve every 5 levels (Tiers 0..5) in sync with the Village Signalfeuer
+function buildSettlementModel(
+  isOwn: boolean,
+  bonfireLevel: number,
+  mats: WorldMats
+): {
+  group: THREE.Group;
+  flame: THREE.Group;
+  orbitGroup: THREE.Group | null;
+  apexCrown: THREE.Group | null;
+} {
   const g = new THREE.Group();
-  addShadowDisc(g, 1.5, mats);
+  const epicTier = Math.min(5, Math.floor(Math.max(1, bonfireLevel || 1) / 5));
+  addShadowDisc(g, 1.5 + epicTier * 0.08, mats);
 
-  // Packed dirt & stone settlement base pad
-  const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.48, 0.14, 12), mats.basaltDark);
+  const bronzeMat = new THREE.MeshStandardMaterial({
+    color: 0xc28a42,
+    roughness: 0.36,
+    metalness: 0.68
+  });
+
+  // Packed dirt & stone settlement base pad (expands & gains stepped basalt/bronze tiers every 5 levels)
+  const pad = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.38 + epicTier * 0.05, 1.48 + epicTier * 0.06, 0.14 + epicTier * 0.02, 12),
+    mats.basaltDark
+  );
   pad.position.y = 0.07;
   g.add(pad);
 
+  if (epicTier >= 1) {
+    // Tier 1+ (Lv 5+): Bronze perimeter trim ring on foundation
+    const bronzeRim = new THREE.Mesh(new THREE.TorusGeometry(1.34 + epicTier * 0.04, 0.05, 6, 16), bronzeMat);
+    bronzeRim.rotation.x = Math.PI / 2;
+    bronzeRim.position.y = 0.15;
+    g.add(bronzeRim);
+  }
+
+  if (epicTier >= 2) {
+    // Tier 2+ (Lv 10+): Glowing magma/rune ring inlaid around the Signalfeuer plaza
+    const runeMoat = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.045, 6, 16), mats.amber);
+    runeMoat.rotation.x = Math.PI / 2;
+    runeMoat.position.y = 0.16;
+    g.add(runeMoat);
+  }
+
+  if (epicTier >= 5) {
+    // Tier 5 (Lv 25+): Outer molten lava moat & radiating magma channels
+    const lavaMoat = new THREE.Mesh(new THREE.TorusGeometry(1.52, 0.055, 6, 20), mats.lava);
+    lavaMoat.rotation.x = Math.PI / 2;
+    lavaMoat.position.y = 0.13;
+    g.add(lavaMoat);
+  }
+
   // Outer territory ring
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.48, 1.72, 24), isOwn ? mats.ownRing : mats.otherRing);
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(1.52 + epicTier * 0.06, 1.76 + epicTier * 0.07, 24),
+    isOwn ? mats.ownRing : mats.otherRing
+  );
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.09;
   g.add(ring);
 
-  // Central Signalfeuer (stone hearth + wood pile + flickering flame)
-  const hearth = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.09, 6, 10), mats.stoneLight);
-  hearth.rotation.x = Math.PI / 2;
-  hearth.position.y = 0.18;
-  g.add(hearth);
+  // Central Signalfeuer (evolves every 5 levels in direct sync with Village buildBonfire + buildEpicUpgradeRig)
+  const hearthDais = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.46 + epicTier * 0.05, 0.56 + epicTier * 0.06, 0.16 + epicTier * 0.04, 8),
+    epicTier >= 2 ? mats.basaltDark : mats.basalt
+  );
+  hearthDais.position.y = 0.16;
+  g.add(hearthDais);
 
-  const flame = new THREE.Group();
-  flame.position.y = 0.22;
-  const fOut = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.78, 7), mats.flameOuter);
-  fOut.position.y = 0.36;
-  flame.add(fOut);
-  const fIn = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.52, 6), mats.flameInner);
-  fIn.position.y = 0.28;
-  flame.add(fIn);
-  g.add(flame);
+  // Central jagged volcanic hearth cone (grows taller & more monumental with Signalfeuer tier)
+  const coneH = 0.34 + epicTier * 0.11;
+  const hearthCone = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24 + epicTier * 0.02, 0.42 + epicTier * 0.04, coneH, 7),
+    mats.basaltDark
+  );
+  hearthCone.position.y = 0.22 + coneH * 0.5;
+  g.add(hearthCone);
 
-  // 3 miniature Village thatch huts orbiting the Signalfeuer
-  const hutAngles = [0.4, 2.5, 4.55];
-  for (const ang of hutAngles) {
-    const hx = Math.cos(ang) * 0.82;
-    const hz = Math.sin(ang) * 0.82;
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.34, 7), mats.wood);
-    wall.position.set(hx, 0.3, hz);
-    g.add(wall);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.38, 7), mats.thatch);
-    roof.position.set(hx, 0.62, hz);
-    g.add(roof);
+  if (epicTier >= 1) {
+    const hearthCollar = new THREE.Mesh(
+      new THREE.TorusGeometry(0.28 + epicTier * 0.02, 0.045, 6, 10),
+      bronzeMat
+    );
+    hearthCollar.rotation.x = Math.PI / 2;
+    hearthCollar.position.y = 0.22 + coneH;
+    g.add(hearthCollar);
   }
 
-  // Wooden palisade stakes around back arc
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.44, 5), mats.woodDark);
-    stake.position.set(Math.cos(a) * 1.25, 0.26, Math.sin(a) * 1.25);
+  if (epicTier >= 2) {
+    // 4 glowing furnace magma arches on the Signalfeuer cone
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4;
+      const arch = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22 + epicTier * 0.03, 0.12), mats.lava);
+      arch.position.set(Math.sin(a) * (0.31 + epicTier * 0.02), 0.28 + coneH * 0.3, Math.cos(a) * (0.31 + epicTier * 0.02));
+      arch.rotation.y = a;
+      g.add(arch);
+    }
+  }
+
+  // Multi-layer Signalfeuer flame (scales & adds side flame tongues as tier increases)
+  const flame = new THREE.Group();
+  const flameBaseY = 0.24 + coneH;
+  flame.position.y = flameBaseY;
+  const fScale = 1 + epicTier * 0.18;
+  const fOut = new THREE.Mesh(new THREE.ConeGeometry(0.26 * fScale, 0.78 * fScale, 7), mats.flameOuter);
+  fOut.position.y = 0.36 * fScale;
+  flame.add(fOut);
+  const fIn = new THREE.Mesh(new THREE.ConeGeometry(0.15 * fScale, 0.54 * fScale, 6), mats.flameInner);
+  fIn.position.y = 0.28 * fScale;
+  flame.add(fIn);
+
+  if (epicTier >= 2) {
+    const fSideL = new THREE.Mesh(new THREE.ConeGeometry(0.14 * fScale, 0.48 * fScale, 5), mats.flameOuter);
+    fSideL.position.set(-0.14 * fScale, 0.24 * fScale, 0.06);
+    fSideL.rotation.z = 0.2;
+    flame.add(fSideL);
+
+    const fSideR = new THREE.Mesh(new THREE.ConeGeometry(0.14 * fScale, 0.46 * fScale, 5), mats.flameOuter);
+    fSideR.position.set(0.14 * fScale, 0.22 * fScale, -0.06);
+    fSideR.rotation.z = -0.2;
+    flame.add(fSideR);
+  }
+  g.add(flame);
+
+  // 3 miniature Village huts orbiting the Signalfeuer (evolve from wood/thatch to stone/bronze/obsidian)
+  const hutAngles = [0.4, 2.5, 4.55];
+  const wallMat = epicTier >= 3 ? mats.basaltDark : epicTier >= 2 ? mats.basalt : mats.wood;
+  const roofMat = epicTier >= 4 ? bronzeMat : mats.thatch;
+  for (const ang of hutAngles) {
+    const hx = Math.cos(ang) * (0.84 + epicTier * 0.03);
+    const hz = Math.sin(ang) * (0.84 + epicTier * 0.03);
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.34 + epicTier * 0.03, 7), wallMat);
+    wall.position.set(hx, 0.3 + epicTier * 0.015, hz);
+    g.add(wall);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.38 + epicTier * 0.03, 7), roofMat);
+    roof.position.set(hx, 0.62 + epicTier * 0.04, hz);
+    g.add(roof);
+    if (epicTier >= 1) {
+      const finial = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.065, 0),
+        epicTier >= 3 ? mats.amber : bronzeMat
+      );
+      finial.position.set(hx, 0.84 + epicTier * 0.055, hz);
+      g.add(finial);
+    }
+  }
+
+  // Perimeter defenses: evolve from wooden palisade stakes -> bronze-tipped -> obsidian spires with crystals & braziers
+  const stakeCount = 10;
+  const perimRad = 1.25 + epicTier * 0.05;
+  for (let i = 0; i < stakeCount; i++) {
+    const a = (i / stakeCount) * Math.PI * 2;
+    const sx = Math.cos(a) * perimRad;
+    const sz = Math.sin(a) * perimRad;
+    const stakeH = 0.44 + epicTier * 0.07;
+    const stake = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.075, stakeH, 6),
+      epicTier >= 2 ? mats.basaltDark : mats.woodDark
+    );
+    stake.position.set(sx, 0.14 + stakeH * 0.5, sz);
     g.add(stake);
+
+    if (epicTier >= 1 && i % 2 === 0) {
+      const cap = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.08 + epicTier * 0.01, 0),
+        epicTier >= 3 ? mats.amber : bronzeMat
+      );
+      cap.position.set(sx, 0.18 + stakeH, sz);
+      g.add(cap);
+    }
+    if (epicTier >= 2 && i % 2 === 1) {
+      const brazierFlame = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 5), mats.flameInner);
+      brazierFlame.position.set(sx, 0.22 + stakeH, sz);
+      g.add(brazierFlame);
+    }
+  }
+
+  // Tier 4+ (Lv 20+): Orbiting golden rune crystals around the Signalfeuer
+  let orbitGroup: THREE.Group | null = null;
+  if (epicTier >= 4) {
+    orbitGroup = new THREE.Group();
+    orbitGroup.position.y = flameBaseY + 0.55 * fScale;
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.032, 6, 16), bronzeMat);
+    halo.rotation.x = Math.PI / 2;
+    orbitGroup.add(halo);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), mats.amber);
+      orb.position.set(Math.cos(a) * 0.54, 0.06, Math.sin(a) * 0.54);
+      orb.scale.set(0.85, 1.35, 0.85);
+      orbitGroup.add(orb);
+    }
+    g.add(orbitGroup);
+  }
+
+  // Tier 5 (Lv 25+): Levitating Mythic Titanen-Signalfeuer Apex Crown
+  let apexCrown: THREE.Group | null = null;
+  if (epicTier >= 5) {
+    apexCrown = new THREE.Group();
+    apexCrown.position.y = flameBaseY + 0.96 * fScale;
+    const apexCrys = new THREE.Mesh(new THREE.OctahedronGeometry(0.19, 0), mats.flameInner);
+    apexCrys.scale.set(0.85, 1.5, 0.85);
+    apexCrown.add(apexCrys);
+    const crownRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.03, 6, 14), mats.amber);
+    crownRing.rotation.x = Math.PI * 0.35;
+    apexCrown.add(crownRing);
+    g.add(apexCrown);
   }
 
   // Tribal banner pole
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.65, 6), mats.woodDark);
-  pole.position.set(0.68, 0.88, -0.58);
+  const poleH = 1.65 + epicTier * 0.12;
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.04, 0.05, poleH, 6),
+    epicTier >= 3 ? bronzeMat : mats.woodDark
+  );
+  pole.position.set(0.68, poleH * 0.5 + 0.06, -0.58);
   g.add(pole);
-  const flag = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.34, 0.04), isOwn ? mats.ownBanner : mats.otherBanner);
-  flag.position.set(0.96, 1.46, -0.58);
+  const flag = new THREE.Mesh(
+    new THREE.BoxGeometry(0.56 + epicTier * 0.04, 0.34 + epicTier * 0.03, 0.04),
+    isOwn ? mats.ownBanner : mats.otherBanner
+  );
+  flag.position.set(0.96 + epicTier * 0.02, poleH - 0.18, -0.58);
   g.add(flag);
 
-  return { group: g, flame };
+  return { group: g, flame, orbitGroup, apexCrown };
 }
 
 // Composite 3D miniature resource nodes mirroring Village Lumber, Quarry, Hunter, and Amber camps
@@ -756,10 +932,147 @@ function buildWildDinoModel(accentHex: string, speciesId: string, mats: WorldMat
 interface SettlementEntry {
   key: string;
   isOwn: boolean;
+  epicTier: number;
   root: THREE.Group;
   flame: THREE.Group;
+  orbitGroup: THREE.Group | null;
+  apexCrown: THREE.Group | null;
   hitMesh: THREE.Mesh;
   baseScale: number;
+}
+
+interface SingleRunningRaptorRig {
+  unitGroup: THREE.Group;
+  bodyGroup: THREE.Group;
+  legL: THREE.Mesh;
+  legR: THREE.Mesh;
+  tail: THREE.Mesh;
+  baseY: number;
+  phaseOffset: number;
+}
+
+interface MarchRaptorPackEntry {
+  id: string;
+  color: string;
+  root: THREE.Group;
+  raptors: SingleRunningRaptorRig[];
+  fromWx: number;
+  fromWy: number;
+  toWx: number;
+  toWy: number;
+  startedAt: number;
+  endsAt: number;
+}
+
+function buildMarchRaptorPackModel(
+  colorHex: string,
+  mats: WorldMats
+): { group: THREE.Group; raptors: SingleRunningRaptorRig[] } {
+  const group = new THREE.Group();
+  const accentCol = new THREE.Color(colorHex || '#fbbf24');
+  const saddleMat = new THREE.MeshStandardMaterial({
+    color: accentCol,
+    emissive: accentCol,
+    emissiveIntensity: 0.45,
+    roughness: 0.4,
+    metalness: 0.15
+  });
+
+  const raptorSpecs: {
+    ox: number;
+    oz: number;
+    sc: number;
+    skinColor: number;
+    crestColor: number;
+    phase: number;
+  }[] = [
+    // Alpha lead raptor at the front of the V-formation
+    { ox: 0.0, oz: 0.42, sc: 0.95, skinColor: 0xea580c, crestColor: 0xfbbf24, phase: 0.0 },
+    // Left flank raptor
+    { ox: -0.48, oz: -0.34, sc: 0.78, skinColor: 0xd97706, crestColor: 0xf59e0b, phase: 2.1 },
+    // Right flank raptor
+    { ox: 0.48, oz: -0.34, sc: 0.8, skinColor: 0x16a34a, crestColor: 0x4ade80, phase: 4.2 }
+  ];
+
+  const raptors: SingleRunningRaptorRig[] = [];
+
+  for (const spec of raptorSpecs) {
+    const unitGroup = new THREE.Group();
+    unitGroup.position.set(spec.ox, 0, spec.oz);
+    unitGroup.scale.setScalar(spec.sc);
+
+    const hideMat = new THREE.MeshStandardMaterial({
+      color: spec.skinColor,
+      roughness: 0.62,
+      metalness: 0.06
+    });
+    const crestMat = new THREE.MeshStandardMaterial({
+      color: spec.crestColor,
+      emissive: spec.crestColor,
+      emissiveIntensity: 0.28,
+      roughness: 0.45
+    });
+
+    const bodyGroup = new THREE.Group();
+    bodyGroup.position.y = 0.28;
+    unitGroup.add(bodyGroup);
+
+    // Lean horizontal raptor torso (+Z is forward running direction)
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.56), hideMat);
+    torso.position.set(0, 0.06, 0.02);
+    bodyGroup.add(torso);
+
+    // Tribal saddle blanket in march accent color
+    const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.09, 0.32), saddleMat);
+    saddle.position.set(0, 0.16, 0.02);
+    bodyGroup.add(saddle);
+
+    // Forward-leaning raptor neck & snout
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.18), hideMat);
+    neck.position.set(0, 0.22, 0.26);
+    neck.rotation.x = 0.38;
+    bodyGroup.add(neck);
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.16, 0.32), crestMat);
+    head.position.set(0, 0.32, 0.4);
+    bodyGroup.add(head);
+
+    // Feathered raptor crest
+    const crest = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.22, 4), saddleMat);
+    crest.position.set(0, 0.42, 0.32);
+    crest.rotation.x = -0.65;
+    bodyGroup.add(crest);
+
+    // Articulated balancing tail (-Z)
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.68, 5), hideMat);
+    tail.rotation.x = -Math.PI * 0.48;
+    tail.position.set(0, 0.08, -0.52);
+    bodyGroup.add(tail);
+
+    // Articulated left & right running legs
+    const legGeo = new THREE.BoxGeometry(0.09, 0.34, 0.13);
+    const legL = new THREE.Mesh(legGeo, hideMat);
+    legL.position.set(-0.14, 0.17, 0.02);
+    unitGroup.add(legL);
+
+    const legR = new THREE.Mesh(legGeo, hideMat);
+    legR.position.set(0.14, 0.17, 0.02);
+    unitGroup.add(legR);
+
+    group.add(unitGroup);
+    raptors.push({
+      unitGroup,
+      bodyGroup,
+      legL,
+      legR,
+      tail,
+      baseY: 0.28,
+      phaseOffset: spec.phase
+    });
+  }
+
+  addShadowDisc(group, 0.95, mats);
+  return { group, raptors };
 }
 
 interface NodeEntry {
@@ -1072,6 +1385,7 @@ class WorldMap3DController implements WorldMap3DAPI {
   private dinoEntries = new Map<string, DinoEntry>();
   private allianceStructureEntries = new Map<string, AllianceStructureEntry>();
   private allianceNodeEntries = new Map<string, AllianceNodeEntry>();
+  private marchPackEntries = new Map<string, MarchRaptorPackEntry>();
   private hitMeshes: THREE.Mesh[] = [];
 
   private initialized = false;
@@ -1816,6 +2130,10 @@ class WorldMap3DController implements WorldMap3DAPI {
       const s = settle * 0.78;
       entry.root.scale.set(s, s, s);
     }
+    for (const entry of this.marchPackEntries.values()) {
+      const s = dino * 1.05;
+      entry.root.scale.set(s, s, s);
+    }
   }
 
   private updateCameraTransform(): void {
@@ -1878,14 +2196,21 @@ class WorldMap3DController implements WorldMap3DAPI {
     const scene = this.scene;
     const mats = this.mats;
 
-    // 1. Sync settlements (own + multiplayer)
+    // 1. Sync settlements (own + multiplayer) — rebuilds 3D Signalfeuer & village miniature whenever 5-level epicTier changes
     const activeSettleKeys = new Set<string>();
     for (const s of payload.settlements) {
       const key = s.isOwn ? 'home' : `pl:${s.id}`;
+      const bfLevel = Math.max(1, Number(s.bonfireLevel) || 1);
+      const epicTier = Math.min(5, Math.floor(bfLevel / 5));
       activeSettleKeys.add(key);
       let entry = this.settlementEntries.get(key);
+      if (entry && entry.epicTier !== epicTier) {
+        scene.remove(entry.root);
+        this.settlementEntries.delete(key);
+        entry = undefined;
+      }
       if (!entry) {
-        const built = buildSettlementModel(s.isOwn, mats);
+        const built = buildSettlementModel(s.isOwn, bfLevel, mats);
         const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.7, 2.2, 8), mats.hitMat);
         hitMesh.position.y = 1.1;
         hitMesh.layers.set(1);
@@ -1896,15 +2221,18 @@ class WorldMap3DController implements WorldMap3DAPI {
         entry = {
           key,
           isOwn: s.isOwn,
+          epicTier,
           root: built.group,
           flame: built.flame,
+          orbitGroup: built.orbitGroup,
+          apexCrown: built.apexCrown,
           hitMesh,
           baseScale: 1
         };
         this.settlementEntries.set(key, entry);
       }
       entry.root.position.set(s.wx - HALF_WORLD, 0, s.wy - HALF_WORLD);
-      entry.baseScale = Math.min(1.22, 1 + Math.max(0, (s.bonfireLevel || 1) - 1) * 0.015);
+      entry.baseScale = Math.min(1.26, 1 + Math.max(0, bfLevel - 1) * 0.012 + epicTier * 0.022);
     }
     for (const [key, entry] of this.settlementEntries.entries()) {
       if (!activeSettleKeys.has(key)) {
@@ -2134,6 +2462,52 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
     }
 
+    // 9. Sync 3D Running Raptor Packs for actively traveling marches (hidden as soon as destination is reached)
+    const activeMarchIds = new Set<string>();
+    const nowMs = Date.now();
+    for (const m of payload.marches || []) {
+      const dur = Math.max(1000, m.endsAt - m.startedAt);
+      const prog = (nowMs - m.startedAt) / dur;
+      if (prog < 0 || prog >= 1) continue;
+      activeMarchIds.add(m.id);
+      let entry = this.marchPackEntries.get(m.id);
+      if (entry && entry.color !== m.color) {
+        scene.remove(entry.root);
+        this.marchPackEntries.delete(m.id);
+        entry = undefined;
+      }
+      if (!entry) {
+        const built = buildMarchRaptorPackModel(m.color, mats);
+        scene.add(built.group);
+        entry = {
+          id: m.id,
+          color: m.color,
+          root: built.group,
+          raptors: built.raptors,
+          fromWx: m.fromWx,
+          fromWy: m.fromWy,
+          toWx: m.toWx,
+          toWy: m.toWy,
+          startedAt: m.startedAt,
+          endsAt: m.endsAt
+        };
+        this.marchPackEntries.set(m.id, entry);
+      } else {
+        entry.fromWx = m.fromWx;
+        entry.fromWy = m.fromWy;
+        entry.toWx = m.toWx;
+        entry.toWy = m.toWy;
+        entry.startedAt = m.startedAt;
+        entry.endsAt = m.endsAt;
+      }
+    }
+    for (const [id, entry] of this.marchPackEntries.entries()) {
+      if (!activeMarchIds.has(id)) {
+        scene.remove(entry.root);
+        this.marchPackEntries.delete(id);
+      }
+    }
+
     // Rebuild flat hitMesh array for O(fast) raycasting on tap (entities first, volcano monument fallback)
     this.hitMeshes = [];
     for (const e of this.settlementEntries.values()) this.hitMeshes.push(e.hitMesh);
@@ -2255,13 +2629,48 @@ class WorldMap3DController implements WorldMap3DAPI {
     this.lastTime = now;
     const t = now * 0.001;
 
-    // Flickering bonfire flames on every 3D settlement
+    // Flickering bonfire flames & higher-tier Signalfeuer crowns on every 3D settlement
     let idx = 0;
     for (const entry of this.settlementEntries.values()) {
       const flick = 0.9 + Math.sin(t * 9.5 + idx * 1.7) * 0.12 + Math.cos(t * 15.2 + idx) * 0.06;
       entry.flame.scale.set(1, flick, 1);
       entry.flame.rotation.y = t * 1.4 + idx;
+      if (entry.orbitGroup) {
+        entry.orbitGroup.rotation.y = t * 0.95 + idx;
+      }
+      if (entry.apexCrown) {
+        entry.apexCrown.rotation.y = -t * 1.6 + idx;
+      }
       idx++;
+    }
+
+    // Animate 3 running raptors per traveling march (and immediately hide once destination is reached)
+    const wallNow = Date.now();
+    for (const pack of this.marchPackEntries.values()) {
+      const total = Math.max(1000, pack.endsAt - pack.startedAt);
+      const prog = (wallNow - pack.startedAt) / total;
+      if (prog < 0 || prog >= 1) {
+        pack.root.visible = false;
+        continue;
+      }
+      pack.root.visible = true;
+      const wx = pack.fromWx + (pack.toWx - pack.fromWx) * prog;
+      const wy = pack.fromWy + (pack.toWy - pack.fromWy) * prog;
+      pack.root.position.set(wx - HALF_WORLD, 0.12, wy - HALF_WORLD);
+      const dx = pack.toWx - pack.fromWx;
+      const dz = pack.toWy - pack.fromWy;
+      if (dx * dx + dz * dz > 0.0001) {
+        pack.root.rotation.y = Math.atan2(dx, dz);
+      }
+      for (let ri = 0; ri < pack.raptors.length; ri++) {
+        const r = pack.raptors[ri];
+        const stride = t * 16.5 + r.phaseOffset;
+        r.legL.rotation.x = Math.sin(stride) * 0.75;
+        r.legR.rotation.x = -Math.sin(stride) * 0.75;
+        r.bodyGroup.position.y = r.baseY + Math.abs(Math.sin(stride)) * 0.09;
+        r.bodyGroup.rotation.x = Math.cos(stride) * 0.12;
+        r.tail.rotation.z = Math.sin(stride * 0.5) * 0.22;
+      }
     }
 
     // Gentle living sway on wild 3D dinosaurs
