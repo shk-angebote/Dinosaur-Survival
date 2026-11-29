@@ -10,6 +10,9 @@ import heroTorvImg from '../assets/images/hero_torv_portrait_1795947595739.jpg';
 import heroSeraImg from '../assets/images/hero_sera_portrait_1795947596183.jpg';
 import heroMiraImg from '../assets/images/hero_mira_portrait_1795947597992.jpg';
 import heroValkorImg from '../assets/images/hero_valkor_portrait_1795947597791.jpg';
+import heroZaraImg from '../assets/images/hero_zara_portrait_1795960813354.jpg';
+import heroBrakImg from '../assets/images/hero_brak_portrait_1795960813978.jpg';
+import heroKragImg from '../assets/images/hero_krag_portrait_1795960814573.jpg';
 
 // Extrahierte Spiel-Engine aus dem ursprünglichen Monolithen — sauber eingebunden in die React/TypeScript-Struktur.
 let runtimeInitialized = false;
@@ -1004,6 +1007,147 @@ export function initGameRuntime(hooks = {}) {
             accent: '#a855f7',
             desc: 'Seltener Runenkristall für das Meister-Schmieden (Erhöht das Meisterschafts-Level Lv. deiner Ausrüstung). Quelle: Event „Riesen-Dodo-Jagd“.',
             actionType: 'goto_gear_mastery'
+          },
+          {
+            id: 'vipToken100',
+            name: 'VIP-Punkte-Token (100)',
+            category: 'bonus',
+            accent: '#facc15',
+            vipPoints: 100,
+            desc: 'Gewährt sofort +100 VIP-Punkte zur Erhöhung deiner Stammes-VIP-Stufe und dauerhaften Boni.',
+            actionType: 'use_vip_token'
+          },
+          {
+            id: 'vipToken500',
+            name: 'Großes VIP-Token (500)',
+            category: 'bonus',
+            accent: '#f59e0b',
+            vipPoints: 500,
+            desc: 'Gewährt sofort +500 VIP-Punkte zur Erhöhung deiner Stammes-VIP-Stufe und dauerhaften Boni.',
+            actionType: 'use_vip_token'
+          }
+        ];
+
+        const VIP_LEVELS = [
+          {
+            level: 1,
+            reqPoints: 0,
+            title: 'Glut-Anwärter',
+            resProdPct: 5,
+            buildSpeedPct: 5,
+            researchSpeedPct: 0,
+            marchSpeedPct: 0,
+            troopPowerPct: 0,
+            freeFinishSec: 45,
+            extraMarchSlot: 0
+          },
+          {
+            level: 2,
+            reqPoints: 200,
+            title: 'Basalt-Wächter',
+            resProdPct: 10,
+            buildSpeedPct: 10,
+            researchSpeedPct: 5,
+            marchSpeedPct: 5,
+            troopPowerPct: 3,
+            freeFinishSec: 60,
+            extraMarchSlot: 0
+          },
+          {
+            level: 3,
+            reqPoints: 500,
+            title: 'Flammen-Hüter',
+            resProdPct: 15,
+            buildSpeedPct: 15,
+            researchSpeedPct: 10,
+            marchSpeedPct: 8,
+            troopPowerPct: 6,
+            freeFinishSec: 90,
+            extraMarchSlot: 0
+          },
+          {
+            level: 4,
+            reqPoints: 1000,
+            title: 'Obsidian-Kriegsherr',
+            resProdPct: 20,
+            buildSpeedPct: 20,
+            researchSpeedPct: 15,
+            marchSpeedPct: 12,
+            troopPowerPct: 10,
+            freeFinishSec: 120,
+            extraMarchSlot: 0
+          },
+          {
+            level: 5,
+            reqPoints: 2000,
+            title: 'Raptor-Gebieter',
+            resProdPct: 26,
+            buildSpeedPct: 25,
+            researchSpeedPct: 20,
+            marchSpeedPct: 16,
+            troopPowerPct: 14,
+            freeFinishSec: 180,
+            extraMarchSlot: 0
+          },
+          {
+            level: 6,
+            reqPoints: 3500,
+            title: 'Caldera-Fürst',
+            resProdPct: 34,
+            buildSpeedPct: 32,
+            researchSpeedPct: 26,
+            marchSpeedPct: 20,
+            troopPowerPct: 19,
+            freeFinishSec: 240,
+            extraMarchSlot: 0
+          },
+          {
+            level: 7,
+            reqPoints: 5500,
+            title: 'Ahnen-Champion',
+            resProdPct: 42,
+            buildSpeedPct: 40,
+            researchSpeedPct: 34,
+            marchSpeedPct: 25,
+            troopPowerPct: 25,
+            freeFinishSec: 300,
+            extraMarchSlot: 0
+          },
+          {
+            level: 8,
+            reqPoints: 8500,
+            title: 'Vulkan-Souverän',
+            resProdPct: 52,
+            buildSpeedPct: 48,
+            researchSpeedPct: 42,
+            marchSpeedPct: 32,
+            troopPowerPct: 32,
+            freeFinishSec: 420,
+            extraMarchSlot: 1
+          },
+          {
+            level: 9,
+            reqPoints: 12500,
+            title: 'Urzeit-Erzmonarch',
+            resProdPct: 65,
+            buildSpeedPct: 58,
+            researchSpeedPct: 52,
+            marchSpeedPct: 40,
+            troopPowerPct: 40,
+            freeFinishSec: 600,
+            extraMarchSlot: 1
+          },
+          {
+            level: 10,
+            reqPoints: 18000,
+            title: 'Mythischer Titanenkönig',
+            resProdPct: 80,
+            buildSpeedPct: 70,
+            researchSpeedPct: 65,
+            marchSpeedPct: 50,
+            troopPowerPct: 50,
+            freeFinishSec: 900,
+            extraMarchSlot: 1
           }
         ];
 
@@ -1758,7 +1902,7 @@ export function initGameRuntime(hooks = {}) {
               id: 'gear_init_5',
               slot: 'amulett',
               role: 'ranged',
-              name: 'Späher-Jagdstiefel (Mythisch)',
+              name: 'Bernstein-Linse (Mythisch)',
               rarity: 'gold',
               enhanceLevel: 0,
               enhanceXp: 0,
@@ -1770,7 +1914,7 @@ export function initGameRuntime(hooks = {}) {
               id: 'gear_init_6',
               slot: 'helm',
               role: 'tank',
-              name: 'Bollwerk-Visierbrille (Mythisch)',
+              name: 'Triceratops-Krone (Mythisch)',
               rarity: 'gold',
               enhanceLevel: 0,
               enhanceXp: 0,
@@ -1799,7 +1943,9 @@ export function initGameRuntime(hooks = {}) {
             shamanTotem: 2,
             amethystSmall: 35,
             amethystLarge: 12,
-            dodoEssence: 40
+            dodoEssence: 40,
+            vipToken100: 3,
+            vipToken500: 1
           };
         }
 
@@ -1817,6 +1963,8 @@ export function initGameRuntime(hooks = {}) {
               fur: 70
             },
             sapphires: 120,
+            vipPoints: 0,
+            vipDailyClaimDate: null,
             ember: 92,
             fireMode: 'normal',      // 'normal' | 'overheat' (dauerhaft gespeichert)
             morale: 100,
@@ -2570,6 +2718,8 @@ export function initGameRuntime(hooks = {}) {
                       totalClaimedDays: Math.max(0, Math.floor(Number(parsed.dailyLogin.totalClaimedDays || 0)))
                     }
                   : { ...fresh.dailyLogin },
+              vipPoints: Math.max(0, Math.floor(Number(parsed.vipPoints || 0))),
+              vipDailyClaimDate: typeof parsed.vipDailyClaimDate === 'string' ? parsed.vipDailyClaimDate : null,
               inventory: { ...fresh.inventory, ...(parsed.inventory || {}) },
               homeTile: (() => {
                 if (parsed.homeTile && typeof parsed.homeTile.x === 'number' && typeof parsed.homeTile.y === 'number') {
@@ -2715,13 +2865,66 @@ export function initGameRuntime(hooks = {}) {
           return (state.worldMarches || []).reduce((acc, m) => acc + ((m.kind || 'gather') === 'gather' ? m.workers || 0 : 0), 0);
         }
 
+        function getVipPoints() {
+          return Math.max(0, Math.floor(Number((state && state.vipPoints) || 0)));
+        }
+
+        function getVipInfo(pointsOverride) {
+          const pts = typeof pointsOverride === 'number' ? Math.max(0, Math.floor(pointsOverride)) : getVipPoints();
+          let current = VIP_LEVELS[0];
+          let next = null;
+          for (let i = 0; i < VIP_LEVELS.length; i++) {
+            if (pts >= VIP_LEVELS[i].reqPoints) {
+              current = VIP_LEVELS[i];
+              next = VIP_LEVELS[i + 1] || null;
+            } else {
+              break;
+            }
+          }
+          const prevReq = current.reqPoints;
+          const nextReq = next ? next.reqPoints : current.reqPoints;
+          const span = Math.max(1, nextReq - prevReq);
+          const progressInLevel = next ? Math.min(span, Math.max(0, pts - prevReq)) : span;
+          const pct = next ? Math.min(100, Math.max(0, (progressInLevel / span) * 100)) : 100;
+          const pointsNeededForNext = next ? Math.max(0, next.reqPoints - pts) : 0;
+          return {
+            points: pts,
+            level: current.level,
+            current,
+            next,
+            isMax: !next,
+            pct,
+            pointsNeededForNext
+          };
+        }
+
+        function getVipBonuses() {
+          return getVipInfo().current;
+        }
+
+        function getFreeFinishSec() {
+          const vip = getVipBonuses();
+          return Math.max(FREE_FINISH_SEC, (vip && vip.freeFinishSec) || FREE_FINISH_SEC);
+        }
+
+        function canClaimDailyVipPoints() {
+          const today = new Date().toISOString().slice(0, 10);
+          return (!state || state.vipDailyClaimDate !== today);
+        }
+
+        function hasVipNotification() {
+          const inv = (state && state.inventory) || {};
+          return canClaimDailyVipPoints() || (inv.vipToken100 || 0) > 0 || (inv.vipToken500 || 0) > 0;
+        }
+
         function getMaxWorldMarches() {
           const bf = state.buildings.bonfire.level;
           let queues = 1;
           for (let i = 1; i < MARCH_QUEUE_UNLOCK_LEVELS.length; i++) {
             if (bf >= MARCH_QUEUE_UNLOCK_LEVELS[i]) queues = i + 1;
           }
-          return Math.min(5, queues);
+          const vipExtra = (getVipBonuses().extraMarchSlot || 0);
+          return Math.min(6, Math.min(5, queues) + vipExtra);
         }
 
         function getNextMarchQueueUnlockLevel() {
@@ -2766,13 +2969,15 @@ export function initGameRuntime(hooks = {}) {
         function getBuildingDuration(buildingId, targetLevel) {
           const def = BUILDINGS[buildingId];
           const base = BASE_BUILD_SECONDS[Math.min(MAX_LEVEL, Math.max(1, targetLevel))] || 60;
-          return Math.round(base * (def.timeMult || 1));
+          const vipBuildMult = 1 + (getVipBonuses().buildSpeedPct || 0) / 100;
+          return Math.max(5, Math.round((base * (def.timeMult || 1)) / vipBuildMult));
         }
 
         function getResearchDuration(tech) {
           const shamans = state.buildings.workshop.workers || 0;
           const heroBonus = getHeroBonuses();
-          const speedMult = 1 + shamans * 0.08 + heroBonus.research;
+          const vipResBonus = (getVipBonuses().researchSpeedPct || 0) / 100;
+          const speedMult = 1 + shamans * 0.08 + heroBonus.research + vipResBonus;
           return Math.max(10, Math.round(tech.duration / speedMult));
         }
 
@@ -2781,7 +2986,8 @@ export function initGameRuntime(hooks = {}) {
           const heroBonus = getHeroBonuses();
           const volcBuffs = getActiveVolcanoAllianceBuffs();
           const volcSpeedBonus = volcBuffs.active ? volcBuffs.troopSpeedPct / 100 : 0;
-          let dur = expDef.duration / (1 + trackers * 0.06 + heroBonus.march + volcSpeedBonus);
+          const vipMarchBonus = (getVipBonuses().marchSpeedPct || 0) / 100;
+          let dur = expDef.duration / (1 + trackers * 0.06 + heroBonus.march + volcSpeedBonus + vipMarchBonus);
           if (hasTech('nets')) dur *= 0.8; // -20% Expeditionsdauer
           return Math.max(15, Math.round(dur));
         }
@@ -3242,7 +3448,8 @@ export function initGameRuntime(hooks = {}) {
               sum += cnt * getTroopTierUnitPower(troopType, t);
             }
           }
-          return sum;
+          const vipMult = 1 + (getVipBonuses().troopPowerPct || 0) / 100;
+          return Math.round(sum * vipMult);
         }
 
         function getTroopTotalPower() {
@@ -3827,6 +4034,28 @@ export function initGameRuntime(hooks = {}) {
             return;
           }
           if (have <= 0) return;
+
+          if (itemDef.actionType === 'use_vip_token') {
+            if (have <= 0) {
+              openVipModal();
+              return;
+            }
+            const count = useAll ? have : 1;
+            const gained = count * (itemDef.vipPoints || 100);
+            const oldLvl = getVipInfo().level;
+            state.inventory[itemId] -= count;
+            state.vipPoints = getVipPoints() + gained;
+            const newInfo = getVipInfo();
+            SoundFX.play('complete');
+            if (newInfo.level > oldLvl) {
+              showToast(`👑 VIP-Aufstieg auf VIP ${newInfo.level} (${newInfo.current.title})! (+${gained} VIP-Punkte)`, 'ok');
+            } else {
+              showToast(`+${gained} VIP-Punkte erhalten (${fmtNum(newInfo.points)} Pkt.)!`, 'ok');
+            }
+            saveState();
+            renderAll();
+            return;
+          }
 
           if (itemDef.actionType === 'open_crate') {
             const count = useAll ? have : 1;
@@ -4534,7 +4763,7 @@ export function initGameRuntime(hooks = {}) {
         function tryFreeFinishHealing() {
           if (!state.activeHealing) return;
           const rem = Math.ceil((state.activeHealing.endsAt - Date.now()) / 1000);
-          if (rem > FREE_FINISH_SEC) return;
+          if (rem > getFreeFinishSec()) return;
           const done = finishActiveHealing();
           if (done) {
             SoundFX.play('complete');
@@ -4853,8 +5082,9 @@ export function initGameRuntime(hooks = {}) {
           targetMorale = Math.max(30, Math.min(100, targetMorale));
           const volcBuffs = getActiveVolcanoAllianceBuffs();
           const volcanoProdBonus = volcBuffs.active ? volcBuffs.resourceProdPct / 100 : 0;
-          const sovereignProdMult = (isOwnTribeVolcanoRuler() ? 1.2 : 1.0) + volcanoProdBonus;
-          const prodMult = (0.5 + (targetMorale / 100) * 0.5) * sovereignProdMult; // 65%..100% + Vulkan-Allianz-Buffs
+          const vipProdBonus = (getVipBonuses().resProdPct || 0) / 100;
+          const sovereignProdMult = (isOwnTribeVolcanoRuler() ? 1.2 : 1.0) + volcanoProdBonus + vipProdBonus;
+          const prodMult = (0.5 + (targetMorale / 100) * 0.5) * sovereignProdMult; // 65%..100% + Vulkan-Allianz- & VIP-Buffs
 
           // Jagdhütte (Fleisch & Fell)
           const hLvl = state.buildings.hunter.level;
@@ -8015,7 +8245,7 @@ export function initGameRuntime(hooks = {}) {
         function tryFreeFinishBuild() {
           if (!state.activeBuild) return;
           const rem = Math.ceil((state.activeBuild.endsAt - Date.now()) / 1000);
-          if (rem > FREE_FINISH_SEC) return;
+          if (rem > getFreeFinishSec()) return;
           const done = finishActiveBuild();
           if (done) {
             SoundFX.play('complete');
@@ -8069,7 +8299,7 @@ export function initGameRuntime(hooks = {}) {
         function tryFreeFinishResearch() {
           if (!state.activeResearch) return;
           const rem = Math.ceil((state.activeResearch.endsAt - Date.now()) / 1000);
-          if (rem > FREE_FINISH_SEC) return;
+          if (rem > getFreeFinishSec()) return;
           const name = finishActiveResearch();
           if (name) {
             SoundFX.play('complete');
@@ -8443,6 +8673,15 @@ export function initGameRuntime(hooks = {}) {
               <path d="M17.5 8.2 C18.5 7.4 20 7.4 21 8.2" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round"/>
             </svg>`;
           }
+          if (itemId === 'vipToken100' || itemId === 'vipToken500') {
+            const isBig = itemId === 'vipToken500';
+            return `<svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <polygon points="16,2 28,9 28,23 16,30 4,23 4,9" fill="${isBig ? '#b45309' : '#854d0e'}" stroke="#fde047" stroke-width="1.8" stroke-linejoin="round"/>
+              <polygon points="16,5 25,10.5 25,21.5 16,27 7,21.5 7,10.5" fill="${isBig ? '#f59e0b' : '#eab308'}" fill-opacity="0.4"/>
+              <path d="m8.5 13 2.2 7.5h10.6l2.2-7.5-4.3 4.2-3.2-5.2-3.2 5.2-4.3-4.2Z" fill="#fef08a" stroke="#78350f" stroke-width="1.2" stroke-linejoin="round"/>
+              <text x="16" y="25.5" text-anchor="middle" fill="#ffffff" font-size="6.8" font-weight="900" font-family="monospace">${isBig ? '+500' : '+100'}</text>
+            </svg>`;
+          }
           return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>`;
         }
 
@@ -8481,6 +8720,23 @@ export function initGameRuntime(hooks = {}) {
             mEl.className = 'res-rate ' + (state.morale >= 85 ? 'pos' : state.morale < 65 ? 'neg' : '');
           }
 
+          // VIP-Anzeige oben direkt neben Moral
+          const vipInfo = getVipInfo();
+          const vipLvlEl = document.getElementById('hud-vip-level');
+          const vipPtsEl = document.getElementById('hud-vip-pts');
+          const vipDotEl = document.getElementById('hudVipDot');
+          if (vipLvlEl) {
+            vipLvlEl.textContent = `VIP ${vipInfo.level}`;
+          }
+          if (vipPtsEl) {
+            vipPtsEl.textContent = vipInfo.next
+              ? `${fmtNum(vipInfo.points)}/${fmtNum(vipInfo.next.reqPoints)}`
+              : 'MAX';
+          }
+          if (vipDotEl) {
+            vipDotEl.classList.toggle('visible', hasVipNotification());
+          }
+
           const setTabDot = (id, count) => {
             const el = document.getElementById(id);
             if (!el) return;
@@ -8513,7 +8769,9 @@ export function initGameRuntime(hooks = {}) {
             (inv.crateMeat || 0) +
             (inv.crateWood || 0) +
             (inv.crateStone || 0) +
-            (inv.crateFur || 0);
+            (inv.crateFur || 0) +
+            (inv.vipToken100 || 0) +
+            (inv.vipToken500 || 0);
           setTabDot('navInvHint', usableInvCount);
 
           const readyExps = state.activeExpeditions.filter((e) => e.completed).length;
@@ -8706,7 +8964,7 @@ export function initGameRuntime(hooks = {}) {
               const total = Math.max(1, (state.activeBuild.endsAt - state.activeBuild.startedAt) / 1000);
               const rem = Math.max(0, (state.activeBuild.endsAt - now) / 1000);
               const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
-              const isFree = rem <= FREE_FINISH_SEC;
+              const isFree = rem <= getFreeFinishSec();
               qBar.classList.add('visible');
               qNameEl.textContent = `${bDef.shortName} → St. ${state.activeBuild.targetLevel}`;
               qTimeEl.textContent = fmtClock(rem);
@@ -8758,7 +9016,10 @@ export function initGameRuntime(hooks = {}) {
           torv: heroTorvImg,
           sera: heroSeraImg,
           mira: heroMiraImg,
-          valkor: heroValkorImg
+          valkor: heroValkorImg,
+          zara: heroZaraImg,
+          brak: heroBrakImg,
+          krag: heroKragImg
         };
 
         const HERO_RELIC_META = {
@@ -8940,14 +9201,22 @@ export function initGameRuntime(hooks = {}) {
           }
           if (slotKey === 'waffe') {
             return `<svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-              <path d="m26.5 7.5-9.8 9.8-3.8-1.4-2.8 2.8 4.2 1.8-5.3 5.3 2.6 2.6 5.3-5.3 1.8 4.2 2.8-2.8-1.4-3.8 9.8-9.8c.9-.9.9-2.5 0-3.4-.9-.9-2.5-.9-3.4 0Z" fill="${color}" fill-opacity="0.3" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>
-              <path d="m21 13 4.5-4.5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+              <!-- Urzeitliche Obsidian-Streitaxt & Klinge -->
+              <path d="M9 28 26 11" stroke="${color}" stroke-width="2.6" stroke-linecap="round"/>
+              <path d="M18 8c4.5-2 9.5-.5 11.5 2.5-3 3.5-7 5-11.5 3.5L18 8Z" fill="${color}" fill-opacity="0.34" stroke="${color}" stroke-width="1.9" stroke-linejoin="round"/>
+              <path d="M23 14c2 4.5.5 9.5-2.5 11.5-3.5-3-5-7-3.5-11.5L23 14Z" fill="${color}" fill-opacity="0.28" stroke="${color}" stroke-width="1.9" stroke-linejoin="round"/>
+              <circle cx="21.5" cy="14.5" r="2.1" fill="#fde68a"/>
+              <circle cx="8.5" cy="28.5" r="2" fill="${color}"/>
             </svg>`;
           }
+          // Amulett-Halskette mit Krallenfassung & Edelstein-Anhänger
           return `<svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-            <path d="M12 10c0-3.3 2.7-6 6-6s6 2.7 6 6c0 2.4-1.5 4.6-3.5 5.8h-5C13.5 14.6 12 12.4 12 10Z" stroke="${color}" stroke-width="1.8" opacity="0.8"/>
-            <polygon points="18,14 25,21 18,30 11,21" fill="${color}" fill-opacity="0.34" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>
-            <polygon points="18,17.5 21.5,21 18,25.5 14.5,21" fill="#fff" fill-opacity="0.72"/>
+            <path d="M10 7c0 5.5 3.6 9.8 8 10.5 4.4-.7 8-5 8-10.5" stroke="${color}" stroke-width="1.9" stroke-linecap="round" stroke-dasharray="2.5 2.2"/>
+            <circle cx="11.2" cy="12" r="1.4" fill="#fde68a"/>
+            <circle cx="24.8" cy="12" r="1.4" fill="#fde68a"/>
+            <circle cx="18" cy="17.2" r="2" fill="#fde68a" stroke="${color}" stroke-width="1.2"/>
+            <polygon points="18,18.5 24.5,24.5 18,32 11.5,24.5" fill="${color}" fill-opacity="0.36" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>
+            <polygon points="18,21.2 21.5,24.5 18,28.8 14.5,24.5" fill="#fff" fill-opacity="0.78"/>
           </svg>`;
         }
 
@@ -10018,6 +10287,8 @@ export function initGameRuntime(hooks = {}) {
           if (typeof state.inventory.amethystSmall !== 'number') state.inventory.amethystSmall = 35;
           if (typeof state.inventory.amethystLarge !== 'number') state.inventory.amethystLarge = 12;
           if (typeof state.inventory.dodoEssence !== 'number') state.inventory.dodoEssence = 40;
+          if (typeof state.inventory.vipToken100 !== 'number') state.inventory.vipToken100 = 3;
+          if (typeof state.inventory.vipToken500 !== 'number') state.inventory.vipToken500 = 1;
 
           if (!state.actualGearCleanedV2) {
             state.actualGearCleanedV2 = true;
@@ -10056,12 +10327,22 @@ export function initGameRuntime(hooks = {}) {
             }
           }
 
-          // Synchronisiere die berechneten Werte (+XX Stufe, Lv.X Meisterschaft, Kampfkraft) auf allen echten Items
+          // Migriere etwaige alte Schuh-Bezeichnungen auf echte Amulett-Namen & synchronisiere Werte
+          const fixAmuletName = (item) => {
+            if (!item) return;
+            if (item.slot === 'amulett' && /stiefel|schuh|boots/i.test(String(item.name || ''))) {
+              const rInfo = GEAR_RARITY_MAP[item.rarity] || GEAR_RARITY_MAP.gold;
+              const baseName = (GEAR_NAMES[item.role] && GEAR_NAMES[item.role].amulett) || 'Bernstein-Amulett';
+              item.name = `${baseName} (${rInfo.label})`;
+            }
+          };
+
           for (const hDef of HEROES_LIST) {
             const hState = state.heroes && state.heroes[hDef.id];
             if (!hState || !hState.equipped) continue;
             for (const slot of GEAR_SLOTS) {
               if (hState.equipped[slot.key]) {
+                fixAmuletName(hState.equipped[slot.key]);
                 syncGearItemComputedStats(hState.equipped[slot.key]);
               }
             }
@@ -10069,6 +10350,7 @@ export function initGameRuntime(hooks = {}) {
           for (const item of state.equipmentBag) {
             if (item) {
               delete item.ownerHeroId;
+              fixAmuletName(item);
               syncGearItemComputedStats(item);
             }
           }
@@ -10083,18 +10365,27 @@ export function initGameRuntime(hooks = {}) {
           const leatherDark = isPurple ? '#3b1d5e' : isBlue ? '#1e3a8a' : isGreen ? '#14532d' : '#451a03';
           const leatherMid = isPurple ? '#6d28d9' : isBlue ? '#1d4ed8' : isGreen ? '#15803d' : '#92400e';
           const leatherLight = isPurple ? '#a78bfa' : isBlue ? '#60a5fa' : isGreen ? '#4ade80' : '#d97706';
-          const glowCol = isPurple ? '#4ade80' : isBlue ? '#38bdf8' : '#ef4444';
+          const glowCol = isPurple ? '#c084fc' : isBlue ? '#38bdf8' : isGreen ? '#4ade80' : '#f97316';
 
           if (slotKey === 'waffe') {
             return `
               <svg class="rk-gear-art-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-                <ellipse cx="32" cy="52" rx="18" ry="5" fill="rgba(9,18,34,0.35)"/>
-                <path d="M18 38 L36 14 C39 11 45 11 48 15 L52 21 C54 25 51 31 46 34 L34 42 L26 52 L16 46 Z" fill="${leatherDark}" stroke="#1e1b18" stroke-width="2.2" stroke-linejoin="round"/>
-                <path d="M22 35 L37 16 C40 13 45 14 48 18 L43 29 L29 39 Z" fill="${leatherMid}"/>
-                <path d="M28 27 L41 16 L47 21 L34 33 Z" fill="${metalMid}" stroke="${metalLight}" stroke-width="1.4"/>
-                <path d="M16 42 L26 35 L31 41 L22 50 Z" fill="${leatherLight}" stroke="#1e1b18" stroke-width="1.8"/>
-                <path d="M23 47 L27 54 M28 43 L33 51 M33 39 L38 46" stroke="#1e1b18" stroke-width="2.6" stroke-linecap="round"/>
-                <circle cx="37" cy="24" r="2.6" fill="${glowCol}" stroke="#fff" stroke-width="0.9"/>
+                <ellipse cx="32" cy="54" rx="19" ry="4.5" fill="rgba(9,18,34,0.38)"/>
+                <!-- Urzeit-Stiel aus Eisenholz mit Lederwicklung & Knochenknauf -->
+                <path d="M13 51 L46 16" stroke="#451a03" stroke-width="6.5" stroke-linecap="round"/>
+                <path d="M13 51 L46 16" stroke="${leatherLight}" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="3.5 4.5"/>
+                <circle cx="12.5" cy="51.5" r="4.2" fill="${metalMid}" stroke="${metalLight}" stroke-width="1.6"/>
+                <!-- Doppelte Obsidian-Streitaxt-Klinge mit glühenden Glutrunen -->
+                <path d="M27 12 C35 6 47 8 54 16 C48 24 40 27 33 24 Z" fill="${leatherDark}" stroke="${metalLight}" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M40 24 C43 31 40 39 32 45 C24 38 22 26 28 18 Z" fill="${leatherMid}" stroke="${metalLight}" stroke-width="2" stroke-linejoin="round"/>
+                <!-- Scharfe glühende Schneide & Runenader -->
+                <path d="M29 12 C37 8 46 10 52 16" stroke="${glowCol}" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M39 27 C40 33 38 39 32 43" stroke="${glowCol}" stroke-width="2.5" stroke-linecap="round"/>
+                <!-- Bronzene Krallen-Kopfhalterung & Runenkern -->
+                <polygon points="36,16 44,18 42,26 34,24" fill="${metalMid}" stroke="${metalLight}" stroke-width="1.6" stroke-linejoin="round"/>
+                <circle cx="39" cy="21" r="3" fill="${glowCol}" stroke="#ffffff" stroke-width="1.1"/>
+                <!-- Urzeit-Hornspitze am Axtkopf -->
+                <path d="M45 17 L54 8 L49 21 Z" fill="#fef3c7" stroke="#d97706" stroke-width="1.3" stroke-linejoin="round"/>
               </svg>
             `;
           }
@@ -10127,15 +10418,27 @@ export function initGameRuntime(hooks = {}) {
               </svg>
             `;
           }
+          // Echtes Urzeit-Amulett (Halskette mit Knochenperlen, Raptorkrallen-Fassung & leuchtendem Edelstein-Medaillon)
           return `
             <svg class="rk-gear-art-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-              <ellipse cx="33" cy="51" rx="20" ry="5.5" fill="rgba(9,18,34,0.38)"/>
-              <path d="M20 14 H36 L38 33 L50 40 C53 42 53 48 48 49 H18 C15 49 14 45 15 40 L18 22 Z" fill="${leatherDark}" stroke="#1e1b18" stroke-width="2.3" stroke-linejoin="round"/>
-              <path d="M21 16 H35 L36 33 L47 39 C49 40 49 44 46 45 H19 L21 16 Z" fill="${leatherMid}"/>
-              <rect x="18" y="13" width="19" height="6" rx="2.5" fill="#e7e5e4" stroke="#94a3b8" stroke-width="1.3"/>
-              <path d="M15 45 H51 V49 H15 Z" fill="${metalMid}" stroke="${metalLight}" stroke-width="1.4"/>
-              <path d="M22 27 H36 M22 33 H37" stroke="${metalLight}" stroke-width="2" stroke-linecap="round"/>
-              <circle cx="34" cy="38" r="2.3" fill="${glowCol}" stroke="#fff" stroke-width="0.9"/>
+              <ellipse cx="32" cy="54" rx="18" ry="4.5" fill="rgba(9,18,34,0.36)"/>
+              <!-- Geflochtene Halsketten-Kordel -->
+              <path d="M14 10 C14 23 22 30 32 31 C42 30 50 23 50 10" stroke="#78350f" stroke-width="3.2" stroke-linecap="round"/>
+              <path d="M14 10 C14 23 22 30 32 31 C42 30 50 23 50 10" stroke="${metalLight}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2.5 3.5"/>
+              <!-- Knochenperlen & seitliche Reißzähne an der Kette -->
+              <circle cx="16.5" cy="18" r="2.6" fill="${metalMid}" stroke="${metalLight}" stroke-width="1.2"/>
+              <circle cx="47.5" cy="18" r="2.6" fill="${metalMid}" stroke="${metalLight}" stroke-width="1.2"/>
+              <path d="M21 25 L17 34 L24 28 Z" fill="#fef3c7" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round"/>
+              <path d="M43 25 L47 34 L40 28 Z" fill="#fef3c7" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round"/>
+              <!-- Gold/Bronze-Öse des Medaillons -->
+              <circle cx="32" cy="28.5" r="3.6" fill="${metalMid}" stroke="${metalLight}" stroke-width="1.6"/>
+              <!-- Äußere Amulett-Fassung mit Urzeit-Krallen -->
+              <polygon points="32,29 45,39 32,53 19,39" fill="${leatherDark}" stroke="${metalLight}" stroke-width="2.2" stroke-linejoin="round"/>
+              <polygon points="32,32 42,39 32,50 22,39" fill="${metalMid}" stroke="${metalLight}" stroke-width="1.4" stroke-linejoin="round"/>
+              <!-- Facettierter leuchtender Amulett-Edelstein im Zentrum -->
+              <polygon points="32,34 39.5,39.5 32,47.5 24.5,39.5" fill="${glowCol}" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round"/>
+              <polygon points="32,34 39.5,39.5 32,40.5 24.5,39.5" fill="#ffffff" fill-opacity="0.48"/>
+              <circle cx="30" cy="38.2" r="1.4" fill="#ffffff"/>
             </svg>
           `;
         }
@@ -11443,7 +11746,13 @@ export function initGameRuntime(hooks = {}) {
             const tabCategoryMap = {
               resources: (it) => it.category === 'resources',
               boosts: (it) => it.id === 'speedup5m' || it.id === 'speedup15m',
-              bonus: (it) => it.id === 'teleportItem' || it.id === 'shamanTotem' || it.id === 'pvpPaint' || it.id === 'pvePaint',
+              bonus: (it) =>
+                it.id === 'teleportItem' ||
+                it.id === 'shamanTotem' ||
+                it.id === 'pvpPaint' ||
+                it.id === 'pvePaint' ||
+                it.id === 'vipToken100' ||
+                it.id === 'vipToken500',
               other: (it) =>
                 it.id === 'amethystSmall' ||
                 it.id === 'amethystLarge' ||
@@ -11510,13 +11819,15 @@ export function initGameRuntime(hooks = {}) {
                     ? 'green'
                     : it.id === 'amethystLarge' || it.id === 'dodoEssence'
                       ? 'purple'
-                      : invFilter === 'resources'
+                      : it.id === 'vipToken100' || it.id === 'vipToken500'
                         ? 'gold'
-                        : invFilter === 'boosts'
-                          ? 'blue'
-                          : invFilter === 'bonus'
-                            ? 'purple'
-                            : 'gold';
+                        : invFilter === 'resources'
+                          ? 'gold'
+                          : invFilter === 'boosts'
+                            ? 'blue'
+                            : invFilter === 'bonus'
+                              ? 'purple'
+                              : 'gold';
 
                 return `
                   <button
@@ -11556,7 +11867,12 @@ export function initGameRuntime(hooks = {}) {
               } else {
                 const it = activeEntry.item;
                 const qty = activeEntry.qty;
-                const canUseMultiple = (it.actionType === 'open_crate' || it.actionType === 'open_gear_chest' || it.actionType === 'use_shaman_totem') && qty > 1;
+                const canUseMultiple =
+                  (it.actionType === 'open_crate' ||
+                    it.actionType === 'open_gear_chest' ||
+                    it.actionType === 'use_shaman_totem' ||
+                    it.actionType === 'use_vip_token') &&
+                  qty > 1;
                 const alwaysClickable =
                   it.actionType === 'goto_skills' ||
                   it.actionType === 'goto_cave' ||
@@ -12458,11 +12774,11 @@ export function initGameRuntime(hooks = {}) {
 
           const freeWrap = bodyEl.querySelector('[data-heal-free-wrap]');
           if (freeWrap) {
-            freeWrap.style.display = rem <= FREE_FINISH_SEC ? 'block' : 'none';
+            freeWrap.style.display = rem <= getFreeFinishSec() ? 'block' : 'none';
           }
           const sapHealWrap = bodyEl.querySelector('[data-heal-sapphire-wrap]');
           if (sapHealWrap) {
-            sapHealWrap.style.display = rem > FREE_FINISH_SEC ? 'block' : 'none';
+            sapHealWrap.style.display = rem > getFreeFinishSec() ? 'block' : 'none';
             const sapBtn = sapHealWrap.querySelector('[data-sapphire-speedup="heal"]');
             if (sapBtn) {
               const sapCost = getSapphireInstantCost(rem);
@@ -12631,10 +12947,10 @@ export function initGameRuntime(hooks = {}) {
                   `;
                 })()}
 
-                <div data-heal-free-wrap="1" style="display:${rem <= FREE_FINISH_SEC ? 'block' : 'none'}; margin-top:10px;">
+                <div data-heal-free-wrap="1" style="display:${rem <= getFreeFinishSec() ? 'block' : 'none'}; margin-top:10px;">
                   <button class="btn-primary" style="background:var(--state-ok); color:#052e16;" data-free-heal="1">Gratis sofort heilen</button>
                 </div>
-                <div data-heal-sapphire-wrap="1" style="display:${rem > FREE_FINISH_SEC ? 'block' : 'none'}; margin-top:10px;">
+                <div data-heal-sapphire-wrap="1" style="display:${rem > getFreeFinishSec() ? 'block' : 'none'}; margin-top:10px;">
                   ${(() => {
                     const sapCost = getSapphireInstantCost(rem);
                     const canSap = getSapphireBalance() >= sapCost;
@@ -12926,7 +13242,7 @@ export function initGameRuntime(hooks = {}) {
                 </div>
                 <div class="prog-bar"><div class="prog-fill" style="width:${pct.toFixed(1)}%"></div></div>
                 ${
-                  rem <= FREE_FINISH_SEC
+                  rem <= getFreeFinishSec()
                     ? `<div style="margin-top:10px;"><button class="free-finish-btn" data-action="free-research">Gratis fertigstellen</button></div>`
                     : ''
                 }
@@ -17031,7 +17347,7 @@ export function initGameRuntime(hooks = {}) {
                   <div class="queue-title"><span>Ausbau auf Stufe ${target} läuft...</span><span class="mono">${fmtClock(rem)}</span></div>
                   <div class="prog-bar"><div class="prog-fill" style="width:${pct.toFixed(1)}%"></div></div>
                   ${
-                    rem <= FREE_FINISH_SEC
+                    rem <= getFreeFinishSec()
                       ? `<button class="btn-primary" style="margin-top:10px; background:var(--state-ok); color:#052e16;" data-action="free-build">Gratis sofort fertigstellen</button>`
                       : `<button type="button" class="sapphire-speedup-btn" data-sapphire-speedup="build" ${canSap ? '' : 'disabled'}>${SAPPHIRE_ICON_SVG}<span>Mit <strong class="mono">${sapCost}</strong> Saphiren sofort fertigstellen</span></button>`
                   }
@@ -17124,7 +17440,7 @@ export function initGameRuntime(hooks = {}) {
                   <div class="queue-title"><span>Forschung läuft...</span><span class="mono">${fmtClock(rem)}</span></div>
                   <div class="prog-bar"><div class="prog-fill" style="width:${pct.toFixed(1)}%"></div></div>
                   ${
-                    rem <= FREE_FINISH_SEC
+                    rem <= getFreeFinishSec()
                       ? `<button class="btn-primary" style="margin-top:10px; background:var(--state-ok); color:#052e16;" data-action="free-research">Gratis sofort abschließen</button>`
                       : `<button type="button" class="sapphire-speedup-btn" data-sapphire-speedup="research" ${canSap ? '' : 'disabled'}>${SAPPHIRE_ICON_SVG}<span>Mit <strong class="mono">${sapCost}</strong> Saphiren sofort abschließen</span></button>`
                   }
@@ -17951,6 +18267,16 @@ export function initGameRuntime(hooks = {}) {
           return true;
         }
 
+        function renderSapphireSvg(size = 14) {
+          return `
+            <svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="flex-shrink:0;">
+              <polygon points="12,2 21,9 17.5,21 6.5,21 3,9" fill="#38bdf8" stroke="#bae6fd" stroke-width="1.6"/>
+              <polygon points="12,2 17,9 12,21 7,9" fill="#0284c7" opacity="0.58"/>
+              <polyline points="3,9 21,9" stroke="#e0f2fe" stroke-width="1.3"/>
+            </svg>
+          `;
+        }
+
         function openDailyLoginModal(options = {}) {
           if (typeof options.onAfterClose === 'function') {
             pendingAfterDailyLoginClose = options.onAfterClose;
@@ -17962,14 +18288,6 @@ export function initGameRuntime(hooks = {}) {
           const claimable = canClaimDailyLogin();
           const activeDay = getDailyLoginActiveDay();
           const todayReward = DAILY_LOGIN_REWARDS.find((r) => r.day === activeDay) || DAILY_LOGIN_REWARDS[0];
-
-          const renderSapphireSvg = (size = 14) => `
-            <svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="flex-shrink:0;">
-              <polygon points="12,2 21,9 17.5,21 6.5,21 3,9" fill="#38bdf8" stroke="#bae6fd" stroke-width="1.6"/>
-              <polygon points="12,2 17,9 12,21 7,9" fill="#0284c7" opacity="0.58"/>
-              <polyline points="3,9 21,9" stroke="#e0f2fe" stroke-width="1.3"/>
-            </svg>
-          `;
 
           const renderCrateSvg = (itemId) => {
             const colorMap = {
@@ -18101,6 +18419,363 @@ export function initGameRuntime(hooks = {}) {
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
+        }
+
+        let currentVipPreviewLevel = null;
+
+        function formatFreeFinishLabel(sec) {
+          const s = Math.max(30, Number(sec || 30));
+          if (s < 60) return `${s} Sek.`;
+          const m = Math.floor(s / 60);
+          const rem = s % 60;
+          return rem > 0 ? `${m}m ${rem}s` : `${m} Min.`;
+        }
+
+        function claimDailyVipPoints() {
+          if (!canClaimDailyVipPoints()) {
+            showToast('Tägliche VIP-Punkte wurden heute bereits abgeholt.', 'info');
+            return;
+          }
+          const infoBefore = getVipInfo();
+          const dailyPts = 100 + (infoBefore.level - 1) * 20;
+          const today = new Date().toISOString().slice(0, 10);
+          state.vipDailyClaimDate = today;
+          state.vipPoints = getVipPoints() + dailyPts;
+          const infoAfter = getVipInfo();
+          SoundFX.play('complete');
+          if (infoAfter.level > infoBefore.level) {
+            currentVipPreviewLevel = Math.min(VIP_LEVELS.length, infoAfter.level + 1);
+            showToast(`VIP-Stufe ${infoAfter.level} (${infoAfter.current.title}) erreicht! (+${dailyPts} VIP-Punkte)`, 'ok');
+          } else {
+            showToast(`Tägliche VIP-Gabe abgeholt: +${dailyPts} VIP-Punkte!`, 'ok');
+          }
+          saveState();
+          renderAll();
+          openVipModal(currentVipPreviewLevel);
+        }
+
+        function useVipTokenInModal(itemId) {
+          const def = INVENTORY_ITEMS.find((i) => i.id === itemId);
+          if (!def || def.actionType !== 'use_vip_token') return;
+          const owned = Math.max(0, Math.floor(Number((state.inventory && state.inventory[itemId]) || 0)));
+          if (owned <= 0) {
+            SoundFX.play('warn');
+            showToast(`Keine ${def.name} im Rucksack vorhanden.`, 'warn');
+            return;
+          }
+          const ptsGain = Math.max(10, Number(def.vipPoints || 100));
+          const infoBefore = getVipInfo();
+          state.inventory[itemId] = owned - 1;
+          state.vipPoints = getVipPoints() + ptsGain;
+          const infoAfter = getVipInfo();
+          SoundFX.play('complete');
+          if (infoAfter.level > infoBefore.level) {
+            currentVipPreviewLevel = Math.min(VIP_LEVELS.length, infoAfter.level + 1);
+            showToast(`VIP-Stufe ${infoAfter.level} (${infoAfter.current.title}) erreicht! (+${ptsGain} VIP-Punkte)`, 'ok');
+          } else {
+            showToast(`+${ptsGain} VIP-Punkte durch ${def.name} erhalten!`, 'ok');
+          }
+          saveState();
+          renderAll();
+          openVipModal(currentVipPreviewLevel);
+        }
+
+        function buyVipPointsWithSapphires(pointsGain, sapphireCost) {
+          const pts = Math.max(1, Math.floor(Number(pointsGain || 0)));
+          const cost = Math.max(1, Math.floor(Number(sapphireCost || 0)));
+          const curSap = Math.max(0, Math.floor(Number(state.sapphires || 0)));
+          if (curSap < cost) {
+            SoundFX.play('warn');
+            showToast(`Nicht genug Saphire (${curSap}/${cost} benötigt).`, 'warn');
+            return;
+          }
+          const infoBefore = getVipInfo();
+          state.sapphires = curSap - cost;
+          state.vipPoints = getVipPoints() + pts;
+          const infoAfter = getVipInfo();
+          SoundFX.play('complete');
+          if (infoAfter.level > infoBefore.level) {
+            currentVipPreviewLevel = Math.min(VIP_LEVELS.length, infoAfter.level + 1);
+            showToast(`VIP-Stufe ${infoAfter.level} (${infoAfter.current.title}) erreicht! (+${pts} VIP-Punkte)`, 'ok');
+          } else {
+            showToast(`+${pts} VIP-Punkte für ${cost} Saphire erworben!`, 'ok');
+          }
+          saveState();
+          renderAll();
+          openVipModal(currentVipPreviewLevel);
+        }
+
+        function openVipModal(previewLevelOverride) {
+          const vip = getVipInfo();
+          const maxVipLvl = VIP_LEVELS[VIP_LEVELS.length - 1].level;
+          let targetPreviewLvl =
+            typeof previewLevelOverride === 'number'
+              ? previewLevelOverride
+              : currentVipPreviewLevel || (vip.next ? vip.next.level : vip.level);
+          targetPreviewLvl = Math.max(1, Math.min(maxVipLvl, Math.floor(targetPreviewLvl)));
+          currentVipPreviewLevel = targetPreviewLvl;
+
+          const curDef = vip.current;
+          const previewDef = VIP_LEVELS.find((v) => v.level === targetPreviewLvl) || curDef;
+          const dailyClaimReady = canClaimDailyVipPoints();
+          const dailyPtsAmount = 100 + (vip.level - 1) * 20;
+          const token100Count = Math.max(0, Math.floor(Number((state.inventory && state.inventory.vipToken100) || 0)));
+          const token500Count = Math.max(0, Math.floor(Number((state.inventory && state.inventory.vipToken500) || 0)));
+          const curSapphires = Math.max(0, Math.floor(Number(state.sapphires || 0)));
+
+          const bonusRows = [
+            {
+              label: 'Rohstoff-Produktion (Dorf)',
+              curVal: `+${curDef.resProdPct}%`,
+              prevVal: `+${previewDef.resProdPct}%`,
+              diff: previewDef.resProdPct - curDef.resProdPct
+            },
+            {
+              label: 'Bau-Geschwindigkeit',
+              curVal: `+${curDef.buildSpeedPct}%`,
+              prevVal: `+${previewDef.buildSpeedPct}%`,
+              diff: previewDef.buildSpeedPct - curDef.buildSpeedPct
+            },
+            {
+              label: 'Forschungs-Tempo',
+              curVal: `+${curDef.researchSpeedPct}%`,
+              prevVal: `+${previewDef.researchSpeedPct}%`,
+              diff: previewDef.researchSpeedPct - curDef.researchSpeedPct
+            },
+            {
+              label: 'Marsch- & Expeditions-Tempo',
+              curVal: `+${curDef.marchSpeedPct}%`,
+              prevVal: `+${previewDef.marchSpeedPct}%`,
+              diff: previewDef.marchSpeedPct - curDef.marchSpeedPct
+            },
+            {
+              label: 'Truppen-Kampfkraft',
+              curVal: `+${curDef.troopPowerPct}%`,
+              prevVal: `+${previewDef.troopPowerPct}%`,
+              diff: previewDef.troopPowerPct - curDef.troopPowerPct
+            },
+            {
+              label: 'Sofort-Bau (Gratis-Schwelle)',
+              curVal: formatFreeFinishLabel(curDef.freeFinishSec),
+              prevVal: formatFreeFinishLabel(previewDef.freeFinishSec),
+              diff: previewDef.freeFinishSec - curDef.freeFinishSec
+            },
+            {
+              label: 'Zusätzliche Marsch-Warteschlange',
+              curVal: curDef.extraMarchSlot > 0 ? `+${curDef.extraMarchSlot} Marsch` : '—',
+              prevVal: previewDef.extraMarchSlot > 0 ? `+${previewDef.extraMarchSlot} Marsch` : '—',
+              diff: previewDef.extraMarchSlot - curDef.extraMarchSlot
+            }
+          ];
+
+          const bonusRowsHtml = bonusRows
+            .map(
+              (r) => `
+              <div class="vip-bonus-row ${r.diff > 0 ? 'has-upgrade' : ''}">
+                <span class="vip-bonus-label">${r.label}</span>
+                <div class="vip-bonus-vals mono">
+                  <span class="vip-val-cur">${r.curVal}</span>
+                  ${
+                    previewDef.level !== curDef.level
+                      ? `<span class="vip-val-arrow">→</span>
+                         <span class="vip-val-prev ${r.diff > 0 ? 'is-higher' : ''}">${r.prevVal}</span>`
+                      : ''
+                  }
+                </div>
+              </div>
+            `
+            )
+            .join('');
+
+          const levelPillsHtml = VIP_LEVELS.map(
+            (v) => `
+              <button
+                type="button"
+                class="vip-lvl-step ${v.level === previewDef.level ? 'is-selected' : ''} ${v.level <= curDef.level ? 'is-unlocked' : ''}"
+                data-vip-preview="${v.level}"
+              >
+                VIP ${v.level}
+              </button>
+            `
+          ).join('');
+
+          openCenterModal(`
+            <div class="vip-modal-wrap">
+              <div class="modal-head vip-modal-head">
+                <div class="vip-head-title-group">
+                  <div class="vip-crown-emblem">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none">
+                      <path d="M2.5 18.5H21.5L19.5 7.5L15 12L12 4.5L9 12L4.5 7.5L2.5 18.5Z" fill="#facc15" stroke="#ca8a04" stroke-width="1.5" stroke-linejoin="round"/>
+                      <circle cx="12" cy="4.2" r="1.6" fill="#fef08a"/>
+                      <circle cx="4.2" cy="7.2" r="1.4" fill="#fde047"/>
+                      <circle cx="19.8" cy="7.2" r="1.4" fill="#fde047"/>
+                      <rect x="3" y="19" width="18" height="2.4" rx="1.1" fill="#ca8a04"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <div class="vip-eyebrow">STAMMES-PRIVILEGIEN &amp; DAUERHAFTE BONI</div>
+                    <h3>VIP ${vip.level} · ${escapeHtmlMp(curDef.title)}</h3>
+                  </div>
+                </div>
+                <div class="vip-head-right">
+                  <div class="vip-sapphire-pill mono">
+                    ${renderSapphireSvg(14)}
+                    <span>${curSapphires.toLocaleString('de-DE')}</span>
+                  </div>
+                  <button class="sheet-close" id="btnCloseCenterModal" aria-label="Schließen">✕</button>
+                </div>
+              </div>
+
+              <div class="vip-progress-card">
+                <div class="vip-progress-top">
+                  <div class="vip-badge-pair">
+                    <span class="vip-rank-chip current">VIP ${vip.level}</span>
+                    ${
+                      vip.next
+                        ? `<span class="vip-rank-arrow">→</span><span class="vip-rank-chip next">VIP ${vip.next.level} (${escapeHtmlMp(vip.next.title)})</span>`
+                        : `<span class="vip-rank-chip max">MAXIMALE STUFE ERREICHT</span>`
+                    }
+                  </div>
+                  <div class="vip-points-readout mono">
+                    <strong>${vip.points.toLocaleString('de-DE')}</strong>
+                    <span>/ ${vip.next ? vip.next.reqPoints.toLocaleString('de-DE') : curDef.reqPoints.toLocaleString('de-DE')} VIP-Punkte</span>
+                  </div>
+                </div>
+                <div class="vip-prog-track">
+                  <div class="vip-prog-fill" style="width: ${vip.pct.toFixed(1)}%"></div>
+                </div>
+                <div class="vip-progress-foot">
+                  <span>${
+                    vip.next
+                      ? `Noch <strong class="mono">${vip.pointsNeededForNext.toLocaleString('de-DE')} VIP-Punkte</strong> bis VIP ${vip.next.level}`
+                      : 'Alle VIP-Privilegien auf höchster Stufe freigeschaltet!'
+                  }</span>
+                  <button
+                    type="button"
+                    class="vip-daily-claim-btn ${dailyClaimReady ? 'is-ready' : 'is-claimed'}"
+                    id="btnVipDailyClaim"
+                    ${dailyClaimReady ? '' : 'disabled'}
+                  >
+                    ${
+                      dailyClaimReady
+                        ? `🎁 Gratis +${dailyPtsAmount} VIP-Punkte abholen`
+                        : '✓ Tägliche Punkte abgeholt'
+                    }
+                  </button>
+                </div>
+              </div>
+
+              <div class="vip-level-selector">
+                <button
+                  type="button"
+                  class="vip-nav-arrow"
+                  data-vip-preview="${Math.max(1, previewDef.level - 1)}"
+                  ${previewDef.level <= 1 ? 'disabled' : ''}
+                  aria-label="Vorherige VIP-Stufe"
+                >◀</button>
+                <div class="vip-level-steps-scroll">
+                  ${levelPillsHtml}
+                </div>
+                <button
+                  type="button"
+                  class="vip-nav-arrow"
+                  data-vip-preview="${Math.min(maxVipLvl, previewDef.level + 1)}"
+                  ${previewDef.level >= maxVipLvl ? 'disabled' : ''}
+                  aria-label="Nächste VIP-Stufe"
+                >▶</button>
+              </div>
+
+              <div class="vip-bonuses-card">
+                <div class="vip-bonuses-head">
+                  <span>Aktive Boni (VIP ${curDef.level})</span>
+                  <span>${
+                    previewDef.level !== curDef.level
+                      ? `Vorschau: VIP ${previewDef.level} (${escapeHtmlMp(previewDef.title)} · ab ${previewDef.reqPoints.toLocaleString('de-DE')} Pkt.)`
+                      : `Stufe VIP ${curDef.level} aktiv`
+                  }</span>
+                </div>
+                <div class="vip-bonuses-list">
+                  ${bonusRowsHtml}
+                </div>
+              </div>
+
+              <div class="vip-upgrade-section">
+                <div class="vip-upgrade-header">
+                  <h4>VIP-Punkte aufwerten</h4>
+                  <span>Nutze VIP-Punkte-Token aus deinem Rucksack oder werte direkt mit Saphiren auf</span>
+                </div>
+                <div class="vip-upgrade-grid">
+                  <div class="vip-up-card">
+                    <div class="vip-up-icon">${getInventoryIconSVG('vipToken100')}</div>
+                    <div class="vip-up-info">
+                      <strong>VIP-Token (+100)</strong>
+                      <span class="mono">Im Rucksack: ${token100Count}×</span>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn-primary vip-action-btn"
+                      data-vip-use-token="vipToken100"
+                      ${token100Count > 0 ? '' : 'disabled'}
+                    >
+                      ${token100Count > 0 ? 'Token nutzen (+100)' : 'Kein Token (0)'}
+                    </button>
+                  </div>
+
+                  <div class="vip-up-card">
+                    <div class="vip-up-icon">${getInventoryIconSVG('vipToken500')}</div>
+                    <div class="vip-up-info">
+                      <strong>Großes Token (+500)</strong>
+                      <span class="mono">Im Rucksack: ${token500Count}×</span>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn-primary vip-action-btn"
+                      data-vip-use-token="vipToken500"
+                      ${token500Count > 0 ? '' : 'disabled'}
+                    >
+                      ${token500Count > 0 ? 'Token nutzen (+500)' : 'Kein Token (0)'}
+                    </button>
+                  </div>
+
+                  <div class="vip-up-card is-sapphire">
+                    <div class="vip-up-icon">${renderSapphireSvg(28)}</div>
+                    <div class="vip-up-info">
+                      <strong>+100 VIP-Punkte</strong>
+                      <span class="mono">Direkt-Aufwertung</span>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn-primary vip-action-btn is-sap-btn"
+                      data-vip-buy-sap="100"
+                      data-vip-sap-cost="50"
+                      ${curSapphires >= 50 ? '' : 'disabled'}
+                    >
+                      ${renderSapphireSvg(13)}
+                      <span>50 Saphire</span>
+                    </button>
+                  </div>
+
+                  <div class="vip-up-card is-sapphire">
+                    <div class="vip-up-icon">${renderSapphireSvg(28)}</div>
+                    <div class="vip-up-info">
+                      <strong>+500 VIP-Punkte</strong>
+                      <span class="mono">Bonus-Paket (10% Rabatt)</span>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn-primary vip-action-btn is-sap-btn"
+                      data-vip-buy-sap="500"
+                      data-vip-sap-cost="225"
+                      ${curSapphires >= 225 ? '' : 'disabled'}
+                    >
+                      ${renderSapphireSvg(13)}
+                      <span>225 Saphire</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `);
         }
 
         function computeVillagePowerMp() {
@@ -18390,6 +19065,11 @@ export function initGameRuntime(hooks = {}) {
           document.getElementById('btnSettings').addEventListener('click', () => {
             SoundFX.play('tap');
             openSettingsModal();
+          });
+
+          document.getElementById('btnHudVip')?.addEventListener('click', () => {
+            SoundFX.play('tap');
+            openVipModal();
           });
 
           // 3D-Dorf auf Signalfeuer zentrieren
@@ -19979,6 +20659,29 @@ export function initGameRuntime(hooks = {}) {
           document.getElementById('centerModalBackdrop').addEventListener('click', async (e) => {
             if (e.target.closest('#btnClaimDailyLogin')) {
               claimDailyLoginReward();
+              return;
+            }
+            const vipPreviewBtn = e.target.closest('[data-vip-preview]');
+            if (vipPreviewBtn) {
+              const targetLvl = Number(vipPreviewBtn.dataset.vipPreview || 1);
+              SoundFX.play('tap');
+              openVipModal(targetLvl);
+              return;
+            }
+            if (e.target.closest('#btnVipDailyClaim')) {
+              claimDailyVipPoints();
+              return;
+            }
+            const vipTokenBtn = e.target.closest('[data-vip-use-token]');
+            if (vipTokenBtn) {
+              useVipTokenInModal(vipTokenBtn.dataset.vipUseToken);
+              return;
+            }
+            const vipSapBtn = e.target.closest('[data-vip-buy-sap]');
+            if (vipSapBtn) {
+              const pts = Number(vipSapBtn.dataset.vipBuySap || 100);
+              const cost = Number(vipSapBtn.dataset.vipSapCost || 50);
+              buyVipPointsWithSapphires(pts, cost);
               return;
             }
             if (e.target.closest('#btnOpenDailyLogin')) {
