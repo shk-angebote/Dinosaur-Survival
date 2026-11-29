@@ -27,7 +27,60 @@ import type {
   WorldVolcanoStateDTO,
 } from '../shared/apiTypes';
 
+export interface ApiStructuredResult {
+  ok: boolean;
+  error?: string;
+  status?: number;
+  backendUnavailable?: boolean;
+}
+
+function getConfiguredApiBase(): string {
+  const envBase =
+    typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL
+      ? String(import.meta.env.VITE_API_BASE_URL).trim()
+      : '';
+  const winBase =
+    typeof window !== 'undefined'
+      ? String((window as unknown as { __GAME_API_BASE__?: string }).__GAME_API_BASE__ || '').trim()
+      : '';
+  const chosen = envBase || winBase;
+  if (chosen) {
+    return chosen.replace(/\/+$/, '');
+  }
+  // Falls die App unter einem absoluten Unterpfad (z. B. /staging/) gehostet wird,
+  // diesen Prefix für API-Routen berücksichtigen; bei '/' oder './' direkt '/api/...' nutzen.
+  const viteBase =
+    typeof import.meta !== 'undefined' && typeof import.meta.env?.BASE_URL === 'string'
+      ? import.meta.env.BASE_URL.trim()
+      : '/';
+  if (viteBase.startsWith('/') && viteBase !== '/') {
+    return viteBase.replace(/\/+$/, '');
+  }
+  return '';
+}
+
+export function resolveApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const base = getConfiguredApiBase();
+  return base ? `${base}${normalizedPath}` : normalizedPath;
+}
+
+export function resolveWebSocketUrl(): string {
+  const base = getConfiguredApiBase();
+  if (/^https?:\/\//i.test(base)) {
+    const parsed = new URL(base);
+    const wsProtocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+    const basePath = parsed.pathname.replace(/\/+$/, '');
+    return `${wsProtocol}//${parsed.host}${basePath}/ws`;
+  }
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const basePath = base.startsWith('/') ? base : '';
+  return `${protocol}//${window.location.host}${basePath}/ws`;
+}
+
 async function fetchJson<T>(url: string, init?: RequestInit, bearerToken?: string | null): Promise<T> {
+  const targetUrl = resolveApiUrl(url);
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 8000);
   try {
@@ -38,14 +91,18 @@ async function fetchJson<T>(url: string, init?: RequestInit, bearerToken?: strin
     if (bearerToken) {
       headers.Authorization = `Bearer ${bearerToken}`;
     }
-    const res = await fetch(url, {
+    const res = await fetch(targetUrl, {
       ...init,
       headers,
       signal: controller.signal,
     });
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    if (!contentType.includes('application/json')) {
+      throw new Error(`API ${targetUrl} nicht erreichbar (${res.status}, kein JSON)`);
+    }
     const data = (await res.json()) as T;
     if (!res.ok && res.status !== 409) {
-      throw new Error(`API ${url} fehlgeschlagen (${res.status})`);
+      throw new Error(`API ${targetUrl} fehlgeschlagen (${res.status})`);
     }
     return data;
   } finally {
@@ -53,11 +110,12 @@ async function fetchJson<T>(url: string, init?: RequestInit, bearerToken?: strin
   }
 }
 
-async function fetchStructuredJson<T extends { ok: boolean; error?: string }>(
+async function fetchStructuredJson<T extends ApiStructuredResult>(
   url: string,
   init?: RequestInit,
   bearerToken?: string | null
 ): Promise<T> {
+  const targetUrl = resolveApiUrl(url);
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 8000);
   try {
@@ -68,21 +126,47 @@ async function fetchStructuredJson<T extends { ok: boolean; error?: string }>(
     if (bearerToken) {
       headers.Authorization = `Bearer ${bearerToken}`;
     }
-    const res = await fetch(url, {
+    const res = await fetch(targetUrl, {
       ...init,
       headers,
       signal: controller.signal,
     });
-    let data: T;
-    try {
-      data = (await res.json()) as T;
-    } catch {
-      return { ok: false, error: `Serverfehler (${res.status})` } as T;
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    let data: T | null = null;
+    if (contentType.includes('application/json')) {
+      try {
+        data = (await res.json()) as T;
+      } catch {
+        data = null;
+      }
+    }
+    if (!data) {
+      // Nicht-JSON-Antwort (z. B. HTML-404 auf statischem Test-Hosting / GitHub Pages)
+      const unavailable = res.status === 404 || res.status === 405 || res.status >= 502;
+      return {
+        ok: false,
+        status: res.status,
+        backendUnavailable: unavailable,
+        error: unavailable
+          ? 'Spielserver-API nicht erreichbar (statische Testversion).'
+          : `Serverfehler (${res.status})`,
+      } as T;
     }
     if (!res.ok && !data.error) {
-      return { ...data, ok: false, error: `Anfrage fehlgeschlagen (${res.status})` };
+      return {
+        ...data,
+        ok: false,
+        status: res.status,
+        error: `Anfrage fehlgeschlagen (${res.status})`,
+      };
     }
-    return data;
+    return { ...data, status: res.status };
+  } catch {
+    return {
+      ok: false,
+      backendUnavailable: true,
+      error: 'Spielserver momentan nicht erreichbar.',
+    } as T;
   } finally {
     window.clearTimeout(timer);
   }
@@ -333,7 +417,7 @@ export async function fetchAlliances(params?: {
   q?: string;
   onlyOpen?: boolean;
   sort?: 'power' | 'members' | 'newest';
-}): Promise<{ ok: boolean; alliances?: AllianceSummaryDTO[]; error?: string; serverTimeMs?: number }> {
+}): Promise<ApiStructuredResult & { alliances?: AllianceSummaryDTO[]; serverTimeMs?: number }> {
   const sp = new URLSearchParams();
   if (params?.q && params.q.trim()) sp.set('q', params.q.trim());
   if (params?.onlyOpen) sp.set('onlyOpen', '1');
@@ -344,13 +428,13 @@ export async function fetchAlliances(params?: {
 
 export async function fetchMyAlliance(
   bearerToken: string
-): Promise<{
-  ok: boolean;
-  alliance?: AllianceDTO | null;
-  chat?: AllianceChatMessageDTO[];
-  error?: string;
-  serverTimeMs?: number;
-}> {
+): Promise<
+  ApiStructuredResult & {
+    alliance?: AllianceDTO | null;
+    chat?: AllianceChatMessageDTO[];
+    serverTimeMs?: number;
+  }
+> {
   return fetchStructuredJson('/api/v1/alliances/mine', { method: 'GET' }, bearerToken);
 }
 
@@ -368,13 +452,13 @@ export async function postCreateAlliance(
     tileY: number;
   },
   bearerToken: string
-): Promise<{
-  ok: boolean;
-  alliance?: AllianceDTO;
-  chat?: AllianceChatMessageDTO[];
-  error?: string;
-  serverTimeMs?: number;
-}> {
+): Promise<
+  ApiStructuredResult & {
+    alliance?: AllianceDTO;
+    chat?: AllianceChatMessageDTO[];
+    serverTimeMs?: number;
+  }
+> {
   return fetchStructuredJson(
     '/api/v1/alliances/create',
     { method: 'POST', body: JSON.stringify(payload) },
@@ -390,13 +474,13 @@ export async function postJoinAlliance(
     power: number;
   },
   bearerToken: string
-): Promise<{
-  ok: boolean;
-  alliance?: AllianceDTO;
-  chat?: AllianceChatMessageDTO[];
-  error?: string;
-  serverTimeMs?: number;
-}> {
+): Promise<
+  ApiStructuredResult & {
+    alliance?: AllianceDTO;
+    chat?: AllianceChatMessageDTO[];
+    serverTimeMs?: number;
+  }
+> {
   return fetchStructuredJson(
     '/api/v1/alliances/join',
     { method: 'POST', body: JSON.stringify(payload) },
@@ -406,14 +490,14 @@ export async function postJoinAlliance(
 
 export async function postLeaveAlliance(
   bearerToken: string
-): Promise<{ ok: boolean; dissolved?: boolean; error?: string; serverTimeMs?: number }> {
+): Promise<ApiStructuredResult & { dissolved?: boolean; serverTimeMs?: number }> {
   return fetchStructuredJson('/api/v1/alliances/leave', { method: 'POST', body: '{}' }, bearerToken);
 }
 
 export async function postAllianceRank(
   payload: { targetUid: string; nextRank: AllianceRank },
   bearerToken: string
-): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string; serverTimeMs?: number }> {
+): Promise<ApiStructuredResult & { alliance?: AllianceDTO; serverTimeMs?: number }> {
   return fetchStructuredJson(
     '/api/v1/alliances/rank',
     { method: 'POST', body: JSON.stringify(payload) },
@@ -424,7 +508,7 @@ export async function postAllianceRank(
 export async function postAllianceKick(
   payload: { targetUid: string },
   bearerToken: string
-): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string; serverTimeMs?: number }> {
+): Promise<ApiStructuredResult & { alliance?: AllianceDTO; serverTimeMs?: number }> {
   return fetchStructuredJson(
     '/api/v1/alliances/kick',
     { method: 'POST', body: JSON.stringify(payload) },
@@ -441,7 +525,7 @@ export async function postAllianceSettings(
     prioritySkillId?: string | null;
   },
   bearerToken: string
-): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string; serverTimeMs?: number }> {
+): Promise<ApiStructuredResult & { alliance?: AllianceDTO; serverTimeMs?: number }> {
   return fetchStructuredJson(
     '/api/v1/alliances/settings',
     { method: 'POST', body: JSON.stringify(payload) },
@@ -452,7 +536,7 @@ export async function postAllianceSettings(
 export async function postAllianceChat(
   payload: { text: string; messageId?: string },
   bearerToken: string
-): Promise<{ ok: boolean; message?: AllianceChatMessageDTO; error?: string; serverTimeMs?: number }> {
+): Promise<ApiStructuredResult & { message?: AllianceChatMessageDTO; serverTimeMs?: number }> {
   return fetchStructuredJson(
     '/api/v1/alliances/chat',
     { method: 'POST', body: JSON.stringify(payload) },
@@ -463,13 +547,13 @@ export async function postAllianceChat(
 export async function postAllianceSkillContribute(
   payload: { skillId: string; resource: ResourceKey },
   bearerToken: string
-): Promise<{
-  ok: boolean;
-  alliance?: AllianceDTO;
-  xpGained?: number;
-  error?: string;
-  serverTimeMs?: number;
-}> {
+): Promise<
+  ApiStructuredResult & {
+    alliance?: AllianceDTO;
+    xpGained?: number;
+    serverTimeMs?: number;
+  }
+> {
   return fetchStructuredJson(
     '/api/v1/alliances/skill/contribute',
     { method: 'POST', body: JSON.stringify(payload) },
@@ -480,13 +564,13 @@ export async function postAllianceSkillContribute(
 export async function postAllianceSkillUpgrade(
   payload: { skillId: string },
   bearerToken: string
-): Promise<{
-  ok: boolean;
-  alliance?: AllianceDTO;
-  upgradedLevel?: number;
-  error?: string;
-  serverTimeMs?: number;
-}> {
+): Promise<
+  ApiStructuredResult & {
+    alliance?: AllianceDTO;
+    upgradedLevel?: number;
+    serverTimeMs?: number;
+  }
+> {
   return fetchStructuredJson(
     '/api/v1/alliances/skill/upgrade',
     { method: 'POST', body: JSON.stringify(payload) },
@@ -497,14 +581,14 @@ export async function postAllianceSkillUpgrade(
 export async function postAllianceWarehouseDonate(
   payload: { resource: ResourceKey; amount: number },
   bearerToken: string
-): Promise<{
-  ok: boolean;
-  alliance?: AllianceDTO;
-  donatedAmount?: number;
-  xpEarned?: number;
-  error?: string;
-  serverTimeMs?: number;
-}> {
+): Promise<
+  ApiStructuredResult & {
+    alliance?: AllianceDTO;
+    donatedAmount?: number;
+    xpEarned?: number;
+    serverTimeMs?: number;
+  }
+> {
   return fetchStructuredJson(
     '/api/v1/alliances/warehouse/donate',
     { method: 'POST', body: JSON.stringify(payload) },
@@ -515,14 +599,14 @@ export async function postAllianceWarehouseDonate(
 export async function postAllianceSkillFundFromWarehouse(
   payload: { skillId: string; resource?: ResourceKey; amount?: number; autoFill?: boolean },
   bearerToken: string
-): Promise<{
-  ok: boolean;
-  alliance?: AllianceDTO;
-  xpGained?: number;
-  spent?: Partial<Record<ResourceKey, number>>;
-  error?: string;
-  serverTimeMs?: number;
-}> {
+): Promise<
+  ApiStructuredResult & {
+    alliance?: AllianceDTO;
+    xpGained?: number;
+    spent?: Partial<Record<ResourceKey, number>>;
+    serverTimeMs?: number;
+  }
+> {
   return fetchStructuredJson(
     '/api/v1/alliances/skill/fund-warehouse',
     { method: 'POST', body: JSON.stringify(payload) },
@@ -533,12 +617,7 @@ export async function postAllianceSkillFundFromWarehouse(
 export async function postAllianceHQBuild(
   payload: { tileX: number; tileY: number },
   bearerToken: string
-): Promise<{
-  ok: boolean;
-  alliance?: AllianceDTO;
-  error?: string;
-  serverTimeMs?: number;
-}> {
+): Promise<ApiStructuredResult & { alliance?: AllianceDTO; serverTimeMs?: number }> {
   return fetchStructuredJson(
     '/api/v1/alliances/hq/build',
     { method: 'POST', body: JSON.stringify(payload) },
@@ -548,12 +627,7 @@ export async function postAllianceHQBuild(
 
 export async function postAllianceHQDismantle(
   bearerToken: string
-): Promise<{
-  ok: boolean;
-  alliance?: AllianceDTO;
-  error?: string;
-  serverTimeMs?: number;
-}> {
+): Promise<ApiStructuredResult & { alliance?: AllianceDTO; serverTimeMs?: number }> {
   return fetchStructuredJson(
     '/api/v1/alliances/hq/dismantle',
     { method: 'POST', body: '{}' },
@@ -564,13 +638,13 @@ export async function postAllianceHQDismantle(
 export async function postAllianceTotemBuild(
   payload: { tileX: number; tileY: number },
   bearerToken: string
-): Promise<{
-  ok: boolean;
-  alliance?: AllianceDTO;
-  capturedNodes?: number;
-  error?: string;
-  serverTimeMs?: number;
-}> {
+): Promise<
+  ApiStructuredResult & {
+    alliance?: AllianceDTO;
+    capturedNodes?: number;
+    serverTimeMs?: number;
+  }
+> {
   return fetchStructuredJson(
     '/api/v1/alliances/totem/build',
     { method: 'POST', body: JSON.stringify(payload) },
@@ -581,12 +655,7 @@ export async function postAllianceTotemBuild(
 export async function postAllianceTotemDismantle(
   payload: { totemId: string },
   bearerToken: string
-): Promise<{
-  ok: boolean;
-  alliance?: AllianceDTO;
-  error?: string;
-  serverTimeMs?: number;
-}> {
+): Promise<ApiStructuredResult & { alliance?: AllianceDTO; serverTimeMs?: number }> {
   return fetchStructuredJson(
     '/api/v1/alliances/totem/dismantle',
     { method: 'POST', body: JSON.stringify(payload) },
@@ -603,13 +672,13 @@ export async function postAllianceTradeForumCreate(
     note?: string;
   },
   bearerToken: string
-): Promise<{
-  ok: boolean;
-  alliance?: AllianceDTO;
-  post?: AllianceTradePostDTO;
-  error?: string;
-  serverTimeMs?: number;
-}> {
+): Promise<
+  ApiStructuredResult & {
+    alliance?: AllianceDTO;
+    post?: AllianceTradePostDTO;
+    serverTimeMs?: number;
+  }
+> {
   return fetchStructuredJson(
     '/api/v1/alliances/trade-forum/post',
     { method: 'POST', body: JSON.stringify(payload) },
@@ -620,13 +689,13 @@ export async function postAllianceTradeForumCreate(
 export async function postAllianceTradeForumAccept(
   payload: { postId: string },
   bearerToken: string
-): Promise<{
-  ok: boolean;
-  alliance?: AllianceDTO;
-  post?: AllianceTradePostDTO;
-  error?: string;
-  serverTimeMs?: number;
-}> {
+): Promise<
+  ApiStructuredResult & {
+    alliance?: AllianceDTO;
+    post?: AllianceTradePostDTO;
+    serverTimeMs?: number;
+  }
+> {
   return fetchStructuredJson(
     '/api/v1/alliances/trade-forum/accept',
     { method: 'POST', body: JSON.stringify(payload) },
@@ -637,13 +706,13 @@ export async function postAllianceTradeForumAccept(
 export async function postAllianceTradeForumCancel(
   payload: { postId: string },
   bearerToken: string
-): Promise<{
-  ok: boolean;
-  alliance?: AllianceDTO;
-  post?: AllianceTradePostDTO;
-  error?: string;
-  serverTimeMs?: number;
-}> {
+): Promise<
+  ApiStructuredResult & {
+    alliance?: AllianceDTO;
+    post?: AllianceTradePostDTO;
+    serverTimeMs?: number;
+  }
+> {
   return fetchStructuredJson(
     '/api/v1/alliances/trade-forum/cancel',
     { method: 'POST', body: JSON.stringify(payload) },
@@ -709,8 +778,7 @@ export class GameRealtimeSocket {
 
   private openSocket(): void {
     if (this.closedByClient) return;
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    const wsUrl = resolveWebSocketUrl();
     try {
       this.onDebug?.({ phase: 'connecting', url: wsUrl, attempt: this.attempt });
       const socket = new WebSocket(wsUrl);

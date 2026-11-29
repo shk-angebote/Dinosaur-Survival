@@ -116,6 +116,20 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '512kb' }));
 
+  // CORS-Header für /api/* (ermöglicht statischen Test-Frontends wie GitHub Pages die Anbindung via VITE_API_BASE_URL)
+  app.use('/api', (req, res, next) => {
+    const origin = req.headers.origin;
+    res.setHeader('Access-Control-Allow-Origin', origin || '*');
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   const server = http.createServer(app);
   const wss = new WebSocketServer({ noServer: true });
 
@@ -2808,6 +2822,14 @@ async function startServer() {
       alliance: updated,
       post: cancelledPost,
       serverTimeMs: nowMs,
+    });
+  });
+
+  // Strukturierte JSON-404-Antwort für unbekannte API-Routen (verhindert HTML-Fallback auf /api/*)
+  app.use('/api', (req, res) => {
+    res.status(404).json({
+      ok: false,
+      error: `API-Endpunkt nicht gefunden (${req.method} ${req.originalUrl}).`,
     });
   });
 

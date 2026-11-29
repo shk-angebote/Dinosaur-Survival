@@ -1043,7 +1043,7 @@ export function initGameRuntime(hooks = {}) {
           },
           {
             level: 2,
-            reqPoints: 200,
+            reqPoints: 1000,
             title: 'Basalt-Wächter',
             resProdPct: 10,
             buildSpeedPct: 10,
@@ -1055,7 +1055,7 @@ export function initGameRuntime(hooks = {}) {
           },
           {
             level: 3,
-            reqPoints: 500,
+            reqPoints: 3500,
             title: 'Flammen-Hüter',
             resProdPct: 15,
             buildSpeedPct: 15,
@@ -1067,7 +1067,7 @@ export function initGameRuntime(hooks = {}) {
           },
           {
             level: 4,
-            reqPoints: 1000,
+            reqPoints: 8000,
             title: 'Obsidian-Kriegsherr',
             resProdPct: 20,
             buildSpeedPct: 20,
@@ -1079,7 +1079,7 @@ export function initGameRuntime(hooks = {}) {
           },
           {
             level: 5,
-            reqPoints: 2000,
+            reqPoints: 18000,
             title: 'Raptor-Gebieter',
             resProdPct: 26,
             buildSpeedPct: 25,
@@ -1091,7 +1091,7 @@ export function initGameRuntime(hooks = {}) {
           },
           {
             level: 6,
-            reqPoints: 3500,
+            reqPoints: 35000,
             title: 'Caldera-Fürst',
             resProdPct: 34,
             buildSpeedPct: 32,
@@ -1103,7 +1103,7 @@ export function initGameRuntime(hooks = {}) {
           },
           {
             level: 7,
-            reqPoints: 5500,
+            reqPoints: 65000,
             title: 'Ahnen-Champion',
             resProdPct: 42,
             buildSpeedPct: 40,
@@ -1115,7 +1115,7 @@ export function initGameRuntime(hooks = {}) {
           },
           {
             level: 8,
-            reqPoints: 8500,
+            reqPoints: 110000,
             title: 'Vulkan-Souverän',
             resProdPct: 52,
             buildSpeedPct: 48,
@@ -1127,7 +1127,7 @@ export function initGameRuntime(hooks = {}) {
           },
           {
             level: 9,
-            reqPoints: 12500,
+            reqPoints: 180000,
             title: 'Urzeit-Erzmonarch',
             resProdPct: 65,
             buildSpeedPct: 58,
@@ -1139,7 +1139,7 @@ export function initGameRuntime(hooks = {}) {
           },
           {
             level: 10,
-            reqPoints: 18000,
+            reqPoints: 300000,
             title: 'Mythischer Titanenkönig',
             resProdPct: 80,
             buildSpeedPct: 70,
@@ -5550,13 +5550,14 @@ export function initGameRuntime(hooks = {}) {
           const heroBonus = getHeroBonuses();
           const volcBuffs = getActiveVolcanoAllianceBuffs();
           const volcSpeedBonus = volcBuffs.active ? volcBuffs.troopSpeedPct / 100 : 0;
-          let sec = Math.max(8, Math.round((7 + dist * 0.42) / (1 + heroBonus.march + volcSpeedBonus)));
+          const vipMarchBonus = (getVipBonuses().marchSpeedPct || 0) / 100;
+          let sec = Math.max(8, Math.round((7 + dist * 0.42) / (1 + heroBonus.march + volcSpeedBonus + vipMarchBonus)));
           if (hasTech('nets')) sec = Math.max(6, Math.round(sec * 0.8));
           return sec;
         }
 
         function getWorldGatherSpeedMult(resource) {
-          let mult = 1;
+          let mult = 1 + (getVipBonuses().resProdPct || 0) / 100;
           if (resource === 'wood' && hasTech('axes')) mult += 0.25;
           if (resource === 'stone' && hasTech('wedges')) mult += 0.25;
           if ((resource === 'meat' || resource === 'fur') && hasTech('flint')) mult += 0.3;
@@ -5926,9 +5927,10 @@ export function initGameRuntime(hooks = {}) {
             troopBase += ((troops && troops[key]) || 0) * TROOP_DEFS[key].powerPerUnit;
           }
 
-          const mult = 1 + (pveBonusPct + counterBonusPct) / 100;
+          const vipPowerPct = getVipBonuses().troopPowerPct || 0;
+          const mult = 1 + (pveBonusPct + counterBonusPct + vipPowerPct) / 100;
           const total = Math.round((heroBase + troopBase) * mult);
-          return { total, heroBase, troopBase, pveBonusPct, counterBonusPct };
+          return { total, heroBase, troopBase, pveBonusPct, counterBonusPct, vipPowerPct };
         }
 
         function initHuntDraft(dinoId) {
@@ -6487,9 +6489,10 @@ export function initGameRuntime(hooks = {}) {
           }
           const militiaBase = heroBase === 0 && troopBase === 0 ? Math.max(1, fallbackWorkers) * 18 : 0;
           const sovereignCombatMult = isOwnTribeVolcanoRuler() ? 1.15 : 1.0;
-          const mult = (1 + pvpBonusPct / 100) * sovereignCombatMult;
+          const vipPowerPct = getVipBonuses().troopPowerPct || 0;
+          const mult = (1 + (pvpBonusPct + vipPowerPct) / 100) * sovereignCombatMult;
           const total = Math.round((heroBase + troopBase + militiaBase) * mult);
-          return { total, heroBase, troopBase, pvpBonusPct };
+          return { total, heroBase, troopBase, pvpBonusPct, vipPowerPct };
         }
 
         function computeGatherCarryCapacity(nodeInfo, heroIds, troops) {
@@ -8725,16 +8728,22 @@ export function initGameRuntime(hooks = {}) {
           const vipLvlEl = document.getElementById('hud-vip-level');
           const vipPtsEl = document.getElementById('hud-vip-pts');
           const vipDotEl = document.getElementById('hudVipDot');
+          const vipBtnEl = document.getElementById('btnHudVip');
           if (vipLvlEl) {
             vipLvlEl.textContent = `VIP ${vipInfo.level}`;
           }
           if (vipPtsEl) {
             vipPtsEl.textContent = vipInfo.next
-              ? `${fmtNum(vipInfo.points)}/${fmtNum(vipInfo.next.reqPoints)}`
-              : 'MAX';
+              ? `+${vipInfo.current.resProdPct}% · ${fmtNum(vipInfo.points)}`
+              : `+${vipInfo.current.resProdPct}% MAX`;
+          }
+          if (vipBtnEl) {
+            vipBtnEl.title = `VIP ${vipInfo.level} (${vipInfo.current.title}) — Produktion +${vipInfo.current.resProdPct}%, Bautempo +${vipInfo.current.buildSpeedPct}%, Marschtempo +${vipInfo.current.marchSpeedPct}%, Truppenkraft +${vipInfo.current.troopPowerPct}%`;
           }
           if (vipDotEl) {
-            vipDotEl.classList.toggle('visible', hasVipNotification());
+            const notify = hasVipNotification();
+            vipDotEl.classList.toggle('visible', notify);
+            vipDotEl.classList.toggle('hidden', !notify);
           }
 
           const setTabDot = (id, count) => {
@@ -13211,10 +13220,12 @@ export function initGameRuntime(hooks = {}) {
           const wsLvl = state.buildings.workshop.level;
           const shamans = state.buildings.workshop.workers;
           const heroResPct = Math.round(getHeroBonuses().research * 100);
+          const vipResPct = getVipBonuses().researchSpeedPct || 0;
+          const totalResPct = shamans * 8 + heroResPct + vipResPct;
           const now = Date.now();
 
           let html = `
-            <p class="info-line" style="font-size:12px;">Werkstatt St. ${wsLvl} · Tempo: +${shamans * 8 + heroResPct} %${heroResPct > 0 ? ' (inkl. Helden)' : ''} · ${state.completedTechs.length}/${RESEARCH_LIST.length} erforscht</p>
+            <p class="info-line" style="font-size:12px;">Werkstatt St. ${wsLvl} · Tempo: +${totalResPct} % (inkl. VIP +${vipResPct}%${heroResPct > 0 ? ` &amp; Helden +${heroResPct}%` : ''}) · ${state.completedTechs.length}/${RESEARCH_LIST.length} erforscht</p>
           `;
 
           if (wsLvl === 0) {
@@ -16570,6 +16581,8 @@ export function initGameRuntime(hooks = {}) {
           const bonusNotes = [];
           if (squadInfo.pveBonusPct > 0) bonusNotes.push(`PvE-Skills +${squadInfo.pveBonusPct}%`);
           if (squadInfo.counterBonusPct > 0) bonusNotes.push(`Klassen-Konter +${squadInfo.counterBonusPct}%`);
+          if (squadInfo.vipPowerPct > 0) bonusNotes.push(`VIP-Kampfkraft +${squadInfo.vipPowerPct}%`);
+          const vipMarchPct = getVipBonuses().marchSpeedPct || 0;
 
           html += `
             <div class="hunt-power-bar">
@@ -16592,7 +16605,7 @@ export function initGameRuntime(hooks = {}) {
                 }
               </div>
               <div class="req-row ${hasQueueSlot ? 'met' : 'missing'}">
-                <div class="req-main"><span class="req-mark">${hasQueueSlot ? '✓' : '✕'}</span><span>Marschwarteschlange frei (${activeMarches}/${maxMarches} · Marsch ${fmtDuration(travelSec)})</span></div>
+                <div class="req-main"><span class="req-mark">${hasQueueSlot ? '✓' : '✕'}</span><span>Marschwarteschlange frei (${activeMarches}/${maxMarches} · Marsch ${fmtDuration(travelSec)}${vipMarchPct > 0 ? ` · VIP +${vipMarchPct}% Tempo` : ''})</span></div>
               </div>
               <div class="req-row ${totalSelectedSoldiers > 0 ? 'met' : 'missing'}">
                 <div class="req-main"><span class="req-mark">${totalSelectedSoldiers > 0 ? '✓' : '✕'}</span><span>Mindestens 1 ausgebildeter Soldat ausgewählt (${totalSelectedSoldiers} gewählt)</span></div>
@@ -16787,7 +16800,7 @@ export function initGameRuntime(hooks = {}) {
               </div>
               <div class="stat-box">
                 <div class="stat-label">Marschzeit (einfach)</div>
-                <div class="stat-value mono">${fmtDuration(travelSec)}${hasTech('nets') ? ' (-20%)' : ''}</div>
+                <div class="stat-value mono">${fmtDuration(travelSec)}${getVipBonuses().marchSpeedPct > 0 ? ` (VIP +${getVipBonuses().marchSpeedPct}%)` : hasTech('nets') ? ' (-20%)' : ''}</div>
               </div>
               <div class="stat-box">
                 <div class="stat-label">Sammeldauer</div>
@@ -17202,31 +17215,32 @@ export function initGameRuntime(hooks = {}) {
             let stat2Label = 'Nächste Stufe';
             let stat2Val = evalReq.isMax ? 'Maximal' : `+${def.maxWorkers ? def.maxWorkers(bState.level + 1) - def.maxWorkers(bState.level) : 0} Slot`;
 
+            const vipActive = getVipBonuses();
             if (buildingId === 'hunter') {
-              stat1Label = 'Ertrag (aktuell)';
+              stat1Label = `Ertrag (VIP +${vipActive.resProdPct}%)`;
               stat1Val = `+${Math.round(rates.meatProd)} Fleisch · +${Math.round(rates.furNet)} Fell/m`;
               stat2Label = 'Fallenbau-Bonus';
               stat2Val = hasTech('traps') ? 'Aktiv (+1 passiver Slot)' : 'Nicht erforscht';
             } else if (buildingId === 'lumber') {
-              stat1Label = 'Holz-Ausbeute';
+              stat1Label = `Holz-Ausbeute (VIP +${vipActive.resProdPct}%)`;
               stat1Val = `+${Math.round(rates.woodProd)} Holz/Min.`;
               stat2Label = 'Steinbeile-Bonus';
               stat2Val = hasTech('axes') ? '+25 % aktiv' : 'Nicht erforscht';
             } else if (buildingId === 'quarry') {
-              stat1Label = 'Stein-Ausbeute';
+              stat1Label = `Stein-Ausbeute (VIP +${vipActive.resProdPct}%)`;
               stat1Val = `+${Math.round(rates.stoneNet)} Stein/Min.`;
               stat2Label = 'Schlägel & Keile';
               stat2Val = hasTech('wedges') ? '+25 % aktiv' : 'Nicht erforscht';
             } else if (buildingId === 'workshop') {
               stat1Label = 'Forschungstempo';
-              stat1Val = `+${bState.workers * 8 + Math.round(getHeroBonuses().research * 100)} % Bonus`;
+              stat1Val = `+${bState.workers * 8 + Math.round(getHeroBonuses().research * 100) + (vipActive.researchSpeedPct || 0)} % Bonus`;
               stat2Label = 'Forschungsstufen';
               stat2Val = `Bis Stufe ${Math.min(4, bState.level)} offen`;
             } else if (buildingId === 'scout') {
               stat1Label = 'Expeditions-Plätze';
               stat1Val = `${state.activeExpeditions.length} / ${getMaxExpeditions()} aktiv`;
-              stat2Label = 'Fährtenleser-Tempo';
-              stat2Val = `+${bState.workers * 6} % schneller`;
+              stat2Label = 'Marsch- & Spähertempo';
+              stat2Val = `+${bState.workers * 6 + (vipActive.marchSpeedPct || 0)} % schneller`;
             } else if (buildingId === 'hero_cave') {
               const cdSec = Math.round(Math.max(240000, FREE_BONE_COOLDOWN_MS - (bState.level - 1) * 35000) / 1000);
               stat1Label = 'Ressourcen-Fund-Bonus';
@@ -17322,7 +17336,8 @@ export function initGameRuntime(hooks = {}) {
             html += `</div>`;
 
             // Kosten & Bauzeit
-            html += `<div><p class="sheet-section-title">Kosten &amp; Bauzeit (Dauer: ${fmtDuration(dur)})</p><div class="cost-grid">`;
+            const vipBuildPct = getVipBonuses().buildSpeedPct || 0;
+            html += `<div><p class="sheet-section-title">Kosten &amp; Bauzeit (Dauer: ${fmtDuration(dur)}${vipBuildPct > 0 ? ` · VIP +${vipBuildPct}% Bautempo` : ''})</p><div class="cost-grid">`;
             for (const [res, amt] of Object.entries(cost)) {
               const have = Math.floor(state.resources[res] || 0);
               const ok = have >= amt;
@@ -18454,7 +18469,7 @@ export function initGameRuntime(hooks = {}) {
           openVipModal(currentVipPreviewLevel);
         }
 
-        function useVipTokenInModal(itemId) {
+        function useVipTokenInModal(itemId, useAll = false, returnToUpgradeModal = true) {
           const def = INVENTORY_ITEMS.find((i) => i.id === itemId);
           if (!def || def.actionType !== 'use_vip_token') return;
           const owned = Math.max(0, Math.floor(Number((state.inventory && state.inventory[itemId]) || 0)));
@@ -18463,30 +18478,36 @@ export function initGameRuntime(hooks = {}) {
             showToast(`Keine ${def.name} im Rucksack vorhanden.`, 'warn');
             return;
           }
-          const ptsGain = Math.max(10, Number(def.vipPoints || 100));
+          const countToUse = useAll ? owned : 1;
+          const ptsPerToken = Math.max(10, Number(def.vipPoints || 100));
+          const ptsGain = ptsPerToken * countToUse;
           const infoBefore = getVipInfo();
-          state.inventory[itemId] = owned - 1;
+          state.inventory[itemId] = owned - countToUse;
           state.vipPoints = getVipPoints() + ptsGain;
           const infoAfter = getVipInfo();
           SoundFX.play('complete');
           if (infoAfter.level > infoBefore.level) {
             currentVipPreviewLevel = Math.min(VIP_LEVELS.length, infoAfter.level + 1);
-            showToast(`VIP-Stufe ${infoAfter.level} (${infoAfter.current.title}) erreicht! (+${ptsGain} VIP-Punkte)`, 'ok');
+            showToast(`VIP-Stufe ${infoAfter.level} (${infoAfter.current.title}) erreicht! (+${ptsGain.toLocaleString('de-DE')} VIP-Punkte)`, 'ok');
           } else {
-            showToast(`+${ptsGain} VIP-Punkte durch ${def.name} erhalten!`, 'ok');
+            showToast(`+${ptsGain.toLocaleString('de-DE')} VIP-Punkte durch ${countToUse}× ${def.name} erhalten!`, 'ok');
           }
           saveState();
           renderAll();
-          openVipModal(currentVipPreviewLevel);
+          if (returnToUpgradeModal) {
+            openVipUpgradeModal();
+          } else {
+            openVipModal(currentVipPreviewLevel);
+          }
         }
 
-        function buyVipPointsWithSapphires(pointsGain, sapphireCost) {
+        function buyVipPointsWithSapphires(pointsGain, sapphireCost, returnToUpgradeModal = true) {
           const pts = Math.max(1, Math.floor(Number(pointsGain || 0)));
           const cost = Math.max(1, Math.floor(Number(sapphireCost || 0)));
           const curSap = Math.max(0, Math.floor(Number(state.sapphires || 0)));
           if (curSap < cost) {
             SoundFX.play('warn');
-            showToast(`Nicht genug Saphire (${curSap}/${cost} benötigt).`, 'warn');
+            showToast(`Nicht genug Saphire (${curSap.toLocaleString('de-DE')}/${cost.toLocaleString('de-DE')} benötigt).`, 'warn');
             return;
           }
           const infoBefore = getVipInfo();
@@ -18496,13 +18517,233 @@ export function initGameRuntime(hooks = {}) {
           SoundFX.play('complete');
           if (infoAfter.level > infoBefore.level) {
             currentVipPreviewLevel = Math.min(VIP_LEVELS.length, infoAfter.level + 1);
-            showToast(`VIP-Stufe ${infoAfter.level} (${infoAfter.current.title}) erreicht! (+${pts} VIP-Punkte)`, 'ok');
+            showToast(`VIP-Stufe ${infoAfter.level} (${infoAfter.current.title}) erreicht! (+${pts.toLocaleString('de-DE')} VIP-Punkte)`, 'ok');
           } else {
-            showToast(`+${pts} VIP-Punkte für ${cost} Saphire erworben!`, 'ok');
+            showToast(`+${pts.toLocaleString('de-DE')} VIP-Punkte für ${cost.toLocaleString('de-DE')} Saphire erworben!`, 'ok');
           }
           saveState();
           renderAll();
-          openVipModal(currentVipPreviewLevel);
+          if (returnToUpgradeModal) {
+            openVipUpgradeModal();
+          } else {
+            openVipModal(currentVipPreviewLevel);
+          }
+        }
+
+        function openVipUpgradeModal() {
+          const vip = getVipInfo();
+          const curDef = vip.current;
+          const token100Count = Math.max(0, Math.floor(Number((state.inventory && state.inventory.vipToken100) || 0)));
+          const token500Count = Math.max(0, Math.floor(Number((state.inventory && state.inventory.vipToken500) || 0)));
+          const curSapphires = Math.max(0, Math.floor(Number(state.sapphires || 0)));
+          const neededNext = vip.next ? vip.pointsNeededForNext : 0;
+          const fillNextSapCost = neededNext > 0 ? Math.max(1, Math.ceil(neededNext * 0.45)) : 0;
+
+          openCenterModal(`
+            <div class="vip-modal-wrap vip-upgrade-modal-wrap">
+              <div class="modal-head vip-modal-head">
+                <div class="vip-head-title-group">
+                  <button type="button" class="vip-back-btn" id="btnBackToVipModal" aria-label="Zurück zur VIP-Übersicht">← Zurück</button>
+                  <div>
+                    <div class="vip-eyebrow">VIP-PUNKTE AUFLADEN</div>
+                    <h3>Aufwertungs-Option wählen</h3>
+                  </div>
+                </div>
+                <div class="vip-head-right">
+                  <div class="vip-sapphire-pill mono">
+                    ${renderSapphireSvg(14)}
+                    <span>${curSapphires.toLocaleString('de-DE')}</span>
+                  </div>
+                  <button class="sheet-close" id="btnCloseCenterModal" aria-label="Schließen">✕</button>
+                </div>
+              </div>
+
+              <div class="vip-progress-card">
+                <div class="vip-progress-top">
+                  <div class="vip-badge-pair">
+                    <span class="vip-rank-chip current">VIP ${vip.level}</span>
+                    ${
+                      vip.next
+                        ? `<span class="vip-rank-arrow">→</span><span class="vip-rank-chip next">VIP ${vip.next.level} (${escapeHtmlMp(vip.next.title)})</span>`
+                        : `<span class="vip-rank-chip max">MAXIMALE STUFE ERREICHT</span>`
+                    }
+                  </div>
+                  <div class="vip-points-readout mono">
+                    <strong>${vip.points.toLocaleString('de-DE')}</strong>
+                    <span>/ ${vip.next ? vip.next.reqPoints.toLocaleString('de-DE') : curDef.reqPoints.toLocaleString('de-DE')} VIP-Punkte</span>
+                  </div>
+                </div>
+                <div class="vip-prog-track">
+                  <div class="vip-prog-fill" style="width: ${vip.pct.toFixed(1)}%"></div>
+                </div>
+                <div class="vip-progress-foot">
+                  <span>${
+                    vip.next
+                      ? `Noch <strong class="mono">${vip.pointsNeededForNext.toLocaleString('de-DE')} VIP-Punkte</strong> bis VIP ${vip.next.level}`
+                      : 'Maximale VIP-Stufe erreicht!'
+                  }</span>
+                </div>
+              </div>
+
+              <div class="vip-upgrade-choice-section">
+                <div class="vip-choice-group-title">1. VIP-Punkte-Token aus dem Rucksack einsetzen</div>
+                <div class="vip-upgrade-grid">
+                  <div class="vip-up-card">
+                    <div class="vip-up-top-row">
+                      <div class="vip-up-icon">${getInventoryIconSVG('vipToken100')}</div>
+                      <div class="vip-up-info">
+                        <strong>VIP-Punkte-Token (+100)</strong>
+                        <span class="mono">Besitz: ${token100Count}×</span>
+                      </div>
+                    </div>
+                    <div class="vip-up-btn-row">
+                      <button
+                        type="button"
+                        class="btn-primary vip-action-btn"
+                        data-vip-use-token="vipToken100"
+                        data-vip-use-all="0"
+                        ${token100Count > 0 ? '' : 'disabled'}
+                      >
+                        ${token100Count > 0 ? '1× nutzen (+100)' : 'Nicht vorrätig (0)'}
+                      </button>
+                      ${
+                        token100Count > 1
+                          ? `<button
+                              type="button"
+                              class="btn-secondary vip-action-btn"
+                              data-vip-use-token="vipToken100"
+                              data-vip-use-all="1"
+                            >
+                              Alle (${token100Count}× = +${(token100Count * 100).toLocaleString('de-DE')})
+                            </button>`
+                          : ''
+                      }
+                    </div>
+                  </div>
+
+                  <div class="vip-up-card">
+                    <div class="vip-up-top-row">
+                      <div class="vip-up-icon">${getInventoryIconSVG('vipToken500')}</div>
+                      <div class="vip-up-info">
+                        <strong>Großes VIP-Token (+500)</strong>
+                        <span class="mono">Besitz: ${token500Count}×</span>
+                      </div>
+                    </div>
+                    <div class="vip-up-btn-row">
+                      <button
+                        type="button"
+                        class="btn-primary vip-action-btn"
+                        data-vip-use-token="vipToken500"
+                        data-vip-use-all="0"
+                        ${token500Count > 0 ? '' : 'disabled'}
+                      >
+                        ${token500Count > 0 ? '1× nutzen (+500)' : 'Nicht vorrätig (0)'}
+                      </button>
+                      ${
+                        token500Count > 1
+                          ? `<button
+                              type="button"
+                              class="btn-secondary vip-action-btn"
+                              data-vip-use-token="vipToken500"
+                              data-vip-use-all="1"
+                            >
+                              Alle (${token500Count}× = +${(token500Count * 500).toLocaleString('de-DE')})
+                            </button>`
+                          : ''
+                      }
+                    </div>
+                  </div>
+                </div>
+
+                <div class="vip-choice-group-title" style="margin-top:4px;">2. VIP-Punkte direkt mit Saphiren erwerben</div>
+                <div class="vip-upgrade-grid">
+                  <div class="vip-up-card is-sapphire">
+                    <div class="vip-up-top-row">
+                      <div class="vip-up-icon">${renderSapphireSvg(26)}</div>
+                      <div class="vip-up-info">
+                        <strong>+100 VIP-Punkte</strong>
+                        <span class="mono">Kleines Paket</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn-primary vip-action-btn is-sap-btn"
+                      data-vip-buy-sap="100"
+                      data-vip-sap-cost="50"
+                      ${curSapphires >= 50 ? '' : 'disabled'}
+                    >
+                      ${renderSapphireSvg(13)}
+                      <span>50 Saphire</span>
+                    </button>
+                  </div>
+
+                  <div class="vip-up-card is-sapphire">
+                    <div class="vip-up-top-row">
+                      <div class="vip-up-icon">${renderSapphireSvg(26)}</div>
+                      <div class="vip-up-info">
+                        <strong>+500 VIP-Punkte</strong>
+                        <span class="mono">10% Saphir-Rabatt</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn-primary vip-action-btn is-sap-btn"
+                      data-vip-buy-sap="500"
+                      data-vip-sap-cost="225"
+                      ${curSapphires >= 225 ? '' : 'disabled'}
+                    >
+                      ${renderSapphireSvg(13)}
+                      <span>225 Saphire</span>
+                    </button>
+                  </div>
+
+                  <div class="vip-up-card is-sapphire">
+                    <div class="vip-up-top-row">
+                      <div class="vip-up-icon">${renderSapphireSvg(26)}</div>
+                      <div class="vip-up-info">
+                        <strong>+2.500 VIP-Punkte</strong>
+                        <span class="mono">20% Saphir-Rabatt</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn-primary vip-action-btn is-sap-btn"
+                      data-vip-buy-sap="2500"
+                      data-vip-sap-cost="1000"
+                      ${curSapphires >= 1000 ? '' : 'disabled'}
+                    >
+                      ${renderSapphireSvg(13)}
+                      <span>1.000 Saphire</span>
+                    </button>
+                  </div>
+
+                  ${
+                    vip.next && neededNext > 0
+                      ? `<div class="vip-up-card is-sapphire is-levelup-card">
+                          <div class="vip-up-top-row">
+                            <div class="vip-up-icon">${renderSapphireSvg(26)}</div>
+                            <div class="vip-up-info">
+                              <strong>Sofort auf VIP ${vip.next.level}</strong>
+                              <span class="mono">+${neededNext.toLocaleString('de-DE')} Pkt. benötigt</span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            class="btn-primary vip-action-btn is-sap-btn"
+                            data-vip-buy-sap="${neededNext}"
+                            data-vip-sap-cost="${fillNextSapCost}"
+                            ${curSapphires >= fillNextSapCost ? '' : 'disabled'}
+                          >
+                            ${renderSapphireSvg(13)}
+                            <span>${fillNextSapCost.toLocaleString('de-DE')} Saphire</span>
+                          </button>
+                        </div>`
+                      : ''
+                  }
+                </div>
+              </div>
+            </div>
+          `);
         }
 
         function openVipModal(previewLevelOverride) {
@@ -18521,11 +18762,12 @@ export function initGameRuntime(hooks = {}) {
           const dailyPtsAmount = 100 + (vip.level - 1) * 20;
           const token100Count = Math.max(0, Math.floor(Number((state.inventory && state.inventory.vipToken100) || 0)));
           const token500Count = Math.max(0, Math.floor(Number((state.inventory && state.inventory.vipToken500) || 0)));
+          const totalTokens = token100Count + token500Count;
           const curSapphires = Math.max(0, Math.floor(Number(state.sapphires || 0)));
 
           const bonusRows = [
             {
-              label: 'Rohstoff-Produktion (Dorf)',
+              label: 'Rohstoff-Produktion (Dorf & Sammeln)',
               curVal: `+${curDef.resProdPct}%`,
               prevVal: `+${previewDef.resProdPct}%`,
               diff: previewDef.resProdPct - curDef.resProdPct
@@ -18543,7 +18785,7 @@ export function initGameRuntime(hooks = {}) {
               diff: previewDef.researchSpeedPct - curDef.researchSpeedPct
             },
             {
-              label: 'Marsch- & Expeditions-Tempo',
+              label: 'Truppen- & Marschgeschwindigkeit',
               curVal: `+${curDef.marchSpeedPct}%`,
               prevVal: `+${previewDef.marchSpeedPct}%`,
               diff: previewDef.marchSpeedPct - curDef.marchSpeedPct
@@ -18613,7 +18855,7 @@ export function initGameRuntime(hooks = {}) {
                     </svg>
                   </div>
                   <div>
-                    <div class="vip-eyebrow">STAMMES-PRIVILEGIEN &amp; DAUERHAFTE BONI</div>
+                    <div class="vip-eyebrow">STAMMES-PRIVILEGIEN &amp; AUTOMATISCHE BONI</div>
                     <h3>VIP ${vip.level} · ${escapeHtmlMp(curDef.title)}</h3>
                   </div>
                 </div>
@@ -18665,6 +18907,13 @@ export function initGameRuntime(hooks = {}) {
                 </div>
               </div>
 
+              <div class="vip-active-summary-strip">
+                <span class="vip-summary-chip">⚡ Produktion +${curDef.resProdPct}%</span>
+                <span class="vip-summary-chip">🔨 Bau +${curDef.buildSpeedPct}%</span>
+                <span class="vip-summary-chip">🦖 Marsch +${curDef.marchSpeedPct}%</span>
+                <span class="vip-summary-chip">⚔ Kampfkraft +${curDef.troopPowerPct}%</span>
+              </div>
+
               <div class="vip-level-selector">
                 <button
                   type="button"
@@ -18699,80 +18948,19 @@ export function initGameRuntime(hooks = {}) {
                 </div>
               </div>
 
-              <div class="vip-upgrade-section">
-                <div class="vip-upgrade-header">
-                  <h4>VIP-Punkte aufwerten</h4>
-                  <span>Nutze VIP-Punkte-Token aus deinem Rucksack oder werte direkt mit Saphiren auf</span>
-                </div>
-                <div class="vip-upgrade-grid">
-                  <div class="vip-up-card">
-                    <div class="vip-up-icon">${getInventoryIconSVG('vipToken100')}</div>
-                    <div class="vip-up-info">
-                      <strong>VIP-Token (+100)</strong>
-                      <span class="mono">Im Rucksack: ${token100Count}×</span>
+              <div class="vip-upgrade-single-bar">
+                <button type="button" class="btn-primary vip-open-upgrade-btn" id="btnOpenVipUpgradeModal">
+                  <div class="vip-open-upgrade-left">
+                    <span class="vip-open-upgrade-plus">⊕</span>
+                    <div class="vip-open-upgrade-texts">
+                      <strong>VIP-Punkte aufwerten</strong>
+                      <span>VIP-Token oder Saphire im Auswahlfenster einsetzen</span>
                     </div>
-                    <button
-                      type="button"
-                      class="btn-primary vip-action-btn"
-                      data-vip-use-token="vipToken100"
-                      ${token100Count > 0 ? '' : 'disabled'}
-                    >
-                      ${token100Count > 0 ? 'Token nutzen (+100)' : 'Kein Token (0)'}
-                    </button>
                   </div>
-
-                  <div class="vip-up-card">
-                    <div class="vip-up-icon">${getInventoryIconSVG('vipToken500')}</div>
-                    <div class="vip-up-info">
-                      <strong>Großes Token (+500)</strong>
-                      <span class="mono">Im Rucksack: ${token500Count}×</span>
-                    </div>
-                    <button
-                      type="button"
-                      class="btn-primary vip-action-btn"
-                      data-vip-use-token="vipToken500"
-                      ${token500Count > 0 ? '' : 'disabled'}
-                    >
-                      ${token500Count > 0 ? 'Token nutzen (+500)' : 'Kein Token (0)'}
-                    </button>
-                  </div>
-
-                  <div class="vip-up-card is-sapphire">
-                    <div class="vip-up-icon">${renderSapphireSvg(28)}</div>
-                    <div class="vip-up-info">
-                      <strong>+100 VIP-Punkte</strong>
-                      <span class="mono">Direkt-Aufwertung</span>
-                    </div>
-                    <button
-                      type="button"
-                      class="btn-primary vip-action-btn is-sap-btn"
-                      data-vip-buy-sap="100"
-                      data-vip-sap-cost="50"
-                      ${curSapphires >= 50 ? '' : 'disabled'}
-                    >
-                      ${renderSapphireSvg(13)}
-                      <span>50 Saphire</span>
-                    </button>
-                  </div>
-
-                  <div class="vip-up-card is-sapphire">
-                    <div class="vip-up-icon">${renderSapphireSvg(28)}</div>
-                    <div class="vip-up-info">
-                      <strong>+500 VIP-Punkte</strong>
-                      <span class="mono">Bonus-Paket (10% Rabatt)</span>
-                    </div>
-                    <button
-                      type="button"
-                      class="btn-primary vip-action-btn is-sap-btn"
-                      data-vip-buy-sap="500"
-                      data-vip-sap-cost="225"
-                      ${curSapphires >= 225 ? '' : 'disabled'}
-                    >
-                      ${renderSapphireSvg(13)}
-                      <span>225 Saphire</span>
-                    </button>
-                  </div>
-                </div>
+                  <span class="vip-open-upgrade-badge mono">
+                    ${totalTokens > 0 ? `${totalTokens}× Token bereit` : `${curSapphires.toLocaleString('de-DE')} Saphire`} →
+                  </span>
+                </button>
               </div>
             </div>
           `);
@@ -20668,20 +20856,31 @@ export function initGameRuntime(hooks = {}) {
               openVipModal(targetLvl);
               return;
             }
+            if (e.target.closest('#btnOpenVipUpgradeModal')) {
+              SoundFX.play('tap');
+              openVipUpgradeModal();
+              return;
+            }
+            if (e.target.closest('#btnBackToVipModal')) {
+              SoundFX.play('tap');
+              openVipModal(currentVipPreviewLevel);
+              return;
+            }
             if (e.target.closest('#btnVipDailyClaim')) {
               claimDailyVipPoints();
               return;
             }
             const vipTokenBtn = e.target.closest('[data-vip-use-token]');
             if (vipTokenBtn) {
-              useVipTokenInModal(vipTokenBtn.dataset.vipUseToken);
+              const useAll = vipTokenBtn.dataset.vipUseAll === '1';
+              useVipTokenInModal(vipTokenBtn.dataset.vipUseToken, useAll, true);
               return;
             }
             const vipSapBtn = e.target.closest('[data-vip-buy-sap]');
             if (vipSapBtn) {
               const pts = Number(vipSapBtn.dataset.vipBuySap || 100);
               const cost = Number(vipSapBtn.dataset.vipSapCost || 50);
-              buyVipPointsWithSapphires(pts, cost);
+              buyVipPointsWithSapphires(pts, cost, true);
               return;
             }
             if (e.target.closest('#btnOpenDailyLogin')) {

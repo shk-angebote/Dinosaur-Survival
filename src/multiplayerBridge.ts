@@ -87,6 +87,28 @@ import {
   postVolcanoAttack,
   type SocketDebugEvent,
 } from './services/gameApiClient';
+import {
+  localAcceptTradePost,
+  localBuildHQ,
+  localBuildTotem,
+  localCancelTradePost,
+  localContributeSkill,
+  localCreateAlliance,
+  localCreateTradePost,
+  localDismantleHQ,
+  localDismantleTotem,
+  localDonateWarehouse,
+  localFundSkillFromWarehouse,
+  localGetAllAllianceSummaries,
+  localGetMyAlliance,
+  localJoinAlliance,
+  localKickMember,
+  localLeaveAlliance,
+  localSendAllianceChat,
+  localSetMemberRank,
+  localUpdateSettings,
+  localUpgradeSkill,
+} from './services/localAllianceStore';
 
 const GUEST_UID_KEY = 'glut_basalt_guest_uid_v1';
 const TRIBE_NAME_KEY = 'glut_basalt_tribe_name_v1';
@@ -226,6 +248,7 @@ class DinoMultiplayerBridge {
 
   private tribeName: string = getOrCreateTribeName();
   private serverAvailable = false;
+  private bootstrapPromise: Promise<void> | null = null;
   private wsConnected = false;
   private cloudSynced = false;
   private syncState: SyncState = 'connecting';
@@ -647,7 +670,7 @@ class DinoMultiplayerBridge {
         }
       }
     );
-    void this.bootstrapServerState();
+    this.bootstrapPromise = this.bootstrapServerState();
 
     // 2. Firebase Authentication abonnieren (Google-Konto + Cloud Firestore Persistenz)
     this.unsubAuth = subscribeAuth((user) => {
@@ -756,11 +779,43 @@ class DinoMultiplayerBridge {
         'Backend /api/v1/world/state nicht erreichbar — wechsle auf Cloud-Firestore/Lokal',
         errMsg
       );
+      this.hydrateLocalAlliances();
       if (!this.isCloudLive()) {
         this.syncState = 'offline';
         this.emitSession();
       }
     }
+  }
+
+  private async ensureBootstrapped(): Promise<void> {
+    if (this.bootstrapPromise) {
+      try {
+        await this.bootstrapPromise;
+      } catch {
+        // ignore bootstrap error
+      }
+    }
+  }
+
+  private hydrateLocalAlliances(): void {
+    const uid = this.getSession().uid;
+    const summaries = localGetAllAllianceSummaries();
+    this.alliancesMap.clear();
+    for (const a of summaries) {
+      this.alliancesMap.set(a.allianceId, a);
+    }
+    const mine = localGetMyAlliance(uid);
+    this.applyMyAllianceResponse(mine.alliance, mine.chat);
+  }
+
+  private isAllianceBackendLive(): boolean {
+    return this.serverAvailable || this.wsConnected;
+  }
+
+  private markAllianceBackendOffline(): void {
+    this.serverAvailable = false;
+    this.diagnostics.apiStatus = 'offline';
+    this.diagnostics.apiDetail = 'Kein Node-Backend erreichbar (statisches Hosting / 404)';
   }
 
   private handleRealtimeEvent(ev: RealtimeEvent): void {
@@ -2059,11 +2114,23 @@ class DinoMultiplayerBridge {
   }
 
   async refreshMyAlliance(): Promise<AllianceDTO | null> {
-    if (!this.serverAvailable && !this.wsConnected) return this.myAlliance;
+    await this.ensureBootstrapped();
+    if (!this.isAllianceBackendLive()) {
+      this.hydrateLocalAlliances();
+      return this.myAlliance;
+    }
     const token = await this.getActiveBearerToken();
-    if (!token) return this.myAlliance;
+    if (!token) {
+      this.hydrateLocalAlliances();
+      return this.myAlliance;
+    }
     try {
       const resp = await fetchMyAlliance(token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        this.hydrateLocalAlliances();
+        return this.myAlliance;
+      }
       if (resp.ok) {
         this.applyMyAllianceResponse(resp.alliance ?? null, resp.chat);
         return resp.alliance ?? null;
@@ -2079,8 +2146,28 @@ class DinoMultiplayerBridge {
     onlyOpen?: boolean;
     sort?: 'power' | 'members' | 'newest';
   }): Promise<{ ok: boolean; alliances: AllianceSummaryDTO[]; error?: string }> {
+    await this.ensureBootstrapped();
+    if (!this.isAllianceBackendLive()) {
+      const localList = localGetAllAllianceSummaries(params);
+      if (!params?.q && !params?.onlyOpen) {
+        this.alliancesMap.clear();
+        for (const a of localList) this.alliancesMap.set(a.allianceId, a);
+        this.notifyListeners();
+      }
+      return { ok: true, alliances: localList };
+    }
     try {
       const resp = await fetchAlliances(params);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        const localList = localGetAllAllianceSummaries(params);
+        if (!params?.q && !params?.onlyOpen) {
+          this.alliancesMap.clear();
+          for (const a of localList) this.alliancesMap.set(a.allianceId, a);
+          this.notifyListeners();
+        }
+        return { ok: true, alliances: localList };
+      }
       if (resp.ok && Array.isArray(resp.alliances)) {
         if (!params?.q && !params?.onlyOpen) {
           this.alliancesMap.clear();
@@ -2116,25 +2203,37 @@ class DinoMultiplayerBridge {
     tileX?: number;
     tileY?: number;
   }): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
-    const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    await this.ensureBootstrapped();
     const meta = this.callbacks.getCurrentSettlementMeta?.();
+    const fullPayload = {
+      name: payload.name,
+      tag: payload.tag,
+      description: payload.description,
+      emblemColor: payload.emblemColor,
+      openJoin: payload.openJoin,
+      tribeName: this.tribeName,
+      bonfireLevel: payload.bonfireLevel ?? meta?.bonfireLevel ?? 1,
+      power: payload.power ?? meta?.power ?? 120,
+      tileX: payload.tileX ?? meta?.tileX ?? 240,
+      tileY: payload.tileY ?? meta?.tileY ?? 940,
+    };
+    const runLocal = () => {
+      const localRes = localCreateAlliance(this.getSession().uid, fullPayload);
+      if (localRes.ok && localRes.alliance) {
+        this.applyMyAllianceResponse(localRes.alliance, localRes.chat);
+        return { ok: true, alliance: localRes.alliance };
+      }
+      return { ok: false, error: localRes.error || 'Allianz konnte nicht erstellt werden.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
+    const token = await this.getActiveBearerToken();
+    if (!token) return runLocal();
     try {
-      const resp = await postCreateAlliance(
-        {
-          name: payload.name,
-          tag: payload.tag,
-          description: payload.description,
-          emblemColor: payload.emblemColor,
-          openJoin: payload.openJoin,
-          tribeName: this.tribeName,
-          bonfireLevel: payload.bonfireLevel ?? meta?.bonfireLevel ?? 1,
-          power: payload.power ?? meta?.power ?? 120,
-          tileX: payload.tileX ?? meta?.tileX ?? 240,
-          tileY: payload.tileY ?? meta?.tileY ?? 940,
-        },
-        token
-      );
+      const resp = await postCreateAlliance(fullPayload, token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance, resp.chat);
         await this.syncSocketAuth();
@@ -2147,19 +2246,31 @@ class DinoMultiplayerBridge {
   }
 
   async joinAlliance(allianceId: string): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
-    const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    await this.ensureBootstrapped();
     const meta = this.callbacks.getCurrentSettlementMeta?.();
+    const fullPayload = {
+      allianceId,
+      tribeName: this.tribeName,
+      bonfireLevel: meta?.bonfireLevel ?? 1,
+      power: meta?.power ?? 100,
+    };
+    const runLocal = () => {
+      const localRes = localJoinAlliance(this.getSession().uid, fullPayload);
+      if (localRes.ok && localRes.alliance) {
+        this.applyMyAllianceResponse(localRes.alliance, localRes.chat);
+        return { ok: true, alliance: localRes.alliance };
+      }
+      return { ok: false, error: localRes.error || 'Beitritt fehlgeschlagen.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
+    const token = await this.getActiveBearerToken();
+    if (!token) return runLocal();
     try {
-      const resp = await postJoinAlliance(
-        {
-          allianceId,
-          tribeName: this.tribeName,
-          bonfireLevel: meta?.bonfireLevel ?? 1,
-          power: meta?.power ?? 100,
-        },
-        token
-      );
+      const resp = await postJoinAlliance(fullPayload, token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance, resp.chat);
         await this.syncSocketAuth();
@@ -2172,11 +2283,28 @@ class DinoMultiplayerBridge {
   }
 
   async leaveAlliance(): Promise<{ ok: boolean; dissolved?: boolean; error?: string }> {
-    const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    await this.ensureBootstrapped();
     const prevId = this.myAlliance?.allianceId;
+    const runLocal = () => {
+      const localRes = localLeaveAlliance(this.getSession().uid);
+      if (localRes.ok) {
+        if (localRes.dissolved && (localRes.allianceId || prevId)) {
+          this.alliancesMap.delete(localRes.allianceId || prevId || '');
+        }
+        this.applyMyAllianceResponse(null);
+        return { ok: true, dissolved: localRes.dissolved };
+      }
+      return { ok: false, error: localRes.error || 'Austritt fehlgeschlagen.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
+    const token = await this.getActiveBearerToken();
+    if (!token) return runLocal();
     try {
       const resp = await postLeaveAlliance(token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok) {
         if (resp.dissolved && prevId) {
           this.alliancesMap.delete(prevId);
@@ -2194,10 +2322,24 @@ class DinoMultiplayerBridge {
     targetUid: string,
     nextRank: AllianceRank
   ): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const runLocal = () => {
+      const localRes = localSetMemberRank(this.getSession().uid, targetUid, nextRank);
+      if (localRes.ok && localRes.alliance) {
+        this.applyMyAllianceResponse(localRes.alliance);
+        return { ok: true, alliance: localRes.alliance };
+      }
+      return { ok: false, error: localRes.error || 'Rang konnte nicht geändert werden.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    if (!token) return runLocal();
     try {
       const resp = await postAllianceRank({ targetUid, nextRank }, token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance);
         return { ok: true, alliance: resp.alliance };
@@ -2209,10 +2351,24 @@ class DinoMultiplayerBridge {
   }
 
   async kickAllianceMember(targetUid: string): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const runLocal = () => {
+      const localRes = localKickMember(this.getSession().uid, targetUid);
+      if (localRes.ok && localRes.alliance) {
+        this.applyMyAllianceResponse(localRes.alliance);
+        return { ok: true, alliance: localRes.alliance };
+      }
+      return { ok: false, error: localRes.error || 'Mitglied konnte nicht entfernt werden.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    if (!token) return runLocal();
     try {
       const resp = await postAllianceKick({ targetUid }, token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance);
         return { ok: true, alliance: resp.alliance };
@@ -2230,10 +2386,24 @@ class DinoMultiplayerBridge {
     emblemColor?: string;
     prioritySkillId?: string | null;
   }): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const runLocal = () => {
+      const localRes = localUpdateSettings(this.getSession().uid, payload);
+      if (localRes.ok && localRes.alliance) {
+        this.applyMyAllianceResponse(localRes.alliance);
+        return { ok: true, alliance: localRes.alliance };
+      }
+      return { ok: false, error: localRes.error || 'Einstellungen konnten nicht gespeichert werden.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    if (!token) return runLocal();
     try {
       const resp = await postAllianceSettings(payload, token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance);
         return { ok: true, alliance: resp.alliance };
@@ -2247,10 +2417,25 @@ class DinoMultiplayerBridge {
   async sendAllianceChat(text: string): Promise<{ ok: boolean; message?: AllianceChatMessageDTO; error?: string }> {
     const clean = text.trim().slice(0, 240);
     if (!clean) return { ok: false, error: 'Nachricht darf nicht leer sein.' };
+    await this.ensureBootstrapped();
+    const runLocal = () => {
+      const localRes = localSendAllianceChat(this.getSession().uid, clean);
+      if (localRes.ok && localRes.message) {
+        this.allianceChatMap.set(localRes.message.messageId, localRes.message);
+        this.notifyListeners();
+        return { ok: true, message: localRes.message };
+      }
+      return { ok: false, error: localRes.error || 'Allianznachricht konnte nicht gesendet werden.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    if (!token) return runLocal();
     try {
       const resp = await postAllianceChat({ text: clean }, token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok && resp.message) {
         this.allianceChatMap.set(resp.message.messageId, resp.message);
         this.notifyListeners();
@@ -2266,10 +2451,24 @@ class DinoMultiplayerBridge {
     skillId: string,
     resource: ResourceKey
   ): Promise<{ ok: boolean; alliance?: AllianceDTO; xpGained?: number; error?: string }> {
+    await this.ensureBootstrapped();
+    const runLocal = () => {
+      const localRes = localContributeSkill(this.getSession().uid, skillId, resource);
+      if (localRes.ok && localRes.alliance) {
+        this.applyMyAllianceResponse(localRes.alliance);
+        return { ok: true, alliance: localRes.alliance, xpGained: localRes.xpGained };
+      }
+      return { ok: false, error: localRes.error || 'Spende fehlgeschlagen.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    if (!token) return runLocal();
     try {
       const resp = await postAllianceSkillContribute({ skillId, resource }, token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance);
         return { ok: true, alliance: resp.alliance, xpGained: resp.xpGained };
@@ -2283,10 +2482,24 @@ class DinoMultiplayerBridge {
   async upgradeAllianceSkill(
     skillId: string
   ): Promise<{ ok: boolean; alliance?: AllianceDTO; upgradedLevel?: number; error?: string }> {
+    await this.ensureBootstrapped();
+    const runLocal = () => {
+      const localRes = localUpgradeSkill(this.getSession().uid, skillId);
+      if (localRes.ok && localRes.alliance) {
+        this.applyMyAllianceResponse(localRes.alliance);
+        return { ok: true, alliance: localRes.alliance, upgradedLevel: localRes.upgradedLevel };
+      }
+      return { ok: false, error: localRes.error || 'Skill-Ausbau fehlgeschlagen.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    if (!token) return runLocal();
     try {
       const resp = await postAllianceSkillUpgrade({ skillId }, token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance);
         return { ok: true, alliance: resp.alliance, upgradedLevel: resp.upgradedLevel };
@@ -2301,10 +2514,29 @@ class DinoMultiplayerBridge {
     resource: ResourceKey,
     amount: number
   ): Promise<{ ok: boolean; alliance?: AllianceDTO; donatedAmount?: number; xpEarned?: number; error?: string }> {
+    await this.ensureBootstrapped();
+    const runLocal = () => {
+      const localRes = localDonateWarehouse(this.getSession().uid, resource, amount);
+      if (localRes.ok && localRes.alliance) {
+        this.applyMyAllianceResponse(localRes.alliance);
+        return {
+          ok: true,
+          alliance: localRes.alliance,
+          donatedAmount: localRes.donatedAmount,
+          xpEarned: localRes.xpEarned,
+        };
+      }
+      return { ok: false, error: localRes.error || 'Spende ins Allianz-Lager fehlgeschlagen.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    if (!token) return runLocal();
     try {
       const resp = await postAllianceWarehouseDonate({ resource, amount }, token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance);
         return { ok: true, alliance: resp.alliance, donatedAmount: resp.donatedAmount, xpEarned: resp.xpEarned };
@@ -2321,10 +2553,24 @@ class DinoMultiplayerBridge {
     amount?: number;
     autoFill?: boolean;
   }): Promise<{ ok: boolean; alliance?: AllianceDTO; xpGained?: number; error?: string }> {
+    await this.ensureBootstrapped();
+    const runLocal = () => {
+      const localRes = localFundSkillFromWarehouse(this.getSession().uid, payload);
+      if (localRes.ok && localRes.alliance) {
+        this.applyMyAllianceResponse(localRes.alliance);
+        return { ok: true, alliance: localRes.alliance, xpGained: localRes.xpGained };
+      }
+      return { ok: false, error: localRes.error || 'Skill-Förderung aus dem Allianz-Lager fehlgeschlagen.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    if (!token) return runLocal();
     try {
       const resp = await postAllianceSkillFundFromWarehouse(payload, token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance);
         return { ok: true, alliance: resp.alliance, xpGained: resp.xpGained };
@@ -2339,10 +2585,24 @@ class DinoMultiplayerBridge {
     tileX: number,
     tileY: number
   ): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const runLocal = () => {
+      const localRes = localBuildHQ(this.getSession().uid, tileX, tileY);
+      if (localRes.ok && localRes.alliance) {
+        this.applyMyAllianceResponse(localRes.alliance);
+        return { ok: true, alliance: localRes.alliance };
+      }
+      return { ok: false, error: localRes.error || 'Hauptstützpunkt konnte nicht gebaut werden.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    if (!token) return runLocal();
     try {
       const resp = await postAllianceHQBuild({ tileX, tileY }, token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance);
         return { ok: true, alliance: resp.alliance };
@@ -2354,10 +2614,24 @@ class DinoMultiplayerBridge {
   }
 
   async dismantleAllianceHQ(): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const runLocal = () => {
+      const localRes = localDismantleHQ(this.getSession().uid);
+      if (localRes.ok && localRes.alliance) {
+        this.applyMyAllianceResponse(localRes.alliance);
+        return { ok: true, alliance: localRes.alliance };
+      }
+      return { ok: false, error: localRes.error || 'Hauptstützpunkt konnte nicht abgebaut werden.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    if (!token) return runLocal();
     try {
       const resp = await postAllianceHQDismantle(token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance);
         return { ok: true, alliance: resp.alliance };
@@ -2372,10 +2646,24 @@ class DinoMultiplayerBridge {
     tileX: number,
     tileY: number
   ): Promise<{ ok: boolean; alliance?: AllianceDTO; capturedNodes?: number; error?: string }> {
+    await this.ensureBootstrapped();
+    const runLocal = () => {
+      const localRes = localBuildTotem(this.getSession().uid, tileX, tileY);
+      if (localRes.ok && localRes.alliance) {
+        this.applyMyAllianceResponse(localRes.alliance);
+        return { ok: true, alliance: localRes.alliance, capturedNodes: localRes.capturedNodes };
+      }
+      return { ok: false, error: localRes.error || 'Totempfahl konnte nicht gebaut werden.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    if (!token) return runLocal();
     try {
       const resp = await postAllianceTotemBuild({ tileX, tileY }, token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance);
         return { ok: true, alliance: resp.alliance, capturedNodes: resp.capturedNodes };
@@ -2389,10 +2677,24 @@ class DinoMultiplayerBridge {
   async dismantleAllianceTotem(
     totemId: string
   ): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const runLocal = () => {
+      const localRes = localDismantleTotem(this.getSession().uid, totemId);
+      if (localRes.ok && localRes.alliance) {
+        this.applyMyAllianceResponse(localRes.alliance);
+        return { ok: true, alliance: localRes.alliance };
+      }
+      return { ok: false, error: localRes.error || 'Totempfahl konnte nicht abgebaut werden.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    if (!token) return runLocal();
     try {
       const resp = await postAllianceTotemDismantle({ totemId }, token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance);
         return { ok: true, alliance: resp.alliance };
@@ -2410,10 +2712,24 @@ class DinoMultiplayerBridge {
     offerAmount: number;
     note?: string;
   }): Promise<{ ok: boolean; alliance?: AllianceDTO; post?: AllianceTradePostDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const runLocal = () => {
+      const localRes = localCreateTradePost(this.getSession().uid, payload);
+      if (localRes.ok && localRes.alliance) {
+        this.applyMyAllianceResponse(localRes.alliance);
+        return { ok: true, alliance: localRes.alliance, post: localRes.post };
+      }
+      return { ok: false, error: localRes.error || 'Handelsanfrage konnte nicht veröffentlicht werden.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    if (!token) return runLocal();
     try {
       const resp = await postAllianceTradeForumCreate(payload, token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance);
         return { ok: true, alliance: resp.alliance, post: resp.post };
@@ -2427,10 +2743,24 @@ class DinoMultiplayerBridge {
   async acceptAllianceTradePost(
     postId: string
   ): Promise<{ ok: boolean; alliance?: AllianceDTO; post?: AllianceTradePostDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const runLocal = () => {
+      const localRes = localAcceptTradePost(this.getSession().uid, postId);
+      if (localRes.ok && localRes.alliance) {
+        this.applyMyAllianceResponse(localRes.alliance);
+        return { ok: true, alliance: localRes.alliance, post: localRes.post };
+      }
+      return { ok: false, error: localRes.error || 'Handel konnte nicht durchgeführt werden.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    if (!token) return runLocal();
     try {
       const resp = await postAllianceTradeForumAccept({ postId }, token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance);
         return { ok: true, alliance: resp.alliance, post: resp.post };
@@ -2444,10 +2774,24 @@ class DinoMultiplayerBridge {
   async cancelAllianceTradePost(
     postId: string
   ): Promise<{ ok: boolean; alliance?: AllianceDTO; post?: AllianceTradePostDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const runLocal = () => {
+      const localRes = localCancelTradePost(this.getSession().uid, postId);
+      if (localRes.ok && localRes.alliance) {
+        this.applyMyAllianceResponse(localRes.alliance);
+        return { ok: true, alliance: localRes.alliance, post: localRes.post };
+      }
+      return { ok: false, error: localRes.error || 'Handelsanfrage konnte nicht zurückgezogen werden.' };
+    };
+    if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
-    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    if (!token) return runLocal();
     try {
       const resp = await postAllianceTradeForumCancel({ postId }, token);
+      if (resp.backendUnavailable) {
+        this.markAllianceBackendOffline();
+        return runLocal();
+      }
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance);
         return { ok: true, alliance: resp.alliance, post: resp.post };
