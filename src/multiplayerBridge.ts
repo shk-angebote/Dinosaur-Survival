@@ -158,6 +158,7 @@ export interface PlayerSession {
   isGuest: boolean;
   email: string | null;
   displayName: string | null;
+  photoURL: string | null;
   tribeName: string;
   wsConnected: boolean;
   serverAuthenticated: boolean;
@@ -460,6 +461,7 @@ class DinoMultiplayerBridge {
       isGuest: !this.firebaseUser,
       email: this.firebaseUser?.email ?? null,
       displayName: this.firebaseUser?.displayName ?? null,
+      photoURL: this.firebaseUser?.photoURL ?? null,
       tribeName: this.tribeName,
       wsConnected: this.wsConnected,
       serverAuthenticated: Boolean(this.firebaseUser || this.guestBearerToken),

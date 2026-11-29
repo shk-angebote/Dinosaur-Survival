@@ -8746,6 +8746,8 @@ export function initGameRuntime(hooks = {}) {
             vipDotEl.classList.toggle('hidden', !notify);
           }
 
+          renderProfileHud();
+
           const setTabDot = (id, count) => {
             const el = document.getElementById(id);
             if (!el) return;
@@ -18891,19 +18893,312 @@ export function initGameRuntime(hooks = {}) {
           `);
         }
 
-        function computeVillagePowerMp() {
-          let total = 0;
+        const PROFILE_AVATAR_STORAGE_KEY = 'glut_basalt_profile_avatar_v1';
+        let cachedProfileAvatar = null;
+        let profileAvatarLoaded = false;
+
+        function loadStoredProfileAvatar() {
+          if (profileAvatarLoaded) return cachedProfileAvatar;
+          profileAvatarLoaded = true;
+          try {
+            const raw = localStorage.getItem(PROFILE_AVATAR_STORAGE_KEY);
+            if (!raw) {
+              cachedProfileAvatar = null;
+              return null;
+            }
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              if (parsed.type === 'upload' && typeof parsed.src === 'string' && parsed.src.startsWith('data:image/')) {
+                cachedProfileAvatar = parsed;
+                return parsed;
+              }
+              if (parsed.type === 'hero' && typeof parsed.heroId === 'string' && HERO_PORTRAIT_IMAGES[parsed.heroId]) {
+                cachedProfileAvatar = parsed;
+                return parsed;
+              }
+            }
+          } catch (_) {
+            // Ignore malformed local storage
+          }
+          cachedProfileAvatar = null;
+          return null;
+        }
+
+        function saveStoredProfileAvatar(avatarObj) {
+          cachedProfileAvatar = avatarObj || null;
+          profileAvatarLoaded = true;
+          try {
+            if (!avatarObj) {
+              localStorage.removeItem(PROFILE_AVATAR_STORAGE_KEY);
+            } else {
+              localStorage.setItem(PROFILE_AVATAR_STORAGE_KEY, JSON.stringify(avatarObj));
+            }
+          } catch (_) {
+            showToast('Profilbild konnte lokal nicht gespeichert werden (Speicher voll).', 'err');
+          }
+        }
+
+        function resolveActiveProfileAvatarUrl() {
+          const saved = loadStoredProfileAvatar();
+          if (saved && saved.type === 'upload' && saved.src) {
+            return saved.src;
+          }
+          if (saved && saved.type === 'hero' && HERO_PORTRAIT_IMAGES[saved.heroId]) {
+            return HERO_PORTRAIT_IMAGES[saved.heroId];
+          }
+          const sessionPhoto = mpWorld && mpWorld.session && mpWorld.session.photoURL;
+          if (typeof sessionPhoto === 'string' && sessionPhoto.trim().length > 0) {
+            return sessionPhoto.trim();
+          }
+          return null;
+        }
+
+        function getPlayerCombatPowerBreakdown() {
+          let buildings = 0;
           for (const id of BUILDING_ORDER) {
             const b = state.buildings && state.buildings[id];
-            if (b) total += (b.level || 1) * (id === 'bonfire' ? 180 : 65);
-          }
-          total += getTroopTotalPower();
-          if (state.heroes) {
-            for (const h of Object.values(state.heroes)) {
-              if (h && h.unlocked) total += (h.level || 1) * 45 + Math.round(getHeroEffectiveStars(h) * 90);
+            if (b && b.level > 0) {
+              buildings += b.level * (id === 'bonfire' ? 180 : 65);
             }
           }
-          return Math.max(100, Math.round(total));
+          let heroes = 0;
+          for (const def of HEROES_LIST) {
+            const hs = state.heroes && state.heroes[def.id];
+            if (hs && hs.unlocked) {
+              heroes += getHeroPower(def, hs);
+            }
+          }
+          const troops = getTroopTotalPower();
+          const research = Array.isArray(state.completedTechs) ? state.completedTechs.length * 140 : 0;
+          const total = Math.max(100, Math.round(buildings + heroes + troops + research));
+          return {
+            buildings: Math.round(buildings),
+            heroes: Math.round(heroes),
+            troops: Math.round(troops),
+            research: Math.round(research),
+            total
+          };
+        }
+
+        function fmtPowerHud(powerVal) {
+          const v = Math.max(0, Math.round(Number(powerVal || 0)));
+          if (v >= 1000000) {
+            return (v / 1000000).toFixed(2).replace('.', ',') + 'M';
+          }
+          return v.toLocaleString('de-DE');
+        }
+
+        function renderProfileHud() {
+          const breakdown = getPlayerCombatPowerBreakdown();
+          const powerEl = document.getElementById('hud-total-power');
+          const powerBtn = document.getElementById('btnHudPower');
+          if (powerEl) {
+            powerEl.textContent = fmtPowerHud(breakdown.total);
+          }
+          if (powerBtn) {
+            powerBtn.title = `Gesamte Kampfkraft: ${breakdown.total.toLocaleString('de-DE')} (Gebäude ${breakdown.buildings.toLocaleString('de-DE')} · Helden ${breakdown.heroes.toLocaleString('de-DE')} · Truppen ${breakdown.troops.toLocaleString('de-DE')} · Forschung ${breakdown.research.toLocaleString('de-DE')})`;
+          }
+
+          const tribeEl = document.getElementById('hud-tribe-name');
+          if (tribeEl) {
+            const tribeName = (mpWorld && mpWorld.session && mpWorld.session.tribeName) || 'Glutstamm';
+            const myAlliance =
+              window.DinoMultiplayer && typeof window.DinoMultiplayer.getWorldData === 'function'
+                ? window.DinoMultiplayer.getWorldData().myAlliance
+                : null;
+            tribeEl.textContent = myAlliance && myAlliance.tag ? `[${myAlliance.tag}] ${tribeName}` : tribeName;
+          }
+
+          const imgEl = document.getElementById('hudProfileImg');
+          const fallbackEl = document.getElementById('hudProfileFallback');
+          if (imgEl && fallbackEl) {
+            const url = resolveActiveProfileAvatarUrl();
+            if (url) {
+              if (imgEl.dataset.boundSrc !== url) {
+                imgEl.dataset.boundSrc = url;
+                imgEl.onerror = () => {
+                  imgEl.classList.add('hidden');
+                  fallbackEl.classList.remove('hidden');
+                };
+                imgEl.onload = () => {
+                  imgEl.classList.remove('hidden');
+                  fallbackEl.classList.add('hidden');
+                };
+                imgEl.src = url;
+              } else if (imgEl.complete && imgEl.naturalWidth > 0) {
+                imgEl.classList.remove('hidden');
+                fallbackEl.classList.add('hidden');
+              }
+            } else {
+              imgEl.removeAttribute('src');
+              delete imgEl.dataset.boundSrc;
+              imgEl.classList.add('hidden');
+              fallbackEl.classList.remove('hidden');
+            }
+          }
+        }
+
+        function handleProfileAvatarFileUpload(file) {
+          if (!file) return;
+          if (!file.type || !file.type.startsWith('image/')) {
+            showToast('Bitte wähle eine gültige Bilddatei (JPG, PNG oder WebP).', 'err');
+            return;
+          }
+          if (file.size > 10 * 1024 * 1024) {
+            showToast('Das Bild ist zu groß (maximal 10 MB).', 'err');
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              try {
+                const size = 160;
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+                const minSide = Math.min(img.width, img.height);
+                const sx = Math.max(0, Math.floor((img.width - minSide) / 2));
+                const sy = Math.max(0, Math.floor((img.height - minSide) / 2));
+                ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+                saveStoredProfileAvatar({ type: 'upload', src: dataUrl });
+                renderProfileHud();
+                openProfileModal();
+                SoundFX.play('complete');
+                showToast('Profilbild aktualisiert.', 'ok');
+              } catch (_) {
+                showToast('Profilbild konnte nicht verarbeitet werden.', 'err');
+              }
+            };
+            img.onerror = () => {
+              showToast('Bild konnte nicht geladen werden.', 'err');
+            };
+            img.src = String(reader.result || '');
+          };
+          reader.readAsDataURL(file);
+        }
+
+        function openProfileModal() {
+          const breakdown = getPlayerCombatPowerBreakdown();
+          const vip = getVipInfo();
+          const sess = (mpWorld && mpWorld.session) || {};
+          const tribeName = sess.tribeName || 'Glutstamm';
+          const bonfireLvl = (state.buildings && state.buildings.bonfire && state.buildings.bonfire.level) || 1;
+          const activeUrl = resolveActiveProfileAvatarUrl();
+          const saved = loadStoredProfileAvatar();
+          const hasGooglePhoto = Boolean(sess.photoURL);
+
+          const avatarPreviewHtml = activeUrl
+            ? `<img src="${escapeHtmlMp(activeUrl)}" alt="Aktuelles Profilbild" referrerpolicy="no-referrer" />`
+            : `<svg viewBox="0 0 48 48" width="44" height="44" fill="none" aria-hidden="true">
+                <circle cx="24" cy="18" r="8" fill="#d97706" fill-opacity="0.28" stroke="#fbbf24" stroke-width="2"/>
+                <path d="M11 39c1.8-6.8 6.5-10.5 13-10.5S35.2 32.2 37 39" fill="#ea580c" fill-opacity="0.24" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
+                <path d="M18 11.5 24 6l6 5.5" stroke="#fde68a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>`;
+
+          const heroPresetHtml = HEROES_LIST.map((hero) => {
+            const imgSrc = HERO_PORTRAIT_IMAGES[hero.id];
+            if (!imgSrc) return '';
+            const isSelected = saved && saved.type === 'hero' && saved.heroId === hero.id;
+            return `
+              <button
+                type="button"
+                class="profile-preset-btn ${isSelected ? 'is-active' : ''}"
+                data-profile-hero-avatar="${escapeHtmlMp(hero.id)}"
+                title="${escapeHtmlMp(hero.name)} als Profilbild wählen"
+                aria-label="${escapeHtmlMp(hero.name)} als Profilbild wählen"
+              >
+                <img src="${escapeHtmlMp(imgSrc)}" alt="${escapeHtmlMp(hero.name)}" />
+              </button>
+            `;
+          }).join('');
+
+          openCenterModal(`
+            <div class="profile-modal-wrap">
+              <div class="modal-head profile-modal-head">
+                <div>
+                  <div class="profile-eyebrow">STAMMESFÜHRER-PROFIL</div>
+                  <h3 style="margin:2px 0 0;">Profil &amp; Kampfkraft</h3>
+                </div>
+                <button class="close-btn" id="btnCloseCenterModal" aria-label="Schließen">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+              </div>
+
+              <div class="profile-hero-card">
+                <div class="profile-avatar-large">${avatarPreviewHtml}</div>
+                <div class="profile-identity">
+                  <h4 class="profile-name">${escapeHtmlMp(tribeName)}</h4>
+                  <div class="profile-submeta">Signalfeuer St. ${bonfireLvl} · VIP ${vip.level} (${escapeHtmlMp(vip.current.title)})</div>
+                  <div class="profile-submeta">${sess.isGuest === false && sess.email ? escapeHtmlMp(sess.email) : 'Lokaler Stamm'}</div>
+                </div>
+              </div>
+
+              <div class="profile-total-power-box">
+                <div class="profile-total-power-left">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="M9.5 17.5 21 6V3h-3L6.5 14.5"/><path d="m11 19-6-6"/><path d="m8 16-4 4"/><path d="m5 21-2-2"/></svg>
+                  <span class="profile-total-power-label">Gesamte Kampfkraft</span>
+                </div>
+                <span class="profile-total-power-val mono">${breakdown.total.toLocaleString('de-DE')}</span>
+              </div>
+
+              <div class="profile-power-grid">
+                <div class="profile-power-item">
+                  <span class="profile-power-item-label">Gebäude</span>
+                  <span class="profile-power-item-val mono">${breakdown.buildings.toLocaleString('de-DE')}</span>
+                </div>
+                <div class="profile-power-item">
+                  <span class="profile-power-item-label">Helden &amp; Ausrüstung</span>
+                  <span class="profile-power-item-val mono">${breakdown.heroes.toLocaleString('de-DE')}</span>
+                </div>
+                <div class="profile-power-item">
+                  <span class="profile-power-item-label">Truppen (inkl. VIP)</span>
+                  <span class="profile-power-item-val mono">${breakdown.troops.toLocaleString('de-DE')}</span>
+                </div>
+                <div class="profile-power-item">
+                  <span class="profile-power-item-label">Forschung</span>
+                  <span class="profile-power-item-val mono">${breakdown.research.toLocaleString('de-DE')}</span>
+                </div>
+              </div>
+
+              <div>
+                <div class="profile-section-title">Profilbild festlegen</div>
+                <input type="file" id="profileAvatarFileInput" accept="image/*" style="display:none;" />
+                <div class="profile-upload-row">
+                  <button type="button" class="profile-upload-btn" id="btnProfileUploadAvatar">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    <span>Bild hochladen</span>
+                  </button>
+                  <button type="button" class="profile-reset-btn" id="btnProfileResetAvatar">
+                    ${hasGooglePhoto ? 'Google-Bild nutzen' : 'Standard-Symbol'}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <div class="profile-section-title">Oder Helden-Porträt wählen</div>
+                <div class="profile-preset-grid">${heroPresetHtml}</div>
+              </div>
+            </div>
+          `);
+
+          const fileInput = document.getElementById('profileAvatarFileInput');
+          if (fileInput) {
+            fileInput.addEventListener('change', (ev) => {
+              const target = ev.target;
+              const file = target && target.files && target.files[0];
+              if (file) {
+                handleProfileAvatarFileUpload(file);
+              }
+            });
+          }
+        }
+
+        function computeVillagePowerMp() {
+          return getPlayerCombatPowerBreakdown().total;
         }
 
         function renderWorldChatUI() {
@@ -19184,6 +19479,14 @@ export function initGameRuntime(hooks = {}) {
             SoundFX.play('tap');
             openVipModal();
           });
+
+          const openProfileFromHud = () => {
+            SoundFX.play('tap');
+            openProfileModal();
+          };
+          document.getElementById('btnHudProfile')?.addEventListener('click', openProfileFromHud);
+          document.getElementById('btnHudPower')?.addEventListener('click', openProfileFromHud);
+          document.getElementById('btnHudProfileMeta')?.addEventListener('click', openProfileFromHud);
 
           // 3D-Dorf auf Signalfeuer zentrieren
           const btnVillageCenter = document.getElementById('btnVillageCenter');
@@ -20770,6 +21073,31 @@ export function initGameRuntime(hooks = {}) {
 
           // Center Modal Events
           document.getElementById('centerModalBackdrop').addEventListener('click', async (e) => {
+            if (e.target.closest('#btnProfileUploadAvatar')) {
+              SoundFX.play('tap');
+              document.getElementById('profileAvatarFileInput')?.click();
+              return;
+            }
+            if (e.target.closest('#btnProfileResetAvatar')) {
+              SoundFX.play('tap');
+              saveStoredProfileAvatar(null);
+              renderProfileHud();
+              openProfileModal();
+              showToast('Standard-Profilbild wiederhergestellt.', 'ok');
+              return;
+            }
+            const heroAvatarBtn = e.target.closest('[data-profile-hero-avatar]');
+            if (heroAvatarBtn) {
+              const heroId = heroAvatarBtn.dataset.profileHeroAvatar;
+              if (heroId && HERO_PORTRAIT_IMAGES[heroId]) {
+                SoundFX.play('tap');
+                saveStoredProfileAvatar({ type: 'hero', heroId });
+                renderProfileHud();
+                openProfileModal();
+                showToast('Helden-Porträt als Profilbild gesetzt.', 'ok');
+              }
+              return;
+            }
             if (e.target.closest('#btnClaimDailyLogin')) {
               claimDailyLoginReward();
               return;
@@ -21011,6 +21339,7 @@ export function initGameRuntime(hooks = {}) {
                 reconcileVolcanoGarrisonWithServer(mpWorld.volcano);
               }
               renderWorldChatUI();
+              renderProfileHud();
             },
             onWorldUpdate: ({ settlements, marches, nodeOccupants, dynamicSpawns, volcano, alliances, allianceNodes, onlinePlayers }) => {
               mpWorld.settlements = settlements || [];
