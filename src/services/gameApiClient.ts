@@ -3,6 +3,7 @@ import type {
   AllianceDTO,
   AllianceRank,
   AllianceSummaryDTO,
+  AllianceTradePostDTO,
   BuildValidationRequest,
   BuildValidationResponse,
   DinoHuntCombatRequest,
@@ -588,6 +589,63 @@ export async function postAllianceTotemDismantle(
 }> {
   return fetchStructuredJson(
     '/api/v1/alliances/totem/dismantle',
+    { method: 'POST', body: JSON.stringify(payload) },
+    bearerToken
+  );
+}
+
+export async function postAllianceTradeForumCreate(
+  payload: {
+    requestResource: ResourceKey;
+    requestAmount: number;
+    offerResource: ResourceKey;
+    offerAmount: number;
+    note?: string;
+  },
+  bearerToken: string
+): Promise<{
+  ok: boolean;
+  alliance?: AllianceDTO;
+  post?: AllianceTradePostDTO;
+  error?: string;
+  serverTimeMs?: number;
+}> {
+  return fetchStructuredJson(
+    '/api/v1/alliances/trade-forum/post',
+    { method: 'POST', body: JSON.stringify(payload) },
+    bearerToken
+  );
+}
+
+export async function postAllianceTradeForumAccept(
+  payload: { postId: string },
+  bearerToken: string
+): Promise<{
+  ok: boolean;
+  alliance?: AllianceDTO;
+  post?: AllianceTradePostDTO;
+  error?: string;
+  serverTimeMs?: number;
+}> {
+  return fetchStructuredJson(
+    '/api/v1/alliances/trade-forum/accept',
+    { method: 'POST', body: JSON.stringify(payload) },
+    bearerToken
+  );
+}
+
+export async function postAllianceTradeForumCancel(
+  payload: { postId: string },
+  bearerToken: string
+): Promise<{
+  ok: boolean;
+  alliance?: AllianceDTO;
+  post?: AllianceTradePostDTO;
+  error?: string;
+  serverTimeMs?: number;
+}> {
+  return fetchStructuredJson(
+    '/api/v1/alliances/trade-forum/cancel',
     { method: 'POST', body: JSON.stringify(payload) },
     bearerToken
   );

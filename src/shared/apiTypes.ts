@@ -405,6 +405,24 @@ export interface AllianceActivityDTO {
   createdAt: number;
 }
 
+export interface AllianceTradePostDTO {
+  postId: string;
+  allianceId: string;
+  creatorUid: string;
+  creatorTribeName: string;
+  creatorRank: AllianceRank;
+  requestResource: ResourceKey;
+  requestAmount: number;
+  offerResource: ResourceKey;
+  offerAmount: number;
+  note?: string;
+  status: 'open' | 'completed' | 'cancelled';
+  acceptedByUid?: string;
+  acceptedByTribeName?: string;
+  createdAt: number;
+  completedAt?: number;
+}
+
 export interface AllianceDTO extends AllianceSummaryDTO {
   notice: string;
   prioritySkillId: string | null;
@@ -415,6 +433,7 @@ export interface AllianceDTO extends AllianceSummaryDTO {
   members: AllianceMemberDTO[];
   skills: Record<string, AllianceSkillStateDTO>;
   activityLog?: AllianceActivityDTO[];
+  tradePosts?: AllianceTradePostDTO[];
 }
 
 export interface WorldStateResponse {

@@ -462,6 +462,131 @@ export function initGameRuntime(hooks = {}) {
           }
         };
 
+        // 8 Soldaten-Stärke-Kategorien (Stufe 1 bis Stufe 8 je nach Lager-Stufe)
+        const TROOP_TIER_DEFS = [
+          {
+            tier: 1,
+            roman: 'I',
+            title: 'Frischling',
+            name: 'Stufe 1 · Kat. I (Frischling)',
+            shortName: 'St. 1 (Kat. I)',
+            reqBuildingLevel: 1,
+            powerMult: 1.0,
+            costMult: 1.0,
+            color: '#a8a29e'
+          },
+          {
+            tier: 2,
+            roman: 'II',
+            title: 'Stammeskrieger',
+            name: 'Stufe 2 · Kat. II (Stammeskrieger)',
+            shortName: 'St. 2 (Kat. II)',
+            reqBuildingLevel: 2,
+            powerMult: 1.35,
+            costMult: 1.18,
+            color: '#86efac'
+          },
+          {
+            tier: 3,
+            roman: 'III',
+            title: 'Knochenbrecher',
+            name: 'Stufe 3 · Kat. III (Knochenbrecher)',
+            shortName: 'St. 3 (Kat. III)',
+            reqBuildingLevel: 3,
+            powerMult: 1.75,
+            costMult: 1.38,
+            color: '#4ade80'
+          },
+          {
+            tier: 4,
+            roman: 'IV',
+            title: 'Basalt-Wächter',
+            name: 'Stufe 4 · Kat. IV (Basalt-Wächter)',
+            shortName: 'St. 4 (Kat. IV)',
+            reqBuildingLevel: 4,
+            powerMult: 2.25,
+            costMult: 1.62,
+            color: '#38bdf8'
+          },
+          {
+            tier: 5,
+            roman: 'V',
+            title: 'Obsidian-Garde',
+            name: 'Stufe 5 · Kat. V (Obsidian-Garde)',
+            shortName: 'St. 5 (Kat. V)',
+            reqBuildingLevel: 5,
+            powerMult: 2.85,
+            costMult: 1.9,
+            color: '#818cf8'
+          },
+          {
+            tier: 6,
+            roman: 'VI',
+            title: 'Glut-Veteran',
+            name: 'Stufe 6 · Kat. VI (Glut-Veteran)',
+            shortName: 'St. 6 (Kat. VI)',
+            reqBuildingLevel: 6,
+            powerMult: 3.6,
+            costMult: 2.22,
+            color: '#c084fc'
+          },
+          {
+            tier: 7,
+            roman: 'VII',
+            title: 'Kaldera-Champion',
+            name: 'Stufe 7 · Kat. VII (Kaldera-Champion)',
+            shortName: 'St. 7 (Kat. VII)',
+            reqBuildingLevel: 7,
+            powerMult: 4.5,
+            costMult: 2.6,
+            color: '#fb923c'
+          },
+          {
+            tier: 8,
+            roman: 'VIII',
+            title: 'Urzeit-Elite',
+            name: 'Stufe 8 · Kat. VIII (Urzeit-Elite)',
+            shortName: 'St. 8 (Kat. VIII)',
+            reqBuildingLevel: 8,
+            powerMult: 5.6,
+            costMult: 3.05,
+            color: '#fbbf24'
+          }
+        ];
+
+        const TROOP_TIER_MAP = Object.fromEntries(TROOP_TIER_DEFS.map((t) => [t.tier, t]));
+
+        function getMaxUnlockedTroopTier(bLvl) {
+          const lvl = Math.max(0, Math.floor(Number(bLvl || 0)));
+          if (lvl <= 1) return 1;
+          return Math.max(1, Math.min(8, lvl));
+        }
+
+        function getTroopTierUnitPower(troopType, tier) {
+          const def = TROOP_DEFS[troopType];
+          const tDef = TROOP_TIER_MAP[Math.max(1, Math.min(8, Math.floor(Number(tier || 1))))];
+          if (!def) return 10;
+          return Math.max(1, Math.round(def.powerPerUnit * (tDef ? tDef.powerMult : 1)));
+        }
+
+        function createInitialTroopTiers(initialTroops) {
+          const base = initialTroops || { slinger: 5, clubman: 5, dinorider: 2 };
+          const out = {};
+          for (const tk of ['slinger', 'clubman', 'dinorider']) {
+            out[tk] = {
+              1: Math.max(0, Math.floor(Number(base[tk] || 0))),
+              2: 0,
+              3: 0,
+              4: 0,
+              5: 0,
+              6: 0,
+              7: 0,
+              8: 0
+            };
+          }
+          return out;
+        }
+
         const RARITY_META = {
           rare: { label: 'Selten', color: '#60a5fa', basePower: 140 },
           epic: { label: 'Episch', color: '#c084fc', basePower: 260 },
@@ -1651,6 +1776,7 @@ export function initGameRuntime(hooks = {}) {
               clubman: 5,
               dinorider: 2
             },
+            troopTiers: createInitialTroopTiers({ slinger: 5, clubman: 5, dinorider: 2 }),
             injuredTroops: {
               slinger: 0,
               clubman: 0,
@@ -1700,6 +1826,11 @@ export function initGameRuntime(hooks = {}) {
             stamina: 120,
             staminaRegenAt: now,
             marketClaimAt: 0,
+            dailyLogin: {
+              lastClaimDate: null,
+              streak: 0,
+              totalClaimedDays: 0
+            },
             weather: {
               phase: 'calm',         // 'calm' | 'warning' | 'storm'
               type: 'cold',          // 'cold' | 'ash'
@@ -2291,6 +2422,10 @@ export function initGameRuntime(hooks = {}) {
               pop: { ...fresh.pop, ...(parsed.pop || {}) },
               weather: { ...fresh.weather, ...(parsed.weather || {}) },
               troops: { ...fresh.troops, ...(parsed.troops || {}) },
+              troopTiers:
+                parsed.troopTiers && typeof parsed.troopTiers === 'object'
+                  ? parsed.troopTiers
+                  : createInitialTroopTiers({ ...fresh.troops, ...(parsed.troops || {}) }),
               injuredTroops: { ...fresh.injuredTroops, ...(parsed.injuredTroops || {}) },
               volcanoInjuredTroops: { ...fresh.volcanoInjuredTroops, ...(parsed.volcanoInjuredTroops || {}) },
               fallenTroops: { ...fresh.fallenTroops, ...(parsed.fallenTroops || {}) },
@@ -2336,6 +2471,17 @@ export function initGameRuntime(hooks = {}) {
               stamina: Number.isFinite(Number(parsed.stamina)) ? Math.max(0, Math.min(STAMINA_HARD_CAP, Math.floor(Number(parsed.stamina)))) : fresh.stamina,
               staminaRegenAt: Number(parsed.staminaRegenAt || Date.now()),
               marketClaimAt: Number(parsed.marketClaimAt || 0),
+              dailyLogin:
+                parsed.dailyLogin && typeof parsed.dailyLogin === 'object'
+                  ? {
+                      lastClaimDate:
+                        typeof parsed.dailyLogin.lastClaimDate === 'string'
+                          ? parsed.dailyLogin.lastClaimDate
+                          : null,
+                      streak: Math.max(0, Math.floor(Number(parsed.dailyLogin.streak || 0))),
+                      totalClaimedDays: Math.max(0, Math.floor(Number(parsed.dailyLogin.totalClaimedDays || 0)))
+                    }
+                  : { ...fresh.dailyLogin },
               inventory: { ...fresh.inventory, ...(parsed.inventory || {}) },
               homeTile: (() => {
                 if (parsed.homeTile && typeof parsed.homeTile.x === 'number' && typeof parsed.homeTile.y === 'number') {
@@ -2807,10 +2953,67 @@ export function initGameRuntime(hooks = {}) {
           return out;
         }
 
+        function ensureTroopTiers() {
+          if (!state.troops || typeof state.troops !== 'object') {
+            state.troops = { slinger: 0, clubman: 0, dinorider: 0 };
+          }
+          const hadTroopTiers = Boolean(state.troopTiers && typeof state.troopTiers === 'object');
+          if (!hadTroopTiers) {
+            state.troopTiers = createInitialTroopTiers(state.troops);
+          }
+          for (const tk of ['slinger', 'clubman', 'dinorider']) {
+            const totalOwned = Math.max(0, Math.floor(Number(state.troops[tk] || 0)));
+            const hadTkEntry = Boolean(
+              hadTroopTiers && state.troopTiers[tk] && typeof state.troopTiers[tk] === 'object'
+            );
+            if (!state.troopTiers[tk] || typeof state.troopTiers[tk] !== 'object') {
+              state.troopTiers[tk] = { 1: totalOwned, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0 };
+              continue;
+            }
+            let sum = 0;
+            for (let t = 1; t <= 8; t++) {
+              const c = Math.max(0, Math.floor(Number(state.troopTiers[tk][t] || 0)));
+              state.troopTiers[tk][t] = c;
+              sum += c;
+            }
+            if (sum < totalOwned) {
+              const diff = totalOwned - sum;
+              // Wenn gar keine Stufen-Soldaten hinterlegt waren, als Stufe 1 einordnen, sonst auf die aktuelle Max.-Stufe
+              const targetTier =
+                !hadTkEntry || sum === 0
+                  ? 1
+                  : getMaxUnlockedTroopTier(state.buildings?.[tk]?.level || 1);
+              state.troopTiers[tk][targetTier] = (state.troopTiers[tk][targetTier] || 0) + diff;
+            } else if (sum > totalOwned) {
+              let excess = sum - totalOwned;
+              for (let t = 1; t <= 8 && excess > 0; t++) {
+                const cur = state.troopTiers[tk][t] || 0;
+                if (cur <= 0) continue;
+                const take = Math.min(cur, excess);
+                state.troopTiers[tk][t] = cur - take;
+                excess -= take;
+              }
+            }
+          }
+          return state.troopTiers;
+        }
+
+        function getTroopTotalPowerForType(troopType) {
+          const tiers = ensureTroopTiers()[troopType] || {};
+          let sum = 0;
+          for (let t = 1; t <= 8; t++) {
+            const cnt = Math.max(0, Math.floor(Number(tiers[t] || 0)));
+            if (cnt > 0) {
+              sum += cnt * getTroopTierUnitPower(troopType, t);
+            }
+          }
+          return sum;
+        }
+
         function getTroopTotalPower() {
           let sum = 0;
           for (const key of Object.keys(TROOP_DEFS)) {
-            sum += ((state.troops && state.troops[key]) || 0) * TROOP_DEFS[key].powerPerUnit;
+            sum += getTroopTotalPowerForType(key);
           }
           return sum;
         }
@@ -3338,6 +3541,8 @@ export function initGameRuntime(hooks = {}) {
         }
 
         const trainingAmountDraft = { slinger: null, clubman: null, dinorider: null };
+        const upgradeFromTierDraft = { slinger: null, clubman: null, dinorider: null };
+        const upgradeAmountDraft = { slinger: null, clubman: null, dinorider: null };
 
         function getTroopBatchSize(troopType, bLvl) {
           const def = TROOP_DEFS[troopType];
@@ -3368,7 +3573,9 @@ export function initGameRuntime(hooks = {}) {
           if (!def) return {};
           const base = Math.max(1, getTroopBatchSize(troopType, bLvl));
           const qty = Math.max(1, Math.floor(Number(count || base)));
-          const ratio = qty / base;
+          const maxTier = getMaxUnlockedTroopTier(bLvl);
+          const tierCostMult = TROOP_TIER_MAP[maxTier]?.costMult || 1;
+          const ratio = (qty / base) * tierCostMult;
           const out = {};
           for (const [res, amt] of Object.entries(def.cost)) {
             out[res] = Math.max(1, Math.round(amt * ratio));
@@ -3406,6 +3613,137 @@ export function initGameRuntime(hooks = {}) {
           return best;
         }
 
+        // --- SOLDATEN AUFWERTEN (Stufe X -> aktuelle Maximalstufe, mit Batch-Limit & Regler) ---
+        function getTroopUpgradeBatchLimit(troopType, bLvl) {
+          // Pro Aufwertungs-Durchgang ist nur ein Teil-Kontingent möglich (nicht alle auf einmal)
+          const baseBatch = Math.max(1, getTroopBatchSize(troopType, bLvl));
+          return Math.max(3, Math.floor(baseBatch * 0.6));
+        }
+
+        function getSelectedUpgradeFromTier(troopType, bLvl) {
+          const maxTier = getMaxUnlockedTroopTier(bLvl);
+          if (maxTier <= 1) return 1;
+          const tiers = ensureTroopTiers()[troopType] || {};
+          const draft = upgradeFromTierDraft[troopType];
+          if (
+            typeof draft === 'number' &&
+            draft >= 1 &&
+            draft < maxTier &&
+            (tiers[draft] || 0) > 0
+          ) {
+            return draft;
+          }
+          for (let t = 1; t < maxTier; t++) {
+            if ((tiers[t] || 0) > 0) {
+              return t;
+            }
+          }
+          if (typeof draft === 'number' && draft >= 1 && draft < maxTier) {
+            return draft;
+          }
+          return 1;
+        }
+
+        function getMaxUpgradeSliderCount(troopType, fromTier, bLvl) {
+          const maxTier = getMaxUnlockedTroopTier(bLvl);
+          if (maxTier <= 1 || fromTier >= maxTier) return 0;
+          const tiers = ensureTroopTiers()[troopType] || {};
+          const avail = Math.max(0, Math.floor(Number(tiers[fromTier] || 0)));
+          if (avail <= 0) return 0;
+          const batchLimit = getTroopUpgradeBatchLimit(troopType, bLvl);
+          // Wenn mehr als 1 Soldat auf dieser Stufe vorhanden ist, nie alle auf einmal in einem Schub erlauben,
+          // sofern avail >= 4 oder avail > batchLimit
+          const notAllAtOnceCap =
+            avail >= 4 ? Math.min(batchLimit, avail - 1) : Math.min(batchLimit, avail);
+          return Math.max(1, notAllAtOnceCap);
+        }
+
+        function getSelectedUpgradeCount(troopType, fromTier, bLvl) {
+          const maxSlider = getMaxUpgradeSliderCount(troopType, fromTier, bLvl);
+          if (maxSlider <= 0) return 1;
+          const draft = upgradeAmountDraft[troopType];
+          if (typeof draft === 'number' && Number.isFinite(draft) && draft >= 1) {
+            return Math.max(1, Math.min(maxSlider, Math.floor(draft)));
+          }
+          return Math.max(1, Math.min(maxSlider, Math.ceil(maxSlider * 0.5)));
+        }
+
+        function getTroopUpgradeCost(troopType, fromTier, toTier, count, bLvl) {
+          const def = TROOP_DEFS[troopType];
+          if (!def) return {};
+          const base = Math.max(1, getTroopBatchSize(troopType, bLvl));
+          const qty = Math.max(1, Math.floor(Number(count || 1)));
+          const fromMult = TROOP_TIER_MAP[fromTier]?.costMult || 1;
+          const toMult = TROOP_TIER_MAP[toTier]?.costMult || 1.18;
+          const diffMult = Math.max(0.28, toMult - fromMult * 0.78);
+          const ratio = (qty / base) * diffMult;
+          const out = {};
+          for (const [res, amt] of Object.entries(def.cost)) {
+            out[res] = Math.max(1, Math.round(amt * ratio));
+          }
+          return out;
+        }
+
+        function getTroopUpgradeDurationSec(troopType, fromTier, toTier, count, bLvl) {
+          const trainDur = getTroopTrainingDurationSec(troopType, count, bLvl);
+          const tierJump = Math.max(1, toTier - fromTier);
+          const factor = Math.min(0.95, 0.45 + (tierJump - 1) * 0.08);
+          return Math.max(4, Math.round(trainDur * factor));
+        }
+
+        function getMaxAffordableUpgradeCount(troopType, fromTier, bLvl) {
+          const maxTier = getMaxUnlockedTroopTier(bLvl);
+          const maxSlider = getMaxUpgradeSliderCount(troopType, fromTier, bLvl);
+          if (maxSlider <= 0 || maxTier <= 1 || fromTier >= maxTier) return 0;
+          if (!canAfford(getTroopUpgradeCost(troopType, fromTier, maxTier, 1, bLvl))) return 0;
+          let lo = 1;
+          let hi = maxSlider;
+          let best = 1;
+          while (lo <= hi) {
+            const mid = (lo + hi) >> 1;
+            if (canAfford(getTroopUpgradeCost(troopType, fromTier, maxTier, mid, bLvl))) {
+              best = mid;
+              lo = mid + 1;
+            } else {
+              hi = mid - 1;
+            }
+          }
+          return best;
+        }
+
+        function setSelectedUpgradeFromTier(troopType, nextFromTier) {
+          const bLvl = state.buildings[troopType] ? state.buildings[troopType].level : 1;
+          const maxTier = getMaxUnlockedTroopTier(bLvl);
+          const parsed = Math.floor(Number(nextFromTier));
+          if (!Number.isFinite(parsed) || parsed < 1 || parsed >= maxTier) return;
+          upgradeFromTierDraft[troopType] = parsed;
+          const maxSlider = getMaxUpgradeSliderCount(troopType, parsed, bLvl);
+          if (maxSlider > 0) {
+            upgradeAmountDraft[troopType] = Math.max(
+              1,
+              Math.min(maxSlider, upgradeAmountDraft[troopType] || Math.ceil(maxSlider * 0.5))
+            );
+          }
+          const bodyEl = document.getElementById('sheetBody');
+          if (bodyEl && bodyEl.querySelector(`[data-barracks-train-root="${troopType}"]`)) {
+            bodyEl.innerHTML = buildBarracksTrainHTML(troopType);
+          }
+        }
+
+        function setSelectedUpgradeCount(troopType, rawValue, syncSource) {
+          const bLvl = state.buildings[troopType] ? state.buildings[troopType].level : 1;
+          const fromTier = getSelectedUpgradeFromTier(troopType, bLvl);
+          const maxSlider = Math.max(1, getMaxUpgradeSliderCount(troopType, fromTier, bLvl));
+          const parsed = Math.floor(Number(rawValue));
+          if (!Number.isFinite(parsed)) return;
+          const clamped = Math.max(1, Math.min(maxSlider, parsed));
+          upgradeAmountDraft[troopType] = clamped;
+          const bodyEl = document.getElementById('sheetBody');
+          if (bodyEl && bodyEl.querySelector(`[data-barracks-train-root="${troopType}"]`)) {
+            updateBarracksTrainDOM(bodyEl, troopType, syncSource);
+          }
+        }
+
         function setSelectedTrainingCount(troopType, rawValue, syncSource) {
           const bLvl = state.buildings[troopType] ? state.buildings[troopType].level : 1;
           const max = getTroopMaxBatchSize(troopType, bLvl);
@@ -3426,7 +3764,7 @@ export function initGameRuntime(hooks = {}) {
           const slots = ensureActiveTrainings();
           if (slots[troopType]) {
             SoundFX.play('error');
-            showToast(`In der ${BUILDINGS[troopType].shortName}-Kaserne läuft bereits eine Ausbildung.`, 'warn');
+            showToast(`In der ${BUILDINGS[troopType].shortName}-Kaserne läuft bereits ein Auftrag.`, 'warn');
             return;
           }
           const max = getTroopMaxBatchSize(troopType, bLvl);
@@ -3443,19 +3781,23 @@ export function initGameRuntime(hooks = {}) {
           }
           payCost(cost);
           const dur = getTroopTrainingDurationSec(troopType, count, bLvl);
+          const trainedTier = getMaxUnlockedTroopTier(bLvl);
+          const tierMeta = TROOP_TIER_MAP[trainedTier];
           const now = Date.now();
           slots[troopType] = {
             troopType,
             count,
+            mode: 'train',
+            toTier: trainedTier,
             startedAt: now,
             endsAt: now + dur * 1000
           };
           SoundFX.play('build');
-          showToast(`${count}× ${def.name} werden ausgebildet!`, 'ok');
+          showToast(`${count}× ${def.name} (${tierMeta.shortName}) werden ausgebildet!`, 'ok');
           pushVillageNotice({
             key: `train-${troopType}`,
             kind: 'train',
-            title: 'Ausbildung gestartet',
+            title: `Ausbildung (${tierMeta.shortName})`,
             detail: `${fmtNum(count)}× ${def.name} · Dauer ${fmtDuration(dur)}`,
             pct: 5
           });
@@ -3463,15 +3805,105 @@ export function initGameRuntime(hooks = {}) {
           renderAll();
         }
 
+        function startTroopUpgrade(troopType, customFromTier, customCount) {
+          const def = TROOP_DEFS[troopType];
+          const bLvl = state.buildings[troopType] ? state.buildings[troopType].level : 0;
+          if (!def || bLvl <= 0) return { ok: false, message: 'Kaserne noch nicht errichtet.' };
+          const maxTier = getMaxUnlockedTroopTier(bLvl);
+          if (maxTier <= 1) {
+            SoundFX.play('error');
+            const msg = `Baue ${BUILDINGS[troopType].name} auf Stufe 2+ aus, um Soldaten aufzuwerten.`;
+            showToast(msg, 'warn');
+            return { ok: false, message: msg };
+          }
+          const slots = ensureActiveTrainings();
+          if (slots[troopType]) {
+            SoundFX.play('error');
+            const msg = `In der ${BUILDINGS[troopType].shortName}-Kaserne läuft bereits ein Auftrag.`;
+            showToast(msg, 'warn');
+            return { ok: false, message: msg };
+          }
+          const fromTier =
+            typeof customFromTier === 'number' && customFromTier >= 1 && customFromTier < maxTier
+              ? Math.floor(customFromTier)
+              : getSelectedUpgradeFromTier(troopType, bLvl);
+          const tiers = ensureTroopTiers()[troopType];
+          const avail = Math.max(0, Math.floor(Number(tiers[fromTier] || 0)));
+          if (avail <= 0) {
+            SoundFX.play('error');
+            const msg = `Keine Soldaten auf Stufe ${fromTier} zum Aufwerten vorhanden.`;
+            showToast(msg, 'warn');
+            return { ok: false, message: msg };
+          }
+          const maxSlider = getMaxUpgradeSliderCount(troopType, fromTier, bLvl);
+          const requested =
+            typeof customCount === 'number' && Number.isFinite(customCount)
+              ? customCount
+              : getSelectedUpgradeCount(troopType, fromTier, bLvl);
+          const count = Math.max(1, Math.min(maxSlider, Math.floor(requested)));
+          const cost = getTroopUpgradeCost(troopType, fromTier, maxTier, count, bLvl);
+          if (!canAfford(cost)) {
+            SoundFX.play('error');
+            const msg = 'Nicht genügend Ressourcen für diese Soldaten-Aufwertung.';
+            showToast(msg, 'err');
+            return { ok: false, message: msg };
+          }
+
+          payCost(cost);
+          // Ziehe die Soldaten für die Dauer der Aufwertung aus der niedrigeren Stufe ab
+          tiers[fromTier] = Math.max(0, avail - count);
+          state.troops[troopType] = Math.max(0, (state.troops[troopType] || 0) - count);
+
+          const dur = getTroopUpgradeDurationSec(troopType, fromTier, maxTier, count, bLvl);
+          const now = Date.now();
+          slots[troopType] = {
+            troopType,
+            count,
+            mode: 'upgrade',
+            fromTier,
+            toTier: maxTier,
+            startedAt: now,
+            endsAt: now + dur * 1000
+          };
+          upgradeAmountDraft[troopType] = count;
+          SoundFX.play('build');
+          const msg = `${count}× ${def.name} werden von St. ${fromTier} auf Max. St. ${maxTier} aufgewertet!`;
+          showToast(msg, 'ok');
+          pushVillageNotice({
+            key: `train-${troopType}`,
+            kind: 'train',
+            title: `Soldaten-Aufwertung (St. ${fromTier} → St. ${maxTier})`,
+            detail: `${fmtNum(count)}× ${def.name} · Dauer ${fmtDuration(dur)}`,
+            pct: 5
+          });
+          saveState();
+          renderAll();
+          return { ok: true, count, fromTier, toTier: maxTier, message: msg };
+        }
+
         function finishActiveTraining(troopType) {
           const slots = ensureActiveTrainings();
           const job = slots[troopType];
           if (!job) return null;
           const { count } = job;
-          if (!state.troops) state.troops = { slinger: 0, clubman: 0, dinorider: 0 };
+          const bLvl = state.buildings[troopType] ? state.buildings[troopType].level : 1;
+          const targetTier =
+            typeof job.toTier === 'number' && job.toTier >= 1 && job.toTier <= 8
+              ? job.toTier
+              : getMaxUnlockedTroopTier(bLvl);
+          ensureTroopTiers();
           state.troops[troopType] = (state.troops[troopType] || 0) + count;
+          state.troopTiers[troopType][targetTier] =
+            (state.troopTiers[troopType][targetTier] || 0) + count;
           slots[troopType] = null;
-          return { troopType, name: TROOP_DEFS[troopType].name, count };
+          return {
+            troopType,
+            name: TROOP_DEFS[troopType].name,
+            count,
+            mode: job.mode || 'train',
+            fromTier: job.fromTier || null,
+            toTier: targetTier
+          };
         }
 
         function finishReadyTrainings(now) {
@@ -8737,14 +9169,17 @@ export function initGameRuntime(hooks = {}) {
         function getBarracksTrainRenderSignature(troopType) {
           const bLvl = state.buildings[troopType] ? state.buildings[troopType].level : 0;
           const activeJob = getActiveTraining(troopType);
+          const tiers = ensureTroopTiers()[troopType] || {};
+          const tierSig = [1, 2, 3, 4, 5, 6, 7, 8].map((t) => tiers[t] || 0).join(',');
+          const fromTier = getSelectedUpgradeFromTier(troopType, bLvl);
           const slotSig = ['slinger', 'clubman', 'dinorider']
             .map((tk) => {
               const lvl = state.buildings[tk] ? state.buildings[tk].level : 0;
               const job = getActiveTraining(tk);
-              return `${tk}:${lvl > 0 ? 1 : 0}:${job ? 1 : 0}`;
+              return `${tk}:${lvl > 0 ? 1 : 0}:${job ? `${job.mode || 'train'}-${job.count}` : 0}`;
             })
             .join('|');
-          return `${troopType}:${bLvl}:${activeJob ? 'active' : 'idle'}:${slotSig}`;
+          return `${troopType}:${bLvl}:${activeJob ? `${activeJob.mode || 'train'}-${activeJob.count}` : 'idle'}:${fromTier}:${tierSig}:${slotSig}`;
         }
 
         function updateBarracksTrainDOM(bodyEl, troopType, syncSource) {
@@ -8754,15 +9189,20 @@ export function initGameRuntime(hooks = {}) {
           const bState = state.buildings[troopType];
           const bLvl = bState ? bState.level : 0;
           const count = (state.troops && state.troops[troopType]) || 0;
+          const maxTier = getMaxUnlockedTroopTier(bLvl);
+          const maxTierUnitPower = getTroopTierUnitPower(troopType, maxTier);
+          const totalPowerForType = getTroopTotalPowerForType(troopType);
           const now = Date.now();
 
           const tabBtn = bodyEl.querySelector('[data-barracks-tab="train"]');
           if (tabBtn) tabBtn.textContent = `Ausbildung (${count})`;
 
           const statCountEl = bodyEl.querySelector('[data-train-stat-count]');
-          if (statCountEl) statCountEl.textContent = `${fmtNum(count)} (${def.role})`;
+          if (statCountEl) statCountEl.textContent = `${fmtNum(count)} (${def.role} · Max. St. ${maxTier})`;
           const statPowerEl = bodyEl.querySelector('[data-train-stat-power]');
-          if (statPowerEl) statPowerEl.textContent = `${fmtNum(count * def.powerPerUnit)} (${def.powerPerUnit}/Einh.)`;
+          if (statPowerEl) {
+            statPowerEl.textContent = `${fmtNum(totalPowerForType)} (${maxTierUnitPower} KK/Einh. auf St. ${maxTier})`;
+          }
 
           // Simultan-Übersicht aller 3 Kasernen live aktualisieren
           for (const tk of ['slinger', 'clubman', 'dinorider']) {
@@ -8774,9 +9214,10 @@ export function initGameRuntime(hooks = {}) {
               chipStatus.textContent = 'Nicht gebaut';
             } else if (job) {
               const rem = Math.max(0, (job.endsAt - now) / 1000);
-              chipStatus.textContent = `${job.count}× · ${fmtClock(rem)}`;
+              const prefix = job.mode === 'upgrade' ? `Aufw. ${job.count}×` : `${job.count}×`;
+              chipStatus.textContent = `${prefix} · ${fmtClock(rem)}`;
             } else {
-              chipStatus.textContent = 'Bereit';
+              chipStatus.textContent = `St. ${getMaxUnlockedTroopTier(tLvl)} bereit`;
             }
           }
 
@@ -8799,6 +9240,7 @@ export function initGameRuntime(hooks = {}) {
             return;
           }
 
+          // 1) Ausbildungs-Schieberegler aktualisieren
           const selected = getSelectedTrainingCount(troopType, bLvl);
           const maxBatch = getTroopMaxBatchSize(troopType, bLvl);
           const maxAff = getMaxAffordableTroopCount(troopType, bLvl);
@@ -8825,12 +9267,12 @@ export function initGameRuntime(hooks = {}) {
 
           const summaryEl = bodyEl.querySelector('[data-train-summary]');
           if (summaryEl) {
-            summaryEl.textContent = `+${fmtNum(selected * def.powerPerUnit)} Kampfkraft · Dauer: ${fmtDuration(dur)}`;
+            summaryEl.textContent = `+${fmtNum(selected * maxTierUnitPower)} Kampfkraft (St. ${maxTier}) · Dauer: ${fmtDuration(dur)}`;
           }
 
           const costTitleEl = bodyEl.querySelector('[data-train-cost-title]');
           if (costTitleEl) {
-            costTitleEl.textContent = `Ausbildungskosten für ${fmtNum(selected)}× ${def.name} (${fmtDuration(dur)})`;
+            costTitleEl.textContent = `Ausbildungskosten für ${fmtNum(selected)}× ${def.name} (St. ${maxTier} · ${fmtDuration(dur)})`;
           }
 
           for (const [res, amt] of Object.entries(cost)) {
@@ -8861,7 +9303,84 @@ export function initGameRuntime(hooks = {}) {
                 ? 'Gebäude zuerst errichten'
                 : !affordable
                 ? 'Ressourcen fehlen'
-                : `${fmtNum(selected)}× ${def.name} ausbilden (${fmtDuration(dur)})`;
+                : `${fmtNum(selected)}× ${def.name} (St. ${maxTier}) ausbilden (${fmtDuration(dur)})`;
+          }
+
+          // 2) Aufwerten-Schieberegler aktualisieren (Stufe X -> Max. Stufe Y)
+          if (maxTier >= 2) {
+            const fromTier = getSelectedUpgradeFromTier(troopType, bLvl);
+            const tiers = ensureTroopTiers()[troopType] || {};
+            const availFrom = Math.max(0, Math.floor(Number(tiers[fromTier] || 0)));
+            const maxUpgSlider = getMaxUpgradeSliderCount(troopType, fromTier, bLvl);
+            const selectedUpg = getSelectedUpgradeCount(troopType, fromTier, bLvl);
+            const maxAffUpg = getMaxAffordableUpgradeCount(troopType, fromTier, bLvl);
+            const upgCost = getTroopUpgradeCost(troopType, fromTier, maxTier, selectedUpg, bLvl);
+            const upgDur = getTroopUpgradeDurationSec(troopType, fromTier, maxTier, selectedUpg, bLvl);
+            const upgAffordable = availFrom > 0 && maxUpgSlider > 0 && canAfford(upgCost);
+            const powerGainPerUnit = Math.max(
+              1,
+              getTroopTierUnitPower(troopType, maxTier) - getTroopTierUnitPower(troopType, fromTier)
+            );
+
+            const upgRangeEl = bodyEl.querySelector(`[data-upgrade-range="${troopType}"]`);
+            const upgInputEl = bodyEl.querySelector(`[data-upgrade-input="${troopType}"]`);
+            if (upgRangeEl && syncSource !== 'upgrade-range') {
+              upgRangeEl.max = String(Math.max(1, maxUpgSlider));
+              upgRangeEl.value = String(selectedUpg);
+              upgRangeEl.disabled = maxUpgSlider <= 0;
+            }
+            if (
+              upgInputEl &&
+              syncSource !== 'upgrade-input' &&
+              document.activeElement !== upgInputEl
+            ) {
+              upgInputEl.max = String(Math.max(1, maxUpgSlider));
+              upgInputEl.value = String(selectedUpg);
+              upgInputEl.disabled = maxUpgSlider <= 0;
+            }
+
+            const upgHintEl = bodyEl.querySelector('[data-upgrade-limit-hint]');
+            if (upgHintEl) {
+              upgHintEl.textContent =
+                availFrom > 0
+                  ? `Vorhanden: ${fmtNum(availFrom)}× St. ${fromTier} · Max. pro Schub: ${fmtNum(maxUpgSlider)}×`
+                  : `Keine Soldaten auf St. ${fromTier} vorhanden`;
+            }
+
+            const upgSummaryEl = bodyEl.querySelector('[data-upgrade-summary]');
+            if (upgSummaryEl) {
+              upgSummaryEl.textContent = `St. ${fromTier} → Max. St. ${maxTier} · +${fmtNum(selectedUpg * powerGainPerUnit)} Kampfkraft (+${powerGainPerUnit}/Einh.) · Dauer: ${fmtDuration(upgDur)}`;
+            }
+
+            for (const [res, amt] of Object.entries(upgCost)) {
+              const have = Math.floor(state.resources[res] || 0);
+              const itemEl = bodyEl.querySelector(`[data-upgrade-cost-item="${res}"]`);
+              if (itemEl) {
+                itemEl.classList.toggle('enough', have >= amt);
+                itemEl.classList.toggle('short', have < amt);
+              }
+              const numsEl = bodyEl.querySelector(`[data-upgrade-cost-nums="${res}"]`);
+              if (numsEl) {
+                numsEl.textContent = `${fmtNum(have)} / ${fmtNum(amt)}`;
+              }
+            }
+
+            const upgAffBtn = bodyEl.querySelector('[data-upgrade-preset="affordable"]');
+            if (upgAffBtn) {
+              upgAffBtn.disabled = maxAffUpg <= 0;
+              upgAffBtn.textContent = maxAffUpg > 0 ? `Leistbar (${fmtNum(maxAffUpg)})` : 'Leistbar (0)';
+            }
+
+            const upgCtaBtn = bodyEl.querySelector(`[data-upgrade-troop="${troopType}"]`);
+            if (upgCtaBtn) {
+              upgCtaBtn.disabled = !upgAffordable;
+              upgCtaBtn.textContent =
+                availFrom <= 0
+                  ? `Keine St. ${fromTier} ${def.name} zum Aufwerten`
+                  : !canAfford(upgCost)
+                  ? 'Ressourcen für Aufwertung fehlen'
+                  : `${fmtNum(selectedUpg)}× St. ${fromTier} → St. ${maxTier} aufwerten (${fmtDuration(upgDur)})`;
+            }
           }
         }
 
@@ -8870,6 +9389,12 @@ export function initGameRuntime(hooks = {}) {
           const bState = state.buildings[troopType];
           const count = (state.troops && state.troops[troopType]) || 0;
           const bLvl = bState ? bState.level : 0;
+          const maxTier = getMaxUnlockedTroopTier(bLvl);
+          const maxTierMeta = TROOP_TIER_MAP[maxTier];
+          const maxTierUnitPower = getTroopTierUnitPower(troopType, maxTier);
+          const totalPowerForType = getTroopTotalPowerForType(troopType);
+          const tiers = ensureTroopTiers()[troopType] || {};
+
           const baseBatch = getTroopBatchSize(troopType, bLvl);
           const maxBatch = getTroopMaxBatchSize(troopType, bLvl);
           const selected = getSelectedTrainingCount(troopType, bLvl);
@@ -8886,14 +9411,15 @@ export function initGameRuntime(hooks = {}) {
               const tLvl = state.buildings[tk] ? state.buildings[tk].level : 0;
               const job = getActiveTraining(tk);
               const isCurrent = tk === troopType;
-              let statusText = 'Bereit';
+              let statusText = `St. ${getMaxUnlockedTroopTier(tLvl)} bereit`;
               let stateClass = 'is-idle';
               if (tLvl <= 0) {
                 statusText = 'Nicht gebaut';
                 stateClass = 'is-locked';
               } else if (job) {
                 const rem = Math.max(0, (job.endsAt - now) / 1000);
-                statusText = `${job.count}× · ${fmtClock(rem)}`;
+                const prefix = job.mode === 'upgrade' ? `Aufw. ${job.count}×` : `${job.count}×`;
+                statusText = `${prefix} · ${fmtClock(rem)}`;
                 stateClass = 'is-running';
               }
               return `
@@ -8904,6 +9430,161 @@ export function initGameRuntime(hooks = {}) {
               `;
             })
             .join('');
+
+          // 8 Stärke-Kategorien (Stufe 1 bis Stufe 8 je nach Lager-Stufe)
+          const tierCardsHtml = TROOP_TIER_DEFS.map((tDef) => {
+            const tCount = Math.max(0, Math.floor(Number(tiers[tDef.tier] || 0)));
+            const tPower = getTroopTierUnitPower(troopType, tDef.tier);
+            const isUnlocked = bLvl >= tDef.reqBuildingLevel;
+            const isMaxCurrent = bLvl > 0 && tDef.tier === maxTier;
+            const canUpgradeThis = isUnlocked && tDef.tier < maxTier && tCount > 0;
+            return `
+              <div class="barracks-tier-card ${isUnlocked ? 'is-unlocked' : 'is-locked'} ${isMaxCurrent ? 'is-max-tier' : ''} ${tCount > 0 ? 'has-troops' : ''}" style="--tier-col:${tDef.color};">
+                <div class="barracks-tier-top">
+                  <span class="barracks-tier-badge mono" style="color:${tDef.color};border-color:${tDef.color}55;">St. ${tDef.tier} · Kat. ${tDef.roman}</span>
+                  <span class="barracks-tier-power mono">${tPower} KK</span>
+                </div>
+                <div class="barracks-tier-title">${tDef.title}</div>
+                <div class="barracks-tier-bottom">
+                  <strong class="barracks-tier-count mono">${fmtNum(tCount)}×</strong>
+                  <span class="barracks-tier-status">${
+                    isMaxCurrent
+                      ? 'Aktuelle Max.-Stufe'
+                      : isUnlocked
+                      ? canUpgradeThis
+                        ? 'Aufwertbar ↑'
+                        : 'Freigeschaltet'
+                      : `Ab Lager St. ${tDef.reqBuildingLevel}`
+                  }</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          // Aufwerten-Sektion (niedrigere Soldaten -> aktuelle Maximalstufe, mit Regler & Batch-Limit)
+          const fromTier = getSelectedUpgradeFromTier(troopType, bLvl);
+          const availFrom = Math.max(0, Math.floor(Number(tiers[fromTier] || 0)));
+          const maxUpgSlider = getMaxUpgradeSliderCount(troopType, fromTier, bLvl);
+          const selectedUpg = getSelectedUpgradeCount(troopType, fromTier, bLvl);
+          const maxAffUpg = getMaxAffordableUpgradeCount(troopType, fromTier, bLvl);
+          const upgCost = getTroopUpgradeCost(troopType, fromTier, Math.max(2, maxTier), selectedUpg, bLvl);
+          const upgDur = getTroopUpgradeDurationSec(troopType, fromTier, Math.max(2, maxTier), selectedUpg, bLvl);
+          const powerGainPerUnit = Math.max(
+            1,
+            getTroopTierUnitPower(troopType, Math.max(2, maxTier)) - getTroopTierUnitPower(troopType, fromTier)
+          );
+          const halfUpg = Math.max(1, Math.ceil(maxUpgSlider * 0.5));
+
+          let upgradeSectionHtml = '';
+          if (maxTier <= 1) {
+            const st1Count = Math.max(0, Math.floor(Number(tiers[1] || 0)));
+            upgradeSectionHtml = `
+              <div class="barracks-upgrade-card is-locked-preview">
+                <div class="barracks-qty-head">
+                  <span class="barracks-qty-title">Soldaten aufwerten (Stufe 1 → Max. Stufe)</span>
+                  <span class="barracks-qty-hint mono">Freischaltung ab Lager Stufe 2</span>
+                </div>
+                <p class="info-line" style="margin:4px 0 8px; font-size:11.5px;">
+                  Du besitzt aktuell <strong>${fmtNum(st1Count)}× Stufe-1-${def.name}</strong>. Baue dieses Lager auf <strong>Stufe 2 bis 8</strong> aus, um deine niedrigeren Soldaten per Schieberegler schubweise auf die jeweils verfügbare Maximalstufe aufzuwerten!
+                </p>
+              </div>
+            `;
+          } else {
+            const lowerTierPills = TROOP_TIER_DEFS.filter((t) => t.tier < maxTier)
+              .map((t) => {
+                const c = Math.max(0, Math.floor(Number(tiers[t.tier] || 0)));
+                const active = t.tier === fromTier;
+                return `
+                  <button
+                    type="button"
+                    class="barracks-upgrade-tier-pill ${active ? 'active' : ''} ${c > 0 ? 'has-stock' : ''}"
+                    data-upgrade-from-tier="${t.tier}"
+                    data-upgrade-troop-target="${troopType}"
+                  >
+                    <span>St. ${t.tier} (${t.roman})</span>
+                    <strong class="mono">${fmtNum(c)}×</strong>
+                  </button>
+                `;
+              })
+              .join('');
+
+            const upgAffordable = availFrom > 0 && maxUpgSlider > 0 && canAfford(upgCost);
+            const upgBtnLabel =
+              availFrom <= 0
+                ? `Keine St. ${fromTier} ${def.name} zum Aufwerten`
+                : !canAfford(upgCost)
+                ? 'Ressourcen für Aufwertung fehlen'
+                : `${fmtNum(selectedUpg)}× St. ${fromTier} → St. ${maxTier} aufwerten (${fmtDuration(upgDur)})`;
+
+            upgradeSectionHtml = `
+              <div class="barracks-upgrade-card">
+                <div class="barracks-qty-head">
+                  <span class="barracks-qty-title">Soldaten aufwerten (St. ${fromTier} → Max. St. ${maxTier} · Kat. ${maxTierMeta.roman})</span>
+                  <span class="barracks-qty-hint mono" data-upgrade-limit-hint>${
+                    availFrom > 0
+                      ? `Vorhanden: ${fmtNum(availFrom)}× St. ${fromTier} · Max. pro Schub: ${fmtNum(maxUpgSlider)}×`
+                      : `Keine Soldaten auf St. ${fromTier} vorhanden`
+                  }</span>
+                </div>
+                <p class="info-line" style="margin:2px 0 8px; font-size:11.5px;">
+                  Aufwertungen bringen niedrigere Soldaten immer direkt auf deine verfügbare Maximalstufe (<strong>Stufe ${maxTier} · ${maxTierMeta.title}</strong>). Pro Durchgang kann nur ein Teil-Kontingent aufgewertet werden.
+                </p>
+                <div class="barracks-upgrade-tier-selector" role="group" aria-label="Niedrigere Soldatenstufe zum Aufwerten wählen">
+                  ${lowerTierPills}
+                </div>
+                <div class="barracks-qty-controls">
+                  <input
+                    type="range"
+                    class="barracks-qty-slider"
+                    data-upgrade-range="${troopType}"
+                    min="1"
+                    max="${Math.max(1, maxUpgSlider)}"
+                    step="1"
+                    value="${selectedUpg}"
+                    aria-label="Anzahl ${def.name} zum Aufwerten"
+                    ${maxUpgSlider <= 0 ? 'disabled' : ''}
+                  />
+                  <input
+                    type="number"
+                    class="barracks-qty-input mono"
+                    data-upgrade-input="${troopType}"
+                    min="1"
+                    max="${Math.max(1, maxUpgSlider)}"
+                    step="1"
+                    inputmode="numeric"
+                    value="${selectedUpg}"
+                    aria-label="Menge ${def.name} zum Aufwerten eingeben"
+                    ${maxUpgSlider <= 0 ? 'disabled' : ''}
+                  />
+                </div>
+                <div class="barracks-qty-presets">
+                  <button type="button" class="barracks-preset-btn" data-upgrade-preset="one" data-upgrade-troop-target="${troopType}" ${maxUpgSlider <= 0 ? 'disabled' : ''}>1×</button>
+                  <button type="button" class="barracks-preset-btn" data-upgrade-preset="half" data-upgrade-troop-target="${troopType}" ${maxUpgSlider <= 0 ? 'disabled' : ''}>50% (${fmtNum(halfUpg)})</button>
+                  <button type="button" class="barracks-preset-btn" data-upgrade-preset="affordable" data-upgrade-troop-target="${troopType}" ${maxUpgSlider <= 0 || maxAffUpg <= 0 ? 'disabled' : ''}>${
+                    maxAffUpg > 0 ? `Leistbar (${fmtNum(maxAffUpg)})` : 'Leistbar (0)'
+                  }</button>
+                  <button type="button" class="barracks-preset-btn" data-upgrade-preset="max" data-upgrade-troop-target="${troopType}" ${maxUpgSlider <= 0 ? 'disabled' : ''}>Max. Schub (${fmtNum(maxUpgSlider)})</button>
+                </div>
+                <div class="barracks-qty-summary" data-upgrade-summary>
+                  St. ${fromTier} → Max. St. ${maxTier} · +${fmtNum(selectedUpg * powerGainPerUnit)} Kampfkraft (+${powerGainPerUnit}/Einh.) · Dauer: ${fmtDuration(upgDur)}
+                </div>
+                <div class="cost-grid" style="margin-top:8px;">
+                  ${Object.entries(upgCost)
+                    .map(([res, amt]) => {
+                      const have = Math.floor(state.resources[res] || 0);
+                      return `
+                        <div class="cost-item ${have >= amt ? 'enough' : 'short'}" data-upgrade-cost-item="${res}">
+                          <span>${RESOURCE_LABELS[res]}</span>
+                          <span class="cost-nums" data-upgrade-cost-nums="${res}">${fmtNum(have)} / ${fmtNum(amt)}</span>
+                        </div>
+                      `;
+                    })
+                    .join('')}
+                </div>
+                <button class="btn-primary barracks-upgrade-cta" style="margin-top:10px;" data-upgrade-troop="${troopType}" ${upgAffordable ? '' : 'disabled'}>${upgBtnLabel}</button>
+              </div>
+            `;
+          }
 
           let html = `
             <div data-barracks-train-root="${troopType}">
@@ -8918,12 +9599,20 @@ export function initGameRuntime(hooks = {}) {
               <div class="stat-grid">
                 <div class="stat-box">
                   <div class="stat-label">Ausgebildete ${def.name}</div>
-                  <div class="stat-value" data-train-stat-count>${fmtNum(count)} (${def.role})</div>
+                  <div class="stat-value" data-train-stat-count>${fmtNum(count)} (${def.role} · Max. St. ${maxTier})</div>
                 </div>
                 <div class="stat-box">
-                  <div class="stat-label">Kampfkraft dieser Einheit</div>
-                  <div class="stat-value" style="color:#fbbf24;" data-train-stat-power>${fmtNum(count * def.powerPerUnit)} (${def.powerPerUnit}/Einh.)</div>
+                  <div class="stat-label">Gesamte Kampfkraft</div>
+                  <div class="stat-value" style="color:#fbbf24;" data-train-stat-power>${fmtNum(totalPowerForType)} (${maxTierUnitPower} KK/Einh. auf St. ${maxTier})</div>
                 </div>
+              </div>
+
+              <div class="barracks-tiers-section">
+                <div class="barracks-tiers-head">
+                  <span class="sheet-section-title" style="margin:0;">8 Soldaten-Stärke-Kategorien (Lager St. ${bLvl} → Max. Soldaten St. ${maxTier})</span>
+                  <span class="barracks-tiers-sub mono">Kat. I – VIII</span>
+                </div>
+                <div class="barracks-tiers-grid">${tierCardsHtml}</div>
               </div>
           `;
 
@@ -8933,16 +9622,20 @@ export function initGameRuntime(hooks = {}) {
             const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
             const sapCost = getSapphireInstantCost(rem);
             const canSap = getSapphireBalance() >= sapCost;
+            const jobTitle =
+              activeJob.mode === 'upgrade'
+                ? `Aufwertung (${fmtNum(activeJob.count)}× ${def.name}: St. ${activeJob.fromTier || 1} → St. ${activeJob.toTier || maxTier}) läuft...`
+                : `Ausbildung (${fmtNum(activeJob.count)}× ${def.name} · St. ${activeJob.toTier || maxTier}) läuft...`;
             html += `
               <div class="barracks-active-card">
-                <div class="queue-title"><span>Ausbildung (${fmtNum(activeJob.count)}× ${def.name}) läuft...</span><span class="mono" data-train-active-rem>${fmtClock(rem)}</span></div>
+                <div class="queue-title"><span>${jobTitle}</span><span class="mono" data-train-active-rem>${fmtClock(rem)}</span></div>
                 <div class="prog-bar"><div class="prog-fill" data-train-active-fill style="width:${pct.toFixed(1)}%"></div></div>
                 <button type="button" class="sapphire-speedup-btn" data-sapphire-speedup="train:${troopType}" ${canSap ? '' : 'disabled'}>
                   ${SAPPHIRE_ICON_SVG}
                   <span>Mit <strong class="mono" data-sap-cost>${sapCost}</strong> Saphiren sofort abschließen</span>
                 </button>
                 <p class="info-line" style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">
-                  Wechsle oben auf eine andere Kaserne, um gleichzeitig weitere Truppentypen auszubilden.
+                  Wechsle oben auf eine andere Kaserne, um gleichzeitig weitere Truppentypen auszubilden oder aufzuwerten.
                 </p>
               </div>
             `;
@@ -8954,14 +9647,15 @@ export function initGameRuntime(hooks = {}) {
                 ? 'Gebäude zuerst errichten'
                 : !affordable
                 ? 'Ressourcen fehlen'
-                : `${fmtNum(selected)}× ${def.name} ausbilden (${fmtDuration(dur)})`;
+                : `${fmtNum(selected)}× ${def.name} (St. ${maxTier}) ausbilden (${fmtDuration(dur)})`;
 
             const doubleBatch = Math.min(maxBatch, baseBatch * 2);
 
             html += `
+              ${upgradeSectionHtml}
               <div class="barracks-qty-card">
                 <div class="barracks-qty-head">
-                  <span class="barracks-qty-title">Ausbildungsmenge wählen</span>
+                  <span class="barracks-qty-title">Neue ${def.name} ausbilden (${maxTierMeta.shortName} · ${maxTierMeta.title})</span>
                   <span class="barracks-qty-hint" data-train-affordable-hint>${
                     maxAff > 0 ? `Max. leistbar: ${fmtNum(maxAff)} / ${fmtNum(maxBatch)}` : `Max. Kapazität: ${fmtNum(maxBatch)}`
                   }</span>
@@ -8999,10 +9693,10 @@ export function initGameRuntime(hooks = {}) {
                   }</button>
                   <button type="button" class="barracks-preset-btn" data-train-preset="max" data-train-troop-target="${troopType}" ${bLvl <= 0 ? 'disabled' : ''}>Max (${fmtNum(maxBatch)})</button>
                 </div>
-                <div class="barracks-qty-summary" data-train-summary>+${fmtNum(selected * def.powerPerUnit)} Kampfkraft · Dauer: ${fmtDuration(dur)}</div>
+                <div class="barracks-qty-summary" data-train-summary>+${fmtNum(selected * maxTierUnitPower)} Kampfkraft (St. ${maxTier}) · Dauer: ${fmtDuration(dur)}</div>
               </div>
               <div>
-                <p class="sheet-section-title" data-train-cost-title>Ausbildungskosten für ${fmtNum(selected)}× ${def.name} (${fmtDuration(dur)})</p>
+                <p class="sheet-section-title" data-train-cost-title>Ausbildungskosten für ${fmtNum(selected)}× ${def.name} (St. ${maxTier} · ${fmtDuration(dur)})</p>
                 <div class="cost-grid">
                   ${Object.entries(cost)
                     .map(([res, amt]) => {
@@ -10497,6 +11191,302 @@ export function initGameRuntime(hooks = {}) {
         }
 
         let selectedEmptyTile = null;
+        let selectedWorldNodePreviewId = null;
+
+        function getWorldNodeUnitAndResourceSummary(nodeId) {
+          const info = getWorldNodeInfo(nodeId);
+          if (!info) return null;
+          const nState = getWorldNodeState(nodeId);
+          const pos = getNodePos(nodeId);
+          const march = getActiveMarchForNode(nodeId);
+          const enemyOcc = getEnemyNodeOccupant(nodeId);
+
+          const reqUnitTier = Math.max(1, Math.min(8, Math.floor(Number(info.level || 1))));
+          const reqTierDef = TROOP_TIER_MAP[reqUnitTier] || TROOP_TIER_DEFS[0];
+          const reqUnitCount = Math.max(2, reqUnitTier * 3);
+          const reqCombatPower = enemyOcc
+            ? Math.max(50, Math.round((enemyOcc.squadPower || 50) * 1.05))
+            : Math.max(30, reqUnitTier * 45);
+
+          const tiersByTroop = ensureTroopTiers();
+          let highestOwnedTier = 1;
+          let highestUnlockedTier = 1;
+          let qualifiedUnitsOwned = 0;
+          let totalOwnedSoldiers = 0;
+          let totalAvailSoldiers = 0;
+
+          for (const tk of ['slinger', 'clubman', 'dinorider']) {
+            const bLvl = (state.buildings && state.buildings[tk] && state.buildings[tk].level) || 0;
+            const unlockedT = getMaxUnlockedTroopTier(bLvl);
+            if (unlockedT > highestUnlockedTier) highestUnlockedTier = unlockedT;
+
+            const avail = getAvailableTroopCount(tk);
+            totalAvailSoldiers += avail;
+
+            const tMap = (tiersByTroop && tiersByTroop[tk]) || {};
+            for (let t = 1; t <= 8; t++) {
+              const cnt = Math.max(0, Math.floor(Number(tMap[t] || 0)));
+              if (cnt > 0) {
+                totalOwnedSoldiers += cnt;
+                if (t > highestOwnedTier) highestOwnedTier = t;
+                if (t >= reqUnitTier) qualifiedUnitsOwned += cnt;
+              }
+            }
+          }
+
+          const playerTierDef = TROOP_TIER_MAP[highestOwnedTier] || TROOP_TIER_DEFS[0];
+          const isTierMet =
+            highestOwnedTier >= reqUnitTier &&
+            (qualifiedUnitsOwned >= Math.min(reqUnitCount, Math.max(1, totalOwnedSoldiers)) || reqUnitTier === 1);
+
+          // Vorschau-Trupp (freie Helden & Soldaten) für erwartete Beute berechnen
+          const busyHeroes = getDeployedHeroIds();
+          const previewHeroes = HEROES_LIST.filter(
+            (h) => state.heroes && state.heroes[h.id] && state.heroes[h.id].unlocked && !busyHeroes.has(h.id)
+          )
+            .sort((a, b) => getHeroPower(b, state.heroes[b.id]) - getHeroPower(a, state.heroes[a.id]))
+            .slice(0, 3)
+            .map((h) => h.id);
+          const previewTroops = {
+            slinger: getAvailableTroopCount('slinger'),
+            clubman: getAvailableTroopCount('clubman'),
+            dinorider: getAvailableTroopCount('dinorider')
+          };
+          const hasCombatForce = previewHeroes.length > 0 || totalAvailSoldiers > 0;
+          const carryCap = computeGatherCarryCapacity(info, previewHeroes, previewTroops);
+          const remaining = Math.max(0, Number(nState.remaining || 0));
+          const expectedYield = Math.min(remaining, carryCap);
+          const tierBonusPct = highestOwnedTier >= reqUnitTier ? Math.min(35, 8 + reqUnitTier * 3) : 0;
+          const bonusYield = tierBonusPct > 0 ? Math.round(expectedYield * (tierBonusPct / 100)) : 0;
+          const travelSec = getWorldMarchTravelSec(pos || info);
+          const gatherSec = getWorldGatherDurationSec(
+            info,
+            Math.max(1, expectedYield || info.capacity),
+            previewHeroes,
+            previewTroops
+          );
+          const squadInfo = computeGatherSquadPower(
+            previewHeroes,
+            previewTroops,
+            hasCombatForce ? 0 : info.workersNeeded
+          );
+          const coordX = pos ? pos.coordX : Math.round((info.xPct / 100) * WORLD_GRID_COLS);
+          const coordY = pos ? pos.coordY : Math.round((info.yPct / 100) * WORLD_GRID_ROWS);
+
+          return {
+            info,
+            nState,
+            pos,
+            march,
+            enemyOcc,
+            coordX,
+            coordY,
+            reqUnitTier,
+            reqTierDef,
+            reqUnitCount,
+            reqCombatPower,
+            highestOwnedTier,
+            highestUnlockedTier,
+            playerTierDef,
+            qualifiedUnitsOwned,
+            totalOwnedSoldiers,
+            totalAvailSoldiers,
+            isTierMet,
+            carryCap,
+            remaining,
+            capacity: info.capacity,
+            expectedYield,
+            tierBonusPct,
+            bonusYield,
+            travelSec,
+            gatherSec,
+            squadPower: squadInfo.total,
+            hasCombatForce,
+            previewHeroCount: previewHeroes.length
+          };
+        }
+
+        function clearWorldNodePreview() {
+          if (!selectedWorldNodePreviewId) return;
+          selectedWorldNodePreviewId = null;
+          const popup = document.getElementById('wmNodeInfoPopup');
+          if (popup) {
+            popup.classList.remove('visible');
+            popup.innerHTML = '';
+          }
+          document.querySelectorAll('.wm-node.is-resource.is-preview-selected').forEach((el) => {
+            el.classList.remove('is-preview-selected');
+          });
+        }
+
+        function renderWorldNodePreviewPopup() {
+          const popup = document.getElementById('wmNodeInfoPopup');
+          if (!popup) return;
+          if (!selectedWorldNodePreviewId || teleportGhost.active || allianceBuildGhost.active) {
+            popup.classList.remove('visible');
+            popup.innerHTML = '';
+            return;
+          }
+          const summary = getWorldNodeUnitAndResourceSummary(selectedWorldNodePreviewId);
+          if (!summary) {
+            popup.classList.remove('visible');
+            popup.innerHTML = '';
+            return;
+          }
+
+          const {
+            info,
+            march,
+            enemyOcc,
+            coordX,
+            coordY,
+            reqUnitTier,
+            reqTierDef,
+            reqUnitCount,
+            reqCombatPower,
+            highestOwnedTier,
+            playerTierDef,
+            qualifiedUnitsOwned,
+            totalAvailSoldiers,
+            isTierMet,
+            carryCap,
+            remaining,
+            capacity,
+            expectedYield,
+            tierBonusPct,
+            bonusYield,
+            travelSec,
+            gatherSec,
+            squadPower,
+            hasCombatForce
+          } = summary;
+
+          const resLabel = RESOURCE_LABELS[info.resource] || info.resource;
+          const resColor = RESOURCE_COLORS[info.resource] || '#fbbf24';
+          const activeMarches = (state.worldMarches || []).length;
+          const maxMarches = getMaxWorldMarches();
+          const hasSlot = activeMarches < maxMarches;
+          const freePop = getFreePop();
+          const canQuickStart =
+            !march &&
+            remaining > 0 &&
+            hasSlot &&
+            (enemyOcc ? hasCombatForce : hasCombatForce || freePop >= info.workersNeeded);
+
+          const statusBadgeHtml = march
+            ? `<span class="wm-nip-status is-own">⏳ Eigener Trupp im Einsatz</span>`
+            : enemyOcc
+            ? `<span class="wm-nip-status is-enemy">⚔ Besetzt von ${escapeHtmlMp(enemyOcc.tribeName || 'Feind')} (KK ${fmtNum(enemyOcc.squadPower || 50)})</span>`
+            : remaining <= 0
+            ? `<span class="wm-nip-status is-depleted">Erschöpft · Regeneriert</span>`
+            : `<span class="wm-nip-status is-free">🌿 Freie Wildnis-Sammelstelle</span>`;
+
+          popup.innerHTML = `
+            <div class="wm-nip-card" style="--nip-accent:${resColor};">
+              <div class="wm-nip-header">
+                <div class="wm-nip-title-group">
+                  <div class="wm-nip-eyebrow">
+                    <span class="wm-nip-lvl-badge">Stufe ${info.level}</span>
+                    <span class="wm-nip-type">Wildnis-Sammelstelle · ${resLabel}</span>
+                    <span class="mono wm-nip-coord">[X: ${coordX}, Y: ${coordY}]</span>
+                  </div>
+                  <div class="wm-nip-title-row">
+                    <h3 class="wm-nip-title">${escapeHtmlMp(info.name)}</h3>
+                    ${statusBadgeHtml}
+                  </div>
+                </div>
+                <button type="button" class="wm-nip-close" data-wm-preview-close="1" aria-label="Infofenster schließen">×</button>
+              </div>
+
+              <div class="wm-nip-grid">
+                <div class="wm-nip-section is-resources">
+                  <div class="wm-nip-sec-head">
+                    <span class="wm-nip-sec-label">Zu erwartende Ressourcen</span>
+                    <span class="mono wm-nip-sec-tag" style="color:${resColor};">Vorrat ${fmtNum(remaining)} / ${fmtNum(capacity)}</span>
+                  </div>
+                  <div class="wm-nip-res-main">
+                    <span class="wm-nip-res-yield mono" style="color:${resColor};">
+                      +${fmtNum(expectedYield)} ${resLabel}
+                    </span>
+                    ${
+                      bonusYield > 0
+                        ? `<span class="wm-nip-res-bonus mono" title="Stufen-Effizienzbonus durch Einheiten ab Stufe ${reqUnitTier}">+${fmtNum(bonusYield)} Bonus (+${tierBonusPct}%)</span>`
+                        : `<span class="wm-nip-res-cap mono">Traglast max. ${fmtNum(carryCap)}</span>`
+                    }
+                  </div>
+                  <div class="wm-nip-meta-line mono">
+                    <span>Marsch: ${fmtDuration(travelSec)}</span>
+                    <span>·</span>
+                    <span>Sammelzeit: ~${fmtDuration(gatherSec)}</span>
+                  </div>
+                </div>
+
+                <div class="wm-nip-section is-units ${isTierMet ? 'is-met' : 'is-warn'}">
+                  <div class="wm-nip-sec-head">
+                    <span class="wm-nip-sec-label">Erforderliche Stufe der Einheiten</span>
+                    <span class="wm-nip-req-pill ${isTierMet ? 'met' : 'warn'}">
+                      ${isTierMet ? '✓ Erfüllt' : `⚠ St. ${reqUnitTier} nötig`}
+                    </span>
+                  </div>
+                  <div class="wm-nip-unit-req">
+                    <strong class="wm-nip-tier-name" style="color:${reqTierDef.color || '#fde68a'};">
+                      Stufe ${reqUnitTier} · Kat. ${reqTierDef.roman} (${reqTierDef.title})
+                    </strong>
+                    <span class="mono wm-nip-power-req">
+                      Mind. ${reqUnitCount} Einheiten · Empf. KK ${fmtNum(reqCombatPower)}
+                    </span>
+                  </div>
+                  <div class="wm-nip-player-tier mono">
+                    <span>Deine Einheiten: <strong>bis St. ${highestOwnedTier} (Kat. ${playerTierDef.roman})</strong></span>
+                    <span>·</span>
+                    <span>${fmtNum(qualifiedUnitsOwned)}× St.${reqUnitTier}+ (${fmtNum(totalAvailSoldiers)} frei)</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="wm-nip-actions">
+                <button
+                  type="button"
+                  class="wm-nip-btn-primary"
+                  data-wm-preview-attack="${info.id}"
+                >
+                  ${
+                    march
+                      ? 'Trupp-Status & Rückruf öffnen'
+                      : enemyOcc
+                      ? `⚔ Trupp wählen & Angriff vorbereiten`
+                      : `⚔ Trupp wählen & Angriff / Sammlung starten`
+                  }
+                </button>
+                ${
+                  !march && remaining > 0
+                    ? `<button
+                        type="button"
+                        class="wm-nip-btn-quick"
+                        data-wm-preview-quick-launch="${info.id}"
+                        ${canQuickStart ? '' : 'disabled'}
+                        title=" Direkt mit bestem verfügbaren Trupp starten (KK ${fmtNum(squadPower)})"
+                      >
+                        ⚡ Direkt starten (KK ${fmtNum(squadPower)})
+                      </button>`
+                    : ''
+                }
+              </div>
+            </div>
+          `;
+          popup.classList.add('visible');
+        }
+
+        function selectWorldNodePreview(nodeId) {
+          const info = getWorldNodeInfo(nodeId);
+          if (!info) return;
+          clearEmptyTileSelection();
+          selectedWorldNodePreviewId = nodeId;
+          renderWorldNodePreviewPopup();
+          document.querySelectorAll('.wm-node.is-resource[data-wm-node]').forEach((el) => {
+            el.classList.toggle('is-preview-selected', el.getAttribute('data-wm-node') === String(nodeId));
+          });
+        }
 
         function clearEmptyTileSelection() {
           selectedEmptyTile = null;
@@ -11148,7 +12138,7 @@ export function initGameRuntime(hooks = {}) {
 
             markersHtml += `
               <button
-                class="wm-node is-resource ${depleted ? 'depleted' : ''} ${march ? 'active-gather' : ''} ${enemyOcc && !march ? 'occupied-enemy' : ''}"
+                class="wm-node is-resource ${depleted ? 'depleted' : ''} ${march ? 'active-gather' : ''} ${enemyOcc && !march ? 'occupied-enemy' : ''} ${selectedWorldNodePreviewId === def.id ? 'is-preview-selected' : ''}"
                 data-wm-node="${def.id}"
                 data-wx="${wx}"
                 data-wy="${wy}"
@@ -11486,6 +12476,7 @@ export function initGameRuntime(hooks = {}) {
               })
               .join('');
           }
+          renderWorldNodePreviewPopup();
         }
 
         /* =====================================================================
@@ -12574,7 +13565,47 @@ export function initGameRuntime(hooks = {}) {
             `;
           }
 
+          const nodePreviewReq = getWorldNodeUnitAndResourceSummary(nodeId);
+          const reqUnitTier = nodePreviewReq ? nodePreviewReq.reqUnitTier : Math.max(1, Math.min(8, info.level || 1));
+          const reqTierDef = (nodePreviewReq && nodePreviewReq.reqTierDef) || TROOP_TIER_MAP[reqUnitTier] || TROOP_TIER_DEFS[0];
+          const highestOwnedTier = nodePreviewReq ? nodePreviewReq.highestOwnedTier : 1;
+          const playerTierDef = (nodePreviewReq && nodePreviewReq.playerTierDef) || TROOP_TIER_MAP[highestOwnedTier] || TROOP_TIER_DEFS[0];
+          const qualifiedUnitsOwned = nodePreviewReq ? nodePreviewReq.qualifiedUnitsOwned : 0;
+          const isTierMet = nodePreviewReq ? nodePreviewReq.isTierMet : true;
+          const reqUnitCount = nodePreviewReq ? nodePreviewReq.reqUnitCount : Math.max(2, reqUnitTier * 3);
+          const reqCombatPower = nodePreviewReq ? nodePreviewReq.reqCombatPower : Math.max(30, reqUnitTier * 45);
+          const tierBonusPct = nodePreviewReq ? nodePreviewReq.tierBonusPct : 0;
+          const bonusYield = tierBonusPct > 0 ? Math.round(plannedAmount * (tierBonusPct / 100)) : 0;
+
           html += `
+            <div class="wm-sheet-scout-box ${isTierMet ? 'is-met' : 'is-warn'}">
+              <div class="wm-sheet-scout-head">
+                <span class="wm-sheet-scout-title">Wildnis-Aufklärung vor Angriff</span>
+                <span class="wm-nip-req-pill ${isTierMet ? 'met' : 'warn'}">
+                  ${isTierMet ? `✓ Einheiten-Stufe ${reqUnitTier} erfüllt` : `⚠ Einheiten-Stufe ${reqUnitTier} erforderlich`}
+                </span>
+              </div>
+              <div class="wm-sheet-scout-grid">
+                <div class="wm-sheet-scout-col">
+                  <span class="wm-sheet-scout-label">Zu erwartende Ressourcen</span>
+                  <strong class="mono" style="color:${RESOURCE_COLORS[info.resource]}; font-size:13px;">
+                    +${fmtNum(plannedAmount)} ${RESOURCE_LABELS[info.resource]}${bonusYield > 0 ? ` (+${fmtNum(bonusYield)} Bonus)` : ''}
+                  </strong>
+                  <span class="mono" style="font-size:10.5px; color:var(--text-secondary);">
+                    Vorrat: ${fmtNum(nState.remaining)} / ${fmtNum(info.capacity)} ${RESOURCE_LABELS[info.resource]} · Max. Traglast ${fmtNum(carryCap)}
+                  </span>
+                </div>
+                <div class="wm-sheet-scout-col">
+                  <span class="wm-sheet-scout-label">Erforderliche Stufe der Einheiten</span>
+                  <strong style="color:${reqTierDef.color || '#fde68a'}; font-size:12.5px;">
+                    Stufe ${reqUnitTier} · Kat. ${reqTierDef.roman} (${reqTierDef.title})
+                  </strong>
+                  <span class="mono" style="font-size:10.5px; color:var(--text-secondary);">
+                    Empf.: ab ${reqUnitCount} Einheiten (KK ${fmtNum(reqCombatPower)}) · Dein Stand: St. ${highestOwnedTier} (Kat. ${playerTierDef.roman}, ${qualifiedUnitsOwned}× St.${reqUnitTier}+)
+                  </span>
+                </div>
+              </div>
+            </div>
             <div class="stat-grid">
               <div class="stat-box">
                 <div class="stat-label">Verbleibender Vorrat</div>
@@ -13896,6 +14927,287 @@ export function initGameRuntime(hooks = {}) {
           `);
         }
 
+        /* =====================================================================
+           11b. TÄGLICHES LOGIN-BELOHNUNGSSYSTEM (SAPHIRE & RESSOURCEN-PAKETE)
+           ===================================================================== */
+        const DAILY_LOGIN_REWARDS = [
+          {
+            day: 1,
+            title: 'Tag 1 · Späher-Proviant',
+            sapphires: 25,
+            packages: [
+              { itemId: 'crateMeat', count: 1, shortLabel: '1× Fleisch-Paket' },
+              { itemId: 'crateWood', count: 1, shortLabel: '1× Holz-Bündel' }
+            ]
+          },
+          {
+            day: 2,
+            title: 'Tag 2 · Basalt-Nachschub',
+            sapphires: 35,
+            packages: [
+              { itemId: 'crateStone', count: 1, shortLabel: '1× Basalt-Kiste' },
+              { itemId: 'crateFur', count: 1, shortLabel: '1× Fell-Ballen' }
+            ]
+          },
+          {
+            day: 3,
+            title: 'Tag 3 · Jäger-Tribut',
+            sapphires: 45,
+            packages: [
+              { itemId: 'crateMeat', count: 2, shortLabel: '2× Fleisch-Paket' },
+              { itemId: 'crateWood', count: 2, shortLabel: '2× Holz-Bündel' }
+            ]
+          },
+          {
+            day: 4,
+            title: 'Tag 4 · Krater-Vorräte',
+            sapphires: 55,
+            packages: [
+              { itemId: 'crateStone', count: 2, shortLabel: '2× Basalt-Kiste' },
+              { itemId: 'crateFur', count: 2, shortLabel: '2× Fell-Ballen' }
+            ]
+          },
+          {
+            day: 5,
+            title: 'Tag 5 · Stammes-Karawane',
+            sapphires: 70,
+            packages: [
+              { itemId: 'crateMeat', count: 2, shortLabel: '2× Fleisch-Paket' },
+              { itemId: 'crateWood', count: 2, shortLabel: '2× Holz-Bündel' },
+              { itemId: 'crateStone', count: 1, shortLabel: '1× Basalt-Kiste' }
+            ]
+          },
+          {
+            day: 6,
+            title: 'Tag 6 · Ältesten-Hort',
+            sapphires: 85,
+            packages: [
+              { itemId: 'crateStone', count: 2, shortLabel: '2× Basalt-Kiste' },
+              { itemId: 'crateFur', count: 2, shortLabel: '2× Fell-Ballen' },
+              { itemId: 'speedup5m', count: 1, shortLabel: '1× 5m-Beschleuniger' }
+            ]
+          },
+          {
+            day: 7,
+            title: 'Tag 7 · Große Häuptlings-Truhe',
+            sapphires: 150,
+            isGrand: true,
+            packages: [
+              { itemId: 'crateMeat', count: 2, shortLabel: '2× Fleisch-Paket' },
+              { itemId: 'crateWood', count: 2, shortLabel: '2× Holz-Bündel' },
+              { itemId: 'crateStone', count: 2, shortLabel: '2× Basalt-Kiste' },
+              { itemId: 'crateFur', count: 2, shortLabel: '2× Fell-Ballen' },
+              { itemId: 'goldenBones', count: 1, shortLabel: '1× Goldener Knochen' }
+            ]
+          }
+        ];
+
+        let pendingAfterDailyLoginClose = null;
+
+        function getLocalDayKey(ts = Date.now()) {
+          const d = new Date(ts);
+          const yyyy = d.getFullYear();
+          const mm = String(d.getMonth() + 1).padStart(2, '0');
+          const dd = String(d.getDate()).padStart(2, '0');
+          return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function ensureDailyLoginState() {
+          if (!state.dailyLogin || typeof state.dailyLogin !== 'object') {
+            state.dailyLogin = { lastClaimDate: null, streak: 0, totalClaimedDays: 0 };
+          }
+          return state.dailyLogin;
+        }
+
+        function canClaimDailyLogin() {
+          const dl = ensureDailyLoginState();
+          return dl.lastClaimDate !== getLocalDayKey();
+        }
+
+        function getDailyLoginActiveDay() {
+          const dl = ensureDailyLoginState();
+          if (canClaimDailyLogin()) {
+            return ((dl.streak || 0) % 7) + 1;
+          }
+          return ((Math.max(1, dl.streak || 1) - 1) % 7) + 1;
+        }
+
+        function claimDailyLoginReward() {
+          if (!canClaimDailyLogin()) {
+            showToast('Du hast deine heutige Login-Belohnung bereits abgeholt.', 'info');
+            return false;
+          }
+          const dl = ensureDailyLoginState();
+          const activeDay = getDailyLoginActiveDay();
+          const reward = DAILY_LOGIN_REWARDS.find((r) => r.day === activeDay) || DAILY_LOGIN_REWARDS[0];
+
+          addSapphires(reward.sapphires);
+          const pkgNames = [];
+          for (const pkg of reward.packages) {
+            addInventoryItem(pkg.itemId, pkg.count);
+            pkgNames.push(pkg.shortLabel);
+          }
+
+          dl.lastClaimDate = getLocalDayKey();
+          dl.streak = (dl.streak || 0) + 1;
+          dl.totalClaimedDays = (dl.totalClaimedDays || 0) + 1;
+
+          SoundFX.play('complete');
+          saveState();
+          renderHUD();
+          if (activeTab === 'inventory') renderInventory();
+
+          const summaryText = `+${reward.sapphires} Saphire & ${pkgNames.join(', ')}`;
+          pushVillageNotice('build', `Tagesbelohnung Tag ${reward.day}`, summaryText);
+          showToast(`Tag ${reward.day} abgeholt: ${summaryText}!`, 'ok');
+
+          openDailyLoginModal({ keepCallback: true, justClaimedDay: reward.day });
+          return true;
+        }
+
+        function openDailyLoginModal(options = {}) {
+          if (typeof options.onAfterClose === 'function') {
+            pendingAfterDailyLoginClose = options.onAfterClose;
+          } else if (!options.keepCallback) {
+            pendingAfterDailyLoginClose = null;
+          }
+
+          const dl = ensureDailyLoginState();
+          const claimable = canClaimDailyLogin();
+          const activeDay = getDailyLoginActiveDay();
+          const todayReward = DAILY_LOGIN_REWARDS.find((r) => r.day === activeDay) || DAILY_LOGIN_REWARDS[0];
+
+          const renderSapphireSvg = (size = 14) => `
+            <svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="flex-shrink:0;">
+              <polygon points="12,2 21,9 17.5,21 6.5,21 3,9" fill="#38bdf8" stroke="#bae6fd" stroke-width="1.6"/>
+              <polygon points="12,2 17,9 12,21 7,9" fill="#0284c7" opacity="0.58"/>
+              <polyline points="3,9 21,9" stroke="#e0f2fe" stroke-width="1.3"/>
+            </svg>
+          `;
+
+          const renderCrateSvg = (itemId) => {
+            const colorMap = {
+              crateMeat: '#f87171',
+              crateWood: '#fb923c',
+              crateStone: '#94a3b8',
+              crateFur: '#fbbf24',
+              speedup5m: '#38bdf8',
+              goldenBones: '#facc15'
+            };
+            const fill = colorMap[itemId] || '#fbbf24';
+            return `
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="flex-shrink:0;">
+                <rect x="3" y="6" width="18" height="14" rx="2.5" fill="${fill}" fill-opacity="0.24" stroke="${fill}" stroke-width="1.8"/>
+                <path d="M3 11h18M12 6v14" stroke="${fill}" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            `;
+          };
+
+          const cardsHtml = DAILY_LOGIN_REWARDS.map((r) => {
+            const isPast = r.day < activeDay || (r.day === activeDay && !claimable);
+            const isToday = r.day === activeDay && claimable;
+            const isJustClaimed = options.justClaimedDay === r.day || (r.day === activeDay && !claimable);
+            const stateClass = isToday
+              ? 'is-today'
+              : isPast
+              ? 'is-claimed'
+              : 'is-upcoming';
+            const statusBadge = isToday
+              ? '<span class="dl-day-status is-today">HEUTE</span>'
+              : isPast
+              ? '<span class="dl-day-status is-claimed">✓ Erhalten</span>'
+              : `<span class="dl-day-status">Tag ${r.day}</span>`;
+
+            const pkgsHtml = r.packages
+              .map(
+                (p) => `
+                  <span class="dl-pkg-chip">
+                    ${renderCrateSvg(p.itemId)}
+                    <span>${escapeHtmlMp(p.shortLabel)}</span>
+                  </span>
+                `
+              )
+              .join('');
+
+            return `
+              <div class="dl-day-card ${stateClass} ${r.isGrand ? 'is-grand' : ''} ${isJustClaimed ? 'is-just-claimed' : ''}">
+                <div class="dl-day-head">
+                  <span class="dl-day-num mono">TAG ${r.day}</span>
+                  ${statusBadge}
+                </div>
+                <div class="dl-sapphire-pill mono">
+                  ${renderSapphireSvg(15)}
+                  <span>+${r.sapphires} Saphire</span>
+                </div>
+                <div class="dl-pkg-list">
+                  ${pkgsHtml}
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          const todayPackagesDetail = todayReward.packages
+            .map((p) => {
+              const def = INVENTORY_ITEMS[p.itemId];
+              return def ? `${p.count}× ${def.name}` : p.shortLabel;
+            })
+            .join(' · ');
+
+          openCenterModal(`
+            <div class="daily-login-modal">
+              <div class="dl-header">
+                <div class="dl-header-emblem">
+                  ${renderSapphireSvg(26)}
+                </div>
+                <div class="dl-header-text">
+                  <div class="dl-eyebrow">TÄGLICHE STAMMES-GABE · 7-TAGE-ZYKLUS</div>
+                  <h3>Tägliche Login-Belohnung</h3>
+                  <p class="dl-sub">Sichere dir jeden Tag beim ersten Spielstart Saphire und wertvolle Ressourcen-Pakete für dein Dorf.</p>
+                </div>
+              </div>
+
+              <div class="dl-streak-bar">
+                <div class="dl-streak-info">
+                  <span class="dl-streak-label">Aktueller Login-Tag</span>
+                  <strong class="mono">Tag ${activeDay} / 7 (${dl.totalClaimedDays || 0} gesamt)</strong>
+                </div>
+                <div class="dl-balance-pill mono">
+                  ${renderSapphireSvg(14)}
+                  <span>${Math.floor(state.sapphires || 0)} Saphire</span>
+                </div>
+              </div>
+
+              <div class="dl-calendar-grid">
+                ${cardsHtml}
+              </div>
+
+              <div class="dl-today-spotlight ${claimable ? 'is-ready' : 'is-done'}">
+                <div class="dl-today-head">
+                  <strong>${escapeHtmlMp(todayReward.title)}</strong>
+                  <span class="mono">${claimable ? 'Bereit zum Abholen' : 'Heute bereits abgeholt ✓'}</span>
+                </div>
+                <div class="dl-today-desc">
+                  <strong>+${todayReward.sapphires} Saphire</strong> sowie <span>${escapeHtmlMp(todayPackagesDetail)}</span> (im Rucksack einlösbar).
+                </div>
+              </div>
+
+              <div class="dl-actions">
+                ${
+                  claimable
+                    ? `<button class="btn-primary dl-claim-btn" id="btnClaimDailyLogin">
+                        ${renderSapphireSvg(16)}
+                        <span>Belohnung abholen (+${todayReward.sapphires} Saphire &amp; Pakete)</span>
+                      </button>`
+                    : `<div class="btn-row">
+                        <button class="btn-secondary" id="btnDailyLoginToBag">Rucksack öffnen</button>
+                        <button class="btn-primary" id="btnCloseDailyLogin">Weiter ins Dorf</button>
+                      </div>`
+                }
+              </div>
+            </div>
+          `);
+        }
+
         function escapeHtmlMp(str) {
           return String(str || '')
             .replace(/&/g, '&amp;')
@@ -13911,11 +15223,7 @@ export function initGameRuntime(hooks = {}) {
             const b = state.buildings && state.buildings[id];
             if (b) total += (b.level || 1) * (id === 'bonfire' ? 180 : 65);
           }
-          if (state.troops) {
-            total += (state.troops.slinger || 0) * 14;
-            total += (state.troops.clubman || 0) * 20;
-            total += (state.troops.dinorider || 0) * 34;
-          }
+          total += getTroopTotalPower();
           if (state.heroes) {
             for (const h of Object.values(state.heroes)) {
               if (h && h.unlocked) total += (h.level || 1) * 45 + (h.stars || 1) * 90;
@@ -14046,6 +15354,9 @@ export function initGameRuntime(hooks = {}) {
               <button class="btn-secondary" id="btnToggleSound">Ton: ${state.soundEnabled ? 'AN' : 'AUS'}</button>
               <button class="btn-secondary" id="btnShowTitle">Titelbild</button>
             </div>
+            <button class="btn-secondary" id="btnOpenDailyLogin" style="width:100%; border-color:rgba(56,189,248,0.45); color:#bae6fd;">
+              Tägliche Login-Belohnung (Tag ${getDailyLoginActiveDay()}/7${canClaimDailyLogin() ? ' · Bereit!' : ' · ✓'})
+            </button>
             <button class="btn-danger" id="btnConfirmResetAsk">Neues Spiel starten (Reset)</button>
             <button class="btn-primary" id="btnCloseCenterModal">Zurück ins Lager</button>
           `);
@@ -14256,6 +15567,7 @@ export function initGameRuntime(hooks = {}) {
             if (
               e.target.closest('.wm-top-bar') ||
               e.target.closest('.wm-march-bar') ||
+              e.target.closest('.wm-node-info-popup') ||
               e.target.closest('.wm-teleport-bar') ||
               e.target.closest('.wm-node')
             ) {
@@ -14269,6 +15581,7 @@ export function initGameRuntime(hooks = {}) {
             if (
               e.target.closest('.wm-top-bar') ||
               e.target.closest('.wm-march-bar') ||
+              e.target.closest('.wm-node-info-popup') ||
               e.target.closest('.wm-teleport-bar') ||
               e.target.closest('.wm-ali-build-bar')
             ) {
@@ -14473,6 +15786,7 @@ export function initGameRuntime(hooks = {}) {
               !e.target.closest('.wm-node') &&
               !e.target.closest('.wm-top-bar') &&
               !e.target.closest('.wm-march-bar') &&
+              !e.target.closest('.wm-node-info-popup') &&
               !e.target.closest('.wm-empty-tile-bar') &&
               !e.target.closest('.wm-teleport-bar') &&
               !e.target.closest('.wm-ali-build-bar')
@@ -14486,27 +15800,40 @@ export function initGameRuntime(hooks = {}) {
                 clearEmptyTileSelection();
                 SoundFX.play('tap');
                 if (pick.kind === 'volcano') {
+                  clearWorldNodePreview();
                   openVolcanoSheet();
                 } else if (pick.kind === 'home') {
+                  clearWorldNodePreview();
                   openOwnSettlementSheet();
                 } else if (pick.kind === 'player') {
+                  clearWorldNodePreview();
                   const pl = (mpWorld.settlements || []).find((s) => String(s.uid) === String(pick.id));
                   if (pl) {
                     showToast(`${pl.tribeName} · Signalfeuer St. ${pl.bonfireLevel} · Macht ${pl.power} · Grid [${pl.tileX}, ${pl.tileY}]`, 'info');
                   }
                 } else if (pick.kind === 'node') {
-                  openWorldNodeSheet(pick.id);
+                  if (selectedWorldNodePreviewId === String(pick.id)) {
+                    clearWorldNodePreview();
+                    openWorldNodeSheet(pick.id);
+                  } else {
+                    selectWorldNodePreview(pick.id);
+                  }
                 } else if (pick.kind === 'dino') {
+                  clearWorldNodePreview();
                   openWorldDinoSheet(pick.id);
                 } else if (pick.kind === 'alliance_node') {
+                  clearWorldNodePreview();
                   openAllianceNodeSheet(pick.id);
                 } else if (pick.kind === 'alliance_hq') {
+                  clearWorldNodePreview();
                   openAllianceStructureSheet('hq', pick.id);
                 } else if (pick.kind === 'alliance_totem') {
+                  clearWorldNodePreview();
                   openAllianceStructureSheet('totem', pick.id);
                 }
               } else {
-                // Leere Fläche auf der Weltkarte angetippt -> Siedlung-Teleport-Leiste anzeigen
+                // Leere Fläche auf der Weltkarte angetippt -> Infofenster schließen & Siedlung-Teleport-Leiste anzeigen
+                clearWorldNodePreview();
                 const pt = clientToWorldTile(e.clientX, e.clientY);
                 selectWorldEmptyTile(pt.wx, pt.wy);
               }
@@ -14571,15 +15898,53 @@ export function initGameRuntime(hooks = {}) {
             const nodeBtn = e.target.closest('[data-wm-node]');
             if (nodeBtn) {
               SoundFX.play('tap');
-              openWorldNodeSheet(nodeBtn.dataset.wmNode);
+              const clickedNodeId = nodeBtn.dataset.wmNode;
+              if (selectedWorldNodePreviewId === String(clickedNodeId)) {
+                clearWorldNodePreview();
+                openWorldNodeSheet(clickedNodeId);
+              } else {
+                selectWorldNodePreview(clickedNodeId);
+              }
               return;
             }
             const dinoBtn = e.target.closest('[data-wm-dino]');
             if (dinoBtn) {
               SoundFX.play('tap');
+              clearWorldNodePreview();
               openWorldDinoSheet(dinoBtn.dataset.wmDino);
             }
           });
+
+          const wmNodeInfoPopupEl = document.getElementById('wmNodeInfoPopup');
+          if (wmNodeInfoPopupEl) {
+            wmNodeInfoPopupEl.addEventListener('click', (e) => {
+              const closeBtn = e.target.closest('[data-wm-preview-close]');
+              if (closeBtn) {
+                e.stopPropagation();
+                SoundFX.play('tap');
+                clearWorldNodePreview();
+                return;
+              }
+              const attackBtn = e.target.closest('[data-wm-preview-attack]');
+              if (attackBtn) {
+                e.stopPropagation();
+                SoundFX.play('tap');
+                const targetNodeId = attackBtn.dataset.wmPreviewAttack;
+                clearWorldNodePreview();
+                openWorldNodeSheet(targetNodeId);
+                return;
+              }
+              const quickBtn = e.target.closest('[data-wm-preview-quick-launch]');
+              if (quickBtn) {
+                e.stopPropagation();
+                const targetNodeId = quickBtn.dataset.wmPreviewQuickLaunch;
+                initGatherDraft(targetNodeId);
+                launchWorldMarch(targetNodeId);
+                clearWorldNodePreview();
+                renderWorldMap();
+              }
+            });
+          }
 
           document.getElementById('btnWmCenterHome').addEventListener('click', () => {
             SoundFX.play('tap');
@@ -15270,6 +16635,41 @@ export function initGameRuntime(hooks = {}) {
               startTroopTraining(trainBtn.dataset.trainTroop);
               return;
             }
+            const upgFromTierBtn = e.target.closest('[data-upgrade-from-tier]');
+            if (upgFromTierBtn) {
+              const targetTk = upgFromTierBtn.dataset.upgradeTroopTarget;
+              const fromTier = Number(upgFromTierBtn.dataset.upgradeFromTier || 1);
+              if (targetTk && TROOP_DEFS[targetTk]) {
+                SoundFX.play('tap');
+                setSelectedUpgradeFromTier(targetTk, fromTier);
+              }
+              return;
+            }
+            const upgPresetBtn = e.target.closest('[data-upgrade-preset]');
+            if (upgPresetBtn) {
+              const targetTk = upgPresetBtn.dataset.upgradeTroopTarget;
+              const preset = upgPresetBtn.dataset.upgradePreset;
+              if (targetTk && TROOP_DEFS[targetTk]) {
+                const bLvl = state.buildings[targetTk] ? state.buildings[targetTk].level : 1;
+                const fromTier = getSelectedUpgradeFromTier(targetTk, bLvl);
+                const maxUpg = Math.max(1, getMaxUpgradeSliderCount(targetTk, fromTier, bLvl));
+                let nextVal = 1;
+                if (preset === 'half') nextVal = Math.max(1, Math.ceil(maxUpg * 0.5));
+                else if (preset === 'affordable') {
+                  nextVal = Math.max(1, getMaxAffordableUpgradeCount(targetTk, fromTier, bLvl));
+                } else if (preset === 'max') {
+                  nextVal = maxUpg;
+                }
+                SoundFX.play('tap');
+                setSelectedUpgradeCount(targetTk, nextVal);
+              }
+              return;
+            }
+            const upgTroopBtn = e.target.closest('[data-upgrade-troop]');
+            if (upgTroopBtn) {
+              startTroopUpgrade(upgTroopBtn.dataset.upgradeTroop);
+              return;
+            }
             const backTreeBtn = e.target.closest('[data-back-research-tree]');
             if (backTreeBtn) {
               SoundFX.play('tap');
@@ -15324,7 +16724,7 @@ export function initGameRuntime(hooks = {}) {
             }
           });
 
-          // Live-Updates für Ausbildungs-Schieberegler & Mengen-Eingabefeld im Detail-Sheet
+          // Live-Updates für Ausbildungs- & Aufwertungs-Schieberegler im Detail-Sheet
           document.getElementById('detailBackdrop').addEventListener('input', (e) => {
             const rangeEl = e.target.closest('[data-train-range]');
             if (rangeEl) {
@@ -15340,6 +16740,24 @@ export function initGameRuntime(hooks = {}) {
               const tk = inputEl.dataset.trainInput;
               if (inputEl.value === '') return;
               setSelectedTrainingCount(tk, inputEl.value, 'input');
+              return;
+            }
+            const upgRangeEl = e.target.closest('[data-upgrade-range]');
+            if (upgRangeEl) {
+              const tk = upgRangeEl.dataset.upgradeRange;
+              setSelectedUpgradeCount(tk, upgRangeEl.value, 'upgrade-range');
+              const bodyEl = document.getElementById('sheetBody');
+              const upgInputEl = bodyEl?.querySelector(`[data-upgrade-input="${tk}"]`);
+              const bLvl = state.buildings[tk]?.level || 1;
+              const fromTier = getSelectedUpgradeFromTier(tk, bLvl);
+              if (upgInputEl) upgInputEl.value = String(getSelectedUpgradeCount(tk, fromTier, bLvl));
+              return;
+            }
+            const upgInputEl = e.target.closest('[data-upgrade-input]');
+            if (upgInputEl) {
+              const tk = upgInputEl.dataset.upgradeInput;
+              if (upgInputEl.value === '') return;
+              setSelectedUpgradeCount(tk, upgInputEl.value, 'upgrade-input');
             }
           });
 
@@ -15351,13 +16769,51 @@ export function initGameRuntime(hooks = {}) {
               const raw = inputEl.value === '' ? getTroopBatchSize(tk, bLvl) : inputEl.value;
               setSelectedTrainingCount(tk, raw);
               inputEl.value = String(getSelectedTrainingCount(tk, bLvl));
+              return;
+            }
+            const upgInputEl = e.target.closest('[data-upgrade-input]');
+            if (upgInputEl) {
+              const tk = upgInputEl.dataset.upgradeInput;
+              const bLvl = state.buildings[tk] ? state.buildings[tk].level : 1;
+              const fromTier = getSelectedUpgradeFromTier(tk, bLvl);
+              const raw = upgInputEl.value === '' ? 1 : upgInputEl.value;
+              setSelectedUpgradeCount(tk, raw);
+              upgInputEl.value = String(getSelectedUpgradeCount(tk, fromTier, bLvl));
             }
           });
 
           // Center Modal Events
           document.getElementById('centerModalBackdrop').addEventListener('click', async (e) => {
-            if (e.target.id === 'centerModalBackdrop' || e.target.id === 'btnCloseCenterModal' || e.target.id === 'btnCancelReset') {
+            if (e.target.closest('#btnClaimDailyLogin')) {
+              claimDailyLoginReward();
+              return;
+            }
+            if (e.target.closest('#btnOpenDailyLogin')) {
+              SoundFX.play('tap');
+              openDailyLoginModal();
+              return;
+            }
+            if (e.target.closest('#btnDailyLoginToBag')) {
+              SoundFX.play('tap');
+              const afterCb = pendingAfterDailyLoginClose;
+              pendingAfterDailyLoginClose = null;
               closeCenterModal();
+              switchTab('inventory');
+              if (typeof afterCb === 'function') setTimeout(afterCb, 220);
+              return;
+            }
+            if (
+              e.target.id === 'centerModalBackdrop' ||
+              e.target.id === 'btnCloseCenterModal' ||
+              e.target.id === 'btnCancelReset' ||
+              e.target.closest('#btnCloseDailyLogin')
+            ) {
+              const afterCb = pendingAfterDailyLoginClose;
+              pendingAfterDailyLoginClose = null;
+              closeCenterModal();
+              if (typeof afterCb === 'function') {
+                setTimeout(afterCb, 180);
+              }
               return;
             }
             if (e.target.id === 'btnMpSaveTribeName') {
@@ -15765,16 +17221,20 @@ export function initGameRuntime(hooks = {}) {
           // 1-Sekunden-Game-Loop
           setInterval(gameTick, 1000);
 
-          if (offlineReport) {
-            // Zeige Rückkehr-Bericht direkt sobald der Spieler fortsetzt oder wenn bereits aktiv
-            document.getElementById('btnStartGame').addEventListener(
-              'click',
-              () => {
-                setTimeout(() => showOfflineReport(offlineReport), 220);
-              },
-              { once: true }
-            );
-          }
+          // Beim ersten Spielstart des Tages automatisch das tägliche Login-Belohnungsfenster öffnen
+          document.getElementById('btnStartGame')?.addEventListener('click', () => {
+            setTimeout(() => {
+              const pendingReport = offlineReport;
+              offlineReport = null;
+              if (canClaimDailyLogin()) {
+                openDailyLoginModal({
+                  onAfterClose: pendingReport ? () => showOfflineReport(pendingReport) : null
+                });
+              } else if (pendingReport) {
+                showOfflineReport(pendingReport);
+              }
+            }, 220);
+          });
         }
 
         
@@ -15786,30 +17246,67 @@ export function initGameRuntime(hooks = {}) {
     const slots = {};
     let activeCount = 0;
     let totalPower = 0;
+    const allTiers = ensureTroopTiers();
     for (const tk of keys) {
       const def = TROOP_DEFS[tk];
       const bLvl = state?.buildings?.[tk]?.level || 0;
       const ownedCount = Math.max(0, Math.floor(Number(state?.troops?.[tk] || 0)));
+      const maxTier = getMaxUnlockedTroopTier(bLvl);
+      const maxTierMeta = TROOP_TIER_MAP[maxTier] || TROOP_TIER_DEFS[0];
+      const maxTierUnitPower = getTroopTierUnitPower(tk, maxTier);
       const baseBatch = getTroopBatchSize(tk, Math.max(1, bLvl));
       const maxBatch = getTroopMaxBatchSize(tk, Math.max(1, bLvl));
       const baseDurationSec = getTroopTrainingDurationSec(tk, baseBatch, Math.max(1, bLvl));
       const job = getActiveTraining(tk);
       if (job) activeCount += 1;
-      totalPower += ownedCount * (def?.powerPerUnit || 0);
+
+      const tkTiers = allTiers[tk] || {};
+      const tierCounts = {};
+      const tierPowers = {};
+      let lowerTierTotal = 0;
+      for (let t = 1; t <= 8; t++) {
+        const c = Math.max(0, Math.floor(Number(tkTiers[t] || 0)));
+        tierCounts[t] = c;
+        tierPowers[t] = getTroopTierUnitPower(tk, t);
+        if (t < maxTier) lowerTierTotal += c;
+      }
+
+      const typePower = getTroopTotalPowerForType(tk);
+      totalPower += typePower;
+
+      const upgradeFromTier = getSelectedUpgradeFromTier(tk, Math.max(1, bLvl));
+      const upgradeAvailable = maxTier >= 2 ? Math.max(0, Math.floor(Number(tkTiers[upgradeFromTier] || 0))) : 0;
+      const upgradeMaxSlider = maxTier >= 2 ? getMaxUpgradeSliderCount(tk, upgradeFromTier, bLvl) : 0;
+      const upgradeBatchLimit = getTroopUpgradeBatchLimit(tk, Math.max(1, bLvl));
+
       slots[tk] = {
         troopType: tk,
         name: def?.name || tk,
         role: def?.role || "",
         buildingLevel: bLvl,
         ownedCount,
-        powerPerUnit: def?.powerPerUnit || 0,
+        powerPerUnit: maxTierUnitPower,
+        totalTypePower: typePower,
+        maxTier,
+        maxTierTitle: maxTierMeta.title,
+        maxTierShortName: maxTierMeta.shortName,
+        tierCounts,
+        tierPowers,
+        lowerTierTotal,
+        upgradeFromTier,
+        upgradeAvailable,
+        upgradeMaxSlider,
+        upgradeBatchLimit,
         baseBatch,
         maxBatch,
         baseDurationSec,
-        baseCost: { ...(def?.cost || {}) },
+        baseCost: getTroopTrainingCost(tk, baseBatch, Math.max(1, bLvl)),
         activeJob: job
           ? {
               count: Number(job.count || 0),
+              mode: job.mode === "upgrade" ? "upgrade" : "train",
+              fromTier: typeof job.fromTier === "number" ? job.fromTier : undefined,
+              toTier: typeof job.toTier === "number" ? job.toTier : maxTier,
               startedAt: Number(job.startedAt || 0),
               endsAt: Number(job.endsAt || 0)
             }
@@ -15961,6 +17458,24 @@ export function initGameRuntime(hooks = {}) {
         // ignore
       }
     },
+    upgradeTroops(troopType, fromTier, count) {
+      try {
+        if (!TROOP_DEFS[troopType]) {
+          return { ok: false, started: [], message: "Unbekannter Soldatentyp." };
+        }
+        const res = startTroopUpgrade(troopType, fromTier, count);
+        emitSnapshot();
+        return {
+          ok: Boolean(res?.ok),
+          started: res?.ok
+            ? [{ troopType, name: TROOP_DEFS[troopType].name, count: res.count || count }]
+            : [],
+          message: res?.message || "Aufwertung abgeschlossen."
+        };
+      } catch {
+        return { ok: false, started: [], message: "Soldaten konnten nicht aufgewertet werden." };
+      }
+    },
     trainMultipleTroops(orders) {
       try {
         if (!orders || typeof orders !== "object") {
@@ -15982,10 +17497,11 @@ export function initGameRuntime(hooks = {}) {
           const count = Math.max(1, Math.min(maxBatch, Math.floor(rawQty)));
           const cost = getTroopTrainingCost(tk, count, bLvl);
           const dur = getTroopTrainingDurationSec(tk, count, bLvl);
+          const toTier = getMaxUnlockedTroopTier(bLvl);
           for (const [res, amt] of Object.entries(cost)) {
             totalCost[res] = (totalCost[res] || 0) + amt;
           }
-          queue.push({ troopType: tk, def, count, dur });
+          queue.push({ troopType: tk, def, count, dur, toTier });
         }
 
         if (queue.length === 0) {
@@ -16016,12 +17532,14 @@ export function initGameRuntime(hooks = {}) {
           slots[item.troopType] = {
             troopType: item.troopType,
             count: item.count,
+            mode: "train",
+            toTier: item.toTier,
             startedAt: now,
             endsAt: now + item.dur * 1000
           };
           started.push({
             troopType: item.troopType,
-            name: item.def.name,
+            name: `${item.def.name} (St. ${item.toTier})`,
             count: item.count
           });
         }

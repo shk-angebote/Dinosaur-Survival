@@ -4,6 +4,7 @@ import type {
   AllianceDTO,
   AllianceRank,
   AllianceSummaryDTO,
+  AllianceTradePostDTO,
   BuildValidationRequest,
   BuildValidationResponse,
   DinoHuntCombatRequest,
@@ -63,6 +64,9 @@ import {
   postAllianceSkillUpgrade,
   postAllianceTotemBuild,
   postAllianceTotemDismantle,
+  postAllianceTradeForumAccept,
+  postAllianceTradeForumCancel,
+  postAllianceTradeForumCreate,
   postAllianceWarehouseDonate,
   postAuthGuest,
   postChatMessage,
@@ -2394,6 +2398,61 @@ class DinoMultiplayerBridge {
         return { ok: true, alliance: resp.alliance };
       }
       return { ok: false, error: resp.error || 'Totempfahl konnte nicht abgebaut werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async createAllianceTradePost(payload: {
+    requestResource: ResourceKey;
+    requestAmount: number;
+    offerResource: ResourceKey;
+    offerAmount: number;
+    note?: string;
+  }): Promise<{ ok: boolean; alliance?: AllianceDTO; post?: AllianceTradePostDTO; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    try {
+      const resp = await postAllianceTradeForumCreate(payload, token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance, post: resp.post };
+      }
+      return { ok: false, error: resp.error || 'Handelsanfrage konnte nicht veröffentlicht werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async acceptAllianceTradePost(
+    postId: string
+  ): Promise<{ ok: boolean; alliance?: AllianceDTO; post?: AllianceTradePostDTO; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    try {
+      const resp = await postAllianceTradeForumAccept({ postId }, token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance, post: resp.post };
+      }
+      return { ok: false, error: resp.error || 'Handel konnte nicht durchgeführt werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async cancelAllianceTradePost(
+    postId: string
+  ): Promise<{ ok: boolean; alliance?: AllianceDTO; post?: AllianceTradePostDTO; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Keine aktive Spielserver-Sitzung.' };
+    try {
+      const resp = await postAllianceTradeForumCancel({ postId }, token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance, post: resp.post };
+      }
+      return { ok: false, error: resp.error || 'Handelsanfrage konnte nicht zurückgezogen werden.' };
     } catch (err) {
       return { ok: false, error: this.formatErrorDetail(err) };
     }

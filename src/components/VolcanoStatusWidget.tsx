@@ -5,6 +5,7 @@ import type { TroopKey, VolcanoMobilizationSnapshot } from '../game/gameRuntime'
 import type { WorldVolcanoStateDTO } from '../shared/apiTypes';
 import {
   computeVolcanoAllianceBuffs,
+  previewVolcanoSquadBuffs,
   VOLCANO_GARRISON_TIERS,
   VOLCANO_HERO_BUFF_PROFILES,
 } from '../shared/volcanoBuffs';
@@ -216,44 +217,122 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
     : Math.max(1000, (effective.cycleIntervalMs || CYCLE_INTERVAL_MS) - (effective.battleDurationMs || BATTLE_DURATION_MS));
   const progressPct = Math.min(100, Math.max(2, ((cycleTotalMs - remainingMs) / cycleTotalMs) * 100));
 
-  const isOwnRuler = Boolean(effective.holderUid && session.uid && effective.holderUid === session.uid);
-  const hasRuler = Boolean(effective.holderUid && effective.holderTribeName);
-  const liveBuffs = useMemo(
-    () => effective.activeBuffs || computeVolcanoAllianceBuffs(effective),
-    [effective]
+  const mob = mobilization ?? DEFAULT_MOBILIZATION;
+  const isMobilizationMarching = mob.status === 'marching';
+  const isMobilizationReady = mob.status === 'ready';
+  const stationedGarrison = mob.garrison && mob.garrison.active ? mob.garrison : null;
+
+  const isOwnRuler = Boolean(
+    (effective.holderUid && session.uid && effective.holderUid === session.uid) ||
+      stationedGarrison
   );
+  const hasRuler = Boolean((effective.holderUid && effective.holderTribeName) || stationedGarrison);
+
+  const effectiveForBuffs: WorldVolcanoStateDTO = useMemo(() => {
+    if (!effective.holderUid && stationedGarrison) {
+      return {
+        ...effective,
+        holderUid: session.uid || 'local-player',
+        holderTribeName: session.tribeName || 'Eigener Stamm',
+        holderAllianceId: myAlliance?.allianceId || null,
+        holderAllianceTag: myAlliance?.tag || null,
+        holderAllianceName: myAlliance?.name || null,
+        garrisonHeroIds: stationedGarrison.heroIds,
+        garrisonHeroNames: stationedGarrison.heroNames,
+        garrisonTroops: stationedGarrison.troops,
+        garrisonPower: stationedGarrison.squadPower || effective.garrisonPower,
+      };
+    }
+    return effective;
+  }, [effective, stationedGarrison, session.uid, session.tribeName, myAlliance]);
+
+  const liveBuffs = useMemo(
+    () =>
+      effectiveForBuffs.activeBuffs ||
+      computeVolcanoAllianceBuffs(
+        effectiveForBuffs,
+        myAlliance
+          ? {
+              allianceId: myAlliance.allianceId,
+              tag: myAlliance.tag,
+              name: myAlliance.name,
+            }
+          : null
+      ),
+    [effectiveForBuffs, myAlliance]
+  );
+
   const isAllianceRuler = Boolean(
-    myAlliance && liveBuffs.holderAllianceId && myAlliance.allianceId === liveBuffs.holderAllianceId
+    myAlliance &&
+      ((liveBuffs.holderAllianceId && myAlliance.allianceId === liveBuffs.holderAllianceId) ||
+        stationedGarrison)
   );
   const isBuffBeneficiary = Boolean(liveBuffs.active && (isOwnRuler || isAllianceRuler));
   const controlLabel = isOwnRuler
     ? 'Eigener Stamm regiert'
     : isAllianceRuler
-    ? `Deine Allianz [${liveBuffs.holderAllianceTag}] regiert`
+    ? `Deine Allianz [${liveBuffs.holderAllianceTag || myAlliance?.tag}] regiert`
     : hasRuler
     ? liveBuffs.holderAllianceTag
       ? `Allianz [${liveBuffs.holderAllianceTag}] regiert`
       : 'Fremder Stamm regiert'
     : 'Unbesetzt (Neutral)';
-  const rulerDisplay = effective.holderTribeName
+  const rulerDisplay = effectiveForBuffs.holderTribeName
     ? liveBuffs.holderAllianceTag
-      ? `[${liveBuffs.holderAllianceTag}] ${effective.holderTribeName}`
-      : effective.holderTribeName
+      ? `[${liveBuffs.holderAllianceTag}] ${effectiveForBuffs.holderTribeName}`
+      : effectiveForBuffs.holderTribeName
     : 'Vulkan-Wächter';
 
-  const troops = effective.garrisonTroops || { slinger: 0, clubman: 0, dinorider: 0 };
-  const totalGarrisonTroops = (troops.slinger || 0) + (troops.clubman || 0) + (troops.dinorider || 0);
+  const troops = effectiveForBuffs.garrisonTroops || { slinger: 0, clubman: 0, dinorider: 0 };
+  const totalGarrisonTroops =
+    (troops.slinger || 0) + (troops.clubman || 0) + (troops.dinorider || 0);
   const recentBattles = Array.isArray(effective.recentBattles) ? effective.recentBattles : [];
-  const tierProgressPct = liveBuffs.nextTierTroops
-    ? Math.min(100, Math.round((liveBuffs.stationedTroopsTotal / liveBuffs.nextTierTroops) * 100))
-    : liveBuffs.tier > 0
+
+  // Detaillierte Boni-Berechnung der aktuell im Vulkan stationierten Helden & Truppen
+  // (zeigt selbst bei neutraler Zitadelle die durch die aktuelle Besatzung erreichbaren Werte)
+  const stationedPreview = useMemo(
+    () =>
+      previewVolcanoSquadBuffs(
+        Array.isArray(effectiveForBuffs.garrisonHeroIds)
+          ? effectiveForBuffs.garrisonHeroIds
+          : [],
+        Array.isArray(effectiveForBuffs.garrisonHeroNames)
+          ? effectiveForBuffs.garrisonHeroNames
+          : [],
+        troops
+      ),
+    [effectiveForBuffs.garrisonHeroIds, effectiveForBuffs.garrisonHeroNames, troops]
+  );
+
+  const unitBonusBreakdown = useMemo(() => {
+    const slingerCount = Math.max(0, Math.floor(Number(troops.slinger || 0)));
+    const clubmanCount = Math.max(0, Math.floor(Number(troops.clubman || 0)));
+    const dinoriderCount = Math.max(0, Math.floor(Number(troops.dinorider || 0)));
+    return {
+      clubmanCount,
+      clubProdPct: Math.min(10, Math.round(clubmanCount * 0.14)),
+      slingerCount,
+      slingerProdPct: Math.min(5, Math.round(slingerCount * 0.08)),
+      slingerSpeedPct: Math.min(6, Math.round(slingerCount * 0.1)),
+      dinoriderCount,
+      riderSpeedPct: Math.min(15, Math.round(dinoriderCount * 0.25)),
+    };
+  }, [troops]);
+
+  const draftBuffPreview = useMemo(
+    () => previewVolcanoSquadBuffs([], mob.assignedHeroNames, mob.assignedTroops),
+    [mob.assignedHeroNames, mob.assignedTroops]
+  );
+
+  const tierProgressPct = stationedPreview.nextTierTroops
+    ? Math.min(
+        100,
+        Math.round((stationedPreview.stationedTroopsTotal / stationedPreview.nextTierTroops) * 100)
+      )
+    : stationedPreview.tier > 0
     ? 100
     : 0;
 
-  const mob = mobilization ?? DEFAULT_MOBILIZATION;
-  const isMobilizationMarching = mob.status === 'marching';
-  const isMobilizationReady = mob.status === 'ready';
-  const stationedGarrison = mob.garrison && mob.garrison.active ? mob.garrison : null;
   const mobStatusLabel = isMobilizationMarching
     ? 'Im Einsatz'
     : stationedGarrison && !isMobilizationReady
@@ -565,8 +644,8 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                     {VOLCANO_HERO_BUFF_PROFILES.map((hp) => {
                       const isStationed = Boolean(
                         liveBuffs.active &&
-                          ((effective.garrisonHeroIds || []).includes(hp.heroId) ||
-                            (effective.garrisonHeroNames || []).some((n) =>
+                          ((effectiveForBuffs.garrisonHeroIds || []).includes(hp.heroId) ||
+                            (effectiveForBuffs.garrisonHeroNames || []).some((n) =>
                               n.toLowerCase().includes(hp.shortName.toLowerCase())
                             ))
                       );
@@ -787,18 +866,228 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                   <div className="volc-detail-row">
                     <dt>Verteidigende Helden</dt>
                     <dd>
-                      {effective.garrisonHeroNames && effective.garrisonHeroNames.length > 0
-                        ? effective.garrisonHeroNames.join(', ')
+                      {effectiveForBuffs.garrisonHeroNames &&
+                      effectiveForBuffs.garrisonHeroNames.length > 0
+                        ? effectiveForBuffs.garrisonHeroNames.join(', ')
                         : 'Kaldera-Wache'}
                     </dd>
                   </div>
                   <div className="volc-detail-row">
                     <dt>Garnison-Truppen</dt>
                     <dd className="mono">
-                      {formatNumberDe(totalGarrisonTroops)} gesamt ({troops.slinger || 0} S · {troops.clubman || 0} K · {troops.dinorider || 0} R)
+                      {formatNumberDe(totalGarrisonTroops)} gesamt ({troops.slinger || 0} S ·{' '}
+                      {troops.clubman || 0} K · {troops.dinorider || 0} R)
                     </dd>
                   </div>
                 </dl>
+              </section>
+
+              {/* Übersicht der aktuellen Boni durch im Vulkan stationierte Helden & Truppen */}
+              <section
+                className="volc-hud-section volc-bonus-overview-section"
+                aria-label="Aktuelle Allianz-Boni durch stationierte Helden und Truppen"
+              >
+                <div className="volc-section-head-inline">
+                  <h3 className="volc-section-heading">
+                    Aktuelle Allianz-Boni (Vulkan-Garnison)
+                  </h3>
+                  <span className={`volc-buff-state${isBuffBeneficiary ? ' is-active' : ''}`}>
+                    {isBuffBeneficiary
+                      ? liveBuffs.holderAllianceTag || myAlliance?.tag
+                        ? `Aktiv für [${liveBuffs.holderAllianceTag || myAlliance?.tag}]`
+                        : 'Aktiv für deinen Stamm'
+                      : liveBuffs.active
+                      ? liveBuffs.holderAllianceTag
+                        ? `Aktiv für [${liveBuffs.holderAllianceTag}]`
+                        : 'Fremder Herrscher'
+                      : 'Bei Eroberung aktiv'}
+                  </span>
+                </div>
+
+                <p className="volc-bonus-overview-lead">
+                  {hasRuler
+                    ? `Freigeschaltet durch ${
+                        (effectiveForBuffs.garrisonHeroNames || []).filter(
+                          (n) => n !== 'Vulkan-Wächter' && n !== 'Kaldera-Wache'
+                        ).length
+                      } stationierte Helden und ${formatNumberDe(
+                        totalGarrisonTroops
+                      )} Einheiten im Vulkan:`
+                    : `Aktuelle Zitadellen-Besatzung (${formatNumberDe(
+                        totalGarrisonTroops
+                      )} Einheiten) — erobere den Vulkan, um diese Boni für deine Allianz freizuschalten:`}
+                </p>
+
+                <div className="volc-buff-kpi-grid">
+                  <div className={`volc-buff-kpi is-prod${isBuffBeneficiary ? ' is-live' : ''}`}>
+                    <span className="volc-buff-kpi-label">Ressourcen-Produktion</span>
+                    <strong className="volc-buff-kpi-val mono">
+                      +{stationedPreview.resourceProdPct} %
+                    </strong>
+                    <span className="volc-buff-kpi-sub mono">
+                      Helden +{stationedPreview.heroResourceProdPct}% · Truppen +
+                      {stationedPreview.troopResourceProdPct}%
+                    </span>
+                  </div>
+                  <div className={`volc-buff-kpi is-speed${isBuffBeneficiary ? ' is-live' : ''}`}>
+                    <span className="volc-buff-kpi-label">Truppengeschwindigkeit</span>
+                    <strong className="volc-buff-kpi-val mono">
+                      +{stationedPreview.troopSpeedPct} %
+                    </strong>
+                    <span className="volc-buff-kpi-sub mono">
+                      Helden +{stationedPreview.heroTroopSpeedPct}% · Truppen +
+                      {stationedPreview.troopSpeedFromUnitsPct}%
+                    </span>
+                  </div>
+                </div>
+
+                <div className="volc-buff-tier-bar">
+                  <div className="volc-buff-tier-meta">
+                    <span>Garnisons-Stufe: {stationedPreview.tierLabel}</span>
+                    <span className="mono">
+                      {formatNumberDe(stationedPreview.stationedTroopsTotal)}
+                      {stationedPreview.nextTierTroops
+                        ? ` / ${formatNumberDe(stationedPreview.nextTierTroops)} Einheiten`
+                        : ' Einheiten (Max)'}
+                    </span>
+                  </div>
+                  <div className="volc-progress-track">
+                    <div
+                      className="volc-progress-fill is-battle"
+                      style={{ width: `${Math.max(4, tierProgressPct)}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Aufschlüsselung nach stationierten Helden & Truppentypen */}
+                <div className="volc-bonus-source-groups">
+                  <div className="volc-bonus-source-group">
+                    <div className="volc-bonus-source-head">
+                      <span>Stationierte Helden im Vulkan</span>
+                      <span className="mono">
+                        +{stationedPreview.heroResourceProdPct}% Prod · +
+                        {stationedPreview.heroTroopSpeedPct}% Tempo
+                      </span>
+                    </div>
+                    {stationedPreview.breakdown.filter((b) => b.sourceKind === 'hero').length >
+                    0 ? (
+                      <ul className="volc-buff-breakdown">
+                        {stationedPreview.breakdown
+                          .filter((b) => b.sourceKind === 'hero')
+                          .map((item) => (
+                            <li key={item.sourceId} className="volc-buff-breakdown-row">
+                              <div className="volc-buff-breakdown-copy">
+                                <strong>Held: {item.sourceLabel}</strong>
+                                <span>{item.note}</span>
+                              </div>
+                              <div className="volc-buff-breakdown-vals mono">
+                                {item.resourceProdPct > 0 && (
+                                  <span className="is-prod">
+                                    +{item.resourceProdPct}% Ressourcen-Produktion
+                                  </span>
+                                )}
+                                {item.troopSpeedPct > 0 && (
+                                  <span className="is-speed">
+                                    +{item.troopSpeedPct}% Truppengeschwindigkeit
+                                  </span>
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                      </ul>
+                    ) : (
+                      <div className="volc-bonus-empty-row">
+                        Keine Stammes-Helden im Vulkan stationiert (entsende bis zu 3 Helden für bis
+                        zu +31% zusätzliche Ressourcen-Produktion).
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="volc-bonus-source-group">
+                    <div className="volc-bonus-source-head">
+                      <span>Stationierte Truppen ({formatNumberDe(totalGarrisonTroops)})</span>
+                      <span className="mono">
+                        +{stationedPreview.troopResourceProdPct}% Prod · +
+                        {stationedPreview.troopSpeedFromUnitsPct}% Tempo
+                      </span>
+                    </div>
+                    <ul className="volc-buff-breakdown">
+                      {stationedPreview.breakdown
+                        .filter((b) => b.sourceKind === 'tier')
+                        .map((item) => (
+                          <li key={item.sourceId} className="volc-buff-breakdown-row">
+                            <div className="volc-buff-breakdown-copy">
+                              <strong>{item.sourceLabel}</strong>
+                              <span>{item.note}</span>
+                            </div>
+                            <div className="volc-buff-breakdown-vals mono">
+                              {item.resourceProdPct > 0 && (
+                                <span className="is-prod">
+                                  +{item.resourceProdPct}% Ressourcen-Produktion
+                                </span>
+                              )}
+                              {item.troopSpeedPct > 0 && (
+                                <span className="is-speed">
+                                  +{item.troopSpeedPct}% Truppengeschwindigkeit
+                                </span>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                      <li className="volc-buff-breakdown-row">
+                        <div className="volc-buff-breakdown-copy">
+                          <strong>
+                            Keulenkämpfer ({formatNumberDe(unitBonusBreakdown.clubmanCount)})
+                          </strong>
+                          <span>Spezialisierung: Rohstoff-Abbau &amp; Lager-Sicherung</span>
+                        </div>
+                        <div className="volc-buff-breakdown-vals mono">
+                          <span className="is-prod">
+                            +{unitBonusBreakdown.clubProdPct}% Ressourcen-Produktion
+                          </span>
+                        </div>
+                      </li>
+                      <li className="volc-buff-breakdown-row">
+                        <div className="volc-buff-breakdown-copy">
+                          <strong>
+                            Steinschleuderer ({formatNumberDe(unitBonusBreakdown.slingerCount)})
+                          </strong>
+                          <span>Spezialisierung: Späh-Logistik &amp; Vorrats-Schutz</span>
+                        </div>
+                        <div className="volc-buff-breakdown-vals mono">
+                          <span className="is-prod">
+                            +{unitBonusBreakdown.slingerProdPct}% Ressourcen-Produktion
+                          </span>
+                          <span className="is-speed">
+                            +{unitBonusBreakdown.slingerSpeedPct}% Truppengeschwindigkeit
+                          </span>
+                        </div>
+                      </li>
+                      <li className="volc-buff-breakdown-row">
+                        <div className="volc-buff-breakdown-copy">
+                          <strong>
+                            Dino-Reiter ({formatNumberDe(unitBonusBreakdown.dinoriderCount)})
+                          </strong>
+                          <span>Spezialisierung: Eilmärsche &amp; Kaldera-Patrouille</span>
+                        </div>
+                        <div className="volc-buff-breakdown-vals mono">
+                          <span className="is-speed">
+                            +{unitBonusBreakdown.riderSpeedPct}% Truppengeschwindigkeit
+                          </span>
+                        </div>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="volc-mob-quick-btn"
+                  style={{ width: '100%', marginTop: 6 }}
+                  onClick={() => setActiveEventTab('buffs')}
+                >
+                  Alle Helden- &amp; Garnisons-Stufen im Detail ansehen →
+                </button>
               </section>
 
               {/* Mobilisierungs-Status */}
@@ -851,23 +1140,39 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                     <div className="volc-garrison-head">
                       <span className="volc-garrison-title">Im Vulkan stationiert</span>
                       <span className="volc-garrison-count mono">
-                        {formatNumberDe(stationedGarrison.totalTroops)} Soldaten · {stationedGarrison.heroIds.length}/3 Helden
+                        {formatNumberDe(stationedGarrison.totalTroops)} Soldaten ·{' '}
+                        {stationedGarrison.heroIds.length}/3 Helden
                       </span>
                     </div>
                     <div className="volc-garrison-meta mono">
                       <span>
-                        {stationedGarrison.troops.slinger} S · {stationedGarrison.troops.clubman} K · {stationedGarrison.troops.dinorider} R
+                        {stationedGarrison.troops.slinger} S · {stationedGarrison.troops.clubman} K ·{' '}
+                        {stationedGarrison.troops.dinorider} R
                       </span>
                       {stationedGarrison.heroNames.length > 0 ? (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="volc-mob-heroes">{stationedGarrison.heroNames.join(', ')}</span>
+                          <span className="volc-mob-heroes">
+                            {stationedGarrison.heroNames.join(', ')}
+                          </span>
                         </>
                       ) : null}
                     </div>
+                    <div className="volc-garrison-buff-strip mono">
+                      <span className="is-prod">
+                        +{stationedPreview.resourceProdPct}% Ressourcen-Produktion
+                      </span>
+                      <span>·</span>
+                      <span className="is-speed">
+                        +{stationedPreview.troopSpeedPct}% Truppengeschwindigkeit
+                      </span>
+                    </div>
                     <p className="volc-garrison-note">
-                      Bleibt im Vulkan bis zur Vertreibung. Verletzte aus abgewehrten Angriffen landen direkt im Krankenzelt
-                      {mob.injuredTotal && mob.injuredTotal > 0 ? ` (${formatNumberDe(mob.injuredTotal)} derzeit verletzt).` : '.'}
+                      Bleibt im Vulkan bis zur Vertreibung. Verletzte aus abgewehrten Angriffen
+                      landen direkt im Krankenzelt
+                      {mob.injuredTotal && mob.injuredTotal > 0
+                        ? ` (${formatNumberDe(mob.injuredTotal)} derzeit verletzt).`
+                        : '.'}
                     </p>
                   </div>
                 ) : null}
@@ -878,8 +1183,12 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                       {isMobilizationMarching
                         ? `${formatNumberDe(mob.assignedTotal)} Einheiten im Einsatz`
                         : isOwnRuler
-                        ? `${formatNumberDe(mob.assignedTotal)} / ${formatNumberDe(mob.availableTotal)} Verstärkung bereit`
-                        : `${formatNumberDe(mob.assignedTotal)} / ${formatNumberDe(mob.availableTotal)} Einheiten zugewiesen`}
+                        ? `${formatNumberDe(mob.assignedTotal)} / ${formatNumberDe(
+                            mob.availableTotal
+                          )} Verstärkung bereit`
+                        : `${formatNumberDe(mob.assignedTotal)} / ${formatNumberDe(
+                            mob.availableTotal
+                          )} Einheiten zugewiesen`}
                     </span>
                     <span className="volc-mob-meta">
                       {isMobilizationMarching ? (
@@ -908,14 +1217,33 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                     </span>
                   </div>
                   <div className="volc-power-readout">
-                    <span className="volc-power-label">{isOwnRuler ? 'Verstärkung' : 'Truppstärke'}</span>
+                    <span className="volc-power-label">
+                      {isOwnRuler ? 'Verstärkung' : 'Truppstärke'}
+                    </span>
                     <span className="volc-mob-power mono">{formatNumberDe(mob.squadPower)} KK</span>
                   </div>
                 </div>
 
+                {(mob.assignedTotal > 0 || mob.assignedHeroes > 0) && (
+                  <div className="volc-draft-buff-preview">
+                    <span className="volc-draft-buff-label">
+                      Allianz-Boni durch zugewiesenen Trupp ({draftBuffPreview.tierLabel}):
+                    </span>
+                    <div className="volc-draft-buff-pills mono">
+                      <span className="is-prod">
+                        +{draftBuffPreview.resourceProdPct}% Ressourcen-Produktion
+                      </span>
+                      <span className="is-speed">
+                        +{draftBuffPreview.troopSpeedPct}% Truppengeschwindigkeit
+                      </span>
+                    </div>
+                  </div>
+                )}
+
                 {mob.availableTotal === 0 && mob.assignedTotal === 0 ? (
                   <p className="volc-empty-note">
-                    Noch keine Soldaten verfügbar — rekrutiere Einheiten in den Kasernen, um sie für den nächsten Vulkan-Kampf zuzuweisen.
+                    Noch keine Soldaten verfügbar — rekrutiere Einheiten in den Kasernen, um sie für
+                    den nächsten Vulkan-Kampf zuzuweisen.
                   </p>
                 ) : (
                   <>
@@ -984,97 +1312,6 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                     ) : null}
                   </>
                 )}
-              </section>
-
-              {/* Dynamische Allianz-Vulkan-Buffs */}
-              <section className="volc-hud-section">
-                <div className="volc-section-head-inline">
-                  <h3 className="volc-section-heading">Allianz-Vulkan-Buffs</h3>
-                  <span className={`volc-buff-state${isBuffBeneficiary ? ' is-active' : ''}`}>
-                    {isBuffBeneficiary
-                      ? liveBuffs.holderAllianceTag
-                        ? `Aktiv für [${liveBuffs.holderAllianceTag}]`
-                        : 'Aktiv für deinen Stamm'
-                      : liveBuffs.active
-                      ? liveBuffs.holderAllianceTag
-                        ? `Aktiv für [${liveBuffs.holderAllianceTag}]`
-                        : 'Fremder Herrscher'
-                      : 'Bei Eroberung aktiv'}
-                  </span>
-                </div>
-
-                <div className="volc-buff-kpi-grid">
-                  <div className={`volc-buff-kpi is-prod${isBuffBeneficiary ? ' is-live' : ''}`}>
-                    <span className="volc-buff-kpi-label">Ressourcen-Produktion</span>
-                    <strong className="volc-buff-kpi-val mono">
-                      +{liveBuffs.resourceProdPct} %
-                    </strong>
-                    <span className="volc-buff-kpi-sub">
-                      Für alle Allianzmitglieder · temporär
-                    </span>
-                  </div>
-                  <div className={`volc-buff-kpi is-speed${isBuffBeneficiary ? ' is-live' : ''}`}>
-                    <span className="volc-buff-kpi-label">Truppengeschwindigkeit</span>
-                    <strong className="volc-buff-kpi-val mono">
-                      +{liveBuffs.troopSpeedPct} %
-                    </strong>
-                    <span className="volc-buff-kpi-sub">
-                      Weltkarten-Märsche &amp; Expeditionen
-                    </span>
-                  </div>
-                </div>
-
-                <div className="volc-buff-tier-bar">
-                  <div className="volc-buff-tier-meta">
-                    <span>{liveBuffs.tierLabel}</span>
-                    <span className="mono">
-                      {formatNumberDe(liveBuffs.stationedTroopsTotal)}
-                      {liveBuffs.nextTierTroops
-                        ? ` / ${formatNumberDe(liveBuffs.nextTierTroops)} Einheiten`
-                        : ' Einheiten'}
-                    </span>
-                  </div>
-                  <div className="volc-progress-track">
-                    <div
-                      className="volc-progress-fill is-battle"
-                      style={{ width: `${Math.max(4, tierProgressPct)}%` }}
-                    />
-                  </div>
-                </div>
-
-                {liveBuffs.breakdown.length > 0 ? (
-                  <ul className="volc-buff-breakdown">
-                    {liveBuffs.breakdown.map((item) => (
-                      <li key={item.sourceId} className="volc-buff-breakdown-row">
-                        <div className="volc-buff-breakdown-copy">
-                          <strong>{item.sourceLabel}</strong>
-                          <span>{item.note}</span>
-                        </div>
-                        <div className="volc-buff-breakdown-vals mono">
-                          {item.resourceProdPct > 0 && (
-                            <span className="is-prod">+{item.resourceProdPct}% Prod</span>
-                          )}
-                          {item.troopSpeedPct > 0 && (
-                            <span className="is-speed">+{item.troopSpeedPct}% Tempo</span>
-                          )}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="volc-empty-note">
-                    Stationiere Helden und Einheiten im Vulkan, um temporäre Produktions- und Tempo-Boni für deine gesamte Allianz freizuschalten.
-                  </p>
-                )}
-
-                <button
-                  type="button"
-                  className="volc-mob-quick-btn"
-                  style={{ width: '100%', marginTop: 6 }}
-                  onClick={() => setActiveEventTab('buffs')}
-                >
-                  Alle Helden- &amp; Truppen-Buffs ansehen →
-                </button>
               </section>
             </div>
           ) : (

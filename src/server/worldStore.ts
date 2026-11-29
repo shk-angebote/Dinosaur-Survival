@@ -14,6 +14,7 @@ import type {
   AllianceHQDTO,
   AllianceSummaryDTO,
   AllianceTotemDTO,
+  AllianceTradePostDTO,
   ResourceKey,
   WorldAllianceNodeDTO,
   WorldChatMessageDTO,
@@ -715,6 +716,94 @@ export class PersistentWorldStore {
       activityLog = synthesized.sort((a, b) => b.createdAt - a.createdAt);
     }
 
+    const validResources = new Set<ResourceKey>(['meat', 'wood', 'stone', 'fur']);
+    const rawTradePosts = Array.isArray(alliance.tradePosts) ? alliance.tradePosts : [];
+    let tradePosts: AllianceTradePostDTO[] = rawTradePosts
+      .filter(
+        (post): post is AllianceTradePostDTO =>
+          Boolean(post) &&
+          typeof post.postId === 'string' &&
+          validResources.has(post.requestResource) &&
+          validResources.has(post.offerResource) &&
+          Number(post.requestAmount) > 0 &&
+          Number(post.offerAmount) > 0
+      )
+      .map((post) => ({
+        postId: post.postId,
+        allianceId: alliance.allianceId,
+        creatorUid: String(post.creatorUid || alliance.leaderUid || ''),
+        creatorTribeName: String(post.creatorTribeName || alliance.leaderTribeName || 'Stammesmitglied'),
+        creatorRank: ([1, 2, 3, 4, 5].includes(Number(post.creatorRank)) ? Number(post.creatorRank) : 2) as 1 | 2 | 3 | 4 | 5,
+        requestResource: post.requestResource,
+        requestAmount: Math.max(10, Math.min(50000, Math.floor(Number(post.requestAmount)))),
+        offerResource: post.offerResource,
+        offerAmount: Math.max(10, Math.min(50000, Math.floor(Number(post.offerAmount)))),
+        note: typeof post.note === 'string' ? post.note.slice(0, 140) : undefined,
+        status:
+          post.status === 'completed' || post.status === 'cancelled'
+            ? post.status
+            : ('open' as const),
+        acceptedByUid: typeof post.acceptedByUid === 'string' ? post.acceptedByUid : undefined,
+        acceptedByTribeName:
+          typeof post.acceptedByTribeName === 'string' ? post.acceptedByTribeName : undefined,
+        createdAt: Number(post.createdAt || alliance.createdAt || Date.now()),
+        completedAt: typeof post.completedAt === 'number' ? post.completedAt : undefined,
+      }))
+      .sort((a, b) => {
+        if (a.status === 'open' && b.status !== 'open') return -1;
+        if (a.status !== 'open' && b.status === 'open') return 1;
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      })
+      .slice(0, 50);
+
+    if (tradePosts.length === 0) {
+      const baseTs = Number(alliance.createdAt || Date.now());
+      tradePosts = [
+        {
+          postId: `tpost_seed_1_${alliance.allianceId}`,
+          allianceId: alliance.allianceId,
+          creatorUid: `ali_elder_1_${alliance.allianceId}`,
+          creatorTribeName: 'Steinbruch-Ältester Gorak',
+          creatorRank: 4,
+          requestResource: 'stone',
+          requestAmount: 500,
+          offerResource: 'wood',
+          offerAmount: 500,
+          note: 'Suche 500 Stein für den Mauerbau, biete 500 Holz direkt ab Lager!',
+          status: 'open',
+          createdAt: baseTs + 1000,
+        },
+        {
+          postId: `tpost_seed_2_${alliance.allianceId}`,
+          allianceId: alliance.allianceId,
+          creatorUid: `ali_elder_2_${alliance.allianceId}`,
+          creatorTribeName: 'Jägerin Nala',
+          creatorRank: 3,
+          requestResource: 'wood',
+          requestAmount: 300,
+          offerResource: 'meat',
+          offerAmount: 350,
+          note: 'Brauche Feuerholz für die Nachtschicht, gebe frisches Jagdfleisch.',
+          status: 'open',
+          createdAt: baseTs + 2000,
+        },
+        {
+          postId: `tpost_seed_3_${alliance.allianceId}`,
+          allianceId: alliance.allianceId,
+          creatorUid: `ali_elder_3_${alliance.allianceId}`,
+          creatorTribeName: 'Pelzhändler Tarek',
+          creatorRank: 3,
+          requestResource: 'fur',
+          requestAmount: 150,
+          offerResource: 'stone',
+          offerAmount: 250,
+          note: 'Suche warme Felle für Späher, biete behauenen Basaltstein.',
+          status: 'open',
+          createdAt: baseTs + 3000,
+        },
+      ];
+    }
+
     return {
       ...alliance,
       leaderUid: leader ? leader.uid : alliance.leaderUid,
@@ -738,6 +827,7 @@ export class PersistentWorldStore {
       members,
       skills: alliance.skills || {},
       activityLog,
+      tradePosts,
     };
   }
 

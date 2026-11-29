@@ -2585,6 +2585,232 @@ async function startServer() {
     res.json({ ok: true, alliance: finalAlliance, serverTimeMs: nowMs });
   });
 
+  // 17r. Allianz-Handelsforum: Neue Tauschanfrage posten (z. B. "Suche 500 Stein, biete 500 Holz")
+  app.post('/api/v1/alliances/trade-forum/post', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const actor = alliance.members.find((m) => m.uid === identity.uid);
+    if (!actor) {
+      res.status(403).json({ ok: false, error: 'Kein Mitglied dieser Allianz.' });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      requestResource?: string;
+      requestAmount?: number;
+      offerResource?: string;
+      offerAmount?: number;
+      note?: string;
+    };
+    const requestResource = body.requestResource as ResourceKey;
+    const offerResource = body.offerResource as ResourceKey;
+    if (!VALID_TRADE_RESOURCES.has(requestResource) || !VALID_TRADE_RESOURCES.has(offerResource)) {
+      res.status(400).json({ ok: false, error: 'Ungültige Ressource gewählt.' });
+      return;
+    }
+    if (requestResource === offerResource) {
+      res.status(400).json({
+        ok: false,
+        error: 'Gesuchte und angebotene Ressource müssen sich unterscheiden.',
+      });
+      return;
+    }
+    const requestAmount = Math.floor(Number(body.requestAmount || 0));
+    const offerAmount = Math.floor(Number(body.offerAmount || 0));
+    if (
+      !Number.isFinite(requestAmount) ||
+      requestAmount < 10 ||
+      requestAmount > 25000 ||
+      !Number.isFinite(offerAmount) ||
+      offerAmount < 10 ||
+      offerAmount > 25000
+    ) {
+      res.status(400).json({
+        ok: false,
+        error: 'Tauschmengen müssen zwischen 10 und 25.000 Einheiten liegen.',
+      });
+      return;
+    }
+    const cleanNote =
+      typeof body.note === 'string' && body.note.trim()
+        ? sanitizeText(body.note, 140)
+        : undefined;
+
+    const nowMs = Date.now();
+    const post = {
+      postId: `tpost_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+      allianceId: alliance.allianceId,
+      creatorUid: actor.uid,
+      creatorTribeName: actor.tribeName,
+      creatorRank: actor.rank,
+      requestResource,
+      requestAmount,
+      offerResource,
+      offerAmount,
+      note: cleanNote,
+      status: 'open' as const,
+      createdAt: nowMs,
+    };
+
+    const existingPosts = Array.isArray(alliance.tradePosts) ? alliance.tradePosts : [];
+    alliance.tradePosts = [post, ...existingPosts].slice(0, 50);
+
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
+        category: 'donation',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title: `Handelsforum: Suche ${requestAmount} ${ALLIANCE_RESOURCE_LABELS[requestResource]}`,
+        detail: `${actor.tribeName} sucht ${requestAmount} ${ALLIANCE_RESOURCE_LABELS[requestResource]} und bietet ${offerAmount} ${ALLIANCE_RESOURCE_LABELS[offerResource]}.`,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(alliance);
+
+    publishAllianceUpdate(updated);
+    res.json({
+      ok: true,
+      alliance: updated,
+      post,
+      serverTimeMs: nowMs,
+    });
+  });
+
+  // 17s. Allianz-Handelsforum: Offene Anfrage direkt per Klick aus dem Lagerraum tauschen
+  app.post('/api/v1/alliances/trade-forum/accept', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const actor = alliance.members.find((m) => m.uid === identity.uid);
+    if (!actor) {
+      res.status(403).json({ ok: false, error: 'Kein Mitglied dieser Allianz.' });
+      return;
+    }
+
+    const body = (req.body || {}) as { postId?: string };
+    const postId = typeof body.postId === 'string' ? body.postId.trim() : '';
+    if (!postId) {
+      res.status(400).json({ ok: false, error: 'Ungültige Handelsanfrage-ID.' });
+      return;
+    }
+
+    const posts = Array.isArray(alliance.tradePosts) ? [...alliance.tradePosts] : [];
+    const idx = posts.findIndex((p) => p.postId === postId);
+    if (idx === -1) {
+      res.status(404).json({ ok: false, error: 'Handelsanfrage nicht gefunden.' });
+      return;
+    }
+    const target = posts[idx];
+    if (target.status !== 'open') {
+      res.status(409).json({
+        ok: false,
+        error: 'Diese Handelsanfrage wurde bereits abgeschlossen oder zurückgezogen.',
+      });
+      return;
+    }
+
+    const nowMs = Date.now();
+    const completedPost = {
+      ...target,
+      status: 'completed' as const,
+      acceptedByUid: actor.uid,
+      acceptedByTribeName: actor.tribeName,
+      completedAt: nowMs,
+    };
+    posts[idx] = completedPost;
+    alliance.tradePosts = posts;
+    actor.contributionXp = (actor.contributionXp || 0) + 15;
+
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
+        category: 'donation',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title: `Handel abgeschlossen (${completedPost.requestAmount} ${ALLIANCE_RESOURCE_LABELS[completedPost.requestResource]} ⇄ ${completedPost.offerAmount} ${ALLIANCE_RESOURCE_LABELS[completedPost.offerResource]})`,
+        detail: `${actor.tribeName} hat die Anfrage von ${completedPost.creatorTribeName} direkt aus dem Lagerraum erfüllt (+${completedPost.offerAmount} ${ALLIANCE_RESOURCE_LABELS[completedPost.offerResource]}).`,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(alliance);
+
+    publishAllianceUpdate(updated);
+    res.json({
+      ok: true,
+      alliance: updated,
+      post: completedPost,
+      serverTimeMs: nowMs,
+    });
+  });
+
+  // 17t. Allianz-Handelsforum: Eigene offene Anfrage zurückziehen (Erstattung ans Lager)
+  app.post('/api/v1/alliances/trade-forum/cancel', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const actor = alliance.members.find((m) => m.uid === identity.uid);
+    if (!actor) {
+      res.status(403).json({ ok: false, error: 'Kein Mitglied dieser Allianz.' });
+      return;
+    }
+
+    const body = (req.body || {}) as { postId?: string };
+    const postId = typeof body.postId === 'string' ? body.postId.trim() : '';
+    const posts = Array.isArray(alliance.tradePosts) ? [...alliance.tradePosts] : [];
+    const idx = posts.findIndex((p) => p.postId === postId);
+    if (idx === -1) {
+      res.status(404).json({ ok: false, error: 'Handelsanfrage nicht gefunden.' });
+      return;
+    }
+    const target = posts[idx];
+    if (target.status !== 'open') {
+      res.status(409).json({ ok: false, error: 'Anfrage ist nicht mehr offen.' });
+      return;
+    }
+    if (target.creatorUid !== actor.uid && actor.rank < 4) {
+      res.status(403).json({
+        ok: false,
+        error: 'Nur der Ersteller oder die Allianzführung (R4/R5) kann diese Anfrage zurückziehen.',
+      });
+      return;
+    }
+
+    const nowMs = Date.now();
+    const cancelledPost = {
+      ...target,
+      status: 'cancelled' as const,
+      completedAt: nowMs,
+    };
+    posts[idx] = cancelledPost;
+    alliance.tradePosts = posts;
+
+    const updated = worldStore.upsertAlliance(alliance);
+    publishAllianceUpdate(updated);
+    res.json({
+      ok: true,
+      alliance: updated,
+      post: cancelledPost,
+      serverTimeMs: nowMs,
+    });
+  });
+
   // ==================== FRONTEND AUSLIEFERUNG (VITE DEV ODER PROD DIST) ====================
   if (!isProd) {
     process.env.DISABLE_HMR = 'true';

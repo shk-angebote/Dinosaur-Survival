@@ -72,11 +72,15 @@ function isSameTroopTraining(
     if (
       sa.buildingLevel !== sb.buildingLevel ||
       sa.ownedCount !== sb.ownedCount ||
+      (sa.maxTier || 1) !== (sb.maxTier || 1) ||
+      (sa.lowerTierTotal || 0) !== (sb.lowerTierTotal || 0) ||
+      (sa.upgradeAvailable || 0) !== (sb.upgradeAvailable || 0) ||
       sa.baseBatch !== sb.baseBatch ||
       sa.maxBatch !== sb.maxBatch ||
       sa.baseDurationSec !== sb.baseDurationSec ||
       Boolean(sa.activeJob) !== Boolean(sb.activeJob) ||
       (sa.activeJob?.count || 0) !== (sb.activeJob?.count || 0) ||
+      (sa.activeJob?.mode || 'train') !== (sb.activeJob?.mode || 'train') ||
       (sa.activeJob?.endsAt || 0) !== (sb.activeJob?.endsAt || 0)
     ) {
       return false;
@@ -168,6 +172,16 @@ export default function App() {
     []
   );
 
+  const handleUpgradeTroops = useCallback(
+    (troopType: TroopKey, fromTier: number, count: number): BatchTrainResult => {
+      if (!runtimeRef.current) {
+        return { ok: false, started: [], message: 'Spiel-Runtime noch nicht bereit.' };
+      }
+      return runtimeRef.current.upgradeTroops(troopType, fromTier, count);
+    },
+    []
+  );
+
   const handleOpenBarracks = useCallback((troopType: TroopKey) => {
     runtimeRef.current?.openBarracksBuilding(troopType);
   }, []);
@@ -214,6 +228,7 @@ export default function App() {
         sapphires={sapphires}
         training={troopTraining}
         onTrainMultiple={handleTrainMultipleTroops}
+        onUpgradeTroops={handleUpgradeTroops}
         onAccelerateTraining={handleAccelerateTraining}
         onOpenBarracks={handleOpenBarracks}
       />

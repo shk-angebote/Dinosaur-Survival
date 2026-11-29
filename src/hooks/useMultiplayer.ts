@@ -203,6 +203,27 @@ export function useMultiplayer() {
     return bridge.dismantleAllianceTotem(totemId);
   }, []);
 
+  const createAllianceTradePost = useCallback(
+    async (payload: {
+      requestResource: ResourceKey;
+      requestAmount: number;
+      offerResource: ResourceKey;
+      offerAmount: number;
+      note?: string;
+    }) => {
+      return bridge.createAllianceTradePost(payload);
+    },
+    []
+  );
+
+  const acceptAllianceTradePost = useCallback(async (postId: string) => {
+    return bridge.acceptAllianceTradePost(postId);
+  }, []);
+
+  const cancelAllianceTradePost = useCallback(async (postId: string) => {
+    return bridge.cancelAllianceTradePost(postId);
+  }, []);
+
   return {
     ...snapshot,
     sendChat,
@@ -232,5 +253,8 @@ export function useMultiplayer() {
     dismantleAllianceHQ,
     buildAllianceTotem,
     dismantleAllianceTotem,
+    createAllianceTradePost,
+    acceptAllianceTradePost,
+    cancelAllianceTradePost,
   };
 }

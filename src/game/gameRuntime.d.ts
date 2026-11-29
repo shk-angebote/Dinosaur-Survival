@@ -70,12 +70,26 @@ export interface BarracksSlotSnapshot {
   buildingLevel: number;
   ownedCount: number;
   powerPerUnit: number;
+  totalTypePower?: number;
+  maxTier?: number;
+  maxTierTitle?: string;
+  maxTierShortName?: string;
+  tierCounts?: Record<number, number>;
+  tierPowers?: Record<number, number>;
+  lowerTierTotal?: number;
+  upgradeFromTier?: number;
+  upgradeAvailable?: number;
+  upgradeMaxSlider?: number;
+  upgradeBatchLimit?: number;
   baseBatch: number;
   maxBatch: number;
   baseDurationSec: number;
   baseCost: Partial<ResourceStock>;
   activeJob: {
     count: number;
+    mode?: 'train' | 'upgrade';
+    fromTier?: number;
+    toTier?: number;
     startedAt: number;
     endsAt: number;
   } | null;
@@ -117,6 +131,7 @@ export interface GameRuntimeHandle {
   fillAllVolcanoMobilization: () => void;
   clearVolcanoMobilization: () => void;
   trainMultipleTroops: (orders: Partial<Record<TroopKey, number>>) => BatchTrainResult;
+  upgradeTroops: (troopType: TroopKey, fromTier: number, count: number) => BatchTrainResult;
   accelerateWithSapphires: (kind: 'build' | 'research' | 'train' | 'heal', targetId?: string) => boolean;
   openBarracksBuilding: (troopType: TroopKey) => void;
   visitSettlement: (target: VisitSettlementTarget) => void;

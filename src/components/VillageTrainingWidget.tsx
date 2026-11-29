@@ -14,11 +14,23 @@ interface VillageTrainingWidgetProps {
   sapphires: number;
   training: TroopTrainingSnapshot | null;
   onTrainMultiple: (orders: Partial<Record<TroopKey, number>>) => BatchTrainResult;
+  onUpgradeTroops?: (troopType: TroopKey, fromTier: number, count: number) => BatchTrainResult;
   onAccelerateTraining: (troopType: TroopKey) => boolean;
   onOpenBarracks: (troopType: TroopKey) => void;
 }
 
 const TROOP_ORDER: TroopKey[] = ['slinger', 'clubman', 'dinorider'];
+
+const TROOP_TIER_LABELS: Record<number, { roman: string; title: string }> = {
+  1: { roman: 'I', title: 'Frischling' },
+  2: { roman: 'II', title: 'Späher' },
+  3: { roman: 'III', title: 'Stammeskrieger' },
+  4: { roman: 'IV', title: 'Knochenbrecher' },
+  5: { roman: 'V', title: 'Sturmjäger' },
+  6: { roman: 'VI', title: 'Blutwache' },
+  7: { roman: 'VII', title: 'Ahnenchampion' },
+  8: { roman: 'VIII', title: 'Urzeit-Titan' },
+};
 
 const RESOURCE_LABELS: Record<ResourceKey, string> = {
   meat: 'Fleisch',
@@ -78,6 +90,7 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
   sapphires,
   training,
   onTrainMultiple,
+  onUpgradeTroops,
   onAccelerateTraining,
   onOpenBarracks,
 }) => {
@@ -92,6 +105,16 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
     slinger: '15',
     clubman: '15',
     dinorider: '10',
+  });
+  const [upgradeFromTiers, setUpgradeFromTiers] = useState<Record<TroopKey, number>>({
+    slinger: 1,
+    clubman: 1,
+    dinorider: 1,
+  });
+  const [upgradeCounts, setUpgradeCounts] = useState<Record<TroopKey, number>>({
+    slinger: 5,
+    clubman: 5,
+    dinorider: 5,
   });
   const [sharedQtyInput, setSharedQtyInput] = useState<string>('15');
   const [initializedDefaults, setInitializedDefaults] = useState(false);
@@ -478,6 +501,26 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                 activePct = Math.min(100, Math.max(0, ((totalSec - activeRem) / totalSec) * 100));
               }
 
+              const maxTier = Math.max(1, Math.min(8, Number(slot.maxTier || 1)));
+              const maxTierInfo = TROOP_TIER_LABELS[maxTier] || TROOP_TIER_LABELS[1];
+              const tierCounts = slot.tierCounts || { 1: slot.ownedCount };
+              const lowerTiersWithUnits: number[] = [];
+              for (let t = 1; t < maxTier; t++) {
+                if ((Number(tierCounts[t]) || 0) > 0) {
+                  lowerTiersWithUnits.push(t);
+                }
+              }
+              const activeFromTier = lowerTiersWithUnits.includes(upgradeFromTiers[tk])
+                ? upgradeFromTiers[tk]
+                : (lowerTiersWithUnits[0] || 1);
+              const availInFromTier = Math.max(0, Number(tierCounts[activeFromTier]) || 0);
+              const batchCap = Math.max(5, Number(slot.upgradeBatchLimit) || Math.floor(slot.maxBatch * 0.45) || 12);
+              const notAllCap = availInFromTier > 1 ? Math.min(availInFromTier - 1, batchCap) : Math.min(availInFromTier, batchCap);
+              const maxUpgSlider = Math.max(1, notAllCap);
+              const curUpgCount = Math.max(1, Math.min(maxUpgSlider, Number(upgradeCounts[tk]) || Math.min(5, maxUpgSlider)));
+
+              const isJobUpgrade = slot.activeJob?.mode === 'upgrade';
+
               return (
                 <div
                   key={tk}
@@ -503,7 +546,14 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                         )}
                       </button>
                       <div className="vtr-row-identity">
-                        <div className="vtr-row-name">{slot.name}</div>
+                        <div className="vtr-row-name">
+                          <span>{slot.name}</span>
+                          {isBuilt && (
+                            <span className="vtr-max-tier-badge mono" title={`Aktuelle Ausbildungs-Stärke durch Lager St. ${slot.buildingLevel}`}>
+                              Kat. {maxTierInfo.roman} (St. {maxTier}) · {maxTierInfo.title}
+                            </span>
+                          )}
+                        </div>
                         <div className="vtr-row-meta mono">
                           <span>{slot.role}</span>
                           <span aria-hidden="true">·</span>
@@ -511,7 +561,7 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                           {isBuilt && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span>St. {slot.buildingLevel}</span>
+                              <span>Lager St. {slot.buildingLevel}</span>
                             </>
                           )}
                         </div>
@@ -567,6 +617,30 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                     )}
                   </div>
 
+                  {/* 8 Stärke-Kategorien Übersicht (St. 1 bis St. 8) */}
+                  {isBuilt && (
+                    <div className="vtr-tier-strip" aria-label={`8 Stärke-Kategorien für ${slot.name}`}>
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((t) => {
+                        const cnt = Math.max(0, Number(tierCounts[t]) || 0);
+                        const unlocked = t <= maxTier;
+                        const isMax = t === maxTier;
+                        const isLowerOwned = t < maxTier && cnt > 0;
+                        return (
+                          <div
+                            key={t}
+                            className={`vtr-tier-chip ${isMax ? 'is-max' : ''} ${!unlocked ? 'is-locked' : ''} ${
+                              isLowerOwned ? 'is-upgradable' : ''
+                            }`}
+                            title={`Stufe ${t} (Kat. ${TROOP_TIER_LABELS[t]?.roman} · ${TROOP_TIER_LABELS[t]?.title}): ${fmtNum(cnt)} Soldaten`}
+                          >
+                            <span className="vtr-tier-chip-lvl">St.{t}</span>
+                            <span className="vtr-tier-chip-cnt mono">{unlocked ? fmtNum(cnt) : '🔒'}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
                   {!isBuilt && (
                     <div className="vtr-row-foot vtr-row-foot--muted">
                       Kaserne noch nicht errichtet · tippe auf „Bauen“ zum Ausbauen
@@ -579,7 +653,11 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                     return (
                       <div className="vtr-row-progress">
                         <div className="vtr-row-foot">
-                          <span>{fmtNum(slot.activeJob.count)}× in Ausbildung</span>
+                          <span>
+                            {isJobUpgrade
+                              ? `${fmtNum(slot.activeJob.count)}× Aufwertung (St. ${slot.activeJob.fromTier || 1} → St. ${slot.activeJob.toTier || maxTier})`
+                              : `${fmtNum(slot.activeJob.count)}× in Ausbildung (St. ${slot.activeJob.toTier || maxTier})`}
+                          </span>
                           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                             <span className="mono">{Math.round(activePct)}%</span>
                             <button
@@ -626,8 +704,70 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                         onClick={() => handleStartSingle(tk)}
                         disabled={!unitAffordable}
                       >
-                        Einzeln
+                        Einzeln (St.{maxTier})
                       </button>
+                    </div>
+                  )}
+
+                  {/* Soldaten aufwerten (St. X -> Max. St. Y) mit Regler */}
+                  {isReady && maxTier >= 2 && lowerTiersWithUnits.length > 0 && onUpgradeTroops && (
+                    <div className="vtr-upgrade-box">
+                      <div className="vtr-upgrade-head">
+                        <span className="vtr-upgrade-title">
+                          ⬆️ Soldaten aufwerten (St. {activeFromTier} → Max. St. {maxTier})
+                        </span>
+                        <span className="vtr-upgrade-limit mono">
+                          Bestand St.{activeFromTier}: {fmtNum(availInFromTier)} · Schub-Limit: max. {fmtNum(maxUpgSlider)}
+                        </span>
+                      </div>
+
+                      {lowerTiersWithUnits.length > 1 && (
+                        <div className="vtr-upgrade-tier-picks">
+                          {lowerTiersWithUnits.map((t) => (
+                            <button
+                              key={t}
+                              type="button"
+                              className={`vtr-upgrade-tier-btn ${t === activeFromTier ? 'active' : ''}`}
+                              onClick={() => {
+                                setFeedback(null);
+                                setUpgradeFromTiers((prev) => ({ ...prev, [tk]: t }));
+                              }}
+                            >
+                              St. {t} ({fmtNum(Number(tierCounts[t]) || 0)})
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="vtr-upgrade-slider-row">
+                        <input
+                          type="range"
+                          className="vtr-upgrade-range"
+                          min={1}
+                          max={maxUpgSlider}
+                          step={1}
+                          value={curUpgCount}
+                          onChange={(e) => {
+                            setFeedback(null);
+                            const v = Math.max(1, Math.min(maxUpgSlider, Number(e.target.value) || 1));
+                            setUpgradeCounts((prev) => ({ ...prev, [tk]: v }));
+                          }}
+                          aria-label={`${slot.name} St. ${activeFromTier} auf St. ${maxTier} Anzahl-Regler`}
+                        />
+                        <span className="vtr-upgrade-qty-pill mono">
+                          {fmtNum(curUpgCount)} / {fmtNum(maxUpgSlider)}
+                        </span>
+                        <button
+                          type="button"
+                          className="vtr-upgrade-cta"
+                          onClick={() => {
+                            const res = onUpgradeTroops(tk, activeFromTier, curUpgCount);
+                            setFeedback({ kind: res.ok ? 'ok' : 'err', text: res.message });
+                          }}
+                        >
+                          Auf St.{maxTier} aufwerten
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
