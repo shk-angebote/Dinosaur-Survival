@@ -14027,95 +14027,13 @@ export function initGameRuntime(hooks = {}) {
           return { tier, current, next };
         }
 
-        // Dynamische Marsch-Marker-Animation: 3 laufende Raptoren in V-Formation (nur sichtbar solange der Trupp unterwegs ist)
-        function renderMarchRaptorSVG(mx, my, fromPt, toPt, accentColor = '#fbbf24', nowMs = Date.now(), remSec = null) {
-          const dx = toPt.sx - fromPt.sx;
-          const dy = toPt.sy - fromPt.sy;
-          const flipX = dx < 0 ? -1 : 1;
-          // Leichte Neigung in Laufrichtung (begrenzt auf ±22° für klare Lesbarkeit)
-          const rawAngle = Math.atan2(dy, Math.abs(dx) || 1) * (180 / Math.PI);
-          const tiltDeg = Math.max(-22, Math.min(22, rawAngle * 0.45));
-          const tSec = nowMs * 0.001;
-
-          const renderSingleRunningDinoUnit = (
-            offsetX,
-            offsetY,
-            unitScale,
-            unitClass,
-            bodyColor,
-            tailColor,
-            headColor,
-            legFrontColor,
-            phaseOffset
-          ) => {
-            // Echtzeit-Laufkinematik für jeden der 3 Raptoren (versetzte Schrittphase in V-Formation)
-            const stride = tSec * 16.5 + phaseOffset;
-            const sinS = Math.sin(stride);
-            const cosS = Math.cos(stride);
-            const bobY = (-Math.abs(sinS) * 2.4).toFixed(2);
-            const pitchDeg = (cosS * 4.2).toFixed(2);
-            const legFrontDeg = (sinS * 28).toFixed(1);
-            const legBackDeg = (-sinS * 28).toFixed(1);
-            const tailDeg = (Math.sin(stride * 0.5) * 9.5).toFixed(1);
-            const dust1X = (-12 - ((stride * 3.2) % 9)).toFixed(1);
-            const dust1Op = Math.max(0.15, 0.72 - ((stride * 0.35) % 0.6)).toFixed(2);
-            const dust2X = (-16 - (((stride + 1.5) * 3.2) % 10)).toFixed(1);
-
-            return `
-            <g class="wm-dino-unit ${unitClass}" transform="translate(${offsetX}, ${offsetY}) scale(${unitScale})">
-              <ellipse class="wm-raptor-shadow" cx="0" cy="11" rx="12.5" ry="4.4" fill="rgba(10, 14, 22, 0.68)" stroke="${accentColor}" stroke-width="1.25"/>
-              <!-- Dynamische Staubwolken hinter den Krallen -->
-              <circle class="wm-raptor-dust d1" cx="${dust1X}" cy="9.2" r="2.6" fill="${accentColor}" fill-opacity="${dust1Op}"/>
-              <circle class="wm-raptor-dust d2" cx="${dust2X}" cy="7.2" r="1.9" fill="#fde68a" fill-opacity="0.48"/>
-              <g class="wm-raptor-body-bob" transform="translate(0, ${bobY}) rotate(${pitchDeg})">
-                <!-- Hinteres Laufbein (gegenläufig animiert) -->
-                <g class="wm-raptor-leg-back" transform="translate(-2, 2) rotate(${legBackDeg}) translate(2, -2)">
-                  <path d="M-2 2 L-7 7 L-4 11 M-4 11 L-1 11 M-4 11 L-6 12" stroke="#7c2d12" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-                </g>
-                <!-- Langer ausbalancierender Raptor-Schwanz -->
-                <g transform="translate(-4, 1) rotate(${tailDeg}) translate(4, -1)">
-                  <path class="wm-raptor-tail" d="M-4 0 C-12 -1 -19 -4 -25 -7 C-19 -2 -12 3 -3 4 Z" fill="${tailColor}" stroke="#1c1917" stroke-width="1.35" stroke-linejoin="round"/>
-                </g>
-                <!-- Athletischer Dino-Körper & Hals -->
-                <path d="M-6 2 C-6 -4 1 -7 8 -6 L13 -12 C15 -14 19 -14 21 -11 L17 -5 C15 -2 11 3 5 4 C0 5 -5 4 -6 2 Z" fill="${bodyColor}" stroke="#1c1917" stroke-width="1.45" stroke-linejoin="round"/>
-                <!-- Rückenstreifen & Stammes-Satteldecke in Marschfarbe -->
-                <path d="M-3 -3 C1 -5 5 -5 8 -3 L5 2 C1 2 -2 1 -3 -3 Z" fill="${accentColor}" stroke="#fff" stroke-width="0.95"/>
-                <!-- Dino-Kopf, Federkamm, Kiefer & leuchtendes Auge -->
-                <path d="M12 -12 L16 -16 M14 -13 L19 -16" stroke="${accentColor}" stroke-width="1.5" stroke-linecap="round"/>
-                <path d="M13 -12 L23 -12 C24 -10 22 -8 19 -8 L14 -8 Z" fill="${headColor}" stroke="#1c1917" stroke-width="1.25" stroke-linejoin="round"/>
-                <path d="M15 -8 L22 -6 L15 -6 Z" fill="#7c2d12" stroke="#1c1917" stroke-width="1"/>
-                <circle cx="17.5" cy="-10.5" r="1.25" fill="#fef08a"/>
-                <!-- Kurze Greifklaue vorne -->
-                <path d="M8 -2 L12 1 L10 3" stroke="#fed7aa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-                <!-- Vorderes Laufbein mit Sichelkralle -->
-                <g class="wm-raptor-leg-front" transform="translate(2, 2) rotate(${legFrontDeg}) translate(-2, -2)">
-                  <path d="M2 2 L6 7 L3 11 L8 11" stroke="${legFrontColor}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-                  <path d="M6 9 L9 7" stroke="#fef08a" stroke-width="1.5" stroke-linecap="round"/>
-                </g>
-              </g>
-            </g>
-          `;
-          };
-
-          const timerBadgeHtml =
-            typeof remSec === 'number' && remSec > 0
-              ? `<g transform="translate(0, 22)">
-                  <rect x="-22" y="-7" width="44" height="14" rx="7" fill="rgba(12, 10, 9, 0.86)" stroke="${accentColor}" stroke-width="1.1"/>
-                  <text x="0" y="3" text-anchor="middle" fill="#fef3c7" font-size="8.5" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${fmtClock(remSec)}</text>
-                </g>`
-              : '';
-
+        // Kompaktes Restzeit-Badge unterhalb der 3D-Raptoren (2D-Raptoren entfernt — Darstellung erfolgt rein über WorldMap3D)
+        function renderMarchTimerBadgeSVG(mx, my, accentColor = '#fbbf24', remSec = null) {
+          if (typeof remSec !== 'number' || remSec <= 0) return '';
           return `
-            <g class="wm-march-raptor wm-march-pack-3" transform="translate(${mx.toFixed(1)}, ${my.toFixed(1)})">
-              <g transform="scale(${flipX}, 1) rotate(${tiltDeg.toFixed(1)})">
-                <!-- Raptor 1: Obere/hintere Flanke -->
-                ${renderSingleRunningDinoUnit(-15, -9, 0.74, 'dino-flank-1', '#d97706', '#b45309', '#f59e0b', '#fbbf24', 2.1)}
-                <!-- Raptor 2: Untere/hintere Flanke -->
-                ${renderSingleRunningDinoUnit(-12, 9, 0.78, 'dino-flank-2', '#16a34a', '#15803d', '#22c55e', '#4ade80', 4.2)}
-                <!-- Raptor 3: Alpha-Raptor an der Spitze -->
-                ${renderSingleRunningDinoUnit(6, 0, 0.96, 'dino-alpha', '#ea580c', '#c2410c', '#f97316', '#fb923c', 0.0)}
-              </g>
-              ${timerBadgeHtml}
+            <g class="wm-march-timer" transform="translate(${mx.toFixed(1)}, ${(my + 26).toFixed(1)})">
+              <rect x="-22" y="-7" width="44" height="14" rx="7" fill="rgba(12, 10, 9, 0.86)" stroke="${accentColor}" stroke-width="1.15"/>
+              <text x="0" y="3" text-anchor="middle" fill="#fef3c7" font-size="8.5" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${fmtClock(remSec)}</text>
             </g>
           `;
         }
@@ -14134,7 +14052,7 @@ export function initGameRuntime(hooks = {}) {
             const hasMovingOther = (mpWorld.marches || []).some(
               (om) => om.status === 'active' && now < (om.endsAt || 0)
             );
-            if (ts - lastDraw >= 36 || (!hasMovingOwn && !hasMovingOther)) {
+            if (ts - lastDraw >= 80 || (!hasMovingOwn && !hasMovingOther)) {
               lastDraw = ts;
               const { vw, vh } = getWorldViewportSize();
               renderWorldMarchSvg(vw, vh);
@@ -14160,7 +14078,7 @@ export function initGameRuntime(hooks = {}) {
           let anyMoving = false;
 
           for (const march of state.worldMarches || []) {
-            // Logik: Die 3 laufenden Raptoren & die Marschroute werden NUR angezeigt, solange der Trupp unterwegs ist,
+            // Marschroute & Timer-Badge werden NUR angezeigt, solange der 3D-Trupp unterwegs ist,
             // und sofort ausgeblendet, sobald das Ziel erreicht wurde (prog >= 1 oder gathering/occupying/attacking).
             if (!isMarchActivelyTraveling(march, now)) continue;
 
@@ -14170,7 +14088,9 @@ export function initGameRuntime(hooks = {}) {
             const txPct = typeof march.targetX === 'number' ? march.targetX : livePos ? livePos.xPct : null;
             const tyPct = typeof march.targetY === 'number' ? march.targetY : livePos ? livePos.yPct : null;
             if (txPct === null || tyPct === null) continue;
-            const tPt = worldToScreen((txPct / 100) * WORLD_GRID_COLS, (tyPct / 100) * WORLD_GRID_ROWS, vw, vh);
+            const targetWx = (txPct / 100) * WORLD_GRID_COLS;
+            const targetWy = (tyPct / 100) * WORLD_GRID_ROWS;
+            const tPt = worldToScreen(targetWx, targetWy, vw, vh);
             const total = Math.max(1000, march.phaseEndsAt - march.startedAt);
             const prog = Math.min(1, Math.max(0, (now - march.startedAt) / total));
             if (prog >= 1) continue;
@@ -14178,22 +14098,24 @@ export function initGameRuntime(hooks = {}) {
             const remSec = Math.max(0, (march.phaseEndsAt - now) / 1000);
             if (march.phase === 'marching_out') {
               anyMoving = true;
-              const mx = homePt.sx + (tPt.sx - homePt.sx) * prog;
-              const my = homePt.sy + (tPt.sy - homePt.sy) * prog;
+              const curWx = home.wx + (targetWx - home.wx) * prog;
+              const curWy = home.wy + (targetWy - home.wy) * prog;
+              const curPt = worldToScreen(curWx, curWy, vw, vh);
               const strokeCol = isVolcano ? '#f97316' : isHunt ? '#f87171' : '#fbbf24';
               const lineCls = isVolcano ? 'volcano-out' : isHunt ? 'hunt-out' : 'out';
               svgHtml += `<line class="wm-march-line ${lineCls}" x1="${homePt.sx.toFixed(1)}" y1="${homePt.sy.toFixed(1)}" x2="${tPt.sx.toFixed(1)}" y2="${tPt.sy.toFixed(1)}" />`;
-              svgHtml += renderMarchRaptorSVG(mx, my, homePt, tPt, strokeCol, now, remSec);
+              svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, strokeCol, remSec);
             } else if (march.phase === 'marching_back') {
               anyMoving = true;
-              const mx = tPt.sx + (homePt.sx - tPt.sx) * prog;
-              const my = tPt.sy + (homePt.sy - tPt.sy) * prog;
+              const curWx = targetWx + (home.wx - targetWx) * prog;
+              const curWy = targetWy + (home.wy - targetWy) * prog;
+              const curPt = worldToScreen(curWx, curWy, vw, vh);
               svgHtml += `<line class="wm-march-line ${isHunt ? 'hunt-back' : 'back'}" x1="${tPt.sx.toFixed(1)}" y1="${tPt.sy.toFixed(1)}" x2="${homePt.sx.toFixed(1)}" y2="${homePt.sy.toFixed(1)}" />`;
-              svgHtml += renderMarchRaptorSVG(mx, my, tPt, homePt, '#4ade80', now, remSec);
+              svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, '#4ade80', remSec);
             }
           }
 
-          // Fremde Spielermärsche auf der gemeinsamen Weltkarte einzeichnen (nur solange unterwegs)
+          // Fremde Spielermärsche auf der gemeinsamen Weltkarte einzeichnen (Route + Timer unter den 3D-Raptoren)
           for (const om of mpWorld.marches || []) {
             if (ownUid && om.uid === ownUid) continue;
             if (om.status !== 'active') continue;
@@ -14201,13 +14123,16 @@ export function initGameRuntime(hooks = {}) {
             const p = Math.min(1, Math.max(0, (now - (om.startedAt || now)) / dur));
             if (p >= 1) continue;
             anyMoving = true;
-            const p1 = worldToScreen((om.fromX / 100) * WORLD_GRID_COLS, (om.fromY / 100) * WORLD_GRID_ROWS, vw, vh);
-            const p2 = worldToScreen((om.toX / 100) * WORLD_GRID_COLS, (om.toY / 100) * WORLD_GRID_ROWS, vw, vh);
-            const cx = p1.sx + (p2.sx - p1.sx) * p;
-            const cy = p1.sy + (p2.sy - p1.sy) * p;
+            const fromWx = (om.fromX / 100) * WORLD_GRID_COLS;
+            const fromWy = (om.fromY / 100) * WORLD_GRID_ROWS;
+            const toWx = (om.toX / 100) * WORLD_GRID_COLS;
+            const toWy = (om.toY / 100) * WORLD_GRID_ROWS;
+            const p1 = worldToScreen(fromWx, fromWy, vw, vh);
+            const p2 = worldToScreen(toWx, toWy, vw, vh);
+            const curPt = worldToScreen(fromWx + (toWx - fromWx) * p, fromWy + (toWy - fromWy) * p, vw, vh);
             const remSec = Math.max(0, ((om.endsAt || now) - now) / 1000);
             svgHtml += `<line class="wm-march-line other-player" x1="${p1.sx.toFixed(1)}" y1="${p1.sy.toFixed(1)}" x2="${p2.sx.toFixed(1)}" y2="${p2.sy.toFixed(1)}" />`;
-            svgHtml += renderMarchRaptorSVG(cx, cy, p1, p2, '#38bdf8', now, remSec);
+            svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, '#38bdf8', remSec);
           }
           svgEl.innerHTML = svgHtml;
           if (anyMoving && activeTab === 'worldmap') {

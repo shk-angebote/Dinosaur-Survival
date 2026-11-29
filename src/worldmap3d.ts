@@ -987,11 +987,11 @@ function buildMarchRaptorPackModel(
     phase: number;
   }[] = [
     // Alpha lead raptor at the front of the V-formation
-    { ox: 0.0, oz: 0.42, sc: 0.95, skinColor: 0xea580c, crestColor: 0xfbbf24, phase: 0.0 },
+    { ox: 0.0, oz: 0.54, sc: 1.08, skinColor: 0xea580c, crestColor: 0xfbbf24, phase: 0.0 },
     // Left flank raptor
-    { ox: -0.48, oz: -0.34, sc: 0.78, skinColor: 0xd97706, crestColor: 0xf59e0b, phase: 2.1 },
+    { ox: -0.6, oz: -0.4, sc: 0.9, skinColor: 0xd97706, crestColor: 0xf59e0b, phase: 2.1 },
     // Right flank raptor
-    { ox: 0.48, oz: -0.34, sc: 0.8, skinColor: 0x16a34a, crestColor: 0x4ade80, phase: 4.2 }
+    { ox: 0.6, oz: -0.4, sc: 0.92, skinColor: 0x16a34a, crestColor: 0x4ade80, phase: 4.2 }
   ];
 
   const raptors: SingleRunningRaptorRig[] = [];
@@ -1071,8 +1071,28 @@ function buildMarchRaptorPackModel(
     });
   }
 
-  addShadowDisc(group, 0.95, mats);
+  addShadowDisc(group, 1.18, mats);
   return { group, raptors };
+}
+
+function disposeMarchRaptorPackModel(group: THREE.Group, sharedShadowMat: THREE.Material): void {
+  const disposedGeos = new Set<THREE.BufferGeometry>();
+  const disposedMats = new Set<THREE.Material>();
+  group.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+        disposedGeos.add(obj.geometry);
+        obj.geometry.dispose();
+      }
+      const meshMats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of meshMats) {
+        if (m && m !== sharedShadowMat && !disposedMats.has(m)) {
+          disposedMats.add(m);
+          m.dispose();
+        }
+      }
+    }
+  });
 }
 
 interface NodeEntry {
@@ -2131,7 +2151,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       entry.root.scale.set(s, s, s);
     }
     for (const entry of this.marchPackEntries.values()) {
-      const s = dino * 1.05;
+      const s = settle * 1.48;
       entry.root.scale.set(s, s, s);
     }
   }
@@ -2473,6 +2493,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       let entry = this.marchPackEntries.get(m.id);
       if (entry && entry.color !== m.color) {
         scene.remove(entry.root);
+        disposeMarchRaptorPackModel(entry.root, mats.shadowDisc);
         this.marchPackEntries.delete(m.id);
         entry = undefined;
       }
@@ -2504,6 +2525,7 @@ class WorldMap3DController implements WorldMap3DAPI {
     for (const [id, entry] of this.marchPackEntries.entries()) {
       if (!activeMarchIds.has(id)) {
         scene.remove(entry.root);
+        disposeMarchRaptorPackModel(entry.root, mats.shadowDisc);
         this.marchPackEntries.delete(id);
       }
     }
