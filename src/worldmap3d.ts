@@ -2123,10 +2123,10 @@ class WorldMap3DController implements WorldMap3DAPI {
   }
 
   private computeEntityScale(): { settle: number; node: number; dino: number } {
-    // Smooth strategy-map scaling: visibly larger resource nodes & dinosaurs for clear readability
+    // Smooth strategy-map scaling: prominent 3D resource nodes & dinosaurs on the world map
     const settle = THREE.MathUtils.clamp(Math.pow(10 / Math.max(0.25, this.camZoom), 0.62) * 1.45, 1.35, 14.5);
-    const node = settle * 1.05;
-    const dino = settle * 1.18;
+    const node = settle * 1.95;
+    const dino = settle * 1.55;
     return { settle, node, dino };
   }
 
@@ -2147,7 +2147,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       entry.modelRoot.scale.set(s, s, s);
     }
     for (const entry of this.allianceNodeEntries.values()) {
-      const s = settle * 1.15;
+      const s = settle * 1.95;
       entry.root.scale.set(s, s, s);
     }
     for (const entry of this.marchPackEntries.values()) {
@@ -2273,8 +2273,8 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
       if (!entry) {
         const built = buildResourceNodeModel(n.resource, mats);
-        const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.55, 2.2, 8), mats.hitMat);
-        hitMesh.position.y = 1.1;
+        const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.15, 2.8, 8), mats.hitMat);
+        hitMesh.position.y = 1.35;
         hitMesh.layers.set(1);
         hitMesh.userData.pickKind = 'node';
         hitMesh.userData.pickId = n.id;
@@ -2315,8 +2315,8 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
       if (!entry) {
         const model = buildWildDinoModel(d.accent || '#ef4444', d.speciesId, mats);
-        const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.6, 2.3, 8), mats.hitMat);
-        hitMesh.position.y = 1.15;
+        const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.85, 2.5, 8), mats.hitMat);
+        hitMesh.position.y = 1.25;
         hitMesh.layers.set(1);
         hitMesh.userData.pickKind = 'dino';
         hitMesh.userData.pickId = d.id;

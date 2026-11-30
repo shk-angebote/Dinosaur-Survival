@@ -12452,7 +12452,7 @@ export function initGameRuntime(hooks = {}) {
                 el.classList.contains('is-dino') ||
                 el.classList.contains('is-resource') ||
                 el.classList.contains('is-ali-node');
-              const markerScale = isDinoOrNode ? scale * 1.18 : scale;
+              const markerScale = isDinoOrNode ? scale * 0.88 : scale;
               el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, ${yAnchor}) scale(${markerScale.toFixed(3)})`;
             }
           }
@@ -12949,7 +12949,7 @@ export function initGameRuntime(hooks = {}) {
                       ? 'Trupp-Status & Rückruf öffnen'
                       : enemyOcc
                       ? `⚔ Trupp wählen & Angriff vorbereiten`
-                      : `⚔ Trupp wählen & Angriff / Sammlung starten`
+                      : `🌿 Sammeln`
                   }
                 </button>
                 ${
@@ -13698,6 +13698,9 @@ export function initGameRuntime(hooks = {}) {
                     <span class="wm-cap-dot"></span>
                     <span class="wm-cap-lvl">${info.level}</span>
                     <span class="wm-cap-name">${subLabel}</span>
+                    <span class="wm-cap-gather-btn" data-wm-node-gather="${def.id}">${
+                      march ? 'Status' : enemyOcc ? '⚔ Angriff' : 'Sammeln'
+                    }</span>
                   </div>
                   ${progHtml}
                 </div>
@@ -18366,6 +18369,15 @@ export function initGameRuntime(hooks = {}) {
                 SoundFX.play('tap');
                 showToast(`${pl.tribeName} · Signalfeuer St. ${pl.bonfireLevel} · Macht ${pl.power} · Grid [${pl.tileX}, ${pl.tileY}]`, 'info');
               }
+              return;
+            }
+            const gatherBtn = e.target.closest('[data-wm-node-gather]');
+            if (gatherBtn) {
+              e.stopPropagation();
+              SoundFX.play('tap');
+              const gatherNodeId = gatherBtn.dataset.wmNodeGather;
+              clearWorldNodePreview();
+              openWorldNodeSheet(gatherNodeId);
               return;
             }
             const nodeBtn = e.target.closest('[data-wm-node]');
