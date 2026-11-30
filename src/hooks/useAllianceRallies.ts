@@ -201,6 +201,7 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
       const power = computeRallyTroopPower(params.troops, {
         unitPower: snap.unitPower,
         bonusPct: snap.vipPowerPct,
+        target: params.target,
       });
 
       setBusyId('start');
@@ -268,6 +269,7 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
       const power = computeRallyTroopPower(params.troops, {
         unitPower: snap.unitPower,
         bonusPct: snap.vipPowerPct,
+        target: params.rally.target,
       });
 
       setBusyId(`join:${params.rally.rallyId}`);

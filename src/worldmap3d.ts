@@ -844,7 +844,7 @@ function buildResourceNodeModel(
 // Composite 3D miniature wild dinosaur silhouette tinted by species
 function buildWildDinoModel(accentHex: string, speciesId: string, mats: WorldMats): THREE.Group {
   const g = new THREE.Group();
-  addShadowDisc(g, 0.9, mats);
+  addShadowDisc(g, 1.12, mats);
 
   const bodyMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(accentHex).lerp(new THREE.Color(0x3a2d24), 0.35),
@@ -864,7 +864,7 @@ function buildWildDinoModel(accentHex: string, speciesId: string, mats: WorldMat
     speciesId === 'triceratops' ||
     speciesId === 'ankylosaurus';
   const isApex = speciesId === 'tyrannosaurus' || speciesId === 'spinosaurus';
-  const bodyScale = isApex ? 1.24 : isHeavy ? 1.12 : 0.92;
+  const bodyScale = isApex ? 1.42 : isHeavy ? 1.26 : 1.08;
 
   // Torso
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.78 * bodyScale, 0.42 * bodyScale, 0.44 * bodyScale), bodyMat);
@@ -2123,10 +2123,10 @@ class WorldMap3DController implements WorldMap3DAPI {
   }
 
   private computeEntityScale(): { settle: number; node: number; dino: number } {
-    // Smooth strategy-map scaling: compact & crisp at close zoom, clear miniatures when zoomed out
+    // Smooth strategy-map scaling: visibly larger resource nodes & dinosaurs for clear readability
     const settle = THREE.MathUtils.clamp(Math.pow(10 / Math.max(0.25, this.camZoom), 0.62) * 1.45, 1.35, 14.5);
-    const node = settle * 0.56;
-    const dino = settle * 0.62;
+    const node = settle * 1.05;
+    const dino = settle * 1.18;
     return { settle, node, dino };
   }
 
@@ -2147,7 +2147,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       entry.modelRoot.scale.set(s, s, s);
     }
     for (const entry of this.allianceNodeEntries.values()) {
-      const s = settle * 0.78;
+      const s = settle * 1.15;
       entry.root.scale.set(s, s, s);
     }
     for (const entry of this.marchPackEntries.values()) {
@@ -2273,8 +2273,8 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
       if (!entry) {
         const built = buildResourceNodeModel(n.resource, mats);
-        const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, 1.8, 8), mats.hitMat);
-        hitMesh.position.y = 0.9;
+        const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.55, 2.2, 8), mats.hitMat);
+        hitMesh.position.y = 1.1;
         hitMesh.layers.set(1);
         hitMesh.userData.pickKind = 'node';
         hitMesh.userData.pickId = n.id;
@@ -2315,8 +2315,8 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
       if (!entry) {
         const model = buildWildDinoModel(d.accent || '#ef4444', d.speciesId, mats);
-        const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 1.7, 8), mats.hitMat);
-        hitMesh.position.y = 0.85;
+        const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.6, 2.3, 8), mats.hitMat);
+        hitMesh.position.y = 1.15;
         hitMesh.layers.set(1);
         hitMesh.userData.pickKind = 'dino';
         hitMesh.userData.pickId = d.id;

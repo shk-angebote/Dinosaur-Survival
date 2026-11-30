@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
 import {
+  computeRallyTargetMatchup,
   computeRallyTroopPower,
   RALLY_GATHER_PRESETS,
   RALLY_TROOP_KEYS,
@@ -74,16 +75,23 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
     (troopSnapshot.available.rider || 0) +
     (troopSnapshot.available.clubber || 0);
 
-  const selectedPower = useMemo(
-    () =>
-      computeRallyTroopPower(troops, {
-        unitPower: troopSnapshot.unitPower,
-        bonusPct: troopSnapshot.vipPowerPct,
-      }),
-    [troops, troopSnapshot.unitPower, troopSnapshot.vipPowerPct]
-  );
+  const matchup = useMemo(() => {
+    if (!target) return null;
+    return computeRallyTargetMatchup(target, troops, {
+      unitPower: troopSnapshot.unitPower,
+      bonusPct: troopSnapshot.vipPowerPct,
+    });
+  }, [target, troops, troopSnapshot.unitPower, troopSnapshot.vipPowerPct]);
 
-  if (!open || !target) return null;
+  const selectedPower = useMemo(() => {
+    if (matchup) return matchup.totalSelectedEffectivePower;
+    return computeRallyTroopPower(troops, {
+      unitPower: troopSnapshot.unitPower,
+      bonusPct: troopSnapshot.vipPowerPct,
+    });
+  }, [matchup, troops, troopSnapshot.unitPower, troopSnapshot.vipPowerPct]);
+
+  if (!open || !target || !matchup) return null;
 
   const setTroopValue = (key: keyof RallyTroopsDTO, rawValue: number) => {
     setLocalErr(null);
@@ -105,6 +113,22 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
       const avail = Math.max(0, troopSnapshot.available[tk] || 0);
       const desired = Math.floor(avail * fraction);
       const take = Math.min(avail, budget, desired);
+      next[tk] = take;
+      budget -= take;
+    }
+    setTroops(next);
+  };
+
+  const applyCounterPriority = () => {
+    setLocalErr(null);
+    let budget = remainingCapacity;
+    const next: RallyTroopsDTO = { slinger: 0, rider: 0, clubber: 0 };
+    const orderedKeys = [...RALLY_TROOP_KEYS].sort(
+      (a, b) => matchup.entries[b].totalBonusPct - matchup.entries[a].totalBonusPct
+    );
+    for (const tk of orderedKeys) {
+      const avail = Math.max(0, troopSnapshot.available[tk] || 0);
+      const take = Math.min(avail, budget);
       next[tk] = take;
       budget -= take;
     }
@@ -143,14 +167,19 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
         if (e.target === e.currentTarget && !busy) onClose();
       }}
     >
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-amber-500/30 bg-[#18130f] text-stone-100 shadow-2xl">
+      <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-amber-500/30 bg-[#18130f] text-stone-100 shadow-2xl">
         {/* Kopfzeile */}
         <div className="flex items-start justify-between gap-3 border-b border-stone-800 bg-stone-950/70 px-5 py-4">
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
-              {mode === 'start' ? 'Neue Allianz-Rally' : 'Allianz-Rally beitreten'}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                {mode === 'start' ? 'Neue Allianz-Rally' : 'Allianz-Rally beitreten'}
+              </span>
+              <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-200">
+                {matchup.targetTypeLabel}
+              </span>
             </div>
-            <h3 className="truncate text-lg font-bold text-stone-100">
+            <h3 className="mt-0.5 truncate text-lg font-bold text-stone-100">
               {target.targetName}{' '}
               <span className="font-mono text-sm font-semibold text-amber-300">
                 St. {target.level}
@@ -181,7 +210,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
         </div>
 
         {/* Inhalt */}
-        <div className="max-h-[75vh] space-y-4 overflow-y-auto px-5 py-4">
+        <div className="max-h-[76vh] space-y-4 overflow-y-auto px-5 py-4">
           {/* Sammelzeit-Wahl (nur beim Starten) */}
           {mode === 'start' && (
             <div className="space-y-2">
@@ -217,12 +246,21 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
           )}
 
           {/* Schnellauswahl-Zeile */}
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">
               Truppenauswahl ({totalSelected.toLocaleString('de-DE')} /{' '}
               {totalAvailable.toLocaleString('de-DE')} frei)
             </span>
             <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={totalAvailable <= 0}
+                onClick={applyCounterPriority}
+                className="whitespace-nowrap rounded-lg border border-emerald-500/40 bg-emerald-950/50 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 transition hover:border-emerald-400 hover:text-emerald-200 disabled:opacity-40"
+                title="Priorisiert Einheiten mit dem höchsten Konter-Bonus gegen dieses Ziel"
+              >
+                ⚔ Konter-Fokus
+              </button>
               {[
                 { label: '0%', val: 0 },
                 { label: '50%', val: 0.5 },
@@ -242,23 +280,28 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
           </div>
 
           {/* Schieberegler für alle 3 Truppentypen */}
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {RALLY_TROOP_KEYS.map((tk) => {
               const meta = RALLY_TROOP_META[tk];
+              const mEntry = matchup.entries[tk];
               const avail = Math.max(0, troopSnapshot.available[tk] || 0);
               const val = troops[tk] || 0;
               const otherSum = totalSelected - val;
               const maxAllowed = Math.min(avail, Math.max(0, remainingCapacity - otherSum));
-              const unitPwr = troopSnapshot.unitPower[tk] || meta.basePower;
+              const isCounter = mEntry.rating === 'counter';
 
               return (
                 <div
                   key={tk}
-                  className="rounded-xl border border-stone-800 bg-stone-950/75 p-3"
+                  className={`rounded-xl border p-3 transition ${
+                    isCounter
+                      ? 'border-emerald-500/40 bg-emerald-950/15'
+                      : 'border-stone-800 bg-stone-950/75'
+                  }`}
                 >
                   <div className="mb-2 flex items-center justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2 text-sm font-bold text-stone-100">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-stone-100">
                         <span
                           className="inline-block h-2.5 w-2.5 rounded-full"
                           style={{ backgroundColor: meta.accent }}
@@ -267,9 +310,24 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                         <span className="text-[11px] font-medium text-stone-400">
                           {meta.role}
                         </span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                            isCounter
+                              ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                              : mEntry.rating === 'synergy'
+                              ? 'border border-amber-500/35 bg-amber-500/15 text-amber-300'
+                              : 'border border-stone-700 bg-stone-800 text-stone-300'
+                          }`}
+                        >
+                          +{mEntry.totalBonusPct}% Bonus · {mEntry.ratingLabel}
+                        </span>
                       </div>
-                      <div className="font-mono text-[11px] text-stone-400 tabular-nums">
-                        {unitPwr} KK / Einheit · {avail.toLocaleString('de-DE')} verfügbar
+                      <div className="mt-0.5 font-mono text-[11px] text-stone-400 tabular-nums">
+                        {mEntry.unitBasePower} →{' '}
+                        <span className="font-semibold text-amber-200">
+                          {mEntry.effectiveUnitPower} KK/Einh.
+                        </span>{' '}
+                        · {avail.toLocaleString('de-DE')} verfügbar
                       </div>
                     </div>
                     <input
@@ -278,7 +336,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                       max={maxAllowed}
                       value={val}
                       onChange={(e) => setTroopValue(tk, Number(e.target.value || 0))}
-                      className="w-24 rounded-lg border border-stone-700 bg-stone-900 px-2.5 py-1 text-right font-mono text-sm font-bold text-amber-200 tabular-nums focus:border-amber-400 focus:outline-none"
+                      className="w-24 shrink-0 rounded-lg border border-stone-700 bg-stone-900 px-2.5 py-1 text-right font-mono text-sm font-bold text-amber-200 tabular-nums focus:border-amber-400 focus:outline-none"
                     />
                   </div>
                   <input
@@ -296,10 +354,141 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
             })}
           </div>
 
+          {/* NEU: Taktische Vergleichs-Ansicht (Kampfboni der Truppentypen gegen das anvisierte Weltkarten-Ziel) */}
+          <div className="rounded-xl border border-stone-700/90 bg-stone-950/90 p-3.5 shadow-inner">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
+                  <span>⚔ Kampfboni-Vergleich gegen Ziel-Typ</span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-stone-400">
+                  {matchup.targetCategoryDesc}
+                </p>
+              </div>
+              <div className="text-right">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-stone-400">
+                  Empfohlener Hauptkonter
+                </div>
+                <div className="text-xs font-bold text-emerald-300">
+                  {RALLY_TROOP_META[matchup.recommendedTroopKey].label} ({matchup.primaryCounterRole})
+                </div>
+              </div>
+            </div>
+
+            {/* Synergie-Statusleiste für kombinierte Waffen */}
+            <div
+              className={`mt-2.5 flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-[11px] ${
+                matchup.combinedArmsActive
+                  ? 'border-emerald-500/40 bg-emerald-950/35 text-emerald-200'
+                  : 'border-stone-800 bg-stone-900/60 text-stone-400'
+              }`}
+            >
+              <span>
+                Kombinierte-Waffen-Synergie (alle 3 Truppentypen im Einsatz)
+              </span>
+              <span className="font-mono font-bold">
+                {matchup.combinedArmsActive
+                  ? `AKTIV (+${matchup.combinedArmsBonusPct}% auf alle)`
+                  : `Inaktiv (+${target.type === 'titan' ? 8 : 5}% ab 3 Typen)`}
+              </span>
+            </div>
+
+            {/* Vergleichs-Reihen pro Truppentyp */}
+            <div className="mt-2.5 space-y-2">
+              {RALLY_TROOP_KEYS.map((tk) => {
+                const entry = matchup.entries[tk];
+                const isSelected = entry.selectedCount > 0;
+                const isCounter = entry.rating === 'counter';
+
+                return (
+                  <div
+                    key={tk}
+                    className={`rounded-lg border p-2.5 transition ${
+                      isSelected
+                        ? isCounter
+                          ? 'border-emerald-500/35 bg-emerald-950/20'
+                          : 'border-stone-700/80 bg-stone-900/80'
+                        : 'border-stone-800/70 bg-stone-950/50 opacity-65'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="inline-block h-2 w-2 rounded-full"
+                          style={{ backgroundColor: entry.accent }}
+                        />
+                        <span className="font-bold text-stone-100">{entry.label}</span>
+                        <span className="text-[11px] text-stone-400">({entry.role})</span>
+                        <span className="font-mono text-[11px] text-stone-300 tabular-nums">
+                          ×{entry.selectedCount.toLocaleString('de-DE')}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
+                        <span className="text-stone-400">
+                          Basis {entry.selectedBasePower.toLocaleString('de-DE')}
+                        </span>
+                        <span className="font-bold text-emerald-400">
+                          +{entry.selectedBonusPower.toLocaleString('de-DE')} Bonus-KK
+                        </span>
+                        <span className="rounded bg-stone-800 px-1.5 py-0.5 font-bold text-amber-200">
+                          {entry.selectedTotalPower.toLocaleString('de-DE')} KK
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Aufschlüsselung der Einzelboni + Balken */}
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded bg-stone-800/90 px-1.5 py-0.5 font-mono text-stone-300">
+                          Ziel-Typ +{entry.targetTypeBonusPct}%
+                        </span>
+                        {entry.counterBonusPct > 0 && (
+                          <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono font-bold text-emerald-300">
+                            Spezies-Konter +{entry.counterBonusPct}%
+                          </span>
+                        )}
+                        {entry.synergyBonusPct > 0 && (
+                          <span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-mono text-sky-300">
+                            Synergie +{entry.synergyBonusPct}%
+                          </span>
+                        )}
+                        {entry.vipBonusPct > 0 && (
+                          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-amber-300">
+                            VIP +{entry.vipBonusPct}%
+                          </span>
+                        )}
+                      </div>
+                      <span className="font-mono text-stone-400 tabular-nums">
+                        Anteil: {entry.shareOfSelectedPowerPct}%
+                      </span>
+                    </div>
+
+                    {/* Visueller Kampfkraft-Anteils- und Effektivitätsbalken */}
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-800">
+                      <div
+                        className="h-full rounded-full transition-all duration-200"
+                        style={{
+                          width: `${Math.max(isSelected ? 6 : 0, entry.shareOfSelectedPowerPct)}%`,
+                          backgroundColor: entry.accent,
+                        }}
+                      />
+                    </div>
+
+                    <div className="mt-1 text-[11px] text-stone-400">
+                      {entry.tacticalNote}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Kampfkraft-Vorschau */}
           <div className="rounded-xl border border-amber-500/25 bg-amber-950/20 p-3">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-stone-300">Deine Entsendungs-Kampfkraft</span>
+              <span className="text-stone-300">
+                Deine Entsendungs-Kampfkraft (inkl. +{matchup.totalSelectedBonusPower.toLocaleString('de-DE')} Bonus-KK / +{matchup.effectiveBonusPct}%)
+              </span>
               <span className="font-mono text-sm font-bold text-amber-300 tabular-nums">
                 {selectedPower.toLocaleString('de-DE')} KK
               </span>

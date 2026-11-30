@@ -12448,7 +12448,12 @@ export function initGameRuntime(hooks = {}) {
               // In 3D mode anchor the Village-style plaque neatly below each 3D miniature's base
               const yOffsetPx = is3d ? Number(el.dataset.yOff || 8) : 0;
               const yAnchor = is3d ? `${yOffsetPx}px` : '-50%';
-              el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, ${yAnchor}) scale(${scale.toFixed(3)})`;
+              const isDinoOrNode =
+                el.classList.contains('is-dino') ||
+                el.classList.contains('is-resource') ||
+                el.classList.contains('is-ali-node');
+              const markerScale = isDinoOrNode ? scale * 1.18 : scale;
+              el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, ${yAnchor}) scale(${markerScale.toFixed(3)})`;
             }
           }
         }
@@ -13684,7 +13689,7 @@ export function initGameRuntime(hooks = {}) {
                 data-wm-node="${def.id}"
                 data-wx="${wx}"
                 data-wy="${wy}"
-                data-y-off="7"
+                data-y-off="12"
                 style="--node-accent:${accent};"
                 aria-label="${info.name} Stufe ${info.level}${enemyOcc ? ` · Besetzt von ${escapeHtmlMp(enemyOcc.tribeName)}` : ''}"
               >
@@ -13730,7 +13735,7 @@ export function initGameRuntime(hooks = {}) {
                 data-wm-dino="${dDef.id}"
                 data-wx="${wx}"
                 data-wy="${wy}"
-                data-y-off="8"
+                data-y-off="14"
                 style="--node-accent:${sp.accent};"
                 aria-label="${sp.name} Stufe ${dState.level}"
               >
@@ -13809,7 +13814,7 @@ export function initGameRuntime(hooks = {}) {
                 data-wm-ali-node="${escapeHtmlMp(an.nodeId)}"
                 data-wx="${(Number(an.tileX) + 0.5).toFixed(2)}"
                 data-wy="${(Number(an.tileY) + 0.5).toFixed(2)}"
-                data-y-off="10"
+                data-y-off="14"
                 style="--node-accent:${resAccent}; --ali-accent:${ownerCol};"
                 aria-label="Allianz-Sammelstelle ${escapeHtmlMp(an.name)}"
               >
@@ -13880,12 +13885,12 @@ export function initGameRuntime(hooks = {}) {
             const enemyOcc = getEnemyNodeOccupant(def.id);
             if (!info) continue;
             const col = enemyOcc ? '#ef4444' : nState.remaining > 0 ? RESOURCE_COLORS[info.resource] : '#57534e';
-            miniHtml += `<circle cx="${(info.xPct * 1.2).toFixed(1)}" cy="${(info.yPct * 1.2).toFixed(1)}" r="${enemyOcc ? '1.8' : '1.25'}" fill="${col}" />`;
+            miniHtml += `<circle cx="${(info.xPct * 1.2).toFixed(1)}" cy="${(info.yPct * 1.2).toFixed(1)}" r="${enemyOcc ? '2.3' : '1.85'}" fill="${col}" />`;
           }
           for (const dDef of WORLD_DINOS) {
             const dState = getWorldDinoState(dDef.id);
             const col = dState.respawnAt > now ? '#57534e' : '#f87171';
-            miniHtml += `<circle cx="${(dState.xPct * 1.2).toFixed(1)}" cy="${(dState.yPct * 1.2).toFixed(1)}" r="1.25" fill="${col}" />`;
+            miniHtml += `<circle cx="${(dState.xPct * 1.2).toFixed(1)}" cy="${(dState.yPct * 1.2).toFixed(1)}" r="1.85" fill="${col}" />`;
           }
           for (const pl of mpWorld.settlements || []) {
             if (ownUid && pl.uid === ownUid) continue;

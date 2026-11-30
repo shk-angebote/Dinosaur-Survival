@@ -239,16 +239,272 @@ export function runtimeTroopsToRally(troops: Partial<Record<TroopKey, number>> |
   };
 }
 
+export type RallyMatchupRating = 'counter' | 'synergy' | 'standard';
+
+export interface RallyTroopMatchupEntry {
+  key: RallyTroopKey;
+  label: string;
+  role: string;
+  accent: string;
+  selectedCount: number;
+  unitBasePower: number;
+  targetTypeBonusPct: number;
+  counterBonusPct: number;
+  synergyBonusPct: number;
+  vipBonusPct: number;
+  totalBonusPct: number;
+  effectiveUnitPower: number;
+  selectedBasePower: number;
+  selectedBonusPower: number;
+  selectedTotalPower: number;
+  shareOfSelectedPowerPct: number;
+  rating: RallyMatchupRating;
+  ratingLabel: string;
+  tacticalNote: string;
+}
+
+export interface RallyTargetMatchupSummary {
+  targetTypeLabel: string;
+  targetCategoryDesc: string;
+  primaryCounterRole: string;
+  recommendedTroopKey: RallyTroopKey;
+  combinedArmsActive: boolean;
+  combinedArmsBonusPct: number;
+  totalSelectedBasePower: number;
+  totalSelectedBonusPower: number;
+  totalSelectedEffectivePower: number;
+  effectiveBonusPct: number;
+  entries: Record<RallyTroopKey, RallyTroopMatchupEntry>;
+}
+
+const RALLY_TARGET_TYPE_META: Record<
+  RallyTargetType,
+  {
+    label: string;
+    desc: string;
+    bonuses: Record<RallyTroopKey, { pct: number; note: string }>;
+  }
+> = {
+  dino_boss: {
+    label: 'Dino-Boss (Einzelkoloss)',
+    desc: 'Schwer gepanzerter Raub- oder Plattensaurier. Fernkämpfer treffen Schwachstellen, Tanks binden den Ansturm.',
+    bonuses: {
+      slinger: { pct: 12, note: 'Trifft Gelenke & Panzerlücken aus sicherer Distanz' },
+      rider: { pct: 10, note: 'Blockt Prankenhiebe & schützt die Schützenlinie' },
+      clubber: { pct: 6, note: 'Stürmt verwundete Flanken im Nahkampf' },
+    },
+  },
+  titan: {
+    label: 'Urzeit-Titan (Endgame-Apex)',
+    desc: 'Kolossale Caldera-Bestie mit Flächenangriffen. Erfordert massive Tank-Frontlinie und kombinierte Waffen.',
+    bonuses: {
+      slinger: { pct: 10, note: 'Konstanter Distanzbeschuss außerhalb des Kiefer-Radius' },
+      rider: { pct: 16, note: 'Unverzichtbarer Schildwall gegen Zermalmungs-Angriffe' },
+      clubber: { pct: 8, note: 'Hoher Durchbruchsschaden an den Hinterläufen' },
+    },
+  },
+  nest: {
+    label: 'Saurier-Brutnest (Schwarmziel)',
+    desc: 'Verzweigtes Gelege voller flinker Rudeljäger. Nahkämpfer räumen Engpässe, Fernkämpfer geben Deckung.',
+    bonuses: {
+      slinger: { pct: 8, note: 'Unterdrückt ausbrechende Jungtiere am Nestrand' },
+      rider: { pct: 6, note: 'Sichert den Rückzugsweg des Trupps' },
+      clubber: { pct: 15, note: 'Dominiert im engen Nest-Nahkampf gegen Schwärme' },
+    },
+  },
+};
+
+const SPECIES_COUNTER_MAP: Record<
+  string,
+  {
+    counterTroop: RallyTroopKey;
+    counterRole: string;
+    counterBonusPct: number;
+    counterReason: string;
+  }
+> = {
+  compsognathus: {
+    counterTroop: 'clubber',
+    counterRole: 'Nahkampf',
+    counterBonusPct: 10,
+    counterReason: 'Keulenschwinger zerschlagen flinke Rudelschwärme (+10% Konter)',
+  },
+  velociraptor: {
+    counterTroop: 'rider',
+    counterRole: 'Tank',
+    counterBonusPct: 12,
+    counterReason: 'Dinoreiter brechen den tödlichen Flanken-Ansturm der Raptoren (+12% Konter)',
+  },
+  dilophosaurus: {
+    counterTroop: 'slinger',
+    counterRole: 'Fernkampf',
+    counterBonusPct: 12,
+    counterReason: 'Steinschleuderer schalten Giftspucker außerhalb der Säurereichweite aus (+12% Konter)',
+  },
+  stegosaurus: {
+    counterTroop: 'slinger',
+    counterRole: 'Fernkampf',
+    counterBonusPct: 14,
+    counterReason: 'Steinschleuderer umgehen den Stachelschwanz und treffen Rückenplatten-Lücken (+14% Konter)',
+  },
+  triceratops: {
+    counterTroop: 'clubber',
+    counterRole: 'Nahkampf',
+    counterBonusPct: 14,
+    counterReason: 'Keulenschwinger umgehen den frontalen Nackenschild über die Flanke (+14% Konter)',
+  },
+  ankylosaurus: {
+    counterTroop: 'slinger',
+    counterRole: 'Fernkampf',
+    counterBonusPct: 15,
+    counterReason: 'Steinschleuderer durchschlagen Magma-Gelenke statt am Panzer abzuprallen (+15% Konter)',
+  },
+  spinosaurus: {
+    counterTroop: 'rider',
+    counterRole: 'Tank',
+    counterBonusPct: 16,
+    counterReason: 'Dinoreiter widerstehen dem Hitzewellen-Brüllen und Doppelbiss (+16% Konter)',
+  },
+  tyrannosaurus: {
+    counterTroop: 'rider',
+    counterRole: 'Tank',
+    counterBonusPct: 18,
+    counterReason: 'Dinoreiter halten den zermalmenden Kieferbiss des Alpha-Tyrannosaurus auf (+18% Konter)',
+  },
+};
+
 /**
- * Berechnet die gewichtete Kampfkraft einer Truppenauswahl inkl. optionaler Einheitenkraft / Boni.
+ * Berechnet detaillierte Kampfboni und Effektivitäts-Vergleiche jedes Truppentyps
+ * gegen den spezifischen Typ und die Spezies des anvisierten Weltkarten-Ziels.
+ */
+export function computeRallyTargetMatchup(
+  target: RallyTargetDTO,
+  troops: RallyTroopsDTO,
+  opts?: {
+    unitPower?: Partial<RallyTroopsDTO>;
+    bonusPct?: number;
+  }
+): RallyTargetMatchupSummary {
+  const clean = sanitizeRallyTroops(troops);
+  const vipBonusPct = Math.max(0, Number(opts?.bonusPct || 0));
+  const typeMeta = RALLY_TARGET_TYPE_META[target.type] || RALLY_TARGET_TYPE_META.dino_boss;
+  const speciesInfo = SPECIES_COUNTER_MAP[target.icon] || {
+    counterTroop: target.type === 'titan' ? 'rider' : target.type === 'nest' ? 'clubber' : 'slinger',
+    counterRole: target.type === 'titan' ? 'Tank' : target.type === 'nest' ? 'Nahkampf' : 'Fernkampf',
+    counterBonusPct: 12,
+    counterReason: 'Spezifischer Klassen-Konter gegen dieses Weltkarten-Ziel (+12% Konter)',
+  };
+
+  // Kombinierte-Waffen-Synergie: Wenn alle 3 Truppentypen im Aufgebot vertreten sind (besonders stark gegen Titanen)
+  const activeTypesCount = RALLY_TROOP_KEYS.filter((tk) => clean[tk] > 0).length;
+  const combinedArmsActive = activeTypesCount === 3;
+  const combinedArmsBonusPct = combinedArmsActive ? (target.type === 'titan' ? 8 : 5) : 0;
+
+  let totalSelectedBasePower = 0;
+  let totalSelectedEffectivePower = 0;
+
+  const partialEntries: Record<string, Omit<RallyTroopMatchupEntry, 'shareOfSelectedPowerPct'>> = {};
+
+  for (const tk of RALLY_TROOP_KEYS) {
+    const meta = RALLY_TROOP_META[tk];
+    const selectedCount = clean[tk];
+    const unitBasePower = Math.max(1, Number(opts?.unitPower?.[tk] || meta.basePower));
+    const typeBonus = typeMeta.bonuses[tk] || { pct: 6, note: 'Solider Kampfeinsatz' };
+    const isPrimaryCounter = speciesInfo.counterTroop === tk;
+    const counterBonusPct = isPrimaryCounter ? speciesInfo.counterBonusPct : 0;
+    const synergyBonusPct = selectedCount > 0 ? combinedArmsBonusPct : 0;
+    const totalBonusPct = typeBonus.pct + counterBonusPct + synergyBonusPct + vipBonusPct;
+
+    const effectiveUnitPower = Math.round(unitBasePower * (1 + totalBonusPct / 100) * 10) / 10;
+    const selectedBasePower = Math.round(selectedCount * unitBasePower);
+    const selectedTotalPower = Math.round(selectedCount * unitBasePower * (1 + totalBonusPct / 100));
+    const selectedBonusPower = Math.max(0, selectedTotalPower - selectedBasePower);
+
+    totalSelectedBasePower += selectedBasePower;
+    totalSelectedEffectivePower += selectedTotalPower;
+
+    const rating: RallyMatchupRating = isPrimaryCounter
+      ? 'counter'
+      : typeBonus.pct >= 10
+      ? 'synergy'
+      : 'standard';
+
+    const ratingLabel =
+      rating === 'counter'
+        ? 'Optimaler Konter'
+        : rating === 'synergy'
+        ? 'Stark geeignet'
+        : 'Unterstützung';
+
+    partialEntries[tk] = {
+      key: tk,
+      label: meta.label,
+      role: meta.role,
+      accent: meta.accent,
+      selectedCount,
+      unitBasePower,
+      targetTypeBonusPct: typeBonus.pct,
+      counterBonusPct,
+      synergyBonusPct,
+      vipBonusPct,
+      totalBonusPct,
+      effectiveUnitPower,
+      selectedBasePower,
+      selectedBonusPower,
+      selectedTotalPower,
+      rating,
+      ratingLabel,
+      tacticalNote: isPrimaryCounter ? speciesInfo.counterReason : typeBonus.note,
+    };
+  }
+
+  const entries = {} as Record<RallyTroopKey, RallyTroopMatchupEntry>;
+  for (const tk of RALLY_TROOP_KEYS) {
+    const e = partialEntries[tk];
+    entries[tk] = {
+      ...e,
+      shareOfSelectedPowerPct:
+        totalSelectedEffectivePower > 0
+          ? Math.round((e.selectedTotalPower / totalSelectedEffectivePower) * 100)
+          : 0,
+    };
+  }
+
+  const totalSelectedBonusPower = Math.max(0, totalSelectedEffectivePower - totalSelectedBasePower);
+  const effectiveBonusPct =
+    totalSelectedBasePower > 0
+      ? Math.round(((totalSelectedEffectivePower - totalSelectedBasePower) / totalSelectedBasePower) * 100)
+      : 0;
+
+  return {
+    targetTypeLabel: typeMeta.label,
+    targetCategoryDesc: typeMeta.desc,
+    primaryCounterRole: speciesInfo.counterRole,
+    recommendedTroopKey: speciesInfo.counterTroop,
+    combinedArmsActive,
+    combinedArmsBonusPct,
+    totalSelectedBasePower,
+    totalSelectedBonusPower,
+    totalSelectedEffectivePower,
+    effectiveBonusPct,
+    entries,
+  };
+}
+
+/**
+ * Berechnet die gewichtete Kampfkraft einer Truppenauswahl inkl. optionaler Einheitenkraft, VIP- und Ziel-Konter-Boni.
  */
 export function computeRallyTroopPower(
   troops: RallyTroopsDTO,
   opts?: {
     unitPower?: Partial<RallyTroopsDTO>;
     bonusPct?: number;
+    target?: RallyTargetDTO | null;
   }
 ): number {
+  if (opts?.target) {
+    return computeRallyTargetMatchup(opts.target, troops, opts).totalSelectedEffectivePower;
+  }
   const clean = sanitizeRallyTroops(troops);
   const pSlinger = Math.max(1, Number(opts?.unitPower?.slinger || RALLY_TROOP_META.slinger.basePower));
   const pRider = Math.max(1, Number(opts?.unitPower?.rider || RALLY_TROOP_META.rider.basePower));
