@@ -2,22 +2,41 @@ import { useCallback, useRef, useState } from 'react';
 import { AllianceDashboard } from './components/AllianceDashboard';
 import { GameShell } from './components/GameShell';
 import { MultiplayerHubDrawer } from './components/MultiplayerHubDrawer';
+import { RallyTroopModal } from './components/RallyTroopModal';
 import { VillageTrainingWidget } from './components/VillageTrainingWidget';
 import { VolcanoStatusWidget } from './components/VolcanoStatusWidget';
 import { WorldChatDrawer } from './components/WorldChatDrawer';
+import { useAllianceRallies } from './hooks/useAllianceRallies';
+import { useMultiplayer } from './hooks/useMultiplayer';
 import type {
   BatchTrainResult,
   GameRuntimeHandle,
   GameRuntimeSnapshot,
   NeighborActionResult,
+  RallyReservationResult,
+  RallyTroopSnapshot,
   ResourceStock,
   TroopKey,
   TroopTrainingSnapshot,
   VisitSettlementTarget,
   VolcanoMobilizationSnapshot,
 } from './game/gameRuntime';
+import {
+  DEFAULT_ACTIVE_SERVER_ID,
+  type RallyParticipantOutcomeDTO,
+  type RallyTargetDTO,
+  type RallyTroopsDTO,
+} from './shared/rallyEngine';
 
 const DEFAULT_RESOURCES: ResourceStock = { meat: 0, wood: 0, stone: 0, fur: 0 };
+const EMPTY_RALLY_TROOP_SNAPSHOT: RallyTroopSnapshot = {
+  available: { slinger: 0, rider: 0, clubber: 0 },
+  inRally: { slinger: 0, rider: 0, clubber: 0 },
+  unitPower: { slinger: 10, rider: 22, clubber: 12 },
+  vipPowerPct: 0,
+  infirmaryLevel: 0,
+  graveyardLevel: 0,
+};
 
 function isSameMobilization(
   a: VolcanoMobilizationSnapshot | null,
@@ -215,13 +234,62 @@ export default function App() {
     runtimeRef.current?.refundResources(refund);
   }, []);
 
+  const [mapRallyTarget, setMapRallyTarget] = useState<RallyTargetDTO | null>(null);
+  const { session, myAlliance } = useMultiplayer();
+
   const handleStartAlliancePlacement = useCallback((kind: 'hq' | 'totem') => {
     runtimeRef.current?.startAlliancePlacement(kind);
   }, []);
 
+  const handleGetRallyTroopSnapshot = useCallback((): RallyTroopSnapshot => {
+    return runtimeRef.current?.getRallyTroopSnapshot() || EMPTY_RALLY_TROOP_SNAPSHOT;
+  }, []);
+
+  const handleReserveTroopsForRally = useCallback(
+    (rallyId: string, troops: RallyTroopsDTO): RallyReservationResult => {
+      if (!runtimeRef.current) {
+        return { ok: false, message: 'Spiel-Runtime noch nicht bereit.' };
+      }
+      return runtimeRef.current.reserveTroopsForRally(rallyId, troops);
+    },
+    []
+  );
+
+  const handleRollbackRallyReservation = useCallback((rallyId: string) => {
+    runtimeRef.current?.rollbackRallyReservation(rallyId);
+  }, []);
+
+  const handleApplyRallyReturn = useCallback(
+    (rallyId: string, outcome: RallyParticipantOutcomeDTO, targetName?: string): boolean => {
+      if (!runtimeRef.current) return false;
+      return runtimeRef.current.applyRallyReturn(rallyId, outcome, targetName);
+    },
+    []
+  );
+
+  const handleRequestStartRallyFromMap = useCallback((target: RallyTargetDTO) => {
+    setMapRallyTarget(target);
+  }, []);
+
+  const rallyState = useAllianceRallies({
+    serverId: DEFAULT_ACTIVE_SERVER_ID,
+    allianceId: myAlliance?.allianceId || null,
+    playerId: session.uid,
+    playerName: session.tribeName,
+    autoClaimEnabled: started && (activeTab === 'worldmap' || activeTab === 'alliance'),
+    getTroopSnapshot: handleGetRallyTroopSnapshot,
+    reserveTroops: handleReserveTroopsForRally,
+    rollbackReservation: handleRollbackRallyReservation,
+    applyReturnOutcome: handleApplyRallyReturn,
+  });
+
   return (
     <>
-      <GameShell onSnapshot={handleSnapshot} onRuntimeReady={handleRuntimeReady} />
+      <GameShell
+        onSnapshot={handleSnapshot}
+        onRuntimeReady={handleRuntimeReady}
+        onRequestStartRallyFromMap={handleRequestStartRallyFromMap}
+      />
       <VillageTrainingWidget
         visible={started && activeTab === 'village'}
         resources={resources}
@@ -251,6 +319,30 @@ export default function App() {
         onSpendResources={handleSpendResources}
         onRefundResources={handleRefundResources}
         onStartAlliancePlacement={handleStartAlliancePlacement}
+        rallies={rallyState.rallies}
+        activeRallyCount={rallyState.activeCount}
+        rallyNowMs={rallyState.nowMs}
+        rallyBusyId={rallyState.busyId}
+        rallyFeedback={rallyState.feedback}
+        onClearRallyFeedback={rallyState.clearFeedback}
+        getRallyTroopSnapshot={handleGetRallyTroopSnapshot}
+        onStartRally={rallyState.startRally}
+        onJoinRally={rallyState.joinRally}
+        onClaimRally={rallyState.claimRally}
+      />
+      <RallyTroopModal
+        open={Boolean(mapRallyTarget && myAlliance)}
+        mode="start"
+        target={mapRallyTarget}
+        troopSnapshot={handleGetRallyTroopSnapshot()}
+        busy={rallyState.busyId === 'start'}
+        onClose={() => setMapRallyTarget(null)}
+        onConfirmStart={async (payload) => {
+          const res = await rallyState.startRally(payload);
+          if (res.ok) {
+            setMapRallyTarget(null);
+          }
+        }}
       />
       <MultiplayerHubDrawer
         homeTile={homeTile}

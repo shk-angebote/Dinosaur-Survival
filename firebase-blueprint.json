@@ -286,6 +286,90 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "Rally": {
+      "title": "Rally",
+      "description": "Write-optimierte Allianz-Rally gegen ein Weltkarten-Ziel (Dino-Boss / Titan) unter Server- und Allianz-Scope.",
+      "type": "object",
+      "properties": {
+        "rallyId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 96,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "serverId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "allianceId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 96,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "leaderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "leaderName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "target": {
+          "type": "object"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["gathering", "marching", "evaluating", "resolved"]
+        },
+        "createdAt": {
+          "type": "integer"
+        },
+        "gatherEndsAt": {
+          "type": "integer"
+        },
+        "marchDurationMs": {
+          "type": "integer"
+        },
+        "returnDurationMs": {
+          "type": "integer"
+        },
+        "maxTroopCapacity": {
+          "type": "integer"
+        },
+        "currentTroopCount": {
+          "type": "integer"
+        },
+        "participants": {
+          "type": "array"
+        },
+        "battleResult": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "rallyId",
+        "serverId",
+        "allianceId",
+        "leaderId",
+        "leaderName",
+        "target",
+        "status",
+        "createdAt",
+        "gatherEndsAt",
+        "marchDurationMs",
+        "returnDurationMs",
+        "maxTroopCapacity",
+        "currentTroopCount",
+        "participants",
+        "battleResult"
+      ]
     }
   },
   "firestore": {
@@ -312,6 +396,10 @@
     "/world_trades/{tradeId}": {
       "schema": { "$ref": "#/entities/WorldTrade" },
       "description": "Zweiseitige Ressourcen-Tauschangebote mit beidseitiger Bestätigung."
+    },
+    "/rallies/{rallyId}": {
+      "schema": { "$ref": "#/entities/Rally" },
+      "description": "Allianz-Rallies gegen Weltkarten-Bosse mit atomarer Kampfauswertung und Lazy Return."
     }
   }
 }

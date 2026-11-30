@@ -43,6 +43,9 @@ import {
 import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs';
 import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
 import { useTabSwipe } from '../hooks/useTabSwipe';
+import { RallyPanel } from './RallyPanel';
+import type { RallyTroopSnapshot } from '../game/gameRuntime';
+import type { RallyDTO, RallyTargetDTO, RallyTroopsDTO } from '../shared/rallyEngine';
 
 const RESOURCE_KEYS: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 
@@ -56,10 +59,28 @@ export interface AllianceDashboardProps {
   onSpendResources: (cost: Partial<ResourceStock>) => boolean;
   onRefundResources: (refund: Partial<ResourceStock>) => void;
   onStartAlliancePlacement: (kind: 'hq' | 'totem') => void;
+  rallies: RallyDTO[];
+  activeRallyCount: number;
+  rallyNowMs: number;
+  rallyBusyId: string | null;
+  rallyFeedback: { kind: 'ok' | 'err'; text: string } | null;
+  onClearRallyFeedback: () => void;
+  getRallyTroopSnapshot: () => RallyTroopSnapshot;
+  onStartRally: (params: {
+    target: RallyTargetDTO;
+    troops: RallyTroopsDTO;
+    gatherDurationMs: number;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  onJoinRally: (params: {
+    rally: RallyDTO;
+    troops: RallyTroopsDTO;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  onClaimRally: (rally: RallyDTO) => Promise<boolean>;
 }
 
 type DashboardTab =
   | 'members'
+  | 'rallies'
   | 'warehouse'
   | 'tradeforum'
   | 'activity'
@@ -295,6 +316,16 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   onSpendResources,
   onRefundResources,
   onStartAlliancePlacement,
+  rallies,
+  activeRallyCount,
+  rallyNowMs,
+  rallyBusyId,
+  rallyFeedback,
+  onClearRallyFeedback,
+  getRallyTroopSnapshot,
+  onStartRally,
+  onJoinRally,
+  onClaimRally,
 }) => {
   const {
     session,
@@ -732,6 +763,14 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
         ),
       },
       {
+        id: 'rallies',
+        label: 'Rallies',
+        badge:
+          activeRallyCount > 0 ? (
+            <span className="mp-chat-badge">{activeRallyCount}</span>
+          ) : undefined,
+      },
+      {
         id: 'warehouse',
         label: 'Lager & Gebiet',
         trailing:
@@ -771,6 +810,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     ];
   }, [
     myAlliance,
+    activeRallyCount,
     myOwnedAllianceNodes.length,
     openTradePostsTotalCount,
     activityLog.length,
@@ -3413,6 +3453,25 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                       })}
                     </ol>
                   )}
+                </div>
+              )}
+
+              {/* ==================== TAB: ALLIANZ-RALLIES ==================== */}
+              {myAlliance && activeTab === 'rallies' && (
+                <div className="ali-section-body" style={{ padding: '4px 0 18px' }}>
+                  <RallyPanel
+                    rallies={rallies}
+                    playerId={session.uid}
+                    nowMs={rallyNowMs}
+                    busyId={rallyBusyId}
+                    feedback={rallyFeedback}
+                    onClearFeedback={onClearRallyFeedback}
+                    getTroopSnapshot={getRallyTroopSnapshot}
+                    onJumpToTile={onJumpToTile}
+                    onStartRally={onStartRally}
+                    onJoinRally={onJoinRally}
+                    onClaimRally={onClaimRally}
+                  />
                 </div>
               )}
 

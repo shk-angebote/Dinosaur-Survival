@@ -2012,6 +2012,7 @@ export function initGameRuntime(hooks = {}) {
               clubman: 0,
               dinorider: 0
             },
+            inRallyTroops: {},       // { [rallyId]: { slinger, clubman, dinorider } }
             activeBuild: null,       // { buildingId, targetLevel, startedAt, endsAt }
             activeResearch: null,    // { techId, startedAt, endsAt }
             activeTrainings: {       // Parallel-Ausbildung für alle 3 Truppentypen gleichzeitig
@@ -2665,6 +2666,10 @@ export function initGameRuntime(hooks = {}) {
               injuredTroops: { ...fresh.injuredTroops, ...(parsed.injuredTroops || {}) },
               volcanoInjuredTroops: { ...fresh.volcanoInjuredTroops, ...(parsed.volcanoInjuredTroops || {}) },
               fallenTroops: { ...fresh.fallenTroops, ...(parsed.fallenTroops || {}) },
+              inRallyTroops:
+                parsed.inRallyTroops && typeof parsed.inRallyTroops === 'object'
+                  ? { ...parsed.inRallyTroops }
+                  : {},
               activeTrainings: (() => {
                 const slots = { slinger: null, clubman: null, dinorider: null };
                 if (parsed.activeTrainings && typeof parsed.activeTrainings === 'object') {
@@ -16544,6 +16549,11 @@ export function initGameRuntime(hooks = {}) {
                 ${!hasStamina ? 'Ausdauer fehlt' : !hasQueueSlot ? 'Warteschlangen voll' : totalSelectedSoldiers <= 0 ? 'Soldaten nötig' : `Jagdtrupp entsenden (-${DINO_HUNT_STAMINA_COST} Ausd.)`}
               </button>
             </div>
+            ${
+              getMyAllianceLive()
+                ? `<button class="btn-secondary" style="width:100%; margin-top:8px; border-color:rgba(245,158,11,0.45); color:#fbbf24;" data-rally-start-dino="${def.id}">Allianz-Rally gegen ${sp.name} starten</button>`
+                : ''
+            }
           `;
 
           document.getElementById('sheetBody').innerHTML = html;
@@ -20652,6 +20662,41 @@ export function initGameRuntime(hooks = {}) {
               launchDinoHunt(huntLaunchBtn.dataset.huntLaunch);
               return;
             }
+            const rallyStartDinoBtn = e.target.closest('[data-rally-start-dino]');
+            if (rallyStartDinoBtn) {
+              const dinoId = String(rallyStartDinoBtn.dataset.rallyStartDino || '');
+              const def = getWorldDinoDef(dinoId);
+              const dState = def ? getWorldDinoState(dinoId) : null;
+              const sp = dState ? getDinoSpecies(dState.speciesId) : null;
+              if (def && dState && sp && typeof hooks.onRequestStartRallyFromMap === 'function') {
+                const dinoPos = getDinoPos(dinoId) || def;
+                const coordX = Math.max(0, Math.min(1200, Math.round(dinoPos.coordX ?? (dinoPos.xPct / 100) * WORLD_GRID_COLS)));
+                const coordY = Math.max(0, Math.min(1200, Math.round(dinoPos.coordY ?? (dinoPos.yPct / 100) * WORLD_GRID_ROWS)));
+                const basePower = Math.max(250, Math.round(getDinoCombatPower(sp, dState.level) * 2.4));
+                const lvl = Math.max(1, Math.floor(dState.level || 1));
+                SoundFX.play('horn');
+                closeSheet();
+                hooks.onRequestStartRallyFromMap({
+                  targetId: `map_${def.id}_lv${lvl}`,
+                  targetName: `${sp.name} (Boss St. ${lvl})`,
+                  type: lvl >= 20 ? 'titan' : 'dino_boss',
+                  icon: sp.id || 'tyrannosaurus',
+                  x: coordX,
+                  y: coordY,
+                  level: lvl,
+                  power: basePower,
+                  hpMax: basePower * 5,
+                  hpCurrent: basePower * 5,
+                  rewardResources: {
+                    meat: Math.round(650 + lvl * 280),
+                    wood: Math.round(450 + lvl * 210),
+                    stone: Math.round(400 + lvl * 200),
+                    fur: Math.round(280 + lvl * 130)
+                  }
+                });
+              }
+              return;
+            }
             const gotoBestiaryBtn = e.target.closest('[data-goto-bestiary]');
             if (gotoBestiaryBtn) {
               SoundFX.play('tap');
@@ -22112,6 +22157,175 @@ export function initGameRuntime(hooks = {}) {
         emitSnapshot();
       } catch {
         // ignore refund failure
+      }
+    },
+    getRallyTroopSnapshot() {
+      const availSlinger = getAvailableTroopCount("slinger");
+      const availClubman = getAvailableTroopCount("clubman");
+      const availRider = getAvailableTroopCount("dinorider");
+      const map = state?.inRallyTroops && typeof state.inRallyTroops === "object" ? state.inRallyTroops : {};
+      let inSlinger = 0;
+      let inClubman = 0;
+      let inRider = 0;
+      for (const entry of Object.values(map)) {
+        if (!entry || typeof entry !== "object") continue;
+        inSlinger += Math.max(0, Math.floor(Number(entry.slinger || 0)));
+        inClubman += Math.max(0, Math.floor(Number(entry.clubman || 0)));
+        inRider += Math.max(0, Math.floor(Number(entry.dinorider || 0)));
+      }
+      const vipPowerPct = typeof getVipBonuses === "function" ? Number(getVipBonuses().troopPowerPct || 0) : 0;
+      const calcUnitPower = (tk, fallback) => {
+        const owned = Math.max(0, Math.floor(Number(state?.troops?.[tk] || 0)));
+        if (owned > 0 && typeof getTroopTotalPowerForType === "function") {
+          const total = getTroopTotalPowerForType(tk);
+          const raw = total / (1 + vipPowerPct / 100);
+          return Math.max(1, Math.round(raw / owned));
+        }
+        return Number(TROOP_DEFS?.[tk]?.powerPerUnit || fallback);
+      };
+      return {
+        available: { slinger: availSlinger, rider: availRider, clubber: availClubman },
+        inRally: { slinger: inSlinger, rider: inRider, clubber: inClubman },
+        unitPower: {
+          slinger: calcUnitPower("slinger", 10),
+          rider: calcUnitPower("dinorider", 22),
+          clubber: calcUnitPower("clubman", 12)
+        },
+        vipPowerPct,
+        infirmaryLevel: Number(state?.buildings?.infirmary?.level || 0),
+        graveyardLevel: Number(state?.buildings?.graveyard?.level || 0)
+      };
+    },
+    reserveTroopsForRally(rallyId, rallyTroops) {
+      try {
+        if (!rallyId || !rallyTroops || !state?.troops) {
+          return { ok: false, message: "Spielzustand nicht bereit." };
+        }
+        const reqSlinger = Math.max(0, Math.floor(Number(rallyTroops.slinger || 0)));
+        const reqRider = Math.max(0, Math.floor(Number(rallyTroops.rider || 0)));
+        const reqClubber = Math.max(0, Math.floor(Number(rallyTroops.clubber || 0)));
+        if (reqSlinger + reqRider + reqClubber <= 0) {
+          return { ok: false, message: "Mindestens 1 Einheit auswählen." };
+        }
+        if (
+          reqSlinger > getAvailableTroopCount("slinger") ||
+          reqRider > getAvailableTroopCount("dinorider") ||
+          reqClubber > getAvailableTroopCount("clubman")
+        ) {
+          return { ok: false, message: "Nicht genügend freie Truppen verfügbar." };
+        }
+        state.troops.slinger = Math.max(0, Number(state.troops.slinger || 0) - reqSlinger);
+        state.troops.dinorider = Math.max(0, Number(state.troops.dinorider || 0) - reqRider);
+        state.troops.clubman = Math.max(0, Number(state.troops.clubman || 0) - reqClubber);
+        if (typeof ensureTroopTiers === "function") ensureTroopTiers();
+        if (!state.inRallyTroops || typeof state.inRallyTroops !== "object") {
+          state.inRallyTroops = {};
+        }
+        state.inRallyTroops[rallyId] = {
+          slinger: reqSlinger,
+          dinorider: reqRider,
+          clubman: reqClubber
+        };
+        if (typeof saveState === "function") saveState();
+        if (window.DinoMultiplayer) {
+          window.DinoMultiplayer.saveToCloud(state, true);
+        }
+        if (typeof renderAll === "function") renderAll();
+        emitSnapshot();
+        return { ok: true };
+      } catch {
+        return { ok: false, message: "Truppen konnten nicht für die Rally reserviert werden." };
+      }
+    },
+    rollbackRallyReservation(rallyId) {
+      try {
+        if (!rallyId || !state?.inRallyTroops || !state.inRallyTroops[rallyId]) return;
+        const entry = state.inRallyTroops[rallyId];
+        if (!state.troops) state.troops = { slinger: 0, clubman: 0, dinorider: 0 };
+        state.troops.slinger = Number(state.troops.slinger || 0) + Math.max(0, Math.floor(Number(entry.slinger || 0)));
+        state.troops.dinorider = Number(state.troops.dinorider || 0) + Math.max(0, Math.floor(Number(entry.dinorider || 0)));
+        state.troops.clubman = Number(state.troops.clubman || 0) + Math.max(0, Math.floor(Number(entry.clubman || 0)));
+        delete state.inRallyTroops[rallyId];
+        if (typeof ensureTroopTiers === "function") ensureTroopTiers();
+        if (typeof saveState === "function") saveState();
+        if (typeof renderAll === "function") renderAll();
+        emitSnapshot();
+      } catch {
+        // ignore rollback failure
+      }
+    },
+    applyRallyReturn(rallyId, outcome, targetName) {
+      try {
+        if (!rallyId || !outcome) return false;
+        if (!state.troops) state.troops = { slinger: 0, clubman: 0, dinorider: 0 };
+        if (!state.injuredTroops) state.injuredTroops = { slinger: 0, clubman: 0, dinorider: 0 };
+        if (!state.fallenTroops) state.fallenTroops = { slinger: 0, clubman: 0, dinorider: 0 };
+        if (!state.resources) state.resources = { meat: 0, wood: 0, stone: 0, fur: 0 };
+
+        const surv = outcome.surviving || {};
+        const wound = outcome.wounded || {};
+        const dead = outcome.dead || {};
+        const loot = outcome.loot || {};
+
+        // 1. Überlebende zurück in aktive Truppen
+        const sSurv = Math.max(0, Math.floor(Number(surv.slinger || 0)));
+        const rSurv = Math.max(0, Math.floor(Number(surv.rider || 0)));
+        const cSurv = Math.max(0, Math.floor(Number(surv.clubber || 0)));
+        state.troops.slinger = Number(state.troops.slinger || 0) + sSurv;
+        state.troops.dinorider = Number(state.troops.dinorider || 0) + rSurv;
+        state.troops.clubman = Number(state.troops.clubman || 0) + cSurv;
+
+        // 2. Verwundete (70%) direkt ins Krankenzelt
+        const sWound = Math.max(0, Math.floor(Number(wound.slinger || 0)));
+        const rWound = Math.max(0, Math.floor(Number(wound.rider || 0)));
+        const cWound = Math.max(0, Math.floor(Number(wound.clubber || 0)));
+        state.injuredTroops.slinger = Number(state.injuredTroops.slinger || 0) + sWound;
+        state.injuredTroops.dinorider = Number(state.injuredTroops.dinorider || 0) + rWound;
+        state.injuredTroops.clubman = Number(state.injuredTroops.clubman || 0) + cWound;
+
+        // 3. Gefallene (30%) direkt in die Friedhof-Statistik
+        const sDead = Math.max(0, Math.floor(Number(dead.slinger || 0)));
+        const rDead = Math.max(0, Math.floor(Number(dead.rider || 0)));
+        const cDead = Math.max(0, Math.floor(Number(dead.clubber || 0)));
+        state.fallenTroops.slinger = Number(state.fallenTroops.slinger || 0) + sDead;
+        state.fallenTroops.dinorider = Number(state.fallenTroops.dinorider || 0) + rDead;
+        state.fallenTroops.clubman = Number(state.fallenTroops.clubman || 0) + cDead;
+
+        // 4. Beute aufs Ressourcenkonto buchen
+        let totalLoot = 0;
+        for (const rk of ["meat", "wood", "stone", "fur"]) {
+          const amt = Math.max(0, Math.floor(Number(loot[rk] || 0)));
+          if (amt > 0) {
+            state.resources[rk] = Number(state.resources[rk] || 0) + amt;
+            totalLoot += amt;
+          }
+        }
+
+        // 5. Rally-Bindung freigeben & genau 1x speichern (lokal + Cloud)
+        if (state.inRallyTroops && typeof state.inRallyTroops === "object") {
+          delete state.inRallyTroops[rallyId];
+        }
+        if (typeof ensureTroopTiers === "function") ensureTroopTiers();
+        if (typeof saveState === "function") saveState();
+        if (window.DinoMultiplayer) {
+          window.DinoMultiplayer.saveToCloud(state, true);
+        }
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+          SoundFX.play(totalLoot > 0 ? "complete" : "tap");
+        }
+        if (typeof showToast === "function") {
+          const totalWound = sWound + rWound + cWound;
+          const totalSurv = sSurv + rSurv + cSurv;
+          showToast(
+            `Rally-Rückkehr (${targetName || "Ziel"}): ${totalSurv} zurück, ${totalWound} im Krankenzelt${totalLoot > 0 ? `, +${totalLoot} Beute` : ""}.`,
+            "ok"
+          );
+        }
+        if (typeof renderAll === "function") renderAll();
+        emitSnapshot();
+        return true;
+      } catch {
+        return false;
       }
     },
     forceSave() {

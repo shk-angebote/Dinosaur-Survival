@@ -123,6 +123,26 @@ export interface GameRuntimeSnapshot {
   troopTraining?: TroopTrainingSnapshot;
 }
 
+import type {
+  RallyParticipantOutcomeDTO,
+  RallyTargetDTO,
+  RallyTroopsDTO,
+} from '../shared/rallyEngine';
+
+export interface RallyTroopSnapshot {
+  available: RallyTroopsDTO;
+  inRally: RallyTroopsDTO;
+  unitPower: RallyTroopsDTO;
+  vipPowerPct: number;
+  infirmaryLevel: number;
+  graveyardLevel: number;
+}
+
+export interface RallyReservationResult {
+  ok: boolean;
+  message?: string;
+}
+
 export interface GameRuntimeHandle {
   jumpToWorldTile: (tileX: number, tileY: number) => void;
   focusVolcano: () => void;
@@ -140,11 +160,17 @@ export interface GameRuntimeHandle {
   spendResources: (cost: Partial<ResourceStock>) => boolean;
   refundResources: (refund: Partial<ResourceStock>) => void;
   startAlliancePlacement: (kind: 'hq' | 'totem') => void;
+  getRallyTroopSnapshot: () => RallyTroopSnapshot;
+  reserveTroopsForRally: (rallyId: string, troops: RallyTroopsDTO) => RallyReservationResult;
+  rollbackRallyReservation: (rallyId: string) => void;
+  applyRallyReturn: (rallyId: string, outcome: RallyParticipantOutcomeDTO, targetName?: string) => boolean;
   forceSave: () => void;
 }
 
 export interface GameRuntimeHooks {
   onSnapshot?: (snapshot: GameRuntimeSnapshot) => void;
+  onRequestStartRallyFromMap?: (target: RallyTargetDTO) => void;
 }
 
 export function initGameRuntime(hooks?: GameRuntimeHooks): GameRuntimeHandle;
+

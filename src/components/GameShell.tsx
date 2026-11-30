@@ -6,9 +6,12 @@ import {
   type GameRuntimeSnapshot,
 } from '../game/gameRuntime';
 
+import type { RallyTargetDTO } from '../shared/rallyEngine';
+
 interface GameShellProps {
   onSnapshot?: (snapshot: GameRuntimeSnapshot) => void;
   onRuntimeReady?: (handle: GameRuntimeHandle) => void;
+  onRequestStartRallyFromMap?: (target: RallyTargetDTO) => void;
 }
 
 /**
@@ -17,31 +20,38 @@ interface GameShellProps {
  * Memoized mit eigenem ref-Container, damit React-Re-Renders das aktive 3D-Canvas und
  * DOM-Bindings niemals zurücksetzen.
  */
-export const GameShell: React.FC<GameShellProps> = React.memo(({ onSnapshot, onRuntimeReady }) => {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const onSnapshotRef = useRef(onSnapshot);
-  const onReadyRef = useRef(onRuntimeReady);
-  onSnapshotRef.current = onSnapshot;
-  onReadyRef.current = onRuntimeReady;
+export const GameShell: React.FC<GameShellProps> = React.memo(
+  ({ onSnapshot, onRuntimeReady, onRequestStartRallyFromMap }) => {
+    const containerRef = useRef<HTMLDivElement | null>(null);
+    const onSnapshotRef = useRef(onSnapshot);
+    const onReadyRef = useRef(onRuntimeReady);
+    const onRallyFromMapRef = useRef(onRequestStartRallyFromMap);
+    onSnapshotRef.current = onSnapshot;
+    onReadyRef.current = onRuntimeReady;
+    onRallyFromMapRef.current = onRequestStartRallyFromMap;
 
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
+    useEffect(() => {
+      const el = containerRef.current;
+      if (!el) return;
 
-    if (!el.dataset.shellMounted) {
-      el.innerHTML = GAME_SHELL_HTML;
-      el.dataset.shellMounted = '1';
-    }
+      if (!el.dataset.shellMounted) {
+        el.innerHTML = GAME_SHELL_HTML;
+        el.dataset.shellMounted = '1';
+      }
 
-    const handle = initGameRuntime({
-      onSnapshot: (snap) => {
-        onSnapshotRef.current?.(snap);
-      },
-    });
-    onReadyRef.current?.(handle);
-  }, []);
+      const handle = initGameRuntime({
+        onSnapshot: (snap) => {
+          onSnapshotRef.current?.(snap);
+        },
+        onRequestStartRallyFromMap: (target) => {
+          onRallyFromMapRef.current?.(target);
+        },
+      });
+      onReadyRef.current?.(handle);
+    }, []);
 
-  return <div ref={containerRef} style={{ width: '100%', height: '100%' }} />;
-});
+    return <div ref={containerRef} style={{ width: '100%', height: '100%' }} />;
+  }
+);
 
 GameShell.displayName = 'GameShell';

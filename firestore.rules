@@ -112,6 +112,55 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    function isValidRallyTarget(target) {
+      return target is map
+        && target.keys().hasAll(['targetId', 'targetName', 'type', 'icon', 'x', 'y', 'level', 'power', 'hpMax', 'hpCurrent', 'rewardResources'])
+        && target.keys().hasOnly(['targetId', 'targetName', 'type', 'icon', 'x', 'y', 'level', 'power', 'hpMax', 'hpCurrent', 'rewardResources'])
+        && target.targetId is string && target.targetId.size() >= 2 && target.targetId.size() <= 96 && isValidId(target.targetId)
+        && target.targetName is string && target.targetName.size() >= 2 && target.targetName.size() <= 64
+        && target.type is string && target.type.size() >= 3 && target.type.size() <= 16 && target.type in ['dino_boss', 'titan', 'nest']
+        && target.icon is string && target.icon.size() >= 2 && target.icon.size() <= 32
+        && target.x is int && target.x >= 0 && target.x <= 1200
+        && target.y is int && target.y >= 0 && target.y <= 1200
+        && target.level is int && target.level >= 1 && target.level <= 100
+        && target.power is int && target.power >= 1 && target.power <= 100000000
+        && target.hpMax is int && target.hpMax >= 1 && target.hpMax <= 1000000000
+        && target.hpCurrent is int && target.hpCurrent >= 0 && target.hpCurrent <= target.hpMax
+        && target.rewardResources is map
+        && target.rewardResources.keys().hasOnly(['meat', 'wood', 'stone', 'fur']);
+    }
+
+    function isValidRally(data, rallyId) {
+      return data.keys().hasAll([
+          'rallyId', 'serverId', 'allianceId', 'leaderId', 'leaderName',
+          'target', 'status', 'createdAt', 'gatherEndsAt',
+          'marchDurationMs', 'returnDurationMs', 'maxTroopCapacity',
+          'currentTroopCount', 'participants', 'battleResult'
+        ])
+        && data.keys().hasOnly([
+          'rallyId', 'serverId', 'allianceId', 'leaderId', 'leaderName',
+          'target', 'status', 'createdAt', 'gatherEndsAt',
+          'marchDurationMs', 'returnDurationMs', 'maxTroopCapacity',
+          'currentTroopCount', 'participants', 'battleResult'
+        ])
+        && data.rallyId is string && data.rallyId.size() >= 3 && data.rallyId.size() <= 96 && data.rallyId == rallyId && isValidId(data.rallyId)
+        && data.serverId is string && data.serverId.size() >= 2 && data.serverId.size() <= 64 && isValidId(data.serverId)
+        && data.allianceId is string && data.allianceId.size() >= 2 && data.allianceId.size() <= 96 && isValidId(data.allianceId)
+        && data.leaderId is string && data.leaderId.size() >= 1 && data.leaderId.size() <= 128 && isValidId(data.leaderId)
+        && data.leaderName is string && data.leaderName.size() >= 2 && data.leaderName.size() <= 32
+        && isValidRallyTarget(data.target)
+        && data.status is string && data.status.size() >= 8 && data.status.size() <= 12 && data.status in ['gathering', 'marching', 'evaluating', 'resolved']
+        && data.createdAt is int && data.createdAt > 0
+        && data.gatherEndsAt is int && data.gatherEndsAt >= data.createdAt
+        && data.marchDurationMs is int && data.marchDurationMs >= 5000 && data.marchDurationMs <= 3600000
+        && data.returnDurationMs is int && data.returnDurationMs >= 5000 && data.returnDurationMs <= 3600000
+        && data.maxTroopCapacity is int && data.maxTroopCapacity >= 1 && data.maxTroopCapacity <= 5000000
+        && data.currentTroopCount is int && data.currentTroopCount >= 1 && data.currentTroopCount <= data.maxTroopCapacity
+        && data.participants is list && data.participants.size() >= 1 && data.participants.size() <= 50
+        && data.participants[0] is map
+        && (data.battleResult == null || (data.status == 'resolved' && data.battleResult is map && data.battleResult.keys().hasAll(['victory', 'totalRallyPower', 'targetPower', 'lossRate', 'battleTimestamp', 'returnEndsAt', 'participantOutcomes']) && data.battleResult.keys().hasOnly(['victory', 'totalRallyPower', 'targetPower', 'lossRate', 'battleTimestamp', 'returnEndsAt', 'participantOutcomes'])));
+    }
+
     // 4. Collection Rules
 
     // Spieler-Unterkollektionen: Öffentliches Profil vs. Privater Spielstand (PII-Isolation)
@@ -243,6 +292,74 @@ service cloud.firestore {
             && incoming().toConfirmed == existing().toConfirmed
             && incoming().status == 'cancelled'
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Write-optimierte Allianz-Rallies (Server- & Allianz-Scope, atomare Phasenübergänge & Lazy Claim)
+    match /rallies/{rallyId} {
+      allow get: if isSignedIn() && isValidId(rallyId);
+      allow list: if isSignedIn()
+        && request.query.limit <= 30
+        && existing().serverId is string
+        && existing().allianceId is string;
+      allow create: if isSignedIn()
+        && isValidId(rallyId)
+        && isValidRally(incoming(), rallyId)
+        && incoming().leaderId == request.auth.uid
+        && incoming().status == 'gathering'
+        && incoming().battleResult == null
+        && incoming().participants.size() == 1
+        && incoming().participants[0].playerId == request.auth.uid
+        && incoming().participants[0].claimed == false;
+      allow update: if isSignedIn()
+        && isValidId(rallyId)
+        && isValidRally(incoming(), rallyId)
+        && incoming().rallyId == existing().rallyId
+        && incoming().serverId == existing().serverId
+        && incoming().allianceId == existing().allianceId
+        && incoming().leaderId == existing().leaderId
+        && incoming().leaderName == existing().leaderName
+        && incoming().createdAt == existing().createdAt
+        && incoming().gatherEndsAt == existing().gatherEndsAt
+        && incoming().marchDurationMs == existing().marchDurationMs
+        && incoming().returnDurationMs == existing().returnDurationMs
+        && incoming().maxTroopCapacity == existing().maxTroopCapacity
+        && (
+          // Action 1 (Phase A): Beitreten während Sammelphase (arrayUnion + increment)
+          (
+            existing().status == 'gathering'
+            && incoming().status == 'gathering'
+            && incoming().battleResult == null
+            && incoming().currentTroopCount > existing().currentTroopCount
+            && incoming().currentTroopCount <= existing().maxTroopCapacity
+            && incoming().participants.size() == existing().participants.size() + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['participants', 'currentTroopCount'])
+          )
+          // Action 2 (Phase B Lock): Atomare Sperre auf 'evaluating' via runTransaction
+          || (
+            existing().status in ['gathering', 'marching']
+            && incoming().status == 'evaluating'
+            && incoming().battleResult == null
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+          )
+          // Action 3 (Phase B Resolve): Einmaliges Schreiben von battleResult & status='resolved'
+          || (
+            existing().status in ['gathering', 'marching', 'evaluating']
+            && incoming().status == 'resolved'
+            && incoming().battleResult is map
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'battleResult', 'target'])
+          )
+          // Action 4 (Phase C Lazy Return / Claim): Teilnehmer markiert claimed = true nach Rückkehr
+          || (
+            existing().status == 'resolved'
+            && incoming().status == 'resolved'
+            && incoming().battleResult == existing().battleResult
+            && incoming().target == existing().target
+            && incoming().currentTroopCount == existing().currentTroopCount
+            && incoming().participants.size() == existing().participants.size()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['participants'])
           )
         );
       allow delete: if false;

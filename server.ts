@@ -33,6 +33,20 @@ import type {
   WorldVolcanoBattleLogDTO,
 } from './src/shared/apiTypes.ts';
 import {
+  canPlayerClaimRally,
+  computeRallyTroopPower,
+  DEFAULT_ACTIVE_SERVER_ID,
+  DEFAULT_RALLY_MARCH_MS,
+  DEFAULT_RALLY_MAX_CAPACITY,
+  DEFAULT_RALLY_RETURN_MS,
+  evaluateRallyCombat,
+  isRallyDueForResolution,
+  sanitizeRallyTroops,
+  sumRallyTroops,
+  type RallyDTO,
+  type RallyParticipantDTO,
+} from './src/shared/rallyEngine.ts';
+import {
   ALLIANCE_CONTRIBUTION_PACKS,
   ALLIANCE_EMBLEM_COLORS,
   ALLIANCE_HQ_BUILD_COST,
@@ -2858,6 +2872,215 @@ async function startServer() {
       post: cancelledPost,
       serverTimeMs: nowMs,
     });
+  });
+
+  // ==================== 18. ALLIANZ-RALLIES (GAST-/SERVER-FALLBACK) ====================
+  const ralliesStore = new Map<string, RallyDTO>();
+
+  app.get('/api/v1/rallies', (req, res) => {
+    const serverId =
+      typeof req.query.serverId === 'string' && req.query.serverId.trim()
+        ? req.query.serverId.trim().slice(0, 64)
+        : DEFAULT_ACTIVE_SERVER_ID;
+    const allianceId =
+      typeof req.query.allianceId === 'string' ? req.query.allianceId.trim().slice(0, 96) : '';
+    if (!allianceId) {
+      res.json({ ok: true, rallies: [], serverTimeMs: Date.now() });
+      return;
+    }
+    const list = Array.from(ralliesStore.values())
+      .filter((r) => r.serverId === serverId && r.allianceId === allianceId)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, 30);
+    res.json({ ok: true, rallies: list, serverTimeMs: Date.now() });
+  });
+
+  app.post('/api/v1/rallies/start', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const body = (req.body || {}) as Partial<RallyDTO>;
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    const allianceId = alliance?.allianceId || (typeof body.allianceId === 'string' ? body.allianceId.trim() : '');
+    if (!allianceId) {
+      res.status(403).json({ ok: false, error: 'Du musst Mitglied einer Allianz sein, um eine Rally zu starten.' });
+      return;
+    }
+    const firstPart = Array.isArray(body.participants) ? body.participants[0] : null;
+    if (!firstPart || !body.target) {
+      res.status(400).json({ ok: false, error: 'Unvollständige Rally-Daten.' });
+      return;
+    }
+    const cleanTroops = sanitizeRallyTroops(firstPart.troops);
+    const totalTroops = sumRallyTroops(cleanTroops);
+    if (totalTroops <= 0) {
+      res.status(400).json({ ok: false, error: 'Mindestens 1 Einheit erforderlich.' });
+      return;
+    }
+    const nowMs = Date.now();
+    const maxCap = Math.max(1, Math.min(5000000, Math.floor(Number(body.maxTroopCapacity || DEFAULT_RALLY_MAX_CAPACITY))));
+    if (totalTroops > maxCap) {
+      res.status(400).json({ ok: false, error: 'Truppenanzahl überschreitet Rally-Kapazität.' });
+      return;
+    }
+    const rallyId =
+      typeof body.rallyId === 'string' && /^[a-zA-Z0-9_-]{3,96}$/.test(body.rallyId)
+        ? body.rallyId
+        : `rally_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    const gatherEndsAt = Math.max(
+      nowMs + 15000,
+      Math.min(nowMs + 30 * 60 * 1000, Math.floor(Number(body.gatherEndsAt || nowMs + 180000)))
+    );
+    const leaderParticipant: RallyParticipantDTO = {
+      playerId: identity.uid,
+      name: String(firstPart.name || body.leaderName || 'Stamm').trim().slice(0, 32) || 'Stamm',
+      troops: cleanTroops,
+      totalTroops,
+      power: Math.max(1, Math.round(Number(firstPart.power || computeRallyTroopPower(cleanTroops)))),
+      joinedAt: nowMs,
+      claimed: false,
+    };
+    const rally: RallyDTO = {
+      rallyId,
+      serverId:
+        typeof body.serverId === 'string' && /^[a-zA-Z0-9_-]{2,64}$/.test(body.serverId)
+          ? body.serverId
+          : DEFAULT_ACTIVE_SERVER_ID,
+      allianceId,
+      leaderId: identity.uid,
+      leaderName: leaderParticipant.name,
+      target: {
+        ...body.target,
+        hpCurrent: Math.max(1, Math.round(Number(body.target.hpMax || body.target.hpCurrent || 5000))),
+      },
+      status: 'gathering',
+      createdAt: nowMs,
+      gatherEndsAt,
+      marchDurationMs: Math.max(5000, Math.min(3600000, Math.floor(Number(body.marchDurationMs || DEFAULT_RALLY_MARCH_MS)))),
+      returnDurationMs: Math.max(5000, Math.min(3600000, Math.floor(Number(body.returnDurationMs || DEFAULT_RALLY_RETURN_MS)))),
+      maxTroopCapacity: maxCap,
+      currentTroopCount: totalTroops,
+      participants: [leaderParticipant],
+      battleResult: null,
+    };
+    ralliesStore.set(rally.rallyId, rally);
+    if (ralliesStore.size > 120) {
+      const oldestKey = ralliesStore.keys().next().value;
+      if (oldestKey) ralliesStore.delete(oldestKey);
+    }
+    broadcast({ type: 'rally:update', payload: rally });
+    res.json({ ok: true, rally, serverTimeMs: nowMs });
+  });
+
+  app.post('/api/v1/rallies/join', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const body = (req.body || {}) as { rallyId?: string; participant?: Partial<RallyParticipantDTO> };
+    const rally = typeof body.rallyId === 'string' ? ralliesStore.get(body.rallyId) : undefined;
+    if (!rally) {
+      res.status(404).json({ ok: false, error: 'Rally nicht gefunden.' });
+      return;
+    }
+    const nowMs = Date.now();
+    if (rally.status !== 'gathering' || nowMs >= rally.gatherEndsAt) {
+      res.status(409).json({ ok: false, error: 'Die Sammelphase ist bereits beendet.' });
+      return;
+    }
+    if (rally.participants.some((p) => p.playerId === identity.uid)) {
+      res.status(409).json({ ok: false, error: 'Du bist dieser Rally bereits beigetreten.' });
+      return;
+    }
+    const cleanTroops = sanitizeRallyTroops(body.participant?.troops);
+    const joinCount = sumRallyTroops(cleanTroops);
+    if (joinCount <= 0) {
+      res.status(400).json({ ok: false, error: 'Mindestens 1 Einheit erforderlich.' });
+      return;
+    }
+    if (rally.currentTroopCount + joinCount > rally.maxTroopCapacity) {
+      res.status(409).json({ ok: false, error: 'Maximale Rally-Kapazität überschritten.' });
+      return;
+    }
+    const nextParticipant: RallyParticipantDTO = {
+      playerId: identity.uid,
+      name: String(body.participant?.name || 'Stamm').trim().slice(0, 32) || 'Stamm',
+      troops: cleanTroops,
+      totalTroops: joinCount,
+      power: Math.max(1, Math.round(Number(body.participant?.power || computeRallyTroopPower(cleanTroops)))),
+      joinedAt: nowMs,
+      claimed: false,
+    };
+    const updated: RallyDTO = {
+      ...rally,
+      currentTroopCount: rally.currentTroopCount + joinCount,
+      participants: [...rally.participants, nextParticipant],
+    };
+    ralliesStore.set(updated.rallyId, updated);
+    broadcast({ type: 'rally:update', payload: updated });
+    res.json({ ok: true, rally: updated, serverTimeMs: nowMs });
+  });
+
+  app.post('/api/v1/rallies/resolve', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const body = (req.body || {}) as { rallyId?: string };
+    const rally = typeof body.rallyId === 'string' ? ralliesStore.get(body.rallyId) : undefined;
+    if (!rally) {
+      res.status(404).json({ ok: false, error: 'Rally nicht gefunden.' });
+      return;
+    }
+    const nowMs = Date.now();
+    if (!isRallyDueForResolution(rally, nowMs)) {
+      res.json({ ok: true, rally, alreadyHandled: true, serverTimeMs: nowMs });
+      return;
+    }
+    // Atomar in single-threaded Node Event-Loop: erst evaluating, dann resolved
+    const evaluating: RallyDTO = { ...rally, status: 'evaluating' };
+    ralliesStore.set(rally.rallyId, evaluating);
+    const { battleResult, updatedTarget } = evaluateRallyCombat(evaluating, nowMs);
+    const resolved: RallyDTO = {
+      ...evaluating,
+      status: 'resolved',
+      battleResult,
+      target: updatedTarget,
+    };
+    ralliesStore.set(resolved.rallyId, resolved);
+    broadcast({ type: 'rally:update', payload: resolved });
+    res.json({ ok: true, rally: resolved, serverTimeMs: nowMs });
+  });
+
+  app.post('/api/v1/rallies/claim', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const body = (req.body || {}) as { rallyId?: string };
+    const rally = typeof body.rallyId === 'string' ? ralliesStore.get(body.rallyId) : undefined;
+    if (!rally) {
+      res.status(404).json({ ok: false, error: 'Rally nicht gefunden.' });
+      return;
+    }
+    const nowMs = Date.now();
+    if (!canPlayerClaimRally(rally, identity.uid, nowMs)) {
+      res.json({ ok: true, rally, alreadyHandled: true, serverTimeMs: nowMs });
+      return;
+    }
+    const outcome = rally.battleResult!.participantOutcomes[identity.uid];
+    const updatedParticipants = rally.participants.map((p) =>
+      p.playerId === identity.uid ? { ...p, claimed: true } : p
+    );
+    const updated: RallyDTO = { ...rally, participants: updatedParticipants };
+    ralliesStore.set(updated.rallyId, updated);
+    broadcast({ type: 'rally:update', payload: updated });
+    res.json({ ok: true, rally: updated, outcome, serverTimeMs: nowMs });
   });
 
   // Strukturierte JSON-404-Antwort für unbekannte API-Routen (verhindert HTML-Fallback auf /api/*)

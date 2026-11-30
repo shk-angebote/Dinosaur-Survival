@@ -607,6 +607,10 @@ class DinoMultiplayerBridge {
     return this.ensureGuestToken();
   }
 
+  async getAuthToken(): Promise<string | null> {
+    return this.getActiveBearerToken(false);
+  }
+
   init(callbacks: BridgeCallbacks): void {
     this.callbacks = callbacks;
     queueMicrotask(() => this.sweepPendingSettlements());
@@ -934,6 +938,10 @@ class DinoMultiplayerBridge {
       if (this.myAlliance && ev.payload.allianceId === this.myAlliance.allianceId) {
         this.allianceChatMap.set(ev.payload.messageId, ev.payload);
         this.notifyListeners();
+      }
+    } else if (ev.type === 'rally:update') {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('glut_rally_server_update', { detail: ev.payload }));
       }
     } else if (ev.type === 'world:trade') {
       this.upsertTradeAndCheckSettlement(ev.payload);

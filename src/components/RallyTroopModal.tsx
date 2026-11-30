@@ -1,0 +1,363 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { RallyTroopSnapshot } from '../game/gameRuntime';
+import {
+  computeRallyTroopPower,
+  RALLY_GATHER_PRESETS,
+  RALLY_TROOP_KEYS,
+  RALLY_TROOP_META,
+  sumRallyTroops,
+  type RallyDTO,
+  type RallyTargetDTO,
+  type RallyTroopsDTO,
+} from '../shared/rallyEngine';
+
+export interface RallyTroopModalProps {
+  open: boolean;
+  mode: 'start' | 'join';
+  target: RallyTargetDTO | null;
+  rally?: RallyDTO | null;
+  troopSnapshot: RallyTroopSnapshot;
+  busy?: boolean;
+  onClose: () => void;
+  onConfirmStart?: (payload: {
+    target: RallyTargetDTO;
+    troops: RallyTroopsDTO;
+    gatherDurationMs: number;
+  }) => Promise<void> | void;
+  onConfirmJoin?: (payload: {
+    rally: RallyDTO;
+    troops: RallyTroopsDTO;
+  }) => Promise<void> | void;
+}
+
+export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
+  open,
+  mode,
+  target,
+  rally,
+  troopSnapshot,
+  busy = false,
+  onClose,
+  onConfirmStart,
+  onConfirmJoin,
+}) => {
+  const [troops, setTroops] = useState<RallyTroopsDTO>({ slinger: 0, rider: 0, clubber: 0 });
+  const [gatherDurationMs, setGatherDurationMs] = useState<number>(RALLY_GATHER_PRESETS[1].durationMs);
+  const [localErr, setLocalErr] = useState<string | null>(null);
+
+  const remainingCapacity = useMemo(() => {
+    if (mode === 'join' && rally) {
+      return Math.max(0, rally.maxTroopCapacity - rally.currentTroopCount);
+    }
+    return 150000;
+  }, [mode, rally]);
+
+  // Sinnvolle Vorauswahl (alle freien Truppen bis zur freien Kapazität) beim Öffnen
+  useEffect(() => {
+    if (!open) return;
+    setLocalErr(null);
+    let budget = remainingCapacity;
+    const initial: RallyTroopsDTO = { slinger: 0, rider: 0, clubber: 0 };
+    for (const tk of RALLY_TROOP_KEYS) {
+      const avail = Math.max(0, troopSnapshot.available[tk] || 0);
+      const take = Math.min(avail, budget);
+      initial[tk] = take;
+      budget -= take;
+    }
+    setTroops(initial);
+  }, [open, remainingCapacity, troopSnapshot.available.slinger, troopSnapshot.available.rider, troopSnapshot.available.clubber]);
+
+  const totalSelected = sumRallyTroops(troops);
+  const totalAvailable =
+    (troopSnapshot.available.slinger || 0) +
+    (troopSnapshot.available.rider || 0) +
+    (troopSnapshot.available.clubber || 0);
+
+  const selectedPower = useMemo(
+    () =>
+      computeRallyTroopPower(troops, {
+        unitPower: troopSnapshot.unitPower,
+        bonusPct: troopSnapshot.vipPowerPct,
+      }),
+    [troops, troopSnapshot.unitPower, troopSnapshot.vipPowerPct]
+  );
+
+  if (!open || !target) return null;
+
+  const setTroopValue = (key: keyof RallyTroopsDTO, rawValue: number) => {
+    setLocalErr(null);
+    const avail = Math.max(0, troopSnapshot.available[key] || 0);
+    const otherSum = RALLY_TROOP_KEYS.reduce(
+      (sum, tk) => (tk === key ? sum : sum + (troops[tk] || 0)),
+      0
+    );
+    const capForThis = Math.max(0, remainingCapacity - otherSum);
+    const clamped = Math.max(0, Math.min(avail, capForThis, Math.floor(rawValue)));
+    setTroops((prev) => ({ ...prev, [key]: clamped }));
+  };
+
+  const applyFraction = (fraction: number) => {
+    setLocalErr(null);
+    let budget = remainingCapacity;
+    const next: RallyTroopsDTO = { slinger: 0, rider: 0, clubber: 0 };
+    for (const tk of RALLY_TROOP_KEYS) {
+      const avail = Math.max(0, troopSnapshot.available[tk] || 0);
+      const desired = Math.floor(avail * fraction);
+      const take = Math.min(avail, budget, desired);
+      next[tk] = take;
+      budget -= take;
+    }
+    setTroops(next);
+  };
+
+  const handleSubmit = async () => {
+    if (totalSelected <= 0) {
+      setLocalErr('Bitte wähle mindestens 1 Einheit für die Rally aus.');
+      return;
+    }
+    if (totalSelected > remainingCapacity) {
+      setLocalErr('Maximale Rally-Kapazität überschritten.');
+      return;
+    }
+    if (mode === 'start' && onConfirmStart) {
+      await onConfirmStart({ target, troops, gatherDurationMs });
+    } else if (mode === 'join' && rally && onConfirmJoin) {
+      await onConfirmJoin({ rally, troops });
+    }
+  };
+
+  const projectedPower =
+    mode === 'join' && rally
+      ? rally.participants.reduce((s, p) => s + p.power, 0) + selectedPower
+      : selectedPower;
+  const powerRatio = projectedPower / Math.max(1, target.power);
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label={mode === 'start' ? 'Allianz-Rally starten' : 'Allianz-Rally beitreten'}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !busy) onClose();
+      }}
+    >
+      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-amber-500/30 bg-[#18130f] text-stone-100 shadow-2xl">
+        {/* Kopfzeile */}
+        <div className="flex items-start justify-between gap-3 border-b border-stone-800 bg-stone-950/70 px-5 py-4">
+          <div className="min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+              {mode === 'start' ? 'Neue Allianz-Rally' : 'Allianz-Rally beitreten'}
+            </div>
+            <h3 className="truncate text-lg font-bold text-stone-100">
+              {target.targetName}{' '}
+              <span className="font-mono text-sm font-semibold text-amber-300">
+                St. {target.level}
+              </span>
+            </h3>
+            <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-stone-400">
+              <span className="font-mono tabular-nums">
+                Ziel: X:{target.x} | Y:{target.y}
+              </span>
+              <span className="font-mono tabular-nums text-amber-200">
+                Ziel-KK: {target.power.toLocaleString('de-DE')}
+              </span>
+              {mode === 'join' && rally && (
+                <span className="font-mono tabular-nums text-sky-300">
+                  Freie Plätze: {remainingCapacity.toLocaleString('de-DE')}
+                </span>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            className="shrink-0 rounded-lg border border-stone-700 bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-stone-300 transition hover:border-stone-500 hover:text-white disabled:opacity-40"
+          >
+            Schließen
+          </button>
+        </div>
+
+        {/* Inhalt */}
+        <div className="max-h-[75vh] space-y-4 overflow-y-auto px-5 py-4">
+          {/* Sammelzeit-Wahl (nur beim Starten) */}
+          {mode === 'start' && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">
+                  Sammelzeit festlegen
+                </span>
+                <span className="text-[11px] text-stone-500">
+                  Marsch 60s · Rückkehr 60s
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {RALLY_GATHER_PRESETS.map((preset) => {
+                  const selected = gatherDurationMs === preset.durationMs;
+                  return (
+                    <button
+                      key={preset.durationMs}
+                      type="button"
+                      onClick={() => setGatherDurationMs(preset.durationMs)}
+                      className={`rounded-xl border px-3 py-2 text-left transition ${
+                        selected
+                          ? 'border-amber-400 bg-amber-500/15 text-amber-200'
+                          : 'border-stone-800 bg-stone-900/80 text-stone-300 hover:border-stone-600'
+                      }`}
+                    >
+                      <div className="font-mono text-sm font-bold">{preset.label}</div>
+                      <div className="text-[11px] text-stone-400">{preset.hint}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Schnellauswahl-Zeile */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">
+              Truppenauswahl ({totalSelected.toLocaleString('de-DE')} /{' '}
+              {totalAvailable.toLocaleString('de-DE')} frei)
+            </span>
+            <div className="flex items-center gap-1.5">
+              {[
+                { label: '0%', val: 0 },
+                { label: '50%', val: 0.5 },
+                { label: 'Max', val: 1 },
+              ].map((btn) => (
+                <button
+                  key={btn.label}
+                  type="button"
+                  disabled={totalAvailable <= 0}
+                  onClick={() => applyFraction(btn.val)}
+                  className="whitespace-nowrap rounded-lg border border-stone-700 bg-stone-900 px-2.5 py-1 text-[11px] font-semibold text-stone-200 transition hover:border-amber-400/60 hover:text-amber-200 disabled:opacity-40"
+                >
+                  {btn.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Schieberegler für alle 3 Truppentypen */}
+          <div className="space-y-3">
+            {RALLY_TROOP_KEYS.map((tk) => {
+              const meta = RALLY_TROOP_META[tk];
+              const avail = Math.max(0, troopSnapshot.available[tk] || 0);
+              const val = troops[tk] || 0;
+              const otherSum = totalSelected - val;
+              const maxAllowed = Math.min(avail, Math.max(0, remainingCapacity - otherSum));
+              const unitPwr = troopSnapshot.unitPower[tk] || meta.basePower;
+
+              return (
+                <div
+                  key={tk}
+                  className="rounded-xl border border-stone-800 bg-stone-950/75 p-3"
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2 text-sm font-bold text-stone-100">
+                        <span
+                          className="inline-block h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: meta.accent }}
+                        />
+                        <span>{meta.label}</span>
+                        <span className="text-[11px] font-medium text-stone-400">
+                          {meta.role}
+                        </span>
+                      </div>
+                      <div className="font-mono text-[11px] text-stone-400 tabular-nums">
+                        {unitPwr} KK / Einheit · {avail.toLocaleString('de-DE')} verfügbar
+                      </div>
+                    </div>
+                    <input
+                      type="number"
+                      min={0}
+                      max={maxAllowed}
+                      value={val}
+                      onChange={(e) => setTroopValue(tk, Number(e.target.value || 0))}
+                      className="w-24 rounded-lg border border-stone-700 bg-stone-900 px-2.5 py-1 text-right font-mono text-sm font-bold text-amber-200 tabular-nums focus:border-amber-400 focus:outline-none"
+                    />
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={Math.max(0, maxAllowed)}
+                    step={1}
+                    value={val}
+                    disabled={maxAllowed <= 0}
+                    onChange={(e) => setTroopValue(tk, Number(e.target.value))}
+                    className="h-2 w-full cursor-pointer accent-amber-500 disabled:cursor-not-allowed disabled:opacity-40"
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Kampfkraft-Vorschau */}
+          <div className="rounded-xl border border-amber-500/25 bg-amber-950/20 p-3">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-stone-300">Deine Entsendungs-Kampfkraft</span>
+              <span className="font-mono text-sm font-bold text-amber-300 tabular-nums">
+                {selectedPower.toLocaleString('de-DE')} KK
+              </span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-2 text-xs">
+              <span className="text-stone-400">
+                Gesamte Rally-KK vs. Ziel
+              </span>
+              <span
+                className={`font-mono font-bold tabular-nums ${
+                  powerRatio >= 1.2
+                    ? 'text-emerald-400'
+                    : powerRatio >= 1.0
+                    ? 'text-amber-300'
+                    : 'text-rose-400'
+                }`}
+              >
+                {projectedPower.toLocaleString('de-DE')} / {target.power.toLocaleString('de-DE')} (
+                {Math.round(powerRatio * 100)}%)
+              </span>
+            </div>
+            <div className="mt-2 text-[11px] text-stone-400">
+              Verluste im Gefecht teilen sich auf: 70% Verwundete ins Krankenzelt, 30% endgültig in den Friedhof.
+            </div>
+          </div>
+
+          {localErr && (
+            <div className="rounded-xl border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs font-medium text-rose-200">
+              {localErr}
+            </div>
+          )}
+        </div>
+
+        {/* Fußzeile */}
+        <div className="flex items-center justify-end gap-2 border-t border-stone-800 bg-stone-950/70 px-5 py-3.5">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            className="whitespace-nowrap rounded-xl border border-stone-700 bg-stone-900 px-4 py-2 text-sm font-semibold text-stone-300 transition hover:border-stone-500 hover:text-white disabled:opacity-40"
+          >
+            Abbrechen
+          </button>
+          <button
+            type="button"
+            disabled={busy || totalSelected <= 0}
+            onClick={() => void handleSubmit()}
+            className="whitespace-nowrap rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-5 py-2 text-sm font-bold text-stone-950 shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {busy
+              ? 'Wird gesendet...'
+              : mode === 'start'
+              ? `Rally starten (${totalSelected.toLocaleString('de-DE')})`
+              : `Beitreten (${totalSelected.toLocaleString('de-DE')})`}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+};

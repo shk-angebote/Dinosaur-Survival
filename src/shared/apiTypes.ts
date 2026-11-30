@@ -494,6 +494,8 @@ export interface MigrateGuestResponse {
   serverTimeMs: number;
 }
 
+import type { RallyDTO } from './rallyEngine';
+
 export type RealtimeEvent =
   | { type: 'world:init'; payload: WorldStateResponse }
   | { type: 'world:settlement'; payload: WorldSettlementDTO }
@@ -509,7 +511,19 @@ export type RealtimeEvent =
   | { type: 'alliance:removed'; payload: { allianceId: string } }
   | { type: 'alliance:detail'; payload: AllianceDTO }
   | { type: 'alliance:chat'; payload: AllianceChatMessageDTO }
+  | { type: 'rally:update'; payload: RallyDTO }
   | { type: 'chat:message'; payload: WorldChatMessageDTO }
   | { type: 'world:presence'; payload: { onlinePlayers: number; serverTimeMs: number } };
+
+export type {
+  RallyDTO,
+  RallyTargetDTO,
+  RallyParticipantDTO,
+  RallyBattleResultDTO,
+  RallyParticipantOutcomeDTO,
+  RallyTroopsDTO,
+  RallyStatus,
+} from './rallyEngine';
+
 
 
