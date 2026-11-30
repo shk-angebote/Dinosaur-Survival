@@ -106,6 +106,7 @@ export interface WorldMap3DAPI {
   setVisible: (visible: boolean) => void;
   resize: () => void;
   setCamera: (cx: number, cy: number, zoom: number, vw: number, vh: number) => void;
+  focusCoordinates: (wx: number, wy: number, zoom?: number) => void;
   syncEntities: (payload: WorldMapEntitiesPayload) => void;
   projectWorld: (wx: number, wy: number, yElev?: number) => { sx: number; sy: number; visible: boolean };
   unprojectScreen: (sx: number, sy: number) => { wx: number; wy: number };
@@ -2587,6 +2588,17 @@ class WorldMap3DController implements WorldMap3DAPI {
     const ud = hits[0].object.userData;
     if (!ud || !ud.pickKind || !ud.pickId) return null;
     return { kind: ud.pickKind, id: String(ud.pickId) };
+  }
+
+  public focusCoordinates(wx: number, wy: number, zoom?: number): void {
+    const clampedX = Math.max(0, Math.min(WORLD_GRID_COLS, Number(wx || 0)));
+    const clampedY = Math.max(0, Math.min(WORLD_GRID_ROWS, Number(wy || 0)));
+    this.camCx = clampedX;
+    this.camCy = clampedY;
+    if (typeof zoom === 'number' && Number.isFinite(zoom) && zoom > 0) {
+      this.camZoom = Math.max(0.2, zoom);
+    }
+    this.updateCameraTransform();
   }
 
   public setVisible(visible: boolean): void {

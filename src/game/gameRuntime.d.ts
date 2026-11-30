@@ -16,6 +16,21 @@ export interface VisitSettlementTarget {
   tileY: number;
 }
 
+export interface WorldPlayerTarget {
+  uid: string;
+  playerName: string;
+  bonfireLevel: number;
+  power: number;
+  tileX: number;
+  tileY: number;
+  allianceId: string | null;
+  allianceTag: string | null;
+  allianceName: string | null;
+  allianceColor: string | null;
+  isAlly: boolean;
+  isSelf: boolean;
+}
+
 export interface NeighborTradeRequest {
   target: VisitSettlementTarget;
   offerResource: ResourceKey;
@@ -164,12 +179,18 @@ export interface GameRuntimeHandle {
   reserveTroopsForRally: (rallyId: string, troops: RallyTroopsDTO) => RallyReservationResult;
   rollbackRallyReservation: (rallyId: string) => void;
   applyRallyReturn: (rallyId: string, outcome: RallyParticipantOutcomeDTO, targetName?: string) => boolean;
+  dispatchSettlementAction: (
+    action: 'scout' | 'reinforce' | 'attack',
+    target: WorldPlayerTarget,
+    troops?: RallyTroopsDTO
+  ) => NeighborActionResult;
   forceSave: () => void;
 }
 
 export interface GameRuntimeHooks {
   onSnapshot?: (snapshot: GameRuntimeSnapshot) => void;
   onRequestStartRallyFromMap?: (target: RallyTargetDTO) => void;
+  onSelectPlayerSettlement?: (target: WorldPlayerTarget) => void;
 }
 
 export function initGameRuntime(hooks?: GameRuntimeHooks): GameRuntimeHandle;

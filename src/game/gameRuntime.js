@@ -88,6 +88,8 @@ import {
   generateDinoBattleLog,
   executePvpCasualtiesToMarch,
   formatCasualtyNote,
+  resolvePlayerSettlementTarget,
+  calcSettlementActionTravelSec,
 } from './worldHuntAndCombat';
 import heroRexarImg from '../assets/images/hero_rexar_portrait_1795947594048.jpg';
 import heroAureliaImg from '../assets/images/hero_aurelia_portrait_1795947593952.jpg';
@@ -18285,7 +18287,17 @@ export function initGameRuntime(hooks = {}) {
                   clearWorldNodePreview();
                   const pl = (mpWorld.settlements || []).find((s) => String(s.uid) === String(pick.id));
                   if (pl) {
-                    showToast(`${pl.tribeName} · Signalfeuer St. ${pl.bonfireLevel} · Macht ${pl.power} · Grid [${pl.tileX}, ${pl.tileY}]`, 'info');
+                    const worldData = window.DinoMultiplayer?.getWorldData?.();
+                    const resolved = resolvePlayerSettlementTarget(pl, {
+                      alliances: mpWorld.alliances || [],
+                      myAlliance: worldData?.myAlliance || null,
+                      ownUid: mpWorld.session?.uid || null
+                    });
+                    if (resolved && typeof hooks.onSelectPlayerSettlement === 'function') {
+                      hooks.onSelectPlayerSettlement(resolved);
+                    } else {
+                      showToast(`${pl.tribeName} · Signalfeuer St. ${pl.bonfireLevel} · Macht ${pl.power} · Grid [${pl.tileX}, ${pl.tileY}]`, 'info');
+                    }
                   }
                 } else if (pick.kind === 'node') {
                   if (selectedWorldNodePreviewId === String(pick.id)) {
@@ -18367,7 +18379,17 @@ export function initGameRuntime(hooks = {}) {
               const pl = (mpWorld.settlements || []).find((s) => s.uid === playerBtn.dataset.wmPlayer);
               if (pl) {
                 SoundFX.play('tap');
-                showToast(`${pl.tribeName} · Signalfeuer St. ${pl.bonfireLevel} · Macht ${pl.power} · Grid [${pl.tileX}, ${pl.tileY}]`, 'info');
+                const worldData = window.DinoMultiplayer?.getWorldData?.();
+                const resolved = resolvePlayerSettlementTarget(pl, {
+                  alliances: mpWorld.alliances || [],
+                  myAlliance: worldData?.myAlliance || null,
+                  ownUid: mpWorld.session?.uid || null
+                });
+                if (resolved && typeof hooks.onSelectPlayerSettlement === 'function') {
+                  hooks.onSelectPlayerSettlement(resolved);
+                } else {
+                  showToast(`${pl.tribeName} · Signalfeuer St. ${pl.bonfireLevel} · Macht ${pl.power} · Grid [${pl.tileX}, ${pl.tileY}]`, 'info');
+                }
               }
               return;
             }
@@ -20220,12 +20242,19 @@ export function initGameRuntime(hooks = {}) {
   runtimeHandle = {
     jumpToWorldTile(tileX, tileY) {
       try {
+        const clampedX = Math.max(0, Math.min(WORLD_GRID_COLS - 1, Math.round(Number(tileX) || 0)));
+        const clampedY = Math.max(0, Math.min(WORLD_GRID_ROWS - 1, Math.round(Number(tileY) || 0)));
         if (typeof switchTab === "function") switchTab("worldmap");
-        const xPct = ((Number(tileX) + 1) / WORLD_GRID_COLS) * 100;
-        const yPct = ((Number(tileY) + 1) / WORLD_GRID_ROWS) * 100;
-        if (typeof centerWorldMapOn === "function") {
-          setTimeout(() => centerWorldMapOn(xPct, yPct, { minZoom: 6, animate: true }), 60);
-        }
+        const xPct = ((clampedX + 1) / WORLD_GRID_COLS) * 100;
+        const yPct = ((clampedY + 1) / WORLD_GRID_ROWS) * 100;
+        setTimeout(() => {
+          if (typeof centerWorldMapOn === "function") {
+            centerWorldMapOn(xPct, yPct, { minZoom: 6, animate: true });
+          }
+          if (window.WorldMap3D && typeof window.WorldMap3D.focusCoordinates === "function") {
+            window.WorldMap3D.focusCoordinates(clampedX + 1, clampedY + 1);
+          }
+        }, 60);
       } catch {
         // ignore
       }
@@ -20756,6 +20785,100 @@ export function initGameRuntime(hooks = {}) {
         return true;
       } catch {
         return false;
+      }
+    },
+    dispatchSettlementAction(action, target, troops) {
+      try {
+        if (!target || !target.uid) {
+          return { ok: false, message: "Kein gültiges Siedlungsziel ausgewählt." };
+        }
+        const kindAction = action === "reinforce" ? "reinforce" : action === "scout" ? "scout" : "attack";
+        const sCnt = Math.max(0, Math.floor(Number(troops?.slinger || 0)));
+        const rCnt = Math.max(0, Math.floor(Number(troops?.rider || 0)));
+        const cCnt = Math.max(0, Math.floor(Number(troops?.clubber || 0)));
+        const totalUnits = sCnt + rCnt + cCnt;
+
+        if (kindAction !== "scout") {
+          if (totalUnits <= 0) {
+            return { ok: false, message: "Bitte wähle mindestens 1 Einheit aus." };
+          }
+          const availS = typeof getAvailableTroopCount === "function" ? getAvailableTroopCount("slinger") : 0;
+          const availR = typeof getAvailableTroopCount === "function" ? getAvailableTroopCount("dinorider") : 0;
+          const availC = typeof getAvailableTroopCount === "function" ? getAvailableTroopCount("clubman") : 0;
+          if (sCnt > availS || rCnt > availR || cCnt > availC) {
+            return { ok: false, message: "Nicht genügend freie Truppen in der Siedlung verfügbar." };
+          }
+        }
+
+        const homePos = getHomePos();
+        const travelSec = calcSettlementActionTravelSec({ target, homePos, action: kindAction });
+        const durationMs = Math.max(4000, travelSec * 1000);
+        const fromX = homePos.xPct;
+        const fromY = homePos.yPct;
+        const toX = ((Number(target.tileX) + 1) / WORLD_GRID_COLS) * 100;
+        const toY = ((Number(target.tileY) + 1) / WORLD_GRID_ROWS) * 100;
+        const marchId = `${kindAction}_${Date.now()}_${Math.floor(Math.random() * 9999)}`;
+        const labelPrefix =
+          kindAction === "scout"
+            ? "Späher"
+            : kindAction === "reinforce"
+            ? "Verstärkung"
+            : "Angriff";
+        const targetLabel = `${labelPrefix}: ${target.playerName}`.slice(0, 64);
+
+        if (window.DinoMultiplayer && typeof window.DinoMultiplayer.broadcastMarch === "function") {
+          void window.DinoMultiplayer.broadcastMarch({
+            marchId,
+            kind: kindAction === "attack" ? "hunt" : "gather",
+            fromX,
+            fromY,
+            toX,
+            toY,
+            targetLabel,
+            durationMs
+          });
+          setTimeout(() => {
+            if (window.DinoMultiplayer && typeof window.DinoMultiplayer.completeMarch === "function") {
+              void window.DinoMultiplayer.completeMarch(marchId);
+            }
+            if (typeof showToast === "function") {
+              if (kindAction === "scout") {
+                showToast(
+                  `Spähbericht [${target.playerName} · X:${target.tileX} Y:${target.tileY}]: Signalfeuer St. ${target.bonfireLevel}, Kraft ${fmtNum(target.power)}.`,
+                  "info"
+                );
+              } else if (kindAction === "reinforce") {
+                showToast(
+                  `Verstärkung (${fmtNum(totalUnits)} Einheiten) hat die Siedlung von ${target.playerName} erreicht.`,
+                  "ok"
+                );
+              } else {
+                showToast(
+                  `Angriffstrupp (${fmtNum(totalUnits)} Einheiten) hat die Siedlung von ${target.playerName} [X:${target.tileX} Y:${target.tileY}] erreicht.`,
+                  "ok"
+                );
+              }
+            }
+          }, durationMs + 300);
+        }
+
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+          SoundFX.play(kindAction === "attack" ? "horn" : "tap");
+        }
+
+        const msg =
+          kindAction === "scout"
+            ? `Späher unterwegs zu ${target.playerName} (${travelSec}s).`
+            : kindAction === "reinforce"
+            ? `Verstärkung (${fmtNum(totalUnits)} Einheiten) zu ${target.playerName} entsandt (${travelSec}s).`
+            : `Angriffstrupp (${fmtNum(totalUnits)} Einheiten) gegen ${target.playerName} gestartet (${travelSec}s).`;
+
+        if (typeof showToast === "function") {
+          showToast(msg, "ok");
+        }
+        return { ok: true, message: msg };
+      } catch {
+        return { ok: false, message: "Marsch konnte nicht gestartet werden." };
       }
     },
     forceSave() {

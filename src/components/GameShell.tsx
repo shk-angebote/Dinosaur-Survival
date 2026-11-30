@@ -4,6 +4,7 @@ import {
   initGameRuntime,
   type GameRuntimeHandle,
   type GameRuntimeSnapshot,
+  type WorldPlayerTarget,
 } from '../game/gameRuntime';
 
 import type { RallyTargetDTO } from '../shared/rallyEngine';
@@ -12,6 +13,7 @@ interface GameShellProps {
   onSnapshot?: (snapshot: GameRuntimeSnapshot) => void;
   onRuntimeReady?: (handle: GameRuntimeHandle) => void;
   onRequestStartRallyFromMap?: (target: RallyTargetDTO) => void;
+  onSelectPlayerSettlement?: (target: WorldPlayerTarget) => void;
 }
 
 /**
@@ -21,14 +23,16 @@ interface GameShellProps {
  * DOM-Bindings niemals zurücksetzen.
  */
 export const GameShell: React.FC<GameShellProps> = React.memo(
-  ({ onSnapshot, onRuntimeReady, onRequestStartRallyFromMap }) => {
+  ({ onSnapshot, onRuntimeReady, onRequestStartRallyFromMap, onSelectPlayerSettlement }) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const onSnapshotRef = useRef(onSnapshot);
     const onReadyRef = useRef(onRuntimeReady);
     const onRallyFromMapRef = useRef(onRequestStartRallyFromMap);
+    const onSelectPlayerRef = useRef(onSelectPlayerSettlement);
     onSnapshotRef.current = onSnapshot;
     onReadyRef.current = onRuntimeReady;
     onRallyFromMapRef.current = onRequestStartRallyFromMap;
+    onSelectPlayerRef.current = onSelectPlayerSettlement;
 
     useEffect(() => {
       const el = containerRef.current;
@@ -45,6 +49,9 @@ export const GameShell: React.FC<GameShellProps> = React.memo(
         },
         onRequestStartRallyFromMap: (target) => {
           onRallyFromMapRef.current?.(target);
+        },
+        onSelectPlayerSettlement: (target) => {
+          onSelectPlayerRef.current?.(target);
         },
       });
       onReadyRef.current?.(handle);

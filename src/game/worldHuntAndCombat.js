@@ -1067,3 +1067,139 @@ export function formatCasualtyNote(cas) {
   if (cas.fallenTotal > 0) parts.push(`${cas.fallenTotal} gefallen`);
   return parts.length ? ` (${parts.join(', ')})` : ` (${cas.lostTotal} Verluste)`;
 }
+
+/**
+ * Löst Allianz-Zugehörigkeit und Beziehung (Verbündeter vs. Fremder) für eine
+ * angeklickte Spieler-Siedlung auf der Weltkarte auf.
+ */
+export function resolvePlayerSettlementTarget(settlement, { alliances = [], myAlliance = null, ownUid = null } = {}) {
+  if (!settlement) return null;
+  const uid = String(settlement.uid || '');
+  const tileX = Math.max(0, Math.min(WORLD_GRID_COLS - 1, Math.round(Number(settlement.tileX ?? 0))));
+  const tileY = Math.max(0, Math.min(WORLD_GRID_ROWS - 1, Math.round(Number(settlement.tileY ?? 0))));
+  const playerName = String(settlement.tribeName || 'Fremdstamm').trim() || 'Fremdstamm';
+  const bonfireLevel = Math.max(1, Math.round(Number(settlement.bonfireLevel || 1)));
+  const power = Math.max(0, Math.round(Number(settlement.power || 0)));
+
+  let allianceId = settlement.allianceId || null;
+  let allianceTag = settlement.allianceTag || null;
+  let allianceName = settlement.allianceName || null;
+  let allianceColor = settlement.allianceColor || null;
+  let isAlly = false;
+
+  // 1. Prüfe zunächst die eigene Allianz (enthält vollständige Mitgliederliste)
+  if (myAlliance && Array.isArray(myAlliance.members)) {
+    const member = myAlliance.members.find((m) => String(m.uid) === uid);
+    if (member) {
+      allianceId = myAlliance.allianceId;
+      allianceTag = myAlliance.tag || null;
+      allianceName = myAlliance.name || null;
+      allianceColor = myAlliance.emblemColor || null;
+      isAlly = true;
+    }
+  }
+
+  // 2. Falls nicht in eigener Allianz: Suche nach Anführer oder Allianz-Tag in bekannten Allianzen
+  if (!allianceId && Array.isArray(alliances) && alliances.length > 0) {
+    const byLeader = alliances.find((a) => String(a.leaderUid || '') === uid);
+    if (byLeader) {
+      allianceId = byLeader.allianceId;
+      allianceTag = byLeader.tag || null;
+      allianceName = byLeader.name || null;
+      allianceColor = byLeader.emblemColor || null;
+    } else if (settlement.allianceId) {
+      const byId = alliances.find((a) => a.allianceId === settlement.allianceId);
+      if (byId) {
+        allianceId = byId.allianceId;
+        allianceTag = byId.tag || null;
+        allianceName = byId.name || null;
+        allianceColor = byId.emblemColor || null;
+      }
+    }
+  }
+
+  if (myAlliance && allianceId && allianceId === myAlliance.allianceId) {
+    isAlly = true;
+  }
+
+  return {
+    uid,
+    playerName,
+    bonfireLevel,
+    power,
+    tileX,
+    tileY,
+    allianceId,
+    allianceTag,
+    allianceName,
+    allianceColor,
+    isAlly,
+    isSelf: Boolean(ownUid && String(ownUid) === uid),
+  };
+}
+
+/**
+ * Erstellt ein regelkonformes RallyTargetDTO für eine feindliche Spieler-Siedlung
+ * (kompatibel mit bestehenden Firestore-Regeln und RallyTroopModal / rallyService).
+ */
+export function buildSettlementRallyTarget(target) {
+  if (!target) return null;
+  const safeUid = String(target.uid || 'tribe').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'tribe';
+  const lvl = Math.max(1, Math.min(100, Math.round(Number(target.bonfireLevel || 1))));
+  const basePower = Math.max(150, Math.min(100000000, Math.round(Number(target.power || 250))));
+  const coordX = Math.max(0, Math.min(WORLD_GRID_COLS, Math.round(Number(target.tileX || 0))));
+  const coordY = Math.max(0, Math.min(WORLD_GRID_ROWS, Math.round(Number(target.tileY || 0))));
+  const tagPrefix = target.allianceTag ? `[${target.allianceTag}] ` : '';
+  const targetName = `${tagPrefix}${target.playerName || 'Siedlung'}`.slice(0, 64);
+
+  return {
+    targetId: `settlement_${safeUid}`,
+    targetName,
+    type: 'nest',
+    icon: 'settlement',
+    x: coordX,
+    y: coordY,
+    level: lvl,
+    power: basePower,
+    hpMax: Math.min(1000000000, basePower * 5),
+    hpCurrent: Math.min(1000000000, basePower * 5),
+    rewardResources: {
+      meat: Math.round(400 + lvl * 180),
+      wood: Math.round(350 + lvl * 160),
+      stone: Math.round(300 + lvl * 150),
+      fur: Math.round(220 + lvl * 110),
+    },
+  };
+}
+
+/**
+ * Formatiert die Koordinaten-Sharing-Nachricht für Allianz- und Welt-Chat.
+ */
+export function formatSettlementShareMessage(target) {
+  if (!target) return '';
+  const x = Math.max(0, Math.min(WORLD_GRID_COLS, Math.round(Number(target.tileX ?? 0))));
+  const y = Math.max(0, Math.min(WORLD_GRID_ROWS, Math.round(Number(target.tileY ?? 0))));
+  const name = String(target.playerName || 'Stamm').trim() || 'Stamm';
+  const tag = target.allianceTag ? String(target.allianceTag).trim() : '-';
+  return `📍 [X:${x} Y:${y}] ${name} [${tag}]`;
+}
+
+/**
+ * Berechnet die Reisezeit für Siedlungs-Aktionen (Spähen, Verstärken, Angreifen)
+ * anhand der bestehenden Weltkarten-Marschformel.
+ */
+export function calcSettlementActionTravelSec({ target, homePos, action = 'attack' }) {
+  const targetPos = {
+    xPct: ((Number(target?.tileX ?? 0) + 1) / WORLD_GRID_COLS) * 100,
+    yPct: ((Number(target?.tileY ?? 0) + 1) / WORLD_GRID_ROWS) * 100,
+  };
+  const baseSec = calcWorldMarchTravelSec({ targetPos, homePos });
+  if (action === 'scout') {
+    return Math.max(5, Math.round(baseSec * 0.55));
+  }
+  if (action === 'reinforce') {
+    return Math.max(7, Math.round(baseSec * 0.85));
+  }
+  return baseSec;
+}
+

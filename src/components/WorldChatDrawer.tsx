@@ -7,6 +7,7 @@ import type { ServerEventCategory, WorldChatMessageDTO } from '../shared/apiType
 interface WorldChatDrawerProps {
   bonfireLevel: number;
   visible?: boolean;
+  onJumpToCoordinates?: (tileX: number, tileY: number) => void;
 }
 
 type ChatChannel = 'world' | 'server_events' | 'alliance';
@@ -44,9 +45,12 @@ function getServerEventCategoryLabel(category?: ServerEventCategory): string {
   }
 }
 
+const COORD_TOKEN_REGEX = /(📍?\s*\[X:(\d{1,4})\s+Y:(\d{1,4})\])/g;
+
 export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
   bonfireLevel,
   visible = true,
+  onJumpToCoordinates,
 }) => {
   const {
     session,
@@ -300,6 +304,48 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
     }
   };
 
+  const handleJumpCoordinate = (x: number, y: number) => {
+    setOpen(false);
+    onJumpToCoordinates?.(x, y);
+  };
+
+  const renderMessageTextWithCoords = (text: string): React.ReactNode => {
+    if (!text || !COORD_TOKEN_REGEX.test(text)) {
+      return text;
+    }
+    COORD_TOKEN_REGEX.lastIndex = 0;
+    const nodes: React.ReactNode[] = [];
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = COORD_TOKEN_REGEX.exec(text)) !== null) {
+      const fullToken = match[1];
+      const coordX = Math.max(0, Math.min(1199, parseInt(match[2], 10)));
+      const coordY = Math.max(0, Math.min(1199, parseInt(match[3], 10)));
+      if (match.index > lastIndex) {
+        nodes.push(text.slice(lastIndex, match.index));
+      }
+      nodes.push(
+        <button
+          key={`${match.index}-${coordX}-${coordY}`}
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleJumpCoordinate(coordX, coordY);
+          }}
+          title={`Weltkarte auf X:${coordX} Y:${coordY} zentrieren`}
+          className="mono inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-300 underline decoration-amber-400/70 underline-offset-2 transition-colors hover:bg-amber-500/25 hover:text-amber-100"
+        >
+          {fullToken}
+        </button>
+      );
+      lastIndex = match.index + fullToken.length;
+    }
+    if (lastIndex < text.length) {
+      nodes.push(text.slice(lastIndex));
+    }
+    return nodes;
+  };
+
   if (!visible) return null;
 
   const onlineCount = Math.max(1, onlinePlayers || 1);
@@ -531,7 +577,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
                       </span>
                       <span className="mp-chat-lvl mono">{timeStr}</span>
                     </div>
-                    <div>{m.text}</div>
+                    <div>{renderMessageTextWithCoords(m.text)}</div>
                   </div>
                 );
               })
@@ -556,7 +602,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
                     </span>
                     <span className="mp-chat-lvl mono">{timeStr}</span>
                   </div>
-                  <div>{m.text}</div>
+                  <div>{renderMessageTextWithCoords(m.text)}</div>
                 </div>
               );
             })

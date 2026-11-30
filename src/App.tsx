@@ -6,6 +6,10 @@ import { RallyTroopModal } from './components/RallyTroopModal';
 import { VillageTrainingWidget } from './components/VillageTrainingWidget';
 import { VolcanoStatusWidget } from './components/VolcanoStatusWidget';
 import { WorldChatDrawer } from './components/WorldChatDrawer';
+import {
+  WorldPlayerTargetModal,
+  type SettlementTargetAction,
+} from './components/WorldPlayerTargetModal';
 import { useAllianceRallies } from './hooks/useAllianceRallies';
 import { useMultiplayer } from './hooks/useMultiplayer';
 import type {
@@ -20,6 +24,7 @@ import type {
   TroopTrainingSnapshot,
   VisitSettlementTarget,
   VolcanoMobilizationSnapshot,
+  WorldPlayerTarget,
 } from './game/gameRuntime';
 import {
   DEFAULT_ACTIVE_SERVER_ID,
@@ -235,7 +240,26 @@ export default function App() {
   }, []);
 
   const [mapRallyTarget, setMapRallyTarget] = useState<RallyTargetDTO | null>(null);
-  const { session, myAlliance } = useMultiplayer();
+  const [selectedPlayerTarget, setSelectedPlayerTarget] = useState<WorldPlayerTarget | null>(null);
+  const { session, myAlliance, sendChat, sendAllianceChat } = useMultiplayer();
+
+  const handleSelectPlayerSettlement = useCallback((target: WorldPlayerTarget) => {
+    setSelectedPlayerTarget(target);
+  }, []);
+
+  const handleDispatchSettlementAction = useCallback(
+    (
+      action: SettlementTargetAction,
+      target: WorldPlayerTarget,
+      troops?: RallyTroopsDTO
+    ): NeighborActionResult => {
+      if (!runtimeRef.current) {
+        return { ok: false, message: 'Spiel-Runtime noch nicht bereit.' };
+      }
+      return runtimeRef.current.dispatchSettlementAction(action, target, troops);
+    },
+    []
+  );
 
   const handleStartAlliancePlacement = useCallback((kind: 'hq' | 'totem') => {
     runtimeRef.current?.startAlliancePlacement(kind);
@@ -289,6 +313,7 @@ export default function App() {
         onSnapshot={handleSnapshot}
         onRuntimeReady={handleRuntimeReady}
         onRequestStartRallyFromMap={handleRequestStartRallyFromMap}
+        onSelectPlayerSettlement={handleSelectPlayerSettlement}
       />
       <VillageTrainingWidget
         visible={started && activeTab === 'village'}
@@ -344,6 +369,19 @@ export default function App() {
           }
         }}
       />
+      <WorldPlayerTargetModal
+        open={Boolean(selectedPlayerTarget)}
+        target={selectedPlayerTarget}
+        myAlliance={myAlliance}
+        homeTile={homeTile}
+        bonfireLevel={bonfireLevel}
+        troopSnapshot={handleGetRallyTroopSnapshot()}
+        onClose={() => setSelectedPlayerTarget(null)}
+        onStartRally={handleRequestStartRallyFromMap}
+        onDispatchAction={handleDispatchSettlementAction}
+        onShareToWorldChat={sendChat}
+        onShareToAllianceChat={sendAllianceChat}
+      />
       <MultiplayerHubDrawer
         homeTile={homeTile}
         resources={resources}
@@ -354,6 +392,7 @@ export default function App() {
       />
       <WorldChatDrawer
         bonfireLevel={bonfireLevel}
+        onJumpToCoordinates={handleJumpToTile}
         visible={
           started &&
           activeTab !== 'heroes' &&
