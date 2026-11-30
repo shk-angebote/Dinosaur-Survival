@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { AllianceDashboard } from './components/AllianceDashboard';
 import { GameShell } from './components/GameShell';
+import { MailboxDrawer } from './components/MailboxDrawer';
 import { MultiplayerHubDrawer } from './components/MultiplayerHubDrawer';
 import { RallyTroopModal } from './components/RallyTroopModal';
 import { VillageTrainingWidget } from './components/VillageTrainingWidget';
@@ -393,6 +394,17 @@ export default function App() {
       <WorldChatDrawer
         bonfireLevel={bonfireLevel}
         onJumpToCoordinates={handleJumpToTile}
+        visible={
+          started &&
+          activeTab !== 'heroes' &&
+          activeTab !== 'inventory' &&
+          activeTab !== 'wilderness' &&
+          activeTab !== 'alliance'
+        }
+      />
+      <MailboxDrawer
+        onJumpToCoordinates={handleJumpToTile}
+        onGrantResources={handleRefundResources}
         visible={
           started &&
           activeTab !== 'heroes' &&
