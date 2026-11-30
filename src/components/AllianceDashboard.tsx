@@ -44,6 +44,7 @@ import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs';
 import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
 import { useTabSwipe } from '../hooks/useTabSwipe';
 import { RallyPanel } from './RallyPanel';
+import { AllianceMembersTab } from './alliance/AllianceMembersTab';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
 import type { RallyDTO, RallyTargetDTO, RallyTroopsDTO } from '../shared/rallyEngine';
 
@@ -1398,330 +1399,46 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
             >
               {/* ==================== TAB 1: MITGLIEDERLISTE & RÄNGE ==================== */}
               {myAlliance && activeTab === 'members' && (
-                <div className="ali-stack">
-                    <>
-                      {/* Aktiver Vulkan-Allianz-Buff Banner */}
-                      {myAllianceVolcanoBuffs && (
-                        <div className="ali-volc-buff-banner">
-                          <div className="ali-volc-buff-head">
-                            <span className="ali-volc-buff-title">
-                              Vulkan-Zitadelle aktiv · {myAllianceVolcanoBuffs.tierLabel}
-                            </span>
-                            <span className="ali-volc-buff-live">Alle Mitglieder</span>
-                          </div>
-                          <div className="ali-volc-buff-stats mono">
-                            <span className="is-prod">
-                              +{myAllianceVolcanoBuffs.resourceProdPct}% Ressourcen-Produktion
-                            </span>
-                            <span className="is-speed">
-                              +{myAllianceVolcanoBuffs.troopSpeedPct}% Truppengeschwindigkeit
-                            </span>
-                          </div>
-                          <div className="ali-volc-buff-sub">
-                            Stationiert durch {myAllianceVolcanoBuffs.holderTribeName || 'Allianz'} (
-                            {myAllianceVolcanoBuffs.stationedTroopsTotal.toLocaleString('de-DE')} Einheiten)
-                          </div>
-                        </div>
-                      )}
-
-                      {/* 4-Column KPI Strip */}
-                      <div className="ali-stats-bar">
-                        <div className="ali-stat-cell">
-                          <span className="ali-stat-label">Allianz-Macht</span>
-                          <strong className="ali-stat-val mono">
-                            {myAlliance.totalPower.toLocaleString('de-DE')}
-                          </strong>
-                        </div>
-                        <div className="ali-stat-cell">
-                          <span className="ali-stat-label">Mitglieder</span>
-                          <strong className="ali-stat-val mono">
-                            {myAlliance.memberCount} / {myAlliance.memberLimit}
-                          </strong>
-                        </div>
-                        <div className="ali-stat-cell">
-                          <span className="ali-stat-label">Allianzgebiet</span>
-                          <strong className="ali-stat-val mono">
-                            X:{myAlliance.territoryCenter.tileX} · Y:{myAlliance.territoryCenter.tileY} · R
-                            {territoryStats.territoryRadius}
-                          </strong>
-                        </div>
-                        <div className="ali-stat-cell ali-stat-cell-action">
-                          <button
-                            type="button"
-                            className="ali-btn-subtle"
-                            onClick={() => {
-                              onJumpToTile(
-                                myAlliance.territoryCenter.tileX,
-                                myAlliance.territoryCenter.tileY
-                              );
-                              setOpen(false);
-                            }}
-                          >
-                            Gebiet zeigen
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Bekanntmachung & Einstellungen */}
-                      <div className="ali-section">
-                        <div className="ali-section-head">
-                          <h3 className="ali-section-title">Bekanntmachung & Beitritt</h3>
-                          <div className="ali-inline-meta">
-                            <span>{myAlliance.openJoin ? 'Offener Beitritt' : 'Geschlossen'}</span>
-                            {canManageSettings && !editingSettings && (
-                              <button
-                                type="button"
-                                className="ali-link-btn"
-                                onClick={openSettingsEditor}
-                              >
-                                Bearbeiten
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        {editingSettings ? (
-                          <form className="ali-form" onSubmit={handleSaveSettings}>
-                            <label className="ali-field">
-                              <span>Bekanntmachung (für Mitglieder)</span>
-                              <textarea
-                                className="ali-textarea"
-                                rows={2}
-                                maxLength={240}
-                                value={noticeDraft}
-                                onChange={(e) => setNoticeDraft(e.target.value)}
-                              />
-                            </label>
-                            <label className="ali-field">
-                              <span>Öffentliche Beschreibung (Allianz-Suche)</span>
-                              <input
-                                className="ali-input"
-                                type="text"
-                                maxLength={160}
-                                value={descDraft}
-                                onChange={(e) => setDescDraft(e.target.value)}
-                              />
-                            </label>
-                            <label className="ali-checkbox-row">
-                              <input
-                                type="checkbox"
-                                checked={openJoinDraft}
-                                onChange={(e) => setOpenJoinDraft(e.target.checked)}
-                              />
-                              <span>Offener Beitritt über das Allianz-Verzeichnis</span>
-                            </label>
-                            <div className="ali-btn-group">
-                              <button
-                                type="submit"
-                                className="ali-btn-primary"
-                                disabled={busyKey === 'settings'}
-                              >
-                                Speichern
-                              </button>
-                              <button
-                                type="button"
-                                className="ali-btn-subtle"
-                                onClick={() => setEditingSettings(false)}
-                              >
-                                Abbrechen
-                              </button>
-                            </div>
-                          </form>
-                        ) : (
-                          <>
-                            <p className="ali-notice-text">
-                              {myAlliance.notice || 'Keine Bekanntmachung hinterlegt.'}
-                            </p>
-                            {myAlliance.description && (
-                              <p className="ali-desc-text">{myAlliance.description}</p>
-                            )}
-                          </>
-                        )}
-                      </div>
-
-                      {/* Mitgliederliste mit 5-Ränge-Filter */}
-                      <div className="ali-section">
-                        <div className="ali-section-head">
-                          <h3 className="ali-section-title">
-                            Mitgliederliste ({filteredMembers.length} von {myAlliance.members.length})
-                          </h3>
-                          <button
-                            type="button"
-                            className="ali-link-btn"
-                            onClick={() => setShowRankGuide((v) => !v)}
-                          >
-                            {showRankGuide ? 'Rang-Übersicht schließen' : 'Alle 5 Ränge erklären'}
-                          </button>
-                        </div>
-
-                        {showRankGuide && (
-                          <div className="ali-rank-legend">
-                            {ALLIANCE_RANK_LIST.map((r) => (
-                              <div key={r.rank} className="ali-rank-legend-row">
-                                <span className="ali-rank-code mono" style={{ color: r.color }}>
-                                  {r.code} · {r.name}
-                                </span>
-                                <span className="ali-rank-desc">{r.description}</span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        <div className="alidash-member-toolbar">
-                          <input
-                            className="ali-input alidash-member-search"
-                            type="search"
-                            maxLength={32}
-                            placeholder="Mitglied filtern..."
-                            value={memberSearch}
-                            onChange={(e) => setMemberSearch(e.target.value)}
-                          />
-                          <div className="alidash-rank-filters" role="group" aria-label="Nach Rang filtern">
-                            <button
-                              type="button"
-                              className={`ali-sort-btn${rankFilter === 'all' ? ' active' : ''}`}
-                              onClick={() => setRankFilter('all')}
-                            >
-                              Alle
-                            </button>
-                            {ALLIANCE_RANK_LIST.map((r) => (
-                              <button
-                                key={r.rank}
-                                type="button"
-                                className={`ali-sort-btn${rankFilter === r.rank ? ' active' : ''}`}
-                                onClick={() => setRankFilter(r.rank)}
-                              >
-                                {r.code}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        {filteredMembers.length === 0 ? (
-                          <div className="ali-empty-state">
-                            Keine Mitglieder für diesen Filter gefunden.
-                          </div>
-                        ) : (
-                          <div className="ali-member-list">
-                            {filteredMembers.map((m) => {
-                              const rMeta = ALLIANCE_RANKS[m.rank] || ALLIANCE_RANKS[1];
-                              const isSelf = m.uid === session.uid;
-                              const assignableRanks = ALLIANCE_RANK_LIST.filter((r) =>
-                                canAssignRank(myRank, m.rank, r.rank)
-                              );
-                              const canKickThis = !isSelf && canKickMember(myRank, m.rank);
-                              const isConfirmingTransfer = confirmTransferUid === m.uid;
-                              const isConfirmingKick = confirmKickUid === m.uid;
-
-                              return (
-                                <div
-                                  key={m.uid}
-                                  className={`ali-member-row${isSelf ? ' is-self' : ''}`}
-                                >
-                                  <div className="ali-member-main">
-                                    <div className="ali-member-top">
-                                      <span className="ali-member-name">
-                                        {m.tribeName}
-                                        {isSelf ? ' (Du)' : ''}
-                                      </span>
-                                      <span
-                                        className="ali-member-rank mono"
-                                        style={{ color: rMeta.color }}
-                                      >
-                                        {rMeta.code} {rMeta.name}
-                                      </span>
-                                    </div>
-                                    <div className="ali-member-meta mono">
-                                      Feuer St.{m.bonfireLevel} · KK{' '}
-                                      {m.power.toLocaleString('de-DE')} ·{' '}
-                                      {m.contributionXp.toLocaleString('de-DE')} Spenden-XP
-                                    </div>
-                                  </div>
-
-                                  {!isSelf && (assignableRanks.length > 0 || canKickThis) && (
-                                    <div className="ali-member-controls">
-                                      {assignableRanks.length > 0 && (
-                                        <select
-                                          className="ali-rank-select"
-                                          aria-label={`Rang für ${m.tribeName} ändern`}
-                                          value={m.rank}
-                                          disabled={busyKey === `rank:${m.uid}`}
-                                          onChange={(e) => {
-                                            const next = Number(e.target.value) as AllianceRank;
-                                            if (next !== m.rank) {
-                                              void handleRankChange(m.uid, next);
-                                            }
-                                          }}
-                                        >
-                                          <option value={m.rank}>
-                                            {rMeta.code} {rMeta.name}
-                                          </option>
-                                          {assignableRanks.map((r) => (
-                                            <option key={r.rank} value={r.rank}>
-                                              {r.rank === 5
-                                                ? `→ ${r.code} ${r.name} (Führung übergeben)`
-                                                : `→ ${r.code} ${r.name}`}
-                                            </option>
-                                          ))}
-                                        </select>
-                                      )}
-
-                                      {isConfirmingTransfer && (
-                                        <button
-                                          type="button"
-                                          className="ali-btn-warn"
-                                          onClick={() => void handleRankChange(m.uid, 5)}
-                                        >
-                                          Übergabe bestätigen
-                                        </button>
-                                      )}
-
-                                      {canKickThis && (
-                                        <button
-                                          type="button"
-                                          className={`ali-btn-danger-sm${
-                                            isConfirmingKick ? ' armed' : ''
-                                          }`}
-                                          disabled={busyKey === `kick:${m.uid}`}
-                                          onClick={() => void handleKick(m.uid)}
-                                        >
-                                          {isConfirmingKick ? 'Wirklich entfernen?' : 'Entfernen'}
-                                        </button>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="ali-footer-actions">
-                        <button
-                          type="button"
-                          className={`ali-btn-danger${confirmLeave ? ' armed' : ''}`}
-                          disabled={busyKey === 'leave'}
-                          onClick={() => void handleLeave()}
-                        >
-                          {confirmLeave
-                            ? myAlliance.members.length === 1
-                              ? 'Allianz endgültig auflösen?'
-                              : 'Austritt jetzt bestätigen'
-                            : 'Allianz verlassen'}
-                        </button>
-                        {confirmLeave && (
-                          <button
-                            type="button"
-                            className="ali-btn-subtle"
-                            onClick={() => setConfirmLeave(false)}
-                          >
-                            Abbrechen
-                          </button>
-                        )}
-                      </div>
-                    </>
-                </div>
+                <AllianceMembersTab
+                  myAlliance={myAlliance}
+                  myAllianceVolcanoBuffs={myAllianceVolcanoBuffs}
+                  territoryRadius={territoryStats.territoryRadius}
+                  sessionUid={session.uid}
+                  myRank={myRank}
+                  canManageSettings={canManageSettings}
+                  editingSettings={editingSettings}
+                  noticeDraft={noticeDraft}
+                  descDraft={descDraft}
+                  openJoinDraft={openJoinDraft}
+                  busyKey={busyKey}
+                  filteredMembers={filteredMembers}
+                  showRankGuide={showRankGuide}
+                  memberSearch={memberSearch}
+                  rankFilter={rankFilter}
+                  confirmTransferUid={confirmTransferUid}
+                  confirmKickUid={confirmKickUid}
+                  confirmLeave={confirmLeave}
+                  onJumpToTerritory={() => {
+                    onJumpToTile(
+                      myAlliance.territoryCenter.tileX,
+                      myAlliance.territoryCenter.tileY
+                    );
+                    setOpen(false);
+                  }}
+                  onOpenSettingsEditor={openSettingsEditor}
+                  onCloseSettingsEditor={() => setEditingSettings(false)}
+                  onNoticeDraftChange={setNoticeDraft}
+                  onDescDraftChange={setDescDraft}
+                  onOpenJoinDraftChange={setOpenJoinDraft}
+                  onSaveSettings={handleSaveSettings}
+                  onToggleRankGuide={() => setShowRankGuide((v) => !v)}
+                  onMemberSearchChange={setMemberSearch}
+                  onRankFilterChange={setRankFilter}
+                  onRankChange={handleRankChange}
+                  onKickMember={handleKick}
+                  onLeaveAlliance={handleLeave}
+                  onCancelLeave={() => setConfirmLeave(false)}
+                />
               )}
 
               {/* ==================== TAB 1B: ALLIANZ-LAGER, HQ, 15×15 TOTEMPFÄHLE & SAMMELSTELLEN ==================== */}
