@@ -715,7 +715,10 @@ export function getDinoCombatPower(species, level) {
 export function calcDeployedHeroIds(state) {
   const set = new Set();
   for (const m of state.worldMarches || []) {
-    if ((m.kind === 'hunt' || m.kind === 'volcano' || (m.kind || 'gather') === 'gather') && Array.isArray(m.heroes)) {
+    if (
+      (m.kind === 'hunt' || m.kind === 'volcano' || m.kind === 'settlement' || (m.kind || 'gather') === 'gather') &&
+      Array.isArray(m.heroes)
+    ) {
       for (const hId of m.heroes) set.add(hId);
     }
   }
@@ -728,7 +731,10 @@ export function calcDeployedHeroIds(state) {
 export function calcDeployedTroops(state) {
   const out = { slinger: 0, clubman: 0, dinorider: 0 };
   for (const m of state.worldMarches || []) {
-    if ((m.kind === 'hunt' || m.kind === 'volcano' || (m.kind || 'gather') === 'gather') && m.troops) {
+    if (
+      (m.kind === 'hunt' || m.kind === 'volcano' || m.kind === 'settlement' || (m.kind || 'gather') === 'gather') &&
+      m.troops
+    ) {
       out.slinger += m.troops.slinger || 0;
       out.clubman += m.troops.clubman || 0;
       out.dinorider += m.troops.dinorider || 0;
@@ -1202,4 +1208,46 @@ export function calcSettlementActionTravelSec({ target, homePos, action = 'attac
   }
   return baseSec;
 }
+
+/**
+ * Wertet den Kampf eines Siedlungs-Angriffsmarsches gegen eine fremde Siedlung aus
+ * (analog zur bestehenden Sammelstellen-PvP-Formel inkl. ±12% Glücksfaktor, Verlustrate und Beute).
+ */
+export function resolveSettlementAttackOutcome({ squadPower, targetPower, targetLevel = 1, troops = null }) {
+  const atkPower = Math.max(10, Math.round(Number(squadPower || 10)));
+  const defPower = Math.max(80, Math.round(Number(targetPower || 150)));
+  const attackerRoll = 0.88 + Math.random() * 0.24;
+  const defenderRoll = 0.88 + Math.random() * 0.24;
+  const effAtk = atkPower * attackerRoll;
+  const effDef = defPower * defenderRoll;
+  const victory = effAtk >= effDef;
+
+  const powerRatio = victory
+    ? atkPower / Math.max(1, defPower)
+    : defPower / Math.max(1, atkPower);
+  const winnerLossRate = Math.max(0.05, Math.min(0.18, 0.17 - (powerRatio - 1) * 0.08));
+  const loserLossRate = Math.max(0.16, Math.min(0.36, 0.22 + (powerRatio - 1) * 0.1));
+  const lossRate = Number((victory ? winnerLossRate : loserLossRate).toFixed(3));
+
+  const carryCap = computeGatherCarryCapacity(null, [], troops);
+  const lvl = Math.max(1, Math.min(25, Math.round(Number(targetLevel || 1))));
+  const baseLoot = Math.min(carryCap, Math.round(120 + lvl * 45));
+  const resources = victory
+    ? {
+        meat: Math.max(20, Math.round(baseLoot * 0.34)),
+        wood: Math.max(20, Math.round(baseLoot * 0.28)),
+        stone: Math.max(15, Math.round(baseLoot * 0.22)),
+        fur: Math.max(10, Math.round(baseLoot * 0.16)),
+      }
+    : {};
+
+  return {
+    victory,
+    attackerPower: atkPower,
+    defenderPower: defPower,
+    lossRate,
+    resources,
+  };
+}
+
 

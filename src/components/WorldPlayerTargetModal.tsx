@@ -235,9 +235,19 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
       rider: Math.max(0, troopSnapshot.available.rider || 0),
       clubber: Math.max(0, troopSnapshot.available.clubber || 0),
     });
+    // Nur beim Öffnen oder Wechsel des Ziels zurücksetzen, damit laufende Hintergrund-Ticks den Angriffs-Composer nicht schließen
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, target?.uid]);
+
+  useEffect(() => {
+    if (!open) return;
+    setTroops((prev) => ({
+      slinger: Math.min(prev.slinger, Math.max(0, troopSnapshot.available.slinger || 0)),
+      rider: Math.min(prev.rider, Math.max(0, troopSnapshot.available.rider || 0)),
+      clubber: Math.min(prev.clubber, Math.max(0, troopSnapshot.available.clubber || 0)),
+    }));
   }, [
     open,
-    target?.uid,
     troopSnapshot.available.slinger,
     troopSnapshot.available.rider,
     troopSnapshot.available.clubber,

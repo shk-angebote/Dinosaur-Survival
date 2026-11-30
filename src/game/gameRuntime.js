@@ -90,6 +90,7 @@ import {
   formatCasualtyNote,
   resolvePlayerSettlementTarget,
   calcSettlementActionTravelSec,
+  resolveSettlementAttackOutcome,
 } from './worldHuntAndCombat';
 import heroRexarImg from '../assets/images/hero_rexar_portrait_1795947594048.jpg';
 import heroAureliaImg from '../assets/images/hero_aurelia_portrait_1795947593952.jpg';
@@ -4365,7 +4366,8 @@ export function initGameRuntime(hooks = {}) {
           for (const occ of mpWorld.nodeOccupants || []) {
             if (!occ || occ.nodeId !== nodeId) continue;
             if (ownUid && occ.uid === ownUid) continue;
-            if (occ.gatherEndsAt && occ.gatherEndsAt <= now) continue;
+            const occEndsAt = occ.endsAt ?? occ.gatherEndsAt;
+            if (occEndsAt && occEndsAt <= now) continue;
             return occ;
           }
           return null;
@@ -4854,7 +4856,13 @@ export function initGameRuntime(hooks = {}) {
                   rarity: hDef.rarity,
                   color: hDef.color || '#f59e0b',
                   level: (hSt && hSt.level) || 1,
-                  skillName: (hDef.skills && hDef.skills[0] && hDef.skills[0].name) || 'Sturmangriff'
+                  skillName:
+                    (HERO_SKILLS_MAP[hDef.id] &&
+                      HERO_SKILLS_MAP[hDef.id].pve &&
+                      HERO_SKILLS_MAP[hDef.id].pve[0] &&
+                      HERO_SKILLS_MAP[hDef.id].pve[0].name) ||
+                    (hDef.skills && hDef.skills[0] && hDef.skills[0].name) ||
+                    'Sturmangriff'
                 };
               })
               .filter(Boolean);
@@ -5270,13 +5278,21 @@ export function initGameRuntime(hooks = {}) {
 
           try {
             if (window.DinoMultiplayer && typeof window.DinoMultiplayer.occupyResourceNode === 'function') {
+              const nodeInfo = getWorldNodeInfo(march.nodeId);
+              const heroNames = (march.heroes || [])
+                .map((hId) => HEROES_LIST.find((h) => h.id === hId)?.name || '')
+                .filter(Boolean)
+                .slice(0, 3);
               const resp = await window.DinoMultiplayer.occupyResourceNode({
                 nodeId: march.nodeId,
+                nodeName,
+                resource: march.targetResource || (nodeInfo && nodeInfo.resource) || 'wood',
                 marchId: march.id,
                 targetAmount: march.targetAmount,
                 gatherSec: march.gatherSec,
                 squadPower: march.squadPower || 50,
                 heroIds: march.heroes || [],
+                heroNames,
                 troops: march.troops || { slinger: 0, clubman: 0, dinorider: 0 }
               });
 
@@ -6197,6 +6213,28 @@ export function initGameRuntime(hooks = {}) {
             return;
           }
 
+          if (march.kind === 'settlement') {
+            const elapsedMs = Math.max(1500, now - march.startedAt);
+            const returnMs = Math.min(march.travelSec * 1000, elapsedMs);
+            march.phase = 'marching_back';
+            march.startedAt = now;
+            march.phaseEndsAt = now + returnMs;
+            march.outcome = null;
+            SoundFX.play('tap');
+            showToast(
+              march.action === 'scout'
+                ? 'Späher kehren zur Siedlung zurück.'
+                : march.action === 'reinforce'
+                ? 'Verstärkungstrupp kehrt zur Siedlung zurück.'
+                : 'Angriffstrupp bricht den Marsch ab und kehrt zurück.',
+              'info'
+            );
+            saveState();
+            renderAll();
+            if (typeof emitSnapshot === 'function') emitSnapshot();
+            return;
+          }
+
           const info = getWorldNodeInfo(march.nodeId);
           const nState = getWorldNodeState(march.nodeId);
           const resKey = march.targetResource || (info ? info.resource : 'wood');
@@ -6337,6 +6375,105 @@ export function initGameRuntime(hooks = {}) {
                         if (out.fallenTotal > 0) casParts.push(`${out.fallenTotal} gefallen`);
                         const lossText = casParts.length ? casParts.join(', ') : `${out.lostTotal} Verluste`;
                         showToast(`Jagd gegen ${spName} St. ${march.dinoLevel} fehlgeschlagen (${lossText}).${bestNote}`, 'warn');
+                      }
+                    }
+                  }
+                  completed = true;
+                  if (window.DinoMultiplayer && march.id) {
+                    window.DinoMultiplayer.completeMarch(march.id);
+                  }
+                  break;
+                }
+              }
+              if (!completed) remainingMarches.push(march);
+              continue;
+            }
+
+            if (march.kind === 'settlement') {
+              let guard = 0;
+              let completed = false;
+              while (now >= march.phaseEndsAt && guard < 4) {
+                guard++;
+                if (march.phase === 'marching_out') {
+                  const startT = march.phaseEndsAt;
+                  const targetName = march.targetName || 'Fremdstamm';
+                  const tileX = march.targetTileX ?? Math.round(((march.targetX || 50) / 100) * WORLD_GRID_COLS);
+                  const tileY = march.targetTileY ?? Math.round(((march.targetY || 50) / 100) * WORLD_GRID_ROWS);
+                  if (march.action === 'scout') {
+                    march.outcome = { victory: true, resources: {}, lossRate: 0 };
+                    if (!silentReport) {
+                      SoundFX.play('complete');
+                      showToast(
+                        `🔍 Spähbericht [${targetName} · X:${tileX} Y:${tileY}]: Signalfeuer St. ${march.targetLevel || 1} · Verteidigungs-KK ${fmtNum(march.targetPower || 150)}.`,
+                        'info'
+                      );
+                    }
+                  } else if (march.action === 'reinforce') {
+                    march.outcome = { victory: true, resources: {}, lossRate: 0 };
+                    const soldCnt =
+                      (march.troops?.slinger || 0) + (march.troops?.clubman || 0) + (march.troops?.dinorider || 0);
+                    if (!silentReport) {
+                      SoundFX.play('complete');
+                      showToast(
+                        `🛡 Verstärkung (${fmtNum(soldCnt)} Einheiten) hat die Siedlung von ${targetName} [X:${tileX} Y:${tileY}] gesichert und kehrt zurück.`,
+                        'ok'
+                      );
+                    }
+                  } else {
+                    const evalRes = resolveSettlementAttackOutcome({
+                      squadPower: march.squadPower || 50,
+                      targetPower: march.targetPower || 150,
+                      targetLevel: march.targetLevel || 1,
+                      troops: march.troops
+                    });
+                    const cas = applyPvpCasualtiesToMarch(march, evalRes.lossRate || 0);
+                    const casNote = formatCasualtyNote(cas);
+                    march.outcome = {
+                      ...evalRes,
+                      lostTotal: cas.lostTotal,
+                      injuredTotal: cas.injuredTotal,
+                      fallenTotal: cas.fallenTotal
+                    };
+                    if (!silentReport) {
+                      if (evalRes.victory) {
+                        SoundFX.play('horn');
+                        const lootParts = Object.entries(evalRes.resources || {}).map(
+                          ([rk, rv]) => `+${rv} ${RESOURCE_LABELS[rk] || rk}`
+                        );
+                        showToast(
+                          `⚔ Sieg gegen Siedlung „${targetName}“ [X:${tileX} Y:${tileY}]! Beute auf dem Rückmarsch: ${lootParts.join(', ')}${casNote}`,
+                          'ok'
+                        );
+                      } else {
+                        SoundFX.play('error');
+                        showToast(
+                          `⚔ Angriff auf Siedlung „${targetName}“ [X:${tileX} Y:${tileY}] abgewehrt (Verteidigung KK ${fmtNum(evalRes.defenderPower)}).${casNote}`,
+                          'warn'
+                        );
+                      }
+                    }
+                  }
+                  march.phase = 'marching_back';
+                  march.startedAt = startT;
+                  march.phaseEndsAt = startT + march.travelSec * 1000;
+                } else if (march.phase === 'marching_back') {
+                  if (march.outcome && march.outcome.resources) {
+                    const parts = [];
+                    for (const [rk, rv] of Object.entries(march.outcome.resources)) {
+                      if (!rv || rv <= 0) continue;
+                      state.resources[rk] = (state.resources[rk] || 0) + rv;
+                      parts.push(`+${rv} ${RESOURCE_LABELS[rk] || rk}`);
+                      if (silentReport) silentReport.gained[rk] = (silentReport.gained[rk] || 0) + rv;
+                    }
+                    if (parts.length > 0) {
+                      if (silentReport) {
+                        silentReport.worldDeliveries = (silentReport.worldDeliveries || 0) + 1;
+                      } else {
+                        deliveredAny = true;
+                        showToast(
+                          `Plündertrupp aus „${march.targetName || 'Siedlung'}“ zurückgekehrt: ${parts.join(', ')}!`,
+                          'ok'
+                        );
                       }
                     }
                   }
@@ -12529,9 +12666,16 @@ export function initGameRuntime(hooks = {}) {
             // und sofort ausgeblendet, sobald das Ziel erreicht wurde (prog >= 1 oder gathering/occupying/attacking).
             if (!isMarchActivelyTraveling(march, now)) continue;
 
-            const isHunt = march.kind === 'hunt';
+            const isHunt = march.kind === 'hunt' || (march.kind === 'settlement' && march.action === 'attack');
             const isVolcano = march.kind === 'volcano';
-            const livePos = isVolcano ? VOLCANO_POS : isHunt ? getDinoPos(march.dinoId) : getNodePos(march.nodeId);
+            const livePos =
+              isVolcano
+                ? VOLCANO_POS
+                : march.kind === 'settlement'
+                ? null
+                : march.kind === 'hunt'
+                ? getDinoPos(march.dinoId)
+                : getNodePos(march.nodeId);
             const txPct = typeof march.targetX === 'number' ? march.targetX : livePos ? livePos.xPct : null;
             const tyPct = typeof march.targetY === 'number' ? march.targetY : livePos ? livePos.yPct : null;
             if (txPct === null || tyPct === null) continue;
@@ -13392,9 +13536,16 @@ export function initGameRuntime(hooks = {}) {
           const marches3D = [];
           for (const march of state.worldMarches || []) {
             if (!isMarchActivelyTraveling(march, now)) continue;
-            const isHunt = march.kind === 'hunt';
+            const isHunt = march.kind === 'hunt' || (march.kind === 'settlement' && march.action === 'attack');
             const isVolcano = march.kind === 'volcano';
-            const livePos = isVolcano ? VOLCANO_POS : isHunt ? getDinoPos(march.dinoId) : getNodePos(march.nodeId);
+            const livePos =
+              isVolcano
+                ? VOLCANO_POS
+                : march.kind === 'settlement'
+                ? null
+                : march.kind === 'hunt'
+                ? getDinoPos(march.dinoId)
+                : getNodePos(march.nodeId);
             const txPct = typeof march.targetX === 'number' ? march.targetX : livePos ? livePos.xPct : null;
             const tyPct = typeof march.targetY === 'number' ? march.targetY : livePos ? livePos.yPct : null;
             if (txPct === null || tyPct === null) continue;
@@ -13875,9 +14026,16 @@ export function initGameRuntime(hooks = {}) {
             const total = Math.max(1000, march.phaseEndsAt - march.startedAt);
             const prog = Math.min(1, Math.max(0, (now - march.startedAt) / total));
             if (prog >= 1) continue;
-            const isHunt = march.kind === 'hunt';
+            const isHunt = march.kind === 'hunt' || (march.kind === 'settlement' && march.action === 'attack');
             const isVolcano = march.kind === 'volcano';
-            const livePos = isVolcano ? VOLCANO_POS : isHunt ? getDinoPos(march.dinoId) : getNodePos(march.nodeId);
+            const livePos =
+              isVolcano
+                ? VOLCANO_POS
+                : march.kind === 'settlement'
+                ? null
+                : march.kind === 'hunt'
+                ? getDinoPos(march.dinoId)
+                : getNodePos(march.nodeId);
             const tx = typeof march.targetX === 'number' ? march.targetX : livePos ? livePos.xPct : null;
             const ty = typeof march.targetY === 'number' ? march.targetY : livePos ? livePos.yPct : null;
             if (tx === null || ty === null) continue;
@@ -13989,6 +14147,37 @@ export function initGameRuntime(hooks = {}) {
                           ? `<button class="wm-recall-btn" data-wm-recall="${m.id}">Zurück</button>`
                           : m.battleId
                           ? `<button class="battle-watch-btn" data-open-battle="${m.battleId}">Kampf-Log</button>`
+                          : `<span class="mono" style="font-size:11px; color:var(--state-ok); font-weight:700;">Heimweg</span>`
+                      }
+                    </div>
+                  `;
+                }
+                if (m.kind === 'settlement') {
+                  const soldCnt = (m.troops?.slinger || 0) + (m.troops?.clubman || 0) + (m.troops?.dinorider || 0);
+                  const titlePrefix =
+                    m.action === 'scout' ? '🔍 Späher' : m.action === 'reinforce' ? '🛡 Verstärkung' : '⚔ Angriff';
+                  const titleColor =
+                    m.action === 'scout' ? '#fde68a' : m.action === 'reinforce' ? '#86efac' : '#fecaca';
+                  const phaseText =
+                    m.phase === 'marching_out'
+                      ? m.action === 'scout'
+                        ? 'Späher auf dem Hinweg'
+                        : `Hinmarsch (${soldCnt} Soldaten · KK ${fmtNum(m.squadPower || 0)})`
+                      : m.outcome && m.outcome.victory && m.action === 'attack'
+                      ? `Rückmarsch mit Beute (Sieg!)`
+                      : `Rückmarsch zur Siedlung`;
+                  return `
+                    <div class="wm-march-card ${m.action === 'attack' ? 'is-hunt' : ''}" data-wm-focus-coords="${m.targetX}|${m.targetY}">
+                      <div class="wm-march-meta">
+                        <div class="wm-march-title">
+                          <span style="color:${titleColor};">${titlePrefix}: ${escapeHtmlMp(m.targetName || 'Siedlung')} [${m.targetTileX ?? ''}, ${m.targetTileY ?? ''}]</span>
+                          <span class="mono">${fmtClock(rem)}</span>
+                        </div>
+                        <div class="wm-march-phase">${phaseText}</div>
+                      </div>
+                      ${
+                        m.phase !== 'marching_back'
+                          ? `<button class="wm-recall-btn" data-wm-recall="${m.id}">Zurück</button>`
                           : `<span class="mono" style="font-size:11px; color:var(--state-ok); font-weight:700;">Heimweg</span>`
                       }
                     </div>
@@ -15087,7 +15276,8 @@ export function initGameRuntime(hooks = {}) {
             const enemySoldiers =
               (enemyOcc.troops?.slinger || 0) + (enemyOcc.troops?.clubman || 0) + (enemyOcc.troops?.dinorider || 0);
             const enemyHeroes = (enemyOcc.heroIds || []).length;
-            const remOccSec = Math.max(0, (enemyOcc.gatherEndsAt - now) / 1000);
+            const occEndsAt = enemyOcc.endsAt ?? enemyOcc.gatherEndsAt ?? now;
+            const remOccSec = Math.max(0, (occEndsAt - now) / 1000);
             const ratio = squadInfo.total / Math.max(1, enemyOcc.squadPower || 50);
             const oddsLabel =
               !usingCombatSquad
@@ -18598,6 +18788,17 @@ export function initGameRuntime(hooks = {}) {
                 centerWorldMapOn(pos.xPct, pos.yPct);
                 openWorldDinoSheet(dinoId);
               }
+              return;
+            }
+            const focusCoords = e.target.closest('[data-wm-focus-coords]');
+            if (focusCoords) {
+              const [xPctStr, yPctStr] = String(focusCoords.dataset.wmFocusCoords || '').split('|');
+              const xPct = Number(xPctStr);
+              const yPct = Number(yPctStr);
+              if (Number.isFinite(xPct) && Number.isFinite(yPct)) {
+                SoundFX.play('tap');
+                centerWorldMapOn(xPct, yPct, { animate: true });
+              }
             }
           });
 
@@ -20792,6 +20993,14 @@ export function initGameRuntime(hooks = {}) {
         if (!target || !target.uid) {
           return { ok: false, message: "Kein gültiges Siedlungsziel ausgewählt." };
         }
+        if ((state.worldMarches || []).length >= getMaxWorldMarches()) {
+          if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+            SoundFX.play("error");
+          }
+          const slotMsg = `Alle ${getMaxWorldMarches()} Marschwarteschlange(n) belegt. Baue das Signalfeuer aus für mehr Plätze!`;
+          if (typeof showToast === "function") showToast(slotMsg, "warn");
+          return { ok: false, message: slotMsg };
+        }
         const kindAction = action === "reinforce" ? "reinforce" : action === "scout" ? "scout" : "attack";
         const sCnt = Math.max(0, Math.floor(Number(troops?.slinger || 0)));
         const rCnt = Math.max(0, Math.floor(Number(troops?.rider || 0)));
@@ -20810,6 +21019,7 @@ export function initGameRuntime(hooks = {}) {
           }
         }
 
+        const now = Date.now();
         const homePos = getHomePos();
         const travelSec = calcSettlementActionTravelSec({ target, homePos, action: kindAction });
         const durationMs = Math.max(4000, travelSec * 1000);
@@ -20817,7 +21027,12 @@ export function initGameRuntime(hooks = {}) {
         const fromY = homePos.yPct;
         const toX = ((Number(target.tileX) + 1) / WORLD_GRID_COLS) * 100;
         const toY = ((Number(target.tileY) + 1) / WORLD_GRID_ROWS) * 100;
-        const marchId = `${kindAction}_${Date.now()}_${Math.floor(Math.random() * 9999)}`;
+        const marchId = `${kindAction}_${now}_${Math.floor(Math.random() * 9999)}`;
+        const sendTroops =
+          kindAction === "scout"
+            ? { slinger: 0, clubman: 0, dinorider: 0 }
+            : { slinger: sCnt, clubman: cCnt, dinorider: rCnt };
+        const powerInfo = computeGatherSquadPower([], sendTroops, 0);
         const labelPrefix =
           kindAction === "scout"
             ? "Späher"
@@ -20825,6 +21040,29 @@ export function initGameRuntime(hooks = {}) {
             ? "Verstärkung"
             : "Angriff";
         const targetLabel = `${labelPrefix}: ${target.playerName}`.slice(0, 64);
+
+        if (!Array.isArray(state.worldMarches)) state.worldMarches = [];
+        state.worldMarches.push({
+          id: marchId,
+          kind: "settlement",
+          action: kindAction,
+          targetUid: String(target.uid),
+          targetName: String(target.playerName || "Fremdstamm"),
+          targetLevel: Math.max(1, Number(target.bonfireLevel || 1)),
+          targetPower: Math.max(80, Number(target.power || 150)),
+          targetTileX: Math.round(Number(target.tileX ?? 0)),
+          targetTileY: Math.round(Number(target.tileY ?? 0)),
+          targetX: toX,
+          targetY: toY,
+          heroes: [],
+          troops: sendTroops,
+          squadPower: powerInfo.total,
+          phase: "marching_out",
+          startedAt: now,
+          phaseEndsAt: now + travelSec * 1000,
+          travelSec,
+          outcome: null
+        });
 
         if (window.DinoMultiplayer && typeof window.DinoMultiplayer.broadcastMarch === "function") {
           void window.DinoMultiplayer.broadcastMarch({
@@ -20835,31 +21073,8 @@ export function initGameRuntime(hooks = {}) {
             toX,
             toY,
             targetLabel,
-            durationMs
+            durationMs: durationMs * 2
           });
-          setTimeout(() => {
-            if (window.DinoMultiplayer && typeof window.DinoMultiplayer.completeMarch === "function") {
-              void window.DinoMultiplayer.completeMarch(marchId);
-            }
-            if (typeof showToast === "function") {
-              if (kindAction === "scout") {
-                showToast(
-                  `Spähbericht [${target.playerName} · X:${target.tileX} Y:${target.tileY}]: Signalfeuer St. ${target.bonfireLevel}, Kraft ${fmtNum(target.power)}.`,
-                  "info"
-                );
-              } else if (kindAction === "reinforce") {
-                showToast(
-                  `Verstärkung (${fmtNum(totalUnits)} Einheiten) hat die Siedlung von ${target.playerName} erreicht.`,
-                  "ok"
-                );
-              } else {
-                showToast(
-                  `Angriffstrupp (${fmtNum(totalUnits)} Einheiten) hat die Siedlung von ${target.playerName} [X:${target.tileX} Y:${target.tileY}] erreicht.`,
-                  "ok"
-                );
-              }
-            }
-          }, durationMs + 300);
         }
 
         if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
@@ -20871,11 +21086,14 @@ export function initGameRuntime(hooks = {}) {
             ? `Späher unterwegs zu ${target.playerName} (${travelSec}s).`
             : kindAction === "reinforce"
             ? `Verstärkung (${fmtNum(totalUnits)} Einheiten) zu ${target.playerName} entsandt (${travelSec}s).`
-            : `Angriffstrupp (${fmtNum(totalUnits)} Einheiten) gegen ${target.playerName} gestartet (${travelSec}s).`;
+            : `Angriffstrupp (${fmtNum(totalUnits)} Einheiten · KK ${fmtNum(powerInfo.total)}) gegen ${target.playerName} gestartet (${travelSec}s).`;
 
         if (typeof showToast === "function") {
           showToast(msg, "ok");
         }
+        if (typeof saveState === "function") saveState();
+        if (typeof renderAll === "function") renderAll();
+        emitSnapshot();
         return { ok: true, message: msg };
       } catch {
         return { ok: false, message: "Marsch konnte nicht gestartet werden." };
