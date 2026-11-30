@@ -2449,6 +2449,13 @@ class DinoMultiplayerBridge {
     }
   }
 
+  private async getFreshTokenAfter401(): Promise<string | null> {
+    if (!this.firebaseUser) {
+      this.guestBearerToken = null;
+    }
+    return this.getActiveBearerToken(true);
+  }
+
   async contributeAllianceSkill(
     skillId: string,
     resource: ResourceKey
@@ -2466,9 +2473,18 @@ class DinoMultiplayerBridge {
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      const resp = await postAllianceSkillContribute({ skillId, resource }, token);
+      let resp = await postAllianceSkillContribute({ skillId, resource }, token);
+      if (resp.status === 401) {
+        const refreshed = await this.getFreshTokenAfter401();
+        if (refreshed) {
+          resp = await postAllianceSkillContribute({ skillId, resource }, refreshed);
+        }
+      }
       if (resp.backendUnavailable) {
         this.markAllianceBackendOffline();
+        return runLocal();
+      }
+      if (resp.status === 404 && localGetMyAlliance(this.getSession().uid).alliance) {
         return runLocal();
       }
       if (resp.ok && resp.alliance) {
@@ -2497,9 +2513,18 @@ class DinoMultiplayerBridge {
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      const resp = await postAllianceSkillUpgrade({ skillId }, token);
+      let resp = await postAllianceSkillUpgrade({ skillId }, token);
+      if (resp.status === 401) {
+        const refreshed = await this.getFreshTokenAfter401();
+        if (refreshed) {
+          resp = await postAllianceSkillUpgrade({ skillId }, refreshed);
+        }
+      }
       if (resp.backendUnavailable) {
         this.markAllianceBackendOffline();
+        return runLocal();
+      }
+      if (resp.status === 404 && localGetMyAlliance(this.getSession().uid).alliance) {
         return runLocal();
       }
       if (resp.ok && resp.alliance) {
@@ -2534,9 +2559,18 @@ class DinoMultiplayerBridge {
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      const resp = await postAllianceWarehouseDonate({ resource, amount }, token);
+      let resp = await postAllianceWarehouseDonate({ resource, amount }, token);
+      if (resp.status === 401) {
+        const refreshed = await this.getFreshTokenAfter401();
+        if (refreshed) {
+          resp = await postAllianceWarehouseDonate({ resource, amount }, refreshed);
+        }
+      }
       if (resp.backendUnavailable) {
         this.markAllianceBackendOffline();
+        return runLocal();
+      }
+      if (resp.status === 404 && localGetMyAlliance(this.getSession().uid).alliance) {
         return runLocal();
       }
       if (resp.ok && resp.alliance) {
@@ -2568,9 +2602,18 @@ class DinoMultiplayerBridge {
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      const resp = await postAllianceSkillFundFromWarehouse(payload, token);
+      let resp = await postAllianceSkillFundFromWarehouse(payload, token);
+      if (resp.status === 401) {
+        const refreshed = await this.getFreshTokenAfter401();
+        if (refreshed) {
+          resp = await postAllianceSkillFundFromWarehouse(payload, refreshed);
+        }
+      }
       if (resp.backendUnavailable) {
         this.markAllianceBackendOffline();
+        return runLocal();
+      }
+      if (resp.status === 404 && localGetMyAlliance(this.getSession().uid).alliance) {
         return runLocal();
       }
       if (resp.ok && resp.alliance) {

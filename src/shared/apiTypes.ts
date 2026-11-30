@@ -33,13 +33,18 @@ export interface WorldMarchDTO {
   status: 'active' | 'completed';
 }
 
+export type WorldChatChannel = 'world' | 'server_events';
+export type ServerEventCategory = 'volcano' | 'alliance' | 'world' | 'combat';
+
 export interface WorldChatMessageDTO {
   messageId: string;
   uid: string;
   tribeName: string;
   bonfireLevel: number;
   text: string;
-  channel: 'world';
+  channel: WorldChatChannel;
+  isSystem?: boolean;
+  eventCategory?: ServerEventCategory;
   createdAt: number;
 }
 

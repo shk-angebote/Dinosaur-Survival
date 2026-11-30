@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMultiplayer } from '../hooks/useMultiplayer';
 import { ALLIANCE_RANKS } from '../shared/allianceConfig';
+import type { ServerEventCategory, WorldChatMessageDTO } from '../shared/apiTypes';
 
 interface WorldChatDrawerProps {
   bonfireLevel: number;
   visible?: boolean;
 }
 
-type ChatChannel = 'world' | 'alliance';
+type ChatChannel = 'world' | 'server_events' | 'alliance';
 
 interface ChatPreviewLine {
   id: string;
@@ -18,6 +19,29 @@ interface ChatPreviewLine {
   channel: ChatChannel;
   createdAt: number;
   isSystem?: boolean;
+}
+
+function isServerEventMessage(msg: WorldChatMessageDTO): boolean {
+  if (!msg) return false;
+  if (msg.channel === 'server_events') return true;
+  if (msg.isSystem) return true;
+  if (typeof msg.uid === 'string' && (msg.uid === 'system_caldera' || msg.uid.startsWith('system_'))) {
+    return true;
+  }
+  return false;
+}
+
+function getServerEventCategoryLabel(category?: ServerEventCategory): string {
+  switch (category) {
+    case 'volcano':
+      return 'Vulkan';
+    case 'alliance':
+      return 'Allianz';
+    case 'combat':
+      return 'Gefecht';
+    default:
+      return 'Welt';
+  }
 }
 
 export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
@@ -37,14 +61,30 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
   const [channel, setChannel] = useState<ChatChannel>('world');
   const [draft, setDraft] = useState('');
   const [errorText, setErrorText] = useState<string | null>(null);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadWorld, setUnreadWorld] = useState(0);
+  const [unreadServer, setUnreadServer] = useState(0);
+  const [unreadAlliance, setUnreadAlliance] = useState(0);
   const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
 
   const lastSeenWorldRef = useRef<string | null>(null);
+  const lastSeenServerRef = useRef<string | null>(null);
   const lastSeenAliRef = useRef<string | null>(null);
   const initWorldRef = useRef(false);
+  const initServerRef = useRef(false);
   const initAliRef = useRef(false);
   const listRef = useRef<HTMLDivElement | null>(null);
+
+  const worldMessages = useMemo(
+    () => chat.filter((m) => !isServerEventMessage(m)),
+    [chat]
+  );
+
+  const serverEventMessages = useMemo(
+    () => chat.filter((m) => isServerEventMessage(m)),
+    [chat]
+  );
+
+  const totalUnread = unreadWorld + unreadServer + unreadAlliance;
 
   useEffect(() => {
     let rafId = 0;
@@ -75,7 +115,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
   }, [myAlliance, channel]);
 
   useEffect(() => {
-    const newest = chat.length > 0 ? chat[chat.length - 1] : null;
+    const newest = worldMessages.length > 0 ? worldMessages[worldMessages.length - 1] : null;
     if (!newest) return;
     if (!initWorldRef.current) {
       initWorldRef.current = true;
@@ -84,12 +124,32 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
     }
     if (open && channel === 'world') {
       lastSeenWorldRef.current = newest.messageId;
-      setUnreadCount(0);
+      setUnreadWorld(0);
     } else if (newest.messageId !== lastSeenWorldRef.current) {
-      setUnreadCount((prev) => prev + 1);
+      setUnreadWorld((prev) => prev + 1);
       lastSeenWorldRef.current = newest.messageId;
     }
-  }, [chat, open, channel]);
+  }, [worldMessages, open, channel]);
+
+  useEffect(() => {
+    const newest =
+      serverEventMessages.length > 0
+        ? serverEventMessages[serverEventMessages.length - 1]
+        : null;
+    if (!newest) return;
+    if (!initServerRef.current) {
+      initServerRef.current = true;
+      lastSeenServerRef.current = newest.messageId;
+      return;
+    }
+    if (open && channel === 'server_events') {
+      lastSeenServerRef.current = newest.messageId;
+      setUnreadServer(0);
+    } else if (newest.messageId !== lastSeenServerRef.current) {
+      setUnreadServer((prev) => prev + 1);
+      lastSeenServerRef.current = newest.messageId;
+    }
+  }, [serverEventMessages, open, channel]);
 
   useEffect(() => {
     const newest = allianceChat.length > 0 ? allianceChat[allianceChat.length - 1] : null;
@@ -101,9 +161,9 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
     }
     if (open && channel === 'alliance') {
       lastSeenAliRef.current = newest.messageId;
-      setUnreadCount(0);
+      setUnreadAlliance(0);
     } else if (newest.messageId !== lastSeenAliRef.current) {
-      setUnreadCount((prev) => prev + 1);
+      setUnreadAlliance((prev) => prev + 1);
       lastSeenAliRef.current = newest.messageId;
     }
   }, [allianceChat, open, channel]);
@@ -112,7 +172,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
     if (open && listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
-  }, [open, channel, chat.length, allianceChat.length]);
+  }, [open, channel, worldMessages.length, serverEventMessages.length, allianceChat.length]);
 
   useEffect(() => {
     if (!open) return;
@@ -136,7 +196,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
   const previewLines = useMemo<ChatPreviewLine[]>(() => {
     const items: ChatPreviewLine[] = [];
 
-    for (const m of chat) {
+    for (const m of worldMessages) {
       const tag = myAlliance && myAllianceMemberUids.has(m.uid) ? myAlliance.tag : undefined;
       items.push({
         id: `w:${m.messageId}`,
@@ -145,6 +205,18 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
         text: m.text,
         channel: 'world',
         createdAt: m.createdAt || 0,
+      });
+    }
+
+    for (const m of serverEventMessages) {
+      items.push({
+        id: `s:${m.messageId}`,
+        tag: 'Server',
+        sender: 'Ereignis',
+        text: m.text,
+        channel: 'server_events',
+        createdAt: m.createdAt || 0,
+        isSystem: true,
       });
     }
 
@@ -164,18 +236,48 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
 
     items.sort((a, b) => a.createdAt - b.createdAt);
     return items.slice(-2);
-  }, [chat, allianceChat, myAlliance, myAllianceMemberUids]);
+  }, [worldMessages, serverEventMessages, allianceChat, myAlliance, myAllianceMemberUids]);
+
+  const handleSelectChannel = (nextChannel: ChatChannel) => {
+    setChannel(nextChannel);
+    setErrorText(null);
+    if (nextChannel === 'world') {
+      setUnreadWorld(0);
+      if (worldMessages.length > 0) {
+        lastSeenWorldRef.current = worldMessages[worldMessages.length - 1].messageId;
+      }
+    } else if (nextChannel === 'server_events') {
+      setUnreadServer(0);
+      if (serverEventMessages.length > 0) {
+        lastSeenServerRef.current = serverEventMessages[serverEventMessages.length - 1].messageId;
+      }
+    } else if (nextChannel === 'alliance') {
+      setUnreadAlliance(0);
+      if (allianceChat.length > 0) {
+        lastSeenAliRef.current = allianceChat[allianceChat.length - 1].messageId;
+      }
+    }
+  };
 
   const handleToggle = () => {
     setOpen((prev) => {
       const next = !prev;
       if (next) {
-        setUnreadCount(0);
-        if (chat.length > 0) {
-          lastSeenWorldRef.current = chat[chat.length - 1].messageId;
-        }
-        if (allianceChat.length > 0) {
-          lastSeenAliRef.current = allianceChat[allianceChat.length - 1].messageId;
+        if (channel === 'world') {
+          setUnreadWorld(0);
+          if (worldMessages.length > 0) {
+            lastSeenWorldRef.current = worldMessages[worldMessages.length - 1].messageId;
+          }
+        } else if (channel === 'server_events') {
+          setUnreadServer(0);
+          if (serverEventMessages.length > 0) {
+            lastSeenServerRef.current = serverEventMessages[serverEventMessages.length - 1].messageId;
+          }
+        } else if (channel === 'alliance') {
+          setUnreadAlliance(0);
+          if (allianceChat.length > 0) {
+            lastSeenAliRef.current = allianceChat[allianceChat.length - 1].messageId;
+          }
         }
       }
       return next;
@@ -184,6 +286,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (channel === 'server_events') return;
     const clean = draft.trim();
     if (!clean) return;
     setDraft('');
@@ -201,6 +304,19 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
 
   const onlineCount = Math.max(1, onlinePlayers || 1);
   const showingAlliance = channel === 'alliance' && Boolean(myAlliance);
+  const showingServerEvents = channel === 'server_events';
+
+  const headerTitle = showingServerEvents
+    ? 'Server Ereignisse'
+    : showingAlliance && myAlliance
+      ? `[${myAlliance.tag}] Allianz-Chat`
+      : 'Welt-Chat';
+
+  const headerSub = showingServerEvents
+    ? `${serverEventMessages.length} ${serverEventMessages.length === 1 ? 'Ereignis' : 'Ereignisse'} · Live-Chronik`
+    : showingAlliance && myAlliance
+      ? `${myAlliance.memberCount} Mitglieder · Privat`
+      : `${onlineCount} ${onlineCount === 1 ? 'Stamm' : 'Stämme'} online`;
 
   const content = (
     <>
@@ -235,8 +351,8 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
             <line x1="2.8" y1="9" x2="21.2" y2="9" />
             <line x1="2.8" y1="15" x2="21.2" y2="15" />
           </svg>
-          {!open && unreadCount > 0 && (
-            <span className="mp-chat-bar-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
+          {!open && totalUnread > 0 && (
+            <span className="mp-chat-bar-badge">{totalUnread > 99 ? '99+' : totalUnread}</span>
           )}
         </span>
 
@@ -257,10 +373,18 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
             previewLines.map((line) => (
               <span
                 key={line.id}
-                className={`mp-chat-preview-line${line.channel === 'alliance' ? ' is-alliance' : ''}`}
+                className={`mp-chat-preview-line${
+                  line.channel === 'alliance'
+                    ? ' is-alliance'
+                    : line.channel === 'server_events'
+                      ? ' is-server'
+                      : ''
+                }`}
               >
-                {line.tag && <span className="mp-chat-preview-tag">[{line.tag}]</span>}
-                <span className="mp-chat-preview-name">{line.sender}:</span>{' '}
+                {line.tag && <span className="mp-chat-preview-tag">[{line.tag}]</span>}{' '}
+                {line.channel !== 'server_events' && (
+                  <span className="mp-chat-preview-name">{line.sender}: </span>
+                )}
                 <span className="mp-chat-preview-text">{line.text}</span>
               </span>
             ))
@@ -270,18 +394,12 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
 
       <aside
         className={`mp-chat-drawer${open ? ' open' : ''}`}
-        aria-label="Welt- und Allianz-Chat"
+        aria-label="Welt-Chat, Server Ereignisse und Allianz-Chat"
       >
         <div className="mp-chat-head">
           <div>
-            <span className="mp-chat-title">
-              {showingAlliance && myAlliance ? `[${myAlliance.tag}] Allianz-Chat` : 'Welt-Chat'}
-            </span>
-            <span className="mp-chat-online">
-              {showingAlliance && myAlliance
-                ? `${myAlliance.memberCount} Mitglieder · Privat`
-                : `${onlineCount} ${onlineCount === 1 ? 'Stamm' : 'Stämme'} online`}
-            </span>
+            <span className="mp-chat-title">{headerTitle}</span>
+            <span className="mp-chat-online">{headerSub}</span>
           </div>
           <button
             type="button"
@@ -304,37 +422,85 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
           </button>
         </div>
 
-        {myAlliance && (
-          <div className="mp-chat-channels" role="tablist" aria-label="Chat-Kanal">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={channel === 'world'}
-              className={`mp-chat-chan-btn${channel === 'world' ? ' active' : ''}`}
-              onClick={() => {
-                setChannel('world');
-                setErrorText(null);
-              }}
-            >
-              Welt-Chat
-            </button>
+        <div
+          className={`mp-chat-channels${myAlliance ? ' has-three' : ''}`}
+          role="tablist"
+          aria-label="Chat-Kanal"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={channel === 'world'}
+            className={`mp-chat-chan-btn${channel === 'world' ? ' active' : ''}`}
+            onClick={() => handleSelectChannel('world')}
+          >
+            <span>Welt-Chat</span>
+            {unreadWorld > 0 && channel !== 'world' && (
+              <span className="mp-chat-chan-badge mono">
+                {unreadWorld > 99 ? '99+' : unreadWorld}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={channel === 'server_events'}
+            className={`mp-chat-chan-btn is-server${channel === 'server_events' ? ' active' : ''}`}
+            onClick={() => handleSelectChannel('server_events')}
+          >
+            <span>Server Ereignisse</span>
+            {unreadServer > 0 && channel !== 'server_events' && (
+              <span className="mp-chat-chan-badge is-server mono">
+                {unreadServer > 99 ? '99+' : unreadServer}
+              </span>
+            )}
+          </button>
+          {myAlliance && (
             <button
               type="button"
               role="tab"
               aria-selected={channel === 'alliance'}
               className={`mp-chat-chan-btn${channel === 'alliance' ? ' active' : ''}`}
-              onClick={() => {
-                setChannel('alliance');
-                setErrorText(null);
-              }}
+              onClick={() => handleSelectChannel('alliance')}
             >
-              Allianz [{myAlliance.tag}]
+              <span>Allianz [{myAlliance.tag}]</span>
+              {unreadAlliance > 0 && channel !== 'alliance' && (
+                <span className="mp-chat-chan-badge mono">
+                  {unreadAlliance > 99 ? '99+' : unreadAlliance}
+                </span>
+              )}
             </button>
-          </div>
-        )}
+          )}
+        </div>
 
         <div className="mp-chat-list" ref={listRef}>
-          {showingAlliance ? (
+          {showingServerEvents ? (
+            serverEventMessages.length === 0 ? (
+              <div className="mp-chat-empty">
+                Noch keine Server Ereignisse verzeichnet. Vulkan-Eroberungen, Zykluswechsel und neue Allianzen erscheinen hier automatisch.
+              </div>
+            ) : (
+              serverEventMessages.map((m) => {
+                const dt = new Date(m.createdAt || Date.now());
+                const timeStr = `${String(dt.getHours()).padStart(2, '0')}:${String(
+                  dt.getMinutes()
+                ).padStart(2, '0')}`;
+                const catLabel = getServerEventCategoryLabel(m.eventCategory);
+                return (
+                  <div key={m.messageId} className="mp-chat-msg is-system is-server-event">
+                    <div className="mp-chat-msg-meta">
+                      <span className="mp-chat-sender">
+                        <span className="mp-chat-event-tag">{catLabel}</span>
+                        <span>Server Ereignis</span>
+                      </span>
+                      <span className="mp-chat-lvl mono">{timeStr}</span>
+                    </div>
+                    <div>{m.text}</div>
+                  </div>
+                );
+              })
+            )
+          ) : showingAlliance ? (
             allianceChat.length === 0 ? (
               <div className="mp-chat-empty">Noch keine Nachrichten im Allianz-Chat.</div>
             ) : (
@@ -370,10 +536,10 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
                 );
               })
             )
-          ) : chat.length === 0 ? (
+          ) : worldMessages.length === 0 ? (
             <div className="mp-chat-empty">Noch keine Nachrichten im Welt-Chat.</div>
           ) : (
-            chat.map((m) => {
+            worldMessages.map((m) => {
               const isMine = session.uid === m.uid;
               const tag = myAlliance && myAllianceMemberUids.has(m.uid) ? myAlliance.tag : undefined;
               const dt = new Date(m.createdAt || Date.now());
@@ -399,23 +565,29 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
 
         {errorText && <div className="mp-chat-error">{errorText}</div>}
 
-        <form className="mp-chat-form" onSubmit={handleSubmit} autoComplete="off">
-          <input
-            className="mp-chat-input"
-            type="text"
-            maxLength={240}
-            placeholder={
-              showingAlliance && myAlliance
-                ? `Nachricht an [${myAlliance.tag}]...`
-                : 'Nachricht an alle Stämme...'
-            }
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <button className="mp-chat-send" type="submit">
-            Senden
-          </button>
-        </form>
+        {showingServerEvents ? (
+          <div className="mp-chat-readonly-bar">
+            Automatischer Live-Feed für Vulkan-Zyklen, Eroberungen &amp; Allianzen
+          </div>
+        ) : (
+          <form className="mp-chat-form" onSubmit={handleSubmit} autoComplete="off">
+            <input
+              className="mp-chat-input"
+              type="text"
+              maxLength={240}
+              placeholder={
+                showingAlliance && myAlliance
+                  ? `Nachricht an [${myAlliance.tag}]...`
+                  : 'Nachricht an alle Stämme...'
+              }
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+            <button className="mp-chat-send" type="submit">
+              Senden
+            </button>
+          </form>
+        )}
       </aside>
     </>
   );

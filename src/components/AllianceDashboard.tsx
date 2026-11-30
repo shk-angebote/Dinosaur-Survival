@@ -335,8 +335,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   const [memberSearch, setMemberSearch] = useState('');
   const [showRankGuide, setShowRankGuide] = useState(false);
 
-  // Skill tree selection
-  const [selectedSkillId, setSelectedSkillId] = useState<string>('territory_hq');
+  // Skill tree selection (default to unlocked Tier 1 skill so donations work immediately)
+  const [selectedSkillId, setSelectedSkillId] = useState<string>('territory_capacity');
 
   // Warehouse donation & structure controls
   const [donateResource, setDonateResource] = useState<ResourceKey>('wood');
@@ -976,15 +976,19 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   const handleDonateToWarehouse = async (resource: ResourceKey, rawAmount: number) => {
     if (!myAlliance) return;
     const amount = Math.floor(Number(rawAmount) || 0);
-    if (amount < 10) {
-      setFeedback({ kind: 'err', text: 'Bitte mindestens 10 Einheiten ins Allianz-Lager spenden.' });
+    if (!Number.isFinite(amount) || amount < 1) {
+      setFeedback({ kind: 'err', text: 'Bitte mindestens 1 Einheit ins Allianz-Lager spenden.' });
+      return;
+    }
+    if (amount > 50000) {
+      setFeedback({ kind: 'err', text: 'Maximal 50.000 Einheiten pro Spende möglich.' });
       return;
     }
     const have = Math.floor(Number(resources[resource] || 0));
-    if (have < amount) {
+    if (have < 1) {
       setFeedback({
         kind: 'err',
-        text: `Nicht genug ${ALLIANCE_RESOURCE_LABELS[resource]} im Dorf (${have}/${amount}).`,
+        text: `Kein ${ALLIANCE_RESOURCE_LABELS[resource]} im Dorf verfügbar.`,
       });
       return;
     }
@@ -996,7 +1000,14 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       });
       return;
     }
-    const actualAmount = Math.min(amount, capRoom);
+    const actualAmount = Math.min(amount, have, capRoom, 50000);
+    if (actualAmount < 1) {
+      setFeedback({
+        kind: 'err',
+        text: `Nicht genug ${ALLIANCE_RESOURCE_LABELS[resource]} oder kein Platz im Allianz-Lager.`,
+      });
+      return;
+    }
     const spent = onSpendResources({ [resource]: actualAmount });
     if (!spent) {
       setFeedback({ kind: 'err', text: 'Rohstoffe konnten nicht abgebucht werden.' });
@@ -1006,9 +1017,13 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     const res = await donateToAllianceWarehouse(resource, actualAmount);
     setBusyKey(null);
     if (res.ok) {
+      const credited = Math.max(0, Math.floor(Number(res.donatedAmount ?? actualAmount)));
+      if (credited < actualAmount) {
+        onRefundResources({ [resource]: actualAmount - credited });
+      }
       setFeedback({
         kind: 'ok',
-        text: `${res.donatedAmount || actualAmount} ${ALLIANCE_RESOURCE_LABELS[resource]} ins Allianz-Lager gespendet (+${res.xpEarned || 0} Spenden-XP).`,
+        text: `${credited.toLocaleString('de-DE')} ${ALLIANCE_RESOURCE_LABELS[resource]} ins Allianz-Lager gespendet (+${res.xpEarned || 0} Spenden-XP).`,
       });
     } else {
       onRefundResources({ [resource]: actualAmount });
@@ -1787,6 +1802,32 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                               +{amt}
                             </button>
                           ))}
+                          <button
+                            type="button"
+                            className="ali-btn-subtle ali-btn-compact mono"
+                            disabled={
+                              busyKey !== null ||
+                              Math.floor(Number(resources[donateResource] || 0)) < 1 ||
+                              Math.max(
+                                0,
+                                territoryStats.warehouseCapacity - (warehouse[donateResource] || 0)
+                              ) < 1
+                            }
+                            onClick={() => {
+                              const have = Math.floor(Number(resources[donateResource] || 0));
+                              const room = Math.max(
+                                0,
+                                territoryStats.warehouseCapacity - (warehouse[donateResource] || 0)
+                              );
+                              const maxDonate = Math.min(have, room, 50000);
+                              if (maxDonate >= 1) {
+                                setDonateAmountInput(String(maxDonate));
+                                void handleDonateToWarehouse(donateResource, maxDonate);
+                              }
+                            }}
+                          >
+                            Max
+                          </button>
                         </div>
                         <form
                           className="alidash-wh-custom-form"
@@ -1801,9 +1842,9 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                           <input
                             className="ali-input alidash-wh-num mono"
                             type="number"
-                            min={10}
+                            min={1}
                             max={50000}
-                            step={10}
+                            step={1}
                             aria-label="Spendenmenge"
                             value={donateAmountInput}
                             onChange={(e) => setDonateAmountInput(e.target.value)}
@@ -1813,7 +1854,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                             className="ali-btn-primary ali-btn-compact"
                             disabled={
                               busyKey !== null ||
-                              Math.floor(Number(resources[donateResource] || 0)) < 10
+                              Math.floor(Number(resources[donateResource] || 0)) < 1
                             }
                           >
                             Spenden
@@ -2839,7 +2880,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                           warehouse.wood +
                                           warehouse.stone +
                                           warehouse.fur <
-                                          10
+                                          1
                                       }
                                       onClick={() =>
                                         void handleFundSkillFromWarehouse(selectedSkillDef.id, {
@@ -2853,17 +2894,18 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                       {RESOURCE_KEYS.map((rk) => {
                                         const stock = Math.floor(warehouse[rk] || 0);
                                         const spendAmt = Math.min(100, stock);
-                                        const xpEst = Math.round(
-                                          spendAmt * ALLIANCE_WAREHOUSE_XP_PER_UNIT[rk]
+                                        const xpEst = Math.max(
+                                          1,
+                                          Math.round(spendAmt * ALLIANCE_WAREHOUSE_XP_PER_UNIT[rk])
                                         );
                                         return (
                                           <button
                                             key={rk}
                                             type="button"
                                             className={`ali-donate-btn${
-                                              stock < 10 ? ' is-short' : ''
+                                              stock < 1 ? ' is-short' : ''
                                             }`}
-                                            disabled={stock < 10 || busyKey !== null}
+                                            disabled={stock < 1 || busyKey !== null}
                                             onClick={() =>
                                               void handleFundSkillFromWarehouse(
                                                 selectedSkillDef.id,

@@ -215,7 +215,7 @@ async function startServer() {
       onlinePlayers: getOnlineCount(),
       settlements: Array.from(worldStore.settlements.values()),
       marches: Array.from(worldStore.activeMarches.values()),
-      chat: worldStore.chatHistory.slice(-60),
+      chat: worldStore.chatHistory.slice(-120),
       trades: worldStore.getRecentTrades(),
       nodeOccupants: Array.from(worldStore.nodeOccupants.values()),
       dynamicSpawns: Array.from(worldStore.dynamicSpawns.values()),
@@ -225,6 +225,28 @@ async function startServer() {
     };
   }
 
+  function publishServerEvent(
+    text: string,
+    eventCategory: 'volcano' | 'alliance' | 'world' | 'combat',
+    nowMs = Date.now()
+  ) {
+    const clean = sanitizeText(text, 280);
+    if (!clean) return;
+    const sysMsg: WorldChatMessageDTO = {
+      messageId: `srv_evt_${eventCategory}_${nowMs}_${Math.floor(Math.random() * 9999)}`,
+      uid: 'system_caldera',
+      tribeName: 'Server Ereignisse',
+      bonfireLevel: 25,
+      text: clean,
+      channel: 'server_events',
+      isSystem: true,
+      eventCategory,
+      createdAt: nowMs,
+    };
+    worldStore.appendChat(sysMsg);
+    broadcast({ type: 'chat:message', payload: sysMsg });
+  }
+
   // Automatische 4-Wochen-Zyklus-Überwachung (Vulkan) & Allianz-Sammelstellen-Ernte
   setInterval(() => {
     const nowMs = Date.now();
@@ -232,17 +254,7 @@ async function startServer() {
     if (synced.changed) {
       broadcast({ type: 'world:volcano', payload: synced.state });
       if (synced.announcement) {
-        const sysMsg: WorldChatMessageDTO = {
-          messageId: `sys_volcano_${nowMs}_${Math.floor(Math.random() * 999)}`,
-          uid: 'system_caldera',
-          tribeName: 'Caldera-Chronik',
-          bonfireLevel: 25,
-          text: synced.announcement,
-          channel: 'world',
-          createdAt: nowMs,
-        };
-        worldStore.appendChat(sysMsg);
-        broadcast({ type: 'chat:message', payload: sysMsg });
+        publishServerEvent(synced.announcement, 'volcano', nowMs);
       }
     }
 
@@ -569,9 +581,9 @@ async function startServer() {
     res.json({ ok: true, march: dto, serverTimeMs: nowMs });
   });
 
-  // 11. Globaler Welt-Chat (Lesen & authentifiziertes Senden)
+  // 11. Globaler Welt-Chat & Server-Ereignisse (Lesen & authentifiziertes Senden)
   app.get('/api/v1/chat', (_req, res) => {
-    res.json({ serverTimeMs: Date.now(), messages: worldStore.chatHistory.slice(-60) });
+    res.json({ serverTimeMs: Date.now(), messages: worldStore.chatHistory.slice(-120) });
   });
 
   app.post('/api/v1/chat', async (req, res) => {
@@ -596,6 +608,7 @@ async function startServer() {
       bonfireLevel: Math.max(1, Math.min(25, Math.floor(Number(body.bonfireLevel || 1)))),
       text,
       channel: 'world',
+      isSystem: false,
       createdAt: nowMs,
     };
     worldStore.appendChat(msg);
@@ -1229,17 +1242,11 @@ async function startServer() {
           publishAllianceUpdate(aliAfter);
         }
       }
-      const chatNotice: WorldChatMessageDTO = {
-        messageId: `sys_volc_win_${nowMs}_${Math.floor(Math.random() * 999)}`,
-        uid: 'system_caldera',
-        tribeName: 'Caldera-Chronik',
-        bonfireLevel: 25,
-        text: `🌋 Stamm „${tribeName}“ (KK ${squadPower}) hat ${defenderName} besiegt und die zentrale Vulkan-Zitadelle erobert!`,
-        channel: 'world',
-        createdAt: nowMs,
-      };
-      worldStore.appendChat(chatNotice);
-      broadcast({ type: 'chat:message', payload: chatNotice });
+      publishServerEvent(
+        `🌋 Stamm „${tribeName}“ (KK ${squadPower}) hat ${defenderName} besiegt und die zentrale Vulkan-Zitadelle erobert!`,
+        'volcano',
+        nowMs
+      );
     }
 
     res.json({
@@ -1447,6 +1454,11 @@ async function startServer() {
     appendAllianceSystemNotice(
       created.allianceId,
       `${tribeName} hat die Allianz [${created.tag}] ${created.name} gegründet (Rang 5: Anführer).`,
+      nowMs
+    );
+    publishServerEvent(
+      `🛡️ Neue Allianz gegründet: [${created.tag}] ${created.name} unter Führung von ${tribeName}!`,
+      'alliance',
       nowMs
     );
     publishAllianceUpdate(created);
@@ -2013,8 +2025,8 @@ async function startServer() {
       return;
     }
     const rawAmount = Math.floor(Number(body.amount || 0));
-    if (!Number.isFinite(rawAmount) || rawAmount < 1 || rawAmount > 2000) {
-      res.status(400).json({ ok: false, error: 'Spendenmenge muss zwischen 1 und 2.000 liegen.' });
+    if (!Number.isFinite(rawAmount) || rawAmount < 1 || rawAmount > 50000) {
+      res.status(400).json({ ok: false, error: 'Spendenmenge muss zwischen 1 und 50.000 liegen.' });
       return;
     }
 
@@ -2144,8 +2156,8 @@ async function startServer() {
         return;
       }
       const reqAmount = Math.floor(Number(body.amount || 0));
-      if (!Number.isFinite(reqAmount) || reqAmount < 1 || reqAmount > 5000) {
-        res.status(400).json({ ok: false, error: 'Ungültige Einsatzmenge (1–5.000).' });
+      if (!Number.isFinite(reqAmount) || reqAmount < 1 || reqAmount > 50000) {
+        res.status(400).json({ ok: false, error: 'Ungültige Einsatzmenge (1–50.000).' });
         return;
       }
       const available = Math.max(0, Math.floor(alliance.warehouse[resKey] || 0));
@@ -2316,6 +2328,11 @@ async function startServer() {
         createdAt: nowMs,
       }) || worldStore.upsertAlliance(alliance);
     appendAllianceSystemNotice(updated.allianceId, `🏰 ${hqNotice}`, nowMs);
+    publishServerEvent(
+      `🏰 Allianz [${updated.tag}] ${updated.name} hat ihren Hauptstützpunkt bei (${tileX} | ${tileY}) errichtet!`,
+      'alliance',
+      nowMs
+    );
     publishAllianceUpdate(updated);
     res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
   });

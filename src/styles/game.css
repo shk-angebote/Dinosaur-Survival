@@ -4949,6 +4949,12 @@
       .mp-chat-preview-line.is-alliance .mp-chat-preview-tag {
         color: #fde68a;
       }
+      .mp-chat-preview-line.is-server .mp-chat-preview-tag {
+        color: #fb923c;
+      }
+      .mp-chat-preview-line.is-server .mp-chat-preview-text {
+        color: #fef3c7;
+      }
       .mp-chat-preview-name {
         font-weight: 700;
         color: #ffffff;
@@ -8031,26 +8037,37 @@
   }
 }
 
-/* ==================== CHAT CHANNEL TABS (WELT / ALLIANZ) ==================== */
+/* ==================== CHAT CHANNEL TABS (WELT / SERVER EREIGNISSE / ALLIANZ) ==================== */
 .mp-chat-channels {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1.25fr;
   gap: 4px;
-  padding: 6px 10px;
+  padding: 6px 8px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(14, 11, 10, 0.72);
+  background: rgba(14, 11, 10, 0.78);
+}
+
+.mp-chat-channels.has-three {
+  grid-template-columns: 1fr 1.35fr 1fr;
 }
 
 .mp-chat-chan-btn {
   min-height: 32px;
-  padding: 0 8px;
+  padding: 0 6px;
   border-radius: 7px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: background 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
 }
 
@@ -8060,10 +8077,66 @@
   color: #fed7aa;
 }
 
+.mp-chat-chan-btn.is-server.active {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(251, 191, 36, 0.52);
+  color: #fef3c7;
+}
+
+.mp-chat-chan-badge {
+  min-width: 16px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ea580c;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mp-chat-chan-badge.is-server {
+  background: #d97706;
+  color: #fffbeb;
+}
+
 .mp-chat-msg.is-system {
   background: rgba(251, 191, 36, 0.08);
   border-color: rgba(251, 191, 36, 0.24);
   color: #fde68a;
+}
+
+.mp-chat-msg.is-server-event {
+  background: linear-gradient(180deg, rgba(56, 36, 18, 0.72) 0%, rgba(28, 19, 13, 0.88) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  color: #fef3c7;
+}
+
+.mp-chat-event-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  margin-right: 5px;
+  border-radius: 4px;
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  color: #fde68a;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mp-chat-readonly-bar {
+  padding: 9px 12px;
+  border-top: 1px solid rgba(245, 158, 11, 0.22);
+  background: rgba(18, 14, 11, 0.94);
+  color: var(--text-muted);
+  font-size: 10.5px;
+  text-align: center;
 }
 
 /* ==================== ALLIANZ-SYSTEM (.ali-*) ==================== */

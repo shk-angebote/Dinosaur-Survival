@@ -653,13 +653,29 @@ export function subscribeFirestoreWorld(handlers: {
         const items: WorldChatMessageDTO[] = [];
         snap.forEach((docSnap) => {
           const d = docSnap.data();
+          const uidStr = String(d.uid || '');
+          const isServerChannel =
+            d.channel === 'server_events' ||
+            d.isSystem === true ||
+            uidStr === 'system_caldera' ||
+            uidStr.startsWith('system_');
+          const rawCategory = d.eventCategory;
+          const eventCategory =
+            rawCategory === 'volcano' ||
+            rawCategory === 'alliance' ||
+            rawCategory === 'combat' ||
+            rawCategory === 'world'
+              ? rawCategory
+              : undefined;
           items.push({
             messageId: String(d.messageId || docSnap.id),
-            uid: String(d.uid || ''),
+            uid: uidStr,
             tribeName: sanitizeTribeName(String(d.tribeName || 'Stamm')),
             bonfireLevel: clampInt(Number(d.bonfireLevel || 1), 1, 25),
             text: String(d.text || ''),
-            channel: 'world',
+            channel: isServerChannel ? 'server_events' : 'world',
+            isSystem: isServerChannel ? true : undefined,
+            eventCategory,
             createdAt:
               typeof d.createdAt?.toMillis === 'function' ? d.createdAt.toMillis() : Date.now(),
           });

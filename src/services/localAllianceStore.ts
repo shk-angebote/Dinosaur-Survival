@@ -730,8 +730,8 @@ export function localDonateWarehouse(
     return { ok: false, error: 'Ungültige Ressource (meat, wood, stone, fur).' };
   }
   const rawAmount = Math.floor(Number(amount || 0));
-  if (!Number.isFinite(rawAmount) || rawAmount < 1 || rawAmount > 2000) {
-    return { ok: false, error: 'Spendenmenge muss zwischen 1 und 2.000 liegen.' };
+  if (!Number.isFinite(rawAmount) || rawAmount < 1 || rawAmount > 50000) {
+    return { ok: false, error: 'Spendenmenge muss zwischen 1 und 50.000 liegen.' };
   }
 
   const stats = computeAllianceTerritoryStats(alliance.skills);
@@ -819,8 +819,8 @@ export function localFundSkillFromWarehouse(
     const resKey = payload.resource as ResourceKey;
     if (!VALID_RESOURCES.has(resKey)) return { ok: false, error: 'Ungültige Lager-Ressource.' };
     const reqAmount = Math.floor(Number(payload.amount || 0));
-    if (!Number.isFinite(reqAmount) || reqAmount < 1 || reqAmount > 5000) {
-      return { ok: false, error: 'Ungültige Einsatzmenge (1–5.000).' };
+    if (!Number.isFinite(reqAmount) || reqAmount < 1 || reqAmount > 50000) {
+      return { ok: false, error: 'Ungültige Einsatzmenge (1–50.000).' };
     }
     const available = Math.max(0, Math.floor(alliance.warehouse[resKey] || 0));
     if (available < 1) {

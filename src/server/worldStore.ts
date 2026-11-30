@@ -182,10 +182,12 @@ export class PersistentWorldStore {
       this.chatHistory.push({
         messageId: 'sys_welcome_1',
         uid: 'system_caldera',
-        tribeName: 'Caldera-Chronik',
+        tribeName: 'Server Ereignisse',
         bonfireLevel: 25,
-        text: 'Willkommen in der gemeinsamen Dinosaurierwelt! Baue dein Signalfeuer aus, jage wilde Saurier und tausche dich hier mit anderen Stämmen aus.',
-        channel: 'world',
+        text: 'Willkommen in der gemeinsamen Dinosaurierwelt! Alle globalen Ereignisse rund um Vulkan-Zyklen, Eroberungen und Allianzen erscheinen hier live.',
+        channel: 'server_events',
+        isSystem: true,
+        eventCategory: 'world',
         createdAt: Date.now(),
       });
     }
@@ -501,7 +503,7 @@ export class PersistentWorldStore {
       return false;
     }
     this.chatHistory.push(msg);
-    if (this.chatHistory.length > 100) {
+    if (this.chatHistory.length > 140) {
       this.chatHistory.shift();
     }
     this.schedulePersist();
