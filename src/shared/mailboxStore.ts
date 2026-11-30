@@ -670,3 +670,140 @@ export function formatMailTimestamp(ts: number, nowMs = Date.now()): string {
   const mi = String(d.getMinutes()).padStart(2, '0');
   return `${dd}.${mm}. ${hh}:${mi}`;
 }
+
+export interface PvpCombatReportInput {
+  battleType: 'settlement' | 'resource_node';
+  role: 'attacker' | 'defender';
+  victory: boolean;
+  attackerName: string;
+  defenderName: string;
+  attackerPower?: number;
+  defenderPower?: number;
+  barricadeLevel?: number;
+  barricadeDefenseBonusPct?: number;
+  coordinates: MailCoordinates;
+  attackerInjured: number;
+  attackerFallen: number;
+  defenderInjured: number;
+  defenderFallen: number;
+  defenderInfirmaryCap?: number;
+  lootResources?: Partial<Record<ResourceKey, number>>;
+  resultNote?: string;
+  createdAt?: number;
+}
+
+/**
+ * Erstellt nach einem PvP-Angriff (Siedlung oder Sammelstelle) einen strukturierten Kampfbericht
+ * (Angreifer, Verteidiger, Koordinaten, Verletzte, Verluste, Beute/Ergebnis) und legt ihn
+ * in der Kategorie "Berichte" (`category: 'combat'`) des Postfachs ab.
+ */
+export function addPvpCombatReportToMailbox(report: PvpCombatReportInput): MailEntry {
+  const createdAt = Number.isFinite(Number(report.createdAt)) ? Number(report.createdAt) : Date.now();
+  const isSettlement = report.battleType === 'settlement';
+  const isAttacker = report.role === 'attacker';
+  const coordX = Math.max(0, Math.min(1199, Math.round(Number(report.coordinates?.x ?? 0))));
+  const coordY = Math.max(0, Math.min(1199, Math.round(Number(report.coordinates?.y ?? 0))));
+  const targetLabel = report.coordinates?.label || (isSettlement ? report.defenderName : 'Sammelstelle');
+
+  const lootParts: string[] = [];
+  if (report.lootResources) {
+    for (const rk of ['meat', 'wood', 'stone', 'fur'] as ResourceKey[]) {
+      const val = Math.max(0, Math.floor(Number(report.lootResources[rk] || 0)));
+      if (val > 0) {
+        lootParts.push(`+${val.toLocaleString('de-DE')} ${RESOURCE_MAIL_LABELS[rk]}`);
+      }
+    }
+  }
+  const lootText =
+    lootParts.length > 0
+      ? lootParts.join(', ')
+      : report.resultNote || (report.victory ? 'Ziel gesichert' : 'Keine Beute');
+
+  const titlePrefix = report.victory ? 'Sieg' : 'Niederlage';
+  const title = isSettlement
+    ? isAttacker
+      ? `${titlePrefix}: Siedlungsangriff auf ${report.defenderName}`
+      : `${titlePrefix}: Siedlungsverteidigung gegen ${report.attackerName}`
+    : isAttacker
+    ? `${titlePrefix}: Angriff auf Sammelstelle „${targetLabel}“`
+    : `${titlePrefix}: Verteidigung bei „${targetLabel}“`;
+
+  const ownInjured = isAttacker ? report.attackerInjured : report.defenderInjured;
+  const ownFallen = isAttacker ? report.attackerFallen : report.defenderFallen;
+
+  const summary = `${titlePrefix} bei [X:${coordX} Y:${coordY}] · Eigene Verletzte: ${ownInjured.toLocaleString('de-DE')} · Eigene Verluste: ${ownFallen.toLocaleString('de-DE')} · ${lootText}`;
+
+  const ruleExplanation = isSettlement
+    ? `Siedlungs-Kampfregel: Der Angreifer (${report.attackerName}) erleidet sowohl Verletzte (${report.attackerInjured.toLocaleString('de-DE')}) als auch Verluste (${report.attackerFallen.toLocaleString('de-DE')}). Der Verteidiger (${report.defenderName}) erhält zuerst Verletzte fürs Krankenzelt (${report.defenderInjured.toLocaleString('de-DE')}${
+        report.defenderInfirmaryCap ? ` / Kapazität ${report.defenderInfirmaryCap.toLocaleString('de-DE')}` : ''
+      }) und erst bei vollem Krankenzelt Verluste (${report.defenderFallen.toLocaleString('de-DE')}).`
+    : `Sammelstellen-Kampfregel: Beim Kampf um das Ressourcenfeld „${targetLabel}“ entstehen ausschließlich Verletzte (Angreifer: ${report.attackerInjured.toLocaleString('de-DE')}, Verteidiger: ${report.defenderInjured.toLocaleString('de-DE')}) und keinerlei Verluste (0 Gefallene).`;
+
+  const barricadeNote =
+    isSettlement && (report.barricadeLevel || 0) > 0
+      ? ` Die Barrikade (St. ${report.barricadeLevel}, +${report.barricadeDefenseBonusPct || 0} % Verteidigung) stärkte den Schutzwall der Siedlung.`
+      : '';
+
+  const body = `Gefecht zwischen Angreifer ${report.attackerName} und Verteidiger ${report.defenderName} bei [X:${coordX} Y:${coordY}] (${targetLabel}).${barricadeNote}\n\n${ruleExplanation}\n\nErgebnis / Beute: ${lootText}.`;
+
+  const stats: MailReportStat[] = [
+    {
+      label: 'Kampfausgang',
+      value: report.victory ? 'Sieg' : 'Niederlage',
+      tone: report.victory ? 'good' : 'bad',
+    },
+    {
+      label: 'Angreifer',
+      value: report.attackerPower
+        ? `${report.attackerName} (${report.attackerPower.toLocaleString('de-DE')} KK)`
+        : report.attackerName,
+    },
+    {
+      label: 'Verteidiger',
+      value: report.defenderPower
+        ? `${report.defenderName} (${report.defenderPower.toLocaleString('de-DE')} KK)`
+        : report.defenderName,
+    },
+    {
+      label: 'Koordinaten',
+      value: `X:${coordX} Y:${coordY} (${targetLabel})`,
+    },
+    {
+      label: 'Angreifer (Verletzt / Verluste)',
+      value: `${report.attackerInjured.toLocaleString('de-DE')} verletzt · ${report.attackerFallen.toLocaleString('de-DE')} Verluste`,
+      tone: report.attackerFallen > 0 ? 'bad' : report.attackerInjured > 0 ? 'warn' : 'good',
+    },
+    {
+      label: 'Verteidiger (Verletzt / Verluste)',
+      value: `${report.defenderInjured.toLocaleString('de-DE')} verletzt · ${report.defenderFallen.toLocaleString('de-DE')} Verluste`,
+      tone: report.defenderFallen > 0 ? 'bad' : report.defenderInjured > 0 ? 'warn' : 'good',
+    },
+    {
+      label: 'Beute / Ergebnis',
+      value: lootText,
+      tone: report.victory ? 'good' : 'warn',
+    },
+  ];
+
+  if (isSettlement && (report.barricadeLevel || 0) > 0) {
+    stats.splice(3, 0, {
+      label: 'Barrikade (Verteidiger)',
+      value: `Stufe ${report.barricadeLevel} (+${report.barricadeDefenseBonusPct || 0} % Schutz)`,
+      tone: 'warn',
+    });
+  }
+
+  return addMailEntry({
+    category: 'combat',
+    title,
+    sender: 'Kriegsrat',
+    summary,
+    body,
+    createdAt,
+    read: false,
+    outcome: report.victory ? 'victory' : 'defeat',
+    coordinates: { x: coordX, y: coordY, label: targetLabel },
+    stats,
+  });
+}
+

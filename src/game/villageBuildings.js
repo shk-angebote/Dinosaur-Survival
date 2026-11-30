@@ -253,6 +253,18 @@ export const BUILDINGS = {
     timeMult: 1.05,
     baseCost: { meat: 18, wood: 45, stone: 34, fur: 12 },
   },
+  barricade: {
+    id: 'barricade',
+    name: 'Barrikade',
+    shortName: 'Barrikade',
+    role: 'Siedlungsverteidigung & Schutzwall',
+    desc: 'Befestigter Schutzwall aus Basaltblöcken, Hartholz-Palisaden und angespitzten Knochenpfählen. Erhöht die Verteidigungskraft deiner Siedlung, schützt die Garnison und reduziert feindliche Plünderungen.',
+    pos: { x: 50.0, y: 74.0 },
+    hasWorkers: false,
+    timeMult: 1.05,
+    baseCost: { meat: 16, wood: 40, stone: 36, fur: 14 },
+    unlockReq: [{ buildingId: 'bonfire', minLevel: 1 }],
+  },
 };
 
 export const BUILDING_ORDER = [
@@ -271,7 +283,33 @@ export const BUILDING_ORDER = [
   'graveyard',
   'marketplace',
   'warehouse',
+  'barricade',
 ];
+
+/**
+ * Berechnet alle Verteidigungs- und Siedlungsschutz-Werte der Barrikade für die gegebene Stufe.
+ */
+export function calcBarricadeStats(level) {
+  const lvl = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Number(level) || 0)));
+  if (lvl <= 0) {
+    return {
+      level: 0,
+      defensePowerBonus: 0,
+      defenseBonusPct: 0,
+      durabilityMax: 0,
+      lootProtectionPct: 0,
+      defenderInjuryShieldPct: 0,
+    };
+  }
+  return {
+    level: lvl,
+    defensePowerBonus: 120 + (lvl - 1) * 95,
+    defenseBonusPct: 4 + (lvl - 1) * 2,
+    durabilityMax: 1000 + (lvl - 1) * 650,
+    lootProtectionPct: Math.min(45, 5 + Math.floor((lvl - 1) * 1.5)),
+    defenderInjuryShieldPct: Math.min(30, 4 + lvl),
+  };
+}
 
 // Epische 5-Stufen-Evolutionsdaten für Dorfgebäude & das Signalfeuer auf der Weltkarte
 export const BUILDING_EPIC_TIERS = [

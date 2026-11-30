@@ -16,7 +16,8 @@ export type BuildingId =
   | 'infirmary'
   | 'graveyard'
   | 'marketplace'
-  | 'warehouse';
+  | 'warehouse'
+  | 'barricade';
 
 export interface BuildingSnapshot {
   id: BuildingId;
@@ -96,7 +97,8 @@ const BUILDING_LAYOUTS: Record<BuildingId, BuildingLayout> = {
   warehouse: { x: -14.4, z: -7.8, radius: 2.15, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
   marketplace: { x: 14.6, z: -7.0, radius: 2.15, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
   infirmary: { x: -14.2, z: 12.2, radius: 2.15, hitHeight: 2.5, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
-  graveyard: { x: 14.2, z: 12.0, radius: 2.15, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 1.95 }
+  graveyard: { x: 14.2, z: 12.0, radius: 2.15, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
+  barricade: { x: 0.0, z: 8.6, radius: 2.25, hitHeight: 2.6, labelOffsetY: 0.22, labelOffsetZ: 1.95 }
 };
 
 const BUILDING_IDS = Object.keys(BUILDING_LAYOUTS) as BuildingId[];
@@ -2637,6 +2639,68 @@ function buildWarehouse(mats: SharedMaterials): {
   };
 }
 
+function buildBarricade(mats: SharedMaterials): {
+  group: THREE.Group;
+  update: (t: number, dt: number, snap: BuildingSnapshot | undefined, g: VillageSnapshot) => void;
+} {
+  const group = new THREE.Group();
+  addTerracePad(group, 4.6, 3.6, mats, true);
+
+  // Heavy basalt defensive wall base
+  const wallBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.72, 1.05), mats.basalt);
+  wallBase.position.set(0, 0.52, 0.12);
+  wallBase.castShadow = true;
+  wallBase.receiveShadow = true;
+  group.add(wallBase);
+
+  // Two flanking basalt bastion pillars
+  for (const bx of [-1.52, 1.52]) {
+    const bastion = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 1.65, 6), mats.basaltDark);
+    bastion.position.set(bx, 0.98, 0.14);
+    bastion.castShadow = true;
+    group.add(bastion);
+  }
+
+  // Sharpened hardwood palisade stakes along the crest
+  for (let i = -5; i <= 5; i++) {
+    const px = i * 0.24;
+    const h = 1.25 + ((Math.abs(i) % 2) * 0.18);
+    const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.09, h, 5), mats.woodDark);
+    stake.position.set(px, 0.85 + h * 0.35, 0.12);
+    stake.rotation.x = 0.14;
+    stake.castShadow = true;
+    group.add(stake);
+  }
+
+  // Forward-angled bone spikes & chevau-de-frise defense spikes
+  for (const sx of [-1.05, -0.52, 0.0, 0.52, 1.05]) {
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.72, 5), mats.bone);
+    spike.position.set(sx, 0.62, 0.72);
+    spike.rotation.x = 0.78;
+    spike.castShadow = true;
+    group.add(spike);
+  }
+
+  // Twin glowing ember watch-braziers atop the bastions
+  const braziers: THREE.Mesh[] = [];
+  for (const bx of [-1.52, 1.52]) {
+    const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), mats.amberGlow);
+    flame.position.set(bx, 1.92, 0.14);
+    group.add(flame);
+    braziers.push(flame);
+  }
+
+  return {
+    group,
+    update: (t) => {
+      for (let i = 0; i < braziers.length; i++) {
+        braziers[i].rotation.y = t * 1.8 + i * 1.5;
+        braziers[i].scale.setScalar(0.95 + Math.sin(t * 4.2 + i) * 0.12);
+      }
+    }
+  };
+}
+
 function buildVolcanicEnvironment(
   scene: THREE.Scene,
   mats: SharedMaterials,
@@ -3023,7 +3087,8 @@ class Village3DController implements Village3DAPI {
       infirmary: () => buildInfirmary(mats),
       graveyard: () => buildGraveyard(mats),
       marketplace: () => buildMarketplace(mats),
-      warehouse: () => buildWarehouse(mats)
+      warehouse: () => buildWarehouse(mats),
+      barricade: () => buildBarricade(mats)
     };
 
     const built = builders[id]();

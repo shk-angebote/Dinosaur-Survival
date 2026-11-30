@@ -1025,6 +1025,7 @@ export function executePvpCasualtiesToMarch({
   march,
   lossRate,
   fromVolcano = false,
+  combatMode = 'default',
   state,
   troopDefs,
   getInfirmaryFreeBeds
@@ -1038,24 +1039,112 @@ export function executePvpCasualtiesToMarch({
   const totalSent = Object.keys(troopDefs).reduce((sum, k) => sum + (march.troops[k] || 0), 0);
   if (totalSent <= 0) return result;
 
+  let lastAffectedKey = null;
+
   for (const key of Object.keys(troopDefs)) {
     const sent = march.troops[key] || 0;
     if (sent <= 0) continue;
     let lost = Math.min(sent, Math.round(sent * lossRate));
-    if (lost === 0 && lossRate >= 0.1 && sent >= 2) lost = 1;
+    if (lost === 0 && lossRate >= 0.08 && sent >= 2) lost = 1;
     if (lost <= 0) continue;
+
+    lastAffectedKey = key;
     march.troops[key] = Math.max(0, sent - lost);
     state.troops[key] = Math.max(0, (state.troops[key] || 0) - lost);
     result.lostTotal += lost;
 
-    const freeBeds = getInfirmaryFreeBeds();
-    const toInfirmary = Math.min(lost, freeBeds);
-    const toGraveyard = lost - toInfirmary;
+    let toInfirmary = 0;
+    let toGraveyard = 0;
+
+    if (combatMode === 'resource_node') {
+      // Sammelstellen-Regel: Es entstehen ausschließlich Verletzte und KEINE Verluste
+      toInfirmary = lost;
+      toGraveyard = 0;
+    } else if (combatMode === 'settlement_attacker') {
+      // Siedlungs-Angreifer-Regel: Angreifer erhält sowohl Verletzte als auch Verluste
+      if (lost >= 2) {
+        toGraveyard = Math.max(1, Math.round(lost * 0.38));
+        toInfirmary = Math.max(1, lost - toGraveyard);
+      } else {
+        // Bei genau 1 Ausfall in dieser Einheitengattung abwechselnd verteilen
+        if (result.injuredTotal <= result.fallenTotal) {
+          toInfirmary = 1;
+          toGraveyard = 0;
+        } else {
+          toInfirmary = 0;
+          toGraveyard = 1;
+        }
+      }
+    } else {
+      // Verteidiger- & Standard-Regel: Zuerst Verletzte fürs Krankenzelt;
+      // erst wenn die Kapazität des Krankenzelts voll ist, werden weitere Ausfälle zu Verlusten
+      const freeBeds = typeof getInfirmaryFreeBeds === 'function' ? getInfirmaryFreeBeds() : 0;
+      toInfirmary = Math.min(lost, freeBeds);
+      toGraveyard = Math.max(0, lost - toInfirmary);
+    }
+
     if (toInfirmary > 0) {
       state.injuredTroops[key] = (state.injuredTroops[key] || 0) + toInfirmary;
       if (fromVolcano) {
         state.volcanoInjuredTroops[key] = (state.volcanoInjuredTroops[key] || 0) + toInfirmary;
       }
+      result.injuredTotal += toInfirmary;
+    }
+    if (toGraveyard > 0) {
+      state.fallenTroops[key] = (state.fallenTroops[key] || 0) + toGraveyard;
+      result.fallenTotal += toGraveyard;
+    }
+  }
+
+  // Sicherstellen, dass beim Siedlungsangriff ab 2 Gesamtausfällen garantiert sowohl Verletzte als auch Verluste entstehen
+  if (combatMode === 'settlement_attacker' && result.lostTotal >= 2 && lastAffectedKey) {
+    if (result.fallenTotal === 0 && result.injuredTotal >= 2) {
+      state.injuredTroops[lastAffectedKey] = Math.max(0, (state.injuredTroops[lastAffectedKey] || 0) - 1);
+      state.fallenTroops[lastAffectedKey] = (state.fallenTroops[lastAffectedKey] || 0) + 1;
+      result.injuredTotal -= 1;
+      result.fallenTotal += 1;
+    } else if (result.injuredTotal === 0 && result.fallenTotal >= 2) {
+      state.fallenTroops[lastAffectedKey] = Math.max(0, (state.fallenTroops[lastAffectedKey] || 0) - 1);
+      state.injuredTroops[lastAffectedKey] = (state.injuredTroops[lastAffectedKey] || 0) + 1;
+      result.fallenTotal -= 1;
+      result.injuredTotal += 1;
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Wendet die Siedlungs-Verteidiger-Regel auf die Heimattruppen eines Verteidigers an:
+ * Zuerst Verletzte bis zur freien Kapazität des Krankenzelts, nur der Überhang wird zu Verlusten.
+ */
+export function applySettlementDefenderCasualties({
+  state,
+  lossRate,
+  troopDefs,
+  getInfirmaryFreeBeds
+}) {
+  const result = { lostTotal: 0, injuredTotal: 0, fallenTotal: 0 };
+  if (!state || !state.troops || !lossRate || lossRate <= 0) return result;
+  if (!state.injuredTroops) state.injuredTroops = { slinger: 0, clubman: 0, dinorider: 0 };
+  if (!state.fallenTroops) state.fallenTroops = { slinger: 0, clubman: 0, dinorider: 0 };
+
+  for (const key of Object.keys(troopDefs)) {
+    const avail = Math.max(0, Math.floor(Number(state.troops[key] || 0)));
+    if (avail <= 0) continue;
+    let lost = Math.min(avail, Math.round(avail * lossRate));
+    if (lost === 0 && lossRate >= 0.1 && avail >= 3) lost = 1;
+    if (lost <= 0) continue;
+
+    state.troops[key] = Math.max(0, avail - lost);
+    result.lostTotal += lost;
+
+    const freeBeds = typeof getInfirmaryFreeBeds === 'function' ? getInfirmaryFreeBeds() : 0;
+    const toInfirmary = Math.min(lost, freeBeds);
+    const toGraveyard = Math.max(0, lost - toInfirmary);
+
+    if (toInfirmary > 0) {
+      state.injuredTroops[key] = (state.injuredTroops[key] || 0) + toInfirmary;
       result.injuredTotal += toInfirmary;
     }
     if (toGraveyard > 0) {
@@ -1070,8 +1159,8 @@ export function formatCasualtyNote(cas) {
   if (!cas || cas.lostTotal <= 0) return '';
   const parts = [];
   if (cas.injuredTotal > 0) parts.push(`${cas.injuredTotal} verletzt`);
-  if (cas.fallenTotal > 0) parts.push(`${cas.fallenTotal} gefallen`);
-  return parts.length ? ` (${parts.join(', ')})` : ` (${cas.lostTotal} Verluste)`;
+  if (cas.fallenTotal > 0) parts.push(`${cas.fallenTotal} Verluste`);
+  return parts.length ? ` (${parts.join(', ')})` : ` (${cas.lostTotal} Ausfälle)`;
 }
 
 /**
@@ -1211,11 +1300,32 @@ export function calcSettlementActionTravelSec({ target, homePos, action = 'attac
 
 /**
  * Wertet den Kampf eines Siedlungs-Angriffsmarsches gegen eine fremde Siedlung aus
- * (analog zur bestehenden Sammelstellen-PvP-Formel inkl. ±12% Glücksfaktor, Verlustrate und Beute).
+ * (inkl. Barrikaden-Verteidigungsbonus, Angreifer- und Verteidiger-Ausfallregeln sowie Beute).
  */
-export function resolveSettlementAttackOutcome({ squadPower, targetPower, targetLevel = 1, troops = null }) {
+export function resolveSettlementAttackOutcome({
+  squadPower,
+  targetPower,
+  targetLevel = 1,
+  targetBarricadeLevel,
+  troops = null
+}) {
+  const lvl = Math.max(1, Math.min(25, Math.round(Number(targetLevel || 1))));
+  const barricadeLevel = Math.max(
+    0,
+    Math.min(25, Math.round(Number(targetBarricadeLevel ?? lvl)))
+  );
+  const barricadeDefenseBonusPct = barricadeLevel > 0 ? 4 + (barricadeLevel - 1) * 2 : 0;
+  const barricadePowerFlat = barricadeLevel > 0 ? 120 + (barricadeLevel - 1) * 95 : 0;
+  const barricadeLootProtectionPct =
+    barricadeLevel > 0 ? Math.min(45, 5 + Math.floor((barricadeLevel - 1) * 1.5)) : 0;
+  const defenderInjuryShieldPct = barricadeLevel > 0 ? Math.min(30, 4 + barricadeLevel) : 0;
+
   const atkPower = Math.max(10, Math.round(Number(squadPower || 10)));
-  const defPower = Math.max(80, Math.round(Number(targetPower || 150)));
+  const rawDefPower = Math.max(80, Math.round(Number(targetPower || 150)));
+  const defPower = Math.round(
+    (rawDefPower + barricadePowerFlat * 0.35) * (1 + barricadeDefenseBonusPct / 100)
+  );
+
   const attackerRoll = 0.88 + Math.random() * 0.24;
   const defenderRoll = 0.88 + Math.random() * 0.24;
   const effAtk = atkPower * attackerRoll;
@@ -1225,13 +1335,26 @@ export function resolveSettlementAttackOutcome({ squadPower, targetPower, target
   const powerRatio = victory
     ? atkPower / Math.max(1, defPower)
     : defPower / Math.max(1, atkPower);
-  const winnerLossRate = Math.max(0.05, Math.min(0.18, 0.17 - (powerRatio - 1) * 0.08));
+  const winnerLossRate = Math.max(0.06, Math.min(0.18, 0.17 - (powerRatio - 1) * 0.08));
   const loserLossRate = Math.max(0.16, Math.min(0.36, 0.22 + (powerRatio - 1) * 0.1));
   const lossRate = Number((victory ? winnerLossRate : loserLossRate).toFixed(3));
 
+  const rawDefenderLossRate = victory ? loserLossRate : winnerLossRate;
+  const defenderLossRate = Number(
+    (rawDefenderLossRate * (1 - defenderInjuryShieldPct / 100)).toFixed(3)
+  );
+
+  // Verteidiger-Krankenzelt-Regel: Verteidiger erhält zuerst Verletzte bis zur Krankenzelt-Kapazität;
+  // nur wenn das Krankenzelt voll ist, werden weitere Ausfälle beim Verteidiger zu Verlusten.
+  const defenderTroopEstimate = Math.max(12, Math.round(rawDefPower / 22));
+  const defenderLostTotal = Math.max(1, Math.round(defenderTroopEstimate * defenderLossRate));
+  const defenderInfirmaryCap = 12 + (lvl - 1) * 8;
+  const defenderInjuredTotal = Math.min(defenderLostTotal, defenderInfirmaryCap);
+  const defenderFallenTotal = Math.max(0, defenderLostTotal - defenderInjuredTotal);
+
   const carryCap = computeGatherCarryCapacity(null, [], troops);
-  const lvl = Math.max(1, Math.min(25, Math.round(Number(targetLevel || 1))));
-  const baseLoot = Math.min(carryCap, Math.round(120 + lvl * 45));
+  const unprotectedMult = Math.max(0.45, 1 - barricadeLootProtectionPct / 100);
+  const baseLoot = Math.min(carryCap, Math.round((120 + lvl * 45) * unprotectedMult));
   const resources = victory
     ? {
         meat: Math.max(20, Math.round(baseLoot * 0.34)),
@@ -1245,9 +1368,18 @@ export function resolveSettlementAttackOutcome({ squadPower, targetPower, target
     victory,
     attackerPower: atkPower,
     defenderPower: defPower,
+    barricadeLevel,
+    barricadeDefenseBonusPct,
+    barricadeLootProtectionPct,
     lossRate,
+    defenderLossRate,
+    defenderLostTotal,
+    defenderInjuredTotal,
+    defenderFallenTotal,
+    defenderInfirmaryCap,
     resources,
   };
 }
+
 
 

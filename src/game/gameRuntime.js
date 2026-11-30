@@ -42,7 +42,9 @@ import {
   calcBuildingDuration,
   evaluateVillageBuildingRequirements,
   completeActiveBuild,
+  calcBarricadeStats,
 } from './villageBuildings';
+import { addPvpCombatReportToMailbox } from '../shared/mailboxStore';
 import {
   WORLD_TILE_SIZE,
   WORLD_GRID_COLS,
@@ -1295,7 +1297,8 @@ export function initGameRuntime(hooks = {}) {
               infirmary: { level: 0, workers: 0 },
               graveyard: { level: 0, workers: 0 },
               marketplace: { level: 0, workers: 0 },
-              warehouse: { level: 0, workers: 0 }
+              warehouse: { level: 0, workers: 0 },
+              barricade: { level: 0, workers: 0 }
             },
             troops: {
               slinger: 5,
@@ -5139,11 +5142,12 @@ export function initGameRuntime(hooks = {}) {
           renderSheet();
         }
 
-        function applyPvpCasualtiesToMarch(march, lossRate, fromVolcano = false) {
+        function applyPvpCasualtiesToMarch(march, lossRate, fromVolcano = false, combatMode = 'default') {
           return executePvpCasualtiesToMarch({
             march,
             lossRate,
             fromVolcano,
+            combatMode,
             state,
             troopDefs: TROOP_DEFS,
             getInfirmaryFreeBeds
@@ -5298,8 +5302,44 @@ export function initGameRuntime(hooks = {}) {
 
               const now = Date.now();
               if (resp && resp.contest) {
-                const cas = applyPvpCasualtiesToMarch(march, resp.contest.attackerLossRate || 0);
+                // Sammelstellen-Regel: Ausschließlich Verletzte und KEINE Verluste
+                const cas = applyPvpCasualtiesToMarch(
+                  march,
+                  resp.contest.attackerLossRate || 0,
+                  false,
+                  'resource_node'
+                );
                 const casNote = formatCasualtyNote(cas);
+                const nodePos = getNodePos(march.nodeId) || nodeInfo || { xPct: march.targetX || 50, yPct: march.targetY || 50 };
+                const tileX = typeof nodePos.tileX === 'number' ? nodePos.tileX : Math.round(((nodePos.xPct || 50) / 100) * WORLD_GRID_COLS);
+                const tileY = typeof nodePos.tileY === 'number' ? nodePos.tileY : Math.round(((nodePos.yPct || 50) / 100) * WORLD_GRID_ROWS);
+                const ownTribeName = (mpWorld && mpWorld.session && mpWorld.session.tribeName) || 'Dein Stamm';
+                const defPowerEst = Math.max(50, Math.round(Number(resp.contest.defenderPower || 120)));
+                const defTroopEst = Math.max(8, Math.round(defPowerEst / 20));
+                const defInjuredEst = Math.max(
+                  0,
+                  Math.round(defTroopEst * Number(resp.contest.defenderLossRate || 0.15))
+                );
+
+                addPvpCombatReportToMailbox({
+                  battleType: 'resource_node',
+                  role: 'attacker',
+                  victory: Boolean(resp.contest.attackerWon),
+                  attackerName: ownTribeName,
+                  defenderName: resp.contest.defenderTribeName || 'Fremdstamm',
+                  attackerPower: march.squadPower || 50,
+                  defenderPower: defPowerEst,
+                  coordinates: { x: tileX, y: tileY, label: nodeName },
+                  attackerInjured: cas.injuredTotal,
+                  attackerFallen: 0,
+                  defenderInjured: defInjuredEst,
+                  defenderFallen: 0,
+                  resultNote: resp.contest.attackerWon
+                    ? `Sammelstelle „${nodeName}“ erobert (Trupp sammelt ${march.targetAmount} ${RESOURCE_LABELS[march.targetResource] || 'Rohstoffe'})`
+                    : `Angriff auf „${nodeName}“ abgewehrt`,
+                  createdAt: now,
+                });
+
                 if (resp.contest.attackerWon) {
                   const nState = getWorldNodeState(march.nodeId);
                   if (nState && resp.contest.defenderCollectedBeforeEviction > 0) {
@@ -6424,9 +6464,16 @@ export function initGameRuntime(hooks = {}) {
                       squadPower: march.squadPower || 50,
                       targetPower: march.targetPower || 150,
                       targetLevel: march.targetLevel || 1,
+                      targetBarricadeLevel: march.targetBarricadeLevel ?? march.targetLevel ?? 1,
                       troops: march.troops
                     });
-                    const cas = applyPvpCasualtiesToMarch(march, evalRes.lossRate || 0);
+                    // Siedlungs-Angreifer-Regel: Angreifer erhält sowohl Verletzte als auch Verluste
+                    const cas = applyPvpCasualtiesToMarch(
+                      march,
+                      evalRes.lossRate || 0,
+                      false,
+                      'settlement_attacker'
+                    );
                     const casNote = formatCasualtyNote(cas);
                     march.outcome = {
                       ...evalRes,
@@ -6434,6 +6481,32 @@ export function initGameRuntime(hooks = {}) {
                       injuredTotal: cas.injuredTotal,
                       fallenTotal: cas.fallenTotal
                     };
+
+                    const ownTribeName =
+                      (mpWorld && mpWorld.session && mpWorld.session.tribeName) || 'Dein Stamm';
+                    addPvpCombatReportToMailbox({
+                      battleType: 'settlement',
+                      role: 'attacker',
+                      victory: Boolean(evalRes.victory),
+                      attackerName: ownTribeName,
+                      defenderName: targetName,
+                      attackerPower: evalRes.attackerPower,
+                      defenderPower: evalRes.defenderPower,
+                      barricadeLevel: evalRes.barricadeLevel,
+                      barricadeDefenseBonusPct: evalRes.barricadeDefenseBonusPct,
+                      coordinates: { x: tileX, y: tileY, label: targetName },
+                      attackerInjured: cas.injuredTotal,
+                      attackerFallen: cas.fallenTotal,
+                      defenderInjured: evalRes.defenderInjuredTotal || 0,
+                      defenderFallen: evalRes.defenderFallenTotal || 0,
+                      defenderInfirmaryCap: evalRes.defenderInfirmaryCap || 12,
+                      lootResources: evalRes.resources,
+                      resultNote: evalRes.victory
+                        ? 'Siedlungs-Barrikade durchbrochen'
+                        : 'An der feindlichen Siedlungs-Barrikade abgewehrt',
+                      createdAt: startT,
+                    });
+
                     if (!silentReport) {
                       if (evalRes.victory) {
                         SoundFX.play('horn');
@@ -6441,13 +6514,13 @@ export function initGameRuntime(hooks = {}) {
                           ([rk, rv]) => `+${rv} ${RESOURCE_LABELS[rk] || rk}`
                         );
                         showToast(
-                          `⚔ Sieg gegen Siedlung „${targetName}“ [X:${tileX} Y:${tileY}]! Beute auf dem Rückmarsch: ${lootParts.join(', ')}${casNote}`,
+                          `⚔ Sieg gegen Siedlung „${targetName}“ [X:${tileX} Y:${tileY}]! Beute auf dem Rückmarsch: ${lootParts.join(', ')}${casNote} · Kampfbericht im Postfach!`,
                           'ok'
                         );
                       } else {
                         SoundFX.play('error');
                         showToast(
-                          `⚔ Angriff auf Siedlung „${targetName}“ [X:${tileX} Y:${tileY}] abgewehrt (Verteidigung KK ${fmtNum(evalRes.defenderPower)}).${casNote}`,
+                          `⚔ Angriff auf Siedlung „${targetName}“ [X:${tileX} Y:${tileY}] abgewehrt (Verteidigung KK ${fmtNum(evalRes.defenderPower)}).${casNote} · Kampfbericht im Postfach!`,
                           'warn'
                         );
                       }
@@ -7548,6 +7621,10 @@ export function initGameRuntime(hooks = {}) {
             } else if (id === 'warehouse') {
               const caps = getWarehouseSafeCaps(bState.level);
               metaText = `St. ${bState.level} · Safe ${fmtNum(caps.wood)}`;
+              if (canUpgradeNow) metaClass = 'can-up';
+            } else if (id === 'barricade') {
+              const bStats = calcBarricadeStats(bState.level);
+              metaText = `St. ${bState.level} · +${bStats.defenseBonusPct}% Schutz`;
               if (canUpgradeNow) metaClass = 'can-up';
             } else if (def.troopType) {
               const cnt = (state.troops && state.troops[def.troopType]) || 0;
@@ -11859,6 +11936,62 @@ export function initGameRuntime(hooks = {}) {
           `;
         }
 
+        function buildBarricadeHTML() {
+          const bState = state.buildings.barricade;
+          const lvl = bState ? bState.level : 0;
+          if (lvl <= 0) {
+            return `
+              <div class="gate-notice" style="margin-bottom:0;">
+                <p class="gate-notice-title">Barrikade noch nicht errichtet</p>
+                <p class="gate-notice-desc">Wechsle oben auf „Gebäude &amp; Ausbau“, um die Barrikade zu errichten und deine Siedlung mit einem befestigten Basalt- und Palisadenwall zu schützen.</p>
+              </div>
+            `;
+          }
+          const curStats = calcBarricadeStats(lvl);
+          const nextStats = lvl < MAX_LEVEL ? calcBarricadeStats(lvl + 1) : null;
+          const infCap = getInfirmaryCapacity();
+          const injTotal = getTotalInjuredTroops();
+
+          return `
+            <p class="info-line">Die <strong>Barrikade (Stufe ${lvl})</strong> schützt deine Siedlung vor feindlichen Angriffen, erhöht die Verteidigungskraft deiner Garnison und senkt plünderbare Vorräte.</p>
+            <div class="stat-grid">
+              <div class="stat-box">
+                <div class="stat-label">Verteidigungs-Kampfkraft</div>
+                <div class="stat-value mono" style="color:#fbbf24;">+${fmtNum(curStats.defensePowerBonus)} KK${
+            nextStats ? ` <span style="font-size:10px; color:var(--text-muted);">→ +${fmtNum(nextStats.defensePowerBonus)}</span>` : ''
+          }</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Garnisons-Verteidigungsbonus</div>
+                <div class="stat-value mono" style="color:#4ade80;">+${curStats.defenseBonusPct} %${
+            nextStats ? ` <span style="font-size:10px; color:var(--text-muted);">→ +${nextStats.defenseBonusPct} %</span>` : ''
+          }</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Wall-Haltbarkeit (Siedlungsschutz)</div>
+                <div class="stat-value mono" style="color:#38bdf8;">${fmtNum(curStats.durabilityMax)} SP${
+            nextStats ? ` <span style="font-size:10px; color:var(--text-muted);">→ ${fmtNum(nextStats.durabilityMax)}</span>` : ''
+          }</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Zusätzl. Plünderungsschutz</div>
+                <div class="stat-value mono" style="color:#f97316;">−${curStats.lootProtectionPct} % Beute${
+            nextStats ? ` <span style="font-size:10px; color:var(--text-muted);">→ −${nextStats.lootProtectionPct} %</span>` : ''
+          }</div>
+              </div>
+            </div>
+            <div class="summon-banner" style="--banner-accent:rgba(249, 115, 22, 0.5); margin-top:10px;">
+              <div class="summon-head">
+                <span class="summon-title" style="color:#fde68a;">🛡 Siedlungs-Verteidigungsregel &amp; Krankenzelt-Schutz</span>
+                <span class="summon-stock" style="color:#4ade80;">−${curStats.defenderInjuryShieldPct} % Ausfälle</span>
+              </div>
+              <div class="summon-odds">
+                Bei einer Siedlungsverteidigung erhält deine Garnison <strong>zuerst ausschließlich Verletzte</strong> für das Krankenzelt (aktuell <strong>${injTotal} / ${infCap} Betten</strong> belegt). Erst wenn die Kapazität des Krankenzelts komplett voll ist, werden weitere Ausfälle zu Verlusten.
+              </div>
+            </div>
+          `;
+        }
+
         function buildResearchTreeHTML() {
           const wsLvl = state.buildings.workshop.level;
           const shamans = state.buildings.workshop.workers;
@@ -14253,6 +14386,8 @@ export function initGameRuntime(hooks = {}) {
               defaultSub = state.buildings.marketplace.level > 0 ? 'market' : 'building';
             } else if (buildingId === 'warehouse') {
               defaultSub = state.buildings.warehouse.level > 0 ? 'vault' : 'building';
+            } else if (buildingId === 'barricade') {
+              defaultSub = state.buildings.barricade.level > 0 ? 'defense' : 'building';
             } else if (def && def.troopType) {
               defaultSub = state.buildings[buildingId].level > 0 ? 'train' : 'building';
             }
@@ -15670,6 +15805,21 @@ export function initGameRuntime(hooks = {}) {
             }
           }
 
+          // Für Barrikade: Siedlungsschutz <-> Gebäude & Ausbau
+          if (buildingId === 'barricade') {
+            html += `
+              <div class="sheet-tabs" role="tablist">
+                <button class="sheet-tab-btn ${subTab === 'defense' ? 'active' : ''}" data-barricade-tab="defense">Siedlungsschutz</button>
+                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-barricade-tab="building">Gebäude &amp; Ausbau</button>
+              </div>
+            `;
+            if (subTab === 'defense') {
+              html += buildBarricadeHTML();
+              document.getElementById('sheetBody').innerHTML = html;
+              return;
+            }
+          }
+
           html += `<p class="info-line">${def.desc}</p>`;
 
           // Epische 5-Stufen-Gebäude-Evolution (Stufe 5, 10, 15, 20, 25)
@@ -15839,6 +15989,12 @@ export function initGameRuntime(hooks = {}) {
               stat1Val = `je ${fmtNum(caps.wood)} geschützt`;
               stat2Label = 'Safe-Schutz (Stein/Fell)';
               stat2Val = `${fmtNum(caps.stone)} / ${fmtNum(caps.fur)}`;
+            } else if (buildingId === 'barricade') {
+              const bStats = calcBarricadeStats(bState.level);
+              stat1Label = 'Verteidigung & Wall';
+              stat1Val = `+${bStats.defenseBonusPct} % · ${fmtNum(bStats.durabilityMax)} SP`;
+              stat2Label = 'Plünderungsschutz';
+              stat2Val = `−${bStats.lootProtectionPct} % Beute · +${fmtNum(bStats.defensePowerBonus)} KK`;
             } else if (def.troopType) {
               const tDef = TROOP_DEFS[def.troopType];
               const cnt = (state.troops && state.troops[def.troopType]) || 0;
@@ -17601,7 +17757,11 @@ export function initGameRuntime(hooks = {}) {
           for (const id of BUILDING_ORDER) {
             const b = state.buildings && state.buildings[id];
             if (b && b.level > 0) {
-              buildings += b.level * (id === 'bonfire' ? 180 : 65);
+              if (id === 'barricade') {
+                buildings += calcBarricadeStats(b.level).defensePowerBonus;
+              } else {
+                buildings += b.level * (id === 'bonfire' ? 180 : 65);
+              }
             }
           }
           let heroes = 0;
@@ -19521,6 +19681,13 @@ export function initGameRuntime(hooks = {}) {
               renderSheet();
               return;
             }
+            const barTabBtn = e.target.closest('[data-barricade-tab]');
+            if (barTabBtn && openSheet && openSheet.type === 'building' && openSheet.id === 'barricade') {
+              SoundFX.play('tap');
+              openSheet.subTab = barTabBtn.dataset.barricadeTab;
+              renderSheet();
+              return;
+            }
             const startHealBtn = e.target.closest('[data-start-heal]');
             if (startHealBtn) {
               startTroopHealing();
@@ -20100,8 +20267,51 @@ export function initGameRuntime(hooks = {}) {
                 const info = getWorldNodeInfo(contest.nodeId);
                 const nodeName = (march && march.targetName) || (info ? info.name : 'Sammelstelle');
                 const resKey = (march && march.targetResource) || (info ? info.resource : 'wood');
-                const cas = march ? applyPvpCasualtiesToMarch(march, contest.defenderLossRate || 0) : { lostTotal: 0, injuredTotal: 0, fallenTotal: 0 };
+                // Sammelstellen-Regel: Ausschließlich Verletzte und KEINE Verluste
+                const cas = march
+                  ? applyPvpCasualtiesToMarch(march, contest.defenderLossRate || 0, false, 'resource_node')
+                  : { lostTotal: 0, injuredTotal: 0, fallenTotal: 0 };
                 const casNote = formatCasualtyNote(cas);
+
+                const nodePos = getNodePos(contest.nodeId) || info || { xPct: 50, yPct: 50 };
+                const tileX =
+                  typeof nodePos.tileX === 'number'
+                    ? nodePos.tileX
+                    : Math.round(((nodePos.xPct || 50) / 100) * WORLD_GRID_COLS);
+                const tileY =
+                  typeof nodePos.tileY === 'number'
+                    ? nodePos.tileY
+                    : Math.round(((nodePos.yPct || 50) / 100) * WORLD_GRID_ROWS);
+                const ownTribeName =
+                  (mpWorld && mpWorld.session && mpWorld.session.tribeName) || 'Dein Stamm';
+                const atkPowerEst = Math.max(50, Math.round(Number(contest.attackerPower || 120)));
+                const atkTroopEst = Math.max(8, Math.round(atkPowerEst / 20));
+                const atkInjuredEst = Math.max(
+                  0,
+                  Math.round(atkTroopEst * Number(contest.attackerLossRate || 0.15))
+                );
+
+                addPvpCombatReportToMailbox({
+                  battleType: 'resource_node',
+                  role: 'defender',
+                  victory: !contest.attackerWon,
+                  attackerName: contest.attackerTribeName || 'Fremdstamm',
+                  defenderName: ownTribeName,
+                  attackerPower: atkPowerEst,
+                  defenderPower: (march && march.squadPower) || Number(contest.defenderPower || 100),
+                  coordinates: { x: tileX, y: tileY, label: nodeName },
+                  attackerInjured: atkInjuredEst,
+                  attackerFallen: 0,
+                  defenderInjured: cas.injuredTotal,
+                  defenderFallen: 0,
+                  lootResources:
+                    contest.attackerWon && Number(contest.defenderCollectedBeforeEviction || 0) > 0
+                      ? { [resKey]: Math.max(0, Math.floor(Number(contest.defenderCollectedBeforeEviction || 0))) }
+                      : undefined,
+                  resultNote: contest.attackerWon
+                    ? `Von Sammelstelle „${nodeName}“ vertrieben`
+                    : `Sammelstelle „${nodeName}“ erfolgreich verteidigt`,
+                });
 
                 if (contest.attackerWon) {
                   if (march) {
@@ -20120,13 +20330,13 @@ export function initGameRuntime(hooks = {}) {
                   showToast(
                     `⚔ Überfall auf „${nodeName}“! ${contest.attackerTribeName} hat deinen Trupp vertrieben${
                       march && march.carriedAmount > 0 ? ` (Rückzug mit ${march.carriedAmount} ${RESOURCE_LABELS[resKey]})` : ''
-                    }.${casNote}`,
+                    }.${casNote} · Kampfbericht im Postfach!`,
                     'err'
                   );
                 } else {
                   SoundFX.play('complete');
                   showToast(
-                    `🛡 Sammelstelle „${nodeName}“ gegen ${contest.attackerTribeName} erfolgreich verteidigt!${casNote}`,
+                    `🛡 Sammelstelle „${nodeName}“ gegen ${contest.attackerTribeName} erfolgreich verteidigt!${casNote} · Kampfbericht im Postfach!`,
                     'ok'
                   );
                 }
