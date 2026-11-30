@@ -11,7 +11,7 @@ export interface UseTabSwipeOptions<T extends string> {
 }
 
 const INTERACTIVE_BLOCK_SELECTOR =
-  'input, textarea, select, option, [contenteditable="true"], [role="slider"], [data-no-tab-swipe]';
+  'button, a, input, textarea, select, option, [contenteditable="true"], [role="slider"], [data-no-tab-swipe]';
 
 function findHorizontalScrollParent(
   target: EventTarget | null,

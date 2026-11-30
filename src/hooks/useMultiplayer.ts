@@ -137,9 +137,12 @@ export function useMultiplayer() {
     []
   );
 
-  const joinAlliance = useCallback(async (allianceId: string) => {
-    return bridge.joinAlliance(allianceId);
-  }, []);
+  const joinAlliance = useCallback(
+    async (allianceId: string, opts?: { bonfireLevel?: number; power?: number }) => {
+      return bridge.joinAlliance(allianceId, opts);
+    },
+    []
+  );
 
   const leaveAlliance = useCallback(async () => {
     return bridge.leaveAlliance();

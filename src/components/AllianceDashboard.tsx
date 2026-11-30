@@ -64,9 +64,9 @@ type DashboardTab =
   | 'tradeforum'
   | 'activity'
   | 'discover'
+  | 'create'
   | 'skilltree'
   | 'chat';
-type DiscoverMode = 'search' | 'create';
 type ActivityFilter = 'all' | AllianceActivityCategory;
 
 const TRADE_FORUM_PRESETS: Array<{
@@ -327,7 +327,6 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   const setOpen = (_next: boolean) => {};
   const [mountEl, setMountEl] = useState<HTMLElement | null>(null);
   const [activeTab, setActiveTab] = useState<DashboardTab>(myAlliance ? 'members' : 'discover');
-  const [discoverMode, setDiscoverMode] = useState<DiscoverMode>('search');
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>('all');
 
   // Member list filters
@@ -454,21 +453,18 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     };
   }, [isTabActive]);
 
-  // Adjust tab when membership changes
+  // Adjust tab strictly when membership changes
   useEffect(() => {
     if (!myAlliance) {
-      if (
-        activeTab === 'chat' ||
-        activeTab === 'warehouse' ||
-        activeTab === 'tradeforum' ||
-        activeTab === 'activity'
-      ) {
+      if (activeTab !== 'discover' && activeTab !== 'create') {
         setActiveTab('discover');
       }
       setConfirmLeave(false);
       setConfirmDismantleHq(false);
       setConfirmDismantleTotemId(null);
       setEditingSettings(false);
+    } else if (activeTab === 'discover' || activeTab === 'create') {
+      setActiveTab('members');
     }
   }, [myAlliance, activeTab]);
 
@@ -525,14 +521,19 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   useEffect(() => {
     if (!open) return;
     setFeedback(null);
-    if (myAlliance && activeTab === 'discover') {
+    if (myAlliance && (activeTab === 'discover' || activeTab === 'create')) {
       setActiveTab('members');
+    } else if (!myAlliance && activeTab !== 'discover' && activeTab !== 'create') {
+      setActiveTab('discover');
     }
     if (activeTab === 'chat') {
       setUnreadChat(0);
     }
-    void refreshMyAlliance();
-    void runSearch(searchQuery, onlyOpen, sortBy);
+    void refreshMyAlliance().then((latest) => {
+      if (!latest) {
+        void runSearch(searchQuery, onlyOpen, sortBy);
+      }
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -714,62 +715,60 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   );
 
   const dashboardTabs: SwipeableTabItem<DashboardTab>[] = useMemo(() => {
-    const items: SwipeableTabItem<DashboardTab>[] = [
+    if (!myAlliance) {
+      return [
+        { id: 'discover', label: 'Allianz suchen' },
+        { id: 'create', label: 'Allianz gründen' },
+      ];
+    }
+    return [
       {
         id: 'members',
         label: 'Mitglieder',
-        trailing: myAlliance ? (
+        trailing: (
           <span className="ali-tab-meta mono">
             {myAlliance.memberCount}/{myAlliance.memberLimit}
           </span>
-        ) : undefined,
+        ),
       },
-    ];
-    if (myAlliance) {
-      items.push({
+      {
         id: 'warehouse',
         label: 'Lager & Gebiet',
         trailing:
           myOwnedAllianceNodes.length > 0 ? (
             <span className="ali-tab-meta mono">{myOwnedAllianceNodes.length}</span>
           ) : undefined,
-      });
-      items.push({
+      },
+      {
+        id: 'skilltree',
+        label: 'Skillbaum',
+        trailing: <span className="ali-tab-meta mono">{myAlliance.totalSkillLevels}</span>,
+      },
+      {
         id: 'tradeforum',
         label: 'Handelsforum',
         trailing:
           openTradePostsTotalCount > 0 ? (
             <span className="ali-tab-meta mono">{openTradePostsTotalCount}</span>
           ) : undefined,
-      });
-      items.push({
+      },
+      {
         id: 'activity',
         label: 'Aktivitäten',
         trailing:
           activityLog.length > 0 ? (
             <span className="ali-tab-meta mono">{activityLog.length}</span>
           ) : undefined,
-      });
-    }
-    items.push({ id: 'discover', label: 'Suche' });
-    items.push({
-      id: 'skilltree',
-      label: 'Skillbaum',
-      trailing: myAlliance ? (
-        <span className="ali-tab-meta mono">{myAlliance.totalSkillLevels}</span>
-      ) : undefined,
-    });
-    if (myAlliance) {
-      items.push({
+      },
+      {
         id: 'chat',
         label: 'Chat',
         badge:
           unreadChat > 0 && activeTab !== 'chat' ? (
             <span className="mp-chat-badge">{unreadChat}</span>
           ) : undefined,
-      });
-    }
-    return items;
+      },
+    ];
   }, [
     myAlliance,
     myOwnedAllianceNodes.length,
@@ -819,10 +818,12 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   };
 
   const handleJoin = async (allianceId: string) => {
+    setFeedback(null);
     setBusyKey(`join:${allianceId}`);
-    const res = await joinAlliance(allianceId);
+    const res = await joinAlliance(allianceId, { bonfireLevel, power });
     setBusyKey(null);
     if (res.ok && res.alliance) {
+      setSearchResults(null);
       setActiveTab('members');
       setFeedback({
         kind: 'ok',
@@ -830,6 +831,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       });
     } else {
       setFeedback({ kind: 'err', text: res.error || 'Beitritt fehlgeschlagen.' });
+      void runSearch(searchQuery, onlyOpen, sortBy);
     }
   };
 
@@ -1311,12 +1313,12 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
           </span>
           <div className="ali-header-copy">
             <h2 className="ali-title">
-              {myAlliance ? `[${myAlliance.tag}] ${myAlliance.name}` : 'Allianz-Dashboard'}
+              {myAlliance ? `[${myAlliance.tag}] ${myAlliance.name}` : 'Allianz'}
             </h2>
             <p className="ali-subtitle">
               {myAlliance
                 ? `${myRankMeta.code} ${myRankMeta.name} · ${myAlliance.memberCount}/${myAlliance.memberLimit} Stämme · Gebiet R${territoryStats.territoryRadius} · ${myAlliance.totalSkillLevels} Skill-Stufen`
-                : 'Mitglieder, Allianz-Suche & Gründung sowie visueller Gebiets-Skillbaum'}
+                : 'Tritt einer offenen Allianz bei oder gründe dein eigenes Bündnis als Anführer (R5)'}
             </p>
           </div>
         </div>
@@ -1355,48 +1357,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
               }
             >
               {/* ==================== TAB 1: MITGLIEDERLISTE & RÄNGE ==================== */}
-              {activeTab === 'members' && (
+              {myAlliance && activeTab === 'members' && (
                 <div className="ali-stack">
-                  {!myAlliance ? (
-                    <div className="alidash-empty-hero">
-                      <h3>Du gehörst noch keiner Allianz an</h3>
-                      <p>
-                        Tritt einer offenen Allianz bei oder gründe dein eigenes Bündnis als{' '}
-                        <strong>Anführer (R5)</strong>, um Mitglieder zu verwalten, den privaten
-                        Allianz-Chat zu nutzen und gemeinsam das Allianzgebiet auszubauen.
-                      </p>
-                      <div className="alidash-empty-actions">
-                        <button
-                          type="button"
-                          className="ali-btn-primary"
-                          onClick={() => {
-                            setDiscoverMode('search');
-                            setActiveTab('discover');
-                            void runSearch(searchQuery, onlyOpen, sortBy);
-                          }}
-                        >
-                          Allianz suchen
-                        </button>
-                        <button
-                          type="button"
-                          className="ali-btn-subtle"
-                          onClick={() => {
-                            setDiscoverMode('create');
-                            setActiveTab('discover');
-                          }}
-                        >
-                          Allianz erstellen
-                        </button>
-                        <button
-                          type="button"
-                          className="ali-btn-subtle"
-                          onClick={() => setActiveTab('skilltree')}
-                        >
-                          Skillbaum ansehen
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
                     <>
                       {/* Aktiver Vulkan-Allianz-Buff Banner */}
                       {myAllianceVolcanoBuffs && (
@@ -1719,7 +1681,6 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                         )}
                       </div>
                     </>
-                  )}
                 </div>
               )}
 
@@ -2171,36 +2132,9 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                 </div>
               )}
 
-              {/* ==================== TAB 2: ALLIANZ-SUCHE & ERSTELLUNG ==================== */}
-              {activeTab === 'discover' && (
+              {/* ==================== TAB: ALLIANZ-SUCHE (NUR OHNE ALLIANZ) ==================== */}
+              {!myAlliance && activeTab === 'discover' && (
                 <div className="ali-stack">
-                  {!myAlliance && (
-                    <div className="alidash-subswitch" role="tablist" aria-label="Suche oder Erstellung">
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={discoverMode === 'search'}
-                        className={`alidash-subswitch-btn${discoverMode === 'search' ? ' active' : ''}`}
-                        onClick={() => {
-                          setDiscoverMode('search');
-                          void runSearch(searchQuery, onlyOpen, sortBy);
-                        }}
-                      >
-                        Allianz suchen
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={discoverMode === 'create'}
-                        className={`alidash-subswitch-btn${discoverMode === 'create' ? ' active' : ''}`}
-                        onClick={() => setDiscoverMode('create')}
-                      >
-                        Neue Allianz erstellen
-                      </button>
-                    </div>
-                  )}
-
-                  {myAlliance || discoverMode === 'search' ? (
                     <div className="ali-stack">
                       <form
                         className="ali-search-bar"
@@ -2264,26 +2198,21 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
 
                       {visibleAlliances.length === 0 ? (
                         <div className="ali-empty-state">
-                          Keine Allianzen gefunden.
-                          {!myAlliance && (
-                            <>
-                              {' '}
-                              <button
-                                type="button"
-                                className="ali-link-btn"
-                                onClick={() => setDiscoverMode('create')}
-                              >
-                                Erste Allianz gründen →
-                              </button>
-                            </>
-                          )}
+                          Keine Allianzen gefunden.{' '}
+                          <button
+                            type="button"
+                            className="ali-link-btn"
+                            onClick={() => setActiveTab('create')}
+                          >
+                            Erste Allianz gründen →
+                          </button>
                         </div>
                       ) : (
                         <div className="ali-directory-list">
                           {visibleAlliances.map((a) => {
-                            const isMine = myAlliance?.allianceId === a.allianceId;
                             const isFull = a.memberCount >= a.memberLimit;
-                            const canJoinNow = !myAlliance && a.openJoin && !isFull;
+                            const canJoinNow = a.openJoin && !isFull;
+                            const isJoiningThis = busyKey === `join:${a.allianceId}`;
 
                             return (
                               <article key={a.allianceId} className="ali-dir-card">
@@ -2296,9 +2225,6 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                       {a.tag}
                                     </span>
                                     <strong className="ali-dir-name">{a.name}</strong>
-                                    {isMine && (
-                                      <span className="ali-dir-mine">· Deine Allianz</span>
-                                    )}
                                   </div>
                                   <p className="ali-dir-desc">{a.description}</p>
                                   <div className="ali-dir-meta mono">
@@ -2312,16 +2238,16 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                     <button
                                       type="button"
                                       className="ali-btn-primary ali-btn-compact"
-                                      disabled={busyKey === `join:${a.allianceId}`}
+                                      disabled={busyKey !== null}
                                       onClick={() => void handleJoin(a.allianceId)}
                                     >
-                                      Beitreten
+                                      {isJoiningThis ? 'Tritt bei...' : 'Beitreten'}
                                     </button>
-                                  ) : !myAlliance ? (
+                                  ) : (
                                     <span className="ali-dir-status">
                                       {isFull ? 'Voll' : 'Geschlossen'}
                                     </span>
-                                  ) : null}
+                                  )}
                                   <button
                                     type="button"
                                     className="ali-btn-subtle ali-btn-compact"
@@ -2339,7 +2265,12 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                         </div>
                       )}
                     </div>
-                  ) : (
+                </div>
+              )}
+
+              {/* ==================== TAB: NEUE ALLIANZ GRÜNDEN (NUR OHNE ALLIANZ) ==================== */}
+              {!myAlliance && activeTab === 'create' && (
+                <div className="ali-stack">
                     <form className="ali-form ali-stack" onSubmit={handleCreateSubmit}>
                       <div className="ali-create-note">
                         Als Gründer erhältst du automatisch <strong>Rang 5: Anführer</strong>. Dein
@@ -2439,12 +2370,11 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                           : 'Allianz jetzt gründen'}
                       </button>
                     </form>
-                  )}
                 </div>
               )}
 
-              {/* ==================== TAB 3: VISUELLER ALLIANZ-SKILLBAUM ==================== */}
-              {activeTab === 'skilltree' && (
+              {/* ==================== TAB 3: VISUELLER ALLIANZ-SKILLBAUM (NUR MIT ALLIANZ) ==================== */}
+              {myAlliance && activeTab === 'skilltree' && (
                 <div className="ali-stack">
                   <div className="alidash-tree-header">
                     <div>

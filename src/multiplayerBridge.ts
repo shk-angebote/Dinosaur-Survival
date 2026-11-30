@@ -644,9 +644,15 @@ class DinoMultiplayerBridge {
         this.syncState = connected || this.isCloudLive() ? 'synced' : 'offline';
         this.emitSession();
         if (connected) {
-          void this.syncSocketAuth();
-          void this.pushCurrentSettlement(true);
-          void this.refreshMyAlliance();
+          if (!this.firebaseUser) {
+            // Nach Server-Neustart ggf. abgelaufenes Gast-Token frisch ausstellen lassen
+            this.guestBearerToken = null;
+          }
+          void (async () => {
+            await this.syncSocketAuth();
+            await this.pushCurrentSettlement(true);
+            await this.refreshMyAlliance();
+          })();
         }
       },
       (dbg: SocketDebugEvent) => {
@@ -2127,7 +2133,13 @@ class DinoMultiplayerBridge {
       return this.myAlliance;
     }
     try {
-      const resp = await fetchMyAlliance(token);
+      let resp = await fetchMyAlliance(token);
+      if (resp.status === 401) {
+        const refreshed = await this.getFreshTokenAfter401();
+        if (refreshed) {
+          resp = await fetchMyAlliance(refreshed);
+        }
+      }
       if (resp.backendUnavailable) {
         this.markAllianceBackendOffline();
         this.hydrateLocalAlliances();
@@ -2231,7 +2243,13 @@ class DinoMultiplayerBridge {
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      const resp = await postCreateAlliance(fullPayload, token);
+      let resp = await postCreateAlliance(fullPayload, token);
+      if (resp.status === 401) {
+        const refreshed = await this.getFreshTokenAfter401();
+        if (refreshed) {
+          resp = await postCreateAlliance(fullPayload, refreshed);
+        }
+      }
       if (resp.backendUnavailable) {
         this.markAllianceBackendOffline();
         return runLocal();
@@ -2241,20 +2259,26 @@ class DinoMultiplayerBridge {
         await this.syncSocketAuth();
         return { ok: true, alliance: resp.alliance };
       }
+      if (resp.status === 409) {
+        await this.refreshMyAlliance();
+      }
       return { ok: false, error: resp.error || 'Allianz konnte nicht erstellt werden.' };
     } catch (err) {
       return { ok: false, error: this.formatErrorDetail(err) };
     }
   }
 
-  async joinAlliance(allianceId: string): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+  async joinAlliance(
+    allianceId: string,
+    opts?: { bonfireLevel?: number; power?: number }
+  ): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
     await this.ensureBootstrapped();
     const meta = this.callbacks.getCurrentSettlementMeta?.();
     const fullPayload = {
       allianceId,
       tribeName: this.tribeName,
-      bonfireLevel: meta?.bonfireLevel ?? 1,
-      power: meta?.power ?? 100,
+      bonfireLevel: opts?.bonfireLevel ?? meta?.bonfireLevel ?? 1,
+      power: opts?.power ?? meta?.power ?? 100,
     };
     const runLocal = () => {
       const localRes = localJoinAlliance(this.getSession().uid, fullPayload);
@@ -2268,7 +2292,13 @@ class DinoMultiplayerBridge {
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      const resp = await postJoinAlliance(fullPayload, token);
+      let resp = await postJoinAlliance(fullPayload, token);
+      if (resp.status === 401) {
+        const refreshed = await this.getFreshTokenAfter401();
+        if (refreshed) {
+          resp = await postJoinAlliance(fullPayload, refreshed);
+        }
+      }
       if (resp.backendUnavailable) {
         this.markAllianceBackendOffline();
         return runLocal();
@@ -2277,6 +2307,16 @@ class DinoMultiplayerBridge {
         this.applyMyAllianceResponse(resp.alliance, resp.chat);
         await this.syncSocketAuth();
         return { ok: true, alliance: resp.alliance };
+      }
+      if (resp.status === 409) {
+        if (resp.alliance) {
+          this.applyMyAllianceResponse(resp.alliance, resp.chat);
+        } else {
+          await this.refreshMyAlliance();
+        }
+      } else if (resp.status === 404) {
+        this.alliancesMap.delete(allianceId);
+        this.emitWorld();
       }
       return { ok: false, error: resp.error || 'Beitritt fehlgeschlagen.' };
     } catch (err) {
@@ -2302,7 +2342,13 @@ class DinoMultiplayerBridge {
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      const resp = await postLeaveAlliance(token);
+      let resp = await postLeaveAlliance(token);
+      if (resp.status === 401) {
+        const refreshed = await this.getFreshTokenAfter401();
+        if (refreshed) {
+          resp = await postLeaveAlliance(refreshed);
+        }
+      }
       if (resp.backendUnavailable) {
         this.markAllianceBackendOffline();
         return runLocal();
@@ -2313,6 +2359,10 @@ class DinoMultiplayerBridge {
         }
         this.applyMyAllianceResponse(null);
         return { ok: true, dissolved: resp.dissolved };
+      }
+      if (resp.status === 404) {
+        this.applyMyAllianceResponse(null);
+        return { ok: true, dissolved: false };
       }
       return { ok: false, error: resp.error || 'Austritt fehlgeschlagen.' };
     } catch (err) {
@@ -2337,7 +2387,13 @@ class DinoMultiplayerBridge {
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      const resp = await postAllianceRank({ targetUid, nextRank }, token);
+      let resp = await postAllianceRank({ targetUid, nextRank }, token);
+      if (resp.status === 401) {
+        const refreshed = await this.getFreshTokenAfter401();
+        if (refreshed) {
+          resp = await postAllianceRank({ targetUid, nextRank }, refreshed);
+        }
+      }
       if (resp.backendUnavailable) {
         this.markAllianceBackendOffline();
         return runLocal();
@@ -2366,7 +2422,13 @@ class DinoMultiplayerBridge {
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      const resp = await postAllianceKick({ targetUid }, token);
+      let resp = await postAllianceKick({ targetUid }, token);
+      if (resp.status === 401) {
+        const refreshed = await this.getFreshTokenAfter401();
+        if (refreshed) {
+          resp = await postAllianceKick({ targetUid }, refreshed);
+        }
+      }
       if (resp.backendUnavailable) {
         this.markAllianceBackendOffline();
         return runLocal();
@@ -2401,7 +2463,13 @@ class DinoMultiplayerBridge {
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      const resp = await postAllianceSettings(payload, token);
+      let resp = await postAllianceSettings(payload, token);
+      if (resp.status === 401) {
+        const refreshed = await this.getFreshTokenAfter401();
+        if (refreshed) {
+          resp = await postAllianceSettings(payload, refreshed);
+        }
+      }
       if (resp.backendUnavailable) {
         this.markAllianceBackendOffline();
         return runLocal();
@@ -2433,7 +2501,13 @@ class DinoMultiplayerBridge {
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      const resp = await postAllianceChat({ text: clean }, token);
+      let resp = await postAllianceChat({ text: clean }, token);
+      if (resp.status === 401) {
+        const refreshed = await this.getFreshTokenAfter401();
+        if (refreshed) {
+          resp = await postAllianceChat({ text: clean }, refreshed);
+        }
+      }
       if (resp.backendUnavailable) {
         this.markAllianceBackendOffline();
         return runLocal();

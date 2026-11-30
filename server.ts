@@ -1482,10 +1482,6 @@ async function startServer() {
       res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
       return;
     }
-    if (worldStore.getAllianceByUid(identity.uid)) {
-      res.status(409).json({ ok: false, error: 'Du bist bereits Mitglied einer Allianz.' });
-      return;
-    }
     const body = (req.body || {}) as {
       allianceId?: string;
       tribeName?: string;
@@ -1496,9 +1492,29 @@ async function startServer() {
       res.status(400).json({ ok: false, error: 'Ungültige Allianz-ID.' });
       return;
     }
+    const existingMembership = worldStore.getAllianceByUid(identity.uid);
+    if (existingMembership) {
+      if (existingMembership.allianceId === body.allianceId) {
+        res.json({
+          ok: true,
+          alliance: existingMembership,
+          chat: worldStore.getAllianceChat(existingMembership.allianceId),
+          serverTimeMs: Date.now(),
+        });
+        return;
+      }
+      res.status(409).json({
+        ok: false,
+        error: `Du bist bereits Mitglied von [${existingMembership.tag}] ${existingMembership.name}.`,
+        alliance: existingMembership,
+        chat: worldStore.getAllianceChat(existingMembership.allianceId),
+        serverTimeMs: Date.now(),
+      });
+      return;
+    }
     const target = worldStore.alliances.get(body.allianceId);
     if (!target) {
-      res.status(404).json({ ok: false, error: 'Allianz nicht gefunden.' });
+      res.status(404).json({ ok: false, error: 'Allianz nicht gefunden oder bereits aufgelöst.' });
       return;
     }
     const normalized = worldStore.normalizeAlliance(target);
@@ -1524,15 +1540,17 @@ async function startServer() {
       Math.min(100_000_000, Math.floor(Number(settlement?.power ?? body.power ?? 100)))
     );
 
-    normalized.members.push({
-      uid: identity.uid,
-      tribeName,
-      rank: 1,
-      bonfireLevel,
-      power,
-      contributionXp: 0,
-      joinedAt: nowMs,
-    });
+    if (!normalized.members.some((m) => m.uid === identity.uid)) {
+      normalized.members.push({
+        uid: identity.uid,
+        tribeName,
+        rank: 1,
+        bonfireLevel,
+        power,
+        contributionXp: 0,
+        joinedAt: nowMs,
+      });
+    }
 
     const updated =
       worldStore.appendAllianceActivity(worldStore.upsertAlliance(normalized).allianceId, {
