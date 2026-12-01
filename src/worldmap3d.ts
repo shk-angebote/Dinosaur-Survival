@@ -3513,3 +3513,111 @@ export function mountBattleDino3dPreview(containerEl: HTMLElement, speciesId: st
 (window as any).mountBattleDino3dPreview = mountBattleDino3dPreview;
 (window as any).cleanupBattleDino3dPreview = cleanupBattleDino3dPreview;
 
+interface TrexPreviewInstance {
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  mixer: THREE.AnimationMixer | null;
+  animId: number;
+  container: HTMLElement;
+}
+
+const activeTrexPreviews = new Set<TrexPreviewInstance>();
+
+export function cleanupTrexPreviews(): void {
+  for (const prev of activeTrexPreviews) {
+    if (prev.animId) cancelAnimationFrame(prev.animId);
+    if (prev.mixer) releaseTrexModelInstance(prev.mixer);
+    prev.renderer.dispose();
+    prev.renderer.domElement?.remove();
+  }
+  activeTrexPreviews.clear();
+}
+
+export function mountTrex3dPreview(containerEl: HTMLElement): void {
+  if (!containerEl || !containerEl.isConnected) return;
+  const width = Math.max(48, containerEl.clientWidth || 54);
+  const height = Math.max(48, containerEl.clientHeight || 54);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.setSize(width, height, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.domElement.style.width = '100%';
+  renderer.domElement.style.height = '100%';
+  renderer.domElement.style.display = 'block';
+  containerEl.innerHTML = '';
+  containerEl.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 50);
+  camera.position.set(0, 1.35, 2.95);
+  camera.lookAt(0, 0.78, 0);
+
+  const ambient = new THREE.AmbientLight(0xffe4c4, 1.45);
+  scene.add(ambient);
+  const dirLight = new THREE.DirectionalLight(0xffeedd, 2.4);
+  dirLight.position.set(3, 5, 4);
+  scene.add(dirLight);
+  const rimLight = new THREE.DirectionalLight(0x88b4e6, 0.7);
+  rimLight.position.set(-3, 2, -3);
+  scene.add(rimLight);
+
+  const instancePreview: TrexPreviewInstance = {
+    renderer,
+    scene,
+    mixer: null,
+    animId: 0,
+    container: containerEl
+  };
+  activeTrexPreviews.add(instancePreview);
+
+  const tpl = getCachedTrexModelTemplate();
+  if (tpl) {
+    const instance = createTrexModelInstance(tpl);
+    instance.group.position.set(0, 0, 0);
+    instance.group.rotation.y = Math.PI * 0.22;
+    scene.add(instance.group);
+    instancePreview.mixer = instance.mixer;
+
+    let lastT = performance.now();
+    const animate = () => {
+      if (!containerEl.isConnected || !activeTrexPreviews.has(instancePreview)) return;
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+
+      if (instance.mixer) {
+        instance.mixer.update(dt);
+      }
+      instance.group.rotation.y += dt * 0.48;
+
+      renderer.render(scene, camera);
+      instancePreview.animId = requestAnimationFrame(animate);
+    };
+    instancePreview.animId = requestAnimationFrame(animate);
+  } else {
+    void loadTrexModelTemplate().then((loadedTpl) => {
+      if (loadedTpl && containerEl.isConnected && activeTrexPreviews.has(instancePreview)) {
+        mountTrex3dPreview(containerEl);
+      }
+    });
+  }
+}
+
+export function initTrexPreviews(): void {
+  cleanupTrexPreviews();
+  setTimeout(() => {
+    const boxes = document.querySelectorAll('.trex-preview-box[data-trex-preview="1"]');
+    boxes.forEach((box) => {
+      if (box instanceof HTMLElement) {
+        mountTrex3dPreview(box);
+      }
+    });
+  }, 35);
+}
+
+(window as any).mountTrex3dPreview = mountTrex3dPreview;
+(window as any).cleanupTrexPreviews = cleanupTrexPreviews;
+(window as any).initTrexPreviews = initTrexPreviews;
+
+

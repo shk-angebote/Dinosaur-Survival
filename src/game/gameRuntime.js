@@ -13067,7 +13067,13 @@ export function initGameRuntime(hooks = {}) {
           if (wildernessSubTab === 'bestiary') {
             html += buildBestiarySubTabHTML(discoveredCount, totalHunted);
             container.innerHTML = html;
+            if (typeof window.initTrexPreviews === 'function') {
+              window.initTrexPreviews();
+            }
             return;
+          }
+          if (typeof window.cleanupTrexPreviews === 'function') {
+            window.cleanupTrexPreviews();
           }
 
           if (scoutLvl === 0) {
@@ -13200,13 +13206,14 @@ export function initGameRuntime(hooks = {}) {
             const matchingSpawn = WORLD_DINOS.find((d) => (getWorldDinoState(d.id)?.speciesId || d.speciesId) === sp.id);
             const samplePower = getDinoCombatPower(sp, sp.levelRange[0]);
             const maxPower = getDinoCombatPower(sp, sp.levelRange[1]);
+            const isTrex = sp.id === 'tyrannosaurus';
 
             if (!isDisc) {
               html += `
                 <div class="bestiary-card is-undiscovered" style="--dino-accent:${sp.accent};">
                   <div class="bestiary-head">
-                    <div class="bestiary-icon" style="border-color:rgba(168,162,158,0.32);">
-                      ${getDinoIconSVG(sp.id, 26, '#78716c')}
+                    <div class="bestiary-icon trex-preview-box" style="border-color:rgba(168,162,158,0.32); width:52px; height:52px; display:flex; align-items:center; justify-content:center; overflow:hidden;" ${isTrex ? 'data-trex-preview="1"' : ''}>
+                      ${isTrex ? '' : getDinoIconSVG(sp.id, 26, '#78716c')}
                     </div>
                     <div style="flex:1; min-width:0;">
                       <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
@@ -13236,8 +13243,8 @@ export function initGameRuntime(hooks = {}) {
             html += `
               <div class="bestiary-card ${isHunted ? 'is-hunted' : ''}" style="--dino-accent:${sp.accent};">
                 <div class="bestiary-head">
-                  <div class="bestiary-icon">
-                    ${getDinoIconSVG(sp.id, 28, sp.accent)}
+                  <div class="bestiary-icon trex-preview-box" style="width:52px; height:52px; display:flex; align-items:center; justify-content:center; overflow:hidden;" ${isTrex ? 'data-trex-preview="1"' : ''}>
+                    ${isTrex ? '' : getDinoIconSVG(sp.id, 28, sp.accent)}
                   </div>
                   <div style="flex:1; min-width:0;">
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
@@ -16092,6 +16099,9 @@ export function initGameRuntime(hooks = {}) {
 
         function closeSheet() {
           openSheet = null;
+          if (typeof window.cleanupTrexPreviews === 'function') {
+            window.cleanupTrexPreviews();
+          }
           document.getElementById('detailBackdrop')?.classList.remove('open');
         }
 
@@ -16138,10 +16148,11 @@ export function initGameRuntime(hooks = {}) {
           document.getElementById('sheetTitle').textContent = `${sp.name} · St. ${dState.level}`;
           document.getElementById('sheetSub').textContent = `${sp.tier} · Empf. KK ${fmtNum(dinoPower)} · [X: ${coordX}, Y: ${coordY}]`;
 
+          const isTrex = sp.id === 'tyrannosaurus';
           let html = `
             <div class="bestiary-head" style="padding:10px; border-radius:12px; background:rgba(16,13,11,0.85); border:1px solid var(--border-subtle);">
-              <div class="bestiary-icon" style="--dino-accent:${sp.accent};">
-                ${getDinoIconSVG(sp.id, 28, sp.accent)}
+              <div class="bestiary-icon trex-preview-box" style="--dino-accent:${sp.accent}; width:56px; height:56px; display:flex; align-items:center; justify-content:center; overflow:hidden;" ${isTrex ? 'data-trex-preview="1"' : ''}>
+                ${isTrex ? '' : getDinoIconSVG(sp.id, 28, sp.accent)}
               </div>
               <div style="flex:1; min-width:0;">
                 <div style="font-size:12px; color:var(--text-secondary); line-height:1.4;">${sp.desc}</div>
@@ -16355,6 +16366,9 @@ export function initGameRuntime(hooks = {}) {
           `;
 
           document.getElementById('sheetBody').innerHTML = html;
+          if (isTrex && typeof window.initTrexPreviews === 'function') {
+            window.initTrexPreviews();
+          }
         }
 
         function renderOwnSettlementSheet() {
@@ -17307,6 +17321,9 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function switchTab(tabName) {
+          if (typeof window.cleanupTrexPreviews === 'function') {
+            window.cleanupTrexPreviews();
+          }
           const valid = ['village', 'worldmap', 'heroes', 'inventory', 'wilderness', 'alliance'];
           if (!valid.includes(tabName)) tabName = 'village';
           activeTab = tabName;
