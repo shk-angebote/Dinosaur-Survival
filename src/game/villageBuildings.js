@@ -98,7 +98,6 @@ export const BUILDINGS = {
     baseCost: { wood: 34, stone: 12 },
     maxWorkers: (lvl) => (lvl <= 0 ? 0 : lvl + 1),
     prodPerWorkerPerMin: (lvl) => 6.5 + (lvl - 1) * 3.4,
-    unlockReq: [{ buildingId: 'lumber', minLevel: 1 }],
   },
   hunter: {
     id: 'hunter',
@@ -204,7 +203,6 @@ export const BUILDINGS = {
     timeMult: 1.1,
     baseCost: { wood: 44, stone: 24, fur: 20 },
     maxWorkers: (lvl) => (lvl <= 0 ? 0 : Math.min(4, Math.ceil(lvl * 0.5) + 1)),
-    unlockReq: [{ buildingId: 'hunter', minLevel: 2 }],
   },
   infirmary: {
     id: 'infirmary',
@@ -236,7 +234,7 @@ export const BUILDINGS = {
     name: 'Marktplatz',
     shortName: 'Marktplatz',
     role: 'Handel & Jagd-Ausdauer',
-    desc: 'Treffpunkt für Urzeit-Händler: Hole hier alle 12 Stunden kostenlos 300 Ausdauer für die Dinojagd auf der Weltkarte ab.',
+    desc: 'Treffpunkt für Urzeit-Händler: Hole hier täglich um 00:00 Uhr und 12:00 Uhr kostenlos 300 Ausdauer für die Dinojagd auf der Weltkarte ab.',
     pos: { x: 86.0, y: 28.0 },
     hasWorkers: false,
     timeMult: 1.05,
@@ -258,8 +256,8 @@ export const BUILDINGS = {
     name: 'Barrikade',
     shortName: 'Barrikade',
     role: 'Siedlungsverteidigung & Schutzwall',
-    desc: 'Befestigter Schutzwall aus Basaltblöcken, Hartholz-Palisaden und angespitzten Knochenpfählen. Erhöht die Verteidigungskraft deiner Siedlung, schützt die Garnison und reduziert feindliche Plünderungen.',
-    pos: { x: 50.0, y: 74.0 },
+    desc: 'Befestigter Schutzwall aus Basaltblöcken, Hartholz-Palisaden und angespitzten Knochenpfählen am südlichen Dorfrand. Erhöht die Verteidigungskraft deiner Siedlung, schützt die Garnison und reduziert feindliche Plünderungen.',
+    pos: { x: 50.0, y: 97.5 },
     hasWorkers: false,
     timeMult: 1.05,
     baseCost: { meat: 16, wood: 40, stone: 36, fur: 14 },
@@ -309,6 +307,16 @@ export function calcBarricadeStats(level) {
     lootProtectionPct: Math.min(45, 5 + Math.floor((lvl - 1) * 1.5)),
     defenderInjuryShieldPct: Math.min(30, 4 + lvl),
   };
+}
+
+/**
+ * Stark skalierte Betten-Kapazität des Krankenzeltes (4×–5×+ gegenüber Basiswerten),
+ * damit auch große Truppenkontingente vor permanentem Verlust geschützt bleiben.
+ */
+export function calcInfirmaryCapacity(level) {
+  const lvl = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Number(level) || 0)));
+  if (lvl <= 0) return 0;
+  return Math.round(60 + (lvl - 1) * 42 + Math.pow(lvl - 1, 2) * 3.5);
 }
 
 // Epische 5-Stufen-Evolutionsdaten für Dorfgebäude & das Signalfeuer auf der Weltkarte
@@ -434,6 +442,7 @@ export function createBuildingRegistry(getDefaultState) {
     const bMap = curState && curState.buildings ? curState.buildings : {};
     if (((bMap[id] && bMap[id].level) || 0) > 0) return true;
     if (curState && curState.activeBuild && curState.activeBuild.buildingId === id) return true;
+    if (curState && curState.activeBuild2 && curState.activeBuild2.buildingId === id) return true;
     return areRequirementsMet(id, curState);
   }
 
@@ -488,31 +497,22 @@ export function createBuildingRegistry(getDefaultState) {
     });
   }
 
-  // Die 4 neuen Spezialgebäude erscheinen erst im Dorf-UI, sobald ihre Voraussetzungen erfüllt sind
+  // Normale Gebäude hängen ausschließlich von der Signalfeuer-Stufe ab (keine gegenseitigen Abhängigkeiten mehr)
   registry.register('warehouse', {
-    hideUntilUnlocked: true,
-    requirements: [
-      { buildingId: 'lumber', minLevel: 1 },
-      { buildingId: 'quarry', minLevel: 1 },
-    ],
+    hideUntilUnlocked: false,
+    requirements: [{ buildingId: 'bonfire', minLevel: 1 }],
   });
   registry.register('marketplace', {
     hideUntilUnlocked: true,
-    requirements: [
-      { buildingId: 'bonfire', minLevel: 2 },
-      { buildingId: 'hut', minLevel: 1 },
-    ],
+    requirements: [{ buildingId: 'bonfire', minLevel: 2 }],
   });
   registry.register('infirmary', {
     hideUntilUnlocked: true,
-    requirements: [
-      { buildingId: 'bonfire', minLevel: 2 },
-      { buildingId: 'hunter', minLevel: 1 },
-    ],
+    requirements: [{ buildingId: 'bonfire', minLevel: 2 }],
   });
   registry.register('graveyard', {
     hideUntilUnlocked: true,
-    requirements: [{ buildingId: 'infirmary', minLevel: 1 }],
+    requirements: [{ buildingId: 'bonfire', minLevel: 2 }],
   });
 
   return registry;
@@ -614,36 +614,23 @@ export function evaluateVillageBuildingRequirements(state, buildingId, buildingR
       neededLevel: rot.minLevel,
     });
   } else {
-    // 1) Spezifische Freischalt-Voraussetzungen aus der zentralen BuildingRegistry
-    const registryReqs = buildingRegistry.getRequirements(buildingId);
-    if (registryReqs && registryReqs.length > 0) {
-      for (const req of registryReqs) {
-        const rDef = BUILDINGS[req.buildingId];
-        const rLvl = state.buildings[req.buildingId].level;
-        checks.push({
-          label: `${rDef.name} mind. Stufe ${req.minLevel}`,
-          currentText: `St. ${rLvl}/${req.minLevel}`,
-          met: rLvl >= req.minLevel,
-          targetBuildingId: req.buildingId,
-          neededLevel: req.minLevel,
-        });
+    // Alle normalen Gebäude sind voneinander entkoppelt:
+    // Sie hängen für ihr Upgrade ausschließlich von der Signalfeuer-Stufe und den Ressourcen ab.
+    const registryReqs = buildingRegistry.getRequirements(buildingId) || [];
+    let neededBonfireLvl = targetLevel;
+    for (const req of registryReqs) {
+      if (req && req.buildingId === 'bonfire' && Number(req.minLevel) > neededBonfireLvl) {
+        neededBonfireLvl = Math.floor(Number(req.minLevel));
       }
     }
 
-    // 2) STRIKTES HAUPTGEBÄUDE-LIMIT: Kein Gebäude > Großes Signalfeuer
-    // Vermeide doppelte Anzeige wenn unlockReq schon bonfire >= targetLevel prüft
-    const alreadyChecksHigherBonfire = checks.some(
-      (c) => c.targetBuildingId === 'bonfire' && c.neededLevel >= targetLevel
-    );
-    if (!alreadyChecksHigherBonfire) {
-      checks.push({
-        label: `Hauptgebäude-Limit: Signalfeuer mind. Stufe ${targetLevel}`,
-        currentText: `St. ${bonfireLvl}/${targetLevel}`,
-        met: bonfireLvl >= targetLevel,
-        targetBuildingId: 'bonfire',
-        neededLevel: targetLevel,
-      });
-    }
+    checks.push({
+      label: `Signalfeuer mind. Stufe ${neededBonfireLvl}`,
+      currentText: `St. ${bonfireLvl}/${neededBonfireLvl}`,
+      met: bonfireLvl >= neededBonfireLvl,
+      targetBuildingId: 'bonfire',
+      neededLevel: neededBonfireLvl,
+    });
   }
 
   const firstMissing = checks.find((c) => !c.met) || null;
@@ -671,16 +658,23 @@ export function evaluateVillageBuildingRequirements(state, buildingId, buildingR
 
 export function completeActiveBuild({
   state,
+  slot = 1,
   buildingRegistry,
   addInventoryItem,
   addSapphires,
 }) {
-  if (!state.activeBuild) return null;
+  const isSlot2 = slot === 2;
+  const activeJob = isSlot2 ? state.activeBuild2 : state.activeBuild;
+  if (!activeJob) return null;
   const visibleBefore = new Set(buildingRegistry.getVisibleBuildingIds(state));
-  const bId = state.activeBuild.buildingId;
-  const target = state.activeBuild.targetLevel;
+  const bId = activeJob.buildingId;
+  const target = activeJob.targetLevel;
   state.buildings[bId].level = target;
-  state.activeBuild = null;
+  if (isSlot2) {
+    state.activeBuild2 = null;
+  } else {
+    state.activeBuild = null;
+  }
   // Belohnung für Ausbau: Knochen, Saphire & bei Signalfeuer Goldener Knochen + Beschleuniger
   addInventoryItem('bones', 1);
   addSapphires(bId === 'bonfire' ? 10 : 5);
@@ -692,7 +686,7 @@ export function completeActiveBuild({
     .getVisibleBuildingIds(state)
     .filter((id) => !visibleBefore.has(id))
     .map((id) => BUILDINGS[id].name);
-  return { name: BUILDINGS[bId].name, level: target, newlyUnlocked };
+  return { name: BUILDINGS[bId].name, level: target, slot: isSlot2 ? 2 : 1, newlyUnlocked };
 }
 
 export const SPEEDUP_QUEUE_META = {

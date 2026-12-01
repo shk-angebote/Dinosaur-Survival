@@ -16,6 +16,7 @@ interface GameShellProps {
   onSelectPlayerSettlement?: (target: WorldPlayerTarget) => void;
   onOpenProfileModal?: () => void;
   onOpenPowerStatsModal?: () => void;
+  onOpenSecondBuildQueueModal?: () => void;
 }
 
 /**
@@ -32,6 +33,7 @@ export const GameShell: React.FC<GameShellProps> = React.memo(
     onSelectPlayerSettlement,
     onOpenProfileModal,
     onOpenPowerStatsModal,
+    onOpenSecondBuildQueueModal,
   }) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const onSnapshotRef = useRef(onSnapshot);
@@ -40,12 +42,14 @@ export const GameShell: React.FC<GameShellProps> = React.memo(
     const onSelectPlayerRef = useRef(onSelectPlayerSettlement);
     const onOpenProfileRef = useRef(onOpenProfileModal);
     const onOpenPowerStatsRef = useRef(onOpenPowerStatsModal);
+    const onOpenSecondQueueRef = useRef(onOpenSecondBuildQueueModal);
     onSnapshotRef.current = onSnapshot;
     onReadyRef.current = onRuntimeReady;
     onRallyFromMapRef.current = onRequestStartRallyFromMap;
     onSelectPlayerRef.current = onSelectPlayerSettlement;
     onOpenProfileRef.current = onOpenProfileModal;
     onOpenPowerStatsRef.current = onOpenPowerStatsModal;
+    onOpenSecondQueueRef.current = onOpenSecondBuildQueueModal;
 
     useEffect(() => {
       const el = containerRef.current;
@@ -71,6 +75,9 @@ export const GameShell: React.FC<GameShellProps> = React.memo(
         },
         onOpenPowerStatsModal: () => {
           onOpenPowerStatsRef.current?.();
+        },
+        onOpenSecondBuildQueueModal: () => {
+          onOpenSecondQueueRef.current?.();
         },
       });
       onReadyRef.current?.(handle);

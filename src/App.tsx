@@ -4,10 +4,14 @@ import { GameShell } from './components/GameShell';
 import { LeftQueueDrawer } from './components/LeftQueueDrawer';
 import { MailboxDrawer } from './components/MailboxDrawer';
 import { MultiplayerHubDrawer } from './components/MultiplayerHubDrawer';
-import { OffersShopWidget } from './components/OffersShopWidget';
+import {
+  OffersShopWidget,
+  type OffersExternalOpenRequest,
+} from './components/OffersShopWidget';
 import { PlayerPowerStatsModal } from './components/PlayerPowerStatsModal';
 import { PlayerProfileModal } from './components/PlayerProfileModal';
 import { RallyTroopModal } from './components/RallyTroopModal';
+import { SecondBuildQueueModal } from './components/SecondBuildQueueModal';
 import { VillageTrainingWidget } from './components/VillageTrainingWidget';
 import { VolcanoStatusWidget } from './components/VolcanoStatusWidget';
 import { WorldChatDrawer } from './components/WorldChatDrawer';
@@ -41,6 +45,7 @@ import {
   type RallyTargetDTO,
   type RallyTroopsDTO,
 } from './shared/rallyEngine';
+import { SECOND_BUILD_QUEUE_OFFER_ID } from './shared/offersCatalog';
 
 const DEFAULT_RESOURCES: ResourceStock = { meat: 0, wood: 0, stone: 0, fur: 0 };
 const EMPTY_RALLY_TROOP_SNAPSHOT: RallyTroopSnapshot = {
@@ -292,9 +297,35 @@ export default function App() {
   const [selectedPlayerTarget, setSelectedPlayerTarget] = useState<WorldPlayerTarget | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState<boolean>(false);
   const [powerStatsModalOpen, setPowerStatsModalOpen] = useState<boolean>(false);
+  const [secondQueueModalOpen, setSecondQueueModalOpen] = useState<boolean>(false);
+  const [offersExternalOpen, setOffersExternalOpen] = useState<OffersExternalOpenRequest | null>(null);
   const [profileAndPowerData, setProfileAndPowerData] =
     useState<PlayerProfileAndPowerSnapshot | null>(null);
   const { session, myAlliance, sendChat, sendAllianceChat } = useMultiplayer();
+
+  const handleOpenSecondQueueModal = useCallback(() => {
+    setSecondQueueModalOpen(true);
+  }, []);
+
+  const handleUnlockSecondQueueWithSapphires = useCallback(() => {
+    if (!runtimeRef.current) {
+      return { ok: false, message: 'Spiel-Runtime noch nicht bereit.' };
+    }
+    return runtimeRef.current.unlockSecondBuildQueueWithSapphires();
+  }, []);
+
+  const handleOpenPermanentSecondQueueOffer = useCallback(() => {
+    setSecondQueueModalOpen(false);
+    setOffersExternalOpen({
+      tab: 'special',
+      highlightPackageId: SECOND_BUILD_QUEUE_OFFER_ID,
+      nonce: Date.now(),
+    });
+  }, []);
+
+  const handlePermanentSecondQueueUnlocked = useCallback(() => {
+    runtimeRef.current?.activatePermanentSecondBuildQueue();
+  }, []);
 
   const refreshProfileAndPowerData = useCallback(() => {
     if (runtimeRef.current) {
@@ -411,6 +442,7 @@ export default function App() {
         onSelectPlayerSettlement={handleSelectPlayerSettlement}
         onOpenProfileModal={handleOpenProfileModal}
         onOpenPowerStatsModal={handleOpenPowerStatsModal}
+        onOpenSecondBuildQueueModal={handleOpenSecondQueueModal}
       />
       <PlayerProfileModal
         open={profileModalOpen}
@@ -426,6 +458,14 @@ export default function App() {
         playerName={profileAndPowerData?.profile.displayName}
         onClose={() => setPowerStatsModalOpen(false)}
       />
+      <SecondBuildQueueModal
+        open={secondQueueModalOpen}
+        sapphires={sapphires}
+        status={leftDrawerQueues?.secondBuildQueue || null}
+        onClose={() => setSecondQueueModalOpen(false)}
+        onUnlockWithSapphires={handleUnlockSecondQueueWithSapphires}
+        onOpenPermanentOffer={handleOpenPermanentSecondQueueOffer}
+      />
       <LeftQueueDrawer
         visible={started && (activeTab === 'village' || activeTab === 'worldmap')}
         queues={leftDrawerQueues}
@@ -437,6 +477,7 @@ export default function App() {
         onOpenDailyLogin={handleOpenDailyLoginFromDrawer}
         onOpenVip={handleOpenVipFromDrawer}
         onOpenSpeedup={handleOpenSpeedupModal}
+        onOpenSecondQueueUnlock={handleOpenSecondQueueModal}
       />
       <VillageTrainingWidget
         visible={false}
@@ -460,7 +501,9 @@ export default function App() {
       <OffersShopWidget
         visible={started}
         playerId={session.uid}
+        externalOpenRequest={offersExternalOpen}
         onGrantRewards={handleGrantMailRewards}
+        onPermanentSecondQueueUnlocked={handlePermanentSecondQueueUnlocked}
       />
       <AllianceDashboard
         isTabActive={activeTab === 'alliance'}

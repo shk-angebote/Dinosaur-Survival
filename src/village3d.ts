@@ -93,12 +93,12 @@ const BUILDING_LAYOUTS: Record<BuildingId, BuildingLayout> = {
   clubman: { x: 9.6, z: 5.8, radius: 2.2, hitHeight: 2.2, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
   dinorider: { x: -6.8, z: 12.2, radius: 2.4, hitHeight: 2.4, labelOffsetY: 0.2, labelOffsetZ: 2.15 },
   scout: { x: 6.8, z: 12.0, radius: 1.95, hitHeight: 3.8, labelOffsetY: 0.2, labelOffsetZ: 1.85 },
-  workshop: { x: 0.0, z: 15.0, radius: 2.05, hitHeight: 3.1, labelOffsetY: 0.2, labelOffsetZ: 1.85 },
+  workshop: { x: 0.0, z: 14.0, radius: 2.05, hitHeight: 3.1, labelOffsetY: 0.2, labelOffsetZ: 1.85 },
   warehouse: { x: -14.4, z: -7.8, radius: 2.15, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
   marketplace: { x: 14.6, z: -7.0, radius: 2.15, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
   infirmary: { x: -14.2, z: 12.2, radius: 2.15, hitHeight: 2.5, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
   graveyard: { x: 14.2, z: 12.0, radius: 2.15, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
-  barricade: { x: 0.0, z: 8.6, radius: 2.25, hitHeight: 2.6, labelOffsetY: 0.22, labelOffsetZ: 1.95 }
+  barricade: { x: 0.0, z: 17.6, radius: 2.5, hitHeight: 2.9, labelOffsetY: 0.3, labelOffsetZ: 1.75 }
 };
 
 const BUILDING_IDS = Object.keys(BUILDING_LAYOUTS) as BuildingId[];
@@ -113,7 +113,7 @@ const _dummy = new THREE.Object3D();
 
 // Fixed isometric viewing direction (strictly locked — never orbits/rotates)
 const FIXED_CAM_DIR = new THREE.Vector3(0.0, 1.08, 0.94).normalize();
-const PAN_BOUNDS = { minX: -15.5, maxX: 15.5, minZ: -14.5, maxZ: 16.0 };
+const PAN_BOUNDS = { minX: -15.5, maxX: 15.5, minZ: -14.5, maxZ: 18.8 };
 const ZOOM_BOUNDS = { min: 15.0, max: 42.0 };
 
 interface BuildingRig {
@@ -2644,58 +2644,151 @@ function buildBarricade(mats: SharedMaterials): {
   update: (t: number, dt: number, snap: BuildingSnapshot | undefined, g: VillageSnapshot) => void;
 } {
   const group = new THREE.Group();
-  addTerracePad(group, 4.6, 3.6, mats, true);
+  const wallSpan = 39.0; // Durchgehender Schutzwall über die gesamte Dorfbreite (x = -19.5 .. +19.5)
+  const halfSpan = wallSpan * 0.5;
+  const gateHalfW = 2.05;
 
-  // Heavy basalt defensive wall base
-  const wallBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.72, 1.05), mats.basalt);
-  wallBase.position.set(0, 0.52, 0.12);
-  wallBase.castShadow = true;
-  wallBase.receiveShadow = true;
-  group.add(wallBase);
+  // Durchgehendes Basalt-Fundamentband unter dem gesamten Wall
+  const foundation = new THREE.Mesh(
+    new THREE.BoxGeometry(wallSpan + 1.2, 0.28, 2.35),
+    mats.dirtPad
+  );
+  foundation.position.set(0, 0.14, 0.05);
+  foundation.receiveShadow = true;
+  group.add(foundation);
 
-  // Two flanking basalt bastion pillars
-  for (const bx of [-1.52, 1.52]) {
-    const bastion = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 1.65, 6), mats.basaltDark);
-    bastion.position.set(bx, 0.98, 0.14);
-    bastion.castShadow = true;
-    group.add(bastion);
+  // Zwei durchgehende Hauptwall-Flügel links und rechts vom zentralen Dorftor
+  const wingLen = halfSpan - gateHalfW;
+  const wingCenterOffset = gateHalfW + wingLen * 0.5;
+  for (const side of [-1, 1]) {
+    const wallCore = new THREE.Mesh(new THREE.BoxGeometry(wingLen, 1.02, 1.24), mats.basalt);
+    wallCore.position.set(side * wingCenterOffset, 0.68, 0.0);
+    wallCore.castShadow = true;
+    wallCore.receiveShadow = true;
+    group.add(wallCore);
+
+    // Wehrgang / obere Basalt-Brüstung
+    const walkway = new THREE.Mesh(new THREE.BoxGeometry(wingLen, 0.18, 1.44), mats.basaltDark);
+    walkway.position.set(side * wingCenterOffset, 1.24, 0.0);
+    walkway.castShadow = true;
+    walkway.receiveShadow = true;
+    group.add(walkway);
+
+    // Äußere Zinnenkante zur Wildnis hin
+    const parapet = new THREE.Mesh(new THREE.BoxGeometry(wingLen, 0.28, 0.24), mats.stoneLight);
+    parapet.position.set(side * wingCenterOffset, 1.44, 0.56);
+    parapet.castShadow = true;
+    group.add(parapet);
   }
 
-  // Sharpened hardwood palisade stakes along the crest
-  for (let i = -5; i <= 5; i++) {
-    const px = i * 0.24;
-    const h = 1.25 + ((Math.abs(i) % 2) * 0.18);
-    const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.09, h, 5), mats.woodDark);
-    stake.position.set(px, 0.85 + h * 0.35, 0.12);
-    stake.rotation.x = 0.14;
-    stake.castShadow = true;
-    group.add(stake);
+  // Zentrales befestigtes Torhaus (Mitte des Schutzwalls bei x = 0)
+  const gateLintel = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW * 2 + 0.9, 0.54, 1.56), mats.basaltDark);
+  gateLintel.position.set(0, 2.26, 0.0);
+  gateLintel.castShadow = true;
+  gateLintel.receiveShadow = true;
+  group.add(gateLintel);
+
+  const gateCrest = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW * 2 + 0.4, 0.22, 1.66), mats.bronze);
+  gateCrest.position.set(0, 2.58, 0.0);
+  gateCrest.castShadow = true;
+  group.add(gateCrest);
+
+  // Schwere Torflügel mit Bronze-Bändern
+  const gateDoor = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW * 1.82, 1.88, 0.24), mats.woodDark);
+  gateDoor.position.set(0, 1.08, 0.14);
+  gateDoor.castShadow = true;
+  group.add(gateDoor);
+
+  for (const bandY of [0.68, 1.44]) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW * 1.76, 0.11, 0.3), mats.bronze);
+    band.position.set(0, bandY, 0.14);
+    group.add(band);
   }
 
-  // Forward-angled bone spikes & chevau-de-frise defense spikes
-  for (const sx of [-1.05, -0.52, 0.0, 0.52, 1.05]) {
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.72, 5), mats.bone);
-    spike.position.set(sx, 0.62, 0.72);
-    spike.rotation.x = 0.78;
-    spike.castShadow = true;
-    group.add(spike);
-  }
-
-  // Twin glowing ember watch-braziers atop the bastions
+  // Bastions-Türme entlang des gesamten Schutzwalls (inkl. Tortürme und Eckbastionen)
+  const bastionXs = [-19.2, -13.4, -7.6, -2.2, 2.2, 7.6, 13.4, 19.2];
   const braziers: THREE.Mesh[] = [];
-  for (const bx of [-1.52, 1.52]) {
-    const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), mats.amberGlow);
-    flame.position.set(bx, 1.92, 0.14);
+  for (let i = 0; i < bastionXs.length; i++) {
+    const bx = bastionXs[i];
+    const isGateTower = Math.abs(bx) < 3.0;
+    const isCornerTower = Math.abs(bx) > 18.0;
+    const h = isGateTower ? 2.75 : isCornerTower ? 2.35 : 2.02;
+    const rTop = isGateTower ? 0.56 : 0.44;
+    const rBot = isGateTower ? 0.68 : 0.54;
+
+    const bastion = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 6), mats.basaltDark);
+    bastion.position.set(bx, h * 0.5 + 0.12, 0.06);
+    bastion.castShadow = true;
+    bastion.receiveShadow = true;
+    group.add(bastion);
+
+    const collar = new THREE.Mesh(
+      new THREE.CylinderGeometry(rTop + 0.08, rTop + 0.04, 0.16, 6),
+      mats.bronze
+    );
+    collar.position.set(bx, h + 0.12, 0.06);
+    group.add(collar);
+
+    const flame = new THREE.Mesh(
+      new THREE.OctahedronGeometry(isGateTower ? 0.23 : 0.18, 0),
+      mats.amberGlow
+    );
+    flame.position.set(bx, h + 0.36, 0.06);
     group.add(flame);
     braziers.push(flame);
   }
+
+  // Instanced zugespitzte Hartholz-Palisaden entlang beider Wallflügel (Zero-GC InstancedMesh)
+  const stakePositions: Array<{ x: number; h: number }> = [];
+  for (let sx = -18.5; sx <= 18.5; sx += 0.46) {
+    if (Math.abs(sx) < gateHalfW + 0.45) continue;
+    const nearBastion = bastionXs.some((bx) => Math.abs(sx - bx) < 0.62);
+    if (nearBastion) continue;
+    const alt = Math.abs(Math.round(sx * 2)) % 2;
+    stakePositions.push({ x: sx, h: 1.32 + alt * 0.24 });
+  }
+  const stakeGeo = new THREE.CylinderGeometry(0.035, 0.1, 1.0, 5);
+  const stakeInst = new THREE.InstancedMesh(stakeGeo, mats.woodDark, stakePositions.length);
+  stakeInst.castShadow = true;
+  stakeInst.receiveShadow = true;
+  for (let i = 0; i < stakePositions.length; i++) {
+    const sp = stakePositions[i];
+    _dummy.position.set(sp.x, 1.18 + sp.h * 0.35, 0.22);
+    _dummy.rotation.set(0.16, (i % 5) * 0.3, 0);
+    _dummy.scale.set(1, sp.h, 1);
+    _dummy.updateMatrix();
+    stakeInst.setMatrixAt(i, _dummy.matrix);
+  }
+  stakeInst.instanceMatrix.needsUpdate = true;
+  stakeInst.computeBoundingSphere();
+  group.add(stakeInst);
+
+  // Instanced nach vorn gerichtete Knochen-Abwehrstacheln entlang der gesamten Front
+  const spikeXs: number[] = [];
+  for (let kx = -18.2; kx <= 18.2; kx += 0.92) {
+    if (Math.abs(kx) < gateHalfW + 0.25) continue;
+    spikeXs.push(kx);
+  }
+  const spikeGeo = new THREE.ConeGeometry(0.095, 0.82, 5);
+  const spikeInst = new THREE.InstancedMesh(spikeGeo, mats.bone, spikeXs.length);
+  spikeInst.castShadow = true;
+  for (let i = 0; i < spikeXs.length; i++) {
+    _dummy.position.set(spikeXs[i], 0.68, 0.88);
+    _dummy.rotation.set(0.84, 0, ((i % 3) - 1) * 0.08);
+    _dummy.scale.set(1, 1, 1);
+    _dummy.updateMatrix();
+    spikeInst.setMatrixAt(i, _dummy.matrix);
+  }
+  spikeInst.instanceMatrix.needsUpdate = true;
+  spikeInst.computeBoundingSphere();
+  group.add(spikeInst);
 
   return {
     group,
     update: (t) => {
       for (let i = 0; i < braziers.length; i++) {
-        braziers[i].rotation.y = t * 1.8 + i * 1.5;
-        braziers[i].scale.setScalar(0.95 + Math.sin(t * 4.2 + i) * 0.12);
+        braziers[i].rotation.y = t * 1.8 + i * 0.9;
+        braziers[i].scale.setScalar(0.94 + Math.sin(t * 4.2 + i * 0.8) * 0.12);
       }
     }
   };
@@ -3112,21 +3205,58 @@ class Village3DController implements Village3DAPI {
       const root = new THREE.Group();
       root.position.set(lay.x, 0, lay.z);
 
-      addContactShadow(root, lay.radius, mats);
+      if (id === 'barricade') {
+        // Durchgehender Kontaktschatten unter dem gesamten Südwall
+        const wallShadow = new THREE.Mesh(new THREE.PlaneGeometry(40.2, 3.1), mats.shadowDisc);
+        wallShadow.rotation.x = -Math.PI / 2;
+        wallShadow.position.set(0, 0.025, 0.1);
+        root.add(wallShadow);
+      } else {
+        addContactShadow(root, lay.radius, mats);
+      }
 
       const variant = this.buildBuildingVariantForTier(id, 0);
       root.add(variant.group);
 
-      const unbuilt = createUnbuiltPlot(lay.radius, mats);
+      let unbuilt: THREE.Group;
+      if (id === 'barricade') {
+        // Unbebauter Bauplatz über die gesamte untere Dorfbreite (Grenzmarkierung + Basalt-Rohsteine)
+        unbuilt = new THREE.Group();
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(39.0, 0.14, 1.65), mats.dirtPad);
+        strip.position.set(0, 0.07, 0.05);
+        strip.receiveShadow = true;
+        unbuilt.add(strip);
+        const postGeo = new THREE.CylinderGeometry(0.08, 0.11, 0.75, 5);
+        for (let px = -19.0; px <= 19.0; px += 3.8) {
+          const post = new THREE.Mesh(postGeo, mats.woodDark);
+          post.position.set(px, 0.38, 0.05);
+          post.castShadow = true;
+          unbuilt.add(post);
+        }
+        const rope = new THREE.Mesh(new THREE.BoxGeometry(38.4, 0.06, 0.06), mats.thatch);
+        rope.position.set(0, 0.56, 0.05);
+        unbuilt.add(rope);
+      } else {
+        unbuilt = createUnbuiltPlot(lay.radius, mats);
+      }
       unbuilt.visible = false;
       root.add(unbuilt);
 
-      const scaffold = createScaffoldOverlay(lay.radius, mats);
+      const scaffold = createScaffoldOverlay(id === 'barricade' ? 3.2 : lay.radius, mats);
+      if (id === 'barricade') {
+        // Zusätzliche Baugerüst-Balken links und rechts über den Wall
+        const sideBeamGeo = new THREE.BoxGeometry(36.0, 0.1, 0.12);
+        const topRail = new THREE.Mesh(sideBeamGeo, mats.woodDark);
+        topRail.position.set(0, 1.45, 0.92);
+        scaffold.group.add(topRail);
+      }
       root.add(scaffold.group);
 
-      // Dedicated raycast hit cylinder on Layer 1 so raycasts never touch visual submeshes
+      // Dedicated raycast hit mesh on Layer 1 so raycasts never touch visual submeshes
       const hitMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(lay.radius * 0.92, lay.radius * 1.0, lay.hitHeight, 8),
+        id === 'barricade'
+          ? new THREE.BoxGeometry(39.2, lay.hitHeight, 2.8)
+          : new THREE.CylinderGeometry(lay.radius * 0.92, lay.radius * 1.0, lay.hitHeight, 8),
         mats.hitMat
       );
       hitMesh.position.y = lay.hitHeight * 0.5;

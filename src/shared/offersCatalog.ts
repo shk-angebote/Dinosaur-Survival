@@ -36,7 +36,11 @@ export interface OfferPackageDefinition {
   sapphires?: number;
   resources?: Partial<Record<ResourceKey, number>>;
   items?: MailRewardItem[];
+  /** Schaltet Bauschleife 2 dauerhaft für diese PlayerID frei */
+  unlocksSecondBuildQueue?: boolean;
 }
+
+export const SECOND_BUILD_QUEUE_OFFER_ID = 'special_second_build_queue_perm';
 
 export const OFFER_TABS: OfferTabDefinition[] = [
   {
@@ -221,6 +225,23 @@ export const OFFER_PACKAGES: OfferPackageDefinition[] = [
 
   // ==================== TAB 3: SPEZIALANGEBOTE ====================
   {
+    id: SECOND_BUILD_QUEUE_OFFER_ID,
+    tab: 'special',
+    title: '2. Bauschleife (Dauerhaft)',
+    subtitle: 'Schaltet den zweiten Bauslot dauerhaft für diese PlayerID frei — baue zwei Gebäude gleichzeitig aus!',
+    priceEur: 3.49,
+    priceLabel: '3,49 €',
+    highlight: 'Permanent',
+    valueBadge: 'Bauschleife 2',
+    accentTone: 'gold',
+    purchaseLimit: 1,
+    limitLabel: '1× pro Spieler',
+    unlocksSecondBuildQueue: true,
+    items: [
+      { id: 'speedup_build_1h', label: 'Bau-Beschleuniger (1 Std.)', quantity: 2 },
+    ],
+  },
+  {
     id: 'special_hero_relics',
     tab: 'special',
     title: 'Helden-Reliquiar',
@@ -374,11 +395,17 @@ export function getAvailableStarterOfferCount(counts: Record<string, number>): n
   ).length;
 }
 
+export function hasPurchasedPermanentSecondBuildQueue(playerId?: string | null): boolean {
+  const counts = getOfferPurchaseCounts(playerId);
+  return (counts[SECOND_BUILD_QUEUE_OFFER_ID] || 0) >= 1;
+}
+
 export interface OfferPurchaseResult {
   ok: boolean;
   message: string;
   pkg?: OfferPackageDefinition;
   nextCounts: Record<string, number>;
+  unlocksSecondBuildQueue?: boolean;
   rewardPayload?: {
     resources?: Partial<Record<ResourceKey, number>>;
     sapphires?: number;
@@ -388,6 +415,9 @@ export interface OfferPurchaseResult {
 
 export function formatOfferRewardSummaryLines(pkg: OfferPackageDefinition): string[] {
   const lines: string[] = [];
+  if (pkg.unlocksSecondBuildQueue) {
+    lines.push('2. Bauschleife dauerhaft freigeschaltet');
+  }
   if (pkg.sapphires && pkg.sapphires > 0) {
     lines.push(`${pkg.sapphires.toLocaleString('de-DE')} Saphire`);
   }
@@ -458,9 +488,12 @@ export function executeOfferTestPurchase(opts: {
 
   return {
     ok: true,
-    message: `„${pkg.title}“ erfolgreich erworben! Alle Inhalte wurden sofort direkt gutgeschrieben.`,
+    message: pkg.unlocksSecondBuildQueue
+      ? `„${pkg.title}“ erworben! Bauschleife 2 ist ab sofort dauerhaft für deine PlayerID aktiv.`
+      : `„${pkg.title}“ erfolgreich erworben! Alle Inhalte wurden sofort direkt gutgeschrieben.`,
     pkg,
     nextCounts,
+    unlocksSecondBuildQueue: Boolean(pkg.unlocksSecondBuildQueue),
     rewardPayload,
   };
 }

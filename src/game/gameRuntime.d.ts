@@ -161,9 +161,20 @@ export interface LeftDrawerDailyTaskSnapshot {
   buildingId?: string;
 }
 
+export interface LeftDrawerSecondBuildQueueSnapshot {
+  isPermanent: boolean;
+  unlockedUntil: number | null;
+  isUnlocked: boolean;
+  sapphireCost: number;
+  durationHours: number;
+  permanentPriceLabel: string;
+}
+
 export interface LeftDrawerQueuesSnapshot {
   nowMs: number;
   activeBuild: LeftDrawerBuildJobSnapshot | null;
+  activeBuild2: LeftDrawerBuildJobSnapshot | null;
+  secondBuildQueue: LeftDrawerSecondBuildQueueSnapshot;
   nextUpgradeableBuildingId: string;
   nextUpgradeableBuildingName: string;
   activeResearch: LeftDrawerResearchJobSnapshot | null;
@@ -338,6 +349,8 @@ export interface GameRuntimeHandle {
     newName: string,
     paymentMethod: 'sapphires' | 'token'
   ) => NeighborActionResult;
+  unlockSecondBuildQueueWithSapphires: () => NeighborActionResult;
+  activatePermanentSecondBuildQueue: () => NeighborActionResult;
   forceSave: () => void;
 }
 
@@ -347,6 +360,7 @@ export interface GameRuntimeHooks {
   onSelectPlayerSettlement?: (target: WorldPlayerTarget) => void;
   onOpenProfileModal?: () => void;
   onOpenPowerStatsModal?: () => void;
+  onOpenSecondBuildQueueModal?: () => void;
 }
 
 export function initGameRuntime(hooks?: GameRuntimeHooks): GameRuntimeHandle;

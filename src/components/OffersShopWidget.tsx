@@ -17,10 +17,18 @@ import {
 } from '../shared/offersCatalog';
 import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
 
+export interface OffersExternalOpenRequest {
+  tab?: OfferTabId;
+  highlightPackageId?: string;
+  nonce: number;
+}
+
 interface OffersShopWidgetProps {
   visible?: boolean;
   playerId?: string | null;
+  externalOpenRequest?: OffersExternalOpenRequest | null;
   onGrantRewards: (payload: MailRewardGrantPayload) => void;
+  onPermanentSecondQueueUnlocked?: () => void;
 }
 
 const RESOURCE_DISPLAY: Array<{ key: 'meat' | 'wood' | 'stone' | 'fur'; label: string; color: string }> = [
@@ -37,7 +45,9 @@ function formatNumDe(n: number): string {
 export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
   visible = true,
   playerId,
+  externalOpenRequest = null,
   onGrantRewards,
+  onPermanentSecondQueueUnlocked,
 }) => {
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<OfferTabId>('starter');
@@ -47,11 +57,23 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
   );
   const [hasUnseen, setHasUnseen] = useState<boolean>(() => hasUnseenOffersCatalog());
   const [confirmPkg, setConfirmPkg] = useState<OfferPackageDefinition | null>(null);
+  const [highlightedPkgId, setHighlightedPkgId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
     setPurchaseCounts(getOfferPurchaseCounts(playerId));
   }, [playerId]);
+
+  useEffect(() => {
+    if (!externalOpenRequest || !externalOpenRequest.nonce) return;
+    if (externalOpenRequest.tab) {
+      setActiveTab(externalOpenRequest.tab);
+    }
+    setHighlightedPkgId(externalOpenRequest.highlightPackageId || null);
+    setFeedback(null);
+    setConfirmPkg(null);
+    setOpen(true);
+  }, [externalOpenRequest]);
 
   useEffect(() => {
     let rafId = 0;
@@ -161,6 +183,9 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
         items: result.rewardPayload.items,
       });
     }
+    if (result.unlocksSecondBuildQueue) {
+      onPermanentSecondQueueUnlocked?.();
+    }
     setFeedback({ tone: 'ok', text: result.message });
     setConfirmPkg(null);
   };
@@ -177,6 +202,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
         aria-label="Angebote öffnen"
         onClick={() => {
           setFeedback(null);
+          setHighlightedPkgId(null);
           setOpen((prev) => !prev);
         }}
       >
@@ -299,6 +325,14 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                     <article
                       key={pkg.id}
                       className={`offers-card is-${pkg.accentTone}${soldOut ? ' is-soldout' : ''}`}
+                      style={
+                        highlightedPkgId === pkg.id
+                          ? {
+                              boxShadow:
+                                '0 0 0 2px rgba(251, 191, 36, 0.85), 0 12px 28px rgba(234, 88, 12, 0.35)',
+                            }
+                          : undefined
+                      }
                     >
                       <div className="offers-card-head">
                         <div className="offers-card-title-wrap">
@@ -326,6 +360,13 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                       </div>
 
                       <div className="offers-rewards-grid">
+                        {pkg.unlocksSecondBuildQueue && (
+                          <div className="offers-reward-chip is-item">
+                            <span className="offers-reward-dot" style={{ background: '#fb923c' }} />
+                            <span className="offers-reward-name">2. Bauschleife</span>
+                            <strong className="offers-reward-qty mono">Dauerhaft</strong>
+                          </div>
+                        )}
                         {pkg.sapphires && pkg.sapphires > 0 && (
                           <div className="offers-reward-chip is-sapphire">
                             <span className="offers-reward-dot" style={{ background: '#38bdf8' }} />
@@ -409,6 +450,14 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                   </p>
 
                   <div className="offers-confirm-summary">
+                    {confirmPkg.unlocksSecondBuildQueue && (
+                      <div className="offers-confirm-row">
+                        <span>2. Bauschleife (PlayerID)</span>
+                        <strong className="mono" style={{ color: '#fbbf24' }}>
+                          Dauerhaft aktiv
+                        </strong>
+                      </div>
+                    )}
                     {confirmPkg.sapphires && confirmPkg.sapphires > 0 && (
                       <div className="offers-confirm-row">
                         <span>Saphire</span>

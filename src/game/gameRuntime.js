@@ -20,6 +20,8 @@ import {
   refundResourceStock,
   calcStaminaRegenIntervalMs,
   applyStaminaRegenTick,
+  getNextMarketResetInfo,
+  isMarketStaminaClaimReady,
   executeMarketStaminaClaim,
   calcWarehouseSafeCaps,
   calculateEconomyRates,
@@ -43,6 +45,7 @@ import {
   evaluateVillageBuildingRequirements,
   completeActiveBuild,
   calcBarricadeStats,
+  calcInfirmaryCapacity,
   SPEEDUP_QUEUE_META,
   getMatchingSpeedupDefinitions,
   computeSpeedupExcessRefund,
@@ -58,6 +61,9 @@ import {
   getRedeemedGiftCodesForPlayer,
   redeemGiftCodeForPlayer,
 } from '../shared/giftCodeStore';
+import {
+  hasPurchasedPermanentSecondBuildQueue,
+} from '../shared/offersCatalog';
 import {
   WORLD_TILE_SIZE,
   WORLD_GRID_COLS,
@@ -156,31 +162,37 @@ export function initGameRuntime(hooks = {}) {
             id: 'slinger',
             name: 'Steinschleuderer',
             role: 'Fernkampf',
-            batchSize: 15,
-            batchPerLevel: 5,
+            batchSize: 60,
+            batchPerLevel: 35,
+            batchQuad: 6.2,
             powerPerUnit: 14,
-            durationSec: 28,
-            cost: { meat: 18, wood: 14, stone: 12 }
+            secPerUnit: 4.5,
+            durationSec: 270,
+            cost: { meat: 48, wood: 38, stone: 32 }
           },
           clubman: {
             id: 'clubman',
             name: 'Keulenschwinger',
             role: 'Nahkampf',
-            batchSize: 15,
-            batchPerLevel: 5,
+            batchSize: 60,
+            batchPerLevel: 35,
+            batchQuad: 6.2,
             powerPerUnit: 16,
-            durationSec: 32,
-            cost: { meat: 20, wood: 18, fur: 6 }
+            secPerUnit: 5.0,
+            durationSec: 300,
+            cost: { meat: 52, wood: 44, fur: 18 }
           },
           dinorider: {
             id: 'dinorider',
             name: 'Dinoreiter',
             role: 'Tank',
-            batchSize: 10,
-            batchPerLevel: 3,
+            batchSize: 40,
+            batchPerLevel: 24,
+            batchQuad: 4.2,
             powerPerUnit: 42,
-            durationSec: 50,
-            cost: { meat: 34, wood: 22, stone: 16, fur: 14 }
+            secPerUnit: 7.5,
+            durationSec: 300,
+            cost: { meat: 84, wood: 56, stone: 40, fur: 34 }
           }
         };
 
@@ -1358,6 +1370,8 @@ export function initGameRuntime(hooks = {}) {
           heroCaveFreeAt: 0,
           stamina: 120,
           marketClaimAt: 0,
+          secondBuildQueueUnlockedUntil: null,
+          isSecondBuildQueuePermanent: false,
           dailyLogin: Object.freeze({
             lastClaimDate: null,
             streak: 0,
@@ -1407,6 +1421,9 @@ export function initGameRuntime(hooks = {}) {
             fallenTroops: { ...INITIAL_GAME_STATE.fallenTroops },
             inRallyTroops: {},       // { [rallyId]: { slinger, clubman, dinorider } }
             activeBuild: null,       // { buildingId, targetLevel, startedAt, endsAt }
+            activeBuild2: null,      // 2. Bauschleife: { buildingId, targetLevel, startedAt, endsAt }
+            secondBuildQueueUnlockedUntil: INITIAL_GAME_STATE.secondBuildQueueUnlockedUntil,
+            isSecondBuildQueuePermanent: INITIAL_GAME_STATE.isSecondBuildQueuePermanent,
             activeResearch: null,    // { techId, startedAt, endsAt }
             activeTrainings: {       // Parallel-Ausbildung für alle 3 Truppentypen gleichzeitig
               slinger: null,
@@ -1819,6 +1836,13 @@ export function initGameRuntime(hooks = {}) {
                 return slots;
               })(),
               activeTraining: null,
+              activeBuild2: parsed.activeBuild2 && typeof parsed.activeBuild2 === 'object' ? parsed.activeBuild2 : null,
+              secondBuildQueueUnlockedUntil:
+                Number.isFinite(Number(parsed.secondBuildQueueUnlockedUntil)) &&
+                Number(parsed.secondBuildQueueUnlockedUntil) > 0
+                  ? Number(parsed.secondBuildQueueUnlockedUntil)
+                  : null,
+              isSecondBuildQueuePermanent: Boolean(parsed.isSecondBuildQueuePermanent),
               activeHealing: parsed.activeHealing && typeof parsed.activeHealing === 'object' ? parsed.activeHealing : null,
               volcanoGarrison:
                 parsed.volcanoGarrison && typeof parsed.volcanoGarrison === 'object'
@@ -3234,9 +3258,10 @@ export function initGameRuntime(hooks = {}) {
             let resolvedKind = target;
             let resolvedTargetId = null;
             if (target === 'general') {
-              if (state.activeBuild) {
+              const allBuilds = getAllActiveBuilds().sort((a, b) => a.job.endsAt - b.job.endsAt);
+              if (allBuilds.length > 0) {
                 resolvedKind = 'build';
-                resolvedTargetId = state.activeBuild.buildingId;
+                resolvedTargetId = allBuilds[0].job.buildingId;
               } else if (state.activeResearch) {
                 resolvedKind = 'research';
                 resolvedTargetId = state.activeResearch.techId;
@@ -3251,6 +3276,14 @@ export function initGameRuntime(hooks = {}) {
                 showToast('Kein aktiver Bau, Forschung, Training oder Heilung zum Beschleunigen.', 'warn');
                 return;
               }
+            } else if (target === 'build') {
+              const allBuilds = getAllActiveBuilds().sort((a, b) => a.job.endsAt - b.job.endsAt);
+              if (allBuilds.length === 0) {
+                SoundFX.play('error');
+                showToast('Kein aktiver Gebäude-Ausbau zum Beschleunigen.', 'warn');
+                return;
+              }
+              resolvedTargetId = allBuilds[0].job.buildingId;
             } else if (target === 'train') {
               const soonest = getAllActiveTrainings().sort((a, b) => a.endsAt - b.endsAt)[0];
               if (!soonest) {
@@ -3264,15 +3297,112 @@ export function initGameRuntime(hooks = {}) {
           }
         }
 
+        const SECOND_BUILD_QUEUE_SAPPHIRE_COST = 1500;
+        const SECOND_BUILD_QUEUE_DURATION_MS = 72 * 60 * 60 * 1000;
+
+        function isSecondBuildQueuePermanentUnlocked() {
+          if (state?.isSecondBuildQueuePermanent) return true;
+          const pid = typeof getImmutablePlayerId === 'function' ? getImmutablePlayerId() : mpWorld?.session?.uid;
+          if (pid && hasPurchasedPermanentSecondBuildQueue(pid)) {
+            if (state) state.isSecondBuildQueuePermanent = true;
+            return true;
+          }
+          return false;
+        }
+
+        function isSecondBuildQueueActive(now = Date.now()) {
+          if (isSecondBuildQueuePermanentUnlocked()) return true;
+          const until = Number(state?.secondBuildQueueUnlockedUntil || 0);
+          return until > now;
+        }
+
+        function getAllActiveBuilds() {
+          const list = [];
+          if (state?.activeBuild && state.activeBuild.buildingId) {
+            list.push({ slot: 1, job: state.activeBuild });
+          }
+          if (state?.activeBuild2 && state.activeBuild2.buildingId) {
+            list.push({ slot: 2, job: state.activeBuild2 });
+          }
+          return list;
+        }
+
+        function getActiveBuildEntryForBuilding(buildingId) {
+          if (!buildingId) return null;
+          if (state?.activeBuild && state.activeBuild.buildingId === buildingId) {
+            return { slot: 1, job: state.activeBuild };
+          }
+          if (state?.activeBuild2 && state.activeBuild2.buildingId === buildingId) {
+            return { slot: 2, job: state.activeBuild2 };
+          }
+          return null;
+        }
+
+        function getFreeBuildSlot(now = Date.now()) {
+          if (!state?.activeBuild) return 1;
+          if (isSecondBuildQueueActive(now) && !state?.activeBuild2) return 2;
+          return null;
+        }
+
+        function openSecondBuildQueueUnlockModal() {
+          if (typeof SoundFX !== 'undefined' && typeof SoundFX.play === 'function') {
+            SoundFX.play('tap');
+          }
+          if (typeof hooks.onOpenSecondBuildQueueModal === 'function') {
+            hooks.onOpenSecondBuildQueueModal();
+          }
+        }
+
+        function unlockSecondBuildQueueWithSapphires() {
+          const now = Date.now();
+          if (isSecondBuildQueuePermanentUnlocked()) {
+            return { ok: true, message: '2. Bauschleife ist bereits dauerhaft freigeschaltet.' };
+          }
+          const have = getSapphireBalance();
+          if (have < SECOND_BUILD_QUEUE_SAPPHIRE_COST) {
+            SoundFX.play('error');
+            const msg = `Nicht genügend Saphire (${fmtNum(have)} / ${fmtNum(SECOND_BUILD_QUEUE_SAPPHIRE_COST)}).`;
+            showToast(msg, 'err');
+            return { ok: false, message: msg };
+          }
+          state.sapphires = have - SECOND_BUILD_QUEUE_SAPPHIRE_COST;
+          const baseStart = Math.max(now, Number(state.secondBuildQueueUnlockedUntil || 0));
+          state.secondBuildQueueUnlockedUntil = baseStart + SECOND_BUILD_QUEUE_DURATION_MS;
+          SoundFX.play('complete');
+          const msg = '2. Bauschleife für 3 Tage (72 Std.) freigeschaltet!';
+          showToast(msg, 'ok');
+          saveState();
+          renderAll();
+          if (openSheet) renderSheet();
+          if (typeof emitSnapshot === 'function') emitSnapshot();
+          return { ok: true, message: msg };
+        }
+
+        function activatePermanentSecondBuildQueue() {
+          state.isSecondBuildQueuePermanent = true;
+          state.secondBuildQueueUnlockedUntil = null;
+          SoundFX.play('complete');
+          showToast('2. Bauschleife dauerhaft für deine PlayerID freigeschaltet!', 'ok');
+          saveState();
+          renderAll();
+          if (openSheet) renderSheet();
+          if (typeof emitSnapshot === 'function') emitSnapshot();
+        }
+
         function resolveActiveSpeedupJob(kind, targetId = null) {
           if (kind === 'build') {
-            if (!state.activeBuild) return null;
-            const bDef = BUILDINGS[state.activeBuild.buildingId];
+            let entry = targetId ? getActiveBuildEntryForBuilding(targetId) : null;
+            if (!entry) {
+              entry = getAllActiveBuilds().sort((a, b) => a.job.endsAt - b.job.endsAt)[0] || null;
+            }
+            if (!entry || !entry.job) return null;
+            const bDef = BUILDINGS[entry.job.buildingId];
             return {
               kind: 'build',
-              targetId: state.activeBuild.buildingId,
-              job: state.activeBuild,
-              label: `${bDef ? bDef.shortName : state.activeBuild.buildingId} → St. ${state.activeBuild.targetLevel}`
+              slot: entry.slot,
+              targetId: entry.job.buildingId,
+              job: entry.job,
+              label: `${bDef ? bDef.shortName : entry.job.buildingId} → St. ${entry.job.targetLevel}`
             };
           }
           if (kind === 'research') {
@@ -3389,7 +3519,7 @@ export function initGameRuntime(hooks = {}) {
             }
 
             if (kind === 'build') {
-              const done = finishActiveBuild();
+              const done = finishActiveBuild(active.slot || 1);
               if (done) {
                 SoundFX.play('complete');
                 const toastMsg = refundSummary
@@ -3529,14 +3659,15 @@ export function initGameRuntime(hooks = {}) {
           const def = TROOP_DEFS[troopType];
           if (!def) return 0;
           const level = Math.max(1, Math.floor(Number(bLvl || 1)));
-          const perLvl = typeof def.batchPerLevel === 'number' ? def.batchPerLevel : 4;
-          return def.batchSize + (level - 1) * perLvl;
+          const perLvl = typeof def.batchPerLevel === 'number' ? def.batchPerLevel : 30;
+          const quad = typeof def.batchQuad === 'number' ? def.batchQuad : 5.0;
+          return Math.round(def.batchSize + (level - 1) * perLvl + Math.pow(level - 1, 2) * quad);
         }
 
         function getTroopMaxBatchSize(troopType, bLvl) {
           const base = getTroopBatchSize(troopType, bLvl);
           if (base <= 0) return 1;
-          return Math.max(50, base * 4);
+          return Math.max(240, base * 4);
         }
 
         function getSelectedTrainingCount(troopType, bLvl) {
@@ -3552,11 +3683,11 @@ export function initGameRuntime(hooks = {}) {
         function getTroopTrainingCost(troopType, count, bLvl) {
           const def = TROOP_DEFS[troopType];
           if (!def) return {};
-          const base = Math.max(1, getTroopBatchSize(troopType, bLvl));
-          const qty = Math.max(1, Math.floor(Number(count || base)));
+          const refBatch = Math.max(1, Number(def.batchSize || 60));
+          const qty = Math.max(1, Math.floor(Number(count || refBatch)));
           const maxTier = getMaxUnlockedTroopTier(bLvl);
           const tierCostMult = TROOP_TIER_MAP[maxTier]?.costMult || 1;
-          const ratio = (qty / base) * tierCostMult;
+          const ratio = (qty / refBatch) * tierCostMult;
           const out = {};
           for (const [res, amt] of Object.entries(def.cost)) {
             out[res] = Math.max(1, Math.round(amt * ratio));
@@ -3566,13 +3697,15 @@ export function initGameRuntime(hooks = {}) {
 
         function getTroopTrainingDurationSec(troopType, count, bLvl) {
           const def = TROOP_DEFS[troopType];
-          if (!def) return 12;
+          if (!def) return 30;
           const level = Math.max(1, Math.floor(Number(bLvl || 1)));
           const base = Math.max(1, getTroopBatchSize(troopType, level));
           const qty = Math.max(1, Math.floor(Number(count || base)));
-          const baseDur = Math.max(12, Math.round(def.durationSec / (1 + (level - 1) * 0.08)));
-          const ratio = qty / base;
-          return Math.max(5, Math.round(baseDur * ratio));
+          const maxTier = getMaxUnlockedTroopTier(level);
+          const secPerUnit = typeof def.secPerUnit === 'number' ? def.secPerUnit : 5.0;
+          const tierTimeMult = 1 + (maxTier - 1) * 0.24;
+          const levelSpeedDiv = 1 + (level - 1) * 0.04;
+          return Math.max(10, Math.round((qty * secPerUnit * tierTimeMult) / levelSpeedDiv));
         }
 
         function getMaxAffordableTroopCount(troopType, bLvl) {
@@ -3594,11 +3727,10 @@ export function initGameRuntime(hooks = {}) {
           return best;
         }
 
-        // --- SOLDATEN AUFWERTEN (Stufe X -> aktuelle Maximalstufe, mit Batch-Limit & Regler) ---
+        // --- SOLDATEN AUFWERTEN (Stufe X -> aktuelle Maximalstufe, stark skalierte Groß-Kontingente) ---
         function getTroopUpgradeBatchLimit(troopType, bLvl) {
-          // Pro Aufwertungs-Durchgang ist nur ein Teil-Kontingent möglich (nicht alle auf einmal)
-          const baseBatch = Math.max(1, getTroopBatchSize(troopType, bLvl));
-          return Math.max(3, Math.floor(baseBatch * 0.6));
+          const maxTrainBatch = Math.max(60, getTroopMaxBatchSize(troopType, bLvl));
+          return Math.max(120, Math.round(maxTrainBatch * 2));
         }
 
         function getSelectedUpgradeFromTier(troopType, bLvl) {
@@ -3632,11 +3764,7 @@ export function initGameRuntime(hooks = {}) {
           const avail = Math.max(0, Math.floor(Number(tiers[fromTier] || 0)));
           if (avail <= 0) return 0;
           const batchLimit = getTroopUpgradeBatchLimit(troopType, bLvl);
-          // Wenn mehr als 1 Soldat auf dieser Stufe vorhanden ist, nie alle auf einmal in einem Schub erlauben,
-          // sofern avail >= 4 oder avail > batchLimit
-          const notAllAtOnceCap =
-            avail >= 4 ? Math.min(batchLimit, avail - 1) : Math.min(batchLimit, avail);
-          return Math.max(1, notAllAtOnceCap);
+          return Math.max(1, Math.min(batchLimit, avail));
         }
 
         function getSelectedUpgradeCount(troopType, fromTier, bLvl) {
@@ -3646,18 +3774,18 @@ export function initGameRuntime(hooks = {}) {
           if (typeof draft === 'number' && Number.isFinite(draft) && draft >= 1) {
             return Math.max(1, Math.min(maxSlider, Math.floor(draft)));
           }
-          return Math.max(1, Math.min(maxSlider, Math.ceil(maxSlider * 0.5)));
+          return maxSlider;
         }
 
         function getTroopUpgradeCost(troopType, fromTier, toTier, count, bLvl) {
           const def = TROOP_DEFS[troopType];
           if (!def) return {};
-          const base = Math.max(1, getTroopBatchSize(troopType, bLvl));
+          const refBatch = Math.max(1, Number(def.batchSize || 60));
           const qty = Math.max(1, Math.floor(Number(count || 1)));
           const fromMult = TROOP_TIER_MAP[fromTier]?.costMult || 1;
           const toMult = TROOP_TIER_MAP[toTier]?.costMult || 1.18;
           const diffMult = Math.max(0.28, toMult - fromMult * 0.78);
-          const ratio = (qty / base) * diffMult;
+          const ratio = (qty / refBatch) * diffMult;
           const out = {};
           for (const [res, amt] of Object.entries(def.cost)) {
             out[res] = Math.max(1, Math.round(amt * ratio));
@@ -3668,8 +3796,8 @@ export function initGameRuntime(hooks = {}) {
         function getTroopUpgradeDurationSec(troopType, fromTier, toTier, count, bLvl) {
           const trainDur = getTroopTrainingDurationSec(troopType, count, bLvl);
           const tierJump = Math.max(1, toTier - fromTier);
-          const factor = Math.min(0.95, 0.45 + (tierJump - 1) * 0.08);
-          return Math.max(4, Math.round(trainDur * factor));
+          const factor = Math.min(0.95, 0.55 + (tierJump - 1) * 0.08);
+          return Math.max(8, Math.round(trainDur * factor));
         }
 
         function getMaxAffordableUpgradeCount(troopType, fromTier, bLvl) {
@@ -3903,8 +4031,7 @@ export function initGameRuntime(hooks = {}) {
         /* --- KRANKENZELT, FRIEDHOF, MARKTPLATZ & LAGERHAUS LOGIK --- */
         function getInfirmaryCapacity(lvl) {
           const level = typeof lvl === 'number' ? lvl : (state.buildings.infirmary ? state.buildings.infirmary.level : 0);
-          if (level <= 0) return 0;
-          return 12 + (level - 1) * 8;
+          return calcInfirmaryCapacity(level);
         }
 
         function getTotalInjuredTroops() {
@@ -4559,9 +4686,15 @@ export function initGameRuntime(hooks = {}) {
         function accelerateWithSapphires(kind, targetId) {
           const now = Date.now();
           let remSec = 0;
+          let buildSlot = 1;
           if (kind === 'build') {
-            if (!state.activeBuild) return false;
-            remSec = Math.max(0, (state.activeBuild.endsAt - now) / 1000);
+            let entry = targetId ? getActiveBuildEntryForBuilding(targetId) : null;
+            if (!entry) {
+              entry = getAllActiveBuilds().sort((a, b) => a.job.endsAt - b.job.endsAt)[0] || null;
+            }
+            if (!entry || !entry.job) return false;
+            buildSlot = entry.slot;
+            remSec = Math.max(0, (entry.job.endsAt - now) / 1000);
           } else if (kind === 'research') {
             if (!state.activeResearch) return false;
             remSec = Math.max(0, (state.activeResearch.endsAt - now) / 1000);
@@ -4589,7 +4722,7 @@ export function initGameRuntime(hooks = {}) {
           state.sapphires = have - cost;
 
           if (kind === 'build') {
-            const done = finishActiveBuild();
+            const done = finishActiveBuild(buildSlot);
             if (done) {
               SoundFX.play('complete');
               showToast(`${done.name} mit ${cost} Saphiren sofort auf Stufe ${done.level} fertiggestellt!`, 'ok');
@@ -4692,9 +4825,10 @@ export function initGameRuntime(hooks = {}) {
           }
         }
 
-        function finishActiveBuild() {
+        function finishActiveBuild(slot = 1) {
           return completeActiveBuild({
             state,
+            slot,
             buildingRegistry: BuildingRegistry,
             addInventoryItem,
             addSapphires,
@@ -7292,10 +7426,14 @@ export function initGameRuntime(hooks = {}) {
             newVillagers: 0
           };
 
-          // 1. Bau, Forschung, Training & Expeditionen nach echtem Zeitstempel abschließen
+          // 1. Bau (Bauschleife 1 & 2), Forschung, Training & Expeditionen nach echtem Zeitstempel abschließen
           if (state.activeBuild && now >= state.activeBuild.endsAt) {
-            const res = finishActiveBuild();
+            const res = finishActiveBuild(1);
             if (res) report.completedBuilds.push(`${res.name} (St. ${res.level})`);
+          }
+          if (state.activeBuild2 && now >= state.activeBuild2.endsAt) {
+            const res2 = finishActiveBuild(2);
+            if (res2) report.completedBuilds.push(`${res2.name} (St. ${res2.level})`);
           }
           if (state.activeResearch && now >= state.activeResearch.endsAt) {
             const name = finishActiveResearch();
@@ -7404,53 +7542,52 @@ export function initGameRuntime(hooks = {}) {
             showToast('Verletzte Späher sind wieder einsatzbereit.', 'ok');
           }
 
-          // Baufortschritt-Meilenstein in der Dorf-Benachrichtigungsleiste (50% & 80%)
-          if (state.activeBuild && now < state.activeBuild.endsAt) {
-            const totalB = Math.max(1, (state.activeBuild.endsAt - state.activeBuild.startedAt) / 1000);
-            const remB = Math.max(0, (state.activeBuild.endsAt - now) / 1000);
-            const pctB = ((totalB - remB) / totalB) * 100;
-            const bDef = BUILDINGS[state.activeBuild.buildingId];
-            if (bDef) {
-              if (pctB >= 50 && pctB < 80 && !state.activeBuild._notified50) {
-                state.activeBuild._notified50 = true;
-                pushVillageNotice({
-                  key: `build-prog-${state.activeBuild.buildingId}`,
-                  kind: 'build',
-                  title: `Baufortschritt (${Math.round(pctB)}%)`,
-                  detail: `${bDef.shortName} → St. ${state.activeBuild.targetLevel} · noch ${fmtClock(remB)}`,
-                  pct: pctB
-                });
-              } else if (pctB >= 80 && !state.activeBuild._notified80) {
-                state.activeBuild._notified80 = true;
-                pushVillageNotice({
-                  key: `build-prog-${state.activeBuild.buildingId}`,
-                  kind: 'build',
-                  title: `Fast fertig (${Math.round(pctB)}%)`,
-                  detail: `${bDef.shortName} → St. ${state.activeBuild.targetLevel} · noch ${fmtClock(remB)}`,
-                  pct: pctB
-                });
+          // Baufortschritt-Meilenstein in der Dorf-Benachrichtigungsleiste (50% & 80%) für beide Bauschleifen
+          for (const { slot, job } of getAllActiveBuilds()) {
+            if (now < job.endsAt) {
+              const totalB = Math.max(1, (job.endsAt - job.startedAt) / 1000);
+              const remB = Math.max(0, (job.endsAt - now) / 1000);
+              const pctB = ((totalB - remB) / totalB) * 100;
+              const bDef = BUILDINGS[job.buildingId];
+              if (bDef) {
+                if (pctB >= 50 && pctB < 80 && !job._notified50) {
+                  job._notified50 = true;
+                  pushVillageNotice({
+                    key: `build-prog-${job.buildingId}`,
+                    kind: 'build',
+                    title: `Baufortschritt (${Math.round(pctB)}%)`,
+                    detail: `${bDef.shortName} → St. ${job.targetLevel} · noch ${fmtClock(remB)}`,
+                    pct: pctB
+                  });
+                } else if (pctB >= 80 && !job._notified80) {
+                  job._notified80 = true;
+                  pushVillageNotice({
+                    key: `build-prog-${job.buildingId}`,
+                    kind: 'build',
+                    title: `Fast fertig (${Math.round(pctB)}%)`,
+                    detail: `${bDef.shortName} → St. ${job.targetLevel} · noch ${fmtClock(remB)}`,
+                    pct: pctB
+                  });
+                }
               }
-            }
-          }
-
-          // Aktiver Bauauftrag fertig?
-          if (state.activeBuild && now >= state.activeBuild.endsAt) {
-            const done = finishActiveBuild();
-            if (done) {
-              SoundFX.play('complete');
-              showToast(`${done.name} erreicht Stufe ${done.level}! (+1 Knochen, +Saphire)`, 'ok');
-              pushVillageNotice({
-                key: `build-done-${done.name}`,
-                kind: 'build',
-                title: 'Ausbau abgeschlossen',
-                detail: `${done.name} erreicht Stufe ${done.level}!`,
-                pct: 100,
-                done: true
-              });
-              if (done.newlyUnlocked && done.newlyUnlocked.length > 0) {
-                showToast(`Neu im Dorf freigeschaltet: ${done.newlyUnlocked.join(', ')}!`, 'ok');
+            } else {
+              const done = finishActiveBuild(slot);
+              if (done) {
+                SoundFX.play('complete');
+                showToast(`${done.name} erreicht Stufe ${done.level}! (+1 Knochen, +Saphire)`, 'ok');
+                pushVillageNotice({
+                  key: `build-done-${done.name}`,
+                  kind: 'build',
+                  title: 'Ausbau abgeschlossen',
+                  detail: `${done.name} erreicht Stufe ${done.level}!`,
+                  pct: 100,
+                  done: true
+                });
+                if (done.newlyUnlocked && done.newlyUnlocked.length > 0) {
+                  showToast(`Neu im Dorf freigeschaltet: ${done.newlyUnlocked.join(', ')}!`, 'ok');
+                }
+                if (openSheet && openSheet.type === 'building') renderSheet();
               }
-              if (openSheet && openSheet.type === 'building') renderSheet();
             }
           }
 
@@ -7546,9 +7683,20 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function startUpgrade(buildingId) {
-          if (state.activeBuild) {
+          if (getActiveBuildEntryForBuilding(buildingId)) {
             SoundFX.play('error');
-            showToast('Es läuft bereits ein Bauauftrag. Warte bis zum Abschluss.', 'warn');
+            showToast('Dieses Gebäude wird bereits ausgebaut.', 'warn');
+            return;
+          }
+          const now = Date.now();
+          const freeSlot = getFreeBuildSlot(now);
+          if (!freeSlot) {
+            if (!isSecondBuildQueueActive(now)) {
+              openSecondBuildQueueUnlockModal();
+              return;
+            }
+            SoundFX.play('error');
+            showToast('Beide Bauschleifen sind bereits belegt. Warte bis zum Abschluss.', 'warn');
             return;
           }
           const evalReq = evaluateBuildingRequirements(buildingId);
@@ -7565,32 +7713,48 @@ export function initGameRuntime(hooks = {}) {
           }
           payCost(cost);
           const dur = getBuildingDuration(buildingId, evalReq.targetLevel);
-          const now = Date.now();
-          state.activeBuild = {
+          const newJob = {
             buildingId,
             targetLevel: evalReq.targetLevel,
             startedAt: now,
             endsAt: now + dur * 1000
           };
+          if (freeSlot === 2) {
+            state.activeBuild2 = newJob;
+          } else {
+            state.activeBuild = newJob;
+          }
           SoundFX.play('build');
           saveState();
-          showToast(`${BUILDINGS[buildingId].name} (Stufe ${evalReq.targetLevel}) wird errichtet.`, 'ok');
+          showToast(
+            `${BUILDINGS[buildingId].name} (Stufe ${evalReq.targetLevel}) wird in Bauschleife ${freeSlot} errichtet.`,
+            'ok'
+          );
           pushVillageNotice({
             key: `build-prog-${buildingId}`,
             kind: 'build',
-            title: 'Ausbau gestartet',
+            title: `Ausbau gestartet (Schleife ${freeSlot})`,
             detail: `${BUILDINGS[buildingId].shortName} → St. ${evalReq.targetLevel} (${fmtDuration(dur)})`,
             pct: 5
           });
           renderAll();
           if (openSheet) renderSheet();
+          if (typeof emitSnapshot === 'function') emitSnapshot();
         }
 
-        function tryFreeFinishBuild() {
-          if (!state.activeBuild) return;
-          const rem = Math.ceil((state.activeBuild.endsAt - Date.now()) / 1000);
+        function tryFreeFinishBuild(targetBuildingId = null) {
+          const now = Date.now();
+          let entry = targetBuildingId ? getActiveBuildEntryForBuilding(targetBuildingId) : null;
+          if (!entry) {
+            entry =
+              getAllActiveBuilds()
+                .filter((e) => Math.ceil((e.job.endsAt - now) / 1000) <= getFreeFinishSec())
+                .sort((a, b) => a.job.endsAt - b.job.endsAt)[0] || null;
+          }
+          if (!entry || !entry.job) return;
+          const rem = Math.ceil((entry.job.endsAt - now) / 1000);
           if (rem > getFreeFinishSec()) return;
-          const done = finishActiveBuild();
+          const done = finishActiveBuild(entry.slot);
           if (done) {
             SoundFX.play('complete');
             showToast(`${done.name} sofort auf Stufe ${done.level} fertiggestellt!`, 'ok');
@@ -7608,6 +7772,7 @@ export function initGameRuntime(hooks = {}) {
             saveState();
             renderAll();
             if (openSheet) renderSheet();
+            if (typeof emitSnapshot === 'function') emitSnapshot();
           }
         }
 
@@ -8196,35 +8361,39 @@ export function initGameRuntime(hooks = {}) {
             }
           }
 
-          // Alle 15 Gebäude-Zustände an die animierte 3D-Dorfszene synchronisieren
+          // Alle Gebäude-Zustände an die animierte 3D-Dorfszene synchronisieren
           const inv = state.inventory || {};
           const freeBoneReady = now >= (state.heroCaveFreeAt || 0);
-          const marketClaimReady = now >= (state.marketClaimAt || 0);
+          const marketClaimReady = isMarketStaminaClaimReady(state, now);
+          const marketResetInfo = getNextMarketResetInfo(now);
           const injuredCountTotal = getTotalInjuredTroops();
           const fallenCountTotal = getTotalFallenTroops();
+          const hasFreeBuildSlot = getFreeBuildSlot(now) !== null;
           const buildingSnapshots = [];
 
           for (const id of BUILDING_ORDER) {
             const def = BUILDINGS[id];
             const bState = state.buildings[id];
             const isVisibleInUI = BuildingRegistry.isVisibleInUI(id, state);
-            const isBuilding = Boolean(state.activeBuild && state.activeBuild.buildingId === id);
+            const buildEntryHere = getActiveBuildEntryForBuilding(id);
+            const isBuilding = Boolean(buildEntryHere);
             const isResearchingHere = id === 'workshop' && Boolean(state.activeResearch);
             const trainingJobHere = def.troopType ? getActiveTraining(def.troopType) : null;
             const isTrainingHere = Boolean(trainingJobHere);
             const isHealingHere = id === 'infirmary' && Boolean(state.activeHealing);
             const evalReq = evaluateBuildingRequirements(id);
             const nextCost = evalReq.isMax ? null : getBuildingCost(id, evalReq.targetLevel);
-            const canUpgradeNow = !state.activeBuild && !evalReq.isMax && evalReq.allMet && canAfford(nextCost);
+            const canUpgradeNow =
+              hasFreeBuildSlot && !isBuilding && !evalReq.isMax && evalReq.allMet && canAfford(nextCost);
             const isLockedUnbuilt = bState.level === 0 && !evalReq.allMet;
 
             let metaText = '';
             let metaClass = '';
             let progressPct = null;
 
-            if (isBuilding) {
-              const total = Math.max(1, (state.activeBuild.endsAt - state.activeBuild.startedAt) / 1000);
-              const rem = Math.max(0, (state.activeBuild.endsAt - now) / 1000);
+            if (isBuilding && buildEntryHere) {
+              const total = Math.max(1, (buildEntryHere.job.endsAt - buildEntryHere.job.startedAt) / 1000);
+              const rem = Math.max(0, (buildEntryHere.job.endsAt - now) / 1000);
               progressPct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
               metaText = `Bau ${fmtClock(rem)}`;
               metaClass = 'is-building';
@@ -8271,8 +8440,7 @@ export function initGameRuntime(hooks = {}) {
                 metaText = '+300 Ausdauer!';
                 metaClass = 'can-up';
               } else {
-                const remSec = Math.max(0, Math.ceil((state.marketClaimAt - now) / 1000));
-                metaText = `St. ${bState.level} · ${fmtClock(remSec)}`;
+                metaText = `St. ${bState.level} · ${fmtClock(marketResetInfo.remainingSec)}`;
                 if (canUpgradeNow) metaClass = 'can-up';
               }
             } else if (id === 'warehouse') {
@@ -8345,17 +8513,23 @@ export function initGameRuntime(hooks = {}) {
           const qTimeEl = document.getElementById('queueBuildTime');
           const qFillEl = document.getElementById('queueBuildFill');
           if (qBar && freeBtn && qNameEl && qTimeEl && qFillEl) {
-            if (state.activeBuild) {
-              const bDef = BUILDINGS[state.activeBuild.buildingId];
-              const total = Math.max(1, (state.activeBuild.endsAt - state.activeBuild.startedAt) / 1000);
-              const rem = Math.max(0, (state.activeBuild.endsAt - now) / 1000);
+            const activeBuilds = getAllActiveBuilds().sort((a, b) => a.job.endsAt - b.job.endsAt);
+            if (activeBuilds.length > 0) {
+              const soonestBuild = activeBuilds[0];
+              const bDef = BUILDINGS[soonestBuild.job.buildingId];
+              const total = Math.max(1, (soonestBuild.job.endsAt - soonestBuild.job.startedAt) / 1000);
+              const rem = Math.max(0, (soonestBuild.job.endsAt - now) / 1000);
               const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
               const isFree = rem <= getFreeFinishSec();
               qBar.classList.add('visible');
-              qNameEl.textContent = `${bDef.shortName} → St. ${state.activeBuild.targetLevel}`;
+              qNameEl.textContent =
+                activeBuilds.length > 1
+                  ? `Bau (2/2): ${bDef.shortName} → St. ${soonestBuild.job.targetLevel}`
+                  : `${bDef.shortName} → St. ${soonestBuild.job.targetLevel}`;
               qTimeEl.textContent = fmtClock(rem);
               qFillEl.style.width = `${pct.toFixed(1)}%`;
               freeBtn.style.display = isFree ? 'inline-flex' : 'none';
+              freeBtn.dataset.freeBuildId = soonestBuild.job.buildingId;
               if (sapBtn) {
                 if (isFree) {
                   sapBtn.style.display = 'none';
@@ -8363,7 +8537,7 @@ export function initGameRuntime(hooks = {}) {
                   const cost = getSapphireInstantCost(rem);
                   sapBtn.style.display = 'inline-flex';
                   sapBtn.disabled = getSapphireBalance() < cost;
-                  sapBtn.dataset.queueSapTarget = 'build';
+                  sapBtn.dataset.queueSapTarget = `build:${soonestBuild.job.buildingId}`;
                   sapBtn.innerHTML = `${SAPPHIRE_ICON_SVG}<span class="mono">${cost}</span>`;
                 }
               }
@@ -12610,41 +12784,42 @@ export function initGameRuntime(hooks = {}) {
             return `
               <div class="gate-notice" style="margin-bottom:0;">
                 <p class="gate-notice-title">Marktplatz noch nicht errichtet</p>
-                <p class="gate-notice-desc">Wechsle oben auf „Gebäude &amp; Ausbau“, um den Marktplatz zu errichten und alle 12 Stunden kostenlos 300 Ausdauer abzuholen.</p>
+                <p class="gate-notice-desc">Wechsle oben auf „Gebäude &amp; Ausbau“, um den Marktplatz zu errichten und zweimal täglich um 00:00 Uhr sowie 12:00 Uhr kostenlos 300 Ausdauer abzuholen.</p>
               </div>
             `;
           }
           const now = Date.now();
           tickStaminaRegen(now);
-          const remSec = Math.max(0, Math.ceil(((state.marketClaimAt || 0) - now) / 1000));
-          const claimReady = remSec <= 0;
+          const claimReady = isMarketStaminaClaimReady(state, now);
+          const resetInfo = getNextMarketResetInfo(now);
+          const remSec = resetInfo.remainingSec;
           const curStamina = Math.floor(state.stamina || 0);
           const regenSec = Math.round(getStaminaRegenIntervalMs() / 1000);
 
           return `
-            <p class="info-line">Die Stammes-Händler versorgen deine Jäger alle <strong>12 Stunden</strong> mit <strong>${MARKET_STAMINA_REWARD} kostenloser Ausdauer</strong> für Weltkarten-Dinojagden (${DINO_HUNT_STAMINA_COST} Ausdauer pro Jagd).</p>
+            <p class="info-line">Die Stammes-Händler versorgen deine Jäger zu festen Reset-Zeiten um <strong>00:00 Uhr</strong> und <strong>12:00 Uhr</strong> mit <strong>${MARKET_STAMINA_REWARD} kostenloser Ausdauer</strong> für Weltkarten-Dinojagden (${DINO_HUNT_STAMINA_COST} Ausdauer pro Jagd).</p>
             <div class="stat-grid">
               <div class="stat-box">
                 <div class="stat-label">Aktuelle Jagd-Ausdauer</div>
                 <div class="stat-value mono" style="color:#fbbf24;">${curStamina} / ${STAMINA_REGEN_CAP} <span style="font-size:10px; color:var(--text-muted);">(Max ${STAMINA_HARD_CAP})</span></div>
               </div>
               <div class="stat-box">
-                <div class="stat-label">Passive Regeneration</div>
-                <div class="stat-value mono" style="color:#4ade80;">+1 alle ${fmtDuration(regenSec)}</div>
+                <div class="stat-label">Nächster Markt-Reset</div>
+                <div class="stat-value mono" style="color:#4ade80;">${resetInfo.nextResetLabel} · ${fmtClock(remSec)}</div>
               </div>
             </div>
             <div class="summon-banner" style="--banner-accent:rgba(245, 158, 11, 0.55);">
               <div class="summon-head">
                 <span class="summon-title" style="color:#fde68a;">
-                  <span>⚡ Gratis-Ausdauer-Lieferung</span>
+                  <span>⚡ Gratis-Ausdauer-Lieferung (00:00 &amp; 12:00 Uhr)</span>
                 </span>
-                <span class="summon-stock" style="color:${claimReady ? '#4ade80' : '#fbbf24'};">${claimReady ? 'Bereit!' : fmtClock(remSec)}</span>
+                <span class="summon-stock" style="color:${claimReady ? '#4ade80' : '#fbbf24'};">${claimReady ? 'Bereit!' : `Reset ${resetInfo.nextResetLabel}`}</span>
               </div>
               <div class="summon-odds">
-                Gewährt alle 12 Stunden kostenlos <strong>+${MARKET_STAMINA_REWARD} Ausdauer</strong> (entspricht ${Math.floor(MARKET_STAMINA_REWARD / DINO_HUNT_STAMINA_COST)} Dinojagden auf der Weltkarte).
+                Gewährt bei jedem festen Reset um <strong>00:00 Uhr</strong> und <strong>12:00 Uhr</strong> kostenlos <strong>+${MARKET_STAMINA_REWARD} Ausdauer</strong> (${Math.floor(MARKET_STAMINA_REWARD / DINO_HUNT_STAMINA_COST)} Dinojagden). Passive Regeneration: +1 alle ${fmtDuration(regenSec)}.
               </div>
               <button class="btn-primary" style="margin-top:8px;" data-claim-market-stamina="1" ${claimReady ? '' : 'disabled'}>
-                ${claimReady ? `Kostenlos +${MARKET_STAMINA_REWARD} Ausdauer abholen` : `Nächste Lieferung in ${fmtClock(remSec)}`}
+                ${claimReady ? `Kostenlos +${MARKET_STAMINA_REWARD} Ausdauer abholen` : `Nächster Reset (${resetInfo.nextResetLabel}) in ${fmtClock(remSec)}`}
               </button>
             </div>
           `;
@@ -16492,7 +16667,8 @@ export function initGameRuntime(hooks = {}) {
           const evalReq = evaluateBuildingRequirements(buildingId);
           const rates = computeEconomyRates();
           const now = Date.now();
-          const isBuildingThis = state.activeBuild && state.activeBuild.buildingId === buildingId;
+          const activeBuildEntry = getActiveBuildEntryForBuilding(buildingId);
+          const isBuildingThis = Boolean(activeBuildEntry);
 
           document.getElementById('sheetTitle').textContent = def.name;
           const capText = def.isMain
@@ -16820,9 +16996,12 @@ export function initGameRuntime(hooks = {}) {
               stat2Label = 'Wiedererweckung / Totem';
               stat2Val = `Bis zu ${getGraveyardRevivePerTotem(bState.level)} Einheiten`;
             } else if (buildingId === 'marketplace') {
-              const remSec = Math.max(0, Math.ceil(((state.marketClaimAt || 0) - now) / 1000));
-              stat1Label = 'Gratis-Ausdauer (12h)';
-              stat1Val = remSec <= 0 ? `+${MARKET_STAMINA_REWARD} abholbereit!` : `In ${fmtClock(remSec)}`;
+              const marketReady = isMarketStaminaClaimReady(state, now);
+              const resetInfo = getNextMarketResetInfo(now);
+              stat1Label = 'Gratis-Ausdauer (00:00 / 12:00)';
+              stat1Val = marketReady
+                ? `+${MARKET_STAMINA_REWARD} abholbereit!`
+                : `${resetInfo.nextResetLabel} (${fmtClock(resetInfo.remainingSec)})`;
               stat2Label = 'Ausdauer-Regen-Bonus';
               stat2Val = `+${bState.level * 5} % Tempo`;
             } else if (buildingId === 'warehouse') {
@@ -16842,8 +17021,8 @@ export function initGameRuntime(hooks = {}) {
               const cnt = (state.troops && state.troops[def.troopType]) || 0;
               stat1Label = `Bestand (${tDef.role})`;
               stat1Val = `${fmtNum(cnt)} Einheiten`;
-              stat2Label = 'Ausbildungs-Losgröße';
-              stat2Val = `${tDef.batchSize + Math.floor((bState.level - 1) * 1.5)}× pro Auftrag`;
+              stat2Label = 'Ausbildungs-Kontingent';
+              stat2Val = `${fmtNum(getTroopBatchSize(def.troopType, bState.level))}× (Max ${fmtNum(getTroopMaxBatchSize(def.troopType, bState.level))}×)`;
             }
 
             html += `
@@ -16919,38 +17098,50 @@ export function initGameRuntime(hooks = {}) {
             html += `</div></div>`;
 
             // Ausbau-Button oder laufender Fortschritt
-            if (isBuildingThis) {
-              const total = Math.max(1, (state.activeBuild.endsAt - state.activeBuild.startedAt) / 1000);
-              const rem = Math.max(0, (state.activeBuild.endsAt - now) / 1000);
+            if (isBuildingThis && activeBuildEntry) {
+              const job = activeBuildEntry.job;
+              const total = Math.max(1, (job.endsAt - job.startedAt) / 1000);
+              const rem = Math.max(0, (job.endsAt - now) / 1000);
               const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
               const sapCost = getSapphireInstantCost(rem);
               const canSap = getSapphireBalance() >= sapCost;
               html += `
                 <div>
-                  <div class="queue-title"><span>Ausbau auf Stufe ${target} läuft...</span><span class="mono">${fmtClock(rem)}</span></div>
+                  <div class="queue-title"><span>Ausbau auf Stufe ${target} läuft (Bauschleife ${activeBuildEntry.slot})...</span><span class="mono">${fmtClock(rem)}</span></div>
                   <div class="prog-bar"><div class="prog-fill" style="width:${pct.toFixed(1)}%"></div></div>
-                  <button type="button" class="speedup-open-btn" data-open-speedup="build">
+                  <button type="button" class="speedup-open-btn" data-open-speedup="build:${buildingId}">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
                     <span>Beschleunigen</span>
                     <span class="speedup-count-pill mono">${fmtNum(getSpeedupStockCountForQueue('build'))}</span>
                   </button>
                   ${
                     rem <= getFreeFinishSec()
-                      ? `<button class="btn-primary" style="margin-top:10px; background:var(--state-ok); color:#052e16;" data-action="free-build">Gratis sofort fertigstellen</button>`
-                      : `<button type="button" class="sapphire-speedup-btn" data-sapphire-speedup="build" ${canSap ? '' : 'disabled'}>${SAPPHIRE_ICON_SVG}<span>Mit <strong class="mono">${sapCost}</strong> Saphiren sofort fertigstellen</span></button>`
+                      ? `<button class="btn-primary" style="margin-top:10px; background:var(--state-ok); color:#052e16;" data-action="free-build" data-free-build-id="${buildingId}">Gratis sofort fertigstellen</button>`
+                      : `<button type="button" class="sapphire-speedup-btn" data-sapphire-speedup="build:${buildingId}" ${canSap ? '' : 'disabled'}>${SAPPHIRE_ICON_SVG}<span>Mit <strong class="mono">${sapCost}</strong> Saphiren sofort fertigstellen</span></button>`
                   }
                 </div>
               `;
             } else {
-              const busyOther = Boolean(state.activeBuild);
+              const freeSlot = getFreeBuildSlot(now);
+              const secondQueueActive = isSecondBuildQueueActive(now);
+              const busyAllSlots = freeSlot === null;
+              const canUnlockSecondQueueHere = busyAllSlots && !secondQueueActive;
               const affordable = canAfford(cost);
-              const enabled = evalReq.allMet && affordable && !busyOther;
+              const enabled = evalReq.allMet && affordable && !busyAllSlots;
               let btnText = bState.level === 0 ? `Errichten (Stufe 1)` : `Ausbauen auf Stufe ${target}`;
-              if (busyOther) btnText = `Anderer Bauauftrag aktiv`;
-              else if (!evalReq.allMet) btnText = `Voraussetzungen fehlen`;
+              if (busyAllSlots) {
+                btnText = secondQueueActive ? `Beide Bauschleifen belegt` : `Bauschleife 1 belegt`;
+              } else if (!evalReq.allMet) btnText = `Voraussetzungen fehlen`;
               else if (!affordable) btnText = `Ressourcen fehlen`;
 
               html += `<button class="btn-primary" data-upgrade-building="${buildingId}" ${enabled ? '' : 'disabled'}>${btnText}</button>`;
+              if (canUnlockSecondQueueHere) {
+                html += `
+                  <button type="button" class="sapphire-speedup-btn" style="margin-top:8px;" data-open-second-queue-modal="1">
+                    <span>2. Bauschleife freischalten (1.500 Saphire / 3,49 €)</span>
+                  </button>
+                `;
+              }
             }
           } else {
             html += `<div class="req-row met"><div class="req-main"><span class="req-mark">✓</span><span>Maximale Ausbaustufe (${MAX_LEVEL}) erreicht.</span></div></div>`;
@@ -19116,7 +19307,7 @@ export function initGameRuntime(hooks = {}) {
           const maxMarchSize = Math.round(150 + bonfireLvl * 120 + unlockedHeroesCount * 85 + barracksBonus);
           const maxRallySize = Math.round(maxMarchSize * 5 + bonfireLvl * 450);
           const maxMarchCount = getMaxWorldMarches();
-          const maxBuildQueues = 1;
+          const maxBuildQueues = isSecondBuildQueueActive() ? 2 : 1;
 
           // Truppen & Heilung
           let rallySlinger = 0;
@@ -19581,12 +19772,17 @@ export function initGameRuntime(hooks = {}) {
           updateVillageWorldNavButton(activeTab);
 
           // Signalfeuer-Modus wird jetzt ausschließlich über das Signalfeuer-Menü umgestellt
-          document.getElementById('btnQueueFreeFinish')?.addEventListener('click', tryFreeFinishBuild);
+          document.getElementById('btnQueueFreeFinish')?.addEventListener('click', (e) => {
+            const btn = e.currentTarget;
+            tryFreeFinishBuild(btn?.dataset?.freeBuildId || null);
+          });
           document.getElementById('btnQueueSapphireFinish')?.addEventListener('click', (e) => {
             const btn = e.currentTarget;
             const target = btn && btn.dataset ? btn.dataset.queueSapTarget : '';
             if (target === 'build') {
               accelerateWithSapphires('build');
+            } else if (target && target.startsWith('build:')) {
+              accelerateWithSapphires('build', target.slice(6));
             } else if (target && target.startsWith('train:')) {
               accelerateWithSapphires('train', target.slice(6));
             }
@@ -20833,12 +21029,19 @@ export function initGameRuntime(hooks = {}) {
               switchTab('wilderness');
               return;
             }
+            const openSecondQueueBtn = e.target.closest('[data-open-second-queue-modal]');
+            if (openSecondQueueBtn) {
+              openSecondBuildQueueUnlockModal();
+              return;
+            }
             const openSpeedupBtn = e.target.closest('[data-open-speedup]');
             if (openSpeedupBtn) {
               const spec = String(openSpeedupBtn.dataset.openSpeedup || '');
               SoundFX.play('tap');
               if (spec === 'build') {
                 openSpeedupModal('build');
+              } else if (spec.startsWith('build:')) {
+                openSpeedupModal('build', spec.slice(6));
               } else if (spec === 'research') {
                 openSpeedupModal('research');
               } else if (spec === 'heal') {
@@ -20853,6 +21056,8 @@ export function initGameRuntime(hooks = {}) {
               const spec = String(sapSpeedupBtn.dataset.sapphireSpeedup || '');
               if (spec === 'build') {
                 accelerateWithSapphires('build');
+              } else if (spec.startsWith('build:')) {
+                accelerateWithSapphires('build', spec.slice(6));
               } else if (spec === 'research') {
                 accelerateWithSapphires('research');
               } else if (spec === 'heal') {
@@ -21203,7 +21408,7 @@ export function initGameRuntime(hooks = {}) {
             const actionBtn = e.target.closest('[data-action]');
             if (actionBtn) {
               const act = actionBtn.dataset.action;
-              if (act === 'free-build') tryFreeFinishBuild();
+              if (act === 'free-build') tryFreeFinishBuild(actionBtn.dataset.freeBuildId || null);
               else if (act === 'free-research') tryFreeFinishResearch();
             }
           });
@@ -22006,9 +22211,35 @@ export function initGameRuntime(hooks = {}) {
       };
     }
 
+    let activeBuild2 = null;
+    if (state?.activeBuild2 && state.activeBuild2.endsAt > now) {
+      const bDef2 = BUILDINGS[state.activeBuild2.buildingId];
+      activeBuild2 = {
+        buildingId: state.activeBuild2.buildingId,
+        buildingName: bDef2 ? bDef2.shortName || bDef2.name : state.activeBuild2.buildingId,
+        targetLevel: Number(state.activeBuild2.targetLevel || 1),
+        startedAt: Number(state.activeBuild2.startedAt || now),
+        endsAt: Number(state.activeBuild2.endsAt || now)
+      };
+    }
+
+    const secondQueuePermanent = isSecondBuildQueuePermanentUnlocked();
+    const secondQueueUntil =
+      !secondQueuePermanent &&
+      Number.isFinite(Number(state?.secondBuildQueueUnlockedUntil)) &&
+      Number(state?.secondBuildQueueUnlockedUntil) > now
+        ? Number(state.secondBuildQueueUnlockedUntil)
+        : null;
+    const secondBuildQueue = {
+      isPermanent: secondQueuePermanent,
+      unlockedUntil: secondQueueUntil,
+      isActive: secondQueuePermanent || Boolean(secondQueueUntil && secondQueueUntil > now)
+    };
+
     let nextUpgradeableBuildingId = "bonfire";
     let nextUpgradeableBuildingName = "Signalfeuer";
     for (const id of BUILDING_ORDER) {
+      if (getActiveBuildEntryForBuilding(id)) continue;
       const req = evaluateBuildingRequirements(id);
       if (req && !req.isMax && req.allMet) {
         nextUpgradeableBuildingId = id;
@@ -22068,7 +22299,7 @@ export function initGameRuntime(hooks = {}) {
     const vipClaimReady = typeof canClaimDailyVipPoints === "function" ? canClaimDailyVipPoints() : false;
     const vipLevel = typeof getVipInfo === "function" ? getVipInfo().level : 1;
     const marketplaceLevel = Math.max(0, Number(state?.buildings?.marketplace?.level || 0));
-    const marketClaimReady = marketplaceLevel > 0 && Number(state?.marketClaimAt || 0) <= now;
+    const marketClaimReady = marketplaceLevel > 0 && isMarketStaminaClaimReady(state, now);
 
     let builtCount = 0;
     for (const id of BUILDING_ORDER) {
@@ -22077,6 +22308,7 @@ export function initGameRuntime(hooks = {}) {
         builtCount += 1;
       }
     }
+    const activeBuildCount = (activeBuild ? 1 : 0) + (activeBuild2 ? 1 : 0);
     const totalTroopsCount =
       Math.max(0, Math.floor(Number(state?.troops?.slinger || 0))) +
       Math.max(0, Math.floor(Number(state?.troops?.clubman || 0))) +
@@ -22114,9 +22346,9 @@ export function initGameRuntime(hooks = {}) {
         id: "daily_build",
         title: "Siedlungsausbau",
         subtitle: "Errichte oder verbessere 3 Gebäude im Dorf",
-        current: Math.min(3, builtCount + (activeBuild ? 1 : 0)),
+        current: Math.min(3, builtCount + activeBuildCount),
         target: 3,
-        completed: builtCount + (activeBuild ? 1 : 0) >= 3,
+        completed: builtCount + activeBuildCount >= 3,
         readyToClaim: false,
         actionKind: "building",
         buildingId: nextUpgradeableBuildingId
@@ -22156,13 +22388,17 @@ export function initGameRuntime(hooks = {}) {
     const anyBarracksIdle = ["clubman", "slinger", "dinorider"].some(
       (tk) => (state?.buildings?.[tk]?.level || 0) > 0 && !getActiveTraining(tk)
     );
+    const hasIdleBuildSlot =
+      !activeBuild || (secondBuildQueue.isActive && !activeBuild2);
     const hasSettlementIdleAlert =
-      !activeBuild || anyBarracksIdle || (workshopLevel > 0 && !activeResearch);
+      hasIdleBuildSlot || anyBarracksIdle || (workshopLevel > 0 && !activeResearch);
     const hasDailyReadyAlert = dailyLoginReady || vipClaimReady || marketClaimReady;
 
     return {
       nowMs: now,
       activeBuild,
+      activeBuild2,
+      secondBuildQueue,
       nextUpgradeableBuildingId,
       nextUpgradeableBuildingName,
       activeResearch,
@@ -22447,6 +22683,20 @@ export function initGameRuntime(hooks = {}) {
           SoundFX.play("tap");
         }
         openSpeedupModal(kind, targetId || null);
+      } catch {
+        // ignore
+      }
+    },
+    unlockSecondBuildQueueWithSapphires() {
+      try {
+        return unlockSecondBuildQueueWithSapphires();
+      } catch {
+        return { ok: false, message: "2. Bauschleife konnte nicht aktiviert werden." };
+      }
+    },
+    activatePermanentSecondBuildQueue() {
+      try {
+        activatePermanentSecondBuildQueue();
       } catch {
         // ignore
       }

@@ -17,6 +17,7 @@ interface LeftQueueDrawerProps {
   onOpenDailyLogin: () => void;
   onOpenVip: () => void;
   onOpenSpeedup: (kind: 'build' | 'research' | 'train' | 'heal', targetId?: string) => void;
+  onOpenSecondQueueUnlock: () => void;
 }
 
 type DrawerTab = 'settlement' | 'wilderness' | 'daily';
@@ -121,6 +122,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
   onOpenDailyLogin,
   onOpenVip,
   onOpenSpeedup,
+  onOpenSecondQueueUnlock,
 }) => {
   const [expanded, setExpanded] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<DrawerTab>('settlement');
@@ -137,6 +139,16 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
     queues?.activeBuild && queues.activeBuild.endsAt > nowMs
       ? queues.activeBuild
       : null;
+  const activeBuild2 =
+    queues?.activeBuild2 && queues.activeBuild2.endsAt > nowMs
+      ? queues.activeBuild2
+      : null;
+  const secondQueue = queues?.secondBuildQueue || null;
+  const secondQueuePermanent = Boolean(secondQueue?.isPermanent);
+  const secondQueueUntil = secondQueue?.unlockedUntil ?? null;
+  const secondQueueTimedActive =
+    !secondQueuePermanent && Boolean(secondQueueUntil && secondQueueUntil > nowMs);
+  const secondQueueUnlocked = secondQueuePermanent || secondQueueTimedActive;
   const activeResearch =
     queues?.activeResearch && queues.activeResearch.endsAt > nowMs
       ? queues.activeResearch
@@ -348,39 +360,147 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                     />
                   </div>
 
-                  {/* Bauschleife 2 */}
-                  <div className="flex items-center gap-2 rounded-xl border border-amber-500/20 bg-[#231b16]/80 px-2.5 py-2 shadow-inner">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-orange-500/50 bg-gradient-to-b from-orange-600/40 to-orange-950/80 text-orange-300">
-                      <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" />
-                        <path d="M17.64 15 22 10.64" />
-                        <path d="m20.91 11.7-1.25-1.25c-.6-.6-.93-1.4-.93-2.25v-.86L16.01 4.6a5.56 5.56 0 0 0-3.94-1.64H9l.92.82A6.18 6.18 0 0 1 12 8.4v1.56l2 2h2.47l2.26 1.91" />
-                      </svg>
+                  {/* Bauschleife 2 (Gesperrt / Zeitlich 72h / Dauerhaft / Aktiver Bau) */}
+                  <div
+                    onClick={() => {
+                      if (!secondQueueUnlocked && !activeBuild2) {
+                        onOpenSecondQueueUnlock();
+                      }
+                    }}
+                    className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 shadow-inner transition ${
+                      !secondQueueUnlocked && !activeBuild2
+                        ? 'cursor-pointer border-stone-700/75 bg-[#1b1512]/90 hover:border-amber-400/60'
+                        : 'border-amber-500/25 bg-[#231b16]/90'
+                    }`}
+                  >
+                    <div
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border ${
+                        secondQueueUnlocked || activeBuild2
+                          ? 'border-orange-400/55 bg-gradient-to-b from-orange-500/40 to-orange-950/85 text-orange-200'
+                          : 'border-stone-600/70 bg-stone-900/90 text-stone-400'
+                      }`}
+                    >
+                      {secondQueueUnlocked || activeBuild2 ? (
+                        <svg
+                          width="15"
+                          height="15"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" />
+                          <path d="M17.64 15 22 10.64" />
+                          <path d="m20.91 11.7-1.25-1.25c-.6-.6-.93-1.4-.93-2.25v-.86L16.01 4.6a5.56 5.56 0 0 0-3.94-1.64H9l.92.82A6.18 6.18 0 0 1 12 8.4v1.56l2 2h2.47l2.26 1.91" />
+                        </svg>
+                      ) : (
+                        <svg
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <rect x="4" y="11" width="16" height="10" rx="2" />
+                          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                        </svg>
+                      )}
                     </div>
+
                     <div className="min-w-0 flex-1 text-center">
                       <div className="truncate text-[11.5px] font-extrabold text-stone-100">
-                        Bauschleife 2
+                        {activeBuild2
+                          ? `${activeBuild2.buildingName} St. ${activeBuild2.targetLevel}`
+                          : 'Bauschleife 2'}
                       </div>
-                      <div className="text-[11px] font-semibold text-stone-400">
-                        Leer
-                      </div>
+
+                      {activeBuild2 ? (
+                        <>
+                          <div className="relative mt-1 h-4 w-full overflow-hidden rounded-full border border-emerald-500/40 bg-stone-950/90">
+                            <div
+                              className="h-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-lime-400 transition-all duration-500"
+                              style={{
+                                width: `${calcProgressPct(
+                                  activeBuild2.startedAt,
+                                  activeBuild2.endsAt,
+                                  nowMs
+                                ).toFixed(1)}%`,
+                              }}
+                            />
+                            <span className="absolute inset-0 flex items-center justify-center font-mono text-[10px] font-extrabold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                              {formatCountdown(activeBuild2.endsAt - nowMs)}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 text-[9.5px] font-bold text-amber-300/90">
+                            {secondQueuePermanent
+                              ? 'Dauerhaft aktiv'
+                              : secondQueueTimedActive && secondQueueUntil
+                              ? `Schleife: ${formatCountdown(secondQueueUntil - nowMs)}`
+                              : 'Abgelaufen · Baut regulär zu Ende'}
+                          </div>
+                          <SpeedupActionButton
+                            onClick={() => onOpenSpeedup('build', activeBuild2.buildingId)}
+                            title={`${activeBuild2.buildingName} mit Beschleunigern verkürzen`}
+                          />
+                        </>
+                      ) : secondQueueUnlocked ? (
+                        <>
+                          <div className="text-[11px] font-semibold text-stone-300">
+                            Leer
+                          </div>
+                          <div className="font-mono text-[9.5px] font-bold text-amber-300/95">
+                            {secondQueuePermanent
+                              ? 'Dauerhaft freigeschaltet'
+                              : secondQueueUntil
+                              ? `Aktiv · ${formatCountdown(secondQueueUntil - nowMs)}`
+                              : 'Aktiv'}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-[10.5px] font-semibold text-stone-400">
+                            Gesperrt
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenSecondQueueUnlock();
+                            }}
+                            className="mt-1 inline-flex w-full items-center justify-center rounded-lg border border-amber-400/55 bg-gradient-to-b from-amber-500/30 via-orange-600/35 to-amber-950/70 px-2 py-1 text-[10px] font-extrabold tracking-wide text-amber-100 hover:border-amber-300 hover:from-amber-500/45 active:scale-[0.98] transition"
+                          >
+                            Freischalten
+                          </button>
+                        </>
+                      )}
                     </div>
-                    <ActionJumpButton
-                      onClick={() =>
-                        onOpenBuilding(queues?.nextUpgradeableBuildingId || 'bonfire')
-                      }
-                      title="Gebäude-Ausbau im Dorf öffnen"
-                      showDot={false}
-                    />
+
+                    {activeBuild2 ? (
+                      <ActionJumpButton
+                        onClick={() => onOpenBuilding(activeBuild2.buildingId)}
+                        title={`Zu ${activeBuild2.buildingName} springen`}
+                        showDot={false}
+                      />
+                    ) : secondQueueUnlocked ? (
+                      <ActionJumpButton
+                        onClick={() =>
+                          onOpenBuilding(queues?.nextUpgradeableBuildingId || 'bonfire')
+                        }
+                        title="Gebäude-Ausbau in Bauschleife 2 starten"
+                        showDot={true}
+                      />
+                    ) : (
+                      <ActionJumpButton
+                        onClick={() => onOpenSecondQueueUnlock()}
+                        title="2. Bauschleife freischalten"
+                        showDot={false}
+                      />
+                    )}
                   </div>
                 </div>
 
