@@ -1,5 +1,13 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { getSettlementSkinById, normalizeSettlementSkinId } from './shared/settlementSkins';
+import {
+  createTrexModelInstance,
+  getCachedTrexModelTemplate,
+  loadTrexModelTemplate,
+  releaseTrexModelInstance,
+  type NormalizedTrexTemplate
+} from './services/trexModelLoader';
 
 export interface WorldMapSettlementItem {
   id: string;
@@ -8,6 +16,7 @@ export interface WorldMapSettlementItem {
   wy: number;
   bonfireLevel: number;
   tribeName: string;
+  skinId?: string;
 }
 
 export interface WorldMapNodeItem {
@@ -508,6 +517,170 @@ function addShadowDisc(parent: THREE.Group, radius: number, mats: WorldMats): vo
   parent.add(disc);
 }
 
+interface SkinnedSettlementParticle {
+  mesh: THREE.Mesh;
+  baseX: number;
+  baseY: number;
+  baseZ: number;
+  speed: number;
+  phase: number;
+  rise: number;
+}
+
+// Grounded 2.5D settlement skin anchored strictly at its bottom foundation pivot (0, 0, 0) with elliptical contact shadow,
+// directional cast shadow, carved edge-depth rim, and calm ambient particles — zero distortion, zero hitbox drift.
+function buildSkinnedSettlementModel(
+  isOwn: boolean,
+  skinAspectRatio: number,
+  texture: THREE.Texture,
+  mats: WorldMats
+): {
+  group: THREE.Group;
+  flame: THREE.Group;
+  orbitGroup: THREE.Group | null;
+  apexCrown: THREE.Group | null;
+  skinPivot: THREE.Group;
+  skinParticles: SkinnedSettlementParticle[];
+} {
+  const g = new THREE.Group();
+  const planeHeight = 5.0;
+  const planeWidth = planeHeight * Math.max(0.4, skinAspectRatio);
+  const camPitch = Math.atan2(FIXED_CAM_DIR.y, FIXED_CAM_DIR.z);
+
+  // 1. Soft dark elliptical contact shadow hugging the lower fortress island & water moat
+  const outerShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(planeWidth * 1.24, planeWidth * 0.82),
+    mats.shadowDisc
+  );
+  outerShadow.rotation.x = -Math.PI / 2;
+  outerShadow.position.set(0, 0.04, 0.12);
+  outerShadow.renderOrder = 0;
+  g.add(outerShadow);
+
+  const coreShadowMat = mats.shadowDisc.clone();
+  coreShadowMat.opacity = 0.88;
+  const coreShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(planeWidth * 0.86, planeWidth * 0.56),
+    coreShadowMat
+  );
+  coreShadow.rotation.x = -Math.PI / 2;
+  coreShadow.position.set(0, 0.046, 0.08);
+  coreShadow.renderOrder = 1;
+  g.add(coreShadow);
+
+  // Own/other territory ring centered strictly on the exact world tile anchor (0, 0, 0)
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(1.74, 2.02, 28),
+    isOwn ? mats.ownRing : mats.otherRing
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.06;
+  g.add(ring);
+
+  // 2. Subtle directional silhouette cast shadow projected flat opposite Key Light (+420, +680, +440)
+  const castShadowGeo = new THREE.PlaneGeometry(planeWidth * 1.02, planeHeight * 0.82);
+  const castShadowMat = new THREE.MeshBasicMaterial({
+    map: texture,
+    color: 0x050403,
+    transparent: true,
+    opacity: 0.3,
+    depthWrite: false
+  });
+  const castShadowMesh = new THREE.Mesh(castShadowGeo, castShadowMat);
+  castShadowMesh.rotation.x = -Math.PI / 2;
+  castShadowMesh.rotation.z = 0.24;
+  castShadowMesh.position.set(-0.46, 0.052, -0.72);
+  castShadowMesh.renderOrder = 1;
+  g.add(castShadowMesh);
+
+  // 3. Bottom-anchored 2.5D pivot group (exact foundation origin at local (0, 0, 0) — rock-solid on zoom/pan)
+  const skinPivot = new THREE.Group();
+  skinPivot.position.set(0, 0.05, 0.1);
+  g.add(skinPivot);
+
+  // Subtle dark edge-depth silhouette behind the main sprite for refined 2.5D thickness
+  const backGeo = new THREE.PlaneGeometry(planeWidth * 1.016, planeHeight * 1.014);
+  backGeo.translate(0, planeHeight * 0.43, 0);
+  const backMat = new THREE.MeshBasicMaterial({
+    map: texture,
+    color: 0x15100d,
+    transparent: true,
+    opacity: 0.54,
+    alphaTest: 0.08,
+    depthWrite: true
+  });
+  const backMesh = new THREE.Mesh(backGeo, backMat);
+  backMesh.rotation.x = -camPitch;
+  backMesh.position.set(-0.035, -0.02, -0.09);
+  backMesh.renderOrder = 2;
+  skinPivot.add(backMesh);
+
+  // Primary distortion-free 2.5D sprite perpendicular to FIXED_CAM_DIR
+  const planeGeo = new THREE.PlaneGeometry(planeWidth, planeHeight);
+  planeGeo.translate(0, planeHeight * 0.43, 0);
+  const skinMat = new THREE.MeshStandardMaterial({
+    map: texture,
+    transparent: true,
+    alphaTest: 0.1,
+    depthWrite: true,
+    roughness: 0.72,
+    metalness: 0.03,
+    emissive: new THREE.Color(0xffffff),
+    emissiveMap: texture,
+    emissiveIntensity: 0.66
+  });
+  const skinMesh = new THREE.Mesh(planeGeo, skinMat);
+  skinMesh.rotation.x = -camPitch;
+  skinMesh.position.set(0, 0, 0);
+  skinMesh.renderOrder = 3;
+  skinPivot.add(skinMesh);
+
+  // 4. Calm tiny ambient particles (warm torch embers & pale waterfall mist sparkles)
+  const sparkGeo = new THREE.OctahedronGeometry(0.055, 0);
+  const emberMat = new THREE.MeshBasicMaterial({
+    color: 0xffb347,
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false
+  });
+  const mistMat = new THREE.MeshBasicMaterial({
+    color: 0xb8eef8,
+    transparent: true,
+    opacity: 0.65,
+    depthWrite: false
+  });
+  const specs = [
+    { x: 0.52, y: 2.45, z: -0.85, speed: 0.42, phase: 0.2, rise: 0.78, isMist: false },
+    { x: -1.02, y: 0.98, z: 0.42, speed: 0.36, phase: 1.9, rise: 0.68, isMist: false },
+    { x: 0.98, y: 1.04, z: 0.34, speed: 0.38, phase: 3.4, rise: 0.66, isMist: false },
+    { x: -0.08, y: 1.32, z: -0.22, speed: 0.32, phase: 1.1, rise: 0.58, isMist: true },
+    { x: 0.2, y: 0.86, z: 0.12, speed: 0.28, phase: 2.7, rise: 0.52, isMist: true }
+  ];
+  const skinParticles: SkinnedSettlementParticle[] = [];
+  for (const ps of specs) {
+    const mesh = new THREE.Mesh(sparkGeo, ps.isMist ? mistMat : emberMat);
+    mesh.position.set(ps.x, ps.y, ps.z);
+    mesh.renderOrder = 4;
+    g.add(mesh);
+    skinParticles.push({
+      mesh,
+      baseX: ps.x,
+      baseY: ps.y,
+      baseZ: ps.z,
+      speed: ps.speed,
+      phase: ps.phase,
+      rise: ps.rise
+    });
+  }
+
+  // Empty flame group keeps the zero-allocation tick loop uniform without adding extra geometry over the artwork
+  const flame = new THREE.Group();
+  flame.visible = false;
+  g.add(flame);
+
+  return { group: g, flame, orbitGroup: null, apexCrown: null, skinPivot, skinParticles };
+}
+
 // Composite 3D miniature settlement whose Signalfeuer & fortification evolve every 5 levels (Tiers 0..5) in sync with the Village Signalfeuer
 function buildSettlementModel(
   isOwn: boolean,
@@ -937,14 +1110,231 @@ function buildWildDinoModel(accentHex: string, speciesId: string, mats: WorldMat
   return g;
 }
 
+type DinoRenderMode = 'procedural' | 'trex_2d_fallback' | 'trex_glb';
+
+/**
+ * Generates a crisp 256×256 transparent canvas texture rendering the game's canonical
+ * 2D T-Rex sprite silhouette so fallback rendering works synchronously without WebGL/GLB failure.
+ */
+function createTrexFallbackSpriteTexture(maxAniso: number): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, size, size);
+
+    // Subtle volcanic dark-basalt emblem halo behind the T-Rex silhouette for terrain readability
+    const radial = ctx.createRadialGradient(128, 134, 18, 128, 134, 108);
+    radial.addColorStop(0, 'rgba(34, 15, 13, 0.88)');
+    radial.addColorStop(0.68, 'rgba(26, 12, 11, 0.62)');
+    radial.addColorStop(0.9, 'rgba(239, 68, 68, 0.28)');
+    radial.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    ctx.fillStyle = radial;
+    ctx.beginPath();
+    ctx.arc(128, 134, 108, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle forged ember rim ring
+    ctx.save();
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.62)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(128, 134, 92, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Canonical T-Rex 2D SVG silhouette (matching worldHuntAndCombat.js getDinoIconSVG('tyrannosaurus'))
+    ctx.save();
+    ctx.translate(32, 34);
+    ctx.scale(8.0, 8.0);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const bodyPath = new Path2D('M2 17c4-1 6-5 9-5l3-6h6l1 3-3 1 2 2-4 1-1 4-3 1');
+    const legsPath = new Path2D('M10 15v5M14 15l2 5');
+    const eyePath = new Path2D('M16 8h1');
+
+    // Filled dark-crimson predator body + warm ember highlight stroke
+    ctx.fillStyle = 'rgba(127, 29, 29, 0.78)';
+    ctx.fill(bodyPath);
+
+    ctx.shadowColor = 'rgba(239, 68, 68, 0.72)';
+    ctx.shadowBlur = 2.2;
+    ctx.strokeStyle = '#f87171';
+    ctx.lineWidth = 2.15;
+    ctx.stroke(bodyPath);
+    ctx.stroke(legsPath);
+
+    // Bright apex predator eye gleam
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#fde68a';
+    ctx.lineWidth = 2.2;
+    ctx.stroke(eyePath);
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Ground-anchored 2D T-Rex sprite fallback used automatically on the 3D world map
+ * whenever /assets/models/dinosaur.glb is unavailable, loading, or fails to parse.
+ */
+function buildTrex2DSpriteFallback(
+  accentHex: string,
+  texture: THREE.Texture,
+  mats: WorldMats
+): { group: THREE.Group; fallbackPivot: THREE.Group } {
+  const g = new THREE.Group();
+  const camPitch = Math.atan2(FIXED_CAM_DIR.y, FIXED_CAM_DIR.z);
+
+  // Soft dark elliptical contact shadow anchored at world tile center (0, 0, 0)
+  const contactShadow = new THREE.Mesh(new THREE.CircleGeometry(1.24, 24), mats.shadowDisc);
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.scale.set(1.12, 0.86, 1);
+  contactShadow.position.set(0, 0.04, 0.04);
+  contactShadow.renderOrder = 1;
+  g.add(contactShadow);
+
+  // Crimson apex ground ring aligned to tile anchor
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(accentHex || '#dc2626'),
+    transparent: true,
+    opacity: 0.62,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.02, 1.24, 24), ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.055;
+  g.add(ring);
+
+  // Bottom-anchored camera-facing 2D sprite plane (no skew, no mirroring)
+  const fallbackPivot = new THREE.Group();
+  fallbackPivot.position.set(0, 0.05, 0.04);
+  g.add(fallbackPivot);
+
+  const spriteSize = 2.45;
+  const planeGeo = new THREE.PlaneGeometry(spriteSize, spriteSize);
+  planeGeo.translate(0, spriteSize * 0.44, 0);
+  const spriteMat = new THREE.MeshBasicMaterial({
+    map: texture,
+    transparent: true,
+    alphaTest: 0.06,
+    depthWrite: true
+  });
+  const spriteMesh = new THREE.Mesh(planeGeo, spriteMat);
+  spriteMesh.rotation.x = -camPitch;
+  spriteMesh.renderOrder = 3;
+  fallbackPivot.add(spriteMesh);
+
+  return { group: g, fallbackPivot };
+}
+
+/**
+ * Wraps a cloned GLB T-Rex instance with a grounded shadow disc and apex territory ring
+ * so the 3D model sits flush on the world tile at local (0, 0, 0).
+ */
+function buildTrexGlbVisual(
+  template: NormalizedTrexTemplate,
+  accentHex: string,
+  mats: WorldMats
+): { group: THREE.Group; mixer: THREE.AnimationMixer | null } {
+  const g = new THREE.Group();
+
+  const shadowRadius = Math.max(1.12, template.footprintRadius * 1.16);
+  const contactShadow = new THREE.Mesh(new THREE.CircleGeometry(shadowRadius, 24), mats.shadowDisc);
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.scale.set(1.12, 0.88, 1);
+  contactShadow.position.set(0, 0.04, 0.04);
+  contactShadow.renderOrder = 1;
+  g.add(contactShadow);
+
+  const ringInner = Math.max(1.04, template.footprintRadius * 0.96);
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(accentHex || '#dc2626'),
+    transparent: true,
+    opacity: 0.56,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(ringInner, ringInner + 0.22, 24), ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.055;
+  g.add(ring);
+
+  const instance = createTrexModelInstance(template);
+  // Natural isometric three-quarter profile facing toward the viewer without mirroring
+  instance.group.rotation.y = Math.PI * 0.22;
+  g.add(instance.group);
+
+  return { group: g, mixer: instance.mixer };
+}
+
+function disposeDinoVisualRoot(
+  visualRoot: THREE.Group,
+  renderMode: DinoRenderMode,
+  mixer: THREE.AnimationMixer | null,
+  sharedShadowMat: THREE.Material,
+  sharedSpriteTex: THREE.Texture | null
+): void {
+  if (renderMode === 'trex_glb') {
+    releaseTrexModelInstance(mixer);
+    // Dispose only the local shadow/ring meshes added around the shared GLB clone
+    for (const child of visualRoot.children) {
+      if (child instanceof THREE.Mesh) {
+        child.geometry?.dispose();
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        for (const m of mats) {
+          if (m && m !== sharedShadowMat) m.dispose();
+        }
+      }
+    }
+    return;
+  }
+
+  const disposedGeos = new Set<THREE.BufferGeometry>();
+  const disposedMats = new Set<THREE.Material>();
+  visualRoot.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+        disposedGeos.add(obj.geometry);
+        obj.geometry.dispose();
+      }
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (m && m !== sharedShadowMat && !disposedMats.has(m)) {
+          disposedMats.add(m);
+          const basic = m as THREE.MeshBasicMaterial;
+          if (basic.map && basic.map !== sharedSpriteTex) {
+            basic.map.dispose();
+          }
+          m.dispose();
+        }
+      }
+    }
+  });
+}
+
 interface SettlementEntry {
   key: string;
   isOwn: boolean;
   epicTier: number;
+  skinId: string;
   root: THREE.Group;
   flame: THREE.Group;
   orbitGroup: THREE.Group | null;
   apexCrown: THREE.Group | null;
+  skinPivot: THREE.Group | null;
+  skinParticles: SkinnedSettlementParticle[] | null;
   hitMesh: THREE.Mesh;
   baseScale: number;
 }
@@ -1115,7 +1505,12 @@ interface NodeEntry {
 interface DinoEntry {
   id: string;
   speciesId: string;
+  accent: string;
   root: THREE.Group;
+  visualRoot: THREE.Group;
+  renderMode: DinoRenderMode;
+  mixer: THREE.AnimationMixer | null;
+  fallbackPivot: THREE.Group | null;
   hitMesh: THREE.Mesh;
   phase: number;
 }
@@ -1409,6 +1804,10 @@ class WorldMap3DController implements WorldMap3DAPI {
   private aliGhostPillarMat: THREE.MeshBasicMaterial | null = null;
 
   private settlementEntries = new Map<string, SettlementEntry>();
+  private settlementSkinTextures = new Map<string, THREE.Texture>();
+  private skinTextureLoader = new THREE.TextureLoader();
+  private trexFallbackTexture: THREE.Texture | null = null;
+  private maxAniso = 4;
   private nodeEntries = new Map<string, NodeEntry>();
   private dinoEntries = new Map<string, DinoEntry>();
   private allianceStructureEntries = new Map<string, AllianceStructureEntry>();
@@ -1487,6 +1886,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       this.calderaLight = calderaLight;
 
       const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      this.maxAniso = maxAniso;
       const mats = createWorldMaterials(maxAniso);
       this.mats = mats;
 
@@ -1505,9 +1905,89 @@ class WorldMap3DController implements WorldMap3DAPI {
       this.initialized = true;
       this.updateCameraTransform();
       this.lastTime = performance.now();
+
+      // Non-blocking preload of /assets/models/dinosaur.glb (falls back silently to 2D T-Rex sprite if unavailable)
+      void loadTrexModelTemplate(maxAniso).then((tpl) => {
+        if (tpl && this.initialized) {
+          this.upgradeTrexEntriesToGlb(tpl);
+        }
+      });
+
       return true;
     } catch {
       return false;
+    }
+  }
+
+  private getTrexFallbackTexture(): THREE.Texture {
+    if (!this.trexFallbackTexture) {
+      this.trexFallbackTexture = createTrexFallbackSpriteTexture(this.maxAniso);
+    }
+    return this.trexFallbackTexture;
+  }
+
+  private buildDinoVisual(
+    speciesId: string,
+    accentHex: string,
+    mats: WorldMats
+  ): {
+    visualRoot: THREE.Group;
+    renderMode: DinoRenderMode;
+    mixer: THREE.AnimationMixer | null;
+    fallbackPivot: THREE.Group | null;
+  } {
+    if (speciesId === 'tyrannosaurus') {
+      const tpl = getCachedTrexModelTemplate();
+      if (tpl) {
+        const glbBuilt = buildTrexGlbVisual(tpl, accentHex, mats);
+        return {
+          visualRoot: glbBuilt.group,
+          renderMode: 'trex_glb',
+          mixer: glbBuilt.mixer,
+          fallbackPivot: null
+        };
+      }
+      const fallbackBuilt = buildTrex2DSpriteFallback(accentHex, this.getTrexFallbackTexture(), mats);
+      return {
+        visualRoot: fallbackBuilt.group,
+        renderMode: 'trex_2d_fallback',
+        mixer: null,
+        fallbackPivot: fallbackBuilt.fallbackPivot
+      };
+    }
+    return {
+      visualRoot: buildWildDinoModel(accentHex, speciesId, mats),
+      renderMode: 'procedural',
+      mixer: null,
+      fallbackPivot: null
+    };
+  }
+
+  private upgradeTrexEntriesToGlb(template: NormalizedTrexTemplate): void {
+    if (!this.mats) return;
+    const mats = this.mats;
+    let upgraded = false;
+    for (const entry of this.dinoEntries.values()) {
+      if (entry.speciesId !== 'tyrannosaurus' || entry.renderMode === 'trex_glb') continue;
+      entry.root.remove(entry.visualRoot);
+      disposeDinoVisualRoot(
+        entry.visualRoot,
+        entry.renderMode,
+        entry.mixer,
+        mats.shadowDisc,
+        this.trexFallbackTexture
+      );
+      const glbBuilt = buildTrexGlbVisual(template, entry.accent, mats);
+      entry.root.rotation.y = 0;
+      entry.root.add(glbBuilt.group);
+      entry.visualRoot = glbBuilt.group;
+      entry.renderMode = 'trex_glb';
+      entry.mixer = glbBuilt.mixer;
+      entry.fallbackPivot = null;
+      upgraded = true;
+    }
+    if (upgraded && this.visible && this.renderer && this.scene && this.camera) {
+      this.renderer.render(this.scene, this.camera);
     }
   }
 
@@ -2224,21 +2704,45 @@ class WorldMap3DController implements WorldMap3DAPI {
     const scene = this.scene;
     const mats = this.mats;
 
-    // 1. Sync settlements (own + multiplayer) — rebuilds 3D Signalfeuer & village miniature whenever 5-level epicTier changes
+    // 1. Sync settlements (own + multiplayer) — rebuilds 3D Signalfeuer & village miniature whenever 5-level epicTier or active skin changes
     const activeSettleKeys = new Set<string>();
     for (const s of payload.settlements) {
       const key = s.isOwn ? 'home' : `pl:${s.id}`;
       const bfLevel = Math.max(1, Number(s.bonfireLevel) || 1);
       const epicTier = Math.min(5, Math.floor(bfLevel / 5));
+      const skinId = normalizeSettlementSkinId(s.skinId);
       activeSettleKeys.add(key);
       let entry = this.settlementEntries.get(key);
-      if (entry && entry.epicTier !== epicTier) {
+      if (entry && (entry.epicTier !== epicTier || entry.skinId !== skinId)) {
         scene.remove(entry.root);
         this.settlementEntries.delete(key);
         entry = undefined;
       }
       if (!entry) {
-        const built = buildSettlementModel(s.isOwn, bfLevel, mats);
+        const skinDef = getSettlementSkinById(skinId);
+        const useCustomSkin = skinId !== 'default' && Boolean(skinDef.imageUrl);
+        let built: {
+          group: THREE.Group;
+          flame: THREE.Group;
+          orbitGroup: THREE.Group | null;
+          apexCrown: THREE.Group | null;
+          skinPivot?: THREE.Group;
+          skinParticles?: SkinnedSettlementParticle[];
+        };
+        if (useCustomSkin && skinDef.imageUrl) {
+          let tex = this.settlementSkinTextures.get(skinDef.imageUrl);
+          if (!tex) {
+            tex = this.skinTextureLoader.load(skinDef.imageUrl);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = this.maxAniso;
+            tex.minFilter = THREE.LinearMipmapLinearFilter;
+            tex.magFilter = THREE.LinearFilter;
+            this.settlementSkinTextures.set(skinDef.imageUrl, tex);
+          }
+          built = buildSkinnedSettlementModel(s.isOwn, skinDef.aspectRatio, tex, mats);
+        } else {
+          built = buildSettlementModel(s.isOwn, bfLevel, mats);
+        }
         const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.7, 2.2, 8), mats.hitMat);
         hitMesh.position.y = 1.1;
         hitMesh.layers.set(1);
@@ -2250,10 +2754,13 @@ class WorldMap3DController implements WorldMap3DAPI {
           key,
           isOwn: s.isOwn,
           epicTier,
+          skinId,
           root: built.group,
           flame: built.flame,
           orbitGroup: built.orbitGroup,
           apexCrown: built.apexCrown,
+          skinPivot: built.skinPivot || null,
+          skinParticles: built.skinParticles || null,
           hitMesh,
           baseScale: 1
         };
@@ -2311,29 +2818,46 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
     }
 
-    // 3. Sync 40 wild dinosaurs (with dynamic species & relocation)
+    // 3. Sync 40 wild dinosaurs (T-Rex uses cached GLB model with automatic 2D-sprite fallback)
     const activeDinoIds = new Set<string>();
     for (const d of payload.dinos) {
       activeDinoIds.add(d.id);
+      const accent = d.accent || '#ef4444';
       let entry = this.dinoEntries.get(d.id);
       if (entry && entry.speciesId !== d.speciesId) {
+        disposeDinoVisualRoot(
+          entry.visualRoot,
+          entry.renderMode,
+          entry.mixer,
+          mats.shadowDisc,
+          this.trexFallbackTexture
+        );
         scene.remove(entry.root);
         this.dinoEntries.delete(d.id);
         entry = undefined;
       }
       if (!entry) {
-        const model = buildWildDinoModel(d.accent || '#ef4444', d.speciesId, mats);
+        const root = new THREE.Group();
+        const built = this.buildDinoVisual(d.speciesId, accent, mats);
+        root.add(built.visualRoot);
+
         const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.85, 2.5, 8), mats.hitMat);
         hitMesh.position.y = 1.25;
         hitMesh.layers.set(1);
         hitMesh.userData.pickKind = 'dino';
         hitMesh.userData.pickId = d.id;
-        model.add(hitMesh);
-        scene.add(model);
+        root.add(hitMesh);
+
+        scene.add(root);
         entry = {
           id: d.id,
           speciesId: d.speciesId,
-          root: model,
+          accent,
+          root,
+          visualRoot: built.visualRoot,
+          renderMode: built.renderMode,
+          mixer: built.mixer,
+          fallbackPivot: built.fallbackPivot,
           hitMesh,
           phase: Math.random() * Math.PI * 2
         };
@@ -2345,6 +2869,13 @@ class WorldMap3DController implements WorldMap3DAPI {
     }
     for (const [id, entry] of this.dinoEntries.entries()) {
       if (!activeDinoIds.has(id)) {
+        disposeDinoVisualRoot(
+          entry.visualRoot,
+          entry.renderMode,
+          entry.mixer,
+          mats.shadowDisc,
+          this.trexFallbackTexture
+        );
         scene.remove(entry.root);
         this.dinoEntries.delete(id);
       }
@@ -2734,7 +3265,7 @@ class WorldMap3DController implements WorldMap3DAPI {
     this.lastTime = now;
     const t = now * 0.001;
 
-    // Flickering bonfire flames & higher-tier Signalfeuer crowns on every 3D settlement
+    // Flickering bonfire flames, higher-tier Signalfeuer crowns & calm 2.5D skin idle motion on settlements
     let idx = 0;
     for (const entry of this.settlementEntries.values()) {
       const flick = 0.9 + Math.sin(t * 9.5 + idx * 1.7) * 0.12 + Math.cos(t * 15.2 + idx) * 0.06;
@@ -2745,6 +3276,25 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
       if (entry.apexCrown) {
         entry.apexCrown.rotation.y = -t * 1.6 + idx;
+      }
+      if (entry.skinPivot) {
+        const breathe = Math.sin(t * 1.35 + idx) * 0.007;
+        entry.skinPivot.scale.set(1 - breathe * 0.35, 1 + breathe, 1);
+        entry.skinPivot.rotation.z = Math.sin(t * 0.85 + idx) * 0.0055;
+      }
+      if (entry.skinParticles) {
+        for (let pi = 0; pi < entry.skinParticles.length; pi++) {
+          const p = entry.skinParticles[pi];
+          const cycle = (t * p.speed + p.phase) % 1;
+          const fade = Math.sin(cycle * Math.PI);
+          p.mesh.position.set(
+            p.baseX + Math.sin(t * 1.85 + p.phase) * 0.1,
+            p.baseY + cycle * p.rise,
+            p.baseZ + Math.cos(t * 1.55 + p.phase) * 0.08
+          );
+          p.mesh.rotation.y = t * 1.4 + p.phase;
+          p.mesh.scale.setScalar(Math.max(0.01, 0.55 + fade * 0.72));
+        }
       }
       idx++;
     }
@@ -2778,10 +3328,22 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
     }
 
-    // Gentle living sway on wild 3D dinosaurs
+    // Gentle living animation on wild dinosaurs (GLB mixer, grounded 2D T-Rex fallback, or procedural sway)
     for (const d of this.dinoEntries.values()) {
       if (!d.root.visible) continue;
-      d.root.rotation.y = Math.sin(t * 0.7 + d.phase) * 0.35;
+      if (d.renderMode === 'trex_glb') {
+        if (d.mixer) {
+          d.mixer.update(dt);
+        }
+        d.visualRoot.rotation.y = Math.sin(t * 0.48 + d.phase) * 0.14;
+      } else if (d.renderMode === 'trex_2d_fallback') {
+        if (d.fallbackPivot) {
+          const breathe = Math.sin(t * 1.55 + d.phase) * 0.022;
+          d.fallbackPivot.scale.set(1 - breathe * 0.35, 1 + breathe, 1);
+        }
+      } else {
+        d.root.rotation.y = Math.sin(t * 0.7 + d.phase) * 0.35;
+      }
     }
 
     // Floating alliance crystal rotation on HQs, Totems & Alliance Gathering Nodes

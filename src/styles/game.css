@@ -1400,6 +1400,16 @@
         color: #dcfce7;
       }
 
+      .wm-home-skin-2d {
+        display: block;
+        width: 74px;
+        height: auto;
+        margin: 0 auto -6px;
+        transform-origin: 50% 92%;
+        pointer-events: none;
+        filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.82)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.9));
+      }
+
       /* Kompakte 3D-Sammelstellen-Plakette — nur bei Klick (.is-preview-selected) sichtbar */
       .wm-node.is-resource .wm-caption {
         padding: 2px 6px;
@@ -2022,6 +2032,26 @@
         font-size: 8.6px;
         font-weight: 500;
         color: #fecaca;
+      }
+
+      .wm-dino-sprite-2d {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        margin: 0 auto 3px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 50% 52%, rgba(45, 16, 15, 0.94) 0%, rgba(22, 11, 10, 0.78) 68%, rgba(239, 68, 68, 0.16) 100%);
+        border: 1.5px solid rgba(248, 113, 113, 0.65);
+        box-shadow: 0 7px 12px -4px rgba(0, 0, 0, 0.85), 0 0 12px rgba(220, 38, 38, 0.34);
+        pointer-events: none;
+        transform-origin: center bottom;
+      }
+
+      .wm-dino-sprite-2d svg {
+        display: block;
+        filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.78));
       }
 
       .wm-march-line.hunt-out {

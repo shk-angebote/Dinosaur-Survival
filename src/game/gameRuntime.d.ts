@@ -208,6 +208,7 @@ import type {
   RallyTargetDTO,
   RallyTroopsDTO,
 } from '../shared/rallyEngine';
+import type { SettlementSkinId } from '../shared/settlementSkins';
 
 export interface RallyTroopSnapshot {
   available: RallyTroopsDTO;
@@ -243,6 +244,7 @@ export interface PlayerProfileSnapshot {
   nameTokens: number;
   renameSapphireCost: number;
   heroPresets: HeroAvatarPresetDTO[];
+  activeSettlementSkin: SettlementSkinId;
 }
 
 export interface PlayerPowerSourcesBreakdown {
@@ -351,6 +353,7 @@ export interface GameRuntimeHandle {
   ) => NeighborActionResult;
   unlockSecondBuildQueueWithSapphires: () => NeighborActionResult;
   activatePermanentSecondBuildQueue: () => NeighborActionResult;
+  setSettlementSkin: (skinId: SettlementSkinId) => NeighborActionResult;
   forceSave: () => void;
 }
 

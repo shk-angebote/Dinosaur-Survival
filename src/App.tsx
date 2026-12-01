@@ -46,6 +46,7 @@ import {
   type RallyTroopsDTO,
 } from './shared/rallyEngine';
 import { SECOND_BUILD_QUEUE_OFFER_ID } from './shared/offersCatalog';
+import type { SettlementSkinId } from './shared/settlementSkins';
 
 const DEFAULT_RESOURCES: ResourceStock = { meat: 0, wood: 0, stone: 0, fur: 0 };
 const EMPTY_RALLY_TROOP_SNAPSHOT: RallyTroopSnapshot = {
@@ -369,6 +370,18 @@ export default function App() {
     [refreshProfileAndPowerData]
   );
 
+  const handleSelectSettlementSkin = useCallback(
+    (skinId: SettlementSkinId): NeighborActionResult => {
+      if (!runtimeRef.current) {
+        return { ok: false, message: 'Spiel-Runtime noch nicht bereit.' };
+      }
+      const res = runtimeRef.current.setSettlementSkin(skinId);
+      refreshProfileAndPowerData();
+      return res;
+    },
+    [refreshProfileAndPowerData]
+  );
+
   const handleSelectPlayerSettlement = useCallback((target: WorldPlayerTarget) => {
     setSelectedPlayerTarget(target);
   }, []);
@@ -450,6 +463,7 @@ export default function App() {
         onClose={() => setProfileModalOpen(false)}
         onUpdateAvatar={handleUpdateProfileAvatar}
         onChangeDisplayName={handleChangeDisplayName}
+        onSelectSettlementSkin={handleSelectSettlementSkin}
         onOpenSettings={handleOpenSettingsFromProfile}
       />
       <PlayerPowerStatsModal

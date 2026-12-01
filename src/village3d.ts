@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { getSettlementSkinById, normalizeSettlementSkinId } from './shared/settlementSkins';
 
 export type BuildingId =
   | 'bonfire'
@@ -51,6 +52,7 @@ export interface VillageSnapshot {
   weatherPhase: 'calm' | 'warning' | 'storm';
   weatherType: 'cold' | 'ash' | string;
   popTotal: number;
+  activeSettlementSkin?: string;
   buildings: BuildingSnapshot[];
 }
 
@@ -2988,6 +2990,24 @@ class Village3DController implements Village3DAPI {
   private fog: THREE.FogExp2 | null = null;
   private sharedMats: SharedMaterials | null = null;
   private tierMatsCache = new Map<number, SharedMaterials>();
+  private maxAniso = 4;
+  private activeSettlementSkinId = 'default';
+  private bonfireSkinGroup: THREE.Group | null = null;
+  private bonfireSkinPivot: THREE.Group | null = null;
+  private bonfireSkinParticles: Array<{
+    mesh: THREE.Mesh;
+    baseX: number;
+    baseY: number;
+    baseZ: number;
+    speed: number;
+    phase: number;
+    rise: number;
+  }> = [];
+  private bonfireSkinMainMat: THREE.MeshStandardMaterial | null = null;
+  private bonfireSkinBackMat: THREE.MeshBasicMaterial | null = null;
+  private bonfireSkinShadowMat: THREE.MeshBasicMaterial | null = null;
+  private settlementSkinTextures = new Map<string, THREE.Texture>();
+  private skinTextureLoader = new THREE.TextureLoader();
 
   // 3D Bonfire rising ember particles
   private emberInst: THREE.InstancedMesh | null = null;
@@ -3105,6 +3125,7 @@ class Village3DController implements Village3DAPI {
     this.bonfireLight = fireLight;
 
     const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    this.maxAniso = maxAniso;
     const mats = createSharedMaterials(maxAniso);
     this.sharedMats = mats;
     this.tierMatsCache.clear();
@@ -3332,6 +3353,13 @@ class Village3DController implements Village3DAPI {
 
     if (!this.initialized || !this.labelLayerEl) return;
 
+    const nextSkinId = normalizeSettlementSkinId(snapshot.activeSettlementSkin);
+    const activeSkinDef = getSettlementSkinById(nextSkinId);
+    const hasCustomBonfireSkin = nextSkinId !== 'default' && Boolean(activeSkinDef.imageUrl);
+    if (nextSkinId !== this.activeSettlementSkinId) {
+      this.applyBonfireSkin(nextSkinId);
+    }
+
     const EPIC_ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
     const EPIC_TITLES = [
       'Urzeit-Bau',
@@ -3363,13 +3391,17 @@ class Village3DController implements Village3DAPI {
         rig.evolvePop = 1.0;
       }
 
+      const replaceWithCustomSkin = b.id === 'bonfire' && hasCustomBonfireSkin && isBuilt;
       rig.root.visible = isVisibleInUi;
       rig.hitMesh.visible = isVisibleInUi;
-      rig.builtGroup.visible = isVisibleInUi && isBuilt;
+      rig.builtGroup.visible = isVisibleInUi && isBuilt && !replaceWithCustomSkin;
       rig.unbuiltGroup.visible = isVisibleInUi && !isBuilt;
       rig.scaffoldGroup.visible = isVisibleInUi && b.isBuilding;
+      if (b.id === 'bonfire' && this.bonfireSkinGroup) {
+        this.bonfireSkinGroup.visible = isVisibleInUi && replaceWithCustomSkin;
+      }
       for (let ti = 0; ti < rig.epicTiers.length; ti++) {
-        rig.epicTiers[ti].visible = isBuilt && epicTier >= ti + 1;
+        rig.epicTiers[ti].visible = isBuilt && !replaceWithCustomSkin && epicTier >= ti + 1;
       }
       rig.baseScale = isBuilt
         ? 0.82 + Math.min(0.16, Math.max(0, b.level - 1) * 0.004 + epicTier * 0.014)
@@ -3434,6 +3466,196 @@ class Village3DController implements Village3DAPI {
     }
 
     this.updateLabelPositions();
+  }
+
+  private getOrLoadSettlementSkinTexture(imageUrl: string): THREE.Texture {
+    let tex = this.settlementSkinTextures.get(imageUrl);
+    if (!tex) {
+      tex = this.skinTextureLoader.load(imageUrl);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = this.maxAniso;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      this.settlementSkinTextures.set(imageUrl, tex);
+    }
+    return tex;
+  }
+
+  private applyBonfireSkin(skinId: string): void {
+    this.activeSettlementSkinId = normalizeSettlementSkinId(skinId);
+    const bonfireRig = this.rigs.get('bonfire');
+    if (!bonfireRig || !this.sharedMats) return;
+
+    const skinDef = getSettlementSkinById(this.activeSettlementSkinId);
+    if (!skinDef.imageUrl || this.activeSettlementSkinId === 'default') {
+      if (this.bonfireSkinGroup) {
+        this.bonfireSkinGroup.visible = false;
+      }
+      return;
+    }
+
+    const tex = this.getOrLoadSettlementSkinTexture(skinDef.imageUrl);
+    if (!this.bonfireSkinGroup) {
+      // Grounded 2.5D Signalfeuer replacement mounted strictly inside bonfireRig.root (Layer 0 only).
+      // Bottom-foundation pivot stays locked to (0, 0, 0); hitMesh (Layer 1), zoom math & all other buildings remain untouched.
+      const g = new THREE.Group();
+      const mats = this.sharedMats;
+
+      const planeHeight = 5.55;
+      const planeWidth = planeHeight * Math.max(0.45, skinDef.aspectRatio);
+      const camPitch = Math.atan2(FIXED_CAM_DIR.y, FIXED_CAM_DIR.z);
+
+      // 1. Soft dark elliptical contact shadow hugging the lower fortress island & water moat
+      const outerShadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(planeWidth * 1.24, planeWidth * 0.82),
+        mats.shadowDisc
+      );
+      outerShadow.rotation.x = -Math.PI / 2;
+      outerShadow.position.set(0, 0.028, 0.14);
+      outerShadow.renderOrder = 0;
+      g.add(outerShadow);
+
+      const coreShadowMat = mats.shadowDisc.clone();
+      coreShadowMat.opacity = 0.88;
+      const coreShadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(planeWidth * 0.88, planeWidth * 0.58),
+        coreShadowMat
+      );
+      coreShadow.rotation.x = -Math.PI / 2;
+      coreShadow.position.set(0, 0.032, 0.08);
+      coreShadow.renderOrder = 1;
+      g.add(coreShadow);
+
+      // 2. Subtle directional silhouette cast shadow falling softly opposite Key Light (+14, +24, +15)
+      const shadowGeo = new THREE.PlaneGeometry(planeWidth * 1.02, planeHeight * 0.82);
+      const shadowMat = new THREE.MeshBasicMaterial({
+        map: tex,
+        color: 0x050403,
+        transparent: true,
+        opacity: 0.3,
+        depthWrite: false
+      });
+      const castShadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+      castShadowMesh.rotation.x = -Math.PI / 2;
+      castShadowMesh.rotation.z = 0.24;
+      castShadowMesh.position.set(-0.52, 0.035, -0.82);
+      castShadowMesh.renderOrder = 1;
+      g.add(castShadowMesh);
+      this.bonfireSkinShadowMat = shadowMat;
+
+      // 3. Bottom-anchored 2.5D pivot group (exact foundation origin at local (0, 0, 0) — never drifts on zoom/pan)
+      const pivot = new THREE.Group();
+      pivot.position.set(0, 0.04, 0.12);
+      g.add(pivot);
+      this.bonfireSkinPivot = pivot;
+
+      // Subtle dark silhouette edge-depth rim behind the sprite for carved 2.5D thickness
+      const backGeo = new THREE.PlaneGeometry(planeWidth * 1.016, planeHeight * 1.014);
+      backGeo.translate(0, planeHeight * 0.43, 0);
+      const backMat = new THREE.MeshBasicMaterial({
+        map: tex,
+        color: 0x15100d,
+        transparent: true,
+        opacity: 0.54,
+        alphaTest: 0.08,
+        depthWrite: true
+      });
+      const backMesh = new THREE.Mesh(backGeo, backMat);
+      backMesh.rotation.x = -camPitch;
+      backMesh.position.set(-0.04, -0.02, -0.1);
+      backMesh.renderOrder = 2;
+      pivot.add(backMesh);
+      this.bonfireSkinBackMat = backMat;
+
+      // Primary distortion-free 2.5D fortress sprite perpendicular to FIXED_CAM_DIR
+      const mainGeo = new THREE.PlaneGeometry(planeWidth, planeHeight);
+      mainGeo.translate(0, planeHeight * 0.43, 0);
+      const mainMat = new THREE.MeshStandardMaterial({
+        map: tex,
+        transparent: true,
+        alphaTest: 0.1,
+        depthWrite: true,
+        roughness: 0.74,
+        metalness: 0.03,
+        emissive: new THREE.Color(0xffffff),
+        emissiveMap: tex,
+        emissiveIntensity: 0.62
+      });
+      const mainMesh = new THREE.Mesh(mainGeo, mainMat);
+      mainMesh.rotation.x = -camPitch;
+      mainMesh.position.set(0, 0, 0);
+      mainMesh.renderOrder = 3;
+      pivot.add(mainMesh);
+      this.bonfireSkinMainMat = mainMat;
+
+      // 4. Calm tiny ambient 2.5D particles (warm torch embers & pale waterfall mist motes)
+      const sparkGeo = new THREE.OctahedronGeometry(0.055, 0);
+      const emberMat = new THREE.MeshBasicMaterial({
+        color: 0xffb347,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false
+      });
+      const mistMat = new THREE.MeshBasicMaterial({
+        color: 0xb8eef8,
+        transparent: true,
+        opacity: 0.65,
+        depthWrite: false
+      });
+      const particleSpecs: Array<{
+        x: number;
+        y: number;
+        z: number;
+        speed: number;
+        phase: number;
+        rise: number;
+        isMist: boolean;
+      }> = [
+        { x: 0.58, y: 2.7, z: -0.95, speed: 0.42, phase: 0.0, rise: 0.85, isMist: false },
+        { x: -1.12, y: 1.05, z: 0.48, speed: 0.36, phase: 1.7, rise: 0.75, isMist: false },
+        { x: 1.08, y: 1.12, z: 0.38, speed: 0.38, phase: 3.2, rise: 0.72, isMist: false },
+        { x: -0.08, y: 1.45, z: -0.25, speed: 0.32, phase: 0.9, rise: 0.65, isMist: true },
+        { x: 0.22, y: 0.92, z: 0.12, speed: 0.28, phase: 2.4, rise: 0.58, isMist: true },
+        { x: -0.34, y: 2.05, z: -0.62, speed: 0.34, phase: 4.1, rise: 0.62, isMist: true }
+      ];
+      this.bonfireSkinParticles = [];
+      for (const ps of particleSpecs) {
+        const mesh = new THREE.Mesh(sparkGeo, ps.isMist ? mistMat : emberMat);
+        mesh.position.set(ps.x, ps.y, ps.z);
+        mesh.renderOrder = 4;
+        g.add(mesh);
+        this.bonfireSkinParticles.push({
+          mesh,
+          baseX: ps.x,
+          baseY: ps.y,
+          baseZ: ps.z,
+          speed: ps.speed,
+          phase: ps.phase,
+          rise: ps.rise
+        });
+      }
+
+      // Strictly Layer 0 so raycasting against bonfireRig.hitMesh (Layer 1) never changes
+      g.traverse((obj) => obj.layers.set(0));
+      bonfireRig.root.add(g);
+      this.bonfireSkinGroup = g;
+    } else {
+      if (this.bonfireSkinMainMat && this.bonfireSkinMainMat.map !== tex) {
+        this.bonfireSkinMainMat.map = tex;
+        this.bonfireSkinMainMat.emissiveMap = tex;
+        this.bonfireSkinMainMat.needsUpdate = true;
+      }
+      if (this.bonfireSkinBackMat && this.bonfireSkinBackMat.map !== tex) {
+        this.bonfireSkinBackMat.map = tex;
+        this.bonfireSkinBackMat.needsUpdate = true;
+      }
+      if (this.bonfireSkinShadowMat && this.bonfireSkinShadowMat.map !== tex) {
+        this.bonfireSkinShadowMat.map = tex;
+        this.bonfireSkinShadowMat.needsUpdate = true;
+      }
+    }
+
+    this.bonfireSkinGroup.visible = true;
   }
 
   public setVisible(visible: boolean): void {
@@ -3840,6 +4062,27 @@ class Village3DController implements Village3DAPI {
         this.emberInst.setMatrixAt(i, _dummy.matrix);
       }
       this.emberInst.instanceMatrix.needsUpdate = true;
+    }
+
+    // Calm 2.5D idle motion & ambient particles for custom Signalfeuer skin (strictly bottom-anchored, zero GC)
+    if (this.bonfireSkinGroup && this.bonfireSkinGroup.visible) {
+      if (this.bonfireSkinPivot) {
+        const breathe = Math.sin(t * 1.35) * 0.007;
+        this.bonfireSkinPivot.scale.set(1 - breathe * 0.35, 1 + breathe, 1);
+        this.bonfireSkinPivot.rotation.z = Math.sin(t * 0.85) * 0.0055;
+      }
+      for (let i = 0; i < this.bonfireSkinParticles.length; i++) {
+        const p = this.bonfireSkinParticles[i];
+        const cycle = (t * p.speed + p.phase) % 1;
+        const fade = Math.sin(cycle * Math.PI);
+        p.mesh.position.set(
+          p.baseX + Math.sin(t * 1.9 + p.phase) * 0.12,
+          p.baseY + cycle * p.rise,
+          p.baseZ + Math.cos(t * 1.6 + p.phase) * 0.08
+        );
+        p.mesh.rotation.y = t * 1.4 + p.phase;
+        p.mesh.scale.setScalar(Math.max(0.01, 0.55 + fade * 0.75));
+      }
     }
 
     // Subtle lava fissure pulse

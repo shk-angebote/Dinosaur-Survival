@@ -62,6 +62,11 @@ import {
   redeemGiftCodeForPlayer,
 } from '../shared/giftCodeStore';
 import {
+  DEFAULT_SETTLEMENT_SKIN_ID,
+  getSettlementSkinById,
+  normalizeSettlementSkinId,
+} from '../shared/settlementSkins';
+import {
   hasPurchasedPermanentSecondBuildQueue,
 } from '../shared/offersCatalog';
 import {
@@ -1372,6 +1377,7 @@ export function initGameRuntime(hooks = {}) {
           marketClaimAt: 0,
           secondBuildQueueUnlockedUntil: null,
           isSecondBuildQueuePermanent: false,
+          activeSettlementSkin: DEFAULT_SETTLEMENT_SKIN_ID,
           dailyLogin: Object.freeze({
             lastClaimDate: null,
             streak: 0,
@@ -1424,6 +1430,7 @@ export function initGameRuntime(hooks = {}) {
             activeBuild2: null,      // 2. Bauschleife: { buildingId, targetLevel, startedAt, endsAt }
             secondBuildQueueUnlockedUntil: INITIAL_GAME_STATE.secondBuildQueueUnlockedUntil,
             isSecondBuildQueuePermanent: INITIAL_GAME_STATE.isSecondBuildQueuePermanent,
+            activeSettlementSkin: INITIAL_GAME_STATE.activeSettlementSkin,
             activeResearch: null,    // { techId, startedAt, endsAt }
             activeTrainings: {       // Parallel-Ausbildung für alle 3 Truppentypen gleichzeitig
               slinger: null,
@@ -1843,6 +1850,7 @@ export function initGameRuntime(hooks = {}) {
                   ? Number(parsed.secondBuildQueueUnlockedUntil)
                   : null,
               isSecondBuildQueuePermanent: Boolean(parsed.isSecondBuildQueuePermanent),
+              activeSettlementSkin: normalizeSettlementSkinId(parsed.activeSettlementSkin),
               activeHealing: parsed.activeHealing && typeof parsed.activeHealing === 'object' ? parsed.activeHealing : null,
               volcanoGarrison:
                 parsed.volcanoGarrison && typeof parsed.volcanoGarrison === 'object'
@@ -8501,6 +8509,7 @@ export function initGameRuntime(hooks = {}) {
               weatherPhase: state.weather.phase,
               weatherType: state.weather.type,
               popTotal: state.pop.total,
+              activeSettlementSkin: normalizeSettlementSkinId(state.activeSettlementSkin),
               buildings: buildingSnapshots
             });
           }
@@ -14594,7 +14603,8 @@ export function initGameRuntime(hooks = {}) {
               wx: home.wx,
               wy: home.wy,
               bonfireLevel: state.buildings.bonfire.level,
-              tribeName: (mpWorld.session && mpWorld.session.tribeName) || 'Meine Siedlung'
+              tribeName: (mpWorld.session && mpWorld.session.tribeName) || 'Meine Siedlung',
+              skinId: normalizeSettlementSkinId(state.activeSettlementSkin)
             }
           ];
           for (const pl of mpWorld.settlements || []) {
@@ -14883,6 +14893,14 @@ export function initGameRuntime(hooks = {}) {
             ownEpic.tier > 0
               ? `<span class="wm-epic-tier-badge tier-${ownEpic.tier}" title="Signalfeuer-Evolutionsstufe: ${ownEpic.current.title}">★${ownEpic.current.roman}</span>`
               : '';
+          const activeOwnSkinId = normalizeSettlementSkinId(state.activeSettlementSkin);
+          const activeOwnSkin = getSettlementSkinById(activeOwnSkinId);
+          const hasCustomOwnSkin = activeOwnSkinId !== 'default' && Boolean(activeOwnSkin.imageUrl);
+          const isWorld3dActive = isWorldMap3DReady();
+          const ownSkinFallbackHtml =
+            hasCustomOwnSkin && !isWorld3dActive && activeOwnSkin.imageUrl
+              ? `<img class="wm-home-skin-2d" src="${escapeHtmlMp(activeOwnSkin.imageUrl)}" alt="${escapeHtmlMp(activeOwnSkin.name)}" referrerpolicy="no-referrer" />`
+              : '';
           let markersHtml = `
             <button
               class="wm-node is-volcano ${vIsBattle ? 'is-battle' : 'is-peace'} ${vHolderStatus === 'own' ? 'is-own' : vHolderStatus === 'enemy' ? 'is-enemy' : ''}"
@@ -14901,13 +14919,14 @@ export function initGameRuntime(hooks = {}) {
               </div>
             </button>
             <button
-              class="wm-node own-settlement wm-tier-${ownEpic.tier}"
+              class="wm-node own-settlement wm-tier-${ownEpic.tier}${hasCustomOwnSkin ? ' has-custom-skin' : ''}"
               data-wm-home="1"
               data-wx="${home.wx}"
               data-wy="${home.wy}"
-              data-y-off="14"
+              data-y-off="${hasCustomOwnSkin ? '20' : '14'}"
               aria-label="${ownTribeLabel} Stufe ${bfLvl} (${ownEpic.current.title})"
             >
+              ${ownSkinFallbackHtml}
               <div class="wm-caption">
                 <div class="wm-cap-row">
                   <span class="wm-home-house-ico" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1.8 3.2 4.5 5.4 4.5 9a4.5 4.5 0 1 1-9 0c0-2.2 1.2-4.4 2.5-6.2.4 1.6 1.2 2.4 2 2.4 0-1.8 0-3.4 0-5.2Z"/><path d="M4 20h16"/></svg></span>
@@ -15029,9 +15048,14 @@ export function initGameRuntime(hooks = {}) {
                 : 'Rückmarsch'
               : shortDino;
 
+            const trexSpriteFallbackHtml =
+              !isWorld3dActive && sp.id === 'tyrannosaurus' && !respawning
+                ? `<span class="wm-dino-sprite-2d" aria-hidden="true">${getDinoIconSVG('tyrannosaurus', 32, sp.accent)}</span>`
+                : '';
+
             markersHtml += `
               <button
-                class="wm-node is-dino ${respawning ? 'depleted' : ''} ${march ? 'active-hunt' : ''}"
+                class="wm-node is-dino ${respawning ? 'depleted' : ''} ${march ? 'active-hunt' : ''} ${trexSpriteFallbackHtml ? 'has-2d-sprite' : ''}"
                 data-wm-dino="${dDef.id}"
                 data-wx="${wx}"
                 data-wy="${wy}"
@@ -15039,6 +15063,7 @@ export function initGameRuntime(hooks = {}) {
                 style="--node-accent:${sp.accent};"
                 aria-label="${sp.name} Stufe ${dState.level}"
               >
+                ${trexSpriteFallbackHtml}
                 <div class="wm-caption">
                   <div class="wm-cap-row">
                     <span class="wm-cap-dot"></span>
@@ -19356,7 +19381,8 @@ export function initGameRuntime(hooks = {}) {
               sapphires: getSapphireBalance(),
               nameTokens: Math.max(0, Math.floor(Number(state.inventory.nameToken || 0))),
               renameSapphireCost: 500,
-              heroPresets
+              heroPresets,
+              activeSettlementSkin: normalizeSettlementSkinId(state.activeSettlementSkin)
             },
             powerStats: {
               powerBreakdown: breakdown,
@@ -23443,6 +23469,33 @@ export function initGameRuntime(hooks = {}) {
         return { ok: true, message: msg };
       } catch {
         return { ok: false, message: "Anzeigename konnte nicht geändert werden." };
+      }
+    },
+    setSettlementSkin(skinId) {
+      try {
+        const nextSkinId = normalizeSettlementSkinId(skinId);
+        const skinDef = getSettlementSkinById(nextSkinId);
+        state.activeSettlementSkin = nextSkinId;
+        if (typeof saveState === "function") saveState();
+        if (typeof renderVillageMap === "function") renderVillageMap();
+        if (typeof syncWorldMap3DEntities === "function") syncWorldMap3DEntities();
+        if (activeTab === "worldmap" && typeof renderWorldMap === "function") {
+          renderWorldMap();
+        }
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+          SoundFX.play(nextSkinId === "default" ? "tap" : "complete");
+        }
+        const msg =
+          nextSkinId === "default"
+            ? "Standard-Siedlungsskin wieder aktiviert."
+            : `Siedlungsskin „${skinDef.name}“ aktiviert.`;
+        if (typeof showToast === "function") {
+          showToast(msg, "ok");
+        }
+        emitSnapshot();
+        return { ok: true, message: msg };
+      } catch {
+        return { ok: false, message: "Siedlungsskin konnte nicht gewechselt werden." };
       }
     },
     forceSave() {

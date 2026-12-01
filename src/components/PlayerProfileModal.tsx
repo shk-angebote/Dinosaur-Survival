@@ -4,6 +4,12 @@ import type {
   PlayerProfileSnapshot,
   ProfileAvatarUpdateInput,
 } from '../game/gameRuntime';
+import {
+  SETTLEMENT_SKINS,
+  getSettlementSkinById,
+  normalizeSettlementSkinId,
+  type SettlementSkinId,
+} from '../shared/settlementSkins';
 
 interface PlayerProfileModalProps {
   open: boolean;
@@ -14,8 +20,11 @@ interface PlayerProfileModalProps {
     newName: string,
     paymentMethod: 'sapphires' | 'token'
   ) => NeighborActionResult;
+  onSelectSettlementSkin: (skinId: SettlementSkinId) => NeighborActionResult;
   onOpenSettings?: () => void;
 }
+
+type ProfileModalTab = 'profile' | 'skins';
 
 export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   open,
@@ -23,12 +32,15 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   onClose,
   onUpdateAvatar,
   onChangeDisplayName,
+  onSelectSettlementSkin,
   onOpenSettings,
 }) => {
+  const [activeTab, setActiveTab] = useState<ProfileModalTab>('profile');
   const [nameDraft, setNameDraft] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<'token' | 'sapphires'>('token');
   const [showPresetPicker, setShowPresetPicker] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<boolean>(false);
+  const [brokenSkinImages, setBrokenSkinImages] = useState<Record<string, boolean>>({});
   const [feedback, setFeedback] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -41,7 +53,22 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
     }
   }, [open, profile?.displayName, profile?.nameTokens]);
 
+  useEffect(() => {
+    if (!open) {
+      setActiveTab('profile');
+    }
+  }, [open]);
+
   if (!open || !profile) return null;
+
+  const activeSkinId = normalizeSettlementSkinId(profile.activeSettlementSkin);
+  const activeSkinDef = getSettlementSkinById(activeSkinId);
+
+  const handleSelectSkin = (skinId: SettlementSkinId) => {
+    if (skinId === activeSkinId) return;
+    const res = onSelectSettlementSkin(skinId);
+    setFeedback({ tone: res.ok ? 'ok' : 'err', text: res.message });
+  };
 
   const handleCopyPlayerId = async () => {
     try {
@@ -155,7 +182,49 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
           </button>
         </div>
 
-        <div className="max-h-[80vh] overflow-y-auto p-4 space-y-4">
+        {/* Reiter-Leiste: Profil | Skins */}
+        <div
+          role="tablist"
+          aria-label="Profil-Bereiche"
+          className="grid grid-cols-2 border-b border-stone-800/90 bg-stone-950/85 px-4 pt-2 gap-2"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'profile'}
+            onClick={() => {
+              setActiveTab('profile');
+              setFeedback(null);
+            }}
+            className={`pb-2.5 text-xs font-bold uppercase tracking-wider border-b-2 transition ${
+              activeTab === 'profile'
+                ? 'border-amber-400 text-amber-200'
+                : 'border-transparent text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            Profil
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'skins'}
+            onClick={() => {
+              setActiveTab('skins');
+              setFeedback(null);
+            }}
+            className={`pb-2.5 text-xs font-bold uppercase tracking-wider border-b-2 transition ${
+              activeTab === 'skins'
+                ? 'border-amber-400 text-amber-200'
+                : 'border-transparent text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            Skins
+          </button>
+        </div>
+
+        <div className="max-h-[75vh] overflow-y-auto p-4 space-y-4">
+          {activeTab === 'profile' ? (
+            <>
           {/* 1. Unveränderliche PlayerID */}
           <div className="rounded-xl border border-amber-500/25 bg-stone-950/80 px-3.5 py-2.5 flex items-center justify-between gap-2">
             <div>
@@ -429,6 +498,143 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
               >
                 Einstellungen
               </button>
+            </div>
+          )}
+            </>
+          ) : (
+            <div className="space-y-3.5">
+              <div className="space-y-1">
+                <div className="flex items-baseline justify-between gap-2">
+                  <div className="text-xs font-bold uppercase tracking-wider text-amber-300/90">
+                    Siedlungsskins
+                  </div>
+                  <div className="text-[11px] text-stone-400">
+                    Aktiv: <span className="font-semibold text-emerald-300">{activeSkinDef.name}</span>
+                  </div>
+                </div>
+                <p className="text-[11px] text-stone-400">
+                  Zu Testzwecken sofort freigeschaltet · Keine Kauf-, VIP- oder Stufenbeschränkung
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                {SETTLEMENT_SKINS.map((skin) => {
+                  const isActive = skin.id === activeSkinId;
+                  const showImage = Boolean(skin.imageUrl && !brokenSkinImages[skin.id]);
+                  return (
+                    <div
+                      key={skin.id}
+                      className={`rounded-xl border p-3.5 transition ${
+                        isActive
+                          ? 'border-emerald-400/60 bg-gradient-to-b from-emerald-950/25 via-stone-900/80 to-stone-950/90 shadow-[0_0_24px_rgba(16,185,129,0.12)]'
+                          : 'border-stone-800 bg-stone-900/65 hover:border-amber-500/35'
+                      }`}
+                    >
+                      <div className="relative mb-3 flex h-44 w-full items-center justify-center overflow-hidden rounded-xl border border-stone-800/90 bg-[radial-gradient(circle_at_50%_46%,rgba(245,158,11,0.16),rgba(17,13,11,0.96)_72%)] p-2">
+                        {showImage && skin.imageUrl ? (
+                          <img
+                            src={skin.imageUrl}
+                            alt={skin.name}
+                            referrerPolicy="no-referrer"
+                            onError={() =>
+                              setBrokenSkinImages((prev) => ({ ...prev, [skin.id]: true }))
+                            }
+                            className="h-full w-auto max-w-full object-contain drop-shadow-[0_14px_20px_rgba(0,0,0,0.85)]"
+                          />
+                        ) : (
+                          <div className="flex flex-col items-center justify-center gap-2 text-center">
+                            <svg
+                              width="64"
+                              height="64"
+                              viewBox="0 0 96 96"
+                              fill="none"
+                              aria-hidden="true"
+                            >
+                              <circle
+                                cx="48"
+                                cy="48"
+                                r="40"
+                                fill="rgba(20,16,14,0.85)"
+                                stroke="rgba(245,158,11,0.45)"
+                                strokeWidth="1.5"
+                              />
+                              <path
+                                d="M48 18C57 30 65 40 65 53a17 17 0 1 1-34 0c0-13 8-23 17-35Z"
+                                fill="#ea580c"
+                                opacity="0.92"
+                              />
+                              <path
+                                d="M48 31C53 39 57 45 57 54a9 9 0 1 1-18 0c0-9 4-15 9-23Z"
+                                fill="#fbbf24"
+                              />
+                              <path
+                                d="M29 72 L48 64 L67 72"
+                                stroke="#d6cfc2"
+                                strokeWidth="3"
+                                strokeLinecap="round"
+                              />
+                            </svg>
+                            <span className="text-[11px] font-semibold text-stone-400">
+                              Klassisches Basalt-Signalfeuer
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-sm font-extrabold text-amber-100">
+                            {skin.name}
+                          </div>
+                          <div className="text-[11px] text-amber-300/80">
+                            {skin.subtitle}
+                          </div>
+                        </div>
+                        <div
+                          className={`shrink-0 text-[11px] font-bold uppercase tracking-wider ${
+                            isActive ? 'text-emerald-400' : 'text-amber-300/90'
+                          }`}
+                        >
+                          {isActive ? 'Aktiv' : 'Frei verfügbar'}
+                        </div>
+                      </div>
+
+                      <p className="mt-1.5 text-xs leading-relaxed text-stone-300">
+                        {skin.description}
+                      </p>
+
+                      <button
+                        type="button"
+                        disabled={isActive}
+                        onClick={() => handleSelectSkin(skin.id)}
+                        className={`mt-3 w-full rounded-xl px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition ${
+                          isActive
+                            ? 'border border-emerald-500/40 bg-emerald-950/50 text-emerald-300 cursor-default'
+                            : 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-600 text-white shadow-md hover:from-amber-500 hover:to-orange-500'
+                        }`}
+                      >
+                        {isActive
+                          ? 'Ausgewählt'
+                          : skin.id === 'default'
+                          ? 'Zum Standard wechseln'
+                          : 'Skin aktivieren'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {feedback && (
+                <div
+                  className={`rounded-xl border px-3 py-2 text-xs font-medium ${
+                    feedback.tone === 'ok'
+                      ? 'border-emerald-500/40 bg-emerald-950/50 text-emerald-200'
+                      : 'border-rose-500/40 bg-rose-950/50 text-rose-200'
+                  }`}
+                >
+                  {feedback.text}
+                </div>
+              )}
             </div>
           )}
         </div>
