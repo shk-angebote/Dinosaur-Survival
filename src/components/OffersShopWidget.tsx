@@ -1,0 +1,474 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { MailRewardGrantPayload } from '../game/gameRuntime';
+import { useTabSwipe } from '../hooks/useTabSwipe';
+import {
+  executeOfferTestPurchase,
+  getAvailableStarterOfferCount,
+  getOfferPurchaseCounts,
+  getOfferRemainingCount,
+  hasUnseenOffersCatalog,
+  isOfferPackageSoldOut,
+  markOffersCatalogSeen,
+  OFFER_PACKAGES,
+  OFFER_TABS,
+  type OfferPackageDefinition,
+  type OfferTabId,
+} from '../shared/offersCatalog';
+import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
+
+interface OffersShopWidgetProps {
+  visible?: boolean;
+  playerId?: string | null;
+  onGrantRewards: (payload: MailRewardGrantPayload) => void;
+}
+
+const RESOURCE_DISPLAY: Array<{ key: 'meat' | 'wood' | 'stone' | 'fur'; label: string; color: string }> = [
+  { key: 'meat', label: 'Fleisch', color: '#f87171' },
+  { key: 'wood', label: 'Holz', color: '#d97706' },
+  { key: 'stone', label: 'Basalt', color: '#a8a29e' },
+  { key: 'fur', label: 'Fell', color: '#e2b07e' },
+];
+
+function formatNumDe(n: number): string {
+  return Math.max(0, Math.floor(n)).toLocaleString('de-DE');
+}
+
+export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
+  visible = true,
+  playerId,
+  onGrantRewards,
+}) => {
+  const [open, setOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<OfferTabId>('starter');
+  const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
+  const [purchaseCounts, setPurchaseCounts] = useState<Record<string, number>>(() =>
+    getOfferPurchaseCounts(playerId)
+  );
+  const [hasUnseen, setHasUnseen] = useState<boolean>(() => hasUnseenOffersCatalog());
+  const [confirmPkg, setConfirmPkg] = useState<OfferPackageDefinition | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+
+  useEffect(() => {
+    setPurchaseCounts(getOfferPurchaseCounts(playerId));
+  }, [playerId]);
+
+  useEffect(() => {
+    let rafId = 0;
+    const findHost = () => {
+      const host = document.querySelector<HTMLElement>('.phone-shell');
+      if (host) {
+        setPortalHost(host);
+      } else {
+        rafId = window.requestAnimationFrame(findHost);
+      }
+    };
+    findHost();
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [visible]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (hasUnseen) {
+      markOffersCatalogSeen();
+      setHasUnseen(false);
+    }
+  }, [open, hasUnseen]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (confirmPkg) {
+          setConfirmPkg(null);
+        } else {
+          setOpen(false);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, confirmPkg]);
+
+  const tabItems: SwipeableTabItem<OfferTabId>[] = useMemo(
+    () =>
+      OFFER_TABS.map((tab) => {
+        const pkgs = OFFER_PACKAGES.filter((p) => p.tab === tab.id);
+        const availableCount = pkgs.filter((p) => !isOfferPackageSoldOut(p, purchaseCounts)).length;
+        return {
+          id: tab.id,
+          label: tab.label,
+          leading: (
+            <span
+              className="events-tab-dot"
+              style={{
+                background: tab.accentColor,
+                boxShadow: `0 0 8px ${tab.accentColor}99`,
+              }}
+            />
+          ),
+          trailing: (
+            <span className="events-tab-timer mono">
+              {availableCount}/{pkgs.length}
+            </span>
+          ),
+        };
+      }),
+    [purchaseCounts]
+  );
+
+  const tabSwipe = useTabSwipe<OfferTabId>({
+    tabs: OFFER_TABS.map((t) => t.id),
+    activeId: activeTab,
+    onSelect: setActiveTab,
+    enabled: open && !confirmPkg,
+  });
+
+  const activeTabDef = useMemo(
+    () => OFFER_TABS.find((t) => t.id === activeTab) || OFFER_TABS[0],
+    [activeTab]
+  );
+
+  const visiblePackages = useMemo(
+    () => OFFER_PACKAGES.filter((p) => p.tab === activeTab),
+    [activeTab]
+  );
+
+  const starterAvailableCount = useMemo(
+    () => getAvailableStarterOfferCount(purchaseCounts),
+    [purchaseCounts]
+  );
+  const showHudBadge = hasUnseen || starterAvailableCount > 0;
+
+  const handleConfirmPurchase = () => {
+    if (!confirmPkg) return;
+    const result = executeOfferTestPurchase({
+      playerId,
+      packageId: confirmPkg.id,
+    });
+    setPurchaseCounts(result.nextCounts);
+    if (!result.ok) {
+      setFeedback({ tone: 'err', text: result.message });
+      setConfirmPkg(null);
+      return;
+    }
+    if (result.rewardPayload) {
+      onGrantRewards({
+        sapphires: result.rewardPayload.sapphires,
+        resources: result.rewardPayload.resources,
+        items: result.rewardPayload.items,
+      });
+    }
+    setFeedback({ tone: 'ok', text: result.message });
+    setConfirmPkg(null);
+  };
+
+  if (!visible || !portalHost) return null;
+
+  const content = (
+    <>
+      <button
+        type="button"
+        className={`events-hud-btn offers-hud-btn${open ? ' is-open' : ''}${showHudBadge ? ' has-badge' : ''}`}
+        aria-expanded={open}
+        aria-controls="offers-shop-modal"
+        aria-label="Angebote öffnen"
+        onClick={() => {
+          setFeedback(null);
+          setOpen((prev) => !prev);
+        }}
+      >
+        <span className="events-hud-icon-wrap" aria-hidden="true">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="3" y="8" width="18" height="4" rx="1" />
+            <path d="M12 8v13" />
+            <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+            <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" />
+          </svg>
+          {showHudBadge && (
+            <span className="offers-hud-badge mono">
+              {hasUnseen ? 'NEU' : starterAvailableCount}
+            </span>
+          )}
+        </span>
+        <span className="events-hud-label">Angebote</span>
+      </button>
+
+      {open && (
+        <div
+          className="events-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Angebote"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setConfirmPkg(null);
+              setOpen(false);
+            }
+          }}
+        >
+          <aside id="offers-shop-modal" className="events-modal offers-modal">
+            <div className="volc-hud-header">
+              <div className="volc-hud-heading-block">
+                <h2 className="volc-hud-title">Angebote</h2>
+                <p className="volc-hud-meta">
+                  <span>{activeTabDef.subtitle}</span>
+                </p>
+              </div>
+              <div className="volc-hud-head-actions">
+                <button
+                  type="button"
+                  className="volc-hud-icon-btn"
+                  aria-label="Angebote schließen"
+                  onClick={() => {
+                    setConfirmPkg(null);
+                    setOpen(false);
+                  }}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <SwipeableTabStrip
+              tabs={tabItems}
+              activeId={activeTab}
+              onSelect={(id) => {
+                setActiveTab(id);
+                setFeedback(null);
+              }}
+              ariaLabel="Angebots-Kategorien"
+              variant="events"
+            />
+
+            {feedback && (
+              <div
+                className={`offers-feedback-banner ${feedback.tone === 'ok' ? 'is-ok' : 'is-err'}`}
+                role="status"
+              >
+                <span>{feedback.text}</span>
+                <button
+                  type="button"
+                  className="offers-feedback-close"
+                  aria-label="Hinweis schließen"
+                  onClick={() => setFeedback(null)}
+                >
+                  ×
+                </button>
+              </div>
+            )}
+
+            <div
+              className={`events-swipe-pane${tabSwipe.isSwiping ? ' is-swiping' : ''}`}
+              {...tabSwipe.bind()}
+              style={
+                tabSwipe.dragOffsetX !== 0
+                  ? { transform: `translate3d(${tabSwipe.dragOffsetX}px, 0, 0)` }
+                  : undefined
+              }
+            >
+              <div className="volc-hud-body offers-list-body">
+                {visiblePackages.map((pkg) => {
+                  const bought = purchaseCounts[pkg.id] || 0;
+                  const soldOut = isOfferPackageSoldOut(pkg, purchaseCounts);
+                  const remaining = getOfferRemainingCount(pkg, purchaseCounts);
+
+                  return (
+                    <article
+                      key={pkg.id}
+                      className={`offers-card is-${pkg.accentTone}${soldOut ? ' is-soldout' : ''}`}
+                    >
+                      <div className="offers-card-head">
+                        <div className="offers-card-title-wrap">
+                          <div className="offers-card-badges">
+                            {pkg.highlight && (
+                              <span className="offers-highlight-tag">{pkg.highlight}</span>
+                            )}
+                            {pkg.valueBadge && (
+                              <span className="offers-value-tag mono">{pkg.valueBadge}</span>
+                            )}
+                          </div>
+                          <h3 className="offers-card-title">{pkg.title}</h3>
+                          <p className="offers-card-sub">{pkg.subtitle}</p>
+                        </div>
+                        <div className="offers-card-limit-box">
+                          <span className="offers-limit-label">{pkg.limitLabel}</span>
+                          {pkg.purchaseLimit !== null && (
+                            <span className={`offers-limit-count mono${soldOut ? ' is-done' : ''}`}>
+                              {soldOut
+                                ? `Erreicht (${bought}/${pkg.purchaseLimit})`
+                                : `${remaining} übrig`}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="offers-rewards-grid">
+                        {pkg.sapphires && pkg.sapphires > 0 && (
+                          <div className="offers-reward-chip is-sapphire">
+                            <span className="offers-reward-dot" style={{ background: '#38bdf8' }} />
+                            <span className="offers-reward-name">Saphire</span>
+                            <strong className="offers-reward-qty mono">
+                              +{formatNumDe(pkg.sapphires)}
+                            </strong>
+                          </div>
+                        )}
+                        {pkg.resources &&
+                          RESOURCE_DISPLAY.map((res) => {
+                            const amount = pkg.resources?.[res.key] || 0;
+                            if (amount <= 0) return null;
+                            return (
+                              <div key={res.key} className="offers-reward-chip is-resource">
+                                <span
+                                  className="offers-reward-dot"
+                                  style={{ background: res.color }}
+                                />
+                                <span className="offers-reward-name">{res.label}</span>
+                                <strong className="offers-reward-qty mono">
+                                  +{formatNumDe(amount)}
+                                </strong>
+                              </div>
+                            );
+                          })}
+                        {(pkg.items || []).map((item) => (
+                          <div key={item.id} className="offers-reward-chip is-item">
+                            <span className="offers-reward-dot" style={{ background: '#fbbf24' }} />
+                            <span className="offers-reward-name">{item.label}</span>
+                            <strong className="offers-reward-qty mono">
+                              {formatNumDe(item.quantity)}×
+                            </strong>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="offers-card-footer">
+                        <span className="offers-proto-hint">
+                          Sofortige Direktgutschrift ins Inventar &amp; Lager
+                        </span>
+                        <button
+                          type="button"
+                          className={`offers-buy-btn${soldOut ? ' is-disabled' : ''}`}
+                          disabled={soldOut}
+                          onClick={() => {
+                            setFeedback(null);
+                            setConfirmPkg(pkg);
+                          }}
+                        >
+                          {soldOut ? 'Bereits gekauft' : `Kaufen · ${pkg.priceLabel}`}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Bestätigungsdialog / Prototyp-Testkauf */}
+            {confirmPkg && (
+              <div
+                className="offers-confirm-backdrop"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Kauf bestätigen"
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setConfirmPkg(null);
+                }}
+              >
+                <div className="offers-confirm-dialog">
+                  <div className="offers-confirm-head">
+                    <span className="offers-confirm-kicker">Prototyp-Testkauf</span>
+                    <h3 className="offers-confirm-title">{confirmPkg.title}</h3>
+                    <div className="offers-confirm-price mono">{confirmPkg.priceLabel}</div>
+                  </div>
+
+                  <p className="offers-confirm-notice">
+                    Es erfolgt keine echte Abbuchung. Alle enthaltenen Saphire, Rohstoffe, Splitter
+                    und Gegenstände werden deinem Lager und Inventar sofort direkt gutgeschrieben.
+                  </p>
+
+                  <div className="offers-confirm-summary">
+                    {confirmPkg.sapphires && confirmPkg.sapphires > 0 && (
+                      <div className="offers-confirm-row">
+                        <span>Saphire</span>
+                        <strong className="mono" style={{ color: '#38bdf8' }}>
+                          +{formatNumDe(confirmPkg.sapphires)}
+                        </strong>
+                      </div>
+                    )}
+                    {confirmPkg.resources &&
+                      RESOURCE_DISPLAY.map((res) => {
+                        const qty = confirmPkg.resources?.[res.key] || 0;
+                        if (qty <= 0) return null;
+                        return (
+                          <div key={res.key} className="offers-confirm-row">
+                            <span>{res.label}</span>
+                            <strong className="mono">+{formatNumDe(qty)}</strong>
+                          </div>
+                        );
+                      })}
+                    {(confirmPkg.items || []).map((item) => (
+                      <div key={item.id} className="offers-confirm-row">
+                        <span>{item.label}</span>
+                        <strong className="mono">{formatNumDe(item.quantity)}×</strong>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="offers-confirm-meta mono">
+                    <span>Limit: {confirmPkg.limitLabel}</span>
+                    {confirmPkg.purchaseLimit !== null && (
+                      <span>
+                        Käufe: {purchaseCounts[confirmPkg.id] || 0}/{confirmPkg.purchaseLimit}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="offers-confirm-actions">
+                    <button
+                      type="button"
+                      className="offers-confirm-cancel"
+                      onClick={() => setConfirmPkg(null)}
+                    >
+                      Abbrechen
+                    </button>
+                    <button
+                      type="button"
+                      className="offers-confirm-submit"
+                      onClick={handleConfirmPurchase}
+                    >
+                      Jetzt kaufen ({confirmPkg.priceLabel})
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </aside>
+        </div>
+      )}
+    </>
+  );
+
+  return createPortal(content, portalHost);
+};

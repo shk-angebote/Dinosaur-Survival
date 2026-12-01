@@ -4,6 +4,7 @@ import { GameShell } from './components/GameShell';
 import { LeftQueueDrawer } from './components/LeftQueueDrawer';
 import { MailboxDrawer } from './components/MailboxDrawer';
 import { MultiplayerHubDrawer } from './components/MultiplayerHubDrawer';
+import { OffersShopWidget } from './components/OffersShopWidget';
 import { PlayerPowerStatsModal } from './components/PlayerPowerStatsModal';
 import { PlayerProfileModal } from './components/PlayerProfileModal';
 import { RallyTroopModal } from './components/RallyTroopModal';
@@ -455,6 +456,11 @@ export default function App() {
         onAdjustTroop={handleAdjustVolcanoTroop}
         onFillAllTroops={handleFillAllVolcanoTroops}
         onClearTroops={handleClearVolcanoTroops}
+      />
+      <OffersShopWidget
+        visible={started}
+        playerId={session.uid}
+        onGrantRewards={handleGrantMailRewards}
       />
       <AllianceDashboard
         isTabActive={activeTab === 'alliance'}

@@ -36,7 +36,7 @@ export const NEW_HERO_SHARD_ITEM_DEFS: NewInventoryItemDef[] = [
     accent: '#38bdf8',
     tileTone: 'blue',
     shardRarity: 'rare',
-    desc: 'Allgemeiner seltener Heldensplitter (Blau) für seltene Stammes-Helden.',
+    desc: 'Allgemeiner seltener Heldensplitter (Blau) zur Stern-Aufwertung bereits freigeschalteter seltener Helden.',
     actionType: 'goto_heroes',
   },
   {
@@ -47,7 +47,7 @@ export const NEW_HERO_SHARD_ITEM_DEFS: NewInventoryItemDef[] = [
     accent: '#c084fc',
     tileTone: 'purple',
     shardRarity: 'epic',
-    desc: 'Allgemeiner epischer Heldensplitter (Lila) für epische Stammes-Helden.',
+    desc: 'Allgemeiner epischer Heldensplitter (Lila) zur Stern-Aufwertung bereits freigeschalteter epischer Helden.',
     actionType: 'goto_heroes',
   },
   {
@@ -58,7 +58,7 @@ export const NEW_HERO_SHARD_ITEM_DEFS: NewInventoryItemDef[] = [
     accent: '#facc15',
     tileTone: 'gold',
     shardRarity: 'legendary',
-    desc: 'Allgemeiner legendärer Heldensplitter (Gold) für legendäre Stammes-Helden.',
+    desc: 'Allgemeiner legendärer Heldensplitter (Gold) zur Stern-Aufwertung bereits freigeschalteter legendärer Helden.',
     actionType: 'goto_heroes',
   },
 ];

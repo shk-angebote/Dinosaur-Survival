@@ -2537,6 +2537,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function getSelectedGeneralShardsForHero(heroId, heroDef, hState) {
+          if (!hState || !hState.unlocked) return 0;
           const meta = getGeneralShardMetaForHero(heroDef);
           const req = getHeroRequiredShardsForNextStep(hState);
           if (!meta || meta.available <= 0 || req <= 0) return 0;
@@ -2550,7 +2551,7 @@ export function initGameRuntime(hooks = {}) {
         function adjustHeroGeneralShardSelection(heroId, delta) {
           const def = HEROES_LIST.find((h) => h.id === heroId);
           const hState = state.heroes && state.heroes[heroId];
-          if (!def || !hState) return;
+          if (!def || !hState || !hState.unlocked) return;
           const meta = getGeneralShardMetaForHero(def);
           const req = getHeroRequiredShardsForNextStep(hState);
           if (!meta || req <= 0) return;
@@ -2564,7 +2565,7 @@ export function initGameRuntime(hooks = {}) {
         function fillHeroGeneralShardSelection(heroId) {
           const def = HEROES_LIST.find((h) => h.id === heroId);
           const hState = state.heroes && state.heroes[heroId];
-          if (!def || !hState) return;
+          if (!def || !hState || !hState.unlocked) return;
           const meta = getGeneralShardMetaForHero(def);
           const req = getHeroRequiredShardsForNextStep(hState);
           if (!meta || req <= 0) return;
@@ -2580,6 +2581,11 @@ export function initGameRuntime(hooks = {}) {
           const def = HEROES_LIST.find((h) => h.id === heroId);
           const hState = state.heroes && state.heroes[heroId];
           if (!def || !hState) return;
+          if (!hState.unlocked) {
+            SoundFX.play('error');
+            showToast('Allgemeine Heldensplitter können nur bei bereits freigeschalteten Helden eingesetzt werden.', 'warn');
+            return;
+          }
           const meta = getGeneralShardMetaForHero(def);
           if (!meta || meta.available <= 0) {
             SoundFX.play('error');
@@ -2604,19 +2610,18 @@ export function initGameRuntime(hooks = {}) {
           const hState = state.heroes && state.heroes[heroId];
           if (!def || !hState) return;
           const heroShards = Math.max(0, Math.floor(Number(hState.shards || 0)));
-          const genMeta = getGeneralShardMetaForHero(def);
+          const genMeta = hState.unlocked ? getGeneralShardMetaForHero(def) : null;
           const req = getHeroRequiredShardsForNextStep(hState);
           if (hState.unlocked && (hState.stars || 1) >= 5) return;
 
-          const hasManualSel = Object.prototype.hasOwnProperty.call(heroGeneralShardDraft, heroId);
-          const selectedGen = getSelectedGeneralShardsForHero(heroId, def, hState);
-          const usableGen = genMeta ? Math.min(genMeta.available, selectedGen, req) : 0;
+          const hasManualSel = hState.unlocked && Object.prototype.hasOwnProperty.call(heroGeneralShardDraft, heroId);
+          const selectedGen = hState.unlocked ? getSelectedGeneralShardsForHero(heroId, def, hState) : 0;
+          const usableGen = hState.unlocked && genMeta ? Math.min(genMeta.available, selectedGen, req) : 0;
 
           if (heroShards + usableGen < req) {
             SoundFX.play('error');
             if (!hState.unlocked) {
-              const genHint = genMeta && genMeta.available > 0 ? ` · ${genMeta.available} Allg. (${genMeta.label}) verfügbar` : '';
-              showToast(`Benötigt 10 Splitter zum Freischalten (${heroShards + usableGen}/10${genHint}).`, 'err');
+              showToast(`Benötigt 10 eigene Helden-Splitter zum Freischalten (${heroShards}/10).`, 'err');
             } else {
               const curTier = getHeroStarTier(hState);
               const stepLabel = curTier === HERO_STAR_PARTS - 1
@@ -2629,7 +2634,10 @@ export function initGameRuntime(hooks = {}) {
 
           let deductGen = 0;
           let deductHero = 0;
-          if (hasManualSel) {
+          if (!hState.unlocked) {
+            deductHero = req;
+            deductGen = 0;
+          } else if (hasManualSel) {
             deductGen = usableGen;
             deductHero = Math.max(0, req - deductGen);
             if (deductHero > heroShards) {
@@ -2654,7 +2662,7 @@ export function initGameRuntime(hooks = {}) {
             hState.stars = 1;
             hState.starTier = 0;
             SoundFX.play('horn');
-            showToast(`${def.name} wurde über Splitter freigeschaltet!${genSuffix}`, 'ok');
+            showToast(`${def.name} wurde über Splitter freigeschaltet!`, 'ok');
             saveState();
             renderAll();
             return;
@@ -2896,17 +2904,6 @@ export function initGameRuntime(hooks = {}) {
           }
 
           lastGearDrops = dropped;
-          const gotEpicOrBetter = dropped.some((it) => it.rarity === 'purple' || it.rarity === 'gold');
-          SoundFX.play(gotEpicOrBetter ? 'horn' : 'complete');
-
-          if (dropped.length === 1) {
-            const d = dropped[0];
-            const roleLabel = GEAR_ROLE_INFO[d.role].label;
-            showToast(`Kiste geöffnet: [${roleLabel}] ${d.name} (${d.stat})`, 'ok');
-          } else {
-            showToast(`${dropped.length}× Ausrüstungskiste geöffnet! Neue Klassen-Ausrüstung im Rucksack.`, 'ok');
-          }
-
           saveState();
           renderAll();
         }
@@ -3157,12 +3154,16 @@ export function initGameRuntime(hooks = {}) {
           }
           if (itemDef.actionType === 'goto_heroes') {
             if (itemDef.shardRarity) {
-              const matchingHeroes = HEROES_LIST.filter((h) => h.rarity === itemDef.shardRarity);
+              const unlockedMatching = HEROES_LIST.filter((h) => {
+                if (h.rarity !== itemDef.shardRarity) return false;
+                const hs = state.heroes && state.heroes[h.id];
+                return Boolean(hs && hs.unlocked);
+              });
               const preferred =
-                matchingHeroes.find((h) => {
+                unlockedMatching.find((h) => {
                   const hs = state.heroes && state.heroes[h.id];
-                  return hs && (!hs.unlocked || (hs.stars || 1) < 5);
-                }) || matchingHeroes[0];
+                  return hs && (hs.stars || 1) < 5;
+                }) || unlockedMatching[0];
               if (preferred) {
                 selectedGearHeroId = preferred.id;
                 heroSubTab = 'stats';
@@ -3170,6 +3171,11 @@ export function initGameRuntime(hooks = {}) {
                 switchTab('heroes');
                 return;
               }
+              SoundFX.play('error');
+              showToast('Schalte zuerst einen passenden Helden frei — allgemeine Splitter gelten nur für freigeschaltete Helden.', 'warn');
+              heroSubTab = 'heroes';
+              switchTab('heroes');
+              return;
             }
             heroSubTab = 'heroes';
             switchTab('heroes');
@@ -8127,10 +8133,14 @@ export function initGameRuntime(hooks = {}) {
           for (const h of HEROES_LIST) {
             const hs = state.heroes && state.heroes[h.id];
             if (!hs) continue;
-            const genMeta = getGeneralShardMetaForHero(h);
-            const availShards = (hs.shards || 0) + (genMeta ? genMeta.available : 0);
-            if (!hs.unlocked && availShards >= 10) heroActionCount++;
-            else if (hs.unlocked && hs.stars < 5 && availShards >= getHeroStarPartCost(hs.stars, getHeroStarTier(hs))) heroActionCount++;
+            const ownShards = hs.shards || 0;
+            if (!hs.unlocked) {
+              if (ownShards >= 10) heroActionCount++;
+            } else if (hs.stars < 5) {
+              const genMeta = getGeneralShardMetaForHero(h);
+              const availShards = ownShards + (genMeta ? genMeta.available : 0);
+              if (availShards >= getHeroStarPartCost(hs.stars, getHeroStarTier(hs))) heroActionCount++;
+            }
           }
           setTabDot('navHeroesHint', heroActionCount);
 
@@ -8507,9 +8517,10 @@ export function initGameRuntime(hooks = {}) {
 
         function heroHasAnyNotification(heroDef, hState) {
           if (!hState) return false;
+          const ownShards = hState.shards || 0;
+          if (!hState.unlocked) return ownShards >= 10;
           const genMeta = getGeneralShardMetaForHero(heroDef);
-          const totalShards = (hState.shards || 0) + (genMeta ? genMeta.available : 0);
-          if (!hState.unlocked) return totalShards >= 10;
+          const totalShards = ownShards + (genMeta ? genMeta.available : 0);
           const heroXp = (state.inventory && state.inventory.heroXp) || 0;
           const canLvl = (hState.level || 1) < 50 && heroXp >= getHeroLevelCost(hState.level || 1);
           const canAsc = (hState.stars || 1) < 5 && totalShards >= getHeroStarPartCost(hState.stars || 1, getHeroStarTier(hState));
@@ -9010,10 +9021,8 @@ export function initGameRuntime(hooks = {}) {
               };
               const hasNotif = heroHasAnyNotification(hero, hs);
               const rarityCls = `is-${hero.rarity}`;
-              const cardGenMeta = getGeneralShardMetaForHero(hero);
               const cardHeroShards = hs.shards || 0;
-              const cardEffectiveShards = cardHeroShards + (cardGenMeta ? cardGenMeta.available : 0);
-              const shardPct = Math.min(100, Math.round((cardEffectiveShards / 10) * 100));
+              const shardPct = Math.min(100, Math.round((cardHeroShards / 10) * 100));
 
               let bottomOverlay = '';
               if (hs.unlocked) {
@@ -9028,8 +9037,7 @@ export function initGameRuntime(hooks = {}) {
                   </div>
                 `;
               } else {
-                const addGen = Math.max(0, Math.min(10 - cardHeroShards, cardGenMeta ? cardGenMeta.available : 0));
-                const shardText = addGen > 0 ? `${cardHeroShards}+${addGen}/10` : `${cardHeroShards}/10`;
+                const shardText = `${cardHeroShards}/10`;
                 bottomOverlay = `
                   <div class="hl-card-bottom is-locked">
                     <div class="hl-shard-bar">
@@ -9101,13 +9109,13 @@ export function initGameRuntime(hooks = {}) {
           const isMaxStar = (activeState.stars || 1) >= 5;
           const isFinalStarPart = activeState.unlocked && !isMaxStar && activeStarTier === HERO_STAR_PARTS - 1;
           const shardReq = activeState.unlocked ? getHeroStarPartCost(activeState.stars || 1, activeStarTier) : 10;
-          const activeGenMeta = getGeneralShardMetaForHero(activeHero);
-          const selectedGenShards = getSelectedGeneralShardsForHero(activeHero.id, activeHero, activeState);
+          const activeGenMeta = activeState.unlocked ? getGeneralShardMetaForHero(activeHero) : null;
+          const selectedGenShards = activeState.unlocked ? getSelectedGeneralShardsForHero(activeHero.id, activeHero, activeState) : 0;
           const effectiveHeroShards = (activeState.shards || 0) + selectedGenShards;
           const canLevelUp = activeState.unlocked && (activeState.level || 1) < 50 && heroXp >= lvlCost;
           const canAscend = activeState.unlocked
             ? !isMaxStar && effectiveHeroShards >= shardReq
-            : effectiveHeroShards >= 10;
+            : (activeState.shards || 0) >= 10;
           const skillsNotif = heroHasUpgradeableSkill(activeHero, activeState);
           const gearNotif = heroHasBetterGearAvailable(activeHero, activeState) || gearChests > 0;
           const relicMeta = HERO_RELIC_META[activeHero.id] || { name: 'Stammes-Siegel', short: 'Siedlungsbonus' };
@@ -9268,7 +9276,7 @@ export function initGameRuntime(hooks = {}) {
                   <div class="hd-upgrade-box">
                     <div class="hd-passive-note">${activeHero.bonusLabel(bonusPct)}</div>
                     ${
-                      activeGenMeta && (!activeState.unlocked || !isMaxStar)
+                      activeGenMeta && activeState.unlocked && !isMaxStar
                         ? `
                           <div class="hd-gen-shard-box is-${activeHero.rarity}">
                             <div class="hd-gen-shard-head">
@@ -9315,18 +9323,17 @@ export function initGameRuntime(hooks = {}) {
                             </button>
                           </div>
                         `
-                        : effectiveHeroShards >= 10
+                        : (activeState.shards || 0) >= 10
                           ? `
                             <div class="hd-upgrade-meta">
-                              <span>Eigene Splitter: <strong class="mono">${activeState.shards || 0}</strong></span>
-                              <span>Mit Allg. Splittern: <strong class="mono">${effectiveHeroShards}/10</strong></span>
+                              <span>Eigene Helden-Splitter: <strong class="mono">${activeState.shards || 0}/10</strong></span>
                             </div>
                             <button type="button" class="hd-btn-primary" data-hero-ascend="${activeHero.id}">
                               Mit 10 Splittern freischalten!
                             </button>
                           `
                           : `
-                            <div class="hd-locked-hint">Noch nicht rekrutiert · ${activeState.shards || 0}${selectedGenShards > 0 ? `+${selectedGenShards}` : ''}/10 Splitter gesammelt</div>
+                            <div class="hd-locked-hint">Noch nicht rekrutiert · ${activeState.shards || 0}/10 eigene Splitter gesammelt</div>
                             <button type="button" class="hd-btn-primary" data-goto-cave="1">
                               In Heldenhöhle ziehen
                             </button>
