@@ -9,6 +9,8 @@ import type {
   AllianceTradePostDTO,
   ResourceKey,
 } from '../shared/apiTypes';
+import { extractSharedReportFromChatMessage } from '../shared/mailboxStore';
+import { ChatSharedReportCard } from './ChatSharedReportCard';
 import {
   ALLIANCE_CONTRIBUTION_PACKS,
   ALLIANCE_EMBLEM_COLORS,
@@ -2286,6 +2288,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                         const timeStr = `${String(dt.getHours()).padStart(2, '0')}:${String(
                           dt.getMinutes()
                         ).padStart(2, '0')}`;
+                        const sharedReport = extractSharedReportFromChatMessage(m);
                         return (
                           <div
                             key={m.messageId}
@@ -2308,7 +2311,14 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                               </span>
                               <span className="ali-chat-time mono">{timeStr}</span>
                             </div>
-                            <div className="ali-chat-text">{m.text}</div>
+                            {sharedReport ? (
+                              <ChatSharedReportCard
+                                report={sharedReport}
+                                onJumpToCoordinates={onJumpToTile}
+                              />
+                            ) : (
+                              <div className="ali-chat-text">{m.text}</div>
+                            )}
                           </div>
                         );
                       })

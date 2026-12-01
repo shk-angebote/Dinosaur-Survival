@@ -296,6 +296,7 @@ export async function postChatMessage(
     tribeName: string;
     bonfireLevel: number;
     text: string;
+    sharedReport?: WorldChatMessageDTO['sharedReport'];
   },
   bearerToken: string
 ): Promise<{ ok: boolean; message?: WorldChatMessageDTO; serverTimeMs: number }> {
@@ -534,7 +535,11 @@ export async function postAllianceSettings(
 }
 
 export async function postAllianceChat(
-  payload: { text: string; messageId?: string },
+  payload: {
+    text: string;
+    messageId?: string;
+    sharedReport?: AllianceChatMessageDTO['sharedReport'];
+  },
   bearerToken: string
 ): Promise<ApiStructuredResult & { message?: AllianceChatMessageDTO; serverTimeMs?: number }> {
   return fetchStructuredJson(

@@ -1700,7 +1700,11 @@ class DinoMultiplayerBridge {
     return localDto;
   }
 
-  async sendChat(text: string, bonfireLevel: number): Promise<{ ok: boolean; error?: string }> {
+  async sendChat(
+    text: string,
+    bonfireLevel: number,
+    sharedReport?: WorldChatMessageDTO['sharedReport']
+  ): Promise<{ ok: boolean; error?: string }> {
     const clean = String(text || '').trim().slice(0, 240);
     if (!clean) return { ok: false, error: 'Nachricht ist leer.' };
     const session = this.getSession();
@@ -1717,11 +1721,15 @@ class DinoMultiplayerBridge {
               tribeName: session.tribeName,
               bonfireLevel,
               text: clean,
+              ...(sharedReport ? { sharedReport } : {}),
             },
             token
           );
           if (resp.ok && resp.message) {
-            this.chatMap.set(resp.message.messageId, resp.message);
+            this.chatMap.set(resp.message.messageId, {
+              ...resp.message,
+              ...(sharedReport ? { sharedReport } : {}),
+            });
             this.emitChat();
             sent = true;
           }
@@ -1748,6 +1756,7 @@ class DinoMultiplayerBridge {
             bonfireLevel,
             text: clean,
             channel: 'world',
+            ...(sharedReport ? { sharedReport } : {}),
             createdAt: Date.now(),
           });
           this.emitChat();
@@ -1756,13 +1765,28 @@ class DinoMultiplayerBridge {
       } catch (err) {
         const detail = this.formatErrorDetail(err);
         this.pushLog('error', 'Firestore', 'Welt-Chat-Nachricht fehlgeschlagen', detail);
-        if (!sent) {
+        if (!sent && !sharedReport) {
           return {
             ok: false,
             error: detail || 'Cloud-Chat fehlgeschlagen.',
           };
         }
       }
+    }
+
+    if (!sent && sharedReport) {
+      this.chatMap.set(messageId, {
+        messageId,
+        uid: session.uid,
+        tribeName: session.tribeName,
+        bonfireLevel,
+        text: clean,
+        channel: 'world',
+        sharedReport,
+        createdAt: Date.now(),
+      });
+      this.emitChat();
+      sent = true;
     }
 
     if (sent) return { ok: true };
@@ -2492,12 +2516,15 @@ class DinoMultiplayerBridge {
     }
   }
 
-  async sendAllianceChat(text: string): Promise<{ ok: boolean; message?: AllianceChatMessageDTO; error?: string }> {
+  async sendAllianceChat(
+    text: string,
+    sharedReport?: AllianceChatMessageDTO['sharedReport']
+  ): Promise<{ ok: boolean; message?: AllianceChatMessageDTO; error?: string }> {
     const clean = text.trim().slice(0, 240);
     if (!clean) return { ok: false, error: 'Nachricht darf nicht leer sein.' };
     await this.ensureBootstrapped();
     const runLocal = () => {
-      const localRes = localSendAllianceChat(this.getSession().uid, clean);
+      const localRes = localSendAllianceChat(this.getSession().uid, clean, sharedReport);
       if (localRes.ok && localRes.message) {
         this.allianceChatMap.set(localRes.message.messageId, localRes.message);
         this.notifyListeners();
@@ -2509,11 +2536,17 @@ class DinoMultiplayerBridge {
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      let resp = await postAllianceChat({ text: clean }, token);
+      let resp = await postAllianceChat(
+        { text: clean, ...(sharedReport ? { sharedReport } : {}) },
+        token
+      );
       if (resp.status === 401) {
         const refreshed = await this.getFreshTokenAfter401();
         if (refreshed) {
-          resp = await postAllianceChat({ text: clean }, refreshed);
+          resp = await postAllianceChat(
+            { text: clean, ...(sharedReport ? { sharedReport } : {}) },
+            refreshed
+          );
         }
       }
       if (resp.backendUnavailable) {
@@ -2521,7 +2554,10 @@ class DinoMultiplayerBridge {
         return runLocal();
       }
       if (resp.ok && resp.message) {
-        this.allianceChatMap.set(resp.message.messageId, resp.message);
+        this.allianceChatMap.set(resp.message.messageId, {
+          ...resp.message,
+          ...(sharedReport ? { sharedReport } : {}),
+        });
         this.notifyListeners();
         return { ok: true, message: resp.message };
       }

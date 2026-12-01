@@ -594,7 +594,8 @@ export function localUpdateSettings(
 
 export function localSendAllianceChat(
   uid: string,
-  text: string
+  text: string,
+  sharedReport?: AllianceChatMessageDTO['sharedReport']
 ): { ok: boolean; message?: AllianceChatMessageDTO; error?: string } {
   const rec = readAlliancesRecord();
   const alliance = findAllianceByUid(rec, uid);
@@ -612,6 +613,7 @@ export function localSendAllianceChat(
     tribeName: actor.tribeName,
     rank: actor.rank,
     text: clean,
+    ...(sharedReport ? { sharedReport } : {}),
     createdAt: nowMs,
   };
   const chats = readChatRecord();

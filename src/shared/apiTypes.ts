@@ -33,6 +33,8 @@ export interface WorldMarchDTO {
   status: 'active' | 'completed';
 }
 
+import type { SharedReportPayload } from './mailboxStore';
+
 export type WorldChatChannel = 'world' | 'server_events';
 export type ServerEventCategory = 'volcano' | 'alliance' | 'world' | 'combat';
 
@@ -45,6 +47,7 @@ export interface WorldChatMessageDTO {
   channel: WorldChatChannel;
   isSystem?: boolean;
   eventCategory?: ServerEventCategory;
+  sharedReport?: SharedReportPayload;
   createdAt: number;
 }
 
@@ -335,6 +338,7 @@ export interface AllianceChatMessageDTO {
   rank: AllianceRank;
   text: string;
   isSystem?: boolean;
+  sharedReport?: SharedReportPayload;
   createdAt: number;
 }
 

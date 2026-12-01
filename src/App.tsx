@@ -405,7 +405,7 @@ export default function App() {
       <MailboxDrawer
         onJumpToCoordinates={handleJumpToTile}
         onGrantResources={handleRefundResources}
-        onShareToWorldChat={(text) => sendChat(text, bonfireLevel)}
+        onShareToWorldChat={(text, sharedReport) => sendChat(text, bonfireLevel, sharedReport)}
         onShareToAllianceChat={sendAllianceChat}
         visible={
           started &&

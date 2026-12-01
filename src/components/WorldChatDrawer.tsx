@@ -3,6 +3,11 @@ import { createPortal } from 'react-dom';
 import { useMultiplayer } from '../hooks/useMultiplayer';
 import { ALLIANCE_RANKS } from '../shared/allianceConfig';
 import type { ServerEventCategory, WorldChatMessageDTO } from '../shared/apiTypes';
+import {
+  extractSharedReportFromChatMessage,
+  stripSharedReportToken,
+} from '../shared/mailboxStore';
+import { ChatSharedReportCard } from './ChatSharedReportCard';
 
 interface WorldChatDrawerProps {
   bonfireLevel: number;
@@ -206,7 +211,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
         id: `w:${m.messageId}`,
         tag,
         sender: m.tribeName || 'Stamm',
-        text: m.text,
+        text: stripSharedReportToken(m.text),
         channel: 'world',
         createdAt: m.createdAt || 0,
       });
@@ -217,7 +222,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
         id: `s:${m.messageId}`,
         tag: 'Server',
         sender: 'Ereignis',
-        text: m.text,
+        text: stripSharedReportToken(m.text),
         channel: 'server_events',
         createdAt: m.createdAt || 0,
         isSystem: true,
@@ -230,7 +235,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
           id: `a:${m.messageId}`,
           tag: m.isSystem ? undefined : myAlliance.tag,
           sender: m.tribeName || myAlliance.name,
-          text: m.text,
+          text: stripSharedReportToken(m.text),
           channel: 'alliance',
           createdAt: m.createdAt || 0,
           isSystem: m.isSystem,
@@ -557,6 +562,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
                 const timeStr = `${String(dt.getHours()).padStart(2, '0')}:${String(
                   dt.getMinutes()
                 ).padStart(2, '0')}`;
+                const sharedReport = extractSharedReportFromChatMessage(m);
                 return (
                   <div
                     key={m.messageId}
@@ -577,7 +583,14 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
                       </span>
                       <span className="mp-chat-lvl mono">{timeStr}</span>
                     </div>
-                    <div>{renderMessageTextWithCoords(m.text)}</div>
+                    {sharedReport ? (
+                      <ChatSharedReportCard
+                        report={sharedReport}
+                        onJumpToCoordinates={handleJumpCoordinate}
+                      />
+                    ) : (
+                      <div>{renderMessageTextWithCoords(m.text)}</div>
+                    )}
                   </div>
                 );
               })
@@ -592,6 +605,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
               const timeStr = `${String(dt.getHours()).padStart(2, '0')}:${String(
                 dt.getMinutes()
               ).padStart(2, '0')}`;
+              const sharedReport = extractSharedReportFromChatMessage(m);
               return (
                 <div key={m.messageId} className={`mp-chat-msg${isMine ? ' is-mine' : ''}`}>
                   <div className="mp-chat-msg-meta">
@@ -602,7 +616,14 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
                     </span>
                     <span className="mp-chat-lvl mono">{timeStr}</span>
                   </div>
-                  <div>{renderMessageTextWithCoords(m.text)}</div>
+                  {sharedReport ? (
+                    <ChatSharedReportCard
+                      report={sharedReport}
+                      onJumpToCoordinates={handleJumpCoordinate}
+                    />
+                  ) : (
+                    <div>{renderMessageTextWithCoords(m.text)}</div>
+                  )}
                 </div>
               );
             })

@@ -4,14 +4,20 @@ import type { ResourceStock } from '../game/gameRuntime';
 import { useMailbox } from '../hooks/useMailbox';
 import type { ResourceKey } from '../shared/apiTypes';
 import {
+  addMailEntry,
+  buildSharedReportPayload,
   filterMailsByTab,
   formatFullMailDateTime,
   formatMailShareText,
   hasUnclaimedMailReward,
   MAIL_CATEGORY_META,
   RESOURCE_MAIL_LABELS,
+  sharedReportToMailEntry,
+  stripSharedReportToken,
+  subscribeOpenSharedReport,
   type MailEntry,
   type MailFilterTab,
+  type SharedReportPayload,
 } from '../shared/mailboxStore';
 import { MailboxCombatReportView } from './MailboxCombatReportView';
 import { MailboxScoutReportView } from './MailboxScoutReportView';
@@ -20,8 +26,14 @@ export interface MailboxDrawerProps {
   visible?: boolean;
   onJumpToCoordinates?: (tileX: number, tileY: number) => void;
   onGrantResources?: (resources: Partial<ResourceStock>) => void;
-  onShareToWorldChat?: (text: string) => Promise<unknown> | void;
-  onShareToAllianceChat?: (text: string) => Promise<unknown> | void;
+  onShareToWorldChat?: (
+    text: string,
+    sharedReport?: SharedReportPayload
+  ) => Promise<unknown> | void;
+  onShareToAllianceChat?: (
+    text: string,
+    sharedReport?: SharedReportPayload
+  ) => Promise<unknown> | void;
 }
 
 const MailListBadgeIcon: React.FC<{ mail: MailEntry }> = ({ mail }) => {
@@ -200,6 +212,8 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<MailFilterTab>('wars');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [externalSharedMail, setExternalSharedMail] = useState<MailEntry | null>(null);
+  const [openedFromChat, setOpenedFromChat] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
   const [statusNotice, setStatusNotice] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(
     null
@@ -223,14 +237,32 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
   }, [visible]);
 
   useEffect(() => {
-    if (!visible) setOpen(false);
-  }, [visible]);
+    if (!visible && !openedFromChat) setOpen(false);
+  }, [visible, openedFromChat]);
+
+  useEffect(() => {
+    return subscribeOpenSharedReport((payload) => {
+      const converted = sharedReportToMailEntry(payload);
+      setExternalSharedMail(converted);
+      setSelectedId(converted.id);
+      setOpenedFromChat(true);
+      setShareMenuOpen(false);
+      setStatusNotice(null);
+      setOpen(true);
+    });
+  }, []);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (selectedId) {
+        if (openedFromChat) {
+          setExternalSharedMail(null);
+          setSelectedId(null);
+          setOpenedFromChat(false);
+          setOpen(false);
+        } else if (selectedId || externalSharedMail) {
+          setExternalSharedMail(null);
           setSelectedId(null);
         } else {
           setOpen(false);
@@ -239,7 +271,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, selectedId]);
+  }, [open, selectedId, externalSharedMail, openedFromChat]);
 
   const filteredEntries = useMemo(
     () => filterMailsByTab(entries, activeTab),
@@ -247,18 +279,28 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
   );
 
   const selectedMail: MailEntry | null = useMemo(() => {
-    if (!selectedId) return null;
-    return entries.find((m) => m.id === selectedId) || null;
-  }, [entries, selectedId]);
+    if (selectedId) {
+      const found = entries.find((m) => m.id === selectedId);
+      if (found) return found;
+    }
+    return externalSharedMail;
+  }, [entries, selectedId, externalSharedMail]);
+
+  const isSelectedInOwnMailbox = useMemo(() => {
+    if (!selectedMail) return false;
+    return entries.some((m) => m.id === selectedMail.id);
+  }, [entries, selectedMail]);
 
   const selectedIndexInTab = useMemo(() => {
-    if (!selectedMail) return -1;
+    if (!selectedMail || !isSelectedInOwnMailbox) return -1;
     return filteredEntries.findIndex((m) => m.id === selectedMail.id);
-  }, [filteredEntries, selectedMail]);
+  }, [filteredEntries, selectedMail, isSelectedInOwnMailbox]);
 
   const handleSelectMail = (mail: MailEntry) => {
     setStatusNotice(null);
     setShareMenuOpen(false);
+    setOpenedFromChat(false);
+    setExternalSharedMail(null);
     setSelectedId(mail.id);
     if (!mail.read) {
       markRead(mail.id);
@@ -324,6 +366,15 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
   };
 
   const handleDeleteSingle = (mailId: string) => {
+    if (!isSelectedInOwnMailbox) {
+      setExternalSharedMail(null);
+      setSelectedId(null);
+      if (openedFromChat) {
+        setOpenedFromChat(false);
+        setOpen(false);
+      }
+      return;
+    }
     const res = deleteMail(mailId);
     if (!res.ok) {
       setStatusNotice({
@@ -334,8 +385,14 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
     }
     if (selectedId === mailId) {
       setSelectedId(null);
+      setExternalSharedMail(null);
     }
-    setStatusNotice({ kind: 'ok', text: 'Nachricht gelöscht.' });
+    if (openedFromChat) {
+      setOpenedFromChat(false);
+      setOpen(false);
+    } else {
+      setStatusNotice({ kind: 'ok', text: 'Nachricht gelöscht.' });
+    }
   };
 
   const handleDeleteAllRead = () => {
@@ -349,6 +406,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
     }
     if (selectedMail && selectedMail.read && !hasUnclaimedMailReward(selectedMail) && !selectedMail.starred) {
       setSelectedId(null);
+      setExternalSharedMail(null);
     }
     setStatusNotice({
       kind: 'ok',
@@ -359,6 +417,31 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
   };
 
   const handleToggleStar = (mail: MailEntry) => {
+    if (!isSelectedInOwnMailbox) {
+      const saved = addMailEntry({
+        id: mail.id,
+        category: mail.category,
+        title: mail.title,
+        sender: mail.sender,
+        summary: mail.summary,
+        body: mail.body,
+        createdAt: mail.createdAt,
+        read: true,
+        starred: true,
+        combatRole: mail.combatRole,
+        coordinates: mail.coordinates,
+        outcome: mail.outcome,
+        scoutDetail: mail.scoutDetail,
+        combatDetail: mail.combatDetail,
+      });
+      setExternalSharedMail(saved);
+      setSelectedId(saved.id);
+      setStatusNotice({
+        kind: 'ok',
+        text: 'Geteilter Bericht im Postfach unter „Stern“ gespeichert.',
+      });
+      return;
+    }
     const willBeStarred = !mail.starred;
     toggleStar(mail.id);
     setStatusNotice({
@@ -371,32 +454,60 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
 
   const handleShareMail = async (channel: 'world' | 'alliance' | 'copy', mail: MailEntry) => {
     const text = formatMailShareText(mail);
+    const sharedPayload = buildSharedReportPayload(mail) || undefined;
     setShareMenuOpen(false);
     try {
       if (channel === 'world' && onShareToWorldChat) {
-        await onShareToWorldChat(text);
-        setStatusNotice({ kind: 'ok', text: 'Bericht im Welt-Chat geteilt!' });
+        const res = (await onShareToWorldChat(text, sharedPayload)) as
+          | { ok?: boolean; error?: string }
+          | undefined;
+        if (res && res.ok === false) {
+          setStatusNotice({
+            kind: 'warn',
+            text: res.error || 'Bericht konnte nicht im Welt-Chat geteilt werden.',
+          });
+          return;
+        }
+        setStatusNotice({
+          kind: 'ok',
+          text: 'Bericht als klickbare Karte im Welt-Chat geteilt!',
+        });
         return;
       }
       if (channel === 'alliance' && onShareToAllianceChat) {
-        await onShareToAllianceChat(text);
-        setStatusNotice({ kind: 'ok', text: 'Bericht im Allianz-Chat geteilt!' });
+        const res = (await onShareToAllianceChat(text, sharedPayload)) as
+          | { ok?: boolean; error?: string }
+          | undefined;
+        if (res && res.ok === false) {
+          setStatusNotice({
+            kind: 'warn',
+            text: res.error || 'Bericht konnte nicht im Allianz-Chat geteilt werden.',
+          });
+          return;
+        }
+        setStatusNotice({
+          kind: 'ok',
+          text: 'Bericht als klickbare Karte im Allianz-Chat geteilt!',
+        });
         return;
       }
-      await navigator.clipboard?.writeText(text);
+      const cleanCopy = stripSharedReportToken(text);
+      await navigator.clipboard?.writeText(cleanCopy);
       setStatusNotice({ kind: 'ok', text: 'Bericht in die Zwischenablage kopiert!' });
     } catch {
-      setStatusNotice({ kind: 'ok', text: `Geteilt: ${text}` });
+      setStatusNotice({ kind: 'ok', text: `Geteilt: ${stripSharedReportToken(text)}` });
     }
   };
 
   const handleJumpCoords = (x: number, y: number) => {
     setOpen(false);
     setSelectedId(null);
+    setExternalSharedMail(null);
+    setOpenedFromChat(false);
     onJumpToCoordinates?.(x, y);
   };
 
-  if (!visible) return null;
+  if (!visible && !open) return null;
 
   const badgeCount = unreadCount + (unreadCount === 0 ? unclaimedCount : 0);
 
@@ -413,6 +524,8 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
       type="button"
       onClick={() => {
         setStatusNotice(null);
+        setOpenedFromChat(false);
+        setExternalSharedMail(null);
         setOpen(true);
       }}
       aria-label={`Nachrichten öffnen${unreadCount > 0 ? `, ${unreadCount} ungelesen` : ''}`}
@@ -452,13 +565,15 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
   const modalOverlay = open
     ? createPortal(
         <div
-          className="fixed inset-0 z-[1280] flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4"
+          className="fixed inset-0 z-[1350] flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Nachrichten und Berichte"
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               setSelectedId(null);
+              setExternalSharedMail(null);
+              setOpenedFromChat(false);
               setOpen(false);
             }
           }}
@@ -470,15 +585,29 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    if (selectedMail) {
+                    if (openedFromChat) {
+                      setExternalSharedMail(null);
                       setSelectedId(null);
+                      setOpenedFromChat(false);
+                      setShareMenuOpen(false);
+                      setStatusNotice(null);
+                      setOpen(false);
+                    } else if (selectedMail) {
+                      setSelectedId(null);
+                      setExternalSharedMail(null);
                       setShareMenuOpen(false);
                       setStatusNotice(null);
                     } else {
                       setOpen(false);
                     }
                   }}
-                  aria-label={selectedMail ? 'Zurück zur Nachrichtenliste' : 'Postfach schließen'}
+                  aria-label={
+                    openedFromChat
+                      ? 'Zurück zum Chat'
+                      : selectedMail
+                        ? 'Zurück zur Nachrichtenliste'
+                        : 'Postfach schließen'
+                  }
                   className="flex h-8 w-9 items-center justify-center rounded-lg border border-amber-400/45 bg-gradient-to-b from-[#3b2518] to-[#21150e] text-amber-200 shadow-sm transition-transform hover:brightness-110 active:scale-95"
                 >
                   <svg
@@ -495,15 +624,24 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                     <path d="m15 18-6-6 6-6" />
                   </svg>
                 </button>
-                <h2 className="text-base font-extrabold tracking-wide text-amber-50 sm:text-lg">
-                  Nachrichten
-                </h2>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-extrabold tracking-wide text-amber-50 sm:text-lg">
+                    Nachrichten
+                  </h2>
+                  {openedFromChat && (
+                    <span className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                      Geteilter Chat-Bericht
+                    </span>
+                  )}
+                </div>
               </div>
 
               <button
                 type="button"
                 onClick={() => {
                   setSelectedId(null);
+                  setExternalSharedMail(null);
+                  setOpenedFromChat(false);
                   setOpen(false);
                 }}
                 aria-label="Schließen"
@@ -917,8 +1055,8 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                       onClick={() => handleDeleteSingle(selectedMail.id)}
                       className="flex items-center justify-center gap-2 rounded-xl border border-stone-700/90 bg-[#16100c] px-3 py-2 text-xs font-extrabold text-stone-200 transition-colors hover:border-red-500/55 hover:bg-red-950/35 hover:text-red-200"
                     >
-                      <span className="text-sm">🗑️</span>
-                      <span>Löschen</span>
+                      <span className="text-sm">{isSelectedInOwnMailbox ? '🗑️' : '↩️'}</span>
+                      <span>{isSelectedInOwnMailbox ? 'Löschen' : 'Schließen'}</span>
                     </button>
 
                     <button
@@ -954,7 +1092,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
 
   return (
     <>
-      {portalHost ? createPortal(fabButton, portalHost) : null}
+      {visible && portalHost ? createPortal(fabButton, portalHost) : null}
       {modalOverlay}
     </>
   );

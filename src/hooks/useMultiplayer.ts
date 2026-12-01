@@ -63,9 +63,16 @@ export function useMultiplayer() {
     return bridge.subscribe(sync);
   }, []);
 
-  const sendChat = useCallback(async (text: string, bonfireLevel: number) => {
-    return bridge.sendChat(text, bonfireLevel);
-  }, []);
+  const sendChat = useCallback(
+    async (
+      text: string,
+      bonfireLevel: number,
+      sharedReport?: WorldChatMessageDTO['sharedReport']
+    ) => {
+      return bridge.sendChat(text, bonfireLevel, sharedReport);
+    },
+    []
+  );
 
   const signInWithGoogle = useCallback(async () => {
     return bridge.signInWithGoogle();
@@ -167,9 +174,12 @@ export function useMultiplayer() {
     []
   );
 
-  const sendAllianceChat = useCallback(async (text: string) => {
-    return bridge.sendAllianceChat(text);
-  }, []);
+  const sendAllianceChat = useCallback(
+    async (text: string, sharedReport?: AllianceChatMessageDTO['sharedReport']) => {
+      return bridge.sendAllianceChat(text, sharedReport);
+    },
+    []
+  );
 
   const contributeAllianceSkill = useCallback(async (skillId: string, resource: ResourceKey) => {
     return bridge.contributeAllianceSkill(skillId, resource);

@@ -623,6 +623,9 @@ async function startServer() {
       text,
       channel: 'world',
       isSystem: false,
+      ...(body.sharedReport && typeof body.sharedReport === 'object'
+        ? { sharedReport: body.sharedReport }
+        : {}),
       createdAt: nowMs,
     };
     worldStore.appendChat(msg);
@@ -1850,7 +1853,11 @@ async function startServer() {
       res.status(403).json({ ok: false, error: 'Kein Mitglied dieser Allianz.' });
       return;
     }
-    const body = (req.body || {}) as { text?: string; messageId?: string };
+    const body = (req.body || {}) as {
+      text?: string;
+      messageId?: string;
+      sharedReport?: AllianceChatMessageDTO['sharedReport'];
+    };
     const text = sanitizeText(body.text, 240);
     if (!text) {
       res.status(400).json({ ok: false, error: 'Nachricht darf nicht leer sein.' });
@@ -1867,6 +1874,9 @@ async function startServer() {
       tribeName: actor.tribeName,
       rank: actor.rank,
       text,
+      ...(body.sharedReport && typeof body.sharedReport === 'object'
+        ? { sharedReport: body.sharedReport }
+        : {}),
       createdAt: nowMs,
     };
     worldStore.appendAllianceChat(msg);

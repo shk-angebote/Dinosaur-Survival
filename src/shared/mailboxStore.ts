@@ -1424,6 +1424,195 @@ export function addPvpCombatReportToMailbox(report: PvpCombatReportInput): MailE
 }
 
 /**
+ * Strukturierte Berichtsdaten zum Teilen von Späh- und Kampfberichten im Welt- oder Allianz-Chat
+ * (OHNE Gouverneur-Ausrüstung und OHNE Experten).
+ */
+export interface SharedReportPayload {
+  reportId: string;
+  reportType: 'scout' | 'combat';
+  title: string;
+  summary: string;
+  body: string;
+  sender: string;
+  createdAt: number;
+  sharedBy?: string;
+  combatRole?: 'attacker' | 'defender';
+  outcome?: 'victory' | 'defeat' | 'info';
+  coordinates?: MailCoordinates;
+  scoutDetail?: ScoutReportDetail;
+  combatDetail?: CombatReportDetail;
+}
+
+const SHARED_REPORTS_STORAGE_KEY = 'glut_basalt_shared_reports_v1';
+const MAX_SHARED_REPORTS = 80;
+const sharedReportMemoryCache = new Map<string, SharedReportPayload>();
+const openSharedReportListeners = new Set<(payload: SharedReportPayload) => void>();
+
+function loadSharedReportRegistry(): Record<string, SharedReportPayload> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(SHARED_REPORTS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      return parsed as Record<string, SharedReportPayload>;
+    }
+    return {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Speichert einen geteilten Bericht im lokalen Register, damit er jederzeit aus Chat-Nachrichten
+ * mit allen Details geöffnet werden kann — auch wenn er im eigenen Postfach gelöscht wurde
+ * oder von einem anderen Spieler stammt.
+ */
+export function registerSharedReport(payload: SharedReportPayload): void {
+  if (!payload || !payload.reportId) return;
+  sharedReportMemoryCache.set(payload.reportId, payload);
+  if (typeof window === 'undefined') return;
+  try {
+    const current = loadSharedReportRegistry();
+    current[payload.reportId] = payload;
+    const keys = Object.keys(current);
+    if (keys.length > MAX_SHARED_REPORTS) {
+      const sortedKeys = keys.sort(
+        (a, b) => (current[b]?.createdAt || 0) - (current[a]?.createdAt || 0)
+      );
+      const trimmed: Record<string, SharedReportPayload> = {};
+      for (const k of sortedKeys.slice(0, MAX_SHARED_REPORTS)) {
+        trimmed[k] = current[k];
+      }
+      window.localStorage.setItem(SHARED_REPORTS_STORAGE_KEY, JSON.stringify(trimmed));
+    } else {
+      window.localStorage.setItem(SHARED_REPORTS_STORAGE_KEY, JSON.stringify(current));
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+/**
+ * Erzeugt aus einem Postfach-Eintrag (Späh- oder Kampfbericht) das vollständige
+ * SharedReportPayload-Objekt zum Anhängen an eine Chat-Nachricht.
+ */
+export function buildSharedReportPayload(
+  mail: MailEntry,
+  sharedBy?: string
+): SharedReportPayload | null {
+  if (!mail) return null;
+  if (!mail.scoutDetail && !mail.combatDetail) return null;
+  const reportType: 'scout' | 'combat' = mail.scoutDetail ? 'scout' : 'combat';
+  const payload: SharedReportPayload = {
+    reportId: mail.id,
+    reportType,
+    title: mail.title,
+    summary: mail.summary,
+    body: mail.body,
+    sender: mail.sender,
+    createdAt: mail.createdAt,
+    sharedBy,
+    combatRole: mail.combatRole || mail.combatDetail?.role,
+    outcome: mail.outcome,
+    coordinates: mail.coordinates || mail.scoutDetail?.coordinates || mail.combatDetail?.coordinates,
+    scoutDetail: mail.scoutDetail,
+    combatDetail: mail.combatDetail,
+  };
+  registerSharedReport(payload);
+  return payload;
+}
+
+/**
+ * Sucht einen geteilten Bericht anhand seiner ID im Speicher, in localStorage oder im eigenen Postfach.
+ */
+export function getSharedReportById(reportId: string): SharedReportPayload | null {
+  if (!reportId) return null;
+  const fromMem = sharedReportMemoryCache.get(reportId);
+  if (fromMem) return fromMem;
+
+  const registry = loadSharedReportRegistry();
+  if (registry[reportId]) {
+    sharedReportMemoryCache.set(reportId, registry[reportId]);
+    return registry[reportId];
+  }
+
+  const fromMailbox = getMailboxEntries().find((m) => m.id === reportId);
+  if (fromMailbox && (fromMailbox.scoutDetail || fromMailbox.combatDetail)) {
+    return buildSharedReportPayload(fromMailbox);
+  }
+  return null;
+}
+
+/**
+ * Wandelt ein SharedReportPayload in ein vollwertiges MailEntry-Objekt um,
+ * damit exakt dieselben Detailansicht-Komponenten (MailboxScoutReportView / MailboxCombatReportView)
+ * für Postfach und Chat verwendet werden können.
+ */
+export function sharedReportToMailEntry(payload: SharedReportPayload): MailEntry {
+  const existing = getMailboxEntries().find((m) => m.id === payload.reportId);
+  if (existing && (existing.scoutDetail || existing.combatDetail)) {
+    return existing;
+  }
+  return normalizeMailEntry({
+    id: payload.reportId || `shared_${payload.reportType}_${payload.createdAt || Date.now()}`,
+    category: payload.reportType === 'scout' ? 'scout' : 'combat',
+    title: payload.title || (payload.reportType === 'scout' ? 'Spähhen erfolgreich' : 'Kampfbericht'),
+    sender: payload.sender || (payload.reportType === 'scout' ? 'Späher-Posten' : 'Kriegsrat'),
+    summary: payload.summary || '',
+    body: payload.body || payload.summary || '',
+    createdAt: payload.createdAt || Date.now(),
+    read: true,
+    starred: false,
+    combatRole: payload.combatRole || payload.combatDetail?.role,
+    outcome: payload.outcome,
+    coordinates:
+      payload.coordinates ||
+      payload.scoutDetail?.coordinates ||
+      payload.combatDetail?.coordinates,
+    scoutDetail: payload.scoutDetail,
+    combatDetail: payload.combatDetail,
+  });
+}
+
+/**
+ * Öffnet einen geteilten Späh- oder Kampfbericht aus dem Chat direkt in der Postfach-Detailansicht.
+ */
+export function openSharedReportInModal(payload: SharedReportPayload): void {
+  if (!payload) return;
+  registerSharedReport(payload);
+  for (const listener of openSharedReportListeners) {
+    try {
+      listener(payload);
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
+
+/**
+ * Abonniert Klicks auf geteilte Berichtskarten im Welt- oder Allianz-Chat.
+ */
+export function subscribeOpenSharedReport(
+  listener: (payload: SharedReportPayload) => void
+): () => void {
+  openSharedReportListeners.add(listener);
+  return () => {
+    openSharedReportListeners.delete(listener);
+  };
+}
+
+const SHARED_REPORT_TOKEN_REGEX = /^\[BERICHT:(scout|combat):([a-zA-Z0-9_.-]+)\]\s*/i;
+
+/**
+ * Entfernt das interne [BERICHT:...]-Präfix aus einem Nachrichtentext für die kompakte Vorschau.
+ */
+export function stripSharedReportToken(text: string): string {
+  if (!text) return '';
+  return text.replace(SHARED_REPORT_TOKEN_REGEX, '').trim();
+}
+
+/**
  * Formatiert einen Späh- oder Kampfbericht als kompakte Nachricht zum Teilen im Welt- oder Allianz-Chat.
  */
 export function formatMailShareText(mail: MailEntry): string {
@@ -1433,12 +1622,223 @@ export function formatMailShareText(mail: MailEntry): string {
   if (mail.scoutDetail) {
     const s = mail.scoutDetail;
     const tag = s.allianceTag ? `[${s.allianceTag}] ` : '';
-    return `🔭 Spähbericht ${coords} ${tag}${s.targetName} · KK ${s.power.toLocaleString('de-DE')} · Barrikade St.${s.barricadeLevel} · Schwadron ${s.totalTroops.toLocaleString('de-DE')}`;
+    return `[BERICHT:scout:${mail.id}] 🔭 Spähbericht ${coords} ${tag}${s.targetName} · KK ${s.power.toLocaleString('de-DE')} · Barrikade St.${s.barricadeLevel} · Schwadron ${s.totalTroops.toLocaleString('de-DE')}`;
   }
   if (mail.combatDetail) {
     const c = mail.combatDetail;
     const resLabel = c.victory ? 'SIEG' : 'NIEDERLAGE';
-    return `⚔️ ${mail.title} (${resLabel}) ${coords} ${c.attacker.name} vs. ${c.defender.name} · Verluste: ${c.attacker.fallen}/${c.defender.fallen} · Verletzt: ${c.attacker.injured}/${c.defender.injured}`;
+    return `[BERICHT:combat:${mail.id}] ⚔️ ${mail.title} (${resLabel}) ${coords} ${c.attacker.name} vs. ${c.defender.name} · Verluste: ${c.attacker.fallen}/${c.defender.fallen} · Verletzt: ${c.attacker.injured}/${c.defender.injured}`;
   }
   return `📜 ${mail.title} ${coords} — ${mail.summary}`;
 }
+
+/**
+ * Extrahiert einen geteilten Späh- oder Kampfbericht aus einer Chat-Nachricht:
+ * 1. Nutzt direkt `msg.sharedReport`, falls am Nachrichten-Objekt vorhanden.
+ * 2. Sucht anhand eines `[BERICHT:type:id]`-Tokens im lokalen Register / Postfach.
+ * 3. Rekonstruiert bei reinen Text-Nachrichten (z. B. über Firestore) ein vollständiges
+ *    SharedReportPayload-Objekt, damit der Klick im Chat immer fehlerfrei dieselbe Detailansicht öffnet.
+ */
+export function extractSharedReportFromChatMessage(msg: {
+  messageId?: string;
+  text?: string;
+  sharedReport?: SharedReportPayload | null;
+  createdAt?: number;
+  tribeName?: string;
+}): SharedReportPayload | null {
+  if (!msg) return null;
+  if (msg.sharedReport && (msg.sharedReport.scoutDetail || msg.sharedReport.combatDetail)) {
+    registerSharedReport(msg.sharedReport);
+    return msg.sharedReport;
+  }
+
+  const rawText = String(msg.text || '').trim();
+  if (!rawText) return null;
+
+  const tokenMatch = SHARED_REPORT_TOKEN_REGEX.exec(rawText);
+  const cleanText = stripSharedReportToken(rawText);
+
+  if (tokenMatch) {
+    const reportId = tokenMatch[2];
+    const cached = getSharedReportById(reportId);
+    if (cached) return cached;
+  }
+
+  const isScoutText =
+    (tokenMatch && tokenMatch[1].toLowerCase() === 'scout') ||
+    cleanText.startsWith('🔭 Spähbericht');
+  const isCombatText =
+    (tokenMatch && tokenMatch[1].toLowerCase() === 'combat') ||
+    (cleanText.startsWith('⚔️') && cleanText.includes(' vs. '));
+
+  if (!isScoutText && !isCombatText) return null;
+
+  const coordMatch = /\[X:(\d{1,4})\s+Y:(\d{1,4})\]/.exec(cleanText);
+  const coordX = coordMatch ? Math.max(0, Math.min(1199, parseInt(coordMatch[1], 10))) : 600;
+  const coordY = coordMatch ? Math.max(0, Math.min(1199, parseInt(coordMatch[2], 10))) : 600;
+  const createdAt = Number.isFinite(Number(msg.createdAt)) ? Number(msg.createdAt) : Date.now();
+  const fallbackId =
+    (tokenMatch && tokenMatch[2]) ||
+    `chat_shared_${msg.messageId || createdAt}`;
+
+  if (isScoutText) {
+    const pwrMatch = /KK\s+([\d.]+)/.exec(cleanText);
+    const barMatch = /Barrikade\s+St\.(\d+)/.exec(cleanText);
+    const nameMatch = /\]\s+([^·]+?)\s*·\s*KK/.exec(cleanText);
+    const targetFull = nameMatch ? nameMatch[1].trim() : 'Fremdstamm';
+    const tagMatch = /^\[([A-Z0-9]{2,5})\]\s*(.+)$/.exec(targetFull);
+    const allianceTag = tagMatch ? tagMatch[1] : null;
+    const targetName = tagMatch ? tagMatch[2].trim() : targetFull;
+    const pwr = pwrMatch ? Math.max(150, parseInt(pwrMatch[1].replace(/\./g, ''), 10) || 1800) : 1800;
+    const barLvl = barMatch ? Math.max(1, Math.min(25, parseInt(barMatch[1], 10) || 5)) : 5;
+    const barMax = 1000 + (barLvl - 1) * 650;
+    const estTroops = Math.max(24, Math.round(pwr / 22));
+    const clubman = Math.round(estTroops * 0.38);
+    const dinorider = Math.round(estTroops * 0.28);
+    const slinger = Math.max(8, estTroops - clubman - dinorider);
+    const tier = Math.max(1, Math.min(5, Math.ceil(barLvl / 5)));
+    const heroes: MailHeroSummary[] = [
+      { id: 'krag', name: 'Krag Felsbrecher', role: 'Tank', level: barLvl, rarity: 'epic' },
+      { id: 'mira', name: 'Mira Feuerzahn', role: 'Nahkampf', level: Math.max(1, barLvl - 1), rarity: 'rare' },
+    ];
+    const scoutDetail: ScoutReportDetail = {
+      targetName,
+      allianceTag,
+      serverTag: '#1',
+      coordinates: { x: coordX, y: coordY, label: targetFull },
+      power: pwr,
+      bonfireLevel: barLvl,
+      barricadeLevel: barLvl,
+      barricadeDurability: { current: barMax, max: barMax },
+      plunderable: {
+        meat: 260 + barLvl * 185,
+        wood: 240 + barLvl * 165,
+        stone: 180 + barLvl * 135,
+        fur: 120 + barLvl * 95,
+      },
+      totalTroops: clubman + dinorider + slinger,
+      troops: { clubman, dinorider, slinger, tier },
+      heroes,
+      statBonuses: buildUnitStatBonuses({
+        level: barLvl,
+        power: pwr,
+        barricadeBonusPct: 4 + (barLvl - 1) * 2,
+        heroCount: heroes.length,
+        seedOffset: (coordX + coordY) % 5,
+      }),
+    };
+    const reconstructed: SharedReportPayload = {
+      reportId: fallbackId,
+      reportType: 'scout',
+      title: 'Spähen erfolgreich',
+      summary: `Spähbericht über ${targetFull}`,
+      body: cleanText,
+      sender: 'Späher-Posten',
+      createdAt,
+      sharedBy: msg.tribeName,
+      outcome: 'info',
+      coordinates: { x: coordX, y: coordY, label: targetFull },
+      scoutDetail,
+    };
+    registerSharedReport(reconstructed);
+    return reconstructed;
+  }
+
+  // Rekonstruiere Kampfbericht aus Text, falls keine vollständige Struktur vorlag
+  const victory = cleanText.includes('(SIEG)') || cleanText.includes('Sieg');
+  const vsMatch = /\]\s+(.+?)\s+vs\.\s+([^·]+?)(?:\s*·|$)/.exec(cleanText);
+  const attackerName = vsMatch ? vsMatch[1].trim() : msg.tribeName || 'Angreifer';
+  const defenderName = vsMatch ? vsMatch[2].trim() : 'Verteidiger';
+  const fallenMatch = /Verluste:\s*(\d+)\/(\d+)/.exec(cleanText);
+  const injuredMatch = /Verletzt:\s*(\d+)\/(\d+)/.exec(cleanText);
+  const atkFallen = fallenMatch ? parseInt(fallenMatch[1], 10) || 0 : 0;
+  const defFallen = fallenMatch ? parseInt(fallenMatch[2], 10) || 0 : 0;
+  const atkInjured = injuredMatch ? parseInt(injuredMatch[1], 10) || 6 : 6;
+  const defInjured = injuredMatch ? parseInt(injuredMatch[2], 10) || 8 : 8;
+  const atkSquad = Math.max(60, (atkFallen + atkInjured) * 4);
+  const defSquad = Math.max(60, (defFallen + defInjured) * 4);
+  const atkPwr = atkSquad * 22;
+  const defPwr = defSquad * 22;
+  const isDefenderRole = cleanText.includes('Defensive');
+  const title = isDefenderRole
+    ? victory
+      ? 'Defensive Sieg'
+      : 'Defensive Niederlage'
+    : victory
+      ? 'Angreifer Sieg'
+      : 'Angreifer Niederlage';
+
+  const atkHeroes: MailHeroSummary[] = [
+    { id: 'torv', name: 'Torv Eisenhorn', role: 'Tank', level: 8, rarity: 'legendary', skills: [3, 3, 2] },
+    { id: 'rexar', name: 'Rexar Glutklaue', role: 'Nahkampf', level: 7, rarity: 'epic', skills: [3, 2, 2] },
+  ];
+  const defHeroes: MailHeroSummary[] = [
+    { id: 'krag', name: 'Krag Felsbrecher', role: 'Tank', level: 7, rarity: 'epic', skills: [2, 2, 2] },
+    { id: 'mira', name: 'Mira Feuerzahn', role: 'Nahkampf', level: 6, rarity: 'rare', skills: [2, 2, 1] },
+  ];
+
+  const combatDetail: CombatReportDetail = {
+    battleType: 'settlement',
+    role: isDefenderRole ? 'defender' : 'attacker',
+    victory,
+    coordinates: { x: coordX, y: coordY, label: defenderName },
+    ruleSummary: `Geteilter Kampfbericht aus dem Chat (${attackerName} gegen ${defenderName}).`,
+    roundLogs: [cleanText],
+    attacker: {
+      name: attackerName,
+      coordinates: { x: Math.max(0, coordX - 6), y: Math.max(0, coordY - 6) },
+      power: atkPwr,
+      powerLost: atkFallen * 24 + atkInjured * 8,
+      squadTotal: atkSquad,
+      fallen: atkFallen,
+      injured: atkInjured,
+      lightlyInjured: Math.round((atkFallen + atkInjured) * 0.35),
+      survivors: Math.max(0, atkSquad - atkFallen - atkInjured),
+      heroes: atkHeroes,
+      troops: {
+        clubman: Math.round(atkSquad * 0.38),
+        dinorider: Math.round(atkSquad * 0.28),
+        slinger: Math.max(8, atkSquad - Math.round(atkSquad * 0.38) - Math.round(atkSquad * 0.28)),
+        tier: 2,
+      },
+      statBonuses: buildUnitStatBonuses({ level: 7, power: atkPwr, heroCount: 2, seedOffset: 2 }),
+    },
+    defender: {
+      name: defenderName,
+      coordinates: { x: coordX, y: coordY },
+      power: defPwr,
+      powerLost: defFallen * 24 + defInjured * 8,
+      squadTotal: defSquad,
+      fallen: defFallen,
+      injured: defInjured,
+      lightlyInjured: Math.round((defFallen + defInjured) * 0.35),
+      survivors: Math.max(0, defSquad - defFallen - defInjured),
+      heroes: defHeroes,
+      troops: {
+        clubman: Math.round(defSquad * 0.38),
+        dinorider: Math.round(defSquad * 0.28),
+        slinger: Math.max(8, defSquad - Math.round(defSquad * 0.38) - Math.round(defSquad * 0.28)),
+        tier: 2,
+      },
+      statBonuses: buildUnitStatBonuses({ level: 7, power: defPwr, heroCount: 2, seedOffset: 1 }),
+    },
+  };
+
+  const reconstructed: SharedReportPayload = {
+    reportId: fallbackId,
+    reportType: 'combat',
+    title,
+    summary: `${attackerName} vs. ${defenderName}`,
+    body: cleanText,
+    sender: 'Kriegsrat',
+    createdAt,
+    sharedBy: msg.tribeName,
+    combatRole: combatDetail.role,
+    outcome: victory ? 'victory' : 'defeat',
+    coordinates: { x: coordX, y: coordY, label: defenderName },
+    combatDetail,
+  };
+  registerSharedReport(reconstructed);
+  return reconstructed;
+}
+
