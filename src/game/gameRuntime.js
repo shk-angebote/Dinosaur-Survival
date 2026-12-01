@@ -44,7 +44,11 @@ import {
   completeActiveBuild,
   calcBarricadeStats,
 } from './villageBuildings';
-import { addPvpCombatReportToMailbox } from '../shared/mailboxStore';
+import {
+  addPvpCombatReportToMailbox,
+  addScoutReportToMailbox,
+  addMailEntry,
+} from '../shared/mailboxStore';
 import {
   WORLD_TILE_SIZE,
   WORLD_GRID_COLS,
@@ -5302,6 +5306,11 @@ export function initGameRuntime(hooks = {}) {
 
               const now = Date.now();
               if (resp && resp.contest) {
+                const initialMarchTroops = {
+                  slinger: Number(march.troops?.slinger || 0),
+                  clubman: Number(march.troops?.clubman || 0),
+                  dinorider: Number(march.troops?.dinorider || 0),
+                };
                 // Sammelstellen-Regel: Ausschließlich Verletzte und KEINE Verluste
                 const cas = applyPvpCasualtiesToMarch(
                   march,
@@ -5320,6 +5329,10 @@ export function initGameRuntime(hooks = {}) {
                   0,
                   Math.round(defTroopEst * Number(resp.contest.defenderLossRate || 0.15))
                 );
+                const ownHomeCoords = {
+                  x: Number(state.homeTile?.x ?? DEFAULT_HOME_TILE.x),
+                  y: Number(state.homeTile?.y ?? DEFAULT_HOME_TILE.y),
+                };
 
                 addPvpCombatReportToMailbox({
                   battleType: 'resource_node',
@@ -5327,9 +5340,19 @@ export function initGameRuntime(hooks = {}) {
                   victory: Boolean(resp.contest.attackerWon),
                   attackerName: ownTribeName,
                   defenderName: resp.contest.defenderTribeName || 'Fremdstamm',
+                  attackerCoords: ownHomeCoords,
+                  defenderCoords: { x: tileX, y: tileY },
+                  attackerLevel: Math.max(1, Number(state.buildings?.bonfire?.level || 1)),
                   attackerPower: march.squadPower || 50,
                   defenderPower: defPowerEst,
                   coordinates: { x: tileX, y: tileY, label: nodeName },
+                  attackerTroops: initialMarchTroops,
+                  attackerHeroes: heroNames.map((nm, idx) => ({
+                    id: (march.heroes && march.heroes[idx]) || `hero_${idx}`,
+                    name: nm,
+                    level: Math.max(1, Number(state.buildings?.bonfire?.level || 1) * 5),
+                    stars: 3,
+                  })),
                   attackerInjured: cas.injuredTotal,
                   attackerFallen: 0,
                   defenderInjured: defInjuredEst,
@@ -6441,10 +6464,19 @@ export function initGameRuntime(hooks = {}) {
                   const tileY = march.targetTileY ?? Math.round(((march.targetY || 50) / 100) * WORLD_GRID_ROWS);
                   if (march.action === 'scout') {
                     march.outcome = { victory: true, resources: {}, lossRate: 0 };
+                    addScoutReportToMailbox({
+                      targetName,
+                      allianceTag: march.targetAllianceTag || undefined,
+                      coordinates: { x: tileX, y: tileY, label: targetName },
+                      power: march.targetPower || 150,
+                      bonfireLevel: march.targetLevel || 1,
+                      barricadeLevel: march.targetBarricadeLevel ?? march.targetLevel ?? 1,
+                      createdAt: startT,
+                    });
                     if (!silentReport) {
                       SoundFX.play('complete');
                       showToast(
-                        `🔍 Spähbericht [${targetName} · X:${tileX} Y:${tileY}]: Signalfeuer St. ${march.targetLevel || 1} · Verteidigungs-KK ${fmtNum(march.targetPower || 150)}.`,
+                        `🔍 Spähbericht [${targetName} · X:${tileX} Y:${tileY}]: Signalfeuer St. ${march.targetLevel || 1} · Verteidigungs-KK ${fmtNum(march.targetPower || 150)} · Bericht im Postfach!`,
                         'info'
                       );
                     }
@@ -6452,6 +6484,16 @@ export function initGameRuntime(hooks = {}) {
                     march.outcome = { victory: true, resources: {}, lossRate: 0 };
                     const soldCnt =
                       (march.troops?.slinger || 0) + (march.troops?.clubman || 0) + (march.troops?.dinorider || 0);
+                    addMailEntry({
+                      category: 'alliance',
+                      title: `Allianz-Verstärkung: ${targetName}`,
+                      subtitle: `${fmtNum(soldCnt)} Einheiten sichern Siedlung [X:${tileX} Y:${tileY}]`,
+                      body: `Dein Verstärkungstrupp (${fmtNum(soldCnt)} Einheiten, Kampfkraft ${fmtNum(march.squadPower || 50)}) hat die verbündete Siedlung von ${targetName} bei [X:${tileX} Y:${tileY}] verstärkt und kehrt nun in deine Siedlung zurück.`,
+                      sender: 'Allianz-Kriegsrat',
+                      icon: '🛡',
+                      createdAt: startT,
+                      coordinates: { x: tileX, y: tileY, label: targetName },
+                    });
                     if (!silentReport) {
                       SoundFX.play('complete');
                       showToast(
@@ -6460,12 +6502,17 @@ export function initGameRuntime(hooks = {}) {
                       );
                     }
                   } else {
+                    const sentTroopsBeforeCasualties = {
+                      slinger: Number((march.initialTroops || march.troops)?.slinger || 0),
+                      clubman: Number((march.initialTroops || march.troops)?.clubman || 0),
+                      dinorider: Number((march.initialTroops || march.troops)?.dinorider || 0),
+                    };
                     const evalRes = resolveSettlementAttackOutcome({
                       squadPower: march.squadPower || 50,
                       targetPower: march.targetPower || 150,
                       targetLevel: march.targetLevel || 1,
                       targetBarricadeLevel: march.targetBarricadeLevel ?? march.targetLevel ?? 1,
-                      troops: march.troops
+                      troops: sentTroopsBeforeCasualties
                     });
                     // Siedlungs-Angreifer-Regel: Angreifer erhält sowohl Verletzte als auch Verluste
                     const cas = applyPvpCasualtiesToMarch(
@@ -6484,17 +6531,27 @@ export function initGameRuntime(hooks = {}) {
 
                     const ownTribeName =
                       (mpWorld && mpWorld.session && mpWorld.session.tribeName) || 'Dein Stamm';
+                    const ownHomeCoords = {
+                      x: Number(state.homeTile?.x ?? DEFAULT_HOME_TILE.x),
+                      y: Number(state.homeTile?.y ?? DEFAULT_HOME_TILE.y),
+                    };
                     addPvpCombatReportToMailbox({
                       battleType: 'settlement',
                       role: 'attacker',
                       victory: Boolean(evalRes.victory),
                       attackerName: ownTribeName,
                       defenderName: targetName,
+                      defenderAllianceTag: march.targetAllianceTag || undefined,
+                      attackerCoords: ownHomeCoords,
+                      defenderCoords: { x: tileX, y: tileY },
+                      attackerLevel: Math.max(1, Number(state.buildings?.bonfire?.level || 1)),
+                      defenderLevel: Math.max(1, Number(march.targetLevel || 1)),
                       attackerPower: evalRes.attackerPower,
                       defenderPower: evalRes.defenderPower,
                       barricadeLevel: evalRes.barricadeLevel,
                       barricadeDefenseBonusPct: evalRes.barricadeDefenseBonusPct,
                       coordinates: { x: tileX, y: tileY, label: targetName },
+                      attackerTroops: sentTroopsBeforeCasualties,
                       attackerInjured: cas.injuredTotal,
                       attackerFallen: cas.fallenTotal,
                       defenderInjured: evalRes.defenderInjuredTotal || 0,
@@ -20267,6 +20324,13 @@ export function initGameRuntime(hooks = {}) {
                 const info = getWorldNodeInfo(contest.nodeId);
                 const nodeName = (march && march.targetName) || (info ? info.name : 'Sammelstelle');
                 const resKey = (march && march.targetResource) || (info ? info.resource : 'wood');
+                const initialDefenderTroops = march
+                  ? {
+                      slinger: Number(march.troops?.slinger || 0),
+                      clubman: Number(march.troops?.clubman || 0),
+                      dinorider: Number(march.troops?.dinorider || 0),
+                    }
+                  : undefined;
                 // Sammelstellen-Regel: Ausschließlich Verletzte und KEINE Verluste
                 const cas = march
                   ? applyPvpCasualtiesToMarch(march, contest.defenderLossRate || 0, false, 'resource_node')
@@ -20297,9 +20361,12 @@ export function initGameRuntime(hooks = {}) {
                   victory: !contest.attackerWon,
                   attackerName: contest.attackerTribeName || 'Fremdstamm',
                   defenderName: ownTribeName,
+                  defenderCoords: { x: tileX, y: tileY },
+                  defenderLevel: Math.max(1, Number(state.buildings?.bonfire?.level || 1)),
                   attackerPower: atkPowerEst,
                   defenderPower: (march && march.squadPower) || Number(contest.defenderPower || 100),
                   coordinates: { x: tileX, y: tileY, label: nodeName },
+                  defenderTroops: initialDefenderTroops,
                   attackerInjured: atkInjuredEst,
                   attackerFallen: 0,
                   defenderInjured: cas.injuredTotal,
@@ -21180,14 +21247,49 @@ export function initGameRuntime(hooks = {}) {
         if (window.DinoMultiplayer) {
           window.DinoMultiplayer.saveToCloud(state, true);
         }
+        const totalWound = sWound + rWound + cWound;
+        const totalSurv = sSurv + rSurv + cSurv;
+        const totalDead = sDead + rDead + cDead;
+        const rallySentTroops = {
+          slinger: sSurv + sWound + sDead,
+          clubman: cSurv + cWound + cDead,
+          dinorider: rSurv + rWound + rDead,
+        };
+        const ownTribeName = (mpWorld && mpWorld.session && mpWorld.session.tribeName) || "Dein Stamm";
+        const ownHomeCoords = {
+          x: Number(state.homeTile?.x ?? DEFAULT_HOME_TILE.x),
+          y: Number(state.homeTile?.y ?? DEFAULT_HOME_TILE.y),
+        };
+        addPvpCombatReportToMailbox({
+          battleType: "settlement",
+          role: "attacker",
+          victory: totalLoot > 0 || totalSurv >= totalWound + totalDead,
+          attackerName: `${ownTribeName} (Allianz-Rally)`,
+          defenderName: targetName || "Rally-Ziel",
+          attackerCoords: ownHomeCoords,
+          attackerLevel: Math.max(1, Number(state.buildings?.bonfire?.level || 1)),
+          attackerPower: Math.max(120, (rallySentTroops.slinger * 12) + (rallySentTroops.clubman * 16) + (rallySentTroops.dinorider * 35)),
+          defenderPower: Math.max(150, Math.round(((rallySentTroops.slinger * 12) + (rallySentTroops.clubman * 16) + (rallySentTroops.dinorider * 35)) * 0.85)),
+          coordinates: {
+            x: Number(outcome.targetX ?? ownHomeCoords.x + 4),
+            y: Number(outcome.targetY ?? ownHomeCoords.y + 4),
+            label: targetName || "Rally-Ziel",
+          },
+          attackerTroops: rallySentTroops,
+          attackerInjured: totalWound,
+          attackerFallen: totalDead,
+          defenderInjured: Math.max(2, Math.round((totalWound + totalDead) * 1.15)),
+          defenderFallen: Math.max(0, Math.round(totalDead * 0.6)),
+          lootResources: loot,
+          resultNote: `Allianz-Rally gegen „${targetName || "Ziel"}“ abgeschlossen`,
+        });
+
         if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
           SoundFX.play(totalLoot > 0 ? "complete" : "tap");
         }
         if (typeof showToast === "function") {
-          const totalWound = sWound + rWound + cWound;
-          const totalSurv = sSurv + rSurv + cSurv;
           showToast(
-            `Rally-Rückkehr (${targetName || "Ziel"}): ${totalSurv} zurück, ${totalWound} im Krankenzelt${totalLoot > 0 ? `, +${totalLoot} Beute` : ""}.`,
+            `Rally-Rückkehr (${targetName || "Ziel"}): ${totalSurv} zurück, ${totalWound} im Krankenzelt${totalLoot > 0 ? `, +${totalLoot} Beute` : ""} · Kampfbericht im Postfach!`,
             "ok"
           );
         }
@@ -21258,6 +21360,7 @@ export function initGameRuntime(hooks = {}) {
           action: kindAction,
           targetUid: String(target.uid),
           targetName: String(target.playerName || "Fremdstamm"),
+          targetAllianceTag: target.allianceTag ? String(target.allianceTag) : null,
           targetLevel: Math.max(1, Number(target.bonfireLevel || 1)),
           targetPower: Math.max(80, Number(target.power || 150)),
           targetTileX: Math.round(Number(target.tileX ?? 0)),
@@ -21266,6 +21369,7 @@ export function initGameRuntime(hooks = {}) {
           targetY: toY,
           heroes: [],
           troops: sendTroops,
+          initialTroops: { ...sendTroops },
           squadPower: powerInfo.total,
           phase: "marching_out",
           startedAt: now,

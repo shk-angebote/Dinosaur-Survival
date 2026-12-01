@@ -1,17 +1,22 @@
 /**
- * Modulares Postfach-Datenmodell & Helfer ("Briefe & Berichte") für "Glut & Basalt".
+ * Modulares Postfach-Datenmodell & Helfer ("Nachrichten & Berichte") für "Glut & Basalt".
  *
- * Einheitliches Format für Kampfberichte, Sammelberichte, Spähberichte,
- * Eventbelohnungen und Systembriefe — komplett entkoppelt von Spiel- und Serverregeln,
- * sodass zukünftige Systeme (Spähen, Angriffe/Rallyes, Sammeln, Events) direkt über
- * `addMailEntry(...)` Briefe zustellen können.
+ * Unterstützt die 5 Haupt-Tabs nach Vorlage (Kriege, Allianz, System, Berichte, Stern)
+ * sowie detaillierte Spähberichte und Kampfberichte (OHNE Gouverneur-Ausrüstung & OHNE Experten).
  */
 
 import type { ResourceKey } from './apiTypes';
 
-export type MailCategory = 'combat' | 'gather' | 'scout' | 'reward' | 'system';
+export type MailCategory = 'combat' | 'scout' | 'gather' | 'alliance' | 'reward' | 'system';
 
-export type MailFilterTab = 'all' | 'reports' | 'rewards_system';
+export type MailFilterTab =
+  | 'wars'
+  | 'alliance'
+  | 'system'
+  | 'reports'
+  | 'starred'
+  | 'all'
+  | 'rewards_system';
 
 export interface MailCoordinates {
   x: number;
@@ -39,6 +44,82 @@ export interface MailReportStat {
   tone?: 'default' | 'good' | 'warn' | 'bad';
 }
 
+export interface MailHeroSummary {
+  id: string;
+  name: string;
+  role: 'Tank' | 'Nahkampf' | 'Fernkampf' | string;
+  level: number;
+  rarity: 'rare' | 'epic' | 'legendary' | string;
+  skills?: number[];
+}
+
+export interface MailTroopBreakdown {
+  /** Nahkampf / Infanterie (Keulenschwinger) */
+  clubman: number;
+  /** Tank / Lanzenträger-Kavallerie (Dinoreiter) */
+  dinorider: number;
+  /** Fernkampf / Scharfschütze (Steinschleuderer) */
+  slinger: number;
+  /** Durchschnitts-/Maximal-Tier (1..5) */
+  tier: number;
+}
+
+export interface MailUnitStatBonusRow {
+  label: string;
+  valuePct: number;
+}
+
+export interface ScoutReportDetail {
+  targetName: string;
+  allianceTag?: string | null;
+  serverTag?: string;
+  coordinates: MailCoordinates;
+  power: number;
+  bonfireLevel: number;
+  barricadeLevel: number;
+  barricadeDurability: {
+    current: number;
+    max: number;
+  };
+  plunderable: Record<ResourceKey, number>;
+  totalTroops: number;
+  troops: MailTroopBreakdown;
+  heroes: MailHeroSummary[];
+  statBonuses: MailUnitStatBonusRow[];
+  note?: string;
+}
+
+export interface CombatSideSummary {
+  name: string;
+  allianceTag?: string | null;
+  coordinates: MailCoordinates;
+  power: number;
+  powerLost: number;
+  squadTotal: number;
+  fallen: number;
+  injured: number;
+  lightlyInjured: number;
+  survivors: number;
+  infirmaryCapacity?: number;
+  barricadeLevel?: number;
+  barricadeBonusPct?: number;
+  heroes: MailHeroSummary[];
+  troops: MailTroopBreakdown;
+  statBonuses: MailUnitStatBonusRow[];
+}
+
+export interface CombatReportDetail {
+  battleType: 'settlement' | 'resource_node' | 'volcano' | 'rally';
+  role: 'attacker' | 'defender';
+  victory: boolean;
+  coordinates: MailCoordinates;
+  attacker: CombatSideSummary;
+  defender: CombatSideSummary;
+  lootResources?: Partial<Record<ResourceKey, number>>;
+  ruleSummary: string;
+  roundLogs: string[];
+}
+
 export interface MailEntry {
   id: string;
   category: MailCategory;
@@ -48,10 +129,14 @@ export interface MailEntry {
   body: string;
   createdAt: number;
   read: boolean;
+  starred?: boolean;
+  combatRole?: 'attacker' | 'defender';
   coordinates?: MailCoordinates;
   rewards?: MailRewardAttachment;
   stats?: MailReportStat[];
   outcome?: 'victory' | 'defeat' | 'info';
+  scoutDetail?: ScoutReportDetail;
+  combatDetail?: CombatReportDetail;
   /** Markiert austauschbare Test-/Beispiel-Einträge. */
   isSample?: boolean;
 }
@@ -65,6 +150,8 @@ export interface CreateMailEntryInput {
   body: string;
   createdAt?: number;
   read?: boolean;
+  starred?: boolean;
+  combatRole?: 'attacker' | 'defender';
   coordinates?: MailCoordinates;
   rewards?: Omit<MailRewardAttachment, 'claimed' | 'claimedAt'> & {
     claimed?: boolean;
@@ -72,6 +159,8 @@ export interface CreateMailEntryInput {
   };
   stats?: MailReportStat[];
   outcome?: 'victory' | 'defeat' | 'info';
+  scoutDetail?: ScoutReportDetail;
+  combatDetail?: CombatReportDetail;
   isSample?: boolean;
 }
 
@@ -101,17 +190,23 @@ export const MAIL_CATEGORY_META: Record<
     defaultSender: 'Kriegsrat',
     accent: '#ef4444',
   },
+  scout: {
+    label: 'Spähbericht',
+    group: 'reports',
+    defaultSender: 'Späher-Posten',
+    accent: '#38bdf8',
+  },
   gather: {
     label: 'Sammelbericht',
     group: 'reports',
     defaultSender: 'Sammeltrupp',
     accent: '#f59e0b',
   },
-  scout: {
-    label: 'Spähbericht',
-    group: 'reports',
-    defaultSender: 'Späher-Posten',
-    accent: '#38bdf8',
+  alliance: {
+    label: 'Allianzbericht',
+    group: 'rewards_system',
+    defaultSender: 'Allianz-Kriegsrat',
+    accent: '#a855f7',
   },
   reward: {
     label: 'Eventbelohnung',
@@ -134,25 +229,265 @@ export const RESOURCE_MAIL_LABELS: Record<ResourceKey, string> = {
   fur: 'Fell',
 };
 
-const MAILBOX_STORAGE_KEY = 'glut_basalt_mailbox_v1';
-const MAILBOX_SEEDED_KEY = 'glut_basalt_mailbox_seeded_v1';
+const MAILBOX_STORAGE_KEY = 'glut_basalt_mailbox_v2';
+const MAILBOX_SEEDED_KEY = 'glut_basalt_mailbox_seeded_v2';
 const MAX_STORED_MAILS = 100;
 
 /**
- * Austauschbare Beispiel-Briefe zum Testen des Postfachs.
- * Können über `removeSampleMails()` entfernt oder jederzeit durch echte Spiel-Events ersetzt werden.
+ * Erzeugt die 12 Stat-Boni-Zeilen für die 3 Einheitentypen von "Glut & Basalt"
+ * (Keulenschwinger / Infanterie, Dinoreiter / Kavallerie-Tank, Steinschleuderer / Fernkampf)
+ * skaliert anhand von Signalfeuer-Stufe, Kampfkraft und Barrikaden-Bonus.
+ */
+export function buildUnitStatBonuses(opts: {
+  level?: number;
+  power?: number;
+  barricadeBonusPct?: number;
+  heroCount?: number;
+  seedOffset?: number;
+}): MailUnitStatBonusRow[] {
+  const lvl = Math.max(1, Math.min(25, Math.round(Number(opts.level || 5))));
+  const pwr = Math.max(100, Number(opts.power || 1200));
+  const barPct = Math.max(0, Number(opts.barricadeBonusPct || 0));
+  const hCnt = Math.max(0, Math.min(3, Number(opts.heroCount ?? 2)));
+  const off = Number(opts.seedOffset || 0);
+
+  const baseScale = lvl * 14.5 + Math.sqrt(pwr) * 0.42 + hCnt * 18.4;
+  const round1 = (v: number) => Math.round(Math.max(12, v) * 10) / 10;
+
+  return [
+    { label: 'Keulenschwinger-Angriff', valuePct: round1(baseScale * 1.12 + off * 3.1) },
+    {
+      label: 'Keulenschwinger-Verteidigung',
+      valuePct: round1(baseScale * 1.18 + barPct * 1.4 + off * 2.4),
+    },
+    { label: 'Keulenschwinger-Tödlichkeit', valuePct: round1(baseScale * 0.74 + off * 1.8) },
+    { label: 'Keulenschwinger-Gesundheit', valuePct: round1(baseScale * 0.79 + barPct + off * 2.1) },
+    { label: 'Dinoreiter-Angriff', valuePct: round1(baseScale * 1.04 + off * 2.7) },
+    {
+      label: 'Dinoreiter-Verteidigung',
+      valuePct: round1(baseScale * 1.24 + barPct * 1.6 + off * 2.9),
+    },
+    { label: 'Dinoreiter-Tödlichkeit', valuePct: round1(baseScale * 0.68 + off * 1.5) },
+    { label: 'Dinoreiter-Gesundheit', valuePct: round1(baseScale * 0.85 + barPct * 1.2 + off * 1.9) },
+    { label: 'Steinschleuderer-Angriff', valuePct: round1(baseScale * 1.22 + off * 3.4) },
+    {
+      label: 'Steinschleuderer-Verteidigung',
+      valuePct: round1(baseScale * 0.96 + barPct * 1.1 + off * 2.0),
+    },
+    { label: 'Steinschleuderer-Tödlichkeit', valuePct: round1(baseScale * 0.88 + off * 2.6) },
+    { label: 'Steinschleuderer-Gesundheit', valuePct: round1(baseScale * 0.72 + barPct * 0.8 + off * 1.4) },
+  ];
+}
+
+/**
+ * Austauschbare Beispiel-Briefe zum Testen aller Tabs & Detailansichten (Kriege, Spähbericht,
+ * Kampfbericht für Siedlung & Sammelstelle, Allianz, System/Belohnung).
  */
 export function createSampleMailboxEntries(nowMs = Date.now()): MailEntry[] {
   const min = 60 * 1000;
   return [
     {
+      id: 'sample_combat_settlement_win',
+      category: 'combat',
+      combatRole: 'attacker',
+      title: 'Angreifer Sieg',
+      sender: 'Kriegsrat',
+      summary: 'Du hast [VUL] Glutklauen-Lager besiegt!',
+      body: 'Dein Sturmtrupp hat die Barrikade von [VUL] Glutklauen-Lager bei [X:618 Y:542] durchbrochen und reiche Vorräte erbeutet.',
+      createdAt: nowMs - 6 * min,
+      read: false,
+      starred: true,
+      outcome: 'victory',
+      coordinates: { x: 618, y: 542, label: '[VUL] Glutklauen-Lager' },
+      combatDetail: {
+        battleType: 'settlement',
+        role: 'attacker',
+        victory: true,
+        coordinates: { x: 618, y: 542, label: '[VUL] Glutklauen-Lager' },
+        lootResources: { meat: 245, wood: 210, stone: 165, fur: 120 },
+        ruleSummary:
+          'Siedlungs-Kampfregel: Angreifer erleidet Verletzte (22) & Verluste (12). Verteidiger erhält zuerst Verletzte fürs Krankenzelt (68/68 Betten) und erst bei vollem Krankenzelt Verluste (19).',
+        roundLogs: [
+          'Runde 1: Dinoreiter-Phalanx von Torv prallt gegen die Basalt-Barrikade (St. 8, +18 % Schutz) und bricht das Außentor auf.',
+          'Runde 2: Steinschleuderer-Salve von Aurelia trifft die Verteidiger auf dem Wall für 4.820 Schaden.',
+          'Runde 3: Keulenschwinger von Rexar stürmen den Lagerkern — 68 Verteidiger werden ins Krankenzelt gebracht, 19 fallen nach Überlastung der Lazarettbetten.',
+          'Runde 4: Sieg! Plündertrupp sichert +245 Fleisch, +210 Holz, +165 Stein und +120 Fell.',
+        ],
+        attacker: {
+          name: 'Dein Glutstamm',
+          allianceTag: 'G&B',
+          coordinates: { x: 240, y: 940 },
+          power: 34820,
+          powerLost: 1680,
+          squadTotal: 360,
+          fallen: 12,
+          injured: 22,
+          lightlyInjured: 38,
+          survivors: 288,
+          heroes: [
+            { id: 'torv', name: 'Torv Eisenhorn', role: 'Tank', level: 12, rarity: 'legendary', skills: [4, 3, 3] },
+            { id: 'rexar', name: 'Rexar Glutklaue', role: 'Nahkampf', level: 11, rarity: 'epic', skills: [3, 3, 2] },
+            { id: 'aurelia', name: 'Aurelia Aschepfeil', role: 'Fernkampf', level: 10, rarity: 'epic', skills: [3, 2, 2] },
+          ],
+          troops: { clubman: 130, dinorider: 110, slinger: 120, tier: 3 },
+          statBonuses: buildUnitStatBonuses({ level: 10, power: 34820, heroCount: 3, seedOffset: 4 }),
+        },
+        defender: {
+          name: 'Glutklauen-Lager',
+          allianceTag: 'VUL',
+          coordinates: { x: 618, y: 542 },
+          power: 28450,
+          powerLost: 3190,
+          squadTotal: 310,
+          fallen: 19,
+          injured: 68,
+          lightlyInjured: 44,
+          survivors: 179,
+          infirmaryCapacity: 68,
+          barricadeLevel: 8,
+          barricadeBonusPct: 18,
+          heroes: [
+            { id: 'krag', name: 'Krag Felsbrecher', role: 'Tank', level: 9, rarity: 'epic', skills: [2, 2, 2] },
+            { id: 'mira', name: 'Mira Feuerzahn', role: 'Nahkampf', level: 8, rarity: 'rare', skills: [2, 2, 1] },
+            { id: 'sera', name: 'Sera Sturmauge', role: 'Fernkampf', level: 8, rarity: 'rare', skills: [2, 1, 1] },
+          ],
+          troops: { clubman: 115, dinorider: 85, slinger: 110, tier: 2 },
+          statBonuses: buildUnitStatBonuses({
+            level: 8,
+            power: 28450,
+            barricadeBonusPct: 18,
+            heroCount: 3,
+            seedOffset: 1,
+          }),
+        },
+      },
+      isSample: true,
+    },
+    {
+      id: 'sample_scout_enemy_camp',
+      category: 'scout',
+      title: 'Spähen erfolgreich',
+      sender: 'Späher-Posten',
+      summary: 'Du hast die Siedlung von [VUL] Glutklauen-Lager gespäht',
+      body: 'Unsere Späher haben das fremde Lager unentdeckt aus dem Aschegrat ausgekundschaftet. Die Barrikade (St. 8) ist intakt, und im Lager liegen ungeschützte Vorräte bereit.',
+      createdAt: nowMs - 14 * min,
+      read: false,
+      outcome: 'info',
+      coordinates: { x: 618, y: 542, label: '[VUL] Glutklauen-Lager' },
+      scoutDetail: {
+        targetName: 'Glutklauen-Lager',
+        allianceTag: 'VUL',
+        serverTag: '#1',
+        coordinates: { x: 618, y: 542, label: '[VUL] Glutklauen-Lager' },
+        power: 28450,
+        bonfireLevel: 8,
+        barricadeLevel: 8,
+        barricadeDurability: { current: 5550, max: 5550 },
+        plunderable: { meat: 1840, wood: 1620, stone: 1190, fur: 780 },
+        totalTroops: 310,
+        troops: { clubman: 115, dinorider: 85, slinger: 110, tier: 2 },
+        heroes: [
+          { id: 'krag', name: 'Krag Felsbrecher', role: 'Tank', level: 9, rarity: 'epic' },
+          { id: 'mira', name: 'Mira Feuerzahn', role: 'Nahkampf', level: 8, rarity: 'rare' },
+          { id: 'sera', name: 'Sera Sturmauge', role: 'Fernkampf', level: 8, rarity: 'rare' },
+        ],
+        statBonuses: buildUnitStatBonuses({
+          level: 8,
+          power: 28450,
+          barricadeBonusPct: 18,
+          heroCount: 3,
+          seedOffset: 1,
+        }),
+      },
+      isSample: true,
+    },
+    {
+      id: 'sample_combat_node_defense',
+      category: 'combat',
+      combatRole: 'defender',
+      title: 'Defensive Sieg',
+      sender: 'Kriegsrat',
+      summary: 'Du hast deine Sammlungsschwadron bei Basalt-Steinbruch verteidigt!',
+      body: 'Ein feindlicher Trupp von [OBS] Schattenkamm griff deinen Sammeltrupp am Basalt-Steinbruch an. Nach der Sammelstellen-Regel entstanden ausschließlich Verletzte und 0 Verluste.',
+      createdAt: nowMs - 32 * min,
+      read: false,
+      outcome: 'victory',
+      coordinates: { x: 332, y: 440, label: 'Basalt-Steinbruch (St. 4)' },
+      combatDetail: {
+        battleType: 'resource_node',
+        role: 'defender',
+        victory: true,
+        coordinates: { x: 332, y: 440, label: 'Basalt-Steinbruch (St. 4)' },
+        ruleSummary:
+          'Sammelstellen-Regel: Beim Kampf um ein Ressourcenfeld entstehen ausschließlich Verletzte fürs Krankenzelt und KEINE Verluste (0 Gefallene auf beiden Seiten).',
+        roundLogs: [
+          'Runde 1: [OBS] Schattenkamm greift deinen Sammeltrupp am Basalt-Steinbruch überraschend an.',
+          'Runde 2: Deine Dinoreiter und Keulenschwinger bilden einen Schildwall um die Steinader.',
+          'Runde 3: Der Angreifer zieht sich mit 34 Verletzten zurück. Deine 14 Verletzten werden direkt im Krankenzelt versorgt (0 Verluste).',
+        ],
+        attacker: {
+          name: 'Schattenkamm',
+          allianceTag: 'OBS',
+          coordinates: { x: 412, y: 508 },
+          power: 14200,
+          powerLost: 0,
+          squadTotal: 150,
+          fallen: 0,
+          injured: 34,
+          lightlyInjured: 26,
+          survivors: 90,
+          heroes: [
+            { id: 'brak', name: 'Brak Knochenspalter', role: 'Nahkampf', level: 7, rarity: 'rare', skills: [2, 1, 1] },
+          ],
+          troops: { clubman: 60, dinorider: 35, slinger: 55, tier: 2 },
+          statBonuses: buildUnitStatBonuses({ level: 7, power: 14200, heroCount: 1, seedOffset: 2 }),
+        },
+        defender: {
+          name: 'Dein Glutstamm',
+          allianceTag: 'G&B',
+          coordinates: { x: 332, y: 440 },
+          power: 19650,
+          powerLost: 0,
+          squadTotal: 185,
+          fallen: 0,
+          injured: 14,
+          lightlyInjured: 21,
+          survivors: 150,
+          heroes: [
+            { id: 'torv', name: 'Torv Eisenhorn', role: 'Tank', level: 10, rarity: 'legendary', skills: [3, 3, 2] },
+            { id: 'zara', name: 'Zara Funkenflug', role: 'Fernkampf', level: 9, rarity: 'epic', skills: [3, 2, 2] },
+          ],
+          troops: { clubman: 65, dinorider: 55, slinger: 65, tier: 3 },
+          statBonuses: buildUnitStatBonuses({ level: 9, power: 19650, heroCount: 2, seedOffset: 3 }),
+        },
+      },
+      isSample: true,
+    },
+    {
+      id: 'sample_alliance_notice',
+      category: 'alliance',
+      title: 'Allianz-Kriegsrat: Caldera-Sammelpunkt',
+      sender: 'Allianz-Kriegsrat',
+      summary: 'Alle Stammesführer bereiten ihre Garnisonen und Barrikaden für den Vulkan-Zyklus vor.',
+      body: 'Der Allianz-Kriegsrat ruft alle Mitglieder auf, die neue Barrikade auszubauen und das Krankenzelt frei zu halten. Bei gemeinsamen Rallyes und Siedlungsverteidigungen schützt die Barrikade eure Vorräte und senkt die Ausfallrate der Garnison.',
+      createdAt: nowMs - 48 * min,
+      read: false,
+      outcome: 'info',
+      coordinates: { x: 600, y: 600, label: 'Vulkan-Zitadelle' },
+      stats: [
+        { label: 'Allianz-Ziel', value: 'Vulkan-Zitadelle [X:600 Y:600]', tone: 'warn' },
+        { label: 'Empfohlene Barrikade', value: 'Mind. Stufe 5', tone: 'good' },
+      ],
+      isSample: true,
+    },
+    {
       id: 'sample_reward_caldera_milestone',
       category: 'reward',
-      title: 'Caldera-Erwachen: Meilenstein erreicht',
+      title: 'Caldera-Erwachen: Vorratslieferung',
       sender: 'Caldera-Chronik',
       summary: 'Belohnungstruhe bereit: +450 Fleisch, +400 Holz, +350 Stein, +200 Fell.',
       body: 'Dein Stamm hat das Signalfeuer sicher durch die jüngste Aschewelle gebracht. Als Anerkennung für eure Ausdauer sendet der Rat der Caldera diese Vorratslieferung an euer Dorf.',
-      createdAt: nowMs - 8 * min,
+      createdAt: nowMs - 75 * min,
       read: false,
       outcome: 'info',
       rewards: {
@@ -172,45 +507,6 @@ export function createSampleMailboxEntries(nowMs = Date.now()): MailEntry[] {
       isSample: true,
     },
     {
-      id: 'sample_scout_enemy_camp',
-      category: 'scout',
-      title: 'Spähbericht: [VUL] Glutklauen-Lager',
-      sender: 'Späher-Posten',
-      summary: 'Aufklärung erfolgreich · Signalfeuer St. 8 · Geschätzte Kraft 28.450.',
-      body: 'Unsere Späher haben das fremde Lager unentdeckt aus dem Aschegrat ausgekundschaftet. Die Palisaden werden derzeit verstärkt, jedoch sind Teile der Dinoreiter auf einem Sammelzug gebunden.',
-      createdAt: nowMs - 24 * min,
-      read: false,
-      outcome: 'info',
-      coordinates: { x: 618, y: 542, label: '[VUL] Glutklauen-Lager' },
-      stats: [
-        { label: 'Signalfeuer', value: 'Stufe 8' },
-        { label: 'Geschätzte Kraft', value: '28.450', tone: 'warn' },
-        { label: 'Garnison (ca.)', value: '420 Krieger' },
-        { label: 'Geschätzte Beute', value: 'Reichlich Stein & Holz', tone: 'good' },
-      ],
-      isSample: true,
-    },
-    {
-      id: 'sample_combat_spinosaurus',
-      category: 'combat',
-      title: 'Sieg gegen Lavastrom-Spinosaurus (St. 18)',
-      sender: 'Kriegsrat',
-      summary: 'Sieg · 284 Überlebende · 18 Verwundete im Krankenzelt · 4 Gefallene.',
-      body: 'Dein Trupp hat den Lavastrom-Spinosaurus am Rand des Nordkraters gestellt und bezwungen. Die Dinoreiter hielten die Frontlinie standhaft, während die Steinschleuderer den entscheidenden Treffer landeten.',
-      createdAt: nowMs - 55 * min,
-      read: false,
-      outcome: 'victory',
-      coordinates: { x: 751, y: 197, label: 'Nord-Caldera-Fluss' },
-      stats: [
-        { label: 'Kampfausgang', value: 'Sieg', tone: 'good' },
-        { label: 'Kraftverhältnis', value: '1,32× Überlegenheit', tone: 'good' },
-        { label: 'Überlebende Truppen', value: '284 Einheiten' },
-        { label: 'Krankenzelt (Verwundet)', value: '18 Einheiten', tone: 'warn' },
-        { label: 'Friedhof (Gefallen)', value: '4 Einheiten', tone: 'bad' },
-      ],
-      isSample: true,
-    },
-    {
       id: 'sample_gather_basalt_quarry',
       category: 'gather',
       title: 'Sammelbericht: Basalt-Steinbruch (St. 3)',
@@ -224,20 +520,8 @@ export function createSampleMailboxEntries(nowMs = Date.now()): MailEntry[] {
       stats: [
         { label: 'Ressource', value: '110 Stein', tone: 'good' },
         { label: 'Sammeldauer', value: '01:20 Min' },
-        { label: 'Verluste', value: 'Keine' },
+        { label: 'Ausfälle', value: 'Keine' },
       ],
-      isSample: true,
-    },
-    {
-      id: 'sample_system_welcome',
-      category: 'system',
-      title: 'Postfach „Briefe & Berichte“ eingerichtet',
-      sender: 'Glut & Basalt',
-      summary: 'Hier findest du künftig alle Kampf-, Späh- und Sammelberichte sowie Belohnungen.',
-      body: 'Alle zukünftigen Berichte aus Weltkarten-Kämpfen, Rallyes, Spähaktionen, Sammelzügen und Server-Events laufen geordnet hier ein. Anhänge mit Ressourcen kannst du direkt einsammeln, und hinterlegte Koordinaten führen dich per Klick unmittelbar auf die Weltkarte.',
-      createdAt: nowMs - 260 * min,
-      read: true,
-      outcome: 'info',
       isSample: true,
     },
   ];
@@ -330,10 +614,14 @@ function normalizeMailEntry(raw: MailEntry): MailEntry {
     body,
     createdAt,
     read: Boolean(raw.read),
+    starred: Boolean(raw.starred),
+    combatRole: raw.combatRole || raw.combatDetail?.role,
     coordinates,
     rewards,
     stats: Array.isArray(raw.stats) ? raw.stats : undefined,
     outcome: raw.outcome,
+    scoutDetail: raw.scoutDetail,
+    combatDetail: raw.combatDetail,
     isSample: Boolean(raw.isSample),
   };
 }
@@ -401,13 +689,34 @@ export function hasUnclaimedMailReward(mail: MailEntry | null | undefined): bool
   return Boolean(mail?.rewards && !mail.rewards.claimed);
 }
 
-/** Filtert Briefe nach Tab ("Alle", "Berichte", "Belohnungen & System"). */
+/**
+ * Filtert Briefe nach Tab:
+ * - 'wars' (Kriege): Kampfberichte & Spähberichte
+ * - 'alliance' (Allianz): Allianz-Nachrichten & Verstärkungs-/Rallye-Berichte
+ * - 'system' (System): Systembriefe & Eventbelohnungen
+ * - 'reports' (Berichte): Sammelberichte, Kampfberichte & Spähberichte
+ * - 'starred' (Stern): Alle mit Stern markierten Nachrichten
+ */
 export function filterMailsByTab(entries: MailEntry[], tab: MailFilterTab): MailEntry[] {
-  if (tab === 'all') return entries;
-  return entries.filter((entry) => {
-    const meta = MAIL_CATEGORY_META[entry.category] || MAIL_CATEGORY_META.system;
-    return meta.group === tab;
-  });
+  switch (tab) {
+    case 'all':
+      return entries;
+    case 'wars':
+      return entries.filter((e) => e.category === 'combat' || e.category === 'scout');
+    case 'alliance':
+      return entries.filter((e) => e.category === 'alliance');
+    case 'system':
+    case 'rewards_system':
+      return entries.filter((e) => e.category === 'system' || e.category === 'reward');
+    case 'reports':
+      return entries.filter(
+        (e) => e.category === 'gather' || e.category === 'combat' || e.category === 'scout'
+      );
+    case 'starred':
+      return entries.filter((e) => Boolean(e.starred));
+    default:
+      return entries;
+  }
 }
 
 /** Zählt ungelesene Briefe (optional gefiltert nach Tab). */
@@ -431,7 +740,6 @@ export function countUnclaimedRewards(entries: MailEntry[]): number {
 
 /**
  * Fügt einen neuen Brief oder Bericht ins Postfach ein.
- * Ideal als einheitlicher Einstiegspunkt für Kampf-, Späh-, Sammel-, Rallye- und Event-Systeme.
  */
 export function addMailEntry(input: CreateMailEntryInput): MailEntry {
   const current = getMailboxEntries();
@@ -445,6 +753,8 @@ export function addMailEntry(input: CreateMailEntryInput): MailEntry {
     body: input.body,
     createdAt,
     read: Boolean(input.read),
+    starred: Boolean(input.starred),
+    combatRole: input.combatRole || input.combatDetail?.role,
     coordinates: input.coordinates,
     rewards: input.rewards
       ? {
@@ -457,6 +767,8 @@ export function addMailEntry(input: CreateMailEntryInput): MailEntry {
       : undefined,
     stats: input.stats,
     outcome: input.outcome,
+    scoutDetail: input.scoutDetail,
+    combatDetail: input.combatDetail,
     isSample: Boolean(input.isSample),
   });
 
@@ -479,13 +791,27 @@ export function markMailAsRead(mailId: string): MailEntry[] {
   return changed ? persistEntries(next) : current;
 }
 
-/** Markiert alle Briefe (optional nur im aktiven Filter-Tab) als gelesen. */
-export function markAllMailsAsRead(tab: MailFilterTab = 'all'): MailEntry[] {
+/** Schaltet den Stern-/Favoriten-Status eines Briefes um. */
+export function toggleMailStar(mailId: string): MailEntry[] {
   const current = getMailboxEntries();
   let changed = false;
   const next = current.map((m) => {
-    const matchesTab = tab === 'all' || MAIL_CATEGORY_META[m.category]?.group === tab;
-    if (matchesTab && !m.read) {
+    if (m.id === mailId) {
+      changed = true;
+      return { ...m, starred: !m.starred };
+    }
+    return m;
+  });
+  return changed ? persistEntries(next) : current;
+}
+
+/** Markiert alle Briefe (optional nur im aktiven Filter-Tab) als gelesen. */
+export function markAllMailsAsRead(tab: MailFilterTab = 'all'): MailEntry[] {
+  const current = getMailboxEntries();
+  const inTabIds = new Set(filterMailsByTab(current, tab).map((m) => m.id));
+  let changed = false;
+  const next = current.map((m) => {
+    if ((tab === 'all' || inTabIds.has(m.id)) && !m.read) {
       changed = true;
       return { ...m, read: true };
     }
@@ -496,7 +822,6 @@ export function markAllMailsAsRead(tab: MailFilterTab = 'all'): MailEntry[] {
 
 /**
  * Sammelt den Belohnungs-Anhang eines Briefes ein und markiert ihn als gelesen & eingesammelt.
- * Gibt die eingesammelten Ressourcen/Items zurück, damit der Aufrufer sie direkt gutschreiben kann.
  */
 export function claimMailReward(mailId: string): ClaimMailRewardResult {
   const current = getMailboxEntries();
@@ -552,17 +877,23 @@ export function claimMailReward(mailId: string): ClaimMailRewardResult {
   };
 }
 
-/** Sammelt alle offenen Belohnungen im Postfach gebündelt ein. */
-export function claimAllMailRewards(): ClaimAllRewardsResult {
+/** Sammelt alle offenen Belohnungen im Postfach gebündelt ein und markiert alle Nachrichten als gelesen. */
+export function claimAllMailRewards(markAllReadToo = true): ClaimAllRewardsResult {
   const current = getMailboxEntries();
   const totalResources: Record<ResourceKey, number> = { meat: 0, wood: 0, stone: 0, fur: 0 };
   let totalSapphires = 0;
   const itemMap = new Map<string, MailRewardItem>();
   let claimedCount = 0;
+  let readChanged = false;
   const now = Date.now();
 
   const next = current.map((m) => {
-    if (!m.rewards || m.rewards.claimed) return m;
+    const nextRead = markAllReadToo ? true : m.read;
+    if (nextRead !== m.read) readChanged = true;
+
+    if (!m.rewards || m.rewards.claimed) {
+      return nextRead !== m.read ? { ...m, read: nextRead } : m;
+    }
     claimedCount += 1;
     if (m.rewards.resources) {
       for (const rk of ['meat', 'wood', 'stone', 'fur'] as ResourceKey[]) {
@@ -591,7 +922,7 @@ export function claimAllMailRewards(): ClaimAllRewardsResult {
     };
   });
 
-  if (claimedCount > 0) {
+  if (claimedCount > 0 || readChanged) {
     persistEntries(next);
   }
 
@@ -624,19 +955,22 @@ export function deleteMailEntry(
   return { ok: true, entries: persistEntries(next) };
 }
 
-/** Löscht alle gelesenen Briefe (standardmäßig werden Briefe mit offenen Belohnungen geschützt). */
+/** Löscht alle gelesenen Briefe (standardmäßig werden Briefe mit offenen Belohnungen und Stern-Favoriten geschützt). */
 export function deleteReadMails(
-  opts: { keepUnclaimedRewards?: boolean; tab?: MailFilterTab } = {}
+  opts: { keepUnclaimedRewards?: boolean; keepStarred?: boolean; tab?: MailFilterTab } = {}
 ): { removedCount: number; entries: MailEntry[] } {
   const keepUnclaimed = opts.keepUnclaimedRewards !== false;
+  const keepStarred = opts.keepStarred !== false;
   const tab = opts.tab || 'all';
   const current = getMailboxEntries();
+  const inTabIds = new Set(filterMailsByTab(current, tab).map((m) => m.id));
   let removedCount = 0;
 
   const next = current.filter((m) => {
-    const matchesTab = tab === 'all' || MAIL_CATEGORY_META[m.category]?.group === tab;
+    const matchesTab = tab === 'all' || inTabIds.has(m.id);
     if (!matchesTab || !m.read) return true;
     if (keepUnclaimed && hasUnclaimedMailReward(m)) return true;
+    if (keepStarred && m.starred && tab !== 'starred') return true;
     removedCount += 1;
     return false;
   });
@@ -655,30 +989,155 @@ export function removeSampleMails(): MailEntry[] {
   return persistEntries(next);
 }
 
-/** Formatiert den Zeitstempel eines Briefes kompakt auf Deutsch. */
-export function formatMailTimestamp(ts: number, nowMs = Date.now()): string {
-  const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
-  if (diffSec < 60) return 'Gerade eben';
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `Vor ${diffMin} Min.`;
-  const diffHrs = Math.floor(diffMin / 60);
-  if (diffHrs < 24) return `Vor ${diffHrs} Std.`;
-  const d = new Date(ts);
+/** Formatiert den Zeitstempel exakt im Stil der Referenz-Screenshots: "30. 11. 2026. 16:54:31". */
+export function formatFullMailDateTime(ts: number): string {
+  const d = new Date(Number.isFinite(ts) ? ts : Date.now());
   const dd = String(d.getDate()).padStart(2, '0');
   const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
   const hh = String(d.getHours()).padStart(2, '0');
   const mi = String(d.getMinutes()).padStart(2, '0');
-  return `${dd}.${mm}. ${hh}:${mi}`;
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  return `${dd}. ${mm}. ${yyyy}. ${hh}:${mi}:${ss}`;
+}
+
+/** Formatiert den Zeitstempel eines Briefes kompakt oder vollständig auf Deutsch. */
+export function formatMailTimestamp(ts: number): string {
+  return formatFullMailDateTime(ts);
+}
+
+export interface ScoutReportInput {
+  targetName: string;
+  allianceTag?: string | null;
+  coordinates: MailCoordinates;
+  power: number;
+  bonfireLevel: number;
+  barricadeLevel?: number;
+  plunderable?: Partial<Record<ResourceKey, number>>;
+  troops?: Partial<MailTroopBreakdown>;
+  heroes?: MailHeroSummary[];
+  createdAt?: number;
+}
+
+/**
+ * Erstellt beim Abschluss einer Spähen-Aktion einen vollständigen Spähbericht im Postfach
+ * (inkl. Plünderbar-Block, Barrikaden-Haltbarkeit, Schwadron-Übersicht und 12 Stat-Boni-Zeilen).
+ */
+export function addScoutReportToMailbox(input: ScoutReportInput): MailEntry {
+  const createdAt = Number.isFinite(Number(input.createdAt)) ? Number(input.createdAt) : Date.now();
+  const lvl = Math.max(1, Math.min(25, Math.round(Number(input.bonfireLevel || 1))));
+  const barLvl = Math.max(1, Math.min(25, Math.round(Number(input.barricadeLevel ?? lvl))));
+  const pwr = Math.max(150, Math.round(Number(input.power || 250)));
+  const coordX = Math.max(0, Math.min(1199, Math.round(Number(input.coordinates?.x ?? 0))));
+  const coordY = Math.max(0, Math.min(1199, Math.round(Number(input.coordinates?.y ?? 0))));
+  const barMax = 1000 + (barLvl - 1) * 650;
+  const barBonusPct = 4 + (barLvl - 1) * 2;
+
+  const estTotalTroops = Math.max(24, Math.round(pwr / 22));
+  const clubman = Math.max(
+    8,
+    Math.round(Number(input.troops?.clubman ?? estTotalTroops * 0.38))
+  );
+  const dinorider = Math.max(
+    6,
+    Math.round(Number(input.troops?.dinorider ?? estTotalTroops * 0.28))
+  );
+  const slinger = Math.max(
+    8,
+    Math.round(Number(input.troops?.slinger ?? estTotalTroops * 0.34))
+  );
+  const totalTroops = clubman + dinorider + slinger;
+  const tier = Math.max(1, Math.min(5, Math.round(Number(input.troops?.tier ?? Math.ceil(lvl / 5)))));
+
+  const plunderable: Record<ResourceKey, number> = {
+    meat: Math.max(0, Math.round(Number(input.plunderable?.meat ?? 260 + lvl * 185))),
+    wood: Math.max(0, Math.round(Number(input.plunderable?.wood ?? 240 + lvl * 165))),
+    stone: Math.max(0, Math.round(Number(input.plunderable?.stone ?? 180 + lvl * 135))),
+    fur: Math.max(0, Math.round(Number(input.plunderable?.fur ?? 120 + lvl * 95))),
+  };
+
+  const defaultHeroes: MailHeroSummary[] =
+    input.heroes && input.heroes.length > 0
+      ? input.heroes
+      : [
+          {
+            id: 'krag',
+            name: 'Krag Felsbrecher',
+            role: 'Tank',
+            level: Math.max(1, Math.min(25, lvl)),
+            rarity: lvl >= 12 ? 'legendary' : 'epic',
+          },
+          {
+            id: 'mira',
+            name: 'Mira Feuerzahn',
+            role: 'Nahkampf',
+            level: Math.max(1, Math.min(25, lvl - 1)),
+            rarity: 'epic',
+          },
+          {
+            id: 'sera',
+            name: 'Sera Sturmauge',
+            role: 'Fernkampf',
+            level: Math.max(1, Math.min(25, lvl - 1)),
+            rarity: 'rare',
+          },
+        ].slice(0, lvl >= 6 ? 3 : lvl >= 3 ? 2 : 1);
+
+  const statBonuses = buildUnitStatBonuses({
+    level: lvl,
+    power: pwr,
+    barricadeBonusPct: barBonusPct,
+    heroCount: defaultHeroes.length,
+    seedOffset: (coordX + coordY) % 5,
+  });
+
+  const displayTarget = input.allianceTag
+    ? `[${input.allianceTag}] ${input.targetName}`
+    : input.targetName;
+
+  const scoutDetail: ScoutReportDetail = {
+    targetName: input.targetName,
+    allianceTag: input.allianceTag || null,
+    serverTag: '#1',
+    coordinates: { x: coordX, y: coordY, label: displayTarget },
+    power: pwr,
+    bonfireLevel: lvl,
+    barricadeLevel: barLvl,
+    barricadeDurability: { current: barMax, max: barMax },
+    plunderable,
+    totalTroops,
+    troops: { clubman, dinorider, slinger, tier },
+    heroes: defaultHeroes,
+    statBonuses,
+  };
+
+  return addMailEntry({
+    category: 'scout',
+    title: 'Spähen erfolgreich',
+    sender: 'Späher-Posten',
+    summary: `Du hast die Siedlung von ${displayTarget} gespäht`,
+    body: `Aufklärung von ${displayTarget} bei [X:${coordX} Y:${coordY}] abgeschlossen. Signalfeuer St. ${lvl}, Barrikade St. ${barLvl} (${barMax.toLocaleString('de-DE')}/${barMax.toLocaleString('de-DE')} SP), Schwadron insgesamt ${totalTroops.toLocaleString('de-DE')} Einheiten.`,
+    createdAt,
+    read: false,
+    outcome: 'info',
+    coordinates: { x: coordX, y: coordY, label: displayTarget },
+    scoutDetail,
+  });
 }
 
 export interface PvpCombatReportInput {
-  battleType: 'settlement' | 'resource_node';
+  battleType: 'settlement' | 'resource_node' | 'volcano' | 'rally';
   role: 'attacker' | 'defender';
   victory: boolean;
   attackerName: string;
+  attackerAllianceTag?: string | null;
+  attackerCoords?: MailCoordinates;
   defenderName: string;
+  defenderAllianceTag?: string | null;
   attackerPower?: number;
   defenderPower?: number;
+  attackerLevel?: number;
+  defenderLevel?: number;
   barricadeLevel?: number;
   barricadeDefenseBonusPct?: number;
   coordinates: MailCoordinates;
@@ -687,23 +1146,191 @@ export interface PvpCombatReportInput {
   defenderInjured: number;
   defenderFallen: number;
   defenderInfirmaryCap?: number;
+  attackerTroops?: Partial<MailTroopBreakdown>;
+  defenderTroops?: Partial<MailTroopBreakdown>;
+  attackerHeroes?: MailHeroSummary[];
+  defenderHeroes?: MailHeroSummary[];
   lootResources?: Partial<Record<ResourceKey, number>>;
   resultNote?: string;
   createdAt?: number;
 }
 
 /**
- * Erstellt nach einem PvP-Angriff (Siedlung oder Sammelstelle) einen strukturierten Kampfbericht
- * (Angreifer, Verteidiger, Koordinaten, Verletzte, Verluste, Beute/Ergebnis) und legt ihn
- * in der Kategorie "Berichte" (`category: 'combat'`) des Postfachs ab.
+ * Erstellt nach einem PvP-Angriff (Siedlung, Sammelstelle, Vulkan oder Rally) einen vollständigen
+ * Kampfbericht im Postfach (inkl. Schlachtübersicht links/rechts, Heldenvergleich,
+ * Truppenkraft-Vergleich und Stat-Boni-Vergleich — OHNE Gouverneur-Ausrüstung & OHNE Experten).
  */
 export function addPvpCombatReportToMailbox(report: PvpCombatReportInput): MailEntry {
   const createdAt = Number.isFinite(Number(report.createdAt)) ? Number(report.createdAt) : Date.now();
   const isSettlement = report.battleType === 'settlement';
+  const isResourceNode = report.battleType === 'resource_node';
   const isAttacker = report.role === 'attacker';
   const coordX = Math.max(0, Math.min(1199, Math.round(Number(report.coordinates?.x ?? 0))));
   const coordY = Math.max(0, Math.min(1199, Math.round(Number(report.coordinates?.y ?? 0))));
-  const targetLabel = report.coordinates?.label || (isSettlement ? report.defenderName : 'Sammelstelle');
+  const targetLabel =
+    report.coordinates?.label || (isSettlement ? report.defenderName : 'Sammelstelle');
+
+  const atkPwr = Math.max(50, Math.round(Number(report.attackerPower || 1200)));
+  const defPwr = Math.max(50, Math.round(Number(report.defenderPower || 1200)));
+  const atkLvl = Math.max(1, Math.min(25, Math.round(Number(report.attackerLevel || 6))));
+  const defLvl = Math.max(
+    1,
+    Math.min(25, Math.round(Number(report.defenderLevel || report.barricadeLevel || 5)))
+  );
+
+  // Truppen-Aufschlüsselung Angreifer
+  const atkEstTotal = Math.max(
+    report.attackerInjured + report.attackerFallen + 6,
+    Math.round(atkPwr / 20)
+  );
+  const atkClub = Math.max(
+    0,
+    Math.round(Number(report.attackerTroops?.clubman ?? atkEstTotal * 0.38))
+  );
+  const atkDino = Math.max(
+    0,
+    Math.round(Number(report.attackerTroops?.dinorider ?? atkEstTotal * 0.28))
+  );
+  const atkSling = Math.max(
+    0,
+    Math.round(Number(report.attackerTroops?.slinger ?? atkEstTotal * 0.34))
+  );
+  const atkSquadTotal = Math.max(
+    report.attackerInjured + report.attackerFallen,
+    atkClub + atkDino + atkSling
+  );
+  const atkRemaining = Math.max(
+    0,
+    atkSquadTotal - report.attackerFallen - report.attackerInjured
+  );
+  const atkLightlyInjured = Math.min(
+    atkRemaining,
+    Math.round((report.attackerInjured + report.attackerFallen) * 0.45)
+  );
+  const atkSurvivors = Math.max(0, atkRemaining - atkLightlyInjured);
+  const atkPowerLost = Math.round(report.attackerFallen * 24 + report.attackerInjured * 8);
+
+  // Truppen-Aufschlüsselung Verteidiger
+  const defEstTotal = Math.max(
+    report.defenderInjured + report.defenderFallen + 6,
+    Math.round(defPwr / 20)
+  );
+  const defClub = Math.max(
+    0,
+    Math.round(Number(report.defenderTroops?.clubman ?? defEstTotal * 0.38))
+  );
+  const defDino = Math.max(
+    0,
+    Math.round(Number(report.defenderTroops?.dinorider ?? defEstTotal * 0.28))
+  );
+  const defSling = Math.max(
+    0,
+    Math.round(Number(report.defenderTroops?.slinger ?? defEstTotal * 0.34))
+  );
+  const defSquadTotal = Math.max(
+    report.defenderInjured + report.defenderFallen,
+    defClub + defDino + defSling
+  );
+  const defRemaining = Math.max(
+    0,
+    defSquadTotal - report.defenderFallen - report.defenderInjured
+  );
+  const defLightlyInjured = Math.min(
+    defRemaining,
+    Math.round((report.defenderInjured + report.defenderFallen) * 0.45)
+  );
+  const defSurvivors = Math.max(0, defRemaining - defLightlyInjured);
+  const defPowerLost = Math.round(report.defenderFallen * 24 + report.defenderInjured * 8);
+
+  const atkHeroes: MailHeroSummary[] =
+    report.attackerHeroes && report.attackerHeroes.length > 0
+      ? report.attackerHeroes
+      : [
+          {
+            id: 'torv',
+            name: 'Torv Eisenhorn',
+            role: 'Tank',
+            level: atkLvl,
+            rarity: 'legendary',
+            skills: [3, 3, 2],
+          },
+          {
+            id: 'rexar',
+            name: 'Rexar Glutklaue',
+            role: 'Nahkampf',
+            level: Math.max(1, atkLvl - 1),
+            rarity: 'epic',
+            skills: [3, 2, 2],
+          },
+          {
+            id: 'aurelia',
+            name: 'Aurelia Aschepfeil',
+            role: 'Fernkampf',
+            level: Math.max(1, atkLvl - 1),
+            rarity: 'epic',
+            skills: [2, 2, 2],
+          },
+        ];
+
+  const defHeroes: MailHeroSummary[] =
+    report.defenderHeroes && report.defenderHeroes.length > 0
+      ? report.defenderHeroes
+      : [
+          {
+            id: 'krag',
+            name: 'Krag Felsbrecher',
+            role: 'Tank',
+            level: defLvl,
+            rarity: 'epic',
+            skills: [2, 2, 2],
+          },
+          {
+            id: 'mira',
+            name: 'Mira Feuerzahn',
+            role: 'Nahkampf',
+            level: Math.max(1, defLvl - 1),
+            rarity: 'rare',
+            skills: [2, 2, 1],
+          },
+        ];
+
+  const atkStatBonuses = buildUnitStatBonuses({
+    level: atkLvl,
+    power: atkPwr,
+    heroCount: atkHeroes.length,
+    seedOffset: 3,
+  });
+  const defStatBonuses = buildUnitStatBonuses({
+    level: defLvl,
+    power: defPwr,
+    barricadeBonusPct: report.barricadeDefenseBonusPct || 0,
+    heroCount: defHeroes.length,
+    seedOffset: 1,
+  });
+
+  // Titel & Kurztext wie in den Referenz-Screenshots ("Angreifer Sieg", "Angreifer Niederlage", "Defensive Sieg", "Defensive Niederlage")
+  const title = isAttacker
+    ? report.victory
+      ? 'Angreifer Sieg'
+      : 'Angreifer Niederlage'
+    : report.victory
+    ? 'Defensive Sieg'
+    : 'Defensive Niederlage';
+
+  const opponentName = isAttacker ? report.defenderName : report.attackerName;
+  const summary = isAttacker
+    ? report.victory
+      ? `Du hast ${opponentName} besiegt!`
+      : `Du wurdest von ${opponentName} besiegt!`
+    : report.victory
+    ? `Du hast den Angriff von ${opponentName} abgewehrt!`
+    : `${opponentName} hat deine Schwadron bei ${targetLabel} besiegt!`;
+
+  const ruleSummary = isResourceNode
+    ? `Sammelstellen-Regel: Beim Kampf um „${targetLabel}“ entstehen ausschließlich Verletzte (Angreifer: ${report.attackerInjured}, Verteidiger: ${report.defenderInjured}) und KEINE Verluste (0 Gefallene).`
+    : `Siedlungs-Kampfregel: Angreifer (${report.attackerName}) erhält Verletzte (${report.attackerInjured}) & Verluste (${report.attackerFallen}). Verteidiger (${report.defenderName}) erhält zuerst Verletzte fürs Krankenzelt (${report.defenderInjured}${
+        report.defenderInfirmaryCap ? `/${report.defenderInfirmaryCap}` : ''
+      }) und nur bei vollem Krankenzelt Verluste (${report.defenderFallen}).`;
 
   const lootParts: string[] = [];
   if (report.lootResources) {
@@ -719,91 +1346,99 @@ export function addPvpCombatReportToMailbox(report: PvpCombatReportInput): MailE
       ? lootParts.join(', ')
       : report.resultNote || (report.victory ? 'Ziel gesichert' : 'Keine Beute');
 
-  const titlePrefix = report.victory ? 'Sieg' : 'Niederlage';
-  const title = isSettlement
-    ? isAttacker
-      ? `${titlePrefix}: Siedlungsangriff auf ${report.defenderName}`
-      : `${titlePrefix}: Siedlungsverteidigung gegen ${report.attackerName}`
-    : isAttacker
-    ? `${titlePrefix}: Angriff auf Sammelstelle „${targetLabel}“`
-    : `${titlePrefix}: Verteidigung bei „${targetLabel}“`;
-
-  const ownInjured = isAttacker ? report.attackerInjured : report.defenderInjured;
-  const ownFallen = isAttacker ? report.attackerFallen : report.defenderFallen;
-
-  const summary = `${titlePrefix} bei [X:${coordX} Y:${coordY}] · Eigene Verletzte: ${ownInjured.toLocaleString('de-DE')} · Eigene Verluste: ${ownFallen.toLocaleString('de-DE')} · ${lootText}`;
-
-  const ruleExplanation = isSettlement
-    ? `Siedlungs-Kampfregel: Der Angreifer (${report.attackerName}) erleidet sowohl Verletzte (${report.attackerInjured.toLocaleString('de-DE')}) als auch Verluste (${report.attackerFallen.toLocaleString('de-DE')}). Der Verteidiger (${report.defenderName}) erhält zuerst Verletzte fürs Krankenzelt (${report.defenderInjured.toLocaleString('de-DE')}${
-        report.defenderInfirmaryCap ? ` / Kapazität ${report.defenderInfirmaryCap.toLocaleString('de-DE')}` : ''
-      }) und erst bei vollem Krankenzelt Verluste (${report.defenderFallen.toLocaleString('de-DE')}).`
-    : `Sammelstellen-Kampfregel: Beim Kampf um das Ressourcenfeld „${targetLabel}“ entstehen ausschließlich Verletzte (Angreifer: ${report.attackerInjured.toLocaleString('de-DE')}, Verteidiger: ${report.defenderInjured.toLocaleString('de-DE')}) und keinerlei Verluste (0 Gefallene).`;
-
-  const barricadeNote =
+  const roundLogs: string[] = [
+    `Aufmarsch bei [X:${coordX} Y:${coordY}] (${targetLabel}): ${report.attackerName} (${atkPwr.toLocaleString('de-DE')} KK) trifft auf ${report.defenderName} (${defPwr.toLocaleString('de-DE')} KK).`,
     isSettlement && (report.barricadeLevel || 0) > 0
-      ? ` Die Barrikade (St. ${report.barricadeLevel}, +${report.barricadeDefenseBonusPct || 0} % Verteidigung) stärkte den Schutzwall der Siedlung.`
-      : '';
-
-  const body = `Gefecht zwischen Angreifer ${report.attackerName} und Verteidiger ${report.defenderName} bei [X:${coordX} Y:${coordY}] (${targetLabel}).${barricadeNote}\n\n${ruleExplanation}\n\nErgebnis / Beute: ${lootText}.`;
-
-  const stats: MailReportStat[] = [
-    {
-      label: 'Kampfausgang',
-      value: report.victory ? 'Sieg' : 'Niederlage',
-      tone: report.victory ? 'good' : 'bad',
-    },
-    {
-      label: 'Angreifer',
-      value: report.attackerPower
-        ? `${report.attackerName} (${report.attackerPower.toLocaleString('de-DE')} KK)`
-        : report.attackerName,
-    },
-    {
-      label: 'Verteidiger',
-      value: report.defenderPower
-        ? `${report.defenderName} (${report.defenderPower.toLocaleString('de-DE')} KK)`
-        : report.defenderName,
-    },
-    {
-      label: 'Koordinaten',
-      value: `X:${coordX} Y:${coordY} (${targetLabel})`,
-    },
-    {
-      label: 'Angreifer (Verletzt / Verluste)',
-      value: `${report.attackerInjured.toLocaleString('de-DE')} verletzt · ${report.attackerFallen.toLocaleString('de-DE')} Verluste`,
-      tone: report.attackerFallen > 0 ? 'bad' : report.attackerInjured > 0 ? 'warn' : 'good',
-    },
-    {
-      label: 'Verteidiger (Verletzt / Verluste)',
-      value: `${report.defenderInjured.toLocaleString('de-DE')} verletzt · ${report.defenderFallen.toLocaleString('de-DE')} Verluste`,
-      tone: report.defenderFallen > 0 ? 'bad' : report.defenderInjured > 0 ? 'warn' : 'good',
-    },
-    {
-      label: 'Beute / Ergebnis',
-      value: lootText,
-      tone: report.victory ? 'good' : 'warn',
-    },
+      ? `Siedlungs-Barrikade St. ${report.barricadeLevel} gewährt dem Verteidiger +${report.barricadeDefenseBonusPct || 0} % Verteidigungsbonus und Plünderungsschutz.`
+      : `Gefecht im offenen Gelände um „${targetLabel}“.`,
+    ruleSummary,
+    `Kampfausgang: ${title} · Ergebnis/Beute: ${lootText}.`,
   ];
 
-  if (isSettlement && (report.barricadeLevel || 0) > 0) {
-    stats.splice(3, 0, {
-      label: 'Barrikade (Verteidiger)',
-      value: `Stufe ${report.barricadeLevel} (+${report.barricadeDefenseBonusPct || 0} % Schutz)`,
-      tone: 'warn',
-    });
-  }
+  const combatDetail: CombatReportDetail = {
+    battleType: report.battleType,
+    role: report.role,
+    victory: report.victory,
+    coordinates: { x: coordX, y: coordY, label: targetLabel },
+    lootResources: report.lootResources,
+    ruleSummary,
+    roundLogs,
+    attacker: {
+      name: report.attackerName,
+      allianceTag: report.attackerAllianceTag || null,
+      coordinates: report.attackerCoords || { x: 240, y: 940 },
+      power: atkPwr,
+      powerLost: atkPowerLost,
+      squadTotal: atkSquadTotal,
+      fallen: report.attackerFallen,
+      injured: report.attackerInjured,
+      lightlyInjured: atkLightlyInjured,
+      survivors: atkSurvivors,
+      heroes: atkHeroes,
+      troops: {
+        clubman: atkClub,
+        dinorider: atkDino,
+        slinger: atkSling,
+        tier: Math.max(1, Math.min(5, Number(report.attackerTroops?.tier || Math.ceil(atkLvl / 5)))),
+      },
+      statBonuses: atkStatBonuses,
+    },
+    defender: {
+      name: report.defenderName,
+      allianceTag: report.defenderAllianceTag || null,
+      coordinates: { x: coordX, y: coordY },
+      power: defPwr,
+      powerLost: defPowerLost,
+      squadTotal: defSquadTotal,
+      fallen: report.defenderFallen,
+      injured: report.defenderInjured,
+      lightlyInjured: defLightlyInjured,
+      survivors: defSurvivors,
+      infirmaryCapacity: report.defenderInfirmaryCap,
+      barricadeLevel: report.barricadeLevel,
+      barricadeBonusPct: report.barricadeDefenseBonusPct,
+      heroes: defHeroes,
+      troops: {
+        clubman: defClub,
+        dinorider: defDino,
+        slinger: defSling,
+        tier: Math.max(1, Math.min(5, Number(report.defenderTroops?.tier || Math.ceil(defLvl / 5)))),
+      },
+      statBonuses: defStatBonuses,
+    },
+  };
 
   return addMailEntry({
     category: 'combat',
+    combatRole: report.role,
     title,
     sender: 'Kriegsrat',
     summary,
-    body,
+    body: `${summary}\n\n${ruleSummary}\n\nErgebnis / Beute: ${lootText}.`,
     createdAt,
     read: false,
     outcome: report.victory ? 'victory' : 'defeat',
     coordinates: { x: coordX, y: coordY, label: targetLabel },
-    stats,
+    combatDetail,
   });
 }
 
+/**
+ * Formatiert einen Späh- oder Kampfbericht als kompakte Nachricht zum Teilen im Welt- oder Allianz-Chat.
+ */
+export function formatMailShareText(mail: MailEntry): string {
+  const coords = mail.coordinates
+    ? `[X:${mail.coordinates.x} Y:${mail.coordinates.y}]`
+    : '[X:600 Y:600]';
+  if (mail.scoutDetail) {
+    const s = mail.scoutDetail;
+    const tag = s.allianceTag ? `[${s.allianceTag}] ` : '';
+    return `🔭 Spähbericht ${coords} ${tag}${s.targetName} · KK ${s.power.toLocaleString('de-DE')} · Barrikade St.${s.barricadeLevel} · Schwadron ${s.totalTroops.toLocaleString('de-DE')}`;
+  }
+  if (mail.combatDetail) {
+    const c = mail.combatDetail;
+    const resLabel = c.victory ? 'SIEG' : 'NIEDERLAGE';
+    return `⚔️ ${mail.title} (${resLabel}) ${coords} ${c.attacker.name} vs. ${c.defender.name} · Verluste: ${c.attacker.fallen}/${c.defender.fallen} · Verletzt: ${c.attacker.injured}/${c.defender.injured}`;
+  }
+  return `📜 ${mail.title} ${coords} — ${mail.summary}`;
+}
