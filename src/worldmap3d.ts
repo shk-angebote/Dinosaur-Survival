@@ -3414,3 +3414,102 @@ class WorldMap3DController implements WorldMap3DAPI {
 }
 
 window.WorldMap3D = new WorldMap3DController();
+
+let activeBattlePreview: {
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  mixer: THREE.AnimationMixer | null;
+  animId: number;
+} | null = null;
+
+export function cleanupBattleDino3dPreview(): void {
+  if (activeBattlePreview) {
+    if (activeBattlePreview.animId) {
+      cancelAnimationFrame(activeBattlePreview.animId);
+    }
+    if (activeBattlePreview.mixer) {
+      releaseTrexModelInstance(activeBattlePreview.mixer);
+    }
+    if (activeBattlePreview.renderer) {
+      activeBattlePreview.renderer.dispose();
+      activeBattlePreview.renderer.domElement?.remove();
+    }
+    activeBattlePreview = null;
+  }
+}
+
+export function mountBattleDino3dPreview(containerEl: HTMLElement, speciesId: string): void {
+  cleanupBattleDino3dPreview();
+  if (!containerEl || speciesId !== 'tyrannosaurus') return;
+
+  const width = Math.max(64, containerEl.clientWidth || 76);
+  const height = Math.max(64, containerEl.clientHeight || 76);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.setSize(width, height, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.domElement.style.width = '100%';
+  renderer.domElement.style.height = '100%';
+  renderer.domElement.style.display = 'block';
+  containerEl.innerHTML = '';
+  containerEl.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 50);
+  camera.position.set(0, 1.45, 3.25);
+  camera.lookAt(0, 0.82, 0);
+
+  const ambient = new THREE.AmbientLight(0xffe4c4, 1.4);
+  scene.add(ambient);
+  const dirLight = new THREE.DirectionalLight(0xffeedd, 2.2);
+  dirLight.position.set(3, 5, 4);
+  scene.add(dirLight);
+  const rimLight = new THREE.DirectionalLight(0x88b4e6, 0.65);
+  rimLight.position.set(-3, 2, -3);
+  scene.add(rimLight);
+
+  const tpl = getCachedTrexModelTemplate();
+  if (tpl) {
+    const instance = createTrexModelInstance(tpl);
+    instance.group.position.set(0, 0, 0);
+    instance.group.rotation.y = Math.PI * 0.25;
+    scene.add(instance.group);
+
+    let animId = 0;
+    let lastT = performance.now();
+    const animate = () => {
+      if (!activeBattlePreview || activeBattlePreview.renderer !== renderer) return;
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+
+      if (instance.mixer) {
+        instance.mixer.update(dt);
+      }
+      instance.group.rotation.y += dt * 0.52;
+
+      renderer.render(scene, camera);
+      animId = requestAnimationFrame(animate);
+      activeBattlePreview.animId = animId;
+    };
+    animId = requestAnimationFrame(animate);
+
+    activeBattlePreview = {
+      renderer,
+      scene,
+      mixer: instance.mixer,
+      animId
+    };
+  } else {
+    void loadTrexModelTemplate().then((loadedTpl) => {
+      if (loadedTpl && containerEl.isConnected && (!activeBattlePreview || activeBattlePreview.renderer === renderer)) {
+        mountBattleDino3dPreview(containerEl, speciesId);
+      }
+    });
+  }
+}
+
+(window as any).mountBattleDino3dPreview = mountBattleDino3dPreview;
+(window as any).cleanupBattleDino3dPreview = cleanupBattleDino3dPreview;
+

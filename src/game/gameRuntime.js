@@ -17726,6 +17726,9 @@ export function initGameRuntime(hooks = {}) {
           battleAnimState.active = false;
           battleAnimState.battleId = null;
           battleAnimState.finished = false;
+          if (typeof window.cleanupBattleDino3dPreview === 'function') {
+            window.cleanupBattleDino3dPreview();
+          }
           const backdrop = document.getElementById('battleModalBackdrop');
           if (backdrop) backdrop.classList.remove('open');
         }
@@ -18013,7 +18016,9 @@ export function initGameRuntime(hooks = {}) {
                   </div>
                   <div class="battle-side">
                     <div class="battle-dino-stage" id="battleDinoStage">
-                      ${getDinoIconSVG(battle.speciesId, 52, battle.speciesAccent || '#fca5a5')}
+                      <div id="battleDinoVisualContainer" style="width:76px;height:76px;margin:0 auto 4px;display:flex;align-items:center;justify-content:center;position:relative;">
+                        ${getDinoIconSVG(battle.speciesId, 52, battle.speciesAccent || '#fca5a5')}
+                      </div>
                       <div class="battle-dino-name">${battle.speciesName}</div>
                       <div class="battle-dino-pwr">St. ${battle.dinoLevel} · ${fmtNum(battle.dinoPower)}</div>
                     </div>
@@ -18059,6 +18064,13 @@ export function initGameRuntime(hooks = {}) {
           `;
 
           document.getElementById('battleModalBackdrop')?.classList.add('open');
+
+          if (battle.speciesId === 'tyrannosaurus' && typeof window.mountBattleDino3dPreview === 'function') {
+            const containerEl = document.getElementById('battleDinoVisualContainer');
+            if (containerEl) {
+              window.mountBattleDino3dPreview(containerEl, battle.speciesId);
+            }
+          }
 
           if (shouldAnimate) {
             updateBattleArenaHP(battle, battle.squadHpMax, battle.dinoHpMax);
