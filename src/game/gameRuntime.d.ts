@@ -308,6 +308,7 @@ export interface GameRuntimeHandle {
   trainMultipleTroops: (orders: Partial<Record<TroopKey, number>>) => BatchTrainResult;
   upgradeTroops: (troopType: TroopKey, fromTier: number, count: number) => BatchTrainResult;
   accelerateWithSapphires: (kind: 'build' | 'research' | 'train' | 'heal', targetId?: string) => boolean;
+  openSpeedupModal: (kind: 'build' | 'research' | 'train' | 'heal', targetId?: string) => void;
   openBarracksBuilding: (troopType: TroopKey) => void;
   openSettingsModal: () => void;
   openBuildingFromDrawer: (buildingId?: string, subTab?: string) => void;

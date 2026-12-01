@@ -252,6 +252,13 @@ export default function App() {
     return runtimeRef.current.accelerateWithSapphires('train', troopType);
   }, []);
 
+  const handleOpenSpeedupModal = useCallback(
+    (kind: 'build' | 'research' | 'train' | 'heal', targetId?: string) => {
+      runtimeRef.current?.openSpeedupModal(kind, targetId);
+    },
+    []
+  );
+
   const handleVisitSettlement = useCallback((target: VisitSettlementTarget) => {
     runtimeRef.current?.visitSettlement(target);
   }, []);
@@ -428,6 +435,7 @@ export default function App() {
         onOpenWorldMap={handleOpenWorldMapFromDrawer}
         onOpenDailyLogin={handleOpenDailyLoginFromDrawer}
         onOpenVip={handleOpenVipFromDrawer}
+        onOpenSpeedup={handleOpenSpeedupModal}
       />
       <VillageTrainingWidget
         visible={false}

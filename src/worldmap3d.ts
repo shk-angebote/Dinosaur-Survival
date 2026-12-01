@@ -109,6 +109,13 @@ export interface WorldMap3DAPI {
   focusCoordinates: (wx: number, wy: number, zoom?: number) => void;
   syncEntities: (payload: WorldMapEntitiesPayload) => void;
   projectWorld: (wx: number, wy: number, yElev?: number) => { sx: number; sy: number; visible: boolean };
+  projectWorldSegment: (
+    wx1: number,
+    wy1: number,
+    wx2: number,
+    wy2: number,
+    yElev?: number
+  ) => { x1: number; y1: number; x2: number; y2: number; visible: boolean };
   unprojectScreen: (sx: number, sy: number) => { wx: number; wy: number };
   pickEntityAt: (sx: number, sy: number) => WorldMapPickResult | null;
   getIsoYScale: () => number;
@@ -2551,12 +2558,76 @@ class WorldMap3DController implements WorldMap3DAPI {
         visible: true
       };
     }
-    _vec3.set(wx - HALF_WORLD, yElev, wy - HALF_WORLD);
-    _vec3.project(this.camera);
+    // Transform into camera view space first so points behind the near plane never invert/mirror
+    _vec3.set(wx - HALF_WORLD, yElev, wy - HALF_WORLD).applyMatrix4(this.camera.matrixWorldInverse);
+    if (_vec3.z >= -(this.camera.near + 0.05)) {
+      return { sx: -99999, sy: -99999, visible: false };
+    }
+    _vec3.applyMatrix4(this.camera.projectionMatrix);
     const visible = _vec3.z >= -1 && _vec3.z <= 1;
     const sx = (_vec3.x * 0.5 + 0.5) * this.width;
     const sy = (-_vec3.y * 0.5 + 0.5) * this.height;
     return { sx, sy, visible };
+  }
+
+  public projectWorldSegment(
+    wx1: number,
+    wy1: number,
+    wx2: number,
+    wy2: number,
+    yElev = 0
+  ): { x1: number; y1: number; x2: number; y2: number; visible: boolean } {
+    if (!this.camera) {
+      return {
+        x1: this.width / 2 + (wx1 - this.camCx) * this.camZoom,
+        y1: this.height / 2 + (wy1 - this.camCy) * this.camZoom,
+        x2: this.width / 2 + (wx2 - this.camCx) * this.camZoom,
+        y2: this.height / 2 + (wy2 - this.camCy) * this.camZoom,
+        visible: true
+      };
+    }
+    // Transform both tile-center world points into camera view space (camera looks along -Z)
+    const v1 = _vec3.set(wx1 - HALF_WORLD, yElev, wy1 - HALF_WORLD).applyMatrix4(this.camera.matrixWorldInverse);
+    const v2 = _vec3B.set(wx2 - HALF_WORLD, yElev, wy2 - HALF_WORLD).applyMatrix4(this.camera.matrixWorldInverse);
+    const nearZ = -(this.camera.near + 0.25);
+
+    if (v1.z > nearZ && v2.z > nearZ) {
+      return { x1: 0, y1: 0, x2: 0, y2: 0, visible: false };
+    }
+
+    // Clip whichever endpoint crosses behind the camera near plane to prevent perspective mirroring
+    if (v1.z > nearZ) {
+      const denom = v2.z - v1.z;
+      if (Math.abs(denom) < 1e-6) {
+        return { x1: 0, y1: 0, x2: 0, y2: 0, visible: false };
+      }
+      const t = (nearZ - v1.z) / denom;
+      v1.x += (v2.x - v1.x) * t;
+      v1.y += (v2.y - v1.y) * t;
+      v1.z = nearZ;
+    } else if (v2.z > nearZ) {
+      const denom = v1.z - v2.z;
+      if (Math.abs(denom) < 1e-6) {
+        return { x1: 0, y1: 0, x2: 0, y2: 0, visible: false };
+      }
+      const t = (nearZ - v2.z) / denom;
+      v2.x += (v1.x - v2.x) * t;
+      v2.y += (v1.y - v2.y) * t;
+      v2.z = nearZ;
+    }
+
+    v1.applyMatrix4(this.camera.projectionMatrix);
+    v2.applyMatrix4(this.camera.projectionMatrix);
+
+    const x1 = (v1.x * 0.5 + 0.5) * this.width;
+    const y1 = (-v1.y * 0.5 + 0.5) * this.height;
+    const x2 = (v2.x * 0.5 + 0.5) * this.width;
+    const y2 = (-v2.y * 0.5 + 0.5) * this.height;
+
+    if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(x2) || !Number.isFinite(y2)) {
+      return { x1: 0, y1: 0, x2: 0, y2: 0, visible: false };
+    }
+    return { x1, y1, x2, y2, visible: true };
   }
 
   public unprojectScreen(sx: number, sy: number): { wx: number; wy: number } {

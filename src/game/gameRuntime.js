@@ -43,6 +43,9 @@ import {
   evaluateVillageBuildingRequirements,
   completeActiveBuild,
   calcBarricadeStats,
+  SPEEDUP_QUEUE_META,
+  getMatchingSpeedupDefinitions,
+  computeSpeedupExcessRefund,
 } from './villageBuildings';
 import {
   addPvpCombatReportToMailbox,
@@ -661,19 +664,23 @@ export function initGameRuntime(hooks = {}) {
           {
             id: 'speedup5m',
             name: '5-Min.-Beschleuniger',
+            shortLabel: '5m Allg.',
             category: 'boosts',
             accent: '#34d399',
             seconds: 300,
-            desc: 'Verkürzt laufenden Bau, Forschung oder Truppen-Ausbildung um 5 Minuten.',
+            speedupTarget: 'general',
+            desc: 'Verkürzt laufenden Bau, Forschung, Truppen-Ausbildung oder Heilung um 5 Minuten.',
             actionType: 'speedup'
           },
           {
             id: 'speedup15m',
             name: '15-Min.-Beschleuniger',
+            shortLabel: '15m Allg.',
             category: 'boosts',
             accent: '#2dd4bf',
             seconds: 900,
-            desc: 'Verkürzt laufenden Bau, Forschung oder Truppen-Ausbildung um 15 Minuten.',
+            speedupTarget: 'general',
+            desc: 'Verkürzt laufenden Bau, Forschung, Truppen-Ausbildung oder Heilung um 15 Minuten.',
             actionType: 'speedup'
           },
           {
@@ -3087,74 +3094,267 @@ export function initGameRuntime(hooks = {}) {
             saveState();
             renderAll();
           } else if (itemDef.actionType === 'speedup') {
-            const ms = itemDef.seconds * 1000;
             const target = itemDef.speedupTarget || 'general';
-            let targetLabel = '';
-            if (target === 'build') {
-              if (!state.activeBuild) {
-                SoundFX.play('error');
-                showToast('Kein aktiver Gebäude-Ausbau zum Beschleunigen.', 'warn');
-                return;
-              }
-              state.activeBuild.endsAt -= ms;
-              targetLabel = BUILDINGS[state.activeBuild.buildingId].shortName;
-            } else if (target === 'research') {
-              if (!state.activeResearch) {
-                SoundFX.play('error');
-                showToast('Keine aktive Technologie-Forschung zum Beschleunigen.', 'warn');
-                return;
-              }
-              state.activeResearch.endsAt -= ms;
-              targetLabel = 'Forschung';
-            } else if (target === 'train') {
-              if (!hasAnyActiveTraining()) {
-                SoundFX.play('error');
-                showToast('Keine aktive Truppen-Ausbildung zum Beschleunigen.', 'warn');
-                return;
-              }
-              const soonest = getAllActiveTrainings().sort((a, b) => a.endsAt - b.endsAt)[0];
-              soonest.endsAt -= ms;
-              targetLabel = TROOP_DEFS[soonest.troopType].name;
-            } else if (target === 'heal') {
-              if (!state.activeHealing) {
-                SoundFX.play('error');
-                showToast('Keine aktive Heilung im Krankenzelt zum Beschleunigen.', 'warn');
-                return;
-              }
-              state.activeHealing.endsAt -= ms;
-              targetLabel = 'Krankenzelt-Heilung';
-            } else {
+            let resolvedKind = target;
+            let resolvedTargetId = null;
+            if (target === 'general') {
               if (state.activeBuild) {
-                state.activeBuild.endsAt -= ms;
-                targetLabel = BUILDINGS[state.activeBuild.buildingId].shortName;
+                resolvedKind = 'build';
+                resolvedTargetId = state.activeBuild.buildingId;
               } else if (state.activeResearch) {
-                state.activeResearch.endsAt -= ms;
-                targetLabel = 'Forschung';
+                resolvedKind = 'research';
+                resolvedTargetId = state.activeResearch.techId;
               } else if (hasAnyActiveTraining()) {
                 const soonest = getAllActiveTrainings().sort((a, b) => a.endsAt - b.endsAt)[0];
-                soonest.endsAt -= ms;
-                targetLabel = TROOP_DEFS[soonest.troopType].name;
+                resolvedKind = 'train';
+                resolvedTargetId = soonest.troopType;
               } else if (state.activeHealing) {
-                state.activeHealing.endsAt -= ms;
-                targetLabel = 'Krankenzelt-Heilung';
+                resolvedKind = 'heal';
               } else {
                 SoundFX.play('error');
                 showToast('Kein aktiver Bau, Forschung, Training oder Heilung zum Beschleunigen.', 'warn');
                 return;
               }
+            } else if (target === 'train') {
+              const soonest = getAllActiveTrainings().sort((a, b) => a.endsAt - b.endsAt)[0];
+              if (!soonest) {
+                SoundFX.play('error');
+                showToast('Keine aktive Truppen-Ausbildung zum Beschleunigen.', 'warn');
+                return;
+              }
+              resolvedTargetId = soonest.troopType;
             }
-            state.inventory[itemId] -= 1;
+            applySpeedupItemToQueue(itemId, resolvedKind, resolvedTargetId);
+          }
+        }
+
+        function resolveActiveSpeedupJob(kind, targetId = null) {
+          if (kind === 'build') {
+            if (!state.activeBuild) return null;
+            const bDef = BUILDINGS[state.activeBuild.buildingId];
+            return {
+              kind: 'build',
+              targetId: state.activeBuild.buildingId,
+              job: state.activeBuild,
+              label: `${bDef ? bDef.shortName : state.activeBuild.buildingId} → St. ${state.activeBuild.targetLevel}`
+            };
+          }
+          if (kind === 'research') {
+            if (!state.activeResearch) return null;
+            const tech = RESEARCH_LIST.find((t) => t.id === state.activeResearch.techId);
+            return {
+              kind: 'research',
+              targetId: state.activeResearch.techId,
+              job: state.activeResearch,
+              label: tech ? tech.name : 'Forschung'
+            };
+          }
+          if (kind === 'train') {
+            const tk =
+              targetId && getActiveTraining(targetId)
+                ? targetId
+                : getAllActiveTrainings().sort((a, b) => a.endsAt - b.endsAt)[0]?.troopType || null;
+            const job = tk ? getActiveTraining(tk) : null;
+            if (!job || !tk) return null;
+            const def = TROOP_DEFS[tk];
+            return {
+              kind: 'train',
+              targetId: tk,
+              job,
+              label: `${def ? def.name : tk} (${fmtNum(job.count || 0)}×)`
+            };
+          }
+          if (kind === 'heal') {
+            if (!state.activeHealing) return null;
+            return {
+              kind: 'heal',
+              targetId: 'infirmary',
+              job: state.activeHealing,
+              label: `Krankenzelt (${fmtNum(state.activeHealing.totalCount || 0)} Verletzte)`
+            };
+          }
+          return null;
+        }
+
+        function getSpeedupStockCountForQueue(kind) {
+          const { allItems } = getMatchingSpeedupDefinitions(INVENTORY_ITEMS, kind);
+          return allItems.reduce((sum, it) => sum + Math.max(0, Number(state.inventory?.[it.id] || 0)), 0);
+        }
+
+        function formatSpeedupRefundText(refunds) {
+          if (!Array.isArray(refunds) || refunds.length === 0) return '';
+          return refunds
+            .map((r) => `${r.count}× ${r.shortLabel || r.name}`)
+            .join(', ');
+        }
+
+        function applySpeedupItemToQueue(itemId, kind, targetId = null) {
+          const itemDef = INVENTORY_ITEMS.find((i) => i.id === itemId);
+          if (!itemDef || itemDef.actionType !== 'speedup') {
+            return { ok: false, finished: false, message: 'Ungültiger Beschleuniger.' };
+          }
+          const have = Math.max(0, Number(state.inventory?.[itemId] || 0));
+          if (have <= 0) {
+            SoundFX.play('error');
+            const msg = `${itemDef.name} ist nicht mehr vorrätig.`;
+            showToast(msg, 'warn');
+            return { ok: false, finished: false, message: msg };
+          }
+
+          const itemTarget = itemDef.speedupTarget || 'general';
+          if (itemTarget !== 'general' && itemTarget !== kind) {
+            SoundFX.play('error');
+            const msg = `${itemDef.name} passt nicht zu diesem Vorgang.`;
+            showToast(msg, 'warn');
+            return { ok: false, finished: false, message: msg };
+          }
+
+          const active = resolveActiveSpeedupJob(kind, targetId);
+          if (!active || !active.job) {
+            SoundFX.play('error');
+            const emptyMsgMap = {
+              build: 'Kein aktiver Gebäude-Ausbau zum Beschleunigen.',
+              research: 'Keine aktive Technologie-Forschung zum Beschleunigen.',
+              train: 'Keine aktive Truppen-Ausbildung zum Beschleunigen.',
+              heal: 'Keine aktive Heilung im Krankenzelt zum Beschleunigen.'
+            };
+            const msg = emptyMsgMap[kind] || 'Kein aktiver Vorgang zum Beschleunigen.';
+            showToast(msg, 'warn');
+            return { ok: false, finished: false, message: msg };
+          }
+
+          const now = Date.now();
+          const remMs = Math.max(0, active.job.endsAt - now);
+          const remSec = Math.ceil(remMs / 1000);
+          const itemSec = Math.max(1, Number(itemDef.seconds) || 0);
+
+          state.inventory[itemId] = have - 1;
+          active.job.endsAt -= itemSec * 1000;
+
+          let finished = false;
+          let refundSummary = '';
+          let refundedItems = [];
+
+          if (active.job.endsAt <= now) {
+            finished = true;
+            const excessSec = Math.max(0, itemSec - remSec);
+            if (excessSec >= 300) {
+              const refundPlan = computeSpeedupExcessRefund({
+                excessSeconds: excessSec,
+                usedItemSeconds: itemSec,
+                usedCategory: itemTarget === 'general' ? 'general' : kind,
+                inventoryItems: INVENTORY_ITEMS
+              });
+              refundedItems = refundPlan.refunds;
+              for (const rf of refundedItems) {
+                addInventoryItem(rf.itemId, rf.count);
+              }
+              refundSummary = formatSpeedupRefundText(refundedItems);
+            }
+
+            if (kind === 'build') {
+              const done = finishActiveBuild();
+              if (done) {
+                SoundFX.play('complete');
+                const toastMsg = refundSummary
+                  ? `${done.name} (St. ${done.level}) fertiggestellt! Überschuss erstattet: ${refundSummary}`
+                  : `${done.name} erreicht Stufe ${done.level}! (+1 Knochen, +Saphire)`;
+                showToast(toastMsg, 'ok');
+                pushVillageNotice({
+                  key: `build-done-${done.name}`,
+                  kind: 'build',
+                  title: 'Ausbau abgeschlossen',
+                  detail: refundSummary
+                    ? `${done.name} → St. ${done.level} · Rückerstattung: ${refundSummary}`
+                    : `${done.name} erreicht Stufe ${done.level}!`,
+                  pct: 100,
+                  done: true
+                });
+                if (done.newlyUnlocked && done.newlyUnlocked.length > 0) {
+                  showToast(`Neu im Dorf freigeschaltet: ${done.newlyUnlocked.join(', ')}!`, 'ok');
+                }
+              }
+            } else if (kind === 'research') {
+              const name = finishActiveResearch();
+              if (name) {
+                SoundFX.play('complete');
+                const toastMsg = refundSummary
+                  ? `Forschung „${name}“ abgeschlossen! Überschuss erstattet: ${refundSummary}`
+                  : `Forschung „${name}“ abgeschlossen! (+1 Knochen, +5 Saphire)`;
+                showToast(toastMsg, 'ok');
+                pushVillageNotice({
+                  key: `research-done-${name}`,
+                  kind: 'sapphire',
+                  title: 'Forschung abgeschlossen',
+                  detail: refundSummary ? `${name} · Rückerstattung: ${refundSummary}` : `${name} abgeschlossen!`,
+                  pct: 100,
+                  done: true
+                });
+              }
+            } else if (kind === 'train' && active.targetId) {
+              const tr = finishActiveTraining(active.targetId);
+              if (tr) {
+                SoundFX.play('horn');
+                const toastMsg = refundSummary
+                  ? `Ausbildung fertig: +${tr.count} ${tr.name}! Überschuss erstattet: ${refundSummary}`
+                  : `Ausbildung fertig: +${tr.count} ${tr.name}!`;
+                showToast(toastMsg, 'ok');
+                pushVillageNotice({
+                  key: `train-${tr.troopType}`,
+                  kind: 'train',
+                  title: 'Ausbildung abgeschlossen',
+                  detail: refundSummary
+                    ? `+${fmtNum(tr.count)} ${tr.name} · Rückerstattung: ${refundSummary}`
+                    : `+${fmtNum(tr.count)} ${tr.name} einsatzbereit!`,
+                  pct: 100,
+                  done: true
+                });
+              }
+            } else if (kind === 'heal') {
+              const hl = finishActiveHealing();
+              if (hl) {
+                SoundFX.play('complete');
+                const toastMsg = refundSummary
+                  ? `Krankenzelt: ${hl.totalCount} Einheiten geheilt! Überschuss erstattet: ${refundSummary}`
+                  : `Krankenzelt: ${hl.totalCount} Einheiten vollständig genesen!`;
+                showToast(toastMsg, 'ok');
+                pushVillageNotice({
+                  key: `heal-done`,
+                  kind: 'build',
+                  title: 'Heilung abgeschlossen',
+                  detail: refundSummary
+                    ? `${hl.totalCount} Einheiten genesen · Rückerstattung: ${refundSummary}`
+                    : `${hl.totalCount} Einheiten vollständig genesen!`,
+                  pct: 100,
+                  done: true
+                });
+              }
+            }
+          } else {
             SoundFX.play('stoke');
-            showToast(`${targetLabel} um ${fmtDuration(itemDef.seconds)} beschleunigt!`, 'ok');
+            showToast(`${active.label} um ${fmtDuration(itemSec)} beschleunigt!`, 'ok');
             pushVillageNotice({
-              key: `speedup-${targetLabel}`,
+              key: `speedup-${kind}-${active.targetId || 'x'}`,
               kind: 'sapphire',
               title: 'Beschleuniger eingesetzt',
-              detail: `${targetLabel} um ${fmtDuration(itemDef.seconds)} verkürzt`
+              detail: `${active.label} um ${fmtDuration(itemSec)} verkürzt`
             });
-            saveState();
-            renderAll();
           }
+
+          saveState();
+          renderAll();
+          if (typeof emitSnapshot === 'function') emitSnapshot();
+          return {
+            ok: true,
+            finished,
+            refundedItems,
+            refundSummary,
+            message: finished
+              ? refundSummary
+                ? `Abgeschlossen! Überschuss erstattet: ${refundSummary}`
+                : `${active.label} sofort abgeschlossen!`
+              : `${active.label} um ${fmtDuration(itemSec)} verkürzt.`
+          };
         }
 
         function ensureActiveTrainings() {
@@ -11513,6 +11713,11 @@ export function initGameRuntime(hooks = {}) {
               <div class="barracks-active-card">
                 <div class="queue-title"><span>${jobTitle}</span><span class="mono" data-train-active-rem>${fmtClock(rem)}</span></div>
                 <div class="prog-bar"><div class="prog-fill" data-train-active-fill style="width:${pct.toFixed(1)}%"></div></div>
+                <button type="button" class="speedup-open-btn" data-open-speedup="train:${troopType}">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                  <span>Beschleunigen</span>
+                  <span class="speedup-count-pill mono">${fmtNum(getSpeedupStockCountForQueue('train'))}</span>
+                </button>
                 <button type="button" class="sapphire-speedup-btn" data-sapphire-speedup="train:${troopType}" ${canSap ? '' : 'disabled'}>
                   ${SAPPHIRE_ICON_SVG}
                   <span>Mit <strong class="mono" data-sap-cost>${sapCost}</strong> Saphiren sofort abschließen</span>
@@ -11927,6 +12132,13 @@ export function initGameRuntime(hooks = {}) {
                   `;
                 })()}
 
+                <div style="margin-top:10px;">
+                  <button type="button" class="speedup-open-btn" data-open-speedup="heal">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                    <span>Beschleunigen</span>
+                    <span class="speedup-count-pill mono">${fmtNum(getSpeedupStockCountForQueue('heal'))}</span>
+                  </button>
+                </div>
                 <div data-heal-free-wrap="1" style="display:${rem <= getFreeFinishSec() ? 'block' : 'none'}; margin-top:10px;">
                   <button class="btn-primary" style="background:var(--state-ok); color:#052e16;" data-free-heal="1">Gratis sofort heilen</button>
                 </div>
@@ -12648,12 +12860,57 @@ export function initGameRuntime(hooks = {}) {
         function worldToScreen(wx, wy, vw, vh) {
           if (isWorldMap3DReady()) {
             const pt = window.WorldMap3D.projectWorld(wx, wy, 0);
-            return { sx: pt.sx, sy: pt.sy };
+            return { sx: pt.sx, sy: pt.sy, visible: Boolean(pt.visible) };
           }
           return {
             sx: vw / 2 + (wx - worldCam.cx) * worldCam.zoom,
-            sy: vh / 2 + (wy - worldCam.cy) * worldCam.zoom
+            sy: vh / 2 + (wy - worldCam.cy) * worldCam.zoom,
+            visible: true
           };
+        }
+
+        function worldSegmentToScreen(wx1, wy1, wx2, wy2, vw, vh) {
+          if (isWorldMap3DReady() && typeof window.WorldMap3D.projectWorldSegment === 'function') {
+            return window.WorldMap3D.projectWorldSegment(wx1, wy1, wx2, wy2, 0);
+          }
+          const p1 = worldToScreen(wx1, wy1, vw, vh);
+          const p2 = worldToScreen(wx2, wy2, vw, vh);
+          return {
+            x1: p1.sx,
+            y1: p1.sy,
+            x2: p2.sx,
+            y2: p2.sy,
+            visible: p1.visible && p2.visible
+          };
+        }
+
+        function resolveMarchTargetWorldCoords(march) {
+          if (!march) return null;
+          if (march.kind === 'volcano') {
+            return { wx: VOLCANO_POS.wx, wy: VOLCANO_POS.wy };
+          }
+          if (march.kind === 'settlement') {
+            if (typeof march.targetTileX === 'number' && typeof march.targetTileY === 'number') {
+              return { wx: Number(march.targetTileX) + 1, wy: Number(march.targetTileY) + 1 };
+            }
+          } else if (march.kind === 'hunt') {
+            const dPos = getDinoPos(march.dinoId);
+            if (dPos && typeof dPos.wx === 'number' && typeof dPos.wy === 'number') {
+              return { wx: dPos.wx, wy: dPos.wy };
+            }
+          } else {
+            const nPos = getNodePos(march.nodeId);
+            if (nPos && typeof nPos.wx === 'number' && typeof nPos.wy === 'number') {
+              return { wx: nPos.wx, wy: nPos.wy };
+            }
+          }
+          if (typeof march.targetX === 'number' && typeof march.targetY === 'number') {
+            return {
+              wx: (march.targetX / 100) * WORLD_GRID_COLS,
+              wy: (march.targetY / 100) * WORLD_GRID_ROWS
+            };
+          }
+          return null;
         }
 
         function screenToWorld(sx, sy, vw, vh) {
@@ -12963,8 +13220,8 @@ export function initGameRuntime(hooks = {}) {
             const wx = Number(el.dataset.wx);
             const wy = Number(el.dataset.wy);
             if (!Number.isFinite(wx) || !Number.isFinite(wy)) continue;
-            const { sx, sy } = worldToScreen(wx, wy, vw, vh);
-            if (sx < -margin || sx > vw + margin || sy < -margin || sy > vh + margin) {
+            const { sx, sy, visible } = worldToScreen(wx, wy, vw, vh);
+            if (!visible || sx < -margin || sx > vw + margin || sy < -margin || sy > vh + margin) {
               if (el.style.display !== 'none') el.style.display = 'none';
             } else {
               if (el.style.display === 'none') el.style.display = '';
@@ -13038,10 +13295,10 @@ export function initGameRuntime(hooks = {}) {
           const svgEl = document.getElementById('worldMarchSvg');
           if (!svgEl) return;
           svgEl.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+          svgEl.setAttribute('preserveAspectRatio', 'none');
           const now = Date.now();
           const home = getHomePos();
           const ownUid = mpWorld.session ? mpWorld.session.uid : null;
-          const homePt = worldToScreen(home.wx, home.wy, vw, vh);
           let svgHtml = '';
           let anyMoving = false;
 
@@ -13052,20 +13309,10 @@ export function initGameRuntime(hooks = {}) {
 
             const isHunt = march.kind === 'hunt' || (march.kind === 'settlement' && march.action === 'attack');
             const isVolcano = march.kind === 'volcano';
-            const livePos =
-              isVolcano
-                ? VOLCANO_POS
-                : march.kind === 'settlement'
-                ? null
-                : march.kind === 'hunt'
-                ? getDinoPos(march.dinoId)
-                : getNodePos(march.nodeId);
-            const txPct = typeof march.targetX === 'number' ? march.targetX : livePos ? livePos.xPct : null;
-            const tyPct = typeof march.targetY === 'number' ? march.targetY : livePos ? livePos.yPct : null;
-            if (txPct === null || tyPct === null) continue;
-            const targetWx = (txPct / 100) * WORLD_GRID_COLS;
-            const targetWy = (tyPct / 100) * WORLD_GRID_ROWS;
-            const tPt = worldToScreen(targetWx, targetWy, vw, vh);
+            const targetCoords = resolveMarchTargetWorldCoords(march);
+            if (!targetCoords) continue;
+            const targetWx = targetCoords.wx;
+            const targetWy = targetCoords.wy;
             const total = Math.max(1000, march.phaseEndsAt - march.startedAt);
             const prog = Math.min(1, Math.max(0, (now - march.startedAt) / total));
             if (prog >= 1) continue;
@@ -13073,20 +13320,30 @@ export function initGameRuntime(hooks = {}) {
             const remSec = Math.max(0, (march.phaseEndsAt - now) / 1000);
             if (march.phase === 'marching_out') {
               anyMoving = true;
+              const seg = worldSegmentToScreen(home.wx, home.wy, targetWx, targetWy, vw, vh);
               const curWx = home.wx + (targetWx - home.wx) * prog;
               const curWy = home.wy + (targetWy - home.wy) * prog;
               const curPt = worldToScreen(curWx, curWy, vw, vh);
               const strokeCol = isVolcano ? '#f97316' : isHunt ? '#f87171' : '#fbbf24';
               const lineCls = isVolcano ? 'volcano-out' : isHunt ? 'hunt-out' : 'out';
-              svgHtml += `<line class="wm-march-line ${lineCls}" x1="${homePt.sx.toFixed(1)}" y1="${homePt.sy.toFixed(1)}" x2="${tPt.sx.toFixed(1)}" y2="${tPt.sy.toFixed(1)}" />`;
-              svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, strokeCol, remSec);
+              if (seg.visible) {
+                svgHtml += `<line class="wm-march-line ${lineCls}" x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
+              }
+              if (curPt.visible) {
+                svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, strokeCol, remSec);
+              }
             } else if (march.phase === 'marching_back') {
               anyMoving = true;
+              const seg = worldSegmentToScreen(targetWx, targetWy, home.wx, home.wy, vw, vh);
               const curWx = targetWx + (home.wx - targetWx) * prog;
               const curWy = targetWy + (home.wy - targetWy) * prog;
               const curPt = worldToScreen(curWx, curWy, vw, vh);
-              svgHtml += `<line class="wm-march-line ${isHunt ? 'hunt-back' : 'back'}" x1="${tPt.sx.toFixed(1)}" y1="${tPt.sy.toFixed(1)}" x2="${homePt.sx.toFixed(1)}" y2="${homePt.sy.toFixed(1)}" />`;
-              svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, '#4ade80', remSec);
+              if (seg.visible) {
+                svgHtml += `<line class="wm-march-line ${isHunt ? 'hunt-back' : 'back'}" x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
+              }
+              if (curPt.visible) {
+                svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, '#4ade80', remSec);
+              }
             }
           }
 
@@ -13102,12 +13359,15 @@ export function initGameRuntime(hooks = {}) {
             const fromWy = (om.fromY / 100) * WORLD_GRID_ROWS;
             const toWx = (om.toX / 100) * WORLD_GRID_COLS;
             const toWy = (om.toY / 100) * WORLD_GRID_ROWS;
-            const p1 = worldToScreen(fromWx, fromWy, vw, vh);
-            const p2 = worldToScreen(toWx, toWy, vw, vh);
+            const seg = worldSegmentToScreen(fromWx, fromWy, toWx, toWy, vw, vh);
             const curPt = worldToScreen(fromWx + (toWx - fromWx) * p, fromWy + (toWy - fromWy) * p, vw, vh);
             const remSec = Math.max(0, ((om.endsAt || now) - now) / 1000);
-            svgHtml += `<line class="wm-march-line other-player" x1="${p1.sx.toFixed(1)}" y1="${p1.sy.toFixed(1)}" x2="${p2.sx.toFixed(1)}" y2="${p2.sy.toFixed(1)}" />`;
-            svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, '#38bdf8', remSec);
+            if (seg.visible) {
+              svgHtml += `<line class="wm-march-line other-player" x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
+            }
+            if (curPt.visible) {
+              svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, '#38bdf8', remSec);
+            }
           }
           svgEl.innerHTML = svgHtml;
           if (anyMoving && activeTab === 'worldmap') {
@@ -13922,19 +14182,10 @@ export function initGameRuntime(hooks = {}) {
             if (!isMarchActivelyTraveling(march, now)) continue;
             const isHunt = march.kind === 'hunt' || (march.kind === 'settlement' && march.action === 'attack');
             const isVolcano = march.kind === 'volcano';
-            const livePos =
-              isVolcano
-                ? VOLCANO_POS
-                : march.kind === 'settlement'
-                ? null
-                : march.kind === 'hunt'
-                ? getDinoPos(march.dinoId)
-                : getNodePos(march.nodeId);
-            const txPct = typeof march.targetX === 'number' ? march.targetX : livePos ? livePos.xPct : null;
-            const tyPct = typeof march.targetY === 'number' ? march.targetY : livePos ? livePos.yPct : null;
-            if (txPct === null || tyPct === null) continue;
-            const targetWx = (txPct / 100) * WORLD_GRID_COLS;
-            const targetWy = (tyPct / 100) * WORLD_GRID_ROWS;
+            const targetCoords = resolveMarchTargetWorldCoords(march);
+            if (!targetCoords) continue;
+            const targetWx = targetCoords.wx;
+            const targetWy = targetCoords.wy;
             const isBack = march.phase === 'marching_back';
             const color = isBack ? '#4ade80' : isVolcano ? '#f97316' : isHunt ? '#f87171' : '#fbbf24';
             marches3D.push({
@@ -16349,6 +16600,11 @@ export function initGameRuntime(hooks = {}) {
                 <div>
                   <div class="queue-title"><span>Ausbau auf Stufe ${target} läuft...</span><span class="mono">${fmtClock(rem)}</span></div>
                   <div class="prog-bar"><div class="prog-fill" style="width:${pct.toFixed(1)}%"></div></div>
+                  <button type="button" class="speedup-open-btn" data-open-speedup="build">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                    <span>Beschleunigen</span>
+                    <span class="speedup-count-pill mono">${fmtNum(getSpeedupStockCountForQueue('build'))}</span>
+                  </button>
                   ${
                     rem <= getFreeFinishSec()
                       ? `<button class="btn-primary" style="margin-top:10px; background:var(--state-ok); color:#052e16;" data-action="free-build">Gratis sofort fertigstellen</button>`
@@ -16442,6 +16698,11 @@ export function initGameRuntime(hooks = {}) {
                 <div>
                   <div class="queue-title"><span>Forschung läuft...</span><span class="mono">${fmtClock(rem)}</span></div>
                   <div class="prog-bar"><div class="prog-fill" style="width:${pct.toFixed(1)}%"></div></div>
+                  <button type="button" class="speedup-open-btn" data-open-speedup="research">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                    <span>Beschleunigen</span>
+                    <span class="speedup-count-pill mono">${fmtNum(getSpeedupStockCountForQueue('research'))}</span>
+                  </button>
                   ${
                     rem <= getFreeFinishSec()
                       ? `<button class="btn-primary" style="margin-top:10px; background:var(--state-ok); color:#052e16;" data-action="free-research">Gratis sofort abschließen</button>`
@@ -16477,6 +16738,7 @@ export function initGameRuntime(hooks = {}) {
           else if (activeTab === 'wilderness') renderWildernessTab();
 
           if (openSheet) renderSheet();
+          if (activeSpeedupModal) updateActiveSpeedupModalLive();
         }
 
         function switchTab(tabName) {
@@ -16503,18 +16765,155 @@ export function initGameRuntime(hooks = {}) {
         }
 
         /* =====================================================================
-           11. ZENTRALE MODALE (RÜCKKEHR-BERICHT & EINSTELLUNGEN / RESET)
+           11. ZENTRALE MODALE (RÜCKKEHR-BERICHT, BESCHLEUNIGER & EINSTELLUNGEN)
            ===================================================================== */
-        function openCenterModal(html) {
+        let activeSpeedupModal = null;
+
+        function openCenterModal(html, opts = null) {
           const backdrop = document.getElementById('centerModalBackdrop');
           const content = document.getElementById('centerModalContent');
           if (!backdrop || !content) return;
+          if (!opts || !opts.keepSpeedupModal) {
+            activeSpeedupModal = null;
+          }
           content.innerHTML = html;
           backdrop.classList.add('open');
         }
 
         function closeCenterModal() {
+          activeSpeedupModal = null;
           document.getElementById('centerModalBackdrop')?.classList.remove('open');
+        }
+
+        function updateActiveSpeedupModalLive() {
+          if (!activeSpeedupModal) return;
+          const backdrop = document.getElementById('centerModalBackdrop');
+          if (!backdrop || !backdrop.classList.contains('open')) {
+            activeSpeedupModal = null;
+            return;
+          }
+          const active = resolveActiveSpeedupJob(activeSpeedupModal.kind, activeSpeedupModal.targetId);
+          if (!active || !active.job) {
+            closeCenterModal();
+            return;
+          }
+          const now = Date.now();
+          const total = Math.max(1, (active.job.endsAt - active.job.startedAt) / 1000);
+          const rem = Math.max(0, (active.job.endsAt - now) / 1000);
+          const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
+          const clockEl = document.getElementById('speedupModalClock');
+          const fillEl = document.getElementById('speedupModalFill');
+          if (clockEl) clockEl.textContent = fmtClock(rem);
+          if (fillEl) fillEl.style.width = `${pct.toFixed(1)}%`;
+        }
+
+        function openSpeedupModal(kind, targetId = null, feedback = null) {
+          const active = resolveActiveSpeedupJob(kind, targetId);
+          if (!active || !active.job) {
+            SoundFX.play('error');
+            showToast('Kein aktiver Vorgang zum Beschleunigen vorhanden.', 'warn');
+            return;
+          }
+
+          const meta = SPEEDUP_QUEUE_META[kind] || SPEEDUP_QUEUE_META.general;
+          const now = Date.now();
+          const total = Math.max(1, (active.job.endsAt - active.job.startedAt) / 1000);
+          const remSec = Math.max(0, Math.ceil((active.job.endsAt - now) / 1000));
+          const pct = Math.min(100, Math.max(0, ((total - remSec) / total) * 100));
+          const { categoryItems, generalItems } = getMatchingSpeedupDefinitions(INVENTORY_ITEMS, kind);
+
+          const renderSpeedupRow = (it) => {
+            const count = Math.max(0, Number(state.inventory?.[it.id] || 0));
+            const durSec = Math.max(1, Number(it.seconds) || 0);
+            const isExcess = durSec > remSec;
+            let refundHint = '';
+            if (isExcess && count > 0) {
+              const plan = computeSpeedupExcessRefund({
+                excessSeconds: durSec - remSec,
+                usedItemSeconds: durSec,
+                usedCategory: (it.speedupTarget || 'general') === 'general' ? 'general' : kind,
+                inventoryItems: INVENTORY_ITEMS
+              });
+              const txt = formatSpeedupRefundText(plan.refunds);
+              refundHint = txt
+                ? `<span class="speedup-item-refund-hint">Schließt sofort ab · Erstattung: ${escapeHtmlMp(txt)}</span>`
+                : `<span class="speedup-item-refund-hint">Schließt Vorgang sofort ab</span>`;
+            }
+            return `
+              <div class="speedup-item-row ${count <= 0 ? 'is-empty' : ''}">
+                <div class="speedup-item-ico">${getInventoryIconSVG(it.id)}</div>
+                <div class="speedup-item-info">
+                  <div class="speedup-item-name">${escapeHtmlMp(it.name)}</div>
+                  <div class="speedup-item-meta">
+                    <span class="mono">−${fmtDuration(durSec)}</span>
+                    <span>·</span>
+                    <span class="mono">Bestand: <strong>${fmtNum(count)}</strong></span>
+                  </div>
+                  ${refundHint}
+                </div>
+                <button
+                  type="button"
+                  class="speedup-use-btn"
+                  data-use-speedup-item="${escapeHtmlMp(it.id)}"
+                  ${count <= 0 ? 'disabled' : ''}
+                >
+                  Einsetzen
+                </button>
+              </div>
+            `;
+          };
+
+          const html = `
+            <div class="speedup-modal-wrap">
+              <div class="speedup-modal-head">
+                <div>
+                  <h3 class="speedup-modal-title">${escapeHtmlMp(meta.title)}</h3>
+                  <p class="speedup-modal-sub">${escapeHtmlMp(active.label)}</p>
+                </div>
+                <button type="button" class="close-btn" id="btnCloseCenterModal" aria-label="Schließen">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+              </div>
+
+              <div class="speedup-modal-progress">
+                <div class="speedup-modal-prog-row">
+                  <span>Verbleibende Zeit</span>
+                  <span class="mono" id="speedupModalClock">${fmtClock(remSec)}</span>
+                </div>
+                <div class="prog-bar"><div class="prog-fill" id="speedupModalFill" style="width:${pct.toFixed(1)}%"></div></div>
+              </div>
+
+              ${
+                feedback
+                  ? `<div class="speedup-modal-feedback ${feedback.ok ? '' : 'is-warn'}">${escapeHtmlMp(feedback.message)}</div>`
+                  : ''
+              }
+
+              <div class="speedup-modal-scroll">
+                ${
+                  categoryItems.length > 0
+                    ? `
+                      <div>
+                        <div class="speedup-group-title">${escapeHtmlMp(meta.categoryLabel)}</div>
+                        <div class="speedup-item-list">
+                          ${categoryItems.map(renderSpeedupRow).join('')}
+                        </div>
+                      </div>
+                    `
+                    : ''
+                }
+                <div>
+                  <div class="speedup-group-title">Allgemeine Beschleuniger</div>
+                  <div class="speedup-item-list">
+                    ${generalItems.map(renderSpeedupRow).join('')}
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+
+          activeSpeedupModal = { kind, targetId: active.targetId };
+          openCenterModal(html, { keepSpeedupModal: true });
         }
 
         /* =====================================================================
@@ -20066,6 +20465,21 @@ export function initGameRuntime(hooks = {}) {
               switchTab('wilderness');
               return;
             }
+            const openSpeedupBtn = e.target.closest('[data-open-speedup]');
+            if (openSpeedupBtn) {
+              const spec = String(openSpeedupBtn.dataset.openSpeedup || '');
+              SoundFX.play('tap');
+              if (spec === 'build') {
+                openSpeedupModal('build');
+              } else if (spec === 'research') {
+                openSpeedupModal('research');
+              } else if (spec === 'heal') {
+                openSpeedupModal('heal');
+              } else if (spec.startsWith('train:')) {
+                openSpeedupModal('train', spec.slice(6));
+              }
+              return;
+            }
             const sapSpeedupBtn = e.target.closest('[data-sapphire-speedup]');
             if (sapSpeedupBtn) {
               const spec = String(sapSpeedupBtn.dataset.sapphireSpeedup || '');
@@ -20565,7 +20979,7 @@ export function initGameRuntime(hooks = {}) {
             }
             if (
               e.target.id === 'centerModalBackdrop' ||
-              e.target.id === 'btnCloseCenterModal' ||
+              e.target.closest('#btnCloseCenterModal') ||
               e.target.id === 'btnCancelReset' ||
               e.target.closest('#btnCloseDailyLogin')
             ) {
@@ -20602,6 +21016,18 @@ export function initGameRuntime(hooks = {}) {
                 showToast(res.message, 'warn');
               }
               openSettingsModal('giftcodes', { ok: res.ok, message: res.message });
+              return;
+            }
+            const useSpeedupBtn = e.target.closest('[data-use-speedup-item]');
+            if (useSpeedupBtn && activeSpeedupModal) {
+              const itemId = String(useSpeedupBtn.dataset.useSpeedupItem || '');
+              const { kind, targetId } = activeSpeedupModal;
+              const res = applySpeedupItemToQueue(itemId, kind, targetId);
+              if (res.finished) {
+                closeCenterModal();
+              } else if (activeSpeedupModal) {
+                openSpeedupModal(kind, targetId, { ok: res.ok, message: res.message });
+              }
               return;
             }
             if (e.target.id === 'btnMpSaveTribeName') {
@@ -21645,6 +22071,16 @@ export function initGameRuntime(hooks = {}) {
         return accelerateWithSapphires(kind, targetId);
       } catch {
         return false;
+      }
+    },
+    openSpeedupModal(kind, targetId) {
+      try {
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+          SoundFX.play("tap");
+        }
+        openSpeedupModal(kind, targetId || null);
+      } catch {
+        // ignore
       }
     },
     openBarracksBuilding(troopType) {

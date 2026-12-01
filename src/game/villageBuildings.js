@@ -694,3 +694,129 @@ export function completeActiveBuild({
     .map((id) => BUILDINGS[id].name);
   return { name: BUILDINGS[bId].name, level: target, newlyUnlocked };
 }
+
+export const SPEEDUP_QUEUE_META = {
+  build: {
+    kind: 'build',
+    title: 'Bau beschleunigen',
+    categoryLabel: 'Bau-Beschleuniger',
+    accent: '#f59e0b',
+  },
+  train: {
+    kind: 'train',
+    title: 'Ausbildung beschleunigen',
+    categoryLabel: 'Ausbildungs-Beschleuniger',
+    accent: '#fb7185',
+  },
+  research: {
+    kind: 'research',
+    title: 'Forschung beschleunigen',
+    categoryLabel: 'Forschungs-Beschleuniger',
+    accent: '#60a5fa',
+  },
+  heal: {
+    kind: 'heal',
+    title: 'Heilung beschleunigen',
+    categoryLabel: 'Heilungs-Beschleuniger',
+    accent: '#4ade80',
+  },
+  general: {
+    kind: 'general',
+    title: 'Beschleunigen',
+    categoryLabel: 'Allgemeine Beschleuniger',
+    accent: '#2dd4bf',
+  },
+};
+
+export function getMatchingSpeedupDefinitions(inventoryItems, queueKind) {
+  const list = Array.isArray(inventoryItems) ? inventoryItems : [];
+  const sortByDuration = (a, b) => (Number(a.seconds) || 0) - (Number(b.seconds) || 0);
+  const categoryItems = list
+    .filter(
+      (it) =>
+        it &&
+        it.actionType === 'speedup' &&
+        (it.speedupTarget || 'general') === queueKind &&
+        queueKind !== 'general'
+    )
+    .sort(sortByDuration);
+  const generalItems = list
+    .filter(
+      (it) =>
+        it &&
+        it.actionType === 'speedup' &&
+        (it.speedupTarget || 'general') === 'general'
+    )
+    .sort(sortByDuration);
+  return {
+    categoryItems,
+    generalItems,
+    allItems: [...categoryItems, ...generalItems],
+  };
+}
+
+/**
+ * Zerlegt überschüssige Beschleunigerzeit (wenn Laufzeit > Restzeit) in kleinere
+ * vorhandene Beschleuniger (streng kleiner als das genutzte Item).
+ * Bevorzugt zunächst kleinere Stufen derselben Kategorie (z. B. 8h / 1h bei 24h/8h),
+ * danach vorhandene 15m- und 5m-Varianten (Allgemein).
+ */
+export function computeSpeedupExcessRefund({
+  excessSeconds,
+  usedItemSeconds,
+  usedCategory = 'general',
+  inventoryItems = [],
+}) {
+  let rem = Math.max(0, Math.floor(Number(excessSeconds) || 0));
+  const usedSec = Math.max(0, Math.floor(Number(usedItemSeconds) || 0));
+  if (rem < 300 || usedSec <= 300) {
+    return { refunds: [], refundedSeconds: 0, unrefundedSeconds: rem };
+  }
+
+  const speedups = (Array.isArray(inventoryItems) ? inventoryItems : []).filter(
+    (it) => it && it.actionType === 'speedup' && Number(it.seconds) > 0 && Number(it.seconds) < usedSec
+  );
+
+  // Pro Dauer bevorzugen wir zuerst die gleiche Kategorie, sonst Allgemein
+  const byDuration = new Map();
+  for (const it of speedups) {
+    const sec = Number(it.seconds);
+    const target = it.speedupTarget || 'general';
+    if (target !== usedCategory && target !== 'general') continue;
+    const existing = byDuration.get(sec);
+    if (!existing || (target === usedCategory && (existing.speedupTarget || 'general') !== usedCategory)) {
+      byDuration.set(sec, it);
+    }
+  }
+
+  const denominations = Array.from(byDuration.values()).sort(
+    (a, b) => Number(b.seconds) - Number(a.seconds)
+  );
+
+  const refunds = [];
+  let refundedSeconds = 0;
+
+  for (const denom of denominations) {
+    const sec = Number(denom.seconds);
+    if (sec <= 0 || rem < sec) continue;
+    const count = Math.floor(rem / sec);
+    if (count > 0) {
+      refunds.push({
+        itemId: denom.id,
+        name: denom.name,
+        shortLabel: denom.shortLabel || denom.name,
+        seconds: sec,
+        count,
+      });
+      rem -= count * sec;
+      refundedSeconds += count * sec;
+    }
+  }
+
+  return {
+    refunds,
+    refundedSeconds,
+    unrefundedSeconds: rem,
+  };
+}
+

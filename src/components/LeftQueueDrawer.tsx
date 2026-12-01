@@ -16,6 +16,7 @@ interface LeftQueueDrawerProps {
   onOpenWorldMap: (tileX?: number, tileY?: number) => void;
   onOpenDailyLogin: () => void;
   onOpenVip: () => void;
+  onOpenSpeedup: (kind: 'build' | 'research' | 'train' | 'heal', targetId?: string) => void;
 }
 
 type DrawerTab = 'settlement' | 'wilderness' | 'daily';
@@ -82,6 +83,33 @@ const ActionJumpButton: React.FC<{
   </button>
 );
 
+const SpeedupActionButton: React.FC<{
+  onClick: () => void;
+  title: string;
+}> = ({ onClick, title }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    title={title}
+    className="mt-1.5 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-emerald-400/55 bg-gradient-to-b from-emerald-500/30 via-emerald-700/35 to-emerald-950/75 px-2 py-1 text-[10.5px] font-extrabold tracking-wide text-emerald-100 shadow-[inset_0_1px_0_rgba(167,243,208,0.3),0_2px_6px_rgba(0,0,0,0.45)] hover:border-emerald-300 hover:from-emerald-500/45 hover:to-emerald-800/75 active:scale-[0.98] transition"
+  >
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+    </svg>
+    <span>Beschleunigen</span>
+  </button>
+);
+
 export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
   visible,
   queues,
@@ -92,6 +120,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
   onOpenWorldMap,
   onOpenDailyLogin,
   onOpenVip,
+  onOpenSpeedup,
 }) => {
   const [expanded, setExpanded] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<DrawerTab>('settlement');
@@ -275,21 +304,27 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                           : 'Bauschleife 1'}
                       </div>
                       {activeBuild ? (
-                        <div className="relative mt-1 h-4 w-full overflow-hidden rounded-full border border-emerald-500/40 bg-stone-950/90">
-                          <div
-                            className="h-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-lime-400 transition-all duration-500"
-                            style={{
-                              width: `${calcProgressPct(
-                                activeBuild.startedAt,
-                                activeBuild.endsAt,
-                                nowMs
-                              ).toFixed(1)}%`,
-                            }}
+                        <>
+                          <div className="relative mt-1 h-4 w-full overflow-hidden rounded-full border border-emerald-500/40 bg-stone-950/90">
+                            <div
+                              className="h-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-lime-400 transition-all duration-500"
+                              style={{
+                                width: `${calcProgressPct(
+                                  activeBuild.startedAt,
+                                  activeBuild.endsAt,
+                                  nowMs
+                                ).toFixed(1)}%`,
+                              }}
+                            />
+                            <span className="absolute inset-0 flex items-center justify-center font-mono text-[10px] font-extrabold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                              {formatCountdown(activeBuild.endsAt - nowMs)}
+                            </span>
+                          </div>
+                          <SpeedupActionButton
+                            onClick={() => onOpenSpeedup('build', activeBuild.buildingId)}
+                            title={`${activeBuild.buildingName} mit Beschleunigern verkürzen`}
                           />
-                          <span className="absolute inset-0 flex items-center justify-center font-mono text-[10px] font-extrabold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-                            {formatCountdown(activeBuild.endsAt - nowMs)}
-                          </span>
-                        </div>
+                        </>
                       ) : (
                         <div className="text-[11px] font-semibold text-stone-400">
                           Leer
@@ -435,21 +470,27 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                             {job ? `${row.label} (${job.count}×)` : row.label}
                           </div>
                           {job ? (
-                            <div className="relative mt-1 h-4 w-full overflow-hidden rounded-full border border-emerald-500/40 bg-stone-950/90">
-                              <div
-                                className="h-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-lime-400 transition-all duration-500"
-                                style={{
-                                  width: `${calcProgressPct(
-                                    job.startedAt,
-                                    job.endsAt,
-                                    nowMs
-                                  ).toFixed(1)}%`,
-                                }}
+                            <>
+                              <div className="relative mt-1 h-4 w-full overflow-hidden rounded-full border border-emerald-500/40 bg-stone-950/90">
+                                <div
+                                  className="h-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-lime-400 transition-all duration-500"
+                                  style={{
+                                    width: `${calcProgressPct(
+                                      job.startedAt,
+                                      job.endsAt,
+                                      nowMs
+                                    ).toFixed(1)}%`,
+                                  }}
+                                />
+                                <span className="absolute inset-0 flex items-center justify-center font-mono text-[10px] font-extrabold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                                  {formatCountdown(job.endsAt - nowMs)}
+                                </span>
+                              </div>
+                              <SpeedupActionButton
+                                onClick={() => onOpenSpeedup('train', row.key)}
+                                title={`${row.label}-Ausbildung beschleunigen`}
                               />
-                              <span className="absolute inset-0 flex items-center justify-center font-mono text-[10px] font-extrabold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-                                {formatCountdown(job.endsAt - nowMs)}
-                              </span>
-                            </div>
+                            </>
                           ) : (
                             <div className="text-[11px] font-semibold text-stone-400">
                               Leer
@@ -508,21 +549,27 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                         {activeResearch ? activeResearch.techName : 'Forschungszelt'}
                       </div>
                       {activeResearch ? (
-                        <div className="relative mt-1 h-4 w-full overflow-hidden rounded-full border border-emerald-500/40 bg-stone-950/90">
-                          <div
-                            className="h-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-lime-400 transition-all duration-500"
-                            style={{
-                              width: `${calcProgressPct(
-                                activeResearch.startedAt,
-                                activeResearch.endsAt,
-                                nowMs
-                              ).toFixed(1)}%`,
-                            }}
+                        <>
+                          <div className="relative mt-1 h-4 w-full overflow-hidden rounded-full border border-emerald-500/40 bg-stone-950/90">
+                            <div
+                              className="h-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-lime-400 transition-all duration-500"
+                              style={{
+                                width: `${calcProgressPct(
+                                  activeResearch.startedAt,
+                                  activeResearch.endsAt,
+                                  nowMs
+                                ).toFixed(1)}%`,
+                              }}
+                            />
+                            <span className="absolute inset-0 flex items-center justify-center font-mono text-[10px] font-extrabold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                              {formatCountdown(activeResearch.endsAt - nowMs)}
+                            </span>
+                          </div>
+                          <SpeedupActionButton
+                            onClick={() => onOpenSpeedup('research', activeResearch.techId)}
+                            title={`Forschung „${activeResearch.techName}“ beschleunigen`}
                           />
-                          <span className="absolute inset-0 flex items-center justify-center font-mono text-[10px] font-extrabold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-                            {formatCountdown(activeResearch.endsAt - nowMs)}
-                          </span>
-                        </div>
+                        </>
                       ) : (
                         <div className="text-[11px] font-semibold text-stone-400">
                           Leer
