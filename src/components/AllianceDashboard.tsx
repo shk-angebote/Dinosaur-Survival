@@ -22,6 +22,8 @@ import {
   ALLIANCE_SKILL_BRANCHES,
   ALLIANCE_SKILL_MAP,
   ALLIANCE_SKILLS,
+  ALLIANCE_TAG_FORMAT_ERROR,
+  ALLIANCE_TAG_REGEX,
   ALLIANCE_TERRITORY_FIELD_SIZE,
   ALLIANCE_TOTEM_BUILD_COST,
   ALLIANCE_WAREHOUSE_DONATE_PRESETS,
@@ -39,6 +41,8 @@ import {
   hasWarehouseResources,
   isSkillPrerequisiteMet,
   isTileInside15x15Field,
+  isValidAllianceTag,
+  sanitizeAllianceTagInput,
   type AllianceSkillBranch,
   type AllianceSkillDefinition,
 } from '../shared/allianceConfig';
@@ -398,6 +402,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   // Create form state
   const [createName, setCreateName] = useState('');
   const [createTag, setCreateTag] = useState('');
+  const [createNameError, setCreateNameError] = useState<string | null>(null);
+  const [createTagError, setCreateTagError] = useState<string | null>(null);
   const [createDesc, setCreateDesc] = useState('');
   const [createColor, setCreateColor] = useState(ALLIANCE_EMBLEM_COLORS[0].hex);
   const [createOpenJoin, setCreateOpenJoin] = useState(true);
@@ -557,6 +563,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   useEffect(() => {
     if (!open) return;
     setFeedback(null);
+    setCreateNameError(null);
+    setCreateTagError(null);
     if (myAlliance && (activeTab === 'discover' || activeTab === 'create')) {
       setActiveTab('members');
     } else if (!myAlliance && activeTab !== 'discover' && activeTab !== 'create') {
@@ -823,18 +831,88 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     activeTab,
   ]);
 
+  const validateCreateName = (rawName: string): string | null => {
+    const cleanName = rawName.trim();
+    if (cleanName.length < 3) {
+      return 'Bitte mindestens 3 Zeichen für den Allianznamen eingeben.';
+    }
+    const nameLower = cleanName.toLowerCase();
+    const isDuplicate = alliances.some((a) => a.name.trim().toLowerCase() === nameLower);
+    if (isDuplicate) {
+      return 'Bereits vergeben: Dieser Allianzname existiert auf diesem Server bereits.';
+    }
+    return null;
+  };
+
+  const validateCreateTag = (rawTag: string): string | null => {
+    const upper = rawTag.trim().toUpperCase();
+    if (!ALLIANCE_TAG_REGEX.test(upper)) {
+      return ALLIANCE_TAG_FORMAT_ERROR;
+    }
+    const isDuplicate = alliances.some((a) => a.tag.trim().toUpperCase() === upper);
+    if (isDuplicate) {
+      return `Bereits vergeben: Das Kürzel [${upper}] existiert auf diesem Server bereits.`;
+    }
+    return null;
+  };
+
+  const handleCreateNameChange = (value: string) => {
+    setCreateName(value);
+    const trimmed = value.trim();
+    if (trimmed.length === 0) {
+      setCreateNameError(null);
+      return;
+    }
+    const nameLower = trimmed.toLowerCase();
+    const isDuplicate = alliances.some((a) => a.name.trim().toLowerCase() === nameLower);
+    if (isDuplicate) {
+      setCreateNameError('Bereits vergeben: Dieser Allianzname existiert auf diesem Server bereits.');
+    } else if (trimmed.length >= 3) {
+      setCreateNameError(null);
+    }
+  };
+
+  const handleCreateTagChange = (rawValue: string) => {
+    const upper = rawValue.toUpperCase();
+    const sanitized = sanitizeAllianceTagInput(upper);
+    const hadInvalidChars = /[^A-Z]/.test(upper);
+    setCreateTag(sanitized);
+
+    if (hadInvalidChars) {
+      setCreateTagError(ALLIANCE_TAG_FORMAT_ERROR);
+      return;
+    }
+    if (sanitized.length === 3) {
+      const isDuplicate = alliances.some((a) => a.tag.trim().toUpperCase() === sanitized);
+      if (isDuplicate) {
+        setCreateTagError(`Bereits vergeben: Das Kürzel [${sanitized}] existiert auf diesem Server bereits.`);
+      } else {
+        setCreateTagError(null);
+      }
+      return;
+    }
+    setCreateTagError(null);
+  };
+
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = createName.trim();
-    const cleanTag = createTag.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (cleanName.length < 3) {
-      setFeedback({ kind: 'err', text: 'Bitte mindestens 3 Zeichen für den Allianznamen eingeben.' });
+    const cleanTag = createTag.trim().toUpperCase();
+
+    const nameErr = validateCreateName(cleanName);
+    const tagErr = validateCreateTag(cleanTag);
+    setCreateNameError(nameErr);
+    setCreateTagError(tagErr);
+
+    if (nameErr) {
+      setFeedback({ kind: 'err', text: nameErr });
       return;
     }
-    if (cleanTag.length < 2 || cleanTag.length > 5) {
-      setFeedback({ kind: 'err', text: 'Das Kürzel [TAG] benötigt 2 bis 5 Buchstaben oder Zahlen.' });
+    if (tagErr) {
+      setFeedback({ kind: 'err', text: tagErr });
       return;
     }
+
     setBusyKey('create');
     const res = await createAlliance({
       name: cleanName,
@@ -851,6 +929,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     if (res.ok && res.alliance) {
       setCreateName('');
       setCreateTag('');
+      setCreateNameError(null);
+      setCreateTagError(null);
       setCreateDesc('');
       setActiveTab('members');
       setFeedback({
@@ -858,7 +938,13 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
         text: `Allianz [${res.alliance.tag}] ${res.alliance.name} gegründet! Du bist Anführer (R5).`,
       });
     } else {
-      setFeedback({ kind: 'err', text: res.error || 'Allianz konnte nicht erstellt werden.' });
+      const errMsg = res.error || 'Allianz konnte nicht erstellt werden.';
+      if (errMsg.toLowerCase().includes('kürzel')) {
+        setCreateTagError(errMsg);
+      } else if (errMsg.toLowerCase().includes('allianzname')) {
+        setCreateNameError(errMsg);
+      }
+      setFeedback({ kind: 'err', text: errMsg });
     }
   };
 
@@ -1327,7 +1413,10 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   const handleSelectDashboardTab = (tabId: DashboardTab) => {
     setActiveTab(tabId);
     if (tabId === 'discover') {
+      setSearchResults(null);
       void runSearch(searchQuery, onlyOpen, sortBy);
+    } else if (tabId === 'create') {
+      void searchAlliances({ sort: 'power' });
     } else if (tabId === 'chat') {
       setUnreadChat(0);
     }
@@ -1506,7 +1595,14 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                           maxLength={40}
                           placeholder="Nach Allianzname, [TAG] oder Anführer suchen..."
                           value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
+                          onChange={(e) => {
+                            const nextVal = e.target.value;
+                            setSearchQuery(nextVal);
+                            if (nextVal.trim() === '' && searchResults !== null) {
+                              setSearchResults(null);
+                              void runSearch('', onlyOpen, sortBy);
+                            }
+                          }}
                         />
                         <button
                           type="submit"
@@ -1649,23 +1745,44 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                             maxLength={32}
                             placeholder="z. B. Caldera-Wächter"
                             value={createName}
-                            onChange={(e) => setCreateName(e.target.value)}
+                            aria-invalid={Boolean(createNameError)}
+                            onChange={(e) => handleCreateNameChange(e.target.value)}
+                            onBlur={() => {
+                              if (createName.trim().length > 0) {
+                                setCreateNameError(validateCreateName(createName));
+                              }
+                            }}
                           />
+                          {createNameError && (
+                            <span className="text-[11px] font-medium text-red-400">
+                              {createNameError}
+                            </span>
+                          )}
                         </label>
                         <label className="ali-field">
-                          <span>Kürzel [TAG] (2–5 Zeichen)</span>
+                          <span>Kürzel [TAG] (3 Großbuchstaben A-Z)</span>
                           <input
                             className="ali-input mono"
                             type="text"
                             required
-                            minLength={2}
-                            maxLength={5}
-                            placeholder="CLD"
+                            minLength={3}
+                            maxLength={3}
+                            pattern="[A-Z]{3}"
+                            placeholder="ZOO"
                             value={createTag}
-                            onChange={(e) =>
-                              setCreateTag(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))
-                            }
+                            aria-invalid={Boolean(createTagError)}
+                            onChange={(e) => handleCreateTagChange(e.target.value)}
+                            onBlur={() => {
+                              if (createTag.length > 0) {
+                                setCreateTagError(validateCreateTag(createTag));
+                              }
+                            }}
                           />
+                          {createTagError && (
+                            <span className="text-[11px] font-medium text-red-400">
+                              {createTagError}
+                            </span>
+                          )}
                         </label>
                       </div>
 
@@ -2298,6 +2415,9 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                           >
                             <div className="ali-chat-meta">
                               <span className="ali-chat-sender">
+                                {!m.isSystem && myAlliance && isValidAllianceTag(myAlliance.tag)
+                                  ? `[${myAlliance.tag}] `
+                                  : ''}
                                 {m.tribeName}
                                 {!m.isSystem && (
                                   <span

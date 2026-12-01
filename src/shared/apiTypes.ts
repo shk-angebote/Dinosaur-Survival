@@ -379,6 +379,7 @@ export interface WorldAllianceNodeDTO {
 
 export interface AllianceSummaryDTO {
   allianceId: string;
+  serverId?: string;
   name: string;
   tag: string;
   description: string;
@@ -388,6 +389,7 @@ export interface AllianceSummaryDTO {
   leaderTribeName: string;
   memberCount: number;
   memberLimit: number;
+  memberUids?: string[];
   totalPower: number;
   territoryCenter: { tileX: number; tileY: number };
   territoryRadius: number;

@@ -30,6 +30,7 @@ import {
   computeAllianceTerritoryStats,
   createEmptyWarehouse,
   isTileInside15x15Field,
+  normalizeAllianceServerId,
 } from '../shared/allianceConfig.ts';
 import { getStaticWorldTileState, TILE_FREE } from '../shared/gameEngine.ts';
 import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs.ts';
@@ -808,10 +809,12 @@ export class PersistentWorldStore {
 
     return {
       ...alliance,
+      serverId: normalizeAllianceServerId(alliance.serverId),
       leaderUid: leader ? leader.uid : alliance.leaderUid,
       leaderTribeName: leader ? leader.tribeName : alliance.leaderTribeName,
       memberCount: members.length,
       memberLimit: stats.memberLimit,
+      memberUids: members.map((m) => m.uid),
       totalPower,
       territoryCenter: hq ? { tileX: hq.tileX, tileY: hq.tileY } : alliance.territoryCenter,
       territoryRadius: stats.territoryRadius,
@@ -837,6 +840,7 @@ export class PersistentWorldStore {
     const norm = this.normalizeAlliance(alliance);
     return {
       allianceId: norm.allianceId,
+      serverId: normalizeAllianceServerId(norm.serverId),
       name: norm.name,
       tag: norm.tag,
       description: norm.description,
@@ -846,6 +850,7 @@ export class PersistentWorldStore {
       leaderTribeName: norm.leaderTribeName,
       memberCount: norm.memberCount,
       memberLimit: norm.memberLimit,
+      memberUids: norm.members.map((m) => m.uid),
       totalPower: norm.totalPower,
       territoryCenter: norm.territoryCenter,
       territoryRadius: norm.territoryRadius,
@@ -861,10 +866,35 @@ export class PersistentWorldStore {
     };
   }
 
-  getAllianceSummaries(): AllianceSummaryDTO[] {
+  getAllianceSummaries(serverId?: string): AllianceSummaryDTO[] {
+    const targetServerId = serverId ? normalizeAllianceServerId(serverId) : null;
     return Array.from(this.alliances.values())
+      .filter((a) => !targetServerId || normalizeAllianceServerId(a.serverId) === targetServerId)
       .map((a) => this.toAllianceSummary(a))
       .sort((a, b) => b.totalPower - a.totalPower || b.memberCount - a.memberCount || a.createdAt - b.createdAt);
+  }
+
+  findDuplicateAllianceOnServer(
+    serverId: string,
+    name: string,
+    tag: string
+  ): { nameTaken: boolean; tagTaken: boolean } {
+    const targetServerId = normalizeAllianceServerId(serverId);
+    const nameLower = name.trim().toLowerCase();
+    const tagUpper = tag.trim().toUpperCase();
+    let nameTaken = false;
+    let tagTaken = false;
+    for (const existing of this.alliances.values()) {
+      if (normalizeAllianceServerId(existing.serverId) !== targetServerId) continue;
+      if (existing.name.trim().toLowerCase() === nameLower) {
+        nameTaken = true;
+      }
+      if (existing.tag.trim().toUpperCase() === tagUpper) {
+        tagTaken = true;
+      }
+      if (nameTaken && tagTaken) break;
+    }
+    return { nameTaken, tagTaken };
   }
 
   getAllianceNodes(): WorldAllianceNodeDTO[] {
@@ -1014,8 +1044,12 @@ export class PersistentWorldStore {
     };
   }
 
-  getAllianceByUid(uid: string): AllianceDTO | null {
+  getAllianceByUid(uid: string, serverId?: string): AllianceDTO | null {
+    const targetServerId = serverId ? normalizeAllianceServerId(serverId) : null;
     for (const a of this.alliances.values()) {
+      if (targetServerId && normalizeAllianceServerId(a.serverId) !== targetServerId) {
+        continue;
+      }
       if (a.members.some((m) => m.uid === uid)) {
         return this.normalizeAlliance(a);
       }

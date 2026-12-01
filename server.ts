@@ -55,6 +55,8 @@ import {
   ALLIANCE_RESOURCE_LABELS,
   ALLIANCE_SKILL_MAP,
   ALLIANCE_STRUCTURE_MIN_SPACING,
+  ALLIANCE_TAG_FORMAT_ERROR,
+  ALLIANCE_TAG_REGEX,
   ALLIANCE_TERRITORY_FIELD_SIZE,
   ALLIANCE_TOTEM_BUILD_COST,
   ALLIANCE_WAREHOUSE_XP_PER_UNIT,
@@ -72,6 +74,7 @@ import {
   hasWarehouseResources,
   isSkillPrerequisiteMet,
   isValidAllianceRank,
+  normalizeAllianceServerId,
 } from './src/shared/allianceConfig.ts';
 import { getPublicGameConfig } from './src/shared/gameConfig.ts';
 import {
@@ -234,7 +237,7 @@ async function startServer() {
       nodeOccupants: Array.from(worldStore.nodeOccupants.values()),
       dynamicSpawns: Array.from(worldStore.dynamicSpawns.values()),
       volcano: volcanoSync.state,
-      alliances: worldStore.getAllianceSummaries(),
+      alliances: worldStore.getAllianceSummaries(DEFAULT_ACTIVE_SERVER_ID),
       allianceNodes: worldStore.getAllianceNodes(),
     };
   }
@@ -1288,11 +1291,15 @@ async function startServer() {
 
   // 17a. Allianz-Verzeichnis & Such-Tool (Name, [TAG], Anführer, Filter, Sortierung)
   app.get('/api/v1/alliances', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const serverId = normalizeAllianceServerId(
+      typeof req.query.serverId === 'string' ? req.query.serverId : DEFAULT_ACTIVE_SERVER_ID
+    );
     const q = sanitizeText(typeof req.query.q === 'string' ? req.query.q : '', 40).toLowerCase();
     const onlyOpen = req.query.onlyOpen === '1' || req.query.onlyOpen === 'true';
     const sort = typeof req.query.sort === 'string' ? req.query.sort : 'power';
 
-    let list = worldStore.getAllianceSummaries();
+    let list = worldStore.getAllianceSummaries(serverId);
     if (onlyOpen) {
       list = list.filter((a) => a.openJoin && a.memberCount < a.memberLimit);
     }
@@ -1314,19 +1321,22 @@ async function startServer() {
 
     res.json({
       ok: true,
-      alliances: list.slice(0, 80),
+      alliances: list,
       serverTimeMs: Date.now(),
     });
   });
 
   // 17b. Eigene Allianz & privater Allianzchat (nur für Mitglieder)
   app.get('/api/v1/alliances/mine', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     const identity = await verifyBearerHeader(req.headers.authorization);
     if (!identity) {
       res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
       return;
     }
-    const alliance = worldStore.getAllianceByUid(identity.uid);
+    const serverId =
+      typeof req.query.serverId === 'string' ? normalizeAllianceServerId(req.query.serverId) : undefined;
+    const alliance = worldStore.getAllianceByUid(identity.uid, serverId);
     const chat = alliance ? worldStore.getAllianceChat(alliance.allianceId) : [];
     res.json({
       ok: true,
@@ -1343,12 +1353,9 @@ async function startServer() {
       res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
       return;
     }
-    if (worldStore.getAllianceByUid(identity.uid)) {
-      res.status(409).json({ ok: false, error: 'Du bist bereits Mitglied einer Allianz.' });
-      return;
-    }
 
     const body = (req.body || {}) as {
+      serverId?: string;
       name?: string;
       tag?: string;
       description?: string;
@@ -1361,30 +1368,40 @@ async function startServer() {
       tileY?: number;
     };
 
+    const serverId = normalizeAllianceServerId(body.serverId ?? DEFAULT_ACTIVE_SERVER_ID);
+
+    if (worldStore.getAllianceByUid(identity.uid, serverId)) {
+      res.status(409).json({ ok: false, error: 'Du bist bereits Mitglied einer Allianz.' });
+      return;
+    }
+
     const name = sanitizeText(body.name, 32);
     if (name.length < 3) {
       res.status(400).json({ ok: false, error: 'Allianzname muss zwischen 3 und 32 Zeichen lang sein.' });
       return;
     }
-    const rawTag = sanitizeText(body.tag, 5)
-      .toUpperCase()
-      .replace(/[^A-Z0-9]/g, '');
-    if (rawTag.length < 2 || rawTag.length > 5) {
-      res.status(400).json({ ok: false, error: 'Allianz-Kürzel [TAG] muss 2 bis 5 Buchstaben/Zahlen haben.' });
+    const rawTag = sanitizeText(body.tag, 20).toUpperCase();
+    if (!ALLIANCE_TAG_REGEX.test(rawTag)) {
+      res.status(400).json({ ok: false, error: ALLIANCE_TAG_FORMAT_ERROR });
       return;
     }
     const description =
       sanitizeText(body.description, 160) || 'Gemeinsam stark in der vulkanischen Urzeit.';
 
-    for (const existing of worldStore.alliances.values()) {
-      if (existing.name.toLowerCase() === name.toLowerCase()) {
-        res.status(409).json({ ok: false, error: 'Dieser Allianzname ist bereits vergeben.' });
-        return;
-      }
-      if (existing.tag.toLowerCase() === rawTag.toLowerCase()) {
-        res.status(409).json({ ok: false, error: `Das Kürzel [${rawTag}] ist bereits vergeben.` });
-        return;
-      }
+    const dup = worldStore.findDuplicateAllianceOnServer(serverId, name, rawTag);
+    if (dup.nameTaken) {
+      res.status(409).json({
+        ok: false,
+        error: 'Bereits vergeben: Dieser Allianzname existiert auf diesem Server bereits.',
+      });
+      return;
+    }
+    if (dup.tagTaken) {
+      res.status(409).json({
+        ok: false,
+        error: `Bereits vergeben: Das Kürzel [${rawTag}] existiert auf diesem Server bereits.`,
+      });
+      return;
     }
 
     const rawColor = typeof body.emblemColor === 'string' ? body.emblemColor.trim().toLowerCase() : '';
@@ -1426,6 +1443,7 @@ async function startServer() {
 
     const created = worldStore.upsertAlliance({
       allianceId,
+      serverId,
       name,
       tag: rawTag,
       description,
@@ -1500,16 +1518,18 @@ async function startServer() {
       return;
     }
     const body = (req.body || {}) as {
+      serverId?: string;
       allianceId?: string;
       tribeName?: string;
       bonfireLevel?: number;
       power?: number;
     };
+    const requestedServerId = body.serverId ? normalizeAllianceServerId(body.serverId) : null;
     if (!isValidId(body.allianceId)) {
       res.status(400).json({ ok: false, error: 'Ungültige Allianz-ID.' });
       return;
     }
-    const existingMembership = worldStore.getAllianceByUid(identity.uid);
+    const existingMembership = worldStore.getAllianceByUid(identity.uid, requestedServerId ?? undefined);
     if (existingMembership) {
       if (existingMembership.allianceId === body.allianceId) {
         res.json({
@@ -1530,7 +1550,10 @@ async function startServer() {
       return;
     }
     const target = worldStore.alliances.get(body.allianceId);
-    if (!target) {
+    if (
+      !target ||
+      (requestedServerId && normalizeAllianceServerId(target.serverId) !== requestedServerId)
+    ) {
       res.status(404).json({ ok: false, error: 'Allianz nicht gefunden oder bereits aufgelöst.' });
       return;
     }

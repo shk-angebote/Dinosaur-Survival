@@ -24,6 +24,8 @@ import {
   ALLIANCE_RESOURCE_LABELS,
   ALLIANCE_SKILL_MAP,
   ALLIANCE_STRUCTURE_MIN_SPACING,
+  ALLIANCE_TAG_FORMAT_ERROR,
+  ALLIANCE_TAG_REGEX,
   ALLIANCE_TERRITORY_FIELD_SIZE,
   ALLIANCE_TOTEM_BUILD_COST,
   ALLIANCE_WAREHOUSE_XP_PER_UNIT,
@@ -41,6 +43,7 @@ import {
   hasWarehouseResources,
   isSkillPrerequisiteMet,
   isValidAllianceRank,
+  normalizeAllianceServerId,
 } from '../shared/allianceConfig';
 import { getStaticWorldTileState, TILE_FREE } from '../shared/gameEngine';
 
@@ -97,8 +100,14 @@ function writeChatRecord(rec: Record<string, AllianceChatMessageDTO[]>): void {
 }
 
 export function toAllianceSummary(a: AllianceDTO): AllianceSummaryDTO {
+  const memberUids = Array.isArray(a.members)
+    ? a.members.map((m) => m.uid)
+    : Array.isArray(a.memberUids)
+      ? a.memberUids
+      : [];
   return {
     allianceId: a.allianceId,
+    serverId: normalizeAllianceServerId(a.serverId),
     name: a.name,
     tag: a.tag,
     description: a.description,
@@ -108,6 +117,7 @@ export function toAllianceSummary(a: AllianceDTO): AllianceSummaryDTO {
     leaderTribeName: a.leaderTribeName,
     memberCount: a.memberCount,
     memberLimit: a.memberLimit,
+    memberUids,
     totalPower: a.totalPower,
     territoryCenter: a.territoryCenter,
     territoryRadius: a.territoryRadius,
@@ -138,7 +148,9 @@ function normalizeAlliance(alliance: AllianceDTO): AllianceDTO {
   const totems = Array.isArray(alliance.totems) ? alliance.totems : [];
   return {
     ...alliance,
+    serverId: normalizeAllianceServerId(alliance.serverId),
     members,
+    memberUids: members.map((m) => m.uid),
     leaderUid: leader?.uid || alliance.leaderUid,
     leaderTribeName: leader?.tribeName || alliance.leaderTribeName,
     memberCount: members.length,
@@ -189,9 +201,14 @@ function pushActivity(
 
 function findAllianceByUid(
   rec: Record<string, AllianceDTO>,
-  uid: string
+  uid: string,
+  serverId?: string
 ): AllianceDTO | null {
+  const targetServerId = serverId ? normalizeAllianceServerId(serverId) : null;
   for (const ali of Object.values(rec)) {
+    if (targetServerId && normalizeAllianceServerId(ali.serverId) !== targetServerId) {
+      continue;
+    }
     if (Array.isArray(ali.members) && ali.members.some((m) => m.uid === uid)) {
       return ali;
     }
@@ -200,12 +217,16 @@ function findAllianceByUid(
 }
 
 export function localGetAllAllianceSummaries(params?: {
+  serverId?: string;
   q?: string;
   onlyOpen?: boolean;
   sort?: 'power' | 'members' | 'newest';
 }): AllianceSummaryDTO[] {
   const rec = readAlliancesRecord();
-  let list = Object.values(rec).map((a) => toAllianceSummary(normalizeAlliance(a)));
+  const targetServerId = normalizeAllianceServerId(params?.serverId);
+  let list = Object.values(rec)
+    .filter((a) => normalizeAllianceServerId(a.serverId) === targetServerId)
+    .map((a) => toAllianceSummary(normalizeAlliance(a)));
   const q = sanitizeText(params?.q || '', 40).toLowerCase();
   if (params?.onlyOpen) {
     list = list.filter((a) => a.openJoin && a.memberCount < a.memberLimit);
@@ -225,15 +246,18 @@ export function localGetAllAllianceSummaries(params?: {
   } else {
     list.sort((a, b) => b.totalPower - a.totalPower || b.memberCount - a.memberCount);
   }
-  return list.slice(0, 80);
+  return list;
 }
 
-export function localGetMyAlliance(uid: string): {
+export function localGetMyAlliance(
+  uid: string,
+  serverId?: string
+): {
   alliance: AllianceDTO | null;
   chat: AllianceChatMessageDTO[];
 } {
   const rec = readAlliancesRecord();
-  const found = findAllianceByUid(rec, uid);
+  const found = findAllianceByUid(rec, uid, serverId);
   if (!found) return { alliance: null, chat: [] };
   const normalized = normalizeAlliance(found);
   const chats = readChatRecord();
@@ -246,6 +270,7 @@ export function localGetMyAlliance(uid: string): {
 export function localCreateAlliance(
   uid: string,
   payload: {
+    serverId?: string;
     name: string;
     tag: string;
     description: string;
@@ -258,8 +283,9 @@ export function localCreateAlliance(
     tileY: number;
   }
 ): { ok: boolean; alliance?: AllianceDTO; chat?: AllianceChatMessageDTO[]; error?: string } {
+  const serverId = normalizeAllianceServerId(payload.serverId);
   const rec = readAlliancesRecord();
-  if (findAllianceByUid(rec, uid)) {
+  if (findAllianceByUid(rec, uid, serverId)) {
     return { ok: false, error: 'Du bist bereits Mitglied einer Allianz.' };
   }
 
@@ -267,18 +293,17 @@ export function localCreateAlliance(
   if (name.length < 3) {
     return { ok: false, error: 'Allianzname muss zwischen 3 und 32 Zeichen lang sein.' };
   }
-  const rawTag = sanitizeText(payload.tag, 5)
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '');
-  if (rawTag.length < 2 || rawTag.length > 5) {
-    return { ok: false, error: 'Allianz-Kürzel [TAG] muss 2 bis 5 Buchstaben/Zahlen haben.' };
+  const rawTag = sanitizeText(payload.tag, 20).toUpperCase();
+  if (!ALLIANCE_TAG_REGEX.test(rawTag)) {
+    return { ok: false, error: ALLIANCE_TAG_FORMAT_ERROR };
   }
   for (const existing of Object.values(rec)) {
+    if (normalizeAllianceServerId(existing.serverId) !== serverId) continue;
     if (existing.name.toLowerCase() === name.toLowerCase()) {
-      return { ok: false, error: 'Dieser Allianzname ist bereits vergeben.' };
+      return { ok: false, error: 'Bereits vergeben: Dieser Allianzname existiert auf diesem Server bereits.' };
     }
-    if (existing.tag.toLowerCase() === rawTag.toLowerCase()) {
-      return { ok: false, error: `Das Kürzel [${rawTag}] ist bereits vergeben.` };
+    if (existing.tag.toUpperCase() === rawTag) {
+      return { ok: false, error: `Bereits vergeben: Das Kürzel [${rawTag}] existiert auf diesem Server bereits.` };
     }
   }
 
@@ -307,6 +332,7 @@ export function localCreateAlliance(
 
   const created = normalizeAlliance({
     allianceId,
+    serverId,
     name,
     tag: rawTag,
     description,
@@ -364,14 +390,21 @@ export function localCreateAlliance(
 
 export function localJoinAlliance(
   uid: string,
-  payload: { allianceId: string; tribeName: string; bonfireLevel: number; power: number }
+  payload: {
+    serverId?: string;
+    allianceId: string;
+    tribeName: string;
+    bonfireLevel: number;
+    power: number;
+  }
 ): { ok: boolean; alliance?: AllianceDTO; chat?: AllianceChatMessageDTO[]; error?: string } {
+  const serverId = normalizeAllianceServerId(payload.serverId);
   const rec = readAlliancesRecord();
-  if (findAllianceByUid(rec, uid)) {
+  if (findAllianceByUid(rec, uid, serverId)) {
     return { ok: false, error: 'Du bist bereits Mitglied einer Allianz.' };
   }
   const target = rec[payload.allianceId];
-  if (!target) {
+  if (!target || normalizeAllianceServerId(target.serverId) !== serverId) {
     return { ok: false, error: 'Allianz nicht gefunden.' };
   }
   const normalized = normalizeAlliance(target);

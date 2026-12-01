@@ -415,20 +415,26 @@ export async function postVolcanoAttack(
 }
 
 export async function fetchAlliances(params?: {
+  serverId?: string;
   q?: string;
   onlyOpen?: boolean;
   sort?: 'power' | 'members' | 'newest';
 }): Promise<ApiStructuredResult & { alliances?: AllianceSummaryDTO[]; serverTimeMs?: number }> {
   const sp = new URLSearchParams();
+  if (params?.serverId) sp.set('serverId', params.serverId);
   if (params?.q && params.q.trim()) sp.set('q', params.q.trim());
   if (params?.onlyOpen) sp.set('onlyOpen', '1');
   if (params?.sort) sp.set('sort', params.sort);
   const qs = sp.toString();
-  return fetchStructuredJson(`/api/v1/alliances${qs ? `?${qs}` : ''}`, { method: 'GET' });
+  return fetchStructuredJson(`/api/v1/alliances${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+    cache: 'no-store',
+  });
 }
 
 export async function fetchMyAlliance(
-  bearerToken: string
+  bearerToken: string,
+  serverId?: string
 ): Promise<
   ApiStructuredResult & {
     alliance?: AllianceDTO | null;
@@ -436,11 +442,17 @@ export async function fetchMyAlliance(
     serverTimeMs?: number;
   }
 > {
-  return fetchStructuredJson('/api/v1/alliances/mine', { method: 'GET' }, bearerToken);
+  const qs = serverId ? `?serverId=${encodeURIComponent(serverId)}` : '';
+  return fetchStructuredJson(
+    `/api/v1/alliances/mine${qs}`,
+    { method: 'GET', cache: 'no-store' },
+    bearerToken
+  );
 }
 
 export async function postCreateAlliance(
   payload: {
+    serverId?: string;
     name: string;
     tag: string;
     description: string;
@@ -469,6 +481,7 @@ export async function postCreateAlliance(
 
 export async function postJoinAlliance(
   payload: {
+    serverId?: string;
     allianceId: string;
     tribeName: string;
     bonfireLevel: number;

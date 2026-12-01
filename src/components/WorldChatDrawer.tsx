@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMultiplayer } from '../hooks/useMultiplayer';
-import { ALLIANCE_RANKS } from '../shared/allianceConfig';
+import { ALLIANCE_RANKS, isValidAllianceTag } from '../shared/allianceConfig';
 import type { ServerEventCategory, WorldChatMessageDTO } from '../shared/apiTypes';
 import {
   extractSharedReportFromChatMessage,
@@ -60,6 +60,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
   const {
     session,
     chat,
+    alliances,
     myAlliance,
     allianceChat,
     onlinePlayers,
@@ -192,21 +193,38 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
-  const myAllianceMemberUids = useMemo(() => {
-    const set = new Set<string>();
-    if (myAlliance?.members) {
-      for (const m of myAlliance.members) {
-        if (m.uid) set.add(m.uid);
+  const myAllianceTag = useMemo(() => {
+    const raw = myAlliance?.tag?.trim().toUpperCase();
+    return isValidAllianceTag(raw) ? raw : null;
+  }, [myAlliance]);
+
+  const allianceTagByUid = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const ali of alliances) {
+      const tag = ali.tag?.trim().toUpperCase();
+      if (!isValidAllianceTag(tag)) continue;
+      if (Array.isArray(ali.memberUids)) {
+        for (const uid of ali.memberUids) {
+          if (uid) map.set(uid, tag);
+        }
+      }
+      if (ali.leaderUid && !map.has(ali.leaderUid)) {
+        map.set(ali.leaderUid, tag);
       }
     }
-    return set;
-  }, [myAlliance]);
+    if (myAlliance && myAllianceTag) {
+      for (const m of myAlliance.members || []) {
+        if (m.uid) map.set(m.uid, myAllianceTag);
+      }
+    }
+    return map;
+  }, [alliances, myAlliance, myAllianceTag]);
 
   const previewLines = useMemo<ChatPreviewLine[]>(() => {
     const items: ChatPreviewLine[] = [];
 
     for (const m of worldMessages) {
-      const tag = myAlliance && myAllianceMemberUids.has(m.uid) ? myAlliance.tag : undefined;
+      const tag = allianceTagByUid.get(m.uid);
       items.push({
         id: `w:${m.messageId}`,
         tag,
@@ -233,7 +251,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
       for (const m of allianceChat) {
         items.push({
           id: `a:${m.messageId}`,
-          tag: m.isSystem ? undefined : myAlliance.tag,
+          tag: m.isSystem || !myAllianceTag ? undefined : myAllianceTag,
           sender: m.tribeName || myAlliance.name,
           text: stripSharedReportToken(m.text),
           channel: 'alliance',
@@ -245,7 +263,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
 
     items.sort((a, b) => a.createdAt - b.createdAt);
     return items.slice(-2);
-  }, [worldMessages, serverEventMessages, allianceChat, myAlliance, myAllianceMemberUids]);
+  }, [worldMessages, serverEventMessages, allianceChat, myAlliance, myAllianceTag, allianceTagByUid]);
 
   const handleSelectChannel = (nextChannel: ChatChannel) => {
     setChannel(nextChannel);
@@ -359,9 +377,11 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
 
   const headerTitle = showingServerEvents
     ? 'Server Ereignisse'
-    : showingAlliance && myAlliance
-      ? `[${myAlliance.tag}] Allianz-Chat`
-      : 'Welt-Chat';
+    : showingAlliance && myAllianceTag
+      ? `[${myAllianceTag}] Allianz-Chat`
+      : showingAlliance
+        ? 'Allianz-Chat'
+        : 'Welt-Chat';
 
   const headerSub = showingServerEvents
     ? `${serverEventMessages.length} ${serverEventMessages.length === 1 ? 'Ereignis' : 'Ereignisse'} · Live-Chronik`
@@ -514,7 +534,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
               className={`mp-chat-chan-btn${channel === 'alliance' ? ' active' : ''}`}
               onClick={() => handleSelectChannel('alliance')}
             >
-              <span>Allianz [{myAlliance.tag}]</span>
+              <span>{myAllianceTag ? `Allianz [${myAllianceTag}]` : 'Allianz'}</span>
               {unreadAlliance > 0 && channel !== 'alliance' && (
                 <span className="mp-chat-chan-badge mono">
                   {unreadAlliance > 99 ? '99+' : unreadAlliance}
@@ -572,7 +592,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
                   >
                     <div className="mp-chat-msg-meta">
                       <span className="mp-chat-sender">
-                        {!m.isSystem && myAlliance ? `[${myAlliance.tag}]` : ''}
+                        {!m.isSystem && myAllianceTag ? `[${myAllianceTag}] ` : ''}
                         {m.tribeName || 'Stamm'}
                         {!m.isSystem && (
                           <span className="mp-chat-lvl" style={{ color: rMeta.color }}>
@@ -600,7 +620,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
           ) : (
             worldMessages.map((m) => {
               const isMine = session.uid === m.uid;
-              const tag = myAlliance && myAllianceMemberUids.has(m.uid) ? myAlliance.tag : undefined;
+              const tag = allianceTagByUid.get(m.uid);
               const dt = new Date(m.createdAt || Date.now());
               const timeStr = `${String(dt.getHours()).padStart(2, '0')}:${String(
                 dt.getMinutes()
@@ -610,7 +630,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
                 <div key={m.messageId} className={`mp-chat-msg${isMine ? ' is-mine' : ''}`}>
                   <div className="mp-chat-msg-meta">
                     <span className="mp-chat-sender">
-                      {tag ? `[${tag}]` : ''}
+                      {tag ? `[${tag}] ` : ''}
                       {m.tribeName || 'Stamm'}{' '}
                       <span className="mp-chat-lvl">· Feuer St.{m.bonfireLevel || 1}</span>
                     </span>
@@ -643,9 +663,11 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
               type="text"
               maxLength={240}
               placeholder={
-                showingAlliance && myAlliance
-                  ? `Nachricht an [${myAlliance.tag}]...`
-                  : 'Nachricht an alle Stämme...'
+                showingAlliance && myAllianceTag
+                  ? `Nachricht an [${myAllianceTag}]...`
+                  : showingAlliance
+                    ? 'Nachricht an die Allianz...'
+                    : 'Nachricht an alle Stämme...'
               }
               value={draft}
               onChange={(e) => setDraft(e.target.value)}

@@ -70,6 +70,27 @@ export function isValidAllianceRank(val: unknown): val is AllianceRank {
   return val === 1 || val === 2 || val === 3 || val === 4 || val === 5;
 }
 
+export const ALLIANCE_TAG_REGEX = /^[A-Z]{3}$/;
+export const ALLIANCE_TAG_FORMAT_ERROR = 'Das Kürzel muss genau 3 Großbuchstaben (A-Z) haben';
+export const ALLIANCE_DEFAULT_SERVER_ID = 'caldera_s1';
+
+export function normalizeAllianceServerId(serverId: unknown): string {
+  if (typeof serverId === 'string') {
+    const clean = serverId.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+    if (clean) return clean;
+  }
+  return ALLIANCE_DEFAULT_SERVER_ID;
+}
+
+export function sanitizeAllianceTagInput(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+}
+
+export function isValidAllianceTag(tag: unknown): tag is string {
+  return typeof tag === 'string' && ALLIANCE_TAG_REGEX.test(tag);
+}
+
 export function canEditAllianceSettings(rank: AllianceRank): boolean {
   return rank >= 4;
 }

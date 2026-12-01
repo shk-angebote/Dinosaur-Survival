@@ -109,6 +109,10 @@ import {
   localUpdateSettings,
   localUpgradeSkill,
 } from './services/localAllianceStore';
+import {
+  ALLIANCE_DEFAULT_SERVER_ID,
+  normalizeAllianceServerId,
+} from './shared/allianceConfig';
 
 const GUEST_UID_KEY = 'glut_basalt_guest_uid_v1';
 const TRIBE_NAME_KEY = 'glut_basalt_tribe_name_v1';
@@ -266,6 +270,7 @@ class DinoMultiplayerBridge {
   private alliancesMap = new Map<string, AllianceSummaryDTO>();
   private allianceNodesMap = new Map<string, WorldAllianceNodeDTO>();
   private myAlliance: AllianceDTO | null = null;
+  private activeServerId: string = ALLIANCE_DEFAULT_SERVER_ID;
   private allianceChatMap = new Map<string, AllianceChatMessageDTO>();
   private handledContestIds = new Set<string>();
   private chatMap = new Map<string, WorldChatMessageDTO>();
@@ -500,9 +505,11 @@ class DinoMultiplayerBridge {
     const chat = Array.from(this.chatMap.values())
       .sort((a, b) => a.createdAt - b.createdAt)
       .slice(-60);
-    const alliances = Array.from(this.alliancesMap.values()).sort(
-      (a, b) => b.totalPower - a.totalPower || b.memberCount - a.memberCount || a.createdAt - b.createdAt
-    );
+    const alliances = Array.from(this.alliancesMap.values())
+      .filter((a) => normalizeAllianceServerId(a.serverId) === this.activeServerId)
+      .sort(
+        (a, b) => b.totalPower - a.totalPower || b.memberCount - a.memberCount || a.createdAt - b.createdAt
+      );
     const allianceNodes = Array.from(this.allianceNodesMap.values());
     const allianceChat = this.myAlliance
       ? Array.from(this.allianceChatMap.values())
@@ -809,14 +816,18 @@ class DinoMultiplayerBridge {
     }
   }
 
+  getActiveServerId(): string {
+    return this.activeServerId;
+  }
+
   private hydrateLocalAlliances(): void {
     const uid = this.getSession().uid;
-    const summaries = localGetAllAllianceSummaries();
+    const summaries = localGetAllAllianceSummaries({ serverId: this.activeServerId });
     this.alliancesMap.clear();
     for (const a of summaries) {
       this.alliancesMap.set(a.allianceId, a);
     }
-    const mine = localGetMyAlliance(uid);
+    const mine = localGetMyAlliance(uid, this.activeServerId);
     this.applyMyAllianceResponse(mine.alliance, mine.chat);
   }
 
@@ -928,12 +939,22 @@ class DinoMultiplayerBridge {
       const myUid = this.getSession().uid;
       const isStillMember = ev.payload.members.some((m) => m.uid === myUid);
       if (isStillMember) {
-        this.myAlliance = ev.payload;
-      } else if (this.myAlliance?.allianceId === ev.payload.allianceId) {
-        this.myAlliance = null;
-        this.allianceChatMap.clear();
+        this.applyMyAllianceResponse(ev.payload);
+      } else {
+        const existingSummary = this.alliancesMap.get(ev.payload.allianceId);
+        if (existingSummary) {
+          this.alliancesMap.set(ev.payload.allianceId, {
+            ...existingSummary,
+            memberCount: ev.payload.memberCount,
+            memberUids: ev.payload.members.map((m) => m.uid),
+          });
+        }
+        if (this.myAlliance?.allianceId === ev.payload.allianceId) {
+          this.applyMyAllianceResponse(null);
+        } else {
+          this.notifyListeners();
+        }
       }
-      this.notifyListeners();
     } else if (ev.type === 'alliance:chat') {
       if (this.myAlliance && ev.payload.allianceId === this.myAlliance.allianceId) {
         this.allianceChatMap.set(ev.payload.messageId, ev.payload);
@@ -2114,10 +2135,27 @@ class DinoMultiplayerBridge {
     alliance: AllianceDTO | null | undefined,
     chat?: AllianceChatMessageDTO[]
   ): void {
+    const myUid = this.getSession().uid;
+    const nextAllianceId = alliance?.allianceId || null;
+
+    // Stelle sicher, dass myUid sofort aus memberUids aller anderen/verlassenen Allianzen entfernt wird
+    for (const [aid, existing] of this.alliancesMap.entries()) {
+      if (aid === nextAllianceId) continue;
+      if (Array.isArray(existing.memberUids) && existing.memberUids.includes(myUid)) {
+        const filteredUids = existing.memberUids.filter((id) => id !== myUid);
+        this.alliancesMap.set(aid, {
+          ...existing,
+          memberUids: filteredUids,
+          memberCount: Math.max(0, Math.min(existing.memberCount, filteredUids.length)),
+        });
+      }
+    }
+
     this.myAlliance = alliance || null;
     if (alliance) {
       const summary: AllianceSummaryDTO = {
         allianceId: alliance.allianceId,
+        serverId: normalizeAllianceServerId(alliance.serverId ?? this.activeServerId),
         name: alliance.name,
         tag: alliance.tag,
         description: alliance.description,
@@ -2127,6 +2165,7 @@ class DinoMultiplayerBridge {
         leaderTribeName: alliance.leaderTribeName,
         memberCount: alliance.memberCount,
         memberLimit: alliance.memberLimit,
+        memberUids: alliance.members.map((m) => m.uid),
         totalPower: alliance.totalPower,
         territoryCenter: alliance.territoryCenter,
         territoryRadius: alliance.territoryRadius,
@@ -2165,11 +2204,11 @@ class DinoMultiplayerBridge {
       return this.myAlliance;
     }
     try {
-      let resp = await fetchMyAlliance(token);
+      let resp = await fetchMyAlliance(token, this.activeServerId);
       if (resp.status === 401) {
         const refreshed = await this.getFreshTokenAfter401();
         if (refreshed) {
-          resp = await fetchMyAlliance(refreshed);
+          resp = await fetchMyAlliance(refreshed, this.activeServerId);
         }
       }
       if (resp.backendUnavailable) {
@@ -2193,46 +2232,52 @@ class DinoMultiplayerBridge {
     sort?: 'power' | 'members' | 'newest';
   }): Promise<{ ok: boolean; alliances: AllianceSummaryDTO[]; error?: string }> {
     await this.ensureBootstrapped();
-    if (!this.isAllianceBackendLive()) {
-      const localList = localGetAllAllianceSummaries(params);
-      if (!params?.q && !params?.onlyOpen) {
+    const isUnfiltered = !params?.q?.trim() && !params?.onlyOpen;
+    const applySummaryList = (list: AllianceSummaryDTO[]) => {
+      if (isUnfiltered) {
         this.alliancesMap.clear();
-        for (const a of localList) this.alliancesMap.set(a.allianceId, a);
-        this.notifyListeners();
       }
+      for (const a of list) {
+        this.alliancesMap.set(a.allianceId, a);
+      }
+      this.notifyListeners();
+    };
+
+    if (!this.isAllianceBackendLive()) {
+      const localList = localGetAllAllianceSummaries({
+        ...params,
+        serverId: this.activeServerId,
+      });
+      applySummaryList(localList);
       return { ok: true, alliances: localList };
     }
     try {
-      const resp = await fetchAlliances(params);
+      const resp = await fetchAlliances({
+        ...params,
+        serverId: this.activeServerId,
+      });
       if (resp.backendUnavailable) {
         this.markAllianceBackendOffline();
-        const localList = localGetAllAllianceSummaries(params);
-        if (!params?.q && !params?.onlyOpen) {
-          this.alliancesMap.clear();
-          for (const a of localList) this.alliancesMap.set(a.allianceId, a);
-          this.notifyListeners();
-        }
+        const localList = localGetAllAllianceSummaries({
+          ...params,
+          serverId: this.activeServerId,
+        });
+        applySummaryList(localList);
         return { ok: true, alliances: localList };
       }
       if (resp.ok && Array.isArray(resp.alliances)) {
-        if (!params?.q && !params?.onlyOpen) {
-          this.alliancesMap.clear();
-          for (const a of resp.alliances) {
-            this.alliancesMap.set(a.allianceId, a);
-          }
-          this.notifyListeners();
-        }
+        applySummaryList(resp.alliances);
         return { ok: true, alliances: resp.alliances };
       }
       return {
         ok: false,
-        alliances: Array.from(this.alliancesMap.values()),
+        alliances: this.getWorldData().alliances,
         error: resp.error || 'Allianzen konnten nicht geladen werden.',
       };
     } catch (err) {
       return {
         ok: false,
-        alliances: Array.from(this.alliancesMap.values()),
+        alliances: this.getWorldData().alliances,
         error: this.formatErrorDetail(err),
       };
     }
@@ -2252,6 +2297,7 @@ class DinoMultiplayerBridge {
     await this.ensureBootstrapped();
     const meta = this.callbacks.getCurrentSettlementMeta?.();
     const fullPayload = {
+      serverId: this.activeServerId,
       name: payload.name,
       tag: payload.tag,
       description: payload.description,
@@ -2307,6 +2353,7 @@ class DinoMultiplayerBridge {
     await this.ensureBootstrapped();
     const meta = this.callbacks.getCurrentSettlementMeta?.();
     const fullPayload = {
+      serverId: this.activeServerId,
       allianceId,
       tribeName: this.tribeName,
       bonfireLevel: opts?.bonfireLevel ?? meta?.bonfireLevel ?? 1,
