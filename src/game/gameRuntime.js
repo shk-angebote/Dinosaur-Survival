@@ -2514,43 +2514,158 @@ export function initGameRuntime(hooks = {}) {
           renderAll();
         }
 
+        const heroGeneralShardDraft = {};
+
+        function getGeneralShardMetaForHero(heroDef) {
+          if (!heroDef) return null;
+          const map = {
+            rare: { itemId: 'hero_shard_rare', label: 'Blau', color: '#60a5fa' },
+            epic: { itemId: 'hero_shard_epic', label: 'Lila', color: '#c084fc' },
+            legendary: { itemId: 'hero_shard_legendary', label: 'Gold', color: '#facc15' }
+          };
+          const cfg = map[heroDef.rarity];
+          if (!cfg) return null;
+          const available = Math.max(0, Math.floor(Number((state.inventory && state.inventory[cfg.itemId]) || 0)));
+          return { ...cfg, available };
+        }
+
+        function getHeroRequiredShardsForNextStep(hState) {
+          if (!hState) return 10;
+          if (!hState.unlocked) return 10;
+          if ((hState.stars || 1) >= 5) return 0;
+          return getHeroStarPartCost(hState.stars || 1, getHeroStarTier(hState));
+        }
+
+        function getSelectedGeneralShardsForHero(heroId, heroDef, hState) {
+          const meta = getGeneralShardMetaForHero(heroDef);
+          const req = getHeroRequiredShardsForNextStep(hState);
+          if (!meta || meta.available <= 0 || req <= 0) return 0;
+          const heroShards = Math.max(0, Math.floor(Number((hState && hState.shards) || 0)));
+          if (Object.prototype.hasOwnProperty.call(heroGeneralShardDraft, heroId)) {
+            return Math.max(0, Math.min(meta.available, req, Math.floor(Number(heroGeneralShardDraft[heroId] || 0))));
+          }
+          return Math.min(meta.available, Math.max(0, req - heroShards));
+        }
+
+        function adjustHeroGeneralShardSelection(heroId, delta) {
+          const def = HEROES_LIST.find((h) => h.id === heroId);
+          const hState = state.heroes && state.heroes[heroId];
+          if (!def || !hState) return;
+          const meta = getGeneralShardMetaForHero(def);
+          const req = getHeroRequiredShardsForNextStep(hState);
+          if (!meta || req <= 0) return;
+          const current = getSelectedGeneralShardsForHero(heroId, def, hState);
+          const next = Math.max(0, Math.min(meta.available, req, current + delta));
+          heroGeneralShardDraft[heroId] = next;
+          SoundFX.play('tap');
+          renderHeroesTab();
+        }
+
+        function fillHeroGeneralShardSelection(heroId) {
+          const def = HEROES_LIST.find((h) => h.id === heroId);
+          const hState = state.heroes && state.heroes[heroId];
+          if (!def || !hState) return;
+          const meta = getGeneralShardMetaForHero(def);
+          const req = getHeroRequiredShardsForNextStep(hState);
+          if (!meta || req <= 0) return;
+          const heroShards = Math.max(0, Math.floor(Number(hState.shards || 0)));
+          const needed = Math.max(0, req - heroShards);
+          const pick = needed > 0 ? Math.min(meta.available, needed) : Math.min(meta.available, req);
+          heroGeneralShardDraft[heroId] = pick;
+          SoundFX.play('tap');
+          renderHeroesTab();
+        }
+
+        function convertGeneralShardsToHero(heroId) {
+          const def = HEROES_LIST.find((h) => h.id === heroId);
+          const hState = state.heroes && state.heroes[heroId];
+          if (!def || !hState) return;
+          const meta = getGeneralShardMetaForHero(def);
+          if (!meta || meta.available <= 0) {
+            SoundFX.play('error');
+            showToast('Keine passenden allgemeinen Heldensplitter im Inventar.', 'warn');
+            return;
+          }
+          const req = getHeroRequiredShardsForNextStep(hState);
+          const selected = getSelectedGeneralShardsForHero(heroId, def, hState);
+          const count = Math.min(meta.available, selected > 0 ? selected : Math.max(1, Math.min(meta.available, req || 1)));
+          if (count <= 0) return;
+          state.inventory[meta.itemId] = Math.max(0, (state.inventory[meta.itemId] || 0) - count);
+          hState.shards = Math.max(0, Math.floor(Number(hState.shards || 0))) + count;
+          delete heroGeneralShardDraft[heroId];
+          SoundFX.play('complete');
+          showToast(`${count}× Allg. Splitter (${meta.label}) für ${def.name} angerechnet!`, 'ok');
+          saveState();
+          renderAll();
+        }
+
         function ascendHero(heroId) {
           const def = HEROES_LIST.find((h) => h.id === heroId);
           const hState = state.heroes && state.heroes[heroId];
           if (!def || !hState) return;
-          if (!hState.unlocked) {
-            if (hState.shards >= 10) {
-              hState.shards -= 10;
-              hState.unlocked = true;
-              hState.stars = 1;
-              hState.starTier = 0;
-              SoundFX.play('horn');
-              showToast(`${def.name} wurde über Splitter freigeschaltet!`, 'ok');
-              saveState();
-              renderAll();
+          const heroShards = Math.max(0, Math.floor(Number(hState.shards || 0)));
+          const genMeta = getGeneralShardMetaForHero(def);
+          const req = getHeroRequiredShardsForNextStep(hState);
+          if (hState.unlocked && (hState.stars || 1) >= 5) return;
+
+          const hasManualSel = Object.prototype.hasOwnProperty.call(heroGeneralShardDraft, heroId);
+          const selectedGen = getSelectedGeneralShardsForHero(heroId, def, hState);
+          const usableGen = genMeta ? Math.min(genMeta.available, selectedGen, req) : 0;
+
+          if (heroShards + usableGen < req) {
+            SoundFX.play('error');
+            if (!hState.unlocked) {
+              const genHint = genMeta && genMeta.available > 0 ? ` · ${genMeta.available} Allg. (${genMeta.label}) verfügbar` : '';
+              showToast(`Benötigt 10 Splitter zum Freischalten (${heroShards + usableGen}/10${genHint}).`, 'err');
             } else {
-              SoundFX.play('error');
-              showToast(`Benötigt 10 Splitter zum Freischalten (${hState.shards || 0}/10).`, 'err');
+              const curTier = getHeroStarTier(hState);
+              const stepLabel = curTier === HERO_STAR_PARTS - 1
+                ? `Abschluss-Teil 5/5 von Stern ${hState.stars + 1}`
+                : `Stern-Teil ${curTier + 1}/5 (Stern ${hState.stars + 1})`;
+              showToast(`Benötigt ${req} Splitter für ${stepLabel} (${heroShards + usableGen}/${req}).`, 'err');
             }
             return;
           }
-          if ((hState.stars || 1) >= 5) return;
-          const curTier = getHeroStarTier(hState);
-          const req = getHeroStarPartCost(hState.stars, curTier);
-          if ((hState.shards || 0) < req) {
-            SoundFX.play('error');
-            const stepLabel = curTier === HERO_STAR_PARTS - 1
-              ? `Abschluss-Teil 5/5 von Stern ${hState.stars + 1}`
-              : `Stern-Teil ${curTier + 1}/5 (Stern ${hState.stars + 1})`;
-            showToast(`Benötigt ${req} Splitter für ${stepLabel}.`, 'err');
+
+          let deductGen = 0;
+          let deductHero = 0;
+          if (hasManualSel) {
+            deductGen = usableGen;
+            deductHero = Math.max(0, req - deductGen);
+            if (deductHero > heroShards) {
+              deductHero = heroShards;
+              deductGen = genMeta ? Math.min(genMeta.available, req - deductHero) : 0;
+            }
+          } else {
+            deductHero = Math.min(heroShards, req);
+            deductGen = Math.max(0, req - deductHero);
+          }
+
+          hState.shards = Math.max(0, heroShards - deductHero);
+          if (deductGen > 0 && genMeta) {
+            state.inventory[genMeta.itemId] = Math.max(0, (state.inventory[genMeta.itemId] || 0) - deductGen);
+          }
+          delete heroGeneralShardDraft[heroId];
+
+          const genSuffix = deductGen > 0 && genMeta ? ` (${deductGen}× Allg. Splitter ${genMeta.label})` : '';
+
+          if (!hState.unlocked) {
+            hState.unlocked = true;
+            hState.stars = 1;
+            hState.starTier = 0;
+            SoundFX.play('horn');
+            showToast(`${def.name} wurde über Splitter freigeschaltet!${genSuffix}`, 'ok');
+            saveState();
+            renderAll();
             return;
           }
-          hState.shards -= req;
+
+          const curTier = getHeroStarTier(hState);
           if (curTier < HERO_STAR_PARTS - 1) {
             hState.starTier = curTier + 1;
             SoundFX.play('complete');
             showToast(
-              `${def.name}: Stern-Teil ${hState.starTier}/5 aufgewertet (★${getHeroEffectiveStars(hState).toFixed(1)})!`,
+              `${def.name}: Stern-Teil ${hState.starTier}/5 aufgewertet (★${getHeroEffectiveStars(hState).toFixed(1)})!${genSuffix}`,
               'ok'
             );
           } else {
@@ -2558,7 +2673,7 @@ export function initGameRuntime(hooks = {}) {
             hState.stars += 1;
             SoundFX.play('horn');
             showToast(
-              `${def.name} vollendet Stern ${hState.stars}★! Fähigkeiten jetzt bis Lv. ${getHeroMaxSkillLevel(hState)}/${MAX_SKILL_LEVEL} freigeschaltet.`,
+              `${def.name} vollendet Stern ${hState.stars}★! Fähigkeiten jetzt bis Lv. ${getHeroMaxSkillLevel(hState)}/${MAX_SKILL_LEVEL} freigeschaltet.${genSuffix}`,
               'ok'
             );
           }
@@ -3041,6 +3156,21 @@ export function initGameRuntime(hooks = {}) {
             return;
           }
           if (itemDef.actionType === 'goto_heroes') {
+            if (itemDef.shardRarity) {
+              const matchingHeroes = HEROES_LIST.filter((h) => h.rarity === itemDef.shardRarity);
+              const preferred =
+                matchingHeroes.find((h) => {
+                  const hs = state.heroes && state.heroes[h.id];
+                  return hs && (!hs.unlocked || (hs.stars || 1) < 5);
+                }) || matchingHeroes[0];
+              if (preferred) {
+                selectedGearHeroId = preferred.id;
+                heroSubTab = 'stats';
+                delete heroGeneralShardDraft[preferred.id];
+                switchTab('heroes');
+                return;
+              }
+            }
             heroSubTab = 'heroes';
             switchTab('heroes');
             return;
@@ -5160,6 +5290,8 @@ export function initGameRuntime(hooks = {}) {
           const travelSec = getWorldMarchTravelSec(dinoPos);
           const powerInfo = computeHuntSquadPower(validHeroes, sendTroops, species);
 
+          const dinoWx = typeof dinoPos.wx === 'number' ? dinoPos.wx : (dinoPos.xPct / 100) * WORLD_GRID_COLS;
+          const dinoWy = typeof dinoPos.wy === 'number' ? dinoPos.wy : (dinoPos.yPct / 100) * WORLD_GRID_ROWS;
           const huntMarchObj = {
             id: `hunt_${now}_${Math.floor(Math.random() * 999)}`,
             kind: 'hunt',
@@ -5168,6 +5300,11 @@ export function initGameRuntime(hooks = {}) {
             dinoLevel: dState.level,
             targetX: dinoPos.xPct,
             targetY: dinoPos.yPct,
+            targetWx: dinoWx,
+            targetWy: dinoWy,
+            targetTileX: typeof dinoPos.gx === 'number' ? dinoPos.gx : Math.floor(dinoWx),
+            targetTileY: typeof dinoPos.gy === 'number' ? dinoPos.gy : Math.floor(dinoWy),
+            targetCoordsLocked: false,
             heroes: validHeroes,
             troops: sendTroops,
             squadPower: powerInfo.total,
@@ -5254,6 +5391,46 @@ export function initGameRuntime(hooks = {}) {
           const species = getDinoSpecies(march.speciesId);
           if (!def || !dState || !species) {
             return { victory: false, resources: {}, items: {}, xp: 0, lostTotal: 0, newlyDiscovered: false, battleId: null };
+          }
+
+          // Vor einer möglichen Neupositionierung die exakten Koordinaten des tatsächlich bekämpften Dinos einfrieren
+          const preBattleDinoPos = getDinoPos(march.dinoId);
+          const lockedWx =
+            typeof march.targetWx === 'number' && Number.isFinite(march.targetWx)
+              ? march.targetWx
+              : preBattleDinoPos && typeof preBattleDinoPos.wx === 'number'
+              ? preBattleDinoPos.wx
+              : typeof march.targetX === 'number'
+              ? (march.targetX / 100) * WORLD_GRID_COLS
+              : null;
+          const lockedWy =
+            typeof march.targetWy === 'number' && Number.isFinite(march.targetWy)
+              ? march.targetWy
+              : preBattleDinoPos && typeof preBattleDinoPos.wy === 'number'
+              ? preBattleDinoPos.wy
+              : typeof march.targetY === 'number'
+              ? (march.targetY / 100) * WORLD_GRID_ROWS
+              : null;
+          if (lockedWx !== null && lockedWy !== null) {
+            march.targetWx = lockedWx;
+            march.targetWy = lockedWy;
+            march.returnFromWx = lockedWx;
+            march.returnFromWy = lockedWy;
+            march.targetX = (lockedWx / WORLD_GRID_COLS) * 100;
+            march.targetY = (lockedWy / WORLD_GRID_ROWS) * 100;
+            march.targetTileX = Math.floor(lockedWx);
+            march.targetTileY = Math.floor(lockedWy);
+            march.defeatedDinoId = march.dinoId;
+            march.defeatedDinoRef = {
+              dinoId: march.dinoId,
+              speciesId: march.speciesId,
+              dinoLevel: march.dinoLevel,
+              wx: lockedWx,
+              wy: lockedWy,
+              xPct: march.targetX,
+              yPct: march.targetY
+            };
+            march.targetCoordsLocked = true;
           }
 
           const srv = march.serverCombat;
@@ -6617,6 +6794,32 @@ export function initGameRuntime(hooks = {}) {
           }
 
           if (march.kind === 'hunt') {
+            const curDinoPos = getDinoPos(march.dinoId);
+            const frozenWx =
+              typeof march.targetWx === 'number' && Number.isFinite(march.targetWx)
+                ? march.targetWx
+                : typeof march.targetX === 'number'
+                ? (march.targetX / 100) * WORLD_GRID_COLS
+                : curDinoPos && typeof curDinoPos.wx === 'number'
+                ? curDinoPos.wx
+                : null;
+            const frozenWy =
+              typeof march.targetWy === 'number' && Number.isFinite(march.targetWy)
+                ? march.targetWy
+                : typeof march.targetY === 'number'
+                ? (march.targetY / 100) * WORLD_GRID_ROWS
+                : curDinoPos && typeof curDinoPos.wy === 'number'
+                ? curDinoPos.wy
+                : null;
+            if (frozenWx !== null && frozenWy !== null) {
+              march.targetWx = frozenWx;
+              march.targetWy = frozenWy;
+              march.returnFromWx = frozenWx;
+              march.returnFromWy = frozenWy;
+              march.targetX = (frozenWx / WORLD_GRID_COLS) * 100;
+              march.targetY = (frozenWy / WORLD_GRID_ROWS) * 100;
+              march.targetCoordsLocked = true;
+            }
             const elapsedMs = Math.max(1500, now - march.startedAt);
             const returnMs = Math.min(march.travelSec * 1000, elapsedMs);
             march.phase = 'marching_back';
@@ -7924,8 +8127,10 @@ export function initGameRuntime(hooks = {}) {
           for (const h of HEROES_LIST) {
             const hs = state.heroes && state.heroes[h.id];
             if (!hs) continue;
-            if (!hs.unlocked && hs.shards >= 10) heroActionCount++;
-            else if (hs.unlocked && hs.stars < 5 && hs.shards >= getHeroStarPartCost(hs.stars, getHeroStarTier(hs))) heroActionCount++;
+            const genMeta = getGeneralShardMetaForHero(h);
+            const availShards = (hs.shards || 0) + (genMeta ? genMeta.available : 0);
+            if (!hs.unlocked && availShards >= 10) heroActionCount++;
+            else if (hs.unlocked && hs.stars < 5 && availShards >= getHeroStarPartCost(hs.stars, getHeroStarTier(hs))) heroActionCount++;
           }
           setTabDot('navHeroesHint', heroActionCount);
 
@@ -8302,10 +8507,12 @@ export function initGameRuntime(hooks = {}) {
 
         function heroHasAnyNotification(heroDef, hState) {
           if (!hState) return false;
-          if (!hState.unlocked) return (hState.shards || 0) >= 10;
+          const genMeta = getGeneralShardMetaForHero(heroDef);
+          const totalShards = (hState.shards || 0) + (genMeta ? genMeta.available : 0);
+          if (!hState.unlocked) return totalShards >= 10;
           const heroXp = (state.inventory && state.inventory.heroXp) || 0;
           const canLvl = (hState.level || 1) < 50 && heroXp >= getHeroLevelCost(hState.level || 1);
-          const canAsc = (hState.stars || 1) < 5 && (hState.shards || 0) >= getHeroStarPartCost(hState.stars || 1, getHeroStarTier(hState));
+          const canAsc = (hState.stars || 1) < 5 && totalShards >= getHeroStarPartCost(hState.stars || 1, getHeroStarTier(hState));
           return canLvl || canAsc || heroHasBetterGearAvailable(heroDef, hState) || heroHasUpgradeableSkill(heroDef, hState);
         }
 
@@ -8803,7 +9010,10 @@ export function initGameRuntime(hooks = {}) {
               };
               const hasNotif = heroHasAnyNotification(hero, hs);
               const rarityCls = `is-${hero.rarity}`;
-              const shardPct = Math.min(100, Math.round(((hs.shards || 0) / 10) * 100));
+              const cardGenMeta = getGeneralShardMetaForHero(hero);
+              const cardHeroShards = hs.shards || 0;
+              const cardEffectiveShards = cardHeroShards + (cardGenMeta ? cardGenMeta.available : 0);
+              const shardPct = Math.min(100, Math.round((cardEffectiveShards / 10) * 100));
 
               let bottomOverlay = '';
               if (hs.unlocked) {
@@ -8818,11 +9028,13 @@ export function initGameRuntime(hooks = {}) {
                   </div>
                 `;
               } else {
+                const addGen = Math.max(0, Math.min(10 - cardHeroShards, cardGenMeta ? cardGenMeta.available : 0));
+                const shardText = addGen > 0 ? `${cardHeroShards}+${addGen}/10` : `${cardHeroShards}/10`;
                 bottomOverlay = `
                   <div class="hl-card-bottom is-locked">
                     <div class="hl-shard-bar">
                       <div class="hl-shard-fill" style="width:${shardPct}%;"></div>
-                      <span class="hl-shard-text mono">${hs.shards || 0}/10</span>
+                      <span class="hl-shard-text mono">${shardText}</span>
                     </div>
                   </div>
                 `;
@@ -8889,10 +9101,13 @@ export function initGameRuntime(hooks = {}) {
           const isMaxStar = (activeState.stars || 1) >= 5;
           const isFinalStarPart = activeState.unlocked && !isMaxStar && activeStarTier === HERO_STAR_PARTS - 1;
           const shardReq = activeState.unlocked ? getHeroStarPartCost(activeState.stars || 1, activeStarTier) : 10;
+          const activeGenMeta = getGeneralShardMetaForHero(activeHero);
+          const selectedGenShards = getSelectedGeneralShardsForHero(activeHero.id, activeHero, activeState);
+          const effectiveHeroShards = (activeState.shards || 0) + selectedGenShards;
           const canLevelUp = activeState.unlocked && (activeState.level || 1) < 50 && heroXp >= lvlCost;
           const canAscend = activeState.unlocked
-            ? !isMaxStar && (activeState.shards || 0) >= shardReq
-            : (activeState.shards || 0) >= 10;
+            ? !isMaxStar && effectiveHeroShards >= shardReq
+            : effectiveHeroShards >= 10;
           const skillsNotif = heroHasUpgradeableSkill(activeHero, activeState);
           const gearNotif = heroHasBetterGearAvailable(activeHero, activeState) || gearChests > 0;
           const relicMeta = HERO_RELIC_META[activeHero.id] || { name: 'Stammes-Siegel', short: 'Siedlungsbonus' };
@@ -9053,11 +9268,37 @@ export function initGameRuntime(hooks = {}) {
                   <div class="hd-upgrade-box">
                     <div class="hd-passive-note">${activeHero.bonusLabel(bonusPct)}</div>
                     ${
+                      activeGenMeta && (!activeState.unlocked || !isMaxStar)
+                        ? `
+                          <div class="hd-gen-shard-box is-${activeHero.rarity}">
+                            <div class="hd-gen-shard-head">
+                              <span class="hd-gen-shard-title">
+                                <span class="hd-gen-shard-dot" style="background:${activeGenMeta.color};"></span>
+                                Allg. Splitter (${activeGenMeta.label})
+                              </span>
+                              <span class="mono">Bestand: <strong>${fmtNum(activeGenMeta.available)}</strong></span>
+                            </div>
+                            <div class="hd-gen-shard-controls">
+                              <div class="hd-gen-shard-stepper">
+                                <button type="button" class="hd-gen-step-btn" data-hero-gen-step="${activeHero.id}|-1" ${selectedGenShards <= 0 ? 'disabled' : ''}>−</button>
+                                <span class="hd-gen-step-val mono" title="Für Aufwertung ausgewählt">${selectedGenShards}</span>
+                                <button type="button" class="hd-gen-step-btn" data-hero-gen-step="${activeHero.id}|1" ${selectedGenShards >= Math.min(activeGenMeta.available, shardReq) ? 'disabled' : ''}>+</button>
+                                <button type="button" class="hd-gen-step-btn is-fill" data-hero-gen-fill="${activeHero.id}" ${activeGenMeta.available <= 0 ? 'disabled' : ''}>Bedarf</button>
+                              </div>
+                              <button type="button" class="hd-gen-convert-btn" data-hero-gen-convert="${activeHero.id}" ${activeGenMeta.available <= 0 || selectedGenShards <= 0 ? 'disabled' : ''}>
+                                +${selectedGenShards} anrechnen
+                              </button>
+                            </div>
+                          </div>
+                        `
+                        : ''
+                    }
+                    ${
                       activeState.unlocked
                         ? `
                           <div class="hd-upgrade-meta">
                             <span>Helden-XP: <strong class="mono">${fmtNum(heroXp)}</strong></span>
-                            <span>Splitter: <strong class="mono">${activeState.shards || 0}/${isMaxStar ? 'MAX' : shardReq}</strong></span>
+                            <span>Splitter: <strong class="mono">${activeState.shards || 0}${selectedGenShards > 0 ? `+${selectedGenShards}` : ''}/${isMaxStar ? 'MAX' : shardReq}</strong></span>
                           </div>
                           <div class="hd-upgrade-actions">
                             <button type="button" class="hd-btn-primary" data-hero-levelup="${activeHero.id}" ${canLevelUp ? '' : 'disabled'}>
@@ -9074,14 +9315,18 @@ export function initGameRuntime(hooks = {}) {
                             </button>
                           </div>
                         `
-                        : activeState.shards >= 10
+                        : effectiveHeroShards >= 10
                           ? `
+                            <div class="hd-upgrade-meta">
+                              <span>Eigene Splitter: <strong class="mono">${activeState.shards || 0}</strong></span>
+                              <span>Mit Allg. Splittern: <strong class="mono">${effectiveHeroShards}/10</strong></span>
+                            </div>
                             <button type="button" class="hd-btn-primary" data-hero-ascend="${activeHero.id}">
                               Mit 10 Splittern freischalten!
                             </button>
                           `
                           : `
-                            <div class="hd-locked-hint">Noch nicht rekrutiert · ${activeState.shards || 0}/10 Splitter gesammelt</div>
+                            <div class="hd-locked-hint">Noch nicht rekrutiert · ${activeState.shards || 0}${selectedGenShards > 0 ? `+${selectedGenShards}` : ''}/10 Splitter gesammelt</div>
                             <button type="button" class="hd-btn-primary" data-goto-cave="1">
                               In Heldenhöhle ziehen
                             </button>
@@ -9737,15 +9982,14 @@ export function initGameRuntime(hooks = {}) {
           };
         }
 
-        function autoSelectAmethystsForNextStage(item) {
+        function autoSelectAmethystsOnlyForNextStage(item, silent = false) {
           const inv = state.inventory || {};
           const curLv = Math.max(0, Math.floor(Number(item.enhanceLevel || 0)));
           if (curLv >= 100) {
-            showToast('Maximale Aufwertungs-Stufe (+100) bereits erreicht!', 'info');
-            return;
+            if (!silent) showToast('Maximale Aufwertungs-Stufe (+100) bereits erreicht!', 'info');
+            return false;
           }
           const preview = computeQueuedEnhancePreview(item);
-          // Berechne wie viel XP bis zur nächsten Stufe ab preview.simLevel fehlt
           const neededToNext = Math.max(10, preview.nextReq - preview.simXp);
           let rem = neededToNext;
 
@@ -9769,13 +10013,60 @@ export function initGameRuntime(hooks = {}) {
           }
 
           if (addLarge === 0 && addSmall === 0) {
-            SoundFX.play('error');
-            showToast('Keine weiteren Amethysten verfügbar! Jage Dinos auf der Weltkarte für Nachschub.', 'warn');
-            return;
+            if (!silent) {
+              SoundFX.play('error');
+              showToast('Keine weiteren Amethysten verfügbar! Jage Dinos auf der Weltkarte für Nachschub.', 'warn');
+            }
+            return false;
           }
           gearModalState.queuedLargeAmethyst = preview.qLarge + addLarge;
           gearModalState.queuedSmallAmethyst = preview.qSmall + addSmall;
           SoundFX.play('tap');
+          renderAll();
+          return true;
+        }
+
+        function autoSelectAmethystsForNextStage(item) {
+          const curLv = Math.max(0, Math.floor(Number(item.enhanceLevel || 0)));
+          if (curLv >= 100) {
+            showToast('Maximale Aufwertungs-Stufe (+100) bereits erreicht!', 'info');
+            return;
+          }
+          const bag = Array.isArray(state.equipmentBag) ? state.equipmentBag : [];
+          // Schnellauswahl: alle verfügbaren Ausrüstungsstufen AUSSER Gold automatisch auswählen
+          const nonGoldIds = bag
+            .filter((b) => b && String(b.id) !== String(item.id) && b.rarity !== 'gold')
+            .map((b) => String(b.id));
+
+          const prevIds = (gearModalState.queuedFodderIds || []).map((id) => String(id));
+          const allNonGoldAlreadySelected =
+            nonGoldIds.length > 0 &&
+            nonGoldIds.every((id) => prevIds.includes(id)) &&
+            prevIds.every((id) => nonGoldIds.includes(id));
+
+          // Goldene Ausrüstung bleibt bei der Schnellauswahl garantiert unmarkiert
+          gearModalState.queuedFodderIds = [...nonGoldIds];
+
+          if (nonGoldIds.length > 0 && !allNonGoldAlreadySelected) {
+            SoundFX.play('tap');
+            showToast(`Schnellauswahl: ${nonGoldIds.length}× Ausrüstung ausgewählt (alle Stufen außer Gold).`, 'info');
+            renderAll();
+            return;
+          }
+
+          if (autoSelectAmethystsOnlyForNextStage(item, true)) {
+            return;
+          }
+
+          if (nonGoldIds.length > 0) {
+            SoundFX.play('tap');
+            showToast(`Alle ${nonGoldIds.length}× Ausrüstungsstücke (außer Gold) sind bereits ausgewählt.`, 'info');
+            renderAll();
+            return;
+          }
+
+          SoundFX.play('error');
+          showToast('Keine auswählbare Ausrüstung (außer Gold) oder Amethysten verfügbar.', 'warn');
           renderAll();
         }
 
@@ -9785,8 +10076,8 @@ export function initGameRuntime(hooks = {}) {
           const item = entry.item;
           const preview = computeQueuedEnhancePreview(item);
           if (preview.addedXp <= 0) {
-            // Falls noch nichts ausgewählt wurde, versuche automatisch für +1 Stufe auszuwählen
-            autoSelectAmethystsForNextStage(item);
+            // Falls noch nichts ausgewählt wurde, versuche sicher nur Amethysten für +1 Stufe auszuwählen
+            autoSelectAmethystsOnlyForNextStage(item, false);
             const afterAuto = computeQueuedEnhancePreview(item);
             if (afterAuto.addedXp <= 0) return;
             return confirmGearEnhancement();
@@ -10291,8 +10582,8 @@ export function initGameRuntime(hooks = {}) {
                       </div>
 
                       <div class="gm-enh-actions">
-                        <button type="button" class="gm-blue-action-btn secondary" data-gm-enhance-auto="1">
-                          Auto-Auswahl
+                        <button type="button" class="gm-blue-action-btn secondary" data-gm-enhance-auto="1" title="Wählt automatisch alle Ausrüstungsstufen außer Gold aus">
+                          Schnellauswahl
                         </button>
                         ${
                           preview.addedXp > 0
@@ -12893,22 +13184,58 @@ export function initGameRuntime(hooks = {}) {
             if (typeof march.targetTileX === 'number' && typeof march.targetTileY === 'number') {
               return { wx: Number(march.targetTileX) + 1, wy: Number(march.targetTileY) + 1 };
             }
-          } else if (march.kind === 'hunt') {
-            const dPos = getDinoPos(march.dinoId);
-            if (dPos && typeof dPos.wx === 'number' && typeof dPos.wy === 'number') {
-              return { wx: dPos.wx, wy: dPos.wy };
-            }
-          } else {
-            const nPos = getNodePos(march.nodeId);
-            if (nPos && typeof nPos.wx === 'number' && typeof nPos.wy === 'number') {
-              return { wx: nPos.wx, wy: nPos.wy };
-            }
           }
-          if (typeof march.targetX === 'number' && typeof march.targetY === 'number') {
+          // Eingefrorene Rückkehr-/Kampfkoordinaten (insb. besiegter Dino) haben stets Vorrang,
+          // damit ein Rückmarsch niemals auf einen neu gespawnten/zufälligen Dino oder Knoten umgebogen wird.
+          if (
+            march.defeatedDinoRef &&
+            typeof march.defeatedDinoRef.wx === 'number' &&
+            Number.isFinite(march.defeatedDinoRef.wx) &&
+            typeof march.defeatedDinoRef.wy === 'number' &&
+            Number.isFinite(march.defeatedDinoRef.wy)
+          ) {
+            return { wx: march.defeatedDinoRef.wx, wy: march.defeatedDinoRef.wy };
+          }
+          if (
+            typeof march.returnFromWx === 'number' &&
+            Number.isFinite(march.returnFromWx) &&
+            typeof march.returnFromWy === 'number' &&
+            Number.isFinite(march.returnFromWy)
+          ) {
+            return { wx: march.returnFromWx, wy: march.returnFromWy };
+          }
+          if (
+            typeof march.targetWx === 'number' &&
+            Number.isFinite(march.targetWx) &&
+            typeof march.targetWy === 'number' &&
+            Number.isFinite(march.targetWy)
+          ) {
+            return { wx: march.targetWx, wy: march.targetWy };
+          }
+          if (
+            typeof march.targetX === 'number' &&
+            Number.isFinite(march.targetX) &&
+            typeof march.targetY === 'number' &&
+            Number.isFinite(march.targetY)
+          ) {
             return {
               wx: (march.targetX / 100) * WORLD_GRID_COLS,
               wy: (march.targetY / 100) * WORLD_GRID_ROWS
             };
+          }
+          // Fallback nur für ältere Hinmärsche ohne gespeicherte Koordinaten (niemals bei Rückmärschen)
+          if (march.phase !== 'marching_back' && !march.targetCoordsLocked) {
+            if (march.kind === 'hunt') {
+              const dPos = getDinoPos(march.dinoId);
+              if (dPos && typeof dPos.wx === 'number' && typeof dPos.wy === 'number') {
+                return { wx: dPos.wx, wy: dPos.wy };
+              }
+            } else {
+              const nPos = getNodePos(march.nodeId);
+              if (nPos && typeof nPos.wx === 'number' && typeof nPos.wy === 'number') {
+                return { wx: nPos.wx, wy: nPos.wy };
+              }
+            }
           }
           return null;
         }
@@ -14663,19 +14990,10 @@ export function initGameRuntime(hooks = {}) {
             if (prog >= 1) continue;
             const isHunt = march.kind === 'hunt' || (march.kind === 'settlement' && march.action === 'attack');
             const isVolcano = march.kind === 'volcano';
-            const livePos =
-              isVolcano
-                ? VOLCANO_POS
-                : march.kind === 'settlement'
-                ? null
-                : march.kind === 'hunt'
-                ? getDinoPos(march.dinoId)
-                : getNodePos(march.nodeId);
-            const tx = typeof march.targetX === 'number' ? march.targetX : livePos ? livePos.xPct : null;
-            const ty = typeof march.targetY === 'number' ? march.targetY : livePos ? livePos.yPct : null;
-            if (tx === null || ty === null) continue;
+            const targetCoords = resolveMarchTargetWorldCoords(march);
+            if (!targetCoords) continue;
             const col = march.phase === 'marching_back' ? '#4ade80' : isVolcano ? '#f97316' : isHunt ? '#f87171' : '#fbbf24';
-            miniHtml += `<line x1="${(home.wx * mScale).toFixed(1)}" y1="${(home.wy * mScale).toFixed(1)}" x2="${(tx * 1.2).toFixed(1)}" y2="${(ty * 1.2).toFixed(1)}" stroke="${col}" stroke-width="1.2" opacity="0.88" />`;
+            miniHtml += `<line x1="${(home.wx * mScale).toFixed(1)}" y1="${(home.wy * mScale).toFixed(1)}" x2="${(targetCoords.wx * mScale).toFixed(1)}" y2="${(targetCoords.wy * mScale).toFixed(1)}" stroke="${col}" stroke-width="1.2" opacity="0.88" />`;
           }
           for (const def of WORLD_NODES) {
             const info = getWorldNodeInfo(def.id);
@@ -14768,8 +15086,12 @@ export function initGameRuntime(hooks = {}) {
                       : m.outcome
                       ? `Rückzug zur Siedlung`
                       : `Rückmarsch (${hCnt} Helden · ${soldCnt} Soldaten)`;
+                  const focusAttr =
+                    m.phase === 'marching_back' || m.targetCoordsLocked
+                      ? `data-wm-focus-coords="${m.targetX}|${m.targetY}"`
+                      : `data-wm-focus-dino="${dDef.id}"`;
                   return `
-                    <div class="wm-march-card is-hunt" data-wm-focus-dino="${dDef.id}">
+                    <div class="wm-march-card is-hunt" ${focusAttr}>
                       <div class="wm-march-meta">
                         <div class="wm-march-title">
                           <span style="color:#fecaca;">Jagd: ${sp.name} (St. ${m.dinoLevel})</span>
@@ -16741,6 +17063,26 @@ export function initGameRuntime(hooks = {}) {
           if (activeSpeedupModal) updateActiveSpeedupModalLive();
         }
 
+        function updateVillageWorldNavButton(tabName) {
+          const toggleBtn = document.getElementById('nav-village-world');
+          if (!toggleBtn) return;
+          const labelEl = document.getElementById('navVillageWorldLabel');
+          const iconEl = document.getElementById('navVillageWorldIcon');
+          const inVillage = tabName === 'village';
+          const inWorldMap = tabName === 'worldmap';
+          const nextTarget = inVillage ? 'worldmap' : 'village';
+          toggleBtn.dataset.tab = nextTarget;
+          toggleBtn.classList.toggle('active', inVillage || inWorldMap);
+          if (labelEl) {
+            labelEl.textContent = inVillage ? 'Weltkarte' : 'Dorf';
+          }
+          if (iconEl) {
+            iconEl.innerHTML = inVillage
+              ? '<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>'
+              : '<path d="M12 2c2.5 3.6 5 6.4 5 10a5 5 0 1 1-10 0c0-3.6 2.5-6.4 5-10Z"/><path d="M5 21h14"/>';
+          }
+        }
+
         function switchTab(tabName) {
           const valid = ['village', 'worldmap', 'heroes', 'inventory', 'wilderness', 'alliance'];
           if (!valid.includes(tabName)) tabName = 'village';
@@ -16749,8 +17091,10 @@ export function initGameRuntime(hooks = {}) {
           const nextTabEl = document.getElementById(`tab-${tabName}`);
           if (nextTabEl) nextTabEl.classList.add('active');
           document.querySelectorAll('.tab-btn').forEach((b) => {
+            if (b.dataset.navWorldToggle === '1') return;
             b.classList.toggle('active', b.dataset.tab === tabName);
           });
+          updateVillageWorldNavButton(tabName);
           SoundFX.play('tap');
           if (window.Village3D) {
             window.Village3D.setVisible(tabName === 'village');
@@ -19227,6 +19571,7 @@ export function initGameRuntime(hooks = {}) {
           document.querySelectorAll('.tab-btn').forEach((btn) => {
             btn.addEventListener('click', () => switchTab(btn.dataset.tab));
           });
+          updateVillageWorldNavButton(activeTab);
 
           // Signalfeuer-Modus wird jetzt ausschließlich über das Signalfeuer-Menü umgestellt
           document.getElementById('btnQueueFreeFinish')?.addEventListener('click', tryFreeFinishBuild);
@@ -20096,6 +20441,22 @@ export function initGameRuntime(hooks = {}) {
             const lvlBtn = e.target.closest('[data-hero-levelup]');
             if (lvlBtn) {
               levelUpHero(lvlBtn.dataset.heroLevelup);
+              return;
+            }
+            const genStepBtn = e.target.closest('[data-hero-gen-step]');
+            if (genStepBtn) {
+              const [hId, deltaStr] = String(genStepBtn.dataset.heroGenStep || '').split('|');
+              adjustHeroGeneralShardSelection(hId, Number(deltaStr) || 0);
+              return;
+            }
+            const genFillBtn = e.target.closest('[data-hero-gen-fill]');
+            if (genFillBtn) {
+              fillHeroGeneralShardSelection(genFillBtn.dataset.heroGenFill);
+              return;
+            }
+            const genConvertBtn = e.target.closest('[data-hero-gen-convert]');
+            if (genConvertBtn) {
+              convertGeneralShardsToHero(genConvertBtn.dataset.heroGenConvert);
               return;
             }
             const ascBtn = e.target.closest('[data-hero-ascend]');

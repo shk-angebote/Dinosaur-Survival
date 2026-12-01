@@ -3452,14 +3452,14 @@
         color: var(--text-secondary);
       }
 
-      /* ==================== FIXED BOTTOM TAB BAR (6 TABS: DORF, WELTKARTE, HELDEN, INVENTAR, WILDNIS, ALLIANZ) ==================== */
+      /* ==================== FIXED BOTTOM TAB BAR (5 TABS: DORF/WELTKARTE, HELDEN, INVENTAR, WILDNIS, ALLIANZ) ==================== */
       .bottom-tabs {
         flex-shrink: 0;
         height: 58px;
         background: linear-gradient(180deg, rgba(26, 21, 18, 0.98) 0%, rgba(16, 13, 11, 0.99) 100%);
         border-top: 1px solid rgba(186, 128, 74, 0.34);
         display: grid;
-        grid-template-columns: repeat(6, 1fr);
+        grid-template-columns: repeat(5, 1fr);
         padding-bottom: env(safe-area-inset-bottom, 0px);
         z-index: 30;
       }
@@ -14163,6 +14163,113 @@
   display: grid;
   grid-template-columns: 1.45fr 1fr;
   gap: 8px;
+}
+
+.hd-gen-shard-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.hd-gen-shard-box.is-rare {
+  border-color: rgba(96, 165, 250, 0.45);
+}
+
+.hd-gen-shard-box.is-epic {
+  border-color: rgba(192, 132, 252, 0.45);
+}
+
+.hd-gen-shard-box.is-legendary {
+  border-color: rgba(250, 204, 21, 0.5);
+}
+
+.hd-gen-shard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  color: #e2e8f0;
+}
+
+.hd-gen-shard-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+}
+
+.hd-gen-shard-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.hd-gen-shard-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.hd-gen-shard-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hd-gen-step-btn {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  background: rgba(30, 41, 59, 0.9);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.hd-gen-step-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.hd-gen-step-btn.is-fill {
+  background: rgba(217, 119, 6, 0.28);
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+}
+
+.hd-gen-step-val {
+  min-width: 26px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.hd-gen-convert-btn {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  background: rgba(22, 101, 52, 0.45);
+  color: #bbf7d0;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.hd-gen-convert-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .hd-btn-primary {

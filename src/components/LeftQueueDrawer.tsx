@@ -177,7 +177,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
 
   return (
     <div
-      className="fixed left-0 top-[118px] z-[85] select-none pointer-events-none"
+      className="fixed left-0 top-1/2 -translate-y-1/2 z-[85] select-none pointer-events-none"
       aria-label="Siedlungs- und Wildnis-Übersicht"
     >
       {/* Eingeklappter Pfeil-Button am linken Bildschirmrand */}
