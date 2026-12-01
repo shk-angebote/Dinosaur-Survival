@@ -51,6 +51,11 @@ import {
   getMailboxEntries,
 } from '../shared/mailboxStore';
 import {
+  NEW_INVENTORY_ITEM_DEFS,
+  getRedeemedGiftCodesForPlayer,
+  redeemGiftCodeForPlayer,
+} from '../shared/giftCodeStore';
+import {
   WORLD_TILE_SIZE,
   WORLD_GRID_COLS,
   WORLD_GRID_ROWS,
@@ -734,11 +739,13 @@ export function initGameRuntime(hooks = {}) {
           {
             id: 'nameToken',
             name: 'Namens-Token',
+            shortLabel: 'Namens-Tok.',
             category: 'other',
             accent: '#38bdf8',
             desc: 'Erlaubt eine kostenlose Änderung deines Stammes-/Anzeigenamens im Profil-Menü (statt 500 Saphiren).',
             actionType: 'open_profile'
-          }
+          },
+          ...NEW_INVENTORY_ITEM_DEFS
         ];
 
         const VIP_LEVELS = [
@@ -1247,7 +1254,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function createInitialInventory() {
-          return {
+          const base = {
             gearChest: 3,
             pvpPaint: 18,
             pvePaint: 22,
@@ -1269,6 +1276,10 @@ export function initGameRuntime(hooks = {}) {
             vipToken500: 1,
             nameToken: 1
           };
+          for (const def of NEW_INVENTORY_ITEM_DEFS) {
+            base[def.id] = 0;
+          }
+          return base;
         }
 
         const CLEAN_START_RESET_VERSION = 'glut_basalt_clean_start_v4';
@@ -3077,24 +3088,60 @@ export function initGameRuntime(hooks = {}) {
             renderAll();
           } else if (itemDef.actionType === 'speedup') {
             const ms = itemDef.seconds * 1000;
+            const target = itemDef.speedupTarget || 'general';
             let targetLabel = '';
-            if (state.activeBuild) {
+            if (target === 'build') {
+              if (!state.activeBuild) {
+                SoundFX.play('error');
+                showToast('Kein aktiver Gebäude-Ausbau zum Beschleunigen.', 'warn');
+                return;
+              }
               state.activeBuild.endsAt -= ms;
               targetLabel = BUILDINGS[state.activeBuild.buildingId].shortName;
-            } else if (state.activeResearch) {
+            } else if (target === 'research') {
+              if (!state.activeResearch) {
+                SoundFX.play('error');
+                showToast('Keine aktive Technologie-Forschung zum Beschleunigen.', 'warn');
+                return;
+              }
               state.activeResearch.endsAt -= ms;
               targetLabel = 'Forschung';
-            } else if (hasAnyActiveTraining()) {
+            } else if (target === 'train') {
+              if (!hasAnyActiveTraining()) {
+                SoundFX.play('error');
+                showToast('Keine aktive Truppen-Ausbildung zum Beschleunigen.', 'warn');
+                return;
+              }
               const soonest = getAllActiveTrainings().sort((a, b) => a.endsAt - b.endsAt)[0];
               soonest.endsAt -= ms;
               targetLabel = TROOP_DEFS[soonest.troopType].name;
-            } else if (state.activeHealing) {
+            } else if (target === 'heal') {
+              if (!state.activeHealing) {
+                SoundFX.play('error');
+                showToast('Keine aktive Heilung im Krankenzelt zum Beschleunigen.', 'warn');
+                return;
+              }
               state.activeHealing.endsAt -= ms;
               targetLabel = 'Krankenzelt-Heilung';
             } else {
-              SoundFX.play('error');
-              showToast('Kein aktiver Bau, Forschung, Training oder Heilung zum Beschleunigen.', 'warn');
-              return;
+              if (state.activeBuild) {
+                state.activeBuild.endsAt -= ms;
+                targetLabel = BUILDINGS[state.activeBuild.buildingId].shortName;
+              } else if (state.activeResearch) {
+                state.activeResearch.endsAt -= ms;
+                targetLabel = 'Forschung';
+              } else if (hasAnyActiveTraining()) {
+                const soonest = getAllActiveTrainings().sort((a, b) => a.endsAt - b.endsAt)[0];
+                soonest.endsAt -= ms;
+                targetLabel = TROOP_DEFS[soonest.troopType].name;
+              } else if (state.activeHealing) {
+                state.activeHealing.endsAt -= ms;
+                targetLabel = 'Krankenzelt-Heilung';
+              } else {
+                SoundFX.play('error');
+                showToast('Kein aktiver Bau, Forschung, Training oder Heilung zum Beschleunigen.', 'warn');
+                return;
+              }
             }
             state.inventory[itemId] -= 1;
             SoundFX.play('stoke');
@@ -7523,8 +7570,32 @@ export function initGameRuntime(hooks = {}) {
           if (itemId === 'shamanTotem') {
             return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M7 6h10l-1.5 4h-7L7 6Z"/><path d="M6 12h12"/><path d="M8 16h8l-1 4H9l-1-4Z"/><circle cx="10" cy="8" r="0.8" fill="${color}"/><circle cx="14" cy="8" r="0.8" fill="${color}"/></svg>`;
           }
+          if (itemId.startsWith('hero_shard_')) {
+            const fillCol =
+              itemId === 'hero_shard_legendary'
+                ? '#facc15'
+                : itemId === 'hero_shard_epic'
+                  ? '#c084fc'
+                  : '#38bdf8';
+            const innerCol =
+              itemId === 'hero_shard_legendary'
+                ? '#fef08a'
+                : itemId === 'hero_shard_epic'
+                  ? '#e9d5ff'
+                  : '#bae6fd';
+            return `<svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <polygon points="16,2 26,11 22,29 10,29 6,11" fill="${fillCol}" fill-opacity="0.28" stroke="${fillCol}" stroke-width="2" stroke-linejoin="round"/>
+              <polygon points="16,6 22,12 19,24 13,24 10,12" fill="${innerCol}" fill-opacity="0.45"/>
+              <path d="M16 9l1.8 3.6 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6L16 9Z" fill="${innerCol}"/>
+            </svg>`;
+          }
           if (itemId.startsWith('speedup')) {
-            return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
+            const durMatch = /_(1h|8h|24h)$/.exec(itemId);
+            const durBadge = durMatch ? durMatch[1] : itemId === 'speedup15m' ? '15m' : itemId === 'speedup5m' ? '5m' : '';
+            return `<svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <polygon points="17 3 7 17 15 17 14 27 25 13 17 13 17 3" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              ${durBadge ? `<rect x="13" y="20" width="18" height="10" rx="3" fill="#140f0c" stroke="${color}" stroke-width="1.2"/><text x="22" y="27.3" text-anchor="middle" fill="#f5efe6" font-size="7" font-weight="800" font-family="monospace">${durBadge}</text>` : ''}
+            </svg>`;
           }
           if (itemId === 'amethystSmall') {
             return `<svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
@@ -7681,32 +7752,32 @@ export function initGameRuntime(hooks = {}) {
           const rates = computeEconomyRates();
           const overheat = isOverheatMode();
 
-          // Wetter-Banner & Vignetten
-          const wEl = document.getElementById('weatherBannerText');
+          // Wetter-Vignetten & Live-Anzeige im Signalfeuer-Modal (kein permanenter HUD-Banner mehr)
           const wRem = Math.max(0, Math.ceil((state.weather.phaseEndsAt - now) / 1000));
           const frostVig = document.getElementById('frostVignette');
           const ashVig = document.getElementById('ashVignette');
 
-          if (wEl && frostVig && ashVig) {
-            if (state.weather.phase === 'calm') {
-              wEl.textContent = `Ruhige Asche-Nacht · Wechsel in ${fmtClock(wRem)}`;
-              wEl.className = 'weather-line';
-              frostVig.classList.remove('active');
-              ashVig.classList.remove('active');
-            } else if (state.weather.phase === 'warning') {
-              const name = state.weather.type === 'cold' ? 'Kälteeinbruch' : 'Aschesturm';
-              wEl.textContent = `Vorwarnung: ${name} in ${fmtClock(wRem)} · Holz prüfen`;
-              wEl.className = 'weather-line warn';
-              frostVig.classList.remove('active');
-              ashVig.classList.remove('active');
-            } else {
+          if (frostVig && ashVig) {
+            if (state.weather.phase === 'storm') {
               const isCold = state.weather.type === 'cold';
-              const name = isCold ? 'Kälteeinbruch aktiv' : 'Aschesturm aktiv';
-              const extra = isCold ? 'Holz +45 %' : 'Holz +55 %';
-              wEl.textContent = `${name} (${fmtClock(wRem)}) · ${extra}`;
-              wEl.className = 'weather-line ' + (isCold ? 'cold' : 'ash');
               frostVig.classList.toggle('active', isCold);
               ashVig.classList.toggle('active', !isCold);
+            } else {
+              frostVig.classList.remove('active');
+              ashVig.classList.remove('active');
+            }
+          }
+
+          if (openSheet && openSheet.type === 'building' && openSheet.id === 'bonfire') {
+            const bfPhaseEl = document.getElementById('bonfireWeatherPhaseTitle');
+            const bfRemEl = document.getElementById('bonfireWeatherCountdown');
+            const bfEffEl = document.getElementById('bonfireWeatherEffect');
+            if (bfPhaseEl && bfRemEl && bfEffEl) {
+              const wInfo = getWeatherPhaseDisplayInfo(now);
+              bfPhaseEl.textContent = wInfo.title;
+              bfPhaseEl.style.color = wInfo.color;
+              bfRemEl.textContent = `${wInfo.countdownPrefix} ${fmtClock(wRem)}`;
+              bfEffEl.textContent = wInfo.effectText;
             }
           }
 
@@ -10530,7 +10601,10 @@ export function initGameRuntime(hooks = {}) {
 
           const gearChests = inv.gearChest || 0;
           const totalCrates = (inv.crateMeat || 0) + (inv.crateWood || 0) + (inv.crateStone || 0) + (inv.crateFur || 0);
-          const totalBoosts = (inv.speedup5m || 0) + (inv.speedup15m || 0);
+          const totalBoosts = INVENTORY_ITEMS.filter((it) => it.actionType === 'speedup').reduce(
+            (sum, it) => sum + Math.max(0, Number(inv[it.id] || 0)),
+            0
+          );
 
           let tilesHtml = '';
           let dockHtml = '';
@@ -10645,7 +10719,7 @@ export function initGameRuntime(hooks = {}) {
           } else {
             const tabCategoryMap = {
               resources: (it) => it.category === 'resources',
-              boosts: (it) => it.id === 'speedup5m' || it.id === 'speedup15m',
+              boosts: (it) => it.actionType === 'speedup',
               bonus: (it) =>
                 it.id === 'teleportItem' ||
                 it.id === 'shamanTotem' ||
@@ -10654,13 +10728,17 @@ export function initGameRuntime(hooks = {}) {
                 it.id === 'vipToken100' ||
                 it.id === 'vipToken500',
               other: (it) =>
+                it.id === 'hero_shard_rare' ||
+                it.id === 'hero_shard_epic' ||
+                it.id === 'hero_shard_legendary' ||
                 it.id === 'amethystSmall' ||
                 it.id === 'amethystLarge' ||
                 it.id === 'dodoEssence' ||
                 it.id === 'bones' ||
                 it.id === 'goldenBones' ||
                 it.id === 'heroXp' ||
-                it.id === 'gearChest'
+                it.id === 'gearChest' ||
+                it.id === 'nameToken'
             };
             const matcher = tabCategoryMap[invFilter] || (() => true);
             const items = INVENTORY_ITEMS.filter(matcher);
@@ -10715,19 +10793,21 @@ export function initGameRuntime(hooks = {}) {
                 const it = entry.item;
                 const qty = entry.qty;
                 const tileTone =
-                  it.id === 'amethystSmall'
-                    ? 'green'
-                    : it.id === 'amethystLarge' || it.id === 'dodoEssence'
-                      ? 'purple'
-                      : it.id === 'vipToken100' || it.id === 'vipToken500'
-                        ? 'gold'
-                        : invFilter === 'resources'
+                  it.tileTone
+                    ? it.tileTone
+                    : it.id === 'amethystSmall'
+                      ? 'green'
+                      : it.id === 'amethystLarge' || it.id === 'dodoEssence'
+                        ? 'purple'
+                        : it.id === 'vipToken100' || it.id === 'vipToken500'
                           ? 'gold'
-                          : invFilter === 'boosts'
-                            ? 'blue'
-                            : invFilter === 'bonus'
-                              ? 'purple'
-                              : 'gold';
+                          : invFilter === 'resources'
+                            ? 'gold'
+                            : invFilter === 'boosts'
+                              ? 'blue'
+                              : invFilter === 'bonus'
+                                ? 'purple'
+                                : 'gold';
 
                 return `
                   <button
@@ -10740,7 +10820,7 @@ export function initGameRuntime(hooks = {}) {
                     <div class="rk-tile-art rk-item-art">
                       ${getInventoryIconSVG(it.id, it.accent)}
                     </div>
-                    <span class="rk-tile-lv">${it.name.split(' ')[0].replace(/-$/, '')}</span>
+                    <span class="rk-tile-lv">${it.shortLabel || it.name.split(' ')[0].replace(/-$/, '')}</span>
                   </button>
                 `;
               })
@@ -16032,6 +16112,7 @@ export function initGameRuntime(hooks = {}) {
             const overheat = isOverheatMode();
             const curQueues = getMaxWorldMarches();
             const nextQueueLvl = getNextMarchQueueUnlockLevel();
+            const wInfo = getWeatherPhaseDisplayInfo(now);
             const emberStatusLabel = !rates.autoFeedActive
               ? 'Kein Holz!'
               : overheat
@@ -16044,6 +16125,16 @@ export function initGameRuntime(hooks = {}) {
               : eSt.color;
             html += `
               <div>
+                <p class="sheet-section-title">Wetter &amp; Asche-Nacht-Phase</p>
+                <div class="bonfire-ember-card" style="margin-bottom:10px; border-color:${wInfo.border};">
+                  <div class="bonfire-ember-head">
+                    <span id="bonfireWeatherPhaseTitle" style="font-weight:700; color:${wInfo.color};">${wInfo.title}</span>
+                    <span id="bonfireWeatherCountdown" class="mono" style="font-size:11.5px; color:#fde68a;">${wInfo.countdownPrefix} ${fmtClock(wInfo.remSec)}</span>
+                  </div>
+                  <div id="bonfireWeatherEffect" style="font-size:11.5px; color:var(--text-secondary); margin-top:5px; line-height:1.4;">
+                    ${wInfo.effectText}
+                  </div>
+                </div>
                 <p class="sheet-section-title">Glut-Anzeige, Signalfeuer &amp; Heizmodus</p>
                 <div class="bonfire-ember-card">
                   <div class="bonfire-ember-head">
@@ -18435,9 +18526,52 @@ export function initGameRuntime(hooks = {}) {
           }
         }
 
-        function openSettingsModal() {
+        function getWeatherPhaseDisplayInfo(now = Date.now()) {
+          const remSec = Math.max(0, Math.ceil(((state.weather?.phaseEndsAt || now) - now) / 1000));
+          if (state.weather?.phase === 'warning') {
+            const isCold = state.weather.type === 'cold';
+            const name = isCold ? 'Kälteeinbruch' : 'Aschesturm';
+            return {
+              title: `Vorwarnung: ${name}`,
+              countdownPrefix: 'Beginnt in',
+              remSec,
+              color: '#fbbf24',
+              border: 'rgba(245, 158, 11, 0.45)',
+              effectText: isCold
+                ? 'Kälteeinbruch zieht auf (+45 % Holzverbrauch erwartet) · Prüfe Holzvorrat & Heizmodus.'
+                : 'Aschesturm zieht auf (+55 % Holzverbrauch erwartet) · Prüfe Holzvorrat & Heizmodus.'
+            };
+          }
+          if (state.weather?.phase === 'storm') {
+            const isCold = state.weather.type === 'cold';
+            return {
+              title: isCold ? 'Kälteeinbruch aktiv' : 'Aschesturm aktiv',
+              countdownPrefix: 'Restzeit',
+              remSec,
+              color: isCold ? '#7dd3fc' : '#fb923c',
+              border: isCold ? 'rgba(56, 189, 248, 0.48)' : 'rgba(234, 88, 12, 0.5)',
+              effectText: isCold
+                ? 'Effekt: +45 % Holzverbrauch am Signalfeuer · Überheizmodus schützt Glut & Stammesmoral.'
+                : 'Effekt: +55 % Holzverbrauch am Signalfeuer · Überheizmodus verhindert Glut-Verlust.'
+            };
+          }
+          return {
+            title: 'Ruhige Asche-Nacht',
+            countdownPrefix: 'Wechsel in',
+            remSec,
+            color: '#f5efe6',
+            border: 'rgba(245, 239, 230, 0.16)',
+            effectText: 'Effekt: Normaler Holzverbrauch · Stabiler Glut-Erhalt ohne Sturmabzüge.'
+          };
+        }
+
+        let currentSettingsModalTab = 'general';
+
+        function openSettingsModal(tab = 'general', giftFeedback = null) {
+          currentSettingsModalTab = tab === 'giftcodes' ? 'giftcodes' : 'general';
           const nextRot = getBonfireSecondReq(state.buildings.bonfire.level);
           const rotName = BUILDINGS[nextRot.buildingId].name;
+          const playerId = getImmutablePlayerId();
           const sess = (window.DinoMultiplayer && window.DinoMultiplayer.getSession()) || {
             isGuest: true,
             email: null,
@@ -18483,8 +18617,20 @@ export function initGameRuntime(hooks = {}) {
               </div>
             `;
 
-          openCenterModal(`
-            <h3>Lager-Einstellungen</h3>
+          const redeemedList = getRedeemedGiftCodesForPlayer(playerId, state.redeemedGiftCodes);
+          const feedbackHtml = giftFeedback
+            ? `
+              <div style="padding:9px 11px; border-radius:10px; font-size:12px; line-height:1.4; border:1px solid ${
+                giftFeedback.ok ? 'rgba(52, 211, 153, 0.45)' : 'rgba(248, 113, 113, 0.45)'
+              }; background:${
+                giftFeedback.ok ? 'rgba(6, 78, 59, 0.45)' : 'rgba(127, 29, 29, 0.42)'
+              }; color:${giftFeedback.ok ? '#a7f3d0' : '#fecaca'};">
+                ${escapeHtmlMp(giftFeedback.message)}
+              </div>
+            `
+            : '';
+
+          const generalBodyHtml = `
             ${accountHtml}
             <div class="stat-box">
               <div class="stat-label">Nächste Signalfeuer-Regel (St. ${state.buildings.bonfire.level} → ${Math.min(MAX_LEVEL, state.buildings.bonfire.level + 1)})</div>
@@ -18504,6 +18650,53 @@ export function initGameRuntime(hooks = {}) {
               Tägliche Login-Belohnung (Tag ${getDailyLoginActiveDay()}/7${canClaimDailyLogin() ? ' · Bereit!' : ' · ✓'})
             </button>
             <button class="btn-danger" id="btnConfirmResetAsk">Neues Spiel starten (Reset)</button>
+          `;
+
+          const giftCodesBodyHtml = `
+            <div class="mp-account-box" style="gap:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <strong style="font-size:12.5px;color:#fde68a;">Geschenkcode einlösen</strong>
+                <span class="mono" style="font-size:11px;color:#fbbf24;">${escapeHtmlMp(playerId)}</span>
+              </div>
+              <div style="font-size:11.5px;color:var(--text-secondary);line-height:1.45;">
+                Jeder Geschenkcode kann pro unveränderlicher PlayerID exakt <strong>1×</strong> eingelöst werden. Belohnungen werden als Brief ins <strong>Postfach (Tab „System“)</strong> gesendet und erst beim Einsammeln gutgeschrieben.
+              </div>
+              <div class="mp-tribe-row" style="gap:8px;">
+                <input
+                  class="mp-tribe-input mono"
+                  id="giftCodeInput"
+                  type="text"
+                  maxLength="32"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="Code eingeben..."
+                  style="text-transform:uppercase; letter-spacing:0.06em;"
+                />
+                <button class="btn-primary" id="btnRedeemGiftCode" type="button" style="min-height:38px; padding:0 14px; width:auto; flex-shrink:0;">
+                  Einlösen
+                </button>
+              </div>
+              ${feedbackHtml}
+              <div class="stat-box" style="margin-top:2px;">
+                <div class="stat-label">Bereits eingelöste Codes (${redeemedList.length})</div>
+                <div style="font-size:11.5px; color:var(--text-secondary); margin-top:4px;">
+                  ${
+                    redeemedList.length > 0
+                      ? redeemedList.map((c) => `<span class="mono" style="display:inline-block; margin:2px 6px 2px 0; padding:2px 7px; border-radius:6px; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.35); color:#fde68a;">${escapeHtmlMp(c)}</span>`).join('')
+                      : 'Noch keine Geschenkcodes für diese PlayerID eingelöst.'
+                  }
+                </div>
+              </div>
+            </div>
+          `;
+
+          openCenterModal(`
+            <h3>Lager-Einstellungen</h3>
+            <div class="sheet-tabs" role="tablist" style="margin-bottom:2px;">
+              <button type="button" class="sheet-tab-btn ${currentSettingsModalTab === 'general' ? 'active' : ''}" data-settings-tab="general">Allgemein</button>
+              <button type="button" class="sheet-tab-btn ${currentSettingsModalTab === 'giftcodes' ? 'active' : ''}" data-settings-tab="giftcodes">Geschenkcodes</button>
+            </div>
+            ${currentSettingsModalTab === 'giftcodes' ? giftCodesBodyHtml : generalBodyHtml}
             <button class="btn-primary" id="btnCloseCenterModal">Zurück ins Lager</button>
           `);
         }
@@ -20384,6 +20577,33 @@ export function initGameRuntime(hooks = {}) {
               }
               return;
             }
+            const settingsTabBtn = e.target.closest('[data-settings-tab]');
+            if (settingsTabBtn) {
+              SoundFX.play('tap');
+              openSettingsModal(settingsTabBtn.dataset.settingsTab || 'general');
+              return;
+            }
+            if (e.target.closest('#btnRedeemGiftCode')) {
+              const inp = document.getElementById('giftCodeInput');
+              const rawVal = inp ? inp.value : '';
+              const pid = getImmutablePlayerId();
+              const res = redeemGiftCodeForPlayer({
+                playerId: pid,
+                rawCode: rawVal,
+                stateRedeemedCodes: state.redeemedGiftCodes,
+              });
+              if (res.ok) {
+                state.redeemedGiftCodes = res.redeemedCodes;
+                SoundFX.play('complete');
+                showToast(res.message, 'ok');
+                saveState();
+              } else {
+                SoundFX.play('error');
+                showToast(res.message, 'warn');
+              }
+              openSettingsModal('giftcodes', { ok: res.ok, message: res.message });
+              return;
+            }
             if (e.target.id === 'btnMpSaveTribeName') {
               const inp = document.getElementById('mpTribeNameInput');
               if (inp && window.DinoMultiplayer) {
@@ -20464,6 +20684,13 @@ export function initGameRuntime(hooks = {}) {
               closeSheet();
               switchTab('village');
               showToast('Neuer Stamm am Großen Signalfeuer gegründet.', 'ok');
+            }
+          });
+
+          document.getElementById('centerModalBackdrop').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && e.target && e.target.id === 'giftCodeInput') {
+              e.preventDefault();
+              document.getElementById('btnRedeemGiftCode')?.click();
             }
           });
 
@@ -21684,6 +21911,42 @@ export function initGameRuntime(hooks = {}) {
         emitSnapshot();
       } catch {
         // ignore refund failure
+      }
+    },
+    grantMailboxRewards(payload) {
+      try {
+        if (!payload || typeof payload !== "object") return;
+        let changed = false;
+        if (payload.resources && typeof payload.resources === "object") {
+          if (refundResourceStock(state?.resources, payload.resources)) {
+            changed = true;
+          }
+        }
+        const sap = Math.max(0, Math.floor(Number(payload.sapphires || 0)));
+        if (sap > 0) {
+          addSapphires(sap);
+          changed = true;
+        }
+        if (Array.isArray(payload.items) && payload.items.length > 0) {
+          for (const item of payload.items) {
+            if (!item || !item.id) continue;
+            const qty = Math.max(0, Math.floor(Number(item.quantity || 0)));
+            if (qty > 0) {
+              addInventoryItem(String(item.id), qty);
+              changed = true;
+            }
+          }
+        }
+        if (changed) {
+          if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+            SoundFX.play("complete");
+          }
+          if (typeof saveState === "function") saveState();
+          if (typeof renderAll === "function") renderAll();
+          emitSnapshot();
+        }
+      } catch {
+        // ignore reward grant failure
       }
     },
     getRallyTroopSnapshot() {

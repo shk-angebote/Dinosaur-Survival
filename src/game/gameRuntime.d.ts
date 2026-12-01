@@ -292,6 +292,12 @@ export type ProfileAvatarUpdateInput =
   | { type: 'hero'; heroId: string }
   | null;
 
+export interface MailRewardGrantPayload {
+  resources?: Partial<ResourceStock>;
+  sapphires?: number;
+  items?: Array<{ id: string; label?: string; quantity: number }>;
+}
+
 export interface GameRuntimeHandle {
   jumpToWorldTile: (tileX: number, tileY: number) => void;
   focusVolcano: () => void;
@@ -314,6 +320,7 @@ export interface GameRuntimeHandle {
   supportNeighborBonfire: (target: VisitSettlementTarget) => NeighborActionResult;
   spendResources: (cost: Partial<ResourceStock>) => boolean;
   refundResources: (refund: Partial<ResourceStock>) => void;
+  grantMailboxRewards: (payload: MailRewardGrantPayload) => void;
   startAlliancePlacement: (kind: 'hq' | 'totem') => void;
   getRallyTroopSnapshot: () => RallyTroopSnapshot;
   reserveTroopsForRally: (rallyId: string, troops: RallyTroopsDTO) => RallyReservationResult;

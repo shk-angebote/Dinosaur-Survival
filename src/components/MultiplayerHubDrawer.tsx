@@ -13,6 +13,7 @@ import bridge, {
 } from '../multiplayerBridge';
 
 interface MultiplayerHubDrawerProps {
+  visible?: boolean;
   homeTile?: { x: number; y: number };
   resources?: ResourceStock;
   onJumpToTile?: (tileX: number, tileY: number) => void;
@@ -134,6 +135,7 @@ const RESOURCE_OPTIONS: Array<{ key: ResourceKey; label: string }> = [
 ];
 
 export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
+  visible = true,
   homeTile,
   resources,
   onJumpToTile,
@@ -187,6 +189,10 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
   useEffect(() => {
     setNameInput(session.tribeName);
   }, [session.tribeName]);
+
+  useEffect(() => {
+    if (!visible) setOpen(false);
+  }, [visible]);
 
   useEffect(() => {
     if (!open) return;
@@ -513,6 +519,8 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
     : 'Lokal';
 
   const errorCount = logs.filter((l) => l.level === 'error').length;
+
+  if (!visible) return null;
 
   return (
     <>

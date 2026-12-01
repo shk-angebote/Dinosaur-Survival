@@ -21,6 +21,7 @@ import type {
   GameRuntimeHandle,
   GameRuntimeSnapshot,
   LeftDrawerQueuesSnapshot,
+  MailRewardGrantPayload,
   NeighborActionResult,
   PlayerProfileAndPowerSnapshot,
   ProfileAvatarUpdateInput,
@@ -275,6 +276,10 @@ export default function App() {
     runtimeRef.current?.refundResources(refund);
   }, []);
 
+  const handleGrantMailRewards = useCallback((payload: MailRewardGrantPayload) => {
+    runtimeRef.current?.grantMailboxRewards(payload);
+  }, []);
+
   const [mapRallyTarget, setMapRallyTarget] = useState<RallyTargetDTO | null>(null);
   const [selectedPlayerTarget, setSelectedPlayerTarget] = useState<WorldPlayerTarget | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState<boolean>(false);
@@ -425,7 +430,7 @@ export default function App() {
         onOpenVip={handleOpenVipFromDrawer}
       />
       <VillageTrainingWidget
-        visible={started && activeTab === 'village'}
+        visible={false}
         resources={resources}
         sapphires={sapphires}
         training={troopTraining}
@@ -492,6 +497,7 @@ export default function App() {
         onShareToAllianceChat={sendAllianceChat}
       />
       <MultiplayerHubDrawer
+        visible={started && activeTab !== 'village'}
         homeTile={homeTile}
         resources={resources}
         onJumpToTile={handleJumpToTile}
@@ -513,6 +519,7 @@ export default function App() {
       <MailboxDrawer
         onJumpToCoordinates={handleJumpToTile}
         onGrantResources={handleRefundResources}
+        onGrantRewards={handleGrantMailRewards}
         onShareToWorldChat={(text, sharedReport) => sendChat(text, bonfireLevel, sharedReport)}
         onShareToAllianceChat={sendAllianceChat}
         visible={

@@ -17,15 +17,23 @@ import {
   subscribeOpenSharedReport,
   type MailEntry,
   type MailFilterTab,
+  type MailRewardItem,
   type SharedReportPayload,
 } from '../shared/mailboxStore';
 import { MailboxCombatReportView } from './MailboxCombatReportView';
 import { MailboxScoutReportView } from './MailboxScoutReportView';
 
+export interface MailboxRewardGrantPayload {
+  resources: Partial<ResourceStock>;
+  sapphires: number;
+  items: MailRewardItem[];
+}
+
 export interface MailboxDrawerProps {
   visible?: boolean;
   onJumpToCoordinates?: (tileX: number, tileY: number) => void;
   onGrantResources?: (resources: Partial<ResourceStock>) => void;
+  onGrantRewards?: (payload: MailboxRewardGrantPayload) => void;
   onShareToWorldChat?: (
     text: string,
     sharedReport?: SharedReportPayload
@@ -180,7 +188,9 @@ function summarizeRewardText(
     if (amt > 0) parts.push(`+${formatDeNum(amt)} ${RESOURCE_MAIL_LABELS[rk]}`);
   }
   if (sapphires > 0) parts.push(`+${formatDeNum(sapphires)} Saphire`);
-  if (itemCount > 0) parts.push(`+${itemCount} Gegenstand`);
+  if (itemCount > 0) {
+    parts.push(`+${formatDeNum(itemCount)} ${itemCount === 1 ? 'Gegenstand' : 'Gegenstände'}`);
+  }
   return parts.join(', ');
 }
 
@@ -188,6 +198,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
   visible = true,
   onJumpToCoordinates,
   onGrantResources,
+  onGrantRewards,
   onShareToWorldChat,
   onShareToAllianceChat,
 }) => {
@@ -324,7 +335,13 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
       });
       return;
     }
-    if (onGrantResources && Object.keys(res.claimedResources).length > 0) {
+    if (onGrantRewards) {
+      onGrantRewards({
+        resources: res.claimedResources,
+        sapphires: res.claimedSapphires,
+        items: res.claimedItems,
+      });
+    } else if (onGrantResources && Object.keys(res.claimedResources).length > 0) {
       onGrantResources(res.claimedResources);
     }
     const summary = summarizeRewardText(
@@ -342,7 +359,14 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
     markAllRead(activeTab);
     const res = claimAllRewards(true);
     const hasRes = Object.values(res.totalResources).some((v) => v > 0);
-    if (onGrantResources && hasRes) {
+    const hasAnyReward = hasRes || res.totalSapphires > 0 || res.totalItems.length > 0;
+    if (onGrantRewards && hasAnyReward) {
+      onGrantRewards({
+        resources: res.totalResources,
+        sapphires: res.totalSapphires,
+        items: res.totalItems,
+      });
+    } else if (onGrantResources && hasRes) {
       onGrantResources(res.totalResources);
     }
     if (res.claimedCount > 0) {
@@ -511,10 +535,14 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
 
   const badgeCount = unreadCount + (unreadCount === 0 ? unclaimedCount : 0);
 
+  const systemBadgeCount = entries.filter(
+    (m) => (m.category === 'system' || m.category === 'reward') && (!m.read || hasUnclaimedMailReward(m))
+  ).length;
+
   const tabs: Array<{ id: MailFilterTab; label: string; badge: number }> = [
     { id: 'wars', label: 'Kriege', badge: unreadWarsCount },
     { id: 'alliance', label: 'Allianz', badge: unreadAllianceCount },
-    { id: 'system', label: 'System', badge: unreadSystemCount + unclaimedCount },
+    { id: 'system', label: 'System', badge: Math.max(unreadSystemCount, systemBadgeCount) },
     { id: 'reports', label: 'Berichte', badge: unreadReportsCount },
     { id: 'starred', label: 'Stern', badge: unreadStarredCount },
   ];

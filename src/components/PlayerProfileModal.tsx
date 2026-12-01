@@ -418,7 +418,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                     Lager-Einstellungen
                   </div>
                   <div className="truncate text-[11px] text-stone-400">
-                    Ton, Konto, Cloud-Sicherung &amp; Neustart
+                    Ton, Konto, Geschenkcodes &amp; Neustart
                   </div>
                 </div>
               </div>
