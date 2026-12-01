@@ -214,6 +214,7 @@ export async function postServerPlayerSave(
     schemaVersion: number;
     tribeName: string;
     state: Record<string, unknown>;
+    reset?: boolean;
   }
 ): Promise<{ ok: boolean; uid: string; updatedAt: number; serverTimeMs: number }> {
   return fetchJson(

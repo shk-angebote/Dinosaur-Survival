@@ -7,6 +7,12 @@ export type ResourceKey = 'meat' | 'wood' | 'stone' | 'fur';
 export type TroopKey = 'slinger' | 'clubman' | 'dinorider';
 export type HeroRole = 'Nahkampf' | 'Tank' | 'Fernkampf';
 
+export const CLEAN_START_RESET_VERSION = 'glut_basalt_clean_start_v4';
+export const INITIAL_SETTLEMENT_BONFIRE_LEVEL = 1;
+export const INITIAL_SETTLEMENT_POWER = 600;
+export const INITIAL_SETTLEMENT_TILE_X = 240;
+export const INITIAL_SETTLEMENT_TILE_Y = 940;
+
 export interface WorldSettlementDTO {
   uid: string;
   tribeName: string;
@@ -16,6 +22,7 @@ export interface WorldSettlementDTO {
   tileY: number;
   chunkKey: string;
   updatedAt: number;
+  resetVersion?: string;
 }
 
 export interface WorldMarchDTO {
@@ -468,6 +475,8 @@ export interface TeleportRequest {
   power: number;
   tileX: number;
   tileY: number;
+  reset?: boolean;
+  resetVersion?: string;
 }
 
 export interface TeleportResponse {

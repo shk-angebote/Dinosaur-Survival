@@ -10,27 +10,30 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
 import { WebSocketServer, WebSocket } from 'ws';
-import type {
-  AllianceChatMessageDTO,
-  AllianceDTO,
-  AllianceMemberDTO,
-  AllianceRank,
-  AllianceTotemDTO,
-  BuildValidationRequest,
-  DinoHuntCombatRequest,
-  NodeOccupyRequest,
-  RealtimeEvent,
-  ResourceKey,
-  TeleportRequest,
-  VolcanoAttackRequest,
-  WorldChatMessageDTO,
-  WorldDynamicSpawnDTO,
-  WorldMarchDTO,
-  WorldNodeContestResultDTO,
-  WorldNodeOccupantDTO,
-  WorldSettlementDTO,
-  WorldTradeDTO,
-  WorldVolcanoBattleLogDTO,
+import {
+  CLEAN_START_RESET_VERSION,
+  INITIAL_SETTLEMENT_BONFIRE_LEVEL,
+  INITIAL_SETTLEMENT_POWER,
+  type AllianceChatMessageDTO,
+  type AllianceDTO,
+  type AllianceMemberDTO,
+  type AllianceRank,
+  type AllianceTotemDTO,
+  type BuildValidationRequest,
+  type DinoHuntCombatRequest,
+  type NodeOccupyRequest,
+  type RealtimeEvent,
+  type ResourceKey,
+  type TeleportRequest,
+  type VolcanoAttackRequest,
+  type WorldChatMessageDTO,
+  type WorldDynamicSpawnDTO,
+  type WorldMarchDTO,
+  type WorldNodeContestResultDTO,
+  type WorldNodeOccupantDTO,
+  type WorldSettlementDTO,
+  type WorldTradeDTO,
+  type WorldVolcanoBattleLogDTO,
 } from './src/shared/apiTypes.ts';
 import {
   canPlayerClaimRally,
@@ -389,19 +392,44 @@ async function startServer() {
       schemaVersion?: number;
       tribeName?: string;
       state?: unknown;
+      reset?: boolean;
     };
     if (!body.state || typeof body.state !== 'object' || Array.isArray(body.state)) {
       res.status(400).json({ ok: false, error: 'Ungültiger Spielstand.' });
       return;
     }
+    const stateObj = body.state as Record<string, unknown>;
+    if (stateObj.resetVersion !== CLEAN_START_RESET_VERSION) {
+      res.status(409).json({
+        ok: false,
+        error: 'Veraltete Spielstand-Version abgelehnt.',
+        serverTimeMs: Date.now(),
+      });
+      return;
+    }
     const schemaVersion = Math.max(1, Math.min(50, Math.floor(Number(body.schemaVersion || 1))));
     const tribeName = sanitizeText(body.tribeName || 'Glutstamm', 28) || 'Glutstamm';
     const nowMs = Date.now();
+    if (body.reset) {
+      const resetRes = worldStore.resetPlayerWorldState(identity.uid, { tribeName });
+      for (const nodeId of resetRes.releasedNodeIds) {
+        broadcast({ type: 'world:node_occupant', payload: { nodeId, occupant: null } });
+      }
+      if (resetRes.volcanoChanged) {
+        broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
+      }
+      if (resetRes.settlement) {
+        broadcast({ type: 'world:settlement', payload: resetRes.settlement });
+      }
+      if (resetRes.affectedAlliance) {
+        publishAllianceUpdate(resetRes.affectedAlliance);
+      }
+    }
     const record = {
       uid: identity.uid,
       schemaVersion,
       tribeName,
-      state: body.state as Record<string, unknown>,
+      state: stateObj,
       updatedAt: nowMs,
     };
     worldStore.upsertPlayerSave(record);
@@ -511,10 +539,30 @@ async function startServer() {
     const body = (req.body || {}) as Partial<TeleportRequest> & { autoAssignIfOccupied?: boolean };
     const verifiedUid = identity.uid;
     const tribeName = sanitizeText(body.tribeName || 'Urzeit-Stamm', 28) || 'Urzeit-Stamm';
-    const bonfireLevel = Math.max(1, Math.min(25, Math.floor(Number(body.bonfireLevel || 1))));
-    const power = Math.max(0, Math.min(100_000_000, Math.floor(Number(body.power || 0))));
+    const isResetReq = Boolean(body.reset);
+    const bonfireLevel = isResetReq
+      ? INITIAL_SETTLEMENT_BONFIRE_LEVEL
+      : Math.max(1, Math.min(25, Math.floor(Number(body.bonfireLevel || 1))));
+    const power = isResetReq
+      ? Math.max(0, Math.min(100_000_000, Math.floor(Number(body.power || INITIAL_SETTLEMENT_POWER))))
+      : Math.max(0, Math.min(100_000_000, Math.floor(Number(body.power || 0))));
     let tileX = Math.floor(Number(body.tileX ?? 240));
     let tileY = Math.floor(Number(body.tileY ?? 940));
+
+    if (isResetReq) {
+      const resetRes = worldStore.resetPlayerWorldState(verifiedUid, {
+        tribeName,
+        tileX,
+        tileY,
+        power,
+      });
+      for (const nodeId of resetRes.releasedNodeIds) {
+        broadcast({ type: 'world:node_occupant', payload: { nodeId, occupant: null } });
+      }
+      if (resetRes.volcanoChanged) {
+        broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
+      }
+    }
 
     const check = validateSettlementPlacement2x2(
       staticWorldGrid,
@@ -549,6 +597,7 @@ async function startServer() {
       tileY,
       chunkKey: getChunkKey(tileX, tileY),
       updatedAt: Date.now(),
+      resetVersion: CLEAN_START_RESET_VERSION,
     };
     worldStore.upsertSettlement(dto);
     broadcast({ type: 'world:settlement', payload: dto });

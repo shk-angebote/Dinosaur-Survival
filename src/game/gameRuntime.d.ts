@@ -122,6 +122,59 @@ export interface BatchTrainResult {
   message: string;
 }
 
+export interface LeftDrawerBuildJobSnapshot {
+  buildingId: string;
+  buildingName: string;
+  targetLevel: number;
+  startedAt: number;
+  endsAt: number;
+}
+
+export interface LeftDrawerResearchJobSnapshot {
+  techId: string;
+  techName: string;
+  startedAt: number;
+  endsAt: number;
+}
+
+export interface LeftDrawerMarchSlotSnapshot {
+  id: string;
+  kind: string;
+  action?: string;
+  targetName: string;
+  phase: string;
+  startedAt: number;
+  phaseEndsAt: number;
+  tileX?: number;
+  tileY?: number;
+}
+
+export interface LeftDrawerDailyTaskSnapshot {
+  id: string;
+  title: string;
+  subtitle: string;
+  current: number;
+  target: number;
+  completed: boolean;
+  readyToClaim?: boolean;
+  actionKind: 'daily_login' | 'vip' | 'market' | 'building' | 'train' | 'research' | 'worldmap';
+  buildingId?: string;
+}
+
+export interface LeftDrawerQueuesSnapshot {
+  nowMs: number;
+  activeBuild: LeftDrawerBuildJobSnapshot | null;
+  nextUpgradeableBuildingId: string;
+  nextUpgradeableBuildingName: string;
+  activeResearch: LeftDrawerResearchJobSnapshot | null;
+  workshopLevel: number;
+  maxMarches: number;
+  marches: LeftDrawerMarchSlotSnapshot[];
+  dailyTasks: LeftDrawerDailyTaskSnapshot[];
+  hasSettlementIdleAlert: boolean;
+  hasDailyReadyAlert: boolean;
+}
+
 export interface GameRuntimeSnapshot {
   bonfireLevel: number;
   power: number;
@@ -136,6 +189,7 @@ export interface GameRuntimeSnapshot {
   };
   volcanoMobilization?: VolcanoMobilizationSnapshot;
   troopTraining?: TroopTrainingSnapshot;
+  leftDrawerQueues?: LeftDrawerQueuesSnapshot;
 }
 
 import type {
@@ -249,6 +303,12 @@ export interface GameRuntimeHandle {
   upgradeTroops: (troopType: TroopKey, fromTier: number, count: number) => BatchTrainResult;
   accelerateWithSapphires: (kind: 'build' | 'research' | 'train' | 'heal', targetId?: string) => boolean;
   openBarracksBuilding: (troopType: TroopKey) => void;
+  openSettingsModal: () => void;
+  openBuildingFromDrawer: (buildingId?: string, subTab?: string) => void;
+  openResearchFromDrawer: () => void;
+  openWorldMapFromDrawer: (tileX?: number, tileY?: number) => void;
+  openDailyLoginFromDrawer: () => void;
+  openVipFromDrawer: () => void;
   visitSettlement: (target: VisitSettlementTarget) => void;
   tradeResourcesWithNeighbor: (req: NeighborTradeRequest) => NeighborActionResult;
   supportNeighborBonfire: (target: VisitSettlementTarget) => NeighborActionResult;

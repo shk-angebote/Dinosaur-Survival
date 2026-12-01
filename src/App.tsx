@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { AllianceDashboard } from './components/AllianceDashboard';
 import { GameShell } from './components/GameShell';
+import { LeftQueueDrawer } from './components/LeftQueueDrawer';
 import { MailboxDrawer } from './components/MailboxDrawer';
 import { MultiplayerHubDrawer } from './components/MultiplayerHubDrawer';
 import { PlayerPowerStatsModal } from './components/PlayerPowerStatsModal';
@@ -19,6 +20,7 @@ import type {
   BatchTrainResult,
   GameRuntimeHandle,
   GameRuntimeSnapshot,
+  LeftDrawerQueuesSnapshot,
   NeighborActionResult,
   PlayerProfileAndPowerSnapshot,
   ProfileAvatarUpdateInput,
@@ -128,6 +130,7 @@ export default function App() {
   const [sapphires, setSapphires] = useState<number>(120);
   const [volcanoMobilization, setVolcanoMobilization] = useState<VolcanoMobilizationSnapshot | null>(null);
   const [troopTraining, setTroopTraining] = useState<TroopTrainingSnapshot | null>(null);
+  const [leftDrawerQueues, setLeftDrawerQueues] = useState<LeftDrawerQueuesSnapshot | null>(null);
   const runtimeRef = useRef<GameRuntimeHandle | null>(null);
 
   const handleSnapshot = useCallback((snapshot: GameRuntimeSnapshot) => {
@@ -160,6 +163,9 @@ export default function App() {
     if (snapshot.troopTraining) {
       const nextTr = snapshot.troopTraining;
       setTroopTraining((prev) => (isSameTroopTraining(prev, nextTr) ? prev : nextTr));
+    }
+    if (snapshot.leftDrawerQueues) {
+      setLeftDrawerQueues(snapshot.leftDrawerQueues);
     }
   }, []);
 
@@ -213,6 +219,31 @@ export default function App() {
 
   const handleOpenBarracks = useCallback((troopType: TroopKey) => {
     runtimeRef.current?.openBarracksBuilding(troopType);
+  }, []);
+
+  const handleOpenBuildingFromDrawer = useCallback((buildingId?: string, subTab?: string) => {
+    runtimeRef.current?.openBuildingFromDrawer(buildingId, subTab);
+  }, []);
+
+  const handleOpenResearchFromDrawer = useCallback(() => {
+    runtimeRef.current?.openResearchFromDrawer();
+  }, []);
+
+  const handleOpenWorldMapFromDrawer = useCallback((tileX?: number, tileY?: number) => {
+    runtimeRef.current?.openWorldMapFromDrawer(tileX, tileY);
+  }, []);
+
+  const handleOpenDailyLoginFromDrawer = useCallback(() => {
+    runtimeRef.current?.openDailyLoginFromDrawer();
+  }, []);
+
+  const handleOpenVipFromDrawer = useCallback(() => {
+    runtimeRef.current?.openVipFromDrawer();
+  }, []);
+
+  const handleOpenSettingsFromProfile = useCallback(() => {
+    setProfileModalOpen(false);
+    runtimeRef.current?.openSettingsModal();
   }, []);
 
   const handleAccelerateTraining = useCallback((troopType: TroopKey): boolean => {
@@ -374,12 +405,24 @@ export default function App() {
         onClose={() => setProfileModalOpen(false)}
         onUpdateAvatar={handleUpdateProfileAvatar}
         onChangeDisplayName={handleChangeDisplayName}
+        onOpenSettings={handleOpenSettingsFromProfile}
       />
       <PlayerPowerStatsModal
         open={powerStatsModalOpen}
         stats={profileAndPowerData?.powerStats || null}
         playerName={profileAndPowerData?.profile.displayName}
         onClose={() => setPowerStatsModalOpen(false)}
+      />
+      <LeftQueueDrawer
+        visible={started && (activeTab === 'village' || activeTab === 'worldmap')}
+        queues={leftDrawerQueues}
+        training={troopTraining}
+        onOpenBuilding={handleOpenBuildingFromDrawer}
+        onOpenBarracks={handleOpenBarracks}
+        onOpenResearch={handleOpenResearchFromDrawer}
+        onOpenWorldMap={handleOpenWorldMapFromDrawer}
+        onOpenDailyLogin={handleOpenDailyLoginFromDrawer}
+        onOpenVip={handleOpenVipFromDrawer}
       />
       <VillageTrainingWidget
         visible={started && activeTab === 'village'}

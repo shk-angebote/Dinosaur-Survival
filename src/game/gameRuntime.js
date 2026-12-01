@@ -1271,70 +1271,122 @@ export function initGameRuntime(hooks = {}) {
           };
         }
 
+        const CLEAN_START_RESET_VERSION = 'glut_basalt_clean_start_v4';
+        const CLEAN_START_FLAG_KEY = 'glut_und_basalt_clean_reset_v4_done';
+        let pendingCleanResetMultiplayerSync = false;
+
+        const INITIAL_GAME_STATE = Object.freeze({
+          version: 3,
+          resetVersion: CLEAN_START_RESET_VERSION,
+          tribeLevel: 1,
+          started: false,
+          soundEnabled: true,
+          resources: Object.freeze({
+            meat: 140,
+            wood: 200,
+            stone: 110,
+            fur: 70
+          }),
+          sapphires: 120,
+          vipPoints: 0,
+          vipDailyClaimDate: null,
+          ember: 92,
+          fireMode: 'normal',
+          morale: 100,
+          pop: Object.freeze({
+            total: 5,
+            growthProgress: 0,
+            injured: 0,
+            injuryHealsAt: 0
+          }),
+          buildings: Object.freeze({
+            bonfire: Object.freeze({ level: 1, workers: 1 }),
+            lumber: Object.freeze({ level: 0, workers: 0 }),
+            quarry: Object.freeze({ level: 0, workers: 0 }),
+            hunter: Object.freeze({ level: 0, workers: 0 }),
+            hut: Object.freeze({ level: 0, workers: 0 }),
+            slinger: Object.freeze({ level: 0, workers: 0 }),
+            clubman: Object.freeze({ level: 0, workers: 0 }),
+            dinorider: Object.freeze({ level: 0, workers: 0 }),
+            hero_cave: Object.freeze({ level: 0, workers: 0 }),
+            workshop: Object.freeze({ level: 0, workers: 0 }),
+            scout: Object.freeze({ level: 0, workers: 0 }),
+            infirmary: Object.freeze({ level: 0, workers: 0 }),
+            graveyard: Object.freeze({ level: 0, workers: 0 }),
+            marketplace: Object.freeze({ level: 0, workers: 0 }),
+            warehouse: Object.freeze({ level: 0, workers: 0 }),
+            barricade: Object.freeze({ level: 0, workers: 0 })
+          }),
+          troops: Object.freeze({
+            slinger: 0,
+            clubman: 0,
+            dinorider: 0
+          }),
+          injuredTroops: Object.freeze({
+            slinger: 0,
+            clubman: 0,
+            dinorider: 0
+          }),
+          volcanoInjuredTroops: Object.freeze({
+            slinger: 0,
+            clubman: 0,
+            dinorider: 0
+          }),
+          fallenTroops: Object.freeze({
+            slinger: 0,
+            clubman: 0,
+            dinorider: 0
+          }),
+          heroCaveFreeAt: 0,
+          stamina: 120,
+          marketClaimAt: 0,
+          dailyLogin: Object.freeze({
+            lastClaimDate: null,
+            streak: 0,
+            totalClaimedDays: 0
+          }),
+          combatStats: Object.freeze({
+            battlesWon: 0,
+            battlesLost: 0,
+            scoutAttempts: 0,
+            scoutsSucceeded: 0
+          }),
+          questProgress: Object.freeze({
+            buildingsUpgraded: 0,
+            troopsTrained: 0,
+            researchCompleted: 0,
+            marchesSent: 0
+          })
+        });
+
         function createInitialState() {
           const now = Date.now();
+          const initialBuildings = {};
+          for (const [bId, bVal] of Object.entries(INITIAL_GAME_STATE.buildings)) {
+            initialBuildings[bId] = { level: bVal.level, workers: bVal.workers };
+          }
+          const initialTroops = { ...INITIAL_GAME_STATE.troops };
           return {
-            version: 2,
-            started: false,
-            soundEnabled: true,
+            version: INITIAL_GAME_STATE.version,
+            resetVersion: INITIAL_GAME_STATE.resetVersion,
+            tribeLevel: INITIAL_GAME_STATE.tribeLevel,
+            started: INITIAL_GAME_STATE.started,
+            soundEnabled: INITIAL_GAME_STATE.soundEnabled,
             lastTick: now,
-            resources: {
-              meat: 140,
-              wood: 200,
-              stone: 110,
-              fur: 70
-            },
-            sapphires: 120,
-            vipPoints: 0,
-            vipDailyClaimDate: null,
-            ember: 92,
-            fireMode: 'normal',      // 'normal' | 'overheat' (dauerhaft gespeichert)
-            morale: 100,
-            pop: {
-              total: 5,
-              growthProgress: 0,
-              injured: 0,
-              injuryHealsAt: 0
-            },
-            buildings: {
-              bonfire: { level: 1, workers: 1 },
-              lumber: { level: 0, workers: 0 },
-              quarry: { level: 0, workers: 0 },
-              hunter: { level: 0, workers: 0 },
-              hut: { level: 0, workers: 0 },
-              slinger: { level: 0, workers: 0 },
-              clubman: { level: 0, workers: 0 },
-              dinorider: { level: 0, workers: 0 },
-              hero_cave: { level: 0, workers: 0 },
-              workshop: { level: 0, workers: 0 },
-              scout: { level: 0, workers: 0 },
-              infirmary: { level: 0, workers: 0 },
-              graveyard: { level: 0, workers: 0 },
-              marketplace: { level: 0, workers: 0 },
-              warehouse: { level: 0, workers: 0 },
-              barricade: { level: 0, workers: 0 }
-            },
-            troops: {
-              slinger: 5,
-              clubman: 5,
-              dinorider: 2
-            },
-            troopTiers: createInitialTroopTiers({ slinger: 5, clubman: 5, dinorider: 2 }),
-            injuredTroops: {
-              slinger: 0,
-              clubman: 0,
-              dinorider: 0
-            },
-            volcanoInjuredTroops: {
-              slinger: 0,
-              clubman: 0,
-              dinorider: 0
-            },
-            fallenTroops: {
-              slinger: 0,
-              clubman: 0,
-              dinorider: 0
-            },
+            resources: { ...INITIAL_GAME_STATE.resources },
+            sapphires: INITIAL_GAME_STATE.sapphires,
+            vipPoints: INITIAL_GAME_STATE.vipPoints,
+            vipDailyClaimDate: INITIAL_GAME_STATE.vipDailyClaimDate,
+            ember: INITIAL_GAME_STATE.ember,
+            fireMode: INITIAL_GAME_STATE.fireMode,      // 'normal' | 'overheat' (dauerhaft gespeichert)
+            morale: INITIAL_GAME_STATE.morale,
+            pop: { ...INITIAL_GAME_STATE.pop },
+            buildings: initialBuildings,
+            troops: initialTroops,
+            troopTiers: createInitialTroopTiers(initialTroops),
+            injuredTroops: { ...INITIAL_GAME_STATE.injuredTroops },
+            volcanoInjuredTroops: { ...INITIAL_GAME_STATE.volcanoInjuredTroops },
+            fallenTroops: { ...INITIAL_GAME_STATE.fallenTroops },
             inRallyTroops: {},       // { [rallyId]: { slinger, clubman, dinorider } }
             activeBuild: null,       // { buildingId, targetLevel, startedAt, endsAt }
             activeResearch: null,    // { techId, startedAt, endsAt }
@@ -1366,26 +1418,18 @@ export function initGameRuntime(hooks = {}) {
             heroes: createInitialHeroes(),
             equipmentBag: createInitialEquipmentBag(),
             inventory: createInitialInventory(),
-            heroCaveFreeAt: 0,
-            stamina: 120,
+            heroCaveFreeAt: INITIAL_GAME_STATE.heroCaveFreeAt,
+            stamina: INITIAL_GAME_STATE.stamina,
             staminaRegenAt: now,
-            marketClaimAt: 0,
-            dailyLogin: {
-              lastClaimDate: null,
-              streak: 0,
-              totalClaimedDays: 0
-            },
+            marketClaimAt: INITIAL_GAME_STATE.marketClaimAt,
+            dailyLogin: { ...INITIAL_GAME_STATE.dailyLogin },
             weather: {
               phase: 'calm',         // 'calm' | 'warning' | 'storm'
               type: 'cold',          // 'cold' | 'ash'
               phaseEndsAt: now + 150000
             },
-            combatStats: {
-              battlesWon: 0,
-              battlesLost: 0,
-              scoutAttempts: 0,
-              scoutsSucceeded: 0
-            }
+            combatStats: { ...INITIAL_GAME_STATE.combatStats },
+            questProgress: { ...INITIAL_GAME_STATE.questProgress }
           };
         }
 
@@ -1694,14 +1738,32 @@ export function initGameRuntime(hooks = {}) {
 
         function loadState() {
           try {
+            // Einmalige saubere Reset-/Versionsprüfung: Alte Teststände einmalig auf INITIAL_GAME_STATE zurücksetzen
+            const cleanResetDone = localStorage.getItem(CLEAN_START_FLAG_KEY) === '1';
+            if (!cleanResetDone) {
+              localStorage.setItem(CLEAN_START_FLAG_KEY, '1');
+              localStorage.removeItem(STORAGE_KEY);
+              localStorage.removeItem('glut_basalt_local_rallies_v1');
+              const freshResetState = createInitialState();
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(freshResetState));
+              pendingCleanResetMultiplayerSync = true;
+              return null;
+            }
             const raw = localStorage.getItem(STORAGE_KEY);
             if (!raw) return null;
             const parsed = JSON.parse(raw);
             if (!parsed || typeof parsed !== 'object' || !parsed.buildings) return null;
+            if (parsed.resetVersion !== CLEAN_START_RESET_VERSION) {
+              const freshResetState = createInitialState();
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(freshResetState));
+              pendingCleanResetMultiplayerSync = true;
+              return null;
+            }
             const fresh = createInitialState();
             const merged = {
               ...fresh,
               ...parsed,
+              resetVersion: CLEAN_START_RESET_VERSION,
               resources: { ...fresh.resources, ...(parsed.resources || {}) },
               sapphires: Number.isFinite(Number(parsed.sapphires))
                 ? Math.max(0, Math.floor(Number(parsed.sapphires)))
@@ -5800,6 +5862,13 @@ export function initGameRuntime(hooks = {}) {
             const nextHeroIds = validHeroIds.length > 0 ? validHeroIds : g.heroIds;
             const nextHeroNames = srvHeroNames.length > 0 ? srvHeroNames : g.heroNames;
             const nextPower = Math.max(0, Math.round(Number(volcano.garrisonPower || g.squadPower || 0)));
+
+            const syncedTotalTroops =
+              syncedTroops.slinger + syncedTroops.clubman + syncedTroops.dinorider;
+            // Nach einem Komplett-Reset darf kein alter Server-Eintrag ohne eigene Truppen/Helden die Garnison reaktivieren
+            if (!g.active && syncedTotalTroops === 0 && nextHeroIds.length === 0) {
+              return;
+            }
 
             if (
               !g.active ||
@@ -18578,7 +18647,7 @@ export function initGameRuntime(hooks = {}) {
               accelerateWithSapphires('train', target.slice(6));
             }
           });
-          document.getElementById('btnSettings').addEventListener('click', () => {
+          document.getElementById('btnSettings')?.addEventListener('click', () => {
             SoundFX.play('tap');
             openSettingsModal();
           });
@@ -18607,49 +18676,6 @@ export function initGameRuntime(hooks = {}) {
               SoundFX.play('tap');
               if (window.Village3D) window.Village3D.centerOn('bonfire');
             });
-          }
-
-          // Admin-Test-Button: Alle Gebäude auf Knopfdruck auf Level 1, 5, 10, 15, 20 oder 25 setzen
-          const villageAdminBar = document.getElementById('villageAdminBar');
-          const syncAdminLevelButtonHighlight = () => {
-            if (!villageAdminBar || !state || !state.buildings) return;
-            const bfLvl = state.buildings.bonfire ? state.buildings.bonfire.level : 1;
-            const allSame = Object.keys(BUILDINGS).every(
-              (id) => state.buildings[id] && state.buildings[id].level === bfLvl
-            );
-            villageAdminBar.querySelectorAll('[data-admin-bldg-lvl]').forEach((btn) => {
-              const lvl = Number(btn.getAttribute('data-admin-bldg-lvl'));
-              btn.classList.toggle('active', allSame && lvl === bfLvl);
-            });
-          };
-          if (villageAdminBar) {
-            villageAdminBar.addEventListener('click', (e) => {
-              const btn = e.target.closest('[data-admin-bldg-lvl]');
-              if (!btn) return;
-              const targetLevel = Math.max(1, Math.min(25, Number(btn.getAttribute('data-admin-bldg-lvl')) || 5));
-              for (const id of Object.keys(BUILDINGS)) {
-                if (!state.buildings[id]) {
-                  state.buildings[id] = { level: targetLevel, workers: 0 };
-                } else {
-                  state.buildings[id].level = targetLevel;
-                }
-              }
-              state.activeBuild = null;
-              state.ember = 100;
-              const tierInfo = getBuildingEpicTierInfo(targetLevel);
-              SoundFX.play('complete');
-              saveState();
-              renderAll();
-              if (typeof syncWorldMap3DEntities === 'function') {
-                syncWorldMap3DEntities();
-              }
-              syncAdminLevelButtonHighlight();
-              showToast(
-                `⚡ Admin-Test: Alle 15 Gebäude auf St. ${targetLevel} (${tierInfo.badge}: ${tierInfo.title}) gesetzt!`,
-                'ok'
-              );
-            });
-            syncAdminLevelButtonHighlight();
           }
 
           // Gebäude-Plaketten auf der 3D-Karte anklicken
@@ -20415,10 +20441,24 @@ export function initGameRuntime(hooks = {}) {
             }
             if (e.target.id === 'btnExecuteReset') {
               localStorage.removeItem(STORAGE_KEY);
+              localStorage.removeItem('glut_basalt_local_rallies_v1');
               state = createInitialState();
               state.started = true;
               worldCam.initialized = false;
-              saveState();
+              saveState({ localOnly: true });
+              if (
+                window.DinoMultiplayer &&
+                typeof window.DinoMultiplayer.resetServerAndCloudState === 'function'
+              ) {
+                window.DinoMultiplayer.resetServerAndCloudState(state, {
+                  bonfireLevel: state.buildings.bonfire.level,
+                  power: computeVillagePowerMp(),
+                  tileX: state.homeTile.x,
+                  tileY: state.homeTile.y
+                });
+              } else {
+                saveState();
+              }
               closeCenterModal();
               closeBattleModal();
               closeSheet();
@@ -20727,6 +20767,13 @@ export function initGameRuntime(hooks = {}) {
             },
             onCloudStateLoaded: (cloudState, tribeName) => {
               if (cloudState && typeof cloudState === 'object' && cloudState.buildings) {
+                // Überschreibe den sauberen Neustart nicht mit alten Vor-Reset-Testständen aus der Cloud
+                if (cloudState.resetVersion !== CLEAN_START_RESET_VERSION) {
+                  if (window.DinoMultiplayer && typeof window.DinoMultiplayer.saveToCloud === 'function') {
+                    window.DinoMultiplayer.saveToCloud(state, true);
+                  }
+                  return;
+                }
                 try {
                   localStorage.setItem(STORAGE_KEY, JSON.stringify(cloudState));
                   const merged = loadState();
@@ -20748,6 +20795,18 @@ export function initGameRuntime(hooks = {}) {
               tileY: state.homeTile.y
             })
           });
+
+          if (pendingCleanResetMultiplayerSync) {
+            pendingCleanResetMultiplayerSync = false;
+            if (typeof window.DinoMultiplayer.resetServerAndCloudState === 'function') {
+              window.DinoMultiplayer.resetServerAndCloudState(state, {
+                bonfireLevel: state.buildings.bonfire.level,
+                power: computeVillagePowerMp(),
+                tileX: state.homeTile.x,
+                tileY: state.homeTile.y
+              });
+            }
+          }
 
           // Alle 60 Sekunden Siedlungsstatus (Stufe/Macht/Position) auf gemeinsamer Weltkarte synchronisieren (nur bei Änderungen an Firestore)
           setInterval(() => {
@@ -20912,6 +20971,189 @@ export function initGameRuntime(hooks = {}) {
     return { activeCount, totalPower, slots };
   }
 
+  function getLeftDrawerQueuesSnapshot() {
+    const now = Date.now();
+    let activeBuild = null;
+    if (state?.activeBuild && state.activeBuild.endsAt > now) {
+      const bDef = BUILDINGS[state.activeBuild.buildingId];
+      activeBuild = {
+        buildingId: state.activeBuild.buildingId,
+        buildingName: bDef ? bDef.shortName || bDef.name : state.activeBuild.buildingId,
+        targetLevel: Number(state.activeBuild.targetLevel || 1),
+        startedAt: Number(state.activeBuild.startedAt || now),
+        endsAt: Number(state.activeBuild.endsAt || now)
+      };
+    }
+
+    let nextUpgradeableBuildingId = "bonfire";
+    let nextUpgradeableBuildingName = "Signalfeuer";
+    for (const id of BUILDING_ORDER) {
+      const req = evaluateBuildingRequirements(id);
+      if (req && !req.isMax && req.allMet) {
+        nextUpgradeableBuildingId = id;
+        nextUpgradeableBuildingName = BUILDINGS[id]?.shortName || BUILDINGS[id]?.name || id;
+        break;
+      }
+    }
+
+    let activeResearch = null;
+    if (state?.activeResearch && state.activeResearch.endsAt > now) {
+      const tech = RESEARCH_LIST.find((t) => t.id === state.activeResearch.techId);
+      activeResearch = {
+        techId: state.activeResearch.techId,
+        techName: tech ? tech.name : state.activeResearch.techId,
+        startedAt: Number(state.activeResearch.startedAt || now),
+        endsAt: Number(state.activeResearch.endsAt || now)
+      };
+    }
+
+    const workshopLevel = Math.max(0, Number(state?.buildings?.workshop?.level || 0));
+    const maxMarches = typeof getMaxWorldMarches === "function" ? getMaxWorldMarches() : 1;
+    const rawMarches = Array.isArray(state?.worldMarches) ? state.worldMarches : [];
+    const marches = rawMarches.map((m) => {
+      let targetName = m.targetName || "Wildnis";
+      if (!m.targetName) {
+        if (m.kind === "volcano") targetName = "Caldera-Vulkan";
+        else if (m.kind === "hunt") targetName = m.speciesName || "Dino-Jagd";
+        else if (m.kind === "gather") targetName = "Sammelstelle";
+      }
+      const tileX =
+        typeof m.targetTileX === "number"
+          ? m.targetTileX
+          : typeof m.targetX === "number"
+          ? Math.round((m.targetX / 100) * WORLD_GRID_COLS)
+          : undefined;
+      const tileY =
+        typeof m.targetTileY === "number"
+          ? m.targetTileY
+          : typeof m.targetY === "number"
+          ? Math.round((m.targetY / 100) * WORLD_GRID_ROWS)
+          : undefined;
+      return {
+        id: String(m.id || ""),
+        kind: String(m.kind || "gather"),
+        action: m.action ? String(m.action) : undefined,
+        targetName,
+        phase: String(m.phase || "marching_out"),
+        startedAt: Number(m.startedAt || now),
+        phaseEndsAt: Number(m.phaseEndsAt || now + 5000),
+        tileX,
+        tileY
+      };
+    });
+
+    const dailyLoginReady = typeof canClaimDailyLogin === "function" ? canClaimDailyLogin() : false;
+    const dailyLoginDay = typeof getDailyLoginActiveDay === "function" ? getDailyLoginActiveDay() : 1;
+    const vipClaimReady = typeof canClaimDailyVipPoints === "function" ? canClaimDailyVipPoints() : false;
+    const vipLevel = typeof getVipInfo === "function" ? getVipInfo().level : 1;
+    const marketplaceLevel = Math.max(0, Number(state?.buildings?.marketplace?.level || 0));
+    const marketClaimReady = marketplaceLevel > 0 && Number(state?.marketClaimAt || 0) <= now;
+
+    let builtCount = 0;
+    for (const id of BUILDING_ORDER) {
+      const lvl = Number(state?.buildings?.[id]?.level || 0);
+      if ((id === "bonfire" && lvl > 1) || (id !== "bonfire" && lvl > 0)) {
+        builtCount += 1;
+      }
+    }
+    const totalTroopsCount =
+      Math.max(0, Math.floor(Number(state?.troops?.slinger || 0))) +
+      Math.max(0, Math.floor(Number(state?.troops?.clubman || 0))) +
+      Math.max(0, Math.floor(Number(state?.troops?.dinorider || 0)));
+    const completedTechCount = Array.isArray(state?.completedTechs) ? state.completedTechs.length : 0;
+    const activeOrDoneResearch = completedTechCount + (activeResearch ? 1 : 0);
+    const activeOrDoneMarches =
+      marches.length +
+      Math.max(0, Math.floor(Number(state?.combatStats?.battlesWon || 0))) +
+      Math.max(0, Math.floor(Number(state?.combatStats?.scoutAttempts || 0))) +
+      (Array.isArray(state?.huntLogs) ? state.huntLogs.length : 0);
+
+    const dailyTasks = [
+      {
+        id: "daily_login",
+        title: `Täglicher Login (Tag ${dailyLoginDay}/7)`,
+        subtitle: dailyLoginReady ? "Belohnung abholbereit!" : "Heute bereits abgeholt",
+        current: dailyLoginReady ? 0 : 1,
+        target: 1,
+        completed: !dailyLoginReady,
+        readyToClaim: dailyLoginReady,
+        actionKind: "daily_login"
+      },
+      {
+        id: "daily_vip",
+        title: `VIP ${vipLevel} Tagespunkte`,
+        subtitle: vipClaimReady ? "Gratis VIP-Punkte abholbereit!" : "Heute bereits abgeholt",
+        current: vipClaimReady ? 0 : 1,
+        target: 1,
+        completed: !vipClaimReady,
+        readyToClaim: vipClaimReady,
+        actionKind: "vip"
+      },
+      {
+        id: "daily_build",
+        title: "Siedlungsausbau",
+        subtitle: "Errichte oder verbessere 3 Gebäude im Dorf",
+        current: Math.min(3, builtCount + (activeBuild ? 1 : 0)),
+        target: 3,
+        completed: builtCount + (activeBuild ? 1 : 0) >= 3,
+        readyToClaim: false,
+        actionKind: "building",
+        buildingId: nextUpgradeableBuildingId
+      },
+      {
+        id: "daily_troops",
+        title: "Stammeskrieger ausbilden",
+        subtitle: "Bilde 15 Einheiten in deinen Kasernen aus",
+        current: Math.min(15, totalTroopsCount),
+        target: 15,
+        completed: totalTroopsCount >= 15,
+        readyToClaim: false,
+        actionKind: "train"
+      },
+      {
+        id: "daily_research",
+        title: "Schamanen-Forschung",
+        subtitle: "Starte oder vollende 1 Technologie",
+        current: Math.min(1, activeOrDoneResearch),
+        target: 1,
+        completed: activeOrDoneResearch >= 1,
+        readyToClaim: false,
+        actionKind: "research"
+      },
+      {
+        id: "daily_march",
+        title: "Wildnis-Expedition",
+        subtitle: "Entsende 1 Marsch auf die Weltkarte",
+        current: Math.min(1, activeOrDoneMarches),
+        target: 1,
+        completed: activeOrDoneMarches >= 1,
+        readyToClaim: false,
+        actionKind: "worldmap"
+      }
+    ];
+
+    const anyBarracksIdle = ["clubman", "slinger", "dinorider"].some(
+      (tk) => (state?.buildings?.[tk]?.level || 0) > 0 && !getActiveTraining(tk)
+    );
+    const hasSettlementIdleAlert =
+      !activeBuild || anyBarracksIdle || (workshopLevel > 0 && !activeResearch);
+    const hasDailyReadyAlert = dailyLoginReady || vipClaimReady || marketClaimReady;
+
+    return {
+      nowMs: now,
+      activeBuild,
+      nextUpgradeableBuildingId,
+      nextUpgradeableBuildingName,
+      activeResearch,
+      workshopLevel,
+      maxMarches,
+      marches,
+      dailyTasks,
+      hasSettlementIdleAlert,
+      hasDailyReadyAlert
+    };
+  }
+
   // Synchronisiere aktuelle Kerndaten (Signalfeuer-Stufe, Macht, Tab, Ressourcen, Glut, Heimat-Kachel) regelmäßig mit React-Komponenten
   function emitSnapshot() {
     notifyReact({
@@ -20933,7 +21175,8 @@ export function initGameRuntime(hooks = {}) {
       },
       volcanoMobilization:
         typeof getVolcanoMobilizationSnapshot === "function" ? getVolcanoMobilizationSnapshot() : undefined,
-      troopTraining: getTroopTrainingSnapshot()
+      troopTraining: getTroopTrainingSnapshot(),
+      leftDrawerQueues: getLeftDrawerQueuesSnapshot()
     });
   }
   emitSnapshot();
@@ -21192,6 +21435,101 @@ export function initGameRuntime(hooks = {}) {
         const lvl = state?.buildings?.[troopType]?.level || 0;
         if (typeof openBuildingSheet === "function") {
           openBuildingSheet(troopType, lvl > 0 ? "train" : "building");
+        }
+      } catch {
+        // ignore
+      }
+    },
+    openSettingsModal() {
+      try {
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+          SoundFX.play("tap");
+        }
+        openSettingsModal();
+      } catch {
+        // ignore
+      }
+    },
+    openBuildingFromDrawer(buildingId, subTab) {
+      try {
+        const targetId = buildingId && BUILDINGS[buildingId] ? buildingId : "bonfire";
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+          SoundFX.play("tap");
+        }
+        if (typeof switchTab === "function" && activeTab !== "village") {
+          switchTab("village");
+        }
+        if (window.Village3D) {
+          window.Village3D.centerOn(targetId);
+        }
+        if (typeof openBuildingSheet === "function") {
+          openBuildingSheet(targetId, subTab || "building");
+        }
+      } catch {
+        // ignore
+      }
+    },
+    openResearchFromDrawer() {
+      try {
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+          SoundFX.play("tap");
+        }
+        if (typeof switchTab === "function" && activeTab !== "village") {
+          switchTab("village");
+        }
+        if (window.Village3D) {
+          window.Village3D.centerOn("workshop");
+        }
+        const wLvl = state?.buildings?.workshop?.level || 0;
+        if (typeof openBuildingSheet === "function") {
+          openBuildingSheet("workshop", wLvl > 0 ? "tree" : "building");
+        }
+      } catch {
+        // ignore
+      }
+    },
+    openWorldMapFromDrawer(tileX, tileY) {
+      try {
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+          SoundFX.play("tap");
+        }
+        if (typeof switchTab === "function" && activeTab !== "worldmap") {
+          switchTab("worldmap");
+        }
+        if (typeof tileX === "number" && typeof tileY === "number") {
+          const clampedX = Math.max(0, Math.min(WORLD_GRID_COLS - 1, Math.round(tileX)));
+          const clampedY = Math.max(0, Math.min(WORLD_GRID_ROWS - 1, Math.round(tileY)));
+          const xPct = ((clampedX + 1) / WORLD_GRID_COLS) * 100;
+          const yPct = ((clampedY + 1) / WORLD_GRID_ROWS) * 100;
+          setTimeout(() => {
+            if (typeof centerWorldMapOn === "function") {
+              centerWorldMapOn(xPct, yPct, { minZoom: 6, animate: true });
+            }
+          }, 60);
+        }
+      } catch {
+        // ignore
+      }
+    },
+    openDailyLoginFromDrawer() {
+      try {
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+          SoundFX.play("tap");
+        }
+        if (typeof openDailyLoginModal === "function") {
+          openDailyLoginModal();
+        }
+      } catch {
+        // ignore
+      }
+    },
+    openVipFromDrawer() {
+      try {
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+          SoundFX.play("tap");
+        }
+        if (typeof openVipModal === "function") {
+          openVipModal();
         }
       } catch {
         // ignore

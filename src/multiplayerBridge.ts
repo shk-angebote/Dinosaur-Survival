@@ -1,30 +1,35 @@
 import type { User } from 'firebase/auth';
-import type {
-  AllianceChatMessageDTO,
-  AllianceDTO,
-  AllianceRank,
-  AllianceSummaryDTO,
-  AllianceTradePostDTO,
-  BuildValidationRequest,
-  BuildValidationResponse,
-  DinoHuntCombatRequest,
-  DinoHuntCombatResponse,
-  NodeOccupyRequest,
-  NodeOccupyResponse,
-  RealtimeEvent,
-  ResourceKey,
-  TeleportResponse,
-  VolcanoAttackRequest,
-  VolcanoAttackResponse,
-  WorldAllianceNodeDTO,
-  WorldChatMessageDTO,
-  WorldDynamicSpawnDTO,
-  WorldMarchDTO,
-  WorldNodeContestResultDTO,
-  WorldNodeOccupantDTO,
-  WorldSettlementDTO,
-  WorldTradeDTO,
-  WorldVolcanoStateDTO,
+import {
+  CLEAN_START_RESET_VERSION,
+  INITIAL_SETTLEMENT_BONFIRE_LEVEL,
+  INITIAL_SETTLEMENT_POWER,
+  INITIAL_SETTLEMENT_TILE_X,
+  INITIAL_SETTLEMENT_TILE_Y,
+  type AllianceChatMessageDTO,
+  type AllianceDTO,
+  type AllianceRank,
+  type AllianceSummaryDTO,
+  type AllianceTradePostDTO,
+  type BuildValidationRequest,
+  type BuildValidationResponse,
+  type DinoHuntCombatRequest,
+  type DinoHuntCombatResponse,
+  type NodeOccupyRequest,
+  type NodeOccupyResponse,
+  type RealtimeEvent,
+  type ResourceKey,
+  type TeleportResponse,
+  type VolcanoAttackRequest,
+  type VolcanoAttackResponse,
+  type WorldAllianceNodeDTO,
+  type WorldChatMessageDTO,
+  type WorldDynamicSpawnDTO,
+  type WorldMarchDTO,
+  type WorldNodeContestResultDTO,
+  type WorldNodeOccupantDTO,
+  type WorldSettlementDTO,
+  type WorldTradeDTO,
+  type WorldVolcanoStateDTO,
 } from './shared/apiTypes';
 import {
   cancelTradeInFirestore,
@@ -287,6 +292,7 @@ class DinoMultiplayerBridge {
   private lastSyncedFirestoreSettlementKey = '';
   private lastSyncedFirestoreSettlementAt = 0;
   private lastCloudFirestoreWriteAt = 0;
+  private pendingServerReset = false;
 
   private logSeq = 0;
   private logs: DiagnosticLogEntry[] = [];
@@ -761,23 +767,34 @@ class DinoMultiplayerBridge {
       await this.syncSocketAuth();
       await this.refreshMyAlliance();
 
-      // Wenn Gast-Spieler einen neueren Server-Spielstand hat (z. B. nach Browser-Reset), wiederherstellen
+      // Wenn Gast-Spieler einen neueren Server-Spielstand derselben Reset-Version hat, wiederherstellen
       if (!this.firebaseUser && guestToken) {
         try {
           const srvSave = await fetchServerPlayerSave(guestToken);
           const localState = this.callbacks.getCurrentLocalState?.();
           const localLastTick = Number((localState as { lastTick?: number } | null)?.lastTick || 0);
-          if (
+          const srvResetVersion = (
+            srvSave.save?.state as { resetVersion?: string } | undefined
+          )?.resetVersion;
+          const isValidCurrentSave =
+            !this.pendingServerReset &&
             srvSave.ok &&
+            Boolean(srvSave.save?.state) &&
+            srvResetVersion === CLEAN_START_RESET_VERSION;
+
+          if (
+            isValidCurrentSave &&
             srvSave.save &&
-            srvSave.save.state &&
             srvSave.save.updatedAt > localLastTick + 5000
           ) {
             this.tribeName = sanitizeTribeName(srvSave.save.tribeName, this.tribeName);
             this.lastServerSaveAt = srvSave.save.updatedAt;
             this.callbacks.onCloudStateLoaded?.(srvSave.save.state, this.tribeName);
           } else if (localState) {
-            await this.persistToServer(localState, guestToken);
+            const shouldResetServer =
+              this.pendingServerReset ||
+              Boolean(srvSave.save && srvResetVersion !== CLEAN_START_RESET_VERSION);
+            await this.persistToServer(localState, guestToken, shouldResetServer);
           }
         } catch {
           // ignore non-fatal guest save check
@@ -1096,7 +1113,28 @@ class DinoMultiplayerBridge {
         }
       },
       onSettlements: (list) => {
+        const localMeta = this.callbacks.getCurrentSettlementMeta?.();
         for (const s of list) {
+          if (
+            s.uid === user.uid &&
+            localMeta &&
+            (this.pendingServerReset ||
+              (localMeta.bonfireLevel === INITIAL_SETTLEMENT_BONFIRE_LEVEL &&
+                s.bonfireLevel > localMeta.bonfireLevel))
+          ) {
+            this.settlementsMap.set(user.uid, {
+              ...s,
+              tribeName: this.tribeName,
+              bonfireLevel: localMeta.bonfireLevel,
+              power: localMeta.power,
+              tileX: localMeta.tileX,
+              tileY: localMeta.tileY,
+              chunkKey: `${Math.floor(localMeta.tileX / 50)}_${Math.floor(localMeta.tileY / 50)}`,
+              updatedAt: Date.now(),
+              resetVersion: CLEAN_START_RESET_VERSION,
+            });
+            continue;
+          }
           const prev = this.settlementsMap.get(s.uid);
           if (!prev || s.updatedAt >= prev.updatedAt) {
             this.settlementsMap.set(s.uid, s);
@@ -1153,36 +1191,65 @@ class DinoMultiplayerBridge {
 
       const localState = this.callbacks.getCurrentLocalState?.() || null;
       const localTs = Number((localState as { lastTick?: number } | null)?.lastTick || 0);
-      const cloudTs = cloudSave?.updatedAt || 0;
-      const serverTs = serverSaveResp?.save?.updatedAt || 0;
+      const cloudResetVersion = (
+        cloudSave?.state as { resetVersion?: string } | undefined
+      )?.resetVersion;
+      const serverResetVersion = (
+        serverSaveResp?.save?.state as { resetVersion?: string } | undefined
+      )?.resetVersion;
+      const validCloudSave =
+        !this.pendingServerReset &&
+        cloudSave &&
+        cloudResetVersion === CLEAN_START_RESET_VERSION
+          ? cloudSave
+          : null;
+      const validServerSave =
+        !this.pendingServerReset &&
+        serverSaveResp?.save &&
+        serverResetVersion === CLEAN_START_RESET_VERSION
+          ? serverSaveResp.save
+          : null;
+      const hadStaleRemote = Boolean(
+        this.pendingServerReset ||
+          (cloudSave && !validCloudSave) ||
+          (serverSaveResp?.save && !validServerSave)
+      );
+      const cloudTs = validCloudSave?.updatedAt || 0;
+      const serverTs = validServerSave?.updatedAt || 0;
 
-      if (cloudSave && cloudTs >= serverTs && cloudTs > localTs + 3000) {
-        this.tribeName = sanitizeTribeName(cloudSave.tribeName, this.tribeName);
+      if (validCloudSave && cloudTs >= serverTs && cloudTs > localTs + 3000) {
+        this.tribeName = sanitizeTribeName(validCloudSave.tribeName, this.tribeName);
         try {
           localStorage.setItem(TRIBE_NAME_KEY, this.tribeName);
         } catch {
           // ignore
         }
         this.cloudSynced = true;
-        this.lastCloudSaveAt = cloudSave.updatedAt;
-        this.callbacks.onCloudStateLoaded?.(cloudSave.state, this.tribeName);
+        this.lastCloudSaveAt = validCloudSave.updatedAt;
+        this.callbacks.onCloudStateLoaded?.(validCloudSave.state, this.tribeName);
         this.pushLog('success', 'Sync', 'Neuerer Cloud-Spielstand aus Firestore geladen');
         if (fbToken) {
-          await this.persistToServer(cloudSave.state, fbToken);
+          await this.persistToServer(validCloudSave.state, fbToken, false);
         }
-      } else if (serverSaveResp?.save && serverTs > cloudTs && serverTs > localTs + 3000) {
-        this.tribeName = sanitizeTribeName(serverSaveResp.save.tribeName, this.tribeName);
-        this.lastServerSaveAt = serverSaveResp.save.updatedAt;
-        this.callbacks.onCloudStateLoaded?.(serverSaveResp.save.state, this.tribeName);
+      } else if (validServerSave && serverTs > cloudTs && serverTs > localTs + 3000) {
+        this.tribeName = sanitizeTribeName(validServerSave.tribeName, this.tribeName);
+        this.lastServerSaveAt = validServerSave.updatedAt;
+        this.callbacks.onCloudStateLoaded?.(validServerSave.state, this.tribeName);
         if (!this.isFirestoreWritePaused()) {
-          await saveCloudState(user.uid, this.tribeName, serverSaveResp.save.state, 1);
+          await saveCloudState(user.uid, this.tribeName, validServerSave.state, 1);
           this.lastCloudFirestoreWriteAt = Date.now();
           this.lastCloudSaveAt = this.lastCloudFirestoreWriteAt;
         }
         this.cloudSynced = true;
         this.pushLog('success', 'Sync', 'Server-Spielstand geladen & in Firestore gespiegelt');
       } else if (localState) {
-        if (!this.isFirestoreWritePaused() && (!cloudSave || localTs > cloudTs + 15000)) {
+        if (hadStaleRemote) {
+          this.lastSyncedFirestoreSettlementKey = '';
+        }
+        if (
+          !this.isFirestoreWritePaused() &&
+          (hadStaleRemote || !validCloudSave || localTs > cloudTs + 15000)
+        ) {
           await saveCloudState(user.uid, this.tribeName, localState, 1);
           this.lastCloudFirestoreWriteAt = Date.now();
           this.lastCloudSaveAt = this.lastCloudFirestoreWriteAt;
@@ -1190,7 +1257,7 @@ class DinoMultiplayerBridge {
         }
         this.cloudSynced = true;
         if (fbToken) {
-          await this.persistToServer(localState, fbToken);
+          await this.persistToServer(localState, fbToken, hadStaleRemote);
         }
       } else {
         // Firestore-Lesezugriff erfolgreich, lokaler Runtime-Zustand noch im Aufbau
@@ -1198,7 +1265,7 @@ class DinoMultiplayerBridge {
         this.pushLog(
           'info',
           'Sync',
-          cloudSave ? 'Cloud-Spielstand geprüft (aktuell)' : 'Kein bestehender Cloud-Spielstand — warte auf erste Speicherung'
+          validCloudSave ? 'Cloud-Spielstand geprüft (aktuell)' : 'Kein bestehender Cloud-Spielstand — warte auf erste Speicherung'
         );
       }
 
@@ -1228,7 +1295,8 @@ class DinoMultiplayerBridge {
 
   private async persistToServer(
     stateObj: Record<string, unknown>,
-    tokenOverride?: string | null
+    tokenOverride?: string | null,
+    isReset = false
   ): Promise<void> {
     if (!this.serverAvailable && !this.wsConnected) return;
     const token = tokenOverride ?? (await this.getActiveBearerToken());
@@ -1238,6 +1306,7 @@ class DinoMultiplayerBridge {
         schemaVersion: 1,
         tribeName: this.tribeName,
         state: stateObj,
+        ...(isReset || this.pendingServerReset ? { reset: true } : {}),
       });
       if (res.ok) {
         this.lastServerSaveAt = res.updatedAt;
@@ -1347,6 +1416,7 @@ class DinoMultiplayerBridge {
       tileX: meta.tileX,
       tileY: meta.tileY,
       autoAssignIfOccupied,
+      reset: this.pendingServerReset,
     });
   }
 
@@ -1356,13 +1426,21 @@ class DinoMultiplayerBridge {
     tileX: number;
     tileY: number;
     autoAssignIfOccupied?: boolean;
+    reset?: boolean;
   }): Promise<TeleportResponse | null> {
     const session = this.getSession();
+    const isReset = Boolean(payload.reset || this.pendingServerReset);
     let finalTileX = payload.tileX;
     let finalTileY = payload.tileY;
-    let finalBonfire = payload.bonfireLevel;
-    let finalPower = payload.power;
+    let finalBonfire = isReset ? INITIAL_SETTLEMENT_BONFIRE_LEVEL : payload.bonfireLevel;
+    let finalPower = isReset
+      ? Math.max(INITIAL_SETTLEMENT_POWER, payload.power || INITIAL_SETTLEMENT_POWER)
+      : payload.power;
     let serverResp: TeleportResponse | null = null;
+
+    if (isReset) {
+      this.lastSyncedFirestoreSettlementKey = '';
+    }
 
     if (this.serverAvailable || this.wsConnected) {
       const token = await this.getActiveBearerToken();
@@ -1371,11 +1449,12 @@ class DinoMultiplayerBridge {
           const resp = await postSettlement(
             {
               tribeName: session.tribeName,
-              bonfireLevel: payload.bonfireLevel,
-              power: payload.power,
+              bonfireLevel: finalBonfire,
+              power: finalPower,
               tileX: payload.tileX,
               tileY: payload.tileY,
               autoAssignIfOccupied: payload.autoAssignIfOccupied ?? true,
+              ...(isReset ? { reset: true, resetVersion: CLEAN_START_RESET_VERSION } : { resetVersion: CLEAN_START_RESET_VERSION }),
             },
             token
           );
@@ -1386,6 +1465,9 @@ class DinoMultiplayerBridge {
             finalBonfire = resp.settlement.bonfireLevel;
             finalPower = resp.settlement.power;
             this.settlementsMap.set(resp.settlement.uid, resp.settlement);
+            if (isReset) {
+              this.pendingServerReset = false;
+            }
             this.emitWorld();
           }
         } catch {
@@ -1406,13 +1488,15 @@ class DinoMultiplayerBridge {
         tileY: finalTileY,
         chunkKey: `${Math.floor(finalTileX / 50)}_${Math.floor(finalTileY / 50)}`,
         updatedAt: now,
+        resetVersion: CLEAN_START_RESET_VERSION,
       };
       this.settlementsMap.set(fbUid, localDto);
       this.emitWorld();
 
-      // Nur in Firestore schreiben, wenn sich Siedlungsdaten geändert haben oder 10 Min vergangen sind
+      // Nur in Firestore schreiben, wenn sich Siedlungsdaten geändert haben, ein Reset vorliegt oder 10 Min vergangen sind
       const syncKey = `${fbUid}|${session.tribeName}|${finalBonfire}|${finalPower}|${finalTileX}|${finalTileY}`;
       const unchangedRecently =
+        !isReset &&
         syncKey === this.lastSyncedFirestoreSettlementKey &&
         now - this.lastSyncedFirestoreSettlementAt < 10 * 60 * 1000;
 
@@ -1428,6 +1512,7 @@ class DinoMultiplayerBridge {
           });
           this.lastSyncedFirestoreSettlementKey = syncKey;
           this.lastSyncedFirestoreSettlementAt = now;
+          this.pendingServerReset = false;
           this.cloudSynced = true;
           this.syncState = 'synced';
           this.diagnostics.firestoreStatus = 'ok';
@@ -1450,9 +1535,84 @@ class DinoMultiplayerBridge {
           }
         }
       }
+    } else if (isReset) {
+      const guestDto: WorldSettlementDTO = {
+        uid: session.uid,
+        tribeName: session.tribeName,
+        bonfireLevel: finalBonfire,
+        power: finalPower,
+        tileX: finalTileX,
+        tileY: finalTileY,
+        chunkKey: `${Math.floor(finalTileX / 50)}_${Math.floor(finalTileY / 50)}`,
+        updatedAt: Date.now(),
+        resetVersion: CLEAN_START_RESET_VERSION,
+      };
+      this.settlementsMap.set(session.uid, guestDto);
+      this.emitWorld();
     }
 
     return serverResp;
+  }
+
+  /**
+   * Setzt den eigenen Spieler-, Siedlungs- und Weltkarten-Stand sowohl im lokalen Bridge-Cache
+   * als auch auf dem Node-Server und in Cloud Firestore auf INITIAL_GAME_STATE zurück.
+   */
+  resetServerAndCloudState(
+    freshState: Record<string, unknown>,
+    meta?: { bonfireLevel?: number; power?: number; tileX?: number; tileY?: number }
+  ): void {
+    this.pendingServerReset = true;
+    this.lastSyncedFirestoreSettlementKey = '';
+    const session = this.getSession();
+    const myUid = session.uid;
+    const tileX = meta?.tileX ?? INITIAL_SETTLEMENT_TILE_X;
+    const tileY = meta?.tileY ?? INITIAL_SETTLEMENT_TILE_Y;
+    const bonfireLevel = meta?.bonfireLevel ?? INITIAL_SETTLEMENT_BONFIRE_LEVEL;
+    const power = meta?.power ?? INITIAL_SETTLEMENT_POWER;
+
+    // Entferne veraltete lokale Marsch-, Sammelstellen- und Vulkan-Einträge für diesen Spieler
+    for (const [mId, m] of this.marchesMap.entries()) {
+      if (m.uid === myUid) this.marchesMap.delete(mId);
+    }
+    for (const [nId, occ] of this.nodeOccupantsMap.entries()) {
+      if (occ.uid === myUid) this.nodeOccupantsMap.delete(nId);
+    }
+    if (this.volcanoState && this.volcanoState.holderUid === myUid) {
+      this.volcanoState = {
+        ...this.volcanoState,
+        holderUid: null,
+        holderTribeName: null,
+        holderSince: null,
+        garrisonHeroIds: [],
+        garrisonHeroNames: ['Vulkan-Wächter'],
+        garrisonTroops: { slinger: 20, clubman: 24, dinorider: 10 },
+        garrisonPower: 380,
+      };
+    }
+
+    this.settlementsMap.set(myUid, {
+      uid: myUid,
+      tribeName: session.tribeName,
+      bonfireLevel,
+      power,
+      tileX,
+      tileY,
+      chunkKey: `${Math.floor(tileX / 50)}_${Math.floor(tileY / 50)}`,
+      updatedAt: Date.now(),
+      resetVersion: CLEAN_START_RESET_VERSION,
+    });
+    this.emitWorld();
+
+    this.saveToCloud(freshState, true);
+    void this.syncSettlement({
+      bonfireLevel,
+      power,
+      tileX,
+      tileY,
+      autoAssignIfOccupied: true,
+      reset: true,
+    });
   }
 
   async teleportSettlement(payload: {

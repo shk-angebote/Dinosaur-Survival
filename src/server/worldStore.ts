@@ -6,24 +6,29 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import type {
-  AllianceActivityCategory,
-  AllianceActivityDTO,
-  AllianceChatMessageDTO,
-  AllianceDTO,
-  AllianceHQDTO,
-  AllianceSummaryDTO,
-  AllianceTotemDTO,
-  AllianceTradePostDTO,
-  ResourceKey,
-  WorldAllianceNodeDTO,
-  WorldChatMessageDTO,
-  WorldDynamicSpawnDTO,
-  WorldMarchDTO,
-  WorldNodeOccupantDTO,
-  WorldSettlementDTO,
-  WorldTradeDTO,
-  WorldVolcanoStateDTO,
+import {
+  CLEAN_START_RESET_VERSION,
+  INITIAL_SETTLEMENT_BONFIRE_LEVEL,
+  INITIAL_SETTLEMENT_POWER,
+  INITIAL_SETTLEMENT_TILE_X,
+  INITIAL_SETTLEMENT_TILE_Y,
+  type AllianceActivityCategory,
+  type AllianceActivityDTO,
+  type AllianceChatMessageDTO,
+  type AllianceDTO,
+  type AllianceHQDTO,
+  type AllianceSummaryDTO,
+  type AllianceTotemDTO,
+  type AllianceTradePostDTO,
+  type ResourceKey,
+  type WorldAllianceNodeDTO,
+  type WorldChatMessageDTO,
+  type WorldDynamicSpawnDTO,
+  type WorldMarchDTO,
+  type WorldNodeOccupantDTO,
+  type WorldSettlementDTO,
+  type WorldTradeDTO,
+  type WorldVolcanoStateDTO,
 } from '../shared/apiTypes.ts';
 import {
   ALLIANCE_TERRITORY_FIELD_SIZE,
@@ -32,7 +37,7 @@ import {
   isTileInside15x15Field,
   normalizeAllianceServerId,
 } from '../shared/allianceConfig.ts';
-import { getStaticWorldTileState, TILE_FREE } from '../shared/gameEngine.ts';
+import { getChunkKey, getStaticWorldTileState, TILE_FREE } from '../shared/gameEngine.ts';
 import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs.ts';
 
 export const VOLCANO_CYCLE_INTERVAL_MS = 28 * 24 * 60 * 60 * 1000; // Exakt 4 Wochen (28 Tage)
@@ -64,6 +69,7 @@ export interface PersistedPlayerSave {
 
 interface PersistedWorldSnapshot {
   version: number;
+  resetVersion?: string;
   savedAt: number;
   settlements: WorldSettlementDTO[];
   chatHistory: WorldChatMessageDTO[];
@@ -227,11 +233,24 @@ export class PersistentWorldStore {
       const raw = fs.readFileSync(STATE_FILE, 'utf8');
       if (!raw.trim()) return;
       const parsed = JSON.parse(raw) as Partial<PersistedWorldSnapshot>;
+      const isCurrentResetSnapshot = parsed.resetVersion === CLEAN_START_RESET_VERSION;
+      const nowMs = Date.now();
 
       if (Array.isArray(parsed.settlements)) {
         for (const s of parsed.settlements) {
           if (s && typeof s.uid === 'string' && typeof s.tileX === 'number' && typeof s.tileY === 'number') {
-            this.settlements.set(s.uid, s);
+            const isCleanSettlement =
+              isCurrentResetSnapshot && s.resetVersion === CLEAN_START_RESET_VERSION;
+            const normalizedSettlement: WorldSettlementDTO = isCleanSettlement
+              ? s
+              : {
+                  ...s,
+                  bonfireLevel: INITIAL_SETTLEMENT_BONFIRE_LEVEL,
+                  power: INITIAL_SETTLEMENT_POWER,
+                  resetVersion: CLEAN_START_RESET_VERSION,
+                  updatedAt: nowMs,
+                };
+            this.settlements.set(s.uid, normalizedSettlement);
           }
         }
       }
@@ -242,9 +261,15 @@ export class PersistentWorldStore {
           }
         }
       }
-      if (parsed.playerSaves && typeof parsed.playerSaves === 'object') {
+      if (isCurrentResetSnapshot && parsed.playerSaves && typeof parsed.playerSaves === 'object') {
         for (const [uid, save] of Object.entries(parsed.playerSaves)) {
-          if (save && typeof save === 'object' && save.state && typeof save.state === 'object') {
+          if (
+            save &&
+            typeof save === 'object' &&
+            save.state &&
+            typeof save.state === 'object' &&
+            (save.state as { resetVersion?: string }).resetVersion === CLEAN_START_RESET_VERSION
+          ) {
             this.playerSaves.set(uid, save);
           }
         }
@@ -263,23 +288,41 @@ export class PersistentWorldStore {
           }
         }
       }
-      if (parsed.volcanoState && typeof parsed.volcanoState === 'object' && typeof parsed.volcanoState.cycleNumber === 'number') {
+      if (
+        isCurrentResetSnapshot &&
+        parsed.volcanoState &&
+        typeof parsed.volcanoState === 'object' &&
+        typeof parsed.volcanoState.cycleNumber === 'number'
+      ) {
         const vs = parsed.volcanoState;
         this.volcanoState = {
-          ...createInitialVolcanoState(Date.now()),
+          ...createInitialVolcanoState(nowMs),
           ...vs,
           garrisonHeroIds: Array.isArray(vs.garrisonHeroIds) ? vs.garrisonHeroIds.slice(0, 3) : [],
           cycleIntervalMs: VOLCANO_CYCLE_INTERVAL_MS,
           battleDurationMs: VOLCANO_BATTLE_DURATION_MS,
           recentBattles: Array.isArray(vs.recentBattles) ? vs.recentBattles.slice(0, 24) : [],
         };
+      } else {
+        this.volcanoState = createInitialVolcanoState(nowMs);
       }
       if (Array.isArray(parsed.alliances)) {
         for (const a of parsed.alliances) {
           if (a && typeof a.allianceId === 'string' && typeof a.name === 'string' && Array.isArray(a.members)) {
+            if (!isCurrentResetSnapshot) {
+              for (const m of a.members) {
+                if (m && typeof m === 'object') {
+                  m.bonfireLevel = INITIAL_SETTLEMENT_BONFIRE_LEVEL;
+                  m.power = INITIAL_SETTLEMENT_POWER;
+                }
+              }
+            }
             this.alliances.set(a.allianceId, this.normalizeAlliance(a));
           }
         }
+      }
+      if (!isCurrentResetSnapshot) {
+        this.schedulePersist();
       }
       if (parsed.allianceChats && typeof parsed.allianceChats === 'object') {
         for (const [aid, list] of Object.entries(parsed.allianceChats)) {
@@ -361,7 +404,8 @@ export class PersistentWorldStore {
       }
 
       const payload: PersistedWorldSnapshot = {
-        version: 3,
+        version: 4,
+        resetVersion: CLEAN_START_RESET_VERSION,
         savedAt: Date.now(),
         settlements: Array.from(this.settlements.values()),
         chatHistory: this.chatHistory.slice(-100),
@@ -381,7 +425,10 @@ export class PersistentWorldStore {
   }
 
   upsertSettlement(dto: WorldSettlementDTO): void {
-    this.settlements.set(dto.uid, dto);
+    this.settlements.set(dto.uid, {
+      ...dto,
+      resetVersion: dto.resetVersion || CLEAN_START_RESET_VERSION,
+    });
     this.schedulePersist();
   }
 
@@ -512,12 +559,109 @@ export class PersistentWorldStore {
   }
 
   getPlayerSave(uid: string): PersistedPlayerSave | null {
-    return this.playerSaves.get(uid) || null;
+    const save = this.playerSaves.get(uid);
+    if (!save) return null;
+    const resetVer = (save.state as { resetVersion?: string } | undefined)?.resetVersion;
+    if (resetVer !== CLEAN_START_RESET_VERSION) {
+      this.playerSaves.delete(uid);
+      this.schedulePersist();
+      return null;
+    }
+    return save;
   }
 
-  upsertPlayerSave(save: PersistedPlayerSave): void {
+  upsertPlayerSave(save: PersistedPlayerSave): boolean {
+    const resetVer = (save.state as { resetVersion?: string } | undefined)?.resetVersion;
+    if (resetVer !== CLEAN_START_RESET_VERSION) {
+      return false;
+    }
     this.playerSaves.set(save.uid, save);
     this.schedulePersist();
+    return true;
+  }
+
+  /**
+   * Setzt den serverseitigen Welt-, Siedlungs- und Spielstand eines Spielers sauber
+   * auf INITIAL_GAME_STATE zurück (Level 1, Anfangskampfkraft, keine alten Märsche/Garnisonen).
+   */
+  resetPlayerWorldState(
+    uid: string,
+    opts?: { tribeName?: string; tileX?: number; tileY?: number; power?: number }
+  ): {
+    settlement: WorldSettlementDTO | null;
+    volcanoChanged: boolean;
+    releasedNodeIds: string[];
+    completedMarchIds: string[];
+    affectedAlliance: AllianceDTO | null;
+  } {
+    const nowMs = Date.now();
+    this.playerSaves.delete(uid);
+
+    const completedMarchIds: string[] = [];
+    for (const [marchId, march] of this.activeMarches.entries()) {
+      if (march.uid === uid) {
+        this.activeMarches.delete(marchId);
+        completedMarchIds.push(marchId);
+      }
+    }
+
+    const releasedNodeIds: string[] = [];
+    for (const [nodeId, occ] of this.nodeOccupants.entries()) {
+      if (occ.uid === uid) {
+        this.nodeOccupants.delete(nodeId);
+        releasedNodeIds.push(nodeId);
+      }
+    }
+
+    let volcanoChanged = false;
+    if (this.volcanoState.holderUid === uid) {
+      this.volcanoState = createInitialVolcanoState(nowMs);
+      volcanoChanged = true;
+    }
+
+    const existingSettlement = this.settlements.get(uid);
+    const tileX = opts?.tileX ?? existingSettlement?.tileX ?? INITIAL_SETTLEMENT_TILE_X;
+    const tileY = opts?.tileY ?? existingSettlement?.tileY ?? INITIAL_SETTLEMENT_TILE_Y;
+    const tribeName = opts?.tribeName || existingSettlement?.tribeName || 'Urzeit-Stamm';
+    const power = opts?.power ?? INITIAL_SETTLEMENT_POWER;
+
+    let settlement: WorldSettlementDTO | null = null;
+    if (existingSettlement || opts) {
+      settlement = {
+        uid,
+        tribeName,
+        bonfireLevel: INITIAL_SETTLEMENT_BONFIRE_LEVEL,
+        power,
+        tileX,
+        tileY,
+        chunkKey: getChunkKey(tileX, tileY),
+        updatedAt: nowMs,
+        resetVersion: CLEAN_START_RESET_VERSION,
+      };
+      this.settlements.set(uid, settlement);
+    }
+
+    let affectedAlliance: AllianceDTO | null = null;
+    const ali = this.getAllianceByUid(uid);
+    if (ali) {
+      for (const m of ali.members) {
+        if (m.uid === uid) {
+          m.bonfireLevel = INITIAL_SETTLEMENT_BONFIRE_LEVEL;
+          m.power = power;
+          m.tribeName = tribeName;
+        }
+      }
+      affectedAlliance = this.upsertAlliance(ali);
+    }
+
+    this.schedulePersist();
+    return {
+      settlement,
+      volcanoChanged,
+      releasedNodeIds,
+      completedMarchIds,
+      affectedAlliance,
+    };
   }
 
   /**

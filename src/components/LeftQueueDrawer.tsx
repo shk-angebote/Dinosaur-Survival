@@ -1,0 +1,758 @@
+import React, { useEffect, useState } from 'react';
+import type {
+  LeftDrawerDailyTaskSnapshot,
+  LeftDrawerQueuesSnapshot,
+  TroopKey,
+  TroopTrainingSnapshot,
+} from '../game/gameRuntime';
+
+interface LeftQueueDrawerProps {
+  visible: boolean;
+  queues: LeftDrawerQueuesSnapshot | null;
+  training: TroopTrainingSnapshot | null;
+  onOpenBuilding: (buildingId?: string, subTab?: string) => void;
+  onOpenBarracks: (troopType: TroopKey) => void;
+  onOpenResearch: () => void;
+  onOpenWorldMap: (tileX?: number, tileY?: number) => void;
+  onOpenDailyLogin: () => void;
+  onOpenVip: () => void;
+}
+
+type DrawerTab = 'settlement' | 'wilderness' | 'daily';
+
+function formatCountdown(remainingMs: number): string {
+  const totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+  const seconds = totalSec % 60;
+  const hh = String(hours).padStart(2, '0');
+  const mm = String(minutes).padStart(2, '0');
+  const ss = String(seconds).padStart(2, '0');
+  if (days > 0) {
+    return `${days}d ${hh}:${mm}:${ss}`;
+  }
+  return `${hh}:${mm}:${ss}`;
+}
+
+function calcProgressPct(startedAt: number, endsAt: number, nowMs: number): number {
+  const total = Math.max(1000, endsAt - startedAt);
+  const elapsed = Math.max(0, nowMs - startedAt);
+  return Math.min(100, Math.max(4, (elapsed / total) * 100));
+}
+
+const TROOP_ROWS: Array<{
+  key: TroopKey;
+  label: string;
+  iconType: 'clubman' | 'slinger' | 'dinorider';
+}> = [
+  { key: 'clubman', label: 'Keulenschwinger', iconType: 'clubman' },
+  { key: 'slinger', label: 'Steinschleuderer', iconType: 'slinger' },
+  { key: 'dinorider', label: 'Dinoreiter', iconType: 'dinorider' },
+];
+
+const ActionJumpButton: React.FC<{
+  onClick: () => void;
+  title: string;
+  showDot?: boolean;
+}> = ({ onClick, title, showDot }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    title={title}
+    aria-label={title}
+    className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-400/55 bg-gradient-to-b from-amber-500/35 via-orange-600/30 to-amber-900/55 text-amber-100 shadow-[inset_0_1px_0_rgba(254,243,199,0.35),0_2px_6px_rgba(0,0,0,0.5)] hover:border-amber-300 hover:from-amber-500/50 hover:to-orange-700/60 active:scale-95 transition"
+  >
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M5 12h13" />
+      <path d="m13 6 6 6-6 6" />
+    </svg>
+    {showDot && (
+      <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-[#1a130f] bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.9)]" />
+    )}
+  </button>
+);
+
+export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
+  visible,
+  queues,
+  training,
+  onOpenBuilding,
+  onOpenBarracks,
+  onOpenResearch,
+  onOpenWorldMap,
+  onOpenDailyLogin,
+  onOpenVip,
+}) => {
+  const [expanded, setExpanded] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<DrawerTab>('settlement');
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  if (!visible) return null;
+
+  const activeBuild =
+    queues?.activeBuild && queues.activeBuild.endsAt > nowMs
+      ? queues.activeBuild
+      : null;
+  const activeResearch =
+    queues?.activeResearch && queues.activeResearch.endsAt > nowMs
+      ? queues.activeResearch
+      : null;
+  const marches = (queues?.marches || []).filter((m) => m.phaseEndsAt > nowMs - 2000);
+  const maxMarches = Math.max(1, queues?.maxMarches || 1);
+  const dailyTasks = queues?.dailyTasks || [];
+
+  const settlementAlert = Boolean(queues?.hasSettlementIdleAlert);
+  const wildernessAlert = marches.length > 0;
+  const dailyAlert = Boolean(queues?.hasDailyReadyAlert);
+
+  const handleDailyTaskAction = (task: LeftDrawerDailyTaskSnapshot) => {
+    switch (task.actionKind) {
+      case 'daily_login':
+        onOpenDailyLogin();
+        break;
+      case 'vip':
+        onOpenVip();
+        break;
+      case 'market':
+        onOpenBuilding('marketplace');
+        break;
+      case 'building':
+        onOpenBuilding(task.buildingId || queues?.nextUpgradeableBuildingId || 'bonfire');
+        break;
+      case 'train':
+        onOpenBarracks('slinger');
+        break;
+      case 'research':
+        onOpenResearch();
+        break;
+      case 'worldmap':
+        onOpenWorldMap();
+        break;
+    }
+  };
+
+  return (
+    <div
+      className="fixed left-0 top-[118px] z-[85] select-none pointer-events-none"
+      aria-label="Siedlungs- und Wildnis-Übersicht"
+    >
+      {/* Eingeklappter Pfeil-Button am linken Bildschirmrand */}
+      {!expanded && (
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          title="Seiten-Drawer ausklappen (Siedlung, Wildnis, Täglich)"
+          aria-label="Seiten-Drawer ausklappen"
+          className="pointer-events-auto group relative flex h-14 w-7 items-center justify-center rounded-r-xl border border-l-0 border-amber-500/55 bg-gradient-to-b from-[#261c16]/95 via-[#1a130f]/95 to-[#120d0a]/95 text-amber-200 shadow-[4px_4px_18px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(254,243,199,0.2)] hover:w-8 hover:border-amber-400 hover:text-amber-100 active:scale-95 transition-all"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            className="text-amber-300 group-hover:translate-x-0.5 transition-transform"
+          >
+            <path d="M9 5v14l8-7-8-7z" />
+          </svg>
+          {(settlementAlert || dailyAlert) && (
+            <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-[#140f0c] bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.9)]" />
+          )}
+        </button>
+      )}
+
+      {/* Ausgeklappter Seiten-Drawer im dunklen Basalt-/Glut-Design */}
+      {expanded && (
+        <div className="pointer-events-auto relative flex items-center">
+          <div className="w-[282px] sm:w-[298px] rounded-r-2xl border border-l-0 border-amber-500/40 bg-gradient-to-b from-[#1e1713]/96 via-[#15100d]/96 to-[#0e0b09]/96 p-2.5 text-stone-100 shadow-[10px_14px_38px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(254,243,199,0.14)] backdrop-blur-md">
+            {/* Obere 3 Tabs: Siedlung | Wildnis | Täglich */}
+            <div className="grid grid-cols-3 gap-1.5 mb-2.5">
+              <button
+                type="button"
+                onClick={() => setActiveTab('settlement')}
+                className={`relative rounded-lg border py-1.5 text-xs font-extrabold tracking-wide transition ${
+                  activeTab === 'settlement'
+                    ? 'border-amber-400/80 bg-gradient-to-b from-amber-500/35 via-orange-600/30 to-amber-900/50 text-amber-100 shadow-[inset_0_1px_0_rgba(254,243,199,0.3)]'
+                    : 'border-stone-700/70 bg-stone-900/75 text-stone-300 hover:border-amber-500/40 hover:text-amber-200'
+                }`}
+              >
+                Siedlung
+                {settlementAlert && (
+                  <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-red-500 shadow-[0_0_5px_rgba(239,68,68,0.9)]" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('wilderness')}
+                className={`relative rounded-lg border py-1.5 text-xs font-extrabold tracking-wide transition ${
+                  activeTab === 'wilderness'
+                    ? 'border-amber-400/80 bg-gradient-to-b from-amber-500/35 via-orange-600/30 to-amber-900/50 text-amber-100 shadow-[inset_0_1px_0_rgba(254,243,199,0.3)]'
+                    : 'border-stone-700/70 bg-stone-900/75 text-stone-300 hover:border-amber-500/40 hover:text-amber-200'
+                }`}
+              >
+                Wildnis
+                {wildernessAlert && (
+                  <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-400 shadow-[0_0_5px_rgba(251,191,36,0.9)]" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('daily')}
+                className={`relative rounded-lg border py-1.5 text-xs font-extrabold tracking-wide transition ${
+                  activeTab === 'daily'
+                    ? 'border-amber-400/80 bg-gradient-to-b from-amber-500/35 via-orange-600/30 to-amber-900/50 text-amber-100 shadow-[inset_0_1px_0_rgba(254,243,199,0.3)]'
+                    : 'border-stone-700/70 bg-stone-900/75 text-stone-300 hover:border-amber-500/40 hover:text-amber-200'
+                }`}
+              >
+                Täglich
+                {dailyAlert && (
+                  <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-red-500 shadow-[0_0_5px_rgba(239,68,68,0.9)]" />
+                )}
+              </button>
+            </div>
+
+            {/* TAB 1: SIEDLUNG */}
+            {activeTab === 'settlement' && (
+              <div className="max-h-[58vh] overflow-y-auto pr-0.5 space-y-2.5">
+                {/* Sektion: Bauschleife */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5 px-1 text-[11px] font-extrabold tracking-wide text-amber-200/95">
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="#fbbf24"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M3 21h18" />
+                      <path d="M5 21V7l3-2 3 2v14" />
+                      <path d="M13 21V11l3-2 3 2v10" />
+                    </svg>
+                    <span>Bauschleife</span>
+                  </div>
+
+                  {/* Bauschleife 1 */}
+                  <div className="flex items-center gap-2 rounded-xl border border-amber-500/25 bg-[#231b16]/90 px-2.5 py-2 shadow-inner">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-amber-400/45 bg-gradient-to-b from-amber-600/35 to-amber-950/80 text-amber-300">
+                      <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" />
+                        <path d="M17.64 15 22 10.64" />
+                        <path d="m20.91 11.7-1.25-1.25c-.6-.6-.93-1.4-.93-2.25v-.86L16.01 4.6a5.56 5.56 0 0 0-3.94-1.64H9l.92.82A6.18 6.18 0 0 1 12 8.4v1.56l2 2h2.47l2.26 1.91" />
+                      </svg>
+                    </div>
+                    <div className="min-w-0 flex-1 text-center">
+                      <div className="truncate text-[11.5px] font-extrabold text-stone-100">
+                        {activeBuild
+                          ? `${activeBuild.buildingName} St. ${activeBuild.targetLevel}`
+                          : 'Bauschleife 1'}
+                      </div>
+                      {activeBuild ? (
+                        <div className="relative mt-1 h-4 w-full overflow-hidden rounded-full border border-emerald-500/40 bg-stone-950/90">
+                          <div
+                            className="h-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-lime-400 transition-all duration-500"
+                            style={{
+                              width: `${calcProgressPct(
+                                activeBuild.startedAt,
+                                activeBuild.endsAt,
+                                nowMs
+                              ).toFixed(1)}%`,
+                            }}
+                          />
+                          <span className="absolute inset-0 flex items-center justify-center font-mono text-[10px] font-extrabold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                            {formatCountdown(activeBuild.endsAt - nowMs)}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="text-[11px] font-semibold text-stone-400">
+                          Leer
+                        </div>
+                      )}
+                    </div>
+                    <ActionJumpButton
+                      onClick={() =>
+                        onOpenBuilding(
+                          activeBuild
+                            ? activeBuild.buildingId
+                            : queues?.nextUpgradeableBuildingId || 'bonfire'
+                        )
+                      }
+                      title={
+                        activeBuild
+                          ? `Zu ${activeBuild.buildingName} springen`
+                          : `Nächstes Gebäude ausbauen (${queues?.nextUpgradeableBuildingName || 'Signalfeuer'})`
+                      }
+                      showDot={!activeBuild}
+                    />
+                  </div>
+
+                  {/* Bauschleife 2 */}
+                  <div className="flex items-center gap-2 rounded-xl border border-amber-500/20 bg-[#231b16]/80 px-2.5 py-2 shadow-inner">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-orange-500/50 bg-gradient-to-b from-orange-600/40 to-orange-950/80 text-orange-300">
+                      <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" />
+                        <path d="M17.64 15 22 10.64" />
+                        <path d="m20.91 11.7-1.25-1.25c-.6-.6-.93-1.4-.93-2.25v-.86L16.01 4.6a5.56 5.56 0 0 0-3.94-1.64H9l.92.82A6.18 6.18 0 0 1 12 8.4v1.56l2 2h2.47l2.26 1.91" />
+                      </svg>
+                    </div>
+                    <div className="min-w-0 flex-1 text-center">
+                      <div className="truncate text-[11.5px] font-extrabold text-stone-100">
+                        Bauschleife 2
+                      </div>
+                      <div className="text-[11px] font-semibold text-stone-400">
+                        Leer
+                      </div>
+                    </div>
+                    <ActionJumpButton
+                      onClick={() =>
+                        onOpenBuilding(queues?.nextUpgradeableBuildingId || 'bonfire')
+                      }
+                      title="Gebäude-Ausbau im Dorf öffnen"
+                      showDot={false}
+                    />
+                  </div>
+                </div>
+
+                {/* Sektion: Ausbildung */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5 px-1 text-[11px] font-extrabold tracking-wide text-amber-200/95">
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="#fbbf24"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M12 2a8 8 0 0 0-8 8v5l3 3h10l3-3v-5a8 8 0 0 0-8-8Z" />
+                      <path d="M9 12h6" />
+                    </svg>
+                    <span>Ausbildung</span>
+                  </div>
+
+                  {TROOP_ROWS.map((row) => {
+                    const slot = training?.slots?.[row.key];
+                    const job =
+                      slot?.activeJob && slot.activeJob.endsAt > nowMs
+                        ? slot.activeJob
+                        : null;
+                    const isBuiltAndIdle = Boolean(
+                      slot && slot.buildingLevel > 0 && !job
+                    );
+                    return (
+                      <div
+                        key={row.key}
+                        className="flex items-center gap-2 rounded-xl border border-amber-500/20 bg-[#231b16]/90 px-2.5 py-2 shadow-inner"
+                      >
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-amber-400/45 bg-gradient-to-b from-amber-600/30 to-stone-950 text-amber-300">
+                          {row.iconType === 'clubman' && (
+                            <svg
+                              width="15"
+                              height="15"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                            </svg>
+                          )}
+                          {row.iconType === 'slinger' && (
+                            <svg
+                              width="15"
+                              height="15"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M4 20 20 4" />
+                              <path d="M15 4h5v5" />
+                              <path d="M6 12c0-4 2-6 6-6" />
+                              <path d="M12 18c4 0 6-2 6-6" />
+                            </svg>
+                          )}
+                          {row.iconType === 'dinorider' && (
+                            <svg
+                              width="15"
+                              height="15"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="m3 21 15-15" />
+                              <path d="m15 3 6 6-4 2-4-4 2-4Z" />
+                            </svg>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1 text-center">
+                          <div className="truncate text-[11.5px] font-extrabold text-stone-100">
+                            {job ? `${row.label} (${job.count}×)` : row.label}
+                          </div>
+                          {job ? (
+                            <div className="relative mt-1 h-4 w-full overflow-hidden rounded-full border border-emerald-500/40 bg-stone-950/90">
+                              <div
+                                className="h-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-lime-400 transition-all duration-500"
+                                style={{
+                                  width: `${calcProgressPct(
+                                    job.startedAt,
+                                    job.endsAt,
+                                    nowMs
+                                  ).toFixed(1)}%`,
+                                }}
+                              />
+                              <span className="absolute inset-0 flex items-center justify-center font-mono text-[10px] font-extrabold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                                {formatCountdown(job.endsAt - nowMs)}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="text-[11px] font-semibold text-stone-400">
+                              Leer
+                            </div>
+                          )}
+                        </div>
+                        <ActionJumpButton
+                          onClick={() => onOpenBarracks(row.key)}
+                          title={`${row.label}-Kaserne öffnen`}
+                          showDot={isBuiltAndIdle}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Sektion: Technologieforschung */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5 px-1 text-[11px] font-extrabold tracking-wide text-amber-200/95">
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="#fbbf24"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+                    </svg>
+                    <span>Technologieforschung</span>
+                  </div>
+
+                  <div className="flex items-center gap-2 rounded-xl border border-amber-500/25 bg-[#231b16]/90 px-2.5 py-2 shadow-inner">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-amber-400/45 bg-gradient-to-b from-amber-600/35 to-stone-950 text-amber-300">
+                      <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M6 18h8" />
+                        <path d="M3 22h18" />
+                        <path d="M14 22a7 7 0 1 0 0-14h-1" />
+                        <path d="M9 14h2" />
+                        <path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z" />
+                      </svg>
+                    </div>
+                    <div className="min-w-0 flex-1 text-center">
+                      <div className="truncate text-[11.5px] font-extrabold text-stone-100">
+                        {activeResearch ? activeResearch.techName : 'Forschungszelt'}
+                      </div>
+                      {activeResearch ? (
+                        <div className="relative mt-1 h-4 w-full overflow-hidden rounded-full border border-emerald-500/40 bg-stone-950/90">
+                          <div
+                            className="h-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-lime-400 transition-all duration-500"
+                            style={{
+                              width: `${calcProgressPct(
+                                activeResearch.startedAt,
+                                activeResearch.endsAt,
+                                nowMs
+                              ).toFixed(1)}%`,
+                            }}
+                          />
+                          <span className="absolute inset-0 flex items-center justify-center font-mono text-[10px] font-extrabold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                            {formatCountdown(activeResearch.endsAt - nowMs)}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="text-[11px] font-semibold text-stone-400">
+                          Leer
+                        </div>
+                      )}
+                    </div>
+                    <ActionJumpButton
+                      onClick={onOpenResearch}
+                      title="Werkstatt / Schamanen-Forschungszelt öffnen"
+                      showDot={Boolean((queues?.workshopLevel || 0) > 0 && !activeResearch)}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 2: WILDNIS (Marschschlange 1 bis 6 / Max.-Marschanzahl) */}
+            {activeTab === 'wilderness' && (
+              <div className="max-h-[58vh] overflow-y-auto pr-0.5 space-y-2">
+                <div className="flex items-center justify-between px-1">
+                  <div className="flex items-center gap-1.5 text-[11px] font-extrabold tracking-wide text-amber-200/95">
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      className="text-amber-300"
+                    >
+                      <path d="M5 3v18h2v-7h12l-2.5-4.5L19 5H7V3H5z" />
+                    </svg>
+                    <span>Marschschlange</span>
+                  </div>
+                  <span className="font-mono text-[10.5px] font-bold text-amber-300/90">
+                    {marches.length}/{maxMarches} aktiv
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  {[1, 2, 3, 4, 5, 6].map((slotNum) => {
+                    const march = marches[slotNum - 1] || null;
+                    const isUnlocked = slotNum <= maxMarches;
+                    return (
+                      <div
+                        key={slotNum}
+                        onClick={() => {
+                          if (march) {
+                            onOpenWorldMap(march.tileX, march.tileY);
+                          } else if (isUnlocked) {
+                            onOpenWorldMap();
+                          }
+                        }}
+                        className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 shadow-inner transition ${
+                          march
+                            ? 'cursor-pointer border-amber-400/45 bg-[#291e17]/95 hover:border-amber-300'
+                            : isUnlocked
+                            ? 'cursor-pointer border-amber-500/20 bg-[#231b16]/90 hover:border-amber-500/40'
+                            : 'border-stone-800/70 bg-[#181310]/75 opacity-80'
+                        }`}
+                      >
+                        <div
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border ${
+                            march
+                              ? 'border-amber-400/60 bg-gradient-to-b from-amber-500/40 to-amber-950 text-amber-200'
+                              : 'border-amber-500/35 bg-gradient-to-b from-amber-700/25 to-stone-950 text-amber-300/90'
+                          }`}
+                        >
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                          >
+                            <path d="M5 3v18h2v-7h12l-2.5-4.5L19 5H7V3H5z" />
+                          </svg>
+                        </div>
+
+                        <div className="min-w-0 flex-1 text-center">
+                          <div className="truncate text-[11.5px] font-extrabold text-stone-100">
+                            {march
+                              ? `Marschwarteschleife ${slotNum} · ${march.targetName}`
+                              : `Marschwarteschleife ${slotNum}`}
+                          </div>
+                          {march ? (
+                            <div className="relative mt-1 h-4 w-full overflow-hidden rounded-full border border-amber-500/45 bg-stone-950/90">
+                              <div
+                                className="h-full bg-gradient-to-r from-amber-600 via-orange-500 to-amber-400 transition-all duration-500"
+                                style={{
+                                  width: `${calcProgressPct(
+                                    march.startedAt,
+                                    march.phaseEndsAt,
+                                    nowMs
+                                  ).toFixed(1)}%`,
+                                }}
+                              />
+                              <span className="absolute inset-0 flex items-center justify-center font-mono text-[10px] font-extrabold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                                {formatCountdown(march.phaseEndsAt - nowMs)}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="text-[11px] font-semibold text-stone-400">
+                              Leer
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: TÄGLICH (Kompakte Übersicht über tägliche Aufgaben/Fortschritte) */}
+            {activeTab === 'daily' && (
+              <div className="max-h-[58vh] overflow-y-auto pr-0.5 space-y-1.5">
+                <div className="flex items-center justify-between px-1 mb-1">
+                  <div className="flex items-center gap-1.5 text-[11px] font-extrabold tracking-wide text-amber-200/95">
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="#fbbf24"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M9 11l3 3L22 4" />
+                      <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                    </svg>
+                    <span>Tägliche Aufgaben &amp; Fortschritte</span>
+                  </div>
+                </div>
+
+                {dailyTasks.map((task) => {
+                  const pct = Math.min(
+                    100,
+                    Math.max(0, (task.current / Math.max(1, task.target)) * 100)
+                  );
+                  return (
+                    <div
+                      key={task.id}
+                      className="flex items-center gap-2 rounded-xl border border-amber-500/20 bg-[#231b16]/90 px-2.5 py-2 shadow-inner"
+                    >
+                      <div
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border ${
+                          task.completed
+                            ? 'border-emerald-400/50 bg-emerald-950/70 text-emerald-300'
+                            : 'border-amber-400/45 bg-gradient-to-b from-amber-600/35 to-stone-950 text-amber-300'
+                        }`}
+                      >
+                        {task.completed ? (
+                          <svg
+                            width="15"
+                            height="15"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M20 6 9 17l-5-5" />
+                          </svg>
+                        ) : (
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M12 7v5l3 3" />
+                          </svg>
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="truncate text-[11.5px] font-extrabold text-stone-100">
+                            {task.title}
+                          </span>
+                          <span className="shrink-0 font-mono text-[10px] font-bold text-amber-300">
+                            {task.current}/{task.target}
+                          </span>
+                        </div>
+                        <div className="truncate text-[10px] text-stone-400">
+                          {task.subtitle}
+                        </div>
+                        <div className="mt-1 h-2 w-full overflow-hidden rounded-full border border-stone-700/80 bg-stone-950">
+                          <div
+                            className={`h-full transition-all duration-300 ${
+                              task.completed
+                                ? 'bg-gradient-to-r from-emerald-500 to-lime-400'
+                                : 'bg-gradient-to-r from-amber-600 to-orange-400'
+                            }`}
+                            style={{ width: `${pct.toFixed(0)}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <ActionJumpButton
+                        onClick={() => handleDailyTaskAction(task)}
+                        title={task.title}
+                        showDot={Boolean(task.readyToClaim)}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Rechter Einklapp-Pfeil direkt am rechten Rand des Drawers (wie in den Referenz-Screenshots) */}
+          <button
+            type="button"
+            onClick={() => setExpanded(false)}
+            title="Seiten-Drawer einklappen"
+            aria-label="Seiten-Drawer einklappen"
+            className="flex h-14 w-6 items-center justify-center rounded-r-xl border border-l-0 border-amber-500/50 bg-gradient-to-b from-[#261c16]/95 via-[#1a130f]/95 to-[#120d0a]/95 text-amber-200 shadow-[4px_4px_14px_rgba(0,0,0,0.75)] hover:border-amber-400 hover:text-white active:scale-95 transition"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M15 5v14l-8-7 8-7z" />
+            </svg>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -14,6 +14,7 @@ interface PlayerProfileModalProps {
     newName: string,
     paymentMethod: 'sapphires' | 'token'
   ) => NeighborActionResult;
+  onOpenSettings?: () => void;
 }
 
 export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
@@ -22,6 +23,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   onClose,
   onUpdateAvatar,
   onChangeDisplayName,
+  onOpenSettings,
 }) => {
   const [nameDraft, setNameDraft] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<'token' | 'sapphires'>('token');
@@ -389,6 +391,44 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
               }`}
             >
               {feedback.text}
+            </div>
+          )}
+
+          {/* 4. Zugang zu den Einstellungen (aus der oberen Leiste hierher verlegt) */}
+          {onOpenSettings && (
+            <div className="rounded-xl border border-amber-500/25 bg-stone-900/70 p-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-500/35 bg-amber-950/50 text-amber-300">
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z" />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-amber-100">
+                    Lager-Einstellungen
+                  </div>
+                  <div className="truncate text-[11px] text-stone-400">
+                    Ton, Konto, Cloud-Sicherung &amp; Neustart
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="shrink-0 rounded-xl border border-amber-500/45 bg-gradient-to-b from-amber-700/40 to-amber-900/50 px-3 py-2 text-xs font-bold text-amber-100 hover:border-amber-400 hover:from-amber-600/50 hover:to-amber-800/60 transition"
+              >
+                Einstellungen
+              </button>
             </div>
           )}
         </div>
