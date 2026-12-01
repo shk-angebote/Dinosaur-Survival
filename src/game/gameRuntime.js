@@ -48,6 +48,7 @@ import {
   addPvpCombatReportToMailbox,
   addScoutReportToMailbox,
   addMailEntry,
+  getMailboxEntries,
 } from '../shared/mailboxStore';
 import {
   WORLD_TILE_SIZE,
@@ -729,6 +730,14 @@ export function initGameRuntime(hooks = {}) {
             vipPoints: 500,
             desc: 'Gewährt sofort +500 VIP-Punkte zur Erhöhung deiner Stammes-VIP-Stufe und dauerhaften Boni.',
             actionType: 'use_vip_token'
+          },
+          {
+            id: 'nameToken',
+            name: 'Namens-Token',
+            category: 'other',
+            accent: '#38bdf8',
+            desc: 'Erlaubt eine kostenlose Änderung deines Stammes-/Anzeigenamens im Profil-Menü (statt 500 Saphiren).',
+            actionType: 'open_profile'
           }
         ];
 
@@ -1257,7 +1266,8 @@ export function initGameRuntime(hooks = {}) {
             amethystLarge: 12,
             dodoEssence: 40,
             vipToken100: 3,
-            vipToken500: 1
+            vipToken500: 1,
+            nameToken: 1
           };
         }
 
@@ -1369,6 +1379,12 @@ export function initGameRuntime(hooks = {}) {
               phase: 'calm',         // 'calm' | 'warning' | 'storm'
               type: 'cold',          // 'cold' | 'ash'
               phaseEndsAt: now + 150000
+            },
+            combatStats: {
+              battlesWon: 0,
+              battlesLost: 0,
+              scoutAttempts: 0,
+              scoutsSucceeded: 0
             }
           };
         }
@@ -1759,7 +1775,20 @@ export function initGameRuntime(hooks = {}) {
                   : { ...fresh.dailyLogin },
               vipPoints: Math.max(0, Math.floor(Number(parsed.vipPoints || 0))),
               vipDailyClaimDate: typeof parsed.vipDailyClaimDate === 'string' ? parsed.vipDailyClaimDate : null,
-              inventory: { ...fresh.inventory, ...(parsed.inventory || {}) },
+              inventory: {
+                ...fresh.inventory,
+                ...(parsed.inventory || {}),
+                nameToken:
+                  parsed.inventory && typeof parsed.inventory.nameToken === 'number'
+                    ? Math.max(0, Math.floor(Number(parsed.inventory.nameToken)))
+                    : 1
+              },
+              combatStats: {
+                battlesWon: Math.max(0, Math.floor(Number(parsed.combatStats?.battlesWon || 0))),
+                battlesLost: Math.max(0, Math.floor(Number(parsed.combatStats?.battlesLost || 0))),
+                scoutAttempts: Math.max(0, Math.floor(Number(parsed.combatStats?.scoutAttempts || 0))),
+                scoutsSucceeded: Math.max(0, Math.floor(Number(parsed.combatStats?.scoutsSucceeded || 0)))
+              },
               homeTile: (() => {
                 if (parsed.homeTile && typeof parsed.homeTile.x === 'number' && typeof parsed.homeTile.y === 'number') {
                   const rx = Math.floor(parsed.homeTile.x);
@@ -2944,6 +2973,11 @@ export function initGameRuntime(hooks = {}) {
             }
             switchTab('worldmap');
             enterTeleportGhostMode();
+            return;
+          }
+          if (itemDef.actionType === 'open_profile') {
+            SoundFX.play('tap');
+            openProfileModal();
             return;
           }
           if (have <= 0) return;
@@ -5334,6 +5368,10 @@ export function initGameRuntime(hooks = {}) {
                   y: Number(state.homeTile?.y ?? DEFAULT_HOME_TILE.y),
                 };
 
+                const csNode = ensureCombatStats();
+                if (resp.contest.attackerWon) csNode.battlesWon = (csNode.battlesWon || 0) + 1;
+                else csNode.battlesLost = (csNode.battlesLost || 0) + 1;
+
                 addPvpCombatReportToMailbox({
                   battleType: 'resource_node',
                   role: 'attacker',
@@ -6464,6 +6502,9 @@ export function initGameRuntime(hooks = {}) {
                   const tileY = march.targetTileY ?? Math.round(((march.targetY || 50) / 100) * WORLD_GRID_ROWS);
                   if (march.action === 'scout') {
                     march.outcome = { victory: true, resources: {}, lossRate: 0 };
+                    const csScout = ensureCombatStats();
+                    csScout.scoutsSucceeded = (csScout.scoutsSucceeded || 0) + 1;
+                    csScout.scoutAttempts = Math.max(csScout.scoutAttempts || 0, csScout.scoutsSucceeded);
                     addScoutReportToMailbox({
                       targetName,
                       allianceTag: march.targetAllianceTag || undefined,
@@ -6535,6 +6576,10 @@ export function initGameRuntime(hooks = {}) {
                       x: Number(state.homeTile?.x ?? DEFAULT_HOME_TILE.x),
                       y: Number(state.homeTile?.y ?? DEFAULT_HOME_TILE.y),
                     };
+                    const csPvp = ensureCombatStats();
+                    if (evalRes.victory) csPvp.battlesWon = (csPvp.battlesWon || 0) + 1;
+                    else csPvp.battlesLost = (csPvp.battlesLost || 0) + 1;
+
                     addPvpCombatReportToMailbox({
                       battleType: 'settlement',
                       role: 'attacker',
@@ -17822,18 +17867,23 @@ export function initGameRuntime(hooks = {}) {
             }
           }
           let heroes = 0;
+          let heroGear = 0;
           for (const def of HEROES_LIST) {
             const hs = state.heroes && state.heroes[def.id];
             if (hs && hs.unlocked) {
-              heroes += getHeroPower(def, hs);
+              const totalHeroPwr = getHeroPower(def, hs);
+              const gearPwr = getHeroGearPower(hs);
+              heroGear += gearPwr;
+              heroes += Math.max(0, totalHeroPwr - gearPwr);
             }
           }
           const troops = getTroopTotalPower();
           const research = Array.isArray(state.completedTechs) ? state.completedTechs.length * 140 : 0;
-          const total = Math.max(100, Math.round(buildings + heroes + troops + research));
+          const total = Math.max(100, Math.round(buildings + heroes + heroGear + troops + research));
           return {
             buildings: Math.round(buildings),
             heroes: Math.round(heroes),
+            heroGear: Math.round(heroGear),
             troops: Math.round(troops),
             research: Math.round(research),
             total
@@ -17856,7 +17906,7 @@ export function initGameRuntime(hooks = {}) {
             powerEl.textContent = fmtPowerHud(breakdown.total);
           }
           if (powerBtn) {
-            powerBtn.title = `Gesamte Kampfkraft: ${breakdown.total.toLocaleString('de-DE')} (Gebäude ${breakdown.buildings.toLocaleString('de-DE')} · Helden ${breakdown.heroes.toLocaleString('de-DE')} · Truppen ${breakdown.troops.toLocaleString('de-DE')} · Forschung ${breakdown.research.toLocaleString('de-DE')})`;
+            powerBtn.title = `Kampfkraft & Statistiken öffnen: ${breakdown.total.toLocaleString('de-DE')} (Helden ${breakdown.heroes.toLocaleString('de-DE')} · Heldenausrüstung ${breakdown.heroGear.toLocaleString('de-DE')} · Gebäude ${breakdown.buildings.toLocaleString('de-DE')} · Truppen ${breakdown.troops.toLocaleString('de-DE')} · Forschung ${breakdown.research.toLocaleString('de-DE')})`;
           }
 
           const tribeEl = document.getElementById('hud-tribe-name');
@@ -17941,119 +17991,317 @@ export function initGameRuntime(hooks = {}) {
           reader.readAsDataURL(file);
         }
 
-        function openProfileModal() {
+        const IMMUTABLE_PLAYER_ID_STORAGE_KEY = 'glut_und_basalt_immutable_player_id_v1';
+
+        function getImmutablePlayerId() {
+          try {
+            const stored = localStorage.getItem(IMMUTABLE_PLAYER_ID_STORAGE_KEY);
+            if (stored && typeof stored === 'string' && stored.trim().length >= 6) {
+              if (state && !state.playerId) state.playerId = stored.trim();
+              return stored.trim();
+            }
+          } catch (_) {
+            // ignore storage errors
+          }
+          if (state && typeof state.playerId === 'string' && state.playerId.trim().length >= 6) {
+            try {
+              localStorage.setItem(IMMUTABLE_PLAYER_ID_STORAGE_KEY, state.playerId.trim());
+            } catch (_) {
+              // ignore
+            }
+            return state.playerId.trim();
+          }
+          // Erzeuge eindeutige, unveränderliche PlayerID (bleibt bei Namensänderungen dauerhaft erhalten)
+          const rawUid = (mpWorld && mpWorld.session && mpWorld.session.uid) || '';
+          let hashNum = 0;
+          if (rawUid) {
+            for (let i = 0; i < rawUid.length; i++) {
+              hashNum = (hashNum * 31 + rawUid.charCodeAt(i)) >>> 0;
+            }
+          } else {
+            hashNum = Math.floor(10000000 + Math.random() * 89999999);
+          }
+          const digits = String((hashNum % 90000000) + 10000000);
+          const pid = `GB-${digits.slice(0, 4)}-${digits.slice(4, 8)}`;
+          if (state) state.playerId = pid;
+          try {
+            localStorage.setItem(IMMUTABLE_PLAYER_ID_STORAGE_KEY, pid);
+          } catch (_) {
+            // ignore
+          }
+          return pid;
+        }
+
+        function ensureCombatStats() {
+          if (!state.combatStats || typeof state.combatStats !== 'object') {
+            state.combatStats = {
+              battlesWon: 0,
+              battlesLost: 0,
+              scoutAttempts: 0,
+              scoutsSucceeded: 0
+            };
+          }
+          return state.combatStats;
+        }
+
+        function getEffectiveCombatAndScoutStats() {
+          const cs = ensureCombatStats();
+          let mailWon = 0;
+          let mailLost = 0;
+          let mailScouts = 0;
+          try {
+            const entries = typeof getMailboxEntries === 'function' ? getMailboxEntries() : [];
+            for (const m of entries) {
+              if (!m) continue;
+              if (m.category === 'scout' || m.scoutDetail) {
+                mailScouts += 1;
+              } else if (m.category === 'combat' || m.combatDetail) {
+                const isWin = m.combatDetail ? Boolean(m.combatDetail.victory) : m.outcome === 'victory';
+                if (isWin) mailWon += 1;
+                else mailLost += 1;
+              }
+            }
+          } catch (_) {
+            // ignore
+          }
+          const huntLogs = Array.isArray(state.huntLogs) ? state.huntLogs : [];
+          let huntWon = 0;
+          let huntLost = 0;
+          for (const h of huntLogs) {
+            if (h && h.victory) huntWon += 1;
+            else if (h) huntLost += 1;
+          }
+          const battlesWon = Math.max(Number(cs.battlesWon || 0), mailWon + huntWon);
+          const battlesLost = Math.max(Number(cs.battlesLost || 0), mailLost + huntLost);
+          const scoutsSucceeded = Math.max(Number(cs.scoutsSucceeded || 0), mailScouts);
+          const scoutAttempts = Math.max(Number(cs.scoutAttempts || 0), scoutsSucceeded);
+          return {
+            battlesWon,
+            battlesLost,
+            scoutAttempts,
+            scoutsSucceeded
+          };
+        }
+
+        function buildPlayerProfileAndPowerSnapshot() {
           const breakdown = getPlayerCombatPowerBreakdown();
-          const vip = getVipInfo();
           const sess = (mpWorld && mpWorld.session) || {};
-          const tribeName = sess.tribeName || 'Glutstamm';
-          const bonfireLvl = (state.buildings && state.buildings.bonfire && state.buildings.bonfire.level) || 1;
+          const displayName = sess.tribeName || state.tribeName || 'Glutstamm';
+          const myAli = getMyAllianceLive();
+          const allianceTag = myAli && myAli.tag ? String(myAli.tag) : null;
           const activeUrl = resolveActiveProfileAvatarUrl();
           const saved = loadStoredProfileAvatar();
           const hasGooglePhoto = Boolean(sess.photoURL);
+          const avatarType =
+            saved && saved.type === 'upload'
+              ? 'upload'
+              : saved && saved.type === 'hero'
+              ? 'hero'
+              : hasGooglePhoto
+              ? 'google'
+              : 'default';
 
-          const avatarPreviewHtml = activeUrl
-            ? `<img src="${escapeHtmlMp(activeUrl)}" alt="Aktuelles Profilbild" referrerpolicy="no-referrer" />`
-            : `<svg viewBox="0 0 48 48" width="44" height="44" fill="none" aria-hidden="true">
-                <circle cx="24" cy="18" r="8" fill="#d97706" fill-opacity="0.28" stroke="#fbbf24" stroke-width="2"/>
-                <path d="M11 39c1.8-6.8 6.5-10.5 13-10.5S35.2 32.2 37 39" fill="#ea580c" fill-opacity="0.24" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
-                <path d="M18 11.5 24 6l6 5.5" stroke="#fde68a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>`;
+          const heroPresets = HEROES_LIST.map((hero) => ({
+            id: hero.id,
+            name: hero.name,
+            role: hero.role,
+            rarity: hero.rarity,
+            portraitUrl: HERO_PORTRAIT_IMAGES[hero.id] || ''
+          })).filter((h) => Boolean(h.portraitUrl));
 
-          const heroPresetHtml = HEROES_LIST.map((hero) => {
-            const imgSrc = HERO_PORTRAIT_IMAGES[hero.id];
-            if (!imgSrc) return '';
-            const isSelected = saved && saved.type === 'hero' && saved.heroId === hero.id;
-            return `
-              <button
-                type="button"
-                class="profile-preset-btn ${isSelected ? 'is-active' : ''}"
-                data-profile-hero-avatar="${escapeHtmlMp(hero.id)}"
-                title="${escapeHtmlMp(hero.name)} als Profilbild wählen"
-                aria-label="${escapeHtmlMp(hero.name)} als Profilbild wählen"
-              >
-                <img src="${escapeHtmlMp(imgSrc)}" alt="${escapeHtmlMp(hero.name)}" />
-              </button>
-            `;
-          }).join('');
+          // Berechne Spieler-% & Limits aus aktiven Helden, Ausrüstung, Gebäuden, VIP & Forschung
+          const bonfireLvl = Math.max(1, Number(state.buildings?.bonfire?.level || 1));
+          const barricadeLvl = Math.max(0, Number(state.buildings?.barricade?.level || 0));
+          const barStats = calcBarricadeStats(barricadeLvl);
+          const vipBonuses = getVipBonuses();
+          const vipPowerPct = Number(vipBonuses.troopPowerPct || 0);
 
-          openCenterModal(`
-            <div class="profile-modal-wrap">
-              <div class="modal-head profile-modal-head">
-                <div>
-                  <div class="profile-eyebrow">STAMMESFÜHRER-PROFIL</div>
-                  <h3 style="margin:2px 0 0;">Profil &amp; Kampfkraft</h3>
-                </div>
-                <button class="close-btn" id="btnCloseCenterModal" aria-label="Schließen">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
-                </button>
-              </div>
+          let unlockedHeroesCount = 0;
+          let tankHeroLevels = 0;
+          let rangedHeroLevels = 0;
+          let meleeHeroLevels = 0;
+          let totalGearAtk = 0;
+          let totalGearHp = 0;
+          let totalGearLethality = 0;
+          let totalSkillBonusLv = 0;
 
-              <div class="profile-hero-card">
-                <div class="profile-avatar-large">${avatarPreviewHtml}</div>
-                <div class="profile-identity">
-                  <h4 class="profile-name">${escapeHtmlMp(tribeName)}</h4>
-                  <div class="profile-submeta">Signalfeuer St. ${bonfireLvl} · VIP ${vip.level} (${escapeHtmlMp(vip.current.title)})</div>
-                  <div class="profile-submeta">${sess.isGuest === false && sess.email ? escapeHtmlMp(sess.email) : 'Lokaler Stamm'}</div>
-                </div>
-              </div>
-
-              <div class="profile-total-power-box">
-                <div class="profile-total-power-left">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="M9.5 17.5 21 6V3h-3L6.5 14.5"/><path d="m11 19-6-6"/><path d="m8 16-4 4"/><path d="m5 21-2-2"/></svg>
-                  <span class="profile-total-power-label">Gesamte Kampfkraft</span>
-                </div>
-                <span class="profile-total-power-val mono">${breakdown.total.toLocaleString('de-DE')}</span>
-              </div>
-
-              <div class="profile-power-grid">
-                <div class="profile-power-item">
-                  <span class="profile-power-item-label">Gebäude</span>
-                  <span class="profile-power-item-val mono">${breakdown.buildings.toLocaleString('de-DE')}</span>
-                </div>
-                <div class="profile-power-item">
-                  <span class="profile-power-item-label">Helden &amp; Ausrüstung</span>
-                  <span class="profile-power-item-val mono">${breakdown.heroes.toLocaleString('de-DE')}</span>
-                </div>
-                <div class="profile-power-item">
-                  <span class="profile-power-item-label">Truppen (inkl. VIP)</span>
-                  <span class="profile-power-item-val mono">${breakdown.troops.toLocaleString('de-DE')}</span>
-                </div>
-                <div class="profile-power-item">
-                  <span class="profile-power-item-label">Forschung</span>
-                  <span class="profile-power-item-val mono">${breakdown.research.toLocaleString('de-DE')}</span>
-                </div>
-              </div>
-
-              <div>
-                <div class="profile-section-title">Profilbild festlegen</div>
-                <input type="file" id="profileAvatarFileInput" accept="image/*" style="display:none;" />
-                <div class="profile-upload-row">
-                  <button type="button" class="profile-upload-btn" id="btnProfileUploadAvatar">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                    <span>Bild hochladen</span>
-                  </button>
-                  <button type="button" class="profile-reset-btn" id="btnProfileResetAvatar">
-                    ${hasGooglePhoto ? 'Google-Bild nutzen' : 'Standard-Symbol'}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <div class="profile-section-title">Oder Helden-Porträt wählen</div>
-                <div class="profile-preset-grid">${heroPresetHtml}</div>
-              </div>
-            </div>
-          `);
-
-          const fileInput = document.getElementById('profileAvatarFileInput');
-          if (fileInput) {
-            fileInput.addEventListener('change', (ev) => {
-              const target = ev.target;
-              const file = target && target.files && target.files[0];
-              if (file) {
-                handleProfileAvatarFileUpload(file);
+          for (const def of HEROES_LIST) {
+            const hs = state.heroes && state.heroes[def.id];
+            if (!hs || !hs.unlocked) continue;
+            unlockedHeroesCount += 1;
+            const lv = Math.max(1, Number(hs.level || 1));
+            if (def.role === 'Tank') tankHeroLevels += lv;
+            else if (def.role === 'Fernkampf') rangedHeroLevels += lv;
+            else meleeHeroLevels += lv;
+            totalSkillBonusLv += Math.max(0, getHeroSkillTotalLevels(hs) - 6);
+            if (hs.equipped) {
+              for (const slot of GEAR_SLOTS) {
+                const it = hs.equipped[slot.key];
+                if (it) {
+                  const st = computeGearDetailedStats(it);
+                  totalGearAtk += Number(st.escortAtk || 0);
+                  totalGearHp += Number(st.escortHp || 0);
+                  totalGearLethality += Number(st.lethalityPct || 0);
+                }
               }
-            });
+            }
+          }
+
+          const techCount = Array.isArray(state.completedTechs) ? state.completedTechs.length : 0;
+          const troopHealthPct = Number(
+            (
+              100 +
+              unlockedHeroesCount * 4.5 +
+              tankHeroLevels * 0.8 +
+              totalGearHp * 0.18 +
+              vipPowerPct * 0.6 +
+              techCount * 2.5
+            ).toFixed(1)
+          );
+          const critChancePct = Number(
+            Math.min(
+              75,
+              5 +
+                rangedHeroLevels * 0.45 +
+                meleeHeroLevels * 0.35 +
+                totalSkillBonusLv * 0.6 +
+                totalGearLethality * 0.12
+            ).toFixed(1)
+          );
+          const lethalityPct = Number(
+            (
+              100 +
+              meleeHeroLevels * 1.1 +
+              rangedHeroLevels * 1.25 +
+              totalGearAtk * 0.25 +
+              totalGearLethality * 1.4 +
+              vipPowerPct * 0.8
+            ).toFixed(1)
+          );
+          const defensePct = Number(
+            (
+              100 +
+              Number(barStats.defenseBonusPct || 0) +
+              tankHeroLevels * 1.15 +
+              totalGearHp * 0.15 +
+              techCount * 3.0 +
+              vipPowerPct * 0.5
+            ).toFixed(1)
+          );
+          const blockChancePct = Number(
+            Math.min(
+              65,
+              4 +
+                barricadeLvl * 1.1 +
+                tankHeroLevels * 0.5 +
+                (hasTech('palisade') ? 4.5 : 0) +
+                totalSkillBonusLv * 0.4
+            ).toFixed(1)
+          );
+
+          const slingerLvl = Math.max(0, Number(state.buildings?.slinger?.level || 0));
+          const clubmanLvl = Math.max(0, Number(state.buildings?.clubman?.level || 0));
+          const riderLvl = Math.max(0, Number(state.buildings?.dinorider?.level || 0));
+          const barracksBonus = (slingerLvl + clubmanLvl + riderLvl) * 45;
+          const maxMarchSize = Math.round(150 + bonfireLvl * 120 + unlockedHeroesCount * 85 + barracksBonus);
+          const maxRallySize = Math.round(maxMarchSize * 5 + bonfireLvl * 450);
+          const maxMarchCount = getMaxWorldMarches();
+          const maxBuildQueues = 1;
+
+          // Truppen & Heilung
+          let rallySlinger = 0;
+          let rallyClubman = 0;
+          let rallyRider = 0;
+          if (state.inRallyTroops && typeof state.inRallyTroops === 'object') {
+            for (const entry of Object.values(state.inRallyTroops)) {
+              if (!entry || typeof entry !== 'object') continue;
+              rallySlinger += Math.max(0, Math.floor(Number(entry.slinger || 0)));
+              rallyClubman += Math.max(0, Math.floor(Number(entry.clubman || 0)));
+              rallyRider += Math.max(0, Math.floor(Number(entry.dinorider || 0)));
+            }
+          }
+          const slingerTotal = Math.max(0, Math.floor(Number(state.troops?.slinger || 0))) + rallySlinger;
+          const clubmanTotal = Math.max(0, Math.floor(Number(state.troops?.clubman || 0))) + rallyClubman;
+          const dinoriderTotal = Math.max(0, Math.floor(Number(state.troops?.dinorider || 0))) + rallyRider;
+          const totalTroops = slingerTotal + clubmanTotal + dinoriderTotal;
+
+          const injuredTroops = getTotalInjuredTroops();
+          const fallenTroops = getTotalFallenTroops();
+          const totalLosses = fallenTroops + injuredTroops;
+
+          const infState = state.buildings?.infirmary || { level: 0, workers: 0 };
+          const infirmaryLevel = Math.max(0, Math.floor(Number(infState.level || 0)));
+          const infirmaryWorkers = Math.max(0, Math.floor(Number(infState.workers || 0)));
+          const infirmaryCapacity = getInfirmaryCapacity(infirmaryLevel);
+          const healingSpeedMultiplier = Number(
+            (1 + Math.max(0, infirmaryLevel - 1) * 0.1 + infirmaryWorkers * 0.15).toFixed(2)
+          );
+          const healingSpeedPct = Math.round(100 * healingSpeedMultiplier);
+
+          if (!state.inventory) state.inventory = createInitialInventory();
+          if (typeof state.inventory.nameToken !== 'number') {
+            state.inventory.nameToken = 1;
+          }
+
+          return {
+            profile: {
+              playerId: getImmutablePlayerId(),
+              displayName,
+              allianceTag,
+              avatarUrl: activeUrl,
+              avatarType,
+              selectedHeroId: saved && saved.type === 'hero' ? saved.heroId : null,
+              hasGooglePhoto,
+              sapphires: getSapphireBalance(),
+              nameTokens: Math.max(0, Math.floor(Number(state.inventory.nameToken || 0))),
+              renameSapphireCost: 500,
+              heroPresets
+            },
+            powerStats: {
+              powerBreakdown: breakdown,
+              combatStats: getEffectiveCombatAndScoutStats(),
+              percentagesAndLimits: {
+                troopHealthPct,
+                critChancePct,
+                lethalityPct,
+                defensePct,
+                blockChancePct,
+                maxRallySize,
+                maxMarchSize,
+                maxMarchCount,
+                maxBuildQueues
+              },
+              troopsAndHealing: {
+                totalTroops,
+                troopsByType: {
+                  slinger: slingerTotal,
+                  clubman: clubmanTotal,
+                  dinorider: dinoriderTotal
+                },
+                totalLosses,
+                fallenTroops,
+                injuredTroops,
+                infirmaryCapacity,
+                infirmaryLevel,
+                infirmaryWorkers,
+                healingSpeedPct,
+                healingSpeedMultiplier
+              }
+            }
+          };
+        }
+
+        function openProfileModal() {
+          if (hooks && typeof hooks.onOpenProfileModal === 'function') {
+            hooks.onOpenProfileModal();
+            return;
+          }
+        }
+
+        function openPowerStatsModal() {
+          if (hooks && typeof hooks.onOpenPowerStatsModal === 'function') {
+            hooks.onOpenPowerStatsModal();
+            return;
           }
         }
 
@@ -18344,9 +18592,13 @@ export function initGameRuntime(hooks = {}) {
             SoundFX.play('tap');
             openProfileModal();
           };
+          const openPowerStatsFromHud = () => {
+            SoundFX.play('tap');
+            openPowerStatsModal();
+          };
           document.getElementById('btnHudProfile')?.addEventListener('click', openProfileFromHud);
-          document.getElementById('btnHudPower')?.addEventListener('click', openProfileFromHud);
           document.getElementById('btnHudProfileMeta')?.addEventListener('click', openProfileFromHud);
+          document.getElementById('btnHudPower')?.addEventListener('click', openPowerStatsFromHud);
 
           // 3D-Dorf auf Signalfeuer zentrieren
           const btnVillageCenter = document.getElementById('btnVillageCenter');
@@ -21314,6 +21566,10 @@ export function initGameRuntime(hooks = {}) {
           return { ok: false, message: slotMsg };
         }
         const kindAction = action === "reinforce" ? "reinforce" : action === "scout" ? "scout" : "attack";
+        if (kindAction === "scout") {
+          const cs = ensureCombatStats();
+          cs.scoutAttempts = (cs.scoutAttempts || 0) + 1;
+        }
         const sCnt = Math.max(0, Math.floor(Number(troops?.slinger || 0)));
         const rCnt = Math.max(0, Math.floor(Number(troops?.rider || 0)));
         const cCnt = Math.max(0, Math.floor(Number(troops?.clubber || 0)));
@@ -21411,6 +21667,127 @@ export function initGameRuntime(hooks = {}) {
         return { ok: true, message: msg };
       } catch {
         return { ok: false, message: "Marsch konnte nicht gestartet werden." };
+      }
+    },
+    getPlayerProfileAndPowerSnapshot() {
+      return buildPlayerProfileAndPowerSnapshot();
+    },
+    setProfileAvatar(avatar) {
+      try {
+        if (!avatar) {
+          saveStoredProfileAvatar(null);
+          renderProfileHud();
+          if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+            SoundFX.play("tap");
+          }
+          if (typeof showToast === "function") {
+            showToast("Profilbild gelöscht und auf Standard zurückgesetzt.", "ok");
+          }
+          emitSnapshot();
+          return { ok: true, message: "Profilbild gelöscht." };
+        }
+        if (avatar.type === "hero") {
+          if (!avatar.heroId || !HERO_PORTRAIT_IMAGES[avatar.heroId]) {
+            return { ok: false, message: "Ungültiges Helden-Porträt ausgewählt." };
+          }
+          saveStoredProfileAvatar({ type: "hero", heroId: avatar.heroId });
+          renderProfileHud();
+          if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+            SoundFX.play("complete");
+          }
+          if (typeof showToast === "function") {
+            showToast("Helden-Porträt als Profilbild gesetzt.", "ok");
+          }
+          emitSnapshot();
+          return { ok: true, message: "Helden-Porträt als Profilbild gesetzt." };
+        }
+        if (avatar.type === "upload" && typeof avatar.src === "string" && avatar.src.startsWith("data:image/")) {
+          saveStoredProfileAvatar({ type: "upload", src: avatar.src });
+          renderProfileHud();
+          if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+            SoundFX.play("complete");
+          }
+          if (typeof showToast === "function") {
+            showToast("Eigenes Profilbild hochgeladen & gespeichert.", "ok");
+          }
+          emitSnapshot();
+          return { ok: true, message: "Profilbild aktualisiert." };
+        }
+        return { ok: false, message: "Ungültiges Bildformat." };
+      } catch {
+        return { ok: false, message: "Profilbild konnte nicht gespeichert werden." };
+      }
+    },
+    changePlayerDisplayName(newName, paymentMethod) {
+      try {
+        const cleaned = String(newName || "")
+          .replace(/[\r\n\t]+/g, " ")
+          .trim()
+          .slice(0, 28);
+        if (cleaned.length < 2) {
+          if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+            SoundFX.play("error");
+          }
+          return { ok: false, message: "Der Anzeigename muss mindestens 2 Zeichen lang sein." };
+        }
+        const currentName =
+          (mpWorld && mpWorld.session && mpWorld.session.tribeName) ||
+          state.tribeName ||
+          "Glutstamm";
+        if (cleaned === currentName) {
+          return { ok: false, message: "Bitte gib einen neuen Anzeigenamen ein." };
+        }
+
+        if (!state.inventory) state.inventory = createInitialInventory();
+        const RENAME_SAPPHIRE_COST = 500;
+        if (paymentMethod === "token") {
+          const tokens = Math.max(0, Math.floor(Number(state.inventory.nameToken || 0)));
+          if (tokens < 1) {
+            if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+              SoundFX.play("error");
+            }
+            return {
+              ok: false,
+              message: "Kein Namens-Token im Inventar vorhanden. Nutze stattdessen 500 Saphire."
+            };
+          }
+          state.inventory.nameToken = tokens - 1;
+        } else {
+          const haveSap = getSapphireBalance();
+          if (haveSap < RENAME_SAPPHIRE_COST) {
+            if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+              SoundFX.play("error");
+            }
+            return {
+              ok: false,
+              message: `Nicht genügend Saphire (${haveSap} / ${RENAME_SAPPHIRE_COST}).`
+            };
+          }
+          state.sapphires = haveSap - RENAME_SAPPHIRE_COST;
+        }
+
+        state.tribeName = cleaned;
+        if (mpWorld && mpWorld.session) {
+          mpWorld.session.tribeName = cleaned;
+        }
+        if (window.DinoMultiplayer && typeof window.DinoMultiplayer.setTribeName === "function") {
+          window.DinoMultiplayer.setTribeName(cleaned);
+        }
+
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+          SoundFX.play("complete");
+        }
+        const costNote = paymentMethod === "token" ? "1 Namens-Token" : "500 Saphire";
+        const msg = `Anzeigename auf „${cleaned}“ geändert (-${costNote}).`;
+        if (typeof showToast === "function") {
+          showToast(msg, "ok");
+        }
+        if (typeof saveState === "function") saveState();
+        if (typeof renderAll === "function") renderAll();
+        emitSnapshot();
+        return { ok: true, message: msg };
+      } catch {
+        return { ok: false, message: "Anzeigename konnte nicht geändert werden." };
       }
     },
     forceSave() {

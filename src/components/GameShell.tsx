@@ -14,6 +14,8 @@ interface GameShellProps {
   onRuntimeReady?: (handle: GameRuntimeHandle) => void;
   onRequestStartRallyFromMap?: (target: RallyTargetDTO) => void;
   onSelectPlayerSettlement?: (target: WorldPlayerTarget) => void;
+  onOpenProfileModal?: () => void;
+  onOpenPowerStatsModal?: () => void;
 }
 
 /**
@@ -23,16 +25,27 @@ interface GameShellProps {
  * DOM-Bindings niemals zurücksetzen.
  */
 export const GameShell: React.FC<GameShellProps> = React.memo(
-  ({ onSnapshot, onRuntimeReady, onRequestStartRallyFromMap, onSelectPlayerSettlement }) => {
+  ({
+    onSnapshot,
+    onRuntimeReady,
+    onRequestStartRallyFromMap,
+    onSelectPlayerSettlement,
+    onOpenProfileModal,
+    onOpenPowerStatsModal,
+  }) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const onSnapshotRef = useRef(onSnapshot);
     const onReadyRef = useRef(onRuntimeReady);
     const onRallyFromMapRef = useRef(onRequestStartRallyFromMap);
     const onSelectPlayerRef = useRef(onSelectPlayerSettlement);
+    const onOpenProfileRef = useRef(onOpenProfileModal);
+    const onOpenPowerStatsRef = useRef(onOpenPowerStatsModal);
     onSnapshotRef.current = onSnapshot;
     onReadyRef.current = onRuntimeReady;
     onRallyFromMapRef.current = onRequestStartRallyFromMap;
     onSelectPlayerRef.current = onSelectPlayerSettlement;
+    onOpenProfileRef.current = onOpenProfileModal;
+    onOpenPowerStatsRef.current = onOpenPowerStatsModal;
 
     useEffect(() => {
       const el = containerRef.current;
@@ -52,6 +65,12 @@ export const GameShell: React.FC<GameShellProps> = React.memo(
         },
         onSelectPlayerSettlement: (target) => {
           onSelectPlayerRef.current?.(target);
+        },
+        onOpenProfileModal: () => {
+          onOpenProfileRef.current?.();
+        },
+        onOpenPowerStatsModal: () => {
+          onOpenPowerStatsRef.current?.();
         },
       });
       onReadyRef.current?.(handle);

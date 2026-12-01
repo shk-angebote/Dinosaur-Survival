@@ -3,6 +3,8 @@ import { AllianceDashboard } from './components/AllianceDashboard';
 import { GameShell } from './components/GameShell';
 import { MailboxDrawer } from './components/MailboxDrawer';
 import { MultiplayerHubDrawer } from './components/MultiplayerHubDrawer';
+import { PlayerPowerStatsModal } from './components/PlayerPowerStatsModal';
+import { PlayerProfileModal } from './components/PlayerProfileModal';
 import { RallyTroopModal } from './components/RallyTroopModal';
 import { VillageTrainingWidget } from './components/VillageTrainingWidget';
 import { VolcanoStatusWidget } from './components/VolcanoStatusWidget';
@@ -18,6 +20,8 @@ import type {
   GameRuntimeHandle,
   GameRuntimeSnapshot,
   NeighborActionResult,
+  PlayerProfileAndPowerSnapshot,
+  ProfileAvatarUpdateInput,
   RallyReservationResult,
   RallyTroopSnapshot,
   ResourceStock,
@@ -242,7 +246,53 @@ export default function App() {
 
   const [mapRallyTarget, setMapRallyTarget] = useState<RallyTargetDTO | null>(null);
   const [selectedPlayerTarget, setSelectedPlayerTarget] = useState<WorldPlayerTarget | null>(null);
+  const [profileModalOpen, setProfileModalOpen] = useState<boolean>(false);
+  const [powerStatsModalOpen, setPowerStatsModalOpen] = useState<boolean>(false);
+  const [profileAndPowerData, setProfileAndPowerData] =
+    useState<PlayerProfileAndPowerSnapshot | null>(null);
   const { session, myAlliance, sendChat, sendAllianceChat } = useMultiplayer();
+
+  const refreshProfileAndPowerData = useCallback(() => {
+    if (runtimeRef.current) {
+      setProfileAndPowerData(runtimeRef.current.getPlayerProfileAndPowerSnapshot());
+    }
+  }, []);
+
+  const handleOpenProfileModal = useCallback(() => {
+    refreshProfileAndPowerData();
+    setPowerStatsModalOpen(false);
+    setProfileModalOpen(true);
+  }, [refreshProfileAndPowerData]);
+
+  const handleOpenPowerStatsModal = useCallback(() => {
+    refreshProfileAndPowerData();
+    setProfileModalOpen(false);
+    setPowerStatsModalOpen(true);
+  }, [refreshProfileAndPowerData]);
+
+  const handleUpdateProfileAvatar = useCallback(
+    (avatar: ProfileAvatarUpdateInput): NeighborActionResult => {
+      if (!runtimeRef.current) {
+        return { ok: false, message: 'Spiel-Runtime noch nicht bereit.' };
+      }
+      const res = runtimeRef.current.setProfileAvatar(avatar);
+      refreshProfileAndPowerData();
+      return res;
+    },
+    [refreshProfileAndPowerData]
+  );
+
+  const handleChangeDisplayName = useCallback(
+    (newName: string, paymentMethod: 'sapphires' | 'token'): NeighborActionResult => {
+      if (!runtimeRef.current) {
+        return { ok: false, message: 'Spiel-Runtime noch nicht bereit.' };
+      }
+      const res = runtimeRef.current.changePlayerDisplayName(newName, paymentMethod);
+      refreshProfileAndPowerData();
+      return res;
+    },
+    [refreshProfileAndPowerData]
+  );
 
   const handleSelectPlayerSettlement = useCallback((target: WorldPlayerTarget) => {
     setSelectedPlayerTarget(target);
@@ -315,6 +365,21 @@ export default function App() {
         onRuntimeReady={handleRuntimeReady}
         onRequestStartRallyFromMap={handleRequestStartRallyFromMap}
         onSelectPlayerSettlement={handleSelectPlayerSettlement}
+        onOpenProfileModal={handleOpenProfileModal}
+        onOpenPowerStatsModal={handleOpenPowerStatsModal}
+      />
+      <PlayerProfileModal
+        open={profileModalOpen}
+        profile={profileAndPowerData?.profile || null}
+        onClose={() => setProfileModalOpen(false)}
+        onUpdateAvatar={handleUpdateProfileAvatar}
+        onChangeDisplayName={handleChangeDisplayName}
+      />
+      <PlayerPowerStatsModal
+        open={powerStatsModalOpen}
+        stats={profileAndPowerData?.powerStats || null}
+        playerName={profileAndPowerData?.profile.displayName}
+        onClose={() => setPowerStatsModalOpen(false)}
       />
       <VillageTrainingWidget
         visible={started && activeTab === 'village'}

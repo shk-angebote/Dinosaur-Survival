@@ -158,6 +158,86 @@ export interface RallyReservationResult {
   message?: string;
 }
 
+export interface HeroAvatarPresetDTO {
+  id: string;
+  name: string;
+  role: string;
+  rarity: string;
+  portraitUrl: string;
+}
+
+export interface PlayerProfileSnapshot {
+  playerId: string;
+  displayName: string;
+  allianceTag: string | null;
+  avatarUrl: string | null;
+  avatarType: 'upload' | 'hero' | 'google' | 'default';
+  selectedHeroId: string | null;
+  hasGooglePhoto: boolean;
+  sapphires: number;
+  nameTokens: number;
+  renameSapphireCost: number;
+  heroPresets: HeroAvatarPresetDTO[];
+}
+
+export interface PlayerPowerSourcesBreakdown {
+  total: number;
+  heroes: number;
+  heroGear: number;
+  buildings: number;
+  troops: number;
+  research: number;
+}
+
+export interface PlayerCombatAndScoutStats {
+  battlesWon: number;
+  battlesLost: number;
+  scoutAttempts: number;
+  scoutsSucceeded: number;
+}
+
+export interface PlayerPercentagesAndLimits {
+  troopHealthPct: number;
+  critChancePct: number;
+  lethalityPct: number;
+  defensePct: number;
+  blockChancePct: number;
+  maxRallySize: number;
+  maxMarchSize: number;
+  maxMarchCount: number;
+  maxBuildQueues: number;
+}
+
+export interface PlayerTroopsAndHealingStats {
+  totalTroops: number;
+  troopsByType: TroopCounts;
+  totalLosses: number;
+  fallenTroops: number;
+  injuredTroops: number;
+  infirmaryCapacity: number;
+  infirmaryLevel: number;
+  infirmaryWorkers: number;
+  healingSpeedPct: number;
+  healingSpeedMultiplier: number;
+}
+
+export interface PlayerPowerStatsSnapshot {
+  powerBreakdown: PlayerPowerSourcesBreakdown;
+  combatStats: PlayerCombatAndScoutStats;
+  percentagesAndLimits: PlayerPercentagesAndLimits;
+  troopsAndHealing: PlayerTroopsAndHealingStats;
+}
+
+export interface PlayerProfileAndPowerSnapshot {
+  profile: PlayerProfileSnapshot;
+  powerStats: PlayerPowerStatsSnapshot;
+}
+
+export type ProfileAvatarUpdateInput =
+  | { type: 'upload'; src: string }
+  | { type: 'hero'; heroId: string }
+  | null;
+
 export interface GameRuntimeHandle {
   jumpToWorldTile: (tileX: number, tileY: number) => void;
   focusVolcano: () => void;
@@ -184,6 +264,12 @@ export interface GameRuntimeHandle {
     target: WorldPlayerTarget,
     troops?: RallyTroopsDTO
   ) => NeighborActionResult;
+  getPlayerProfileAndPowerSnapshot: () => PlayerProfileAndPowerSnapshot;
+  setProfileAvatar: (avatar: ProfileAvatarUpdateInput) => NeighborActionResult;
+  changePlayerDisplayName: (
+    newName: string,
+    paymentMethod: 'sapphires' | 'token'
+  ) => NeighborActionResult;
   forceSave: () => void;
 }
 
@@ -191,7 +277,10 @@ export interface GameRuntimeHooks {
   onSnapshot?: (snapshot: GameRuntimeSnapshot) => void;
   onRequestStartRallyFromMap?: (target: RallyTargetDTO) => void;
   onSelectPlayerSettlement?: (target: WorldPlayerTarget) => void;
+  onOpenProfileModal?: () => void;
+  onOpenPowerStatsModal?: () => void;
 }
 
 export function initGameRuntime(hooks?: GameRuntimeHooks): GameRuntimeHandle;
+
 

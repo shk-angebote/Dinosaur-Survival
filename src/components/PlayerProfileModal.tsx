@@ -1,0 +1,398 @@
+import React, { useEffect, useRef, useState } from 'react';
+import type {
+  NeighborActionResult,
+  PlayerProfileSnapshot,
+  ProfileAvatarUpdateInput,
+} from '../game/gameRuntime';
+
+interface PlayerProfileModalProps {
+  open: boolean;
+  profile: PlayerProfileSnapshot | null;
+  onClose: () => void;
+  onUpdateAvatar: (avatar: ProfileAvatarUpdateInput) => NeighborActionResult;
+  onChangeDisplayName: (
+    newName: string,
+    paymentMethod: 'sapphires' | 'token'
+  ) => NeighborActionResult;
+}
+
+export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
+  open,
+  profile,
+  onClose,
+  onUpdateAvatar,
+  onChangeDisplayName,
+}) => {
+  const [nameDraft, setNameDraft] = useState<string>('');
+  const [paymentMethod, setPaymentMethod] = useState<'token' | 'sapphires'>('token');
+  const [showPresetPicker, setShowPresetPicker] = useState<boolean>(false);
+  const [copiedId, setCopiedId] = useState<boolean>(false);
+  const [feedback, setFeedback] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (open && profile) {
+      setNameDraft(profile.displayName || 'Glutstamm');
+      setPaymentMethod(profile.nameTokens > 0 ? 'token' : 'sapphires');
+      setFeedback(null);
+      setCopiedId(false);
+    }
+  }, [open, profile?.displayName, profile?.nameTokens]);
+
+  if (!open || !profile) return null;
+
+  const handleCopyPlayerId = async () => {
+    try {
+      await navigator.clipboard.writeText(profile.playerId);
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 2000);
+    } catch {
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 2000);
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type || !file.type.startsWith('image/')) {
+      setFeedback({
+        tone: 'err',
+        text: 'Bitte wähle eine gültige Bilddatei (JPG, PNG oder WebP).',
+      });
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setFeedback({
+        tone: 'err',
+        text: 'Die Bilddatei darf maximal 10 MB groß sein.',
+      });
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const size = 160;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+          const minSide = Math.min(img.width, img.height);
+          const sx = Math.max(0, Math.floor((img.width - minSide) / 2));
+          const sy = Math.max(0, Math.floor((img.height - minSide) / 2));
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+          const res = onUpdateAvatar({ type: 'upload', src: dataUrl });
+          setFeedback({ tone: res.ok ? 'ok' : 'err', text: res.message });
+        } catch {
+          setFeedback({ tone: 'err', text: 'Profilbild konnte nicht verarbeitet werden.' });
+        }
+      };
+      img.onerror = () => {
+        setFeedback({ tone: 'err', text: 'Bilddatei konnte nicht geladen werden.' });
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSelectHeroPreset = (heroId: string) => {
+    const res = onUpdateAvatar({ type: 'hero', heroId });
+    setFeedback({ tone: res.ok ? 'ok' : 'err', text: res.message });
+  };
+
+  const handleDeleteAvatar = () => {
+    const res = onUpdateAvatar(null);
+    setFeedback({ tone: res.ok ? 'ok' : 'err', text: res.message });
+  };
+
+  const trimmedDraft = nameDraft.trim();
+  const isNameUnchanged = trimmedDraft === profile.displayName;
+  const canAffordToken = profile.nameTokens >= 1;
+  const canAffordSapphires = profile.sapphires >= profile.renameSapphireCost;
+  const canAffordSelected =
+    paymentMethod === 'token' ? canAffordToken : canAffordSapphires;
+
+  const handleConfirmNameChange = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = onChangeDisplayName(trimmedDraft, paymentMethod);
+    setFeedback({ tone: res.ok ? 'ok' : 'err', text: res.message });
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[1350] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md rounded-2xl border border-amber-500/35 bg-gradient-to-b from-[#1c1613] via-[#15110f] to-[#0f0c0a] text-stone-100 shadow-[0_24px_70px_rgba(0,0,0,0.85)] overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-amber-500/20 bg-gradient-to-r from-amber-950/50 via-stone-900/80 to-stone-950 px-4 py-3.5">
+          <div>
+            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-400/90">
+              STAMMESFÜHRER
+            </div>
+            <h3 className="text-base font-extrabold tracking-tight text-amber-100">
+              Spieler-Profil
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-700/80 bg-stone-900/80 text-stone-300 hover:border-amber-500/50 hover:text-white transition"
+            aria-label="Profil schließen"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="max-h-[80vh] overflow-y-auto p-4 space-y-4">
+          {/* 1. Unveränderliche PlayerID */}
+          <div className="rounded-xl border border-amber-500/25 bg-stone-950/80 px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                Unveränderliche PlayerID
+              </div>
+              <div className="font-mono text-sm font-bold text-amber-300 tracking-wide">
+                {profile.playerId}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleCopyPlayerId}
+              className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/20 transition"
+            >
+              {copiedId ? '✓ Kopiert' : 'ID kopieren'}
+            </button>
+          </div>
+
+          {/* 2. Aktuelles Profilbild + Ändern / Hochladen / Löschen */}
+          <div className="rounded-xl border border-stone-800 bg-stone-900/60 p-3.5 space-y-3">
+            <div className="text-xs font-bold uppercase tracking-wider text-amber-300/90">
+              Profilbild
+            </div>
+
+            <div className="flex items-center gap-3.5">
+              <div className="relative h-20 w-20 shrink-0 rounded-2xl border-2 border-amber-500/50 bg-stone-950 overflow-hidden flex items-center justify-center shadow-inner">
+                {profile.avatarUrl ? (
+                  <img
+                    src={profile.avatarUrl}
+                    alt={profile.displayName}
+                    className="h-full w-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <svg
+                    viewBox="0 0 48 48"
+                    width="44"
+                    height="44"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <circle
+                      cx="24"
+                      cy="18"
+                      r="8"
+                      fill="#d97706"
+                      fillOpacity="0.28"
+                      stroke="#fbbf24"
+                      strokeWidth="2"
+                    />
+                    <path
+                      d="M11 39c1.8-6.8 6.5-10.5 13-10.5S35.2 32.2 37 39"
+                      fill="#ea580c"
+                      fillOpacity="0.24"
+                      stroke="#fbbf24"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M18 11.5 24 6l6 5.5"
+                      stroke="#fde68a"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                )}
+              </div>
+
+              <div className="flex-1 min-w-0 space-y-2">
+                <div className="truncate text-sm font-bold text-stone-100">
+                  {profile.allianceTag ? `[${profile.allianceTag}] ` : ''}
+                  {profile.displayName}
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleFileChange}
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowPresetPicker((prev) => !prev)}
+                    className="rounded-lg border border-amber-500/40 bg-amber-600/20 px-2.5 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-600/30 transition"
+                  >
+                    {showPresetPicker ? 'Auswahl schließen' : 'Ändern'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25 transition"
+                  >
+                    Hochladen
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDeleteAvatar}
+                    disabled={profile.avatarType === 'default'}
+                    className="rounded-lg border border-rose-500/35 bg-rose-950/40 px-2.5 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-900/50 disabled:opacity-40 disabled:pointer-events-none transition"
+                  >
+                    Löschen
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {showPresetPicker && (
+              <div className="pt-2 border-t border-stone-800/80 space-y-2">
+                <div className="text-[11px] font-medium text-stone-400">
+                  Wähle ein Helden-Porträt als Profilbild:
+                </div>
+                <div className="grid grid-cols-5 gap-2">
+                  {profile.heroPresets.map((hero) => {
+                    const isSelected =
+                      profile.avatarType === 'hero' && profile.selectedHeroId === hero.id;
+                    return (
+                      <button
+                        key={hero.id}
+                        type="button"
+                        onClick={() => handleSelectHeroPreset(hero.id)}
+                        title={hero.name}
+                        className={`group relative aspect-square rounded-xl overflow-hidden border-2 transition ${
+                          isSelected
+                            ? 'border-amber-400 ring-2 ring-amber-400/30'
+                            : 'border-stone-700/80 hover:border-amber-500/60'
+                        }`}
+                      >
+                        <img
+                          src={hero.portraitUrl}
+                          alt={hero.name}
+                          className="h-full w-full object-cover group-hover:scale-105 transition-transform"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 3. Anzeigename ändern (Kosten: 500 Saphire oder 1 Namens-Token) */}
+          <form
+            onSubmit={handleConfirmNameChange}
+            className="rounded-xl border border-stone-800 bg-stone-900/60 p-3.5 space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-300/90">
+                Anzeigename ändern
+              </span>
+              <span className="text-[11px] text-stone-400">2–28 Zeichen</span>
+            </div>
+
+            <input
+              type="text"
+              maxLength={28}
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              placeholder="Neuer Anzeigename..."
+              className="w-full rounded-xl border border-stone-700 bg-stone-950/90 px-3 py-2 text-sm font-semibold text-stone-100 placeholder-stone-500 focus:border-amber-500 focus:outline-none"
+            />
+
+            {/* Zahlungsart: 1 Namens-Token ODER 500 Saphire */}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('token')}
+                className={`rounded-xl border px-3 py-2 text-left transition ${
+                  paymentMethod === 'token'
+                    ? 'border-amber-400 bg-amber-500/15 text-amber-100'
+                    : 'border-stone-800 bg-stone-950/60 text-stone-300 hover:border-stone-700'
+                }`}
+              >
+                <div className="text-[10px] uppercase tracking-wider text-stone-400">
+                  Option 1
+                </div>
+                <div className="text-xs font-bold">1 Namens-Token</div>
+                <div
+                  className={`text-[11px] font-mono ${
+                    canAffordToken ? 'text-emerald-400' : 'text-rose-400'
+                  }`}
+                >
+                  Besitz: {profile.nameTokens}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('sapphires')}
+                className={`rounded-xl border px-3 py-2 text-left transition ${
+                  paymentMethod === 'sapphires'
+                    ? 'border-sky-400 bg-sky-500/15 text-sky-100'
+                    : 'border-stone-800 bg-stone-950/60 text-stone-300 hover:border-stone-700'
+                }`}
+              >
+                <div className="text-[10px] uppercase tracking-wider text-stone-400">
+                  Option 2
+                </div>
+                <div className="text-xs font-bold">
+                  {profile.renameSapphireCost} Saphire
+                </div>
+                <div
+                  className={`text-[11px] font-mono ${
+                    canAffordSapphires ? 'text-sky-300' : 'text-rose-400'
+                  }`}
+                >
+                  Besitz: {profile.sapphires.toLocaleString('de-DE')}
+                </div>
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              disabled={
+                trimmedDraft.length < 2 || isNameUnchanged || !canAffordSelected
+              }
+              className="w-full rounded-xl bg-gradient-to-r from-amber-600 via-orange-600 to-amber-600 px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white shadow-md hover:from-amber-500 hover:to-orange-500 disabled:opacity-40 disabled:pointer-events-none transition"
+            >
+              {paymentMethod === 'token'
+                ? 'Namen ändern (1 Namens-Token)'
+                : `Namen ändern (${profile.renameSapphireCost} Saphire)`}
+            </button>
+          </form>
+
+          {feedback && (
+            <div
+              className={`rounded-xl border px-3 py-2 text-xs font-medium ${
+                feedback.tone === 'ok'
+                  ? 'border-emerald-500/40 bg-emerald-950/50 text-emerald-200'
+                  : 'border-rose-500/40 bg-rose-950/50 text-rose-200'
+              }`}
+            >
+              {feedback.text}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
