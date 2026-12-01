@@ -7,7 +7,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
  * (extracted from tyrannosaurus-rex.zip: source/dinosaur.glb + companion textures).
  * Workspace path: /public/assets/models/dinosaur.glb
  */
-export const TREX_MODEL_URL = '/assets/models/dinosaur.glb';
+export const TREX_MODEL_URL = '/assets/models/textures/dinosaur.glb';
 export const TREX_TEXTURE_RESOURCE_PATH = '/assets/models/textures/';
 
 /** Target normalized footprint / height in WorldMap3D local entity units (pre-zoom scale). */
@@ -39,6 +39,11 @@ let loadStatus: TrexModelStatus = 'idle';
 
 function configureLoadedMaterial(mat: THREE.Material, maxAniso: number): void {
   const std = mat as THREE.MeshStandardMaterial;
+  if (!std.map) {
+    std.color = new THREE.Color(0xa07850);
+    std.roughness = 0.78;
+    std.metalness = 0.04;
+  }
   if (std.map) {
     std.map.colorSpace = THREE.SRGBColorSpace;
     std.map.anisotropy = maxAniso;
