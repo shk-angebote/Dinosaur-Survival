@@ -3,13 +3,17 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 export const ICY_DRAGON_CANDIDATE_SOURCES: readonly { url: string; resourcePath: string }[] = [
-  { url: './assets/models/icy_dragon.glb', resourcePath: './assets/models/' },
+  { url: './assets/models/textures/icy_dragon_2.glb', resourcePath: './assets/models/textures/' },
+  { url: './assets/models/icy_dragon_2.glb', resourcePath: './assets/models/' },
   { url: './assets/models/textures/icy_dragon.glb', resourcePath: './assets/models/textures/' },
-  { url: '/assets/models/icy_dragon.glb', resourcePath: '/assets/models/' },
+  { url: './assets/models/icy_dragon.glb', resourcePath: './assets/models/' },
+  { url: '/assets/models/textures/icy_dragon_2.glb', resourcePath: '/assets/models/textures/' },
+  { url: '/assets/models/icy_dragon_2.glb', resourcePath: '/assets/models/' },
   { url: '/assets/models/textures/icy_dragon.glb', resourcePath: '/assets/models/textures/' },
+  { url: '/assets/models/icy_dragon.glb', resourcePath: '/assets/models/' },
 ] as const;
 
-const ICY_DRAGON_TARGET_LOCAL_SIZE = 2.9;
+export const ICY_DRAGON_TARGET_LOCAL_SIZE = 2.15;
 const GLB_MAGIC_UINT32 = 0x46546c67;
 
 export type IcyDragonModelStatus = 'idle' | 'loading' | 'ready' | 'fallback';
@@ -35,47 +39,225 @@ export interface IcyDragonInstanceOptions {
   targetSize?: number;
   hoverOffsetY?: number;
   timeScale?: number;
+  modelYawOffset?: number;
 }
 
 let cachedTemplate: NormalizedIcyDragonTemplate | null = null;
 let inFlightLoad: Promise<NormalizedIcyDragonTemplate | null> | null = null;
 let loadStatus: IcyDragonModelStatus = 'idle';
 
+function selectPreferredDragonClip(
+  animations: THREE.AnimationClip[]
+): THREE.AnimationClip | null {
+  if (!animations || animations.length === 0) return null;
+  const validClips = animations.filter(
+    (clip) => clip && Array.isArray(clip.tracks) && clip.tracks.length > 0
+  );
+  if (validClips.length === 0) return null;
+
+  const exactTake = validClips.find((clip) =>
+    /^take\s*0*1$/i.test((clip.name || '').trim())
+  );
+  if (exactTake) return exactTake;
+
+  const flightClip = validClips.find((clip) =>
+    /take|fly|flight|wing|glide|soar|move|run|walk|idle/i.test(clip.name || '')
+  );
+  return flightClip || validClips[0] || null;
+}
+
 function configureLoadedMaterial(mat: THREE.Material, maxAniso: number): void {
   try {
-    const std = mat as THREE.MeshStandardMaterial;
-    if (!std.map && !std.emissiveMap) {
-      if (!std.color) {
-        std.color = new THREE.Color(0x93c5fd);
+    const anyMat = mat as THREE.MeshStandardMaterial & {
+      shininess?: number;
+    };
+
+    if (anyMat.map) {
+      anyMat.map.colorSpace = THREE.SRGBColorSpace;
+      anyMat.map.anisotropy = maxAniso;
+      anyMat.map.needsUpdate = true;
+    }
+    if (anyMat.emissiveMap) {
+      anyMat.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+      anyMat.emissiveMap.anisotropy = maxAniso;
+      anyMat.emissiveMap.needsUpdate = true;
+    }
+
+    const linearMaps = [
+      anyMat.normalMap,
+      anyMat.roughnessMap,
+      anyMat.metalnessMap,
+      anyMat.aoMap,
+    ];
+    for (const tex of linearMaps) {
+      if (tex) {
+        tex.colorSpace = THREE.NoColorSpace;
+        tex.anisotropy = maxAniso;
+        tex.needsUpdate = true;
       }
-      if (typeof std.roughness === 'number') {
-        std.roughness = THREE.MathUtils.clamp(std.roughness, 0.25, 0.85);
+    }
+
+    if (
+      mat instanceof THREE.MeshStandardMaterial ||
+      mat instanceof THREE.MeshPhysicalMaterial
+    ) {
+      if (!mat.map && !mat.emissiveMap && mat.color.getHex() === 0x000000) {
+        mat.color.setHex(0x93c5fd);
+      }
+
+      // Prevent FBX/glTF full-metal (metalness=1) exports from turning black in twilight lighting
+      if (typeof mat.metalness === 'number') {
+        const maxMetal = mat.metalnessMap ? 0.62 : 0.48;
+        mat.metalness = THREE.MathUtils.clamp(mat.metalness, 0.0, maxMetal);
+      }
+
+      // Prevent roughness=0 mirror washout or completely flat chalkiness
+      if (typeof mat.roughness === 'number') {
+        const minRough = mat.roughnessMap ? 0.22 : 0.28;
+        const maxRough = mat.roughnessMap ? 1.0 : 0.86;
+        mat.roughness = THREE.MathUtils.clamp(mat.roughness, minRough, maxRough);
+      }
+
+      // Keep icy emissive highlights readable without overexposing ACESFilmic tone mapping
+      const hasEmissive =
+        Boolean(mat.emissiveMap) ||
+        (mat.emissive && mat.emissive.r + mat.emissive.g + mat.emissive.b > 0.01);
+      if (hasEmissive && typeof mat.emissiveIntensity === 'number') {
+        mat.emissiveIntensity = THREE.MathUtils.clamp(
+          mat.emissiveIntensity || 0.75,
+          0.35,
+          1.05
+        );
+      }
+
+      if (typeof mat.envMapIntensity === 'number') {
+        mat.envMapIntensity = THREE.MathUtils.clamp(
+          mat.envMapIntensity || 0.95,
+          0.8,
+          1.15
+        );
       }
     }
-    if (std.map) {
-      std.map.colorSpace = THREE.SRGBColorSpace;
-      std.map.anisotropy = maxAniso;
-      std.map.needsUpdate = true;
+
+    if (
+      anyMat.transparent ||
+      (typeof anyMat.alphaTest === 'number' && anyMat.alphaTest > 0)
+    ) {
+      mat.side = THREE.DoubleSide;
     }
-    if (std.emissiveMap) {
-      std.emissiveMap.colorSpace = THREE.SRGBColorSpace;
-      std.emissiveMap.anisotropy = maxAniso;
-      std.emissiveMap.needsUpdate = true;
-    }
-    if (std.normalMap) std.normalMap.anisotropy = maxAniso;
-    if (std.roughnessMap) std.roughnessMap.anisotropy = maxAniso;
-    if (std.metalnessMap) std.metalnessMap.anisotropy = maxAniso;
-    if (std.aoMap) std.aoMap.anisotropy = maxAniso;
-    if ('envMapIntensity' in std && typeof std.envMapIntensity === 'number') {
-      std.envMapIntensity = Math.max(0.75, Math.min(1.25, std.envMapIntensity || 0.95));
-    }
-    if (std.transparent || (typeof std.alphaTest === 'number' && std.alphaTest > 0)) {
-      std.side = THREE.DoubleSide;
-    }
+
     mat.needsUpdate = true;
   } catch {
     // Ignore unsupported material properties
   }
+}
+
+function expandBoxByRenderedMeshes(root: THREE.Object3D, targetBox: THREE.Box3): void {
+  root.updateMatrixWorld(true);
+  const meshBox = new THREE.Box3();
+
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    try {
+      if (obj instanceof THREE.SkinnedMesh) {
+        obj.skeleton?.update();
+        obj.computeBoundingBox();
+        if (obj.boundingBox && !obj.boundingBox.isEmpty()) {
+          meshBox.copy(obj.boundingBox).applyMatrix4(obj.matrixWorld);
+          if (
+            Number.isFinite(meshBox.min.x) &&
+            Number.isFinite(meshBox.min.y) &&
+            Number.isFinite(meshBox.min.z) &&
+            Number.isFinite(meshBox.max.x) &&
+            Number.isFinite(meshBox.max.y) &&
+            Number.isFinite(meshBox.max.z)
+          ) {
+            targetBox.union(meshBox);
+            return;
+          }
+        }
+      }
+
+      if (obj.geometry) {
+        if (!obj.geometry.boundingBox) {
+          obj.geometry.computeBoundingBox();
+        }
+        if (obj.geometry.boundingBox && !obj.geometry.boundingBox.isEmpty()) {
+          meshBox.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
+          if (
+            Number.isFinite(meshBox.min.x) &&
+            Number.isFinite(meshBox.min.y) &&
+            Number.isFinite(meshBox.min.z) &&
+            Number.isFinite(meshBox.max.x) &&
+            Number.isFinite(meshBox.max.y) &&
+            Number.isFinite(meshBox.max.z)
+          ) {
+            targetBox.union(meshBox);
+          }
+        }
+      }
+    } catch {
+      // Skip malformed mesh bounds
+    }
+  });
+}
+
+function measureNormalizedDragonBox(
+  root: THREE.Group,
+  preferredClip: THREE.AnimationClip | null
+): THREE.Box3 {
+  const animatedBox = new THREE.Box3();
+
+  if (preferredClip) {
+    let measureClone: THREE.Object3D | null = null;
+    let measureMixer: THREE.AnimationMixer | null = null;
+    try {
+      measureClone = SkeletonUtils.clone(root);
+      measureMixer = new THREE.AnimationMixer(measureClone);
+      const action = measureMixer.clipAction(preferredClip);
+      action.setLoop(THREE.LoopRepeat, Infinity);
+      action.play();
+
+      const dur = Number.isFinite(preferredClip.duration) && preferredClip.duration > 0.05
+        ? preferredClip.duration
+        : 0;
+      const sampleTimes = dur > 0 ? [0, dur * 0.25, dur * 0.5] : [0];
+      for (const sampleT of sampleTimes) {
+        measureMixer.setTime(sampleT);
+        expandBoxByRenderedMeshes(measureClone, animatedBox);
+      }
+    } catch {
+      animatedBox.makeEmpty();
+    } finally {
+      if (measureMixer) {
+        try {
+          measureMixer.stopAllAction();
+          measureMixer.uncacheRoot(measureMixer.getRoot());
+        } catch {
+          // Ignore cleanup errors
+        }
+      }
+    }
+  }
+
+  if (!animatedBox.isEmpty()) {
+    return animatedBox;
+  }
+
+  const staticBox = new THREE.Box3();
+  expandBoxByRenderedMeshes(root, staticBox);
+  if (!staticBox.isEmpty()) {
+    return staticBox;
+  }
+
+  try {
+    const fallbackBox = new THREE.Box3().setFromObject(root);
+    if (!fallbackBox.isEmpty()) return fallbackBox;
+  } catch {
+    // Ignore
+  }
+
+  return new THREE.Box3(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 2, 1));
 }
 
 function normalizeIcyDragonScene(
@@ -98,11 +280,8 @@ function normalizeIcyDragonScene(
       }
     });
 
-    root.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(root);
-    if (box.isEmpty()) {
-      box.set(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 2, 1));
-    }
+    const preferredClip = selectPreferredDragonClip(animations);
+    const box = measureNormalizedDragonBox(root, preferredClip);
 
     const size = new THREE.Vector3();
     const center = new THREE.Vector3();
@@ -114,13 +293,13 @@ function normalizeIcyDragonScene(
       Number.isFinite(maxDim) && maxDim > 1e-4
         ? ICY_DRAGON_TARGET_LOCAL_SIZE / maxDim
         : 1.0;
-    const offsetX = -center.x * baseScale;
-    const offsetY = -box.min.y * baseScale;
-    const offsetZ = -center.z * baseScale;
+    const offsetX = Number.isFinite(center.x) ? -center.x * baseScale : 0;
+    const offsetY = Number.isFinite(box.min.y) ? -box.min.y * baseScale : 0;
+    const offsetZ = Number.isFinite(center.z) ? -center.z * baseScale : 0;
     const footprintRadius = THREE.MathUtils.clamp(
-      Math.max(size.x, size.z) * baseScale * 0.44,
-      0.95,
-      1.75
+      Math.max(size.x, size.z) * baseScale * 0.42,
+      0.78,
+      1.32
     );
 
     return {
@@ -172,8 +351,18 @@ export function loadIcyDragonModelTemplate(
     try {
       let matchedBuffer: ArrayBuffer | null = null;
       let matchedSource: { url: string; resourcePath: string } | null = null;
+      const triedResolved = new Set<string>();
 
       for (const candidate of ICY_DRAGON_CANDIDATE_SOURCES) {
+        let resolvedKey = candidate.url;
+        try {
+          resolvedKey = new URL(candidate.url, window.location.href).href;
+        } catch {
+          // Keep raw url key
+        }
+        if (triedResolved.has(resolvedKey)) continue;
+        triedResolved.add(resolvedKey);
+
         const buf = await fetchValidGlbBuffer(candidate.url);
         if (buf) {
           matchedBuffer = buf;
@@ -229,21 +418,6 @@ export function getIcyDragonModelStatus(): IcyDragonModelStatus {
   return loadStatus;
 }
 
-function selectPreferredDragonClip(
-  animations: THREE.AnimationClip[]
-): THREE.AnimationClip | null {
-  if (!animations || animations.length === 0) return null;
-  const exactTake = animations.find((clip) =>
-    /^take\s*0*1$/i.test((clip.name || '').trim())
-  );
-  if (exactTake) return exactTake;
-
-  const flightClip = animations.find((clip) =>
-    /take|fly|flight|wing|glide|soar|move|run|walk|idle/i.test(clip.name || '')
-  );
-  return flightClip || animations[0] || null;
-}
-
 export function createIcyDragonModelInstance(
   template: NormalizedIcyDragonTemplate,
   options?: IcyDragonInstanceOptions
@@ -259,19 +433,6 @@ export function createIcyDragonModelInstance(
     cloned.add(template.scene.clone(true));
   }
 
-  const sizeMultiplier =
-    options && typeof options.targetSize === 'number' && options.targetSize > 0
-      ? options.targetSize / ICY_DRAGON_TARGET_LOCAL_SIZE
-      : 1;
-  const hoverOffsetY =
-    options && typeof options.hoverOffsetY === 'number' ? options.hoverOffsetY : 0;
-
-  cloned.scale.setScalar(template.baseScale * sizeMultiplier);
-  cloned.position.set(
-    template.offsetX * sizeMultiplier,
-    template.offsetY * sizeMultiplier + hoverOffsetY,
-    template.offsetZ * sizeMultiplier
-  );
   cloned.traverse((obj) => {
     obj.layers.set(0);
     if (obj instanceof THREE.Mesh) {
@@ -279,8 +440,29 @@ export function createIcyDragonModelInstance(
     }
   });
 
+  const sizeMultiplier =
+    options && typeof options.targetSize === 'number' && options.targetSize > 0
+      ? options.targetSize / ICY_DRAGON_TARGET_LOCAL_SIZE
+      : 1;
+  const hoverOffsetY =
+    options && typeof options.hoverOffsetY === 'number' ? options.hoverOffsetY : 0;
+  const modelYawOffset =
+    options && typeof options.modelYawOffset === 'number' ? options.modelYawOffset : 0;
+
+  // Keep normalization transforms on a dedicated wrapper group so AnimationMixer
+  // tracks targeting the GLTF root node can never overwrite scale or centering!
+  const fitGroup = new THREE.Group();
+  fitGroup.add(cloned);
+  fitGroup.scale.setScalar(template.baseScale * sizeMultiplier);
+  fitGroup.position.set(
+    template.offsetX * sizeMultiplier,
+    template.offsetY * sizeMultiplier + hoverOffsetY,
+    template.offsetZ * sizeMultiplier
+  );
+
   const pivotGroup = new THREE.Group();
-  pivotGroup.add(cloned);
+  pivotGroup.rotation.y = modelYawOffset;
+  pivotGroup.add(fitGroup);
 
   let mixer: THREE.AnimationMixer | null = null;
   try {
@@ -292,6 +474,8 @@ export function createIcyDragonModelInstance(
       action.timeScale =
         options && typeof options.timeScale === 'number' ? options.timeScale : 1.0;
       action.play();
+      // Pose skeleton on frame 0 immediately so there is never a bind-pose flash
+      mixer.update(0);
     }
   } catch {
     mixer = null;

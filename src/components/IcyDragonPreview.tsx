@@ -113,7 +113,7 @@ export const IcyDragonPreview: React.FC<IcyDragonPreviewProps> = ({
         renderer.setSize(w, h, false);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.12;
+        renderer.toneMappingExposure = 1.04;
         renderer.domElement.style.width = '100%';
         renderer.domElement.style.height = '100%';
         renderer.domElement.style.display = 'block';
@@ -128,25 +128,28 @@ export const IcyDragonPreview: React.FC<IcyDragonPreviewProps> = ({
           const pmrem = new THREE.PMREMGenerator(renderer);
           envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
           scene.environment = envTex;
-          scene.environmentIntensity = 0.72;
+          scene.environmentIntensity = 0.78;
           pmrem.dispose();
         } catch {
           // Proceed with direct lights if PMREM fails
         }
 
-        const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.05);
+        const ambient = new THREE.AmbientLight(0xdbeafe, 0.42);
+        scene.add(ambient);
+
+        const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.85);
         scene.add(hemi);
 
-        const keyLight = new THREE.DirectionalLight(0xe0f2fe, 2.25);
+        const keyLight = new THREE.DirectionalLight(0xf0f9ff, 1.55);
         keyLight.position.set(3.6, 5.2, 4.4);
         scene.add(keyLight);
 
-        const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.35);
+        const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.9);
         rimLight.position.set(-4.0, 2.4, -3.5);
         scene.add(rimLight);
 
         const instance = createIcyDragonModelInstance(template, {
-          targetSize: 2.6,
+          targetSize: 2.35,
           hoverOffsetY: 0,
           timeScale: 1.0,
         });
@@ -154,23 +157,35 @@ export const IcyDragonPreview: React.FC<IcyDragonPreviewProps> = ({
 
         // Auto-fit cloned animated dragon reliably inside the preview camera frustum
         instance.group.updateMatrixWorld(true);
+        instance.group.traverse((obj) => {
+          if (obj instanceof THREE.SkinnedMesh) {
+            obj.skeleton?.update();
+            obj.computeBoundingBox();
+          }
+        });
         const box = new THREE.Box3().setFromObject(instance.group);
-        const size = new THREE.Vector3(2.4, 1.8, 2.4);
-        const center = new THREE.Vector3(0, 0.9, 0);
+        const size = new THREE.Vector3(2.2, 1.6, 2.2);
+        const center = new THREE.Vector3(0, 0.8, 0);
         if (!box.isEmpty()) {
           box.getSize(size);
           box.getCenter(center);
         }
 
         const pivot = new THREE.Group();
-        instance.group.position.set(-center.x, -center.y, -center.z);
+        if (Number.isFinite(center.x) && Number.isFinite(center.y) && Number.isFinite(center.z)) {
+          instance.group.position.set(-center.x, -center.y, -center.z);
+        }
         pivot.add(instance.group);
         pivot.rotation.y = Math.PI * 0.24;
         scene.add(pivot);
 
-        const maxExtent = Math.max(0.8, size.x, size.y, size.z);
+        const maxExtent = THREE.MathUtils.clamp(
+          Math.max(size.x, size.y, size.z),
+          1.0,
+          3.4
+        );
         camera = new THREE.PerspectiveCamera(36, w / Math.max(1, h), 0.1, 100);
-        const fitDist = Math.max(2.9, maxExtent * 1.48);
+        const fitDist = Math.max(2.8, maxExtent * 1.55);
         camera.position.set(0, maxExtent * 0.34, fitDist);
         camera.lookAt(0, 0, 0);
 

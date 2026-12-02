@@ -1852,8 +1852,8 @@ function buildMarchIcyDragonModel(
   try {
     const group = new THREE.Group();
     const instance = createIcyDragonModelInstance(template, {
-      targetSize: 2.85,
-      hoverOffsetY: 0.42,
+      targetSize: 2.15,
+      hoverOffsetY: 0.18,
       timeScale: 1.0
     });
     group.add(instance.group);
@@ -1861,16 +1861,16 @@ function buildMarchIcyDragonModel(
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0x67e8f9,
       transparent: true,
-      opacity: 0.52,
+      opacity: 0.48,
       side: THREE.DoubleSide,
       depthWrite: false
     });
-    const auraRing = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.28, 28), ringMat);
+    const auraRing = new THREE.Mesh(new THREE.RingGeometry(0.82, 1.08, 28), ringMat);
     auraRing.rotation.x = -Math.PI / 2;
-    auraRing.position.y = 0.08;
+    auraRing.position.y = 0.06;
     group.add(auraRing);
 
-    addShadowDisc(group, Math.max(1.22, template.footprintRadius), mats);
+    addShadowDisc(group, Math.max(0.95, template.footprintRadius), mats);
     return { group, mixer: instance.mixer };
   } catch {
     return null;
@@ -2286,22 +2286,25 @@ class WorldMap3DController implements WorldMap3DAPI {
       // Mandatory PMREM RoomEnvironment (matching village3d.ts)
       const pmrem = new THREE.PMREMGenerator(renderer);
       scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      scene.environmentIntensity = 0.62;
+      scene.environmentIntensity = 0.72;
       pmrem.dispose();
 
       const camera = new THREE.PerspectiveCamera(CAM_FOV_DEG, this.width / this.height, 2, 4200);
       camera.layers.enable(0);
       this.camera = camera;
 
-      // Exact same warm-cool volcanic twilight lighting rig as village3d.ts
-      const hemi = new THREE.HemisphereLight(0x9fb8d8, 0x3b2618, 0.78);
+      // Balanced volcanic twilight lighting rig so PBR models (metallic/roughness/emissive) stay crisp without clipping or black shadows
+      const ambient = new THREE.AmbientLight(0xd8e4f0, 0.28);
+      scene.add(ambient);
+
+      const hemi = new THREE.HemisphereLight(0xaac4e4, 0x3b2618, 0.88);
       scene.add(hemi);
 
-      const key = new THREE.DirectionalLight(0xffd7b0, 1.48);
+      const key = new THREE.DirectionalLight(0xffdcb8, 1.42);
       key.position.set(420, 680, 440);
       scene.add(key);
 
-      const rim = new THREE.DirectionalLight(0x88b4e6, 0.45);
+      const rim = new THREE.DirectionalLight(0x88b4e6, 0.62);
       rim.position.set(-460, 340, -480);
       scene.add(rim);
 
@@ -2577,18 +2580,46 @@ class WorldMap3DController implements WorldMap3DAPI {
     };
   }
 
+  private updateMarchEntryTransform(entry: MarchRaptorPackEntry, nowMs: number): boolean {
+    const total = Math.max(1000, entry.endsAt - entry.startedAt);
+    const prog = (nowMs - entry.startedAt) / total;
+    if (prog < 0 || prog >= 1) {
+      entry.root.visible = false;
+      return false;
+    }
+    entry.root.visible = true;
+    const wx = entry.fromWx + (entry.toWx - entry.fromWx) * prog;
+    const wy = entry.fromWy + (entry.toWy - entry.fromWy) * prog;
+    entry.root.position.set(wx - HALF_WORLD, 0.12, wy - HALF_WORLD);
+    const dx = entry.toWx - entry.fromWx;
+    const dz = entry.toWy - entry.fromWy;
+    if (dx * dx + dz * dz > 0.0001) {
+      entry.root.rotation.y = Math.atan2(dx, dz);
+    }
+    return true;
+  }
+
+  private clearMarchEntries(): void {
+    if (!this.scene || !this.mats || this.marchPackEntries.size === 0) return;
+    const scene = this.scene;
+    const sharedShadowMat = this.mats.shadowDisc;
+    for (const entry of this.marchPackEntries.values()) {
+      scene.remove(entry.root);
+      disposeMarchRaptorPackModel(entry.root, sharedShadowMat, entry.renderMode, entry.mixer);
+    }
+    this.marchPackEntries.clear();
+  }
+
   private upgradeIcyDragonMarchesToGlb(template: NormalizedIcyDragonTemplate): void {
     if (!this.mats || !this.scene) return;
     const mats = this.mats;
     const scene = this.scene;
+    const nowMs = Date.now();
     let upgraded = false;
     for (const entry of this.marchPackEntries.values()) {
       if (entry.marchSkinId !== 'icy_dragon' || entry.renderMode === 'icy_dragon_glb') continue;
       const builtDragon = buildMarchIcyDragonModel(template, mats);
       if (!builtDragon) continue;
-      builtDragon.group.position.copy(entry.root.position);
-      builtDragon.group.rotation.copy(entry.root.rotation);
-      builtDragon.group.visible = entry.root.visible;
       scene.remove(entry.root);
       disposeMarchRaptorPackModel(entry.root, mats.shadowDisc, entry.renderMode, entry.mixer);
       scene.add(builtDragon.group);
@@ -2596,6 +2627,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       entry.raptors = [];
       entry.renderMode = 'icy_dragon_glb';
       entry.mixer = builtDragon.mixer;
+      this.updateMarchEntryTransform(entry, nowMs);
       upgraded = true;
     }
     if (upgraded) {
@@ -3268,7 +3300,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       entry.root.scale.set(s, s, s);
     }
     for (const entry of this.marchPackEntries.values()) {
-      const s = settle * (entry.renderMode === 'icy_dragon_glb' ? 1.38 : 1.48);
+      const s = settle * (entry.renderMode === 'icy_dragon_glb' ? 1.32 : 1.48);
       entry.root.scale.set(s, s, s);
     }
   }
@@ -3684,6 +3716,7 @@ class WorldMap3DController implements WorldMap3DAPI {
           startedAt: m.startedAt,
           endsAt: m.endsAt
         };
+        this.updateMarchEntryTransform(entry, nowMs);
         this.marchPackEntries.set(m.id, entry);
       } else {
         entry.fromWx = m.fromWx;
@@ -3692,6 +3725,7 @@ class WorldMap3DController implements WorldMap3DAPI {
         entry.toWy = m.toWy;
         entry.startedAt = m.startedAt;
         entry.endsAt = m.endsAt;
+        this.updateMarchEntryTransform(entry, nowMs);
       }
     }
     for (const [id, entry] of this.marchPackEntries.entries()) {
@@ -3843,10 +3877,14 @@ class WorldMap3DController implements WorldMap3DAPI {
       this.resize();
       this.lastTime = performance.now();
       this.scheduleNextFrame();
-    } else if (!visible && this.frameId) {
-      cancelAnimationFrame(this.frameId);
-      clearTimeout(this.frameId);
-      this.frameId = 0;
+    } else if (!visible) {
+      if (this.frameId) {
+        cancelAnimationFrame(this.frameId);
+        clearTimeout(this.frameId);
+        this.frameId = 0;
+      }
+      // Release transient march 3D instances & AnimationMixers when leaving worldmap view
+      this.clearMarchEntries();
     }
   }
 
@@ -3932,23 +3970,16 @@ class WorldMap3DController implements WorldMap3DAPI {
       idx++;
     }
 
-    // Animate 3 running raptors per traveling march (and immediately hide once destination is reached)
+    // Animate 3D marches (Ice Dragon GLB or Raptor Pack) and immediately release once destination is reached
     const wallNow = Date.now();
-    for (const pack of this.marchPackEntries.values()) {
-      const total = Math.max(1000, pack.endsAt - pack.startedAt);
-      const prog = (wallNow - pack.startedAt) / total;
-      if (prog < 0 || prog >= 1) {
-        pack.root.visible = false;
+    const finishedMarchIds: string[] = [];
+    for (const [id, pack] of this.marchPackEntries.entries()) {
+      const stillTraveling = this.updateMarchEntryTransform(pack, wallNow);
+      if (!stillTraveling) {
+        if (wallNow >= pack.endsAt) {
+          finishedMarchIds.push(id);
+        }
         continue;
-      }
-      pack.root.visible = true;
-      const wx = pack.fromWx + (pack.toWx - pack.fromWx) * prog;
-      const wy = pack.fromWy + (pack.toWy - pack.fromWy) * prog;
-      pack.root.position.set(wx - HALF_WORLD, 0.12, wy - HALF_WORLD);
-      const dx = pack.toWx - pack.fromWx;
-      const dz = pack.toWy - pack.fromWy;
-      if (dx * dx + dz * dz > 0.0001) {
-        pack.root.rotation.y = Math.atan2(dx, dz);
       }
       if (pack.renderMode === 'icy_dragon_glb') {
         if (pack.mixer) {
@@ -3967,6 +3998,17 @@ class WorldMap3DController implements WorldMap3DAPI {
           r.bodyGroup.position.y = r.baseY + Math.abs(Math.sin(stride)) * 0.09;
           r.bodyGroup.rotation.x = Math.cos(stride) * 0.12;
           r.tail.rotation.z = Math.sin(stride * 0.5) * 0.22;
+        }
+      }
+    }
+    if (finishedMarchIds.length > 0 && this.mats) {
+      const sharedShadowMat = this.mats.shadowDisc;
+      for (const id of finishedMarchIds) {
+        const finished = this.marchPackEntries.get(id);
+        if (finished) {
+          this.scene.remove(finished.root);
+          disposeMarchRaptorPackModel(finished.root, sharedShadowMat, finished.renderMode, finished.mixer);
+          this.marchPackEntries.delete(id);
         }
       }
     }

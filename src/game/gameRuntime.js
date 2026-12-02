@@ -13867,6 +13867,23 @@ export function initGameRuntime(hooks = {}) {
           worldMarchAnimRaf = requestAnimationFrame(tick);
         }
 
+        function renderMarch2DFallbackMarkerSVG(mx, my, angleDeg, accentColor = '#fbbf24', isIcyDragon = false) {
+          if (isIcyDragon) {
+            return `
+              <g transform="translate(${mx.toFixed(1)}, ${my.toFixed(1)}) rotate(${angleDeg.toFixed(1)})">
+                <circle r="11" fill="rgba(12, 74, 110, 0.78)" stroke="${accentColor}" stroke-width="1.5"/>
+                <path d="M-8 -2 L-1 -9 L2 -3 L8 0 L2 3 L-1 9 L-8 2 L-4 0 Z" fill="#e0f2fe" stroke="#38bdf8" stroke-width="1"/>
+              </g>
+            `;
+          }
+          return `
+            <g transform="translate(${mx.toFixed(1)}, ${my.toFixed(1)}) rotate(${angleDeg.toFixed(1)})">
+              <circle r="9" fill="rgba(18, 14, 12, 0.82)" stroke="${accentColor}" stroke-width="1.5"/>
+              <path d="M-5 -4 L6 0 L-5 4 L-2.5 0 Z" fill="${accentColor}"/>
+            </g>
+          `;
+        }
+
         function renderWorldMarchSvg(vw, vh) {
           const svgEl = document.getElementById('worldMarchSvg');
           if (!svgEl) return;
@@ -13875,6 +13892,7 @@ export function initGameRuntime(hooks = {}) {
           const now = Date.now();
           const home = getHomePos();
           const ownUid = mpWorld.session ? mpWorld.session.uid : null;
+          const has3dMap = Boolean(window.WorldMap3D && window.WorldMap3D.isReady());
           let svgHtml = '';
           let anyMoving = false;
 
@@ -13922,6 +13940,18 @@ export function initGameRuntime(hooks = {}) {
                 svgHtml += `<line class="wm-march-line ${lineCls}"${skinStyleAttr} x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
               }
               if (curPt.visible) {
+                if (!has3dMap) {
+                  const angleDeg = seg.visible
+                    ? (Math.atan2(seg.y2 - seg.y1, seg.x2 - seg.x1) * 180) / Math.PI
+                    : 0;
+                  svgHtml += renderMarch2DFallbackMarkerSVG(
+                    curPt.sx,
+                    curPt.sy,
+                    angleDeg,
+                    strokeCol,
+                    activeMarchSkinId === 'icy_dragon'
+                  );
+                }
                 svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, strokeCol, remSec);
               }
             } else if (march.phase === 'marching_back') {
@@ -13946,6 +13976,18 @@ export function initGameRuntime(hooks = {}) {
                 svgHtml += `<line class="wm-march-line ${isHunt ? 'hunt-back' : 'back'}"${backSkinStyleAttr} x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
               }
               if (curPt.visible) {
+                if (!has3dMap) {
+                  const angleDeg = seg.visible
+                    ? (Math.atan2(seg.y2 - seg.y1, seg.x2 - seg.x1) * 180) / Math.PI
+                    : 0;
+                  svgHtml += renderMarch2DFallbackMarkerSVG(
+                    curPt.sx,
+                    curPt.sy,
+                    angleDeg,
+                    backStrokeCol,
+                    activeMarchSkinId === 'icy_dragon'
+                  );
+                }
                 svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, backStrokeCol, remSec);
               }
             }
