@@ -180,6 +180,7 @@ export interface LeftDrawerQueuesSnapshot {
   activeResearch: LeftDrawerResearchJobSnapshot | null;
   workshopLevel: number;
   maxMarches: number;
+  nextMarchQueueUnlockLevel?: number | null;
   marches: LeftDrawerMarchSlotSnapshot[];
   dailyTasks: LeftDrawerDailyTaskSnapshot[];
   hasSettlementIdleAlert: boolean;
@@ -208,7 +209,7 @@ import type {
   RallyTargetDTO,
   RallyTroopsDTO,
 } from '../shared/rallyEngine';
-import type { SettlementSkinId } from '../shared/settlementSkins';
+import type { MarchSkinId, SettlementSkinId } from '../shared/settlementSkins';
 
 export interface RallyTroopSnapshot {
   available: RallyTroopsDTO;
@@ -245,6 +246,7 @@ export interface PlayerProfileSnapshot {
   renameSapphireCost: number;
   heroPresets: HeroAvatarPresetDTO[];
   activeSettlementSkin: SettlementSkinId;
+  activeMarchSkin: MarchSkinId;
 }
 
 export interface PlayerPowerSourcesBreakdown {
@@ -354,6 +356,7 @@ export interface GameRuntimeHandle {
   unlockSecondBuildQueueWithSapphires: () => NeighborActionResult;
   activatePermanentSecondBuildQueue: () => NeighborActionResult;
   setSettlementSkin: (skinId: SettlementSkinId) => NeighborActionResult;
+  setMarchSkin: (skinId: MarchSkinId) => NeighborActionResult;
   forceSave: () => void;
 }
 

@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { getSettlementSkinById, normalizeSettlementSkinId } from './shared/settlementSkins';
+import {
+  getMarchSkinById,
+  getSettlementSkinById,
+  normalizeMarchSkinId,
+  normalizeSettlementSkinId
+} from './shared/settlementSkins';
 import {
   createTrexModelInstance,
   getCachedTrexModelTemplate,
@@ -22,6 +27,13 @@ import {
   releaseTriceratopsModelInstance,
   type NormalizedTriceratopsTemplate
 } from './services/triceratopsModelLoader';
+import {
+  createIcyDragonModelInstance,
+  getCachedIcyDragonModelTemplate,
+  loadIcyDragonModelTemplate,
+  releaseIcyDragonModelInstance,
+  type NormalizedIcyDragonTemplate
+} from './services/icyDragonModelLoader';
 
 export interface WorldMapSettlementItem {
   id: string;
@@ -104,6 +116,7 @@ export interface WorldMapMarchItem {
   startedAt: number;
   endsAt: number;
   color: string;
+  marchSkinId?: string;
 }
 
 export interface WorldMapEntitiesPayload {
@@ -1655,9 +1668,14 @@ interface SingleRunningRaptorRig {
   phaseOffset: number;
 }
 
+type MarchVisualMode = 'raptor_pack' | 'icy_dragon_glb';
+
 interface MarchRaptorPackEntry {
   id: string;
   color: string;
+  marchSkinId: string;
+  renderMode: MarchVisualMode;
+  mixer: THREE.AnimationMixer | null;
   root: THREE.Group;
   raptors: SingleRunningRaptorRig[];
   fromWx: number;
@@ -1670,16 +1688,20 @@ interface MarchRaptorPackEntry {
 
 function buildMarchRaptorPackModel(
   colorHex: string,
-  mats: WorldMats
+  mats: WorldMats,
+  marchSkinId?: string
 ): { group: THREE.Group; raptors: SingleRunningRaptorRig[] } {
   const group = new THREE.Group();
-  const accentCol = new THREE.Color(colorHex || '#fbbf24');
+  const normalizedSkinId = normalizeMarchSkinId(marchSkinId);
+  const skinDef = getMarchSkinById(normalizedSkinId);
+  const isCustomSkin = normalizedSkinId !== 'default';
+  const accentCol = new THREE.Color(isCustomSkin ? skinDef.accentHex : colorHex || '#fbbf24');
   const saddleMat = new THREE.MeshStandardMaterial({
     color: accentCol,
     emissive: accentCol,
-    emissiveIntensity: 0.45,
-    roughness: 0.4,
-    metalness: 0.15
+    emissiveIntensity: isCustomSkin ? 0.65 : 0.45,
+    roughness: isCustomSkin ? 0.32 : 0.4,
+    metalness: isCustomSkin ? 0.24 : 0.15
   });
 
   const raptorSpecs: {
@@ -1689,14 +1711,44 @@ function buildMarchRaptorPackModel(
     skinColor: number;
     crestColor: number;
     phase: number;
-  }[] = [
-    // Alpha lead raptor at the front of the V-formation
-    { ox: 0.0, oz: 0.54, sc: 1.08, skinColor: 0xea580c, crestColor: 0xfbbf24, phase: 0.0 },
-    // Left flank raptor
-    { ox: -0.6, oz: -0.4, sc: 0.9, skinColor: 0xd97706, crestColor: 0xf59e0b, phase: 2.1 },
-    // Right flank raptor
-    { ox: 0.6, oz: -0.4, sc: 0.92, skinColor: 0x16a34a, crestColor: 0x4ade80, phase: 4.2 }
-  ];
+  }[] = isCustomSkin
+    ? [
+        // Alpha lead raptor at the front of the V-formation
+        {
+          ox: 0.0,
+          oz: 0.56,
+          sc: 1.12,
+          skinColor: skinDef.raptorPrimaryHex,
+          crestColor: skinDef.raptorCrestHex,
+          phase: 0.0
+        },
+        // Left flank raptor
+        {
+          ox: -0.62,
+          oz: -0.4,
+          sc: 0.92,
+          skinColor: skinDef.raptorFlankHex,
+          crestColor: skinDef.raptorCrestHex,
+          phase: 2.1
+        },
+        // Right flank raptor
+        {
+          ox: 0.62,
+          oz: -0.4,
+          sc: 0.94,
+          skinColor: skinDef.raptorFlankHex,
+          crestColor: skinDef.raptorCrestHex,
+          phase: 4.2
+        }
+      ]
+    : [
+        // Alpha lead raptor at the front of the V-formation
+        { ox: 0.0, oz: 0.54, sc: 1.08, skinColor: 0xea580c, crestColor: 0xfbbf24, phase: 0.0 },
+        // Left flank raptor
+        { ox: -0.6, oz: -0.4, sc: 0.9, skinColor: 0xd97706, crestColor: 0xf59e0b, phase: 2.1 },
+        // Right flank raptor
+        { ox: 0.6, oz: -0.4, sc: 0.92, skinColor: 0x16a34a, crestColor: 0x4ade80, phase: 4.2 }
+      ];
 
   const raptors: SingleRunningRaptorRig[] = [];
 
@@ -1707,14 +1759,14 @@ function buildMarchRaptorPackModel(
 
     const hideMat = new THREE.MeshStandardMaterial({
       color: spec.skinColor,
-      roughness: 0.62,
-      metalness: 0.06
+      roughness: isCustomSkin ? 0.5 : 0.62,
+      metalness: isCustomSkin ? 0.14 : 0.06
     });
     const crestMat = new THREE.MeshStandardMaterial({
       color: spec.crestColor,
       emissive: spec.crestColor,
-      emissiveIntensity: 0.28,
-      roughness: 0.45
+      emissiveIntensity: isCustomSkin ? 0.48 : 0.28,
+      roughness: 0.42
     });
 
     const bodyGroup = new THREE.Group();
@@ -1775,11 +1827,78 @@ function buildMarchRaptorPackModel(
     });
   }
 
+  if (isCustomSkin && skinDef.trailRingHex !== null) {
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: skinDef.trailRingHex,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const auraRing = new THREE.Mesh(new THREE.RingGeometry(0.88, 1.18, 24), ringMat);
+    auraRing.rotation.x = -Math.PI / 2;
+    auraRing.position.y = 0.08;
+    group.add(auraRing);
+  }
+
   addShadowDisc(group, 1.18, mats);
   return { group, raptors };
 }
 
-function disposeMarchRaptorPackModel(group: THREE.Group, sharedShadowMat: THREE.Material): void {
+function buildMarchIcyDragonModel(
+  template: NormalizedIcyDragonTemplate,
+  mats: WorldMats
+): { group: THREE.Group; mixer: THREE.AnimationMixer | null } | null {
+  try {
+    const group = new THREE.Group();
+    const instance = createIcyDragonModelInstance(template, {
+      targetSize: 2.85,
+      hoverOffsetY: 0.42,
+      timeScale: 1.0
+    });
+    group.add(instance.group);
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x67e8f9,
+      transparent: true,
+      opacity: 0.52,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const auraRing = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.28, 28), ringMat);
+    auraRing.rotation.x = -Math.PI / 2;
+    auraRing.position.y = 0.08;
+    group.add(auraRing);
+
+    addShadowDisc(group, Math.max(1.22, template.footprintRadius), mats);
+    return { group, mixer: instance.mixer };
+  } catch {
+    return null;
+  }
+}
+
+function disposeMarchRaptorPackModel(
+  group: THREE.Group,
+  sharedShadowMat: THREE.Material,
+  renderMode: MarchVisualMode = 'raptor_pack',
+  mixer: THREE.AnimationMixer | null = null
+): void {
+  if (renderMode === 'icy_dragon_glb') {
+    releaseIcyDragonModelInstance(mixer);
+    for (const child of group.children) {
+      if (child instanceof THREE.Mesh) {
+        child.geometry?.dispose();
+        const meshMats = Array.isArray(child.material) ? child.material : [child.material];
+        for (const m of meshMats) {
+          if (m && m !== sharedShadowMat) {
+            m.dispose();
+          }
+        }
+      }
+    }
+    return;
+  }
+
   const disposedGeos = new Set<THREE.BufferGeometry>();
   const disposedMats = new Set<THREE.Material>();
   group.traverse((obj) => {
@@ -2419,6 +2538,74 @@ class WorldMap3DController implements WorldMap3DAPI {
     }
   }
 
+  private buildMarchVisual(
+    colorHex: string,
+    mats: WorldMats,
+    marchSkinId: string
+  ): {
+    group: THREE.Group;
+    raptors: SingleRunningRaptorRig[];
+    renderMode: MarchVisualMode;
+    mixer: THREE.AnimationMixer | null;
+  } {
+    if (marchSkinId === 'icy_dragon') {
+      const tpl = getCachedIcyDragonModelTemplate();
+      if (tpl) {
+        const builtDragon = buildMarchIcyDragonModel(tpl, mats);
+        if (builtDragon) {
+          return {
+            group: builtDragon.group,
+            raptors: [],
+            renderMode: 'icy_dragon_glb',
+            mixer: builtDragon.mixer
+          };
+        }
+      } else {
+        void loadIcyDragonModelTemplate(this.maxAniso).then((loadedTpl) => {
+          if (loadedTpl && this.initialized) {
+            this.upgradeIcyDragonMarchesToGlb(loadedTpl);
+          }
+        });
+      }
+    }
+    const fallbackPack = buildMarchRaptorPackModel(colorHex, mats, marchSkinId);
+    return {
+      group: fallbackPack.group,
+      raptors: fallbackPack.raptors,
+      renderMode: 'raptor_pack',
+      mixer: null
+    };
+  }
+
+  private upgradeIcyDragonMarchesToGlb(template: NormalizedIcyDragonTemplate): void {
+    if (!this.mats || !this.scene) return;
+    const mats = this.mats;
+    const scene = this.scene;
+    let upgraded = false;
+    for (const entry of this.marchPackEntries.values()) {
+      if (entry.marchSkinId !== 'icy_dragon' || entry.renderMode === 'icy_dragon_glb') continue;
+      const builtDragon = buildMarchIcyDragonModel(template, mats);
+      if (!builtDragon) continue;
+      builtDragon.group.position.copy(entry.root.position);
+      builtDragon.group.rotation.copy(entry.root.rotation);
+      builtDragon.group.visible = entry.root.visible;
+      scene.remove(entry.root);
+      disposeMarchRaptorPackModel(entry.root, mats.shadowDisc, entry.renderMode, entry.mixer);
+      scene.add(builtDragon.group);
+      entry.root = builtDragon.group;
+      entry.raptors = [];
+      entry.renderMode = 'icy_dragon_glb';
+      entry.mixer = builtDragon.mixer;
+      upgraded = true;
+    }
+    if (upgraded) {
+      this.applyEntityScales();
+      if (this.visible && this.renderer && this.camera) {
+        this.renderer.render(scene, this.camera);
+      }
+    }
+  }
+
   public isReady(): boolean {
     return this.initialized && Boolean(this.renderer && this.scene && this.camera);
   }
@@ -2941,27 +3128,41 @@ class WorldMap3DController implements WorldMap3DAPI {
 
   private buildTeleportGhost3D(scene: THREE.Scene): void {
     const g = new THREE.Group();
+    const half = 3;
     const fillMat = new THREE.MeshBasicMaterial({
       color: 0x22c55e,
       transparent: true,
-      opacity: 0.38,
+      opacity: 0.34,
       side: THREE.DoubleSide,
-      depthWrite: false
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
     });
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), fillMat);
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), fillMat);
     pad.rotation.x = -Math.PI / 2;
     pad.position.y = 0.5;
     g.add(pad);
 
     const bPts = [
-      new THREE.Vector3(-1, 0.55, -1),
-      new THREE.Vector3(1, 0.55, -1),
-      new THREE.Vector3(1, 0.55, 1),
-      new THREE.Vector3(-1, 0.55, 1),
-      new THREE.Vector3(-1, 0.55, -1)
+      new THREE.Vector3(-half, 0.56, -half),
+      new THREE.Vector3(half, 0.56, -half),
+      new THREE.Vector3(half, 0.56, half),
+      new THREE.Vector3(-half, 0.56, half),
+      new THREE.Vector3(-half, 0.56, -half)
     ];
     const borderMat = new THREE.LineBasicMaterial({ color: 0x4ade80 });
     g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(bPts), borderMat));
+
+    const innerPts: number[] = [];
+    for (let i = -half + 1; i < half; i++) {
+      innerPts.push(i, 0.55, -half, i, 0.55, half);
+      innerPts.push(-half, 0.55, i, half, 0.55, i);
+    }
+    const innerGeo = new THREE.BufferGeometry();
+    innerGeo.setAttribute('position', new THREE.Float32BufferAttribute(innerPts, 3));
+    g.add(new THREE.LineSegments(innerGeo, borderMat));
+
     g.visible = false;
     scene.add(g);
 
@@ -3067,7 +3268,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       entry.root.scale.set(s, s, s);
     }
     for (const entry of this.marchPackEntries.values()) {
-      const s = settle * 1.48;
+      const s = settle * (entry.renderMode === 'icy_dragon_glb' ? 1.38 : 1.48);
       entry.root.scale.set(s, s, s);
     }
   }
@@ -3309,12 +3510,12 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
     }
 
-    // 4. Sync 3D 2×2 teleport ghost preview pad
+    // 4. Sync 3D 6×6 teleport ghost preview pad
     if (this.ghostGroup && this.ghostFillMat && this.ghostBorderMat) {
       const tg = payload.teleportGhost;
       this.ghostGroup.visible = Boolean(tg && tg.active);
       if (tg && tg.active) {
-        this.ghostGroup.position.set(tg.anchorX + 1 - HALF_WORLD, 0, tg.anchorY + 1 - HALF_WORLD);
+        this.ghostGroup.position.set(tg.anchorX + 3 - HALF_WORLD, 0, tg.anchorY + 3 - HALF_WORLD);
         this.ghostFillMat.color.setHex(tg.valid ? 0x22c55e : 0xef4444);
         this.ghostBorderMat.color.setHex(tg.valid ? 0x4ade80 : 0xf87171);
       }
@@ -3457,19 +3658,23 @@ class WorldMap3DController implements WorldMap3DAPI {
       const prog = (nowMs - m.startedAt) / dur;
       if (prog < 0 || prog >= 1) continue;
       activeMarchIds.add(m.id);
+      const nextSkinId = normalizeMarchSkinId(m.marchSkinId);
       let entry = this.marchPackEntries.get(m.id);
-      if (entry && entry.color !== m.color) {
+      if (entry && (entry.color !== m.color || entry.marchSkinId !== nextSkinId)) {
         scene.remove(entry.root);
-        disposeMarchRaptorPackModel(entry.root, mats.shadowDisc);
+        disposeMarchRaptorPackModel(entry.root, mats.shadowDisc, entry.renderMode, entry.mixer);
         this.marchPackEntries.delete(m.id);
         entry = undefined;
       }
       if (!entry) {
-        const built = buildMarchRaptorPackModel(m.color, mats);
+        const built = this.buildMarchVisual(m.color, mats, nextSkinId);
         scene.add(built.group);
         entry = {
           id: m.id,
           color: m.color,
+          marchSkinId: nextSkinId,
+          renderMode: built.renderMode,
+          mixer: built.mixer,
           root: built.group,
           raptors: built.raptors,
           fromWx: m.fromWx,
@@ -3492,7 +3697,7 @@ class WorldMap3DController implements WorldMap3DAPI {
     for (const [id, entry] of this.marchPackEntries.entries()) {
       if (!activeMarchIds.has(id)) {
         scene.remove(entry.root);
-        disposeMarchRaptorPackModel(entry.root, mats.shadowDisc);
+        disposeMarchRaptorPackModel(entry.root, mats.shadowDisc, entry.renderMode, entry.mixer);
         this.marchPackEntries.delete(id);
       }
     }
@@ -3745,14 +3950,24 @@ class WorldMap3DController implements WorldMap3DAPI {
       if (dx * dx + dz * dz > 0.0001) {
         pack.root.rotation.y = Math.atan2(dx, dz);
       }
-      for (let ri = 0; ri < pack.raptors.length; ri++) {
-        const r = pack.raptors[ri];
-        const stride = t * 16.5 + r.phaseOffset;
-        r.legL.rotation.x = Math.sin(stride) * 0.75;
-        r.legR.rotation.x = -Math.sin(stride) * 0.75;
-        r.bodyGroup.position.y = r.baseY + Math.abs(Math.sin(stride)) * 0.09;
-        r.bodyGroup.rotation.x = Math.cos(stride) * 0.12;
-        r.tail.rotation.z = Math.sin(stride * 0.5) * 0.22;
+      if (pack.renderMode === 'icy_dragon_glb') {
+        if (pack.mixer) {
+          try {
+            pack.mixer.update(dt);
+          } catch {
+            // Keep world map render loop resilient if mixer fails
+          }
+        }
+      } else {
+        for (let ri = 0; ri < pack.raptors.length; ri++) {
+          const r = pack.raptors[ri];
+          const stride = t * 16.5 + r.phaseOffset;
+          r.legL.rotation.x = Math.sin(stride) * 0.75;
+          r.legR.rotation.x = -Math.sin(stride) * 0.75;
+          r.bodyGroup.position.y = r.baseY + Math.abs(Math.sin(stride)) * 0.09;
+          r.bodyGroup.rotation.x = Math.cos(stride) * 0.12;
+          r.tail.rotation.z = Math.sin(stride * 0.5) * 0.22;
+        }
       }
     }
 

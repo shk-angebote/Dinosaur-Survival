@@ -2325,14 +2325,14 @@
 
       .wm-ghost-2x2 {
         position: absolute;
-        width: 60px;
-        height: 60px;
+        width: 108px;
+        height: 108px;
         pointer-events: auto;
         cursor: grab;
         touch-action: none;
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        grid-template-rows: 1fr 1fr;
+        grid-template-columns: repeat(6, 1fr);
+        grid-template-rows: repeat(6, 1fr);
         border-radius: 6px;
         transition: box-shadow 120ms ease-out, border-color 120ms ease-out;
       }

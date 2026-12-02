@@ -53,3 +53,135 @@ export function getSettlementSkinById(id: unknown): SettlementSkinDefinition {
     SETTLEMENT_SKINS[SETTLEMENT_SKINS.length - 1]
   );
 }
+
+export type MarchSkinId =
+  | 'default'
+  | 'icy_dragon'
+  | 'ember_pack'
+  | 'obsidian_frost'
+  | 'jade_alpha';
+
+export interface MarchSkinDefinition {
+  id: MarchSkinId;
+  name: string;
+  subtitle: string;
+  description: string;
+  lineColorOut: string | null;
+  lineColorBack: string | null;
+  lineDashArray: string | null;
+  accentHex: string;
+  raptorPrimaryHex: number;
+  raptorFlankHex: number;
+  raptorCrestHex: number;
+  trailRingHex: number | null;
+  unlockedForTesting: boolean;
+  has3dModel?: boolean;
+}
+
+export const DEFAULT_MARCH_SKIN_ID: MarchSkinId = 'default';
+
+export const MARCH_SKINS: readonly MarchSkinDefinition[] = [
+  {
+    id: 'icy_dragon',
+    name: 'Eisdrache',
+    subtitle: 'Animiertes 3D-Modell · Kostenloser Test-Marschskin',
+    description:
+      'Schickt bei deinen eigenen aktiven Märschen einen animierten 3D-Eisdrachen in Marschrichtung über die Weltkarte – samt frostiger Marschspur und automatischem Fallback.',
+    lineColorOut: '#67e8f9',
+    lineColorBack: '#bae6fd',
+    lineDashArray: '10 5',
+    accentHex: '#38bdf8',
+    raptorPrimaryHex: 0x0c4a6e,
+    raptorFlankHex: 0x0369a1,
+    raptorCrestHex: 0xbae6fd,
+    trailRingHex: 0x67e8f9,
+    unlockedForTesting: true,
+    has3dModel: true,
+  },
+  {
+    id: 'ember_pack',
+    name: 'Glut-Raptorenrudel',
+    subtitle: 'Magma-Spur & brennende Rudel-Fährte · Test-Freischaltung',
+    description:
+      'Hüllt deine eigenen Marschtrupps auf der Weltkarte in glühende Lava-Sättel, feurige Raptorenkämme und eine leuchtende Glut-Marschlinie.',
+    lineColorOut: '#fb923c',
+    lineColorBack: '#facc15',
+    lineDashArray: '9 5',
+    accentHex: '#ff6b2b',
+    raptorPrimaryHex: 0x991b1b,
+    raptorFlankHex: 0xc2410c,
+    raptorCrestHex: 0xfde047,
+    trailRingHex: 0xf97316,
+    unlockedForTesting: true,
+  },
+  {
+    id: 'obsidian_frost',
+    name: 'Obsidian-Frostjäger',
+    subtitle: 'Eisblaue Marschlinie & dunkle Basalt-Raptoren',
+    description:
+      'Verwandelt deine Marschtruppen in nachtschwarze Obsidian-Raptoren mit leuchtend eisblauen Kämmen und klarer Frost-Route.',
+    lineColorOut: '#38bdf8',
+    lineColorBack: '#7dd3fc',
+    lineDashArray: '11 5',
+    accentHex: '#38bdf8',
+    raptorPrimaryHex: 0x1e293b,
+    raptorFlankHex: 0x0f172a,
+    raptorCrestHex: 0x7dd3fc,
+    trailRingHex: 0x38bdf8,
+    unlockedForTesting: true,
+  },
+  {
+    id: 'jade_alpha',
+    name: 'Smaragd-Alpha-Fährte',
+    subtitle: 'Dschungel-Jade-Rudel & smaragdgrüne Spur',
+    description:
+      'Schmückt dein Marschrudel mit smaragdgrünen Urzeit-Schuppen, goldenen Kämmen und einer markanten Jade-Marschlinie.',
+    lineColorOut: '#34d399',
+    lineColorBack: '#86efac',
+    lineDashArray: '8 4',
+    accentHex: '#10b981',
+    raptorPrimaryHex: 0x065f46,
+    raptorFlankHex: 0x047857,
+    raptorCrestHex: 0xfde68a,
+    trailRingHex: 0x34d399,
+    unlockedForTesting: true,
+  },
+  {
+    id: 'default',
+    name: 'Standard-Marsch',
+    subtitle: 'Klassisches Rudel & Standard-Marschlinien',
+    description:
+      'Die klassische Glut-&-Basalt-Darstellung für deine Marschtrupps und Marschlinien auf der Weltkarte.',
+    lineColorOut: null,
+    lineColorBack: null,
+    lineDashArray: null,
+    accentHex: '#fbbf24',
+    raptorPrimaryHex: 0xea580c,
+    raptorFlankHex: 0xd97706,
+    raptorCrestHex: 0xfbbf24,
+    trailRingHex: null,
+    unlockedForTesting: true,
+  },
+] as const;
+
+export function isValidMarchSkinId(value: unknown): value is MarchSkinId {
+  return (
+    value === 'default' ||
+    value === 'icy_dragon' ||
+    value === 'ember_pack' ||
+    value === 'obsidian_frost' ||
+    value === 'jade_alpha'
+  );
+}
+
+export function normalizeMarchSkinId(value: unknown): MarchSkinId {
+  return isValidMarchSkinId(value) ? value : DEFAULT_MARCH_SKIN_ID;
+}
+
+export function getMarchSkinById(id: unknown): MarchSkinDefinition {
+  const normalized = normalizeMarchSkinId(id);
+  return (
+    MARCH_SKINS.find((skin) => skin.id === normalized) ||
+    MARCH_SKINS[MARCH_SKINS.length - 1]
+  );
+}

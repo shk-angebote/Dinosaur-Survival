@@ -15,9 +15,10 @@ export const TILE_BLOCKED = 1;  // Vulkan, Lava, Klippen, Dino-Höhlen (NPC-Fest
 export const TILE_OCCUPIED = 2; // Sammelstellen & fremde Lager
 
 export const WORLD_CAM_DEFAULT_ZOOM = 2.6; // px pro Kachel (~150×240 sichtbare Kacheln um das Dorf)
-export const WORLD_CAM_MAX_ZOOM = 56;      // px pro Kachel (Einzelkachel-Nahansicht & 2×2-Teleport)
+export const WORLD_CAM_MAX_ZOOM = 56;      // px pro Kachel (Einzelkachel-Nahansicht & 6×6-Teleport)
+export const SETTLEMENT_FOOTPRINT_SIZE = 6;
 
-// Standard-Anker (2x2 Kacheln: x..x+1, y..y+1) im fruchtbaren Südwest-Tal
+// Standard-Anker (6x6 Kacheln: x..x+5, y..y+5) im fruchtbaren Südwest-Tal
 export const DEFAULT_HOME_TILE = { x: 240, y: 940 };
 
 // Leichtgewichtiges O(1)-Set für Sammelstellen & Dino-Kacheln (statt 1,44 Mio. Byte Array)
@@ -601,10 +602,12 @@ export function initWorldStaticGrid(currentState = null) {
 
 export function calcHomePos(state) {
   const ht = (state && state.homeTile) || DEFAULT_HOME_TILE;
-  const tileX = Math.max(0, Math.min(WORLD_GRID_COLS - 2, Math.floor(ht.x)));
-  const tileY = Math.max(0, Math.min(WORLD_GRID_ROWS - 2, Math.floor(ht.y)));
-  const wx = tileX + 1;
-  const wy = tileY + 1;
+  const size = SETTLEMENT_FOOTPRINT_SIZE;
+  const half = size / 2;
+  const tileX = Math.max(0, Math.min(WORLD_GRID_COLS - size, Math.floor(ht.x)));
+  const tileY = Math.max(0, Math.min(WORLD_GRID_ROWS - size, Math.floor(ht.y)));
+  const wx = tileX + half;
+  const wy = tileY + half;
   const centerPxX = wx * WORLD_TILE_SIZE;
   const centerPxY = wy * WORLD_TILE_SIZE;
   const xPct = (wx / WORLD_GRID_COLS) * 100;
@@ -630,23 +633,24 @@ export function getWorldTileState(gx, gy) {
 }
 
 export function findNearestFree2x2Client(prefX, prefY) {
-  const bx = Math.max(0, Math.min(WORLD_GRID_COLS - 2, Math.floor(prefX)));
-  const by = Math.max(0, Math.min(WORLD_GRID_ROWS - 2, Math.floor(prefY)));
-  const is2x2Free = (ax, ay) => {
-    if (ax < 0 || ay < 0 || ax > WORLD_GRID_COLS - 2 || ay > WORLD_GRID_ROWS - 2) return false;
-    return (
-      getWorldTileState(ax, ay) === TILE_FREE &&
-      getWorldTileState(ax + 1, ay) === TILE_FREE &&
-      getWorldTileState(ax, ay + 1) === TILE_FREE &&
-      getWorldTileState(ax + 1, ay + 1) === TILE_FREE
-    );
+  const size = SETTLEMENT_FOOTPRINT_SIZE;
+  const bx = Math.max(0, Math.min(WORLD_GRID_COLS - size, Math.floor(prefX)));
+  const by = Math.max(0, Math.min(WORLD_GRID_ROWS - size, Math.floor(prefY)));
+  const isFootprintFree = (ax, ay) => {
+    if (ax < 0 || ay < 0 || ax > WORLD_GRID_COLS - size || ay > WORLD_GRID_ROWS - size) return false;
+    for (let dy = 0; dy < size; dy++) {
+      for (let dx = 0; dx < size; dx++) {
+        if (getWorldTileState(ax + dx, ay + dy) !== TILE_FREE) return false;
+      }
+    }
+    return true;
   };
-  if (is2x2Free(bx, by)) return { x: bx, y: by };
+  if (isFootprintFree(bx, by)) return { x: bx, y: by };
   for (let r = 1; r <= 120; r++) {
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
         if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
-        if (is2x2Free(bx + dx, by + dy)) return { x: bx + dx, y: by + dy };
+        if (isFootprintFree(bx + dx, by + dy)) return { x: bx + dx, y: by + dy };
       }
     }
   }

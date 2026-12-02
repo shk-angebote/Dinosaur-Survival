@@ -155,6 +155,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
       : null;
   const marches = (queues?.marches || []).filter((m) => m.phaseEndsAt > nowMs - 2000);
   const maxMarches = Math.max(1, queues?.maxMarches || 1);
+  const nextMarchUnlock = queues?.nextMarchQueueUnlockLevel ?? null;
   const dailyTasks = queues?.dailyTasks || [];
 
   const settlementAlert = Boolean(queues?.hasSettlementIdleAlert);
@@ -192,28 +193,35 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
       className="fixed left-0 top-1/2 -translate-y-1/2 z-[85] select-none pointer-events-none"
       aria-label="Siedlungs- und Wildnis-Übersicht"
     >
-      {/* Eingeklappter Pfeil-Button am linken Bildschirmrand */}
+      {/* Eingeklappter Pfeil-Button am linken Bildschirmrand (Pfeil bleibt exakt vertikal zentriert) */}
       {!expanded && (
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          title="Seiten-Drawer ausklappen (Siedlung, Wildnis, Täglich)"
-          aria-label="Seiten-Drawer ausklappen"
-          className="pointer-events-auto group relative flex h-14 w-7 items-center justify-center rounded-r-xl border border-l-0 border-amber-500/55 bg-gradient-to-b from-[#261c16]/95 via-[#1a130f]/95 to-[#120d0a]/95 text-amber-200 shadow-[4px_4px_18px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(254,243,199,0.2)] hover:w-8 hover:border-amber-400 hover:text-amber-100 active:scale-95 transition-all"
-        >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            className="text-amber-300 group-hover:translate-x-0.5 transition-transform"
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            title="Seiten-Drawer ausklappen (Siedlung, Wildnis, Täglich)"
+            aria-label="Seiten-Drawer ausklappen"
+            className="pointer-events-auto group relative flex h-14 w-7 items-center justify-center rounded-r-xl border border-l-0 border-amber-500/55 bg-gradient-to-b from-[#261c16]/95 via-[#1a130f]/95 to-[#120d0a]/95 text-amber-200 shadow-[4px_4px_18px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(254,243,199,0.2)] hover:w-8 hover:border-amber-400 hover:text-amber-100 active:scale-95 transition-all"
           >
-            <path d="M9 5v14l8-7-8-7z" />
-          </svg>
-          {(settlementAlert || dailyAlert) && (
-            <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-[#140f0c] bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.9)]" />
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              className="text-amber-300 group-hover:translate-x-0.5 transition-transform"
+            >
+              <path d="M9 5v14l8-7-8-7z" />
+            </svg>
+            {(settlementAlert || dailyAlert) && (
+              <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-[#140f0c] bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.9)]" />
+            )}
+          </button>
+          {nextMarchUnlock !== null && (
+            <div className="pointer-events-none absolute left-0 top-[calc(100%+6px)] whitespace-nowrap rounded-r-lg border border-l-0 border-amber-500/30 bg-[#140f0c]/88 px-2 py-1 text-[9.5px] font-semibold leading-tight text-amber-200/90 shadow-[0_4px_12px_rgba(0,0,0,0.65)] backdrop-blur-sm">
+              Nächste ab Feuer St. {nextMarchUnlock}
+            </div>
           )}
-        </button>
+        </div>
       )}
 
       {/* Ausgeklappter Seiten-Drawer im dunklen Basalt-/Glut-Design */}

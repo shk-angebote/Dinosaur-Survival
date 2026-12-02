@@ -62,8 +62,11 @@ import {
   redeemGiftCodeForPlayer,
 } from '../shared/giftCodeStore';
 import {
+  DEFAULT_MARCH_SKIN_ID,
   DEFAULT_SETTLEMENT_SKIN_ID,
+  getMarchSkinById,
   getSettlementSkinById,
+  normalizeMarchSkinId,
   normalizeSettlementSkinId,
 } from '../shared/settlementSkins';
 import {
@@ -80,6 +83,7 @@ import {
   TILE_OCCUPIED,
   WORLD_CAM_DEFAULT_ZOOM,
   WORLD_CAM_MAX_ZOOM,
+  SETTLEMENT_FOOTPRINT_SIZE,
   DEFAULT_HOME_TILE,
   STATIC_NODE_TILES,
   WORLD_NODES,
@@ -1378,6 +1382,7 @@ export function initGameRuntime(hooks = {}) {
           secondBuildQueueUnlockedUntil: null,
           isSecondBuildQueuePermanent: false,
           activeSettlementSkin: DEFAULT_SETTLEMENT_SKIN_ID,
+          activeMarchSkin: DEFAULT_MARCH_SKIN_ID,
           dailyLogin: Object.freeze({
             lastClaimDate: null,
             streak: 0,
@@ -1431,6 +1436,7 @@ export function initGameRuntime(hooks = {}) {
             secondBuildQueueUnlockedUntil: INITIAL_GAME_STATE.secondBuildQueueUnlockedUntil,
             isSecondBuildQueuePermanent: INITIAL_GAME_STATE.isSecondBuildQueuePermanent,
             activeSettlementSkin: INITIAL_GAME_STATE.activeSettlementSkin,
+            activeMarchSkin: INITIAL_GAME_STATE.activeMarchSkin,
             activeResearch: null,    // { techId, startedAt, endsAt }
             activeTrainings: {       // Parallel-Ausbildung für alle 3 Truppentypen gleichzeitig
               slinger: null,
@@ -1499,34 +1505,38 @@ export function initGameRuntime(hooks = {}) {
           lastSeenChatId: null
         };
 
-        // Client-seitige Validierung für alle 4 Kacheln des 2x2-Siedlungs-Blocks (inkl. fremder Spielerdörfer)
+        // Client-seitige Validierung für alle 36 Kacheln des 6×6-Siedlungs-Rasters (inkl. Kartenränder & fremder Spielerdörfer)
         function validateGhost2x2(anchorX, anchorY) {
+          const size = SETTLEMENT_FOOTPRINT_SIZE;
           const cells = [];
           let valid = true;
           let blockedReason = '';
           const ownUid = mpWorld.session ? mpWorld.session.uid : null;
 
-          for (let dy = 0; dy < 2; dy++) {
-            for (let dx = 0; dx < 2; dx++) {
+          for (let dy = 0; dy < size; dy++) {
+            for (let dx = 0; dx < size; dx++) {
               const tx = anchorX + dx;
               const ty = anchorY + dy;
-              let st = getWorldTileState(tx, ty);
+              const outOfBounds = tx < 0 || ty < 0 || tx >= WORLD_GRID_COLS || ty >= WORLD_GRID_ROWS;
+              let st = outOfBounds ? TILE_BLOCKED : getWorldTileState(tx, ty);
               let otherOwner = null;
-              if (st === TILE_FREE && Array.isArray(mpWorld.settlements)) {
+              if (!outOfBounds && st === TILE_FREE && Array.isArray(mpWorld.settlements)) {
                 for (const s of mpWorld.settlements) {
                   if (ownUid && s.uid === ownUid) continue;
-                  if (tx >= s.tileX && tx <= s.tileX + 1 && ty >= s.tileY && ty <= s.tileY + 1) {
+                  if (tx >= s.tileX && tx < s.tileX + size && ty >= s.tileY && ty < s.tileY + size) {
                     st = TILE_OCCUPIED;
                     otherOwner = s.tribeName || 'Fremdstamm';
                     break;
                   }
                 }
               }
-              const isFree = st === TILE_FREE;
+              const isFree = !outOfBounds && st === TILE_FREE;
               if (!isFree) {
                 valid = false;
                 if (!blockedReason) {
-                  blockedReason = otherOwner
+                  blockedReason = outOfBounds
+                    ? 'Außerhalb der Weltkarte'
+                    : otherOwner
                     ? `Belegt durch ${otherOwner}`
                     : st === TILE_BLOCKED
                     ? 'Hindernis (Vulkan / Höhle / Klippe)'
@@ -1687,17 +1697,27 @@ export function initGameRuntime(hooks = {}) {
             }
           }
 
-          // Prüfe 2×2-Fußabdruck aller Siedlungen
+          // Prüfe 6×6-Fußabdruck aller Siedlungen
           if (valid) {
             const home = getHomePos();
-            if (tx >= home.tileX && tx <= home.tileX + 1 && ty >= home.tileY && ty <= home.tileY + 1) {
+            if (
+              tx >= home.tileX &&
+              tx < home.tileX + SETTLEMENT_FOOTPRINT_SIZE &&
+              ty >= home.tileY &&
+              ty < home.tileY + SETTLEMENT_FOOTPRINT_SIZE
+            ) {
               valid = false;
               reason = 'Auf eigener Siedlung nicht baubar';
             }
           }
           if (valid && Array.isArray(mpWorld.settlements)) {
             for (const s of mpWorld.settlements) {
-              if (tx >= s.tileX && tx <= s.tileX + 1 && ty >= s.tileY && ty <= s.tileY + 1) {
+              if (
+                tx >= s.tileX &&
+                tx < s.tileX + SETTLEMENT_FOOTPRINT_SIZE &&
+                ty >= s.tileY &&
+                ty < s.tileY + SETTLEMENT_FOOTPRINT_SIZE
+              ) {
                 valid = false;
                 reason = `Belegt durch ${s.tribeName || 'Spielerstamm'}`;
                 break;
@@ -1851,6 +1871,7 @@ export function initGameRuntime(hooks = {}) {
                   : null,
               isSecondBuildQueuePermanent: Boolean(parsed.isSecondBuildQueuePermanent),
               activeSettlementSkin: normalizeSettlementSkinId(parsed.activeSettlementSkin),
+              activeMarchSkin: normalizeMarchSkinId(parsed.activeMarchSkin),
               activeHealing: parsed.activeHealing && typeof parsed.activeHealing === 'object' ? parsed.activeHealing : null,
               volcanoGarrison:
                 parsed.volcanoGarrison && typeof parsed.volcanoGarrison === 'object'
@@ -1912,8 +1933,8 @@ export function initGameRuntime(hooks = {}) {
                     return findNearestFree2x2Client(mappedX, mappedY);
                   }
                   return {
-                    x: Math.max(0, Math.min(WORLD_GRID_COLS - 2, rx)),
-                    y: Math.max(0, Math.min(WORLD_GRID_ROWS - 2, ry))
+                    x: Math.max(0, Math.min(WORLD_GRID_COLS - SETTLEMENT_FOOTPRINT_SIZE, rx)),
+                    y: Math.max(0, Math.min(WORLD_GRID_ROWS - SETTLEMENT_FOOTPRINT_SIZE, ry))
                   };
                 }
                 return { ...DEFAULT_HOME_TILE };
@@ -13607,12 +13628,24 @@ export function initGameRuntime(hooks = {}) {
                 }
               }
 
-              // Belegte 2×2-Flächen anderer Spieler einzeichnen
+              // Belegte 6×6-Flächen anderer Spieler einzeichnen
               ctx.fillStyle = 'rgba(56, 189, 248, 0.32)';
               for (const s of mpWorld.settlements || []) {
                 if (ownUid && s.uid === ownUid) continue;
-                if (s.tileX + 2 < startX || s.tileX > endX || s.tileY + 2 < startY || s.tileY > endY) continue;
-                ctx.fillRect(mapLeft + s.tileX * zoom, mapTop + s.tileY * zoom, zoom * 2, zoom * 2);
+                if (
+                  s.tileX + SETTLEMENT_FOOTPRINT_SIZE < startX ||
+                  s.tileX > endX ||
+                  s.tileY + SETTLEMENT_FOOTPRINT_SIZE < startY ||
+                  s.tileY > endY
+                ) {
+                  continue;
+                }
+                ctx.fillRect(
+                  mapLeft + s.tileX * zoom,
+                  mapTop + s.tileY * zoom,
+                  zoom * SETTLEMENT_FOOTPRINT_SIZE,
+                  zoom * SETTLEMENT_FOOTPRINT_SIZE
+                );
               }
             } else {
               // Übersichts-Zonen bei Herauszoomen im Teleport-Modus
@@ -13845,6 +13878,10 @@ export function initGameRuntime(hooks = {}) {
           let svgHtml = '';
           let anyMoving = false;
 
+          const activeMarchSkinId = normalizeMarchSkinId(state.activeMarchSkin);
+          const activeMarchSkin = getMarchSkinById(activeMarchSkinId);
+          const hasCustomMarchSkin = activeMarchSkinId !== DEFAULT_MARCH_SKIN_ID;
+
           for (const march of state.worldMarches || []) {
             // Marschroute & Timer-Badge werden NUR angezeigt, solange der 3D-Trupp unterwegs ist,
             // und sofort ausgeblendet, sobald das Ziel erreicht wurde (prog >= 1 oder gathering/occupying/attacking).
@@ -13867,10 +13904,22 @@ export function initGameRuntime(hooks = {}) {
               const curWx = home.wx + (targetWx - home.wx) * prog;
               const curWy = home.wy + (targetWy - home.wy) * prog;
               const curPt = worldToScreen(curWx, curWy, vw, vh);
-              const strokeCol = isVolcano ? '#f97316' : isHunt ? '#f87171' : '#fbbf24';
+              const defaultStrokeCol = isVolcano ? '#f97316' : isHunt ? '#f87171' : '#fbbf24';
+              const strokeCol =
+                hasCustomMarchSkin && activeMarchSkin.lineColorOut
+                  ? activeMarchSkin.lineColorOut
+                  : defaultStrokeCol;
               const lineCls = isVolcano ? 'volcano-out' : isHunt ? 'hunt-out' : 'out';
+              const skinStyleAttr =
+                hasCustomMarchSkin && activeMarchSkin.lineColorOut
+                  ? ` style="stroke:${activeMarchSkin.lineColorOut};stroke-width:3px;filter:drop-shadow(0 0 4px ${activeMarchSkin.accentHex});"${
+                      activeMarchSkin.lineDashArray
+                        ? ` stroke-dasharray="${activeMarchSkin.lineDashArray}"`
+                        : ''
+                    }`
+                  : '';
               if (seg.visible) {
-                svgHtml += `<line class="wm-march-line ${lineCls}" x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
+                svgHtml += `<line class="wm-march-line ${lineCls}"${skinStyleAttr} x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
               }
               if (curPt.visible) {
                 svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, strokeCol, remSec);
@@ -13881,11 +13930,23 @@ export function initGameRuntime(hooks = {}) {
               const curWx = targetWx + (home.wx - targetWx) * prog;
               const curWy = targetWy + (home.wy - targetWy) * prog;
               const curPt = worldToScreen(curWx, curWy, vw, vh);
+              const backStrokeCol =
+                hasCustomMarchSkin && activeMarchSkin.lineColorBack
+                  ? activeMarchSkin.lineColorBack
+                  : '#4ade80';
+              const backSkinStyleAttr =
+                hasCustomMarchSkin && activeMarchSkin.lineColorBack
+                  ? ` style="stroke:${activeMarchSkin.lineColorBack};stroke-width:3px;filter:drop-shadow(0 0 4px ${activeMarchSkin.accentHex});"${
+                      activeMarchSkin.lineDashArray
+                        ? ` stroke-dasharray="${activeMarchSkin.lineDashArray}"`
+                        : ''
+                    }`
+                  : '';
               if (seg.visible) {
-                svgHtml += `<line class="wm-march-line ${isHunt ? 'hunt-back' : 'back'}" x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
+                svgHtml += `<line class="wm-march-line ${isHunt ? 'hunt-back' : 'back'}"${backSkinStyleAttr} x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
               }
               if (curPt.visible) {
-                svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, '#4ade80', remSec);
+                svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, backStrokeCol, remSec);
               }
             }
           }
@@ -13921,10 +13982,12 @@ export function initGameRuntime(hooks = {}) {
         function positionTeleportGhostElement(vw, vh) {
           const preview = document.getElementById('wmGhostPreview');
           if (!preview) return;
+          const size = SETTLEMENT_FOOTPRINT_SIZE;
+          const half = size / 2;
           const isoY = getWorldIsoYScale();
-          const sizePx = Math.max(38, 2 * worldCam.zoom);
-          const heightPx = Math.max(30, sizePx * isoY);
-          const centerPt = worldToScreen(teleportGhost.anchorX + 1, teleportGhost.anchorY + 1, vw, vh);
+          const sizePx = Math.max(72, size * worldCam.zoom);
+          const heightPx = Math.max(54, sizePx * isoY);
+          const centerPt = worldToScreen(teleportGhost.anchorX + half, teleportGhost.anchorY + half, vw, vh);
           preview.style.left = `${(centerPt.sx - sizePx / 2).toFixed(1)}px`;
           preview.style.top = `${(centerPt.sy - heightPx / 2).toFixed(1)}px`;
           preview.style.width = `${sizePx.toFixed(1)}px`;
@@ -14008,8 +14071,9 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function setGhostAnchor(rawX, rawY) {
-          const ax = Math.max(0, Math.min(WORLD_GRID_COLS - 2, Math.round(rawX)));
-          const ay = Math.max(0, Math.min(WORLD_GRID_ROWS - 2, Math.round(rawY)));
+          const size = SETTLEMENT_FOOTPRINT_SIZE;
+          const ax = Math.max(0, Math.min(WORLD_GRID_COLS - size, Math.round(rawX)));
+          const ay = Math.max(0, Math.min(WORLD_GRID_ROWS - size, Math.round(rawY)));
           teleportGhost.anchorX = ax;
           teleportGhost.anchorY = ay;
           teleportGhost.validation = validateGhost2x2(ax, ay);
@@ -14338,8 +14402,8 @@ export function initGameRuntime(hooks = {}) {
           if (coordEl) coordEl.textContent = `[X: ${ax}, Y: ${ay}]`;
           if (subEl) {
             subEl.textContent = check.valid
-              ? `2×2 Fläche frei · ${tpCount}× Teleport-Item verfügbar`
-              : `2×2 Prüfung: ${check.reason}`;
+              ? `6×6 Fläche frei · ${tpCount}× Teleport-Item verfügbar`
+              : `6×6 Prüfung: ${check.reason}`;
           }
           if (ctaLabel) {
             ctaLabel.textContent = `Siedlung teleportieren (${tpCount})`;
@@ -14351,8 +14415,10 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function selectWorldEmptyTile(wx, wy) {
-          const ax = Math.max(0, Math.min(WORLD_GRID_COLS - 2, Math.floor(wx - 0.5)));
-          const ay = Math.max(0, Math.min(WORLD_GRID_ROWS - 2, Math.floor(wy - 0.5)));
+          const size = SETTLEMENT_FOOTPRINT_SIZE;
+          const half = size / 2;
+          const ax = Math.max(0, Math.min(WORLD_GRID_COLS - size, Math.floor(wx - half)));
+          const ay = Math.max(0, Math.min(WORLD_GRID_ROWS - size, Math.floor(wy - half)));
           selectedEmptyTile = { ax, ay };
           SoundFX.play('tap');
           renderEmptyTileBar();
@@ -14364,24 +14430,26 @@ export function initGameRuntime(hooks = {}) {
             allianceBuildGhost.active = false;
             allianceBuildGhost.dragging = false;
           }
+          const size = SETTLEMENT_FOOTPRINT_SIZE;
+          const half = size / 2;
           const home = getHomePos();
           teleportGhost.active = true;
           const startX =
             typeof targetAx === 'number' && Number.isFinite(targetAx)
               ? Math.floor(targetAx)
               : worldCam.initialized
-              ? Math.floor(worldCam.cx) - 1
-              : home.tileX + 2;
+              ? Math.floor(worldCam.cx - half)
+              : home.tileX + size;
           const startY =
             typeof targetAy === 'number' && Number.isFinite(targetAy)
               ? Math.floor(targetAy)
               : worldCam.initialized
-              ? Math.floor(worldCam.cy) - 1
+              ? Math.floor(worldCam.cy - half)
               : home.tileY;
           setGhostAnchor(startX, startY);
-          // Zoome angenehm nah an das 1×1-Kachelraster heran, damit 2×2-Platzierung präzise ist
-          const comfortableZoom = Math.max(worldCam.zoom, 22);
-          setWorldCameraTarget(teleportGhost.anchorX + 1, teleportGhost.anchorY + 1, comfortableZoom, true);
+          // Zoome angenehm nah an das Kachelraster heran, damit die 6×6-Platzierung präzise sichtbar ist
+          const comfortableZoom = Math.max(worldCam.zoom, 16);
+          setWorldCameraTarget(teleportGhost.anchorX + half, teleportGhost.anchorY + half, comfortableZoom, true);
           SoundFX.play('tap');
           renderWorldMap();
         }
@@ -14410,7 +14478,7 @@ export function initGameRuntime(hooks = {}) {
             return;
           }
 
-          // Serverseitige atomare 2x2-Prüfung gegen andere Spielerdörfer
+          // Serverseitige atomare 6×6-Prüfung gegen andere Spielerdörfer
           if (window.DinoMultiplayer) {
             const srvResp = await window.DinoMultiplayer.teleportSettlement({
               bonfireLevel: state.buildings.bonfire.level,
@@ -14420,7 +14488,7 @@ export function initGameRuntime(hooks = {}) {
             });
             if (srvResp && !srvResp.ok) {
               SoundFX.play('error');
-              showToast(srvResp.reason || 'Diese 2×2-Fläche wurde gerade belegt.', 'err');
+              showToast(srvResp.reason || 'Diese 6×6-Fläche wurde gerade belegt.', 'err');
               renderWorldMap();
               return;
             }
@@ -14632,13 +14700,14 @@ export function initGameRuntime(hooks = {}) {
               skinId: normalizeSettlementSkinId(state.activeSettlementSkin)
             }
           ];
+          const footprintHalf = SETTLEMENT_FOOTPRINT_SIZE / 2;
           for (const pl of mpWorld.settlements || []) {
             if (ownUid && pl.uid === ownUid) continue;
             settlements.push({
               id: String(pl.uid),
               isOwn: false,
-              wx: Number(pl.tileX) + 1,
-              wy: Number(pl.tileY) + 1,
+              wx: Number(pl.tileX) + footprintHalf,
+              wy: Number(pl.tileY) + footprintHalf,
               bonfireLevel: Number(pl.bonfireLevel) || 1,
               tribeName: pl.tribeName || 'Fremdstamm'
             });
@@ -14722,6 +14791,8 @@ export function initGameRuntime(hooks = {}) {
 
           // Aktive Märsche (nur solange der Trupp unterwegs ist) an die 3D-Weltkarte übergeben
           const marches3D = [];
+          const activeMarchSkinId = normalizeMarchSkinId(state.activeMarchSkin);
+          const activeMarchSkin = getMarchSkinById(activeMarchSkinId);
           for (const march of state.worldMarches || []) {
             if (!isMarchActivelyTraveling(march, now)) continue;
             const isHunt = march.kind === 'hunt' || (march.kind === 'settlement' && march.action === 'attack');
@@ -14731,7 +14802,8 @@ export function initGameRuntime(hooks = {}) {
             const targetWx = targetCoords.wx;
             const targetWy = targetCoords.wy;
             const isBack = march.phase === 'marching_back';
-            const color = isBack ? '#4ade80' : isVolcano ? '#f97316' : isHunt ? '#f87171' : '#fbbf24';
+            const defaultColor = isBack ? '#4ade80' : isVolcano ? '#f97316' : isHunt ? '#f87171' : '#fbbf24';
+            const color = activeMarchSkinId !== DEFAULT_MARCH_SKIN_ID ? activeMarchSkin.accentHex : defaultColor;
             marches3D.push({
               id: String(march.id),
               fromWx: isBack ? targetWx : home.wx,
@@ -14740,7 +14812,8 @@ export function initGameRuntime(hooks = {}) {
               toWy: isBack ? home.wy : targetWy,
               startedAt: Number(march.startedAt),
               endsAt: Number(march.phaseEndsAt),
-              color
+              color,
+              marchSkinId: activeMarchSkinId
             });
           }
           for (const om of mpWorld.marches || []) {
@@ -14808,6 +14881,9 @@ export function initGameRuntime(hooks = {}) {
           if (tpBar) tpBar.classList.add('visible');
 
           const { vw, vh } = getWorldViewportSize();
+          const size = SETTLEMENT_FOOTPRINT_SIZE;
+          const half = size / 2;
+          const totalCells = size * size;
           const isoY = getWorldIsoYScale();
           const v = teleportGhost.validation || validateGhost2x2(teleportGhost.anchorX, teleportGhost.anchorY);
           const coordX = teleportGhost.anchorX;
@@ -14815,9 +14891,9 @@ export function initGameRuntime(hooks = {}) {
           const freeCount = v.cells.filter((c) => c.free).length;
           const strokeCol = v.valid ? '#86efac' : '#fca5a5';
           const fillCol = v.valid ? 'rgba(34, 197, 94, 0.35)' : 'rgba(239, 68, 68, 0.42)';
-          const sizePx = Math.max(38, 2 * worldCam.zoom);
-          const heightPx = Math.max(30, sizePx * isoY);
-          const centerPt = worldToScreen(teleportGhost.anchorX + 1, teleportGhost.anchorY + 1, vw, vh);
+          const sizePx = Math.max(72, size * worldCam.zoom);
+          const heightPx = Math.max(54, sizePx * isoY);
+          const centerPt = worldToScreen(teleportGhost.anchorX + half, teleportGhost.anchorY + half, vw, vh);
           const leftPx = centerPt.sx - sizePx / 2;
           const topPx = centerPt.sy - heightPx / 2;
 
@@ -14841,8 +14917,8 @@ export function initGameRuntime(hooks = {}) {
                     <path d="M28 14 C31 18 33 21 33 25 A5 5 0 1 1 23 25 C23 21 25 18 28 14 Z" fill="${v.valid ? '#fde047' : '#f87171'}" />
                   </svg>
                 </div>
-                <span class="wm-ghost-badge">${v.valid ? `✓ Frei [${coordX}, ${coordY}]` : `✕ Belegt (${freeCount}/4)`}</span>
-                <span class="wm-ghost-drag-hint">2×2 Ziehen</span>
+                <span class="wm-ghost-badge">${v.valid ? `✓ Frei [${coordX}, ${coordY}]` : `✕ Belegt (${freeCount}/${totalCells})`}</span>
+                <span class="wm-ghost-drag-hint">6×6 Ziehen</span>
               </div>
             `;
           }
@@ -14855,8 +14931,8 @@ export function initGameRuntime(hooks = {}) {
           if (statusEl) {
             statusEl.className = 'wm-tp-status-pill ' + (v.valid ? 'valid' : 'invalid');
             statusEl.textContent = v.valid
-              ? `✓ Alle 4 Kacheln frei (2×2 gültig)`
-              : `✕ Blockiert (${freeCount}/4 frei · ${v.reason})`;
+              ? `✓ Alle ${totalCells} Kacheln frei (6×6 gültig)`
+              : `✕ Blockiert (${freeCount}/${totalCells} frei · ${v.reason})`;
           }
           if (coordEl) {
             coordEl.textContent = `Raster [${coordX}, ${coordY}] / 1200×1200`;
@@ -14864,7 +14940,7 @@ export function initGameRuntime(hooks = {}) {
           if (helpEl) {
             helpEl.textContent =
               tpCount > 0
-                ? `Ziehe die 2×2-Vorschau über das Raster oder tippe ein Ziel an · ${tpCount}× Teleport-Item verfügbar.`
+                ? `Ziehe die 6×6-Vorschau über das Raster oder tippe ein Ziel an · ${tpCount}× Teleport-Item verfügbar.`
                 : 'Kein Siedlungs-Teleport mehr vorhanden — Vorschau nur zur Ansicht.';
           }
           if (confirmBtn) {
@@ -14884,19 +14960,7 @@ export function initGameRuntime(hooks = {}) {
           if (!vp) return;
           const home = getHomePos();
 
-          // 0. Marschwarteschlangen-Anzeige im Weltkarten-HUD
-          const qPill = document.getElementById('wmQueuePill');
-          if (qPill) {
-            const activeQ = (state.worldMarches || []).length;
-            const maxQ = getMaxWorldMarches();
-            const nextUnlock = getNextMarchQueueUnlockLevel();
-            qPill.innerHTML = `
-              <span>Marschwarteschlangen <strong class="mono">${activeQ}/${maxQ}</strong></span>
-              <span class="wm-q-sub">${nextUnlock ? `Nächste ab Feuer St. ${nextUnlock}` : 'Max. 5 erreicht'}</span>
-            `;
-          }
-
-          // 0b. 3D-Weltkarten-Modelle (Siedlungen, 48 Sammelstellen, 40 Dinos & 2×2 Teleport-Pad) synchronisieren
+          // 0b. 3D-Weltkarten-Modelle (Siedlungen, 48 Sammelstellen, 40 Dinos & 6×6 Teleport-Pad) synchronisieren
           syncWorldMap3DEntities();
 
           // 1. Dorf-Plaketten (.wm-caption) unter jedem 3D-Modell für klare Lesbarkeit & Klickbarkeit
@@ -14965,10 +15029,11 @@ export function initGameRuntime(hooks = {}) {
           `;
 
           // Andere echte Spielerdörfer auf der gemeinsamen 1200×1200-Weltkarte (synchronisiert mit deren Signalfeuer-Stufe)
+          const otherFootprintHalf = SETTLEMENT_FOOTPRINT_SIZE / 2;
           for (const pl of mpWorld.settlements || []) {
             if (ownUid && pl.uid === ownUid) continue;
-            const wx = Number(pl.tileX) + 1;
-            const wy = Number(pl.tileY) + 1;
+            const wx = Number(pl.tileX) + otherFootprintHalf;
+            const wy = Number(pl.tileY) + otherFootprintHalf;
             const safeName = escapeHtmlMp(pl.tribeName || 'Fremdstamm');
             const plEpic = getBuildingEpicTierInfo(pl.bonfireLevel || 1);
             const plEpicBadge =
@@ -15242,8 +15307,8 @@ export function initGameRuntime(hooks = {}) {
           }
           for (const pl of mpWorld.settlements || []) {
             if (ownUid && pl.uid === ownUid) continue;
-            const mx = (Number(pl.tileX) + 1) * mScale;
-            const my = (Number(pl.tileY) + 1) * mScale;
+            const mx = (Number(pl.tileX) + otherFootprintHalf) * mScale;
+            const my = (Number(pl.tileY) + otherFootprintHalf) * mScale;
             miniHtml += `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="2.8" fill="#38bdf8" stroke="#082f49" stroke-width="0.9" />`;
           }
           miniHtml += `<circle cx="${(home.wx * mScale).toFixed(1)}" cy="${(home.wy * mScale).toFixed(1)}" r="3.4" fill="#4ade80" stroke="#052e16" stroke-width="1" />`;
@@ -15263,17 +15328,15 @@ export function initGameRuntime(hooks = {}) {
           renderAllianceBuildGhostUI();
 
           const marchBar = document.getElementById('wmMarchBar');
-          const hintStrip = document.getElementById('wmHintStrip');
           const marches = state.worldMarches || [];
           if (teleportGhost.active || allianceBuildGhost.active) {
-            marchBar.classList.remove('visible');
-            hintStrip.style.display = 'none';
+            if (marchBar) marchBar.classList.remove('visible');
           } else if (marches.length === 0) {
-            marchBar.classList.remove('visible');
-            marchBar.innerHTML = '';
-            hintStrip.style.display = 'block';
-          } else {
-            hintStrip.style.display = 'none';
+            if (marchBar) {
+              marchBar.classList.remove('visible');
+              marchBar.innerHTML = '';
+            }
+          } else if (marchBar) {
             marchBar.classList.add('visible');
             marchBar.innerHTML = marches
               .map((m) => {
@@ -16415,7 +16478,7 @@ export function initGameRuntime(hooks = {}) {
           document.getElementById('sheetSub').textContent = `Signalfeuer Stufe ${bfLvl} / ${MAX_LEVEL} · [X: ${home.coordX}, Y: ${home.coordY}]`;
 
           const html = `
-            <p class="sheet-desc">Dein befestigtes 2×2-Urzeit-Lager auf der Weltkarte. Von hier aus entsendest du Sammeltrupps und Dino-Jagdtrupps über deine Marschwarteschlangen.</p>
+            <p class="sheet-desc">Dein befestigtes 6×6-Urzeit-Lager auf der Weltkarte. Von hier aus entsendest du Sammeltrupps und Dino-Jagdtrupps über deine Marschwarteschlangen.</p>
             <div class="stat-grid">
               <div class="stat-box">
                 <div class="stat-label">Bewohner (Frei / Gesamt)</div>
@@ -19440,7 +19503,8 @@ export function initGameRuntime(hooks = {}) {
               nameTokens: Math.max(0, Math.floor(Number(state.inventory.nameToken || 0))),
               renameSapphireCost: 500,
               heroPresets,
-              activeSettlementSkin: normalizeSettlementSkinId(state.activeSettlementSkin)
+              activeSettlementSkin: normalizeSettlementSkinId(state.activeSettlementSkin),
+              activeMarchSkin: normalizeMarchSkinId(state.activeMarchSkin)
             },
             powerStats: {
               powerBreakdown: breakdown,
@@ -20162,8 +20226,9 @@ export function initGameRuntime(hooks = {}) {
               setAllianceGhostPos(Math.floor(pt.wx), Math.floor(pt.wy));
             } else if (!wasMoved && teleportGhost.active && !e.target.closest('.wm-top-bar') && !e.target.closest('.wm-teleport-bar')) {
               const pt = clientToWorldTile(e.clientX, e.clientY);
-              const targetAx = Math.floor(pt.wx - 0.5);
-              const targetAy = Math.floor(pt.wy - 0.5);
+              const half = SETTLEMENT_FOOTPRINT_SIZE / 2;
+              const targetAx = Math.floor(pt.wx - half);
+              const targetAy = Math.floor(pt.wy - half);
               SoundFX.play('tap');
               setGhostAnchor(targetAx, targetAy);
             } else if (
@@ -22488,6 +22553,10 @@ export function initGameRuntime(hooks = {}) {
       activeResearch,
       workshopLevel,
       maxMarches,
+      nextMarchQueueUnlockLevel:
+        typeof getNextMarchQueueUnlockLevel === "function"
+          ? getNextMarchQueueUnlockLevel()
+          : null,
       marches,
       dailyTasks,
       hasSettlementIdleAlert,
@@ -23554,6 +23623,32 @@ export function initGameRuntime(hooks = {}) {
         return { ok: true, message: msg };
       } catch {
         return { ok: false, message: "Siedlungsskin konnte nicht gewechselt werden." };
+      }
+    },
+    setMarchSkin(skinId) {
+      try {
+        const nextSkinId = normalizeMarchSkinId(skinId);
+        const skinDef = getMarchSkinById(nextSkinId);
+        state.activeMarchSkin = nextSkinId;
+        if (typeof saveState === "function") saveState();
+        if (typeof syncWorldMap3DEntities === "function") syncWorldMap3DEntities();
+        if (activeTab === "worldmap" && typeof renderWorldMap === "function") {
+          renderWorldMap();
+        }
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+          SoundFX.play(nextSkinId === DEFAULT_MARCH_SKIN_ID ? "tap" : "complete");
+        }
+        const msg =
+          nextSkinId === DEFAULT_MARCH_SKIN_ID
+            ? "Standard-Marschskin wieder aktiviert."
+            : `Marschskin „${skinDef.name}“ aktiviert.`;
+        if (typeof showToast === "function") {
+          showToast(msg, "ok");
+        }
+        emitSnapshot();
+        return { ok: true, message: msg };
+      } catch {
+        return { ok: false, message: "Marschskin konnte nicht gewechselt werden." };
       }
     },
     forceSave() {

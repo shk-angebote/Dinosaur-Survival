@@ -14,6 +14,7 @@ export const WORLD_GRID_COLS = 1200;
 export const WORLD_GRID_ROWS = 1200;
 export const WORLD_TILE_SIZE = 30;
 export const WORLD_CHUNK_SIZE = 50;
+export const SETTLEMENT_FOOTPRINT_SIZE = 6;
 
 export const BASE_BUILD_SECONDS: readonly number[] = [
   0,

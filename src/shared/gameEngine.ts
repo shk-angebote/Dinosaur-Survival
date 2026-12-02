@@ -19,6 +19,7 @@ import {
   DINO_SPECIES_CONFIG,
   MARCH_QUEUE_UNLOCK_LEVELS,
   MAX_LEVEL,
+  SETTLEMENT_FOOTPRINT_SIZE,
   WORLD_CHUNK_SIZE,
   WORLD_GRID_COLS,
   WORLD_GRID_ROWS
@@ -159,19 +160,23 @@ export function validateSettlementPlacement2x2(
   tileX: number,
   tileY: number
 ): { valid: boolean; reason?: string } {
+  const size = SETTLEMENT_FOOTPRINT_SIZE;
   const ax = Math.floor(tileX);
   const ay = Math.floor(tileY);
-  if (ax < 0 || ay < 0 || ax > WORLD_GRID_COLS - 2 || ay > WORLD_GRID_ROWS - 2) {
-    return { valid: false, reason: 'Koordinaten liegen außerhalb der 1200×1200 Weltkarte.' };
+  if (ax < 0 || ay < 0 || ax > WORLD_GRID_COLS - size || ay > WORLD_GRID_ROWS - size) {
+    return { valid: false, reason: `6×6-Bereich liegt außerhalb der ${WORLD_GRID_COLS}×${WORLD_GRID_ROWS} Weltkarte.` };
   }
 
-  for (let dy = 0; dy < 2; dy++) {
-    for (let dx = 0; dx < 2; dx++) {
+  for (let dy = 0; dy < size; dy++) {
+    for (let dx = 0; dx < size; dx++) {
       const st = getStaticWorldTileState(ax + dx, ay + dy);
       if (st !== TILE_FREE) {
         return {
           valid: false,
-          reason: st === TILE_BLOCKED ? 'Hindernis blockiert diese 2×2-Fläche.' : 'Feld ist durch ein Lager oder eine Ressource belegt.'
+          reason:
+            st === TILE_BLOCKED
+              ? `Hindernis blockiert diese ${size}×${size}-Fläche.`
+              : `Feld ist durch ein Lager oder eine Ressource belegt.`
         };
       }
     }
@@ -179,15 +184,17 @@ export function validateSettlementPlacement2x2(
 
   for (const s of settlements) {
     if (s.uid === requesterUid) continue;
-    const overlapX = ax < s.tileX + 2 && ax + 2 > s.tileX;
-    const overlapY = ay < s.tileY + 2 && ay + 2 > s.tileY;
+    const overlapX = ax < s.tileX + size && ax + size > s.tileX;
+    const overlapY = ay < s.tileY + size && ay + size > s.tileY;
     if (overlapX && overlapY) {
-      return { valid: false, reason: `Fläche ist bereits von „${s.tribeName}“ besetzt.` };
+      return { valid: false, reason: `Fläche überschneidet sich mit „${s.tribeName}“.` };
     }
   }
 
   return { valid: true };
 }
+
+export const validateSettlementPlacement6x6 = validateSettlementPlacement2x2;
 
 export function findFree2x2Spot(
   staticGrid: Uint8Array,
@@ -196,8 +203,9 @@ export function findFree2x2Spot(
   preferredX = 240,
   preferredY = 940
 ): { tileX: number; tileY: number } {
-  const baseX = Math.max(0, Math.min(WORLD_GRID_COLS - 2, Math.floor(preferredX)));
-  const baseY = Math.max(0, Math.min(WORLD_GRID_ROWS - 2, Math.floor(preferredY)));
+  const size = SETTLEMENT_FOOTPRINT_SIZE;
+  const baseX = Math.max(0, Math.min(WORLD_GRID_COLS - size, Math.floor(preferredX)));
+  const baseY = Math.max(0, Math.min(WORLD_GRID_ROWS - size, Math.floor(preferredY)));
   if (validateSettlementPlacement2x2(staticGrid, settlements, uid, baseX, baseY).valid) {
     return { tileX: baseX, tileY: baseY };
   }
@@ -215,6 +223,8 @@ export function findFree2x2Spot(
   }
   return { tileX: 240, tileY: 940 };
 }
+
+export const findFree6x6Spot = findFree2x2Spot;
 
 export function resolveAuthoritativeDinoHunt(req: DinoHuntCombatRequest, serverTimeMs: number): DinoHuntCombatResponse {
   const species = DINO_SPECIES_CONFIG.find((s) => s.id === req.speciesId) || DINO_SPECIES_CONFIG[0];

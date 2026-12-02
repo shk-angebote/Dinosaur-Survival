@@ -5,11 +5,17 @@ import type {
   ProfileAvatarUpdateInput,
 } from '../game/gameRuntime';
 import {
+  DEFAULT_MARCH_SKIN_ID,
+  MARCH_SKINS,
   SETTLEMENT_SKINS,
+  getMarchSkinById,
   getSettlementSkinById,
+  normalizeMarchSkinId,
   normalizeSettlementSkinId,
+  type MarchSkinId,
   type SettlementSkinId,
 } from '../shared/settlementSkins';
+import { IcyDragonPreview } from './IcyDragonPreview';
 
 interface PlayerProfileModalProps {
   open: boolean;
@@ -21,10 +27,12 @@ interface PlayerProfileModalProps {
     paymentMethod: 'sapphires' | 'token'
   ) => NeighborActionResult;
   onSelectSettlementSkin: (skinId: SettlementSkinId) => NeighborActionResult;
+  onSelectMarchSkin: (skinId: MarchSkinId) => NeighborActionResult;
   onOpenSettings?: () => void;
 }
 
 type ProfileModalTab = 'profile' | 'skins';
+type SkinSubTab = 'settlement' | 'march';
 
 export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   open,
@@ -33,9 +41,11 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   onUpdateAvatar,
   onChangeDisplayName,
   onSelectSettlementSkin,
+  onSelectMarchSkin,
   onOpenSettings,
 }) => {
   const [activeTab, setActiveTab] = useState<ProfileModalTab>('profile');
+  const [skinSubTab, setSkinSubTab] = useState<SkinSubTab>('settlement');
   const [nameDraft, setNameDraft] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<'token' | 'sapphires'>('token');
   const [showPresetPicker, setShowPresetPicker] = useState<boolean>(false);
@@ -56,6 +66,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   useEffect(() => {
     if (!open) {
       setActiveTab('profile');
+      setSkinSubTab('settlement');
     }
   }, [open]);
 
@@ -63,10 +74,18 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
 
   const activeSkinId = normalizeSettlementSkinId(profile.activeSettlementSkin);
   const activeSkinDef = getSettlementSkinById(activeSkinId);
+  const activeMarchSkinId = normalizeMarchSkinId(profile.activeMarchSkin);
+  const activeMarchSkinDef = getMarchSkinById(activeMarchSkinId);
 
   const handleSelectSkin = (skinId: SettlementSkinId) => {
     if (skinId === activeSkinId) return;
     const res = onSelectSettlementSkin(skinId);
+    setFeedback({ tone: res.ok ? 'ok' : 'err', text: res.message });
+  };
+
+  const handleSelectMarch = (skinId: MarchSkinId) => {
+    if (skinId === activeMarchSkinId) return;
+    const res = onSelectMarchSkin(skinId);
     setFeedback({ tone: res.ok ? 'ok' : 'err', text: res.message });
   };
 
@@ -503,126 +522,349 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
             </>
           ) : (
             <div className="space-y-3.5">
-              <div className="space-y-1">
-                <div className="flex items-baseline justify-between gap-2">
-                  <div className="text-xs font-bold uppercase tracking-wider text-amber-300/90">
-                    Siedlungsskins
-                  </div>
-                  <div className="text-[11px] text-stone-400">
-                    Aktiv: <span className="font-semibold text-emerald-300">{activeSkinDef.name}</span>
-                  </div>
-                </div>
-                <p className="text-[11px] text-stone-400">
-                  Zu Testzwecken sofort freigeschaltet · Keine Kauf-, VIP- oder Stufenbeschränkung
-                </p>
+              {/* Unter-Reiter unter "Skins": Siedlung | Marschskin */}
+              <div
+                role="tablist"
+                aria-label="Skin-Kategorien"
+                className="grid grid-cols-2 gap-1.5 rounded-xl border border-stone-800/90 bg-stone-950/90 p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={skinSubTab === 'settlement'}
+                  onClick={() => {
+                    setSkinSubTab('settlement');
+                    setFeedback(null);
+                  }}
+                  className={`rounded-lg py-1.5 text-xs font-extrabold tracking-wide transition ${
+                    skinSubTab === 'settlement'
+                      ? 'bg-gradient-to-b from-amber-600/40 to-amber-900/55 text-amber-100 border border-amber-400/50 shadow-sm'
+                      : 'text-stone-400 hover:text-stone-200 border border-transparent'
+                  }`}
+                >
+                  Siedlung
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={skinSubTab === 'march'}
+                  onClick={() => {
+                    setSkinSubTab('march');
+                    setFeedback(null);
+                  }}
+                  className={`rounded-lg py-1.5 text-xs font-extrabold tracking-wide transition ${
+                    skinSubTab === 'march'
+                      ? 'bg-gradient-to-b from-amber-600/40 to-amber-900/55 text-amber-100 border border-amber-400/50 shadow-sm'
+                      : 'text-stone-400 hover:text-stone-200 border border-transparent'
+                  }`}
+                >
+                  Marschskin
+                </button>
               </div>
 
-              <div className="space-y-3">
-                {SETTLEMENT_SKINS.map((skin) => {
-                  const isActive = skin.id === activeSkinId;
-                  const showImage = Boolean(skin.imageUrl && !brokenSkinImages[skin.id]);
-                  return (
-                    <div
-                      key={skin.id}
-                      className={`rounded-xl border p-3.5 transition ${
-                        isActive
-                          ? 'border-emerald-400/60 bg-gradient-to-b from-emerald-950/25 via-stone-900/80 to-stone-950/90 shadow-[0_0_24px_rgba(16,185,129,0.12)]'
-                          : 'border-stone-800 bg-stone-900/65 hover:border-amber-500/35'
-                      }`}
-                    >
-                      <div className="relative mb-3 flex h-44 w-full items-center justify-center overflow-hidden rounded-xl border border-stone-800/90 bg-[radial-gradient(circle_at_50%_46%,rgba(245,158,11,0.16),rgba(17,13,11,0.96)_72%)] p-2">
-                        {showImage && skin.imageUrl ? (
-                          <img
-                            src={skin.imageUrl}
-                            alt={skin.name}
-                            referrerPolicy="no-referrer"
-                            onError={() =>
-                              setBrokenSkinImages((prev) => ({ ...prev, [skin.id]: true }))
-                            }
-                            className="h-full w-auto max-w-full object-contain drop-shadow-[0_14px_20px_rgba(0,0,0,0.85)]"
-                          />
-                        ) : (
-                          <div className="flex flex-col items-center justify-center gap-2 text-center">
-                            <svg
-                              width="64"
-                              height="64"
-                              viewBox="0 0 96 96"
-                              fill="none"
-                              aria-hidden="true"
-                            >
-                              <circle
-                                cx="48"
-                                cy="48"
-                                r="40"
-                                fill="rgba(20,16,14,0.85)"
-                                stroke="rgba(245,158,11,0.45)"
-                                strokeWidth="1.5"
-                              />
-                              <path
-                                d="M48 18C57 30 65 40 65 53a17 17 0 1 1-34 0c0-13 8-23 17-35Z"
-                                fill="#ea580c"
-                                opacity="0.92"
-                              />
-                              <path
-                                d="M48 31C53 39 57 45 57 54a9 9 0 1 1-18 0c0-9 4-15 9-23Z"
-                                fill="#fbbf24"
-                              />
-                              <path
-                                d="M29 72 L48 64 L67 72"
-                                stroke="#d6cfc2"
-                                strokeWidth="3"
-                                strokeLinecap="round"
-                              />
-                            </svg>
-                            <span className="text-[11px] font-semibold text-stone-400">
-                              Klassisches Basalt-Signalfeuer
-                            </span>
-                          </div>
-                        )}
+              {skinSubTab === 'settlement' ? (
+                <>
+                  <div className="space-y-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="text-xs font-bold uppercase tracking-wider text-amber-300/90">
+                        Siedlungsskins
                       </div>
+                      <div className="text-[11px] text-stone-400">
+                        Aktiv:{' '}
+                        <span className="font-semibold text-emerald-300">
+                          {activeSkinDef.name}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-stone-400">
+                      Zu Testzwecken sofort freigeschaltet · Keine Kauf-, VIP- oder Stufenbeschränkung
+                    </p>
+                  </div>
 
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="text-sm font-extrabold text-amber-100">
-                            {skin.name}
-                          </div>
-                          <div className="text-[11px] text-amber-300/80">
-                            {skin.subtitle}
-                          </div>
-                        </div>
+                  <div className="space-y-3">
+                    {SETTLEMENT_SKINS.map((skin) => {
+                      const isActive = skin.id === activeSkinId;
+                      const showImage = Boolean(skin.imageUrl && !brokenSkinImages[skin.id]);
+                      return (
                         <div
-                          className={`shrink-0 text-[11px] font-bold uppercase tracking-wider ${
-                            isActive ? 'text-emerald-400' : 'text-amber-300/90'
+                          key={skin.id}
+                          className={`rounded-xl border p-3.5 transition ${
+                            isActive
+                              ? 'border-emerald-400/60 bg-gradient-to-b from-emerald-950/25 via-stone-900/80 to-stone-950/90 shadow-[0_0_24px_rgba(16,185,129,0.12)]'
+                              : 'border-stone-800 bg-stone-900/65 hover:border-amber-500/35'
                           }`}
                         >
-                          {isActive ? 'Aktiv' : 'Frei verfügbar'}
+                          <div className="relative mb-3 flex h-44 w-full items-center justify-center overflow-hidden rounded-xl border border-stone-800/90 bg-[radial-gradient(circle_at_50%_46%,rgba(245,158,11,0.16),rgba(17,13,11,0.96)_72%)] p-2">
+                            {showImage && skin.imageUrl ? (
+                              <img
+                                src={skin.imageUrl}
+                                alt={skin.name}
+                                referrerPolicy="no-referrer"
+                                onError={() =>
+                                  setBrokenSkinImages((prev) => ({ ...prev, [skin.id]: true }))
+                                }
+                                className="h-full w-auto max-w-full object-contain drop-shadow-[0_14px_20px_rgba(0,0,0,0.85)]"
+                              />
+                            ) : (
+                              <div className="flex flex-col items-center justify-center gap-2 text-center">
+                                <svg
+                                  width="64"
+                                  height="64"
+                                  viewBox="0 0 96 96"
+                                  fill="none"
+                                  aria-hidden="true"
+                                >
+                                  <circle
+                                    cx="48"
+                                    cy="48"
+                                    r="40"
+                                    fill="rgba(20,16,14,0.85)"
+                                    stroke="rgba(245,158,11,0.45)"
+                                    strokeWidth="1.5"
+                                  />
+                                  <path
+                                    d="M48 18C57 30 65 40 65 53a17 17 0 1 1-34 0c0-13 8-23 17-35Z"
+                                    fill="#ea580c"
+                                    opacity="0.92"
+                                  />
+                                  <path
+                                    d="M48 31C53 39 57 45 57 54a9 9 0 1 1-18 0c0-9 4-15 9-23Z"
+                                    fill="#fbbf24"
+                                  />
+                                  <path
+                                    d="M29 72 L48 64 L67 72"
+                                    stroke="#d6cfc2"
+                                    strokeWidth="3"
+                                    strokeLinecap="round"
+                                  />
+                                </svg>
+                                <span className="text-[11px] font-semibold text-stone-400">
+                                  Klassisches Basalt-Signalfeuer
+                                </span>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-sm font-extrabold text-amber-100">
+                                {skin.name}
+                              </div>
+                              <div className="text-[11px] text-amber-300/80">
+                                {skin.subtitle}
+                              </div>
+                            </div>
+                            <div
+                              className={`shrink-0 text-[11px] font-bold uppercase tracking-wider ${
+                                isActive ? 'text-emerald-400' : 'text-amber-300/90'
+                              }`}
+                            >
+                              {isActive ? 'Aktiv' : 'Frei verfügbar'}
+                            </div>
+                          </div>
+
+                          <p className="mt-1.5 text-xs leading-relaxed text-stone-300">
+                            {skin.description}
+                          </p>
+
+                          <button
+                            type="button"
+                            disabled={isActive}
+                            onClick={() => handleSelectSkin(skin.id)}
+                            className={`mt-3 w-full rounded-xl px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition ${
+                              isActive
+                                ? 'border border-emerald-500/40 bg-emerald-950/50 text-emerald-300 cursor-default'
+                                : 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-600 text-white shadow-md hover:from-amber-500 hover:to-orange-500'
+                            }`}
+                          >
+                            {isActive
+                              ? 'Ausgewählt'
+                              : skin.id === 'default'
+                              ? 'Zum Standard wechseln'
+                              : 'Skin aktivieren'}
+                          </button>
                         </div>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="space-y-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="text-xs font-bold uppercase tracking-wider text-amber-300/90">
+                        Marschskins
                       </div>
-
-                      <p className="mt-1.5 text-xs leading-relaxed text-stone-300">
-                        {skin.description}
-                      </p>
-
-                      <button
-                        type="button"
-                        disabled={isActive}
-                        onClick={() => handleSelectSkin(skin.id)}
-                        className={`mt-3 w-full rounded-xl px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition ${
-                          isActive
-                            ? 'border border-emerald-500/40 bg-emerald-950/50 text-emerald-300 cursor-default'
-                            : 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-600 text-white shadow-md hover:from-amber-500 hover:to-orange-500'
-                        }`}
-                      >
-                        {isActive
-                          ? 'Ausgewählt'
-                          : skin.id === 'default'
-                          ? 'Zum Standard wechseln'
-                          : 'Skin aktivieren'}
-                      </button>
+                      <div className="text-[11px] text-stone-400">
+                        Aktiv:{' '}
+                        <span className="font-semibold text-emerald-300">
+                          {activeMarchSkinDef.name}
+                        </span>
+                      </div>
                     </div>
-                  );
-                })}
-              </div>
+                    <p className="text-[11px] text-stone-400">
+                      Passt Aussehen deiner Marschtruppen &amp; Marschlinien auf der Weltkarte an
+                    </p>
+                  </div>
+
+                  <div className="space-y-3">
+                    {MARCH_SKINS.map((mSkin) => {
+                      const isActive = mSkin.id === activeMarchSkinId;
+                      const primaryCol = `#${mSkin.raptorPrimaryHex.toString(16).padStart(6, '0')}`;
+                      const crestCol = `#${mSkin.raptorCrestHex.toString(16).padStart(6, '0')}`;
+                      const routeCol = mSkin.lineColorOut || '#fbbf24';
+                      return (
+                        <div
+                          key={mSkin.id}
+                          className={`rounded-xl border p-3.5 transition ${
+                            isActive
+                              ? 'border-emerald-400/60 bg-gradient-to-b from-emerald-950/25 via-stone-900/80 to-stone-950/90 shadow-[0_0_24px_rgba(16,185,129,0.12)]'
+                              : 'border-stone-800 bg-stone-900/65 hover:border-amber-500/35'
+                          }`}
+                        >
+                          {mSkin.id === 'icy_dragon' ? (
+                            <div className="relative mb-3 flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-sky-500/30 bg-[radial-gradient(circle_at_50%_46%,rgba(56,189,248,0.2),rgba(10,16,26,0.96)_76%)]">
+                              <IcyDragonPreview
+                                accentHex={mSkin.accentHex}
+                                routeColor={routeCol}
+                                dashArray={mSkin.lineDashArray || '10 5'}
+                              />
+                            </div>
+                          ) : (
+                            <div className="relative mb-3 flex h-28 w-full items-center justify-center overflow-hidden rounded-xl border border-stone-800/90 bg-[radial-gradient(circle_at_50%_50%,rgba(28,22,19,0.92),rgba(12,10,8,0.98)_78%)] px-4">
+                              <svg
+                                viewBox="0 0 280 90"
+                                className="h-full w-full"
+                                fill="none"
+                                aria-hidden="true"
+                              >
+                                {/* Marschroute */}
+                                <line
+                                  x1="20"
+                                  y1="56"
+                                  x2="255"
+                                  y2="34"
+                                  stroke={routeCol}
+                                  strokeWidth="3.5"
+                                  strokeLinecap="round"
+                                  strokeDasharray={mSkin.lineDashArray || '7 6'}
+                                  opacity="0.9"
+                                />
+                                <circle cx="26" cy="55" r="5" fill="#4ade80" opacity="0.85" />
+                                <circle cx="254" cy="34" r="6" fill={mSkin.accentHex} opacity="0.9" />
+                                {/* Raptoren-Rudel V-Formation */}
+                                {mSkin.trailRingHex !== null && (
+                                  <ellipse
+                                    cx="148"
+                                    cy="49"
+                                    rx="42"
+                                    ry="16"
+                                    stroke={routeCol}
+                                    strokeWidth="2"
+                                    opacity="0.45"
+                                  />
+                                )}
+                                {/* Flanken-Raptor links */}
+                                <g transform="translate(116 30)">
+                                  <path
+                                    d="M0 10 L14 6 L22 10 L12 15 Z"
+                                    fill={primaryCol}
+                                    stroke={crestCol}
+                                    strokeWidth="1.2"
+                                  />
+                                  <circle cx="19" cy="8" r="2.2" fill={crestCol} />
+                                </g>
+                                {/* Flanken-Raptor rechts */}
+                                <g transform="translate(120 50)">
+                                  <path
+                                    d="M0 10 L14 6 L22 10 L12 15 Z"
+                                    fill={primaryCol}
+                                    stroke={crestCol}
+                                    strokeWidth="1.2"
+                                  />
+                                  <circle cx="19" cy="8" r="2.2" fill={crestCol} />
+                                </g>
+                                {/* Alpha-Leitraptor vorne */}
+                                <g transform="translate(148 37)">
+                                  <path
+                                    d="M0 12 L20 6 L31 11 L17 18 Z"
+                                    fill={primaryCol}
+                                    stroke={mSkin.accentHex}
+                                    strokeWidth="1.6"
+                                  />
+                                  <path d="M12 6 L19 1 L22 7 Z" fill={crestCol} />
+                                  <rect
+                                    x="10"
+                                    y="9"
+                                    width="8"
+                                    height="4"
+                                    rx="1.5"
+                                    fill={mSkin.accentHex}
+                                  />
+                                </g>
+                              </svg>
+                            </div>
+                          )}
+
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-sm font-extrabold text-amber-100">
+                                {mSkin.name}
+                              </div>
+                              <div className="text-[11px] text-amber-300/80">
+                                {mSkin.subtitle}
+                              </div>
+                            </div>
+                            <div
+                              className={`shrink-0 text-[11px] font-bold uppercase tracking-wider ${
+                                isActive ? 'text-emerald-400' : 'text-amber-300/90'
+                              }`}
+                            >
+                              {isActive ? 'Aktiv' : 'Kostenlos'}
+                            </div>
+                          </div>
+
+                          <p className="mt-1.5 text-xs leading-relaxed text-stone-300">
+                            {mSkin.description}
+                          </p>
+
+                          {isActive && mSkin.id !== DEFAULT_MARCH_SKIN_ID ? (
+                            <div className="mt-3 grid grid-cols-2 gap-2">
+                              <div className="flex items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-950/50 px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-emerald-300">
+                                Aktiviert
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleSelectMarch(DEFAULT_MARCH_SKIN_ID)}
+                                className="rounded-xl border border-stone-700 bg-stone-900/90 px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-stone-200 hover:border-amber-500/50 hover:text-amber-100 transition"
+                              >
+                                Deaktivieren
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isActive}
+                              onClick={() => handleSelectMarch(mSkin.id)}
+                              className={`mt-3 w-full rounded-xl px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition ${
+                                isActive
+                                  ? 'border border-emerald-500/40 bg-emerald-950/50 text-emerald-300 cursor-default'
+                                  : 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-600 text-white shadow-md hover:from-amber-500 hover:to-orange-500'
+                              }`}
+                            >
+                              {isActive
+                                ? 'Ausgewählt'
+                                : mSkin.id === DEFAULT_MARCH_SKIN_ID
+                                ? 'Zum Standard wechseln'
+                                : 'Marschskin aktivieren'}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
 
               {feedback && (
                 <div
