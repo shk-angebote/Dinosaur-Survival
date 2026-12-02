@@ -13070,10 +13070,16 @@ export function initGameRuntime(hooks = {}) {
             if (typeof window.initTrexPreviews === 'function') {
               window.initTrexPreviews();
             }
+            if (typeof window.initSpinosaurusPreviews === 'function') {
+              window.initSpinosaurusPreviews();
+            }
             return;
           }
           if (typeof window.cleanupTrexPreviews === 'function') {
             window.cleanupTrexPreviews();
+          }
+          if (typeof window.cleanupSpinosaurusPreviews === 'function') {
+            window.cleanupSpinosaurusPreviews();
           }
 
           if (scoutLvl === 0) {
@@ -13207,13 +13213,17 @@ export function initGameRuntime(hooks = {}) {
             const samplePower = getDinoCombatPower(sp, sp.levelRange[0]);
             const maxPower = getDinoCombatPower(sp, sp.levelRange[1]);
             const isTrex = sp.id === 'tyrannosaurus';
+            const isSpinosaurus = sp.id === 'spinosaurus';
+            const isApex = isTrex || isSpinosaurus;
+            const previewBoxClass = isTrex ? 'trex-preview-box' : isSpinosaurus ? 'spinosaurus-preview-box' : '';
+            const previewAttr = isTrex ? 'data-trex-preview="1"' : isSpinosaurus ? 'data-spinosaurus-preview="1"' : '';
 
             if (!isDisc) {
               html += `
                 <div class="bestiary-card is-undiscovered" style="--dino-accent:${sp.accent};">
                   <div class="bestiary-head">
-                    <div class="bestiary-icon trex-preview-box" style="border-color:rgba(168,162,158,0.32); width:52px; height:52px; display:flex; align-items:center; justify-content:center; overflow:hidden;" ${isTrex ? 'data-trex-preview="1"' : ''}>
-                      ${isTrex ? '' : getDinoIconSVG(sp.id, 26, '#78716c')}
+                    <div class="bestiary-icon ${previewBoxClass}" style="border-color:rgba(168,162,158,0.32); width:52px; height:52px; display:flex; align-items:center; justify-content:center; overflow:hidden;" ${previewAttr}>
+                      ${isApex ? '' : getDinoIconSVG(sp.id, 26, '#78716c')}
                     </div>
                     <div style="flex:1; min-width:0;">
                       <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
@@ -13243,8 +13253,8 @@ export function initGameRuntime(hooks = {}) {
             html += `
               <div class="bestiary-card ${isHunted ? 'is-hunted' : ''}" style="--dino-accent:${sp.accent};">
                 <div class="bestiary-head">
-                  <div class="bestiary-icon trex-preview-box" style="width:52px; height:52px; display:flex; align-items:center; justify-content:center; overflow:hidden;" ${isTrex ? 'data-trex-preview="1"' : ''}>
-                    ${isTrex ? '' : getDinoIconSVG(sp.id, 28, sp.accent)}
+                  <div class="bestiary-icon ${previewBoxClass}" style="width:52px; height:52px; display:flex; align-items:center; justify-content:center; overflow:hidden;" ${previewAttr}>
+                    ${isApex ? '' : getDinoIconSVG(sp.id, 28, sp.accent)}
                   </div>
                   <div style="flex:1; min-width:0;">
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
@@ -16149,10 +16159,14 @@ export function initGameRuntime(hooks = {}) {
           document.getElementById('sheetSub').textContent = `${sp.tier} · Empf. KK ${fmtNum(dinoPower)} · [X: ${coordX}, Y: ${coordY}]`;
 
           const isTrex = sp.id === 'tyrannosaurus';
+          const isSpinosaurus = sp.id === 'spinosaurus';
+          const isApex = isTrex || isSpinosaurus;
+          const previewBoxClass = isTrex ? 'trex-preview-box' : isSpinosaurus ? 'spinosaurus-preview-box' : '';
+          const previewAttr = isTrex ? 'data-trex-preview="1"' : isSpinosaurus ? 'data-spinosaurus-preview="1"' : '';
           let html = `
             <div class="bestiary-head" style="padding:10px; border-radius:12px; background:rgba(16,13,11,0.85); border:1px solid var(--border-subtle);">
-              <div class="bestiary-icon trex-preview-box" style="--dino-accent:${sp.accent}; width:56px; height:56px; display:flex; align-items:center; justify-content:center; overflow:hidden;" ${isTrex ? 'data-trex-preview="1"' : ''}>
-                ${isTrex ? '' : getDinoIconSVG(sp.id, 28, sp.accent)}
+              <div class="bestiary-icon ${previewBoxClass}" style="--dino-accent:${sp.accent}; width:56px; height:56px; display:flex; align-items:center; justify-content:center; overflow:hidden;" ${previewAttr}>
+                ${isApex ? '' : getDinoIconSVG(sp.id, 28, sp.accent)}
               </div>
               <div style="flex:1; min-width:0;">
                 <div style="font-size:12px; color:var(--text-secondary); line-height:1.4;">${sp.desc}</div>
@@ -16368,6 +16382,9 @@ export function initGameRuntime(hooks = {}) {
           document.getElementById('sheetBody').innerHTML = html;
           if (isTrex && typeof window.initTrexPreviews === 'function') {
             window.initTrexPreviews();
+          }
+          if (isSpinosaurus && typeof window.initSpinosaurusPreviews === 'function') {
+            window.initSpinosaurusPreviews();
           }
         }
 
@@ -18082,7 +18099,7 @@ export function initGameRuntime(hooks = {}) {
 
           document.getElementById('battleModalBackdrop')?.classList.add('open');
 
-          if (battle.speciesId === 'tyrannosaurus' && typeof window.mountBattleDino3dPreview === 'function') {
+          if ((battle.speciesId === 'tyrannosaurus' || battle.speciesId === 'spinosaurus') && typeof window.mountBattleDino3dPreview === 'function') {
             const containerEl = document.getElementById('battleDinoVisualContainer');
             if (containerEl) {
               window.mountBattleDino3dPreview(containerEl, battle.speciesId);
