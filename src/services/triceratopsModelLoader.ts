@@ -30,30 +30,32 @@ let inFlightLoad: Promise<NormalizedTriceratopsTemplate | null> | null = null;
 let loadStatus: TriceratopsModelStatus = 'idle';
 
 function configureLoadedMaterial(mat: THREE.Material, maxAniso: number): void {
-  const std = mat as THREE.MeshStandardMaterial;
-  if (!std.map) {
-    std.color = new THREE.Color(0x5a6854);
-    std.roughness = 0.76;
-    std.metalness = 0.05;
-  }
-  if (std.map) {
-    std.map.colorSpace = THREE.SRGBColorSpace;
-    std.map.anisotropy = maxAniso;
-    std.map.needsUpdate = true;
-  }
-  if (std.emissiveMap) {
-    std.emissiveMap.colorSpace = THREE.SRGBColorSpace;
-    std.emissiveMap.anisotropy = maxAniso;
-    std.emissiveMap.needsUpdate = true;
-  }
-  if (std.normalMap) std.normalMap.anisotropy = maxAniso;
-  if (std.roughnessMap) std.roughnessMap.anisotropy = maxAniso;
-  if (std.metalnessMap) std.metalnessMap.anisotropy = maxAniso;
-  if (std.aoMap) std.aoMap.anisotropy = maxAniso;
-  if ('envMapIntensity' in std && typeof std.envMapIntensity === 'number') {
-    std.envMapIntensity = Math.max(0.75, Math.min(1.15, std.envMapIntensity || 0.88));
-  }
-  mat.needsUpdate = true;
+  try {
+    const std = mat as THREE.MeshStandardMaterial;
+    if (!std.map) {
+      std.color = new THREE.Color(0x5a6854);
+      std.roughness = 0.76;
+      std.metalness = 0.05;
+    }
+    if (std.map) {
+      std.map.colorSpace = THREE.SRGBColorSpace;
+      std.map.anisotropy = maxAniso;
+      std.map.needsUpdate = true;
+    }
+    if (std.emissiveMap) {
+      std.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+      std.emissiveMap.anisotropy = maxAniso;
+      std.emissiveMap.needsUpdate = true;
+    }
+    if (std.normalMap) std.normalMap.anisotropy = maxAniso;
+    if (std.roughnessMap) std.roughnessMap.anisotropy = maxAniso;
+    if (std.metalnessMap) std.metalnessMap.anisotropy = maxAniso;
+    if (std.aoMap) std.aoMap.anisotropy = maxAniso;
+    if ('envMapIntensity' in std && typeof std.envMapIntensity === 'number') {
+      std.envMapIntensity = Math.max(0.75, Math.min(1.15, std.envMapIntensity || 0.88));
+    }
+    mat.needsUpdate = true;
+  } catch {}
 }
 
 function normalizeTriceratopsScene(
@@ -61,49 +63,53 @@ function normalizeTriceratopsScene(
   animations: THREE.AnimationClip[],
   maxAniso: number
 ): NormalizedTriceratopsTemplate | null {
-  root.traverse((obj) => {
-    obj.layers.set(0);
-    if (obj instanceof THREE.Mesh) {
-      obj.castShadow = false;
-      obj.receiveShadow = false;
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      for (const m of mats) {
-        if (m) configureLoadedMaterial(m, maxAniso);
+  try {
+    root.traverse((obj) => {
+      obj.layers.set(0);
+      if (obj instanceof THREE.Mesh) {
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (m) configureLoadedMaterial(m, maxAniso);
+        }
       }
+    });
+
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(root);
+    if (box.isEmpty()) {
+      box.set(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 2, 1));
     }
-  });
 
-  root.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(root);
-  if (box.isEmpty()) return null;
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
 
-  const size = new THREE.Vector3();
-  const center = new THREE.Vector3();
-  box.getSize(size);
-  box.getCenter(center);
+    const maxDim = Math.max(size.x, size.y, size.z);
+    const baseScale = Number.isFinite(maxDim) && maxDim > 1e-4 ? TRICERATOPS_TARGET_LOCAL_SIZE / maxDim : 1.0;
+    const offsetX = -center.x * baseScale;
+    const offsetY = -box.min.y * baseScale;
+    const offsetZ = -center.z * baseScale;
+    const footprintRadius = THREE.MathUtils.clamp(
+      Math.max(size.x, size.z) * baseScale * 0.48,
+      0.95,
+      1.65
+    );
 
-  const maxDim = Math.max(size.x, size.y, size.z);
-  if (!Number.isFinite(maxDim) || maxDim < 1e-4) return null;
-
-  const baseScale = TRICERATOPS_TARGET_LOCAL_SIZE / maxDim;
-  const offsetX = -center.x * baseScale;
-  const offsetY = -box.min.y * baseScale;
-  const offsetZ = -center.z * baseScale;
-  const footprintRadius = THREE.MathUtils.clamp(
-    Math.max(size.x, size.z) * baseScale * 0.48,
-    0.95,
-    1.65
-  );
-
-  return {
-    scene: root,
-    animations,
-    baseScale,
-    offsetX,
-    offsetY,
-    offsetZ,
-    footprintRadius
-  };
+    return {
+      scene: root,
+      animations,
+      baseScale,
+      offsetX,
+      offsetY,
+      offsetZ,
+      footprintRadius
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function loadTriceratopsModelTemplate(maxAniso = 4): Promise<NormalizedTriceratopsTemplate | null> {
@@ -179,7 +185,17 @@ export function getCachedTriceratopsModelTemplate(): NormalizedTriceratopsTempla
 }
 
 export function createTriceratopsModelInstance(template: NormalizedTriceratopsTemplate): TriceratopsModelCloneResult {
-  const cloned = SkeletonUtils.clone(template.scene) as THREE.Group;
+  let cloned: THREE.Group;
+  try {
+    cloned = SkeletonUtils.clone(template.scene) as THREE.Group;
+  } catch {
+    cloned = template.scene.clone(true);
+  }
+  if (!cloned) {
+    cloned = new THREE.Group();
+    cloned.add(template.scene.clone(true));
+  }
+
   cloned.scale.setScalar(template.baseScale);
   cloned.position.set(template.offsetX, template.offsetY, template.offsetZ);
   cloned.traverse((obj) => {
@@ -190,23 +206,29 @@ export function createTriceratopsModelInstance(template: NormalizedTriceratopsTe
   pivotGroup.add(cloned);
 
   let mixer: THREE.AnimationMixer | null = null;
-  if (template.animations.length > 0) {
-    mixer = new THREE.AnimationMixer(cloned);
-    const preferredClip =
-      template.animations.find((clip) => /idle|stand|breath|wait|walk|action|Armature\|idle/i.test(clip.name)) ||
-      template.animations[0];
-    if (preferredClip) {
-      const action = mixer.clipAction(preferredClip);
-      action.timeScale = 0.85;
-      action.play();
+  try {
+    if (template.animations.length > 0) {
+      mixer = new THREE.AnimationMixer(cloned);
+      const preferredClip =
+        template.animations.find((clip) => /idle|stand|breath|wait|walk|action|Armature\|idle/i.test(clip.name)) ||
+        template.animations[0];
+      if (preferredClip) {
+        const action = mixer.clipAction(preferredClip);
+        action.timeScale = 0.85;
+        action.play();
+      }
     }
+  } catch {
+    mixer = null;
   }
 
   return { group: pivotGroup, mixer };
 }
 
 export function releaseTriceratopsModelInstance(mixer: THREE.AnimationMixer | null): void {
-  if (!mixer) return;
-  mixer.stopAllAction();
-  mixer.uncacheRoot(mixer.getRoot());
+  try {
+    if (!mixer) return;
+    mixer.stopAllAction();
+    mixer.uncacheRoot(mixer.getRoot());
+  } catch {}
 }

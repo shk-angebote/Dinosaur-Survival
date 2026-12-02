@@ -13222,6 +13222,7 @@ export function initGameRuntime(hooks = {}) {
             const isSpinosaurus = sp.id === 'spinosaurus';
             const isTriceratops = sp.id === 'triceratops';
             const is3dDino = isTrex || isSpinosaurus || isTriceratops;
+            const isApex = is3dDino;
             const previewBoxClass = isTrex ? 'trex-preview-box' : isSpinosaurus ? 'spinosaurus-preview-box' : isTriceratops ? 'triceratops-preview-box' : '';
             const previewAttr = isTrex ? 'data-trex-preview="1"' : isSpinosaurus ? 'data-spinosaurus-preview="1"' : isTriceratops ? 'data-triceratops-preview="1"' : '';
 
@@ -16167,9 +16168,10 @@ export function initGameRuntime(hooks = {}) {
 
           const isTrex = sp.id === 'tyrannosaurus';
           const isSpinosaurus = sp.id === 'spinosaurus';
-          const isApex = isTrex || isSpinosaurus;
-          const previewBoxClass = isTrex ? 'trex-preview-box' : isSpinosaurus ? 'spinosaurus-preview-box' : '';
-          const previewAttr = isTrex ? 'data-trex-preview="1"' : isSpinosaurus ? 'data-spinosaurus-preview="1"' : '';
+          const isTriceratops = sp.id === 'triceratops';
+          const isApex = isTrex || isSpinosaurus || isTriceratops;
+          const previewBoxClass = isTrex ? 'trex-preview-box' : isSpinosaurus ? 'spinosaurus-preview-box' : isTriceratops ? 'triceratops-preview-box' : '';
+          const previewAttr = isTrex ? 'data-trex-preview="1"' : isSpinosaurus ? 'data-spinosaurus-preview="1"' : isTriceratops ? 'data-triceratops-preview="1"' : '';
           let html = `
             <div class="bestiary-head" style="padding:10px; border-radius:12px; background:rgba(16,13,11,0.85); border:1px solid var(--border-subtle);">
               <div class="bestiary-icon ${previewBoxClass}" style="--dino-accent:${sp.accent}; width:56px; height:56px; display:flex; align-items:center; justify-content:center; overflow:hidden;" ${previewAttr}>
@@ -16392,6 +16394,9 @@ export function initGameRuntime(hooks = {}) {
           }
           if (isSpinosaurus && typeof window.initSpinosaurusPreviews === 'function') {
             window.initSpinosaurusPreviews();
+          }
+          if (isTriceratops && typeof window.initTriceratopsPreviews === 'function') {
+            window.initTriceratopsPreviews();
           }
         }
 
