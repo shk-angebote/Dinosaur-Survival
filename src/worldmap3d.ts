@@ -15,6 +15,13 @@ import {
   releaseSpinosaurusModelInstance,
   type NormalizedSpinosaurusTemplate
 } from './services/spinosaurusModelLoader';
+import {
+  createTriceratopsModelInstance,
+  getCachedTriceratopsModelTemplate,
+  loadTriceratopsModelTemplate,
+  releaseTriceratopsModelInstance,
+  type NormalizedTriceratopsTemplate
+} from './services/triceratopsModelLoader';
 
 export interface WorldMapSettlementItem {
   id: string;
@@ -1117,7 +1124,7 @@ function buildWildDinoModel(accentHex: string, speciesId: string, mats: WorldMat
   return g;
 }
 
-type DinoRenderMode = 'procedural' | 'trex_2d_fallback' | 'trex_glb' | 'spinosaurus_2d_fallback' | 'spinosaurus_glb';
+type DinoRenderMode = 'procedural' | 'trex_2d_fallback' | 'trex_glb' | 'spinosaurus_2d_fallback' | 'spinosaurus_glb' | 'triceratops_2d_fallback' | 'triceratops_glb';
 
 /**
  * Generates a crisp 256×256 transparent canvas texture rendering the game's canonical
@@ -1431,6 +1438,151 @@ function buildSpinosaurusGlbVisual(
   return { group: g, mixer: instance.mixer };
 }
 
+function createTriceratopsFallbackSpriteTexture(maxAniso: number): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, size, size);
+    const radial = ctx.createRadialGradient(128, 134, 18, 128, 134, 108);
+    radial.addColorStop(0, 'rgba(26, 36, 24, 0.88)');
+    radial.addColorStop(0.68, 'rgba(18, 28, 17, 0.62)');
+    radial.addColorStop(0.9, 'rgba(101, 163, 13, 0.28)');
+    radial.addColorStop(1, 'rgba(101, 163, 13, 0)');
+    ctx.fillStyle = radial;
+    ctx.beginPath();
+    ctx.arc(128, 134, 108, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(101, 163, 13, 0.62)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(128, 134, 92, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(32, 34);
+    ctx.scale(8.0, 8.0);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const bodyPath = new Path2D('M2 17c4-1 6-5 9-5l3-6h6l1 3-3 1 2 2-4 1-1 4-3 1');
+    const legsPath = new Path2D('M10 15v5M14 15l2 5');
+    const eyePath = new Path2D('M16 8h1');
+
+    ctx.fillStyle = 'rgba(63, 98, 18, 0.78)';
+    ctx.fill(bodyPath);
+
+    ctx.shadowColor = 'rgba(101, 163, 13, 0.72)';
+    ctx.shadowBlur = 2.2;
+    ctx.strokeStyle = '#65a30d';
+    ctx.lineWidth = 2.15;
+    ctx.stroke(bodyPath);
+    ctx.stroke(legsPath);
+
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#fde68a';
+    ctx.lineWidth = 2.2;
+    ctx.stroke(eyePath);
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function buildTriceratops2DSpriteFallback(
+  accentHex: string,
+  texture: THREE.Texture,
+  mats: WorldMats
+): { group: THREE.Group; fallbackPivot: THREE.Group } {
+  const g = new THREE.Group();
+  const camPitch = Math.atan2(FIXED_CAM_DIR.y, FIXED_CAM_DIR.z);
+
+  const contactShadow = new THREE.Mesh(new THREE.CircleGeometry(1.24, 24), mats.shadowDisc);
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.scale.set(1.12, 0.86, 1);
+  contactShadow.position.set(0, 0.04, 0.04);
+  contactShadow.renderOrder = 1;
+  g.add(contactShadow);
+
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(accentHex || '#65a30d'),
+    transparent: true,
+    opacity: 0.62,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.02, 1.24, 24), ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.055;
+  g.add(ring);
+
+  const fallbackPivot = new THREE.Group();
+  fallbackPivot.position.set(0, 0.05, 0.04);
+  g.add(fallbackPivot);
+
+  const spriteSize = 2.45;
+  const planeGeo = new THREE.PlaneGeometry(spriteSize, spriteSize);
+  planeGeo.translate(0, spriteSize * 0.44, 0);
+  const spriteMat = new THREE.MeshBasicMaterial({
+    map: texture,
+    transparent: true,
+    alphaTest: 0.06,
+    depthWrite: true
+  });
+  const spriteMesh = new THREE.Mesh(planeGeo, spriteMat);
+  spriteMesh.rotation.x = -camPitch;
+  spriteMesh.renderOrder = 3;
+  fallbackPivot.add(spriteMesh);
+
+  return { group: g, fallbackPivot };
+}
+
+function buildTriceratopsGlbVisual(
+  template: NormalizedTriceratopsTemplate,
+  accentHex: string,
+  mats: WorldMats
+): { group: THREE.Group; mixer: THREE.AnimationMixer | null } {
+  const g = new THREE.Group();
+
+  const shadowRadius = Math.max(1.12, template.footprintRadius * 1.16);
+  const contactShadow = new THREE.Mesh(new THREE.CircleGeometry(shadowRadius, 24), mats.shadowDisc);
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.scale.set(1.12, 0.88, 1);
+  contactShadow.position.set(0, 0.04, 0.04);
+  contactShadow.renderOrder = 1;
+  g.add(contactShadow);
+
+  const ringInner = Math.max(1.04, template.footprintRadius * 0.96);
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(accentHex || '#65a30d'),
+    transparent: true,
+    opacity: 0.56,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(ringInner, ringInner + 0.22, 24), ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.055;
+  g.add(ring);
+
+  const instance = createTriceratopsModelInstance(template);
+  instance.group.rotation.y = Math.PI * 0.22;
+  g.add(instance.group);
+
+  return { group: g, mixer: instance.mixer };
+}
+
 function disposeDinoVisualRoot(
   visualRoot: THREE.Group,
   renderMode: DinoRenderMode,
@@ -1438,9 +1590,10 @@ function disposeDinoVisualRoot(
   sharedShadowMat: THREE.Material,
   sharedSpriteTex: THREE.Texture | null
 ): void {
-  if (renderMode === 'trex_glb' || renderMode === 'spinosaurus_glb') {
+  if (renderMode === 'trex_glb' || renderMode === 'spinosaurus_glb' || renderMode === 'triceratops_glb') {
     if (renderMode === 'trex_glb') releaseTrexModelInstance(mixer);
-    else releaseSpinosaurusModelInstance(mixer);
+    else if (renderMode === 'spinosaurus_glb') releaseSpinosaurusModelInstance(mixer);
+    else releaseTriceratopsModelInstance(mixer);
     // Dispose only the local shadow/ring meshes added around the shared GLB clone
     for (const child of visualRoot.children) {
       if (child instanceof THREE.Mesh) {
@@ -2070,6 +2223,11 @@ class WorldMap3DController implements WorldMap3DAPI {
           this.upgradeSpinosaurusEntriesToGlb(tpl);
         }
       });
+      void loadTriceratopsModelTemplate(maxAniso).then((tpl) => {
+        if (tpl && this.initialized) {
+          this.upgradeTriceratopsEntriesToGlb(tpl);
+        }
+      });
 
       return true;
     } catch {
@@ -2091,6 +2249,15 @@ class WorldMap3DController implements WorldMap3DAPI {
       this.spinosaurusFallbackTexture = createSpinosaurusFallbackSpriteTexture(this.maxAniso);
     }
     return this.spinosaurusFallbackTexture;
+  }
+
+  private triceratopsFallbackTexture: THREE.Texture | null = null;
+
+  private getTriceratopsFallbackTexture(): THREE.Texture {
+    if (!this.triceratopsFallbackTexture) {
+      this.triceratopsFallbackTexture = createTriceratopsFallbackSpriteTexture(this.maxAniso);
+    }
+    return this.triceratopsFallbackTexture;
   }
 
   private buildDinoVisual(
@@ -2137,6 +2304,25 @@ class WorldMap3DController implements WorldMap3DAPI {
       return {
         visualRoot: fallbackBuilt.group,
         renderMode: 'spinosaurus_2d_fallback',
+        mixer: null,
+        fallbackPivot: fallbackBuilt.fallbackPivot
+      };
+    }
+    if (speciesId === 'triceratops') {
+      const tpl = getCachedTriceratopsModelTemplate();
+      if (tpl) {
+        const glbBuilt = buildTriceratopsGlbVisual(tpl, accentHex, mats);
+        return {
+          visualRoot: glbBuilt.group,
+          renderMode: 'triceratops_glb',
+          mixer: glbBuilt.mixer,
+          fallbackPivot: null
+        };
+      }
+      const fallbackBuilt = buildTriceratops2DSpriteFallback(accentHex, this.getTriceratopsFallbackTexture(), mats);
+      return {
+        visualRoot: fallbackBuilt.group,
+        renderMode: 'triceratops_2d_fallback',
         mixer: null,
         fallbackPivot: fallbackBuilt.fallbackPivot
       };
@@ -2196,6 +2382,34 @@ class WorldMap3DController implements WorldMap3DAPI {
       entry.root.add(glbBuilt.group);
       entry.visualRoot = glbBuilt.group;
       entry.renderMode = 'spinosaurus_glb';
+      entry.mixer = glbBuilt.mixer;
+      entry.fallbackPivot = null;
+      upgraded = true;
+    }
+    if (upgraded && this.visible && this.renderer && this.scene && this.camera) {
+      this.renderer.render(this.scene, this.camera);
+    }
+  }
+
+  private upgradeTriceratopsEntriesToGlb(template: NormalizedTriceratopsTemplate): void {
+    if (!this.mats) return;
+    const mats = this.mats;
+    let upgraded = false;
+    for (const entry of this.dinoEntries.values()) {
+      if (entry.speciesId !== 'triceratops' || entry.renderMode === 'triceratops_glb') continue;
+      entry.root.remove(entry.visualRoot);
+      disposeDinoVisualRoot(
+        entry.visualRoot,
+        entry.renderMode,
+        entry.mixer,
+        mats.shadowDisc,
+        this.triceratopsFallbackTexture
+      );
+      const glbBuilt = buildTriceratopsGlbVisual(template, entry.accent, mats);
+      entry.root.rotation.y = 0;
+      entry.root.add(glbBuilt.group);
+      entry.visualRoot = glbBuilt.group;
+      entry.renderMode = 'triceratops_glb';
       entry.mixer = glbBuilt.mixer;
       entry.fallbackPivot = null;
       upgraded = true;
@@ -3654,7 +3868,7 @@ export function cleanupBattleDino3dPreview(): void {
 
 export function mountBattleDino3dPreview(containerEl: HTMLElement, speciesId: string): void {
   cleanupBattleDino3dPreview();
-  if (!containerEl || (speciesId !== 'tyrannosaurus' && speciesId !== 'spinosaurus')) return;
+  if (!containerEl || (speciesId !== 'tyrannosaurus' && speciesId !== 'spinosaurus' && speciesId !== 'triceratops')) return;
 
   const width = Math.max(64, containerEl.clientWidth || 76);
   const height = Math.max(64, containerEl.clientHeight || 76);
@@ -3683,11 +3897,16 @@ export function mountBattleDino3dPreview(containerEl: HTMLElement, speciesId: st
   rimLight.position.set(-3, 2, -3);
   scene.add(rimLight);
 
-  const tpl = speciesId === 'tyrannosaurus' ? getCachedTrexModelTemplate() : getCachedSpinosaurusModelTemplate();
+  const tpl = 
+    speciesId === 'tyrannosaurus' ? getCachedTrexModelTemplate() :
+    speciesId === 'spinosaurus' ? getCachedSpinosaurusModelTemplate() :
+    getCachedTriceratopsModelTemplate();
+
   if (tpl) {
-    const instance = speciesId === 'tyrannosaurus' 
-      ? createTrexModelInstance(tpl as NormalizedTrexTemplate) 
-      : createSpinosaurusModelInstance(tpl as NormalizedSpinosaurusTemplate);
+    const instance = 
+      speciesId === 'tyrannosaurus' ? createTrexModelInstance(tpl as NormalizedTrexTemplate) :
+      speciesId === 'spinosaurus' ? createSpinosaurusModelInstance(tpl as NormalizedSpinosaurusTemplate) :
+      createTriceratopsModelInstance(tpl as NormalizedTriceratopsTemplate);
     instance.group.position.set(0, 0, 0);
     instance.group.rotation.y = Math.PI * 0.25;
     scene.add(instance.group);
@@ -3718,7 +3937,11 @@ export function mountBattleDino3dPreview(containerEl: HTMLElement, speciesId: st
       animId
     };
   } else {
-    const loaderFn = speciesId === 'tyrannosaurus' ? loadTrexModelTemplate : loadSpinosaurusModelTemplate;
+    const loaderFn = 
+      speciesId === 'tyrannosaurus' ? loadTrexModelTemplate :
+      speciesId === 'spinosaurus' ? loadSpinosaurusModelTemplate :
+      loadTriceratopsModelTemplate;
+
     void loaderFn().then((loadedTpl) => {
       if (loadedTpl && containerEl.isConnected && (!activeBattlePreview || activeBattlePreview.renderer === renderer)) {
         mountBattleDino3dPreview(containerEl, speciesId);
@@ -3943,5 +4166,112 @@ export function initSpinosaurusPreviews(): void {
 (window as any).mountSpinosaurus3dPreview = mountSpinosaurus3dPreview;
 (window as any).cleanupSpinosaurusPreviews = cleanupSpinosaurusPreviews;
 (window as any).initSpinosaurusPreviews = initSpinosaurusPreviews;
+
+interface TriceratopsPreviewInstance {
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  mixer: THREE.AnimationMixer | null;
+  animId: number;
+  container: HTMLElement;
+}
+
+const activeTriceratopsPreviews = new Set<TriceratopsPreviewInstance>();
+
+export function cleanupTriceratopsPreviews(): void {
+  for (const prev of activeTriceratopsPreviews) {
+    if (prev.animId) cancelAnimationFrame(prev.animId);
+    if (prev.mixer) releaseTriceratopsModelInstance(prev.mixer);
+    prev.renderer.dispose();
+    prev.renderer.domElement?.remove();
+  }
+  activeTriceratopsPreviews.clear();
+}
+
+export function mountTriceratops3dPreview(containerEl: HTMLElement): void {
+  if (!containerEl || !containerEl.isConnected) return;
+  const width = Math.max(48, containerEl.clientWidth || 54);
+  const height = Math.max(48, containerEl.clientHeight || 54);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.setSize(width, height, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.domElement.style.width = '100%';
+  renderer.domElement.style.height = '100%';
+  renderer.domElement.style.display = 'block';
+  containerEl.innerHTML = '';
+  containerEl.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 50);
+  camera.position.set(0, 1.35, 2.95);
+  camera.lookAt(0, 0.78, 0);
+
+  const ambient = new THREE.AmbientLight(0xffe4c4, 1.45);
+  scene.add(ambient);
+  const dirLight = new THREE.DirectionalLight(0xffeedd, 2.4);
+  dirLight.position.set(3, 5, 4);
+  scene.add(dirLight);
+  const rimLight = new THREE.DirectionalLight(0x88b4e6, 0.7);
+  rimLight.position.set(-3, 2, -3);
+  scene.add(rimLight);
+
+  const instancePreview: TriceratopsPreviewInstance = {
+    renderer,
+    scene,
+    mixer: null,
+    animId: 0,
+    container: containerEl
+  };
+  activeTriceratopsPreviews.add(instancePreview);
+
+  const tpl = getCachedTriceratopsModelTemplate();
+  if (tpl) {
+    const instance = createTriceratopsModelInstance(tpl);
+    instance.group.position.set(0, 0, 0);
+    instance.group.rotation.y = Math.PI * 0.22;
+    scene.add(instance.group);
+    instancePreview.mixer = instance.mixer;
+
+    let lastT = performance.now();
+    const animate = () => {
+      if (!containerEl.isConnected || !activeTriceratopsPreviews.has(instancePreview)) return;
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+
+      if (instance.mixer) {
+        instance.mixer.update(dt);
+      }
+      instance.group.rotation.y += dt * 0.48;
+
+      renderer.render(scene, camera);
+      instancePreview.animId = requestAnimationFrame(animate);
+    };
+    instancePreview.animId = requestAnimationFrame(animate);
+  } else {
+    void loadTriceratopsModelTemplate().then((loadedTpl) => {
+      if (loadedTpl && containerEl.isConnected && activeTriceratopsPreviews.has(instancePreview)) {
+        mountTriceratops3dPreview(containerEl);
+      }
+    });
+  }
+}
+
+export function initTriceratopsPreviews(): void {
+  cleanupTriceratopsPreviews();
+  setTimeout(() => {
+    const boxes = document.querySelectorAll('.triceratops-preview-box[data-triceratops-preview="1"]');
+    boxes.forEach((box) => {
+      if (box instanceof HTMLElement) {
+        mountTriceratops3dPreview(box);
+      }
+    });
+  }, 35);
+}
+
+(window as any).mountTriceratops3dPreview = mountTriceratops3dPreview;
+(window as any).cleanupTriceratopsPreviews = cleanupTriceratopsPreviews;
+(window as any).initTriceratopsPreviews = initTriceratopsPreviews;
 
 

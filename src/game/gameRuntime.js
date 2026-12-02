@@ -13073,6 +13073,9 @@ export function initGameRuntime(hooks = {}) {
             if (typeof window.initSpinosaurusPreviews === 'function') {
               window.initSpinosaurusPreviews();
             }
+            if (typeof window.initTriceratopsPreviews === 'function') {
+              window.initTriceratopsPreviews();
+            }
             return;
           }
           if (typeof window.cleanupTrexPreviews === 'function') {
@@ -13080,6 +13083,9 @@ export function initGameRuntime(hooks = {}) {
           }
           if (typeof window.cleanupSpinosaurusPreviews === 'function') {
             window.cleanupSpinosaurusPreviews();
+          }
+          if (typeof window.cleanupTriceratopsPreviews === 'function') {
+            window.cleanupTriceratopsPreviews();
           }
 
           if (scoutLvl === 0) {
@@ -13214,9 +13220,10 @@ export function initGameRuntime(hooks = {}) {
             const maxPower = getDinoCombatPower(sp, sp.levelRange[1]);
             const isTrex = sp.id === 'tyrannosaurus';
             const isSpinosaurus = sp.id === 'spinosaurus';
-            const isApex = isTrex || isSpinosaurus;
-            const previewBoxClass = isTrex ? 'trex-preview-box' : isSpinosaurus ? 'spinosaurus-preview-box' : '';
-            const previewAttr = isTrex ? 'data-trex-preview="1"' : isSpinosaurus ? 'data-spinosaurus-preview="1"' : '';
+            const isTriceratops = sp.id === 'triceratops';
+            const is3dDino = isTrex || isSpinosaurus || isTriceratops;
+            const previewBoxClass = isTrex ? 'trex-preview-box' : isSpinosaurus ? 'spinosaurus-preview-box' : isTriceratops ? 'triceratops-preview-box' : '';
+            const previewAttr = isTrex ? 'data-trex-preview="1"' : isSpinosaurus ? 'data-spinosaurus-preview="1"' : isTriceratops ? 'data-triceratops-preview="1"' : '';
 
             if (!isDisc) {
               html += `
@@ -18099,7 +18106,7 @@ export function initGameRuntime(hooks = {}) {
 
           document.getElementById('battleModalBackdrop')?.classList.add('open');
 
-          if ((battle.speciesId === 'tyrannosaurus' || battle.speciesId === 'spinosaurus') && typeof window.mountBattleDino3dPreview === 'function') {
+          if ((battle.speciesId === 'tyrannosaurus' || battle.speciesId === 'spinosaurus' || battle.speciesId === 'triceratops') && typeof window.mountBattleDino3dPreview === 'function') {
             const containerEl = document.getElementById('battleDinoVisualContainer');
             if (containerEl) {
               window.mountBattleDino3dPreview(containerEl, battle.speciesId);
