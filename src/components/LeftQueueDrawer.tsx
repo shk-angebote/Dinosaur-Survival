@@ -127,10 +127,32 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
   const [expanded, setExpanded] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<DrawerTab>('settlement');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [containerLeftPx, setContainerLeftPx] = useState<number>(0);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const updatePosition = () => {
+      const shellEl = document.getElementById('appShell');
+      if (shellEl) {
+        const rect = shellEl.getBoundingClientRect();
+        setContainerLeftPx(Math.max(0, rect.left));
+      } else {
+        setContainerLeftPx(0);
+      }
+    };
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    const obs = new ResizeObserver(updatePosition);
+    const shellEl = document.getElementById('appShell');
+    if (shellEl) obs.observe(shellEl);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      obs.disconnect();
+    };
   }, []);
 
   if (!visible) return null;
@@ -190,10 +212,11 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
 
   return (
     <div
-      className="fixed left-0 top-1/2 -translate-y-1/2 z-[85] select-none pointer-events-none"
+      className="fixed top-1/2 -translate-y-1/2 z-[85] select-none pointer-events-none"
+      style={{ left: `${containerLeftPx}px` }}
       aria-label="Siedlungs- und Wildnis-Übersicht"
     >
-      {/* Eingeklappter Pfeil-Button am linken Bildschirmrand (Pfeil bleibt exakt vertikal zentriert) */}
+      {/* Eingeklappter Pfeil-Button an der linken Kante des Spielfelds (vertikal mittig) */}
       {!expanded && (
         <div className="relative">
           <button
@@ -216,11 +239,6 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
               <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-[#140f0c] bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.9)]" />
             )}
           </button>
-          {nextMarchUnlock !== null && (
-            <div className="pointer-events-none absolute left-0 top-[calc(100%+6px)] whitespace-nowrap rounded-r-lg border border-l-0 border-amber-500/30 bg-[#140f0c]/88 px-2 py-1 text-[9.5px] font-semibold leading-tight text-amber-200/90 shadow-[0_4px_12px_rgba(0,0,0,0.65)] backdrop-blur-sm">
-              Nächste ab Feuer St. {nextMarchUnlock}
-            </div>
-          )}
         </div>
       )}
 
@@ -734,6 +752,13 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                     {marches.length}/{maxMarches} aktiv
                   </span>
                 </div>
+
+                {nextMarchUnlock !== null && (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-950/40 px-2.5 py-1.5 text-[10.5px] font-semibold text-amber-200/95 flex items-center justify-between gap-1 shadow-inner">
+                    <span>Nächste Marschschlange</span>
+                    <span className="font-bold text-amber-300">ab Feuer St. {nextMarchUnlock}</span>
+                  </div>
+                )}
 
                 <div className="space-y-1.5">
                   {[1, 2, 3, 4, 5, 6].map((slotNum) => {
