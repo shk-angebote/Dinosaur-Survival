@@ -16,6 +16,7 @@ import {
   type OfferTabId,
 } from '../shared/offersCatalog';
 import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
+import { useI18n } from '../shared/i18n';
 
 export interface OffersExternalOpenRequest {
   tab?: OfferTabId;
@@ -49,6 +50,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
   onGrantRewards,
   onPermanentSecondQueueUnlocked,
 }) => {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<OfferTabId>('starter');
   const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
@@ -224,11 +226,11 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
           </svg>
           {showHudBadge && (
             <span className="offers-hud-badge mono">
-              {hasUnseen ? 'NEU' : starterAvailableCount}
+              {hasUnseen ? t('hud.new') : starterAvailableCount}
             </span>
           )}
         </span>
-        <span className="events-hud-label">Angebote</span>
+        <span className="events-hud-label">{t('hud.offers')}</span>
       </button>
 
       {open && (
@@ -236,7 +238,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
           className="events-modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Angebote"
+          aria-label={t('offers.title')}
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               setConfirmPkg(null);
@@ -247,7 +249,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
           <aside id="offers-shop-modal" className="events-modal offers-modal">
             <div className="volc-hud-header">
               <div className="volc-hud-heading-block">
-                <h2 className="volc-hud-title">Angebote</h2>
+                <h2 className="volc-hud-title">{t('offers.title')}</h2>
                 <p className="volc-hud-meta">
                   <span>{activeTabDef.subtitle}</span>
                 </p>

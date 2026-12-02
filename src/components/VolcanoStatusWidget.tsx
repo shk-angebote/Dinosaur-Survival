@@ -12,6 +12,7 @@ import {
 import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
 import { VolcanoStrengthChart } from './VolcanoStrengthChart';
 import { useTabSwipe } from '../hooks/useTabSwipe';
+import { useI18n } from '../shared/i18n';
 
 interface VolcanoStatusWidgetProps {
   visible?: boolean;
@@ -116,6 +117,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
 }) => {
   const { session, volcano, alliances, allianceNodes, myAlliance, refreshVolcanoState } =
     useMultiplayer();
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [activeEventTab, setActiveEventTab] = useState<EventTabId>('volcano');
   const [activeTab, setActiveTab] = useState<PanelTab>('control');
@@ -389,7 +391,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
     () => [
       {
         id: 'volcano',
-        label: 'Schlacht um die Vulkan Zitadelle',
+        label: t('events.tab.volcano'),
         leading: (
           <span
             className={`events-tab-dot${isBattle ? ' is-battle' : ' is-peace'}`}
@@ -400,7 +402,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
       },
       {
         id: 'buffs',
-        label: 'Vulkan-Buffs',
+        label: t('events.tab.buffs'),
         leading: (
           <span
             className={`events-tab-dot${isBuffBeneficiary ? ' is-buff-live' : ' is-territory'}`}
@@ -417,7 +419,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
       },
       {
         id: 'territory',
-        label: 'Gebietseroberung',
+        label: t('events.tab.territory'),
         leading: <span className="events-tab-dot is-territory" aria-hidden="true" />,
         trailing: (
           <span className="events-tab-timer mono">
@@ -435,6 +437,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
       liveBuffs.troopSpeedPct,
       claimedNodesTotal,
       allianceNodes.length,
+      t,
     ]
   );
 
@@ -478,7 +481,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
           </svg>
           {isBattle && <span className="events-hud-live-dot" />}
         </span>
-        <span className="events-hud-label">Events</span>
+        <span className="events-hud-label">{t('hud.events')}</span>
       </button>
 
       {open && (
@@ -486,7 +489,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
           className="events-modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Events"
+          aria-label={t('events.title')}
           onClick={(e) => {
             if (e.target === e.currentTarget) setOpen(false);
           }}
@@ -494,7 +497,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
           <aside id="events-hub-modal" className="events-modal">
             <div className="volc-hud-header">
               <div className="volc-hud-heading-block">
-                <h2 className="volc-hud-title">Events</h2>
+                <h2 className="volc-hud-title">{t('events.title')}</h2>
                 <p className="volc-hud-meta">
                   <span>
                     {activeEventTab === 'volcano'

@@ -5,6 +5,7 @@ import type {
   TroopKey,
   TroopTrainingSnapshot,
 } from '../game/gameRuntime';
+import { useI18n } from '../shared/i18n';
 
 interface LeftQueueDrawerProps {
   visible: boolean;
@@ -45,12 +46,13 @@ function calcProgressPct(startedAt: number, endsAt: number, nowMs: number): numb
 
 const TROOP_ROWS: Array<{
   key: TroopKey;
+  labelKey: string;
   label: string;
   iconType: 'clubman' | 'slinger' | 'dinorider';
 }> = [
-  { key: 'clubman', label: 'Keulenschwinger', iconType: 'clubman' },
-  { key: 'slinger', label: 'Steinschleuderer', iconType: 'slinger' },
-  { key: 'dinorider', label: 'Dinoreiter', iconType: 'dinorider' },
+  { key: 'clubman', labelKey: 'troop.clubman', label: 'Keulenschwinger', iconType: 'clubman' },
+  { key: 'slinger', labelKey: 'troop.slinger', label: 'Steinschleuderer', iconType: 'slinger' },
+  { key: 'dinorider', labelKey: 'troop.dinorider', label: 'Dinoreiter', iconType: 'dinorider' },
 ];
 
 const ActionJumpButton: React.FC<{
@@ -87,7 +89,8 @@ const ActionJumpButton: React.FC<{
 const SpeedupActionButton: React.FC<{
   onClick: () => void;
   title: string;
-}> = ({ onClick, title }) => (
+  label?: string;
+}> = ({ onClick, title, label = 'Beschleunigen' }) => (
   <button
     type="button"
     onClick={onClick}
@@ -107,7 +110,7 @@ const SpeedupActionButton: React.FC<{
     >
       <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
     </svg>
-    <span>Beschleunigen</span>
+    <span>{label}</span>
   </button>
 );
 
@@ -124,6 +127,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
   onOpenSpeedup,
   onOpenSecondQueueUnlock,
 }) => {
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<DrawerTab>('settlement');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -257,7 +261,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                     : 'border-stone-700/70 bg-stone-900/75 text-stone-300 hover:border-amber-500/40 hover:text-amber-200'
                 }`}
               >
-                Siedlung
+                {t('drawer.tab.settlement')}
                 {settlementAlert && (
                   <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-red-500 shadow-[0_0_5px_rgba(239,68,68,0.9)]" />
                 )}
@@ -272,7 +276,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                     : 'border-stone-700/70 bg-stone-900/75 text-stone-300 hover:border-amber-500/40 hover:text-amber-200'
                 }`}
               >
-                Wildnis
+                {t('drawer.tab.wilderness')}
                 {wildernessAlert && (
                   <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-400 shadow-[0_0_5px_rgba(251,191,36,0.9)]" />
                 )}
@@ -287,7 +291,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                     : 'border-stone-700/70 bg-stone-900/75 text-stone-300 hover:border-amber-500/40 hover:text-amber-200'
                 }`}
               >
-                Täglich
+                {t('drawer.tab.daily')}
                 {dailyAlert && (
                   <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-red-500 shadow-[0_0_5px_rgba(239,68,68,0.9)]" />
                 )}
@@ -314,7 +318,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                       <path d="M5 21V7l3-2 3 2v14" />
                       <path d="M13 21V11l3-2 3 2v10" />
                     </svg>
-                    <span>Bauschleife</span>
+                    <span>{t('drawer.buildQueue')}</span>
                   </div>
 
                   {/* Bauschleife 1 */}
@@ -338,8 +342,8 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                     <div className="min-w-0 flex-1 text-center">
                       <div className="truncate text-[11.5px] font-extrabold text-stone-100">
                         {activeBuild
-                          ? `${activeBuild.buildingName} St. ${activeBuild.targetLevel}`
-                          : 'Bauschleife 1'}
+                          ? `${activeBuild.buildingName} ${t('hud.levelShort')} ${activeBuild.targetLevel}`
+                          : t('drawer.buildSlot1')}
                       </div>
                       {activeBuild ? (
                         <>
@@ -360,12 +364,13 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                           </div>
                           <SpeedupActionButton
                             onClick={() => onOpenSpeedup('build', activeBuild.buildingId)}
-                            title={`${activeBuild.buildingName} mit Beschleunigern verkürzen`}
+                            title={`${activeBuild.buildingName} (${t('drawer.speedup')})`}
+                            label={t('drawer.speedup')}
                           />
                         </>
                       ) : (
                         <div className="text-[11px] font-semibold text-stone-400">
-                          Leer
+                          {t('drawer.empty')}
                         </div>
                       )}
                     </div>
@@ -441,8 +446,8 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                     <div className="min-w-0 flex-1 text-center">
                       <div className="truncate text-[11.5px] font-extrabold text-stone-100">
                         {activeBuild2
-                          ? `${activeBuild2.buildingName} St. ${activeBuild2.targetLevel}`
-                          : 'Bauschleife 2'}
+                          ? `${activeBuild2.buildingName} ${t('hud.levelShort')} ${activeBuild2.targetLevel}`
+                          : t('drawer.buildSlot2')}
                       </div>
 
                       {activeBuild2 ? (
@@ -464,33 +469,34 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                           </div>
                           <div className="mt-0.5 text-[9.5px] font-bold text-amber-300/90">
                             {secondQueuePermanent
-                              ? 'Dauerhaft aktiv'
+                              ? t('drawer.permanentActive')
                               : secondQueueTimedActive && secondQueueUntil
-                              ? `Schleife: ${formatCountdown(secondQueueUntil - nowMs)}`
-                              : 'Abgelaufen · Baut regulär zu Ende'}
+                              ? `${formatCountdown(secondQueueUntil - nowMs)}`
+                              : t('drawer.expiredCompleting')}
                           </div>
                           <SpeedupActionButton
                             onClick={() => onOpenSpeedup('build', activeBuild2.buildingId)}
-                            title={`${activeBuild2.buildingName} mit Beschleunigern verkürzen`}
+                            title={`${activeBuild2.buildingName} (${t('drawer.speedup')})`}
+                            label={t('drawer.speedup')}
                           />
                         </>
                       ) : secondQueueUnlocked ? (
                         <>
                           <div className="text-[11px] font-semibold text-stone-300">
-                            Leer
+                            {t('drawer.empty')}
                           </div>
                           <div className="font-mono text-[9.5px] font-bold text-amber-300/95">
                             {secondQueuePermanent
-                              ? 'Dauerhaft freigeschaltet'
+                              ? t('drawer.permanentUnlocked')
                               : secondQueueUntil
-                              ? `Aktiv · ${formatCountdown(secondQueueUntil - nowMs)}`
-                              : 'Aktiv'}
+                              ? `${t('drawer.active')} · ${formatCountdown(secondQueueUntil - nowMs)}`
+                              : t('drawer.active')}
                           </div>
                         </>
                       ) : (
                         <>
                           <div className="text-[10.5px] font-semibold text-stone-400">
-                            Gesperrt
+                            {t('drawer.locked')}
                           </div>
                           <button
                             type="button"
@@ -500,7 +506,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                             }}
                             className="mt-1 inline-flex w-full items-center justify-center rounded-lg border border-amber-400/55 bg-gradient-to-b from-amber-500/30 via-orange-600/35 to-amber-950/70 px-2 py-1 text-[10px] font-extrabold tracking-wide text-amber-100 hover:border-amber-300 hover:from-amber-500/45 active:scale-[0.98] transition"
                           >
-                            Freischalten
+                            {t('drawer.unlock')}
                           </button>
                         </>
                       )}
@@ -509,7 +515,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                     {activeBuild2 ? (
                       <ActionJumpButton
                         onClick={() => onOpenBuilding(activeBuild2.buildingId)}
-                        title={`Zu ${activeBuild2.buildingName} springen`}
+                        title={activeBuild2.buildingName}
                         showDot={false}
                       />
                     ) : secondQueueUnlocked ? (
@@ -517,13 +523,13 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                         onClick={() =>
                           onOpenBuilding(queues?.nextUpgradeableBuildingId || 'bonfire')
                         }
-                        title="Gebäude-Ausbau in Bauschleife 2 starten"
+                        title={t('drawer.buildSlot2')}
                         showDot={true}
                       />
                     ) : (
                       <ActionJumpButton
                         onClick={() => onOpenSecondQueueUnlock()}
-                        title="2. Bauschleife freischalten"
+                        title={t('drawer.unlock')}
                         showDot={false}
                       />
                     )}
@@ -546,10 +552,11 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                       <path d="M12 2a8 8 0 0 0-8 8v5l3 3h10l3-3v-5a8 8 0 0 0-8-8Z" />
                       <path d="M9 12h6" />
                     </svg>
-                    <span>Ausbildung</span>
+                    <span>{t('drawer.training')}</span>
                   </div>
 
                   {TROOP_ROWS.map((row) => {
+                    const troopLabel = t(row.labelKey, undefined, row.label);
                     const slot = training?.slots?.[row.key];
                     const job =
                       slot?.activeJob && slot.activeJob.endsAt > nowMs
@@ -613,7 +620,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                         </div>
                         <div className="min-w-0 flex-1 text-center">
                           <div className="truncate text-[11.5px] font-extrabold text-stone-100">
-                            {job ? `${row.label} (${job.count}×)` : row.label}
+                            {job ? `${troopLabel} (${job.count}×)` : troopLabel}
                           </div>
                           {job ? (
                             <>
@@ -634,18 +641,19 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                               </div>
                               <SpeedupActionButton
                                 onClick={() => onOpenSpeedup('train', row.key)}
-                                title={`${row.label}-Ausbildung beschleunigen`}
+                                title={`${troopLabel} (${t('drawer.speedup')})`}
+                                label={t('drawer.speedup')}
                               />
                             </>
                           ) : (
                             <div className="text-[11px] font-semibold text-stone-400">
-                              Leer
+                              {t('drawer.empty')}
                             </div>
                           )}
                         </div>
                         <ActionJumpButton
                           onClick={() => onOpenBarracks(row.key)}
-                          title={`${row.label}-Kaserne öffnen`}
+                          title={troopLabel}
                           showDot={isBuiltAndIdle}
                         />
                       </div>
@@ -668,7 +676,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                     >
                       <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
                     </svg>
-                    <span>Technologieforschung</span>
+                    <span>{t('drawer.research')}</span>
                   </div>
 
                   <div className="flex items-center gap-2 rounded-xl border border-amber-500/25 bg-[#231b16]/90 px-2.5 py-2 shadow-inner">
@@ -692,7 +700,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                     </div>
                     <div className="min-w-0 flex-1 text-center">
                       <div className="truncate text-[11.5px] font-extrabold text-stone-100">
-                        {activeResearch ? activeResearch.techName : 'Forschungszelt'}
+                        {activeResearch ? activeResearch.techName : t('drawer.researchTent')}
                       </div>
                       {activeResearch ? (
                         <>
@@ -713,18 +721,19 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                           </div>
                           <SpeedupActionButton
                             onClick={() => onOpenSpeedup('research', activeResearch.techId)}
-                            title={`Forschung „${activeResearch.techName}“ beschleunigen`}
+                            title={`${activeResearch.techName} (${t('drawer.speedup')})`}
+                            label={t('drawer.speedup')}
                           />
                         </>
                       ) : (
                         <div className="text-[11px] font-semibold text-stone-400">
-                          Leer
+                          {t('drawer.empty')}
                         </div>
                       )}
                     </div>
                     <ActionJumpButton
                       onClick={onOpenResearch}
-                      title="Werkstatt / Schamanen-Forschungszelt öffnen"
+                      title={t('drawer.researchTent')}
                       showDot={Boolean((queues?.workshopLevel || 0) > 0 && !activeResearch)}
                     />
                   </div>
@@ -746,17 +755,17 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                     >
                       <path d="M5 3v18h2v-7h12l-2.5-4.5L19 5H7V3H5z" />
                     </svg>
-                    <span>Marschschlange</span>
+                    <span>{t('drawer.marchQueue')}</span>
                   </div>
                   <span className="font-mono text-[10.5px] font-bold text-amber-300/90">
-                    {marches.length}/{maxMarches} aktiv
+                    {t('drawer.activeCount', { current: marches.length, max: maxMarches })}
                   </span>
                 </div>
 
                 {nextMarchUnlock !== null && (
                   <div className="rounded-xl border border-amber-500/30 bg-amber-950/40 px-2.5 py-1.5 text-[10.5px] font-semibold text-amber-200/95 flex items-center justify-between gap-1 shadow-inner">
-                    <span>Nächste Marschschlange</span>
-                    <span className="font-bold text-amber-300">ab Feuer St. {nextMarchUnlock}</span>
+                    <span>{t('drawer.nextMarchQueue')}</span>
+                    <span className="font-bold text-amber-300">{t('drawer.nextMarchFromFire', { level: nextMarchUnlock })}</span>
                   </div>
                 )}
 
@@ -764,6 +773,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                   {[1, 2, 3, 4, 5, 6].map((slotNum) => {
                     const march = marches[slotNum - 1] || null;
                     const isUnlocked = slotNum <= maxMarches;
+                    const slotLabel = t('drawer.marchSlot', { num: slotNum });
                     return (
                       <div
                         key={slotNum}
@@ -802,8 +812,8 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                         <div className="min-w-0 flex-1 text-center">
                           <div className="truncate text-[11.5px] font-extrabold text-stone-100">
                             {march
-                              ? `Marschwarteschleife ${slotNum} · ${march.targetName}`
-                              : `Marschwarteschleife ${slotNum}`}
+                              ? `${slotLabel} · ${march.targetName}`
+                              : slotLabel}
                           </div>
                           {march ? (
                             <div className="relative mt-1 h-4 w-full overflow-hidden rounded-full border border-amber-500/45 bg-stone-950/90">
@@ -823,7 +833,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                             </div>
                           ) : (
                             <div className="text-[11px] font-semibold text-stone-400">
-                              Leer
+                              {t('drawer.empty')}
                             </div>
                           )}
                         </div>
@@ -852,7 +862,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                       <path d="M9 11l3 3L22 4" />
                       <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
                     </svg>
-                    <span>Tägliche Aufgaben &amp; Fortschritte</span>
+                    <span>{t('drawer.dailyTitle')}</span>
                   </div>
                 </div>
 

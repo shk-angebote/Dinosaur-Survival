@@ -22,6 +22,7 @@ import {
 } from '../shared/mailboxStore';
 import { MailboxCombatReportView } from './MailboxCombatReportView';
 import { MailboxScoutReportView } from './MailboxScoutReportView';
+import { useI18n } from '../shared/i18n';
 
 export interface MailboxRewardGrantPayload {
   resources: Partial<ResourceStock>;
@@ -220,6 +221,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
     deleteRead,
   } = useMailbox();
 
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<MailFilterTab>('wars');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -540,11 +542,11 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
   ).length;
 
   const tabs: Array<{ id: MailFilterTab; label: string; badge: number }> = [
-    { id: 'wars', label: 'Kriege', badge: unreadWarsCount },
-    { id: 'alliance', label: 'Allianz', badge: unreadAllianceCount },
-    { id: 'system', label: 'System', badge: Math.max(unreadSystemCount, systemBadgeCount) },
-    { id: 'reports', label: 'Berichte', badge: unreadReportsCount },
-    { id: 'starred', label: 'Stern', badge: unreadStarredCount },
+    { id: 'wars', label: t('mail.tab.wars'), badge: unreadWarsCount },
+    { id: 'alliance', label: t('mail.tab.alliance'), badge: unreadAllianceCount },
+    { id: 'system', label: t('mail.tab.system'), badge: Math.max(unreadSystemCount, systemBadgeCount) },
+    { id: 'reports', label: t('mail.tab.reports'), badge: unreadReportsCount },
+    { id: 'starred', label: t('mail.tab.starred'), badge: unreadStarredCount },
   ];
 
   const fabButton = (
@@ -556,7 +558,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
         setExternalSharedMail(null);
         setOpen(true);
       }}
-      aria-label={`Nachrichten öffnen${unreadCount > 0 ? `, ${unreadCount} ungelesen` : ''}`}
+      aria-label={t('hud.mailbox')}
       style={{
         position: 'absolute',
         right: 12,
@@ -586,7 +588,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
           </span>
         )}
       </span>
-      <span className="whitespace-nowrap">Postfach</span>
+      <span className="whitespace-nowrap">{t('hud.mailbox')}</span>
     </button>
   );
 
@@ -654,11 +656,11 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                 </button>
                 <div className="flex items-center gap-2">
                   <h2 className="text-base font-extrabold tracking-wide text-amber-50 sm:text-lg">
-                    Nachrichten
+                    {t('mail.title')}
                   </h2>
                   {openedFromChat && (
                     <span className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-                      Geteilter Chat-Bericht
+                      {t('mail.sharedChatReport')}
                     </span>
                   )}
                 </div>
@@ -749,11 +751,12 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                   {filteredEntries.length === 0 ? (
                     <div className="flex h-full flex-col items-center justify-center px-6 py-14 text-center">
                       <div className="text-sm font-bold text-stone-300">
-                        Keine Nachrichten im Tab „
-                        {tabs.find((t) => t.id === activeTab)?.label || 'Nachrichten'}“
+                        {t('mail.emptyTitle', {
+                          tab: tabs.find((tabItem) => tabItem.id === activeTab)?.label || t('mail.title'),
+                        })}
                       </div>
                       <p className="mt-1 max-w-xs text-xs text-stone-500">
-                        Neue Kampfberichte, Spähberichte, Allianz-Meldungen und Belohnungen erscheinen sofort hier.
+                        {t('mail.emptySub')}
                       </p>
                     </div>
                   ) : (
@@ -831,7 +834,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                       🗑️
                     </span>
                     <span className="leading-tight">
-                      Alle gelesenen Nachrichten löschen
+                      {t('mail.deleteRead')}
                     </span>
                   </button>
 
@@ -843,7 +846,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-400/50 bg-amber-600/25 text-amber-200">
                       ✉️
                     </span>
-                    <span className="leading-tight">Lesen &amp; Alles Nehmen</span>
+                    <span className="leading-tight">{t('mail.readAndClaimAll')}</span>
                   </button>
                 </div>
               </>
@@ -1084,7 +1087,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                       className="flex items-center justify-center gap-2 rounded-xl border border-stone-700/90 bg-[#16100c] px-3 py-2 text-xs font-extrabold text-stone-200 transition-colors hover:border-red-500/55 hover:bg-red-950/35 hover:text-red-200"
                     >
                       <span className="text-sm">{isSelectedInOwnMailbox ? '🗑️' : '↩️'}</span>
-                      <span>{isSelectedInOwnMailbox ? 'Löschen' : 'Schließen'}</span>
+                      <span>{isSelectedInOwnMailbox ? t('mail.delete') : t('common.close')}</span>
                     </button>
 
                     <button
@@ -1097,7 +1100,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                       }`}
                     >
                       <span className="text-sm">{selectedMail.starred ? '★' : '☆'}</span>
-                      <span>Stern</span>
+                      <span>{t('mail.star')}</span>
                     </button>
 
                     <button
@@ -1106,7 +1109,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                       className="flex items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-[#251912] px-3 py-2 text-xs font-extrabold text-amber-100 transition-colors hover:border-amber-300 hover:text-white"
                     >
                       <span className="text-sm">🔗</span>
-                      <span>Teilen</span>
+                      <span>{t('mail.share')}</span>
                     </button>
                   </div>
                 </div>

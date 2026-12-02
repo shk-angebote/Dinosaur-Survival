@@ -73,6 +73,13 @@ import {
   hasPurchasedPermanentSecondBuildQueue,
 } from '../shared/offersCatalog';
 import {
+  SUPPORTED_LANGUAGES,
+  getLanguage,
+  setLanguage,
+  subscribeLanguage,
+  t,
+} from '../shared/i18n';
+import {
   WORLD_TILE_SIZE,
   WORLD_GRID_COLS,
   WORLD_GRID_ROWS,
@@ -8267,9 +8274,17 @@ export function initGameRuntime(hooks = {}) {
 
           const mEl = document.getElementById('rate-morale');
           if (mEl) {
-            mEl.textContent = `Moral ${state.morale}%`;
+            mEl.textContent = t('hud.morale', { pct: state.morale });
             mEl.className = 'res-rate ' + (state.morale >= 85 ? 'pos' : state.morale < 65 ? 'neg' : '');
           }
+          const sapRateEl = document.querySelector('.res-rate-sapphire');
+          if (sapRateEl) sapRateEl.textContent = t('hud.sapphires');
+          const kkLabelEl = document.querySelector('.hud-power-label');
+          if (kkLabelEl) kkLabelEl.textContent = t('hud.power.short');
+          const fireBtnSpan = document.querySelector('#btnVillageCenter span');
+          if (fireBtnSpan) fireBtnSpan.textContent = t('hud.center.fire');
+          const freeFinishBtn = document.getElementById('btnQueueFreeFinish');
+          if (freeFinishBtn) freeFinishBtn.textContent = t('hud.build.freeFinish');
 
           // VIP-Anzeige oben direkt neben Moral
           const vipInfo = getVipInfo();
@@ -8886,30 +8901,30 @@ export function initGameRuntime(hooks = {}) {
         let gearInvSortBy = 'default'; // 'default' | 'rarity_desc' | 'rarity_asc' | 'power_desc' | 'enhance_desc' | 'mastery_desc' | 'type'
 
         const GEAR_RARITY_FILTER_OPTIONS = [
-          { id: 'all', label: 'Alle' },
-          { id: 'gold', label: 'Mythisch', short: 'Gold' },
-          { id: 'purple', label: 'Episch', short: 'Lila' },
-          { id: 'blue', label: 'Selten', short: 'Blau' },
-          { id: 'green', label: 'Ungew.', short: 'Grün' },
-          { id: 'grey', label: 'Gewöhnl.', short: 'Grau' }
+          { id: 'all', labelKey: 'inventory.filter.all', label: 'Alle' },
+          { id: 'gold', labelKey: 'inventory.filter.mythic', label: 'Mythisch', short: 'Gold' },
+          { id: 'purple', labelKey: 'inventory.filter.epic', label: 'Episch', short: 'Lila' },
+          { id: 'blue', labelKey: 'inventory.filter.rare', label: 'Selten', short: 'Blau' },
+          { id: 'green', labelKey: 'inventory.filter.uncommon', label: 'Ungew.', short: 'Grün' },
+          { id: 'grey', labelKey: 'inventory.filter.common', label: 'Gewöhnl.', short: 'Grau' }
         ];
 
         const GEAR_TYPE_FILTER_OPTIONS = [
-          { id: 'all', label: 'Alle Typen' },
-          { id: 'helm', label: 'Helm' },
-          { id: 'waffe', label: 'Waffe' },
-          { id: 'ruestung', label: 'Panzer' },
-          { id: 'amulett', label: 'Amulett' }
+          { id: 'all', labelKey: 'inventory.type.all', label: 'Alle Typen' },
+          { id: 'helm', labelKey: 'inventory.type.helm', label: 'Helm' },
+          { id: 'waffe', labelKey: 'inventory.type.weapon', label: 'Waffe' },
+          { id: 'ruestung', labelKey: 'inventory.type.armor', label: 'Panzer' },
+          { id: 'amulett', labelKey: 'inventory.type.amulet', label: 'Amulett' }
         ];
 
         const GEAR_SORT_OPTIONS = [
-          { id: 'default', label: 'Standard' },
-          { id: 'rarity_desc', label: 'Seltenheit ↓' },
-          { id: 'rarity_asc', label: 'Seltenheit ↑' },
-          { id: 'power_desc', label: 'Kampfkraft ↓' },
-          { id: 'enhance_desc', label: 'Stufe (+XX) ↓' },
-          { id: 'mastery_desc', label: 'Level (Lv.) ↓' },
-          { id: 'type', label: 'Gegenstandstyp' }
+          { id: 'default', labelKey: 'inventory.sort.default', label: 'Standard' },
+          { id: 'rarity_desc', labelKey: 'inventory.sort.rarityDesc', label: 'Seltenheit ↓' },
+          { id: 'rarity_asc', labelKey: 'inventory.sort.rarityAsc', label: 'Seltenheit ↑' },
+          { id: 'power_desc', labelKey: 'inventory.sort.powerDesc', label: 'Kampfkraft ↓' },
+          { id: 'enhance_desc', labelKey: 'inventory.sort.enhanceDesc', label: 'Stufe (+XX) ↓' },
+          { id: 'mastery_desc', labelKey: 'inventory.sort.masteryDesc', label: 'Level (Lv.) ↓' },
+          { id: 'type', labelKey: 'inventory.sort.type', label: 'Gegenstandstyp' }
         ];
 
         function filterAndSortGearItems(list, getItemFn = (x) => x, opts = {}) {
@@ -8974,7 +8989,7 @@ export function initGameRuntime(hooks = {}) {
           return `
             <div class="rk-filter-toolbar ${compact ? 'is-compact' : ''}" role="region" aria-label="Ausrüstungs-Filter und Sortierung">
               <div class="rk-filter-row">
-                <span class="rk-filter-label">Seltenheit:</span>
+                <span class="rk-filter-label">${t('inventory.filter.rarity')}</span>
                 <div class="rk-filter-pills">
                   ${GEAR_RARITY_FILTER_OPTIONS.map(
                     (opt) => `
@@ -8983,14 +8998,14 @@ export function initGameRuntime(hooks = {}) {
                         class="rk-filter-pill is-rarity-${opt.id} ${gearInvRarityFilter === opt.id ? 'active' : ''}"
                         data-gear-rarity-filter="${opt.id}"
                       >
-                        ${compact && opt.short ? opt.short : opt.label}
+                        ${t(opt.labelKey, undefined, compact && opt.short ? opt.short : opt.label)}
                       </button>
                     `
                   ).join('')}
                 </div>
               </div>
               <div class="rk-filter-row">
-                <span class="rk-filter-label">Typ:</span>
+                <span class="rk-filter-label">${t('inventory.filter.type')}</span>
                 <div class="rk-filter-pills">
                   ${GEAR_TYPE_FILTER_OPTIONS.map(
                     (opt) => `
@@ -8999,14 +9014,14 @@ export function initGameRuntime(hooks = {}) {
                         class="rk-filter-pill ${gearInvTypeFilter === opt.id ? 'active' : ''}"
                         data-gear-type-filter="${opt.id}"
                       >
-                        ${opt.label}
+                        ${t(opt.labelKey, undefined, opt.label)}
                       </button>
                     `
                   ).join('')}
                 </div>
               </div>
               <div class="rk-filter-row is-sort-row">
-                <span class="rk-filter-label">Sortieren:</span>
+                <span class="rk-filter-label">${t('inventory.filter.sort')}</span>
                 <div class="rk-filter-pills">
                   ${GEAR_SORT_OPTIONS.map(
                     (opt) => `
@@ -9015,7 +9030,7 @@ export function initGameRuntime(hooks = {}) {
                         class="rk-filter-pill is-sort-pill ${gearInvSortBy === opt.id ? 'active' : ''}"
                         data-gear-sort-by="${opt.id}"
                       >
-                        ${opt.label}
+                        ${t(opt.labelKey, undefined, opt.label)}
                       </button>
                     `
                   ).join('')}
@@ -9023,7 +9038,7 @@ export function initGameRuntime(hooks = {}) {
                 <span class="rk-filter-count mono">${filteredCount}/${totalCount}</span>
                 ${
                   hasActiveFilter
-                    ? `<button type="button" class="rk-filter-reset" data-gear-filter-reset="1" title="Filter & Sortierung zurücksetzen">✕ Reset</button>`
+                    ? `<button type="button" class="rk-filter-reset" data-gear-filter-reset="1" title="Reset">✕ Reset</button>`
                     : ''
                 }
               </div>
@@ -9175,10 +9190,10 @@ export function initGameRuntime(hooks = {}) {
               alertBannerHtml = `
                 <div class="hl-alert-strip ${newestBattle.victory ? 'victory' : ''}">
                   <div class="hl-alert-meta">
-                    <div class="hl-alert-title">Neues Gefecht: ${newestBattle.speciesName} St. ${newestBattle.dinoLevel}</div>
-                    <div class="hl-alert-sub">${newestBattle.victory ? 'Sieg' : 'Niederlage'} · ${newestBattle.rounds.length} Runden</div>
+                    <div class="hl-alert-title">${t('heroes.newBattle', { name: newestBattle.speciesName, lvl: newestBattle.dinoLevel })}</div>
+                    <div class="hl-alert-sub">${newestBattle.victory ? t('heroes.victory') : t('heroes.defeat')} · ${t('heroes.rounds', { count: newestBattle.rounds.length })}</div>
                   </div>
-                  <button class="hl-alert-btn" data-open-battle="${newestBattle.id}">Abspielen</button>
+                  <button class="hl-alert-btn" data-open-battle="${newestBattle.id}">${t('heroes.playBattle')}</button>
                 </div>
               `;
             }
@@ -9186,12 +9201,12 @@ export function initGameRuntime(hooks = {}) {
             let html = `
               <div class="hl-shell">
                 <header class="hl-header">
-                  <button class="hl-back-btn" data-hero-back-village="1" aria-label="Zurück zum Dorf" title="Zurück zum Dorf">
+                  <button class="hl-back-btn" data-hero-back-village="1" aria-label="${t('nav.village')}" title="${t('nav.village')}">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
                   </button>
-                  <h2 class="hl-title">Heldenliste</h2>
+                  <h2 class="hl-title">${t('heroes.title')}</h2>
                   <div class="hl-header-right">
-                    <button class="hl-icon-btn" data-hero-subtab="battles" title="Kampfberichte" aria-label="Kampfberichte">
+                    <button class="hl-icon-btn" data-hero-subtab="battles" title="${t('heroes.battles')}" aria-label="${t('heroes.battles')}">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 17.5 3 3 3-3-3-3-3 3ZM3 21l9-9M13 3l8 8-4 4-8-8 4-4Z"/></svg>
                       ${unreadBattles > 0 ? `<span class="hl-dot-badge"></span>` : ''}
                     </button>
@@ -9264,7 +9279,7 @@ export function initGameRuntime(hooks = {}) {
 
                 <div class="hl-footer">
                   <button type="button" class="hl-recruit-btn" data-goto-cave="1">
-                    <span>Held rekrutieren</span>
+                    <span>${t('heroes.recruit')}</span>
                     ${canRecruitNow ? `<span class="hl-recruit-dot" aria-hidden="true"></span>` : ''}
                   </button>
                 </div>
@@ -9886,11 +9901,11 @@ export function initGameRuntime(hooks = {}) {
 
         // ==================== RUCKSACK & 3-FENSTER AUSRÜSTUNGS-SYSTEM (DETAILS / LEVEL / STUFE) ====================
         const RUCKSACK_TABS = [
-          { id: 'resources', labelHtml: 'Ressour-<br>cen' },
-          { id: 'boosts', labelHtml: 'Beschleuni-<br>gung' },
-          { id: 'bonus', labelHtml: 'Bonus' },
-          { id: 'gear', labelHtml: 'Ausrüs-<br>tung' },
-          { id: 'other', labelHtml: 'Andere' }
+          { id: 'resources', labelKey: 'inventory.tab.resources', labelHtml: 'Ressour-<br>cen' },
+          { id: 'boosts', labelKey: 'inventory.tab.boosts', labelHtml: 'Beschleuni-<br>gung' },
+          { id: 'bonus', labelKey: 'inventory.tab.bonus', labelHtml: 'Bonus' },
+          { id: 'gear', labelKey: 'inventory.tab.gear', labelHtml: 'Ausrüs-<br>tung' },
+          { id: 'other', labelKey: 'inventory.tab.other', labelHtml: 'Andere' }
         ];
 
         // Bereinigt frühere Fake-Presets und synchronisiert ausschließlich die tatsächlichen Ausrüstungsgegenstände
@@ -11378,7 +11393,7 @@ export function initGameRuntime(hooks = {}) {
               .join('');
 
             if (gearEntries.length === 0 && gearChests === 0) {
-              tilesHtml = `<div class="rk-empty-filter">Keine Ausrüstung für den aktuellen Filter gefunden.</div>`;
+              tilesHtml = `<div class="rk-empty-filter">${t('inventory.emptyFilter')}</div>`;
             }
 
             const activeEntry = gearEntries.find((e) => e.key === selectedRucksackKey) || gearEntries[0];
@@ -11396,12 +11411,12 @@ export function initGameRuntime(hooks = {}) {
                     </div>
                     <div class="rk-dock-sub">
                       ${roleInfo.label} · ${slotDef ? slotDef.title : it.slot} · <span class="mono">✊ ${fmtNum(it.bonus)}</span>
-                      ${wearingHero ? ` · Angelegt an <strong>${getHeroShortName(wearingHero)}</strong>` : ' · Im Rucksack'}
+                      ${wearingHero ? ` · ${t('inventory.equippedOn')} <strong>${getHeroShortName(wearingHero)}</strong>` : ` · ${t('inventory.inBag')}`}
                     </div>
                   </div>
                   <div class="rk-dock-actions">
                     <button type="button" class="rk-dock-btn primary" data-open-gear-modal="${activeEntry.key}">
-                      Details &amp; Aufwerten
+                      ${t('inventory.detailsUpgrade')}
                     </button>
                   </div>
                 </footer>
@@ -11559,13 +11574,13 @@ export function initGameRuntime(hooks = {}) {
                       </div>
                       <div class="rk-dock-sub">${it.desc}</div>
                     </div>
-                    <div class="rk-dock-actions">
+                  <div class="rk-dock-actions">
                       <button type="button" class="rk-dock-btn primary" data-inv-use="${it.id}" ${qty > 0 || alwaysClickable ? '' : 'disabled'}>
-                        Verwenden
+                        ${t('inventory.use')}
                       </button>
                       ${
                         canUseMultiple
-                          ? `<button type="button" class="rk-dock-btn secondary" data-inv-use-all="${it.id}">Alle (${Math.min(qty, 10)})</button>`
+                          ? `<button type="button" class="rk-dock-btn secondary" data-inv-use-all="${it.id}">${t('inventory.useAll', { count: Math.min(qty, 10) })}</button>`
                           : ''
                       }
                     </div>
@@ -11591,17 +11606,16 @@ export function initGameRuntime(hooks = {}) {
             <div class="rk-shell">
               <header class="rk-header">
                 <div class="rk-header-left">
-                  <button type="button" class="hl-back-btn" data-inv-back-village="1" aria-label="Zurück zum Dorf">
+                  <button type="button" class="hl-back-btn" data-inv-back-village="1" aria-label="${t('nav.village')}">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
                   </button>
-                  <h2 class="rk-title">Rucksack</h2>
+                  <h2 class="rk-title">${t('inventory.title')}</h2>
                 </div>
                 <button
                   type="button"
                   class="rk-stats-btn ${rucksackSummaryOpen ? 'active' : ''}"
                   data-inv-toggle-summary="1"
-                  aria-label="Rucksack-Übersicht"
-                  title="Rucksack-Statistik & Schnellaktionen"
+                  aria-label="${t('inventory.title')}"
                 >
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <rect x="4" y="12" width="4" height="7" rx="1" fill="currentColor"/>
@@ -11615,17 +11629,17 @@ export function initGameRuntime(hooks = {}) {
 
               ${summaryDrawerHtml}
 
-              <nav class="rk-top-tabs" role="tablist" aria-label="Rucksack Kategorien">
+              <nav class="rk-top-tabs" role="tablist" aria-label="${t('inventory.title')}">
                 ${RUCKSACK_TABS.map(
-                  (t) => `
+                  (tabItem) => `
                     <button
                       type="button"
                       role="tab"
-                      aria-selected="${invFilter === t.id}"
-                      class="rk-tab-btn ${invFilter === t.id ? 'active' : ''}"
-                      data-inv-filter="${t.id}"
+                      aria-selected="${invFilter === tabItem.id}"
+                      class="rk-tab-btn ${invFilter === tabItem.id ? 'active' : ''}"
+                      data-inv-filter="${tabItem.id}"
                     >
-                      <span>${t.labelHtml}</span>
+                      <span>${t(tabItem.labelKey, undefined, tabItem.labelHtml)}</span>
                     </button>
                   `
                 ).join('')}
@@ -13061,15 +13075,15 @@ export function initGameRuntime(hooks = {}) {
 
           let html = `
             <div class="section-head">
-              <h2 class="section-title">Wildnis &amp; Bestiarium</h2>
-              <p class="section-sub">Expeditionen in die Dino-Wildnis &amp; Nachschlagewerk aller entdeckten Saurier</p>
+              <h2 class="section-title">${t('wilderness.title')}</h2>
+              <p class="section-sub">${t('wilderness.subtitle')}</p>
             </div>
             <div class="sheet-tabs" role="tablist">
               <button class="sheet-tab-btn ${wildernessSubTab === 'expeditions' ? 'active' : ''}" data-wild-subtab="expeditions">
-                Expeditionen (${state.activeExpeditions.length})
+                ${t('wilderness.tab.expeditions', { count: state.activeExpeditions.length })}
               </button>
               <button class="sheet-tab-btn ${wildernessSubTab === 'bestiary' ? 'active' : ''}" data-wild-subtab="bestiary">
-                Dino-Bestiarium (${discoveredCount}/${DINO_SPECIES.length})
+                ${t('wilderness.tab.bestiary', { cur: discoveredCount, max: DINO_SPECIES.length })}
               </button>
             </div>
           `;
@@ -17410,8 +17424,39 @@ export function initGameRuntime(hooks = {}) {
           document.getElementById('sheetBody').innerHTML = html;
         }
 
+        function applyStaticTranslations() {
+          const titleLockup = document.querySelector('#titleScreen .title-lockup');
+          if (titleLockup) titleLockup.textContent = t('app.title');
+          const titleTagline = document.querySelector('#titleScreen .title-tagline');
+          if (titleTagline) titleTagline.textContent = t('title.tagline');
+          const titleHint = document.querySelector('#titleScreen .title-hint');
+          if (titleHint) titleHint.textContent = t('title.hint');
+          const startBtn = document.getElementById('btnStartGame');
+          if (startBtn) {
+            const hasSaved = Boolean(localStorage.getItem(STORAGE_KEY));
+            startBtn.textContent = hasSaved ? t('title.start.continue') : t('title.start.new');
+          }
+          const note = document.getElementById('titleSaveNote');
+          if (note) {
+            const hasSaved = Boolean(localStorage.getItem(STORAGE_KEY));
+            note.textContent = hasSaved
+              ? t('title.save.existing', { level: state.buildings.bonfire.level, pop: state.pop.total })
+              : t('title.save.new');
+          }
+          const navHeroesSpan = document.querySelector('#nav-heroes span:not(.tab-dot)');
+          if (navHeroesSpan) navHeroesSpan.textContent = t('nav.heroes');
+          const navInvSpan = document.querySelector('#nav-inventory span:not(.tab-dot)');
+          if (navInvSpan) navInvSpan.textContent = t('nav.inventory');
+          const navWildSpan = document.querySelector('#nav-wilderness span:not(.tab-dot)');
+          if (navWildSpan) navWildSpan.textContent = t('nav.wilderness');
+          const navAliSpan = document.querySelector('#nav-alliance span:not(.tab-dot)');
+          if (navAliSpan) navAliSpan.textContent = t('nav.alliance');
+          updateVillageWorldNavButton(activeTab);
+        }
+
         function renderAll() {
           if (!isShellMounted()) return;
+          applyStaticTranslations();
           renderHUD();
           if (activeTab === 'village') renderVillageMap();
           else if (activeTab === 'worldmap') renderWorldMap();
@@ -17434,7 +17479,7 @@ export function initGameRuntime(hooks = {}) {
           toggleBtn.dataset.tab = nextTarget;
           toggleBtn.classList.toggle('active', inVillage || inWorldMap);
           if (labelEl) {
-            labelEl.textContent = inVillage ? 'Weltkarte' : 'Dorf';
+            labelEl.textContent = inVillage ? t('nav.worldmap') : t('nav.village');
           }
           if (iconEl) {
             iconEl.innerHTML = inVillage
@@ -19697,6 +19742,7 @@ export function initGameRuntime(hooks = {}) {
 
         function openSettingsModal(tab = 'general', giftFeedback = null) {
           currentSettingsModalTab = tab === 'giftcodes' ? 'giftcodes' : 'general';
+          const activeLang = getLanguage();
           const nextRot = getBonfireSecondReq(state.buildings.bonfire.level);
           const rotName = BUILDINGS[nextRot.buildingId].name;
           const playerId = getImmutablePlayerId();
@@ -19712,38 +19758,66 @@ export function initGameRuntime(hooks = {}) {
             ? `
               <div class="mp-account-box">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                  <strong style="font-size:12.5px;color:#fde68a;">Konto &amp; Cloud-Sicherung</strong>
-                  <span style="font-size:11px;color:#fbbf24;">Gast-Modus</span>
+                  <strong style="font-size:12.5px;color:#fde68a;">${t('settings.account.title')}</strong>
+                  <span style="font-size:11px;color:#fbbf24;">${t('settings.account.guest')}</span>
                 </div>
                 <div style="font-size:11.5px;color:var(--text-secondary);">
-                  Du spielst sofort online als Gast. Verknüpfe dein Google-Konto, um dein Dorf dauerhaft in der Cloud (und für die spätere Unity-Version) zu sichern.
+                  ${t('settings.account.guestDesc')}
                 </div>
                 <div class="mp-tribe-row">
-                  <input class="mp-tribe-input" id="mpTribeNameInput" type="text" maxlength="28" value="${safeTribe}" placeholder="Stammesname" />
-                  <button class="btn-secondary" id="btnMpSaveTribeName" style="min-height:36px;padding:0 12px;">Name</button>
+                  <input class="mp-tribe-input" id="mpTribeNameInput" type="text" maxlength="28" value="${safeTribe}" placeholder="${t('settings.account.tribePlaceholder')}" />
+                  <button class="btn-secondary" id="btnMpSaveTribeName" style="min-height:36px;padding:0 12px;">${t('settings.account.saveName')}</button>
                 </div>
-                <button class="btn-primary" id="btnMpGoogleSignIn" style="min-height:40px;">Mit Google-Konto verknüpfen &amp; sichern</button>
+                <button class="btn-primary" id="btnMpGoogleSignIn" style="min-height:40px;">${t('settings.account.googleSignIn')}</button>
               </div>
             `
             : `
               <div class="mp-account-box">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                  <strong style="font-size:12.5px;color:#86efac;">Cloud-Konto aktiv</strong>
-                  <span style="font-size:11px;color:#86efac;">${escapeHtmlMp(sess.email || 'Google verknüpft')}</span>
+                  <strong style="font-size:12.5px;color:#86efac;">${t('settings.account.active')}</strong>
+                  <span style="font-size:11px;color:#86efac;">${escapeHtmlMp(sess.email || 'Google')}</span>
                 </div>
                 <div style="font-size:11.5px;color:var(--text-secondary);">
-                  Dein Spielstand wird automatisch in Cloud Firestore gesichert und steht geräteübergreifend sowie später in Unity bereit.
+                  ${t('settings.account.activeDesc')}
                 </div>
                 <div class="mp-tribe-row">
-                  <input class="mp-tribe-input" id="mpTribeNameInput" type="text" maxlength="28" value="${safeTribe}" placeholder="Stammesname" />
-                  <button class="btn-secondary" id="btnMpSaveTribeName" style="min-height:36px;padding:0 12px;">Name</button>
+                  <input class="mp-tribe-input" id="mpTribeNameInput" type="text" maxlength="28" value="${safeTribe}" placeholder="${t('settings.account.tribePlaceholder')}" />
+                  <button class="btn-secondary" id="btnMpSaveTribeName" style="min-height:36px;padding:0 12px;">${t('settings.account.saveName')}</button>
                 </div>
                 <div class="btn-row">
-                  <button class="btn-secondary" id="btnMpForceCloudSave">Jetzt sichern</button>
-                  <button class="btn-secondary" id="btnMpSignOut">Abmelden</button>
+                  <button class="btn-secondary" id="btnMpForceCloudSave">${t('settings.account.saveNow')}</button>
+                  <button class="btn-secondary" id="btnMpSignOut">${t('settings.account.signOut')}</button>
                 </div>
               </div>
             `;
+
+          const languageSelectorHtml = `
+            <div class="settings-lang-box">
+              <div class="settings-lang-head">
+                <label class="settings-lang-title" for="settingsLanguageSelect">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M2 12h20"/>
+                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+                  </svg>
+                  <span>${t('settings.language.label')}</span>
+                </label>
+                <span class="mono" style="font-size:11px;color:#fbbf24;text-transform:uppercase;">${activeLang}</span>
+              </div>
+              <div class="settings-lang-select-wrap">
+                <select id="settingsLanguageSelect" class="settings-lang-select" aria-label="${t('settings.language.label')}">
+                  ${SUPPORTED_LANGUAGES.map(
+                    (langItem) =>
+                      `<option value="${langItem.code}" ${langItem.code === activeLang ? 'selected' : ''}>${langItem.nativeName} (${langItem.code.toUpperCase()})</option>`
+                  ).join('')}
+                </select>
+                <span class="settings-lang-chevron" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </span>
+              </div>
+              <div class="settings-lang-hint">${t('settings.language.hint')}</div>
+            </div>
+          `;
 
           const redeemedList = getRedeemedGiftCodesForPlayer(playerId, state.redeemedGiftCodes);
           const feedbackHtml = giftFeedback
@@ -19759,35 +19833,36 @@ export function initGameRuntime(hooks = {}) {
             : '';
 
           const generalBodyHtml = `
+            ${languageSelectorHtml}
             ${accountHtml}
             <div class="stat-box">
-              <div class="stat-label">Nächste Signalfeuer-Regel (St. ${state.buildings.bonfire.level} → ${Math.min(MAX_LEVEL, state.buildings.bonfire.level + 1)})</div>
+              <div class="stat-label">${t('settings.bonfireRule', { from: state.buildings.bonfire.level, to: Math.min(MAX_LEVEL, state.buildings.bonfire.level + 1) })}</div>
               <div style="font-size:12.5px; color:var(--text-primary); margin-top:4px;">
                 ${
                   state.buildings.bonfire.level >= MAX_LEVEL
-                    ? 'Maximale Stufe erreicht.'
-                    : `Wohnhütte ≥ St. ${state.buildings.bonfire.level} und ${rotName} ≥ St. ${state.buildings.bonfire.level}`
+                    ? t('settings.bonfireMax')
+                    : t('settings.bonfireReq', { lvl: state.buildings.bonfire.level, building: rotName })
                 }
               </div>
             </div>
             <div class="btn-row">
-              <button class="btn-secondary" id="btnToggleSound">Ton: ${state.soundEnabled ? 'AN' : 'AUS'}</button>
-              <button class="btn-secondary" id="btnShowTitle">Titelbild</button>
+              <button class="btn-secondary" id="btnToggleSound">${state.soundEnabled ? t('settings.sound.on') : t('settings.sound.off')}</button>
+              <button class="btn-secondary" id="btnShowTitle">${t('settings.titleScreen')}</button>
             </div>
-            <button class="btn-secondary" id="btnOpenDailyLogin" style="width:100%; border-color:rgba(56,189,248,0.45); color:#bae6fd;">
-              Tägliche Login-Belohnung (Tag ${getDailyLoginActiveDay()}/7${canClaimDailyLogin() ? ' · Bereit!' : ' · ✓'})
+            <button class="btn-secondary" id="btnOpenDailyLogin" style="width:100%; border-color:rgba(245,158,11,0.45); color:#fde68a;">
+              ${t('settings.dailyLogin', { day: getDailyLoginActiveDay(), status: canClaimDailyLogin() ? t('settings.dailyLogin.ready') : '✓' })}
             </button>
-            <button class="btn-danger" id="btnConfirmResetAsk">Neues Spiel starten (Reset)</button>
+            <button class="btn-danger" id="btnConfirmResetAsk">${t('settings.reset')}</button>
           `;
 
           const giftCodesBodyHtml = `
             <div class="mp-account-box" style="gap:10px;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <strong style="font-size:12.5px;color:#fde68a;">Geschenkcode einlösen</strong>
+                <strong style="font-size:12.5px;color:#fde68a;">${t('settings.gift.title')}</strong>
                 <span class="mono" style="font-size:11px;color:#fbbf24;">${escapeHtmlMp(playerId)}</span>
               </div>
               <div style="font-size:11.5px;color:var(--text-secondary);line-height:1.45;">
-                Jeder Geschenkcode kann pro unveränderlicher PlayerID exakt <strong>1×</strong> eingelöst werden. Belohnungen werden als Brief ins <strong>Postfach (Tab „System“)</strong> gesendet und erst beim Einsammeln gutgeschrieben.
+                ${t('settings.gift.desc')}
               </div>
               <div class="mp-tribe-row" style="gap:8px;">
                 <input
@@ -19797,21 +19872,21 @@ export function initGameRuntime(hooks = {}) {
                   maxLength="32"
                   autocomplete="off"
                   spellcheck="false"
-                  placeholder="Code eingeben..."
+                  placeholder="${t('settings.gift.placeholder')}"
                   style="text-transform:uppercase; letter-spacing:0.06em;"
                 />
                 <button class="btn-primary" id="btnRedeemGiftCode" type="button" style="min-height:38px; padding:0 14px; width:auto; flex-shrink:0;">
-                  Einlösen
+                  ${t('settings.gift.redeem')}
                 </button>
               </div>
               ${feedbackHtml}
               <div class="stat-box" style="margin-top:2px;">
-                <div class="stat-label">Bereits eingelöste Codes (${redeemedList.length})</div>
+                <div class="stat-label">${t('settings.gift.redeemedTitle', { count: redeemedList.length })}</div>
                 <div style="font-size:11.5px; color:var(--text-secondary); margin-top:4px;">
                   ${
                     redeemedList.length > 0
                       ? redeemedList.map((c) => `<span class="mono" style="display:inline-block; margin:2px 6px 2px 0; padding:2px 7px; border-radius:6px; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.35); color:#fde68a;">${escapeHtmlMp(c)}</span>`).join('')
-                      : 'Noch keine Geschenkcodes für diese PlayerID eingelöst.'
+                      : t('settings.gift.none')
                   }
                 </div>
               </div>
@@ -19819,23 +19894,23 @@ export function initGameRuntime(hooks = {}) {
           `;
 
           openCenterModal(`
-            <h3>Lager-Einstellungen</h3>
+            <h3>${t('settings.title')}</h3>
             <div class="sheet-tabs" role="tablist" style="margin-bottom:2px;">
-              <button type="button" class="sheet-tab-btn ${currentSettingsModalTab === 'general' ? 'active' : ''}" data-settings-tab="general">Allgemein</button>
-              <button type="button" class="sheet-tab-btn ${currentSettingsModalTab === 'giftcodes' ? 'active' : ''}" data-settings-tab="giftcodes">Geschenkcodes</button>
+              <button type="button" class="sheet-tab-btn ${currentSettingsModalTab === 'general' ? 'active' : ''}" data-settings-tab="general">${t('settings.tab.general')}</button>
+              <button type="button" class="sheet-tab-btn ${currentSettingsModalTab === 'giftcodes' ? 'active' : ''}" data-settings-tab="giftcodes">${t('settings.tab.giftcodes')}</button>
             </div>
             ${currentSettingsModalTab === 'giftcodes' ? giftCodesBodyHtml : generalBodyHtml}
-            <button class="btn-primary" id="btnCloseCenterModal">Zurück ins Lager</button>
+            <button class="btn-primary" id="btnCloseCenterModal">${t('settings.backToCamp')}</button>
           `);
         }
 
         function openResetConfirmModal() {
           openCenterModal(`
-            <h3>Siedlung wirklich zurücksetzen?</h3>
-            <p class="info-line">Alle Gebäudestufen, Forschungen, Ressourcen und Expeditionen werden unwiderruflich gelöscht.</p>
+            <h3>${t('settings.resetConfirm.title')}</h3>
+            <p class="info-line">${t('settings.resetConfirm.desc')}</p>
             <div class="btn-row">
-              <button class="btn-secondary" id="btnCancelReset">Abbrechen</button>
-              <button class="btn-danger" id="btnExecuteReset">Endgültig löschen</button>
+              <button class="btn-secondary" id="btnCancelReset">${t('settings.resetConfirm.cancel')}</button>
+              <button class="btn-danger" id="btnExecuteReset">${t('settings.resetConfirm.confirm')}</button>
             </div>
           `);
         }
@@ -21758,6 +21833,20 @@ export function initGameRuntime(hooks = {}) {
               openSettingsModal(settingsTabBtn.dataset.settingsTab || 'general');
               return;
             }
+          });
+
+          document.getElementById('centerModalContent')?.addEventListener('change', (e) => {
+            const langSelect = e.target.closest('#settingsLanguageSelect');
+            if (langSelect) {
+              SoundFX.play('tap');
+              setLanguage(langSelect.value);
+              openSettingsModal(currentSettingsModalTab);
+              renderAll();
+              if (typeof emitSnapshot === 'function') emitSnapshot();
+            }
+          });
+
+          document.getElementById('centerModalContent')?.addEventListener('click', async (e) => {
             if (e.target.closest('#btnRedeemGiftCode')) {
               const inp = document.getElementById('giftCodeInput');
               const rawVal = inp ? inp.value : '';
@@ -22285,6 +22374,10 @@ export function initGameRuntime(hooks = {}) {
           }
           resizeCanvas();
           renderAll();
+          subscribeLanguage(() => {
+            renderAll();
+            if (typeof emitSnapshot === 'function') emitSnapshot();
+          });
           requestAnimationFrame(animateParticles);
 
           // 1-Sekunden-Game-Loop

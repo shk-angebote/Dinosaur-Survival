@@ -8,6 +8,7 @@ import {
   stripSharedReportToken,
 } from '../shared/mailboxStore';
 import { ChatSharedReportCard } from './ChatSharedReportCard';
+import { useI18n } from '../shared/i18n';
 
 interface WorldChatDrawerProps {
   bonfireLevel: number;
@@ -67,6 +68,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
     sendChat,
     sendAllianceChat,
   } = useMultiplayer();
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [channel, setChannel] = useState<ChatChannel>('world');
   const [draft, setDraft] = useState('');
@@ -376,18 +378,18 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
   const showingServerEvents = channel === 'server_events';
 
   const headerTitle = showingServerEvents
-    ? 'Server Ereignisse'
+    ? t('chat.serverEvents')
     : showingAlliance && myAllianceTag
-      ? `[${myAllianceTag}] Allianz-Chat`
+      ? `[${myAllianceTag}] ${t('chat.allianceChat')}`
       : showingAlliance
-        ? 'Allianz-Chat'
-        : 'Welt-Chat';
+        ? t('chat.allianceChat')
+        : t('chat.worldChat');
 
   const headerSub = showingServerEvents
-    ? `${serverEventMessages.length} ${serverEventMessages.length === 1 ? 'Ereignis' : 'Ereignisse'} · Live-Chronik`
+    ? `${serverEventMessages.length} · ${t('chat.serverEvents')}`
     : showingAlliance && myAlliance
-      ? `${myAlliance.memberCount} Mitglieder · Privat`
-      : `${onlineCount} ${onlineCount === 1 ? 'Stamm' : 'Stämme'} online`;
+      ? `${myAlliance.memberCount} · ${t('chat.alliance')}`
+      : t('chat.tribesActive', { count: onlineCount });
 
   const content = (
     <>
@@ -402,7 +404,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
       <button
         type="button"
         className={`mp-chat-bar${open ? ' is-open' : ''}`}
-        aria-label="Chat öffnen"
+        aria-label={t('chat.worldChat')}
         aria-expanded={open}
         onClick={handleToggle}
       >
@@ -431,12 +433,12 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
           {previewLines.length === 0 ? (
             <>
               <span className="mp-chat-preview-line is-placeholder">
-                <span className="mp-chat-preview-name">Welt-Chat:</span>{' '}
-                <span className="mp-chat-preview-text">Tippen, um mit anderen Stämmen zu schreiben...</span>
+                <span className="mp-chat-preview-name">{t('chat.worldChat')}:</span>{' '}
+                <span className="mp-chat-preview-text">{t('chat.tapToWrite')}</span>
               </span>
               <span className="mp-chat-preview-line is-placeholder">
                 <span className="mp-chat-preview-text">
-                  {onlineCount} {onlineCount === 1 ? 'Stamm' : 'Stämme'} gerade aktiv
+                  {t('chat.tribesActive', { count: onlineCount })}
                 </span>
               </span>
             </>
@@ -505,7 +507,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
             className={`mp-chat-chan-btn${channel === 'world' ? ' active' : ''}`}
             onClick={() => handleSelectChannel('world')}
           >
-            <span>Welt-Chat</span>
+            <span>{t('chat.worldChat')}</span>
             {unreadWorld > 0 && channel !== 'world' && (
               <span className="mp-chat-chan-badge mono">
                 {unreadWorld > 99 ? '99+' : unreadWorld}
@@ -519,7 +521,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
             className={`mp-chat-chan-btn is-server${channel === 'server_events' ? ' active' : ''}`}
             onClick={() => handleSelectChannel('server_events')}
           >
-            <span>Server Ereignisse</span>
+            <span>{t('chat.serverEvents')}</span>
             {unreadServer > 0 && channel !== 'server_events' && (
               <span className="mp-chat-chan-badge is-server mono">
                 {unreadServer > 99 ? '99+' : unreadServer}
@@ -534,7 +536,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
               className={`mp-chat-chan-btn${channel === 'alliance' ? ' active' : ''}`}
               onClick={() => handleSelectChannel('alliance')}
             >
-              <span>{myAllianceTag ? `Allianz [${myAllianceTag}]` : 'Allianz'}</span>
+              <span>{myAllianceTag ? `${t('chat.alliance')} [${myAllianceTag}]` : t('chat.alliance')}</span>
               {unreadAlliance > 0 && channel !== 'alliance' && (
                 <span className="mp-chat-chan-badge mono">
                   {unreadAlliance > 99 ? '99+' : unreadAlliance}
@@ -654,7 +656,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
 
         {showingServerEvents ? (
           <div className="mp-chat-readonly-bar">
-            Automatischer Live-Feed für Vulkan-Zyklen, Eroberungen &amp; Allianzen
+            {t('chat.readonlyFeed')}
           </div>
         ) : (
           <form className="mp-chat-form" onSubmit={handleSubmit} autoComplete="off">
@@ -664,16 +666,16 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
               maxLength={240}
               placeholder={
                 showingAlliance && myAllianceTag
-                  ? `Nachricht an [${myAllianceTag}]...`
+                  ? `${t('chat.placeholderAlliance')} [${myAllianceTag}]...`
                   : showingAlliance
-                    ? 'Nachricht an die Allianz...'
-                    : 'Nachricht an alle Stämme...'
+                    ? t('chat.placeholderAlliance')
+                    : t('chat.placeholderWorld')
               }
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
             />
             <button className="mp-chat-send" type="submit">
-              Senden
+              {t('chat.send')}
             </button>
           </form>
         )}

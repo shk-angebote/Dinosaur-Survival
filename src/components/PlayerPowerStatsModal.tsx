@@ -1,5 +1,6 @@
 import React from 'react';
 import type { PlayerPowerStatsSnapshot } from '../game/gameRuntime';
+import { useI18n } from '../shared/i18n';
 
 interface PlayerPowerStatsModalProps {
   open: boolean;
@@ -14,6 +15,7 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
   playerName,
   onClose,
 }) => {
+  const { t } = useI18n();
   if (!open || !stats) return null;
 
   const {
@@ -27,31 +29,31 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
   const powerSources = [
     {
       key: 'heroes',
-      label: 'Helden',
+      label: t('power.heroes'),
       value: powerBreakdown.heroes,
       barColor: 'from-amber-500 to-orange-500',
     },
     {
       key: 'heroGear',
-      label: 'Heldenausrüstung',
+      label: t('power.heroGear'),
       value: powerBreakdown.heroGear,
       barColor: 'from-purple-500 to-fuchsia-500',
     },
     {
       key: 'buildings',
-      label: 'Gebäude',
+      label: t('power.buildings'),
       value: powerBreakdown.buildings,
       barColor: 'from-emerald-500 to-teal-500',
     },
     {
       key: 'troops',
-      label: 'Truppen',
+      label: t('power.troops'),
       value: powerBreakdown.troops,
       barColor: 'from-rose-500 to-orange-600',
     },
     {
       key: 'research',
-      label: 'Forschung',
+      label: t('power.research'),
       value: powerBreakdown.research,
       barColor: 'from-sky-500 to-cyan-400',
     },
@@ -70,17 +72,17 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
         <div className="flex items-center justify-between border-b border-amber-500/20 bg-gradient-to-r from-amber-950/60 via-stone-900/85 to-stone-950 px-4 py-3.5">
           <div>
             <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-400/90">
-              {playerName ? `${playerName.toUpperCase()} · KAMPFKRAFT` : 'KAMPFKRAFT-ÜBERSICHT'}
+              {playerName ? `${playerName.toUpperCase()} · ${t('power.kicker')}` : t('power.kicker')}
             </div>
             <h3 className="text-base font-extrabold tracking-tight text-amber-100">
-              Kraftquellen &amp; Kampf-Statistiken
+              {t('power.title')}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-700/80 bg-stone-900/80 text-stone-300 hover:border-amber-500/50 hover:text-white transition"
-            aria-label="Kampfkraft-Ansicht schließen"
+            aria-label={t('common.close')}
           >
             ✕
           </button>
@@ -95,10 +97,10 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
               </div>
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-300/80">
-                  Gesamte Kampfkraft
+                  {t('power.totalTitle')}
                 </div>
                 <div className="text-xs text-stone-400">
-                  Summe aller aktiven Kraftquellen
+                  {t('power.totalSub')}
                 </div>
               </div>
             </div>
@@ -110,7 +112,7 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
           {/* 1. Kraftquellen */}
           <div className="rounded-xl border border-stone-800 bg-stone-900/60 p-3.5 space-y-2.5">
             <div className="text-xs font-bold uppercase tracking-wider text-amber-300/90">
-              1. Kraftquellen
+              {t('power.sources')}
             </div>
             <div className="space-y-2">
               {powerSources.map((src) => {
@@ -141,7 +143,7 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
           {/* 2. Kampf- & Späh-Statistiken */}
           <div className="rounded-xl border border-stone-800 bg-stone-900/60 p-3.5 space-y-2.5">
             <div className="text-xs font-bold uppercase tracking-wider text-amber-300/90">
-              2. Kampf- &amp; Späh-Statistiken
+              {t('power.combatStats')}
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
@@ -174,7 +176,7 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
           {/* 3. Aktuelle Spieler-% & Limits */}
           <div className="rounded-xl border border-stone-800 bg-stone-900/60 p-3.5 space-y-2.5">
             <div className="text-xs font-bold uppercase tracking-wider text-amber-300/90">
-              3. Aktuelle Spieler-% &amp; Limits
+              {t('power.playerLimits')}
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
@@ -237,7 +239,7 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
           {/* 4. Truppen & Heilung */}
           <div className="rounded-xl border border-stone-800 bg-stone-900/60 p-3.5 space-y-2.5">
             <div className="text-xs font-bold uppercase tracking-wider text-amber-300/90">
-              4. Truppen &amp; Heilung
+              {t('power.troopsHealing')}
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 p-2.5">

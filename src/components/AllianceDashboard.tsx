@@ -55,6 +55,7 @@ import { AllianceOverviewTab } from './alliance/AllianceOverviewTab';
 import { AllianceSkillTreeTab } from './alliance/AllianceSkillTreeTab';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
 import type { RallyDTO, RallyTargetDTO, RallyTroopsDTO } from '../shared/rallyEngine';
+import { useI18n } from '../shared/i18n';
 
 const RESOURCE_KEYS: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 
@@ -336,6 +337,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   onJoinRally,
   onClaimRally,
 }) => {
+  const { t } = useI18n();
   const {
     session,
     volcano,
@@ -761,14 +763,14 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   const dashboardTabs: SwipeableTabItem<DashboardTab>[] = useMemo(() => {
     if (!myAlliance) {
       return [
-        { id: 'discover', label: 'Allianz suchen' },
-        { id: 'create', label: 'Allianz gründen' },
+        { id: 'discover', label: t('alliance.tab.discover') },
+        { id: 'create', label: t('alliance.tab.create') },
       ];
     }
     return [
       {
         id: 'members',
-        label: 'Mitglieder',
+        label: t('alliance.tab.members'),
         trailing: (
           <span className="ali-tab-meta mono">
             {myAlliance.memberCount}/{myAlliance.memberLimit}
@@ -777,7 +779,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       },
       {
         id: 'rallies',
-        label: 'Rallies',
+        label: t('alliance.tab.rallies'),
         badge:
           activeRallyCount > 0 ? (
             <span className="mp-chat-badge">{activeRallyCount}</span>
@@ -785,7 +787,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       },
       {
         id: 'warehouse',
-        label: 'Lager & Gebiet',
+        label: t('alliance.tab.warehouse'),
         trailing:
           myOwnedAllianceNodes.length > 0 ? (
             <span className="ali-tab-meta mono">{myOwnedAllianceNodes.length}</span>
@@ -793,12 +795,12 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       },
       {
         id: 'skilltree',
-        label: 'Skillbaum',
+        label: t('alliance.tab.skilltree'),
         trailing: <span className="ali-tab-meta mono">{myAlliance.totalSkillLevels}</span>,
       },
       {
         id: 'tradeforum',
-        label: 'Handelsforum',
+        label: t('alliance.tab.tradeforum'),
         trailing:
           openTradePostsTotalCount > 0 ? (
             <span className="ali-tab-meta mono">{openTradePostsTotalCount}</span>
@@ -806,7 +808,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       },
       {
         id: 'activity',
-        label: 'Aktivitäten',
+        label: t('alliance.tab.activity'),
         trailing:
           activityLog.length > 0 ? (
             <span className="ali-tab-meta mono">{activityLog.length}</span>
@@ -814,7 +816,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       },
       {
         id: 'chat',
-        label: 'Chat',
+        label: t('alliance.tab.chat'),
         badge:
           unreadChat > 0 && activeTab !== 'chat' ? (
             <span className="mp-chat-badge">{unreadChat}</span>
@@ -829,6 +831,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     activityLog.length,
     unreadChat,
     activeTab,
+    t,
   ]);
 
   const validateCreateName = (rawName: string): string | null => {
@@ -1447,12 +1450,12 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
           </span>
           <div className="ali-header-copy">
             <h2 className="ali-title">
-              {myAlliance ? `[${myAlliance.tag}] ${myAlliance.name}` : 'Allianz'}
+              {myAlliance ? `[${myAlliance.tag}] ${myAlliance.name}` : t('alliance.title')}
             </h2>
             <p className="ali-subtitle">
               {myAlliance
-                ? `${myRankMeta.code} ${myRankMeta.name} · ${myAlliance.memberCount}/${myAlliance.memberLimit} Stämme · Gebiet R${territoryStats.territoryRadius} · ${myAlliance.totalSkillLevels} Skill-Stufen`
-                : 'Tritt einer offenen Allianz bei oder gründe dein eigenes Bündnis als Anführer (R5)'}
+                ? `${myRankMeta.code} ${myRankMeta.name} · ${myAlliance.memberCount}/${myAlliance.memberLimit} · R${territoryStats.territoryRadius} · ${myAlliance.totalSkillLevels}`
+                : t('alliance.subtitleNoAlliance')}
             </p>
           </div>
         </div>
