@@ -1,4 +1,5 @@
 /* eslint-disable */
+import { t, getResourceDisplayLabel } from '../shared/i18n';
 
 /**
  * Ausgelagertes Modul für Ausdauer (Stamina) sowie Ressourcen-Berechnungen & -Verwaltung.
@@ -65,10 +66,18 @@ export function isMarketStaminaClaimReady(state, now = Date.now()) {
 }
 
 export const RESOURCE_LABELS = {
-  meat: 'Fleisch',
-  wood: 'Holz',
-  stone: 'Stein',
-  fur: 'Fell',
+  get meat() {
+    return getResourceDisplayLabel('meat');
+  },
+  get wood() {
+    return getResourceDisplayLabel('wood');
+  },
+  get stone() {
+    return getResourceDisplayLabel('stone');
+  },
+  get fur() {
+    return getResourceDisplayLabel('fur');
+  },
 };
 
 export const RESOURCE_COLORS = {
@@ -171,7 +180,7 @@ export function executeMarketStaminaClaim(state, now = Date.now()) {
       ok: false,
       reason: 'no_marketplace',
       toastTone: 'err',
-      message: 'Errichte zuerst den Marktplatz!',
+      message: t('market.buildFirst', undefined, 'Build the Marketplace first!'),
     };
   }
   const resetInfo = getNextMarketResetInfo(now);
@@ -180,7 +189,7 @@ export function executeMarketStaminaClaim(state, now = Date.now()) {
       ok: false,
       reason: 'cooldown',
       toastTone: 'warn',
-      message: `Die nächste Ausdauer-Lieferung wird um ${resetInfo.nextResetLabel} freigeschaltet.`,
+      message: t('market.staminaClaimed', { time: resetInfo.nextResetLabel }, `Next Stamina delivery unlocks at ${resetInfo.nextResetLabel}.`),
     };
   }
   const before = Math.floor(state.stamina || 0);
@@ -193,7 +202,7 @@ export function executeMarketStaminaClaim(state, now = Date.now()) {
     nextResetAt: resetInfo.nextResetAt,
     nextResetLabel: resetInfo.nextResetLabel,
     toastTone: 'ok',
-    message: `Marktplatz-Lieferung erhalten: +${gained} Ausdauer! Nächster Reset um ${resetInfo.nextResetLabel}.`,
+    message: t('market.staminaDeliveryReceived', { gain: gained, time: resetInfo.nextResetLabel }, `Marketplace delivery received: +${gained} Stamina!`),
   };
 }
 
@@ -350,8 +359,8 @@ export function calculateEconomyRates({
 }
 
 export function getEmberStatus(val) {
-  if (val >= 75) return { label: 'Lodernd', color: '#fb923c' };
-  if (val >= 45) return { label: 'Stabil', color: '#f59e0b' };
-  if (val >= 15) return { label: 'Schwach', color: '#fca5a5' };
-  return { label: 'Kritisch', color: '#ef4444' };
+  if (val >= 75) return { label: t('ember.blazing', undefined, 'Blazing'), color: '#fb923c' };
+  if (val >= 45) return { label: t('ember.warm', undefined, 'Warm'), color: '#f59e0b' };
+  if (val >= 15) return { label: t('ember.low', undefined, 'Low'), color: '#fca5a5' };
+  return { label: t('ember.frozen', undefined, 'Critical'), color: '#ef4444' };
 }

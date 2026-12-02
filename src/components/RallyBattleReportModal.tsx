@@ -2,6 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { ALLIANCE_RESOURCE_LABELS } from '../shared/allianceConfig';
 import type { ResourceKey } from '../shared/apiTypes';
+import { useI18n } from '../shared/i18n';
 import {
   canPlayerClaimRally,
   formatRallyCountdown,
@@ -30,6 +31,7 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
   onClose,
   onClaim,
 }) => {
+  const { t } = useI18n();
   if (!rally || !rally.battleResult) return null;
 
   const br = rally.battleResult;
@@ -70,7 +72,7 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
                 br.victory ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
-              {br.victory ? 'Allianz-Sieg errungen' : 'Angriff abgewehrt'}
+              {br.victory ? t('rally.reportVictory', undefined, 'Allianz-Sieg errungen') : t('rally.reportDefeat', undefined, 'Angriff abgewehrt')}
             </div>
             <h3 className="mt-0.5 text-xl font-extrabold text-stone-100">
               {rally.target.targetName}{' '}
@@ -86,7 +88,7 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
                 Ziel-KK: <strong>{br.targetPower.toLocaleString('de-DE')}</strong>
               </span>
               <span className="font-mono tabular-nums">
-                Verlustrate: <strong>{(br.lossRate * 100).toFixed(1)}%</strong>
+                Loss: <strong>{(br.lossRate * 100).toFixed(1)}%</strong>
               </span>
             </div>
           </div>
@@ -95,7 +97,7 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
             onClick={onClose}
             className="shrink-0 rounded-lg border border-stone-700 bg-stone-900 px-3 py-1.5 text-xs font-semibold text-stone-300 transition hover:border-stone-500 hover:text-white"
           >
-            Schließen
+            {t('battle.closeBtn', undefined, 'Schließen')}
           </button>
         </div>
 
@@ -126,25 +128,25 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
               {/* Kennzahlen-Raster */}
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <div className="rounded-lg border border-emerald-500/25 bg-emerald-950/20 p-2.5">
-                  <div className="text-[11px] text-stone-400">Überlebend</div>
+                  <div className="text-[11px] text-stone-400">{t('report.survivedCount', undefined, 'Überlebend')}</div>
                   <div className="font-mono text-lg font-extrabold text-emerald-400 tabular-nums">
                     {mySurvivingTotal.toLocaleString('de-DE')}
                   </div>
                 </div>
                 <div className="rounded-lg border border-amber-500/25 bg-amber-950/20 p-2.5">
-                  <div className="text-[11px] text-stone-400">Krankenzelt (70%)</div>
+                  <div className="text-[11px] text-stone-400">{t('report.woundedCount', undefined, 'Krankenzelt')} (70%)</div>
                   <div className="font-mono text-lg font-extrabold text-amber-300 tabular-nums">
                     {myWoundedTotal.toLocaleString('de-DE')}
                   </div>
                 </div>
                 <div className="rounded-lg border border-rose-500/25 bg-rose-950/20 p-2.5">
-                  <div className="text-[11px] text-stone-400">Friedhof (30%)</div>
+                  <div className="text-[11px] text-stone-400">{t('report.fallenCount', undefined, 'Friedhof')} (30%)</div>
                   <div className="font-mono text-lg font-extrabold text-rose-400 tabular-nums">
                     {myDeadTotal.toLocaleString('de-DE')}
                   </div>
                 </div>
                 <div className="rounded-lg border border-sky-500/25 bg-sky-950/20 p-2.5">
-                  <div className="text-[11px] text-stone-400">Eigene Beute</div>
+                  <div className="text-[11px] text-stone-400">{t('report.plunderedLoot', undefined, 'Eigene Beute')}</div>
                   <div className="font-mono text-lg font-extrabold text-sky-300 tabular-nums">
                     {myLootTotal.toLocaleString('de-DE')}
                   </div>
@@ -171,11 +173,11 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
                 <table className="w-full text-left text-xs">
                   <thead className="bg-stone-900/90 text-[11px] uppercase text-stone-400">
                     <tr>
-                      <th className="px-3 py-2">Truppentyp</th>
-                      <th className="px-3 py-2 text-right">Entsendet</th>
-                      <th className="px-3 py-2 text-right text-emerald-400">Überlebend</th>
-                      <th className="px-3 py-2 text-right text-amber-300">Krankenzelt</th>
-                      <th className="px-3 py-2 text-right text-rose-400">Friedhof</th>
+                      <th className="px-3 py-2">Unit</th>
+                      <th className="px-3 py-2 text-right">{t('report.sentCount', undefined, 'Entsendet')}</th>
+                      <th className="px-3 py-2 text-right text-emerald-400">{t('report.survivedCount', undefined, 'Überlebend')}</th>
+                      <th className="px-3 py-2 text-right text-amber-300">{t('report.woundedCount', undefined, 'Krankenzelt')}</th>
+                      <th className="px-3 py-2 text-right text-rose-400">{t('report.fallenCount', undefined, 'Friedhof')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-800/80 font-mono tabular-nums">
@@ -211,7 +213,7 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
           {/* Alle Allianz-Teilnehmer */}
           <div className="space-y-2">
             <div className="text-xs font-bold uppercase tracking-wider text-stone-400">
-              Beteiligte Allianz-Stämme ({rally.participants.length})
+              {t('rally.contributionsTitle', undefined, 'Beteiligte Allianz-Stämme')} ({rally.participants.length})
             </div>
             <div className="divide-y divide-stone-800/80 overflow-hidden rounded-xl border border-stone-800 bg-stone-950/60">
               {rally.participants.map((p) => {
@@ -231,17 +233,17 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
                       <span className="font-bold text-stone-100">{p.name}</span>
                       {p.playerId === rally.leaderId && (
                         <span className="ml-2 text-[11px] font-semibold text-amber-400">
-                          Anführer
+                          ★
                         </span>
                       )}
                       <div className="font-mono text-[11px] text-stone-400 tabular-nums">
-                        {p.totalTroops.toLocaleString('de-DE')} Truppen ·{' '}
-                        {p.power.toLocaleString('de-DE')} KK ({sharePct}% Anteil)
+                        {p.totalTroops.toLocaleString('de-DE')} ·{' '}
+                        {p.power.toLocaleString('de-DE')} KK ({sharePct}%)
                       </div>
                     </div>
                     <div className="font-mono text-[11px] text-stone-300 tabular-nums">
-                      <span className="text-amber-300">{pWounded} verw.</span> ·{' '}
-                      <span className="text-rose-400">{pDead} gef.</span>
+                      <span className="text-amber-300">{pWounded}</span> ·{' '}
+                      <span className="text-rose-400">{pDead}</span>
                     </div>
                   </div>
                 );
@@ -259,7 +261,7 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
               onClick={() => void onClaim(rally)}
               className="whitespace-nowrap rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-sm font-bold text-stone-950 transition hover:brightness-110 disabled:opacity-45"
             >
-              {busy ? 'Buche ein...' : 'Truppen & Beute jetzt abholen'}
+              {busy ? '...' : t('daily.claimBtn', undefined, 'Truppen & Beute jetzt abholen')}
             </button>
           )}
           <button
@@ -267,7 +269,7 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
             onClick={onClose}
             className="whitespace-nowrap rounded-xl border border-stone-700 bg-stone-900 px-4 py-2 text-sm font-semibold text-stone-200 transition hover:border-stone-500 hover:text-white"
           >
-            Schließen
+            {t('battle.closeBtn', undefined, 'Schließen')}
           </button>
         </div>
       </div>

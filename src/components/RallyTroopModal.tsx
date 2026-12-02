@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
+import { useI18n } from '../shared/i18n';
 import {
   computeRallyTargetMatchup,
   computeRallyTroopPower,
@@ -43,6 +44,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
   onConfirmStart,
   onConfirmJoin,
 }) => {
+  const { t } = useI18n();
   const [troops, setTroops] = useState<RallyTroopsDTO>({ slinger: 0, rider: 0, clubber: 0 });
   const [gatherDurationMs, setGatherDurationMs] = useState<number>(RALLY_GATHER_PRESETS[1].durationMs);
   const [localErr, setLocalErr] = useState<string | null>(null);
@@ -162,7 +164,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
       className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label={mode === 'start' ? 'Allianz-Rally starten' : 'Allianz-Rally beitreten'}
+      aria-label={mode === 'start' ? t('rally.startModalTitle', undefined, 'Allianz-Rally starten') : t('rally.joinModalTitle', undefined, 'Allianz-Rally beitreten')}
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
       }}
@@ -173,7 +175,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
-                {mode === 'start' ? 'Neue Allianz-Rally' : 'Allianz-Rally beitreten'}
+                {mode === 'start' ? t('rally.startModalTitle', undefined, 'Neue Allianz-Rally') : t('rally.joinModalTitle', undefined, 'Allianz-Rally beitreten')}
               </span>
               <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-200">
                 {matchup.targetTypeLabel}
@@ -187,14 +189,14 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
             </h3>
             <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-stone-400">
               <span className="font-mono tabular-nums">
-                Ziel: X:{target.x} | Y:{target.y}
+                X:{target.x} | Y:{target.y}
               </span>
               <span className="font-mono tabular-nums text-amber-200">
-                Ziel-KK: {target.power.toLocaleString('de-DE')}
+                KK: {target.power.toLocaleString('de-DE')}
               </span>
               {mode === 'join' && rally && (
                 <span className="font-mono tabular-nums text-sky-300">
-                  Freie Plätze: {remainingCapacity.toLocaleString('de-DE')}
+                  {t('rally.marchCapacity', { cur: rally.currentTroopCount, max: rally.maxTroopCapacity }, `Freie Plätze: ${remainingCapacity.toLocaleString('de-DE')}`)}
                 </span>
               )}
             </div>
@@ -205,7 +207,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
             onClick={onClose}
             className="shrink-0 rounded-lg border border-stone-700 bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-stone-300 transition hover:border-stone-500 hover:text-white disabled:opacity-40"
           >
-            Schließen
+            {t('battle.closeBtn', undefined, 'Schließen')}
           </button>
         </div>
 
@@ -248,8 +250,8 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
           {/* Schnellauswahl-Zeile */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">
-              Truppenauswahl ({totalSelected.toLocaleString('de-DE')} /{' '}
-              {totalAvailable.toLocaleString('de-DE')} frei)
+              {t('world.selectTroops', undefined, 'Truppenauswahl')} ({totalSelected.toLocaleString('de-DE')} /{' '}
+              {totalAvailable.toLocaleString('de-DE')})
             </span>
             <div className="flex items-center gap-1.5">
               <button
@@ -530,7 +532,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
             onClick={onClose}
             className="whitespace-nowrap rounded-xl border border-stone-700 bg-stone-900 px-4 py-2 text-sm font-semibold text-stone-300 transition hover:border-stone-500 hover:text-white disabled:opacity-40"
           >
-            Abbrechen
+            {t('battle.closeBtn', undefined, 'Abbrechen')}
           </button>
           <button
             type="button"
@@ -539,10 +541,8 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
             className="whitespace-nowrap rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-5 py-2 text-sm font-bold text-stone-950 shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
           >
             {busy
-              ? 'Wird gesendet...'
-              : mode === 'start'
-              ? `Rally starten (${totalSelected.toLocaleString('de-DE')})`
-              : `Beitreten (${totalSelected.toLocaleString('de-DE')})`}
+              ? '...'
+              : `${t('rally.confirmSendBtn', undefined, 'Truppen entsenden')} (${totalSelected.toLocaleString('de-DE')})`}
           </button>
         </div>
       </div>

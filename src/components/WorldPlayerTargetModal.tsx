@@ -6,6 +6,7 @@ import {
   formatSettlementShareMessage,
 } from '../game/worldHuntAndCombat';
 import type { AllianceDTO } from '../shared/apiTypes';
+import { useI18n } from '../shared/i18n';
 import {
   computeRallyTroopPower,
   RALLY_TROOP_KEYS,
@@ -214,6 +215,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
   onShareToWorldChat,
   onShareToAllianceChat,
 }) => {
+  const { t } = useI18n();
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
@@ -290,7 +292,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
   const isAlly = Boolean(target.isAlly);
   const allianceDisplay = target.allianceTag
     ? `[${target.allianceTag}] ${target.allianceName || ''}`.trim()
-    : 'Keine Allianz';
+    : t('target.noAlliance', undefined, 'Keine Allianz');
 
   const handleToggleBookmark = () => {
     const map = readBookmarks();
@@ -551,7 +553,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
                 X:{target.tileX} Y:{target.tileY}
               </span>
               <span className="text-[11px] font-medium text-stone-400 tabular-nums">
-                {distanceTiles} Kacheln entfernt
+                {t('target.distanceLabel', { dist: distanceTiles }, `${distanceTiles} Kacheln entfernt`)}
               </span>
             </div>
           </div>
@@ -564,22 +566,22 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
               {target.playerName}
             </h2>
             <p className="mt-0.5 text-xs text-stone-400">
-              {isAlly ? 'Verbündeter Stamm' : 'Fremder Stamm'}
+              {t('target.modalTitle', undefined, isAlly ? 'Verbündeter Stamm' : 'Fremder Stamm')}
               <span aria-hidden="true"> · </span>
-              <span>Signalfeuer St. {target.bonfireLevel}</span>
+              <span>{t('scout.bonfireLv', { lv: target.bonfireLevel }, `Signalfeuer St. ${target.bonfireLevel}`)}</span>
             </p>
           </div>
 
           {/* Strukturierte Stat-Zeilen ohne verschachtelte Karten */}
           <div className="mt-4 divide-y divide-stone-800/90 border-y border-stone-800/90 text-sm">
             <div className="flex items-center justify-between py-2.5">
-              <span className="text-stone-400">Kraft</span>
+              <span className="text-stone-400">{t('report.totalPower', undefined, 'Kraft')}</span>
               <span className="mono font-bold text-amber-200 tabular-nums">
                 {formatGermanNumber(target.power)}
               </span>
             </div>
             <div className="flex items-center justify-between gap-3 py-2.5">
-              <span className="shrink-0 text-stone-400">Allianz</span>
+              <span className="shrink-0 text-stone-400">{t('target.allianceLabel', undefined, 'Allianz')}</span>
               <span
                 className={`truncate font-semibold ${
                   isAlly ? 'text-emerald-300' : target.allianceTag ? 'text-orange-200' : 'text-stone-500'
@@ -589,7 +591,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
               </span>
             </div>
             <div className="flex items-center justify-between py-2.5">
-              <span className="text-stone-400">Koordinaten</span>
+              <span className="text-stone-400">Coords</span>
               <span className="mono font-medium text-stone-200 tabular-nums">
                 [X:{target.tileX} Y:{target.tileY}]
               </span>
@@ -618,15 +620,15 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-amber-200">
                   {marchComposer === 'reinforce'
-                    ? 'Truppen zur Verstärkung wählen'
-                    : 'Angriffstrupp zusammenstellen'}
+                    ? t('world.selectTroops', undefined, 'Truppen zur Verstärkung wählen')
+                    : t('target.selectAttackTroops', undefined, 'Angriffstrupp zusammenstellen')}
                 </span>
                 <button
                   type="button"
                   onClick={() => setMarchComposer(null)}
                   className="text-xs font-semibold text-stone-400 hover:text-stone-200"
                 >
-                  Zurück
+                  ←
                 </button>
               </div>
 
@@ -665,16 +667,12 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
 
               <div className="flex items-center justify-between text-xs text-stone-400">
                 <span>
-                  Ausgewählt:{' '}
                   <strong className="mono text-stone-100 tabular-nums">
                     {formatGermanNumber(selectedTotal)}
                   </strong>
                 </span>
                 <span>
-                  Truppkraft:{' '}
-                  <strong className="mono text-amber-300 tabular-nums">
-                    {formatGermanNumber(selectedPower)}
-                  </strong>
+                  {t('world.totalPower', { power: formatGermanNumber(selectedPower) }, `Truppkraft: ${formatGermanNumber(selectedPower)}`)}
                 </span>
               </div>
 
@@ -688,7 +686,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
                     : 'border-orange-400/70 bg-gradient-to-b from-orange-600 to-red-800 hover:brightness-110'
                 }`}
               >
-                {marchComposer === 'reinforce' ? 'Verstärkung entsenden' : 'Angriff starten'}
+                {marchComposer === 'reinforce' ? t('rally.confirmSendBtn', undefined, 'Verstärkung entsenden') : t('target.launchMarchBtn', undefined, 'Angriff starten')}
               </button>
             </div>
           ) : (
@@ -718,7 +716,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
                     <path d="M12 8v8M8 12h8" />
                   </svg>
-                  <span>Verstärken</span>
+                  <span>{t('rally.confirmSendBtn', undefined, 'Verstärken')}</span>
                 </button>
               ) : (
                 <div className="grid grid-cols-2 gap-2.5">
@@ -741,7 +739,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
                       <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
                       <circle cx="12" cy="12" r="3" />
                     </svg>
-                    <span>Spähen</span>
+                    <span>{t('target.scoutBtn', { cost: 20 }, 'Spähen')}</span>
                   </button>
 
                   <button
@@ -763,7 +761,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
                       <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1Z" />
                       <line x1="4" y1="22" x2="4" y2="15" />
                     </svg>
-                    <span>Rally</span>
+                    <span>{t('target.rallyBtn', undefined, 'Rally')}</span>
                   </button>
 
                   <button
@@ -791,7 +789,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
                       <line x1="16" y1="16" x2="20" y2="20" />
                       <line x1="19" y1="21" x2="21" y2="19" />
                     </svg>
-                    <span>Angreifen</span>
+                    <span>{t('target.attackBtn', undefined, 'Angreifen')}</span>
                   </button>
                 </div>
               )}

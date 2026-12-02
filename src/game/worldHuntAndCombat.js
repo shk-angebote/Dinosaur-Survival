@@ -1,4 +1,9 @@
 /* eslint-disable */
+import {
+  t,
+  getDinoSpeciesDisplayMeta,
+  getWorldNodeDisplayMeta,
+} from '../shared/i18n';
 
 /* =====================================================================
    WELTKARTEN-NAVIGATION, JAGD- & KAMPF-AKTIONEN & ZUGEHÖRIGE HELFER
@@ -537,12 +542,18 @@ export function populateDenseWorldSpawns() {
     const level = Math.max(1, Math.min(8, Math.round(1 + normCenter * 6 + (nextRand() - 0.5) * 2)));
     const res = resOrder[(i - 11) % resOrder.length];
     const meta = buildNodeMetadataForSpot(res, level);
-    WORLD_NODES.push({
+    const newNode = {
       id: `node_${i}`,
       ...meta,
       xPct: spot.xPct,
       yPct: spot.yPct
+    };
+    const fb = { id: newNode.id, resource: newNode.resource, level: newNode.level, name: newNode.name, desc: newNode.desc };
+    Object.defineProperties(newNode, {
+      name: { get: () => getWorldNodeDisplayMeta(fb).name, enumerable: true, configurable: true },
+      desc: { get: () => getWorldNodeDisplayMeta(fb).desc, enumerable: true, configurable: true },
     });
+    WORLD_NODES.push(newNode);
   }
 
   for (let i = 11; i <= 40; i++) {
@@ -1162,9 +1173,9 @@ export function applySettlementDefenderCasualties({
 export function formatCasualtyNote(cas) {
   if (!cas || cas.lostTotal <= 0) return '';
   const parts = [];
-  if (cas.injuredTotal > 0) parts.push(`${cas.injuredTotal} verletzt`);
-  if (cas.fallenTotal > 0) parts.push(`${cas.fallenTotal} Verluste`);
-  return parts.length ? ` (${parts.join(', ')})` : ` (${cas.lostTotal} Ausfälle)`;
+  if (cas.injuredTotal > 0) parts.push(`${t('battle.infirmaryCount', { count: cas.injuredTotal }, `${cas.injuredTotal} injured`)}`);
+  if (cas.fallenTotal > 0) parts.push(`${t('battle.graveyardCount', { count: cas.fallenTotal }, `${cas.fallenTotal} fallen`)}`);
+  return parts.length ? ` (${parts.join(', ')})` : ` (-${cas.lostTotal})`;
 }
 
 /**
@@ -1384,6 +1395,36 @@ export function resolveSettlementAttackOutcome({
     resources,
   };
 }
+
+// Bind reactive i18n getters to DINO_SPECIES and WORLD_NODES
+for (const sp of DINO_SPECIES) {
+  const spId = sp.id;
+  const fb = {
+    name: sp.name,
+    tier: sp.tier,
+    habitat: sp.habitat,
+    desc: sp.desc,
+    strengths: sp.strengths,
+    weaknessTip: sp.weaknessTip,
+  };
+  Object.defineProperties(sp, {
+    name: { get: () => getDinoSpeciesDisplayMeta(spId, fb).name, enumerable: true, configurable: true },
+    tier: { get: () => getDinoSpeciesDisplayMeta(spId, fb).tier, enumerable: true, configurable: true },
+    habitat: { get: () => getDinoSpeciesDisplayMeta(spId, fb).habitat, enumerable: true, configurable: true },
+    desc: { get: () => getDinoSpeciesDisplayMeta(spId, fb).desc, enumerable: true, configurable: true },
+    strengths: { get: () => getDinoSpeciesDisplayMeta(spId, fb).strengths, enumerable: true, configurable: true },
+    weaknessTip: { get: () => getDinoSpeciesDisplayMeta(spId, fb).weaknessTip, enumerable: true, configurable: true },
+  });
+}
+
+for (const node of WORLD_NODES) {
+  const fb = { id: node.id, resource: node.resource, level: node.level, name: node.name, desc: node.desc };
+  Object.defineProperties(node, {
+    name: { get: () => getWorldNodeDisplayMeta(fb).name, enumerable: true, configurable: true },
+    desc: { get: () => getWorldNodeDisplayMeta(fb).desc, enumerable: true, configurable: true },
+  });
+}
+
 
 
 

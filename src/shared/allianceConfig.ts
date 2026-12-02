@@ -1,4 +1,5 @@
 import type { ResourceKey } from './apiTypes';
+import { getResourceDisplayLabel } from './i18n';
 
 export type AllianceRank = 1 | 2 | 3 | 4 | 5;
 
@@ -175,6 +176,17 @@ export const ALLIANCE_RESOURCE_LABELS: Record<ResourceKey, string> = {
   stone: 'Stein',
   fur: 'Fell',
 };
+
+for (const rk of ['meat', 'wood', 'stone', 'fur'] as ResourceKey[]) {
+  const fallback = ALLIANCE_RESOURCE_LABELS[rk];
+  Object.defineProperty(ALLIANCE_RESOURCE_LABELS, rk, {
+    enumerable: true,
+    configurable: true,
+    get() {
+      return getResourceDisplayLabel(rk, fallback);
+    },
+  });
+}
 
 export const ALLIANCE_WAREHOUSE_DONATE_PRESETS: number[] = [50, 200, 500];
 

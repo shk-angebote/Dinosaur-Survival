@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { EXTRA_TRANSLATIONS } from './i18nExtraTranslations';
 
 export type LanguageCode = 'de' | 'en' | 'tr' | 'fr' | 'pl' | 'nl' | 'ko' | 'zh';
 
@@ -2022,10 +2023,14 @@ export function t(
   fallback?: string
 ): string {
   const activeDict = TRANSLATIONS[currentLang] || TRANSLATIONS.en;
+  const activeExtra = EXTRA_TRANSLATIONS[currentLang] || EXTRA_TRANSLATIONS.en;
   let template =
     activeDict[key] ??
+    activeExtra?.[key] ??
     TRANSLATIONS.en[key] ??
+    EXTRA_TRANSLATIONS.en?.[key] ??
     TRANSLATIONS.de[key] ??
+    EXTRA_TRANSLATIONS.de?.[key] ??
     fallback ??
     key;
   if (params) {
@@ -6216,6 +6221,17 @@ export function getHeroDisplayName(heroDef?: { id?: string; name?: string } | nu
   return dict[id]?.name || HERO_LOCALIZATION.en[id]?.name || heroDef.name || id;
 }
 
+export function getHeroDisplayMeta(
+  heroId?: string,
+  fallback?: { name?: string; role?: string }
+): { name: string; shortName: string; role: string } {
+  const id = String(heroId || '');
+  const name = getHeroDisplayName({ id, name: fallback?.name || id });
+  const shortName = getHeroDisplayShortName({ id, name: fallback?.name || id });
+  const role = getRoleDisplayLabel(fallback?.role || '');
+  return { name, shortName, role };
+}
+
 export function getHeroDisplayShortName(heroDef?: { id?: string; name?: string } | null): string {
   if (!heroDef) return '';
   const id = String(heroDef.id || '');
@@ -6316,4 +6332,8 @@ export function getInventoryItemDisplay(
     desc: item.desc || fallbackName,
   };
 }
+
+export * from './i18nBuildingsAndUnits';
+export * from './i18nWorldAndCombat';
+
 

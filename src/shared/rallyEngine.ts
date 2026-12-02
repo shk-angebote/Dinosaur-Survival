@@ -5,6 +5,7 @@
  */
 
 import type { ResourceKey, TroopKey } from './apiTypes';
+import { getTroopDisplayMeta } from './i18n';
 
 export const DEFAULT_ACTIVE_SERVER_ID = 'caldera_s1';
 export const DEFAULT_RALLY_MAX_CAPACITY = 150000;
@@ -118,6 +119,28 @@ export const RALLY_TROOP_META: Record<
 };
 
 export const RALLY_TROOP_KEYS: RallyTroopKey[] = ['slinger', 'rider', 'clubber'];
+
+for (const rKey of RALLY_TROOP_KEYS) {
+  const entry = RALLY_TROOP_META[rKey];
+  const baseLabel = entry.label;
+  const baseRole = entry.role;
+  Object.defineProperties(entry, {
+    label: {
+      enumerable: true,
+      configurable: true,
+      get() {
+        return getTroopDisplayMeta(entry.runtimeKey, { name: baseLabel }).name || baseLabel;
+      },
+    },
+    role: {
+      enumerable: true,
+      configurable: true,
+      get() {
+        return getTroopDisplayMeta(entry.runtimeKey, { role: baseRole }).role || baseRole;
+      },
+    },
+  });
+}
 
 export const RALLY_GATHER_PRESETS: Array<{ label: string; durationMs: number; hint: string }> = [
   { label: '1 Min', durationMs: 60 * 1000, hint: 'Schnellangriff' },

@@ -6,6 +6,7 @@
  */
 
 import type { ResourceKey } from './apiTypes';
+import { getResourceDisplayLabel } from './i18n';
 
 export type MailCategory = 'combat' | 'scout' | 'gather' | 'alliance' | 'reward' | 'system';
 
@@ -228,6 +229,17 @@ export const RESOURCE_MAIL_LABELS: Record<ResourceKey, string> = {
   stone: 'Stein',
   fur: 'Fell',
 };
+
+for (const rk of ['meat', 'wood', 'stone', 'fur'] as ResourceKey[]) {
+  const fallback = RESOURCE_MAIL_LABELS[rk];
+  Object.defineProperty(RESOURCE_MAIL_LABELS, rk, {
+    enumerable: true,
+    configurable: true,
+    get() {
+      return getResourceDisplayLabel(rk, fallback);
+    },
+  });
+}
 
 const MAILBOX_STORAGE_KEY = 'glut_basalt_mailbox_v2';
 const MAILBOX_SEEDED_KEY = 'glut_basalt_mailbox_seeded_v2';

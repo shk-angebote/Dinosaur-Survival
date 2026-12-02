@@ -7,6 +7,12 @@ import type {
   TroopKey,
   TroopTrainingSnapshot,
 } from '../game/gameRuntime';
+import {
+  getResourceDisplayLabel,
+  getTroopDisplayMeta,
+  getTroopTierFlatDisplayMeta,
+  useI18n,
+} from '../shared/i18n';
 
 interface VillageTrainingWidgetProps {
   visible: boolean;
@@ -21,23 +27,22 @@ interface VillageTrainingWidgetProps {
 
 const TROOP_ORDER: TroopKey[] = ['slinger', 'clubman', 'dinorider'];
 
-const TROOP_TIER_LABELS: Record<number, { roman: string; title: string }> = {
-  1: { roman: 'I', title: 'Frischling' },
-  2: { roman: 'II', title: 'Späher' },
-  3: { roman: 'III', title: 'Stammeskrieger' },
-  4: { roman: 'IV', title: 'Knochenbrecher' },
-  5: { roman: 'V', title: 'Sturmjäger' },
-  6: { roman: 'VI', title: 'Blutwache' },
-  7: { roman: 'VII', title: 'Ahnenchampion' },
-  8: { roman: 'VIII', title: 'Urzeit-Titan' },
+const TROOP_TIER_ROMAN: Record<number, string> = {
+  1: 'I',
+  2: 'II',
+  3: 'III',
+  4: 'IV',
+  5: 'V',
+  6: 'VI',
+  7: 'VII',
+  8: 'VIII',
 };
 
-const RESOURCE_LABELS: Record<ResourceKey, string> = {
-  meat: 'Fleisch',
-  wood: 'Holz',
-  stone: 'Stein',
-  fur: 'Fell',
-};
+function getLocalizedTierInfo(tier: number): { roman: string; title: string } {
+  const roman = TROOP_TIER_ROMAN[tier] || 'I';
+  const meta = getTroopTierFlatDisplayMeta(tier, { title: `T${tier}` });
+  return { roman, title: meta.title };
+}
 
 const RESOURCE_KEYS: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 
@@ -94,6 +99,7 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
   onAccelerateTraining,
   onOpenBarracks,
 }) => {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [selected, setSelected] = useState<Record<TroopKey, boolean>>({
@@ -336,26 +342,28 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
 
   const triggerStatusText =
     builtCount === 0
-      ? 'Kasernen'
+      ? t('widget.allBarracks', undefined, 'Kasernen')
       : training.activeCount > 0
-      ? `${training.activeCount}/3 aktiv`
-      : `${readyTroops.length} bereit`;
+      ? t('widget.activeQueues', { count: `${training.activeCount}/3` }, `${training.activeCount}/3 aktiv`)
+      : `${readyTroops.length} ${t('widget.idleReady', undefined, 'bereit')}`;
 
   const ctaDisabled = activeOrderKeys.length === 0 || !combinedStats.affordable;
+  const singleUnitName =
+    activeOrderKeys.length === 1
+      ? getTroopDisplayMeta(activeOrderKeys[0], { name: training.slots[activeOrderKeys[0]].name }).name
+      : '';
   const ctaLabel =
     builtCount === 0
-      ? 'Erst Kaserne errichten'
+      ? t('bldg.missingReqBtn', undefined, 'Erst Kaserne errichten')
       : readyTroops.length === 0
-      ? 'Alle 3 Kasernen in Ausbildung'
+      ? t('barracks.inTraining', undefined, 'Alle 3 Kasernen in Ausbildung')
       : activeOrderKeys.length === 0
-      ? 'Mindestens 1 Truppentyp wählen'
+      ? t('world.selectTroops', undefined, 'Mindestens 1 Truppentyp wählen')
       : !combinedStats.affordable
-      ? 'Ressourcen fehlen'
-      : activeOrderKeys.length === 3
-      ? `Alle 3 Typen gleichzeitig ausbilden (${fmtNum(combinedStats.totalUnits)})`
-      : activeOrderKeys.length === 2
-      ? `2 Typen gleichzeitig ausbilden (${fmtNum(combinedStats.totalUnits)})`
-      : `${training.slots[activeOrderKeys[0]].name} ausbilden (${fmtNum(combinedStats.totalUnits)})`;
+      ? t('bldg.missingResBtn', undefined, 'Ressourcen fehlen')
+      : activeOrderKeys.length === 1
+      ? t('barracks.trainBtn', { count: fmtNum(combinedStats.totalUnits), name: singleUnitName }, `${singleUnitName} ausbilden (${fmtNum(combinedStats.totalUnits)})`)
+      : `${t('bldg.tabTrain', undefined, 'Truppen ausbilden')} (${fmtNum(combinedStats.totalUnits)})`;
 
   return (
     <>
@@ -368,7 +376,7 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
         }}
         aria-expanded={open}
         aria-controls="village-training-panel"
-        title="Truppen-Ausbildung (Alle 3 Truppentypen gleichzeitig)"
+        title={t('widget.trainingTitle', undefined, 'Truppen-Ausbildung')}
       >
         <svg
           width="15"
@@ -390,7 +398,7 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
           <path d="M7 17 4 20" />
           <path d="M3 19 5 21" />
         </svg>
-        <span className="vtr-trigger-label">Ausbildung</span>
+        <span className="vtr-trigger-label">{t('widget.trainingTitle', undefined, 'Ausbildung')}</span>
         <span className="vtr-trigger-sep" aria-hidden="true">·</span>
         <span className="vtr-trigger-meta mono">{triggerStatusText}</span>
       </button>
@@ -407,23 +415,23 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
         id="village-training-panel"
         className={`vtr-panel ${open ? 'open' : ''}`}
         role="dialog"
-        aria-label="Simultan-Ausbildung aller Truppentypen"
+        aria-label={t('widget.trainingTitle', undefined, 'Simultan-Ausbildung aller Truppentypen')}
         aria-hidden={!open}
       >
         <header className="vtr-header">
           <div className="vtr-title-block">
-            <h2 className="vtr-title">Truppen-Ausbildung</h2>
+            <h2 className="vtr-title">{t('widget.trainingTitle', undefined, 'Truppen-Ausbildung')}</h2>
             <p className="vtr-subtitle mono">
-              <span>{training.activeCount} / 3 Kasernen aktiv</span>
+              <span>{t('widget.activeQueues', { count: `${training.activeCount} / 3` }, `${training.activeCount} / 3 Kasernen aktiv`)}</span>
               <span aria-hidden="true">·</span>
-              <span>Truppenkraft {fmtNum(training.totalPower)}</span>
+              <span>{t('report.troopPower', undefined, 'Truppenkraft')} {fmtNum(training.totalPower)}</span>
             </p>
           </div>
           <button
             type="button"
             className="vtr-close-btn"
             onClick={() => setOpen(false)}
-            aria-label="Ausbildungsmenü schließen"
+            aria-label={t('battle.closeBtn', undefined, 'Ausbildungsmenü schließen')}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round">
               <path d="M18 6 6 18M6 6l12 12" />
@@ -502,7 +510,8 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
               }
 
               const maxTier = Math.max(1, Math.min(8, Number(slot.maxTier || 1)));
-              const maxTierInfo = TROOP_TIER_LABELS[maxTier] || TROOP_TIER_LABELS[1];
+              const maxTierInfo = getLocalizedTierInfo(maxTier);
+              const troopMeta = getTroopDisplayMeta(tk, { name: slot.name, role: slot.role });
               const tierCounts = slot.tierCounts || { 1: slot.ownedCount };
               const lowerTiersWithUnits: number[] = [];
               for (let t = 1; t < maxTier; t++) {
@@ -534,7 +543,7 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                         type="button"
                         role="checkbox"
                         aria-checked={isChecked}
-                        aria-label={`${slot.name} für gleichzeitige Ausbildung auswählen`}
+                        aria-label={troopMeta.name}
                         className={`vtr-check-btn ${isChecked ? 'checked' : ''}`}
                         onClick={() => handleToggleSelect(tk)}
                         disabled={!isReady}
@@ -547,21 +556,21 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                       </button>
                       <div className="vtr-row-identity">
                         <div className="vtr-row-name">
-                          <span>{slot.name}</span>
+                          <span>{troopMeta.name}</span>
                           {isBuilt && (
-                            <span className="vtr-max-tier-badge mono" title={`Aktuelle Ausbildungs-Stärke durch Lager St. ${slot.buildingLevel}`}>
-                              Kat. {maxTierInfo.roman} (St. {maxTier}) · {maxTierInfo.title}
+                            <span className="vtr-max-tier-badge mono">
+                              {maxTierInfo.roman} (T{maxTier}) · {maxTierInfo.title}
                             </span>
                           )}
                         </div>
                         <div className="vtr-row-meta mono">
-                          <span>{slot.role}</span>
+                          <span>{troopMeta.role}</span>
                           <span aria-hidden="true">·</span>
-                          <span>Bestand {fmtNum(slot.ownedCount)}</span>
+                          <span>{t('barracks.ownedCount', { count: fmtNum(slot.ownedCount) }, `Bestand ${fmtNum(slot.ownedCount)}`)}</span>
                           {isBuilt && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span>Lager St. {slot.buildingLevel}</span>
+                              <span>Lv. {slot.buildingLevel}</span>
                             </>
                           )}
                         </div>
@@ -577,7 +586,7 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                           onOpenBarracks(tk);
                         }}
                       >
-                        Bauen
+                        +
                       </button>
                     ) : isReady ? (
                       <div className="vtr-qty-stepper">
@@ -586,7 +595,7 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                           className="vtr-step-btn"
                           onClick={() => handleStepQty(tk, -5)}
                           disabled={qty <= 1}
-                          aria-label={`${slot.name} Stückzahl verringern`}
+                          aria-label="-"
                         >
                           −
                         </button>
@@ -600,14 +609,14 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                           value={quantities[tk]}
                           onChange={(e) => handleQtyChange(tk, e.target.value)}
                           onBlur={() => handleQtyBlur(tk)}
-                          aria-label={`Stückzahl ${slot.name}`}
+                          aria-label={troopMeta.name}
                         />
                         <button
                           type="button"
                           className="vtr-step-btn"
                           onClick={() => handleStepQty(tk, 5)}
                           disabled={qty >= slot.maxBatch}
-                          aria-label={`${slot.name} Stückzahl erhöhen`}
+                          aria-label="+"
                         >
                           +
                         </button>
@@ -619,21 +628,22 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
 
                   {/* 8 Stärke-Kategorien Übersicht (St. 1 bis St. 8) */}
                   {isBuilt && (
-                    <div className="vtr-tier-strip" aria-label={`8 Stärke-Kategorien für ${slot.name}`}>
-                      {[1, 2, 3, 4, 5, 6, 7, 8].map((t) => {
-                        const cnt = Math.max(0, Number(tierCounts[t]) || 0);
-                        const unlocked = t <= maxTier;
-                        const isMax = t === maxTier;
-                        const isLowerOwned = t < maxTier && cnt > 0;
+                    <div className="vtr-tier-strip" aria-label={troopMeta.name}>
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((tierNum) => {
+                        const cnt = Math.max(0, Number(tierCounts[tierNum]) || 0);
+                        const unlocked = tierNum <= maxTier;
+                        const isMax = tierNum === maxTier;
+                        const isLowerOwned = tierNum < maxTier && cnt > 0;
+                        const tInfo = getLocalizedTierInfo(tierNum);
                         return (
                           <div
-                            key={t}
+                            key={tierNum}
                             className={`vtr-tier-chip ${isMax ? 'is-max' : ''} ${!unlocked ? 'is-locked' : ''} ${
                               isLowerOwned ? 'is-upgradable' : ''
                             }`}
-                            title={`Stufe ${t} (Kat. ${TROOP_TIER_LABELS[t]?.roman} · ${TROOP_TIER_LABELS[t]?.title}): ${fmtNum(cnt)} Soldaten`}
+                            title={`T${tierNum} (${tInfo.roman} · ${tInfo.title}): ${fmtNum(cnt)}`}
                           >
-                            <span className="vtr-tier-chip-lvl">St.{t}</span>
+                            <span className="vtr-tier-chip-lvl">T{tierNum}</span>
                             <span className="vtr-tier-chip-cnt mono">{unlocked ? fmtNum(cnt) : '🔒'}</span>
                           </div>
                         );
@@ -643,7 +653,7 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
 
                   {!isBuilt && (
                     <div className="vtr-row-foot vtr-row-foot--muted">
-                      Kaserne noch nicht errichtet · tippe auf „Bauen“ zum Ausbauen
+                      {t('bldg.missingReqBtn', undefined, 'Kaserne noch nicht errichtet')}
                     </div>
                   )}
 
@@ -655,8 +665,8 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                         <div className="vtr-row-foot">
                           <span>
                             {isJobUpgrade
-                              ? `${fmtNum(slot.activeJob.count)}× Aufwertung (St. ${slot.activeJob.fromTier || 1} → St. ${slot.activeJob.toTier || maxTier})`
-                              : `${fmtNum(slot.activeJob.count)}× in Ausbildung (St. ${slot.activeJob.toTier || maxTier})`}
+                              ? `${fmtNum(slot.activeJob.count)}× ${t('barracks.promoteTag', undefined, 'Aufwertung')} (T${slot.activeJob.fromTier || 1} → T${slot.activeJob.toTier || maxTier})`
+                              : `${fmtNum(slot.activeJob.count)}× ${t('barracks.inTraining', undefined, 'in Ausbildung')} (T${slot.activeJob.toTier || maxTier})`}
                           </span>
                           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                             <span className="mono">{Math.round(activePct)}%</span>
@@ -669,17 +679,16 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                                 setFeedback({
                                   kind: ok ? 'ok' : 'err',
                                   text: ok
-                                    ? `${slot.name} mit ${sapCost} Saphiren sofort fertiggestellt!`
-                                    : `Nicht genügend Saphire (${sapphires}/${sapCost}).`,
+                                    ? `${troopMeta.name} ✓`
+                                    : `💎 ${sapphires}/${sapCost}`,
                                 });
                               }}
-                              title={`Mit ${sapCost} Saphiren sofort abschließen`}
+                              title={t('barracks.instantFinish', { cost: sapCost }, `Sofort (${sapCost})`)}
                             >
                               <svg width="11" height="11" viewBox="0 0 24 24" fill="rgba(56,189,248,0.28)" stroke="#38bdf8" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                 <polygon points="6 3 18 3 22 9 12 22 2 9 6 3" />
                               </svg>
                               <span className="mono">{sapCost}</span>
-                              <span>Sofort</span>
                             </button>
                           </div>
                         </div>
@@ -694,7 +703,7 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                     <div className="vtr-row-foot">
                       <span className="vtr-cost-inline mono">
                         {RESOURCE_KEYS.filter((r) => unitCost[r] > 0)
-                          .map((r) => `${fmtNum(unitCost[r])} ${RESOURCE_LABELS[r]}`)
+                          .map((r) => `${fmtNum(unitCost[r])} ${getResourceDisplayLabel(r, r)}`)
                           .join(' · ')}{' '}
                         · {fmtDuration(unitDur)}
                       </span>
@@ -704,7 +713,7 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                         onClick={() => handleStartSingle(tk)}
                         disabled={!unitAffordable}
                       >
-                        Einzeln (St.{maxTier})
+                        + T{maxTier}
                       </button>
                     </div>
                   )}
@@ -714,26 +723,26 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                     <div className="vtr-upgrade-box">
                       <div className="vtr-upgrade-head">
                         <span className="vtr-upgrade-title">
-                          ⬆️ Soldaten aufwerten (St. {activeFromTier} → Max. St. {maxTier})
+                          {t('barracks.modePromote', { from: activeFromTier, to: maxTier }, `⬆️ Aufwerten (T${activeFromTier} → T${maxTier})`)}
                         </span>
                         <span className="vtr-upgrade-limit mono">
-                          Bestand St.{activeFromTier}: {fmtNum(availInFromTier)} · Schub-Limit: max. {fmtNum(maxUpgSlider)}
+                          T{activeFromTier}: {fmtNum(availInFromTier)} · max. {fmtNum(maxUpgSlider)}
                         </span>
                       </div>
 
                       {lowerTiersWithUnits.length > 1 && (
                         <div className="vtr-upgrade-tier-picks">
-                          {lowerTiersWithUnits.map((t) => (
+                          {lowerTiersWithUnits.map((tierNum) => (
                             <button
-                              key={t}
+                              key={tierNum}
                               type="button"
-                              className={`vtr-upgrade-tier-btn ${t === activeFromTier ? 'active' : ''}`}
+                              className={`vtr-upgrade-tier-btn ${tierNum === activeFromTier ? 'active' : ''}`}
                               onClick={() => {
                                 setFeedback(null);
-                                setUpgradeFromTiers((prev) => ({ ...prev, [tk]: t }));
+                                setUpgradeFromTiers((prev) => ({ ...prev, [tk]: tierNum }));
                               }}
                             >
-                              St. {t} ({fmtNum(Number(tierCounts[t]) || 0)})
+                              T{tierNum} ({fmtNum(Number(tierCounts[tierNum]) || 0)})
                             </button>
                           ))}
                         </div>
@@ -752,7 +761,7 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                             const v = Math.max(1, Math.min(maxUpgSlider, Number(e.target.value) || 1));
                             setUpgradeCounts((prev) => ({ ...prev, [tk]: v }));
                           }}
-                          aria-label={`${slot.name} St. ${activeFromTier} auf St. ${maxTier} Anzahl-Regler`}
+                          aria-label={troopMeta.name}
                         />
                         <span className="vtr-upgrade-qty-pill mono">
                           {fmtNum(curUpgCount)} / {fmtNum(maxUpgSlider)}
@@ -765,7 +774,7 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                             setFeedback({ kind: res.ok ? 'ok' : 'err', text: res.message });
                           }}
                         >
-                          Auf St.{maxTier} aufwerten
+                          {t('barracks.promoteBtn', { count: curUpgCount, name: `T${maxTier}` }, `Auf T${maxTier} aufwerten`)}
                         </button>
                       </div>
                     </div>
@@ -780,10 +789,10 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
             <div className="vtr-summary">
               <div className="vtr-summary-head">
                 <span className="vtr-summary-title">
-                  Gesamtkosten ({activeOrderKeys.length} {activeOrderKeys.length === 1 ? 'Kaserne' : 'Kasernen'})
+                  {t('widget.allBarracks', undefined, 'Gesamtkosten')} ({activeOrderKeys.length})
                 </span>
                 <span className="vtr-summary-power mono">
-                  +{fmtNum(combinedStats.totalPowerGain)} Kraft · max. {fmtDuration(combinedStats.maxDurationSec)}
+                  +{fmtNum(combinedStats.totalPowerGain)} · max. {fmtDuration(combinedStats.maxDurationSec)}
                 </span>
               </div>
               <div className="vtr-cost-grid">
@@ -793,7 +802,7 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
                   const ok = have >= need;
                   return (
                     <div key={res} className={`vtr-cost-cell ${ok ? 'is-ok' : 'is-short'}`}>
-                      <span className="vtr-cost-name">{RESOURCE_LABELS[res]}</span>
+                      <span className="vtr-cost-name">{getResourceDisplayLabel(res, res)}</span>
                       <span className="vtr-cost-val mono">
                         {fmtNum(have)} / {fmtNum(need)} {ok ? '✓' : `(−${fmtNum(need - have)})`}
                       </span>

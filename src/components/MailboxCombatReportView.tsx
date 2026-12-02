@@ -6,6 +6,7 @@ import {
   type MailEntry,
 } from '../shared/mailboxStore';
 import type { ResourceKey } from '../shared/apiTypes';
+import { getHeroDisplayMeta, getTroopDisplayMeta, useI18n } from '../shared/i18n';
 
 export interface MailboxCombatReportViewProps {
   mail: MailEntry;
@@ -18,6 +19,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
   detail,
   onJumpToCoordinates,
 }) => {
+  const { t } = useI18n();
   const [showBattleDetails, setShowBattleDetails] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
 
@@ -28,27 +30,31 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
   const atkDisplayName = atk.allianceTag ? `[${atk.allianceTag}]${atk.name}` : atk.name;
   const defDisplayName = def.allianceTag ? `[${def.allianceTag}]${def.name}` : def.name;
 
+  const clubmanMeta = getTroopDisplayMeta('clubman', { name: 'Keulenschwinger', role: 'Nahkampf' });
+  const dinoriderMeta = getTroopDisplayMeta('dinorider', { name: 'Dinoreiter', role: 'Tank / Reiter' });
+  const slingerMeta = getTroopDisplayMeta('slinger', { name: 'Steinschleuderer', role: 'Fernkampf' });
+
   const troopComparisons = [
     {
       key: 'clubman',
-      label: 'Keulenschwinger',
-      sub: 'Nahkampf',
+      label: clubmanMeta.name,
+      sub: clubmanMeta.role,
       icon: '🛡️',
       atkCount: atk.troops.clubman,
       defCount: def.troops.clubman,
     },
     {
       key: 'dinorider',
-      label: 'Dinoreiter',
-      sub: 'Tank / Reiter',
+      label: dinoriderMeta.name,
+      sub: dinoriderMeta.role,
       icon: '🦖',
       atkCount: atk.troops.dinorider,
       defCount: def.troops.dinorider,
     },
     {
       key: 'slinger',
-      label: 'Steinschleuderer',
-      sub: 'Fernkampf',
+      label: slingerMeta.name,
+      sub: slingerMeta.role,
       icon: '🏹',
       atkCount: atk.troops.slinger,
       defCount: def.troops.slinger,
@@ -110,7 +116,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
                 : 'border-red-400/70 bg-gradient-to-b from-red-700 to-red-950 text-red-50'
             }`}
           >
-            <span>{isVictory ? '🏆 SIEG!' : '⚔️ BESIEGT!'}</span>
+            <span>{isVictory ? `🏆 ${t('report.combatVictory', undefined, 'SIEG!')}` : `⚔️ ${t('report.combatDefeat', undefined, 'BESIEGT!')}`}</span>
           </div>
         </div>
       </div>
@@ -118,7 +124,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
       {/* Block 1: Schlachtübersicht (Angreifer links vs. Verteidiger rechts) */}
       <div className="overflow-hidden rounded-xl border border-stone-700/80 bg-[#1a130e]">
         <div className="border-b border-stone-800 bg-gradient-to-r from-[#2c1f16] via-[#241912] to-[#2c1f16] px-4 py-2 text-center text-xs font-extrabold uppercase tracking-wider text-amber-100">
-          Schlachtübersicht
+          {t('report.battleGround', undefined, 'Schlachtübersicht')}
         </div>
 
         {/* Zweigeteilter Kopf: Angreifer (Glutrot) vs. Verteidiger (Basaltblau) */}
@@ -165,7 +171,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
                   : 'border-sky-300/70 bg-slate-800/95 text-sky-100'
               }`}
             >
-              {isVictory ? 'SIEG!' : 'BESIEGT!'}
+              {isVictory ? t('report.combatVictory', undefined, 'SIEG!') : t('report.combatDefeat', undefined, 'BESIEGT!')}
             </span>
           </div>
 
@@ -175,7 +181,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
               {def.name.slice(0, 2).toUpperCase()}
               <span
                 className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-sky-300/70 bg-sky-800 text-xs shadow"
-                title="Verteidiger"
+                title={t('report.roleDefender', undefined, 'Verteidiger')}
               >
                 🛡️
               </span>
@@ -201,19 +207,19 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
         <div className="divide-y divide-stone-800/80 text-xs">
           {[
             {
-              label: 'Schwadron',
+              label: t('report.sentCount', undefined, 'Schwadron'),
               left: atk.squadTotal,
               right: def.squadTotal,
               tone: 'text-amber-100',
             },
             {
-              label: 'Verluste',
+              label: t('report.fallenCount', undefined, 'Verluste'),
               left: atk.fallen,
               right: def.fallen,
               tone: 'text-red-400',
             },
             {
-              label: 'Verletzt',
+              label: t('report.woundedCount', undefined, 'Verletzt'),
               left: atk.injured,
               right: def.injured,
               tone: 'text-amber-400',
@@ -225,7 +231,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
               tone: 'text-stone-300',
             },
             {
-              label: 'Überlebende',
+              label: t('report.survivedCount', undefined, 'Überlebende'),
               left: atk.survivors,
               right: def.survivors,
               tone: 'text-emerald-300',
@@ -255,7 +261,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
           <div className="text-stone-300">{detail.ruleSummary}</div>
           {lootEntries.length > 0 && (
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              <span className="font-bold text-amber-300">Beute:</span>
+              <span className="font-bold text-amber-300">{t('report.plunderedLoot', undefined, 'Beute')}:</span>
               {lootEntries.map((r) => (
                 <span
                   key={r.key}
@@ -272,57 +278,63 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
       {/* Block 2: Heldenvergleich (Angreifer vs. Verteidiger) */}
       <div className="overflow-hidden rounded-xl border border-stone-700/80 bg-[#1a130e]">
         <div className="border-b border-stone-800 bg-gradient-to-r from-[#2c1f16] via-[#241912] to-[#2c1f16] px-4 py-2 text-center text-xs font-extrabold uppercase tracking-wider text-amber-100">
-          Heldenvergleich
+          {t('report.heroPower', undefined, 'Heldenvergleich')}
         </div>
 
         <div className="grid grid-cols-2 divide-x divide-stone-800 p-3">
           {/* Angreifer-Helden */}
           <div className="space-y-2 pr-2.5">
             <div className="text-[11px] font-bold text-red-300">
-              Angreifer ({atk.heroes.length})
+              {t('report.roleAttacker', undefined, 'Angreifer')} ({atk.heroes.length})
             </div>
             {atk.heroes.length === 0 ? (
-              <div className="text-xs text-stone-500">Keine Helden eingesetzt</div>
+              <div className="text-xs text-stone-500">—</div>
             ) : (
-              atk.heroes.map((h) => (
-                <div
-                  key={h.id}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/25 bg-[#130e0b] px-2.5 py-2"
-                >
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-bold text-amber-100">{h.name}</div>
-                    <div className="text-[10px] text-stone-400">{h.role}</div>
+              atk.heroes.map((h) => {
+                const hMeta = getHeroDisplayMeta(h.id, { name: h.name, role: h.role });
+                return (
+                  <div
+                    key={h.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/25 bg-[#130e0b] px-2.5 py-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-amber-100">{hMeta.name}</div>
+                      <div className="text-[10px] text-stone-400">{hMeta.role}</div>
+                    </div>
+                    <span className="mono shrink-0 rounded border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300">
+                      Lv. {h.level}
+                    </span>
                   </div>
-                  <span className="mono shrink-0 rounded border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300">
-                    Lv. {h.level}
-                  </span>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
 
           {/* Verteidiger-Helden */}
           <div className="space-y-2 pl-2.5">
             <div className="text-right text-[11px] font-bold text-sky-300">
-              Verteidiger ({def.heroes.length})
+              {t('report.roleDefender', undefined, 'Verteidiger')} ({def.heroes.length})
             </div>
             {def.heroes.length === 0 ? (
-              <div className="text-right text-xs text-stone-500">Keine Helden eingesetzt</div>
+              <div className="text-right text-xs text-stone-500">—</div>
             ) : (
-              def.heroes.map((h) => (
-                <div
-                  key={h.id}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-sky-500/25 bg-[#130e0b] px-2.5 py-2"
-                >
-                  <span className="mono shrink-0 rounded border border-sky-400/40 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-sky-300">
-                    Lv. {h.level}
-                  </span>
-                  <div className="min-w-0 text-right">
-                    <div className="truncate text-xs font-bold text-amber-100">{h.name}</div>
-                    <div className="text-[10px] text-stone-400">{h.role}</div>
+              def.heroes.map((h) => {
+                const hMeta = getHeroDisplayMeta(h.id, { name: h.name, role: h.role });
+                return (
+                  <div
+                    key={h.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-sky-500/25 bg-[#130e0b] px-2.5 py-2"
+                  >
+                    <span className="mono shrink-0 rounded border border-sky-400/40 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-sky-300">
+                      Lv. {h.level}
+                    </span>
+                    <div className="min-w-0 text-right">
+                      <div className="truncate text-xs font-bold text-amber-100">{hMeta.name}</div>
+                      <div className="text-[10px] text-stone-400">{hMeta.role}</div>
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>
@@ -331,7 +343,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
       {/* Block 3: Truppenkraft Vergleich (Balken + Einheitenkarten) */}
       <div className="overflow-hidden rounded-xl border border-stone-700/80 bg-[#1a130e]">
         <div className="border-b border-stone-800 bg-gradient-to-r from-[#2c1f16] via-[#241912] to-[#2c1f16] px-4 py-2 text-center text-xs font-extrabold uppercase tracking-wider text-amber-100">
-          Truppenkraft Vergleich
+          {t('report.troopPower', undefined, 'Truppenkraft Vergleich')}
         </div>
 
         <div className="space-y-3 p-3.5">

@@ -1,4 +1,10 @@
 /* eslint-disable */
+import {
+  t,
+  getBuildingDisplayMeta,
+  getBuildingEpicTierDisplayMeta,
+  getSpeedupQueueDisplayMeta,
+} from '../shared/i18n';
 
 /**
  * Ausgelagertes Modul für Siedlungs- und Gebäudelogik:
@@ -594,9 +600,10 @@ export function evaluateVillageBuildingRequirements(state, buildingId, buildingR
     // STRIKTE 2-GEBÄUDE-REGEL für Signalfeuer X -> X+1:
     // 1) Pflichtgebäude: Wohnhütte >= X
     const hutLvl = state.buildings.hut.level;
+    const hutDef = BUILDINGS.hut;
     checks.push({
-      label: `Pflichtgebäude: Wohnhütte mind. Stufe ${curLevel}`,
-      currentText: `St. ${hutLvl}/${curLevel}`,
+      label: `${hutDef.name} Lv. ${curLevel}`,
+      currentText: `Lv. ${hutLvl}/${curLevel}`,
       met: hutLvl >= curLevel,
       targetBuildingId: 'hut',
       neededLevel: curLevel,
@@ -607,8 +614,8 @@ export function evaluateVillageBuildingRequirements(state, buildingId, buildingR
     const rotDef = BUILDINGS[rot.buildingId];
     const rotLvl = state.buildings[rot.buildingId].level;
     checks.push({
-      label: `Stufen-Partner: ${rotDef.name} mind. Stufe ${rot.minLevel}`,
-      currentText: `St. ${rotLvl}/${rot.minLevel}`,
+      label: `${rotDef.name} Lv. ${rot.minLevel}`,
+      currentText: `Lv. ${rotLvl}/${rot.minLevel}`,
       met: rotLvl >= rot.minLevel,
       targetBuildingId: rot.buildingId,
       neededLevel: rot.minLevel,
@@ -625,8 +632,8 @@ export function evaluateVillageBuildingRequirements(state, buildingId, buildingR
     }
 
     checks.push({
-      label: `Signalfeuer mind. Stufe ${neededBonfireLvl}`,
-      currentText: `St. ${bonfireLvl}/${neededBonfireLvl}`,
+      label: t('bldg.reqBonfire', { lv: neededBonfireLvl, cur: bonfireLvl }, `${BUILDINGS.bonfire.name} Lv. ${neededBonfireLvl}`),
+      currentText: `Lv. ${bonfireLvl}/${neededBonfireLvl}`,
       met: bonfireLvl >= neededBonfireLvl,
       targetBuildingId: 'bonfire',
       neededLevel: neededBonfireLvl,
@@ -637,13 +644,10 @@ export function evaluateVillageBuildingRequirements(state, buildingId, buildingR
   let nextHint = null;
   if (firstMissing) {
     const targetDef = BUILDINGS[firstMissing.targetBuildingId];
-    const curT = state.buildings[firstMissing.targetBuildingId].level;
-    const actionVerb =
-      curT === 0 ? 'errichten' : `auf Stufe ${firstMissing.neededLevel} ausbauen`;
     nextHint = {
-      text: `Als Nächstes: ${targetDef.name} ${actionVerb}.`,
+      text: `${targetDef.name} → Lv. ${firstMissing.neededLevel}`,
       buildingId: firstMissing.targetBuildingId,
-      buttonLabel: `Zu ${targetDef.shortName}`,
+      buttonLabel: `${targetDef.shortName}`,
     };
   }
 
@@ -813,4 +817,42 @@ export function computeSpeedupExcessRefund({
     unrefundedSeconds: rem,
   };
 }
+
+// Bind reactive i18n getters to BUILDINGS, BUILDING_EPIC_TIERS, and SPEEDUP_QUEUE_META
+for (const [bId, bDef] of Object.entries(BUILDINGS)) {
+  const fb = {
+    name: bDef.name,
+    shortName: bDef.shortName,
+    role: bDef.role,
+    desc: bDef.desc,
+    workerLabel: bDef.workerLabel,
+    workerDesc: bDef.workerDesc,
+  };
+  Object.defineProperties(bDef, {
+    name: { get: () => getBuildingDisplayMeta(bId, fb).name, enumerable: true, configurable: true },
+    shortName: { get: () => getBuildingDisplayMeta(bId, fb).shortName, enumerable: true, configurable: true },
+    role: { get: () => getBuildingDisplayMeta(bId, fb).role, enumerable: true, configurable: true },
+    desc: { get: () => getBuildingDisplayMeta(bId, fb).desc, enumerable: true, configurable: true },
+    workerLabel: { get: () => getBuildingDisplayMeta(bId, fb).workerLabel, enumerable: true, configurable: true },
+    workerDesc: { get: () => getBuildingDisplayMeta(bId, fb).workerDesc, enumerable: true, configurable: true },
+  });
+}
+
+for (const tierEntry of BUILDING_EPIC_TIERS) {
+  const tNum = tierEntry.tier;
+  const fb = { title: tierEntry.title, shortBadge: tierEntry.shortBadge, desc: tierEntry.desc };
+  Object.defineProperties(tierEntry, {
+    title: { get: () => getBuildingEpicTierDisplayMeta(tNum, fb).title, enumerable: true, configurable: true },
+    shortBadge: { get: () => getBuildingEpicTierDisplayMeta(tNum, fb).shortBadge, enumerable: true, configurable: true },
+    desc: { get: () => getBuildingEpicTierDisplayMeta(tNum, fb).desc, enumerable: true, configurable: true },
+  });
+}
+
+for (const [qKind, qMeta] of Object.entries(SPEEDUP_QUEUE_META)) {
+  Object.defineProperties(qMeta, {
+    title: { get: () => getSpeedupQueueDisplayMeta(qKind).title, enumerable: true, configurable: true },
+    categoryLabel: { get: () => getSpeedupQueueDisplayMeta(qKind).categoryLabel, enumerable: true, configurable: true },
+  });
+}
+
 

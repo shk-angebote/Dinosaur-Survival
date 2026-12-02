@@ -6,6 +6,7 @@ import {
   type ScoutReportDetail,
 } from '../shared/mailboxStore';
 import type { ResourceKey } from '../shared/apiTypes';
+import { getHeroDisplayMeta, getTroopDisplayMeta, useI18n } from '../shared/i18n';
 
 export interface MailboxScoutReportViewProps {
   mail: MailEntry;
@@ -58,10 +59,15 @@ export const MailboxScoutReportView: React.FC<MailboxScoutReportViewProps> = ({
   detail,
   onJumpToCoordinates,
 }) => {
+  const { t } = useI18n();
   const [squadExpanded, setSquadExpanded] = useState(true);
   const displayTarget = detail.allianceTag
     ? `[${detail.allianceTag}] ${detail.targetName}`
     : detail.targetName;
+
+  const clubmanMeta = getTroopDisplayMeta('clubman', { name: 'Keulenschwinger', role: 'Nahkampf' });
+  const dinoriderMeta = getTroopDisplayMeta('dinorider', { name: 'Dinoreiter', role: 'Tank / Reiter' });
+  const slingerMeta = getTroopDisplayMeta('slinger', { name: 'Steinschleuderer', role: 'Fernkampf' });
 
   return (
     <div className="flex flex-col gap-3.5 pb-4">
@@ -77,7 +83,7 @@ export const MailboxScoutReportView: React.FC<MailboxScoutReportViewProps> = ({
         <div className="relative flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-2 rounded-lg border border-sky-400/40 bg-sky-950/60 px-2.5 py-1 text-xs font-bold text-sky-200">
             <span>🔭</span>
-            <span>Späh-Aufklärung · Signalfeuer St. {detail.bonfireLevel}</span>
+            <span>{t('scout.reportTitle', undefined, 'Späh-Aufklärung')} · {t('scout.bonfireLv', { lv: detail.bonfireLevel }, `Signalfeuer St. ${detail.bonfireLevel}`)}</span>
           </div>
           <span className="mono text-xs font-bold text-amber-100/90 drop-shadow">
             {formatFullMailDateTime(mail.createdAt)}
@@ -137,7 +143,7 @@ export const MailboxScoutReportView: React.FC<MailboxScoutReportViewProps> = ({
       {/* Block: Plünderbar */}
       <div className="overflow-hidden rounded-xl border border-stone-700/80 bg-[#1a130e]">
         <div className="border-b border-stone-800 bg-gradient-to-r from-[#2c1f16] via-[#241912] to-[#2c1f16] px-4 py-2 text-center text-xs font-extrabold uppercase tracking-wider text-amber-100">
-          Plünderbar
+          {t('scout. spottedRes', undefined, 'Plünderbar')}
         </div>
         <div className="grid grid-cols-2 gap-2.5 p-3.5 sm:grid-cols-4">
           {(['meat', 'wood', 'stone', 'fur'] as ResourceKey[]).map((rk) => (
@@ -160,10 +166,10 @@ export const MailboxScoutReportView: React.FC<MailboxScoutReportViewProps> = ({
       {/* Block: Schwadron insgesamt */}
       <div className="overflow-hidden rounded-xl border border-stone-700/80 bg-[#1a130e]">
         <div className="flex items-center justify-center gap-2 border-b border-stone-800 bg-gradient-to-r from-[#2c1f16] via-[#241912] to-[#2c1f16] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-amber-100">
-          <span>Schwadron insgesamt: {formatCompactDe(detail.totalTroops)}</span>
+          <span>{t('scout.garrisonTroops', undefined, 'Schwadron insgesamt')}: {formatCompactDe(detail.totalTroops)}</span>
           <span
             className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-amber-400/50 bg-amber-950/80 text-[10px] font-bold text-amber-200"
-            title="Stationierte Verteidigungstruppen & Helden in der Siedlung"
+            title={t('scout.defendingForce', undefined, 'Stationierte Verteidigungstruppen & Helden in der Siedlung')}
           >
             !
           </span>
@@ -201,23 +207,26 @@ export const MailboxScoutReportView: React.FC<MailboxScoutReportViewProps> = ({
               {detail.heroes.length > 0 && (
                 <div>
                   <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-stone-400">
-                    Stationierte Helden
+                    {t('nav.heroes', undefined, 'Stationierte Helden')}
                   </div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    {detail.heroes.map((h) => (
-                      <div
-                        key={h.id}
-                        className="flex items-center justify-between rounded-lg border border-amber-500/25 bg-[#140f0c] px-2.5 py-2 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate font-bold text-amber-100">{h.name}</div>
-                          <div className="text-[11px] text-stone-400">{h.role}</div>
+                    {detail.heroes.map((h) => {
+                      const hMeta = getHeroDisplayMeta(h.id, { name: h.name, role: h.role });
+                      return (
+                        <div
+                          key={h.id}
+                          className="flex items-center justify-between rounded-lg border border-amber-500/25 bg-[#140f0c] px-2.5 py-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate font-bold text-amber-100">{hMeta.name}</div>
+                            <div className="text-[11px] text-stone-400">{hMeta.role}</div>
+                          </div>
+                          <span className="mono shrink-0 rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-bold text-amber-300">
+                            Lv. {h.level}
+                          </span>
                         </div>
-                        <span className="mono shrink-0 rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-bold text-amber-300">
-                          Lv. {h.level}
-                        </span>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -227,22 +236,22 @@ export const MailboxScoutReportView: React.FC<MailboxScoutReportViewProps> = ({
                 {[
                   {
                     key: 'clubman',
-                    label: 'Keulenschwinger',
-                    role: 'Nahkampf',
+                    label: clubmanMeta.name,
+                    role: clubmanMeta.role,
                     icon: '🛡️',
                     count: detail.troops.clubman,
                   },
                   {
                     key: 'dinorider',
-                    label: 'Dinoreiter',
-                    role: 'Tank / Reiter',
+                    label: dinoriderMeta.name,
+                    role: dinoriderMeta.role,
                     icon: '🦖',
                     count: detail.troops.dinorider,
                   },
                   {
                     key: 'slinger',
-                    label: 'Steinschleuderer',
-                    role: 'Fernkampf',
+                    label: slingerMeta.name,
+                    role: slingerMeta.role,
                     icon: '🏹',
                     count: detail.troops.slinger,
                   },

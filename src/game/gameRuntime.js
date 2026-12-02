@@ -89,6 +89,13 @@ import {
   getHeroRelicDisplayMeta,
   getHeroSkillDisplay,
   getInventoryItemDisplay,
+  getTroopDisplayMeta,
+  getTroopTierFlatDisplayMeta,
+  getTechDisplayMeta,
+  getExpeditionDisplayMeta,
+  getExpeditionRiskDisplayLabel,
+  getVipLevelDisplayTitle,
+  getDailyLoginDisplayMeta,
 } from '../shared/i18n';
 import {
   WORLD_TILE_SIZE,
@@ -1049,6 +1056,89 @@ export function initGameRuntime(hooks = {}) {
             loot: { meat: [210, 310], wood: [240, 360], stone: [290, 440], fur: [180, 270] }
           }
         ];
+
+        // Bind reactive i18n getters to TROOP_DEFS, TROOP_TIER_DEFS, RARITY_META, HEROES_LIST, HERO_SKILLS_MAP, INVENTORY_ITEMS, VIP_LEVELS, RESEARCH_LIST, EXPEDITIONS
+        for (const [tk, tDef] of Object.entries(TROOP_DEFS)) {
+          const fbName = tDef.name;
+          Object.defineProperties(tDef, {
+            name: { get: () => getTroopDisplayMeta(tk).name || fbName, enumerable: true, configurable: true },
+          });
+        }
+        for (const tt of TROOP_TIER_DEFS) {
+          const tierNum = tt.tier;
+          const roman = tt.roman;
+          Object.defineProperties(tt, {
+            title: { get: () => getTroopTierFlatDisplayMeta(tierNum, roman).title, enumerable: true, configurable: true },
+            name: { get: () => getTroopTierFlatDisplayMeta(tierNum, roman).name, enumerable: true, configurable: true },
+            shortName: { get: () => getTroopTierFlatDisplayMeta(tierNum, roman).shortName, enumerable: true, configurable: true },
+          });
+        }
+        for (const [rKey, rObj] of Object.entries(RARITY_META)) {
+          const fbLabel = rObj.label;
+          Object.defineProperties(rObj, {
+            label: { get: () => getRarityDisplayLabel(rKey) || fbLabel, enumerable: true, configurable: true },
+          });
+        }
+        for (const hDef of HEROES_LIST) {
+          const hCopy = { id: hDef.id, name: hDef.name, lore: hDef.lore, bonusType: hDef.bonusType, bonusLabel: hDef.bonusLabel };
+          Object.defineProperties(hDef, {
+            name: { get: () => getHeroDisplayName(hCopy), enumerable: true, configurable: true },
+            lore: { get: () => getHeroLoreText(hCopy), enumerable: true, configurable: true },
+            bonusLabel: {
+              get: () => (pct) => getHeroBonusText(hCopy, pct),
+              enumerable: true,
+              configurable: true,
+            },
+          });
+        }
+        for (const skillGroup of Object.values(HERO_SKILLS_MAP)) {
+          for (const branch of ['pvp', 'pve']) {
+            const arr = skillGroup[branch] || [];
+            for (const sk of arr) {
+              const skCopy = { id: sk.id, name: sk.name, desc: sk.desc };
+              Object.defineProperties(sk, {
+                name: { get: () => getHeroSkillDisplay(skCopy, 1).name, enumerable: true, configurable: true },
+                desc: {
+                  get: () => (lv) => getHeroSkillDisplay(skCopy, lv).desc,
+                  enumerable: true,
+                  configurable: true,
+                },
+              });
+            }
+          }
+        }
+        for (const itemDef of INVENTORY_ITEMS) {
+          const itCopy = { id: itemDef.id, name: itemDef.name, shortLabel: itemDef.shortLabel, desc: itemDef.desc };
+          Object.defineProperties(itemDef, {
+            name: { get: () => getInventoryItemDisplay(itCopy).name, enumerable: true, configurable: true },
+            shortLabel: { get: () => getInventoryItemDisplay(itCopy).shortLabel, enumerable: true, configurable: true },
+            desc: { get: () => getInventoryItemDisplay(itCopy).desc, enumerable: true, configurable: true },
+          });
+        }
+        for (const vipEntry of VIP_LEVELS) {
+          const vLvl = vipEntry.level;
+          Object.defineProperties(vipEntry, {
+            title: { get: () => getVipLevelDisplayTitle(vLvl), enumerable: true, configurable: true },
+          });
+        }
+        for (const techEntry of RESEARCH_LIST) {
+          const tId = techEntry.id;
+          const fb = { name: techEntry.name, effect: techEntry.effect, detail: techEntry.detail };
+          Object.defineProperties(techEntry, {
+            name: { get: () => getTechDisplayMeta(tId).name || fb.name, enumerable: true, configurable: true },
+            effect: { get: () => getTechDisplayMeta(tId).effect || fb.effect, enumerable: true, configurable: true },
+            detail: { get: () => getTechDisplayMeta(tId).detail || fb.detail, enumerable: true, configurable: true },
+          });
+        }
+        for (const expEntry of EXPEDITIONS) {
+          const eId = expEntry.id;
+          const fb = { name: expEntry.name, desc: expEntry.desc, riskLabel: expEntry.riskLabel };
+          Object.defineProperties(expEntry, {
+            name: { get: () => getExpeditionDisplayMeta(eId).name || fb.name, enumerable: true, configurable: true },
+            desc: { get: () => getExpeditionDisplayMeta(eId).desc || fb.desc, enumerable: true, configurable: true },
+            riskLabel: { get: () => getExpeditionRiskDisplayLabel(fb.riskLabel), enumerable: true, configurable: true },
+          });
+        }
 
         // RESOURCE_LABELS & RESOURCE_COLORS imported from ./staminaAndResources
 
@@ -16902,8 +16992,8 @@ export function initGameRuntime(hooks = {}) {
           if (buildingId === 'workshop') {
             html += `
               <div class="sheet-tabs" role="tablist">
-                <button class="sheet-tab-btn ${subTab === 'tree' ? 'active' : ''}" data-workshop-tab="tree">Forschungsbaum (${state.completedTechs.length}/${RESEARCH_LIST.length})</button>
-                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-workshop-tab="building">Gebäude &amp; Ausbau</button>
+                <button class="sheet-tab-btn ${subTab === 'tree' ? 'active' : ''}" data-workshop-tab="tree">${t('bldg.tabResearch', undefined, 'Forschungsbaum')} (${state.completedTechs.length}/${RESEARCH_LIST.length})</button>
+                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-workshop-tab="building">${t('bldg.tabOverview', undefined, 'Gebäude & Ausbau')}</button>
               </div>
             `;
             if (subTab === 'tree') {
@@ -16918,8 +17008,8 @@ export function initGameRuntime(hooks = {}) {
             const inv = state.inventory || {};
             html += `
               <div class="sheet-tabs" role="tablist">
-                <button class="sheet-tab-btn ${subTab === 'summon' ? 'active' : ''}" data-cave-tab="summon">Beschwörung (${inv.bones || 0} / ${inv.goldenBones || 0})</button>
-                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-cave-tab="building">Gebäude &amp; Ausbau</button>
+                <button class="sheet-tab-btn ${subTab === 'summon' ? 'active' : ''}" data-cave-tab="summon">${t('bldg.tabHeroAltar', undefined, 'Beschwörung')} (${inv.bones || 0} / ${inv.goldenBones || 0})</button>
+                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-cave-tab="building">${t('bldg.tabOverview', undefined, 'Gebäude & Ausbau')}</button>
               </div>
             `;
             if (subTab === 'summon') {
@@ -16945,8 +17035,8 @@ export function initGameRuntime(hooks = {}) {
             }
             html += `
               <div class="sheet-tabs" role="tablist">
-                <button class="sheet-tab-btn ${subTab === 'train' ? 'active' : ''}" data-barracks-tab="train">Ausbildung (${tCount})</button>
-                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-barracks-tab="building">Gebäude &amp; Ausbau</button>
+                <button class="sheet-tab-btn ${subTab === 'train' ? 'active' : ''}" data-barracks-tab="train">${t('bldg.tabTrain', undefined, 'Ausbildung')} (${tCount})</button>
+                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-barracks-tab="building">${t('bldg.tabOverview', undefined, 'Gebäude & Ausbau')}</button>
               </div>
             `;
             if (subTab === 'train') {
@@ -16972,8 +17062,8 @@ export function initGameRuntime(hooks = {}) {
             }
             html += `
               <div class="sheet-tabs" role="tablist">
-                <button class="sheet-tab-btn ${subTab === 'heal' ? 'active' : ''}" data-infirmary-tab="heal">Lazarett (${injCnt})</button>
-                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-infirmary-tab="building">Gebäude &amp; Ausbau</button>
+                <button class="sheet-tab-btn ${subTab === 'heal' ? 'active' : ''}" data-infirmary-tab="heal">${t('bldg.tabInfirmary', undefined, 'Lazarett')} (${injCnt})</button>
+                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-infirmary-tab="building">${t('bldg.tabOverview', undefined, 'Gebäude & Ausbau')}</button>
               </div>
             `;
             if (subTab === 'heal') {
@@ -16991,8 +17081,8 @@ export function initGameRuntime(hooks = {}) {
             const falCnt = getTotalFallenTroops();
             html += `
               <div class="sheet-tabs" role="tablist">
-                <button class="sheet-tab-btn ${subTab === 'revive' ? 'active' : ''}" data-graveyard-tab="revive">Friedhof (${falCnt})</button>
-                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-graveyard-tab="building">Gebäude &amp; Ausbau</button>
+                <button class="sheet-tab-btn ${subTab === 'revive' ? 'active' : ''}" data-graveyard-tab="revive">${t('bldg.tabGraveyard', undefined, 'Friedhof')} (${falCnt})</button>
+                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-graveyard-tab="building">${t('bldg.tabOverview', undefined, 'Gebäude & Ausbau')}</button>
               </div>
             `;
             if (subTab === 'revive') {
@@ -17006,8 +17096,8 @@ export function initGameRuntime(hooks = {}) {
           if (buildingId === 'marketplace') {
             html += `
               <div class="sheet-tabs" role="tablist">
-                <button class="sheet-tab-btn ${subTab === 'market' ? 'active' : ''}" data-marketplace-tab="market">Ausdauer (+${MARKET_STAMINA_REWARD})</button>
-                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-marketplace-tab="building">Gebäude &amp; Ausbau</button>
+                <button class="sheet-tab-btn ${subTab === 'market' ? 'active' : ''}" data-marketplace-tab="market">${t('bldg.tabMarketplace', undefined, 'Ausdauer')} (+${MARKET_STAMINA_REWARD})</button>
+                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-marketplace-tab="building">${t('bldg.tabOverview', undefined, 'Gebäude & Ausbau')}</button>
               </div>
             `;
             if (subTab === 'market') {
@@ -17021,8 +17111,8 @@ export function initGameRuntime(hooks = {}) {
           if (buildingId === 'warehouse') {
             html += `
               <div class="sheet-tabs" role="tablist">
-                <button class="sheet-tab-btn ${subTab === 'vault' ? 'active' : ''}" data-warehouse-tab="vault">Safe-Kapazität</button>
-                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-warehouse-tab="building">Gebäude &amp; Ausbau</button>
+                <button class="sheet-tab-btn ${subTab === 'vault' ? 'active' : ''}" data-warehouse-tab="vault">${t('bldg.tabWarehouse', undefined, 'Safe-Kapazität')}</button>
+                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-warehouse-tab="building">${t('bldg.tabOverview', undefined, 'Gebäude & Ausbau')}</button>
               </div>
             `;
             if (subTab === 'vault') {
@@ -17036,8 +17126,8 @@ export function initGameRuntime(hooks = {}) {
           if (buildingId === 'barricade') {
             html += `
               <div class="sheet-tabs" role="tablist">
-                <button class="sheet-tab-btn ${subTab === 'defense' ? 'active' : ''}" data-barricade-tab="defense">Siedlungsschutz</button>
-                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-barricade-tab="building">Gebäude &amp; Ausbau</button>
+                <button class="sheet-tab-btn ${subTab === 'defense' ? 'active' : ''}" data-barricade-tab="defense">${t('bldg.tabBarricade', undefined, 'Siedlungsschutz')}</button>
+                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-barricade-tab="building">${t('bldg.tabOverview', undefined, 'Gebäude & Ausbau')}</button>
               </div>
             `;
             if (subTab === 'defense') {
@@ -17327,17 +17417,17 @@ export function initGameRuntime(hooks = {}) {
               const canSap = getSapphireBalance() >= sapCost;
               html += `
                 <div>
-                  <div class="queue-title"><span>Ausbau auf Stufe ${target} läuft (Bauschleife ${activeBuildEntry.slot})...</span><span class="mono">${fmtClock(rem)}</span></div>
+                  <div class="queue-title"><span>${t('bldg.upgradeInProgress', { lv: target }, `Ausbau auf Stufe ${target} läuft`)} (${activeBuildEntry.slot})...</span><span class="mono">${fmtClock(rem)}</span></div>
                   <div class="prog-bar"><div class="prog-fill" style="width:${pct.toFixed(1)}%"></div></div>
                   <button type="button" class="speedup-open-btn" data-open-speedup="build:${buildingId}">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                    <span>Beschleunigen</span>
+                    <span>${t('village.speedUpBtn', undefined, 'Beschleunigen')}</span>
                     <span class="speedup-count-pill mono">${fmtNum(getSpeedupStockCountForQueue('build'))}</span>
                   </button>
                   ${
                     rem <= getFreeFinishSec()
-                      ? `<button class="btn-primary" style="margin-top:10px; background:var(--state-ok); color:#052e16;" data-action="free-build" data-free-build-id="${buildingId}">Gratis sofort fertigstellen</button>`
-                      : `<button type="button" class="sapphire-speedup-btn" data-sapphire-speedup="build:${buildingId}" ${canSap ? '' : 'disabled'}>${SAPPHIRE_ICON_SVG}<span>Mit <strong class="mono">${sapCost}</strong> Saphiren sofort fertigstellen</span></button>`
+                      ? `<button class="btn-primary" style="margin-top:10px; background:var(--state-ok); color:#052e16;" data-action="free-build" data-free-build-id="${buildingId}">${t('bldg.instantFinishFree', undefined, 'Gratis sofort fertigstellen')}</button>`
+                      : `<button type="button" class="sapphire-speedup-btn" data-sapphire-speedup="build:${buildingId}" ${canSap ? '' : 'disabled'}>${SAPPHIRE_ICON_SVG}<span>${t('speedup.instantSapphireBtn', { cost: sapCost }, `Mit ${sapCost} Saphiren sofort fertigstellen`)}</span></button>`
                   }
                 </div>
               `;
@@ -17348,23 +17438,23 @@ export function initGameRuntime(hooks = {}) {
               const canUnlockSecondQueueHere = busyAllSlots && !secondQueueActive;
               const affordable = canAfford(cost);
               const enabled = evalReq.allMet && affordable && !busyAllSlots;
-              let btnText = bState.level === 0 ? `Errichten (Stufe 1)` : `Ausbauen auf Stufe ${target}`;
+              let btnText = t('bldg.upgradeBtn', { lv: target }, bState.level === 0 ? `Errichten (Stufe 1)` : `Ausbauen auf Stufe ${target}`);
               if (busyAllSlots) {
-                btnText = secondQueueActive ? `Beide Bauschleifen belegt` : `Bauschleife 1 belegt`;
-              } else if (!evalReq.allMet) btnText = `Voraussetzungen fehlen`;
-              else if (!affordable) btnText = `Ressourcen fehlen`;
+                btnText = t('bldg.queueFullBtn', undefined, secondQueueActive ? `Beide Bauschleifen belegt` : `Bauschleife 1 belegt`);
+              } else if (!evalReq.allMet) btnText = t('bldg.missingReqBtn', undefined, `Voraussetzungen fehlen`);
+              else if (!affordable) btnText = t('bldg.missingResBtn', undefined, `Ressourcen fehlen`);
 
               html += `<button class="btn-primary" data-upgrade-building="${buildingId}" ${enabled ? '' : 'disabled'}>${btnText}</button>`;
               if (canUnlockSecondQueueHere) {
                 html += `
                   <button type="button" class="sapphire-speedup-btn" style="margin-top:8px;" data-open-second-queue-modal="1">
-                    <span>2. Bauschleife freischalten (1.500 Saphire / 3,49 €)</span>
+                    <span>${t('village.unlockSlot2', undefined, '2. Bauschleife freischalten')} (1.500 / 3,49 €)</span>
                   </button>
                 `;
               }
             }
           } else {
-            html += `<div class="req-row met"><div class="req-main"><span class="req-mark">✓</span><span>Maximale Ausbaustufe (${MAX_LEVEL}) erreicht.</span></div></div>`;
+            html += `<div class="req-row met"><div class="req-main"><span class="req-mark">✓</span><span>${t('bldg.maxLevelBanner', undefined, `Maximale Ausbaustufe (${MAX_LEVEL}) erreicht.`)}</span></div></div>`;
           }
 
           document.getElementById('sheetBody').innerHTML = html;
@@ -17661,7 +17751,7 @@ export function initGameRuntime(hooks = {}) {
                   data-use-speedup-item="${escapeHtmlMp(it.id)}"
                   ${count <= 0 ? 'disabled' : ''}
                 >
-                  Einsetzen
+                  ${t('speedup.useBtn', undefined, 'Einsetzen')}
                 </button>
               </div>
             `;
@@ -17923,7 +18013,7 @@ export function initGameRuntime(hooks = {}) {
               <div class="battle-alert-icon">${getDinoIconSVG(battle.speciesId, 22, battle.speciesAccent || '#fca5a5')}</div>
               <div class="battle-alert-text">
                 <div class="battle-alert-title">
-                  Gefecht: ${battle.speciesName} St. ${battle.dinoLevel} (${battle.victory ? 'Sieg!' : 'Rückzug'})
+                  ${battle.victory ? t('battle.alertVictory', { target: `${battle.speciesName} St. ${battle.dinoLevel}` }, `Sieg gegen ${battle.speciesName}!`) : t('battle.alertDefeat', { target: `${battle.speciesName} St. ${battle.dinoLevel}` }, `Niederlage gegen ${battle.speciesName}`)}
                 </div>
                 <div class="battle-alert-sub">
                   ${battle.heroes.map((h) => h.shortName).join(', ') || 'Jagdtrupp'} · ${battle.rounds.length} Runden
@@ -17931,8 +18021,8 @@ export function initGameRuntime(hooks = {}) {
               </div>
             </div>
             <div class="battle-alert-actions">
-              <button class="battle-watch-btn" data-open-battle="${battle.id}">Ansehen</button>
-              <button class="battle-dismiss-btn" data-dismiss-battle-banner="1" aria-label="Hinweis schließen">×</button>
+              <button class="battle-watch-btn" data-open-battle="${battle.id}">${t('battle.replayBtn', undefined, 'Ansehen')}</button>
+              <button class="battle-dismiss-btn" data-dismiss-battle-banner="1" aria-label="${t('battle.closeBtn', undefined, 'Schließen')}">×</button>
             </div>
           `;
 
@@ -17993,16 +18083,16 @@ export function initGameRuntime(hooks = {}) {
           const lootParts = formatBattleLootSummary(battle);
           const lossText =
             battle.lostTotal > 0
-              ? `Truppenverluste: ${battle.lostTotal} von ${battle.totalSent} Soldaten`
-              : `Verlustfrei (${battle.totalSent}/${battle.totalSent} Soldaten unverletzt)`;
+              ? `${t('battle.casualtiesTitle', undefined, 'Truppenverluste')}: ${battle.lostTotal} / ${battle.totalSent}`
+              : t('battle.casualtyAllSafe', { total: battle.totalSent }, `Verlustfrei (${battle.totalSent}/${battle.totalSent} Soldaten unverletzt)`);
           return `
             <div class="battle-result-card ${battle.victory ? 'victory' : 'defeat'}">
               <div class="battle-result-title">
-                <span>${battle.victory ? 'SIEG ÜBER DEN SAURIER!' : 'JAGDTRUPP IM RÜCKZUG'}</span>
-                <span class="mono" style="font-size:11px;">${battle.rounds.length} Runden</span>
+                <span>${battle.victory ? t('battle.victory', undefined, 'SIEG ÜBER DEN SAURIER!') : t('battle.defeat', undefined, 'JAGDTRUPP IM RÜCKZUG')}</span>
+                <span class="mono" style="font-size:11px;">${battle.rounds.length} R</span>
               </div>
               <div style="font-size:11px;color:var(--text-secondary);">
-                ${lossText}${battle.counterMatched ? ' · Klassen-Konter aktiv (+15%)' : ''}
+                ${lossText}${battle.counterMatched ? ' · +15%' : ''}
               </div>
               ${
                 battle.victory
@@ -18011,14 +18101,14 @@ export function initGameRuntime(hooks = {}) {
                       ${
                         lootParts.length
                           ? lootParts.map((p) => `<span class="battle-loot-entry">${p}</span>`).join('')
-                          : `<span class="battle-loot-entry">Erfahrung gesammelt</span>`
+                          : `<span class="battle-loot-entry">${t('battle.lootTitle', undefined, 'Beute & Trophäen')}</span>`
                       }
-                      ${battle.newlyDiscovered ? `<span class="battle-loot-entry" style="border-color:rgba(251,191,36,0.55);color:#fde047;">Neu im Bestiarium!</span>` : ''}
+                      ${battle.newlyDiscovered ? `<span class="battle-loot-entry" style="border-color:rgba(251,191,36,0.55);color:#fde047;">★ Bestiary!</span>` : ''}
                     </div>
                   `
                   : `
                     <div style="font-size:11px;color:#fecaca;line-height:1.4;">
-                      ${battle.weaknessTip ? `Taktik-Hinweis: ${battle.weaknessTip}` : 'Stärke deine Helden mit Gear oder trainiere mehr Soldaten für den nächsten Versuch.'}
+                      ${battle.weaknessTip ? `${t('bestiary.weakness', undefined, 'Taktik-Hinweis')}: ${battle.weaknessTip}` : ''}
                     </div>
                   `
               }
@@ -18332,18 +18422,18 @@ export function initGameRuntime(hooks = {}) {
           if (report.newVillagers > 0) events.push(`+${report.newVillagers} neue(r) Bewohner`);
 
           openCenterModal(`
-            <h3>Willkommen zurück am Feuer</h3>
-            <p class="info-line">Du warst <strong class="mono">${fmtDuration(report.elapsedSec)}</strong> abwesend. Dein Stamm hat weitergearbeitet:</p>
+            <h3>${t('offline.welcomeBack', undefined, 'Willkommen zurück am Feuer')}</h3>
+            <p class="info-line">${t('offline.awayDuration', { time: fmtDuration(report.elapsedSec) }, `Du warst ${fmtDuration(report.elapsedSec)} abwesend. Dein Stamm hat weitergearbeitet:`)}</p>
             <div class="stat-box">
-              <div class="stat-label">Ressourcen-Veränderung</div>
-              <div class="stat-value" style="font-size:12.5px; margin-top:4px;">${gains || 'Ausgeglichen'}</div>
+              <div class="stat-label">Ressourcen</div>
+              <div class="stat-value" style="font-size:12.5px; margin-top:4px;">${gains || '—'}</div>
             </div>
             ${
               events.length
-                ? `<div class="stat-box"><div class="stat-label">Ereignisse</div><div style="font-size:12.5px; color:var(--text-primary); margin-top:4px;">${events.join('<br>')}</div></div>`
+                ? `<div class="stat-box"><div class="stat-label">Log</div><div style="font-size:12.5px; color:var(--text-primary); margin-top:4px;">${events.join('<br>')}</div></div>`
                 : ''
             }
-            <button class="btn-primary" id="btnCloseCenterModal">Weiterführen</button>
+            <button class="btn-primary" id="btnCloseCenterModal">${t('battle.closeBtn', undefined, 'Weiterführen')}</button>
           `);
         }
 
@@ -18421,6 +18511,28 @@ export function initGameRuntime(hooks = {}) {
             ]
           }
         ];
+
+        for (const dlEntry of DAILY_LOGIN_REWARDS) {
+          const dNum = dlEntry.day;
+          Object.defineProperties(dlEntry, {
+            title: {
+              get: () => `${t('daily.dayLabel', { day: dNum }, `Day ${dNum}`)} · ${getDailyLoginDisplayMeta(dNum).title}`,
+              enumerable: true,
+              configurable: true,
+            },
+          });
+          for (const pkg of dlEntry.packages || []) {
+            const pItem = pkg.itemId;
+            const pCnt = pkg.count;
+            Object.defineProperties(pkg, {
+              shortLabel: {
+                get: () => `${pCnt}× ${getInventoryItemDisplay({ id: pItem }).name}`,
+                enumerable: true,
+                configurable: true,
+              },
+            });
+          }
+        }
 
         let pendingAfterDailyLoginClose = null;
 
@@ -22423,9 +22535,21 @@ export function initGameRuntime(hooks = {}) {
             if (hCont) hCont._lastRenderedHtml = '';
             const iCont = document.getElementById('inventoryContainer');
             if (iCont) iCont._lastRenderedHtml = '';
+            const wCont = document.getElementById('wildernessContainer');
+            if (wCont) wCont._lastRenderedHtml = '';
+            const sheetBody = document.getElementById('sheetBody');
+            if (sheetBody) {
+              delete sheetBody.dataset.barracksTrainSig;
+              delete sheetBody.dataset.infirmaryHealSig;
+            }
             renderHeroesTab();
             renderInventoryTab();
+            renderWildernessTab();
             renderAll();
+            if (openSheet) renderSheet();
+            if (activeSpeedupModal) {
+              openSpeedupModal(activeSpeedupModal.kind, activeSpeedupModal.targetId);
+            }
             if (typeof emitSnapshot === 'function') emitSnapshot();
           });
           requestAnimationFrame(animateParticles);
