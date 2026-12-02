@@ -4626,18 +4626,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function showToast(message, tone = 'info') {
-          const stack = document.getElementById('toastStack');
-          if (!stack) return;
-          const el = document.createElement('div');
-          el.className = `toast-item ${tone}`;
-          el.textContent = message;
-          stack.appendChild(el);
-          setTimeout(() => {
-            el.style.opacity = '0';
-            el.style.transform = 'translateY(-6px)';
-            el.style.transition = 'opacity 180ms ease, transform 180ms ease';
-            setTimeout(() => el.remove(), 200);
-          }, 3200);
+          // Toast notifications completely disabled per user preference
         }
 
         /* --- SAPHIRE-WÄHRUNG & IN-GAME-BENACHRICHTIGUNGSLEISTE IM DORF --- */
@@ -8770,8 +8759,8 @@ export function initGameRuntime(hooks = {}) {
           const isPartial = parts > 0 && parts < HERO_STAR_PARTS;
           const petalsHtml = HERO_STAR_PETAL_PATHS.map((d, idx) => {
             const lit = idx < parts;
-            const fill = lit ? (isFull ? '#38f2ff' : '#22d3ee') : 'rgba(148, 184, 218, 0.2)';
-            const stroke = lit ? '#e0ffff' : 'rgba(148, 184, 218, 0.34)';
+            const fill = lit ? (isFull ? '#fbbf24' : '#f59e0b') : 'rgba(214, 197, 175, 0.22)';
+            const stroke = lit ? '#fef3c7' : 'rgba(214, 197, 175, 0.36)';
             return `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="0.95" stroke-linejoin="round"/>`;
           }).join('');
           return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="hd-star-svg ${isFull ? 'is-filled' : isPartial ? 'is-partial' : ''}">${petalsHtml}</svg>`;
@@ -17460,6 +17449,10 @@ export function initGameRuntime(hooks = {}) {
           }
           const valid = ['village', 'worldmap', 'heroes', 'inventory', 'wilderness', 'alliance'];
           if (!valid.includes(tabName)) tabName = 'village';
+          if (tabName !== 'heroes') {
+            heroSubTab = 'heroes';
+            selectedGearHeroId = null;
+          }
           activeTab = tabName;
           document.querySelectorAll('.tab-view').forEach((v) => v.classList.remove('active'));
           const nextTabEl = document.getElementById(`tab-${tabName}`);
@@ -17470,6 +17463,10 @@ export function initGameRuntime(hooks = {}) {
           });
           updateVillageWorldNavButton(tabName);
           SoundFX.play('tap');
+          if (tabName === 'heroes') {
+            heroSubTab = 'heroes';
+            selectedGearHeroId = null;
+          }
           if (window.Village3D) {
             window.Village3D.setVisible(tabName === 'village');
           }
