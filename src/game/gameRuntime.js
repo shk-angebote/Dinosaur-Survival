@@ -78,6 +78,17 @@ import {
   setLanguage,
   subscribeLanguage,
   t,
+  getRoleDisplayLabel,
+  getRarityDisplayLabel,
+  getGearSlotDisplayTitle,
+  getGearItemDisplayName,
+  getHeroDisplayName,
+  getHeroDisplayShortName,
+  getHeroLoreText,
+  getHeroBonusText,
+  getHeroRelicDisplayMeta,
+  getHeroSkillDisplay,
+  getInventoryItemDisplay,
 } from '../shared/i18n';
 import {
   WORLD_TILE_SIZE,
@@ -2314,7 +2325,7 @@ export function initGameRuntime(hooks = {}) {
               escortAtk: 0,
               escortHp: 0,
               lethalityPct: '0.00',
-              lethalityLabel: 'Nahkampf-Durchschlag'
+              lethalityLabel: t('gm.lethality.melee')
             };
           }
           const rDef = GEAR_RARITY_MAP[item.rarity] || GEAR_RARITIES[0];
@@ -2350,10 +2361,10 @@ export function initGameRuntime(hooks = {}) {
 
           const lethalityLabel =
             item.role === 'ranged'
-              ? 'Fernkampf-Tödlichkeit'
+              ? t('gm.lethality.ranged')
               : item.role === 'tank'
-                ? 'Tank-Widerstand'
-                : 'Nahkampf-Durchschlag';
+                ? t('gm.lethality.tank')
+                : t('gm.lethality.melee');
 
           return {
             enhanceLevel,
@@ -2579,9 +2590,9 @@ export function initGameRuntime(hooks = {}) {
         function getGeneralShardMetaForHero(heroDef) {
           if (!heroDef) return null;
           const map = {
-            rare: { itemId: 'hero_shard_rare', label: 'Blau', color: '#60a5fa' },
-            epic: { itemId: 'hero_shard_epic', label: 'Lila', color: '#c084fc' },
-            legendary: { itemId: 'hero_shard_legendary', label: 'Gold', color: '#facc15' }
+            rare: { itemId: 'hero_shard_rare', label: getRarityDisplayLabel('colorBlue'), color: '#60a5fa' },
+            epic: { itemId: 'hero_shard_epic', label: getRarityDisplayLabel('colorPurple'), color: '#c084fc' },
+            legendary: { itemId: 'hero_shard_legendary', label: getRarityDisplayLabel('colorGold'), color: '#facc15' }
           };
           const cfg = map[heroDef.rarity];
           if (!cfg) return null;
@@ -8629,7 +8640,7 @@ export function initGameRuntime(hooks = {}) {
         };
 
         function getHeroShortName(heroDef) {
-          return heroDef && heroDef.name ? heroDef.name.split(' ')[0] : 'Held';
+          return getHeroDisplayShortName(heroDef);
         }
 
         function getHeroRarityBadgeCode(rarity) {
@@ -8736,10 +8747,21 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function renderHeroClassCrestSVG(role, size = 14) {
-          if (role === 'Tank') {
+          const r = String(role || '').toLowerCase();
+          if (role === 'Tank' || r === 'tank' || r === '탱커' || r === '坦克') {
             return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5 4.5 5.6v6.2c0 4.9 3.1 8.5 7.5 9.8 4.4-1.3 7.5-4.9 7.5-9.8V5.6L12 2.5Z" fill="#2563eb" stroke="#bfdbfe" stroke-width="1.8"/><path d="M12 6.5v10.5M7.5 11.2h9" stroke="#eff6ff" stroke-width="1.8" stroke-linecap="round"/></svg>`;
           }
-          if (role === 'Fernkampf') {
+          if (
+            role === 'Fernkampf' ||
+            r === 'ranged' ||
+            r === 'fernkampf' ||
+            r === 'menzilli' ||
+            r === 'distance' ||
+            r === 'dystans' ||
+            r === 'afstand' ||
+            r === '원거리' ||
+            r === '远程'
+          ) {
             return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5 4.5 5.6v6.2c0 4.9 3.1 8.5 7.5 9.8 4.4-1.3 7.5-4.9 7.5-9.8V5.6L12 2.5Z" fill="#0d9488" stroke="#99f6e4" stroke-width="1.8"/><path d="M8.5 15.5c1.2-3.5 3.8-6.2 7-7.2M15.5 8.3l-2.8.3m2.8-.3-.3 2.8M8 10.5c2.2.8 4.2 2.8 5 5" stroke="#f0fdfa" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
           }
           return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5 4.5 5.6v6.2c0 4.9 3.1 8.5 7.5 9.8 4.4-1.3 7.5-4.9 7.5-9.8V5.6L12 2.5Z" fill="#b45309" stroke="#fde68a" stroke-width="1.8"/><path d="m8.2 15.8 7.6-7.6M13.5 7.8l2.7 2.7M8.2 8.2l7.6 7.6" stroke="#fffbeb" stroke-width="1.8" stroke-linecap="round"/></svg>`;
@@ -9148,10 +9170,10 @@ export function initGameRuntime(hooks = {}) {
             let html = `
               <div class="hl-shell">
                 <header class="hl-header">
-                  <button class="hl-back-btn" data-hero-back-list="1" aria-label="Zur Heldenliste">
+                  <button class="hl-back-btn" data-hero-back-list="1" aria-label="${t('heroes.title')}">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
                   </button>
-                  <h2 class="hl-title">Kampfberichte</h2>
+                  <h2 class="hl-title">${t('heroes.battles')}</h2>
                   <div class="hl-header-right">
                     <span class="hl-count-chip mono">${huntLogs.length}</span>
                   </div>
@@ -9173,16 +9195,17 @@ export function initGameRuntime(hooks = {}) {
               const sp = getDinoSpecies(m.speciesId);
               const rem = Math.max(0, (m.phaseEndsAt - Date.now()) / 1000);
               const hasBattle = Boolean(m.battleId);
+              const spName = sp ? sp.name : 'Dino';
               alertBannerHtml = `
                 <div class="hl-alert-strip ${m.outcome && m.outcome.victory ? 'victory' : ''}">
                   <div class="hl-alert-meta">
-                    <div class="hl-alert-title">${hasBattle ? (m.outcome && m.outcome.victory ? `Sieg: ${sp ? sp.name : 'Saurier'} St. ${m.dinoLevel}` : `Rückzug: ${sp ? sp.name : 'Saurier'}`) : `Jagdtrupp: ${sp ? sp.name : 'Saurier'} St. ${m.dinoLevel}`}</div>
-                    <div class="hl-alert-sub">${hasBattle ? `Heimkehr in ${fmtClock(rem)}` : `Eintreffen in ${fmtClock(rem)}`}</div>
+                    <div class="hl-alert-title">${hasBattle ? (m.outcome && m.outcome.victory ? t('hl.huntVictory', { name: spName, lvl: m.dinoLevel }) : t('hl.huntRetreat', { name: spName })) : t('hl.huntSquad', { name: spName, lvl: m.dinoLevel })}</div>
+                    <div class="hl-alert-sub">${hasBattle ? t('hl.returnIn', { time: fmtClock(rem) }) : t('hl.arriveIn', { time: fmtClock(rem) })}</div>
                   </div>
                   ${
                     hasBattle
-                      ? `<button class="hl-alert-btn" data-open-battle="${m.battleId}">Kampf</button>`
-                      : `<button class="hl-alert-btn" data-goto-world-dino="${m.dinoId}">Karte</button>`
+                      ? `<button class="hl-alert-btn" data-open-battle="${m.battleId}">${t('hl.battleBtn')}</button>`
+                      : `<button class="hl-alert-btn" data-goto-world-dino="${m.dinoId}">${t('hl.mapBtn')}</button>`
                   }
                 </div>
               `;
@@ -9261,7 +9284,7 @@ export function initGameRuntime(hooks = {}) {
                   type="button"
                   class="hl-card ${rarityCls} ${hs.unlocked ? 'unlocked' : 'locked'}"
                   data-hero-open-detail="${hero.id}"
-                  aria-label="${hero.name}"
+                  aria-label="${getHeroDisplayName(hero)}"
                 >
                   <div class="hl-card-art">
                     ${renderHeroPortraitHTML(hero, 'card')}
@@ -9302,13 +9325,18 @@ export function initGameRuntime(hooks = {}) {
           };
           const activeRoleKey = getHeroRoleKey(activeHero.role);
           const activeRoleInfo = GEAR_ROLE_INFO[activeRoleKey];
+          const activeRoleLabel = getRoleDisplayLabel(activeRoleKey);
           const activeRarity = RARITY_META[activeHero.rarity];
+          const activeRarityLabel = getRarityDisplayLabel(activeHero.rarity);
           const rarityCode = getHeroRarityBadgeCode(activeHero.rarity);
           const shortName = getHeroShortName(activeHero);
+          const fullHeroName = getHeroDisplayName(activeHero);
+          const heroLoreText = getHeroLoreText(activeHero);
           const heroTotalPower = activeState.unlocked ? getHeroPower(activeHero, activeState) : activeRarity.basePower;
           const heroGearBonus = getHeroGearPower(activeState);
           const heroSkillBonus = getHeroSkillPower(activeState);
           const bonusPct = getHeroEffectiveBonusPct(activeHero, activeState);
+          const heroBonusText = getHeroBonusText(activeHero, bonusPct);
           const troopCap = computeHeroTroopCap(activeHero, activeState);
           const combatStats = getHeroCombatStats(activeHero, activeState);
           const lvlCost = getHeroLevelCost(activeState.level || 1);
@@ -9326,22 +9354,22 @@ export function initGameRuntime(hooks = {}) {
             : (activeState.shards || 0) >= 10;
           const skillsNotif = heroHasUpgradeableSkill(activeHero, activeState);
           const gearNotif = heroHasBetterGearAvailable(activeHero, activeState) || gearChests > 0;
-          const relicMeta = HERO_RELIC_META[activeHero.id] || { name: 'Stammes-Siegel', short: 'Siedlungsbonus' };
+          const relicMeta = getHeroRelicDisplayMeta(activeHero.id);
           const equippedCount = getHeroEquippedCount(activeState);
 
           // Shared Bottom 3-Tab Switcher (Werte | Fertigkeiten | Ausrüstung)
           const bottomTabsHtml = `
-            <nav class="hd-bottom-tabs" role="tablist" aria-label="Helden-Details">
+            <nav class="hd-bottom-tabs" role="tablist" aria-label="${t('heroes.title')}">
               <button type="button" class="hd-tab-btn ${heroSubTab === 'stats' ? 'active' : ''}" data-hero-subtab="stats">
-                <span>Werte</span>
+                <span>${t('hd.tab.stats')}</span>
                 ${canLevelUp || canAscend ? `<span class="hd-tab-dot"></span>` : ''}
               </button>
               <button type="button" class="hd-tab-btn ${heroSubTab === 'skills' ? 'active' : ''}" data-hero-subtab="skills">
-                <span>Fertigkeiten</span>
+                <span>${t('hd.tab.skills')}</span>
                 ${skillsNotif ? `<span class="hd-tab-dot"></span>` : ''}
               </button>
               <button type="button" class="hd-tab-btn ${heroSubTab === 'gear' ? 'active' : ''}" data-hero-subtab="gear">
-                <span>Ausrüstung</span>
+                <span>${t('hd.tab.gear')}</span>
                 ${gearNotif ? `<span class="hd-tab-dot"></span>` : ''}
               </button>
             </nav>
@@ -9351,9 +9379,9 @@ export function initGameRuntime(hooks = {}) {
           const loreDrawerHtml = heroDetailLoreOpen
             ? `
               <div class="hd-lore-drawer">
-                <div class="hd-lore-title">${activeHero.name} · <span>${activeRarity.label}</span></div>
-                <p class="hd-lore-text">${activeHero.lore}</p>
-                <div class="hd-lore-bonus">${activeHero.bonusLabel(bonusPct)}</div>
+                <div class="hd-lore-title">${fullHeroName} · <span>${activeRarityLabel}</span></div>
+                <p class="hd-lore-text">${heroLoreText}</p>
+                <div class="hd-lore-bonus">${heroBonusText}</div>
               </div>
             `
             : '';
@@ -9369,9 +9397,9 @@ export function initGameRuntime(hooks = {}) {
                 ? (() => {
                     const costs = HERO_STAR_PART_COSTS[activeState.stars || 1] || [10, 10, 10, 10, 20];
                     return `
-                      <div class="hd-star-parts-strip" aria-label="Stern-Fortschritt in 5 Teilen">
+                      <div class="hd-star-parts-strip">
                         <div class="hd-star-parts-head">
-                          <span>Stern ${(activeState.stars || 1) + 1} · Teil ${activeStarTier}/5</span>
+                          <span>${t('hd.starProgress', { star: (activeState.stars || 1) + 1, part: activeStarTier })}</span>
                           <span class="mono">★ ${activeEffStars.toFixed(1)}</span>
                         </div>
                         <div class="hd-star-parts-track">
@@ -9381,7 +9409,7 @@ export function initGameRuntime(hooks = {}) {
                               const isNext = idx === activeStarTier;
                               const isFinal = idx === HERO_STAR_PARTS - 1;
                               return `
-                                <div class="hd-star-part-pill ${done ? 'is-done' : ''} ${isNext ? 'is-next' : ''} ${isFinal ? 'is-final' : ''}" title="${isFinal ? `Abschluss-Teil 5/5: ${c} Splitter` : `Teil ${idx + 1}/5: ${c} Splitter`}">
+                                <div class="hd-star-part-pill ${done ? 'is-done' : ''} ${isNext ? 'is-next' : ''} ${isFinal ? 'is-final' : ''}" title="${isFinal ? t('hd.starFinalPartTitle', { cost: c }) : t('hd.starPartTitle', { part: idx + 1, cost: c })}">
                                   <span class="hd-star-part-idx">${isFinal ? '5★' : `${idx + 1}/5`}</span>
                                   <span class="hd-star-part-cost mono">${done ? '✓' : `${c}`}</span>
                                 </div>
@@ -9393,13 +9421,13 @@ export function initGameRuntime(hooks = {}) {
                     `;
                   })()
                 : activeState.unlocked && isMaxStar
-                  ? `<div class="hd-star-parts-strip is-maxed"><div class="hd-star-parts-head"><span>Alle 5 Sterne vollendet</span><span class="mono">★ 5.0 MAX</span></div></div>`
+                  ? `<div class="hd-star-parts-strip is-maxed"><div class="hd-star-parts-head"><span>${t('hd.allStarsMax')}</span><span class="mono">★ 5.0 MAX</span></div></div>`
                   : '';
 
             let html = `
               <div class="hd-shell is-${activeHero.rarity}">
                 <header class="hd-header">
-                  <button type="button" class="hl-back-btn" data-hero-back-list="1" aria-label="Zurück zur Heldenliste">
+                  <button type="button" class="hl-back-btn" data-hero-back-list="1" aria-label="${t('heroes.title')}">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
                   </button>
                   <div class="hd-title-cluster">
@@ -9409,14 +9437,14 @@ export function initGameRuntime(hooks = {}) {
                     </div>
                     <div class="hd-crest-row">
                       <span class="hd-crest-line"></span>
-                      <span class="hd-mini-crest" title="${activeHero.role}">${renderHeroClassCrestSVG(activeHero.role, 18)}</span>
-                      <span class="hd-mini-crest is-combat" title="Kampf & Siedlung">
+                      <span class="hd-mini-crest" title="${activeRoleLabel}">${renderHeroClassCrestSVG(activeHero.role, 18)}</span>
+                      <span class="hd-mini-crest is-combat">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="#c2410c" stroke="#fed7aa" stroke-width="1.6"/><path d="M8 8l8 8M16 8l-8 8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
                       </span>
                       <span class="hd-crest-line"></span>
                     </div>
                   </div>
-                  <button type="button" class="hd-lore-btn ${heroDetailLoreOpen ? 'active' : ''}" data-hero-toggle-lore="1" title="Helden-Infos" aria-label="Helden-Infos">
+                  <button type="button" class="hd-lore-btn ${heroDetailLoreOpen ? 'active' : ''}" data-hero-toggle-lore="1" title="${fullHeroName}" aria-label="${fullHeroName}">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v17H4.5A2.5 2.5 0 0 0 2 22V5.5Z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v17h6.5a2.5 2.5 0 0 1 2.5 2V5.5Z"/></svg>
                   </button>
                 </header>
@@ -9426,7 +9454,7 @@ export function initGameRuntime(hooks = {}) {
 
                   <div class="hd-stage">
                     <div class="hd-rarity-stamp is-${activeHero.rarity}">${rarityCode}</div>
-                    <button type="button" class="hd-nav-arrow left" data-hero-nav="-1" aria-label="Vorheriger Held">
+                    <button type="button" class="hd-nav-arrow left" data-hero-nav="-1" aria-label="Prev">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
                     </button>
                     <div class="hd-hero-figure ${activeState.unlocked ? '' : 'is-locked'}">
@@ -9435,7 +9463,7 @@ export function initGameRuntime(hooks = {}) {
                       </div>
                       <div class="hd-ground-shadow"></div>
                     </div>
-                    <button type="button" class="hd-nav-arrow right" data-hero-nav="1" aria-label="Nächster Held">
+                    <button type="button" class="hd-nav-arrow right" data-hero-nav="1" aria-label="Next">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
                     </button>
 
@@ -9451,7 +9479,7 @@ export function initGameRuntime(hooks = {}) {
                       type="button"
                       class="hd-ascend-sq-btn ${canAscend ? 'is-ready' : ''} ${isFinalStarPart ? 'is-final' : ''}"
                       data-hero-ascend="${activeHero.id}"
-                      title="${activeState.unlocked ? (isMaxStar ? '5★ Maximum erreicht' : `Stern ${(activeState.stars || 1) + 1} · Teil ${activeStarTier + 1}/5 (${activeState.shards || 0}/${shardReq} Splitter)`) : `Freischalten (${activeState.shards || 0}/10 Splitter)`}"
+                      title="${activeState.unlocked ? (isMaxStar ? t('hd.maxStarsReached') : `${t('hd.starProgress', { star: (activeState.stars || 1) + 1, part: activeStarTier + 1 })} (${activeState.shards || 0}/${shardReq})`) : `${t('hd.unlockWith10')} (${activeState.shards || 0}/10)`}"
                       ${activeState.unlocked && isMaxStar ? 'disabled' : ''}
                     >
                       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -9462,27 +9490,27 @@ export function initGameRuntime(hooks = {}) {
 
                   <div class="hd-stat-trio">
                     <div class="hd-trio-cell">
-                      <span class="hd-trio-label">${activeHero.role}</span>
+                      <span class="hd-trio-label">${activeRoleLabel}</span>
                       <span class="hd-trio-val mono">+${bonusPct}%</span>
                     </div>
                     <div class="hd-trio-cell is-center">
-                      <span class="hd-trio-label">Level</span>
+                      <span class="hd-trio-label">${t('hd.level')}</span>
                       <span class="hd-trio-level mono">${activeState.unlocked ? activeState.level || 1 : 0}</span>
                     </div>
                     <div class="hd-trio-cell">
-                      <span class="hd-trio-label">Truppenkapazität</span>
+                      <span class="hd-trio-label">${t('hd.troopCap')}</span>
                       <span class="hd-trio-val mono">${fmtNum(troopCap)}</span>
                     </div>
                   </div>
 
                   <div class="hd-combat-strip">
-                    <div class="hd-mini-stat"><span>Angriff</span><strong class="mono">${fmtNum(combatStats.atk)}</strong></div>
-                    <div class="hd-mini-stat"><span>Verteidigung</span><strong class="mono">${fmtNum(combatStats.def)}</strong></div>
-                    <div class="hd-mini-stat"><span>LP</span><strong class="mono">${fmtNum(combatStats.hp)}</strong></div>
+                    <div class="hd-mini-stat"><span>${t('hd.attack')}</span><strong class="mono">${fmtNum(combatStats.atk)}</strong></div>
+                    <div class="hd-mini-stat"><span>${t('hd.defense')}</span><strong class="mono">${fmtNum(combatStats.def)}</strong></div>
+                    <div class="hd-mini-stat"><span>${t('hd.hp')}</span><strong class="mono">${fmtNum(combatStats.hp)}</strong></div>
                   </div>
 
                   <div class="hd-upgrade-box">
-                    <div class="hd-passive-note">${activeHero.bonusLabel(bonusPct)}</div>
+                    <div class="hd-passive-note">${heroBonusText}</div>
                     ${
                       activeGenMeta && activeState.unlocked && !isMaxStar
                         ? `
@@ -9490,19 +9518,19 @@ export function initGameRuntime(hooks = {}) {
                             <div class="hd-gen-shard-head">
                               <span class="hd-gen-shard-title">
                                 <span class="hd-gen-shard-dot" style="background:${activeGenMeta.color};"></span>
-                                Allg. Splitter (${activeGenMeta.label})
+                                ${t('hd.genShards', { color: activeGenMeta.label })}
                               </span>
-                              <span class="mono">Bestand: <strong>${fmtNum(activeGenMeta.available)}</strong></span>
+                              <span class="mono">${t('hd.stock')} <strong>${fmtNum(activeGenMeta.available)}</strong></span>
                             </div>
                             <div class="hd-gen-shard-controls">
                               <div class="hd-gen-shard-stepper">
                                 <button type="button" class="hd-gen-step-btn" data-hero-gen-step="${activeHero.id}|-1" ${selectedGenShards <= 0 ? 'disabled' : ''}>−</button>
-                                <span class="hd-gen-step-val mono" title="Für Aufwertung ausgewählt">${selectedGenShards}</span>
+                                <span class="hd-gen-step-val mono">${selectedGenShards}</span>
                                 <button type="button" class="hd-gen-step-btn" data-hero-gen-step="${activeHero.id}|1" ${selectedGenShards >= Math.min(activeGenMeta.available, shardReq) ? 'disabled' : ''}>+</button>
-                                <button type="button" class="hd-gen-step-btn is-fill" data-hero-gen-fill="${activeHero.id}" ${activeGenMeta.available <= 0 ? 'disabled' : ''}>Bedarf</button>
+                                <button type="button" class="hd-gen-step-btn is-fill" data-hero-gen-fill="${activeHero.id}" ${activeGenMeta.available <= 0 ? 'disabled' : ''}>${t('hd.need')}</button>
                               </div>
                               <button type="button" class="hd-gen-convert-btn" data-hero-gen-convert="${activeHero.id}" ${activeGenMeta.available <= 0 || selectedGenShards <= 0 ? 'disabled' : ''}>
-                                +${selectedGenShards} anrechnen
+                                ${t('hd.applyShards', { count: selectedGenShards })}
                               </button>
                             </div>
                           </div>
@@ -9513,20 +9541,20 @@ export function initGameRuntime(hooks = {}) {
                       activeState.unlocked
                         ? `
                           <div class="hd-upgrade-meta">
-                            <span>Helden-XP: <strong class="mono">${fmtNum(heroXp)}</strong></span>
-                            <span>Splitter: <strong class="mono">${activeState.shards || 0}${selectedGenShards > 0 ? `+${selectedGenShards}` : ''}/${isMaxStar ? 'MAX' : shardReq}</strong></span>
+                            <span>${t('hd.heroXp')} <strong class="mono">${fmtNum(heroXp)}</strong></span>
+                            <span>${t('hd.shards')} <strong class="mono">${activeState.shards || 0}${selectedGenShards > 0 ? `+${selectedGenShards}` : ''}/${isMaxStar ? 'MAX' : shardReq}</strong></span>
                           </div>
                           <div class="hd-upgrade-actions">
                             <button type="button" class="hd-btn-primary" data-hero-levelup="${activeHero.id}" ${canLevelUp ? '' : 'disabled'}>
-                              ${(activeState.level || 1) >= 50 ? 'Max Level (50)' : `Level +1 (${fmtNum(lvlCost)} XP)`}
+                              ${(activeState.level || 1) >= 50 ? t('hd.maxLevel') : t('hd.levelPlusOne', { cost: fmtNum(lvlCost) })}
                             </button>
                             <button type="button" class="hd-btn-secondary ${isFinalStarPart ? 'is-final' : ''}" data-hero-ascend="${activeHero.id}" ${canAscend ? '' : 'disabled'}>
                               ${
                                 isMaxStar
                                   ? '5★ Max'
                                   : isFinalStarPart
-                                    ? `Stern ${(activeState.stars || 1) + 1}★ (${shardReq})`
-                                    : `Teil ${activeStarTier + 1}/5 (${shardReq})`
+                                    ? t('hd.starBtn', { star: (activeState.stars || 1) + 1, cost: shardReq })
+                                    : t('hd.partBtn', { part: activeStarTier + 1, cost: shardReq })
                               }
                             </button>
                           </div>
@@ -9534,16 +9562,16 @@ export function initGameRuntime(hooks = {}) {
                         : (activeState.shards || 0) >= 10
                           ? `
                             <div class="hd-upgrade-meta">
-                              <span>Eigene Helden-Splitter: <strong class="mono">${activeState.shards || 0}/10</strong></span>
+                              <span>${t('hd.ownShards')} <strong class="mono">${activeState.shards || 0}/10</strong></span>
                             </div>
                             <button type="button" class="hd-btn-primary" data-hero-ascend="${activeHero.id}">
-                              Mit 10 Splittern freischalten!
+                              ${t('hd.unlockWith10')}
                             </button>
                           `
                           : `
-                            <div class="hd-locked-hint">Noch nicht rekrutiert · ${activeState.shards || 0}/10 eigene Splitter gesammelt</div>
+                            <div class="hd-locked-hint">${t('hd.notRecruitedHint', { cur: activeState.shards || 0 })}</div>
                             <button type="button" class="hd-btn-primary" data-goto-cave="1">
-                              In Heldenhöhle ziehen
+                              ${t('hd.drawInCave')}
                             </button>
                           `
                     }
@@ -9564,7 +9592,7 @@ export function initGameRuntime(hooks = {}) {
             const rightSlots = ['waffe', 'amulett'];
 
             const renderGearSquareSlot = (slotKey) => {
-              const slotDef = GEAR_SLOTS.find((s) => s.key === slotKey) || { key: slotKey, title: slotKey };
+              const slotTitle = getGearSlotDisplayTitle(slotKey);
               const eq = activeState.equipped ? activeState.equipped[slotKey] : null;
               if (eq) syncGearItemComputedStats(eq);
               const rInfo = eq ? GEAR_RARITY_MAP[eq.rarity] || GEAR_RARITIES[0] : null;
@@ -9572,18 +9600,19 @@ export function initGameRuntime(hooks = {}) {
               const isSelected = selectedGearSlotFilter === slotKey;
               const enhLv = eq ? Number(eq.enhanceLevel || 0) : 0;
               const mastLv = eq ? Number(eq.masteryLevel || 0) : 0;
+              const eqName = eq ? getGearItemDisplayName(eq, true) : '';
               return `
                 <button
                   type="button"
                   class="hd-gear-slot ${eq ? `is-filled gear-rarity-${eq.rarity}` : 'is-empty'} ${isSelected ? 'is-selected' : ''}"
                   data-gear-slot-click="${slotKey}"
-                  title="${eq ? `${eq.name} (+${enhLv} · Lv.${mastLv} · ${eq.stat})` : `${slotDef.title} (Leer)`}"
+                  title="${eq ? `${eqName} (+${enhLv} · Lv.${mastLv} · ${eq.stat})` : `${slotTitle} (${t('hd.empty')})`}"
                 >
                   <span class="hd-gear-slot-role">${renderHeroClassCrestSVG(activeHero.role, 14)}</span>
-                  ${hasBetter ? `<span class="hd-gear-slot-up" aria-label="Bessere Ausrüstung verfügbar">▲</span>` : ''}
+                  ${hasBetter ? `<span class="hd-gear-slot-up" aria-label="Upgrade">▲</span>` : ''}
                   ${eq ? `<span class="hd-gear-slot-bonus mono">+${enhLv}</span>` : ''}
                   <div class="hd-gear-slot-icon">${eq ? renderRucksackGearArtSVG(slotKey, eq.rarity) : renderGearSlotIconSVG(slotKey, rInfo ? rInfo.color : '#93c5fd')}</div>
-                  <span class="hd-gear-slot-label">${eq ? `Lv.${mastLv}` : slotDef.title}</span>
+                  <span class="hd-gear-slot-label">${eq ? `Lv.${mastLv}` : slotTitle}</span>
                 </button>
               `;
             };
@@ -9602,19 +9631,20 @@ export function initGameRuntime(hooks = {}) {
 
             const selectedSlotEq = selectedGearSlotFilter && activeState.equipped ? activeState.equipped[selectedGearSlotFilter] : null;
             const selectedSlotDef = selectedGearSlotFilter ? GEAR_SLOTS.find((s) => s.key === selectedGearSlotFilter) : null;
+            const selectedSlotTitle = selectedSlotDef ? getGearSlotDisplayTitle(selectedSlotDef.key) : '';
 
             let dropsHtml = '';
             if (lastGearDrops && lastGearDrops.length > 0) {
               dropsHtml = `
                 <div class="hd-gear-drops">
                   <div class="hd-gear-drops-head">
-                    <span>Neu aus Kiste (${lastGearDrops.length}×)</span>
+                    <span>${t('hd.newFromChest', { count: lastGearDrops.length })}</span>
                     <button type="button" class="hd-mini-pill-btn" data-dismiss-gear-drop="1">OK</button>
                   </div>
                   <div class="hd-gear-drops-list">
                     ${lastGearDrops
                       .slice(0, 4)
-                      .map((d) => `<span class="hd-drop-chip gear-rarity-${d.rarity}">${d.name.replace(/\s*\([^)]*\)$/, '')} ${d.stat}</span>`)
+                      .map((d) => `<span class="hd-drop-chip gear-rarity-${d.rarity}">${getGearItemDisplayName(d, false)} ${d.stat}</span>`)
                       .join('')}
                   </div>
                 </div>
@@ -9624,7 +9654,7 @@ export function initGameRuntime(hooks = {}) {
             let html = `
               <div class="hd-shell is-gear-view is-${activeHero.rarity}">
                 <header class="hd-header">
-                  <button type="button" class="hl-back-btn" data-hero-back-list="1" aria-label="Zurück zur Heldenliste">
+                  <button type="button" class="hl-back-btn" data-hero-back-list="1" aria-label="${t('heroes.title')}">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
                   </button>
                   <div class="hd-title-cluster">
@@ -9632,7 +9662,7 @@ export function initGameRuntime(hooks = {}) {
                       <span class="hd-name">${shortName}</span>
                     </div>
                   </div>
-                  <button type="button" class="hd-lore-btn ${gearChests > 0 ? 'has-chests' : ''}" data-open-gear-chest="1" ${gearChests > 0 ? '' : 'disabled'} title="Ausrüstungskiste öffnen (${gearChests})">
+                  <button type="button" class="hd-lore-btn ${gearChests > 0 ? 'has-chests' : ''}" data-open-gear-chest="1" ${gearChests > 0 ? '' : 'disabled'} title="${t('inv.openChest')} (${gearChests})">
                     <span class="hd-chest-mini-icon">${getInventoryIconSVG('gearChest', '#fbbf24')}</span>
                     <span class="hd-chest-badge mono">${gearChests}</span>
                   </button>
@@ -9640,8 +9670,8 @@ export function initGameRuntime(hooks = {}) {
 
                 <div class="hd-scroll-body">
                   <div class="hd-gear-rating-line">
-                    <span class="hd-gear-star-score">★ ${activeState.unlocked ? activeEffStars.toFixed(1) : '0.0'} Sterne</span>
-                    <span class="hd-gear-power-sub mono">Gear +${fmtNum(heroGearBonus)}</span>
+                    <span class="hd-gear-star-score">${t('hd.starsCount', { stars: activeState.unlocked ? activeEffStars.toFixed(1) : '0.0' })}</span>
+                    <span class="hd-gear-power-sub mono">${t('hd.gearPowerSub', { power: fmtNum(heroGearBonus) })}</span>
                   </div>
 
                   <div class="hd-gear-stage">
@@ -9662,16 +9692,16 @@ export function initGameRuntime(hooks = {}) {
                       ${rightSlots.map(renderGearSquareSlot).join('')}
                     </div>
 
-                    <button type="button" class="hd-nav-arrow left is-low" data-hero-nav="-1" aria-label="Vorheriger Held">
+                    <button type="button" class="hd-nav-arrow left is-low" data-hero-nav="-1" aria-label="Prev">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
                     </button>
-                    <button type="button" class="hd-nav-arrow right is-low" data-hero-nav="1" aria-label="Nächster Held">
+                    <button type="button" class="hd-nav-arrow right is-low" data-hero-nav="1" aria-label="Next">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
                     </button>
                   </div>
 
                   <div class="hd-relic-section">
-                    <button type="button" class="hd-relic-slot" data-hero-toggle-lore="1" title="${relicMeta.name}: ${activeHero.bonusLabel(bonusPct)}">
+                    <button type="button" class="hd-relic-slot" data-hero-toggle-lore="1" title="${relicMeta.name}: ${heroBonusText}">
                       <div class="hd-relic-frame">
                         <svg width="32" height="32" viewBox="0 0 36 36" fill="none" aria-hidden="true">
                           <rect x="7" y="6" width="22" height="24" rx="4" fill="rgba(56,189,248,0.28)" stroke="#e0f2fe" stroke-width="2"/>
@@ -9688,10 +9718,10 @@ export function initGameRuntime(hooks = {}) {
 
                   <div class="hd-gear-actions-row">
                     <button type="button" class="hd-gear-cta unequip" data-gear-unequip-all="${activeHero.id}" ${equippedCount > 0 ? '' : 'disabled'}>
-                      Alle ablegen
+                      ${t('hd.unequipAll')}
                     </button>
                     <button type="button" class="hd-gear-cta quick ${heroHasBetterGearAvailable(activeHero, activeState) ? 'has-upgrade' : ''}" data-gear-quick-equip="${activeHero.id}" ${activeState.unlocked ? '' : 'disabled'}>
-                      Schnell ausrüsten
+                      ${t('hd.quickEquip')}
                     </button>
                   </div>
 
@@ -9701,18 +9731,18 @@ export function initGameRuntime(hooks = {}) {
                     <div class="hd-bag-head">
                       <div class="hd-bag-title-wrap">
                         <span class="hd-bag-title">
-                          ${selectedSlotDef ? `${selectedSlotDef.title}-Rucksack` : `${activeRoleInfo.label}-Rucksack`} (${matchingBag.length}/${roleScopedBag.length})
+                          ${t('hd.roleBag', { role: selectedSlotDef ? selectedSlotTitle : activeRoleLabel })} (${matchingBag.length}/${roleScopedBag.length})
                         </span>
                         ${
                           selectedSlotDef
-                            ? `<button type="button" class="hd-mini-pill-btn" data-gear-slot-click="${selectedSlotDef.key}">Alle Slots</button>`
+                            ? `<button type="button" class="hd-mini-pill-btn" data-gear-slot-click="${selectedSlotDef.key}">${t('hd.allSlots')}</button>`
                             : ''
                         }
                       </div>
                       <div class="hd-bag-head-btns">
-                        ${gearChests > 1 ? `<button type="button" class="hd-mini-pill-btn is-gold" data-open-gear-chest="all">Kisten (${Math.min(gearChests, 10)})</button>` : ''}
+                        ${gearChests > 1 ? `<button type="button" class="hd-mini-pill-btn is-gold" data-open-gear-chest="all">${t('hd.chestsCount', { count: Math.min(gearChests, 10) })}</button>` : ''}
                         <button type="button" class="hd-mini-pill-btn" data-gear-toggle-all="1">
-                          ${gearBagShowAll ? `Nur ${activeRoleInfo.label}` : `Alle Klassen (${bag.length})`}
+                          ${gearBagShowAll ? t('hd.onlyRole', { role: activeRoleLabel }) : t('hd.allClasses', { count: bag.length })}
                         </button>
                       </div>
                     </div>
@@ -9724,10 +9754,10 @@ export function initGameRuntime(hooks = {}) {
                         ? `
                           <div class="hd-equipped-strip gear-rarity-${selectedSlotEq.rarity}">
                             <div>
-                              <div class="hd-bag-item-name">Angelegt: ${selectedSlotEq.name.replace(/\s*\([^)]*\)$/, '')}</div>
-                              <div class="hd-bag-item-sub">${selectedSlotDef.title} · <span class="mono">${selectedSlotEq.stat}</span></div>
+                              <div class="hd-bag-item-name">${t('hd.equippedPrefix')} ${getGearItemDisplayName(selectedSlotEq, false)}</div>
+                              <div class="hd-bag-item-sub">${selectedSlotTitle} · <span class="mono">${selectedSlotEq.stat}</span></div>
                             </div>
-                            <button type="button" class="hd-bag-btn is-unequip" data-gear-unequip="${activeHero.id}|${selectedSlotDef.key}">Ablegen</button>
+                            <button type="button" class="hd-bag-btn is-unequip" data-gear-unequip="${activeHero.id}|${selectedSlotDef.key}">${t('hd.unequip')}</button>
                           </div>
                         `
                         : ''
@@ -9736,28 +9766,30 @@ export function initGameRuntime(hooks = {}) {
                     <div class="hd-bag-list">
                       ${
                         matchingBag.length === 0
-                          ? `<div class="hd-bag-empty">Keine passende Ausrüstung für diesen Filter im Rucksack.</div>`
+                          ? `<div class="hd-bag-empty">${t('hd.emptyBagFilter')}</div>`
                           : matchingBag
                               .map((item) => {
                                 syncGearItemComputedStats(item);
                                 const roleInfo = GEAR_ROLE_INFO[item.role] || GEAR_ROLE_INFO.melee;
-                                const slotObj = GEAR_SLOTS.find((s) => s.key === item.slot);
+                                const roleDisplay = getRoleDisplayLabel(item.role);
+                                const slotDisplay = getGearSlotDisplayTitle(item.slot);
+                                const itemDisplayName = getGearItemDisplayName(item, false);
                                 const matchesHero = item.role === activeRoleKey && activeState.unlocked;
                                 return `
                                   <div class="hd-bag-row gear-rarity-${item.rarity}">
                                     <div class="hd-bag-icon" data-open-gear-modal="bag:${item.id}" style="cursor:pointer;">${renderRucksackGearArtSVG(item.slot, item.rarity)}</div>
                                     <div class="hd-bag-meta" data-open-gear-modal="bag:${item.id}" style="cursor:pointer;">
-                                      <div class="hd-bag-item-name">${item.name.replace(/\s*\([^)]*\)$/, '')} <span class="mono" style="color:#7dd3fc;font-size:11px;">+${item.enhanceLevel || 0} · Lv.${item.masteryLevel || 0}</span></div>
+                                      <div class="hd-bag-item-name">${itemDisplayName} <span class="mono" style="color:#7dd3fc;font-size:11px;">+${item.enhanceLevel || 0} · Lv.${item.masteryLevel || 0}</span></div>
                                       <div class="hd-bag-item-sub">
-                                        <span class="gear-role-tag ${roleInfo.cssClass}">${roleInfo.label}</span>
-                                        <span>${slotObj ? slotObj.title : item.slot}</span>
+                                        <span class="gear-role-tag ${roleInfo.cssClass}">${roleDisplay}</span>
+                                        <span>${slotDisplay}</span>
                                         <span class="mono" style="color:#fde68a;">${item.stat}</span>
                                       </div>
                                     </div>
                                     <div class="hd-bag-row-btns">
-                                      <button type="button" class="hd-bag-btn" data-open-gear-modal="bag:${item.id}">Details</button>
+                                      <button type="button" class="hd-bag-btn" data-open-gear-modal="bag:${item.id}">${t('hd.details')}</button>
                                       <button type="button" class="hd-bag-btn is-equip" data-gear-equip="${activeHero.id}|${item.id}" ${matchesHero ? '' : 'disabled'}>
-                                        ${!activeState.unlocked ? 'Gesperrt' : item.role === activeRoleKey ? 'Anlegen' : roleInfo.label}
+                                        ${!activeState.unlocked ? t('hd.locked') : item.role === activeRoleKey ? t('hd.equip') : roleDisplay}
                                       </button>
                                     </div>
                                   </div>
@@ -9785,6 +9817,8 @@ export function initGameRuntime(hooks = {}) {
           const fullStarsCount = activeState.unlocked
             ? Math.max(0, Math.min(5, Math.floor(Number(activeState.stars ?? 0))))
             : 0;
+          const pvpPaintDisplay = getInventoryItemDisplay({ id: 'pvpPaint', name: 'PvP-Malerei' });
+          const pvePaintDisplay = getInventoryItemDisplay({ id: 'pvePaint', name: 'PvE-Malerei' });
 
           const renderBranchHTML = (branch, title, reqLabel, paintHave, paintName) => {
             const list = heroSkillDefs[branch] || [];
@@ -9802,25 +9836,26 @@ export function initGameRuntime(hooks = {}) {
                       const isStarCapped = activeState.unlocked && !isMax && lv >= maxAllowedSkillLv;
                       const cost = getSkillUpgradeCost(lv);
                       const canUp = activeState.unlocked && !isMax && !isStarCapped && paintHave >= cost;
+                      const skLoc = getHeroSkillDisplay(sk, lv);
                       return `
                         <div class="hd-skill-row">
                           <div class="hd-skill-meta">
                             <div class="hd-skill-row-head">
-                              <span class="hd-skill-name">${sk.name}</span>
+                              <span class="hd-skill-name">${skLoc.name}</span>
                               <span class="hd-skill-lv ${isMax ? 'max' : isStarCapped ? 'capped' : ''}">Lv. ${lv}/${maxAllowedSkillLv}</span>
                             </div>
-                            <div class="hd-skill-desc">${sk.desc(lv)}</div>
+                            <div class="hd-skill-desc">${skLoc.desc}</div>
                           </div>
                           ${
                             isMax
                               ? `<span class="skill-max-tag">MAX</span>`
                               : isStarCapped
                                 ? `<button type="button" class="skill-up-btn is-star-locked" data-upgrade-skill="${activeHero.id}|${branch}|${idx}">
-                                    <span>Stern-Limit</span>
-                                    <span>Ab ${lv}★</span>
+                                    <span>${t('hd.starLimit')}</span>
+                                    <span>${t('hd.fromStar', { star: lv })}</span>
                                   </button>`
                                 : `<button type="button" class="skill-up-btn ${branch}" data-upgrade-skill="${activeHero.id}|${branch}|${idx}" ${canUp ? '' : 'disabled'}>
-                                    <span>${activeState.unlocked ? 'Aufwerten' : 'Gesperrt'}</span>
+                                    <span>${activeState.unlocked ? t('hd.upgrade') : t('hd.locked')}</span>
                                     <span>${cost} ${paintName}</span>
                                   </button>`
                           }
@@ -9836,7 +9871,7 @@ export function initGameRuntime(hooks = {}) {
           let html = `
             <div class="hd-shell is-${activeHero.rarity}">
               <header class="hd-header">
-                <button type="button" class="hl-back-btn" data-hero-back-list="1" aria-label="Zurück zur Heldenliste">
+                <button type="button" class="hl-back-btn" data-hero-back-list="1" aria-label="${t('heroes.title')}">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
                 </button>
                 <div class="hd-title-cluster">
@@ -9847,20 +9882,20 @@ export function initGameRuntime(hooks = {}) {
                   <div class="hd-crest-row">
                     <span class="hd-crest-line"></span>
                     <span class="hd-mini-crest">${renderHeroClassCrestSVG(activeHero.role, 18)}</span>
-                    <span class="hd-skill-sum-pill mono">Skills ${totalSkLv}/36 · +${fmtNum(heroSkillBonus)}</span>
+                    <span class="hd-skill-sum-pill mono">${t('hd.tab.skills')} ${totalSkLv}/36 · +${fmtNum(heroSkillBonus)}</span>
                     <span class="hd-crest-line"></span>
                   </div>
                 </div>
                 <div class="hd-skills-nav-pair">
-                  <button type="button" class="hd-mini-nav" data-hero-nav="-1" aria-label="Vorheriger Held">‹</button>
-                  <button type="button" class="hd-mini-nav" data-hero-nav="1" aria-label="Nächster Held">›</button>
+                  <button type="button" class="hd-mini-nav" data-hero-nav="-1" aria-label="Prev">‹</button>
+                  <button type="button" class="hd-mini-nav" data-hero-nav="1" aria-label="Next">›</button>
                 </div>
               </header>
 
               <div class="hd-scroll-body">
                 <div class="hd-skill-cap-banner">
                   <div class="hd-skill-cap-main">
-                    <span class="hd-skill-cap-title">Fähigkeits-Limit: <strong class="mono">Max. Lv. ${maxAllowedSkillLv}/${MAX_SKILL_LEVEL}</strong></span>
+                    <span class="hd-skill-cap-title">${t('hd.skillCapTitle')} <strong class="mono">Max. Lv. ${maxAllowedSkillLv}/${MAX_SKILL_LEVEL}</strong></span>
                     <span class="hd-skill-cap-stars mono">${fullStarsCount}★ / 5★</span>
                   </div>
                   <div class="hd-skill-cap-scale mono">0★→Lv.1 · 1★→Lv.2 · 2★→Lv.3 · 3★→Lv.4 · 4★→Lv.5 · 5★→Lv.6</div>
@@ -9871,26 +9906,26 @@ export function initGameRuntime(hooks = {}) {
                     <div class="hd-paint-left">
                       <div class="paint-icon">${getInventoryIconSVG('pvpPaint', '#f87171')}</div>
                       <div>
-                        <div class="paint-label">PvP-Malerei</div>
+                        <div class="paint-label">${pvpPaintDisplay.name}</div>
                         <div class="paint-val mono">${fmtNum(pvpPaint)}</div>
                       </div>
                     </div>
-                    <button type="button" class="hd-mini-pill-btn" data-goto-cave="1">Höhle</button>
+                    <button type="button" class="hd-mini-pill-btn" data-goto-cave="1">${t('hd.cave')}</button>
                   </div>
                   <div class="hd-paint-box pve">
                     <div class="hd-paint-left">
                       <div class="paint-icon">${getInventoryIconSVG('pvePaint', '#34d399')}</div>
                       <div>
-                        <div class="paint-label">PvE-Malerei</div>
+                        <div class="paint-label">${pvePaintDisplay.name}</div>
                         <div class="paint-val mono">${fmtNum(pvePaint)}</div>
                       </div>
                     </div>
-                    <button type="button" class="hd-mini-pill-btn" data-goto-wilderness="1">Wildnis</button>
+                    <button type="button" class="hd-mini-pill-btn" data-goto-wilderness="1">${t('hd.wilderness')}</button>
                   </div>
                 </div>
 
-                ${renderBranchHTML('pvp', '3× PvP-Fähigkeiten', 'PvP-Malerei', pvpPaint, 'PvP')}
-                ${renderBranchHTML('pve', '3× Dinojagd & Wildnis', 'PvE-Malerei', pvePaint, 'PvE')}
+                ${renderBranchHTML('pvp', t('hd.pvpSkillsTitle'), pvpPaintDisplay.name, pvpPaint, 'PvP')}
+                ${renderBranchHTML('pve', t('hd.pveSkillsTitle'), pvePaintDisplay.name, pvePaint, 'PvE')}
               </div>
 
               ${bottomTabsHtml}
@@ -10475,11 +10510,12 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function renderEmpowermentMilestonesHTML(roleLabel, currentEnhanceLv, highlightNext = false) {
+          const locRole = getRoleDisplayLabel(roleLabel);
           const milestones = [
-            { req: 20, badgeCls: 'm20', text: `(Expedition) ${roleLabel}-Verteidigung`, val: '+20.0%' },
-            { req: 40, badgeCls: 'm40', text: '(Wildnis) Helden-Lebenspunkte', val: '+7.5%' },
-            { req: 60, badgeCls: 'm60', text: `(Expedition) ${roleLabel}-Angriff`, val: '+30.0%' },
-            { req: 80, badgeCls: 'm80', text: '(Wildnis) Helden-Verteidigung', val: '+15.0%' }
+            { req: 20, badgeCls: 'm20', text: t('gm.emp.m20', { role: locRole }), val: '+20.0%' },
+            { req: 40, badgeCls: 'm40', text: t('gm.emp.m40'), val: '+7.5%' },
+            { req: 60, badgeCls: 'm60', text: t('gm.emp.m60', { role: locRole }), val: '+30.0%' },
+            { req: 80, badgeCls: 'm80', text: t('gm.emp.m80'), val: '+15.0%' }
           ];
           return milestones
             .map((m) => {
@@ -10506,13 +10542,19 @@ export function initGameRuntime(hooks = {}) {
           const item = entry.item;
           syncGearItemComputedStats(item);
           const rMeta = GEAR_RARITY_MAP[item.rarity] || GEAR_RARITIES[0];
+          const rLabel = getRarityDisplayLabel(item.rarity);
           const roleInfo = GEAR_ROLE_INFO[item.role] || GEAR_ROLE_INFO.melee;
+          const roleLabel = getRoleDisplayLabel(item.role);
           const slotDef = GEAR_SLOTS.find((s) => s.key === item.slot) || { key: item.slot, title: item.slot };
-          const cleanName = item.name.replace(/\s*\([^)]*\)$/, '');
+          const slotTitle = getGearSlotDisplayTitle(item.slot);
+          const cleanName = getGearItemDisplayName(item, false);
           const wearingHero = entry.source === 'equipped' && entry.heroId ? HEROES_LIST.find((h) => h.id === entry.heroId) : null;
           const stats = computeGearDetailedStats(item);
           const inv = state.inventory || {};
           const bag = Array.isArray(state.equipmentBag) ? state.equipmentBag : [];
+          const smallAmLoc = getInventoryItemDisplay({ id: 'amethystSmall', name: 'Splitter-Amethyst' });
+          const largeAmLoc = getInventoryItemDisplay({ id: 'amethystLarge', name: 'Urzeit-Amethyst' });
+          const dodoLoc = getInventoryItemDisplay({ id: 'dodoEssence', name: 'Riesen-Dodo-Runenstein' });
 
           const renderMiniTileHTML = (enhLv, mastLv, showHero = true) => `
             <div class="rk-gear-tile gm-mini-tile is-${item.rarity || 'gold'}">
@@ -10546,12 +10588,12 @@ export function initGameRuntime(hooks = {}) {
               ? `
                 <div class="gm-gold-picker">
                   <div class="gm-gold-picker-head">
-                    <span>Goldene Ausrüstung zum Opfern wählen (${selectedGoldIds.length}/${reqGold})</span>
-                    <button type="button" class="hd-mini-pill-btn" data-gm-toggle-gold-picker="1">Fertig</button>
+                    <span>${t('gm.mastery.pickGoldHead', { cur: selectedGoldIds.length, req: reqGold })}</span>
+                    <button type="button" class="hd-mini-pill-btn" data-gm-toggle-gold-picker="1">${t('gm.mastery.done')}</button>
                   </div>
                   ${
                     availGoldItems.length === 0
-                      ? `<div class="gm-gold-picker-empty">Keine unangelegte goldene (Mythische) Ausrüstung im Rucksack. Öffne Ausrüstungskisten oder lege ein goldenes Teil ab!</div>`
+                      ? `<div class="gm-gold-picker-empty">${t('gm.mastery.pickGoldEmpty')}</div>`
                       : `<div class="gm-gold-picker-grid">
                           ${availGoldItems
                             .map((gItem) => {
@@ -10562,7 +10604,7 @@ export function initGameRuntime(hooks = {}) {
                                   type="button"
                                   class="rk-gear-tile is-gold ${gSel ? 'is-selected' : ''}"
                                   data-gm-select-gold="${gItem.id}"
-                                  title="${gItem.name}"
+                                  title="${getGearItemDisplayName(gItem, true)}"
                                 >
                                   <span class="rk-tile-crest">${renderHeroClassCrestSVG(gRole.label, 16)}</span>
                                   <span class="rk-tile-plus mono">${gSel ? '✓' : `+${gItem.enhanceLevel || 0}`}</span>
@@ -10579,14 +10621,14 @@ export function initGameRuntime(hooks = {}) {
               : '';
 
             return `
-              <div class="gm-overlay is-full-blue" role="dialog" aria-modal="true" aria-label="Meister-Schmieden">
+              <div class="gm-overlay is-full-blue" role="dialog" aria-modal="true" aria-label="${t('gm.mastery.title')}">
                 <div class="gm-mastery-screen">
                   <header class="gm-mastery-top">
-                    <button type="button" class="hl-back-btn" data-gm-mode="details" aria-label="Zurück zu Ausrüstungs-Details">
+                    <button type="button" class="hl-back-btn" data-gm-mode="details" aria-label="${t('gm.details.title')}">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
                     </button>
-                    <h3 class="gm-mastery-title">Meister-Schmieden (Level)</h3>
-                    <button type="button" class="gm-close-btn" data-gm-close="1" aria-label="Schließen">✕</button>
+                    <h3 class="gm-mastery-title">${t('gm.mastery.title')}</h3>
+                    <button type="button" class="gm-close-btn" data-gm-close="1" aria-label="${t('gm.details.close')}">✕</button>
                   </header>
 
                   <div class="gm-mastery-preview-pair">
@@ -10597,7 +10639,7 @@ export function initGameRuntime(hooks = {}) {
 
                   <div class="gm-mastery-card">
                     <div class="gm-cmp-head">
-                      <span>Meisterschafts-Level</span>
+                      <span>${t('gm.mastery.levelLabel')}</span>
                       <div class="gm-cmp-pills">
                         <span class="gm-stage-pill mono">Lv. ${curLv}</span>
                         <span class="gm-green-arr">➜</span>
@@ -10607,7 +10649,7 @@ export function initGameRuntime(hooks = {}) {
 
                     <div class="gm-cmp-rows">
                       <div class="gm-cmp-row">
-                        <span class="gm-stat-label">✊ Kampfkraft</span>
+                        <span class="gm-stat-label">${t('gm.stat.power')}</span>
                         <span class="gm-cmp-vals mono">
                           <strong>${fmtNum(stats.totalBonus)}</strong>
                           <span class="gm-green-arr">➜</span>
@@ -10615,7 +10657,7 @@ export function initGameRuntime(hooks = {}) {
                         </span>
                       </div>
                       <div class="gm-cmp-row">
-                        <span class="gm-stat-label">🗡️ Helden-Angriff</span>
+                        <span class="gm-stat-label">${t('gm.stat.heroAtk')}</span>
                         <span class="gm-cmp-vals mono">
                           <strong>${fmtNum(stats.heroAtk)}</strong>
                           <span class="gm-green-arr">➜</span>
@@ -10623,7 +10665,7 @@ export function initGameRuntime(hooks = {}) {
                         </span>
                       </div>
                       <div class="gm-cmp-row">
-                        <span class="gm-stat-label">❤️ Helden-Lebenspunkte</span>
+                        <span class="gm-stat-label">${t('gm.stat.heroHp')}</span>
                         <span class="gm-cmp-vals mono">
                           <strong>${fmtNum(stats.heroHp)}</strong>
                           <span class="gm-green-arr">➜</span>
@@ -10631,7 +10673,7 @@ export function initGameRuntime(hooks = {}) {
                         </span>
                       </div>
                       <div class="gm-cmp-row">
-                        <span class="gm-stat-label">⚔️ Eskorten-Angriff</span>
+                        <span class="gm-stat-label">${t('gm.stat.escortAtk')}</span>
                         <span class="gm-cmp-vals mono">
                           <strong>${fmtNum(stats.escortAtk)}</strong>
                           <span class="gm-green-arr">➜</span>
@@ -10639,7 +10681,7 @@ export function initGameRuntime(hooks = {}) {
                         </span>
                       </div>
                       <div class="gm-cmp-row">
-                        <span class="gm-stat-label">🛡️ Eskorten-Lebenspunkte</span>
+                        <span class="gm-stat-label">${t('gm.stat.escortHp')}</span>
                         <span class="gm-cmp-vals mono">
                           <strong>${fmtNum(stats.escortHp)}</strong>
                           <span class="gm-green-arr">➜</span>
@@ -10656,11 +10698,11 @@ export function initGameRuntime(hooks = {}) {
                       </div>
                     </div>
 
-                    <div class="gm-sub-banner">Truppen-Meisterschaft &amp; Verstärkungs-Boni</div>
+                    <div class="gm-sub-banner">${t('gm.sec.masteryAndEmp')}</div>
                     <div class="gm-emp-list">
                       <div class="gm-emp-row is-highlight">
                         <span class="gm-emp-badge m60 mono">Lv.${nextLv}</span>
-                        <span class="gm-emp-desc">Truppen-Meisterschaft: Alle Ausrüstungs-Werte</span>
+                        <span class="gm-emp-desc">${t('gm.mastery.allStatsDesc')}</span>
                         <strong class="gm-emp-val mono">+${nextLv * 10}.0%</strong>
                       </div>
                       ${renderEmpowermentMilestonesHTML(roleInfo.label, stats.enhanceLevel, false)}
@@ -10670,17 +10712,17 @@ export function initGameRuntime(hooks = {}) {
                   ${goldPickerHtml}
 
                   <div class="gm-req-pair">
-                    <div class="gm-req-slot" title="Dodoeier (Quelle: Event Riesen-Dodo-Jagd)">
+                    <div class="gm-req-slot" title="${dodoLoc.name}">
                       <div class="gm-req-icon">${getInventoryIconSVG('dodoEssence', '#f59e0b')}</div>
                       <span class="gm-req-count mono ${haveDodo < reqDodo ? 'is-low' : ''}">${haveDodo}/${reqDodo}</span>
-                      <span class="gm-req-caption">Dodoeier (Riesen-Dodo-Jagd)</span>
+                      <span class="gm-req-caption">${t('gm.mastery.dodoCaption')}</span>
                     </div>
 
                     <button
                       type="button"
                       class="gm-req-slot is-plus-slot"
                       data-gm-toggle-gold-picker="1"
-                      title="Goldene Ausrüstung opfern (${selectedGoldIds.length}/${reqGold})"
+                      title="${t('gm.mastery.pickGoldHead', { cur: selectedGoldIds.length, req: reqGold })}"
                     >
                       ${
                         availGoldItems.length >= reqGold
@@ -10689,7 +10731,7 @@ export function initGameRuntime(hooks = {}) {
                       }
                       <div class="gm-plus-cross" aria-hidden="true">+</div>
                       <span class="gm-req-count mono ${selectedGoldIds.length < reqGold ? 'is-low' : ''}">${selectedGoldIds.length}/${reqGold}</span>
-                      <span class="gm-req-caption">Gold-Ausrüstung</span>
+                      <span class="gm-req-caption">${t('gm.mastery.goldCaption')}</span>
                     </button>
                   </div>
 
@@ -10700,7 +10742,7 @@ export function initGameRuntime(hooks = {}) {
                       data-gm-confirm-mastery="1"
                       ${curLv >= 20 ? 'disabled' : ''}
                     >
-                      ${curLv >= 20 ? 'Max. Level (Lv. 20)' : 'Level erhöhen'}
+                      ${curLv >= 20 ? t('gm.mastery.maxBtn') : t('gm.mastery.upBtn')}
                     </button>
                   </div>
                 </div>
@@ -10719,17 +10761,17 @@ export function initGameRuntime(hooks = {}) {
             const fodderBag = filterAndSortGearItems(rawFodderBag);
 
             return `
-              <div class="gm-overlay" role="dialog" aria-modal="true" aria-label="Ausrüstungs-Aufwertung">
+              <div class="gm-overlay" role="dialog" aria-modal="true" aria-label="${t('gm.enhance.title')}">
                 <div class="gm-enhance-layout">
                   <div class="gm-white-dialog">
                     <header class="gm-dialog-head">
-                      <button type="button" class="gm-head-back" data-gm-mode="details" aria-label="Zurück zu Details">‹</button>
-                      <h3 class="gm-dialog-title">Ausrüstungs-Aufwertung</h3>
-                      <button type="button" class="gm-dialog-close" data-gm-close="1" aria-label="Schließen">✕</button>
+                      <button type="button" class="gm-head-back" data-gm-mode="details" aria-label="${t('gm.details.title')}">‹</button>
+                      <h3 class="gm-dialog-title">${t('gm.enhance.title')}</h3>
+                      <button type="button" class="gm-dialog-close" data-gm-close="1" aria-label="${t('gm.details.close')}">✕</button>
                     </header>
 
-                    <button type="button" class="gm-side-nav left" data-gm-nav="-1" aria-label="Vorherige Ausrüstung">‹</button>
-                    <button type="button" class="gm-side-nav right" data-gm-nav="1" aria-label="Nächste Ausrüstung">›</button>
+                    <button type="button" class="gm-side-nav left" data-gm-nav="-1" aria-label="Prev">‹</button>
+                    <button type="button" class="gm-side-nav right" data-gm-nav="1" aria-label="Next">›</button>
 
                     <div class="gm-dialog-body">
                       <div class="gm-enhance-top-tile">
@@ -10738,42 +10780,42 @@ export function initGameRuntime(hooks = {}) {
 
                       <div class="gm-enhance-stat-card">
                         <div class="gm-enh-head-row">
-                          <span>Aufwertungs-Stufe</span>
+                          <span>${t('gm.enhance.stageLabel')}</span>
                           <strong class="mono">
-                            Stufe +${stats.enhanceLevel}
+                            ${t('gm.stagePrefix', { lv: stats.enhanceLevel })}
                             ${preview.simLevel > stats.enhanceLevel ? `<span class="gm-val-up"> ➜ +${preview.simLevel}</span>` : ''}
                           </strong>
                         </div>
                         <div class="gm-enh-row">
-                          <span>✊ Kampfkraft</span>
+                          <span>${t('gm.stat.power')}</span>
                           <strong class="mono">
                             ${fmtNum(stats.totalBonus)}
                             ${previewStats.totalBonus > stats.totalBonus ? `<span class="gm-val-up"> ➜ ${fmtNum(previewStats.totalBonus)}</span>` : ''}
                           </strong>
                         </div>
                         <div class="gm-enh-row">
-                          <span>🗡️ Helden-Angriff</span>
+                          <span>${t('gm.stat.heroAtk')}</span>
                           <strong class="mono">
                             ${fmtNum(stats.heroAtk)}
                             ${previewStats.heroAtk > stats.heroAtk ? `<span class="gm-val-up"> ➜ ${fmtNum(previewStats.heroAtk)}</span>` : ''}
                           </strong>
                         </div>
                         <div class="gm-enh-row">
-                          <span>❤️ Helden-Lebenspunkte</span>
+                          <span>${t('gm.stat.heroHp')}</span>
                           <strong class="mono">
                             ${fmtNum(stats.heroHp)}
                             ${previewStats.heroHp > stats.heroHp ? `<span class="gm-val-up"> ➜ ${fmtNum(previewStats.heroHp)}</span>` : ''}
                           </strong>
                         </div>
                         <div class="gm-enh-row">
-                          <span>⚔️ Eskorten-Angriff</span>
+                          <span>${t('gm.stat.escortAtk')}</span>
                           <strong class="mono">
                             ${fmtNum(stats.escortAtk)}
                             ${previewStats.escortAtk > stats.escortAtk ? `<span class="gm-val-up"> ➜ ${fmtNum(previewStats.escortAtk)}</span>` : ''}
                           </strong>
                         </div>
                         <div class="gm-enh-row">
-                          <span>🛡️ Eskorten-Lebenspunkte</span>
+                          <span>${t('gm.stat.escortHp')}</span>
                           <strong class="mono">
                             ${fmtNum(stats.escortHp)}
                             ${previewStats.escortHp > stats.escortHp ? `<span class="gm-val-up"> ➜ ${fmtNum(previewStats.escortHp)}</span>` : ''}
@@ -10789,7 +10831,7 @@ export function initGameRuntime(hooks = {}) {
                       </div>
 
                       <div class="gm-xp-bar-row">
-                        <span class="gm-xp-lv mono">Stufe +${preview.simLevel}</span>
+                        <span class="gm-xp-lv mono">${t('gm.stagePrefix', { lv: preview.simLevel })}</span>
                         <div class="gm-xp-track">
                           <div class="gm-xp-fill" style="width:${fillPct}%;"></div>
                           <span class="gm-xp-text mono">${preview.simXp}/${preview.nextReq}${preview.addedXp > 0 ? ` (+${preview.addedXp} XP)` : ''}</span>
@@ -10797,16 +10839,16 @@ export function initGameRuntime(hooks = {}) {
                       </div>
 
                       <div class="gm-enh-actions">
-                        <button type="button" class="gm-blue-action-btn secondary" data-gm-enhance-auto="1" title="Wählt automatisch alle Ausrüstungsstufen außer Gold aus">
-                          Schnellauswahl
+                        <button type="button" class="gm-blue-action-btn secondary" data-gm-enhance-auto="1">
+                          ${t('gm.enhance.quickSelect')}
                         </button>
                         ${
                           preview.addedXp > 0
-                            ? `<button type="button" class="gm-blue-action-btn ghost" data-gm-enhance-clear="1">Leeren</button>`
+                            ? `<button type="button" class="gm-blue-action-btn ghost" data-gm-enhance-clear="1">${t('gm.enhance.clear')}</button>`
                             : ''
                         }
                         <button type="button" class="gm-blue-action-btn primary" data-gm-confirm-enhance="1">
-                          Stufe aufwerten
+                          ${t('gm.enhance.upBtn')}
                         </button>
                       </div>
                     </div>
@@ -10821,7 +10863,7 @@ export function initGameRuntime(hooks = {}) {
                         type="button"
                         class="gm-fodder-tile is-amethyst-green ${preview.qSmall > 0 ? 'is-queued' : ''}"
                         data-gm-add-amethyst="small"
-                        title="Splitter-Amethyst (+10 Ausrüstungs-XP · Quelle: Dinojagd & Wildnis)"
+                        title="${smallAmLoc.name} (+10 XP)"
                       >
                         <span class="gm-fodder-xp-tag mono">+10 XP</span>
                         ${preview.qSmall > 0 ? `<span class="gm-fodder-sel-badge mono">-${preview.qSmall}</span>` : ''}
@@ -10834,7 +10876,7 @@ export function initGameRuntime(hooks = {}) {
                         type="button"
                         class="gm-fodder-tile is-amethyst-purple ${preview.qLarge > 0 ? 'is-queued' : ''}"
                         data-gm-add-amethyst="large"
-                        title="Urzeit-Amethyst (+100 Ausrüstungs-XP · Quelle: Dinojagd & Event-Belohnung)"
+                        title="${largeAmLoc.name} (+100 XP)"
                       >
                         <span class="gm-fodder-xp-tag mono">+100 XP</span>
                         ${preview.qLarge > 0 ? `<span class="gm-fodder-sel-badge mono">-${preview.qLarge}</span>` : ''}
@@ -10854,7 +10896,7 @@ export function initGameRuntime(hooks = {}) {
                               type="button"
                               class="gm-fodder-tile is-gear-${bItem.rarity || 'grey'} ${isQueued ? 'is-queued' : ''}"
                               data-gm-toggle-fodder="${bItem.id}"
-                              title="${bItem.name} (+${xpVal} Ausrüstungs-XP)"
+                              title="${getGearItemDisplayName(bItem, true)} (+${xpVal} XP)"
                             >
                               <span class="rk-tile-crest">${renderHeroClassCrestSVG(bRole.label, 15)}</span>
                               ${isQueued ? `<span class="gm-fodder-sel-badge mono">✓</span>` : ''}
@@ -10894,21 +10936,21 @@ export function initGameRuntime(hooks = {}) {
             ? `
               <div class="gm-swap-drawer">
                 <div class="gm-swap-head">
-                  <span>Passende ${slotDef.title} (${roleInfo.label}) im Rucksack (${swapCandidates.length})</span>
-                  <button type="button" class="hd-mini-pill-btn" data-gm-toggle-swap="1">Schließen</button>
+                  <span>${t('gm.details.swapHead', { slot: slotTitle, role: roleLabel, count: swapCandidates.length })}</span>
+                  <button type="button" class="hd-mini-pill-btn" data-gm-toggle-swap="1">${t('gm.details.close')}</button>
                 </div>
                 ${
                   swapCandidates.length === 0
-                    ? `<div class="gm-swap-empty">Keine weitere ${slotDef.title} für ${roleInfo.label} im Rucksack vorhanden.</div>`
+                    ? `<div class="gm-swap-empty">${t('gm.details.swapEmpty', { slot: slotTitle, role: roleLabel })}</div>`
                     : `<div class="gm-swap-list">
                         ${swapCandidates
                           .map((cand) => {
                             syncGearItemComputedStats(cand);
                             return `
                               <div class="gm-swap-row">
-                                <span class="gm-swap-name">${cand.name.replace(/\s*\([^)]*\)$/, '')} <strong class="mono">+${cand.enhanceLevel || 0} · Lv.${cand.masteryLevel || 0}</strong></span>
+                                <span class="gm-swap-name">${getGearItemDisplayName(cand, false)} <strong class="mono">+${cand.enhanceLevel || 0} · Lv.${cand.masteryLevel || 0}</strong></span>
                                 <span class="gm-swap-stat mono">${cand.stat}</span>
-                                <button type="button" class="hd-mini-pill-btn is-gold" data-gm-swap-with="${targetHeroDef.id}|${cand.id}">Anlegen</button>
+                                <button type="button" class="hd-mini-pill-btn is-gold" data-gm-swap-with="${targetHeroDef.id}|${cand.id}">${t('hd.equip')}</button>
                               </div>
                             `;
                           })
@@ -10932,12 +10974,12 @@ export function initGameRuntime(hooks = {}) {
                   type="button"
                   class="rk-gear-tile gm-bottom-slot is-${sEq ? sEq.rarity : 'grey'} ${isCurrentSlot ? 'is-glow-active' : ''} ${sEq ? '' : 'is-depleted'}"
                   data-gm-switch-hero-slot="${targetHeroDef.id}|${sKey}"
-                  title="${sEq ? sEq.name : 'Leerer Slot'}"
+                  title="${sEq ? getGearItemDisplayName(sEq, true) : t('hd.empty')}"
                 >
                   <span class="rk-tile-crest">${renderHeroClassCrestSVG(sRoleLabel, 16)}</span>
                   <span class="rk-tile-plus mono">${sEq ? `+${sEq.enhanceLevel || 0}` : '—'}</span>
                   <div class="rk-tile-art">${renderRucksackGearArtSVG(sKey, sEq ? sEq.rarity : 'grey')}</div>
-                  <span class="rk-tile-lv mono">${sEq ? `Lv.${sEq.masteryLevel || 0}` : 'Leer'}</span>
+                  <span class="rk-tile-lv mono">${sEq ? `Lv.${sEq.masteryLevel || 0}` : t('hd.empty')}</span>
                 </button>
               `;
             })
@@ -10947,38 +10989,38 @@ export function initGameRuntime(hooks = {}) {
           const reforgeConfirmHtml =
             gearModalState.reforgeConfirmOpen && reforgePreview.canReforge
               ? `
-                <div class="gm-reforge-confirm-box" role="alertdialog" aria-label="Umschmieden bestätigen">
-                  <div class="gm-reforge-confirm-title">⚒️ Ausrüstung auf 0 zurücksetzen?</div>
+                <div class="gm-reforge-confirm-box" role="alertdialog" aria-label="${t('gm.details.reforgeBtn')}">
+                  <div class="gm-reforge-confirm-title">${t('gm.reforge.title')}</div>
                   <p class="gm-reforge-confirm-desc">
-                    <strong>${cleanName}</strong> wird auf <strong>+0 · Lv. 0</strong> zurückgesetzt. Du erhältst die <strong>Hälfte (50%)</strong> der verwendeten Ressourcen zurück:
+                    ${t('gm.reforge.desc', { name: cleanName })}
                   </p>
                   <div class="gm-reforge-refund-pills mono">
-                    <span>🟣 +${reforgePreview.refundLarge} Urzeit-Amethyst</span>
-                    <span>🟢 +${reforgePreview.refundSmall} Splitter-Amethyst</span>
-                    ${reforgePreview.refundDodo > 0 ? `<span>🥚 +${reforgePreview.refundDodo} Dodoeier</span>` : ''}
+                    <span>🟣 +${reforgePreview.refundLarge} ${largeAmLoc.name}</span>
+                    <span>🟢 +${reforgePreview.refundSmall} ${smallAmLoc.name}</span>
+                    ${reforgePreview.refundDodo > 0 ? `<span>🥚 +${reforgePreview.refundDodo} ${dodoLoc.name}</span>` : ''}
                   </div>
                   <div class="gm-reforge-confirm-actions">
-                    <button type="button" class="gm-pill-btn is-blue" data-gm-reforge-cancel="1">Abbrechen</button>
-                    <button type="button" class="gm-pill-btn is-orange" data-gm-reforge-confirm="1">Umschmieden bestätigen (50%)</button>
+                    <button type="button" class="gm-pill-btn is-blue" data-gm-reforge-cancel="1">${t('gm.reforge.cancel')}</button>
+                    <button type="button" class="gm-pill-btn is-orange" data-gm-reforge-confirm="1">${t('gm.reforge.confirm')}</button>
                   </div>
                 </div>
               `
               : '';
 
           return `
-            <div class="gm-overlay" role="dialog" aria-modal="true" aria-label="Ausrüstungs-Details">
+            <div class="gm-overlay" role="dialog" aria-modal="true" aria-label="${t('gm.details.title')}">
               <div class="gm-details-wrap">
                 <div class="gm-white-dialog">
                   <header class="gm-dialog-head">
-                    <h3 class="gm-dialog-title">Ausrüstungs-Details</h3>
-                    <button type="button" class="gm-dialog-close" data-gm-close="1" aria-label="Schließen">✕</button>
+                    <h3 class="gm-dialog-title">${t('gm.details.title')}</h3>
+                    <button type="button" class="gm-dialog-close" data-gm-close="1" aria-label="${t('gm.details.close')}">✕</button>
                   </header>
 
                   ${
                     entries.length > 1
                       ? `
-                        <button type="button" class="gm-side-nav left" data-gm-nav="-1" aria-label="Vorherige Ausrüstung">‹</button>
-                        <button type="button" class="gm-side-nav right" data-gm-nav="1" aria-label="Nächste Ausrüstung">›</button>
+                        <button type="button" class="gm-side-nav left" data-gm-nav="-1" aria-label="Prev">‹</button>
+                        <button type="button" class="gm-side-nav right" data-gm-nav="1" aria-label="Next">›</button>
                       `
                       : ''
                   }
@@ -10988,41 +11030,41 @@ export function initGameRuntime(hooks = {}) {
                       ${renderMiniTileHTML(stats.enhanceLevel, stats.masteryLevel, true)}
                       <div class="gm-top-meta">
                         <div class="gm-item-title">${cleanName}</div>
-                        <div class="gm-item-rarity is-${item.rarity}">${rMeta.label} · ${roleInfo.label}</div>
+                        <div class="gm-item-rarity is-${item.rarity}">${rLabel} · ${roleLabel}</div>
                         <div class="gm-item-power mono">✊ ${fmtNum(stats.totalBonus)}</div>
                         <div class="gm-item-wearer">
-                          ${wearingHero ? `Angelegt an <strong>${getHeroShortName(wearingHero)}</strong>` : 'Im Rucksack verfügbar'}
+                          ${wearingHero ? t('gm.details.equippedOn', { hero: getHeroShortName(wearingHero) }) : t('gm.details.inBag')}
                         </div>
                       </div>
                       <div class="gm-top-btns">
                         ${
                           wearingHero
-                            ? `<button type="button" class="gm-pill-btn is-orange" data-gm-unequip="${wearingHero.id}|${item.slot}">Ablegen</button>`
-                            : `<button type="button" class="gm-pill-btn is-orange" data-gm-equip="${targetHeroDef.id}|${item.id}">Anlegen</button>`
+                            ? `<button type="button" class="gm-pill-btn is-orange" data-gm-unequip="${wearingHero.id}|${item.slot}">${t('hd.unequip')}</button>`
+                            : `<button type="button" class="gm-pill-btn is-orange" data-gm-equip="${targetHeroDef.id}|${item.id}">${t('hd.equip')}</button>`
                         }
-                        <button type="button" class="gm-pill-btn is-blue" data-gm-toggle-swap="1">Wechseln</button>
+                        <button type="button" class="gm-pill-btn is-blue" data-gm-toggle-swap="1">${t('gm.details.swap')}</button>
                       </div>
                     </div>
 
                     ${swapDrawerHtml}
                     ${reforgeConfirmHtml}
 
-                    <div class="gm-sec-title">Ausrüstungs-Werte</div>
+                    <div class="gm-sec-title">${t('gm.sec.gearStats')}</div>
                     <div class="gm-stats-box">
                       <div class="gm-stat-line">
-                        <span>🗡️ Helden-Angriff</span>
+                        <span>${t('gm.stat.heroAtk')}</span>
                         <strong class="mono">${fmtNum(stats.heroAtk)}</strong>
                       </div>
                       <div class="gm-stat-line">
-                        <span>❤️ Helden-Lebenspunkte</span>
+                        <span>${t('gm.stat.heroHp')}</span>
                         <strong class="mono">${fmtNum(stats.heroHp)}</strong>
                       </div>
                       <div class="gm-stat-line">
-                        <span>⚔️ Eskorten-Angriff</span>
+                        <span>${t('gm.stat.escortAtk')}</span>
                         <strong class="mono">${fmtNum(stats.escortAtk)}</strong>
                       </div>
                       <div class="gm-stat-line">
-                        <span>🛡️ Eskorten-Lebenspunkte</span>
+                        <span>${t('gm.stat.escortHp')}</span>
                         <strong class="mono">${fmtNum(stats.escortHp)}</strong>
                       </div>
                       <div class="gm-stat-line">
@@ -11031,23 +11073,23 @@ export function initGameRuntime(hooks = {}) {
                       </div>
                     </div>
 
-                    <div class="gm-sec-title">Truppen-Meisterschaft</div>
+                    <div class="gm-sec-title">${t('gm.sec.troopMastery')}</div>
                     <div class="gm-mastery-box mono">
-                      Lv. ${stats.masteryLevel}: +${stats.masteryPct}% Ausrüstungs-Werte
+                      ${t('gm.mastery.boxText', { lv: stats.masteryLevel, pct: stats.masteryPct })}
                     </div>
 
-                    <div class="gm-sec-title">Verstärkungs-Boni</div>
+                    <div class="gm-sec-title">${t('gm.sec.empowerment')}</div>
                     <div class="gm-emp-box">
                       ${renderEmpowermentMilestonesHTML(roleInfo.label, stats.enhanceLevel, false)}
                     </div>
 
                     <div class="gm-bottom-cta-pair">
                       <button type="button" class="gm-main-cta" data-gm-mode="mastery">
-                        <span>Meister-Schmieden</span>
+                        <span>${t('gm.details.masteryBtn')}</span>
                         ${canMasteryDot ? `<span class="hl-dot-badge"></span>` : ''}
                       </button>
                       <button type="button" class="gm-main-cta" data-gm-mode="enhance">
-                        <span>Stufe aufwerten</span>
+                        <span>${t('gm.enhance.upBtn')}</span>
                         ${canEnhanceDot ? `<span class="hl-dot-badge"></span>` : ''}
                       </button>
                     </div>
@@ -11058,9 +11100,9 @@ export function initGameRuntime(hooks = {}) {
                   <div class="gm-below-slots">
                     ${bottomHeroSlotsHtml}
                   </div>
-                  <button type="button" class="gm-reforge-btn" data-gm-reforge="1" title="Ausrüstung auf 0 zurücksetzen und 50% der Amethysten/Dodoeier zurückerhalten">
+                  <button type="button" class="gm-reforge-btn" data-gm-reforge="1" title="${t('gm.details.reforgeBtn')}">
                     <span class="gm-reforge-icon">⚒️</span>
-                    <span>Umschmieden</span>
+                    <span>${t('gm.details.reforgeBtn')}</span>
                   </button>
                 </div>
               </div>
@@ -11331,14 +11373,14 @@ export function initGameRuntime(hooks = {}) {
                   type="button"
                   class="rk-gear-tile is-gold is-chest-tile"
                   data-inv-use="gearChest"
-                  title="Ausrüstungskiste öffnen (${gearChests} verfügbar)"
+                  title="${t('inv.openChest')} (${gearChests})"
                 >
                   <span class="rk-tile-plus mono">×${gearChests}</span>
                   <span class="rk-tile-up" aria-hidden="true">
                     <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 2 18 10h-4.5v8h-7v-8H2L10 2Z" fill="#4ade80" stroke="#052e16" stroke-width="1.6"/></svg>
                   </span>
                   <div class="rk-tile-art">${getInventoryIconSVG('gearChest', '#fde047')}</div>
-                  <span class="rk-tile-lv">Kiste</span>
+                  <span class="rk-tile-lv">${getGearSlotDisplayTitle('chest')}</span>
                 </button>
               `;
             }
@@ -11363,7 +11405,7 @@ export function initGameRuntime(hooks = {}) {
                     type="button"
                     class="rk-gear-tile is-${it.rarity || 'gold'} ${isSelected ? 'is-selected' : ''}"
                     data-rk-select="${entry.key}"
-                    title="${it.name} (+${enhVal} · Lv.${mastVal} · ${it.stat})"
+                    title="${getGearItemDisplayName(it, true)} (+${enhVal} · Lv.${mastVal} · ${it.stat})"
                   >
                     <span class="rk-tile-crest">${renderHeroClassCrestSVG(roleLabel, 18)}</span>
                     <span class="rk-tile-plus mono">+${enhVal}</span>
@@ -11381,7 +11423,7 @@ export function initGameRuntime(hooks = {}) {
                     </div>
                     ${
                       wearingHero
-                        ? `<span class="rk-tile-hero" title="Getragen von ${wearingHero.name}">
+                        ? `<span class="rk-tile-hero" title="${t('inventory.equippedOn')} ${getHeroDisplayName(wearingHero)}">
                             ${renderHeroPortraitHTML(wearingHero, 'mini')}
                           </span>`
                         : ''
@@ -11399,18 +11441,18 @@ export function initGameRuntime(hooks = {}) {
             const activeEntry = gearEntries.find((e) => e.key === selectedRucksackKey) || gearEntries[0];
             if (activeEntry) {
               const it = activeEntry.item;
-              const roleInfo = GEAR_ROLE_INFO[it.role] || GEAR_ROLE_INFO.melee;
-              const slotDef = GEAR_SLOTS.find((s) => s.key === it.slot);
+              const roleDisplay = getRoleDisplayLabel(it.role);
+              const slotDisplay = getGearSlotDisplayTitle(it.slot);
               const wearingHero = activeEntry.source === 'equipped' && activeEntry.heroId ? HEROES_LIST.find((h) => h.id === activeEntry.heroId) : null;
               dockHtml = `
                 <footer class="rk-dock">
                   <div class="rk-dock-info">
                     <div class="rk-dock-title">
-                      <span>${it.name.replace(/\s*\([^)]*\)$/, '')}</span>
+                      <span>${getGearItemDisplayName(it, false)}</span>
                       <span class="rk-dock-badge mono">+${it.enhanceLevel || 0} · Lv.${it.masteryLevel || 0}</span>
                     </div>
                     <div class="rk-dock-sub">
-                      ${roleInfo.label} · ${slotDef ? slotDef.title : it.slot} · <span class="mono">✊ ${fmtNum(it.bonus)}</span>
+                      ${roleDisplay} · ${slotDisplay} · <span class="mono">✊ ${fmtNum(it.bonus)}</span>
                       ${wearingHero ? ` · ${t('inventory.equippedOn')} <strong>${getHeroShortName(wearingHero)}</strong>` : ` · ${t('inventory.inBag')}`}
                     </div>
                   </div>
@@ -11484,7 +11526,7 @@ export function initGameRuntime(hooks = {}) {
                       type="button"
                       class="rk-gear-tile is-${rarityCls} ${isSelected ? 'is-selected' : ''}"
                       data-rk-select="${entry.key}"
-                      title="${h.name}-Splitter (${entry.qty})"
+                      title="${t('inv.heroShardTitle', { name: getHeroDisplayName(h) })} (${entry.qty})"
                     >
                       <span class="rk-tile-crest">${renderHeroClassCrestSVG(h.role, 18)}</span>
                       <span class="rk-tile-plus mono">×${fmtNum(entry.qty)}</span>
@@ -11497,6 +11539,7 @@ export function initGameRuntime(hooks = {}) {
                 }
 
                 const it = entry.item;
+                const itLoc = getInventoryItemDisplay(it);
                 const qty = entry.qty;
                 const tileTone =
                   it.tileTone
@@ -11520,13 +11563,13 @@ export function initGameRuntime(hooks = {}) {
                     type="button"
                     class="rk-gear-tile is-${tileTone} ${isSelected ? 'is-selected' : ''} ${qty <= 0 ? 'is-depleted' : ''}"
                     data-rk-select="${entry.key}"
-                    title="${it.name} (×${fmtNum(qty)})"
+                    title="${itLoc.name} (×${fmtNum(qty)})"
                   >
                     <span class="rk-tile-plus mono">×${fmtNum(qty)}</span>
                     <div class="rk-tile-art rk-item-art">
                       ${getInventoryIconSVG(it.id, it.accent)}
                     </div>
-                    <span class="rk-tile-lv">${it.shortLabel || it.name.split(' ')[0].replace(/-$/, '')}</span>
+                    <span class="rk-tile-lv">${itLoc.shortLabel}</span>
                   </button>
                 `;
               })
@@ -11540,18 +11583,19 @@ export function initGameRuntime(hooks = {}) {
                   <footer class="rk-dock">
                     <div class="rk-dock-info">
                       <div class="rk-dock-title">
-                        <span>${h.name} · Helden-Splitter</span>
+                        <span>${t('inv.heroShardTitle', { name: getHeroDisplayName(h) })}</span>
                         <span class="rk-dock-badge mono">×${fmtNum(activeEntry.qty)}</span>
                       </div>
-                      <div class="rk-dock-sub">Wird zum Freischalten und für den 5-teiligen Stern-Aufstieg von ${getHeroShortName(h)} benötigt.</div>
+                      <div class="rk-dock-sub">${t('inv.heroShardDesc', { short: getHeroShortName(h) })}</div>
                     </div>
                     <div class="rk-dock-actions">
-                      <button type="button" class="rk-dock-btn primary" data-rk-open-hero="${h.id}">Zum Helden</button>
+                      <button type="button" class="rk-dock-btn primary" data-rk-open-hero="${h.id}">${t('inventory.toHero')}</button>
                     </div>
                   </footer>
                 `;
               } else {
                 const it = activeEntry.item;
+                const itLoc = getInventoryItemDisplay(it);
                 const qty = activeEntry.qty;
                 const canUseMultiple =
                   (it.actionType === 'open_crate' ||
@@ -11569,10 +11613,10 @@ export function initGameRuntime(hooks = {}) {
                   <footer class="rk-dock">
                     <div class="rk-dock-info">
                       <div class="rk-dock-title">
-                        <span>${it.name}</span>
+                        <span>${itLoc.name}</span>
                         <span class="rk-dock-badge mono">×${fmtNum(qty)}</span>
                       </div>
-                      <div class="rk-dock-sub">${it.desc}</div>
+                      <div class="rk-dock-sub">${itLoc.desc}</div>
                     </div>
                   <div class="rk-dock-actions">
                       <button type="button" class="rk-dock-btn primary" data-inv-use="${it.id}" ${qty > 0 || alwaysClickable ? '' : 'disabled'}>
@@ -11593,11 +11637,11 @@ export function initGameRuntime(hooks = {}) {
           const summaryDrawerHtml = rucksackSummaryOpen
             ? `
               <div class="rk-summary-drawer">
-                <span>Kisten: <strong class="mono">${gearChests}</strong></span>
-                <span>Amethysten: <strong class="mono">${inv.amethystSmall || 0} / ${inv.amethystLarge || 0}</strong></span>
-                <span>Dodoeier: <strong class="mono">${inv.dodoEssence || 0}</strong></span>
-                <span>Pakete: <strong class="mono">${totalCrates}</strong></span>
-                ${gearChests > 0 ? `<button type="button" class="hd-mini-pill-btn is-gold" data-inv-use="gearChest">Kiste öffnen</button>` : ''}
+                <span>${t('inv.summaryChests')} <strong class="mono">${gearChests}</strong></span>
+                <span>${t('inv.summaryAmethysts')} <strong class="mono">${inv.amethystSmall || 0} / ${inv.amethystLarge || 0}</strong></span>
+                <span>${t('inv.summaryDodo')} <strong class="mono">${inv.dodoEssence || 0}</strong></span>
+                <span>${t('inv.summaryCrates')} <strong class="mono">${totalCrates}</strong></span>
+                ${gearChests > 0 ? `<button type="button" class="hd-mini-pill-btn is-gold" data-inv-use="gearChest">${t('inv.openChest')}</button>` : ''}
               </div>
             `
             : '';
@@ -22375,6 +22419,12 @@ export function initGameRuntime(hooks = {}) {
           resizeCanvas();
           renderAll();
           subscribeLanguage(() => {
+            const hCont = document.getElementById('heroesContainer');
+            if (hCont) hCont._lastRenderedHtml = '';
+            const iCont = document.getElementById('inventoryContainer');
+            if (iCont) iCont._lastRenderedHtml = '';
+            renderHeroesTab();
+            renderInventoryTab();
             renderAll();
             if (typeof emitSnapshot === 'function') emitSnapshot();
           });
