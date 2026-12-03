@@ -58,6 +58,13 @@ Prüft Gebäudestufe, Kosten, Signalfeuer-Abhängigkeiten und berechnet autorita
 ### `POST /api/v1/combat/dino-hunt`
 Berechnet Dino-Jagdkämpfe serverseitig inkl. Helden-Konterbonus, Runden-Kampflog, Verlusten, Beute und nächstem Dino-Level.
 
+### `POST /api/v1/combat/exploration`
+Erkundung (Stufen-Kampagne): Berechnet den Kampf gegen den Gegner einer Stufe. Gegner, Name und Gegnerstärke bestimmt der Server aus der Stufe (`src/shared/explorationConfig.ts`), nie der Client. Es gibt keine Truppenverluste; die Erstbelohnung einer Stufe schreibt der Client bei einem Sieg gut (deterministisch aus derselben Konfiguration).
+```json
+{ "stage": 12, "squadPower": 5400, "heroes": [ { "id": "torv", "name": "Torv", "shortName": "Torv", "role": "Nahkampf", "rarity": "rare", "color": "#f59e0b", "level": 3, "skillName": "Hieb" } ] }
+```
+`stage` muss zwischen 1 und 120 liegen (sonst `400`). Antwort: `victory`, `enemyName`, `enemyPower`, `squadPower`, `counterMatched`, `squadHpMax`, `dinoHpMax` und der Runden-Kampflog `rounds` (Format wie bei der Dino-Jagd).
+
 ## 6. Gemeinsame Multiplayer-Weltkarte & Welt-Chat
 
 ### `GET /api/v1/world/state`
