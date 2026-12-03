@@ -14,6 +14,8 @@ import {
   type BuildValidationResponse,
   type DinoHuntCombatRequest,
   type DinoHuntCombatResponse,
+  type ExplorationBattleRequest,
+  type ExplorationBattleResponse,
   type NodeOccupyRequest,
   type NodeOccupyResponse,
   type RealtimeEvent,
@@ -77,6 +79,7 @@ import {
   postChatMessage,
   postCreateAlliance,
   postDinoHuntCombat,
+  postExplorationBattle,
   postJoinAlliance,
   postLeaveAlliance,
   postMarch,
@@ -1780,6 +1783,15 @@ class DinoMultiplayerBridge {
     if (!this.serverAvailable && !this.wsConnected) return null;
     try {
       return await postDinoHuntCombat(req);
+    } catch {
+      return null;
+    }
+  }
+
+  async resolveExplorationServer(req: ExplorationBattleRequest): Promise<ExplorationBattleResponse | null> {
+    if (!this.serverAvailable && !this.wsConnected) return null;
+    try {
+      return await postExplorationBattle(req);
     } catch {
       return null;
     }

@@ -17857,8 +17857,12 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function applyStaticTranslations() {
+          const appTitle = t('app.title', undefined, 'Ashvale Tribes');
+          if (typeof document !== 'undefined') {
+            document.title = appTitle;
+          }
           const titleLockup = document.querySelector('#titleScreen .title-lockup');
-          if (titleLockup) titleLockup.textContent = t('app.title');
+          if (titleLockup) titleLockup.textContent = appTitle;
           const titleTagline = document.querySelector('#titleScreen .title-tagline');
           if (titleTagline) titleTagline.textContent = t('title.tagline');
           const titleHint = document.querySelector('#titleScreen .title-hint');
@@ -22953,14 +22957,29 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function init() {
+          const titleLogoImg = document.getElementById('titleLogoImg');
+          if (titleLogoImg) {
+            if (titleLogoImg.complete && titleLogoImg.naturalWidth > 0) {
+              titleLogoImg.classList.add('is-loaded');
+            } else {
+              titleLogoImg.addEventListener('load', () => {
+                titleLogoImg.classList.add('is-loaded');
+                titleLogoImg.classList.remove('is-error');
+              });
+              titleLogoImg.addEventListener('error', () => {
+                titleLogoImg.classList.remove('is-loaded');
+                titleLogoImg.classList.add('is-error');
+              });
+            }
+          }
           const loaded = loadState();
           let offlineReport = null;
           if (loaded) {
             offlineReport = runOfflineSimulation(loaded);
             const note = document.getElementById('titleSaveNote');
-            if (note) note.textContent = `Gespeichertes Lager · Signalfeuer Stufe ${state.buildings.bonfire.level} · ${state.pop.total} Bewohner`;
+            if (note) note.textContent = t('title.save.existing', { level: state.buildings.bonfire.level, pop: state.pop.total });
             const startBtn = document.getElementById('btnStartGame');
-            if (startBtn) startBtn.textContent = 'Lager fortsetzen';
+            if (startBtn) startBtn.textContent = t('title.start.continue');
           }
 
           bindEvents();

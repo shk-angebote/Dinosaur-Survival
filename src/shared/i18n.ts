@@ -73,7 +73,7 @@ export type TranslationDict = Record<string, string>;
 
 export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
   de: {
-    'app.title': 'Glut & Basalt',
+    'app.title': 'Ashvale Tribes',
     'title.tagline': 'Persistente Urzeit-Siedlung im Schatten vulkanischer Asche-Nächte',
     'title.save.new': 'Neuer Stamm bereit am Großen Signalfeuer',
     'title.save.existing': 'Gespeichertes Lager · Signalfeuer Stufe {level} · {pop} Bewohner',
@@ -311,7 +311,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
   },
 
   en: {
-    'app.title': 'Ember & Basalt',
+    'app.title': 'Ashvale Tribes',
     'title.tagline': 'Persistent Prehistoric Settlement in the Shadow of Volcanic Ash Nights',
     'title.save.new': 'New tribe ready at the Great Signal Fire',
     'title.save.existing': 'Saved Camp · Signal Fire Lv. {level} · {pop} Villagers',
@@ -549,7 +549,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
   },
 
   tr: {
-    'app.title': 'Kor & Bazalt',
+    'app.title': 'Ashvale Tribes',
     'title.tagline': 'Volkanik Kül Gecelerinin Gölgesinde Tarih Öncesi Yerleşim',
     'title.save.new': 'Büyük İşaret Ateşinde yeni kabile hazır',
     'title.save.existing': 'Kayıtlı Kamp · İşaret Ateşi Sv. {level} · {pop} Sakin',
@@ -787,7 +787,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
   },
 
   fr: {
-    'app.title': 'Braise & Basalte',
+    'app.title': 'Ashvale Tribes',
     'title.tagline': 'Colonie préhistorique persistante à l’ombre des nuits de cendres volcaniques',
     'title.save.new': 'Nouvelle tribu prête au Grand Feu de Signal',
     'title.save.existing': 'Camp sauvegardé · Feu de Signal Niv. {level} · {pop} Habitants',
@@ -1025,7 +1025,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
   },
 
   pl: {
-    'app.title': 'Żar i Bazalt',
+    'app.title': 'Ashvale Tribes',
     'title.tagline': 'Prehistoryczna osada w cieniu wulkanicznych nocy popiołu',
     'title.save.new': 'Nowe plemię gotowe przy Wielkim Ognisku Sygnałowym',
     'title.save.existing': 'Zapisany obóz · Ognisko Sygnałowe Poz. {level} · {pop} Mieszkańców',
@@ -1263,7 +1263,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
   },
 
   nl: {
-    'app.title': 'Gloed & Basalt',
+    'app.title': 'Ashvale Tribes',
     'title.tagline': 'Blijvende prehistorische nederzetting in de schaduw van vulkanische asnachten',
     'title.save.new': 'Nieuwe stam klaar bij het Grote Signaalvuur',
     'title.save.existing': 'Opgeslagen kamp · Signaalvuur Niv. {level} · {pop} Bewoners',
@@ -1501,7 +1501,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
   },
 
   ko: {
-    'app.title': '잉걸불 & 현무암',
+    'app.title': 'Ashvale Tribes',
     'title.tagline': '화산재가 내리는 밤의 그늘 속에서 살아남는 원시 부족 정착지',
     'title.save.new': '대형 봉화대에서 새로운 부족 출발 준비 완료',
     'title.save.existing': '저장된 야영지 · 봉화대 Lv.{level} · 주민 {pop}명',
@@ -1739,7 +1739,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
   },
 
   zh: {
-    'app.title': '余烬与玄武岩',
+    'app.title': 'Ashvale Tribes',
     'title.tagline': '火山灰夜幕下的远古部落定居点',
     'title.save.new': '新部落已在巨型烽火台整装待发',
     'title.save.existing': '已存档营地 · 烽火台 {level}级 · {pop}名族人',
