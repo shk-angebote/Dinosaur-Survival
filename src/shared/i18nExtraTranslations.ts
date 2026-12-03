@@ -60,6 +60,10 @@ export const EXTRA_TRANSLATIONS: Record<LanguageCode, Record<string, string>> = 
     'unlock.sfBuildFirst': 'Errichte zuerst das Große Signalfeuer auf Stufe 1.',
     'unlock.locked': 'Gesperrt',
     'unlock.buildable': 'Baubar',
+    'bldg.freeCost': 'Kostenlos (0 Ressourcen)',
+    'inv.gearChestTitle': 'Ausrüstungskiste',
+    'gearChest.lockedHint': 'Öffnen erst ab Signalfeuer Stufe {lv} möglich',
+    'gearChest.infoDetail': 'Enthält 1 zufälliges Ausrüstungsteil (Waffe, Helm, Rüstung oder Amulett; Gewöhnlich bis Mythisch) zur Stärkung von Angriff, LP und Kampfkraft deiner Helden.',
 
     // Hero Cave Altar
     'altar.boneTitle': 'Knochen-Altar',
@@ -304,6 +308,10 @@ export const EXTRA_TRANSLATIONS: Record<LanguageCode, Record<string, string>> = 
     'unlock.sfBuildFirst': 'Build the Great Signal Fire to Level 1 first.',
     'unlock.locked': 'Locked',
     'unlock.buildable': 'Buildable',
+    'bldg.freeCost': 'Free (0 Resources)',
+    'inv.gearChestTitle': 'Equipment Chest',
+    'gearChest.lockedHint': 'Can only be opened from Signal Fire Level {lv}',
+    'gearChest.infoDetail': 'Contains 1 random gear piece (Weapon, Helmet, Armor, or Amulet; Common to Mythic) to boost your heroes’ ATK, HP, and combat power.',
 
     'altar.boneTitle': 'Bone Altar',
     'altar.boneSub': 'Common to Rare Heroes & Fragments',
@@ -537,6 +545,10 @@ export const EXTRA_TRANSLATIONS: Record<LanguageCode, Record<string, string>> = 
     'unlock.sfBuildFirst': 'Önce Büyük İşaret Ateşini Seviye 1 yap.',
     'unlock.locked': 'Kilitli',
     'unlock.buildable': 'İnşa Edilebilir',
+    'bldg.freeCost': 'Ücretsiz (0 Kaynak)',
+    'inv.gearChestTitle': 'Ekipman Sandığı',
+    'gearChest.lockedHint': 'Yalnızca İşaret Ateşi Seviye {lv} itibarıyla açılabilir',
+    'gearChest.infoDetail': 'Kahramanlarının saldırı, can ve savaş gücünü artırmak için 1 rastgele ekipman (Silah, Miğfer, Zırh veya Muska; Sıradandan Mitik seviyeye) içerir.',
 
     'altar.boneTitle': 'Kemik Sunağı',
     'altar.boneSub': 'Sıradan - Nadir Kahramanlar ve Parçalar',
@@ -770,6 +782,10 @@ export const EXTRA_TRANSLATIONS: Record<LanguageCode, Record<string, string>> = 
     'unlock.sfBuildFirst': 'Construisez d’abord le Grand Feu de signal au niveau 1.',
     'unlock.locked': 'Verrouillé',
     'unlock.buildable': 'Constructible',
+    'bldg.freeCost': 'Gratuit (0 ressource)',
+    'inv.gearChestTitle': 'Coffre d’Équipement',
+    'gearChest.lockedHint': 'Ouverture possible uniquement dès le Feu de Signal niveau {lv}',
+    'gearChest.infoDetail': 'Contient 1 pièce d’équipement aléatoire (Arme, Casque, Armure ou Amulette ; de Commun à Mythique) pour renforcer l’ATQ, les PV et la puissance de vos héros.',
 
     'altar.boneTitle': 'Autel d’Os',
     'altar.boneSub': 'Héros & Fragments Communs à Rares',
@@ -1003,6 +1019,10 @@ export const EXTRA_TRANSLATIONS: Record<LanguageCode, Record<string, string>> = 
     'unlock.sfBuildFirst': 'Najpierw zbuduj Wielkie Ognisko na poziom 1.',
     'unlock.locked': 'Zablokowane',
     'unlock.buildable': 'Do budowy',
+    'bldg.freeCost': 'Darmowe (0 zasobów)',
+    'inv.gearChestTitle': 'Skrzynia Ekwipunku',
+    'gearChest.lockedHint': 'Otwarcie możliwe dopiero od Ogniska Sygnałowego poz. {lv}',
+    'gearChest.infoDetail': 'Zawiera 1 losowy element ekwipunku (Broń, Hełm, Zbroja lub Amulet; od Zwykłego do Mitycznego), zwiększający Atak, PŻ i siłę bojową bohaterów.',
 
     'altar.boneTitle': 'Ołtarz Kości',
     'altar.boneSub': 'Zwykli do Rzadkich Bohaterowie i Fragmenty',
@@ -1236,6 +1256,10 @@ export const EXTRA_TRANSLATIONS: Record<LanguageCode, Record<string, string>> = 
     'unlock.sfBuildFirst': 'Bouw eerst het Grote Sein-vuur naar niveau 1.',
     'unlock.locked': 'Vergrendeld',
     'unlock.buildable': 'Bouwbaar',
+    'bldg.freeCost': 'Gratis (0 grondstoffen)',
+    'inv.gearChestTitle': 'Uitrustingskist',
+    'gearChest.lockedHint': 'Pas te openen vanaf Signaalvuur level {lv}',
+    'gearChest.infoDetail': 'Bevat 1 willekeurig uitrustingsstuk (Wapen, Helm, Pantser of Amulet; Gewoon tot Mythisch) om aanval, LP en gevechtskracht van je helden te versterken.',
 
     'altar.boneTitle': 'Bottenaltaar',
     'altar.boneSub': 'Gewone tot Zeldzame Helden & Fragmenten',
@@ -1469,6 +1493,10 @@ export const EXTRA_TRANSLATIONS: Record<LanguageCode, Record<string, string>> = 
     'unlock.sfBuildFirst': '먼저 대봉화대를 레벨 1로 건설하세요.',
     'unlock.locked': '잠김',
     'unlock.buildable': '건설 가능',
+    'bldg.freeCost': '무료 (자원 0)',
+    'inv.gearChestTitle': '장비 상자',
+    'gearChest.lockedHint': '신호화 레벨 {lv}부터 개봉 가능',
+    'gearChest.infoDetail': '영웅의 공격력, 체력 및 전투력을 높여주는 무작위 장비 1개(무기, 투구, 갑옷 또는 부적; 일반~신화)가 들어 있습니다.',
 
     'altar.boneTitle': '뼈의 제단',
     'altar.boneSub': '일반~희귀 영웅 및 조각',
@@ -1702,6 +1730,10 @@ export const EXTRA_TRANSLATIONS: Record<LanguageCode, Record<string, string>> = 
     'unlock.sfBuildFirst': '请先建造 1 级大烽火台。',
     'unlock.locked': '未解锁',
     'unlock.buildable': '可建造',
+    'bldg.freeCost': '免费（0 资源）',
+    'inv.gearChestTitle': '装备宝箱',
+    'gearChest.lockedHint': '需信号火达到 {lv} 级后方可开启',
+    'gearChest.infoDetail': '内含 1 件随机装备（武器、头盔、护甲或护符；普通至神话），用于提升英雄攻击、生命与战力。',
 
     'altar.boneTitle': '骸骨祭坛',
     'altar.boneSub': '普通至稀有英雄与碎片',

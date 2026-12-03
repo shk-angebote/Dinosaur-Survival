@@ -76,6 +76,7 @@ export const FEATURE_UNLOCK_BONFIRE_LEVEL = Object.freeze({
   worldmap: 4,
   wilderness: 4,
   alliance: 6,
+  gearChest: 10,
 });
 
 export function getRequiredBonfireLevelForBuilding(buildingId) {
@@ -558,7 +559,7 @@ export function createBuildingRegistry(getDefaultState) {
   for (const id of BUILDING_ORDER) {
     const reqBonfire = getRequiredBonfireLevelForBuilding(id);
     registry.register(id, {
-      hideUntilUnlocked: false,
+      hideUntilUnlocked: reqBonfire > 0,
       requirements: reqBonfire > 0 ? [{ buildingId: 'bonfire', minLevel: reqBonfire }] : [],
     });
   }
@@ -579,6 +580,9 @@ export function calcAssignedWorkersTotal(state) {
 }
 
 export function calcBuildingCost(buildingId, targetLevel) {
+  if (buildingId === 'bonfire' && targetLevel === 1) {
+    return {};
+  }
   const def = BUILDINGS[buildingId];
   const cost = {};
   const scale =
@@ -748,6 +752,9 @@ export function completeActiveBuild({
     }
     if (prevBonfireLvl < FEATURE_UNLOCK_BONFIRE_LEVEL.alliance && target >= FEATURE_UNLOCK_BONFIRE_LEVEL.alliance) {
       newlyUnlocked.push(t('nav.alliance', undefined, 'Allianz'));
+    }
+    if (prevBonfireLvl < FEATURE_UNLOCK_BONFIRE_LEVEL.gearChest && target >= FEATURE_UNLOCK_BONFIRE_LEVEL.gearChest) {
+      newlyUnlocked.push(t('inv.gearChestTitle', undefined, 'Ausrüstungskisten'));
     }
   }
   return { name: BUILDINGS[bId].name, level: target, slot: isSlot2 ? 2 : 1, newlyUnlocked };

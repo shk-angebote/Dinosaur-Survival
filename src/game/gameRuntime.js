@@ -627,7 +627,7 @@ export function initGameRuntime(hooks = {}) {
             name: 'Ausrüstungskiste',
             category: 'gear',
             accent: '#f59e0b',
-            desc: 'Enthält zufällige Klassen-Ausrüstung (Nahkampf, Tank oder Fernkampf) von Gewöhnlich bis Mythisch. Fundort: Wildnis & Heldenhöhle.',
+            desc: 'Enthält 1 zufälliges Ausrüstungsteil (Waffe, Helm, Rüstung oder Amulett) für Nahkampf-, Tank- oder Fernkampf-Helden (Seltenheit: Gewöhnlich bis Mythisch). Stärkt Angriff, Lebenspunkte und Kampfkraft deiner Helden. Öffnen erst ab Signalfeuer Stufe 10 möglich.',
             actionType: 'open_gear_chest'
           },
           {
@@ -1308,112 +1308,36 @@ export function initGameRuntime(hooks = {}) {
               skills: createInitialHeroSkills()
             };
           }
-          // Starter-Helden (1 pro Klasse: Nahkampf, Tank, Fernkampf) damit Klassen-Ausrüstung & Fähigkeiten direkt erlebbar sind
-          map.torv.unlocked = true;
-          map.sera.unlocked = true;
-          map.mira.unlocked = true;
+          // Reiner Spielstart: Keine Helden zu Beginn freigeschaltet (erste Helden über Heldenhöhle ab SF 3)
           return map;
         }
 
         function createInitialEquipmentBag() {
-          return [
-            {
-              id: 'gear_init_1',
-              slot: 'waffe',
-              role: 'melee',
-              name: 'Obsidian-Keule (Ungewöhnlich)',
-              rarity: 'green',
-              enhanceLevel: 0,
-              enhanceXp: 0,
-              masteryLevel: 0,
-              bonus: 220,
-              stat: '+220 ATK'
-            },
-            {
-              id: 'gear_init_2',
-              slot: 'ruestung',
-              role: 'melee',
-              name: 'Knochenwams (Selten)',
-              rarity: 'blue',
-              enhanceLevel: 0,
-              enhanceXp: 0,
-              masteryLevel: 0,
-              bonus: 420,
-              stat: '+420 DEF/LP'
-            },
-            {
-              id: 'gear_init_3',
-              slot: 'waffe',
-              role: 'tank',
-              name: 'Hornstoß-Lanze (Episch)',
-              rarity: 'purple',
-              enhanceLevel: 0,
-              enhanceXp: 0,
-              masteryLevel: 0,
-              bonus: 750,
-              stat: '+750 DEF/LP'
-            },
-            {
-              id: 'gear_init_4',
-              slot: 'waffe',
-              role: 'ranged',
-              name: 'Flugsehnen-Schleuder (Mythisch)',
-              rarity: 'gold',
-              enhanceLevel: 0,
-              enhanceXp: 0,
-              masteryLevel: 0,
-              bonus: 1300,
-              stat: '+1300 ATK'
-            },
-            {
-              id: 'gear_init_5',
-              slot: 'amulett',
-              role: 'ranged',
-              name: 'Bernstein-Linse (Mythisch)',
-              rarity: 'gold',
-              enhanceLevel: 0,
-              enhanceXp: 0,
-              masteryLevel: 0,
-              bonus: 1300,
-              stat: '+1300 ATK'
-            },
-            {
-              id: 'gear_init_6',
-              slot: 'helm',
-              role: 'tank',
-              name: 'Triceratops-Krone (Mythisch)',
-              rarity: 'gold',
-              enhanceLevel: 0,
-              enhanceXp: 0,
-              masteryLevel: 0,
-              bonus: 1300,
-              stat: '+1300 DEF/LP'
-            }
-          ];
+          return [];
         }
 
         function createInitialInventory() {
           const base = {
-            gearChest: 3,
-            pvpPaint: 18,
-            pvePaint: 22,
-            bones: 5,
-            goldenBones: 2,
-            heroXp: 300,
-            crateMeat: 1,
-            crateWood: 1,
-            crateStone: 1,
+            gearChest: 0,
+            pvpPaint: 0,
+            pvePaint: 0,
+            bones: 0,
+            goldenBones: 0,
+            heroXp: 0,
+            crateMeat: 0,
+            crateWood: 0,
+            crateStone: 0,
             crateFur: 0,
-            speedup5m: 2,
+            speedup5m: 0,
             speedup15m: 0,
-            teleportItem: 3,
-            shamanTotem: 2,
-            amethystSmall: 35,
-            amethystLarge: 12,
-            dodoEssence: 40,
-            vipToken100: 3,
-            vipToken500: 1,
-            nameToken: 1
+            teleportItem: 0,
+            shamanTotem: 0,
+            amethystSmall: 0,
+            amethystLarge: 0,
+            dodoEssence: 0,
+            vipToken100: 0,
+            vipToken500: 0,
+            nameToken: 0
           };
           for (const def of NEW_INVENTORY_ITEM_DEFS) {
             base[def.id] = 0;
@@ -1432,12 +1356,12 @@ export function initGameRuntime(hooks = {}) {
           started: false,
           soundEnabled: true,
           resources: Object.freeze({
-            meat: 140,
-            wood: 200,
-            stone: 110,
-            fur: 70
+            meat: 100,
+            wood: 160,
+            stone: 50,
+            fur: 35
           }),
-          sapphires: 120,
+          sapphires: 0,
           vipPoints: 0,
           vipDailyClaimDate: null,
           ember: 92,
@@ -2025,7 +1949,9 @@ export function initGameRuntime(hooks = {}) {
                 nameToken:
                   parsed.inventory && typeof parsed.inventory.nameToken === 'number'
                     ? Math.max(0, Math.floor(Number(parsed.inventory.nameToken)))
-                    : 1
+                    : (parsed.buildings?.bonfire?.level || 0) > 0
+                    ? 1
+                    : 0
               },
               combatStats: {
                 battlesWon: Math.max(0, Math.floor(Number(parsed.combatStats?.battlesWon || 0))),
@@ -2088,7 +2014,18 @@ export function initGameRuntime(hooks = {}) {
                       pve: normArr(pSkills.pve)
                     }
                   };
+                  // Bestehende angelegte Ausrüstung nahtlos auf das einheitliche Item-Level migrieren
+                  for (const slot of GEAR_SLOTS) {
+                    if (merged.heroes[h.id].equipped[slot.key]) {
+                      syncGearItemComputedStats(merged.heroes[h.id].equipped[slot.key]);
+                    }
+                  }
                 }
+              }
+            }
+            if (Array.isArray(merged.equipmentBag)) {
+              for (const bagItem of merged.equipmentBag) {
+                if (bagItem) syncGearItemComputedStats(bagItem);
               }
             }
             if (parsed.worldNodes && typeof parsed.worldNodes === 'object') {
@@ -2386,31 +2323,46 @@ export function initGameRuntime(hooks = {}) {
           return GEAR_ROLE_FROM_LABEL[roleLabel] || 'melee';
         }
 
-        // ==================== AUSRÜSTUNGS-BERECHNUNG (STUFEN +XX & MEISTERSCHAFTS-LEVEL Lv.X) ====================
-        function getGearEnhanceXpRequired(enhanceLevel = 0) {
-          const st = Math.max(0, Math.floor(Number(enhanceLevel) || 0));
-          return 10 + st * 15;
+        // ==================== AUSRÜSTUNGS-BERECHNUNG (REINE LEVEL-/RARITÄTS-SKALIERUNG OHNE +XX) ====================
+        const GEAR_MAX_LEVEL = 100;
+
+        function getGearItemLevel(item) {
+          if (!item) return 1;
+          if (typeof item.level === 'number' && Number.isFinite(item.level) && item.level >= 1) {
+            return Math.max(1, Math.min(GEAR_MAX_LEVEL, Math.floor(item.level)));
+          }
+          // Migration bestehender Spielstände: alte +XX / Meisterschafts-Werte einmalig in einheitliches Item-Level überführen
+          const legacyEnh = Math.max(0, Math.floor(Number(item.enhanceLevel || 0)));
+          const legacyMast = Math.max(0, Math.floor(Number(item.masteryLevel || 0)));
+          return Math.max(1, Math.min(GEAR_MAX_LEVEL, 1 + legacyEnh + legacyMast * 2));
         }
 
-        function getRequiredGoldenGearForMastery(masteryLevel = 0) {
-          const lv = Math.max(0, Math.floor(Number(masteryLevel) || 0));
-          if (lv < 2) return 1;
-          if (lv < 5) return 2;
-          if (lv < 9) return 3;
-          if (lv < 14) return 4;
+        function getGearEnhanceXpRequired(itemLevel = 1) {
+          const step = Math.max(0, Math.floor(Number(itemLevel) || 1) - 1);
+          return 10 + step * 15;
+        }
+
+        function getRequiredGoldenGearForMastery(itemLevel = 1) {
+          const lv = Math.max(1, Math.floor(Number(itemLevel) || 1));
+          if (lv < 10) return 1;
+          if (lv < 25) return 2;
+          if (lv < 50) return 3;
+          if (lv < 75) return 4;
           return 5;
         }
 
-        function getRequiredDodoEssenceForMastery(masteryLevel = 0) {
-          const lv = Math.max(0, Math.floor(Number(masteryLevel) || 0));
-          return (lv + 1) * 10;
+        function getRequiredDodoEssenceForMastery(itemLevel = 1) {
+          const tier = Math.max(1, Math.ceil(Math.max(1, Math.floor(Number(itemLevel) || 1)) / 5));
+          return tier * 10;
         }
 
-        function computeGearDetailedStats(item, overrideMasteryLv = null, overrideEnhanceLv = null) {
+        function computeGearDetailedStats(item, overrideLevel = null) {
           if (!item) {
             return {
+              level: 1,
               enhanceLevel: 0,
-              masteryLevel: 0,
+              masteryLevel: 1,
+              levelBonusPct: 0,
               masteryPct: 0,
               totalBonus: 0,
               heroAtk: 0,
@@ -2423,19 +2375,15 @@ export function initGameRuntime(hooks = {}) {
           }
           const rDef = GEAR_RARITY_MAP[item.rarity] || GEAR_RARITIES[0];
           const baseBonus = Number(rDef.bonus || 100);
-          const enhanceLevel =
-            overrideEnhanceLv !== null
-              ? Math.max(0, Math.min(100, Math.floor(Number(overrideEnhanceLv) || 0)))
-              : Math.max(0, Math.min(100, Math.floor(Number(item.enhanceLevel ?? 0))));
-          const masteryLevel =
-            overrideMasteryLv !== null
-              ? Math.max(0, Math.min(20, Math.floor(Number(overrideMasteryLv) || 0)))
-              : Math.max(0, Math.min(20, Math.floor(Number(item.masteryLevel ?? 0))));
+          const itemLevel =
+            overrideLevel !== null
+              ? Math.max(1, Math.min(GEAR_MAX_LEVEL, Math.floor(Number(overrideLevel) || 1)))
+              : getGearItemLevel(item);
 
-          // Jede +1 Aufwertungsstufe erhöht die Basiswerte, jedes Meisterschafts-Level (Lv. X) gewährt +10% auf alle Ausrüstungs-Werte
-          const stageGain = enhanceLevel * Math.max(12, Math.round(baseBonus * 0.085));
-          const masteryMultiplier = 1 + masteryLevel * 0.1;
-          const totalBonus = Math.round((baseBonus + stageGain) * masteryMultiplier);
+          // Strikte Skalierung rein nach Basiswert (Rarität) × Item-Level (Stufe) — kein separater "+XX"-Aufschlag
+          const levelMultiplier = 1 + (itemLevel - 1) * 0.12;
+          const totalBonus = Math.round(baseBonus * levelMultiplier);
+          const levelBonusPct = Math.round((levelMultiplier - 1) * 100);
 
           const slotWeights =
             item.slot === 'waffe'
@@ -2460,9 +2408,11 @@ export function initGameRuntime(hooks = {}) {
                 : t('gm.lethality.melee');
 
           return {
-            enhanceLevel,
-            masteryLevel,
-            masteryPct: masteryLevel * 10,
+            level: itemLevel,
+            enhanceLevel: 0,
+            masteryLevel: itemLevel,
+            levelBonusPct,
+            masteryPct: levelBonusPct,
             totalBonus,
             heroAtk,
             heroHp,
@@ -2475,10 +2425,12 @@ export function initGameRuntime(hooks = {}) {
 
         function syncGearItemComputedStats(item) {
           if (!item) return item;
-          if (typeof item.enhanceLevel !== 'number') item.enhanceLevel = 0;
+          const resolvedLv = getGearItemLevel(item);
+          item.level = resolvedLv;
+          item.enhanceLevel = 0;
+          item.masteryLevel = 0;
           if (typeof item.enhanceXp !== 'number') item.enhanceXp = 0;
-          if (typeof item.masteryLevel !== 'number') item.masteryLevel = 0;
-          const st = computeGearDetailedStats(item);
+          const st = computeGearDetailedStats(item, resolvedLv);
           item.bonus = st.totalBonus;
           const statKind = item.slot === 'ruestung' || item.slot === 'helm' ? 'DEF/LP' : 'ATK';
           item.stat = `+${st.totalBonus} ${statKind}`;
@@ -3041,6 +2993,7 @@ export function initGameRuntime(hooks = {}) {
             role: pickedRole,
             name: `${GEAR_NAMES[pickedRole][pickedSlot]} (${pickedRarity.label})`,
             rarity: pickedRarity.key,
+            level: 1,
             enhanceLevel: 0,
             enhanceXp: 0,
             masteryLevel: 0,
@@ -3049,7 +3002,21 @@ export function initGameRuntime(hooks = {}) {
           });
         }
 
+        function isGearChestUnlocked() {
+          const reqLv = getFeatureUnlockBonfireLevel('gearChest') || 10;
+          return ((state?.buildings?.bonfire?.level) || 0) >= reqLv;
+        }
+
         function openGearChest(openAll = false) {
+          const reqLv = getFeatureUnlockBonfireLevel('gearChest') || 10;
+          if (!isGearChestUnlocked()) {
+            SoundFX.play('error');
+            showToast(
+              t('gearChest.lockedHint', { lv: reqLv }, `Öffnen erst ab Signalfeuer Stufe ${reqLv} möglich`),
+              'warn'
+            );
+            return;
+          }
           const have = (state.inventory && state.inventory.gearChest) || 0;
           if (have <= 0) {
             SoundFX.play('error');
@@ -8434,7 +8401,8 @@ export function initGameRuntime(hooks = {}) {
           setTabDot('navWorldHint', activeM);
 
           const inv = state.inventory || {};
-          let heroActionCount = (inv.gearChest || 0) + getUnreadBattleCount();
+          const openableChests = isGearChestUnlocked() ? inv.gearChest || 0 : 0;
+          let heroActionCount = openableChests + getUnreadBattleCount();
           for (const h of HEROES_LIST) {
             const hs = state.heroes && state.heroes[h.id];
             if (!hs) continue;
@@ -8450,7 +8418,7 @@ export function initGameRuntime(hooks = {}) {
           setTabDot('navHeroesHint', heroActionCount);
 
           const usableInvCount =
-            (inv.gearChest || 0) +
+            openableChests +
             (inv.bones || 0) +
             (inv.goldenBones || 0) +
             (inv.crateMeat || 0) +
@@ -9058,7 +9026,6 @@ export function initGameRuntime(hooks = {}) {
           { id: 'rarity_desc', labelKey: 'inventory.sort.rarityDesc', label: 'Seltenheit ↓' },
           { id: 'rarity_asc', labelKey: 'inventory.sort.rarityAsc', label: 'Seltenheit ↑' },
           { id: 'power_desc', labelKey: 'inventory.sort.powerDesc', label: 'Kampfkraft ↓' },
-          { id: 'enhance_desc', labelKey: 'inventory.sort.enhanceDesc', label: 'Stufe (+XX) ↓' },
           { id: 'mastery_desc', labelKey: 'inventory.sort.masteryDesc', label: 'Level (Lv.) ↓' },
           { id: 'type', labelKey: 'inventory.sort.type', label: 'Gegenstandstyp' }
         ];
@@ -9085,36 +9052,31 @@ export function initGameRuntime(hooks = {}) {
             const rB = rarityOrder[itB.rarity] ?? 5;
             const pwrA = Number(itA.bonus || 0);
             const pwrB = Number(itB.bonus || 0);
-            const enhA = Number(itA.enhanceLevel || 0);
-            const enhB = Number(itB.enhanceLevel || 0);
-            const mastA = Number(itA.masteryLevel || 0);
-            const mastB = Number(itB.masteryLevel || 0);
+            const lvA = getGearItemLevel(itA);
+            const lvB = getGearItemLevel(itB);
             const slotA = slotOrder[itA.slot] ?? 9;
             const slotB = slotOrder[itB.slot] ?? 9;
 
             if (sMode === 'rarity_desc') {
-              return rA - rB || pwrB - pwrA || enhB - enhA;
+              return rA - rB || pwrB - pwrA || lvB - lvA;
             }
             if (sMode === 'rarity_asc') {
-              return rB - rA || pwrA - pwrB || enhA - enhB;
+              return rB - rA || pwrA - pwrB || lvA - lvB;
             }
             if (sMode === 'power_desc') {
-              return pwrB - pwrA || rA - rB || enhB - enhA;
+              return pwrB - pwrA || rA - rB || lvB - lvA;
             }
-            if (sMode === 'enhance_desc') {
-              return enhB - enhA || mastB - mastA || rA - rB || pwrB - pwrA;
-            }
-            if (sMode === 'mastery_desc') {
-              return mastB - mastA || enhB - enhA || rA - rB || pwrB - pwrA;
+            if (sMode === 'enhance_desc' || sMode === 'mastery_desc') {
+              return lvB - lvA || rA - rB || pwrB - pwrA;
             }
             if (sMode === 'type') {
               return slotA - slotB || rA - rB || pwrB - pwrA;
             }
-            // Standard: Angelegt zuerst (falls source vorhanden), dann Seltenheit, Level, Stufe, Kampfkraft
+            // Standard: Angelegt zuerst (falls source vorhanden), dann Seltenheit, Item-Level, Kampfkraft
             if (a && b && a.source && b.source && a.source !== b.source) {
               return a.source === 'equipped' ? -1 : 1;
             }
-            return rA - rB || mastB - mastA || enhB - enhA || pwrB - pwrA;
+            return rA - rB || lvB - lvA || pwrB - pwrA;
           });
 
           return filtered;
@@ -9467,7 +9429,9 @@ export function initGameRuntime(hooks = {}) {
             ? !isMaxStar && effectiveHeroShards >= shardReq
             : (activeState.shards || 0) >= 10;
           const skillsNotif = heroHasUpgradeableSkill(activeHero, activeState);
-          const gearNotif = heroHasBetterGearAvailable(activeHero, activeState) || gearChests > 0;
+          const gearChestReqLv = getFeatureUnlockBonfireLevel('gearChest') || 10;
+          const gearChestUnlockedNow = isGearChestUnlocked();
+          const gearNotif = heroHasBetterGearAvailable(activeHero, activeState) || (gearChestUnlockedNow && gearChests > 0);
           const relicMeta = getHeroRelicDisplayMeta(activeHero.id);
           const equippedCount = getHeroEquippedCount(activeState);
 
@@ -9712,21 +9676,19 @@ export function initGameRuntime(hooks = {}) {
               const rInfo = eq ? GEAR_RARITY_MAP[eq.rarity] || GEAR_RARITIES[0] : null;
               const hasBetter = heroSlotHasBetterGear(activeHero, activeState, slotKey);
               const isSelected = selectedGearSlotFilter === slotKey;
-              const enhLv = eq ? Number(eq.enhanceLevel || 0) : 0;
-              const mastLv = eq ? Number(eq.masteryLevel || 0) : 0;
+              const itemLv = eq ? getGearItemLevel(eq) : 1;
               const eqName = eq ? getGearItemDisplayName(eq, true) : '';
               return `
                 <button
                   type="button"
                   class="hd-gear-slot ${eq ? `is-filled gear-rarity-${eq.rarity}` : 'is-empty'} ${isSelected ? 'is-selected' : ''}"
                   data-gear-slot-click="${slotKey}"
-                  title="${eq ? `${eqName} (+${enhLv} · Lv.${mastLv} · ${eq.stat})` : `${slotTitle} (${t('hd.empty')})`}"
+                  title="${eq ? `${eqName} (Lv.${itemLv} · ${eq.stat})` : `${slotTitle} (${t('hd.empty')})`}"
                 >
                   <span class="hd-gear-slot-role">${renderHeroClassCrestSVG(activeHero.role, 14)}</span>
                   ${hasBetter ? `<span class="hd-gear-slot-up" aria-label="Upgrade">▲</span>` : ''}
-                  ${eq ? `<span class="hd-gear-slot-bonus mono">+${enhLv}</span>` : ''}
                   <div class="hd-gear-slot-icon">${eq ? renderRucksackGearArtSVG(slotKey, eq.rarity) : renderGearSlotIconSVG(slotKey, rInfo ? rInfo.color : '#93c5fd')}</div>
-                  <span class="hd-gear-slot-label">${eq ? `Lv.${mastLv}` : slotTitle}</span>
+                  <span class="hd-gear-slot-label">${eq ? `Lv.${itemLv}` : slotTitle}</span>
                 </button>
               `;
             };
@@ -9765,6 +9727,15 @@ export function initGameRuntime(hooks = {}) {
               `;
             }
 
+            const chestLockedNoticeText = t(
+              'gearChest.lockedHint',
+              { lv: gearChestReqLv },
+              `Öffnen erst ab Signalfeuer Stufe ${gearChestReqLv} möglich`
+            );
+            const chestBtnTooltip = gearChestUnlockedNow
+              ? `${t('inv.openChest')} (${gearChests}) — ${t('gearChest.infoDetail', undefined, 'Enthält zufällige Klassen-Ausrüstung (Gewöhnlich bis Mythisch).')}`
+              : `🔒 ${chestLockedNoticeText} (${gearChests})`;
+
             let html = `
               <div class="hd-shell is-gear-view is-${activeHero.rarity}">
                 <header class="hd-header">
@@ -9776,9 +9747,9 @@ export function initGameRuntime(hooks = {}) {
                       <span class="hd-name">${shortName}</span>
                     </div>
                   </div>
-                  <button type="button" class="hd-lore-btn ${gearChests > 0 ? 'has-chests' : ''}" data-open-gear-chest="1" ${gearChests > 0 ? '' : 'disabled'} title="${t('inv.openChest')} (${gearChests})">
-                    <span class="hd-chest-mini-icon">${getInventoryIconSVG('gearChest', '#fbbf24')}</span>
-                    <span class="hd-chest-badge mono">${gearChests}</span>
+                  <button type="button" class="hd-lore-btn ${gearChests > 0 && gearChestUnlockedNow ? 'has-chests' : ''}" data-open-gear-chest="1" ${gearChests > 0 || !gearChestUnlockedNow ? '' : 'disabled'} title="${chestBtnTooltip}">
+                    <span class="hd-chest-mini-icon">${getInventoryIconSVG('gearChest', gearChestUnlockedNow ? '#fbbf24' : '#94a3b8')}</span>
+                    <span class="hd-chest-badge mono">${gearChestUnlockedNow ? gearChests : `🔒${gearChests}`}</span>
                   </button>
                 </header>
 
@@ -9854,12 +9825,25 @@ export function initGameRuntime(hooks = {}) {
                         }
                       </div>
                       <div class="hd-bag-head-btns">
-                        ${gearChests > 1 ? `<button type="button" class="hd-mini-pill-btn is-gold" data-open-gear-chest="all">${t('hd.chestsCount', { count: Math.min(gearChests, 10) })}</button>` : ''}
+                        ${
+                          gearChests > 0
+                            ? `<button type="button" class="hd-mini-pill-btn ${gearChestUnlockedNow ? 'is-gold' : ''}" data-open-gear-chest="all" title="${chestBtnTooltip}">${gearChestUnlockedNow ? '' : '🔒 '}${t('hd.chestsCount', { count: Math.min(gearChests, 10) })}</button>`
+                            : ''
+                        }
                         <button type="button" class="hd-mini-pill-btn" data-gear-toggle-all="1">
                           ${gearBagShowAll ? t('hd.onlyRole', { role: activeRoleLabel }) : t('hd.allClasses', { count: bag.length })}
                         </button>
                       </div>
                     </div>
+
+                    ${
+                      gearChests > 0 && !gearChestUnlockedNow
+                        ? `<div style="margin:6px 0 8px; padding:7px 10px; border-radius:9px; border:1px solid rgba(251,191,36,0.42); background:rgba(120,53,15,0.28); color:#fde68a; font-size:11px; line-height:1.4;">
+                            <strong>🔒 ${chestLockedNoticeText}</strong><br/>
+                            <span style="color:#e7e5e4;">${t('gearChest.infoDetail', undefined, 'Enthält 1 zufälliges Ausrüstungsteil (Waffe, Helm, Rüstung oder Amulett; Gewöhnlich bis Mythisch) zur Stärkung von Angriff, LP und Kampfkraft deiner Helden.')}</span>
+                          </div>`
+                        : ''
+                    }
 
                     ${buildGearFilterSortBarHTML(roleScopedBag.length, matchingBag.length, true)}
 
@@ -9869,7 +9853,7 @@ export function initGameRuntime(hooks = {}) {
                           <div class="hd-equipped-strip gear-rarity-${selectedSlotEq.rarity}">
                             <div>
                               <div class="hd-bag-item-name">${t('hd.equippedPrefix')} ${getGearItemDisplayName(selectedSlotEq, false)}</div>
-                              <div class="hd-bag-item-sub">${selectedSlotTitle} · <span class="mono">${selectedSlotEq.stat}</span></div>
+                              <div class="hd-bag-item-sub">${selectedSlotTitle} · <span class="mono">Lv.${getGearItemLevel(selectedSlotEq)} · ${selectedSlotEq.stat}</span></div>
                             </div>
                             <button type="button" class="hd-bag-btn is-unequip" data-gear-unequip="${activeHero.id}|${selectedSlotDef.key}">${t('hd.unequip')}</button>
                           </div>
@@ -9888,12 +9872,13 @@ export function initGameRuntime(hooks = {}) {
                                 const roleDisplay = getRoleDisplayLabel(item.role);
                                 const slotDisplay = getGearSlotDisplayTitle(item.slot);
                                 const itemDisplayName = getGearItemDisplayName(item, false);
+                                const itemLv = getGearItemLevel(item);
                                 const matchesHero = item.role === activeRoleKey && activeState.unlocked;
                                 return `
                                   <div class="hd-bag-row gear-rarity-${item.rarity}">
                                     <div class="hd-bag-icon" data-open-gear-modal="bag:${item.id}" style="cursor:pointer;">${renderRucksackGearArtSVG(item.slot, item.rarity)}</div>
                                     <div class="hd-bag-meta" data-open-gear-modal="bag:${item.id}" style="cursor:pointer;">
-                                      <div class="hd-bag-item-name">${itemDisplayName} <span class="mono" style="color:#7dd3fc;font-size:11px;">+${item.enhanceLevel || 0} · Lv.${item.masteryLevel || 0}</span></div>
+                                      <div class="hd-bag-item-name">${itemDisplayName} <span class="mono" style="color:#7dd3fc;font-size:11px;">Lv.${itemLv}</span></div>
                                       <div class="hd-bag-item-sub">
                                         <span class="gear-role-tag ${roleInfo.cssClass}">${roleDisplay}</span>
                                         <span>${slotDisplay}</span>
@@ -10263,13 +10248,11 @@ export function initGameRuntime(hooks = {}) {
 
           const rarityOrder = { gold: 0, purple: 1, blue: 2, green: 3, grey: 4 };
           entries.sort((a, b) => {
-            // Angelegte Items zuerst, danach nach Seltenheit, Meisterschafts-Level und Aufwertungs-Stufe
+            // Angelegte Items zuerst, danach nach Seltenheit und einheitlichem Item-Level
             if (a.source !== b.source) return a.source === 'equipped' ? -1 : 1;
             const rDiff = (rarityOrder[a.item.rarity] ?? 5) - (rarityOrder[b.item.rarity] ?? 5);
             if (rDiff !== 0) return rDiff;
-            const lvDiff = (b.item.masteryLevel || 0) - (a.item.masteryLevel || 0);
-            if (lvDiff !== 0) return lvDiff;
-            return (b.item.enhanceLevel || 0) - (a.item.enhanceLevel || 0);
+            return getGearItemLevel(b.item) - getGearItemLevel(a.item);
           });
 
           return entries;
@@ -10327,10 +10310,10 @@ export function initGameRuntime(hooks = {}) {
           }
 
           const addedXp = qSmall * 10 + qLarge * 100 + fodderXp;
-          let simLevel = Math.max(0, Math.floor(Number(item.enhanceLevel || 0)));
+          let simLevel = getGearItemLevel(item);
           let simXp = Math.max(0, Math.floor(Number(item.enhanceXp || 0))) + addedXp;
 
-          while (simLevel < 100 && simXp >= getGearEnhanceXpRequired(simLevel)) {
+          while (simLevel < GEAR_MAX_LEVEL && simXp >= getGearEnhanceXpRequired(simLevel)) {
             simXp -= getGearEnhanceXpRequired(simLevel);
             simLevel += 1;
           }
@@ -10348,9 +10331,9 @@ export function initGameRuntime(hooks = {}) {
 
         function autoSelectAmethystsOnlyForNextStage(item, silent = false) {
           const inv = state.inventory || {};
-          const curLv = Math.max(0, Math.floor(Number(item.enhanceLevel || 0)));
-          if (curLv >= 100) {
-            if (!silent) showToast('Maximale Aufwertungs-Stufe (+100) bereits erreicht!', 'info');
+          const curLv = getGearItemLevel(item);
+          if (curLv >= GEAR_MAX_LEVEL) {
+            if (!silent) showToast(`Maximales Ausrüstungs-Level (Lv. ${GEAR_MAX_LEVEL}) bereits erreicht!`, 'info');
             return false;
           }
           const preview = computeQueuedEnhancePreview(item);
@@ -10391,9 +10374,9 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function autoSelectAmethystsForNextStage(item) {
-          const curLv = Math.max(0, Math.floor(Number(item.enhanceLevel || 0)));
-          if (curLv >= 100) {
-            showToast('Maximale Aufwertungs-Stufe (+100) bereits erreicht!', 'info');
+          const curLv = getGearItemLevel(item);
+          if (curLv >= GEAR_MAX_LEVEL) {
+            showToast(`Maximales Ausrüstungs-Level (Lv. ${GEAR_MAX_LEVEL}) bereits erreicht!`, 'info');
             return;
           }
           const bag = Array.isArray(state.equipmentBag) ? state.equipmentBag : [];
@@ -10454,8 +10437,9 @@ export function initGameRuntime(hooks = {}) {
             state.equipmentBag = state.equipmentBag.filter((b) => !preview.validFodderIds.includes(String(b.id)));
           }
 
-          const oldLv = Number(item.enhanceLevel || 0);
-          item.enhanceLevel = preview.simLevel;
+          const oldLv = getGearItemLevel(item);
+          item.level = preview.simLevel;
+          item.enhanceLevel = 0;
           item.enhanceXp = preview.simXp;
           item.investedEnhanceXp = Number(item.investedEnhanceXp || 0) + preview.addedXp;
           syncGearItemComputedStats(item);
@@ -10464,9 +10448,9 @@ export function initGameRuntime(hooks = {}) {
           gearModalState.queuedLargeAmethyst = 0;
           gearModalState.queuedFodderIds = [];
 
-          if (item.enhanceLevel > oldLv) {
+          if (item.level > oldLv) {
             SoundFX.play('horn');
-            showToast(`${item.name.replace(/\s*\([^)]*\)$/, '')} auf Stufe +${item.enhanceLevel} aufgewertet (${item.stat})!`, 'ok');
+            showToast(`${item.name.replace(/\s*\([^)]*\)$/, '')} auf Level ${item.level} aufgewertet (${item.stat})!`, 'ok');
           } else {
             SoundFX.play('complete');
             showToast(`+${preview.addedXp} Ausrüstungs-XP hinzugefügt (${item.enhanceXp}/${preview.nextReq}).`, 'ok');
@@ -10479,15 +10463,15 @@ export function initGameRuntime(hooks = {}) {
           const entry = resolveGearEntryByKey(gearModalState.entryKey);
           if (!entry || !entry.item) return;
           const item = entry.item;
-          const curMastery = Math.max(0, Math.floor(Number(item.masteryLevel || 0)));
-          if (curMastery >= 20) {
+          const curLv = getGearItemLevel(item);
+          if (curLv >= GEAR_MAX_LEVEL) {
             SoundFX.play('tap');
-            showToast('Maximales Meisterschafts-Level (Lv. 20) bereits erreicht!', 'info');
+            showToast(`Maximales Ausrüstungs-Level (Lv. ${GEAR_MAX_LEVEL}) bereits erreicht!`, 'info');
             return;
           }
 
-          const reqDodo = getRequiredDodoEssenceForMastery(curMastery);
-          const reqGold = getRequiredGoldenGearForMastery(curMastery);
+          const reqDodo = getRequiredDodoEssenceForMastery(curLv);
+          const reqGold = getRequiredGoldenGearForMastery(curLv);
           const haveDodo = (state.inventory && state.inventory.dodoEssence) || 0;
 
           if (haveDodo < reqDodo) {
@@ -10525,7 +10509,9 @@ export function initGameRuntime(hooks = {}) {
           state.inventory.dodoEssence -= reqDodo;
           state.equipmentBag = bag.filter((b) => !sacrificeIds.includes(String(b.id)));
 
-          item.masteryLevel = curMastery + 1;
+          item.level = Math.min(GEAR_MAX_LEVEL, curLv + 1);
+          item.masteryLevel = 0;
+          item.enhanceLevel = 0;
           item.investedDodoEssence = Number(item.investedDodoEssence || 0) + reqDodo;
           syncGearItemComputedStats(item);
 
@@ -10534,7 +10520,7 @@ export function initGameRuntime(hooks = {}) {
 
           SoundFX.play('horn');
           showToast(
-            `Meister-Schmieden erfolgreich! ${item.name.replace(/\s*\([^)]*\)$/, '')} erreicht Lv. ${item.masteryLevel} (+${item.masteryLevel * 10}% Werte)!`,
+            `Meister-Schmieden erfolgreich! ${item.name.replace(/\s*\([^)]*\)$/, '')} erreicht Lv. ${item.level} (${item.stat})!`,
             'ok'
           );
           saveState();
@@ -10543,21 +10529,17 @@ export function initGameRuntime(hooks = {}) {
 
         function computeGearReforgeRefund(item) {
           if (!item) return { canReforge: false, totalXp: 0, refundXp: 0, refundLarge: 0, refundSmall: 0, totalDodo: 0, refundDodo: 0 };
-          const enhLv = Number(item.enhanceLevel || 0);
-          const mastLv = Number(item.masteryLevel || 0);
+          const curLv = getGearItemLevel(item);
           const enhXp = Number(item.enhanceXp || 0);
-          if (enhLv <= 0 && mastLv <= 0 && enhXp <= 0) {
+          if (curLv <= 1 && enhXp <= 0) {
             return { canReforge: false, totalXp: 0, refundXp: 0, refundLarge: 0, refundSmall: 0, totalDodo: 0, refundDodo: 0 };
           }
           let totalXp = Number(item.investedEnhanceXp || 0);
           if (totalXp <= 0) {
-            for (let l = 0; l < enhLv; l++) totalXp += getGearEnhanceXpRequired(l);
+            for (let l = 1; l < curLv; l++) totalXp += getGearEnhanceXpRequired(l);
             totalXp += enhXp;
           }
-          let totalDodo = Number(item.investedDodoEssence || 0);
-          if (totalDodo <= 0) {
-            for (let m = 0; m < mastLv; m++) totalDodo += getRequiredDodoEssenceForMastery(m);
-          }
+          const totalDodo = Number(item.investedDodoEssence || 0);
 
           // Hälfte (50%) der verwendeten Ressourcen zurückerstatten
           const refundXp = Math.floor(totalXp * 0.5);
@@ -10582,7 +10564,7 @@ export function initGameRuntime(hooks = {}) {
           const refundInfo = computeGearReforgeRefund(entry.item);
           if (!refundInfo.canReforge) {
             SoundFX.play('tap');
-            showToast('Diese Ausrüstung ist bereits auf Stufe 0 (+0 / Lv. 0).', 'info');
+            showToast('Diese Ausrüstung ist bereits auf Level 1 (Lv. 1).', 'info');
             return;
           }
           SoundFX.play('tap');
@@ -10605,6 +10587,7 @@ export function initGameRuntime(hooks = {}) {
           if (refund.refundSmall > 0) addInventoryItem('amethystSmall', refund.refundSmall);
           if (refund.refundDodo > 0) addInventoryItem('dodoEssence', refund.refundDodo);
 
+          item.level = 1;
           item.enhanceLevel = 0;
           item.enhanceXp = 0;
           item.masteryLevel = 0;
@@ -10616,14 +10599,14 @@ export function initGameRuntime(hooks = {}) {
 
           SoundFX.play('stoke');
           showToast(
-            `Auf 0 zurückgesetzt! 50% Rückerstattung: +${refund.refundLarge} Urzeit-Amethyst, +${refund.refundSmall} Splitter-Amethyst & +${refund.refundDodo} Dodoeier!`,
+            `Auf Lv. 1 zurückgesetzt! 50% Rückerstattung: +${refund.refundLarge} Urzeit-Amethyst, +${refund.refundSmall} Splitter-Amethyst & +${refund.refundDodo} Dodoeier!`,
             'ok'
           );
           saveState();
           renderAll();
         }
 
-        function renderEmpowermentMilestonesHTML(roleLabel, currentEnhanceLv, highlightNext = false) {
+        function renderEmpowermentMilestonesHTML(roleLabel, currentItemLv, highlightNext = false) {
           const locRole = getRoleDisplayLabel(roleLabel);
           const milestones = [
             { req: 20, badgeCls: 'm20', text: t('gm.emp.m20', { role: locRole }), val: '+20.0%' },
@@ -10633,11 +10616,11 @@ export function initGameRuntime(hooks = {}) {
           ];
           return milestones
             .map((m) => {
-              const unlocked = currentEnhanceLv >= m.req;
+              const unlocked = currentItemLv >= m.req;
               const isHighlighted = highlightNext && (unlocked || m.req === 60);
               return `
                 <div class="gm-emp-row ${unlocked ? 'is-unlocked' : ''} ${isHighlighted ? 'is-highlight' : ''}">
-                  <span class="gm-emp-badge ${m.badgeCls} mono">+${m.req}</span>
+                  <span class="gm-emp-badge ${m.badgeCls} mono">Lv.${m.req}</span>
                   <span class="gm-emp-desc">${m.text}</span>
                   <strong class="gm-emp-val mono">${m.val}</strong>
                 </div>
@@ -10670,25 +10653,24 @@ export function initGameRuntime(hooks = {}) {
           const largeAmLoc = getInventoryItemDisplay({ id: 'amethystLarge', name: 'Urzeit-Amethyst' });
           const dodoLoc = getInventoryItemDisplay({ id: 'dodoEssence', name: 'Riesen-Dodo-Runenstein' });
 
-          const renderMiniTileHTML = (enhLv, mastLv, showHero = true) => `
+          const renderMiniTileHTML = (itemLv, showHero = true) => `
             <div class="rk-gear-tile gm-mini-tile is-${item.rarity || 'gold'}">
               <span class="rk-tile-crest">${renderHeroClassCrestSVG(roleInfo.label, 18)}</span>
-              <span class="rk-tile-plus mono">+${enhLv}</span>
               <div class="rk-tile-art">${renderRucksackGearArtSVG(item.slot, item.rarity)}</div>
               ${
                 showHero && wearingHero
                   ? `<span class="rk-tile-hero">${renderHeroPortraitHTML(wearingHero, 'mini')}</span>`
                   : ''
               }
-              <span class="rk-tile-lv mono">Lv. ${mastLv}</span>
+              <span class="rk-tile-lv mono">Lv. ${itemLv}</span>
             </div>
           `;
 
-          // ==================== FENSTER 2 (BILD 2): MEISTER-SCHMIEDEN (LEVEL Lv.X ERHÖHEN) ====================
+          // ==================== FENSTER 2 (BILD 2): MEISTER-SCHMIEDEN (ITEM-LEVEL ERHÖHEN) ====================
           if (gearModalState.mode === 'mastery') {
-            const curLv = stats.masteryLevel;
-            const nextLv = Math.min(20, curLv + 1);
-            const nextStats = computeGearDetailedStats(item, nextLv, stats.enhanceLevel);
+            const curLv = stats.level;
+            const nextLv = Math.min(GEAR_MAX_LEVEL, curLv + 1);
+            const nextStats = computeGearDetailedStats(item, nextLv);
             const reqDodo = getRequiredDodoEssenceForMastery(curLv);
             const haveDodo = inv.dodoEssence || 0;
             const reqGold = getRequiredGoldenGearForMastery(curLv);
@@ -10713,6 +10695,7 @@ export function initGameRuntime(hooks = {}) {
                             .map((gItem) => {
                               const gSel = selectedGoldIds.includes(String(gItem.id));
                               const gRole = GEAR_ROLE_INFO[gItem.role] || GEAR_ROLE_INFO.melee;
+                              const gLv = getGearItemLevel(gItem);
                               return `
                                 <button
                                   type="button"
@@ -10721,9 +10704,9 @@ export function initGameRuntime(hooks = {}) {
                                   title="${getGearItemDisplayName(gItem, true)}"
                                 >
                                   <span class="rk-tile-crest">${renderHeroClassCrestSVG(gRole.label, 16)}</span>
-                                  <span class="rk-tile-plus mono">${gSel ? '✓' : `+${gItem.enhanceLevel || 0}`}</span>
+                                  ${gSel ? `<span class="rk-tile-plus mono">✓</span>` : ''}
                                   <div class="rk-tile-art">${renderRucksackGearArtSVG(gItem.slot, 'gold')}</div>
-                                  <span class="rk-tile-lv mono">Lv.${gItem.masteryLevel || 0}</span>
+                                  <span class="rk-tile-lv mono">Lv.${gLv}</span>
                                 </button>
                               `;
                             })
@@ -10746,9 +10729,9 @@ export function initGameRuntime(hooks = {}) {
                   </header>
 
                   <div class="gm-mastery-preview-pair">
-                    ${renderMiniTileHTML(stats.enhanceLevel, curLv, false)}
+                    ${renderMiniTileHTML(curLv, false)}
                     <span class="gm-big-chevron" aria-hidden="true">❯</span>
-                    ${renderMiniTileHTML(stats.enhanceLevel, nextLv, false)}
+                    ${renderMiniTileHTML(nextLv, false)}
                   </div>
 
                   <div class="gm-mastery-card">
@@ -10817,9 +10800,9 @@ export function initGameRuntime(hooks = {}) {
                       <div class="gm-emp-row is-highlight">
                         <span class="gm-emp-badge m60 mono">Lv.${nextLv}</span>
                         <span class="gm-emp-desc">${t('gm.mastery.allStatsDesc')}</span>
-                        <strong class="gm-emp-val mono">+${nextLv * 10}.0%</strong>
+                        <strong class="gm-emp-val mono">+${nextStats.levelBonusPct}%</strong>
                       </div>
-                      ${renderEmpowermentMilestonesHTML(roleInfo.label, stats.enhanceLevel, false)}
+                      ${renderEmpowermentMilestonesHTML(roleInfo.label, stats.level, false)}
                     </div>
                   </div>
 
@@ -10854,9 +10837,9 @@ export function initGameRuntime(hooks = {}) {
                       type="button"
                       class="gm-big-blue-btn"
                       data-gm-confirm-mastery="1"
-                      ${curLv >= 20 ? 'disabled' : ''}
+                      ${curLv >= GEAR_MAX_LEVEL ? 'disabled' : ''}
                     >
-                      ${curLv >= 20 ? t('gm.mastery.maxBtn') : t('gm.mastery.upBtn')}
+                      ${curLv >= GEAR_MAX_LEVEL ? t('gm.mastery.maxBtn') : t('gm.mastery.upBtn')}
                     </button>
                   </div>
                 </div>
@@ -10864,10 +10847,10 @@ export function initGameRuntime(hooks = {}) {
             `;
           }
 
-          // ==================== FENSTER 3 (BILD 3): AUSRÜSTUNGS-AUFWERTUNG (STUFE +XX MIT AMETHYSTEN) ====================
+          // ==================== FENSTER 3 (BILD 3): AUSRÜSTUNGS-AUFWERTUNG (ITEM-LEVEL MIT AMETHYSTEN) ====================
           if (gearModalState.mode === 'enhance') {
             const preview = computeQueuedEnhancePreview(item);
-            const previewStats = computeGearDetailedStats(item, stats.masteryLevel, preview.simLevel);
+            const previewStats = computeGearDetailedStats(item, preview.simLevel);
             const fillPct = Math.min(100, Math.round((preview.simXp / Math.max(1, preview.nextReq)) * 100));
             const availSmall = inv.amethystSmall || 0;
             const availLarge = inv.amethystLarge || 0;
@@ -10889,15 +10872,15 @@ export function initGameRuntime(hooks = {}) {
 
                     <div class="gm-dialog-body">
                       <div class="gm-enhance-top-tile">
-                        ${renderMiniTileHTML(preview.simLevel, stats.masteryLevel, true)}
+                        ${renderMiniTileHTML(preview.simLevel, true)}
                       </div>
 
                       <div class="gm-enhance-stat-card">
                         <div class="gm-enh-head-row">
                           <span>${t('gm.enhance.stageLabel')}</span>
                           <strong class="mono">
-                            ${t('gm.stagePrefix', { lv: stats.enhanceLevel })}
-                            ${preview.simLevel > stats.enhanceLevel ? `<span class="gm-val-up"> ➜ +${preview.simLevel}</span>` : ''}
+                            ${t('gm.stagePrefix', { lv: stats.level })}
+                            ${preview.simLevel > stats.level ? `<span class="gm-val-up"> ➜ ${t('gm.stagePrefix', { lv: preview.simLevel })}</span>` : ''}
                           </strong>
                         </div>
                         <div class="gm-enh-row">
@@ -10939,7 +10922,7 @@ export function initGameRuntime(hooks = {}) {
                           <span>🏹 ${stats.lethalityLabel}</span>
                           <strong class="mono">
                             +${stats.lethalityPct}%
-                            ${preview.simLevel > stats.enhanceLevel ? `<span class="gm-val-up"> ➜ +${previewStats.lethalityPct}%</span>` : ''}
+                            ${preview.simLevel > stats.level ? `<span class="gm-val-up"> ➜ +${previewStats.lethalityPct}%</span>` : ''}
                           </strong>
                         </div>
                       </div>
@@ -11039,12 +11022,14 @@ export function initGameRuntime(hooks = {}) {
           );
 
           const canMasteryDot =
-            (inv.dodoEssence || 0) >= getRequiredDodoEssenceForMastery(stats.masteryLevel) &&
+            stats.level < GEAR_MAX_LEVEL &&
+            (inv.dodoEssence || 0) >= getRequiredDodoEssenceForMastery(stats.level) &&
             bag.filter((b) => b && b.rarity === 'gold' && String(b.id) !== String(item.id)).length >=
-              getRequiredGoldenGearForMastery(stats.masteryLevel);
+              getRequiredGoldenGearForMastery(stats.level);
           const canEnhanceDot =
+            stats.level < GEAR_MAX_LEVEL &&
             (inv.amethystSmall || 0) * 10 + (inv.amethystLarge || 0) * 100 >=
-            getGearEnhanceXpRequired(stats.enhanceLevel) - (item.enhanceXp || 0);
+              getGearEnhanceXpRequired(stats.level) - (item.enhanceXp || 0);
 
           const swapDrawerHtml = gearModalState.swapDrawerOpen
             ? `
@@ -11060,9 +11045,10 @@ export function initGameRuntime(hooks = {}) {
                         ${swapCandidates
                           .map((cand) => {
                             syncGearItemComputedStats(cand);
+                            const candLv = getGearItemLevel(cand);
                             return `
                               <div class="gm-swap-row">
-                                <span class="gm-swap-name">${getGearItemDisplayName(cand, false)} <strong class="mono">+${cand.enhanceLevel || 0} · Lv.${cand.masteryLevel || 0}</strong></span>
+                                <span class="gm-swap-name">${getGearItemDisplayName(cand, false)} <strong class="mono">Lv.${candLv}</strong></span>
                                 <span class="gm-swap-stat mono">${cand.stat}</span>
                                 <button type="button" class="hd-mini-pill-btn is-gold" data-gm-swap-with="${targetHeroDef.id}|${cand.id}">${t('hd.equip')}</button>
                               </div>
@@ -11083,6 +11069,7 @@ export function initGameRuntime(hooks = {}) {
               if (sEq) syncGearItemComputedStats(sEq);
               const isCurrentSlot = sKey === item.slot && (wearingHero ? wearingHero.id === targetHeroDef.id : true);
               const sRoleLabel = targetHeroDef.role;
+              const sEqLv = sEq ? getGearItemLevel(sEq) : 0;
               return `
                 <button
                   type="button"
@@ -11091,9 +11078,8 @@ export function initGameRuntime(hooks = {}) {
                   title="${sEq ? getGearItemDisplayName(sEq, true) : t('hd.empty')}"
                 >
                   <span class="rk-tile-crest">${renderHeroClassCrestSVG(sRoleLabel, 16)}</span>
-                  <span class="rk-tile-plus mono">${sEq ? `+${sEq.enhanceLevel || 0}` : '—'}</span>
                   <div class="rk-tile-art">${renderRucksackGearArtSVG(sKey, sEq ? sEq.rarity : 'grey')}</div>
-                  <span class="rk-tile-lv mono">${sEq ? `Lv.${sEq.masteryLevel || 0}` : t('hd.empty')}</span>
+                  <span class="rk-tile-lv mono">${sEq ? `Lv.${sEqLv}` : t('hd.empty')}</span>
                 </button>
               `;
             })
@@ -11141,7 +11127,7 @@ export function initGameRuntime(hooks = {}) {
 
                   <div class="gm-dialog-body">
                     <div class="gm-top-summary">
-                      ${renderMiniTileHTML(stats.enhanceLevel, stats.masteryLevel, true)}
+                      ${renderMiniTileHTML(stats.level, true)}
                       <div class="gm-top-meta">
                         <div class="gm-item-title">${cleanName}</div>
                         <div class="gm-item-rarity is-${item.rarity}">${rLabel} · ${roleLabel}</div>
@@ -11189,12 +11175,12 @@ export function initGameRuntime(hooks = {}) {
 
                     <div class="gm-sec-title">${t('gm.sec.troopMastery')}</div>
                     <div class="gm-mastery-box mono">
-                      ${t('gm.mastery.boxText', { lv: stats.masteryLevel, pct: stats.masteryPct })}
+                      ${t('gm.mastery.boxText', { lv: stats.level, pct: stats.levelBonusPct })}
                     </div>
 
                     <div class="gm-sec-title">${t('gm.sec.empowerment')}</div>
                     <div class="gm-emp-box">
-                      ${renderEmpowermentMilestonesHTML(roleInfo.label, stats.enhanceLevel, false)}
+                      ${renderEmpowermentMilestonesHTML(roleInfo.label, stats.level, false)}
                     </div>
 
                     <div class="gm-bottom-cta-pair">
@@ -11462,6 +11448,19 @@ export function initGameRuntime(hooks = {}) {
           }
 
           const gearChests = inv.gearChest || 0;
+          const gearChestReqLv = getFeatureUnlockBonfireLevel('gearChest') || 10;
+          const gearChestUnlockedNow = isGearChestUnlocked();
+          const curBonfireLv = Math.max(0, Number(state.buildings?.bonfire?.level || 0));
+          const gearChestLockedNotice = t(
+            'gearChest.lockedHint',
+            { lv: gearChestReqLv },
+            `Öffnen erst ab Signalfeuer Stufe ${gearChestReqLv} möglich`
+          );
+          const gearChestInfoDetail = t(
+            'gearChest.infoDetail',
+            undefined,
+            'Enthält 1 zufälliges Ausrüstungsteil (Waffe, Helm, Rüstung oder Amulett; Gewöhnlich bis Mythisch) zur Stärkung von Angriff, LP und Kampfkraft deiner Helden.'
+          );
           const totalCrates = (inv.crateMeat || 0) + (inv.crateWood || 0) + (inv.crateStone || 0) + (inv.crateFur || 0);
           const totalBoosts = INVENTORY_ITEMS.filter((it) => it.actionType === 'speedup').reduce(
             (sum, it) => sum + Math.max(0, Number(inv[it.id] || 0)),
@@ -11480,21 +11479,37 @@ export function initGameRuntime(hooks = {}) {
               selectedRucksackKey = gearEntries[0] ? gearEntries[0].key : null;
             }
 
+            if (gearChests > 0 && !gearChestUnlockedNow) {
+              filterToolbarHtml += `
+                <div style="margin:6px 0 4px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(251,191,36,0.35);font-size:11.5px;line-height:1.4;color:#fde68a;">
+                  <div>🔒 <strong>${gearChestLockedNotice}</strong> <span class="mono">(SF ${curBonfireLv}/${gearChestReqLv})</span></div>
+                  <div style="color:#e7e5e4;margin-top:2px;">${gearChestInfoDetail}</div>
+                </div>
+              `;
+            }
+
             // Falls ungenutzte Ausrüstungskisten vorhanden sind, zeige sie als Kisten-Kachel im Rucksack-Grid
             if (gearChests > 0) {
+              const chestTileTitle = gearChestUnlockedNow
+                ? `${t('inv.openChest')} (${gearChests}) — ${gearChestInfoDetail}`
+                : `🔒 ${gearChestLockedNotice} (${gearChests}) — ${gearChestInfoDetail}`;
               tilesHtml += `
                 <button
                   type="button"
-                  class="rk-gear-tile is-gold is-chest-tile"
+                  class="rk-gear-tile is-gold is-chest-tile ${gearChestUnlockedNow ? '' : 'is-depleted'}"
                   data-inv-use="gearChest"
-                  title="${t('inv.openChest')} (${gearChests})"
+                  title="${chestTileTitle}"
                 >
                   <span class="rk-tile-plus mono">×${gearChests}</span>
-                  <span class="rk-tile-up" aria-hidden="true">
-                    <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 2 18 10h-4.5v8h-7v-8H2L10 2Z" fill="#4ade80" stroke="#052e16" stroke-width="1.6"/></svg>
-                  </span>
-                  <div class="rk-tile-art">${getInventoryIconSVG('gearChest', '#fde047')}</div>
-                  <span class="rk-tile-lv">${getGearSlotDisplayTitle('chest')}</span>
+                  ${
+                    gearChestUnlockedNow
+                      ? `<span class="rk-tile-up" aria-hidden="true">
+                          <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 2 18 10h-4.5v8h-7v-8H2L10 2Z" fill="#4ade80" stroke="#052e16" stroke-width="1.6"/></svg>
+                        </span>`
+                      : `<span class="rk-tile-up" aria-hidden="true" style="font-size:13px;">🔒</span>`
+                  }
+                  <div class="rk-tile-art">${getInventoryIconSVG('gearChest', gearChestUnlockedNow ? '#fde047' : '#94a3b8')}</div>
+                  <span class="rk-tile-lv">${gearChestUnlockedNow ? getGearSlotDisplayTitle('chest') : `SF ${gearChestReqLv}`}</span>
                 </button>
               `;
             }
@@ -11504,12 +11519,12 @@ export function initGameRuntime(hooks = {}) {
             tilesHtml += gearEntries
               .map((entry) => {
                 const it = entry.item;
+                syncGearItemComputedStats(it);
                 const roleInfo = GEAR_ROLE_INFO[it.role] || GEAR_ROLE_INFO.melee;
                 const roleLabel = roleInfo.label;
-                const enhVal = Number(it.enhanceLevel || 0);
-                const mastVal = Number(it.masteryLevel || 0);
-                const reqXp = getGearEnhanceXpRequired(enhVal) - Number(it.enhanceXp || 0);
-                const showUpArrow = totalAmethystXp >= reqXp;
+                const itemLv = getGearItemLevel(it);
+                const reqXp = getGearEnhanceXpRequired(itemLv) - Number(it.enhanceXp || 0);
+                const showUpArrow = itemLv < GEAR_MAX_LEVEL && totalAmethystXp >= reqXp;
                 // Nur tatsächlich auf einem Helden angelegte Ausrüstung zeigt das Helden-Porträt unten links
                 const wearingHero = entry.source === 'equipped' && entry.heroId ? HEROES_LIST.find((h) => h.id === entry.heroId) : null;
                 const isSelected = selectedRucksackKey === entry.key;
@@ -11519,10 +11534,9 @@ export function initGameRuntime(hooks = {}) {
                     type="button"
                     class="rk-gear-tile is-${it.rarity || 'gold'} ${isSelected ? 'is-selected' : ''}"
                     data-rk-select="${entry.key}"
-                    title="${getGearItemDisplayName(it, true)} (+${enhVal} · Lv.${mastVal} · ${it.stat})"
+                    title="${getGearItemDisplayName(it, true)} (Lv.${itemLv} · ${it.stat})"
                   >
                     <span class="rk-tile-crest">${renderHeroClassCrestSVG(roleLabel, 18)}</span>
-                    <span class="rk-tile-plus mono">+${enhVal}</span>
                     ${
                       showUpArrow
                         ? `<span class="rk-tile-up" aria-hidden="true">
@@ -11542,7 +11556,7 @@ export function initGameRuntime(hooks = {}) {
                           </span>`
                         : ''
                     }
-                    <span class="rk-tile-lv mono">Lv.${mastVal}</span>
+                    <span class="rk-tile-lv mono">Lv.${itemLv}</span>
                   </button>
                 `;
               })
@@ -11555,6 +11569,8 @@ export function initGameRuntime(hooks = {}) {
             const activeEntry = gearEntries.find((e) => e.key === selectedRucksackKey) || gearEntries[0];
             if (activeEntry) {
               const it = activeEntry.item;
+              syncGearItemComputedStats(it);
+              const itemLv = getGearItemLevel(it);
               const roleDisplay = getRoleDisplayLabel(it.role);
               const slotDisplay = getGearSlotDisplayTitle(it.slot);
               const wearingHero = activeEntry.source === 'equipped' && activeEntry.heroId ? HEROES_LIST.find((h) => h.id === activeEntry.heroId) : null;
@@ -11563,7 +11579,7 @@ export function initGameRuntime(hooks = {}) {
                   <div class="rk-dock-info">
                     <div class="rk-dock-title">
                       <span>${getGearItemDisplayName(it, false)}</span>
-                      <span class="rk-dock-badge mono">+${it.enhanceLevel || 0} · Lv.${it.masteryLevel || 0}</span>
+                      <span class="rk-dock-badge mono">Lv.${itemLv}</span>
                     </div>
                     <div class="rk-dock-sub">
                       ${roleDisplay} · ${slotDisplay} · <span class="mono">✊ ${fmtNum(it.bonus)}</span>
@@ -11573,6 +11589,26 @@ export function initGameRuntime(hooks = {}) {
                   <div class="rk-dock-actions">
                     <button type="button" class="rk-dock-btn primary" data-open-gear-modal="${activeEntry.key}">
                       ${t('inventory.detailsUpgrade')}
+                    </button>
+                  </div>
+                </footer>
+              `;
+            } else if (gearChests > 0) {
+              dockHtml = `
+                <footer class="rk-dock">
+                  <div class="rk-dock-info">
+                    <div class="rk-dock-title">
+                      <span>${t('inv.gearChestTitle', undefined, 'Ausrüstungskiste')}</span>
+                      <span class="rk-dock-badge mono">×${fmtNum(gearChests)}</span>
+                    </div>
+                    <div class="rk-dock-sub">
+                      ${gearChestInfoDetail}
+                      ${!gearChestUnlockedNow ? `<div style="color:#fbbf24;margin-top:3px;font-weight:700;">🔒 ${gearChestLockedNotice} (SF ${curBonfireLv}/${gearChestReqLv})</div>` : ''}
+                    </div>
+                  </div>
+                  <div class="rk-dock-actions">
+                    <button type="button" class="rk-dock-btn primary" data-inv-use="gearChest">
+                      ${gearChestUnlockedNow ? t('inv.openChest') : `🔒 SF ${gearChestReqLv}`}
                     </button>
                   </div>
                 </footer>
@@ -11672,16 +11708,18 @@ export function initGameRuntime(hooks = {}) {
                                 ? 'purple'
                                 : 'gold';
 
+                const isLockedGearChestTile = it.id === 'gearChest' && !gearChestUnlockedNow;
                 return `
                   <button
                     type="button"
-                    class="rk-gear-tile is-${tileTone} ${isSelected ? 'is-selected' : ''} ${qty <= 0 ? 'is-depleted' : ''}"
+                    class="rk-gear-tile is-${tileTone} ${isSelected ? 'is-selected' : ''} ${qty <= 0 || isLockedGearChestTile ? 'is-depleted' : ''}"
                     data-rk-select="${entry.key}"
-                    title="${itLoc.name} (×${fmtNum(qty)})"
+                    title="${itLoc.name} (×${fmtNum(qty)})${isLockedGearChestTile ? ` · 🔒 ${gearChestLockedNotice}` : ''}"
                   >
+                    ${isLockedGearChestTile ? `<span class="rk-tile-crest" style="font-size:12px;">🔒</span>` : ''}
                     <span class="rk-tile-plus mono">×${fmtNum(qty)}</span>
                     <div class="rk-tile-art rk-item-art">
-                      ${getInventoryIconSVG(it.id, it.accent)}
+                      ${getInventoryIconSVG(it.id, isLockedGearChestTile ? '#94a3b8' : it.accent)}
                     </div>
                     <span class="rk-tile-lv">${itLoc.shortLabel}</span>
                   </button>
@@ -11711,7 +11749,9 @@ export function initGameRuntime(hooks = {}) {
                 const it = activeEntry.item;
                 const itLoc = getInventoryItemDisplay(it);
                 const qty = activeEntry.qty;
+                const isGearChestLocked = it.id === 'gearChest' && !gearChestUnlockedNow;
                 const canUseMultiple =
+                  !isGearChestLocked &&
                   (it.actionType === 'open_crate' ||
                     it.actionType === 'open_gear_chest' ||
                     it.actionType === 'use_shaman_totem' ||
@@ -11730,11 +11770,18 @@ export function initGameRuntime(hooks = {}) {
                         <span>${itLoc.name}</span>
                         <span class="rk-dock-badge mono">×${fmtNum(qty)}</span>
                       </div>
-                      <div class="rk-dock-sub">${itLoc.desc}</div>
+                      <div class="rk-dock-sub">
+                        ${itLoc.desc}
+                        ${
+                          isGearChestLocked
+                            ? `<div style="color:#fbbf24;margin-top:4px;font-weight:700;">🔒 ${gearChestLockedNotice} (SF ${curBonfireLv}/${gearChestReqLv})</div>`
+                            : ''
+                        }
+                      </div>
                     </div>
                   <div class="rk-dock-actions">
                       <button type="button" class="rk-dock-btn primary" data-inv-use="${it.id}" ${qty > 0 || alwaysClickable ? '' : 'disabled'}>
-                        ${t('inventory.use')}
+                        ${isGearChestLocked ? `🔒 SF ${gearChestReqLv}` : t('inventory.use')}
                       </button>
                       ${
                         canUseMultiple
@@ -11755,7 +11802,7 @@ export function initGameRuntime(hooks = {}) {
                 <span>${t('inv.summaryAmethysts')} <strong class="mono">${inv.amethystSmall || 0} / ${inv.amethystLarge || 0}</strong></span>
                 <span>${t('inv.summaryDodo')} <strong class="mono">${inv.dodoEssence || 0}</strong></span>
                 <span>${t('inv.summaryCrates')} <strong class="mono">${totalCrates}</strong></span>
-                ${gearChests > 0 ? `<button type="button" class="hd-mini-pill-btn is-gold" data-inv-use="gearChest">${t('inv.openChest')}</button>` : ''}
+                ${gearChests > 0 ? `<button type="button" class="hd-mini-pill-btn ${gearChestUnlockedNow ? 'is-gold' : ''}" data-inv-use="gearChest">${gearChestUnlockedNow ? t('inv.openChest') : `🔒 SF ${gearChestReqLv}`}</button>` : ''}
               </div>
             `
             : '';
@@ -11781,7 +11828,7 @@ export function initGameRuntime(hooks = {}) {
                     <rect x="16" y="10" width="4" height="9" rx="1" fill="currentColor"/>
                     <path d="M3 20.5h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                   </svg>
-                  ${gearChests > 0 ? `<span class="hl-dot-badge"></span>` : ''}
+                  ${gearChestUnlockedNow && gearChests > 0 ? `<span class="hl-dot-badge"></span>` : ''}
                 </button>
               </header>
 
@@ -17425,16 +17472,26 @@ export function initGameRuntime(hooks = {}) {
 
             // Kosten & Bauzeit
             const vipBuildPct = getVipBonuses().buildSpeedPct || 0;
+            const costEntries = Object.entries(cost);
             html += `<div><p class="sheet-section-title">Kosten &amp; Bauzeit (Dauer: ${fmtDuration(dur)}${vipBuildPct > 0 ? ` · VIP +${vipBuildPct}% Bautempo` : ''})</p><div class="cost-grid">`;
-            for (const [res, amt] of Object.entries(cost)) {
-              const have = Math.floor(state.resources[res] || 0);
-              const ok = have >= amt;
+            if (costEntries.length === 0) {
               html += `
-                <div class="cost-item ${ok ? 'enough' : 'short'}">
-                  <span>${RESOURCE_LABELS[res]}</span>
-                  <span class="cost-nums">${fmtNum(have)} / ${fmtNum(amt)}</span>
+                <div class="cost-item enough">
+                  <span>${t('bldg.freeCost', undefined, 'Kostenlos (0 Ressourcen)')}</span>
+                  <span class="cost-nums">0</span>
                 </div>
               `;
+            } else {
+              for (const [res, amt] of costEntries) {
+                const have = Math.floor(state.resources[res] || 0);
+                const ok = have >= amt;
+                html += `
+                  <div class="cost-item ${ok ? 'enough' : 'short'}">
+                    <span>${RESOURCE_LABELS[res]}</span>
+                    <span class="cost-nums">${fmtNum(have)} / ${fmtNum(amt)}</span>
+                  </div>
+                `;
+              }
             }
             html += `</div></div>`;
 
