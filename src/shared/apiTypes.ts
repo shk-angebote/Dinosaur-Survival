@@ -282,6 +282,10 @@ export interface DinoHuntCombatRequest {
   squadPower: number;
   heroes: DinoHuntHeroInput[];
   troops: Record<TroopKey, number>;
+  /** Optional (Erkundung): feste Gegnerstärke statt der Stärke aus Art + Level. */
+  dinoPowerOverride?: number;
+  /** Optional (Erkundung): Anzeigename des Gegners im Kampflog (z. B. „Alpha …“). */
+  dinoNameOverride?: string;
 }
 
 export interface DinoCombatRoundDTO {
@@ -317,6 +321,27 @@ export interface DinoHuntCombatResponse {
   items: Record<string, number>;
   xp: number;
   nextDinoLevel: number;
+  rounds: DinoCombatRoundDTO[];
+}
+
+export interface ExplorationBattleRequest {
+  /** Zu bekämpfende Stufe (1..EXPLORATION_MAX_STAGE). Gegner und Gegnerstärke bestimmt der Server selbst. */
+  stage: number;
+  squadPower: number;
+  heroes: DinoHuntHeroInput[];
+}
+
+export interface ExplorationBattleResponse {
+  battleId: string;
+  serverTimeMs: number;
+  stage: number;
+  victory: boolean;
+  enemyName: string;
+  enemyPower: number;
+  squadPower: number;
+  counterMatched: boolean;
+  squadHpMax: number;
+  dinoHpMax: number;
   rounds: DinoCombatRoundDTO[];
 }
 
