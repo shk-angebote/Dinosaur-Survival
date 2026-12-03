@@ -8,6 +8,8 @@ import type {
   BuildValidationResponse,
   DinoHuntCombatRequest,
   DinoHuntCombatResponse,
+  ExplorationBattleRequest,
+  ExplorationBattleResponse,
   GuestAuthResponse,
   MigrateGuestResponse,
   NodeOccupyRequest,
@@ -258,6 +260,15 @@ export async function postDinoHuntCombat(
   req: DinoHuntCombatRequest
 ): Promise<DinoHuntCombatResponse> {
   return fetchJson('/api/v1/combat/dino-hunt', {
+    method: 'POST',
+    body: JSON.stringify(req),
+  });
+}
+
+export async function postExplorationBattle(
+  req: ExplorationBattleRequest
+): Promise<ExplorationBattleResponse> {
+  return fetchJson('/api/v1/combat/exploration', {
     method: 'POST',
     body: JSON.stringify(req),
   });
