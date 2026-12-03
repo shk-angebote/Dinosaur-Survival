@@ -101,78 +101,71 @@ type DashboardTab =
 type ActivityFilter = 'all' | AllianceActivityCategory;
 
 const TRADE_FORUM_PRESETS: Array<{
-  label: string;
   requestResource: ResourceKey;
   requestAmount: number;
   offerResource: ResourceKey;
   offerAmount: number;
-  note: string;
 }> = [
   {
-    label: 'Suche 500 Stein, biete 500 Holz',
     requestResource: 'stone',
     requestAmount: 500,
     offerResource: 'wood',
     offerAmount: 500,
-    note: 'Suche 500 Stein, biete 500 Holz direkt ab Lager!',
   },
   {
-    label: 'Suche 500 Holz, biete 500 Stein',
     requestResource: 'wood',
     requestAmount: 500,
     offerResource: 'stone',
     offerAmount: 500,
-    note: 'Suche 500 Holz, biete 500 Stein direkt ab Lager!',
   },
   {
-    label: 'Suche 300 Fleisch, biete 300 Holz',
     requestResource: 'meat',
     requestAmount: 300,
     offerResource: 'wood',
     offerAmount: 300,
-    note: 'Suche 300 Fleisch für Truppen, biete 300 Holz.',
   },
   {
-    label: 'Suche 200 Fell, biete 300 Stein',
     requestResource: 'fur',
     requestAmount: 200,
     offerResource: 'stone',
     offerAmount: 300,
-    note: 'Suche 200 Fell für Ausrüstung, biete 300 Stein.',
   },
 ];
 
 const ACTIVITY_CATEGORY_META: Record<
   AllianceActivityCategory,
-  { label: string; color: string; bg: string; border: string }
+  { labelKey: string; color: string; bg: string; border: string }
 > = {
   donation: {
-    label: 'Spende',
+    labelKey: 'ali.act.catDonation',
     color: '#fbbf24',
     bg: 'rgba(245, 158, 11, 0.14)',
     border: 'rgba(245, 158, 11, 0.36)',
   },
   member: {
-    label: 'Mitglieder',
+    labelKey: 'ali.act.catMember',
     color: '#38bdf8',
     bg: 'rgba(56, 189, 248, 0.14)',
     border: 'rgba(56, 189, 248, 0.36)',
   },
   project: {
-    label: 'Projekt',
+    labelKey: 'ali.act.catProject',
     color: '#4ade80',
     bg: 'rgba(34, 197, 94, 0.14)',
     border: 'rgba(34, 197, 94, 0.36)',
   },
   territory: {
-    label: 'Gebiet',
+    labelKey: 'ali.act.catTerritory',
     color: '#fb923c',
     bg: 'rgba(249, 115, 22, 0.16)',
     border: 'rgba(249, 115, 22, 0.4)',
   },
 };
 
-function formatActivityTimestamp(ts: number): string {
+function formatActivityTimestamp(
+  ts: number,
+  t: (key: string, params?: Record<string, string | number>) => string
+): string {
   const dt = new Date(ts || Date.now());
   const now = new Date();
   const timeStr = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
@@ -180,13 +173,13 @@ function formatActivityTimestamp(ts: number): string {
     dt.getFullYear() === now.getFullYear() &&
     dt.getMonth() === now.getMonth() &&
     dt.getDate() === now.getDate();
-  if (isSameDay) return `Heute · ${timeStr}`;
+  if (isSameDay) return `${t('ali.act.today')} · ${timeStr}`;
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   const isYesterday =
     dt.getFullYear() === yesterday.getFullYear() &&
     dt.getMonth() === yesterday.getMonth() &&
     dt.getDate() === yesterday.getDate();
-  if (isYesterday) return `Gestern · ${timeStr}`;
+  if (isYesterday) return `${t('ali.act.yesterday')} · ${timeStr}`;
   const dd = String(dt.getDate()).padStart(2, '0');
   const mm = String(dt.getMonth() + 1).padStart(2, '0');
   return `${dd}.${mm}. · ${timeStr}`;
@@ -1596,7 +1589,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                           className="ali-input"
                           type="search"
                           maxLength={40}
-                          placeholder="Nach Allianzname, [TAG] oder Anführer suchen..."
+                          placeholder={t('ali.dash.searchPlaceholder')}
                           value={searchQuery}
                           onChange={(e) => {
                             const nextVal = e.target.value;
@@ -1612,7 +1605,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                           className="ali-btn-primary ali-search-btn"
                           disabled={searching}
                         >
-                          {searching ? '...' : 'Suchen'}
+                          {searching ? '...' : t('ali.dash.searchBtn')}
                         </button>
                       </form>
 
@@ -1627,14 +1620,14 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                               void runSearch(searchQuery, next, sortBy);
                             }}
                           />
-                          <span>Nur offene Allianzen</span>
+                          <span>{t('ali.dash.onlyOpenCheck')}</span>
                         </label>
-                        <div className="ali-sort-group" role="group" aria-label="Sortierung">
+                        <div className="ali-sort-group" role="group" aria-label={t('ali.dash.sortPower')}>
                           {(
                             [
-                              { id: 'power', label: 'Macht' },
-                              { id: 'members', label: 'Mitglieder' },
-                              { id: 'newest', label: 'Neu' },
+                              { id: 'power', label: t('ali.dash.sortPower') },
+                              { id: 'members', label: t('ali.dash.sortMembers') },
+                              { id: 'newest', label: t('ali.dash.sortNewest') },
                             ] as const
                           ).map((opt) => (
                             <button
@@ -1654,13 +1647,13 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
 
                       {visibleAlliances.length === 0 ? (
                         <div className="ali-empty-state">
-                          Keine Allianzen gefunden.{' '}
+                          {t('ali.dash.noAlliancesFound')}{' '}
                           <button
                             type="button"
                             className="ali-link-btn"
                             onClick={() => setActiveTab('create')}
                           >
-                            Erste Allianz gründen →
+                            {t('ali.dash.createFirstLink')}
                           </button>
                         </div>
                       ) : (
@@ -1684,9 +1677,14 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                   </div>
                                   <p className="ali-dir-desc">{a.description}</p>
                                   <div className="ali-dir-meta mono">
-                                    Anführer: {a.leaderTribeName} · {a.memberCount}/{a.memberLimit}{' '}
-                                    Stämme · KK {a.totalPower.toLocaleString('de-DE')} · Gebiet R
-                                    {a.territoryRadius} · {a.totalSkillLevels} Skills
+                                    {t('ali.dash.dirMeta', {
+                                      leader: a.leaderTribeName,
+                                      count: a.memberCount,
+                                      limit: a.memberLimit,
+                                      power: a.totalPower.toLocaleString(),
+                                      radius: a.territoryRadius,
+                                      skills: a.totalSkillLevels,
+                                    })}
                                   </div>
                                 </div>
                                 <div className="ali-dir-actions">
@@ -1697,11 +1695,11 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                       disabled={busyKey !== null}
                                       onClick={() => void handleJoin(a.allianceId)}
                                     >
-                                      {isJoiningThis ? 'Tritt bei...' : 'Beitreten'}
+                                      {isJoiningThis ? t('ali.dash.joiningBtn') : t('ali.dash.joinBtn')}
                                     </button>
                                   ) : (
                                     <span className="ali-dir-status">
-                                      {isFull ? 'Voll' : 'Geschlossen'}
+                                      {isFull ? t('ali.dash.fullStatus') : t('ali.dash.closedStatus')}
                                     </span>
                                   )}
                                   <button
@@ -1712,7 +1710,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                       setOpen(false);
                                     }}
                                   >
-                                    Karte
+                                    {t('ali.ov.mapBtn')}
                                   </button>
                                 </div>
                               </article>
@@ -1729,24 +1727,19 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                 <div className="ali-stack">
                     <form className="ali-form ali-stack" onSubmit={handleCreateSubmit}>
                       <div className="ali-create-note">
-                        Als Gründer erhältst du automatisch <strong>Rang 5: Anführer</strong>. Dein
-                        Dorf bei{' '}
-                        <span className="mono">
-                          X:{homeTile.x} · Y:{homeTile.y}
-                        </span>{' '}
-                        bildet das Zentrum eures neuen Allianzgebiets.
+                        {t('ali.dash.createNote', { x: homeTile.x, y: homeTile.y })}
                       </div>
 
                       <div className="ali-form-grid">
                         <label className="ali-field">
-                          <span>Allianzname (3–32 Zeichen)</span>
+                          <span>{t('ali.dash.nameLabel')}</span>
                           <input
                             className="ali-input"
                             type="text"
                             required
                             minLength={3}
                             maxLength={32}
-                            placeholder="z. B. Caldera-Wächter"
+                            placeholder={t('ali.dash.namePlaceholder')}
                             value={createName}
                             aria-invalid={Boolean(createNameError)}
                             onChange={(e) => handleCreateNameChange(e.target.value)}
@@ -1763,7 +1756,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                           )}
                         </label>
                         <label className="ali-field">
-                          <span>Kürzel [TAG] (3 Großbuchstaben A-Z)</span>
+                          <span>{t('ali.dash.tagLabel')}</span>
                           <input
                             className="ali-input mono"
                             type="text"
@@ -1790,19 +1783,19 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                       </div>
 
                       <label className="ali-field">
-                        <span>Beschreibung (optional)</span>
+                        <span>{t('ali.dash.descLabel')}</span>
                         <textarea
                           className="ali-textarea"
                           rows={2}
                           maxLength={160}
-                          placeholder="Ziele, Spielstil oder Anforderungen deiner Allianz..."
+                          placeholder={t('ali.dash.descPlaceholder')}
                           value={createDesc}
                           onChange={(e) => setCreateDesc(e.target.value)}
                         />
                       </label>
 
                       <div className="ali-field">
-                        <span>Wappenfarbe</span>
+                        <span>{t('ali.dash.colorLabel')}</span>
                         <div className="ali-color-row">
                           {ALLIANCE_EMBLEM_COLORS.map((c) => (
                             <button
@@ -1825,15 +1818,13 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                           checked={createOpenJoin}
                           onChange={(e) => setCreateOpenJoin(e.target.checked)}
                         />
-                        <span>
-                          Offener Beitritt (Spieler dürfen über die Allianz-Suche direkt beitreten)
-                        </span>
+                        <span>{t('ali.dash.openJoinCheck')}</span>
                       </label>
 
                       <div className="ali-rank-preview">
-                        <span className="ali-rank-preview-title">5 Ränge in deiner Allianz:</span>
+                        <span className="ali-rank-preview-title">{t('ali.dash.ranksPreviewTitle')}</span>
                         <span className="ali-rank-preview-line">
-                          R5 Anführer · R4 Vize-Anführer · R3 Kriegsherr · R2 Jäger · R1 Rekrut
+                          {t('ali.dash.ranksPreviewList')}
                         </span>
                       </div>
 
@@ -1843,8 +1834,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                         disabled={busyKey === 'create'}
                       >
                         {busyKey === 'create'
-                          ? 'Allianz wird gegründet...'
-                          : 'Allianz jetzt gründen'}
+                          ? t('ali.dash.creatingBtn')
+                          : t('ali.dash.createSubmitBtn')}
                       </button>
                     </form>
                 </div>
@@ -1892,14 +1883,11 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                   <div className="ali-section ali-tradeforum-storage-card">
                     <div className="ali-section-head">
                       <div>
-                        <h3 className="ali-section-title">Dein Dorf-Lagerraum (Direkt-Tausch)</h3>
-                        <p className="ali-section-sub">
-                          Poste Rohstoff-Anfragen für deine Allianz oder tausche offene Gesuche anderer
-                          Mitglieder direkt mit 1 Klick aus deinem Lagerraum.
-                        </p>
+                        <h3 className="ali-section-title">{t('ali.trade.storageTitle')}</h3>
+                        <p className="ali-section-sub">{t('ali.trade.storageSub')}</p>
                       </div>
                       <span className="ali-tradeforum-badge mono">
-                        {openTradePostsTotalCount} offen
+                        {t('ali.trade.openCountBadge', { count: openTradePostsTotalCount })}
                       </span>
                     </div>
                     <div className="ali-tradeforum-storage-grid">
@@ -1911,9 +1899,11 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                               {ALLIANCE_RESOURCE_LABELS[rk]}
                             </span>
                             <strong className="ali-tradeforum-storage-val mono">
-                              {stock.toLocaleString('de-DE')}
+                              {stock.toLocaleString()}
                             </strong>
-                            <span className="ali-tradeforum-storage-sub">im Lagerraum</span>
+                            <span className="ali-tradeforum-storage-sub">
+                              {t('ali.trade.inStorage')}
+                            </span>
                           </div>
                         );
                       })}
@@ -1923,34 +1913,44 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                   {/* Neue Anfrage im Allianz-Handelsforum posten */}
                   <div className="ali-section ali-tradeforum-composer">
                     <div className="ali-section-head">
-                      <h3 className="ali-section-title">Neue Handelsanfrage posten</h3>
-                      <span className="ali-inline-meta">Sofort-Hinterlegung aus Lagerraum</span>
+                      <h3 className="ali-section-title">{t('ali.trade.postNewTitle')}</h3>
+                      <span className="ali-inline-meta">{t('ali.trade.instantEscrowMeta')}</span>
                     </div>
 
-                    <div className="ali-tradeforum-presets" role="group" aria-label="Schnellvorlagen">
-                      {TRADE_FORUM_PRESETS.map((preset, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          className="ali-tradeforum-preset-chip"
-                          onClick={() => {
-                            setTradeReqResource(preset.requestResource);
-                            setTradeReqAmountInput(String(preset.requestAmount));
-                            setTradeOfferResource(preset.offerResource);
-                            setTradeOfferAmountInput(String(preset.offerAmount));
-                            setTradeNoteInput(preset.note);
-                          }}
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
+                    <div className="ali-tradeforum-presets" role="group" aria-label={t('ali.trade.postNewTitle')}>
+                      {TRADE_FORUM_PRESETS.map((preset, idx) => {
+                        const presetLabel = t('ali.trade.headlineTpl', {
+                          reqAmt: preset.requestAmount,
+                          reqRes: ALLIANCE_RESOURCE_LABELS[preset.requestResource],
+                          offAmt: preset.offerAmount,
+                          offRes: ALLIANCE_RESOURCE_LABELS[preset.offerResource],
+                        });
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            className="ali-tradeforum-preset-chip"
+                            onClick={() => {
+                              setTradeReqResource(preset.requestResource);
+                              setTradeReqAmountInput(String(preset.requestAmount));
+                              setTradeOfferResource(preset.offerResource);
+                              setTradeOfferAmountInput(String(preset.offerAmount));
+                              setTradeNoteInput(presetLabel);
+                            }}
+                          >
+                            {presetLabel}
+                          </button>
+                        );
+                      })}
                     </div>
 
                     <form className="ali-tradeforum-form" onSubmit={handleCreateTradePost}>
                       <div className="ali-tradeforum-dual">
                         {/* SUCHE */}
                         <div className="ali-tradeforum-side is-request">
-                          <span className="ali-tradeforum-side-kicker">SUCHE (Benötigte Ressource)</span>
+                          <span className="ali-tradeforum-side-kicker">
+                            {t('ali.trade.requestKicker')}
+                          </span>
                           <div className="ali-tradeforum-res-pills">
                             {RESOURCE_KEYS.map((rk) => (
                               <button
@@ -1980,7 +1980,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                               step={50}
                               value={tradeReqAmountInput}
                               onChange={(e) => setTradeReqAmountInput(e.target.value)}
-                              aria-label="Gesuchte Menge"
+                              aria-label={t('ali.trade.requestKicker')}
                             />
                             <div className="ali-tradeforum-quick-amts">
                               {[250, 500, 1000].map((amt) => (
@@ -2004,9 +2004,15 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                         {/* BIETE */}
                         <div className="ali-tradeforum-side is-offer">
                           <div className="ali-tradeforum-side-top">
-                            <span className="ali-tradeforum-side-kicker">BIETE (Aus deinem Lagerraum)</span>
+                            <span className="ali-tradeforum-side-kicker">
+                              {t('ali.trade.offerKicker')}
+                            </span>
                             <span className="ali-tradeforum-avail mono">
-                              Verfügbar: {Math.floor(Number(resources[tradeOfferResource] || 0)).toLocaleString('de-DE')}
+                              {t('ali.trade.available', {
+                                amount: Math.floor(
+                                  Number(resources[tradeOfferResource] || 0)
+                                ).toLocaleString(),
+                              })}
                             </span>
                           </div>
                           <div className="ali-tradeforum-res-pills">
@@ -2038,7 +2044,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                               step={50}
                               value={tradeOfferAmountInput}
                               onChange={(e) => setTradeOfferAmountInput(e.target.value)}
-                              aria-label="Angebotene Menge"
+                              aria-label={t('ali.trade.offerKicker')}
                             />
                             <div className="ali-tradeforum-quick-amts">
                               {[250, 500, 1000].map((amt) => (
@@ -2061,18 +2067,27 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                           type="text"
                           className="ali-input"
                           maxLength={120}
-                          placeholder={`Notiz (optional), z. B. „Suche ${tradeReqAmountInput || 500} ${ALLIANCE_RESOURCE_LABELS[tradeReqResource]}, biete ${tradeOfferAmountInput || 500} ${ALLIANCE_RESOURCE_LABELS[tradeOfferResource]}“`}
+                          placeholder={t('ali.trade.notePlaceholder', {
+                            reqAmt: tradeReqAmountInput || 500,
+                            reqRes: ALLIANCE_RESOURCE_LABELS[tradeReqResource],
+                            offAmt: tradeOfferAmountInput || 500,
+                            offRes: ALLIANCE_RESOURCE_LABELS[tradeOfferResource],
+                          })}
                           value={tradeNoteInput}
                           onChange={(e) => setTradeNoteInput(e.target.value)}
                         />
                         <div className="ali-tradeforum-submit-bar">
                           <span className="ali-tradeforum-preview">
-                            Vorschau:{' '}
+                            {t('ali.trade.previewLabel')}{' '}
                             <strong>
-                              „Suche {Math.max(0, Math.floor(Number(tradeReqAmountInput) || 0))}{' '}
-                              {ALLIANCE_RESOURCE_LABELS[tradeReqResource]}, biete{' '}
-                              {Math.max(0, Math.floor(Number(tradeOfferAmountInput) || 0))}{' '}
-                              {ALLIANCE_RESOURCE_LABELS[tradeOfferResource]}“
+                              „
+                              {t('ali.trade.headlineTpl', {
+                                reqAmt: Math.max(0, Math.floor(Number(tradeReqAmountInput) || 0)),
+                                reqRes: ALLIANCE_RESOURCE_LABELS[tradeReqResource],
+                                offAmt: Math.max(0, Math.floor(Number(tradeOfferAmountInput) || 0)),
+                                offRes: ALLIANCE_RESOURCE_LABELS[tradeOfferResource],
+                              })}
+                              “
                             </strong>
                           </span>
                           <button
@@ -2086,8 +2101,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                             }
                           >
                             {busyKey === 'trade:post'
-                              ? 'Wird gepostet...'
-                              : 'Anfrage im Handelsforum posten'}
+                              ? t('ali.trade.postingBtn')
+                              : t('ali.trade.postSubmitBtn')}
                           </button>
                         </div>
                       </div>
@@ -2099,16 +2114,13 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                     <div className="ali-section-head">
                       <div>
                         <h3 className="ali-section-title">
-                          Offene Handelsanfragen ({openTradePosts.length})
+                          {t('ali.trade.openRequestsTitle', { count: openTradePosts.length })}
                         </h3>
-                        <p className="ali-section-sub">
-                          Ein Klick tauscht die gesuchte Ressource direkt aus deinem Dorf-Lagerraum gegen
-                          das hinterlegte Angebot.
-                        </p>
+                        <p className="ali-section-sub">{t('ali.trade.openRequestsSub')}</p>
                       </div>
                     </div>
 
-                    <div className="ali-activity-filters" role="group" aria-label="Handelsanfragen filtern">
+                    <div className="ali-activity-filters" role="group" aria-label={t('ali.trade.filterAll')}>
                       <button
                         type="button"
                         className={`ali-activity-filter-btn${
@@ -2116,7 +2128,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                         }`}
                         onClick={() => setTradeFilterResource('all')}
                       >
-                        <span>Alle Gesuche</span>
+                        <span>{t('ali.trade.filterAll')}</span>
                         <span className="mono">{openTradePostsTotalCount}</span>
                       </button>
                       {RESOURCE_KEYS.map((rk) => {
@@ -2132,7 +2144,9 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                             }`}
                             onClick={() => setTradeFilterResource(rk)}
                           >
-                            <span>Suche {ALLIANCE_RESOURCE_LABELS[rk]}</span>
+                            <span>
+                              {t('ali.trade.filterWant', { res: ALLIANCE_RESOURCE_LABELS[rk] })}
+                            </span>
                             <span className="mono">{cnt}</span>
                           </button>
                         );
@@ -2140,10 +2154,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                     </div>
 
                     {openTradePosts.length === 0 ? (
-                      <div className="ali-empty-state">
-                        Aktuell keine offenen Anfragen für diesen Filter. Poste oben deine eigene
-                        Ressourcen-Anfrage!
-                      </div>
+                      <div className="ali-empty-state">{t('ali.trade.emptyOpen')}</div>
                     ) : (
                       <div className="ali-tradeforum-list">
                         {openTradePosts.map((post) => {
@@ -2153,7 +2164,12 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                           );
                           const canAffordSwap = myStockForRequest >= post.requestAmount;
                           const isMine = post.creatorUid === session.uid;
-                          const headline = `Suche ${post.requestAmount.toLocaleString('de-DE')} ${ALLIANCE_RESOURCE_LABELS[post.requestResource]}, biete ${post.offerAmount.toLocaleString('de-DE')} ${ALLIANCE_RESOURCE_LABELS[post.offerResource]}`;
+                          const headline = t('ali.trade.headlineTpl', {
+                            reqAmt: post.requestAmount.toLocaleString(),
+                            reqRes: ALLIANCE_RESOURCE_LABELS[post.requestResource],
+                            offAmt: post.offerAmount.toLocaleString(),
+                            offRes: ALLIANCE_RESOURCE_LABELS[post.offerResource],
+                          });
 
                           return (
                             <article
@@ -2175,11 +2191,13 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                     {rMeta.code} · {rMeta.name}
                                   </span>
                                   {isMine && (
-                                    <span className="ali-tradeforum-mine-tag">Deine Anfrage</span>
+                                    <span className="ali-tradeforum-mine-tag">
+                                      {t('ali.trade.yourRequestTag')}
+                                    </span>
                                   )}
                                 </div>
                                 <span className="ali-activity-time mono">
-                                  {formatActivityTimestamp(post.createdAt)}
+                                  {formatActivityTimestamp(post.createdAt, t)}
                                 </span>
                               </div>
 
@@ -2191,10 +2209,10 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                               <div className="ali-tradeforum-exchange-row">
                                 <div className="ali-tradeforum-box is-give">
                                   <span className="ali-tradeforum-box-label">
-                                    Du gibst aus Lagerraum
+                                    {t('ali.trade.youGiveLabel')}
                                   </span>
                                   <strong className="ali-tradeforum-box-val mono">
-                                    −{post.requestAmount.toLocaleString('de-DE')}{' '}
+                                    −{post.requestAmount.toLocaleString()}{' '}
                                     {ALLIANCE_RESOURCE_LABELS[post.requestResource]}
                                   </strong>
                                   <span
@@ -2202,8 +2220,10 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                       canAffordSwap ? 'is-ok' : 'is-lack'
                                     }`}
                                   >
-                                    Im Lagerraum: {myStockForRequest.toLocaleString('de-DE')}{' '}
-                                    {ALLIANCE_RESOURCE_LABELS[post.requestResource]}
+                                    {t('ali.trade.inYourStorage', {
+                                      amount: myStockForRequest.toLocaleString(),
+                                      res: ALLIANCE_RESOURCE_LABELS[post.requestResource],
+                                    })}
                                   </span>
                                 </div>
 
@@ -2213,14 +2233,14 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
 
                                 <div className="ali-tradeforum-box is-get">
                                   <span className="ali-tradeforum-box-label">
-                                    Du erhältst sofort
+                                    {t('ali.trade.youGetLabel')}
                                   </span>
                                   <strong className="ali-tradeforum-box-val mono">
-                                    +{post.offerAmount.toLocaleString('de-DE')}{' '}
+                                    +{post.offerAmount.toLocaleString()}{' '}
                                     {ALLIANCE_RESOURCE_LABELS[post.offerResource]}
                                   </strong>
                                   <span className="ali-tradeforum-box-stock mono">
-                                    Direkt gutgeschrieben (+15 Allianz-XP)
+                                    {t('ali.trade.instantCreditHint')}
                                   </span>
                                 </div>
                               </div>
@@ -2233,10 +2253,19 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                   onClick={() => void handleAcceptTradePost(post)}
                                 >
                                   {busyKey === `trade:accept:${post.postId}`
-                                    ? 'Tausche aus Lagerraum...'
+                                    ? t('ali.trade.swappingBtn')
                                     : canAffordSwap
-                                    ? `Aus Lagerraum tauschen (−${post.requestAmount} ${ALLIANCE_RESOURCE_LABELS[post.requestResource]} / +${post.offerAmount} ${ALLIANCE_RESOURCE_LABELS[post.offerResource]})`
-                                    : `Nicht genug ${ALLIANCE_RESOURCE_LABELS[post.requestResource]} im Lagerraum (${myStockForRequest}/${post.requestAmount})`}
+                                    ? t('ali.trade.swapFromStorageBtn', {
+                                        reqAmt: post.requestAmount,
+                                        reqRes: ALLIANCE_RESOURCE_LABELS[post.requestResource],
+                                        offAmt: post.offerAmount,
+                                        offRes: ALLIANCE_RESOURCE_LABELS[post.offerResource],
+                                      })
+                                    : t('ali.trade.notEnoughInStorageBtn', {
+                                        res: ALLIANCE_RESOURCE_LABELS[post.requestResource],
+                                        have: myStockForRequest,
+                                        need: post.requestAmount,
+                                      })}
                                 </button>
 
                                 {(isMine || myRank >= 4) && (
@@ -2246,7 +2275,9 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                     disabled={busyKey !== null}
                                     onClick={() => void handleCancelTradePost(post)}
                                   >
-                                    {isMine ? 'Zurückziehen & erstatten' : 'Entfernen'}
+                                    {isMine
+                                      ? t('ali.trade.withdrawRefundBtn')
+                                      : t('ali.trade.removeBtn')}
                                   </button>
                                 )}
                               </div>
@@ -2262,24 +2293,25 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                     <div className="ali-section">
                       <div className="ali-section-head">
                         <h3 className="ali-section-title">
-                          Zuletzt getauschte Ressourcen ({completedTradePosts.length})
+                          {t('ali.trade.recentTitle', { count: completedTradePosts.length })}
                         </h3>
                       </div>
                       <div className="ali-tradeforum-history">
                         {completedTradePosts.map((post) => (
                           <div key={post.postId} className="ali-tradeforum-history-row">
                             <div className="ali-tradeforum-history-main">
-                              <strong>{post.acceptedByTribeName || 'Mitglied'}</strong> erfüllte die
-                              Anfrage von <strong>{post.creatorTribeName}</strong>:{' '}
+                              <strong>{post.acceptedByTribeName || t('alliance.tab.members')}</strong>{' '}
+                              {t('ali.trade.fulfilledText')}{' '}
+                              <strong>{post.creatorTribeName}</strong>:{' '}
                               <span className="mono">
-                                {post.requestAmount.toLocaleString('de-DE')}{' '}
+                                {post.requestAmount.toLocaleString()}{' '}
                                 {ALLIANCE_RESOURCE_LABELS[post.requestResource]} ⇄{' '}
-                                {post.offerAmount.toLocaleString('de-DE')}{' '}
+                                {post.offerAmount.toLocaleString()}{' '}
                                 {ALLIANCE_RESOURCE_LABELS[post.offerResource]}
                               </span>
                             </div>
                             <span className="ali-activity-time mono">
-                              {formatActivityTimestamp(post.completedAt || post.createdAt)}
+                              {formatActivityTimestamp(post.completedAt || post.createdAt, t)}
                             </span>
                           </div>
                         ))}
@@ -2294,21 +2326,19 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                 <div className="ali-activity-wrap">
                   <div className="ali-activity-head">
                     <div>
-                      <h3 className="ali-section-title">Allianz-Logbuch</h3>
-                      <p className="ali-section-sub">
-                        Chronologische Übersicht über Spenden, Mitglieder, abgeschlossene Projekte und Gebietsbauten.
-                      </p>
+                      <h3 className="ali-section-title">{t('ali.act.logTitle')}</h3>
+                      <p className="ali-section-sub">{t('ali.act.logSub')}</p>
                     </div>
                   </div>
 
-                  <div className="ali-activity-filters" role="group" aria-label="Aktivitäten filtern">
+                  <div className="ali-activity-filters" role="group" aria-label={t('ali.act.logTitle')}>
                     {(
                       [
-                        { id: 'all', label: 'Alle' },
-                        { id: 'donation', label: 'Spenden' },
-                        { id: 'member', label: 'Mitglieder' },
-                        { id: 'project', label: 'Projekte' },
-                        { id: 'territory', label: 'Gebiet' },
+                        { id: 'all', label: t('ali.act.catAll') },
+                        { id: 'donation', label: t('ali.act.catDonation') },
+                        { id: 'member', label: t('ali.act.catMember') },
+                        { id: 'project', label: t('ali.act.catProject') },
+                        { id: 'territory', label: t('ali.act.catTerritory') },
                       ] as Array<{ id: ActivityFilter; label: string }>
                     ).map((f) => (
                       <button
@@ -2324,9 +2354,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                   </div>
 
                   {filteredActivities.length === 0 ? (
-                    <div className="ali-empty-state">
-                      Noch keine Einträge in dieser Kategorie. Spenden, Beitritte, Skill-Ausbauten und Bauprojekte werden hier automatisch protokolliert.
-                    </div>
+                    <div className="ali-empty-state">{t('ali.act.emptyLog')}</div>
                   ) : (
                     <ol className="ali-activity-timeline">
                       {filteredActivities.map((entry) => {
@@ -2347,7 +2375,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                               <div className="ali-activity-top">
                                 <span className="ali-activity-title">{entry.title}</span>
                                 <span className="ali-activity-time mono">
-                                  {formatActivityTimestamp(entry.createdAt)}
+                                  {formatActivityTimestamp(entry.createdAt, t)}
                                 </span>
                               </div>
                               <p className="ali-activity-detail">{entry.detail}</p>
@@ -2359,7 +2387,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                     borderColor: meta.border,
                                   }}
                                 >
-                                  {meta.label}
+                                  {t(meta.labelKey)}
                                 </span>
                                 <span className="ali-activity-actor">{entry.actorName}</span>
                               </div>
@@ -2397,8 +2425,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                   <div className="ali-chat-list" ref={chatListRef}>
                     {allianceChat.length === 0 ? (
                       <div className="ali-empty-state">
-                        Noch keine Nachrichten im Allianz-Chat. Nur Mitglieder von [{myAlliance.tag}]{' '}
-                        können diesen privaten Kanal lesen.
+                        {t('ali.chat.empty', { tag: myAlliance.tag })}
                       </div>
                     ) : (
                       allianceChat.map((m) => {
@@ -2452,12 +2479,15 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                       className="ali-input"
                       type="text"
                       maxLength={240}
-                      placeholder={`Nachricht an [${myAlliance.tag}] ${myAlliance.name}...`}
+                      placeholder={t('ali.chat.placeholder', {
+                        tag: myAlliance.tag,
+                        name: myAlliance.name,
+                      })}
                       value={chatDraft}
                       onChange={(e) => setChatDraft(e.target.value)}
                     />
                     <button type="submit" className="ali-btn-primary ali-chat-send-btn">
-                      Senden
+                      {t('ali.chat.sendBtn')}
                     </button>
                   </form>
                 </div>

@@ -18755,15 +18755,15 @@ export function initGameRuntime(hooks = {}) {
 
         function formatFreeFinishLabel(sec) {
           const s = Math.max(30, Number(sec || 30));
-          if (s < 60) return `${s} Sek.`;
+          if (s < 60) return t('vip.secAbbr', { s });
           const m = Math.floor(s / 60);
           const rem = s % 60;
-          return rem > 0 ? `${m}m ${rem}s` : `${m} Min.`;
+          return rem > 0 ? t('vip.minSecAbbr', { m, s: rem }) : t('vip.minAbbr', { m });
         }
 
         function claimDailyVipPoints() {
           if (!canClaimDailyVipPoints()) {
-            showToast('Tägliche VIP-Punkte wurden heute bereits abgeholt.', 'info');
+            showToast(t('vip.toast.alreadyClaimed'), 'info');
             return;
           }
           const infoBefore = getVipInfo();
@@ -18775,9 +18775,16 @@ export function initGameRuntime(hooks = {}) {
           SoundFX.play('complete');
           if (infoAfter.level > infoBefore.level) {
             currentVipPreviewLevel = Math.min(VIP_LEVELS.length, infoAfter.level + 1);
-            showToast(`VIP-Stufe ${infoAfter.level} (${infoAfter.current.title}) erreicht! (+${dailyPts} VIP-Punkte)`, 'ok');
+            showToast(
+              t('vip.toast.levelReached', {
+                level: infoAfter.level,
+                title: infoAfter.current.title,
+                pts: dailyPts.toLocaleString('de-DE'),
+              }),
+              'ok'
+            );
           } else {
-            showToast(`Tägliche VIP-Gabe abgeholt: +${dailyPts} VIP-Punkte!`, 'ok');
+            showToast(t('vip.toast.dailyClaimed', { pts: dailyPts }), 'ok');
           }
           saveState();
           renderAll();
@@ -18790,7 +18797,7 @@ export function initGameRuntime(hooks = {}) {
           const owned = Math.max(0, Math.floor(Number((state.inventory && state.inventory[itemId]) || 0)));
           if (owned <= 0) {
             SoundFX.play('warn');
-            showToast(`Keine ${def.name} im Rucksack vorhanden.`, 'warn');
+            showToast(t('vip.toast.noTokenInBag', { name: def.name }), 'warn');
             return;
           }
           const countToUse = useAll ? owned : 1;
@@ -18803,9 +18810,23 @@ export function initGameRuntime(hooks = {}) {
           SoundFX.play('complete');
           if (infoAfter.level > infoBefore.level) {
             currentVipPreviewLevel = Math.min(VIP_LEVELS.length, infoAfter.level + 1);
-            showToast(`VIP-Stufe ${infoAfter.level} (${infoAfter.current.title}) erreicht! (+${ptsGain.toLocaleString('de-DE')} VIP-Punkte)`, 'ok');
+            showToast(
+              t('vip.toast.levelReached', {
+                level: infoAfter.level,
+                title: infoAfter.current.title,
+                pts: ptsGain.toLocaleString('de-DE'),
+              }),
+              'ok'
+            );
           } else {
-            showToast(`+${ptsGain.toLocaleString('de-DE')} VIP-Punkte durch ${countToUse}× ${def.name} erhalten!`, 'ok');
+            showToast(
+              t('vip.toast.tokenUsed', {
+                pts: ptsGain.toLocaleString('de-DE'),
+                count: countToUse,
+                name: def.name,
+              }),
+              'ok'
+            );
           }
           saveState();
           renderAll();
@@ -18822,7 +18843,13 @@ export function initGameRuntime(hooks = {}) {
           const curSap = Math.max(0, Math.floor(Number(state.sapphires || 0)));
           if (curSap < cost) {
             SoundFX.play('warn');
-            showToast(`Nicht genug Saphire (${curSap.toLocaleString('de-DE')}/${cost.toLocaleString('de-DE')} benötigt).`, 'warn');
+            showToast(
+              t('vip.toast.notEnoughSapphires', {
+                have: curSap.toLocaleString('de-DE'),
+                need: cost.toLocaleString('de-DE'),
+              }),
+              'warn'
+            );
             return;
           }
           const infoBefore = getVipInfo();
@@ -18832,9 +18859,22 @@ export function initGameRuntime(hooks = {}) {
           SoundFX.play('complete');
           if (infoAfter.level > infoBefore.level) {
             currentVipPreviewLevel = Math.min(VIP_LEVELS.length, infoAfter.level + 1);
-            showToast(`VIP-Stufe ${infoAfter.level} (${infoAfter.current.title}) erreicht! (+${pts.toLocaleString('de-DE')} VIP-Punkte)`, 'ok');
+            showToast(
+              t('vip.toast.levelReached', {
+                level: infoAfter.level,
+                title: infoAfter.current.title,
+                pts: pts.toLocaleString('de-DE'),
+              }),
+              'ok'
+            );
           } else {
-            showToast(`+${pts.toLocaleString('de-DE')} VIP-Punkte für ${cost.toLocaleString('de-DE')} Saphire erworben!`, 'ok');
+            showToast(
+              t('vip.toast.sapphiresBought', {
+                pts: pts.toLocaleString('de-DE'),
+                cost: cost.toLocaleString('de-DE'),
+              }),
+              'ok'
+            );
           }
           saveState();
           renderAll();
@@ -18858,10 +18898,10 @@ export function initGameRuntime(hooks = {}) {
             <div class="vip-modal-wrap vip-upgrade-modal-wrap">
               <div class="modal-head vip-modal-head">
                 <div class="vip-head-title-group">
-                  <button type="button" class="vip-back-btn" id="btnBackToVipModal" aria-label="Zurück zur VIP-Übersicht">← Zurück</button>
+                  <button type="button" class="vip-back-btn" id="btnBackToVipModal" aria-label="${escapeHtmlMp(t('vip.backAria'))}">${escapeHtmlMp(t('vip.backBtn'))}</button>
                   <div>
-                    <div class="vip-eyebrow">VIP-PUNKTE AUFLADEN</div>
-                    <h3>Aufwertungs-Option wählen</h3>
+                    <div class="vip-eyebrow">${escapeHtmlMp(t('vip.upgradeEyebrow'))}</div>
+                    <h3>${escapeHtmlMp(t('vip.upgradeTitle'))}</h3>
                   </div>
                 </div>
                 <div class="vip-head-right">
@@ -18869,7 +18909,7 @@ export function initGameRuntime(hooks = {}) {
                     ${renderSapphireSvg(14)}
                     <span>${curSapphires.toLocaleString('de-DE')}</span>
                   </div>
-                  <button class="sheet-close" id="btnCloseCenterModal" aria-label="Schließen">✕</button>
+                  <button class="sheet-close" id="btnCloseCenterModal" aria-label="${escapeHtmlMp(t('common.close'))}">✕</button>
                 </div>
               </div>
 
@@ -18880,12 +18920,12 @@ export function initGameRuntime(hooks = {}) {
                     ${
                       vip.next
                         ? `<span class="vip-rank-arrow">→</span><span class="vip-rank-chip next">VIP ${vip.next.level} (${escapeHtmlMp(vip.next.title)})</span>`
-                        : `<span class="vip-rank-chip max">MAXIMALE STUFE ERREICHT</span>`
+                        : `<span class="vip-rank-chip max">${escapeHtmlMp(t('vip.maxLevelReachedChip'))}</span>`
                     }
                   </div>
                   <div class="vip-points-readout mono">
                     <strong>${vip.points.toLocaleString('de-DE')}</strong>
-                    <span>/ ${vip.next ? vip.next.reqPoints.toLocaleString('de-DE') : curDef.reqPoints.toLocaleString('de-DE')} VIP-Punkte</span>
+                    <span>/ ${vip.next ? vip.next.reqPoints.toLocaleString('de-DE') : curDef.reqPoints.toLocaleString('de-DE')} ${escapeHtmlMp(t('vip.pointsLabel'))}</span>
                   </div>
                 </div>
                 <div class="vip-prog-track">
@@ -18894,21 +18934,24 @@ export function initGameRuntime(hooks = {}) {
                 <div class="vip-progress-foot">
                   <span>${
                     vip.next
-                      ? `Noch <strong class="mono">${vip.pointsNeededForNext.toLocaleString('de-DE')} VIP-Punkte</strong> bis VIP ${vip.next.level}`
-                      : 'Maximale VIP-Stufe erreicht!'
+                      ? t('vip.pointsNeededNext', {
+                          pts: `<strong class="mono">${vip.pointsNeededForNext.toLocaleString('de-DE')} ${escapeHtmlMp(t('vip.pointsLabel'))}</strong>`,
+                          next: vip.next.level,
+                        })
+                      : escapeHtmlMp(t('vip.maxLevelReachedText'))
                   }</span>
                 </div>
               </div>
 
               <div class="vip-upgrade-choice-section">
-                <div class="vip-choice-group-title">1. VIP-Punkte-Token aus dem Rucksack einsetzen</div>
+                <div class="vip-choice-group-title">${escapeHtmlMp(t('vip.choice1Title'))}</div>
                 <div class="vip-upgrade-grid">
                   <div class="vip-up-card">
                     <div class="vip-up-top-row">
                       <div class="vip-up-icon">${getInventoryIconSVG('vipToken100')}</div>
                       <div class="vip-up-info">
-                        <strong>VIP-Punkte-Token (+100)</strong>
-                        <span class="mono">Besitz: ${token100Count}×</span>
+                        <strong>${escapeHtmlMp(t('vip.token100Name'))}</strong>
+                        <span class="mono">${escapeHtmlMp(t('vip.ownedCount', { count: token100Count }))}</span>
                       </div>
                     </div>
                     <div class="vip-up-btn-row">
@@ -18919,7 +18962,7 @@ export function initGameRuntime(hooks = {}) {
                         data-vip-use-all="0"
                         ${token100Count > 0 ? '' : 'disabled'}
                       >
-                        ${token100Count > 0 ? '1× nutzen (+100)' : 'Nicht vorrätig (0)'}
+                        ${escapeHtmlMp(token100Count > 0 ? t('vip.useOne100') : t('vip.outOfStock'))}
                       </button>
                       ${
                         token100Count > 1
@@ -18929,7 +18972,12 @@ export function initGameRuntime(hooks = {}) {
                               data-vip-use-token="vipToken100"
                               data-vip-use-all="1"
                             >
-                              Alle (${token100Count}× = +${(token100Count * 100).toLocaleString('de-DE')})
+                              ${escapeHtmlMp(
+                                t('vip.useAllTokens', {
+                                  count: token100Count,
+                                  pts: (token100Count * 100).toLocaleString('de-DE'),
+                                })
+                              )}
                             </button>`
                           : ''
                       }
@@ -18940,8 +18988,8 @@ export function initGameRuntime(hooks = {}) {
                     <div class="vip-up-top-row">
                       <div class="vip-up-icon">${getInventoryIconSVG('vipToken500')}</div>
                       <div class="vip-up-info">
-                        <strong>Großes VIP-Token (+500)</strong>
-                        <span class="mono">Besitz: ${token500Count}×</span>
+                        <strong>${escapeHtmlMp(t('vip.token500Name'))}</strong>
+                        <span class="mono">${escapeHtmlMp(t('vip.ownedCount', { count: token500Count }))}</span>
                       </div>
                     </div>
                     <div class="vip-up-btn-row">
@@ -18952,7 +19000,7 @@ export function initGameRuntime(hooks = {}) {
                         data-vip-use-all="0"
                         ${token500Count > 0 ? '' : 'disabled'}
                       >
-                        ${token500Count > 0 ? '1× nutzen (+500)' : 'Nicht vorrätig (0)'}
+                        ${escapeHtmlMp(token500Count > 0 ? t('vip.useOne500') : t('vip.outOfStock'))}
                       </button>
                       ${
                         token500Count > 1
@@ -18962,7 +19010,12 @@ export function initGameRuntime(hooks = {}) {
                               data-vip-use-token="vipToken500"
                               data-vip-use-all="1"
                             >
-                              Alle (${token500Count}× = +${(token500Count * 500).toLocaleString('de-DE')})
+                              ${escapeHtmlMp(
+                                t('vip.useAllTokens', {
+                                  count: token500Count,
+                                  pts: (token500Count * 500).toLocaleString('de-DE'),
+                                })
+                              )}
                             </button>`
                           : ''
                       }
@@ -18970,14 +19023,14 @@ export function initGameRuntime(hooks = {}) {
                   </div>
                 </div>
 
-                <div class="vip-choice-group-title" style="margin-top:4px;">2. VIP-Punkte direkt mit Saphiren erwerben</div>
+                <div class="vip-choice-group-title" style="margin-top:4px;">${escapeHtmlMp(t('vip.choice2Title'))}</div>
                 <div class="vip-upgrade-grid">
                   <div class="vip-up-card is-sapphire">
                     <div class="vip-up-top-row">
                       <div class="vip-up-icon">${renderSapphireSvg(26)}</div>
                       <div class="vip-up-info">
-                        <strong>+100 VIP-Punkte</strong>
-                        <span class="mono">Kleines Paket</span>
+                        <strong>+100 ${escapeHtmlMp(t('vip.pointsLabel'))}</strong>
+                        <span class="mono">${escapeHtmlMp(t('vip.smallPack'))}</span>
                       </div>
                     </div>
                     <button
@@ -18988,7 +19041,7 @@ export function initGameRuntime(hooks = {}) {
                       ${curSapphires >= 50 ? '' : 'disabled'}
                     >
                       ${renderSapphireSvg(13)}
-                      <span>50 Saphire</span>
+                      <span>${escapeHtmlMp(t('vip.sapphiresCost', { cost: '50' }))}</span>
                     </button>
                   </div>
 
@@ -18996,8 +19049,8 @@ export function initGameRuntime(hooks = {}) {
                     <div class="vip-up-top-row">
                       <div class="vip-up-icon">${renderSapphireSvg(26)}</div>
                       <div class="vip-up-info">
-                        <strong>+500 VIP-Punkte</strong>
-                        <span class="mono">10% Saphir-Rabatt</span>
+                        <strong>+500 ${escapeHtmlMp(t('vip.pointsLabel'))}</strong>
+                        <span class="mono">${escapeHtmlMp(t('vip.discount10'))}</span>
                       </div>
                     </div>
                     <button
@@ -19008,7 +19061,7 @@ export function initGameRuntime(hooks = {}) {
                       ${curSapphires >= 225 ? '' : 'disabled'}
                     >
                       ${renderSapphireSvg(13)}
-                      <span>225 Saphire</span>
+                      <span>${escapeHtmlMp(t('vip.sapphiresCost', { cost: '225' }))}</span>
                     </button>
                   </div>
 
@@ -19016,8 +19069,8 @@ export function initGameRuntime(hooks = {}) {
                     <div class="vip-up-top-row">
                       <div class="vip-up-icon">${renderSapphireSvg(26)}</div>
                       <div class="vip-up-info">
-                        <strong>+2.500 VIP-Punkte</strong>
-                        <span class="mono">20% Saphir-Rabatt</span>
+                        <strong>+2.500 ${escapeHtmlMp(t('vip.pointsLabel'))}</strong>
+                        <span class="mono">${escapeHtmlMp(t('vip.discount20'))}</span>
                       </div>
                     </div>
                     <button
@@ -19028,7 +19081,7 @@ export function initGameRuntime(hooks = {}) {
                       ${curSapphires >= 1000 ? '' : 'disabled'}
                     >
                       ${renderSapphireSvg(13)}
-                      <span>1.000 Saphire</span>
+                      <span>${escapeHtmlMp(t('vip.sapphiresCost', { cost: '1.000' }))}</span>
                     </button>
                   </div>
 
@@ -19038,8 +19091,8 @@ export function initGameRuntime(hooks = {}) {
                           <div class="vip-up-top-row">
                             <div class="vip-up-icon">${renderSapphireSvg(26)}</div>
                             <div class="vip-up-info">
-                              <strong>Sofort auf VIP ${vip.next.level}</strong>
-                              <span class="mono">+${neededNext.toLocaleString('de-DE')} Pkt. benötigt</span>
+                              <strong>${escapeHtmlMp(t('vip.instantToVip', { next: vip.next.level }))}</strong>
+                              <span class="mono">${escapeHtmlMp(t('vip.pointsRequiredShort', { pts: neededNext.toLocaleString('de-DE') }))}</span>
                             </div>
                           </div>
                           <button
@@ -19050,7 +19103,7 @@ export function initGameRuntime(hooks = {}) {
                             ${curSapphires >= fillNextSapCost ? '' : 'disabled'}
                           >
                             ${renderSapphireSvg(13)}
-                            <span>${fillNextSapCost.toLocaleString('de-DE')} Saphire</span>
+                            <span>${escapeHtmlMp(t('vip.sapphiresCost', { cost: fillNextSapCost.toLocaleString('de-DE') }))}</span>
                           </button>
                         </div>`
                       : ''
@@ -19082,45 +19135,45 @@ export function initGameRuntime(hooks = {}) {
 
           const bonusRows = [
             {
-              label: 'Rohstoff-Produktion (Dorf & Sammeln)',
+              label: t('vip.bonus.resProd'),
               curVal: `+${curDef.resProdPct}%`,
               prevVal: `+${previewDef.resProdPct}%`,
               diff: previewDef.resProdPct - curDef.resProdPct
             },
             {
-              label: 'Bau-Geschwindigkeit',
+              label: t('vip.bonus.buildSpeed'),
               curVal: `+${curDef.buildSpeedPct}%`,
               prevVal: `+${previewDef.buildSpeedPct}%`,
               diff: previewDef.buildSpeedPct - curDef.buildSpeedPct
             },
             {
-              label: 'Forschungs-Tempo',
+              label: t('vip.bonus.researchSpeed'),
               curVal: `+${curDef.researchSpeedPct}%`,
               prevVal: `+${previewDef.researchSpeedPct}%`,
               diff: previewDef.researchSpeedPct - curDef.researchSpeedPct
             },
             {
-              label: 'Truppen- & Marschgeschwindigkeit',
+              label: t('vip.bonus.marchSpeed'),
               curVal: `+${curDef.marchSpeedPct}%`,
               prevVal: `+${previewDef.marchSpeedPct}%`,
               diff: previewDef.marchSpeedPct - curDef.marchSpeedPct
             },
             {
-              label: 'Truppen-Kampfkraft',
+              label: t('vip.bonus.troopPower'),
               curVal: `+${curDef.troopPowerPct}%`,
               prevVal: `+${previewDef.troopPowerPct}%`,
               diff: previewDef.troopPowerPct - curDef.troopPowerPct
             },
             {
-              label: 'Sofort-Bau (Gratis-Schwelle)',
+              label: t('vip.bonus.freeFinish'),
               curVal: formatFreeFinishLabel(curDef.freeFinishSec),
               prevVal: formatFreeFinishLabel(previewDef.freeFinishSec),
               diff: previewDef.freeFinishSec - curDef.freeFinishSec
             },
             {
-              label: 'Zusätzliche Marsch-Warteschlange',
-              curVal: curDef.extraMarchSlot > 0 ? `+${curDef.extraMarchSlot} Marsch` : '—',
-              prevVal: previewDef.extraMarchSlot > 0 ? `+${previewDef.extraMarchSlot} Marsch` : '—',
+              label: t('vip.bonus.extraMarchSlot'),
+              curVal: curDef.extraMarchSlot > 0 ? t('vip.bonus.extraMarchVal', { n: curDef.extraMarchSlot }) : '—',
+              prevVal: previewDef.extraMarchSlot > 0 ? t('vip.bonus.extraMarchVal', { n: previewDef.extraMarchSlot }) : '—',
               diff: previewDef.extraMarchSlot - curDef.extraMarchSlot
             }
           ];
@@ -19129,13 +19182,13 @@ export function initGameRuntime(hooks = {}) {
             .map(
               (r) => `
               <div class="vip-bonus-row ${r.diff > 0 ? 'has-upgrade' : ''}">
-                <span class="vip-bonus-label">${r.label}</span>
+                <span class="vip-bonus-label">${escapeHtmlMp(r.label)}</span>
                 <div class="vip-bonus-vals mono">
-                  <span class="vip-val-cur">${r.curVal}</span>
+                  <span class="vip-val-cur">${escapeHtmlMp(r.curVal)}</span>
                   ${
                     previewDef.level !== curDef.level
                       ? `<span class="vip-val-arrow">→</span>
-                         <span class="vip-val-prev ${r.diff > 0 ? 'is-higher' : ''}">${r.prevVal}</span>`
+                         <span class="vip-val-prev ${r.diff > 0 ? 'is-higher' : ''}">${escapeHtmlMp(r.prevVal)}</span>`
                       : ''
                   }
                 </div>
@@ -19170,7 +19223,7 @@ export function initGameRuntime(hooks = {}) {
                     </svg>
                   </div>
                   <div>
-                    <div class="vip-eyebrow">STAMMES-PRIVILEGIEN &amp; AUTOMATISCHE BONI</div>
+                    <div class="vip-eyebrow">${escapeHtmlMp(t('vip.eyebrow'))}</div>
                     <h3>VIP ${vip.level} · ${escapeHtmlMp(curDef.title)}</h3>
                   </div>
                 </div>
@@ -19179,7 +19232,7 @@ export function initGameRuntime(hooks = {}) {
                     ${renderSapphireSvg(14)}
                     <span>${curSapphires.toLocaleString('de-DE')}</span>
                   </div>
-                  <button class="sheet-close" id="btnCloseCenterModal" aria-label="Schließen">✕</button>
+                  <button class="sheet-close" id="btnCloseCenterModal" aria-label="${escapeHtmlMp(t('common.close'))}">✕</button>
                 </div>
               </div>
 
@@ -19190,12 +19243,12 @@ export function initGameRuntime(hooks = {}) {
                     ${
                       vip.next
                         ? `<span class="vip-rank-arrow">→</span><span class="vip-rank-chip next">VIP ${vip.next.level} (${escapeHtmlMp(vip.next.title)})</span>`
-                        : `<span class="vip-rank-chip max">MAXIMALE STUFE ERREICHT</span>`
+                        : `<span class="vip-rank-chip max">${escapeHtmlMp(t('vip.maxLevelReachedChip'))}</span>`
                     }
                   </div>
                   <div class="vip-points-readout mono">
                     <strong>${vip.points.toLocaleString('de-DE')}</strong>
-                    <span>/ ${vip.next ? vip.next.reqPoints.toLocaleString('de-DE') : curDef.reqPoints.toLocaleString('de-DE')} VIP-Punkte</span>
+                    <span>/ ${vip.next ? vip.next.reqPoints.toLocaleString('de-DE') : curDef.reqPoints.toLocaleString('de-DE')} ${escapeHtmlMp(t('vip.pointsLabel'))}</span>
                   </div>
                 </div>
                 <div class="vip-prog-track">
@@ -19204,8 +19257,11 @@ export function initGameRuntime(hooks = {}) {
                 <div class="vip-progress-foot">
                   <span>${
                     vip.next
-                      ? `Noch <strong class="mono">${vip.pointsNeededForNext.toLocaleString('de-DE')} VIP-Punkte</strong> bis VIP ${vip.next.level}`
-                      : 'Alle VIP-Privilegien auf höchster Stufe freigeschaltet!'
+                      ? t('vip.pointsNeededNext', {
+                          pts: `<strong class="mono">${vip.pointsNeededForNext.toLocaleString('de-DE')} ${escapeHtmlMp(t('vip.pointsLabel'))}</strong>`,
+                          next: vip.next.level,
+                        })
+                      : escapeHtmlMp(t('vip.allPrivilegesUnlocked'))
                   }</span>
                   <button
                     type="button"
@@ -19213,20 +19269,20 @@ export function initGameRuntime(hooks = {}) {
                     id="btnVipDailyClaim"
                     ${dailyClaimReady ? '' : 'disabled'}
                   >
-                    ${
+                    ${escapeHtmlMp(
                       dailyClaimReady
-                        ? `🎁 Gratis +${dailyPtsAmount} VIP-Punkte abholen`
-                        : '✓ Tägliche Punkte abgeholt'
-                    }
+                        ? t('vip.claimDailyFree', { pts: dailyPtsAmount })
+                        : t('vip.dailyClaimedBtn')
+                    )}
                   </button>
                 </div>
               </div>
 
               <div class="vip-active-summary-strip">
-                <span class="vip-summary-chip">⚡ Produktion +${curDef.resProdPct}%</span>
-                <span class="vip-summary-chip">🔨 Bau +${curDef.buildSpeedPct}%</span>
-                <span class="vip-summary-chip">🦖 Marsch +${curDef.marchSpeedPct}%</span>
-                <span class="vip-summary-chip">⚔ Kampfkraft +${curDef.troopPowerPct}%</span>
+                <span class="vip-summary-chip">${escapeHtmlMp(t('vip.chip.prod', { pct: curDef.resProdPct }))}</span>
+                <span class="vip-summary-chip">${escapeHtmlMp(t('vip.chip.build', { pct: curDef.buildSpeedPct }))}</span>
+                <span class="vip-summary-chip">${escapeHtmlMp(t('vip.chip.march', { pct: curDef.marchSpeedPct }))}</span>
+                <span class="vip-summary-chip">${escapeHtmlMp(t('vip.chip.power', { pct: curDef.troopPowerPct }))}</span>
               </div>
 
               <div class="vip-level-selector">
@@ -19235,7 +19291,7 @@ export function initGameRuntime(hooks = {}) {
                   class="vip-nav-arrow"
                   data-vip-preview="${Math.max(1, previewDef.level - 1)}"
                   ${previewDef.level <= 1 ? 'disabled' : ''}
-                  aria-label="Vorherige VIP-Stufe"
+                  aria-label="${escapeHtmlMp(t('vip.prevLevelAria'))}"
                 >◀</button>
                 <div class="vip-level-steps-scroll">
                   ${levelPillsHtml}
@@ -19245,18 +19301,22 @@ export function initGameRuntime(hooks = {}) {
                   class="vip-nav-arrow"
                   data-vip-preview="${Math.min(maxVipLvl, previewDef.level + 1)}"
                   ${previewDef.level >= maxVipLvl ? 'disabled' : ''}
-                  aria-label="Nächste VIP-Stufe"
+                  aria-label="${escapeHtmlMp(t('vip.nextLevelAria'))}"
                 >▶</button>
               </div>
 
               <div class="vip-bonuses-card">
                 <div class="vip-bonuses-head">
-                  <span>Aktive Boni (VIP ${curDef.level})</span>
-                  <span>${
+                  <span>${escapeHtmlMp(t('vip.activeBonusesHead', { level: curDef.level }))}</span>
+                  <span>${escapeHtmlMp(
                     previewDef.level !== curDef.level
-                      ? `Vorschau: VIP ${previewDef.level} (${escapeHtmlMp(previewDef.title)} · ab ${previewDef.reqPoints.toLocaleString('de-DE')} Pkt.)`
-                      : `Stufe VIP ${curDef.level} aktiv`
-                  }</span>
+                      ? t('vip.previewHead', {
+                          level: previewDef.level,
+                          title: previewDef.title,
+                          pts: previewDef.reqPoints.toLocaleString('de-DE'),
+                        })
+                      : t('vip.levelActiveHead', { level: curDef.level })
+                  )}</span>
                 </div>
                 <div class="vip-bonuses-list">
                   ${bonusRowsHtml}
@@ -19268,12 +19328,16 @@ export function initGameRuntime(hooks = {}) {
                   <div class="vip-open-upgrade-left">
                     <span class="vip-open-upgrade-plus">⊕</span>
                     <div class="vip-open-upgrade-texts">
-                      <strong>VIP-Punkte aufwerten</strong>
-                      <span>VIP-Token oder Saphire im Auswahlfenster einsetzen</span>
+                      <strong>${escapeHtmlMp(t('vip.upgradeVipPointsBtn'))}</strong>
+                      <span>${escapeHtmlMp(t('vip.upgradeVipPointsSub'))}</span>
                     </div>
                   </div>
                   <span class="vip-open-upgrade-badge mono">
-                    ${totalTokens > 0 ? `${totalTokens}× Token bereit` : `${curSapphires.toLocaleString('de-DE')} Saphire`} →
+                    ${escapeHtmlMp(
+                      totalTokens > 0
+                        ? t('vip.tokensReadyBadge', { count: totalTokens })
+                        : t('vip.sapphiresCost', { cost: curSapphires.toLocaleString('de-DE') })
+                    )} →
                   </span>
                 </button>
               </div>

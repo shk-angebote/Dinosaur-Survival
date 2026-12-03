@@ -10,6 +10,13 @@
 
 import type { ResourceKey } from './apiTypes';
 import type { MailRewardItem } from './mailboxStore';
+import {
+  getInventoryItemDisplay,
+  getLanguage,
+  getOfferPackageDisplayMeta,
+  getResourceDisplayLabel,
+  t,
+} from './i18n';
 
 export type OfferTabId = 'starter' | 'growth' | 'special';
 
@@ -62,6 +69,19 @@ export const OFFER_TABS: OfferTabDefinition[] = [
     accentColor: '#fbbf24',
   },
 ];
+
+for (const tab of OFFER_TABS) {
+  Object.defineProperties(tab, {
+    label: {
+      get: () => t(`offers.tab.${tab.id}`),
+      enumerable: true,
+    },
+    subtitle: {
+      get: () => t(`offers.tab.${tab.id}.sub`),
+      enumerable: true,
+    },
+  });
+}
 
 export const OFFER_PACKAGES: OfferPackageDefinition[] = [
   // ==================== TAB 1: STARTERPAKETE ====================
@@ -305,16 +325,50 @@ export const OFFER_PACKAGES: OfferPackageDefinition[] = [
   },
 ];
 
+for (const pkg of OFFER_PACKAGES) {
+  const fallback = {
+    title: pkg.title,
+    subtitle: pkg.subtitle,
+    highlight: pkg.highlight,
+    valueBadge: pkg.valueBadge,
+    limitLabel: pkg.limitLabel,
+  };
+  Object.defineProperties(pkg, {
+    title: {
+      get: () => getOfferPackageDisplayMeta(pkg.id, fallback).title,
+      enumerable: true,
+    },
+    subtitle: {
+      get: () => getOfferPackageDisplayMeta(pkg.id, fallback).subtitle,
+      enumerable: true,
+    },
+    highlight: {
+      get: () => getOfferPackageDisplayMeta(pkg.id, fallback).highlight,
+      enumerable: true,
+    },
+    valueBadge: {
+      get: () => getOfferPackageDisplayMeta(pkg.id, fallback).valueBadge,
+      enumerable: true,
+    },
+    limitLabel: {
+      get: () => getOfferPackageDisplayMeta(pkg.id, fallback).limitLabel,
+      enumerable: true,
+    },
+  });
+  if (pkg.items) {
+    for (const item of pkg.items) {
+      const fbLabel = item.label;
+      Object.defineProperty(item, 'label', {
+        get: () => getInventoryItemDisplay({ id: item.id, name: fbLabel }).name,
+        enumerable: true,
+      });
+    }
+  }
+}
+
 const OFFER_PURCHASES_STORAGE_KEY = 'glut_basalt_offer_purchases_v1';
 const OFFER_SEEN_VERSION_KEY = 'glut_basalt_offers_seen_v1';
 const CURRENT_OFFERS_CATALOG_VERSION = '2026-v1';
-
-const RESOURCE_NAMES_DE: Record<ResourceKey, string> = {
-  meat: 'Fleisch',
-  wood: 'Holz',
-  stone: 'Basalt/Stein',
-  fur: 'Fell',
-};
 
 function normalizePlayerKey(playerId?: string | null): string {
   const clean = String(playerId || 'LOCAL_PLAYER').trim().toUpperCase();
@@ -416,16 +470,16 @@ export interface OfferPurchaseResult {
 export function formatOfferRewardSummaryLines(pkg: OfferPackageDefinition): string[] {
   const lines: string[] = [];
   if (pkg.unlocksSecondBuildQueue) {
-    lines.push('2. Bauschleife dauerhaft freigeschaltet');
+    lines.push(`${t('offers.secondBuildQueue')} (${t('offers.permanentActive')})`);
   }
   if (pkg.sapphires && pkg.sapphires > 0) {
-    lines.push(`${pkg.sapphires.toLocaleString('de-DE')} Saphire`);
+    lines.push(`${pkg.sapphires.toLocaleString('de-DE')} ${t('offers.sapphires')}`);
   }
   if (pkg.resources) {
     for (const [resKey, amount] of Object.entries(pkg.resources)) {
       const qty = Math.max(0, Math.floor(Number(amount || 0)));
       if (qty > 0) {
-        lines.push(`${qty.toLocaleString('de-DE')} ${RESOURCE_NAMES_DE[resKey as ResourceKey] || resKey}`);
+        lines.push(`${qty.toLocaleString('de-DE')} ${getResourceDisplayLabel(resKey)}`);
       }
     }
   }
@@ -458,7 +512,7 @@ export function executeOfferTestPurchase(opts: {
   if (!pkg) {
     return {
       ok: false,
-      message: 'Das ausgewählte Paket wurde nicht gefunden.',
+      message: t('offers.msg.notFound'),
       nextCounts: currentCounts,
     };
   }
@@ -467,7 +521,7 @@ export function executeOfferTestPurchase(opts: {
   if (pkg.purchaseLimit !== null && alreadyBought >= pkg.purchaseLimit) {
     return {
       ok: false,
-      message: `Kauf-Limit für „${pkg.title}“ bereits erreicht (${pkg.limitLabel}).`,
+      message: t('offers.msg.limitReached', { title: pkg.title, limit: pkg.limitLabel }),
       pkg,
       nextCounts: currentCounts,
     };
@@ -489,8 +543,8 @@ export function executeOfferTestPurchase(opts: {
   return {
     ok: true,
     message: pkg.unlocksSecondBuildQueue
-      ? `„${pkg.title}“ erworben! Bauschleife 2 ist ab sofort dauerhaft für deine PlayerID aktiv.`
-      : `„${pkg.title}“ erfolgreich erworben! Alle Inhalte wurden sofort direkt gutgeschrieben.`,
+      ? t('offers.msg.queuePurchased', { title: pkg.title })
+      : t('offers.msg.purchased', { title: pkg.title }),
     pkg,
     nextCounts,
     unlocksSecondBuildQueue: Boolean(pkg.unlocksSecondBuildQueue),

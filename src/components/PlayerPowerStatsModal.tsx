@@ -147,25 +147,25 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">Gewonnene Kämpfe</span>
+                <span className="text-xs text-stone-300">{t('power.stat.battlesWon')}</span>
                 <span className="font-mono text-sm font-bold text-emerald-400">
                   {combatStats.battlesWon.toLocaleString('de-DE')}
                 </span>
               </div>
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">Verlorene Kämpfe</span>
+                <span className="text-xs text-stone-300">{t('power.stat.battlesLost')}</span>
                 <span className="font-mono text-sm font-bold text-rose-400">
                   {combatStats.battlesLost.toLocaleString('de-DE')}
                 </span>
               </div>
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">Spähversuche</span>
+                <span className="text-xs text-stone-300">{t('power.stat.scoutAttempts')}</span>
                 <span className="font-mono text-sm font-bold text-amber-300">
                   {combatStats.scoutAttempts.toLocaleString('de-DE')}
                 </span>
               </div>
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">Erfolgreiches Spähen</span>
+                <span className="text-xs text-stone-300">{t('power.stat.scoutsSucceeded')}</span>
                 <span className="font-mono text-sm font-bold text-sky-300">
                   {combatStats.scoutsSucceeded.toLocaleString('de-DE')}
                 </span>
@@ -180,55 +180,55 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">Truppengesundheit</span>
+                <span className="text-xs text-stone-300">{t('power.stat.troopHealth')}</span>
                 <span className="font-mono text-xs font-bold text-emerald-300">
                   {percentagesAndLimits.troopHealthPct.toFixed(1).replace('.', ',')}%
                 </span>
               </div>
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">Kritchance</span>
+                <span className="text-xs text-stone-300">{t('power.stat.critChance')}</span>
                 <span className="font-mono text-xs font-bold text-amber-300">
                   {percentagesAndLimits.critChancePct.toFixed(1).replace('.', ',')}%
                 </span>
               </div>
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">Tödlichkeit</span>
+                <span className="text-xs text-stone-300">{t('power.stat.lethality')}</span>
                 <span className="font-mono text-xs font-bold text-orange-300">
                   {percentagesAndLimits.lethalityPct.toFixed(1).replace('.', ',')}%
                 </span>
               </div>
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">Verteidigungswerte</span>
+                <span className="text-xs text-stone-300">{t('power.stat.defense')}</span>
                 <span className="font-mono text-xs font-bold text-sky-300">
                   {percentagesAndLimits.defensePct.toFixed(1).replace('.', ',')}%
                 </span>
               </div>
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">Blockchance</span>
+                <span className="text-xs text-stone-300">{t('power.stat.blockChance')}</span>
                 <span className="font-mono text-xs font-bold text-teal-300">
                   {percentagesAndLimits.blockChancePct.toFixed(1).replace('.', ',')}%
                 </span>
               </div>
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">Max. Rallygröße</span>
+                <span className="text-xs text-stone-300">{t('power.stat.maxRallySize')}</span>
                 <span className="font-mono text-xs font-bold text-amber-200">
                   {percentagesAndLimits.maxRallySize.toLocaleString('de-DE')}
                 </span>
               </div>
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">Max. Marschgröße</span>
+                <span className="text-xs text-stone-300">{t('power.stat.maxMarchSize')}</span>
                 <span className="font-mono text-xs font-bold text-amber-200">
                   {percentagesAndLimits.maxMarchSize.toLocaleString('de-DE')}
                 </span>
               </div>
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">Max. Marschanzahl</span>
+                <span className="text-xs text-stone-300">{t('power.stat.maxMarchCount')}</span>
                 <span className="font-mono text-xs font-bold text-amber-200">
                   {percentagesAndLimits.maxMarchCount}
                 </span>
               </div>
               <div className="col-span-2 rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">Max. Bauwarteschlangen</span>
+                <span className="text-xs text-stone-300">{t('power.stat.maxBuildQueues')}</span>
                 <span className="font-mono text-xs font-bold text-amber-200">
                   {percentagesAndLimits.maxBuildQueues}
                 </span>
@@ -243,36 +243,38 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 p-2.5">
-                <div className="text-[11px] text-stone-400">Gesamte Truppen</div>
+                <div className="text-[11px] text-stone-400">{t('power.stat.totalTroops')}</div>
                 <div className="font-mono text-base font-extrabold text-amber-200 mt-0.5">
                   {troopsAndHealing.totalTroops.toLocaleString('de-DE')}
                 </div>
                 <div className="text-[10px] text-stone-400 mt-1">
-                  {troopsAndHealing.troopsByType.slinger} Schl. ·{' '}
-                  {troopsAndHealing.troopsByType.clubman} Keul. ·{' '}
-                  {troopsAndHealing.troopsByType.dinorider} Reit.
+                  {troopsAndHealing.troopsByType.slinger} {t('power.stat.slingerAbbr')} ·{' '}
+                  {troopsAndHealing.troopsByType.clubman} {t('power.stat.clubmanAbbr')} ·{' '}
+                  {troopsAndHealing.troopsByType.dinorider} {t('power.stat.riderAbbr')}
                 </div>
               </div>
 
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 p-2.5">
-                <div className="text-[11px] text-stone-400">Gesamte Verluste</div>
+                <div className="text-[11px] text-stone-400">{t('power.stat.totalLosses')}</div>
                 <div className="font-mono text-base font-extrabold text-rose-400 mt-0.5">
                   {troopsAndHealing.totalLosses.toLocaleString('de-DE')}
                 </div>
                 <div className="text-[10px] text-stone-400 mt-1">
-                  {troopsAndHealing.fallenTroops} Gefallene ·{' '}
-                  {troopsAndHealing.injuredTroops} Verletzte
+                  {troopsAndHealing.fallenTroops} {t('power.stat.fallen')} ·{' '}
+                  {troopsAndHealing.injuredTroops} {t('power.stat.injured')}
                 </div>
               </div>
 
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 p-2.5">
-                <div className="text-[11px] text-stone-400">Heilungsgeschwindigkeit</div>
+                <div className="text-[11px] text-stone-400">{t('power.stat.healingSpeed')}</div>
                 <div className="font-mono text-base font-extrabold text-emerald-400 mt-0.5">
                   {troopsAndHealing.healingSpeedPct}%
                 </div>
                 <div className="text-[10px] text-stone-400 mt-1">
-                  Krankenzelt St. {troopsAndHealing.infirmaryLevel} (Kap.{' '}
-                  {troopsAndHealing.infirmaryCapacity})
+                  {t('power.stat.infirmaryInfo', {
+                    lvl: troopsAndHealing.infirmaryLevel,
+                    cap: troopsAndHealing.infirmaryCapacity,
+                  })}
                 </div>
               </div>
             </div>

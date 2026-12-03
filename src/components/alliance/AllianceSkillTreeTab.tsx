@@ -12,6 +12,7 @@ import {
   type AllianceSkillDefinition,
   type AllianceTerritoryStats,
 } from '../../shared/allianceConfig';
+import { useI18n } from '../../shared/i18n';
 
 const RESOURCE_KEYS: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 
@@ -86,21 +87,28 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
   onFundSkillFromWarehouse,
   onSetPrioritySkill,
 }) => {
+  const { t } = useI18n();
+
   return (
     <div className="ali-stack">
       <div className="alidash-tree-header">
         <div>
-          <strong className="alidash-tree-heading">Allianz-Skillbaum · Allianzgebiet</strong>
-          <p className="alidash-tree-sub">
-            Wähle einen Knoten im Skillbaum aus, spende Dorf-Rohstoffe oder Allianz-Lagerbestände
-            für XP und schalte Gebiets-Erweiterungen frei.
-          </p>
+          <strong className="alidash-tree-heading">{t('ali.tree.heading')}</strong>
+          <p className="alidash-tree-sub">{t('ali.tree.sub')}</p>
         </div>
         <div className="ali-stock-strip mono">
-          <span>Fleisch {Math.floor(resources.meat)}</span>
-          <span>· Holz {Math.floor(resources.wood)}</span>
-          <span>· Stein {Math.floor(resources.stone)}</span>
-          <span>· Fell {Math.floor(resources.fur)}</span>
+          <span>
+            {ALLIANCE_RESOURCE_LABELS.meat} {Math.floor(resources.meat)}
+          </span>
+          <span>
+            · {ALLIANCE_RESOURCE_LABELS.wood} {Math.floor(resources.wood)}
+          </span>
+          <span>
+            · {ALLIANCE_RESOURCE_LABELS.stone} {Math.floor(resources.stone)}
+          </span>
+          <span>
+            · {ALLIANCE_RESOURCE_LABELS.fur} {Math.floor(resources.fur)}
+          </span>
         </div>
       </div>
 
@@ -108,7 +116,7 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
       <div
         className="alidash-branch-switcher"
         role="tablist"
-        aria-label="Skillbaum-Zweig wählen"
+        aria-label={t('ali.tree.heading')}
       >
         <button
           type="button"
@@ -117,7 +125,7 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
           className={`alidash-branch-tab${skillBranchView === 'all' ? ' is-active' : ''}`}
           onClick={() => onSelectBranchView('all')}
         >
-          <span>Alle 3 Zweige</span>
+          <span>{t('ali.tree.allBranches')}</span>
           <span className="alidash-branch-tab-lvl mono">
             {myAlliance?.totalSkillLevels || 0}
           </span>
@@ -129,12 +137,7 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
             0
           );
           const maxSum = bNodes.reduce((acc, n) => acc + n.maxLevel, 0);
-          const shortTitle =
-            b.id === 'territory'
-              ? 'Gebiet & Bau'
-              : b.id === 'economy'
-              ? 'Wirtschaft'
-              : 'Krieg & Schutz';
+          const shortTitle = t(`ali.branch.${b.id}.short`);
           return (
             <button
               key={b.id}
@@ -167,7 +170,7 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
             skillBranchView === 'all' ? 'is-three-branch' : 'is-single-branch'
           }`}
           role="region"
-          aria-label="Visueller Allianz-Skillbaum"
+          aria-label={t('ali.tree.heading')}
         >
           {visibleSkillBranches.map((branch) => {
             const nodes = skillsByBranch[branch.id];
@@ -176,12 +179,7 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
               0
             );
             const branchMax = nodes.reduce((acc, n) => acc + n.maxLevel, 0);
-            const compactBranchTitle =
-              branch.id === 'territory'
-                ? 'Gebiet & Bau'
-                : branch.id === 'economy'
-                ? 'Wirtschaft'
-                : 'Krieg & Schutz';
+            const compactBranchTitle = t(`ali.branch.${branch.id}.short`);
             return (
               <div
                 key={branch.id}
@@ -192,7 +190,7 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
                     {skillBranchView === 'all' ? compactBranchTitle : branch.title}
                   </span>
                   <span className="alidash-branch-progress mono">
-                    St. {branchCur}/{branchMax}
+                    {t('ali.tree.levelPrefix')} {branchCur}/{branchMax}
                   </span>
                 </div>
 
@@ -235,13 +233,13 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
                         : false;
 
                     const statusText = isPriority
-                      ? '★ Fokus'
+                      ? t('ali.tree.statusFocus')
                       : isReady
-                      ? 'Bereit!'
+                      ? t('ali.tree.statusReady')
                       : isMax
-                      ? 'Max'
+                      ? t('ali.tree.statusMax')
                       : !pre.met
-                      ? `Ab St.${def.prerequisite?.minLevel || 1}`
+                      ? t('ali.tree.statusReqLv', { lv: def.prerequisite?.minLevel || 1 })
                       : st.level > 0
                       ? `+${st.level * def.perLevelValue} ${def.valueUnit}`
                       : `${pct}% XP`;
@@ -330,17 +328,13 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
         <aside
           ref={skillInspectorRef}
           className="alidash-inspector"
-          aria-label="Skill-Details"
+          aria-label={selectedSkillDef.name}
         >
           <div className="alidash-inspector-eyebrow mono">
-            <span>AUSGEWÄHLTER KNOTEN · TIER {selectedSkillDef.tier}</span>
             <span>
-              {selectedSkillDef.branch === 'territory'
-                ? 'Gebiet & Bauwerke'
-                : selectedSkillDef.branch === 'economy'
-                ? 'Lager & Wirtschaft'
-                : 'Krieg & Lazarett'}
+              {t('ali.tree.selectedNodeEyebrow', { tier: selectedSkillDef.tier })}
             </span>
+            <span>{t(`ali.branch.${selectedSkillDef.branch}.title`)}</span>
           </div>
           <div className="alidash-inspector-head">
             <span className="alidash-inspector-icon">
@@ -359,13 +353,16 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
 
           <div className="alidash-inspector-metrics">
             <div className="alidash-metric-row">
-              <span>Aktuelle Stufe</span>
+              <span>{t('ali.tree.currentLevel')}</span>
               <strong className="mono">
-                Stufe {selectedSkillState.level} / {selectedSkillDef.maxLevel}
+                {t('ali.tree.levelOfMax', {
+                  cur: selectedSkillState.level,
+                  max: selectedSkillDef.maxLevel,
+                })}
               </strong>
             </div>
             <div className="alidash-metric-row">
-              <span>Aktiver Gebietsbonus</span>
+              <span>{t('ali.tree.activeBonus')}</span>
               <strong className="mono">
                 +{selectedSkillState.level * selectedSkillDef.perLevelValue}{' '}
                 {selectedSkillDef.valueUnit}
@@ -373,7 +370,7 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
             </div>
             {!selectedSkillIsMax && (
               <div className="alidash-metric-row">
-                <span>Nächste Stufe</span>
+                <span>{t('ali.tree.nextLevel')}</span>
                 <strong className="mono">
                   +{(selectedSkillState.level + 1) * selectedSkillDef.perLevelValue}{' '}
                   {selectedSkillDef.valueUnit}
@@ -384,29 +381,29 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
 
           {!myAlliance ? (
             <div className="alidash-preview-cta">
-              <p>
-                Tritt einer Allianz bei oder gründe eine neue, um Rohstoffe zu spenden und
-                diesen Gebiets-Skill freizuschalten.
-              </p>
+              <p>{t('ali.tree.noAllianceCta')}</p>
               <button
                 type="button"
                 className="ali-btn-primary"
                 onClick={onOpenDiscoverTab}
               >
-                Allianz suchen oder gründen
+                {t('ali.tree.findOrCreateBtn')}
               </button>
             </div>
           ) : !selectedSkillPre.met ? (
             <div className="ali-skill-lock-note">
-              Gesperrt · Benötigt {selectedSkillPre.requiredSkillName} Stufe{' '}
-              {selectedSkillPre.requiredLevel} (aktuell St.{' '}
-              {selectedSkillPre.currentLevel}).
+              {t('ali.tree.lockedNote', {
+                name: selectedSkillPre.requiredSkillName || '',
+                req: selectedSkillPre.requiredLevel || 1,
+                cur: selectedSkillPre.currentLevel || 0,
+              })}
             </div>
           ) : selectedSkillIsMax ? (
             <div className="ali-skill-max-note mono">
-              Maximalstufe erreicht (+
-              {selectedSkillState.level * selectedSkillDef.perLevelValue}{' '}
-              {selectedSkillDef.valueUnit}).
+              {t('ali.tree.maxReachedNote', {
+                val: selectedSkillState.level * selectedSkillDef.perLevelValue,
+                unit: selectedSkillDef.valueUnit,
+              })}
             </div>
           ) : (
             <>
@@ -432,13 +429,14 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
                       onClick={() => void onUpgradeSkill(selectedSkillDef.id)}
                     >
                       {selectedSkillState.level === 0
-                        ? 'Jetzt freischalten (Stufe 1)'
-                        : `Auf Stufe ${selectedSkillState.level + 1} ausbauen`}
+                        ? t('ali.tree.unlockNowBtn')
+                        : t('ali.tree.upgradeToLvBtn', {
+                            lv: selectedSkillState.level + 1,
+                          })}
                     </button>
                   ) : (
                     <div className="ali-ready-hint">
-                      XP voll! Anführer (R5) oder Vize-Anführer (R4) können Stufe{' '}
-                      {selectedSkillState.level + 1} freischalten.
+                      {t('ali.tree.xpFullHint', { lv: selectedSkillState.level + 1 })}
                     </div>
                   )}
                 </div>
@@ -446,7 +444,7 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
                 <>
                   <div className="alidash-donate-box">
                     <span className="alidash-donate-label">
-                      Rohstoffe aus deinem Dorf spenden
+                      {t('ali.tree.donateVillageRes')}
                     </span>
                     <div className="alidash-donate-grid">
                       {ALLIANCE_CONTRIBUTION_PACKS.map((pack) => {
@@ -480,21 +478,33 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
                   <div className="alidash-wh-skillbox">
                     <div className="alidash-wh-skillbox-head">
                       <span className="alidash-donate-label">
-                        Aus gemeinsamem Allianz-Lager fördern
+                        {t('ali.tree.fundFromWarehouse')}
                       </span>
                       <button
                         type="button"
                         className="ali-link-btn"
                         onClick={onOpenWarehouseTab}
                       >
-                        Lager öffnen →
+                        {t('ali.tree.openWarehouseLink')}
                       </button>
                     </div>
                     <div className="alidash-wh-ministock mono">
-                      <span>Fl {Math.floor(warehouse.meat)}</span>
-                      <span>· Ho {Math.floor(warehouse.wood)}</span>
-                      <span>· St {Math.floor(warehouse.stone)}</span>
-                      <span>· Fe {Math.floor(warehouse.fur)}</span>
+                      <span>
+                        {ALLIANCE_RESOURCE_LABELS.meat.slice(0, 2)}{' '}
+                        {Math.floor(warehouse.meat)}
+                      </span>
+                      <span>
+                        · {ALLIANCE_RESOURCE_LABELS.wood.slice(0, 2)}{' '}
+                        {Math.floor(warehouse.wood)}
+                      </span>
+                      <span>
+                        · {ALLIANCE_RESOURCE_LABELS.stone.slice(0, 2)}{' '}
+                        {Math.floor(warehouse.stone)}
+                      </span>
+                      <span>
+                        · {ALLIANCE_RESOURCE_LABELS.fur.slice(0, 2)}{' '}
+                        {Math.floor(warehouse.fur)}
+                      </span>
                     </div>
                     {canSpendWarehouse ? (
                       <>
@@ -515,7 +525,7 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
                             })
                           }
                         >
-                          Fehlende XP aus Allianz-Lager füllen
+                          {t('ali.tree.autoFillXpBtn')}
                         </button>
                         <div className="alidash-donate-grid">
                           {RESOURCE_KEYS.map((rk) => {
@@ -556,9 +566,7 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
                       </>
                     ) : (
                       <p className="alidash-wh-rolehint">
-                        Spende Rohstoffe im Tab „Lager &amp; Gebiet“ — Anführer (R5) und
-                        Vize-Anführer (R4) setzen das Lager ein, um teure Skills sofort
-                        freizuschalten.
+                        {t('ali.tree.warehouseRoleHint')}
                       </p>
                     )}
                   </div>
@@ -573,8 +581,8 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
                   onClick={() => void onSetPrioritySkill(selectedSkillDef.id)}
                 >
                   {myAlliance.prioritySkillId === selectedSkillDef.id
-                    ? 'Fokus-Markierung entfernen'
-                    : 'Als Allianz-Fokus markieren'}
+                    ? t('ali.tree.removeFocusBtn')
+                    : t('ali.tree.markFocusBtn')}
                 </button>
               )}
             </>
@@ -585,45 +593,48 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
       {/* Active Combined Territory Bonuses Summary */}
       <div className="ali-section">
         <div className="ali-section-head">
-          <h3 className="ali-section-title">Gesamte Allianzgebiets-Boni</h3>
+          <h3 className="ali-section-title">{t('ali.tree.totalBonusesTitle')}</h3>
           <span className="ali-inline-meta mono">
-            Totems {totemCount}/{territoryStats.maxTotems} · Max.{' '}
-            {territoryStats.memberLimit} Stämme
+            {t('ali.tree.totemsAndMaxTribes', {
+              totems: totemCount,
+              maxTotems: territoryStats.maxTotems,
+              limit: territoryStats.memberLimit,
+            })}
           </span>
         </div>
         <div className="ali-bonus-grid">
           <div className="ali-bonus-item">
-            <span>Lager-Sammelrate</span>
+            <span>{t('ali.tree.bonusNodeRate')}</span>
             <strong className="mono">
               +{territoryStats.allianceNodeYieldBonusPct} %
             </strong>
           </div>
           <div className="ali-bonus-item">
-            <span>Holz &amp; Stein</span>
+            <span>{t('ali.tree.bonusWoodStone')}</span>
             <strong className="mono">+{territoryStats.woodStoneBonusPct} %</strong>
           </div>
           <div className="ali-bonus-item">
-            <span>Fleisch &amp; Fell</span>
+            <span>{t('ali.tree.bonusMeatFur')}</span>
             <strong className="mono">+{territoryStats.meatFurBonusPct} %</strong>
           </div>
           <div className="ali-bonus-item">
-            <span>Feuerholz-Ersparnis</span>
+            <span>{t('ali.tree.bonusFirewood')}</span>
             <strong className="mono">−{territoryStats.firewoodSavePct} %</strong>
           </div>
           <div className="ali-bonus-item">
-            <span>Ausbildung</span>
+            <span>{t('ali.tree.bonusTraining')}</span>
             <strong className="mono">+{territoryStats.trainingBonusPct} %</strong>
           </div>
           <div className="ali-bonus-item">
-            <span>Feldlazarett</span>
+            <span>{t('ali.tree.bonusHealing')}</span>
             <strong className="mono">+{territoryStats.healingBonusPct} %</strong>
           </div>
           <div className="ali-bonus-item">
-            <span>Verteidigung</span>
+            <span>{t('ali.tree.bonusDefense')}</span>
             <strong className="mono">+{territoryStats.defenseBonusPct} %</strong>
           </div>
           <div className="ali-bonus-item">
-            <span>Vulkan-Kraft</span>
+            <span>{t('ali.tree.bonusVolcano')}</span>
             <strong className="mono">+{territoryStats.volcanoPowerBonusPct} %</strong>
           </div>
         </div>

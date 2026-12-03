@@ -1691,6 +1691,8 @@ export function getTroopDisplayMeta(
   );
 }
 
+export const getUnitDisplayMeta = getTroopDisplayMeta;
+
 export function getTroopTierDisplayMeta(tier: number): {
   title: string;
   name: Record<string, string>;

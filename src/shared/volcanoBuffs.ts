@@ -4,6 +4,15 @@ import type {
   VolcanoBuffBreakdownItemDTO,
   WorldVolcanoStateDTO,
 } from './apiTypes.ts';
+import {
+  getHeroDisplayName,
+  getHeroDisplayShortName,
+  getLanguage,
+  getUnitDisplayMeta,
+  getVolcanoGarrisonTierLabel,
+  getVolcanoHeroBuffMeta,
+  t,
+} from './i18n';
 
 export interface VolcanoHeroBuffProfile {
   heroId: string;
@@ -129,6 +138,39 @@ export const VOLCANO_HERO_BUFF_PROFILES: VolcanoHeroBuffProfile[] = [
   },
 ];
 
+for (const profile of VOLCANO_HERO_BUFF_PROFILES) {
+  const fbName = profile.name;
+  const fbShort = profile.shortName;
+  const fbTitle = profile.buffTitle;
+  const fbNote = profile.note;
+  Object.defineProperties(profile, {
+    name: {
+      get: () => getHeroDisplayName({ id: profile.heroId, name: fbName }),
+      enumerable: true,
+    },
+    shortName: {
+      get: () => getHeroDisplayShortName({ id: profile.heroId, name: fbShort }),
+      enumerable: true,
+    },
+    buffTitle: {
+      get: () =>
+        getVolcanoHeroBuffMeta(profile.heroId, {
+          buffTitle: fbTitle,
+          note: fbNote,
+        }).buffTitle,
+      enumerable: true,
+    },
+    note: {
+      get: () =>
+        getVolcanoHeroBuffMeta(profile.heroId, {
+          buffTitle: fbTitle,
+          note: fbNote,
+        }).note,
+      enumerable: true,
+    },
+  });
+}
+
 export const VOLCANO_HERO_BUFF_MAP: Record<string, VolcanoHeroBuffProfile> = Object.fromEntries(
   VOLCANO_HERO_BUFF_PROFILES.map((p) => [p.heroId, p])
 );
@@ -148,6 +190,14 @@ export const VOLCANO_GARRISON_TIERS: VolcanoGarrisonTierDef[] = [
   { tier: 3, minTroops: 75, label: 'Stufe III · Bollwerk', resourceProdPct: 13, troopSpeedPct: 10 },
   { tier: 4, minTroops: 150, label: 'Stufe IV · Kaldera-Legion', resourceProdPct: 18, troopSpeedPct: 15 },
 ];
+
+for (const tierDef of VOLCANO_GARRISON_TIERS) {
+  const fbLabel = tierDef.label;
+  Object.defineProperty(tierDef, 'label', {
+    get: () => getVolcanoGarrisonTierLabel(tierDef.tier, fbLabel),
+    enumerable: true,
+  });
+}
 
 export const VOLCANO_BUFF_CAPS = {
   maxResourceProdPct: 60,
@@ -173,10 +223,10 @@ export function getVolcanoGarrisonTier(totalTroops: number): {
 } {
   const count = Math.max(0, Math.floor(Number(totalTroops) || 0));
   let current = VOLCANO_GARRISON_TIERS[0];
-  for (const t of VOLCANO_GARRISON_TIERS) {
-    if (count >= t.minTroops) current = t;
+  for (const tDef of VOLCANO_GARRISON_TIERS) {
+    if (count >= tDef.minTroops) current = tDef;
   }
-  const next = VOLCANO_GARRISON_TIERS.find((t) => t.tier === current.tier + 1) || null;
+  const next = VOLCANO_GARRISON_TIERS.find((tDef) => tDef.tier === current.tier + 1) || null;
   return { current, next };
 }
 
@@ -237,7 +287,7 @@ export function previewVolcanoSquadBuffs(
         sourceKind: 'hero',
         resourceProdPct: 4,
         troopSpeedPct: 3,
-        note: 'Zitadellen-Kommando',
+        note: t('ev.buff.citadelCommand'),
       });
     }
   }
@@ -253,13 +303,10 @@ export function previewVolcanoSquadBuffs(
       sourceKind: 'tier',
       resourceProdPct: tierDef.resourceProdPct,
       troopSpeedPct: tierDef.troopSpeedPct,
-      note: `${totalTroops} Einheiten im Vulkan stationiert`,
+      note: t('ev.buff.unitsStationed', { count: totalTroops }),
     });
   }
 
-  // Truppentyp-Spezialisierung:
-  // Keulenkämpfer verstärken Rohstoff-Sicherung (+Prod), Dino-Reiter treiben Marschgeschwindigkeit (+Tempo),
-  // Steinschleuderer liefern gemischte Logistik- & Spähboni.
   const clubProd = Math.min(10, Math.round(clubman * 0.14));
   const slingerProd = Math.min(5, Math.round(slinger * 0.08));
   const slingerSpeed = Math.min(6, Math.round(slinger * 0.1));
@@ -273,12 +320,12 @@ export function previewVolcanoSquadBuffs(
 
   if (unitProdExtra > 0 || unitSpeedExtra > 0) {
     const parts: string[] = [];
-    if (clubman > 0) parts.push(`${clubman} Keulenkämpfer`);
-    if (slinger > 0) parts.push(`${slinger} Schleuderer`);
-    if (dinorider > 0) parts.push(`${dinorider} Dino-Reiter`);
+    if (clubman > 0) parts.push(`${clubman} ${getUnitDisplayMeta('clubman').name}`);
+    if (slinger > 0) parts.push(`${slinger} ${getUnitDisplayMeta('slinger').name}`);
+    if (dinorider > 0) parts.push(`${dinorider} ${getUnitDisplayMeta('dinorider').name}`);
     breakdown.push({
       sourceId: 'troops:composition',
-      sourceLabel: 'Truppen-Komposition',
+      sourceLabel: t('ev.buff.troopComposition'),
       sourceKind: 'troops',
       resourceProdPct: unitProdExtra,
       troopSpeedPct: unitSpeedExtra,
@@ -331,7 +378,7 @@ export function computeVolcanoAllianceBuffs(
       holderAllianceName: null,
       holderTribeName: null,
       tier: 0,
-      tierLabel: 'Unbesetzt',
+      tierLabel: t('ev.buff.unoccupied'),
       stationedTroopsTotal: 0,
       nextTierTroops: 1,
       resourceProdPct: 0,

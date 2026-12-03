@@ -109,14 +109,14 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
     if (!file.type || !file.type.startsWith('image/')) {
       setFeedback({
         tone: 'err',
-        text: 'Bitte wähle eine gültige Bilddatei (JPG, PNG oder WebP).',
+        text: t('profile.err.invalidImage'),
       });
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
       setFeedback({
         tone: 'err',
-        text: 'Die Bilddatei darf maximal 10 MB groß sein.',
+        text: t('profile.err.imageSize'),
       });
       return;
     }
@@ -140,11 +140,11 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
           const res = onUpdateAvatar({ type: 'upload', src: dataUrl });
           setFeedback({ tone: res.ok ? 'ok' : 'err', text: res.message });
         } catch {
-          setFeedback({ tone: 'err', text: 'Profilbild konnte nicht verarbeitet werden.' });
+          setFeedback({ tone: 'err', text: t('profile.err.imageProcess') });
         }
       };
       img.onerror = () => {
-        setFeedback({ tone: 'err', text: 'Bilddatei konnte nicht geladen werden.' });
+        setFeedback({ tone: 'err', text: t('profile.err.imageLoad') });
       };
       img.src = String(reader.result || '');
     };
@@ -592,17 +592,17 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                   <div className="space-y-1">
                     <div className="flex items-baseline justify-between gap-2">
                       <div className="text-xs font-bold uppercase tracking-wider text-amber-300/90">
-                        Siedlungsskins
+                        {t('profile.skins.settlementTitle')}
                       </div>
                       <div className="text-[11px] text-stone-400">
-                        Aktiv:{' '}
+                        {t('profile.skins.activeLabel')}:{' '}
                         <span className="font-semibold text-emerald-300">
                           {activeSkinDef.name}
                         </span>
                       </div>
                     </div>
                     <p className="text-[11px] text-stone-400">
-                      Zu Testzwecken sofort freigeschaltet · Keine Kauf-, VIP- oder Stufenbeschränkung
+                      {t('profile.skins.settlementHint')}
                     </p>
                   </div>
 
@@ -664,7 +664,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                                   />
                                 </svg>
                                 <span className="text-[11px] font-semibold text-stone-400">
-                                  Klassisches Basalt-Signalfeuer
+                                  {t('profile.skins.classicBonfire')}
                                 </span>
                               </div>
                             )}
@@ -684,7 +684,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                                 isActive ? 'text-emerald-400' : 'text-amber-300/90'
                               }`}
                             >
-                              {isActive ? 'Aktiv' : 'Frei verfügbar'}
+                              {isActive ? t('profile.skins.activeLabel') : t('profile.skins.freeAvailable')}
                             </div>
                           </div>
 
@@ -703,10 +703,10 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                             }`}
                           >
                             {isActive
-                              ? 'Ausgewählt'
+                              ? t('profile.skins.selected')
                               : skin.id === 'default'
-                              ? 'Zum Standard wechseln'
-                              : 'Skin aktivieren'}
+                              ? t('profile.skins.switchToDefault')
+                              : t('profile.skins.activateSkin')}
                           </button>
                         </div>
                       );
@@ -718,17 +718,17 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                   <div className="space-y-1">
                     <div className="flex items-baseline justify-between gap-2">
                       <div className="text-xs font-bold uppercase tracking-wider text-amber-300/90">
-                        Marschskins
+                        {t('profile.skins.marchTitle')}
                       </div>
                       <div className="text-[11px] text-stone-400">
-                        Aktiv:{' '}
+                        {t('profile.skins.activeLabel')}:{' '}
                         <span className="font-semibold text-emerald-300">
                           {activeMarchSkinDef.name}
                         </span>
                       </div>
                     </div>
                     <p className="text-[11px] text-stone-400">
-                      Passt Aussehen deiner Marschtruppen &amp; Marschlinien auf der Weltkarte an
+                      {t('profile.skins.marchHint')}
                     </p>
                   </div>
 
@@ -845,7 +845,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                                 isActive ? 'text-emerald-400' : 'text-amber-300/90'
                               }`}
                             >
-                              {isActive ? 'Aktiv' : 'Kostenlos'}
+                              {isActive ? t('profile.skins.activeLabel') : t('profile.skins.free')}
                             </div>
                           </div>
 
@@ -856,14 +856,14 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                           {isActive && mSkin.id !== DEFAULT_MARCH_SKIN_ID ? (
                             <div className="mt-3 grid grid-cols-2 gap-2">
                               <div className="flex items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-950/50 px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-emerald-300">
-                                Aktiviert
+                                {t('profile.skins.activated')}
                               </div>
                               <button
                                 type="button"
                                 onClick={() => handleSelectMarch(DEFAULT_MARCH_SKIN_ID)}
                                 className="rounded-xl border border-stone-700 bg-stone-900/90 px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-stone-200 hover:border-amber-500/50 hover:text-amber-100 transition"
                               >
-                                Deaktivieren
+                                {t('profile.skins.deactivate')}
                               </button>
                             </div>
                           ) : (
@@ -878,10 +878,10 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                               }`}
                             >
                               {isActive
-                                ? 'Ausgewählt'
+                                ? t('profile.skins.selected')
                                 : mSkin.id === DEFAULT_MARCH_SKIN_ID
-                                ? 'Zum Standard wechseln'
-                                : 'Marschskin aktivieren'}
+                                ? t('profile.skins.switchToDefault')
+                                : t('profile.skins.activateMarchSkin')}
                             </button>
                           )}
                         </div>

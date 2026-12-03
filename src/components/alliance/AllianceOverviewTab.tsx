@@ -16,6 +16,7 @@ import {
   isTileInside15x15Field,
   type AllianceTerritoryStats,
 } from '../../shared/allianceConfig';
+import { useI18n } from '../../shared/i18n';
 
 const RESOURCE_KEYS: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 
@@ -82,14 +83,16 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
   onStartPlacementAndClose,
   onDismantleTotem,
 }) => {
+  const { t } = useI18n();
+
   return (
     <div className="ali-stack">
       {/* 1. Gemeinsames Allianz-Lager */}
       <div className="ali-section">
         <div className="ali-section-head">
-          <h3 className="ali-section-title">Gemeinsames Allianz-Lager</h3>
+          <h3 className="ali-section-title">{t('ali.ov.whTitle')}</h3>
           <span className="ali-inline-meta mono">
-            Kapazität {territoryStats.warehouseCapacity.toLocaleString('de-DE')} / Rohstoff
+            {t('ali.ov.whCap', { cap: territoryStats.warehouseCapacity.toLocaleString() })}
           </span>
         </div>
         <div className="alidash-wh-grid">
@@ -104,9 +107,13 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
               <div key={rk} className="alidash-wh-card">
                 <div className="alidash-wh-top">
                   <span className="alidash-wh-label">{ALLIANCE_RESOURCE_LABELS[rk]}</span>
-                  {rate > 0 && <span className="alidash-wh-rate mono">+{rate}/Min</span>}
+                  {rate > 0 && (
+                    <span className="alidash-wh-rate mono">
+                      {t('ali.ov.perMin', { rate })}
+                    </span>
+                  )}
                 </div>
-                <strong className="alidash-wh-val mono">{qty.toLocaleString('de-DE')}</strong>
+                <strong className="alidash-wh-val mono">{qty.toLocaleString()}</strong>
                 <div className="alidash-wh-bar" aria-hidden="true">
                   <div className="alidash-wh-bar-fill" style={{ width: `${pct}%` }} />
                 </div>
@@ -118,14 +125,10 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
         {/* Spenden ins Allianz-Lager */}
         <div className="alidash-wh-donate">
           <div className="alidash-wh-donate-head">
-            <span className="alidash-donate-label">
-              Rohstoffe aus deinem Dorf ins Allianz-Lager spenden
-            </span>
-            <span className="alidash-wh-hint">
-              Finanziert teure Allianz-Skills, HQ &amp; 15×15 Totempfähle
-            </span>
+            <span className="alidash-donate-label">{t('ali.ov.donateTitle')}</span>
+            <span className="alidash-wh-hint">{t('ali.ov.donateHint')}</span>
           </div>
-          <div className="alidash-wh-res-tabs" role="group" aria-label="Rohstoff wählen">
+          <div className="alidash-wh-res-tabs" role="group" aria-label={t('ali.ov.donateTitle')}>
             {RESOURCE_KEYS.map((rk) => {
               const have = Math.floor(Number(resources[rk] || 0));
               return (
@@ -135,7 +138,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                   className={`ali-sort-btn${donateResource === rk ? ' active' : ''}`}
                   onClick={() => onDonateResourceChange(rk)}
                 >
-                  {ALLIANCE_RESOURCE_LABELS[rk]} ({have.toLocaleString('de-DE')})
+                  {ALLIANCE_RESOURCE_LABELS[rk]} ({have.toLocaleString()})
                 </button>
               );
             })}
@@ -196,7 +199,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                 min={1}
                 max={50000}
                 step={1}
-                aria-label="Spendenmenge"
+                aria-label={t('ali.ov.donateBtn')}
                 value={donateAmountInput}
                 onChange={(e) => onDonateAmountInputChange(e.target.value)}
               />
@@ -208,7 +211,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                   Math.floor(Number(resources[donateResource] || 0)) < 1
                 }
               >
-                Spenden
+                {t('ali.ov.donateBtn')}
               </button>
             </form>
           </div>
@@ -220,22 +223,21 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
         {/* Hauptstützpunkt */}
         <div className="ali-section alidash-struct-card">
           <div className="ali-section-head">
-            <h3 className="ali-section-title">Allianz-Hauptstützpunkt (HQ)</h3>
+            <h3 className="ali-section-title">{t('ali.ov.hqTitle')}</h3>
             <span className="ali-inline-meta mono">
               {myAlliance.hq
                 ? `[${myAlliance.hq.tileX}, ${myAlliance.hq.tileY}]`
-                : 'Nicht errichtet'}
+                : t('ali.ov.notBuilt')}
             </span>
           </div>
 
           {myAlliance.hq ? (
             <div className="alidash-struct-body">
               <p className="alidash-struct-desc">
-                Errichtet von <strong>{myAlliance.hq.builtByTribeName}</strong>. Erzeugt den{' '}
-                <strong>
-                  {ALLIANCE_TERRITORY_FIELD_SIZE}×{ALLIANCE_TERRITORY_FIELD_SIZE}
-                </strong>{' '}
-                Gebietskern, von dem aus ihr eure Allianz-Totempfähle errichtet.
+                {t('ali.ov.hqBuiltDesc', {
+                  tribe: myAlliance.hq.builtByTribeName,
+                  size: ALLIANCE_TERRITORY_FIELD_SIZE,
+                })}
               </p>
               <div className="ali-btn-group">
                 <button
@@ -246,7 +248,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                     onJumpToTileAndClose(myAlliance.hq.tileX, myAlliance.hq.tileY);
                   }}
                 >
-                  Auf Karte zeigen
+                  {t('ali.ov.showOnMap')}
                 </button>
                 {myRank === 5 && (
                   <button
@@ -256,8 +258,8 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                     onClick={() => void onDismantleHq()}
                   >
                     {confirmDismantleHq
-                      ? 'Abbau bestätigen (50 % zurück)'
-                      : 'HQ abbauen'}
+                      ? t('ali.ov.confirmDismantleHq')
+                      : t('ali.ov.dismantleHq')}
                   </button>
                 )}
               </div>
@@ -267,7 +269,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
               <ul className="alidash-req-list">
                 <li className={territoryStats.hqUnlocked ? 'is-met' : 'is-missing'}>
                   <span>
-                    {territoryStats.hqUnlocked ? '✓' : '✕'} Skill „Allianz-Hauptstützpunkt“ St. 1
+                    {territoryStats.hqUnlocked ? '✓' : '✕'} {t('ali.ov.reqHqSkill')}
                   </span>
                   {!territoryStats.hqUnlocked && (
                     <button
@@ -275,23 +277,28 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                       className="ali-link-btn"
                       onClick={() => onOpenSkillInTree('territory_hq')}
                     >
-                      Skillbaum →
+                      {t('ali.ov.skillTreeLink')}
                     </button>
                   )}
                 </li>
                 <li className={hqMembersOk ? 'is-met' : 'is-missing'}>
                   <span>
-                    {hqMembersOk ? '✓' : '✕'} Mindestens {ALLIANCE_HQ_MIN_MEMBERS} Allianz-Mitglieder
+                    {hqMembersOk ? '✓' : '✕'}{' '}
+                    {t('ali.ov.reqMinMembers', { min: ALLIANCE_HQ_MIN_MEMBERS })}
                   </span>
                   <span className="mono">
                     {myAlliance.memberCount}/{ALLIANCE_HQ_MIN_MEMBERS}
                   </span>
                 </li>
                 <li className={hqCostOk ? 'is-met' : 'is-missing'}>
-                  <span>{hqCostOk ? '✓' : '✕'} Baukosten (Allianz-Lager)</span>
+                  <span>
+                    {hqCostOk ? '✓' : '✕'} {t('ali.ov.reqBuildCost')}
+                  </span>
                   <span className="mono">
-                    {ALLIANCE_HQ_BUILD_COST.meat} Fl · {ALLIANCE_HQ_BUILD_COST.wood} Ho ·{' '}
-                    {ALLIANCE_HQ_BUILD_COST.stone} St · {ALLIANCE_HQ_BUILD_COST.fur} Fe
+                    {ALLIANCE_HQ_BUILD_COST.meat} {ALLIANCE_RESOURCE_LABELS.meat.slice(0, 2)} ·{' '}
+                    {ALLIANCE_HQ_BUILD_COST.wood} {ALLIANCE_RESOURCE_LABELS.wood.slice(0, 2)} ·{' '}
+                    {ALLIANCE_HQ_BUILD_COST.stone} {ALLIANCE_RESOURCE_LABELS.stone.slice(0, 2)} ·{' '}
+                    {ALLIANCE_HQ_BUILD_COST.fur} {ALLIANCE_RESOURCE_LABELS.fur.slice(0, 2)}
                   </span>
                 </li>
               </ul>
@@ -302,14 +309,16 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                 onClick={() => onStartPlacementAndClose('hq')}
               >
                 {!canBuildStructures
-                  ? 'Nur R5 Anführer & R4 Vize-Anführer'
+                  ? t('ali.ov.onlyR4R5')
                   : !territoryStats.hqUnlocked
-                  ? 'Zuerst im Skillbaum freischalten'
+                  ? t('ali.ov.unlockInTreeFirst')
                   : !hqMembersOk
-                  ? `Noch ${ALLIANCE_HQ_MIN_MEMBERS - myAlliance.memberCount} Mitglied(er) benötigt`
+                  ? t('ali.ov.needMoreMembers', {
+                      count: ALLIANCE_HQ_MIN_MEMBERS - myAlliance.memberCount,
+                    })
                   : !hqCostOk
-                  ? 'Allianz-Lager füllen'
-                  : 'HQ auf Weltkarte platzieren'}
+                  ? t('ali.ov.fillWarehouse')
+                  : t('ali.ov.placeHqOnMap')}
               </button>
             </div>
           )}
@@ -319,27 +328,28 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
         <div className="ali-section alidash-struct-card">
           <div className="ali-section-head">
             <h3 className="ali-section-title">
-              Allianz-Totempfähle ({ALLIANCE_TERRITORY_FIELD_SIZE}×{ALLIANCE_TERRITORY_FIELD_SIZE})
+              {t('ali.ov.totemsTitle', { size: ALLIANCE_TERRITORY_FIELD_SIZE })}
             </h3>
             <span className="ali-inline-meta mono">
-              {totemCount} / {territoryStats.maxTotems} gebaut
+              {t('ali.ov.totemsBuilt', {
+                count: totemCount,
+                max: territoryStats.maxTotems,
+              })}
             </span>
           </div>
 
           <div className="alidash-struct-body">
-            <p className="alidash-struct-desc">
-              Jeder Totempfahl schließt an euer HQ oder einen bestehenden Totempfahl an und erzeugt
-              ein <strong>15×15 Allianz-Gebietsfeld</strong>. Erreichte Allianz-Sammelstellen
-              sammeln automatisch fürs Allianz-Lager.
-            </p>
+            <p className="alidash-struct-desc">{t('ali.ov.totemsDesc')}</p>
             <ul className="alidash-req-list">
               <li className={myAlliance.hq ? 'is-met' : 'is-missing'}>
-                <span>{myAlliance.hq ? '✓' : '✕'} Hauptstützpunkt errichtet</span>
+                <span>
+                  {myAlliance.hq ? '✓' : '✕'} {t('ali.ov.reqHqBuilt')}
+                </span>
               </li>
               <li className={territoryStats.totemUnlocked ? 'is-met' : 'is-missing'}>
                 <span>
-                  {territoryStats.totemUnlocked ? '✓' : '✕'} Skill „Allianz-Totempfähle“ (max.{' '}
-                  {territoryStats.maxTotems})
+                  {territoryStats.totemUnlocked ? '✓' : '✕'}{' '}
+                  {t('ali.ov.reqTotemSkill', { max: territoryStats.maxTotems })}
                 </span>
                 {!territoryStats.totemUnlocked && (
                   <button
@@ -347,15 +357,19 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                     className="ali-link-btn"
                     onClick={() => onOpenSkillInTree('territory_totems')}
                   >
-                    Skillbaum →
+                    {t('ali.ov.skillTreeLink')}
                   </button>
                 )}
               </li>
               <li className={totemCostOk ? 'is-met' : 'is-missing'}>
-                <span>{totemCostOk ? '✓' : '✕'} Baukosten (Allianz-Lager)</span>
+                <span>
+                  {totemCostOk ? '✓' : '✕'} {t('ali.ov.reqBuildCost')}
+                </span>
                 <span className="mono">
-                  {ALLIANCE_TOTEM_BUILD_COST.meat} Fl · {ALLIANCE_TOTEM_BUILD_COST.wood} Ho ·{' '}
-                  {ALLIANCE_TOTEM_BUILD_COST.stone} St · {ALLIANCE_TOTEM_BUILD_COST.fur} Fe
+                  {ALLIANCE_TOTEM_BUILD_COST.meat} {ALLIANCE_RESOURCE_LABELS.meat.slice(0, 2)} ·{' '}
+                  {ALLIANCE_TOTEM_BUILD_COST.wood} {ALLIANCE_RESOURCE_LABELS.wood.slice(0, 2)} ·{' '}
+                  {ALLIANCE_TOTEM_BUILD_COST.stone} {ALLIANCE_RESOURCE_LABELS.stone.slice(0, 2)} ·{' '}
+                  {ALLIANCE_TOTEM_BUILD_COST.fur} {ALLIANCE_RESOURCE_LABELS.fur.slice(0, 2)}
                 </span>
               </li>
             </ul>
@@ -367,50 +381,50 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
               onClick={() => onStartPlacementAndClose('totem')}
             >
               {!canBuildStructures
-                ? 'Nur R5 Anführer & R4 Vize-Anführer'
+                ? t('ali.ov.onlyR4R5')
                 : !myAlliance.hq
-                ? 'Zuerst Hauptstützpunkt errichten'
+                ? t('ali.ov.buildHqFirst')
                 : !territoryStats.totemUnlocked
-                ? 'Im Skillbaum freischalten'
+                ? t('ali.ov.unlockInTreeFirst')
                 : totemCount >= territoryStats.maxTotems
-                ? 'Totempfahl-Limit erreicht (Skill ausbauen)'
+                ? t('ali.ov.totemLimitReached')
                 : !totemCostOk
-                ? 'Allianz-Lager füllen'
-                : '15×15 Totempfahl auf Karte bauen'}
+                ? t('ali.ov.fillWarehouse')
+                : t('ali.ov.placeTotemOnMap')}
             </button>
 
             {myAlliance.totems.length > 0 && (
               <div className="alidash-totem-list">
-                {myAlliance.totems.map((t, idx) => {
+                {myAlliance.totems.map((totem, idx) => {
                   const covered = allianceNodes.filter((n) =>
-                    isTileInside15x15Field(n.tileX, n.tileY, t.tileX, t.tileY)
+                    isTileInside15x15Field(n.tileX, n.tileY, totem.tileX, totem.tileY)
                   ).length;
-                  const armed = confirmDismantleTotemId === t.totemId;
+                  const armed = confirmDismantleTotemId === totem.totemId;
                   return (
-                    <div key={t.totemId} className="alidash-totem-row">
+                    <div key={totem.totemId} className="alidash-totem-row">
                       <div className="alidash-totem-info">
-                        <strong>Totempfahl #{idx + 1}</strong>
+                        <strong>{t('ali.ov.totemNum', { num: idx + 1 })}</strong>
                         <span className="mono">
-                          [{t.tileX}, {t.tileY}] · {covered} Sammelstelle
-                          {covered === 1 ? '' : 'n'}
+                          [{totem.tileX}, {totem.tileY}] ·{' '}
+                          {t('ali.ov.nodesCovered', { count: covered })}
                         </span>
                       </div>
                       <div className="ali-btn-group">
                         <button
                           type="button"
                           className="ali-btn-subtle ali-btn-compact"
-                          onClick={() => onJumpToTileAndClose(t.tileX, t.tileY)}
+                          onClick={() => onJumpToTileAndClose(totem.tileX, totem.tileY)}
                         >
-                          Karte
+                          {t('ali.ov.mapBtn')}
                         </button>
                         {canBuildStructures && (
                           <button
                             type="button"
                             className={`ali-btn-danger-sm${armed ? ' armed' : ''}`}
-                            disabled={busyKey === `dismantle-totem:${t.totemId}`}
-                            onClick={() => void onDismantleTotem(t.totemId)}
+                            disabled={busyKey === `dismantle-totem:${totem.totemId}`}
+                            onClick={() => void onDismantleTotem(totem.totemId)}
                           >
-                            {armed ? 'Sicher?' : 'Abbauen'}
+                            {armed ? t('ali.ov.confirmShort') : t('ali.ov.dismantleBtn')}
                           </button>
                         )}
                       </div>
@@ -427,10 +441,10 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
       <div className="ali-section">
         <div className="ali-section-head">
           <h3 className="ali-section-title">
-            Allianz-Sammelstellen ({myOwnedAllianceNodes.length} aktiv im Totemgebiet)
+            {t('ali.ov.nodesTitle', { count: myOwnedAllianceNodes.length })}
           </h3>
           <span className="ali-inline-meta mono">
-            Lager-Bonus +{territoryStats.allianceNodeYieldBonusPct} %
+            {t('ali.ov.storageBonus', { pct: territoryStats.allianceNodeYieldBonusPct })}
           </span>
         </div>
 
@@ -446,41 +460,10 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                   <div className="alidash-worldnode-main">
                     <strong>{n.name}</strong>
                     <span className="mono">
-                      +{effRate} {ALLIANCE_RESOURCE_LABELS[n.resource]}/Min ·{' '}
-                      {Math.floor(n.totalHarvested).toLocaleString('de-DE')} gesammelt · [{n.tileX},{' '}
-                      {n.tileY}]
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="ali-btn-subtle ali-btn-compact"
-                    onClick={() => onJumpToTileAndClose(n.tileX, n.tileY)}
-                  >
-                    Karte
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="ali-empty-state">
-            Noch keine Allianz-Sammelstelle im 15×15-Totemgebiet. Errichte euren Hauptstützpunkt und
-            verbinde Allianz-Totempfähle zu den Sammelstellen unten!
-          </div>
-        )}
-
-        {nearbyFreeAllianceNodes.length > 0 && (
-          <div className="alidash-nearby-wrap">
-            <span className="alidash-donate-label">
-              Nächste freie Allianz-Sammelstellen auf der Karte
-            </span>
-            <div className="alidash-node-list">
-              {nearbyFreeAllianceNodes.map(({ node: n, dist }) => (
-                <div key={n.nodeId} className="alidash-worldnode-row">
-                  <div className="alidash-worldnode-main">
-                    <strong>{n.name}</strong>
-                    <span className="mono">
-                      +{n.ratePerMin} {ALLIANCE_RESOURCE_LABELS[n.resource]}/Min · Entfernung {dist}{' '}
+                      +{effRate} {ALLIANCE_RESOURCE_LABELS[n.resource]}/m ·{' '}
+                      {t('ali.ov.harvested', {
+                        amount: Math.floor(n.totalHarvested).toLocaleString(),
+                      })}{' '}
                       · [{n.tileX}, {n.tileY}]
                     </span>
                   </div>
@@ -489,7 +472,35 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                     className="ali-btn-subtle ali-btn-compact"
                     onClick={() => onJumpToTileAndClose(n.tileX, n.tileY)}
                   >
-                    Zeigen
+                    {t('ali.ov.mapBtn')}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="ali-empty-state">{t('ali.ov.noNodesEmpty')}</div>
+        )}
+
+        {nearbyFreeAllianceNodes.length > 0 && (
+          <div className="alidash-nearby-wrap">
+            <span className="alidash-donate-label">{t('ali.ov.nearbyFreeNodes')}</span>
+            <div className="alidash-node-list">
+              {nearbyFreeAllianceNodes.map(({ node: n, dist }) => (
+                <div key={n.nodeId} className="alidash-worldnode-row">
+                  <div className="alidash-worldnode-main">
+                    <strong>{n.name}</strong>
+                    <span className="mono">
+                      +{n.ratePerMin} {ALLIANCE_RESOURCE_LABELS[n.resource]}/m ·{' '}
+                      {t('ali.ov.distance', { dist })} · [{n.tileX}, {n.tileY}]
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="ali-btn-subtle ali-btn-compact"
+                    onClick={() => onJumpToTileAndClose(n.tileX, n.tileY)}
+                  >
+                    {t('ali.ov.showBtn')}
                   </button>
                 </div>
               ))}

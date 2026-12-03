@@ -12,7 +12,7 @@ import {
 import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
 import { VolcanoStrengthChart } from './VolcanoStrengthChart';
 import { useTabSwipe } from '../hooks/useTabSwipe';
-import { useI18n } from '../shared/i18n';
+import { getUnitDisplayMeta, t as translate, useI18n } from '../shared/i18n';
 
 interface VolcanoStatusWidgetProps {
   visible?: boolean;
@@ -27,11 +27,7 @@ interface VolcanoStatusWidgetProps {
 type EventTabId = 'volcano' | 'buffs' | 'territory';
 type PanelTab = 'control' | 'rewards';
 
-const UNIT_ROWS: Array<{ key: TroopKey; label: string }> = [
-  { key: 'slinger', label: 'Steinschleuderer' },
-  { key: 'clubman', label: 'Keulenkämpfer' },
-  { key: 'dinorider', label: 'Dino-Reiter' },
-];
+const UNIT_KEYS: TroopKey[] = ['slinger', 'clubman', 'dinorider'];
 
 const DEFAULT_MOBILIZATION: VolcanoMobilizationSnapshot = {
   status: 'idle',
@@ -47,11 +43,11 @@ const DEFAULT_MOBILIZATION: VolcanoMobilizationSnapshot = {
   squadPower: 0,
 };
 
-function formatMarchPhaseDe(phase: VolcanoMobilizationSnapshot['marchPhase']): string {
-  if (phase === 'marching_out') return 'Hinmarsch zur Zitadelle';
-  if (phase === 'attacking') return 'Im Gefecht am Vulkan';
-  if (phase === 'marching_back') return 'Rückmarsch ins Dorf';
-  return 'Trupp im Einsatz';
+function formatMarchPhaseLocalized(phase: VolcanoMobilizationSnapshot['marchPhase']): string {
+  if (phase === 'marching_out') return translate('ev.march.marchingOut');
+  if (phase === 'attacking') return translate('ev.march.attacking');
+  if (phase === 'marching_back') return translate('ev.march.marchingBack');
+  return translate('ev.march.default');
 }
 
 const CYCLE_INTERVAL_MS = 28 * 24 * 60 * 60 * 1000;
@@ -74,7 +70,7 @@ function splitCountdown(ms: number): CountdownParts {
   const hh = String(hours).padStart(2, '0');
   const mm = String(minutes).padStart(2, '0');
   const ss = String(seconds).padStart(2, '0');
-  const compact = days > 0 ? `${days}T ${hh}Std` : `${hh}:${mm}:${ss}`;
+  const compact = days > 0 ? translate('ev.compactDaysHours', { d: days, h: hh }) : `${hh}:${mm}:${ss}`;
   return { days, hours, minutes, seconds, compact };
 }
 
@@ -117,13 +113,19 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
 }) => {
   const { session, volcano, alliances, allianceNodes, myAlliance, refreshVolcanoState } =
     useMultiplayer();
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [open, setOpen] = useState(false);
   const [activeEventTab, setActiveEventTab] = useState<EventTabId>('volcano');
   const [activeTab, setActiveTab] = useState<PanelTab>('control');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [refreshing, setRefreshing] = useState(false);
   const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!visible) {
+      setOpen(false);
+    }
+  }, [visible]);
 
   useEffect(() => {
     let rafId = 0;
@@ -236,7 +238,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
       return {
         ...effective,
         holderUid: session.uid || 'local-player',
-        holderTribeName: session.tribeName || 'Eigener Stamm',
+        holderTribeName: session.tribeName || t('ev.ownTribe'),
         holderAllianceId: myAlliance?.allianceId || null,
         holderAllianceTag: myAlliance?.tag || null,
         holderAllianceName: myAlliance?.name || null,
@@ -247,7 +249,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
       };
     }
     return effective;
-  }, [effective, stationedGarrison, session.uid, session.tribeName, myAlliance]);
+  }, [effective, stationedGarrison, session.uid, session.tribeName, myAlliance, lang, t]);
 
   const liveBuffs = useMemo(
     () =>
@@ -262,7 +264,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
             }
           : null
       ),
-    [effectiveForBuffs, myAlliance]
+    [effectiveForBuffs, myAlliance, lang]
   );
 
   const isAllianceRuler = Boolean(
@@ -272,27 +274,25 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
   );
   const isBuffBeneficiary = Boolean(liveBuffs.active && (isOwnRuler || isAllianceRuler));
   const controlLabel = isOwnRuler
-    ? 'Eigener Stamm regiert'
+    ? t('ev.control.ownTribeRules')
     : isAllianceRuler
-    ? `Deine Allianz [${liveBuffs.holderAllianceTag || myAlliance?.tag}] regiert`
+    ? t('ev.control.ownAllianceRules', { tag: liveBuffs.holderAllianceTag || myAlliance?.tag || '' })
     : hasRuler
     ? liveBuffs.holderAllianceTag
-      ? `Allianz [${liveBuffs.holderAllianceTag}] regiert`
-      : 'Fremder Stamm regiert'
-    : 'Unbesetzt (Neutral)';
+      ? t('ev.control.allianceRules', { tag: liveBuffs.holderAllianceTag })
+      : t('ev.control.foreignTribeRules')
+    : t('ev.control.unoccupiedNeutral');
   const rulerDisplay = effectiveForBuffs.holderTribeName
     ? liveBuffs.holderAllianceTag
       ? `[${liveBuffs.holderAllianceTag}] ${effectiveForBuffs.holderTribeName}`
       : effectiveForBuffs.holderTribeName
-    : 'Vulkan-Wächter';
+    : t('ev.volcanoGuardians');
 
   const troops = effectiveForBuffs.garrisonTroops || { slinger: 0, clubman: 0, dinorider: 0 };
   const totalGarrisonTroops =
     (troops.slinger || 0) + (troops.clubman || 0) + (troops.dinorider || 0);
   const recentBattles = Array.isArray(effective.recentBattles) ? effective.recentBattles : [];
 
-  // Detaillierte Boni-Berechnung der aktuell im Vulkan stationierten Helden & Truppen
-  // (zeigt selbst bei neutraler Zitadelle die durch die aktuelle Besatzung erreichbaren Werte)
   const stationedPreview = useMemo(
     () =>
       previewVolcanoSquadBuffs(
@@ -304,7 +304,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
           : [],
         troops
       ),
-    [effectiveForBuffs.garrisonHeroIds, effectiveForBuffs.garrisonHeroNames, troops]
+    [effectiveForBuffs.garrisonHeroIds, effectiveForBuffs.garrisonHeroNames, troops, lang]
   );
 
   const unitBonusBreakdown = useMemo(() => {
@@ -324,7 +324,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
 
   const draftBuffPreview = useMemo(
     () => previewVolcanoSquadBuffs([], mob.assignedHeroNames, mob.assignedTroops),
-    [mob.assignedHeroNames, mob.assignedTroops]
+    [mob.assignedHeroNames, mob.assignedTroops, lang]
   );
 
   const tierProgressPct = stationedPreview.nextTierTroops
@@ -337,12 +337,12 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
     : 0;
 
   const mobStatusLabel = isMobilizationMarching
-    ? 'Im Einsatz'
+    ? t('ev.mob.inAction')
     : stationedGarrison && !isMobilizationReady
-    ? 'Garnison aktiv'
+    ? t('ev.mob.garrisonActive')
     : isMobilizationReady
-    ? 'Einsatzbereit'
-    : 'Nicht zugewiesen';
+    ? t('ev.mob.ready')
+    : t('ev.mob.notAssigned');
   const targetPower = isOwnRuler
     ? Math.max(380, Math.round(Math.max(effective.garrisonPower || 380, stationedGarrison?.squadPower || 0) * 1.15))
     : Math.max(80, Math.round(effective.garrisonPower || 380));
@@ -413,7 +413,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
           <span className="events-tab-timer mono">
             {liveBuffs.active
               ? `+${liveBuffs.resourceProdPct}% / +${liveBuffs.troopSpeedPct}%`
-              : 'Inaktiv'}
+              : t('ev.buff.inactive')}
           </span>
         ),
       },
@@ -437,11 +437,12 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
       liveBuffs.troopSpeedPct,
       claimedNodesTotal,
       allianceNodes.length,
+      lang,
       t,
     ]
   );
 
-  const eventTabIds = useMemo(() => eventTabs.map((t) => t.id), [eventTabs]);
+  const eventTabIds = useMemo(() => eventTabs.map((tItem) => tItem.id), [eventTabs]);
 
   const eventSwipe = useTabSwipe({
     tabs: eventTabIds,
@@ -459,7 +460,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
         className={`events-hud-btn${isBattle ? ' is-battle' : ''}${open ? ' is-open' : ''}`}
         aria-expanded={open}
         aria-controls="events-hub-modal"
-        aria-label={`Events öffnen (${isBattle ? 'Schlacht um die Vulkan Zitadelle aktiv' : 'Kaldera-Schild'})`}
+        aria-label={isBattle ? t('ev.openAriaBattle') : t('ev.openAriaShield')}
         onClick={() => setOpen((prev) => !prev)}
       >
         <span className="events-hud-icon-wrap" aria-hidden="true">
@@ -501,12 +502,20 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                 <p className="volc-hud-meta">
                   <span>
                     {activeEventTab === 'volcano'
-                      ? `Zyklus ${effective.cycleNumber} · Zentrum 600, 600`
+                      ? t('ev.meta.volcano', { cycle: effective.cycleNumber })
                       : activeEventTab === 'buffs'
                       ? isBuffBeneficiary
-                        ? `Aktiv für ${liveBuffs.holderAllianceTag ? `[${liveBuffs.holderAllianceTag}]` : 'deinen Stamm'} · ${liveBuffs.tierLabel}`
-                        : 'Temporäre Allianz-Boni nach Helden & Einheiten im Vulkan'
-                      : `${claimedNodesTotal}/${allianceNodes.length} Allianz-Sammelstellen besetzt`}
+                        ? t('ev.meta.buffsActiveFor', {
+                            target: liveBuffs.holderAllianceTag
+                              ? `[${liveBuffs.holderAllianceTag}]`
+                              : t('ev.meta.yourTribe'),
+                            tier: liveBuffs.tierLabel,
+                          })
+                        : t('ev.meta.buffsDesc')
+                      : t('ev.meta.territory', {
+                          claimed: claimedNodesTotal,
+                          total: allianceNodes.length,
+                        })}
                   </span>
                 </p>
               </div>
@@ -515,7 +524,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                   <button
                     type="button"
                     className="volc-hud-icon-btn"
-                    aria-label="Event-Status aktualisieren"
+                    aria-label={t('ev.refreshAria')}
                     onClick={handleManualRefresh}
                     disabled={refreshing}
                   >
@@ -539,7 +548,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                 <button
                   type="button"
                   className="volc-hud-icon-btn"
-                  aria-label="Events schließen"
+                  aria-label={t('ev.closeAria')}
                   onClick={() => setOpen(false)}
                 >
                   <svg
@@ -563,7 +572,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
               tabs={eventTabs}
               activeId={activeEventTab}
               onSelect={setActiveEventTab}
-              ariaLabel="Aktive Events"
+              ariaLabel={t('ev.activeEventsAria')}
               variant="events"
             />
 
@@ -581,33 +590,50 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                 <section className={`volc-buff-hero-card${isBuffBeneficiary ? ' is-active' : ''}`}>
                   <div className="volc-buff-hero-top">
                     <div>
-                      <div className="volc-buff-hero-title">Vulkan-Allianz-Buffs</div>
+                      <div className="volc-buff-hero-title">{t('ev.buff.heroCardTitle')}</div>
                       <div className="volc-buff-hero-sub">
                         {liveBuffs.active
                           ? liveBuffs.holderAllianceTag
-                            ? `Gehalten von [${liveBuffs.holderAllianceTag}] ${liveBuffs.holderAllianceName || ''} · temporär (${countdown.compact})`
-                            : `Gehalten von ${liveBuffs.holderTribeName || 'Stamm'} · temporär (${countdown.compact})`
-                          : 'Erobert die Vulkan-Zitadelle, um temporäre Boni für alle Allianzmitglieder zu aktivieren.'}
+                            ? t('ev.buff.heldByAlliance', {
+                                tag: liveBuffs.holderAllianceTag,
+                                name: liveBuffs.holderAllianceName || '',
+                                time: countdown.compact,
+                              })
+                            : t('ev.buff.heldByTribe', {
+                                name: liveBuffs.holderTribeName || t('ev.ownTribe'),
+                                time: countdown.compact,
+                              })
+                          : t('ev.buff.conquerHint')}
                       </div>
                     </div>
                     <span className={`volc-buff-state${isBuffBeneficiary ? ' is-active' : ''}`}>
-                      {isBuffBeneficiary ? 'Für dich aktiv' : liveBuffs.active ? 'Fremde Allianz' : 'Inaktiv'}
+                      {isBuffBeneficiary
+                        ? t('ev.buff.activeForYou')
+                        : liveBuffs.active
+                        ? t('ev.buff.foreignAlliance')
+                        : t('ev.buff.inactive')}
                     </span>
                   </div>
 
                   <div className="volc-buff-kpi-grid">
                     <div className={`volc-buff-kpi is-prod${isBuffBeneficiary ? ' is-live' : ''}`}>
-                      <span className="volc-buff-kpi-label">Ressourcen-Produktion</span>
+                      <span className="volc-buff-kpi-label">{t('ev.buff.resourceProd')}</span>
                       <strong className="volc-buff-kpi-val mono">+{liveBuffs.resourceProdPct} %</strong>
                       <span className="volc-buff-kpi-sub mono">
-                        Helden +{liveBuffs.heroResourceProdPct}% · Truppen +{liveBuffs.troopResourceProdPct}%
+                        {t('ev.buff.heroesTroopsSplit', {
+                          h: liveBuffs.heroResourceProdPct,
+                          t: liveBuffs.troopResourceProdPct,
+                        })}
                       </span>
                     </div>
                     <div className={`volc-buff-kpi is-speed${isBuffBeneficiary ? ' is-live' : ''}`}>
-                      <span className="volc-buff-kpi-label">Truppengeschwindigkeit</span>
+                      <span className="volc-buff-kpi-label">{t('ev.buff.troopSpeed')}</span>
                       <strong className="volc-buff-kpi-val mono">+{liveBuffs.troopSpeedPct} %</strong>
                       <span className="volc-buff-kpi-sub mono">
-                        Helden +{liveBuffs.heroTroopSpeedPct}% · Truppen +{liveBuffs.troopSpeedFromUnitsPct}%
+                        {t('ev.buff.heroesTroopsSplit', {
+                          h: liveBuffs.heroTroopSpeedPct,
+                          t: liveBuffs.troopSpeedFromUnitsPct,
+                        })}
                       </span>
                     </div>
                   </div>
@@ -618,8 +644,8 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                       <span className="mono">
                         {formatNumberDe(liveBuffs.stationedTroopsTotal)}
                         {liveBuffs.nextTierTroops
-                          ? ` / ${formatNumberDe(liveBuffs.nextTierTroops)} Einheiten`
-                          : ' Einheiten (Max)'}
+                          ? ` / ${formatNumberDe(liveBuffs.nextTierTroops)} ${t('ev.buff.unitsSuffix')}`
+                          : t('ev.buff.unitsMaxSuffix')}
                       </span>
                     </div>
                     <div className="volc-progress-track">
@@ -632,36 +658,38 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                 </section>
 
                 <section className="volc-hud-section">
-                  <h3 className="volc-section-heading">Garnison-Stufen (Einheiten-Anzahl)</h3>
+                  <h3 className="volc-section-heading">{t('ev.buff.garrisonTiersTitle')}</h3>
                   <div className="volc-buff-tier-grid">
-                    {VOLCANO_GARRISON_TIERS.filter((t) => t.tier > 0).map((t) => {
-                      const reached = liveBuffs.tier >= t.tier && liveBuffs.active;
+                    {VOLCANO_GARRISON_TIERS.filter((tierItem) => tierItem.tier > 0).map((tierItem) => {
+                      const reached = liveBuffs.tier >= tierItem.tier && liveBuffs.active;
                       return (
                         <div
-                          key={t.tier}
+                          key={tierItem.tier}
                           className={`volc-buff-tier-row${reached ? ' is-reached' : ''}`}
                         >
                           <div>
-                            <div className="volc-buff-tier-name">{t.label}</div>
-                            <div className="volc-buff-tier-req mono">ab {t.minTroops} Einheiten</div>
+                            <div className="volc-buff-tier-name">{tierItem.label}</div>
+                            <div className="volc-buff-tier-req mono">
+                              {t('ev.buff.fromUnits', { count: tierItem.minTroops })}
+                            </div>
                           </div>
                           <div className="volc-buff-tier-vals mono">
-                            <span className="is-prod">+{t.resourceProdPct}% Prod</span>
-                            <span className="is-speed">+{t.troopSpeedPct}% Tempo</span>
+                            <span className="is-prod">
+                              +{tierItem.resourceProdPct}% {t('ev.buff.prodShort')}
+                            </span>
+                            <span className="is-speed">
+                              +{tierItem.troopSpeedPct}% {t('ev.buff.speedShort')}
+                            </span>
                           </div>
                         </div>
                       );
                     })}
                   </div>
-                  <p className="volc-phase-note">
-                    Zusätzlich zählen Truppentypen: <strong>Keulenkämpfer</strong> verstärken Produktion,{' '}
-                    <strong>Dino-Reiter</strong> erhöhen Truppengeschwindigkeit,{' '}
-                    <strong>Steinschleuderer</strong> geben Mischboni.
-                  </p>
+                  <p className="volc-phase-note">{t('ev.buff.unitTypesNote')}</p>
                 </section>
 
                 <section className="volc-hud-section">
-                  <h3 className="volc-section-heading">Helden-Buffs im Vulkan</h3>
+                  <h3 className="volc-section-heading">{t('ev.buff.heroBuffsTitle')}</h3>
                   <ul className="volc-hero-buff-list">
                     {VOLCANO_HERO_BUFF_PROFILES.map((hp) => {
                       const isStationed = Boolean(
@@ -680,7 +708,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                             <div className="volc-hero-buff-name">
                               <span>{hp.name}</span>
                               {isStationed && (
-                                <span className="volc-hero-stationed-tag">Im Vulkan</span>
+                                <span className="volc-hero-stationed-tag">{t('ev.buff.inVolcanoTag')}</span>
                               )}
                             </div>
                             <div className="volc-hero-buff-note">
@@ -689,10 +717,14 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                           </div>
                           <div className="volc-hero-buff-nums mono">
                             {hp.resourceProdPct > 0 && (
-                              <span className="is-prod">+{hp.resourceProdPct}% Prod</span>
+                              <span className="is-prod">
+                                +{hp.resourceProdPct}% {t('ev.buff.prodShort')}
+                              </span>
                             )}
                             {hp.troopSpeedPct > 0 && (
-                              <span className="is-speed">+{hp.troopSpeedPct}% Tempo</span>
+                              <span className="is-speed">
+                                +{hp.troopSpeedPct}% {t('ev.buff.speedShort')}
+                              </span>
                             )}
                           </div>
                         </li>
@@ -704,23 +736,21 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
             ) : activeEventTab === 'territory' ? (
               <div className="volc-hud-body">
                 <section className="events-terr-hero">
-                  <div className="events-terr-title">Allianz-Gebietseroberung</div>
-                  <p className="events-terr-sub">
-                    Errichtet euren Allianz-Hauptstützpunkt und 15×15 Totempfähle, um Allianz-Sammelstellen auf der Weltkarte zu sichern.
-                  </p>
+                  <div className="events-terr-title">{t('ev.terr.title')}</div>
+                  <p className="events-terr-sub">{t('ev.terr.sub')}</p>
                   <div className="events-terr-stats">
                     <div className="events-terr-stat">
-                      <span>Sammelstellen</span>
+                      <span>{t('ev.terr.nodes')}</span>
                       <strong className="mono">
                         {claimedNodesTotal}/{allianceNodes.length}
                       </strong>
                     </div>
                     <div className="events-terr-stat">
-                      <span>Aktive Allianzen</span>
+                      <span>{t('ev.terr.activeAlliances')}</span>
                       <strong className="mono">{alliances.length}</strong>
                     </div>
                     <div className="events-terr-stat">
-                      <span>Eigene Kontrolle</span>
+                      <span>{t('ev.terr.ownControl')}</span>
                       <strong className="mono">
                         {myAlliance ? myAlliance.capturedNodeCount || 0 : 0}
                       </strong>
@@ -729,11 +759,9 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                 </section>
 
                 <section className="volc-section">
-                  <h3 className="volc-section-heading">Gebiets-Rangliste</h3>
+                  <h3 className="volc-section-heading">{t('ev.terr.rankingTitle')}</h3>
                   {territoryRanking.length === 0 ? (
-                    <p className="volc-empty-note">
-                      Noch keine Allianzen auf dieser Welt gegründet. Öffne den Allianz-Reiter unten, um die erste Allianz zu gründen!
-                    </p>
+                    <p className="volc-empty-note">{t('ev.terr.emptyNote')}</p>
                   ) : (
                     <ol className="events-terr-rank-list">
                       {territoryRanking.map((ali, idx) => {
@@ -756,12 +784,13 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                             <div className="events-terr-rank-copy">
                               <strong>{ali.name}</strong>
                               <span>
-                                {ali.hq ? 'HQ aktiv' : 'Kein HQ'} · {ali.totems?.length || 0} Totems ·{' '}
-                                {formatNumberDe(ali.totalPower)} KK
+                                {ali.hq ? t('ev.terr.hqActive') : t('ev.terr.noHq')} ·{' '}
+                                {ali.totems?.length || 0} {t('ev.terr.totems')} ·{' '}
+                                {formatNumberDe(ali.totalPower)} {t('ev.powerAbbr')}
                               </span>
                             </div>
                             <span className="events-terr-nodes mono">
-                              {ali.capturedNodeCount || 0} Punkte
+                              {t('ev.terr.points', { count: ali.capturedNodeCount || 0 })}
                             </span>
                           </li>
                         );
@@ -774,7 +803,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
               <>
                 <div className="volc-hud-body">
           {/* Phase & Live-Countdown */}
-          <section className="volc-hud-section" aria-label="Kampf-Countdown">
+          <section className="volc-hud-section" aria-label={t('ev.phase.countdownAria')}>
             <div className="volc-phase-row">
               <span className={`volc-phase-text${isBattle ? ' is-battle' : ' is-peace'}`}>
                 <svg
@@ -794,29 +823,31 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
                   )}
                 </svg>
-                <span>{isBattle ? 'Server-Kampf aktiv' : 'Kaldera-Schild aktiv'}</span>
+                <span>{isBattle ? t('ev.phase.battleActive') : t('ev.phase.shieldActive')}</span>
               </span>
               <span className="volc-phase-date mono">
-                {isBattle ? `Endet ${formatDateTimeDe(effective.battleEndsAt)}` : `Start ${formatDateTimeDe(effective.nextBattleStartAt)}`}
+                {isBattle
+                  ? t('ev.phase.endsAt', { date: formatDateTimeDe(effective.battleEndsAt) })
+                  : t('ev.phase.startsAt', { date: formatDateTimeDe(effective.nextBattleStartAt) })}
               </span>
             </div>
 
             <div className="volc-countdown-grid" role="timer" aria-live="off">
               <div className="volc-cd-cell">
                 <span className="volc-cd-num mono">{String(countdown.days).padStart(2, '0')}</span>
-                <span className="volc-cd-unit">Tage</span>
+                <span className="volc-cd-unit">{t('ev.cd.days')}</span>
               </div>
               <div className="volc-cd-cell">
                 <span className="volc-cd-num mono">{String(countdown.hours).padStart(2, '0')}</span>
-                <span className="volc-cd-unit">Std</span>
+                <span className="volc-cd-unit">{t('ev.cd.hours')}</span>
               </div>
               <div className="volc-cd-cell">
                 <span className="volc-cd-num mono">{String(countdown.minutes).padStart(2, '0')}</span>
-                <span className="volc-cd-unit">Min</span>
+                <span className="volc-cd-unit">{t('ev.cd.minutes')}</span>
               </div>
               <div className="volc-cd-cell">
                 <span className="volc-cd-num mono">{String(countdown.seconds).padStart(2, '0')}</span>
-                <span className="volc-cd-unit">Sek</span>
+                <span className="volc-cd-unit">{t('ev.cd.seconds')}</span>
               </div>
             </div>
 
@@ -828,14 +859,12 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
             </div>
 
             <p className="volc-phase-note">
-              {isBattle
-                ? 'Das 6-Stunden-Kampffenster ist geöffnet. Stämme können die Zitadelle jetzt angreifen oder ihre Garnison verstärken.'
-                : 'Der Vulkan steht unter Schutz. Bis zum nächsten 4-Wochen-Kampf erhält der Herrscher-Stamm alle Zitadellen-Segen.'}
+              {isBattle ? t('ev.phase.battleNote') : t('ev.phase.peaceNote')}
             </p>
           </section>
 
           {/* Segmented Switcher */}
-          <div className="volc-tabs" role="tablist" aria-label="Vulkan-Details">
+          <div className="volc-tabs" role="tablist" aria-label={t('ev.tabs.detailsAria')}>
             <button
               type="button"
               role="tab"
@@ -843,7 +872,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
               className={`volc-tab-btn${activeTab === 'control' ? ' active' : ''}`}
               onClick={() => setActiveTab('control')}
             >
-              Kontrolle &amp; Segen
+              {t('ev.tabs.control')}
             </button>
             <button
               type="button"
@@ -852,7 +881,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
               className={`volc-tab-btn${activeTab === 'rewards' ? ' active' : ''}`}
               onClick={() => setActiveTab('rewards')}
             >
-              Belohnungen &amp; Chronik
+              {t('ev.tabs.rewards')}
             </button>
           </div>
 
@@ -860,7 +889,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
             <div className="volc-tab-content" role="tabpanel">
               {/* Kontroll-Status */}
               <section className="volc-hud-section">
-                <h3 className="volc-section-heading">Kontroll-Status</h3>
+                <h3 className="volc-section-heading">{t('ev.control.title')}</h3>
                 <div className="volc-control-summary">
                   <div className="volc-control-main">
                     <span className={`volc-ruler-name${isOwnRuler ? ' is-own' : hasRuler ? ' is-enemy' : ''}`}>
@@ -871,34 +900,38 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                       {effective.holderSince ? (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span>Seit {formatDateTimeDe(effective.holderSince)}</span>
+                          <span>{t('ev.control.since', { date: formatDateTimeDe(effective.holderSince) })}</span>
                         </>
                       ) : null}
                     </span>
                   </div>
                   <div className="volc-power-readout">
-                    <span className="volc-power-label">Garnison</span>
+                    <span className="volc-power-label">{t('ev.control.garrison')}</span>
                     <span className="volc-power-value mono">
-                      {formatNumberDe(effective.garrisonPower)} KK
+                      {formatNumberDe(effective.garrisonPower)} {t('ev.powerAbbr')}
                     </span>
                   </div>
                 </div>
 
                 <dl className="volc-detail-list">
                   <div className="volc-detail-row">
-                    <dt>Verteidigende Helden</dt>
+                    <dt>{t('ev.control.defendingHeroes')}</dt>
                     <dd>
                       {effectiveForBuffs.garrisonHeroNames &&
                       effectiveForBuffs.garrisonHeroNames.length > 0
                         ? effectiveForBuffs.garrisonHeroNames.join(', ')
-                        : 'Kaldera-Wache'}
+                        : t('ev.calderaGuard')}
                     </dd>
                   </div>
                   <div className="volc-detail-row">
-                    <dt>Garnison-Truppen</dt>
+                    <dt>{t('ev.control.garrisonTroops')}</dt>
                     <dd className="mono">
-                      {formatNumberDe(totalGarrisonTroops)} gesamt ({troops.slinger || 0} S ·{' '}
-                      {troops.clubman || 0} K · {troops.dinorider || 0} R)
+                      {t('ev.control.totalTroopsBreakdown', {
+                        total: formatNumberDe(totalGarrisonTroops),
+                        s: troops.slinger || 0,
+                        k: troops.clubman || 0,
+                        r: troops.dinorider || 0,
+                      })}
                     </dd>
                   </div>
                 </dl>
@@ -907,70 +940,77 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
               {/* Übersicht der aktuellen Boni durch im Vulkan stationierte Helden & Truppen */}
               <section
                 className="volc-hud-section volc-bonus-overview-section"
-                aria-label="Aktuelle Allianz-Boni durch stationierte Helden und Truppen"
+                aria-label={t('ev.bonus.ariaLabel')}
               >
                 <div className="volc-section-head-inline">
                   <h3 className="volc-section-heading">
-                    Aktuelle Allianz-Boni (Vulkan-Garnison)
+                    {t('ev.bonus.title')}
                   </h3>
                   <span className={`volc-buff-state${isBuffBeneficiary ? ' is-active' : ''}`}>
                     {isBuffBeneficiary
                       ? liveBuffs.holderAllianceTag || myAlliance?.tag
-                        ? `Aktiv für [${liveBuffs.holderAllianceTag || myAlliance?.tag}]`
-                        : 'Aktiv für deinen Stamm'
+                        ? t('ev.bonus.activeForTag', {
+                            tag: liveBuffs.holderAllianceTag || myAlliance?.tag || '',
+                          })
+                        : t('ev.bonus.activeForTribe')
                       : liveBuffs.active
                       ? liveBuffs.holderAllianceTag
-                        ? `Aktiv für [${liveBuffs.holderAllianceTag}]`
-                        : 'Fremder Herrscher'
-                      : 'Bei Eroberung aktiv'}
+                        ? t('ev.bonus.activeForTag', { tag: liveBuffs.holderAllianceTag })
+                        : t('ev.bonus.foreignRuler')
+                      : t('ev.bonus.activeOnConquest')}
                   </span>
                 </div>
 
                 <p className="volc-bonus-overview-lead">
                   {hasRuler
-                    ? `Freigeschaltet durch ${
-                        (effectiveForBuffs.garrisonHeroNames || []).filter(
+                    ? t('ev.bonus.unlockedByLead', {
+                        heroes: (effectiveForBuffs.garrisonHeroNames || []).filter(
                           (n) => n !== 'Vulkan-Wächter' && n !== 'Kaldera-Wache'
-                        ).length
-                      } stationierte Helden und ${formatNumberDe(
-                        totalGarrisonTroops
-                      )} Einheiten im Vulkan:`
-                    : `Aktuelle Zitadellen-Besatzung (${formatNumberDe(
-                        totalGarrisonTroops
-                      )} Einheiten) — erobere den Vulkan, um diese Boni für deine Allianz freizuschalten:`}
+                        ).length,
+                        units: formatNumberDe(totalGarrisonTroops),
+                      })
+                    : t('ev.bonus.unoccupiedLead', {
+                        units: formatNumberDe(totalGarrisonTroops),
+                      })}
                 </p>
 
                 <div className="volc-buff-kpi-grid">
                   <div className={`volc-buff-kpi is-prod${isBuffBeneficiary ? ' is-live' : ''}`}>
-                    <span className="volc-buff-kpi-label">Ressourcen-Produktion</span>
+                    <span className="volc-buff-kpi-label">{t('ev.buff.resourceProd')}</span>
                     <strong className="volc-buff-kpi-val mono">
                       +{stationedPreview.resourceProdPct} %
                     </strong>
                     <span className="volc-buff-kpi-sub mono">
-                      Helden +{stationedPreview.heroResourceProdPct}% · Truppen +
-                      {stationedPreview.troopResourceProdPct}%
+                      {t('ev.buff.heroesTroopsSplit', {
+                        h: stationedPreview.heroResourceProdPct,
+                        t: stationedPreview.troopResourceProdPct,
+                      })}
                     </span>
                   </div>
                   <div className={`volc-buff-kpi is-speed${isBuffBeneficiary ? ' is-live' : ''}`}>
-                    <span className="volc-buff-kpi-label">Truppengeschwindigkeit</span>
+                    <span className="volc-buff-kpi-label">{t('ev.buff.troopSpeed')}</span>
                     <strong className="volc-buff-kpi-val mono">
                       +{stationedPreview.troopSpeedPct} %
                     </strong>
                     <span className="volc-buff-kpi-sub mono">
-                      Helden +{stationedPreview.heroTroopSpeedPct}% · Truppen +
-                      {stationedPreview.troopSpeedFromUnitsPct}%
+                      {t('ev.buff.heroesTroopsSplit', {
+                        h: stationedPreview.heroTroopSpeedPct,
+                        t: stationedPreview.troopSpeedFromUnitsPct,
+                      })}
                     </span>
                   </div>
                 </div>
 
                 <div className="volc-buff-tier-bar">
                   <div className="volc-buff-tier-meta">
-                    <span>Garnisons-Stufe: {stationedPreview.tierLabel}</span>
+                    <span>
+                      {t('ev.bonus.garrisonTierPrefix', { tier: stationedPreview.tierLabel })}
+                    </span>
                     <span className="mono">
                       {formatNumberDe(stationedPreview.stationedTroopsTotal)}
                       {stationedPreview.nextTierTroops
-                        ? ` / ${formatNumberDe(stationedPreview.nextTierTroops)} Einheiten`
-                        : ' Einheiten (Max)'}
+                        ? ` / ${formatNumberDe(stationedPreview.nextTierTroops)} ${t('ev.buff.unitsSuffix')}`
+                        : t('ev.buff.unitsMaxSuffix')}
                     </span>
                   </div>
                   <div className="volc-progress-track">
@@ -985,10 +1025,10 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                 <div className="volc-bonus-source-groups">
                   <div className="volc-bonus-source-group">
                     <div className="volc-bonus-source-head">
-                      <span>Stationierte Helden im Vulkan</span>
+                      <span>{t('ev.bonus.stationedHeroesHead')}</span>
                       <span className="mono">
-                        +{stationedPreview.heroResourceProdPct}% Prod · +
-                        {stationedPreview.heroTroopSpeedPct}% Tempo
+                        +{stationedPreview.heroResourceProdPct}% {t('ev.buff.prodShort')} · +
+                        {stationedPreview.heroTroopSpeedPct}% {t('ev.buff.speedShort')}
                       </span>
                     </div>
                     {stationedPreview.breakdown.filter((b) => b.sourceKind === 'hero').length >
@@ -999,18 +1039,18 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                           .map((item) => (
                             <li key={item.sourceId} className="volc-buff-breakdown-row">
                               <div className="volc-buff-breakdown-copy">
-                                <strong>Held: {item.sourceLabel}</strong>
+                                <strong>{t('ev.bonus.heroPrefix', { name: item.sourceLabel })}</strong>
                                 <span>{item.note}</span>
                               </div>
                               <div className="volc-buff-breakdown-vals mono">
                                 {item.resourceProdPct > 0 && (
                                   <span className="is-prod">
-                                    +{item.resourceProdPct}% Ressourcen-Produktion
+                                    +{item.resourceProdPct}% {t('ev.buff.resourceProd')}
                                   </span>
                                 )}
                                 {item.troopSpeedPct > 0 && (
                                   <span className="is-speed">
-                                    +{item.troopSpeedPct}% Truppengeschwindigkeit
+                                    +{item.troopSpeedPct}% {t('ev.buff.troopSpeed')}
                                   </span>
                                 )}
                               </div>
@@ -1018,19 +1058,20 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                           ))}
                       </ul>
                     ) : (
-                      <div className="volc-bonus-empty-row">
-                        Keine Stammes-Helden im Vulkan stationiert (entsende bis zu 3 Helden für bis
-                        zu +31% zusätzliche Ressourcen-Produktion).
-                      </div>
+                      <div className="volc-bonus-empty-row">{t('ev.bonus.noHeroesEmpty')}</div>
                     )}
                   </div>
 
                   <div className="volc-bonus-source-group">
                     <div className="volc-bonus-source-head">
-                      <span>Stationierte Truppen ({formatNumberDe(totalGarrisonTroops)})</span>
+                      <span>
+                        {t('ev.bonus.stationedTroopsHead', {
+                          count: formatNumberDe(totalGarrisonTroops),
+                        })}
+                      </span>
                       <span className="mono">
-                        +{stationedPreview.troopResourceProdPct}% Prod · +
-                        {stationedPreview.troopSpeedFromUnitsPct}% Tempo
+                        +{stationedPreview.troopResourceProdPct}% {t('ev.buff.prodShort')} · +
+                        {stationedPreview.troopSpeedFromUnitsPct}% {t('ev.buff.speedShort')}
                       </span>
                     </div>
                     <ul className="volc-buff-breakdown">
@@ -1045,12 +1086,12 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                             <div className="volc-buff-breakdown-vals mono">
                               {item.resourceProdPct > 0 && (
                                 <span className="is-prod">
-                                  +{item.resourceProdPct}% Ressourcen-Produktion
+                                  +{item.resourceProdPct}% {t('ev.buff.resourceProd')}
                                 </span>
                               )}
                               {item.troopSpeedPct > 0 && (
                                 <span className="is-speed">
-                                  +{item.troopSpeedPct}% Truppengeschwindigkeit
+                                  +{item.troopSpeedPct}% {t('ev.buff.troopSpeed')}
                                 </span>
                               )}
                             </div>
@@ -1059,42 +1100,42 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                       <li className="volc-buff-breakdown-row">
                         <div className="volc-buff-breakdown-copy">
                           <strong>
-                            Keulenkämpfer ({formatNumberDe(unitBonusBreakdown.clubmanCount)})
+                            {getUnitDisplayMeta('clubman').name} ({formatNumberDe(unitBonusBreakdown.clubmanCount)})
                           </strong>
-                          <span>Spezialisierung: Rohstoff-Abbau &amp; Lager-Sicherung</span>
+                          <span>{t('ev.bonus.clubmanSpec')}</span>
                         </div>
                         <div className="volc-buff-breakdown-vals mono">
                           <span className="is-prod">
-                            +{unitBonusBreakdown.clubProdPct}% Ressourcen-Produktion
+                            +{unitBonusBreakdown.clubProdPct}% {t('ev.buff.resourceProd')}
                           </span>
                         </div>
                       </li>
                       <li className="volc-buff-breakdown-row">
                         <div className="volc-buff-breakdown-copy">
                           <strong>
-                            Steinschleuderer ({formatNumberDe(unitBonusBreakdown.slingerCount)})
+                            {getUnitDisplayMeta('slinger').name} ({formatNumberDe(unitBonusBreakdown.slingerCount)})
                           </strong>
-                          <span>Spezialisierung: Späh-Logistik &amp; Vorrats-Schutz</span>
+                          <span>{t('ev.bonus.slingerSpec')}</span>
                         </div>
                         <div className="volc-buff-breakdown-vals mono">
                           <span className="is-prod">
-                            +{unitBonusBreakdown.slingerProdPct}% Ressourcen-Produktion
+                            +{unitBonusBreakdown.slingerProdPct}% {t('ev.buff.resourceProd')}
                           </span>
                           <span className="is-speed">
-                            +{unitBonusBreakdown.slingerSpeedPct}% Truppengeschwindigkeit
+                            +{unitBonusBreakdown.slingerSpeedPct}% {t('ev.buff.troopSpeed')}
                           </span>
                         </div>
                       </li>
                       <li className="volc-buff-breakdown-row">
                         <div className="volc-buff-breakdown-copy">
                           <strong>
-                            Dino-Reiter ({formatNumberDe(unitBonusBreakdown.dinoriderCount)})
+                            {getUnitDisplayMeta('dinorider').name} ({formatNumberDe(unitBonusBreakdown.dinoriderCount)})
                           </strong>
-                          <span>Spezialisierung: Eilmärsche &amp; Kaldera-Patrouille</span>
+                          <span>{t('ev.bonus.riderSpec')}</span>
                         </div>
                         <div className="volc-buff-breakdown-vals mono">
                           <span className="is-speed">
-                            +{unitBonusBreakdown.riderSpeedPct}% Truppengeschwindigkeit
+                            +{unitBonusBreakdown.riderSpeedPct}% {t('ev.buff.troopSpeed')}
                           </span>
                         </div>
                       </li>
@@ -1108,14 +1149,14 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                   style={{ width: '100%', marginTop: 6 }}
                   onClick={() => setActiveEventTab('buffs')}
                 >
-                  Alle Helden- &amp; Garnisons-Stufen im Detail ansehen →
+                  {t('ev.bonus.viewAllDetailsBtn')}
                 </button>
               </section>
 
               {/* Mobilisierungs-Status */}
-              <section className="volc-hud-section" aria-label="Mobilisierungs-Status">
+              <section className="volc-hud-section" aria-label={t('ev.mob.title')}>
                 <div className="volc-section-head-inline">
-                  <h3 className="volc-section-heading">Mobilisierungs-Status</h3>
+                  <h3 className="volc-section-heading">{t('ev.mob.title')}</h3>
                   <span
                     className={`volc-mob-state${
                       isMobilizationMarching
@@ -1160,10 +1201,12 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                 {stationedGarrison ? (
                   <div className="volc-garrison-block">
                     <div className="volc-garrison-head">
-                      <span className="volc-garrison-title">Im Vulkan stationiert</span>
+                      <span className="volc-garrison-title">{t('ev.mob.stationedTitle')}</span>
                       <span className="volc-garrison-count mono">
-                        {formatNumberDe(stationedGarrison.totalTroops)} Soldaten ·{' '}
-                        {stationedGarrison.heroIds.length}/3 Helden
+                        {t('ev.mob.soldiersAndHeroes', {
+                          troops: formatNumberDe(stationedGarrison.totalTroops),
+                          heroes: stationedGarrison.heroIds.length,
+                        })}
                       </span>
                     </div>
                     <div className="volc-garrison-meta mono">
@@ -1182,19 +1225,19 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                     </div>
                     <div className="volc-garrison-buff-strip mono">
                       <span className="is-prod">
-                        +{stationedPreview.resourceProdPct}% Ressourcen-Produktion
+                        +{stationedPreview.resourceProdPct}% {t('ev.buff.resourceProd')}
                       </span>
                       <span>·</span>
                       <span className="is-speed">
-                        +{stationedPreview.troopSpeedPct}% Truppengeschwindigkeit
+                        +{stationedPreview.troopSpeedPct}% {t('ev.buff.troopSpeed')}
                       </span>
                     </div>
                     <p className="volc-garrison-note">
-                      Bleibt im Vulkan bis zur Vertreibung. Verletzte aus abgewehrten Angriffen
-                      landen direkt im Krankenzelt
                       {mob.injuredTotal && mob.injuredTotal > 0
-                        ? ` (${formatNumberDe(mob.injuredTotal)} derzeit verletzt).`
-                        : '.'}
+                        ? t('ev.mob.stationedNoteWithInjured', {
+                            injured: formatNumberDe(mob.injuredTotal),
+                          })
+                        : t('ev.mob.stationedNote')}
                     </p>
                   </div>
                 ) : null}
@@ -1203,28 +1246,36 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                   <div className="volc-mob-main">
                     <span className="volc-mob-count mono">
                       {isMobilizationMarching
-                        ? `${formatNumberDe(mob.assignedTotal)} Einheiten im Einsatz`
+                        ? t('ev.mob.unitsInAction', { count: formatNumberDe(mob.assignedTotal) })
                         : isOwnRuler
-                        ? `${formatNumberDe(mob.assignedTotal)} / ${formatNumberDe(
-                            mob.availableTotal
-                          )} Verstärkung bereit`
-                        : `${formatNumberDe(mob.assignedTotal)} / ${formatNumberDe(
-                            mob.availableTotal
-                          )} Einheiten zugewiesen`}
+                        ? t('ev.mob.reinforcementReady', {
+                            assigned: formatNumberDe(mob.assignedTotal),
+                            avail: formatNumberDe(mob.availableTotal),
+                          })
+                        : t('ev.mob.unitsAssigned', {
+                            assigned: formatNumberDe(mob.assignedTotal),
+                            avail: formatNumberDe(mob.availableTotal),
+                          })}
                     </span>
                     <span className="volc-mob-meta">
                       {isMobilizationMarching ? (
                         <>
-                          <span>{formatMarchPhaseDe(mob.marchPhase)}</span>
+                          <span>{formatMarchPhaseLocalized(mob.marchPhase)}</span>
                           <span aria-hidden="true">·</span>
                           <span className="mono">
-                            {mob.assignedHeroes}/{mob.maxHeroes} Helden
+                            {t('ev.mob.heroesCount', {
+                              assigned: mob.assignedHeroes,
+                              max: mob.maxHeroes,
+                            })}
                           </span>
                         </>
                       ) : (
                         <>
                           <span className="mono">
-                            {mob.assignedHeroes}/{mob.maxHeroes} Helden
+                            {t('ev.mob.heroesCount', {
+                              assigned: mob.assignedHeroes,
+                              max: mob.maxHeroes,
+                            })}
                           </span>
                           {mob.assignedHeroNames.length > 0 ? (
                             <>
@@ -1240,44 +1291,44 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                   </div>
                   <div className="volc-power-readout">
                     <span className="volc-power-label">
-                      {isOwnRuler ? 'Verstärkung' : 'Truppstärke'}
+                      {isOwnRuler ? t('ev.mob.reinforcementLabel') : t('ev.mob.squadStrengthLabel')}
                     </span>
-                    <span className="volc-mob-power mono">{formatNumberDe(mob.squadPower)} KK</span>
+                    <span className="volc-mob-power mono">
+                      {formatNumberDe(mob.squadPower)} {t('ev.powerAbbr')}
+                    </span>
                   </div>
                 </div>
 
                 {(mob.assignedTotal > 0 || mob.assignedHeroes > 0) && (
                   <div className="volc-draft-buff-preview">
                     <span className="volc-draft-buff-label">
-                      Allianz-Boni durch zugewiesenen Trupp ({draftBuffPreview.tierLabel}):
+                      {t('ev.mob.draftBuffLabel', { tier: draftBuffPreview.tierLabel })}
                     </span>
                     <div className="volc-draft-buff-pills mono">
                       <span className="is-prod">
-                        +{draftBuffPreview.resourceProdPct}% Ressourcen-Produktion
+                        +{draftBuffPreview.resourceProdPct}% {t('ev.buff.resourceProd')}
                       </span>
                       <span className="is-speed">
-                        +{draftBuffPreview.troopSpeedPct}% Truppengeschwindigkeit
+                        +{draftBuffPreview.troopSpeedPct}% {t('ev.buff.troopSpeed')}
                       </span>
                     </div>
                   </div>
                 )}
 
                 {mob.availableTotal === 0 && mob.assignedTotal === 0 ? (
-                  <p className="volc-empty-note">
-                    Noch keine Soldaten verfügbar — rekrutiere Einheiten in den Kasernen, um sie für
-                    den nächsten Vulkan-Kampf zuzuweisen.
-                  </p>
+                  <p className="volc-empty-note">{t('ev.mob.noSoldiersNote')}</p>
                 ) : (
                   <>
                     <ul className="volc-mob-unit-list">
-                      {UNIT_ROWS.map((unit) => {
-                        const assigned = mob.assignedTroops[unit.key] || 0;
-                        const available = mob.availableTroops[unit.key] || 0;
+                      {UNIT_KEYS.map((uKey) => {
+                        const unitLabel = getUnitDisplayMeta(uKey).name;
+                        const assigned = mob.assignedTroops[uKey] || 0;
+                        const available = mob.availableTroops[uKey] || 0;
                         const canDec = !isMobilizationMarching && assigned > 0;
                         const canInc = !isMobilizationMarching && assigned < available;
                         return (
-                          <li key={unit.key} className="volc-mob-unit-row">
-                            <span className="volc-mob-unit-name">{unit.label}</span>
+                          <li key={uKey} className="volc-mob-unit-row">
+                            <span className="volc-mob-unit-name">{unitLabel}</span>
                             <div className="volc-mob-unit-right">
                               <span className="volc-mob-unit-count mono">
                                 {isMobilizationMarching
@@ -1289,18 +1340,18 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                                   <button
                                     type="button"
                                     className="volc-mob-step-btn"
-                                    aria-label={`${unit.label} verringern`}
+                                    aria-label={t('ev.mob.decreaseUnitAria', { unit: unitLabel })}
                                     disabled={!canDec}
-                                    onClick={() => onAdjustTroop(unit.key, -1)}
+                                    onClick={() => onAdjustTroop(uKey, -1)}
                                   >
                                     −
                                   </button>
                                   <button
                                     type="button"
                                     className="volc-mob-step-btn"
-                                    aria-label={`${unit.label} erhöhen`}
+                                    aria-label={t('ev.mob.increaseUnitAria', { unit: unitLabel })}
                                     disabled={!canInc}
-                                    onClick={() => onAdjustTroop(unit.key, 1)}
+                                    onClick={() => onAdjustTroop(uKey, 1)}
                                   >
                                     +
                                   </button>
@@ -1320,7 +1371,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                           disabled={!canFillAll}
                           onClick={onFillAllTroops}
                         >
-                          Alle zuweisen
+                          {t('ev.mob.assignAllBtn')}
                         </button>
                         <button
                           type="button"
@@ -1328,7 +1379,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                           disabled={!canClearAll}
                           onClick={onClearTroops}
                         >
-                          Leeren
+                          {t('ev.mob.clearBtn')}
                         </button>
                       </div>
                     ) : null}
@@ -1340,26 +1391,26 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
             <div className="volc-tab-content" role="tabpanel">
               {/* Eroberungs-Belohnungen */}
               <section className="volc-hud-section">
-                <h3 className="volc-section-heading">Eroberungs-Belohnungen</h3>
+                <h3 className="volc-section-heading">{t('ev.rew.conquestRewardsTitle')}</h3>
                 <ul className="volc-reward-list">
                   <li className="volc-reward-row">
                     <div>
-                      <div className="volc-reward-name">Goldene Knochen</div>
-                      <div className="volc-reward-desc">Für legendäre Helden-Beschwörungen</div>
+                      <div className="volc-reward-name">{t('ev.rew.goldenBonesName')}</div>
+                      <div className="volc-reward-desc">{t('ev.rew.goldenBonesDesc')}</div>
                     </div>
                     <span className="volc-reward-val mono">+3</span>
                   </li>
                   <li className="volc-reward-row">
                     <div>
-                      <div className="volc-reward-name">Helden-Erfahrung</div>
-                      <div className="volc-reward-desc">Direkt ins Stammes-Inventar</div>
+                      <div className="volc-reward-name">{t('ev.rew.heroXpName')}</div>
+                      <div className="volc-reward-desc">{t('ev.rew.heroXpDesc')}</div>
                     </div>
                     <span className="volc-reward-val mono">+450 XP</span>
                   </li>
                   <li className="volc-reward-row">
                     <div>
-                      <div className="volc-reward-name">Kriegsbeute-Vorrat</div>
-                      <div className="volc-reward-desc">Fleisch, Holz &amp; Stein je +350</div>
+                      <div className="volc-reward-name">{t('ev.rew.warLootName')}</div>
+                      <div className="volc-reward-desc">{t('ev.rew.warLootDesc')}</div>
                     </div>
                     <span className="volc-reward-val mono">+1.050</span>
                   </li>
@@ -1368,10 +1419,10 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
 
               {/* Letzte Server-Gefechte */}
               <section className="volc-hud-section">
-                <h3 className="volc-section-heading">Letzte Kämpfe</h3>
+                <h3 className="volc-section-heading">{t('ev.rew.recentBattlesTitle')}</h3>
                 {recentBattles.length === 0 ? (
                   <p className="volc-empty-note">
-                    Noch keine Gefechte in Zyklus {effective.cycleNumber} aufgezeichnet.
+                    {t('ev.rew.noBattlesEmpty', { cycle: effective.cycleNumber })}
                   </p>
                 ) : (
                   <ul className="volc-chronicle-list">
@@ -1384,10 +1435,10 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                           (entry.defenderWounded.dinorider || 0)
                         : 0;
                       const outcome = isReinforce
-                        ? 'Verstärkt'
+                        ? t('ev.rew.outcomeReinforced')
                         : isConquest
-                        ? 'Erobert'
-                        : 'Abgewehrt';
+                        ? t('ev.rew.outcomeConquered')
+                        : t('ev.rew.outcomeRepelled');
                       return (
                         <li key={entry.battleId} className="volc-chronicle-row">
                           <div className="volc-chronicle-top">
@@ -1400,10 +1451,12 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                             </span>
                           </div>
                           <div className="volc-chronicle-meta mono">
-                            Angriff {formatNumberDe(entry.attackerPower)} KK · Verteidigung{' '}
-                            {formatNumberDe(entry.defenderPower)} KK
+                            {t('ev.rew.battlePowerLine', {
+                              atk: formatNumberDe(entry.attackerPower),
+                              def: formatNumberDe(entry.defenderPower),
+                            })}
                             {!isReinforce && woundedCount > 0
-                              ? ` · ${formatNumberDe(woundedCount)} Besetzer verletzt`
+                              ? t('ev.rew.woundedLine', { count: formatNumberDe(woundedCount) })
                               : ''}
                           </div>
                         </li>
@@ -1422,14 +1475,14 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                     className="volc-btn-primary"
                     onClick={handleOpenCitadelClick}
                   >
-                    {isBattle ? 'Kampfmenü öffnen' : 'Zitadelle öffnen'}
+                    {isBattle ? t('ev.footer.openBattleMenu') : t('ev.footer.openCitadel')}
                   </button>
                   <button
                     type="button"
                     className="volc-btn-secondary"
                     onClick={handleFocusClick}
                   >
-                    Auf Karte zeigen
+                    {t('ev.footer.showOnMap')}
                   </button>
                 </div>
               </>

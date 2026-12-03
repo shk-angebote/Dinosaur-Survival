@@ -1,5 +1,5 @@
 import type { ResourceKey } from './apiTypes';
-import { getResourceDisplayLabel } from './i18n';
+import { getResourceDisplayLabel, t } from './i18n';
 
 export type AllianceRank = 1 | 2 | 3 | 4 | 5;
 
@@ -66,6 +66,38 @@ export const ALLIANCE_RANK_LIST: AllianceRankMeta[] = [
   ALLIANCE_RANKS[2],
   ALLIANCE_RANKS[1],
 ];
+
+for (const rk of [5, 4, 3, 2, 1] as AllianceRank[]) {
+  const entry = ALLIANCE_RANKS[rk];
+  const fallbackName = entry.name;
+  const fallbackDesc = entry.description;
+  Object.defineProperties(entry, {
+    name: {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const tr = t(`ali.rank.${rk}.name`);
+        return tr && tr !== `ali.rank.${rk}.name` ? tr : fallbackName;
+      },
+    },
+    shortName: {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const tr = t(`ali.rank.${rk}.name`);
+        return tr && tr !== `ali.rank.${rk}.name` ? tr : fallbackName;
+      },
+    },
+    description: {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const tr = t(`ali.rank.${rk}.desc`);
+        return tr && tr !== `ali.rank.${rk}.desc` ? tr : fallbackDesc;
+      },
+    },
+  });
+}
 
 export function isValidAllianceRank(val: unknown): val is AllianceRank {
   return val === 1 || val === 2 || val === 3 || val === 4 || val === 5;
@@ -278,6 +310,29 @@ export const ALLIANCE_SKILL_BRANCHES: Array<{
   },
 ];
 
+for (const br of ALLIANCE_SKILL_BRANCHES) {
+  const fallbackTitle = br.title;
+  const fallbackSub = br.subtitle;
+  Object.defineProperties(br, {
+    title: {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const tr = t(`ali.branch.${br.id}.title`);
+        return tr && tr !== `ali.branch.${br.id}.title` ? tr : fallbackTitle;
+      },
+    },
+    subtitle: {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const tr = t(`ali.branch.${br.id}.sub`);
+        return tr && tr !== `ali.branch.${br.id}.sub` ? tr : fallbackSub;
+      },
+    },
+  });
+}
+
 export const ALLIANCE_SKILLS: AllianceSkillDefinition[] = [
   // Branch 1: Gebiet & Bauwerke
   {
@@ -441,6 +496,47 @@ export const ALLIANCE_SKILL_MAP: Record<string, AllianceSkillDefinition> = Objec
   ALLIANCE_SKILLS.map((s) => [s.id, s])
 );
 
+for (const sk of ALLIANCE_SKILLS) {
+  const fallbackName = sk.name;
+  const fallbackShort = sk.shortEffect;
+  const fallbackDesc = sk.description;
+  const fallbackUnit = sk.valueUnit;
+  Object.defineProperties(sk, {
+    name: {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const tr = t(`ali.skill.${sk.id}.name`);
+        return tr && tr !== `ali.skill.${sk.id}.name` ? tr : fallbackName;
+      },
+    },
+    shortEffect: {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const tr = t(`ali.skill.${sk.id}.short`);
+        return tr && tr !== `ali.skill.${sk.id}.short` ? tr : fallbackShort;
+      },
+    },
+    description: {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const tr = t(`ali.skill.${sk.id}.desc`);
+        return tr && tr !== `ali.skill.${sk.id}.desc` ? tr : fallbackDesc;
+      },
+    },
+    valueUnit: {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const tr = t(`ali.skill.${sk.id}.unit`);
+        return tr && tr !== `ali.skill.${sk.id}.unit` ? tr : fallbackUnit;
+      },
+    },
+  });
+}
+
 export const ALLIANCE_BASE_MEMBER_LIMIT = 20;
 export const ALLIANCE_BASE_TERRITORY_RADIUS = 15;
 
@@ -481,6 +577,17 @@ export const ALLIANCE_CONTRIBUTION_PACKS: AllianceContributionPack[] = [
   { resource: 'stone', label: 'Stein', amount: 30, xpGain: 35 },
   { resource: 'fur', label: 'Fell', amount: 20, xpGain: 45 },
 ];
+
+for (const pack of ALLIANCE_CONTRIBUTION_PACKS) {
+  const fallbackLabel = pack.label;
+  Object.defineProperty(pack, 'label', {
+    enumerable: true,
+    configurable: true,
+    get() {
+      return getResourceDisplayLabel(pack.resource, fallbackLabel);
+    },
+  });
+}
 
 export interface AllianceTerritoryStats {
   territoryRadius: number;
@@ -541,3 +648,15 @@ export const ALLIANCE_EMBLEM_COLORS: Array<{ id: string; label: string; hex: str
   { id: 'jade', label: 'Urwald-Grün', hex: '#16a34a' },
   { id: 'slate', label: 'Obsidian-Blau', hex: '#2563eb' },
 ];
+
+for (const col of ALLIANCE_EMBLEM_COLORS) {
+  const fallbackLabel = col.label;
+  Object.defineProperty(col, 'label', {
+    enumerable: true,
+    configurable: true,
+    get() {
+      const tr = t(`ali.color.${col.id}`);
+      return tr && tr !== `ali.color.${col.id}` ? tr : fallbackLabel;
+    },
+  });
+}

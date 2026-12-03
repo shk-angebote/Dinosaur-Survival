@@ -11,6 +11,7 @@ import {
   canAssignRank,
   canKickMember,
 } from '../../shared/allianceConfig';
+import { useI18n } from '../../shared/i18n';
 
 export interface AllianceMembersTabProps {
   myAlliance: AllianceDTO;
@@ -81,6 +82,7 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
   onLeaveAlliance,
   onCancelLeave,
 }) => {
+  const { t } = useI18n();
   return (
     <div className="ali-stack">
       <>
@@ -89,21 +91,23 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
           <div className="ali-volc-buff-banner">
             <div className="ali-volc-buff-head">
               <span className="ali-volc-buff-title">
-                Vulkan-Zitadelle aktiv · {myAllianceVolcanoBuffs.tierLabel}
+                {t('ali.members.volcCitadelActive', { tier: myAllianceVolcanoBuffs.tierLabel })}
               </span>
-              <span className="ali-volc-buff-live">Alle Mitglieder</span>
+              <span className="ali-volc-buff-live">{t('ali.members.allMembers')}</span>
             </div>
             <div className="ali-volc-buff-stats mono">
               <span className="is-prod">
-                +{myAllianceVolcanoBuffs.resourceProdPct}% Ressourcen-Produktion
+                {t('ali.members.resProd', { pct: myAllianceVolcanoBuffs.resourceProdPct })}
               </span>
               <span className="is-speed">
-                +{myAllianceVolcanoBuffs.troopSpeedPct}% Truppengeschwindigkeit
+                {t('ali.members.troopSpeed', { pct: myAllianceVolcanoBuffs.troopSpeedPct })}
               </span>
             </div>
             <div className="ali-volc-buff-sub">
-              Stationiert durch {myAllianceVolcanoBuffs.holderTribeName || 'Allianz'} (
-              {myAllianceVolcanoBuffs.stationedTroopsTotal.toLocaleString('de-DE')} Einheiten)
+              {t('ali.members.stationedBy', {
+                name: myAllianceVolcanoBuffs.holderTribeName || t('alliance.title'),
+                count: myAllianceVolcanoBuffs.stationedTroopsTotal.toLocaleString(),
+              })}
             </div>
           </div>
         )}
@@ -111,19 +115,19 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
         {/* 4-Column KPI Strip */}
         <div className="ali-stats-bar">
           <div className="ali-stat-cell">
-            <span className="ali-stat-label">Allianz-Macht</span>
+            <span className="ali-stat-label">{t('ali.members.powerLabel')}</span>
             <strong className="ali-stat-val mono">
-              {myAlliance.totalPower.toLocaleString('de-DE')}
+              {myAlliance.totalPower.toLocaleString()}
             </strong>
           </div>
           <div className="ali-stat-cell">
-            <span className="ali-stat-label">Mitglieder</span>
+            <span className="ali-stat-label">{t('ali.members.membersLabel')}</span>
             <strong className="ali-stat-val mono">
               {myAlliance.memberCount} / {myAlliance.memberLimit}
             </strong>
           </div>
           <div className="ali-stat-cell">
-            <span className="ali-stat-label">Allianzgebiet</span>
+            <span className="ali-stat-label">{t('ali.members.territoryLabel')}</span>
             <strong className="ali-stat-val mono">
               X:{myAlliance.territoryCenter.tileX} · Y:{myAlliance.territoryCenter.tileY} · R
               {territoryRadius}
@@ -131,7 +135,7 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
           </div>
           <div className="ali-stat-cell ali-stat-cell-action">
             <button type="button" className="ali-btn-subtle" onClick={onJumpToTerritory}>
-              Gebiet zeigen
+              {t('ali.members.showTerritoryBtn')}
             </button>
           </div>
         </div>
@@ -139,12 +143,16 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
         {/* Bekanntmachung & Einstellungen */}
         <div className="ali-section">
           <div className="ali-section-head">
-            <h3 className="ali-section-title">Bekanntmachung & Beitritt</h3>
+            <h3 className="ali-section-title">{t('ali.members.noticeTitle')}</h3>
             <div className="ali-inline-meta">
-              <span>{myAlliance.openJoin ? 'Offener Beitritt' : 'Geschlossen'}</span>
+              <span>
+                {myAlliance.openJoin
+                  ? t('ali.members.openJoin')
+                  : t('ali.members.closedJoin')}
+              </span>
               {canManageSettings && !editingSettings && (
                 <button type="button" className="ali-link-btn" onClick={onOpenSettingsEditor}>
-                  Bearbeiten
+                  {t('ali.members.editBtn')}
                 </button>
               )}
             </div>
@@ -153,7 +161,7 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
           {editingSettings ? (
             <form className="ali-form" onSubmit={onSaveSettings}>
               <label className="ali-field">
-                <span>Bekanntmachung (für Mitglieder)</span>
+                <span>{t('ali.members.noticeField')}</span>
                 <textarea
                   className="ali-textarea"
                   rows={2}
@@ -163,7 +171,7 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
                 />
               </label>
               <label className="ali-field">
-                <span>Öffentliche Beschreibung (Allianz-Suche)</span>
+                <span>{t('ali.members.descField')}</span>
                 <input
                   className="ali-input"
                   type="text"
@@ -178,7 +186,7 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
                   checked={openJoinDraft}
                   onChange={(e) => onOpenJoinDraftChange(e.target.checked)}
                 />
-                <span>Offener Beitritt über das Allianz-Verzeichnis</span>
+                <span>{t('ali.members.openJoinCheck')}</span>
               </label>
               <div className="ali-btn-group">
                 <button
@@ -186,21 +194,21 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
                   className="ali-btn-primary"
                   disabled={busyKey === 'settings'}
                 >
-                  Speichern
+                  {t('ali.members.saveBtn')}
                 </button>
                 <button
                   type="button"
                   className="ali-btn-subtle"
                   onClick={onCloseSettingsEditor}
                 >
-                  Abbrechen
+                  {t('ali.members.cancelBtn')}
                 </button>
               </div>
             </form>
           ) : (
             <>
               <p className="ali-notice-text">
-                {myAlliance.notice || 'Keine Bekanntmachung hinterlegt.'}
+                {myAlliance.notice || t('ali.members.noNotice')}
               </p>
               {myAlliance.description && (
                 <p className="ali-desc-text">{myAlliance.description}</p>
@@ -213,10 +221,15 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
         <div className="ali-section">
           <div className="ali-section-head">
             <h3 className="ali-section-title">
-              Mitgliederliste ({filteredMembers.length} von {myAlliance.members.length})
+              {t('ali.members.listTitle', {
+                shown: filteredMembers.length,
+                total: myAlliance.members.length,
+              })}
             </h3>
             <button type="button" className="ali-link-btn" onClick={onToggleRankGuide}>
-              {showRankGuide ? 'Rang-Übersicht schließen' : 'Alle 5 Ränge erklären'}
+              {showRankGuide
+                ? t('ali.members.closeRankGuide')
+                : t('ali.members.openRankGuide')}
             </button>
           </div>
 
@@ -238,17 +251,17 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
               className="ali-input alidash-member-search"
               type="search"
               maxLength={32}
-              placeholder="Mitglied filtern..."
+              placeholder={t('ali.members.filterPlaceholder')}
               value={memberSearch}
               onChange={(e) => onMemberSearchChange(e.target.value)}
             />
-            <div className="alidash-rank-filters" role="group" aria-label="Nach Rang filtern">
+            <div className="alidash-rank-filters" role="group" aria-label={t('ali.members.filterPlaceholder')}>
               <button
                 type="button"
                 className={`ali-sort-btn${rankFilter === 'all' ? ' active' : ''}`}
                 onClick={() => onRankFilterChange('all')}
               >
-                Alle
+                {t('ali.members.filterAll')}
               </button>
               {ALLIANCE_RANK_LIST.map((r) => (
                 <button
@@ -265,7 +278,7 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
 
           {filteredMembers.length === 0 ? (
             <div className="ali-empty-state">
-              Keine Mitglieder für diesen Filter gefunden.
+              {t('ali.members.emptyFilter')}
             </div>
           ) : (
             <div className="ali-member-list">
@@ -288,7 +301,7 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
                       <div className="ali-member-top">
                         <span className="ali-member-name">
                           {m.tribeName}
-                          {isSelf ? ' (Du)' : ''}
+                          {isSelf ? t('ali.members.youSuffix') : ''}
                         </span>
                         <span
                           className="ali-member-rank mono"
@@ -298,9 +311,11 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
                         </span>
                       </div>
                       <div className="ali-member-meta mono">
-                        Feuer St.{m.bonfireLevel} · KK{' '}
-                        {m.power.toLocaleString('de-DE')} ·{' '}
-                        {m.contributionXp.toLocaleString('de-DE')} Spenden-XP
+                        {t('ali.members.memberMeta', {
+                          bonfire: m.bonfireLevel,
+                          power: m.power.toLocaleString(),
+                          xp: m.contributionXp.toLocaleString(),
+                        })}
                       </div>
                     </div>
 
@@ -309,7 +324,7 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
                         {assignableRanks.length > 0 && (
                           <select
                             className="ali-rank-select"
-                            aria-label={`Rang für ${m.tribeName} ändern`}
+                            aria-label={`${m.tribeName}`}
                             value={m.rank}
                             disabled={busyKey === `rank:${m.uid}`}
                             onChange={(e) => {
@@ -325,7 +340,10 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
                             {assignableRanks.map((r) => (
                               <option key={r.rank} value={r.rank}>
                                 {r.rank === 5
-                                  ? `→ ${r.code} ${r.name} (Führung übergeben)`
+                                  ? t('ali.members.transferLeaderOpt', {
+                                      code: r.code,
+                                      name: r.name,
+                                    })
                                   : `→ ${r.code} ${r.name}`}
                               </option>
                             ))}
@@ -338,7 +356,7 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
                             className="ali-btn-warn"
                             onClick={() => void onRankChange(m.uid, 5)}
                           >
-                            Übergabe bestätigen
+                            {t('ali.members.confirmTransferBtn')}
                           </button>
                         )}
 
@@ -351,7 +369,9 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
                             disabled={busyKey === `kick:${m.uid}`}
                             onClick={() => void onKickMember(m.uid)}
                           >
-                            {isConfirmingKick ? 'Wirklich entfernen?' : 'Entfernen'}
+                            {isConfirmingKick
+                              ? t('ali.members.confirmKickBtn')
+                              : t('ali.members.kickBtn')}
                           </button>
                         )}
                       </div>
@@ -372,9 +392,9 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
           >
             {confirmLeave
               ? myAlliance.members.length === 1
-                ? 'Allianz endgültig auflösen?'
-                : 'Austritt jetzt bestätigen'
-              : 'Allianz verlassen'}
+                ? t('ali.members.confirmDisbandBtn')
+                : t('ali.members.confirmLeaveBtn')
+              : t('ali.members.leaveBtn')}
           </button>
           {confirmLeave && (
             <button
@@ -382,7 +402,7 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
               className="ali-btn-subtle"
               onClick={onCancelLeave}
             >
-              Abbrechen
+              {t('ali.members.cancelBtn')}
             </button>
           )}
         </div>
@@ -390,3 +410,4 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
     </div>
   );
 };
+

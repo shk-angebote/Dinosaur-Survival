@@ -16,7 +16,7 @@ import {
   type OfferTabId,
 } from '../shared/offersCatalog';
 import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
-import { useI18n } from '../shared/i18n';
+import { getResourceDisplayLabel, useI18n } from '../shared/i18n';
 
 export interface OffersExternalOpenRequest {
   tab?: OfferTabId;
@@ -32,11 +32,11 @@ interface OffersShopWidgetProps {
   onPermanentSecondQueueUnlocked?: () => void;
 }
 
-const RESOURCE_DISPLAY: Array<{ key: 'meat' | 'wood' | 'stone' | 'fur'; label: string; color: string }> = [
-  { key: 'meat', label: 'Fleisch', color: '#f87171' },
-  { key: 'wood', label: 'Holz', color: '#d97706' },
-  { key: 'stone', label: 'Basalt', color: '#a8a29e' },
-  { key: 'fur', label: 'Fell', color: '#e2b07e' },
+const RESOURCE_DISPLAY: Array<{ key: 'meat' | 'wood' | 'stone' | 'fur'; color: string }> = [
+  { key: 'meat', color: '#f87171' },
+  { key: 'wood', color: '#d97706' },
+  { key: 'stone', color: '#a8a29e' },
+  { key: 'fur', color: '#e2b07e' },
 ];
 
 function formatNumDe(n: number): string {
@@ -50,7 +50,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
   onGrantRewards,
   onPermanentSecondQueueUnlocked,
 }) => {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<OfferTabId>('starter');
   const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
@@ -65,6 +65,13 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
   useEffect(() => {
     setPurchaseCounts(getOfferPurchaseCounts(playerId));
   }, [playerId]);
+
+  useEffect(() => {
+    if (!visible) {
+      setConfirmPkg(null);
+      setOpen(false);
+    }
+  }, [visible]);
 
   useEffect(() => {
     if (!externalOpenRequest || !externalOpenRequest.nonce) return;
@@ -140,24 +147,24 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
           ),
         };
       }),
-    [purchaseCounts]
+    [purchaseCounts, lang]
   );
 
   const tabSwipe = useTabSwipe<OfferTabId>({
-    tabs: OFFER_TABS.map((t) => t.id),
+    tabs: OFFER_TABS.map((tDef) => tDef.id),
     activeId: activeTab,
     onSelect: setActiveTab,
     enabled: open && !confirmPkg,
   });
 
   const activeTabDef = useMemo(
-    () => OFFER_TABS.find((t) => t.id === activeTab) || OFFER_TABS[0],
-    [activeTab]
+    () => OFFER_TABS.find((tDef) => tDef.id === activeTab) || OFFER_TABS[0],
+    [activeTab, lang]
   );
 
   const visiblePackages = useMemo(
     () => OFFER_PACKAGES.filter((p) => p.tab === activeTab),
-    [activeTab]
+    [activeTab, lang]
   );
 
   const starterAvailableCount = useMemo(
@@ -201,7 +208,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
         className={`events-hud-btn offers-hud-btn${open ? ' is-open' : ''}${showHudBadge ? ' has-badge' : ''}`}
         aria-expanded={open}
         aria-controls="offers-shop-modal"
-        aria-label="Angebote öffnen"
+        aria-label={t('offers.openAria')}
         onClick={() => {
           setFeedback(null);
           setHighlightedPkgId(null);
@@ -258,7 +265,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                 <button
                   type="button"
                   className="volc-hud-icon-btn"
-                  aria-label="Angebote schließen"
+                  aria-label={t('offers.closeAria')}
                   onClick={() => {
                     setConfirmPkg(null);
                     setOpen(false);
@@ -287,7 +294,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                 setActiveTab(id);
                 setFeedback(null);
               }}
-              ariaLabel="Angebots-Kategorien"
+              ariaLabel={t('offers.categoriesAria')}
               variant="events"
             />
 
@@ -300,7 +307,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                 <button
                   type="button"
                   className="offers-feedback-close"
-                  aria-label="Hinweis schließen"
+                  aria-label={t('offers.dismissNoticeAria')}
                   onClick={() => setFeedback(null)}
                 >
                   ×
@@ -354,8 +361,11 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                           {pkg.purchaseLimit !== null && (
                             <span className={`offers-limit-count mono${soldOut ? ' is-done' : ''}`}>
                               {soldOut
-                                ? `Erreicht (${bought}/${pkg.purchaseLimit})`
-                                : `${remaining} übrig`}
+                                ? t('offers.limitReached', {
+                                    bought,
+                                    limit: pkg.purchaseLimit,
+                                  })
+                                : t('offers.remaining', { count: remaining ?? 0 })}
                             </span>
                           )}
                         </div>
@@ -365,14 +375,14 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                         {pkg.unlocksSecondBuildQueue && (
                           <div className="offers-reward-chip is-item">
                             <span className="offers-reward-dot" style={{ background: '#fb923c' }} />
-                            <span className="offers-reward-name">2. Bauschleife</span>
-                            <strong className="offers-reward-qty mono">Dauerhaft</strong>
+                            <span className="offers-reward-name">{t('offers.secondBuildQueue')}</span>
+                            <strong className="offers-reward-qty mono">{t('offers.permanent')}</strong>
                           </div>
                         )}
                         {pkg.sapphires && pkg.sapphires > 0 && (
                           <div className="offers-reward-chip is-sapphire">
                             <span className="offers-reward-dot" style={{ background: '#38bdf8' }} />
-                            <span className="offers-reward-name">Saphire</span>
+                            <span className="offers-reward-name">{t('offers.sapphires')}</span>
                             <strong className="offers-reward-qty mono">
                               +{formatNumDe(pkg.sapphires)}
                             </strong>
@@ -388,7 +398,9 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                                   className="offers-reward-dot"
                                   style={{ background: res.color }}
                                 />
-                                <span className="offers-reward-name">{res.label}</span>
+                                <span className="offers-reward-name">
+                                  {getResourceDisplayLabel(res.key)}
+                                </span>
                                 <strong className="offers-reward-qty mono">
                                   +{formatNumDe(amount)}
                                 </strong>
@@ -407,9 +419,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                       </div>
 
                       <div className="offers-card-footer">
-                        <span className="offers-proto-hint">
-                          Sofortige Direktgutschrift ins Inventar &amp; Lager
-                        </span>
+                        <span className="offers-proto-hint">{t('offers.directCreditHint')}</span>
                         <button
                           type="button"
                           className={`offers-buy-btn${soldOut ? ' is-disabled' : ''}`}
@@ -419,7 +429,9 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                             setConfirmPkg(pkg);
                           }}
                         >
-                          {soldOut ? 'Bereits gekauft' : `Kaufen · ${pkg.priceLabel}`}
+                          {soldOut
+                            ? t('offers.alreadyBought')
+                            : t('offers.buyBtn', { price: pkg.priceLabel })}
                         </button>
                       </div>
                     </article>
@@ -434,35 +446,32 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                 className="offers-confirm-backdrop"
                 role="dialog"
                 aria-modal="true"
-                aria-label="Kauf bestätigen"
+                aria-label={t('offers.confirmPurchaseAria')}
                 onClick={(e) => {
                   if (e.target === e.currentTarget) setConfirmPkg(null);
                 }}
               >
                 <div className="offers-confirm-dialog">
                   <div className="offers-confirm-head">
-                    <span className="offers-confirm-kicker">Prototyp-Testkauf</span>
+                    <span className="offers-confirm-kicker">{t('offers.confirmKicker')}</span>
                     <h3 className="offers-confirm-title">{confirmPkg.title}</h3>
                     <div className="offers-confirm-price mono">{confirmPkg.priceLabel}</div>
                   </div>
 
-                  <p className="offers-confirm-notice">
-                    Es erfolgt keine echte Abbuchung. Alle enthaltenen Saphire, Rohstoffe, Splitter
-                    und Gegenstände werden deinem Lager und Inventar sofort direkt gutgeschrieben.
-                  </p>
+                  <p className="offers-confirm-notice">{t('offers.confirmNotice')}</p>
 
                   <div className="offers-confirm-summary">
                     {confirmPkg.unlocksSecondBuildQueue && (
                       <div className="offers-confirm-row">
-                        <span>2. Bauschleife (PlayerID)</span>
+                        <span>{t('offers.secondBuildQueuePlayerId')}</span>
                         <strong className="mono" style={{ color: '#fbbf24' }}>
-                          Dauerhaft aktiv
+                          {t('offers.permanentActive')}
                         </strong>
                       </div>
                     )}
                     {confirmPkg.sapphires && confirmPkg.sapphires > 0 && (
                       <div className="offers-confirm-row">
-                        <span>Saphire</span>
+                        <span>{t('offers.sapphires')}</span>
                         <strong className="mono" style={{ color: '#38bdf8' }}>
                           +{formatNumDe(confirmPkg.sapphires)}
                         </strong>
@@ -474,7 +483,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                         if (qty <= 0) return null;
                         return (
                           <div key={res.key} className="offers-confirm-row">
-                            <span>{res.label}</span>
+                            <span>{getResourceDisplayLabel(res.key)}</span>
                             <strong className="mono">+{formatNumDe(qty)}</strong>
                           </div>
                         );
@@ -488,10 +497,15 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                   </div>
 
                   <div className="offers-confirm-meta mono">
-                    <span>Limit: {confirmPkg.limitLabel}</span>
+                    <span>
+                      {t('offers.limitMeta', { limit: confirmPkg.limitLabel })}
+                    </span>
                     {confirmPkg.purchaseLimit !== null && (
                       <span>
-                        Käufe: {purchaseCounts[confirmPkg.id] || 0}/{confirmPkg.purchaseLimit}
+                        {t('offers.purchasesMeta', {
+                          bought: purchaseCounts[confirmPkg.id] || 0,
+                          limit: confirmPkg.purchaseLimit,
+                        })}
                       </span>
                     )}
                   </div>
@@ -502,14 +516,14 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                       className="offers-confirm-cancel"
                       onClick={() => setConfirmPkg(null)}
                     >
-                      Abbrechen
+                      {t('offers.cancel')}
                     </button>
                     <button
                       type="button"
                       className="offers-confirm-submit"
                       onClick={handleConfirmPurchase}
                     >
-                      Jetzt kaufen ({confirmPkg.priceLabel})
+                      {t('offers.buyNow', { price: confirmPkg.priceLabel })}
                     </button>
                   </div>
                 </div>

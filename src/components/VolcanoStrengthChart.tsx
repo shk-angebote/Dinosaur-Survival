@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
+import { useI18n } from '../shared/i18n';
 
 interface VolcanoStrengthChartProps {
   /** Mobilized troop squad power (or active march power) in KK */
@@ -37,6 +38,7 @@ export const VolcanoStrengthChart: React.FC<VolcanoStrengthChartProps> = ({
   targetPower,
   isOwnRuler,
 }) => {
+  const { lang, t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [containerWidth, setContainerWidth] = useState<number>(324);
@@ -57,42 +59,48 @@ export const VolcanoStrengthChart: React.FC<VolcanoStrengthChartProps> = ({
 
   const readinessLabel = isOwnRuler
     ? ownSecondary > 0
-      ? `Garnison + ${formatKk(ownSecondary)} KK Verstärkung bereit`
+      ? t('ev.chart.garrisonReinforceReady', { power: formatKk(ownSecondary) })
       : ownTotal >= safeTarget
-      ? 'Verteidigung über Richtwert'
-      : `Noch ${formatKk(safeTarget - ownTotal)} KK bis Richtwert`
+      ? t('ev.chart.defenseAboveBenchmark')
+      : t('ev.chart.neededForBenchmark', { power: formatKk(safeTarget - ownTotal) })
     : ownTotal === 0
-    ? 'Noch keine Truppen zugewiesen'
+    ? t('ev.chart.noTroopsAssigned')
     : diff >= 0
-    ? `+${formatKk(diff)} KK über Zielwert (${ratioPct} %)`
-    : `Noch ${formatKk(Math.abs(diff))} KK bis Zielwert (${ratioPct} %)`;
+    ? t('ev.chart.aboveTarget', { power: formatKk(diff), pct: ratioPct })
+    : t('ev.chart.neededForTarget', { power: formatKk(Math.abs(diff)), pct: ratioPct });
 
   const bars: BarDatum[] = useMemo(
     () => [
       {
         id: 'own',
-        label: isOwnRuler ? 'Eigener Stamm' : 'Eigener Trupp',
+        label: isOwnRuler ? t('ev.chart.ownTribe') : t('ev.chart.ownSquad'),
         primaryValue: ownPrimary,
         secondaryValue: ownSecondary,
         totalValue: ownTotal,
         detail: isOwnRuler
           ? ownSecondary > 0
-            ? `Garnison ${formatKk(ownPrimary)} KK + Verstärkung ${formatKk(ownSecondary)} KK`
-            : `Stationierte Garnison: ${formatKk(ownPrimary)} KK`
-          : `Mobilisierte Stärke: ${formatKk(ownTotal)} KK (${ratioPct} % vom Zielwert)`,
+            ? t('ev.chart.detailGarrisonAndReinforce', {
+                garrison: formatKk(ownPrimary),
+                reinforce: formatKk(ownSecondary),
+              })
+            : t('ev.chart.detailStationedGarrison', { garrison: formatKk(ownPrimary) })
+          : t('ev.chart.detailMobilizedStrength', {
+              power: formatKk(ownTotal),
+              pct: ratioPct,
+            }),
       },
       {
         id: 'target',
-        label: isOwnRuler ? 'Richtwert' : 'Zielwert',
+        label: isOwnRuler ? t('ev.chart.benchmark') : t('ev.chart.targetValue'),
         primaryValue: safeTarget,
         secondaryValue: 0,
         totalValue: safeTarget,
         detail: isOwnRuler
-          ? `Empfohlene Verteidigungsstärke: ${formatKk(safeTarget)} KK`
-          : `Benötigte Stärke gegen aktuelle Garnison: ${formatKk(safeTarget)} KK`,
+          ? t('ev.chart.detailRecommendedDefense', { target: formatKk(safeTarget) })
+          : t('ev.chart.detailRequiredStrength', { target: formatKk(safeTarget) }),
       },
     ],
-    [isOwnRuler, ownPrimary, ownSecondary, ownTotal, ratioPct, safeTarget]
+    [isOwnRuler, ownPrimary, ownSecondary, ownTotal, ratioPct, safeTarget, lang, t]
   );
 
   // Responsive width observer so D3 scales cleanly to any panel or viewport width
@@ -253,7 +261,7 @@ export const VolcanoStrengthChart: React.FC<VolcanoStrengthChartProps> = ({
       .attr('fill', '#fb923c')
       .attr('font-size', '10px')
       .attr('font-weight', '700')
-      .text(isOwnRuler ? 'Richtwert' : 'Zielwert');
+      .text(isOwnRuler ? t('ev.chart.benchmark') : t('ev.chart.targetValue'));
 
     // Left category labels
     g.selectAll('text.volc-d3-label')
@@ -303,32 +311,35 @@ export const VolcanoStrengthChart: React.FC<VolcanoStrengthChartProps> = ({
       .attr('fill', '#8e857a')
       .attr('font-size', '10px')
       .attr('class', 'mono');
-  }, [bars, containerWidth, hoveredId, isOwnRuler, ownTotal, readinessTone, safeTarget]);
+  }, [bars, containerWidth, hoveredId, isOwnRuler, ownTotal, readinessTone, safeTarget, lang, t]);
 
   const activeDetail = hoveredId ? bars.find((b) => b.id === hoveredId)?.detail : null;
 
   return (
     <div className="volc-d3-wrap" ref={containerRef}>
       <div className="volc-d3-head">
-        <span className="volc-d3-title">Stärke-Vergleich (KK)</span>
+        <span className="volc-d3-title">{t('ev.chart.title')}</span>
         <span className={`volc-d3-delta mono is-${readinessTone}`}>
-          {diff >= 0 ? `+${formatKk(diff)} KK` : `−${formatKk(Math.abs(diff))} KK`}
+          {diff >= 0 ? `+${formatKk(diff)} ${t('ev.powerAbbr')}` : `−${formatKk(Math.abs(diff))} ${t('ev.powerAbbr')}`}
         </span>
       </div>
       <svg
         ref={svgRef}
         className="volc-d3-svg"
         role="img"
-        aria-label={`Balkendiagramm Truppenstärke: Eigene Stärke ${formatKk(ownTotal)} KK gegenüber Zielwert ${formatKk(safeTarget)} KK`}
+        aria-label={t('ev.chart.ariaLabel', {
+          own: formatKk(ownTotal),
+          target: formatKk(safeTarget),
+        })}
       />
       <div className="volc-d3-caption">
         <span>{activeDetail || readinessLabel}</span>
         {isOwnRuler && ownSecondary > 0 ? (
           <span className="volc-d3-legend">
             <span className="volc-d3-swatch is-garrison" aria-hidden="true" />
-            <span>Garnison</span>
+            <span>{t('ev.chart.garrison')}</span>
             <span className="volc-d3-swatch is-reinforce" aria-hidden="true" />
-            <span>Verstärkung</span>
+            <span>{t('ev.chart.reinforce')}</span>
           </span>
         ) : null}
       </div>

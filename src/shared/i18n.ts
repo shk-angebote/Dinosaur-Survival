@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { EXTRA_TRANSLATIONS } from './i18nExtraTranslations';
+import { SKINS_OFFERS_POWER_VIP_I18N } from './i18nSkinsOffersPower';
+import { ALLIANCE_PANEL_I18N } from './i18nAlliance';
+import { EVENTS_MODAL_I18N } from './i18nEvents';
 
 export type LanguageCode = 'de' | 'en' | 'tr' | 'fr' | 'pl' | 'nl' | 'ko' | 'zh';
 
@@ -6149,9 +6152,15 @@ const EXTENDED_UI_STRINGS: LangMap<Record<string, string>> = {
   },
 };
 
-// Merge EXTENDED_UI_STRINGS into TRANSLATIONS so t('hd.tab.stats') works seamlessly
+// Merge EXTENDED_UI_STRINGS and feature modules into TRANSLATIONS
 for (const code of Object.keys(EXTENDED_UI_STRINGS) as LanguageCode[]) {
-  Object.assign(TRANSLATIONS[code], EXTENDED_UI_STRINGS[code]);
+  Object.assign(
+    TRANSLATIONS[code],
+    EXTENDED_UI_STRINGS[code],
+    SKINS_OFFERS_POWER_VIP_I18N[code] || {},
+    ALLIANCE_PANEL_I18N[code] || {},
+    EVENTS_MODAL_I18N[code] || {}
+  );
 }
 
 function normalizeRoleKeyInternal(roleOrKey?: string): 'tank' | 'ranged' | 'melee' {
@@ -6335,5 +6344,8 @@ export function getInventoryItemDisplay(
 
 export * from './i18nBuildingsAndUnits';
 export * from './i18nWorldAndCombat';
+export * from './i18nSkinsOffersPower';
+export * from './i18nEvents';
+
 
 

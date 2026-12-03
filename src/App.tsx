@@ -517,7 +517,13 @@ export default function App() {
         onOpenBarracks={handleOpenBarracks}
       />
       <VolcanoStatusWidget
-        visible={started}
+        visible={
+          started &&
+          (activeTab === 'village' || activeTab === 'worldmap') &&
+          !profileModalOpen &&
+          !powerStatsModalOpen &&
+          !secondQueueModalOpen
+        }
         mobilization={volcanoMobilization}
         onFocusVolcano={handleFocusVolcano}
         onOpenVolcano={handleOpenVolcano}
@@ -526,7 +532,13 @@ export default function App() {
         onClearTroops={handleClearVolcanoTroops}
       />
       <OffersShopWidget
-        visible={started}
+        visible={
+          started &&
+          (activeTab === 'village' || activeTab === 'worldmap') &&
+          !profileModalOpen &&
+          !powerStatsModalOpen &&
+          !secondQueueModalOpen
+        }
         playerId={session.uid}
         externalOpenRequest={offersExternalOpen}
         onGrantRewards={handleGrantMailRewards}

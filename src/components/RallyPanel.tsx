@@ -11,6 +11,8 @@ import {
 } from '../shared/rallyEngine';
 import { RallyBattleReportModal } from './RallyBattleReportModal';
 import { RallyTroopModal } from './RallyTroopModal';
+import { useI18n } from '../shared/i18n';
+import { ALLIANCE_RESOURCE_LABELS } from '../shared/allianceConfig';
 
 export interface RallyPanelProps {
   rallies: RallyDTO[];
@@ -89,6 +91,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
   onJoinRally,
   onClaimRally,
 }) => {
+  const { t } = useI18n();
   const [startTarget, setStartTarget] = useState<RallyTargetDTO | null>(null);
   const [joinTargetRally, setJoinTargetRally] = useState<RallyDTO | null>(null);
   const [reportRallyId, setReportRallyId] = useState<string | null>(null);
@@ -131,17 +134,20 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 bg-stone-950/75 p-4">
         <div className="space-y-1">
           <h4 className="text-base font-bold text-stone-100">
-            Allianz-Rallies gegen Weltkarten-Bosse
+            {t('ali.rally.headerTitle')}
           </h4>
           <div className="flex flex-wrap items-center gap-4 text-xs text-stone-400">
             <span className="font-mono tabular-nums">
-              Freie Truppen: <strong className="text-stone-100">{totalAvailable.toLocaleString('de-DE')}</strong>
+              {t('ali.rally.freeTroops')}{' '}
+              <strong className="text-stone-100">{totalAvailable.toLocaleString()}</strong>
             </span>
             <span className="font-mono tabular-nums">
-              Im Rally-Einsatz: <strong className="text-amber-300">{totalInRally.toLocaleString('de-DE')}</strong>
+              {t('ali.rally.inRallyTroops')}{' '}
+              <strong className="text-amber-300">{totalInRally.toLocaleString()}</strong>
             </span>
             <span className="font-mono tabular-nums">
-              Aktive Rallies: <strong className="text-sky-300">{activeRallies.length}</strong>
+              {t('ali.rally.activeCount')}{' '}
+              <strong className="text-sky-300">{activeRallies.length}</strong>
             </span>
           </div>
         </div>
@@ -150,7 +156,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
           onClick={() => setShowTargetPicker((v) => !v)}
           className="whitespace-nowrap rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 py-2 text-xs font-bold text-stone-950 shadow-md transition hover:brightness-110"
         >
-          {showTargetPicker ? 'Zielauswahl schließen' : '+ Neue Rally starten'}
+          {showTargetPicker ? t('ali.rally.closePickerBtn') : t('ali.rally.startNewBtn')}
         </button>
       </div>
 
@@ -179,10 +185,10 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
         <div className="space-y-2.5 rounded-xl border border-amber-500/30 bg-stone-950/85 p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-amber-300">
-              Weltkarten-Ziel für Allianz-Rally wählen
+              {t('ali.rally.pickTargetTitle')}
             </span>
             <span className="text-[11px] text-stone-400">
-              Tipp: Du kannst auch jeden Dino direkt auf der Weltkarte antippen
+              {t('ali.rally.pickTargetTip')}
             </span>
           </div>
           <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
@@ -202,12 +208,16 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                         {target.targetName}
                       </div>
                       <div className="font-mono text-[11px] text-stone-400 tabular-nums">
-                        St. {target.level} · KK {target.power.toLocaleString('de-DE')} · X:{target.x} | Y:{target.y}
+                        {t('ali.tree.levelPrefix')} {target.level} · {t('hud.power.short')}{' '}
+                        {target.power.toLocaleString()} · X:{target.x} | Y:{target.y}
                       </div>
                       <div className="mt-0.5 font-mono text-[11px] text-amber-300/90 tabular-nums">
-                        Beute: {target.rewardResources.meat.toLocaleString('de-DE')} Fl ·{' '}
-                        {target.rewardResources.wood.toLocaleString('de-DE')} Hz ·{' '}
-                        {target.rewardResources.stone.toLocaleString('de-DE')} St
+                        {t('ali.rally.lootLabel')} {target.rewardResources.meat.toLocaleString()}{' '}
+                        {ALLIANCE_RESOURCE_LABELS.meat.slice(0, 2)} ·{' '}
+                        {target.rewardResources.wood.toLocaleString()}{' '}
+                        {ALLIANCE_RESOURCE_LABELS.wood.slice(0, 2)} ·{' '}
+                        {target.rewardResources.stone.toLocaleString()}{' '}
+                        {ALLIANCE_RESOURCE_LABELS.stone.slice(0, 2)}
                       </div>
                     </div>
                   </div>
@@ -216,7 +226,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                     onClick={() => setStartTarget(target)}
                     className="shrink-0 whitespace-nowrap rounded-lg border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25"
                   >
-                    Rally
+                    {t('ali.rally.rallyBtn')}
                   </button>
                 </div>
               );
@@ -228,12 +238,12 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
       {/* Aktive Allianzmärsche & Rallies */}
       <div className="space-y-3">
         <div className="text-xs font-bold uppercase tracking-wider text-stone-400">
-          Aktive Allianzmärsche & Rallies ({activeRallies.length})
+          {t('ali.rally.activeSectionTitle', { count: activeRallies.length })}
         </div>
 
         {activeRallies.length === 0 ? (
           <div className="rounded-xl border border-stone-800 bg-stone-950/60 p-6 text-center text-sm text-stone-400">
-            Aktuell laufen keine Rallies deiner Allianz. Starte oben eine neue Rally gegen einen Dino-Boss oder wähle einen Saurier auf der Weltkarte.
+            {t('ali.rally.noActiveEmpty')}
           </div>
         ) : (
           <div className="space-y-3">
@@ -250,24 +260,24 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                 !isParticipant &&
                 rally.currentTroopCount < rally.maxTroopCapacity;
 
-              let phaseText = 'Sammelphase';
+              let phaseText = t('ali.rally.phaseGathering');
               let countdownText = formatRallyCountdown(rally.gatherEndsAt - nowMs);
               let phaseColor = 'text-amber-300';
 
               if (phase === 'marching') {
-                phaseText = 'Auf dem Marsch';
+                phaseText = t('ali.rally.phaseMarching');
                 countdownText = formatRallyCountdown(
                   rally.gatherEndsAt + rally.marchDurationMs - nowMs
                 );
                 phaseColor = 'text-orange-400';
               } else if (phase === 'evaluating') {
-                phaseText = 'Kampfauswertung...';
+                phaseText = t('ali.rally.phaseEvaluating');
                 countdownText = '00:00';
                 phaseColor = 'text-sky-300';
               } else if (phase === 'returning' && rally.battleResult) {
                 phaseText = rally.battleResult.victory
-                  ? 'Sieg · Truppen kehren zurück'
-                  : 'Niederlage · Rückmarsch';
+                  ? t('ali.rally.phaseReturningWin')
+                  : t('ali.rally.phaseReturningLoss');
                 countdownText = formatRallyCountdown(rally.battleResult.returnEndsAt - nowMs);
                 phaseColor = rally.battleResult.victory ? 'text-emerald-400' : 'text-rose-400';
               }
@@ -289,11 +299,11 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                             {rally.target.targetName}
                           </span>
                           <span className="font-mono text-xs font-semibold text-amber-300">
-                            St. {rally.target.level}
+                            {t('ali.tree.levelPrefix')} {rally.target.level}
                           </span>
                         </div>
                         <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-stone-400">
-                          <span>Anführer: {rally.leaderName}</span>
+                          <span>{t('ali.rally.leaderLabel', { name: rally.leaderName })}</span>
                           <button
                             type="button"
                             onClick={() => onJumpToTile(rally.target.x, rally.target.y)}
@@ -302,8 +312,8 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                             X:{rally.target.x} | Y:{rally.target.y}
                           </button>
                           <span className="font-mono tabular-nums">
-                            KK {totalPower.toLocaleString('de-DE')} /{' '}
-                            {rally.target.power.toLocaleString('de-DE')}
+                            {t('hud.power.short')} {totalPower.toLocaleString()} /{' '}
+                            {rally.target.power.toLocaleString()}
                           </span>
                         </div>
                       </div>
@@ -322,12 +332,11 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                   <div className="mt-3 space-y-1">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-stone-400">
-                        Rally-Füllstand ({rally.participants.length}{' '}
-                        {rally.participants.length === 1 ? 'Teilnehmer' : 'Teilnehmer'})
+                        {t('ali.rally.fillStatus', { count: rally.participants.length })}
                       </span>
                       <span className="font-mono font-semibold text-stone-200 tabular-nums">
-                        {rally.currentTroopCount.toLocaleString('de-DE')} /{' '}
-                        {rally.maxTroopCapacity.toLocaleString('de-DE')} ({fillPct}%)
+                        {rally.currentTroopCount.toLocaleString()} /{' '}
+                        {rally.maxTroopCapacity.toLocaleString()} ({fillPct}%)
                       </span>
                     </div>
                     <div className="h-2.5 w-full overflow-hidden rounded-full bg-stone-800">
@@ -344,11 +353,15 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                       {rally.participants.slice(0, 5).map((p) => (
                         <span key={p.playerId} className="font-mono tabular-nums">
                           <span className="font-sans font-semibold text-stone-200">{p.name}</span> (
-                          {p.totalTroops.toLocaleString('de-DE')})
+                          {p.totalTroops.toLocaleString()})
                         </span>
                       ))}
                       {rally.participants.length > 5 && (
-                        <span>+{rally.participants.length - 5} weitere</span>
+                        <span>
+                          {t('ali.rally.moreParticipants', {
+                            count: rally.participants.length - 5,
+                          })}
+                        </span>
                       )}
                     </div>
 
@@ -359,7 +372,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                           onClick={() => setReportRallyId(rally.rallyId)}
                           className="whitespace-nowrap rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-bold text-sky-200 transition hover:bg-sky-500/25"
                         >
-                          Kampfbericht
+                          {t('ali.rally.battleReportBtn')}
                         </button>
                       )}
                       {canJoin && (
@@ -369,12 +382,12 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                           onClick={() => setJoinTargetRally(rally)}
                           className="whitespace-nowrap rounded-lg bg-gradient-to-r from-amber-500 to-orange-600 px-3.5 py-1.5 text-xs font-bold text-stone-950 transition hover:brightness-110 disabled:opacity-45"
                         >
-                          Beitreten
+                          {t('ali.rally.joinBtn')}
                         </button>
                       )}
                       {isParticipant && phase === 'gathering' && (
                         <span className="text-xs font-semibold text-emerald-400">
-                          Du nimmst teil
+                          {t('ali.rally.participatingBadge')}
                         </span>
                       )}
                     </div>
@@ -390,7 +403,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
       {resolvedRallies.length > 0 && (
         <div className="space-y-2.5">
           <div className="text-xs font-bold uppercase tracking-wider text-stone-400">
-            Abgeschlossene Rallies & Kampfberichte ({resolvedRallies.length})
+            {t('ali.rally.resolvedSectionTitle', { count: resolvedRallies.length })}
           </div>
           <div className="space-y-2">
             {resolvedRallies.slice(0, 12).map((rally) => {
@@ -415,14 +428,17 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-sm font-bold">
                         <span className={br.victory ? 'text-emerald-400' : 'text-rose-400'}>
-                          {br.victory ? 'Sieg' : 'Niederlage'}
+                          {br.victory ? t('ali.rally.victory') : t('ali.rally.defeat')}
                         </span>
                         <span className="truncate text-stone-100">{rally.target.targetName}</span>
                       </div>
                       <div className="font-mono text-[11px] text-stone-400 tabular-nums">
-                        KK {br.totalRallyPower.toLocaleString('de-DE')} vs.{' '}
-                        {br.targetPower.toLocaleString('de-DE')} · Verlustrate{' '}
-                        {(br.lossRate * 100).toFixed(1)}% · {rally.participants.length} Stämme
+                        {t('hud.power.short')} {br.totalRallyPower.toLocaleString()} vs.{' '}
+                        {br.targetPower.toLocaleString()} ·{' '}
+                        {t('ali.rally.lossRateAndTribes', {
+                          loss: (br.lossRate * 100).toFixed(1),
+                          tribes: rally.participants.length,
+                        })}
                       </div>
                     </div>
                   </div>
@@ -434,12 +450,14 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                         onClick={() => void onClaimRally(rally)}
                         className="whitespace-nowrap rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-stone-950 transition hover:brightness-110 disabled:opacity-45"
                       >
-                        {busyId === `claim:${rally.rallyId}` ? 'Buche ein...' : 'Truppen abholen'}
+                        {busyId === `claim:${rally.rallyId}`
+                          ? t('ali.rally.claimingBtn')
+                          : t('ali.rally.claimTroopsBtn')}
                       </button>
                     )}
                     {myPart?.claimed && (
                       <span className="text-[11px] font-semibold text-emerald-400">
-                        Abgeholt
+                        {t('ali.rally.claimedBadge')}
                       </span>
                     )}
                     <button
@@ -447,7 +465,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                       onClick={() => setReportRallyId(rally.rallyId)}
                       className="whitespace-nowrap rounded-lg border border-stone-700 bg-stone-900 px-3 py-1.5 text-xs font-semibold text-stone-200 transition hover:border-amber-400/60 hover:text-amber-200"
                     >
-                      Kampfbericht
+                      {t('ali.rally.battleReportBtn')}
                     </button>
                   </div>
                 </div>

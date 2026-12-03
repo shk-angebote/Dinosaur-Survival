@@ -1,3 +1,9 @@
+import {
+  getLanguage,
+  getMarchSkinDisplayMeta,
+  getSettlementSkinDisplayMeta,
+} from './i18n';
+
 export type SettlementSkinId = 'default' | 'waterfall_trex_fortress';
 
 export interface SettlementSkinDefinition {
@@ -37,6 +43,28 @@ export const SETTLEMENT_SKINS: readonly SettlementSkinDefinition[] = [
     unlockedForTesting: true,
   },
 ] as const;
+
+for (const skin of SETTLEMENT_SKINS) {
+  const fallback = {
+    name: skin.name,
+    subtitle: skin.subtitle,
+    description: skin.description,
+  };
+  Object.defineProperties(skin, {
+    name: {
+      get: () => getSettlementSkinDisplayMeta(skin.id, fallback).name,
+      enumerable: true,
+    },
+    subtitle: {
+      get: () => getSettlementSkinDisplayMeta(skin.id, fallback).subtitle,
+      enumerable: true,
+    },
+    description: {
+      get: () => getSettlementSkinDisplayMeta(skin.id, fallback).description,
+      enumerable: true,
+    },
+  });
+}
 
 export function isValidSettlementSkinId(value: unknown): value is SettlementSkinId {
   return value === 'default' || value === 'waterfall_trex_fortress';
@@ -163,6 +191,28 @@ export const MARCH_SKINS: readonly MarchSkinDefinition[] = [
     unlockedForTesting: true,
   },
 ] as const;
+
+for (const mSkin of MARCH_SKINS) {
+  const fallback = {
+    name: mSkin.name,
+    subtitle: mSkin.subtitle,
+    description: mSkin.description,
+  };
+  Object.defineProperties(mSkin, {
+    name: {
+      get: () => getMarchSkinDisplayMeta(mSkin.id, fallback).name,
+      enumerable: true,
+    },
+    subtitle: {
+      get: () => getMarchSkinDisplayMeta(mSkin.id, fallback).subtitle,
+      enumerable: true,
+    },
+    description: {
+      get: () => getMarchSkinDisplayMeta(mSkin.id, fallback).description,
+      enumerable: true,
+    },
+  });
+}
 
 export function isValidMarchSkinId(value: unknown): value is MarchSkinId {
   return (
