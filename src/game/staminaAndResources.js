@@ -312,7 +312,9 @@ export function calculateEconomyRates({
   }
   const heatMult = overheat ? 1.8 : 1.0;
   const woodBurn =
-    (3.4 + (bfLvl - 1) * 1.45) * keeperReduction * weatherWoodMult * heatMult;
+    bfLvl <= 0
+      ? 0
+      : (3.4 + (bfLvl - 1) * 1.45) * keeperReduction * weatherWoodMult * heatMult;
 
   // Steinbruch (+25% mit Schlägel & Keile + Helden-Boni)
   const qLvl = state.buildings.quarry.level;

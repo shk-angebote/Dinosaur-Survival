@@ -33,6 +33,8 @@ export interface BuildingSnapshot {
   isHealing?: boolean;
   isVisible?: boolean;
   isLocked: boolean;
+  requiredBonfireLevel?: number;
+  unlockHint?: string;
   canUpgrade: boolean;
   metaText: string;
   metaClass: string;
@@ -3240,8 +3242,9 @@ class Village3DController implements Village3DAPI {
       root.add(variant.group);
 
       let unbuilt: THREE.Group;
+      let lockedPad: THREE.Group | null = null;
       if (id === 'barricade') {
-        // Unbebauter Bauplatz über die gesamte untere Dorfbreite (Grenzmarkierung + Basalt-Rohsteine)
+        // Unbebauter Bauplatz über die gesamte untere Dorfbreite (erst ab SF 3 aktiv)
         unbuilt = new THREE.Group();
         const strip = new THREE.Mesh(new THREE.BoxGeometry(39.0, 0.14, 1.65), mats.dirtPad);
         strip.position.set(0, 0.07, 0.05);
@@ -3257,11 +3260,17 @@ class Village3DController implements Village3DAPI {
         const rope = new THREE.Mesh(new THREE.BoxGeometry(38.4, 0.06, 0.06), mats.thatch);
         rope.position.set(0, 0.56, 0.05);
         unbuilt.add(rope);
+
+        // Kompakter gesperrter Slot vor SF 3 (kein riesiger Wall-Bauplatz vor Freischaltung)
+        lockedPad = createUnbuiltPlot(2.1, mats);
+        lockedPad.visible = false;
+        root.add(lockedPad);
       } else {
         unbuilt = createUnbuiltPlot(lay.radius, mats);
       }
       unbuilt.visible = false;
       root.add(unbuilt);
+      root.userData.lockedPad = lockedPad;
 
       const scaffold = createScaffoldOverlay(id === 'barricade' ? 3.2 : lay.radius, mats);
       if (id === 'barricade') {
@@ -3392,10 +3401,15 @@ class Village3DController implements Village3DAPI {
       }
 
       const replaceWithCustomSkin = b.id === 'bonfire' && hasCustomBonfireSkin && isBuilt;
+      const lockedPadGroup = (rig.root.userData.lockedPad as THREE.Group | null) || null;
+      const useCompactLockedPad = Boolean(lockedPadGroup && !isBuilt && b.isLocked);
       rig.root.visible = isVisibleInUi;
       rig.hitMesh.visible = isVisibleInUi;
       rig.builtGroup.visible = isVisibleInUi && isBuilt && !replaceWithCustomSkin;
-      rig.unbuiltGroup.visible = isVisibleInUi && !isBuilt;
+      rig.unbuiltGroup.visible = isVisibleInUi && !isBuilt && !useCompactLockedPad;
+      if (lockedPadGroup) {
+        lockedPadGroup.visible = isVisibleInUi && useCompactLockedPad;
+      }
       rig.scaffoldGroup.visible = isVisibleInUi && b.isBuilding;
       if (b.id === 'bonfire' && this.bonfireSkinGroup) {
         this.bonfireSkinGroup.visible = isVisibleInUi && replaceWithCustomSkin;
@@ -3443,10 +3457,21 @@ class Village3DController implements Village3DAPI {
         .filter(Boolean)
         .join(' ');
       if (btn.className !== classes) btn.className = classes;
-      btn.setAttribute('aria-label', `${b.name}, Stufe ${b.level} (${EPIC_TITLES[epicTier]})`);
+      const unlockHint = b.isLocked && b.unlockHint ? b.unlockHint : '';
+      if (unlockHint) {
+        btn.title = unlockHint;
+        btn.dataset.unlockHint = unlockHint;
+      } else {
+        btn.removeAttribute('title');
+        delete btn.dataset.unlockHint;
+      }
+      btn.setAttribute(
+        'aria-label',
+        unlockHint ? `${b.name} (${unlockHint})` : `${b.name}, Stufe ${b.level} (${EPIC_TITLES[epicTier]})`
+      );
 
       const lockBadge = b.isLocked
-        ? `<span class="b-lock-badge" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>`
+        ? `<span class="b-lock-badge" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>`
         : '';
 
       const epicBadge =

@@ -172,6 +172,7 @@ export interface LeftDrawerSecondBuildQueueSnapshot {
 
 export interface LeftDrawerQueuesSnapshot {
   nowMs: number;
+  bonfireLevel?: number;
   activeBuild: LeftDrawerBuildJobSnapshot | null;
   activeBuild2: LeftDrawerBuildJobSnapshot | null;
   secondBuildQueue: LeftDrawerSecondBuildQueueSnapshot;

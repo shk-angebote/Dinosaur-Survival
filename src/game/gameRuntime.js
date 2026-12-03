@@ -32,6 +32,9 @@ import {
   FREE_FINISH_SEC,
   BASE_BUILD_SECONDS,
   BONFIRE_ROTATION,
+  FEATURE_UNLOCK_BONFIRE_LEVEL,
+  getFeatureUnlockBonfireLevel,
+  getRequiredBonfireLevelForBuilding,
   getBonfireSecondReq,
   BUILDINGS,
   BUILDING_ORDER,
@@ -806,8 +809,8 @@ export function initGameRuntime(hooks = {}) {
             level: 1,
             reqPoints: 0,
             title: 'Glut-Anwärter',
-            resProdPct: 5,
-            buildSpeedPct: 5,
+            resProdPct: 3,
+            buildSpeedPct: 3,
             researchSpeedPct: 0,
             marchSpeedPct: 0,
             troopPowerPct: 0,
@@ -818,11 +821,11 @@ export function initGameRuntime(hooks = {}) {
             level: 2,
             reqPoints: 1000,
             title: 'Basalt-Wächter',
-            resProdPct: 10,
-            buildSpeedPct: 10,
-            researchSpeedPct: 5,
-            marchSpeedPct: 5,
-            troopPowerPct: 3,
+            resProdPct: 6,
+            buildSpeedPct: 6,
+            researchSpeedPct: 3,
+            marchSpeedPct: 3,
+            troopPowerPct: 1,
             freeFinishSec: 60,
             extraMarchSlot: 0
           },
@@ -830,11 +833,11 @@ export function initGameRuntime(hooks = {}) {
             level: 3,
             reqPoints: 3500,
             title: 'Flammen-Hüter',
-            resProdPct: 15,
-            buildSpeedPct: 15,
-            researchSpeedPct: 10,
-            marchSpeedPct: 8,
-            troopPowerPct: 6,
+            resProdPct: 9,
+            buildSpeedPct: 9,
+            researchSpeedPct: 6,
+            marchSpeedPct: 5,
+            troopPowerPct: 2,
             freeFinishSec: 90,
             extraMarchSlot: 0
           },
@@ -842,11 +845,11 @@ export function initGameRuntime(hooks = {}) {
             level: 4,
             reqPoints: 8000,
             title: 'Obsidian-Kriegsherr',
-            resProdPct: 20,
-            buildSpeedPct: 20,
-            researchSpeedPct: 15,
-            marchSpeedPct: 12,
-            troopPowerPct: 10,
+            resProdPct: 12,
+            buildSpeedPct: 12,
+            researchSpeedPct: 9,
+            marchSpeedPct: 7,
+            troopPowerPct: 3,
             freeFinishSec: 120,
             extraMarchSlot: 0
           },
@@ -854,11 +857,11 @@ export function initGameRuntime(hooks = {}) {
             level: 5,
             reqPoints: 18000,
             title: 'Raptor-Gebieter',
-            resProdPct: 26,
-            buildSpeedPct: 25,
-            researchSpeedPct: 20,
-            marchSpeedPct: 16,
-            troopPowerPct: 14,
+            resProdPct: 15,
+            buildSpeedPct: 15,
+            researchSpeedPct: 12,
+            marchSpeedPct: 9,
+            troopPowerPct: 4,
             freeFinishSec: 180,
             extraMarchSlot: 0
           },
@@ -866,11 +869,11 @@ export function initGameRuntime(hooks = {}) {
             level: 6,
             reqPoints: 35000,
             title: 'Caldera-Fürst',
-            resProdPct: 34,
-            buildSpeedPct: 32,
-            researchSpeedPct: 26,
-            marchSpeedPct: 20,
-            troopPowerPct: 19,
+            resProdPct: 19,
+            buildSpeedPct: 18,
+            researchSpeedPct: 15,
+            marchSpeedPct: 11,
+            troopPowerPct: 6,
             freeFinishSec: 240,
             extraMarchSlot: 0
           },
@@ -878,11 +881,11 @@ export function initGameRuntime(hooks = {}) {
             level: 7,
             reqPoints: 65000,
             title: 'Ahnen-Champion',
-            resProdPct: 42,
-            buildSpeedPct: 40,
-            researchSpeedPct: 34,
-            marchSpeedPct: 25,
-            troopPowerPct: 25,
+            resProdPct: 24,
+            buildSpeedPct: 22,
+            researchSpeedPct: 19,
+            marchSpeedPct: 14,
+            troopPowerPct: 8,
             freeFinishSec: 300,
             extraMarchSlot: 0
           },
@@ -890,11 +893,11 @@ export function initGameRuntime(hooks = {}) {
             level: 8,
             reqPoints: 110000,
             title: 'Vulkan-Souverän',
-            resProdPct: 52,
-            buildSpeedPct: 48,
-            researchSpeedPct: 42,
-            marchSpeedPct: 32,
-            troopPowerPct: 32,
+            resProdPct: 30,
+            buildSpeedPct: 26,
+            researchSpeedPct: 23,
+            marchSpeedPct: 17,
+            troopPowerPct: 10,
             freeFinishSec: 420,
             extraMarchSlot: 1
           },
@@ -902,11 +905,11 @@ export function initGameRuntime(hooks = {}) {
             level: 9,
             reqPoints: 180000,
             title: 'Urzeit-Erzmonarch',
-            resProdPct: 65,
-            buildSpeedPct: 58,
-            researchSpeedPct: 52,
-            marchSpeedPct: 40,
-            troopPowerPct: 40,
+            resProdPct: 37,
+            buildSpeedPct: 32,
+            researchSpeedPct: 28,
+            marchSpeedPct: 21,
+            troopPowerPct: 12,
             freeFinishSec: 600,
             extraMarchSlot: 1
           },
@@ -914,11 +917,11 @@ export function initGameRuntime(hooks = {}) {
             level: 10,
             reqPoints: 300000,
             title: 'Mythischer Titanenkönig',
-            resProdPct: 80,
-            buildSpeedPct: 70,
-            researchSpeedPct: 65,
-            marchSpeedPct: 50,
-            troopPowerPct: 50,
+            resProdPct: 45,
+            buildSpeedPct: 38,
+            researchSpeedPct: 34,
+            marchSpeedPct: 26,
+            troopPowerPct: 15,
             freeFinishSec: 900,
             extraMarchSlot: 1
           }
@@ -1447,7 +1450,7 @@ export function initGameRuntime(hooks = {}) {
             injuryHealsAt: 0
           }),
           buildings: Object.freeze({
-            bonfire: Object.freeze({ level: 1, workers: 1 }),
+            bonfire: Object.freeze({ level: 0, workers: 0 }),
             lumber: Object.freeze({ level: 0, workers: 0 }),
             quarry: Object.freeze({ level: 0, workers: 0 }),
             hunter: Object.freeze({ level: 0, workers: 0 }),
@@ -4205,7 +4208,10 @@ export function initGameRuntime(hooks = {}) {
             meat: Math.max(0, total * 4),
             wood: Math.max(0, total * 2)
           };
-          const durationSec = total <= 0 ? 0 : Math.max(8, Math.round((total * 10) / speedMult));
+          const cap = getInfirmaryCapacity(bState.level);
+          const utilization = cap > 0 ? Math.min(2.5, total / cap) : 1.0;
+          const baseSec = total * 35;
+          const durationSec = total <= 0 ? 0 : Math.max(65, Math.round((baseSec * (1 + utilization * 1.25)) / speedMult));
           return { total, troops: { slinger: inj.slinger || 0, clubman: inj.clubman || 0, dinorider: inj.dinorider || 0 }, cost, durationSec };
         }
 
@@ -8519,7 +8525,16 @@ export function initGameRuntime(hooks = {}) {
             const nextCost = evalReq.isMax ? null : getBuildingCost(id, evalReq.targetLevel);
             const canUpgradeNow =
               hasFreeBuildSlot && !isBuilding && !evalReq.isMax && evalReq.allMet && canAfford(nextCost);
-            const isLockedUnbuilt = bState.level === 0 && !evalReq.allMet;
+            const requiredBonfireLevel = BuildingRegistry.getRequiredBonfireLevel(id);
+            const isLockedUnbuilt = bState.level === 0 && !isBuilding && !evalReq.allMet;
+            const unlockHint =
+              isLockedUnbuilt && requiredBonfireLevel > 0
+                ? t(
+                    'unlock.sfHint',
+                    { lv: requiredBonfireLevel },
+                    `Freischaltung ab SF Stufe ${requiredBonfireLevel}`
+                  )
+                : '';
 
             let metaText = '';
             let metaClass = '';
@@ -8550,8 +8565,15 @@ export function initGameRuntime(hooks = {}) {
               metaText = `Heilt ${fmtClock(rem)}`;
               metaClass = 'is-building';
             } else if (bState.level === 0) {
-              metaText = isLockedUnbuilt ? 'Gesperrt' : 'Baubar';
-              metaClass = isLockedUnbuilt ? 'is-locked' : 'can-up';
+              if (isLockedUnbuilt && requiredBonfireLevel > 0) {
+                metaText = t('unlock.sfShort', { lv: requiredBonfireLevel }, `Ab SF St. ${requiredBonfireLevel}`);
+                metaClass = 'is-locked';
+              } else {
+                metaText = isLockedUnbuilt
+                  ? t('unlock.locked', undefined, 'Gesperrt')
+                  : t('unlock.buildable', undefined, 'Baubar');
+                metaClass = isLockedUnbuilt ? 'is-locked' : 'can-up';
+              }
             } else if (def.isHeroCave) {
               const bCnt = inv.bones || 0;
               const gCnt = inv.goldenBones || 0;
@@ -8611,6 +8633,8 @@ export function initGameRuntime(hooks = {}) {
               isHealing: isHealingHere,
               isVisible: isVisibleInUI,
               isLocked: isLockedUnbuilt,
+              requiredBonfireLevel,
+              unlockHint,
               canUpgrade: canUpgradeNow,
               metaText,
               metaClass,
@@ -15661,13 +15685,20 @@ export function initGameRuntime(hooks = {}) {
         function openBuildingSheet(buildingId, preferredSubTab) {
           const def = BUILDINGS[buildingId];
           if (!def) return;
-          if (!BuildingRegistry.isVisibleInUI(buildingId, state)) {
+          const bState = state.buildings[buildingId];
+          const isCurrentlyBuilding = Boolean(getActiveBuildEntryForBuilding(buildingId));
+          const isLockedUnbuilt =
+            (!BuildingRegistry.isVisibleInUI(buildingId, state)) ||
+            ((bState?.level || 0) === 0 && !isCurrentlyBuilding && !BuildingRegistry.areRequirementsMet(buildingId, state));
+          if (isLockedUnbuilt) {
+            const reqBonfire = BuildingRegistry.getRequiredBonfireLevel(buildingId);
             const missingText = BuildingRegistry.getMissingRequirementsText(buildingId, state);
+            const hint =
+              reqBonfire > 0
+                ? t('unlock.sfHint', { lv: reqBonfire }, `Freischaltung ab SF Stufe ${reqBonfire}`)
+                : missingText || t('unlock.locked', undefined, 'Gesperrt');
             SoundFX.play('error');
-            showToast(
-              `${def.name} noch nicht freigeschaltet${missingText ? ` (Benötigt: ${missingText})` : ''}.`,
-              'warn'
-            );
+            showToast(`${def.name}: ${hint}`, 'warn');
             return;
           }
           let defaultSub = preferredSubTab || 'building';
@@ -17577,15 +17608,16 @@ export function initGameRuntime(hooks = {}) {
               ? t('title.save.existing', { level: state.buildings.bonfire.level, pop: state.pop.total })
               : t('title.save.new');
           }
-          const navHeroesSpan = document.querySelector('#nav-heroes span:not(.tab-dot)');
+          const navHeroesSpan = document.querySelector('#nav-heroes span:not(.tab-dot):not(.tab-lock-badge)');
           if (navHeroesSpan) navHeroesSpan.textContent = t('nav.heroes');
-          const navInvSpan = document.querySelector('#nav-inventory span:not(.tab-dot)');
+          const navInvSpan = document.querySelector('#nav-inventory span:not(.tab-dot):not(.tab-lock-badge)');
           if (navInvSpan) navInvSpan.textContent = t('nav.inventory');
-          const navWildSpan = document.querySelector('#nav-wilderness span:not(.tab-dot)');
+          const navWildSpan = document.querySelector('#nav-wilderness span:not(.tab-dot):not(.tab-lock-badge)');
           if (navWildSpan) navWildSpan.textContent = t('nav.wilderness');
-          const navAliSpan = document.querySelector('#nav-alliance span:not(.tab-dot)');
+          const navAliSpan = document.querySelector('#nav-alliance span:not(.tab-dot):not(.tab-lock-badge)');
           if (navAliSpan) navAliSpan.textContent = t('nav.alliance');
           updateVillageWorldNavButton(activeTab);
+          updateNavTabLockStates();
         }
 
         function renderAll() {
@@ -17600,6 +17632,62 @@ export function initGameRuntime(hooks = {}) {
 
           if (openSheet) renderSheet();
           if (activeSpeedupModal) updateActiveSpeedupModalLive();
+        }
+
+        function getFeatureLockInfo(tabName) {
+          const reqLv = getFeatureUnlockBonfireLevel(tabName);
+          if (!reqLv) return { locked: false, reqLv: 0, hint: '' };
+          const curBf = (state?.buildings?.bonfire?.level) || 0;
+          const locked = curBf < reqLv;
+          const hint = locked
+            ? t('unlock.sfHint', { lv: reqLv }, `Freischaltung ab SF Stufe ${reqLv}`)
+            : '';
+          return { locked, reqLv, hint };
+        }
+
+        function setNavButtonLockVisual(btn, locked, hint) {
+          if (!btn) return;
+          btn.classList.toggle('is-locked', locked);
+          btn.setAttribute('aria-disabled', locked ? 'true' : 'false');
+          if (locked && hint) {
+            btn.title = hint;
+            btn.dataset.unlockHint = hint;
+          } else {
+            btn.removeAttribute('title');
+            delete btn.dataset.unlockHint;
+          }
+          let badge = btn.querySelector('.tab-lock-badge');
+          if (locked) {
+            if (!badge) {
+              badge = document.createElement('span');
+              badge.className = 'tab-lock-badge';
+              badge.setAttribute('aria-hidden', 'true');
+              badge.innerHTML =
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+              btn.appendChild(badge);
+            }
+          } else if (badge) {
+            badge.remove();
+          }
+        }
+
+        function updateNavTabLockStates() {
+          const toggleBtn = document.getElementById('nav-village-world');
+          if (toggleBtn) {
+            const target = toggleBtn.dataset.tab || 'worldmap';
+            const wmLock = target === 'worldmap' ? getFeatureLockInfo('worldmap') : { locked: false, hint: '' };
+            setNavButtonLockVisual(toggleBtn, wmLock.locked, wmLock.hint);
+          }
+          const wildBtn = document.getElementById('nav-wilderness');
+          if (wildBtn) {
+            const wildLock = getFeatureLockInfo('wilderness');
+            setNavButtonLockVisual(wildBtn, wildLock.locked, wildLock.hint);
+          }
+          const aliBtn = document.getElementById('nav-alliance');
+          if (aliBtn) {
+            const aliLock = getFeatureLockInfo('alliance');
+            setNavButtonLockVisual(aliBtn, aliLock.locked, aliLock.hint);
+          }
         }
 
         function updateVillageWorldNavButton(tabName) {
@@ -17620,6 +17708,8 @@ export function initGameRuntime(hooks = {}) {
               ? '<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>'
               : '<path d="M12 2c2.5 3.6 5 6.4 5 10a5 5 0 1 1-10 0c0-3.6 2.5-6.4 5-10Z"/><path d="M5 21h14"/>';
           }
+          const wmLock = nextTarget === 'worldmap' ? getFeatureLockInfo('worldmap') : { locked: false, hint: '' };
+          setNavButtonLockVisual(toggleBtn, wmLock.locked, wmLock.hint);
         }
 
         function switchTab(tabName) {
@@ -17628,6 +17718,20 @@ export function initGameRuntime(hooks = {}) {
           }
           const valid = ['village', 'worldmap', 'heroes', 'inventory', 'wilderness', 'alliance'];
           if (!valid.includes(tabName)) tabName = 'village';
+          const lockInfo = getFeatureLockInfo(tabName);
+          if (lockInfo.locked) {
+            const featureLabel =
+              tabName === 'worldmap'
+                ? t('nav.worldmap')
+                : tabName === 'wilderness'
+                ? t('nav.wilderness')
+                : tabName === 'alliance'
+                ? t('nav.alliance')
+                : tabName;
+            SoundFX.play('error');
+            showToast(`${featureLabel}: ${lockInfo.hint}`, 'warn');
+            return;
+          }
           if (tabName !== 'heroes') {
             heroSubTab = 'heroes';
             selectedGearHeroId = null;
@@ -17641,6 +17745,7 @@ export function initGameRuntime(hooks = {}) {
             b.classList.toggle('active', b.dataset.tab === tabName);
           });
           updateVillageWorldNavButton(tabName);
+          updateNavTabLockStates();
           SoundFX.play('tap');
           if (tabName === 'heroes') {
             heroSubTab = 'heroes';
@@ -20059,7 +20164,9 @@ export function initGameRuntime(hooks = {}) {
               <div class="stat-label">${t('settings.bonfireRule', { from: state.buildings.bonfire.level, to: Math.min(MAX_LEVEL, state.buildings.bonfire.level + 1) })}</div>
               <div style="font-size:12.5px; color:var(--text-primary); margin-top:4px;">
                 ${
-                  state.buildings.bonfire.level >= MAX_LEVEL
+                  state.buildings.bonfire.level <= 0
+                    ? t('unlock.sfBuildFirst', undefined, 'Errichte zuerst das Große Signalfeuer auf Stufe 1.')
+                    : state.buildings.bonfire.level >= MAX_LEVEL
                     ? t('settings.bonfireMax')
                     : t('settings.bonfireReq', { lvl: state.buildings.bonfire.level, building: rotName })
                 }
@@ -22756,8 +22863,9 @@ export function initGameRuntime(hooks = {}) {
     };
 
     let nextUpgradeableBuildingId = "bonfire";
-    let nextUpgradeableBuildingName = "Signalfeuer";
+    let nextUpgradeableBuildingName = BUILDINGS.bonfire?.shortName || "Signalfeuer";
     for (const id of BUILDING_ORDER) {
+      if (!BuildingRegistry.isVisibleInUI(id, state)) continue;
       if (getActiveBuildEntryForBuilding(id)) continue;
       const req = evaluateBuildingRequirements(id);
       if (req && !req.isMax && req.allMet) {
@@ -22915,6 +23023,7 @@ export function initGameRuntime(hooks = {}) {
 
     return {
       nowMs: now,
+      bonfireLevel: Math.max(0, Math.floor(Number(state?.buildings?.bonfire?.level || 0))),
       activeBuild,
       activeBuild2,
       secondBuildQueue,
@@ -22937,7 +23046,7 @@ export function initGameRuntime(hooks = {}) {
   // Synchronisiere aktuelle Kerndaten (Signalfeuer-Stufe, Macht, Tab, Ressourcen, Glut, Heimat-Kachel) regelmäßig mit React-Komponenten
   function emitSnapshot() {
     notifyReact({
-      bonfireLevel: state?.buildings?.bonfire?.level || 1,
+      bonfireLevel: Math.max(0, Math.floor(Number(state?.buildings?.bonfire?.level ?? 0))),
       power: typeof computeVillagePowerMp === "function" ? computeVillagePowerMp() : 100,
       activeTab: typeof activeTab === "string" ? activeTab : "village",
       started: Boolean(state?.started),

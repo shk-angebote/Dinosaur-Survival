@@ -813,25 +813,60 @@
         background: rgba(24, 18, 13, 0.96);
       }
 
+      .b-node.locked-node {
+        cursor: not-allowed;
+      }
+
       .b-node.locked-node .b-caption {
-        border-color: rgba(168, 162, 158, 0.25);
-        background: rgba(16, 14, 13, 0.96);
+        border-color: rgba(168, 162, 158, 0.34);
+        background: rgba(16, 14, 13, 0.94);
+        opacity: 0.88;
+      }
+
+      .b-node.locked-node .b-name {
+        color: #d6d3d1;
+      }
+
+      .b-node.locked-node .b-meta.is-locked {
+        color: #fbbf24;
+        font-weight: 600;
       }
 
       .b-lock-badge {
         position: absolute;
-        top: -22px;
+        top: -24px;
         left: 50%;
         transform: translateX(-50%);
-        width: 24px;
-        height: 24px;
+        width: 26px;
+        height: 26px;
         border-radius: 50%;
-        background: rgba(18, 15, 13, 0.92);
-        border: 1px solid rgba(245, 239, 230, 0.25);
+        background: rgba(18, 15, 13, 0.96);
+        border: 1.5px solid rgba(251, 191, 36, 0.55);
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.72);
         display: flex;
         align-items: center;
         justify-content: center;
-        color: #d6d3d1;
+        color: #fde68a;
+      }
+
+      .b-node.locked-node[data-unlock-hint]:hover::after,
+      .b-node.locked-node[data-unlock-hint]:focus-visible::after {
+        content: attr(data-unlock-hint);
+        position: absolute;
+        bottom: calc(100% + 28px);
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 4px 8px;
+        border-radius: 7px;
+        background: rgba(15, 11, 9, 0.97);
+        border: 1px solid rgba(251, 191, 36, 0.55);
+        color: #fef3c7;
+        font-size: 10px;
+        font-weight: 700;
+        white-space: nowrap;
+        pointer-events: none;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.78);
+        z-index: 40;
       }
 
       .b-name {
@@ -3550,6 +3585,57 @@
 
       .tab-dot.visible {
         display: inline-flex;
+      }
+
+      .tab-btn.is-locked {
+        opacity: 0.56;
+        color: #78716c;
+      }
+
+      .tab-btn.is-locked:hover {
+        opacity: 0.78;
+      }
+
+      .tab-lock-badge {
+        position: absolute;
+        top: 5px;
+        right: 16%;
+        width: 15px;
+        height: 15px;
+        border-radius: 50%;
+        background: rgba(18, 14, 12, 0.95);
+        border: 1px solid rgba(251, 191, 36, 0.6);
+        color: #fde68a;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+        pointer-events: none;
+      }
+
+      .tab-lock-badge svg {
+        width: 9px;
+        height: 9px;
+      }
+
+      .tab-btn.is-locked[data-unlock-hint]:hover::after,
+      .tab-btn.is-locked[data-unlock-hint]:focus-visible::after {
+        content: attr(data-unlock-hint);
+        position: absolute;
+        bottom: calc(100% + 6px);
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 4px 8px;
+        border-radius: 7px;
+        background: rgba(15, 11, 9, 0.97);
+        border: 1px solid rgba(251, 191, 36, 0.55);
+        color: #fef3c7;
+        font-size: 10px;
+        font-weight: 700;
+        white-space: nowrap;
+        pointer-events: none;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.8);
+        z-index: 60;
       }
 
       /* ==================== MODAL / BOTTOM SHEET OVERLAYS ==================== */

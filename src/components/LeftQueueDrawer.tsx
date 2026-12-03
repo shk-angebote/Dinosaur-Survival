@@ -48,11 +48,12 @@ const TROOP_ROWS: Array<{
   key: TroopKey;
   labelKey: string;
   label: string;
+  reqBonfire: number;
   iconType: 'clubman' | 'slinger' | 'dinorider';
 }> = [
-  { key: 'clubman', labelKey: 'troop.clubman', label: 'Keulenschwinger', iconType: 'clubman' },
-  { key: 'slinger', labelKey: 'troop.slinger', label: 'Steinschleuderer', iconType: 'slinger' },
-  { key: 'dinorider', labelKey: 'troop.dinorider', label: 'Dinoreiter', iconType: 'dinorider' },
+  { key: 'dinorider', labelKey: 'troop.dinorider', label: 'Dinoreiter', reqBonfire: 4, iconType: 'dinorider' },
+  { key: 'clubman', labelKey: 'troop.clubman', label: 'Keulenschwinger', reqBonfire: 5, iconType: 'clubman' },
+  { key: 'slinger', labelKey: 'troop.slinger', label: 'Steinschleuderer', reqBonfire: 5, iconType: 'slinger' },
 ];
 
 const ActionJumpButton: React.FC<{
@@ -269,15 +270,47 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
 
               <button
                 type="button"
-                onClick={() => setActiveTab('wilderness')}
+                onClick={() => {
+                  const bfLvl = queues?.bonfireLevel ?? 0;
+                  if (bfLvl < 4) {
+                    onOpenWorldMap();
+                    return;
+                  }
+                  setActiveTab('wilderness');
+                }}
+                title={
+                  (queues?.bonfireLevel ?? 0) < 4
+                    ? t('unlock.sfHint', { lv: 4 }, 'Freischaltung ab SF Stufe 4')
+                    : undefined
+                }
                 className={`relative rounded-lg border py-1.5 text-xs font-extrabold tracking-wide transition ${
-                  activeTab === 'wilderness'
+                  (queues?.bonfireLevel ?? 0) < 4
+                    ? 'border-stone-700/60 bg-stone-950/75 text-stone-500 opacity-75 hover:border-amber-500/40'
+                    : activeTab === 'wilderness'
                     ? 'border-amber-400/80 bg-gradient-to-b from-amber-500/35 via-orange-600/30 to-amber-900/50 text-amber-100 shadow-[inset_0_1px_0_rgba(254,243,199,0.3)]'
                     : 'border-stone-700/70 bg-stone-900/75 text-stone-300 hover:border-amber-500/40 hover:text-amber-200'
                 }`}
               >
-                {t('drawer.tab.wilderness')}
-                {wildernessAlert && (
+                <span className="inline-flex items-center justify-center gap-1">
+                  {(queues?.bonfireLevel ?? 0) < 4 && (
+                    <svg
+                      width="10"
+                      height="10"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="4" y="11" width="16" height="10" rx="2" />
+                      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                    </svg>
+                  )}
+                  <span>{t('drawer.tab.wilderness')}</span>
+                </span>
+                {(queues?.bonfireLevel ?? 0) >= 4 && wildernessAlert && (
                   <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-400 shadow-[0_0_5px_rgba(251,191,36,0.9)]" />
                 )}
               </button>
@@ -647,13 +680,21 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                             </>
                           ) : (
                             <div className="text-[11px] font-semibold text-stone-400">
-                              {t('drawer.empty')}
+                              {(slot?.buildingLevel || 0) === 0 &&
+                              (queues?.bonfireLevel ?? 0) < row.reqBonfire
+                                ? `🔒 ${t('unlock.sfShort', { lv: row.reqBonfire }, `Ab SF St. ${row.reqBonfire}`)}`
+                                : t('drawer.empty')}
                             </div>
                           )}
                         </div>
                         <ActionJumpButton
                           onClick={() => onOpenBarracks(row.key)}
-                          title={troopLabel}
+                          title={
+                            (slot?.buildingLevel || 0) === 0 &&
+                            (queues?.bonfireLevel ?? 0) < row.reqBonfire
+                              ? `${troopLabel} (${t('unlock.sfHint', { lv: row.reqBonfire }, `Freischaltung ab SF Stufe ${row.reqBonfire}`)})`
+                              : troopLabel
+                          }
                           showDot={isBuiltAndIdle}
                         />
                       </div>
@@ -727,13 +768,19 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                         </>
                       ) : (
                         <div className="text-[11px] font-semibold text-stone-400">
-                          {t('drawer.empty')}
+                          {(queues?.workshopLevel || 0) === 0 && (queues?.bonfireLevel ?? 0) < 2
+                            ? `🔒 ${t('unlock.sfShort', { lv: 2 }, 'Ab SF St. 2')}`
+                            : t('drawer.empty')}
                         </div>
                       )}
                     </div>
                     <ActionJumpButton
                       onClick={onOpenResearch}
-                      title={t('drawer.researchTent')}
+                      title={
+                        (queues?.workshopLevel || 0) === 0 && (queues?.bonfireLevel ?? 0) < 2
+                          ? `${t('drawer.researchTent')} (${t('unlock.sfHint', { lv: 2 }, 'Freischaltung ab SF Stufe 2')})`
+                          : t('drawer.researchTent')
+                      }
                       showDot={Boolean((queues?.workshopLevel || 0) > 0 && !activeResearch)}
                     />
                   </div>

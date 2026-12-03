@@ -2025,20 +2025,53 @@ export function t(
   params?: Record<string, string | number>,
   fallback?: string
 ): string {
+  let lookupKey = key;
+  if (key === 'vip.chip.prod') lookupKey = 'vip.chipProd';
+  else if (key === 'vip.chip.build') lookupKey = 'vip.chipBuild';
+  else if (key === 'vip.chip.march') lookupKey = 'vip.chipMarch';
+  else if (key === 'vip.chip.power') lookupKey = 'vip.chipPower';
+  else if (key === 'vip.claimDailyFree') lookupKey = 'vip.claimDailyReady';
+  else if (key === 'vip.dailyClaimedBtn') lookupKey = 'vip.claimDailyDone';
+  else if (key === 'vip.upgradeVipPointsBtn') lookupKey = 'vip.openUpgradeTitle';
+  else if (key === 'vip.upgradeVipPointsSub') lookupKey = 'vip.openUpgradeSub';
+  else if (key === 'vip.pointsLabel') lookupKey = 'vip.pointsUnit';
+  else if (key === 'vip.pointsNeededNext') lookupKey = 'vip.neededForNext';
+  else if (key === 'vip.maxLevelReachedChip') lookupKey = 'vip.maxReachedChip';
+  else if (key === 'vip.maxLevelReachedText') lookupKey = 'vip.maxReachedFoot';
+  else if (key === 'vip.allPrivilegesUnlocked') lookupKey = 'vip.allPerksUnlocked';
+  else if (key === 'vip.choice1Title') lookupKey = 'vip.choiceTokens';
+  else if (key === 'vip.choice2Title') lookupKey = 'vip.choiceSapphires';
+  else if (key === 'vip.ownedCount') lookupKey = 'vip.ownedLabel';
+  else if (key === 'vip.useOne100' || key === 'vip.useOne500') lookupKey = 'vip.useOneToken';
+  else if (key === 'vip.pointsRequiredShort') lookupKey = 'vip.ptsNeededShort';
+  else if (key === 'vip.bonus.extraMarchSlot') lookupKey = 'vip.bonus.extraMarch';
+  else if (key === 'vip.secAbbr') lookupKey = 'vip.secShort';
+  else if (key === 'vip.minAbbr') lookupKey = 'vip.minShort';
+  else if (key === 'vip.minSecAbbr') lookupKey = 'vip.minSecAbbr';
+
   const activeDict = TRANSLATIONS[currentLang] || TRANSLATIONS.en;
   const activeExtra = EXTRA_TRANSLATIONS[currentLang] || EXTRA_TRANSLATIONS.en;
+  const activeSkinsOffersPower = SKINS_OFFERS_POWER_VIP_I18N[currentLang] || SKINS_OFFERS_POWER_VIP_I18N.en;
   let template =
+    activeDict[lookupKey] ??
+    activeExtra?.[lookupKey] ??
+    activeSkinsOffersPower?.[lookupKey] ??
+    TRANSLATIONS.en[lookupKey] ??
+    EXTRA_TRANSLATIONS.en?.[lookupKey] ??
+    SKINS_OFFERS_POWER_VIP_I18N.en?.[lookupKey] ??
+    TRANSLATIONS.de[lookupKey] ??
+    EXTRA_TRANSLATIONS.de?.[lookupKey] ??
+    SKINS_OFFERS_POWER_VIP_I18N.de?.[lookupKey] ??
     activeDict[key] ??
     activeExtra?.[key] ??
-    TRANSLATIONS.en[key] ??
-    EXTRA_TRANSLATIONS.en?.[key] ??
-    TRANSLATIONS.de[key] ??
-    EXTRA_TRANSLATIONS.de?.[key] ??
+    activeSkinsOffersPower?.[key] ??
     fallback ??
     key;
   if (params) {
     for (const [k, v] of Object.entries(params)) {
-      template = template.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
+      template = template.replace(new RegExp(`\\{${k}\\}`, 'gi'), String(v));
+      template = template.replace(new RegExp(`\\{${k.toUpperCase()}\\}`, 'g'), String(v));
+      template = template.replace(new RegExp(`\\{${k.toLowerCase()}\\}`, 'g'), String(v));
     }
   }
   return template;

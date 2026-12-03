@@ -46,16 +46,57 @@ export const BASE_BUILD_SECONDS = [
   518400,   // St. 25 (6 Tage)
 ];
 
+// Lineare Freischalt-Stufen anhand des Großen Signalfeuers (SF):
+// SF 1 (nach Bau): Ressourcen- & Wohngebäude (Holzfäller, Steinbruch, Jagdhütte, Wohnhütte, Lagerhaus)
+// SF 2: Krankenzelt, Friedhof (sowie Werkstatt/Forschungszelt & Marktplatz)
+// SF 3: Heldenhöhle & Barrikade (Barrikade exklusiv erst ab SF 3)
+// SF 4: Dinoreiter-Gehege & Späher-Posten (+ Weltkarte & Wildnis)
+// SF 5: Steinschleuderer-Lager & Keulenschwinger-Arena
+// SF 6: Allianz-Fenster
+export const BUILDING_UNLOCK_BONFIRE_LEVEL = Object.freeze({
+  bonfire: 0,
+  lumber: 1,
+  quarry: 1,
+  hunter: 1,
+  hut: 1,
+  warehouse: 1,
+  infirmary: 2,
+  graveyard: 2,
+  workshop: 2,
+  marketplace: 2,
+  hero_cave: 3,
+  barricade: 3,
+  dinorider: 4,
+  scout: 4,
+  slinger: 5,
+  clubman: 5,
+});
+
+export const FEATURE_UNLOCK_BONFIRE_LEVEL = Object.freeze({
+  worldmap: 4,
+  wilderness: 4,
+  alliance: 6,
+});
+
+export function getRequiredBonfireLevelForBuilding(buildingId) {
+  return BUILDING_UNLOCK_BONFIRE_LEVEL[buildingId] || 0;
+}
+
+export function getFeatureUnlockBonfireLevel(featureKey) {
+  return FEATURE_UNLOCK_BONFIRE_LEVEL[featureKey] || 0;
+}
+
 // Strikte 2-Gebäude-Regel für das Große Signalfeuer (X -> X+1):
 // 1) Pflichtgebäude: Wohnhütte >= X
 // 2) Rotierendes Gebäude: X=1 Jagdhütte, X=2 Holzfäller-Camp, X=3 Steinbruch, X=4 Werkstatt, zyklisch weiter
 export const BONFIRE_ROTATION = ['hunter', 'lumber', 'quarry', 'workshop'];
 
 export function getBonfireSecondReq(currentBonfireLevel) {
-  const idx = (currentBonfireLevel - 1) % BONFIRE_ROTATION.length;
+  const safeLvl = Math.max(1, Math.floor(Number(currentBonfireLevel) || 1));
+  const idx = (safeLvl - 1) % BONFIRE_ROTATION.length;
   return {
     buildingId: BONFIRE_ROTATION[idx],
-    minLevel: currentBonfireLevel,
+    minLevel: safeLvl,
   };
 }
 
@@ -267,7 +308,7 @@ export const BUILDINGS = {
     hasWorkers: false,
     timeMult: 1.05,
     baseCost: { meat: 16, wood: 40, stone: 36, fur: 14 },
-    unlockReq: [{ buildingId: 'bonfire', minLevel: 1 }],
+    unlockReq: [{ buildingId: 'bonfire', minLevel: 3 }],
   },
 };
 
@@ -322,7 +363,7 @@ export function calcBarricadeStats(level) {
 export function calcInfirmaryCapacity(level) {
   const lvl = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Number(level) || 0)));
   if (lvl <= 0) return 0;
-  return Math.round(60 + (lvl - 1) * 42 + Math.pow(lvl - 1, 2) * 3.5);
+  return Math.round(300 + (lvl - 1) * 220 + Math.pow(lvl, 1.75) * 55);
 }
 
 // Epische 5-Stufen-Evolutionsdaten für Dorfgebäude & das Signalfeuer auf der Weltkarte
@@ -443,13 +484,31 @@ export function createBuildingRegistry(getDefaultState) {
 
   function isVisibleInUI(id, st) {
     const curState = resolveState(st);
-    const entry = entries.get(id);
-    if (!entry || !entry.hideUntilUnlocked) return true;
     const bMap = curState && curState.buildings ? curState.buildings : {};
+    if (id === 'bonfire') return true;
+    // Abwärtskompatibilität: bereits gebaute oder im Bau befindliche Gebäude bleiben stets sichtbar
     if (((bMap[id] && bMap[id].level) || 0) > 0) return true;
     if (curState && curState.activeBuild && curState.activeBuild.buildingId === id) return true;
     if (curState && curState.activeBuild2 && curState.activeBuild2.buildingId === id) return true;
+
+    const bonfireLvl = (bMap.bonfire && bMap.bonfire.level) || 0;
+    // Vor Fertigstellung von SF Stufe 1 bleiben alle übrigen Bauplätze ausgeblendet
+    if (bonfireLvl < 1) return false;
+
+    const entry = entries.get(id);
+    if (!entry || !entry.hideUntilUnlocked) return true;
     return areRequirementsMet(id, curState);
+  }
+
+  function getRequiredBonfireLevel(id) {
+    const reqs = getRequirements(id);
+    let maxLvl = 0;
+    for (const r of reqs) {
+      if (r && r.buildingId === 'bonfire' && Number(r.minLevel) > maxLvl) {
+        maxLvl = Math.floor(Number(r.minLevel));
+      }
+    }
+    return maxLvl;
   }
 
   function getVisibleBuildingIds(st) {
@@ -488,6 +547,7 @@ export function createBuildingRegistry(getDefaultState) {
     get,
     getAll,
     getRequirements,
+    getRequiredBonfireLevel,
     areRequirementsMet,
     isVisibleInUI,
     getVisibleBuildingIds,
@@ -496,30 +556,12 @@ export function createBuildingRegistry(getDefaultState) {
   };
 
   for (const id of BUILDING_ORDER) {
-    const def = BUILDINGS[id];
+    const reqBonfire = getRequiredBonfireLevelForBuilding(id);
     registry.register(id, {
       hideUntilUnlocked: false,
-      requirements: (def && def.unlockReq) || [],
+      requirements: reqBonfire > 0 ? [{ buildingId: 'bonfire', minLevel: reqBonfire }] : [],
     });
   }
-
-  // Normale Gebäude hängen ausschließlich von der Signalfeuer-Stufe ab (keine gegenseitigen Abhängigkeiten mehr)
-  registry.register('warehouse', {
-    hideUntilUnlocked: false,
-    requirements: [{ buildingId: 'bonfire', minLevel: 1 }],
-  });
-  registry.register('marketplace', {
-    hideUntilUnlocked: true,
-    requirements: [{ buildingId: 'bonfire', minLevel: 2 }],
-  });
-  registry.register('infirmary', {
-    hideUntilUnlocked: true,
-    requirements: [{ buildingId: 'bonfire', minLevel: 2 }],
-  });
-  registry.register('graveyard', {
-    hideUntilUnlocked: true,
-    requirements: [{ buildingId: 'bonfire', minLevel: 2 }],
-  });
 
   return registry;
 }
@@ -597,29 +639,31 @@ export function evaluateVillageBuildingRequirements(state, buildingId, buildingR
   const checks = [];
 
   if (buildingId === 'bonfire') {
-    // STRIKTE 2-GEBÄUDE-REGEL für Signalfeuer X -> X+1:
-    // 1) Pflichtgebäude: Wohnhütte >= X
-    const hutLvl = state.buildings.hut.level;
-    const hutDef = BUILDINGS.hut;
-    checks.push({
-      label: `${hutDef.name} Lv. ${curLevel}`,
-      currentText: `Lv. ${hutLvl}/${curLevel}`,
-      met: hutLvl >= curLevel,
-      targetBuildingId: 'hut',
-      neededLevel: curLevel,
-    });
+    if (curLevel > 0) {
+      // STRIKTE 2-GEBÄUDE-REGEL für Signalfeuer X -> X+1 (ab Stufe 1):
+      // 1) Pflichtgebäude: Wohnhütte >= X
+      const hutLvl = state.buildings.hut.level;
+      const hutDef = BUILDINGS.hut;
+      checks.push({
+        label: `${hutDef.name} Lv. ${curLevel}`,
+        currentText: `Lv. ${hutLvl}/${curLevel}`,
+        met: hutLvl >= curLevel,
+        targetBuildingId: 'hut',
+        neededLevel: curLevel,
+      });
 
-    // 2) Rotierendes zweites Gebäude >= X
-    const rot = getBonfireSecondReq(curLevel);
-    const rotDef = BUILDINGS[rot.buildingId];
-    const rotLvl = state.buildings[rot.buildingId].level;
-    checks.push({
-      label: `${rotDef.name} Lv. ${rot.minLevel}`,
-      currentText: `Lv. ${rotLvl}/${rot.minLevel}`,
-      met: rotLvl >= rot.minLevel,
-      targetBuildingId: rot.buildingId,
-      neededLevel: rot.minLevel,
-    });
+      // 2) Rotierendes zweites Gebäude >= X
+      const rot = getBonfireSecondReq(curLevel);
+      const rotDef = BUILDINGS[rot.buildingId];
+      const rotLvl = state.buildings[rot.buildingId].level;
+      checks.push({
+        label: `${rotDef.name} Lv. ${rot.minLevel}`,
+        currentText: `Lv. ${rotLvl}/${rot.minLevel}`,
+        met: rotLvl >= rot.minLevel,
+        targetBuildingId: rot.buildingId,
+        neededLevel: rot.minLevel,
+      });
+    }
   } else {
     // Alle normalen Gebäude sind voneinander entkoppelt:
     // Sie hängen für ihr Upgrade ausschließlich von der Signalfeuer-Stufe und den Ressourcen ab.
@@ -670,7 +714,12 @@ export function completeActiveBuild({
   const isSlot2 = slot === 2;
   const activeJob = isSlot2 ? state.activeBuild2 : state.activeBuild;
   if (!activeJob) return null;
-  const visibleBefore = new Set(buildingRegistry.getVisibleBuildingIds(state));
+  const unlockedBefore = new Set(
+    BUILDING_ORDER.filter(
+      (id) => buildingRegistry.isVisibleInUI(id, state) && buildingRegistry.areRequirementsMet(id, state)
+    )
+  );
+  const prevBonfireLvl = (state.buildings.bonfire && state.buildings.bonfire.level) || 0;
   const bId = activeJob.buildingId;
   const target = activeJob.targetLevel;
   state.buildings[bId].level = target;
@@ -686,10 +735,21 @@ export function completeActiveBuild({
     addInventoryItem('goldenBones', 1);
     addInventoryItem('speedup5m', 1);
   }
-  const newlyUnlocked = buildingRegistry
-    .getVisibleBuildingIds(state)
-    .filter((id) => !visibleBefore.has(id))
-    .map((id) => BUILDINGS[id].name);
+  const newlyUnlocked = BUILDING_ORDER.filter(
+    (id) =>
+      !unlockedBefore.has(id) &&
+      buildingRegistry.isVisibleInUI(id, state) &&
+      buildingRegistry.areRequirementsMet(id, state)
+  ).map((id) => BUILDINGS[id].name);
+  if (bId === 'bonfire') {
+    if (prevBonfireLvl < FEATURE_UNLOCK_BONFIRE_LEVEL.worldmap && target >= FEATURE_UNLOCK_BONFIRE_LEVEL.worldmap) {
+      newlyUnlocked.push(t('nav.worldmap', undefined, 'Weltkarte'));
+      newlyUnlocked.push(t('nav.wilderness', undefined, 'Wildnis'));
+    }
+    if (prevBonfireLvl < FEATURE_UNLOCK_BONFIRE_LEVEL.alliance && target >= FEATURE_UNLOCK_BONFIRE_LEVEL.alliance) {
+      newlyUnlocked.push(t('nav.alliance', undefined, 'Allianz'));
+    }
+  }
   return { name: BUILDINGS[bId].name, level: target, slot: isSlot2 ? 2 : 1, newlyUnlocked };
 }
 

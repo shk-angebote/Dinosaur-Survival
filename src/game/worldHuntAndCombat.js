@@ -693,8 +693,8 @@ export function calcWorldMarchTravelSec({
   const dx = (tx - homePos.xPct) * 1.6;
   const dy = ty - homePos.yPct;
   const dist = Math.hypot(dx, dy);
-  let sec = Math.max(8, Math.round((7 + dist * 0.42) / (1 + heroMarchBonus + volcSpeedBonus + vipMarchBonus)));
-  if (hasNetsTech) sec = Math.max(6, Math.round(sec * 0.8));
+  let sec = Math.max(16, Math.round((14 + dist * 1.15) / (1 + heroMarchBonus + volcSpeedBonus + vipMarchBonus)));
+  if (hasNetsTech) sec = Math.max(12, Math.round(sec * 0.8));
   return sec;
 }
 
@@ -724,7 +724,7 @@ export function calcWorldGatherDurationSec({ nodeInfo, amount, heroIds = [], tro
 
 export function getDinoCombatPower(species, level) {
   if (!species) return 500;
-  return Math.round((240 + level * 145 + Math.pow(level, 1.85) * 42) * species.powerFactor);
+  return Math.round((480 + level * 310 + Math.pow(level, 2.15) * 85) * (species.powerFactor * 1.5));
 }
 
 export function calcDeployedHeroIds(state) {
@@ -792,14 +792,14 @@ export function calcHuntSquadPower({
     roles.add(def.role);
     const pveSkills = (hState.skills && hState.skills.pve) || [1, 1, 1];
     for (const lv of pveSkills) {
-      pveBonusPct += Math.max(0, lv - 1) * 4;
+      pveBonusPct += Math.max(0, lv - 1) * 2;
     }
     if (species && def.role === species.counterRole) {
-      counterBonusPct = 8;
+      counterBonusPct = 4;
     }
   }
   if (species && species.id === 'tyrannosaurus' && roles.size === 3) {
-    counterBonusPct = 12;
+    counterBonusPct = 6;
   }
 
   let troopBase = 0;
@@ -832,7 +832,7 @@ export function calcGatherSquadPower({
     heroBase += getHeroPower(def, hState);
     const pvpSkills = (hState.skills && hState.skills.pvp) || [1, 1, 1];
     for (const lv of pvpSkills) {
-      pvpBonusPct += Math.max(0, lv - 1) * 5;
+      pvpBonusPct += Math.max(0, lv - 1) * 2.5;
     }
   }
   let troopBase = 0;
@@ -1054,8 +1054,6 @@ export function executePvpCasualtiesToMarch({
   const totalSent = Object.keys(troopDefs).reduce((sum, k) => sum + (march.troops[k] || 0), 0);
   if (totalSent <= 0) return result;
 
-  let lastAffectedKey = null;
-
   for (const key of Object.keys(troopDefs)) {
     const sent = march.troops[key] || 0;
     if (sent <= 0) continue;
@@ -1063,7 +1061,6 @@ export function executePvpCasualtiesToMarch({
     if (lost === 0 && lossRate >= 0.08 && sent >= 2) lost = 1;
     if (lost <= 0) continue;
 
-    lastAffectedKey = key;
     march.troops[key] = Math.max(0, sent - lost);
     state.troops[key] = Math.max(0, (state.troops[key] || 0) - lost);
     result.lostTotal += lost;
@@ -1072,30 +1069,11 @@ export function executePvpCasualtiesToMarch({
     let toGraveyard = 0;
 
     if (combatMode === 'resource_node') {
-      // Sammelstellen-Regel: Es entstehen ausschließlich Verletzte und KEINE Verluste
       toInfirmary = lost;
       toGraveyard = 0;
-    } else if (combatMode === 'settlement_attacker') {
-      // Siedlungs-Angreifer-Regel: Angreifer erhält sowohl Verletzte als auch Verluste
-      if (lost >= 2) {
-        toGraveyard = Math.max(1, Math.round(lost * 0.38));
-        toInfirmary = Math.max(1, lost - toGraveyard);
-      } else {
-        // Bei genau 1 Ausfall in dieser Einheitengattung abwechselnd verteilen
-        if (result.injuredTotal <= result.fallenTotal) {
-          toInfirmary = 1;
-          toGraveyard = 0;
-        } else {
-          toInfirmary = 0;
-          toGraveyard = 1;
-        }
-      }
     } else {
-      // Verteidiger- & Standard-Regel: Zuerst Verletzte fürs Krankenzelt;
-      // erst wenn die Kapazität des Krankenzelts voll ist, werden weitere Ausfälle zu Verlusten
-      const freeBeds = typeof getInfirmaryFreeBeds === 'function' ? getInfirmaryFreeBeds() : 0;
-      toInfirmary = Math.min(lost, freeBeds);
-      toGraveyard = Math.max(0, lost - toInfirmary);
+      toGraveyard = Math.round(lost * 0.05);
+      toInfirmary = Math.max(0, lost - toGraveyard);
     }
 
     if (toInfirmary > 0) {
@@ -1108,21 +1086,6 @@ export function executePvpCasualtiesToMarch({
     if (toGraveyard > 0) {
       state.fallenTroops[key] = (state.fallenTroops[key] || 0) + toGraveyard;
       result.fallenTotal += toGraveyard;
-    }
-  }
-
-  // Sicherstellen, dass beim Siedlungsangriff ab 2 Gesamtausfällen garantiert sowohl Verletzte als auch Verluste entstehen
-  if (combatMode === 'settlement_attacker' && result.lostTotal >= 2 && lastAffectedKey) {
-    if (result.fallenTotal === 0 && result.injuredTotal >= 2) {
-      state.injuredTroops[lastAffectedKey] = Math.max(0, (state.injuredTroops[lastAffectedKey] || 0) - 1);
-      state.fallenTroops[lastAffectedKey] = (state.fallenTroops[lastAffectedKey] || 0) + 1;
-      result.injuredTotal -= 1;
-      result.fallenTotal += 1;
-    } else if (result.injuredTotal === 0 && result.fallenTotal >= 2) {
-      state.fallenTroops[lastAffectedKey] = Math.max(0, (state.fallenTroops[lastAffectedKey] || 0) - 1);
-      state.injuredTroops[lastAffectedKey] = (state.injuredTroops[lastAffectedKey] || 0) + 1;
-      result.fallenTotal -= 1;
-      result.injuredTotal += 1;
     }
   }
 
@@ -1154,9 +1117,8 @@ export function applySettlementDefenderCasualties({
     state.troops[key] = Math.max(0, avail - lost);
     result.lostTotal += lost;
 
-    const freeBeds = typeof getInfirmaryFreeBeds === 'function' ? getInfirmaryFreeBeds() : 0;
-    const toInfirmary = Math.min(lost, freeBeds);
-    const toGraveyard = Math.max(0, lost - toInfirmary);
+    const toGraveyard = Math.round(lost * 0.05);
+    const toInfirmary = Math.max(0, lost - toGraveyard);
 
     if (toInfirmary > 0) {
       state.injuredTroops[key] = (state.injuredTroops[key] || 0) + toInfirmary;
