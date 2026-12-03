@@ -53,6 +53,20 @@ import {
   getMatchingSpeedupDefinitions,
   computeSpeedupExcessRefund,
 } from './villageBuildings';
+import { resolveExplorationBattle } from '../shared/gameEngine';
+import {
+  EXPLORATION_IDLE_HINT_HOURS,
+  EXPLORATION_MAX_STAGE,
+  calcExplorationIdle,
+  getExplorationStage,
+} from '../shared/explorationConfig';
+import {
+  buildExplorationIdleBodyHTML,
+  buildExplorationSquad,
+  buildExplorationTabHTML,
+  createInitialExploration,
+  normalizeExplorationState,
+} from './exploration';
 import {
   addPvpCombatReportToMailbox,
   addScoutReportToMailbox,
@@ -1481,6 +1495,7 @@ export function initGameRuntime(hooks = {}) {
             activeHealing: null,     // { troops, totalCount, startedAt, endsAt }
             completedTechs: [],
             activeExpeditions: [],   // [{ id, targetId, scouts, startedAt, endsAt, completed, loot, injured }]
+            exploration: createInitialExploration(now), // { highestCleared, idleSince, battles, wins }
             worldNodes: createInitialWorldNodes(),
             worldDinos: createInitialWorldDinos(),
             bestiary: createInitialBestiary(),
@@ -1613,7 +1628,9 @@ export function initGameRuntime(hooks = {}) {
           queuedFodderIds: []
         };
         let lastSummonResults = [];
-        let wildernessSubTab = 'expeditions'; // 'expeditions' | 'bestiary'
+        let wildernessSubTab = 'expeditions'; // 'expeditions' | 'bestiary' | 'exploration'
+        let explorationBusy = false; // Kampf läuft gerade (verhindert Doppelklick)
+        let explorationLastResult = null; // Ergebnis des letzten Erkundungskampfs (nur Anzeige)
         let bestiaryFilter = 'all'; // 'all' | 'discovered' | 'hunted'
         let huntDraft = {
           dinoId: null,
@@ -2078,6 +2095,7 @@ export function initGameRuntime(hooks = {}) {
             }
             if (!Array.isArray(merged.completedTechs)) merged.completedTechs = [];
             if (!Array.isArray(merged.activeExpeditions)) merged.activeExpeditions = [];
+            merged.exploration = normalizeExplorationState(parsed.exploration, Date.now());
             if (!Array.isArray(merged.worldMarches)) merged.worldMarches = [];
             if (!Array.isArray(merged.huntLogs)) merged.huntLogs = [];
             merged.huntLogs = merged.huntLogs.slice(0, 20);
@@ -7598,6 +7616,7 @@ export function initGameRuntime(hooks = {}) {
           const dtSec = Math.min(5, Math.max(0.5, (now - state.lastTick) / 1000));
           const dtMin = dtSec / 60;
           state.lastTick = now;
+          updateExplorationIdleLive();
 
           // Wetter weiterführen
           advanceWeather(now);
@@ -8006,6 +8025,181 @@ export function initGameRuntime(hooks = {}) {
           saveState();
           const injMsg = exp.injured > 0 ? ' (1 Späher erholt sich 90 Sek.)' : '';
           showToast(`Beute geborgen: ${parts.join(', ')}${injMsg}${bestiaryMsg}`, 'ok');
+          renderAll();
+        }
+
+        /* =====================================================================
+           ERKUNDUNG (Stufen-Kampagne): Regeln in shared/explorationConfig.ts, UI in ./exploration.js
+           ===================================================================== */
+
+        function getInventoryItemDisplayName(itemId) {
+          const def = INVENTORY_ITEMS.find((i) => i.id === itemId);
+          return def ? def.name : itemId;
+        }
+
+        function getExplorationSquad(stageInfo) {
+          return buildExplorationSquad({
+            state,
+            heroesList: HEROES_LIST,
+            getHeroPower,
+            deployedHeroIds: getDeployedHeroIds(),
+            getAvailableTroopCount,
+            computeSquadPower: computeHuntSquadPower,
+            stageInfo
+          });
+        }
+
+        function explorationUiCtx() {
+          return {
+            state,
+            now: Date.now(),
+            resourceLabels: RESOURCE_LABELS,
+            itemName: getInventoryItemDisplayName,
+            fmtNum
+          };
+        }
+
+        function renderExplorationTab(container) {
+          const cleared = state.exploration.highestCleared;
+          const stageInfo = cleared >= EXPLORATION_MAX_STAGE ? null : getExplorationStage(cleared + 1);
+          container.innerHTML += buildExplorationTabHTML({
+            ...explorationUiCtx(),
+            squad: getExplorationSquad(stageInfo),
+            busy: explorationBusy,
+            lastResult: explorationLastResult
+          });
+        }
+
+        // Aktualisiert nur die Idle-Beute-Box (jede Sekunde), ohne den Reiter neu zu zeichnen
+        function updateExplorationIdleLive() {
+          if (activeTab !== 'wilderness' || wildernessSubTab !== 'exploration') return;
+          const box = document.getElementById('explIdleBody');
+          if (!box) return;
+          const html = buildExplorationIdleBodyHTML(explorationUiCtx());
+          if (box._lastHtml !== html) {
+            box._lastHtml = html;
+            box.innerHTML = html;
+          }
+        }
+
+        function grantExplorationRewards(rewards) {
+          const parts = [];
+          for (const [res, amt] of Object.entries(rewards.resources || {})) {
+            if (amt > 0 && res in state.resources) {
+              state.resources[res] += amt;
+              parts.push(`+${fmtNum(amt)} ${RESOURCE_LABELS[res]}`);
+            }
+          }
+          for (const [itemId, amt] of Object.entries(rewards.items || {})) {
+            if (amt > 0) {
+              addInventoryItem(itemId, amt);
+              parts.push(`+${fmtNum(amt)} ${getInventoryItemDisplayName(itemId)}`);
+            }
+          }
+          return parts;
+        }
+
+        function fightExploration() {
+          if (explorationBusy) return;
+          const ex = state.exploration;
+          if (ex.highestCleared >= EXPLORATION_MAX_STAGE) return;
+          const stageNo = ex.highestCleared + 1;
+          const info = getExplorationStage(stageNo);
+          const squad = getExplorationSquad(info);
+          if (squad.heroIds.length === 0 && squad.troopTotal <= 0) {
+            SoundFX.play('error');
+            showToast('Kein Trupp verfügbar: Du brauchst einen freien Helden oder ausgebildete Soldaten.', 'err');
+            return;
+          }
+
+          const heroPayload = squad.heroes.map((hDef) => {
+            const hSt = state.heroes && state.heroes[hDef.id];
+            return {
+              id: hDef.id,
+              name: hDef.name,
+              shortName: hDef.shortName || hDef.name.split(' ')[0],
+              role: hDef.role,
+              rarity: hDef.rarity,
+              color: hDef.color || '#f59e0b',
+              level: (hSt && hSt.level) || 1,
+              skillName:
+                (HERO_SKILLS_MAP[hDef.id] &&
+                  HERO_SKILLS_MAP[hDef.id].pve &&
+                  HERO_SKILLS_MAP[hDef.id].pve[0] &&
+                  HERO_SKILLS_MAP[hDef.id].pve[0].name) ||
+                (hDef.skills && hDef.skills[0] && hDef.skills[0].name) ||
+                'Sturmangriff'
+            };
+          });
+          const req = { stage: stageNo, squadPower: squad.power, heroes: heroPayload };
+
+          explorationBusy = true;
+          SoundFX.play('horn');
+          renderAll();
+
+          const serverCall =
+            window.DinoMultiplayer && typeof window.DinoMultiplayer.resolveExplorationServer === 'function'
+              ? window.DinoMultiplayer.resolveExplorationServer(req)
+              : Promise.resolve(null);
+          serverCall
+            .catch(() => null)
+            .then((srvRes) => {
+              const valid = srvRes && typeof srvRes.victory === 'boolean' && Array.isArray(srvRes.rounds);
+              const result = valid ? srvRes : resolveExplorationBattle(req, Date.now());
+              applyExplorationResult(result, info, squad, !valid);
+            })
+            .finally(() => {
+              explorationBusy = false;
+              renderAll();
+            });
+        }
+
+        function applyExplorationResult(result, info, squad, computedLocally) {
+          const ex = state.exploration;
+          // Sicherheitsnetz: Ergebnis gilt nur für die Stufe, die gerade dran ist
+          if (result.stage !== ex.highestCleared + 1) return;
+          ex.battles += 1;
+          let rewardParts = [];
+          if (result.victory) {
+            if (ex.highestCleared === 0) ex.idleSince = Date.now(); // Idle-Beute startet mit dem ersten Sieg
+            ex.highestCleared = info.stage;
+            ex.wins += 1;
+            rewardParts = grantExplorationRewards(info.rewards);
+          }
+          explorationLastResult = {
+            stage: info.stage,
+            enemyName: result.enemyName || info.enemyName,
+            victory: Boolean(result.victory),
+            squadPower: result.squadPower || squad.power,
+            enemyPower: result.enemyPower || info.enemyPower,
+            counterMatched: Boolean(result.counterMatched),
+            rounds: result.rounds || [],
+            offline: Boolean(computedLocally)
+          };
+          if (result.victory) {
+            SoundFX.play('complete');
+            showToast(`Stufe ${info.stage} bezwungen! ${rewardParts.join(', ')}`, 'ok');
+          } else {
+            SoundFX.play('error');
+            showToast(`Stufe ${info.stage} verloren – stärke Helden und Truppen und versuche es erneut.`, 'warn');
+          }
+          saveState();
+        }
+
+        function claimExplorationIdle() {
+          const ex = state.exploration;
+          const now = Date.now();
+          const idle = calcExplorationIdle(ex.highestCleared, ex.idleSince, now);
+          if (!idle.hasLoot) {
+            SoundFX.play('error');
+            showToast('Noch keine Idle-Beute angesammelt.', 'warn');
+            return;
+          }
+          const parts = grantExplorationRewards({ resources: idle.resources, items: idle.items });
+          ex.idleSince = now;
+          SoundFX.play('complete');
+          showToast(`Idle-Beute abgeholt: ${parts.join(', ')}`, 'ok');
+          saveState();
           renderAll();
         }
 
@@ -8430,7 +8624,14 @@ export function initGameRuntime(hooks = {}) {
           setTabDot('navInvHint', usableInvCount);
 
           const readyExps = state.activeExpeditions.filter((e) => e.completed).length;
-          setTabDot('navWildHint', readyExps > 0 ? readyExps : state.activeExpeditions.length);
+          const explorationIdleReady =
+            state.exploration.highestCleared > 0 &&
+            calcExplorationIdle(state.exploration.highestCleared, state.exploration.idleSince, Date.now()).hours >=
+              EXPLORATION_IDLE_HINT_HOURS;
+          setTabDot(
+            'navWildHint',
+            (readyExps > 0 ? readyExps : state.activeExpeditions.length) || (explorationIdleReady ? 1 : 0)
+          );
         }
 
         function renderVillageMap() {
@@ -13290,6 +13491,9 @@ export function initGameRuntime(hooks = {}) {
               <button class="sheet-tab-btn ${wildernessSubTab === 'bestiary' ? 'active' : ''}" data-wild-subtab="bestiary">
                 ${t('wilderness.tab.bestiary', { cur: discoveredCount, max: DINO_SPECIES.length })}
               </button>
+              <button class="sheet-tab-btn ${wildernessSubTab === 'exploration' ? 'active' : ''}" data-wild-subtab="exploration">
+                Erkundung (${state.exploration.highestCleared})
+              </button>
             </div>
           `;
 
@@ -13315,6 +13519,12 @@ export function initGameRuntime(hooks = {}) {
           }
           if (typeof window.cleanupTriceratopsPreviews === 'function') {
             window.cleanupTriceratopsPreviews();
+          }
+
+          if (wildernessSubTab === 'exploration') {
+            container.innerHTML = html;
+            renderExplorationTab(container);
+            return;
           }
 
           if (scoutLvl === 0) {
@@ -21571,6 +21781,14 @@ export function initGameRuntime(hooks = {}) {
             if (gotoWm) {
               SoundFX.play('tap');
               switchTab('worldmap');
+              return;
+            }
+            if (e.target.closest('[data-explore-fight]')) {
+              fightExploration();
+              return;
+            }
+            if (e.target.closest('[data-explore-claim]')) {
+              claimExplorationIdle();
               return;
             }
             const collectBtn = e.target.closest('[data-collect-exp]');
