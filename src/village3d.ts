@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
-  DEFAULT_SETTLEMENT_SKIN_MODEL_URL,
   getSettlementSkinById,
-  normalizeSettlementSkinId
+  normalizeSettlementSkinId,
+  type SettlementSkinId
 } from './shared/settlementSkins';
 import {
   createFittedModelInstance,
@@ -11,9 +11,12 @@ import {
   getResidentialModelUrlForLevel,
   getResidentialTierForLevel,
   loadBuildingModelTemplate,
-  loadBuildingModelWithFallback,
   type NormalizedStaticGlbTemplate
 } from './services/buildingModelLoader';
+import {
+  createSettlementSkinParticleSystem,
+  type SettlementSkinParticleSystem
+} from './services/settlementSkinParticles';
 
 export type BuildingId =
   | 'bonfire'
@@ -3006,10 +3009,11 @@ class Village3DController implements Village3DAPI {
   private sharedMats: SharedMaterials | null = null;
   private tierMatsCache = new Map<number, SharedMaterials>();
   private maxAniso = 4;
-  private activeSettlementSkinId = '';
+  private activeSettlementSkinId: SettlementSkinId | '' = '';
   private bonfireSkinGroup: THREE.Group | null = null;
-  private bonfireSkinLoadedId: string | null = null;
+  private bonfireSkinLoadedId: SettlementSkinId | null = null;
   private bonfireSkinLoadToken = 0;
+  private bonfireSkinParticles: SettlementSkinParticleSystem | null = null;
   private bonfireContactShadow: THREE.Mesh | null = null;
 
   // Residential building (Wohngebäude) 5-tier GLB model state
@@ -3354,6 +3358,7 @@ class Village3DController implements Village3DAPI {
     const mat = new THREE.MeshBasicMaterial({ color: 0xffa642 });
     const inst = new THREE.InstancedMesh(geo, mat, count);
     inst.frustumCulled = false;
+    inst.visible = false;
     scene.add(inst);
     this.emberInst = inst;
 
@@ -3444,6 +3449,12 @@ class Village3DController implements Village3DAPI {
       if (b.id === 'bonfire') {
         if (this.bonfireSkinGroup) {
           this.bonfireSkinGroup.visible = isVisibleInUi && hasLoadedBonfireGlb;
+        }
+        if (this.bonfireSkinParticles) {
+          this.bonfireSkinParticles.group.visible = isVisibleInUi && hasLoadedBonfireGlb;
+        }
+        if (this.emberInst) {
+          this.emberInst.visible = isVisibleInUi && isBuilt && !hasLoadedBonfireGlb;
         }
         this.syncBonfirePlotMetrics(rig, hasLoadedBonfireGlb);
       }
@@ -3548,6 +3559,13 @@ class Village3DController implements Village3DAPI {
     }
   }
 
+  private disposeBonfireSkinParticles(): void {
+    if (this.bonfireSkinParticles) {
+      this.bonfireSkinParticles.dispose();
+      this.bonfireSkinParticles = null;
+    }
+  }
+
   private refreshBonfireVisibility(): void {
     const bonfireRig = this.rigs.get('bonfire');
     if (!bonfireRig) return;
@@ -3560,6 +3578,12 @@ class Village3DController implements Village3DAPI {
     if (this.bonfireSkinGroup) {
       this.bonfireSkinGroup.visible = isVisibleInUi && hasLoaded;
     }
+    if (this.bonfireSkinParticles) {
+      this.bonfireSkinParticles.group.visible = isVisibleInUi && hasLoaded;
+    }
+    if (this.emberInst) {
+      this.emberInst.visible = isVisibleInUi && isBuilt && !hasLoaded;
+    }
     this.syncBonfirePlotMetrics(bonfireRig, hasLoaded);
     const epicTier = isBuilt && snap ? Math.min(5, Math.floor(snap.level / 5)) : 0;
     for (let ti = 0; ti < bonfireRig.epicTiers.length; ti++) {
@@ -3569,10 +3593,12 @@ class Village3DController implements Village3DAPI {
 
   private applyBonfireSkin(skinId: string): void {
     const normalized = normalizeSettlementSkinId(skinId);
+    const skinDef = getSettlementSkinById(normalized);
+
     if (
       normalized === this.activeSettlementSkinId &&
-      this.bonfireSkinLoadedId === normalized &&
-      this.bonfireSkinGroup
+      ((!skinDef.modelUrl && !this.bonfireSkinGroup) ||
+        (Boolean(skinDef.modelUrl) && this.bonfireSkinLoadedId === normalized && Boolean(this.bonfireSkinGroup)))
     ) {
       this.refreshBonfireVisibility();
       return;
@@ -3582,8 +3608,19 @@ class Village3DController implements Village3DAPI {
     const bonfireRig = this.rigs.get('bonfire');
     if (!bonfireRig) return;
 
-    const skinDef = getSettlementSkinById(normalized);
     const token = ++this.bonfireSkinLoadToken;
+
+    // Built-in standard skin ('default'): restore original Signalfeuer & base bonfire particles
+    if (!skinDef.modelUrl) {
+      if (this.bonfireSkinGroup) {
+        bonfireRig.root.remove(this.bonfireSkinGroup);
+        this.bonfireSkinGroup = null;
+      }
+      this.disposeBonfireSkinParticles();
+      this.bonfireSkinLoadedId = null;
+      this.refreshBonfireVisibility();
+      return;
+    }
 
     const mountTemplate = (template: NormalizedStaticGlbTemplate) => {
       if (token !== this.bonfireSkinLoadToken) return;
@@ -3591,6 +3628,8 @@ class Village3DController implements Village3DAPI {
         bonfireRig.root.remove(this.bonfireSkinGroup);
         this.bonfireSkinGroup = null;
       }
+      this.disposeBonfireSkinParticles();
+
       const instance = createFittedModelInstance(template, {
         targetFootprint: 9.4,
         maxHeight: 10.6,
@@ -3604,6 +3643,22 @@ class Village3DController implements Village3DAPI {
       bonfireRig.root.add(instance);
       this.bonfireSkinGroup = instance;
       this.bonfireSkinLoadedId = normalized;
+
+      const fittedBox = new THREE.Box3().setFromObject(instance);
+      const fittedSize = new THREE.Vector3();
+      fittedBox.getSize(fittedSize);
+      const particles = createSettlementSkinParticleSystem(normalized, {
+        radius: Math.max(fittedSize.x, fittedSize.z, 6.0) * 0.48,
+        height: Math.max(fittedSize.y, 3.2),
+        density: 'full',
+        layer: 0
+      });
+      if (particles) {
+        particles.group.visible = false;
+        bonfireRig.root.add(particles.group);
+        this.bonfireSkinParticles = particles;
+      }
+
       this.refreshBonfireVisibility();
     };
 
@@ -3613,24 +3668,22 @@ class Village3DController implements Village3DAPI {
       return;
     }
 
-    // Clear stale skin while new GLB loads; procedural Signalfeuer remains visible as fallback until ready
+    // Cleanly dispose stale skin & particles while new GLB loads; base Signalfeuer acts as fallback until ready
     if (this.bonfireSkinGroup) {
       bonfireRig.root.remove(this.bonfireSkinGroup);
       this.bonfireSkinGroup = null;
       this.bonfireSkinLoadedId = null;
     }
+    this.disposeBonfireSkinParticles();
     this.refreshBonfireVisibility();
 
-    void loadBuildingModelWithFallback(
-      skinDef.modelUrl,
-      DEFAULT_SETTLEMENT_SKIN_MODEL_URL,
-      this.maxAniso
-    ).then((template) => {
+    void loadBuildingModelTemplate(skinDef.modelUrl, this.maxAniso).then((template) => {
       if (token !== this.bonfireSkinLoadToken) return;
       if (template) {
         mountTemplate(template);
       } else {
         this.bonfireSkinLoadedId = null;
+        this.disposeBonfireSkinParticles();
         this.refreshBonfireVisibility();
       }
     });
@@ -4052,9 +4105,34 @@ class Village3DController implements Village3DAPI {
     const overheatActive = snap.overheat && snap.autoFeedActive;
 
     if (this.bonfireLight) {
-      const baseInt = (overheatActive ? 26 : 15) * emberNorm * (snap.autoFeedActive ? 1 : 0.35);
-      this.bonfireLight.intensity = baseInt * (0.9 + Math.sin(t * 10.7) * 0.1 + Math.sin(t * 16.3) * 0.06);
-      this.bonfireLight.distance = overheatActive ? 25 : 19;
+      const bfSnap = this.snapMap.get('bonfire');
+      const isBonfireBuilt = Boolean(bfSnap && bfSnap.level > 0);
+      const activeSkin = this.bonfireSkinLoadedId;
+      if (!isBonfireBuilt) {
+        this.bonfireLight.intensity = 0;
+      } else if (activeSkin === 'waterfall1' || activeSkin === 'waterfall3') {
+        _colorA.setHex(0x88d8f7);
+        this.bonfireLight.color.lerp(_colorA, Math.min(1, dt * 4));
+        this.bonfireLight.intensity = 7.5 + Math.sin(t * 2.2) * 0.6;
+        this.bonfireLight.distance = 22;
+      } else if (activeSkin === 'ghosttown') {
+        _colorA.setHex(0x5eead4);
+        this.bonfireLight.color.lerp(_colorA, Math.min(1, dt * 4));
+        this.bonfireLight.intensity = 9.5 + Math.sin(t * 2.8) * 1.4;
+        this.bonfireLight.distance = 24;
+      } else if (activeSkin === 'lavatown') {
+        _colorA.setHex(0xff5518);
+        this.bonfireLight.color.lerp(_colorA, Math.min(1, dt * 4));
+        const baseInt = (overheatActive ? 26 : 16) * emberNorm * (snap.autoFeedActive ? 1 : 0.55);
+        this.bonfireLight.intensity = baseInt * (0.92 + Math.sin(t * 8.4) * 0.08);
+        this.bonfireLight.distance = 26;
+      } else {
+        _colorA.setHex(0xff7a22);
+        this.bonfireLight.color.lerp(_colorA, Math.min(1, dt * 4));
+        const baseInt = (overheatActive ? 26 : 15) * emberNorm * (snap.autoFeedActive ? 1 : 0.35);
+        this.bonfireLight.intensity = baseInt * (0.9 + Math.sin(t * 10.7) * 0.1 + Math.sin(t * 16.3) * 0.06);
+        this.bonfireLight.distance = overheatActive ? 25 : 19;
+      }
     }
 
     // Weather-driven fog & hemisphere light tinting
@@ -4122,8 +4200,8 @@ class Village3DController implements Village3DAPI {
       v.rightLeg.rotation.x = -Math.sin(walk) * 0.45;
     }
 
-    // Animate 3D bonfire rising ember sparks
-    if (this.emberInst) {
+    // Animate 3D base bonfire rising ember sparks ONLY when the default Signalfeuer is visible
+    if (this.emberInst && this.emberInst.visible) {
       const speedMul = overheatActive ? 1.55 : snap.autoFeedActive ? 1.0 : 0.4;
       for (let i = 0; i < this.emberMotes.length; i++) {
         const m = this.emberMotes[i];
@@ -4147,6 +4225,11 @@ class Village3DController implements Village3DAPI {
         this.emberInst.setMatrixAt(i, _dummy.matrix);
       }
       this.emberInst.instanceMatrix.needsUpdate = true;
+    }
+
+    // Animate bespoke particle effects for the currently active settlement skin
+    if (this.bonfireSkinParticles && this.bonfireSkinParticles.group.visible) {
+      this.bonfireSkinParticles.update(t, dt);
     }
 
     // Subtle lava fissure pulse

@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
-  DEFAULT_SETTLEMENT_SKIN_MODEL_URL,
   getMarchSkinById,
   getSettlementSkinById,
   normalizeMarchSkinId,
@@ -10,9 +9,13 @@ import {
 import {
   createFittedModelInstance,
   getCachedBuildingModelTemplate,
-  loadBuildingModelWithFallback,
+  loadBuildingModelTemplate,
   type NormalizedStaticGlbTemplate
 } from './services/buildingModelLoader';
+import {
+  createSettlementSkinParticleSystem,
+  type SettlementSkinParticleSystem
+} from './services/settlementSkinParticles';
 import {
   createTrexModelInstance,
   getCachedTrexModelTemplate,
@@ -1664,6 +1667,7 @@ interface SettlementEntry {
   apexCrown: THREE.Group | null;
   skinPivot: THREE.Group | null;
   skinParticles: SkinnedSettlementParticle[] | null;
+  skinParticleSystem: SettlementSkinParticleSystem | null;
   hitMesh: THREE.Mesh;
   baseScale: number;
 }
@@ -3381,7 +3385,7 @@ class WorldMap3DController implements WorldMap3DAPI {
     const scene = this.scene;
     const mats = this.mats;
 
-    // 1. Sync settlements (own + multiplayer) — renders each settlement's 3D GLB skin (fallback: waterfall1 / procedural) on the 6x6 grid
+    // 1. Sync settlements (own + multiplayer) — 'default' keeps the built-in procedural settlement; custom skins load their 3D GLB + themed particles
     const activeSettleKeys = new Set<string>();
     for (const s of payload.settlements) {
       const key = s.isOwn ? 'home' : `pl:${s.id}`;
@@ -3391,6 +3395,8 @@ class WorldMap3DController implements WorldMap3DAPI {
       activeSettleKeys.add(key);
       let entry = this.settlementEntries.get(key);
       if (entry && (entry.epicTier !== epicTier || entry.skinId !== skinId)) {
+        entry.skinParticleSystem?.dispose();
+        entry.skinParticleSystem = null;
         scene.remove(entry.root);
         this.settlementEntries.delete(key);
         entry = undefined;
@@ -3399,7 +3405,7 @@ class WorldMap3DController implements WorldMap3DAPI {
         const skinDef = getSettlementSkinById(skinId);
         const root = new THREE.Group();
 
-        // Procedural fallback miniature (visible while GLB loads or if GLB fails)
+        // Built-in standard settlement miniature (used for 'default', and as fallback while a custom GLB loads)
         const built = buildSettlementModel(s.isOwn, bfLevel, mats);
         root.add(built.group);
 
@@ -3439,47 +3445,65 @@ class WorldMap3DController implements WorldMap3DAPI {
           apexCrown: built.apexCrown,
           skinPivot: null,
           skinParticles: null,
+          skinParticleSystem: null,
           hitMesh,
           baseScale: 1
         };
         this.settlementEntries.set(key, entry);
 
-        const targetEntry = entry;
-        const attachSettlementGlb = (template: NormalizedStaticGlbTemplate) => {
-          if (this.settlementEntries.get(key) !== targetEntry) return;
-          if (targetEntry.glbModel) {
-            targetEntry.glbContainer.remove(targetEntry.glbModel);
-          }
-          const instance = createFittedModelInstance(template, {
-            targetFootprint: 3.55,
-            maxHeight: 3.55,
-            rotationY: 0,
-            castShadow: false,
-            receiveShadow: true,
-            layer: 0
-          });
-          targetEntry.glbContainer.add(instance);
-          targetEntry.glbModel = instance;
-          targetEntry.glbContainer.visible = true;
-          targetEntry.fallbackGroup.visible = false;
-          if (this.visible && this.renderer && this.scene && this.camera) {
-            this.renderer.render(this.scene, this.camera);
-          }
-        };
-
-        const cachedTpl = getCachedBuildingModelTemplate(skinDef.modelUrl);
-        if (cachedTpl) {
-          attachSettlementGlb(cachedTpl);
-        } else {
-          void loadBuildingModelWithFallback(
-            skinDef.modelUrl,
-            DEFAULT_SETTLEMENT_SKIN_MODEL_URL,
-            this.maxAniso
-          ).then((template) => {
-            if (template) {
-              attachSettlementGlb(template);
+        if (skinDef.modelUrl) {
+          const targetEntry = entry;
+          const attachSettlementGlb = (template: NormalizedStaticGlbTemplate) => {
+            if (this.settlementEntries.get(key) !== targetEntry) return;
+            if (targetEntry.glbModel) {
+              targetEntry.glbContainer.remove(targetEntry.glbModel);
             }
-          });
+            if (targetEntry.skinParticleSystem) {
+              targetEntry.skinParticleSystem.dispose();
+              targetEntry.skinParticleSystem = null;
+            }
+            const instance = createFittedModelInstance(template, {
+              targetFootprint: 3.55,
+              maxHeight: 3.55,
+              rotationY: 0,
+              castShadow: false,
+              receiveShadow: true,
+              layer: 0
+            });
+            targetEntry.glbContainer.add(instance);
+            targetEntry.glbModel = instance;
+
+            const fittedBox = new THREE.Box3().setFromObject(instance);
+            const fittedSize = new THREE.Vector3();
+            fittedBox.getSize(fittedSize);
+            const particles = createSettlementSkinParticleSystem(skinId, {
+              radius: Math.max(fittedSize.x, fittedSize.z, 2.4) * 0.48,
+              height: Math.max(fittedSize.y, 1.8),
+              density: 'compact',
+              layer: 0
+            });
+            if (particles) {
+              targetEntry.glbContainer.add(particles.group);
+              targetEntry.skinParticleSystem = particles;
+            }
+
+            targetEntry.glbContainer.visible = true;
+            targetEntry.fallbackGroup.visible = false;
+            if (this.visible && this.renderer && this.scene && this.camera) {
+              this.renderer.render(this.scene, this.camera);
+            }
+          };
+
+          const cachedTpl = getCachedBuildingModelTemplate(skinDef.modelUrl);
+          if (cachedTpl) {
+            attachSettlementGlb(cachedTpl);
+          } else {
+            void loadBuildingModelTemplate(skinDef.modelUrl, this.maxAniso).then((template) => {
+              if (template) {
+                attachSettlementGlb(template);
+              }
+            });
+          }
         }
       }
       entry.root.position.set(s.wx - HALF_WORLD, 0, s.wy - HALF_WORLD);
@@ -3487,6 +3511,8 @@ class WorldMap3DController implements WorldMap3DAPI {
     }
     for (const [key, entry] of this.settlementEntries.entries()) {
       if (!activeSettleKeys.has(key)) {
+        entry.skinParticleSystem?.dispose();
+        entry.skinParticleSystem = null;
         scene.remove(entry.root);
         this.settlementEntries.delete(key);
       }
@@ -3994,14 +4020,16 @@ class WorldMap3DController implements WorldMap3DAPI {
     // Flickering bonfire flames, higher-tier Signalfeuer crowns & calm 2.5D skin idle motion on settlements
     let idx = 0;
     for (const entry of this.settlementEntries.values()) {
-      const flick = 0.9 + Math.sin(t * 9.5 + idx * 1.7) * 0.12 + Math.cos(t * 15.2 + idx) * 0.06;
-      entry.flame.scale.set(1, flick, 1);
-      entry.flame.rotation.y = t * 1.4 + idx;
-      if (entry.orbitGroup) {
-        entry.orbitGroup.rotation.y = t * 0.95 + idx;
-      }
-      if (entry.apexCrown) {
-        entry.apexCrown.rotation.y = -t * 1.6 + idx;
+      if (entry.fallbackGroup.visible) {
+        const flick = 0.9 + Math.sin(t * 9.5 + idx * 1.7) * 0.12 + Math.cos(t * 15.2 + idx) * 0.06;
+        entry.flame.scale.set(1, flick, 1);
+        entry.flame.rotation.y = t * 1.4 + idx;
+        if (entry.orbitGroup) {
+          entry.orbitGroup.rotation.y = t * 0.95 + idx;
+        }
+        if (entry.apexCrown) {
+          entry.apexCrown.rotation.y = -t * 1.6 + idx;
+        }
       }
       if (entry.skinPivot) {
         const breathe = Math.sin(t * 1.35 + idx) * 0.007;
@@ -4021,6 +4049,9 @@ class WorldMap3DController implements WorldMap3DAPI {
           p.mesh.rotation.y = t * 1.4 + p.phase;
           p.mesh.scale.setScalar(Math.max(0.01, 0.55 + fade * 0.72));
         }
+      }
+      if (entry.skinParticleSystem && entry.glbContainer.visible) {
+        entry.skinParticleSystem.update(t, dt);
       }
       idx++;
     }

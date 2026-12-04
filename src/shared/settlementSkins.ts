@@ -5,6 +5,7 @@ import {
 } from './i18n';
 
 export type SettlementSkinId =
+  | 'default'
   | 'waterfall1'
   | 'waterfall3'
   | 'lavatown'
@@ -15,7 +16,7 @@ export interface SettlementSkinDefinition {
   name: string;
   subtitle: string;
   description: string;
-  modelUrl: string;
+  modelUrl: string | null;
   imageUrl: string | null;
   aspectRatio: number;
   accentHex: string;
@@ -23,23 +24,34 @@ export interface SettlementSkinDefinition {
   unlockedForTesting: boolean;
 }
 
-export const DEFAULT_SETTLEMENT_SKIN_ID: SettlementSkinId = 'waterfall1';
+export const DEFAULT_SETTLEMENT_SKIN_ID: SettlementSkinId = 'default';
 
-export const DEFAULT_SETTLEMENT_SKIN_MODEL_URL =
-  '/assets/models/textures/Siedlung/free/waterfallone.glb';
+export const DEFAULT_SETTLEMENT_SKIN_MODEL_URL: string | null = null;
 
 export const SETTLEMENT_SKINS: readonly SettlementSkinDefinition[] = [
   {
+    id: 'default',
+    name: 'Standard-Siedlung',
+    subtitle: 'Klassisches Stammesdorf',
+    description:
+      'Zeigt das traditionelle Urzeit-Stammesdorf mit klassischem Signalfeuer entsprechend deiner aktuellen Signalfeuer-Stufe.',
+    modelUrl: null,
+    imageUrl: null,
+    aspectRatio: 1,
+    accentHex: '#f59e0b',
+    isDefault: true,
+    unlockedForTesting: true,
+  },
+  {
     id: 'waterfall1',
     name: 'Wasserfall 1',
-    subtitle: 'Standard / Free-Skin · 3D-Siedlung',
+    subtitle: 'Free-Skin · 3D-Wasserfall-Siedlung',
     description:
-      'Die klassische 3D-Wasserfall-Siedlung als kostenloser Standard-Skin für dein Signalfeuer im Dorf und deine Siedlung auf der Weltkarte.',
+      'Die 3D-Wasserfall-Siedlung mit fließenden Kaskaden und feinem Sprühnebel für dein zentrales Signalfeuer und die Weltkarte.',
     modelUrl: '/assets/models/textures/Siedlung/free/waterfallone.glb',
     imageUrl: null,
     aspectRatio: 1,
     accentHex: '#38bdf8',
-    isDefault: true,
     unlockedForTesting: true,
   },
   {
@@ -104,6 +116,7 @@ for (const skin of SETTLEMENT_SKINS) {
 
 export function isValidSettlementSkinId(value: unknown): value is SettlementSkinId {
   return (
+    value === 'default' ||
     value === 'waterfall1' ||
     value === 'waterfall3' ||
     value === 'lavatown' ||
@@ -123,8 +136,8 @@ export function getSettlementSkinById(id: unknown): SettlementSkinDefinition {
   );
 }
 
-export function getSettlementSkinModelUrl(id: unknown): string {
-  return getSettlementSkinById(id).modelUrl || DEFAULT_SETTLEMENT_SKIN_MODEL_URL;
+export function getSettlementSkinModelUrl(id: unknown): string | null {
+  return getSettlementSkinById(id).modelUrl;
 }
 
 export type MarchSkinId =
