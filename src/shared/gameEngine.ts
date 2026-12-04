@@ -1,7 +1,7 @@
 /**
  * Serverseitige, deterministisch überprüfbare Spielregeln (Bauzeiten, Kosten,
  * Weltkarten-2x2-Validierung, Dino-Kampfberechnung).
- * Geteilt zwischen Node.js-Server und Web-Client; Unity ruft diese Regeln über /api/v1/... auf.
+ * Geteilt zwischen Node.js-Server und Web-Client; alle weiteren Clients (Android, iOS, Steam) nutzen dieselben Regeln über /api/v1/...
  */
 
 import type {

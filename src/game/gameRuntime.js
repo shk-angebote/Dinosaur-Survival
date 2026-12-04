@@ -1,4 +1,5 @@
 /* eslint-disable */
+import { gameNow } from './gameClock';
 import {
   computeVolcanoAllianceBuffs,
   getVolcanoHeroBuffProfile,
@@ -1452,7 +1453,7 @@ export function initGameRuntime(hooks = {}) {
         });
 
         function createInitialState() {
-          const now = Date.now();
+          const now = gameNow();
           const initialBuildings = {};
           for (const [bId, bVal] of Object.entries(INITIAL_GAME_STATE.buildings)) {
             initialBuildings[bId] = { level: bVal.level, workers: bVal.workers };
@@ -1945,7 +1946,7 @@ export function initGameRuntime(hooks = {}) {
                 ? parsed.processedVolcanoBattleIds.slice(-40)
                 : [],
               stamina: Number.isFinite(Number(parsed.stamina)) ? Math.max(0, Math.min(STAMINA_HARD_CAP, Math.floor(Number(parsed.stamina)))) : fresh.stamina,
-              staminaRegenAt: Number(parsed.staminaRegenAt || Date.now()),
+              staminaRegenAt: Number(parsed.staminaRegenAt || gameNow()),
               marketClaimAt: Number(parsed.marketClaimAt || 0),
               dailyLogin:
                 parsed.dailyLogin && typeof parsed.dailyLogin === 'object'
@@ -2095,7 +2096,7 @@ export function initGameRuntime(hooks = {}) {
             }
             if (!Array.isArray(merged.completedTechs)) merged.completedTechs = [];
             if (!Array.isArray(merged.activeExpeditions)) merged.activeExpeditions = [];
-            merged.exploration = normalizeExplorationState(parsed.exploration, Date.now());
+            merged.exploration = normalizeExplorationState(parsed.exploration, gameNow());
             if (!Array.isArray(merged.worldMarches)) merged.worldMarches = [];
             if (!Array.isArray(merged.huntLogs)) merged.huntLogs = [];
             merged.huntLogs = merged.huntLogs.slice(0, 20);
@@ -2824,7 +2825,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function claimFreeCaveBone() {
-          const now = Date.now();
+          const now = gameNow();
           if (now < (state.heroCaveFreeAt || 0)) return;
           const caveLvl = Math.max(1, state.buildings.hero_cave.level);
           const cooldown = Math.max(240000, FREE_BONE_COOLDOWN_MS - (caveLvl - 1) * 35000);
@@ -3006,7 +3007,7 @@ export function initGameRuntime(hooks = {}) {
 
           const statType = pickedSlot === 'ruestung' || pickedSlot === 'helm' ? 'DEF/LP' : 'ATK';
           return syncGearItemComputedStats({
-            id: `gear_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
+            id: `gear_${gameNow()}_${Math.floor(Math.random() * 100000)}`,
             slot: pickedSlot,
             role: pickedRole,
             name: `${GEAR_NAMES[pickedRole][pickedSlot]} (${pickedRarity.label})`,
@@ -3435,7 +3436,7 @@ export function initGameRuntime(hooks = {}) {
           return false;
         }
 
-        function isSecondBuildQueueActive(now = Date.now()) {
+        function isSecondBuildQueueActive(now = gameNow()) {
           if (isSecondBuildQueuePermanentUnlocked()) return true;
           const until = Number(state?.secondBuildQueueUnlockedUntil || 0);
           return until > now;
@@ -3463,7 +3464,7 @@ export function initGameRuntime(hooks = {}) {
           return null;
         }
 
-        function getFreeBuildSlot(now = Date.now()) {
+        function getFreeBuildSlot(now = gameNow()) {
           if (!state?.activeBuild) return 1;
           if (isSecondBuildQueueActive(now) && !state?.activeBuild2) return 2;
           return null;
@@ -3479,7 +3480,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function unlockSecondBuildQueueWithSapphires() {
-          const now = Date.now();
+          const now = gameNow();
           if (isSecondBuildQueuePermanentUnlocked()) {
             return { ok: true, message: '2. Bauschleife ist bereits dauerhaft freigeschaltet.' };
           }
@@ -3614,7 +3615,7 @@ export function initGameRuntime(hooks = {}) {
             return { ok: false, finished: false, message: msg };
           }
 
-          const now = Date.now();
+          const now = gameNow();
           const remMs = Math.max(0, active.job.endsAt - now);
           const remSec = Math.ceil(remMs / 1000);
           const itemSec = Math.max(1, Number(itemDef.seconds) || 0);
@@ -4017,7 +4018,7 @@ export function initGameRuntime(hooks = {}) {
           const dur = getTroopTrainingDurationSec(troopType, count, bLvl);
           const trainedTier = getMaxUnlockedTroopTier(bLvl);
           const tierMeta = TROOP_TIER_MAP[trainedTier];
-          const now = Date.now();
+          const now = gameNow();
           slots[troopType] = {
             troopType,
             count,
@@ -4089,7 +4090,7 @@ export function initGameRuntime(hooks = {}) {
           state.troops[troopType] = Math.max(0, (state.troops[troopType] || 0) - count);
 
           const dur = getTroopUpgradeDurationSec(troopType, fromTier, maxTier, count, bLvl);
-          const now = Date.now();
+          const now = gameNow();
           slots[troopType] = {
             troopType,
             count,
@@ -4233,7 +4234,7 @@ export function initGameRuntime(hooks = {}) {
           const volcanoCount = volcanoTroops.slinger + volcanoTroops.clubman + volcanoTroops.dinorider;
           state.injuredTroops = { slinger: 0, clubman: 0, dinorider: 0 };
           state.volcanoInjuredTroops = { slinger: 0, clubman: 0, dinorider: 0 };
-          const now = Date.now();
+          const now = gameNow();
           const baseDurationMs = plan.durationSec * 1000;
           state.activeHealing = {
             troops: plan.troops,
@@ -4316,7 +4317,7 @@ export function initGameRuntime(hooks = {}) {
             return;
           }
           const ah = state.activeHealing;
-          const now = Date.now();
+          const now = gameNow();
           if (now >= ah.endsAt) {
             const doneNow = finishActiveHealing();
             if (doneNow) {
@@ -4409,7 +4410,7 @@ export function initGameRuntime(hooks = {}) {
 
         function tryFreeFinishHealing() {
           if (!state.activeHealing) return;
-          const rem = Math.ceil((state.activeHealing.endsAt - Date.now()) / 1000);
+          const rem = Math.ceil((state.activeHealing.endsAt - gameNow()) / 1000);
           if (rem > getFreeFinishSec()) return;
           const done = finishActiveHealing();
           if (done) {
@@ -4652,7 +4653,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function claimMarketStamina() {
-          const res = executeMarketStaminaClaim(state, Date.now());
+          const res = executeMarketStaminaClaim(state, gameNow());
           if (!res.ok) {
             SoundFX.play('error');
             showToast(res.message, res.toastTone);
@@ -4801,7 +4802,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function accelerateWithSapphires(kind, targetId) {
-          const now = Date.now();
+          const now = gameNow();
           let remSec = 0;
           let buildSlot = 1;
           if (kind === 'build') {
@@ -5099,7 +5100,7 @@ export function initGameRuntime(hooks = {}) {
 
         function getEnemyNodeOccupant(nodeId) {
           const ownUid = mpWorld.session ? mpWorld.session.uid : null;
-          const now = Date.now();
+          const now = gameNow();
           for (const occ of mpWorld.nodeOccupants || []) {
             if (!occ || occ.nodeId !== nodeId) continue;
             if (ownUid && occ.uid === ownUid) continue;
@@ -5216,7 +5217,7 @@ export function initGameRuntime(hooks = {}) {
           const nextRes = resources[Math.floor(Math.random() * resources.length)];
           const nextLevel = Math.max(1, Math.min(8, Math.round(1 + normCenter * 6 + (Math.random() - 0.5) * 2)));
           const meta = buildNodeMetadataForSpot(nextRes, nextLevel);
-          const now = Date.now();
+          const now = gameNow();
 
           nState.xPct = spot.xPct;
           nState.yPct = spot.yPct;
@@ -5262,7 +5263,7 @@ export function initGameRuntime(hooks = {}) {
           const sp = DINO_SPECIES[spIndex] || getDinoSpecies(dState.speciesId) || DINO_SPECIES[0];
           const [minL, maxL] = sp.levelRange;
           const nextLevel = minL + Math.floor(Math.random() * (maxL - minL + 1));
-          const now = Date.now();
+          const now = gameNow();
 
           dState.xPct = spot.xPct;
           dState.yPct = spot.yPct;
@@ -5309,7 +5310,7 @@ export function initGameRuntime(hooks = {}) {
               nState.capacity = Number(sp.capacity || meta.capacity);
               nState.remaining = Number(sp.remaining ?? nState.capacity);
               nState.respawnAt = 0;
-              nState.updatedAt = Number(sp.updatedAt || Date.now());
+              nState.updatedAt = Number(sp.updatedAt || gameNow());
               changed = true;
             } else if (sp.kind === 'dino') {
               const dState = getWorldDinoState(sp.id);
@@ -5324,7 +5325,7 @@ export function initGameRuntime(hooks = {}) {
                 dState.level = Math.max(1, Math.min(MAX_LEVEL, Number(sp.level)));
               }
               dState.respawnAt = 0;
-              dState.updatedAt = Number(sp.updatedAt || Date.now());
+              dState.updatedAt = Number(sp.updatedAt || gameNow());
               changed = true;
             }
           }
@@ -5345,7 +5346,7 @@ export function initGameRuntime(hooks = {}) {
           const entry = getBestiaryEntry(speciesId);
           if (!entry.discovered) {
             entry.discovered = true;
-            entry.firstSeenAt = Date.now();
+            entry.firstSeenAt = gameNow();
             return true;
           }
           return false;
@@ -5355,7 +5356,7 @@ export function initGameRuntime(hooks = {}) {
           const entry = getBestiaryEntry(speciesId);
           const newlyDiscovered = !entry.discovered;
           entry.discovered = true;
-          if (!entry.firstSeenAt) entry.firstSeenAt = Date.now();
+          if (!entry.firstSeenAt) entry.firstSeenAt = gameNow();
           entry.huntedCount = (entry.huntedCount || 0) + 1;
           entry.highestLevel = Math.max(entry.highestLevel || 0, level);
           return newlyDiscovered;
@@ -5492,7 +5493,7 @@ export function initGameRuntime(hooks = {}) {
           const dState = getWorldDinoState(dinoId);
           const species = getDinoSpecies(dState.speciesId);
           if (!species) return;
-          const now = Date.now();
+          const now = gameNow();
 
           if (dState.respawnAt > now) {
             SoundFX.play('error');
@@ -5991,7 +5992,7 @@ export function initGameRuntime(hooks = {}) {
             return;
           }
 
-          const now = Date.now();
+          const now = gameNow();
           const nodePos = getNodePos(nodeId) || info;
           const travelSec = getWorldMarchTravelSec(nodePos);
           const carryCap = computeGatherCarryCapacity(info, validHeroes, sendTroops);
@@ -6081,7 +6082,7 @@ export function initGameRuntime(hooks = {}) {
                 troops: march.troops || { slinger: 0, clubman: 0, dinorider: 0 }
               });
 
-              const now = Date.now();
+              const now = gameNow();
               if (resp && resp.contest) {
                 const initialMarchTroops = {
                   slinger: Number(march.troops?.slinger || 0),
@@ -6175,13 +6176,13 @@ export function initGameRuntime(hooks = {}) {
                 march.phaseEndsAt = now + march.gatherSec * 1000;
               }
             } else {
-              const now = Date.now();
+              const now = gameNow();
               march.phase = 'gathering';
               march.startedAt = now;
               march.phaseEndsAt = now + march.gatherSec * 1000;
             }
           } catch {
-            const now = Date.now();
+            const now = gameNow();
             march.phase = 'gathering';
             march.startedAt = now;
             march.phaseEndsAt = now + march.gatherSec * 1000;
@@ -6200,7 +6201,7 @@ export function initGameRuntime(hooks = {}) {
         const VOLCANO_BATTLE_DURATION_MS = 6 * 60 * 60 * 1000;
 
         function getVolcanoState() {
-          const now = Date.now();
+          const now = gameNow();
           const srv = mpWorld.volcano;
           if (srv) {
             let phase = srv.phase;
@@ -6561,7 +6562,7 @@ export function initGameRuntime(hooks = {}) {
             ) {
               g.active = true;
               g.cycleNumber = volcano.cycleNumber || g.cycleNumber || 1;
-              g.since = volcano.holderSince || g.since || Date.now();
+              g.since = volcano.holderSince || g.since || gameNow();
               g.heroIds = nextHeroIds;
               g.heroNames = nextHeroNames;
               g.troops = syncedTroops;
@@ -6783,7 +6784,7 @@ export function initGameRuntime(hooks = {}) {
           const v = getVolcanoState();
           if (v.phase !== 'battle') {
             SoundFX.play('error');
-            showToast(`Der Kaldera-Schild ist aktiv! Nächster Server-Kampf in ${fmtVolcanoCountdown(v.nextBattleAt - Date.now())}.`, 'warn');
+            showToast(`Der Kaldera-Schild ist aktiv! Nächster Server-Kampf in ${fmtVolcanoCountdown(v.nextBattleAt - gameNow())}.`, 'warn');
             return;
           }
           if (getActiveMarchForVolcano()) {
@@ -6819,7 +6820,7 @@ export function initGameRuntime(hooks = {}) {
             return;
           }
 
-          const now = Date.now();
+          const now = gameNow();
           const travelSec = Math.max(8, Math.min(28, getWorldMarchTravelSec(VOLCANO_POS)));
           const powerInfo = computeGatherSquadPower(validHeroes, sendTroops, 0);
           const heroNames = validHeroes
@@ -6886,7 +6887,7 @@ export function initGameRuntime(hooks = {}) {
                 heroNames: march.heroNames || [],
                 troops: march.troops || { slinger: 0, clubman: 0, dinorider: 0 }
               });
-              const now = Date.now();
+              const now = gameNow();
               if (resp && resp.volcano) {
                 mpWorld.volcano = resp.volcano;
               }
@@ -7011,14 +7012,14 @@ export function initGameRuntime(hooks = {}) {
                 march.phaseEndsAt = now + march.travelSec * 1000;
               }
             } else {
-              const now = Date.now();
+              const now = gameNow();
               march.phase = 'marching_back';
               march.startedAt = now;
               march.phaseEndsAt = now + march.travelSec * 1000;
               showToast('Keine Serververbindung für den Vulkan-Kampf.', 'warn');
             }
           } catch {
-            const now = Date.now();
+            const now = gameNow();
             march.phase = 'marching_back';
             march.startedAt = now;
             march.phaseEndsAt = now + march.travelSec * 1000;
@@ -7034,7 +7035,7 @@ export function initGameRuntime(hooks = {}) {
         function recallWorldMarch(marchId) {
           const march = state.worldMarches.find((m) => m.id === marchId);
           if (!march || march.phase === 'marching_back') return;
-          const now = Date.now();
+          const now = gameNow();
 
           if (march.kind === 'volcano') {
             if (march.phase === 'attacking') return;
@@ -7524,7 +7525,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function runOfflineSimulation(savedState) {
-          const now = Date.now();
+          const now = gameNow();
           const elapsedSec = Math.min(604800, Math.max(0, Math.floor((now - savedState.lastTick) / 1000)));
           state = savedState;
           SoundFX.enabled = state.soundEnabled !== false;
@@ -7612,7 +7613,7 @@ export function initGameRuntime(hooks = {}) {
         let tickCounter = 0;
         function gameTick() {
           if (!isShellMounted()) return;
-          const now = Date.now();
+          const now = gameNow();
           const dtSec = Math.min(5, Math.max(0.5, (now - state.lastTick) / 1000));
           const dtMin = dtSec / 60;
           state.lastTick = now;
@@ -7806,7 +7807,7 @@ export function initGameRuntime(hooks = {}) {
             showToast('Dieses Gebäude wird bereits ausgebaut.', 'warn');
             return;
           }
-          const now = Date.now();
+          const now = gameNow();
           const freeSlot = getFreeBuildSlot(now);
           if (!freeSlot) {
             if (!isSecondBuildQueueActive(now)) {
@@ -7861,7 +7862,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function tryFreeFinishBuild(targetBuildingId = null) {
-          const now = Date.now();
+          const now = gameNow();
           let entry = targetBuildingId ? getActiveBuildEntryForBuilding(targetBuildingId) : null;
           if (!entry) {
             entry =
@@ -7910,7 +7911,7 @@ export function initGameRuntime(hooks = {}) {
           }
           payCost(tech.cost);
           const dur = getResearchDuration(tech);
-          const now = Date.now();
+          const now = gameNow();
           state.activeResearch = {
             techId,
             startedAt: now,
@@ -7925,7 +7926,7 @@ export function initGameRuntime(hooks = {}) {
 
         function tryFreeFinishResearch() {
           if (!state.activeResearch) return;
-          const rem = Math.ceil((state.activeResearch.endsAt - Date.now()) / 1000);
+          const rem = Math.ceil((state.activeResearch.endsAt - gameNow()) / 1000);
           if (rem > getFreeFinishSec()) return;
           const name = finishActiveResearch();
           if (name) {
@@ -7956,7 +7957,7 @@ export function initGameRuntime(hooks = {}) {
             return;
           }
           const dur = getExpeditionDuration(def);
-          const now = Date.now();
+          const now = gameNow();
           state.activeExpeditions.push({
             id: 'exp_' + now + '_' + Math.floor(Math.random() * 999),
             targetId: def.id,
@@ -8018,7 +8019,7 @@ export function initGameRuntime(hooks = {}) {
 
           if (exp.injured > 0) {
             state.pop.injured += exp.injured;
-            state.pop.injuryHealsAt = Date.now() + 90000; // 90s Erholung
+            state.pop.injuryHealsAt = gameNow() + 90000; // 90s Erholung
           }
           state.activeExpeditions.splice(idx, 1);
           SoundFX.play('complete');
@@ -8052,7 +8053,7 @@ export function initGameRuntime(hooks = {}) {
         function explorationUiCtx() {
           return {
             state,
-            now: Date.now(),
+            now: gameNow(),
             resourceLabels: RESOURCE_LABELS,
             itemName: getInventoryItemDisplayName,
             fmtNum
@@ -8145,7 +8146,7 @@ export function initGameRuntime(hooks = {}) {
             .catch(() => null)
             .then((srvRes) => {
               const valid = srvRes && typeof srvRes.victory === 'boolean' && Array.isArray(srvRes.rounds);
-              const result = valid ? srvRes : resolveExplorationBattle(req, Date.now());
+              const result = valid ? srvRes : resolveExplorationBattle(req, gameNow());
               applyExplorationResult(result, info, squad, !valid);
             })
             .finally(() => {
@@ -8161,7 +8162,7 @@ export function initGameRuntime(hooks = {}) {
           ex.battles += 1;
           let rewardParts = [];
           if (result.victory) {
-            if (ex.highestCleared === 0) ex.idleSince = Date.now(); // Idle-Beute startet mit dem ersten Sieg
+            if (ex.highestCleared === 0) ex.idleSince = gameNow(); // Idle-Beute startet mit dem ersten Sieg
             ex.highestCleared = info.stage;
             ex.wins += 1;
             rewardParts = grantExplorationRewards(info.rewards);
@@ -8188,7 +8189,7 @@ export function initGameRuntime(hooks = {}) {
 
         function claimExplorationIdle() {
           const ex = state.exploration;
-          const now = Date.now();
+          const now = gameNow();
           const idle = calcExplorationIdle(ex.highestCleared, ex.idleSince, now);
           if (!idle.hasLoot) {
             SoundFX.play('error');
@@ -8626,7 +8627,7 @@ export function initGameRuntime(hooks = {}) {
           const readyExps = state.activeExpeditions.filter((e) => e.completed).length;
           const explorationIdleReady =
             state.exploration.highestCleared > 0 &&
-            calcExplorationIdle(state.exploration.highestCleared, state.exploration.idleSince, Date.now()).hours >=
+            calcExplorationIdle(state.exploration.highestCleared, state.exploration.idleSince, gameNow()).hours >=
               EXPLORATION_IDLE_HINT_HOURS;
           setTabDot(
             'navWildHint',
@@ -8637,7 +8638,7 @@ export function initGameRuntime(hooks = {}) {
         function renderVillageMap() {
           if (!isShellMounted()) return;
 
-          const now = Date.now();
+          const now = gameNow();
           const rates = computeEconomyRates();
           const overheat = isOverheatMode();
 
@@ -9470,7 +9471,7 @@ export function initGameRuntime(hooks = {}) {
             if (activeHuntMarches.length > 0) {
               const m = activeHuntMarches[0];
               const sp = getDinoSpecies(m.speciesId);
-              const rem = Math.max(0, (m.phaseEndsAt - Date.now()) / 1000);
+              const rem = Math.max(0, (m.phaseEndsAt - gameNow()) / 1000);
               const hasBattle = Boolean(m.battleId);
               const spName = sp ? sp.name : 'Dino';
               alertBannerHtml = `
@@ -12082,7 +12083,7 @@ export function initGameRuntime(hooks = {}) {
             `;
           }
           const caveLvl = Math.max(1, rawLvl);
-          const now = Date.now();
+          const now = gameNow();
           const freeRem = Math.max(0, Math.ceil(((state.heroCaveFreeAt || 0) - now) / 1000));
           const freeReady = freeRem <= 0;
 
@@ -12186,7 +12187,7 @@ export function initGameRuntime(hooks = {}) {
           const maxTier = getMaxUnlockedTroopTier(bLvl);
           const maxTierUnitPower = getTroopTierUnitPower(troopType, maxTier);
           const totalPowerForType = getTroopTotalPowerForType(troopType);
-          const now = Date.now();
+          const now = gameNow();
 
           const tabBtn = bodyEl.querySelector('[data-barracks-tab="train"]');
           if (tabBtn) tabBtn.textContent = `Ausbildung (${count})`;
@@ -12395,7 +12396,7 @@ export function initGameRuntime(hooks = {}) {
           const maxAff = getMaxAffordableTroopCount(troopType, bLvl);
           const cost = getTroopTrainingCost(troopType, selected, bLvl);
           const dur = getTroopTrainingDurationSec(troopType, selected, bLvl);
-          const now = Date.now();
+          const now = gameNow();
           const activeJob = getActiveTraining(troopType);
           const activeTotalCount = getAllActiveTrainings().length;
 
@@ -12804,7 +12805,7 @@ export function initGameRuntime(hooks = {}) {
 
         function updateInfirmaryHealDOM(bodyEl) {
           if (!bodyEl || !state.activeHealing) return;
-          const now = Date.now();
+          const now = gameNow();
           const ah = state.activeHealing;
           const total = Math.max(1, (ah.endsAt - ah.startedAt) / 1000);
           const rem = Math.max(0, (ah.endsAt - now) / 1000);
@@ -12896,7 +12897,7 @@ export function initGameRuntime(hooks = {}) {
               </div>
             `;
           }
-          const now = Date.now();
+          const now = gameNow();
           const cap = getInfirmaryCapacity(lvl);
           const injured = state.injuredTroops || { slinger: 0, clubman: 0, dinorider: 0 };
           const volcanoWaiting = getTotalVolcanoInjuredTroops();
@@ -13227,7 +13228,7 @@ export function initGameRuntime(hooks = {}) {
               </div>
             `;
           }
-          const now = Date.now();
+          const now = gameNow();
           tickStaminaRegen(now);
           const claimReady = isMarketStaminaClaimReady(state, now);
           const resetInfo = getNextMarketResetInfo(now);
@@ -13373,7 +13374,7 @@ export function initGameRuntime(hooks = {}) {
           const heroResPct = Math.round(getHeroBonuses().research * 100);
           const vipResPct = getVipBonuses().researchSpeedPct || 0;
           const totalResPct = shamans * 8 + heroResPct + vipResPct;
-          const now = Date.now();
+          const now = gameNow();
 
           let html = `
             <p class="info-line" style="font-size:12px;">Werkstatt St. ${wsLvl} · Tempo: +${totalResPct} % (inkl. VIP +${vipResPct}%${heroResPct > 0 ? ` &amp; Helden +${heroResPct}%` : ''}) · ${state.completedTechs.length}/${RESEARCH_LIST.length} erforscht</p>
@@ -13474,7 +13475,7 @@ export function initGameRuntime(hooks = {}) {
           const scoutLvl = state.buildings.scout.level;
           const maxExp = getMaxExpeditions();
           const freePop = getFreePop();
-          const now = Date.now();
+          const now = gameNow();
 
           const discoveredCount = DINO_SPECIES.filter((sp) => getBestiaryEntry(sp.id).discovered).length;
           const totalHunted = DINO_SPECIES.reduce((acc, sp) => acc + (getBestiaryEntry(sp.id).huntedCount || 0), 0);
@@ -14233,7 +14234,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         // Prüft strikt, ob ein Trupp aktuell auf der Weltkarte unterwegs ist (Hin- oder Rückmarsch, Ziel noch nicht erreicht)
-        function isMarchActivelyTraveling(march, nowMs = Date.now()) {
+        function isMarchActivelyTraveling(march, nowMs = gameNow()) {
           if (!march) return false;
           if (march.phase !== 'marching_out' && march.phase !== 'marching_back') return false;
           const startedAt = Number(march.startedAt || 0);
@@ -14266,7 +14267,7 @@ export function initGameRuntime(hooks = {}) {
               worldMarchAnimRaf = null;
               return;
             }
-            const now = Date.now();
+            const now = gameNow();
             const hasMovingOwn = (state.worldMarches || []).some((m) => isMarchActivelyTraveling(m, now));
             const hasMovingOther = (mpWorld.marches || []).some(
               (om) => om.status === 'active' && now < (om.endsAt || 0)
@@ -14307,7 +14308,7 @@ export function initGameRuntime(hooks = {}) {
           if (!svgEl) return;
           svgEl.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
           svgEl.setAttribute('preserveAspectRatio', 'none');
-          const now = Date.now();
+          const now = gameNow();
           const home = getHomePos();
           const ownUid = mpWorld.session ? mpWorld.session.uid : null;
           const has3dMap = Boolean(window.WorldMap3D && window.WorldMap3D.isReady());
@@ -15146,7 +15147,7 @@ export function initGameRuntime(hooks = {}) {
 
         function syncWorldMap3DEntities() {
           if (!isWorldMap3DReady()) return;
-          const now = Date.now();
+          const now = gameNow();
           const home = getHomePos();
           const ownUid = mpWorld.session ? mpWorld.session.uid : null;
           const settlements = [
@@ -15415,7 +15416,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function renderWorldMap() {
-          const now = Date.now();
+          const now = gameNow();
           const { vp, vw, vh } = getWorldViewportSize();
           if (!vp) return;
           const home = getHomePos();
@@ -16173,7 +16174,7 @@ export function initGameRuntime(hooks = {}) {
 
         function renderVolcanoSheet() {
           const v = getVolcanoState();
-          const now = Date.now();
+          const now = gameNow();
           const isBattle = v.phase === 'battle';
           const holderStatus = getVolcanoHolderStatus(v);
           const activeMarch = getActiveMarchForVolcano();
@@ -16682,7 +16683,7 @@ export function initGameRuntime(hooks = {}) {
           const dState = getWorldDinoState(dinoId);
           const sp = getDinoSpecies(dState.speciesId);
           if (!sp) return;
-          const now = Date.now();
+          const now = gameNow();
           const march = getActiveMarchForDino(dinoId);
           const bestEntry = getBestiaryEntry(sp.id);
           const dinoPos = getDinoPos(dinoId) || def;
@@ -16979,7 +16980,7 @@ export function initGameRuntime(hooks = {}) {
           const pos = getNodePos(nodeId);
           const march = getActiveMarchForNode(nodeId);
           const enemyOcc = getEnemyNodeOccupant(nodeId);
-          const now = Date.now();
+          const now = gameNow();
           const freePop = getFreePop();
           const activeMarches = (state.worldMarches || []).length;
           const maxMarches = getMaxWorldMarches();
@@ -17264,7 +17265,7 @@ export function initGameRuntime(hooks = {}) {
           const bonfireLvl = state.buildings.bonfire.level;
           const evalReq = evaluateBuildingRequirements(buildingId);
           const rates = computeEconomyRates();
-          const now = Date.now();
+          const now = gameNow();
           const activeBuildEntry = getActiveBuildEntryForBuilding(buildingId);
           const isBuildingThis = Boolean(activeBuildEntry);
 
@@ -17763,7 +17764,7 @@ export function initGameRuntime(hooks = {}) {
           if (!tech) return;
           const info = evaluateResearchStatus(tech);
           const dur = getResearchDuration(tech);
-          const now = Date.now();
+          const now = gameNow();
 
           document.getElementById('sheetTitle').textContent = tech.name;
           document.getElementById('sheetSub').textContent = `Urzeit-Forschung · Status: ${info.label}`;
@@ -18067,7 +18068,7 @@ export function initGameRuntime(hooks = {}) {
             closeCenterModal();
             return;
           }
-          const now = Date.now();
+          const now = gameNow();
           const total = Math.max(1, (active.job.endsAt - active.job.startedAt) / 1000);
           const rem = Math.max(0, (active.job.endsAt - now) / 1000);
           const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
@@ -18086,7 +18087,7 @@ export function initGameRuntime(hooks = {}) {
           }
 
           const meta = SPEEDUP_QUEUE_META[kind] || SPEEDUP_QUEUE_META.general;
-          const now = Date.now();
+          const now = gameNow();
           const total = Math.max(1, (active.job.endsAt - active.job.startedAt) / 1000);
           const remSec = Math.max(0, Math.ceil((active.job.endsAt - now) / 1000));
           const pct = Math.min(100, Math.max(0, ((total - remSec) / total) * 100));
@@ -18216,7 +18217,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function fmtBattleTimeAgo(ts) {
-          const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+          const diffSec = Math.max(0, Math.floor((gameNow() - ts) / 1000));
           if (diffSec < 60) return `vor ${diffSec}s`;
           if (diffSec < 3600) return `vor ${Math.floor(diffSec / 60)}m`;
           if (diffSec < 86400) return `vor ${Math.floor(diffSec / 3600)} Std.`;
@@ -18253,7 +18254,7 @@ export function initGameRuntime(hooks = {}) {
 
           if (activeHuntMarches.length > 0) {
             html += `<div class="card-list" style="margin-bottom:10px;">`;
-            const now = Date.now();
+            const now = gameNow();
             for (const m of activeHuntMarches) {
               const sp = getDinoSpecies(m.speciesId);
               const rem = Math.max(0, (m.phaseEndsAt - now) / 1000);
@@ -18912,7 +18913,7 @@ export function initGameRuntime(hooks = {}) {
 
         let pendingAfterDailyLoginClose = null;
 
-        function getLocalDayKey(ts = Date.now()) {
+        function getLocalDayKey(ts = gameNow()) {
           const d = new Date(ts);
           const yyyy = d.getFullYear();
           const mm = String(d.getMonth() + 1).padStart(2, '0');
@@ -20265,7 +20266,7 @@ export function initGameRuntime(hooks = {}) {
           listEl.innerHTML = msgs
             .map((m) => {
               const isMine = ownUid && m.uid === ownUid;
-              const d = new Date(m.createdAt || Date.now());
+              const d = new Date(m.createdAt || gameNow());
               const timeStr = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
               return `
                 <div class="mp-chat-msg ${isMine ? 'is-mine' : ''}">
@@ -20295,7 +20296,7 @@ export function initGameRuntime(hooks = {}) {
           }
         }
 
-        function getWeatherPhaseDisplayInfo(now = Date.now()) {
+        function getWeatherPhaseDisplayInfo(now = gameNow()) {
           const remSec = Math.max(0, Math.ceil(((state.weather?.phaseEndsAt || now) - now) / 1000));
           if (state.weather?.phase === 'warning') {
             const isCold = state.weather.type === 'cold';
@@ -22783,7 +22784,7 @@ export function initGameRuntime(hooks = {}) {
 
                 if (contest.attackerWon) {
                   if (march) {
-                    const now = Date.now();
+                    const now = gameNow();
                     const kept = Math.max(0, Number(contest.defenderCollectedBeforeEviction || 0));
                     const nState = getWorldNodeState(contest.nodeId);
                     if (nState && kept > 0) {
@@ -23118,7 +23119,7 @@ export function initGameRuntime(hooks = {}) {
   }
 
   function getLeftDrawerQueuesSnapshot() {
-    const now = Date.now();
+    const now = gameNow();
     let activeBuild = null;
     if (state?.activeBuild && state.activeBuild.endsAt > now) {
       const bDef = BUILDINGS[state.activeBuild.buildingId];
@@ -23374,7 +23375,7 @@ export function initGameRuntime(hooks = {}) {
       const fromY = ((homeY + 1) / WORLD_GRID_ROWS) * 100;
       const toX = ((Number(target.tileX) + 1) / WORLD_GRID_COLS) * 100;
       const toY = ((Number(target.tileY) + 1) / WORLD_GRID_ROWS) * 100;
-      const marchId = `ally_${Date.now()}_${Math.floor(Math.random() * 9999)}`;
+      const marchId = `ally_${gameNow()}_${Math.floor(Math.random() * 9999)}`;
       void window.DinoMultiplayer.broadcastMarch({
         marchId,
         kind: "gather",
@@ -23554,7 +23555,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         payCost(totalCost);
-        const now = Date.now();
+        const now = gameNow();
         const started = [];
         for (const item of queue) {
           trainingAmountDraft[item.troopType] = item.count;
@@ -24168,7 +24169,7 @@ export function initGameRuntime(hooks = {}) {
           }
         }
 
-        const now = Date.now();
+        const now = gameNow();
         const homePos = getHomePos();
         const travelSec = calcSettlementActionTravelSec({ target, homePos, action: kindAction });
         const durationMs = Math.max(4000, travelSec * 1000);

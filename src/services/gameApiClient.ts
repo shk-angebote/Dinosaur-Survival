@@ -81,6 +81,16 @@ export function resolveWebSocketUrl(): string {
   return `${protocol}//${window.location.host}${basePath}/ws`;
 }
 
+/** Der Server hat die Anfrage wegen zu vieler Anfragen in kurzer Zeit abgelehnt (HTTP 429). */
+export class ApiRateLimitError extends Error {
+  retryAfterSec: number;
+  constructor(retryAfterSec: number) {
+    super(`Zu viele Anfragen. Bitte ${retryAfterSec} Sekunden warten.`);
+    this.name = 'ApiRateLimitError';
+    this.retryAfterSec = retryAfterSec;
+  }
+}
+
 async function fetchJson<T>(url: string, init?: RequestInit, bearerToken?: string | null): Promise<T> {
   const targetUrl = resolveApiUrl(url);
   const controller = new AbortController();
@@ -103,6 +113,10 @@ async function fetchJson<T>(url: string, init?: RequestInit, bearerToken?: strin
       throw new Error(`API ${targetUrl} nicht erreichbar (${res.status}, kein JSON)`);
     }
     const data = (await res.json()) as T;
+    if (res.status === 429) {
+      const retry = Number((data as { retryAfterSec?: unknown } | null)?.retryAfterSec);
+      throw new ApiRateLimitError(Number.isFinite(retry) && retry > 0 ? Math.ceil(retry) : 30);
+    }
     if (!res.ok && res.status !== 409) {
       throw new Error(`API ${targetUrl} fehlgeschlagen (${res.status})`);
     }
@@ -193,10 +207,13 @@ export async function fetchPublicGameConfig(): Promise<{
   return fetchJson('/api/v1/config');
 }
 
-export async function postAuthGuest(existingGuestUid?: string): Promise<GuestAuthResponse> {
+export async function postAuthGuest(
+  existingGuestUid?: string,
+  recoveryKey?: string
+): Promise<GuestAuthResponse> {
   return fetchJson('/api/v1/auth/guest', {
     method: 'POST',
-    body: JSON.stringify({ existingGuestUid }),
+    body: JSON.stringify({ existingGuestUid, recoveryKey }),
   });
 }
 

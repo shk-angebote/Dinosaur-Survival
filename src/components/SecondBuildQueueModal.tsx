@@ -1,3 +1,4 @@
+import { gameNow } from '../game/gameClock';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { LeftDrawerSecondBuildQueueSnapshot } from '../game/gameRuntime';
@@ -37,7 +38,7 @@ export const SecondBuildQueueModal: React.FC<SecondBuildQueueModalProps> = ({
 }) => {
   const { t } = useI18n();
   const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number>(() => gameNow());
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
@@ -50,8 +51,8 @@ export const SecondBuildQueueModal: React.FC<SecondBuildQueueModalProps> = ({
       setFeedback(null);
       return;
     }
-    setNowMs(Date.now());
-    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    setNowMs(gameNow());
+    const id = window.setInterval(() => setNowMs(gameNow()), 1000);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };

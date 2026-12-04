@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { GAME_SHELL_HTML } from '../game/gameShellMarkup';
+import { startGameClockResync, syncGameClock } from '../game/gameClock';
 import {
   initGameRuntime,
   type GameRuntimeHandle,
@@ -60,27 +61,43 @@ export const GameShell: React.FC<GameShellProps> = React.memo(
         el.dataset.shellMounted = '1';
       }
 
-      const handle = initGameRuntime({
-        onSnapshot: (snap) => {
-          onSnapshotRef.current?.(snap);
-        },
-        onRequestStartRallyFromMap: (target) => {
-          onRallyFromMapRef.current?.(target);
-        },
-        onSelectPlayerSettlement: (target) => {
-          onSelectPlayerRef.current?.(target);
-        },
-        onOpenProfileModal: () => {
-          onOpenProfileRef.current?.();
-        },
-        onOpenPowerStatsModal: () => {
-          onOpenPowerStatsRef.current?.();
-        },
-        onOpenSecondBuildQueueModal: () => {
-          onOpenSecondQueueRef.current?.();
-        },
-      });
-      onReadyRef.current?.(handle);
+      let cancelled = false;
+      let stopResync: (() => void) | null = null;
+
+      void (async () => {
+        // Vor dem Spielstart die Uhr mit dem Server abgleichen (höchstens 1,5 Sekunden warten),
+        // damit der Offline-Fortschritt nach Serverzeit statt nach Geräteuhr berechnet wird.
+        await syncGameClock(1500);
+        if (cancelled) return;
+        stopResync = startGameClockResync();
+
+        const handle = initGameRuntime({
+          onSnapshot: (snap) => {
+            onSnapshotRef.current?.(snap);
+          },
+          onRequestStartRallyFromMap: (target) => {
+            onRallyFromMapRef.current?.(target);
+          },
+          onSelectPlayerSettlement: (target) => {
+            onSelectPlayerRef.current?.(target);
+          },
+          onOpenProfileModal: () => {
+            onOpenProfileRef.current?.();
+          },
+          onOpenPowerStatsModal: () => {
+            onOpenPowerStatsRef.current?.();
+          },
+          onOpenSecondBuildQueueModal: () => {
+            onOpenSecondQueueRef.current?.();
+          },
+        });
+        onReadyRef.current?.(handle);
+      })();
+
+      return () => {
+        cancelled = true;
+        stopResync?.();
+      };
     }, []);
 
     return <div ref={containerRef} style={{ width: '100%', height: '100%' }} />;

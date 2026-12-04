@@ -1,3 +1,4 @@
+import { gameNow } from '../game/gameClock';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMultiplayer } from '../hooks/useMultiplayer';
@@ -117,7 +118,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
   const [open, setOpen] = useState(false);
   const [activeEventTab, setActiveEventTab] = useState<EventTabId>('volcano');
   const [activeTab, setActiveTab] = useState<PanelTab>('control');
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number>(() => gameNow());
   const [refreshing, setRefreshing] = useState(false);
   const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
 
@@ -146,7 +147,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
   // Live 1-Sekunden-Takt für präzisen Countdown
   useEffect(() => {
     const id = window.setInterval(() => {
-      setNowMs(Date.now());
+      setNowMs(gameNow());
     }, 1000);
     return () => window.clearInterval(id);
   }, []);

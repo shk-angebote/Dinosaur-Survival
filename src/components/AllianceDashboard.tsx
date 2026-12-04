@@ -1,3 +1,4 @@
+import { gameNow } from '../game/gameClock';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMultiplayer } from '../hooks/useMultiplayer';
@@ -166,7 +167,7 @@ function formatActivityTimestamp(
   ts: number,
   t: (key: string, params?: Record<string, string | number>) => string
 ): string {
-  const dt = new Date(ts || Date.now());
+  const dt = new Date(ts || gameNow());
   const now = new Date();
   const timeStr = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
   const isSameDay =
@@ -1292,7 +1293,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     } else {
       // Fallback: falls Offline-Modus, lokal im Handelsforum speichern
       const fallbackPost: AllianceTradePostDTO = {
-        postId: `tpost_local_${Date.now().toString(36)}`,
+        postId: `tpost_local_${gameNow().toString(36)}`,
         allianceId: myAlliance.allianceId,
         creatorUid: session.uid,
         creatorTribeName: session.tribeName || 'Dein Stamm',
@@ -1303,7 +1304,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
         offerAmount,
         note: cleanNote || undefined,
         status: 'open',
-        createdAt: Date.now(),
+        createdAt: gameNow(),
       };
       setLocalTradePosts((prev) => [fallbackPost, ...prev]);
       setTradeNoteInput('');
@@ -1351,7 +1352,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                 status: 'completed',
                 acceptedByUid: session.uid,
                 acceptedByTribeName: session.tribeName || 'Dein Stamm',
-                completedAt: Date.now(),
+                completedAt: gameNow(),
               }
             : p
         )
@@ -1385,7 +1386,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       setLocalTradePosts((prev) =>
         prev.map((p) =>
           p.postId === post.postId
-            ? { ...p, status: 'cancelled', completedAt: Date.now() }
+            ? { ...p, status: 'cancelled', completedAt: gameNow() }
             : p
         )
       );
@@ -2431,7 +2432,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                       allianceChat.map((m) => {
                         const isMine = m.uid === session.uid;
                         const rMeta = ALLIANCE_RANKS[m.rank] || ALLIANCE_RANKS[1];
-                        const dt = new Date(m.createdAt || Date.now());
+                        const dt = new Date(m.createdAt || gameNow());
                         const timeStr = `${String(dt.getHours()).padStart(2, '0')}:${String(
                           dt.getMinutes()
                         ).padStart(2, '0')}`;

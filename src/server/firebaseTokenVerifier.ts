@@ -1,7 +1,7 @@
 /**
  * Kryptographische Token-Prüfung für den Dinosaur-Survival-Spielserver:
  * 1) Verifiziert Firebase Auth ID-Tokens (RS256) gegen Googles offizielle X509-Zertifikate
- *    — funktioniert ohne IAM sowohl im AI-Studio Starter-Tier als auch später auf Cloud Run & mit Unity.
+ *    — funktioniert ohne IAM sowohl im AI-Studio Starter-Tier als auch später auf Cloud Run.
  * 2) Erzeugt und prüft signierte Gast-Sitzungstokens (HMAC-SHA256) mit Timing-Safe-Vergleich,
  *    damit Gast-Spieler ihre eigene Siedlung sicher steuern können, ohne fremde UIDs zu überschreiben.
  */
@@ -17,9 +17,45 @@ const __dirname = path.dirname(__filename);
 const GOOGLE_CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 
-const SESSION_SECRET: Buffer = process.env.GAME_SESSION_SECRET
-  ? Buffer.from(process.env.GAME_SESSION_SECRET, 'utf8')
-  : crypto.randomBytes(32);
+/**
+ * Geheimnis für Gast-Tokens und Wiederherstellungsschlüssel.
+ * 1) Umgebungsvariable GAME_SESSION_SECRET (Produktivbetrieb).
+ * 2) Sonst: lokal erzeugte Datei data/.session-secret (Ordner data/ ist nicht in Git),
+ *    damit Gast-Konten beim lokalen Testen einen Neustart überleben.
+ * 3) Notfall: zufälliges Geheimnis nur für diesen Serverlauf.
+ */
+function loadSessionSecret(): Buffer {
+  const isProduction = process.env.NODE_ENV === 'production';
+  if (process.env.GAME_SESSION_SECRET) {
+    if (isProduction && process.env.GAME_SESSION_SECRET.length < 32) {
+      throw new Error(
+        'GAME_SESSION_SECRET ist zu kurz. Im Produktivbetrieb sind mindestens 32 Zeichen nötig.'
+      );
+    }
+    return Buffer.from(process.env.GAME_SESSION_SECRET, 'utf8');
+  }
+  if (isProduction) {
+    throw new Error(
+      'GAME_SESSION_SECRET fehlt. Im Produktivbetrieb muss ein geheimer Wert (mindestens 32 Zeichen) gesetzt sein, sonst verfallen alle Gast-Anmeldungen bei jedem Neustart.'
+    );
+  }
+  try {
+    const dataDir = path.resolve(__dirname, '../../data');
+    const secretPath = path.join(dataDir, '.session-secret');
+    if (fs.existsSync(secretPath)) {
+      const existing = fs.readFileSync(secretPath, 'utf8').trim();
+      if (existing.length >= 32) return Buffer.from(existing, 'utf8');
+    }
+    fs.mkdirSync(dataDir, { recursive: true });
+    const created = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(secretPath, created, { encoding: 'utf8', mode: 0o600 });
+    return Buffer.from(created, 'utf8');
+  } catch {
+    return crypto.randomBytes(32);
+  }
+}
+
+const SESSION_SECRET: Buffer = loadSessionSecret();
 
 function loadFirebaseProjectId(): string {
   try {
@@ -80,26 +116,62 @@ export interface VerifiedAuthIdentity {
   provider: 'firebase' | 'guest';
 }
 
-export function issueGuestSessionToken(existingGuestUid?: string): {
+const GUEST_UID_PATTERN = /^guest_[a-zA-Z0-9_-]{6,64}$/;
+
+/** Wiederherstellungsschlüssel eines Gast-Kontos (ohne Speicherung berechenbar, nur mit Server-Geheimnis). */
+function deriveGuestRecoveryKey(uid: string): string {
+  return crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(`guest-recovery:${uid}`)
+    .digest('base64url');
+}
+
+function isValidGuestRecoveryKey(uid: string, key: unknown): boolean {
+  if (typeof key !== 'string' || key.length === 0 || key.length > 128) return false;
+  const expected = Buffer.from(deriveGuestRecoveryKey(uid), 'utf8');
+  const actual = Buffer.from(key, 'utf8');
+  if (expected.length !== actual.length) return false;
+  return crypto.timingSafeEqual(expected, actual);
+}
+
+/**
+ * Stellt eine Gast-Sitzung aus.
+ * - Ohne Nachweis (oder mit falschem Schlüssel) bekommt der Spieler IMMER eine neue, vom Server
+ *   vergebene Kennung. Eine fremde Kennung (die z. B. auf der Weltkarte sichtbar ist) kann so
+ *   nicht übernommen werden.
+ * - Eine bestehende Kennung wird nur erneuert, wenn der zugehörige Wiederherstellungsschlüssel
+ *   mitgeschickt wird, den der Server beim ersten Gastzugang ausgegeben hat.
+ */
+export function issueGuestSessionToken(
+  existingGuestUid?: string,
+  recoveryKey?: string
+): {
   uid: string;
   token: string;
   expiresAtMs: number;
+  recoveryKey: string;
+  isNewIdentity: boolean;
 } {
-  const cleanExisting =
-    typeof existingGuestUid === 'string' && /^guest_[a-zA-Z0-9_-]{6,64}$/.test(existingGuestUid)
-      ? existingGuestUid
-      : `guest_${Date.now().toString(36)}_${crypto.randomBytes(6).toString('hex')}`;
+  const canReuse =
+    typeof existingGuestUid === 'string' &&
+    GUEST_UID_PATTERN.test(existingGuestUid) &&
+    isValidGuestRecoveryKey(existingGuestUid, recoveryKey);
+
+  const uid = canReuse
+    ? (existingGuestUid as string)
+    : `guest_${Date.now().toString(36)}_${crypto.randomBytes(6).toString('hex')}`;
 
   const expiresAtMs = Date.now() + 30 * 24 * 60 * 60 * 1000; // 30 Tage
-  const payload = Buffer.from(
-    JSON.stringify({ uid: cleanExisting, exp: expiresAtMs }),
-    'utf8'
-  ).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ uid, exp: expiresAtMs }), 'utf8').toString(
+    'base64url'
+  );
   const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
   return {
-    uid: cleanExisting,
+    uid,
     token: `guest.${payload}.${sig}`,
     expiresAtMs,
+    recoveryKey: deriveGuestRecoveryKey(uid),
+    isNewIdentity: !canReuse,
   };
 }
 

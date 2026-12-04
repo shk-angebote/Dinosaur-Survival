@@ -1,3 +1,4 @@
+import { gameNow } from '../game/gameClock';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMultiplayer } from '../hooks/useMultiplayer';
@@ -554,7 +555,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
               </div>
             ) : (
               serverEventMessages.map((m) => {
-                const dt = new Date(m.createdAt || Date.now());
+                const dt = new Date(m.createdAt || gameNow());
                 const timeStr = `${String(dt.getHours()).padStart(2, '0')}:${String(
                   dt.getMinutes()
                 ).padStart(2, '0')}`;
@@ -580,7 +581,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
               allianceChat.map((m) => {
                 const isMine = session.uid === m.uid;
                 const rMeta = ALLIANCE_RANKS[m.rank] || ALLIANCE_RANKS[1];
-                const dt = new Date(m.createdAt || Date.now());
+                const dt = new Date(m.createdAt || gameNow());
                 const timeStr = `${String(dt.getHours()).padStart(2, '0')}:${String(
                   dt.getMinutes()
                 ).padStart(2, '0')}`;
@@ -623,7 +624,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
             worldMessages.map((m) => {
               const isMine = session.uid === m.uid;
               const tag = allianceTagByUid.get(m.uid);
-              const dt = new Date(m.createdAt || Date.now());
+              const dt = new Date(m.createdAt || gameNow());
               const timeStr = `${String(dt.getHours()).padStart(2, '0')}:${String(
                 dt.getMinutes()
               ).padStart(2, '0')}`;

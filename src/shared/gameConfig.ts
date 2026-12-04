@@ -1,5 +1,5 @@
 /**
- * Zentrale Spielkonfiguration (Single Source of Truth für Server, Web-Client & Unity-API).
+ * Zentrale Spielkonfiguration (Single Source of Truth für Server und alle Clients (Web, Android, iOS, Steam)).
  * Alle Werte werden über GET /api/v1/config ausgeliefert.
  */
 

@@ -1,6 +1,6 @@
 /**
  * Einheitliche API-Verträge (v1) für Web-Client (React + Three.js),
- * Node.js-Spielserver (Cloud Run) und zukünftigen Unity-Client (C#).
+ * Node.js-Spielserver (Cloud Run) und alle Clients (Web, Android, iOS, Steam).
  */
 
 export type ResourceKey = 'meat' | 'wood' | 'stone' | 'fur';
@@ -516,6 +516,10 @@ export interface GuestAuthResponse {
   uid: string;
   token: string;
   expiresAtMs: number;
+  /** Geheimer Schlüssel zum späteren Erneuern derselben Gast-Kennung (nur im eigenen Gerät speichern). */
+  recoveryKey?: string;
+  /** true, wenn der Server eine neue Kennung vergeben hat. */
+  isNewIdentity?: boolean;
   serverTimeMs: number;
 }
 

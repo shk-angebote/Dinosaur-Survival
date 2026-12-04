@@ -1,3 +1,4 @@
+import { gameNow } from '../game/gameClock';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { RallyTroopSnapshot, WorldPlayerTarget } from '../game/gameRuntime';
@@ -308,7 +309,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
         allianceTag: target.allianceTag,
         x: target.tileX,
         y: target.tileY,
-        savedAt: Date.now(),
+        savedAt: gameNow(),
       };
       writeBookmarks(map);
       setBookmarked(true);
