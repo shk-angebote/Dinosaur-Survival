@@ -1,6 +1,6 @@
 /**
  * Dinosaur Survival (Glut & Basalt) — Zentraler Spielserver (Node.js + Express + WebSockets)
- * Einheitliche, dokumentierte API (/api/v1/...) für Web-Client (React/Three.js) und späteren Unity-Client.
+ * Einheitliche, dokumentierte API (/api/v1/...) für den Web-Client (React/Three.js) und die späteren Android-, iOS- und Steam-Clients.
  * Verbindet kryptographisch geprüfte Firebase Auth ID-Tokens, signierte Gast-Sessions,
  * dauerhafte Welt-Speicherung und Echtzeit-WebSockets auf Port 3000.
  */
@@ -10,6 +10,18 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
 import { WebSocketServer, WebSocket } from 'ws';
+import {
+  ConnectionCounter,
+  buildAllowedOrigins,
+  createCorsMiddleware,
+  createMessageBudget,
+  createRateLimiter,
+  getClientIpFromRaw,
+  ipKey,
+  onlyPost,
+  parseTrustProxyHops,
+  tokenOrIpKey,
+} from './src/server/requestGuards.ts';
 import {
   CLEAN_START_RESET_VERSION,
   INITIAL_SETTLEMENT_BONFIRE_LEVEL,
@@ -104,6 +116,11 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT || 3000);
 const isProd = process.env.NODE_ENV === 'production';
 
+// Grundschutz: Anzahl vorgeschalteter Proxys (0 = lokal/direkt, 1 = z. B. Cloud Run) und erlaubte Webseiten
+const TRUST_PROXY_HOPS = parseTrustProxyHops(process.env.TRUST_PROXY);
+const ALLOWED_ORIGINS = buildAllowedOrigins(process.env.ALLOWED_ORIGINS);
+const MAX_WS_CONNECTIONS_PER_IP = 20;
+
 // Dauerhafter, autoritativer Multiplayer-Weltzustand (überlebt Server-Neustarts)
 const staticWorldGrid = createStaticWorldGrid();
 const worldStore = new PersistentWorldStore();
@@ -136,26 +153,68 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '512kb' }));
 
-  // CORS-Header für /api/* (ermöglicht statischen Test-Frontends wie GitHub Pages die Anbindung via VITE_API_BASE_URL)
-  app.use('/api', (req, res, next) => {
-    const origin = req.headers.origin;
-    res.setHeader('Access-Control-Allow-Origin', origin || '*');
-    res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-    if (req.method === 'OPTIONS') {
-      res.status(204).end();
-      return;
-    }
-    next();
-  });
+  // Zugriffsbeschränkung: Nur bekannte Webseiten dürfen die API aus dem Browser ansprechen
+  // (lokal, die Live-Seite und alles, was in ALLOWED_ORIGINS steht).
+  app.use('/api', createCorsMiddleware(ALLOWED_ORIGINS));
+
+  // Anfragelimits (großzügig gewählt, damit normales Spielen nie betroffen ist)
+  app.use(
+    '/api',
+    createRateLimiter({ windowMs: 60_000, max: 600, keyFn: (req) => ipKey(req, TRUST_PROXY_HOPS) })
+  );
+  app.use(
+    '/api',
+    onlyPost(
+      createRateLimiter({
+        windowMs: 60_000,
+        max: 120,
+        keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS),
+      })
+    )
+  );
+  app.use(
+    '/api/v1/auth/guest',
+    createRateLimiter({
+      windowMs: 10 * 60_000,
+      max: 30,
+      keyFn: (req) => ipKey(req, TRUST_PROXY_HOPS),
+    })
+  );
+  const chatLimiter = onlyPost(
+    createRateLimiter({
+      windowMs: 60_000,
+      max: 20,
+      keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS),
+    })
+  );
+  app.use('/api/v1/chat', chatLimiter);
+  app.use('/api/v1/alliances/chat', chatLimiter);
 
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
+  const wsConnections = new ConnectionCounter();
 
   server.on('upgrade', (request, socket, head) => {
     const pathname = (request.url || '').split('?')[0];
     if (pathname === '/ws') {
+      // Begrenzung gleichzeitiger Verbindungen pro Adresse (mehrere Browser-Tabs bleiben möglich)
+      const clientIp = getClientIpFromRaw(
+        request.socket.remoteAddress,
+        request.headers['x-forwarded-for'],
+        TRUST_PROXY_HOPS
+      );
+      if (!wsConnections.tryAcquire(clientIp, MAX_WS_CONNECTIONS_PER_IP)) {
+        socket.write('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+      let released = false;
+      socket.once('close', () => {
+        if (!released) {
+          released = true;
+          wsConnections.release(clientIp);
+        }
+      });
       wss.handleUpgrade(request, socket, head, (ws) => {
         wss.emit('connection', ws, request);
       });
@@ -291,6 +350,7 @@ async function startServer() {
   }, 15000);
 
   wss.on('connection', (ws) => {
+    const messageBudget = createMessageBudget(30, 10_000);
     const initEvent: RealtimeEvent = { type: 'world:init', payload: buildWorldSnapshot() };
     ws.send(JSON.stringify(initEvent));
     broadcast({
@@ -299,6 +359,10 @@ async function startServer() {
     });
 
     ws.on('message', async (raw) => {
+      if (!messageBudget()) {
+        ws.close(1008, 'Zu viele Nachrichten');
+        return;
+      }
       try {
         const text = typeof raw === 'string' ? raw : raw.toString('utf8');
         if (text.length > 8192) return;
@@ -330,6 +394,12 @@ async function startServer() {
   // ==================== DOKUMENTIERTE SPIEL-API (/api/v1/...) ====================
 
   // 1. Server-Status & autoritative Server-Uhr
+  // Serverzeit: Alle Spieler richten ihre Spieluhr nach dieser Zeit (Aufgabe 7), nicht nach der Geräteuhr.
+  app.get('/api/v1/time', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, serverTimeMs: Date.now() });
+  });
+
   app.get('/api/v1/health', (_req, res) => {
     res.json({
       ok: true,
@@ -344,7 +414,7 @@ async function startServer() {
     });
   });
 
-  // 2. Zentrale Spielkonfiguration (Single Source of Truth für Browser & Unity)
+  // 2. Zentrale Spielkonfiguration (Single Source of Truth für alle Clients)
   app.get('/api/v1/config', (_req, res) => {
     res.json({
       serverTimeMs: Date.now(),
@@ -354,13 +424,15 @@ async function startServer() {
 
   // 3. Signierte Gast-Sitzung anfordern (sofort online spielbar ohne Account-Zwang)
   app.post('/api/v1/auth/guest', (req, res) => {
-    const body = (req.body || {}) as { existingGuestUid?: string };
-    const issued = issueGuestSessionToken(body.existingGuestUid);
+    const body = (req.body || {}) as { existingGuestUid?: string; recoveryKey?: string };
+    const issued = issueGuestSessionToken(body.existingGuestUid, body.recoveryKey);
     res.json({
       ok: true,
       uid: issued.uid,
       token: issued.token,
       expiresAtMs: issued.expiresAtMs,
+      recoveryKey: issued.recoveryKey,
+      isNewIdentity: issued.isNewIdentity,
       serverTimeMs: Date.now(),
     });
   });
