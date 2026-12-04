@@ -15169,7 +15169,8 @@ export function initGameRuntime(hooks = {}) {
               wx: Number(pl.tileX) + footprintHalf,
               wy: Number(pl.tileY) + footprintHalf,
               bonfireLevel: Number(pl.bonfireLevel) || 1,
-              tribeName: pl.tribeName || 'Fremdstamm'
+              tribeName: pl.tribeName || 'Fremdstamm',
+              skinId: normalizeSettlementSkinId(pl.skinId)
             });
           }
 
@@ -15444,7 +15445,7 @@ export function initGameRuntime(hooks = {}) {
               : '';
           const activeOwnSkinId = normalizeSettlementSkinId(state.activeSettlementSkin);
           const activeOwnSkin = getSettlementSkinById(activeOwnSkinId);
-          const hasCustomOwnSkin = activeOwnSkinId !== 'default' && Boolean(activeOwnSkin.imageUrl);
+          const hasCustomOwnSkin = Boolean(activeOwnSkin.imageUrl);
           const isWorld3dActive = isWorldMap3DReady();
           const ownSkinFallbackHtml =
             hasCustomOwnSkin && !isWorld3dActive && activeOwnSkin.imageUrl
@@ -22901,7 +22902,8 @@ export function initGameRuntime(hooks = {}) {
               bonfireLevel: state.buildings.bonfire.level,
               power: computeVillagePowerMp(),
               tileX: state.homeTile.x,
-              tileY: state.homeTile.y
+              tileY: state.homeTile.y,
+              skinId: normalizeSettlementSkinId(state.activeSettlementSkin)
             })
           });
 
@@ -22925,6 +22927,7 @@ export function initGameRuntime(hooks = {}) {
               power: computeVillagePowerMp(),
               tileX: state.homeTile.x,
               tileY: state.homeTile.y,
+              skinId: normalizeSettlementSkinId(state.activeSettlementSkin),
               autoAssignIfOccupied: true
             });
           }, 60000);
@@ -24382,13 +24385,20 @@ export function initGameRuntime(hooks = {}) {
         if (activeTab === "worldmap" && typeof renderWorldMap === "function") {
           renderWorldMap();
         }
-        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
-          SoundFX.play(nextSkinId === "default" ? "tap" : "complete");
+        if (window.DinoMultiplayer && typeof window.DinoMultiplayer.syncSettlement === "function") {
+          window.DinoMultiplayer.syncSettlement({
+            bonfireLevel: state.buildings.bonfire.level,
+            power: typeof computeVillagePowerMp === "function" ? computeVillagePowerMp() : 0,
+            tileX: state.homeTile.x,
+            tileY: state.homeTile.y,
+            skinId: nextSkinId,
+            autoAssignIfOccupied: true
+          });
         }
-        const msg =
-          nextSkinId === "default"
-            ? "Standard-Siedlungsskin wieder aktiviert."
-            : `Siedlungsskin „${skinDef.name}“ aktiviert.`;
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+          SoundFX.play(nextSkinId === DEFAULT_SETTLEMENT_SKIN_ID ? "tap" : "complete");
+        }
+        const msg = `Siedlungsskin „${skinDef.name}“ aktiviert.`;
         if (typeof showToast === "function") {
           showToast(msg, "ok");
         }

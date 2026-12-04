@@ -6,6 +6,7 @@ import type {
 } from '../game/gameRuntime';
 import {
   DEFAULT_MARCH_SKIN_ID,
+  DEFAULT_SETTLEMENT_SKIN_ID,
   MARCH_SKINS,
   SETTLEMENT_SKINS,
   getMarchSkinById,
@@ -16,6 +17,7 @@ import {
   type SettlementSkinId,
 } from '../shared/settlementSkins';
 import { IcyDragonPreview } from './IcyDragonPreview';
+import { SettlementSkinPreview } from './SettlementSkinPreview';
 import { SUPPORTED_LANGUAGES, type LanguageCode, useI18n } from '../shared/i18n';
 
 interface PlayerProfileModalProps {
@@ -52,7 +54,6 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<'token' | 'sapphires'>('token');
   const [showPresetPicker, setShowPresetPicker] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<boolean>(false);
-  const [brokenSkinImages, setBrokenSkinImages] = useState<Record<string, boolean>>({});
   const [feedback, setFeedback] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -609,7 +610,6 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                   <div className="space-y-3">
                     {SETTLEMENT_SKINS.map((skin) => {
                       const isActive = skin.id === activeSkinId;
-                      const showImage = Boolean(skin.imageUrl && !brokenSkinImages[skin.id]);
                       return (
                         <div
                           key={skin.id}
@@ -619,56 +619,12 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                               : 'border-stone-800 bg-stone-900/65 hover:border-amber-500/35'
                           }`}
                         >
-                          <div className="relative mb-3 flex h-44 w-full items-center justify-center overflow-hidden rounded-xl border border-stone-800/90 bg-[radial-gradient(circle_at_50%_46%,rgba(245,158,11,0.16),rgba(17,13,11,0.96)_72%)] p-2">
-                            {showImage && skin.imageUrl ? (
-                              <img
-                                src={skin.imageUrl}
-                                alt={skin.name}
-                                referrerPolicy="no-referrer"
-                                onError={() =>
-                                  setBrokenSkinImages((prev) => ({ ...prev, [skin.id]: true }))
-                                }
-                                className="h-full w-auto max-w-full object-contain drop-shadow-[0_14px_20px_rgba(0,0,0,0.85)]"
-                              />
-                            ) : (
-                              <div className="flex flex-col items-center justify-center gap-2 text-center">
-                                <svg
-                                  width="64"
-                                  height="64"
-                                  viewBox="0 0 96 96"
-                                  fill="none"
-                                  aria-hidden="true"
-                                >
-                                  <circle
-                                    cx="48"
-                                    cy="48"
-                                    r="40"
-                                    fill="rgba(20,16,14,0.85)"
-                                    stroke="rgba(245,158,11,0.45)"
-                                    strokeWidth="1.5"
-                                  />
-                                  <path
-                                    d="M48 18C57 30 65 40 65 53a17 17 0 1 1-34 0c0-13 8-23 17-35Z"
-                                    fill="#ea580c"
-                                    opacity="0.92"
-                                  />
-                                  <path
-                                    d="M48 31C53 39 57 45 57 54a9 9 0 1 1-18 0c0-9 4-15 9-23Z"
-                                    fill="#fbbf24"
-                                  />
-                                  <path
-                                    d="M29 72 L48 64 L67 72"
-                                    stroke="#d6cfc2"
-                                    strokeWidth="3"
-                                    strokeLinecap="round"
-                                  />
-                                </svg>
-                                <span className="text-[11px] font-semibold text-stone-400">
-                                  {t('profile.skins.classicBonfire')}
-                                </span>
-                              </div>
-                            )}
-                          </div>
+                          <SettlementSkinPreview
+                            skinId={skin.id}
+                            modelUrl={skin.modelUrl}
+                            name={skin.name}
+                            accentHex={skin.accentHex}
+                          />
 
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
@@ -704,7 +660,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                           >
                             {isActive
                               ? t('profile.skins.selected')
-                              : skin.id === 'default'
+                              : skin.id === DEFAULT_SETTLEMENT_SKIN_ID
                               ? t('profile.skins.switchToDefault')
                               : t('profile.skins.activateSkin')}
                           </button>

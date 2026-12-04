@@ -204,6 +204,7 @@ export interface BridgeCallbacks {
     power: number;
     tileX: number;
     tileY: number;
+    skinId?: string;
   } | null;
 }
 
@@ -1418,6 +1419,7 @@ class DinoMultiplayerBridge {
       power: meta.power,
       tileX: meta.tileX,
       tileY: meta.tileY,
+      skinId: meta.skinId,
       autoAssignIfOccupied,
       reset: this.pendingServerReset,
     });
@@ -1428,6 +1430,7 @@ class DinoMultiplayerBridge {
     power: number;
     tileX: number;
     tileY: number;
+    skinId?: string;
     autoAssignIfOccupied?: boolean;
     reset?: boolean;
   }): Promise<TeleportResponse | null> {
@@ -1456,6 +1459,7 @@ class DinoMultiplayerBridge {
               power: finalPower,
               tileX: payload.tileX,
               tileY: payload.tileY,
+              ...(payload.skinId ? { skinId: payload.skinId } : {}),
               autoAssignIfOccupied: payload.autoAssignIfOccupied ?? true,
               ...(isReset ? { reset: true, resetVersion: CLEAN_START_RESET_VERSION } : { resetVersion: CLEAN_START_RESET_VERSION }),
             },
@@ -1492,6 +1496,7 @@ class DinoMultiplayerBridge {
         chunkKey: `${Math.floor(finalTileX / 50)}_${Math.floor(finalTileY / 50)}`,
         updatedAt: now,
         resetVersion: CLEAN_START_RESET_VERSION,
+        ...(payload.skinId ? { skinId: payload.skinId } : {}),
       };
       this.settlementsMap.set(fbUid, localDto);
       this.emitWorld();
@@ -1549,6 +1554,7 @@ class DinoMultiplayerBridge {
         chunkKey: `${Math.floor(finalTileX / 50)}_${Math.floor(finalTileY / 50)}`,
         updatedAt: Date.now(),
         resetVersion: CLEAN_START_RESET_VERSION,
+        ...(payload.skinId ? { skinId: payload.skinId } : {}),
       };
       this.settlementsMap.set(session.uid, guestDto);
       this.emitWorld();

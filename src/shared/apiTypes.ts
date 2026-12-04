@@ -23,6 +23,7 @@ export interface WorldSettlementDTO {
   chunkKey: string;
   updatedAt: number;
   resetVersion?: string;
+  skinId?: string;
 }
 
 export interface WorldMarchDTO {
@@ -502,6 +503,7 @@ export interface TeleportRequest {
   tileY: number;
   reset?: boolean;
   resetVersion?: string;
+  skinId?: string;
 }
 
 export interface TeleportResponse {

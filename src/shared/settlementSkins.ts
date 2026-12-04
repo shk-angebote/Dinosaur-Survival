@@ -4,42 +4,78 @@ import {
   getSettlementSkinDisplayMeta,
 } from './i18n';
 
-export type SettlementSkinId = 'default' | 'waterfall_trex_fortress';
+export type SettlementSkinId =
+  | 'waterfall1'
+  | 'waterfall3'
+  | 'lavatown'
+  | 'ghosttown';
 
 export interface SettlementSkinDefinition {
   id: SettlementSkinId;
   name: string;
   subtitle: string;
   description: string;
+  modelUrl: string;
   imageUrl: string | null;
   aspectRatio: number;
+  accentHex: string;
+  isDefault?: boolean;
   unlockedForTesting: boolean;
 }
 
-export const DEFAULT_SETTLEMENT_SKIN_ID: SettlementSkinId = 'default';
+export const DEFAULT_SETTLEMENT_SKIN_ID: SettlementSkinId = 'waterfall1';
 
-export const WATERFALL_TREX_SKIN_URL =
-  '/assets/aistudio/ElevenLabs_Background_removal_ece6b787.png';
+export const DEFAULT_SETTLEMENT_SKIN_MODEL_URL =
+  '/assets/models/textures/Siedlung/free/waterfallone.glb';
 
 export const SETTLEMENT_SKINS: readonly SettlementSkinDefinition[] = [
   {
-    id: 'waterfall_trex_fortress',
-    name: 'Wasserfall-Bastion',
-    subtitle: '2,5D-Signalfeuer & Weltkarte · Test-Freischaltung',
+    id: 'waterfall1',
+    name: 'Wasserfall 1',
+    subtitle: 'Standard / Free-Skin · 3D-Siedlung',
     description:
-      'Ersetzt in deiner Siedlung das Signalfeuer und auf der Weltkarte deine eigene Siedlung durch die plastische 2,5D-Wasserfall-Festung mit T-Rex-Reiter.',
-    imageUrl: WATERFALL_TREX_SKIN_URL,
-    aspectRatio: 864 / 1152,
+      'Die klassische 3D-Wasserfall-Siedlung als kostenloser Standard-Skin für dein Signalfeuer im Dorf und deine Siedlung auf der Weltkarte.',
+    modelUrl: '/assets/models/textures/Siedlung/free/waterfallone.glb',
+    imageUrl: null,
+    aspectRatio: 1,
+    accentHex: '#38bdf8',
+    isDefault: true,
     unlockedForTesting: true,
   },
   {
-    id: 'default',
-    name: 'Standard-Siedlung',
-    subtitle: 'Klassisches Signalfeuer · Basalt-Dorf',
+    id: 'waterfall3',
+    name: 'Wasserfall 3',
+    subtitle: 'Free-Skin · 3D-Wasserfall-Zitadelle',
     description:
-      'Die klassische Glut-&-Basalt-Darstellung mit dem animierten 3D-Signalfeuer in der Siedlung und auf der Weltkarte.',
+      'Ausgebaute 3D-Wasserfall-Siedlung mit mächtigen Kaskaden und Felsbastion für dein zentrales Signalfeuer und die Weltkarte.',
+    modelUrl: '/assets/models/textures/Siedlung/free/waterfallthree.glb',
     imageUrl: null,
     aspectRatio: 1,
+    accentHex: '#0ea5e9',
+    unlockedForTesting: true,
+  },
+  {
+    id: 'lavatown',
+    name: 'Lavastadt',
+    subtitle: 'Free-Skin · 3D-Vulkan-Siedlung',
+    description:
+      'Glühende 3D-Lavastadt aus dunklem Basalt und feurigen Magmaströmen für dein Dorfzentrum und deine Präsenz in der Wildnis.',
+    modelUrl: '/assets/models/textures/Siedlung/free/lavatown.glb',
+    imageUrl: null,
+    aspectRatio: 1,
+    accentHex: '#f97316',
+    unlockedForTesting: true,
+  },
+  {
+    id: 'ghosttown',
+    name: 'Geisterstadt',
+    subtitle: 'Free-Skin · 3D-Nebel-Siedlung',
+    description:
+      'Mystische 3D-Geisterstadt mit verwitterten Türmen und düsterer Ausstrahlung für dein Signalfeuer und die 6×6-Weltkarte.',
+    modelUrl: '/assets/models/textures/Siedlung/free/Ghosttown.glb',
+    imageUrl: null,
+    aspectRatio: 1,
+    accentHex: '#a78bfa',
     unlockedForTesting: true,
   },
 ] as const;
@@ -67,7 +103,12 @@ for (const skin of SETTLEMENT_SKINS) {
 }
 
 export function isValidSettlementSkinId(value: unknown): value is SettlementSkinId {
-  return value === 'default' || value === 'waterfall_trex_fortress';
+  return (
+    value === 'waterfall1' ||
+    value === 'waterfall3' ||
+    value === 'lavatown' ||
+    value === 'ghosttown'
+  );
 }
 
 export function normalizeSettlementSkinId(value: unknown): SettlementSkinId {
@@ -78,8 +119,12 @@ export function getSettlementSkinById(id: unknown): SettlementSkinDefinition {
   const normalized = normalizeSettlementSkinId(id);
   return (
     SETTLEMENT_SKINS.find((skin) => skin.id === normalized) ||
-    SETTLEMENT_SKINS[SETTLEMENT_SKINS.length - 1]
+    SETTLEMENT_SKINS[0]
   );
+}
+
+export function getSettlementSkinModelUrl(id: unknown): string {
+  return getSettlementSkinById(id).modelUrl || DEFAULT_SETTLEMENT_SKIN_MODEL_URL;
 }
 
 export type MarchSkinId =

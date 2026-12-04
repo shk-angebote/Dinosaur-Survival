@@ -1,11 +1,18 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
+  DEFAULT_SETTLEMENT_SKIN_MODEL_URL,
   getMarchSkinById,
   getSettlementSkinById,
   normalizeMarchSkinId,
   normalizeSettlementSkinId
 } from './shared/settlementSkins';
+import {
+  createFittedModelInstance,
+  getCachedBuildingModelTemplate,
+  loadBuildingModelWithFallback,
+  type NormalizedStaticGlbTemplate
+} from './services/buildingModelLoader';
 import {
   createTrexModelInstance,
   getCachedTrexModelTemplate,
@@ -1649,6 +1656,9 @@ interface SettlementEntry {
   epicTier: number;
   skinId: string;
   root: THREE.Group;
+  fallbackGroup: THREE.Group;
+  glbContainer: THREE.Group;
+  glbModel: THREE.Group | null;
   flame: THREE.Group;
   orbitGroup: THREE.Group | null;
   apexCrown: THREE.Group | null;
@@ -2268,8 +2278,14 @@ class WorldMap3DController implements WorldMap3DAPI {
       renderer.setSize(this.width, this.height, false);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.12;
+      renderer.toneMappingExposure = 1.04;
       renderer.shadowMap.enabled = false;
+      renderer.debug.onShaderError = (_gl, _program, glVertexShader, glFragmentShader) => {
+        console.warn('[WorldMap3D] Shader-Kompilierungsfehler erkannt:', {
+          vertex: glVertexShader,
+          fragment: glFragmentShader
+        });
+      };
       renderer.domElement.style.width = '100%';
       renderer.domElement.style.height = '100%';
       renderer.domElement.style.display = 'block';
@@ -2286,25 +2302,25 @@ class WorldMap3DController implements WorldMap3DAPI {
       // Mandatory PMREM RoomEnvironment (matching village3d.ts)
       const pmrem = new THREE.PMREMGenerator(renderer);
       scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      scene.environmentIntensity = 0.72;
+      scene.environmentIntensity = 0.65;
       pmrem.dispose();
 
       const camera = new THREE.PerspectiveCamera(CAM_FOV_DEG, this.width / this.height, 2, 4200);
       camera.layers.enable(0);
       this.camera = camera;
 
-      // Balanced volcanic twilight lighting rig so PBR models (metallic/roughness/emissive) stay crisp without clipping or black shadows
-      const ambient = new THREE.AmbientLight(0xd8e4f0, 0.28);
+      // PBR-ready lighting rig: white AmbientLight + strong DirectionalLight + hemisphere fill
+      const ambient = new THREE.AmbientLight(0xffffff, 1.05);
       scene.add(ambient);
 
-      const hemi = new THREE.HemisphereLight(0xaac4e4, 0x3b2618, 0.88);
+      const hemi = new THREE.HemisphereLight(0xaac4e4, 0x3b2618, 0.55);
       scene.add(hemi);
 
-      const key = new THREE.DirectionalLight(0xffdcb8, 1.42);
+      const key = new THREE.DirectionalLight(0xffdcb8, 1.75);
       key.position.set(420, 680, 440);
       scene.add(key);
 
-      const rim = new THREE.DirectionalLight(0x88b4e6, 0.62);
+      const rim = new THREE.DirectionalLight(0x88b4e6, 0.55);
       rim.position.set(-460, 340, -480);
       scene.add(rim);
 
@@ -3365,7 +3381,7 @@ class WorldMap3DController implements WorldMap3DAPI {
     const scene = this.scene;
     const mats = this.mats;
 
-    // 1. Sync settlements (own + multiplayer) — rebuilds 3D Signalfeuer & village miniature whenever 5-level epicTier or active skin changes
+    // 1. Sync settlements (own + multiplayer) — renders each settlement's 3D GLB skin (fallback: waterfall1 / procedural) on the 6x6 grid
     const activeSettleKeys = new Set<string>();
     for (const s of payload.settlements) {
       const key = s.isOwn ? 'home' : `pl:${s.id}`;
@@ -3381,51 +3397,90 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
       if (!entry) {
         const skinDef = getSettlementSkinById(skinId);
-        const useCustomSkin = skinId !== 'default' && Boolean(skinDef.imageUrl);
-        let built: {
-          group: THREE.Group;
-          flame: THREE.Group;
-          orbitGroup: THREE.Group | null;
-          apexCrown: THREE.Group | null;
-          skinPivot?: THREE.Group;
-          skinParticles?: SkinnedSettlementParticle[];
-        };
-        if (useCustomSkin && skinDef.imageUrl) {
-          let tex = this.settlementSkinTextures.get(skinDef.imageUrl);
-          if (!tex) {
-            tex = this.skinTextureLoader.load(skinDef.imageUrl);
-            tex.colorSpace = THREE.SRGBColorSpace;
-            tex.anisotropy = this.maxAniso;
-            tex.minFilter = THREE.LinearMipmapLinearFilter;
-            tex.magFilter = THREE.LinearFilter;
-            this.settlementSkinTextures.set(skinDef.imageUrl, tex);
-          }
-          built = buildSkinnedSettlementModel(s.isOwn, skinDef.aspectRatio, tex, mats);
-        } else {
-          built = buildSettlementModel(s.isOwn, bfLevel, mats);
-        }
+        const root = new THREE.Group();
+
+        // Procedural fallback miniature (visible while GLB loads or if GLB fails)
+        const built = buildSettlementModel(s.isOwn, bfLevel, mats);
+        root.add(built.group);
+
+        // Grounded 3D GLB container with contact shadow + own/foreign territory ring
+        const glbContainer = new THREE.Group();
+        glbContainer.visible = false;
+        addShadowDisc(glbContainer, 1.85, mats);
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(1.74, 2.02, 28),
+          s.isOwn ? mats.ownRing : mats.otherRing
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.05;
+        glbContainer.add(ring);
+        glbContainer.traverse((obj) => obj.layers.set(0));
+        root.add(glbContainer);
+
         const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.7, 2.2, 8), mats.hitMat);
         hitMesh.position.y = 1.1;
         hitMesh.layers.set(1);
         hitMesh.userData.pickKind = s.isOwn ? 'home' : 'player';
         hitMesh.userData.pickId = s.id;
-        built.group.add(hitMesh);
-        scene.add(built.group);
+        root.add(hitMesh);
+        scene.add(root);
+
         entry = {
           key,
           isOwn: s.isOwn,
           epicTier,
           skinId,
-          root: built.group,
+          root,
+          fallbackGroup: built.group,
+          glbContainer,
+          glbModel: null,
           flame: built.flame,
           orbitGroup: built.orbitGroup,
           apexCrown: built.apexCrown,
-          skinPivot: built.skinPivot || null,
-          skinParticles: built.skinParticles || null,
+          skinPivot: null,
+          skinParticles: null,
           hitMesh,
           baseScale: 1
         };
         this.settlementEntries.set(key, entry);
+
+        const targetEntry = entry;
+        const attachSettlementGlb = (template: NormalizedStaticGlbTemplate) => {
+          if (this.settlementEntries.get(key) !== targetEntry) return;
+          if (targetEntry.glbModel) {
+            targetEntry.glbContainer.remove(targetEntry.glbModel);
+          }
+          const instance = createFittedModelInstance(template, {
+            targetFootprint: 3.55,
+            maxHeight: 3.55,
+            rotationY: 0,
+            castShadow: false,
+            receiveShadow: true,
+            layer: 0
+          });
+          targetEntry.glbContainer.add(instance);
+          targetEntry.glbModel = instance;
+          targetEntry.glbContainer.visible = true;
+          targetEntry.fallbackGroup.visible = false;
+          if (this.visible && this.renderer && this.scene && this.camera) {
+            this.renderer.render(this.scene, this.camera);
+          }
+        };
+
+        const cachedTpl = getCachedBuildingModelTemplate(skinDef.modelUrl);
+        if (cachedTpl) {
+          attachSettlementGlb(cachedTpl);
+        } else {
+          void loadBuildingModelWithFallback(
+            skinDef.modelUrl,
+            DEFAULT_SETTLEMENT_SKIN_MODEL_URL,
+            this.maxAniso
+          ).then((template) => {
+            if (template) {
+              attachSettlementGlb(template);
+            }
+          });
+        }
       }
       entry.root.position.set(s.wx - HALF_WORLD, 0, s.wy - HALF_WORLD);
       entry.baseScale = Math.min(1.26, 1 + Math.max(0, bfLevel - 1) * 0.012 + epicTier * 0.022);
@@ -4093,7 +4148,11 @@ class WorldMap3DController implements WorldMap3DAPI {
       this.emberInst.instanceMatrix.needsUpdate = true;
     }
 
-    this.renderer.render(this.scene, this.camera);
+    try {
+      this.renderer.render(this.scene, this.camera);
+    } catch (err) {
+      console.warn('[WorldMap3D] Render-Fehler abgefangen (Loop läuft weiter):', err);
+    }
     this.scheduleNextFrame();
   }
 }

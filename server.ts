@@ -588,6 +588,12 @@ async function startServer() {
       }
     }
 
+    const prevSettlement = worldStore.settlements.get(verifiedUid);
+    const rawSkinId =
+      typeof body.skinId === 'string'
+        ? sanitizeText(body.skinId, 32)
+        : prevSettlement?.skinId;
+
     const dto: WorldSettlementDTO = {
       uid: verifiedUid,
       tribeName,
@@ -598,6 +604,7 @@ async function startServer() {
       chunkKey: getChunkKey(tileX, tileY),
       updatedAt: Date.now(),
       resetVersion: CLEAN_START_RESET_VERSION,
+      ...(rawSkinId ? { skinId: rawSkinId } : {}),
     };
     worldStore.upsertSettlement(dto);
     broadcast({ type: 'world:settlement', payload: dto });

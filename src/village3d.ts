@@ -1,6 +1,19 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { getSettlementSkinById, normalizeSettlementSkinId } from './shared/settlementSkins';
+import {
+  DEFAULT_SETTLEMENT_SKIN_MODEL_URL,
+  getSettlementSkinById,
+  normalizeSettlementSkinId
+} from './shared/settlementSkins';
+import {
+  createFittedModelInstance,
+  getCachedBuildingModelTemplate,
+  getResidentialModelUrlForLevel,
+  getResidentialTierForLevel,
+  loadBuildingModelTemplate,
+  loadBuildingModelWithFallback,
+  type NormalizedStaticGlbTemplate
+} from './services/buildingModelLoader';
 
 export type BuildingId =
   | 'bonfire'
@@ -90,7 +103,7 @@ const BUILDING_LAYOUTS: Record<BuildingId, BuildingLayout> = {
   bonfire: { x: 0.0, z: 0.0, radius: 2.35, hitHeight: 3.4, labelOffsetY: 0.25, labelOffsetZ: 2.15 },
   hero_cave: { x: 0.0, z: -13.2, radius: 2.4, hitHeight: 3.2, labelOffsetY: 0.25, labelOffsetZ: 2.05 },
   quarry: { x: -6.8, z: -7.6, radius: 2.15, hitHeight: 2.6, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
-  hut: { x: 7.0, z: -7.2, radius: 2.35, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 2.1 },
+  hut: { x: 7.0, z: -7.2, radius: 2.35, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 2.6 },
   lumber: { x: -9.8, z: -1.2, radius: 2.1, hitHeight: 2.3, labelOffsetY: 0.2, labelOffsetZ: 1.85 },
   hunter: { x: 9.8, z: -1.2, radius: 2.1, hitHeight: 2.3, labelOffsetY: 0.2, labelOffsetZ: 1.85 },
   slinger: { x: -9.6, z: 5.8, radius: 2.15, hitHeight: 2.2, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
@@ -2993,23 +3006,17 @@ class Village3DController implements Village3DAPI {
   private sharedMats: SharedMaterials | null = null;
   private tierMatsCache = new Map<number, SharedMaterials>();
   private maxAniso = 4;
-  private activeSettlementSkinId = 'default';
+  private activeSettlementSkinId = '';
   private bonfireSkinGroup: THREE.Group | null = null;
-  private bonfireSkinPivot: THREE.Group | null = null;
-  private bonfireSkinParticles: Array<{
-    mesh: THREE.Mesh;
-    baseX: number;
-    baseY: number;
-    baseZ: number;
-    speed: number;
-    phase: number;
-    rise: number;
-  }> = [];
-  private bonfireSkinMainMat: THREE.MeshStandardMaterial | null = null;
-  private bonfireSkinBackMat: THREE.MeshBasicMaterial | null = null;
-  private bonfireSkinShadowMat: THREE.MeshBasicMaterial | null = null;
-  private settlementSkinTextures = new Map<string, THREE.Texture>();
-  private skinTextureLoader = new THREE.TextureLoader();
+  private bonfireSkinLoadedId: string | null = null;
+  private bonfireSkinLoadToken = 0;
+  private bonfireContactShadow: THREE.Mesh | null = null;
+
+  // Residential building (Wohngebäude) 5-tier GLB model state
+  private hutGlbGroup: THREE.Group | null = null;
+  private hutGlbLoadedTier = 0;
+  private hutGlbRequestedTier = 0;
+  private hutGlbLoadToken = 0;
 
   // 3D Bonfire rising ember particles
   private emberInst: THREE.InstancedMesh | null = null;
@@ -3069,9 +3076,15 @@ class Village3DController implements Village3DAPI {
     renderer.setSize(width, height, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.04;
     renderer.shadowMap.enabled = !this.isSoftGl;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.debug.onShaderError = (_gl, _program, glVertexShader, glFragmentShader) => {
+      console.warn('[Village3D] Shader-Kompilierungsfehler erkannt:', {
+        vertex: glVertexShader,
+        fragment: glFragmentShader
+      });
+    };
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -3096,12 +3109,15 @@ class Village3DController implements Village3DAPI {
     camera.layers.enable(0);
     this.camera = camera;
 
-    // Warm-cool 3-point volcanic twilight lighting
-    const hemi = new THREE.HemisphereLight(0x9fb8d8, 0x3b2618, 0.72);
+    // PBR-ready lighting rig: white AmbientLight + warm DirectionalLight + hemisphere fill
+    const ambient = new THREE.AmbientLight(0xffffff, 1.05);
+    scene.add(ambient);
+
+    const hemi = new THREE.HemisphereLight(0x9fb8d8, 0x3b2618, 0.55);
     scene.add(hemi);
     this.hemiLight = hemi;
 
-    const key = new THREE.DirectionalLight(0xffd7b0, 1.48);
+    const key = new THREE.DirectionalLight(0xffd7b0, 1.75);
     key.position.set(14, 24, 15);
     key.castShadow = !this.isSoftGl;
     key.shadow.mapSize.set(1024, 1024);
@@ -3121,8 +3137,8 @@ class Village3DController implements Village3DAPI {
     scene.add(rim);
 
     // Central Signalfeuer flickering warm PointLight
-    const fireLight = new THREE.PointLight(0xff7a22, 16, 26, 1.55);
-    fireLight.position.set(0, 3.2, 0);
+    const fireLight = new THREE.PointLight(0xff7a22, 16, 28, 1.5);
+    fireLight.position.set(0, 4.8, 0);
     scene.add(fireLight);
     this.bonfireLight = fireLight;
 
@@ -3235,7 +3251,10 @@ class Village3DController implements Village3DAPI {
         wallShadow.position.set(0, 0.025, 0.1);
         root.add(wallShadow);
       } else {
-        addContactShadow(root, lay.radius, mats);
+        const shadowDisc = addContactShadow(root, lay.radius, mats);
+        if (id === 'bonfire') {
+          this.bonfireContactShadow = shadowDisc;
+        }
       }
 
       const variant = this.buildBuildingVariantForTier(id, 0);
@@ -3363,8 +3382,6 @@ class Village3DController implements Village3DAPI {
     if (!this.initialized || !this.labelLayerEl) return;
 
     const nextSkinId = normalizeSettlementSkinId(snapshot.activeSettlementSkin);
-    const activeSkinDef = getSettlementSkinById(nextSkinId);
-    const hasCustomBonfireSkin = nextSkinId !== 'default' && Boolean(activeSkinDef.imageUrl);
     if (nextSkinId !== this.activeSettlementSkinId) {
       this.applyBonfireSkin(nextSkinId);
     }
@@ -3387,6 +3404,10 @@ class Village3DController implements Village3DAPI {
       const isBuilt = b.level > 0;
       const epicTier = isBuilt ? Math.min(5, Math.floor(b.level / 5)) : 0;
 
+      if (b.id === 'hut') {
+        this.applyHutTierModel(b.level);
+      }
+
       if (isBuilt && rig.currentEpicTier !== epicTier && this.sharedMats) {
         // Swap out the old 3D model group for the new epic tier 3D model variant
         rig.root.remove(rig.builtGroup);
@@ -3400,22 +3421,37 @@ class Village3DController implements Village3DAPI {
         rig.evolvePop = 1.0;
       }
 
-      const replaceWithCustomSkin = b.id === 'bonfire' && hasCustomBonfireSkin && isBuilt;
+      const hasLoadedBonfireGlb =
+        b.id === 'bonfire' &&
+        isBuilt &&
+        Boolean(this.bonfireSkinGroup && this.bonfireSkinLoadedId === this.activeSettlementSkinId);
+      const hasLoadedHutGlb =
+        b.id === 'hut' &&
+        isBuilt &&
+        Boolean(this.hutGlbGroup && this.hutGlbLoadedTier === getResidentialTierForLevel(b.level));
+      const replaceWithGlbModel = hasLoadedBonfireGlb || hasLoadedHutGlb;
+
       const lockedPadGroup = (rig.root.userData.lockedPad as THREE.Group | null) || null;
       const useCompactLockedPad = Boolean(lockedPadGroup && !isBuilt && b.isLocked);
       rig.root.visible = isVisibleInUi;
       rig.hitMesh.visible = isVisibleInUi;
-      rig.builtGroup.visible = isVisibleInUi && isBuilt && !replaceWithCustomSkin;
+      rig.builtGroup.visible = isVisibleInUi && isBuilt && !replaceWithGlbModel;
       rig.unbuiltGroup.visible = isVisibleInUi && !isBuilt && !useCompactLockedPad;
       if (lockedPadGroup) {
         lockedPadGroup.visible = isVisibleInUi && useCompactLockedPad;
       }
       rig.scaffoldGroup.visible = isVisibleInUi && b.isBuilding;
-      if (b.id === 'bonfire' && this.bonfireSkinGroup) {
-        this.bonfireSkinGroup.visible = isVisibleInUi && replaceWithCustomSkin;
+      if (b.id === 'bonfire') {
+        if (this.bonfireSkinGroup) {
+          this.bonfireSkinGroup.visible = isVisibleInUi && hasLoadedBonfireGlb;
+        }
+        this.syncBonfirePlotMetrics(rig, hasLoadedBonfireGlb);
+      }
+      if (b.id === 'hut' && this.hutGlbGroup) {
+        this.hutGlbGroup.visible = isVisibleInUi && hasLoadedHutGlb;
       }
       for (let ti = 0; ti < rig.epicTiers.length; ti++) {
-        rig.epicTiers[ti].visible = isBuilt && !replaceWithCustomSkin && epicTier >= ti + 1;
+        rig.epicTiers[ti].visible = isBuilt && !replaceWithGlbModel && epicTier >= ti + 1;
       }
       rig.baseScale = isBuilt
         ? 0.82 + Math.min(0.16, Math.max(0, b.level - 1) * 0.004 + epicTier * 0.014)
@@ -3493,194 +3529,218 @@ class Village3DController implements Village3DAPI {
     this.updateLabelPositions();
   }
 
-  private getOrLoadSettlementSkinTexture(imageUrl: string): THREE.Texture {
-    let tex = this.settlementSkinTextures.get(imageUrl);
-    if (!tex) {
-      tex = this.skinTextureLoader.load(imageUrl);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = this.maxAniso;
-      tex.minFilter = THREE.LinearMipmapLinearFilter;
-      tex.magFilter = THREE.LinearFilter;
-      this.settlementSkinTextures.set(imageUrl, tex);
+  private syncBonfirePlotMetrics(bonfireRig: BuildingRig, hasLoadedSkin: boolean): void {
+    const lay = BUILDING_LAYOUTS.bonfire;
+    if (hasLoadedSkin) {
+      bonfireRig.labelAnchor.set(lay.x, 0.3, lay.z + 4.35);
+      bonfireRig.hitMesh.scale.set(1.55, 1.65, 1.55);
+      bonfireRig.hitMesh.position.y = lay.hitHeight * 1.65 * 0.5;
+      if (this.bonfireContactShadow) {
+        this.bonfireContactShadow.scale.set(1.75, 1.75, 1);
+      }
+    } else {
+      bonfireRig.labelAnchor.set(lay.x, lay.labelOffsetY, lay.z + lay.labelOffsetZ);
+      bonfireRig.hitMesh.scale.set(1, 1, 1);
+      bonfireRig.hitMesh.position.y = lay.hitHeight * 0.5;
+      if (this.bonfireContactShadow) {
+        this.bonfireContactShadow.scale.set(1, 1, 1);
+      }
     }
-    return tex;
+  }
+
+  private refreshBonfireVisibility(): void {
+    const bonfireRig = this.rigs.get('bonfire');
+    if (!bonfireRig) return;
+    const snap = this.snapMap.get('bonfire');
+    const isVisibleInUi = snap ? snap.isVisible !== false : true;
+    const isBuilt = Boolean(snap && snap.level > 0);
+    const hasLoaded =
+      isBuilt && Boolean(this.bonfireSkinGroup && this.bonfireSkinLoadedId === this.activeSettlementSkinId);
+    bonfireRig.builtGroup.visible = isVisibleInUi && isBuilt && !hasLoaded;
+    if (this.bonfireSkinGroup) {
+      this.bonfireSkinGroup.visible = isVisibleInUi && hasLoaded;
+    }
+    this.syncBonfirePlotMetrics(bonfireRig, hasLoaded);
+    const epicTier = isBuilt && snap ? Math.min(5, Math.floor(snap.level / 5)) : 0;
+    for (let ti = 0; ti < bonfireRig.epicTiers.length; ti++) {
+      bonfireRig.epicTiers[ti].visible = isBuilt && !hasLoaded && epicTier >= ti + 1;
+    }
   }
 
   private applyBonfireSkin(skinId: string): void {
-    this.activeSettlementSkinId = normalizeSettlementSkinId(skinId);
-    const bonfireRig = this.rigs.get('bonfire');
-    if (!bonfireRig || !this.sharedMats) return;
+    const normalized = normalizeSettlementSkinId(skinId);
+    if (
+      normalized === this.activeSettlementSkinId &&
+      this.bonfireSkinLoadedId === normalized &&
+      this.bonfireSkinGroup
+    ) {
+      this.refreshBonfireVisibility();
+      return;
+    }
 
-    const skinDef = getSettlementSkinById(this.activeSettlementSkinId);
-    if (!skinDef.imageUrl || this.activeSettlementSkinId === 'default') {
+    this.activeSettlementSkinId = normalized;
+    const bonfireRig = this.rigs.get('bonfire');
+    if (!bonfireRig) return;
+
+    const skinDef = getSettlementSkinById(normalized);
+    const token = ++this.bonfireSkinLoadToken;
+
+    const mountTemplate = (template: NormalizedStaticGlbTemplate) => {
+      if (token !== this.bonfireSkinLoadToken) return;
       if (this.bonfireSkinGroup) {
-        this.bonfireSkinGroup.visible = false;
+        bonfireRig.root.remove(this.bonfireSkinGroup);
+        this.bonfireSkinGroup = null;
+      }
+      const instance = createFittedModelInstance(template, {
+        targetFootprint: 9.4,
+        maxHeight: 10.6,
+        rotationY: 0,
+        castShadow: !this.isSoftGl,
+        receiveShadow: true,
+        layer: 0
+      });
+      instance.position.set(0, 0, 0);
+      instance.visible = false;
+      bonfireRig.root.add(instance);
+      this.bonfireSkinGroup = instance;
+      this.bonfireSkinLoadedId = normalized;
+      this.refreshBonfireVisibility();
+    };
+
+    const cached = getCachedBuildingModelTemplate(skinDef.modelUrl);
+    if (cached) {
+      mountTemplate(cached);
+      return;
+    }
+
+    // Clear stale skin while new GLB loads; procedural Signalfeuer remains visible as fallback until ready
+    if (this.bonfireSkinGroup) {
+      bonfireRig.root.remove(this.bonfireSkinGroup);
+      this.bonfireSkinGroup = null;
+      this.bonfireSkinLoadedId = null;
+    }
+    this.refreshBonfireVisibility();
+
+    void loadBuildingModelWithFallback(
+      skinDef.modelUrl,
+      DEFAULT_SETTLEMENT_SKIN_MODEL_URL,
+      this.maxAniso
+    ).then((template) => {
+      if (token !== this.bonfireSkinLoadToken) return;
+      if (template) {
+        mountTemplate(template);
+      } else {
+        this.bonfireSkinLoadedId = null;
+        this.refreshBonfireVisibility();
+      }
+    });
+  }
+
+  private refreshHutVisibility(): void {
+    const hutRig = this.rigs.get('hut');
+    if (!hutRig) return;
+    const snap = this.snapMap.get('hut');
+    const isVisibleInUi = snap ? snap.isVisible !== false : true;
+    const isBuilt = Boolean(snap && snap.level > 0);
+    const desiredTier = snap ? getResidentialTierForLevel(snap.level) : 0;
+    const hasLoaded =
+      isBuilt && Boolean(this.hutGlbGroup && this.hutGlbLoadedTier === desiredTier && desiredTier > 0);
+    hutRig.builtGroup.visible = isVisibleInUi && isBuilt && !hasLoaded;
+    if (this.hutGlbGroup) {
+      this.hutGlbGroup.visible = isVisibleInUi && hasLoaded;
+    }
+    const epicTier = isBuilt && snap ? Math.min(5, Math.floor(snap.level / 5)) : 0;
+    for (let ti = 0; ti < hutRig.epicTiers.length; ti++) {
+      hutRig.epicTiers[ti].visible = isBuilt && !hasLoaded && epicTier >= ti + 1;
+    }
+  }
+
+  private applyHutTierModel(level: number): void {
+    const hutRig = this.rigs.get('hut');
+    if (!hutRig) return;
+    const targetTier = getResidentialTierForLevel(level);
+
+    if (targetTier <= 0) {
+      this.hutGlbRequestedTier = 0;
+      if (this.hutGlbGroup) {
+        this.hutGlbGroup.visible = false;
       }
       return;
     }
 
-    const tex = this.getOrLoadSettlementSkinTexture(skinDef.imageUrl);
-    if (!this.bonfireSkinGroup) {
-      // Grounded 2.5D Signalfeuer replacement mounted strictly inside bonfireRig.root (Layer 0 only).
-      // Bottom-foundation pivot stays locked to (0, 0, 0); hitMesh (Layer 1), zoom math & all other buildings remain untouched.
-      const g = new THREE.Group();
-      const mats = this.sharedMats;
-
-      const planeHeight = 5.55;
-      const planeWidth = planeHeight * Math.max(0.45, skinDef.aspectRatio);
-      const camPitch = Math.atan2(FIXED_CAM_DIR.y, FIXED_CAM_DIR.z);
-
-      // 1. Soft dark elliptical contact shadow hugging the lower fortress island & water moat
-      const outerShadow = new THREE.Mesh(
-        new THREE.PlaneGeometry(planeWidth * 1.24, planeWidth * 0.82),
-        mats.shadowDisc
-      );
-      outerShadow.rotation.x = -Math.PI / 2;
-      outerShadow.position.set(0, 0.028, 0.14);
-      outerShadow.renderOrder = 0;
-      g.add(outerShadow);
-
-      const coreShadowMat = mats.shadowDisc.clone();
-      coreShadowMat.opacity = 0.88;
-      const coreShadow = new THREE.Mesh(
-        new THREE.PlaneGeometry(planeWidth * 0.88, planeWidth * 0.58),
-        coreShadowMat
-      );
-      coreShadow.rotation.x = -Math.PI / 2;
-      coreShadow.position.set(0, 0.032, 0.08);
-      coreShadow.renderOrder = 1;
-      g.add(coreShadow);
-
-      // 2. Subtle directional silhouette cast shadow falling softly opposite Key Light (+14, +24, +15)
-      const shadowGeo = new THREE.PlaneGeometry(planeWidth * 1.02, planeHeight * 0.82);
-      const shadowMat = new THREE.MeshBasicMaterial({
-        map: tex,
-        color: 0x050403,
-        transparent: true,
-        opacity: 0.3,
-        depthWrite: false
-      });
-      const castShadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-      castShadowMesh.rotation.x = -Math.PI / 2;
-      castShadowMesh.rotation.z = 0.24;
-      castShadowMesh.position.set(-0.52, 0.035, -0.82);
-      castShadowMesh.renderOrder = 1;
-      g.add(castShadowMesh);
-      this.bonfireSkinShadowMat = shadowMat;
-
-      // 3. Bottom-anchored 2.5D pivot group (exact foundation origin at local (0, 0, 0) — never drifts on zoom/pan)
-      const pivot = new THREE.Group();
-      pivot.position.set(0, 0.04, 0.12);
-      g.add(pivot);
-      this.bonfireSkinPivot = pivot;
-
-      // Subtle dark silhouette edge-depth rim behind the sprite for carved 2.5D thickness
-      const backGeo = new THREE.PlaneGeometry(planeWidth * 1.016, planeHeight * 1.014);
-      backGeo.translate(0, planeHeight * 0.43, 0);
-      const backMat = new THREE.MeshBasicMaterial({
-        map: tex,
-        color: 0x15100d,
-        transparent: true,
-        opacity: 0.54,
-        alphaTest: 0.08,
-        depthWrite: true
-      });
-      const backMesh = new THREE.Mesh(backGeo, backMat);
-      backMesh.rotation.x = -camPitch;
-      backMesh.position.set(-0.04, -0.02, -0.1);
-      backMesh.renderOrder = 2;
-      pivot.add(backMesh);
-      this.bonfireSkinBackMat = backMat;
-
-      // Primary distortion-free 2.5D fortress sprite perpendicular to FIXED_CAM_DIR
-      const mainGeo = new THREE.PlaneGeometry(planeWidth, planeHeight);
-      mainGeo.translate(0, planeHeight * 0.43, 0);
-      const mainMat = new THREE.MeshStandardMaterial({
-        map: tex,
-        transparent: true,
-        alphaTest: 0.1,
-        depthWrite: true,
-        roughness: 0.74,
-        metalness: 0.03,
-        emissive: new THREE.Color(0xffffff),
-        emissiveMap: tex,
-        emissiveIntensity: 0.62
-      });
-      const mainMesh = new THREE.Mesh(mainGeo, mainMat);
-      mainMesh.rotation.x = -camPitch;
-      mainMesh.position.set(0, 0, 0);
-      mainMesh.renderOrder = 3;
-      pivot.add(mainMesh);
-      this.bonfireSkinMainMat = mainMat;
-
-      // 4. Calm tiny ambient 2.5D particles (warm torch embers & pale waterfall mist motes)
-      const sparkGeo = new THREE.OctahedronGeometry(0.055, 0);
-      const emberMat = new THREE.MeshBasicMaterial({
-        color: 0xffb347,
-        transparent: true,
-        opacity: 0.85,
-        depthWrite: false
-      });
-      const mistMat = new THREE.MeshBasicMaterial({
-        color: 0xb8eef8,
-        transparent: true,
-        opacity: 0.65,
-        depthWrite: false
-      });
-      const particleSpecs: Array<{
-        x: number;
-        y: number;
-        z: number;
-        speed: number;
-        phase: number;
-        rise: number;
-        isMist: boolean;
-      }> = [
-        { x: 0.58, y: 2.7, z: -0.95, speed: 0.42, phase: 0.0, rise: 0.85, isMist: false },
-        { x: -1.12, y: 1.05, z: 0.48, speed: 0.36, phase: 1.7, rise: 0.75, isMist: false },
-        { x: 1.08, y: 1.12, z: 0.38, speed: 0.38, phase: 3.2, rise: 0.72, isMist: false },
-        { x: -0.08, y: 1.45, z: -0.25, speed: 0.32, phase: 0.9, rise: 0.65, isMist: true },
-        { x: 0.22, y: 0.92, z: 0.12, speed: 0.28, phase: 2.4, rise: 0.58, isMist: true },
-        { x: -0.34, y: 2.05, z: -0.62, speed: 0.34, phase: 4.1, rise: 0.62, isMist: true }
-      ];
-      this.bonfireSkinParticles = [];
-      for (const ps of particleSpecs) {
-        const mesh = new THREE.Mesh(sparkGeo, ps.isMist ? mistMat : emberMat);
-        mesh.position.set(ps.x, ps.y, ps.z);
-        mesh.renderOrder = 4;
-        g.add(mesh);
-        this.bonfireSkinParticles.push({
-          mesh,
-          baseX: ps.x,
-          baseY: ps.y,
-          baseZ: ps.z,
-          speed: ps.speed,
-          phase: ps.phase,
-          rise: ps.rise
-        });
+    if (targetTier === this.hutGlbRequestedTier) {
+      if (this.hutGlbLoadedTier === targetTier && this.hutGlbGroup) {
+        this.refreshHutVisibility();
       }
-
-      // Strictly Layer 0 so raycasting against bonfireRig.hitMesh (Layer 1) never changes
-      g.traverse((obj) => obj.layers.set(0));
-      bonfireRig.root.add(g);
-      this.bonfireSkinGroup = g;
-    } else {
-      if (this.bonfireSkinMainMat && this.bonfireSkinMainMat.map !== tex) {
-        this.bonfireSkinMainMat.map = tex;
-        this.bonfireSkinMainMat.emissiveMap = tex;
-        this.bonfireSkinMainMat.needsUpdate = true;
-      }
-      if (this.bonfireSkinBackMat && this.bonfireSkinBackMat.map !== tex) {
-        this.bonfireSkinBackMat.map = tex;
-        this.bonfireSkinBackMat.needsUpdate = true;
-      }
-      if (this.bonfireSkinShadowMat && this.bonfireSkinShadowMat.map !== tex) {
-        this.bonfireSkinShadowMat.map = tex;
-        this.bonfireSkinShadowMat.needsUpdate = true;
-      }
+      return;
     }
 
-    this.bonfireSkinGroup.visible = true;
+    this.hutGlbRequestedTier = targetTier;
+    const modelUrl = getResidentialModelUrlForLevel(level);
+    if (!modelUrl) return;
+
+    const token = ++this.hutGlbLoadToken;
+
+    const RESIDENTIAL_TIER_FIT: ReadonlyArray<{ targetFootprint: number; maxHeight: number }> = [
+      { targetFootprint: 7.8, maxHeight: 5.2 }, // Stufe 1–4  (Haus1.glb)
+      { targetFootprint: 8.3, maxHeight: 5.5 }, // Stufe 5–9  (Haus2.glb)
+      { targetFootprint: 9.0, maxHeight: 5.8 }, // Stufe 10–14 (Haus3.glb)
+      { targetFootprint: 9.4, maxHeight: 6.0 }, // Stufe 15–19 (Haus4.glb)
+      { targetFootprint: 9.8, maxHeight: 6.2 }  // Stufe 20–25 (Haus5.glb)
+    ];
+
+    const mountHutTemplate = (template: NormalizedStaticGlbTemplate) => {
+      if (token !== this.hutGlbLoadToken) return;
+      const previousTier = this.hutGlbLoadedTier;
+      if (this.hutGlbGroup) {
+        hutRig.root.remove(this.hutGlbGroup);
+        this.hutGlbGroup = null;
+      }
+      const tierFit =
+        RESIDENTIAL_TIER_FIT[Math.max(0, Math.min(RESIDENTIAL_TIER_FIT.length - 1, targetTier - 1))] ||
+        RESIDENTIAL_TIER_FIT[0];
+      const instance = createFittedModelInstance(template, {
+        targetFootprint: tierFit.targetFootprint,
+        maxHeight: tierFit.maxHeight,
+        rotationY: 0,
+        castShadow: !this.isSoftGl,
+        receiveShadow: true,
+        layer: 0
+      });
+      instance.position.set(0, 0, 0);
+      instance.visible = false;
+      hutRig.root.add(instance);
+      this.hutGlbGroup = instance;
+      this.hutGlbLoadedTier = targetTier;
+      if (previousTier > 0 && previousTier !== targetTier) {
+        hutRig.evolvePop = 1.0;
+      }
+      this.refreshHutVisibility();
+    };
+
+    const cached = getCachedBuildingModelTemplate(modelUrl);
+    if (cached) {
+      mountHutTemplate(cached);
+      return;
+    }
+
+    // Keep procedural hut fallback visible while the new tier GLB loads or if loading fails
+    if (this.hutGlbGroup) {
+      hutRig.root.remove(this.hutGlbGroup);
+      this.hutGlbGroup = null;
+      this.hutGlbLoadedTier = 0;
+    }
+    this.refreshHutVisibility();
+
+    void loadBuildingModelTemplate(modelUrl, this.maxAniso).then((template) => {
+      if (token !== this.hutGlbLoadToken) return;
+      if (template) {
+        mountHutTemplate(template);
+      } else {
+        this.hutGlbLoadedTier = 0;
+        this.refreshHutVisibility();
+      }
+    });
   }
 
   public setVisible(visible: boolean): void {
@@ -4013,7 +4073,7 @@ class Village3DController implements Village3DAPI {
     if (this.hemiLight && this.keyLight) {
       _colorB.setHex(isColdStorm ? 0x7cb8e8 : isAshStorm ? 0xc28a62 : 0x9fb8d8);
       this.hemiLight.color.lerp(_colorB, Math.min(1, dt * 2.2));
-      this.keyLight.intensity = THREE.MathUtils.damp(this.keyLight.intensity, isAshStorm ? 1.15 : 1.48, 2.5, dt);
+      this.keyLight.intensity = THREE.MathUtils.damp(this.keyLight.intensity, isAshStorm ? 1.35 : 1.75, 2.5, dt);
     }
 
     // Animate visible buildings + hover polish + 3D model swap pop pulse
@@ -4089,33 +4149,16 @@ class Village3DController implements Village3DAPI {
       this.emberInst.instanceMatrix.needsUpdate = true;
     }
 
-    // Calm 2.5D idle motion & ambient particles for custom Signalfeuer skin (strictly bottom-anchored, zero GC)
-    if (this.bonfireSkinGroup && this.bonfireSkinGroup.visible) {
-      if (this.bonfireSkinPivot) {
-        const breathe = Math.sin(t * 1.35) * 0.007;
-        this.bonfireSkinPivot.scale.set(1 - breathe * 0.35, 1 + breathe, 1);
-        this.bonfireSkinPivot.rotation.z = Math.sin(t * 0.85) * 0.0055;
-      }
-      for (let i = 0; i < this.bonfireSkinParticles.length; i++) {
-        const p = this.bonfireSkinParticles[i];
-        const cycle = (t * p.speed + p.phase) % 1;
-        const fade = Math.sin(cycle * Math.PI);
-        p.mesh.position.set(
-          p.baseX + Math.sin(t * 1.9 + p.phase) * 0.12,
-          p.baseY + cycle * p.rise,
-          p.baseZ + Math.cos(t * 1.6 + p.phase) * 0.08
-        );
-        p.mesh.rotation.y = t * 1.4 + p.phase;
-        p.mesh.scale.setScalar(Math.max(0.01, 0.55 + fade * 0.75));
-      }
-    }
-
     // Subtle lava fissure pulse
     for (let i = 0; i < this.lavaPools.length; i++) {
       this.lavaPools[i].position.y = 0.025 + Math.sin(t * 1.8 + i) * 0.008;
     }
 
-    this.renderer.render(this.scene, this.camera);
+    try {
+      this.renderer.render(this.scene, this.camera);
+    } catch (err) {
+      console.warn('[Village3D] Render-Fehler abgefangen (Loop läuft weiter):', err);
+    }
     this.updateLabelPositions();
     this.scheduleNextFrame();
   }
