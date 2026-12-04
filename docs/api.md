@@ -1,16 +1,24 @@
 # Dinosaur Survival — Spielserver-API Dokumentation (v1)
 
-Diese dokumentierte HTTP- & WebSocket-API wird gemeinsam vom **Web-Client (React + TypeScript + Three.js)** und vom zukünftigen **Unity-Client (C#)** genutzt.
+Diese dokumentierte HTTP- & WebSocket-API wird gemeinsam vom **Web-Client (React + TypeScript + Three.js)** und von den späteren Android-, iOS- und Steam-Clients (Verpackungen desselben Web-Clients) genutzt.
 
 - **Basis-URL (Entwicklung / Cloud Run):** `https://<host>` (lokal `http://localhost:3000`)
 - **Echtzeit-WebSocket:** `wss://<host>/ws`
 - **Authentifizierung:** `Authorization: Bearer <token>`
-  - **Google/Firebase-Konto:** Reguläres Firebase Auth ID-Token (`user.getIdToken()` im Web-SDK oder Firebase Unity SDK). Der Server prüft die RS256-Signatur kryptographisch gegen Googles öffentliche Zertifikate (ohne IAM-Abhängigkeit).
+  - **Google/Firebase-Konto:** Reguläres Firebase Auth ID-Token (`user.getIdToken()` im Web-SDK). Der Server prüft die RS256-Signatur kryptographisch gegen Googles öffentliche Zertifikate (ohne IAM-Abhängigkeit).
   - **Gast-Modus:** Signiertes HMAC-SHA256-Gasttoken über `POST /api/v1/auth/guest` (wird im Client nur im Arbeitsspeicher gehalten).
 
 ---
 
 ## 1. Gesundheit & Server-Uhr
+
+### `GET /api/v1/time`
+
+Liefert nur die Serverzeit. Der Client gleicht damit seine Spieluhr (`gameNow()`) ab, damit das Umstellen der Geräteuhr keinen Vorteil bringt.
+
+```json
+{ "ok": true, "serverTimeMs": 1795730000000 }
+```
 
 ### `GET /api/v1/health`
 Liefert Serverstatus, Serverzeit (`serverTimeMs`), Online-Spielerzahl und Speicherstatus.
@@ -18,7 +26,7 @@ Liefert Serverstatus, Serverzeit (`serverTimeMs`), Online-Spielerzahl und Speich
 ## 2. Zentrale Spielkonfiguration (Single Source of Truth)
 
 ### `GET /api/v1/config`
-Liefert verbindliche Konstanten für Web und Unity:
+Liefert verbindliche Konstanten für alle Clients:
 - `maxLevel` (`25`), `marchQueueUnlockLevels` (`[1, 4, 9, 15, 21]`), `worldGrid` (`48 × 27`), Gebäude-Formeln und die 8 Dinosaurier-Arten inkl. Beute-Tabellen.
 
 ## 3. Gast-Sitzung & Konto-Migration
@@ -26,11 +34,13 @@ Liefert verbindliche Konstanten für Web und Unity:
 ### `POST /api/v1/auth/guest`
 Erzeugt oder erneuert eine kryptographisch signierte Gast-Sitzung.
 ```json
-{ "existingGuestUid": "guest_optional" }
+{ "existingGuestUid": "guest_optional", "recoveryKey": "optional, nur zusammen mit existingGuestUid" }
 ```
+Ohne gültigen `recoveryKey` vergibt der Server **immer eine neue Kennung**. Eine bestehende Kennung wird nur mit dem Schlüssel erneuert, den der Server beim ersten Gastzugang ausgegeben hat. Der Schlüssel gehört nur ins eigene Gerät.
+
 Antwort:
 ```json
-{ "ok": true, "uid": "guest_...", "token": "guest.<payload>.<sig>", "expiresAtMs": 1798322000000, "serverTimeMs": 1795730000000 }
+{ "ok": true, "uid": "guest_...", "token": "guest.<payload>.<sig>", "expiresAtMs": 1798322000000, "recoveryKey": "...", "isNewIdentity": false, "serverTimeMs": 1795730000000 }
 ```
 
 ### `POST /api/v1/world/migrate-guest` *(Bearer: Firebase ID-Token erforderlich)*
