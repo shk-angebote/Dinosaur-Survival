@@ -1,0 +1,126 @@
+# CLAUDE.md – Übergabe für Claude Code (Projekt Ashvale Tribes)
+
+Diese Datei wird von Claude Code automatisch gelesen. Sie fasst zusammen, was in der bisherigen Arbeit (im Chat) beschlossen, geändert und gefunden wurde. Stand: 4. Dezember 2026.
+
+## 1. Projekt
+
+**Ashvale Tribes** ist ein 3D-Multiplayer-Aufbaustrategiespiel in einer prähistorischen Welt mit Dinosauriern (Spielprinzip ähnlich wie Whiteout Survival, aber eigene grafische Identität, isometrische 3D-Ansicht).
+
+- Technik: Three.js, React 19, Vite, TypeScript/JavaScript, Express, WebSockets (`ws`), Firebase.
+- Der Prototyp wurde mit Google AI Studio erstellt. **Er wird weiterentwickelt, nicht neu gebaut.**
+- GitHub: https://github.com/shk-angebote/Dinosaur-Survival (Arbeitsbranch `alpha-0.1`, `main` steuert die Live-Seite https://dinosurvival.dpdns.org/ über GitHub Pages).
+- Ziel: echtes **Crossplay** (Browser, Android, iOS, Steam) mit gemeinsamer Spielwelt. Veröffentlichungsreihenfolge: Alpha 0.1 Browser, Alpha 0.2 Android, Beta 0.5 iOS, Beta 0.8 Steam, Version 1.0 gemeinsam.
+
+## 2. Wer arbeitet hier, und wie? (verbindliche Regeln)
+
+Der Auftraggeber ist **kein ausgebildeter Programmierer**. Deshalb:
+
+1. Technische Dinge verständlich erklären, Fachbegriffe vermeiden, begründen, warum etwas nötig ist.
+2. In **kleinen, nachvollziehbaren Schritten** arbeiten. Nicht mehrere kritische Systeme gleichzeitig ändern.
+3. **Vor größeren Änderungen** Auswirkungen erklären und auf Freigabe warten. Grundlegende Architekturentscheidungen nie allein treffen, sondern Vor- und Nachteile nennen.
+4. Kein unnötiger Neubau, keine großen unkontrollierten Umbauten, **keine bestehende Funktion ohne Zustimmung entfernen**.
+5. **Keine Platzhalter als fertige Funktion ausgeben.** Ehrlich trennen zwischen: Fertig, Teilweise fertig, Nur visuell vorhanden, Platzhalter, Fehlerhaft, Nicht vorhanden. Fakten, Annahmen und Empfehlungen getrennt nennen.
+6. **Kostenpflichtige Dienste oder Abonnements nie ohne ausdrückliche Zustimmung** aktivieren. Neue Pakete nur mit Begründung und Kostenangabe.
+7. Bei größeren Aufgaben eine **grobe Schätzung der API-Kosten und des Aufwands** nennen. API-Guthaben ist begrenzt (ca. 100 US-Dollar in Claude Code, davor wurden ca. 150–190 Dollar im Chat verbraucht, geschätzt).
+8. Vor größeren Änderungen einen **Git-Commit** (wiederherstellbarer Stand). Auf `alpha-0.1` arbeiten, nicht auf `main`.
+9. **Keine Zugangsdaten, API-Schlüssel oder `.env`-Dateien in Git.** `data/` ist absichtlich nicht in Git (enthält die lokale Welt und `data/.session-secret`).
+10. Bestehende Spielstände und Daten dürfen nicht unbeabsichtigt verloren gehen.
+11. Jede wichtige Änderung **testen** (`npm run lint`, `npm test`, Spiel im Browser anspielen) und dem Auftraggeber sagen, wie er sie selbst prüfen kann (Windows, einfache Schritte).
+12. Antworten auf Deutsch.
+
+Der Auftraggeber testet **allein**, es gibt keine fremden Spieler, deren Daten erhalten bleiben müssten.
+
+## 3. Verbindliche Entscheidungen
+
+- **Der eigene Spielserver (`server.ts`) ist die zentrale Datenschicht.** Firebase bleibt für die Anmeldung (Google, Gast). Ob Firestore als Datenbank dahinter dient, wird erst mit dem Hosting entschieden (Aufgabe 5b/6).
+- **Unity ist nicht geplant.** Crossplay läuft über Web-Technik (Capacitor für Android/iOS, Electron oder Tauri für Steam). Noch nicht festgelegt, vor dem Start von Alpha 0.2 prüfen.
+- **Erst lokal weiterarbeiten.** Hosting/Datenbank-Wahl ist verschoben (Weg 1: nur lokal, keine Hosting-Kosten). Kein kostenpflichtiger Dienst ohne Zustimmung.
+- Spielregeln gehören langfristig **auf den Server**. Der Browser darf keine verbindlichen Werte bestimmen (Ressourcen, Kämpfe, Bauzeiten, Produktion).
+
+## 4. Befehle (Windows, Ordner `G:\Games\Ashvale Tribes\alpha-0.1`)
+
+| Zweck | Befehl |
+|---|---|
+| Installieren | `npm install --legacy-peer-deps` (ohne die Option gibt es einen `ERESOLVE`-Konflikt bei `esbuild`; der GitHub-Ablauf nutzt dieselbe Option) |
+| Spiel und Server starten | `npm run dev` (startet `tsx server.ts`, Adresse `http://localhost:3000`) |
+| Typprüfung | `npm run lint` (`tsc --noEmit`) |
+| Automatische Tests | `npm test` (Node-Testläufer über `tsx`, 38 Tests in `tests/`) |
+
+Hinweise: Windows fragt beim ersten Start wegen der Firewall. Der Server lauscht auf `0.0.0.0`, lokal reicht „Abbrechen“. Das Fenster, in dem der Server läuft, muss offen bleiben.
+
+## 5. Architektur in Kürze
+
+**Drei Schichten laufen nebeneinander:**
+
+1. **Spiel im Browser:** fast die gesamte Spiellogik steckt in `src/game/gameRuntime.js` (**ca. 24.400 Zeilen, reines JavaScript**). Spielstand im Browserspeicher (`localStorage`). 3D-Ansichten: `src/village3d.ts` (Dorf), `src/worldmap3d.ts` (Weltkarte). Oberfläche: React-Komponenten in `src/components/`.
+2. **Spielserver `server.ts` (ca. 3.300 Zeilen):** Express plus WebSocket (`/ws`), rund 60 Schnittstellen (Weltkarte, Siedlungen, Märsche, Chat, Handel, Vulkan, Allianzen, Gruppenangriffe). Beschrieben in `docs/api.md`. Hilfsmodule in `src/server/` (`worldStore.ts`, `worldPersistence.ts`, `firebaseTokenVerifier.ts`, `requestGuards.ts`).
+3. **Firebase/Firestore direkt aus dem Browser:** `src/services/firebaseClient.ts` schreibt Siedlungen, Märsche, Chat, Handel; Regeln in `firestore.rules`. **Zweiter, paralleler Datenweg zum Server** (soll mit Aufgabe 12 abgeschafft werden).
+
+**Gemeinsamer Code (Server und Browser):** `src/shared/` (`gameEngine.ts`, `gameConfig.ts`, `apiTypes.ts`, `rallyEngine.ts`, `allianceConfig.ts`, Übersetzungen `i18n*.ts`). Das ist die einzige Quelle der Spielregeln und soll es bleiben.
+
+**Client-Zugriff auf den Server:** `src/services/gameApiClient.ts`, `src/multiplayerBridge.ts` (ca. 3.200 Zeilen, Verbindung zwischen Spiel und Server).
+
+**Spieluhr:** Im Client-Code **immer `gameNow()` aus `src/game/gameClock.ts` statt `Date.now()` verwenden** (Serverzeit statt Geräteuhr). Ausnahmen: `src/services/firebaseClient.ts` (Firestore-Regeln prüfen `request.time`), `src/services/localAllianceStore.ts`, kleine Bedienanimationen (`SwipeableTabStrip.tsx`), `App.tsx` (nonce).
+
+## 6. Stand der Arbeit (Aufgaben aus dem Entwicklungsplan)
+
+Der Plan hat die Aufgaben 1–15 (Etappe 1: 1–8, Etappe 2: 9–12, Etappe 3: 13–15).
+
+| Aufgabe | Inhalt | Stand |
+|---|---|---|
+| 1 | Branch `alpha-0.1` auf GitHub | erledigt |
+| 2 | Spiel lokal starten, Testliste | erledigt (alle 11 Punkte vom Auftraggeber als „funktioniert“ gemeldet: Start, Bauen, Verbessern, Ressourcen, Neuladen, Forschung, Truppen, Dino-Jagd, Weltkarte, Mehrspieler-Anzeige, Allianz) |
+| 3 | **Gast-Sicherheitslücke**: Gast-Kennung konnte ohne Nachweis übernommen werden. Jetzt gibt der Server einen Wiederherstellungsschlüssel aus (`firebaseTokenVerifier.ts`, `/api/v1/auth/guest`) | umgesetzt und vom Auftraggeber bestätigt (Spielstand da, Bauen geht) |
+| 4 | **Server-Grundschutz** (`requestGuards.ts`): Anfragelimits, Zugriffsbeschränkung (CORS) auf bekannte Webseiten, WebSocket-Grenzen, Pflicht-Geheimnis `GAME_SESSION_SECRET` im Produktivbetrieb. Dazu klarere Chat-Fehlermeldung bei Limit (`ApiRateLimitError`) | umgesetzt und bestätigt |
+| 5a | **Datensicherung** (`worldPersistence.ts`): defekte Weltdatei wird aufgehoben statt überschrieben, automatische Backups in `data/backups`, Warnung bei Obergrenze von 500 Spielerständen | geliefert, **Rückmeldung des Auftraggebers noch offen** |
+| 7 | **Serverzeit** (`gameClock.ts`, `GET /api/v1/time`): alle Zeitberechnungen im Client laufen über `gameNow()` | geliefert, **Rückmeldung noch offen** |
+| 8 | Aufräumen (Paketname `ashvale-tribes`, Unity-Verweise aus Kommentaren entfernt), 38 Tests in `tests/`, `docs/abhaengigkeiten.md` | geliefert, **Rückmeldung noch offen** |
+
+**Wichtig:** Die Änderungen der Aufgaben 3–8 wurden bisher als ZIP-Dateien in den lokalen Ordner kopiert. Ob sie schon nach GitHub committet sind, vor dem Weiterarbeiten prüfen (`git status`). Ein Test-Lauf von `npm run lint` und `npm test` auf dem Rechner des Auftraggebers steht aus. Im Chat-Umfeld liefen alle 38 Tests erfolgreich, den Typ-Check konnte man dort nicht ausführen.
+
+## 7. Offene Aufgaben (Reihenfolge und Schätzung)
+
+| Nr. | Aufgabe | grobe API-Kosten |
+|---|---|---|
+| 5b | Echte Datenbank statt Datei (Firestore über `firebase-admin` oder SQLite). **Auswahl hängt am Hosting, vorher mit dem Auftraggeber entscheiden** | 20–45 $ |
+| 6 | Hosting festlegen, Server veröffentlichen, `VITE_API_BASE_URL` im Build setzen. **Nur nach ausdrücklicher Zustimmung zu Kosten** (Cloud Run grob 40–50 $/Monat bei Dauerbetrieb, lt. Preisliste gerechnet, VPS geschätzt 5–10 €, nicht geprüft) | 10–25 $ |
+| 9a | Wirtschaftsdaten (Ressourcen, Gebäude, Warteschlangen) pro Spieler **auf dem Server** führen, Browser liest erst nur mit | 20–40 $ |
+| 9b | Gebäude bauen/verbessern über den Server (vorhandenes `validateBuildingUpgrade` in `gameEngine.ts` nutzen; der Server-Endpunkt `/api/v1/economy/validate-build` existiert, wird aber vom Spiel nie aufgerufen) | 40–90 $ |
+| 9c | Produktion und Offline-Fortschritt am Server berechnen | 40–90 $ |
+| 9d | Truppenausbildung über den Server | 40–90 $ |
+| 9e | Forschung über den Server | 30–70 $ |
+| 10 | Dino-Kampf vollständig serverseitig (heute meldet der Browser die Truppenstärke, ohne Serverantwort entscheidet ein Zufallswurf im Browser; siehe `gameRuntime.js` um Zeile 5600–5700) | 25–60 $ |
+| 11 | `POST /api/v1/player/save` darf keine Spielwerte mehr überschreiben | 15–35 $ |
+| 12 | Nur noch ein Datenweg (Firestore-Schreibzugriffe aus dem Browser abschalten, `firestore.rules` anpassen) | 30–70 $ |
+| 13 | Charakter erstellen, Serverauswahl (Liste, Charaktere pro Server) | 25–60 $ |
+| 14 | Mobile Leistung messen (Modelle ca. 10 MB, große Texturen) | 10–25 $ |
+| 15 | Mehrspieler-Test mit zwei Browsern, Alpha-Testbericht | 10–25 $ |
+
+Jeder Teilschritt von Aufgabe 9 wird **einzeln** freigegeben und nach dem Test mit einem Commit eingefroren. **Nicht** `gameRuntime.js` auf einmal umbauen, sondern Bereich für Bereich, damit das Spiel durchgehend spielbar bleibt.
+
+**Bewusst nicht Teil von Alpha 0.1:** Startsequenz mit Dino-Angriff (der Dino soll später als Weltboss wiederkehren), Weltboss und weitere Events (Dodo-Jagd, Kampf um den Vulkan, PvP-Event), Eventkalender, Admin-Panel, Helden- und Forschungstiefe, Chat-Übersetzer, Shops mit drei Währungen, Android, iOS, Steam. Die Architektur soll sie später aufnehmen können.
+
+## 8. Bekannte Risiken und Stolpersteine
+
+- **Spiellogik liegt im Browser** (`gameRuntime.js`) und ist manipulierbar. Das ist das größte offene Sicherheitsproblem. Behebung durch Aufgaben 9–11.
+- **Reset-Version:** Beim Laden werden Siedlungen auf Startwerte zurückgesetzt, wenn die interne `CLEAN_START_RESET_VERSION` nicht passt. Beim Ändern dieser Version gehen Fortschritte verloren. Nur bewusst ändern.
+- **Obergrenzen im Server-Speicher:** nur 500 aktivste Spielerstände, 100 Chatnachrichten, 200 Handelsangebote werden in die Weltdatei geschrieben. Bei mehr als 500 Spielerständen gehen die ältesten beim Neustart verloren (der Server warnt). Muss vor Live-Betrieb auf eine Datenbank.
+- **`npm start` (Produktivstart) ungeprüft:** Das Skript startet `server.ts` direkt mit Node, aber ein Teil des gemeinsamen Codes importiert ohne Dateiendung (z. B. `./i18n`), was Node allein nicht auflösen kann. In der Entwicklung läuft alles über `tsx`. Vor einer Veröffentlichung prüfen, ob `npm start` überhaupt funktioniert.
+- **Live-Seite ist statisch (GitHub Pages).** Der Build setzt `VITE_API_BASE_URL` nicht, also fehlt dort vermutlich ein Server. Die Spieluhr fällt dann auf die Geräteuhr zurück.
+- **Zwei Datenwege** (Server und Firestore) für Siedlungen, Märsche, Chat, Handel. Nicht neue Funktionen auf beiden aufbauen.
+- **Alte Gast-Konten** wurden mit Aufgabe 3 einmalig ungültig (neue Kennung). Alte Karteileichen in der lokalen Testwelt sind unkritisch.
+- **Kein Typschutz in `gameRuntime.js`** (reines JavaScript). Änderungen dort besonders sorgfältig testen.
+- Die Ordner `.aistudio/` und die README stammen aus AI Studio. Sie enthalten alte Pläne (u. a. zu Unity), die **nicht** gelten.
+- Kosten: `gameRuntime.js` nicht komplett einlesen, sondern gezielt mit Suche (`grep`) und Zeilenbereichen arbeiten.
+
+## 9. Sicherheitsgrundsätze beim Programmieren
+
+- Der Client darf keine verbindlichen Spielwerte bestimmen. Server prüft Kosten, Voraussetzungen, Zeiten und Kampfergebnisse mit **eigenen** Daten, nicht mit Zahlen aus der Anfrage.
+- Zeit kommt vom Server (`serverTimeMs`), nicht von der Geräteuhr.
+- Eingaben immer prüfen (Länge, Format). Fremde Kennungen nie vertrauen. Geheimnisse nur über Umgebungsvariablen.
+- Neue Schnittstellen bekommen Anfragelimits (siehe `src/server/requestGuards.ts`).
+- Neue Funktionen mit einem Test in `tests/` absichern, wo es sich um reine Regeln oder Serverlogik handelt.
+
+## 10. Sprache und Stil
+
+Deutsch, einfache Sprache, Schritt-für-Schritt-Anleitungen für Windows. Nach jedem Arbeitspaket: Was wurde geändert, welche Dateien, welche Auswirkung, wie wurde getestet, wie prüft der Auftraggeber es selbst, aktualisierte Kostenschätzung.
