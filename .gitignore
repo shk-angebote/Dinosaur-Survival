@@ -1,10 +1,21 @@
+# dependencies
 node_modules/
 build/
 dist/
 coverage/
+
+# OS files
 .DS_Store
 *.log
+
+# env files
 .env*
 !.env.example
+
+# project data (local world, session secret)
 data/
+
+# AI Studio artifacts (not part of the project)
+.aistudio/
+Neuer Ordner/
 
