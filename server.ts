@@ -513,6 +513,22 @@ async function startServer() {
     });
   });
 
+  // 4.5 Serverseitige Wirtschaftsdaten lesen (nur eigene, aus Anmelde-Token)
+  app.get('/api/v1/economy/state', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Authentifizierung erforderlich.' });
+      return;
+    }
+    const uid = identity.uid;
+    const economy = worldStore.getPlayerEconomy(uid);
+    res.json({
+      ok: true,
+      economy,
+      serverTimeMs: Date.now(),
+    });
+  });
+
   // 5. Gast-Siedlung & Spielstand atomar auf verifiziertes Google/Firebase-Konto übertragen
   app.post('/api/v1/world/migrate-guest', async (req, res) => {
     const identity = await verifyBearerHeader(req.headers.authorization);

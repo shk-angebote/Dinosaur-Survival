@@ -29,6 +29,7 @@ import {
   type WorldSettlementDTO,
   type WorldTradeDTO,
   type WorldVolcanoStateDTO,
+  type EconomyStateDTO,
 } from '../shared/apiTypes.ts';
 import {
   ALLIANCE_TERRITORY_FIELD_SIZE,
@@ -39,6 +40,7 @@ import {
 } from '../shared/allianceConfig.ts';
 import { getChunkKey, getStaticWorldTileState, TILE_FREE } from '../shared/gameEngine.ts';
 import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs.ts';
+import { createEmptyEconomyState } from './economy.ts';
 
 export const VOLCANO_CYCLE_INTERVAL_MS = 28 * 24 * 60 * 60 * 1000; // Exakt 4 Wochen (28 Tage)
 export const VOLCANO_BATTLE_DURATION_MS = 6 * 60 * 60 * 1000; // 6 Stunden epische Server-Vulkanschlacht pro Zyklus
@@ -58,6 +60,7 @@ export interface PersistedPlayerSave {
   schemaVersion: number;
   tribeName: string;
   state: Record<string, unknown>;
+  economy?: EconomyStateDTO;
   updatedAt: number;
 }
 
@@ -576,6 +579,12 @@ export class PersistentWorldStore {
       return null;
     }
     return save;
+  }
+
+  getPlayerEconomy(uid: string): EconomyStateDTO {
+    const save = this.playerSaves.get(uid);
+    if (!save?.economy) return createEmptyEconomyState(Date.now());
+    return save.economy;
   }
 
   upsertPlayerSave(save: PersistedPlayerSave): boolean {

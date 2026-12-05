@@ -3,6 +3,35 @@
  * Node.js-Spielserver (Cloud Run) und alle Clients (Web, Android, iOS, Steam).
  */
 
+export interface BuildingLevelDTO {
+  level: number;
+  workers: number;
+}
+
+export interface BuildQueueEntryDTO {
+  buildingKey: string;
+  startedAt: number;
+  completesAt: number;
+}
+
+export interface EconomyStateDTO {
+  resources: Record<ResourceKey, number>;
+  buildings: Record<string, BuildingLevelDTO>;
+  queues: {
+    builds: BuildQueueEntryDTO[];
+  };
+  lastUpdatedAt: number;
+}
+
+export interface PlayerSaveDTO {
+  uid: string;
+  schemaVersion: number;
+  tribeName: string;
+  state: Record<string, unknown>;
+  economy?: EconomyStateDTO;
+  updatedAt: number;
+}
+
 export type ResourceKey = 'meat' | 'wood' | 'stone' | 'fur';
 export type TroopKey = 'slinger' | 'clubman' | 'dinorider';
 export type HeroRole = 'Nahkampf' | 'Tank' | 'Fernkampf';
