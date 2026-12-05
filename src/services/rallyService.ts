@@ -9,6 +9,7 @@
  * - Phase C (Lazy Return): Kein Massen-Update fremder Spieler! Jeder Teilnehmer holt ab returnEndsAt genau 1x lokal/Cloud ab und markiert claimed=true.
  */
 
+import { gameNow } from '../game/gameClock';
 import {
   arrayUnion,
   collection,
@@ -102,7 +103,7 @@ function parseParticipant(raw: Record<string, unknown>): RallyParticipantDTO {
     troops,
     totalTroops,
     power,
-    joinedAt: Math.max(0, Math.floor(Number(raw.joinedAt || Date.now()))),
+    joinedAt: Math.max(0, Math.floor(Number(raw.joinedAt || gameNow()))),
     claimed: Boolean(raw.claimed),
   };
 }
@@ -138,8 +139,8 @@ function parseBattleResult(raw: unknown): RallyBattleResultDTO | null {
     totalRallyPower: Math.max(0, Math.round(Number(br.totalRallyPower || 0))),
     targetPower: Math.max(1, Math.round(Number(br.targetPower || 1))),
     lossRate: Math.min(1, Math.max(0, Number(br.lossRate || 0))),
-    battleTimestamp: Math.max(0, Math.floor(Number(br.battleTimestamp || Date.now()))),
-    returnEndsAt: Math.max(0, Math.floor(Number(br.returnEndsAt || Date.now()))),
+    battleTimestamp: Math.max(0, Math.floor(Number(br.battleTimestamp || gameNow()))),
+    returnEndsAt: Math.max(0, Math.floor(Number(br.returnEndsAt || gameNow()))),
     participantOutcomes,
   };
 }
@@ -150,7 +151,7 @@ export function parseRallyDoc(id: string, d: Record<string, unknown>): RallyDTO 
     .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === 'object'))
     .map(parseParticipant);
 
-  const createdAt = Math.max(1, Math.floor(Number(d.createdAt || Date.now())));
+  const createdAt = Math.max(1, Math.floor(Number(d.createdAt || gameNow())));
   const gatherEndsAt = Math.max(createdAt, Math.floor(Number(d.gatherEndsAt || createdAt + 180000)));
   const maxTroopCapacity = clampInt(
     Number(d.maxTroopCapacity || DEFAULT_RALLY_MAX_CAPACITY),
@@ -411,7 +412,7 @@ export async function startAllianceRally(input: StartRallyInput): Promise<RallyA
     return { ok: false, error: `Truppenanzahl überschreitet das Rally-Limit (${maxCap.toLocaleString('de-DE')}).` };
   }
 
-  const now = Date.now();
+  const now = gameNow();
   const gatherDurationMs = clampInt(input.gatherDurationMs, 15000, 30 * 60 * 1000);
   const marchDurationMs = clampInt(input.marchDurationMs || DEFAULT_RALLY_MARCH_MS, 5000, 3600000);
   const returnDurationMs = clampInt(input.returnDurationMs || DEFAULT_RALLY_RETURN_MS, 5000, 3600000);
@@ -485,14 +486,14 @@ export async function startAllianceRally(input: StartRallyInput): Promise<RallyA
 
 /**
  * Phase A — Rally beitreten:
- * Vorabprüfung: Date.now() < gatherEndsAt & currentTroopCount + joinCount <= maxTroopCapacity.
+ * Vorabprüfung: gameNow() < gatherEndsAt & currentTroopCount + joinCount <= maxTroopCapacity.
  * Schreibt per arrayUnion(...) und increment(joinCount) genau 1x ins Rally-Dokument.
  */
 export async function joinAllianceRally(input: JoinRallyInput): Promise<RallyActionResult> {
   const { rally } = input;
   const cleanTroops = sanitizeRallyTroops(input.troops);
   const joinCount = sumRallyTroops(cleanTroops);
-  const now = Date.now();
+  const now = gameNow();
 
   if (joinCount <= 0) {
     return { ok: false, error: 'Bitte mindestens 1 Einheit zum Beitreten auswählen.' };
@@ -592,14 +593,14 @@ export async function joinAllianceRally(input: JoinRallyInput): Promise<RallyAct
 /**
  * Phase B — Einmalige Kampfauswertung (March & Resolution):
  * Nutzt Firestore runTransaction(db, ...), um status zuerst atomar auf 'evaluating' zu sperren,
- * sobald Date.now() >= (gatherEndsAt + marchDurationMs) gilt, und schreibt danach exakt einmal
+ * sobald gameNow() >= (gatherEndsAt + marchDurationMs) gilt, und schreibt danach exakt einmal
  * das vollständige battleResult + status='resolved' + returnEndsAt.
  */
 export async function evaluateAndResolveRallyIfDue(
   rally: RallyDTO,
   authToken?: string | null
 ): Promise<RallyActionResult> {
-  const now = Date.now();
+  const now = gameNow();
   if (!isRallyDueForResolution(rally, now)) {
     return { ok: false, alreadyHandled: true };
   }
@@ -622,7 +623,7 @@ export async function evaluateAndResolveRallyIfDue(
           if (current.status !== 'gathering' && current.status !== 'marching') {
             return null; // Ein anderer Client wertet bereits aus oder hat abgeschlossen
           }
-          if (Date.now() < current.gatherEndsAt + current.marchDurationMs) {
+          if (gameNow() < current.gatherEndsAt + current.marchDurationMs) {
             return null;
           }
           tx.update(ref, { status: 'evaluating' });
@@ -634,7 +635,7 @@ export async function evaluateAndResolveRallyIfDue(
         }
 
         // Schritt 2: Deterministische Kampfformel & 1x Schreiben des Endergebnisses
-        const { battleResult, updatedTarget } = evaluateRallyCombat(lockedRally, Date.now());
+        const { battleResult, updatedTarget } = evaluateRallyCombat(lockedRally, gameNow());
         await updateDoc(ref, {
           status: 'resolved',
           battleResult,
@@ -683,10 +684,10 @@ export async function evaluateAndResolveRallyIfDue(
     const idx = list.findIndex((r) => r.rallyId === rally.rallyId);
     if (idx < 0) return { ok: false, alreadyHandled: true };
     const current = list[idx];
-    if (!isRallyDueForResolution(current, Date.now())) {
+    if (!isRallyDueForResolution(current, gameNow())) {
       return { ok: true, alreadyHandled: true };
     }
-    const { battleResult, updatedTarget } = evaluateRallyCombat(current, Date.now());
+    const { battleResult, updatedTarget } = evaluateRallyCombat(current, gameNow());
     const resolved: RallyDTO = {
       ...current,
       status: 'resolved',
@@ -704,7 +705,7 @@ export async function evaluateAndResolveRallyIfDue(
 /**
  * Phase C — Lazy Truppenrückkehr (Lazy Return / Claim):
  * Wird niemals für fremde Spieler ausgeführt!
- * Prüft atomar, ob Date.now() >= returnEndsAt und participant.claimed === false,
+ * Prüft atomar, ob gameNow() >= returnEndsAt und participant.claimed === false,
  * markiert participants[i].claimed = true im Rally-Dokument und liefert das eigene Outcome
  * zurück, damit der Caller exakt 1 Update auf das eigene Spielerprofil ausführen kann.
  */
@@ -714,7 +715,7 @@ export async function claimOwnRallyReturn(params: {
   authToken?: string | null;
 }): Promise<RallyActionResult> {
   const { rally, playerId } = params;
-  const now = Date.now();
+  const now = gameNow();
   if (!canPlayerClaimRally(rally, playerId, now)) {
     return { ok: false, alreadyHandled: true };
   }
@@ -736,7 +737,7 @@ export async function claimOwnRallyReturn(params: {
           if (!snap.exists()) return null;
           const current = parseRallyDoc(snap.id, snap.data() as Record<string, unknown>);
           if (current.status !== 'resolved' || !current.battleResult) return null;
-          if (Date.now() < current.battleResult.returnEndsAt) return null;
+          if (gameNow() < current.battleResult.returnEndsAt) return null;
 
           const pIdx = current.participants.findIndex((p) => p.playerId === playerId);
           if (pIdx < 0 || current.participants[pIdx].claimed) return null;
@@ -797,7 +798,7 @@ export async function claimOwnRallyReturn(params: {
     const idx = list.findIndex((r) => r.rallyId === rally.rallyId);
     if (idx < 0) return { ok: false, alreadyHandled: true };
     const current = list[idx];
-    if (!canPlayerClaimRally(current, playerId, Date.now())) {
+    if (!canPlayerClaimRally(current, playerId, gameNow())) {
       return { ok: false, alreadyHandled: true };
     }
     const outcome = current.battleResult!.participantOutcomes[playerId];

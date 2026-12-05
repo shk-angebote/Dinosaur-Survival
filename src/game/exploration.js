@@ -7,6 +7,7 @@
  * für den Reiter „Erkundung“ im Wildnis-Tab. Der eigentliche Kampf (Server-Aufruf, Beute
  * gutschreiben, Speichern) läuft in gameRuntime.js.
  */
+import { gameNow } from './gameClock';
 import {
   EXPLORATION_IDLE_CAP_HOURS,
   EXPLORATION_MAX_STAGE,
@@ -17,12 +18,12 @@ import {
 
 const TROOP_KEYS = ['slinger', 'clubman', 'dinorider'];
 
-export function createInitialExploration(now = Date.now()) {
+export function createInitialExploration(now = gameNow()) {
   return { highestCleared: 0, idleSince: now, battles: 0, wins: 0 };
 }
 
 /** Macht aus gespeicherten (evtl. alten oder kaputten) Daten einen gültigen Erkundungs-Stand. */
-export function normalizeExplorationState(raw, now = Date.now()) {
+export function normalizeExplorationState(raw, now = gameNow()) {
   const base = createInitialExploration(now);
   if (!raw || typeof raw !== 'object') return base;
   const highest = Math.max(0, Math.min(EXPLORATION_MAX_STAGE, Math.floor(Number(raw.highestCleared) || 0)));

@@ -3,9 +3,9 @@
  * den Welt-Chat und serverseitige Spieler-Spielstände (überlebt Server-Neustarts).
  */
 
-import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { FileWorldPersistence, type WorldPersistence } from './worldPersistence.ts';
 import {
   CLEAN_START_RESET_VERSION,
   INITIAL_SETTLEMENT_BONFIRE_LEVEL,
@@ -48,16 +48,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const DATA_DIR = path.resolve(__dirname, '../../data');
-const STATE_FILE = path.resolve(DATA_DIR, 'world-state.json');
-const TEMP_FILE = path.resolve(DATA_DIR, 'world-state.json.tmp');
 
-// Sicherheitsprüfung: Alle Dateipfade müssen strikt innerhalb von DATA_DIR liegen
-if (
-  !STATE_FILE.startsWith(DATA_DIR + path.sep) ||
-  !TEMP_FILE.startsWith(DATA_DIR + path.sep)
-) {
-  throw new Error('Ungültiger Datenverzeichnis-Pfad für WorldStore.');
-}
+/** Höchstzahl der Spielerstände, die in die Weltdatei geschrieben werden (die aktivsten zuerst). */
+const MAX_PERSISTED_PLAYER_SAVES = 500;
+const CAP_WARNING_INTERVAL_MS = 10 * 60 * 1000;
 
 export interface PersistedPlayerSave {
   uid: string;
@@ -180,8 +174,11 @@ export class PersistentWorldStore {
 
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private dirty = false;
+  private lastCapWarningMs = 0;
+  private readonly persistence: WorldPersistence;
 
-  constructor() {
+  constructor(persistence?: WorldPersistence) {
+    this.persistence = persistence || new FileWorldPersistence(DATA_DIR);
     this.loadFromDisk();
     this.ensureDefaultAllianceNodes(Date.now());
     this.recomputeAllianceNodeOwnership(Date.now());
@@ -228,11 +225,12 @@ export class PersistentWorldStore {
   }
 
   private loadFromDisk(): void {
+    // Wirft nur, wenn eine defekte Weltdatei nicht gesichert werden kann: dann startet der Server lieber nicht,
+    // als später die Daten zu überschreiben.
+    const loaded = this.persistence.load();
+    if (!loaded) return;
     try {
-      if (!fs.existsSync(STATE_FILE)) return;
-      const raw = fs.readFileSync(STATE_FILE, 'utf8');
-      if (!raw.trim()) return;
-      const parsed = JSON.parse(raw) as Partial<PersistedWorldSnapshot>;
+      const parsed = JSON.parse(loaded.raw) as Partial<PersistedWorldSnapshot>;
       const isCurrentResetSnapshot = parsed.resetVersion === CLEAN_START_RESET_VERSION;
       const nowMs = Date.now();
 
@@ -364,8 +362,12 @@ export class PersistentWorldStore {
           }
         }
       }
+      // Wurde aus einem Backup geladen, die Hauptdatei daraus neu schreiben.
+      if (loaded.source === 'backup') this.schedulePersist();
     } catch (err) {
       console.error('[WorldStore] Laden fehlgeschlagen, starte mit leerem Weltstand:', err);
+      // Den gelesenen Stand sofort sichern, bevor er beim nächsten Speichern überschrieben wird.
+      this.persistence.snapshotNow();
     }
   }
 
@@ -382,12 +384,19 @@ export class PersistentWorldStore {
     if (!this.dirty) return;
     this.dirty = false;
     try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
       const savesObj: Record<string, PersistedPlayerSave> = {};
-      // Begrenze gespeicherte Spielerstände auf 500 aktivste Einträge
+      // Begrenze gespeicherte Spielerstände auf die aktivsten Einträge (Grenze sichtbar melden)
       const sortedSaves = Array.from(this.playerSaves.entries())
         .sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0))
-        .slice(0, 500);
+        .slice(0, MAX_PERSISTED_PLAYER_SAVES);
+      const droppedSaves = this.playerSaves.size - sortedSaves.length;
+      if (droppedSaves > 0 && Date.now() - this.lastCapWarningMs > CAP_WARNING_INTERVAL_MS) {
+        this.lastCapWarningMs = Date.now();
+        console.warn(
+          `[WorldStore] ACHTUNG: ${droppedSaves} Spielerstände werden NICHT gespeichert (Grenze ${MAX_PERSISTED_PLAYER_SAVES}). ` +
+            'Sie gehen beim nächsten Neustart verloren. Vor dem Live-Betrieb muss der Speicher auf eine Datenbank umgestellt werden.'
+        );
+      }
       for (const [uid, save] of sortedSaves) {
         savesObj[uid] = save;
       }
@@ -417,8 +426,7 @@ export class PersistentWorldStore {
         allianceChats: allianceChatsObj,
         allianceNodes: Array.from(this.allianceNodes.values()),
       };
-      fs.writeFileSync(TEMP_FILE, JSON.stringify(payload), 'utf8');
-      fs.renameSync(TEMP_FILE, STATE_FILE);
+      this.persistence.save(JSON.stringify(payload));
     } catch (err) {
       console.error('[WorldStore] Speichern fehlgeschlagen:', err);
     }

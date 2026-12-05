@@ -1,3 +1,4 @@
+import { gameNow } from '../game/gameClock';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMultiplayer } from '../hooks/useMultiplayer';
 import type {
@@ -175,14 +176,14 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
   const [offerAmount, setOfferAmount] = useState<number>(25);
   const [supportCooldowns, setSupportCooldowns] = useState<Record<string, number>>({});
   const [nearbyNotice, setNearbyNotice] = useState<{ ok: boolean; text: string } | null>(null);
-  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const [nowTick, setNowTick] = useState<number>(() => gameNow());
   const logListRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    const hasActiveCooldown = Object.values(supportCooldowns).some((until) => until > Date.now());
+    const hasActiveCooldown = Object.values(supportCooldowns).some((until) => until > gameNow());
     if (!hasActiveCooldown) return;
-    const timer = window.setInterval(() => setNowTick(Date.now()), 1000);
+    const timer = window.setInterval(() => setNowTick(gameNow()), 1000);
     return () => window.clearInterval(timer);
   }, [open, supportCooldowns]);
 
@@ -301,7 +302,7 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
   }, [settlements, session.uid, homeTile]);
 
   const nearbyPlayers = useMemo(() => {
-    const nowMs = Date.now();
+    const nowMs = gameNow();
     const activeMarchByUid = new Map<string, WorldMarchDTO>();
     for (const m of marches) {
       if (m.status === 'active' && !activeMarchByUid.has(m.uid)) {
@@ -472,7 +473,7 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
 
   const handleSupportBonfireClick = (s: WorldSettlementDTO) => {
     if (!onSupportBonfire) return;
-    const now = Date.now();
+    const now = gameNow();
     const until = supportCooldowns[s.uid] || 0;
     if (until > now) {
       const remSec = Math.ceil((until - now) / 1000);

@@ -1,3 +1,4 @@
+import { gameNow } from '../game/gameClock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import bridge from '../multiplayerBridge';
 import type { RallyReservationResult, RallyTroopSnapshot } from '../game/gameRuntime';
@@ -49,7 +50,7 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
   const [source, setSource] = useState<'firestore' | 'server' | 'local'>('local');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number>(() => gameNow());
 
   const applyReturnRef = useRef(applyReturnOutcome);
   applyReturnRef.current = applyReturnOutcome;
@@ -96,21 +97,21 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
       rallies.some(
         (r) =>
           r.status !== 'resolved' ||
-          (r.battleResult && Date.now() < r.battleResult.returnEndsAt + 2000)
+          (r.battleResult && gameNow() < r.battleResult.returnEndsAt + 2000)
       ),
     [rallies]
   );
 
   useEffect(() => {
     if (!hasTimedRallies) return;
-    setNowMs(Date.now());
+    setNowMs(gameNow());
     const id = window.setInterval(() => {
-      setNowMs(Date.now());
+      setNowMs(gameNow());
     }, 1000);
     return () => window.clearInterval(id);
   }, [hasTimedRallies]);
 
-  // 3. Phase B: Einmalige Kampfauswertung sobald Date.now() >= (gatherEndsAt + marchDurationMs)
+  // 3. Phase B: Einmalige Kampfauswertung sobald gameNow() >= (gatherEndsAt + marchDurationMs)
   useEffect(() => {
     if (!allianceId || rallies.length === 0) return;
     const dueRallies = rallies.filter((r) => isRallyDueForResolution(r, nowMs));
@@ -132,7 +133,7 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
   // 4. Phase C: Lazy Truppenrückkehr (nur für den eigenen Spieler, sobald Weltkarte oder Rally-Fenster offen & returnEndsAt erreicht)
   const claimRally = useCallback(
     async (rally: RallyDTO): Promise<boolean> => {
-      if (!canPlayerClaimRally(rally, playerId, Date.now())) return false;
+      if (!canPlayerClaimRally(rally, playerId, gameNow())) return false;
       setBusyId(`claim:${rally.rallyId}`);
       try {
         const token = await bridge.getAuthToken().catch(() => null);

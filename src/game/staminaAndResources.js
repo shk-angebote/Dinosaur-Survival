@@ -1,4 +1,5 @@
 /* eslint-disable */
+import { gameNow } from './gameClock';
 import { t, getResourceDisplayLabel } from '../shared/i18n';
 
 /**
@@ -16,7 +17,7 @@ export const STAMINA_REGEN_BASE_MS = 120000; // +1 Ausdauer alle 2 Min. passiv b
 /**
  * Liefert den nächsten festen Marktplatz-Reset-Zeitpunkt (exakt 12:00 Uhr mittags oder 00:00 Uhr Mitternacht).
  */
-export function getNextMarketResetTimestamp(now = Date.now()) {
+export function getNextMarketResetTimestamp(now = gameNow()) {
   const d = new Date(now);
   const isMorningWindow = d.getHours() < 12;
   return new Date(
@@ -30,7 +31,7 @@ export function getNextMarketResetTimestamp(now = Date.now()) {
   ).getTime();
 }
 
-export function getNextMarketResetInfo(now = Date.now()) {
+export function getNextMarketResetInfo(now = gameNow()) {
   const d = new Date(now);
   const isMorningWindow = d.getHours() < 12;
   const nextResetAt = new Date(
@@ -51,7 +52,7 @@ export function getNextMarketResetInfo(now = Date.now()) {
   };
 }
 
-export function isMarketStaminaClaimReady(state, now = Date.now()) {
+export function isMarketStaminaClaimReady(state, now = gameNow()) {
   const mLvl = state?.buildings?.marketplace ? state.buildings.marketplace.level : 0;
   if (mLvl <= 0) return false;
   const claimAt = Number(state?.marketClaimAt || 0);
@@ -173,7 +174,7 @@ export function applyStaminaRegenTick(state, now) {
   }
 }
 
-export function executeMarketStaminaClaim(state, now = Date.now()) {
+export function executeMarketStaminaClaim(state, now = gameNow()) {
   const mLvl = state?.buildings?.marketplace ? state.buildings.marketplace.level : 0;
   if (mLvl <= 0) {
     return {

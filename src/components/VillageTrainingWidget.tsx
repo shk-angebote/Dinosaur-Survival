@@ -1,3 +1,4 @@
+import { gameNow } from '../game/gameClock';
 import React, { useEffect, useMemo, useState } from 'react';
 import type {
   BarracksSlotSnapshot,
@@ -101,7 +102,7 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
 }) => {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number>(() => gameNow());
   const [selected, setSelected] = useState<Record<TroopKey, boolean>>({
     slinger: true,
     clubman: true,
@@ -136,7 +137,7 @@ export const VillageTrainingWidget: React.FC<VillageTrainingWidgetProps> = ({
   // Live 1s countdown ticker while open or while jobs are running
   useEffect(() => {
     if (!open && (!training || training.activeCount === 0)) return;
-    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    const id = window.setInterval(() => setNowMs(gameNow()), 1000);
     return () => window.clearInterval(id);
   }, [open, training?.activeCount]);
 

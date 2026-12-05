@@ -1,3 +1,4 @@
+import { gameNow } from './game/gameClock';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
@@ -2634,7 +2635,7 @@ class WorldMap3DController implements WorldMap3DAPI {
     if (!this.mats || !this.scene) return;
     const mats = this.mats;
     const scene = this.scene;
-    const nowMs = Date.now();
+    const nowMs = gameNow();
     let upgraded = false;
     for (const entry of this.marchPackEntries.values()) {
       if (entry.marchSkinId !== 'icy_dragon' || entry.renderMode === 'icy_dragon_glb') continue;
@@ -3765,7 +3766,7 @@ class WorldMap3DController implements WorldMap3DAPI {
 
     // 9. Sync 3D Running Raptor Packs for actively traveling marches (hidden as soon as destination is reached)
     const activeMarchIds = new Set<string>();
-    const nowMs = Date.now();
+    const nowMs = gameNow();
     for (const m of payload.marches || []) {
       const dur = Math.max(1000, m.endsAt - m.startedAt);
       const prog = (nowMs - m.startedAt) / dur;
@@ -4057,7 +4058,7 @@ class WorldMap3DController implements WorldMap3DAPI {
     }
 
     // Animate 3D marches (Ice Dragon GLB or Raptor Pack) and immediately release once destination is reached
-    const wallNow = Date.now();
+    const wallNow = gameNow();
     const finishedMarchIds: string[] = [];
     for (const [id, pack] of this.marchPackEntries.entries()) {
       const stillTraveling = this.updateMarchEntryTransform(pack, wallNow);

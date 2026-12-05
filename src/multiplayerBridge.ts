@@ -1,3 +1,4 @@
+import { gameNow } from './game/gameClock';
 import type { User } from 'firebase/auth';
 import {
   CLEAN_START_RESET_VERSION,
@@ -93,6 +94,7 @@ import {
   postSpawnRelocate,
   postValidateBuild,
   postVolcanoAttack,
+  ApiRateLimitError,
   type SocketDebugEvent,
 } from './services/gameApiClient';
 import {
@@ -123,6 +125,7 @@ import {
 } from './shared/allianceConfig';
 
 const GUEST_UID_KEY = 'glut_basalt_guest_uid_v1';
+const GUEST_RECOVERY_KEY = 'glut_basalt_guest_recovery_v1';
 const TRIBE_NAME_KEY = 'glut_basalt_tribe_name_v1';
 const SETTLED_TRADES_KEY = 'glut_basalt_settled_trades_v1';
 
@@ -231,7 +234,7 @@ function getOrCreateGuestUid(): string {
   try {
     const existing = localStorage.getItem(GUEST_UID_KEY);
     if (existing && /^guest_[a-zA-Z0-9_-]{6,64}$/.test(existing)) return existing;
-    const created = `guest_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    const created = `guest_${gameNow().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
     localStorage.setItem(GUEST_UID_KEY, created);
     return created;
   } catch {
@@ -359,12 +362,12 @@ class DinoMultiplayerBridge {
   }
 
   private isFirestoreWritePaused(): boolean {
-    return Date.now() < this.firestoreWriteQuotaPausedUntil;
+    return gameNow() < this.firestoreWriteQuotaPausedUntil;
   }
 
   private markFirestoreWriteQuotaHit(source: DiagnosticLogSource, detail: string): void {
     const wasPaused = this.isFirestoreWritePaused();
-    this.firestoreWriteQuotaPausedUntil = Date.now() + 10 * 60 * 1000;
+    this.firestoreWriteQuotaPausedUntil = gameNow() + 10 * 60 * 1000;
     this.diagnostics.firestoreStatus = 'degraded';
     this.diagnostics.firestoreDetail = 'Tages-Schreibkontingent erreicht (lokale Speicherung aktiv)';
     if (!wasPaused) {
@@ -386,7 +389,7 @@ class DinoMultiplayerBridge {
     this.logSeq += 1;
     const entry: DiagnosticLogEntry = {
       id: `log_${this.logSeq}`,
-      ts: Date.now(),
+      ts: gameNow(),
       level,
       source,
       message,
@@ -503,7 +506,7 @@ class DinoMultiplayerBridge {
     trades: WorldTradeDTO[];
     onlinePlayers: number;
   } {
-    const now = Date.now() + this.serverOffsetMs;
+    const now = gameNow() + this.serverOffsetMs;
     const myUid = this.getSession().uid;
     const marches = Array.from(this.marchesMap.values()).filter(
       (m) => m.status === 'active' && m.endsAt + 8000 >= now
@@ -594,12 +597,19 @@ class DinoMultiplayerBridge {
 
     this.guestTokenPromise = (async () => {
       try {
-        const res = await postAuthGuest(this.guestUid);
+        let storedRecoveryKey: string | undefined;
+        try {
+          storedRecoveryKey = localStorage.getItem(GUEST_RECOVERY_KEY) || undefined;
+        } catch {
+          storedRecoveryKey = undefined;
+        }
+        const res = await postAuthGuest(this.guestUid, storedRecoveryKey);
         if (res.ok && res.token && res.uid) {
           this.guestUid = res.uid;
           this.guestBearerToken = res.token;
           try {
             localStorage.setItem(GUEST_UID_KEY, res.uid);
+            if (res.recoveryKey) localStorage.setItem(GUEST_RECOVERY_KEY, res.recoveryKey);
           } catch {
             // ignore
           }
@@ -733,7 +743,7 @@ class DinoMultiplayerBridge {
       );
       // WebSocket nur verbinden, wenn ein aktiver Spielserver antwortet (verhindert Konsolenfehler auf statischem GitHub Pages)
       this.socket?.connect();
-      this.serverOffsetMs = world.serverTimeMs - Date.now();
+      this.serverOffsetMs = world.serverTimeMs - gameNow();
       this.onlinePlayers = Math.max(1, world.onlinePlayers || 1);
       for (const s of world.settlements || []) {
         this.settlementsMap.set(s.uid, s);
@@ -865,7 +875,7 @@ class DinoMultiplayerBridge {
   private handleRealtimeEvent(ev: RealtimeEvent): void {
     if (ev.type === 'world:init') {
       const w = ev.payload;
-      this.serverOffsetMs = w.serverTimeMs - Date.now();
+      this.serverOffsetMs = w.serverTimeMs - gameNow();
       this.onlinePlayers = Math.max(1, w.onlinePlayers || 1);
       for (const s of w.settlements || []) {
         this.settlementsMap.set(s.uid, s);
@@ -993,7 +1003,7 @@ class DinoMultiplayerBridge {
       this.emitChat();
     } else if (ev.type === 'world:presence') {
       this.onlinePlayers = Math.max(1, ev.payload.onlinePlayers || 1);
-      this.serverOffsetMs = ev.payload.serverTimeMs - Date.now();
+      this.serverOffsetMs = ev.payload.serverTimeMs - gameNow();
       this.emitSession();
       this.emitWorld();
     }
@@ -1134,7 +1144,7 @@ class DinoMultiplayerBridge {
               tileX: localMeta.tileX,
               tileY: localMeta.tileY,
               chunkKey: `${Math.floor(localMeta.tileX / 50)}_${Math.floor(localMeta.tileY / 50)}`,
-              updatedAt: Date.now(),
+              updatedAt: gameNow(),
               resetVersion: CLEAN_START_RESET_VERSION,
             });
             continue;
@@ -1145,7 +1155,7 @@ class DinoMultiplayerBridge {
           }
         }
         if (!this.wsConnected) {
-          const recentCutoff = Date.now() - 15 * 60 * 1000;
+          const recentCutoff = gameNow() - 15 * 60 * 1000;
           const recentCount = Array.from(this.settlementsMap.values()).filter(
             (s) => s.updatedAt >= recentCutoff
           ).length;
@@ -1241,7 +1251,7 @@ class DinoMultiplayerBridge {
         this.callbacks.onCloudStateLoaded?.(validServerSave.state, this.tribeName);
         if (!this.isFirestoreWritePaused()) {
           await saveCloudState(user.uid, this.tribeName, validServerSave.state, 1);
-          this.lastCloudFirestoreWriteAt = Date.now();
+          this.lastCloudFirestoreWriteAt = gameNow();
           this.lastCloudSaveAt = this.lastCloudFirestoreWriteAt;
         }
         this.cloudSynced = true;
@@ -1255,7 +1265,7 @@ class DinoMultiplayerBridge {
           (hadStaleRemote || !validCloudSave || localTs > cloudTs + 15000)
         ) {
           await saveCloudState(user.uid, this.tribeName, localState, 1);
-          this.lastCloudFirestoreWriteAt = Date.now();
+          this.lastCloudFirestoreWriteAt = gameNow();
           this.lastCloudSaveAt = this.lastCloudFirestoreWriteAt;
           this.pushLog('success', 'Sync', 'Lokaler Spielstand erfolgreich in Cloud Firestore gespeichert');
         }
@@ -1485,7 +1495,7 @@ class DinoMultiplayerBridge {
 
     if (this.firebaseUser) {
       const fbUid = this.firebaseUser.uid;
-      const now = Date.now();
+      const now = gameNow();
       const localDto: WorldSettlementDTO = {
         uid: fbUid,
         tribeName: session.tribeName,
@@ -1552,7 +1562,7 @@ class DinoMultiplayerBridge {
         tileX: finalTileX,
         tileY: finalTileY,
         chunkKey: `${Math.floor(finalTileX / 50)}_${Math.floor(finalTileY / 50)}`,
-        updatedAt: Date.now(),
+        updatedAt: gameNow(),
         resetVersion: CLEAN_START_RESET_VERSION,
         ...(payload.skinId ? { skinId: payload.skinId } : {}),
       };
@@ -1608,7 +1618,7 @@ class DinoMultiplayerBridge {
       tileX,
       tileY,
       chunkKey: `${Math.floor(tileX / 50)}_${Math.floor(tileY / 50)}`,
-      updatedAt: Date.now(),
+      updatedAt: gameNow(),
       resetVersion: CLEAN_START_RESET_VERSION,
     });
     this.emitWorld();
@@ -1635,7 +1645,7 @@ class DinoMultiplayerBridge {
     let finalTileY = payload.tileY;
     let finalBonfire = payload.bonfireLevel;
     let finalPower = payload.power;
-    let resp: TeleportResponse = { ok: true, serverTimeMs: Date.now() };
+    let resp: TeleportResponse = { ok: true, serverTimeMs: gameNow() };
 
     if (this.serverAvailable || this.wsConnected) {
       const token = await this.getActiveBearerToken();
@@ -1661,7 +1671,7 @@ class DinoMultiplayerBridge {
             this.emitWorld();
           }
         } catch {
-          resp = { ok: true, serverTimeMs: Date.now() };
+          resp = { ok: true, serverTimeMs: gameNow() };
         }
       }
     }
@@ -1676,7 +1686,7 @@ class DinoMultiplayerBridge {
         tileX: finalTileX,
         tileY: finalTileY,
         chunkKey: `${Math.floor(finalTileX / 50)}_${Math.floor(finalTileY / 50)}`,
-        updatedAt: Date.now(),
+        updatedAt: gameNow(),
       });
       this.emitWorld();
       if (!this.isFirestoreWritePaused()) {
@@ -1709,7 +1719,7 @@ class DinoMultiplayerBridge {
     durationMs: number;
   }): Promise<void> {
     const session = this.getSession();
-    const now = Date.now() + this.serverOffsetMs;
+    const now = gameNow() + this.serverOffsetMs;
     const marchId = sanitizeId(payload.marchId || `m_${now}_${Math.floor(Math.random() * 9999)}`);
     if (this.serverAvailable || this.wsConnected) {
       const token = await this.getActiveBearerToken();
@@ -1820,12 +1830,12 @@ class DinoMultiplayerBridge {
           heroIds: payload.heroIds,
           heroNames: payload.heroNames,
           troops: payload.troops,
-          startedAt: Date.now(),
-          endsAt: Date.now() + payload.gatherSec * 1000,
+          startedAt: gameNow(),
+          endsAt: gameNow() + payload.gatherSec * 1000,
           targetAmount: payload.targetAmount,
           resource: payload.resource,
         },
-        serverTimeMs: Date.now(),
+        serverTimeMs: gameNow(),
       };
     }
     const token = await this.getActiveBearerToken();
@@ -1875,7 +1885,7 @@ class DinoMultiplayerBridge {
     const localDto: WorldDynamicSpawnDTO = {
       ...payload,
       key,
-      updatedAt: Date.now(),
+      updatedAt: gameNow(),
     };
     this.dynamicSpawnsMap.set(key, localDto);
     if (payload.kind === 'node') {
@@ -1907,7 +1917,7 @@ class DinoMultiplayerBridge {
     const clean = String(text || '').trim().slice(0, 240);
     if (!clean) return { ok: false, error: 'Nachricht ist leer.' };
     const session = this.getSession();
-    const messageId = sanitizeId(`msg_${Date.now()}_${Math.floor(Math.random() * 99999)}`);
+    const messageId = sanitizeId(`msg_${gameNow()}_${Math.floor(Math.random() * 99999)}`);
     let sent = false;
 
     if (this.serverAvailable || this.wsConnected) {
@@ -1932,7 +1942,13 @@ class DinoMultiplayerBridge {
             this.emitChat();
             sent = true;
           }
-        } catch {
+        } catch (err) {
+          if (err instanceof ApiRateLimitError) {
+            return {
+              ok: false,
+              error: `Zu viele Nachrichten in kurzer Zeit. Bitte ${err.retryAfterSec} Sekunden warten.`,
+            };
+          }
           // Node-Server nicht erreichbar — Cloud Firestore versuchen
         }
       }
@@ -1956,7 +1972,7 @@ class DinoMultiplayerBridge {
             text: clean,
             channel: 'world',
             ...(sharedReport ? { sharedReport } : {}),
-            createdAt: Date.now(),
+            createdAt: gameNow(),
           });
           this.emitChat();
         }
@@ -1982,7 +1998,7 @@ class DinoMultiplayerBridge {
         text: clean,
         channel: 'world',
         sharedReport,
-        createdAt: Date.now(),
+        createdAt: gameNow(),
       });
       this.emitChat();
       sent = true;
@@ -2012,8 +2028,8 @@ class DinoMultiplayerBridge {
     }
     const offerAmount = Math.max(1, Math.min(5000, Math.floor(Number(req.offerAmount || 0))));
     const requestAmount = Math.max(1, Math.min(5000, Math.floor(Number(req.requestAmount || 0))));
-    const tradeId = sanitizeId(`trd_${Date.now()}_${Math.floor(Math.random() * 99999)}`);
-    const now = Date.now();
+    const tradeId = sanitizeId(`trd_${gameNow()}_${Math.floor(Math.random() * 99999)}`);
+    const now = gameNow();
     let created: WorldTradeDTO | undefined;
     let lastError: string | undefined;
 
@@ -2185,7 +2201,7 @@ class DinoMultiplayerBridge {
           this.tradesMap.set(tradeId, {
             ...existing,
             status: 'cancelled',
-            updatedAt: Date.now(),
+            updatedAt: gameNow(),
           });
           this.notifyListeners();
         }
@@ -2205,7 +2221,7 @@ class DinoMultiplayerBridge {
 
   saveToCloud(stateObj: Record<string, unknown>, immediate = false): void {
     const runSave = async () => {
-      const now = Date.now();
+      const now = gameNow();
       const shouldWriteFirestore =
         Boolean(this.firebaseUser) &&
         !this.isFirestoreWritePaused() &&
@@ -2223,7 +2239,7 @@ class DinoMultiplayerBridge {
         // 2. Bei verknüpftem Google-Konto gedrosselt in Cloud Firestore sichern (max. 1× pro Minute automatisch, schont Free-Tier-Kontingent)
         if (this.firebaseUser && shouldWriteFirestore) {
           await saveCloudState(this.firebaseUser.uid, this.tribeName, stateObj, 1);
-          this.lastCloudFirestoreWriteAt = Date.now();
+          this.lastCloudFirestoreWriteAt = gameNow();
           this.cloudSynced = true;
           this.lastCloudSaveAt = this.lastCloudFirestoreWriteAt;
           this.diagnostics.firestoreStatus = 'ok';
@@ -2265,7 +2281,7 @@ class DinoMultiplayerBridge {
     try {
       const resp = await fetchVolcanoState();
       if (resp && resp.ok && resp.volcano) {
-        this.serverOffsetMs = resp.serverTimeMs - Date.now();
+        this.serverOffsetMs = resp.serverTimeMs - gameNow();
         this.volcanoState = resp.volcano;
         this.emitWorld();
         return resp.volcano;
@@ -2291,7 +2307,7 @@ class DinoMultiplayerBridge {
         token
       );
       if (resp && resp.volcano) {
-        this.serverOffsetMs = resp.serverTimeMs - Date.now();
+        this.serverOffsetMs = resp.serverTimeMs - gameNow();
         this.volcanoState = resp.volcano;
         this.emitWorld();
       }

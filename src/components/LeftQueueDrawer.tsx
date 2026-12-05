@@ -1,3 +1,4 @@
+import { gameNow } from '../game/gameClock';
 import React, { useEffect, useState } from 'react';
 import type {
   LeftDrawerDailyTaskSnapshot,
@@ -131,11 +132,11 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
   const { t } = useI18n();
   const [expanded, setExpanded] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<DrawerTab>('settlement');
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number>(() => gameNow());
   const [containerLeftPx, setContainerLeftPx] = useState<number>(0);
 
   useEffect(() => {
-    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    const id = window.setInterval(() => setNowMs(gameNow()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
