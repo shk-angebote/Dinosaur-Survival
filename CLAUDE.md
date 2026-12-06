@@ -21,7 +21,7 @@ Der Auftraggeber ist **kein ausgebildeter Programmierer**. Deshalb:
 4. Kein unnötiger Neubau, keine großen unkontrollierten Umbauten, **keine bestehende Funktion ohne Zustimmung entfernen**.
 5. **Keine Platzhalter als fertige Funktion ausgeben.** Ehrlich trennen zwischen: Fertig, Teilweise fertig, Nur visuell vorhanden, Platzhalter, Fehlerhaft, Nicht vorhanden. Fakten, Annahmen und Empfehlungen getrennt nennen.
 6. **Kostenpflichtige Dienste oder Abonnements nie ohne ausdrückliche Zustimmung** aktivieren. Neue Pakete nur mit Begründung und Kostenangabe.
-7. Bei größeren Aufgaben eine **grobe Schätzung der API-Kosten und des Aufwands** nennen. API-Guthaben ist begrenzt (ca. 100 US-Dollar in Claude Code, davor wurden ca. 150–190 Dollar im Chat verbraucht, geschätzt).
+7. Bei größeren Aufgaben eine **grobe Schätzung der API-Kosten und des Aufwands** nennen. **Guthaben in Claude Code: Stand 6.12.2026 ca. 10 US-Dollar** (Aufgabe 9a hat ca. 39 Dollar gekostet, geschätzt waren 15–30). Kostenschätzungen deshalb mit Faktor 1,5–2 ansetzen. Vor jeder größeren Aufgabe zuerst **einen** Plan mit Kostenschätzung zeigen und auf Freigabe warten, nicht mehrere Planungsrunden. Zwischen Aufgaben `/clear` verwenden, große Dateien nur gezielt lesen.
 8. Vor größeren Änderungen einen **Git-Commit** (wiederherstellbarer Stand). Auf `alpha-0.1` arbeiten, nicht auf `main`.
 9. **Keine Zugangsdaten, API-Schlüssel oder `.env`-Dateien in Git.** `data/` ist absichtlich nicht in Git (enthält die lokale Welt und `data/.session-secret`).
 10. Bestehende Spielstände und Daten dürfen nicht unbeabsichtigt verloren gehen.
@@ -29,6 +29,12 @@ Der Auftraggeber ist **kein ausgebildeter Programmierer**. Deshalb:
 12. Antworten auf Deutsch.
 
 Der Auftraggeber testet **allein**, es gibt keine fremden Spieler, deren Daten erhalten bleiben müssten.
+
+## 2a. Arbeitsordner (wichtig)
+
+- **Arbeitsordner ist der Git-Klon `G:\Games\Ashvale Tribes\Dinosaur-Survival`, Branch `alpha-0.1`.** Der Ordner `G:\Games\Ashvale Tribes\alpha-0.1` (aus dem ZIP) ist nur noch eine Sicherheitskopie ohne Git, dort wird nicht gearbeitet.
+- `main` ist das Live-Spiel (GitHub Pages) und darf nicht verändert werden. `git push` ist in den Claude-Code-Einstellungen gesperrt. Hochladen macht der Auftraggeber selbst.
+- Vor jeder Arbeit mit `git branch --show-current` prüfen: Es muss `alpha-0.1` sein.
 
 ## 3. Verbindliche Entscheidungen
 
@@ -72,6 +78,7 @@ Der Plan hat die Aufgaben 1–15 (Etappe 1: 1–8, Etappe 2: 9–12, Etappe 3: 1
 | 2 | Spiel lokal starten, Testliste | erledigt (alle 11 Punkte vom Auftraggeber als „funktioniert“ gemeldet: Start, Bauen, Verbessern, Ressourcen, Neuladen, Forschung, Truppen, Dino-Jagd, Weltkarte, Mehrspieler-Anzeige, Allianz) |
 | 3 | **Gast-Sicherheitslücke**: Gast-Kennung konnte ohne Nachweis übernommen werden. Jetzt gibt der Server einen Wiederherstellungsschlüssel aus (`firebaseTokenVerifier.ts`, `/api/v1/auth/guest`) | umgesetzt und vom Auftraggeber bestätigt (Spielstand da, Bauen geht) |
 | 4 | **Server-Grundschutz** (`requestGuards.ts`): Anfragelimits, Zugriffsbeschränkung (CORS) auf bekannte Webseiten, WebSocket-Grenzen, Pflicht-Geheimnis `GAME_SESSION_SECRET` im Produktivbetrieb. Dazu klarere Chat-Fehlermeldung bei Limit (`ApiRateLimitError`) | umgesetzt und bestätigt |
+| 9a | **Wirtschaftsdaten auf dem Server, Vorbereitung**: `EconomyStateDTO` (nur Ressourcen, Gebäude, Bau-Warteschlange) in `src/shared/apiTypes.ts`, reine Funktionen in `src/server/economy.ts`, `GET /api/v1/economy/state` (Spieler nur aus dem Token, liefert vorerst eine leere Startstruktur), 7 neue Tests (45 gesamt). **Kein Schreib-Endpunkt, keine Produktionsberechnung.** Lokaler Commit `999f667`, Endpunkt per Funktionstest geprüft (401 ohne Token, fremde uid wird ignoriert) | erledigt |
 | 5a | **Datensicherung** (`worldPersistence.ts`): defekte Weltdatei wird aufgehoben statt überschrieben, automatische Backups in `data/backups`, Warnung bei Obergrenze von 500 Spielerständen | geliefert, **Rückmeldung des Auftraggebers noch offen** |
 | 7 | **Serverzeit** (`gameClock.ts`, `GET /api/v1/time`): alle Zeitberechnungen im Client laufen über `gameNow()` | geliefert, **Rückmeldung noch offen** |
 | 8 | Aufräumen (Paketname `ashvale-tribes`, Unity-Verweise aus Kommentaren entfernt), 38 Tests in `tests/`, `docs/abhaengigkeiten.md` | geliefert, **Rückmeldung noch offen** |
@@ -84,7 +91,7 @@ Der Plan hat die Aufgaben 1–15 (Etappe 1: 1–8, Etappe 2: 9–12, Etappe 3: 1
 |---|---|---|
 | 5b | Echte Datenbank statt Datei (Firestore über `firebase-admin` oder SQLite). **Auswahl hängt am Hosting, vorher mit dem Auftraggeber entscheiden** | 20–45 $ |
 | 6 | Hosting festlegen, Server veröffentlichen, `VITE_API_BASE_URL` im Build setzen. **Nur nach ausdrücklicher Zustimmung zu Kosten** (Cloud Run grob 40–50 $/Monat bei Dauerbetrieb, lt. Preisliste gerechnet, VPS geschätzt 5–10 €, nicht geprüft) | 10–25 $ |
-| 9a | Wirtschaftsdaten (Ressourcen, Gebäude, Warteschlangen) pro Spieler **auf dem Server** führen, Browser liest erst nur mit | 20–40 $ |
+| 9a (erledigt, siehe Abschnitt 6) | Wirtschaftsdaten (Ressourcen, Gebäudestufen, Bauwarteschlangen) pro Spieler **auf dem Server** speichern. **Nur Datenmodell, Speichern/Laden (alte Weltdateien müssen weiter laden), lesender Endpunkt `GET /api/v1/economy/state` (Spieler nur aus dem Anmelde-Token, kein uid-Parameter, nur eigene Daten) und Tests.** Kein Schreib-Endpunkt (kommt mit 9b), keine Produktionsberechnung (kommt mit 9c). Der Browser ändert in 9a nichts am Spielablauf | 15–30 $ |
 | 9b | Gebäude bauen/verbessern über den Server (vorhandenes `validateBuildingUpgrade` in `gameEngine.ts` nutzen; der Server-Endpunkt `/api/v1/economy/validate-build` existiert, wird aber vom Spiel nie aufgerufen) | 40–90 $ |
 | 9c | Produktion und Offline-Fortschritt am Server berechnen | 40–90 $ |
 | 9d | Truppenausbildung über den Server | 40–90 $ |
