@@ -27,7 +27,7 @@ Liefert Serverstatus, Serverzeit (`serverTimeMs`), Online-Spielerzahl und Speich
 
 ### `GET /api/v1/config`
 Liefert verbindliche Konstanten für alle Clients:
-- `maxLevel` (`25`), `marchQueueUnlockLevels` (`[1, 4, 9, 15, 21]`), `worldGrid` (`48 × 27`), Gebäude-Formeln und die 8 Dinosaurier-Arten inkl. Beute-Tabellen.
+- `maxLevel` (`25`), `marchQueueUnlockLevels` (`[1, 4, 9, 15, 21]`), `worldGrid` (`48 × 27`), Gebäude-Regeln (Grundkosten und Bauzeit-Faktoren, abgeleitet aus `src/shared/buildingRules.ts`) und die 8 Dinosaurier-Arten inkl. Beute-Tabellen.
 
 ## 3. Gast-Sitzung & Konto-Migration
 

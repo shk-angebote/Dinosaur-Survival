@@ -16,8 +16,8 @@ import type {
   WorldSettlementDTO
 } from './apiTypes.ts';
 import { clampExplorationStage, getExplorationStage } from './explorationConfig.ts';
+import { BUILDING_RULES, calcBuildingCost, calcBuildingDuration } from './buildingRules.ts';
 import {
-  BASE_BUILD_SECONDS,
   BUILDING_CONFIGS,
   DINO_SPECIES_CONFIG,
   MARCH_QUEUE_UNLOCK_LEVELS,
@@ -46,28 +46,19 @@ export function getChunkKey(tileX: number, tileY: number): string {
   return `${cx}_${cy}`;
 }
 
+/** Baukosten des Spiels (gleiche Regeln wie im Browser, siehe buildingRules.ts). Fehlende Ressourcen zählen als 0. */
 export function getBuildingUpgradeCost(buildingId: string, targetLevel: number): Record<ResourceKey, number> {
-  const cfg = BUILDING_CONFIGS[buildingId];
-  if (!cfg) return { meat: 0, wood: 0, stone: 0, fur: 0 };
+  if (!BUILDING_RULES[buildingId]) return { meat: 0, wood: 0, stone: 0, fur: 0 };
   const lv = Math.max(1, Math.min(MAX_LEVEL, targetLevel));
-  const rawMult = lv <= 10
-    ? Math.pow(cfg.costScale, lv - 1)
-    : Math.pow(cfg.costScale, 9) * Math.pow(1.24, lv - 10);
-  return {
-    meat: Math.round(cfg.baseCost.meat * rawMult),
-    wood: Math.round(cfg.baseCost.wood * rawMult),
-    stone: Math.round(cfg.baseCost.stone * rawMult),
-    fur: Math.round(cfg.baseCost.fur * rawMult)
-  };
+  return { meat: 0, wood: 0, stone: 0, fur: 0, ...calcBuildingCost(buildingId, lv) };
 }
 
+/** Bauzeit in Sekunden. techBuildSpeedBonus ist ein Anteil (0.2 = 20 % schneller), begrenzt auf 0 bis 2. */
 export function getBuildingDurationSec(buildingId: string, targetLevel: number, techBuildSpeedBonus = 0): number {
-  const cfg = BUILDING_CONFIGS[buildingId];
-  if (!cfg) return 15;
+  if (!BUILDING_RULES[buildingId]) return 15;
   const lv = Math.max(1, Math.min(MAX_LEVEL, targetLevel));
-  const base = BASE_BUILD_SECONDS[lv] || 15;
-  const speedFactor = 1 + Math.max(0, Math.min(2.0, techBuildSpeedBonus));
-  return Math.max(5, Math.round((base * cfg.buildTimeMult) / speedFactor));
+  const bonus = Math.max(0, Math.min(2.0, techBuildSpeedBonus));
+  return calcBuildingDuration(buildingId, lv, bonus * 100);
 }
 
 export function validateBuildingUpgrade(req: BuildValidationRequest, serverNowMs: number): BuildValidationResponse {

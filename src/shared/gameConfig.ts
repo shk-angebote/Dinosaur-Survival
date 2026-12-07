@@ -6,8 +6,10 @@
 import type { HeroRole, ResourceKey } from './apiTypes.ts';
 
 export const GAME_CONFIG_VERSION = '1.0.0';
-export const MAX_LEVEL = 25;
-export const FREE_FINISH_SEC = 30;
+import { BUILDING_RULES, BASE_BUILD_SECONDS, FREE_FINISH_SEC, MAX_LEVEL } from './buildingRules.ts';
+
+// Gebäude-Regeln stehen in buildingRules.ts (gemeinsam mit dem Browser). Hier nur weiter verfügbar:
+export { BASE_BUILD_SECONDS, FREE_FINISH_SEC, MAX_LEVEL };
 export const MARCH_QUEUE_UNLOCK_LEVELS = [1, 4, 9, 15, 21] as const;
 
 export const WORLD_GRID_COLS = 1200;
@@ -16,41 +18,23 @@ export const WORLD_TILE_SIZE = 30;
 export const WORLD_CHUNK_SIZE = 50;
 export const SETTLEMENT_FOOTPRINT_SIZE = 6;
 
-export const BASE_BUILD_SECONDS: readonly number[] = [
-  0,
-  14, 32, 120, 360, 900,
-  1800, 3600, 7200, 14400, 28800,
-  43200, 57600, 72000, 86400, 108000,
-  129600, 151200, 172800, 201600, 230400,
-  259200, 302400, 345600, 388800, 432000
-];
-
 export interface BuildingConfig {
   id: string;
-  name: string;
   baseCost: Record<ResourceKey, number>;
-  costScale: number;
   buildTimeMult: number;
 }
 
-export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
-  bonfire: { id: 'bonfire', name: 'Großes Signalfeuer', baseCost: { meat: 35, wood: 55, stone: 40, fur: 15 }, costScale: 1.55, buildTimeMult: 1.2 },
-  lumber: { id: 'lumber', name: 'Holzfällerlager', baseCost: { meat: 20, wood: 25, stone: 15, fur: 5 }, costScale: 1.48, buildTimeMult: 0.9 },
-  quarry: { id: 'quarry', name: 'Basalt-Steinbruch', baseCost: { meat: 22, wood: 30, stone: 12, fur: 6 }, costScale: 1.5, buildTimeMult: 0.95 },
-  hunter: { id: 'hunter', name: 'Jagdlager', baseCost: { meat: 15, wood: 32, stone: 18, fur: 10 }, costScale: 1.48, buildTimeMult: 0.95 },
-  hut: { id: 'hut', name: 'Wohnhütte', baseCost: { meat: 25, wood: 35, stone: 20, fur: 14 }, costScale: 1.52, buildTimeMult: 1.0 },
-  slinger: { id: 'slinger', name: 'Steinschleuderer-Lager', baseCost: { meat: 30, wood: 38, stone: 30, fur: 12 }, costScale: 1.52, buildTimeMult: 1.05 },
-  clubman: { id: 'clubman', name: 'Keulenschwinger-Ring', baseCost: { meat: 34, wood: 42, stone: 26, fur: 14 }, costScale: 1.52, buildTimeMult: 1.05 },
-  dinorider: { id: 'dinorider', name: 'Dinoreiter-Koppel', baseCost: { meat: 48, wood: 46, stone: 36, fur: 22 }, costScale: 1.56, buildTimeMult: 1.15 },
-  hero_cave: { id: 'hero_cave', name: 'Heldenhöhle', baseCost: { meat: 40, wood: 50, stone: 48, fur: 20 }, costScale: 1.55, buildTimeMult: 1.15 },
-  workshop: { id: 'workshop', name: 'Forschungszelt', baseCost: { meat: 35, wood: 45, stone: 42, fur: 20 }, costScale: 1.55, buildTimeMult: 1.1 },
-  scout: { id: 'scout', name: 'Späher-Posten', baseCost: { meat: 35, wood: 44, stone: 32, fur: 24 }, costScale: 1.52, buildTimeMult: 1.05 },
-  infirmary: { id: 'infirmary', name: 'Krankenzelt', baseCost: { meat: 20, wood: 36, stone: 18, fur: 24 }, costScale: 1.52, buildTimeMult: 1.0 },
-  graveyard: { id: 'graveyard', name: 'Friedhof', baseCost: { meat: 15, wood: 30, stone: 38, fur: 14 }, costScale: 1.52, buildTimeMult: 1.05 },
-  marketplace: { id: 'marketplace', name: 'Marktplatz', baseCost: { meat: 24, wood: 42, stone: 24, fur: 18 }, costScale: 1.5, buildTimeMult: 1.05 },
-  warehouse: { id: 'warehouse', name: 'Lagerhaus', baseCost: { meat: 18, wood: 45, stone: 34, fur: 12 }, costScale: 1.54, buildTimeMult: 1.05 },
-  barricade: { id: 'barricade', name: 'Barrikade', baseCost: { meat: 16, wood: 40, stone: 36, fur: 14 }, costScale: 1.53, buildTimeMult: 1.05 }
-};
+/** Aus den gemeinsamen Gebäude-Regeln abgeleitet (keine eigenen Zahlen mehr). */
+export const BUILDING_CONFIGS: Record<string, BuildingConfig> = Object.fromEntries(
+  Object.entries(BUILDING_RULES).map(([id, rule]) => [
+    id,
+    {
+      id,
+      baseCost: { meat: 0, wood: 0, stone: 0, fur: 0, ...rule.baseCost },
+      buildTimeMult: rule.timeMult
+    }
+  ])
+);
 
 export interface DinoLootEntry {
   resKey?: ResourceKey;

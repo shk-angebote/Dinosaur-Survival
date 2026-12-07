@@ -62,7 +62,7 @@ Hinweise: Windows fragt beim ersten Start wegen der Firewall. Der Server lauscht
 2. **Spielserver `server.ts` (ca. 3.300 Zeilen):** Express plus WebSocket (`/ws`), rund 60 Schnittstellen (Weltkarte, Siedlungen, Märsche, Chat, Handel, Vulkan, Allianzen, Gruppenangriffe). Beschrieben in `docs/api.md`. Hilfsmodule in `src/server/` (`worldStore.ts`, `worldPersistence.ts`, `firebaseTokenVerifier.ts`, `requestGuards.ts`).
 3. **Firebase/Firestore direkt aus dem Browser:** `src/services/firebaseClient.ts` schreibt Siedlungen, Märsche, Chat, Handel; Regeln in `firestore.rules`. **Zweiter, paralleler Datenweg zum Server** (soll mit Aufgabe 12 abgeschafft werden).
 
-**Gemeinsamer Code (Server und Browser):** `src/shared/` (`gameEngine.ts`, `gameConfig.ts`, `apiTypes.ts`, `rallyEngine.ts`, `allianceConfig.ts`, Übersetzungen `i18n*.ts`). Das ist die einzige Quelle der Spielregeln und soll es bleiben.
+**Gemeinsamer Code (Server und Browser):** `src/shared/` (`buildingRules.ts`, `gameEngine.ts`, `gameConfig.ts`, `apiTypes.ts`, `rallyEngine.ts`, `allianceConfig.ts`, Übersetzungen `i18n*.ts`). Das soll die einzige Quelle der Spielregeln werden. **Stand: Gebäude-Regeln (Kosten, Bauzeit, Produktion pro Arbeiter, Arbeiter- und Bewohner-Grenzen) stehen seit M1 Teil 2 in `buildingRules.ts` und werden von Browser (`villageBuildings.js`) und Server benutzt.** Alle anderen Regeln (Produktion/Glut/Moral, Truppen, Forschung, Inventar, Kampf) stehen noch im Browser (`gameRuntime.js`, `staminaAndResources.js`) und müssen noch umziehen. Davor galt `gameConfig.ts` fälschlich als Quelle der Wahrheit, seine Zahlen wichen in 395 von 400 Baukosten-Werten vom echten Spiel ab.
 
 **Client-Zugriff auf den Server:** `src/services/gameApiClient.ts`, `src/multiplayerBridge.ts` (ca. 3.200 Zeilen, Verbindung zwischen Spiel und Server).
 
@@ -79,6 +79,9 @@ Der Plan hat die Aufgaben 1–15 (Etappe 1: 1–8, Etappe 2: 9–12, Etappe 3: 1
 | 3 | **Gast-Sicherheitslücke**: Gast-Kennung konnte ohne Nachweis übernommen werden. Jetzt gibt der Server einen Wiederherstellungsschlüssel aus (`firebaseTokenVerifier.ts`, `/api/v1/auth/guest`) | umgesetzt und vom Auftraggeber bestätigt (Spielstand da, Bauen geht) |
 | 4 | **Server-Grundschutz** (`requestGuards.ts`): Anfragelimits, Zugriffsbeschränkung (CORS) auf bekannte Webseiten, WebSocket-Grenzen, Pflicht-Geheimnis `GAME_SESSION_SECRET` im Produktivbetrieb. Dazu klarere Chat-Fehlermeldung bei Limit (`ApiRateLimitError`) | umgesetzt und bestätigt |
 | 9a | **Wirtschaftsdaten auf dem Server, Vorbereitung**: `EconomyStateDTO` (nur Ressourcen, Gebäude, Bau-Warteschlange) in `src/shared/apiTypes.ts`, reine Funktionen in `src/server/economy.ts`, `GET /api/v1/economy/state` (Spieler nur aus dem Token, liefert vorerst eine leere Startstruktur), 7 neue Tests (45 gesamt). **Kein Schreib-Endpunkt, keine Produktionsberechnung.** Lokaler Commit `999f667`, Endpunkt per Funktionstest geprüft (401 ohne Token, fremde uid wird ignoriert) | erledigt |
+| M0 | Landkarte der Simulation (Doc): 252 Änderungsstellen für 53 Zustandsfelder in 71 Funktionen, Einnahmequellen, Zufall, Zuordnung zu M1–M6 | erledigt |
+| M1 Teil 1 | Charakterisierungs-Tests `tests/gameRules.test.ts` (Baukosten, Bauzeit, Lager, Ausdauer, Produktion in 11 Szenarien) halten das heutige Verhalten fest | geliefert, Rückmeldung offen |
+| M1 Teil 2 | **Gebäude-Regeln in `src/shared/buildingRules.ts`** (aus `villageBuildings.js` übernommen), Browser und Server benutzen dieselben Funktionen, `gameConfig.ts` und `gameEngine.ts` abgeleitet. Fingerabdruck-Test `tests/buildingRules.test.ts` sichert, dass sich nichts geändert hat | geliefert, Rückmeldung offen |
 | 5a | **Datensicherung** (`worldPersistence.ts`): defekte Weltdatei wird aufgehoben statt überschrieben, automatische Backups in `data/backups`, Warnung bei Obergrenze von 500 Spielerständen | geliefert, **Rückmeldung des Auftraggebers noch offen** |
 | 7 | **Serverzeit** (`gameClock.ts`, `GET /api/v1/time`): alle Zeitberechnungen im Client laufen über `gameNow()` | geliefert, **Rückmeldung noch offen** |
 | 8 | Aufräumen (Paketname `ashvale-tribes`, Unity-Verweise aus Kommentaren entfernt), 38 Tests in `tests/`, `docs/abhaengigkeiten.md` | geliefert, **Rückmeldung noch offen** |
@@ -92,10 +95,7 @@ Der Plan hat die Aufgaben 1–15 (Etappe 1: 1–8, Etappe 2: 9–12, Etappe 3: 1
 | 5b | Echte Datenbank statt Datei (Firestore über `firebase-admin` oder SQLite). **Auswahl hängt am Hosting, vorher mit dem Auftraggeber entscheiden** | 20–45 $ |
 | 6 | Hosting festlegen, Server veröffentlichen, `VITE_API_BASE_URL` im Build setzen. **Nur nach ausdrücklicher Zustimmung zu Kosten** (Cloud Run grob 40–50 $/Monat bei Dauerbetrieb, lt. Preisliste gerechnet, VPS geschätzt 5–10 €, nicht geprüft) | 10–25 $ |
 | 9a (erledigt, siehe Abschnitt 6) | Wirtschaftsdaten (Ressourcen, Gebäudestufen, Bauwarteschlangen) pro Spieler **auf dem Server** speichern. **Nur Datenmodell, Speichern/Laden (alte Weltdateien müssen weiter laden), lesender Endpunkt `GET /api/v1/economy/state` (Spieler nur aus dem Anmelde-Token, kein uid-Parameter, nur eigene Daten) und Tests.** Kein Schreib-Endpunkt (kommt mit 9b), keine Produktionsberechnung (kommt mit 9c). Der Browser ändert in 9a nichts am Spielablauf | 15–30 $ |
-| 9b | Gebäude bauen/verbessern über den Server (vorhandenes `validateBuildingUpgrade` in `gameEngine.ts` nutzen; der Server-Endpunkt `/api/v1/economy/validate-build` existiert, wird aber vom Spiel nie aufgerufen) | 40–90 $ |
-| 9c | Produktion und Offline-Fortschritt am Server berechnen | 40–90 $ |
-| 9d | Truppenausbildung über den Server | 40–90 $ |
-| 9e | Forschung über den Server | 30–70 $ |
+| M1–M6 (ersetzt 9b–9e) | **Vollständige Server-Autorität für die Siedlungswirtschaft.** Entscheidung des Auftraggebers: Der Server rechnet Ressourcen, Inventar, Bauen usw. selbst, der Browser schickt nur Befehle (wegen Materialkisten, Saphiren, Geschenkcodes). Die Etappen stehen unter der Tabelle. | M1 Teil 3 als Nächstes |
 | 10 | Dino-Kampf vollständig serverseitig (heute meldet der Browser die Truppenstärke, ohne Serverantwort entscheidet ein Zufallswurf im Browser; siehe `gameRuntime.js` um Zeile 5600–5700) | 25–60 $ |
 | 11 | `POST /api/v1/player/save` darf keine Spielwerte mehr überschreiben | 15–35 $ |
 | 12 | Nur noch ein Datenweg (Firestore-Schreibzugriffe aus dem Browser abschalten, `firestore.rules` anpassen) | 30–70 $ |
@@ -103,7 +103,21 @@ Der Plan hat die Aufgaben 1–15 (Etappe 1: 1–8, Etappe 2: 9–12, Etappe 3: 1
 | 14 | Mobile Leistung messen (Modelle ca. 10 MB, große Texturen) | 10–25 $ |
 | 15 | Mehrspieler-Test mit zwei Browsern, Alpha-Testbericht | 10–25 $ |
 
-Jeder Teilschritt von Aufgabe 9 wird **einzeln** freigegeben und nach dem Test mit einem Commit eingefroren. **Nicht** `gameRuntime.js` auf einmal umbauen, sondern Bereich für Bereich, damit das Spiel durchgehend spielbar bleibt.
+**Etappen der Server-Autorität (Alpha 0.1 = M0 bis M3 plus Aufgabe 10 und 11):**
+
+| Etappe | Inhalt |
+|---|---|
+| M0 | Landkarte der Simulation (erledigt) |
+| M1 | Regeln in `src/shared` herausziehen: Gebäude (erledigt), dann Produktion, Glut, Moral, Bevölkerung, Wetter als reine Funktionen; jeweils zuerst Tests, die das heutige Verhalten festhalten |
+| M2 | Server hält die Ressourcen und rechnet Produktion nach Serverzeit, auch offline. Braucht Forschung, Helden, VIP und Vulkan-Buffs als Eingaben |
+| M3 | Bauen, Inventar, Materialkisten, Saphire, VIP, tägliche Belohnung über Server-Befehle |
+| M4 | Truppen und Forschung über den Server |
+| M5 | Belohnungen und Shops: Expeditionen, Jagdbeute, Handel, Geschenkcodes, Ausrüstung, Heldenhöhle |
+| M6 | `player/save` sperren, einmaliger Import vorhandener Spielstände |
+
+Entscheidungen, die noch offen sind: Wetter/Zufall nur vom Server; Inventar vollständig im Serverzustand; fester Zeitzonen-Bezug für den Marktplatz-Reset (heute Ortszeit des Geräts, `getNextMarketResetTimestamp`); Umgang mit lokalen Spielständen beim Import.
+
+Jeder Teilschritt wird **einzeln** freigegeben und nach dem Test mit einem Commit eingefroren. **Nicht** `gameRuntime.js` auf einmal umbauen, sondern Bereich für Bereich, damit das Spiel durchgehend spielbar bleibt.
 
 **Bewusst nicht Teil von Alpha 0.1:** Startsequenz mit Dino-Angriff (der Dino soll später als Weltboss wiederkehren), Weltboss und weitere Events (Dodo-Jagd, Kampf um den Vulkan, PvP-Event), Eventkalender, Admin-Panel, Helden- und Forschungstiefe, Chat-Übersetzer, Shops mit drei Währungen, Android, iOS, Steam. Die Architektur soll sie später aufnehmen können.
 
