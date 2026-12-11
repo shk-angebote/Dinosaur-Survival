@@ -34,6 +34,7 @@ export const CLAIM_LIMITS_PER_HOUR: Record<string, number> = {
   volcano_loot: 5_000,
   hero_cave: 5_000,
   mailbox: 10_000,
+  research_reward: 500,
   other: 500,
 };
 
@@ -50,8 +51,11 @@ export const ITEM_CLAIM_LIMITS_PER_HOUR: Record<string, number> = {
   volcano_loot: 100,
   hero_cave: 200,
   mailbox: 500,
+  research_reward: 50,
   other: 20,
 };
+/** Gegenstände mit hohen Mengen (Heldenerfahrung): Mindestgrenze pro Stunde, unabhängig vom Grund-Code. */
+export const ITEM_LIMIT_FLOOR: Record<string, number> = { heroXp: 200_000 };
 export const MAX_ITEM_KINDS = 300;
 const MAX_ITEM_QTY = 1_000_000;
 const ITEM_ID_PATTERN = /^[A-Za-z0-9_-]{1,48}$/;
@@ -315,7 +319,7 @@ export function reconcileEconomy(
         granted += qty; // wird nicht verfolgt oder ist im übernommenen Bericht schon enthalten
         continue;
       }
-      const itemLimit = ITEM_CLAIM_LIMITS_PER_HOUR[reasonKey];
+      const itemLimit = Math.max(ITEM_CLAIM_LIMITS_PER_HOUR[reasonKey], ITEM_LIMIT_FLOOR[itemId] || 0);
       u.items = u.items || {};
       const allowedQty = Math.max(0, Math.min(qty, itemLimit - (u.items[itemId] || 0)));
       u.items[itemId] = (u.items[itemId] || 0) + allowedQty;

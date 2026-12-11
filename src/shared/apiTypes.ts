@@ -84,13 +84,16 @@ export type EconomyCommandType =
   | 'build_speedup_item'
   | 'build_speedup_sapphires'
   | 'build_unlock_second_queue'
-  | 'build_activate_permanent_queue';
+  | 'build_activate_permanent_queue'
+  | 'open_crate';
 
 export interface EconomyCommandRequest {
   type: EconomyCommandType;
   buildingId?: string;
-  /** Nur für build_speedup_item. */
+  /** Nur für build_speedup_item und open_crate. */
   itemId?: string;
+  /** Nur für open_crate: Anzahl (1 bis Bestand). */
+  count?: number;
 }
 
 /** Belohnung beim Fertigstellen eines Ausbaus. */
@@ -125,6 +128,9 @@ export interface EconomyCommandResponse {
   /** Bei build_speedup_item: eingesetzte Sekunden und Überschuss über die Restzeit hinaus. */
   usedItemSec?: number;
   excessSec?: number;
+  /** Bei open_crate: gutgeschriebene Rohstoffe. */
+  crateGain?: Partial<Record<ResourceKey, number>>;
+  crateCount?: number;
 }
 
 /** Vom Browser angemeldete Gutschrift (zum Beispiel eine geöffnete Materialkiste). */

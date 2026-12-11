@@ -5,6 +5,7 @@ import { getWeatherAt } from '../shared/weather';
 import {
   addClaim,
   applyCorrections,
+  applyInventoryCorrections,
   cleanAmounts as cleanClaimAmounts,
   makeClaimId,
   normalizePendingClaims,
@@ -2700,6 +2701,29 @@ export function initGameRuntime(hooks = {}) {
           return clean;
         }
 
+        // M3b: Gegenstände als Claim vormerken (gleiche Warteschlange wie Ressourcen).
+        function queueItemClaim(itemId, qty, reason) {
+          const n = Math.floor(Number(qty));
+          if (!(n > 0)) return;
+          let playerKey = 'p';
+          try {
+            const session =
+              window.DinoMultiplayer && typeof window.DinoMultiplayer.getSession === 'function'
+                ? window.DinoMultiplayer.getSession()
+                : null;
+            playerKey = (session && session.uid) || getImmutablePlayerId() || 'p';
+          } catch (e) {
+            // Kennung bleibt 'p'
+          }
+          economyClaimCounter += 1;
+          state.pendingEconomyClaims = addClaim(normalizePendingClaims(state.pendingEconomyClaims), {
+            id: makeClaimId(playerKey, gameNow(), economyClaimCounter),
+            reason: String(reason || 'other'),
+            amounts: {},
+            items: { [itemId]: n }
+          });
+        }
+
         /* =====================================================================
            M3a: Server führt Bauschleifen und Gebäudestufen
            ===================================================================== */
@@ -2775,7 +2799,7 @@ export function initGameRuntime(hooks = {}) {
           const completed = Array.isArray(resp.completed) ? resp.completed : [];
           for (const c of completed) {
             const rw = c.rewards || {};
-            for (const [itemId, qty] of Object.entries(rw.items || {})) addInventoryItem(itemId, qty);
+            for (const [itemId, qty] of Object.entries(rw.items || {})) addInventoryItem(itemId, qty, false);
             if (rw.sapphires > 0) addSapphires(rw.sapphires);
             const bName = BUILDINGS[c.buildingId] ? BUILDINGS[c.buildingId].name : c.buildingId;
             SoundFX.play('complete');
@@ -2844,9 +2868,11 @@ export function initGameRuntime(hooks = {}) {
           }
         }
 
-        function addInventoryItem(itemId, qty) {
+        // reason: Grund-Code der Gutschrift für den Server (M3b). false = kommt bereits vom Server (kein Claim).
+        function addInventoryItem(itemId, qty, reason = 'other') {
           if (!state.inventory) state.inventory = createInitialInventory();
           state.inventory[itemId] = Math.max(0, (state.inventory[itemId] || 0) + qty);
+          if (reason !== false && qty > 0) queueItemClaim(itemId, qty, reason);
         }
 
         function levelUpHero(heroId) {
@@ -3049,7 +3075,7 @@ export function initGameRuntime(hooks = {}) {
           const caveLvl = Math.max(1, state.buildings.hero_cave.level);
           const cooldown = Math.max(240000, FREE_BONE_COOLDOWN_MS - (caveLvl - 1) * 35000);
           state.heroCaveFreeAt = now + cooldown;
-          addInventoryItem('bones', 1);
+          addInventoryItem('bones', 1, 'hero_cave');
           SoundFX.play('complete');
           showToast('+1 Urzeit-Knochen in der Heldenhöhle geborgen!', 'ok');
           saveState();
@@ -3128,7 +3154,7 @@ export function initGameRuntime(hooks = {}) {
               const resRoll = Math.random();
               if (resRoll < 0.2) {
                 const chestQty = bannerType === 'golden' ? 2 : 1;
-                addInventoryItem('gearChest', chestQty);
+                addInventoryItem('gearChest', chestQty, 'hero_cave');
                 results.push({
                   kind: 'resource',
                   color: '#f59e0b',
@@ -3140,7 +3166,7 @@ export function initGameRuntime(hooks = {}) {
                 const isPvp = Math.random() < 0.55;
                 const paintKey = isPvp ? 'pvpPaint' : 'pvePaint';
                 const paintQty = bannerType === 'golden' ? 6 : 3;
-                addInventoryItem(paintKey, paintQty);
+                addInventoryItem(paintKey, paintQty, 'hero_cave');
                 results.push({
                   kind: 'resource',
                   color: isPvp ? '#f87171' : '#34d399',
@@ -3149,7 +3175,7 @@ export function initGameRuntime(hooks = {}) {
                   sub: 'Für Helden-Fähigkeiten (bis Lv. 6)'
                 });
               } else if (bannerType === 'golden' && resRoll < 0.55) {
-                addInventoryItem('speedup15m', 1);
+                addInventoryItem('speedup15m', 1, 'hero_cave');
                 results.push({
                   kind: 'resource',
                   color: '#2dd4bf',
@@ -3159,7 +3185,7 @@ export function initGameRuntime(hooks = {}) {
                 });
               } else if (resRoll < 0.62) {
                 const xpGain = Math.round((bannerType === 'golden' ? 220 : 100) * resScale);
-                addInventoryItem('heroXp', xpGain);
+                addInventoryItem('heroXp', xpGain, 'hero_cave');
                 results.push({
                   kind: 'resource',
                   color: '#60a5fa',
@@ -3172,7 +3198,7 @@ export function initGameRuntime(hooks = {}) {
                 const picked = crates[Math.floor(Math.random() * crates.length)];
                 const itemDef = INVENTORY_ITEMS.find((it) => it.id === picked);
                 const qty = bannerType === 'golden' ? 2 : 1;
-                addInventoryItem(picked, qty);
+                addInventoryItem(picked, qty, 'hero_cave');
                 results.push({
                   kind: 'resource',
                   color: itemDef.accent,
@@ -3413,7 +3439,7 @@ export function initGameRuntime(hooks = {}) {
           const item = state.equipmentBag[idx];
           const rMeta = GEAR_RARITY_MAP[item.rarity] || GEAR_RARITIES[0];
           state.equipmentBag.splice(idx, 1);
-          addInventoryItem('heroXp', rMeta.xpValue);
+          addInventoryItem('heroXp', rMeta.xpValue, 'refund');
 
           SoundFX.play('stoke');
           showToast(`${item.name} zerlegt: +${rMeta.xpValue} Helden-XP.`, 'ok');
@@ -3586,6 +3612,37 @@ export function initGameRuntime(hooks = {}) {
             }
             saveState();
             renderAll();
+            return;
+          }
+
+          if (itemDef.actionType === 'open_crate' && isServerManaged()) {
+            // Der Server zählt die Kiste ab und schreibt die Rohstoffe gut
+            if (buildCommandBusy || have <= 0) return;
+            buildCommandBusy = true;
+            runServerCommand({ type: 'open_crate', itemId, count: useAll ? have : 1 }, (resp) => {
+              if (!resp.ok) return;
+              const n = Number(resp.crateCount) || 1;
+              state.inventory[itemId] = Math.max(0, Number(state.inventory[itemId] || 0) - n);
+              for (const [rk, amt] of Object.entries(resp.crateGain || {})) {
+                state.resources[rk] = Number(state.resources[rk] || 0) + Number(amt || 0);
+              }
+              saveState({ localOnly: true });
+            })
+              .then((resp) => {
+                if (resp.ok) {
+                  const n = Number(resp.crateCount) || 1;
+                  const totalGain = Object.values(resp.crateGain || {}).reduce((a, b) => a + Number(b || 0), 0);
+                  SoundFX.play('complete');
+                  showToast(`+${totalGain} ${RESOURCE_LABELS[itemDef.resource]} aus ${n}× ${itemDef.name}!`, 'ok');
+                  renderAll();
+                } else {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
             return;
           }
 
@@ -3890,7 +3947,7 @@ export function initGameRuntime(hooks = {}) {
                   usedCategory: itemTarget === 'general' ? 'general' : kind,
                   inventoryItems: INVENTORY_ITEMS
                 });
-                for (const rf of refundPlan.refunds) addInventoryItem(rf.itemId, rf.count);
+                for (const rf of refundPlan.refunds) addInventoryItem(rf.itemId, rf.count, 'refund');
                 const txt = formatSpeedupRefundText(refundPlan.refunds);
                 if (txt) showToast(`Überschuss erstattet: ${txt}`, 'ok');
               }
@@ -3931,7 +3988,7 @@ export function initGameRuntime(hooks = {}) {
               });
               refundedItems = refundPlan.refunds;
               for (const rf of refundedItems) {
-                addInventoryItem(rf.itemId, rf.count);
+                addInventoryItem(rf.itemId, rf.count, 'refund');
               }
               refundSummary = formatSpeedupRefundText(refundedItems);
             }
@@ -5274,8 +5331,8 @@ export function initGameRuntime(hooks = {}) {
             state.completedTechs.push(techId);
           }
           state.activeResearch = null;
-          addInventoryItem('bones', 1);
-          addInventoryItem('heroXp', 120);
+          addInventoryItem('bones', 1, 'research_reward');
+          addInventoryItem('heroXp', 120, 'research_reward');
           addSapphires(5);
           const tech = RESEARCH_LIST.find((t) => t.id === techId);
           return tech ? tech.name : techId;
@@ -7273,8 +7330,8 @@ export function initGameRuntime(hooks = {}) {
                   }
                   const casNote = formatCasualtyNote(cas);
 
-                  addInventoryItem('goldenBones', 3);
-                  addInventoryItem('heroXp', 450);
+                  addInventoryItem('goldenBones', 3, 'volcano_loot');
+                  addInventoryItem('heroXp', 450, 'volcano_loot');
                   creditResources({ meat: 350, wood: 350, stone: 350 }, 'volcano_loot');
 
                   const g = ensureVolcanoGarrisonState();
@@ -7539,12 +7596,12 @@ export function initGameRuntime(hooks = {}) {
                       if (silentReport) silentReport.gained[rk] = (silentReport.gained[rk] || 0) + rv;
                     }
                     for (const [ik, iv] of Object.entries(out.items || {})) {
-                      addInventoryItem(ik, iv);
+                      addInventoryItem(ik, iv, 'world_loot');
                       const itDef = INVENTORY_ITEMS.find((x) => x.id === ik);
                       parts.push(`+${iv} ${itDef ? itDef.name : ik}`);
                     }
                     if (out.xp > 0) {
-                      addInventoryItem('heroXp', out.xp);
+                      addInventoryItem('heroXp', out.xp, 'world_loot');
                     }
                     if (silentReport) {
                       silentReport.worldDeliveries = (silentReport.worldDeliveries || 0) + 1;
@@ -7799,14 +7856,14 @@ export function initGameRuntime(hooks = {}) {
                   creditResources({ [resKey]: amt }, 'world_loot');
                   let bonusBoneText = '';
                   if (Math.random() < 0.45) {
-                    addInventoryItem('bones', 1);
+                    addInventoryItem('bones', 1, 'world_loot');
                     bonusBoneText = ' (+1 Knochen!)';
                   }
                   if (nodeLvl >= 5 && Math.random() < 0.18) {
-                    addInventoryItem('goldenBones', 1);
+                    addInventoryItem('goldenBones', 1, 'world_loot');
                     bonusBoneText += ' (+1 Goldener Knochen!)';
                   }
-                  addInventoryItem('heroXp', nodeLvl * 15);
+                  addInventoryItem('heroXp', nodeLvl * 15, 'world_loot');
                   if (silentReport) {
                     silentReport.gained[resKey] = (silentReport.gained[resKey] || 0) + amt;
                     silentReport.worldDeliveries = (silentReport.worldDeliveries || 0) + 1;
@@ -8320,24 +8377,24 @@ export function initGameRuntime(hooks = {}) {
           // Expeditionen liefern zusätzlich Urzeit-Knochen, Ausrüstungskisten, Malerei & Goldene Knochen
           const expDef = EXPEDITIONS.find((e) => e.id === exp.targetId);
           const boneDrop = expDef ? Math.max(1, expDef.reqScoutLevel) : 1;
-          addInventoryItem('bones', boneDrop);
+          addInventoryItem('bones', boneDrop, 'expedition_loot');
           parts.push(`+${boneDrop} Knochen`);
           const chestDrop = expDef && expDef.reqScoutLevel >= 3 ? 2 : 1;
-          addInventoryItem('gearChest', chestDrop);
+          addInventoryItem('gearChest', chestDrop, 'expedition_loot');
           parts.push(`+${chestDrop} Ausrüstungskiste${chestDrop > 1 ? 'n' : ''}`);
           const pvePaintDrop = 2 + (expDef ? expDef.reqScoutLevel : 1);
-          addInventoryItem('pvePaint', pvePaintDrop);
+          addInventoryItem('pvePaint', pvePaintDrop, 'expedition_loot');
           parts.push(`+${pvePaintDrop} PvE-Malerei`);
           if (expDef && expDef.reqScoutLevel >= 2) {
             const pvpPaintDrop = expDef.reqScoutLevel;
-            addInventoryItem('pvpPaint', pvpPaintDrop);
+            addInventoryItem('pvpPaint', pvpPaintDrop, 'expedition_loot');
             parts.push(`+${pvpPaintDrop} PvP-Malerei`);
           }
           if (expDef && expDef.reqScoutLevel >= 3) {
-            addInventoryItem('goldenBones', 1);
+            addInventoryItem('goldenBones', 1, 'expedition_loot');
             parts.push('+1 Goldener Knochen');
           }
-          addInventoryItem('heroXp', 80 * boneDrop);
+          addInventoryItem('heroXp', 80 * boneDrop, 'expedition_loot');
 
           // Wildnis-Expeditionen können regionale Saurierarten für das Dino-Bestiarium entdecken
           let bestiaryMsg = '';
@@ -8425,7 +8482,7 @@ export function initGameRuntime(hooks = {}) {
           }
           for (const [itemId, amt] of Object.entries(rewards.items || {})) {
             if (amt > 0) {
-              addInventoryItem(itemId, amt);
+              addInventoryItem(itemId, amt, 'expedition_loot');
               parts.push(`+${fmtNum(amt)} ${getInventoryItemDisplayName(itemId)}`);
             }
           }
@@ -11117,9 +11174,9 @@ export function initGameRuntime(hooks = {}) {
             return;
           }
 
-          if (refund.refundLarge > 0) addInventoryItem('amethystLarge', refund.refundLarge);
-          if (refund.refundSmall > 0) addInventoryItem('amethystSmall', refund.refundSmall);
-          if (refund.refundDodo > 0) addInventoryItem('dodoEssence', refund.refundDodo);
+          if (refund.refundLarge > 0) addInventoryItem('amethystLarge', refund.refundLarge, 'refund');
+          if (refund.refundSmall > 0) addInventoryItem('amethystSmall', refund.refundSmall, 'refund');
+          if (refund.refundDodo > 0) addInventoryItem('dodoEssence', refund.refundDodo, 'refund');
 
           item.level = 1;
           item.enhanceLevel = 0;
@@ -19285,7 +19342,7 @@ export function initGameRuntime(hooks = {}) {
           addSapphires(reward.sapphires);
           const pkgNames = [];
           for (const pkg of reward.packages) {
-            addInventoryItem(pkg.itemId, pkg.count);
+            addInventoryItem(pkg.itemId, pkg.count, 'daily_reward');
             pkgNames.push(pkg.shortLabel);
           }
 
@@ -23282,7 +23339,8 @@ export function initGameRuntime(hooks = {}) {
                     activeBuild2: state.activeBuild2,
                     secondBuildQueueUnlockedUntil: state.secondBuildQueueUnlockedUntil,
                     isSecondBuildQueuePermanent: state.isSecondBuildQueuePermanent,
-                    sapphires: getSapphireBalance()
+                    sapphires: getSapphireBalance(),
+                    inventory: { ...(state.inventory || {}) }
                   },
                   claims: selectClaimsToSend(state.pendingEconomyClaims)
                 };
@@ -23300,12 +23358,18 @@ export function initGameRuntime(hooks = {}) {
                 for (const [rk, value] of Object.entries(changed)) {
                   state.resources[rk] = value;
                 }
+                // M3b: Rucksack-Korrektur (nur Differenz)
+                const invChanged = applyInventoryCorrections(state.inventory || {}, response.inventoryCorrections);
+                for (const [iid, value] of Object.entries(invChanged)) {
+                  state.inventory[iid] = value;
+                }
                 const before = Array.isArray(state.pendingEconomyClaims) ? state.pendingEconomyClaims.length : 0;
                 state.pendingEconomyClaims = removeAcknowledged(
                   normalizePendingClaims(state.pendingEconomyClaims),
                   response.acknowledgedClaimIds
                 );
-                if (Object.keys(changed).length > 0 || state.pendingEconomyClaims.length !== before) {
+                if (Object.keys(invChanged).length > 0) renderAll();
+                if (Object.keys(changed).length > 0 || Object.keys(invChanged).length > 0 || state.pendingEconomyClaims.length !== before) {
                   saveState({ localOnly: true });
                 }
               }
@@ -24296,7 +24360,7 @@ export function initGameRuntime(hooks = {}) {
             if (!item || !item.id) continue;
             const qty = Math.max(0, Math.floor(Number(item.quantity || 0)));
             if (qty > 0) {
-              addInventoryItem(String(item.id), qty);
+              addInventoryItem(String(item.id), qty, 'mailbox');
               changed = true;
             }
           }

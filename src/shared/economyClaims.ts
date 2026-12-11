@@ -31,6 +31,34 @@ export function cleanAmounts(raw: unknown): Partial<Record<ResourceKey, number>>
   return out;
 }
 
+/** Bereinigt Gegenstände eines Claims: gültige Kennungen, ganze Zahlen größer 0. */
+export function cleanItems(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!isObject(raw)) return out;
+  for (const [id, v] of Object.entries(raw).slice(0, 50)) {
+    if (!/^[A-Za-z0-9_-]{1,48}$/.test(id)) continue;
+    const n = Math.floor(Number(v));
+    if (Number.isFinite(n) && n > 0) out[id] = n;
+  }
+  return out;
+}
+
+/**
+ * Wendet die Rucksack-Korrektur des Servers (Serverwert minus gemeldeter Wert) als Differenz an.
+ * Ergebnis nie negativ. Gibt nur geänderte Einträge zurück.
+ */
+export function applyInventoryCorrections(inventory: Record<string, number>, corrections: unknown): Record<string, number> {
+  const changed: Record<string, number> = {};
+  if (!isObject(corrections)) return changed;
+  for (const [id, raw] of Object.entries(corrections)) {
+    const c = Math.round(Number(raw));
+    if (!Number.isFinite(c) || c === 0 || !/^[A-Za-z0-9_-]{1,48}$/.test(id)) continue;
+    const cur = Number(inventory[id]);
+    changed[id] = Math.max(0, (Number.isFinite(cur) ? cur : 0) + c);
+  }
+  return changed;
+}
+
 /** Liest die gespeicherte Warteschlange (z. B. aus dem Spielstand) defensiv ein. */
 export function normalizePendingClaims(raw: unknown): EconomyClaimDTO[] {
   if (!Array.isArray(raw)) return [];
@@ -42,9 +70,10 @@ export function normalizePendingClaims(raw: unknown): EconomyClaimDTO[] {
     const reason = typeof item.reason === 'string' ? item.reason.slice(0, 32) : '';
     if (!id || id.length > CLAIM_ID_MAX_LENGTH || !reason || seen.has(id)) continue;
     const amounts = cleanAmounts(item.amounts);
-    if (Object.keys(amounts).length === 0) continue;
+    const items = cleanItems(item.items);
+    if (Object.keys(amounts).length === 0 && Object.keys(items).length === 0) continue;
     seen.add(id);
-    out.push({ id, reason, amounts });
+    out.push({ id, reason, amounts, ...(Object.keys(items).length > 0 ? { items } : {}) });
   }
   return out.slice(-MAX_PENDING_CLAIMS);
 }
@@ -66,12 +95,16 @@ export function makeClaimId(playerKey: string, nowMs: number, counter: number): 
  */
 export function addClaim(
   pending: readonly EconomyClaimDTO[],
-  claim: { id: string; reason: string; amounts: unknown }
+  claim: { id: string; reason: string; amounts: unknown; items?: unknown }
 ): EconomyClaimDTO[] {
   const amounts = cleanAmounts(claim.amounts);
-  if (Object.keys(amounts).length === 0) return [...pending];
+  const items = cleanItems(claim.items);
+  if (Object.keys(amounts).length === 0 && Object.keys(items).length === 0) return [...pending];
   if (pending.some((c) => c.id === claim.id)) return [...pending];
-  return [...pending, { id: claim.id, reason: claim.reason, amounts }].slice(-MAX_PENDING_CLAIMS);
+  return [
+    ...pending,
+    { id: claim.id, reason: claim.reason, amounts, ...(Object.keys(items).length > 0 ? { items } : {}) },
+  ].slice(-MAX_PENDING_CLAIMS);
 }
 
 /** Die nächsten Claims für eine Anfrage (älteste zuerst). Die Warteschlange bleibt unverändert. */

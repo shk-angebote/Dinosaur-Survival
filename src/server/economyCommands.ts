@@ -26,6 +26,14 @@ const RESOURCE_KEYS: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 export const COST_TOLERANCE = 1;
 
 /** Beschleuniger-Gegenstände: Sekunden und Ziel (gleiche Werte wie das Inventar im Browser). */
+/** Materialkisten (M3b): Ressource und Menge pro Kiste. Muss mit INVENTORY_ITEMS in gameRuntime.js übereinstimmen. */
+export const CRATE_DEFS: Record<string, { resource: 'meat' | 'wood' | 'stone' | 'fur'; amount: number }> = {
+  crateMeat: { resource: 'meat', amount: 120 },
+  crateWood: { resource: 'wood', amount: 120 },
+  crateStone: { resource: 'stone', amount: 100 },
+  crateFur: { resource: 'fur', amount: 90 },
+};
+
 export const SPEEDUP_ITEMS: Record<string, { seconds: number; target: string }> = {
   speedup5m: { seconds: 300, target: 'general' },
   speedup15m: { seconds: 900, target: 'general' },
@@ -322,6 +330,23 @@ export function executeEconomyCommand(
     build.secondQueuePermanent = true;
     build.secondQueueUntil = 0;
     return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
+  if (command.type === 'open_crate') {
+    const def = typeof command.itemId === 'string' ? CRATE_DEFS[command.itemId] : undefined;
+    if (!def) return reject(ledger, completed, nowMs, 'invalid_item', 'Unbekannte Kiste.');
+    if (!ledger.inventory) return reject(ledger, completed, nowMs, 'no_inventory', 'Rucksack noch nicht abgeglichen.');
+    const have = ledger.inventory[command.itemId as string] || 0;
+    const wanted = Math.floor(Number(command.count));
+    const count = Math.min(have, Number.isFinite(wanted) && wanted > 0 ? wanted : 1);
+    if (count < 1) return reject(ledger, completed, nowMs, 'no_item', 'Diese Kiste ist nicht im Rucksack.');
+    ledger.inventory[command.itemId as string] = have - count;
+    const gain = def.amount * count;
+    ledger.resources[def.resource] = (ledger.resources[def.resource] || 0) + gain;
+    return {
+      ledger,
+      response: { ...snapshot(ledger, completed, nowMs), crateGain: { [def.resource]: gain }, crateCount: count },
+    };
   }
 
   return reject(ledger, completed, nowMs, 'unknown_command', 'Unbekannter Befehl.');

@@ -149,3 +149,9 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 - `POST /api/v1/economy/sync`: `state.inventory` (Kennung -> Anzahl) wird gemeldet, Claims dürfen zusätzlich `items` enthalten. Der erste Bericht wird einmalig übernommen. Danach gilt: weniger gemeldet = Ausgabe, mehr ohne Gutschrift = abgelehnt, Gutschriften nur mit Grund-Code und Stundenlimit pro Gegenstand (`ITEM_CLAIM_LIMITS_PER_HOUR`). Antwort: `inventory` (maßgeblich) und `inventoryCorrections` (Differenz zum Bericht, ohne Bau-Belohnungen).
 - Bau-Belohnungen (Knochen, Goldener Knochen, Beschleuniger) schreibt der Server selbst in den Rucksack. `build_speedup_item` verlangt den Gegenstand im Server-Rucksack (`no_item`).
 - Der Browser sendet den Rucksack noch nicht (kommt mit Etappe 3). Bis dahin ändert sich im Spiel nichts.
+
+## Rucksack im Browser, Kisten als Befehl (M3b Etappe 2 und 3)
+
+- Der Browser meldet `state.inventory` bei jedem Abgleich. Jede Gutschrift eines Gegenstands (`addInventoryItem(id, anzahl, grund)`) wird als Claim mit `items` vorgemerkt (Grund-Codes wie bei Ressourcen, zusätzlich `research_reward`). Gegenstände, die der Server selbst gutgeschrieben hat (Bau-Belohnungen), werden mit `false` ohne Claim angelegt.
+- Rucksack-Korrektur (`inventoryCorrections`) wird als Differenz angewendet, nie als Gesamtwert.
+- Neuer Befehl `open_crate` (`itemId`, `count`): Der Server zieht die Kisten aus dem Server-Rucksack ab und schreibt die Rohstoffe gut (`crateGain`, `crateCount`). Fehlercodes: `invalid_item`, `no_inventory`, `no_item`. Kisten-Tabelle: `CRATE_DEFS` in `economyCommands.ts` (muss mit `INVENTORY_ITEMS` in `gameRuntime.js` übereinstimmen).

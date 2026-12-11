@@ -173,3 +173,39 @@ test('Rucksack: Bau-Belohnung kommt auch zustande, wenn ein Befehl den Ausbau ab
   assert.equal(hunter.response.inventory.bones, 1);
   assert.equal(hunter.ledger.inventory.speedup5m, 1);
 });
+
+test('open_crate: Server zählt die Kisten ab und schreibt Rohstoffe gut', () => {
+  const l = first({ crateWood: 3 });
+  const r: any = executeEconomyCommand(l, UID, { type: 'open_crate', itemId: 'crateWood', count: 2 }, {}, T0 + 1000);
+  assert.equal(r.response.ok, true);
+  assert.equal(r.response.crateCount, 2);
+  assert.deepEqual(r.response.crateGain, { wood: 240 });
+  assert.equal(r.ledger.inventory.crateWood, 1);
+  assert.ok(r.ledger.resources.wood >= 5000 + 240 - 1, 'Holz wurde gutgeschrieben');
+  assert.ok(r.ledger.resources.wood <= l.resources.wood + 240 + 50);
+});
+
+test('open_crate: mehr als vorhanden wird auf den Bestand begrenzt, ohne Kiste abgelehnt', () => {
+  const l = first({ crateStone: 1 });
+  const r: any = executeEconomyCommand(l, UID, { type: 'open_crate', itemId: 'crateStone', count: 99 }, {}, T0 + 1000);
+  assert.equal(r.response.crateCount, 1);
+  assert.deepEqual(r.response.crateGain, { stone: 100 });
+  const again: any = executeEconomyCommand(r.ledger, UID, { type: 'open_crate', itemId: 'crateStone', count: 1 }, {}, T0 + 2000);
+  assert.equal(again.response.ok, false);
+  assert.equal(again.response.code, 'no_item');
+});
+
+test('open_crate: unbekannte Kiste, Beschleuniger als Kiste und fehlender Rucksack werden abgelehnt', () => {
+  const l = first({ crateFur: 1, speedup5m: 5 });
+  assert.equal((executeEconomyCommand(l, UID, { type: 'open_crate', itemId: 'goldenBones' }, {}, T0 + 1000) as any).response.code, 'invalid_item');
+  assert.equal((executeEconomyCommand(l, UID, { type: 'open_crate', itemId: 'speedup5m' }, {}, T0 + 1000) as any).response.code, 'invalid_item');
+  const noInv = first(undefined);
+  assert.equal((executeEconomyCommand(noInv, UID, { type: 'open_crate', itemId: 'crateFur' }, {}, T0 + 1000) as any).response.code, 'no_inventory');
+});
+
+test('Heldenerfahrung: große Mengen pro Stunde sind erlaubt (Mindestgrenze)', () => {
+  const l = first({});
+  const claim = { id: 'xp1', reason: 'expedition_loot', amounts: {}, items: { heroXp: 5000 } };
+  const r = sync(l, { heroXp: 5000 }, [claim]);
+  assert.equal(r.ledger.inventory!.heroXp, 5000);
+});

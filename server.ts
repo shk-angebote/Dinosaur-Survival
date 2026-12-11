@@ -600,7 +600,7 @@ async function startServer() {
         res.status(409).json({ ok: false, code: 'disabled', error: 'Server-Befehle sind abgeschaltet.' });
         return;
       }
-      const body = (req.body || {}) as { type?: unknown; buildingId?: unknown; itemId?: unknown; vipBuildSpeedPct?: unknown; freeFinishSec?: unknown };
+      const body = (req.body || {}) as { type?: unknown; buildingId?: unknown; itemId?: unknown; count?: unknown; vipBuildSpeedPct?: unknown; freeFinishSec?: unknown };
       const COMMAND_TYPES = [
         'build_start',
         'build_finish_free',
@@ -608,6 +608,7 @@ async function startServer() {
         'build_speedup_sapphires',
         'build_unlock_second_queue',
         'build_activate_permanent_queue',
+        'open_crate',
       ] as const;
       const type = COMMAND_TYPES.find((t) => t === body.type) ?? null;
       if (!type) {
@@ -624,7 +625,7 @@ async function startServer() {
       const result = executeEconomyCommand(
         ledger,
         identity.uid,
-        { type, buildingId, itemId },
+        { type, buildingId, itemId, count: Number(body.count) || undefined },
         {
           vipBuildSpeedPct: Number(body.vipBuildSpeedPct) || 0,
           freeFinishSec: Number(body.freeFinishSec) || 0,
