@@ -2802,6 +2802,67 @@ export function initGameRuntime(hooks = {}) {
           return parts;
         }
 
+        // M5 Teil 3b: Freischaltung, Stufe, Sterne, Splitter und Fähigkeiten der Helden gehören dem Server (Ausrüstung bleibt im Browser).
+        function mirrorHeroes(resp) {
+          if (!resp || !state || !resp.heroes || !state.heroes) return false;
+          for (const [id, sh] of Object.entries(resp.heroes)) {
+            const h = state.heroes[id];
+            if (!h || !sh) continue;
+            h.unlocked = !!sh.unlocked;
+            h.level = sh.level;
+            h.stars = sh.stars;
+            h.starTier = sh.starTier;
+            h.shards = sh.shards;
+            h.skills = { pvp: [...sh.skills.pvp], pve: [...sh.skills.pve] };
+          }
+          return true;
+        }
+
+        // Gemeinsamer Weg für die vier Helden-Befehle im Server-Modus.
+        function runHeroCommand(cmd, okMessage, okSound) {
+          if (buildCommandBusy) return;
+          buildCommandBusy = true;
+          runServerCommand(cmd, (resp) => {
+            if (!resp.ok) return;
+            const r = resp.heroResult;
+            if (r && r.deductGen > 0) {
+              const def = HEROES_LIST.find((h) => h.id === cmd.heroId);
+              const meta = def && getGeneralShardMetaForHero(def);
+              if (meta) state.inventory[meta.itemId] = Math.max(0, (state.inventory[meta.itemId] || 0) - r.deductGen);
+            }
+            if (cmd.type === 'hero_level_up') {
+              state.inventory.heroXp = Math.max(0, (state.inventory.heroXp || 0) - heroXpCostFor(cmd.heroId));
+            }
+            if (cmd.type === 'hero_skill_up') {
+              const key = cmd.branch === 'pvp' ? 'pvpPaint' : 'pvePaint';
+              const hs = state.heroes[cmd.heroId];
+              const cur = hs && hs.skills && hs.skills[cmd.branch] ? hs.skills[cmd.branch][cmd.idx] || 1 : 1;
+              state.inventory[key] = Math.max(0, (state.inventory[key] || 0) - getSkillUpgradeCost(cur));
+            }
+            mirrorHeroes(resp);
+            applyServerEconomy(resp);
+          })
+            .then((resp) => {
+              if (resp.ok) {
+                SoundFX.play(okSound || 'complete');
+                showToast(typeof okMessage === 'function' ? okMessage(resp.heroResult) : okMessage, 'ok');
+                saveState();
+              } else {
+                SoundFX.play('error');
+                showToast(describeCommandError(resp), 'err');
+              }
+            })
+            .finally(() => {
+              buildCommandBusy = false;
+              renderAll();
+              if (openSheet) renderSheet();
+            });
+        }
+        function heroXpCostFor(heroId) {
+          const hs = state.heroes && state.heroes[heroId];
+          return getHeroLevelCost(hs ? hs.level : 1);
+        }
+
         // M5 Teil 3a: Der Gratis-Knochen-Cooldown der Heldenhöhle gehört dem Server.
         function mirrorHeroCave(resp) {
           if (!resp || !state || !resp.heroCave) return false;
@@ -2965,6 +3026,9 @@ export function initGameRuntime(hooks = {}) {
           if (mirrorHeroCave(resp)) {
             saveState({ localOnly: true });
           }
+          if (mirrorHeroes(resp)) {
+            saveState({ localOnly: true });
+          }
           if (!resp.build) return;
           const visibleBefore = new Set(
             BUILDING_ORDER.filter((id) => BuildingRegistry.isVisibleInUI(id, state) && BuildingRegistry.areRequirementsMet(id, state))
@@ -3081,6 +3145,10 @@ export function initGameRuntime(hooks = {}) {
             showToast(`Benötigt ${cost} Helden-XP.`, 'err');
             return;
           }
+          if (isServerManaged()) {
+            runHeroCommand({ type: 'hero_level_up', heroId }, `${def.name} steigt eine Stufe auf!`);
+            return;
+          }
           state.inventory.heroXp -= cost;
           hState.level += 1;
           SoundFX.play('complete');
@@ -3171,6 +3239,12 @@ export function initGameRuntime(hooks = {}) {
           const selected = getSelectedGeneralShardsForHero(heroId, def, hState);
           const count = Math.min(meta.available, selected > 0 ? selected : Math.max(1, Math.min(meta.available, req || 1)));
           if (count <= 0) return;
+          if (isServerManaged()) {
+            const cmdC = { type: 'hero_convert_shards', heroId, generalShards: count };
+            delete heroGeneralShardDraft[heroId];
+            runHeroCommand(cmdC, `${count}× Allg. Splitter (${meta.label}) für ${def.name} angerechnet!`);
+            return;
+          }
           state.inventory[meta.itemId] = Math.max(0, (state.inventory[meta.itemId] || 0) - count);
           hState.shards = Math.max(0, Math.floor(Number(hState.shards || 0))) + count;
           delete heroGeneralShardDraft[heroId];
@@ -3204,6 +3278,14 @@ export function initGameRuntime(hooks = {}) {
                 : `Stern-Teil ${curTier + 1}/5 (Stern ${hState.stars + 1})`;
               showToast(`Benötigt ${req} Splitter für ${stepLabel} (${heroShards + usableGen}/${req}).`, 'err');
             }
+            return;
+          }
+
+          if (isServerManaged()) {
+            const cmdA = { type: 'hero_ascend', heroId };
+            if (hasManualSel) cmdA.generalShards = selectedGen;
+            delete heroGeneralShardDraft[heroId];
+            runHeroCommand(cmdA, (r) => (r && r.kind === 'unlocked' ? `${def.name} wurde über Splitter freigeschaltet!` : r && r.kind === 'star' ? `${def.name} vollendet einen Stern!` : `${def.name}: Stern-Teil aufgewertet!`), 'horn');
             return;
           }
 
@@ -3330,7 +3412,7 @@ export function initGameRuntime(hooks = {}) {
                   const hState = state.heroes && state.heroes[r.heroId];
                   if (!heroDef || !hState) continue;
                   const meta = RARITY_META[heroDef.rarity];
-                  if (!hState.unlocked) {
+                  if (r.isNew !== undefined ? r.isNew : !hState.unlocked) {
                     hState.unlocked = true;
                     out.push({ kind: 'hero_new', rarity: heroDef.rarity, color: meta.color, typeLabel: `${meta.label} · NEU`, title: heroDef.name, sub: `${heroDef.role} freigeschaltet!` });
                   } else {
@@ -3768,6 +3850,10 @@ export function initGameRuntime(hooks = {}) {
             return;
           }
 
+          if (isServerManaged()) {
+            runHeroCommand({ type: 'hero_skill_up', heroId, branch, idx }, `Fähigkeit auf Lv. ${curLv + 1}/6 erhöht (+120 Macht)!`);
+            return;
+          }
           state.inventory[paintKey] -= cost;
           skills[branch][idx] = curLv + 1;
           const skDef = skillDefs[idx];
@@ -24138,6 +24224,7 @@ export function initGameRuntime(hooks = {}) {
                     activeExpeditions: (state.activeExpeditions || []).map((e) => ({ ...e })),
                     exploration: state.exploration ? { ...state.exploration } : undefined,
                     heroCaveFreeAt: Math.max(0, Math.floor(Number(state.heroCaveFreeAt) || 0)),
+                    heroes: Object.fromEntries(Object.entries(state.heroes || {}).map(([id, h]) => [id, { unlocked: !!h.unlocked, level: h.level, stars: h.stars, starTier: h.starTier, shards: h.shards, skills: h.skills }])),
                     troopTiers: (() => {
                       ensureTroopTiers();
                       const out = {};

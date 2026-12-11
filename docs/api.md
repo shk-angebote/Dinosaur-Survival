@@ -222,3 +222,11 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 - Befehle: `cave_free_bone` (nur wenn bereit; +1 Knochen; neuer Cooldown nach Höhlenstufe) und `cave_summon` (`banner` normal|golden, `count` 1–10; der Server zieht Knochen bzw. Goldene Knochen ab, würfelt jede Ziehung selbst und bucht Gegenstände und Ressourcen im Buch; Antwort `summonResults`). Fehlercodes: `no_cave`, `cooldown`, `invalid_banner`, `invalid_count`, `no_item`.
 - Der Browser bucht Gegenstände und Ressourcen ohne Claim (der Server hat sie schon). Zieht er Knochen nicht ab oder erfindet er welche, korrigiert der nächste Abgleich über `inventoryCorrections`.
 - Grenze: Helden-Treffer (neuer Held oder +10 Splitter) liefert der Server nur als Ergebnis (`kind: 'hero'`). Freischaltung und Splitter liegen noch im Browser (Helden-Zustand = Teil 3b), weil Stern-Aufstieg und Umwandlung allgemeiner Splitter am selben Zustand hängen. Die Quelle `hero_cave` im Claim-System bleibt deshalb vorerst bestehen.
+
+## Helden-Entwicklung (M5 Teil 3b)
+
+- Regeln (Stufenkosten, Splitter-Kosten je Sternteil, Fähigkeits-Limit nach Sternen, Aufstiegs-Rechnung) stehen einmal in `src/shared/heroRules.ts`; Server-Logik in `src/server/economyHeroes.ts` und `economyCommands.ts`.
+- Ledger `heroes { <heldId>: {unlocked, level, stars, starTier, shards, skills{pvp[3],pve[3]}} }`. Erster Bericht wird einmalig übernommen (auch bei älteren Büchern ohne `heroes`), danach ist der Server maßgeblich; erfundene Heldenstände im Abgleich werden ignoriert. Ausrüstung bleibt bis Teil 3c im Browser.
+- Befehle: `hero_level_up` (Helden-XP), `hero_ascend` (Freischalten = 10 eigene Splitter; sonst Sternteil, ggf. mit allgemeinen Splittern, optional `generalShards`), `hero_convert_shards`, `hero_skill_up` (`branch`, `idx`; Malerei, Sternlimit). Fehlercodes: `no_heroes`, `unknown_hero`, `locked`, `max_level`, `max_stars`, `no_shards`, `no_item`, `invalid_skill`, `max_skill`, `star_limit`.
+- `cave_summon`: Heldentreffer (neuer Held oder +10 Splitter) bucht jetzt der Server im Buch (`summonResults[].isNew`).
+- Antworten enthalten `heroes` (alle Helden) und bei Befehlen `heroResult`; der Browser spiegelt das (`mirrorHeroes`).

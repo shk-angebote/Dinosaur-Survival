@@ -57,6 +57,8 @@ import { calcExplorationIdle, getExplorationStage, EXPLORATION_MAX_STAGE } from 
 import { resolveExplorationBattle } from '../shared/gameEngine.ts';
 import { FREE_BONE_COOLDOWN_MS, MAX_SUMMON_COUNT, calcFreeBoneCooldownMs, rollSummon } from '../shared/heroCaveRules.ts';
 import { sanitizeExplorationState } from './economyExploration.ts';
+import { applySummonHit } from './economyHeroes.ts';
+import { MAX_HERO_LEVEL, MAX_HERO_STARS, MAX_SKILL_LEVEL, applyAscend, generalShardItem, heroLevelCost, heroMaxSkillLevel, heroRequiredShards, planAscend, skillUpgradeCost, HERO_ROSTER } from '../shared/heroRules.ts';
 import { completeExpeditions, sanitizeExpeditionState, scoutsOut } from './economyExpeditions.ts';
 import { calcHealing, calcHerbal, graveyardRevivePerTotem, type HerbalId } from '../shared/healRules.ts';
 import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
@@ -316,6 +318,7 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
     ...(ledger.expeditions ? { expeditions: structuredClone(ledger.expeditions.active) } : {}),
     ...(ledger.exploration ? { exploration: { ...ledger.exploration } } : {}),
     ...(ledger.heroCave ? { heroCave: { ...ledger.heroCave } } : {}),
+    ...(ledger.heroes ? { heroes: structuredClone(ledger.heroes) } : {}),
     ...(ledger.troops
       ? {
           troops: { tiers: structuredClone(ledger.troops.tiers), jobs: structuredClone(ledger.troops.jobs), heal: structuredClone(ledger.troops.heal ?? null) },
@@ -829,11 +832,76 @@ export function executeEconomyCommand(
     const results: SummonResultDTO[] = [];
     for (let i = 0; i < count; i++) {
       const res = rollSummon(banner, caveLevel, Math.random);
-      results.push(res);
+      if (res.kind === 'hero' && ledger.heroes) results.push({ ...res, isNew: applySummonHit(ledger.heroes, res.heroId) });
+      else results.push(res);
       if (res.kind === 'item') inv[res.itemId] = (inv[res.itemId] || 0) + res.quantity;
       else if (res.kind === 'resource') ledger.resources[res.resource] += res.amount;
     }
     return { ledger, response: { ...snapshot(ledger, completed, nowMs), summonResults: results } };
+  }
+
+  if (command.type === 'hero_level_up' || command.type === 'hero_ascend' || command.type === 'hero_convert_shards' || command.type === 'hero_skill_up') {
+    if (!ledger.heroes || !ledger.inventory) return reject(ledger, completed, nowMs, 'no_heroes', 'Helden sind noch nicht abgeglichen.');
+    const heroId = typeof command.heroId === 'string' ? command.heroId : '';
+    const h = ledger.heroes[heroId];
+    const rarity = HERO_ROSTER[heroId];
+    if (!h || !rarity) return reject(ledger, completed, nowMs, 'unknown_hero', 'Unbekannter Held.');
+    const inv = ledger.inventory;
+    const done = (kind: 'level' | 'unlocked' | 'star_part' | 'star' | 'converted' | 'skill', extra: { deductHero?: number; deductGen?: number } = {}) => ({
+      ledger,
+      response: { ...snapshot(ledger, completed, nowMs), heroResult: { heroId, kind, ...extra } },
+    });
+    const shardItem = generalShardItem(rarity);
+
+    if (command.type === 'hero_level_up') {
+      if (!h.unlocked) return reject(ledger, completed, nowMs, 'locked', 'Held ist noch nicht freigeschaltet.');
+      if (h.level >= MAX_HERO_LEVEL) return reject(ledger, completed, nowMs, 'max_level', 'Maximale Stufe erreicht.');
+      const cost = heroLevelCost(h.level);
+      if ((inv.heroXp || 0) < cost) return reject(ledger, completed, nowMs, 'no_item', `Benötigt ${cost} Helden-XP.`);
+      inv.heroXp -= cost;
+      h.level += 1;
+      return done('level');
+    }
+
+    if (command.type === 'hero_skill_up') {
+      const branch = command.branch === 'pvp' ? 'pvp' : command.branch === 'pve' ? 'pve' : null;
+      const idx = Math.floor(Number(command.idx));
+      if (!branch || !(idx >= 0 && idx < 3)) return reject(ledger, completed, nowMs, 'invalid_skill', 'Unbekannte Fähigkeit.');
+      if (!h.unlocked) return reject(ledger, completed, nowMs, 'locked', 'Held ist noch nicht freigeschaltet.');
+      const cur = h.skills[branch][idx] || 1;
+      if (cur >= MAX_SKILL_LEVEL) return reject(ledger, completed, nowMs, 'max_skill', 'Fähigkeit ist bereits auf Maximum.');
+      if (cur >= heroMaxSkillLevel(h)) return reject(ledger, completed, nowMs, 'star_limit', 'Stern-Limit erreicht.');
+      const cost = skillUpgradeCost(cur);
+      const paint = branch === 'pvp' ? 'pvpPaint' : 'pvePaint';
+      if ((inv[paint] || 0) < cost) return reject(ledger, completed, nowMs, 'no_item', `Benötigt ${cost} Malerei.`);
+      inv[paint] -= cost;
+      h.skills[branch][idx] = cur + 1;
+      return done('skill');
+    }
+
+    if (command.type === 'hero_convert_shards') {
+      if (!h.unlocked) return reject(ledger, completed, nowMs, 'locked', 'Nur bei freigeschalteten Helden.');
+      const avail = Math.max(0, Math.floor(inv[shardItem] || 0));
+      if (avail <= 0) return reject(ledger, completed, nowMs, 'no_item', 'Keine passenden allgemeinen Splitter.');
+      const req = heroRequiredShards(h);
+      const gs = command.generalShards;
+      const selected = gs !== undefined ? Math.max(0, Math.min(avail, req, Math.floor(Number(gs) || 0))) : Math.min(avail, Math.max(0, req - h.shards));
+      const count = Math.min(avail, selected > 0 ? selected : Math.max(1, Math.min(avail, req || 1)));
+      if (count <= 0) return reject(ledger, completed, nowMs, 'no_item', 'Nichts umzuwandeln.');
+      inv[shardItem] = avail - count;
+      h.shards = Math.min(1_000_000, h.shards + count);
+      return done('converted', { deductGen: count });
+    }
+
+    // hero_ascend
+    if (h.unlocked && h.stars >= MAX_HERO_STARS) return reject(ledger, completed, nowMs, 'max_stars', 'Maximale Sterne erreicht.');
+    const gsRaw = command.generalShards;
+    const plan = planAscend(h, Math.max(0, Math.floor(inv[shardItem] || 0)), gsRaw === undefined ? undefined : Number(gsRaw));
+    if (!plan.ok) return reject(ledger, completed, nowMs, 'no_shards', `Benötigt ${plan.required} Splitter.`);
+    h.shards = Math.max(0, h.shards - plan.deductHero);
+    if (plan.deductGen > 0) inv[shardItem] = Math.max(0, (inv[shardItem] || 0) - plan.deductGen);
+    const kind = applyAscend(h);
+    return done(kind, { deductHero: plan.deductHero, deductGen: plan.deductGen });
   }
 
   if (command.type === 'exploration_fight' || command.type === 'exploration_claim_idle') {
