@@ -15,6 +15,7 @@ import {
 } from '../shared/economyClaims';
 import { RESEARCH_RULES, calcResearchDuration } from '../shared/researchRules';
 import * as TroopRules from '../shared/troopRules';
+import { EXPEDITION_RULES } from '../shared/expeditionRules';
 import * as HealRules from '../shared/healRules';
 import { TROOP_RULES, TROOP_TIER_RULES } from '../shared/troopRules';
 import {
@@ -1031,6 +1032,9 @@ export function initGameRuntime(hooks = {}) {
             loot: { meat: [210, 310], wood: [240, 360], stone: [290, 440], fur: [180, 270] }
           }
         ];
+
+        // M5: Zahlen der Expeditionen kommen aus shared/expeditionRules.ts (Server und Browser rechnen gleich)
+        for (const ed of EXPEDITIONS) Object.assign(ed, EXPEDITION_RULES[ed.id]);
 
         // Bind reactive i18n getters to TROOP_DEFS, TROOP_TIER_DEFS, RARITY_META, HEROES_LIST, HERO_SKILLS_MAP, INVENTORY_ITEMS, VIP_LEVELS, RESEARCH_LIST, EXPEDITIONS
         for (const [tk, tDef] of Object.entries(TROOP_DEFS)) {
@@ -2749,6 +2753,23 @@ export function initGameRuntime(hooks = {}) {
           }
         }
 
+        // M5 Etappe 2a: Expeditionen gehören dem Server; der Browser spiegelt Liste und Abschluss.
+        function mirrorExpeditions(resp) {
+          if (!resp || !state || !Array.isArray(resp.expeditions)) return false;
+          const before = new Map((state.activeExpeditions || []).map((e) => [e.id, e]));
+          let finishedNow = false;
+          state.activeExpeditions = resp.expeditions.map((e) => {
+            const old = before.get(e.id);
+            if (e.completed && !(old && old.completed)) finishedNow = true;
+            return { ...e };
+          });
+          if (finishedNow) {
+            SoundFX.play('horn');
+            showToast('Eine Expedition ist zurückgekehrt! Beute wartet in der Wildnis.', 'ok');
+          }
+          return true;
+        }
+
         // M4a: Forschung gehört dem Server; der Browser spiegelt Stand und Belohnungen (einmalig).
         function mirrorResearch(resp) {
           if (!resp || !state) return false;
@@ -2894,6 +2915,10 @@ export function initGameRuntime(hooks = {}) {
             saveState({ localOnly: true });
             renderAll();
             if (openSheet) renderSheet();
+          }
+          if (mirrorExpeditions(resp)) {
+            saveState({ localOnly: true });
+            renderAll();
           }
           if (!resp.build) return;
           const visibleBefore = new Set(
@@ -8217,7 +8242,7 @@ export function initGameRuntime(hooks = {}) {
             finishActiveHealing();
           }
           tickStaminaRegen(now);
-          for (const exp of state.activeExpeditions) {
+          for (const exp of isServerManaged() ? [] : state.activeExpeditions) {
             if (!exp.completed && now >= exp.endsAt) {
               rollExpeditionOutcome(exp);
               report.finishedExpeditions++;
@@ -8381,7 +8406,7 @@ export function initGameRuntime(hooks = {}) {
 
           // Expeditionen abgeschlossen?
           let expFinishedNow = false;
-          for (const exp of state.activeExpeditions) {
+          for (const exp of isServerManaged() ? [] : state.activeExpeditions) {
             if (!exp.completed && now >= exp.endsAt) {
               rollExpeditionOutcome(exp);
               expFinishedNow = true;
@@ -8675,6 +8700,37 @@ export function initGameRuntime(hooks = {}) {
             showToast(`Benötigt ${def.scoutsNeeded} freie Bewohner als Späher.`, 'warn');
             return;
           }
+          if (isServerManaged()) {
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            let volcPct = 0;
+            try {
+              const vb = getActiveVolcanoAllianceBuffs();
+              volcPct = vb && vb.active ? (Number(vb.troopSpeedPct) || 0) / 100 : 0;
+            } catch (e) {
+              // neutral
+            }
+            runServerCommand(
+              { type: 'expedition_start', targetId: def.id, heroMarchPct: Number(getHeroBonuses().march) || 0, volcanoMarchPct: volcPct },
+              (resp) => {
+                if (resp.ok) applyServerEconomy(resp);
+              }
+            )
+              .then((resp) => {
+                if (resp.ok) {
+                  SoundFX.play('horn');
+                  showToast(`Expedition zum Ziel „${def.name}“ aufgebrochen!`, 'ok');
+                } else {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                }
+                renderAll();
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
+            return;
+          }
           const dur = getExpeditionDuration(def);
           const now = gameNow();
           state.activeExpeditions.push({
@@ -8698,6 +8754,50 @@ export function initGameRuntime(hooks = {}) {
           if (idx === -1) return;
           const exp = state.activeExpeditions[idx];
           if (!exp.completed) return;
+
+          if (isServerManaged()) {
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            runServerCommand({ type: 'expedition_collect', expeditionId: expId }, (resp) => {
+              if (!resp.ok || !resp.expeditionCollected) return;
+              const got = resp.expeditionCollected;
+              for (const [res, amt] of Object.entries(got.loot || {})) {
+                if (res in state.resources) state.resources[res] += Math.max(0, Math.floor(Number(amt) || 0));
+              }
+              for (const [itemId, qty] of Object.entries(got.items || {})) addInventoryItem(itemId, qty, false);
+              if (got.heroXp > 0) addInventoryItem('heroXp', got.heroXp, false);
+              if (got.injured > 0) {
+                state.pop.injured += got.injured;
+                state.pop.injuryHealsAt = gameNow() + 90000;
+              }
+              applyServerEconomy(resp);
+            })
+              .then((resp) => {
+                if (resp.ok && resp.expeditionCollected) {
+                  const got = resp.expeditionCollected;
+                  const parts = [];
+                  for (const [res, amt] of Object.entries(got.loot || {})) parts.push(`+${amt} ${RESOURCE_LABELS[res]}`);
+                  for (const [itemId, qty] of Object.entries(got.items || {})) parts.push(`+${qty} ${getInventoryItemDisplayName(itemId)}`);
+                  let bestiaryMsg = '';
+                  if (got.speciesId && recordBestiaryDiscovery(got.speciesId)) {
+                    const sp = getDinoSpecies(got.speciesId);
+                    if (sp) bestiaryMsg = ` · Bestiarium: ${sp.name} entdeckt!`;
+                  }
+                  SoundFX.play('complete');
+                  saveState();
+                  const injMsg = got.injured > 0 ? ' (1 Späher erholt sich 90 Sek.)' : '';
+                  showToast(`Beute geborgen: ${parts.join(', ')}${injMsg}${bestiaryMsg}`, 'ok');
+                } else {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                }
+                renderAll();
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
+            return;
+          }
 
           const parts = [];
           for (const [res, amt] of Object.entries(exp.loot || {})) {
@@ -23836,6 +23936,7 @@ export function initGameRuntime(hooks = {}) {
                     inventory: { ...(state.inventory || {}) },
                     completedTechs: Array.isArray(state.completedTechs) ? [...state.completedTechs] : [],
                     activeResearch: state.activeResearch ? { ...state.activeResearch } : null,
+                    activeExpeditions: (state.activeExpeditions || []).map((e) => ({ ...e })),
                     troopTiers: (() => {
                       ensureTroopTiers();
                       const out = {};

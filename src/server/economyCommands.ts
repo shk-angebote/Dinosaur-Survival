@@ -51,6 +51,8 @@ import {
 } from '../shared/troopRules.ts';
 import { awayTotal, completeHeal, completeTroopJobs, sanitizeTroopState, takeFromAway } from './economyTroops.ts';
 import { GIFT_CODE_CATALOG, normalizeGiftCode } from '../shared/giftCodeStore.ts';
+import { EXPEDITION_RULES, MAX_HERO_MARCH_BONUS, MAX_VOLCANO_MARCH_BONUS, calcExpeditionDuration, getMaxExpeditions } from '../shared/expeditionRules.ts';
+import { completeExpeditions, sanitizeExpeditionState, scoutsOut } from './economyExpeditions.ts';
 import { calcHealing, calcHerbal, graveyardRevivePerTotem, type HerbalId } from '../shared/healRules.ts';
 import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
 import { projectEconomy, type ShadowInputs, type ShadowState } from './economyShadow.ts';
@@ -89,6 +91,9 @@ export interface CommandContext {
   heroResearchPct?: number;
   /** Test-Codes (z. B. ADMINTEST2026) nur in Entwicklung oder auf ausdrücklichen Wunsch. Wird vom Server gesetzt, nie vom Browser. */
   allowAdminGiftCodes?: boolean;
+  /** Helden- und Vulkan-Bonus auf das Marschtempo als Anteil (vorläufig vom Browser gemeldet, serverseitig begrenzt). */
+  heroMarchPct?: number;
+  volcanoMarchPct?: number;
 }
 
 export const MAX_HERO_RESEARCH_BONUS = 0.5;
@@ -265,6 +270,10 @@ export function advanceLedger(prev: EconomyLedgerDTO, uid: string, nowMs: number
     const healed = completeHeal(ledger.troops, nowMs);
     ledger.troops.justHealed = healed ? [...keptHeal, healed] : keptHeal;
   }
+  if (ledger.expeditions) {
+    ledger.expeditions = sanitizeExpeditionState(ledger.expeditions);
+    completeExpeditions(ledger.expeditions, nowMs, ledger.inputs.completedTechs.includes('nets'));
+  }
   return { ledger, completed };
 }
 
@@ -299,6 +308,7 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
           ...(ledger.research.justCompleted?.length ? { completedResearch: ledger.research.justCompleted } : {}),
         }
       : {}),
+    ...(ledger.expeditions ? { expeditions: structuredClone(ledger.expeditions.active) } : {}),
     ...(ledger.troops
       ? {
           troops: { tiers: structuredClone(ledger.troops.tiers), jobs: structuredClone(ledger.troops.jobs), heal: structuredClone(ledger.troops.heal ?? null) },
@@ -788,6 +798,75 @@ export function executeEconomyCommand(
     job.endsAt = nowMs;
     const f = finishNow();
     return { ledger: f.done.ledger, response: { ...f.snap, sapphiresSpent: cost } };
+  }
+
+  if (command.type === 'expedition_start') {
+    if (!ledger.expeditions) return reject(ledger, completed, nowMs, 'no_expeditions', 'Expeditionen sind noch nicht abgeglichen.');
+    const def = typeof command.targetId === 'string' ? EXPEDITION_RULES[command.targetId] : undefined;
+    if (!def) return reject(ledger, completed, nowMs, 'invalid_target', 'Unbekanntes Expeditionsziel.');
+    const scout = ledger.buildings.scout ?? { level: 0, workers: 0 };
+    if (scout.level < def.reqScoutLevel) {
+      return reject(ledger, completed, nowMs, 'requirements', `Erfordert Späher-Posten Stufe ${def.reqScoutLevel}.`);
+    }
+    if (ledger.expeditions.active.length >= getMaxExpeditions(scout.level)) {
+      return reject(ledger, completed, nowMs, 'busy', 'Maximale Anzahl gleichzeitiger Expeditionen erreicht.');
+    }
+    const assigned = Object.values(ledger.buildings).reduce((a, b) => a + (b.workers || 0), 0);
+    const free = ledger.pop.total - assigned - scoutsOut(ledger.expeditions) - (ledger.pop.injured || 0);
+    if (free < def.scoutsNeeded) {
+      return reject(ledger, completed, nowMs, 'no_scouts', `Benötigt ${def.scoutsNeeded} freie Bewohner als Späher.`);
+    }
+    const hero = Math.max(0, Math.min(MAX_HERO_MARCH_BONUS, Number(ctx.heroMarchPct) || 0));
+    const volc = Math.max(0, Math.min(MAX_VOLCANO_MARCH_BONUS, Number(ctx.volcanoMarchPct) || 0));
+    const vipPct = ledger.vip ? getVipRule(ledger.vip.points).marchSpeedPct : 0;
+    const durSec = calcExpeditionDuration(def, {
+      trackers: scout.workers || 0,
+      heroMarch: hero,
+      volcanoSpeed: volc,
+      vipMarchPct: vipPct,
+      hasNets: ledger.inputs.completedTechs.includes('nets'),
+    });
+    ledger.expeditions.active.push({
+      id: `exp_${nowMs}_${Math.floor(Math.random() * 999)}`,
+      targetId: def.id,
+      scouts: def.scoutsNeeded,
+      startedAt: nowMs,
+      endsAt: nowMs + durSec * 1000,
+      completed: false,
+      loot: null,
+      injured: 0,
+    });
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
+  if (command.type === 'expedition_collect') {
+    if (!ledger.expeditions) return reject(ledger, completed, nowMs, 'no_expeditions', 'Expeditionen sind noch nicht abgeglichen.');
+    const idx = ledger.expeditions.active.findIndex((j) => j.id === command.expeditionId);
+    const job = idx >= 0 ? ledger.expeditions.active[idx] : undefined;
+    if (!job) return reject(ledger, completed, nowMs, 'no_expedition', 'Expedition nicht gefunden.');
+    if (!job.completed || !job.loot) return reject(ledger, completed, nowMs, 'not_ready', 'Die Expedition ist noch unterwegs.');
+    for (const key of RESOURCE_KEYS) ledger.resources[key] += job.loot[key];
+    const items: Record<string, number> = { ...(job.items ?? {}) };
+    if (ledger.inventory) {
+      for (const [id, q] of Object.entries(items)) ledger.inventory[id] = (ledger.inventory[id] || 0) + q;
+      if (job.heroXp) ledger.inventory.heroXp = (ledger.inventory.heroXp || 0) + job.heroXp;
+    }
+    ledger.expeditions.active.splice(idx, 1);
+    return {
+      ledger,
+      response: {
+        ...snapshot(ledger, completed, nowMs),
+        expeditionCollected: {
+          id: job.id,
+          targetId: job.targetId,
+          loot: { ...job.loot },
+          items,
+          heroXp: job.heroXp ?? 0,
+          injured: job.injured,
+          speciesId: job.speciesId ?? null,
+        },
+      },
+    };
   }
 
   if (command.type === 'gift_redeem') {

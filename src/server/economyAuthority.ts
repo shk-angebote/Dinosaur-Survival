@@ -22,6 +22,7 @@ import type {
 import { SHADOW_ONLINE_MAX_GAP_MS, projectEconomy, tolerance, type ShadowInputs, type ShadowState } from './economyShadow.ts';
 import { extractShadowSnapshot } from './economyShadowTracker.ts';
 import { compareTroops, extractTroopReport, sanitizeTroopState, seedAway } from './economyTroops.ts';
+import { extractExpeditionReport, sanitizeExpeditionState } from './economyExpeditions.ts';
 import { advanceLedger, sanitizeBuildState, sanitizeResearchState, type AdvanceResult } from './economyCommands.ts';
 
 export const RESOURCE_KEYS: readonly ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
@@ -207,6 +208,7 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   if (dailyS) ledger.daily = dailyS;
   if (r.research && typeof r.research === 'object') ledger.research = sanitizeResearchState(r.research);
   if (r.troops && typeof r.troops === 'object') ledger.troops = sanitizeTroopState(r.troops);
+  if (r.expeditions && typeof r.expeditions === 'object') ledger.expeditions = sanitizeExpeditionState(r.expeditions);
   if (Array.isArray(r.giftCodes)) {
     ledger.giftCodes = r.giftCodes.filter((c: unknown): c is string => typeof c === 'string' && c.length > 0 && c.length <= 60).slice(-200);
   }
@@ -256,7 +258,7 @@ function extractBuildReport(blob: unknown) {
     Array.isArray(o.completedTechs) || o.activeResearch
       ? sanitizeResearchState({ active: o.activeResearch, completed: o.completedTechs })
       : undefined;
-  return { build, sapphires, inventory: sanitizeInventory(o.inventory), vip, daily, research, troops: extractTroopReport(blob) };
+  return { build, sapphires, inventory: sanitizeInventory(o.inventory), vip, daily, research, troops: extractTroopReport(blob), expeditions: extractExpeditionReport(blob) };
 }
 
 function sanitizeVip(raw: unknown): VipAccountDTO | undefined {
@@ -335,6 +337,7 @@ export function reconcileEconomy(
       if (report.vip) ledger.vip = report.vip;
       if (report.daily) ledger.daily = report.daily;
       if (report.research) ledger.research = report.research;
+      if (report.expeditions) ledger.expeditions = report.expeditions;
       if (report.troops) {
         ledger.troops = sanitizeTroopState({ tiers: report.troops.tiers, jobs: report.troops.jobs, heal: report.troops.heal });
         if (report.troops.awaySeed) seedAway(ledger.troops, report.troops.awaySeed);
@@ -366,6 +369,7 @@ export function reconcileEconomy(
               ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
               ...(ledger.daily ? { daily: { ...ledger.daily } } : {}),
               ...(ledger.research ? { research: { active: ledger.research.active, completed: [...ledger.research.completed] } } : {}),
+              ...(ledger.expeditions ? { expeditions: structuredClone(ledger.expeditions.active) } : {}),
               ...(ledger.troops ? { troops: { tiers: ledger.troops.tiers, jobs: ledger.troops.jobs, heal: ledger.troops.heal ?? null }, troopCorrections: {} } : {}),
             }
           : {}),
@@ -575,6 +579,8 @@ export function reconcileEconomy(
     }
   }
   const giftCodes = adv?.ledger.giftCodes ?? prev.giftCodes;
+  const baseExp = adv?.ledger.expeditions ?? prev.expeditions;
+  const finalExp = options.authoritative ? (baseExp ?? report.expeditions) : prev.expeditions;
   const pendingKept = options.authoritative ? undefined : prev.pendingCredits;
 
   const ledger: EconomyLedgerDTO = {
@@ -608,6 +614,7 @@ export function reconcileEconomy(
     ...(finalResearch ? { research: finalResearch } : {}),
     ...(finalTroops ? { troops: finalTroops } : {}),
     ...(giftCodes ? { giftCodes: [...giftCodes] } : {}),
+    ...(finalExp ? { expeditions: structuredClone(finalExp) } : {}),
     ...(pendingKept ? { pendingCredits: { ...pendingKept } } : {}),
   };
 
@@ -638,6 +645,7 @@ export function reconcileEconomy(
             ...(trackInv && finalInv ? { inventory: { ...finalInv }, inventoryCorrections: invCorrections } : {}),
             ...(trackSap ? { sapphireCorrection } : {}),
             ...(Object.keys(tradeCredits).length > 0 ? { tradeCredits } : {}),
+            ...(ledger.expeditions ? { expeditions: structuredClone(ledger.expeditions.active) } : {}),
             ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
             ...(ledger.daily ? { daily: { ...ledger.daily } } : {}),
             ...(ledger.research

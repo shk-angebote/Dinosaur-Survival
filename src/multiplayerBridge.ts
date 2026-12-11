@@ -2423,7 +2423,7 @@ class DinoMultiplayerBridge {
    * Gibt die Antwort zurück; bei Netzproblemen ok:false mit backendUnavailable.
    */
   sendEconomyCommand(
-    command: EconomyCommandRequest & { vipBuildSpeedPct?: number; freeFinishSec?: number; heroResearchPct?: number },
+    command: EconomyCommandRequest & { vipBuildSpeedPct?: number; freeFinishSec?: number; heroResearchPct?: number; heroMarchPct?: number; volcanoMarchPct?: number },
     onResponse?: (res: EconomyCommandResponse & { code?: string; backendUnavailable?: boolean }) => void
   ): Promise<EconomyCommandResponse & { code?: string; backendUnavailable?: boolean }> {
     return this.enqueueEconomy(async () => {

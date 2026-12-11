@@ -86,6 +86,8 @@ export interface EconomyLedgerDTO {
   troops?: TroopStateDTO;
   /** Eingelöste Geschenkcodes (M5): jeder Code einmal pro Konto. */
   giftCodes?: string[];
+  /** Expeditionen (M5 Etappe 2a). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
+  expeditions?: ExpeditionStateDTO;
   /** Gutschriften aus abgeschlossenem Spieler-Handel, die der Browser mit der nächsten Antwort einmalig bucht. */
   pendingCredits?: Partial<Record<ResourceKey, number>>;
 }
@@ -207,7 +209,9 @@ export type EconomyCommandType =
   | 'troop_heal_speedup_item'
   | 'troop_heal_speedup_sapphires'
   | 'troop_revive'
-  | 'gift_redeem';
+  | 'gift_redeem'
+  | 'expedition_start'
+  | 'expedition_collect';
 
 export interface EconomyCommandRequest {
   type: EconomyCommandType;
@@ -231,6 +235,9 @@ export interface EconomyCommandRequest {
   paymentId?: string;
   /** Nur gift_redeem. */
   code?: string;
+  /** expedition_start: Ziel. expedition_collect: Kennung. */
+  targetId?: string;
+  expeditionId?: string;
 }
 
 /** Belohnung beim Fertigstellen eines Ausbaus. */
@@ -283,6 +290,9 @@ export interface EconomyCommandResponse {
   totemsUsed?: number;
   /** Nur gift_redeem: eingelöster Code samt Belohnungen (bereits im Server-Konto gutgeschrieben). */
   gift?: GiftRedeemDTO;
+  /** Expeditionen (laufend/fertig) und, einmalig, die eingesammelte Beute. */
+  expeditions?: ExpeditionJobDTO[];
+  expeditionCollected?: ExpeditionCollectedDTO;
   vipGain?: number;
   dailyReward?: { day: number; sapphires: number; items: Record<string, number> };
 }
@@ -336,6 +346,8 @@ export interface EconomySyncResponse {
   completedResearch?: CompletedResearchDTO[];
   troops?: { tiers: TroopTiersDTO; jobs: TroopStateDTO['jobs']; heal?: HealJobDTO | null };
   completedHealing?: CompletedHealingDTO[];
+  /** Expeditionen (laufend/fertig, M5 Etappe 2a). */
+  expeditions?: ExpeditionJobDTO[];
   /** Gutschriften aus Spieler-Handel, einmalig zu buchen. */
   tradeCredits?: Partial<Record<ResourceKey, number>>;
   /** Server-Wert minus Bericht je Truppentyp und Stufe (nur Abweichungen). */
@@ -914,3 +926,34 @@ export type {
 
 
 
+
+/** Laufende oder fertige Expedition im Wirtschaftsbuch (M5 Etappe 2a). */
+export interface ExpeditionJobDTO {
+  id: string;
+  targetId: string;
+  scouts: number;
+  startedAt: number;
+  endsAt: number;
+  completed: boolean;
+  /** Erst nach Abschluss gesetzt (vom Server gewürfelt). */
+  loot: Record<ResourceKey, number> | null;
+  injured: number;
+  /** Zusatzbeute (Gegenstände) und gefundene Art, vom Server gewürfelt. */
+  items?: Record<string, number>;
+  heroXp?: number;
+  speciesId?: string | null;
+}
+
+export interface ExpeditionStateDTO {
+  active: ExpeditionJobDTO[];
+}
+
+export interface ExpeditionCollectedDTO {
+  id: string;
+  targetId: string;
+  loot: Record<ResourceKey, number>;
+  items: Record<string, number>;
+  heroXp: number;
+  injured: number;
+  speciesId: string | null;
+}
