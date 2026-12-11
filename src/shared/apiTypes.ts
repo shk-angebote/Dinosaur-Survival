@@ -234,7 +234,10 @@ export type EconomyCommandType =
   | 'gear_dismantle'
   | 'gear_equip'
   | 'gear_unequip'
-  | 'gear_unequip_all';
+  | 'gear_unequip_all'
+  | 'gear_enhance'
+  | 'gear_mastery'
+  | 'gear_reforge';
 
 export interface EconomyCommandRequest {
   type: EconomyCommandType;
@@ -268,6 +271,10 @@ export interface EconomyCommandRequest {
   banner?: 'normal' | 'golden';
   /** Helden-Befehle. */
   heroId?: string;
+  /** gear_enhance: Amethysten; gear_enhance/gear_mastery: zu opfernde Gegenstände. */
+  smallAmethyst?: number;
+  largeAmethyst?: number;
+  itemIds?: string[];
   /** gear_unequip: Platz (waffe|ruestung|helm|amulett). */
   slot?: string;
   branch?: 'pvp' | 'pve';
@@ -343,6 +350,8 @@ export interface EconomyCommandResponse {
   gearDrops?: GearItemDTO[];
   /** gear_dismantle: gutgeschriebene Helden-XP. */
   gearXp?: number;
+  /** gear_reforge: Rückerstattung. */
+  gearRefund?: { large: number; small: number; dodo: number };
   /** Ergebnis eines Helden-Befehls (nur Anzeige). */
   heroResult?: { heroId: string; kind: 'level' | 'unlocked' | 'star_part' | 'star' | 'converted' | 'skill'; deductHero?: number; deductGen?: number };
   explorationRewards?: { resources: Partial<Record<ResourceKey, number>>; items: Record<string, number> };

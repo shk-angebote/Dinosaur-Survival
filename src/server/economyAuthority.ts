@@ -25,7 +25,7 @@ import { compareTroops, extractTroopReport, sanitizeTroopState, seedAway } from 
 import { extractExplorationReport, sanitizeExplorationState } from './economyExploration.ts';
 import { extractHeroCaveReport, sanitizeHeroCave } from './economyHeroCave.ts';
 import { ensureEquipped, adoptLateEquipment, extractHeroesReport, sanitizeHeroes, validateEquipment } from './economyHeroes.ts';
-import { extractGearReport, sanitizeGearRegistry } from './economyGear.ts';
+import { adoptGearStats, extractGearReport, sanitizeGearRegistry } from './economyGear.ts';
 import { extractExpeditionReport, sanitizeExpeditionState } from './economyExpeditions.ts';
 import { advanceLedger, sanitizeBuildState, sanitizeResearchState, type AdvanceResult } from './economyCommands.ts';
 
@@ -349,7 +349,7 @@ export function reconcileEconomy(
       if (report.exploration) ledger.exploration = sanitizeExplorationState(report.exploration, nowMs);
       if (report.heroCave) ledger.heroCave = sanitizeHeroCave(report.heroCave.freeAt, nowMs);
       if (report.heroes) ledger.heroes = report.heroes;
-      if (report.gear) ledger.gear = report.gear;
+      if (report.gear) { ledger.gear = report.gear; adoptGearStats(ledger.gear, undefined); }
       if (ledger.heroes && ledger.gear) validateEquipment(ledger.heroes, ledger.gear);
       if (report.troops) {
         ledger.troops = sanitizeTroopState({ tiers: report.troops.tiers, jobs: report.troops.jobs, heal: report.troops.heal });
@@ -605,6 +605,7 @@ export function reconcileEconomy(
     // Nur wenn das Buch das Ausrüstungs-Verzeichnis jetzt erst bekommt (altes Buch), wird die Ausrüstung einmalig aus dem Bericht ergänzt.
     if (!(adv?.ledger.gear ?? prev.gear)) adoptLateEquipment(finalHeroes, report.heroes, finalGear);
     ensureEquipped(finalHeroes);
+    if (finalGear) adoptGearStats(finalGear, report.gear);
     if (finalGear) validateEquipment(finalHeroes, finalGear);
   }
   const baseExpl = adv?.ledger.exploration ?? prev.exploration;

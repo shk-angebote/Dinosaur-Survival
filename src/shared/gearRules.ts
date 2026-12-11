@@ -33,6 +33,11 @@ export interface GearItemDTO {
   role: GearRole;
   rarity: GearRarity;
   name: string;
+  /** Stufe 1–100 (fehlt bei Verzeichnissen aus 3c-1/3c-2, dann wird sie einmalig aus dem Bericht ergänzt). */
+  level?: number;
+  enhanceXp?: number;
+  investedXp?: number;
+  investedDodo?: number;
 }
 
 export const gearDismantleXp = (rarity: string): number => GEAR_RARITY_TABLE.find((r) => r.key === rarity)?.xpValue ?? 0;
@@ -60,4 +65,60 @@ export function rollGearItem(id: string, rnd: () => number): GearItemDTO {
     }
   }
   return { id, slot, role, rarity: picked.key, name: gearName(role, slot, picked.key) };
+}
+
+// ---------------------------------------------------------------------------
+// Verstärken, Meisterschaft, Neu-Schmieden (M5 Teil 3c-3)
+// ---------------------------------------------------------------------------
+export const GEAR_MAX_LEVEL = 100;
+export const AMETHYST_SMALL_XP = 10;
+export const AMETHYST_LARGE_XP = 100;
+export const MAX_FODDER_PER_ACTION = 60;
+
+export const gearEnhanceXpRequired = (itemLevel: number): number => 10 + Math.max(0, Math.floor(itemLevel || 1) - 1) * 15;
+
+export function gearMasteryGoldRequired(itemLevel: number): number {
+  const lv = Math.max(1, Math.floor(itemLevel || 1));
+  if (lv < 10) return 1;
+  if (lv < 25) return 2;
+  if (lv < 50) return 3;
+  if (lv < 75) return 4;
+  return 5;
+}
+
+export const gearMasteryDodoRequired = (itemLevel: number): number => Math.max(1, Math.ceil(Math.max(1, Math.floor(itemLevel || 1)) / 5)) * 10;
+
+/** Erfahrung, die ein geopfertes Teil beim Verstärken liefert. */
+export const gearFodderXp = (rarity: string, investedXp: number): number => (GEAR_RARITY_TABLE.find((r) => r.key === rarity)?.xpValue ?? 15) + Math.max(0, investedXp || 0);
+
+/** Rechnet Stufenaufstiege durch. */
+export function simulateEnhance(level: number, xp: number, addedXp: number): { level: number; xp: number } {
+  let lv = level;
+  let x = Math.max(0, xp) + addedXp;
+  while (lv < GEAR_MAX_LEVEL && x >= gearEnhanceXpRequired(lv)) {
+    x -= gearEnhanceXpRequired(lv);
+    lv += 1;
+  }
+  return { level: lv, xp: x };
+}
+
+export interface GearReforgeRefund {
+  canReforge: boolean;
+  refundLarge: number;
+  refundSmall: number;
+  refundDodo: number;
+}
+
+export function gearReforgeRefund(level: number, enhanceXp: number, investedXp: number, investedDodo: number): GearReforgeRefund {
+  if (level <= 1 && enhanceXp <= 0) return { canReforge: false, refundLarge: 0, refundSmall: 0, refundDodo: 0 };
+  let totalXp = investedXp;
+  if (totalXp <= 0) {
+    for (let l = 1; l < level; l++) totalXp += gearEnhanceXpRequired(l);
+    totalXp += enhanceXp;
+  }
+  const refundXp = Math.floor(totalXp * 0.5);
+  const refundLarge = Math.floor(refundXp / 100);
+  const refundSmall = Math.max(totalXp > 0 && refundLarge === 0 ? 1 : 0, Math.floor((refundXp % 100) / 10));
+  const refundDodo = investedDodo > 0 ? Math.max(1, Math.floor(investedDodo * 0.5)) : 0;
+  return { canReforge: true, refundLarge, refundSmall, refundDodo };
 }

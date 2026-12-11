@@ -3700,12 +3700,34 @@ export function initGameRuntime(hooks = {}) {
         }
 
         // M5 Teil 3c-2: Anlegen und Ablegen prüft der Server; erst nach seiner Zusage wird lokal umgebucht.
+        // M5 Teil 3c-3: Stufen und Verbrauch der Ausrüstung kommen vom Server; verbrauchte Teile fallen aus der Tasche.
+        function mirrorGearStats(resp) {
+          if (!resp || !resp.gear || !state) return;
+          const reg = resp.gear;
+          const apply = (it) => {
+            const sv = reg[it.id];
+            if (!sv || sv.level === undefined) return;
+            it.level = sv.level;
+            it.enhanceXp = sv.enhanceXp || 0;
+            it.investedEnhanceXp = sv.investedXp || 0;
+            it.investedDodoEssence = sv.investedDodo || 0;
+            syncGearItemComputedStats(it);
+          };
+          if (Array.isArray(state.equipmentBag)) {
+            state.equipmentBag = state.equipmentBag.filter((it) => it && reg[it.id]);
+            state.equipmentBag.forEach(apply);
+          }
+          for (const h of Object.values(state.heroes || {})) {
+            for (const it of Object.values(h.equipped || {})) if (it) apply(it);
+          }
+        }
         function runGearEquipCommand(cmd, applyLocal) {
           if (buildCommandBusy) return Promise.resolve(false);
           buildCommandBusy = true;
           return runServerCommand(cmd, (resp) => {
             if (!resp.ok) return;
-            applyLocal();
+            applyLocal(resp);
+            mirrorGearStats(resp);
             applyServerEconomy(resp);
           })
             .then((resp) => {
@@ -11862,6 +11884,26 @@ export function initGameRuntime(hooks = {}) {
             return confirmGearEnhancement();
           }
 
+          if (isServerManaged()) {
+            const itemRef = item;
+            const oldLvM = getGearItemLevel(itemRef);
+            void runGearEquipCommand(
+              { type: 'gear_enhance', itemId: String(itemRef.id), smallAmethyst: preview.qSmall, largeAmethyst: preview.qLarge, itemIds: preview.validFodderIds },
+              () => {
+                state.inventory.amethystSmall = Math.max(0, (state.inventory.amethystSmall || 0) - preview.qSmall);
+                state.inventory.amethystLarge = Math.max(0, (state.inventory.amethystLarge || 0) - preview.qLarge);
+                gearModalState.queuedSmallAmethyst = 0;
+                gearModalState.queuedLargeAmethyst = 0;
+                gearModalState.queuedFodderIds = [];
+              }
+            ).then((ok) => {
+              if (!ok) return;
+              SoundFX.play(getGearItemLevel(itemRef) > oldLvM ? 'horn' : 'complete');
+              showToast(getGearItemLevel(itemRef) > oldLvM ? `Auf Level ${itemRef.level} aufgewertet (${itemRef.stat})!` : `+${preview.addedXp} Ausrüstungs-XP hinzugefügt.`, 'ok');
+              saveState();
+            });
+            return;
+          }
           // Materialien & Futter-Ausrüstung abziehen
           state.inventory.amethystSmall = Math.max(0, (state.inventory.amethystSmall || 0) - preview.qSmall);
           state.inventory.amethystLarge = Math.max(0, (state.inventory.amethystLarge || 0) - preview.qLarge);
@@ -11938,6 +11980,20 @@ export function initGameRuntime(hooks = {}) {
           }
 
           const sacrificeIds = chosenIds.slice(0, reqGold);
+          if (isServerManaged()) {
+            const itemRef = item;
+            void runGearEquipCommand({ type: 'gear_mastery', itemId: String(itemRef.id), itemIds: sacrificeIds }, () => {
+              state.inventory.dodoEssence = Math.max(0, (state.inventory.dodoEssence || 0) - reqDodo);
+              gearModalState.selectedGoldIds = [];
+              gearModalState.goldPickerOpen = false;
+            }).then((ok) => {
+              if (!ok) return;
+              SoundFX.play('horn');
+              showToast(`Meister-Schmieden erfolgreich! Lv. ${itemRef.level} (${itemRef.stat})!`, 'ok');
+              saveState();
+            });
+            return;
+          }
           state.inventory.dodoEssence -= reqDodo;
           state.equipmentBag = bag.filter((b) => !sacrificeIds.includes(String(b.id)));
 
@@ -12015,6 +12071,21 @@ export function initGameRuntime(hooks = {}) {
             return;
           }
 
+          if (isServerManaged()) {
+            void runGearEquipCommand({ type: 'gear_reforge', itemId: String(item.id) }, (resp) => {
+              const rf = resp.gearRefund || { large: 0, small: 0, dodo: 0 };
+              addInventoryItem('amethystLarge', rf.large, false);
+              addInventoryItem('amethystSmall', rf.small, false);
+              addInventoryItem('dodoEssence', rf.dodo, false);
+              gearModalState.reforgeConfirmOpen = false;
+            }).then((ok) => {
+              if (!ok) return;
+              SoundFX.play('stoke');
+              showToast('Auf Lv. 1 zurückgesetzt! 50% Rückerstattung gutgeschrieben.', 'ok');
+              saveState();
+            });
+            return;
+          }
           if (refund.refundLarge > 0) addInventoryItem('amethystLarge', refund.refundLarge, 'refund');
           if (refund.refundSmall > 0) addInventoryItem('amethystSmall', refund.refundSmall, 'refund');
           if (refund.refundDodo > 0) addInventoryItem('dodoEssence', refund.refundDodo, 'refund');
@@ -24350,8 +24421,8 @@ export function initGameRuntime(hooks = {}) {
                     activeExpeditions: (state.activeExpeditions || []).map((e) => ({ ...e })),
                     exploration: state.exploration ? { ...state.exploration } : undefined,
                     heroCaveFreeAt: Math.max(0, Math.floor(Number(state.heroCaveFreeAt) || 0)),
-                    heroes: Object.fromEntries(Object.entries(state.heroes || {}).map(([id, h]) => [id, { unlocked: !!h.unlocked, level: h.level, stars: h.stars, starTier: h.starTier, shards: h.shards, skills: h.skills, equipped: Object.fromEntries(Object.entries(h.equipped || {}).map(([sk, it]) => [sk, it ? { id: it.id, slot: it.slot, role: it.role, rarity: it.rarity } : null])) }])),
-                    equipmentBag: (state.equipmentBag || []).filter(Boolean).map((it) => ({ id: it.id, slot: it.slot, role: it.role, rarity: it.rarity })),
+                    heroes: Object.fromEntries(Object.entries(state.heroes || {}).map(([id, h]) => [id, { unlocked: !!h.unlocked, level: h.level, stars: h.stars, starTier: h.starTier, shards: h.shards, skills: h.skills, equipped: Object.fromEntries(Object.entries(h.equipped || {}).map(([sk, it]) => [sk, it ? { id: it.id, slot: it.slot, role: it.role, rarity: it.rarity, level: it.level, enhanceXp: it.enhanceXp, investedEnhanceXp: it.investedEnhanceXp, investedDodoEssence: it.investedDodoEssence } : null])) }])),
+                    equipmentBag: (state.equipmentBag || []).filter(Boolean).map((it) => ({ id: it.id, slot: it.slot, role: it.role, rarity: it.rarity, level: it.level, enhanceXp: it.enhanceXp, investedEnhanceXp: it.investedEnhanceXp, investedDodoEssence: it.investedDodoEssence })),
                     troopTiers: (() => {
                       ensureTroopTiers();
                       const out = {};

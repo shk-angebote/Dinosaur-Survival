@@ -59,7 +59,7 @@ import { FREE_BONE_COOLDOWN_MS, MAX_SUMMON_COUNT, calcFreeBoneCooldownMs, rollSu
 import { sanitizeExplorationState } from './economyExploration.ts';
 import { applySummonHit, isEquippedAnywhere } from './economyHeroes.ts';
 import { HERO_ROLE } from '../shared/heroRules.ts';
-import { GEAR_SLOT_KEYS, isGearSlot, GEAR_CHEST_UNLOCK_BONFIRE_LEVEL, MAX_CHESTS_PER_OPEN, MAX_GEAR_ITEMS, gearDismantleXp, rollGearItem, type GearItemDTO } from '../shared/gearRules.ts';
+import { GEAR_MAX_LEVEL, AMETHYST_LARGE_XP, AMETHYST_SMALL_XP, MAX_FODDER_PER_ACTION, gearFodderXp, gearMasteryDodoRequired, gearMasteryGoldRequired, gearReforgeRefund, simulateEnhance, GEAR_SLOT_KEYS, isGearSlot, GEAR_CHEST_UNLOCK_BONFIRE_LEVEL, MAX_CHESTS_PER_OPEN, MAX_GEAR_ITEMS, gearDismantleXp, rollGearItem, type GearItemDTO } from '../shared/gearRules.ts';
 import { MAX_HERO_LEVEL, MAX_HERO_STARS, MAX_SKILL_LEVEL, applyAscend, generalShardItem, heroLevelCost, heroMaxSkillLevel, heroRequiredShards, planAscend, skillUpgradeCost, HERO_ROSTER } from '../shared/heroRules.ts';
 import { completeExpeditions, sanitizeExpeditionState, scoutsOut } from './economyExpeditions.ts';
 import { calcHealing, calcHerbal, graveyardRevivePerTotem, type HerbalId } from '../shared/healRules.ts';
@@ -868,6 +868,68 @@ export function executeEconomyCommand(
     return { ledger, response: snapshot(ledger, completed, nowMs) };
   }
 
+  if (command.type === 'gear_enhance' || command.type === 'gear_mastery' || command.type === 'gear_reforge') {
+    if (!ledger.gear || !ledger.inventory || !ledger.heroes) return reject(ledger, completed, nowMs, 'no_gear', 'Ausrüstung ist noch nicht abgeglichen.');
+    const inv = ledger.inventory;
+    const gid = typeof command.itemId === 'string' ? command.itemId : '';
+    const item = ledger.gear[gid];
+    if (!item || item.level === undefined) return reject(ledger, completed, nowMs, 'unknown_item', 'Gegenstand unbekannt.');
+    const level = item.level;
+    const wanted = Array.isArray(command.itemIds) ? command.itemIds.slice(0, MAX_FODDER_PER_ACTION) : [];
+    // Opfer-Teile: einmalig, vorhanden, nicht das Ziel, nirgends angelegt
+    const sacrifices: GearItemDTO[] = [];
+    const seen = new Set<string>();
+    for (const sid of wanted) {
+      if (typeof sid !== 'string' || seen.has(sid) || sid === gid) return reject(ledger, completed, nowMs, 'invalid_fodder', 'Ungültige Auswahl.');
+      const s = ledger.gear[sid];
+      if (!s) return reject(ledger, completed, nowMs, 'invalid_fodder', 'Ungültige Auswahl.');
+      if (isEquippedAnywhere(ledger.heroes, sid)) return reject(ledger, completed, nowMs, 'in_use', 'Angelegte Teile können nicht geopfert werden.');
+      seen.add(sid);
+      sacrifices.push(s);
+    }
+
+    if (command.type === 'gear_reforge') {
+      const refund = gearReforgeRefund(level, item.enhanceXp ?? 0, item.investedXp ?? 0, item.investedDodo ?? 0);
+      if (!refund.canReforge) return reject(ledger, completed, nowMs, 'nothing_to_reforge', 'Bereits auf Stufe 1.');
+      inv.amethystLarge = (inv.amethystLarge || 0) + refund.refundLarge;
+      inv.amethystSmall = (inv.amethystSmall || 0) + refund.refundSmall;
+      inv.dodoEssence = (inv.dodoEssence || 0) + refund.refundDodo;
+      item.level = 1; item.enhanceXp = 0; item.investedXp = 0; item.investedDodo = 0;
+      return { ledger, response: { ...snapshot(ledger, completed, nowMs), gearRefund: { large: refund.refundLarge, small: refund.refundSmall, dodo: refund.refundDodo } } };
+    }
+
+    if (level >= GEAR_MAX_LEVEL) return reject(ledger, completed, nowMs, 'max_level', 'Maximale Stufe erreicht.');
+
+    if (command.type === 'gear_mastery') {
+      const reqGold = gearMasteryGoldRequired(level);
+      const reqDodo = gearMasteryDodoRequired(level);
+      if ((inv.dodoEssence || 0) < reqDodo) return reject(ledger, completed, nowMs, 'no_item', `Benötigt ${reqDodo} Dodoeier.`);
+      if (sacrifices.length !== reqGold || sacrifices.some((s) => s.rarity !== 'gold')) return reject(ledger, completed, nowMs, 'invalid_fodder', `Benötigt genau ${reqGold} Mythische Teile zum Opfern.`);
+      inv.dodoEssence -= reqDodo;
+      for (const s of sacrifices) delete ledger.gear[s.id];
+      item.level = Math.min(GEAR_MAX_LEVEL, level + 1);
+      item.investedDodo = (item.investedDodo ?? 0) + reqDodo;
+      return { ledger, response: snapshot(ledger, completed, nowMs) };
+    }
+
+    // gear_enhance
+    const small = Math.max(0, Math.floor(Number(command.smallAmethyst) || 0));
+    const large = Math.max(0, Math.floor(Number(command.largeAmethyst) || 0));
+    if (small > (inv.amethystSmall || 0) || large > (inv.amethystLarge || 0)) return reject(ledger, completed, nowMs, 'no_item', 'Nicht genug Amethysten.');
+    let fodderXp = 0;
+    for (const s of sacrifices) fodderXp += gearFodderXp(s.rarity, s.investedXp ?? 0);
+    const added = small * AMETHYST_SMALL_XP + large * AMETHYST_LARGE_XP + fodderXp;
+    if (added <= 0) return reject(ledger, completed, nowMs, 'nothing_selected', 'Nichts ausgewählt.');
+    inv.amethystSmall = (inv.amethystSmall || 0) - small;
+    inv.amethystLarge = (inv.amethystLarge || 0) - large;
+    for (const s of sacrifices) delete ledger.gear[s.id];
+    const sim = simulateEnhance(level, item.enhanceXp ?? 0, added);
+    item.level = sim.level;
+    item.enhanceXp = sim.xp;
+    item.investedXp = (item.investedXp ?? 0) + added;
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
   if (command.type === 'gear_open_chest' || command.type === 'gear_dismantle') {
     if (!ledger.gear || !ledger.inventory) return reject(ledger, completed, nowMs, 'no_gear', 'Ausrüstung ist noch nicht abgeglichen.');
     const inv = ledger.inventory;
@@ -896,6 +958,7 @@ export function executeEconomyCommand(
       let id = '';
       do { id = `gear_${nowMs}_${Math.floor(Math.random() * 1_000_000)}`; } while (ledger.gear[id]);
       const it = rollGearItem(id, Math.random);
+      Object.assign(it, { level: 1, enhanceXp: 0, investedXp: 0, investedDodo: 0 });
       ledger.gear[id] = it;
       drops.push(it);
     }

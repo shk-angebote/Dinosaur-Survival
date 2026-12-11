@@ -246,3 +246,11 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 - Erste Übernahme: angelegte Teile aus dem Bericht werden geprüft (Platz, Rolle, nicht doppelt, Held freigeschaltet). Bücher aus der Zeit vor 3c-1/3c-2 (ohne Verzeichnis) bekommen die Ausrüstung einmalig aus dem Bericht; danach nie wieder.
 - Browser: Schnell-Ausrüsten wählt je Platz das stärkste Teil und schickt je Teil ein `gear_equip`; erst nach der Zusage des Servers wird lokal umgebucht.
 - Grenze: Verstärken, Meisterschaft, Neu-Schmieden (3c-3) laufen noch im Browser.
+
+## Ausrüstung: Verstärken, Meisterschaft, Neu-Schmieden (M5 Teil 3c-3)
+
+- Regeln in `src/shared/gearRules.ts` (`gearEnhanceXpRequired`, `simulateEnhance`, `gearMasteryGoldRequired`, `gearMasteryDodoRequired`, `gearFodderXp`, `gearReforgeRefund`). Maximalstufe 100.
+- Das Verzeichnis (`ledger.gear[id]`) führt jetzt `level`, `enhanceXp`, `investedXp`, `investedDodo`. Erste Übernahme aus dem Bericht; Verzeichnisse aus 3c-1/3c-2 ohne Stufen bekommen sie einmalig nachgetragen (Standard 1), später nie wieder aus dem Bericht.
+- Befehle: `gear_enhance` (`itemId`, `smallAmethyst`, `largeAmethyst`, `itemIds` = geopferte Teile; Amethyst klein 10 XP, groß 100 XP, Opfer-Teil = Seltenheitswert + investierte XP; Material und Opfer vom Server abgezogen), `gear_mastery` (`itemId`, `itemIds` = genau die geforderten Mythischen Teile; kostet Dodoeier, Stufe +1) und `gear_reforge` (setzt auf Stufe 1, 50 % Rückerstattung in `gearRefund`). Fehlercodes: `no_gear`, `unknown_item`, `invalid_fodder`, `in_use`, `no_item`, `nothing_selected`, `max_level`, `nothing_to_reforge`.
+- Opfer-Teile müssen im Verzeichnis existieren, einmalig sein, dürfen nicht das Ziel und nicht angelegt sein.
+- Browser: bucht erst nach der Zusage um; `mirrorGearStats` übernimmt Stufen und entfernt verbrauchte Teile aus der Tasche.

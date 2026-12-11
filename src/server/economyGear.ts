@@ -3,7 +3,7 @@
  * Der Server kennt jeden Gegenstand (Tasche und angelegt) mit seinen festen Eigenschaften.
  * Verstärkung und Anlegen bleiben bis 3c-2/3c-3 im Browser.
  */
-import { GEAR_RARITY_TABLE, MAX_GEAR_ITEMS, gearName, isGearRarity, isGearRole, isGearSlot, type GearItemDTO } from '../shared/gearRules.ts';
+import { GEAR_MAX_LEVEL, GEAR_RARITY_TABLE, MAX_GEAR_ITEMS, gearName, isGearRarity, isGearRole, isGearSlot, type GearItemDTO } from '../shared/gearRules.ts';
 
 export type GearRegistry = Record<string, GearItemDTO>;
 
@@ -12,7 +12,15 @@ export function sanitizeGearItem(raw: unknown): GearItemDTO | null {
   if (!r) return null;
   const id = typeof r.id === 'string' ? r.id.slice(0, 64) : '';
   if (!id || !isGearSlot(r.slot) || !isGearRole(r.role) || !isGearRarity(r.rarity)) return null;
-  return { id, slot: r.slot, role: r.role, rarity: r.rarity, name: gearName(r.role, r.slot, r.rarity) };
+  const out: GearItemDTO = { id, slot: r.slot, role: r.role, rarity: r.rarity, name: gearName(r.role, r.slot, r.rarity) };
+  const num = (v: unknown, max: number) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(max, n)) : 0; };
+  if (r.level !== undefined) {
+    out.level = Math.max(1, Math.min(GEAR_MAX_LEVEL, num(r.level, GEAR_MAX_LEVEL)));
+    out.enhanceXp = num(r.enhanceXp, 1_000_000);
+    out.investedXp = num(r.investedXp ?? r.investedEnhanceXp, 100_000_000);
+    out.investedDodo = num(r.investedDodo ?? r.investedDodoEssence, 1_000_000);
+  }
+  return out;
 }
 
 export function sanitizeGearRegistry(raw: unknown): GearRegistry {
@@ -38,6 +46,18 @@ export function extractGearReport(blob: unknown): GearRegistry | undefined {
   const reg: Record<string, unknown> = {};
   list.forEach((it, i) => { reg[String(i)] = it; });
   return sanitizeGearRegistry(reg);
+}
+
+/** Ergänzt fehlende Stufen: aus dem Bericht (einmalig) oder mit Startwerten. */
+export function adoptGearStats(reg: GearRegistry, report: GearRegistry | undefined): void {
+  for (const it of Object.values(reg)) {
+    if (it.level !== undefined) continue;
+    const rep = report?.[it.id];
+    it.level = rep?.level ?? 1;
+    it.enhanceXp = rep?.enhanceXp ?? 0;
+    it.investedXp = rep?.investedXp ?? 0;
+    it.investedDodo = rep?.investedDodo ?? 0;
+  }
 }
 
 export const rarityXp = (rarity: string): number => GEAR_RARITY_TABLE.find((r) => r.key === rarity)?.xpValue ?? 0;
