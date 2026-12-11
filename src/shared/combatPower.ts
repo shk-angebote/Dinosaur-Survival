@@ -1,0 +1,102 @@
+/**
+ * Kampfkraft-Regeln (Aufgabe 10, Etappe A): Heldenkraft, Jagd- und Erkundungs-Trupp.
+ * Reine Funktionen. Dieselben Zahlen wie bisher im Browser (gameRuntime.js: getHeroPower, worldHuntAndCombat.js: calcHuntSquadPower),
+ * nur dass der Server sie jetzt aus seinem Buch statt aus Zahlen der Anfrage rechnet.
+ */
+import { HERO_ROLE, HERO_ROSTER, type HeroRarity, type HeroStateDTO } from './heroRules.ts';
+import { GEAR_MAX_LEVEL, GEAR_RARITY_TABLE, GEAR_SLOT_KEYS, type GearItemDTO } from './gearRules.ts';
+import { TROOP_RULES, TROOP_TYPES, type TroopType } from './troopRules.ts';
+
+export type HeroRoleLabel = 'Nahkampf' | 'Tank' | 'Fernkampf';
+export const HERO_ROLE_LABEL: Record<'melee' | 'tank' | 'ranged', HeroRoleLabel> = { melee: 'Nahkampf', tank: 'Tank', ranged: 'Fernkampf' };
+export const HERO_BASE_POWER: Record<HeroRarity, number> = { rare: 140, epic: 260, legendary: 460 };
+export const SKILL_POWER_PER_EXTRA_LEVEL = 120;
+export const MAX_SQUAD_HEROES = 3;
+
+export type TroopCounts = Record<TroopType, number>;
+
+export const heroRoleLabel = (heroId: string): HeroRoleLabel | null => {
+  const r = HERO_ROLE[heroId];
+  return r ? HERO_ROLE_LABEL[r] : null;
+};
+
+/** Beitrag eines Ausrüstungsteils: Basiswert der Seltenheit × (1 + (Stufe − 1) × 0,12). */
+export function gearItemPower(item: GearItemDTO | undefined): number {
+  if (!item) return 0;
+  const base = GEAR_RARITY_TABLE.find((r) => r.key === item.rarity)?.bonus ?? 100;
+  const lv = Math.max(1, Math.min(GEAR_MAX_LEVEL, Math.floor(item.level ?? 1)));
+  return Math.round(base * (1 + (lv - 1) * 0.12));
+}
+
+export function heroEffectiveStars(h: Pick<HeroStateDTO, 'unlocked' | 'stars' | 'starTier'>): number {
+  if (!h.unlocked) return 0;
+  const full = Math.max(1, Math.min(5, Math.floor(Number(h.stars || 1))));
+  if (full >= 5) return 5;
+  return full + Math.max(0, Math.min(4, Math.floor(Number(h.starTier || 0)))) / 5;
+}
+
+export function heroPower(heroId: string, h: HeroStateDTO | undefined, gear: Record<string, GearItemDTO> | undefined): number {
+  const rarity = HERO_ROSTER[heroId];
+  if (!rarity || !h || !h.unlocked) return 0;
+  const eff = Math.max(1, heroEffectiveStars(h));
+  const base = Math.round(HERO_BASE_POWER[rarity] * (1 + (h.level - 1) * 0.14) * (1 + (eff - 1) * 0.35));
+  let gearPower = 0;
+  if (h.equipped) for (const s of GEAR_SLOT_KEYS) { const id = h.equipped[s]; if (id) gearPower += gearItemPower(gear?.[id]); }
+  const total = [...h.skills.pvp, ...h.skills.pve].reduce((a, l) => a + (Number(l) || 1), 0);
+  return base + gearPower + Math.max(0, total - 6) * SKILL_POWER_PER_EXTRA_LEVEL;
+}
+
+export interface SquadPower {
+  total: number;
+  heroBase: number;
+  troopBase: number;
+  pveBonusPct: number;
+  counterBonusPct: number;
+  vipPowerPct: number;
+}
+
+/** Jagd-/Erkundungs-Trupp (PvE). Entspricht calcHuntSquadPower. */
+export function huntSquadPower(
+  heroIds: string[],
+  troops: Partial<TroopCounts>,
+  species: { id: string; counterRole: string } | null,
+  heroes: Record<string, HeroStateDTO>,
+  gear: Record<string, GearItemDTO> | undefined,
+  vipPowerPct: number
+): SquadPower {
+  let heroBase = 0;
+  let pveBonusPct = 0;
+  let counterBonusPct = 0;
+  const roles = new Set<string>();
+  for (const id of heroIds) {
+    const h = heroes[id];
+    const role = heroRoleLabel(id);
+    if (!h || !h.unlocked || !role) continue;
+    heroBase += heroPower(id, h, gear);
+    roles.add(role);
+    for (const lv of h.skills.pve) pveBonusPct += Math.max(0, lv - 1) * 2;
+    if (species && role === species.counterRole) counterBonusPct = 4;
+  }
+  if (species && species.id === 'tyrannosaurus' && roles.size === 3) counterBonusPct = 6;
+  let troopBase = 0;
+  for (const t of TROOP_TYPES) troopBase += Math.max(0, Math.floor(troops[t] || 0)) * TROOP_RULES[t].powerPerUnit;
+  const mult = 1 + (pveBonusPct + counterBonusPct + vipPowerPct) / 100;
+  return { total: Math.round((heroBase + troopBase) * mult), heroBase, troopBase, pveBonusPct, counterBonusPct, vipPowerPct };
+}
+
+/** Beste Helden für den Erkundungs-Trupp: nach Kraft sortiert, höchstens 3, jede Rolle einmal. */
+export function bestSquadHeroIds(heroes: Record<string, HeroStateDTO>, gear: Record<string, GearItemDTO> | undefined, exclude: Set<string> = new Set()): string[] {
+  const ids = Object.keys(HERO_ROSTER)
+    .filter((id) => heroes[id]?.unlocked && !exclude.has(id))
+    .sort((a, b) => heroPower(b, heroes[b], gear) - heroPower(a, heroes[a], gear));
+  const out: string[] = [];
+  const used = new Set<string>();
+  for (const id of ids) {
+    if (out.length >= MAX_SQUAD_HEROES) break;
+    const role = heroRoleLabel(id)!;
+    if (used.has(role)) continue;
+    used.add(role);
+    out.push(id);
+  }
+  return out;
+}

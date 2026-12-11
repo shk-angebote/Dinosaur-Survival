@@ -58,6 +58,8 @@ import { resolveExplorationBattle } from '../shared/gameEngine.ts';
 import { FREE_BONE_COOLDOWN_MS, MAX_SUMMON_COUNT, calcFreeBoneCooldownMs, rollSummon } from '../shared/heroCaveRules.ts';
 import { sanitizeExplorationState } from './economyExploration.ts';
 import { applySummonHit, isEquippedAnywhere } from './economyHeroes.ts';
+import { buildExplorationSquad } from './economyCombat.ts';
+import { heroRoleLabel } from '../shared/combatPower.ts';
 import { HERO_ROLE } from '../shared/heroRules.ts';
 import { GEAR_MAX_LEVEL, AMETHYST_LARGE_XP, AMETHYST_SMALL_XP, MAX_FODDER_PER_ACTION, gearFodderXp, gearMasteryDodoRequired, gearMasteryGoldRequired, gearReforgeRefund, simulateEnhance, GEAR_SLOT_KEYS, isGearSlot, GEAR_CHEST_UNLOCK_BONFIRE_LEVEL, MAX_CHESTS_PER_OPEN, MAX_GEAR_ITEMS, gearDismantleXp, rollGearItem, type GearItemDTO } from '../shared/gearRules.ts';
 import { MAX_HERO_LEVEL, MAX_HERO_STARS, MAX_SKILL_LEVEL, applyAscend, generalShardItem, heroLevelCost, heroMaxSkillLevel, heroRequiredShards, planAscend, skillUpgradeCost, HERO_ROSTER } from '../shared/heroRules.ts';
@@ -1054,13 +1056,26 @@ export function executeEconomyCommand(
     }
 
     if (ex.highestCleared >= EXPLORATION_MAX_STAGE) return reject(ledger, completed, nowMs, 'max_stage', 'Alle Stufen sind bereits bezwungen.');
-    const squadPower = Math.floor(Number(command.squadPower));
-    if (!Number.isFinite(squadPower) || squadPower < 1) return reject(ledger, completed, nowMs, 'no_squad', 'Kein Trupp verfügbar.');
     const stage = ex.highestCleared + 1;
-    const result = resolveExplorationBattle(
-      { stage, squadPower: Math.min(squadPower, 1e9), heroes: Array.isArray(command.heroes) ? command.heroes.slice(0, 3) : [] },
-      nowMs
-    );
+    // Aufgabe 10 A: Der Trupp und seine Kraft kommen aus dem Buch, nicht aus der Anfrage.
+    const stageInfo = getExplorationStage(stage);
+    const squad = buildExplorationSquad(ledger, { id: stageInfo.speciesId, counterRole: stageInfo.counterRole });
+    if (!squad || squad.power.total < 1) return reject(ledger, completed, nowMs, 'no_squad', 'Kein Trupp verfügbar.');
+    const clientHeroes = Array.isArray(command.heroes) ? command.heroes : [];
+    const heroInputs = squad.heroIds.map((hid) => {
+      const shown = clientHeroes.find((x) => x && x.id === hid);
+      return {
+        id: hid,
+        name: String(shown?.name ?? hid).slice(0, 60),
+        shortName: String(shown?.shortName ?? hid).slice(0, 30),
+        role: heroRoleLabel(hid)!,
+        rarity: String(shown?.rarity ?? 'rare').slice(0, 12),
+        color: String(shown?.color ?? '#f59e0b').slice(0, 12),
+        level: ledger.heroes?.[hid]?.level ?? 1,
+        skillName: String(shown?.skillName ?? 'Sturmangriff').slice(0, 40),
+      };
+    });
+    const result = resolveExplorationBattle({ stage, squadPower: Math.min(squad.power.total, 1e9), heroes: heroInputs }, nowMs);
     ex.battles += 1;
     let rewards: { resources: Partial<Record<ResourceKey, number>>; items: Record<string, number> } | undefined;
     if (result.victory) {

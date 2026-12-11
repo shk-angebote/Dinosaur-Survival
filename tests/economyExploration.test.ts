@@ -19,6 +19,9 @@ function blob(over: Record<string, unknown> = {}) {
     economyInputs: structuredClone(NEUTRAL_INPUTS),
     sapphires: 10, inventory: { bones: 1 }, vipPoints: 0,
     exploration: { highestCleared: 0, idleSince: T0, battles: 0, wins: 0 },
+    // Aufgabe 10 A: Die Kampfkraft kommt aus den Truppen im Buch (hier ein sehr starker Trupp)
+    troopTiers: { slinger: { 1: 100000 }, clubman: {}, dinorider: {} },
+    heroes: {},
     ...over,
   };
 }
@@ -59,8 +62,8 @@ test('Kampf: Sieg schaltet die nächste Stufe frei und schreibt Erstbelohnung gu
 test('Kampf: Niederlage bringt keine Belohnung und keine neue Stufe (Kampf würfelt, daher viele Versuche)', () => {
   let defeats = 0;
   for (let i = 0; i < 40; i++) {
-    const l = first();
-    const r = cmd(l, { type: 'exploration_fight', squadPower: 1, heroes: [] });
+    const l = first({ troopTiers: { slinger: { 1: 1 }, clubman: {}, dinorider: {} } });
+    const r = cmd(l, { type: 'exploration_fight', squadPower: 1_000_000_000, heroes: [] });
     assert.equal(r.response.ok, true);
     assert.equal(r.ledger.exploration.battles, 1);
     if (!r.response.explorationResult.victory) {
@@ -70,14 +73,15 @@ test('Kampf: Niederlage bringt keine Belohnung und keine neue Stufe (Kampf würf
       assert.equal(r.response.explorationRewards, undefined);
     }
   }
-  assert.ok(defeats >= 30, 'Truppstärke 1 verliert fast immer');
+  assert.ok(defeats >= 30, 'Ein einzelner Schleuderer verliert fast immer, auch wenn der Browser eine riesige Kraft behauptet');
 });
 
 test('Kampf: Stufe bestimmt der Server, nicht der Browser; ohne Trupp keine Anfrage', () => {
   const l = first();
   const r = cmd(l, { type: 'exploration_fight', squadPower: 1_000_000, stage: 50, heroes: [] } as any);
   assert.equal(r.response.explorationResult.stage, 1);
-  assert.equal(cmd(l, { type: 'exploration_fight' }).response.code, 'no_squad');
+  const empty = first({ troopTiers: { slinger: {}, clubman: {}, dinorider: {} } });
+  assert.equal(cmd(empty, { type: 'exploration_fight', squadPower: 1e9 }).response.code, 'no_squad');
   const max = first({ exploration: { highestCleared: 120, idleSince: T0, battles: 0, wins: 0 } });
   assert.equal(cmd(max, { type: 'exploration_fight', squadPower: 1e6 }).response.code, 'max_stage');
 });

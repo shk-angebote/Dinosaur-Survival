@@ -307,12 +307,13 @@ export async function postValidateBuild(
 }
 
 export async function postDinoHuntCombat(
-  req: DinoHuntCombatRequest
+  req: DinoHuntCombatRequest,
+  bearerToken?: string | null
 ): Promise<DinoHuntCombatResponse> {
   return fetchJson('/api/v1/combat/dino-hunt', {
     method: 'POST',
     body: JSON.stringify(req),
-  });
+  }, bearerToken);
 }
 
 export async function postExplorationBattle(

@@ -92,6 +92,9 @@ import {
   normalizeAllianceServerId,
 } from './src/shared/allianceConfig.ts';
 import { getPublicGameConfig } from './src/shared/gameConfig.ts';
+import { DINO_SPECIES } from './src/shared/dinoRules.ts';
+import { evaluateHuntSquad } from './src/server/economyCombat.ts';
+import { heroRoleLabel } from './src/shared/combatPower.ts';
 import {
   createStaticWorldGrid,
   findFree2x2Spot,
@@ -742,20 +745,60 @@ async function startServer() {
   });
 
   // 7. Serverseitige Dino-Jagd Kampfberechnung (Anti-Cheat, Runden-Log + Beute)
-  app.post('/api/v1/combat/dino-hunt', (req, res) => {
+  // Aufgabe 10 (A): Anmeldung ist Pflicht; Helden, Truppen und Kampfkraft kommen aus dem Server-Buch, nicht aus der Anfrage.
+  app.post('/api/v1/combat/dino-hunt', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Authentifizierung erforderlich.' });
+      return;
+    }
     const body = req.body as Partial<DinoHuntCombatRequest>;
-    if (!body || typeof body.speciesId !== 'string' || typeof body.squadPower !== 'number') {
+    if (!body || typeof body.speciesId !== 'string') {
       res.status(400).json({ ok: false, error: 'Ungültige Kampfanfrage.' });
+      return;
+    }
+    const ledger = ECONOMY_AUTHORITY ? worldStore.getEconomyLedger(identity.uid) : undefined;
+    if (!ledger) {
+      res.status(409).json({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.' });
+      return;
+    }
+    // Die Arten (Gegen-Rolle, Stärke-Faktor) kommen aus der gemeinsamen Liste, dieselbe wie im Browser.
+    const species = DINO_SPECIES.find((s) => s.id === body.speciesId) ?? null;
+    const shownHeroes = Array.isArray(body.heroes) ? body.heroes.slice(0, 3) : [];
+    const check = evaluateHuntSquad(
+      ledger,
+      shownHeroes.map((h) => (h && typeof h.id === 'string' ? h.id : '')),
+      body.troops,
+      species ? { id: species.id, counterRole: species.counterRole } : null
+    );
+    if (!check.ok) {
+      res.status(422).json({ ok: false, code: check.code, error: check.error });
+      return;
+    }
+    if (check.power.total < 1) {
+      res.status(422).json({ ok: false, code: 'no_squad', error: 'Kein Trupp.' });
       return;
     }
     const result = resolveAuthoritativeDinoHunt(
       {
         dinoId: sanitizeText(body.dinoId || 'dino_unknown', 64),
-        speciesId: sanitizeText(body.speciesId, 32),
+        speciesId: sanitizeText(String(body.speciesId), 32),
         dinoLevel: Number(body.dinoLevel || 1),
-        squadPower: Number(body.squadPower || 1),
-        heroes: Array.isArray(body.heroes) ? body.heroes.slice(0, 3) : [],
-        troops: body.troops || { slinger: 0, clubman: 0, dinorider: 0 },
+        squadPower: check.power.total,
+        heroes: check.heroIds.map((hid) => {
+          const shown = shownHeroes.find((h) => h && h.id === hid);
+          return {
+            id: hid,
+            name: sanitizeText(String(shown?.name ?? hid), 60),
+            shortName: sanitizeText(String(shown?.shortName ?? hid), 30),
+            role: heroRoleLabel(hid)!,
+            rarity: sanitizeText(String(shown?.rarity ?? 'rare'), 12),
+            color: sanitizeText(String(shown?.color ?? '#f59e0b'), 12),
+            level: ledger.heroes?.[hid]?.level ?? 1,
+            skillName: sanitizeText(String(shown?.skillName ?? 'Sturmangriff'), 40),
+          };
+        }),
+        troops: check.troops,
       },
       Date.now()
     );

@@ -1827,7 +1827,9 @@ class DinoMultiplayerBridge {
   async resolveDinoHuntServer(req: DinoHuntCombatRequest): Promise<DinoHuntCombatResponse | null> {
     if (!this.serverAvailable && !this.wsConnected) return null;
     try {
-      return await postDinoHuntCombat(req);
+      const token = await this.getActiveBearerToken();
+      if (!token) return null;
+      return await postDinoHuntCombat(req, token);
     } catch {
       return null;
     }

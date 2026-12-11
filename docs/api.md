@@ -254,3 +254,13 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 - Befehle: `gear_enhance` (`itemId`, `smallAmethyst`, `largeAmethyst`, `itemIds` = geopferte Teile; Amethyst klein 10 XP, groß 100 XP, Opfer-Teil = Seltenheitswert + investierte XP; Material und Opfer vom Server abgezogen), `gear_mastery` (`itemId`, `itemIds` = genau die geforderten Mythischen Teile; kostet Dodoeier, Stufe +1) und `gear_reforge` (setzt auf Stufe 1, 50 % Rückerstattung in `gearRefund`). Fehlercodes: `no_gear`, `unknown_item`, `invalid_fodder`, `in_use`, `no_item`, `nothing_selected`, `max_level`, `nothing_to_reforge`.
 - Opfer-Teile müssen im Verzeichnis existieren, einmalig sein, dürfen nicht das Ziel und nicht angelegt sein.
 - Browser: bucht erst nach der Zusage um; `mirrorGearStats` übernimmt Stufen und entfernt verbrauchte Teile aus der Tasche.
+
+## Kampfkraft auf dem Server (Aufgabe 10, Etappe A)
+
+Der Server rechnet die Kampfkraft eines Trupps selbst aus seinem Wirtschaftsbuch. Zahlen aus der Anfrage (`squadPower`) zählen nicht mehr.
+
+- Regeln: `src/shared/combatPower.ts` (Heldenkraft aus Stufe, Sternen, Ausrüstung und Fähigkeiten; Trupp = Helden + Truppen × Grundkraft, mit PvE-Bonus, Gegen-Rolle und VIP). Dino-Arten: `src/shared/dinoRules.ts` (vorher nur im Browser, jetzt gemeinsam).
+- Server: `src/server/economyCombat.ts` (`evaluateHuntSquad`, `buildExplorationSquad`, `homeTroops`).
+- `exploration_fight`: Trupp = die besten drei freigeschalteten Helden (jede Rolle einmal) plus alle Truppen im Dorf, ausgelesen aus dem Buch. Ein mitgeschicktes `squadPower` wird ignoriert; ohne Truppen und Helden Antwort `no_squad`.
+- `POST /api/v1/combat/dino-hunt`: **Anmeldung ist jetzt Pflicht** (401 ohne Token). Helden (freigeschaltet, höchstens 3, jede Rolle einmal) und Truppen (nicht mehr als im Dorf) werden gegen das Buch geprüft (Antwort 422 `invalid_heroes` / `invalid_troops`), die Kraft wird neu berechnet. Ohne Buch Antwort 409 `no_ledger`; der Browser rechnet dann wie bisher lokal (fällt mit Etappe B weg).
+- Offen (Etappe B/C): Truppen, die gerade auf einem Marsch sind, kennt der Server noch nicht; Dino-Stärke und Beute der Jagd stammen noch aus `gameConfig.ts` und weichen vom Browser ab.
