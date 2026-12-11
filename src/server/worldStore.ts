@@ -308,7 +308,7 @@ export class PersistentWorldStore {
       if (isCurrentResetSnapshot) this.nodeWorld = sanitizeNodeWorld(parsed.nodeWorld);
       if (Array.isArray(parsed.dynamicSpawns)) {
         for (const sp of parsed.dynamicSpawns.slice(-200)) {
-          if (sp && sp.kind !== 'dino' && typeof sp.key === 'string' && typeof sp.id === 'string' && typeof sp.xPct === 'number') {
+          if (sp && sp.kind !== 'dino' && sp.kind !== 'node' && typeof sp.key === 'string' && typeof sp.id === 'string' && typeof sp.xPct === 'number') {
             this.dynamicSpawns.set(sp.key, sp);
           }
         }
@@ -506,7 +506,7 @@ export class PersistentWorldStore {
   /** Angekommene Jagden abschließen (Sieg = Dino neu setzen). Gibt die geänderten Dinos zurück. */
   settleDinoWorld(nowMs: number, rand: () => number = Math.random): WorldDinoDTO[] {
     const settlements = Array.from(this.settlements.values()).map((s) => ({ tileX: Number(s.tileX) || 0, tileY: Number(s.tileY) || 0 }));
-    const changed = settleDinos(this.dinoWorld, nowMs, settlements, rand);
+    const changed = settleDinos(this.dinoWorld, nowMs, settlements, rand, Object.values(this.nodeWorld));
     if (changed.length > 0) this.schedulePersist();
     return changed;
   }

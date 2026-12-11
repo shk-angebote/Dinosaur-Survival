@@ -73,11 +73,34 @@ export interface HuntJobDTO {
   returnAt: number;
 }
 
+/** Ein vom Server berechneter Sammelzug. Rohstoffe und Zusatzbeute werden erst bei `gather_collect` gutgeschrieben. */
+export interface GatherJobDTO {
+  id: string;
+  nodeId: string;
+  resource: ResourceKey;
+  /** Stufe der Sammelstelle beim Start (bestimmt Zusatzbeute). */
+  level: number;
+  heroIds: string[];
+  troops: Record<TroopKey, number>;
+  squadPower: number;
+  /** Menge, die der Server beim Start für diesen Trupp aus der Stelle reserviert hat. */
+  amount: number;
+  items: Record<string, number>;
+  xp: number;
+  startedAt: number;
+  /** Ankunft an der Stelle (Serverzeit). */
+  arriveAt: number;
+  gatherEndsAt: number;
+  /** Rückkehr: ab hier darf der Ertrag abgeholt werden. */
+  returnAt: number;
+}
+
 export interface WorldStateDTO {
   stamina: number;
   staminaRegenAt: number;
   marketClaimAt: number;
   hunts: HuntJobDTO[];
+  gathers?: GatherJobDTO[];
 }
 
 export interface EconomyLedgerDTO {
@@ -258,6 +281,8 @@ export type EconomyCommandType =
   | 'hunt_start'
   | 'hunt_collect'
   | 'stamina_claim'
+  | 'gather_start'
+  | 'gather_collect'
   | 'cave_free_bone'
   | 'cave_summon'
   | 'hero_level_up'
@@ -384,6 +409,8 @@ export interface EconomyCommandResponse {
   world?: WorldStateDTO;
   /** hunt_collect: gutgeschriebene Beute. */
   huntCollected?: { id: string; victory: boolean; resources: Partial<Record<ResourceKey, number>>; items: Record<string, number>; xp: number };
+  /** gather_collect: gutgeschriebener Ertrag. */
+  gatherCollected?: { id: string; resource: ResourceKey; amount: number; items: Record<string, number>; xp: number };
   /** stamina_claim: gewonnene Ausdauer. */
   staminaGained?: number;
   summonResults?: SummonResultDTO[];

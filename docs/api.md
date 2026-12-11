@@ -296,3 +296,11 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 - Neu: `src/shared/worldNodes.ts` (die 48 Startstellen, Formel für Vorrat/Arbeiter/Sammelzeit, Neusetzen) und `src/server/nodeWorld.ts` (`takeFromNode`, `giveBackToNode`, `settleNodes`). Der Zustand `nodeWorld` wird mit der Weltdatei gespeichert (`worldStore.settleNodeWorld`).
 - Noch **nicht** an Browser und Schnittstellen angeschlossen: Das Sammeln läuft bis D2/D4 unverändert im Browser. Das Spiel verhält sich wie vorher.
 - Regeln: Eine Stelle hat einen gemeinsamen Vorrat. Ein Trupp reserviert seine Menge beim Start, nie mehr als der Rest. Ist der Vorrat leer, wird die Stelle zum Ende der Sammelzeit des letzten Trupps neu gesetzt (neuer Ort, Rohstoff, Stufe, voller Vorrat).
+
+### Etappe D2: Sammel-Befehle und Verteilung der Stellen
+
+- `POST /api/v1/economy/command` mit `gather_start`: `targetId` = Sammelstelle, `expeditionId` = Marsch-Kennung, `itemIds` = Helden (höchstens 3), `huntTroops` = Soldaten, `travelSec` = Marschzeit (vom Browser, mindestens 20 s). Pflicht: mindestens ein Held oder Soldat (`no_squad`). Der Server prüft Helden und Truppen im Buch (nicht schon auf einer Jagd oder einem anderen Sammelzug), rechnet Tragekraft, Menge und Sammelzeit selbst, reserviert die Menge im gemeinsamen Vorrat der Stelle und würfelt die Zusatzbeute (Knochen, Goldener Knochen, Helden-Erfahrung). Ablehnungscodes: `no_node`, `node_empty`, `node_own_busy`, `invalid_heroes`, `invalid_troops`, `no_squad`, `busy` (Jagden und Sammelzüge zusammen höchstens 6), `duplicate`.
+- `gather_collect` (`expeditionId`): schreibt Rohstoff, Zusatzbeute und Helden-Erfahrung gut, frühestens bei der Rückkehr, genau einmal (`not_ready`, `no_gather`). Die Antwort enthält `gatherCollected`.
+- Laufende Sammelzüge stehen in `world.gathers` des Wirtschaftsbuchs.
+- Ist eine Stelle leer, setzt der Server sie zum Ende der Sammelzeit des letzten Trupps neu (alle 3 s Zeitgeber sowie vor jedem Befehl und jeder Weltabfrage). Die 48 Stellen stehen mit Vorrat (`remaining`) in `dynamicSpawns` (`kind: 'node'`) und gehen bei jeder Änderung als `world:spawn_update` an alle.
+- Noch offen: Der Browser benutzt die neuen Befehle erst mit D4. Der Kampf um besetzte Stellen (D3) rechnet noch mit der vom Browser gemeldeten Kampfkraft.

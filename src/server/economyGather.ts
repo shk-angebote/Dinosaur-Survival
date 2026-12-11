@@ -1,0 +1,163 @@
+/**
+ * Sammeltrupps im Server-Buch (Aufgabe 10, Etappe D2). Reine Funktionen.
+ *
+ * - Ein Trupp braucht mindestens einen Helden oder einen Soldaten (kein Sammeln mit Dorfbewohnern).
+ * - Beim Start prüft der Server Helden und Truppen im Buch, rechnet Tragekraft, Menge und Sammelzeit selbst und reserviert die Menge
+ *   in der gemeinsamen Sammelstellen-Welt. Die Zusatzbeute wird beim Start gewürfelt.
+ * - Rohstoffe und Zusatzbeute werden erst bei `gather_collect` gutgeschrieben, frühestens bei der Rückkehr, genau einmal.
+ */
+import type { EconomyLedgerDTO, GatherJobDTO } from '../shared/apiTypes.ts';
+import { TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
+import { heroRoleLabel, huntSquadPower } from '../shared/combatPower.ts';
+import { getVipRule } from '../shared/vipRules.ts';
+import {
+  MAX_GATHER_HEROES, MAX_GATHER_TRAVEL_SEC, MIN_GATHER_TRAVEL_SEC, gatherCarryCapacity, gatherDurationSec, gatherSpeedMult, rollGatherBonus,
+} from '../shared/gatherRules.ts';
+import { MAX_HUNT_MARCHES } from '../shared/huntRules.ts';
+import { nodeStatsFor, type NodeResource } from '../shared/worldNodes.ts';
+import { homeTroops, vipTroopPowerPct } from './economyCombat.ts';
+import { takeFromNode, type NodeWorld } from './nodeWorld.ts';
+
+const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+const zeroTroops = (): Record<TroopType, number> => ({ slinger: 0, clubman: 0, dinorider: 0 });
+const RES = ['meat', 'wood', 'stone', 'fur'] as const;
+
+function cleanCounts(raw: unknown): Record<TroopType, number> {
+  const out = zeroTroops();
+  const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  for (const t of TROOP_TYPES) out[t] = Math.max(0, Math.min(10_000_000, Math.floor(num(o[t]))));
+  return out;
+}
+
+export function cleanGather(raw: unknown): GatherJobDTO | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.id !== 'string' || typeof r.nodeId !== 'string') return null;
+  const resource = RES.find((x) => x === r.resource);
+  if (!resource) return null;
+  const items: Record<string, number> = {};
+  if (r.items && typeof r.items === 'object') {
+    for (const [k, v] of Object.entries(r.items as Record<string, unknown>).slice(0, 10)) {
+      const n = Math.floor(num(v));
+      if (n > 0 && k.length <= 40) items[k] = Math.min(n, 1_000);
+    }
+  }
+  return {
+    id: r.id.slice(0, 64),
+    nodeId: r.nodeId.slice(0, 64),
+    resource,
+    level: Math.max(1, Math.min(8, Math.floor(num(r.level, 1)))),
+    heroIds: Array.isArray(r.heroIds) ? r.heroIds.filter((x): x is string => typeof x === 'string').slice(0, MAX_GATHER_HEROES).map((x) => x.slice(0, 20)) : [],
+    troops: cleanCounts(r.troops),
+    squadPower: Math.max(0, Math.floor(num(r.squadPower))),
+    amount: Math.max(0, Math.min(100_000, Math.floor(num(r.amount)))),
+    items,
+    xp: Math.max(0, Math.min(1_000_000, Math.floor(num(r.xp)))),
+    startedAt: num(r.startedAt),
+    arriveAt: num(r.arriveAt),
+    gatherEndsAt: num(r.gatherEndsAt),
+    returnAt: num(r.returnAt),
+  };
+}
+
+export function cleanGathers(raw: unknown): GatherJobDTO[] {
+  return Array.isArray(raw) ? raw.map(cleanGather).filter((j): j is GatherJobDTO => !!j).slice(0, MAX_HUNT_MARCHES) : [];
+}
+
+/** Helden und Soldaten, die gerade auf einer Jagd oder einem Sammelzug sind. */
+export function awayHeroes(ledger: EconomyLedgerDTO): Set<string> {
+  const out = new Set<string>();
+  for (const j of ledger.world?.hunts ?? []) for (const h of j.heroIds) out.add(h);
+  for (const j of ledger.world?.gathers ?? []) for (const h of j.heroIds) out.add(h);
+  return out;
+}
+export function awayTroops(ledger: EconomyLedgerDTO): Record<TroopType, number> {
+  const out = zeroTroops();
+  for (const j of ledger.world?.hunts ?? []) for (const t of TROOP_TYPES) out[t] += j.troops[t];
+  for (const j of ledger.world?.gathers ?? []) for (const t of TROOP_TYPES) out[t] += j.troops[t];
+  return out;
+}
+export const marchCount = (ledger: EconomyLedgerDTO) => (ledger.world?.hunts.length ?? 0) + (ledger.world?.gathers?.length ?? 0);
+
+export type StartGatherResult = { ok: true; job: GatherJobDTO } | { ok: false; code: string; error: string };
+
+export function startGather(
+  ledger: EconomyLedgerDTO,
+  nodes: NodeWorld,
+  req: { marchId?: string; nodeId?: string; heroIds?: unknown; troops?: unknown; travelSec?: number },
+  nowMs: number,
+  rand: () => number
+): StartGatherResult {
+  const w = ledger.world;
+  if (!w) return { ok: false, code: 'no_world', error: 'Ausdauer ist noch nicht abgeglichen.' };
+  if (!ledger.heroes || !ledger.troops) return { ok: false, code: 'no_ledger_data', error: 'Helden/Truppen sind noch nicht abgeglichen.' };
+  if (!w.gathers) w.gathers = [];
+  const marchId = typeof req.marchId === 'string' ? req.marchId.slice(0, 64) : '';
+  const nodeId = typeof req.nodeId === 'string' ? req.nodeId.slice(0, 64) : '';
+  const node = nodes[nodeId];
+  if (!marchId || !node) return { ok: false, code: 'no_node', error: 'Unbekannte Sammelstelle.' };
+  if (w.hunts.some((h) => h.id === marchId) || w.gathers.some((g) => g.id === marchId)) return { ok: false, code: 'duplicate', error: 'Dieser Marsch läuft bereits.' };
+  if (w.gathers.some((g) => g.nodeId === nodeId)) return { ok: false, code: 'node_own_busy', error: 'Hier ist bereits ein eigener Sammeltrupp unterwegs.' };
+  if (marchCount(ledger) >= MAX_HUNT_MARCHES) return { ok: false, code: 'busy', error: 'Zu viele Trupps unterwegs.' };
+  if (node.remaining <= 0) return { ok: false, code: 'node_empty', error: 'Diese Sammelstelle ist bereits erschöpft.' };
+
+  // Helden: freigeschaltet, höchstens 3, keiner doppelt, keiner schon unterwegs
+  const ids = Array.isArray(req.heroIds) ? req.heroIds.filter((x): x is string => typeof x === 'string') : [];
+  if (ids.length > MAX_GATHER_HEROES || new Set(ids).size !== ids.length) return { ok: false, code: 'invalid_heroes', error: 'Ungültige Heldenauswahl.' };
+  const away = awayHeroes(ledger);
+  for (const id of ids) {
+    const h = ledger.heroes[id];
+    if (!h || !h.unlocked || !heroRoleLabel(id) || away.has(id)) return { ok: false, code: 'invalid_heroes', error: 'Ungültige Heldenauswahl.' };
+  }
+  // Soldaten: nicht mehr als im Dorf (abzüglich der unterwegs befindlichen)
+  const wanted = cleanCounts(req.troops);
+  const home = homeTroops(ledger);
+  const awayT = awayTroops(ledger);
+  for (const t of TROOP_TYPES) {
+    if (wanted[t] > Math.max(0, home[t] - awayT[t])) return { ok: false, code: 'invalid_troops', error: 'Mehr Soldaten als verfügbar.' };
+  }
+  const soldiers = TROOP_TYPES.reduce((a, t) => a + wanted[t], 0);
+  if (ids.length === 0 && soldiers === 0) return { ok: false, code: 'no_squad', error: 'Wähle mindestens einen Helden oder Soldaten.' };
+
+  const stats = nodeStatsFor(node.resource, node.level);
+  const carry = gatherCarryCapacity(node.capacity, ids.length, wanted);
+  const travelSec = Math.max(MIN_GATHER_TRAVEL_SEC, Math.min(MAX_GATHER_TRAVEL_SEC, Math.floor(num(req.travelSec, MIN_GATHER_TRAVEL_SEC))));
+  const want = Math.min(node.remaining, carry);
+  const vipPct = getVipRule(ledger.vip?.points ?? 0).resProdPct;
+  const speed = gatherSpeedMult(node.resource, ids.length, soldiers, vipPct, ledger.inputs.completedTechs);
+  const gatherSec = gatherDurationSec(node.capacity, stats.baseGatherSec, want, speed);
+  const arriveAt = nowMs + travelSec * 1000;
+  const gatherEndsAt = arriveAt + gatherSec * 1000;
+
+  const taken = takeFromNode(nodes, nodeId, want, gatherEndsAt);
+  if (!taken.ok) return { ok: false, code: taken.code, error: taken.error };
+  const bonus = rollGatherBonus(node.level, rand);
+  const power = huntSquadPower(ids, wanted, null, ledger.heroes, ledger.gear, vipTroopPowerPct(ledger));
+  const job: GatherJobDTO = {
+    id: marchId, nodeId, resource: node.resource as NodeResource, level: node.level,
+    heroIds: ids, troops: wanted, squadPower: power.total,
+    amount: taken.taken, items: bonus.items, xp: bonus.xp,
+    startedAt: nowMs, arriveAt, gatherEndsAt, returnAt: gatherEndsAt + travelSec * 1000,
+  };
+  w.gathers.push(job);
+  return { ok: true, job };
+}
+
+export type CollectGatherResult = { ok: true; job: GatherJobDTO } | { ok: false; code: string; error: string };
+
+/** Ertrag abholen: frühestens bei der Rückkehr, genau einmal. */
+export function collectGather(ledger: EconomyLedgerDTO, marchId: string | undefined, nowMs: number): CollectGatherResult {
+  const w = ledger.world;
+  if (!w) return { ok: false, code: 'no_world', error: 'Märsche sind noch nicht abgeglichen.' };
+  const idx = (w.gathers ?? []).findIndex((g) => g.id === marchId);
+  if (idx < 0) return { ok: false, code: 'no_gather', error: 'Sammeltrupp nicht gefunden.' };
+  const job = w.gathers![idx];
+  if (nowMs < job.returnAt) return { ok: false, code: 'not_ready', error: 'Der Sammeltrupp ist noch unterwegs.' };
+  ledger.resources[job.resource] += job.amount;
+  if (ledger.inventory) {
+    for (const [id, q] of Object.entries(job.items)) ledger.inventory[id] = (ledger.inventory[id] || 0) + q;
+    if (job.xp > 0) ledger.inventory.heroXp = (ledger.inventory.heroXp || 0) + job.xp;
+  }
+  w.gathers!.splice(idx, 1);
+  return { ok: true, job };
+}

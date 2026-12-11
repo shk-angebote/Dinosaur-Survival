@@ -14,6 +14,7 @@ import {
   regenStamina, resolveHunt,
 } from '../shared/huntRules.ts';
 import { evaluateHuntSquad, homeTroops } from './economyCombat.ts';
+import { awayHeroes, awayTroops, cleanGathers, marchCount } from './economyGather.ts';
 
 const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const zeroTroops = (): Record<TroopType, number> => ({ slinger: 0, clubman: 0, dinorider: 0 });
@@ -70,6 +71,7 @@ export function sanitizeWorld(raw: unknown, nowMs: number): WorldStateDTO {
     staminaRegenAt: Math.min(nowMs, num(o.staminaRegenAt, nowMs)) || nowMs,
     marketClaimAt: Math.max(0, num(o.marketClaimAt)),
     hunts,
+    gathers: cleanGathers(o.gathers),
   };
 }
 
@@ -112,19 +114,20 @@ export function startHunt(
   if (!marchId || !dinoId || !species) return { ok: false, code: 'invalid_target', error: 'Unbekanntes Jagdziel.' };
   if (w.hunts.some((h) => h.id === marchId)) return { ok: false, code: 'duplicate', error: 'Diese Jagd läuft bereits.' };
   if (w.hunts.some((h) => h.dinoId === dinoId)) return { ok: false, code: 'dino_busy', error: 'Auf diesen Saurier marschiert bereits ein Jagdtrupp.' };
-  if (w.hunts.length >= MAX_HUNT_MARCHES) return { ok: false, code: 'busy', error: 'Zu viele Jagdtrupps unterwegs.' };
+  if (marchCount(ledger) >= MAX_HUNT_MARCHES) return { ok: false, code: 'busy', error: 'Zu viele Jagdtrupps unterwegs.' };
   const level = Math.floor(num(req.dinoLevel, species.levelRange[0]));
   if (level < species.levelRange[0] || level > species.levelRange[1]) return { ok: false, code: 'invalid_level', error: 'Ungültige Dino-Stufe.' };
   if (w.stamina < DINO_HUNT_STAMINA_COST) return { ok: false, code: 'stamina', error: `Zu wenig Ausdauer (${Math.floor(w.stamina)}/${DINO_HUNT_STAMINA_COST}).` };
 
   // Helden und Truppen, die schon auf einer anderen Jagd sind, stehen nicht zur Verfügung.
   const heroIds = Array.isArray(req.heroIds) ? req.heroIds.filter((x): x is string => typeof x === 'string') : [];
-  if (heroIds.some((id) => w.hunts.some((h) => h.heroIds.includes(id)))) return { ok: false, code: 'invalid_heroes', error: 'Ein Held ist bereits unterwegs.' };
+  const awayH = awayHeroes(ledger);
+  if (heroIds.some((id) => awayH.has(id))) return { ok: false, code: 'invalid_heroes', error: 'Ein Held ist bereits unterwegs.' };
   const wanted = cleanCounts(req.troops);
   const home = homeTroops(ledger);
+  const awayT = awayTroops(ledger);
   for (const t of TROOP_TYPES) {
-    const away = w.hunts.reduce((a, h) => a + h.troops[t], 0);
-    if (wanted[t] > Math.max(0, home[t] - away)) return { ok: false, code: 'invalid_troops', error: 'Mehr Soldaten als verfügbar.' };
+    if (wanted[t] > Math.max(0, home[t] - awayT[t])) return { ok: false, code: 'invalid_troops', error: 'Mehr Soldaten als verfügbar.' };
   }
   if (TROOP_TYPES.every((t) => wanted[t] === 0)) return { ok: false, code: 'no_troops', error: 'Wähle mindestens 1 Soldaten.' };
   const squad = evaluateHuntSquad(ledger, heroIds, wanted, { id: species.id, counterRole: species.counterRole });

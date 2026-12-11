@@ -60,6 +60,8 @@ import { sanitizeExplorationState } from './economyExploration.ts';
 import { applySummonHit, isEquippedAnywhere } from './economyHeroes.ts';
 import { buildExplorationSquad } from './economyCombat.ts';
 import { collectHunt, marketLevel, sanitizeWorld, startHunt, tickWorld } from './economyHunt.ts';
+import { collectGather, startGather } from './economyGather.ts';
+import type { NodeWorld } from './nodeWorld.ts';
 import type { DinoWorld } from './dinoWorld.ts';
 import { claimMarketStamina } from '../shared/huntRules.ts';
 import { heroRoleLabel } from '../shared/combatPower.ts';
@@ -349,7 +351,8 @@ export function executeEconomyCommand(
   command: EconomyCommandRequest,
   rawCtx: CommandContext,
   nowMs: number,
-  dinos?: DinoWorld
+  dinos?: DinoWorld,
+  nodes?: NodeWorld
 ): CommandResult {
   const adv = advanceLedger(prev, uid, nowMs);
   const ledger = adv.ledger;
@@ -1165,6 +1168,32 @@ export function executeEconomyCommand(
       response: {
         ...snapshot(ledger, completed, nowMs),
         huntCollected: { id: r.job.id, victory: r.job.victory, resources: { ...r.job.resources }, items: { ...r.job.items }, xp: r.job.xp },
+      },
+    };
+  }
+
+  if (command.type === 'gather_start') {
+    // Sammelstellen sind eine gemeinsame Welt: Ohne sie (Tests/Altmodus) gibt es kein Sammeln über den Server.
+    if (!nodes) return reject(ledger, completed, nowMs, 'no_node', 'Unbekannte Sammelstelle.');
+    const r = startGather(
+      ledger,
+      nodes,
+      { marchId: command.expeditionId, nodeId: command.targetId, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec },
+      nowMs,
+      Math.random
+    );
+    if (!r.ok) return reject(ledger, completed, nowMs, r.code, r.error);
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
+  if (command.type === 'gather_collect') {
+    const r = collectGather(ledger, command.expeditionId, nowMs);
+    if (!r.ok) return reject(ledger, completed, nowMs, r.code, r.error);
+    return {
+      ledger,
+      response: {
+        ...snapshot(ledger, completed, nowMs),
+        gatherCollected: { id: r.job.id, resource: r.job.resource, amount: r.job.amount, items: { ...r.job.items }, xp: r.job.xp },
       },
     };
   }

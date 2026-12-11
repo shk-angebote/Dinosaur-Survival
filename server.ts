@@ -113,6 +113,7 @@ import {
 } from './src/server/firebaseTokenVerifier.ts';
 import { PersistentWorldStore, VOLCANO_GUARDIAN_POWER } from './src/server/worldStore.ts';
 import type { WorldDinoDTO } from './src/shared/worldDinos.ts';
+import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
 import { executeEconomyCommand } from './src/server/economyCommands.ts';
@@ -303,8 +304,14 @@ async function startServer() {
     key: `dino:${d.id}`, kind: 'dino', id: d.id, xPct: d.xPct, yPct: d.yPct, speciesId: d.speciesId, level: d.level,
     spawnVersion: d.spawnVersion, updatedAt: d.updatedAt, busy: !!d.engagedBy,
   });
+  // Gemeinsame Sammelstellen-Welt (Aufgabe 10 D): Vorrat, leere Stellen neu setzen, Änderungen an alle melden.
+  const nodeToSpawn = (x: WorldNodeDTO): WorldDynamicSpawnDTO => ({
+    key: `node:${x.id}`, kind: 'node', id: x.id, xPct: x.xPct, yPct: x.yPct, resource: x.resource, level: x.level,
+    capacity: x.capacity, remaining: x.remaining, spawnVersion: x.spawnVersion, updatedAt: x.updatedAt,
+  });
   function settleDinosAndBroadcast(nowMs: number) {
     for (const d of worldStore.settleDinoWorld(nowMs)) broadcast({ type: 'world:spawn_update', payload: dinoToSpawn(d) });
+    for (const x of worldStore.settleNodeWorld(nowMs)) broadcast({ type: 'world:spawn_update', payload: nodeToSpawn(x) });
   }
 
   function buildWorldSnapshot() {
@@ -320,7 +327,7 @@ async function startServer() {
       chat: worldStore.chatHistory.slice(-120),
       trades: worldStore.getRecentTrades(),
       nodeOccupants: Array.from(worldStore.nodeOccupants.values()),
-      dynamicSpawns: [...Array.from(worldStore.dynamicSpawns.values()), ...Object.values(worldStore.dinoWorld).map(dinoToSpawn)],
+      dynamicSpawns: [...Array.from(worldStore.dynamicSpawns.values()), ...Object.values(worldStore.dinoWorld).map(dinoToSpawn), ...Object.values(worldStore.nodeWorld).map(nodeToSpawn)],
       volcano: volcanoSync.state,
       alliances: worldStore.getAllianceSummaries(DEFAULT_ACTIVE_SERVER_ID),
       allianceNodes: worldStore.getAllianceNodes(),
@@ -652,6 +659,8 @@ async function startServer() {
         'hunt_start',
         'hunt_collect',
         'stamina_claim',
+        'gather_start',
+        'gather_collect',
         'cave_free_bone',
         'cave_summon',
         'hero_level_up',
@@ -693,7 +702,8 @@ async function startServer() {
           allowAdminGiftCodes: process.env.NODE_ENV !== 'production' || process.env.ENABLE_ADMIN_GIFT_CODES === 'true',
         },
         Date.now(),
-        worldStore.dinoWorld
+        worldStore.dinoWorld,
+        worldStore.nodeWorld
       );
       worldStore.setEconomyLedger(identity.uid, result.ledger);
       if (type === 'hunt_start' && result.response.ok && typeof body.targetId === 'string') {
@@ -701,6 +711,13 @@ async function startServer() {
         if (d) {
           worldStore.schedulePersist();
           broadcast({ type: 'world:spawn_update', payload: dinoToSpawn(d) });
+        }
+      }
+      if (type === 'gather_start' && result.response.ok && typeof body.targetId === 'string') {
+        const x = worldStore.nodeWorld[body.targetId.slice(0, 40)];
+        if (x) {
+          worldStore.schedulePersist();
+          broadcast({ type: 'world:spawn_update', payload: nodeToSpawn(x) });
         }
       }
       res.status(result.response.ok ? 200 : 422).json(result.response);
