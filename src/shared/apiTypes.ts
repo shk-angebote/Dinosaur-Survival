@@ -51,6 +51,35 @@ export interface BuildStateDTO {
 }
 
 /** Wirtschaftsbuch eines Spielers auf dem Server (M2b): der maßgebliche Bestand an Rohstoffen. */
+/** Eine vom Server entschiedene Dinojagd. Beute wird erst bei `hunt_collect` gutgeschrieben. */
+export interface HuntJobDTO {
+  id: string;
+  dinoId: string;
+  speciesId: string;
+  dinoLevel: number;
+  heroIds: string[];
+  troops: Record<TroopKey, number>;
+  squadPower: number;
+  dinoPower: number;
+  victory: boolean;
+  troopsLost: Record<TroopKey, number>;
+  resources: Partial<Record<ResourceKey, number>>;
+  items: Record<string, number>;
+  xp: number;
+  startedAt: number;
+  /** Marsch hin: Ankunft beim Dino (Serverzeit). */
+  arriveAt: number;
+  /** Rückkehr: ab hier darf die Beute abgeholt werden. */
+  returnAt: number;
+}
+
+export interface WorldStateDTO {
+  stamina: number;
+  staminaRegenAt: number;
+  marketClaimAt: number;
+  hunts: HuntJobDTO[];
+}
+
 export interface EconomyLedgerDTO {
   /** Serverzeit des letzten Abgleichs (ms). */
   atMs: number;
@@ -94,6 +123,8 @@ export interface EconomyLedgerDTO {
   exploration?: ExplorationStateDTO;
   /** Heldenhöhle (M5 Teil 3a): Zeitpunkt, ab dem der Gratis-Knochen wieder bereit ist. */
   heroCave?: { freeAt: number };
+  /** Ausdauer und laufende Dinojagden (Aufgabe 10 B). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
+  world?: WorldStateDTO;
   /** Helden (M5 Teil 3b). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
   heroes?: Record<string, HeroStateDTO>;
   /** Ausrüstungs-Verzeichnis (M5 Teil 3c-1), nach Gegenstands-Kennung. */
@@ -224,6 +255,9 @@ export type EconomyCommandType =
   | 'expedition_collect'
   | 'exploration_fight'
   | 'exploration_claim_idle'
+  | 'hunt_start'
+  | 'hunt_collect'
+  | 'stamina_claim'
   | 'cave_free_bone'
   | 'cave_summon'
   | 'hero_level_up'
@@ -281,6 +315,11 @@ export interface EconomyCommandRequest {
   idx?: number;
   /** hero_ascend: gewählte Menge allgemeiner Splitter (fehlt = automatisch). */
   generalShards?: number;
+  /** hunt_start: Art, Stufe, Truppen, Marschzeit (Sekunden, einfach). Ziel = targetId, Marsch-Kennung = expeditionId, Helden = itemIds. */
+  speciesId?: string;
+  dinoLevel?: number;
+  huntTroops?: Record<string, number>;
+  travelSec?: number;
 }
 
 /** Belohnung beim Fertigstellen eines Ausbaus. */
@@ -341,6 +380,12 @@ export interface EconomyCommandResponse {
   explorationResult?: ExplorationBattleResponse;
   /** Heldenhöhle: Zeitpunkt des nächsten Gratis-Knochens und Ziehungsergebnisse. Helden-Treffer bucht der Browser (bis Teil 3b). */
   heroCave?: { freeAt: number };
+  /** Ausdauer und Jagden (nach jedem Befehl und Abgleich). */
+  world?: WorldStateDTO;
+  /** hunt_collect: gutgeschriebene Beute. */
+  huntCollected?: { id: string; victory: boolean; resources: Partial<Record<ResourceKey, number>>; items: Record<string, number>; xp: number };
+  /** stamina_claim: gewonnene Ausdauer. */
+  staminaGained?: number;
   summonResults?: SummonResultDTO[];
   /** Helden (alle), nach jedem Befehl und Abgleich. */
   heroes?: Record<string, HeroStateDTO>;
@@ -412,6 +457,7 @@ export interface EconomySyncResponse {
   expeditions?: ExpeditionJobDTO[];
   exploration?: ExplorationStateDTO;
   heroCave?: { freeAt: number };
+  world?: WorldStateDTO;
   heroes?: Record<string, HeroStateDTO>;
   gear?: Record<string, GearItemDTO>;
   /** Gutschriften aus Spieler-Handel, einmalig zu buchen. */

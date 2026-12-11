@@ -1,0 +1,110 @@
+/**
+ * Jagd- und Ausdauer-Regeln (Aufgabe 10, Etappe B). Reine Funktionen, Zufall wird übergeben.
+ * Die Zahlen sind 1:1 die bisherigen aus dem Browser (worldHuntAndCombat.js, staminaAndResources.js).
+ */
+import type { ResourceKey } from './apiTypes.ts';
+import { getDinoCombatPower, type DinoSpeciesRule } from './dinoRules.ts';
+import type { TroopType } from './troopRules.ts';
+
+export const MARKET_STAMINA_REWARD = 300;
+export const DINO_HUNT_STAMINA_COST = 25;
+export const STAMINA_REGEN_CAP = 300;
+export const STAMINA_HARD_CAP = 900;
+export const STAMINA_REGEN_BASE_MS = 120000;
+export const STAMINA_START = 120;
+export const MAX_HUNT_MARCHES = 6;
+export const MIN_HUNT_TRAVEL_SEC = 20;
+export const MAX_HUNT_TRAVEL_SEC = 3600;
+
+export interface WorldStaminaState { stamina: number; regenAt: number; marketClaimAt: number }
+
+export function calcStaminaRegenIntervalMs(marketplaceLevel = 0): number {
+  const speedBoost = 1 + Math.max(0, Number(marketplaceLevel) || 0) * 0.05;
+  return Math.max(45000, Math.round(STAMINA_REGEN_BASE_MS / speedBoost));
+}
+
+/** Passive Erholung: +1 je Zeitraum bis 300. Verändert `w`. */
+export function regenStamina(w: WorldStaminaState, marketplaceLevel: number, now: number): void {
+  const interval = calcStaminaRegenIntervalMs(marketplaceLevel);
+  if (w.stamina >= STAMINA_REGEN_CAP) {
+    w.regenAt = now;
+    return;
+  }
+  if (!(w.regenAt > 0) || w.regenAt > now) w.regenAt = Math.min(w.regenAt || now, now);
+  const elapsed = now - w.regenAt;
+  if (elapsed >= interval) {
+    const ticks = Math.floor(elapsed / interval);
+    w.stamina = Math.min(STAMINA_REGEN_CAP, w.stamina + ticks);
+    w.regenAt += ticks * interval;
+  }
+}
+
+/** Nächster fester Marktplatz-Reset (00:00 oder 12:00 nach der Ortszeit des Rechners, auf dem die Regel läuft). */
+export function getNextMarketResetTimestamp(now: number): number {
+  const d = new Date(now);
+  const morning = d.getHours() < 12;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), morning ? 12 : 24, 0, 0, 0).getTime();
+}
+
+/** Marktplatz-Lieferung: einmal je Fenster, braucht den Marktplatz. */
+export function claimMarketStamina(w: WorldStaminaState, marketplaceLevel: number, now: number): { ok: boolean; gained: number; reason?: 'no_marketplace' | 'cooldown' } {
+  if (marketplaceLevel <= 0) return { ok: false, gained: 0, reason: 'no_marketplace' };
+  const next = getNextMarketResetTimestamp(now);
+  let claimAt = w.marketClaimAt;
+  if (claimAt > next) claimAt = next;
+  if (claimAt > now) return { ok: false, gained: 0, reason: 'cooldown' };
+  const before = Math.floor(w.stamina);
+  w.stamina = Math.min(STAMINA_HARD_CAP, before + MARKET_STAMINA_REWARD);
+  w.marketClaimAt = next;
+  return { ok: true, gained: w.stamina - before };
+}
+
+export interface HuntOutcome {
+  victory: boolean;
+  dinoPower: number;
+  troopsLost: Record<TroopType, number>;
+  resources: Partial<Record<ResourceKey, number>>;
+  items: Record<string, number>;
+  xp: number;
+}
+
+/**
+ * Gefecht, Verluste und Beute einer Dinojagd (wie bisher im Browser).
+ * `rand` liefert Zahlen in [0, 1).
+ */
+export function resolveHunt(
+  species: DinoSpeciesRule,
+  dinoLevel: number,
+  squadPower: number,
+  troops: Record<TroopType, number>,
+  rand: () => number
+): HuntOutcome {
+  const dinoPower = getDinoCombatPower(species, dinoLevel);
+  const ratio = squadPower / Math.max(1, dinoPower);
+  const winChance = ratio >= 1.0 ? 1.0 : ratio >= 0.72 ? (ratio - 0.65) / 0.35 : 0.08;
+  const victory = rand() <= winChance;
+  const lossRate = victory ? (ratio >= 1.35 ? 0 : Math.min(0.22, (1.35 - ratio) * 0.32)) : 0.25;
+  const troopsLost: Record<TroopType, number> = { slinger: 0, clubman: 0, dinorider: 0 };
+  for (const k of Object.keys(troopsLost) as TroopType[]) {
+    const sent = Math.max(0, Math.floor(troops[k] || 0));
+    troopsLost[k] = Math.min(sent, Math.floor(sent * lossRate));
+  }
+  const resources: Partial<Record<ResourceKey, number>> = {};
+  const items: Record<string, number> = {};
+  let xp = 0;
+  if (victory) {
+    const lvlScale = 1 + (dinoLevel - species.levelRange[0]) * 0.14;
+    for (const entry of species.lootTable) {
+      if (rand() * 100 <= entry.chancePct) {
+        const rawQty = entry.min + rand() * (entry.max - entry.min);
+        const qty = Math.max(1, Math.round(entry.resKey ? rawQty * lvlScale : rawQty));
+        if (entry.resKey) resources[entry.resKey] = (resources[entry.resKey] || 0) + qty;
+        else if (entry.itemKey) items[entry.itemKey] = (items[entry.itemKey] || 0) + qty;
+      }
+    }
+    xp = dinoLevel * 35;
+    items.amethystSmall = (items.amethystSmall || 0) + Math.max(1, Math.min(6, Math.round(dinoLevel / 3) + 1));
+    if (dinoLevel >= 6 || rand() < 0.45) items.amethystLarge = (items.amethystLarge || 0) + 1;
+  }
+  return { victory, dinoPower, troopsLost, resources, items, xp };
+}

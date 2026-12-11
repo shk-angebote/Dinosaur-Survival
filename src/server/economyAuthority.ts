@@ -24,6 +24,7 @@ import { extractShadowSnapshot } from './economyShadowTracker.ts';
 import { compareTroops, extractTroopReport, sanitizeTroopState, seedAway } from './economyTroops.ts';
 import { extractExplorationReport, sanitizeExplorationState } from './economyExploration.ts';
 import { extractHeroCaveReport, sanitizeHeroCave } from './economyHeroCave.ts';
+import { extractWorldReport, sanitizeWorld, tickWorld, worldFromReport } from './economyHunt.ts';
 import { ensureEquipped, adoptLateEquipment, extractHeroesReport, sanitizeHeroes, validateEquipment } from './economyHeroes.ts';
 import { adoptGearStats, extractGearReport, sanitizeGearRegistry } from './economyGear.ts';
 import { extractExpeditionReport, sanitizeExpeditionState } from './economyExpeditions.ts';
@@ -215,6 +216,7 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   if (r.expeditions && typeof r.expeditions === 'object') ledger.expeditions = sanitizeExpeditionState(r.expeditions);
   if (r.exploration && typeof r.exploration === 'object') ledger.exploration = sanitizeExplorationState(r.exploration, Date.now());
   if (r.heroCave && typeof r.heroCave === 'object') ledger.heroCave = sanitizeHeroCave((r.heroCave as { freeAt?: unknown }).freeAt, Date.now());
+  if (r.world && typeof r.world === 'object') ledger.world = sanitizeWorld(r.world, Date.now());
   if (r.heroes && typeof r.heroes === 'object') ledger.heroes = sanitizeHeroes(r.heroes);
   if (r.gear && typeof r.gear === 'object') ledger.gear = sanitizeGearRegistry(r.gear);
   if (Array.isArray(r.giftCodes)) {
@@ -266,7 +268,7 @@ function extractBuildReport(blob: unknown) {
     Array.isArray(o.completedTechs) || o.activeResearch
       ? sanitizeResearchState({ active: o.activeResearch, completed: o.completedTechs })
       : undefined;
-  return { build, sapphires, inventory: sanitizeInventory(o.inventory), vip, daily, research, troops: extractTroopReport(blob), expeditions: extractExpeditionReport(blob), exploration: extractExplorationReport(blob, Number.MAX_SAFE_INTEGER), heroCave: extractHeroCaveReport(blob), heroes: extractHeroesReport(blob), gear: extractGearReport(blob) };
+  return { build, sapphires, inventory: sanitizeInventory(o.inventory), vip, daily, research, troops: extractTroopReport(blob), expeditions: extractExpeditionReport(blob), exploration: extractExplorationReport(blob, Number.MAX_SAFE_INTEGER), heroCave: extractHeroCaveReport(blob), world: extractWorldReport(blob), heroes: extractHeroesReport(blob), gear: extractGearReport(blob) };
 }
 
 function sanitizeVip(raw: unknown): VipAccountDTO | undefined {
@@ -348,6 +350,7 @@ export function reconcileEconomy(
       if (report.expeditions) ledger.expeditions = report.expeditions;
       if (report.exploration) ledger.exploration = sanitizeExplorationState(report.exploration, nowMs);
       if (report.heroCave) ledger.heroCave = sanitizeHeroCave(report.heroCave.freeAt, nowMs);
+      if (report.world) { ledger.world = worldFromReport(report.world, nowMs); tickWorld(ledger, nowMs); }
       if (report.heroes) ledger.heroes = report.heroes;
       if (report.gear) { ledger.gear = report.gear; adoptGearStats(ledger.gear, undefined); }
       if (ledger.heroes && ledger.gear) validateEquipment(ledger.heroes, ledger.gear);
@@ -385,6 +388,7 @@ export function reconcileEconomy(
               ...(ledger.expeditions ? { expeditions: structuredClone(ledger.expeditions.active) } : {}),
               ...(ledger.exploration ? { exploration: { ...ledger.exploration } } : {}),
               ...(ledger.heroCave ? { heroCave: { ...ledger.heroCave } } : {}),
+              ...(ledger.world ? { world: structuredClone(ledger.world) } : {}),
               ...(ledger.heroes ? { heroes: structuredClone(ledger.heroes) } : {}),
               ...(ledger.gear ? { gear: structuredClone(ledger.gear) } : {}),
               ...(ledger.troops ? { troops: { tiers: ledger.troops.tiers, jobs: ledger.troops.jobs, heal: ledger.troops.heal ?? null }, troopCorrections: {} } : {}),
@@ -599,6 +603,7 @@ export function reconcileEconomy(
   const baseExp = adv?.ledger.expeditions ?? prev.expeditions;
   const finalExp = options.authoritative ? (baseExp ?? report.expeditions) : prev.expeditions;
   const finalCave = options.authoritative ? ((adv?.ledger.heroCave ?? prev.heroCave) ?? (report.heroCave ? sanitizeHeroCave(report.heroCave.freeAt, nowMs) : undefined)) : prev.heroCave;
+  const finalWorld = options.authoritative ? ((adv?.ledger.world ?? prev.world) ?? (report.world ? worldFromReport(report.world, nowMs) : undefined)) : prev.world;
   const finalHeroes = options.authoritative ? ((adv?.ledger.heroes ?? prev.heroes) ?? report.heroes) : prev.heroes;
   const finalGear = options.authoritative ? ((adv?.ledger.gear ?? prev.gear) ?? report.gear) : prev.gear;
   if (options.authoritative && finalHeroes) {
@@ -646,6 +651,7 @@ export function reconcileEconomy(
     ...(finalExp ? { expeditions: structuredClone(finalExp) } : {}),
     ...(finalExpl ? { exploration: { ...finalExpl } } : {}),
     ...(finalCave ? { heroCave: { ...finalCave } } : {}),
+    ...(finalWorld ? { world: structuredClone(finalWorld) } : {}),
     ...(finalHeroes ? { heroes: structuredClone(finalHeroes) } : {}),
     ...(finalGear ? { gear: structuredClone(finalGear) } : {}),
     ...(pendingKept ? { pendingCredits: { ...pendingKept } } : {}),
@@ -681,6 +687,7 @@ export function reconcileEconomy(
             ...(ledger.expeditions ? { expeditions: structuredClone(ledger.expeditions.active) } : {}),
             ...(ledger.exploration ? { exploration: { ...ledger.exploration } } : {}),
             ...(ledger.heroCave ? { heroCave: { ...ledger.heroCave } } : {}),
+            ...(ledger.world ? { world: structuredClone(ledger.world) } : {}),
             ...(ledger.heroes ? { heroes: structuredClone(ledger.heroes) } : {}),
             ...(ledger.gear ? { gear: structuredClone(ledger.gear) } : {}),
             ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),

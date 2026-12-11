@@ -59,6 +59,8 @@ import { FREE_BONE_COOLDOWN_MS, MAX_SUMMON_COUNT, calcFreeBoneCooldownMs, rollSu
 import { sanitizeExplorationState } from './economyExploration.ts';
 import { applySummonHit, isEquippedAnywhere } from './economyHeroes.ts';
 import { buildExplorationSquad } from './economyCombat.ts';
+import { collectHunt, marketLevel, sanitizeWorld, startHunt, tickWorld } from './economyHunt.ts';
+import { claimMarketStamina } from '../shared/huntRules.ts';
 import { heroRoleLabel } from '../shared/combatPower.ts';
 import { HERO_ROLE } from '../shared/heroRules.ts';
 import { GEAR_MAX_LEVEL, AMETHYST_LARGE_XP, AMETHYST_SMALL_XP, MAX_FODDER_PER_ACTION, gearFodderXp, gearMasteryDodoRequired, gearMasteryGoldRequired, gearReforgeRefund, simulateEnhance, GEAR_SLOT_KEYS, isGearSlot, GEAR_CHEST_UNLOCK_BONFIRE_LEVEL, MAX_CHESTS_PER_OPEN, MAX_GEAR_ITEMS, gearDismantleXp, rollGearItem, type GearItemDTO } from '../shared/gearRules.ts';
@@ -281,6 +283,10 @@ export function advanceLedger(prev: EconomyLedgerDTO, uid: string, nowMs: number
     const healed = completeHeal(ledger.troops, nowMs);
     ledger.troops.justHealed = healed ? [...keptHeal, healed] : keptHeal;
   }
+  if (ledger.world) {
+    ledger.world = sanitizeWorld(ledger.world, nowMs);
+    tickWorld(ledger, nowMs);
+  }
   if (ledger.expeditions) {
     ledger.expeditions = sanitizeExpeditionState(ledger.expeditions);
     completeExpeditions(ledger.expeditions, nowMs, ledger.inputs.completedTechs.includes('nets'));
@@ -322,6 +328,7 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
     ...(ledger.expeditions ? { expeditions: structuredClone(ledger.expeditions.active) } : {}),
     ...(ledger.exploration ? { exploration: { ...ledger.exploration } } : {}),
     ...(ledger.heroCave ? { heroCave: { ...ledger.heroCave } } : {}),
+    ...(ledger.world ? { world: structuredClone(ledger.world) } : {}),
     ...(ledger.heroes ? { heroes: structuredClone(ledger.heroes) } : {}),
     ...(ledger.gear ? { gear: structuredClone(ledger.gear) } : {}),
     ...(ledger.troops
@@ -1128,6 +1135,40 @@ export function executeEconomyCommand(
       injured: 0,
     });
     return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
+  if (command.type === 'hunt_start') {
+    const r = startHunt(
+      ledger,
+      { marchId: command.expeditionId, dinoId: command.targetId, speciesId: command.speciesId, dinoLevel: command.dinoLevel, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec },
+      nowMs,
+      Math.random
+    );
+    if (!r.ok) return reject(ledger, completed, nowMs, r.code, r.error);
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
+  if (command.type === 'hunt_collect') {
+    const r = collectHunt(ledger, command.expeditionId, nowMs);
+    if (!r.ok) return reject(ledger, completed, nowMs, r.code, r.error);
+    return {
+      ledger,
+      response: {
+        ...snapshot(ledger, completed, nowMs),
+        huntCollected: { id: r.job.id, victory: r.job.victory, resources: { ...r.job.resources }, items: { ...r.job.items }, xp: r.job.xp },
+      },
+    };
+  }
+
+  if (command.type === 'stamina_claim') {
+    if (!ledger.world) return reject(ledger, completed, nowMs, 'no_world', 'Ausdauer ist noch nicht abgeglichen.');
+    const w = ledger.world;
+    const s = { stamina: w.stamina, regenAt: w.staminaRegenAt, marketClaimAt: w.marketClaimAt };
+    const r = claimMarketStamina(s, marketLevel(ledger), nowMs);
+    if (!r.ok) return reject(ledger, completed, nowMs, r.reason ?? 'cooldown', r.reason === 'no_marketplace' ? 'Baue zuerst den Marktplatz!' : 'Die nächste Lieferung ist noch nicht bereit.');
+    w.stamina = s.stamina;
+    w.marketClaimAt = s.marketClaimAt;
+    return { ledger, response: { ...snapshot(ledger, completed, nowMs), staminaGained: r.gained } };
   }
 
   if (command.type === 'expedition_collect') {

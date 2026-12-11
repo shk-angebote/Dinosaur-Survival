@@ -2870,6 +2870,15 @@ export function initGameRuntime(hooks = {}) {
           return true;
         }
 
+        // Aufgabe 10 B: Ausdauer gehört dem Server (Erholung, Marktplatz-Lieferung, Jagd-Kosten).
+        function mirrorWorld(resp) {
+          if (!resp || !state || !resp.world) return false;
+          state.stamina = Math.max(0, Number(resp.world.stamina) || 0);
+          state.staminaRegenAt = Math.max(0, Math.floor(Number(resp.world.staminaRegenAt) || 0));
+          state.marketClaimAt = Math.max(0, Math.floor(Number(resp.world.marketClaimAt) || 0));
+          return true;
+        }
+
         // M4a: Forschung gehört dem Server; der Browser spiegelt Stand und Belohnungen (einmalig).
         function mirrorResearch(resp) {
           if (!resp || !state) return false;
@@ -3024,6 +3033,9 @@ export function initGameRuntime(hooks = {}) {
             saveState({ localOnly: true });
           }
           if (mirrorHeroCave(resp)) {
+            saveState({ localOnly: true });
+          }
+          if (mirrorWorld(resp)) {
             saveState({ localOnly: true });
           }
           if (mirrorHeroes(resp)) {
@@ -5674,6 +5686,29 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function claimMarketStamina() {
+          if (isServerManaged()) {
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            runServerCommand({ type: 'stamina_claim' }, (resp) => {
+              if (resp.ok) applyServerEconomy(resp);
+            })
+              .then((resp) => {
+                if (resp.ok) {
+                  SoundFX.play('complete');
+                  showToast(`Marktplatz-Lieferung erhalten: +${resp.staminaGained || 0} Ausdauer!`, 'ok');
+                  saveState();
+                } else {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'warn');
+                }
+                renderAll();
+                if (openSheet) renderSheet();
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
+            return;
+          }
           const res = executeMarketStaminaClaim(state, gameNow());
           if (!res.ok) {
             SoundFX.play('error');
@@ -6582,6 +6617,10 @@ export function initGameRuntime(hooks = {}) {
             return;
           }
           tickStaminaRegen(now);
+          if (isServerManaged()) {
+            launchDinoHuntManaged(def, dState, species, validHeroes, sendTroops, totalSoldiers);
+            return;
+          }
           if ((state.stamina || 0) < DINO_HUNT_STAMINA_COST) {
             SoundFX.play('error');
             showToast(`Zu wenig Ausdauer (${Math.floor(state.stamina || 0)}/${DINO_HUNT_STAMINA_COST}). Hole am Marktplatz alle 12 Std. kostenlos 300 Ausdauer ab!`, 'err');
@@ -6675,6 +6714,137 @@ export function initGameRuntime(hooks = {}) {
           saveState();
           closeSheet();
           renderAll();
+        }
+
+        // Aufgabe 10 B: Der Server entscheidet die Jagd beim Start (Kampfkraft aus seinem Buch, Verluste, Beute) und zieht die Ausdauer ab.
+        function launchDinoHuntManaged(def, dState, species, validHeroes, sendTroops, totalSoldiers) {
+          if (buildCommandBusy) return;
+          const now = gameNow();
+          const dinoPos = getDinoPos(def.id) || def;
+          const travelSec = getWorldMarchTravelSec(dinoPos);
+          const marchId = `hunt_${now}_${Math.floor(Math.random() * 999)}`;
+          buildCommandBusy = true;
+          runServerCommand(
+            {
+              type: 'hunt_start',
+              expeditionId: marchId,
+              targetId: def.id,
+              speciesId: species.id,
+              dinoLevel: dState.level,
+              huntTroops: { ...sendTroops },
+              itemIds: [...validHeroes],
+              travelSec
+            },
+            (resp) => {
+              if (!resp.ok) return;
+              const job = ((resp.world && resp.world.hunts) || []).find((j) => j.id === marchId);
+              if (!job) return;
+              const dinoWx = typeof dinoPos.wx === 'number' ? dinoPos.wx : (dinoPos.xPct / 100) * WORLD_GRID_COLS;
+              const dinoWy = typeof dinoPos.wy === 'number' ? dinoPos.wy : (dinoPos.yPct / 100) * WORLD_GRID_ROWS;
+              state.worldMarches.push({
+                id: marchId,
+                kind: 'hunt',
+                serverHunt: true,
+                dinoId: def.id,
+                speciesId: species.id,
+                dinoLevel: dState.level,
+                targetX: dinoPos.xPct,
+                targetY: dinoPos.yPct,
+                targetWx: dinoWx,
+                targetWy: dinoWy,
+                targetTileX: typeof dinoPos.gx === 'number' ? dinoPos.gx : Math.floor(dinoWx),
+                targetTileY: typeof dinoPos.gy === 'number' ? dinoPos.gy : Math.floor(dinoWy),
+                targetCoordsLocked: false,
+                heroes: [...job.heroIds],
+                troops: { ...job.troops },
+                squadPower: job.squadPower,
+                phase: 'marching_out',
+                startedAt: now,
+                phaseEndsAt: now + travelSec * 1000,
+                travelSec,
+                outcome: null,
+                serverCombat: {
+                  victory: job.victory,
+                  dinoPower: job.dinoPower,
+                  squadPower: job.squadPower,
+                  troopsLost: { ...job.troopsLost },
+                  resources: { ...job.resources },
+                  items: { ...job.items },
+                  xp: job.xp
+                }
+              });
+              applyServerEconomy(resp);
+            }
+          )
+            .then((resp) => {
+              if (!resp.ok) {
+                SoundFX.play('error');
+                showToast(describeCommandError(resp), 'err');
+                return;
+              }
+              if (window.DinoMultiplayer) {
+                const home = getHomePos();
+                window.DinoMultiplayer.broadcastMarch({
+                  marchId,
+                  kind: 'hunt',
+                  fromX: home.xPct,
+                  fromY: home.yPct,
+                  toX: dinoPos.xPct,
+                  toY: dinoPos.yPct,
+                  targetLabel: `${species.name} St.${dState.level}`,
+                  durationMs: travelSec * 1000
+                });
+              }
+              SoundFX.play('horn');
+              showToast(`Jagdtrupp (${validHeroes.length} Helden, ${totalSoldiers} Soldaten) marschiert gegen ${species.name} St. ${dState.level}!`, 'ok');
+              saveState();
+              closeSheet();
+              renderAll();
+            })
+            .finally(() => {
+              buildCommandBusy = false;
+            });
+        }
+
+        // Beute der Server-Jagden: erst die Serverbuchung, dann die Anzeige. Offene Abholungen bleiben im Spielstand, bis der Server sie bestätigt.
+        let huntCollectBusy = false;
+        function pumpHuntCollects() {
+          if (!isServerManaged() || huntCollectBusy) return;
+          const queue = Array.isArray(state.pendingHuntCollects) ? state.pendingHuntCollects : null;
+          if (!queue || queue.length === 0) return;
+          const entry = queue[0];
+          huntCollectBusy = true;
+          runServerCommand({ type: 'hunt_collect', expeditionId: entry.id }, (resp) => {
+            if (!resp.ok || !resp.huntCollected) return;
+            const got = resp.huntCollected;
+            for (const [res, amt] of Object.entries(got.resources || {})) {
+              if (res in state.resources) state.resources[res] += Math.max(0, Math.floor(Number(amt) || 0));
+            }
+            for (const [itemId, qty] of Object.entries(got.items || {})) addInventoryItem(itemId, qty, false);
+            if (got.xp > 0) addInventoryItem('heroXp', got.xp, false);
+            applyServerEconomy(resp);
+          })
+            .then((resp) => {
+              if (resp.ok && resp.huntCollected) {
+                const got = resp.huntCollected;
+                state.pendingHuntCollects = state.pendingHuntCollects.filter((e) => e.id !== entry.id);
+                const parts = [];
+                for (const [rk, rv] of Object.entries(got.resources || {})) parts.push(`+${rv} ${RESOURCE_LABELS[rk]}`);
+                for (const [ik, iv] of Object.entries(got.items || {})) parts.push(`+${iv} ${getInventoryItemDisplayName(ik)}`);
+                const sp = getDinoSpecies(entry.speciesId);
+                const spName = sp ? sp.name : 'Saurier';
+                if (got.victory) showToast(`Sieg über ${spName} St. ${entry.dinoLevel}! Beute: ${parts.join(', ')}`, 'ok');
+                else showToast(`Jagd gegen ${spName} St. ${entry.dinoLevel} fehlgeschlagen.`, 'warn');
+                saveState();
+                renderAll();
+              } else if (resp && resp.code === 'no_hunt') {
+                state.pendingHuntCollects = state.pendingHuntCollects.filter((e) => e.id !== entry.id);
+                saveState();
+              }
+            })
+            .finally(() => {
+              huntCollectBusy = false;
+            });
         }
 
         function buildDinoBattleLog(params) {
@@ -8198,6 +8368,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function processWorldMapTick(now, silentReport = null) {
+          pumpHuntCollects();
           // 1. Falls alte Saves erschöpfte Sammelstellen oder Respawn-Timer haben, sofort an neuen Ort versetzen
           for (const def of WORLD_NODES) {
             const nState = getWorldNodeState(def.id);
@@ -8261,7 +8432,14 @@ export function initGameRuntime(hooks = {}) {
                   march.startedAt = startT;
                   march.phaseEndsAt = startT + march.travelSec * 1000;
                 } else if (march.phase === 'marching_back') {
-                  if (march.outcome) {
+                  if (march.serverHunt) {
+                    // Beute bucht der Server (hunt_collect), nicht der Browser
+                    if (!Array.isArray(state.pendingHuntCollects)) state.pendingHuntCollects = [];
+                    if (!state.pendingHuntCollects.some((e) => e.id === march.id)) {
+                      state.pendingHuntCollects.push({ id: march.id, speciesId: march.speciesId, dinoLevel: march.dinoLevel });
+                    }
+                    pumpHuntCollects();
+                  } else if (march.outcome) {
                     const out = march.outcome;
                     const parts = [];
                     for (const [rk, rv] of Object.entries(out.resources || {})) {
@@ -24421,6 +24599,9 @@ export function initGameRuntime(hooks = {}) {
                     activeExpeditions: (state.activeExpeditions || []).map((e) => ({ ...e })),
                     exploration: state.exploration ? { ...state.exploration } : undefined,
                     heroCaveFreeAt: Math.max(0, Math.floor(Number(state.heroCaveFreeAt) || 0)),
+                    stamina: Number.isFinite(Number(state.stamina)) ? Number(state.stamina) : undefined,
+                    staminaRegenAt: Math.max(0, Math.floor(Number(state.staminaRegenAt) || 0)),
+                    marketClaimAt: Math.max(0, Math.floor(Number(state.marketClaimAt) || 0)),
                     heroes: Object.fromEntries(Object.entries(state.heroes || {}).map(([id, h]) => [id, { unlocked: !!h.unlocked, level: h.level, stars: h.stars, starTier: h.starTier, shards: h.shards, skills: h.skills, equipped: Object.fromEntries(Object.entries(h.equipped || {}).map(([sk, it]) => [sk, it ? { id: it.id, slot: it.slot, role: it.role, rarity: it.rarity, level: it.level, enhanceXp: it.enhanceXp, investedEnhanceXp: it.investedEnhanceXp, investedDodoEssence: it.investedDodoEssence } : null])) }])),
                     equipmentBag: (state.equipmentBag || []).filter(Boolean).map((it) => ({ id: it.id, slot: it.slot, role: it.role, rarity: it.rarity, level: it.level, enhanceXp: it.enhanceXp, investedEnhanceXp: it.investedEnhanceXp, investedDodoEssence: it.investedDodoEssence })),
                     troopTiers: (() => {
