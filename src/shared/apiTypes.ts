@@ -90,6 +90,8 @@ export interface EconomyLedgerDTO {
   expeditions?: ExpeditionStateDTO;
   /** Erkundungs-Kampagne (M5 Etappe 2b). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
   exploration?: ExplorationStateDTO;
+  /** Heldenhöhle (M5 Teil 3a): Zeitpunkt, ab dem der Gratis-Knochen wieder bereit ist. */
+  heroCave?: { freeAt: number };
   /** Gutschriften aus abgeschlossenem Spieler-Handel, die der Browser mit der nächsten Antwort einmalig bucht. */
   pendingCredits?: Partial<Record<ResourceKey, number>>;
 }
@@ -215,7 +217,9 @@ export type EconomyCommandType =
   | 'expedition_start'
   | 'expedition_collect'
   | 'exploration_fight'
-  | 'exploration_claim_idle';
+  | 'exploration_claim_idle'
+  | 'cave_free_bone'
+  | 'cave_summon';
 
 export interface EconomyCommandRequest {
   type: EconomyCommandType;
@@ -245,6 +249,8 @@ export interface EconomyCommandRequest {
   /** exploration_fight: vom Browser gemeldete Truppstärke und Helden (bis Aufgabe 10). */
   squadPower?: number;
   heroes?: DinoHuntHeroInput[];
+  /** cave_summon: Banner und Anzahl. */
+  banner?: 'normal' | 'golden';
 }
 
 /** Belohnung beim Fertigstellen eines Ausbaus. */
@@ -303,6 +309,9 @@ export interface EconomyCommandResponse {
   /** Erkundung: Stand, Kampfergebnis und gutgeschriebene Beute (nur bei Befehlen). */
   exploration?: ExplorationStateDTO;
   explorationResult?: ExplorationBattleResponse;
+  /** Heldenhöhle: Zeitpunkt des nächsten Gratis-Knochens und Ziehungsergebnisse. Helden-Treffer bucht der Browser (bis Teil 3b). */
+  heroCave?: { freeAt: number };
+  summonResults?: SummonResultDTO[];
   explorationRewards?: { resources: Partial<Record<ResourceKey, number>>; items: Record<string, number> };
   vipGain?: number;
   dailyReward?: { day: number; sapphires: number; items: Record<string, number> };
@@ -360,6 +369,7 @@ export interface EconomySyncResponse {
   /** Expeditionen (laufend/fertig, M5 Etappe 2a). */
   expeditions?: ExpeditionJobDTO[];
   exploration?: ExplorationStateDTO;
+  heroCave?: { freeAt: number };
   /** Gutschriften aus Spieler-Handel, einmalig zu buchen. */
   tradeCredits?: Partial<Record<ResourceKey, number>>;
   /** Server-Wert minus Bericht je Truppentyp und Stufe (nur Abweichungen). */
@@ -977,3 +987,8 @@ export interface ExplorationStateDTO {
   battles: number;
   wins: number;
 }
+
+export type SummonResultDTO =
+  | { kind: 'hero'; heroId: string; rarity: 'rare' | 'epic' | 'legendary' }
+  | { kind: 'item'; itemId: string; quantity: number }
+  | { kind: 'resource'; resource: ResourceKey; amount: number };

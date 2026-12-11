@@ -17,6 +17,7 @@ import { RESEARCH_RULES, calcResearchDuration } from '../shared/researchRules';
 import * as TroopRules from '../shared/troopRules';
 import { EXPEDITION_RULES } from '../shared/expeditionRules';
 import * as HealRules from '../shared/healRules';
+import { FREE_BONE_COOLDOWN_MS as CAVE_FREE_BONE_COOLDOWN_MS, calcFreeBoneCooldownMs } from '../shared/heroCaveRules';
 import { TROOP_RULES, TROOP_TIER_RULES } from '../shared/troopRules';
 import {
   computeVolcanoAllianceBuffs,
@@ -925,7 +926,7 @@ export function initGameRuntime(hooks = {}) {
           }
         ];
 
-        const FREE_BONE_COOLDOWN_MS = 600000; // Alle 10 Min. 1 Gratis-Knochen in der Heldenhöhle
+        const FREE_BONE_COOLDOWN_MS = CAVE_FREE_BONE_COOLDOWN_MS; // Alle 10 Min. 1 Gratis-Knochen in der Heldenhöhle
 
         const RESEARCH_LIST = [
           {
@@ -2801,6 +2802,13 @@ export function initGameRuntime(hooks = {}) {
           return parts;
         }
 
+        // M5 Teil 3a: Der Gratis-Knochen-Cooldown der Heldenhöhle gehört dem Server.
+        function mirrorHeroCave(resp) {
+          if (!resp || !state || !resp.heroCave) return false;
+          state.heroCaveFreeAt = Math.max(0, Math.floor(Number(resp.heroCave.freeAt) || 0));
+          return true;
+        }
+
         // M4a: Forschung gehört dem Server; der Browser spiegelt Stand und Belohnungen (einmalig).
         function mirrorResearch(resp) {
           if (!resp || !state) return false;
@@ -2952,6 +2960,9 @@ export function initGameRuntime(hooks = {}) {
             renderAll();
           }
           if (mirrorExploration(resp)) {
+            saveState({ localOnly: true });
+          }
+          if (mirrorHeroCave(resp)) {
             saveState({ localOnly: true });
           }
           if (!resp.build) return;
@@ -3256,8 +3267,33 @@ export function initGameRuntime(hooks = {}) {
         function claimFreeCaveBone() {
           const now = gameNow();
           if (now < (state.heroCaveFreeAt || 0)) return;
+          if (isServerManaged()) {
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            runServerCommand({ type: 'cave_free_bone' }, (resp) => {
+              if (!resp.ok) return;
+              addInventoryItem('bones', 1, false);
+              mirrorHeroCave(resp);
+              applyServerEconomy(resp);
+            })
+              .then((resp) => {
+                if (resp.ok) {
+                  SoundFX.play('complete');
+                  showToast('+1 Urzeit-Knochen in der Heldenhöhle geborgen!', 'ok');
+                  saveState();
+                } else {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'warn');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+                renderAll();
+              });
+            return;
+          }
           const caveLvl = Math.max(1, state.buildings.hero_cave.level);
-          const cooldown = Math.max(240000, FREE_BONE_COOLDOWN_MS - (caveLvl - 1) * 35000);
+          const cooldown = calcFreeBoneCooldownMs(caveLvl);
           state.heroCaveFreeAt = now + cooldown;
           addInventoryItem('bones', 1, 'hero_cave');
           SoundFX.play('complete');
@@ -3277,6 +3313,65 @@ export function initGameRuntime(hooks = {}) {
                 : `Benötigt ${count} Urzeit-Knochen.`,
               'err'
             );
+            return;
+          }
+
+          if (isServerManaged()) {
+            // M5: Der Server zieht die Knochen ab, würfelt und bucht die Beute. Helden-Treffer bucht der Browser (bis Teil 3b).
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            runServerCommand({ type: 'cave_summon', banner: bannerType === 'golden' ? 'golden' : 'normal', count }, (resp) => {
+              if (!resp.ok || !Array.isArray(resp.summonResults)) return;
+              state.inventory[itemKey] = Math.max(0, (state.inventory[itemKey] || 0) - count);
+              const out = [];
+              for (const r of resp.summonResults) {
+                if (r.kind === 'hero') {
+                  const heroDef = HEROES_LIST.find((h) => h.id === r.heroId);
+                  const hState = state.heroes && state.heroes[r.heroId];
+                  if (!heroDef || !hState) continue;
+                  const meta = RARITY_META[heroDef.rarity];
+                  if (!hState.unlocked) {
+                    hState.unlocked = true;
+                    out.push({ kind: 'hero_new', rarity: heroDef.rarity, color: meta.color, typeLabel: `${meta.label} · NEU`, title: heroDef.name, sub: `${heroDef.role} freigeschaltet!` });
+                  } else {
+                    hState.shards += 10;
+                    out.push({ kind: 'hero_shard', rarity: heroDef.rarity, color: meta.color, typeLabel: `${meta.label} · Splitter`, title: heroDef.name, sub: '+10 Helden-Splitter (Stern-Aufstieg)' });
+                  }
+                } else if (r.kind === 'resource') {
+                  state.resources[r.resource] += r.amount;
+                  out.push({ kind: 'resource', color: RESOURCE_COLORS[r.resource], typeLabel: 'Nur Ressourcen', title: `+${r.amount} ${RESOURCE_LABELS[r.resource]}`, sub: 'Direkt ins Lager geliefert' });
+                } else {
+                  addInventoryItem(r.itemId, r.quantity, false);
+                  const itemDef = INVENTORY_ITEMS.find((it) => it.id === r.itemId);
+                  const nm = itemDef ? itemDef.name : r.itemId;
+                  const isPaint = r.itemId === 'pvpPaint' || r.itemId === 'pvePaint';
+                  out.push({
+                    kind: 'resource',
+                    color: r.itemId === 'gearChest' ? '#f59e0b' : r.itemId === 'pvpPaint' ? '#f87171' : r.itemId === 'pvePaint' ? '#34d399' : r.itemId === 'speedup15m' ? '#2dd4bf' : r.itemId === 'heroXp' ? '#60a5fa' : (itemDef && itemDef.accent) || '#fbbf24',
+                    typeLabel: r.itemId === 'gearChest' ? 'Ausrüstungs-Fund' : isPaint ? 'Fähigkeiten-Malerei' : r.itemId === 'heroXp' ? 'Nur Ressourcen' : r.itemId === 'speedup15m' ? 'Ressourcen-Fund' : 'Ressourcen-Kiste',
+                    title: r.itemId === 'heroXp' ? `+${r.quantity} Helden-XP` : `${r.quantity}× ${nm}`,
+                    sub: r.itemId === 'gearChest' ? 'Im Helden-Reiter & Inventar öffnen' : isPaint ? 'Für Helden-Fähigkeiten (bis Lv. 6)' : r.itemId === 'heroXp' ? 'Für Helden-Aufwertung' : 'Im Inventar abgelegt'
+                  });
+                }
+              }
+              lastSummonResults = out;
+              applyServerEconomy(resp);
+            })
+              .then((resp) => {
+                if (resp.ok) {
+                  const gotGreat = lastSummonResults.some((r) => r.rarity === 'legendary' || r.rarity === 'epic');
+                  SoundFX.play(gotGreat ? 'horn' : 'complete');
+                  saveState();
+                } else {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+                renderAll();
+                if (openSheet) renderSheet();
+              });
             return;
           }
 
@@ -18502,7 +18597,7 @@ export function initGameRuntime(hooks = {}) {
               stat2Label = 'Marsch- & Spähertempo';
               stat2Val = `+${bState.workers * 6 + (vipActive.marchSpeedPct || 0)} % schneller`;
             } else if (buildingId === 'hero_cave') {
-              const cdSec = Math.round(Math.max(240000, FREE_BONE_COOLDOWN_MS - (bState.level - 1) * 35000) / 1000);
+              const cdSec = Math.round(calcFreeBoneCooldownMs(bState.level) / 1000);
               stat1Label = 'Ressourcen-Fund-Bonus';
               stat1Val = `+${(bState.level - 1) * 15} % Beute`;
               stat2Label = 'Gratis-Knochen Intervall';
@@ -24042,6 +24137,7 @@ export function initGameRuntime(hooks = {}) {
                     activeResearch: state.activeResearch ? { ...state.activeResearch } : null,
                     activeExpeditions: (state.activeExpeditions || []).map((e) => ({ ...e })),
                     exploration: state.exploration ? { ...state.exploration } : undefined,
+                    heroCaveFreeAt: Math.max(0, Math.floor(Number(state.heroCaveFreeAt) || 0)),
                     troopTiers: (() => {
                       ensureTroopTiers();
                       const out = {};

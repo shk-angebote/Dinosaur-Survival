@@ -16,6 +16,7 @@ import type {
   EconomyLedgerDTO,
   ResearchJobDTO,
   ResearchStateDTO,
+  SummonResultDTO,
   ResourceKey,
   TroopJobDTO,
   HealJobDTO,
@@ -54,6 +55,7 @@ import { GIFT_CODE_CATALOG, normalizeGiftCode } from '../shared/giftCodeStore.ts
 import { EXPEDITION_RULES, MAX_HERO_MARCH_BONUS, MAX_VOLCANO_MARCH_BONUS, calcExpeditionDuration, getMaxExpeditions } from '../shared/expeditionRules.ts';
 import { calcExplorationIdle, getExplorationStage, EXPLORATION_MAX_STAGE } from '../shared/explorationConfig.ts';
 import { resolveExplorationBattle } from '../shared/gameEngine.ts';
+import { FREE_BONE_COOLDOWN_MS, MAX_SUMMON_COUNT, calcFreeBoneCooldownMs, rollSummon } from '../shared/heroCaveRules.ts';
 import { sanitizeExplorationState } from './economyExploration.ts';
 import { completeExpeditions, sanitizeExpeditionState, scoutsOut } from './economyExpeditions.ts';
 import { calcHealing, calcHerbal, graveyardRevivePerTotem, type HerbalId } from '../shared/healRules.ts';
@@ -313,6 +315,7 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
       : {}),
     ...(ledger.expeditions ? { expeditions: structuredClone(ledger.expeditions.active) } : {}),
     ...(ledger.exploration ? { exploration: { ...ledger.exploration } } : {}),
+    ...(ledger.heroCave ? { heroCave: { ...ledger.heroCave } } : {}),
     ...(ledger.troops
       ? {
           troops: { tiers: structuredClone(ledger.troops.tiers), jobs: structuredClone(ledger.troops.jobs), heal: structuredClone(ledger.troops.heal ?? null) },
@@ -802,6 +805,35 @@ export function executeEconomyCommand(
     job.endsAt = nowMs;
     const f = finishNow();
     return { ledger: f.done.ledger, response: { ...f.snap, sapphiresSpent: cost } };
+  }
+
+  if (command.type === 'cave_free_bone' || command.type === 'cave_summon') {
+    if (!ledger.heroCave || !ledger.inventory) return reject(ledger, completed, nowMs, 'no_cave', 'Heldenhöhle ist noch nicht abgeglichen.');
+    const caveLevel = Math.max(1, ledger.buildings.hero_cave?.level ?? 0);
+    const inv = ledger.inventory;
+    if (command.type === 'cave_free_bone') {
+      if (nowMs < ledger.heroCave.freeAt) return reject(ledger, completed, nowMs, 'cooldown', 'Der Gratis-Knochen ist noch nicht bereit.');
+      inv.bones = (inv.bones || 0) + 1;
+      ledger.heroCave = { freeAt: nowMs + calcFreeBoneCooldownMs(caveLevel) };
+      return { ledger, response: snapshot(ledger, completed, nowMs) };
+    }
+    const banner = command.banner === 'golden' ? 'golden' : command.banner === 'normal' ? 'normal' : null;
+    const count = Math.floor(Number(command.count));
+    if (!banner) return reject(ledger, completed, nowMs, 'invalid_banner', 'Unbekanntes Banner.');
+    if (!(count >= 1 && count <= MAX_SUMMON_COUNT)) return reject(ledger, completed, nowMs, 'invalid_count', 'Ungültige Anzahl.');
+    const costItem = banner === 'golden' ? 'goldenBones' : 'bones';
+    if ((inv[costItem] || 0) < count) {
+      return reject(ledger, completed, nowMs, 'no_item', banner === 'golden' ? `Benötigt ${count} Goldene Knochen.` : `Benötigt ${count} Urzeit-Knochen.`);
+    }
+    inv[costItem] -= count;
+    const results: SummonResultDTO[] = [];
+    for (let i = 0; i < count; i++) {
+      const res = rollSummon(banner, caveLevel, Math.random);
+      results.push(res);
+      if (res.kind === 'item') inv[res.itemId] = (inv[res.itemId] || 0) + res.quantity;
+      else if (res.kind === 'resource') ledger.resources[res.resource] += res.amount;
+    }
+    return { ledger, response: { ...snapshot(ledger, completed, nowMs), summonResults: results } };
   }
 
   if (command.type === 'exploration_fight' || command.type === 'exploration_claim_idle') {
