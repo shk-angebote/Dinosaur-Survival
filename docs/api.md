@@ -12,6 +12,37 @@ Diese dokumentierte HTTP- & WebSocket-API wird gemeinsam vom **Web-Client (React
 
 ## 1. Gesundheit & Server-Uhr
 
+### `POST /api/v1/economy/sync` (M2b, Server führt die Rohstoffe)
+
+Authentifiziert (Bearer-Token, der Spieler kommt nur aus dem Token). Der Browser meldet seinen Stand und angemeldete Gutschriften, der Server antwortet mit dem maßgeblichen Bestand.
+
+```json
+{
+  "state": { "resources": {"meat":0,"wood":0,"stone":0,"fur":0}, "ember": 80, "morale": 100,
+             "pop": {"total":5,"growthProgress":0,"injured":0,"injuryHealsAt":0},
+             "buildings": {"hunter":{"level":2,"workers":2}}, "economyInputs": {} },
+  "claims": [ { "id": "k1", "reason": "crate", "amounts": { "wood": 5000 } } ]
+}
+```
+
+Ablauf auf dem Server: Produktion seit dem letzten Abgleich nachrechnen, Gutschriften prüfen (Grund-Code, Obergrenze pro Rohstoff und Stunde, jede Kennung nur einmal), gemeldeten Bestand vergleichen (weniger = Ausgabe, der Server folgt; mehr = Überschuss, abgelehnt). Grund-Codes: `crate`, `hunt_loot`, `expedition_loot`, `world_loot`, `gift_code`, `trade`, `daily_reward`, `refund`, `other` (alles Unbekannte zählt als `other`).
+
+Antwort:
+
+```json
+{ "ok": true, "authoritative": true, "mode": "online", "serverTimeMs": 1795730000000,
+  "resources": {"meat":0,"wood":0,"stone":0,"fur":0},
+  "corrections": {"meat":0,"wood":0,"stone":0,"fur":0},
+  "acknowledgedClaimIds": ["k1"],
+  "claimResults": [ { "id": "k1", "status": "approved" } ] }
+```
+
+`corrections` ist der maßgebliche Bestand minus der gemeldete. Der Browser addiert nur diese Korrektur. Mit `ECONOMY_AUTHORITY=false` am Server protokolliert er nur und überschreibt nichts (`authoritative: false`, Korrekturen 0). `GET /api/v1/economy/state` liefert den Rohstoffbestand aus dem Wirtschaftsbuch, sobald es existiert.
+
+### Wirtschafts-Schattenrechnung (intern)
+
+Bei jedem `POST /api/v1/player/save` vergleicht der Server die gemeldeten Ressourcen, Glut und Bevölkerung mit einer Vorausrechnung nach Serverzeit (gemeinsame Regeln aus `src/shared`) und protokolliert Auffälligkeiten in `data/economy-shadow.log`. Er verändert und lehnt nichts ab. Der Browser legt dafür im Spielstand ein Feld `economyInputs` ab (Forschung, Heldenboni, VIP, Vulkan, Feuermodus). Diese Werte sind vorläufig nicht gegen Manipulation geschützt.
+
 ### `GET /api/v1/time`
 
 Liefert nur die Serverzeit. Der Client gleicht damit seine Spieluhr (`gameNow()`) ab, damit das Umstellen der Geräteuhr keinen Vorteil bringt.

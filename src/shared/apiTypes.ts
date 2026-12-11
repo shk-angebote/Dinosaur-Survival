@@ -32,6 +32,61 @@ export interface PlayerSaveDTO {
   updatedAt: number;
 }
 
+/** Wirtschaftsbuch eines Spielers auf dem Server (M2b): der maßgebliche Bestand an Rohstoffen. */
+export interface EconomyLedgerDTO {
+  /** Serverzeit des letzten Abgleichs (ms). */
+  atMs: number;
+  resources: Record<ResourceKey, number>;
+  ember: number;
+  morale: number;
+  pop: { total: number; growthProgress: number; injured: number; injuryHealsAt: number };
+  buildings: Record<string, BuildingLevelDTO>;
+  /** Eingaben der Produktion (vorläufig vom Browser gemeldet). */
+  inputs: {
+    completedTechs: string[];
+    fireMode: 'normal' | 'overheat';
+    hero: { meat: number; fur: number; wood: number; stone: number; fireSave: number };
+    vipResProdPct: number;
+    volcano: { active: boolean; resourceProdPct: number };
+    isVolcanoRuler: boolean;
+  };
+  /** Verbrauchte Gutschrift-Kontingente pro Grund-Code im aktuellen Ein-Stunden-Fenster. */
+  usage: Record<string, { windowStartMs: number; used: Record<ResourceKey, number> }>;
+  /** Zuletzt gesehene Gutschrift-Kennungen (gegen Doppelzählung bei Wiederholung). */
+  seenClaimIds: string[];
+}
+
+/** Vom Browser angemeldete Gutschrift (zum Beispiel eine geöffnete Materialkiste). */
+export interface EconomyClaimDTO {
+  id: string;
+  reason: string;
+  amounts: Partial<Record<ResourceKey, number>>;
+}
+
+export interface EconomySyncRequest {
+  /** Teile des Spielstands, die die Wirtschaft betreffen (Ressourcen, Glut, Moral, Bevölkerung, Gebäude, economyInputs). */
+  state: Record<string, unknown>;
+  claims?: EconomyClaimDTO[];
+}
+
+export type EconomyClaimStatus = 'approved' | 'partial' | 'duplicate' | 'rejected';
+
+export interface EconomySyncResponse {
+  ok: boolean;
+  /** false = Server protokolliert nur und überschreibt nichts (Feuerschalter). */
+  authoritative: boolean;
+  mode: 'initial' | 'online' | 'offline';
+  serverTimeMs: number;
+  /** Maßgeblicher Bestand. */
+  resources: Record<ResourceKey, number>;
+  /** Maßgeblicher Bestand minus gemeldeter Bestand. Der Browser addiert nur diese Korrektur. */
+  corrections: Record<ResourceKey, number>;
+  /** Alle Kennungen, die der Server verarbeitet hat (der Browser darf sie löschen). */
+  acknowledgedClaimIds: string[];
+  claimResults: { id: string; status: EconomyClaimStatus }[];
+  error?: string;
+}
+
 export type ResourceKey = 'meat' | 'wood' | 'stone' | 'fur';
 export type TroopKey = 'slinger' | 'clubman' | 'dinorider';
 export type HeroRole = 'Nahkampf' | 'Tank' | 'Fernkampf';

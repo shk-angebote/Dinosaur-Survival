@@ -29,6 +29,7 @@ import {
   type WorldSettlementDTO,
   type WorldTradeDTO,
   type WorldVolcanoStateDTO,
+  type EconomyLedgerDTO,
   type EconomyStateDTO,
 } from '../shared/apiTypes.ts';
 import {
@@ -41,6 +42,7 @@ import {
 import { getChunkKey, getStaticWorldTileState, TILE_FREE } from '../shared/gameEngine.ts';
 import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs.ts';
 import { createEmptyEconomyState } from './economy.ts';
+import { sanitizeLedger } from './economyAuthority.ts';
 
 export const VOLCANO_CYCLE_INTERVAL_MS = 28 * 24 * 60 * 60 * 1000; // Exakt 4 Wochen (28 Tage)
 export const VOLCANO_BATTLE_DURATION_MS = 6 * 60 * 60 * 1000; // 6 Stunden epische Server-Vulkanschlacht pro Zyklus
@@ -53,6 +55,7 @@ const DATA_DIR = path.resolve(__dirname, '../../data');
 
 /** Höchstzahl der Spielerstände, die in die Weltdatei geschrieben werden (die aktivsten zuerst). */
 const MAX_PERSISTED_PLAYER_SAVES = 500;
+const MAX_PERSISTED_ECONOMY_LEDGERS = 5000;
 const CAP_WARNING_INTERVAL_MS = 10 * 60 * 1000;
 
 export interface PersistedPlayerSave {
@@ -77,6 +80,7 @@ interface PersistedWorldSnapshot {
   alliances?: AllianceDTO[];
   allianceChats?: Record<string, AllianceChatMessageDTO[]>;
   allianceNodes?: WorldAllianceNodeDTO[];
+  economyLedgers?: Record<string, EconomyLedgerDTO>;
 }
 
 interface AllianceNodeSeed {
@@ -170,6 +174,8 @@ export class PersistentWorldStore {
   readonly trades = new Map<string, WorldTradeDTO>();
   readonly chatHistory: WorldChatMessageDTO[] = [];
   readonly playerSaves = new Map<string, PersistedPlayerSave>();
+  /** Wirtschaftsbuch pro Spieler (M2b): maßgeblicher Rohstoffbestand. */
+  readonly economyLedgers = new Map<string, EconomyLedgerDTO>();
   readonly alliances = new Map<string, AllianceDTO>();
   readonly allianceChats = new Map<string, AllianceChatMessageDTO[]>();
   readonly allianceNodes = new Map<string, WorldAllianceNodeDTO>();
@@ -273,6 +279,12 @@ export class PersistentWorldStore {
           ) {
             this.playerSaves.set(uid, save);
           }
+        }
+      }
+      if (isCurrentResetSnapshot && parsed.economyLedgers && typeof parsed.economyLedgers === 'object') {
+        for (const [uid, rawLedger] of Object.entries(parsed.economyLedgers)) {
+          const ledger = sanitizeLedger(rawLedger);
+          if (ledger) this.economyLedgers.set(uid, ledger);
         }
       }
       if (Array.isArray(parsed.trades)) {
@@ -415,6 +427,18 @@ export class PersistentWorldStore {
         }
       }
 
+      const ledgersObj: Record<string, EconomyLedgerDTO> = {};
+      const sortedLedgers = Array.from(this.economyLedgers.entries())
+        .sort((a, b) => (b[1].atMs || 0) - (a[1].atMs || 0))
+        .slice(0, MAX_PERSISTED_ECONOMY_LEDGERS);
+      for (const [uid, ledger] of sortedLedgers) ledgersObj[uid] = ledger;
+      if (this.economyLedgers.size > sortedLedgers.length && Date.now() - this.lastCapWarningMs > CAP_WARNING_INTERVAL_MS) {
+        this.lastCapWarningMs = Date.now();
+        console.warn(
+          `[WorldStore] ACHTUNG: ${this.economyLedgers.size - sortedLedgers.length} Wirtschaftsbücher werden NICHT gespeichert (Grenze ${MAX_PERSISTED_ECONOMY_LEDGERS}).`
+        );
+      }
+
       const payload: PersistedWorldSnapshot = {
         version: 4,
         resetVersion: CLEAN_START_RESET_VERSION,
@@ -428,6 +452,7 @@ export class PersistentWorldStore {
         alliances: Array.from(this.alliances.values()),
         allianceChats: allianceChatsObj,
         allianceNodes: Array.from(this.allianceNodes.values()),
+        economyLedgers: ledgersObj,
       };
       this.persistence.save(JSON.stringify(payload));
     } catch (err) {
@@ -587,6 +612,15 @@ export class PersistentWorldStore {
     return save.economy;
   }
 
+  getEconomyLedger(uid: string): EconomyLedgerDTO | undefined {
+    return this.economyLedgers.get(uid);
+  }
+
+  setEconomyLedger(uid: string, ledger: EconomyLedgerDTO): void {
+    this.economyLedgers.set(uid, ledger);
+    this.schedulePersist();
+  }
+
   upsertPlayerSave(save: PersistedPlayerSave): boolean {
     const resetVer = (save.state as { resetVersion?: string } | undefined)?.resetVersion;
     if (resetVer !== CLEAN_START_RESET_VERSION) {
@@ -613,6 +647,7 @@ export class PersistentWorldStore {
   } {
     const nowMs = Date.now();
     this.playerSaves.delete(uid);
+    this.economyLedgers.delete(uid);
 
     const completedMarchIds: string[] = [];
     for (const [marchId, march] of this.activeMarches.entries()) {
@@ -704,6 +739,12 @@ export class PersistentWorldStore {
         };
         this.settlements.set(verifiedUid, migratedSettlement);
       }
+    }
+
+    const guestLedger = this.economyLedgers.get(guestUid);
+    if (guestLedger) {
+      if (!this.economyLedgers.has(verifiedUid)) this.economyLedgers.set(verifiedUid, guestLedger);
+      this.economyLedgers.delete(guestUid);
     }
 
     const guestSave = this.playerSaves.get(guestUid);

@@ -109,6 +109,8 @@ import {
   verifyGuestSessionToken,
 } from './src/server/firebaseTokenVerifier.ts';
 import { PersistentWorldStore, VOLCANO_GUARDIAN_POWER } from './src/server/worldStore.ts';
+import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
+import { reconcileEconomy } from './src/server/economyAuthority.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -124,6 +126,11 @@ const MAX_WS_CONNECTIONS_PER_IP = 20;
 // Dauerhafter, autoritativer Multiplayer-Weltzustand (überlebt Server-Neustarts)
 const staticWorldGrid = createStaticWorldGrid();
 const worldStore = new PersistentWorldStore();
+// Schattenrechnung der Wirtschaft (nur Messen und Protokollieren, siehe src/server/economyShadow.ts)
+const economyLog = createFileLogSink(path.resolve(__dirname, 'data'));
+const economyShadow = new EconomyShadowTracker({ log: economyLog });
+// Feuerschalter für die Server-Wirtschaft (M2b): auf "false" setzen, dann protokolliert der Server nur und überschreibt nichts.
+const ECONOMY_AUTHORITY = process.env.ECONOMY_AUTHORITY !== 'false';
 
 function sanitizeText(raw: unknown, maxLen: number): string {
   if (typeof raw !== 'string') return '';
@@ -504,7 +511,11 @@ async function startServer() {
       state: stateObj,
       updatedAt: nowMs,
     };
-    worldStore.upsertPlayerSave(record);
+    const saved = worldStore.upsertPlayerSave(record);
+    if (saved) {
+      // Vergleich mit der Vorausrechnung (verändert nichts, fängt Fehler selbst ab)
+      economyShadow.observe(identity.uid, stateObj, nowMs, { reset: Boolean(body.reset) });
+    }
     res.json({
       ok: true,
       uid: identity.uid,
@@ -522,11 +533,58 @@ async function startServer() {
     }
     const uid = identity.uid;
     const economy = worldStore.getPlayerEconomy(uid);
+    // Hat der Server ein Wirtschaftsbuch, liefert er den maßgeblichen Rohstoffbestand daraus.
+    const ledger = worldStore.getEconomyLedger(uid);
     res.json({
       ok: true,
-      economy,
+      economy: ledger ? { ...economy, resources: { ...ledger.resources }, lastUpdatedAt: ledger.atMs } : economy,
       serverTimeMs: Date.now(),
     });
+  });
+
+  // 4.6 Wirtschafts-Abgleich (M2b): Server führt den Rohstoffbestand, Browser meldet Stand und Gutschriften
+  app.post('/api/v1/economy/sync', async (req, res) => {
+    try {
+      const identity = await verifyBearerHeader(req.headers.authorization);
+      if (!identity) {
+        res.status(401).json({ ok: false, error: 'Authentifizierung erforderlich.' });
+        return;
+      }
+      const body = (req.body || {}) as { state?: unknown; claims?: unknown };
+      const nowMs = Date.now();
+      const result = reconcileEconomy(
+        worldStore.getEconomyLedger(identity.uid),
+        body.state,
+        body.claims,
+        identity.uid,
+        nowMs,
+        { authoritative: ECONOMY_AUTHORITY }
+      );
+      if (!result.ok) {
+        res.status(400).json({ ok: false, error: result.error });
+        return;
+      }
+      worldStore.setEconomyLedger(identity.uid, result.ledger);
+      const d = result.diagnostics;
+      if (Object.keys(d.surplus).length > 0 || d.claimIssues.length > 0 || d.mode === 'offline') {
+        economyLog(
+          JSON.stringify({
+            t: new Date(nowMs).toISOString(),
+            sync: true,
+            uid: identity.uid,
+            mode: d.mode,
+            authoritative: ECONOMY_AUTHORITY,
+            surplus: d.surplus,
+            spends: d.spends,
+            claimIssues: d.claimIssues,
+          })
+        );
+      }
+      res.json(result.response);
+    } catch (err) {
+      console.error('[economy/sync] Fehler:', err);
+      res.status(500).json({ ok: false, error: 'Wirtschafts-Abgleich fehlgeschlagen.' });
+    }
   });
 
   // 5. Gast-Siedlung & Spielstand atomar auf verifiziertes Google/Firebase-Konto übertragen

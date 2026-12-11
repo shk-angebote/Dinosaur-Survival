@@ -1,5 +1,7 @@
 /* eslint-disable */
 import { gameNow } from './gameClock';
+import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
+import { getWeatherAt } from '../shared/weather';
 import {
   computeVolcanoAllianceBuffs,
   getVolcanoHeroBuffProfile,
@@ -1839,7 +1841,38 @@ export function initGameRuntime(hooks = {}) {
           return Boolean(document.getElementById('appShell') && document.getElementById('hud-meat'));
         }
 
+        // Schnappschuss der Eingaben, die die Produktion beeinflussen (für die Schattenrechnung des Servers).
+        // Vorläufig vom Browser gemeldet (noch nicht gegen Manipulation geschützt, siehe M3 und M4).
+        function buildEconomyInputsSnapshot() {
+          try {
+            const hero = getHeroBonuses() || {};
+            const volcano = getActiveVolcanoAllianceBuffs() || {};
+            const vip = getVipBonuses() || {};
+            return {
+              completedTechs: Array.isArray(state.completedTechs) ? state.completedTechs.slice(0, 100) : [],
+              fireMode: isOverheatMode() ? 'overheat' : 'normal',
+              hero: {
+                meat: Number(hero.meat) || 0,
+                fur: Number(hero.fur) || 0,
+                wood: Number(hero.wood) || 0,
+                stone: Number(hero.stone) || 0,
+                fireSave: Number(hero.fireSave) || 0,
+              },
+              vipResProdPct: Number(vip.resProdPct) || 0,
+              volcano: {
+                active: Boolean(volcano.active),
+                resourceProdPct: Number(volcano.resourceProdPct) || 0,
+              },
+              isVolcanoRuler: Boolean(isOwnTribeVolcanoRuler()),
+            };
+          } catch (e) {
+            return null;
+          }
+        }
+
         function saveState(options = null) {
+          const economyInputs = buildEconomyInputsSnapshot();
+          if (economyInputs) state.economyInputs = economyInputs;
           try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           } catch (e) {
@@ -4910,36 +4943,37 @@ export function initGameRuntime(hooks = {}) {
         /* =====================================================================
            6. GAME-LOOP (1-SEKUNDEN-TICK) & OFFLINE-SIMULATION
            ===================================================================== */
-        function advanceWeather(now) {
-          let guard = 0;
-          while (now >= state.weather.phaseEndsAt && guard < 12) {
-            guard++;
-            if (state.weather.phase === 'calm') {
-              state.weather.phase = 'warning';
-              state.weather.type = Math.random() < 0.5 ? 'cold' : 'ash';
-              state.weather.phaseEndsAt += 75000; // 75s Vorwarnung
-              if (guard === 1) {
-                const label = state.weather.type === 'cold' ? 'Kälteeinbruch' : 'Aschesturm';
-                showToast(`Vorwarnung: ${label} zieht auf! Prüfe Holz und Glut.`, 'warn');
-              }
-            } else if (state.weather.phase === 'warning') {
-              state.weather.phase = 'storm';
-              state.weather.phaseEndsAt += 105000; // 1m 45s Sturm
-              if (guard === 1) {
-                const label = state.weather.type === 'cold' ? 'Kälteeinbruch' : 'Aschesturm';
-                showToast(`${label} hat die Siedlung erreicht!`, 'warn');
-              }
-            } else {
-              state.weather.phase = 'calm';
-              state.weather.phaseEndsAt += 165000 + Math.floor(Math.random() * 45000);
-              if (guard === 1) {
-                showToast('Der Sturm zieht ab — die vulkanische Nacht beruhigt sich.', 'ok');
-              }
-            }
+        // Kennung für die Wetterrechnung: Server-Kennung (wenn verbunden), sonst die lokale Spieler-ID.
+        function getWeatherSeedId() {
+          try {
+            const session =
+              window.DinoMultiplayer && typeof window.DinoMultiplayer.getSession === 'function'
+                ? window.DinoMultiplayer.getSession()
+                : null;
+            if (session && session.uid) return String(session.uid);
+          } catch (e) {
+            // ignorieren
           }
-          if (now >= state.weather.phaseEndsAt) {
-            state.weather.phase = 'calm';
-            state.weather.phaseEndsAt = now + 180000;
+          return getImmutablePlayerId();
+        }
+
+        // Wetter ist eine feste Rechnung aus Zeit und Kennung (src/shared/weather.ts), kein Zufall mehr.
+        function advanceWeather(now) {
+          const prevPhase = state.weather.phase;
+          const next = getWeatherAt(getWeatherSeedId(), now);
+          state.weather.phase = next.phase;
+          state.weather.type = next.type;
+          state.weather.phaseEndsAt = next.phaseEndsAt;
+
+          if (prevPhase !== next.phase) {
+            const label = next.type === 'cold' ? 'Kälteeinbruch' : 'Aschesturm';
+            if (next.phase === 'warning') {
+              showToast(`Vorwarnung: ${label} zieht auf! Prüfe Holz und Glut.`, 'warn');
+            } else if (next.phase === 'storm') {
+              showToast(`${label} hat die Siedlung erreicht!`, 'warn');
+            } else if (prevPhase === 'storm') {
+              showToast('Der Sturm zieht ab — die vulkanische Nacht beruhigt sich.', 'ok');
+            }
           }
         }
 
@@ -7574,35 +7608,15 @@ export function initGameRuntime(hooks = {}) {
           }
 
           // 2. Ressourcen-Fortschritt über verstrichene Minuten (mit Offline-Schutz vor Totalverlust)
-          const mins = elapsedSec / 60;
           const rates = computeEconomyRates();
-          const before = { ...state.resources };
-
-          state.resources.meat = Math.max(0, state.resources.meat + rates.meatNet * mins);
-          state.resources.wood = Math.max(0, state.resources.wood + rates.woodNet * mins);
-          state.resources.stone = Math.max(0, state.resources.stone + rates.stoneNet * mins);
-          state.resources.fur = Math.max(0, state.resources.fur + rates.furNet * mins);
-
-          for (const k of ['meat', 'wood', 'stone', 'fur']) {
-            report.gained[k] = Math.round(state.resources[k] - before[k]);
-          }
+          report.gained = applyOfflineResources(state, rates, elapsedSec);
 
           // 2b. Weltkarten-Sammeltrupps offline abschließen & liefern
           processWorldMapTick(now, report);
 
           // Nachtwache schützt Offline-Glut bei mindestens 28%; gewählter fireMode bleibt dauerhaft erhalten!
-          state.ember = Math.max(28, Math.min(100, state.ember + rates.emberDeltaPerMin * Math.min(mins, 12)));
-
-          // Bevölkerungswachstum offline
-          const popMax = getPopMax();
-          if (state.pop.total < popMax && state.resources.meat > 10) {
-            const possibleNew = Math.floor(elapsedSec / 95);
-            const added = Math.min(popMax - state.pop.total, possibleNew);
-            if (added > 0) {
-              state.pop.total += added;
-              report.newVillagers = added;
-            }
-          }
+          const addedVillagers = applyOfflineEmberAndPopulation(state, rates, elapsedSec, getPopMax());
+          if (addedVillagers > 0) report.newVillagers = addedVillagers;
 
           advanceWeather(now);
           state.lastTick = now;
@@ -7624,12 +7638,8 @@ export function initGameRuntime(hooks = {}) {
 
           // Wirtschaft berechnen & anwenden (Signalfeuer legt automatisch Holz nach, solange Bestand > 0)
           const rates = computeEconomyRates();
-          state.morale = rates.targetMorale;
-
-          state.resources.meat = Math.max(0, state.resources.meat + rates.meatNet * dtMin);
-          state.resources.wood = Math.max(0, state.resources.wood + rates.woodNet * dtMin);
-          state.resources.stone = Math.max(0, state.resources.stone + rates.stoneNet * dtMin);
-          state.resources.fur = Math.max(0, state.resources.fur + rates.furNet * dtMin);
+          // Rechenschritt (Moral, Ressourcen, Glut, Bevölkerung, Heilung) steht in src/shared/economySim.ts
+          const tickResult = applyOnlineEconomyTick(state, rates, dtSec, getPopMax(), now);
 
           // Hinweis bei leerem Holzbestand (Modus bleibt dauerhaft gespeichert!)
           if (!rates.autoFeedActive && !lastWoodEmptyWarned) {
@@ -7640,24 +7650,12 @@ export function initGameRuntime(hooks = {}) {
             showToast('Holz verfügbar — Signalfeuer legt wieder automatisch nach.', 'ok');
           }
 
-          state.ember = Math.max(0, Math.min(100, state.ember + rates.emberDeltaPerMin * dtMin));
-
-          // Bewohner-Wachstum bei freiem Hüttenplatz, Nahrung & Glut >= 40%
-          const popMax = getPopMax();
-          if (state.pop.total < popMax && state.resources.meat >= 12 && state.ember >= 40) {
-            state.pop.growthProgress += dtSec;
-            if (state.pop.growthProgress >= 55) {
-              state.pop.growthProgress = 0;
-              state.pop.total += 1;
-              SoundFX.play('complete');
-              showToast('Ein neuer Stammesbewohner ist am Signalfeuer eingetroffen!', 'ok');
-            }
+          if (tickResult.newResident) {
+            SoundFX.play('complete');
+            showToast('Ein neuer Stammesbewohner ist am Signalfeuer eingetroffen!', 'ok');
           }
 
-          // Verletzte Späher heilen
-          if (state.pop.injured > 0 && now >= state.pop.injuryHealsAt) {
-            state.pop.injured = 0;
-            state.pop.injuryHealsAt = 0;
+          if (tickResult.injuredHealed) {
             showToast('Verletzte Späher sind wieder einsatzbereit.', 'ok');
           }
 

@@ -15,7 +15,8 @@ import {
 } from '../shared/buildingRules';
 
 // Regeln stehen jetzt in src/shared/buildingRules.ts (gemeinsam mit dem Server). Hier weiter verfügbar:
-export { MAX_LEVEL, FREE_FINISH_SEC, BASE_BUILD_SECONDS, calcBuildingCost, calcBuildingDuration };
+import { calcPopMax } from '../shared/economySim';
+export { MAX_LEVEL, FREE_FINISH_SEC, BASE_BUILD_SECONDS, calcBuildingCost, calcBuildingDuration, calcPopMax };
 
 /**
  * Ausgelagertes Modul für Siedlungs- und Gebäudelogik:
@@ -487,10 +488,6 @@ export function createBuildingRegistry(getDefaultState) {
   }
 
   return registry;
-}
-
-export function calcPopMax(state) {
-  return BUILDINGS.hut.popCap(state.buildings.hut.level);
 }
 
 export function calcAssignedWorkersTotal(state) {
