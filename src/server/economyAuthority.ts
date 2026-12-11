@@ -30,6 +30,9 @@ export const CLAIM_LIMITS_PER_HOUR: Record<string, number> = {
   trade: 5_000,
   daily_reward: 5_000,
   refund: 5_000,
+  volcano_loot: 5_000,
+  hero_cave: 5_000,
+  mailbox: 10_000,
   other: 500,
 };
 

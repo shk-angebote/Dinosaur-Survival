@@ -368,3 +368,14 @@ test('Übertragung eines Gast-Kontos auf ein Google-Konto nimmt das Wirtschaftsb
   assert.equal(store.getEconomyLedger('guest_alt'), undefined);
   assert.deepEqual(store.getEconomyLedger('google_neu')?.resources, ledger.resources);
 });
+
+test('Neue Grundcodes (Vulkan, Heldenhöhle, Postfach) haben eigene Limits statt "other"', () => {
+  for (const code of ['volcano_loot', 'hero_cave', 'mailbox']) {
+    assert.ok(CLAIM_LIMITS_PER_HOUR[code] > CLAIM_LIMITS_PER_HOUR.other, code);
+  }
+  const ledger = startLedger();
+  const blob = honestBlob(baseState(), T0, T0 + 10_000);
+  blob.resources.meat += 1_050;
+  const r: any = reconcileEconomy(ledger, blob, [{ id: 'v1', reason: 'volcano_loot', amounts: { meat: 1_050 } }], UID, T0 + 10_000, opts);
+  assert.equal(r.response.claimResults[0].status, 'approved');
+});

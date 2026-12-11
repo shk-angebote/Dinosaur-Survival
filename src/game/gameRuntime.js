@@ -2,7 +2,15 @@
 import { gameNow } from './gameClock';
 import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
 import { getWeatherAt } from '../shared/weather';
-import { applyCorrections, normalizePendingClaims, removeAcknowledged, selectClaimsToSend } from '../shared/economyClaims';
+import {
+  addClaim,
+  applyCorrections,
+  cleanAmounts as cleanClaimAmounts,
+  makeClaimId,
+  normalizePendingClaims,
+  removeAcknowledged,
+  selectClaimsToSend
+} from '../shared/economyClaims';
 import {
   computeVolcanoAllianceBuffs,
   getVolcanoHeroBuffProfile,
@@ -2662,6 +2670,36 @@ export function initGameRuntime(hooks = {}) {
           return heroSum + getTroopTotalPower();
         }
 
+        // Wirtschaftsbuch (M2b-2): Jede Ressourcen-Gutschrift läuft über diese Funktion.
+        // Sie erhöht den Bestand UND merkt einen Claim (eindeutige Kennung + Grundcode) für den Server vor.
+        // Beides passiert im selben Schritt, damit der Server nie einen Gewinn ohne Claim sieht.
+        let economyClaimCounter = 0;
+        function creditResources(amounts, reason) {
+          const clean = cleanClaimAmounts(amounts);
+          if (!state.resources) state.resources = { meat: 0, wood: 0, stone: 0, fur: 0 };
+          for (const [rk, amt] of Object.entries(clean)) {
+            state.resources[rk] = Number(state.resources[rk] || 0) + amt;
+          }
+          if (Object.keys(clean).length === 0) return clean;
+          let playerKey = 'p';
+          try {
+            const session =
+              window.DinoMultiplayer && typeof window.DinoMultiplayer.getSession === 'function'
+                ? window.DinoMultiplayer.getSession()
+                : null;
+            playerKey = (session && session.uid) || getImmutablePlayerId() || 'p';
+          } catch (e) {
+            // Kennung bleibt 'p'
+          }
+          economyClaimCounter += 1;
+          state.pendingEconomyClaims = addClaim(normalizePendingClaims(state.pendingEconomyClaims), {
+            id: makeClaimId(playerKey, gameNow(), economyClaimCounter),
+            reason: String(reason || 'other'),
+            amounts: clean
+          });
+          return clean;
+        }
+
         function addInventoryItem(itemId, qty) {
           if (!state.inventory) state.inventory = createInitialInventory();
           state.inventory[itemId] = Math.max(0, (state.inventory[itemId] || 0) + qty);
@@ -3003,7 +3041,7 @@ export function initGameRuntime(hooks = {}) {
                 const rk = resKeys[Math.floor(Math.random() * resKeys.length)];
                 const baseAmt = bannerType === 'golden' ? 145 : 65;
                 const amt = Math.round((baseAmt + Math.random() * (bannerType === 'golden' ? 80 : 40)) * resScale);
-                state.resources[rk] += amt;
+                creditResources({ [rk]: amt }, 'hero_cave');
                 results.push({
                   kind: 'resource',
                   color: RESOURCE_COLORS[rk],
@@ -3411,7 +3449,7 @@ export function initGameRuntime(hooks = {}) {
             const count = useAll ? have : 1;
             state.inventory[itemId] -= count;
             const totalGain = count * itemDef.amount;
-            state.resources[itemDef.resource] += totalGain;
+            creditResources({ [itemDef.resource]: totalGain }, 'crate');
             SoundFX.play('complete');
             showToast(`+${totalGain} ${RESOURCE_LABELS[itemDef.resource]} aus ${count}× ${itemDef.name}!`, 'ok');
             saveState();
@@ -6999,9 +7037,7 @@ export function initGameRuntime(hooks = {}) {
 
                   addInventoryItem('goldenBones', 3);
                   addInventoryItem('heroXp', 450);
-                  state.resources.meat += 350;
-                  state.resources.wood += 350;
-                  state.resources.stone += 350;
+                  creditResources({ meat: 350, wood: 350, stone: 350 }, 'volcano_loot');
 
                   const g = ensureVolcanoGarrisonState();
                   const srv = resp.volcano;
@@ -7260,7 +7296,7 @@ export function initGameRuntime(hooks = {}) {
                     const out = march.outcome;
                     const parts = [];
                     for (const [rk, rv] of Object.entries(out.resources || {})) {
-                      state.resources[rk] = (state.resources[rk] || 0) + rv;
+                      creditResources({ [rk]: rv }, 'hunt_loot');
                       parts.push(`+${rv} ${RESOURCE_LABELS[rk]}`);
                       if (silentReport) silentReport.gained[rk] = (silentReport.gained[rk] || 0) + rv;
                     }
@@ -7451,7 +7487,7 @@ export function initGameRuntime(hooks = {}) {
                     const parts = [];
                     for (const [rk, rv] of Object.entries(march.outcome.resources)) {
                       if (!rv || rv <= 0) continue;
-                      state.resources[rk] = (state.resources[rk] || 0) + rv;
+                      creditResources({ [rk]: rv }, 'world_loot');
                       parts.push(`+${rv} ${RESOURCE_LABELS[rk] || rk}`);
                       if (silentReport) silentReport.gained[rk] = (silentReport.gained[rk] || 0) + rv;
                     }
@@ -7522,7 +7558,7 @@ export function initGameRuntime(hooks = {}) {
               } else if (march.phase === 'marching_back') {
                 const amt = march.carriedAmount || 0;
                 if (amt > 0) {
-                  state.resources[resKey] = (state.resources[resKey] || 0) + amt;
+                  creditResources({ [resKey]: amt }, 'world_loot');
                   let bonusBoneText = '';
                   if (Math.random() < 0.45) {
                     addInventoryItem('bones', 1);
@@ -7984,7 +8020,7 @@ export function initGameRuntime(hooks = {}) {
 
           const parts = [];
           for (const [res, amt] of Object.entries(exp.loot || {})) {
-            state.resources[res] += amt;
+            creditResources({ [res]: amt }, 'expedition_loot');
             parts.push(`+${amt} ${RESOURCE_LABELS[res]}`);
           }
           // Expeditionen liefern zusätzlich Urzeit-Knochen, Ausrüstungskisten, Malerei & Goldene Knochen
@@ -8089,7 +8125,7 @@ export function initGameRuntime(hooks = {}) {
           const parts = [];
           for (const [res, amt] of Object.entries(rewards.resources || {})) {
             if (amt > 0 && res in state.resources) {
-              state.resources[res] += amt;
+              creditResources({ [res]: amt }, 'expedition_loot');
               parts.push(`+${fmtNum(amt)} ${RESOURCE_LABELS[res]}`);
             }
           }
@@ -22843,7 +22879,7 @@ export function initGameRuntime(hooks = {}) {
                 if (!validKeys.includes(giveRes) || !validKeys.includes(getRes) || giveRes === getRes) return;
 
                 state.resources[giveRes] = Math.max(0, Number(state.resources[giveRes] || 0) - giveAmt);
-                state.resources[getRes] = Number(state.resources[getRes] || 0) + getAmt;
+                creditResources({ [getRes]: getAmt }, 'trade');
 
                 if (typeof SoundFX !== 'undefined' && typeof SoundFX.play === 'function') {
                   SoundFX.play('upgrade');
@@ -23841,7 +23877,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         state.resources[req.offerResource] = Math.max(0, state.resources[req.offerResource] - offerAmt);
-        state.resources[req.requestResource] = (state.resources[req.requestResource] || 0) + reqAmt;
+        creditResources({ [req.requestResource]: reqAmt }, 'trade');
 
         if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
           SoundFX.play("upgrade");
@@ -23927,7 +23963,8 @@ export function initGameRuntime(hooks = {}) {
     },
     refundResources(refund) {
       try {
-        if (!refundResourceStock(state?.resources, refund)) return;
+        if (!refund || typeof refund !== "object") return;
+        creditResources(refund, "refund");
         if (typeof saveState === "function") saveState();
         if (typeof renderAll === "function") renderAll();
         emitSnapshot();
@@ -23940,7 +23977,7 @@ export function initGameRuntime(hooks = {}) {
         if (!payload || typeof payload !== "object") return;
         let changed = false;
         if (payload.resources && typeof payload.resources === "object") {
-          if (refundResourceStock(state?.resources, payload.resources)) {
+          if (Object.keys(creditResources(payload.resources, "mailbox")).length > 0) {
             changed = true;
           }
         }
@@ -24108,7 +24145,7 @@ export function initGameRuntime(hooks = {}) {
         for (const rk of ["meat", "wood", "stone", "fur"]) {
           const amt = Math.max(0, Math.floor(Number(loot[rk] || 0)));
           if (amt > 0) {
-            state.resources[rk] = Number(state.resources[rk] || 0) + amt;
+            creditResources({ [rk]: amt }, 'world_loot');
             totalLoot += amt;
           }
         }
