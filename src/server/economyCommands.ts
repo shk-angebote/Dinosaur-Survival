@@ -50,6 +50,7 @@ import {
   isTroopType,
 } from '../shared/troopRules.ts';
 import { awayTotal, completeHeal, completeTroopJobs, sanitizeTroopState, takeFromAway } from './economyTroops.ts';
+import { GIFT_CODE_CATALOG, normalizeGiftCode } from '../shared/giftCodeStore.ts';
 import { calcHealing, calcHerbal, graveyardRevivePerTotem, type HerbalId } from '../shared/healRules.ts';
 import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
 import { projectEconomy, type ShadowInputs, type ShadowState } from './economyShadow.ts';
@@ -86,6 +87,8 @@ export interface CommandContext {
   freeFinishSec?: number;
   /** Helden-Bonus auf die Forschungsgeschwindigkeit als Anteil (0.1 = 10 %), vorläufig vom Browser gemeldet und auf 0.5 begrenzt. */
   heroResearchPct?: number;
+  /** Test-Codes (z. B. ADMINTEST2026) nur in Entwicklung oder auf ausdrücklichen Wunsch. Wird vom Server gesetzt, nie vom Browser. */
+  allowAdminGiftCodes?: boolean;
 }
 
 export const MAX_HERO_RESEARCH_BONUS = 0.5;
@@ -785,6 +788,38 @@ export function executeEconomyCommand(
     job.endsAt = nowMs;
     const f = finishNow();
     return { ledger: f.done.ledger, response: { ...f.snap, sapphiresSpent: cost } };
+  }
+
+  if (command.type === 'gift_redeem') {
+    const code = normalizeGiftCode(String(command.code ?? ''));
+    if (!code) return reject(ledger, completed, nowMs, 'empty_code', 'Bitte gib einen Geschenkcode ein.');
+    const adminOnly = code === 'ADMINTEST2026';
+    const def = adminOnly && !ctx.allowAdminGiftCodes ? undefined : GIFT_CODE_CATALOG[code];
+    if (!def) return reject(ledger, completed, nowMs, 'invalid_code', `Geschenkcode „${code}“ ist ungültig oder abgelaufen.`);
+    const used = ledger.giftCodes ?? [];
+    if (used.includes(code)) return reject(ledger, completed, nowMs, 'already_redeemed', `Der Code „${code}“ wurde bereits eingelöst.`);
+    const resources: Partial<Record<ResourceKey, number>> = {};
+    for (const key of RESOURCE_KEYS) {
+      const n = Math.floor(Number(def.resources?.[key] || 0));
+      if (n > 0) {
+        resources[key] = n;
+        ledger.resources[key] += n;
+      }
+    }
+    const sapphires = Math.max(0, Math.floor(Number(def.sapphires || 0)));
+    if (sapphires > 0 && typeof ledger.sapphires === 'number') ledger.sapphires += sapphires;
+    const items = (def.items ?? []).map((it) => ({ id: it.id, label: it.label, quantity: Math.max(0, Math.floor(Number(it.quantity) || 0)) }));
+    if (ledger.inventory) {
+      for (const it of items) if (it.quantity > 0) ledger.inventory[it.id] = (ledger.inventory[it.id] || 0) + it.quantity;
+    }
+    ledger.giftCodes = [...used, code].slice(-200);
+    return {
+      ledger,
+      response: {
+        ...snapshot(ledger, completed, nowMs),
+        gift: { code, title: def.title, summary: def.summary, body: def.body, sender: def.sender, rewards: { resources, sapphires, items } },
+      },
+    };
   }
 
   if (command.type === 'vip_use_token') {

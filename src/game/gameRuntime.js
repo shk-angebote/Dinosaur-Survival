@@ -23667,6 +23667,8 @@ export function initGameRuntime(hooks = {}) {
                 const getRes = isSender ? trade.requestResource : trade.offerResource;
                 const getAmt = Math.max(1, Math.floor(Number(isSender ? trade.requestAmount : trade.offerAmount) || 0));
                 if (!validKeys.includes(giveRes) || !validKeys.includes(getRes) || giveRes === getRes) return;
+                // M5: Im Server-Modus bucht allein der Server (Gutschrift kommt als tradeCredits mit dem nächsten Abgleich).
+                if (isServerManaged()) return;
 
                 state.resources[giveRes] = Math.max(0, Number(state.resources[giveRes] || 0) - giveAmt);
                 creditResources({ [getRes]: getAmt }, 'trade');
@@ -24741,6 +24743,9 @@ export function initGameRuntime(hooks = {}) {
         }
         const offerAmt = Math.max(1, Math.floor(Number(req.offerAmount || 0)));
         const reqAmt = Math.max(1, Math.floor(Number(req.requestAmount || 0)));
+        if (isServerManaged()) {
+          return { ok: false, message: "Direkt-Handel mit Nachbarn läuft nur über Tauschangebote." };
+        }
         const currentStock = Math.floor(Number(state?.resources?.[req.offerResource] || 0));
         if (currentStock < offerAmt) {
           return {

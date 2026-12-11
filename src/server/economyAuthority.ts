@@ -32,13 +32,13 @@ export const CLAIM_LIMITS_PER_HOUR: Record<string, number> = {
   hunt_loot: 5_000,
   expedition_loot: 5_000,
   world_loot: 5_000,
-  gift_code: 10_000,
+  gift_code: 0,
   trade: 5_000,
   daily_reward: 5_000,
   refund: 5_000,
   volcano_loot: 5_000,
   hero_cave: 5_000,
-  mailbox: 10_000,
+  mailbox: 500,
   research_reward: 500,
   other: 500,
 };
@@ -49,13 +49,13 @@ export const ITEM_CLAIM_LIMITS_PER_HOUR: Record<string, number> = {
   hunt_loot: 200,
   expedition_loot: 200,
   world_loot: 200,
-  gift_code: 500,
+  gift_code: 0,
   trade: 200,
   daily_reward: 50,
   refund: 200,
   volcano_loot: 100,
   hero_cave: 200,
-  mailbox: 500,
+  mailbox: 10,
   research_reward: 50,
   other: 20,
 };
@@ -64,8 +64,8 @@ export const ITEM_LIMIT_FLOOR: Record<string, number> = { heroXp: 200_000 };
 /** Obergrenzen für gutgeschriebene Saphire pro Grund-Code und Stunde (M3c, Übergangslösung bis M5). */
 export const SAPPHIRE_CLAIM_LIMITS_PER_HOUR: Record<string, number> = {
   daily_reward: 300,
-  mailbox: 2_000,
-  gift_code: 2_000,
+  mailbox: 0,
+  gift_code: 0,
   research_reward: 20,
   expedition_loot: 100,
   world_loot: 100,
@@ -207,6 +207,17 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   if (dailyS) ledger.daily = dailyS;
   if (r.research && typeof r.research === 'object') ledger.research = sanitizeResearchState(r.research);
   if (r.troops && typeof r.troops === 'object') ledger.troops = sanitizeTroopState(r.troops);
+  if (Array.isArray(r.giftCodes)) {
+    ledger.giftCodes = r.giftCodes.filter((c: unknown): c is string => typeof c === 'string' && c.length > 0 && c.length <= 60).slice(-200);
+  }
+  if (r.pendingCredits && typeof r.pendingCredits === 'object') {
+    const pc: Partial<Record<ResourceKey, number>> = {};
+    for (const key of RESOURCE_KEYS) {
+      const n = Math.floor(Number((r.pendingCredits as Record<string, unknown>)[key]));
+      if (Number.isFinite(n) && n > 0) pc[key] = Math.min(n, 1_000_000);
+    }
+    if (Object.keys(pc).length > 0) ledger.pendingCredits = pc;
+  }
   if (Array.isArray(r.seenClaimIds)) {
     ledger.seenClaimIds = r.seenClaimIds
       .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.length <= 64)
@@ -552,9 +563,23 @@ export function reconcileEconomy(
   const baseResearch = adv?.ledger.research ?? prev.research;
   const finalResearch = options.authoritative ? (baseResearch ?? report.research) : prev.research;
 
+  // M5: Gutschriften aus Spieler-Handel kommen nach dem Vergleich dazu und werden einmalig gemeldet
+  const pendingIn = options.authoritative ? (adv?.ledger.pendingCredits ?? prev.pendingCredits) : undefined;
+  const tradeCredits: Partial<Record<ResourceKey, number>> = {};
+  const resultRes = { ...finalRes };
+  for (const key of RESOURCE_KEYS) {
+    const n = Math.floor(Number(pendingIn?.[key] || 0));
+    if (n > 0) {
+      tradeCredits[key] = n;
+      resultRes[key] += n;
+    }
+  }
+  const giftCodes = adv?.ledger.giftCodes ?? prev.giftCodes;
+  const pendingKept = options.authoritative ? undefined : prev.pendingCredits;
+
   const ledger: EconomyLedgerDTO = {
     atMs: nowMs,
-    resources: finalRes,
+    resources: resultRes,
     ember: snap.state.ember,
     morale: snap.state.morale,
     pop: { ...snap.state.pop },
@@ -582,6 +607,8 @@ export function reconcileEconomy(
     ...(finalDaily ? { daily: finalDaily } : {}),
     ...(finalResearch ? { research: finalResearch } : {}),
     ...(finalTroops ? { troops: finalTroops } : {}),
+    ...(giftCodes ? { giftCodes: [...giftCodes] } : {}),
+    ...(pendingKept ? { pendingCredits: { ...pendingKept } } : {}),
   };
 
   applyVipInput(ledger);
@@ -598,7 +625,7 @@ export function reconcileEconomy(
       authoritative: options.authoritative,
       mode: syncMode,
       serverTimeMs: nowMs,
-      resources: finalRes,
+      resources: resultRes,
       corrections,
       acknowledgedClaimIds: claimResults.map((r) => r.id),
       claimResults,
@@ -610,6 +637,7 @@ export function reconcileEconomy(
             sapphires: ledger.sapphires,
             ...(trackInv && finalInv ? { inventory: { ...finalInv }, inventoryCorrections: invCorrections } : {}),
             ...(trackSap ? { sapphireCorrection } : {}),
+            ...(Object.keys(tradeCredits).length > 0 ? { tradeCredits } : {}),
             ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
             ...(ledger.daily ? { daily: { ...ledger.daily } } : {}),
             ...(ledger.research

@@ -112,6 +112,7 @@ import { PersistentWorldStore, VOLCANO_GUARDIAN_POWER } from './src/server/world
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
 import { executeEconomyCommand } from './src/server/economyCommands.ts';
+import { settleTradeLedgers } from './src/server/economyTrade.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -600,7 +601,7 @@ async function startServer() {
         res.status(409).json({ ok: false, code: 'disabled', error: 'Server-Befehle sind abgeschaltet.' });
         return;
       }
-      const body = (req.body || {}) as { type?: unknown; buildingId?: unknown; itemId?: unknown; count?: unknown; points?: unknown; techId?: unknown; injured?: unknown; revive?: unknown; paymentId?: unknown; troopType?: unknown; fromTier?: unknown; heroResearchPct?: unknown; vipBuildSpeedPct?: unknown; freeFinishSec?: unknown };
+      const body = (req.body || {}) as { type?: unknown; buildingId?: unknown; itemId?: unknown; count?: unknown; points?: unknown; techId?: unknown; code?: unknown; injured?: unknown; revive?: unknown; paymentId?: unknown; troopType?: unknown; fromTier?: unknown; heroResearchPct?: unknown; vipBuildSpeedPct?: unknown; freeFinishSec?: unknown };
       const COMMAND_TYPES = [
         'build_start',
         'build_finish_free',
@@ -627,6 +628,7 @@ async function startServer() {
         'troop_heal_speedup_item',
         'troop_heal_speedup_sapphires',
         'troop_revive',
+        'gift_redeem',
       ] as const;
       const type = COMMAND_TYPES.find((t) => t === body.type) ?? null;
       if (!type) {
@@ -643,11 +645,12 @@ async function startServer() {
       const result = executeEconomyCommand(
         ledger,
         identity.uid,
-        { type, buildingId, itemId, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined },
+        { type, buildingId, itemId, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined },
         {
           vipBuildSpeedPct: Number(body.vipBuildSpeedPct) || 0,
           freeFinishSec: Number(body.freeFinishSec) || 0,
           heroResearchPct: Number(body.heroResearchPct) || 0,
+          allowAdminGiftCodes: process.env.NODE_ENV !== 'production' || process.env.ENABLE_ADMIN_GIFT_CODES === 'true',
         },
         Date.now()
       );
@@ -1035,6 +1038,36 @@ async function startServer() {
         status: bothConfirmed ? 'completed' : 'pending',
         updatedAt: nowMs,
       };
+    }
+
+    // M5: Sind beide Wirtschaftsbücher beim Server, bucht der Server den Tausch selbst um.
+    if (updated.status === 'completed' && ECONOMY_AUTHORITY) {
+      const lf = worldStore.getEconomyLedger(updated.fromUid);
+      const lt = worldStore.getEconomyLedger(updated.toUid);
+      const bothManaged = Boolean(lf && lt && lf.build && lt.build);
+      const settled = bothManaged ? settleTradeLedgers(lf!, lt!, updated) : ({ ok: false, who: 'unmanaged' } as const);
+      {
+        if (!settled.ok) {
+          const cancelled: WorldTradeDTO = { ...updated, status: 'cancelled', settledByServer: false };
+          worldStore.upsertTrade(cancelled);
+          broadcast({ type: 'world:trade', payload: cancelled });
+          const who = settled.who === 'from' ? updated.fromTribeName : settled.who === 'to' ? updated.toTribeName : 'Ein Partner';
+          res.status(409).json({
+            ok: false,
+            error:
+              settled.who === 'invalid'
+                ? 'Ungültiger Tausch.'
+                : settled.who === 'unmanaged'
+                  ? 'Ein Handelspartner ist noch nicht mit dem Server abgeglichen. Bitte später erneut versuchen.'
+                  : `${who} hat nicht genug Ressourcen. Tausch abgebrochen.`,
+            trade: cancelled,
+          });
+          return;
+        }
+        worldStore.setEconomyLedger(updated.fromUid, settled.from);
+        worldStore.setEconomyLedger(updated.toUid, settled.to);
+        updated = { ...updated, settledByServer: true };
+      }
     }
 
     worldStore.upsertTrade(updated);

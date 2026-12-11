@@ -84,6 +84,19 @@ export interface EconomyLedgerDTO {
   research?: ResearchStateDTO;
   /** Truppen (M4b). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
   troops?: TroopStateDTO;
+  /** Eingelöste Geschenkcodes (M5): jeder Code einmal pro Konto. */
+  giftCodes?: string[];
+  /** Gutschriften aus abgeschlossenem Spieler-Handel, die der Browser mit der nächsten Antwort einmalig bucht. */
+  pendingCredits?: Partial<Record<ResourceKey, number>>;
+}
+
+export interface GiftRedeemDTO {
+  code: string;
+  title: string;
+  summary: string;
+  body: string;
+  sender: string;
+  rewards: { resources: Partial<Record<ResourceKey, number>>; sapphires: number; items: { id: string; label: string; quantity: number }[] };
 }
 
 export interface TroopJobDTO {
@@ -193,7 +206,8 @@ export type EconomyCommandType =
   | 'troop_heal_herbal'
   | 'troop_heal_speedup_item'
   | 'troop_heal_speedup_sapphires'
-  | 'troop_revive';
+  | 'troop_revive'
+  | 'gift_redeem';
 
 export interface EconomyCommandRequest {
   type: EconomyCommandType;
@@ -215,6 +229,8 @@ export interface EconomyCommandRequest {
   revive?: Record<string, number>;
   /** Nur troop_heal_herbal: meat, fur oder bones. */
   paymentId?: string;
+  /** Nur gift_redeem. */
+  code?: string;
 }
 
 /** Belohnung beim Fertigstellen eines Ausbaus. */
@@ -265,6 +281,8 @@ export interface EconomyCommandResponse {
   /** Nur troop_revive. */
   revived?: Record<string, number>;
   totemsUsed?: number;
+  /** Nur gift_redeem: eingelöster Code samt Belohnungen (bereits im Server-Konto gutgeschrieben). */
+  gift?: GiftRedeemDTO;
   vipGain?: number;
   dailyReward?: { day: number; sapphires: number; items: Record<string, number> };
 }
@@ -318,6 +336,8 @@ export interface EconomySyncResponse {
   completedResearch?: CompletedResearchDTO[];
   troops?: { tiers: TroopTiersDTO; jobs: TroopStateDTO['jobs']; heal?: HealJobDTO | null };
   completedHealing?: CompletedHealingDTO[];
+  /** Gutschriften aus Spieler-Handel, einmalig zu buchen. */
+  tradeCredits?: Partial<Record<ResourceKey, number>>;
   /** Server-Wert minus Bericht je Truppentyp und Stufe (nur Abweichungen). */
   troopCorrections?: Record<string, Record<number, number>>;
   completedTraining?: CompletedTrainingDTO[];
@@ -393,6 +413,8 @@ export interface WorldTradeDTO {
   requestAmount: number;
   fromConfirmed: boolean;
   toConfirmed: boolean;
+  /** true: Der Server hat beide Wirtschaftsbücher umgebucht; der Browser darf nicht selbst buchen. */
+  settledByServer?: boolean;
   status: WorldTradeStatus;
   createdAt: number;
   updatedAt: number;

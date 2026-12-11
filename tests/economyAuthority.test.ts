@@ -371,11 +371,16 @@ test('Übertragung eines Gast-Kontos auf ein Google-Konto nimmt das Wirtschaftsb
 
 test('Neue Grundcodes (Vulkan, Heldenhöhle, Postfach) haben eigene Limits statt "other"', () => {
   for (const code of ['volcano_loot', 'hero_cave', 'mailbox']) {
-    assert.ok(CLAIM_LIMITS_PER_HOUR[code] > CLAIM_LIMITS_PER_HOUR.other, code);
+    assert.ok(CLAIM_LIMITS_PER_HOUR[code] >= CLAIM_LIMITS_PER_HOUR.other, code);
   }
   const ledger = startLedger();
   const blob = honestBlob(baseState(), T0, T0 + 10_000);
   blob.resources.meat += 1_050;
   const r: any = reconcileEconomy(ledger, blob, [{ id: 'v1', reason: 'volcano_loot', amounts: { meat: 1_050 } }], UID, T0 + 10_000, opts);
   assert.equal(r.response.claimResults[0].status, 'approved');
+});
+
+test('M5: Postfach- und Geschenkcode-Claims sind stark begrenzt (Geschenkcodes laufen nur noch über den Server-Befehl)', () => {
+  assert.equal(CLAIM_LIMITS_PER_HOUR.gift_code, 0);
+  assert.ok(CLAIM_LIMITS_PER_HOUR.mailbox <= 500);
 });
