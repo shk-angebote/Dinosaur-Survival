@@ -33,6 +33,8 @@ import {
   type WorldSettlementDTO,
   type WorldTradeDTO,
   type WorldVolcanoStateDTO,
+  type EconomySyncRequest,
+  type EconomySyncResponse,
 } from './shared/apiTypes';
 import {
   cancelTradeInFirestore,
@@ -90,6 +92,7 @@ import {
   postProposeTrade,
   postRespondTrade,
   postServerPlayerSave,
+  postEconomySync,
   postSettlement,
   postSpawnRelocate,
   postValidateBuild,
@@ -254,6 +257,14 @@ function getOrCreateTribeName(): string {
   }
 }
 
+const ECONOMY_SYNC_INTERVAL_MS = 10_000;
+
+/** Verbindung zwischen Spiel (gameRuntime.js) und Wirtschaftsabgleich. */
+export interface EconomyAdapter {
+  getPayload(): EconomySyncRequest | null;
+  applyResponse(response: EconomySyncResponse, sentClaims: number): void;
+}
+
 class DinoMultiplayerBridge {
   private callbacks: BridgeCallbacks = {};
   private firebaseUser: User | null = null;
@@ -292,6 +303,9 @@ class DinoMultiplayerBridge {
   private unsubAuth: (() => void) | null = null;
   private unsubFirestoreWorld: (() => void) | null = null;
   private saveTimer: number | null = null;
+  private economyAdapter: EconomyAdapter | null = null;
+  private economyTimer: number | null = null;
+  private economySyncRunning = false;
   private initialized = false;
   private listeners = new Set<() => void>();
   private firestoreWriteQuotaPausedUntil = 0;
@@ -2268,6 +2282,47 @@ class DinoMultiplayerBridge {
         this.saveTimer = null;
         void runSave();
       }, 3000);
+    }
+  }
+
+  /**
+   * Wirtschaftsbuch (M2b-2): Das Spiel meldet einen Adapter an, die Bridge gleicht alle 10 s mit dem Server ab.
+   * Ist der Server nicht erreichbar, passiert nichts (das Spiel läuft normal weiter).
+   */
+  registerEconomyAdapter(adapter: EconomyAdapter | null): void {
+    this.economyAdapter = adapter;
+    if (!adapter) {
+      if (this.economyTimer !== null) {
+        window.clearInterval(this.economyTimer);
+        this.economyTimer = null;
+      }
+      return;
+    }
+    if (this.economyTimer === null) {
+      this.economyTimer = window.setInterval(() => {
+        void this.runEconomySync();
+      }, ECONOMY_SYNC_INTERVAL_MS);
+    }
+  }
+
+  private async runEconomySync(): Promise<void> {
+    const adapter = this.economyAdapter;
+    if (!adapter || this.economySyncRunning) return;
+    if (!this.serverAvailable && !this.wsConnected) return;
+    this.economySyncRunning = true;
+    try {
+      const payload = adapter.getPayload();
+      if (!payload) return;
+      const token = await this.getActiveBearerToken();
+      if (!token) return;
+      const res = await postEconomySync(token, payload);
+      if (res && res.ok && res.authoritative) {
+        adapter.applyResponse(res, payload.claims?.length || 0);
+      }
+    } catch {
+      // Server nicht erreichbar oder Abgleich abgelehnt: still weiterspielen, nächster Versuch in 10 s
+    } finally {
+      this.economySyncRunning = false;
     }
   }
 

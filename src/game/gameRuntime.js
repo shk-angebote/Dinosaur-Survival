@@ -2,6 +2,7 @@
 import { gameNow } from './gameClock';
 import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
 import { getWeatherAt } from '../shared/weather';
+import { applyCorrections, normalizePendingClaims, removeAcknowledged, selectClaimsToSend } from '../shared/economyClaims';
 import {
   computeVolcanoAllianceBuffs,
   getVolcanoHeroBuffProfile,
@@ -1431,6 +1432,7 @@ export function initGameRuntime(hooks = {}) {
           heroCaveFreeAt: 0,
           stamina: 120,
           marketClaimAt: 0,
+          pendingEconomyClaims: [],
           secondBuildQueueUnlockedUntil: null,
           isSecondBuildQueuePermanent: false,
           activeSettlementSkin: DEFAULT_SETTLEMENT_SKIN_ID,
@@ -1523,6 +1525,7 @@ export function initGameRuntime(hooks = {}) {
             stamina: INITIAL_GAME_STATE.stamina,
             staminaRegenAt: now,
             marketClaimAt: INITIAL_GAME_STATE.marketClaimAt,
+            pendingEconomyClaims: [],
             dailyLogin: { ...INITIAL_GAME_STATE.dailyLogin },
             weather: {
               phase: 'calm',         // 'calm' | 'warning' | 'storm'
@@ -1981,6 +1984,7 @@ export function initGameRuntime(hooks = {}) {
               stamina: Number.isFinite(Number(parsed.stamina)) ? Math.max(0, Math.min(STAMINA_HARD_CAP, Math.floor(Number(parsed.stamina)))) : fresh.stamina,
               staminaRegenAt: Number(parsed.staminaRegenAt || gameNow()),
               marketClaimAt: Number(parsed.marketClaimAt || 0),
+              pendingEconomyClaims: normalizePendingClaims(parsed.pendingEconomyClaims),
               dailyLogin:
                 parsed.dailyLogin && typeof parsed.dailyLogin === 'object'
                   ? {
@@ -22927,6 +22931,45 @@ export function initGameRuntime(hooks = {}) {
               autoAssignIfOccupied: true
             });
           }, 60000);
+
+          // Wirtschaftsbuch (M2b-2 Teil A): Abgleich mit dem Server alle ca. 10 s, noch ohne neue Gutschriften.
+          if (typeof window.DinoMultiplayer.registerEconomyAdapter === 'function') {
+            window.DinoMultiplayer.registerEconomyAdapter({
+              getPayload() {
+                if (!isShellMounted() || !state || !state.started) return null;
+                const economyInputs = buildEconomyInputsSnapshot();
+                if (economyInputs) state.economyInputs = economyInputs;
+                state.pendingEconomyClaims = normalizePendingClaims(state.pendingEconomyClaims);
+                return {
+                  state: {
+                    resources: { ...state.resources },
+                    pop: { ...state.pop },
+                    buildings: state.buildings,
+                    ember: state.ember,
+                    morale: state.morale,
+                    economyInputs: state.economyInputs
+                  },
+                  claims: selectClaimsToSend(state.pendingEconomyClaims)
+                };
+              },
+              applyResponse(response) {
+                if (!state || !response) return;
+                // Nur die Differenz addieren, nie den Serverwert setzen (das Spiel lief während der Antwort weiter).
+                const changed = applyCorrections(state.resources, response.corrections);
+                for (const [rk, value] of Object.entries(changed)) {
+                  state.resources[rk] = value;
+                }
+                const before = Array.isArray(state.pendingEconomyClaims) ? state.pendingEconomyClaims.length : 0;
+                state.pendingEconomyClaims = removeAcknowledged(
+                  normalizePendingClaims(state.pendingEconomyClaims),
+                  response.acknowledgedClaimIds
+                );
+                if (Object.keys(changed).length > 0 || state.pendingEconomyClaims.length !== before) {
+                  saveState({ localOnly: true });
+                }
+              }
+            });
+          }
         }
 
         function bootstrapVillage3D() {

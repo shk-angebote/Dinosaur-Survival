@@ -8,6 +8,8 @@ import type {
   BuildValidationResponse,
   DinoHuntCombatRequest,
   DinoHuntCombatResponse,
+  EconomySyncRequest,
+  EconomySyncResponse,
   ExplorationBattleRequest,
   ExplorationBattleResponse,
   GuestAuthResponse,
@@ -238,6 +240,20 @@ export async function postServerPlayerSave(
 ): Promise<{ ok: boolean; uid: string; updatedAt: number; serverTimeMs: number }> {
   return fetchJson(
     '/api/v1/player/save',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    bearerToken
+  );
+}
+
+export async function postEconomySync(
+  bearerToken: string,
+  payload: EconomySyncRequest
+): Promise<EconomySyncResponse> {
+  return fetchJson(
+    '/api/v1/economy/sync',
     {
       method: 'POST',
       body: JSON.stringify(payload),
