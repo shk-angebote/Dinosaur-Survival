@@ -23285,6 +23285,58 @@ export function initGameRuntime(hooks = {}) {
             if (e.target.closest('#btnRedeemGiftCode')) {
               const inp = document.getElementById('giftCodeInput');
               const rawVal = inp ? inp.value : '';
+              if (isServerManaged()) {
+                // M5: Der Server prüft den Code und schreibt die Belohnung seinem Konto gut.
+                if (buildCommandBusy) return;
+                buildCommandBusy = true;
+                runServerCommand({ type: 'gift_redeem', code: rawVal }, (resp) => {
+                  if (!resp.ok || !resp.gift) return;
+                  const g = resp.gift;
+                  for (const [rk, n] of Object.entries(g.rewards.resources || {})) {
+                    state.resources[rk] = (state.resources[rk] || 0) + Math.max(0, Math.floor(Number(n) || 0));
+                  }
+                  if (g.rewards.sapphires > 0) addSapphires(g.rewards.sapphires, false);
+                  for (const it of g.rewards.items || []) {
+                    if (it.quantity > 0) addInventoryItem(String(it.id), it.quantity, false);
+                  }
+                  state.redeemedGiftCodes = Array.from(new Set([...(state.redeemedGiftCodes || []), g.code]));
+                  addMailEntry({
+                    category: 'reward',
+                    title: g.title,
+                    sender: g.sender,
+                    summary: g.summary,
+                    body: g.body,
+                    read: false,
+                    rewards: {
+                      resources: { ...g.rewards.resources },
+                      sapphires: g.rewards.sapphires || undefined,
+                      items: g.rewards.items.map((it) => ({ ...it })),
+                      claimed: true,
+                      claimedAt: Date.now()
+                    }
+                  });
+                  applyServerEconomy(resp);
+                })
+                  .then((resp) => {
+                    if (resp.ok && resp.gift) {
+                      SoundFX.play('complete');
+                      const msg = `Code „${resp.gift.code}“ eingelöst! Die Belohnung wurde deinem Lager gutgeschrieben (Beleg im Postfach, Tab „System“).`;
+                      showToast(msg, 'ok');
+                      saveState();
+                      renderAll();
+                      openSettingsModal('giftcodes', { ok: true, message: msg });
+                    } else {
+                      SoundFX.play('error');
+                      const msg = describeCommandError(resp);
+                      showToast(msg, 'warn');
+                      openSettingsModal('giftcodes', { ok: false, message: msg });
+                    }
+                  })
+                  .finally(() => {
+                    buildCommandBusy = false;
+                  });
+                return;
+              }
               const pid = getImmutablePlayerId();
               const res = redeemGiftCodeForPlayer({
                 playerId: pid,
@@ -23837,6 +23889,24 @@ export function initGameRuntime(hooks = {}) {
                 const sapNew = applySapphireCorrection(getSapphireBalance(), response.sapphireCorrection);
                 if (sapNew !== null) state.sapphires = sapNew;
                 const troopsChanged = applyTroopCorrections(response.troopCorrections);
+                // M5: Gutschrift aus Spieler-Handel (einmalig, die Abbuchung kam als Korrektur)
+                const credits = response.tradeCredits;
+                if (credits && typeof credits === 'object') {
+                  const parts = [];
+                  for (const rk of ['meat', 'wood', 'stone', 'fur']) {
+                    const n = Math.max(0, Math.floor(Number(credits[rk] || 0)));
+                    if (n > 0) {
+                      state.resources[rk] = (state.resources[rk] || 0) + n;
+                      parts.push(`+${fmtNum(n)} ${RESOURCE_LABELS[rk] || rk}`);
+                    }
+                  }
+                  if (parts.length > 0) {
+                    SoundFX.play('upgrade');
+                    showToast(`Handel abgeschlossen: ${parts.join(', ')}`, 'ok');
+                    saveState({ localOnly: true });
+                    renderAll();
+                  }
+                }
                 const before = Array.isArray(state.pendingEconomyClaims) ? state.pendingEconomyClaims.length : 0;
                 state.pendingEconomyClaims = removeAcknowledged(
                   normalizePendingClaims(state.pendingEconomyClaims),
