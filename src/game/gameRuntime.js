@@ -2782,6 +2782,42 @@ export function initGameRuntime(hooks = {}) {
             }
             changed = true;
           }
+          if (resp.troops && resp.troops.heal !== undefined) {
+            const h = resp.troops.heal;
+            if (!h) {
+              if (state.activeHealing) {
+                state.activeHealing = null;
+                changed = true;
+              }
+            } else {
+              const old = state.activeHealing || {};
+              state.activeHealing = {
+                ...old,
+                troops: { ...h.troops },
+                totalCount: h.total,
+                startedAt: h.startedAt,
+                endsAt: h.endsAt,
+                baseDurationMs: h.baseDurationMs,
+                herbalUsedCount: h.herbalUsed,
+                createdAt: old.createdAt || h.startedAt
+              };
+              changed = true;
+            }
+          }
+          for (const ev of Array.isArray(resp.completedHealing) ? resp.completedHealing : []) {
+            ensureTroopTiers();
+            for (const tk of ['slinger', 'clubman', 'dinorider']) {
+              for (let t = 1; t <= 8; t++) {
+                const n = Math.max(0, Math.floor(Number(ev.byTier?.[tk]?.[t] || 0)));
+                if (n <= 0) continue;
+                state.troops[tk] = (state.troops[tk] || 0) + n;
+                state.troopTiers[tk][t] = (state.troopTiers[tk][t] || 0) + n;
+              }
+            }
+            SoundFX.play('complete');
+            showToast(`Krankenzelt: ${ev.total} Einheiten vollständig genesen!`, 'ok');
+            changed = true;
+          }
           for (const ev of Array.isArray(resp.completedTraining) ? resp.completedTraining : []) {
             if (!TROOP_DEFS[ev.troopType]) continue;
             ensureTroopTiers();
@@ -4046,11 +4082,11 @@ export function initGameRuntime(hooks = {}) {
           const remSec = Math.ceil(remMs / 1000);
           const itemSec = Math.max(1, Number(itemDef.seconds) || 0);
 
-          if ((kind === 'build' || kind === 'research' || kind === 'train') && isServerManaged()) {
+          if ((kind === 'build' || kind === 'research' || kind === 'train' || kind === 'heal') && isServerManaged()) {
             if (buildCommandBusy) return { ok: false, finished: false, message: 'Bitte einen Moment warten …' };
             buildCommandBusy = true;
             const jobBuildingId = active.job.buildingId;
-            runServerCommand({ type: kind === 'research' ? 'research_speedup_item' : kind === 'train' ? 'troop_speedup_item' : 'build_speedup_item', itemId, buildingId: jobBuildingId, troopType: kind === 'train' ? active.targetId : undefined }, (resp) => {
+            runServerCommand({ type: kind === 'research' ? 'research_speedup_item' : kind === 'train' ? 'troop_speedup_item' : kind === 'heal' ? 'troop_heal_speedup_item' : 'build_speedup_item', itemId, buildingId: jobBuildingId, troopType: kind === 'train' ? active.targetId : undefined }, (resp) => {
               if (!resp.ok) return;
               state.inventory[itemId] = Math.max(0, Number(state.inventory[itemId] || 0) - 1);
               applyServerEconomy(resp);
@@ -4690,6 +4726,48 @@ export function initGameRuntime(hooks = {}) {
             showToast('Nicht genügend Ressourcen für die Heilung.', 'err');
             return;
           }
+          if (isServerManaged()) {
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            runServerCommand({ type: 'troop_heal_start', injured: { ...plan.troops } }, (resp) => {
+              if (!resp.ok) return;
+              const healed = (resp.troops && resp.troops.heal && resp.troops.heal.troops) || plan.troops;
+              const total = (resp.troops && resp.troops.heal && resp.troops.heal.total) || plan.total;
+              payCost(HealRules.calcHealing(total, infLvl, state.buildings.infirmary.workers || 0).cost);
+              const vinj = state.volcanoInjuredTroops || { slinger: 0, clubman: 0, dinorider: 0 };
+              const volcanoTroops = { slinger: 0, clubman: 0, dinorider: 0 };
+              state.injuredTroops = state.injuredTroops || { slinger: 0, clubman: 0, dinorider: 0 };
+              for (const tk of ['slinger', 'clubman', 'dinorider']) {
+                const n = Math.max(0, Math.floor(Number(healed[tk] || 0)));
+                volcanoTroops[tk] = Math.min(n, Math.max(0, Math.floor(Number(vinj[tk] || 0))));
+                state.injuredTroops[tk] = Math.max(0, (state.injuredTroops[tk] || 0) - n);
+                vinj[tk] = Math.max(0, Math.floor(Number(vinj[tk] || 0)) - volcanoTroops[tk]);
+              }
+              state.volcanoInjuredTroops = vinj;
+              state.activeHealing = {
+                volcanoTroops,
+                volcanoCount: volcanoTroops.slinger + volcanoTroops.clubman + volcanoTroops.dinorider,
+                createdAt: gameNow()
+              };
+              applyServerEconomy(resp);
+            })
+              .then((resp) => {
+                if (resp.ok) {
+                  SoundFX.play('build');
+                  showToast(`Heilung für ${(resp.troops && resp.troops.heal && resp.troops.heal.total) || plan.total} verletzte Einheiten gestartet!`, 'ok');
+                  saveState();
+                  renderAll();
+                  if (openSheet) renderSheet();
+                } else {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
+            return;
+          }
           payCost(plan.cost);
           const vinj = state.volcanoInjuredTroops || { slinger: 0, clubman: 0, dinorider: 0 };
           const volcanoTroops = {
@@ -4732,17 +4810,18 @@ export function initGameRuntime(hooks = {}) {
             1000,
             Number(healing?.baseDurationMs || (healing ? healing.endsAt - healing.startedAt : 1000))
           );
-          const cutSec = Math.max(1, Math.round((baseMs * 0.25) / 1000));
-          const meatCost = Math.max(25, Math.round(totalCount * 6));
-          const furCost = Math.max(12, Math.round(totalCount * 3));
-          const bonesCost = Math.max(1, Math.ceil(totalCount / 15));
+          const herbalCalc = HealRules.calcHerbal(totalCount, baseMs);
+          const cutSec = Math.max(1, Math.round(herbalCalc.cutMs / 1000));
+          const meatCost = herbalCalc.cost.meat;
+          const furCost = herbalCalc.cost.fur;
+          const bonesCost = herbalCalc.cost.bones;
 
           const meatHave = Math.floor(Number(state?.resources?.meat || 0));
           const furHave = Math.floor(Number(state?.resources?.fur || 0));
           const bonesHave = Math.floor(Number(state?.inventory?.bones || 0));
 
           return {
-            cutMs: Math.max(1000, Math.round(baseMs * 0.25)),
+            cutMs: herbalCalc.cutMs,
             cutSec,
             options: [
               {
@@ -4784,6 +4863,10 @@ export function initGameRuntime(hooks = {}) {
           }
           const ah = state.activeHealing;
           const now = gameNow();
+          if (now >= ah.endsAt && isServerManaged()) {
+            requestServerSyncSoon();
+            return;
+          }
           if (now >= ah.endsAt) {
             const doneNow = finishActiveHealing();
             if (doneNow) {
@@ -4803,6 +4886,37 @@ export function initGameRuntime(hooks = {}) {
           if (!opt.canAfford) {
             SoundFX.play('error');
             showToast(`Nicht genug ${opt.label} für Kräutermedizin (${fmtNum(opt.have)} / ${fmtNum(opt.cost)}).`, 'err');
+            return;
+          }
+
+          if (isServerManaged()) {
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            runServerCommand({ type: 'troop_heal_herbal', paymentId: opt.id }, (resp) => {
+              if (!resp.ok) return;
+              if (opt.id === 'bones') {
+                if (!state.inventory) state.inventory = {};
+                state.inventory.bones = Math.max(0, Number(state.inventory.bones || 0) - opt.cost);
+              } else {
+                state.resources[opt.id] = Math.max(0, Number(state.resources[opt.id] || 0) - opt.cost);
+              }
+              applyServerEconomy(resp);
+            })
+              .then((resp) => {
+                if (resp.ok) {
+                  SoundFX.play('stoke');
+                  showToast(`Kräutermedizin (${fmtNum(opt.cost)} ${opt.unitLabel}): Heilzeit sofort um 25 % verkürzt!`, 'ok');
+                  saveState();
+                  renderAll();
+                  if (openSheet) renderSheet();
+                } else {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
             return;
           }
 
@@ -4878,6 +4992,23 @@ export function initGameRuntime(hooks = {}) {
           if (!state.activeHealing) return;
           const rem = Math.ceil((state.activeHealing.endsAt - gameNow()) / 1000);
           if (rem > getFreeFinishSec()) return;
+          if (isServerManaged()) {
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            runServerCommand({ type: 'troop_heal_finish_free' }, (resp) => {
+              if (resp.ok) applyServerEconomy(resp);
+            })
+              .then((resp) => {
+                if (!resp.ok) {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
+            return;
+          }
           const done = finishActiveHealing();
           if (done) {
             SoundFX.play('complete');
@@ -5049,6 +5180,43 @@ export function initGameRuntime(hooks = {}) {
             } else {
               totemsUsed = 1;
               plan = computeAutoSelection(status.revivePerTotem, status.fallen);
+            }
+
+            if (isServerManaged()) {
+              if (buildCommandBusy) return { ok: false, reason: 'busy' };
+              buildCommandBusy = true;
+              runServerCommand({ type: 'troop_revive', revive: { ...plan } }, (resp) => {
+                if (!resp.ok) return;
+                if (!state.troops) state.troops = { slinger: 0, clubman: 0, dinorider: 0 };
+                if (!state.fallenTroops) state.fallenTroops = { slinger: 0, clubman: 0, dinorider: 0 };
+                const parts = [];
+                for (const key of PRIORITY_ORDER) {
+                  const take = Math.max(0, Math.floor(Number((resp.revived || {})[key] || 0)));
+                  if (take <= 0) continue;
+                  state.fallenTroops[key] = Math.max(0, (state.fallenTroops[key] || 0) - take);
+                  state.troops[key] = (state.troops[key] || 0) + take;
+                  parts.push(`${take}× ${TROOP_DEFS[key].name}`);
+                }
+                const used = Math.max(1, Number(resp.totemsUsed) || 1);
+                state.inventory.shamanTotem = Math.max(0, (state.inventory.shamanTotem || 0) - used);
+                initDraft(state);
+                applyServerEconomy(resp);
+                SoundFX.play('complete');
+                showToast(`${used > 1 ? used + '× ' : ''}Schamanen-Totem erweckt ${parts.join(', ')} wieder zum Leben!`, 'ok');
+                saveState();
+                renderAll();
+                if (openSheet) renderSheet();
+              })
+                .then((resp) => {
+                  if (!resp.ok) {
+                    SoundFX.play('error');
+                    showToast(describeCommandError(resp), 'err');
+                  }
+                })
+                .finally(() => {
+                  buildCommandBusy = false;
+                });
+              return { ok: true, pending: true, totemsUsed, revivedMap: plan };
             }
 
             if (!state.troops) state.troops = { slinger: 0, clubman: 0, dinorider: 0 };
@@ -5304,11 +5472,11 @@ export function initGameRuntime(hooks = {}) {
             return false;
           }
 
-          if ((kind === 'build' || kind === 'research' || kind === 'train') && isServerManaged()) {
+          if ((kind === 'build' || kind === 'research' || kind === 'train' || kind === 'heal') && isServerManaged()) {
             if (buildCommandBusy) return false;
             buildCommandBusy = true;
             const jobId = kind === 'build' ? (getAllActiveBuilds().find((e) => e.slot === buildSlot) || {}).job : null;
-            runServerCommand({ type: kind === 'research' ? 'research_speedup_sapphires' : kind === 'train' ? 'troop_speedup_sapphires' : 'build_speedup_sapphires', buildingId: jobId ? jobId.buildingId : undefined, troopType: kind === 'train' ? targetId : undefined }, (resp) => {
+            runServerCommand({ type: kind === 'research' ? 'research_speedup_sapphires' : kind === 'train' ? 'troop_speedup_sapphires' : kind === 'heal' ? 'troop_heal_speedup_sapphires' : 'build_speedup_sapphires', buildingId: jobId ? jobId.buildingId : undefined, troopType: kind === 'train' ? targetId : undefined }, (resp) => {
               if (!resp.ok) return;
               state.sapphires = Math.max(0, getSapphireBalance() - (Number(resp.sapphiresSpent) || 0));
               applyServerEconomy(resp);
@@ -8045,7 +8213,7 @@ export function initGameRuntime(hooks = {}) {
             if (name) report.completedResearch.push(name);
           }
           if (!isServerManaged()) finishReadyTrainings(now);
-          if (state.activeHealing && now >= state.activeHealing.endsAt) {
+          if (!isServerManaged() && state.activeHealing && now >= state.activeHealing.endsAt) {
             finishActiveHealing();
           }
           tickStaminaRegen(now);
@@ -8197,7 +8365,9 @@ export function initGameRuntime(hooks = {}) {
           }
 
           // Aktive Krankenzelt-Heilung fertig?
-          if (state.activeHealing && now >= state.activeHealing.endsAt) {
+          if (isServerManaged() && state.activeHealing && now >= state.activeHealing.endsAt) {
+            requestServerSyncSoon();
+          } else if (state.activeHealing && now >= state.activeHealing.endsAt) {
             const hl = finishActiveHealing();
             if (hl) {
               SoundFX.play('complete');
@@ -23618,6 +23788,18 @@ export function initGameRuntime(hooks = {}) {
                       for (const tk of ['slinger', 'clubman', 'dinorider']) out[tk] = { ...state.troopTiers[tk] };
                       return out;
                     })(),
+                    awaySeed: (() => {
+                      const out = { slinger: 0, clubman: 0, dinorider: 0 };
+                      for (const tk of Object.keys(out)) {
+                        out[tk] += Math.max(0, Math.floor(Number(state.injuredTroops?.[tk] || 0)));
+                        out[tk] += Math.max(0, Math.floor(Number(state.fallenTroops?.[tk] || 0)));
+                        for (const entry of Object.values(state.inRallyTroops || {})) {
+                          out[tk] += Math.max(0, Math.floor(Number(entry?.[tk] || 0)));
+                        }
+                      }
+                      return out;
+                    })(),
+                    activeHealing: state.activeHealing ? { ...state.activeHealing } : null,
                     activeTrainings: (() => {
                       const slots = ensureActiveTrainings();
                       const out = {};
