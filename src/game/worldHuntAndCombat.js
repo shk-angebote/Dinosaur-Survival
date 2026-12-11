@@ -4,6 +4,7 @@ import {
   getDinoSpeciesDisplayMeta,
   getWorldNodeDisplayMeta,
 } from '../shared/i18n';
+import { BASE_DINOS, generateDenseSpawns, getStaticWorldTileState as sharedGetStaticWorldTileState } from '../shared/worldDinos';
 
 /* =====================================================================
    WELTKARTEN-NAVIGATION, JAGD- & KAMPF-AKTIONEN & ZUGEHÖRIGE HELFER
@@ -169,18 +170,7 @@ export { DINO_SPECIES, getDinoCombatPower };
 
 
 // 10 wilde Saurier-Standorte verschiedener Level (St. 1 bis 25) auf der Weltkarte
-export const WORLD_DINOS = [
-  { id: 'dino_1', speciesId: 'compsognathus', defaultLevel: 1, xPct: 22.8, yPct: 76.2, respawnSec: 65 },
-  { id: 'dino_2', speciesId: 'compsognathus', defaultLevel: 3, xPct: 16.5, yPct: 58.0, respawnSec: 75 },
-  { id: 'dino_3', speciesId: 'velociraptor', defaultLevel: 4, xPct: 45.2, yPct: 74.8, respawnSec: 85 },
-  { id: 'dino_4', speciesId: 'velociraptor', defaultLevel: 6, xPct: 33.4, yPct: 56.5, respawnSec: 95 },
-  { id: 'dino_5', speciesId: 'dilophosaurus', defaultLevel: 8, xPct: 20.6, yPct: 23.2, respawnSec: 110 },
-  { id: 'dino_6', speciesId: 'stegosaurus', defaultLevel: 11, xPct: 54.5, yPct: 83.2, respawnSec: 125 },
-  { id: 'dino_7', speciesId: 'triceratops', defaultLevel: 14, xPct: 68.4, yPct: 56.8, respawnSec: 145 },
-  { id: 'dino_8', speciesId: 'ankylosaurus', defaultLevel: 17, xPct: 81.2, yPct: 22.5, respawnSec: 160 },
-  { id: 'dino_9', speciesId: 'spinosaurus', defaultLevel: 21, xPct: 62.6, yPct: 16.4, respawnSec: 185 },
-  { id: 'dino_10', speciesId: 'tyrannosaurus', defaultLevel: 25, xPct: 50.0, yPct: 31.0, respawnSec: 240 }
-];
+export const WORLD_DINOS = BASE_DINOS.map((d) => ({ ...d }));
 
 export const WORLD_NODE_TEMPLATES = {
   wood: [
@@ -293,89 +283,20 @@ export function createInitialBestiary() {
 }
 
 // O(1)-Terrain-Prüfung für das statische 1200×1200-Hindernisraster (identisch zum Server)
-export function getStaticWorldTileState(gx, gy) {
-  if (gx < 0 || gy < 0 || gx >= WORLD_GRID_COLS || gy >= WORLD_GRID_ROWS) return TILE_BLOCKED;
-
-  // 1. Zentrale Vulkan-Caldera & Lavaring (Ellipse um 600, 600)
-  const dx = (gx + 0.5 - 600) / 145;
-  const dy = (gy + 0.5 - 600) / 145;
-  if (dx * dx + dy * dy <= 1.0) return TILE_BLOCKED;
-
-  // 2. 4 große Urzeit-Dino-Höhlen rund um die Caldera (Nord, Süd, West, Ost)
-  if (gx >= 530 && gx <= 670 && gy >= 110 && gy <= 230) return TILE_BLOCKED;
-  if (gx >= 530 && gx <= 670 && gy >= 970 && gy <= 1090) return TILE_BLOCKED;
-  if (gx >= 110 && gx <= 230 && gy >= 530 && gy <= 670) return TILE_BLOCKED;
-  if (gx >= 970 && gx <= 1090 && gy >= 530 && gy <= 670) return TILE_BLOCKED;
-
-  // 3. Lava-Klippen & Schluchten an den 4 Kartenecken
-  if (gx <= 95 && gy <= 95) return TILE_BLOCKED;
-  if (gx >= 1104 && gy <= 95) return TILE_BLOCKED;
-  if (gx <= 95 && gy >= 1104) return TILE_BLOCKED;
-  if (gx >= 1104 && gy >= 1104) return TILE_BLOCKED;
-
-  // 4. Drei fremde befestigte Stammes-Lager (NW, NO, SO)
-  if (gx >= 230 && gx <= 275 && gy >= 210 && gy <= 255) return TILE_OCCUPIED;
-  if (gx >= 925 && gx <= 970 && gy >= 210 && gy <= 255) return TILE_OCCUPIED;
-  if (gx >= 925 && gx <= 970 && gy >= 945 && gy <= 990) return TILE_OCCUPIED;
-
-  return TILE_FREE;
-}
+export const getStaticWorldTileState = sharedGetStaticWorldTileState;
 
 // Prozedural dichtere Verteilung auf der 1200×1200-Weltkarte (insgesamt 48 Sammelstellen & 40 wilde Dinos)
 export function populateDenseWorldSpawns() {
   if (WORLD_NODES.length > 10 || WORLD_DINOS.length > 10) return;
-  let seed = 20261127;
-  const nextRand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  const placed = [];
-  for (const n of WORLD_NODES) {
-    placed.push({ gx: (n.xPct / 100) * WORLD_GRID_COLS, gy: (n.yPct / 100) * WORLD_GRID_ROWS });
-  }
-  for (const d of WORLD_DINOS) {
-    placed.push({ gx: (d.xPct / 100) * WORLD_GRID_COLS, gy: (d.yPct / 100) * WORLD_GRID_ROWS });
-  }
-
-  const pickSeededFreeSpot = (minSpacing) => {
-    for (let attempt = 0; attempt < 220; attempt++) {
-      const gx = 62 + Math.floor(nextRand() * (WORLD_GRID_COLS - 124));
-      const gy = 62 + Math.floor(nextRand() * (WORLD_GRID_ROWS - 124));
-      if (getStaticWorldTileState(gx, gy) !== TILE_FREE) continue;
-      if (Math.hypot(gx - DEFAULT_HOME_TILE.x, gy - DEFAULT_HOME_TILE.y) < 34) continue;
-      let tooClose = false;
-      for (const p of placed) {
-        if (Math.hypot(gx - p.gx, gy - p.gy) < minSpacing) {
-          tooClose = true;
-          break;
-        }
-      }
-      if (tooClose) continue;
-      placed.push({ gx, gy });
-      return {
-        gx,
-        gy,
-        xPct: Number(((gx / WORLD_GRID_COLS) * 100).toFixed(2)),
-        yPct: Number(((gy / WORLD_GRID_ROWS) * 100).toFixed(2))
-      };
-    }
-    return null;
-  };
-
-  const resOrder = ['wood', 'meat', 'stone', 'fur'];
-  for (let i = 11; i <= 48; i++) {
-    const spot = pickSeededFreeSpot(44);
-    if (!spot) break;
-    const distFromCenter = Math.hypot(spot.gx - 600, spot.gy - 600);
-    const normCenter = Math.max(0, Math.min(1, 1 - (distFromCenter - 155) / 480));
-    const level = Math.max(1, Math.min(8, Math.round(1 + normCenter * 6 + (nextRand() - 0.5) * 2)));
-    const res = resOrder[(i - 11) % resOrder.length];
-    const meta = buildNodeMetadataForSpot(res, level);
+  // Die feste Verteilung kommt aus dem gemeinsamen Code (src/shared/worldDinos.ts), damit Browser und Server dieselbe Welt haben.
+  const dense = generateDenseSpawns();
+  for (const n of dense.nodes) {
+    const meta = buildNodeMetadataForSpot(n.resource, n.level);
     const newNode = {
-      id: `node_${i}`,
+      id: n.id,
       ...meta,
-      xPct: spot.xPct,
-      yPct: spot.yPct
+      xPct: n.xPct,
+      yPct: n.yPct
     };
     const fb = { id: newNode.id, resource: newNode.resource, level: newNode.level, name: newNode.name, desc: newNode.desc };
     Object.defineProperties(newNode, {
@@ -384,28 +305,7 @@ export function populateDenseWorldSpawns() {
     });
     WORLD_NODES.push(newNode);
   }
-
-  for (let i = 11; i <= 40; i++) {
-    const spot = pickSeededFreeSpot(42);
-    if (!spot) break;
-    const distFromCenter = Math.hypot(spot.gx - 600, spot.gy - 600);
-    const normCenter = Math.max(0, Math.min(1, 1 - (distFromCenter - 155) / 480));
-    const spIndex = Math.max(
-      0,
-      Math.min(DINO_SPECIES.length - 1, Math.floor(normCenter * DINO_SPECIES.length * 0.92 + nextRand() * 1.4))
-    );
-    const sp = DINO_SPECIES[spIndex];
-    const [minL, maxL] = sp.levelRange;
-    const defaultLevel = minL + Math.floor(nextRand() * (maxL - minL + 1));
-    WORLD_DINOS.push({
-      id: `dino_${i}`,
-      speciesId: sp.id,
-      defaultLevel,
-      xPct: spot.xPct,
-      yPct: spot.yPct,
-      respawnSec: 60 + defaultLevel * 6
-    });
-  }
+  for (const d of dense.dinos) WORLD_DINOS.push({ ...d });
 }
 
 // Markiert die 2x2-Standorte der Sammelstellen & Dinos im kompakten O(1)-Set

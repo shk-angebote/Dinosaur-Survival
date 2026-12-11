@@ -6,6 +6,8 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { FileWorldPersistence, type WorldPersistence } from './worldPersistence.ts';
+import { sanitizeDinoWorld, settleDinos, type DinoWorld } from './dinoWorld.ts';
+import type { WorldDinoDTO } from '../shared/worldDinos.ts';
 import {
   CLEAN_START_RESET_VERSION,
   INITIAL_SETTLEMENT_BONFIRE_LEVEL,
@@ -76,6 +78,8 @@ interface PersistedWorldSnapshot {
   playerSaves: Record<string, PersistedPlayerSave>;
   trades?: WorldTradeDTO[];
   dynamicSpawns?: WorldDynamicSpawnDTO[];
+  /** Gemeinsame Dino-Welt (Aufgabe 10 C). */
+  dinoWorld?: Record<string, unknown>;
   volcanoState?: WorldVolcanoStateDTO;
   alliances?: AllianceDTO[];
   allianceChats?: Record<string, AllianceChatMessageDTO[]>;
@@ -171,6 +175,8 @@ export class PersistentWorldStore {
   readonly activeMarches = new Map<string, WorldMarchDTO>();
   readonly nodeOccupants = new Map<string, WorldNodeOccupantDTO>();
   readonly dynamicSpawns = new Map<string, WorldDynamicSpawnDTO>();
+  /** Alle wilden Dinos der Welt: für alle Spieler dieselben, nur der Server verändert sie. */
+  dinoWorld: DinoWorld = sanitizeDinoWorld(undefined, Date.now());
   readonly trades = new Map<string, WorldTradeDTO>();
   readonly chatHistory: WorldChatMessageDTO[] = [];
   readonly playerSaves = new Map<string, PersistedPlayerSave>();
@@ -294,9 +300,10 @@ export class PersistentWorldStore {
           }
         }
       }
+      if (isCurrentResetSnapshot) this.dinoWorld = sanitizeDinoWorld(parsed.dinoWorld, Date.now());
       if (Array.isArray(parsed.dynamicSpawns)) {
         for (const sp of parsed.dynamicSpawns.slice(-200)) {
-          if (sp && typeof sp.key === 'string' && typeof sp.id === 'string' && typeof sp.xPct === 'number') {
+          if (sp && sp.kind !== 'dino' && typeof sp.key === 'string' && typeof sp.id === 'string' && typeof sp.xPct === 'number') {
             this.dynamicSpawns.set(sp.key, sp);
           }
         }
@@ -448,6 +455,7 @@ export class PersistentWorldStore {
         playerSaves: savesObj,
         trades: recentTrades,
         dynamicSpawns: Array.from(this.dynamicSpawns.values()),
+        dinoWorld: this.dinoWorld as unknown as Record<string, unknown>,
         volcanoState: this.volcanoState,
         alliances: Array.from(this.alliances.values()),
         allianceChats: allianceChatsObj,
@@ -487,6 +495,14 @@ export class PersistentWorldStore {
         this.nodeOccupants.delete(nodeId);
       }
     }
+  }
+
+  /** Angekommene Jagden abschließen (Sieg = Dino neu setzen). Gibt die geänderten Dinos zurück. */
+  settleDinoWorld(nowMs: number, rand: () => number = Math.random): WorldDinoDTO[] {
+    const settlements = Array.from(this.settlements.values()).map((s) => ({ tileX: Number(s.tileX) || 0, tileY: Number(s.tileY) || 0 }));
+    const changed = settleDinos(this.dinoWorld, nowMs, settlements, rand);
+    if (changed.length > 0) this.schedulePersist();
+    return changed;
   }
 
   upsertDynamicSpawn(dto: WorldDynamicSpawnDTO): void {

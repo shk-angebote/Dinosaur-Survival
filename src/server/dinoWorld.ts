@@ -1,0 +1,113 @@
+/**
+ * Gemeinsame Dino-Welt auf dem Server (Aufgabe 10, Etappe C). Reine Funktionen auf `Record<id, WorldDinoDTO>`.
+ *
+ * - Alle Spieler sehen dieselben Dinos. Nur der Server setzt Ort, Art und Stufe (Zufall vom Server).
+ * - Ein Dino kann nur von einem Spieler gleichzeitig angegriffen werden ("engagedBy").
+ * - Zur Ankunftszeit des Trupps wird der Dino bei Sieg neu gesetzt, bei Niederlage wieder freigegeben ("settle").
+ */
+import { DINO_SPECIES } from '../shared/dinoRules.ts';
+import {
+  MAX_DINO_LEVEL, createInitialDinoWorld, exclusionFrom, getAllBaseNodePoints, pickDinoRelocation,
+  type DinoEngagementDTO, type ExclusionPoint, type WorldDinoDTO,
+} from '../shared/worldDinos.ts';
+
+export type DinoWorld = Record<string, WorldDinoDTO>;
+
+const n = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+
+function cleanEngagement(raw: unknown): DinoEngagementDTO | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.uid !== 'string' || typeof r.marchId !== 'string') return undefined;
+  return { uid: r.uid.slice(0, 80), marchId: r.marchId.slice(0, 64), arriveAt: n(r.arriveAt), victory: r.victory === true };
+}
+
+/** Gespeicherten Stand laden. Fehlende Dinos kommen aus dem Startstand, kaputte Werte werden ersetzt. */
+export function sanitizeDinoWorld(raw: unknown, nowMs: number): DinoWorld {
+  const base = createInitialDinoWorld(nowMs);
+  if (!raw || typeof raw !== 'object') return base;
+  const src = raw as Record<string, unknown>;
+  for (const id of Object.keys(base)) {
+    const r = src[id];
+    if (!r || typeof r !== 'object') continue;
+    const o = r as Record<string, unknown>;
+    const species = DINO_SPECIES.find((s) => s.id === o.speciesId);
+    if (!species) continue;
+    const level = Math.floor(n(o.level, species.levelRange[0]));
+    if (level < species.levelRange[0] || level > Math.min(MAX_DINO_LEVEL, species.levelRange[1])) continue;
+    const xPct = n(o.xPct, NaN);
+    const yPct = n(o.yPct, NaN);
+    if (!(xPct >= 0 && xPct <= 100 && yPct >= 0 && yPct <= 100)) continue;
+    const eng = cleanEngagement(o.engagedBy);
+    base[id] = {
+      id, xPct, yPct, speciesId: species.id, level,
+      spawnVersion: Math.max(0, Math.floor(n(o.spawnVersion))),
+      updatedAt: Math.max(0, n(o.updatedAt)),
+      ...(eng ? { engagedBy: eng } : {}),
+    };
+  }
+  return base;
+}
+
+/** Lage aller Dinge, die ein neuer Dino meiden muss (Dörfer, Sammelstellen, andere Dinos). */
+export function buildExclusions(
+  dinos: DinoWorld,
+  exceptDinoId: string,
+  settlements: Array<{ tileX: number; tileY: number }>,
+  nodePoints: Array<{ xPct: number; yPct: number }> = getAllBaseNodePoints()
+): ExclusionPoint[] {
+  const out: ExclusionPoint[] = [{ gx: 240 + 3, gy: 940 + 3, minDist: 28 }];
+  for (const s of settlements) out.push({ gx: s.tileX + 1, gy: s.tileY + 1, minDist: 24 });
+  out.push(...exclusionFrom(nodePoints, 22));
+  out.push(...exclusionFrom(Object.values(dinos).filter((d) => d.id !== exceptDinoId), 22));
+  return out;
+}
+
+export type EngageResult = { ok: true; dino: WorldDinoDTO } | { ok: false; code: 'no_dino' | 'dino_busy'; error: string };
+
+/** Dino für einen Trupp reservieren. Der Aufrufer hat vorher `settleDinos` aufgerufen. */
+export function engageDino(dinos: DinoWorld, dinoId: string, claim: DinoEngagementDTO): EngageResult {
+  const d = dinos[dinoId];
+  if (!d) return { ok: false, code: 'no_dino', error: 'Unbekannter Saurier.' };
+  if (d.engagedBy) return { ok: false, code: 'dino_busy', error: 'Auf diesen Saurier marschiert bereits ein Jagdtrupp.' };
+  d.engagedBy = claim;
+  return { ok: true, dino: d };
+}
+
+/** Reservierung zurücknehmen (zum Beispiel wenn der Jagdstart danach doch scheitert). */
+export function releaseDino(dinos: DinoWorld, dinoId: string, marchId: string): void {
+  const d = dinos[dinoId];
+  if (d?.engagedBy?.marchId === marchId) delete d.engagedBy;
+}
+
+/**
+ * Alle Jagden, die inzwischen angekommen sind, abschließen: Sieg = neu setzen, Niederlage = freigeben.
+ * Gibt die geänderten Dinos zurück (für die Live-Meldung).
+ */
+export function settleDinos(
+  dinos: DinoWorld,
+  nowMs: number,
+  settlements: Array<{ tileX: number; tileY: number }>,
+  rand: () => number,
+  nodePoints?: Array<{ xPct: number; yPct: number }>
+): WorldDinoDTO[] {
+  const changed: WorldDinoDTO[] = [];
+  const due = Object.values(dinos)
+    .filter((d) => d.engagedBy && nowMs >= d.engagedBy.arriveAt)
+    .sort((a, b) => a.engagedBy!.arriveAt - b.engagedBy!.arriveAt);
+  for (const d of due) {
+    const eng = d.engagedBy!;
+    delete d.engagedBy;
+    if (eng.victory) {
+      const next = pickDinoRelocation(buildExclusions(dinos, d.id, settlements, nodePoints), rand);
+      d.xPct = next.xPct;
+      d.yPct = next.yPct;
+      d.speciesId = next.speciesId;
+      d.level = next.level;
+      d.spawnVersion += 1;
+      d.updatedAt = nowMs;
+    }
+    changed.push(d);
+  }
+  return changed;
+}

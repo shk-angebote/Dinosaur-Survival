@@ -274,3 +274,11 @@ Neues Feld im Buch: `world` = `{ stamina, staminaRegenAt, marketClaimAt, hunts[]
 - `hunt_collect` (`expeditionId`): frühestens zur Rückkehr (`returnAt` = Start + 2 × Marschzeit, nach Serverzeit), genau einmal. Bucht Rohstoffe, Gegenstände (Amethysten, Knochen …) und Helden-XP gut (`huntCollected` in der Antwort). Der Browser merkt sich offene Abholungen (`pendingHuntCollects`) im Spielstand, bis der Server sie bestätigt.
 - `stamina_claim`: Marktplatz-Lieferung. Ablehnung `no_marketplace` / `cooldown`.
 - Offen: Verluste (Verwundete/Gefallene) meldet der Browser weiterhin selbst (Spend-Regel im Truppen-Abgleich), die Marschzeit kommt noch vom Browser (Mindestwert 20 s), Dino-Liste und Respawn sind noch im Browser (Etappe C). Die Reset-Zeiten der Marktplatz-Lieferung nutzen die Ortszeit des Rechners, auf dem der Server läuft (offene Entscheidung: fester Zeitzonen-Bezug). Der alte Endpunkt `/api/v1/combat/dino-hunt` bleibt nur für den Offline-Entwicklungsmodus.
+
+## Gemeinsame Dino-Welt (Aufgabe 10, Etappe C1: Grundlage)
+
+Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie. In C1 ist die Grundlage gelegt, der Browser benutzt den Server-Stand noch nicht (kommt mit C2/C3).
+
+- `src/shared/worldDinos.ts`: Gelände, die 40 Startdinos (fester Zufallsstart, vorher im Browser) und das Neusetzen eines Dinos. Der Browser (`worldHuntAndCombat.js`) benutzt jetzt denselben Code; ein Test mit Prüfsumme hält die Startwelt fest.
+- `src/server/dinoWorld.ts`: Zustand `Record<id, WorldDinoDTO>` (Ort, Art, Stufe, Version, `engagedBy`). `engageDino` reserviert einen Dino für einen Trupp (nur einer gleichzeitig), `settleDinos` schließt angekommene Jagden ab (Sieg = Server setzt Ort/Art/Stufe neu, Niederlage = frei), `sanitizeDinoWorld` lädt und repariert gespeicherte Daten.
+- `worldStore.ts`: `dinoWorld` wird in der Weltdatei gespeichert (bei Reset neu), `settleDinoWorld(now)` liefert die geänderten Dinos. Alte, vom Browser gemeldete Dino-Einträge in `dynamicSpawns` werden beim Laden ignoriert.
