@@ -600,7 +600,7 @@ async function startServer() {
         res.status(409).json({ ok: false, code: 'disabled', error: 'Server-Befehle sind abgeschaltet.' });
         return;
       }
-      const body = (req.body || {}) as { type?: unknown; buildingId?: unknown; itemId?: unknown; count?: unknown; points?: unknown; techId?: unknown; troopType?: unknown; fromTier?: unknown; heroResearchPct?: unknown; vipBuildSpeedPct?: unknown; freeFinishSec?: unknown };
+      const body = (req.body || {}) as { type?: unknown; buildingId?: unknown; itemId?: unknown; count?: unknown; points?: unknown; techId?: unknown; injured?: unknown; revive?: unknown; paymentId?: unknown; troopType?: unknown; fromTier?: unknown; heroResearchPct?: unknown; vipBuildSpeedPct?: unknown; freeFinishSec?: unknown };
       const COMMAND_TYPES = [
         'build_start',
         'build_finish_free',
@@ -621,6 +621,12 @@ async function startServer() {
         'troop_upgrade',
         'troop_speedup_item',
         'troop_speedup_sapphires',
+        'troop_heal_start',
+        'troop_heal_finish_free',
+        'troop_heal_herbal',
+        'troop_heal_speedup_item',
+        'troop_heal_speedup_sapphires',
+        'troop_revive',
       ] as const;
       const type = COMMAND_TYPES.find((t) => t === body.type) ?? null;
       if (!type) {
@@ -637,7 +643,7 @@ async function startServer() {
       const result = executeEconomyCommand(
         ledger,
         identity.uid,
-        { type, buildingId, itemId, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined },
+        { type, buildingId, itemId, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined },
         {
           vipBuildSpeedPct: Number(body.vipBuildSpeedPct) || 0,
           freeFinishSec: Number(body.freeFinishSec) || 0,

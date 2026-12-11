@@ -16,6 +16,7 @@ import {
 
 // Regeln stehen jetzt in src/shared/buildingRules.ts (gemeinsam mit dem Server). Hier weiter verfügbar:
 import { calcPopMax } from '../shared/economySim';
+import { calcInfirmaryCapacity } from '../shared/healRules';
 export { MAX_LEVEL, FREE_FINISH_SEC, BASE_BUILD_SECONDS, calcBuildingCost, calcBuildingDuration, calcPopMax };
 
 /**
@@ -284,11 +285,7 @@ export function calcBarricadeStats(level) {
  * Stark skalierte Betten-Kapazität des Krankenzeltes (4×–5×+ gegenüber Basiswerten),
  * damit auch große Truppenkontingente vor permanentem Verlust geschützt bleiben.
  */
-export function calcInfirmaryCapacity(level) {
-  const lvl = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Number(level) || 0)));
-  if (lvl <= 0) return 0;
-  return Math.round(300 + (lvl - 1) * 220 + Math.pow(lvl, 1.75) * 55);
-}
+export { calcInfirmaryCapacity };
 
 // Epische 5-Stufen-Evolutionsdaten für Dorfgebäude & das Signalfeuer auf der Weltkarte
 export const BUILDING_EPIC_TIERS = [

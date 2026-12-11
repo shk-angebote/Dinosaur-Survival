@@ -15,6 +15,7 @@ import {
 } from '../shared/economyClaims';
 import { RESEARCH_RULES, calcResearchDuration } from '../shared/researchRules';
 import * as TroopRules from '../shared/troopRules';
+import * as HealRules from '../shared/healRules';
 import { TROOP_RULES, TROOP_TIER_RULES } from '../shared/troopRules';
 import {
   computeVolcanoAllianceBuffs,
@@ -4662,16 +4663,8 @@ export function initGameRuntime(hooks = {}) {
           const inj = state.injuredTroops || { slinger: 0, clubman: 0, dinorider: 0 };
           const total = getTotalInjuredTroops();
           const bState = state.buildings.infirmary || { level: 0, workers: 0 };
-          const speedMult = 1 + Math.max(0, bState.level - 1) * 0.1 + (bState.workers || 0) * 0.15;
-          const cost = {
-            meat: Math.max(0, total * 4),
-            wood: Math.max(0, total * 2)
-          };
-          const cap = getInfirmaryCapacity(bState.level);
-          const utilization = cap > 0 ? Math.min(2.5, total / cap) : 1.0;
-          const baseSec = total * 35;
-          const durationSec = total <= 0 ? 0 : Math.max(65, Math.round((baseSec * (1 + utilization * 1.25)) / speedMult));
-          return { total, troops: { slinger: inj.slinger || 0, clubman: inj.clubman || 0, dinorider: inj.dinorider || 0 }, cost, durationSec };
+          const calc = HealRules.calcHealing(total, bState.level, bState.workers || 0);
+          return { total, troops: { slinger: inj.slinger || 0, clubman: inj.clubman || 0, dinorider: inj.dinorider || 0 }, cost: calc.cost, durationSec: calc.durationSec };
         }
 
         function startTroopHealing() {
@@ -4897,8 +4890,7 @@ export function initGameRuntime(hooks = {}) {
 
         function getGraveyardRevivePerTotem(lvl) {
           const level = typeof lvl === 'number' ? lvl : (state.buildings.graveyard ? state.buildings.graveyard.level : 0);
-          if (level <= 0) return 0;
-          return 5 + level * 3;
+          return HealRules.graveyardRevivePerTotem(level);
         }
 
         // Aktives SchamanenTotem-System: Wiederbelebung gefallener Einheiten direkt aus dem Inventar oder am Friedhof

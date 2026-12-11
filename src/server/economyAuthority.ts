@@ -21,7 +21,7 @@ import type {
 } from '../shared/apiTypes.ts';
 import { SHADOW_ONLINE_MAX_GAP_MS, projectEconomy, tolerance, type ShadowInputs, type ShadowState } from './economyShadow.ts';
 import { extractShadowSnapshot } from './economyShadowTracker.ts';
-import { compareTroops, extractTroopReport, sanitizeTroopState } from './economyTroops.ts';
+import { compareTroops, extractTroopReport, sanitizeTroopState, seedAway } from './economyTroops.ts';
 import { advanceLedger, sanitizeBuildState, sanitizeResearchState, type AdvanceResult } from './economyCommands.ts';
 
 export const RESOURCE_KEYS: readonly ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
@@ -324,7 +324,10 @@ export function reconcileEconomy(
       if (report.vip) ledger.vip = report.vip;
       if (report.daily) ledger.daily = report.daily;
       if (report.research) ledger.research = report.research;
-      if (report.troops) ledger.troops = sanitizeTroopState({ tiers: report.troops.tiers, jobs: report.troops.jobs });
+      if (report.troops) {
+        ledger.troops = sanitizeTroopState({ tiers: report.troops.tiers, jobs: report.troops.jobs, heal: report.troops.heal });
+        if (report.troops.awaySeed) seedAway(ledger.troops, report.troops.awaySeed);
+      }
       applyVipInput(ledger);
       applyResearchInput(ledger);
     }
@@ -352,7 +355,7 @@ export function reconcileEconomy(
               ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
               ...(ledger.daily ? { daily: { ...ledger.daily } } : {}),
               ...(ledger.research ? { research: { active: ledger.research.active, completed: [...ledger.research.completed] } } : {}),
-              ...(ledger.troops ? { troops: { tiers: ledger.troops.tiers, jobs: ledger.troops.jobs }, troopCorrections: {} } : {}),
+              ...(ledger.troops ? { troops: { tiers: ledger.troops.tiers, jobs: ledger.troops.jobs, heal: ledger.troops.heal ?? null }, troopCorrections: {} } : {}),
             }
           : {}),
       },
@@ -519,10 +522,23 @@ export function reconcileEconomy(
   const trackTroops = options.authoritative && report.troops !== undefined;
   const baseTroopsState = prev.troops ? sanitizeTroopState(prev.troops) : undefined;
   if (trackTroops && baseTroopsState) {
+    if (report.troops!.awaySeed) seedAway(baseTroopsState, report.troops!.awaySeed);
     const cmp = compareTroops(baseTroopsState, report.troops!.tiers);
     troopCorrections = cmp.corrections as Record<string, Record<number, number>>;
     const advTroops = adv?.ledger.troops ?? baseTroopsState;
-    finalTroops = { tiers: cmp.tiers, away: cmp.away, jobs: structuredClone(advTroops.jobs) };
+    finalTroops = {
+      tiers: cmp.tiers,
+      away: cmp.away,
+      jobs: structuredClone(advTroops.jobs),
+      heal: structuredClone(advTroops.heal ?? null),
+      ...(baseTroopsState.awaySeeded ? { awaySeeded: true } : {}),
+    };
+    for (const ev of advTroops.justHealed ?? []) {
+      for (const tk of ['slinger', 'clubman', 'dinorider'] as const) {
+        for (let t = 1; t <= 8; t++) finalTroops.tiers[tk][t] = (finalTroops.tiers[tk][t] || 0) + (ev.byTier[tk][t] || 0);
+      }
+    }
+    finalTroops.justHealed = advTroops.justHealed ?? [];
     for (const ev of advTroops.justCompleted ?? []) {
       finalTroops.tiers[ev.troopType][ev.toTier] = (finalTroops.tiers[ev.troopType][ev.toTier] || 0) + ev.count;
     }
@@ -530,7 +546,8 @@ export function reconcileEconomy(
   } else if (adv?.ledger.troops ?? prev.troops) {
     finalTroops = structuredClone(adv?.ledger.troops ?? prev.troops)!;
   } else if (options.authoritative && report.troops) {
-    finalTroops = sanitizeTroopState({ tiers: report.troops.tiers, jobs: report.troops.jobs });
+    finalTroops = sanitizeTroopState({ tiers: report.troops.tiers, jobs: report.troops.jobs, heal: report.troops.heal });
+    if (report.troops.awaySeed) seedAway(finalTroops, report.troops.awaySeed);
   }
   const baseResearch = adv?.ledger.research ?? prev.research;
   const finalResearch = options.authoritative ? (baseResearch ?? report.research) : prev.research;
@@ -603,9 +620,10 @@ export function reconcileEconomy(
               : {}),
             ...(ledger.troops
               ? {
-                  troops: { tiers: ledger.troops.tiers, jobs: ledger.troops.jobs },
+                  troops: { tiers: ledger.troops.tiers, jobs: ledger.troops.jobs, heal: ledger.troops.heal ?? null },
                   ...(trackTroops ? { troopCorrections } : {}),
                   ...(ledger.troops.justCompleted?.length ? { completedTraining: ledger.troops.justCompleted } : {}),
+                  ...(ledger.troops.justHealed?.length ? { completedHealing: ledger.troops.justHealed } : {}),
                 }
               : {}),
           }

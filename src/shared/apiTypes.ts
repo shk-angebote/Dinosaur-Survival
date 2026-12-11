@@ -104,8 +104,30 @@ export interface TroopStateDTO {
   /** Alles, was das Dorf verlassen hat und zurückkehren darf (Rally, Verwundete, Gefallene). */
   away: TroopTiersDTO;
   jobs: Record<'slinger' | 'clubman' | 'dinorider', TroopJobDTO | null>;
+  /** Heilung im Krankenzelt (M4c): ein Auftrag. Die Truppen darin stammen aus `away`. */
+  heal?: HealJobDTO | null;
+  /** true, sobald der Bestand an Verwundeten/Gefallenen aus dem Browser-Bericht einmalig in `away` übernommen wurde. */
+  awaySeeded?: boolean;
   /** Nur für die Antwort: seit dem letzten Aufruf fertig gewordene Aufträge. */
   justCompleted?: CompletedTrainingDTO[];
+  justHealed?: CompletedHealingDTO[];
+}
+
+export interface HealJobDTO {
+  troops: Record<'slinger' | 'clubman' | 'dinorider', number>;
+  /** Herkunftsstufen der Truppen im Auftrag (kommen bei Fertigstellung dorthin zurück). */
+  byTier: TroopTiersDTO;
+  total: number;
+  startedAt: number;
+  endsAt: number;
+  baseDurationMs: number;
+  herbalUsed: number;
+}
+
+export interface CompletedHealingDTO {
+  troops: Record<'slinger' | 'clubman' | 'dinorider', number>;
+  byTier: TroopTiersDTO;
+  total: number;
 }
 
 export interface CompletedTrainingDTO {
@@ -165,7 +187,13 @@ export type EconomyCommandType =
   | 'troop_train'
   | 'troop_upgrade'
   | 'troop_speedup_item'
-  | 'troop_speedup_sapphires';
+  | 'troop_speedup_sapphires'
+  | 'troop_heal_start'
+  | 'troop_heal_finish_free'
+  | 'troop_heal_herbal'
+  | 'troop_heal_speedup_item'
+  | 'troop_heal_speedup_sapphires'
+  | 'troop_revive';
 
 export interface EconomyCommandRequest {
   type: EconomyCommandType;
@@ -181,6 +209,12 @@ export interface EconomyCommandRequest {
   /** Nur für troop_*: Truppentyp (slinger, clubman, dinorider) und bei troop_upgrade die Ausgangsstufe. */
   troopType?: string;
   fromTier?: number;
+  /** Nur troop_heal_start: Verwundete je Truppentyp laut Browser (der Server kürzt auf das, was zurückkehren darf). */
+  injured?: Record<string, number>;
+  /** Nur troop_revive: gewünschte Wiederbelebungen je Truppentyp. */
+  revive?: Record<string, number>;
+  /** Nur troop_heal_herbal: meat, fur oder bones. */
+  paymentId?: string;
 }
 
 /** Belohnung beim Fertigstellen eines Ausbaus. */
@@ -225,8 +259,12 @@ export interface EconomyCommandResponse {
   daily?: DailyLoginDTO;
   research?: ResearchStateDTO;
   completedResearch?: CompletedResearchDTO[];
-  troops?: { tiers: TroopTiersDTO; jobs: TroopStateDTO['jobs'] };
+  troops?: { tiers: TroopTiersDTO; jobs: TroopStateDTO['jobs']; heal?: HealJobDTO | null };
   completedTraining?: CompletedTrainingDTO[];
+  completedHealing?: CompletedHealingDTO[];
+  /** Nur troop_revive. */
+  revived?: Record<string, number>;
+  totemsUsed?: number;
   vipGain?: number;
   dailyReward?: { day: number; sapphires: number; items: Record<string, number> };
 }
@@ -278,7 +316,8 @@ export interface EconomySyncResponse {
   daily?: DailyLoginDTO;
   research?: ResearchStateDTO;
   completedResearch?: CompletedResearchDTO[];
-  troops?: { tiers: TroopTiersDTO; jobs: TroopStateDTO['jobs'] };
+  troops?: { tiers: TroopTiersDTO; jobs: TroopStateDTO['jobs']; heal?: HealJobDTO | null };
+  completedHealing?: CompletedHealingDTO[];
   /** Server-Wert minus Bericht je Truppentyp und Stufe (nur Abweichungen). */
   troopCorrections?: Record<string, Record<number, number>>;
   completedTraining?: CompletedTrainingDTO[];

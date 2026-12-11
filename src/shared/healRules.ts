@@ -1,0 +1,47 @@
+/**
+ * Heilung und Wiederbelebung (M4c): einzige Quelle für Kosten, Dauer, Kräutermedizin und Totem-Regeln.
+ * Browser (gameRuntime.js) und Server (economyCommands.ts) benutzen dieselben Funktionen.
+ */
+import { MAX_LEVEL } from './buildingRules.ts';
+
+/** Betten-Kapazität des Krankenzeltes. */
+export function calcInfirmaryCapacity(level: number): number {
+  const lvl = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Number(level) || 0)));
+  if (lvl <= 0) return 0;
+  return Math.round(300 + (lvl - 1) * 220 + Math.pow(lvl, 1.75) * 55);
+}
+
+export const HEAL_COST_PER_UNIT = { meat: 4, wood: 2 } as const;
+
+export function calcHealing(total: number, infirmaryLevel: number, workers: number) {
+  const t = Math.max(0, Math.floor(total));
+  const speedMult = 1 + Math.max(0, infirmaryLevel - 1) * 0.1 + Math.max(0, workers || 0) * 0.15;
+  const cost = { meat: Math.max(0, t * HEAL_COST_PER_UNIT.meat), wood: Math.max(0, t * HEAL_COST_PER_UNIT.wood) };
+  const cap = calcInfirmaryCapacity(infirmaryLevel);
+  const utilization = cap > 0 ? Math.min(2.5, t / cap) : 1.0;
+  const baseSec = t * 35;
+  const durationSec = t <= 0 ? 0 : Math.max(65, Math.round((baseSec * (1 + utilization * 1.25)) / speedMult));
+  return { cost, durationSec };
+}
+
+export type HerbalId = 'meat' | 'fur' | 'bones';
+
+/** Kräutermedizin: kürzt die Gesamtdauer um 25 %, bezahlt mit Fleisch, Fell oder Knochen. */
+export function calcHerbal(totalCount: number, baseDurationMs: number) {
+  const total = Math.max(1, Number(totalCount || 1));
+  const baseMs = Math.max(1000, Number(baseDurationMs || 1000));
+  return {
+    cutMs: Math.max(1000, Math.round(baseMs * 0.25)),
+    cost: {
+      meat: Math.max(25, Math.round(total * 6)),
+      fur: Math.max(12, Math.round(total * 3)),
+      bones: Math.max(1, Math.ceil(total / 15)),
+    } as Record<HerbalId, number>,
+  };
+}
+
+/** Wie viele Gefallene ein Schamanen-Totem je Friedhofsstufe wiederbelebt. */
+export function graveyardRevivePerTotem(level: number): number {
+  const l = Math.floor(Number(level) || 0);
+  return l <= 0 ? 0 : 5 + l * 3;
+}

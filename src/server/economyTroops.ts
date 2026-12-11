@@ -8,7 +8,7 @@
  *  - mehr gemeldet = nur im Rahmen von "away" erlaubt (Rückkehr, Heilung, Wiederbelebung), der Rest wird abgelehnt
  *  - neue Truppen entstehen nur aus abgeschlossenen Server-Aufträgen
  */
-import type { CompletedTrainingDTO, TroopJobDTO, TroopStateDTO } from '../shared/apiTypes.ts';
+import type { CompletedHealingDTO, CompletedTrainingDTO, HealJobDTO, TroopJobDTO, TroopStateDTO } from '../shared/apiTypes.ts';
 import { TROOP_TYPES, getMaxUnlockedTroopTier, isTroopType, type TroopType } from '../shared/troopRules.ts';
 
 export const MAX_TROOPS_PER_TIER = 10_000_000;
@@ -67,17 +67,107 @@ export function sanitizeTroopState(raw: unknown): TroopStateDTO {
   const jobsRaw = r.jobs && typeof r.jobs === 'object' ? (r.jobs as Record<string, unknown>) : {};
   const jobs = { slinger: null, clubman: null, dinorider: null } as TroopStateDTO['jobs'];
   for (const tk of TROOP_TYPES) jobs[tk] = sanitizeTroopJob(jobsRaw[tk], tk);
-  return { tiers: cleanTiers(r.tiers), away: cleanTiers(r.away), jobs };
+  return {
+    tiers: cleanTiers(r.tiers),
+    away: cleanTiers(r.away),
+    jobs,
+    heal: sanitizeHealJob(r.heal),
+    ...(r.awaySeeded === true ? { awaySeeded: true } : {}),
+  };
+}
+
+const sumTier = (m: TierMap) => Object.values(m).reduce((a, b) => a + b, 0);
+export const awayTotal = (state: TroopStateDTO, tk: TroopType) => sumTier(state.away[tk]);
+
+/** Nimmt bis zu `want` Truppen aus dem Abwesend-Vorrat (niedrigste Stufe zuerst) und gibt die Herkunftsstufen zurück. */
+export function takeFromAway(state: TroopStateDTO, tk: TroopType, want: number): TierMap {
+  const out = emptyTierMap();
+  let rem = Math.max(0, Math.floor(want));
+  for (let t = 1; t <= 8 && rem > 0; t++) {
+    const take = Math.min(state.away[tk][t] || 0, rem);
+    if (take > 0) {
+      state.away[tk][t] -= take;
+      out[t] += take;
+      rem -= take;
+    }
+  }
+  return out;
+}
+
+export function sanitizeHealJob(raw: unknown): HealJobDTO | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const troops = { slinger: 0, clubman: 0, dinorider: 0 };
+  const byTier = emptyTiers();
+  const rawTroops = r.troops && typeof r.troops === 'object' ? (r.troops as Record<string, unknown>) : {};
+  const rawBy = r.byTier && typeof r.byTier === 'object' ? cleanTiers(r.byTier) : undefined;
+  let total = 0;
+  for (const tk of TROOP_TYPES) {
+    const n = Math.floor(Number(rawTroops[tk]));
+    troops[tk] = Number.isFinite(n) && n > 0 ? Math.min(n, MAX_TROOPS_PER_TIER) : 0;
+    byTier[tk] = rawBy ? rawBy[tk] : { ...emptyTierMap(), 1: troops[tk] };
+    total += troops[tk];
+  }
+  const startedAt = Number(r.startedAt);
+  const endsAt = Number(r.endsAt);
+  if (total <= 0 || !Number.isFinite(startedAt) || !Number.isFinite(endsAt)) return null;
+  const base = Number(r.baseDurationMs);
+  const herbal = Math.floor(Number(r.herbalUsed ?? r.herbalUsedCount));
+  return {
+    troops,
+    byTier,
+    total,
+    startedAt,
+    endsAt,
+    baseDurationMs: Number.isFinite(base) && base > 0 ? base : Math.max(1000, endsAt - startedAt),
+    herbalUsed: Number.isFinite(herbal) && herbal > 0 ? herbal : 0,
+  };
+}
+
+/** Bericht über Truppen, die schon außerhalb sind (Verwundete, Gefallene, in Rally): einmalige Startgutschrift. */
+export function extractAwaySeed(blob: unknown): Record<TroopType, number> | undefined {
+  const o = blob && typeof blob === 'object' ? (blob as Record<string, unknown>) : {};
+  if (!o.awaySeed || typeof o.awaySeed !== 'object') return undefined;
+  const raw = o.awaySeed as Record<string, unknown>;
+  const out = { slinger: 0, clubman: 0, dinorider: 0 };
+  for (const tk of TROOP_TYPES) {
+    const n = Math.floor(Number(raw[tk]));
+    out[tk] = Number.isFinite(n) && n > 0 ? Math.min(n, MAX_TROOPS_PER_TIER) : 0;
+  }
+  return out;
+}
+
+/** Übernimmt die Startgutschrift genau einmal (nur den Teil, den `away` noch nicht abdeckt). */
+export function seedAway(state: TroopStateDTO, seed: Record<TroopType, number>): void {
+  if (state.awaySeeded) return;
+  for (const tk of TROOP_TYPES) {
+    const missing = Math.max(0, seed[tk] - awayTotal(state, tk));
+    if (missing > 0) state.away[tk][1] = Math.min(MAX_TROOPS_PER_TIER, (state.away[tk][1] || 0) + missing);
+  }
+  state.awaySeeded = true;
+}
+
+/** Schließt eine fällige Heilung ab: die Truppen kehren in ihre Herkunftsstufe zurück. */
+export function completeHeal(state: TroopStateDTO, nowMs: number): CompletedHealingDTO | null {
+  const job = state.heal;
+  if (!job || job.endsAt > nowMs) return null;
+  for (const tk of TROOP_TYPES) {
+    for (let t = 1; t <= 8; t++) {
+      state.tiers[tk][t] = Math.min(MAX_TROOPS_PER_TIER, (state.tiers[tk][t] || 0) + (job.byTier[tk][t] || 0));
+    }
+  }
+  state.heal = null;
+  return { troops: { ...job.troops }, byTier: structuredClone(job.byTier), total: job.total };
 }
 
 /** Bericht des Browsers: Stufen-Bestände und laufende Aufträge. `undefined`, wenn nichts gemeldet wurde. */
-export function extractTroopReport(blob: unknown): { tiers: Tiers; jobs: TroopStateDTO['jobs'] } | undefined {
+export function extractTroopReport(blob: unknown): { tiers: Tiers; jobs: TroopStateDTO['jobs']; heal: HealJobDTO | null; awaySeed?: Record<TroopType, number> } | undefined {
   const o = blob && typeof blob === 'object' ? (blob as Record<string, unknown>) : {};
   if (!o.troopTiers || typeof o.troopTiers !== 'object') return undefined;
   const jobsRaw = o.activeTrainings && typeof o.activeTrainings === 'object' ? (o.activeTrainings as Record<string, unknown>) : {};
   const jobs = { slinger: null, clubman: null, dinorider: null } as TroopStateDTO['jobs'];
   for (const tk of TROOP_TYPES) jobs[tk] = sanitizeTroopJob(jobsRaw[tk], tk);
-  return { tiers: cleanTiers(o.troopTiers), jobs };
+  return { tiers: cleanTiers(o.troopTiers), jobs, heal: sanitizeHealJob(o.activeHealing), awaySeed: extractAwaySeed(o) };
 }
 
 export interface TroopCompare {

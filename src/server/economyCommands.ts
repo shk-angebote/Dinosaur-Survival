@@ -18,6 +18,7 @@ import type {
   ResearchStateDTO,
   ResourceKey,
   TroopJobDTO,
+  HealJobDTO,
 } from '../shared/apiTypes.ts';
 import { BUILDING_RULES, FREE_FINISH_SEC, calcBuildingCost, calcBuildingDuration } from '../shared/buildingRules.ts';
 import { evaluateBuildingRequirements } from '../shared/buildingRequirements.ts';
@@ -48,7 +49,8 @@ import {
   getTroopUpgradeDurationSec,
   isTroopType,
 } from '../shared/troopRules.ts';
-import { completeTroopJobs, sanitizeTroopState } from './economyTroops.ts';
+import { awayTotal, completeHeal, completeTroopJobs, sanitizeTroopState, takeFromAway } from './economyTroops.ts';
+import { calcHealing, calcHerbal, graveyardRevivePerTotem, type HerbalId } from '../shared/healRules.ts';
 import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
 import { projectEconomy, type ShadowInputs, type ShadowState } from './economyShadow.ts';
 
@@ -256,6 +258,9 @@ export function advanceLedger(prev: EconomyLedgerDTO, uid: string, nowMs: number
     const kept = keepDone ? (prev.troops?.justCompleted ?? []).slice() : [];
     ledger.troops = sanitizeTroopState(ledger.troops);
     ledger.troops.justCompleted = [...kept, ...completeTroopJobs(ledger.troops, nowMs)];
+    const keptHeal = keepDone ? (prev.troops?.justHealed ?? []).slice() : [];
+    const healed = completeHeal(ledger.troops, nowMs);
+    ledger.troops.justHealed = healed ? [...keptHeal, healed] : keptHeal;
   }
   return { ledger, completed };
 }
@@ -293,8 +298,9 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
       : {}),
     ...(ledger.troops
       ? {
-          troops: { tiers: structuredClone(ledger.troops.tiers), jobs: structuredClone(ledger.troops.jobs) },
+          troops: { tiers: structuredClone(ledger.troops.tiers), jobs: structuredClone(ledger.troops.jobs), heal: structuredClone(ledger.troops.heal ?? null) },
           ...(ledger.troops.justCompleted?.length ? { completedTraining: ledger.troops.justCompleted } : {}),
+          ...(ledger.troops.justHealed?.length ? { completedHealing: ledger.troops.justHealed } : {}),
         }
       : {}),
     completed,
@@ -637,6 +643,148 @@ export function executeEconomyCommand(
       ledger: done.ledger,
       response: { ...snapshot(done.ledger, [...completed, ...done.completed], nowMs), sapphiresSpent: cost },
     };
+  }
+
+  if (
+    command.type === 'troop_heal_start' ||
+    command.type === 'troop_heal_finish_free' ||
+    command.type === 'troop_heal_herbal' ||
+    command.type === 'troop_heal_speedup_item' ||
+    command.type === 'troop_heal_speedup_sapphires' ||
+    command.type === 'troop_revive'
+  ) {
+    const troops = ledger.troops;
+    if (!troops) return reject(ledger, completed, nowMs, 'no_troops', 'Truppen noch nicht abgeglichen.');
+
+    if (command.type === 'troop_revive') {
+      const gLvl = ledger.buildings.graveyard?.level ?? 0;
+      const per = graveyardRevivePerTotem(gLvl);
+      if (per <= 0) return reject(ledger, completed, nowMs, 'no_graveyard', 'Errichte zuerst den Friedhof.');
+      const want = command.revive && typeof command.revive === 'object' ? command.revive : {};
+      const plan: Record<string, number> = {};
+      let sum = 0;
+      for (const tk of TROOP_TYPES) {
+        const n = Math.max(0, Math.floor(Number(want[tk]) || 0));
+        const take = Math.min(n, awayTotal(troops, tk));
+        plan[tk] = take;
+        sum += take;
+      }
+      if (sum <= 0) return reject(ledger, completed, nowMs, 'none_revived', 'Keine Gefallenen zum Wiederbeleben.');
+      const totems = Math.ceil(sum / per);
+      const have = ledger.inventory?.shamanTotem ?? 0;
+      if (!ledger.inventory || have < totems) return reject(ledger, completed, nowMs, 'no_totems', 'Nicht genug Schamanen-Totems.');
+      ledger.inventory.shamanTotem = have - totems;
+      for (const tk of TROOP_TYPES) {
+        const back = takeFromAway(troops, tk, plan[tk]);
+        for (let t = 1; t <= 8; t++) troops.tiers[tk][t] = (troops.tiers[tk][t] || 0) + back[t];
+      }
+      return { ledger, response: { ...snapshot(ledger, completed, nowMs), revived: plan, totemsUsed: totems } };
+    }
+
+    const infirmary = ledger.buildings.infirmary ?? { level: 0, workers: 0 };
+
+    if (command.type === 'troop_heal_start') {
+      if (infirmary.level <= 0) return reject(ledger, completed, nowMs, 'no_infirmary', 'Errichte zuerst das Krankenzelt.');
+      if (troops.heal) return reject(ledger, completed, nowMs, 'busy', 'Im Krankenzelt läuft bereits eine Heilung.');
+      const want = command.injured && typeof command.injured === 'object' ? command.injured : {};
+      const plan = { slinger: 0, clubman: 0, dinorider: 0 };
+      let total = 0;
+      for (const tk of TROOP_TYPES) {
+        const n = Math.max(0, Math.floor(Number(want[tk]) || 0));
+        plan[tk] = Math.min(n, awayTotal(troops, tk));
+        total += plan[tk];
+      }
+      if (total <= 0) return reject(ledger, completed, nowMs, 'no_wounded', 'Keine Verwundeten zum Heilen.');
+      const calc = calcHealing(total, infirmary.level, infirmary.workers);
+      for (const [res, amt] of Object.entries(calc.cost)) {
+        if ((ledger.resources[res as ResourceKey] ?? 0) + COST_TOLERANCE < amt) {
+          return reject(ledger, completed, nowMs, 'cost', 'Nicht genügend Ressourcen.');
+        }
+      }
+      for (const key of RESOURCE_KEYS) {
+        const amt = (calc.cost as Record<string, number>)[key] || 0;
+        if (amt > 0) ledger.resources[key] = Math.max(0, ledger.resources[key] - amt);
+      }
+      const byTier = { slinger: {}, clubman: {}, dinorider: {} } as HealJobDTO['byTier'];
+      for (const tk of TROOP_TYPES) byTier[tk] = takeFromAway(troops, tk, plan[tk]);
+      troops.heal = {
+        troops: plan,
+        byTier,
+        total,
+        startedAt: nowMs,
+        endsAt: nowMs + calc.durationSec * 1000,
+        baseDurationMs: calc.durationSec * 1000,
+        herbalUsed: 0,
+      };
+      return { ledger, response: { ...snapshot(ledger, completed, nowMs), trainedCount: total } };
+    }
+
+    const job = troops.heal;
+    if (!job) return reject(ledger, completed, nowMs, 'no_job', 'Keine laufende Heilung.');
+    const finishNow = () => {
+      const done = advanceLedger(ledger, uid, nowMs, true);
+      return { done, snap: snapshot(done.ledger, [...completed, ...done.completed], nowMs) };
+    };
+
+    if (command.type === 'troop_heal_finish_free') {
+      const freeSec = Math.max(FREE_FINISH_SEC, Math.min(3600, Number(ctx.freeFinishSec) || 0));
+      if (Math.ceil((job.endsAt - nowMs) / 1000) > freeSec) {
+        return reject(ledger, completed, nowMs, 'too_long', 'Zu lange für das kostenlose Fertigstellen.');
+      }
+      job.endsAt = nowMs;
+      const f = finishNow();
+      return { ledger: f.done.ledger, response: f.snap };
+    }
+
+    if (command.type === 'troop_heal_herbal') {
+      const pay = command.paymentId as HerbalId;
+      if (pay !== 'meat' && pay !== 'fur' && pay !== 'bones') return reject(ledger, completed, nowMs, 'invalid_payment', 'Ungültige Bezahlung.');
+      const herbal = calcHerbal(job.total, job.baseDurationMs);
+      const cost = herbal.cost[pay];
+      if (pay === 'bones') {
+        const have = ledger.inventory?.bones ?? 0;
+        if (!ledger.inventory || have < cost) return reject(ledger, completed, nowMs, 'cost', 'Nicht genug Knochen.');
+        ledger.inventory.bones = have - cost;
+      } else {
+        if ((ledger.resources[pay] ?? 0) + COST_TOLERANCE < cost) return reject(ledger, completed, nowMs, 'cost', 'Nicht genügend Ressourcen.');
+        ledger.resources[pay] = Math.max(0, ledger.resources[pay] - cost);
+      }
+      job.startedAt -= herbal.cutMs;
+      job.endsAt -= herbal.cutMs;
+      job.herbalUsed += 1;
+      const f = finishNow();
+      return { ledger: f.done.ledger, response: { ...f.snap, herbalCut: herbal.cutMs } as EconomyCommandResponse };
+    }
+
+    if (command.type === 'troop_heal_speedup_item') {
+      const def = typeof command.itemId === 'string' ? SPEEDUP_ITEMS[command.itemId] : undefined;
+      if (!def || def.seconds <= 0) return reject(ledger, completed, nowMs, 'invalid_item', 'Ungültiger Beschleuniger.');
+      if (def.target !== 'general' && def.target !== 'heal') {
+        return reject(ledger, completed, nowMs, 'wrong_item', 'Beschleuniger passt nicht zur Heilung.');
+      }
+      if (ledger.inventory) {
+        const have = ledger.inventory[command.itemId as string] || 0;
+        if (have < 1) return reject(ledger, completed, nowMs, 'no_item', 'Dieser Beschleuniger ist nicht im Rucksack.');
+        ledger.inventory[command.itemId as string] = have - 1;
+      }
+      const remSec = Math.ceil(Math.max(0, job.endsAt - nowMs) / 1000);
+      job.endsAt -= def.seconds * 1000;
+      const f = finishNow();
+      return {
+        ledger: f.done.ledger,
+        response: { ...f.snap, usedItemSec: def.seconds, excessSec: Math.max(0, def.seconds - remSec) },
+      };
+    }
+
+    // troop_heal_speedup_sapphires
+    const remSec = Math.max(0, (job.endsAt - nowMs) / 1000);
+    const cost = Math.max(1, Math.ceil(remSec / SAPPHIRE_SECONDS_PER_UNIT));
+    const have = ledger.sapphires ?? 0;
+    if (have < cost) return reject(ledger, completed, nowMs, 'sapphires', 'Nicht genügend Saphire.');
+    ledger.sapphires = have - cost;
+    job.endsAt = nowMs;
+    const f = finishNow();
+    return { ledger: f.done.ledger, response: { ...f.snap, sapphiresSpent: cost } };
   }
 
   if (command.type === 'vip_use_token') {
