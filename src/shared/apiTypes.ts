@@ -67,7 +67,7 @@ export interface EconomyLedgerDTO {
     isVolcanoRuler: boolean;
   };
   /** Verbrauchte Gutschrift-Kontingente pro Grund-Code im aktuellen Ein-Stunden-Fenster. */
-  usage: Record<string, { windowStartMs: number; used: Record<ResourceKey, number>; items?: Record<string, number> }>;
+  usage: Record<string, { windowStartMs: number; used: Record<ResourceKey, number>; items?: Record<string, number>; sapphires?: number }>;
   /** Zuletzt gesehene Gutschrift-Kennungen (gegen Doppelzählung bei Wiederholung). */
   seenClaimIds: string[];
   /** Bauschleifen (M3a). Fehlt bei alten Büchern, dann gilt der Browser noch als Quelle. */
@@ -140,6 +140,8 @@ export interface EconomyClaimDTO {
   amounts: Partial<Record<ResourceKey, number>>;
   /** Gutgeschriebene Gegenstände (M3b), Kennung -> Anzahl. */
   items?: Record<string, number>;
+  /** Gutgeschriebene Saphire (M3c). */
+  sapphires?: number;
 }
 
 export interface EconomySyncRequest {
@@ -171,6 +173,8 @@ export interface EconomySyncResponse {
   /** M3b: maßgeblicher Rucksack und Differenz zum gemeldeten Rucksack (ohne Belohnungen aus `completed`). */
   inventory?: Record<string, number>;
   inventoryCorrections?: Record<string, number>;
+  /** M3c: Serverwert minus gemeldeter Saphir-Bestand (ohne Bau-Belohnungen aus `completed`), nie positiv. */
+  sapphireCorrection?: number;
   error?: string;
 }
 

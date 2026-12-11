@@ -56,6 +56,22 @@ export const ITEM_CLAIM_LIMITS_PER_HOUR: Record<string, number> = {
 };
 /** Gegenstände mit hohen Mengen (Heldenerfahrung): Mindestgrenze pro Stunde, unabhängig vom Grund-Code. */
 export const ITEM_LIMIT_FLOOR: Record<string, number> = { heroXp: 200_000 };
+/** Obergrenzen für gutgeschriebene Saphire pro Grund-Code und Stunde (M3c, Übergangslösung bis M5). */
+export const SAPPHIRE_CLAIM_LIMITS_PER_HOUR: Record<string, number> = {
+  daily_reward: 300,
+  mailbox: 2_000,
+  gift_code: 2_000,
+  research_reward: 20,
+  expedition_loot: 100,
+  world_loot: 100,
+  volcano_loot: 100,
+  hunt_loot: 100,
+  trade: 0,
+  crate: 0,
+  hero_cave: 0,
+  refund: 500,
+  other: 10,
+};
 export const MAX_ITEM_KINDS = 300;
 const MAX_ITEM_QTY = 1_000_000;
 const ITEM_ID_PATTERN = /^[A-Za-z0-9_-]{1,48}$/;
@@ -96,7 +112,14 @@ export function sanitizeClaims(raw: unknown): EconomyClaimDTO[] {
       if (Number.isFinite(n) && n > 0) amounts[key] = Math.min(n, MAX_CLAIM_AMOUNT);
     }
     const items = sanitizeInventory(c.items);
-    out.push({ id: c.id, reason, amounts, ...(items && Object.keys(items).length > 0 ? { items } : {}) });
+    const sapN = Math.floor(Number(c.sapphires));
+    out.push({
+      id: c.id,
+      reason,
+      amounts,
+      ...(items && Object.keys(items).length > 0 ? { items } : {}),
+      ...(Number.isFinite(sapN) && sapN > 0 ? { sapphires: Math.min(sapN, MAX_ITEM_QTY) } : {}),
+    });
   }
   return out;
 }
@@ -158,10 +181,12 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
       }
       const start = Number(u.windowStartMs);
       const itemsUsed = sanitizeInventory(u.items);
+      const sapUsed = Math.floor(Number(u.sapphires));
       if (Number.isFinite(start) && start > 0) {
         ledger.usage[reason.slice(0, 40)] = {
           windowStartMs: start,
           used,
+          ...(Number.isFinite(sapUsed) && sapUsed > 0 ? { sapphires: sapUsed } : {}),
           ...(itemsUsed && Object.keys(itemsUsed).length > 0 ? { items: itemsUsed } : {}),
         };
       }
@@ -287,6 +312,11 @@ export function reconcileEconomy(
   const trackInv = options.authoritative && invReport !== undefined;
   const adoptingInv = trackInv && prev.inventory === undefined;
   const baseInv: Record<string, number> | null = trackInv ? { ...(prev.inventory ?? invReport) } : null;
+  // M3c: Saphire genauso (Basis + zugelassene Gutschriften; Bau-Belohnungen kommen danach dazu)
+  const sapReport = report.sapphires;
+  const trackSap = options.authoritative && sapReport !== undefined;
+  const adoptingSap = trackSap && prev.sapphires === undefined;
+  let baseSap: number | null = trackSap ? (prev.sapphires ?? sapReport!) : null;
 
   // 2. Gutschriften prüfen
   const usage = structuredClone(prev.usage);
@@ -313,6 +343,18 @@ export function reconcileEconomy(
 
     let wanted = 0;
     let granted = 0;
+    if (claim.sapphires) {
+      wanted += claim.sapphires;
+      if (baseSap === null || adoptingSap) {
+        granted += claim.sapphires;
+      } else {
+        const sapLimit = SAPPHIRE_CLAIM_LIMITS_PER_HOUR[reasonKey] ?? 0;
+        const allowedSap = Math.max(0, Math.min(claim.sapphires, sapLimit - (u.sapphires || 0)));
+        u.sapphires = (u.sapphires || 0) + allowedSap;
+        baseSap += allowedSap;
+        granted += allowedSap;
+      }
+    }
     for (const [itemId, qty] of Object.entries(claim.items || {})) {
       wanted += qty;
       if (!baseInv || adoptingInv) {
@@ -379,6 +421,19 @@ export function reconcileEconomy(
     finalInv = { ...prev.inventory };
   }
 
+  // M3c: Saphire vergleichen, danach Bau-Belohnungen addieren
+  let finalSap: number | undefined;
+  let sapphireCorrection = 0;
+  if (baseSap !== null && sapReport !== undefined) {
+    const fin = Math.min(sapReport, baseSap);
+    sapphireCorrection = fin - sapReport;
+    finalSap = fin + (adv ? adv.completed.reduce((a, c) => a + c.rewards.sapphires, 0) : 0);
+  } else if (typeof adv?.ledger.sapphires === 'number') {
+    finalSap = adv.ledger.sapphires;
+  } else if (typeof prev.sapphires === 'number') {
+    finalSap = prev.sapphires;
+  }
+
   const ledger: EconomyLedgerDTO = {
     atMs: nowMs,
     resources: finalRes,
@@ -404,11 +459,7 @@ export function reconcileEconomy(
         : prev.build
           ? { build: structuredClone(prev.build) }
           : {}),
-    ...(report.sapphires !== undefined
-      ? { sapphires: report.sapphires }
-      : typeof prev.sapphires === 'number'
-        ? { sapphires: prev.sapphires }
-        : {}),
+    ...(finalSap !== undefined ? { sapphires: finalSap } : {}),
   };
 
   const corrections = zero();
@@ -433,6 +484,7 @@ export function reconcileEconomy(
             completed: adv ? adv.completed : [],
             sapphires: ledger.sapphires,
             ...(trackInv && finalInv ? { inventory: { ...finalInv }, inventoryCorrections: invCorrections } : {}),
+            ...(trackSap ? { sapphireCorrection } : {}),
           }
         : {}),
     },

@@ -47,6 +47,14 @@ export function cleanItems(raw: unknown): Record<string, number> {
  * Wendet die Rucksack-Korrektur des Servers (Serverwert minus gemeldeter Wert) als Differenz an.
  * Ergebnis nie negativ. Gibt nur geänderte Einträge zurück.
  */
+/** Wendet die Saphir-Korrektur als Differenz an (nie negativ). */
+export function applySapphireCorrection(balance: number, correction: unknown): number | null {
+  const c = Math.round(Number(correction));
+  if (!Number.isFinite(c) || c === 0) return null;
+  const cur = Number.isFinite(Number(balance)) ? Number(balance) : 0;
+  return Math.max(0, cur + c);
+}
+
 export function applyInventoryCorrections(inventory: Record<string, number>, corrections: unknown): Record<string, number> {
   const changed: Record<string, number> = {};
   if (!isObject(corrections)) return changed;
@@ -71,9 +79,17 @@ export function normalizePendingClaims(raw: unknown): EconomyClaimDTO[] {
     if (!id || id.length > CLAIM_ID_MAX_LENGTH || !reason || seen.has(id)) continue;
     const amounts = cleanAmounts(item.amounts);
     const items = cleanItems(item.items);
-    if (Object.keys(amounts).length === 0 && Object.keys(items).length === 0) continue;
+    const sap = Math.floor(Number(item.sapphires));
+    const hasSap = Number.isFinite(sap) && sap > 0;
+    if (Object.keys(amounts).length === 0 && Object.keys(items).length === 0 && !hasSap) continue;
     seen.add(id);
-    out.push({ id, reason, amounts, ...(Object.keys(items).length > 0 ? { items } : {}) });
+    out.push({
+      id,
+      reason,
+      amounts,
+      ...(Object.keys(items).length > 0 ? { items } : {}),
+      ...(hasSap ? { sapphires: sap } : {}),
+    });
   }
   return out.slice(-MAX_PENDING_CLAIMS);
 }
@@ -95,15 +111,23 @@ export function makeClaimId(playerKey: string, nowMs: number, counter: number): 
  */
 export function addClaim(
   pending: readonly EconomyClaimDTO[],
-  claim: { id: string; reason: string; amounts: unknown; items?: unknown }
+  claim: { id: string; reason: string; amounts: unknown; items?: unknown; sapphires?: unknown }
 ): EconomyClaimDTO[] {
   const amounts = cleanAmounts(claim.amounts);
   const items = cleanItems(claim.items);
-  if (Object.keys(amounts).length === 0 && Object.keys(items).length === 0) return [...pending];
+  const sap = Math.floor(Number(claim.sapphires));
+  const hasSap = Number.isFinite(sap) && sap > 0;
+  if (Object.keys(amounts).length === 0 && Object.keys(items).length === 0 && !hasSap) return [...pending];
   if (pending.some((c) => c.id === claim.id)) return [...pending];
   return [
     ...pending,
-    { id: claim.id, reason: claim.reason, amounts, ...(Object.keys(items).length > 0 ? { items } : {}) },
+    {
+      id: claim.id,
+      reason: claim.reason,
+      amounts,
+      ...(Object.keys(items).length > 0 ? { items } : {}),
+      ...(hasSap ? { sapphires: sap } : {}),
+    },
   ].slice(-MAX_PENDING_CLAIMS);
 }
 

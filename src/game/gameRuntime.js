@@ -6,6 +6,7 @@ import {
   addClaim,
   applyCorrections,
   applyInventoryCorrections,
+  applySapphireCorrection,
   cleanAmounts as cleanClaimAmounts,
   makeClaimId,
   normalizePendingClaims,
@@ -2701,6 +2702,29 @@ export function initGameRuntime(hooks = {}) {
           return clean;
         }
 
+        // M3c: Saphire als Claim vormerken
+        function queueSapphireClaim(qty, reason) {
+          const n = Math.floor(Number(qty));
+          if (!(n > 0)) return;
+          let playerKey = 'p';
+          try {
+            const session =
+              window.DinoMultiplayer && typeof window.DinoMultiplayer.getSession === 'function'
+                ? window.DinoMultiplayer.getSession()
+                : null;
+            playerKey = (session && session.uid) || getImmutablePlayerId() || 'p';
+          } catch (e) {
+            // Kennung bleibt 'p'
+          }
+          economyClaimCounter += 1;
+          state.pendingEconomyClaims = addClaim(normalizePendingClaims(state.pendingEconomyClaims), {
+            id: makeClaimId(playerKey, gameNow(), economyClaimCounter),
+            reason: String(reason || 'other'),
+            amounts: {},
+            sapphires: n
+          });
+        }
+
         // M3b: Gegenstände als Claim vormerken (gleiche Warteschlange wie Ressourcen).
         function queueItemClaim(itemId, qty, reason) {
           const n = Math.floor(Number(qty));
@@ -2800,7 +2824,7 @@ export function initGameRuntime(hooks = {}) {
           for (const c of completed) {
             const rw = c.rewards || {};
             for (const [itemId, qty] of Object.entries(rw.items || {})) addInventoryItem(itemId, qty, false);
-            if (rw.sapphires > 0) addSapphires(rw.sapphires);
+            if (rw.sapphires > 0) addSapphires(rw.sapphires, false);
             const bName = BUILDINGS[c.buildingId] ? BUILDINGS[c.buildingId].name : c.buildingId;
             SoundFX.play('complete');
             showToast(`${bName} erreicht Stufe ${c.level}! (+1 Knochen, +Saphire)`, 'ok');
@@ -5086,10 +5110,12 @@ export function initGameRuntime(hooks = {}) {
           return Math.max(0, Math.floor(Number(state && state.sapphires ? state.sapphires : 0)));
         }
 
-        function addSapphires(amount) {
+        // reason: Grund-Code für den Server (M3c). false = kommt bereits vom Server (kein Claim).
+        function addSapphires(amount, reason = 'other') {
           const n = Math.floor(Number(amount || 0));
           if (!Number.isFinite(n) || n <= 0) return;
           state.sapphires = getSapphireBalance() + n;
+          if (reason !== false) queueSapphireClaim(n, reason);
         }
 
         function getSapphireInstantCost(remSec) {
@@ -5333,7 +5359,7 @@ export function initGameRuntime(hooks = {}) {
           state.activeResearch = null;
           addInventoryItem('bones', 1, 'research_reward');
           addInventoryItem('heroXp', 120, 'research_reward');
-          addSapphires(5);
+          addSapphires(5, 'research_reward');
           const tech = RESEARCH_LIST.find((t) => t.id === techId);
           return tech ? tech.name : techId;
         }
@@ -19339,7 +19365,7 @@ export function initGameRuntime(hooks = {}) {
           const activeDay = getDailyLoginActiveDay();
           const reward = DAILY_LOGIN_REWARDS.find((r) => r.day === activeDay) || DAILY_LOGIN_REWARDS[0];
 
-          addSapphires(reward.sapphires);
+          addSapphires(reward.sapphires, 'daily_reward');
           const pkgNames = [];
           for (const pkg of reward.packages) {
             addInventoryItem(pkg.itemId, pkg.count, 'daily_reward');
@@ -23363,12 +23389,15 @@ export function initGameRuntime(hooks = {}) {
                 for (const [iid, value] of Object.entries(invChanged)) {
                   state.inventory[iid] = value;
                 }
+                // M3c: Saphir-Korrektur (nur Differenz)
+                const sapNew = applySapphireCorrection(getSapphireBalance(), response.sapphireCorrection);
+                if (sapNew !== null) state.sapphires = sapNew;
                 const before = Array.isArray(state.pendingEconomyClaims) ? state.pendingEconomyClaims.length : 0;
                 state.pendingEconomyClaims = removeAcknowledged(
                   normalizePendingClaims(state.pendingEconomyClaims),
                   response.acknowledgedClaimIds
                 );
-                if (Object.keys(invChanged).length > 0) renderAll();
+                if (Object.keys(invChanged).length > 0 || sapNew !== null) renderAll();
                 if (Object.keys(changed).length > 0 || Object.keys(invChanged).length > 0 || state.pendingEconomyClaims.length !== before) {
                   saveState({ localOnly: true });
                 }
@@ -24352,7 +24381,7 @@ export function initGameRuntime(hooks = {}) {
         }
         const sap = Math.max(0, Math.floor(Number(payload.sapphires || 0)));
         if (sap > 0) {
-          addSapphires(sap);
+          addSapphires(sap, 'mailbox');
           changed = true;
         }
         if (Array.isArray(payload.items) && payload.items.length > 0) {

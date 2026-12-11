@@ -155,3 +155,9 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 - Der Browser meldet `state.inventory` bei jedem Abgleich. Jede Gutschrift eines Gegenstands (`addInventoryItem(id, anzahl, grund)`) wird als Claim mit `items` vorgemerkt (Grund-Codes wie bei Ressourcen, zusätzlich `research_reward`). Gegenstände, die der Server selbst gutgeschrieben hat (Bau-Belohnungen), werden mit `false` ohne Claim angelegt.
 - Rucksack-Korrektur (`inventoryCorrections`) wird als Differenz angewendet, nie als Gesamtwert.
 - Neuer Befehl `open_crate` (`itemId`, `count`): Der Server zieht die Kisten aus dem Server-Rucksack ab und schreibt die Rohstoffe gut (`crateGain`, `crateCount`). Fehlercodes: `invalid_item`, `no_inventory`, `no_item`. Kisten-Tabelle: `CRATE_DEFS` in `economyCommands.ts` (muss mit `INVENTORY_ITEMS` in `gameRuntime.js` übereinstimmen).
+
+## Saphire im Wirtschaftsbuch (M3c Etappe 1)
+
+- Claims dürfen `sapphires` enthalten (Limits pro Grund-Code und Stunde: `SAPPHIRE_CLAIM_LIMITS_PER_HOUR`). Der Browser meldet `state.sapphires`: weniger = Ausgabe, mehr ohne Gutschrift = abgelehnt. Antwort: `sapphireCorrection` (Serverwert minus gemeldeter Wert, nie positiv, ohne Bau-Belohnungen). Der Browser wendet nur die Differenz an.
+- Bau-Belohnungen (Saphire) schreibt der Server selbst gut (`addSapphires(n, false)` im Browser, kein Claim). Browser-Gründe: `daily_reward`, `mailbox`, `research_reward`.
+- Noch offen für M3c: VIP-Punkte und Tagesbelohnung als Server-Befehle, Saphir-Ausgaben außerhalb des Bauens (Forschung, Ausbildung, Heilung, Umbenennen) als Befehle (kommt mit M4).
