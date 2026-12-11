@@ -56,14 +56,21 @@ test('Kampf: Sieg schaltet die nächste Stufe frei und schreibt Erstbelohnung gu
   assert.equal(r.response.explorationRewards.items.heroXp, rw.items.heroXp);
 });
 
-test('Kampf: Niederlage bringt keine Belohnung und keine neue Stufe', () => {
-  const l = first();
-  const r = cmd(l, { type: 'exploration_fight', squadPower: 1, heroes: [] });
-  assert.equal(r.response.ok, true);
-  assert.equal(r.response.explorationResult.victory, false);
-  assert.equal(r.ledger.exploration.highestCleared, 0);
-  assert.equal(r.ledger.exploration.battles, 1);
-  assert.equal(r.ledger.inventory.bones, 1);
+test('Kampf: Niederlage bringt keine Belohnung und keine neue Stufe (Kampf würfelt, daher viele Versuche)', () => {
+  let defeats = 0;
+  for (let i = 0; i < 40; i++) {
+    const l = first();
+    const r = cmd(l, { type: 'exploration_fight', squadPower: 1, heroes: [] });
+    assert.equal(r.response.ok, true);
+    assert.equal(r.ledger.exploration.battles, 1);
+    if (!r.response.explorationResult.victory) {
+      defeats++;
+      assert.equal(r.ledger.exploration.highestCleared, 0);
+      assert.equal(r.ledger.inventory.bones, 1);
+      assert.equal(r.response.explorationRewards, undefined);
+    }
+  }
+  assert.ok(defeats >= 30, 'Truppstärke 1 verliert fast immer');
 });
 
 test('Kampf: Stufe bestimmt der Server, nicht der Browser; ohne Trupp keine Anfrage', () => {
