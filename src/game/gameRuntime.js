@@ -2769,6 +2769,60 @@ export function initGameRuntime(hooks = {}) {
           return changed;
         }
 
+        // M4b: Truppen-Aufträge und fertige Ausbildungen kommen vom Server (Ereignisse werden einmalig gebucht).
+        function mirrorTroops(resp) {
+          if (!resp || !state) return false;
+          let changed = false;
+          if (resp.troops && resp.troops.jobs) {
+            const slots = ensureActiveTrainings();
+            for (const tk of ['slinger', 'clubman', 'dinorider']) {
+              const j = resp.troops.jobs[tk];
+              slots[tk] = j ? { ...j } : null;
+            }
+            changed = true;
+          }
+          for (const ev of Array.isArray(resp.completedTraining) ? resp.completedTraining : []) {
+            if (!TROOP_DEFS[ev.troopType]) continue;
+            ensureTroopTiers();
+            const n = Math.max(0, Math.floor(Number(ev.count) || 0));
+            state.troops[ev.troopType] = (state.troops[ev.troopType] || 0) + n;
+            state.troopTiers[ev.troopType][ev.toTier] = (state.troopTiers[ev.troopType][ev.toTier] || 0) + n;
+            SoundFX.play('horn');
+            showToast(`Ausbildung fertig: +${n} ${TROOP_DEFS[ev.troopType].name}!`, 'ok');
+            pushVillageNotice({
+              key: `train-${ev.troopType}`,
+              kind: 'train',
+              title: 'Ausbildung abgeschlossen',
+              detail: `+${fmtNum(n)} ${TROOP_DEFS[ev.troopType].name} einsatzbereit!`,
+              pct: 100,
+              done: true
+            });
+            changed = true;
+          }
+          return changed;
+        }
+
+        // Korrektur aus dem Abgleich: nur die Differenz je Stufe addieren.
+        function applyTroopCorrections(corrections) {
+          if (!corrections || typeof corrections !== 'object') return false;
+          let changed = false;
+          ensureTroopTiers();
+          for (const [tk, diffs] of Object.entries(corrections)) {
+            if (!TROOP_DEFS[tk] || !diffs) continue;
+            for (const [tierStr, d] of Object.entries(diffs)) {
+              const tier = Number(tierStr);
+              const delta = Math.floor(Number(d));
+              if (!(tier >= 1 && tier <= 8) || !Number.isFinite(delta) || delta === 0) continue;
+              const cur = state.troopTiers[tk][tier] || 0;
+              const next = Math.max(0, cur + delta);
+              state.troopTiers[tk][tier] = next;
+              state.troops[tk] = Math.max(0, (state.troops[tk] || 0) + (next - cur));
+              changed = true;
+            }
+          }
+          return changed;
+        }
+
         // Gemeinsamer Abschluss der VIP-Aktionen (Server hat bereits gebucht): Ton, Meldung, Speichern.
         function finishVipAction(infoBefore, gain, normalToast) {
           const infoAfter = getVipInfo();
@@ -2794,6 +2848,11 @@ export function initGameRuntime(hooks = {}) {
         function applyServerEconomy(resp) {
           if (!resp || !state) return;
           mirrorVipDaily(resp);
+          if (mirrorTroops(resp)) {
+            saveState({ localOnly: true });
+            renderAll();
+            if (openSheet) renderSheet();
+          }
           if (mirrorResearch(resp)) {
             saveState({ localOnly: true });
             renderAll();
@@ -3986,11 +4045,11 @@ export function initGameRuntime(hooks = {}) {
           const remSec = Math.ceil(remMs / 1000);
           const itemSec = Math.max(1, Number(itemDef.seconds) || 0);
 
-          if ((kind === 'build' || kind === 'research') && isServerManaged()) {
+          if ((kind === 'build' || kind === 'research' || kind === 'train') && isServerManaged()) {
             if (buildCommandBusy) return { ok: false, finished: false, message: 'Bitte einen Moment warten …' };
             buildCommandBusy = true;
             const jobBuildingId = active.job.buildingId;
-            runServerCommand({ type: kind === 'research' ? 'research_speedup_item' : 'build_speedup_item', itemId, buildingId: jobBuildingId }, (resp) => {
+            runServerCommand({ type: kind === 'research' ? 'research_speedup_item' : kind === 'train' ? 'troop_speedup_item' : 'build_speedup_item', itemId, buildingId: jobBuildingId, troopType: kind === 'train' ? active.targetId : undefined }, (resp) => {
               if (!resp.ok) return;
               state.inventory[itemId] = Math.max(0, Number(state.inventory[itemId] || 0) - 1);
               applyServerEconomy(resp);
@@ -4378,6 +4437,28 @@ export function initGameRuntime(hooks = {}) {
             showToast('Nicht genügend Ressourcen für diese Ausbildungsmenge.', 'err');
             return;
           }
+          if (isServerManaged()) {
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            runServerCommand({ type: 'troop_train', troopType, count }, (resp) => {
+              if (!resp.ok) return;
+              payCost(getTroopTrainingCost(troopType, Number(resp.trainedCount) || count, bLvl));
+              applyServerEconomy(resp);
+            })
+              .then((resp) => {
+                if (resp.ok) {
+                  SoundFX.play('build');
+                  showToast(`${Number(resp.trainedCount) || count}× ${def.name} werden ausgebildet!`, 'ok');
+                } else {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
+            return;
+          }
           payCost(cost);
           const dur = getTroopTrainingDurationSec(troopType, count, bLvl);
           const trainedTier = getMaxUnlockedTroopTier(bLvl);
@@ -4446,6 +4527,34 @@ export function initGameRuntime(hooks = {}) {
             const msg = 'Nicht genügend Ressourcen für diese Soldaten-Aufwertung.';
             showToast(msg, 'err');
             return { ok: false, message: msg };
+          }
+
+          if (isServerManaged()) {
+            if (buildCommandBusy) return { ok: false, message: 'Bitte einen Moment warten …' };
+            buildCommandBusy = true;
+            runServerCommand({ type: 'troop_upgrade', troopType, fromTier, count }, (resp) => {
+              if (!resp.ok) return;
+              const n = Math.max(1, Number(resp.trainedCount) || count);
+              payCost(getTroopUpgradeCost(troopType, fromTier, maxTier, n, bLvl));
+              const tiersNow = ensureTroopTiers()[troopType];
+              tiersNow[fromTier] = Math.max(0, (tiersNow[fromTier] || 0) - n);
+              state.troops[troopType] = Math.max(0, (state.troops[troopType] || 0) - n);
+              upgradeAmountDraft[troopType] = n;
+              applyServerEconomy(resp);
+            })
+              .then((resp) => {
+                if (resp.ok) {
+                  SoundFX.play('build');
+                  showToast(`${def.name} werden von St. ${fromTier} auf Max. St. ${maxTier} aufgewertet!`, 'ok');
+                } else {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
+            return { ok: true, count, fromTier, toTier: maxTier, pending: true, message: 'Wird beim Server ausgeführt …' };
           }
 
           payCost(cost);
@@ -5203,11 +5312,11 @@ export function initGameRuntime(hooks = {}) {
             return false;
           }
 
-          if ((kind === 'build' || kind === 'research') && isServerManaged()) {
+          if ((kind === 'build' || kind === 'research' || kind === 'train') && isServerManaged()) {
             if (buildCommandBusy) return false;
             buildCommandBusy = true;
             const jobId = kind === 'build' ? (getAllActiveBuilds().find((e) => e.slot === buildSlot) || {}).job : null;
-            runServerCommand({ type: kind === 'research' ? 'research_speedup_sapphires' : 'build_speedup_sapphires', buildingId: jobId ? jobId.buildingId : undefined }, (resp) => {
+            runServerCommand({ type: kind === 'research' ? 'research_speedup_sapphires' : kind === 'train' ? 'troop_speedup_sapphires' : 'build_speedup_sapphires', buildingId: jobId ? jobId.buildingId : undefined, troopType: kind === 'train' ? targetId : undefined }, (resp) => {
               if (!resp.ok) return;
               state.sapphires = Math.max(0, getSapphireBalance() - (Number(resp.sapphiresSpent) || 0));
               applyServerEconomy(resp);
@@ -7943,7 +8052,7 @@ export function initGameRuntime(hooks = {}) {
             const name = finishActiveResearch();
             if (name) report.completedResearch.push(name);
           }
-          finishReadyTrainings(now);
+          if (!isServerManaged()) finishReadyTrainings(now);
           if (state.activeHealing && now >= state.activeHealing.endsAt) {
             finishActiveHealing();
           }
@@ -8077,7 +8186,8 @@ export function initGameRuntime(hooks = {}) {
           }
 
           // Aktive Truppen-Ausbildungen fertig? (alle 3 Kasernen parallel)
-          const finishedTrainings = finishReadyTrainings(now);
+          if (isServerManaged() && getAllActiveTrainings().some((j) => now >= j.endsAt)) requestServerSyncSoon();
+          const finishedTrainings = isServerManaged() ? [] : finishReadyTrainings(now);
           if (finishedTrainings.length > 0) {
             SoundFX.play('horn');
             for (const tr of finishedTrainings) {
@@ -23510,6 +23620,18 @@ export function initGameRuntime(hooks = {}) {
                     inventory: { ...(state.inventory || {}) },
                     completedTechs: Array.isArray(state.completedTechs) ? [...state.completedTechs] : [],
                     activeResearch: state.activeResearch ? { ...state.activeResearch } : null,
+                    troopTiers: (() => {
+                      ensureTroopTiers();
+                      const out = {};
+                      for (const tk of ['slinger', 'clubman', 'dinorider']) out[tk] = { ...state.troopTiers[tk] };
+                      return out;
+                    })(),
+                    activeTrainings: (() => {
+                      const slots = ensureActiveTrainings();
+                      const out = {};
+                      for (const tk of ['slinger', 'clubman', 'dinorider']) out[tk] = slots[tk] ? { ...slots[tk] } : null;
+                      return out;
+                    })(),
                     vipPoints: getVipPoints(),
                     vipDailyClaimDate: state.vipDailyClaimDate || null,
                     dailyLogin: state.dailyLogin ? { ...state.dailyLogin } : undefined
@@ -23538,13 +23660,14 @@ export function initGameRuntime(hooks = {}) {
                 // M3c: Saphir-Korrektur (nur Differenz)
                 const sapNew = applySapphireCorrection(getSapphireBalance(), response.sapphireCorrection);
                 if (sapNew !== null) state.sapphires = sapNew;
+                const troopsChanged = applyTroopCorrections(response.troopCorrections);
                 const before = Array.isArray(state.pendingEconomyClaims) ? state.pendingEconomyClaims.length : 0;
                 state.pendingEconomyClaims = removeAcknowledged(
                   normalizePendingClaims(state.pendingEconomyClaims),
                   response.acknowledgedClaimIds
                 );
-                if (Object.keys(invChanged).length > 0 || sapNew !== null) renderAll();
-                if (Object.keys(changed).length > 0 || Object.keys(invChanged).length > 0 || state.pendingEconomyClaims.length !== before) {
+                if (Object.keys(invChanged).length > 0 || sapNew !== null || troopsChanged) renderAll();
+                if (Object.keys(changed).length > 0 || Object.keys(invChanged).length > 0 || troopsChanged || state.pendingEconomyClaims.length !== before) {
                   saveState({ localOnly: true });
                 }
               }
@@ -24173,6 +24296,38 @@ export function initGameRuntime(hooks = {}) {
           const msg = "Nicht genügend Ressourcen für die kombinierte Ausbildung.";
           if (typeof showToast === "function") showToast(msg, "err");
           return { ok: false, started: [], message: msg };
+        }
+
+        if (isServerManaged()) {
+          if (buildCommandBusy) return { ok: false, started: [], message: "Bitte einen Moment warten …" };
+          buildCommandBusy = true;
+          const names = queue.map((q) => `${q.count}× ${q.def.name}`).join(" · ");
+          (async () => {
+            try {
+              for (const item of queue) {
+                trainingAmountDraft[item.troopType] = item.count;
+                const resp = await runServerCommand({ type: "troop_train", troopType: item.troopType, count: item.count }, (r) => {
+                  if (!r.ok) return;
+                  payCost(getTroopTrainingCost(item.troopType, Number(r.trainedCount) || item.count, state.buildings[item.troopType].level));
+                  applyServerEconomy(r);
+                });
+                if (!resp.ok) {
+                  SoundFX.play("error");
+                  showToast(describeCommandError(resp), "err");
+                  break;
+                }
+              }
+              SoundFX.play("build");
+              showToast(`Ausbildung gestartet: ${names}`, "ok");
+            } finally {
+              buildCommandBusy = false;
+            }
+          })();
+          return {
+            ok: true,
+            started: queue.map((q) => ({ troopType: q.troopType, name: `${q.def.name} (St. ${q.toTier})`, count: q.count })),
+            message: "Wird beim Server ausgeführt …"
+          };
         }
 
         payCost(totalCost);

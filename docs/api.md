@@ -175,3 +175,11 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 - Befehle: `research_start` (`techId`, optional `heroResearchPct`, serverseitig auf 0,5 begrenzt), `research_finish_free`, `research_speedup_item` (`itemId`), `research_speedup_sapphires`. Fehlercodes: `invalid_tech`, `busy`, `requirements`, `cost`, `no_job`, `too_long`, `invalid_item`, `wrong_item`, `no_item`, `sapphires`, `no_research`.
 - Antworten (`/economy/sync` und `/economy/command`) enthalten `research` und, einmalig, `completedResearch` mit den Belohnungen (+1 Knochen, +120 Heldenerfahrung, +5 Saphire); der Browser bucht sie ohne Claim.
 - Noch Browser-Eingabe: Schamanen (Arbeiter) und Helden-Bonus.
+
+## Truppen im Wirtschaftsbuch (M4b)
+
+- Regeln (Kosten, Dauer, Mengen, Stufenfaktoren) stehen einmal in `src/shared/troopRules.ts`; `gameRuntime.js` ruft dieselben Funktionen auf.
+- Ledger: `troops { tiers, away, jobs }`. `tiers` = Truppen im Dorf je Typ (`slinger`, `clubman`, `dinorider`) und Stufe 1–8, `jobs` = ein Auftrag je Kaserne (Ausbildung oder Aufwertung, Serverzeit), `away` = alles, was das Dorf verlassen hat (Rally, Verwundete, Gefallene) und zurückkehren darf.
+- Bericht des Browsers: `troopTiers`, `activeTrainings`. Erster Bericht wird einmalig übernommen. Danach: weniger gemeldet = Verlust/Abmarsch (Server folgt, Differenz nach `away`); mehr gemeldet = nur im Rahmen von `away` (Rückkehr, Heilung, Wiederbelebung) und wird der ursprünglichen Stufe zugeordnet; der Rest wird als `troopCorrections` (Differenz je Stufe) abgelehnt. Neue Truppen entstehen nur aus abgeschlossenen Server-Aufträgen (`completedTraining`, einmalig).
+- Befehle: `troop_train` (`troopType`, `count`, Menge wird auf das Maximum der Kaserne gekürzt, Antwort `trainedCount`), `troop_upgrade` (`troopType`, `fromTier`, `count`), `troop_speedup_item`, `troop_speedup_sapphires`. Fehlercodes: `invalid_troop`, `no_barracks`, `busy`, `invalid_count`, `no_upgrade`, `invalid_tier`, `no_troops_in_tier`, `cost`, `no_job`, `invalid_item`, `wrong_item`, `no_item`, `sapphires`, `no_troops`.
+- Grenze: Verlorene Truppen dürfen im Rahmen von `away` zurückkehren. Heilung und Wiederbelebung laufen noch im Browser (M4c).
