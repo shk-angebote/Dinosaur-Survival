@@ -33,6 +33,8 @@ import {
   type WorldSettlementDTO,
   type WorldTradeDTO,
   type WorldVolcanoStateDTO,
+  type EconomyCommandRequest,
+  type EconomyCommandResponse,
   type EconomySyncRequest,
   type EconomySyncResponse,
 } from './shared/apiTypes';
@@ -93,6 +95,8 @@ import {
   postRespondTrade,
   postServerPlayerSave,
   postEconomySync,
+  postEconomyCommand,
+  fetchServerHealth,
   postSettlement,
   postSpawnRelocate,
   postValidateBuild,
@@ -258,11 +262,20 @@ function getOrCreateTribeName(): string {
 }
 
 const ECONOMY_SYNC_INTERVAL_MS = 10_000;
+/** Nach so vielen fehlgeschlagenen Abgleichen in Folge gilt die Verbindung als verloren. */
+const ECONOMY_FAILURES_BEFORE_LOST = 2;
+/** Ohne Server spielbar? Nur mit VITE_ALLOW_OFFLINE=true (Entwicklung, statische Seite). Sonst gilt: kein Server, kein Spiel. */
+export const ALLOW_OFFLINE_PLAY =
+  typeof import.meta !== 'undefined' && String(import.meta.env?.VITE_ALLOW_OFFLINE || '') === 'true';
+
+export type ServerLink = 'connecting' | 'ok' | 'lost';
 
 /** Verbindung zwischen Spiel (gameRuntime.js) und Wirtschaftsabgleich. */
 export interface EconomyAdapter {
   getPayload(): EconomySyncRequest | null;
   applyResponse(response: EconomySyncResponse, sentClaims: number): void;
+  /** Verbindungsstatus zum Server; managed = Server führt Bauschleifen und Stufen. */
+  setLink(link: ServerLink, managed: boolean): void;
 }
 
 class DinoMultiplayerBridge {
@@ -305,7 +318,13 @@ class DinoMultiplayerBridge {
   private saveTimer: number | null = null;
   private economyAdapter: EconomyAdapter | null = null;
   private economyTimer: number | null = null;
-  private economySyncRunning = false;
+  private economyChain: Promise<unknown> = Promise.resolve();
+  private economyFailures = 0;
+  private economyBootstrapping = false;
+  /** Das erste Anbinden an den Spielserver ist fehlgeschlagen (Server war nicht da). */
+  private serverBootstrapFailed = false;
+  private economyLink: ServerLink = 'connecting';
+  private economyManaged = false;
   private initialized = false;
   private listeners = new Set<() => void>();
   private firestoreWriteQuotaPausedUntil = 0;
@@ -746,6 +765,7 @@ class DinoMultiplayerBridge {
         this.firebaseUser ? Promise.resolve(null) : this.ensureGuestToken(),
       ]);
       this.serverAvailable = true;
+      this.serverBootstrapFailed = false;
       this.diagnostics.apiStatus = 'ok';
       this.diagnostics.apiDetail = `API erreichbar (${world.settlements?.length || 0} Stämme)`;
       this.pushLog(
@@ -831,6 +851,7 @@ class DinoMultiplayerBridge {
       await this.pushCurrentSettlement(true);
     } catch (err) {
       this.serverAvailable = false;
+      this.serverBootstrapFailed = true;
       const errMsg = this.formatErrorDetail(err);
       this.diagnostics.apiStatus = 'offline';
       this.diagnostics.apiDetail = 'Kein Node-Backend erreichbar (statisches Hosting / 404)';
@@ -2286,8 +2307,8 @@ class DinoMultiplayerBridge {
   }
 
   /**
-   * Wirtschaftsbuch (M2b-2): Das Spiel meldet einen Adapter an, die Bridge gleicht alle 10 s mit dem Server ab.
-   * Ist der Server nicht erreichbar, passiert nichts (das Spiel läuft normal weiter).
+   * Wirtschaftsbuch (M2b-2/M3a): Das Spiel meldet einen Adapter an, die Bridge gleicht alle 10 s mit dem Server ab.
+   * Abgleiche und Befehle laufen nacheinander (nie gleichzeitig), damit Ausgaben und Antworten nicht durcheinandergeraten.
    */
   registerEconomyAdapter(adapter: EconomyAdapter | null): void {
     this.economyAdapter = adapter;
@@ -2298,32 +2319,130 @@ class DinoMultiplayerBridge {
       }
       return;
     }
+    adapter.setLink(this.economyLink, this.economyManaged);
     if (this.economyTimer === null) {
       this.economyTimer = window.setInterval(() => {
-        void this.runEconomySync();
+        void this.requestEconomySync();
       }, ECONOMY_SYNC_INTERVAL_MS);
     }
+    void this.requestEconomySync();
   }
 
-  private async runEconomySync(): Promise<void> {
+  /** Server verlangt die Bauschleifen-Führung (Befehle statt lokaler Entscheidung). */
+  isEconomyManaged(): boolean {
+    return this.economyManaged;
+  }
+
+  /** Offline-Spiel erlaubt (nur mit VITE_ALLOW_OFFLINE=true). */
+  get allowOffline(): boolean {
+    return ALLOW_OFFLINE_PLAY;
+  }
+
+  getServerLink(): ServerLink {
+    return this.economyLink;
+  }
+
+  /** Gleicht jetzt ab (z. B. nach Ablauf eines Ausbaus oder über "Erneut versuchen"). */
+  requestEconomySync(): Promise<void> {
+    return this.enqueueEconomy(() => this.runEconomySyncInner()).then(
+      () => undefined,
+      () => undefined
+    );
+  }
+
+  private enqueueEconomy<T>(task: () => Promise<T>): Promise<T> {
+    const next = this.economyChain.then(task, task);
+    this.economyChain = next.catch(() => undefined);
+    return next;
+  }
+
+  private setEconomyLink(link: ServerLink, managed: boolean): void {
+    if (link === this.economyLink && managed === this.economyManaged) return;
+    this.economyLink = link;
+    this.economyManaged = managed;
+    this.economyAdapter?.setLink(link, managed);
+  }
+
+  private noteEconomyFailure(): void {
+    this.economyFailures += 1;
+    if (this.economyFailures >= ECONOMY_FAILURES_BEFORE_LOST) this.setEconomyLink('lost', this.economyManaged);
+  }
+
+  private async runEconomySyncInner(): Promise<void> {
     const adapter = this.economyAdapter;
-    if (!adapter || this.economySyncRunning) return;
-    if (!this.serverAvailable && !this.wsConnected) return;
-    this.economySyncRunning = true;
+    if (!adapter) return;
     try {
+      if (!this.serverAvailable && !this.wsConnected) {
+        // Server war beim Start nicht da: erneut anklopfen und bei Erfolg normal anbinden
+        // (nicht innerhalb der Warteschlange abwarten: das Anbinden kann länger dauern)
+        let reachable = false;
+        try {
+          const health = await fetchServerHealth();
+          reachable = Boolean(health && health.ok);
+        } catch {
+          reachable = false;
+        }
+        if (reachable) {
+          if (this.serverBootstrapFailed && !this.economyBootstrapping) {
+            this.economyBootstrapping = true;
+            void this.bootstrapServerState().finally(() => {
+              this.economyBootstrapping = false;
+            });
+          }
+        } else {
+          this.noteEconomyFailure();
+        }
+        return;
+      }
       const payload = adapter.getPayload();
       if (!payload) return;
       const token = await this.getActiveBearerToken();
-      if (!token) return;
+      if (!token) {
+        this.noteEconomyFailure();
+        return;
+      }
       const res = await postEconomySync(token, payload);
       if (res && res.ok && res.authoritative) {
+        this.economyFailures = 0;
+        this.setEconomyLink('ok', Boolean(res.build));
         adapter.applyResponse(res, payload.claims?.length || 0);
+      } else if (res && res.ok) {
+        // Server erreichbar, aber ohne Autorität (Feuerschalter): lokal weiterspielen wie bisher
+        this.economyFailures = 0;
+        this.setEconomyLink('ok', false);
+      } else {
+        this.noteEconomyFailure();
       }
     } catch {
-      // Server nicht erreichbar oder Abgleich abgelehnt: still weiterspielen, nächster Versuch in 10 s
-    } finally {
-      this.economySyncRunning = false;
+      this.noteEconomyFailure();
     }
+  }
+
+  /**
+   * Schickt einen Server-Befehl. Vorher wird abgeglichen (Gutschriften und Stände sind dann aktuell).
+   * Gibt die Antwort zurück; bei Netzproblemen ok:false mit backendUnavailable.
+   */
+  sendEconomyCommand(
+    command: EconomyCommandRequest & { vipBuildSpeedPct?: number; freeFinishSec?: number },
+    onResponse?: (res: EconomyCommandResponse & { code?: string; backendUnavailable?: boolean }) => void
+  ): Promise<EconomyCommandResponse & { code?: string; backendUnavailable?: boolean }> {
+    return this.enqueueEconomy(async () => {
+      await this.runEconomySyncInner();
+      const token = await this.getActiveBearerToken();
+      if (!token || this.economyLink !== 'ok') {
+        return { ok: false, backendUnavailable: true, error: 'Server nicht erreichbar.', serverTimeMs: gameNow() };
+      }
+      const res = await postEconomyCommand(token, command);
+      if (res.backendUnavailable) this.noteEconomyFailure();
+      const typed = res as EconomyCommandResponse & { code?: string; backendUnavailable?: boolean };
+      // Wird noch innerhalb der Sperre ausgeführt, damit kein Abgleich dazwischenfährt
+      try {
+        onResponse?.(typed);
+      } catch (err) {
+        console.error('[Wirtschafts-Befehl] Antwort konnte nicht angewendet werden', err);
+      }
+      return typed;
+    });
   }
 
   async refreshVolcanoState(): Promise<WorldVolcanoStateDTO | null> {

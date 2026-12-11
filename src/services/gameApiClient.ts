@@ -8,6 +8,8 @@ import type {
   BuildValidationResponse,
   DinoHuntCombatRequest,
   DinoHuntCombatResponse,
+  EconomyCommandRequest,
+  EconomyCommandResponse,
   EconomySyncRequest,
   EconomySyncResponse,
   ExplorationBattleRequest,
@@ -254,6 +256,21 @@ export async function postEconomySync(
 ): Promise<EconomySyncResponse> {
   return fetchJson(
     '/api/v1/economy/sync',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    bearerToken
+  );
+}
+
+/** Server-Befehl (M3a). Liefert bei Ablehnung ok:false mit code/error, bei Netzproblemen backendUnavailable:true. */
+export async function postEconomyCommand(
+  bearerToken: string,
+  payload: EconomyCommandRequest & { vipBuildSpeedPct?: number; freeFinishSec?: number }
+): Promise<EconomyCommandResponse & ApiStructuredResult & { code?: string }> {
+  return fetchStructuredJson(
+    '/api/v1/economy/command',
     {
       method: 'POST',
       body: JSON.stringify(payload),

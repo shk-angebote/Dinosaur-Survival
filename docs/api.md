@@ -138,3 +138,8 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 - `world:march` — Neuer oder abgeschlossener Marsch
 - `chat:message` — Neue Welt-Chat-Nachricht
 - `world:presence` — Aktualisierte Online-Spielerzahl
+
+## Browser-Anbindung der Bau-Befehle (M3a Etappe 2b)
+
+- Ist der Server erreichbar und die Server-Autorität aktiv (`ECONOMY_AUTHORITY` nicht `false`), schickt der Browser Ausbau, kostenloses Fertigstellen, Beschleuniger, Saphir-Abschluss und die 2. Bauschleife als Befehle an `POST /api/v1/economy/command`. Gebäudestufen, Bauschleifen und Abschluss-Belohnungen übernimmt der Browser aus der Antwort.
+- Ist der Server nicht erreichbar, zeigt das Spiel einen Sperrbildschirm („Erneut versuchen“). Mit dem Build-Schalter `VITE_ALLOW_OFFLINE=true` bleibt Offline-Spiel möglich (nur Entwicklung).

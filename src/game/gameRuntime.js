@@ -2700,6 +2700,150 @@ export function initGameRuntime(hooks = {}) {
           return clean;
         }
 
+        /* =====================================================================
+           M3a: Server führt Bauschleifen und Gebäudestufen
+           ===================================================================== */
+        let serverLinkState = 'connecting';
+        let serverManagedState = false;
+        let serverLockEl = null;
+        let serverLockRetryAt = 0;
+        let serverSyncSoonAt = 0;
+        let buildCommandBusy = false;
+
+        function isServerManaged() {
+          const dm = window.DinoMultiplayer;
+          return Boolean(dm && typeof dm.isEconomyManaged === 'function' && dm.isEconomyManaged());
+        }
+
+        function requestServerSyncSoon() {
+          const t = Date.now();
+          if (t - serverSyncSoonAt < 2000) return;
+          serverSyncSoonAt = t;
+          const dm = window.DinoMultiplayer;
+          if (dm && typeof dm.requestEconomySync === 'function') void dm.requestEconomySync();
+        }
+
+        function runServerCommand(command, onResponse) {
+          const dm = window.DinoMultiplayer;
+          if (!dm || typeof dm.sendEconomyCommand !== 'function') {
+            return Promise.resolve({ ok: false, backendUnavailable: true, error: 'Server nicht erreichbar.' });
+          }
+          let vipPct = 0;
+          let freeSec = 0;
+          try {
+            vipPct = Number(getVipBonuses().buildSpeedPct) || 0;
+            freeSec = Number(getFreeFinishSec()) || 0;
+          } catch (e) {
+            // neutrale Werte
+          }
+          return dm.sendEconomyCommand({ ...command, vipBuildSpeedPct: vipPct, freeFinishSec: freeSec }, onResponse);
+        }
+
+        function describeCommandError(resp) {
+          if (resp && resp.backendUnavailable) return 'Server nicht erreichbar. Bitte erneut versuchen.';
+          return (resp && resp.error) || 'Der Server hat die Aktion abgelehnt.';
+        }
+
+        // Übernimmt Bauschleifen, Gebäudestufen und fertige Ausbauten vom Server (Antwort von Abgleich oder Befehl).
+        function applyServerEconomy(resp) {
+          if (!resp || !resp.build || !state) return;
+          const visibleBefore = new Set(
+            BUILDING_ORDER.filter((id) => BuildingRegistry.isVisibleInUI(id, state) && BuildingRegistry.areRequirementsMet(id, state))
+          );
+          const mirrorJob = (oldJob, newJob) => {
+            if (!newJob) return null;
+            const out = { ...newJob };
+            if (oldJob && oldJob.buildingId === newJob.buildingId && oldJob.startedAt === newJob.startedAt) {
+              for (const k of Object.keys(oldJob)) if (k.startsWith('_')) out[k] = oldJob[k];
+            }
+            return out;
+          };
+          state.activeBuild = mirrorJob(state.activeBuild, resp.build.slot1);
+          state.activeBuild2 = mirrorJob(state.activeBuild2, resp.build.slot2);
+          state.secondBuildQueueUnlockedUntil = resp.build.secondQueueUntil > 0 ? resp.build.secondQueueUntil : null;
+          state.isSecondBuildQueuePermanent = Boolean(resp.build.secondQueuePermanent);
+
+          const levels = {};
+          if (resp.buildingLevels) Object.assign(levels, resp.buildingLevels);
+          else if (resp.buildings) for (const [id, b] of Object.entries(resp.buildings)) levels[id] = b && b.level;
+          for (const [id, lv] of Object.entries(levels)) {
+            if (state.buildings[id] && Number.isFinite(Number(lv)) && state.buildings[id].level !== Number(lv)) {
+              state.buildings[id].level = Number(lv);
+            }
+          }
+
+          const completed = Array.isArray(resp.completed) ? resp.completed : [];
+          for (const c of completed) {
+            const rw = c.rewards || {};
+            for (const [itemId, qty] of Object.entries(rw.items || {})) addInventoryItem(itemId, qty);
+            if (rw.sapphires > 0) addSapphires(rw.sapphires);
+            const bName = BUILDINGS[c.buildingId] ? BUILDINGS[c.buildingId].name : c.buildingId;
+            SoundFX.play('complete');
+            showToast(`${bName} erreicht Stufe ${c.level}! (+1 Knochen, +Saphire)`, 'ok');
+            pushVillageNotice({
+              key: `build-done-${bName}`,
+              kind: 'build',
+              title: 'Ausbau abgeschlossen',
+              detail: `${bName} erreicht Stufe ${c.level}!`,
+              pct: 100,
+              done: true
+            });
+          }
+          if (completed.length > 0) {
+            const newly = BUILDING_ORDER.filter(
+              (id) =>
+                !visibleBefore.has(id) &&
+                BuildingRegistry.isVisibleInUI(id, state) &&
+                BuildingRegistry.areRequirementsMet(id, state)
+            ).map((id) => BUILDINGS[id].name);
+            if (newly.length > 0) showToast(`Neu im Dorf freigeschaltet: ${newly.join(', ')}!`, 'ok');
+          }
+          saveState({ localOnly: true });
+          renderAll();
+          if (openSheet) renderSheet();
+          if (typeof emitSnapshot === 'function') emitSnapshot();
+        }
+
+        // Sperrbildschirm: ohne erreichbaren Spielserver ist das Spiel nicht spielbar (Anti-Cheat).
+        function updateServerLockOverlay() {
+          const dm = window.DinoMultiplayer;
+          const titleEl = document.getElementById('titleScreen');
+          const onTitleScreen = Boolean(titleEl && !titleEl.classList.contains('hidden'));
+          const need = Boolean(dm && !dm.allowOffline && state && state.started && !onTitleScreen && serverLinkState !== 'ok');
+          if (!need) {
+            if (serverLockEl) serverLockEl.style.display = 'none';
+            return;
+          }
+          if (!serverLockEl) {
+            serverLockEl = document.createElement('div');
+            serverLockEl.id = 'serverLockOverlay';
+            serverLockEl.style.cssText =
+              'position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(12,9,6,0.93);color:#f5e9d4;font-family:inherit;text-align:center;padding:24px;';
+            serverLockEl.innerHTML =
+              '<div style="max-width:420px"><h2 id="serverLockTitle" style="margin:0 0 12px;font-size:22px"></h2>' +
+              '<p id="serverLockText" style="margin:0 0 18px;line-height:1.5"></p>' +
+              '<button id="serverLockRetry" type="button" style="padding:10px 22px;font-size:16px;border-radius:10px;border:0;background:#f59e0b;color:#1c1208;cursor:pointer">Erneut versuchen</button></div>';
+            document.body.appendChild(serverLockEl);
+            serverLockEl.querySelector('#serverLockRetry').addEventListener('click', () => {
+              serverLockRetryAt = Date.now();
+              if (window.DinoMultiplayer) void window.DinoMultiplayer.requestEconomySync();
+            });
+          }
+          const lost = serverLinkState === 'lost';
+          serverLockEl.querySelector('#serverLockTitle').textContent = lost
+            ? 'Spielserver nicht erreichbar'
+            : 'Verbindung wird hergestellt …';
+          serverLockEl.querySelector('#serverLockText').textContent = lost
+            ? 'Das Spiel ist pausiert, bis die Verbindung wieder steht. Dein Fortschritt läuft auf dem Server weiter und geht nicht verloren.'
+            : 'Einen Moment bitte, das Spiel verbindet sich mit dem Spielserver.';
+          serverLockEl.style.display = 'flex';
+          const t = Date.now();
+          if (t - serverLockRetryAt > 3000) {
+            serverLockRetryAt = t;
+            if (dm) void dm.requestEconomySync();
+          }
+        }
+
         function addInventoryItem(itemId, qty) {
           if (!state.inventory) state.inventory = createInitialInventory();
           state.inventory[itemId] = Math.max(0, (state.inventory[itemId] || 0) + qty);
@@ -3566,6 +3710,28 @@ export function initGameRuntime(hooks = {}) {
             showToast(msg, 'err');
             return { ok: false, message: msg };
           }
+          if (isServerManaged()) {
+            if (buildCommandBusy) return { ok: false, message: 'Bitte einen Moment warten …' };
+            buildCommandBusy = true;
+            runServerCommand({ type: 'build_unlock_second_queue' }, (resp) => {
+              if (!resp.ok) return;
+              state.sapphires = Math.max(0, getSapphireBalance() - (Number(resp.sapphiresSpent) || 0));
+              applyServerEconomy(resp);
+            })
+              .then((resp) => {
+                if (resp.ok) {
+                  SoundFX.play('complete');
+                  showToast('2. Bauschleife für 3 Tage (72 Std.) freigeschaltet!', 'ok');
+                } else {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
+            return { ok: true, message: 'Wird beim Server freigeschaltet …' };
+          }
           state.sapphires = have - SECOND_BUILD_QUEUE_SAPPHIRE_COST;
           const baseStart = Math.max(now, Number(state.secondBuildQueueUnlockedUntil || 0));
           state.secondBuildQueueUnlockedUntil = baseStart + SECOND_BUILD_QUEUE_DURATION_MS;
@@ -3580,6 +3746,19 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function activatePermanentSecondBuildQueue() {
+          if (isServerManaged()) {
+            void runServerCommand({ type: 'build_activate_permanent_queue' }, (resp) => {
+              if (resp.ok) applyServerEconomy(resp);
+            }).then((resp) => {
+              if (resp.ok) {
+                SoundFX.play('complete');
+                showToast('2. Bauschleife dauerhaft für deine PlayerID freigeschaltet!', 'ok');
+              } else {
+                showToast(describeCommandError(resp), 'err');
+              }
+            });
+            return;
+          }
           state.isSecondBuildQueuePermanent = true;
           state.secondBuildQueueUnlockedUntil = null;
           SoundFX.play('complete');
@@ -3694,6 +3873,44 @@ export function initGameRuntime(hooks = {}) {
           const remMs = Math.max(0, active.job.endsAt - now);
           const remSec = Math.ceil(remMs / 1000);
           const itemSec = Math.max(1, Number(itemDef.seconds) || 0);
+
+          if (kind === 'build' && isServerManaged()) {
+            if (buildCommandBusy) return { ok: false, finished: false, message: 'Bitte einen Moment warten …' };
+            buildCommandBusy = true;
+            const jobBuildingId = active.job.buildingId;
+            runServerCommand({ type: 'build_speedup_item', itemId, buildingId: jobBuildingId }, (resp) => {
+              if (!resp.ok) return;
+              state.inventory[itemId] = Math.max(0, Number(state.inventory[itemId] || 0) - 1);
+              applyServerEconomy(resp);
+              // Überschuss über die Restzeit hinaus wird wie bisher in kleineren Beschleunigern erstattet
+              if (Number(resp.excessSec) >= 300) {
+                const refundPlan = computeSpeedupExcessRefund({
+                  excessSeconds: resp.excessSec,
+                  usedItemSeconds: resp.usedItemSec,
+                  usedCategory: itemTarget === 'general' ? 'general' : kind,
+                  inventoryItems: INVENTORY_ITEMS
+                });
+                for (const rf of refundPlan.refunds) addInventoryItem(rf.itemId, rf.count);
+                const txt = formatSpeedupRefundText(refundPlan.refunds);
+                if (txt) showToast(`Überschuss erstattet: ${txt}`, 'ok');
+              }
+            })
+              .then((resp) => {
+                if (!resp.ok) {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                }
+                if (activeSpeedupModal) {
+                  const stillRunning = Boolean(resolveActiveSpeedupJob(kind, targetId));
+                  if (resp.ok && !stillRunning) closeCenterModal();
+                  else openSpeedupModal(kind, targetId, { ok: resp.ok, message: resp.ok ? 'Beschleunigt.' : describeCommandError(resp) });
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
+            return { ok: true, finished: false, pending: true, message: 'Wird beim Server ausgeführt …' };
+          }
 
           state.inventory[itemId] = have - 1;
           active.job.endsAt -= itemSec * 1000;
@@ -4910,6 +5127,27 @@ export function initGameRuntime(hooks = {}) {
             SoundFX.play('error');
             showToast(`Nicht genügend Saphire (${have} / ${cost}).`, 'err');
             return false;
+          }
+
+          if (kind === 'build' && isServerManaged()) {
+            if (buildCommandBusy) return false;
+            buildCommandBusy = true;
+            const jobId = (getAllActiveBuilds().find((e) => e.slot === buildSlot) || {}).job;
+            runServerCommand({ type: 'build_speedup_sapphires', buildingId: jobId ? jobId.buildingId : undefined }, (resp) => {
+              if (!resp.ok) return;
+              state.sapphires = Math.max(0, getSapphireBalance() - (Number(resp.sapphiresSpent) || 0));
+              applyServerEconomy(resp);
+            })
+              .then((resp) => {
+                if (!resp.ok) {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
+            return true;
           }
 
           state.sapphires = have - cost;
@@ -7619,11 +7857,11 @@ export function initGameRuntime(hooks = {}) {
           };
 
           // 1. Bau (Bauschleife 1 & 2), Forschung, Training & Expeditionen nach echtem Zeitstempel abschließen
-          if (state.activeBuild && now >= state.activeBuild.endsAt) {
+          if (!isServerManaged() && state.activeBuild && now >= state.activeBuild.endsAt) {
             const res = finishActiveBuild(1);
             if (res) report.completedBuilds.push(`${res.name} (St. ${res.level})`);
           }
-          if (state.activeBuild2 && now >= state.activeBuild2.endsAt) {
+          if (!isServerManaged() && state.activeBuild2 && now >= state.activeBuild2.endsAt) {
             const res2 = finishActiveBuild(2);
             if (res2) report.completedBuilds.push(`${res2.name} (St. ${res2.level})`);
           }
@@ -7667,6 +7905,7 @@ export function initGameRuntime(hooks = {}) {
         let tickCounter = 0;
         function gameTick() {
           if (!isShellMounted()) return;
+          updateServerLockOverlay();
           const now = gameNow();
           const dtSec = Math.min(5, Math.max(0.5, (now - state.lastTick) / 1000));
           const dtMin = dtSec / 60;
@@ -7727,6 +7966,9 @@ export function initGameRuntime(hooks = {}) {
                   });
                 }
               }
+            } else if (isServerManaged()) {
+              // Der Server schließt ab: gleich abgleichen, die Antwort bringt Stufe und Belohnung
+              requestServerSyncSoon();
             } else {
               const done = finishActiveBuild(slot);
               if (done) {
@@ -7868,6 +8110,41 @@ export function initGameRuntime(hooks = {}) {
             showToast('Nicht genügend Ressourcen für diesen Ausbau.', 'err');
             return;
           }
+          if (isServerManaged()) {
+            // Der Server entscheidet: erst bei Zustimmung wird bezahlt und der Ausbau übernommen
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            const targetLevelForNotice = evalReq.targetLevel;
+            runServerCommand({ type: 'build_start', buildingId }, (resp) => {
+              if (!resp.ok) return;
+              payCost(cost);
+              applyServerEconomy(resp);
+            })
+              .then((resp) => {
+                if (resp.ok) {
+                  SoundFX.play('build');
+                  const slotNo = resp.build && resp.build.slot2 && resp.build.slot2.buildingId === buildingId ? 2 : 1;
+                  showToast(
+                    `${BUILDINGS[buildingId].name} (Stufe ${targetLevelForNotice}) wird in Bauschleife ${slotNo} errichtet.`,
+                    'ok'
+                  );
+                  pushVillageNotice({
+                    key: `build-prog-${buildingId}`,
+                    kind: 'build',
+                    title: `Ausbau gestartet (Schleife ${slotNo})`,
+                    detail: `${BUILDINGS[buildingId].shortName} → St. ${targetLevelForNotice}`,
+                    pct: 5
+                  });
+                } else {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
+            return;
+          }
           payCost(cost);
           const dur = getBuildingDuration(buildingId, evalReq.targetLevel);
           const newJob = {
@@ -7911,6 +8188,23 @@ export function initGameRuntime(hooks = {}) {
           if (!entry || !entry.job) return;
           const rem = Math.ceil((entry.job.endsAt - now) / 1000);
           if (rem > getFreeFinishSec()) return;
+          if (isServerManaged()) {
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            runServerCommand({ type: 'build_finish_free', buildingId: entry.job.buildingId }, (resp) => {
+              if (resp.ok) applyServerEconomy(resp);
+            })
+              .then((resp) => {
+                if (!resp.ok) {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
+            return;
+          }
           const done = finishActiveBuild(entry.slot);
           if (done) {
             SoundFX.play('complete');
@@ -22983,13 +23277,24 @@ export function initGameRuntime(hooks = {}) {
                     buildings: state.buildings,
                     ember: state.ember,
                     morale: state.morale,
-                    economyInputs: state.economyInputs
+                    economyInputs: state.economyInputs,
+                    activeBuild: state.activeBuild,
+                    activeBuild2: state.activeBuild2,
+                    secondBuildQueueUnlockedUntil: state.secondBuildQueueUnlockedUntil,
+                    isSecondBuildQueuePermanent: state.isSecondBuildQueuePermanent,
+                    sapphires: getSapphireBalance()
                   },
                   claims: selectClaimsToSend(state.pendingEconomyClaims)
                 };
               },
+              setLink(link, managed) {
+                serverLinkState = link;
+                serverManagedState = Boolean(managed);
+                updateServerLockOverlay();
+              },
               applyResponse(response) {
                 if (!state || !response) return;
+                applyServerEconomy(response);
                 // Nur die Differenz addieren, nie den Serverwert setzen (das Spiel lief während der Antwort weiter).
                 const changed = applyCorrections(state.resources, response.corrections);
                 for (const [rk, value] of Object.entries(changed)) {
