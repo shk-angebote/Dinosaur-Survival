@@ -2770,6 +2770,37 @@ export function initGameRuntime(hooks = {}) {
           return true;
         }
 
+        // M5 Etappe 2b: Stand der Erkundungs-Kampagne gehört dem Server.
+        function mirrorExploration(resp) {
+          if (!resp || !state || !resp.exploration) return false;
+          const e = resp.exploration;
+          state.exploration = {
+            highestCleared: Math.max(0, Math.floor(Number(e.highestCleared) || 0)),
+            idleSince: Number(e.idleSince) || gameNow(),
+            battles: Math.max(0, Math.floor(Number(e.battles) || 0)),
+            wins: Math.max(0, Math.floor(Number(e.wins) || 0))
+          };
+          return true;
+        }
+
+        // Belohnungen der Erkundung ohne Claim buchen (der Server hat sie seinem Buch bereits gutgeschrieben).
+        function grantServerExplorationRewards(rewards) {
+          const parts = [];
+          for (const [res, amt] of Object.entries((rewards && rewards.resources) || {})) {
+            if (amt > 0 && res in state.resources) {
+              state.resources[res] += amt;
+              parts.push(`+${fmtNum(amt)} ${RESOURCE_LABELS[res]}`);
+            }
+          }
+          for (const [itemId, amt] of Object.entries((rewards && rewards.items) || {})) {
+            if (amt > 0) {
+              addInventoryItem(itemId, amt, false);
+              parts.push(`+${fmtNum(amt)} ${getInventoryItemDisplayName(itemId)}`);
+            }
+          }
+          return parts;
+        }
+
         // M4a: Forschung gehört dem Server; der Browser spiegelt Stand und Belohnungen (einmalig).
         function mirrorResearch(resp) {
           if (!resp || !state) return false;
@@ -2919,6 +2950,9 @@ export function initGameRuntime(hooks = {}) {
           if (mirrorExpeditions(resp)) {
             saveState({ localOnly: true });
             renderAll();
+          }
+          if (mirrorExploration(resp)) {
+            saveState({ localOnly: true });
           }
           if (!resp.build) return;
           const visibleBefore = new Set(
@@ -8953,6 +8987,52 @@ export function initGameRuntime(hooks = {}) {
           });
           const req = { stage: stageNo, squadPower: squad.power, heroes: heroPayload };
 
+          if (isServerManaged()) {
+            // M5: Der Server führt Stufe, Sieg und Belohnung; der Browser meldet nur den Trupp (bis Aufgabe 10).
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            explorationBusy = true;
+            SoundFX.play('horn');
+            renderAll();
+            runServerCommand({ type: 'exploration_fight', squadPower: squad.power, heroes: heroPayload }, (resp) => {
+              if (!resp.ok || !resp.explorationResult) return;
+              const result = resp.explorationResult;
+              let rewardParts = [];
+              if (result.victory) rewardParts = grantServerExplorationRewards(resp.explorationRewards);
+              mirrorExploration(resp);
+              explorationLastResult = {
+                stage: info.stage,
+                enemyName: result.enemyName || info.enemyName,
+                victory: Boolean(result.victory),
+                squadPower: result.squadPower || squad.power,
+                enemyPower: result.enemyPower || info.enemyPower,
+                counterMatched: Boolean(result.counterMatched),
+                rounds: result.rounds || [],
+                offline: false
+              };
+              if (result.victory) {
+                SoundFX.play('complete');
+                showToast(`Stufe ${info.stage} bezwungen! ${rewardParts.join(', ')}`, 'ok');
+              } else {
+                SoundFX.play('error');
+                showToast(`Stufe ${info.stage} verloren – stärke Helden und Truppen und versuche es erneut.`, 'warn');
+              }
+              saveState();
+            })
+              .then((resp) => {
+                if (!resp.ok) {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+                explorationBusy = false;
+                renderAll();
+              });
+            return;
+          }
+
           explorationBusy = true;
           SoundFX.play('horn');
           renderAll();
@@ -9007,6 +9087,30 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function claimExplorationIdle() {
+          if (isServerManaged()) {
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            runServerCommand({ type: 'exploration_claim_idle' }, (resp) => {
+              if (!resp.ok) return;
+              const parts = grantServerExplorationRewards(resp.explorationRewards);
+              mirrorExploration(resp);
+              applyServerEconomy(resp);
+              SoundFX.play('complete');
+              showToast(`Idle-Beute abgeholt: ${parts.join(', ')}`, 'ok');
+              saveState();
+            })
+              .then((resp) => {
+                if (!resp.ok) {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'warn');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+                renderAll();
+              });
+            return;
+          }
           const ex = state.exploration;
           const now = gameNow();
           const idle = calcExplorationIdle(ex.highestCleared, ex.idleSince, now);
@@ -23937,6 +24041,7 @@ export function initGameRuntime(hooks = {}) {
                     completedTechs: Array.isArray(state.completedTechs) ? [...state.completedTechs] : [],
                     activeResearch: state.activeResearch ? { ...state.activeResearch } : null,
                     activeExpeditions: (state.activeExpeditions || []).map((e) => ({ ...e })),
+                    exploration: state.exploration ? { ...state.exploration } : undefined,
                     troopTiers: (() => {
                       ensureTroopTiers();
                       const out = {};

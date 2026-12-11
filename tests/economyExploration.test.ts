@@ -1,0 +1,98 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { executeEconomyCommand } from '../src/server/economyCommands.ts';
+import { reconcileEconomy, sanitizeLedger } from '../src/server/economyAuthority.ts';
+import { sanitizeExplorationState } from '../src/server/economyExploration.ts';
+import { calcExplorationIdle, getExplorationStage } from '../src/shared/explorationConfig.ts';
+import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
+import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
+
+const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
+const UID = 'guest_expl1';
+
+function blob(over: Record<string, unknown> = {}) {
+  return {
+    resources: { meat: 1000, wood: 1000, stone: 1000, fur: 1000 },
+    ember: 80, morale: 100,
+    pop: { total: 10, growthProgress: 0, injured: 0, injuryHealsAt: 0 },
+    buildings: { bonfire: { level: 5, workers: 0 } },
+    economyInputs: structuredClone(NEUTRAL_INPUTS),
+    sapphires: 10, inventory: { bones: 1 }, vipPoints: 0,
+    exploration: { highestCleared: 0, idleSince: T0, battles: 0, wins: 0 },
+    ...over,
+  };
+}
+function first(over: Record<string, unknown> = {}): EconomyLedgerDTO {
+  const r: any = reconcileEconomy(undefined, blob(over), [], UID, T0, { authoritative: true });
+  assert.ok(r.ok);
+  return r.ledger;
+}
+const cmd = (l: EconomyLedgerDTO, c: any, now = T0 + 1000) => executeEconomyCommand(l, UID, c, {}, now) as any;
+const hero = { id: 'h1', name: 'Held', shortName: 'H', role: 'tank', rarity: 'rare', color: '#fff', level: 3, skillName: 'Hieb' };
+
+test('Übernahme: Stand wird einmalig übernommen und begrenzt, Browser kann danach nichts mehr setzen', () => {
+  const l = first({ exploration: { highestCleared: 9999, idleSince: T0 + 99999999, battles: 5, wins: 99 } });
+  assert.equal(l.exploration!.highestCleared, 120);
+  assert.equal(l.exploration!.idleSince, T0, 'Zukunft auf jetzt begrenzt');
+  assert.equal(l.exploration!.wins, 99);
+  assert.ok(l.exploration!.battles >= l.exploration!.wins);
+  const r: any = reconcileEconomy(l, blob({ resources: l.resources, exploration: { highestCleared: 1, idleSince: 1, battles: 0, wins: 0 } }), [], UID, T0 + 10_000, { authoritative: true });
+  assert.equal(r.ledger.exploration.highestCleared, 120);
+  assert.equal(r.response.exploration.highestCleared, 120);
+});
+
+test('Kampf: Sieg schaltet die nächste Stufe frei und schreibt Erstbelohnung gut', () => {
+  const l = first();
+  const r = cmd(l, { type: 'exploration_fight', squadPower: 1_000_000, heroes: [hero] });
+  assert.equal(r.response.ok, true);
+  assert.equal(r.response.explorationResult.victory, true);
+  assert.equal(r.response.explorationResult.stage, 1);
+  assert.equal(r.ledger.exploration.highestCleared, 1);
+  assert.equal(r.ledger.exploration.wins, 1);
+  const rw = getExplorationStage(1).rewards;
+  assert.ok(Math.abs(r.ledger.resources.wood - l.resources.wood - rw.resources.wood!) < 1, 'Holz-Belohnung');
+  assert.equal(r.ledger.inventory.bones, 1 + rw.items.bones);
+  assert.equal(r.ledger.inventory.heroXp, rw.items.heroXp);
+  assert.equal(r.response.explorationRewards.items.heroXp, rw.items.heroXp);
+});
+
+test('Kampf: Niederlage bringt keine Belohnung und keine neue Stufe', () => {
+  const l = first();
+  const r = cmd(l, { type: 'exploration_fight', squadPower: 1, heroes: [] });
+  assert.equal(r.response.ok, true);
+  assert.equal(r.response.explorationResult.victory, false);
+  assert.equal(r.ledger.exploration.highestCleared, 0);
+  assert.equal(r.ledger.exploration.battles, 1);
+  assert.equal(r.ledger.inventory.bones, 1);
+});
+
+test('Kampf: Stufe bestimmt der Server, nicht der Browser; ohne Trupp keine Anfrage', () => {
+  const l = first();
+  const r = cmd(l, { type: 'exploration_fight', squadPower: 1_000_000, stage: 50, heroes: [] } as any);
+  assert.equal(r.response.explorationResult.stage, 1);
+  assert.equal(cmd(l, { type: 'exploration_fight' }).response.code, 'no_squad');
+  const max = first({ exploration: { highestCleared: 120, idleSince: T0, battles: 0, wins: 0 } });
+  assert.equal(cmd(max, { type: 'exploration_fight', squadPower: 1e6 }).response.code, 'max_stage');
+});
+
+test('Idle-Beute: nach Serverzeit, gedeckelt, einmal abholbar', () => {
+  const l = first({ exploration: { highestCleared: 20, idleSince: T0, battles: 20, wins: 20 } });
+  assert.equal(cmd(l, { type: 'exploration_claim_idle' }, T0).response.code, 'no_loot');
+  const later = T0 + 30 * 3_600_000; // 30 h, Deckel 12 h
+  const exp = calcExplorationIdle(20, T0, later);
+  const r = cmd(l, { type: 'exploration_claim_idle' }, later);
+  assert.equal(r.response.ok, true);
+  assert.equal(r.response.explorationRewards.resources.meat, exp.resources.meat);
+  assert.equal(exp.hours, 12);
+  assert.equal(r.ledger.inventory.heroXp, exp.items.heroXp);
+  assert.equal(r.ledger.exploration.idleSince, later);
+  assert.equal(cmd(r.ledger, { type: 'exploration_claim_idle' }, later).response.code, 'no_loot');
+});
+
+test('Speichern/Laden übersteht', () => {
+  const l = first();
+  const r = cmd(l, { type: 'exploration_fight', squadPower: 1_000_000, heroes: [hero] });
+  const back = sanitizeLedger(JSON.parse(JSON.stringify(r.ledger)));
+  assert.equal(back!.exploration!.highestCleared, 1);
+  assert.deepEqual(sanitizeExplorationState(null, T0), { highestCleared: 0, idleSince: T0, battles: 0, wins: 0 });
+});

@@ -52,6 +52,9 @@ import {
 import { awayTotal, completeHeal, completeTroopJobs, sanitizeTroopState, takeFromAway } from './economyTroops.ts';
 import { GIFT_CODE_CATALOG, normalizeGiftCode } from '../shared/giftCodeStore.ts';
 import { EXPEDITION_RULES, MAX_HERO_MARCH_BONUS, MAX_VOLCANO_MARCH_BONUS, calcExpeditionDuration, getMaxExpeditions } from '../shared/expeditionRules.ts';
+import { calcExplorationIdle, getExplorationStage, EXPLORATION_MAX_STAGE } from '../shared/explorationConfig.ts';
+import { resolveExplorationBattle } from '../shared/gameEngine.ts';
+import { sanitizeExplorationState } from './economyExploration.ts';
 import { completeExpeditions, sanitizeExpeditionState, scoutsOut } from './economyExpeditions.ts';
 import { calcHealing, calcHerbal, graveyardRevivePerTotem, type HerbalId } from '../shared/healRules.ts';
 import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
@@ -309,6 +312,7 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
         }
       : {}),
     ...(ledger.expeditions ? { expeditions: structuredClone(ledger.expeditions.active) } : {}),
+    ...(ledger.exploration ? { exploration: { ...ledger.exploration } } : {}),
     ...(ledger.troops
       ? {
           troops: { tiers: structuredClone(ledger.troops.tiers), jobs: structuredClone(ledger.troops.jobs), heal: structuredClone(ledger.troops.heal ?? null) },
@@ -798,6 +802,53 @@ export function executeEconomyCommand(
     job.endsAt = nowMs;
     const f = finishNow();
     return { ledger: f.done.ledger, response: { ...f.snap, sapphiresSpent: cost } };
+  }
+
+  if (command.type === 'exploration_fight' || command.type === 'exploration_claim_idle') {
+    if (!ledger.exploration) return reject(ledger, completed, nowMs, 'no_exploration', 'Erkundung ist noch nicht abgeglichen.');
+    const ex = (ledger.exploration = sanitizeExplorationState(ledger.exploration, nowMs));
+    const credit = (resources: Partial<Record<ResourceKey, number>>, items: Record<string, number>) => {
+      for (const key of RESOURCE_KEYS) ledger.resources[key] += Math.max(0, Math.floor(resources[key] || 0));
+      if (ledger.inventory) {
+        for (const [id, q] of Object.entries(items)) {
+          const n = Math.max(0, Math.floor(q));
+          if (n > 0) ledger.inventory[id] = (ledger.inventory[id] || 0) + n;
+        }
+      }
+    };
+
+    if (command.type === 'exploration_claim_idle') {
+      const idle = calcExplorationIdle(ex.highestCleared, ex.idleSince, nowMs);
+      if (!idle.hasLoot) return reject(ledger, completed, nowMs, 'no_loot', 'Noch keine Idle-Beute angesammelt.');
+      credit(idle.resources, idle.items);
+      ex.idleSince = nowMs;
+      return {
+        ledger,
+        response: { ...snapshot(ledger, completed, nowMs), explorationRewards: { resources: idle.resources, items: idle.items } },
+      };
+    }
+
+    if (ex.highestCleared >= EXPLORATION_MAX_STAGE) return reject(ledger, completed, nowMs, 'max_stage', 'Alle Stufen sind bereits bezwungen.');
+    const squadPower = Math.floor(Number(command.squadPower));
+    if (!Number.isFinite(squadPower) || squadPower < 1) return reject(ledger, completed, nowMs, 'no_squad', 'Kein Trupp verfügbar.');
+    const stage = ex.highestCleared + 1;
+    const result = resolveExplorationBattle(
+      { stage, squadPower: Math.min(squadPower, 1e9), heroes: Array.isArray(command.heroes) ? command.heroes.slice(0, 3) : [] },
+      nowMs
+    );
+    ex.battles += 1;
+    let rewards: { resources: Partial<Record<ResourceKey, number>>; items: Record<string, number> } | undefined;
+    if (result.victory) {
+      if (ex.highestCleared === 0) ex.idleSince = nowMs; // Idle-Beute startet mit dem ersten Sieg
+      ex.highestCleared = stage;
+      ex.wins += 1;
+      rewards = getExplorationStage(stage).rewards;
+      credit(rewards.resources, rewards.items);
+    }
+    return {
+      ledger,
+      response: { ...snapshot(ledger, completed, nowMs), explorationResult: result, ...(rewards ? { explorationRewards: rewards } : {}) },
+    };
   }
 
   if (command.type === 'expedition_start') {

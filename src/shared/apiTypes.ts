@@ -88,6 +88,8 @@ export interface EconomyLedgerDTO {
   giftCodes?: string[];
   /** Expeditionen (M5 Etappe 2a). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
   expeditions?: ExpeditionStateDTO;
+  /** Erkundungs-Kampagne (M5 Etappe 2b). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
+  exploration?: ExplorationStateDTO;
   /** Gutschriften aus abgeschlossenem Spieler-Handel, die der Browser mit der nächsten Antwort einmalig bucht. */
   pendingCredits?: Partial<Record<ResourceKey, number>>;
 }
@@ -211,7 +213,9 @@ export type EconomyCommandType =
   | 'troop_revive'
   | 'gift_redeem'
   | 'expedition_start'
-  | 'expedition_collect';
+  | 'expedition_collect'
+  | 'exploration_fight'
+  | 'exploration_claim_idle';
 
 export interface EconomyCommandRequest {
   type: EconomyCommandType;
@@ -238,6 +242,9 @@ export interface EconomyCommandRequest {
   /** expedition_start: Ziel. expedition_collect: Kennung. */
   targetId?: string;
   expeditionId?: string;
+  /** exploration_fight: vom Browser gemeldete Truppstärke und Helden (bis Aufgabe 10). */
+  squadPower?: number;
+  heroes?: DinoHuntHeroInput[];
 }
 
 /** Belohnung beim Fertigstellen eines Ausbaus. */
@@ -293,6 +300,10 @@ export interface EconomyCommandResponse {
   /** Expeditionen (laufend/fertig) und, einmalig, die eingesammelte Beute. */
   expeditions?: ExpeditionJobDTO[];
   expeditionCollected?: ExpeditionCollectedDTO;
+  /** Erkundung: Stand, Kampfergebnis und gutgeschriebene Beute (nur bei Befehlen). */
+  exploration?: ExplorationStateDTO;
+  explorationResult?: ExplorationBattleResponse;
+  explorationRewards?: { resources: Partial<Record<ResourceKey, number>>; items: Record<string, number> };
   vipGain?: number;
   dailyReward?: { day: number; sapphires: number; items: Record<string, number> };
 }
@@ -348,6 +359,7 @@ export interface EconomySyncResponse {
   completedHealing?: CompletedHealingDTO[];
   /** Expeditionen (laufend/fertig, M5 Etappe 2a). */
   expeditions?: ExpeditionJobDTO[];
+  exploration?: ExplorationStateDTO;
   /** Gutschriften aus Spieler-Handel, einmalig zu buchen. */
   tradeCredits?: Partial<Record<ResourceKey, number>>;
   /** Server-Wert minus Bericht je Truppentyp und Stufe (nur Abweichungen). */
@@ -956,4 +968,12 @@ export interface ExpeditionCollectedDTO {
   heroXp: number;
   injured: number;
   speciesId: string | null;
+}
+
+/** Stand der Erkundungs-Kampagne im Wirtschaftsbuch (M5 Etappe 2b). */
+export interface ExplorationStateDTO {
+  highestCleared: number;
+  idleSince: number;
+  battles: number;
+  wins: number;
 }
