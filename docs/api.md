@@ -230,3 +230,10 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 - Befehle: `hero_level_up` (Helden-XP), `hero_ascend` (Freischalten = 10 eigene Splitter; sonst Sternteil, ggf. mit allgemeinen Splittern, optional `generalShards`), `hero_convert_shards`, `hero_skill_up` (`branch`, `idx`; Malerei, Sternlimit). Fehlercodes: `no_heroes`, `unknown_hero`, `locked`, `max_level`, `max_stars`, `no_shards`, `no_item`, `invalid_skill`, `max_skill`, `star_limit`.
 - `cave_summon`: Heldentreffer (neuer Held oder +10 Splitter) bucht jetzt der Server im Buch (`summonResults[].isNew`).
 - Antworten enthalten `heroes` (alle Helden) und bei Befehlen `heroResult`; der Browser spiegelt das (`mirrorHeroes`).
+
+## Ausrüstung: Kisten und Zerlegen (M5 Teil 3c-1)
+
+- Regeln (Seltenheits-Tabelle mit Gewichten und Zerlege-XP, Namen, Würfeln) stehen in `src/shared/gearRules.ts`; Server-Logik in `src/server/economyGear.ts` und `economyCommands.ts`.
+- Ledger `gear { <id>: {id, slot, role, rarity, name} }`: Verzeichnis aller Gegenstände (Tasche und angelegt, nur die festen Eigenschaften). Erster Bericht (`equipmentBag` + `heroes[].equipped`) wird einmalig übernommen, danach ignoriert der Server erfundene Gegenstände. Maximal 500.
+- Befehle: `gear_open_chest` (`count` 1–10, begrenzt auf Vorrat; ab Signalfeuer Stufe 10; Server würfelt, Antwort `gearDrops`) und `gear_dismantle` (`itemId`; Helden-XP nach Seltenheit vom Server, Antwort `gearXp`). Fehlercodes: `no_gear`, `locked`, `no_item`, `bag_full`, `unknown_item`.
+- Grenzen: Anlegen/Ablegen (3c-2) und Verstärken, Meisterschaft, Neu-Schmieden (3c-3) laufen noch im Browser. Beim Verstärken geopferte Teile bleiben deshalb vorerst im Server-Verzeichnis, bis 3c-3 sie dort entfernt. Der Zerlege-Knopf ist im Spiel derzeit nicht sichtbar verdrahtet (Code vorhanden, aber ohne Schaltfläche).

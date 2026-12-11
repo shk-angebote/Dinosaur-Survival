@@ -3650,6 +3650,41 @@ export function initGameRuntime(hooks = {}) {
           }
           if (!Array.isArray(state.equipmentBag)) state.equipmentBag = [];
 
+          if (isServerManaged()) {
+            // M5 Teil 3c-1: Der Server zieht die Kisten ab, würfelt die Gegenstände und führt das Verzeichnis.
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            const wantCount = openAll ? Math.min(have, 10) : 1;
+            runServerCommand({ type: 'gear_open_chest', count: wantCount }, (resp) => {
+              if (!resp.ok || !Array.isArray(resp.gearDrops)) return;
+              state.inventory.gearChest = Math.max(0, (state.inventory.gearChest || 0) - resp.gearDrops.length);
+              const dropped = [];
+              for (const d of resp.gearDrops) {
+                const item = syncGearItemComputedStats({
+                  id: d.id, slot: d.slot, role: d.role, name: d.name, rarity: d.rarity,
+                  level: 1, enhanceLevel: 0, enhanceXp: 0, masteryLevel: 0,
+                  bonus: (GEAR_RARITY_MAP[d.rarity] || GEAR_RARITIES[0]).bonus, stat: ''
+                });
+                state.equipmentBag.unshift(item);
+                dropped.push(item);
+              }
+              lastGearDrops = dropped;
+              applyServerEconomy(resp);
+            })
+              .then((resp) => {
+                if (resp.ok) {
+                  saveState();
+                } else {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'warn');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+                renderAll();
+              });
+            return;
+          }
           const count = openAll ? Math.min(have, 10) : 1;
           state.inventory.gearChest -= count;
           const dropped = [];
@@ -3799,6 +3834,32 @@ export function initGameRuntime(hooks = {}) {
 
           const item = state.equipmentBag[idx];
           const rMeta = GEAR_RARITY_MAP[item.rarity] || GEAR_RARITIES[0];
+          if (isServerManaged()) {
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            runServerCommand({ type: 'gear_dismantle', itemId: String(item.id) }, (resp) => {
+              if (!resp.ok) return;
+              const at = state.equipmentBag.findIndex((it) => String(it.id) === String(item.id));
+              if (at !== -1) state.equipmentBag.splice(at, 1);
+              addInventoryItem('heroXp', resp.gearXp || 0, false);
+              applyServerEconomy(resp);
+            })
+              .then((resp) => {
+                if (resp.ok) {
+                  SoundFX.play('stoke');
+                  showToast(`${item.name} zerlegt: +${resp.gearXp || 0} Helden-XP.`, 'ok');
+                  saveState();
+                } else {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'warn');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+                renderAll();
+              });
+            return;
+          }
           state.equipmentBag.splice(idx, 1);
           addInventoryItem('heroXp', rMeta.xpValue, 'refund');
 
@@ -24224,7 +24285,8 @@ export function initGameRuntime(hooks = {}) {
                     activeExpeditions: (state.activeExpeditions || []).map((e) => ({ ...e })),
                     exploration: state.exploration ? { ...state.exploration } : undefined,
                     heroCaveFreeAt: Math.max(0, Math.floor(Number(state.heroCaveFreeAt) || 0)),
-                    heroes: Object.fromEntries(Object.entries(state.heroes || {}).map(([id, h]) => [id, { unlocked: !!h.unlocked, level: h.level, stars: h.stars, starTier: h.starTier, shards: h.shards, skills: h.skills }])),
+                    heroes: Object.fromEntries(Object.entries(state.heroes || {}).map(([id, h]) => [id, { unlocked: !!h.unlocked, level: h.level, stars: h.stars, starTier: h.starTier, shards: h.shards, skills: h.skills, equipped: Object.fromEntries(Object.entries(h.equipped || {}).map(([sk, it]) => [sk, it ? { id: it.id, slot: it.slot, role: it.role, rarity: it.rarity } : null])) }])),
+                    equipmentBag: (state.equipmentBag || []).filter(Boolean).map((it) => ({ id: it.id, slot: it.slot, role: it.role, rarity: it.rarity })),
                     troopTiers: (() => {
                       ensureTroopTiers();
                       const out = {};

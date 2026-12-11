@@ -58,6 +58,7 @@ import { resolveExplorationBattle } from '../shared/gameEngine.ts';
 import { FREE_BONE_COOLDOWN_MS, MAX_SUMMON_COUNT, calcFreeBoneCooldownMs, rollSummon } from '../shared/heroCaveRules.ts';
 import { sanitizeExplorationState } from './economyExploration.ts';
 import { applySummonHit } from './economyHeroes.ts';
+import { GEAR_CHEST_UNLOCK_BONFIRE_LEVEL, MAX_CHESTS_PER_OPEN, MAX_GEAR_ITEMS, gearDismantleXp, rollGearItem, type GearItemDTO } from '../shared/gearRules.ts';
 import { MAX_HERO_LEVEL, MAX_HERO_STARS, MAX_SKILL_LEVEL, applyAscend, generalShardItem, heroLevelCost, heroMaxSkillLevel, heroRequiredShards, planAscend, skillUpgradeCost, HERO_ROSTER } from '../shared/heroRules.ts';
 import { completeExpeditions, sanitizeExpeditionState, scoutsOut } from './economyExpeditions.ts';
 import { calcHealing, calcHerbal, graveyardRevivePerTotem, type HerbalId } from '../shared/healRules.ts';
@@ -319,6 +320,7 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
     ...(ledger.exploration ? { exploration: { ...ledger.exploration } } : {}),
     ...(ledger.heroCave ? { heroCave: { ...ledger.heroCave } } : {}),
     ...(ledger.heroes ? { heroes: structuredClone(ledger.heroes) } : {}),
+    ...(ledger.gear ? { gear: structuredClone(ledger.gear) } : {}),
     ...(ledger.troops
       ? {
           troops: { tiers: structuredClone(ledger.troops.tiers), jobs: structuredClone(ledger.troops.jobs), heal: structuredClone(ledger.troops.heal ?? null) },
@@ -838,6 +840,39 @@ export function executeEconomyCommand(
       else if (res.kind === 'resource') ledger.resources[res.resource] += res.amount;
     }
     return { ledger, response: { ...snapshot(ledger, completed, nowMs), summonResults: results } };
+  }
+
+  if (command.type === 'gear_open_chest' || command.type === 'gear_dismantle') {
+    if (!ledger.gear || !ledger.inventory) return reject(ledger, completed, nowMs, 'no_gear', 'Ausrüstung ist noch nicht abgeglichen.');
+    const inv = ledger.inventory;
+    if (command.type === 'gear_dismantle') {
+      const id = typeof command.itemId === 'string' ? command.itemId : '';
+      const item = ledger.gear[id];
+      if (!item) return reject(ledger, completed, nowMs, 'unknown_item', 'Gegenstand unbekannt.');
+      const xp = gearDismantleXp(item.rarity);
+      delete ledger.gear[id];
+      inv.heroXp = (inv.heroXp || 0) + xp;
+      return { ledger, response: { ...snapshot(ledger, completed, nowMs), gearXp: xp } };
+    }
+    if ((ledger.buildings.bonfire?.level ?? 0) < GEAR_CHEST_UNLOCK_BONFIRE_LEVEL) {
+      return reject(ledger, completed, nowMs, 'locked', `Öffnen erst ab Signalfeuer Stufe ${GEAR_CHEST_UNLOCK_BONFIRE_LEVEL}.`);
+    }
+    const want = Math.floor(Number(command.count) || 1);
+    const count = Math.max(1, Math.min(MAX_CHESTS_PER_OPEN, want));
+    const have = inv.gearChest || 0;
+    if (have <= 0) return reject(ledger, completed, nowMs, 'no_item', 'Keine Ausrüstungskisten vorhanden.');
+    const n = Math.min(count, have);
+    if (Object.keys(ledger.gear).length + n > MAX_GEAR_ITEMS) return reject(ledger, completed, nowMs, 'bag_full', 'Ausrüstungstasche ist voll.');
+    inv.gearChest = have - n;
+    const drops: GearItemDTO[] = [];
+    for (let i = 0; i < n; i++) {
+      let id = '';
+      do { id = `gear_${nowMs}_${Math.floor(Math.random() * 1_000_000)}`; } while (ledger.gear[id]);
+      const it = rollGearItem(id, Math.random);
+      ledger.gear[id] = it;
+      drops.push(it);
+    }
+    return { ledger, response: { ...snapshot(ledger, completed, nowMs), gearDrops: drops } };
   }
 
   if (command.type === 'hero_level_up' || command.type === 'hero_ascend' || command.type === 'hero_convert_shards' || command.type === 'hero_skill_up') {

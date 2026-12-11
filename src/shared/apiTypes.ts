@@ -1,4 +1,5 @@
 import type { HeroStateDTO } from "./heroRules.ts";
+import type { GearItemDTO } from "./gearRules.ts";
 /**
  * Einheitliche API-Verträge (v1) für Web-Client (React + Three.js),
  * Node.js-Spielserver (Cloud Run) und alle Clients (Web, Android, iOS, Steam).
@@ -95,6 +96,8 @@ export interface EconomyLedgerDTO {
   heroCave?: { freeAt: number };
   /** Helden (M5 Teil 3b). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
   heroes?: Record<string, HeroStateDTO>;
+  /** Ausrüstungs-Verzeichnis (M5 Teil 3c-1), nach Gegenstands-Kennung. */
+  gear?: Record<string, GearItemDTO>;
   /** Gutschriften aus abgeschlossenem Spieler-Handel, die der Browser mit der nächsten Antwort einmalig bucht. */
   pendingCredits?: Partial<Record<ResourceKey, number>>;
 }
@@ -226,7 +229,9 @@ export type EconomyCommandType =
   | 'hero_level_up'
   | 'hero_ascend'
   | 'hero_convert_shards'
-  | 'hero_skill_up';
+  | 'hero_skill_up'
+  | 'gear_open_chest'
+  | 'gear_dismantle';
 
 export interface EconomyCommandRequest {
   type: EconomyCommandType;
@@ -327,6 +332,12 @@ export interface EconomyCommandResponse {
   summonResults?: SummonResultDTO[];
   /** Helden (alle), nach jedem Befehl und Abgleich. */
   heroes?: Record<string, HeroStateDTO>;
+  /** Ausrüstungs-Verzeichnis (alle Gegenstände). */
+  gear?: Record<string, GearItemDTO>;
+  /** gear_open_chest: neu gewürfelte Gegenstände. */
+  gearDrops?: GearItemDTO[];
+  /** gear_dismantle: gutgeschriebene Helden-XP. */
+  gearXp?: number;
   /** Ergebnis eines Helden-Befehls (nur Anzeige). */
   heroResult?: { heroId: string; kind: 'level' | 'unlocked' | 'star_part' | 'star' | 'converted' | 'skill'; deductHero?: number; deductGen?: number };
   explorationRewards?: { resources: Partial<Record<ResourceKey, number>>; items: Record<string, number> };
@@ -388,6 +399,7 @@ export interface EconomySyncResponse {
   exploration?: ExplorationStateDTO;
   heroCave?: { freeAt: number };
   heroes?: Record<string, HeroStateDTO>;
+  gear?: Record<string, GearItemDTO>;
   /** Gutschriften aus Spieler-Handel, einmalig zu buchen. */
   tradeCredits?: Partial<Record<ResourceKey, number>>;
   /** Server-Wert minus Bericht je Truppentyp und Stufe (nur Abweichungen). */

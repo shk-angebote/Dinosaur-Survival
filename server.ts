@@ -639,6 +639,8 @@ async function startServer() {
         'hero_ascend',
         'hero_convert_shards',
         'hero_skill_up',
+        'gear_open_chest',
+        'gear_dismantle',
       ] as const;
       const type = COMMAND_TYPES.find((t) => t === body.type) ?? null;
       if (!type) {
