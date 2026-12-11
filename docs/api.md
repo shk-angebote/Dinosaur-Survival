@@ -289,4 +289,4 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 - Zur Ankunftszeit schließt der Server die Jagd ab: Sieg = Dino wird mit Ort/Art/Stufe vom Server neu gesetzt, Niederlage = wieder frei. Das passiert alle 3 s per Zeitgeber sowie vor jedem Befehl und jeder Weltabfrage, unabhängig davon, ob der Spieler die Beute abholt.
 - Der Weltstand (`GET /api/v1/world/state` und die Live-Verbindung) enthält alle 40 Dinos als `dynamicSpawns` mit `kind: 'dino'` und neu `busy` (true = Trupp unterwegs). Jede Änderung geht als `world:spawn_update` an alle.
 - `POST /api/v1/world/spawn/relocate` mit `kind: 'dino'` wird mit 403 `server_managed` abgelehnt.
-- Noch offen (C3): Der Browser setzt nach einem Sieg noch selbst einen Dino neu und übernimmt `busy` noch nicht.
+- Browser (C3): Mit Serververbindung gilt immer der Server-Stand für Ort, Art und Stufe (auch gegen alte lokale Werte). `busy` sperrt den Dino für andere Spieler (Hinweis im Dino-Fenster, Markierung auf der Karte). Nach einem Sieg setzt der Browser nichts mehr selbst neu, der Server tut es. Ohne Serververbindung (Offline-Entwicklungsmodus) gilt das alte lokale Verhalten.

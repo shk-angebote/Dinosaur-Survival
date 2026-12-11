@@ -6393,9 +6393,20 @@ export function initGameRuntime(hooks = {}) {
               nState.updatedAt = Number(sp.updatedAt || gameNow());
               changed = true;
             } else if (sp.kind === 'dino') {
+              // Aufgabe 10 C3: Die Dino-Welt gehört dem Server. Mit Serververbindung gilt sein Stand immer, auch gegen alte lokale Werte.
               const dState = getWorldDinoState(sp.id);
               if (!dState) continue;
-              if ((sp.updatedAt || 0) <= (dState.updatedAt || 0)) continue;
+              const busyNow = !!sp.busy;
+              if (dState.busy !== busyNow) {
+                dState.busy = busyNow;
+              }
+              const differs =
+                Number(sp.xPct) !== dState.xPct ||
+                Number(sp.yPct) !== dState.yPct ||
+                (sp.speciesId && sp.speciesId !== dState.speciesId) ||
+                (sp.level && Number(sp.level) !== dState.level);
+              const newer = (sp.updatedAt || 0) > (dState.updatedAt || 0) || (sp.spawnVersion || 0) > (dState.spawnVersion || 0);
+              if (!(differs && (newer || isServerManaged()))) continue;
               dState.xPct = Number(sp.xPct);
               dState.yPct = Number(sp.yPct);
               if (sp.speciesId && getDinoSpecies(sp.speciesId)) {
@@ -6405,7 +6416,9 @@ export function initGameRuntime(hooks = {}) {
                 dState.level = Math.max(1, Math.min(MAX_LEVEL, Number(sp.level)));
               }
               dState.respawnAt = 0;
+              dState.spawnVersion = Number(sp.spawnVersion || 0);
               dState.updatedAt = Number(sp.updatedAt || gameNow());
+              if (openSheet && openSheet.type === 'worldDino' && openSheet.id === sp.id && !getActiveMarchForDino(sp.id)) closeSheet();
               changed = true;
             }
           }
@@ -6580,7 +6593,7 @@ export function initGameRuntime(hooks = {}) {
             showToast('Dieser Saurier wurde kürzlich erlegt und kehrt bald zurück.', 'warn');
             return;
           }
-          if (getActiveMarchForDino(dinoId)) {
+          if (getActiveMarchForDino(dinoId) || dState.busy) {
             SoundFX.play('error');
             showToast('Auf diesen Saurier marschiert bereits ein Jagdtrupp.', 'warn');
             return;
@@ -7005,7 +7018,8 @@ export function initGameRuntime(hooks = {}) {
               items.amethystLarge = (items.amethystLarge || 0) + 1;
             }
             // Erlegter Dino verschwindet sofort und spawnt an einer neuen freien Position auf der 1200×1200-Karte
-            relocateWorldDino(march.dinoId, true);
+            // Mit Server-Jagd setzt der Server den Dino neu (gemeinsame Welt), nicht der Browser
+            if (!march.serverHunt) relocateWorldDino(march.dinoId, true);
           }
 
           const battleLog = buildDinoBattleLog({
@@ -17085,7 +17099,7 @@ export function initGameRuntime(hooks = {}) {
 
             markersHtml += `
               <button
-                class="wm-node is-dino ${respawning ? 'depleted' : ''} ${march ? 'active-hunt' : ''} ${trexSpriteFallbackHtml ? 'has-2d-sprite' : ''}"
+                class="wm-node is-dino ${respawning ? 'depleted' : ''} ${march || dState.busy ? 'active-hunt' : ''} ${trexSpriteFallbackHtml ? 'has-2d-sprite' : ''}"
                 data-wm-dino="${dDef.id}"
                 data-wx="${wx}"
                 data-wy="${wy}"
@@ -18231,6 +18245,16 @@ export function initGameRuntime(hooks = {}) {
             if (march.phase !== 'marching_back') {
               html += `<button class="btn-secondary" data-wm-recall="${march.id}">Jagdtrupp zurückrufen</button>`;
             }
+            document.getElementById('sheetBody').innerHTML = html;
+            return;
+          }
+
+          if (dState.busy) {
+            html += `
+              <div class="req-row missing">
+                <div class="req-main"><span class="req-mark">⚔</span><span>Ein anderer Jagdtrupp kämpft gerade gegen diesen Saurier.</span></div>
+              </div>
+            `;
             document.getElementById('sheetBody').innerHTML = html;
             return;
           }
