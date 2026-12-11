@@ -161,3 +161,9 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 - Claims dürfen `sapphires` enthalten (Limits pro Grund-Code und Stunde: `SAPPHIRE_CLAIM_LIMITS_PER_HOUR`). Der Browser meldet `state.sapphires`: weniger = Ausgabe, mehr ohne Gutschrift = abgelehnt. Antwort: `sapphireCorrection` (Serverwert minus gemeldeter Wert, nie positiv, ohne Bau-Belohnungen). Der Browser wendet nur die Differenz an.
 - Bau-Belohnungen (Saphire) schreibt der Server selbst gut (`addSapphires(n, false)` im Browser, kein Claim). Browser-Gründe: `daily_reward`, `mailbox`, `research_reward`.
 - Noch offen für M3c: VIP-Punkte und Tagesbelohnung als Server-Befehle, Saphir-Ausgaben außerhalb des Bauens (Forschung, Ausbildung, Heilung, Umbenennen) als Befehle (kommt mit M4).
+
+## VIP-Konto und Login-Belohnung (M3c Etappe 2)
+
+- Neue Befehle: `vip_use_token` (`itemId`, `count`), `vip_buy_points` (`points`: Paket 100/500/2500 oder Rest bis zur nächsten Stufe, Preis legt der Server fest), `vip_claim_daily`, `claim_daily_login`. Fehlercodes u. a. `already_claimed`, `no_vip`, `no_daily`, `invalid_points`.
+- Das Ledger hat `vip { points, dailyClaimDay }` und `daily { lastClaimDay, streak, total }`. Erster Bericht wird einmalig übernommen, danach kann der Browser sie nicht mehr erhöhen. Der Produktionsbonus der Wirtschaft (`inputs.vipResProdPct`) und Bauzeit-Bonus/Gratis-Fertig-Zeit kommen aus den Server-Punkten.
+- Tageswechsel: **UTC** (`dayKeyUtc` in `src/shared/vipRules.ts`). Tabellen (VIP-Stufen, Tagesbelohnungen) stehen in `src/shared/vipRules.ts`; `tests/vipRules.test.ts` vergleicht sie mit `gameRuntime.js`.

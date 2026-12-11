@@ -2219,7 +2219,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function canClaimDailyVipPoints() {
-          const today = new Date().toISOString().slice(0, 10);
+          const today = new Date(gameNow()).toISOString().slice(0, 10);
           return (!state || state.vipDailyClaimDate !== today);
         }
 
@@ -2792,9 +2792,48 @@ export function initGameRuntime(hooks = {}) {
           return (resp && resp.error) || 'Der Server hat die Aktion abgelehnt.';
         }
 
+        // M3c: VIP-Konto und Login-Belohnung gehören dem Server; der Browser spiegelt sie nur.
+        function mirrorVipDaily(resp) {
+          if (!resp || !state) return;
+          if (resp.vip) {
+            state.vipPoints = Math.max(0, Math.floor(Number(resp.vip.points) || 0));
+            state.vipDailyClaimDate = resp.vip.dailyClaimDay || null;
+          }
+          if (resp.daily) {
+            state.dailyLogin = {
+              lastClaimDate: resp.daily.lastClaimDay || null,
+              streak: Math.max(0, Math.floor(Number(resp.daily.streak) || 0)),
+              totalClaimedDays: Math.max(0, Math.floor(Number(resp.daily.total) || 0))
+            };
+          }
+        }
+
+        // Gemeinsamer Abschluss der VIP-Aktionen (Server hat bereits gebucht): Ton, Meldung, Speichern.
+        function finishVipAction(infoBefore, gain, normalToast) {
+          const infoAfter = getVipInfo();
+          SoundFX.play('complete');
+          if (infoAfter.level > infoBefore.level) {
+            currentVipPreviewLevel = Math.min(VIP_LEVELS.length, infoAfter.level + 1);
+            showToast(
+              t('vip.toast.levelReached', {
+                level: infoAfter.level,
+                title: infoAfter.current.title,
+                pts: Number(gain).toLocaleString('de-DE')
+              }),
+              'ok'
+            );
+          } else {
+            showToast(normalToast, 'ok');
+          }
+          saveState({ localOnly: true });
+          renderAll();
+        }
+
         // Übernimmt Bauschleifen, Gebäudestufen und fertige Ausbauten vom Server (Antwort von Abgleich oder Befehl).
         function applyServerEconomy(resp) {
-          if (!resp || !resp.build || !state) return;
+          if (!resp || !state) return;
+          mirrorVipDaily(resp);
+          if (!resp.build) return;
           const visibleBefore = new Set(
             BUILDING_ORDER.filter((id) => BuildingRegistry.isVisibleInUI(id, state) && BuildingRegistry.areRequirementsMet(id, state))
           );
@@ -3624,6 +3663,32 @@ export function initGameRuntime(hooks = {}) {
             }
             const count = useAll ? have : 1;
             const gained = count * (itemDef.vipPoints || 100);
+            if (isServerManaged()) {
+              if (buildCommandBusy) return;
+              buildCommandBusy = true;
+              const infoBeforeSrv = getVipInfo();
+              runServerCommand({ type: 'vip_use_token', itemId, count }, (resp) => {
+                if (!resp.ok) return;
+                state.inventory[itemId] = Math.max(0, Number(state.inventory[itemId] || 0) - (Number(resp.crateCount) || 1));
+                mirrorVipDaily(resp);
+              })
+                .then((resp) => {
+                  if (!resp.ok) {
+                    SoundFX.play('error');
+                    showToast(describeCommandError(resp), 'err');
+                    return;
+                  }
+                  finishVipAction(
+                    infoBeforeSrv,
+                    resp.vipGain,
+                    `+${resp.vipGain} VIP-Punkte erhalten (${fmtNum(getVipInfo().points)} Pkt.)!`
+                  );
+                })
+                .finally(() => {
+                  buildCommandBusy = false;
+                });
+              return;
+            }
             const oldLvl = getVipInfo().level;
             state.inventory[itemId] -= count;
             state.vipPoints = getVipPoints() + gained;
@@ -19328,12 +19393,9 @@ export function initGameRuntime(hooks = {}) {
 
         let pendingAfterDailyLoginClose = null;
 
+        // Tageswechsel der Belohnungen: UTC nach Serverzeit (nicht mehr nach Geräteuhr und Ortszeit).
         function getLocalDayKey(ts = gameNow()) {
-          const d = new Date(ts);
-          const yyyy = d.getFullYear();
-          const mm = String(d.getMonth() + 1).padStart(2, '0');
-          const dd = String(d.getDate()).padStart(2, '0');
-          return `${yyyy}-${mm}-${dd}`;
+          return new Date(ts).toISOString().slice(0, 10);
         }
 
         function ensureDailyLoginState() {
@@ -19360,6 +19422,38 @@ export function initGameRuntime(hooks = {}) {
           if (!canClaimDailyLogin()) {
             showToast('Du hast deine heutige Login-Belohnung bereits abgeholt.', 'info');
             return false;
+          }
+          if (isServerManaged()) {
+            if (buildCommandBusy) return false;
+            buildCommandBusy = true;
+            runServerCommand({ type: 'claim_daily_login' }, (resp) => {
+              if (!resp.ok) return;
+              mirrorVipDaily(resp);
+              const dr = resp.dailyReward || { sapphires: 0, items: {} };
+              addSapphires(dr.sapphires, false);
+              for (const [iid, n] of Object.entries(dr.items || {})) addInventoryItem(iid, n, false);
+              saveState({ localOnly: true });
+            })
+              .then((resp) => {
+                if (!resp.ok) {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                  return;
+                }
+                const rw = DAILY_LOGIN_REWARDS.find((r) => r.day === resp.dailyReward.day) || DAILY_LOGIN_REWARDS[0];
+                const names = rw.packages.map((pkg) => pkg.shortLabel);
+                const summaryText = `+${rw.sapphires} Saphire & ${names.join(', ')}`;
+                SoundFX.play('complete');
+                renderHUD();
+                if (activeTab === 'inventory') renderInventory();
+                pushVillageNotice('build', `Tagesbelohnung Tag ${rw.day}`, summaryText);
+                showToast(`Tag ${rw.day} abgeholt: ${summaryText}!`, 'ok');
+                openDailyLoginModal({ keepCallback: true, justClaimedDay: rw.day });
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
+            return true;
           }
           const dl = ensureDailyLoginState();
           const activeDay = getDailyLoginActiveDay();
@@ -19558,9 +19652,30 @@ export function initGameRuntime(hooks = {}) {
             showToast(t('vip.toast.alreadyClaimed'), 'info');
             return;
           }
+          if (isServerManaged()) {
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            const infoBeforeSrv = getVipInfo();
+            runServerCommand({ type: 'vip_claim_daily' }, (resp) => {
+              if (resp.ok) mirrorVipDaily(resp);
+            })
+              .then((resp) => {
+                if (!resp.ok) {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                  return;
+                }
+                finishVipAction(infoBeforeSrv, resp.vipGain, t('vip.toast.dailyClaimed', { pts: resp.vipGain }));
+                openVipModal(currentVipPreviewLevel);
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
+            return;
+          }
           const infoBefore = getVipInfo();
           const dailyPts = 100 + (infoBefore.level - 1) * 20;
-          const today = new Date().toISOString().slice(0, 10);
+          const today = new Date(gameNow()).toISOString().slice(0, 10);
           state.vipDailyClaimDate = today;
           state.vipPoints = getVipPoints() + dailyPts;
           const infoAfter = getVipInfo();
@@ -19595,6 +19710,34 @@ export function initGameRuntime(hooks = {}) {
           const countToUse = useAll ? owned : 1;
           const ptsPerToken = Math.max(10, Number(def.vipPoints || 100));
           const ptsGain = ptsPerToken * countToUse;
+          if (isServerManaged()) {
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            const infoBeforeSrv = getVipInfo();
+            runServerCommand({ type: 'vip_use_token', itemId, count: countToUse }, (resp) => {
+              if (!resp.ok) return;
+              state.inventory[itemId] = Math.max(0, Number(state.inventory[itemId] || 0) - (Number(resp.crateCount) || 1));
+              mirrorVipDaily(resp);
+            })
+              .then((resp) => {
+                if (!resp.ok) {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                  return;
+                }
+                finishVipAction(
+                  infoBeforeSrv,
+                  resp.vipGain,
+                  t('vip.toast.tokenUsed', { pts: Number(resp.vipGain).toLocaleString('de-DE'), count: resp.crateCount, name: def.name })
+                );
+                if (returnToUpgradeModal) openVipUpgradeModal();
+                else openVipModal(currentVipPreviewLevel);
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
+            return;
+          }
           const infoBefore = getVipInfo();
           state.inventory[itemId] = owned - countToUse;
           state.vipPoints = getVipPoints() + ptsGain;
@@ -19642,6 +19785,37 @@ export function initGameRuntime(hooks = {}) {
               }),
               'warn'
             );
+            return;
+          }
+          if (isServerManaged()) {
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            const infoBeforeSrv = getVipInfo();
+            runServerCommand({ type: 'vip_buy_points', points: pts }, (resp) => {
+              if (!resp.ok) return;
+              state.sapphires = Math.max(0, getSapphireBalance() - (Number(resp.sapphiresSpent) || 0));
+              mirrorVipDaily(resp);
+            })
+              .then((resp) => {
+                if (!resp.ok) {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                  return;
+                }
+                finishVipAction(
+                  infoBeforeSrv,
+                  resp.vipGain,
+                  t('vip.toast.sapphiresBought', {
+                    pts: Number(resp.vipGain).toLocaleString('de-DE'),
+                    cost: Number(resp.sapphiresSpent).toLocaleString('de-DE')
+                  })
+                );
+                if (returnToUpgradeModal) openVipUpgradeModal();
+                else openVipModal(currentVipPreviewLevel);
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
             return;
           }
           const infoBefore = getVipInfo();
@@ -23366,7 +23540,10 @@ export function initGameRuntime(hooks = {}) {
                     secondBuildQueueUnlockedUntil: state.secondBuildQueueUnlockedUntil,
                     isSecondBuildQueuePermanent: state.isSecondBuildQueuePermanent,
                     sapphires: getSapphireBalance(),
-                    inventory: { ...(state.inventory || {}) }
+                    inventory: { ...(state.inventory || {}) },
+                    vipPoints: getVipPoints(),
+                    vipDailyClaimDate: state.vipDailyClaimDate || null,
+                    dailyLogin: state.dailyLogin ? { ...state.dailyLogin } : undefined
                   },
                   claims: selectClaimsToSend(state.pendingEconomyClaims)
                 };

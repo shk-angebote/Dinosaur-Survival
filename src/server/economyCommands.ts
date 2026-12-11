@@ -18,6 +18,16 @@ import type {
 } from '../shared/apiTypes.ts';
 import { BUILDING_RULES, FREE_FINISH_SEC, calcBuildingCost, calcBuildingDuration } from '../shared/buildingRules.ts';
 import { evaluateBuildingRequirements } from '../shared/buildingRequirements.ts';
+import {
+  DAILY_LOGIN_REWARD_RULES,
+  VIP_SAPPHIRE_PACKAGES,
+  VIP_TOKEN_POINTS,
+  dayKeyUtc,
+  getVipRule,
+  vipDailyPoints,
+  vipFillCost,
+  vipPointsNeededForNext,
+} from '../shared/vipRules.ts';
 import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
 import { projectEconomy, type ShadowInputs, type ShadowState } from './economyShadow.ts';
 
@@ -192,6 +202,8 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
     buildings: structuredClone(ledger.buildings),
     sapphires: ledger.sapphires,
     ...(ledger.inventory ? { inventory: { ...ledger.inventory } } : {}),
+    ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
+    ...(ledger.daily ? { daily: { ...ledger.daily } } : {}),
     completed,
   };
 }
@@ -200,11 +212,18 @@ export function executeEconomyCommand(
   prev: EconomyLedgerDTO,
   uid: string,
   command: EconomyCommandRequest,
-  ctx: CommandContext,
+  rawCtx: CommandContext,
   nowMs: number
 ): CommandResult {
   const adv = advanceLedger(prev, uid, nowMs);
   const ledger = adv.ledger;
+  // M3c: Kennt der Server die VIP-Punkte, gelten seine Boni und nicht die Zahlen aus der Anfrage
+  const ctx: CommandContext = ledger.vip
+    ? (() => {
+        const rule = getVipRule(ledger.vip.points);
+        return { ...rawCtx, vipBuildSpeedPct: rule.buildSpeedPct, freeFinishSec: rule.freeFinishSec };
+      })()
+    : rawCtx;
   const build = ledger.build as BuildStateDTO;
   const completed = adv.completed;
 
@@ -346,6 +365,69 @@ export function executeEconomyCommand(
     return {
       ledger,
       response: { ...snapshot(ledger, completed, nowMs), crateGain: { [def.resource]: gain }, crateCount: count },
+    };
+  }
+
+  if (command.type === 'vip_use_token') {
+    const pts = typeof command.itemId === 'string' ? VIP_TOKEN_POINTS[command.itemId] : undefined;
+    if (!pts) return reject(ledger, completed, nowMs, 'invalid_item', 'Unbekanntes VIP-Token.');
+    if (!ledger.vip || !ledger.inventory) return reject(ledger, completed, nowMs, 'no_vip', 'VIP-Konto noch nicht abgeglichen.');
+    const have = ledger.inventory[command.itemId as string] || 0;
+    const wanted = Math.floor(Number(command.count));
+    const count = Math.min(have, Number.isFinite(wanted) && wanted > 0 ? wanted : 1);
+    if (count < 1) return reject(ledger, completed, nowMs, 'no_item', 'Dieses Token ist nicht im Rucksack.');
+    ledger.inventory[command.itemId as string] = have - count;
+    ledger.vip.points += pts * count;
+    return { ledger, response: { ...snapshot(ledger, completed, nowMs), vipGain: pts * count, crateCount: count } };
+  }
+
+  if (command.type === 'vip_buy_points') {
+    if (!ledger.vip) return reject(ledger, completed, nowMs, 'no_vip', 'VIP-Konto noch nicht abgeglichen.');
+    const pts = Math.floor(Number(command.points));
+    if (!Number.isFinite(pts) || pts < 1) return reject(ledger, completed, nowMs, 'invalid_points', 'Ungültige Punktzahl.');
+    let cost: number | undefined = VIP_SAPPHIRE_PACKAGES[pts];
+    if (cost === undefined) {
+      const needed = vipPointsNeededForNext(ledger.vip.points);
+      if (needed > 0 && pts === needed) cost = vipFillCost(pts);
+    }
+    if (cost === undefined) return reject(ledger, completed, nowMs, 'invalid_points', 'Dieses Punktepaket gibt es nicht.');
+    const have = ledger.sapphires ?? 0;
+    if (have < cost) return reject(ledger, completed, nowMs, 'sapphires', 'Nicht genügend Saphire.');
+    ledger.sapphires = have - cost;
+    ledger.vip.points += pts;
+    return { ledger, response: { ...snapshot(ledger, completed, nowMs), vipGain: pts, sapphiresSpent: cost } };
+  }
+
+  if (command.type === 'vip_claim_daily') {
+    if (!ledger.vip) return reject(ledger, completed, nowMs, 'no_vip', 'VIP-Konto noch nicht abgeglichen.');
+    const today = dayKeyUtc(nowMs);
+    if (ledger.vip.dailyClaimDay === today) {
+      return reject(ledger, completed, nowMs, 'already_claimed', 'Heute bereits abgeholt.');
+    }
+    const gain = vipDailyPoints(getVipRule(ledger.vip.points).level);
+    ledger.vip.dailyClaimDay = today;
+    ledger.vip.points += gain;
+    return { ledger, response: { ...snapshot(ledger, completed, nowMs), vipGain: gain } };
+  }
+
+  if (command.type === 'claim_daily_login') {
+    if (!ledger.daily || !ledger.inventory) return reject(ledger, completed, nowMs, 'no_daily', 'Login-Belohnung noch nicht abgeglichen.');
+    const today = dayKeyUtc(nowMs);
+    if (ledger.daily.lastClaimDay === today) {
+      return reject(ledger, completed, nowMs, 'already_claimed', 'Heute bereits abgeholt.');
+    }
+    const day = (ledger.daily.streak % 7) + 1;
+    const reward = DAILY_LOGIN_REWARD_RULES.find((r) => r.day === day) || DAILY_LOGIN_REWARD_RULES[0];
+    const items: Record<string, number> = {};
+    for (const pkg of reward.packages) {
+      items[pkg.itemId] = (items[pkg.itemId] || 0) + pkg.count;
+      ledger.inventory[pkg.itemId] = (ledger.inventory[pkg.itemId] || 0) + pkg.count;
+    }
+    ledger.sapphires = (ledger.sapphires ?? 0) + reward.sapphires;
+    ledger.daily = { lastClaimDay: today, streak: ledger.daily.streak + 1, total: ledger.daily.total + 1 };
+    return {
+      ledger,
+      response: { ...snapshot(ledger, completed, nowMs), dailyReward: { day: reward.day, sapphires: reward.sapphires, items } },
     };
   }
 

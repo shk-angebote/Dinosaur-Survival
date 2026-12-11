@@ -8,7 +8,10 @@
  * Glut, Moral, Bevölkerung, Gebäude und die Eingaben der Produktion kommen vorläufig vom Browser.
  */
 
+import { getVipRule } from '../shared/vipRules.ts';
 import type {
+  DailyLoginDTO,
+  VipAccountDTO,
   EconomyClaimDTO,
   EconomyClaimStatus,
   EconomyLedgerDTO,
@@ -196,6 +199,10 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   if (Number.isFinite(Number(r.sapphires)) && Number(r.sapphires) >= 0) ledger.sapphires = Math.floor(Number(r.sapphires));
   const inv = sanitizeInventory(r.inventory);
   if (inv) ledger.inventory = inv;
+  const vipS = sanitizeVip(r.vip);
+  if (vipS) ledger.vip = vipS;
+  const dailyS = sanitizeDaily(r.daily);
+  if (dailyS) ledger.daily = dailyS;
   if (Array.isArray(r.seenClaimIds)) {
     ledger.seenClaimIds = r.seenClaimIds
       .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.length <= 64)
@@ -217,7 +224,46 @@ function extractBuildReport(blob: unknown) {
   });
   const sap = Number(o.sapphires);
   const sapphires = Number.isFinite(sap) && sap >= 0 ? Math.floor(sap) : undefined;
-  return { build, sapphires, inventory: sanitizeInventory(o.inventory) };
+  const vp = Math.floor(Number(o.vipPoints));
+  const vip =
+    Number.isFinite(vp) && vp >= 0
+      ? { points: Math.min(vp, 1e9), dailyClaimDay: typeof o.vipDailyClaimDate === 'string' ? o.vipDailyClaimDate.slice(0, 10) : null }
+      : undefined;
+  const dl = o.dailyLogin && typeof o.dailyLogin === 'object' ? (o.dailyLogin as Record<string, unknown>) : undefined;
+  const daily = dl
+    ? {
+        lastClaimDay: typeof dl.lastClaimDate === 'string' ? dl.lastClaimDate.slice(0, 10) : null,
+        streak: Math.min(100000, Math.max(0, Math.floor(Number(dl.streak) || 0))),
+        total: Math.min(100000, Math.max(0, Math.floor(Number(dl.totalClaimedDays) || 0))),
+      }
+    : undefined;
+  return { build, sapphires, inventory: sanitizeInventory(o.inventory), vip, daily };
+}
+
+function sanitizeVip(raw: unknown): VipAccountDTO | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  const pts = Math.floor(Number(r.points));
+  if (!Number.isFinite(pts) || pts < 0) return undefined;
+  return { points: Math.min(pts, 1e9), dailyClaimDay: typeof r.dailyClaimDay === 'string' ? r.dailyClaimDay.slice(0, 10) : null };
+}
+
+function sanitizeDaily(raw: unknown): DailyLoginDTO | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  const streak = Math.floor(Number(r.streak));
+  const total = Math.floor(Number(r.total));
+  if (!Number.isFinite(streak) || !Number.isFinite(total)) return undefined;
+  return {
+    lastClaimDay: typeof r.lastClaimDay === 'string' ? r.lastClaimDay.slice(0, 10) : null,
+    streak: Math.min(100000, Math.max(0, streak)),
+    total: Math.min(100000, Math.max(0, total)),
+  };
+}
+
+/** Bei bekanntem VIP-Konto bestimmt der Server die VIP-Produktionsbonus-Eingabe (nicht der Browser). */
+function applyVipInput(ledger: EconomyLedgerDTO): void {
+  if (ledger.vip) ledger.inputs.vipResProdPct = getVipRule(ledger.vip.points).resProdPct;
 }
 
 function levelsOf(buildings: Record<string, { level: number; workers: number }>): Record<string, number> {
@@ -263,6 +309,9 @@ export function reconcileEconomy(
       ledger.build = report.build;
       if (report.sapphires !== undefined) ledger.sapphires = report.sapphires;
       if (report.inventory) ledger.inventory = report.inventory;
+      if (report.vip) ledger.vip = report.vip;
+      if (report.daily) ledger.daily = report.daily;
+      applyVipInput(ledger);
     }
     for (const c of claims) ledger.seenClaimIds.push(c.id);
     ledger.seenClaimIds = ledger.seenClaimIds.slice(-MAX_SEEN_CLAIM_IDS);
@@ -285,6 +334,8 @@ export function reconcileEconomy(
               completed: [],
               sapphires: ledger.sapphires,
               ...(ledger.inventory ? { inventory: { ...ledger.inventory }, inventoryCorrections: {} } : {}),
+              ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
+              ...(ledger.daily ? { daily: { ...ledger.daily } } : {}),
             }
           : {}),
       },
@@ -434,6 +485,12 @@ export function reconcileEconomy(
     finalSap = prev.sapphires;
   }
 
+  // M3c: VIP-Konto und Login-Belohnung gehören dem Server; nur ein fehlendes Konto wird einmalig übernommen
+  const baseVip = adv?.ledger.vip ?? prev.vip;
+  const baseDaily = adv?.ledger.daily ?? prev.daily;
+  const finalVip = options.authoritative ? (baseVip ?? report.vip) : prev.vip;
+  const finalDaily = options.authoritative ? (baseDaily ?? report.daily) : prev.daily;
+
   const ledger: EconomyLedgerDTO = {
     atMs: nowMs,
     resources: finalRes,
@@ -460,7 +517,11 @@ export function reconcileEconomy(
           ? { build: structuredClone(prev.build) }
           : {}),
     ...(finalSap !== undefined ? { sapphires: finalSap } : {}),
+    ...(finalVip ? { vip: finalVip } : {}),
+    ...(finalDaily ? { daily: finalDaily } : {}),
   };
+
+  applyVipInput(ledger);
 
   const corrections = zero();
   for (const key of RESOURCE_KEYS) corrections[key] = options.authoritative ? round3(finalRes[key] - reported[key]) : 0;
@@ -485,6 +546,8 @@ export function reconcileEconomy(
             sapphires: ledger.sapphires,
             ...(trackInv && finalInv ? { inventory: { ...finalInv }, inventoryCorrections: invCorrections } : {}),
             ...(trackSap ? { sapphireCorrection } : {}),
+            ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
+            ...(ledger.daily ? { daily: { ...ledger.daily } } : {}),
           }
         : {}),
     },

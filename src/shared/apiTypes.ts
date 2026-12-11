@@ -76,6 +76,22 @@ export interface EconomyLedgerDTO {
   sapphires?: number;
   /** Gegenstände im Rucksack (M3b). Fehlt bei alten Büchern, dann wird der Bestand einmalig übernommen. */
   inventory?: Record<string, number>;
+  /** VIP-Konto (M3c). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
+  vip?: VipAccountDTO;
+  /** Tägliche Login-Belohnung (M3c). */
+  daily?: DailyLoginDTO;
+}
+
+export interface VipAccountDTO {
+  points: number;
+  /** Tag (UTC, JJJJ-MM-TT) der letzten Abholung der täglichen VIP-Punkte. */
+  dailyClaimDay: string | null;
+}
+
+export interface DailyLoginDTO {
+  lastClaimDay: string | null;
+  streak: number;
+  total: number;
 }
 
 export type EconomyCommandType =
@@ -85,7 +101,11 @@ export type EconomyCommandType =
   | 'build_speedup_sapphires'
   | 'build_unlock_second_queue'
   | 'build_activate_permanent_queue'
-  | 'open_crate';
+  | 'open_crate'
+  | 'vip_use_token'
+  | 'vip_buy_points'
+  | 'vip_claim_daily'
+  | 'claim_daily_login';
 
 export interface EconomyCommandRequest {
   type: EconomyCommandType;
@@ -94,6 +114,8 @@ export interface EconomyCommandRequest {
   itemId?: string;
   /** Nur für open_crate: Anzahl (1 bis Bestand). */
   count?: number;
+  /** Nur für vip_buy_points: Anzahl Punkte (Paket oder Rest bis zur nächsten Stufe). */
+  points?: number;
 }
 
 /** Belohnung beim Fertigstellen eines Ausbaus. */
@@ -131,6 +153,11 @@ export interface EconomyCommandResponse {
   /** Bei open_crate: gutgeschriebene Rohstoffe. */
   crateGain?: Partial<Record<ResourceKey, number>>;
   crateCount?: number;
+  /** M3c: Kontostände nach dem Befehl. */
+  vip?: VipAccountDTO;
+  daily?: DailyLoginDTO;
+  vipGain?: number;
+  dailyReward?: { day: number; sapphires: number; items: Record<string, number> };
 }
 
 /** Vom Browser angemeldete Gutschrift (zum Beispiel eine geöffnete Materialkiste). */
@@ -175,6 +202,9 @@ export interface EconomySyncResponse {
   inventoryCorrections?: Record<string, number>;
   /** M3c: Serverwert minus gemeldeter Saphir-Bestand (ohne Bau-Belohnungen aus `completed`), nie positiv. */
   sapphireCorrection?: number;
+  /** M3c: maßgebliches VIP-Konto und Login-Belohnung (Browser übernimmt sie). */
+  vip?: VipAccountDTO;
+  daily?: DailyLoginDTO;
   error?: string;
 }
 
