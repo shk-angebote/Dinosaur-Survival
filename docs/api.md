@@ -282,3 +282,11 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 - `src/shared/worldDinos.ts`: Gelände, die 40 Startdinos (fester Zufallsstart, vorher im Browser) und das Neusetzen eines Dinos. Der Browser (`worldHuntAndCombat.js`) benutzt jetzt denselben Code; ein Test mit Prüfsumme hält die Startwelt fest.
 - `src/server/dinoWorld.ts`: Zustand `Record<id, WorldDinoDTO>` (Ort, Art, Stufe, Version, `engagedBy`). `engageDino` reserviert einen Dino für einen Trupp (nur einer gleichzeitig), `settleDinos` schließt angekommene Jagden ab (Sieg = Server setzt Ort/Art/Stufe neu, Niederlage = frei), `sanitizeDinoWorld` lädt und repariert gespeicherte Daten.
 - `worldStore.ts`: `dinoWorld` wird in der Weltdatei gespeichert (bei Reset neu), `settleDinoWorld(now)` liefert die geänderten Dinos. Alte, vom Browser gemeldete Dino-Einträge in `dynamicSpawns` werden beim Laden ignoriert.
+
+### Etappe C2: Jagd gegen die gemeinsame Dino-Welt
+
+- `hunt_start` liest Art und Stufe aus der Server-Dino-Welt (`targetId` = Dino-Kennung). Angaben des Browsers dazu werden ignoriert. Neue Ablehnungscodes: `no_dino`, `dino_busy` (ein anderer Spieler, oder man selbst, hat schon einen Trupp unterwegs). Bei Erfolg ist der Dino bis zur Ankunft des Trupps reserviert.
+- Zur Ankunftszeit schließt der Server die Jagd ab: Sieg = Dino wird mit Ort/Art/Stufe vom Server neu gesetzt, Niederlage = wieder frei. Das passiert alle 3 s per Zeitgeber sowie vor jedem Befehl und jeder Weltabfrage, unabhängig davon, ob der Spieler die Beute abholt.
+- Der Weltstand (`GET /api/v1/world/state` und die Live-Verbindung) enthält alle 40 Dinos als `dynamicSpawns` mit `kind: 'dino'` und neu `busy` (true = Trupp unterwegs). Jede Änderung geht als `world:spawn_update` an alle.
+- `POST /api/v1/world/spawn/relocate` mit `kind: 'dino'` wird mit 403 `server_managed` abgelehnt.
+- Noch offen (C3): Der Browser setzt nach einem Sieg noch selbst einen Dino neu und übernimmt `busy` noch nicht.

@@ -60,6 +60,7 @@ import { sanitizeExplorationState } from './economyExploration.ts';
 import { applySummonHit, isEquippedAnywhere } from './economyHeroes.ts';
 import { buildExplorationSquad } from './economyCombat.ts';
 import { collectHunt, marketLevel, sanitizeWorld, startHunt, tickWorld } from './economyHunt.ts';
+import type { DinoWorld } from './dinoWorld.ts';
 import { claimMarketStamina } from '../shared/huntRules.ts';
 import { heroRoleLabel } from '../shared/combatPower.ts';
 import { HERO_ROLE } from '../shared/heroRules.ts';
@@ -347,7 +348,8 @@ export function executeEconomyCommand(
   uid: string,
   command: EconomyCommandRequest,
   rawCtx: CommandContext,
-  nowMs: number
+  nowMs: number,
+  dinos?: DinoWorld
 ): CommandResult {
   const adv = advanceLedger(prev, uid, nowMs);
   const ledger = adv.ledger;
@@ -1138,13 +1140,20 @@ export function executeEconomyCommand(
   }
 
   if (command.type === 'hunt_start') {
+    // Gemeinsame Dino-Welt: Art und Stufe bestimmt der Server, nicht der Browser; ein Dino kann nur ein Trupp gleichzeitig jagen.
+    const globalDino = dinos && typeof command.targetId === 'string' ? dinos[command.targetId] : undefined;
+    if (dinos) {
+      if (!globalDino) return reject(ledger, completed, nowMs, 'no_dino', 'Unbekannter Saurier.');
+      if (globalDino.engagedBy) return reject(ledger, completed, nowMs, 'dino_busy', 'Auf diesen Saurier marschiert bereits ein Jagdtrupp.');
+    }
     const r = startHunt(
       ledger,
-      { marchId: command.expeditionId, dinoId: command.targetId, speciesId: command.speciesId, dinoLevel: command.dinoLevel, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec },
+      { marchId: command.expeditionId, dinoId: command.targetId, speciesId: globalDino ? globalDino.speciesId : command.speciesId, dinoLevel: globalDino ? globalDino.level : command.dinoLevel, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec },
       nowMs,
       Math.random
     );
     if (!r.ok) return reject(ledger, completed, nowMs, r.code, r.error);
+    if (globalDino) globalDino.engagedBy = { uid, marchId: r.job.id, arriveAt: r.job.arriveAt, victory: r.job.victory };
     return { ledger, response: snapshot(ledger, completed, nowMs) };
   }
 

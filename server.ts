@@ -112,6 +112,7 @@ import {
   verifyGuestSessionToken,
 } from './src/server/firebaseTokenVerifier.ts';
 import { PersistentWorldStore, VOLCANO_GUARDIAN_POWER } from './src/server/worldStore.ts';
+import type { WorldDinoDTO } from './src/shared/worldDinos.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
 import { executeEconomyCommand } from './src/server/economyCommands.ts';
@@ -297,8 +298,18 @@ async function startServer() {
     sendToAllianceMembers(allianceId, { type: 'alliance:chat', payload: msg });
   }
 
+  // Gemeinsame Dino-Welt (Aufgabe 10 C): Jagden, die angekommen sind, abschließen und Änderungen an alle melden.
+  const dinoToSpawn = (d: WorldDinoDTO): WorldDynamicSpawnDTO => ({
+    key: `dino:${d.id}`, kind: 'dino', id: d.id, xPct: d.xPct, yPct: d.yPct, speciesId: d.speciesId, level: d.level,
+    spawnVersion: d.spawnVersion, updatedAt: d.updatedAt, busy: !!d.engagedBy,
+  });
+  function settleDinosAndBroadcast(nowMs: number) {
+    for (const d of worldStore.settleDinoWorld(nowMs)) broadcast({ type: 'world:spawn_update', payload: dinoToSpawn(d) });
+  }
+
   function buildWorldSnapshot() {
     const nowMs = Date.now();
+    settleDinosAndBroadcast(nowMs);
     worldStore.pruneExpiredMarches(nowMs);
     const volcanoSync = worldStore.syncVolcanoCycle(nowMs);
     return {
@@ -309,7 +320,7 @@ async function startServer() {
       chat: worldStore.chatHistory.slice(-120),
       trades: worldStore.getRecentTrades(),
       nodeOccupants: Array.from(worldStore.nodeOccupants.values()),
-      dynamicSpawns: Array.from(worldStore.dynamicSpawns.values()),
+      dynamicSpawns: [...Array.from(worldStore.dynamicSpawns.values()), ...Object.values(worldStore.dinoWorld).map(dinoToSpawn)],
       volcano: volcanoSync.state,
       alliances: worldStore.getAllianceSummaries(DEFAULT_ACTIVE_SERVER_ID),
       allianceNodes: worldStore.getAllianceNodes(),
@@ -337,6 +348,8 @@ async function startServer() {
     worldStore.appendChat(sysMsg);
     broadcast({ type: 'chat:message', payload: sysMsg });
   }
+
+  setInterval(() => settleDinosAndBroadcast(Date.now()), 3000);
 
   // Automatische 4-Wochen-Zyklus-Überwachung (Vulkan) & Allianz-Sammelstellen-Ernte
   setInterval(() => {
@@ -666,6 +679,7 @@ async function startServer() {
         res.status(409).json({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.' });
         return;
       }
+      settleDinosAndBroadcast(Date.now());
       const result = executeEconomyCommand(
         ledger,
         identity.uid,
@@ -678,9 +692,17 @@ async function startServer() {
           volcanoMarchPct: Number(body.volcanoMarchPct) || 0,
           allowAdminGiftCodes: process.env.NODE_ENV !== 'production' || process.env.ENABLE_ADMIN_GIFT_CODES === 'true',
         },
-        Date.now()
+        Date.now(),
+        worldStore.dinoWorld
       );
       worldStore.setEconomyLedger(identity.uid, result.ledger);
+      if (type === 'hunt_start' && result.response.ok && typeof body.targetId === 'string') {
+        const d = worldStore.dinoWorld[body.targetId.slice(0, 40)];
+        if (d) {
+          worldStore.schedulePersist();
+          broadcast({ type: 'world:spawn_update', payload: dinoToSpawn(d) });
+        }
+      }
       res.status(result.response.ok ? 200 : 422).json(result.response);
     } catch (err) {
       console.error('[economy/command] Fehler:', err);
@@ -1311,6 +1333,11 @@ async function startServer() {
     }
     const body = (req.body || {}) as Partial<WorldDynamicSpawnDTO>;
     const kind = body.kind === 'dino' ? 'dino' : 'node';
+    if (kind === 'dino') {
+      // Dinos setzt nur noch der Server (gemeinsame Dino-Welt)
+      res.status(403).json({ ok: false, code: 'server_managed', error: 'Dinos werden vom Server gesetzt.' });
+      return;
+    }
     if (!isValidId(body.id)) {
       res.status(400).json({ ok: false, error: 'Ungültige Spawn-ID.' });
       return;

@@ -591,6 +591,8 @@ export interface WorldDynamicSpawnDTO {
   speciesId?: string;
   spawnVersion: number;
   updatedAt: number;
+  /** Nur Dinos: true, solange ein Jagdtrupp unterwegs ist (der Dino ist dann für andere gesperrt). */
+  busy?: boolean;
 }
 
 export interface NodeOccupyRequest {
