@@ -146,6 +146,11 @@ export function advanceLedger(prev: EconomyLedgerDTO, uid: string, nowMs: number
     ledger.buildings[job!.buildingId] = { ...b, level: Math.max(b.level, job!.targetLevel) };
     const rewards = getBuildCompletionRewards(job!.buildingId);
     if (typeof ledger.sapphires === 'number') ledger.sapphires += rewards.sapphires;
+    if (ledger.inventory) {
+      for (const [itemId, qty] of Object.entries(rewards.items)) {
+        ledger.inventory[itemId] = (ledger.inventory[itemId] || 0) + qty;
+      }
+    }
     completed.push({ slot, buildingId: job!.buildingId, level: job!.targetLevel, rewards });
     if (slot === 1) build.slot1 = null;
     else build.slot2 = null;
@@ -178,6 +183,7 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
     build: structuredClone(ledger.build || emptyBuildState()),
     buildings: structuredClone(ledger.buildings),
     sapphires: ledger.sapphires,
+    ...(ledger.inventory ? { inventory: { ...ledger.inventory } } : {}),
     completed,
   };
 }
@@ -260,6 +266,12 @@ export function executeEconomyCommand(
     }
     const job = findJob(command.buildingId);
     if (!job) return reject(ledger, completed, nowMs, 'no_job', 'Kein laufender Ausbau.');
+    // M3b: Der Server kennt den Rucksack. Ohne den Gegenstand gibt es keine Beschleunigung.
+    if (ledger.inventory) {
+      const have = ledger.inventory[command.itemId as string] || 0;
+      if (have < 1) return reject(ledger, completed, nowMs, 'no_item', 'Dieser Beschleuniger ist nicht im Rucksack.');
+      ledger.inventory[command.itemId as string] = have - 1;
+    }
     const remSec = Math.ceil(Math.max(0, job.endsAt - nowMs) / 1000);
     job.endsAt -= def.seconds * 1000;
     const done = advanceLedger(ledger, uid, nowMs);

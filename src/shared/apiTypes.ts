@@ -67,13 +67,15 @@ export interface EconomyLedgerDTO {
     isVolcanoRuler: boolean;
   };
   /** Verbrauchte Gutschrift-Kontingente pro Grund-Code im aktuellen Ein-Stunden-Fenster. */
-  usage: Record<string, { windowStartMs: number; used: Record<ResourceKey, number> }>;
+  usage: Record<string, { windowStartMs: number; used: Record<ResourceKey, number>; items?: Record<string, number> }>;
   /** Zuletzt gesehene Gutschrift-Kennungen (gegen Doppelzählung bei Wiederholung). */
   seenClaimIds: string[];
   /** Bauschleifen (M3a). Fehlt bei alten Büchern, dann gilt der Browser noch als Quelle. */
   build?: BuildStateDTO;
   /** Saphir-Konto (M3a, wird mit Etappe 2 abgeglichen). */
   sapphires?: number;
+  /** Gegenstände im Rucksack (M3b). Fehlt bei alten Büchern, dann wird der Bestand einmalig übernommen. */
+  inventory?: Record<string, number>;
 }
 
 export type EconomyCommandType =
@@ -116,6 +118,8 @@ export interface EconomyCommandResponse {
   sapphires?: number;
   /** Abgeschlossene Ausbauten seit dem letzten Aufruf, inklusive Belohnungen. */
   completed?: CompletedBuildDTO[];
+  /** M3b: maßgeblicher Rucksack nach dem Befehl. */
+  inventory?: Record<string, number>;
   /** Saphire, die dieser Befehl gekostet hat (der Browser zieht sie ab). */
   sapphiresSpent?: number;
   /** Bei build_speedup_item: eingesetzte Sekunden und Überschuss über die Restzeit hinaus. */
@@ -128,6 +132,8 @@ export interface EconomyClaimDTO {
   id: string;
   reason: string;
   amounts: Partial<Record<ResourceKey, number>>;
+  /** Gutgeschriebene Gegenstände (M3b), Kennung -> Anzahl. */
+  items?: Record<string, number>;
 }
 
 export interface EconomySyncRequest {
@@ -156,6 +162,9 @@ export interface EconomySyncResponse {
   buildingLevels?: Record<string, number>;
   completed?: CompletedBuildDTO[];
   sapphires?: number;
+  /** M3b: maßgeblicher Rucksack und Differenz zum gemeldeten Rucksack (ohne Belohnungen aus `completed`). */
+  inventory?: Record<string, number>;
+  inventoryCorrections?: Record<string, number>;
   error?: string;
 }
 

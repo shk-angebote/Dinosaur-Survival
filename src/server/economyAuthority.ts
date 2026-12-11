@@ -37,6 +37,37 @@ export const CLAIM_LIMITS_PER_HOUR: Record<string, number> = {
   other: 500,
 };
 
+/** Obergrenzen für gutgeschriebene Gegenstände pro Grund-Code, Gegenstand und Stunde (M3b, Übergangslösung bis M5). */
+export const ITEM_CLAIM_LIMITS_PER_HOUR: Record<string, number> = {
+  crate: 50,
+  hunt_loot: 200,
+  expedition_loot: 200,
+  world_loot: 200,
+  gift_code: 500,
+  trade: 200,
+  daily_reward: 50,
+  refund: 200,
+  volcano_loot: 100,
+  hero_cave: 200,
+  mailbox: 500,
+  other: 20,
+};
+export const MAX_ITEM_KINDS = 300;
+const MAX_ITEM_QTY = 1_000_000;
+const ITEM_ID_PATTERN = /^[A-Za-z0-9_-]{1,48}$/;
+
+/** Liest einen Rucksack defensiv ein: gültige Kennungen, ganze Zahlen von 1 bis 1.000.000. */
+export function sanitizeInventory(raw: unknown): Record<string, number> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, number> = {};
+  for (const [id, v] of Object.entries(raw as Record<string, unknown>).slice(0, MAX_ITEM_KINDS)) {
+    if (!ITEM_ID_PATTERN.test(id)) continue;
+    const n = Math.floor(Number(v));
+    if (Number.isFinite(n) && n > 0) out[id] = Math.min(n, MAX_ITEM_QTY);
+  }
+  return out;
+}
+
 export const CLAIM_WINDOW_MS = 3_600_000;
 export const MAX_CLAIMS_PER_REQUEST = 50;
 export const MAX_SEEN_CLAIM_IDS = 100;
@@ -60,7 +91,8 @@ export function sanitizeClaims(raw: unknown): EconomyClaimDTO[] {
       const n = Number(rawAmounts[key]);
       if (Number.isFinite(n) && n > 0) amounts[key] = Math.min(n, MAX_CLAIM_AMOUNT);
     }
-    out.push({ id: c.id, reason, amounts });
+    const items = sanitizeInventory(c.items);
+    out.push({ id: c.id, reason, amounts, ...(items && Object.keys(items).length > 0 ? { items } : {}) });
   }
   return out;
 }
@@ -121,11 +153,20 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
         used[key] = Number.isFinite(n) && n > 0 ? n : 0;
       }
       const start = Number(u.windowStartMs);
-      if (Number.isFinite(start) && start > 0) ledger.usage[reason.slice(0, 40)] = { windowStartMs: start, used };
+      const itemsUsed = sanitizeInventory(u.items);
+      if (Number.isFinite(start) && start > 0) {
+        ledger.usage[reason.slice(0, 40)] = {
+          windowStartMs: start,
+          used,
+          ...(itemsUsed && Object.keys(itemsUsed).length > 0 ? { items: itemsUsed } : {}),
+        };
+      }
     }
   }
   if (r.build) ledger.build = sanitizeBuildState(r.build);
   if (Number.isFinite(Number(r.sapphires)) && Number(r.sapphires) >= 0) ledger.sapphires = Math.floor(Number(r.sapphires));
+  const inv = sanitizeInventory(r.inventory);
+  if (inv) ledger.inventory = inv;
   if (Array.isArray(r.seenClaimIds)) {
     ledger.seenClaimIds = r.seenClaimIds
       .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.length <= 64)
@@ -147,7 +188,7 @@ function extractBuildReport(blob: unknown) {
   });
   const sap = Number(o.sapphires);
   const sapphires = Number.isFinite(sap) && sap >= 0 ? Math.floor(sap) : undefined;
-  return { build, sapphires };
+  return { build, sapphires, inventory: sanitizeInventory(o.inventory) };
 }
 
 function levelsOf(buildings: Record<string, { level: number; workers: number }>): Record<string, number> {
@@ -192,6 +233,7 @@ export function reconcileEconomy(
     if (options.authoritative) {
       ledger.build = report.build;
       if (report.sapphires !== undefined) ledger.sapphires = report.sapphires;
+      if (report.inventory) ledger.inventory = report.inventory;
     }
     for (const c of claims) ledger.seenClaimIds.push(c.id);
     ledger.seenClaimIds = ledger.seenClaimIds.slice(-MAX_SEEN_CLAIM_IDS);
@@ -208,7 +250,13 @@ export function reconcileEconomy(
         acknowledgedClaimIds: claims.map((c) => c.id),
         claimResults: claims.map((c) => ({ id: c.id, status: 'approved' as const })),
         ...(options.authoritative
-          ? { build: ledger.build, buildingLevels: levelsOf(ledger.buildings), completed: [], sapphires: ledger.sapphires }
+          ? {
+              build: ledger.build,
+              buildingLevels: levelsOf(ledger.buildings),
+              completed: [],
+              sapphires: ledger.sapphires,
+              ...(ledger.inventory ? { inventory: { ...ledger.inventory }, inventoryCorrections: {} } : {}),
+            }
           : {}),
       },
       diagnostics: { mode: 'initial', spends: {}, surplus: {}, claimIssues: [] },
@@ -228,6 +276,13 @@ export function reconcileEconomy(
       ? 'offline'
       : 'online';
   const expected: Record<ResourceKey, number> = { ...(adv ? adv.ledger.resources : projection!.state.resources) };
+
+  // M3b: Rucksack. Basis = bekannter Bestand; Bau-Belohnungen dieses Abgleichs kommen erst danach dazu,
+  // damit ein Bericht, der sie noch nicht kennt, nicht als Ausgabe gewertet wird.
+  const invReport = report.inventory;
+  const trackInv = options.authoritative && invReport !== undefined;
+  const adoptingInv = trackInv && prev.inventory === undefined;
+  const baseInv: Record<string, number> | null = trackInv ? { ...(prev.inventory ?? invReport) } : null;
 
   // 2. Gutschriften prüfen
   const usage = structuredClone(prev.usage);
@@ -254,6 +309,19 @@ export function reconcileEconomy(
 
     let wanted = 0;
     let granted = 0;
+    for (const [itemId, qty] of Object.entries(claim.items || {})) {
+      wanted += qty;
+      if (!baseInv || adoptingInv) {
+        granted += qty; // wird nicht verfolgt oder ist im übernommenen Bericht schon enthalten
+        continue;
+      }
+      const itemLimit = ITEM_CLAIM_LIMITS_PER_HOUR[reasonKey];
+      u.items = u.items || {};
+      const allowedQty = Math.max(0, Math.min(qty, itemLimit - (u.items[itemId] || 0)));
+      u.items[itemId] = (u.items[itemId] || 0) + allowedQty;
+      baseInv[itemId] = (baseInv[itemId] || 0) + allowedQty;
+      granted += allowedQty;
+    }
     for (const key of RESOURCE_KEYS) {
       const want = claim.amounts[key] || 0;
       const allowed = Math.max(0, Math.min(want, limit - u.used[key]));
@@ -287,6 +355,26 @@ export function reconcileEconomy(
     }
   }
 
+  // M3b: Rucksack vergleichen (weniger gemeldet = Ausgabe, mehr = abgelehnt), danach Bau-Belohnungen addieren
+  let finalInv: Record<string, number> | undefined;
+  const invCorrections: Record<string, number> = {};
+  if (baseInv && invReport) {
+    finalInv = {};
+    for (const id of new Set([...Object.keys(baseInv), ...Object.keys(invReport)])) {
+      const rep = invReport[id] || 0;
+      const fin = Math.min(rep, baseInv[id] || 0);
+      if (fin !== rep) invCorrections[id] = fin - rep;
+      if (fin > 0) finalInv[id] = fin;
+    }
+    for (const c of adv ? adv.completed : []) {
+      for (const [id, qty] of Object.entries(c.rewards.items)) finalInv[id] = (finalInv[id] || 0) + qty;
+    }
+  } else if (adv?.ledger.inventory) {
+    finalInv = adv.ledger.inventory;
+  } else if (prev.inventory) {
+    finalInv = { ...prev.inventory };
+  }
+
   const ledger: EconomyLedgerDTO = {
     atMs: nowMs,
     resources: finalRes,
@@ -304,6 +392,7 @@ export function reconcileEconomy(
     inputs: structuredClone(snap.inputs),
     usage,
     seenClaimIds: seenList.slice(-MAX_SEEN_CLAIM_IDS),
+    ...(finalInv ? { inventory: finalInv } : {}),
     ...(adv
       ? { build: structuredClone(adv.ledger.build) }
       : options.authoritative
@@ -339,6 +428,7 @@ export function reconcileEconomy(
             buildingLevels: levelsOf(ledger.buildings),
             completed: adv ? adv.completed : [],
             sapphires: ledger.sapphires,
+            ...(trackInv && finalInv ? { inventory: { ...finalInv }, inventoryCorrections: invCorrections } : {}),
           }
         : {}),
     },

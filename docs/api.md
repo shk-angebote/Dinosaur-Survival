@@ -143,3 +143,9 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 
 - Ist der Server erreichbar und die Server-Autorität aktiv (`ECONOMY_AUTHORITY` nicht `false`), schickt der Browser Ausbau, kostenloses Fertigstellen, Beschleuniger, Saphir-Abschluss und die 2. Bauschleife als Befehle an `POST /api/v1/economy/command`. Gebäudestufen, Bauschleifen und Abschluss-Belohnungen übernimmt der Browser aus der Antwort.
 - Ist der Server nicht erreichbar, zeigt das Spiel einen Sperrbildschirm („Erneut versuchen“). Mit dem Build-Schalter `VITE_ALLOW_OFFLINE=true` bleibt Offline-Spiel möglich (nur Entwicklung).
+
+## Rucksack im Wirtschaftsbuch (M3b Etappe 1, nur Server)
+
+- `POST /api/v1/economy/sync`: `state.inventory` (Kennung -> Anzahl) wird gemeldet, Claims dürfen zusätzlich `items` enthalten. Der erste Bericht wird einmalig übernommen. Danach gilt: weniger gemeldet = Ausgabe, mehr ohne Gutschrift = abgelehnt, Gutschriften nur mit Grund-Code und Stundenlimit pro Gegenstand (`ITEM_CLAIM_LIMITS_PER_HOUR`). Antwort: `inventory` (maßgeblich) und `inventoryCorrections` (Differenz zum Bericht, ohne Bau-Belohnungen).
+- Bau-Belohnungen (Knochen, Goldener Knochen, Beschleuniger) schreibt der Server selbst in den Rucksack. `build_speedup_item` verlangt den Gegenstand im Server-Rucksack (`no_item`).
+- Der Browser sendet den Rucksack noch nicht (kommt mit Etappe 3). Bis dahin ändert sich im Spiel nichts.
