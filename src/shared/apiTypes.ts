@@ -80,6 +80,26 @@ export interface EconomyLedgerDTO {
   vip?: VipAccountDTO;
   /** Tägliche Login-Belohnung (M3c). */
   daily?: DailyLoginDTO;
+  /** Forschung (M4a). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
+  research?: ResearchStateDTO;
+}
+
+export interface ResearchJobDTO {
+  techId: string;
+  startedAt: number;
+  endsAt: number;
+}
+
+export interface ResearchStateDTO {
+  active: ResearchJobDTO | null;
+  completed: string[];
+  /** Nur für die Antwort: seit dem letzten Aufruf fertig gewordene Forschungen (wird bei jedem Abgleich neu gefüllt). */
+  justCompleted?: CompletedResearchDTO[];
+}
+
+export interface CompletedResearchDTO {
+  techId: string;
+  rewards: BuildRewardDTO;
 }
 
 export interface VipAccountDTO {
@@ -105,7 +125,11 @@ export type EconomyCommandType =
   | 'vip_use_token'
   | 'vip_buy_points'
   | 'vip_claim_daily'
-  | 'claim_daily_login';
+  | 'claim_daily_login'
+  | 'research_start'
+  | 'research_finish_free'
+  | 'research_speedup_item'
+  | 'research_speedup_sapphires';
 
 export interface EconomyCommandRequest {
   type: EconomyCommandType;
@@ -116,6 +140,8 @@ export interface EconomyCommandRequest {
   count?: number;
   /** Nur für vip_buy_points: Anzahl Punkte (Paket oder Rest bis zur nächsten Stufe). */
   points?: number;
+  /** Nur für research_start. */
+  techId?: string;
 }
 
 /** Belohnung beim Fertigstellen eines Ausbaus. */
@@ -156,6 +182,8 @@ export interface EconomyCommandResponse {
   /** M3c: Kontostände nach dem Befehl. */
   vip?: VipAccountDTO;
   daily?: DailyLoginDTO;
+  research?: ResearchStateDTO;
+  completedResearch?: CompletedResearchDTO[];
   vipGain?: number;
   dailyReward?: { day: number; sapphires: number; items: Record<string, number> };
 }
@@ -205,6 +233,8 @@ export interface EconomySyncResponse {
   /** M3c: maßgebliches VIP-Konto und Login-Belohnung (Browser übernimmt sie). */
   vip?: VipAccountDTO;
   daily?: DailyLoginDTO;
+  research?: ResearchStateDTO;
+  completedResearch?: CompletedResearchDTO[];
   error?: string;
 }
 

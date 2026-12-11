@@ -267,7 +267,7 @@ export async function postEconomySync(
 /** Server-Befehl (M3a). Liefert bei Ablehnung ok:false mit code/error, bei Netzproblemen backendUnavailable:true. */
 export async function postEconomyCommand(
   bearerToken: string,
-  payload: EconomyCommandRequest & { vipBuildSpeedPct?: number; freeFinishSec?: number }
+  payload: EconomyCommandRequest & { vipBuildSpeedPct?: number; freeFinishSec?: number; heroResearchPct?: number }
 ): Promise<EconomyCommandResponse & ApiStructuredResult & { code?: string }> {
   return fetchStructuredJson(
     '/api/v1/economy/command',

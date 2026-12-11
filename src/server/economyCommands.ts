@@ -14,6 +14,8 @@ import type {
   EconomyCommandRequest,
   EconomyCommandResponse,
   EconomyLedgerDTO,
+  ResearchJobDTO,
+  ResearchStateDTO,
   ResourceKey,
 } from '../shared/apiTypes.ts';
 import { BUILDING_RULES, FREE_FINISH_SEC, calcBuildingCost, calcBuildingDuration } from '../shared/buildingRules.ts';
@@ -28,6 +30,12 @@ import {
   vipFillCost,
   vipPointsNeededForNext,
 } from '../shared/vipRules.ts';
+import {
+  RESEARCH_COMPLETION_REWARD,
+  RESEARCH_RULES,
+  calcResearchDuration,
+  checkResearchRequirements,
+} from '../shared/researchRules.ts';
 import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
 import { projectEconomy, type ShadowInputs, type ShadowState } from './economyShadow.ts';
 
@@ -61,6 +69,37 @@ export interface CommandContext {
   vipBuildSpeedPct?: number;
   /** Zeit in Sekunden, unter der ein Ausbau kostenlos sofort fertig wird (Standard 30, VIP mehr). */
   freeFinishSec?: number;
+  /** Helden-Bonus auf die Forschungsgeschwindigkeit als Anteil (0.1 = 10 %), vorläufig vom Browser gemeldet und auf 0.5 begrenzt. */
+  heroResearchPct?: number;
+}
+
+export const MAX_HERO_RESEARCH_BONUS = 0.5;
+
+export function emptyResearchState(): ResearchStateDTO {
+  return { active: null, completed: [] };
+}
+
+/** Liest den Forschungsstand defensiv ein. */
+export function sanitizeResearchState(raw: unknown): ResearchStateDTO {
+  if (!raw || typeof raw !== 'object') return emptyResearchState();
+  const r = raw as Record<string, unknown>;
+  const completed = Array.isArray(r.completed)
+    ? [...new Set(r.completed.filter((id): id is string => typeof id === 'string' && id in RESEARCH_RULES))]
+    : [];
+  let active: ResearchJobDTO | null = null;
+  if (r.active && typeof r.active === 'object') {
+    const a = r.active as Record<string, unknown>;
+    const startedAt = Number(a.startedAt);
+    const endsAt = Number(a.endsAt);
+    if (typeof a.techId === 'string' && a.techId in RESEARCH_RULES && !completed.includes(a.techId) && Number.isFinite(startedAt) && Number.isFinite(endsAt)) {
+      active = { techId: a.techId, startedAt, endsAt };
+    }
+  }
+  return { active, completed };
+}
+
+function researchSpeedPct(ledger: EconomyLedgerDTO): number {
+  return ledger.vip ? getVipRule(ledger.vip.points).researchSpeedPct : 0;
 }
 
 export function emptyBuildState(): BuildStateDTO {
@@ -140,20 +179,44 @@ export interface AdvanceResult {
  * Bringt das Buch auf `nowMs`: rechnet die Produktion nach und schließt alle fälligen Ausbauten zum
  * jeweiligen Endzeitpunkt ab (die höhere Stufe wirkt ab dann auf die Produktion). Verändert die Eingabe nicht.
  */
-export function advanceLedger(prev: EconomyLedgerDTO, uid: string, nowMs: number): AdvanceResult {
+export function advanceLedger(prev: EconomyLedgerDTO, uid: string, nowMs: number, keepDone = false): AdvanceResult {
   const ledger = structuredClone(prev);
   ledger.build = sanitizeBuildState(ledger.build);
   const build = ledger.build;
   const completed: CompletedBuildDTO[] = [];
   let t = ledger.atMs;
+  if (ledger.research) {
+    ledger.research = sanitizeResearchState(ledger.research);
+    ledger.research.justCompleted = keepDone ? (prev.research?.justCompleted ?? []).slice() : [];
+  }
 
-  for (let guard = 0; guard < 4; guard++) {
+  for (let guard = 0; guard < 8; guard++) {
     const due = ([
       [1, build.slot1],
       [2, build.slot2],
     ] as const)
       .filter(([, job]) => job && job.endsAt <= nowMs)
       .sort((a, b) => a[1]!.endsAt - b[1]!.endsAt)[0];
+    const rJob = ledger.research?.active;
+    if (rJob && rJob.endsAt <= nowMs && (!due || rJob.endsAt <= due[1]!.endsAt)) {
+      // Forschung fertig: ab jetzt wirkt sie auf die Produktion
+      const at = Math.max(t, rJob.endsAt);
+      project(ledger, uid, t, at);
+      t = Math.max(t, at);
+      const research = ledger.research!;
+      if (!research.completed.includes(rJob.techId)) research.completed.push(rJob.techId);
+      research.active = null;
+      ledger.inputs = { ...ledger.inputs, completedTechs: [...research.completed] };
+      const rewards = { sapphires: RESEARCH_COMPLETION_REWARD.sapphires, items: { ...RESEARCH_COMPLETION_REWARD.items } };
+      if (typeof ledger.sapphires === 'number') ledger.sapphires += rewards.sapphires;
+      if (ledger.inventory) {
+        for (const [itemId, qty] of Object.entries(rewards.items)) {
+          ledger.inventory[itemId] = (ledger.inventory[itemId] || 0) + qty;
+        }
+      }
+      (research.justCompleted ||= []).push({ techId: rJob.techId, rewards });
+      continue;
+    }
     if (!due) break;
     const [slot, job] = due;
     const at = Math.max(t, job!.endsAt);
@@ -204,6 +267,12 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
     ...(ledger.inventory ? { inventory: { ...ledger.inventory } } : {}),
     ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
     ...(ledger.daily ? { daily: { ...ledger.daily } } : {}),
+    ...(ledger.research
+      ? {
+          research: { active: ledger.research.active, completed: [...ledger.research.completed] },
+          ...(ledger.research.justCompleted?.length ? { completedResearch: ledger.research.justCompleted } : {}),
+        }
+      : {}),
     completed,
   };
 }
@@ -276,7 +345,7 @@ export function executeEconomyCommand(
       return reject(ledger, completed, nowMs, 'too_long', 'Zu lange für das kostenlose Fertigstellen.');
     }
     target.endsAt = nowMs;
-    const done = advanceLedger(ledger, uid, nowMs);
+    const done = advanceLedger(ledger, uid, nowMs, true);
     return { ledger: done.ledger, response: snapshot(done.ledger, [...completed, ...done.completed], nowMs) };
   }
 
@@ -301,7 +370,7 @@ export function executeEconomyCommand(
     }
     const remSec = Math.ceil(Math.max(0, job.endsAt - nowMs) / 1000);
     job.endsAt -= def.seconds * 1000;
-    const done = advanceLedger(ledger, uid, nowMs);
+    const done = advanceLedger(ledger, uid, nowMs, true);
     return {
       ledger: done.ledger,
       response: {
@@ -321,7 +390,7 @@ export function executeEconomyCommand(
     if (have < cost) return reject(ledger, completed, nowMs, 'sapphires', 'Nicht genügend Saphire.');
     ledger.sapphires = have - cost;
     job.endsAt = nowMs;
-    const done = advanceLedger(ledger, uid, nowMs);
+    const done = advanceLedger(ledger, uid, nowMs, true);
     return {
       ledger: done.ledger,
       response: { ...snapshot(done.ledger, [...completed, ...done.completed], nowMs), sapphiresSpent: cost },
@@ -365,6 +434,91 @@ export function executeEconomyCommand(
     return {
       ledger,
       response: { ...snapshot(ledger, completed, nowMs), crateGain: { [def.resource]: gain }, crateCount: count },
+    };
+  }
+
+  if (
+    command.type === 'research_start' ||
+    command.type === 'research_finish_free' ||
+    command.type === 'research_speedup_item' ||
+    command.type === 'research_speedup_sapphires'
+  ) {
+    const research = ledger.research;
+    if (!research) return reject(ledger, completed, nowMs, 'no_research', 'Forschung noch nicht abgeglichen.');
+
+    if (command.type === 'research_start') {
+      const techId = command.techId;
+      if (typeof techId !== 'string' || !(techId in RESEARCH_RULES)) {
+        return reject(ledger, completed, nowMs, 'invalid_tech', 'Unbekannte Forschung.');
+      }
+      if (research.active) return reject(ledger, completed, nowMs, 'busy', 'Es läuft bereits eine Forschung.');
+      const why = checkResearchRequirements(techId, ledger.buildings.workshop?.level ?? 0, research.completed);
+      if (why) return reject(ledger, completed, nowMs, 'requirements', why);
+      const cost = RESEARCH_RULES[techId].cost;
+      for (const [res, amt] of Object.entries(cost)) {
+        if ((ledger.resources[res as ResourceKey] ?? 0) + COST_TOLERANCE < (amt as number)) {
+          return reject(ledger, completed, nowMs, 'cost', 'Nicht genügend Ressourcen.');
+        }
+      }
+      for (const key of RESOURCE_KEYS) {
+        const amt = (cost as Record<string, number>)[key] || 0;
+        if (amt > 0) ledger.resources[key] = Math.max(0, ledger.resources[key] - amt);
+      }
+      const hero = Math.max(0, Math.min(MAX_HERO_RESEARCH_BONUS, Number(ctx.heroResearchPct) || 0));
+      const durSec = calcResearchDuration(techId, ledger.buildings.workshop?.workers ?? 0, hero, researchSpeedPct(ledger));
+      const job: ResearchJobDTO = { techId, startedAt: nowMs, endsAt: nowMs + durSec * 1000 };
+      research.active = job;
+      return { ledger, response: snapshot(ledger, completed, nowMs) };
+    }
+
+    const job = research.active;
+    if (!job) return reject(ledger, completed, nowMs, 'no_job', 'Keine laufende Forschung.');
+
+    if (command.type === 'research_finish_free') {
+      const freeSec = Math.max(FREE_FINISH_SEC, Math.min(3600, Number(ctx.freeFinishSec) || 0));
+      if (Math.ceil((job.endsAt - nowMs) / 1000) > freeSec) {
+        return reject(ledger, completed, nowMs, 'too_long', 'Zu lange für das kostenlose Fertigstellen.');
+      }
+      job.endsAt = nowMs;
+      const done = advanceLedger(ledger, uid, nowMs, true);
+      return { ledger: done.ledger, response: snapshot(done.ledger, [...completed, ...done.completed], nowMs) };
+    }
+
+    if (command.type === 'research_speedup_item') {
+      const def = typeof command.itemId === 'string' ? SPEEDUP_ITEMS[command.itemId] : undefined;
+      if (!def || def.seconds <= 0) return reject(ledger, completed, nowMs, 'invalid_item', 'Ungültiger Beschleuniger.');
+      if (def.target !== 'general' && def.target !== 'research') {
+        return reject(ledger, completed, nowMs, 'wrong_item', 'Beschleuniger passt nicht zu einer Forschung.');
+      }
+      if (ledger.inventory) {
+        const have = ledger.inventory[command.itemId as string] || 0;
+        if (have < 1) return reject(ledger, completed, nowMs, 'no_item', 'Dieser Beschleuniger ist nicht im Rucksack.');
+        ledger.inventory[command.itemId as string] = have - 1;
+      }
+      const remSec = Math.ceil(Math.max(0, job.endsAt - nowMs) / 1000);
+      job.endsAt -= def.seconds * 1000;
+      const done = advanceLedger(ledger, uid, nowMs, true);
+      return {
+        ledger: done.ledger,
+        response: {
+          ...snapshot(done.ledger, [...completed, ...done.completed], nowMs),
+          usedItemSec: def.seconds,
+          excessSec: Math.max(0, def.seconds - remSec),
+        },
+      };
+    }
+
+    // research_speedup_sapphires
+    const remSec = Math.max(0, (job.endsAt - nowMs) / 1000);
+    const cost = Math.max(1, Math.ceil(remSec / SAPPHIRE_SECONDS_PER_UNIT));
+    const have = ledger.sapphires ?? 0;
+    if (have < cost) return reject(ledger, completed, nowMs, 'sapphires', 'Nicht genügend Saphire.');
+    ledger.sapphires = have - cost;
+    job.endsAt = nowMs;
+    const done = advanceLedger(ledger, uid, nowMs, true);
+    return {
+      ledger: done.ledger,
+      response: { ...snapshot(done.ledger, [...completed, ...done.completed], nowMs), sapphiresSpent: cost },
     };
   }
 

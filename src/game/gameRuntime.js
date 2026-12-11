@@ -13,6 +13,7 @@ import {
   removeAcknowledged,
   selectClaimsToSend
 } from '../shared/economyClaims';
+import { RESEARCH_RULES, calcResearchDuration } from '../shared/researchRules';
 import {
   computeVolcanoAllianceBuffs,
   getVolcanoHeroBuffProfile,
@@ -961,81 +962,56 @@ export function initGameRuntime(hooks = {}) {
           {
             id: 'smoking',
             name: 'Räuchern',
-            tier: 1,
-            reqWorkshop: 1,
-            reqTechs: [],
             effect: '-25 % Fleischverbrauch aller Dorfbewohner.',
-            detail: 'Über glimmender Vulkan-Asche haltbar gemachtes Fleisch streckt die Vorräte dauerhaft um ein Viertel.',
-            cost: { meat: 20, wood: 45, stone: 20 },
-            duration: 40
+            detail: 'Über glimmender Vulkan-Asche haltbar gemachtes Fleisch streckt die Vorräte dauerhaft um ein Viertel.'
           },
           {
             id: 'tanning',
             name: 'Fell-Gerben',
-            tier: 1,
-            reqWorkshop: 1,
-            reqTechs: [],
             effect: 'Höhere Kälteresistenz: -50 % Moral- & Kältemalus bei sinkender Feuer-Glut.',
-            detail: 'Dicht gegerbte Felle isolieren Hütten und Kleidung, sodass Kälteeinbrüche und schwache Glut den Stamm kaum noch schwächen.',
-            cost: { wood: 40, fur: 35 },
-            duration: 55
+            detail: 'Dicht gegerbte Felle isolieren Hütten und Kleidung, sodass Kälteeinbrüche und schwache Glut den Stamm kaum noch schwächen.'
           },
           {
             id: 'flint',
             name: 'Feuerstein-Spitzen',
-            tier: 2,
-            reqWorkshop: 2,
-            reqTechs: ['smoking'],
             effect: '+30 % Fleisch- und Fell-Ausbeute der Jäger.',
-            detail: 'Scharf geschlagene Obsidian- und Feuersteinspitzen machen jede Jagd deutlich ergiebiger.',
-            cost: { wood: 80, stone: 65, fur: 30 },
-            duration: 210
+            detail: 'Scharf geschlagene Obsidian- und Feuersteinspitzen machen jede Jagd deutlich ergiebiger.'
           },
           {
             id: 'axes',
             name: 'Steinbeile',
-            tier: 2,
-            reqWorkshop: 2,
-            reqTechs: [],
             effect: '+25 % Holzfäller-Effizienz.',
-            detail: 'Schwere gebundene Basaltbeile beschleunigen das Fällen und Spalten von Brennholz.',
-            cost: { wood: 90, stone: 70 },
-            duration: 240
+            detail: 'Schwere gebundene Basaltbeile beschleunigen das Fällen und Spalten von Brennholz.'
           },
           {
             id: 'wedges',
             name: 'Schlägel & Keile',
-            tier: 3,
-            reqWorkshop: 3,
-            reqTechs: ['axes'],
             effect: '+25 % Steinbruch-Ertrag.',
-            detail: 'Gezielte Keiltechnik sprengt große Basaltblöcke mit geringerem Kraftaufwand.',
-            cost: { wood: 160, stone: 145, fur: 45 },
-            duration: 960
+            detail: 'Gezielte Keiltechnik sprengt große Basaltblöcke mit geringerem Kraftaufwand.'
           },
           {
             id: 'traps',
             name: 'Fallenbau',
-            tier: 3,
-            reqWorkshop: 3,
-            reqTechs: ['flint'],
             effect: 'Passive Fleischproduktion auch mit 1 Arbeiter weniger im Slot (+1 passiver Jagd-Slot).',
-            detail: 'Entlang der Wildwechsel gespannte Schlingen sichern stetigen Fleischertrag — selbst wenn Jäger abgezogen werden.',
-            cost: { wood: 155, stone: 95, fur: 85 },
-            duration: 1320
+            detail: 'Entlang der Wildwechsel gespannte Schlingen sichern stetigen Fleischertrag — selbst wenn Jäger abgezogen werden.'
           },
           {
             id: 'nets',
             name: 'Schlingen & Netze',
-            tier: 4,
-            reqWorkshop: 4,
-            reqTechs: ['traps', 'tanning'],
             effect: '-20 % Expeditionsdauer und halbiertes Verletzungsrisiko.',
-            detail: 'Robuste Fangnetze schützen Späher vor schnellen Raubsauriern und beschleunigen das Bergen der Beute.',
-            cost: { wood: 260, stone: 180, fur: 170 },
-            duration: 4500
+            detail: 'Robuste Fangnetze schützen Späher vor schnellen Raubsauriern und beschleunigen das Bergen der Beute.'
           }
         ];
+
+        // Zahlen (Stufe, Werkstatt, Voraussetzungen, Kosten, Dauer) kommen aus src/shared/researchRules.ts (einzige Quelle, auch für den Server).
+        for (const researchEntry of RESEARCH_LIST) {
+          const rule = RESEARCH_RULES[researchEntry.id];
+          researchEntry.tier = rule.tier;
+          researchEntry.reqWorkshop = rule.reqWorkshop;
+          researchEntry.reqTechs = [...rule.reqTechs];
+          researchEntry.cost = { ...rule.cost };
+          researchEntry.duration = rule.duration;
+        }
 
         const EXPEDITIONS = [
           {
@@ -2261,10 +2237,7 @@ export function initGameRuntime(hooks = {}) {
 
         function getResearchDuration(tech) {
           const shamans = state.buildings.workshop.workers || 0;
-          const heroBonus = getHeroBonuses();
-          const vipResBonus = (getVipBonuses().researchSpeedPct || 0) / 100;
-          const speedMult = 1 + shamans * 0.08 + heroBonus.research + vipResBonus;
-          return Math.max(10, Math.round(tech.duration / speedMult));
+          return calcResearchDuration(tech.id, shamans, getHeroBonuses().research, getVipBonuses().researchSpeedPct || 0);
         }
 
         function getExpeditionDuration(expDef) {
@@ -2808,6 +2781,27 @@ export function initGameRuntime(hooks = {}) {
           }
         }
 
+        // M4a: Forschung gehört dem Server; der Browser spiegelt Stand und Belohnungen (einmalig).
+        function mirrorResearch(resp) {
+          if (!resp || !state) return false;
+          let changed = false;
+          if (resp.research) {
+            const a = resp.research.active;
+            state.activeResearch = a ? { techId: a.techId, startedAt: a.startedAt, endsAt: a.endsAt } : null;
+            state.completedTechs = Array.isArray(resp.research.completed) ? [...resp.research.completed] : state.completedTechs;
+          }
+          for (const c of Array.isArray(resp.completedResearch) ? resp.completedResearch : []) {
+            const rw = c.rewards || {};
+            for (const [itemId, qty] of Object.entries(rw.items || {})) addInventoryItem(itemId, qty, false);
+            if (rw.sapphires > 0) addSapphires(rw.sapphires, false);
+            const tech = RESEARCH_LIST.find((x) => x.id === c.techId);
+            SoundFX.play('complete');
+            showToast(`Forschung „${tech ? tech.name : c.techId}“ abgeschlossen! (+1 Knochen, +5 Saphire)`, 'ok');
+            changed = true;
+          }
+          return changed;
+        }
+
         // Gemeinsamer Abschluss der VIP-Aktionen (Server hat bereits gebucht): Ton, Meldung, Speichern.
         function finishVipAction(infoBefore, gain, normalToast) {
           const infoAfter = getVipInfo();
@@ -2833,6 +2827,11 @@ export function initGameRuntime(hooks = {}) {
         function applyServerEconomy(resp) {
           if (!resp || !state) return;
           mirrorVipDaily(resp);
+          if (mirrorResearch(resp)) {
+            saveState({ localOnly: true });
+            renderAll();
+            if (openSheet) renderSheet();
+          }
           if (!resp.build) return;
           const visibleBefore = new Set(
             BUILDING_ORDER.filter((id) => BuildingRegistry.isVisibleInUI(id, state) && BuildingRegistry.areRequirementsMet(id, state))
@@ -4020,11 +4019,11 @@ export function initGameRuntime(hooks = {}) {
           const remSec = Math.ceil(remMs / 1000);
           const itemSec = Math.max(1, Number(itemDef.seconds) || 0);
 
-          if (kind === 'build' && isServerManaged()) {
+          if ((kind === 'build' || kind === 'research') && isServerManaged()) {
             if (buildCommandBusy) return { ok: false, finished: false, message: 'Bitte einen Moment warten …' };
             buildCommandBusy = true;
             const jobBuildingId = active.job.buildingId;
-            runServerCommand({ type: 'build_speedup_item', itemId, buildingId: jobBuildingId }, (resp) => {
+            runServerCommand({ type: kind === 'research' ? 'research_speedup_item' : 'build_speedup_item', itemId, buildingId: jobBuildingId }, (resp) => {
               if (!resp.ok) return;
               state.inventory[itemId] = Math.max(0, Number(state.inventory[itemId] || 0) - 1);
               applyServerEconomy(resp);
@@ -5277,11 +5276,11 @@ export function initGameRuntime(hooks = {}) {
             return false;
           }
 
-          if (kind === 'build' && isServerManaged()) {
+          if ((kind === 'build' || kind === 'research') && isServerManaged()) {
             if (buildCommandBusy) return false;
             buildCommandBusy = true;
-            const jobId = (getAllActiveBuilds().find((e) => e.slot === buildSlot) || {}).job;
-            runServerCommand({ type: 'build_speedup_sapphires', buildingId: jobId ? jobId.buildingId : undefined }, (resp) => {
+            const jobId = kind === 'build' ? (getAllActiveBuilds().find((e) => e.slot === buildSlot) || {}).job : null;
+            runServerCommand({ type: kind === 'research' ? 'research_speedup_sapphires' : 'build_speedup_sapphires', buildingId: jobId ? jobId.buildingId : undefined }, (resp) => {
               if (!resp.ok) return;
               state.sapphires = Math.max(0, getSapphireBalance() - (Number(resp.sapphiresSpent) || 0));
               applyServerEconomy(resp);
@@ -8013,7 +8012,7 @@ export function initGameRuntime(hooks = {}) {
             const res2 = finishActiveBuild(2);
             if (res2) report.completedBuilds.push(`${res2.name} (St. ${res2.level})`);
           }
-          if (state.activeResearch && now >= state.activeResearch.endsAt) {
+          if (!isServerManaged() && state.activeResearch && now >= state.activeResearch.endsAt) {
             const name = finishActiveResearch();
             if (name) report.completedResearch.push(name);
           }
@@ -8139,7 +8138,9 @@ export function initGameRuntime(hooks = {}) {
           }
 
           // Aktive Forschung fertig?
-          if (state.activeResearch && now >= state.activeResearch.endsAt) {
+          if (state.activeResearch && now >= state.activeResearch.endsAt && isServerManaged()) {
+            requestServerSyncSoon();
+          } else if (state.activeResearch && now >= state.activeResearch.endsAt) {
             const name = finishActiveResearch();
             if (name) {
               SoundFX.play('complete');
@@ -8389,6 +8390,28 @@ export function initGameRuntime(hooks = {}) {
             showToast('Voraussetzungen oder Ressourcen fehlen.', 'err');
             return;
           }
+          if (isServerManaged()) {
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            runServerCommand({ type: 'research_start', techId, heroResearchPct: Number(getHeroBonuses().research) || 0 }, (resp) => {
+              if (!resp.ok) return;
+              payCost(tech.cost);
+              applyServerEconomy(resp);
+            })
+              .then((resp) => {
+                if (resp.ok) {
+                  SoundFX.play('build');
+                  showToast(`Forschung „${tech.name}“ gestartet.`, 'ok');
+                } else {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
+            return;
+          }
           payCost(tech.cost);
           const dur = getResearchDuration(tech);
           const now = gameNow();
@@ -8408,6 +8431,23 @@ export function initGameRuntime(hooks = {}) {
           if (!state.activeResearch) return;
           const rem = Math.ceil((state.activeResearch.endsAt - gameNow()) / 1000);
           if (rem > getFreeFinishSec()) return;
+          if (isServerManaged()) {
+            if (buildCommandBusy) return;
+            buildCommandBusy = true;
+            runServerCommand({ type: 'research_finish_free' }, (resp) => {
+              if (resp.ok) applyServerEconomy(resp);
+            })
+              .then((resp) => {
+                if (!resp.ok) {
+                  SoundFX.play('error');
+                  showToast(describeCommandError(resp), 'err');
+                }
+              })
+              .finally(() => {
+                buildCommandBusy = false;
+              });
+            return;
+          }
           const name = finishActiveResearch();
           if (name) {
             SoundFX.play('complete');
@@ -23541,6 +23581,8 @@ export function initGameRuntime(hooks = {}) {
                     isSecondBuildQueuePermanent: state.isSecondBuildQueuePermanent,
                     sapphires: getSapphireBalance(),
                     inventory: { ...(state.inventory || {}) },
+                    completedTechs: Array.isArray(state.completedTechs) ? [...state.completedTechs] : [],
+                    activeResearch: state.activeResearch ? { ...state.activeResearch } : null,
                     vipPoints: getVipPoints(),
                     vipDailyClaimDate: state.vipDailyClaimDate || null,
                     dailyLogin: state.dailyLogin ? { ...state.dailyLogin } : undefined

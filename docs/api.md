@@ -167,3 +167,11 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 - Neue Befehle: `vip_use_token` (`itemId`, `count`), `vip_buy_points` (`points`: Paket 100/500/2500 oder Rest bis zur nächsten Stufe, Preis legt der Server fest), `vip_claim_daily`, `claim_daily_login`. Fehlercodes u. a. `already_claimed`, `no_vip`, `no_daily`, `invalid_points`.
 - Das Ledger hat `vip { points, dailyClaimDay }` und `daily { lastClaimDay, streak, total }`. Erster Bericht wird einmalig übernommen, danach kann der Browser sie nicht mehr erhöhen. Der Produktionsbonus der Wirtschaft (`inputs.vipResProdPct`) und Bauzeit-Bonus/Gratis-Fertig-Zeit kommen aus den Server-Punkten.
 - Tageswechsel: **UTC** (`dayKeyUtc` in `src/shared/vipRules.ts`). Tabellen (VIP-Stufen, Tagesbelohnungen) stehen in `src/shared/vipRules.ts`; `tests/vipRules.test.ts` vergleicht sie mit `gameRuntime.js`.
+
+## Forschung im Wirtschaftsbuch (M4a)
+
+- Regeln (Kosten, Dauer, Voraussetzungen, Belohnung) stehen einmal in `src/shared/researchRules.ts`; `gameRuntime.js` übernimmt die Zahlen von dort.
+- Ledger: `research { active { techId, startedAt, endsAt } | null, completed[] }`. Erster Bericht (`completedTechs`, `activeResearch`) wird einmalig übernommen, danach kann der Browser nichts mehr setzen. `inputs.completedTechs` (Produktion) kommt vom Server.
+- Befehle: `research_start` (`techId`, optional `heroResearchPct`, serverseitig auf 0,5 begrenzt), `research_finish_free`, `research_speedup_item` (`itemId`), `research_speedup_sapphires`. Fehlercodes: `invalid_tech`, `busy`, `requirements`, `cost`, `no_job`, `too_long`, `invalid_item`, `wrong_item`, `no_item`, `sapphires`, `no_research`.
+- Antworten (`/economy/sync` und `/economy/command`) enthalten `research` und, einmalig, `completedResearch` mit den Belohnungen (+1 Knochen, +120 Heldenerfahrung, +5 Saphire); der Browser bucht sie ohne Claim.
+- Noch Browser-Eingabe: Schamanen (Arbeiter) und Helden-Bonus.

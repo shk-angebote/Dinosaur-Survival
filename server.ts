@@ -600,7 +600,7 @@ async function startServer() {
         res.status(409).json({ ok: false, code: 'disabled', error: 'Server-Befehle sind abgeschaltet.' });
         return;
       }
-      const body = (req.body || {}) as { type?: unknown; buildingId?: unknown; itemId?: unknown; count?: unknown; points?: unknown; vipBuildSpeedPct?: unknown; freeFinishSec?: unknown };
+      const body = (req.body || {}) as { type?: unknown; buildingId?: unknown; itemId?: unknown; count?: unknown; points?: unknown; techId?: unknown; heroResearchPct?: unknown; vipBuildSpeedPct?: unknown; freeFinishSec?: unknown };
       const COMMAND_TYPES = [
         'build_start',
         'build_finish_free',
@@ -613,6 +613,10 @@ async function startServer() {
         'vip_buy_points',
         'vip_claim_daily',
         'claim_daily_login',
+        'research_start',
+        'research_finish_free',
+        'research_speedup_item',
+        'research_speedup_sapphires',
       ] as const;
       const type = COMMAND_TYPES.find((t) => t === body.type) ?? null;
       if (!type) {
@@ -629,10 +633,11 @@ async function startServer() {
       const result = executeEconomyCommand(
         ledger,
         identity.uid,
-        { type, buildingId, itemId, count: Number(body.count) || undefined, points: Number(body.points) || undefined },
+        { type, buildingId, itemId, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined },
         {
           vipBuildSpeedPct: Number(body.vipBuildSpeedPct) || 0,
           freeFinishSec: Number(body.freeFinishSec) || 0,
+          heroResearchPct: Number(body.heroResearchPct) || 0,
         },
         Date.now()
       );

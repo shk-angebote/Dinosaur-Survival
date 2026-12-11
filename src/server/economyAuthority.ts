@@ -20,7 +20,7 @@ import type {
 } from '../shared/apiTypes.ts';
 import { SHADOW_ONLINE_MAX_GAP_MS, projectEconomy, tolerance, type ShadowInputs, type ShadowState } from './economyShadow.ts';
 import { extractShadowSnapshot } from './economyShadowTracker.ts';
-import { advanceLedger, sanitizeBuildState, type AdvanceResult } from './economyCommands.ts';
+import { advanceLedger, sanitizeBuildState, sanitizeResearchState, type AdvanceResult } from './economyCommands.ts';
 
 export const RESOURCE_KEYS: readonly ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 
@@ -203,6 +203,7 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   if (vipS) ledger.vip = vipS;
   const dailyS = sanitizeDaily(r.daily);
   if (dailyS) ledger.daily = dailyS;
+  if (r.research && typeof r.research === 'object') ledger.research = sanitizeResearchState(r.research);
   if (Array.isArray(r.seenClaimIds)) {
     ledger.seenClaimIds = r.seenClaimIds
       .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.length <= 64)
@@ -237,7 +238,11 @@ function extractBuildReport(blob: unknown) {
         total: Math.min(100000, Math.max(0, Math.floor(Number(dl.totalClaimedDays) || 0))),
       }
     : undefined;
-  return { build, sapphires, inventory: sanitizeInventory(o.inventory), vip, daily };
+  const research =
+    Array.isArray(o.completedTechs) || o.activeResearch
+      ? sanitizeResearchState({ active: o.activeResearch, completed: o.completedTechs })
+      : undefined;
+  return { build, sapphires, inventory: sanitizeInventory(o.inventory), vip, daily, research };
 }
 
 function sanitizeVip(raw: unknown): VipAccountDTO | undefined {
@@ -262,6 +267,10 @@ function sanitizeDaily(raw: unknown): DailyLoginDTO | undefined {
 }
 
 /** Bei bekanntem VIP-Konto bestimmt der Server die VIP-Produktionsbonus-Eingabe (nicht der Browser). */
+function applyResearchInput(ledger: EconomyLedgerDTO): void {
+  if (ledger.research) ledger.inputs.completedTechs = [...ledger.research.completed];
+}
+
 function applyVipInput(ledger: EconomyLedgerDTO): void {
   if (ledger.vip) ledger.inputs.vipResProdPct = getVipRule(ledger.vip.points).resProdPct;
 }
@@ -311,7 +320,9 @@ export function reconcileEconomy(
       if (report.inventory) ledger.inventory = report.inventory;
       if (report.vip) ledger.vip = report.vip;
       if (report.daily) ledger.daily = report.daily;
+      if (report.research) ledger.research = report.research;
       applyVipInput(ledger);
+      applyResearchInput(ledger);
     }
     for (const c of claims) ledger.seenClaimIds.push(c.id);
     ledger.seenClaimIds = ledger.seenClaimIds.slice(-MAX_SEEN_CLAIM_IDS);
@@ -336,6 +347,7 @@ export function reconcileEconomy(
               ...(ledger.inventory ? { inventory: { ...ledger.inventory }, inventoryCorrections: {} } : {}),
               ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
               ...(ledger.daily ? { daily: { ...ledger.daily } } : {}),
+              ...(ledger.research ? { research: { active: ledger.research.active, completed: [...ledger.research.completed] } } : {}),
             }
           : {}),
       },
@@ -466,6 +478,9 @@ export function reconcileEconomy(
     for (const c of adv ? adv.completed : []) {
       for (const [id, qty] of Object.entries(c.rewards.items)) finalInv[id] = (finalInv[id] || 0) + qty;
     }
+    for (const c of adv?.ledger.research?.justCompleted ?? []) {
+      for (const [id, qty] of Object.entries(c.rewards.items)) finalInv[id] = (finalInv[id] || 0) + qty;
+    }
   } else if (adv?.ledger.inventory) {
     finalInv = adv.ledger.inventory;
   } else if (prev.inventory) {
@@ -478,7 +493,10 @@ export function reconcileEconomy(
   if (baseSap !== null && sapReport !== undefined) {
     const fin = Math.min(sapReport, baseSap);
     sapphireCorrection = fin - sapReport;
-    finalSap = fin + (adv ? adv.completed.reduce((a, c) => a + c.rewards.sapphires, 0) : 0);
+    finalSap =
+      fin +
+      (adv ? adv.completed.reduce((a, c) => a + c.rewards.sapphires, 0) : 0) +
+      (adv?.ledger.research?.justCompleted ?? []).reduce((a, c) => a + c.rewards.sapphires, 0);
   } else if (typeof adv?.ledger.sapphires === 'number') {
     finalSap = adv.ledger.sapphires;
   } else if (typeof prev.sapphires === 'number') {
@@ -490,6 +508,8 @@ export function reconcileEconomy(
   const baseDaily = adv?.ledger.daily ?? prev.daily;
   const finalVip = options.authoritative ? (baseVip ?? report.vip) : prev.vip;
   const finalDaily = options.authoritative ? (baseDaily ?? report.daily) : prev.daily;
+  const baseResearch = adv?.ledger.research ?? prev.research;
+  const finalResearch = options.authoritative ? (baseResearch ?? report.research) : prev.research;
 
   const ledger: EconomyLedgerDTO = {
     atMs: nowMs,
@@ -519,9 +539,11 @@ export function reconcileEconomy(
     ...(finalSap !== undefined ? { sapphires: finalSap } : {}),
     ...(finalVip ? { vip: finalVip } : {}),
     ...(finalDaily ? { daily: finalDaily } : {}),
+    ...(finalResearch ? { research: finalResearch } : {}),
   };
 
   applyVipInput(ledger);
+  applyResearchInput(ledger);
 
   const corrections = zero();
   for (const key of RESOURCE_KEYS) corrections[key] = options.authoritative ? round3(finalRes[key] - reported[key]) : 0;
@@ -548,6 +570,12 @@ export function reconcileEconomy(
             ...(trackSap ? { sapphireCorrection } : {}),
             ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
             ...(ledger.daily ? { daily: { ...ledger.daily } } : {}),
+            ...(ledger.research
+              ? {
+                  research: { active: ledger.research.active, completed: [...ledger.research.completed] },
+                  ...(ledger.research.justCompleted?.length ? { completedResearch: ledger.research.justCompleted } : {}),
+                }
+              : {}),
           }
         : {}),
     },
