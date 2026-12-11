@@ -290,3 +290,9 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 - Der Weltstand (`GET /api/v1/world/state` und die Live-Verbindung) enthält alle 40 Dinos als `dynamicSpawns` mit `kind: 'dino'` und neu `busy` (true = Trupp unterwegs). Jede Änderung geht als `world:spawn_update` an alle.
 - `POST /api/v1/world/spawn/relocate` mit `kind: 'dino'` wird mit 403 `server_managed` abgelehnt.
 - Browser (C3): Mit Serververbindung gilt immer der Server-Stand für Ort, Art und Stufe (auch gegen alte lokale Werte). `busy` sperrt den Dino für andere Spieler (Hinweis im Dino-Fenster, Markierung auf der Karte). Nach einem Sieg setzt der Browser nichts mehr selbst neu, der Server tut es. Ohne Serververbindung (Offline-Entwicklungsmodus) gilt das alte lokale Verhalten.
+
+### Etappe D1: Sammelstellen-Welt auf dem Server (Grundlage)
+
+- Neu: `src/shared/worldNodes.ts` (die 48 Startstellen, Formel für Vorrat/Arbeiter/Sammelzeit, Neusetzen) und `src/server/nodeWorld.ts` (`takeFromNode`, `giveBackToNode`, `settleNodes`). Der Zustand `nodeWorld` wird mit der Weltdatei gespeichert (`worldStore.settleNodeWorld`).
+- Noch **nicht** an Browser und Schnittstellen angeschlossen: Das Sammeln läuft bis D2/D4 unverändert im Browser. Das Spiel verhält sich wie vorher.
+- Regeln: Eine Stelle hat einen gemeinsamen Vorrat. Ein Trupp reserviert seine Menge beim Start, nie mehr als der Rest. Ist der Vorrat leer, wird die Stelle zum Ende der Sammelzeit des letzten Trupps neu gesetzt (neuer Ort, Rohstoff, Stufe, voller Vorrat).

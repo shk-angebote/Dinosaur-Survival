@@ -1,0 +1,80 @@
+/**
+ * Gemeinsame Sammelstellen-Welt (Aufgabe 10, Etappe D). Reine Funktionen für Browser und Server.
+ * Übernommen aus worldHuntAndCombat.js (WORLD_NODES, buildNodeMetadataForSpot, Neusetzen einer erschöpften Stelle).
+ * Der Server hält den Zustand (`WorldNodeDTO`), der Browser zeigt ihn nur an.
+ */
+import { BASE_NODE_POINTS, generateDenseSpawns, pickFreeSpawnSpot, WORLD_GRID_COLS, WORLD_GRID_ROWS, type ExclusionPoint } from './worldDinos.ts';
+
+export type NodeResource = 'wood' | 'meat' | 'stone' | 'fur';
+export const NODE_RESOURCES: NodeResource[] = ['wood', 'meat', 'stone', 'fur'];
+
+export interface NodeStats {
+  capacity: number;
+  workersNeeded: number;
+  baseGatherSec: number;
+  respawnSec: number;
+}
+
+/** Werte einer Stelle nach Rohstoff und Stufe (Formel für verteilte und neu gesetzte Stellen). */
+export function nodeStatsFor(resource: string, level: number): NodeStats {
+  const baseCap = resource === 'fur' ? 55 : resource === 'stone' ? 75 : 80;
+  return {
+    capacity: Math.round(baseCap + level * 36 + Math.pow(level, 1.35) * 14),
+    workersNeeded: level >= 6 ? 3 : level >= 3 ? 2 : 1,
+    baseGatherSec: Math.round(40 + level * 22),
+    respawnSec: 120 + level * 35,
+  };
+}
+
+/** Die zehn festen Startstellen haben handgesetzte Werte (nicht die Formel). */
+const BASE_NODE_VALUES: Record<string, { resource: NodeResource; level: number; capacity: number; workersNeeded: number; baseGatherSec: number; respawnSec: number }> = {
+  wood_south: { resource: 'wood', level: 1, capacity: 75, workersNeeded: 1, baseGatherSec: 45, respawnSec: 120 },
+  fur_west: { resource: 'fur', level: 2, capacity: 60, workersNeeded: 1, baseGatherSec: 55, respawnSec: 150 },
+  meat_west: { resource: 'meat', level: 2, capacity: 95, workersNeeded: 1, baseGatherSec: 65, respawnSec: 160 },
+  stone_nw: { resource: 'stone', level: 3, capacity: 110, workersNeeded: 2, baseGatherSec: 80, respawnSec: 210 },
+  wood_nw: { resource: 'wood', level: 4, capacity: 165, workersNeeded: 2, baseGatherSec: 105, respawnSec: 240 },
+  fur_se: { resource: 'fur', level: 4, capacity: 130, workersNeeded: 2, baseGatherSec: 115, respawnSec: 260 },
+  wood_north: { resource: 'wood', level: 5, capacity: 230, workersNeeded: 2, baseGatherSec: 150, respawnSec: 320 },
+  stone_ne: { resource: 'stone', level: 5, capacity: 215, workersNeeded: 2, baseGatherSec: 160, respawnSec: 340 },
+  meat_east: { resource: 'meat', level: 6, capacity: 290, workersNeeded: 3, baseGatherSec: 205, respawnSec: 400 },
+  stone_se: { resource: 'stone', level: 7, capacity: 340, workersNeeded: 3, baseGatherSec: 240, respawnSec: 460 },
+};
+
+export interface WorldNodeDTO {
+  id: string;
+  xPct: number;
+  yPct: number;
+  resource: NodeResource;
+  level: number;
+  capacity: number;
+  /** Was noch abgebaut werden kann (reservierte Mengen laufender Trupps sind schon abgezogen). */
+  remaining: number;
+  spawnVersion: number;
+  updatedAt: number;
+  /** Ist die Stelle leer, wird sie zu diesem Zeitpunkt (Ende der Sammelzeit des letzten Trupps) neu gesetzt. */
+  relocateAt?: number;
+}
+
+export function createInitialNodeWorld(): Record<string, WorldNodeDTO> {
+  const out: Record<string, WorldNodeDTO> = {};
+  for (const p of BASE_NODE_POINTS) {
+    const v = BASE_NODE_VALUES[p.id];
+    out[p.id] = { id: p.id, xPct: p.xPct, yPct: p.yPct, resource: v.resource, level: v.level, capacity: v.capacity, remaining: v.capacity, spawnVersion: 0, updatedAt: 0 };
+  }
+  for (const n of generateDenseSpawns().nodes) {
+    const st = nodeStatsFor(n.resource, n.level);
+    out[n.id] = { id: n.id, xPct: n.xPct, yPct: n.yPct, resource: n.resource as NodeResource, level: n.level, capacity: st.capacity, remaining: st.capacity, spawnVersion: 0, updatedAt: 0 };
+  }
+  return out;
+}
+
+/** Neuer Rohstoff, neue Stufe und Lage für eine erschöpfte Stelle. `others` = Dörfer, andere Stellen und Dinos. */
+export function pickNodeRelocation(others: ExclusionPoint[], rand: () => number): { xPct: number; yPct: number; resource: NodeResource; level: number; capacity: number } {
+  const spot = pickFreeSpawnSpot(others, rand);
+  const normCenter = Math.max(0, Math.min(1, 1 - (Math.hypot(spot.gx - 600, spot.gy - 600) - 155) / 480));
+  const resource = NODE_RESOURCES[Math.floor(rand() * NODE_RESOURCES.length)];
+  const level = Math.max(1, Math.min(8, Math.round(1 + normCenter * 6 + (rand() - 0.5) * 2)));
+  return { xPct: spot.xPct, yPct: spot.yPct, resource, level, capacity: nodeStatsFor(resource, level).capacity };
+}
+
+export const NODE_GRID = { cols: WORLD_GRID_COLS, rows: WORLD_GRID_ROWS };
