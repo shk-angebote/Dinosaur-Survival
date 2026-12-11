@@ -237,3 +237,12 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 - Ledger `gear { <id>: {id, slot, role, rarity, name} }`: Verzeichnis aller Gegenstände (Tasche und angelegt, nur die festen Eigenschaften). Erster Bericht (`equipmentBag` + `heroes[].equipped`) wird einmalig übernommen, danach ignoriert der Server erfundene Gegenstände. Maximal 500.
 - Befehle: `gear_open_chest` (`count` 1–10, begrenzt auf Vorrat; ab Signalfeuer Stufe 10; Server würfelt, Antwort `gearDrops`) und `gear_dismantle` (`itemId`; Helden-XP nach Seltenheit vom Server, Antwort `gearXp`). Fehlercodes: `no_gear`, `locked`, `no_item`, `bag_full`, `unknown_item`.
 - Grenzen: Anlegen/Ablegen (3c-2) und Verstärken, Meisterschaft, Neu-Schmieden (3c-3) laufen noch im Browser. Beim Verstärken geopferte Teile bleiben deshalb vorerst im Server-Verzeichnis, bis 3c-3 sie dort entfernt. Der Zerlege-Knopf ist im Spiel derzeit nicht sichtbar verdrahtet (Code vorhanden, aber ohne Schaltfläche).
+
+## Ausrüstung: Anlegen und Ablegen (M5 Teil 3c-2)
+
+- Der Server führt je Held `heroes[id].equipped { waffe, ruestung, helm, amulett }` (Gegenstands-Kennungen). Rolle je Held: `HERO_ROLE` in `heroRules.ts`.
+- Befehle: `gear_equip` (`heroId`, `itemId`; nur freigeschalteter Held, passende Rolle, Gegenstand existiert und ist nirgends sonst angelegt; der alte Gegenstand im selben Platz kehrt in die Tasche zurück), `gear_unequip` (`heroId`, `slot`), `gear_unequip_all` (`heroId`). Fehlercodes: `no_gear`, `unknown_hero`, `locked`, `unknown_item`, `wrong_role`, `in_use`, `invalid_slot`.
+- `gear_dismantle` lehnt angelegte Gegenstände ab (`in_use`).
+- Erste Übernahme: angelegte Teile aus dem Bericht werden geprüft (Platz, Rolle, nicht doppelt, Held freigeschaltet). Bücher aus der Zeit vor 3c-1/3c-2 (ohne Verzeichnis) bekommen die Ausrüstung einmalig aus dem Bericht; danach nie wieder.
+- Browser: Schnell-Ausrüsten wählt je Platz das stärkste Teil und schickt je Teil ein `gear_equip`; erst nach der Zusage des Servers wird lokal umgebucht.
+- Grenze: Verstärken, Meisterschaft, Neu-Schmieden (3c-3) laufen noch im Browser.

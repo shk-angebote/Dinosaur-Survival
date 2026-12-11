@@ -17,6 +17,11 @@ export const HERO_ROSTER: Record<string, HeroRarity> = {
   sera: 'rare',
 };
 
+/** Kampfrolle je Held (bestimmt, welche Ausrüstung passt). */
+export const HERO_ROLE: Record<string, 'melee' | 'tank' | 'ranged'> = {
+  rexar: 'tank', aurelia: 'ranged', valkor: 'tank', zara: 'ranged', brak: 'melee', krag: 'melee', mira: 'ranged', torv: 'melee', sera: 'tank',
+};
+
 export const MAX_HERO_LEVEL = 50;
 export const HERO_STAR_PARTS = 5;
 export const MAX_HERO_STARS = 5;
@@ -41,6 +46,8 @@ export interface HeroStateDTO {
   starTier: number;
   shards: number;
   skills: { pvp: number[]; pve: number[] };
+  /** Angelegte Ausrüstung (Gegenstands-Kennungen je Platz). Fehlt bei Ständen vor Teil 3c-2. */
+  equipped?: Record<'waffe' | 'ruestung' | 'helm' | 'amulett', string | null>;
 }
 
 export const createInitialHeroState = (): HeroStateDTO => ({

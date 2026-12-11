@@ -231,7 +231,10 @@ export type EconomyCommandType =
   | 'hero_convert_shards'
   | 'hero_skill_up'
   | 'gear_open_chest'
-  | 'gear_dismantle';
+  | 'gear_dismantle'
+  | 'gear_equip'
+  | 'gear_unequip'
+  | 'gear_unequip_all';
 
 export interface EconomyCommandRequest {
   type: EconomyCommandType;
@@ -265,6 +268,8 @@ export interface EconomyCommandRequest {
   banner?: 'normal' | 'golden';
   /** Helden-Befehle. */
   heroId?: string;
+  /** gear_unequip: Platz (waffe|ruestung|helm|amulett). */
+  slot?: string;
   branch?: 'pvp' | 'pve';
   idx?: number;
   /** hero_ascend: gewählte Menge allgemeiner Splitter (fehlt = automatisch). */

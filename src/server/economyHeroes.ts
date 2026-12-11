@@ -11,8 +11,10 @@ import {
   SKILL_COUNT,
   SUMMON_DUPLICATE_SHARDS,
   createInitialHeroState,
+  HERO_ROLE,
   type HeroStateDTO,
 } from '../shared/heroRules.ts';
+import { GEAR_SLOT_KEYS, type GearItemDTO } from '../shared/gearRules.ts';
 
 export type HeroesMap = Record<string, HeroStateDTO>;
 
@@ -39,6 +41,16 @@ export function sanitizeHeroState(raw: unknown): HeroStateDTO {
     shards: clampInt(r.shards, 0, 1_000_000, 0),
     skills: { pvp: sanitizeSkills(sk.pvp), pve: sanitizeSkills(sk.pve) },
   };
+  if (r.equipped && typeof r.equipped === 'object') {
+    const eq = r.equipped as Record<string, unknown>;
+    const out = { waffe: null, ruestung: null, helm: null, amulett: null } as NonNullable<HeroStateDTO['equipped']>;
+    for (const slot of GEAR_SLOT_KEYS) {
+      const v = eq[slot];
+      const id = typeof v === 'string' ? v : v && typeof v === 'object' && typeof (v as { id?: unknown }).id === 'string' ? (v as { id: string }).id : null;
+      out[slot] = id ? id.slice(0, 64) : null;
+    }
+    h.equipped = out;
+  }
   if (!unlocked) h.skills = { pvp: [1, 1, 1], pve: [1, 1, 1] };
   else {
     // Fähigkeiten dürfen das Stern-Limit nicht übersteigen
@@ -62,6 +74,42 @@ export function extractHeroesReport(blob: unknown): HeroesMap | undefined {
   if (!o || !o.heroes || typeof o.heroes !== 'object') return undefined;
   return sanitizeHeroes(o.heroes);
 }
+
+/** Entfernt ungültige Ausrüstungs-Zuordnungen: unbekannter Gegenstand, falscher Platz, falsche Rolle, doppelt vergeben, Held gesperrt. */
+export function validateEquipment(heroes: HeroesMap, gear: Record<string, GearItemDTO>): void {
+  const used = new Set<string>();
+  for (const [heroId, h] of Object.entries(heroes)) {
+    if (!h.equipped) continue;
+    for (const slot of GEAR_SLOT_KEYS) {
+      const id = h.equipped[slot];
+      if (!id) continue;
+      const it = gear[id];
+      if (!h.unlocked || !it || it.slot !== slot || it.role !== HERO_ROLE[heroId] || used.has(id)) h.equipped[slot] = null;
+      else used.add(id);
+    }
+  }
+}
+
+/** Ledger-Bücher vor Teil 3c-2 kennen keine Ausrüstung: einmalig aus dem Bericht ergänzen. */
+export function adoptLateEquipment(heroes: HeroesMap, report: HeroesMap | undefined, gear: Record<string, GearItemDTO> | undefined): void {
+  if (!report || !gear) return;
+  let changed = false;
+  for (const [id, h] of Object.entries(heroes)) {
+    if (!h.equipped && report[id]?.equipped) {
+      h.equipped = structuredClone(report[id].equipped);
+      changed = true;
+    }
+  }
+  if (changed) validateEquipment(heroes, gear);
+}
+
+/** Jeder Held hat ein Ausrüstungsfeld (leer, falls nichts angelegt). */
+export function ensureEquipped(heroes: HeroesMap): void {
+  for (const h of Object.values(heroes)) if (!h.equipped) h.equipped = { waffe: null, ruestung: null, helm: null, amulett: null };
+}
+
+export const isEquippedAnywhere = (heroes: HeroesMap, itemId: string): boolean =>
+  Object.values(heroes).some((h) => h.equipped && GEAR_SLOT_KEYS.some((s) => h.equipped![s] === itemId));
 
 /** Heldentreffer einer Ziehung: neuer Held oder +10 Splitter. Verändert `heroes`. */
 export function applySummonHit(heroes: HeroesMap, heroId: string): boolean {

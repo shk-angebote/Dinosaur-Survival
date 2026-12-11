@@ -24,7 +24,7 @@ import { extractShadowSnapshot } from './economyShadowTracker.ts';
 import { compareTroops, extractTroopReport, sanitizeTroopState, seedAway } from './economyTroops.ts';
 import { extractExplorationReport, sanitizeExplorationState } from './economyExploration.ts';
 import { extractHeroCaveReport, sanitizeHeroCave } from './economyHeroCave.ts';
-import { extractHeroesReport, sanitizeHeroes } from './economyHeroes.ts';
+import { ensureEquipped, adoptLateEquipment, extractHeroesReport, sanitizeHeroes, validateEquipment } from './economyHeroes.ts';
 import { extractGearReport, sanitizeGearRegistry } from './economyGear.ts';
 import { extractExpeditionReport, sanitizeExpeditionState } from './economyExpeditions.ts';
 import { advanceLedger, sanitizeBuildState, sanitizeResearchState, type AdvanceResult } from './economyCommands.ts';
@@ -350,6 +350,7 @@ export function reconcileEconomy(
       if (report.heroCave) ledger.heroCave = sanitizeHeroCave(report.heroCave.freeAt, nowMs);
       if (report.heroes) ledger.heroes = report.heroes;
       if (report.gear) ledger.gear = report.gear;
+      if (ledger.heroes && ledger.gear) validateEquipment(ledger.heroes, ledger.gear);
       if (report.troops) {
         ledger.troops = sanitizeTroopState({ tiers: report.troops.tiers, jobs: report.troops.jobs, heal: report.troops.heal });
         if (report.troops.awaySeed) seedAway(ledger.troops, report.troops.awaySeed);
@@ -600,6 +601,12 @@ export function reconcileEconomy(
   const finalCave = options.authoritative ? ((adv?.ledger.heroCave ?? prev.heroCave) ?? (report.heroCave ? sanitizeHeroCave(report.heroCave.freeAt, nowMs) : undefined)) : prev.heroCave;
   const finalHeroes = options.authoritative ? ((adv?.ledger.heroes ?? prev.heroes) ?? report.heroes) : prev.heroes;
   const finalGear = options.authoritative ? ((adv?.ledger.gear ?? prev.gear) ?? report.gear) : prev.gear;
+  if (options.authoritative && finalHeroes) {
+    // Nur wenn das Buch das Ausrüstungs-Verzeichnis jetzt erst bekommt (altes Buch), wird die Ausrüstung einmalig aus dem Bericht ergänzt.
+    if (!(adv?.ledger.gear ?? prev.gear)) adoptLateEquipment(finalHeroes, report.heroes, finalGear);
+    ensureEquipped(finalHeroes);
+    if (finalGear) validateEquipment(finalHeroes, finalGear);
+  }
   const baseExpl = adv?.ledger.exploration ?? prev.exploration;
   const finalExpl = options.authoritative ? (baseExpl ?? report.exploration) : prev.exploration;
   const pendingKept = options.authoritative ? undefined : prev.pendingCredits;

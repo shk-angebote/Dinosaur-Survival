@@ -57,8 +57,9 @@ import { calcExplorationIdle, getExplorationStage, EXPLORATION_MAX_STAGE } from 
 import { resolveExplorationBattle } from '../shared/gameEngine.ts';
 import { FREE_BONE_COOLDOWN_MS, MAX_SUMMON_COUNT, calcFreeBoneCooldownMs, rollSummon } from '../shared/heroCaveRules.ts';
 import { sanitizeExplorationState } from './economyExploration.ts';
-import { applySummonHit } from './economyHeroes.ts';
-import { GEAR_CHEST_UNLOCK_BONFIRE_LEVEL, MAX_CHESTS_PER_OPEN, MAX_GEAR_ITEMS, gearDismantleXp, rollGearItem, type GearItemDTO } from '../shared/gearRules.ts';
+import { applySummonHit, isEquippedAnywhere } from './economyHeroes.ts';
+import { HERO_ROLE } from '../shared/heroRules.ts';
+import { GEAR_SLOT_KEYS, isGearSlot, GEAR_CHEST_UNLOCK_BONFIRE_LEVEL, MAX_CHESTS_PER_OPEN, MAX_GEAR_ITEMS, gearDismantleXp, rollGearItem, type GearItemDTO } from '../shared/gearRules.ts';
 import { MAX_HERO_LEVEL, MAX_HERO_STARS, MAX_SKILL_LEVEL, applyAscend, generalShardItem, heroLevelCost, heroMaxSkillLevel, heroRequiredShards, planAscend, skillUpgradeCost, HERO_ROSTER } from '../shared/heroRules.ts';
 import { completeExpeditions, sanitizeExpeditionState, scoutsOut } from './economyExpeditions.ts';
 import { calcHealing, calcHerbal, graveyardRevivePerTotem, type HerbalId } from '../shared/healRules.ts';
@@ -842,6 +843,31 @@ export function executeEconomyCommand(
     return { ledger, response: { ...snapshot(ledger, completed, nowMs), summonResults: results } };
   }
 
+  if (command.type === 'gear_equip' || command.type === 'gear_unequip' || command.type === 'gear_unequip_all') {
+    if (!ledger.heroes || !ledger.gear) return reject(ledger, completed, nowMs, 'no_gear', 'Ausrüstung ist noch nicht abgeglichen.');
+    const hId = typeof command.heroId === 'string' ? command.heroId : '';
+    const hero = ledger.heroes[hId];
+    if (!hero || !HERO_ROLE[hId]) return reject(ledger, completed, nowMs, 'unknown_hero', 'Unbekannter Held.');
+    if (!hero.equipped) hero.equipped = { waffe: null, ruestung: null, helm: null, amulett: null };
+    if (command.type === 'gear_unequip_all') {
+      for (const s of GEAR_SLOT_KEYS) hero.equipped[s] = null;
+      return { ledger, response: snapshot(ledger, completed, nowMs) };
+    }
+    if (command.type === 'gear_unequip') {
+      if (!isGearSlot(command.slot)) return reject(ledger, completed, nowMs, 'invalid_slot', 'Unbekannter Platz.');
+      hero.equipped[command.slot] = null;
+      return { ledger, response: snapshot(ledger, completed, nowMs) };
+    }
+    if (!hero.unlocked) return reject(ledger, completed, nowMs, 'locked', 'Held ist noch nicht freigeschaltet.');
+    const gid = typeof command.itemId === 'string' ? command.itemId : '';
+    const gitem = ledger.gear[gid];
+    if (!gitem) return reject(ledger, completed, nowMs, 'unknown_item', 'Gegenstand unbekannt.');
+    if (gitem.role !== HERO_ROLE[hId]) return reject(ledger, completed, nowMs, 'wrong_role', 'Passt nicht zur Rolle des Helden.');
+    if (isEquippedAnywhere(ledger.heroes, gid)) return reject(ledger, completed, nowMs, 'in_use', 'Gegenstand ist schon angelegt.');
+    hero.equipped[gitem.slot] = gid;
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
   if (command.type === 'gear_open_chest' || command.type === 'gear_dismantle') {
     if (!ledger.gear || !ledger.inventory) return reject(ledger, completed, nowMs, 'no_gear', 'Ausrüstung ist noch nicht abgeglichen.');
     const inv = ledger.inventory;
@@ -849,6 +875,7 @@ export function executeEconomyCommand(
       const id = typeof command.itemId === 'string' ? command.itemId : '';
       const item = ledger.gear[id];
       if (!item) return reject(ledger, completed, nowMs, 'unknown_item', 'Gegenstand unbekannt.');
+      if (ledger.heroes && isEquippedAnywhere(ledger.heroes, id)) return reject(ledger, completed, nowMs, 'in_use', 'Gegenstand ist angelegt.');
       const xp = gearDismantleXp(item.rarity);
       delete ledger.gear[id];
       inv.heroXp = (inv.heroXp || 0) + xp;

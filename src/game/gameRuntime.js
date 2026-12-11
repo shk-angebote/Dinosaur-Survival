@@ -3699,7 +3699,72 @@ export function initGameRuntime(hooks = {}) {
           renderAll();
         }
 
+        // M5 Teil 3c-2: Anlegen und Ablegen prüft der Server; erst nach seiner Zusage wird lokal umgebucht.
+        function runGearEquipCommand(cmd, applyLocal) {
+          if (buildCommandBusy) return Promise.resolve(false);
+          buildCommandBusy = true;
+          return runServerCommand(cmd, (resp) => {
+            if (!resp.ok) return;
+            applyLocal();
+            applyServerEconomy(resp);
+          })
+            .then((resp) => {
+              if (!resp.ok) {
+                SoundFX.play('error');
+                showToast(describeCommandError(resp), 'warn');
+              }
+              return !!resp.ok;
+            })
+            .finally(() => {
+              buildCommandBusy = false;
+              renderAll();
+            });
+        }
         function equipGearItem(heroId, itemId) {
+          if (!isServerManaged()) return equipGearItemLocal(heroId, itemId);
+          void runGearEquipCommand({ type: 'gear_equip', heroId, itemId: String(itemId) }, () => equipGearItemLocal(heroId, itemId));
+        }
+        function unequipGearItem(heroId, slotKey) {
+          if (!isServerManaged()) return unequipGearItemLocal(heroId, slotKey);
+          void runGearEquipCommand({ type: 'gear_unequip', heroId, slot: slotKey }, () => unequipGearItemLocal(heroId, slotKey));
+        }
+        function unequipAllHeroGear(heroId) {
+          if (!isServerManaged()) return unequipAllHeroGearLocal(heroId);
+          void runGearEquipCommand({ type: 'gear_unequip_all', heroId }, () => unequipAllHeroGearLocal(heroId));
+        }
+        // Schnell-Ausrüsten: Der Browser wählt je Platz das stärkste Teil, der Server prüft jedes Anlegen einzeln.
+        async function quickEquipHeroGear(heroId) {
+          if (!isServerManaged()) return quickEquipHeroGearLocal(heroId);
+          const heroDef = HEROES_LIST.find((h) => h.id === heroId);
+          const hState = state.heroes && state.heroes[heroId];
+          if (!heroDef || !hState || !hState.unlocked) return quickEquipHeroGearLocal(heroId);
+          const roleKey = getHeroRoleKey(heroDef.role);
+          const picks = [];
+          for (const slot of GEAR_SLOTS) {
+            const cur = hState.equipped && hState.equipped[slot.key];
+            let best = cur ? Number(cur.bonus || (GEAR_RARITY_MAP[cur.rarity]?.bonus || 0)) : -1;
+            let bestItem = null;
+            for (const cand of state.equipmentBag || []) {
+              if (!cand || cand.role !== roleKey || cand.slot !== slot.key) continue;
+              const b = Number(cand.bonus || (GEAR_RARITY_MAP[cand.rarity]?.bonus || 0));
+              if (b > best) { best = b; bestItem = cand; }
+            }
+            if (bestItem) picks.push(bestItem.id);
+          }
+          if (picks.length === 0) return quickEquipHeroGearLocal(heroId);
+          let okCount = 0;
+          for (const id of picks) {
+            let done = false;
+            for (let tries = 0; tries < 20 && !done; tries++) {
+              if (buildCommandBusy) { await new Promise((r) => setTimeout(r, 150)); continue; }
+              done = true;
+              const ok = await runGearEquipCommand({ type: 'gear_equip', heroId, itemId: String(id) }, () => equipGearItemLocal(heroId, id));
+              if (ok) okCount++;
+            }
+          }
+          if (okCount > 0) showToast(`${okCount}× stärkere Ausrüstung an ${heroDef.name.split(' ')[0]} angelegt!`, 'ok');
+        }
+        function equipGearItemLocal(heroId, itemId) {
           const heroDef = HEROES_LIST.find((h) => h.id === heroId);
           const hState = state.heroes && state.heroes[heroId];
           if (!heroDef || !hState) return;
@@ -3733,7 +3798,7 @@ export function initGameRuntime(hooks = {}) {
           renderAll();
         }
 
-        function unequipGearItem(heroId, slotKey) {
+        function unequipGearItemLocal(heroId, slotKey) {
           const heroDef = HEROES_LIST.find((h) => h.id === heroId);
           const hState = state.heroes && state.heroes[heroId];
           if (!heroDef || !hState || !hState.equipped || !hState.equipped[slotKey]) return;
@@ -3749,7 +3814,7 @@ export function initGameRuntime(hooks = {}) {
           renderAll();
         }
 
-        function unequipAllHeroGear(heroId) {
+        function unequipAllHeroGearLocal(heroId) {
           const heroDef = HEROES_LIST.find((h) => h.id === heroId);
           const hState = state.heroes && state.heroes[heroId];
           if (!heroDef || !hState || !hState.equipped) return;
@@ -3774,7 +3839,7 @@ export function initGameRuntime(hooks = {}) {
           renderAll();
         }
 
-        function quickEquipHeroGear(heroId) {
+        function quickEquipHeroGearLocal(heroId) {
           const heroDef = HEROES_LIST.find((h) => h.id === heroId);
           const hState = state.heroes && state.heroes[heroId];
           if (!heroDef || !hState) return;
