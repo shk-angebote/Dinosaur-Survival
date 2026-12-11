@@ -15,11 +15,13 @@ import type {
   EconomyClaimDTO,
   EconomyClaimStatus,
   EconomyLedgerDTO,
+  TroopStateDTO,
   EconomySyncResponse,
   ResourceKey,
 } from '../shared/apiTypes.ts';
 import { SHADOW_ONLINE_MAX_GAP_MS, projectEconomy, tolerance, type ShadowInputs, type ShadowState } from './economyShadow.ts';
 import { extractShadowSnapshot } from './economyShadowTracker.ts';
+import { compareTroops, extractTroopReport, sanitizeTroopState } from './economyTroops.ts';
 import { advanceLedger, sanitizeBuildState, sanitizeResearchState, type AdvanceResult } from './economyCommands.ts';
 
 export const RESOURCE_KEYS: readonly ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
@@ -204,6 +206,7 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   const dailyS = sanitizeDaily(r.daily);
   if (dailyS) ledger.daily = dailyS;
   if (r.research && typeof r.research === 'object') ledger.research = sanitizeResearchState(r.research);
+  if (r.troops && typeof r.troops === 'object') ledger.troops = sanitizeTroopState(r.troops);
   if (Array.isArray(r.seenClaimIds)) {
     ledger.seenClaimIds = r.seenClaimIds
       .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.length <= 64)
@@ -242,7 +245,7 @@ function extractBuildReport(blob: unknown) {
     Array.isArray(o.completedTechs) || o.activeResearch
       ? sanitizeResearchState({ active: o.activeResearch, completed: o.completedTechs })
       : undefined;
-  return { build, sapphires, inventory: sanitizeInventory(o.inventory), vip, daily, research };
+  return { build, sapphires, inventory: sanitizeInventory(o.inventory), vip, daily, research, troops: extractTroopReport(blob) };
 }
 
 function sanitizeVip(raw: unknown): VipAccountDTO | undefined {
@@ -321,6 +324,7 @@ export function reconcileEconomy(
       if (report.vip) ledger.vip = report.vip;
       if (report.daily) ledger.daily = report.daily;
       if (report.research) ledger.research = report.research;
+      if (report.troops) ledger.troops = sanitizeTroopState({ tiers: report.troops.tiers, jobs: report.troops.jobs });
       applyVipInput(ledger);
       applyResearchInput(ledger);
     }
@@ -348,6 +352,7 @@ export function reconcileEconomy(
               ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
               ...(ledger.daily ? { daily: { ...ledger.daily } } : {}),
               ...(ledger.research ? { research: { active: ledger.research.active, completed: [...ledger.research.completed] } } : {}),
+              ...(ledger.troops ? { troops: { tiers: ledger.troops.tiers, jobs: ledger.troops.jobs }, troopCorrections: {} } : {}),
             }
           : {}),
       },
@@ -508,6 +513,25 @@ export function reconcileEconomy(
   const baseDaily = adv?.ledger.daily ?? prev.daily;
   const finalVip = options.authoritative ? (baseVip ?? report.vip) : prev.vip;
   const finalDaily = options.authoritative ? (baseDaily ?? report.daily) : prev.daily;
+  // M4b: Truppen. Vergleich gegen den bekannten Stand VOR neu fertigen Aufträgen; deren Truppen kommen danach dazu.
+  let finalTroops: TroopStateDTO | undefined;
+  let troopCorrections: Record<string, Record<number, number>> = {};
+  const trackTroops = options.authoritative && report.troops !== undefined;
+  const baseTroopsState = prev.troops ? sanitizeTroopState(prev.troops) : undefined;
+  if (trackTroops && baseTroopsState) {
+    const cmp = compareTroops(baseTroopsState, report.troops!.tiers);
+    troopCorrections = cmp.corrections as Record<string, Record<number, number>>;
+    const advTroops = adv?.ledger.troops ?? baseTroopsState;
+    finalTroops = { tiers: cmp.tiers, away: cmp.away, jobs: structuredClone(advTroops.jobs) };
+    for (const ev of advTroops.justCompleted ?? []) {
+      finalTroops.tiers[ev.troopType][ev.toTier] = (finalTroops.tiers[ev.troopType][ev.toTier] || 0) + ev.count;
+    }
+    finalTroops.justCompleted = advTroops.justCompleted ?? [];
+  } else if (adv?.ledger.troops ?? prev.troops) {
+    finalTroops = structuredClone(adv?.ledger.troops ?? prev.troops)!;
+  } else if (options.authoritative && report.troops) {
+    finalTroops = sanitizeTroopState({ tiers: report.troops.tiers, jobs: report.troops.jobs });
+  }
   const baseResearch = adv?.ledger.research ?? prev.research;
   const finalResearch = options.authoritative ? (baseResearch ?? report.research) : prev.research;
 
@@ -540,6 +564,7 @@ export function reconcileEconomy(
     ...(finalVip ? { vip: finalVip } : {}),
     ...(finalDaily ? { daily: finalDaily } : {}),
     ...(finalResearch ? { research: finalResearch } : {}),
+    ...(finalTroops ? { troops: finalTroops } : {}),
   };
 
   applyVipInput(ledger);
@@ -574,6 +599,13 @@ export function reconcileEconomy(
               ? {
                   research: { active: ledger.research.active, completed: [...ledger.research.completed] },
                   ...(ledger.research.justCompleted?.length ? { completedResearch: ledger.research.justCompleted } : {}),
+                }
+              : {}),
+            ...(ledger.troops
+              ? {
+                  troops: { tiers: ledger.troops.tiers, jobs: ledger.troops.jobs },
+                  ...(trackTroops ? { troopCorrections } : {}),
+                  ...(ledger.troops.justCompleted?.length ? { completedTraining: ledger.troops.justCompleted } : {}),
                 }
               : {}),
           }

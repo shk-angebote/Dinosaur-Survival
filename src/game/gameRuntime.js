@@ -14,6 +14,8 @@ import {
   selectClaimsToSend
 } from '../shared/economyClaims';
 import { RESEARCH_RULES, calcResearchDuration } from '../shared/researchRules';
+import * as TroopRules from '../shared/troopRules';
+import { TROOP_RULES, TROOP_TIER_RULES } from '../shared/troopRules';
 import {
   computeVolcanoAllianceBuffs,
   getVolcanoHeroBuffProfile,
@@ -227,40 +229,21 @@ export function initGameRuntime(hooks = {}) {
           slinger: {
             id: 'slinger',
             name: 'Steinschleuderer',
-            role: 'Fernkampf',
-            batchSize: 60,
-            batchPerLevel: 35,
-            batchQuad: 6.2,
-            powerPerUnit: 14,
-            secPerUnit: 4.5,
-            durationSec: 270,
-            cost: { meat: 48, wood: 38, stone: 32 }
+            role: 'Fernkampf'
           },
           clubman: {
             id: 'clubman',
             name: 'Keulenschwinger',
-            role: 'Nahkampf',
-            batchSize: 60,
-            batchPerLevel: 35,
-            batchQuad: 6.2,
-            powerPerUnit: 16,
-            secPerUnit: 5.0,
-            durationSec: 300,
-            cost: { meat: 52, wood: 44, fur: 18 }
+            role: 'Nahkampf'
           },
           dinorider: {
             id: 'dinorider',
             name: 'Dinoreiter',
-            role: 'Tank',
-            batchSize: 40,
-            batchPerLevel: 24,
-            batchQuad: 4.2,
-            powerPerUnit: 42,
-            secPerUnit: 7.5,
-            durationSec: 300,
-            cost: { meat: 84, wood: 56, stone: 40, fur: 34 }
+            role: 'Tank'
           }
         };
+        for (const tk of Object.keys(TROOP_DEFS)) Object.assign(TROOP_DEFS[tk], TROOP_RULES[tk]);
+
 
         // 8 Soldaten-Stärke-Kategorien (Stufe 1 bis Stufe 8 je nach Lager-Stufe)
         const TROOP_TIER_DEFS = [
@@ -271,8 +254,6 @@ export function initGameRuntime(hooks = {}) {
             name: 'Stufe 1 · Kat. I (Frischling)',
             shortName: 'St. 1 (Kat. I)',
             reqBuildingLevel: 1,
-            powerMult: 1.0,
-            costMult: 1.0,
             color: '#a8a29e'
           },
           {
@@ -282,8 +263,6 @@ export function initGameRuntime(hooks = {}) {
             name: 'Stufe 2 · Kat. II (Stammeskrieger)',
             shortName: 'St. 2 (Kat. II)',
             reqBuildingLevel: 2,
-            powerMult: 1.35,
-            costMult: 1.18,
             color: '#86efac'
           },
           {
@@ -293,8 +272,6 @@ export function initGameRuntime(hooks = {}) {
             name: 'Stufe 3 · Kat. III (Knochenbrecher)',
             shortName: 'St. 3 (Kat. III)',
             reqBuildingLevel: 3,
-            powerMult: 1.75,
-            costMult: 1.38,
             color: '#4ade80'
           },
           {
@@ -304,8 +281,6 @@ export function initGameRuntime(hooks = {}) {
             name: 'Stufe 4 · Kat. IV (Basalt-Wächter)',
             shortName: 'St. 4 (Kat. IV)',
             reqBuildingLevel: 4,
-            powerMult: 2.25,
-            costMult: 1.62,
             color: '#38bdf8'
           },
           {
@@ -315,8 +290,6 @@ export function initGameRuntime(hooks = {}) {
             name: 'Stufe 5 · Kat. V (Obsidian-Garde)',
             shortName: 'St. 5 (Kat. V)',
             reqBuildingLevel: 5,
-            powerMult: 2.85,
-            costMult: 1.9,
             color: '#818cf8'
           },
           {
@@ -326,8 +299,6 @@ export function initGameRuntime(hooks = {}) {
             name: 'Stufe 6 · Kat. VI (Glut-Veteran)',
             shortName: 'St. 6 (Kat. VI)',
             reqBuildingLevel: 6,
-            powerMult: 3.6,
-            costMult: 2.22,
             color: '#c084fc'
           },
           {
@@ -337,8 +308,6 @@ export function initGameRuntime(hooks = {}) {
             name: 'Stufe 7 · Kat. VII (Kaldera-Champion)',
             shortName: 'St. 7 (Kat. VII)',
             reqBuildingLevel: 7,
-            powerMult: 4.5,
-            costMult: 2.6,
             color: '#fb923c'
           },
           {
@@ -348,18 +317,16 @@ export function initGameRuntime(hooks = {}) {
             name: 'Stufe 8 · Kat. VIII (Urzeit-Elite)',
             shortName: 'St. 8 (Kat. VIII)',
             reqBuildingLevel: 8,
-            powerMult: 5.6,
-            costMult: 3.05,
             color: '#fbbf24'
           }
         ];
+        for (const td of TROOP_TIER_DEFS) Object.assign(td, TROOP_TIER_RULES[td.tier]);
+
 
         const TROOP_TIER_MAP = Object.fromEntries(TROOP_TIER_DEFS.map((t) => [t.tier, t]));
 
         function getMaxUnlockedTroopTier(bLvl) {
-          const lvl = Math.max(0, Math.floor(Number(bLvl || 0)));
-          if (lvl <= 1) return 1;
-          return Math.max(1, Math.min(8, lvl));
+          return TroopRules.getMaxUnlockedTroopTier(bLvl);
         }
 
         function getTroopTierUnitPower(troopType, tier) {
@@ -4219,18 +4186,11 @@ export function initGameRuntime(hooks = {}) {
         const upgradeAmountDraft = { slinger: null, clubman: null, dinorider: null };
 
         function getTroopBatchSize(troopType, bLvl) {
-          const def = TROOP_DEFS[troopType];
-          if (!def) return 0;
-          const level = Math.max(1, Math.floor(Number(bLvl || 1)));
-          const perLvl = typeof def.batchPerLevel === 'number' ? def.batchPerLevel : 30;
-          const quad = typeof def.batchQuad === 'number' ? def.batchQuad : 5.0;
-          return Math.round(def.batchSize + (level - 1) * perLvl + Math.pow(level - 1, 2) * quad);
+          return TroopRules.getTroopBatchSize(troopType, bLvl);
         }
 
         function getTroopMaxBatchSize(troopType, bLvl) {
-          const base = getTroopBatchSize(troopType, bLvl);
-          if (base <= 0) return 1;
-          return Math.max(240, base * 4);
+          return TroopRules.getTroopMaxBatchSize(troopType, bLvl);
         }
 
         function getSelectedTrainingCount(troopType, bLvl) {
@@ -4244,31 +4204,13 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function getTroopTrainingCost(troopType, count, bLvl) {
-          const def = TROOP_DEFS[troopType];
-          if (!def) return {};
-          const refBatch = Math.max(1, Number(def.batchSize || 60));
-          const qty = Math.max(1, Math.floor(Number(count || refBatch)));
-          const maxTier = getMaxUnlockedTroopTier(bLvl);
-          const tierCostMult = TROOP_TIER_MAP[maxTier]?.costMult || 1;
-          const ratio = (qty / refBatch) * tierCostMult;
-          const out = {};
-          for (const [res, amt] of Object.entries(def.cost)) {
-            out[res] = Math.max(1, Math.round(amt * ratio));
-          }
-          return out;
+          if (!TROOP_DEFS[troopType]) return {};
+          return TroopRules.getTroopTrainingCost(troopType, count, bLvl);
         }
 
         function getTroopTrainingDurationSec(troopType, count, bLvl) {
-          const def = TROOP_DEFS[troopType];
-          if (!def) return 30;
-          const level = Math.max(1, Math.floor(Number(bLvl || 1)));
-          const base = Math.max(1, getTroopBatchSize(troopType, level));
-          const qty = Math.max(1, Math.floor(Number(count || base)));
-          const maxTier = getMaxUnlockedTroopTier(level);
-          const secPerUnit = typeof def.secPerUnit === 'number' ? def.secPerUnit : 5.0;
-          const tierTimeMult = 1 + (maxTier - 1) * 0.24;
-          const levelSpeedDiv = 1 + (level - 1) * 0.04;
-          return Math.max(10, Math.round((qty * secPerUnit * tierTimeMult) / levelSpeedDiv));
+          if (!TROOP_DEFS[troopType]) return 30;
+          return TroopRules.getTroopTrainingDurationSec(troopType, count, bLvl);
         }
 
         function getMaxAffordableTroopCount(troopType, bLvl) {
@@ -4292,8 +4234,7 @@ export function initGameRuntime(hooks = {}) {
 
         // --- SOLDATEN AUFWERTEN (Stufe X -> aktuelle Maximalstufe, stark skalierte Groß-Kontingente) ---
         function getTroopUpgradeBatchLimit(troopType, bLvl) {
-          const maxTrainBatch = Math.max(60, getTroopMaxBatchSize(troopType, bLvl));
-          return Math.max(120, Math.round(maxTrainBatch * 2));
+          return TroopRules.getTroopUpgradeBatchLimit(troopType, bLvl);
         }
 
         function getSelectedUpgradeFromTier(troopType, bLvl) {
@@ -4341,26 +4282,12 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function getTroopUpgradeCost(troopType, fromTier, toTier, count, bLvl) {
-          const def = TROOP_DEFS[troopType];
-          if (!def) return {};
-          const refBatch = Math.max(1, Number(def.batchSize || 60));
-          const qty = Math.max(1, Math.floor(Number(count || 1)));
-          const fromMult = TROOP_TIER_MAP[fromTier]?.costMult || 1;
-          const toMult = TROOP_TIER_MAP[toTier]?.costMult || 1.18;
-          const diffMult = Math.max(0.28, toMult - fromMult * 0.78);
-          const ratio = (qty / refBatch) * diffMult;
-          const out = {};
-          for (const [res, amt] of Object.entries(def.cost)) {
-            out[res] = Math.max(1, Math.round(amt * ratio));
-          }
-          return out;
+          if (!TROOP_DEFS[troopType]) return {};
+          return TroopRules.getTroopUpgradeCost(troopType, fromTier, toTier, count);
         }
 
         function getTroopUpgradeDurationSec(troopType, fromTier, toTier, count, bLvl) {
-          const trainDur = getTroopTrainingDurationSec(troopType, count, bLvl);
-          const tierJump = Math.max(1, toTier - fromTier);
-          const factor = Math.min(0.95, 0.55 + (tierJump - 1) * 0.08);
-          return Math.max(8, Math.round(trainDur * factor));
+          return TroopRules.getTroopUpgradeDurationSec(troopType, fromTier, toTier, count, bLvl);
         }
 
         function getMaxAffordableUpgradeCount(troopType, fromTier, bLvl) {

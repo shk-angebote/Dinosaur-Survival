@@ -82,6 +82,38 @@ export interface EconomyLedgerDTO {
   daily?: DailyLoginDTO;
   /** Forschung (M4a). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
   research?: ResearchStateDTO;
+  /** Truppen (M4b). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
+  troops?: TroopStateDTO;
+}
+
+export interface TroopJobDTO {
+  troopType: 'slinger' | 'clubman' | 'dinorider';
+  count: number;
+  mode: 'train' | 'upgrade';
+  fromTier?: number;
+  toTier: number;
+  startedAt: number;
+  endsAt: number;
+}
+
+export type TroopTiersDTO = Record<'slinger' | 'clubman' | 'dinorider', Record<number, number>>;
+
+export interface TroopStateDTO {
+  /** Truppen im Dorf je Typ und Stufe (1 bis 8). */
+  tiers: TroopTiersDTO;
+  /** Alles, was das Dorf verlassen hat und zurückkehren darf (Rally, Verwundete, Gefallene). */
+  away: TroopTiersDTO;
+  jobs: Record<'slinger' | 'clubman' | 'dinorider', TroopJobDTO | null>;
+  /** Nur für die Antwort: seit dem letzten Aufruf fertig gewordene Aufträge. */
+  justCompleted?: CompletedTrainingDTO[];
+}
+
+export interface CompletedTrainingDTO {
+  troopType: 'slinger' | 'clubman' | 'dinorider';
+  count: number;
+  mode: 'train' | 'upgrade';
+  fromTier: number | null;
+  toTier: number;
 }
 
 export interface ResearchJobDTO {
@@ -129,7 +161,11 @@ export type EconomyCommandType =
   | 'research_start'
   | 'research_finish_free'
   | 'research_speedup_item'
-  | 'research_speedup_sapphires';
+  | 'research_speedup_sapphires'
+  | 'troop_train'
+  | 'troop_upgrade'
+  | 'troop_speedup_item'
+  | 'troop_speedup_sapphires';
 
 export interface EconomyCommandRequest {
   type: EconomyCommandType;
@@ -142,6 +178,9 @@ export interface EconomyCommandRequest {
   points?: number;
   /** Nur für research_start. */
   techId?: string;
+  /** Nur für troop_*: Truppentyp (slinger, clubman, dinorider) und bei troop_upgrade die Ausgangsstufe. */
+  troopType?: string;
+  fromTier?: number;
 }
 
 /** Belohnung beim Fertigstellen eines Ausbaus. */
@@ -175,6 +214,8 @@ export interface EconomyCommandResponse {
   sapphiresSpent?: number;
   /** Bei build_speedup_item: eingesetzte Sekunden und Überschuss über die Restzeit hinaus. */
   usedItemSec?: number;
+  /** Nur troop_train/troop_upgrade: tatsächlich beauftragte Menge (kann kleiner als angefragt sein). */
+  trainedCount?: number;
   excessSec?: number;
   /** Bei open_crate: gutgeschriebene Rohstoffe. */
   crateGain?: Partial<Record<ResourceKey, number>>;
@@ -184,6 +225,8 @@ export interface EconomyCommandResponse {
   daily?: DailyLoginDTO;
   research?: ResearchStateDTO;
   completedResearch?: CompletedResearchDTO[];
+  troops?: { tiers: TroopTiersDTO; jobs: TroopStateDTO['jobs'] };
+  completedTraining?: CompletedTrainingDTO[];
   vipGain?: number;
   dailyReward?: { day: number; sapphires: number; items: Record<string, number> };
 }
@@ -235,6 +278,10 @@ export interface EconomySyncResponse {
   daily?: DailyLoginDTO;
   research?: ResearchStateDTO;
   completedResearch?: CompletedResearchDTO[];
+  troops?: { tiers: TroopTiersDTO; jobs: TroopStateDTO['jobs'] };
+  /** Server-Wert minus Bericht je Truppentyp und Stufe (nur Abweichungen). */
+  troopCorrections?: Record<string, Record<number, number>>;
+  completedTraining?: CompletedTrainingDTO[];
   error?: string;
 }
 

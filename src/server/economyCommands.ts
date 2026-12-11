@@ -17,6 +17,7 @@ import type {
   ResearchJobDTO,
   ResearchStateDTO,
   ResourceKey,
+  TroopJobDTO,
 } from '../shared/apiTypes.ts';
 import { BUILDING_RULES, FREE_FINISH_SEC, calcBuildingCost, calcBuildingDuration } from '../shared/buildingRules.ts';
 import { evaluateBuildingRequirements } from '../shared/buildingRequirements.ts';
@@ -36,6 +37,18 @@ import {
   calcResearchDuration,
   checkResearchRequirements,
 } from '../shared/researchRules.ts';
+import {
+  TROOP_TYPES,
+  getMaxUnlockedTroopTier,
+  getTroopMaxBatchSize,
+  getTroopTrainingCost,
+  getTroopTrainingDurationSec,
+  getTroopUpgradeBatchLimit,
+  getTroopUpgradeCost,
+  getTroopUpgradeDurationSec,
+  isTroopType,
+} from '../shared/troopRules.ts';
+import { completeTroopJobs, sanitizeTroopState } from './economyTroops.ts';
 import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
 import { projectEconomy, type ShadowInputs, type ShadowState } from './economyShadow.ts';
 
@@ -239,6 +252,11 @@ export function advanceLedger(prev: EconomyLedgerDTO, uid: string, nowMs: number
 
   project(ledger, uid, t, nowMs);
   ledger.atMs = Math.max(ledger.atMs, nowMs);
+  if (ledger.troops) {
+    const kept = keepDone ? (prev.troops?.justCompleted ?? []).slice() : [];
+    ledger.troops = sanitizeTroopState(ledger.troops);
+    ledger.troops.justCompleted = [...kept, ...completeTroopJobs(ledger.troops, nowMs)];
+  }
   return { ledger, completed };
 }
 
@@ -271,6 +289,12 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
       ? {
           research: { active: ledger.research.active, completed: [...ledger.research.completed] },
           ...(ledger.research.justCompleted?.length ? { completedResearch: ledger.research.justCompleted } : {}),
+        }
+      : {}),
+    ...(ledger.troops
+      ? {
+          troops: { tiers: structuredClone(ledger.troops.tiers), jobs: structuredClone(ledger.troops.jobs) },
+          ...(ledger.troops.justCompleted?.length ? { completedTraining: ledger.troops.justCompleted } : {}),
         }
       : {}),
     completed,
@@ -509,6 +533,99 @@ export function executeEconomyCommand(
     }
 
     // research_speedup_sapphires
+    const remSec = Math.max(0, (job.endsAt - nowMs) / 1000);
+    const cost = Math.max(1, Math.ceil(remSec / SAPPHIRE_SECONDS_PER_UNIT));
+    const have = ledger.sapphires ?? 0;
+    if (have < cost) return reject(ledger, completed, nowMs, 'sapphires', 'Nicht genügend Saphire.');
+    ledger.sapphires = have - cost;
+    job.endsAt = nowMs;
+    const done = advanceLedger(ledger, uid, nowMs, true);
+    return {
+      ledger: done.ledger,
+      response: { ...snapshot(done.ledger, [...completed, ...done.completed], nowMs), sapphiresSpent: cost },
+    };
+  }
+
+  if (
+    command.type === 'troop_train' ||
+    command.type === 'troop_upgrade' ||
+    command.type === 'troop_speedup_item' ||
+    command.type === 'troop_speedup_sapphires'
+  ) {
+    const troops = ledger.troops;
+    if (!troops) return reject(ledger, completed, nowMs, 'no_troops', 'Truppen noch nicht abgeglichen.');
+    const type = command.troopType;
+    if (!isTroopType(type)) return reject(ledger, completed, nowMs, 'invalid_troop', 'Unbekannter Truppentyp.');
+    const bLvl = ledger.buildings[type]?.level ?? 0;
+
+    if (command.type === 'troop_train' || command.type === 'troop_upgrade') {
+      if (bLvl <= 0) return reject(ledger, completed, nowMs, 'no_barracks', 'Kaserne noch nicht errichtet.');
+      if (troops.jobs[type]) return reject(ledger, completed, nowMs, 'busy', 'In dieser Kaserne läuft bereits ein Auftrag.');
+      const maxTier = getMaxUnlockedTroopTier(bLvl);
+      const wanted = Math.floor(Number(command.count));
+      if (!Number.isFinite(wanted) || wanted < 1) return reject(ledger, completed, nowMs, 'invalid_count', 'Ungültige Menge.');
+      let cost: Record<string, number>;
+      let job: TroopJobDTO;
+      let fromTier = 0;
+      let count: number;
+      if (command.type === 'troop_train') {
+        count = Math.min(wanted, getTroopMaxBatchSize(type, bLvl));
+        cost = getTroopTrainingCost(type, count, bLvl);
+        const dur = getTroopTrainingDurationSec(type, count, bLvl);
+        job = { troopType: type, count, mode: 'train', toTier: maxTier, startedAt: nowMs, endsAt: nowMs + dur * 1000 };
+      } else {
+        if (maxTier <= 1) return reject(ledger, completed, nowMs, 'no_upgrade', 'Aufwerten erst ab Kaserne Stufe 2.');
+        fromTier = Math.floor(Number(command.fromTier));
+        if (!(fromTier >= 1 && fromTier < maxTier)) return reject(ledger, completed, nowMs, 'invalid_tier', 'Ungültige Ausgangsstufe.');
+        const avail = troops.tiers[type][fromTier] || 0;
+        if (avail <= 0) return reject(ledger, completed, nowMs, 'no_troops_in_tier', 'Keine Soldaten auf dieser Stufe.');
+        count = Math.min(wanted, avail, getTroopUpgradeBatchLimit(type, bLvl));
+        cost = getTroopUpgradeCost(type, fromTier, maxTier, count);
+        const dur = getTroopUpgradeDurationSec(type, fromTier, maxTier, count, bLvl);
+        job = { troopType: type, count, mode: 'upgrade', fromTier, toTier: maxTier, startedAt: nowMs, endsAt: nowMs + dur * 1000 };
+      }
+      for (const [res, amt] of Object.entries(cost)) {
+        if ((ledger.resources[res as ResourceKey] ?? 0) + COST_TOLERANCE < amt) {
+          return reject(ledger, completed, nowMs, 'cost', 'Nicht genügend Ressourcen.');
+        }
+      }
+      for (const key of RESOURCE_KEYS) {
+        const amt = cost[key] || 0;
+        if (amt > 0) ledger.resources[key] = Math.max(0, ledger.resources[key] - amt);
+      }
+      if (command.type === 'troop_upgrade') troops.tiers[type][fromTier] = Math.max(0, (troops.tiers[type][fromTier] || 0) - count);
+      troops.jobs[type] = job;
+      return { ledger, response: { ...snapshot(ledger, completed, nowMs), trainedCount: count } };
+    }
+
+    const job = troops.jobs[type];
+    if (!job) return reject(ledger, completed, nowMs, 'no_job', 'Kein laufender Auftrag.');
+
+    if (command.type === 'troop_speedup_item') {
+      const def = typeof command.itemId === 'string' ? SPEEDUP_ITEMS[command.itemId] : undefined;
+      if (!def || def.seconds <= 0) return reject(ledger, completed, nowMs, 'invalid_item', 'Ungültiger Beschleuniger.');
+      if (def.target !== 'general' && def.target !== 'train') {
+        return reject(ledger, completed, nowMs, 'wrong_item', 'Beschleuniger passt nicht zu einer Ausbildung.');
+      }
+      if (ledger.inventory) {
+        const have = ledger.inventory[command.itemId as string] || 0;
+        if (have < 1) return reject(ledger, completed, nowMs, 'no_item', 'Dieser Beschleuniger ist nicht im Rucksack.');
+        ledger.inventory[command.itemId as string] = have - 1;
+      }
+      const remSec = Math.ceil(Math.max(0, job.endsAt - nowMs) / 1000);
+      job.endsAt -= def.seconds * 1000;
+      const done = advanceLedger(ledger, uid, nowMs, true);
+      return {
+        ledger: done.ledger,
+        response: {
+          ...snapshot(done.ledger, [...completed, ...done.completed], nowMs),
+          usedItemSec: def.seconds,
+          excessSec: Math.max(0, def.seconds - remSec),
+        },
+      };
+    }
+
+    // troop_speedup_sapphires
     const remSec = Math.max(0, (job.endsAt - nowMs) / 1000);
     const cost = Math.max(1, Math.ceil(remSec / SAPPHIRE_SECONDS_PER_UNIT));
     const have = ledger.sapphires ?? 0;
