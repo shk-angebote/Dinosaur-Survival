@@ -93,6 +93,14 @@ Speichert den aktuellen Spielstand dauerhaft unter der verifizierten UID (ergän
 
 ## 5. Autoritative Spiellogik
 
+### `POST /api/v1/economy/command` (M3a Etappe 1, noch nicht vom Browser benutzt)
+
+Server-Befehle für Bauen. Der Spieler kommt nur aus dem Token. Voraussetzung: Das Wirtschaftsbuch existiert (erst `economy/sync`), sonst 409 `no_ledger`. Mit `ECONOMY_AUTHORITY=false` antwortet der Endpunkt mit 409 `disabled`.
+
+Anfrage: `{ "type": "build_start" | "build_finish_free", "buildingId": "quarry", "vipBuildSpeedPct"?: 0, "freeFinishSec"?: 0 }` (die letzten beiden Werte sind bis M3c noch vom Browser gemeldet und werden begrenzt).
+
+Antwort: bei Erfolg 200, bei Ablehnung 422 mit `code` (`invalid_building`, `already_building`, `no_slot`, `max_level`, `requirements`, `cost`, `no_job`, `too_long`). In beiden Fällen: `resources`, `build` (Schleifen), `buildings` (Stufen), `sapphires`, `completed` (inzwischen fertige Ausbauten mit Belohnung), `serverTimeMs`. Fertige Ausbauten schließt der Server nach Serverzeit ab, auch nach Offline-Zeit.
+
 ### `POST /api/v1/economy/validate-build`
 Prüft Gebäudestufe, Kosten, Signalfeuer-Abhängigkeiten und berechnet autoritative Bauzeit & Endzeitstempel.
 

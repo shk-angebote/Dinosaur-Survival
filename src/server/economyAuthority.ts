@@ -17,6 +17,7 @@ import type {
 } from '../shared/apiTypes.ts';
 import { projectEconomy, tolerance, type ShadowInputs, type ShadowState } from './economyShadow.ts';
 import { extractShadowSnapshot } from './economyShadowTracker.ts';
+import { sanitizeBuildState } from './economyCommands.ts';
 
 export const RESOURCE_KEYS: readonly ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 
@@ -123,6 +124,8 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
       if (Number.isFinite(start) && start > 0) ledger.usage[reason.slice(0, 40)] = { windowStartMs: start, used };
     }
   }
+  if (r.build) ledger.build = sanitizeBuildState(r.build);
+  if (Number.isFinite(Number(r.sapphires)) && Number(r.sapphires) >= 0) ledger.sapphires = Math.floor(Number(r.sapphires));
   if (Array.isArray(r.seenClaimIds)) {
     ledger.seenClaimIds = r.seenClaimIds
       .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.length <= 64)
@@ -256,6 +259,8 @@ export function reconcileEconomy(
     inputs: structuredClone(snap.inputs),
     usage,
     seenClaimIds: seenList.slice(-MAX_SEEN_CLAIM_IDS),
+    ...(prev.build ? { build: structuredClone(prev.build) } : {}),
+    ...(typeof prev.sapphires === 'number' ? { sapphires: prev.sapphires } : {}),
   };
 
   const corrections = zero();

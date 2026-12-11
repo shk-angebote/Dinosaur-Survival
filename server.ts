@@ -111,6 +111,7 @@ import {
 import { PersistentWorldStore, VOLCANO_GUARDIAN_POWER } from './src/server/worldStore.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
+import { executeEconomyCommand } from './src/server/economyCommands.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -584,6 +585,48 @@ async function startServer() {
     } catch (err) {
       console.error('[economy/sync] Fehler:', err);
       res.status(500).json({ ok: false, error: 'Wirtschafts-Abgleich fehlgeschlagen.' });
+    }
+  });
+
+  // 4.7 Wirtschafts-Befehle (M3a): Der Browser schickt eine Absicht, der Server prüft und führt aus
+  app.post('/api/v1/economy/command', async (req, res) => {
+    try {
+      const identity = await verifyBearerHeader(req.headers.authorization);
+      if (!identity) {
+        res.status(401).json({ ok: false, error: 'Authentifizierung erforderlich.' });
+        return;
+      }
+      if (!ECONOMY_AUTHORITY) {
+        res.status(409).json({ ok: false, code: 'disabled', error: 'Server-Befehle sind abgeschaltet.' });
+        return;
+      }
+      const body = (req.body || {}) as { type?: unknown; buildingId?: unknown; vipBuildSpeedPct?: unknown; freeFinishSec?: unknown };
+      const type = body.type === 'build_start' || body.type === 'build_finish_free' ? body.type : null;
+      if (!type) {
+        res.status(400).json({ ok: false, code: 'unknown_command', error: 'Unbekannter Befehl.' });
+        return;
+      }
+      const buildingId = typeof body.buildingId === 'string' ? body.buildingId.slice(0, 40) : undefined;
+      const ledger = worldStore.getEconomyLedger(identity.uid);
+      if (!ledger) {
+        res.status(409).json({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.' });
+        return;
+      }
+      const result = executeEconomyCommand(
+        ledger,
+        identity.uid,
+        { type, buildingId },
+        {
+          vipBuildSpeedPct: Number(body.vipBuildSpeedPct) || 0,
+          freeFinishSec: Number(body.freeFinishSec) || 0,
+        },
+        Date.now()
+      );
+      worldStore.setEconomyLedger(identity.uid, result.ledger);
+      res.status(result.response.ok ? 200 : 422).json(result.response);
+    } catch (err) {
+      console.error('[economy/command] Fehler:', err);
+      res.status(500).json({ ok: false, error: 'Befehl fehlgeschlagen.' });
     }
   });
 

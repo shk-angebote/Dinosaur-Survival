@@ -32,6 +32,22 @@ export interface PlayerSaveDTO {
   updatedAt: number;
 }
 
+/** Laufender Ausbau auf dem Server (M3a). Zeiten in Serverzeit (ms). */
+export interface BuildJobDTO {
+  buildingId: string;
+  targetLevel: number;
+  startedAt: number;
+  endsAt: number;
+}
+
+export interface BuildStateDTO {
+  slot1: BuildJobDTO | null;
+  slot2: BuildJobDTO | null;
+  /** Ende der zeitlich begrenzten 2. Bauschleife (0 = nicht freigeschaltet). */
+  secondQueueUntil: number;
+  secondQueuePermanent: boolean;
+}
+
 /** Wirtschaftsbuch eines Spielers auf dem Server (M2b): der maßgebliche Bestand an Rohstoffen. */
 export interface EconomyLedgerDTO {
   /** Serverzeit des letzten Abgleichs (ms). */
@@ -54,6 +70,44 @@ export interface EconomyLedgerDTO {
   usage: Record<string, { windowStartMs: number; used: Record<ResourceKey, number> }>;
   /** Zuletzt gesehene Gutschrift-Kennungen (gegen Doppelzählung bei Wiederholung). */
   seenClaimIds: string[];
+  /** Bauschleifen (M3a). Fehlt bei alten Büchern, dann gilt der Browser noch als Quelle. */
+  build?: BuildStateDTO;
+  /** Saphir-Konto (M3a, wird mit Etappe 2 abgeglichen). */
+  sapphires?: number;
+}
+
+export type EconomyCommandType = 'build_start' | 'build_finish_free';
+
+export interface EconomyCommandRequest {
+  type: EconomyCommandType;
+  buildingId?: string;
+}
+
+/** Belohnung beim Fertigstellen eines Ausbaus. */
+export interface BuildRewardDTO {
+  sapphires: number;
+  items: Record<string, number>;
+}
+
+export interface CompletedBuildDTO {
+  slot: 1 | 2;
+  buildingId: string;
+  level: number;
+  rewards: BuildRewardDTO;
+}
+
+export interface EconomyCommandResponse {
+  ok: boolean;
+  error?: string;
+  /** Maschinenlesbarer Ablehnungsgrund (z. B. 'no_slot', 'requirements', 'cost'). */
+  code?: string;
+  serverTimeMs: number;
+  resources?: Record<ResourceKey, number>;
+  build?: BuildStateDTO;
+  buildings?: Record<string, BuildingLevelDTO>;
+  sapphires?: number;
+  /** Abgeschlossene Ausbauten seit dem letzten Aufruf, inklusive Belohnungen. */
+  completed?: CompletedBuildDTO[];
 }
 
 /** Vom Browser angemeldete Gutschrift (zum Beispiel eine geöffnete Materialkiste). */
