@@ -15,9 +15,9 @@ import type {
   EconomySyncResponse,
   ResourceKey,
 } from '../shared/apiTypes.ts';
-import { projectEconomy, tolerance, type ShadowInputs, type ShadowState } from './economyShadow.ts';
+import { SHADOW_ONLINE_MAX_GAP_MS, projectEconomy, tolerance, type ShadowInputs, type ShadowState } from './economyShadow.ts';
 import { extractShadowSnapshot } from './economyShadowTracker.ts';
-import { sanitizeBuildState } from './economyCommands.ts';
+import { advanceLedger, sanitizeBuildState, type AdvanceResult } from './economyCommands.ts';
 
 export const RESOURCE_KEYS: readonly ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 
@@ -134,6 +134,26 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   return ledger;
 }
 
+// ------------------------------------------------------------ Bauschleifen aus dem Browser-Bericht
+
+/** Bauschleifen und Saphire, wie der Browser sie meldet. Gilt nur für die einmalige Übernahme (M3a). */
+function extractBuildReport(blob: unknown) {
+  const o = blob && typeof blob === 'object' ? (blob as Record<string, unknown>) : {};
+  const build = sanitizeBuildState({
+    slot1: o.activeBuild,
+    slot2: o.activeBuild2,
+    secondQueueUntil: o.secondBuildQueueUnlockedUntil,
+    secondQueuePermanent: o.isSecondBuildQueuePermanent,
+  });
+  const sap = Number(o.sapphires);
+  const sapphires = Number.isFinite(sap) && sap >= 0 ? Math.floor(sap) : undefined;
+  return { build, sapphires };
+}
+
+function levelsOf(buildings: Record<string, { level: number; workers: number }>): Record<string, number> {
+  return Object.fromEntries(Object.entries(buildings).map(([id, b]) => [id, b.level]));
+}
+
 // ------------------------------------------------------------ Abgleich
 
 export interface ReconcileDiagnostics {
@@ -164,10 +184,15 @@ export function reconcileEconomy(
   if (!snap) return { ok: false, error: 'Ungültige Wirtschaftsdaten.' };
   const claims = sanitizeClaims(rawClaims);
   const reported = snap.state.resources;
+  const report = extractBuildReport(stateBlob);
 
   // Erster Abgleich: Der gemeldete Stand wird einmalig übernommen, angemeldete Gutschriften sind darin enthalten.
   if (!prev) {
     const ledger = ledgerFromSnapshot(snap, nowMs);
+    if (options.authoritative) {
+      ledger.build = report.build;
+      if (report.sapphires !== undefined) ledger.sapphires = report.sapphires;
+    }
     for (const c of claims) ledger.seenClaimIds.push(c.id);
     ledger.seenClaimIds = ledger.seenClaimIds.slice(-MAX_SEEN_CLAIM_IDS);
     return {
@@ -182,14 +207,27 @@ export function reconcileEconomy(
         corrections: zero(),
         acknowledgedClaimIds: claims.map((c) => c.id),
         claimResults: claims.map((c) => ({ id: c.id, status: 'approved' as const })),
+        ...(options.authoritative
+          ? { build: ledger.build, buildingLevels: levelsOf(ledger.buildings), completed: [], sapphires: ledger.sapphires }
+          : {}),
       },
       diagnostics: { mode: 'initial', spends: {}, surplus: {}, claimIssues: [] },
     };
   }
 
   // 1. Produktion nachrechnen
-  const projection = projectEconomy(ledgerToShadowState(prev), prev.inputs as ShadowInputs, uid, prev.atMs, nowMs);
-  const expected: Record<ResourceKey, number> = { ...projection.state.resources };
+  // Bei übernommenen Bauschleifen (M3a) schließt der Server Ausbauten selbst ab und rechnet stückweise.
+  const managed = options.authoritative && Boolean(prev.build);
+  const adv: AdvanceResult | null = managed ? advanceLedger(prev, uid, nowMs) : null;
+  const projection = managed
+    ? null
+    : projectEconomy(ledgerToShadowState(prev), prev.inputs as ShadowInputs, uid, prev.atMs, nowMs);
+  const syncMode: 'online' | 'offline' = projection
+    ? projection.mode
+    : nowMs - prev.atMs > SHADOW_ONLINE_MAX_GAP_MS
+      ? 'offline'
+      : 'online';
+  const expected: Record<ResourceKey, number> = { ...(adv ? adv.ledger.resources : projection!.state.resources) };
 
   // 2. Gutschriften prüfen
   const usage = structuredClone(prev.usage);
@@ -255,12 +293,29 @@ export function reconcileEconomy(
     ember: snap.state.ember,
     morale: snap.state.morale,
     pop: { ...snap.state.pop },
-    buildings: structuredClone(snap.state.buildings),
+    buildings: adv
+      ? Object.fromEntries(
+          Object.entries(adv.ledger.buildings).map(([id, b]) => [
+            id,
+            { level: b.level, workers: snap.state.buildings[id]?.workers ?? b.workers },
+          ])
+        )
+      : structuredClone(snap.state.buildings),
     inputs: structuredClone(snap.inputs),
     usage,
     seenClaimIds: seenList.slice(-MAX_SEEN_CLAIM_IDS),
-    ...(prev.build ? { build: structuredClone(prev.build) } : {}),
-    ...(typeof prev.sapphires === 'number' ? { sapphires: prev.sapphires } : {}),
+    ...(adv
+      ? { build: structuredClone(adv.ledger.build) }
+      : options.authoritative
+        ? { build: report.build } // Übernahme bei alten Büchern ohne Bauschleifen
+        : prev.build
+          ? { build: structuredClone(prev.build) }
+          : {}),
+    ...(report.sapphires !== undefined
+      ? { sapphires: report.sapphires }
+      : typeof prev.sapphires === 'number'
+        ? { sapphires: prev.sapphires }
+        : {}),
   };
 
   const corrections = zero();
@@ -272,13 +327,21 @@ export function reconcileEconomy(
     response: {
       ok: true,
       authoritative: options.authoritative,
-      mode: projection.mode,
+      mode: syncMode,
       serverTimeMs: nowMs,
       resources: finalRes,
       corrections,
       acknowledgedClaimIds: claimResults.map((r) => r.id),
       claimResults,
+      ...(options.authoritative
+        ? {
+            build: ledger.build,
+            buildingLevels: levelsOf(ledger.buildings),
+            completed: adv ? adv.completed : [],
+            sapphires: ledger.sapphires,
+          }
+        : {}),
     },
-    diagnostics: { mode: projection.mode, spends, surplus, claimIssues },
+    diagnostics: { mode: syncMode, spends, surplus, claimIssues },
   };
 }

@@ -37,7 +37,7 @@ Antwort:
   "claimResults": [ { "id": "k1", "status": "approved" } ] }
 ```
 
-`corrections` ist der maßgebliche Bestand minus der gemeldete. Der Browser addiert nur diese Korrektur. Mit `ECONOMY_AUTHORITY=false` am Server protokolliert er nur und überschreibt nichts (`authoritative: false`, Korrekturen 0). `GET /api/v1/economy/state` liefert den Rohstoffbestand aus dem Wirtschaftsbuch, sobald es existiert.
+`corrections` ist der maßgebliche Bestand minus der gemeldete. Der Browser addiert nur diese Korrektur. Seit M3a Etappe 2a übernimmt der Server beim ersten Abgleich die Bauschleifen und Saphire des Browsers (Felder `activeBuild`, `activeBuild2`, `secondBuildQueueUnlockedUntil`, `isSecondBuildQueuePermanent`, `sapphires`). Danach führt er Gebäudestufen und Bauschleifen selbst und liefert `build`, `buildingLevels`, `completed` und `sapphires` zurück; vom Browser gemeldete Stufen werden ignoriert, die Arbeiterzahl nicht. Die Saphire sind bis M3b/M3c noch vom Browser gemeldet. Mit `ECONOMY_AUTHORITY=false` am Server protokolliert er nur und überschreibt nichts (`authoritative: false`, Korrekturen 0). `GET /api/v1/economy/state` liefert den Rohstoffbestand aus dem Wirtschaftsbuch, sobald es existiert.
 
 ### Wirtschafts-Schattenrechnung (intern)
 
@@ -97,7 +97,9 @@ Speichert den aktuellen Spielstand dauerhaft unter der verifizierten UID (ergän
 
 Server-Befehle für Bauen. Der Spieler kommt nur aus dem Token. Voraussetzung: Das Wirtschaftsbuch existiert (erst `economy/sync`), sonst 409 `no_ledger`. Mit `ECONOMY_AUTHORITY=false` antwortet der Endpunkt mit 409 `disabled`.
 
-Anfrage: `{ "type": "build_start" | "build_finish_free", "buildingId": "quarry", "vipBuildSpeedPct"?: 0, "freeFinishSec"?: 0 }` (die letzten beiden Werte sind bis M3c noch vom Browser gemeldet und werden begrenzt).
+Befehle: `build_start`, `build_finish_free`, `build_speedup_item` (mit `itemId`, der Server prüft Sekunden und Ziel des Beschleunigers, aber noch nicht, ob du ihn besitzt: das Inventar kommt mit M3b), `build_speedup_sapphires` (Kosten 1 Saphir pro 30 s Restzeit), `build_unlock_second_queue` (1500 Saphire, 72 h), `build_activate_permanent_queue`.
+
+Anfrage: `{ "type": "...", "buildingId"?: "quarry", "itemId"?: "speedup5m", "vipBuildSpeedPct"?: 0, "freeFinishSec"?: 0 }` (die letzten beiden Werte sind bis M3c noch vom Browser gemeldet und werden begrenzt).
 
 Antwort: bei Erfolg 200, bei Ablehnung 422 mit `code` (`invalid_building`, `already_building`, `no_slot`, `max_level`, `requirements`, `cost`, `no_job`, `too_long`). In beiden Fällen: `resources`, `build` (Schleifen), `buildings` (Stufen), `sapphires`, `completed` (inzwischen fertige Ausbauten mit Belohnung), `serverTimeMs`. Fertige Ausbauten schließt der Server nach Serverzeit ab, auch nach Offline-Zeit.
 

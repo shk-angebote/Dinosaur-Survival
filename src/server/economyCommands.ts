@@ -18,11 +18,25 @@ import type {
 } from '../shared/apiTypes.ts';
 import { BUILDING_RULES, FREE_FINISH_SEC, calcBuildingCost, calcBuildingDuration } from '../shared/buildingRules.ts';
 import { evaluateBuildingRequirements } from '../shared/buildingRequirements.ts';
+import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
 import { projectEconomy, type ShadowInputs, type ShadowState } from './economyShadow.ts';
 
 const RESOURCE_KEYS: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 /** Wie viel Rundungsspielraum beim Bezahlen erlaubt ist (Browser und Server rechnen minimal verschieden). */
 export const COST_TOLERANCE = 1;
+
+/** Beschleuniger-Gegenstände: Sekunden und Ziel (gleiche Werte wie das Inventar im Browser). */
+export const SPEEDUP_ITEMS: Record<string, { seconds: number; target: string }> = {
+  speedup5m: { seconds: 300, target: 'general' },
+  speedup15m: { seconds: 900, target: 'general' },
+  ...Object.fromEntries(
+    NEW_SPEEDUP_ITEM_DEFS.map((d) => [d.id, { seconds: Number(d.seconds) || 0, target: String(d.speedupTarget || 'general') }])
+  ),
+};
+/** 1 Saphir pro angefangene 30 Sekunden Restzeit (wie getSapphireInstantCost im Browser). */
+export const SAPPHIRE_SECONDS_PER_UNIT = 30;
+export const SECOND_BUILD_QUEUE_SAPPHIRE_COST = 1500;
+export const SECOND_BUILD_QUEUE_DURATION_MS = 72 * 60 * 60 * 1000;
 
 export interface CommandContext {
   /** Beschleunigung der Bauzeit durch VIP in Prozent (vorläufig vom Browser gemeldet, wird mit M3c Serverwert). */
@@ -44,7 +58,8 @@ function sanitizeJob(raw: unknown): BuildJobDTO | null {
   const endsAt = Number(r.endsAt);
   if (!(buildingId in BUILDING_RULES)) return null;
   if (!Number.isFinite(targetLevel) || targetLevel < 1 || targetLevel > 100) return null;
-  if (!Number.isFinite(startedAt) || !Number.isFinite(endsAt) || endsAt < startedAt) return null;
+  // endsAt darf vor startedAt liegen (Beschleuniger schieben das Ende nach vorn); der Ausbau gilt dann als fällig.
+  if (!Number.isFinite(startedAt) || !Number.isFinite(endsAt)) return null;
   return { buildingId, targetLevel, startedAt, endsAt };
 }
 
@@ -230,6 +245,71 @@ export function executeEconomyCommand(
     target.endsAt = nowMs;
     const done = advanceLedger(ledger, uid, nowMs);
     return { ledger: done.ledger, response: snapshot(done.ledger, [...completed, ...done.completed], nowMs) };
+  }
+
+  const findJob = (buildingId?: string): BuildJobDTO | undefined => {
+    const jobs = [build.slot1, build.slot2].filter((j): j is BuildJobDTO => Boolean(j));
+    return buildingId ? jobs.find((j) => j.buildingId === buildingId) : jobs.sort((a, b) => a.endsAt - b.endsAt)[0];
+  };
+
+  if (command.type === 'build_speedup_item') {
+    const def = typeof command.itemId === 'string' ? SPEEDUP_ITEMS[command.itemId] : undefined;
+    if (!def || def.seconds <= 0) return reject(ledger, completed, nowMs, 'invalid_item', 'Ungültiger Beschleuniger.');
+    if (def.target !== 'general' && def.target !== 'build') {
+      return reject(ledger, completed, nowMs, 'wrong_item', 'Beschleuniger passt nicht zu einem Ausbau.');
+    }
+    const job = findJob(command.buildingId);
+    if (!job) return reject(ledger, completed, nowMs, 'no_job', 'Kein laufender Ausbau.');
+    const remSec = Math.ceil(Math.max(0, job.endsAt - nowMs) / 1000);
+    job.endsAt -= def.seconds * 1000;
+    const done = advanceLedger(ledger, uid, nowMs);
+    return {
+      ledger: done.ledger,
+      response: {
+        ...snapshot(done.ledger, [...completed, ...done.completed], nowMs),
+        usedItemSec: def.seconds,
+        excessSec: Math.max(0, def.seconds - remSec),
+      },
+    };
+  }
+
+  if (command.type === 'build_speedup_sapphires') {
+    const job = findJob(command.buildingId);
+    if (!job) return reject(ledger, completed, nowMs, 'no_job', 'Kein laufender Ausbau.');
+    const remSec = Math.max(0, (job.endsAt - nowMs) / 1000);
+    const cost = Math.max(1, Math.ceil(remSec / SAPPHIRE_SECONDS_PER_UNIT));
+    const have = ledger.sapphires ?? 0;
+    if (have < cost) return reject(ledger, completed, nowMs, 'sapphires', 'Nicht genügend Saphire.');
+    ledger.sapphires = have - cost;
+    job.endsAt = nowMs;
+    const done = advanceLedger(ledger, uid, nowMs);
+    return {
+      ledger: done.ledger,
+      response: { ...snapshot(done.ledger, [...completed, ...done.completed], nowMs), sapphiresSpent: cost },
+    };
+  }
+
+  if (command.type === 'build_unlock_second_queue') {
+    if (build.secondQueuePermanent) {
+      return { ledger, response: snapshot(ledger, completed, nowMs) };
+    }
+    const have = ledger.sapphires ?? 0;
+    if (have < SECOND_BUILD_QUEUE_SAPPHIRE_COST) {
+      return reject(ledger, completed, nowMs, 'sapphires', 'Nicht genügend Saphire.');
+    }
+    ledger.sapphires = have - SECOND_BUILD_QUEUE_SAPPHIRE_COST;
+    build.secondQueueUntil = Math.max(nowMs, build.secondQueueUntil) + SECOND_BUILD_QUEUE_DURATION_MS;
+    return {
+      ledger,
+      response: { ...snapshot(ledger, completed, nowMs), sapphiresSpent: SECOND_BUILD_QUEUE_SAPPHIRE_COST },
+    };
+  }
+
+  if (command.type === 'build_activate_permanent_queue') {
+    // Heute ohne Zahlungsprüfung (es gibt noch keinen Shop). Wird hier nur festgehalten.
+    build.secondQueuePermanent = true;
+    build.secondQueueUntil = 0;
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
   }
 
   return reject(ledger, completed, nowMs, 'unknown_command', 'Unbekannter Befehl.');

@@ -21,7 +21,7 @@ Der Auftraggeber ist **kein ausgebildeter Programmierer**. Deshalb:
 4. Kein unnötiger Neubau, keine großen unkontrollierten Umbauten, **keine bestehende Funktion ohne Zustimmung entfernen**.
 5. **Keine Platzhalter als fertige Funktion ausgeben.** Ehrlich trennen zwischen: Fertig, Teilweise fertig, Nur visuell vorhanden, Platzhalter, Fehlerhaft, Nicht vorhanden. Fakten, Annahmen und Empfehlungen getrennt nennen.
 6. **Kostenpflichtige Dienste oder Abonnements nie ohne ausdrückliche Zustimmung** aktivieren. Neue Pakete nur mit Begründung und Kostenangabe.
-7. Bei größeren Aufgaben eine **grobe Schätzung der API-Kosten und des Aufwands** nennen. **Guthaben in Claude Code: Stand 6.12.2026 ca. 10 US-Dollar, der Auftraggeber bucht bei Bedarf nach; vor größeren Aufgaben nachfragen** (Aufgabe 9a hat ca. 39 Dollar gekostet, geschätzt waren 15–30). Kostenschätzungen deshalb mit Faktor 1,5–2 ansetzen. Vor jeder größeren Aufgabe zuerst **einen** Plan mit Kostenschätzung zeigen und auf Freigabe warten, nicht mehrere Planungsrunden. Zwischen Aufgaben `/clear` verwenden, große Dateien nur gezielt lesen.
+7. Bei größeren Aufgaben den **Aufwand in Etappen** nennen (der Auftraggeber arbeitet seit 11.12.2026 mit **Claude Pro**, nicht mehr mit API-Guthaben; Dollar-Schätzungen entfallen, Nutzungslimits beachten). Vor jeder größeren Aufgabe zuerst **einen** Plan zeigen und auf Freigabe warten, nicht mehrere Planungsrunden. Große Aufgaben in kleine Etappen mit Commit teilen. Zwischen Aufgaben `/clear` verwenden, große Dateien nur gezielt lesen.
 8. Vor größeren Änderungen einen **Git-Commit** (wiederherstellbarer Stand). Auf `alpha-0.1` arbeiten, nicht auf `main`.
 9. **Keine Zugangsdaten, API-Schlüssel oder `.env`-Dateien in Git.** `data/` ist absichtlich nicht in Git (enthält die lokale Welt und `data/.session-secret`).
 10. Bestehende Spielstände und Daten dürfen nicht unbeabsichtigt verloren gehen.
@@ -41,6 +41,7 @@ Der Auftraggeber testet **allein**, es gibt keine fremden Spieler, deren Daten e
 - **Der eigene Spielserver (`server.ts`) ist die zentrale Datenschicht.** Firebase bleibt für die Anmeldung (Google, Gast). Ob Firestore als Datenbank dahinter dient, wird erst mit dem Hosting entschieden (Aufgabe 5b/6).
 - **Unity ist nicht geplant.** Crossplay läuft über Web-Technik (Capacitor für Android/iOS, Electron oder Tauri für Steam). Noch nicht festgelegt, vor dem Start von Alpha 0.2 prüfen.
 - **Erst lokal weiterarbeiten.** Hosting/Datenbank-Wahl ist verschoben (Weg 1: nur lokal, keine Hosting-Kosten). Kein kostenpflichtiger Dienst ohne Zustimmung.
+- **Nur online spielbar (Entscheidung 11.12.2026, Anti-Cheat):** Ist der Spielserver nicht erreichbar, soll das Spiel nicht spielbar sein (Sperr-/Pausenbildschirm mit „Erneut versuchen“). Folge: Die statische Live-Seite braucht dann einen gehosteten Server (Aufgabe 6), bis dahin nur lokal spielen. Ein Build-Schalter `VITE_ALLOW_OFFLINE=true` erlaubt Offline-Spiel für Entwicklung und Live-Seite.
 - Spielregeln gehören langfristig **auf den Server**. Der Browser darf keine verbindlichen Werte bestimmen (Ressourcen, Kämpfe, Bauzeiten, Produktion).
 
 ## 4. Befehle (Windows, Ordner `G:\Games\Ashvale Tribes\Dinosaur-Survival`)

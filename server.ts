@@ -600,13 +600,22 @@ async function startServer() {
         res.status(409).json({ ok: false, code: 'disabled', error: 'Server-Befehle sind abgeschaltet.' });
         return;
       }
-      const body = (req.body || {}) as { type?: unknown; buildingId?: unknown; vipBuildSpeedPct?: unknown; freeFinishSec?: unknown };
-      const type = body.type === 'build_start' || body.type === 'build_finish_free' ? body.type : null;
+      const body = (req.body || {}) as { type?: unknown; buildingId?: unknown; itemId?: unknown; vipBuildSpeedPct?: unknown; freeFinishSec?: unknown };
+      const COMMAND_TYPES = [
+        'build_start',
+        'build_finish_free',
+        'build_speedup_item',
+        'build_speedup_sapphires',
+        'build_unlock_second_queue',
+        'build_activate_permanent_queue',
+      ] as const;
+      const type = COMMAND_TYPES.find((t) => t === body.type) ?? null;
       if (!type) {
         res.status(400).json({ ok: false, code: 'unknown_command', error: 'Unbekannter Befehl.' });
         return;
       }
       const buildingId = typeof body.buildingId === 'string' ? body.buildingId.slice(0, 40) : undefined;
+      const itemId = typeof body.itemId === 'string' ? body.itemId.slice(0, 40) : undefined;
       const ledger = worldStore.getEconomyLedger(identity.uid);
       if (!ledger) {
         res.status(409).json({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.' });
@@ -615,7 +624,7 @@ async function startServer() {
       const result = executeEconomyCommand(
         ledger,
         identity.uid,
-        { type, buildingId },
+        { type, buildingId, itemId },
         {
           vipBuildSpeedPct: Number(body.vipBuildSpeedPct) || 0,
           freeFinishSec: Number(body.freeFinishSec) || 0,

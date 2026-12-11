@@ -76,11 +76,19 @@ export interface EconomyLedgerDTO {
   sapphires?: number;
 }
 
-export type EconomyCommandType = 'build_start' | 'build_finish_free';
+export type EconomyCommandType =
+  | 'build_start'
+  | 'build_finish_free'
+  | 'build_speedup_item'
+  | 'build_speedup_sapphires'
+  | 'build_unlock_second_queue'
+  | 'build_activate_permanent_queue';
 
 export interface EconomyCommandRequest {
   type: EconomyCommandType;
   buildingId?: string;
+  /** Nur für build_speedup_item. */
+  itemId?: string;
 }
 
 /** Belohnung beim Fertigstellen eines Ausbaus. */
@@ -108,6 +116,11 @@ export interface EconomyCommandResponse {
   sapphires?: number;
   /** Abgeschlossene Ausbauten seit dem letzten Aufruf, inklusive Belohnungen. */
   completed?: CompletedBuildDTO[];
+  /** Saphire, die dieser Befehl gekostet hat (der Browser zieht sie ab). */
+  sapphiresSpent?: number;
+  /** Bei build_speedup_item: eingesetzte Sekunden und Überschuss über die Restzeit hinaus. */
+  usedItemSec?: number;
+  excessSec?: number;
 }
 
 /** Vom Browser angemeldete Gutschrift (zum Beispiel eine geöffnete Materialkiste). */
@@ -138,6 +151,11 @@ export interface EconomySyncResponse {
   /** Alle Kennungen, die der Server verarbeitet hat (der Browser darf sie löschen). */
   acknowledgedClaimIds: string[];
   claimResults: { id: string; status: EconomyClaimStatus }[];
+  /** Seit M3a: Bauschleifen, Gebäudestufen und fertige Ausbauten des Servers (der Server ist hier die Quelle). */
+  build?: BuildStateDTO;
+  buildingLevels?: Record<string, number>;
+  completed?: CompletedBuildDTO[];
+  sapphires?: number;
   error?: string;
 }
 
