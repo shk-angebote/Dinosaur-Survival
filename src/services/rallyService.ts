@@ -1,38 +1,12 @@
 /**
- * Write-optimierter Allianz-Rally-Service (Firestore-Primärschicht + Server/Lokal-Fallback).
- *
- * Striktes Write-Budget:
- * - Phase A (Starten): 1 Write in 'rallies/{rallyId}' (status: 'gathering') + 1 Spieler-Reserve-Write.
- * - Phase A (Beitreten): Vorabprüfung (Zeit & Kapazität), dann 1 Write via arrayUnion + increment + 1 Spieler-Reserve-Write.
- * - Countdown: 0 Firestore-Writes! Alle Clients berechnen Restzeiten lokal aus gatherEndsAt / marchDurationMs / returnEndsAt.
- * - Phase B (Auswertung): Atomare runTransaction(db, ...) mit Sperre status='evaluating', dann einmaliger Write von battleResult & status='resolved'.
- * - Phase C (Lazy Return): Kein Massen-Update fremder Spieler! Jeder Teilnehmer holt ab returnEndsAt genau 1x lokal/Cloud ab und markiert claimed=true.
+ * Allianz-Rally-Service: spricht mit dem Spielserver, mit lokalem Ersatzspeicher, wenn dieser nicht antwortet.
+ * Countdowns rechnet jeder Browser aus den Zeitstempeln der Rally. Jeder Teilnehmer holt seine Rückkehr selbst einmal ab.
  */
 
 import { gameNow } from '../game/gameClock';
-import {
-  arrayUnion,
-  collection,
-  doc,
-  increment,
-  limit,
-  onSnapshot,
-  query,
-  runTransaction,
-  setDoc,
-  updateDoc,
-  where,
-  type Unsubscribe,
-} from 'firebase/firestore';
-import {
-  auth,
-  clampInt,
-  db,
-  handleFirestoreError,
-  OperationType,
-  sanitizeId,
-  sanitizeTribeName,
-} from './firebaseClient';
+import { clampInt, sanitizeId, sanitizeTribeName } from './firebaseClient';
+
+type Unsubscribe = () => void;
 import {
   canPlayerClaimRally,
   computeRallyTroopPower,
@@ -218,11 +192,7 @@ function writeLocalRallies(list: RallyDTO[]): void {
   });
 }
 
-function isFirestoreRallyMode(): boolean {
-  return Boolean(auth.currentUser);
-}
-
-// --- Server-API Fallback für Gast-Modus (wenn Node-Backend erreichbar) ---
+// --- Server-API ---
 
 async function apiJson<T>(
   path: string,
@@ -280,57 +250,24 @@ export interface RallyActionResult<T = RallyDTO> {
 
 /**
  * Abonniert alle Rallies einer Allianz auf demselben Server.
- * - Bei Google/Firebase Auth: genau 1 gebundener Firestore onSnapshot-Listener (kein Polling!).
- * - Filterung nach serverId und Sortierung nach createdAt erfolgen clientseitig (kein Composite-Index nötig).
+ * Einmaliger Abruf vom Server, danach Aktualisierung über Server-Meldungen.
  */
 export function subscribeAllianceRallies(params: {
   serverId?: string;
   allianceId: string | null;
   authToken?: string | null;
-  onUpdate: (rallies: RallyDTO[], source: 'firestore' | 'server' | 'local') => void;
+  onUpdate: (rallies: RallyDTO[], source: 'server' | 'local') => void;
   onError?: (message: string) => void;
 }): Unsubscribe {
   const serverId = sanitizeId(params.serverId || DEFAULT_ACTIVE_SERVER_ID) || DEFAULT_ACTIVE_SERVER_ID;
   const allianceId = params.allianceId ? sanitizeId(params.allianceId) : '';
 
   if (!allianceId) {
-    params.onUpdate([], isFirestoreRallyMode() ? 'firestore' : 'local');
+    params.onUpdate([], 'local');
     return () => {};
   }
 
-  // 1. Primärmodus: Cloud Firestore (echtzeitfähig, 0 Polling)
-  if (isFirestoreRallyMode()) {
-    const path = 'rallies';
-    const q = query(
-      collection(db, path),
-      where('allianceId', '==', allianceId),
-      limit(30)
-    );
-    return onSnapshot(
-      q,
-      (snap) => {
-        const list: RallyDTO[] = [];
-        snap.forEach((docSnap) => {
-          const parsed = parseRallyDoc(docSnap.id, docSnap.data() as Record<string, unknown>);
-          if (parsed.serverId === serverId) {
-            list.push(parsed);
-          }
-        });
-        list.sort((a, b) => b.createdAt - a.createdAt);
-        params.onUpdate(list, 'firestore');
-      },
-      (error) => {
-        params.onError?.(error instanceof Error ? error.message : String(error));
-        try {
-          handleFirestoreError(error, OperationType.LIST, path);
-        } catch {
-          // Fehler bereits strukturiert geloggt
-        }
-      }
-    );
-  }
-
-  // 2. Gast-/Fallback-Modus: Einmaliger Abruf vom Node-Server (+ Live-Updates über lokale Store-Events)
+  // Einmaliger Abruf vom Server (+ Live-Updates über lokale Store-Events)
   let cancelled = false;
   const emitLocal = () => {
     if (cancelled) return;
@@ -398,7 +335,7 @@ export function subscribeAllianceRallies(params: {
 
 /**
  * Phase A — Rally starten:
- * Schreibt genau 1x in 'rallies/{rallyId}' (status: 'gathering').
+ * Meldet die neue Rally an den Server (status: 'gathering').
  */
 export async function startAllianceRally(input: StartRallyInput): Promise<RallyActionResult> {
   const cleanTroops = sanitizeRallyTroops(input.troops);
@@ -448,24 +385,6 @@ export async function startAllianceRally(input: StartRallyInput): Promise<RallyA
     battleResult: null,
   };
 
-  // 1. Firestore-Write (genau 1 Write in rallies/{rallyId})
-  if (isFirestoreRallyMode()) {
-    const path = `rallies/${rallyId}`;
-    try {
-      await setDoc(doc(db, 'rallies', rallyId), rallyDoc);
-      return { ok: true, rally: rallyDoc };
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      try {
-        handleFirestoreError(error, OperationType.CREATE, path);
-      } catch {
-        // strukturiert geloggt
-      }
-      return { ok: false, error: `Rally konnte nicht in Firestore erstellt werden: ${msg}` };
-    }
-  }
-
-  // 2. Server-Fallback (Gast-Modus)
   try {
     const res = await apiJson<{ ok: boolean; rally: RallyDTO }>('/api/v1/rallies/start', {
       method: 'POST',
@@ -487,7 +406,7 @@ export async function startAllianceRally(input: StartRallyInput): Promise<RallyA
 /**
  * Phase A — Rally beitreten:
  * Vorabprüfung: gameNow() < gatherEndsAt & currentTroopCount + joinCount <= maxTroopCapacity.
- * Schreibt per arrayUnion(...) und increment(joinCount) genau 1x ins Rally-Dokument.
+ * Meldet den Beitritt an den Server.
  */
 export async function joinAllianceRally(input: JoinRallyInput): Promise<RallyActionResult> {
   const { rally } = input;
@@ -522,34 +441,6 @@ export async function joinAllianceRally(input: JoinRallyInput): Promise<RallyAct
     claimed: false,
   };
 
-  // 1. Firestore-Write (genau 1 Write per arrayUnion + increment)
-  if (isFirestoreRallyMode()) {
-    const path = `rallies/${rally.rallyId}`;
-    try {
-      await updateDoc(doc(db, 'rallies', rally.rallyId), {
-        participants: arrayUnion(newParticipant),
-        currentTroopCount: increment(joinCount),
-      });
-      return {
-        ok: true,
-        rally: {
-          ...rally,
-          currentTroopCount: rally.currentTroopCount + joinCount,
-          participants: [...rally.participants, newParticipant],
-        },
-      };
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      try {
-        handleFirestoreError(error, OperationType.UPDATE, path);
-      } catch {
-        // strukturiert geloggt
-      }
-      return { ok: false, error: `Beitritt fehlgeschlagen: ${msg}` };
-    }
-  }
-
-  // 2. Server-Fallback
   try {
     const res = await apiJson<{ ok: boolean; rally: RallyDTO }>('/api/v1/rallies/join', {
       method: 'POST',
@@ -569,7 +460,7 @@ export async function joinAllianceRally(input: JoinRallyInput): Promise<RallyAct
     }
   }
 
-  // 3. Lokaler Fallback
+  // Lokaler Fallback
   const list = readLocalRallies();
   const idx = list.findIndex((r) => r.rallyId === rally.rallyId);
   if (idx < 0) return { ok: false, error: 'Rally nicht gefunden.' };
@@ -592,9 +483,7 @@ export async function joinAllianceRally(input: JoinRallyInput): Promise<RallyAct
 
 /**
  * Phase B — Einmalige Kampfauswertung (March & Resolution):
- * Nutzt Firestore runTransaction(db, ...), um status zuerst atomar auf 'evaluating' zu sperren,
- * sobald gameNow() >= (gatherEndsAt + marchDurationMs) gilt, und schreibt danach exakt einmal
- * das vollständige battleResult + status='resolved' + returnEndsAt.
+ * Der Server wertet genau einmal aus, sobald gameNow() >= (gatherEndsAt + marchDurationMs) gilt.
  */
 export async function evaluateAndResolveRallyIfDue(
   rally: RallyDTO,
@@ -610,59 +499,6 @@ export async function evaluateAndResolveRallyIfDue(
 
   resolvingRallyIds.add(rally.rallyId);
   try {
-    // 1. Firestore-Primärmodus: Atomare Sperre + einmalige Auswertung
-    if (isFirestoreRallyMode()) {
-      const ref = doc(db, 'rallies', rally.rallyId);
-      const path = `rallies/${rally.rallyId}`;
-      try {
-        // Schritt 1: Atomar in runTransaction sperren (status -> 'evaluating')
-        const lockedRally = await runTransaction(db, async (tx) => {
-          const snap = await tx.get(ref);
-          if (!snap.exists()) return null;
-          const current = parseRallyDoc(snap.id, snap.data() as Record<string, unknown>);
-          if (current.status !== 'gathering' && current.status !== 'marching') {
-            return null; // Ein anderer Client wertet bereits aus oder hat abgeschlossen
-          }
-          if (gameNow() < current.gatherEndsAt + current.marchDurationMs) {
-            return null;
-          }
-          tx.update(ref, { status: 'evaluating' });
-          return { ...current, status: 'evaluating' as RallyStatus };
-        });
-
-        if (!lockedRally) {
-          return { ok: true, alreadyHandled: true };
-        }
-
-        // Schritt 2: Deterministische Kampfformel & 1x Schreiben des Endergebnisses
-        const { battleResult, updatedTarget } = evaluateRallyCombat(lockedRally, gameNow());
-        await updateDoc(ref, {
-          status: 'resolved',
-          battleResult,
-          target: updatedTarget,
-        });
-
-        return {
-          ok: true,
-          rally: {
-            ...lockedRally,
-            status: 'resolved',
-            battleResult,
-            target: updatedTarget,
-          },
-        };
-      } catch (error) {
-        const msg = error instanceof Error ? error.message : String(error);
-        try {
-          handleFirestoreError(error, OperationType.UPDATE, path);
-        } catch {
-          // strukturiert geloggt
-        }
-        return { ok: false, error: msg };
-      }
-    }
-
-    // 2. Server-Fallback (Gast-Modus)
     try {
       const res = await apiJson<{ ok: boolean; rally?: RallyDTO; alreadyHandled?: boolean }>(
         '/api/v1/rallies/resolve',
@@ -679,7 +515,7 @@ export async function evaluateAndResolveRallyIfDue(
       // Lokaler Fallback
     }
 
-    // 3. Lokaler Fallback
+    // Lokaler Fallback
     const list = readLocalRallies();
     const idx = list.findIndex((r) => r.rallyId === rally.rallyId);
     if (idx < 0) return { ok: false, alreadyHandled: true };
@@ -705,9 +541,8 @@ export async function evaluateAndResolveRallyIfDue(
 /**
  * Phase C — Lazy Truppenrückkehr (Lazy Return / Claim):
  * Wird niemals für fremde Spieler ausgeführt!
- * Prüft atomar, ob gameNow() >= returnEndsAt und participant.claimed === false,
- * markiert participants[i].claimed = true im Rally-Dokument und liefert das eigene Outcome
- * zurück, damit der Caller exakt 1 Update auf das eigene Spielerprofil ausführen kann.
+ * Der Server prüft, ob gameNow() >= returnEndsAt und noch nicht abgeholt, markiert participants[i].claimed = true
+ * und liefert das eigene Ergebnis zurück, damit der Caller genau 1 Update am eigenen Spielstand ausführt.
  */
 export async function claimOwnRallyReturn(params: {
   rally: RallyDTO;
@@ -727,51 +562,6 @@ export async function claimOwnRallyReturn(params: {
 
   claimingRallyKeys.add(claimKey);
   try {
-    // 1. Firestore-Primärmodus: Atomare Transaktion gegen Mehrfachabholung
-    if (isFirestoreRallyMode()) {
-      const ref = doc(db, 'rallies', rally.rallyId);
-      const path = `rallies/${rally.rallyId}`;
-      try {
-        const result = await runTransaction(db, async (tx) => {
-          const snap = await tx.get(ref);
-          if (!snap.exists()) return null;
-          const current = parseRallyDoc(snap.id, snap.data() as Record<string, unknown>);
-          if (current.status !== 'resolved' || !current.battleResult) return null;
-          if (gameNow() < current.battleResult.returnEndsAt) return null;
-
-          const pIdx = current.participants.findIndex((p) => p.playerId === playerId);
-          if (pIdx < 0 || current.participants[pIdx].claimed) return null;
-
-          const outcome = current.battleResult.participantOutcomes[playerId];
-          if (!outcome) return null;
-
-          const updatedParticipants = current.participants.map((p, idx) =>
-            idx === pIdx ? { ...p, claimed: true } : p
-          );
-
-          tx.update(ref, { participants: updatedParticipants });
-          return {
-            rally: { ...current, participants: updatedParticipants },
-            outcome,
-          };
-        });
-
-        if (!result) {
-          return { ok: false, alreadyHandled: true };
-        }
-        return { ok: true, rally: result.rally, outcome: result.outcome };
-      } catch (error) {
-        const msg = error instanceof Error ? error.message : String(error);
-        try {
-          handleFirestoreError(error, OperationType.UPDATE, path);
-        } catch {
-          // strukturiert geloggt
-        }
-        return { ok: false, error: msg };
-      }
-    }
-
-    // 2. Server-Fallback
     try {
       const res = await apiJson<{
         ok: boolean;
@@ -793,7 +583,7 @@ export async function claimOwnRallyReturn(params: {
       // Lokaler Fallback
     }
 
-    // 3. Lokaler Fallback
+    // Lokaler Fallback
     const list = readLocalRallies();
     const idx = list.findIndex((r) => r.rallyId === rally.rallyId);
     if (idx < 0) return { ok: false, alreadyHandled: true };

@@ -343,3 +343,10 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 - `GET /api/v1/rallies` braucht jetzt eine Anmeldung (Bearer), ohne Token `401`.
 - Wird ein Gast-Konto zu einem angemeldeten Konto, ziehen Anführerschaft, Teilnahme und Beute mit.
 - Noch offen: Die gemeldeten Truppen einer Rally werden nicht gegen das Server-Buch geprüft.
+
+### Aufgabe 12b: nur noch ein Datenweg
+
+- Der Browser liest und schreibt nichts mehr in Firestore. Firebase dient nur noch der Google-Anmeldung. Gäste und Google-Konten benutzen dieselben Server-Schnittstellen (Spielstand, Siedlung, Märsche, Welt-Chat, Handel, Rallies).
+- Behoben (alter Fehler): Der Server-Start im Browser wartete beim Laden der Allianz auf sich selbst und wurde nie fertig. Dadurch liefen das Wiederherstellen des Server-Spielstands beim Start, der Diagnose-Knopf und Allianz-Aktionen, die auf den Start warten, ins Leere.
+- Cloud-Spielstände, die nur in Firestore liegen, werden nicht mehr geladen.
+- Offen: Ein neues Gerät überschreibt den Server-Spielstand mit seinem frischen Stand, weil "neuer gewinnt" nach der lokalen Uhrzeit entscheidet. Die Wirtschaftswerte bleiben durch das Server-Buch erhalten, Berichte und Postfach nicht.

@@ -222,7 +222,7 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
     const res = await signInWithGoogle();
     setBusyAuth(false);
     if (res.ok) {
-      setFeedback('Google-Konto verknüpft! Dorf, Weltkarte & Chat sind jetzt live über Cloud Firestore verbunden.');
+      setFeedback('Google-Konto verknüpft! Dein Dorf läuft jetzt über dieses Konto auf dem Spielserver.');
     } else if (res.error?.includes('auth/unauthorized-domain')) {
       setFeedback(
         `Domain "${window.location.hostname}" muss in der Firebase Console unter Authentication → Settings → Authorized domains freigegeben werden.`
@@ -245,7 +245,7 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
       setFeedback(
         session.isGuest
           ? 'Spielstand auf dem Spielserver gesichert.'
-          : 'Spielstand auf Spielserver & in Cloud Firestore gesichert.'
+          : 'Spielstand auf dem Spielserver gesichert.'
       );
     } else {
       const world = bridge.getWorldData();
@@ -265,10 +265,8 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
       `=== Dinosaur Survival Diagnose ===`,
       `Host: ${diagnostics.hostname} | Browser Online: ${diagnostics.browserOnline}`,
       `Auth: ${diagnostics.authStatus} (${diagnostics.authDetail}) | isGuest=${session.isGuest} | uid=${session.uid}`,
-      `Firestore: ${diagnostics.firestoreStatus} (${diagnostics.firestoreDetail}) | cloudSynced=${session.cloudSynced}`,
-      `Listener: settlements=${diagnostics.firestoreListeners.settlements}, marches=${diagnostics.firestoreListeners.marches}, chat=${diagnostics.firestoreListeners.chat}, trades=${diagnostics.firestoreListeners.trades}`,
       `API: ${diagnostics.apiStatus} (${diagnostics.apiDetail}) | WS: ${diagnostics.wsStatus} (${diagnostics.wsDetail})`,
-      `Projekt: ${diagnostics.firebaseProjectId} | DB: ${diagnostics.firestoreDatabaseId}`,
+      `Projekt: ${diagnostics.firebaseProjectId}`,
       diagnostics.rootCauseHint ? `Diagnose: ${diagnostics.rootCauseHint}` : '',
       `--- Log (${logs.length}) ---`,
     ].filter(Boolean);
@@ -615,20 +613,19 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
                 session.wsConnected ? (
                   <>
                     Dein Dorf ist auf dem Spielserver gespeichert. Verknüpfe ein Google-Konto für
-                    dauerhafte <strong>Cloud-Firestore-Sicherung</strong> über alle Geräte &amp; Unity.
+                    deinen Spielstand auf <strong>allen Geräten</strong>.
                   </>
                 ) : (
                   <>
-                    Auf dieser statischen Seite läuft kein eigener Node-Server. Melde dich mit{' '}
-                    <strong>Google</strong> an, um Cloud-Speicherung, Welt-Chat und andere Spieler
-                    direkt über Firebase live zu verbinden.
+                    Der Spielserver ist gerade nicht erreichbar. Ohne ihn gibt es keine
+                    Speicherung, keinen Welt-Chat und keine anderen Spieler.
                   </>
                 )
               ) : (
                 <>
                   Angemeldet als <strong>{session.email || session.displayName}</strong>.
                   <br />
-                  Cloud-Stand: <span className="mono">{fmtSaveTime(session.lastCloudSaveAt)}</span>
+                  Server-Stand: <span className="mono">{fmtSaveTime(session.lastCloudSaveAt)}</span>
                 </>
               )}
             </div>
@@ -736,53 +733,6 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
                 </span>
                 <span className="mp-diag-val mono" title={diagnostics.authDetail}>
                   {healthLabel(diagnostics.authStatus)} · {diagnostics.authDetail}
-                </span>
-              </div>
-
-              <div className="mp-diag-row">
-                <span className="mp-diag-label">
-                  <span
-                    className="mp-diag-dot"
-                    style={{ background: healthColor(diagnostics.firestoreStatus) }}
-                  />
-                  Cloud Firestore
-                </span>
-                <span className="mp-diag-val mono" title={diagnostics.firestoreDetail}>
-                  {healthLabel(diagnostics.firestoreStatus)} · {diagnostics.firestoreDetail}
-                </span>
-              </div>
-
-              <div className="mp-diag-listeners">
-                <span className="mp-diag-chip">
-                  <span
-                    className="mp-diag-dot"
-                    style={{ background: healthColor(diagnostics.firestoreListeners.settlements) }}
-                  />
-                  Dörfer
-                </span>
-                <span className="mp-diag-chip">
-                  <span
-                    className="mp-diag-dot"
-                    style={{ background: healthColor(diagnostics.firestoreListeners.marches) }}
-                  />
-                  Märsche
-                </span>
-                <span className="mp-diag-chip">
-                  <span
-                    className="mp-diag-dot"
-                    style={{ background: healthColor(diagnostics.firestoreListeners.chat) }}
-                  />
-                  Chat
-                </span>
-                <span className="mp-diag-chip">
-                  <span
-                    className="mp-diag-dot"
-                    style={{ background: healthColor(diagnostics.firestoreListeners.trades) }}
-                  />
-                  Handel
-                </span>
-                <span className="mp-diag-chip mono" title={`DB: ${diagnostics.firestoreDatabaseId}`}>
-                  Sync: {session.cloudSynced ? 'Ja' : 'Nein'}
                 </span>
               </div>
 

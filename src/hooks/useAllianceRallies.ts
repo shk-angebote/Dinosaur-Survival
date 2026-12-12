@@ -47,7 +47,7 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
   } = opts;
 
   const [rallies, setRallies] = useState<RallyDTO[]>([]);
-  const [source, setSource] = useState<'firestore' | 'server' | 'local'>('local');
+  const [source, setSource] = useState<'server' | 'local'>('local');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => gameNow());
@@ -91,7 +91,7 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
     };
   }, [serverId, allianceId]);
 
-  // 2. Rein lokaler 1-Sekunden-Ticker für Countdowns & lokale Phasenübergänge (0 Firestore-Writes!)
+  // 2. Rein lokaler 1-Sekunden-Ticker für Countdowns & lokale Phasenübergänge 
   const hasTimedRallies = useMemo(
     () =>
       rallies.some(

@@ -1503,7 +1503,7 @@ export function initGameRuntime(hooks = {}) {
           return calcHomePos(state);
         }
 
-        // Gemeinsamer Multiplayer-Weltzustand (aus Node.js WebSocket-Server + Cloud Firestore)
+        // Gemeinsamer Multiplayer-Weltzustand (aus dem Node.js WebSocket-Server)
         const mpWorld = {
           session: null,
           settlements: [],
@@ -24413,7 +24413,7 @@ export function initGameRuntime(hooks = {}) {
               SoundFX.play('tap');
               const res = await window.DinoMultiplayer.signInWithGoogle();
               if (res.ok) {
-                showToast('Google-Konto verknüpft! Spielstand wird in der Cloud gesichert.', 'ok');
+                showToast('Google-Konto verknüpft! Spielstand wird auf dem Spielserver gesichert.', 'ok');
                 openSettingsModal();
               } else {
                 showToast('Anmeldung abgebrochen oder fehlgeschlagen.', 'warn');
@@ -24424,7 +24424,7 @@ export function initGameRuntime(hooks = {}) {
               if (window.DinoMultiplayer) {
                 window.DinoMultiplayer.saveToCloud(state, true);
                 SoundFX.play('tap');
-                showToast('Spielstand wurde in Cloud Firestore gesichert.', 'ok');
+                showToast('Spielstand wurde auf dem Spielserver gesichert.', 'ok');
               }
               return;
             }
@@ -24803,7 +24803,7 @@ export function initGameRuntime(hooks = {}) {
                   if (merged) {
                     state = merged;
                     renderAll();
-                    showToast(`Cloud-Spielstand für „${tribeName}“ geladen!`, 'ok');
+                    showToast(`Server-Spielstand für „${tribeName}“ geladen!`, 'ok');
                   }
                 } catch {
                   // ignore
@@ -24831,7 +24831,7 @@ export function initGameRuntime(hooks = {}) {
             }
           }
 
-          // Alle 60 Sekunden Siedlungsstatus (Stufe/Macht/Position) auf gemeinsamer Weltkarte synchronisieren (nur bei Änderungen an Firestore)
+          // Alle 60 Sekunden Siedlungsstatus (Stufe/Macht/Position) auf gemeinsamer Weltkarte synchronisieren 
           setInterval(() => {
             if (!isShellMounted() || !window.DinoMultiplayer) return;
             window.DinoMultiplayer.syncSettlement({

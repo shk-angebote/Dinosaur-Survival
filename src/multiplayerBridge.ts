@@ -39,24 +39,13 @@ import {
   type EconomySyncResponse,
 } from './shared/apiTypes';
 import {
-  cancelTradeInFirestore,
-  completeMarchInFirestore,
-  confirmTradeInFirestore,
-  createTradeInFirestore,
   FIREBASE_DIAGNOSTIC_CONFIG,
   getFirebaseIdToken,
-  loadCloudSave,
-  probeFirestoreConnection,
-  publishChatToFirestore,
-  publishMarchToFirestore,
   sanitizeId,
   sanitizeTribeName,
-  saveCloudState,
   signInWithGooglePopup,
   signOutFirebase,
   subscribeAuth,
-  subscribeFirestoreWorld,
-  syncPublicProfileAndSettlement,
 } from './services/firebaseClient';
 import {
   fetchAlliances,
@@ -139,7 +128,7 @@ const SETTLED_TRADES_KEY = 'glut_basalt_settled_trades_v1';
 export type SyncState = 'connecting' | 'synced' | 'saving' | 'offline';
 export type ChannelHealth = 'idle' | 'connecting' | 'ok' | 'degraded' | 'error' | 'offline';
 export type DiagnosticLogLevel = 'info' | 'success' | 'warn' | 'error';
-export type DiagnosticLogSource = 'Auth' | 'Firestore' | 'WebSocket' | 'API' | 'Sync' | 'Netzwerk';
+export type DiagnosticLogSource = 'Auth' | 'WebSocket' | 'API' | 'Sync' | 'Netzwerk';
 
 export interface DiagnosticLogEntry {
   id: string;
@@ -154,17 +143,8 @@ export interface ConnectionDiagnostics {
   browserOnline: boolean;
   hostname: string;
   firebaseProjectId: string;
-  firestoreDatabaseId: string;
   authStatus: ChannelHealth;
   authDetail: string;
-  firestoreStatus: ChannelHealth;
-  firestoreDetail: string;
-  firestoreListeners: {
-    settlements: ChannelHealth;
-    marches: ChannelHealth;
-    chat: ChannelHealth;
-    trades: ChannelHealth;
-  };
   apiStatus: ChannelHealth;
   apiDetail: string;
   wsStatus: ChannelHealth;
@@ -314,7 +294,6 @@ class DinoMultiplayerBridge {
 
   private socket: GameRealtimeSocket | null = null;
   private unsubAuth: (() => void) | null = null;
-  private unsubFirestoreWorld: (() => void) | null = null;
   private saveTimer: number | null = null;
   private economyAdapter: EconomyAdapter | null = null;
   private economyTimer: number | null = null;
@@ -327,10 +306,6 @@ class DinoMultiplayerBridge {
   private economyManaged = false;
   private initialized = false;
   private listeners = new Set<() => void>();
-  private firestoreWriteQuotaPausedUntil = 0;
-  private lastSyncedFirestoreSettlementKey = '';
-  private lastSyncedFirestoreSettlementAt = 0;
-  private lastCloudFirestoreWriteAt = 0;
   private pendingServerReset = false;
 
   private logSeq = 0;
@@ -339,17 +314,8 @@ class DinoMultiplayerBridge {
     browserOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
     hostname: typeof window !== 'undefined' ? window.location.hostname : 'unknown',
     firebaseProjectId: FIREBASE_DIAGNOSTIC_CONFIG.projectId,
-    firestoreDatabaseId: FIREBASE_DIAGNOSTIC_CONFIG.firestoreDatabaseId,
     authStatus: 'connecting',
     authDetail: 'Warte auf Firebase Auth...',
-    firestoreStatus: 'idle',
-    firestoreDetail: 'Noch nicht verbunden',
-    firestoreListeners: {
-      settlements: 'idle',
-      marches: 'idle',
-      chat: 'idle',
-      trades: 'idle',
-    },
     apiStatus: 'connecting',
     apiDetail: 'Prüfe /api/v1/world/state...',
     wsStatus: 'idle',
@@ -384,34 +350,6 @@ class DinoMultiplayerBridge {
     return String(err);
   }
 
-  private isQuotaExceededError(err: unknown): boolean {
-    const detail = this.formatErrorDetail(err).toLowerCase();
-    return (
-      detail.includes('resource-exhausted') ||
-      detail.includes('quota limit exceeded') ||
-      detail.includes('quota exceeded')
-    );
-  }
-
-  private isFirestoreWritePaused(): boolean {
-    return gameNow() < this.firestoreWriteQuotaPausedUntil;
-  }
-
-  private markFirestoreWriteQuotaHit(source: DiagnosticLogSource, detail: string): void {
-    const wasPaused = this.isFirestoreWritePaused();
-    this.firestoreWriteQuotaPausedUntil = gameNow() + 10 * 60 * 1000;
-    this.diagnostics.firestoreStatus = 'degraded';
-    this.diagnostics.firestoreDetail = 'Tages-Schreibkontingent erreicht (lokale Speicherung aktiv)';
-    if (!wasPaused) {
-      this.pushLog(
-        'warn',
-        source,
-        'Firestore-Tageskontingent für Schreibvorgänge erreicht — Cloud-Sync vorübergehend pausiert',
-        detail
-      );
-    }
-  }
-
   private pushLog(
     level: DiagnosticLogLevel,
     source: DiagnosticLogSource,
@@ -441,42 +379,18 @@ class DinoMultiplayerBridge {
       d.rootCauseHint = 'Browser meldet keine Internetverbindung (navigator.onLine = false).';
       return;
     }
-    if (this.firebaseUser && !this.cloudSynced) {
-      if (d.firestoreStatus === 'error') {
-        d.rootCauseHint = `Authentifiziert als ${this.firebaseUser.email || this.firebaseUser.uid.slice(0, 8)}, aber Cloud Firestore schlägt fehl: ${d.firestoreDetail}`;
-      } else if (
-        d.firestoreListeners.settlements === 'error' ||
-        d.firestoreListeners.marches === 'error' ||
-        d.firestoreListeners.chat === 'error' ||
-        d.firestoreListeners.trades === 'error'
-      ) {
-        d.rootCauseHint = `Authentifiziert, aber ein Firestore-Echtzeit-Listener wurde blockiert (${d.lastError || 'Details im Log'}).`;
-      } else if (d.firestoreStatus === 'offline') {
-        d.rootCauseHint = 'Authentifiziert, aber der Firestore-Client ist offline (Adblocker, Firewall oder ungültige DB-ID blockiert firestore.googleapis.com).';
-      } else {
-        d.rootCauseHint = 'Authentifiziert, warte auf erste Server-Antwort von Cloud Firestore (Synchronisation noch ausstehend).';
-      }
-      return;
-    }
-    if (!this.firebaseUser && !this.wsConnected) {
+    if (!this.wsConnected) {
       d.rootCauseHint =
         d.apiStatus === 'offline' || d.apiStatus === 'error'
-          ? `Kein Node.js-Spielserver auf "${d.hostname}" erreichbar (statisches Hosting) und nicht mit Google angemeldet.`
-          : 'WebSocket-Verbindung zum Spielserver unterbrochen und nicht mit Google angemeldet.';
-      return;
-    }
-    if (this.firebaseUser && this.cloudSynced && !this.wsConnected) {
-      d.rootCauseHint = `Live über Cloud Firestore verbunden (statisches Hosting ohne Node-WebSocket auf "${d.hostname}").`;
+          ? `Kein Node.js-Spielserver auf "${d.hostname}" erreichbar.`
+          : 'WebSocket-Verbindung zum Spielserver unterbrochen.';
       return;
     }
     d.rootCauseHint = null;
   }
 
   getDiagnostics(): ConnectionDiagnostics {
-    return {
-      ...this.diagnostics,
-      firestoreListeners: { ...this.diagnostics.firestoreListeners },
-    };
+    return { ...this.diagnostics };
   }
 
   getLogs(): DiagnosticLogEntry[] {
@@ -684,7 +598,7 @@ class DinoMultiplayerBridge {
       'info',
       'Netzwerk',
       `Multiplayer-Bridge gestartet (${this.diagnostics.hostname})`,
-      `Projekt: ${FIREBASE_DIAGNOSTIC_CONFIG.projectId} · DB: ${FIREBASE_DIAGNOSTIC_CONFIG.firestoreDatabaseId}`
+      `Projekt: ${FIREBASE_DIAGNOSTIC_CONFIG.projectId}`
     );
 
     if (typeof window !== 'undefined') {
@@ -704,7 +618,7 @@ class DinoMultiplayerBridge {
       (ev) => this.handleRealtimeEvent(ev),
       (connected) => {
         this.wsConnected = connected;
-        this.syncState = connected || this.isCloudLive() ? 'synced' : 'offline';
+        this.syncState = connected || this.serverAvailable ? 'synced' : 'offline';
         this.emitSession();
         if (connected) {
           if (!this.firebaseUser) {
@@ -743,16 +657,12 @@ class DinoMultiplayerBridge {
     );
     this.bootstrapPromise = this.bootstrapServerState();
 
-    // 2. Firebase Authentication abonnieren (Google-Konto + Cloud Firestore Persistenz)
+    // 2. Firebase Authentication abonnieren (Google-Konto, nur zur Anmeldung)
     this.unsubAuth = subscribeAuth((user) => {
       void this.handleAuthChanged(user);
     });
 
     this.emitSession();
-  }
-
-  private isCloudLive(): boolean {
-    return Boolean(this.firebaseUser && this.cloudSynced);
   }
 
   private async bootstrapServerState(): Promise<void> {
@@ -812,12 +722,13 @@ class DinoMultiplayerBridge {
       this.emitWorld();
       this.emitChat();
       await this.syncSocketAuth();
-      await this.refreshMyAlliance();
+      await this.loadMyAlliance();
 
-      // Wenn Gast-Spieler einen neueren Server-Spielstand derselben Reset-Version hat, wiederherstellen
-      if (!this.firebaseUser && guestToken) {
+      // Neueren Server-Spielstand derselben Reset-Version wiederherstellen (Gast und Google-Konto)
+      const saveToken = this.firebaseUser ? await this.getActiveBearerToken() : guestToken;
+      if (saveToken) {
         try {
-          const srvSave = await fetchServerPlayerSave(guestToken);
+          const srvSave = await fetchServerPlayerSave(saveToken);
           const localState = this.callbacks.getCurrentLocalState?.();
           const localLastTick = Number((localState as { lastTick?: number } | null)?.lastTick || 0);
           const srvResetVersion = (
@@ -841,10 +752,10 @@ class DinoMultiplayerBridge {
             const shouldResetServer =
               this.pendingServerReset ||
               Boolean(srvSave.save && srvResetVersion !== CLEAN_START_RESET_VERSION);
-            await this.persistToServer(localState, guestToken, shouldResetServer);
+            await this.persistToServer(localState, saveToken, shouldResetServer);
           }
         } catch {
-          // ignore non-fatal guest save check
+          // ignore non-fatal save check
         }
       }
 
@@ -860,14 +771,12 @@ class DinoMultiplayerBridge {
       this.pushLog(
         'warn',
         'API',
-        'Backend /api/v1/world/state nicht erreichbar — wechsle auf Cloud-Firestore/Lokal',
+        'Backend /api/v1/world/state nicht erreichbar',
         errMsg
       );
       this.hydrateLocalAlliances();
-      if (!this.isCloudLive()) {
-        this.syncState = 'offline';
-        this.emitSession();
-      }
+      this.syncState = 'offline';
+      this.emitSession();
     }
   }
 
@@ -1045,23 +954,11 @@ class DinoMultiplayerBridge {
 
   private async handleAuthChanged(user: User | null): Promise<void> {
     this.firebaseUser = user;
-    if (this.unsubFirestoreWorld) {
-      this.unsubFirestoreWorld();
-      this.unsubFirestoreWorld = null;
-    }
 
     if (!user) {
       this.cloudSynced = false;
       this.diagnostics.authStatus = 'idle';
       this.diagnostics.authDetail = 'Gast-Modus (nicht mit Google angemeldet)';
-      this.diagnostics.firestoreStatus = 'idle';
-      this.diagnostics.firestoreDetail = 'Inaktiv (Google-Login erforderlich)';
-      this.diagnostics.firestoreListeners = {
-        settlements: 'idle',
-        marches: 'idle',
-        chat: 'idle',
-        trades: 'idle',
-      };
       this.pushLog('info', 'Auth', 'Kein Google-Konto angemeldet — Gast-Modus aktiv', `guestUid: ${this.guestUid}`);
       this.emitSession();
       await this.ensureGuestToken();
@@ -1073,14 +970,6 @@ class DinoMultiplayerBridge {
 
     this.diagnostics.authStatus = 'ok';
     this.diagnostics.authDetail = `Google (${user.email || user.uid.slice(0, 10)})`;
-    this.diagnostics.firestoreStatus = 'connecting';
-    this.diagnostics.firestoreDetail = 'Verbinde Cloud Firestore...';
-    this.diagnostics.firestoreListeners = {
-      settlements: 'connecting',
-      marches: 'connecting',
-      chat: 'connecting',
-      trades: 'connecting',
-    };
     this.pushLog(
       'success',
       'Auth',
@@ -1097,6 +986,9 @@ class DinoMultiplayerBridge {
         // ignore
       }
     }
+
+    // Erst den laufenden Server-Start abwarten, sonst wird die Gast-Übertragung übersprungen
+    await this.ensureBootstrapped();
 
     // 1. Firebase ID-Token prüfen & ggf. Gast-Siedlung auf Node-Server migrieren
     const fbToken = await getFirebaseIdToken(true);
@@ -1124,219 +1016,8 @@ class DinoMultiplayerBridge {
     await this.syncSocketAuth();
     await this.refreshMyAlliance();
 
-    // 1b. Direkt-Ping an Firestore-Server (erkennt sofort "client is offline" oder Konfigurationsfehler)
-    const probe = await probeFirestoreConnection();
-    if (probe.reachable) {
-      this.pushLog(
-        'success',
-        'Firestore',
-        `Server-Ping OK (${probe.latencyMs} ms)`,
-        `${probe.code} — ${probe.message}`
-      );
-    } else {
-      this.diagnostics.firestoreStatus = 'offline';
-      this.diagnostics.firestoreDetail = `${probe.code}: ${probe.message}`;
-      this.pushLog(
-        'error',
-        'Firestore',
-        `Server-Ping fehlgeschlagen (${probe.latencyMs} ms)`,
-        `${probe.code}: ${probe.message}`
-      );
-    }
-
-    // 2. Echtzeit-Firestore-Listener für gemeinsame Weltkarte, Märsche & Welt-Chat aktivieren
-    this.unsubFirestoreWorld = subscribeFirestoreWorld({
-      onListenerStatus: (channel, status, detail) => {
-        this.diagnostics.firestoreListeners[channel] = status === 'ok' ? 'ok' : 'error';
-        if (status === 'error') {
-          this.diagnostics.firestoreStatus = 'error';
-          this.diagnostics.firestoreDetail = `${channel}: ${detail}`;
-          this.pushLog('error', 'Firestore', `Listener "${channel}" fehlgeschlagen`, detail);
-        } else {
-          if (this.diagnostics.firestoreStatus !== 'error') {
-            this.diagnostics.firestoreStatus = 'ok';
-            this.diagnostics.firestoreDetail = `Live (${detail})`;
-          }
-          this.pushLog('info', 'Firestore', `Listener "${channel}" aktiv`, detail);
-        }
-      },
-      onSettlements: (list) => {
-        const localMeta = this.callbacks.getCurrentSettlementMeta?.();
-        for (const s of list) {
-          if (
-            s.uid === user.uid &&
-            localMeta &&
-            (this.pendingServerReset ||
-              (localMeta.bonfireLevel === INITIAL_SETTLEMENT_BONFIRE_LEVEL &&
-                s.bonfireLevel > localMeta.bonfireLevel))
-          ) {
-            this.settlementsMap.set(user.uid, {
-              ...s,
-              tribeName: this.tribeName,
-              bonfireLevel: localMeta.bonfireLevel,
-              power: localMeta.power,
-              tileX: localMeta.tileX,
-              tileY: localMeta.tileY,
-              chunkKey: `${Math.floor(localMeta.tileX / 50)}_${Math.floor(localMeta.tileY / 50)}`,
-              updatedAt: gameNow(),
-              resetVersion: CLEAN_START_RESET_VERSION,
-            });
-            continue;
-          }
-          const prev = this.settlementsMap.get(s.uid);
-          if (!prev || s.updatedAt >= prev.updatedAt) {
-            this.settlementsMap.set(s.uid, s);
-          }
-        }
-        if (!this.wsConnected) {
-          const recentCutoff = gameNow() - 15 * 60 * 1000;
-          const recentCount = Array.from(this.settlementsMap.values()).filter(
-            (s) => s.updatedAt >= recentCutoff
-          ).length;
-          this.onlinePlayers = Math.max(1, recentCount);
-        }
-        if (!this.cloudSynced) {
-          this.cloudSynced = true;
-          this.syncState = 'synced';
-          this.emitSession();
-        }
-        this.emitWorld();
-      },
-      onMarches: (list) => {
-        for (const m of list) {
-          if (m.status === 'active') {
-            this.marchesMap.set(m.marchId, m);
-          }
-        }
-        this.emitWorld();
-      },
-      onChat: (list) => {
-        for (const c of list) {
-          this.chatMap.set(c.messageId, c);
-        }
-        this.emitChat();
-      },
-      onTrades: (list) => {
-        for (const t of list) {
-          this.upsertTradeAndCheckSettlement(t);
-        }
-        this.notifyListeners();
-      },
-    });
-
-    // 3. Cloud Firestore & Server-Spielstand abgleichen (neuester Stand gewinnt)
-    try {
-      this.syncState = 'saving';
-      this.emitSession();
-      this.pushLog('info', 'Sync', 'Lade Cloud-Spielstand aus Firestore...', `users/${user.uid}/private/save`);
-
-      const [cloudSave, serverSaveResp] = await Promise.all([
-        loadCloudSave(user.uid),
-        fbToken && (this.serverAvailable || this.wsConnected)
-          ? fetchServerPlayerSave(fbToken).catch(() => null)
-          : Promise.resolve(null),
-      ]);
-
-      const localState = this.callbacks.getCurrentLocalState?.() || null;
-      const localTs = Number((localState as { lastTick?: number } | null)?.lastTick || 0);
-      const cloudResetVersion = (
-        cloudSave?.state as { resetVersion?: string } | undefined
-      )?.resetVersion;
-      const serverResetVersion = (
-        serverSaveResp?.save?.state as { resetVersion?: string } | undefined
-      )?.resetVersion;
-      const validCloudSave =
-        !this.pendingServerReset &&
-        cloudSave &&
-        cloudResetVersion === CLEAN_START_RESET_VERSION
-          ? cloudSave
-          : null;
-      const validServerSave =
-        !this.pendingServerReset &&
-        serverSaveResp?.save &&
-        serverResetVersion === CLEAN_START_RESET_VERSION
-          ? serverSaveResp.save
-          : null;
-      const hadStaleRemote = Boolean(
-        this.pendingServerReset ||
-          (cloudSave && !validCloudSave) ||
-          (serverSaveResp?.save && !validServerSave)
-      );
-      const cloudTs = validCloudSave?.updatedAt || 0;
-      const serverTs = validServerSave?.updatedAt || 0;
-
-      if (validCloudSave && cloudTs >= serverTs && cloudTs > localTs + 3000) {
-        this.tribeName = sanitizeTribeName(validCloudSave.tribeName, this.tribeName);
-        try {
-          localStorage.setItem(TRIBE_NAME_KEY, this.tribeName);
-        } catch {
-          // ignore
-        }
-        this.cloudSynced = true;
-        this.lastCloudSaveAt = validCloudSave.updatedAt;
-        this.callbacks.onCloudStateLoaded?.(validCloudSave.state, this.tribeName);
-        this.pushLog('success', 'Sync', 'Neuerer Cloud-Spielstand aus Firestore geladen');
-        if (fbToken) {
-          await this.persistToServer(validCloudSave.state, fbToken, false);
-        }
-      } else if (validServerSave && serverTs > cloudTs && serverTs > localTs + 3000) {
-        this.tribeName = sanitizeTribeName(validServerSave.tribeName, this.tribeName);
-        this.lastServerSaveAt = validServerSave.updatedAt;
-        this.callbacks.onCloudStateLoaded?.(validServerSave.state, this.tribeName);
-        if (!this.isFirestoreWritePaused()) {
-          await saveCloudState(user.uid, this.tribeName, validServerSave.state, 1);
-          this.lastCloudFirestoreWriteAt = gameNow();
-          this.lastCloudSaveAt = this.lastCloudFirestoreWriteAt;
-        }
-        this.cloudSynced = true;
-        this.pushLog('success', 'Sync', 'Server-Spielstand geladen & in Firestore gespiegelt');
-      } else if (localState) {
-        if (hadStaleRemote) {
-          this.lastSyncedFirestoreSettlementKey = '';
-        }
-        if (
-          !this.isFirestoreWritePaused() &&
-          (hadStaleRemote || !validCloudSave || localTs > cloudTs + 15000)
-        ) {
-          await saveCloudState(user.uid, this.tribeName, localState, 1);
-          this.lastCloudFirestoreWriteAt = gameNow();
-          this.lastCloudSaveAt = this.lastCloudFirestoreWriteAt;
-          this.pushLog('success', 'Sync', 'Lokaler Spielstand erfolgreich in Cloud Firestore gespeichert');
-        }
-        this.cloudSynced = true;
-        if (fbToken) {
-          await this.persistToServer(localState, fbToken, hadStaleRemote);
-        }
-      } else {
-        // Firestore-Lesezugriff erfolgreich, lokaler Runtime-Zustand noch im Aufbau
-        this.cloudSynced = probe.reachable;
-        this.pushLog(
-          'info',
-          'Sync',
-          validCloudSave ? 'Cloud-Spielstand geprüft (aktuell)' : 'Kein bestehender Cloud-Spielstand — warte auf erste Speicherung'
-        );
-      }
-
-      if (this.getDiagnostics().firestoreStatus !== 'error' && !this.isFirestoreWritePaused()) {
-        this.diagnostics.firestoreStatus = 'ok';
-        this.diagnostics.firestoreDetail = 'Cloud Firestore synchronisiert';
-      }
-      this.syncState = 'synced';
-      await this.pushCurrentSettlement(true);
-    } catch (err) {
-      const detail = this.formatErrorDetail(err);
-      if (this.isQuotaExceededError(err)) {
-        this.markFirestoreWriteQuotaHit('Sync', detail);
-        this.syncState = this.wsConnected ? 'synced' : 'offline';
-      } else {
-        console.error('[Cloud Save Sync]', err);
-        this.diagnostics.firestoreStatus = detail.toLowerCase().includes('offline') ? 'offline' : 'error';
-        this.diagnostics.firestoreDetail = detail;
-        this.pushLog('error', 'Sync', 'Cloud-Save-Sync fehlgeschlagen', detail);
-        this.syncState = this.wsConnected ? 'synced' : 'offline';
-      }
-    }
-
+    // Weltstand, Chat, Handel und Spielstand mit der neuen Anmeldung vom Server holen
+    await this.bootstrapServerState();
     this.refreshRootCauseHint();
     this.emitSession();
   }
@@ -1358,6 +1039,10 @@ class DinoMultiplayerBridge {
       });
       if (res.ok) {
         this.lastServerSaveAt = res.updatedAt;
+        if (this.firebaseUser) {
+          this.cloudSynced = true;
+          this.lastCloudSaveAt = res.updatedAt;
+        }
       }
     } catch {
       // ignore offline server backup errors
@@ -1410,32 +1095,6 @@ class DinoMultiplayerBridge {
       this.pushLog('warn', 'Auth', 'Kein authentifizierter Firebase-Benutzer aktiv (Gast-Modus)');
     }
 
-    const probe = await probeFirestoreConnection();
-    if (probe.reachable) {
-      if (this.firebaseUser) {
-        this.diagnostics.firestoreStatus = 'ok';
-        this.diagnostics.firestoreDetail = `Erreichbar (${probe.latencyMs} ms)`;
-      }
-      this.pushLog(
-        'success',
-        'Firestore',
-        `Diagnose-Ping OK (${probe.latencyMs} ms)`,
-        `${probe.code} — ${probe.message}`
-      );
-    } else {
-      this.diagnostics.firestoreStatus = probe.message.includes('offline') ? 'offline' : 'error';
-      this.diagnostics.firestoreDetail = `${probe.code}: ${probe.message}`;
-      this.pushLog(
-        'error',
-        'Firestore',
-        `Diagnose-Ping fehlgeschlagen (${probe.latencyMs} ms)`,
-        `${probe.code}: ${probe.message}`
-      );
-    }
-
-    if (this.firebaseUser) {
-      await this.pushCurrentSettlement(true);
-    }
     await this.bootstrapServerState();
     this.refreshRootCauseHint();
     this.emitSession();
@@ -1486,10 +1145,6 @@ class DinoMultiplayerBridge {
       : payload.power;
     let serverResp: TeleportResponse | null = null;
 
-    if (isReset) {
-      this.lastSyncedFirestoreSettlementKey = '';
-    }
-
     if (this.serverAvailable || this.wsConnected) {
       const token = await this.getActiveBearerToken();
       if (token) {
@@ -1519,72 +1174,13 @@ class DinoMultiplayerBridge {
             this.emitWorld();
           }
         } catch {
-          // Node-Server nicht erreichbar (z. B. statisches GitHub Pages) — Cloud Firestore übernimmt
+          // Server nicht erreichbar: der nächste Aufruf holt es nach
         }
       }
     }
 
-    if (this.firebaseUser) {
-      const fbUid = this.firebaseUser.uid;
-      const now = gameNow();
-      const localDto: WorldSettlementDTO = {
-        uid: fbUid,
-        tribeName: session.tribeName,
-        bonfireLevel: finalBonfire,
-        power: finalPower,
-        tileX: finalTileX,
-        tileY: finalTileY,
-        chunkKey: `${Math.floor(finalTileX / 50)}_${Math.floor(finalTileY / 50)}`,
-        updatedAt: now,
-        resetVersion: CLEAN_START_RESET_VERSION,
-      };
-      this.settlementsMap.set(fbUid, localDto);
-      this.emitWorld();
-
-      // Nur in Firestore schreiben, wenn sich Siedlungsdaten geändert haben, ein Reset vorliegt oder 10 Min vergangen sind
-      const syncKey = `${fbUid}|${session.tribeName}|${finalBonfire}|${finalPower}|${finalTileX}|${finalTileY}`;
-      const unchangedRecently =
-        !isReset &&
-        syncKey === this.lastSyncedFirestoreSettlementKey &&
-        now - this.lastSyncedFirestoreSettlementAt < 10 * 60 * 1000;
-
-      if (!unchangedRecently && !this.isFirestoreWritePaused()) {
-        try {
-          await syncPublicProfileAndSettlement({
-            uid: fbUid,
-            tribeName: session.tribeName,
-            bonfireLevel: finalBonfire,
-            power: finalPower,
-            tileX: finalTileX,
-            tileY: finalTileY,
-          });
-          this.lastSyncedFirestoreSettlementKey = syncKey;
-          this.lastSyncedFirestoreSettlementAt = now;
-          this.pendingServerReset = false;
-          this.cloudSynced = true;
-          this.syncState = 'synced';
-          this.diagnostics.firestoreStatus = 'ok';
-          this.diagnostics.firestoreDetail = `Siedlung synchronisiert [${finalTileX},${finalTileY}]`;
-          this.pushLog(
-            'success',
-            'Firestore',
-            `Siedlung in world_settlements gespeichert [${finalTileX},${finalTileY}]`,
-            `Stamm: ${session.tribeName} · Feuer St.${finalBonfire}`
-          );
-          this.emitSession();
-        } catch (err) {
-          const detail = this.formatErrorDetail(err);
-          if (this.isQuotaExceededError(err)) {
-            this.markFirestoreWriteQuotaHit('Firestore', detail);
-          } else {
-            this.diagnostics.firestoreStatus = detail.toLowerCase().includes('offline') ? 'offline' : 'error';
-            this.diagnostics.firestoreDetail = detail;
-            this.pushLog('error', 'Firestore', 'Siedlungs-Sync fehlgeschlagen', detail);
-          }
-        }
-      }
-    } else if (isReset) {
-      const guestDto: WorldSettlementDTO = {
+    if (isReset && !serverResp?.ok) {
+      this.settlementsMap.set(session.uid, {
         uid: session.uid,
         tribeName: session.tribeName,
         bonfireLevel: finalBonfire,
@@ -1594,8 +1190,7 @@ class DinoMultiplayerBridge {
         chunkKey: `${Math.floor(finalTileX / 50)}_${Math.floor(finalTileY / 50)}`,
         updatedAt: gameNow(),
         resetVersion: CLEAN_START_RESET_VERSION,
-      };
-      this.settlementsMap.set(session.uid, guestDto);
+      });
       this.emitWorld();
     }
 
@@ -1604,14 +1199,13 @@ class DinoMultiplayerBridge {
 
   /**
    * Setzt den eigenen Spieler-, Siedlungs- und Weltkarten-Stand sowohl im lokalen Bridge-Cache
-   * als auch auf dem Node-Server und in Cloud Firestore auf INITIAL_GAME_STATE zurück.
+   * als auch auf dem Node-Server auf INITIAL_GAME_STATE zurück.
    */
   resetServerAndCloudState(
     freshState: Record<string, unknown>,
     meta?: { bonfireLevel?: number; power?: number; tileX?: number; tileY?: number }
   ): void {
     this.pendingServerReset = true;
-    this.lastSyncedFirestoreSettlementKey = '';
     const session = this.getSession();
     const myUid = session.uid;
     const tileX = meta?.tileX ?? INITIAL_SETTLEMENT_TILE_X;
@@ -1705,35 +1299,6 @@ class DinoMultiplayerBridge {
       }
     }
 
-    if (resp.ok && this.firebaseUser) {
-      const fbUid = this.firebaseUser.uid;
-      this.settlementsMap.set(fbUid, {
-        uid: fbUid,
-        tribeName: session.tribeName,
-        bonfireLevel: finalBonfire,
-        power: finalPower,
-        tileX: finalTileX,
-        tileY: finalTileY,
-        chunkKey: `${Math.floor(finalTileX / 50)}_${Math.floor(finalTileY / 50)}`,
-        updatedAt: gameNow(),
-      });
-      this.emitWorld();
-      if (!this.isFirestoreWritePaused()) {
-        void syncPublicProfileAndSettlement({
-          uid: fbUid,
-          tribeName: session.tribeName,
-          bonfireLevel: finalBonfire,
-          power: finalPower,
-          tileX: finalTileX,
-          tileY: finalTileY,
-        }).catch((err) => {
-          if (this.isQuotaExceededError(err)) {
-            this.markFirestoreWriteQuotaHit('Firestore', this.formatErrorDetail(err));
-          }
-        });
-      }
-    }
-
     return resp;
   }
 
@@ -1775,23 +1340,6 @@ class DinoMultiplayerBridge {
         }
       }
     }
-    if (this.firebaseUser && !this.isFirestoreWritePaused()) {
-      void publishMarchToFirestore({
-        marchId,
-        uid: this.firebaseUser.uid,
-        tribeName: session.tribeName,
-        kind: payload.kind,
-        fromX: payload.fromX,
-        fromY: payload.fromY,
-        toX: payload.toX,
-        toY: payload.toY,
-        targetLabel: payload.targetLabel,
-      }).catch((err) => {
-        if (this.isQuotaExceededError(err)) {
-          this.markFirestoreWriteQuotaHit('Firestore', this.formatErrorDetail(err));
-        }
-      });
-    }
   }
 
   async completeMarch(marchIdRaw: string): Promise<void> {
@@ -1805,13 +1353,6 @@ class DinoMultiplayerBridge {
       if (token) {
         void postMarch({ marchId, status: 'completed' }, token).catch(() => {});
       }
-    }
-    if (this.firebaseUser && !this.isFirestoreWritePaused()) {
-      void completeMarchInFirestore(marchId).catch((err) => {
-        if (this.isQuotaExceededError(err)) {
-          this.markFirestoreWriteQuotaHit('Firestore', this.formatErrorDetail(err));
-        }
-      });
     }
   }
 
@@ -1980,42 +1521,7 @@ class DinoMultiplayerBridge {
               error: `Zu viele Nachrichten in kurzer Zeit. Bitte ${err.retryAfterSec} Sekunden warten.`,
             };
           }
-          // Node-Server nicht erreichbar — Cloud Firestore versuchen
-        }
-      }
-    }
-
-    if (this.firebaseUser) {
-      try {
-        await publishChatToFirestore({
-          messageId,
-          uid: this.firebaseUser.uid,
-          tribeName: session.tribeName,
-          bonfireLevel,
-          text: clean,
-        });
-        if (!sent) {
-          this.chatMap.set(messageId, {
-            messageId,
-            uid: this.firebaseUser.uid,
-            tribeName: session.tribeName,
-            bonfireLevel,
-            text: clean,
-            channel: 'world',
-            ...(sharedReport ? { sharedReport } : {}),
-            createdAt: gameNow(),
-          });
-          this.emitChat();
-        }
-        sent = true;
-      } catch (err) {
-        const detail = this.formatErrorDetail(err);
-        this.pushLog('error', 'Firestore', 'Welt-Chat-Nachricht fehlgeschlagen', detail);
-        if (!sent && !sharedReport) {
-          return {
-            ok: false,
-            error: detail || 'Cloud-Chat fehlgeschlagen.',
-          };
+          // Server nicht erreichbar
         }
       }
     }
@@ -2038,7 +1544,7 @@ class DinoMultiplayerBridge {
     if (sent) return { ok: true };
     return {
       ok: false,
-      error: 'Bitte unten links mit Google anmelden, um den Live-Welt-Chat zu nutzen.',
+      error: 'Spielserver nicht erreichbar. Die Nachricht wurde nicht gesendet.',
     };
   }
 
@@ -2060,7 +1566,6 @@ class DinoMultiplayerBridge {
     const offerAmount = Math.max(1, Math.min(5000, Math.floor(Number(req.offerAmount || 0))));
     const requestAmount = Math.max(1, Math.min(5000, Math.floor(Number(req.requestAmount || 0))));
     const tradeId = sanitizeId(`trd_${gameNow()}_${Math.floor(Math.random() * 99999)}`);
-    const now = gameNow();
     let created: WorldTradeDTO | undefined;
     let lastError: string | undefined;
 
@@ -2094,57 +1599,13 @@ class DinoMultiplayerBridge {
       }
     }
 
-    if (this.firebaseUser) {
-      try {
-        await createTradeInFirestore({
-          tradeId,
-          fromUid: this.firebaseUser.uid,
-          fromTribeName: session.tribeName,
-          toUid: req.toUid,
-          toTribeName: sanitizeTribeName(req.toTribeName, 'Nachbar'),
-          offerResource: req.offerResource,
-          offerAmount,
-          requestResource: req.requestResource,
-          requestAmount,
-        });
-        if (!created) {
-          created = {
-            tradeId,
-            fromUid: this.firebaseUser.uid,
-            fromTribeName: session.tribeName,
-            toUid: req.toUid,
-            toTribeName: sanitizeTribeName(req.toTribeName, 'Nachbar'),
-            offerResource: req.offerResource,
-            offerAmount,
-            requestResource: req.requestResource,
-            requestAmount,
-            fromConfirmed: false,
-            toConfirmed: false,
-            status: 'pending',
-            createdAt: now,
-            updatedAt: now,
-          };
-          this.upsertTradeAndCheckSettlement(created);
-          this.notifyListeners();
-        }
-        this.pushLog('info', 'Firestore', `Tauschangebot an ${req.toTribeName} gesendet`, tradeId);
-      } catch (err) {
-        const detail = this.formatErrorDetail(err);
-        this.pushLog('error', 'Firestore', 'Tauschangebot fehlgeschlagen', detail);
-        if (!created) {
-          return { ok: false, error: detail || 'Tauschangebot konnte nicht gespeichert werden.' };
-        }
-      }
-    }
-
     if (created) {
       return { ok: true, trade: created };
     }
     return {
       ok: false,
       error:
-        lastError ||
-        'Bitte mit Google anmelden oder Online-Verbindung herstellen, um ein zweiseitiges Tauschangebot zu senden.',
+        lastError || 'Spielserver nicht erreichbar. Das Tauschangebot wurde nicht gesendet.',
     };
   }
 
@@ -2168,30 +1629,6 @@ class DinoMultiplayerBridge {
           }
         } catch (err) {
           lastError = this.formatErrorDetail(err);
-        }
-      }
-    }
-
-    if (this.firebaseUser) {
-      try {
-        const fsTrade = await confirmTradeInFirestore(tradeId);
-        if (fsTrade) {
-          updated = fsTrade;
-          this.upsertTradeAndCheckSettlement(fsTrade);
-          this.notifyListeners();
-          this.pushLog(
-            'success',
-            'Firestore',
-            fsTrade.status === 'completed'
-              ? `Tausch ${tradeId} beidseitig bestätigt!`
-              : `Eigene Bestätigung für Tausch ${tradeId} gespeichert`
-          );
-        }
-      } catch (err) {
-        const detail = this.formatErrorDetail(err);
-        this.pushLog('error', 'Firestore', 'Tausch-Bestätigung fehlgeschlagen', detail);
-        if (!updated) {
-          return { ok: false, error: detail || 'Tausch konnte nicht bestätigt werden.' };
         }
       }
     }
@@ -2224,71 +1661,21 @@ class DinoMultiplayerBridge {
       }
     }
 
-    if (this.firebaseUser) {
-      try {
-        await cancelTradeInFirestore(tradeId);
-        const existing = this.tradesMap.get(tradeId);
-        if (existing) {
-          this.tradesMap.set(tradeId, {
-            ...existing,
-            status: 'cancelled',
-            updatedAt: gameNow(),
-          });
-          this.notifyListeners();
-        }
-        cancelled = true;
-      } catch (err) {
-        const detail = this.formatErrorDetail(err);
-        this.pushLog('error', 'Firestore', 'Tausch-Abbruch fehlgeschlagen', detail);
-        if (!cancelled) {
-          return { ok: false, error: detail || 'Tausch konnte nicht abgebrochen werden.' };
-        }
-      }
-    }
-
     if (cancelled) return { ok: true };
     return { ok: false, error: lastError || 'Tausch konnte nicht abgebrochen werden.' };
   }
 
+  /** Speichert den Spielstand auf dem Spielserver (verzögert, außer bei immediate). */
   saveToCloud(stateObj: Record<string, unknown>, immediate = false): void {
     const runSave = async () => {
-      const now = gameNow();
-      const shouldWriteFirestore =
-        Boolean(this.firebaseUser) &&
-        !this.isFirestoreWritePaused() &&
-        (immediate || now - this.lastCloudFirestoreWriteAt >= 60_000);
-
-      if (!shouldWriteFirestore && !this.serverAvailable && !this.wsConnected) {
+      if (!this.serverAvailable && !this.wsConnected) {
         return;
       }
 
       this.syncState = 'saving';
       this.emitSession();
-      try {
-        // 1. Auf dem Spielserver sichern (sofern aktiver Backend-Server erreichbar)
-        await this.persistToServer(stateObj);
-        // 2. Bei verknüpftem Google-Konto gedrosselt in Cloud Firestore sichern (max. 1× pro Minute automatisch, schont Free-Tier-Kontingent)
-        if (this.firebaseUser && shouldWriteFirestore) {
-          await saveCloudState(this.firebaseUser.uid, this.tribeName, stateObj, 1);
-          this.lastCloudFirestoreWriteAt = gameNow();
-          this.cloudSynced = true;
-          this.lastCloudSaveAt = this.lastCloudFirestoreWriteAt;
-          this.diagnostics.firestoreStatus = 'ok';
-          this.pushLog('success', 'Sync', 'Cloud-Spielstand gespeichert', `users/${this.firebaseUser.uid}/private/save`);
-        }
-        this.syncState = this.wsConnected || this.isCloudLive() ? 'synced' : 'offline';
-      } catch (err) {
-        const detail = this.formatErrorDetail(err);
-        if (this.isQuotaExceededError(err)) {
-          this.markFirestoreWriteQuotaHit('Sync', detail);
-        } else {
-          console.error('[Persistenz-Sync Fehler]', err);
-          this.diagnostics.firestoreStatus = detail.toLowerCase().includes('offline') ? 'offline' : 'error';
-          this.diagnostics.firestoreDetail = detail;
-          this.pushLog('error', 'Sync', 'Cloud-Speicherung fehlgeschlagen', detail);
-        }
-        this.syncState = this.wsConnected || this.isCloudLive() ? 'synced' : 'offline';
-      }
+      await this.persistToServer(stateObj);
+      this.syncState = this.wsConnected || this.serverAvailable ? 'synced' : 'offline';
       this.refreshRootCauseHint();
       this.emitSession();
     };
@@ -2558,6 +1945,11 @@ class DinoMultiplayerBridge {
 
   async refreshMyAlliance(): Promise<AllianceDTO | null> {
     await this.ensureBootstrapped();
+    return this.loadMyAlliance();
+  }
+
+  /** Ohne Warten auf den Server-Start: der Start selbst ruft das auf (sonst wartet er auf sich selbst). */
+  private async loadMyAlliance(): Promise<AllianceDTO | null> {
     if (!this.isAllianceBackendLive()) {
       this.hydrateLocalAlliances();
       return this.myAlliance;
