@@ -470,6 +470,13 @@ export function calcDeployedHeroIds(state) {
 
 export function calcDeployedTroops(state) {
   const out = { slinger: 0, clubman: 0, dinorider: 0 };
+  // Rallye-Truppen, die im Bestand bleiben (kept), sind gebunden. Ältere Einträge wurden schon abgezogen.
+  for (const e of Object.values(state.inRallyTroops || {})) {
+    if (!e?.kept) continue;
+    out.slinger += e.slinger || 0;
+    out.clubman += e.clubman || 0;
+    out.dinorider += e.dinorider || 0;
+  }
   for (const m of state.worldMarches || []) {
     if (
       (m.kind === 'hunt' || m.kind === 'volcano' || m.kind === 'settlement' || (m.kind || 'gather') === 'gather') &&

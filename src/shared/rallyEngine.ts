@@ -38,6 +38,8 @@ export interface RallyTargetDTO {
 
 export interface RallyParticipantDTO {
   playerId: string;
+  /** Vom Server gesetzt: die Soldaten bleiben im Dorf-Bestand und sind bis zur Abholung gebunden. */
+  reserved?: boolean;
   name: string;
   troops: RallyTroopsDTO;
   totalTroops: number;
@@ -47,6 +49,8 @@ export interface RallyParticipantDTO {
 }
 
 export interface RallyParticipantOutcomeDTO {
+  /** Soldaten waren während der Rallye nicht vom Bestand abgezogen. */
+  troopsStayed?: boolean;
   surviving: RallyTroopsDTO;
   wounded: RallyTroopsDTO;
   dead: RallyTroopsDTO;

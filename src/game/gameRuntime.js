@@ -1,6 +1,7 @@
 /* eslint-disable */
 import { gameNow } from './gameClock';
 import { isSettlementActionAvailable } from '../shared/settlementActions';
+import { rallyTroopDelta } from '../shared/rallyReturn';
 import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
 import { getWeatherAt } from '../shared/weather';
 import {
@@ -22036,7 +22037,7 @@ export function initGameRuntime(hooks = {}) {
           let rallyRider = 0;
           if (state.inRallyTroops && typeof state.inRallyTroops === 'object') {
             for (const entry of Object.values(state.inRallyTroops)) {
-              if (!entry || typeof entry !== 'object') continue;
+              if (!entry || typeof entry !== 'object' || entry.kept) continue;
               rallySlinger += Math.max(0, Math.floor(Number(entry.slinger || 0)));
               rallyClubman += Math.max(0, Math.floor(Number(entry.clubman || 0)));
               rallyRider += Math.max(0, Math.floor(Number(entry.dinorider || 0)));
@@ -24912,7 +24913,7 @@ export function initGameRuntime(hooks = {}) {
                         out[tk] += Math.max(0, Math.floor(Number(state.injuredTroops?.[tk] || 0)));
                         out[tk] += Math.max(0, Math.floor(Number(state.fallenTroops?.[tk] || 0)));
                         for (const entry of Object.values(state.inRallyTroops || {})) {
-                          out[tk] += Math.max(0, Math.floor(Number(entry?.[tk] || 0)));
+                          if (!entry?.kept) out[tk] += Math.max(0, Math.floor(Number(entry?.[tk] || 0)));
                         }
                       }
                       return out;
@@ -26079,17 +26080,14 @@ export function initGameRuntime(hooks = {}) {
         ) {
           return { ok: false, message: "Nicht genügend freie Truppen verfügbar." };
         }
-        state.troops.slinger = Math.max(0, Number(state.troops.slinger || 0) - reqSlinger);
-        state.troops.dinorider = Math.max(0, Number(state.troops.dinorider || 0) - reqRider);
-        state.troops.clubman = Math.max(0, Number(state.troops.clubman || 0) - reqClubber);
-        if (typeof ensureTroopTiers === "function") ensureTroopTiers();
         if (!state.inRallyTroops || typeof state.inRallyTroops !== "object") {
           state.inRallyTroops = {};
         }
         state.inRallyTroops[rallyId] = {
           slinger: reqSlinger,
           dinorider: reqRider,
-          clubman: reqClubber
+          clubman: reqClubber,
+          kept: true // Soldaten bleiben im Bestand, gelten aber als unterwegs
         };
         if (typeof saveState === "function") saveState();
         if (window.DinoMultiplayer) {
@@ -26107,9 +26105,11 @@ export function initGameRuntime(hooks = {}) {
         if (!rallyId || !state?.inRallyTroops || !state.inRallyTroops[rallyId]) return;
         const entry = state.inRallyTroops[rallyId];
         if (!state.troops) state.troops = { slinger: 0, clubman: 0, dinorider: 0 };
-        state.troops.slinger = Number(state.troops.slinger || 0) + Math.max(0, Math.floor(Number(entry.slinger || 0)));
-        state.troops.dinorider = Number(state.troops.dinorider || 0) + Math.max(0, Math.floor(Number(entry.dinorider || 0)));
-        state.troops.clubman = Number(state.troops.clubman || 0) + Math.max(0, Math.floor(Number(entry.clubman || 0)));
+        if (!entry.kept) {
+          state.troops.slinger = Number(state.troops.slinger || 0) + Math.max(0, Math.floor(Number(entry.slinger || 0)));
+          state.troops.dinorider = Number(state.troops.dinorider || 0) + Math.max(0, Math.floor(Number(entry.dinorider || 0)));
+          state.troops.clubman = Number(state.troops.clubman || 0) + Math.max(0, Math.floor(Number(entry.clubman || 0)));
+        }
         delete state.inRallyTroops[rallyId];
         if (typeof ensureTroopTiers === "function") ensureTroopTiers();
         if (typeof saveState === "function") saveState();
@@ -26132,13 +26132,15 @@ export function initGameRuntime(hooks = {}) {
         const dead = outcome.dead || {};
         const loot = outcome.loot || {};
 
-        // 1. Überlebende zurück in aktive Truppen
+        // 1. Bestand: gebundene Soldaten verlieren nur ihre Verluste, ältere Rallyes bringen Überlebende zurück
+        const stayed = Boolean(outcome.troopsStayed ?? state.inRallyTroops?.[rallyId]?.kept);
+        const delta = rallyTroopDelta(outcome, stayed);
         const sSurv = Math.max(0, Math.floor(Number(surv.slinger || 0)));
         const rSurv = Math.max(0, Math.floor(Number(surv.rider || 0)));
         const cSurv = Math.max(0, Math.floor(Number(surv.clubber || 0)));
-        state.troops.slinger = Number(state.troops.slinger || 0) + sSurv;
-        state.troops.dinorider = Number(state.troops.dinorider || 0) + rSurv;
-        state.troops.clubman = Number(state.troops.clubman || 0) + cSurv;
+        for (const tk of ["slinger", "clubman", "dinorider"]) {
+          state.troops[tk] = Math.max(0, Number(state.troops[tk] || 0) + delta[tk]);
+        }
 
         // 2. Verwundete (70%) direkt ins Krankenzelt
         const sWound = Math.max(0, Math.floor(Number(wound.slinger || 0)));

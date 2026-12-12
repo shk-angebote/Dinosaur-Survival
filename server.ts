@@ -118,6 +118,8 @@ import { importMode } from './src/server/economyImport.ts';
 import { evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { serverRallyTarget } from './src/server/rallyTargets.ts';
+import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
+import { evaluateRallySquad, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
 import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/settlementActions.ts';
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
@@ -732,7 +734,7 @@ async function startServer() {
           heroResearchPct: Number(body.heroResearchPct) || 0,
           heroMarchPct: Number(body.heroMarchPct) || 0,
           volcanoMarchPct: Number(body.volcanoMarchPct) || 0,
-          reserved: volcanoReservation(worldStore.volcanoState, identity.uid),
+          reserved: troopReservation(identity.uid),
           allowAdminGiftCodes: process.env.NODE_ENV !== 'production' || process.env.ENABLE_ADMIN_GIFT_CODES === 'true',
         },
         Date.now(),
@@ -1292,7 +1294,7 @@ async function startServer() {
     if (ECONOMY_AUTHORITY) {
       const ledger = worldStore.getEconomyLedger(identity.uid);
       const squad = ledger
-        ? evaluateVolcanoSquad(ledger, body.heroIds, body.troops, volcanoReservation(v, identity.uid), v.holderUid === identity.uid)
+        ? evaluateVolcanoSquad(ledger, body.heroIds, body.troops, mergeReservations(volcanoReservation(v, identity.uid), rallyReservation(worldStore.rallies.values(), identity.uid)), v.holderUid === identity.uid)
         : ({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.' } as const);
       if (!squad.ok) {
         // 409 wie beim Schild: der Browser zeigt die Meldung an und schickt den Trupp zurück
@@ -3224,6 +3226,19 @@ async function startServer() {
     res.json({ ok: true, rallies: list, serverTimeMs: Date.now() });
   });
 
+  /** Alles, was außer Jagd und Sammeln gebunden ist: Vulkan-Besatzung und Rallye-Truppen. */
+  const troopReservation = (uid: string) =>
+    mergeReservations(volcanoReservation(worldStore.volcanoState, uid), rallyReservation(worldStore.rallies.values(), uid));
+
+  /** null = Server-Wirtschaft abgeschaltet (dann zählen die Angaben des Browsers). */
+  const checkRallySquad = (uid: string, troops: unknown, target: RallyTargetDTO) => {
+    if (!ECONOMY_AUTHORITY) return null;
+    const ledger = worldStore.getEconomyLedger(uid);
+    return ledger
+      ? evaluateRallySquad(ledger, troops, troopReservation(uid), target)
+      : ({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.' } as const);
+  };
+
   app.post('/api/v1/rallies/start', async (req, res) => {
     const identity = await verifyBearerHeader(req.headers.authorization);
     if (!identity) {
@@ -3273,14 +3288,21 @@ async function startServer() {
       nowMs + 15000,
       Math.min(nowMs + 30 * 60 * 1000, Math.floor(Number(body.gatherEndsAt || nowMs + 180000)))
     );
+    const squad = checkRallySquad(identity.uid, cleanTroops, target);
+    if (squad && !squad.ok) {
+      res.status(409).json({ ok: false, code: squad.code, error: squad.error });
+      return;
+    }
     const leaderParticipant: RallyParticipantDTO = {
       playerId: identity.uid,
       name: String(firstPart.name || body.leaderName || 'Stamm').trim().slice(0, 32) || 'Stamm',
       troops: cleanTroops,
       totalTroops,
-      power: Math.max(1, Math.round(Number(firstPart.power || computeRallyTroopPower(cleanTroops)))),
+      // Stärke aus dem Buch; die Zahl des Browsers zählt nur bei abgeschalteter Server-Wirtschaft
+      power: squad ? squad.power : Math.max(1, Math.round(Number(firstPart.power || computeRallyTroopPower(cleanTroops)))),
       joinedAt: nowMs,
       claimed: false,
+      reserved: true,
     };
     const rally: RallyDTO = {
       rallyId,
@@ -3342,12 +3364,18 @@ async function startServer() {
       res.status(409).json({ ok: false, error: 'Maximale Rally-Kapazität überschritten.' });
       return;
     }
+    const squad = checkRallySquad(identity.uid, cleanTroops, rally.target);
+    if (squad && !squad.ok) {
+      res.status(409).json({ ok: false, code: squad.code, error: squad.error });
+      return;
+    }
     const nextParticipant: RallyParticipantDTO = {
       playerId: identity.uid,
       name: String(body.participant?.name || 'Stamm').trim().slice(0, 32) || 'Stamm',
       troops: cleanTroops,
       totalTroops: joinCount,
-      power: Math.max(1, Math.round(Number(body.participant?.power || computeRallyTroopPower(cleanTroops)))),
+      power: squad ? squad.power : Math.max(1, Math.round(Number(body.participant?.power || computeRallyTroopPower(cleanTroops)))),
+      reserved: true,
       joinedAt: nowMs,
       claimed: false,
     };
@@ -3410,7 +3438,8 @@ async function startServer() {
       res.json({ ok: true, rally, alreadyHandled: true, serverTimeMs: nowMs });
       return;
     }
-    const outcome = rally.battleResult!.participantOutcomes[identity.uid];
+    const reserved = rally.participants.find((p) => p.playerId === identity.uid)?.reserved === true;
+    const outcome = { ...rally.battleResult!.participantOutcomes[identity.uid], troopsStayed: reserved };
     const updatedParticipants = rally.participants.map((p) =>
       p.playerId === identity.uid ? { ...p, claimed: true } : p
     );

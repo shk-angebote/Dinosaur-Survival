@@ -371,3 +371,8 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 
 `POST /api/v1/rallies/start`: Aus der Anfrage zählt beim Ziel nur `target.targetId`. Stärke, Lebenspunkte und Belohnung kommen aus der Boss-Liste (`WORLD_RALLY_TARGETS`) oder, bei `map_<Dino>_lv<Stufe>`, aus dem Dino der gemeinsamen Welt (`server/rallyTargets.ts`). Marsch- und Rückzeit (je 60 s) und Kapazität setzt der Server. Unbekannte Ziele: 409.
 Offen: Truppen und Kampfstärke der Teilnehmer meldet noch der Browser; Beute und Verluste bucht er ebenfalls selbst.
+
+### Rally-Truppen
+
+`POST /api/v1/rallies/start` und `/join`: Der Server prüft die Truppen gegen das Buch (frei = Dorf minus Jagd, Sammeln, Vulkan, andere Rallyes) und rechnet die Stärke selbst (Truppenstufen, VIP, Konter des Ziels; `server/rallyTroops.ts`). Zu wenig Soldaten: 409 `invalid_troops`. Die Soldaten bleiben im Dorf-Bestand und sind bis zur Abholung gebunden (`participant.reserved`). `/claim` liefert `outcome.troopsStayed`; dann zieht der Browser nur Verwundete und Gefallene ab (`shared/rallyReturn.ts`).
+Offen: Beute und Verluste bucht noch der Browser.

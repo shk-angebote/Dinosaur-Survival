@@ -207,6 +207,7 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
 
       setBusyId('start');
       try {
+        await bridge.requestEconomySync();
         const token = await bridge.getAuthToken().catch(() => null);
         // Erst Rally-Dokument schreiben (1 Write)
         const res = await startAllianceRally({
@@ -284,6 +285,7 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
       }
 
       try {
+        await bridge.requestEconomySync();
         const token = await bridge.getAuthToken().catch(() => null);
         const res = await joinAllianceRally({
           rally: params.rally,

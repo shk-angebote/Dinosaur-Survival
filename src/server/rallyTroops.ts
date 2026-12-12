@@ -1,0 +1,53 @@
+/**
+ * Rallye-Truppen: Der Server prüft sie gegen sein Buch und rechnet die Kampfstärke selbst. Reine Funktionen.
+ * Die Soldaten bleiben im Dorf-Bestand und sind bis zur Abholung gebunden (wie bei Jagd und Vulkan).
+ */
+import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
+import { computeRallyTroopPower, sanitizeRallyTroops, type RallyDTO, type RallyTargetDTO, type RallyTroopsDTO } from '../shared/rallyEngine.ts';
+import { TROOP_RULES, TROOP_TIER_RULES, TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
+import { homeTroops, vipTroopPowerPct } from './economyCombat.ts';
+import { awayTroops, type Reservation } from './economyGather.ts';
+
+/** Die Rallye benennt Truppenarten anders als das Dorf. */
+const RALLY_KEY: Record<TroopType, keyof RallyTroopsDTO> = { slinger: 'slinger', clubman: 'clubber', dinorider: 'rider' };
+
+export function rallyReservation(rallies: Iterable<RallyDTO>, uid: string): Reservation {
+  const troops: Record<TroopType, number> = { slinger: 0, clubman: 0, dinorider: 0 };
+  for (const rally of rallies) {
+    for (const p of rally.participants) {
+      if (p.playerId !== uid || !p.reserved || p.claimed) continue;
+      const own = sanitizeRallyTroops(p.troops);
+      for (const t of TROOP_TYPES) troops[t] += own[RALLY_KEY[t]];
+    }
+  }
+  return { heroIds: [], troops };
+}
+
+export function mergeReservations(a: Reservation, b: Reservation): Reservation {
+  const troops = { ...a.troops };
+  for (const t of TROOP_TYPES) troops[t] += b.troops[t];
+  return { heroIds: [...a.heroIds, ...b.heroIds], troops };
+}
+
+export type RallySquadCheck = { ok: true; troops: RallyTroopsDTO; power: number } | { ok: false; code: string; error: string };
+
+export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown, reserved: Reservation, target: RallyTargetDTO): RallySquadCheck {
+  if (!ledger.troops) return { ok: false, code: 'no_ledger_data', error: 'Truppen sind noch nicht abgeglichen.' };
+  const troops = sanitizeRallyTroops(troopsRaw as Partial<RallyTroopsDTO>);
+  const home = homeTroops(ledger);
+  const gone = awayTroops(ledger, reserved);
+  const unitPower: Partial<RallyTroopsDTO> = {};
+  for (const t of TROOP_TYPES) {
+    const key = RALLY_KEY[t];
+    if (troops[key] > Math.max(0, home[t] - gone[t])) return { ok: false, code: 'invalid_troops', error: 'Mehr Soldaten als verfügbar.' };
+    // Durchschnitt über alle Stufen im Dorf, ohne VIP (wie im Browser)
+    let sum = 0;
+    for (let tier = 1; tier <= 8; tier++) {
+      const count = Math.max(0, Math.floor(Number(ledger.troops.tiers[t]?.[tier]) || 0));
+      sum += count * Math.round(TROOP_RULES[t].powerPerUnit * (TROOP_TIER_RULES[tier]?.powerMult ?? 1));
+    }
+    unitPower[key] = home[t] > 0 ? Math.round(sum / home[t]) : TROOP_RULES[t].powerPerUnit;
+  }
+  if (troops.slinger + troops.rider + troops.clubber <= 0) return { ok: false, code: 'no_squad', error: 'Mindestens 1 Einheit erforderlich.' };
+  return { ok: true, troops, power: computeRallyTroopPower(troops, { unitPower, bonusPct: vipTroopPowerPct(ledger), target }) };
+}
