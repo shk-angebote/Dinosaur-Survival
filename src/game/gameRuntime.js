@@ -1,5 +1,6 @@
 /* eslint-disable */
 import { gameNow } from './gameClock';
+import { isSettlementActionAvailable } from '../shared/settlementActions';
 import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
 import { getWeatherAt } from '../shared/weather';
 import {
@@ -26241,6 +26242,11 @@ export function initGameRuntime(hooks = {}) {
           return { ok: false, message: slotMsg };
         }
         const kindAction = action === "reinforce" ? "reinforce" : action === "scout" ? "scout" : "attack";
+        if (!isSettlementActionAvailable(kindAction)) {
+          const soonMsg = "Angriff und Verstärkung auf andere Siedlungen kommen später.";
+          if (typeof showToast === "function") showToast(soonMsg, "warn");
+          return { ok: false, message: soonMsg };
+        }
         if (kindAction === "scout") {
           const cs = ensureCombatStats();
           cs.scoutAttempts = (cs.scoutAttempts || 0) + 1;

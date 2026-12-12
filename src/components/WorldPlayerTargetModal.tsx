@@ -358,6 +358,12 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
     }
   };
 
+  const comingSoon = t('target.comingSoon', undefined, 'kommt später');
+  const showComingSoon = () => {
+    setShareMenuOpen(false);
+    setFeedback({ kind: 'warn', text: t('target.comingSoonHint', undefined, 'Angriff und Verstärkung auf andere Siedlungen kommen später.') });
+  };
+
   const handleScoutClick = () => {
     setShareMenuOpen(false);
     const res = onDispatchAction('scout', target);
@@ -696,12 +702,9 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
               {isAlly ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    setShareMenuOpen(false);
-                    setFeedback(null);
-                    setMarchComposer('reinforce');
-                  }}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/55 bg-gradient-to-b from-emerald-600 to-emerald-800 px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_18px_rgba(16,185,129,0.28)] transition-transform hover:brightness-110 active:scale-[0.98]"
+                  onClick={showComingSoon}
+                  aria-disabled="true"
+                  className="opacity-55 flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/55 bg-gradient-to-b from-emerald-600 to-emerald-800 px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_18px_rgba(16,185,129,0.28)] transition-transform hover:brightness-110 active:scale-[0.98]"
                 >
                   <svg
                     width="16"
@@ -717,7 +720,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
                     <path d="M12 8v8M8 12h8" />
                   </svg>
-                  <span>{t('rally.confirmSendBtn', undefined, 'Verstärken')}</span>
+                  <span>{t('rally.confirmSendBtn', undefined, 'Verstärken')} · {comingSoon}</span>
                 </button>
               ) : (
                 <div className="grid grid-cols-2 gap-2.5">
@@ -767,12 +770,9 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => {
-                      setShareMenuOpen(false);
-                      setFeedback(null);
-                      setMarchComposer('attack');
-                    }}
-                    className="col-span-2 flex items-center justify-center gap-2 rounded-xl border border-red-400/60 bg-gradient-to-b from-red-600 to-red-800 px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_18px_rgba(220,38,38,0.32)] transition-transform hover:brightness-110 active:scale-[0.98]"
+                    onClick={showComingSoon}
+                    aria-disabled="true"
+                    className="col-span-2 opacity-55 flex items-center justify-center gap-2 rounded-xl border border-red-400/60 bg-gradient-to-b from-red-600 to-red-800 px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_18px_rgba(220,38,38,0.32)] transition-transform hover:brightness-110 active:scale-[0.98]"
                   >
                     <svg
                       width="16"
@@ -790,7 +790,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
                       <line x1="16" y1="16" x2="20" y2="20" />
                       <line x1="19" y1="21" x2="21" y2="19" />
                     </svg>
-                    <span>{t('target.attackBtn', undefined, 'Angreifen')}</span>
+                    <span>{t('target.attackBtn', undefined, 'Angreifen')} · {comingSoon}</span>
                   </button>
                 </div>
               )}
