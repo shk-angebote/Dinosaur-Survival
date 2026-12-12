@@ -115,6 +115,7 @@ import { PersistentWorldStore, VOLCANO_GUARDIAN_POWER } from './src/server/world
 import type { WorldDinoDTO } from './src/shared/worldDinos.ts';
 import { overlayLedgerOnState } from './src/server/saveOverlay.ts';
 import { importMode } from './src/server/economyImport.ts';
+import { evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
@@ -728,6 +729,7 @@ async function startServer() {
           heroResearchPct: Number(body.heroResearchPct) || 0,
           heroMarchPct: Number(body.heroMarchPct) || 0,
           volcanoMarchPct: Number(body.volcanoMarchPct) || 0,
+          reserved: volcanoReservation(worldStore.volcanoState, identity.uid),
           allowAdminGiftCodes: process.env.NODE_ENV !== 'production' || process.env.ENABLE_ADMIN_GIFT_CODES === 'true',
         },
         Date.now(),
@@ -1282,13 +1284,29 @@ async function startServer() {
     const settlement = worldStore.settlements.get(identity.uid);
     const tribeName =
       sanitizeText(body.tribeName || settlement?.tribeName || 'Glutstamm', 28) || 'Glutstamm';
-    const rawPower = Math.floor(Number(body.squadPower || 0));
+    // Kampfkraft und Trupp kommen aus dem Buch; die Zahlen der Anfrage zählen nur bei abgeschalteter Server-Wirtschaft
+    let checked: { heroIds: string[]; troops: { slinger: number; clubman: number; dinorider: number }; power: number } | null = null;
+    if (ECONOMY_AUTHORITY) {
+      const ledger = worldStore.getEconomyLedger(identity.uid);
+      const squad = ledger
+        ? evaluateVolcanoSquad(ledger, body.heroIds, body.troops, volcanoReservation(v, identity.uid), v.holderUid === identity.uid)
+        : ({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.' } as const);
+      if (!squad.ok) {
+        // 409 wie beim Schild: der Browser zeigt die Meldung an und schickt den Trupp zurück
+        res.status(409).json({ ok: false, won: false, code: squad.code, error: squad.error, attackerLossRate: 0, defenderLossRate: 0, volcano: v, serverTimeMs: nowMs });
+        return;
+      }
+      checked = squad;
+    }
+    const rawPower = checked ? checked.power : Math.floor(Number(body.squadPower || 0));
     if (!Number.isFinite(rawPower) || rawPower < 10) {
       res.status(400).json({ ok: false, error: 'Mindestens ein gültiger Kampftrupp erforderlich.' });
       return;
     }
     const squadPower = Math.max(10, Math.min(250000, rawPower));
-    const heroIds = Array.isArray(body.heroIds)
+    const heroIds = checked
+      ? checked.heroIds
+      : Array.isArray(body.heroIds)
       ? body.heroIds
           .slice(0, 3)
           .filter((id): id is string => isValidId(id))
@@ -1299,7 +1317,7 @@ async function startServer() {
           .map((n) => sanitizeText(n, 28))
           .filter(Boolean)
       : [];
-    const troops = {
+    const troops = checked?.troops ?? {
       slinger: Math.max(0, Math.min(20000, Math.floor(Number(body.troops?.slinger || 0)))),
       clubman: Math.max(0, Math.min(20000, Math.floor(Number(body.troops?.clubman || 0)))),
       dinorider: Math.max(0, Math.min(20000, Math.floor(Number(body.troops?.dinorider || 0)))),

@@ -1922,6 +1922,8 @@ class DinoMultiplayerBridge {
   }
 
   async attackVolcano(payload: Omit<VolcanoAttackRequest, 'tribeName'> & { tribeName?: string }): Promise<VolcanoAttackResponse | null> {
+    // Vorher abgleichen: Der Server prüft Helden und Soldaten gegen sein Buch
+    await this.requestEconomySync();
     const token = await this.getActiveBearerToken();
     if (!token) return null;
     try {

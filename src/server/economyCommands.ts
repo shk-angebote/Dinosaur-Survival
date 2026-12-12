@@ -60,7 +60,7 @@ import { sanitizeExplorationState } from './economyExploration.ts';
 import { applySummonHit, isEquippedAnywhere } from './economyHeroes.ts';
 import { buildExplorationSquad } from './economyCombat.ts';
 import { collectHunt, marketLevel, sanitizeWorld, startHunt, tickWorld } from './economyHunt.ts';
-import { collectGather, startGather } from './economyGather.ts';
+import { collectGather, startGather, type Reservation } from './economyGather.ts';
 import type { NodeWorld } from './nodeWorld.ts';
 import type { DinoWorld } from './dinoWorld.ts';
 import { claimMarketStamina } from '../shared/huntRules.ts';
@@ -110,6 +110,8 @@ export interface CommandContext {
   /** Helden- und Vulkan-Bonus auf das Marschtempo als Anteil (vorläufig vom Browser gemeldet, serverseitig begrenzt). */
   heroMarchPct?: number;
   volcanoMarchPct?: number;
+  /** Besatzung im Vulkan; wird vom Server gesetzt, nie vom Browser. */
+  reserved?: Reservation;
 }
 
 export const MAX_HERO_RESEARCH_BONUS = 0.5;
@@ -1153,7 +1155,8 @@ export function executeEconomyCommand(
       ledger,
       { marchId: command.expeditionId, dinoId: command.targetId, speciesId: globalDino ? globalDino.speciesId : command.speciesId, dinoLevel: globalDino ? globalDino.level : command.dinoLevel, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec },
       nowMs,
-      Math.random
+      Math.random,
+      ctx.reserved
     );
     if (!r.ok) return reject(ledger, completed, nowMs, r.code, r.error);
     if (globalDino) globalDino.engagedBy = { uid, marchId: r.job.id, arriveAt: r.job.arriveAt, victory: r.job.victory };
@@ -1181,7 +1184,8 @@ export function executeEconomyCommand(
       uid,
       { marchId: command.expeditionId, nodeId: command.targetId, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec },
       nowMs,
-      Math.random
+      Math.random,
+      ctx.reserved
     );
     if (!r.ok) return reject(ledger, completed, nowMs, r.code, r.error);
     return { ledger, response: snapshot(ledger, completed, nowMs) };

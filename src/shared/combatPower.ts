@@ -55,6 +55,28 @@ export interface SquadPower {
   vipPowerPct: number;
 }
 
+/** Vulkan-Trupp (PvP-Fähigkeiten, +15 % für den Herrscher). Entspricht calcGatherSquadPower. */
+export function volcanoSquadPower(
+  heroIds: string[],
+  troops: Partial<TroopCounts>,
+  heroes: Record<string, HeroStateDTO>,
+  gear: Record<string, GearItemDTO> | undefined,
+  vipPowerPct: number,
+  isRuler: boolean
+): number {
+  let heroBase = 0;
+  let pvpBonusPct = 0;
+  for (const id of heroIds) {
+    const h = heroes[id];
+    if (!h || !h.unlocked || !HERO_ROSTER[id]) continue;
+    heroBase += heroPower(id, h, gear);
+    for (const lv of h.skills.pvp) pvpBonusPct += Math.max(0, lv - 1) * 2.5;
+  }
+  let troopBase = 0;
+  for (const t of TROOP_TYPES) troopBase += Math.max(0, Math.floor(troops[t] || 0)) * TROOP_RULES[t].powerPerUnit;
+  return Math.round((heroBase + troopBase) * ((1 + (pvpBonusPct + vipPowerPct) / 100) * (isRuler ? 1.15 : 1)));
+}
+
 /** Jagd-/Erkundungs-Trupp (PvE). Entspricht calcHuntSquadPower. */
 export function huntSquadPower(
   heroIds: string[],

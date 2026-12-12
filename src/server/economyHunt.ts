@@ -14,7 +14,7 @@ import {
   regenStamina, resolveHunt,
 } from '../shared/huntRules.ts';
 import { evaluateHuntSquad, homeTroops } from './economyCombat.ts';
-import { awayHeroes, awayTroops, cleanGathers, marchCount } from './economyGather.ts';
+import { awayHeroes, awayTroops, cleanGathers, marchCount, type Reservation } from './economyGather.ts';
 
 const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const zeroTroops = (): Record<TroopType, number> => ({ slinger: 0, clubman: 0, dinorider: 0 });
@@ -104,7 +104,8 @@ export function startHunt(
   ledger: EconomyLedgerDTO,
   req: { marchId?: string; dinoId?: string; speciesId?: string; dinoLevel?: number; heroIds?: unknown; troops?: unknown; travelSec?: number },
   nowMs: number,
-  rand: () => number
+  rand: () => number,
+  reserved?: Reservation
 ): StartHuntResult {
   const w = ledger.world;
   if (!w) return { ok: false, code: 'no_world', error: 'Ausdauer ist noch nicht abgeglichen.' };
@@ -121,11 +122,11 @@ export function startHunt(
 
   // Helden und Truppen, die schon auf einer anderen Jagd sind, stehen nicht zur Verfügung.
   const heroIds = Array.isArray(req.heroIds) ? req.heroIds.filter((x): x is string => typeof x === 'string') : [];
-  const awayH = awayHeroes(ledger);
+  const awayH = awayHeroes(ledger, reserved);
   if (heroIds.some((id) => awayH.has(id))) return { ok: false, code: 'invalid_heroes', error: 'Ein Held ist bereits unterwegs.' };
   const wanted = cleanCounts(req.troops);
   const home = homeTroops(ledger);
-  const awayT = awayTroops(ledger);
+  const awayT = awayTroops(ledger, reserved);
   for (const t of TROOP_TYPES) {
     if (wanted[t] > Math.max(0, home[t] - awayT[t])) return { ok: false, code: 'invalid_troops', error: 'Mehr Soldaten als verfügbar.' };
   }

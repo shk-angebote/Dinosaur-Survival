@@ -1,0 +1,51 @@
+/**
+ * Vulkan-Angriff: Der Server prüft den Trupp gegen sein Buch und rechnet die Kampfkraft selbst. Reine Funktionen.
+ */
+import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
+import { MAX_SQUAD_HEROES, volcanoSquadPower, type TroopCounts } from '../shared/combatPower.ts';
+import { TROOP_TYPES } from '../shared/troopRules.ts';
+import { homeTroops, vipTroopPowerPct } from './economyCombat.ts';
+import { awayHeroes, awayTroops, type Reservation } from './economyGather.ts';
+
+/** Was als Besatzung im Vulkan steht; nur beim Herrscher selbst. */
+export function volcanoReservation(
+  volcano: { holderUid?: string | null; garrisonHeroIds?: string[] | null; garrisonTroops?: Partial<TroopCounts> | null },
+  uid: string
+): Reservation {
+  const own = volcano.holderUid === uid;
+  const troops: TroopCounts = { slinger: 0, clubman: 0, dinorider: 0 };
+  if (own) for (const t of TROOP_TYPES) troops[t] = Math.max(0, Math.floor(Number(volcano.garrisonTroops?.[t]) || 0));
+  return { heroIds: own ? [...(volcano.garrisonHeroIds ?? [])] : [], troops };
+}
+
+export type VolcanoSquadCheck =
+  | { ok: true; heroIds: string[]; troops: TroopCounts; power: number }
+  | { ok: false; code: string; error: string };
+
+export function evaluateVolcanoSquad(
+  ledger: EconomyLedgerDTO,
+  heroIdsRaw: unknown,
+  troopsRaw: unknown,
+  reserved: Reservation,
+  isRuler: boolean
+): VolcanoSquadCheck {
+  if (!ledger.heroes || !ledger.troops) return { ok: false, code: 'no_ledger_data', error: 'Helden/Truppen sind noch nicht abgeglichen.' };
+  const ids = Array.isArray(heroIdsRaw) ? heroIdsRaw.filter((x): x is string => typeof x === 'string') : [];
+  const away = awayHeroes(ledger, reserved);
+  if (ids.length > MAX_SQUAD_HEROES || new Set(ids).size !== ids.length || ids.some((id) => !ledger.heroes![id]?.unlocked || away.has(id))) {
+    return { ok: false, code: 'invalid_heroes', error: 'Ein Held ist nicht verfügbar.' };
+  }
+  const home = homeTroops(ledger);
+  const gone = awayTroops(ledger, reserved);
+  const src = troopsRaw && typeof troopsRaw === 'object' ? (troopsRaw as Record<string, unknown>) : {};
+  const troops: TroopCounts = { slinger: 0, clubman: 0, dinorider: 0 };
+  for (const t of TROOP_TYPES) {
+    const n = Math.floor(Number(src[t]) || 0);
+    if (n < 0 || n > Math.max(0, home[t] - gone[t])) return { ok: false, code: 'invalid_troops', error: 'Mehr Soldaten als verfügbar.' };
+    troops[t] = n;
+  }
+  if (ids.length === 0 && TROOP_TYPES.every((t) => troops[t] === 0)) {
+    return { ok: false, code: 'no_squad', error: 'Wähle mindestens einen Helden oder Soldaten.' };
+  }
+  return { ok: true, heroIds: ids, troops, power: volcanoSquadPower(ids, troops, ledger.heroes, ledger.gear, vipTroopPowerPct(ledger), isRuler) };
+}

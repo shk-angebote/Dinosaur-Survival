@@ -74,15 +74,22 @@ export function cleanGathers(raw: unknown): GatherJobDTO[] {
   return Array.isArray(raw) ? raw.map(cleanGather).filter((j): j is GatherJobDTO => !!j).slice(0, MAX_HUNT_MARCHES) : [];
 }
 
-/** Helden und Soldaten, die gerade auf einer Jagd oder einem Sammelzug sind. */
-export function awayHeroes(ledger: EconomyLedgerDTO): Set<string> {
-  const out = new Set<string>();
+/** Außerhalb des Buchs gebundene Helden und Soldaten (Besatzung im Vulkan). Setzt nur der Server. */
+export interface Reservation {
+  heroIds: string[];
+  troops: Record<TroopType, number>;
+}
+
+/** Helden und Soldaten, die gerade auf einer Jagd, einem Sammelzug oder in der Vulkan-Besatzung sind. */
+export function awayHeroes(ledger: EconomyLedgerDTO, reserved?: Reservation): Set<string> {
+  const out = new Set<string>(reserved?.heroIds ?? []);
   for (const j of ledger.world?.hunts ?? []) for (const h of j.heroIds) out.add(h);
   for (const j of ledger.world?.gathers ?? []) for (const h of j.heroIds) out.add(h);
   return out;
 }
-export function awayTroops(ledger: EconomyLedgerDTO): Record<TroopType, number> {
+export function awayTroops(ledger: EconomyLedgerDTO, reserved?: Reservation): Record<TroopType, number> {
   const out = zeroTroops();
+  if (reserved) for (const t of TROOP_TYPES) out[t] += reserved.troops[t];
   for (const j of ledger.world?.hunts ?? []) for (const t of TROOP_TYPES) out[t] += j.troops[t];
   for (const j of ledger.world?.gathers ?? []) for (const t of TROOP_TYPES) out[t] += j.troops[t];
   return out;
@@ -97,7 +104,8 @@ export function startGather(
   uid: string,
   req: { marchId?: string; nodeId?: string; heroIds?: unknown; troops?: unknown; travelSec?: number },
   nowMs: number,
-  rand: () => number
+  rand: () => number,
+  reserved?: Reservation
 ): StartGatherResult {
   const w = ledger.world;
   if (!w) return { ok: false, code: 'no_world', error: 'Ausdauer ist noch nicht abgeglichen.' };
@@ -117,7 +125,7 @@ export function startGather(
   // Helden: freigeschaltet, höchstens 3, keiner doppelt, keiner schon unterwegs
   const ids = Array.isArray(req.heroIds) ? req.heroIds.filter((x): x is string => typeof x === 'string') : [];
   if (ids.length > MAX_GATHER_HEROES || new Set(ids).size !== ids.length) return { ok: false, code: 'invalid_heroes', error: 'Ungültige Heldenauswahl.' };
-  const away = awayHeroes(ledger);
+  const away = awayHeroes(ledger, reserved);
   for (const id of ids) {
     const h = ledger.heroes[id];
     if (!h || !h.unlocked || !heroRoleLabel(id) || away.has(id)) return { ok: false, code: 'invalid_heroes', error: 'Ungültige Heldenauswahl.' };
@@ -125,7 +133,7 @@ export function startGather(
   // Soldaten: nicht mehr als im Dorf (abzüglich der unterwegs befindlichen)
   const wanted = cleanCounts(req.troops);
   const home = homeTroops(ledger);
-  const awayT = awayTroops(ledger);
+  const awayT = awayTroops(ledger, reserved);
   for (const t of TROOP_TYPES) {
     if (wanted[t] > Math.max(0, home[t] - awayT[t])) return { ok: false, code: 'invalid_troops', error: 'Mehr Soldaten als verfügbar.' };
   }

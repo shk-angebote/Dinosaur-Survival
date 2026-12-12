@@ -356,3 +356,12 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 - Bevor der Browser speichert oder abgleicht, vergleicht er einmal je Konto seinen Stand mit `GET /api/v1/player/save` (`src/shared/saveSync.ts`). Der Server-Stand gilt, wenn der Browser-Stand zu einem anderen Konto gehört, unberührt ist (neuer Browser) oder deutlich älter ist. Bis dahin: kein Speichern, kein Abgleich, keine Befehle, keine Siedlungsmeldung.
 - Ein neuer Browser setzt das Konto nicht mehr zurück (der automatische Server-Reset beim ersten Start ist entfernt, der bewusste Reset in den Einstellungen bleibt).
 - Berichte und Postfach liegen nicht im Spielstand und wandern weiterhin nicht auf ein anderes Gerät.
+
+### Vulkan-Angriff: Trupp und Kampfkraft vom Server
+
+`POST /api/v1/world/volcano/attack` (bei eingeschalteter Server-Wirtschaft):
+
+- `squadPower` aus der Anfrage wird ignoriert. Der Server rechnet die Kraft aus seinem Buch (`volcanoSquadPower`: Helden, Ausrüstung, Truppen, VIP, +15 % für den Herrscher).
+- Helden müssen freigeschaltet und frei sein, Soldaten im Dorf und nicht auf Jagd, Sammelzug oder in der Besatzung. Sonst 409 mit `code` (`no_ledger`, `invalid_heroes`, `invalid_troops`, `no_squad`).
+- Die Besatzung des Herrschers zählt auch bei `hunt_start` und `gather_start` als unterwegs.
+- Offen (Etappe 2): Verluste zieht weiterhin nur der Browser ab. Die Marschzeit bestimmt der Browser.
