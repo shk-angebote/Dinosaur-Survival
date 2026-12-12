@@ -6,7 +6,8 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { FileWorldPersistence, type WorldPersistence } from './worldPersistence.ts';
-import { sanitizeDinoWorld, settleDinos, type DinoWorld } from './dinoWorld.ts';
+import { buildExclusions, sanitizeDinoWorld, settleDinos, type DinoWorld } from './dinoWorld.ts';
+import { ensureBosses, sanitizeBossWorld, settleBosses, type BossWorld } from './bossWorld.ts';
 import { sanitizeNodeWorld, type NodeWorld } from './nodeWorld.ts';
 import { loadRallies, putRally, renameRallyPlayer } from './rallyStore.ts';
 import type { RallyDTO } from '../shared/rallyEngine.ts';
@@ -85,6 +86,7 @@ interface PersistedWorldSnapshot {
   dynamicSpawns?: WorldDynamicSpawnDTO[];
   /** Gemeinsame Dino-Welt (Aufgabe 10 C). */
   dinoWorld?: Record<string, unknown>;
+  bossWorld?: unknown;
   nodeWorld?: Record<string, unknown>;
   rallies?: RallyDTO[];
   volcanoState?: WorldVolcanoStateDTO;
@@ -184,6 +186,7 @@ export class PersistentWorldStore {
   readonly dynamicSpawns = new Map<string, WorldDynamicSpawnDTO>();
   /** Alle wilden Dinos der Welt: für alle Spieler dieselben, nur der Server verändert sie. */
   dinoWorld: DinoWorld = sanitizeDinoWorld(undefined, Date.now());
+  bossWorld: BossWorld = sanitizeBossWorld(undefined, Date.now());
   nodeWorld: NodeWorld = sanitizeNodeWorld(undefined);
   readonly trades = new Map<string, WorldTradeDTO>();
   /** Gruppenangriffe (Aufgabe 12a), mit der Weltdatei gespeichert. */
@@ -312,6 +315,7 @@ export class PersistentWorldStore {
       }
       if (isCurrentResetSnapshot) this.dinoWorld = sanitizeDinoWorld(parsed.dinoWorld, Date.now());
       if (isCurrentResetSnapshot) this.nodeWorld = sanitizeNodeWorld(parsed.nodeWorld);
+      if (isCurrentResetSnapshot) this.bossWorld = sanitizeBossWorld(parsed.bossWorld, Date.now());
       if (isCurrentResetSnapshot) this.rallies = loadRallies(parsed.rallies);
       if (Array.isArray(parsed.dynamicSpawns)) {
         for (const sp of parsed.dynamicSpawns.slice(-200)) {
@@ -469,6 +473,7 @@ export class PersistentWorldStore {
         dynamicSpawns: Array.from(this.dynamicSpawns.values()),
         dinoWorld: this.dinoWorld as unknown as Record<string, unknown>,
         nodeWorld: this.nodeWorld as unknown as Record<string, unknown>,
+        bossWorld: this.bossWorld,
         rallies: Array.from(this.rallies.values()),
         volcanoState: this.volcanoState,
         alliances: Array.from(this.alliances.values()),
@@ -511,10 +516,21 @@ export class PersistentWorldStore {
     }
   }
 
+  /** Bosse nach Serveralter anlegen, Rallye-Ausgänge übernehmen, neu setzen. true = etwas hat sich geändert. */
+  updateBossWorld(nowMs: number, unlockAll: boolean, rand: () => number = Math.random): boolean {
+    const settlements = Array.from(this.settlements.values()).map((s) => ({ tileX: Number(s.tileX) || 0, tileY: Number(s.tileY) || 0 }));
+    const exclusions = buildExclusions(this.dinoWorld, '', settlements, Object.values(this.nodeWorld));
+    const settled = settleBosses(this.bossWorld, (id) => this.rallies.get(id), nowMs, exclusions, rand);
+    const added = ensureBosses(this.bossWorld, nowMs, unlockAll, exclusions, rand);
+    if (settled || added) this.schedulePersist();
+    return settled || added;
+  }
+
   /** Angekommene Jagden abschließen (Sieg = Dino neu setzen). Gibt die geänderten Dinos zurück. */
   settleDinoWorld(nowMs: number, rand: () => number = Math.random): WorldDinoDTO[] {
     const settlements = Array.from(this.settlements.values()).map((s) => ({ tileX: Number(s.tileX) || 0, tileY: Number(s.tileY) || 0 }));
-    const changed = settleDinos(this.dinoWorld, nowMs, settlements, rand, Object.values(this.nodeWorld));
+    const nodesAndBosses = [...Object.values(this.nodeWorld), ...Object.values(this.bossWorld.bosses)];
+    const changed = settleDinos(this.dinoWorld, nowMs, settlements, rand, nodesAndBosses);
     if (changed.length > 0) this.schedulePersist();
     return changed;
   }

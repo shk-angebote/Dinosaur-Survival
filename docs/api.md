@@ -376,3 +376,7 @@ Offen: Truppen und Kampfstärke der Teilnehmer meldet noch der Browser; Beute un
 
 `POST /api/v1/rallies/start` und `/join`: Der Server prüft die Truppen gegen das Buch (frei = Dorf minus Jagd, Sammeln, Vulkan, andere Rallyes) und rechnet die Stärke selbst (Truppenstufen, VIP, Konter des Ziels; `server/rallyTroops.ts`). Zu wenig Soldaten: 409 `invalid_troops`. Die Soldaten bleiben im Dorf-Bestand und sind bis zur Abholung gebunden (`participant.reserved`). `/claim` liefert `outcome.troopsStayed`; dann zieht der Browser nur Verwundete und Gefallene ab (`shared/rallyReturn.ts`).
 `/claim` bucht Verluste (wie beim Vulkan, `mode: 'rally'` mit genauer Zahl Gefallener) und Beute (`pendingCredits`, ohne Stundenlimit) ins Buch und liefert `outcome.serverBooked`; beides kommt mit dem nächsten `/economy/sync` an. Offen: keine Wartezeit je Boss.
+
+### Boss-Dinos
+
+Bosse stehen auf der Weltkarte und sind nur per Allianz-Rallye angreifbar. Freischaltung nach Serveralter, Anzahl und Wartezeit: `src/shared/bossRules.ts`. `GET /api/v1/world/state` liefert `bosses` (nur sichtbare) und `nextUnlockAt`; Änderungen kommen als `world:bosses`. `POST /rallies/start`: `target.targetId` ist die Boss-Kennung (z. B. `boss_alpha_raptor_1`); 409 `no_boss` oder `boss_busy` (eine Rallye je Boss). Nach einem Sieg erscheint der Boss nach 30 Minuten an anderer Stelle. Test: Umgebungsvariable `BOSS_UNLOCK_ALL=true` schaltet alle Typen frei.

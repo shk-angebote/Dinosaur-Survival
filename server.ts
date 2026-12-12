@@ -117,7 +117,8 @@ import { overlayLedgerOnState } from './src/server/saveOverlay.ts';
 import { importMode } from './src/server/economyImport.ts';
 import { evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
-import { serverRallyTarget } from './src/server/rallyTargets.ts';
+import { bossRallyTarget, visibleBosses } from './src/server/bossWorld.ts';
+import { nextBossUnlockAt } from './src/shared/bossRules.ts';
 import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
 import { bookRallyReturn, evaluateRallySquad, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
 import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/settlementActions.ts';
@@ -317,6 +318,31 @@ async function startServer() {
     key: `node:${x.id}`, kind: 'node', id: x.id, xPct: x.xPct, yPct: x.yPct, resource: x.resource, level: x.level,
     capacity: x.capacity, remaining: x.remaining, spawnVersion: x.spawnVersion, updatedAt: x.updatedAt,
   });
+  // Atomar im Node-Event-Loop: erst evaluating, dann resolved
+  function resolveRally(rally: RallyDTO, nowMs: number): RallyDTO {
+    const evaluating: RallyDTO = { ...rally, status: 'evaluating' };
+    worldStore.saveRally(evaluating);
+    const { battleResult, updatedTarget } = evaluateRallyCombat(evaluating, nowMs);
+    const resolved: RallyDTO = { ...evaluating, status: 'resolved', battleResult, target: updatedTarget };
+    worldStore.saveRally(resolved);
+    broadcast({ type: 'rally:update', payload: resolved });
+    return resolved;
+  }
+
+  // Boss-Dinos: auch wenn niemand zuschaut, werden fällige Rallyes ausgewertet und die Bosse aktualisiert
+  const BOSS_UNLOCK_ALL = process.env.BOSS_UNLOCK_ALL === 'true';
+  const bossPayload = (nowMs: number) => ({
+    bosses: visibleBosses(worldStore.bossWorld),
+    nextUnlockAt: BOSS_UNLOCK_ALL ? null : nextBossUnlockAt(worldStore.bossWorld.startedAt, nowMs),
+  });
+  function updateBossesAndBroadcast(nowMs: number) {
+    for (const b of Object.values(worldStore.bossWorld.bosses)) {
+      const rally = b.rallyId ? worldStore.rallies.get(b.rallyId) : undefined;
+      if (rally && isRallyDueForResolution(rally, nowMs)) resolveRally(rally, nowMs);
+    }
+    if (worldStore.updateBossWorld(nowMs, BOSS_UNLOCK_ALL)) broadcast({ type: 'world:bosses', payload: bossPayload(nowMs) });
+  }
+
   function settleDinosAndBroadcast(nowMs: number) {
     for (const d of worldStore.settleDinoWorld(nowMs)) broadcast({ type: 'world:spawn_update', payload: dinoToSpawn(d) });
     for (const x of worldStore.settleNodeWorld(nowMs)) {
@@ -349,6 +375,7 @@ async function startServer() {
   function buildWorldSnapshot() {
     const nowMs = Date.now();
     settleDinosAndBroadcast(nowMs);
+    updateBossesAndBroadcast(nowMs);
     worldStore.pruneExpiredMarches(nowMs);
     const volcanoSync = worldStore.syncVolcanoCycle(nowMs);
     return {
@@ -363,6 +390,7 @@ async function startServer() {
       volcano: volcanoSync.state,
       alliances: worldStore.getAllianceSummaries(DEFAULT_ACTIVE_SERVER_ID),
       allianceNodes: worldStore.getAllianceNodes(),
+      ...bossPayload(nowMs),
     };
   }
 
@@ -388,7 +416,10 @@ async function startServer() {
     broadcast({ type: 'chat:message', payload: sysMsg });
   }
 
-  setInterval(() => settleDinosAndBroadcast(Date.now()), 3000);
+  setInterval(() => {
+    settleDinosAndBroadcast(Date.now());
+    updateBossesAndBroadcast(Date.now());
+  }, 3000);
 
   // Automatische 4-Wochen-Zyklus-Überwachung (Vulkan) & Allianz-Sammelstellen-Ernte
   setInterval(() => {
@@ -3269,12 +3300,13 @@ async function startServer() {
     }
     const nowMs = Date.now();
     // Stärke, Belohnung, Zeiten und Kapazität legt der Server fest; vom Browser zählt nur, welches Ziel gemeint ist
-    settleDinosAndBroadcast(nowMs);
-    const target = serverRallyTarget(body.target, worldStore.dinoWorld);
-    if (!target) {
-      res.status(409).json({ ok: false, error: 'Unbekanntes Rally-Ziel.' });
+    updateBossesAndBroadcast(nowMs);
+    const boss = bossRallyTarget(worldStore.bossWorld, body.target);
+    if (!boss.ok) {
+      res.status(409).json({ ok: false, code: boss.code, error: boss.error });
       return;
     }
+    const target = boss.target;
     const maxCap = DEFAULT_RALLY_MAX_CAPACITY;
     if (totalTroops > maxCap) {
       res.status(400).json({ ok: false, error: 'Truppenanzahl überschreitet Rally-Kapazität.' });
@@ -3325,6 +3357,10 @@ async function startServer() {
       battleResult: null,
     };
     worldStore.saveRally(rally);
+    // Ein Boss, eine Rallye
+    worldStore.bossWorld.bosses[target.targetId].rallyId = rally.rallyId;
+    updateBossesAndBroadcast(nowMs);
+    broadcast({ type: 'world:bosses', payload: bossPayload(nowMs) });
     broadcast({ type: 'rally:update', payload: rally });
     res.json({ ok: true, rally, serverTimeMs: nowMs });
   });
@@ -3406,18 +3442,7 @@ async function startServer() {
       res.json({ ok: true, rally, alreadyHandled: true, serverTimeMs: nowMs });
       return;
     }
-    // Atomar in single-threaded Node Event-Loop: erst evaluating, dann resolved
-    const evaluating: RallyDTO = { ...rally, status: 'evaluating' };
-    worldStore.saveRally(evaluating);
-    const { battleResult, updatedTarget } = evaluateRallyCombat(evaluating, nowMs);
-    const resolved: RallyDTO = {
-      ...evaluating,
-      status: 'resolved',
-      battleResult,
-      target: updatedTarget,
-    };
-    worldStore.saveRally(resolved);
-    broadcast({ type: 'rally:update', payload: resolved });
+    const resolved = resolveRally(rally, nowMs);
     res.json({ ok: true, rally: resolved, serverTimeMs: nowMs });
   });
 

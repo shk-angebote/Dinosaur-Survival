@@ -186,6 +186,19 @@ export interface TroopJobDTO {
 export type TroopTiersDTO = Record<'slinger' | 'clubman' | 'dinorider', Record<number, number>>;
 
 /** Verluste aus einer Server-Schlacht (Vulkan). Der Browser sortiert sie in Krankenzelt und Friedhof. */
+/** Boss-Dino auf der Weltkarte (nur per Allianz-Rallye angreifbar). */
+export interface BossDTO {
+  id: string;
+  typeId: string;
+  xPct: number;
+  yPct: number;
+  spawnVersion: number;
+  /** Läuft eine Rallye gegen ihn. */
+  rallyId?: string;
+  /** Besiegt: erscheint zu diesem Zeitpunkt an anderer Stelle neu. */
+  respawnAt?: number;
+}
+
 export interface TroopCasualtyDTO {
   id: string;
   /** infirmary: alle ins Krankenzelt; split: 5 % Gefallene; capacity: freie Betten, der Rest fällt; rally: genau `fallen` fallen. */
@@ -1019,6 +1032,9 @@ export interface WorldStateResponse {
   volcano?: WorldVolcanoStateDTO;
   alliances?: AllianceSummaryDTO[];
   allianceNodes?: WorldAllianceNodeDTO[];
+  /** Bosse, die gerade auf der Karte stehen, und die nächste Freischaltung. */
+  bosses?: BossDTO[];
+  nextUnlockAt?: number | null;
 }
 
 export interface TeleportRequest {
@@ -1077,6 +1093,7 @@ export type RealtimeEvent =
   | { type: 'world:node_occupant'; payload: { nodeId: string; occupant: WorldNodeOccupantDTO | null } }
   | { type: 'world:node_contest'; payload: WorldNodeContestResultDTO }
   | { type: 'world:spawn_update'; payload: WorldDynamicSpawnDTO }
+  | { type: 'world:bosses'; payload: { bosses: BossDTO[]; nextUnlockAt: number | null } }
   | { type: 'world:volcano'; payload: WorldVolcanoStateDTO }
   | { type: 'world:alliance_nodes'; payload: WorldAllianceNodeDTO[] }
   | { type: 'alliance:summary'; payload: AllianceSummaryDTO }
