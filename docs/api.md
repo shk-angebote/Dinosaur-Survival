@@ -350,3 +350,9 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 - Behoben (alter Fehler): Der Server-Start im Browser wartete beim Laden der Allianz auf sich selbst und wurde nie fertig. Dadurch liefen das Wiederherstellen des Server-Spielstands beim Start, der Diagnose-Knopf und Allianz-Aktionen, die auf den Start warten, ins Leere.
 - Cloud-Spielstände, die nur in Firestore liegen, werden nicht mehr geladen.
 - Offen: Ein neues Gerät überschreibt den Server-Spielstand mit seinem frischen Stand, weil "neuer gewinnt" nach der lokalen Uhrzeit entscheidet. Die Wirtschaftswerte bleiben durch das Server-Buch erhalten, Berichte und Postfach nicht.
+
+### Welcher Spielstand gilt beim Start
+
+- Bevor der Browser speichert oder abgleicht, vergleicht er einmal je Konto seinen Stand mit `GET /api/v1/player/save` (`src/shared/saveSync.ts`). Der Server-Stand gilt, wenn der Browser-Stand zu einem anderen Konto gehört, unberührt ist (neuer Browser) oder deutlich älter ist. Bis dahin: kein Speichern, kein Abgleich, keine Befehle, keine Siedlungsmeldung.
+- Ein neuer Browser setzt das Konto nicht mehr zurück (der automatische Server-Reset beim ersten Start ist entfernt, der bewusste Reset in den Einstellungen bleibt).
+- Berichte und Postfach liegen nicht im Spielstand und wandern weiterhin nicht auf ein anderes Gerät.

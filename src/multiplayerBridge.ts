@@ -47,6 +47,7 @@ import {
   signOutFirebase,
   subscribeAuth,
 } from './services/firebaseClient';
+import { decideSaveSync } from './shared/saveSync';
 import {
   fetchAlliances,
   fetchMyAlliance,
@@ -187,7 +188,8 @@ export interface BridgeCallbacks {
   onNodeContest?: (contest: WorldNodeContestResultDTO, myUid: string) => void;
   onChatUpdate?: (messages: WorldChatMessageDTO[]) => void;
   onTradeCompleted?: (trade: WorldTradeDTO, myUid: string) => void;
-  onCloudStateLoaded?: (cloudState: Record<string, unknown>, tribeName: string) => void;
+  /** Übernimmt den Server-Spielstand; false = nicht übernommen. */
+  onCloudStateLoaded?: (cloudState: Record<string, unknown>, tribeName: string) => boolean;
   getCurrentLocalState?: () => Record<string, unknown> | null;
   getCurrentSettlementMeta?: () => {
     bonfireLevel: number;
@@ -258,6 +260,9 @@ export interface EconomyAdapter {
   setLink(link: ServerLink, managed: boolean): void;
 }
 
+const SAVE_OWNER_KEY = 'glut_und_basalt_save_owner_uid';
+type SaveSyncResult = 'ready' | 'replaced' | 'wait' | 'failed';
+
 class DinoMultiplayerBridge {
   private callbacks: BridgeCallbacks = {};
   private firebaseUser: User | null = null;
@@ -307,6 +312,15 @@ class DinoMultiplayerBridge {
   private initialized = false;
   private listeners = new Set<() => void>();
   private pendingServerReset = false;
+  /** Konto, dessen Server-Spielstand schon mit dem Browser-Stand verglichen wurde. */
+  private saveSyncedUid: string | null = null;
+  private saveSyncPromise: Promise<SaveSyncResult> | null = null;
+  private migratingGuest = false;
+  private markAuthReady: () => void = () => {};
+  /** Erst wenn Firebase gemeldet hat, ob ein Google-Konto angemeldet ist, steht das Konto fest. */
+  private readonly authReady = new Promise<void>((resolve) => {
+    this.markAuthReady = resolve;
+  });
 
   private logSeq = 0;
   private logs: DiagnosticLogEntry[] = [];
@@ -660,7 +674,10 @@ class DinoMultiplayerBridge {
     // 2. Firebase Authentication abonnieren (Google-Konto, nur zur Anmeldung)
     this.unsubAuth = subscribeAuth((user) => {
       void this.handleAuthChanged(user);
+      this.markAuthReady();
     });
+    // Antwortet Firebase nicht (z. B. blockiert), geht es als Gast weiter
+    window.setTimeout(() => this.markAuthReady(), 5000);
 
     this.emitSession();
   }
@@ -724,39 +741,10 @@ class DinoMultiplayerBridge {
       await this.syncSocketAuth();
       await this.loadMyAlliance();
 
-      // Neueren Server-Spielstand derselben Reset-Version wiederherstellen (Gast und Google-Konto)
-      const saveToken = this.firebaseUser ? await this.getActiveBearerToken() : guestToken;
-      if (saveToken) {
-        try {
-          const srvSave = await fetchServerPlayerSave(saveToken);
-          const localState = this.callbacks.getCurrentLocalState?.();
-          const localLastTick = Number((localState as { lastTick?: number } | null)?.lastTick || 0);
-          const srvResetVersion = (
-            srvSave.save?.state as { resetVersion?: string } | undefined
-          )?.resetVersion;
-          const isValidCurrentSave =
-            !this.pendingServerReset &&
-            srvSave.ok &&
-            Boolean(srvSave.save?.state) &&
-            srvResetVersion === CLEAN_START_RESET_VERSION;
-
-          if (
-            isValidCurrentSave &&
-            srvSave.save &&
-            srvSave.save.updatedAt > localLastTick + 5000
-          ) {
-            this.tribeName = sanitizeTribeName(srvSave.save.tribeName, this.tribeName);
-            this.lastServerSaveAt = srvSave.save.updatedAt;
-            this.callbacks.onCloudStateLoaded?.(srvSave.save.state, this.tribeName);
-          } else if (localState) {
-            const shouldResetServer =
-              this.pendingServerReset ||
-              Boolean(srvSave.save && srvResetVersion !== CLEAN_START_RESET_VERSION);
-            await this.persistToServer(localState, saveToken, shouldResetServer);
-          }
-        } catch {
-          // ignore non-fatal save check
-        }
+      // Erst klären, welcher Spielstand gilt (Server oder Browser); vorher wird nichts gespeichert
+      if ((await this.ensureSaveSynced()) === 'ready') {
+        const localState = this.callbacks.getCurrentLocalState?.();
+        if (localState) await this.persistToServer(localState);
       }
 
       await this.pushCurrentSettlement(true);
@@ -970,6 +958,7 @@ class DinoMultiplayerBridge {
 
     this.diagnostics.authStatus = 'ok';
     this.diagnostics.authDetail = `Google (${user.email || user.uid.slice(0, 10)})`;
+    this.migratingGuest = true;
     this.pushLog(
       'success',
       'Auth',
@@ -1013,6 +1002,7 @@ class DinoMultiplayerBridge {
         this.pushLog('warn', 'API', 'Gast-Migration auf Server übersprungen', this.formatErrorDetail(err));
       }
     }
+    this.migratingGuest = false;
     await this.syncSocketAuth();
     await this.refreshMyAlliance();
 
@@ -1022,12 +1012,82 @@ class DinoMultiplayerBridge {
     this.emitSession();
   }
 
+  private ensureSaveSynced(): Promise<SaveSyncResult> {
+    if (!this.saveSyncPromise) {
+      this.saveSyncPromise = this.runSaveSync().finally(() => {
+        this.saveSyncPromise = null;
+      });
+    }
+    return this.saveSyncPromise;
+  }
+
+  private markSaveSynced(uid: string): void {
+    this.saveSyncedUid = uid;
+    try {
+      localStorage.setItem(SAVE_OWNER_KEY, uid);
+    } catch {
+      // ignore
+    }
+  }
+
+  /**
+   * Vergleicht einmal je Konto den Server-Spielstand mit dem im Browser. 'replaced' = der Server-Stand wurde übernommen,
+   * 'wait' = Konto steht noch nicht fest, 'failed' = Server nicht erreichbar.
+   */
+  private async runSaveSync(): Promise<SaveSyncResult> {
+    await this.authReady;
+    if (this.migratingGuest) return 'wait';
+    if (this.saveSyncedUid === this.getSession().uid) return 'ready';
+    const token = await this.getActiveBearerToken();
+    if (!token) return 'failed';
+    if (this.firebaseUser && !(await getFirebaseIdToken())) return 'failed';
+    const uid = this.getSession().uid;
+    const local = this.callbacks.getCurrentLocalState?.();
+    if (!local) return 'wait';
+    // Bewusster Neustart durch den Spieler: der Browser-Stand gilt
+    if (this.pendingServerReset) {
+      this.markSaveSynced(uid);
+      return 'ready';
+    }
+    try {
+      const remote = await fetchServerPlayerSave(token);
+      if (!remote.ok) return 'failed';
+      const version = (remote.save?.state as { resetVersion?: string } | undefined)?.resetVersion;
+      const server = remote.save?.state && version === CLEAN_START_RESET_VERSION ? remote.save : null;
+      let localOwner: string | null = null;
+      try {
+        localOwner = localStorage.getItem(SAVE_OWNER_KEY);
+      } catch {
+        // ignore
+      }
+      if (uid !== this.getSession().uid) return 'wait';
+      if (server && decideSaveSync({ server, local, localOwner, uid }) === 'take-server') {
+        // Noch wartende Speicherungen gehören zum alten Stand
+        if (this.saveTimer !== null) {
+          window.clearTimeout(this.saveTimer);
+          this.saveTimer = null;
+        }
+        const tribeName = sanitizeTribeName(server.tribeName, this.tribeName);
+        if (!this.callbacks.onCloudStateLoaded?.(server.state, tribeName)) return 'failed';
+        this.tribeName = tribeName;
+        this.lastServerSaveAt = server.updatedAt;
+        this.markSaveSynced(uid);
+        return 'replaced';
+      }
+      this.markSaveSynced(uid);
+      return 'ready';
+    } catch {
+      return 'failed';
+    }
+  }
+
   private async persistToServer(
     stateObj: Record<string, unknown>,
     tokenOverride?: string | null,
     isReset = false
   ): Promise<void> {
     if (!this.serverAvailable && !this.wsConnected) return;
+    if (!isReset && !this.pendingServerReset && (await this.ensureSaveSynced()) !== 'ready') return;
     const token = tokenOverride ?? (await this.getActiveBearerToken());
     if (!token) return;
     try {
@@ -1145,7 +1205,9 @@ class DinoMultiplayerBridge {
       : payload.power;
     let serverResp: TeleportResponse | null = null;
 
-    if (this.serverAvailable || this.wsConnected) {
+    // Vor dem Spielstand-Vergleich nichts melden, sonst überschreibt ein neues Gerät die Siedlung des Kontos
+    const mayPost = isReset || this.saveSyncedUid === session.uid;
+    if (mayPost && (this.serverAvailable || this.wsConnected)) {
       const token = await this.getActiveBearerToken();
       if (token) {
         try {
@@ -1783,13 +1845,23 @@ class DinoMultiplayerBridge {
         }
         return;
       }
+      // Erst muss feststehen, welcher Spielstand gilt: ein leerer Browser-Stand würde sonst als Ausgabe gebucht
+      const synced = await this.ensureSaveSynced();
+      if (synced === 'wait') return;
+      if (synced === 'failed') {
+        this.noteEconomyFailure();
+        return;
+      }
       const payload = adapter.getPayload();
       if (!payload) return;
+      const uid = this.getSession().uid;
       const token = await this.getActiveBearerToken();
       if (!token) {
         this.noteEconomyFailure();
         return;
       }
+      // Konto während des Wartens gewechselt: diesen Stand nicht mehr schicken
+      if (uid !== this.getSession().uid || this.saveSyncedUid !== uid) return;
       const res = await postEconomySync(token, payload);
       if (res && res.ok && res.authoritative) {
         this.economyFailures = 0;
@@ -1818,7 +1890,7 @@ class DinoMultiplayerBridge {
     return this.enqueueEconomy(async () => {
       await this.runEconomySyncInner();
       const token = await this.getActiveBearerToken();
-      if (!token || this.economyLink !== 'ok') {
+      if (!token || this.economyLink !== 'ok' || this.saveSyncedUid !== this.getSession().uid) {
         return { ok: false, backendUnavailable: true, error: 'Server nicht erreichbar.', serverTimeMs: gameNow() };
       }
       const res = await postEconomyCommand(token, command);

@@ -1324,7 +1324,6 @@ export function initGameRuntime(hooks = {}) {
 
         const CLEAN_START_RESET_VERSION = 'glut_basalt_clean_start_v4';
         const CLEAN_START_FLAG_KEY = 'glut_und_basalt_clean_reset_v4_done';
-        let pendingCleanResetMultiplayerSync = false;
 
         const INITIAL_GAME_STATE = Object.freeze({
           version: 3,
@@ -1856,7 +1855,6 @@ export function initGameRuntime(hooks = {}) {
               localStorage.removeItem('glut_basalt_local_rallies_v1');
               const freshResetState = createInitialState();
               localStorage.setItem(STORAGE_KEY, JSON.stringify(freshResetState));
-              pendingCleanResetMultiplayerSync = true;
               return null;
             }
             const raw = localStorage.getItem(STORAGE_KEY);
@@ -1866,7 +1864,6 @@ export function initGameRuntime(hooks = {}) {
             if (parsed.resetVersion !== CLEAN_START_RESET_VERSION) {
               const freshResetState = createInitialState();
               localStorage.setItem(STORAGE_KEY, JSON.stringify(freshResetState));
-              pendingCleanResetMultiplayerSync = true;
               return null;
             }
             const fresh = createInitialState();
@@ -24795,7 +24792,7 @@ export function initGameRuntime(hooks = {}) {
                   if (window.DinoMultiplayer && typeof window.DinoMultiplayer.saveToCloud === 'function') {
                     window.DinoMultiplayer.saveToCloud(state, true);
                   }
-                  return;
+                  return false;
                 }
                 try {
                   localStorage.setItem(STORAGE_KEY, JSON.stringify(cloudState));
@@ -24804,11 +24801,13 @@ export function initGameRuntime(hooks = {}) {
                     state = merged;
                     renderAll();
                     showToast(`Server-Spielstand für „${tribeName}“ geladen!`, 'ok');
+                    return true;
                   }
                 } catch {
                   // ignore
                 }
               }
+              return false;
             },
             getCurrentLocalState: () => state,
             getCurrentSettlementMeta: () => ({
@@ -24818,18 +24817,6 @@ export function initGameRuntime(hooks = {}) {
               tileY: state.homeTile.y
             })
           });
-
-          if (pendingCleanResetMultiplayerSync) {
-            pendingCleanResetMultiplayerSync = false;
-            if (typeof window.DinoMultiplayer.resetServerAndCloudState === 'function') {
-              window.DinoMultiplayer.resetServerAndCloudState(state, {
-                bonfireLevel: state.buildings.bonfire.level,
-                power: computeVillagePowerMp(),
-                tileX: state.homeTile.x,
-                tileY: state.homeTile.y
-              });
-            }
-          }
 
           // Alle 60 Sekunden Siedlungsstatus (Stufe/Macht/Position) auf gemeinsamer Weltkarte synchronisieren 
           setInterval(() => {
