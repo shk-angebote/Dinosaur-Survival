@@ -8,6 +8,7 @@
  * Glut, Moral, Bevölkerung, Gebäude und die Eingaben der Produktion kommen vorläufig vom Browser.
  */
 
+import { checkFreshImport } from './economyImport.ts';
 import { getVipRule } from '../shared/vipRules.ts';
 import type {
   DailyLoginDTO,
@@ -319,7 +320,7 @@ export interface ReconcileDiagnostics {
 
 export type ReconcileResult =
   | { ok: true; ledger: EconomyLedgerDTO; response: EconomySyncResponse; diagnostics: ReconcileDiagnostics }
-  | { ok: false; error: string };
+  | { ok: false; error: string; code?: string };
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
@@ -329,7 +330,7 @@ export function reconcileEconomy(
   rawClaims: unknown,
   uid: string,
   nowMs: number,
-  options: { authoritative: boolean }
+  options: { authoritative: boolean; importMode?: 'open' | 'fresh' }
 ): ReconcileResult {
   const snap = extractShadowSnapshot(stateBlob);
   if (!snap) return { ok: false, error: 'Ungültige Wirtschaftsdaten.' };
@@ -339,6 +340,11 @@ export function reconcileEconomy(
 
   // Erster Abgleich: Der gemeldete Stand wird einmalig übernommen, angemeldete Gutschriften sind darin enthalten.
   if (!prev) {
+    // M6b: Im Modus 'fresh' wird nur ein frischer Startstand übernommen
+    if (options.authoritative && options.importMode === 'fresh') {
+      const fresh = checkFreshImport(stateBlob);
+      if (!fresh.ok) return { ok: false, error: fresh.reason, code: 'import_rejected' };
+    }
     const ledger = ledgerFromSnapshot(snap, nowMs);
     if (options.authoritative) {
       ledger.build = report.build;

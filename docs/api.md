@@ -328,3 +328,11 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 
 - `POST /api/v1/player/save` speichert weiter den Browser-Spielstand (Profil, Anzeige-Daten, Berichte), aber die Wirtschaftswerte darin (Ressourcen, Glut, Moral, Bewohner, Gebäudestufen und Arbeiter, Saphire, Inventar, VIP-Punkte, Ausdauer) werden beim Speichern und beim Laden (`GET /api/v1/player/save`) aus dem Server-Buch überschrieben, sobald der Spieler eines hat (`src/server/saveOverlay.ts`). Ein gefälschter Spielstand ändert nichts, ein zweites Gerät bekommt die echten Werte. Mit `ECONOMY_AUTHORITY=false` bleibt alles wie früher.
 - Noch nicht abgedeckt: Truppen, Helden und Ausrüstung im gespeicherten Spielstand (der Browser korrigiert sie beim ersten Abgleich aus dem Buch). Offen ist M6b: Erstübernahme des Spielstands beim allerersten Abgleich begrenzen.
+
+### M6b: Erstübernahme begrenzen (`ECONOMY_IMPORT`)
+
+- Beim allerersten `POST /api/v1/economy/sync` eines Kontos übernimmt der Server den gemeldeten Stand als Startbuch. Umgebungsvariable `ECONOMY_IMPORT`:
+  - `open`: alles wird übernommen (Standard lokal und in der Entwicklung, vorhandene Spielstände laufen weiter).
+  - `fresh`: nur ein frischer Startstand wird übernommen (Standard bei `NODE_ENV=production`). Obergrenzen in `FRESH_LIMITS` (`src/server/economyImport.ts`): Rohstoffe Start+1500, 50 Saphire, 100 VIP-Punkte, 20 Truppen, 1 Held bis Stufe 5, Gebäudestufen höchstens 2 (Summe 6), Gegenstände je 20 (Summe 200), 12 Bewohner, Ausdauer 300, 10 Ausrüstungsteile.
+  - Wird abgelehnt, antwortet der Server `403 { code: 'import_rejected', error }`. Folgeabgleiche prüfen nicht neu (dort gelten die Obergrenzen für Gutschriften).
+- Offen: Der Browser zeigt bei dieser Ablehnung noch den Sperrbildschirm „Server nicht erreichbar“ statt einer eigenen Meldung.

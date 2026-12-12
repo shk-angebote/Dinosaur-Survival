@@ -114,6 +114,7 @@ import {
 import { PersistentWorldStore, VOLCANO_GUARDIAN_POWER } from './src/server/worldStore.ts';
 import type { WorldDinoDTO } from './src/shared/worldDinos.ts';
 import { overlayLedgerOnState } from './src/server/saveOverlay.ts';
+import { importMode } from './src/server/economyImport.ts';
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
@@ -611,10 +612,10 @@ async function startServer() {
         body.claims,
         identity.uid,
         nowMs,
-        { authoritative: ECONOMY_AUTHORITY }
+        { authoritative: ECONOMY_AUTHORITY, importMode: importMode() }
       );
       if (!result.ok) {
-        res.status(400).json({ ok: false, error: result.error });
+        res.status(result.code === 'import_rejected' ? 403 : 400).json({ ok: false, error: result.error, code: result.code });
         return;
       }
       worldStore.setEconomyLedger(identity.uid, result.ledger);
