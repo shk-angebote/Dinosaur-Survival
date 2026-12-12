@@ -1,0 +1,5 @@
+# Ablegen als /etc/caddy/Caddyfile. spiel.example.org durch die eigene Adresse ersetzen.
+# Caddy holt das HTTPS-Zertifikat selbst und leitet auch den WebSocket (/ws) weiter.
+spiel.example.org {
+	reverse_proxy 127.0.0.1:3000
+}

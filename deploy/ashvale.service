@@ -1,0 +1,16 @@
+# Ablegen als /etc/systemd/system/ashvale.service
+[Unit]
+Description=Ashvale Tribes Spielserver
+After=network.target
+
+[Service]
+User=ashvale
+WorkingDirectory=/opt/ashvale
+# Enthält GAME_SESSION_SECRET und weitere Einstellungen (Vorlage: deploy/ashvale.env.example)
+EnvironmentFile=/etc/ashvale.env
+ExecStart=/usr/bin/npm start
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
