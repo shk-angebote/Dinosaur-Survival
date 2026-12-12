@@ -8,6 +8,8 @@ import { fileURLToPath } from 'url';
 import { FileWorldPersistence, type WorldPersistence } from './worldPersistence.ts';
 import { sanitizeDinoWorld, settleDinos, type DinoWorld } from './dinoWorld.ts';
 import { sanitizeNodeWorld, type NodeWorld } from './nodeWorld.ts';
+import { loadRallies, putRally, renameRallyPlayer } from './rallyStore.ts';
+import type { RallyDTO } from '../shared/rallyEngine.ts';
 import { resolveNodeArrivals } from './nodeArrivals.ts';
 import type { WorldNodeDTO } from '../shared/worldNodes.ts';
 import type { WorldDinoDTO } from '../shared/worldDinos.ts';
@@ -84,6 +86,7 @@ interface PersistedWorldSnapshot {
   /** Gemeinsame Dino-Welt (Aufgabe 10 C). */
   dinoWorld?: Record<string, unknown>;
   nodeWorld?: Record<string, unknown>;
+  rallies?: RallyDTO[];
   volcanoState?: WorldVolcanoStateDTO;
   alliances?: AllianceDTO[];
   allianceChats?: Record<string, AllianceChatMessageDTO[]>;
@@ -183,6 +186,8 @@ export class PersistentWorldStore {
   dinoWorld: DinoWorld = sanitizeDinoWorld(undefined, Date.now());
   nodeWorld: NodeWorld = sanitizeNodeWorld(undefined);
   readonly trades = new Map<string, WorldTradeDTO>();
+  /** Gruppenangriffe (Aufgabe 12a), mit der Weltdatei gespeichert. */
+  rallies = new Map<string, RallyDTO>();
   readonly chatHistory: WorldChatMessageDTO[] = [];
   readonly playerSaves = new Map<string, PersistedPlayerSave>();
   /** Wirtschaftsbuch pro Spieler (M2b): maßgeblicher Rohstoffbestand. */
@@ -307,6 +312,7 @@ export class PersistentWorldStore {
       }
       if (isCurrentResetSnapshot) this.dinoWorld = sanitizeDinoWorld(parsed.dinoWorld, Date.now());
       if (isCurrentResetSnapshot) this.nodeWorld = sanitizeNodeWorld(parsed.nodeWorld);
+      if (isCurrentResetSnapshot) this.rallies = loadRallies(parsed.rallies);
       if (Array.isArray(parsed.dynamicSpawns)) {
         for (const sp of parsed.dynamicSpawns.slice(-200)) {
           if (sp && sp.kind !== 'dino' && sp.kind !== 'node' && typeof sp.key === 'string' && typeof sp.id === 'string' && typeof sp.xPct === 'number') {
@@ -463,6 +469,7 @@ export class PersistentWorldStore {
         dynamicSpawns: Array.from(this.dynamicSpawns.values()),
         dinoWorld: this.dinoWorld as unknown as Record<string, unknown>,
         nodeWorld: this.nodeWorld as unknown as Record<string, unknown>,
+        rallies: Array.from(this.rallies.values()),
         volcanoState: this.volcanoState,
         alliances: Array.from(this.alliances.values()),
         allianceChats: allianceChatsObj,
@@ -510,6 +517,11 @@ export class PersistentWorldStore {
     const changed = settleDinos(this.dinoWorld, nowMs, settlements, rand, Object.values(this.nodeWorld));
     if (changed.length > 0) this.schedulePersist();
     return changed;
+  }
+
+  saveRally(rally: RallyDTO): void {
+    putRally(this.rallies, rally);
+    this.schedulePersist();
   }
 
   /** Leere Sammelstellen, deren Zeit abgelaufen ist, neu setzen. Gibt die geänderten Stellen zurück. */
@@ -792,6 +804,8 @@ export class PersistentWorldStore {
       }
       this.playerSaves.delete(guestUid);
     }
+
+    renameRallyPlayer(this.rallies, guestUid, verifiedUid);
 
     let migratedVolcano = false;
     if (this.volcanoState.holderUid === guestUid) {

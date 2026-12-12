@@ -3165,10 +3165,13 @@ async function startServer() {
     });
   });
 
-  // ==================== 18. ALLIANZ-RALLIES (GAST-/SERVER-FALLBACK) ====================
-  const ralliesStore = new Map<string, RallyDTO>();
-
-  app.get('/api/v1/rallies', (req, res) => {
+  // ==================== 18. ALLIANZ-RALLIES (gespeichert in der Weltdatei) ====================
+  app.get('/api/v1/rallies', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
     const serverId =
       typeof req.query.serverId === 'string' && req.query.serverId.trim()
         ? req.query.serverId.trim().slice(0, 64)
@@ -3179,7 +3182,7 @@ async function startServer() {
       res.json({ ok: true, rallies: [], serverTimeMs: Date.now() });
       return;
     }
-    const list = Array.from(ralliesStore.values())
+    const list = Array.from(worldStore.rallies.values())
       .filter((r) => r.serverId === serverId && r.allianceId === allianceId)
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(0, 30);
@@ -3256,11 +3259,7 @@ async function startServer() {
       participants: [leaderParticipant],
       battleResult: null,
     };
-    ralliesStore.set(rally.rallyId, rally);
-    if (ralliesStore.size > 120) {
-      const oldestKey = ralliesStore.keys().next().value;
-      if (oldestKey) ralliesStore.delete(oldestKey);
-    }
+    worldStore.saveRally(rally);
     broadcast({ type: 'rally:update', payload: rally });
     res.json({ ok: true, rally, serverTimeMs: nowMs });
   });
@@ -3272,7 +3271,7 @@ async function startServer() {
       return;
     }
     const body = (req.body || {}) as { rallyId?: string; participant?: Partial<RallyParticipantDTO> };
-    const rally = typeof body.rallyId === 'string' ? ralliesStore.get(body.rallyId) : undefined;
+    const rally = typeof body.rallyId === 'string' ? worldStore.rallies.get(body.rallyId) : undefined;
     if (!rally) {
       res.status(404).json({ ok: false, error: 'Rally nicht gefunden.' });
       return;
@@ -3310,7 +3309,7 @@ async function startServer() {
       currentTroopCount: rally.currentTroopCount + joinCount,
       participants: [...rally.participants, nextParticipant],
     };
-    ralliesStore.set(updated.rallyId, updated);
+    worldStore.saveRally(updated);
     broadcast({ type: 'rally:update', payload: updated });
     res.json({ ok: true, rally: updated, serverTimeMs: nowMs });
   });
@@ -3322,7 +3321,7 @@ async function startServer() {
       return;
     }
     const body = (req.body || {}) as { rallyId?: string };
-    const rally = typeof body.rallyId === 'string' ? ralliesStore.get(body.rallyId) : undefined;
+    const rally = typeof body.rallyId === 'string' ? worldStore.rallies.get(body.rallyId) : undefined;
     if (!rally) {
       res.status(404).json({ ok: false, error: 'Rally nicht gefunden.' });
       return;
@@ -3334,7 +3333,7 @@ async function startServer() {
     }
     // Atomar in single-threaded Node Event-Loop: erst evaluating, dann resolved
     const evaluating: RallyDTO = { ...rally, status: 'evaluating' };
-    ralliesStore.set(rally.rallyId, evaluating);
+    worldStore.saveRally(evaluating);
     const { battleResult, updatedTarget } = evaluateRallyCombat(evaluating, nowMs);
     const resolved: RallyDTO = {
       ...evaluating,
@@ -3342,7 +3341,7 @@ async function startServer() {
       battleResult,
       target: updatedTarget,
     };
-    ralliesStore.set(resolved.rallyId, resolved);
+    worldStore.saveRally(resolved);
     broadcast({ type: 'rally:update', payload: resolved });
     res.json({ ok: true, rally: resolved, serverTimeMs: nowMs });
   });
@@ -3354,7 +3353,7 @@ async function startServer() {
       return;
     }
     const body = (req.body || {}) as { rallyId?: string };
-    const rally = typeof body.rallyId === 'string' ? ralliesStore.get(body.rallyId) : undefined;
+    const rally = typeof body.rallyId === 'string' ? worldStore.rallies.get(body.rallyId) : undefined;
     if (!rally) {
       res.status(404).json({ ok: false, error: 'Rally nicht gefunden.' });
       return;
@@ -3369,7 +3368,7 @@ async function startServer() {
       p.playerId === identity.uid ? { ...p, claimed: true } : p
     );
     const updated: RallyDTO = { ...rally, participants: updatedParticipants };
-    ralliesStore.set(updated.rallyId, updated);
+    worldStore.saveRally(updated);
     broadcast({ type: 'rally:update', payload: updated });
     res.json({ ok: true, rally: updated, outcome, serverTimeMs: nowMs });
   });

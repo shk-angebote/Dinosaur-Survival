@@ -336,3 +336,10 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
   - `fresh`: nur ein frischer Startstand wird übernommen (Standard bei `NODE_ENV=production`). Obergrenzen in `FRESH_LIMITS` (`src/server/economyImport.ts`): Rohstoffe Start+1500, 50 Saphire, 100 VIP-Punkte, 20 Truppen, 1 Held bis Stufe 5, Gebäudestufen höchstens 2 (Summe 6), Gegenstände je 20 (Summe 200), 12 Bewohner, Ausdauer 300, 10 Ausrüstungsteile.
   - Wird abgelehnt, antwortet der Server `403 { code: 'import_rejected', error }`. Folgeabgleiche prüfen nicht neu (dort gelten die Obergrenzen für Gutschriften).
 - Offen: Der Browser zeigt bei dieser Ablehnung noch den Sperrbildschirm „Server nicht erreichbar“ statt einer eigenen Meldung.
+
+### Aufgabe 12a: Gruppenangriffe (Rallies) dauerhaft
+
+- Rallies liegen jetzt im `worldStore` (`src/server/rallyStore.ts`) und werden mit der Weltdatei gespeichert (höchstens 120, die ältesten fallen weg). Ein Server-Neustart verliert keine laufenden Angriffe mehr.
+- `GET /api/v1/rallies` braucht jetzt eine Anmeldung (Bearer), ohne Token `401`.
+- Wird ein Gast-Konto zu einem angemeldeten Konto, ziehen Anführerschaft, Teilnahme und Beute mit.
+- Noch offen: Die gemeldeten Truppen einer Rally werden nicht gegen das Server-Buch geprüft.
