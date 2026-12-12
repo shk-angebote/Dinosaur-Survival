@@ -314,3 +314,12 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
   - Stelle inzwischen neu gesetzt (`nodeVersion` stimmt nicht mehr): der Trupp kehrt mit leeren Händen heim.
 - Das Ergebnis steht in `job.contest` (Rolle, Sieg, beide Kampfkräfte, Verlustrate, Gegner), für beide Seiten. Verluste und Verletzte meldet der Browser weiterhin selbst.
 - `gather_collect` ist erst nach der Auswertung und Rückkehr möglich.
+
+### Etappe D4: Browser benutzt die Server-Sammelstellen
+
+- Der Browser startet Sammelzüge nur noch mit `gather_start` und holt sie mit `gather_collect` ab. Phasen (Marsch, Besetzen, Sammeln, Rückmarsch) leitet er aus dem Server-Auftrag ab (`world.gathers`), er rechnet keine Menge und keine Zeit selbst.
+- Sammeln braucht mindestens einen Helden oder Soldaten (Dorfbewohner-Sammeln entfällt, Entscheidung des Auftraggebers).
+- Stellen (Ort, Rohstoff, Stufe, Vorrat) kommen aus `dynamicSpawns` (`kind: 'node'`) und gelten mit Serververbindung immer. Besetzer meldet der Server als `world:node_occupant`, abgeleitet aus dem laufenden Sammelzug.
+- Kampfberichte (Postfach, Hinweis, Verletzte) entstehen im Browser aus `job.contest`.
+- Gesperrt (403 `server_managed`): `POST /api/v1/world/node/occupy` und `POST /api/v1/world/spawn/relocate` (Dinos und Sammelstellen).
+- Ein neuer Trupp zur selben Stelle ist erst möglich, wenn der eigene dort fertig gesammelt hat (er muss nicht abgeholt sein).

@@ -302,3 +302,12 @@ test('Kampf: bei gleicher Kraft entscheidet der Glücksfaktor (±12 %), nie die 
   assert.equal(w.job('b', 'gb').contest!.won, true, 'Gleichstand geht an den Angreifer');
   assert.equal(w.job('b', 'gb').contest!.ownPower, w.job('a', 'g1').contest!.ownPower);
 });
+
+test('Eigener Trupp: wartet ein fertiger, noch nicht abgeholter Trupp an der Stelle, darf ein neuer starten', () => {
+  const w = world('a');
+  w.cmd('a', start({ targetId: 'stone_se', huntTroops: { slinger: 5 }, travelSec: 20 }), T0 + 1000);
+  w.settle(T0 + 1000 + 20_000);
+  const j = w.job('a', 'g1');
+  assert.equal(w.cmd('a', start({ expeditionId: 'g2', targetId: 'stone_se', huntTroops: { slinger: 5 } }), j.arriveAt + 1000).code, 'node_own_busy', 'sammelt noch');
+  assert.equal(w.cmd('a', start({ expeditionId: 'g2', targetId: 'stone_se', huntTroops: { slinger: 5 } }), j.gatherEndsAt + 1000).ok, true, 'fertig, nur noch nicht abgeholt');
+});

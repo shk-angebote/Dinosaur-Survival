@@ -2876,6 +2876,10 @@ export function initGameRuntime(hooks = {}) {
           state.stamina = Math.max(0, Number(resp.world.stamina) || 0);
           state.staminaRegenAt = Math.max(0, Math.floor(Number(resp.world.staminaRegenAt) || 0));
           state.marketClaimAt = Math.max(0, Math.floor(Number(resp.world.marketClaimAt) || 0));
+          // Aufgabe 10 D4: Sammelzüge gehören dem Server; der Browser leitet die Marsch-Phasen daraus ab (syncServerGatherMarch).
+          state.serverGathers = {};
+          for (const g of Array.isArray(resp.world.gathers) ? resp.world.gathers : []) state.serverGathers[g.id] = g;
+          state.serverGathersKnown = true;
           return true;
         }
 
@@ -6378,9 +6382,12 @@ export function initGameRuntime(hooks = {}) {
             if (sp.kind === 'node') {
               const nState = getWorldNodeState(sp.id);
               if (!nState) continue;
-              if ((sp.updatedAt || 0) <= (nState.updatedAt || 0)) continue;
+              // Aufgabe 10 D4: Die Sammelstellen gehören dem Server. Mit Serververbindung gilt sein Stand (Ort, Rohstoff, Stufe, Vorrat) immer.
+              const newerNode = (sp.updatedAt || 0) > (nState.updatedAt || 0) || (sp.spawnVersion || 0) > (nState.spawnVersion || 0);
+              if (!isServerManaged() && !newerNode) continue;
               const nextRes = sp.resource && RESOURCE_LABELS[sp.resource] ? sp.resource : nState.resource;
               const nextLvl = Math.max(1, Math.min(10, Number(sp.level || nState.level || 1)));
+              const moved = Number(sp.xPct) !== nState.xPct || Number(sp.yPct) !== nState.yPct || nextRes !== nState.resource || nextLvl !== nState.level;
               const meta = buildNodeMetadataForSpot(nextRes, nextLvl);
               nState.xPct = Number(sp.xPct);
               nState.yPct = Number(sp.yPct);
@@ -6390,8 +6397,12 @@ export function initGameRuntime(hooks = {}) {
               nState.capacity = Number(sp.capacity || meta.capacity);
               nState.remaining = Number(sp.remaining ?? nState.capacity);
               nState.respawnAt = 0;
+              nState.spawnVersion = Number(sp.spawnVersion || 0);
               nState.updatedAt = Number(sp.updatedAt || gameNow());
-              changed = true;
+              if (moved) {
+                changed = true;
+                if (openSheet && openSheet.type === 'worldNode' && openSheet.id === sp.id && !getActiveMarchForNode(sp.id)) closeSheet();
+              }
             } else if (sp.kind === 'dino') {
               // Aufgabe 10 C3: Die Dino-Welt gehört dem Server. Mit Serververbindung gilt sein Stand immer, auch gegen alte lokale Werte.
               const dState = getWorldDinoState(sp.id);
@@ -7171,7 +7182,7 @@ export function initGameRuntime(hooks = {}) {
           const info = getWorldNodeInfo(nodeId);
           if (!info) return;
           const nState = getWorldNodeState(nodeId);
-          if (nState.remaining <= 0) {
+          if (nState.remaining <= 0 && !getEnemyNodeOccupant(nodeId)) {
             SoundFX.play('error');
             showToast('Diese Sammelstelle ist bereits erschöpft.', 'warn');
             return;
@@ -7208,9 +7219,10 @@ export function initGameRuntime(hooks = {}) {
           const usingCombatSquad = validHeroes.length > 0 || totalSoldiers > 0;
           const workersNeeded = usingCombatSquad ? 0 : info.workersNeeded;
 
-          if (!usingCombatSquad && getFreePop() < workersNeeded) {
+          // Sammeln braucht einen Kampftrupp (Helden/Soldaten): Sammelstellen werden bekämpft und verteidigt, Dorfbewohner allein reichen nicht.
+          if (!usingCombatSquad) {
             SoundFX.play('error');
-            showToast(`Wähle Helden/Soldaten oder stelle ${workersNeeded} freie Dorfbewohner bereit.`, 'err');
+            showToast('Wähle mindestens einen Helden oder Soldaten für den Sammeltrupp.', 'err');
             return;
           }
 
@@ -7227,6 +7239,10 @@ export function initGameRuntime(hooks = {}) {
           const carryCap = computeGatherCarryCapacity(info, validHeroes, sendTroops);
           const targetAmount = Math.min(nState.remaining, carryCap);
           const gatherSec = getWorldGatherDurationSec(info, targetAmount, validHeroes, sendTroops);
+          if (isServerManaged()) {
+            launchWorldGatherManaged(info, nodePos, travelSec, gatherSec, validHeroes, sendTroops, totalSoldiers, enemyOcc);
+            return;
+          }
           const powerInfo = computeGatherSquadPower(validHeroes, sendTroops, workersNeeded);
 
           const gatherId = `wm_${now}_${Math.floor(Math.random() * 999)}`;
@@ -7283,6 +7299,231 @@ export function initGameRuntime(hooks = {}) {
           }
           saveState();
           renderAll();
+        }
+
+        // Aufgabe 10 D4: Sammeln läuft über den Server. Start = Befehl gather_start, Abholen = gather_collect, Kämpfe entscheidet der Server.
+        function launchWorldGatherManaged(info, nodePos, travelSec, gatherSecEstimate, heroes, troops, totalSoldiers, enemyOcc) {
+          if (buildCommandBusy) return;
+          const now = gameNow();
+          const marchId = `wm_${now}_${Math.floor(Math.random() * 999)}`;
+          buildCommandBusy = true;
+          runServerCommand(
+            { type: 'gather_start', expeditionId: marchId, targetId: info.id, huntTroops: { ...troops }, itemIds: [...heroes], travelSec },
+            (resp) => {
+              if (!resp.ok) return;
+              const job = ((resp.world && resp.world.gathers) || []).find((j) => j.id === marchId);
+              if (!job) return;
+              state.worldMarches.push({
+                id: marchId,
+                kind: 'gather',
+                serverGather: true,
+                nodeId: info.id,
+                targetName: info.name,
+                targetResource: info.resource,
+                targetLevel: info.level,
+                targetX: nodePos.xPct,
+                targetY: nodePos.yPct,
+                workers: 0,
+                heroes: [...job.heroIds],
+                troops: { ...job.troops },
+                squadPower: job.squadPower,
+                phase: 'marching_out',
+                startedAt: now,
+                phaseEndsAt: job.arriveAt,
+                travelSec,
+                gatherSec: gatherSecEstimate,
+                targetAmount: 0,
+                carriedAmount: 0,
+                arrivalPending: false
+              });
+              applyServerEconomy(resp);
+            }
+          )
+            .then((resp) => {
+              if (!resp.ok) {
+                SoundFX.play('error');
+                showToast(describeCommandError(resp), 'err');
+                return;
+              }
+              if (window.DinoMultiplayer) {
+                const home = getHomePos();
+                window.DinoMultiplayer.broadcastMarch({
+                  marchId,
+                  kind: 'gather',
+                  fromX: home.xPct,
+                  fromY: home.yPct,
+                  toX: nodePos.xPct,
+                  toY: nodePos.yPct,
+                  targetLabel: enemyOcc ? `⚔ Angriff: ${info.name}` : info.name,
+                  durationMs: (travelSec * 2 + gatherSecEstimate) * 1000
+                });
+              }
+              SoundFX.play('horn');
+              showToast(
+                enemyOcc
+                  ? `⚔ Kampftrupp (${heroes.length} Helden · ${totalSoldiers} Soldaten) greift ${enemyOcc.tribeName} bei „${info.name}“ an!`
+                  : `Sammeltrupp (${heroes.length} Helden · ${totalSoldiers} Soldaten) marschiert zu „${info.name}“!`,
+                enemyOcc ? 'warn' : 'ok'
+              );
+              saveState();
+              closeSheet();
+              renderAll();
+            })
+            .finally(() => {
+              buildCommandBusy = false;
+            });
+        }
+
+        function handleServerGatherContest(march, job) {
+          const c = job.contest;
+          const nodeName = march.targetName || 'Sammelstelle';
+          const opp = (mpWorld.settlements || []).find((s) => s && s.uid === c.otherUid);
+          const oppName = (opp && opp.tribeName) || 'Fremdstamm';
+          const ownName = (mpWorld && mpWorld.session && mpWorld.session.tribeName) || 'Dein Stamm';
+          const nodePos = getNodePos(march.nodeId) || { xPct: march.targetX || 50, yPct: march.targetY || 50 };
+          const tileX = typeof nodePos.tileX === 'number' ? nodePos.tileX : Math.round(((nodePos.xPct || 50) / 100) * WORLD_GRID_COLS);
+          const tileY = typeof nodePos.tileY === 'number' ? nodePos.tileY : Math.round(((nodePos.yPct || 50) / 100) * WORLD_GRID_ROWS);
+          const initialTroops = { slinger: Number(march.troops?.slinger || 0), clubman: Number(march.troops?.clubman || 0), dinorider: Number(march.troops?.dinorider || 0) };
+          // Sammelstellen-Regel: Ausschließlich Verletzte, KEINE Verluste
+          const cas = applyPvpCasualtiesToMarch(march, c.ownLossRate || 0, false, 'resource_node');
+          const casNote = formatCasualtyNote(cas);
+          const csNode = ensureCombatStats();
+          if (c.won) csNode.battlesWon = (csNode.battlesWon || 0) + 1;
+          else csNode.battlesLost = (csNode.battlesLost || 0) + 1;
+          const ownCoords = { x: Number(state.homeTile?.x ?? DEFAULT_HOME_TILE.x), y: Number(state.homeTile?.y ?? DEFAULT_HOME_TILE.y) };
+          const bonfireLvl = Math.max(1, Number(state.buildings?.bonfire?.level || 1));
+          const common = {
+            battleType: 'resource_node',
+            coordinates: { x: tileX, y: tileY, label: nodeName },
+            createdAt: c.at || gameNow()
+          };
+          if (c.role === 'attacker') {
+            addPvpCombatReportToMailbox({
+              ...common,
+              role: 'attacker',
+              victory: c.won,
+              attackerName: ownName,
+              defenderName: oppName,
+              attackerCoords: ownCoords,
+              defenderCoords: { x: tileX, y: tileY },
+              attackerLevel: bonfireLvl,
+              attackerPower: c.ownPower,
+              defenderPower: c.otherPower,
+              attackerTroops: initialTroops,
+              attackerHeroes: [],
+              attackerInjured: cas.injuredTotal,
+              attackerFallen: 0,
+              defenderInjured: 0,
+              defenderFallen: 0,
+              resultNote: c.won ? `Sammelstelle „${nodeName}“ erobert` : `Angriff auf „${nodeName}“ abgewehrt`
+            });
+            SoundFX.play(c.won ? 'upgrade' : 'error');
+            showToast(
+              c.won ? `⚔ Sieg bei „${nodeName}“! ${oppName} vertrieben — dein Trupp sammelt jetzt!${casNote}` : `⚔ Angriff auf „${nodeName}“ abgewehrt! ${oppName} war stärker.${casNote}`,
+              c.won ? 'ok' : 'warn'
+            );
+          } else {
+            addPvpCombatReportToMailbox({
+              ...common,
+              role: 'defender',
+              victory: c.won,
+              attackerName: oppName,
+              defenderName: ownName,
+              defenderCoords: { x: tileX, y: tileY },
+              defenderLevel: bonfireLvl,
+              attackerPower: c.otherPower,
+              defenderPower: c.ownPower,
+              defenderTroops: initialTroops,
+              attackerInjured: 0,
+              attackerFallen: 0,
+              defenderInjured: cas.injuredTotal,
+              defenderFallen: 0,
+              resultNote: c.won ? `Sammelstelle „${nodeName}“ erfolgreich verteidigt` : `Von Sammelstelle „${nodeName}“ vertrieben`
+            });
+            SoundFX.play(c.won ? 'complete' : 'error');
+            showToast(
+              c.won ? `🛡 Sammelstelle „${nodeName}“ gegen ${oppName} erfolgreich verteidigt!${casNote}` : `⚔ Überfall auf „${nodeName}“! ${oppName} hat deinen Trupp vertrieben.${casNote}`,
+              c.won ? 'ok' : 'err'
+            );
+          }
+        }
+
+        // Leitet Phase und Zeiten eines Server-Sammelzugs aus dem Auftrag des Servers ab. Gibt false zurück, wenn der Marsch gelöscht werden soll.
+        let gatherCollectBusy = false;
+        function syncServerGatherMarch(march, now) {
+          const job = state.serverGathers && state.serverGathers[march.id];
+          if (!job) {
+            // Server kennt den Auftrag nicht (mehr): nach einer Schonfrist verwerfen
+            return !(state.serverGathersKnown && now - (march.startedAt || 0) > 30000 && !march.collecting);
+          }
+          if (job.contest && march.contestSeen !== job.contest.at) {
+            march.contestSeen = job.contest.at;
+            handleServerGatherContest(march, job);
+          }
+          march.targetAmount = job.amount;
+          if (now < job.arriveAt) {
+            march.phase = 'marching_out';
+            march.startedAt = job.startedAt;
+            march.phaseEndsAt = job.arriveAt;
+          } else if (!job.resolved) {
+            march.phase = 'occupying';
+            march.phaseEndsAt = now + 1000;
+            requestServerSyncSoon();
+          } else if (now < job.gatherEndsAt) {
+            march.phase = 'gathering';
+            march.startedAt = job.arriveAt;
+            march.phaseEndsAt = job.gatherEndsAt;
+            march.gatherSec = Math.max(1, (job.gatherEndsAt - job.arriveAt) / 1000);
+            march.carriedAmount = 0;
+          } else {
+            march.phase = 'marching_back';
+            march.startedAt = job.gatherEndsAt;
+            march.phaseEndsAt = job.returnAt;
+            march.carriedAmount = job.amount;
+            if (now >= job.returnAt && !march.collecting && !gatherCollectBusy && now >= (march.collectRetryAt || 0)) {
+              collectServerGather(march);
+            }
+          }
+          return true;
+        }
+
+        function collectServerGather(march) {
+          march.collecting = true;
+          gatherCollectBusy = true;
+          runServerCommand({ type: 'gather_collect', expeditionId: march.id }, (resp) => {
+            if (!resp.ok || !resp.gatherCollected) return;
+            const got = resp.gatherCollected;
+            if (got.resource in state.resources) state.resources[got.resource] += Math.max(0, Math.floor(Number(got.amount) || 0));
+            for (const [itemId, qty] of Object.entries(got.items || {})) addInventoryItem(itemId, qty, false);
+            if (got.xp > 0) addInventoryItem('heroXp', got.xp, false);
+            applyServerEconomy(resp);
+          })
+            .then((resp) => {
+              if (resp.ok && resp.gatherCollected) {
+                const got = resp.gatherCollected;
+                state.worldMarches = (state.worldMarches || []).filter((m) => m.id !== march.id);
+                if (window.DinoMultiplayer && march.id) window.DinoMultiplayer.completeMarch(march.id);
+                const bone = got.items && got.items.bones ? ` (+${got.items.bones} Knochen!)` : '';
+                const gold = got.items && got.items.goldenBones ? ` (+${got.items.goldenBones} Goldener Knochen!)` : '';
+                if (got.amount > 0) {
+                  SoundFX.play('complete');
+                  showToast(`Weltkarte: +${got.amount} ${RESOURCE_LABELS[got.resource]} aus „${march.targetName || 'Sammelstelle'}“ geliefert!${bone}${gold}`, 'ok');
+                } else {
+                  showToast(`Trupp von „${march.targetName || 'Sammelstelle'}“ kehrt ohne Beute zurück.`, 'warn');
+                }
+                saveState();
+                renderAll();
+              } else if (resp && resp.code === 'no_gather') {
+                state.worldMarches = (state.worldMarches || []).filter((m) => m.id !== march.id);
+                saveState();
+              } else {
+                march.collecting = false;
+                march.collectRetryAt = gameNow() + 5000;
+              }
+            })
+            .finally(() => {
+              gatherCollectBusy = false;
+            });
         }
 
         async function resolveGatherNodeArrival(march) {
@@ -8672,6 +8913,12 @@ export function initGameRuntime(hooks = {}) {
                 }
               }
               if (!completed) remainingMarches.push(march);
+              continue;
+            }
+
+            // Aufgabe 10 D4: Server-Sammelzug (Phasen, Menge und Kämpfe kommen vom Server)
+            if (march.serverGather) {
+              if (silentReport || syncServerGatherMarch(march, now)) remainingMarches.push(march);
               continue;
             }
 
@@ -16214,9 +16461,9 @@ export function initGameRuntime(hooks = {}) {
           const freePop = getFreePop();
           const canQuickStart =
             !march &&
-            remaining > 0 &&
+            (remaining > 0 || enemyOcc) &&
             hasSlot &&
-            (enemyOcc ? hasCombatForce : hasCombatForce || freePop >= info.workersNeeded);
+            hasCombatForce;
 
           const statusBadgeHtml = march
             ? `<span class="wm-nip-status is-own">⏳ Eigener Trupp im Einsatz</span>`
@@ -18716,8 +18963,8 @@ export function initGameRuntime(hooks = {}) {
             `;
 
             const hasSlot = activeMarches < maxMarches;
-            const hasForce = enemyOcc ? usingCombatSquad : usingCombatSquad || freePop >= info.workersNeeded;
-            const canSend = hasSlot && hasForce && nState.remaining > 0;
+            const hasForce = usingCombatSquad;
+            const canSend = hasSlot && hasForce && (nState.remaining > 0 || !!enemyOcc);
 
             html += `
               <div class="hunt-power-bar">
@@ -18726,7 +18973,7 @@ export function initGameRuntime(hooks = {}) {
                   <div class="mono" style="font-size:13px; font-weight:700; color:var(--text-primary);">KK ${fmtNum(squadInfo.total)}${squadInfo.pvpBonusPct > 0 ? ` <span style="font-size:10px; color:#86efac;">(PvP-Skills +${squadInfo.pvpBonusPct}%)</span>` : ''}</div>
                 </div>
                 <span style="font-size:11px; font-weight:700; color:${usingCombatSquad ? '#4ade80' : '#fbbf24'}; text-align:right;">
-                  ${usingCombatSquad ? `${selectedHeroCount} Helden · ${totalSelectedSoldiers} Soldaten` : `Fallback: ${info.workersNeeded} Dorfbewohner`}
+                  ${usingCombatSquad ? `${selectedHeroCount} Helden · ${totalSelectedSoldiers} Soldaten` : 'Kein Trupp gewählt'}
                 </span>
               </div>
               <div class="req-list">
@@ -18738,8 +18985,8 @@ export function initGameRuntime(hooks = {}) {
                     enemyOcc
                       ? 'Mindestens 1 Held oder Soldat für PvP-Angriff nötig'
                       : usingCombatSquad
-                      ? `Kampf-Sammeltrupp bereit (kein Dorfbewohner nötig)`
-                      : `${info.workersNeeded} freie Dorfbewohner oder Helden/Soldaten (${freePop} Bewohner frei)`
+                      ? `Kampf-Sammeltrupp bereit`
+                      : 'Mindestens 1 Held oder Soldat nötig (Sammeltrupps kämpfen um die Stelle)'
                   }</span></div>
                 </div>
               </div>
@@ -18750,7 +18997,7 @@ export function initGameRuntime(hooks = {}) {
                     : !hasForce
                     ? enemyOcc
                       ? 'Helden oder Soldaten zum Angreifen wählen'
-                      : 'Helden/Soldaten oder freie Bewohner nötig'
+                      : 'Helden oder Soldaten wählen'
                     : enemyOcc
                     ? `⚔ Sammelstelle angreifen & erobern (KK ${fmtNum(squadInfo.total)})`
                     : `Sammeltrupp entsenden (${plannedAmount} ${RESOURCE_LABELS[info.resource]})`
