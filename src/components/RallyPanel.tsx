@@ -1,10 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import bridge from '../multiplayerBridge';
+import { bossTarget } from '../shared/bossRules';
+import { gameNow } from '../game/gameClock';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
 import {
   canPlayerClaimRally,
   formatRallyCountdown,
   getRallyVisualPhase,
-  WORLD_RALLY_TARGETS,
   type RallyDTO,
   type RallyTargetDTO,
   type RallyTroopsDTO,
@@ -96,6 +98,14 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
   const [joinTargetRally, setJoinTargetRally] = useState<RallyDTO | null>(null);
   const [reportRallyId, setReportRallyId] = useState<string | null>(null);
   const [showTargetPicker, setShowTargetPicker] = useState<boolean>(false);
+  // Boss-Dinos vom Server (Karte und Rallye-Fenster zeigen dieselben)
+  const [world, setWorld] = useState(() => bridge.getWorldData());
+  useEffect(() => bridge.subscribe(() => setWorld(bridge.getWorldData())), []);
+  const bosses = (world.bosses || []).flatMap((boss) => {
+    const target = bossTarget(boss);
+    return target ? [{ boss, target }] : [];
+  });
+  const nextBossDays = world.nextBossUnlockAt ? Math.max(1, Math.ceil((world.nextBossUnlockAt - gameNow()) / 86_400_000)) : null;
 
   const troopSnap = getTroopSnapshot();
 
@@ -191,8 +201,14 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
               {t('ali.rally.pickTargetTip')}
             </span>
           </div>
+          {bosses.length === 0 && (
+            <div className="rounded-xl border border-stone-800 bg-stone-900/75 p-4 text-center text-sm text-stone-400">
+              {t('boss.none')}
+              {nextBossDays !== null && <div className="mt-1 text-amber-300">{t('boss.nextIn', { days: nextBossDays })}</div>}
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-            {WORLD_RALLY_TARGETS.map((target) => {
+            {bosses.map(({ boss, target }) => {
               const isTitan = target.type === 'titan';
               return (
                 <div
@@ -224,7 +240,9 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => setStartTarget(target)}
-                    className="shrink-0 whitespace-nowrap rounded-lg border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25"
+                    disabled={Boolean(boss.rallyId)}
+                    title={boss.rallyId ? t('boss.busy') : undefined}
+                    className="disabled:opacity-40 shrink-0 whitespace-nowrap rounded-lg border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25"
                   >
                     {t('ali.rally.rallyBtn')}
                   </button>

@@ -1554,7 +1554,7 @@
       }
 
       .worldmap-markers.wm-zoom-far .wm-node.is-resource:not(.active-gather):not(.occupied-enemy),
-      .worldmap-markers.wm-zoom-far .wm-node.is-dino:not(.active-hunt),
+      .worldmap-markers.wm-zoom-far .wm-node.is-dino:not(.active-hunt):not(.is-boss),
       .worldmap-markers.wm-zoom-far .wm-node.is-ali-node,
       .worldmap-markers.wm-zoom-far .wm-node.is-ali-totem,
       .worldmap-markers.wm-zoom-far .wm-node.other-settlement {
@@ -1566,7 +1566,7 @@
       .worldmap-markers.wm-zoom-very-far .wm-node.is-ali-hq,
       .worldmap-markers.wm-zoom-very-far .wm-node.is-volcano,
       .worldmap-markers.wm-zoom-very-far .wm-node.is-resource,
-      .worldmap-markers.wm-zoom-very-far .wm-node.is-dino {
+      .worldmap-markers.wm-zoom-very-far .wm-node.is-dino:not(.is-boss) {
         opacity: 0;
         pointer-events: none;
       }

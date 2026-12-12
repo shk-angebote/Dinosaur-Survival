@@ -27,6 +27,7 @@ import {
   type WorldAllianceNodeDTO,
   type WorldChatMessageDTO,
   type WorldDynamicSpawnDTO,
+  BossDTO,
   type WorldMarchDTO,
   type WorldNodeContestResultDTO,
   type WorldNodeOccupantDTO,
@@ -180,6 +181,8 @@ export interface BridgeCallbacks {
     marches: WorldMarchDTO[];
     nodeOccupants: WorldNodeOccupantDTO[];
     dynamicSpawns: WorldDynamicSpawnDTO[];
+    bosses: BossDTO[];
+    nextBossUnlockAt: number | null;
     volcano: WorldVolcanoStateDTO | null;
     alliances: AllianceSummaryDTO[];
     allianceNodes: WorldAllianceNodeDTO[];
@@ -286,6 +289,8 @@ class DinoMultiplayerBridge {
   private marchesMap = new Map<string, WorldMarchDTO>();
   private nodeOccupantsMap = new Map<string, WorldNodeOccupantDTO>();
   private dynamicSpawnsMap = new Map<string, WorldDynamicSpawnDTO>();
+  private bossList: BossDTO[] = [];
+  private nextBossUnlockAt: number | null = null;
   private volcanoState: WorldVolcanoStateDTO | null = null;
   private alliancesMap = new Map<string, AllianceSummaryDTO>();
   private allianceNodesMap = new Map<string, WorldAllianceNodeDTO>();
@@ -457,6 +462,8 @@ class DinoMultiplayerBridge {
     marches: WorldMarchDTO[];
     nodeOccupants: WorldNodeOccupantDTO[];
     dynamicSpawns: WorldDynamicSpawnDTO[];
+    bosses: BossDTO[];
+    nextBossUnlockAt: number | null;
     volcano: WorldVolcanoStateDTO | null;
     alliances: AllianceSummaryDTO[];
     allianceNodes: WorldAllianceNodeDTO[];
@@ -503,6 +510,8 @@ class DinoMultiplayerBridge {
       marches,
       nodeOccupants,
       dynamicSpawns,
+      bosses: this.bossList,
+      nextBossUnlockAt: this.nextBossUnlockAt,
       volcano: this.volcanoState,
       alliances,
       allianceNodes,
@@ -720,6 +729,10 @@ class DinoMultiplayerBridge {
       for (const occ of world.nodeOccupants || []) {
         this.nodeOccupantsMap.set(occ.nodeId, occ);
       }
+      if (world.bosses) {
+        this.bossList = world.bosses;
+        this.nextBossUnlockAt = world.nextUnlockAt ?? null;
+      }
       for (const sp of world.dynamicSpawns || []) {
         this.dynamicSpawnsMap.set(sp.key, sp);
       }
@@ -824,6 +837,10 @@ class DinoMultiplayerBridge {
       for (const occ of w.nodeOccupants || []) {
         this.nodeOccupantsMap.set(occ.nodeId, occ);
       }
+      if (w.bosses) {
+        this.bossList = w.bosses;
+        this.nextBossUnlockAt = w.nextUnlockAt ?? null;
+      }
       for (const sp of w.dynamicSpawns || []) {
         this.dynamicSpawnsMap.set(sp.key, sp);
       }
@@ -877,6 +894,10 @@ class DinoMultiplayerBridge {
       }
     } else if (ev.type === 'world:spawn_update') {
       this.dynamicSpawnsMap.set(ev.payload.key, ev.payload);
+      this.emitWorld();
+    } else if (ev.type === 'world:bosses') {
+      this.bossList = ev.payload.bosses;
+      this.nextBossUnlockAt = ev.payload.nextUnlockAt;
       this.emitWorld();
     } else if (ev.type === 'world:volcano') {
       this.volcanoState = ev.payload;
@@ -2854,6 +2875,8 @@ class DinoMultiplayerBridge {
       marches: w.marches,
       nodeOccupants: w.nodeOccupants,
       dynamicSpawns: w.dynamicSpawns,
+      bosses: w.bosses,
+      nextBossUnlockAt: w.nextBossUnlockAt,
       volcano: w.volcano,
       alliances: w.alliances,
       allianceNodes: w.allianceNodes,

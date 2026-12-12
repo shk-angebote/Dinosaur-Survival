@@ -3,7 +3,7 @@
  * an anderer Stelle neu. Reine Funktionen auf `BossWorld`.
  */
 import type { BossDTO } from '../shared/apiTypes.ts';
-import { BOSS_RESPAWN_MS, bossSlots } from '../shared/bossRules.ts';
+import { BOSS_RESPAWN_MS, bossSlots, bossTarget } from '../shared/bossRules.ts';
 import { WORLD_RALLY_TARGETS, type RallyDTO, type RallyTargetDTO } from '../shared/rallyEngine.ts';
 import { pickFreeSpawnSpot, type ExclusionPoint } from '../shared/worldDinos.ts';
 
@@ -97,18 +97,8 @@ export type BossTargetResult = { ok: true; target: RallyTargetDTO } | { ok: fals
 export function bossRallyTarget(world: BossWorld, requested: unknown): BossTargetResult {
   const id = requested && typeof requested === 'object' ? (requested as { targetId?: unknown }).targetId : undefined;
   const boss = typeof id === 'string' && has(world.bosses, id) ? world.bosses[id] : undefined;
-  const base = boss && !boss.respawnAt ? template(boss.typeId) : undefined;
-  if (!boss || !base) return { ok: false, code: 'no_boss', error: 'Diesen Boss gibt es gerade nicht.' };
+  const target = boss && !boss.respawnAt ? bossTarget(boss) : null;
+  if (!boss || !target) return { ok: false, code: 'no_boss', error: 'Diesen Boss gibt es gerade nicht.' };
   if (boss.rallyId) return { ok: false, code: 'boss_busy', error: 'Gegen diesen Boss läuft bereits eine Rallye.' };
-  return {
-    ok: true,
-    target: {
-      ...base,
-      targetId: boss.id,
-      x: Math.round((boss.xPct / 100) * 1200),
-      y: Math.round((boss.yPct / 100) * 1200),
-      hpCurrent: base.hpMax,
-      rewardResources: { ...base.rewardResources },
-    },
-  };
+  return { ok: true, target };
 }

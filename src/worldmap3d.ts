@@ -66,6 +66,8 @@ export interface WorldMapDinoItem {
   wy: number;
   respawning: boolean;
   activeHunt: boolean;
+  /** Boss: größer dargestellt, mit rotem Ring. */
+  boss?: boolean;
 }
 
 export interface WorldMapTeleportGhostState {
@@ -3509,6 +3511,17 @@ class WorldMap3DController implements WorldMap3DAPI {
         hitMesh.userData.pickKind = 'dino';
         hitMesh.userData.pickId = d.id;
         root.add(hitMesh);
+
+        if (d.boss) {
+          root.scale.setScalar(1.9);
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(1.7, 2.15, 32),
+            new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.y = 0.08;
+          root.add(ring);
+        }
 
         scene.add(root);
         entry = {

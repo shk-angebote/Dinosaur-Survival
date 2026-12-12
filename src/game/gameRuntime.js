@@ -2,6 +2,7 @@
 import { gameNow } from './gameClock';
 import { isSettlementActionAvailable } from '../shared/settlementActions';
 import { rallyTroopDelta } from '../shared/rallyReturn';
+import { bossTarget } from '../shared/bossRules';
 import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
 import { getWeatherAt } from '../shared/weather';
 import {
@@ -16992,6 +16993,10 @@ export function initGameRuntime(hooks = {}) {
             });
           }
 
+          for (const b of getBossViews()) {
+            dinos.push({ id: b.id, speciesId: b.sp.id, level: b.target.level, accent: '#ef4444', wx: b.wx, wy: b.wy, respawning: false, activeHunt: false, boss: true });
+          }
+
           const allianceStructures = [];
           for (const ali of mpWorld.alliances || []) {
             const col = ali.emblemColor || '#ea580c';
@@ -17406,6 +17411,29 @@ export function initGameRuntime(hooks = {}) {
             `;
           }
 
+          // Boss-Dinos (nur per Allianz-Rallye angreifbar)
+          for (const b of getBossViews()) {
+            markersHtml += `
+              <button
+                class="wm-node is-dino is-boss ${b.busy ? 'active-hunt' : ''}"
+                data-wm-boss="${b.id}"
+                data-wx="${b.wx.toFixed(2)}"
+                data-wy="${b.wy.toFixed(2)}"
+                data-y-off="14"
+                style="--node-accent:#ef4444;"
+                aria-label="Boss ${b.target.targetName} ${b.target.level}"
+              >
+                <div class="wm-caption">
+                  <div class="wm-cap-row">
+                    <span class="wm-cap-dot"></span>
+                    <span class="wm-cap-lvl">${b.target.level}</span>
+                    <span class="wm-cap-name">👑 ${b.sp.name.split('-').pop()}</span>
+                  </div>
+                </div>
+              </button>
+            `;
+          }
+
           // Allianz-Hauptstützpunkte & 15×15 Totempfähle
           const myAliLive = getMyAllianceLive();
           for (const ali of mpWorld.alliances || []) {
@@ -17774,6 +17802,42 @@ export function initGameRuntime(hooks = {}) {
           openSheet = { type: 'worldNode', id: nodeId };
           document.getElementById('detailBackdrop')?.classList.add('open');
           renderSheet();
+        }
+
+        /** Bosse vom Server, mit Art, Werten und Lage auf der Karte. */
+        function getBossViews() {
+          const list = window.DinoMultiplayer?.getWorldData?.().bosses || [];
+          return list
+            .map((boss) => {
+              const target = bossTarget(boss);
+              const sp = target ? getDinoSpecies(target.icon) : null;
+              if (!target || !sp) return null;
+              return { id: boss.id, target, sp, busy: Boolean(boss.rallyId), wx: (boss.xPct / 100) * WORLD_GRID_COLS, wy: (boss.yPct / 100) * WORLD_GRID_ROWS };
+            })
+            .filter(Boolean);
+        }
+
+        function openWorldBossSheet(bossId) {
+          openSheet = { type: 'worldBoss', id: String(bossId) };
+          document.getElementById('detailBackdrop')?.classList.add('open');
+          renderSheet();
+        }
+
+        function renderWorldBossSheet(bossId) {
+          const b = getBossViews().find((x) => x.id === bossId);
+          if (!b) return closeSheet();
+          const r = b.target.rewardResources;
+          const hasAlliance = Boolean(getMyAllianceLive());
+          const disabled = b.busy || !hasAlliance;
+          const note = b.busy ? t('boss.busy') : hasAlliance ? t('boss.onlyRally') : t('boss.needAlliance');
+          document.getElementById('sheetTitle').textContent = `👑 ${b.target.targetName}`;
+          document.getElementById('sheetSub').textContent = `${t('boss.title')} · St. ${b.target.level} · X:${b.target.x} | Y:${b.target.y}`;
+          document.getElementById('sheetBody').innerHTML = `
+            <p>${t('boss.power')}: <strong>${fmtNum(b.target.power)}</strong></p>
+            <p>${t('boss.loot')}: ${['meat', 'wood', 'stone', 'fur'].map((k) => `${fmtNum(r[k])} ${RESOURCE_LABELS[k] || k}`).join(' · ')}</p>
+            <p>${note}</p>
+            <button class="btn-primary" style="width:100%; margin-top:8px;" data-rally-boss="${b.id}" ${disabled ? 'disabled' : ''}>${t('boss.startRally')}</button>
+          `;
         }
 
         function openWorldDinoSheet(dinoId) {
@@ -18441,6 +18505,8 @@ export function initGameRuntime(hooks = {}) {
             renderResearchSheet(openSheet.id);
           } else if (openSheet.type === 'worldNode') {
             renderWorldNodeSheet(openSheet.id);
+          } else if (openSheet.type === 'worldBoss') {
+            renderWorldBossSheet(openSheet.id);
           } else if (openSheet.type === 'worldDino') {
             renderWorldDinoSheet(openSheet.id);
           } else if (openSheet.type === 'ownSettlement') {
@@ -18701,11 +18767,6 @@ export function initGameRuntime(hooks = {}) {
                 ${!hasStamina ? 'Ausdauer fehlt' : !hasQueueSlot ? 'Warteschlangen voll' : totalSelectedSoldiers <= 0 ? 'Soldaten nötig' : `Jagdtrupp entsenden (-${DINO_HUNT_STAMINA_COST} Ausd.)`}
               </button>
             </div>
-            ${
-              getMyAllianceLive()
-                ? `<button class="btn-secondary" style="width:100%; margin-top:8px; border-color:rgba(245,158,11,0.45); color:#fbbf24;" data-rally-start-dino="${def.id}">Allianz-Rally gegen ${sp.name} starten</button>`
-                : ''
-            }
           `;
 
           document.getElementById('sheetBody').innerHTML = html;
@@ -22893,7 +22954,8 @@ export function initGameRuntime(hooks = {}) {
                   }
                 } else if (pick.kind === 'dino') {
                   clearWorldNodePreview();
-                  openWorldDinoSheet(pick.id);
+                  if (getBossViews().some((b) => b.id === String(pick.id))) openWorldBossSheet(pick.id);
+                  else openWorldDinoSheet(pick.id);
                 } else if (pick.kind === 'alliance_node') {
                   clearWorldNodePreview();
                   openAllianceNodeSheet(pick.id);
@@ -22997,6 +23059,13 @@ export function initGameRuntime(hooks = {}) {
               } else {
                 selectWorldNodePreview(clickedNodeId);
               }
+              return;
+            }
+            const bossBtn = e.target.closest('[data-wm-boss]');
+            if (bossBtn) {
+              SoundFX.play('tap');
+              clearWorldNodePreview();
+              openWorldBossSheet(bossBtn.dataset.wmBoss);
               return;
             }
             const dinoBtn = e.target.closest('[data-wm-dino]');
@@ -23754,38 +23823,13 @@ export function initGameRuntime(hooks = {}) {
               launchDinoHunt(huntLaunchBtn.dataset.huntLaunch);
               return;
             }
-            const rallyStartDinoBtn = e.target.closest('[data-rally-start-dino]');
-            if (rallyStartDinoBtn) {
-              const dinoId = String(rallyStartDinoBtn.dataset.rallyStartDino || '');
-              const def = getWorldDinoDef(dinoId);
-              const dState = def ? getWorldDinoState(dinoId) : null;
-              const sp = dState ? getDinoSpecies(dState.speciesId) : null;
-              if (def && dState && sp && typeof hooks.onRequestStartRallyFromMap === 'function') {
-                const dinoPos = getDinoPos(dinoId) || def;
-                const coordX = Math.max(0, Math.min(1200, Math.round(dinoPos.coordX ?? (dinoPos.xPct / 100) * WORLD_GRID_COLS)));
-                const coordY = Math.max(0, Math.min(1200, Math.round(dinoPos.coordY ?? (dinoPos.yPct / 100) * WORLD_GRID_ROWS)));
-                const basePower = Math.max(250, Math.round(getDinoCombatPower(sp, dState.level) * 2.4));
-                const lvl = Math.max(1, Math.floor(dState.level || 1));
+            const rallyBossBtn = e.target.closest('[data-rally-boss]');
+            if (rallyBossBtn) {
+              const b = getBossViews().find((x) => x.id === rallyBossBtn.dataset.rallyBoss);
+              if (b && !b.busy && typeof hooks.onRequestStartRallyFromMap === 'function') {
                 SoundFX.play('horn');
                 closeSheet();
-                hooks.onRequestStartRallyFromMap({
-                  targetId: `map_${def.id}_lv${lvl}`,
-                  targetName: `${sp.name} (Boss St. ${lvl})`,
-                  type: lvl >= 20 ? 'titan' : 'dino_boss',
-                  icon: sp.id || 'tyrannosaurus',
-                  x: coordX,
-                  y: coordY,
-                  level: lvl,
-                  power: basePower,
-                  hpMax: basePower * 5,
-                  hpCurrent: basePower * 5,
-                  rewardResources: {
-                    meat: Math.round(650 + lvl * 280),
-                    wood: Math.round(450 + lvl * 210),
-                    stone: Math.round(400 + lvl * 200),
-                    fur: Math.round(280 + lvl * 130)
-                  }
-                });
+                hooks.onRequestStartRallyFromMap(b.target);
               }
               return;
             }
