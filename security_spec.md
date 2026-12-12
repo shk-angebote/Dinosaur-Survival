@@ -1,5 +1,7 @@
 # Dinosaur Survival — Firestore Security Specification (Phase 0 TDD)
 
+> Hinweis (Aufgabe 12c): `firestore.rules` sperrt inzwischen jeden Zugriff. Die folgende Beschreibung ist der frühere Stand.
+
 ## 1. Data Invariants
 1. **Owner-Only Private Save (`users/{userId}/private/save`)**: Only `request.auth.uid == userId` may read or write their private save document. No `list` access is ever permitted.
 2. **PII Isolation (`users/{userId}/public/profile`)**: Public profiles contain zero PII (no email, phone, or IP) — only `uid`, `tribeName`, `bonfireLevel`, `power`, `tileX`, `tileY`, and `updatedAt`.
