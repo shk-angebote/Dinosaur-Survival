@@ -188,8 +188,10 @@ export type TroopTiersDTO = Record<'slinger' | 'clubman' | 'dinorider', Record<n
 /** Verluste aus einer Server-Schlacht (Vulkan). Der Browser sortiert sie in Krankenzelt und Friedhof. */
 export interface TroopCasualtyDTO {
   id: string;
-  /** infirmary: alle ins Krankenzelt; split: 5 % Gefallene; capacity: freie Betten, der Rest fällt. */
-  mode: 'infirmary' | 'split' | 'capacity';
+  /** infirmary: alle ins Krankenzelt; split: 5 % Gefallene; capacity: freie Betten, der Rest fällt; rally: genau `fallen` fallen. */
+  mode: 'infirmary' | 'split' | 'capacity' | 'rally';
+  /** Nur bei mode 'rally': wie viele der Verluste gefallen sind. */
+  fallen?: Record<'slinger' | 'clubman' | 'dinorider', number>;
   troops: Record<'slinger' | 'clubman' | 'dinorider', number>;
   /** Erst beim Abbuchen gesetzt: Stufen, aus denen abgezogen wurde. */
   byTier?: TroopTiersDTO;

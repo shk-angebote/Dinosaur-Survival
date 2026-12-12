@@ -3,10 +3,11 @@
  * Die Soldaten bleiben im Dorf-Bestand und sind bis zur Abholung gebunden (wie bei Jagd und Vulkan).
  */
 import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
-import { computeRallyTroopPower, sanitizeRallyTroops, type RallyDTO, type RallyTargetDTO, type RallyTroopsDTO } from '../shared/rallyEngine.ts';
+import { computeRallyTroopPower, sanitizeRallyTroops, type RallyDTO, type RallyParticipantOutcomeDTO, type RallyTargetDTO, type RallyTroopsDTO } from '../shared/rallyEngine.ts';
 import { TROOP_RULES, TROOP_TIER_RULES, TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
 import { homeTroops, vipTroopPowerPct } from './economyCombat.ts';
 import { awayTroops, type Reservation } from './economyGather.ts';
+import { queueCasualties } from './economyTroops.ts';
 
 /** Die Rallye benennt Truppenarten anders als das Dorf. */
 const RALLY_KEY: Record<TroopType, keyof RallyTroopsDTO> = { slinger: 'slinger', clubman: 'clubber', dinorider: 'rider' };
@@ -50,4 +51,24 @@ export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown,
   }
   if (troops.slinger + troops.rider + troops.clubber <= 0) return { ok: false, code: 'no_squad', error: 'Mindestens 1 Einheit erforderlich.' };
   return { ok: true, troops, power: computeRallyTroopPower(troops, { unitPower, bonusPct: vipTroopPowerPct(ledger), target }) };
+}
+
+/**
+ * Bucht die Rückkehr ins Buch: Verluste über den bekannten Weg (beim nächsten Abgleich abgezogen, nur durch
+ * Heilung oder Wiederbelebung zurück), Beute als wartende Gutschrift ohne Stundenlimit.
+ */
+export function bookRallyReturn(ledger: EconomyLedgerDTO, rallyId: string, uid: string, outcome: Partial<RallyParticipantOutcomeDTO>): void {
+  const lost = sanitizeRallyTroops(outcome.wounded);
+  const dead = sanitizeRallyTroops(outcome.dead);
+  const troops = { slinger: 0, clubman: 0, dinorider: 0 };
+  const fallen = { slinger: 0, clubman: 0, dinorider: 0 };
+  for (const t of TROOP_TYPES) {
+    fallen[t] = dead[RALLY_KEY[t]];
+    troops[t] = lost[RALLY_KEY[t]] + fallen[t];
+  }
+  queueCasualties(ledger, { id: `rally:${rallyId}:${uid}`.slice(0, 80), mode: 'rally', troops, fallen });
+  for (const key of ['meat', 'wood', 'stone', 'fur'] as const) {
+    const n = Math.max(0, Math.floor(Number(outcome.loot?.[key]) || 0));
+    if (n > 0) ledger.pendingCredits = { ...ledger.pendingCredits, [key]: (ledger.pendingCredits?.[key] || 0) + n };
+  }
 }

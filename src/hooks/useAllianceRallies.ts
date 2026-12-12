@@ -144,6 +144,8 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
         });
         if (res.ok && res.outcome) {
           applyReturnRef.current(rally.rallyId, res.outcome, rally.target.targetName);
+          // Server-Buchung sofort abholen
+          if (res.outcome.serverBooked) void bridge.requestEconomySync();
           if (res.rally) {
             setRallies((prev) =>
               prev.map((item) => (item.rallyId === res.rally!.rallyId ? res.rally! : item))
@@ -177,6 +179,13 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
       }
     })();
   }, [autoClaimEnabled, allianceId, playerId, rallies, nowMs, claimRally]);
+
+  // Schon abgeholte Rallyes (z. B. Antwort ging verloren): Bindung der Soldaten lösen
+  useEffect(() => {
+    for (const r of rallies) {
+      if (r.participants.some((p) => p.playerId === playerId && p.reserved && p.claimed)) rollbackReservation(r.rallyId);
+    }
+  }, [rallies, playerId, rollbackReservation]);
 
   // 5. Phase A: Rally starten (1 Write Rally-Doc + 1 Write Spieler-Truppenbindung)
   const startRally = useCallback(

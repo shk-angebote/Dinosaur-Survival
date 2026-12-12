@@ -3011,9 +3011,11 @@ export function initGameRuntime(hooks = {}) {
               if (lost <= 0) continue;
               state.troops[tk] = Math.max(0, (state.troops[tk] || 0) - lost);
               let toBed = lost;
-              if (ev.mode === 'split') toBed = lost - Math.round(lost * 0.05);
+              if (ev.mode === 'rally') toBed = lost - Math.min(lost, Math.max(0, Math.floor(Number(ev.fallen?.[tk] || 0))));
+              else if (ev.mode === 'split') toBed = lost - Math.round(lost * 0.05);
               else if (ev.mode === 'capacity') toBed = Math.min(lost, getInfirmaryFreeBeds());
-              for (const [bucket, n] of [['injuredTroops', toBed], ['volcanoInjuredTroops', toBed], ['fallenTroops', lost - toBed]]) {
+              const fromVolcano = ev.mode !== 'rally';
+              for (const [bucket, n] of [['injuredTroops', toBed], ['volcanoInjuredTroops', fromVolcano ? toBed : 0], ['fallenTroops', lost - toBed]]) {
                 if (!state[bucket]) state[bucket] = { slinger: 0, clubman: 0, dinorider: 0 };
                 state[bucket][tk] = (state[bucket][tk] || 0) + n;
               }
@@ -3022,7 +3024,8 @@ export function initGameRuntime(hooks = {}) {
             }
           }
           if (injured + fallen === 0) return false;
-          showToast(`Vulkan-Verluste: ${fmtNum(injured)} Verwundete im Krankenzelt, ${fmtNum(fallen)} Gefallene.`, 'warn');
+          const label = events.every((e) => e.mode === 'rally') ? 'Rallye-Verluste' : events.some((e) => e.mode === 'rally') ? 'Verluste' : 'Vulkan-Verluste';
+          showToast(`${label}: ${fmtNum(injured)} Verwundete im Krankenzelt, ${fmtNum(fallen)} Gefallene.`, 'warn');
           return true;
         }
 
@@ -24971,7 +24974,7 @@ export function initGameRuntime(hooks = {}) {
                   }
                   if (parts.length > 0) {
                     SoundFX.play('upgrade');
-                    showToast(`Handel abgeschlossen: ${parts.join(', ')}`, 'ok');
+                    showToast(`Gutschrift erhalten: ${parts.join(', ')}`, 'ok');
                     saveState({ localOnly: true });
                     renderAll();
                   }
@@ -26142,28 +26145,34 @@ export function initGameRuntime(hooks = {}) {
           state.troops[tk] = Math.max(0, Number(state.troops[tk] || 0) + delta[tk]);
         }
 
+        const booked = Boolean(outcome.serverBooked); // dann kommen Verluste und Beute mit dem Abgleich
+
         // 2. Verwundete (70%) direkt ins Krankenzelt
         const sWound = Math.max(0, Math.floor(Number(wound.slinger || 0)));
         const rWound = Math.max(0, Math.floor(Number(wound.rider || 0)));
         const cWound = Math.max(0, Math.floor(Number(wound.clubber || 0)));
-        state.injuredTroops.slinger = Number(state.injuredTroops.slinger || 0) + sWound;
-        state.injuredTroops.dinorider = Number(state.injuredTroops.dinorider || 0) + rWound;
-        state.injuredTroops.clubman = Number(state.injuredTroops.clubman || 0) + cWound;
+        if (!booked) {
+          state.injuredTroops.slinger = Number(state.injuredTroops.slinger || 0) + sWound;
+          state.injuredTroops.dinorider = Number(state.injuredTroops.dinorider || 0) + rWound;
+          state.injuredTroops.clubman = Number(state.injuredTroops.clubman || 0) + cWound;
+        }
 
         // 3. Gefallene (30%) direkt in die Friedhof-Statistik
         const sDead = Math.max(0, Math.floor(Number(dead.slinger || 0)));
         const rDead = Math.max(0, Math.floor(Number(dead.rider || 0)));
         const cDead = Math.max(0, Math.floor(Number(dead.clubber || 0)));
-        state.fallenTroops.slinger = Number(state.fallenTroops.slinger || 0) + sDead;
-        state.fallenTroops.dinorider = Number(state.fallenTroops.dinorider || 0) + rDead;
-        state.fallenTroops.clubman = Number(state.fallenTroops.clubman || 0) + cDead;
+        if (!booked) {
+          state.fallenTroops.slinger = Number(state.fallenTroops.slinger || 0) + sDead;
+          state.fallenTroops.dinorider = Number(state.fallenTroops.dinorider || 0) + rDead;
+          state.fallenTroops.clubman = Number(state.fallenTroops.clubman || 0) + cDead;
+        }
 
         // 4. Beute aufs Ressourcenkonto buchen
         let totalLoot = 0;
         for (const rk of ["meat", "wood", "stone", "fur"]) {
           const amt = Math.max(0, Math.floor(Number(loot[rk] || 0)));
           if (amt > 0) {
-            creditResources({ [rk]: amt }, 'world_loot');
+            if (!booked) creditResources({ [rk]: amt }, 'world_loot');
             totalLoot += amt;
           }
         }

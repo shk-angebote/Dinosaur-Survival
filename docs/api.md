@@ -375,4 +375,4 @@ Offen: Truppen und Kampfstärke der Teilnehmer meldet noch der Browser; Beute un
 ### Rally-Truppen
 
 `POST /api/v1/rallies/start` und `/join`: Der Server prüft die Truppen gegen das Buch (frei = Dorf minus Jagd, Sammeln, Vulkan, andere Rallyes) und rechnet die Stärke selbst (Truppenstufen, VIP, Konter des Ziels; `server/rallyTroops.ts`). Zu wenig Soldaten: 409 `invalid_troops`. Die Soldaten bleiben im Dorf-Bestand und sind bis zur Abholung gebunden (`participant.reserved`). `/claim` liefert `outcome.troopsStayed`; dann zieht der Browser nur Verwundete und Gefallene ab (`shared/rallyReturn.ts`).
-Offen: Beute und Verluste bucht noch der Browser.
+`/claim` bucht Verluste (wie beim Vulkan, `mode: 'rally'` mit genauer Zahl Gefallener) und Beute (`pendingCredits`, ohne Stundenlimit) ins Buch und liefert `outcome.serverBooked`; beides kommt mit dem nächsten `/economy/sync` an. Offen: keine Wartezeit je Boss.

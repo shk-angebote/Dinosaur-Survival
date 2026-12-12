@@ -51,6 +51,8 @@ export interface RallyParticipantDTO {
 export interface RallyParticipantOutcomeDTO {
   /** Soldaten waren während der Rallye nicht vom Bestand abgezogen. */
   troopsStayed?: boolean;
+  /** Verluste und Beute hat der Server gebucht; sie kommen mit dem nächsten Abgleich. */
+  serverBooked?: boolean;
   surviving: RallyTroopsDTO;
   wounded: RallyTroopsDTO;
   dead: RallyTroopsDTO;

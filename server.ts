@@ -119,7 +119,7 @@ import { evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVo
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { serverRallyTarget } from './src/server/rallyTargets.ts';
 import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
-import { evaluateRallySquad, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
+import { bookRallyReturn, evaluateRallySquad, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
 import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/settlementActions.ts';
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
@@ -3439,7 +3439,14 @@ async function startServer() {
       return;
     }
     const reserved = rally.participants.find((p) => p.playerId === identity.uid)?.reserved === true;
-    const outcome = { ...rally.battleResult!.participantOutcomes[identity.uid], troopsStayed: reserved };
+    const result = rally.battleResult!.participantOutcomes[identity.uid];
+    // Verluste und Beute bucht der Server; ältere Rallyes (Soldaten schon abgezogen) rechnet weiter der Browser ab
+    const ledger = ECONOMY_AUTHORITY && reserved ? worldStore.getEconomyLedger(identity.uid) : undefined;
+    if (ledger) {
+      bookRallyReturn(ledger, rally.rallyId, identity.uid, result);
+      worldStore.setEconomyLedger(identity.uid, ledger);
+    }
+    const outcome = { ...result, troopsStayed: reserved, serverBooked: Boolean(ledger) };
     const updatedParticipants = rally.participants.map((p) =>
       p.playerId === identity.uid ? { ...p, claimed: true } : p
     );

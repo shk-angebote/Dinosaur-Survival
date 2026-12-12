@@ -87,8 +87,11 @@ function cleanPending(raw: unknown[]): TroopCasualtyDTO[] {
     const src = o.troops && typeof o.troops === 'object' ? (o.troops as Record<string, unknown>) : {};
     const troops = { slinger: 0, clubman: 0, dinorider: 0 };
     for (const tk of TROOP_TYPES) troops[tk] = Math.min(MAX_TROOPS_PER_TIER, Math.max(0, Math.floor(Number(src[tk]) || 0)));
-    const mode = o.mode === 'infirmary' || o.mode === 'split' ? o.mode : 'capacity';
-    if (typeof o.id === 'string' && TROOP_TYPES.some((tk) => troops[tk] > 0)) out.push({ id: o.id.slice(0, 80), mode, troops });
+    const mode = o.mode === 'infirmary' || o.mode === 'split' || o.mode === 'rally' ? o.mode : 'capacity';
+    const dead = o.fallen && typeof o.fallen === 'object' ? (o.fallen as Record<string, unknown>) : {};
+    const fallen = { slinger: 0, clubman: 0, dinorider: 0 };
+    for (const tk of TROOP_TYPES) fallen[tk] = Math.min(troops[tk], Math.max(0, Math.floor(Number(dead[tk]) || 0)));
+    if (typeof o.id === 'string' && TROOP_TYPES.some((tk) => troops[tk] > 0)) out.push({ id: o.id.slice(0, 80), mode, troops, ...(mode === 'rally' ? { fallen } : {}) });
   }
   return out.slice(-MAX_PENDING_CASUALTIES);
 }
@@ -121,7 +124,7 @@ export function applyPendingCasualties(state: TroopStateDTO): TroopCasualtyDTO[]
         rem -= take;
       }
     }
-    if (TROOP_TYPES.some((tk) => troops[tk] > 0)) done.push({ id: event.id, mode: event.mode, troops, byTier });
+    if (TROOP_TYPES.some((tk) => troops[tk] > 0)) done.push({ id: event.id, mode: event.mode, troops, byTier, ...(event.fallen ? { fallen: event.fallen } : {}) });
   }
   delete state.pending;
   return done;
