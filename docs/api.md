@@ -304,3 +304,13 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 - Laufende Sammelzüge stehen in `world.gathers` des Wirtschaftsbuchs.
 - Ist eine Stelle leer, setzt der Server sie zum Ende der Sammelzeit des letzten Trupps neu (alle 3 s Zeitgeber sowie vor jedem Befehl und jeder Weltabfrage). Die 48 Stellen stehen mit Vorrat (`remaining`) in `dynamicSpawns` (`kind: 'node'`) und gehen bei jeder Änderung als `world:spawn_update` an alle.
 - Noch offen: Der Browser benutzt die neuen Befehle erst mit D4. Der Kampf um besetzte Stellen (D3) rechnet noch mit der vom Browser gemeldeten Kampfkraft.
+
+### Etappe D3: Ein Trupp pro Stelle, Kampf bei Ankunft (ersetzt die geteilte Stelle aus D2)
+
+- `gather_start` reserviert nichts mehr. Der Trupp wird an der Stelle vorgemerkt (`node.pending`), Menge und Zeiten (`amount`, `gatherEndsAt`, `returnAt`) stehen erst nach der Ankunft fest (`job.resolved`). Eine leere Stelle ohne Besetzer ist nicht erreichbar (`node_empty`).
+- Bei Ankunft (Server-Zeitgeber alle 3 s sowie vor jedem Befehl und jeder Weltabfrage, in Ankunftsreihenfolge) wertet `src/server/nodeArrivals.ts` aus:
+  - Freie Stelle: der Trupp besetzt sie, reserviert `min(Vorrat, Tragekraft)` und legt die Sammelzeit fest.
+  - Besetzte Stelle: Kampf. Kampfkraft aus dem Buch (beim Start berechnet), Glücksfaktor ±12 %, Gleichstand geht an den Angreifer, Verlustraten wie bisher. Verliert der Angreifer, kehrt er ohne Beute heim. Gewinnt er, behält der Besetzer nur seinen Fortschritt (Rest zurück in den Vorrat) und der Angreifer sammelt den Rest.
+  - Stelle inzwischen neu gesetzt (`nodeVersion` stimmt nicht mehr): der Trupp kehrt mit leeren Händen heim.
+- Das Ergebnis steht in `job.contest` (Rolle, Sieg, beide Kampfkräfte, Verlustrate, Gegner), für beide Seiten. Verluste und Verletzte meldet der Browser weiterhin selbst.
+- `gather_collect` ist erst nach der Auswertung und Rückkehr möglich.

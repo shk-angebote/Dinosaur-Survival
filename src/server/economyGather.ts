@@ -9,14 +9,13 @@
 import type { EconomyLedgerDTO, GatherJobDTO } from '../shared/apiTypes.ts';
 import { TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
 import { heroRoleLabel, huntSquadPower } from '../shared/combatPower.ts';
-import { getVipRule } from '../shared/vipRules.ts';
 import {
-  MAX_GATHER_HEROES, MAX_GATHER_TRAVEL_SEC, MIN_GATHER_TRAVEL_SEC, gatherCarryCapacity, gatherDurationSec, gatherSpeedMult, rollGatherBonus,
+  MAX_GATHER_HEROES, MAX_GATHER_TRAVEL_SEC, MIN_GATHER_TRAVEL_SEC, rollGatherBonus,
 } from '../shared/gatherRules.ts';
 import { MAX_HUNT_MARCHES } from '../shared/huntRules.ts';
-import { nodeStatsFor, type NodeResource } from '../shared/worldNodes.ts';
+import { type NodeResource } from '../shared/worldNodes.ts';
 import { homeTroops, vipTroopPowerPct } from './economyCombat.ts';
-import { takeFromNode, type NodeWorld } from './nodeWorld.ts';
+import type { NodeWorld } from './nodeWorld.ts';
 
 const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const zeroTroops = (): Record<TroopType, number> => ({ slinger: 0, clubman: 0, dinorider: 0 });
@@ -57,7 +56,18 @@ export function cleanGather(raw: unknown): GatherJobDTO | null {
     arriveAt: num(r.arriveAt),
     gatherEndsAt: num(r.gatherEndsAt),
     returnAt: num(r.returnAt),
+    travelSec: Math.max(MIN_GATHER_TRAVEL_SEC, Math.min(MAX_GATHER_TRAVEL_SEC, Math.floor(num(r.travelSec, MIN_GATHER_TRAVEL_SEC)))),
+    nodeVersion: Math.max(0, Math.floor(num(r.nodeVersion))),
+    resolved: r.resolved !== false,
+    ...(cleanContest(r.contest) ? { contest: cleanContest(r.contest)! } : {}),
   };
+}
+
+function cleanContest(raw: unknown): GatherJobDTO['contest'] | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const c = raw as Record<string, unknown>;
+  if (c.role !== 'attacker' && c.role !== 'defender') return undefined;
+  return { role: c.role, won: c.won === true, ownPower: Math.max(0, num(c.ownPower)), otherPower: Math.max(0, num(c.otherPower)), ownLossRate: Math.max(0, Math.min(1, num(c.ownLossRate))), otherUid: typeof c.otherUid === 'string' ? c.otherUid.slice(0, 80) : '', at: num(c.at) };
 }
 
 export function cleanGathers(raw: unknown): GatherJobDTO[] {
@@ -84,6 +94,7 @@ export type StartGatherResult = { ok: true; job: GatherJobDTO } | { ok: false; c
 export function startGather(
   ledger: EconomyLedgerDTO,
   nodes: NodeWorld,
+  uid: string,
   req: { marchId?: string; nodeId?: string; heroIds?: unknown; troops?: unknown; travelSec?: number },
   nowMs: number,
   rand: () => number
@@ -99,7 +110,9 @@ export function startGather(
   if (w.hunts.some((h) => h.id === marchId) || w.gathers.some((g) => g.id === marchId)) return { ok: false, code: 'duplicate', error: 'Dieser Marsch läuft bereits.' };
   if (w.gathers.some((g) => g.nodeId === nodeId)) return { ok: false, code: 'node_own_busy', error: 'Hier ist bereits ein eigener Sammeltrupp unterwegs.' };
   if (marchCount(ledger) >= MAX_HUNT_MARCHES) return { ok: false, code: 'busy', error: 'Zu viele Trupps unterwegs.' };
-  if (node.remaining <= 0) return { ok: false, code: 'node_empty', error: 'Diese Sammelstelle ist bereits erschöpft.' };
+  // Besetzt hält die Stelle, wer sie bei Ankunft zuerst bekommt; ein Trupp, der später eintrifft, kämpft. Eine leere, unbesetzte Stelle ist nicht mehr zu erreichen.
+  const holderActive = !!node.holder && node.holder.gatherEndsAt > nowMs;
+  if (node.remaining <= 0 && !holderActive && !(node.pending && node.pending.length)) return { ok: false, code: 'node_empty', error: 'Diese Sammelstelle ist bereits erschöpft.' };
 
   // Helden: freigeschaltet, höchstens 3, keiner doppelt, keiner schon unterwegs
   const ids = Array.isArray(req.heroIds) ? req.heroIds.filter((x): x is string => typeof x === 'string') : [];
@@ -119,27 +132,19 @@ export function startGather(
   const soldiers = TROOP_TYPES.reduce((a, t) => a + wanted[t], 0);
   if (ids.length === 0 && soldiers === 0) return { ok: false, code: 'no_squad', error: 'Wähle mindestens einen Helden oder Soldaten.' };
 
-  const stats = nodeStatsFor(node.resource, node.level);
-  const carry = gatherCarryCapacity(node.capacity, ids.length, wanted);
   const travelSec = Math.max(MIN_GATHER_TRAVEL_SEC, Math.min(MAX_GATHER_TRAVEL_SEC, Math.floor(num(req.travelSec, MIN_GATHER_TRAVEL_SEC))));
-  const want = Math.min(node.remaining, carry);
-  const vipPct = getVipRule(ledger.vip?.points ?? 0).resProdPct;
-  const speed = gatherSpeedMult(node.resource, ids.length, soldiers, vipPct, ledger.inputs.completedTechs);
-  const gatherSec = gatherDurationSec(node.capacity, stats.baseGatherSec, want, speed);
   const arriveAt = nowMs + travelSec * 1000;
-  const gatherEndsAt = arriveAt + gatherSec * 1000;
-
-  const taken = takeFromNode(nodes, nodeId, want, gatherEndsAt);
-  if (!taken.ok) return { ok: false, code: taken.code, error: taken.error };
   const bonus = rollGatherBonus(node.level, rand);
   const power = huntSquadPower(ids, wanted, null, ledger.heroes, ledger.gear, vipTroopPowerPct(ledger));
   const job: GatherJobDTO = {
     id: marchId, nodeId, resource: node.resource as NodeResource, level: node.level,
     heroIds: ids, troops: wanted, squadPower: power.total,
-    amount: taken.taken, items: bonus.items, xp: bonus.xp,
-    startedAt: nowMs, arriveAt, gatherEndsAt, returnAt: gatherEndsAt + travelSec * 1000,
+    // Menge und Zeiten stehen erst nach der Ankunft fest (nodeArrivals.ts)
+    amount: 0, items: bonus.items, xp: bonus.xp,
+    startedAt: nowMs, arriveAt, gatherEndsAt: arriveAt, returnAt: arriveAt, travelSec, nodeVersion: node.spawnVersion, resolved: false,
   };
   w.gathers.push(job);
+  (node.pending ??= []).push({ uid, marchId, arriveAt });
   return { ok: true, job };
 }
 
@@ -152,7 +157,7 @@ export function collectGather(ledger: EconomyLedgerDTO, marchId: string | undefi
   const idx = (w.gathers ?? []).findIndex((g) => g.id === marchId);
   if (idx < 0) return { ok: false, code: 'no_gather', error: 'Sammeltrupp nicht gefunden.' };
   const job = w.gathers![idx];
-  if (nowMs < job.returnAt) return { ok: false, code: 'not_ready', error: 'Der Sammeltrupp ist noch unterwegs.' };
+  if (!job.resolved || nowMs < job.returnAt) return { ok: false, code: 'not_ready', error: 'Der Sammeltrupp ist noch unterwegs.' };
   ledger.resources[job.resource] += job.amount;
   if (ledger.inventory) {
     for (const [id, q] of Object.entries(job.items)) ledger.inventory[id] = (ledger.inventory[id] || 0) + q;

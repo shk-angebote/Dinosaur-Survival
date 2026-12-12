@@ -32,11 +32,21 @@ export function sanitizeNodeWorld(raw: unknown): NodeWorld {
     if (!(capacity >= 1 && capacity <= 5000)) continue;
     const remaining = Math.max(0, Math.min(capacity, Math.floor(n(o.remaining, capacity))));
     const relocateAt = n(o.relocateAt, 0);
+    const h = o.holder && typeof o.holder === 'object' ? (o.holder as Record<string, unknown>) : null;
+    const holder = h && typeof h.uid === 'string' && typeof h.marchId === 'string' ? { uid: h.uid.slice(0, 80), marchId: h.marchId.slice(0, 64), arriveAt: n(h.arriveAt), gatherEndsAt: n(h.gatherEndsAt) } : undefined;
+    const pending = Array.isArray(o.pending)
+      ? o.pending
+          .filter((c): c is Record<string, unknown> => !!c && typeof c === 'object' && typeof (c as any).uid === 'string' && typeof (c as any).marchId === 'string')
+          .slice(0, 50)
+          .map((c) => ({ uid: String(c.uid).slice(0, 80), marchId: String(c.marchId).slice(0, 64), arriveAt: n(c.arriveAt) }))
+      : [];
     base[id] = {
       id, xPct, yPct, resource, level, capacity, remaining,
       spawnVersion: Math.max(0, Math.floor(n(o.spawnVersion))),
       updatedAt: Math.max(0, n(o.updatedAt)),
       ...(remaining <= 0 && relocateAt > 0 ? { relocateAt } : {}),
+      ...(holder ? { holder } : {}),
+      ...(pending.length ? { pending } : {}),
     };
   }
   return base;
@@ -104,6 +114,7 @@ export function settleNodes(
     x.spawnVersion += 1;
     x.updatedAt = nowMs;
     delete x.relocateAt;
+    delete x.holder;
     changed.push(x);
   }
   return changed;

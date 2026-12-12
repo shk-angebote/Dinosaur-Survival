@@ -93,6 +93,14 @@ export interface GatherJobDTO {
   gatherEndsAt: number;
   /** Rückkehr: ab hier darf der Ertrag abgeholt werden. */
   returnAt: number;
+  /** Marschzeit in Sekunden (einfach). */
+  travelSec: number;
+  /** Stand der Stelle beim Start; wurde sie inzwischen neu gesetzt, kommt der Trupp mit leeren Händen zurück. */
+  nodeVersion: number;
+  /** false, solange der Trupp noch unterwegs zur Stelle ist: Menge und Zeiten stehen erst nach der Ankunft fest. */
+  resolved: boolean;
+  /** Kampf um die Stelle (als Angreifer oder vertriebener Besetzer), vom Server entschieden. */
+  contest?: { role: 'attacker' | 'defender'; won: boolean; ownPower: number; otherPower: number; ownLossRate: number; otherUid: string; at: number };
 }
 
 export interface WorldStateDTO {

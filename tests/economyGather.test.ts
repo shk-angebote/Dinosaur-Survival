@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { executeEconomyCommand } from '../src/server/economyCommands.ts';
 import { reconcileEconomy } from '../src/server/economyAuthority.ts';
 import { sanitizeNodeWorld, settleNodes } from '../src/server/nodeWorld.ts';
+import { resolveNodeArrivals } from '../src/server/nodeArrivals.ts';
 import { sanitizeDinoWorld } from '../src/server/dinoWorld.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import { gatherCarryCapacity, gatherDurationSec, gatherSpeedMult, rollGatherBonus } from '../src/shared/gatherRules.ts';
@@ -33,7 +34,24 @@ const player = (uid: string, over: any = {}): EconomyLedgerDTO => {
   return r.ledger;
 };
 const start = (o: any = {}) => ({ type: 'gather_start', expeditionId: 'g1', targetId: 'wood_south', huntTroops: { slinger: 20 }, itemIds: [], travelSec: 60, ...o });
-const run = (l: EconomyLedgerDTO, c: any, nodes: any, now = T0 + 1000) => executeEconomyCommand(l, 'u', c, {}, now, sanitizeDinoWorld(undefined, T0), nodes) as any;
+const run = (l: EconomyLedgerDTO, c: any, nodes: any, now = T0 + 1000, uid = 'u') => executeEconomyCommand(l, uid, c, {}, now, sanitizeDinoWorld(undefined, T0), nodes) as any;
+
+/** Kleine Testwelt: Stellen, Spieler-Bücher, Auswertung der Ankünfte. */
+function world(...uids: string[]) {
+  const nodes = sanitizeNodeWorld(undefined);
+  const books = new Map<string, EconomyLedgerDTO>(uids.map((u) => [u, player(u)]));
+  const access = { get: (u: string) => books.get(u), put: (u: string, l: EconomyLedgerDTO) => void books.set(u, l) };
+  const cmd = (uid: string, c: any, now = T0 + 1000) => {
+    const r = run(books.get(uid)!, c, nodes, now, uid);
+    books.set(uid, r.ledger);
+    return r.response;
+  };
+  const settle = (now: number, rand: () => number = Math.random) => resolveNodeArrivals(nodes, now, [], rand, access);
+  const job = (uid: string, id: string) => books.get(uid)!.world!.gathers!.find((g) => g.id === id)!;
+  return { nodes, books, cmd, settle, job };
+}
+const lowRoll = () => 0; // Angreifer würfelt 0,88, Verteidiger 0,88: es zählt nur die Kampfkraft
+
 
 test('Regeln: Tragekraft, Geschwindigkeit und Dauer wie im Browser', () => {
   for (const [h, t] of [[0, { slinger: 5 }], [1, {}], [2, { slinger: 10, clubman: 4 }], [3, { dinorider: 30 }], [1, { slinger: 100 }]] as const) {
@@ -59,100 +77,175 @@ test('Regeln: Tragekraft, Geschwindigkeit und Dauer wie im Browser', () => {
   assert.deepEqual(rollGatherBonus(8, () => 0.99), { items: {}, xp: 120 });
 });
 
-test('Start: Menge, Zeit und Vorrat kommen vom Server (Browser-Angaben zählen nicht)', () => {
-  const nodes = sanitizeNodeWorld(undefined);
-  const r = run(player('a'), start({ amount: 99999 }), nodes);
-  assert.equal(r.response.ok, true, JSON.stringify(r.response));
-  const job = r.ledger.world.gathers[0];
-  assert.equal(job.amount, 75, '20 Schleuderer tragen 160, die Stelle hat nur 75');
-  assert.equal(nodes.wood_south.remaining, 0);
-  assert.equal(job.arriveAt, T0 + 1000 + 60_000);
-  assert.ok(job.gatherEndsAt > job.arriveAt);
-  assert.equal(job.returnAt, job.gatherEndsAt + 60_000);
-  assert.equal(nodes.wood_south.relocateAt, job.gatherEndsAt);
-  assert.ok(Math.abs(r.ledger.resources.wood - player('a').resources.wood) < 5, 'noch nichts gutgeschrieben (nur Produktion)');
+test('Start: noch nichts reserviert, Menge und Zeiten stehen erst nach der Ankunft fest', () => {
+  const w = world('a');
+  const r = w.cmd('a', start({ amount: 99999 }));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const j = w.job('a', 'g1');
+  assert.equal(j.resolved, false);
+  assert.equal(j.amount, 0);
+  assert.equal(j.arriveAt, T0 + 1000 + 60_000);
+  assert.equal(w.nodes.wood_south.remaining, 75, 'Vorrat unberührt');
+  assert.deepEqual(w.nodes.wood_south.pending, [{ uid: 'a', marchId: 'g1', arriveAt: j.arriveAt }]);
+  assert.equal(w.cmd('a', { type: 'gather_collect', expeditionId: 'g1' }, j.returnAt + 99_000_000).code, 'not_ready', 'unausgewertet: kein Abholen');
+});
+
+test('Ankunft an freier Stelle: besetzen, Menge und Zeit vom Server', () => {
+  const w = world('a');
+  w.cmd('a', start({ huntTroops: { slinger: 20 } }));
+  assert.equal(w.settle(T0 + 1000 + 59_999).length, 0, 'zu früh');
+  assert.equal(w.job('a', 'g1').resolved, false);
+  w.settle(T0 + 1000 + 60_000);
+  const j = w.job('a', 'g1');
+  assert.equal(j.resolved, true);
+  assert.equal(j.amount, 75, '20 Schleuderer tragen 160, die Stelle hat nur 75');
+  assert.equal(w.nodes.wood_south.remaining, 0);
+  assert.equal((j.gatherEndsAt - j.arriveAt) / 1000, gatherDurationSec(75, 62, 75, gatherSpeedMult('wood', 0, 20, getVipRule(0).resProdPct, [])));
+  assert.equal(j.returnAt, j.gatherEndsAt + 60_000);
+  assert.deepEqual(w.nodes.wood_south.holder, { uid: 'a', marchId: 'g1', arriveAt: j.arriveAt, gatherEndsAt: j.gatherEndsAt });
+  assert.equal(w.nodes.wood_south.relocateAt, j.gatherEndsAt);
+  assert.equal(w.nodes.wood_south.pending, undefined);
 });
 
 test('Pflicht: ohne Held und ohne Soldat kein Sammeln', () => {
-  const nodes = sanitizeNodeWorld(undefined);
-  const r = run(player('a'), start({ huntTroops: { slinger: 0 } }), nodes);
-  assert.equal(r.response.code, 'no_squad');
-  assert.equal(nodes.wood_south.remaining, nodes.wood_south.capacity);
-  assert.equal(run(player('a'), start({ huntTroops: {}, itemIds: ['zara'] }), nodes).response.ok, true, 'ein Held allein reicht');
+  const w = world('a');
+  assert.equal(w.cmd('a', start({ huntTroops: { slinger: 0 } })).code, 'no_squad');
+  assert.equal(w.nodes.wood_south.pending, undefined);
+  assert.equal(w.cmd('a', start({ huntTroops: {}, itemIds: ['zara'] })).ok, true, 'ein Held allein reicht');
 });
 
-test('Prüfung gegen das Buch: fremde Helden, zu viele Soldaten, doppelter Held', () => {
-  const nodes = sanitizeNodeWorld(undefined);
-  assert.equal(run(player('a'), start({ itemIds: ['brak'] }), nodes).response.code, 'invalid_heroes');
-  assert.equal(run(player('a'), start({ itemIds: ['zara', 'zara'] }), nodes).response.code, 'invalid_heroes');
-  assert.equal(run(player('a'), start({ huntTroops: { slinger: 101 } }), nodes).response.code, 'invalid_troops');
-  assert.equal(run(player('a'), start({ targetId: 'gibt_es_nicht' }), nodes).response.code, 'no_node');
-  assert.ok(Object.values(nodes).every((n) => n.remaining === n.capacity), 'nichts reserviert');
-});
-
-test('Gemeinsamer Vorrat: zwei Spieler teilen sich eine Stelle, nie mehr als vorhanden', () => {
-  const nodes = sanitizeNodeWorld(undefined);
-  const a = run(player('a'), start({ targetId: 'stone_se', huntTroops: { slinger: 30 } }), nodes); // trägt 240
-  const b = run(player('b'), start({ targetId: 'stone_se', expeditionId: 'g2', huntTroops: { slinger: 30 } }), nodes); // Rest 100
-  assert.equal(a.response.ok && b.response.ok, true);
-  assert.equal(a.ledger.world.gathers[0].amount, 240);
-  assert.equal(b.ledger.world.gathers[0].amount, 100);
-  assert.equal(nodes.stone_se.remaining, 0);
-  const c = run(player('c'), start({ targetId: 'stone_se', expeditionId: 'g3' }), nodes);
-  assert.equal(c.response.code, 'node_empty');
-  assert.equal(c.ledger.world.gathers.length, 0);
+test('Prüfung gegen das Buch: fremde Helden, zu viele Soldaten, doppelter Held, unbekannte Stelle', () => {
+  const w = world('a');
+  assert.equal(w.cmd('a', start({ itemIds: ['brak'] })).code, 'invalid_heroes');
+  assert.equal(w.cmd('a', start({ itemIds: ['zara', 'zara'] })).code, 'invalid_heroes');
+  assert.equal(w.cmd('a', start({ huntTroops: { slinger: 101 } })).code, 'invalid_troops');
+  assert.equal(w.cmd('a', start({ targetId: 'gibt_es_nicht' })).code, 'no_node');
+  assert.ok(Object.values(w.nodes).every((n) => !n.pending), 'nichts vorgemerkt');
 });
 
 test('Eigener Trupp: gleiche Stelle nicht doppelt, Helden und Soldaten nur einmal unterwegs', () => {
-  const nodes = sanitizeNodeWorld(undefined);
-  const l = player('a');
-  const a = run(l, start({ huntTroops: { slinger: 60 }, itemIds: ['zara'] }), nodes);
-  assert.equal(a.response.ok, true);
-  assert.equal(run(a.ledger, start({ expeditionId: 'g2' }), nodes).response.code, 'node_own_busy');
-  const other = run(a.ledger, start({ expeditionId: 'g2', targetId: 'fur_west', huntTroops: { slinger: 41 } }), nodes);
-  assert.equal(other.response.code, 'invalid_troops', '60 von 100 sind unterwegs');
-  assert.equal(run(a.ledger, start({ expeditionId: 'g2', targetId: 'fur_west', huntTroops: {}, itemIds: ['zara'] }), nodes).response.code, 'invalid_heroes', 'Held ist unterwegs');
-  assert.equal(run(a.ledger, start({ expeditionId: 'g2', targetId: 'fur_west', huntTroops: { slinger: 40 } }), nodes).response.ok, true);
+  const w = world('a');
+  assert.equal(w.cmd('a', start({ huntTroops: { slinger: 60 }, itemIds: ['zara'] })).ok, true);
+  assert.equal(w.cmd('a', start({ expeditionId: 'g2' })).code, 'node_own_busy');
+  assert.equal(w.cmd('a', start({ expeditionId: 'g2', targetId: 'fur_west', huntTroops: { slinger: 41 } })).code, 'invalid_troops', '60 von 100 sind unterwegs');
+  assert.equal(w.cmd('a', start({ expeditionId: 'g2', targetId: 'fur_west', huntTroops: {}, itemIds: ['zara'] })).code, 'invalid_heroes', 'Held ist unterwegs');
+  assert.equal(w.cmd('a', start({ expeditionId: 'g2', targetId: 'fur_west', huntTroops: { slinger: 40 } })).ok, true);
 });
 
-test('Abholen: erst bei Rückkehr, genau einmal, Rohstoff und Zusatzbeute werden gutgeschrieben', () => {
-  const nodes = sanitizeNodeWorld(undefined);
-  const a = run(player('a'), start({ targetId: 'stone_ne', huntTroops: { slinger: 20 } }), nodes);
-  const job = a.ledger.world.gathers[0];
+test('Kampf: schwächerer Angreifer verliert, kehrt ohne Beute zurück, Besetzer behält alles', () => {
+  const w = world('a', 'b');
+  w.cmd('a', start({ targetId: 'stone_se', huntTroops: { slinger: 90 } }));              // kommt nach 60 s, trägt 340
+  w.cmd('b', start({ expeditionId: 'gb', targetId: 'stone_se', huntTroops: { slinger: 5 }, travelSec: 120 })); // kommt nach 120 s
+  w.settle(T0 + 1000 + 60_000, lowRoll);
+  const a = w.job('a', 'g1');
+  assert.equal(a.amount, 340);
+  assert.ok(a.gatherEndsAt > T0 + 1000 + 120_000, 'Besetzer sammelt noch, wenn der Angreifer ankommt');
+  w.settle(T0 + 1000 + 120_000, lowRoll);
+  const b = w.job('b', 'gb');
+  assert.equal(b.resolved, true);
+  assert.equal(b.amount, 0);
+  assert.equal(b.contest!.won, false);
+  assert.equal(b.contest!.role, 'attacker');
+  assert.equal(b.returnAt, T0 + 1000 + 120_000 + 120_000);
+  assert.equal(w.job('a', 'g1').amount, 340, 'Besetzer unberührt');
+  assert.equal(w.job('a', 'g1').contest!.won, true);
+  assert.equal(w.nodes.stone_se.holder!.uid, 'a');
+});
+
+test('Kampf: stärkerer Angreifer vertreibt den Besetzer, der behält nur seinen Fortschritt', () => {
+  const w = world('a', 'b');
+  w.cmd('a', start({ targetId: 'stone_se', huntTroops: { slinger: 5 }, travelSec: 20 })); // trägt 60 von 340
+  w.cmd('b', start({ expeditionId: 'gb', targetId: 'stone_se', huntTroops: { slinger: 95 }, travelSec: 40 }));
+  w.settle(T0 + 1000 + 20_000, lowRoll);
+  const a0 = { ...w.job('a', 'g1') };
+  assert.equal(a0.amount, 60);
+  const t = T0 + 1000 + 40_000;
+  assert.ok(a0.gatherEndsAt > t);
+  w.settle(t, lowRoll);
+  const a = w.job('a', 'g1');
+  const b = w.job('b', 'gb');
+  const progress = (t - a0.arriveAt) / (a0.gatherEndsAt - a0.arriveAt);
+  assert.equal(a.amount, Math.floor(60 * progress), 'Fortschritt des Besetzers');
+  assert.equal(a.gatherEndsAt, t);
+  assert.equal(a.returnAt, t + 20_000);
+  assert.equal(a.contest!.role, 'defender');
+  assert.equal(a.contest!.won, false);
+  assert.equal(b.contest!.won, true);
+  assert.equal(b.amount, 340 - a.amount < 95 * 8 ? 340 - a.amount : 95 * 8, 'Angreifer bekommt den Rest, höchstens seine Tragekraft');
+  assert.equal(w.nodes.stone_se.holder!.uid, 'b');
+  assert.equal(w.nodes.stone_se.remaining, 340 - a.amount - b.amount, 'Vorrat stimmt: nichts verloren, nichts doppelt');
+});
+
+test('Stelle nach dem Besetzer wieder frei: später ankommender Trupp besetzt sie ohne Kampf', () => {
+  const w = world('a', 'b');
+  w.cmd('a', start({ targetId: 'stone_se', huntTroops: { slinger: 5 }, travelSec: 20 })); // trägt 60 von 340
+  w.cmd('b', start({ expeditionId: 'gb', targetId: 'stone_se', huntTroops: { slinger: 5 }, travelSec: 3000 }));
+  w.settle(T0 + 1000 + 3_000_000, lowRoll);
+  const b = w.job('b', 'gb');
+  assert.equal(b.contest, undefined, 'kein Kampf');
+  assert.equal(b.amount, 60);
+  assert.equal(w.nodes.stone_se.remaining, 340 - 120);
+  assert.equal(w.job('a', 'g1').amount, 60, 'erster Trupp behält alles');
+});
+
+test('Stelle zwischenzeitlich neu gesetzt: Trupp kommt mit leeren Händen zurück', () => {
+  const w = world('a', 'b');
+  w.cmd('a', start({ huntTroops: { slinger: 20 }, travelSec: 20 })); // leert wood_south
+  w.cmd('b', start({ expeditionId: 'gb', huntTroops: { slinger: 5 }, travelSec: 3000 }));
+  w.settle(T0 + 1000 + 3_000_000);
+  const b = w.job('b', 'gb');
+  assert.equal(b.resolved, true);
+  assert.equal(b.amount, 0);
+  assert.equal(b.items.bones, undefined);
+  assert.equal(b.xp, 0);
+  assert.equal(w.nodes.wood_south.spawnVersion, 1);
+  assert.equal(w.nodes.wood_south.holder, undefined, 'neue Stelle ist unbesetzt');
+});
+
+test('Abholen: erst nach Auswertung und Rückkehr, genau einmal, Rohstoff und Zusatzbeute werden gutgeschrieben', () => {
+  const w = world('a');
+  w.cmd('a', start({ targetId: 'stone_ne', huntTroops: { slinger: 20 } }));
+  w.settle(T0 + 1000 + 60_000);
+  const job = w.job('a', 'g1');
   assert.equal(job.amount, 160);
-  const early = run(a.ledger, { type: 'gather_collect', expeditionId: 'g1' }, nodes, job.returnAt - 1);
-  assert.equal(early.response.code, 'not_ready');
-  const stoneBefore = a.ledger.resources.stone;
-  const ok = run(a.ledger, { type: 'gather_collect', expeditionId: 'g1' }, nodes, job.returnAt);
-  assert.equal(ok.response.ok, true, JSON.stringify(ok.response));
-  assert.equal(ok.response.gatherCollected.amount, 160);
-  assert.ok(ok.ledger.resources.stone >= stoneBefore + 160, 'Ertrag gutgeschrieben (plus Produktion)');
-  assert.equal(ok.ledger.inventory.heroXp, (job.xp || 0) + (a.ledger.inventory.heroXp || 0));
-  assert.equal(ok.ledger.world.gathers.length, 0);
-  assert.equal(run(ok.ledger, { type: 'gather_collect', expeditionId: 'g1' }, nodes, job.returnAt + 1).response.code, 'no_gather', 'kein zweites Mal');
+  assert.equal(w.cmd('a', { type: 'gather_collect', expeditionId: 'g1' }, job.returnAt - 1).code, 'not_ready');
+  const base = w.cmd('a', { type: 'stamina_claim' }, job.returnAt);
+  const stoneBase = base.ok ? w.books.get('a')!.resources.stone : 0;
+  const xpBase = w.books.get('a')!.inventory!.heroXp || 0;
+  const ok = w.cmd('a', { type: 'gather_collect', expeditionId: 'g1' }, job.returnAt);
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(ok.gatherCollected.amount, 160);
+  assert.ok(Math.abs(w.books.get('a')!.resources.stone - stoneBase - 160) < 0.01);
+  assert.equal(w.books.get('a')!.inventory!.heroXp, xpBase + job.xp);
+  assert.equal(w.books.get('a')!.world!.gathers!.length, 0);
+  assert.equal(w.cmd('a', { type: 'gather_collect', expeditionId: 'g1' }, job.returnAt + 1).code, 'no_gather', 'kein zweites Mal');
 });
 
-test('Erschöpfte Stelle wird zum Ende der Sammelzeit für alle neu gesetzt', () => {
-  const nodes = sanitizeNodeWorld(undefined);
-  const a = run(player('a'), start({ targetId: 'fur_west', huntTroops: { slinger: 20 } }), nodes);
-  const job = a.ledger.world.gathers[0];
-  assert.equal(settleNodes(nodes, job.gatherEndsAt - 1, [], Math.random).length, 0);
-  assert.equal(settleNodes(nodes, job.gatherEndsAt, [], Math.random).length, 1);
-  assert.equal(nodes.fur_west.remaining, nodes.fur_west.capacity);
-  assert.equal(nodes.fur_west.spawnVersion, 1);
+test('Erschöpfte Stelle wird zum Ende der Sammelzeit des Besetzers für alle neu gesetzt', () => {
+  const w = world('a');
+  w.cmd('a', start({ targetId: 'fur_west', huntTroops: { slinger: 20 } }));
+  w.settle(T0 + 1000 + 60_000);
+  const job = w.job('a', 'g1');
+  assert.equal(w.nodes.fur_west.remaining, 0);
+  w.settle(job.gatherEndsAt - 1);
+  assert.equal(w.nodes.fur_west.spawnVersion, 0);
+  w.settle(job.gatherEndsAt);
+  assert.equal(w.nodes.fur_west.spawnVersion, 1);
+  assert.equal(w.nodes.fur_west.remaining, w.nodes.fur_west.capacity);
 });
 
 test('Marschplätze: Jagden und Sammelzüge zählen zusammen (höchstens 6)', () => {
   const nodes = sanitizeNodeWorld(undefined);
   let l = player('a', { troopTiers: { slinger: { 1: 600 }, clubman: {}, dinorider: {} } });
-  const ids = ['wood_south', 'fur_west', 'meat_west', 'stone_nw', 'wood_nw', 'fur_se', 'wood_north'];
   const codes: string[] = [];
-  ids.forEach((id, i) => {
+  ['wood_south', 'fur_west', 'meat_west', 'stone_nw', 'wood_nw', 'fur_se', 'wood_north'].forEach((id, i) => {
     const r = run(l, start({ expeditionId: `g${i}`, targetId: id, huntTroops: { slinger: 5 } }), nodes);
     codes.push(r.response.ok ? 'ok' : r.response.code);
     l = r.ledger;
   });
   assert.deepEqual(codes, ['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'busy']);
+  const h = executeEconomyCommand(l, 'u', { type: 'hunt_start', expeditionId: 'h1', targetId: 'dino_1', huntTroops: { slinger: 50 }, itemIds: [], travelSec: 60 } as any, {}, T0 + 1000, sanitizeDinoWorld(undefined, T0)) as any;
+  assert.equal(h.response.code, 'busy');
 });
 
 test('Ohne Sammelstellen-Welt (Tests/Altmodus) lehnt der Befehl sauber ab', () => {
@@ -160,34 +253,52 @@ test('Ohne Sammelstellen-Welt (Tests/Altmodus) lehnt der Befehl sauber ab', () =
 });
 
 test('Sammelzeit richtet sich nach der wirklich genommenen Menge, nicht nach der Tragekraft', () => {
-  const nodes = sanitizeNodeWorld(undefined);
-  const r = run(player('a'), start({ huntTroops: { slinger: 100 } }), nodes); // trägt 800, Stelle hat 75
-  const job = r.ledger.world.gathers[0];
+  const w = world('a');
+  w.cmd('a', start({ huntTroops: { slinger: 100 } })); // trägt 800, Stelle hat 75
+  w.settle(T0 + 1000 + 60_000);
+  const job = w.job('a', 'g1');
   const speed = gatherSpeedMult('wood', 0, 100, getVipRule(0).resProdPct, []);
   assert.equal((job.gatherEndsAt - job.arriveAt) / 1000, gatherDurationSec(75, 62, 75, speed));
 });
 
 test('Marschzeit: mindestens 20 Sekunden, auch wenn der Browser weniger meldet', () => {
-  const r = run(player('a'), start({ travelSec: 1 }), sanitizeNodeWorld(undefined));
-  assert.equal(r.ledger.world.gathers[0].arriveAt - (T0 + 1000), 20_000);
+  const w = world('a');
+  w.cmd('a', start({ travelSec: 1 }));
+  assert.equal(w.job('a', 'g1').arriveAt - (T0 + 1000), 20_000);
 });
 
-test('Abholen: genau die reservierte Menge wird gutgeschrieben (nicht mehr)', () => {
-  const nodes = sanitizeNodeWorld(undefined);
-  const a = run(player('a'), start({ targetId: 'stone_ne', huntTroops: { slinger: 20 } }), nodes);
-  const job = a.ledger.world.gathers[0];
-  const at = job.returnAt;
-  const base = run(a.ledger, { type: 'stamina_claim' }, nodes, at); // gleicher Zeitpunkt ohne Abholen (Produktion gleich)
-  const ok = run(a.ledger, { type: 'gather_collect', expeditionId: 'g1' }, nodes, at);
-  assert.ok(Math.abs(ok.ledger.resources.stone - base.ledger.resources.stone - 160) < 0.01, `${ok.ledger.resources.stone} vs ${base.ledger.resources.stone}`);
+test('Reihenfolge: Ankünfte werden nach Ankunftszeit ausgewertet, nicht nach Startzeit', () => {
+  const w = world('a', 'b');
+  w.cmd('b', start({ expeditionId: 'gb', targetId: 'stone_se', huntTroops: { slinger: 5 }, travelSec: 3000 }), T0 + 1000);   // startet zuerst, kommt zuletzt
+  w.cmd('a', start({ targetId: 'stone_se', huntTroops: { slinger: 5 }, travelSec: 20 }), T0 + 2000);                         // startet später, kommt zuerst
+  w.settle(T0 + 4_000_000, lowRoll);
+  assert.equal(w.job('a', 'g1').amount, 60);
+  assert.equal(w.job('a', 'g1').contest, undefined);
+  assert.equal(w.job('b', 'gb').contest, undefined, 'Besetzer war längst fertig: kein Kampf');
+  assert.equal(w.job('b', 'gb').amount, 60);
 });
 
-test('Jagd mit sechs Sammelzügen unterwegs: kein siebter Marsch', () => {
-  const nodes = sanitizeNodeWorld(undefined);
-  let l = player('a', { troopTiers: { slinger: { 1: 600 }, clubman: {}, dinorider: {} } });
-  ['wood_south', 'fur_west', 'meat_west', 'stone_nw', 'wood_nw', 'fur_se'].forEach((id, i) => {
-    l = run(l, start({ expeditionId: `g${i}`, targetId: id, huntTroops: { slinger: 5 } }), nodes).ledger;
-  });
-  const h = executeEconomyCommand(l, 'u', { type: 'hunt_start', expeditionId: 'h1', targetId: 'dino_1', huntTroops: { slinger: 50 }, itemIds: [], travelSec: 60 } as any, {}, T0 + 1000, sanitizeDinoWorld(undefined, T0)) as any;
-  assert.equal(h.response.code, 'busy');
+test('Forschung und VIP verkürzen die Sammelzeit auf dem Server', () => {
+  const plain = world('a');
+  plain.cmd('a', start({ huntTroops: { slinger: 20 } }));
+  plain.settle(T0 + 1000 + 60_000);
+  const techs = world('a');
+  techs.books.set('a', player('a', { economyInputs: { ...structuredClone(NEUTRAL_INPUTS), completedTechs: ['axes'] } }));
+  techs.cmd('a', start({ huntTroops: { slinger: 20 } }));
+  techs.settle(T0 + 1000 + 60_000);
+  const t1 = plain.job('a', 'g1');
+  const t2 = techs.job('a', 'g1');
+  assert.ok(t2.gatherEndsAt - t2.arriveAt < t1.gatherEndsAt - t1.arriveAt, 'Axt-Forschung macht Holz schneller');
+  assert.equal((t2.gatherEndsAt - t2.arriveAt) / 1000, gatherDurationSec(75, 62, 75, gatherSpeedMult('wood', 0, 20, getVipRule(0).resProdPct, ['axes'])));
+});
+
+test('Kampf: bei gleicher Kraft entscheidet der Glücksfaktor (±12 %), nie die Anfrage', () => {
+  const hi = () => 0.99;
+  const w = world('a', 'b');
+  w.cmd('a', start({ targetId: 'stone_se', huntTroops: { slinger: 50 }, travelSec: 20 }));
+  w.cmd('b', start({ expeditionId: 'gb', targetId: 'stone_se', huntTroops: { slinger: 50 }, travelSec: 40 }));
+  // Angreifer würfelt zuerst, danach der Besetzer: 0,99 beim Angreifer, 0,01 beim Besetzer wäre ein Sieg; hier gleiche Würfe = Gleichstand = Sieg des Angreifers
+  w.settle(T0 + 1000 + 40_000, hi);
+  assert.equal(w.job('b', 'gb').contest!.won, true, 'Gleichstand geht an den Angreifer');
+  assert.equal(w.job('b', 'gb').contest!.ownPower, w.job('a', 'g1').contest!.ownPower);
 });

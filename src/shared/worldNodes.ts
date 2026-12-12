@@ -40,6 +40,11 @@ const BASE_NODE_VALUES: Record<string, { resource: NodeResource; level: number; 
   stone_se: { resource: 'stone', level: 7, capacity: 340, workersNeeded: 3, baseGatherSec: 240, respawnSec: 460 },
 };
 
+/** Trupp, der unterwegs zur Stelle ist (wird bei Ankunft ausgewertet). */
+export interface NodeClaimDTO { uid: string; marchId: string; arriveAt: number }
+/** Trupp, der die Stelle gerade besetzt hält und sammelt. */
+export interface NodeHolderDTO { uid: string; marchId: string; arriveAt: number; gatherEndsAt: number }
+
 export interface WorldNodeDTO {
   id: string;
   xPct: number;
@@ -53,6 +58,10 @@ export interface WorldNodeDTO {
   updatedAt: number;
   /** Ist die Stelle leer, wird sie zu diesem Zeitpunkt (Ende der Sammelzeit des letzten Trupps) neu gesetzt. */
   relocateAt?: number;
+  /** Wer die Stelle besetzt hält (ein Trupp pro Stelle). */
+  holder?: NodeHolderDTO;
+  /** Trupps, die noch zur Stelle marschieren. */
+  pending?: NodeClaimDTO[];
 }
 
 export function createInitialNodeWorld(): Record<string, WorldNodeDTO> {

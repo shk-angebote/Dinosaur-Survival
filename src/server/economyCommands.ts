@@ -1178,6 +1178,7 @@ export function executeEconomyCommand(
     const r = startGather(
       ledger,
       nodes,
+      uid,
       { marchId: command.expeditionId, nodeId: command.targetId, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec },
       nowMs,
       Math.random
