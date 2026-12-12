@@ -2991,6 +2991,39 @@ export function initGameRuntime(hooks = {}) {
           return changed;
         }
 
+        // Verluste, die der Server gebucht hat: aus dem Dorf abziehen und in Krankenzelt oder Friedhof einsortieren.
+        function applyServerCasualties(events) {
+          if (!Array.isArray(events) || events.length === 0) return false;
+          ensureTroopTiers();
+          let injured = 0;
+          let fallen = 0;
+          for (const ev of events) {
+            for (const tk of Object.keys(TROOP_DEFS)) {
+              let lost = 0;
+              for (let t = 1; t <= 8; t++) {
+                const n = Math.max(0, Math.floor(Number(ev.byTier?.[tk]?.[t] || 0)));
+                const take = Math.min(n, state.troopTiers[tk][t] || 0);
+                state.troopTiers[tk][t] = (state.troopTiers[tk][t] || 0) - take;
+                lost += take;
+              }
+              if (lost <= 0) continue;
+              state.troops[tk] = Math.max(0, (state.troops[tk] || 0) - lost);
+              let toBed = lost;
+              if (ev.mode === 'split') toBed = lost - Math.round(lost * 0.05);
+              else if (ev.mode === 'capacity') toBed = Math.min(lost, getInfirmaryFreeBeds());
+              for (const [bucket, n] of [['injuredTroops', toBed], ['volcanoInjuredTroops', toBed], ['fallenTroops', lost - toBed]]) {
+                if (!state[bucket]) state[bucket] = { slinger: 0, clubman: 0, dinorider: 0 };
+                state[bucket][tk] = (state[bucket][tk] || 0) + n;
+              }
+              injured += toBed;
+              fallen += lost - toBed;
+            }
+          }
+          if (injured + fallen === 0) return false;
+          showToast(`Vulkan-Verluste: ${fmtNum(injured)} Verwundete im Krankenzelt, ${fmtNum(fallen)} Gefallene.`, 'warn');
+          return true;
+        }
+
         // Gemeinsamer Abschluss der VIP-Aktionen (Server hat bereits gebucht): Ton, Meldung, Speichern.
         function finishVipAction(infoBefore, gain, normalToast) {
           const infoAfter = getVipInfo();
@@ -7970,7 +8003,9 @@ export function initGameRuntime(hooks = {}) {
             if (!b.attackerWon) {
               // Nicht siegreicher Angriff: Ein Teil der stationierten Besetzer-Soldaten wird verletzt
               // und landet direkt im Krankenhaus (Krankenzelt) des Besetzers; Rest bleibt im Vulkan.
-              const cas = applyExactCasualtiesToTroops(clampedWounded, true, true);
+              const cas = b.defenderBooked
+                ? { injuredTotal: clampedWounded.slinger + clampedWounded.clubman + clampedWounded.dinorider }
+                : applyExactCasualtiesToTroops(clampedWounded, true, true);
               if (g.active) {
                 g.troops.slinger = Math.max(0, (g.troops.slinger || 0) - clampedWounded.slinger);
                 g.troops.clubman = Math.max(0, (g.troops.clubman || 0) - clampedWounded.clubman);
@@ -7986,8 +8021,7 @@ export function initGameRuntime(hooks = {}) {
               );
             } else {
               // Besetzer wurde herausgeworfen: Verletzte ins Krankenzelt/Friedhof, Überlebende & Helden kehren heim
-              const cas = applyExactCasualtiesToTroops(clampedWounded, false, true);
-              const casNote = formatCasualtyNote(cas);
+              const casNote = b.defenderBooked ? '' : formatCasualtyNote(applyExactCasualtiesToTroops(clampedWounded, false, true));
               clearVolcanoGarrisonState();
               SoundFX.play('error');
               showToast(
@@ -8415,7 +8449,7 @@ export function initGameRuntime(hooks = {}) {
                       clubman: Math.max(0, sent.clubman - surviving.clubman),
                       dinorider: Math.max(0, sent.dinorider - surviving.dinorider)
                     };
-                    cas = applyExactCasualtiesToTroops(exactLosses, false, true);
+                    cas = resp.casualtiesBooked ? null : applyExactCasualtiesToTroops(exactLosses, false, true);
                   } else {
                     cas = applyPvpCasualtiesToMarch(march, resp.attackerLossRate || 0, true);
                     surviving = {
@@ -8424,7 +8458,7 @@ export function initGameRuntime(hooks = {}) {
                       dinorider: Math.max(0, Math.floor(Number(march.troops?.dinorider || 0)))
                     };
                   }
-                  const casNote = formatCasualtyNote(cas);
+                  const casNote = cas ? formatCasualtyNote(cas) : '';
 
                   addInventoryItem('goldenBones', 3, 'volcano_loot');
                   addInventoryItem('heroXp', 450, 'volcano_loot');
@@ -8452,8 +8486,9 @@ export function initGameRuntime(hooks = {}) {
                     'ok'
                   );
                 } else {
-                  const cas = applyPvpCasualtiesToMarch(march, resp.attackerLossRate || 0, true);
-                  const casNote = formatCasualtyNote(cas);
+                  // Vom Server gebucht: nur den Rückmarsch auf die Überlebenden verkleinern
+                  if (resp.casualtiesBooked && resp.attackerSurvivingTroops) march.troops = { ...resp.attackerSurvivingTroops };
+                  const casNote = resp.casualtiesBooked ? '' : formatCasualtyNote(applyPvpCasualtiesToMarch(march, resp.attackerLossRate || 0, true));
                   SoundFX.play('error');
                   showToast(
                     `⚔ Sturm auf die Vulkan-Zitadelle von ${resp.defenderName || 'den Vulkan-Wächtern'} abgewehrt.${casNote}`,
@@ -8476,6 +8511,8 @@ export function initGameRuntime(hooks = {}) {
                 march.startedAt = now;
                 march.phaseEndsAt = now + march.travelSec * 1000;
               }
+              // Gebuchte Verluste gleich abholen
+              if (resp && resp.casualtiesBooked) await window.DinoMultiplayer.requestEconomySync();
             } else {
               const now = gameNow();
               march.phase = 'marching_back';
@@ -24915,6 +24952,10 @@ export function initGameRuntime(hooks = {}) {
                 const sapNew = applySapphireCorrection(getSapphireBalance(), response.sapphireCorrection);
                 if (sapNew !== null) state.sapphires = sapNew;
                 const troopsChanged = applyTroopCorrections(response.troopCorrections);
+                if (applyServerCasualties(response.casualties)) {
+                  saveState();
+                  renderAll();
+                }
                 // M5: Gutschrift aus Spieler-Handel (einmalig, die Abbuchung kam als Korrektur)
                 const credits = response.tradeCredits;
                 if (credits && typeof credits === 'object') {

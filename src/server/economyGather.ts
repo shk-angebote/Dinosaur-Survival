@@ -90,6 +90,8 @@ export function awayHeroes(ledger: EconomyLedgerDTO, reserved?: Reservation): Se
 export function awayTroops(ledger: EconomyLedgerDTO, reserved?: Reservation): Record<TroopType, number> {
   const out = zeroTroops();
   if (reserved) for (const t of TROOP_TYPES) out[t] += reserved.troops[t];
+  // Gefallene und Verwundete, die erst beim nächsten Abgleich abgebucht werden
+  for (const e of ledger.troops?.pending ?? []) for (const t of TROOP_TYPES) out[t] += e.troops[t];
   for (const j of ledger.world?.hunts ?? []) for (const t of TROOP_TYPES) out[t] += j.troops[t];
   for (const j of ledger.world?.gathers ?? []) for (const t of TROOP_TYPES) out[t] += j.troops[t];
   return out;

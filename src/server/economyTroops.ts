@@ -8,7 +8,7 @@
  *  - mehr gemeldet = nur im Rahmen von "away" erlaubt (Rückkehr, Heilung, Wiederbelebung), der Rest wird abgelehnt
  *  - neue Truppen entstehen nur aus abgeschlossenen Server-Aufträgen
  */
-import type { CompletedHealingDTO, CompletedTrainingDTO, HealJobDTO, TroopJobDTO, TroopStateDTO } from '../shared/apiTypes.ts';
+import type { CompletedHealingDTO, CompletedTrainingDTO, HealJobDTO, TroopJobDTO, TroopStateDTO, TroopCasualtyDTO, EconomyLedgerDTO } from '../shared/apiTypes.ts';
 import { TROOP_TYPES, getMaxUnlockedTroopTier, isTroopType, type TroopType } from '../shared/troopRules.ts';
 
 export const MAX_TROOPS_PER_TIER = 10_000_000;
@@ -73,22 +73,76 @@ export function sanitizeTroopState(raw: unknown): TroopStateDTO {
     jobs,
     heal: sanitizeHealJob(r.heal),
     ...(r.awaySeeded === true ? { awaySeeded: true } : {}),
+    ...(r.casualties ? { casualties: cleanTiers(r.casualties) } : {}),
+    ...(Array.isArray(r.pending) && r.pending.length > 0 ? { pending: cleanPending(r.pending) } : {}),
   };
 }
 
+const MAX_PENDING_CASUALTIES = 100;
+
+function cleanPending(raw: unknown[]): TroopCasualtyDTO[] {
+  const out: TroopCasualtyDTO[] = [];
+  for (const e of raw) {
+    const o = e && typeof e === 'object' ? (e as Record<string, unknown>) : {};
+    const src = o.troops && typeof o.troops === 'object' ? (o.troops as Record<string, unknown>) : {};
+    const troops = { slinger: 0, clubman: 0, dinorider: 0 };
+    for (const tk of TROOP_TYPES) troops[tk] = Math.min(MAX_TROOPS_PER_TIER, Math.max(0, Math.floor(Number(src[tk]) || 0)));
+    const mode = o.mode === 'infirmary' || o.mode === 'split' ? o.mode : 'capacity';
+    if (typeof o.id === 'string' && TROOP_TYPES.some((tk) => troops[tk] > 0)) out.push({ id: o.id.slice(0, 80), mode, troops });
+  }
+  return out.slice(-MAX_PENDING_CASUALTIES);
+}
+
+/** Merkt Verluste vor; abgebucht wird beim nächsten Abgleich. Jede Kennung nur einmal. */
+export function queueCasualties(ledger: EconomyLedgerDTO, event: TroopCasualtyDTO): void {
+  if (!ledger.troops) return;
+  const list = ledger.troops.pending ?? [];
+  if (list.some((e) => e.id === event.id)) return;
+  const next = cleanPending([...list, event]);
+  if (next.length > 0) ledger.troops.pending = next;
+}
+
+/** Bucht vorgemerkte Verluste aus dem Dorf ab (niedrigste Stufe zuerst) und gibt sie zur Meldung zurück. */
+export function applyPendingCasualties(state: TroopStateDTO): TroopCasualtyDTO[] {
+  const done: TroopCasualtyDTO[] = [];
+  for (const event of state.pending ?? []) {
+    const troops = { slinger: 0, clubman: 0, dinorider: 0 };
+    const byTier = emptyTiers();
+    const pool = state.casualties ?? (state.casualties = emptyTiers());
+    for (const tk of TROOP_TYPES) {
+      let rem = event.troops[tk];
+      for (let t = 1; t <= 8 && rem > 0; t++) {
+        const take = Math.min(state.tiers[tk][t] || 0, rem);
+        if (take <= 0) continue;
+        state.tiers[tk][t] -= take;
+        pool[tk][t] = Math.min(MAX_TROOPS_PER_TIER, (pool[tk][t] || 0) + take);
+        byTier[tk][t] += take;
+        troops[tk] += take;
+        rem -= take;
+      }
+    }
+    if (TROOP_TYPES.some((tk) => troops[tk] > 0)) done.push({ id: event.id, mode: event.mode, troops, byTier });
+  }
+  delete state.pending;
+  return done;
+}
+
 const sumTier = (m: TierMap) => Object.values(m).reduce((a, b) => a + b, 0);
-export const awayTotal = (state: TroopStateDTO, tk: TroopType) => sumTier(state.away[tk]);
+export const awayTotal = (state: TroopStateDTO, tk: TroopType) => sumTier(state.away[tk]) + (state.casualties ? sumTier(state.casualties[tk]) : 0);
 
 /** Nimmt bis zu `want` Truppen aus dem Abwesend-Vorrat (niedrigste Stufe zuerst) und gibt die Herkunftsstufen zurück. */
 export function takeFromAway(state: TroopStateDTO, tk: TroopType, want: number): TierMap {
   const out = emptyTierMap();
   let rem = Math.max(0, Math.floor(want));
-  for (let t = 1; t <= 8 && rem > 0; t++) {
-    const take = Math.min(state.away[tk][t] || 0, rem);
-    if (take > 0) {
-      state.away[tk][t] -= take;
-      out[t] += take;
-      rem -= take;
+  // Vom Server gebuchte Verluste zuerst, dann der übrige Abwesend-Vorrat
+  for (const pool of [state.casualties, state.away]) {
+    for (let t = 1; t <= 8 && rem > 0 && pool; t++) {
+      const take = Math.min(pool[tk][t] || 0, rem);
+      if (take > 0) {
+        pool[tk][t] -= take;
+        out[t] += take;
+        rem -= take;
+      }
     }
   }
   return out;

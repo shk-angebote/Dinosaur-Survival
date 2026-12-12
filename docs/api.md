@@ -364,4 +364,5 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 - `squadPower` aus der Anfrage wird ignoriert. Der Server rechnet die Kraft aus seinem Buch (`volcanoSquadPower`: Helden, Ausrüstung, Truppen, VIP, +15 % für den Herrscher).
 - Helden müssen freigeschaltet und frei sein, Soldaten im Dorf und nicht auf Jagd, Sammelzug oder in der Besatzung. Sonst 409 mit `code` (`no_ledger`, `invalid_heroes`, `invalid_troops`, `no_squad`).
 - Die Besatzung des Herrschers zählt auch bei `hunt_start` und `gather_start` als unterwegs.
-- Offen (Etappe 2): Verluste zieht weiterhin nur der Browser ab. Die Marschzeit bestimmt der Browser.
+- Verluste (Etappe 2): Der Server merkt sie beim Angriff für Angreifer und Verteidiger vor (`troops.pending`) und bucht sie beim nächsten `economy/sync` ab (einmalig als `casualties` in der Antwort; der Browser sortiert sie in Krankenzelt und Friedhof). Gebuchte Verluste liegen in `troops.casualties` und kommen nur durch Heilung oder Wiederbelebung zurück, nie durch einen Browser-Bericht. `casualtiesBooked` und `battle.defenderBooked` sagen dem Browser, dass er nichts selbst abzieht.
+- Offen: Die Marschzeit bestimmt der Browser. Ging die Antwort mit `casualties` verloren, zieht die Truppen-Korrektur ab, die Verwundeten fehlen dann in der Anzeige.

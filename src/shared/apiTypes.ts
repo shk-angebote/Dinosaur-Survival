@@ -185,6 +185,16 @@ export interface TroopJobDTO {
 
 export type TroopTiersDTO = Record<'slinger' | 'clubman' | 'dinorider', Record<number, number>>;
 
+/** Verluste aus einer Server-Schlacht (Vulkan). Der Browser sortiert sie in Krankenzelt und Friedhof. */
+export interface TroopCasualtyDTO {
+  id: string;
+  /** infirmary: alle ins Krankenzelt; split: 5 % Gefallene; capacity: freie Betten, der Rest fällt. */
+  mode: 'infirmary' | 'split' | 'capacity';
+  troops: Record<'slinger' | 'clubman' | 'dinorider', number>;
+  /** Erst beim Abbuchen gesetzt: Stufen, aus denen abgezogen wurde. */
+  byTier?: TroopTiersDTO;
+}
+
 export interface TroopStateDTO {
   /** Truppen im Dorf je Typ und Stufe (1 bis 8). */
   tiers: TroopTiersDTO;
@@ -195,6 +205,12 @@ export interface TroopStateDTO {
   heal?: HealJobDTO | null;
   /** true, sobald der Bestand an Verwundeten/Gefallenen aus dem Browser-Bericht einmalig in `away` übernommen wurde. */
   awaySeeded?: boolean;
+  /** Vom Server gebuchte Verluste: nur über Heilung oder Wiederbelebung zurück, nie über einen Browser-Bericht. */
+  casualties?: TroopTiersDTO;
+  /** Verluste, die beim nächsten Abgleich abgebucht werden. */
+  pending?: TroopCasualtyDTO[];
+  /** Nur für die Antwort: gerade abgebuchte Verluste. */
+  justCasualties?: TroopCasualtyDTO[];
   /** Nur für die Antwort: seit dem letzten Aufruf fertig gewordene Aufträge. */
   justCompleted?: CompletedTrainingDTO[];
   justHealed?: CompletedHealingDTO[];
@@ -488,6 +504,8 @@ export interface EconomySyncResponse {
   completedResearch?: CompletedResearchDTO[];
   troops?: { tiers: TroopTiersDTO; jobs: TroopStateDTO['jobs']; heal?: HealJobDTO | null };
   completedHealing?: CompletedHealingDTO[];
+  /** Gerade abgebuchte Verluste aus Server-Schlachten (einmalig). */
+  casualties?: TroopCasualtyDTO[];
   /** Expeditionen (laufend/fertig, M5 Etappe 2a). */
   expeditions?: ExpeditionJobDTO[];
   exploration?: ExplorationStateDTO;
@@ -670,6 +688,8 @@ export interface WorldVolcanoBattleLogDTO {
   attackerLossRate: number;
   defenderLossRate: number;
   defenderWounded?: Record<TroopKey, number>;
+  /** Der Server bucht die Verluste des Verteidigers selbst; der Browser zieht nichts ab. */
+  defenderBooked?: boolean;
   timestamp: number;
 }
 
@@ -745,6 +765,8 @@ export interface VolcanoAttackResponse {
   defenderName: string;
   defenderPower: number;
   battle?: WorldVolcanoBattleLogDTO;
+  /** Der Server bucht die Verluste des Angreifers selbst; der Browser zieht nichts ab. */
+  casualtiesBooked?: boolean;
   volcano: WorldVolcanoStateDTO;
   serverTimeMs: number;
   error?: string;

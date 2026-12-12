@@ -116,6 +116,7 @@ import type { WorldDinoDTO } from './src/shared/worldDinos.ts';
 import { overlayLedgerOnState } from './src/server/saveOverlay.ts';
 import { importMode } from './src/server/economyImport.ts';
 import { evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
+import { queueCasualties } from './src/server/economyTroops.ts';
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
@@ -1487,6 +1488,19 @@ async function startServer() {
       timestamp: nowMs,
     };
 
+    // Verluste vormerken: abgebucht werden sie beim nächsten Abgleich des jeweiligen Spielers, auch wenn er gerade offline ist
+    const bookCasualties = (uid: string, id: string, mode: 'infirmary' | 'split' | 'capacity', lost: typeof attackerLosses): boolean => {
+      const ledger = ECONOMY_AUTHORITY ? worldStore.getEconomyLedger(uid) : undefined;
+      if (!ledger?.troops) return false;
+      queueCasualties(ledger, { id, mode, troops: lost });
+      worldStore.setEconomyLedger(uid, ledger);
+      return true;
+    };
+    const casualtiesBooked = bookCasualties(identity.uid, `${battle.battleId}:a`, attackerWon ? 'capacity' : 'split', attackerLosses);
+    if (defenderUid) {
+      battle.defenderBooked = bookCasualties(defenderUid, `${battle.battleId}:d`, attackerWon ? 'capacity' : 'infirmary', defenderWounded);
+    }
+
     if (attackerWon) {
       // Eroberer-Soldaten & Helden bleiben im Vulkan stationiert, bis ein anderer Stamm sie vertreibt
       v.holderUid = identity.uid;
@@ -1555,6 +1569,7 @@ async function startServer() {
       defenderName,
       defenderPower,
       battle,
+      casualtiesBooked,
       volcano: v,
       serverTimeMs: nowMs,
     });

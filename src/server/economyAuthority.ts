@@ -22,7 +22,7 @@ import type {
 } from '../shared/apiTypes.ts';
 import { SHADOW_ONLINE_MAX_GAP_MS, projectEconomy, tolerance, type ShadowInputs, type ShadowState } from './economyShadow.ts';
 import { extractShadowSnapshot } from './economyShadowTracker.ts';
-import { compareTroops, extractTroopReport, sanitizeTroopState, seedAway } from './economyTroops.ts';
+import { applyPendingCasualties, compareTroops, extractTroopReport, sanitizeTroopState, seedAway } from './economyTroops.ts';
 import { extractExplorationReport, sanitizeExplorationState } from './economyExploration.ts';
 import { extractHeroCaveReport, sanitizeHeroCave } from './economyHeroCave.ts';
 import { extractWorldReport, sanitizeWorld, tickWorld, worldFromReport } from './economyHunt.ts';
@@ -585,6 +585,10 @@ export function reconcileEconomy(
       finalTroops.tiers[ev.troopType][ev.toTier] = (finalTroops.tiers[ev.troopType][ev.toTier] || 0) + ev.count;
     }
     finalTroops.justCompleted = advTroops.justCompleted ?? [];
+    // Server-Verluste erst nach dem Vergleich: der Browser zieht sie mit der Antwort ab
+    if (baseTroopsState.casualties) finalTroops.casualties = structuredClone(baseTroopsState.casualties);
+    if (baseTroopsState.pending) finalTroops.pending = structuredClone(baseTroopsState.pending);
+    finalTroops.justCasualties = applyPendingCasualties(finalTroops);
   } else if (adv?.ledger.troops ?? prev.troops) {
     finalTroops = structuredClone(adv?.ledger.troops ?? prev.troops)!;
   } else if (options.authoritative && report.troops) {
@@ -710,6 +714,7 @@ export function reconcileEconomy(
                   ...(trackTroops ? { troopCorrections } : {}),
                   ...(ledger.troops.justCompleted?.length ? { completedTraining: ledger.troops.justCompleted } : {}),
                   ...(ledger.troops.justHealed?.length ? { completedHealing: ledger.troops.justHealed } : {}),
+                  ...(ledger.troops.justCasualties?.length ? { casualties: ledger.troops.justCasualties } : {}),
                 }
               : {}),
           }
