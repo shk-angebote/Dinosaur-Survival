@@ -117,6 +117,7 @@ import { overlayLedgerOnState } from './src/server/saveOverlay.ts';
 import { importMode } from './src/server/economyImport.ts';
 import { evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
+import { serverRallyTarget } from './src/server/rallyTargets.ts';
 import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/settlementActions.ts';
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
@@ -3252,7 +3253,14 @@ async function startServer() {
       return;
     }
     const nowMs = Date.now();
-    const maxCap = Math.max(1, Math.min(5000000, Math.floor(Number(body.maxTroopCapacity || DEFAULT_RALLY_MAX_CAPACITY))));
+    // Stärke, Belohnung, Zeiten und Kapazität legt der Server fest; vom Browser zählt nur, welches Ziel gemeint ist
+    settleDinosAndBroadcast(nowMs);
+    const target = serverRallyTarget(body.target, worldStore.dinoWorld);
+    if (!target) {
+      res.status(409).json({ ok: false, error: 'Unbekanntes Rally-Ziel.' });
+      return;
+    }
+    const maxCap = DEFAULT_RALLY_MAX_CAPACITY;
     if (totalTroops > maxCap) {
       res.status(400).json({ ok: false, error: 'Truppenanzahl überschreitet Rally-Kapazität.' });
       return;
@@ -3283,15 +3291,12 @@ async function startServer() {
       allianceId,
       leaderId: identity.uid,
       leaderName: leaderParticipant.name,
-      target: {
-        ...body.target,
-        hpCurrent: Math.max(1, Math.round(Number(body.target.hpMax || body.target.hpCurrent || 5000))),
-      },
+      target,
       status: 'gathering',
       createdAt: nowMs,
       gatherEndsAt,
-      marchDurationMs: Math.max(5000, Math.min(3600000, Math.floor(Number(body.marchDurationMs || DEFAULT_RALLY_MARCH_MS)))),
-      returnDurationMs: Math.max(5000, Math.min(3600000, Math.floor(Number(body.returnDurationMs || DEFAULT_RALLY_RETURN_MS)))),
+      marchDurationMs: DEFAULT_RALLY_MARCH_MS,
+      returnDurationMs: DEFAULT_RALLY_RETURN_MS,
       maxTroopCapacity: maxCap,
       currentTroopCount: totalTroops,
       participants: [leaderParticipant],

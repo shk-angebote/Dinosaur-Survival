@@ -400,8 +400,11 @@ export async function startAllianceRally(input: StartRallyInput): Promise<RallyA
     if (res.ok && res.rally) {
       return { ok: true, rally: res.rally };
     }
-  } catch {
-    // Lokaler Fallback
+  } catch (err) {
+    // Lehnt der Server ab, gibt es keine Rally; der lokale Ersatzweg gilt nur ohne Netz (fetch wirft dann TypeError)
+    if (!(err instanceof TypeError)) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Rally abgelehnt.' };
+    }
   }
 
   const localList = readLocalRallies();

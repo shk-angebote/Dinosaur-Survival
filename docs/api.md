@@ -366,3 +366,8 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 - Die Besatzung des Herrschers zählt auch bei `hunt_start` und `gather_start` als unterwegs.
 - Verluste (Etappe 2): Der Server merkt sie beim Angriff für Angreifer und Verteidiger vor (`troops.pending`) und bucht sie beim nächsten `economy/sync` ab (einmalig als `casualties` in der Antwort; der Browser sortiert sie in Krankenzelt und Friedhof). Gebuchte Verluste liegen in `troops.casualties` und kommen nur durch Heilung oder Wiederbelebung zurück, nie durch einen Browser-Bericht. `casualtiesBooked` und `battle.defenderBooked` sagen dem Browser, dass er nichts selbst abzieht.
 - Offen: Die Marschzeit bestimmt der Browser. Ging die Antwort mit `casualties` verloren, zieht die Truppen-Korrektur ab, die Verwundeten fehlen dann in der Anzeige.
+
+### Rally-Ziele vom Server
+
+`POST /api/v1/rallies/start`: Aus der Anfrage zählt beim Ziel nur `target.targetId`. Stärke, Lebenspunkte und Belohnung kommen aus der Boss-Liste (`WORLD_RALLY_TARGETS`) oder, bei `map_<Dino>_lv<Stufe>`, aus dem Dino der gemeinsamen Welt (`server/rallyTargets.ts`). Marsch- und Rückzeit (je 60 s) und Kapazität setzt der Server. Unbekannte Ziele: 409.
+Offen: Truppen und Kampfstärke der Teilnehmer meldet noch der Browser; Beute und Verluste bucht er ebenfalls selbst.
