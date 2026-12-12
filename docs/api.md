@@ -323,3 +323,8 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 - Kampfberichte (Postfach, Hinweis, Verletzte) entstehen im Browser aus `job.contest`.
 - Gesperrt (403 `server_managed`): `POST /api/v1/world/node/occupy` und `POST /api/v1/world/spawn/relocate` (Dinos und Sammelstellen).
 - Ein neuer Trupp zur selben Stelle ist erst möglich, wenn der eigene dort fertig gesammelt hat (er muss nicht abgeholt sein).
+
+### M6a: `player/save` und das Server-Buch
+
+- `POST /api/v1/player/save` speichert weiter den Browser-Spielstand (Profil, Anzeige-Daten, Berichte), aber die Wirtschaftswerte darin (Ressourcen, Glut, Moral, Bewohner, Gebäudestufen und Arbeiter, Saphire, Inventar, VIP-Punkte, Ausdauer) werden beim Speichern und beim Laden (`GET /api/v1/player/save`) aus dem Server-Buch überschrieben, sobald der Spieler eines hat (`src/server/saveOverlay.ts`). Ein gefälschter Spielstand ändert nichts, ein zweites Gerät bekommt die echten Werte. Mit `ECONOMY_AUTHORITY=false` bleibt alles wie früher.
+- Noch nicht abgedeckt: Truppen, Helden und Ausrüstung im gespeicherten Spielstand (der Browser korrigiert sie beim ersten Abgleich aus dem Buch). Offen ist M6b: Erstübernahme des Spielstands beim allerersten Abgleich begrenzen.

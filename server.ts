@@ -113,6 +113,7 @@ import {
 } from './src/server/firebaseTokenVerifier.ts';
 import { PersistentWorldStore, VOLCANO_GUARDIAN_POWER } from './src/server/worldStore.ts';
 import type { WorldDinoDTO } from './src/shared/worldDinos.ts';
+import { overlayLedgerOnState } from './src/server/saveOverlay.ts';
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
@@ -500,7 +501,9 @@ async function startServer() {
       res.status(401).json({ ok: false, error: 'Authentifizierung erforderlich.' });
       return;
     }
-    const save = worldStore.getPlayerSave(identity.uid);
+    const rawSave = worldStore.getPlayerSave(identity.uid);
+    // M6a: Wirtschaftswerte im Spielstand kommen aus dem Server-Buch
+    const save = rawSave && ECONOMY_AUTHORITY ? { ...rawSave, state: overlayLedgerOnState(rawSave.state, worldStore.getEconomyLedger(identity.uid)) } : rawSave;
     res.json({
       ok: true,
       uid: identity.uid,
@@ -557,7 +560,8 @@ async function startServer() {
       uid: identity.uid,
       schemaVersion,
       tribeName,
-      state: stateObj,
+      // M6a: Wirtschaftswerte im gespeicherten Spielstand kommen aus dem Server-Buch, nicht aus dem Browser
+      state: ECONOMY_AUTHORITY ? overlayLedgerOnState(stateObj, worldStore.getEconomyLedger(identity.uid)) : stateObj,
       updatedAt: nowMs,
     };
     const saved = worldStore.upsertPlayerSave(record);
