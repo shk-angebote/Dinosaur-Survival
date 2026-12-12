@@ -117,6 +117,7 @@ import { overlayLedgerOnState } from './src/server/saveOverlay.ts';
 import { importMode } from './src/server/economyImport.ts';
 import { evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
+import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/settlementActions.ts';
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
@@ -3235,6 +3236,10 @@ async function startServer() {
       res.status(403).json({ ok: false, error: 'Du musst Mitglied einer Allianz sein, um eine Rally zu starten.' });
       return;
     }
+    if (isSettlementRallyTarget(body.target)) {
+      res.status(409).json({ ok: false, error: SETTLEMENT_RALLY_BLOCKED });
+      return;
+    }
     const firstPart = Array.isArray(body.participants) ? body.participants[0] : null;
     if (!firstPart || !body.target) {
       res.status(400).json({ ok: false, error: 'Unvollständige Rally-Daten.' });
@@ -3310,6 +3315,10 @@ async function startServer() {
       return;
     }
     const nowMs = Date.now();
+    if (isSettlementRallyTarget(rally.target)) {
+      res.status(409).json({ ok: false, error: SETTLEMENT_RALLY_BLOCKED });
+      return;
+    }
     if (rally.status !== 'gathering' || nowMs >= rally.gatherEndsAt) {
       res.status(409).json({ ok: false, error: 'Die Sammelphase ist bereits beendet.' });
       return;

@@ -27,6 +27,8 @@ import {
   type RallyTroopsDTO,
 } from '../shared/rallyEngine';
 
+import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from '../shared/settlementActions';
+
 const LOCAL_RALLIES_STORAGE_KEY = 'glut_basalt_rallies_local_v1';
 
 // In-Flight-Sperren pro Rally-ID verhindern parallele Transaktionen innerhalb derselben Client-Session
@@ -342,6 +344,10 @@ export async function startAllianceRally(input: StartRallyInput): Promise<RallyA
   const totalTroops = sumRallyTroops(cleanTroops);
   if (totalTroops <= 0) {
     return { ok: false, error: 'Bitte mindestens 1 Einheit für die Rally auswählen.' };
+  }
+
+  if (isSettlementRallyTarget(input.target)) {
+    return { ok: false, error: SETTLEMENT_RALLY_BLOCKED };
   }
 
   const maxCap = clampInt(input.maxTroopCapacity || DEFAULT_RALLY_MAX_CAPACITY, 1, 5000000);

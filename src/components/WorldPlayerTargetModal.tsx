@@ -3,7 +3,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { RallyTroopSnapshot, WorldPlayerTarget } from '../game/gameRuntime';
 import {
-  buildSettlementRallyTarget,
   formatSettlementShareMessage,
 } from '../game/worldHuntAndCombat';
 import type { AllianceDTO } from '../shared/apiTypes';
@@ -361,7 +360,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
   const comingSoon = t('target.comingSoon', undefined, 'kommt später');
   const showComingSoon = () => {
     setShareMenuOpen(false);
-    setFeedback({ kind: 'warn', text: t('target.comingSoonHint', undefined, 'Angriff und Verstärkung auf andere Siedlungen kommen später.') });
+    setFeedback({ kind: 'warn', text: t('target.comingSoonHint', undefined, 'Angriff, Verstärkung und Rallye gegen andere Siedlungen kommen später.') });
   };
 
   const handleScoutClick = () => {
@@ -372,21 +371,6 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
     } else {
       setFeedback({ kind: 'warn', text: res.message });
     }
-  };
-
-  const handleRallyClick = () => {
-    setShareMenuOpen(false);
-    if (!myAlliance) {
-      setFeedback({
-        kind: 'warn',
-        text: 'Tritt zuerst einer Allianz bei, um eine Rally gegen diese Siedlung zu starten.',
-      });
-      return;
-    }
-    const rallyTarget = buildSettlementRallyTarget(target);
-    if (!rallyTarget) return;
-    onClose();
-    onStartRally(rallyTarget);
   };
 
   const handleConfirmTroopMarch = () => {
@@ -748,8 +732,9 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
 
                   <button
                     type="button"
-                    onClick={handleRallyClick}
-                    className="flex items-center justify-center gap-1.5 rounded-xl border border-orange-400/65 bg-gradient-to-b from-orange-600 to-orange-800 px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_16px_rgba(234,88,12,0.3)] transition-transform hover:brightness-110 active:scale-[0.98]"
+                    onClick={showComingSoon}
+                    aria-disabled="true"
+                    className="opacity-55 flex items-center justify-center gap-1.5 rounded-xl border border-orange-400/65 bg-gradient-to-b from-orange-600 to-orange-800 px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_16px_rgba(234,88,12,0.3)] transition-transform hover:brightness-110 active:scale-[0.98]"
                   >
                     <svg
                       width="15"
@@ -765,7 +750,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
                       <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1Z" />
                       <line x1="4" y1="22" x2="4" y2="15" />
                     </svg>
-                    <span>{t('target.rallyBtn', undefined, 'Rally')}</span>
+                    <span>{t('target.rallyBtn', undefined, 'Rally')} · {comingSoon}</span>
                   </button>
 
                   <button
