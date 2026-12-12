@@ -145,7 +145,7 @@ Jeder Teilschritt wird **einzeln** freigegeben und nach dem Test mit einem Commi
 - **Spiellogik liegt im Browser** (`gameRuntime.js`) und ist manipulierbar. Das ist das größte offene Sicherheitsproblem. Behebung durch Aufgaben 9–11.
 - **Reset-Version:** Beim Laden werden Siedlungen auf Startwerte zurückgesetzt, wenn die interne `CLEAN_START_RESET_VERSION` nicht passt. Beim Ändern dieser Version gehen Fortschritte verloren. Nur bewusst ändern.
 - **Obergrenzen im Server-Speicher:** nur 500 aktivste Spielerstände, 100 Chatnachrichten, 200 Handelsangebote werden in die Weltdatei geschrieben. Bei mehr als 500 Spielerständen gehen die ältesten beim Neustart verloren (der Server warnt). Muss vor Live-Betrieb auf eine Datenbank.
-- **`npm start` (Produktivstart) ungeprüft:** Das Skript startet `server.ts` direkt mit Node, aber ein Teil des gemeinsamen Codes importiert ohne Dateiendung (z. B. `./i18n`), was Node allein nicht auflösen kann. In der Entwicklung läuft alles über `tsx`. Vor einer Veröffentlichung prüfen, ob `npm start` überhaupt funktioniert.
+- **Produktivstart:** `npm start` läuft seit dem 12.12.2026 (`tsx start.mjs`, vorher unter Windows und mit Node allein nicht startbar). Braucht `npm run build` und `GAME_SESSION_SECRET` (mind. 32 Zeichen), siehe `docs/produktivstart.md`.
 - **Live-Seite ist statisch (GitHub Pages).** Der Build setzt `VITE_API_BASE_URL` nicht, also fehlt dort vermutlich ein Server. Die Spieluhr fällt dann auf die Geräteuhr zurück.
 - **Zwei Datenwege** (Server und Firestore) für Siedlungen, Märsche, Chat, Handel. Nicht neue Funktionen auf beiden aufbauen.
 - **Alte Gast-Konten** wurden mit Aufgabe 3 einmalig ungültig (neue Kennung). Alte Karteileichen in der lokalen Testwelt sind unkritisch.
