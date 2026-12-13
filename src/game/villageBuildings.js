@@ -1,4 +1,5 @@
 /* eslint-disable */
+import { barricadeDefensePower } from '../shared/powerRules.ts';
 import {
   t,
   getBuildingDisplayMeta,
@@ -273,7 +274,7 @@ export function calcBarricadeStats(level) {
   }
   return {
     level: lvl,
-    defensePowerBonus: 120 + (lvl - 1) * 95,
+    defensePowerBonus: barricadeDefensePower(lvl),
     defenseBonusPct: 4 + (lvl - 1) * 2,
     durabilityMax: 1000 + (lvl - 1) * 650,
     lootProtectionPct: Math.min(45, 5 + Math.floor((lvl - 1) * 1.5)),

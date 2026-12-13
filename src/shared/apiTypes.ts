@@ -1171,3 +1171,32 @@ export type SummonResultDTO =
   | { kind: 'hero'; heroId: string; rarity: 'rare' | 'epic' | 'legendary'; isNew?: boolean }
   | { kind: 'item'; itemId: string; quantity: number }
   | { kind: 'resource'; resource: ResourceKey; amount: number };
+
+/** Ranglisten (GET /api/v1/rankings). */
+export const RANKING_KEYS = ['power', 'alliance', 'hero', 'heroTotal', 'exploration', 'bonfire'] as const;
+export type RankingKey = (typeof RANKING_KEYS)[number];
+
+export interface RankingEntryDTO {
+  rank: number;
+  /** Spieler-Kennung, in der Allianzliste die Allianz-Kennung. */
+  id: string;
+  name: string;
+  tag?: string;
+  value: number;
+  /** Nur in der Liste "staerkster Held". */
+  heroId?: string;
+  /** Eigener Eintrag (bzw. eigene Allianz). */
+  self: boolean;
+}
+
+export interface RankingListDTO {
+  top: RankingEntryDTO[];
+  own: RankingEntryDTO | null;
+  total: number;
+}
+
+export interface RankingsResponse {
+  ok: boolean;
+  serverTimeMs: number;
+  lists: Record<RankingKey, RankingListDTO>;
+}

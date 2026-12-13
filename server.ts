@@ -129,6 +129,7 @@ import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
+import { buildRankings, type RankingPlayer } from './src/server/rankings.ts';
 import { executeEconomyCommand } from './src/server/economyCommands.ts';
 import { settleTradeLedgers } from './src/server/economyTrade.ts';
 import type { AllianceTradePostDTO } from './src/shared/apiTypes.ts';
@@ -217,6 +218,7 @@ async function startServer() {
     })
   );
   app.use('/api/v1/chat', chatLimiter);
+  app.use('/api/v1/rankings', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/alliances/chat', chatLimiter);
 
   const server = http.createServer(app);
@@ -1695,6 +1697,28 @@ async function startServer() {
 
   const VALID_EMBLEM_HEXES = new Set(ALLIANCE_EMBLEM_COLORS.map((c) => c.hex.toLowerCase()));
   const CONTRIBUTION_PACK_MAP = new Map(ALLIANCE_CONTRIBUTION_PACKS.map((p) => [p.resource, p]));
+
+  // Ranglisten: nur lesen. Alle Werte rechnet der Server aus seinen Büchern, aus der Anfrage zählt nur die Server-Kennung.
+  app.get('/api/v1/rankings', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Authentifizierung erforderlich.' });
+      return;
+    }
+    const serverId = normalizeAllianceServerId(
+      typeof req.query.serverId === 'string' ? req.query.serverId : DEFAULT_ACTIVE_SERVER_ID
+    );
+    const players: RankingPlayer[] = [];
+    for (const settlement of worldStore.settlements.values()) {
+      const ledger = worldStore.getEconomyLedger(settlement.uid);
+      if (ledger) players.push({ uid: settlement.uid, name: settlement.tribeName, ledger });
+    }
+    const alliances = Array.from(worldStore.alliances.values())
+      .filter((a) => normalizeAllianceServerId(a.serverId) === serverId)
+      .map((a) => ({ id: a.allianceId, name: a.name, tag: a.tag, memberUids: a.members.map((m) => m.uid) }));
+    res.json({ ok: true, serverTimeMs: Date.now(), lists: buildRankings({ players, alliances, viewerUid: identity.uid }) });
+  });
 
   // 17a. Allianz-Verzeichnis & Such-Tool (Name, [TAG], Anführer, Filter, Sortierung)
   app.get('/api/v1/alliances', (req, res) => {

@@ -1,0 +1,113 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { playerPower } from '../src/shared/powerRules.ts';
+import { buildRankings, type RankingPlayer } from '../src/server/rankings.ts';
+import { gearItemPower } from '../src/shared/combatPower.ts';
+import { getVipRule } from '../src/shared/vipRules.ts';
+import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
+
+const skills = { pvp: [1, 1, 1], pve: [1, 1, 1] };
+const hero = (level: number, extra: Record<string, unknown> = {}) =>
+  ({ unlocked: true, level, stars: 1, starTier: 0, shards: 0, skills, ...extra });
+
+const ledger = (over: Record<string, unknown> = {}): EconomyLedgerDTO =>
+  ({ buildings: {}, ...over }) as unknown as EconomyLedgerDTO;
+
+test('Kampfkraft rechnet wie die KK-Anzeige: Gebaeude, Barrikade, Truppenstufen, Forschung', () => {
+  const p = playerPower(
+    ledger({
+      buildings: { bonfire: { level: 3, workers: 0 }, lumber: { level: 2, workers: 1 }, barricade: { level: 2, workers: 0 } },
+      troops: { tiers: { slinger: { 1: 10, 2: 10 }, clubman: {}, dinorider: {} } },
+      research: { active: null, completed: ['a', 'b'] },
+    })
+  );
+  const vip = 1 + getVipRule(0).troopPowerPct / 100;
+  assert.equal(p.buildings, 3 * 180 + 2 * 65 + 215);
+  assert.equal(p.troops, Math.round((10 * 14 + 10 * 19) * vip));
+  assert.equal(p.research, 280);
+  assert.equal(p.total, p.buildings + p.troops + p.research);
+});
+
+test('Helden zaehlen samt Ausruestung, gesperrte nicht', () => {
+  const item = { rarity: 'rare', level: 3 } as never;
+  const p = playerPower(
+    ledger({
+      heroes: {
+        rexar: hero(1, { equipped: { waffe: 'g1', ruestung: null, helm: null, amulett: null } }),
+        mira: { ...hero(9), unlocked: false },
+      },
+      gear: { g1: item },
+    })
+  );
+  assert.equal(p.heroes, 460);
+  assert.equal(p.heroGear, gearItemPower(item));
+  assert.equal(p.total, 460 + gearItemPower(item));
+});
+
+test('Kampfkraft ist mindestens 100', () => {
+  assert.equal(playerPower(ledger()).total, 100);
+});
+
+const player = (uid: string, over: Record<string, unknown>): RankingPlayer => ({ uid, name: `Stamm ${uid}`, ledger: ledger(over) });
+
+const players = [
+  player('a', {
+    buildings: { bonfire: { level: 5, workers: 0 } },
+    heroes: { rexar: hero(10) },
+    exploration: { highestCleared: 2, idleSince: 0, battles: 2, wins: 2 },
+  }),
+  player('b', {
+    buildings: { bonfire: { level: 9, workers: 0 } },
+    heroes: { mira: hero(10), torv: hero(10), brak: hero(10) },
+    exploration: { highestCleared: 7, idleSince: 0, battles: 7, wins: 7 },
+  }),
+  player('c', { buildings: { bonfire: { level: 1, workers: 0 } } }),
+];
+
+test('sechs Listen sind absteigend sortiert und nennen den eigenen Platz', () => {
+  const r = buildRankings({ players, alliances: [], viewerUid: 'c' });
+  assert.deepEqual(r.bonfire.top.map((e) => e.id), ['b', 'a', 'c']);
+  assert.deepEqual(r.exploration.top.map((e) => [e.id, e.value]), [['b', 7], ['a', 2]]);
+  assert.equal(r.bonfire.own?.rank, 3);
+  assert.equal(r.exploration.own, null);
+  assert.equal(r.power.top.length, 3);
+});
+
+test('staerkster Held und gesamte Heldenkraft sind verschiedene Listen', () => {
+  const r = buildRankings({ players, alliances: [], viewerUid: 'a' });
+  assert.equal(r.hero.top[0].id, 'a');
+  assert.equal(r.hero.top[0].heroId, 'rexar');
+  assert.equal(r.heroTotal.top[0].id, 'b');
+  assert.ok(r.heroTotal.top[0].value > r.hero.top[0].value);
+  assert.equal(r.hero.top.some((e) => e.id === 'c'), false);
+});
+
+test('Allianz-Kampfkraft ist die Summe der Mitglieder, eigene Allianz wird markiert', () => {
+  const r = buildRankings({
+    players,
+    alliances: [
+      { id: 'x', name: 'Klein', tag: 'KL', memberUids: ['c'] },
+      { id: 'y', name: 'Gross', tag: 'GR', memberUids: ['a', 'b', 'unbekannt'] },
+    ],
+    viewerUid: 'c',
+  });
+  const sum = playerPower(players[0].ledger).total + playerPower(players[1].ledger).total;
+  assert.deepEqual(r.alliance.top.map((e) => [e.id, e.value]), [['y', sum], ['x', 180]]);
+  assert.equal(r.alliance.own?.id, 'x');
+  assert.equal(r.power.top.find((e) => e.id === 'a')?.tag, 'GR');
+});
+
+test('nur die besten 50, der eigene Platz bleibt trotzdem sichtbar', () => {
+  const many = Array.from({ length: 60 }, (_, i) =>
+    player(`p${String(i).padStart(2, '0')}`, { buildings: { bonfire: { level: 60 - i, workers: 0 } } })
+  );
+  const r = buildRankings({ players: many, alliances: [], viewerUid: 'p55' });
+  assert.equal(r.bonfire.top.length, 50);
+  assert.equal(r.bonfire.own?.rank, 56);
+});
+
+test('nur der eigene Eintrag ist als eigener markiert', () => {
+  const r = buildRankings({ players, alliances: [], viewerUid: 'a' });
+  assert.equal(r.power.own?.self, true);
+  assert.equal(r.power.top.filter((e) => e.self).length, 1);
+});
