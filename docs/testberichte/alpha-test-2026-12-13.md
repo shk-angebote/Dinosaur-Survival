@@ -61,3 +61,9 @@ Erneut mit zwei Spielern in einer Spielkopie geprüft:
 - Signalfeuer-Hilfe beim Nachbarn kostet 20 Holz und bleibt abgezogen.
 
 Neu gesehen (klein, noch offen): Im Handelsforum überlappen sich in der Anzeige „Dein Dorf-Lagerraum“ die Zahlen der vier Rohstoffe.
+
+## Nachtrag: Fehler 5 behoben (13.12.2026)
+
+161 fehlende Texte in allen 8 Sprachen ergänzt (`src/shared/i18nUiGaps.ts`), falsche Platzhalter wie `{cur}` korrigiert. Ein Test (`tests/uiTexts.test.ts`) meldet neue Lücken. Im Spiel angesehen: Vulkan-Fenster, Welt-Chat, Postfach (Deutsch).
+
+Neu gesehen (offen): Ein neues Postfach enthält erfundene Beispiel-Berichte, einer davon mit abholbaren Rohstoffen und 2 Schamanen-Totems.
