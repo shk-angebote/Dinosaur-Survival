@@ -786,7 +786,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                               <strong>{ali.name}</strong>
                               <span>
                                 {ali.hq ? t('ev.terr.hqActive') : t('ev.terr.noHq')} ·{' '}
-                                {ali.totems?.length || 0} {t('ev.terr.totems')} ·{' '}
+                                {t('ev.terr.totems', { count: ali.totems?.length || 0 })} ·{' '}
                                 {formatNumberDe(ali.totalPower)} {t('ev.powerAbbr')}
                               </span>
                             </div>
@@ -828,8 +828,8 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
               </span>
               <span className="volc-phase-date mono">
                 {isBattle
-                  ? t('ev.phase.endsAt', { date: formatDateTimeDe(effective.battleEndsAt) })
-                  : t('ev.phase.startsAt', { date: formatDateTimeDe(effective.nextBattleStartAt) })}
+                  ? t('ev.phase.endsAt', { time: formatDateTimeDe(effective.battleEndsAt) })
+                  : t('ev.phase.startsAt', { time: formatDateTimeDe(effective.nextBattleStartAt) })}
               </span>
             </div>
 
@@ -1238,7 +1238,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                         ? t('ev.mob.stationedNoteWithInjured', {
                             injured: formatNumberDe(mob.injuredTotal),
                           })
-                        : t('ev.mob.stationedNote')}
+                        : t('ev.mob.stationedNote', { injured: '' })}
                     </p>
                   </div>
                 ) : null}
@@ -1254,7 +1254,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                             avail: formatNumberDe(mob.availableTotal),
                           })
                         : t('ev.mob.unitsAssigned', {
-                            assigned: formatNumberDe(mob.assignedTotal),
+                            cur: formatNumberDe(mob.assignedTotal),
                             avail: formatNumberDe(mob.availableTotal),
                           })}
                     </span>
@@ -1265,7 +1265,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                           <span aria-hidden="true">·</span>
                           <span className="mono">
                             {t('ev.mob.heroesCount', {
-                              assigned: mob.assignedHeroes,
+                              cur: mob.assignedHeroes,
                               max: mob.maxHeroes,
                             })}
                           </span>

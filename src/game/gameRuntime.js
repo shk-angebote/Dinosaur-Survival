@@ -21377,7 +21377,7 @@ export function initGameRuntime(hooks = {}) {
                     vip.next
                       ? t('vip.pointsNeededNext', {
                           pts: `<strong class="mono">${vip.pointsNeededForNext.toLocaleString('de-DE')} ${escapeHtmlMp(t('vip.pointsLabel'))}</strong>`,
-                          next: vip.next.level,
+                          lv: vip.next.level,
                         })
                       : escapeHtmlMp(t('vip.maxLevelReachedText'))
                   }</span>
@@ -21403,7 +21403,7 @@ export function initGameRuntime(hooks = {}) {
                         data-vip-use-all="0"
                         ${token100Count > 0 ? '' : 'disabled'}
                       >
-                        ${escapeHtmlMp(token100Count > 0 ? t('vip.useOne100') : t('vip.outOfStock'))}
+                        ${escapeHtmlMp(token100Count > 0 ? t('vip.useOne100', { pts: 100 }) : t('vip.outOfStock'))}
                       </button>
                       ${
                         token100Count > 1
@@ -21441,7 +21441,7 @@ export function initGameRuntime(hooks = {}) {
                         data-vip-use-all="0"
                         ${token500Count > 0 ? '' : 'disabled'}
                       >
-                        ${escapeHtmlMp(token500Count > 0 ? t('vip.useOne500') : t('vip.outOfStock'))}
+                        ${escapeHtmlMp(token500Count > 0 ? t('vip.useOne500', { pts: 500 }) : t('vip.outOfStock'))}
                       </button>
                       ${
                         token500Count > 1
@@ -21532,7 +21532,7 @@ export function initGameRuntime(hooks = {}) {
                           <div class="vip-up-top-row">
                             <div class="vip-up-icon">${renderSapphireSvg(26)}</div>
                             <div class="vip-up-info">
-                              <strong>${escapeHtmlMp(t('vip.instantToVip', { next: vip.next.level }))}</strong>
+                              <strong>${escapeHtmlMp(t('vip.instantToVip', { lv: vip.next.level }))}</strong>
                               <span class="mono">${escapeHtmlMp(t('vip.pointsRequiredShort', { pts: neededNext.toLocaleString('de-DE') }))}</span>
                             </div>
                           </div>
@@ -21700,7 +21700,7 @@ export function initGameRuntime(hooks = {}) {
                     vip.next
                       ? t('vip.pointsNeededNext', {
                           pts: `<strong class="mono">${vip.pointsNeededForNext.toLocaleString('de-DE')} ${escapeHtmlMp(t('vip.pointsLabel'))}</strong>`,
-                          next: vip.next.level,
+                          lv: vip.next.level,
                         })
                       : escapeHtmlMp(t('vip.allPrivilegesUnlocked'))
                   }</span>
@@ -21748,15 +21748,15 @@ export function initGameRuntime(hooks = {}) {
 
               <div class="vip-bonuses-card">
                 <div class="vip-bonuses-head">
-                  <span>${escapeHtmlMp(t('vip.activeBonusesHead', { level: curDef.level }))}</span>
+                  <span>${escapeHtmlMp(t('vip.activeBonusesHead', { lv: curDef.level }))}</span>
                   <span>${escapeHtmlMp(
                     previewDef.level !== curDef.level
                       ? t('vip.previewHead', {
-                          level: previewDef.level,
+                          lv: previewDef.level,
                           title: previewDef.title,
                           pts: previewDef.reqPoints.toLocaleString('de-DE'),
                         })
-                      : t('vip.levelActiveHead', { level: curDef.level })
+                      : t('vip.levelActiveHead', { lv: curDef.level })
                   )}</span>
                 </div>
                 <div class="vip-bonuses-list">

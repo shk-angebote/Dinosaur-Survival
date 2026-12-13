@@ -66,7 +66,7 @@ export const VolcanoStrengthChart: React.FC<VolcanoStrengthChartProps> = ({
     : ownTotal === 0
     ? t('ev.chart.noTroopsAssigned')
     : diff >= 0
-    ? t('ev.chart.aboveTarget', { power: formatKk(diff), pct: ratioPct })
+    ? t('ev.chart.aboveTarget', { diff: formatKk(diff), pct: ratioPct })
     : t('ev.chart.neededForTarget', { power: formatKk(Math.abs(diff)), pct: ratioPct });
 
   const bars: BarDatum[] = useMemo(

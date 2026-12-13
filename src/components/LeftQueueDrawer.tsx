@@ -806,14 +806,14 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                     <span>{t('drawer.marchQueue')}</span>
                   </div>
                   <span className="font-mono text-[10.5px] font-bold text-amber-300/90">
-                    {t('drawer.activeCount', { current: marches.length, max: maxMarches })}
+                    {t('drawer.activeCount', { cur: marches.length, max: maxMarches })}
                   </span>
                 </div>
 
                 {nextMarchUnlock !== null && (
                   <div className="rounded-xl border border-amber-500/30 bg-amber-950/40 px-2.5 py-1.5 text-[10.5px] font-semibold text-amber-200/95 flex items-center justify-between gap-1 shadow-inner">
                     <span>{t('drawer.nextMarchQueue')}</span>
-                    <span className="font-bold text-amber-300">{t('drawer.nextMarchFromFire', { level: nextMarchUnlock })}</span>
+                    <span className="font-bold text-amber-300">{t('drawer.nextMarchFromFire', { lvl: nextMarchUnlock })}</span>
                   </div>
                 )}
 
