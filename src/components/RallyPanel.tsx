@@ -296,7 +296,9 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                 countdownText = '00:00';
                 phaseColor = 'text-sky-300';
               } else if (phase === 'returning' && rally.battleResult) {
-                phaseText = rally.battleResult.missed
+                phaseText = rally.battleResult.cancelled
+                  ? t('boss.cancelled')
+                  : rally.battleResult.missed
                   ? t('boss.missed')
                   : rally.battleResult.victory
                   ? t('ali.rally.phaseReturningWin')
@@ -370,6 +372,9 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                     </div>
                   </div>
 
+                  {phase === 'gathering' && rally.bossSpawn !== undefined && rally.participants.length < 2 && (
+                    <div className="mt-2 text-[11px] text-amber-300/90">{t('boss.needJoiner')}</div>
+                  )}
                   {/* Teilnehmer-Kurzliste + Aktionen */}
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-stone-800/80 pt-3">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-400">
@@ -451,7 +456,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-sm font-bold">
                         <span className={br.victory ? 'text-emerald-400' : 'text-rose-400'}>
-                          {br.missed ? t('boss.missed') : br.victory ? t('ali.rally.victory') : t('ali.rally.defeat')}
+                          {br.cancelled ? t('boss.cancelled') : br.missed ? t('boss.missed') : br.victory ? t('ali.rally.victory') : t('ali.rally.defeat')}
                         </span>
                         <span className="truncate text-stone-100">{rally.target.targetName}</span>
                       </div>

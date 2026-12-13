@@ -82,6 +82,20 @@ function missedBattle(rally: RallyDTO, nowMs: number): RallyBattleResultDTO {
   };
 }
 
+/**
+ * Besteht eine Rallye nach der Sammelzeit nur aus dem Starter, wird sie storniert: kein Kampf, keine Verluste,
+ * die Truppen sind sofort frei, der Boss bleibt stehen. Gibt die stornierten Rallyes zurück.
+ */
+export function cancelLoneRallies(rallies: Iterable<RallyDTO>, nowMs: number): RallyDTO[] {
+  return [...rallies]
+    .filter((r) => r.bossSpawn !== undefined && r.status === 'gathering' && nowMs >= r.gatherEndsAt && r.participants.length < 2)
+    .map((rally) => ({
+      ...rally,
+      status: 'resolved' as const,
+      battleResult: { ...missedBattle(rally, nowMs), missed: undefined, cancelled: true, returnEndsAt: nowMs },
+    }));
+}
+
 const arrival = (r: RallyDTO) => r.gatherEndsAt + r.marchDurationMs;
 
 /**

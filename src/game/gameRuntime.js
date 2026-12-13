@@ -26204,11 +26204,11 @@ export function initGameRuntime(hooks = {}) {
         }
 
         const booked = Boolean(outcome.serverBooked); // dann kommen Verluste und Beute mit dem Abgleich
-        if (outcome.missed) {
-          // Boss war schon weg: nur die Soldaten freigeben
+        if (outcome.missed || outcome.cancelled) {
+          // Kein Kampf (Boss schon weg oder Rallye storniert): nur die Soldaten freigeben
           if (state.inRallyTroops) delete state.inRallyTroops[rallyId];
           saveState();
-          showToast(t('boss.missed'), 'warn');
+          showToast(t(outcome.cancelled ? 'boss.cancelled' : 'boss.missed'), 'warn');
           renderAll();
           emitSnapshot();
           return true;

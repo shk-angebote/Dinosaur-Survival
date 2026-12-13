@@ -115,7 +115,7 @@ import { evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVo
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { bossMarchMs } from './src/shared/bossRules.ts';
 import { checkTeleportTarget, settlementPosition } from './src/server/settlementPlacement.ts';
-import { bossRallyTarget, resolveBossRallies, visibleBosses } from './src/server/bossWorld.ts';
+import { bossRallyTarget, cancelLoneRallies, resolveBossRallies, visibleBosses } from './src/server/bossWorld.ts';
 import { nextBossUnlockAt } from './src/shared/bossRules.ts';
 import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
 import { bookRallyReturn, evaluateRallySquad, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
@@ -329,11 +329,18 @@ async function startServer() {
 
   // Boss-Dinos: auch wenn niemand zuschaut, werden fällige Rallyes ausgewertet und die Bosse aktualisiert
   const BOSS_UNLOCK_ALL = process.env.BOSS_UNLOCK_ALL === 'true';
+  // Nur zum Testen: Rallyes ohne Mitstreiter werden nicht storniert
+  const RALLY_ALLOW_SOLO = process.env.RALLY_ALLOW_SOLO === 'true';
   const bossPayload = (nowMs: number) => ({
     bosses: visibleBosses(worldStore.bossWorld),
     nextUnlockAt: BOSS_UNLOCK_ALL ? null : nextBossUnlockAt(worldStore.bossWorld.startedAt, nowMs),
   });
   function updateBossesAndBroadcast(nowMs: number) {
+    const cancelled = RALLY_ALLOW_SOLO ? [] : cancelLoneRallies(worldStore.rallies.values(), nowMs);
+    for (const rally of cancelled) {
+      worldStore.saveRally(rally);
+      broadcast({ type: 'rally:update', payload: rally });
+    }
     // Boss-Rallyes nur hier auswerten, damit die Reihenfolge der Ankunft gilt
     const fought = resolveBossRallies(worldStore.bossWorld, worldStore.rallies.values(), nowMs, evaluateRallyCombat);
     for (const rally of fought) {
@@ -3486,7 +3493,7 @@ async function startServer() {
       bookRallyReturn(ledger, rally.rallyId, identity.uid, result);
       worldStore.setEconomyLedger(identity.uid, ledger);
     }
-    const outcome = { ...result, troopsStayed: reserved, serverBooked: Boolean(ledger), missed: rally.battleResult!.missed === true };
+    const outcome = { ...result, troopsStayed: reserved, serverBooked: Boolean(ledger), missed: rally.battleResult!.missed === true, cancelled: rally.battleResult!.cancelled === true };
     const updatedParticipants = rally.participants.map((p) =>
       p.playerId === identity.uid ? { ...p, claimed: true } : p
     );

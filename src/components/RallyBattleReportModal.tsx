@@ -72,7 +72,7 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
                 br.victory ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
-              {br.missed ? t('boss.missed') : br.victory ? t('rally.reportVictory', undefined, 'Allianz-Sieg errungen') : t('rally.reportDefeat', undefined, 'Angriff abgewehrt')}
+              {br.cancelled ? t('boss.cancelled') : br.missed ? t('boss.missed') : br.victory ? t('rally.reportVictory', undefined, 'Allianz-Sieg errungen') : t('rally.reportDefeat', undefined, 'Angriff abgewehrt')}
             </div>
             <h3 className="mt-0.5 text-xl font-extrabold text-stone-100">
               {rally.target.targetName}{' '}

@@ -55,6 +55,8 @@ export interface RallyParticipantOutcomeDTO {
   serverBooked?: boolean;
   /** Zu spät gekommen: kein Kampf. */
   missed?: boolean;
+  /** Rallye storniert: kein Kampf. */
+  cancelled?: boolean;
   surviving: RallyTroopsDTO;
   wounded: RallyTroopsDTO;
   dead: RallyTroopsDTO;
@@ -65,6 +67,8 @@ export interface RallyBattleResultDTO {
   victory: boolean;
   /** Boss war bei der Ankunft schon weg: kein Kampf. */
   missed?: boolean;
+  /** Nur der Starter nach der Sammelzeit: storniert. */
+  cancelled?: boolean;
   totalRallyPower: number;
   targetPower: number;
   lossRate: number;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOSS_RESPAWN_MS, BOSS_SCHEDULE, bossSlots, nextBossUnlockAt } from '../src/shared/bossRules.ts';
-import { bossRallyTarget, ensureBosses, resolveBossRallies, sanitizeBossWorld, settleBosses, visibleBosses } from '../src/server/bossWorld.ts';
+import { bossRallyTarget, cancelLoneRallies, ensureBosses, resolveBossRallies, sanitizeBossWorld, settleBosses, visibleBosses } from '../src/server/bossWorld.ts';
 import { evaluateRallyCombat, WORLD_RALLY_TARGETS } from '../src/shared/rallyEngine.ts';
 import { bossMarchMs } from '../src/shared/bossRules.ts';
 
@@ -136,4 +136,29 @@ test('Ohne bekannte Dorf-Position zählt der Startplatz', () => {
   const boss = { x: 240, y: 940 };
   assert.equal(bossMarchMs(undefined, boss), 30_000);
   assert.equal(bossMarchMs({ tileX: Number.NaN, tileY: 5 }, boss), 30_000);
+});
+
+test('Nur der Starter: nach der Sammelzeit wird die Rallye storniert, ohne Kampf und Verluste', () => {
+  const w = world(14);
+  const r = rally(w, 'allein', NOW + 60_000, 5000); // Sammelzeit endet genau jetzt
+  assert.deepEqual(cancelLoneRallies([r], NOW - 1), []);
+  const [done] = cancelLoneRallies([r], NOW);
+  assert.equal(done.status, 'resolved');
+  const br = done.battleResult!;
+  assert.equal(br.cancelled, true);
+  assert.equal(br.victory, false);
+  assert.equal(br.returnEndsAt, NOW); // Truppen sofort frei
+  assert.equal(br.participantOutcomes.allein.surviving.slinger, 100);
+  assert.deepEqual(br.participantOutcomes.allein.loot, { meat: 0, wood: 0, stone: 0, fur: 0 });
+  assert.equal(w.bosses[BOSS].respawnAt, undefined);
+  assert.deepEqual(run(w, [done], NOW + 120_000), []);
+});
+
+test('Mit einem Mitstreiter läuft die Rallye weiter; fertige und fremde bleiben unberührt', () => {
+  const w = world(14);
+  const two = rally(w, 'zwei', NOW + 60_000, 5000);
+  two.participants.push({ playerId: 'b', troops: { slinger: 1, rider: 0, clubber: 0 }, power: 1 });
+  const resolved = { ...rally(w, 'alt', NOW + 60_000, 5000), status: 'resolved' };
+  const other = { ...rally(w, 'ohne', NOW + 60_000, 5000), bossSpawn: undefined };
+  assert.deepEqual(cancelLoneRallies([two, resolved, other], NOW + 1), []);
 });
