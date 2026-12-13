@@ -16637,9 +16637,9 @@ export function initGameRuntime(hooks = {}) {
 
                 <div class="wm-nip-section is-units ${isTierMet ? 'is-met' : 'is-warn'}">
                   <div class="wm-nip-sec-head">
-                    <span class="wm-nip-sec-label">Erforderliche Stufe der Einheiten</span>
+                    <span class="wm-nip-sec-label">Empfohlene Stufe der Einheiten</span>
                     <span class="wm-nip-req-pill ${isTierMet ? 'met' : 'warn'}">
-                      ${isTierMet ? '✓ Erfüllt' : `⚠ St. ${reqUnitTier} nötig`}
+                      ${isTierMet ? '✓ Erfüllt' : `St. ${reqUnitTier} empfohlen`}
                     </span>
                   </div>
                   <div class="wm-nip-unit-req">
@@ -16647,7 +16647,7 @@ export function initGameRuntime(hooks = {}) {
                       Stufe ${reqUnitTier} · Kat. ${reqTierDef.roman} (${reqTierDef.title})
                     </strong>
                     <span class="mono wm-nip-power-req">
-                      Mind. ${reqUnitCount} Einheiten · Empf. KK ${fmtNum(reqCombatPower)}
+                      Empf. ab ${reqUnitCount} Einheiten · KK ${fmtNum(reqCombatPower)}
                     </span>
                   </div>
                   <div class="wm-nip-player-tier mono">
@@ -19030,7 +19030,7 @@ export function initGameRuntime(hooks = {}) {
               <div class="wm-sheet-scout-head">
                 <span class="wm-sheet-scout-title">Wildnis-Aufklärung vor Angriff</span>
                 <span class="wm-nip-req-pill ${isTierMet ? 'met' : 'warn'}">
-                  ${isTierMet ? `✓ Einheiten-Stufe ${reqUnitTier} erfüllt` : `⚠ Einheiten-Stufe ${reqUnitTier} erforderlich`}
+                  ${isTierMet ? `✓ Einheiten-Stufe ${reqUnitTier} erfüllt` : `Einheiten-Stufe ${reqUnitTier} empfohlen`}
                 </span>
               </div>
               <div class="wm-sheet-scout-grid">
@@ -19044,7 +19044,7 @@ export function initGameRuntime(hooks = {}) {
                   </span>
                 </div>
                 <div class="wm-sheet-scout-col">
-                  <span class="wm-sheet-scout-label">Erforderliche Stufe der Einheiten</span>
+                  <span class="wm-sheet-scout-label">Empfohlene Stufe der Einheiten</span>
                   <strong style="color:${reqTierDef.color || '#fde68a'}; font-size:12.5px;">
                     Stufe ${reqUnitTier} · Kat. ${reqTierDef.roman} (${reqTierDef.title})
                   </strong>

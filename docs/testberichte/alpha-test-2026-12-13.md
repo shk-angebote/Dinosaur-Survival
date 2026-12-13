@@ -68,3 +68,7 @@ Neu gesehen (klein, noch offen): Im Handelsforum überlappen sich in der Anzeige
 
 Neu gesehen (offen): Ein neues Postfach enthält erfundene Beispiel-Berichte, einer davon mit abholbaren Rohstoffen und 2 Schamanen-Totems.
 Behoben: Die Beispiel-Berichte samt Gratis-Belohnung werden nicht mehr angelegt und aus vorhandenen Postfächern entfernt (`tests/mailbox.test.ts`).
+
+## Nachtrag: Punkt 6 entschieden (13.12.2026)
+
+Die Truppenstufe beim Sammeln ist nur eine Empfehlung, keine Pflicht. Die Anzeige sagt jetzt „empfohlen“ statt „nötig“ bzw. „erforderlich“.
