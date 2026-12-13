@@ -966,6 +966,8 @@ export interface AllianceSummaryDTO {
   tag: string;
   description: string;
   emblemColor: string;
+  /** Wappen-Symbol (ALLIANCE_EMBLEM_SYMBOLS), fehlt bei alten Allianzen. */
+  emblemSymbol?: string;
   openJoin: boolean;
   leaderUid: string;
   leaderTribeName: string;
@@ -1183,6 +1185,8 @@ export interface RankingEntryDTO {
   name: string;
   tag?: string;
   value: number;
+  /** Nur in der Allianzliste. */
+  emblem?: { symbol: string; color: string };
   /** Nur in der Liste "staerkster Held". */
   heroId?: string;
   /** Eigener Eintrag (bzw. eigene Allianz). */

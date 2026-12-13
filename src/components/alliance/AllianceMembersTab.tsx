@@ -1,4 +1,5 @@
 import React from 'react';
+import { EmblemPicker } from './AllianceEmblem';
 import type {
   AllianceDTO,
   AllianceMemberDTO,
@@ -38,6 +39,10 @@ export interface AllianceMembersTabProps {
   onNoticeDraftChange: (value: string) => void;
   onDescDraftChange: (value: string) => void;
   onOpenJoinDraftChange: (checked: boolean) => void;
+  colorDraft: string;
+  symbolDraft: string;
+  onColorDraftChange: (color: string) => void;
+  onSymbolDraftChange: (symbol: string) => void;
   onSaveSettings: (e: React.FormEvent) => void | Promise<void>;
   onToggleRankGuide: () => void;
   onMemberSearchChange: (value: string) => void;
@@ -73,6 +78,10 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
   onNoticeDraftChange,
   onDescDraftChange,
   onOpenJoinDraftChange,
+  colorDraft,
+  symbolDraft,
+  onColorDraftChange,
+  onSymbolDraftChange,
   onSaveSettings,
   onToggleRankGuide,
   onMemberSearchChange,
@@ -180,6 +189,7 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
                   onChange={(e) => onDescDraftChange(e.target.value)}
                 />
               </label>
+              <EmblemPicker symbol={symbolDraft} color={colorDraft} onSymbolChange={onSymbolDraftChange} onColorChange={onColorDraftChange} />
               <label className="ali-checkbox-row">
                 <input
                   type="checkbox"

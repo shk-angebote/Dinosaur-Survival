@@ -529,6 +529,7 @@ export async function postCreateAlliance(
     name: string;
     tag: string;
     description: string;
+    emblemSymbol?: string;
     emblemColor: string;
     openJoin: boolean;
     tribeName: string;
@@ -608,6 +609,7 @@ export async function postAllianceSettings(
     description?: string;
     notice?: string;
     openJoin?: boolean;
+    emblemSymbol?: string;
     emblemColor?: string;
     prioritySkillId?: string | null;
   },

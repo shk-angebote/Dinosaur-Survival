@@ -134,6 +134,7 @@ export function useMultiplayer() {
       name: string;
       tag: string;
       description: string;
+      emblemSymbol?: string;
       emblemColor: string;
       openJoin: boolean;
       bonfireLevel?: number;
@@ -168,6 +169,7 @@ export function useMultiplayer() {
       description?: string;
       notice?: string;
       openJoin?: boolean;
+      emblemSymbol?: string;
       emblemColor?: string;
       prioritySkillId?: string | null;
     }) => bridge.updateAllianceSettings(payload),

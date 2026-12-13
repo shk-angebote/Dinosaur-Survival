@@ -48,6 +48,7 @@ import {
   createEmptyWarehouse,
   isTileInside15x15Field,
   normalizeAllianceServerId,
+  sanitizeEmblemSymbol,
 } from '../shared/allianceConfig.ts';
 import { getChunkKey, getStaticWorldTileState, TILE_FREE } from '../shared/gameEngine.ts';
 import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs.ts';
@@ -1101,6 +1102,7 @@ export class PersistentWorldStore {
       tag: norm.tag,
       description: norm.description,
       emblemColor: norm.emblemColor,
+      emblemSymbol: sanitizeEmblemSymbol(norm.emblemSymbol),
       openJoin: norm.openJoin,
       leaderUid: norm.leaderUid,
       leaderTribeName: norm.leaderTribeName,

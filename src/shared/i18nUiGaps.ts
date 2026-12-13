@@ -9,6 +9,18 @@ const ORDER: readonly LanguageCode[] = ['de', 'en', 'tr', 'fr', 'pl', 'nl', 'ko'
 type Row = [string, string, string, string, string, string, string, string];
 
 const ROWS: Record<string, Row> = {
+  // Allianz-Wappen
+  'emblem.symbolLabel': ['Wappen-Symbol', 'Emblem symbol', 'Arma simgesi', 'Symbole du blason', 'Symbol herbu', 'Wapensymbool', '문장 기호', '徽章图案'],
+  'emblem.flame': ['Flamme', 'Flame', 'Alev', 'Flamme', 'Płomień', 'Vlam', '불꽃', '火焰'],
+  'emblem.volcano': ['Vulkan', 'Volcano', 'Yanardağ', 'Volcan', 'Wulkan', 'Vulkaan', '화산', '火山'],
+  'emblem.claw': ['Kralle', 'Claw', 'Pençe', 'Griffe', 'Pazur', 'Klauw', '발톱', '利爪'],
+  'emblem.fang': ['Reißzahn', 'Fang', 'Diş', 'Croc', 'Kieł', 'Slagtand', '송곳니', '尖牙'],
+  'emblem.skull': ['Schädel', 'Skull', 'Kafatası', 'Crâne', 'Czaszka', 'Schedel', '해골', '头骨'],
+  'emblem.spear': ['Speer', 'Spear', 'Mızrak', 'Lance', 'Włócznia', 'Speer', '창', '长矛'],
+  'emblem.shield': ['Schild', 'Shield', 'Kalkan', 'Bouclier', 'Tarcza', 'Schild', '방패', '盾牌'],
+  'emblem.footprint': ['Fußspur', 'Footprint', 'Ayak izi', 'Empreinte', 'Ślad', 'Voetafdruk', '발자국', '脚印'],
+  'emblem.mountain': ['Berg', 'Mountain', 'Dağ', 'Montagne', 'Góra', 'Berg', '산', '山峰'],
+  'emblem.crown': ['Krone', 'Crown', 'Taç', 'Couronne', 'Korona', 'Kroon', '왕관', '王冠'],
   // Ranglisten
   'ranking.hud': ['Rangliste', 'Ranking', 'Sıralama', 'Classement', 'Ranking', 'Ranglijst', '랭킹', '排行'],
   'ranking.title': ['Ranglisten', 'Leaderboards', 'Sıralamalar', 'Classements', 'Rankingi', 'Ranglijsten', '랭킹', '排行榜'],

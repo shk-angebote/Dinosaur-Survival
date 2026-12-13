@@ -681,3 +681,30 @@ for (const col of ALLIANCE_EMBLEM_COLORS) {
     },
   });
 }
+
+/** Wappen-Symbole der Allianzen (selbst gezeichnete Linien-Symbole im 24er Raster). */
+export const ALLIANCE_EMBLEM_SYMBOLS: Array<{ id: string; path: string }> = [
+  { id: 'flame', path: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 2-2 2-5 1-8z' },
+  { id: 'volcano', path: 'M3 21l6-11h6l6 11zM9 10l2 3 1-2 2 3 1-4M10 3v3M14 4l-1 3' },
+  { id: 'claw', path: 'M5 3c3 5 4 11 3 18M11 3c3 5 4 11 3 18M17 3c3 5 3 10 1 16' },
+  { id: 'fang', path: 'M4 5c5 2 11 2 16 0-1 4-3 5-5 5l-1 10-2-9-2 9-1-10c-2 0-4-1-5-5z' },
+  { id: 'skull', path: 'M12 3a8 8 0 0 0-5 14v3h10v-3a8 8 0 0 0-5-14zM9 11h.01M15 11h.01M11 20v-2M13 20v-2' },
+  { id: 'spear', path: 'M4 20L15 9M14 4h6v6l-5-1zM6 15l3 3' },
+  { id: 'shield', path: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM12 7v10M8 11h8' },
+  { id: 'footprint', path: 'M12 21c-3 0-4-2-4-4l2-4h4l2 4c0 2-1 4-4 4zM10 13L5 5M12 13V3M14 13l5-8' },
+  { id: 'mountain', path: 'M2 20l7-13 4 7 3-4 6 10zM18 5a2 2 0 1 0 .01 0' },
+  { id: 'crown', path: 'M4 18L3 7l5 4 4-7 4 7 5-4-1 11zM4 21h16' },
+];
+
+export const DEFAULT_EMBLEM_SYMBOL = 'flame';
+
+export function sanitizeEmblemSymbol(raw: unknown): string {
+  return ALLIANCE_EMBLEM_SYMBOLS.some((sym) => sym.id === raw) ? (raw as string) : DEFAULT_EMBLEM_SYMBOL;
+}
+
+export const emblemPath = (symbol: unknown): string =>
+  ALLIANCE_EMBLEM_SYMBOLS.find((sym) => sym.id === sanitizeEmblemSymbol(symbol))!.path;
+
+/** Für die HTML-Zeichenketten der Weltkarte; die Farbe kommt von `currentColor`. */
+export const emblemSvgMarkup = (symbol: unknown, size = 14): string =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${emblemPath(symbol)}"/></svg>`;

@@ -2,7 +2,7 @@
 import { gameNow } from './gameClock';
 import { isSettlementActionAvailable } from '../shared/settlementActions';
 import { rallyTroopDelta } from '../shared/rallyReturn';
-import { foreignTerritory } from '../shared/allianceConfig.ts';
+import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
 import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
 import { getWeatherAt } from '../shared/weather';
@@ -17534,7 +17534,7 @@ export function initGameRuntime(hooks = {}) {
                   <div class="wm-caption">
                     <div class="wm-cap-row">
                       <span class="wm-cap-lvl">HQ</span>
-                      <span class="wm-cap-name">[${safeTag}] ${safeAliName}</span>
+                      <span class="wm-cap-name">${emblemSvgMarkup(ali.emblemSymbol, 11)} [${safeTag}] ${safeAliName}</span>
                     </div>
                     <span class="wm-cap-meta">15×15 Kern · [${ali.hq.tileX}, ${ali.hq.tileY}]</span>
                   </div>
@@ -17556,7 +17556,7 @@ export function initGameRuntime(hooks = {}) {
                   <div class="wm-caption">
                     <div class="wm-cap-row">
                       <span class="wm-cap-lvl">15×15</span>
-                      <span class="wm-cap-name">[${safeTag}] Totem #${ti + 1}</span>
+                      <span class="wm-cap-name">${emblemSvgMarkup(ali.emblemSymbol, 11)} [${safeTag}] Totem #${ti + 1}</span>
                     </div>
                   </div>
                 </button>
@@ -18062,7 +18062,7 @@ export function initGameRuntime(hooks = {}) {
             <div class="stat-grid">
               <div class="stat-box">
                 <div class="stat-label">Allianz</div>
-                <div class="stat-value" style="color:${ali.emblemColor || '#fbbf24'};">[${escapeHtmlMp(ali.tag)}] ${escapeHtmlMp(ali.name)}</div>
+                <div class="stat-value" style="color:${ali.emblemColor || '#fbbf24'};">${emblemSvgMarkup(ali.emblemSymbol, 14)} [${escapeHtmlMp(ali.tag)}] ${escapeHtmlMp(ali.name)}</div>
               </div>
               <div class="stat-box">
                 <div class="stat-label">Gebietsfeld</div>

@@ -62,6 +62,7 @@ import {
 import {
   ALLIANCE_CONTRIBUTION_PACKS,
   ALLIANCE_EMBLEM_COLORS,
+  sanitizeEmblemSymbol,
   ALLIANCE_HQ_BUILD_COST,
   ALLIANCE_HQ_MIN_MEMBERS,
   ALLIANCE_RANKS,
@@ -1717,7 +1718,7 @@ async function startServer() {
     }
     const alliances = Array.from(worldStore.alliances.values())
       .filter((a) => normalizeAllianceServerId(a.serverId) === serverId)
-      .map((a) => ({ id: a.allianceId, name: a.name, tag: a.tag, memberUids: a.members.map((m) => m.uid) }));
+      .map((a) => ({ id: a.allianceId, name: a.name, tag: a.tag, emblemSymbol: a.emblemSymbol, emblemColor: a.emblemColor, memberUids: a.members.map((m) => m.uid) }));
     const lists = buildRankings({ players, alliances, viewerUid: identity.uid });
     res.json({ ok: true, serverTimeMs: Date.now(), lists, avatars: rankingAvatars(lists, players) });
   });
@@ -1809,6 +1810,7 @@ async function startServer() {
       name?: string;
       tag?: string;
       description?: string;
+      emblemSymbol?: string;
       emblemColor?: string;
       openJoin?: boolean;
       tribeName?: string;
@@ -1899,6 +1901,7 @@ async function startServer() {
       description,
       notice: 'Willkommen! Spendet Rohstoffe ins Allianz-Lager, schaltet den Hauptstützpunkt (ab 10 Mitgliedern) und 15×15 Totempfähle frei!',
       emblemColor,
+      emblemSymbol: sanitizeEmblemSymbol(body.emblemSymbol),
       openJoin,
       leaderUid: identity.uid,
       leaderTribeName: tribeName,
@@ -2262,6 +2265,7 @@ async function startServer() {
       notice?: string;
       openJoin?: boolean;
       emblemColor?: string;
+      emblemSymbol?: string;
       prioritySkillId?: string | null;
     };
 
@@ -2269,7 +2273,8 @@ async function startServer() {
       body.description !== undefined ||
       body.notice !== undefined ||
       body.openJoin !== undefined ||
-      body.emblemColor !== undefined;
+      body.emblemColor !== undefined ||
+      body.emblemSymbol !== undefined;
 
     if (editingGeneral && !canEditAllianceSettings(actor.rank)) {
       res.status(403).json({ ok: false, error: 'Nur Anführer (R5) und Vize-Anführer (R4) können Einstellungen ändern.' });
@@ -2288,6 +2293,9 @@ async function startServer() {
     }
     if (typeof body.openJoin === 'boolean') {
       alliance.openJoin = body.openJoin;
+    }
+    if (typeof body.emblemSymbol === 'string') {
+      alliance.emblemSymbol = sanitizeEmblemSymbol(body.emblemSymbol);
     }
     if (typeof body.emblemColor === 'string') {
       const hex = body.emblemColor.trim().toLowerCase();

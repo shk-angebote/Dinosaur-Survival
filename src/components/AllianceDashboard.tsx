@@ -15,6 +15,8 @@ import { ChatSharedReportCard } from './ChatSharedReportCard';
 import {
   ALLIANCE_CONTRIBUTION_PACKS,
   ALLIANCE_EMBLEM_COLORS,
+  DEFAULT_EMBLEM_SYMBOL,
+  sanitizeEmblemSymbol,
   ALLIANCE_HQ_BUILD_COST,
   ALLIANCE_HQ_MIN_MEMBERS,
   ALLIANCE_RANK_LIST,
@@ -51,6 +53,7 @@ import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs';
 import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
 import { useTabSwipe } from '../hooks/useTabSwipe';
 import { RallyPanel } from './RallyPanel';
+import { AllianceEmblem, EmblemPicker } from './alliance/AllianceEmblem';
 import { AllianceMembersTab } from './alliance/AllianceMembersTab';
 import { AllianceOverviewTab } from './alliance/AllianceOverviewTab';
 import { AllianceSkillTreeTab } from './alliance/AllianceSkillTreeTab';
@@ -397,6 +400,9 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   const [createTagError, setCreateTagError] = useState<string | null>(null);
   const [createDesc, setCreateDesc] = useState('');
   const [createColor, setCreateColor] = useState(ALLIANCE_EMBLEM_COLORS[0].hex);
+  const [createSymbol, setCreateSymbol] = useState(DEFAULT_EMBLEM_SYMBOL);
+  const [colorDraft, setColorDraft] = useState(ALLIANCE_EMBLEM_COLORS[0].hex);
+  const [symbolDraft, setSymbolDraft] = useState(DEFAULT_EMBLEM_SYMBOL);
   const [createOpenJoin, setCreateOpenJoin] = useState(true);
 
   // Settings edit state (R5 / R4)
@@ -903,6 +909,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       tag: cleanTag,
       description: createDesc.trim(),
       emblemColor: createColor,
+      emblemSymbol: createSymbol,
       openJoin: createOpenJoin,
       bonfireLevel,
       power,
@@ -1013,6 +1020,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   const openSettingsEditor = () => {
     if (!myAlliance) return;
     setNoticeDraft(myAlliance.notice || '');
+    setColorDraft(myAlliance.emblemColor);
+    setSymbolDraft(sanitizeEmblemSymbol(myAlliance.emblemSymbol));
     setDescDraft(myAlliance.description || '');
     setOpenJoinDraft(myAlliance.openJoin);
     setEditingSettings(true);
@@ -1025,6 +1034,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       notice: noticeDraft.trim(),
       description: descDraft.trim(),
       openJoin: openJoinDraft,
+      emblemColor: colorDraft,
+      emblemSymbol: symbolDraft,
     });
     setBusyKey(null);
     if (res.ok) {
@@ -1341,7 +1352,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
               color: myAlliance?.emblemColor || '#fb923c',
             }}
           >
-            {myAlliance ? myAlliance.tag : 'ALI'}
+            {myAlliance ? <AllianceEmblem symbol={myAlliance.emblemSymbol} size={24} /> : 'ALI'}
           </span>
           <div className="ali-header-copy">
             <h2 className="ali-title">
@@ -1421,6 +1432,10 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                   onNoticeDraftChange={setNoticeDraft}
                   onDescDraftChange={setDescDraft}
                   onOpenJoinDraftChange={setOpenJoinDraft}
+                  colorDraft={colorDraft}
+                  symbolDraft={symbolDraft}
+                  onColorDraftChange={setColorDraft}
+                  onSymbolDraftChange={setSymbolDraft}
                   onSaveSettings={handleSaveSettings}
                   onToggleRankGuide={() => setShowRankGuide((v) => !v)}
                   onMemberSearchChange={setMemberSearch}
@@ -1573,6 +1588,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                       className="ali-crest-sm mono"
                                       style={{ borderColor: a.emblemColor, color: a.emblemColor }}
                                     >
+                                      <AllianceEmblem symbol={a.emblemSymbol} size={13} />
                                       {a.tag}
                                     </span>
                                     <strong className="ali-dir-name">{a.name}</strong>
@@ -1696,23 +1712,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                         />
                       </label>
 
-                      <div className="ali-field">
-                        <span>{t('ali.dash.colorLabel')}</span>
-                        <div className="ali-color-row">
-                          {ALLIANCE_EMBLEM_COLORS.map((c) => (
-                            <button
-                              key={c.id}
-                              type="button"
-                              className={`ali-color-btn${createColor === c.hex ? ' active' : ''}`}
-                              style={{ '--ali-swatch': c.hex } as React.CSSProperties}
-                              onClick={() => setCreateColor(c.hex)}
-                            >
-                              <span className="ali-color-dot" />
-                              <span>{c.label}</span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+                      <EmblemPicker symbol={createSymbol} color={createColor} onSymbolChange={setCreateSymbol} onColorChange={setCreateColor} />
 
                       <label className="ali-checkbox-row">
                         <input

@@ -18772,3 +18772,10 @@
 .rank-own { padding: 8px 12px 12px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
 .rank-own > span { display: block; font-size: 11px; color: var(--text-secondary); margin-bottom: 4px; }
 .rank-state { padding: 24px 16px; text-align: center; color: var(--text-secondary); }
+
+/* Allianz-Wappen */
+.ali-symbol-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; color: var(--ali-swatch, #ea580c); }
+.ali-symbol-btn { min-height: 42px; display: grid; place-items: center; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(14, 11, 10, 0.86); color: inherit; cursor: pointer; }
+.ali-symbol-btn.active { border-color: var(--ali-swatch, #ea580c); background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px var(--ali-swatch, #ea580c); }
+.ali-crest-sm, .events-terr-tag { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.wm-cap-name svg { vertical-align: -1px; color: var(--ali-accent, currentColor); }

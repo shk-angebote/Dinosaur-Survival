@@ -2043,6 +2043,7 @@ class DinoMultiplayerBridge {
         tag: alliance.tag,
         description: alliance.description,
         emblemColor: alliance.emblemColor,
+        emblemSymbol: alliance.emblemSymbol,
         openJoin: alliance.openJoin,
         leaderUid: alliance.leaderUid,
         leaderTribeName: alliance.leaderTribeName,
@@ -2175,6 +2176,7 @@ class DinoMultiplayerBridge {
     name: string;
     tag: string;
     description: string;
+    emblemSymbol?: string;
     emblemColor: string;
     openJoin: boolean;
     bonfireLevel?: number;
@@ -2190,6 +2192,7 @@ class DinoMultiplayerBridge {
       tag: payload.tag,
       description: payload.description,
       emblemColor: payload.emblemColor,
+      emblemSymbol: payload.emblemSymbol,
       openJoin: payload.openJoin,
       tribeName: this.tribeName,
       bonfireLevel: payload.bonfireLevel ?? meta?.bonfireLevel ?? 1,
@@ -2414,6 +2417,7 @@ class DinoMultiplayerBridge {
     description?: string;
     notice?: string;
     openJoin?: boolean;
+    emblemSymbol?: string;
     emblemColor?: string;
     prioritySkillId?: string | null;
   }): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {

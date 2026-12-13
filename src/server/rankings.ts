@@ -3,6 +3,7 @@
  */
 import { RANKING_KEYS, type AvatarDTO, type EconomyLedgerDTO, type RankingEntryDTO, type RankingKey, type RankingListDTO } from '../shared/apiTypes.ts';
 import { heroPower } from '../shared/combatPower.ts';
+import { sanitizeEmblemSymbol } from '../shared/allianceConfig.ts';
 import { HERO_ROSTER } from '../shared/heroRules.ts';
 import { playerPower } from '../shared/powerRules.ts';
 
@@ -20,6 +21,8 @@ export interface RankingAlliance {
   name: string;
   tag: string;
   memberUids: string[];
+  emblemSymbol?: string;
+  emblemColor?: string;
 }
 
 type Row = Omit<RankingEntryDTO, 'rank' | 'self'> & { self: boolean };
@@ -70,6 +73,7 @@ export function buildRankings(input: { players: RankingPlayer[]; alliances: Rank
       id: a.id,
       name: a.name,
       tag: a.tag,
+      emblem: { symbol: sanitizeEmblemSymbol(a.emblemSymbol), color: a.emblemColor || '#ea580c' },
       self: a.memberUids.includes(viewerUid),
       value: a.memberUids.reduce((s, uid) => s + (powerByUid.get(uid) ?? 0), 0),
     });

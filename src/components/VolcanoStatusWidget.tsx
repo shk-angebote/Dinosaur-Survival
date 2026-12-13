@@ -1,5 +1,6 @@
 import { gameNow } from '../game/gameClock';
 import React, { useEffect, useMemo, useState } from 'react';
+import { AllianceEmblem } from './alliance/AllianceEmblem';
 import { createPortal } from 'react-dom';
 import { useMultiplayer } from '../hooks/useMultiplayer';
 import type { TroopKey, VolcanoMobilizationSnapshot } from '../game/gameRuntime';
@@ -780,6 +781,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                                 color: ali.emblemColor || '#fb923c',
                               }}
                             >
+                              <AllianceEmblem symbol={ali.emblemSymbol} size={12} />
                               {ali.tag}
                             </span>
                             <div className="events-terr-rank-copy">

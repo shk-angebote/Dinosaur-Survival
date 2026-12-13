@@ -112,6 +112,7 @@ export function toAllianceSummary(a: AllianceDTO): AllianceSummaryDTO {
     tag: a.tag,
     description: a.description,
     emblemColor: a.emblemColor,
+    emblemSymbol: a.emblemSymbol,
     openJoin: a.openJoin,
     leaderUid: a.leaderUid,
     leaderTribeName: a.leaderTribeName,
@@ -274,6 +275,7 @@ export function localCreateAlliance(
     name: string;
     tag: string;
     description: string;
+    emblemSymbol?: string;
     emblemColor: string;
     openJoin: boolean;
     tribeName: string;
@@ -574,6 +576,7 @@ export function localUpdateSettings(
     description?: string;
     notice?: string;
     openJoin?: boolean;
+    emblemSymbol?: string;
     emblemColor?: string;
     prioritySkillId?: string | null;
   }

@@ -7,6 +7,7 @@ import { RANKING_KEYS, type AvatarDTO, type RankingEntryDTO, type RankingKey, ty
 import { getHeroDisplayName, useI18n } from '../shared/i18n';
 import { useTabSwipe } from '../hooks/useTabSwipe';
 import { SwipeableTabStrip } from './SwipeableTabStrip';
+import { AllianceEmblem } from './alliance/AllianceEmblem';
 import rexarImg from '../assets/images/hero_rexar_portrait_1795947594048.jpg';
 import aureliaImg from '../assets/images/hero_aurelia_portrait_1795947593952.jpg';
 import torvImg from '../assets/images/hero_torv_portrait_1795947595739.jpg';
@@ -79,7 +80,13 @@ export const RankingWidget: React.FC<{ visible: boolean }> = ({ visible }) => {
     return (
       <Tag key={entry.id} className={`rank-row${entry.self ? ' is-self' : ''}`}>
         <span className="rank-pos mono">{entry.rank}.</span>
-        {tab !== 'alliance' && <Avatar avatar={data?.avatars[entry.id]} name={entry.name} />}
+        {entry.emblem ? (
+          <span className="rank-avatar" style={{ color: entry.emblem.color, borderColor: entry.emblem.color }}>
+            <AllianceEmblem symbol={entry.emblem.symbol} size={18} />
+          </span>
+        ) : (
+          <Avatar avatar={data?.avatars[entry.id]} name={entry.name} />
+        )}
         <span className="rank-name">
           {entry.tag ? `[${entry.tag}] ` : ''}
           {entry.name}
