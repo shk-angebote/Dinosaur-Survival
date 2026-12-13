@@ -252,7 +252,7 @@ export function buildGrassTufts(spots: GroundSpot[], count: number): THREE.Insta
     dummy.scale.setScalar(t.scale);
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);
-    mesh.setColorAt(i, color.setHSL(0.17 + t.shade * 0.1, 0.42, 0.25 + t.shade * 0.13));
+    mesh.setColorAt(i, color.setHSL(0.17 + t.shade * 0.1, 0.42, 0.25 + t.shade * 0.13, THREE.SRGBColorSpace));
   });
   return mesh;
 }

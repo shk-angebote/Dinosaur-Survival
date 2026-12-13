@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildGrassTufts, createGroundTexture, type GroundSpot } from './villageGround';
+import { VOLCANO, buildVillageScenery } from './villageScenery';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { getSettlementSkinById, normalizeSettlementSkinId } from './shared/settlementSkins';
 
@@ -2689,6 +2690,7 @@ function buildVolcanicEnvironment(
   innerGround.rotation.x = -Math.PI / 2;
   innerGround.receiveShadow = true;
   scene.add(innerGround);
+  scene.add(buildVillageScenery(spots, tuftCount > 0));
   // Grasbüschel; ohne Grafikkarte weggelassen
   if (tuftCount > 0) scene.add(buildGrassTufts(spots, tuftCount));
 
@@ -2749,6 +2751,8 @@ function buildVolcanicEnvironment(
     _dummy.position.set(rx, sy * 0.38, rz);
     _dummy.rotation.set(rand() * 0.4, rand() * Math.PI * 2, rand() * 0.4);
     _dummy.scale.set(sx, sy, sz);
+    // Platz für den Vulkan: dort stehende Randfelsen ausblenden
+    if (Math.hypot(rx - VOLCANO.x, rz - VOLCANO.z) < VOLCANO.radius + 2.5) _dummy.scale.setScalar(0);
     _dummy.updateMatrix();
     rockInst.setMatrixAt(i, _dummy.matrix);
     _colorA.setRGB(0.24 + rand() * 0.14, 0.21 + rand() * 0.12, 0.19 + rand() * 0.11);
