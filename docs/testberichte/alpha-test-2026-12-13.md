@@ -49,3 +49,15 @@ Wohnen zwei Mitglieder weit auseinander (hier ca. 4 Minuten Weg), ist eine 1-Min
 ## Nicht getestet
 
 Google-Anmeldung, Vulkan, Heldenhöhle, Helden und Ausrüstung, Expeditionen, Erkundung, Postfach-Belohnungen, Handy-Ansicht, andere Sprachen als Deutsch.
+
+## Nachtrag: Fehler 1 bis 4 behoben (13.12.2026)
+
+Erneut mit zwei Spielern in einer Spielkopie geprüft:
+
+- Spende ins Lager und Skill-Beitrag bleiben abgezogen.
+- Handel: A zahlt 500 Stein und bekommt 250 Fell, B bekommt 500 Stein. Zurückziehen gibt die Hinterlegung zurück.
+- Eine Anfrage mit 500 lässt sich im Fenster posten.
+- Die erfundenen Händler sind entfernt, ebenso alte offene Anfragen ohne Hinterlegung.
+- Signalfeuer-Hilfe beim Nachbarn kostet 20 Holz und bleibt abgezogen.
+
+Neu gesehen (klein, noch offen): Im Handelsforum überlappen sich in der Anzeige „Dein Dorf-Lagerraum“ die Zahlen der vier Rohstoffe.

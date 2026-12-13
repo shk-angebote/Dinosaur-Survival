@@ -400,3 +400,13 @@ Befehl `march_boost` (`itemId`: `march_boost_25` oder `march_boost_50`, `expedit
 ### Shop-Angebote
 
 Befehl `shop_buy` (`targetId`: Angebots-Kennung aus `src/shared/offersCatalog.ts`). Der Server kennt Inhalt und Kaufgrenze selbst, schreibt Saphire, Rohstoffe und Gegenstände gut und zählt die Käufe je Spieler (`shopPurchases`). Es gibt keine Bezahlung, deshalb nur im Testbetrieb (nicht produktiv oder `ENABLE_TEST_SHOP=true`), sonst `shop_unavailable`. `build_activate_permanent_queue` vergibt nichts mehr; die dauerhafte zweite Bauschleife kommt nur noch über den Kauf. Das Shop-Fenster benutzt diesen Befehl, sobald der Server das Konto führt; der Abgleich liefert dafür `shopPurchases` und `shopEnabled`. Die früher im Browser gezählten Käufe gelten auf dem Server nicht.
+
+### Spenden und Handelsforum
+
+Alle Allianz-Abzüge bucht der Server (`src/server/allianceEconomy.ts`). Die Antwort enthält `charged`; der Browser zieht genau diesen Betrag ab.
+
+- `alliances/skill/contribute`, `alliances/warehouse/donate`: nur bei ausreichendem Vorrat (sonst 409).
+- `alliances/trade-forum/post`: die angebotene Ware wird hinterlegt (höchstens 5 offene Anfragen je Spieler, 40 je Allianz).
+- `alliances/trade-forum/accept`: Annehmender zahlt, beide erhalten ihre Ware mit dem nächsten Abgleich (`tradeCredits`), auch wenn der Ersteller offline ist. Die eigene Anfrage kann man nicht annehmen.
+- `alliances/trade-forum/cancel`, Austritt, Entfernen und Auflösen: die Hinterlegung geht an den Ersteller zurück.
+- Befehl `support_bonfire`: kostet 20 Holz, +8 Glut, +3 Moral.
