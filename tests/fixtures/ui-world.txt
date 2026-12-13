@@ -1,0 +1,203 @@
+Gebiet der Allianz „5“ (nur Mitglieder)
+Außerhalb der Weltkarte
+Belegt durch 5
+Hindernis (Vulkan / Höhle / Klippe)
+Belegt (Sammelstelle / Fremdlager)
+⏳ Eigener Trupp im Einsatz
+⚔ Besetzt von 5 (KK 5)
+Feind
+Erschöpft · Regeneriert
+🌿 Freie Wildnis-Sammelstelle
+Wildnis-Sammelstelle · 5
+Zu erwartende Ressourcen
+Vorrat 5 / 5
+Marsch: 5
+Sammelzeit: ~5
+Empfohlene Stufe der Einheiten
+Empf. ab 5 Einheiten · KK 5
+Deine Einheiten:
+bis St. 5 (Kat. 5)
+Infofenster schließen
++5 Bonus (+5%)
+Stufen-Effizienzbonus durch Einheiten ab Stufe 5
+Traglast max. 5
+✓ Erfüllt
+Trupp-Status & Rückruf öffnen
+⚔ Trupp wählen & Angriff vorbereiten
+🌿 Sammeln
+⚡ Direkt starten (KK 5)
+Direkt mit bestem verfügbaren Trupp starten (KK 5)
+6×6 Fläche frei · 5× Teleport-Item verfügbar
+6×6 Prüfung: 5
+Siedlung teleportieren (5)
+Aktiv
+Teleport (5)
+6×6 Ziehen
+✓ Frei [5, 5]
+✕ Belegt (5/5)
+✓ Alle 5 Kacheln frei (6×6 gültig)
+✕ Blockiert (5/5 frei · 5)
+Raster [5, 5] / 1200×1200
+Ziehe die 6×6-Vorschau über das Raster oder tippe ein Ziel an · 5× Teleport-Item verfügbar.
+Kein Siedlungs-Teleport mehr vorhanden — Vorschau nur zur Ansicht.
+Kein Teleport-Item
+Hierhin teleportieren (-1 Item)
+Ungültige Position (Rot)
+Signalfeuer-Evolutionsstufe: 5
+Vulkan-Zitadelle Zentrum [600, 600]
+5 Stufe 5 (5)
+Endet 5
+Spielerstamm 5 Stufe 5 (5)
+Hinmarsch
+Gefecht...
+Sammelt...
+Rückmarsch
+5 Stufe 55
+· Besetzt von 5
+⚔ Angriff
+Sammeln
+Respawn 5
+Jagd...
+5 Stufe 5
+Boss 5 5
+Allianz
+15×15 Kern · [5, 5]
+Allianz-Hauptstützpunkt [5] 5
+5 [5] Totem #5
+Allianz-Totempfahl [5] #5
+Frei
++5 5/Min
+Allianz-Sammelstelle 5
+5 (5 Helden · 5 Soldaten)
+Verstärkung
+Gefecht um die Vulkan-Zitadelle...
+Rückmarsch (5 Helden · 5 Soldaten)
+🌋 Vulkan-Zitadelle [600, 600]
+Zurück
+Kampf
+Heimweg
+Jagd-Hinmarsch (5 Helden · 5 Soldaten)
+Rückmarsch mit Beute (Sieg!)
+Rückzug zur Siedlung
+Jagd: 5 (St. 5)
+Kampf-Log
+🔍 Späher
+🛡 Verstärkung
+Späher auf dem Hinweg
+Hinmarsch (5 Soldaten · KK 5)
+Rückmarsch zur Siedlung
+Siedlung
+5 Helden · 5 Soldaten
+5 Sammler
+Hinmarsch (5)
+Sammelstelle sichern / PvP...
+Sammelt 5 (5)
+Rückmarsch (+5 5)
+Rally: 5
+5 · Empf. KK 5 · [X: 5, Y: 5]
+Im Bestiarium · 5× erjagt
+Im Bestiarium entdeckt
+Unentdeckte Art — Jagd schaltet Bestiarium frei!
+Jagdtrupp auf dem Hinmarsch
+Sieg! Trupp kehrt mit Beute zurück
+Trupp kehrt zur Siedlung zurück
+Jagdtrupp zurückrufen
+Ein anderer Jagdtrupp kämpft gerade gegen diesen Saurier.
+Saurier wurde erlegt · Neuer Saurier erscheint in
+Leer
+Helden wählen (Max. 3 · nur 1 Held pro Art)
+Gewählt: 5 / 5 frei · 5 KK
+Soldaten wählen
+Sicherer Sieg (0 Verluste)
+Hohe Siegchance
+Knappes Gefecht
+Sehr riskant
+PvE-Skills +5%
+Klassen-Konter +5%
+VIP-Kampfkraft +5%
+Trupp-Kampfkraft vs. Dino
+Jagd-Ausdauer (5 / 5 benötigt)
+Marschwarteschlange frei (5/5 · Marsch 55)
+Mindestens 1 ausgebildeter Soldat ausgewählt (5 gewählt)
+Bestiarium
+Marktplatz →
+Marktplatz: 5
+· VIP +5% Tempo
+Ausdauer fehlt
+Warteschlangen voll
+Soldaten nötig
+Jagdtrupp entsenden (-5 Ausd.)
+Signalfeuer Stufe 5 / 5 · [X: 5, Y: 5]
+Dein befestigtes 6×6-Urzeit-Lager auf der Weltkarte. Von hier aus entsendest du Sammeltrupps und Dino-Jagdtrupps über deine Marschwarteschlangen.
+Bewohner (Frei / Gesamt)
+5 / 5 (Max 5)
+Marschwarteschlangen
+Signalfeuer & Modus
+Siedlungs-Teleports
+Dorf betreten
+Tipp: Tippe eine leere Fläche auf der Weltkarte an, um deine Siedlung dorthin zu teleportieren.
+(nächste St. 5)
+(Max)
+Überheizen
+Helden/Soldaten nötig
+Sehr hohe Siegchance
+Vorteil (Glücksfaktor ±12%)
+Knappes PvP-Gefecht (±12% Glück)
+Gegner deutlich stärker
+⚔ Besetzt von 5 (Feuer St. 5)
+Trupp vor Ort:
+· Sammelt noch
+Schicke bis zu 3 Helden + Soldaten hinein, um den Spieler anzugreifen — bist du stärker (mit etwas Kampfglück), vertreibst du ihn und übernimmst die Sammelstelle!
+Deine PvP-KK:
+Wildnis-Aufklärung vor Angriff
+Vorrat: 5 / 5 5 · Max. Traglast 5
+Empf.: ab 5 Einheiten (KK 5) · Dein Stand: St. 5 (Kat. 5, 5× St.5+)
+Verbleibender Vorrat
+Traglast / Beute
+5 5 (Max 5)
+Marschzeit (einfach)
+Sammeldauer
+✓ Einheiten-Stufe 5 erfüllt
+Einheiten-Stufe 5 empfohlen
+(+5 Bonus)
+Trupp auf dem Hinmarsch
+Sichert Sammelstelle (PvP)...
+Sammelt 5 (wird gegen Angriffe verteidigt)
+Auf dem Rückweg mit +5 5
+Trupp: 5 · 5 Soldaten ·
+5 Dorfbewohner
+(bisherige Beute behalten)
+Helden für Sammelstelle wählen (5 / 3)
+Soldaten mitschicken (5 gewählt)
+Sammeltrupp-Kampfkraft (PvP-Schutz)
+Freier Marschwarteschlangen-Slot (5/5 aktiv)
+(PvP-Skills +5%)
+Kein Trupp gewählt
+Mindestens 1 Held oder Soldat für PvP-Angriff nötig
+Kampf-Sammeltrupp bereit
+Mindestens 1 Held oder Soldat nötig (Sammeltrupps kämpfen um die Stelle)
+Alle Marschwarteschlangen belegt
+Helden oder Soldaten zum Angreifen wählen
+Helden oder Soldaten wählen
+⚔ Sammelstelle angreifen & erobern (KK 5)
+Sammeltrupp entsenden (5 5)
+Stämme
+Noch keine Nachrichten im Welt-Chat.
+· Feuer St.5
+Signalfeuer
+Wildnis
+Caldera-Vulkan
+Dino-Jagd
+Täglicher Login (Tag 5/7)
+Belohnung abholbereit!
+Heute bereits abgeholt
+VIP 5 Tagespunkte
+Gratis VIP-Punkte abholbereit!
+Siedlungsausbau
+Errichte oder verbessere 3 Gebäude im Dorf
+Stammeskrieger ausbilden
+Bilde 15 Einheiten in deinen Kasernen aus
+Schamanen-Forschung
+Starte oder vollende 1 Technologie
+Wildnis-Expedition
+Entsende 1 Marsch auf die Weltkarte

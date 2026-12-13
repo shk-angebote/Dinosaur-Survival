@@ -19855,7 +19855,8 @@ export function initGameRuntime(hooks = {}) {
         function renderAll() {
           if (!isShellMounted()) return;
           // Fenster und Dorfansicht beim Anzeigen in die Spielsprache übersetzen.
-          watchTranslation(['detailPanel', 'mapNodes', 'villageQueueBar']);
+          watchTranslation(['detailPanel', 'mapNodes', 'villageQueueBar', 'villageNotifyBar', 'heroesContainer', 'inventoryContainer',
+            'wildernessContainer', 'tab-worldmap', 'centerModalContent', 'battleModalContent']);
           applyStaticTranslations();
           renderHUD();
           if (activeTab === 'village') renderVillageMap();
