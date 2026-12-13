@@ -148,6 +148,8 @@ export interface EconomyLedgerDTO {
   troops?: TroopStateDTO;
   /** Eingelöste Geschenkcodes (M5): jeder Code einmal pro Konto. */
   giftCodes?: string[];
+  /** Gekaufte Shop-Angebote (Anzahl je Angebot), für die Kaufgrenzen. */
+  shopPurchases?: Record<string, number>;
   /** Expeditionen (M5 Etappe 2a). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
   expeditions?: ExpeditionStateDTO;
   /** Erkundungs-Kampagne (M5 Etappe 2b). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
@@ -312,6 +314,7 @@ export type EconomyCommandType =
   | 'troop_revive'
   | 'teleport'
   | 'march_boost'
+  | 'shop_buy'
   | 'gift_redeem'
   | 'expedition_start'
   | 'expedition_collect'
@@ -403,6 +406,7 @@ export interface CompletedBuildDTO {
 }
 
 export interface EconomyCommandResponse {
+  shopPurchases?: Record<string, number>;
   ok: boolean;
   error?: string;
   /** Maschinenlesbarer Ablehnungsgrund (z. B. 'no_slot', 'requirements', 'cost'). */
@@ -493,6 +497,7 @@ export interface EconomySyncRequest {
 export type EconomyClaimStatus = 'approved' | 'partial' | 'duplicate' | 'rejected';
 
 export interface EconomySyncResponse {
+  shopPurchases?: Record<string, number>;
   ok: boolean;
   /** false = Server protokolliert nur und überschreibt nichts (Feuerschalter). */
   authoritative: boolean;

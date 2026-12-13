@@ -269,8 +269,9 @@ test('2. Bauschleife: Saphir-Kauf für 3 Tage, dauerhafte Freischaltung', () => 
   assert.equal(r.ledger.build!.secondQueueUntil, T0 + 1000 + 72 * 3600 * 1000);
   const again = executeEconomyCommand(r.ledger, UID, { type: 'build_unlock_second_queue' }, {}, T0 + 2000);
   assert.equal(again.response.code, 'sapphires', 'zweiter Kauf scheitert mangels Saphiren');
+  // Dauerhaft nur noch über den Shop (tests/shop.test.ts)
   const perm = executeEconomyCommand(l, UID, { type: 'build_activate_permanent_queue' }, {}, T0 + 1000);
-  assert.equal(perm.ledger.build!.secondQueuePermanent, true);
+  assert.equal(perm.response.code, 'shop_only');
 });
 
 test('sanitizeBuildState: ein durch Beschleuniger vorgezogener Ausbau bleibt erhalten und wird fällig', () => {

@@ -396,3 +396,7 @@ Der Server bestimmt die Dauer selbst: Entfernung vom Dorfplatz zum Ziel, Heldenb
 ### Tempo-Items
 
 Befehl `march_boost` (`itemId`: `march_boost_25` oder `march_boost_50`, `expeditionId`: Marsch-Kennung) verbraucht ein Item und verkürzt die restliche Zeit des laufenden Marschs um 25 % bzw. 50 %. Gilt für Jagd und Sammeln (Hin- und Rückweg) sowie den Weg zum Rallye-Starter und zurück (`rj_…`), nicht für den gemeinsamen Rallye-Marsch, den Vulkan, Expeditionen oder die Zeit beim Sammeln selbst. Regeln: `src/server/marchBoost.ts`. Zum Testen: Geschenkcode `TEMPO2026` (10 + 10, nur außerhalb des Produktivbetriebs oder mit `ENABLE_ADMIN_GIFT_CODES=true`).
+
+### Shop-Angebote
+
+Befehl `shop_buy` (`targetId`: Angebots-Kennung aus `src/shared/offersCatalog.ts`). Der Server kennt Inhalt und Kaufgrenze selbst, schreibt Saphire, Rohstoffe und Gegenstände gut und zählt die Käufe je Spieler (`shopPurchases`). Es gibt keine Bezahlung, deshalb nur im Testbetrieb (nicht produktiv oder `ENABLE_TEST_SHOP=true`), sonst `shop_unavailable`. `build_activate_permanent_queue` vergibt nichts mehr; die dauerhafte zweite Bauschleife kommt nur noch über den Kauf. Der Browser ist noch nicht angeschlossen (Etappe 2).

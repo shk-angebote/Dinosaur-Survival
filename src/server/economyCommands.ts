@@ -52,6 +52,7 @@ import {
 } from '../shared/troopRules.ts';
 import { awayTotal, completeHeal, completeTroopJobs, sanitizeTroopState, takeFromAway } from './economyTroops.ts';
 import { GIFT_CODE_CATALOG, normalizeGiftCode } from '../shared/giftCodeStore.ts';
+import { OFFER_PACKAGES } from '../shared/offersCatalog.ts';
 import { boostGather, boostHunt, MARCH_BOOSTS } from './marchBoost.ts';
 import { EXPEDITION_RULES, MAX_HERO_MARCH_BONUS, MAX_VOLCANO_MARCH_BONUS, calcExpeditionDuration, getMaxExpeditions } from '../shared/expeditionRules.ts';
 import { calcExplorationIdle, getExplorationStage, EXPLORATION_MAX_STAGE } from '../shared/explorationConfig.ts';
@@ -111,6 +112,8 @@ export interface CommandContext {
   /** Helden- und Vulkan-Bonus auf das Marschtempo als Anteil (vorläufig vom Browser gemeldet, serverseitig begrenzt). */
   /** Tempo-Item auf den Weg zum Rallye-Starter (liegt nicht im Wirtschaftsbuch). */
   boostJoin?: (marchId: string, pct: number) => boolean;
+  /** Testbetrieb: Shop-Angebote ohne Bezahlung. */
+  allowTestShop?: boolean;
   heroMarchPct?: number;
   volcanoMarchPct?: number;
   /** Besatzung im Vulkan; wird vom Server gesetzt, nie vom Browser. */
@@ -326,6 +329,7 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
     sapphires: ledger.sapphires,
     ...(ledger.inventory ? { inventory: { ...ledger.inventory } } : {}),
     ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
+    ...(ledger.shopPurchases ? { shopPurchases: { ...ledger.shopPurchases } } : {}),
     ...(ledger.daily ? { daily: { ...ledger.daily } } : {}),
     ...(ledger.research
       ? {
@@ -489,9 +493,8 @@ export function executeEconomyCommand(
   }
 
   if (command.type === 'build_activate_permanent_queue') {
-    // Heute ohne Zahlungsprüfung (es gibt noch keinen Shop). Wird hier nur festgehalten.
-    build.secondQueuePermanent = true;
-    build.secondQueueUntil = 0;
+    // Freischalten geht nur durch den Kauf im Shop (shop_buy); hier wird nichts vergeben
+    if (!build.secondQueuePermanent) return reject(ledger, completed, nowMs, 'shop_only', 'Die dauerhafte zweite Bauschleife gibt es nur im Shop.');
     return { ledger, response: snapshot(ledger, completed, nowMs) };
   }
 
@@ -1277,6 +1280,30 @@ export function executeEconomyCommand(
         gift: { code, title: def.title, summary: def.summary, body: def.body, sender: def.sender, rewards: { resources, sapphires, items } },
       },
     };
+  }
+
+  if (command.type === 'shop_buy') {
+    // Ohne echte Bezahlung nur im Testbetrieb
+    if (!ctx.allowTestShop) return reject(ledger, completed, nowMs, 'shop_unavailable', 'Der Shop ist noch nicht verfügbar.');
+    const pkg = OFFER_PACKAGES.find((p) => p.id === command.targetId);
+    if (!pkg) return reject(ledger, completed, nowMs, 'invalid_offer', 'Unbekanntes Angebot.');
+    if (!ledger.inventory || typeof ledger.sapphires !== 'number') {
+      return reject(ledger, completed, nowMs, 'not_synced', 'Rucksack ist noch nicht abgeglichen.');
+    }
+    const bought = ledger.shopPurchases?.[pkg.id] ?? 0;
+    const owned = Boolean(pkg.unlocksSecondBuildQueue && build.secondQueuePermanent);
+    if (owned || (pkg.purchaseLimit !== null && bought >= pkg.purchaseLimit)) {
+      return reject(ledger, completed, nowMs, 'sold_out', 'Dieses Angebot ist bereits ausgeschöpft.');
+    }
+    for (const key of RESOURCE_KEYS) ledger.resources[key] += Math.max(0, Math.floor(Number(pkg.resources?.[key] || 0)));
+    ledger.sapphires += Math.max(0, Math.floor(Number(pkg.sapphires || 0)));
+    for (const it of pkg.items ?? []) ledger.inventory[it.id] = (ledger.inventory[it.id] || 0) + it.quantity;
+    if (pkg.unlocksSecondBuildQueue) {
+      build.secondQueuePermanent = true;
+      build.secondQueueUntil = 0;
+    }
+    ledger.shopPurchases = { ...ledger.shopPurchases, [pkg.id]: bought + 1 };
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
   }
 
   if (command.type === 'march_boost') {

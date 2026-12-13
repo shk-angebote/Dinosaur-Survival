@@ -220,6 +220,14 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   if (r.world && typeof r.world === 'object') ledger.world = sanitizeWorld(r.world, Date.now());
   if (r.heroes && typeof r.heroes === 'object') ledger.heroes = sanitizeHeroes(r.heroes);
   if (r.gear && typeof r.gear === 'object') ledger.gear = sanitizeGearRegistry(r.gear);
+  if (r.shopPurchases && typeof r.shopPurchases === 'object') {
+    ledger.shopPurchases = Object.fromEntries(
+      Object.entries(r.shopPurchases as Record<string, unknown>)
+        .map(([id, n]) => [id, Math.floor(Number(n))] as const)
+        .filter(([id, n]) => ITEM_ID_PATTERN.test(id) && n > 0)
+        .slice(0, MAX_ITEM_KINDS)
+    );
+  }
   if (Array.isArray(r.giftCodes)) {
     ledger.giftCodes = r.giftCodes.filter((c: unknown): c is string => typeof c === 'string' && c.length > 0 && c.length <= 60).slice(-200);
   }
@@ -610,6 +618,7 @@ export function reconcileEconomy(
     }
   }
   const giftCodes = adv?.ledger.giftCodes ?? prev.giftCodes;
+  const shopPurchases = adv?.ledger.shopPurchases ?? prev.shopPurchases;
   const baseExp = adv?.ledger.expeditions ?? prev.expeditions;
   const finalExp = options.authoritative ? (baseExp ?? report.expeditions) : prev.expeditions;
   const finalCave = options.authoritative ? ((adv?.ledger.heroCave ?? prev.heroCave) ?? (report.heroCave ? sanitizeHeroCave(report.heroCave.freeAt, nowMs) : undefined)) : prev.heroCave;
@@ -658,6 +667,7 @@ export function reconcileEconomy(
     ...(finalResearch ? { research: finalResearch } : {}),
     ...(finalTroops ? { troops: finalTroops } : {}),
     ...(giftCodes ? { giftCodes: [...giftCodes] } : {}),
+    ...(shopPurchases ? { shopPurchases: { ...shopPurchases } } : {}),
     ...(finalExp ? { expeditions: structuredClone(finalExp) } : {}),
     ...(finalExpl ? { exploration: { ...finalExpl } } : {}),
     ...(finalCave ? { heroCave: { ...finalCave } } : {}),
@@ -688,6 +698,7 @@ export function reconcileEconomy(
       ...(options.authoritative
         ? {
             build: ledger.build,
+            ...(ledger.shopPurchases ? { shopPurchases: { ...ledger.shopPurchases } } : {}),
             buildingLevels: levelsOf(ledger.buildings),
             completed: adv ? adv.completed : [],
             sapphires: ledger.sapphires,

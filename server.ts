@@ -759,6 +759,7 @@ async function startServer() {
         'troop_revive',
       'teleport',
       'march_boost',
+      'shop_buy',
         'gift_redeem',
         'expedition_start',
         'expedition_collect',
@@ -837,6 +838,7 @@ async function startServer() {
             }
             return false;
           },
+          allowTestShop: process.env.NODE_ENV !== 'production' || process.env.ENABLE_TEST_SHOP === 'true',
           allowAdminGiftCodes: process.env.NODE_ENV !== 'production' || process.env.ENABLE_ADMIN_GIFT_CODES === 'true',
         },
         Date.now(),
