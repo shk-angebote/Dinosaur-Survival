@@ -21,7 +21,7 @@ import {
 } from '../shared/economyClaims';
 import { RESEARCH_RULES, calcResearchDuration } from '../shared/researchRules';
 import * as TroopRules from '../shared/troopRules';
-import { EXPEDITION_RULES } from '../shared/expeditionRules';
+import { EXPEDITION_RULES, calcExpeditionRisk, rollExpeditionInjured } from '../shared/expeditionRules';
 import * as HealRules from '../shared/healRules';
 import { FREE_BONE_COOLDOWN_MS as CAVE_FREE_BONE_COOLDOWN_MS, calcFreeBoneCooldownMs } from '../shared/heroCaveRules';
 import { TROOP_RULES, TROOP_TIER_RULES } from '../shared/troopRules';
@@ -1015,7 +1015,7 @@ export function initGameRuntime(hooks = {}) {
             scoutsNeeded: 1,
             duration: 90, // 1m 30s
             baseRisk: 0.12,
-            riskLabel: 'Gering',
+            riskLabel: 'Mittel',
             speciesIds: ['compsognathus', 'velociraptor'],
             loot: { meat: [18, 30], wood: [45, 75], stone: [25, 45], fur: [8, 16] }
           },
@@ -1027,7 +1027,7 @@ export function initGameRuntime(hooks = {}) {
             scoutsNeeded: 2,
             duration: 360, // 6 Min.
             baseRisk: 0.26,
-            riskLabel: 'Mittel',
+            riskLabel: 'Hoch',
             speciesIds: ['velociraptor', 'dilophosaurus'],
             loot: { meat: [75, 115], wood: [30, 55], stone: [25, 45], fur: [45, 72] }
           },
@@ -1039,7 +1039,7 @@ export function initGameRuntime(hooks = {}) {
             scoutsNeeded: 3,
             duration: 1500, // 25 Min.
             baseRisk: 0.4,
-            riskLabel: 'Hoch',
+            riskLabel: 'Extrem',
             speciesIds: ['stegosaurus', 'triceratops'],
             loot: { meat: [140, 210], wood: [80, 130], stone: [110, 175], fur: [120, 185] }
           },
@@ -1051,7 +1051,7 @@ export function initGameRuntime(hooks = {}) {
             scoutsNeeded: 4,
             duration: 5400, // 1 Std. 30 Min.
             baseRisk: 0.52,
-            riskLabel: 'Sehr hoch',
+            riskLabel: 'Extrem',
             speciesIds: ['ankylosaurus', 'spinosaurus', 'tyrannosaurus'],
             loot: { meat: [210, 310], wood: [240, 360], stone: [290, 440], fur: [180, 270] }
           }
@@ -2252,9 +2252,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function getExpeditionRisk(expDef) {
-          let risk = expDef.baseRisk;
-          if (hasTech('nets')) risk *= 0.5;
-          return Math.max(0.03, risk);
+          return calcExpeditionRisk(expDef, hasTech('nets'));
         }
 
         function getMaxExpeditions() {
@@ -6183,8 +6181,7 @@ export function initGameRuntime(hooks = {}) {
             const [min, max] = range;
             loot[res] = Math.round(min + Math.random() * (max - min));
           }
-          const risk = getExpeditionRisk(def);
-          const injured = Math.random() < risk ? 1 : 0;
+          const injured = rollExpeditionInjured(def, hasTech('nets'), Math.random);
           exp.completed = true;
           exp.loot = loot;
           exp.injured = injured;
@@ -9718,7 +9715,7 @@ export function initGameRuntime(hooks = {}) {
                   }
                   SoundFX.play('complete');
                   saveState();
-                  const injMsg = got.injured > 0 ? ' (1 Späher erholt sich 90 Sek.)' : '';
+                  const injMsg = got.injured > 0 ? ` (${got.injured} Späher erholt sich 90 Sek.)` : '';
                   showToast(`Beute geborgen: ${parts.join(', ')}${injMsg}${bestiaryMsg}`, 'ok');
                 } else {
                   SoundFX.play('error');
@@ -9776,7 +9773,7 @@ export function initGameRuntime(hooks = {}) {
           state.activeExpeditions.splice(idx, 1);
           SoundFX.play('complete');
           saveState();
-          const injMsg = exp.injured > 0 ? ' (1 Späher erholt sich 90 Sek.)' : '';
+          const injMsg = exp.injured > 0 ? ` (${exp.injured} Späher erholt sich 90 Sek.)` : '';
           showToast(`Beute geborgen: ${parts.join(', ')}${injMsg}${bestiaryMsg}`, 'ok');
           renderAll();
         }
@@ -15459,7 +15456,7 @@ export function initGameRuntime(hooks = {}) {
           for (const def of EXPEDITIONS) {
             const unlocked = scoutLvl >= def.reqScoutLevel;
             const dur = getExpeditionDuration(def);
-            const riskPct = Math.round(getExpeditionRisk(def) * 100);
+            const riskPct = Math.min(100, Math.round(getExpeditionRisk(def) * 100));
             const canSend = unlocked && state.activeExpeditions.length < maxExp && freePop >= def.scoutsNeeded;
             const lootPreview = Object.entries(def.loot)
               .map(([r, rng]) => `${RESOURCE_LABELS[r]} ${rng[0]}–${rng[1]}`)

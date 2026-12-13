@@ -185,8 +185,11 @@ export const DINO_SPECIES: DinoSpeciesRule[] = [
   }
 ];
 
-/** Stärke eines Dinos der Art auf der Stufe (wie bisher im Browser). */
+/** Schwierigkeit der Jagd (Entscheidung des Auftraggebers, 13.12.2026: dreimal so stark). */
+export const DINO_STRENGTH_MULTIPLIER = 3;
+
+/** Stärke eines Dinos der Art auf der Stufe. */
 export function getDinoCombatPower(species: Pick<DinoSpeciesRule, 'powerFactor'> | null | undefined, level: number): number {
   if (!species) return 500;
-  return Math.round((480 + level * 310 + Math.pow(level, 2.15) * 85) * (species.powerFactor * 1.5));
+  return Math.round((480 + level * 310 + Math.pow(level, 2.15) * 85) * (species.powerFactor * 1.5) * DINO_STRENGTH_MULTIPLIER);
 }

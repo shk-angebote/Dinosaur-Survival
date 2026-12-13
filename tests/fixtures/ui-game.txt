@@ -223,3 +223,4 @@ Keine Spieler im 40-Felder-Umkreis.
 Mitglied wurde aus der Allianz entfernt.
 Entfernen fehlgeschlagen.
 Signalfeuer-Unterstützung (100 Holz)
+(2 Späher erholt sich 90 Sek.)

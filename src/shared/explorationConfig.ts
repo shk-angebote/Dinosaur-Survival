@@ -77,10 +77,13 @@ export function clampExplorationStage(stage: number): number {
   return Math.max(1, Math.min(EXPLORATION_MAX_STAGE, n));
 }
 
+/** Schwierigkeit der Erkundung (13.12.2026: Gegner dreimal so stark). */
+export const EXPLORATION_STRENGTH_MULTIPLIER = 3;
+
 export function getExplorationEnemyPower(stage: number): number {
   const n = clampExplorationStage(stage);
   const isBoss = n % EXPLORATION_STAGES_PER_AREA === 0;
-  return Math.round((200 + 95 * Math.pow(n, 1.5)) * (isBoss ? 1.25 : 1));
+  return Math.round((200 + 95 * Math.pow(n, 1.5)) * (isBoss ? 1.25 : 1) * EXPLORATION_STRENGTH_MULTIPLIER);
 }
 
 export function getExplorationStage(stageInput: number): ExplorationStageInfo {

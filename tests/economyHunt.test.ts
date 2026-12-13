@@ -20,7 +20,7 @@ function blob(over: Record<string, unknown> = {}) {
     buildings: { bonfire: { level: 5, workers: 0 }, marketplace: { level: 2, workers: 0 } },
     economyInputs: structuredClone(NEUTRAL_INPUTS),
     sapphires: 10, inventory: { bones: 1 }, vipPoints: 0,
-    troopTiers: { slinger: { 1: 100 }, clubman: {}, dinorider: {} },
+    troopTiers: { slinger: { 1: 400 }, clubman: {}, dinorider: {} },
     heroes: { zara: { unlocked: true, level: 1, stars: 1 } },
     stamina: 100, staminaRegenAt: T0, marketClaimAt: 0,
     ...over,
@@ -32,7 +32,7 @@ function first(over: Record<string, unknown> = {}): EconomyLedgerDTO {
   return r.ledger;
 }
 const cmd = (l: EconomyLedgerDTO, c: any, now = T0 + 1000) => executeEconomyCommand(l, UID, c, {}, now) as any;
-const hunt = (o: any = {}) => ({ type: 'hunt_start', expeditionId: 'h1', targetId: 'dino_1', speciesId: 'compsognathus', dinoLevel: 1, huntTroops: { slinger: 100 }, itemIds: [], travelSec: 60, ...o });
+const hunt = (o: any = {}) => ({ type: 'hunt_start', expeditionId: 'h1', targetId: 'dino_1', speciesId: 'compsognathus', dinoLevel: 1, huntTroops: { slinger: 400 }, itemIds: [], travelSec: 60, ...o });
 
 test('Ausdauer: Startübernahme (auf 900 begrenzt) und Erholung nach Serverzeit', () => {
   assert.equal(first({ stamina: 5000 }).world!.stamina, STAMINA_HARD_CAP);
@@ -70,7 +70,7 @@ test('Jagd starten: Kosten, Auftrag mit Kampfkraft aus dem Buch, erfundene Werte
   assert.equal(r.response.ok, true, JSON.stringify(r.response));
   assert.equal(r.ledger.world.stamina, 75);
   const job = r.ledger.world.hunts[0];
-  assert.equal(job.squadPower, 1400, '100 Schleuderer à 14, nicht die behauptete Kraft');
+  assert.equal(job.squadPower, 5600, '400 Schleuderer à 14, nicht die behauptete Kraft');
   assert.equal(job.victory, true);
   assert.equal(job.arriveAt, T0 + 1000 + 60_000);
   assert.equal(job.returnAt, T0 + 1000 + 120_000);
@@ -82,14 +82,14 @@ test('Jagd starten: Ablehnungen', () => {
   assert.equal(cmd(first({ stamina: 10 }), hunt()).response.code, 'stamina');
   assert.equal(cmd(l, hunt({ speciesId: 'nix' })).response.code, 'invalid_target');
   assert.equal(cmd(l, hunt({ dinoLevel: 9 })).response.code, 'invalid_level');
-  assert.equal(cmd(l, hunt({ huntTroops: { slinger: 101 } })).response.code, 'invalid_troops');
+  assert.equal(cmd(l, hunt({ huntTroops: { slinger: 401 } })).response.code, 'invalid_troops');
   assert.equal(cmd(l, hunt({ huntTroops: { slinger: 0 } })).response.code, 'no_troops');
   assert.equal(cmd(l, hunt({ itemIds: ['krag'] })).response.code, 'invalid_heroes');
-  const a = cmd(l, hunt({ huntTroops: { slinger: 60 } }));
+  const a = cmd(l, hunt({ huntTroops: { slinger: 240 } }));
   assert.equal(cmd(a.ledger, hunt({ expeditionId: 'h2', huntTroops: { slinger: 10 } })).response.code, 'dino_busy', 'Dino schon im Visier');
   assert.equal(cmd(a.ledger, hunt({ expeditionId: 'h1', targetId: 'dino_2' })).response.code, 'duplicate');
-  assert.equal(cmd(a.ledger, hunt({ expeditionId: 'h2', targetId: 'dino_2', huntTroops: { slinger: 41 } })).response.code, 'invalid_troops', 'Truppen schon unterwegs');
-  assert.equal(cmd(a.ledger, hunt({ expeditionId: 'h2', targetId: 'dino_2', huntTroops: { slinger: 40 } })).response.ok, true);
+  assert.equal(cmd(a.ledger, hunt({ expeditionId: 'h2', targetId: 'dino_2', huntTroops: { slinger: 161 } })).response.code, 'invalid_troops', 'Truppen schon unterwegs');
+  assert.equal(cmd(a.ledger, hunt({ expeditionId: 'h2', targetId: 'dino_2', huntTroops: { slinger: 160 } })).response.ok, true);
   const h = cmd(l, hunt({ itemIds: ['zara'] }));
   assert.equal(h.response.ok, true);
   assert.equal(cmd(h.ledger, hunt({ expeditionId: 'h2', targetId: 'dino_2', huntTroops: { slinger: 1 }, itemIds: ['zara'] })).response.code, 'invalid_heroes', 'Held schon unterwegs');

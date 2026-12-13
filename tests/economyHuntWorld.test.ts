@@ -16,7 +16,7 @@ function blob() {
     buildings: { bonfire: { level: 5, workers: 0 }, marketplace: { level: 2, workers: 0 } },
     economyInputs: structuredClone(NEUTRAL_INPUTS),
     sapphires: 10, inventory: { bones: 1 }, vipPoints: 0,
-    troopTiers: { slinger: { 1: 100 }, clubman: {}, dinorider: {} },
+    troopTiers: { slinger: { 1: 400 }, clubman: {}, dinorider: {} },
     heroes: { zara: { unlocked: true, level: 1, stars: 1 } },
     stamina: 100, staminaRegenAt: T0, marketClaimAt: 0,
   };
@@ -26,7 +26,7 @@ const player = (uid: string): EconomyLedgerDTO => {
   assert.ok(r.ok);
   return r.ledger;
 };
-const hunt = (o: any = {}) => ({ type: 'hunt_start', expeditionId: 'h1', targetId: 'dino_3', speciesId: 'compsognathus', dinoLevel: 1, huntTroops: { slinger: 100 }, itemIds: [], travelSec: 60, ...o });
+const hunt = (o: any = {}) => ({ type: 'hunt_start', expeditionId: 'h1', targetId: 'dino_3', speciesId: 'compsognathus', dinoLevel: 1, huntTroops: { slinger: 400 }, itemIds: [], travelSec: 60, ...o });
 const run = (l: EconomyLedgerDTO, uid: string, c: any, w: any, now = T0 + 1000) => executeEconomyCommand(l, uid, c, {}, now, w) as any;
 
 test('Art und Stufe kommen aus der Server-Welt, nicht aus der Anfrage', () => {

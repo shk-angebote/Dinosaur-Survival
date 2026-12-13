@@ -41,7 +41,7 @@ export function sanitizeExpeditionJob(raw: unknown): ExpeditionJobDTO | null {
       loot[k] = Math.min(max, Math.max(min, Math.floor(Number(src[k]) || 0)));
     }
     job.loot = loot;
-    job.injured = Number(r.injured) > 0 ? 1 : 0;
+    job.injured = Math.max(0, Math.min(4, Math.floor(Number(r.injured) || 0)));
     if (r.items && typeof r.items === 'object') {
       const items: Record<string, number> = {};
       for (const [id, q] of Object.entries(r.items as Record<string, unknown>)) {

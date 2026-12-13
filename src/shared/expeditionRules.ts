@@ -59,10 +59,20 @@ export function calcExpeditionDuration(
   return Math.max(15, Math.round(dur));
 }
 
+/** Schwierigkeit der Expeditionen (13.12.2026: dreifaches Risiko). */
+export const EXPEDITION_RISK_MULTIPLIER = 3;
+
+/** Erwartete Zahl verletzter Späher; über 1 heißt: einer sicher, mit dem Rest ein weiterer. */
 export function calcExpeditionRisk(def: ExpeditionRule, hasNets: boolean): number {
   let risk = def.baseRisk;
   if (hasNets) risk *= 0.5;
-  return Math.max(0.03, risk);
+  return Math.max(0.03, risk) * EXPEDITION_RISK_MULTIPLIER;
+}
+
+export function rollExpeditionInjured(def: ExpeditionRule, hasNets: boolean, rnd: () => number): number {
+  const risk = calcExpeditionRisk(def, hasNets);
+  const sure = Math.floor(risk);
+  return Math.min(def.scoutsNeeded, sure + (rnd() < risk - sure ? 1 : 0));
 }
 
 export interface ExpeditionOutcome {
@@ -80,7 +90,7 @@ export function rollExpeditionOutcome(def: ExpeditionRule, hasNets: boolean, rnd
     const [min, max] = def.loot[key];
     loot[key] = Math.round(min + rnd() * (max - min));
   }
-  const injured = rnd() < calcExpeditionRisk(def, hasNets) ? 1 : 0;
+  const injured = rollExpeditionInjured(def, hasNets, rnd);
   const bones = Math.max(1, def.reqScoutLevel);
   const items: Record<string, number> = {
     bones,

@@ -37,8 +37,8 @@ test('Regeln: Dauer, Risiko, Plätze', () => {
   assert.equal(calcExpeditionDuration(d, { trackers: 0, heroMarch: 0, volcanoSpeed: 0, vipMarchPct: 0, hasNets: false }), 90);
   assert.equal(calcExpeditionDuration(d, { trackers: 2, heroMarch: 0, volcanoSpeed: 0, vipMarchPct: 0, hasNets: false }), Math.round(90 / 1.12));
   assert.equal(calcExpeditionDuration(d, { trackers: 0, heroMarch: 0, volcanoSpeed: 0, vipMarchPct: 0, hasNets: true }), 72);
-  assert.equal(calcExpeditionRisk(d, true), 0.06);
-  assert.equal(calcExpeditionRisk({ ...d, baseRisk: 0.01 }, false), 0.03);
+  assert.ok(Math.abs(calcExpeditionRisk(d, true) - 0.18) < 1e-9);
+  assert.equal(calcExpeditionRisk({ ...d, baseRisk: 0.01 }, false), 0.09);
   assert.deepEqual([0, 1, 2, 3, 5, 6].map(getMaxExpeditions), [0, 1, 1, 2, 2, 3]);
 });
 
@@ -49,8 +49,8 @@ test('Regeln: Beute liegt in der Spanne, Zusatzbeute nach Stufe', () => {
   assert.equal(hi.loot.meat, 210);
   assert.deepEqual(lo.items, { bones: 3, gearChest: 2, pvePaint: 5, pvpPaint: 3, goldenBones: 1 });
   assert.equal(lo.heroXp, 240);
-  assert.equal(lo.injured, 1, 'Wurf 0 < Risiko');
-  assert.equal(hi.injured, 0, 'Wurf 0.999 >= Risiko');
+  assert.equal(lo.injured, 2, 'Risiko 120 %: einer sicher, ein zweiter bei Wurf 0');
+  assert.equal(hi.injured, 1, 'einer ist sicher verletzt');
   assert.equal(rollExpeditionOutcome(EXPEDITION_RULES.amber_river, false, () => 0.05).injured, 1);
   assert.deepEqual(rollExpeditionOutcome(EXPEDITION_RULES.amber_river, false, () => 0.5).items, { bones: 1, gearChest: 1, pvePaint: 3 });
 });
@@ -115,7 +115,7 @@ test('Übernahme: laufende Expedition aus altem Spielstand wird einmalig überno
   const l = first({ activeExpeditions: rep });
   assert.equal(l.expeditions!.active.length, 2);
   assert.equal(l.expeditions!.active[1].loot!.meat, 30, 'auf Maximum der Spanne gekürzt');
-  assert.equal(l.expeditions!.active[1].injured, 1);
+  assert.equal(l.expeditions!.active[1].injured, 3);
   assert.deepEqual(l.expeditions!.active[1].items, { bones: 1, gearChest: 1, pvePaint: 3 });
   // Danach kann der Browser nichts mehr setzen
   const r: any = reconcileEconomy(l, blob({ activeExpeditions: [], resources: l.resources }), [], UID, T0 + 10_000, { authoritative: true });
@@ -133,9 +133,9 @@ test('Speichern/Laden übersteht und bereinigt', () => {
 
 test('Netze (Forschung) senken Risiko beim Abschluss', () => {
   const st = sanitizeExpeditionState({ active: [{ id: 'a', targetId: 'obsidian_crater', startedAt: 1, endsAt: 2 }] });
-  completeExpeditions(st, 5, true, () => 0.3); // Risiko 0.52*0.5=0.26 -> 0.3 verletzt nicht
+  completeExpeditions(st, 5, true, () => 0.8); // Risiko 0.52*0.5*3=0.78 -> 0.8 verletzt nicht
   assert.equal(st.active[0].injured, 0);
   const st2 = sanitizeExpeditionState({ active: [{ id: 'a', targetId: 'obsidian_crater', startedAt: 1, endsAt: 2 }] });
-  completeExpeditions(st2, 5, false, () => 0.3);
+  completeExpeditions(st2, 5, false, () => 0.8);
   assert.equal(st2.active[0].injured, 1);
 });
