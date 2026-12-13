@@ -1,6 +1,7 @@
 import { gameNow } from './game/gameClock';
 import * as THREE from 'three';
 import { BIOME_COLORS, biomeAt, scatterWorldPlants, type Biome } from './worldBiomes';
+import { buildLandscape, createVolcanoSmoke, isWater, paintWater } from './worldLandscape';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   getMarchSkinById,
@@ -313,6 +314,8 @@ function createContinentGroundTextures(maxAniso: number): {
     ctx.stroke();
   }
   ctx.restore();
+
+  paintWater(ctx, size / WORLD_GRID_COLS);
 
   // Glowing magma veins radiating slightly out from the central volcanic caldera
   const drawMagmaCrack = (x0: number, y0: number, ang: number, len: number) => {
@@ -2211,6 +2214,7 @@ class WorldMap3DController implements WorldMap3DAPI {
   private volcanoHitMesh: THREE.Mesh | null = null;
   private volcanoPhase: 'battle' | 'peace' = 'battle';
   private emberInst: THREE.InstancedMesh | null = null;
+  private volcanoSmoke: ReturnType<typeof createVolcanoSmoke> | null = null;
   private emberData: { x: number; y: number; z: number; vy: number; phase: number; size: number }[] = [];
   private gridLineMajor: THREE.LineSegments | null = null;
   private gridLineMinor: THREE.LineSegments | null = null;
@@ -2315,6 +2319,9 @@ class WorldMap3DController implements WorldMap3DAPI {
       this.buildContinentTerrain(scene, mats, maxAniso);
       this.buildVolcanicLandmarks(scene, mats);
       this.buildInstancedNature(scene, mats);
+      scene.add(buildLandscape(HALF_WORLD));
+      this.volcanoSmoke = createVolcanoSmoke();
+      scene.add(this.volcanoSmoke.group);
       this.buildTacticalGrid(scene);
       this.buildTeleportGhost3D(scene);
       this.buildAllianceGhost3D(scene);
@@ -2986,15 +2993,24 @@ class WorldMap3DController implements WorldMap3DAPI {
     ];
     for (const [cx, cz] of caveCoords) {
       const caveGroup = new THREE.Group();
-      caveGroup.position.set(cx, 0, cz);
-      const arch = new THREE.Mesh(new THREE.DodecahedronGeometry(46, 0), mats.basaltDark);
+      // Kleiner und nach hinten gerückt, davor liegt der See
+      caveGroup.position.set(cx, 0, cz - 35);
+      caveGroup.scale.setScalar(0.55);
+      const arch = new THREE.Mesh(new THREE.DodecahedronGeometry(46, 0), mats.basalt);
       arch.scale.set(1.35, 0.72, 1.1);
       arch.position.y = 14;
       caveGroup.add(arch);
       const glow = new THREE.Mesh(new THREE.CircleGeometry(24, 16), mats.lava);
       glow.rotation.x = -Math.PI / 2;
-      glow.position.set(0, 0.5, 22);
+      glow.position.set(0, 0.8, 52);
       caveGroup.add(glow);
+      // Felsbrocken links und rechts des Eingangs
+      for (const [rx, rz, size] of [[-44, 34, 20], [42, 38, 16], [-62, 4, 14], [60, -6, 22]] as const) {
+        const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(size, 0), mats.stoneLight);
+        boulder.position.set(rx, size * 0.45, rz);
+        boulder.rotation.set(rz, rx, size);
+        caveGroup.add(boulder);
+      }
       scene.add(caveGroup);
     }
 
@@ -3042,7 +3058,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       return (seed - 1) / 2147483646;
     };
 
-    const plants = scatterWorldPlants(this.isSoftGl ? 600 : 3200, this.isSoftGl ? 0 : 4200, getStaticTileBlocked);
+    const plants = scatterWorldPlants(this.isSoftGl ? 600 : 3200, this.isSoftGl ? 0 : 4200, (x, y) => getStaticTileBlocked(x, y) || isWater(x, y));
     const green = () => new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0.02, flatShading: true });
     const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.65, 1.0, 4.4, 5), mats.woodDark, plants.trees.length);
     const crownsLow = new THREE.InstancedMesh(new THREE.ConeGeometry(3.8, 7.6, 6), green(), plants.trees.length);
@@ -3090,7 +3106,7 @@ class WorldMap3DController implements WorldMap3DAPI {
     for (let i = 0; i < 420 && rockPositions.length < 260; i++) {
       const gx = 25 + rand() * (WORLD_GRID_COLS - 50);
       const gy = 25 + rand() * (WORLD_GRID_ROWS - 50);
-      if (getStaticTileBlocked(gx, gy)) continue;
+      if (getStaticTileBlocked(gx, gy) || isWater(gx, gy)) continue;
       const base = 1.6 + rand() * 3.4;
       rockPositions.push({
         x: gx - HALF_WORLD,
@@ -4072,6 +4088,8 @@ class WorldMap3DController implements WorldMap3DAPI {
       sm.opacity = 0.14 + Math.sin(t * 1.8) * 0.04;
       this.volcanoShieldDome.rotation.y = t * 0.08;
     }
+    this.volcanoSmoke?.update(t);
+
     if (this.emberInst) {
       for (let i = 0; i < this.emberData.length; i++) {
         const m = this.emberData[i];
