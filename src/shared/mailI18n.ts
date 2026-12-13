@@ -6,6 +6,7 @@
 import { getLanguage, type LanguageCode } from './i18n.ts';
 import { BUILDING_TEXT_ROWS } from './uiTextVillage.ts';
 import { WORLD_TEXT_ROWS } from './uiTextWorld.ts';
+import { WILD_TEXT_ROWS } from './uiTextWild.ts';
 
 const ORDER: LanguageCode[] = ['de', 'en', 'tr', 'fr', 'pl', 'nl', 'ko', 'zh'];
 
@@ -218,7 +219,7 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const exact = new Map<string, string[]>();
 const patterns: { regex: RegExp; names: string[]; row: string[]; weight: number }[] = [];
-for (const row of [...BUILDING_TEXT_ROWS, ...WORLD_TEXT_ROWS, ...MAIL_TEXT_ROWS]) {
+for (const row of [...BUILDING_TEXT_ROWS, ...WORLD_TEXT_ROWS, ...WILD_TEXT_ROWS, ...MAIL_TEXT_ROWS]) {
   const parts = row[0].split(/\{(\w+)\}/);
   if (parts.length === 1) {
     exact.set(row[0], row);

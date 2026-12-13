@@ -1,0 +1,171 @@
+/**
+ * Texte von Wildnis, Erkundung und Kampfberichten. Je Zeile: de|en|tr|fr|pl|nl|ko|zh.
+ * {num}, {num2} … stehen für Zahlen, andere Platzhalter für Namen.
+ */
+const ROWS = `
+Erkundung ({num})|Exploration ({num})|Keşif ({num})|Exploration ({num})|Zwiad ({num})|Verkenning ({num})|탐험 ({num})|探索（{num}）
+Laufende & abgeschlossene Expeditionen|Current & finished expeditions|Süren ve biten keşifler|Expéditions en cours et terminées|Trwające i zakończone wyprawy|Lopende & voltooide expedities|진행 중·완료 원정|进行中与已完成的远征
+{num} Späher unterwegs|{num} scouts out|{num} gözcü yolda|{num} éclaireurs en route|zwiadowcy w drodze: {num}|{num} verkenners onderweg|정찰병 {num}명 이동 중|{num}名侦察兵外出
+{num} Späher unterwegs · Zurück im Lager|{num} scouts out · back at camp|{num} gözcü · kampa döndü|{num} éclaireurs · de retour au camp|zwiadowcy: {num} · wrócili|{num} verkenners · terug in het kamp|정찰병 {num}명 · 거점 귀환|{num}名侦察兵 · 已回营
+· Zurück im Lager|· back at camp|· kampa döndü|· de retour au camp|· z powrotem w obozie|· terug in het kamp|· 거점 귀환|· 已回营
+Beute bereit|Loot ready|Ganimet hazır|Butin prêt|Łup gotowy|Buit klaar|전리품 준비|战利品就绪
+Beute einsammeln|Collect loot|Ganimeti topla|Récupérer le butin|Zbierz łup|Buit ophalen|전리품 받기|领取战利品
+Expeditionsziele|Expedition targets|Keşif hedefleri|Destinations d’expédition|Cele wypraw|Expeditiedoelen|원정 목표|远征目标
+Schlingen & Netze aktiv (-{num}% Zeit)|Snares & nets active (-{num}% time)|Tuzak ve ağlar etkin (-%{num} süre)|Pièges et filets actifs (-{num} % de temps)|Sidła i sieci aktywne (-{num}% czasu)|Strikken & netten actief (-{num}% tijd)|올가미·그물 적용 (시간 -{num}%)|套索与网生效（时间-{num}%）
+{num} Späher · Risiko:|{num} scouts · risk:|{num} gözcü · risk:|{num} éclaireurs · risque :|zwiadowcy: {num} · ryzyko:|{num} verkenners · risico:|정찰병 {num}명 · 위험:|{num}名侦察兵 · 风险：
+Späher St. {num}|Scouts Lv. {num}|Gözcü Sv. {num}|Éclaireurs niv. {num}|Zwiadowcy poz. {num}|Verkenners nv. {num}|정찰병 Lv.{num}|侦察兵{num}级
+Entsenden|Send|Gönder|Envoyer|Wyślij|Sturen|파견|派遣
+Entdeckt:|Discovered:|Keşfedilen:|Découverts :|Odkryte:|Ontdekt:|발견:|已发现：
+· Erjagt:|· Hunted:|· Avlanan:|· Chassés :|· Upolowane:|· Gejaagd:|· 사냥:|· 已猎杀：
+Auf Weltkarte jagen|Hunt on the world map|Haritada avlan|Chasser sur la carte|Poluj na mapie|Op de wereldkaart jagen|월드맵에서 사냥|到世界地图狩猎
+Alle ({num})|All ({num})|Tümü ({num})|Tous ({num})|Wszystkie ({num})|Alle ({num})|전체 ({num})|全部（{num}）
+Entdeckt ({num})|Discovered ({num})|Keşfedilen ({num})|Découverts ({num})|Odkryte ({num})|Ontdekt ({num})|발견 ({num})|已发现（{num}）
+Erjagt ({num})|Hunted ({num})|Avlanan ({num})|Chassés ({num})|Upolowane ({num})|Gejaagd ({num})|사냥 ({num})|已猎杀（{num}）
+Noch keine Saurier in dieser Kategorie|No dinosaurs in this category yet|Bu kategoride henüz dinozor yok|Aucun dinosaure dans cette catégorie|Brak dinozaurów w tej kategorii|Nog geen dino’s in deze categorie|이 분류에 공룡이 아직 없습니다|该分类暂无恐龙
+Entsende Jagdtrupps mit Helden und Soldaten auf der Weltkarte oder schließe Wildnis-Expeditionen ab, um Saurierarten zu entdecken und zu erjagen.|Send hunting squads with heroes and soldiers on the world map or finish wilderness expeditions to discover and hunt dinosaur species.|Dinozor türlerini keşfedip avlamak için haritada kahraman ve askerli av ekipleri gönder veya keşifleri tamamla.|Envoie des chasseurs avec héros et soldats sur la carte ou termine des expéditions pour découvrir et chasser les espèces.|Wysyłaj oddziały łowieckie na mapie lub kończ wyprawy, aby odkrywać i polować na gatunki.|Stuur jachtgroepen op de wereldkaart of voltooi expedities om soorten te ontdekken en te bejagen.|월드맵에 영웅·병사 사냥대를 보내거나 원정을 완료해 공룡 종을 발견하고 사냥하세요.|在世界地图派出英雄与士兵的狩猎队，或完成荒野远征，以发现并猎杀恐龙。
+Zur Weltkarte|To the world map|Dünya haritasına|Vers la carte|Na mapę świata|Naar de wereldkaart|월드맵으로|前往世界地图
+Unbekannter Saurier (???)|Unknown dinosaur (???)|Bilinmeyen dinozor (???)|Dinosaure inconnu (???)|Nieznany dinozaur (???)|Onbekende dino (???)|미지의 공룡 (???)|未知恐龙（???）
+Lebensraum: {name}|Habitat: {name}|Yaşam alanı: {name}|Habitat : {name}|Siedlisko: {name}|Leefgebied: {name}|서식지: {name}|栖息地：{name}
+Auf Weltkarte angreifen oder Expedition abschließen zum Entdecken|Attack on the world map or finish an expedition to discover it|Keşfetmek için haritada saldır veya keşif tamamla|Attaque sur la carte ou termine une expédition pour le découvrir|Zaatakuj na mapie lub ukończ wyprawę, aby odkryć|Val aan op de kaart of voltooi een expeditie om te ontdekken|월드맵에서 공격하거나 원정을 완료하면 발견|在世界地图进攻或完成远征即可发现
+Auf Karte suchen|Find on map|Haritada ara|Chercher sur la carte|Szukaj na mapie|Zoek op de kaart|지도에서 찾기|在地图上查找
+{num}× erjagt · Rekord St. {num2}|Hunted {num}× · record Lv. {num2}|{num}× avlandı · rekor Sv. {num2}|Chassé {num}× · record niv. {num2}|Upolowano {num}× · rekord poz. {num2}|{num}× gejaagd · record nv. {num2}|{num}회 사냥 · 최고 Lv.{num2}|猎杀{num}次 · 最高{num2}级
+Entdeckt · Noch nicht erlegt|Discovered · not yet slain|Keşfedildi · henüz avlanmadı|Découvert · pas encore abattu|Odkryty · jeszcze nie upolowany|Ontdekt · nog niet geveld|발견 · 아직 미처치|已发现 · 尚未猎杀
+Stärken|Strengths|Güçlü yanlar|Points forts|Mocne strony|Sterke punten|강점|优势
+Beute-Chancen bei Jagdsieg|Loot chances for a won hunt|Başarılı avda ganimet şansı|Chances de butin en cas de victoire|Szanse na łup po wygranej|Buitkansen bij een geslaagde jacht|사냥 성공 시 전리품 확률|狩猎胜利的掉落概率
+Gebiet: {name}|Area: {name}|Bölge: {name}|Zone : {name}|Obszar: {name}|Gebied: {name}|지역: {name}|区域：{name}
+Jagen gehen|Go hunting|Ava çık|Partir chasser|Na łowy|Gaan jagen|사냥 가기|去狩猎
+Siege:|Wins:|Zafer:|Victoires :|Wygrane:|Overwinningen:|승리:|胜场：
+· Niederlagen:|· losses:|· yenilgi:|· défaites :|· porażki:|· nederlagen:|· 패배:|· 败场：
+XP-Beute:|XP loot:|XP ganimeti:|Butin d’XP :|Zdobyte XP:|XP-buit:|획득 XP:|经验收获：
+Helden: {name}|Heroes: {name}|Kahramanlar: {name}|Héros : {name}|Bohaterowie: {name}|Helden: {name}|영웅: {name}|英雄：{name}
+Nur Soldaten|Soldiers only|Yalnız askerler|Soldats seuls|Sami żołnierze|Alleen soldaten|병사만|仅士兵
+{num} Soldaten · Macht {num2}|{num} soldiers · power {num2}|{num} asker · güç {num2}|{num} soldats · puissance {num2}|żołnierze: {num} · moc {num2}|{num} soldaten · kracht {num2}|병사 {num} · 전투력 {num2}|士兵{num} · 战力{num2}
+Hinmarsch · Kampf in {time}|Marching out · fight in {time}|Gidiş · savaşa {time}|Aller · combat dans {time}|Wymarsz · walka za {time}|Heenmars · gevecht over {time}|출정 · {time} 후 전투|出征 · {time}后交战
+Rückmarsch · Ankunft in {time}|Returning · arrival in {time}|Dönüş · varışa {time}|Retour · arrivée dans {time}|Powrót · przybycie za {time}|Terugmars · aankomst over {time}|귀환 · {time} 후 도착|返程 · {time}后抵达
+Kampf abspielen|Watch the battle|Savaşı izle|Revoir le combat|Odtwórz walkę|Gevecht afspelen|전투 다시보기|回放战斗
+Karte|Map|Harita|Carte|Mapa|Kaart|지도|地图
+Keine|None|Yok|Aucun|Brak|Geen|없음|无
+Siege ({num})|Wins ({num})|Zaferler ({num})|Victoires ({num})|Wygrane ({num})|Overwinningen ({num})|승리 ({num})|胜利（{num}）
+Niederlagen ({num})|Losses ({num})|Yenilgiler ({num})|Défaites ({num})|Porażki ({num})|Nederlagen ({num})|패배 ({num})|失败（{num}）
+Alle gelesen|Mark all read|Tümü okundu|Tout marquer comme lu|Oznacz jako przeczytane|Alles gelezen|모두 읽음|全部已读
+Entsende auf der Weltkarte einen Jagdtrupp (bis zu {num} Helden + Soldaten) gegen einen wilden Dino, um hier die animierten Kampfberichte abzuspielen.|Send a hunting squad (up to {num} heroes + soldiers) against a wild dinosaur on the world map to watch the animated battle reports here.|Canlandırmalı savaş raporlarını burada izlemek için haritada vahşi bir dinoya av ekibi (en çok {num} kahraman + asker) gönder.|Envoie des chasseurs (jusqu’à {num} héros + soldats) contre un dino sauvage pour voir ici les rapports animés.|Wyślij na mapie oddział (do {num} bohaterów + żołnierzy) na dzikiego dinozaura, aby obejrzeć tu raporty.|Stuur een jachtgroep (tot {num} helden + soldaten) op een wilde dino om hier de gevechten te bekijken.|월드맵에서 야생 공룡에게 사냥대(영웅 {num}명까지+병사)를 보내면 여기서 전투를 볼 수 있습니다.|在世界地图派狩猎队（最多{num}名英雄+士兵）攻击野生恐龙，即可在此观看战斗动画。
+Zur Weltkarte (Dinos jagen)|To the world map (hunt dinos)|Haritaya (dino avla)|Vers la carte (chasser des dinos)|Na mapę (polowanie)|Naar de kaart (dino’s jagen)|월드맵으로 (공룡 사냥)|前往世界地图（猎龙）
+Noch keine Dino-Gefechte aufgezeichnet|No dino battles recorded yet|Henüz dino savaşı yok|Aucun combat de dino enregistré|Brak zapisanych walk z dinozaurami|Nog geen dinogevechten|아직 공룡 전투 기록이 없습니다|暂无恐龙战斗记录
+Keine Gefechte in diesem Filter|No battles in this filter|Bu filtrede savaş yok|Aucun combat avec ce filtre|Brak walk w tym filtrze|Geen gevechten in dit filter|이 조건의 전투 없음|该筛选下没有战斗
+{name} · {num} Runden · Macht {num2} vs {num3}|{name} · {num} rounds · power {num2} vs {num3}|{name} · {num} tur · güç {num2} - {num3}|{name} · {num} tours · puissance {num2} vs {num3}|{name} · rundy: {num} · moc {num2} vs {num3}|{name} · {num} rondes · kracht {num2} vs {num3}|{name} · {num}라운드 · 전투력 {num2} vs {num3}|{name} · {num}回合 · 战力{num2}对{num3}
+(0 Verluste)|(0 losses)|(0 kayıp)|(0 perte)|(0 strat)|(0 verliezen)|(손실 0)|（0损失）
+Beute: {name}|Loot: {name}|Ganimet: {name}|Butin : {name}|Łup: {name}|Buit: {name}|전리품: {name}|战利品：{name}
+Keine Beute|No loot|Ganimet yok|Aucun butin|Brak łupu|Geen buit|전리품 없음|无战利品
+Neu im Bestiarium!|New in the bestiary!|Canavar kitabında yeni!|Nouveau au bestiaire !|Nowość w bestiariuszu!|Nieuw in het bestiarium!|도감에 새로 등록!|图鉴新增！
+Rückzug nach hartem Gefecht|Retreat after a hard fight|Zorlu savaştan sonra geri çekilme|Repli après un rude combat|Odwrót po ciężkiej walce|Terugtocht na een zwaar gevecht|격전 끝에 후퇴|苦战后撤退
+Rückzug nach hartem Gefecht · Tipp: {name}|Retreat after a hard fight · tip: {name}|Zorlu savaştan sonra çekilme · ipucu: {name}|Repli après un rude combat · astuce : {name}|Odwrót po ciężkiej walce · wskazówka: {name}|Terugtocht na zwaar gevecht · tip: {name}|격전 끝에 후퇴 · 팁: {name}|苦战后撤退 · 提示：{name}
+· Tipp: {name}|· tip: {name}|· ipucu: {name}|· astuce : {name}|· wskazówka: {name}|· tip: {name}|· 팁: {name}|· 提示：{name}
+★ Bestiary!|★ Bestiary!|★ Canavar kitabı!|★ Bestiaire !|★ Bestiariusz!|★ Bestiarium!|★ 도감!|★ 图鉴！
+Stammes-Trupp|Tribe squad|Kabile ekibi|Troupe de la tribu|Oddział plemienny|Stamgroep|부족 부대|部落部队
+{num} Soldaten|{num} soldiers|{num} asker|{num} soldats|żołnierze: {num}|{num} soldaten|병사 {num}|士兵{num}
+{num} Schleud.|{num} slingers|{num} sapan.|{num} frond.|procarze: {num}|{num} sling.|투석병 {num}|投石兵{num}
+{num} Keulen|{num} clubs|{num} topuz.|{num} massiers|maczugi: {num}|{num} knots.|곤봉병 {num}|棍棒兵{num}
+{num} Reiter|{num} riders|{num} binici|{num} cavaliers|jeźdźcy: {num}|{num} ruiters|기수 {num}|骑兵{num}
+Jagd-Gefecht · {name}|Hunt battle · {name}|Av savaşı · {name}|Combat de chasse · {name}|Walka łowiecka · {name}|Jachtgevecht · {name}|사냥 전투 · {name}|狩猎战斗 · {name}
+Überspringen|Skip|Atla|Passer|Pomiń|Overslaan|건너뛰기|跳过
+Nochmal|Replay|Tekrar|Rejouer|Jeszcze raz|Opnieuw|다시보기|重播
+Kampfbericht schließen|Close battle report|Savaş raporunu kapat|Fermer le rapport|Zamknij raport|Gevechtsverslag sluiten|전투 보고 닫기|关闭战报
+Gefecht beginnt...|Battle begins...|Savaş başlıyor...|Le combat commence...|Walka się zaczyna...|Het gevecht begint...|전투 시작...|战斗开始...
+Konter +{num}%|Counter +{num}%|Karşı +%{num}|Contre +{num} %|Kontra +{num}%|Counter +{num}%|상성 +{num}%|克制+{num}%
+Standard-Formation|Standard formation|Standart düzen|Formation standard|Zwykły szyk|Standaardformatie|기본 대형|标准阵型
+Besiege Stufe {num}, um Beute freizuschalten, die sich auch ansammelt, während du nicht spielst.|Beat stage {num} to unlock loot that also builds up while you are away.|Sen oynamazken de biriken ganimeti açmak için {num}. aşamayı yen.|Bats l’étape {num} pour débloquer un butin qui s’accumule même hors ligne.|Pokonaj etap {num}, aby odblokować łup zbierany także offline.|Versla fase {num} voor buit die ook groeit als je weg bent.|{num}단계를 이기면 접속하지 않아도 쌓이는 보상이 열립니다.|击败第{num}关即可解锁离线也会累积的战利品。
+Angesammelt: {num} Std. {num2} Min.|Collected: {num} h {num2} min|Biriken: {num} sa {num2} dk|Accumulé : {num} h {num2} min|Zebrano: {num} godz. {num2} min|Verzameld: {num} u {num2} min|누적: {num}시간 {num2}분|已累积：{num}小时{num2}分
+Angesammelt: {num} Std. {num2} Min. (Lager voll)|Collected: {num} h {num2} min (storage full)|Biriken: {num} sa {num2} dk (depo dolu)|Accumulé : {num} h {num2} min (plein)|Zebrano: {num} godz. {num2} min (pełne)|Verzameld: {num} u {num2} min (vol)|누적: {num}시간 {num2}분 (가득 참)|已累积：{num}小时{num2}分（已满）
+max. {num} Std.|max {num} h|en çok {num} sa|max {num} h|maks. {num} godz.|max. {num} u|최대 {num}시간|最多{num}小时
+Pro Stunde: {name}|Per hour: {name}|Saatte: {name}|Par heure : {name}|Na godzinę: {name}|Per uur: {name}|시간당: {name}|每小时：{name}
+Beute abholen|Collect loot|Ganimeti al|Récupérer le butin|Odbierz łup|Buit ophalen|보상 받기|领取战利品
+(Lager voll)|(storage full)|(depo dolu)|(réserve pleine)|(pełne)|(vol)|(가득 참)|（已满）
+Noch nichts angesammelt|Nothing collected yet|Henüz bir şey birikmedi|Rien d’accumulé|Nic jeszcze nie zebrano|Nog niets verzameld|아직 쌓인 것이 없습니다|暂无累积
+{name} · Stufe {num}|{name} · stage {num}|{name} · aşama {num}|{name} · étape {num}|{name} · etap {num}|{name} · fase {num}|{name} · {num}단계|{name} · 第{num}关
+{name} · Trupp {num} gegen {num2}|{name} · squad {num} vs {num2}|{name} · ekip {num} - {num2}|{name} · troupe {num} contre {num2}|{name} · oddział {num} vs {num2}|{name} · groep {num} tegen {num2}|{name} · 부대 {num} vs {num2}|{name} · 部队{num}对{num2}
+{name} · Trupp {num} gegen {num2} · Konter-Bonus aktiv|{name} · squad {num} vs {num2} · counter bonus active|{name} · ekip {num} - {num2} · karşı bonusu etkin|{name} · troupe {num} contre {num2} · bonus de contre actif|{name} · oddział {num} vs {num2} · premia kontry|{name} · groep {num} tegen {num2} · counterbonus actief|{name} · 부대 {num} vs {num2} · 상성 보너스|{name} · 部队{num}对{num2} · 克制加成生效
+· Konter-Bonus aktiv|· counter bonus active|· karşı bonusu etkin|· bonus de contre actif|· premia kontry|· counterbonus actief|· 상성 보너스 적용|· 克制加成生效
+· lokal berechnet|· calculated locally|· yerelde hesaplandı|· calculé localement|· obliczone lokalnie|· lokaal berekend|· 기기에서 계산|· 本地计算
+Sieg|Victory|Zafer|Victoire|Zwycięstwo|Overwinning|승리|胜利
+Niederlage|Defeat|Yenilgi|Défaite|Porażka|Nederlaag|패배|失败
+Weiter!|Onward!|Devam!|En avant !|Dalej!|Verder!|계속!|继续！
+Höchste Stufe:|Highest stage:|En yüksek aşama:|Étape la plus haute :|Najwyższy etap:|Hoogste fase:|최고 단계:|最高关卡：
+Alle Gebiete bezwungen|All areas conquered|Tüm bölgeler fethedildi|Toutes les zones conquises|Wszystkie obszary zdobyte|Alle gebieden bedwongen|모든 지역 정복|已征服所有区域
+Gebiet:|Area:|Bölge:|Zone :|Obszar:|Gebied:|지역:|区域：
+Erkundung abgeschlossen|Exploration complete|Keşif tamamlandı|Exploration terminée|Zwiad ukończony|Verkenning voltooid|탐험 완료|探索完成
+Du hast alle {num} Stufen besiegt. Deine Idle-Beute sammelt sich weiter an.|You beat all {num} stages. Your idle loot keeps building up.|{num} aşamanın hepsini yendin. Bekleme ganimetin birikmeye devam ediyor.|Tu as vaincu les {num} étapes. Ton butin continue de s’accumuler.|Pokonano wszystkie {num} etapów. Łup nadal się zbiera.|Je hebt alle {num} fases verslagen. Je buit blijft groeien.|{num}단계를 모두 정복했습니다. 방치 보상은 계속 쌓입니다.|你已通过全部{num}关。挂机收益继续累积。
+Sieg sicher|Victory certain|Zafer kesin|Victoire assurée|Pewna wygrana|Zege zeker|승리 확실|必胜
+Knapp – Sieg möglich|Close – you can win|Zor – kazanabilirsin|Serré – victoire possible|Na styk – da się wygrać|Krap – winnen kan|아슬아슬 – 승리 가능|势均 – 可能取胜
+Dein Trupp|Your squad|Ekibin|Ta troupe|Twój oddział|Jouw groep|내 부대|你的部队
+Gegner (empfohlen)|Enemy (recommended)|Düşman (önerilen)|Ennemi (conseillé)|Wróg (zalecane)|Vijand (aanbevolen)|적 (권장)|敌人（建议）
+Erstbelohnung:|First reward:|İlk ödül:|Première récompense :|Pierwsza nagroda:|Eerste beloning:|첫 보상:|首胜奖励：
+Erkundungstrupp|Exploration squad|Keşif ekibi|Troupe d’exploration|Oddział zwiadowczy|Verkenningsgroep|탐험 부대|探索部队
+{num} Soldaten gehen in der Erkundung nicht verloren. Helden und Soldaten auf Märschen sind nicht verfügbar.|{num} soldiers are not lost while exploring. Heroes and soldiers on marches are unavailable.|{num} asker keşifte kaybolmaz. Yürüyüşteki kahraman ve askerler kullanılamaz.|{num} soldats ne sont pas perdus en exploration. Les unités en marche sont indisponibles.|Żołnierze ({num}) nie giną w zwiadzie. Oddziały w marszu są niedostępne.|{num} soldaten gaan niet verloren bij verkennen. Wie op mars is, is niet beschikbaar.|병사 {num}명은 탐험에서 잃지 않습니다. 행군 중인 영웅·병사는 쓸 수 없습니다.|{num}名士兵在探索中不会损失。行军中的英雄和士兵不可用。
+Soldaten gehen in der Erkundung nicht verloren. Helden und Soldaten auf Märschen sind nicht verfügbar.|Soldiers are not lost while exploring. Heroes and soldiers on marches are unavailable.|Askerler keşifte kaybolmaz. Yürüyüşteki kahraman ve askerler kullanılamaz.|Les soldats ne sont pas perdus en exploration. Les unités en marche sont indisponibles.|Żołnierze nie giną w zwiadzie. Oddziały w marszu są niedostępne.|Soldaten gaan niet verloren bij verkennen. Wie op mars is, is niet beschikbaar.|병사는 탐험에서 잃지 않습니다. 행군 중인 영웅·병사는 쓸 수 없습니다.|士兵在探索中不会损失。行军中的英雄和士兵不可用。
+Boss ·|Boss ·|Boss ·|Chef ·|Boss ·|Boss ·|보스 ·|首领 ·
+Boss · Stufe {num} · {name}|Boss · stage {num} · {name}|Boss · aşama {num} · {name}|Chef · étape {num} · {name}|Boss · etap {num} · {name}|Boss · fase {num} · {name}|보스 · {num}단계 · {name}|首领 · 第{num}关 · {name}
+Kampf läuft…|Fighting…|Savaş sürüyor…|Combat en cours…|Trwa walka…|Gevecht bezig…|전투 중…|战斗中…
+Stufe {num} angreifen|Attack stage {num}|{num}. aşamaya saldır|Attaquer l’étape {num}|Atakuj etap {num}|Val fase {num} aan|{num}단계 공격|进攻第{num}关
+Kein freier Held|No free hero|Boş kahraman yok|Aucun héros libre|Brak wolnego bohatera|Geen vrije held|대기 영웅 없음|没有空闲英雄
+Konter-Bonus +{num}% – ein Held passt zum Gegner.|Counter bonus +{num}% – one hero matches the enemy.|Karşı bonusu +%{num} – bir kahraman düşmana uygun.|Bonus de contre +{num} % – un héros est adapté.|Premia kontry +{num}% – bohater pasuje do wroga.|Counterbonus +{num}% – een held past bij de vijand.|상성 보너스 +{num}% – 적에게 맞는 영웅이 있습니다.|克制加成+{num}% – 有英雄克制敌人。
+Mit einem {name}-Helden im Trupp gibt es einen Konter-Bonus.|A {name} hero in the squad gives a counter bonus.|Ekipte {name} kahramanı varsa karşı bonusu alırsın.|Un héros {name} dans la troupe donne un bonus de contre.|Bohater typu {name} daje premię kontry.|Een {name}-held in de groep geeft een counterbonus.|부대에 {name} 영웅이 있으면 상성 보너스를 받습니다.|队伍中有{name}英雄可获得克制加成。
+Idle-Beute|Idle loot|Bekleme ganimeti|Butin passif|Łup bierny|Idle-buit|방치 보상|挂机收益
+Sammelt sich automatisch an, auch wenn du nicht spielst.|Builds up automatically, even while you are away.|Sen oynamasan da kendiliğinden birikir.|S’accumule tout seul, même hors ligne.|Zbiera się samo, także gdy nie grasz.|Groeit vanzelf, ook als je niet speelt.|접속하지 않아도 자동으로 쌓입니다.|即使不在线也会自动累积。
+Nächste Stufen|Next stages|Sonraki aşamalar|Étapes suivantes|Następne etapy|Volgende fases|다음 단계|后续关卡
+Holzfäller-Lichtung|Lumber clearing|Oduncu açıklığı|Clairière des bûcherons|Polana drwali|Houthakkersweide|벌목꾼 공터|伐木林地
+Trockene Urzeit-Stämme und angeschwemmtes Brennholz nahe der eigenen Siedlung.|Dry ancient trunks and driftwood near your settlement.|Yerleşimine yakın kuru eski kütükler ve sürüklenen odun.|Troncs anciens secs et bois flotté près de ton village.|Suche pradawne pnie i drewno wyrzucone przez wodę blisko osady.|Droge oerstammen en aangespoeld hout bij je dorp.|거점 근처의 마른 고목과 떠내려온 장작.|据点附近干燥的远古树干和漂来的柴火。
+Bernstein-Lager|Amber deposit|Kehribar yatağı|Gisement d’ambre|Złoże bursztynu|Barnsteenlaag|호박석 지대|琥珀矿点
+Glühende Bernsteinfelsen im Raptor-Streifgebiet — reich an dichten Fellen und Häuten.|Glowing amber rocks in raptor territory — rich in thick furs and hides.|Raptor bölgesinde kızıl kehribar kayaları — bol kalın post.|Rochers d’ambre en terre de raptors — riches en fourrures épaisses.|Bursztynowe skały na terenie raptorów — bogate w grube skóry.|Gloeiende barnsteenrotsen in raptorgebied — rijk aan dikke vachten.|랩터 영역의 빛나는 호박 바위 — 두꺼운 가죽이 풍부.|迅猛龙出没地的琥珀岩——盛产厚实毛皮。
+Urzeit-Jagdgrund|Primal hunting ground|İlkel av sahası|Terrain de chasse primitif|Pradawne łowisko|Oerjachtgrond|원시 사냥터|远古猎场
+Rauchendes Jägerlager neben weidenden Pflanzenfressern am westlichen Kraterhang.|A smoking hunter camp beside grazing herbivores on the western crater slope.|Batı krater yamacında otlayan hayvanların yanında dumanlı avcı kampı.|Camp de chasseurs fumant près d’herbivores sur le flanc ouest.|Dymiący obóz łowców obok roślinożerców na zachodnim zboczu.|Rokend jagerskamp naast grazende planteneters op de westhelling.|서쪽 분화구 비탈, 초식공룡 옆의 연기 나는 사냥 야영지.|西侧火山坡上，食草恐龙旁冒烟的猎人营地。
+Basalt-Steinbruch|Basalt quarry|Bazalt ocağı|Carrière de basalte|Kamieniołom bazaltu|Basaltgroeve|현무암 채석장|玄武岩采石场
+Lava-erleuchteter Geröllbruch mit hochwertigen Basaltblöcken.|Lava-lit rubble pit with fine basalt blocks.|Lav ışığında, kaliteli bazalt bloklu taş yığını.|Éboulis éclairé par la lave, blocs de basalte de qualité.|Oświetlone lawą rumowisko z dobrymi blokami bazaltu.|Door lava verlichte puingroeve met mooie basaltblokken.|용암빛에 비친 좋은 현무암 더미.|熔岩映照的碎石场，盛产优质玄武岩。
+Vulkan-Holzschlag|Volcano logging site|Yanardağ ağaç kesim alanı|Coupe du volcan|Wyrąb pod wulkanem|Vulkaankap|화산 벌목장|火山伐木场
+Dichtes Holzdepot oberhalb des Lavarings mit kräftigem Bau- und Brennholz.|Dense timber store above the lava ring with sturdy building and fire wood.|Lav halkasının üstünde sağlam yapı ve yakacak odun deposu.|Réserve de bois au-dessus de l’anneau de lave.|Gęsty skład drewna nad pierścieniem lawy.|Dichte houtvoorraad boven de lavaring.|용암 고리 위의 튼튼한 목재 더미.|熔岩环上方的密集木料，结实耐用。
+Süd-Knochenfeld|South bone field|Güney kemik sahası|Champ d’os du sud|Południowe pole kości|Zuidelijk bottenveld|남쪽 뼈 벌판|南部骨场
+Uralte Lagerstätte zwischen Stegosaurier-Pfaden mit robusten Winterfellen.|Ancient deposit between stegosaur trails with tough winter furs.|Stegosaurus yolları arasında sağlam kış postlu eski yatak.|Ancien gisement entre les pistes de stégosaures, fourrures d’hiver.|Stare złoże wśród ścieżek stegozaurów, mocne zimowe skóry.|Oude vindplaats tussen stegosauruspaden met stevige wintervachten.|스테고사우루스 길 사이의 오래된 터, 튼튼한 겨울 가죽.|剑龙小径间的古老矿点，出产结实冬皮。
+Nord-Kraterlager|North crater camp|Kuzey krater kampı|Camp du cratère nord|Obóz przy północnym kraterze|Noordelijk kraterkamp|북쪽 분화구 야영지|北部火山口营地
+Hochgelegenes Aschewald-Lager im Norden mit großen Holzreserven.|High ash-forest camp in the north with large wood reserves.|Kuzeyde, bol odunlu yüksek kül ormanı kampı.|Camp en altitude au nord, grandes réserves de bois.|Wysoki obóz w popielnym lesie na północy, dużo drewna.|Hooggelegen asboskamp in het noorden met veel hout.|북쪽 고지의 잿숲 야영지, 목재 풍부.|北方高处的灰烬林营地，木材储量丰富。
+Asche-Steinbruch|Ash quarry|Kül ocağı|Carrière de cendres|Popielny kamieniołom|Asgroeve|화산재 채석장|灰烬采石场
+Ergiebige Vulkanstein-Ader an der Ostflanke der Zentralcaldera.|Rich volcanic stone vein on the east flank of the central caldera.|Merkez kalderanın doğu yamacında bol volkanik taş damarı.|Riche filon volcanique sur le flanc est de la caldeira.|Bogata żyła skał wulkanicznych na wschodnim zboczu.|Rijke vulkaansteenader op de oostflank van de caldera.|중앙 칼데라 동쪽의 풍부한 화산암 광맥.|中央火山口东坡丰富的火山岩脉。
+Mammut-Jagdlager|Mammoth hunting camp|Mamut av kampı|Camp de chasse au mammouth|Obóz łowców mamutów|Mammoetjachtkamp|매머드 사냥 야영지|猛犸猎场营地
+Fernes Hochland-Lager nahe gewaltiger Herden mit riesigen Fleischvorräten.|Remote highland camp near mighty herds with huge meat stores.|Dev sürülere yakın, bol etli uzak yayla kampı.|Camp lointain des hauts plateaux près d’immenses troupeaux.|Daleki obóz na wyżynie przy wielkich stadach, mnóstwo mięsa.|Ver hooglandkamp bij grote kuddes met veel vlees.|거대한 무리 근처의 먼 고원 야영지, 고기 풍부.|远方高地营地，毗邻巨大兽群，肉食充足。
+Obsidian-Kristallader|Obsidian crystal vein|Obsidyen kristal damarı|Filon de cristal d’obsidienne|Żyła kryształów obsydianu|Obsidiaankristalader|흑요석 수정맥|黑曜石晶脉
+Seltene Kristall- und Obsidianformation im Südosten für den späten Siedlungsausbau.|Rare crystal and obsidian formation in the south-east for late upgrades.|Güneydoğuda ileri yapılar için nadir kristal ve obsidyen.|Formation rare de cristal et d’obsidienne au sud-est.|Rzadkie kryształy i obsydian na południowym wschodzie.|Zeldzame kristal- en obsidiaanformatie in het zuidoosten.|후반 증축에 쓰는 남동쪽의 희귀 수정·흑요석.|东南方稀有的水晶黑曜岩，用于后期扩建。
+Trockene Urzeit-Stämme und angeschwemmtes Brennholz.|Dry ancient trunks and driftwood.|Kuru eski kütükler ve sürüklenen odun.|Troncs anciens secs et bois flotté.|Suche pradawne pnie i drewno z rzeki.|Droge oerstammen en aangespoeld hout.|마른 고목과 떠내려온 장작.|干燥的远古树干和漂来的柴火。
+Dichtes Holzdepot mit kräftigem Bau- und Brennholz.|Dense timber store with sturdy building and fire wood.|Sağlam yapı ve yakacak odun deposu.|Dépôt de bois de construction et de chauffage.|Gęsty skład mocnego drewna.|Dichte voorraad stevig hout.|튼튼한 건축·땔감 목재 더미.|结实的建材与柴火堆。
+Aschewald-Forst|Ash forest grove|Kül ormanı korusu|Futaie de la forêt de cendres|Popielny las|Asbosperceel|잿숲 산림|灰烬林场
+Hohe Urzeit-Kiefern mit reichem Harz und Bauholz.|Tall ancient pines rich in resin and timber.|Reçine ve kereste dolu yüksek eski çamlar.|Grands pins anciens riches en résine et en bois.|Wysokie pradawne sosny pełne żywicy i drewna.|Hoge oerdennen vol hars en timmerhout.|송진과 목재가 풍부한 키 큰 원시 소나무.|高大的远古松树，富含树脂与木材。
+Hochgelegenes Aschewald-Lager mit großen Holzreserven.|High ash-forest camp with large wood reserves.|Bol odunlu yüksek kül ormanı kampı.|Camp en altitude aux grandes réserves de bois.|Wysoki obóz w popielnym lesie, dużo drewna.|Hooggelegen asboskamp met veel hout.|목재가 풍부한 고지 잿숲 야영지.|高处的灰烬林营地，木材丰富。
+Ergiebige Vulkanstein-Ader an den Hängen der Caldera.|Rich volcanic stone vein on the caldera slopes.|Kaldera yamaçlarında bol volkanik taş damarı.|Riche filon sur les pentes de la caldeira.|Bogata żyła na zboczach kaldery.|Rijke vulkaansteenader op de calderahellingen.|칼데라 비탈의 풍부한 화산암 광맥.|火山口坡地上丰富的火山岩脉。
+Granit-Geröllfeld|Granite boulder field|Granit taş tarlası|Éboulis de granit|Granitowe rumowisko|Granietpuinveld|화강암 돌밭|花岗岩碎石场
+Massives Felsfeld für starke Siedlungsmauern.|Massive rock field for strong settlement walls.|Sağlam surlar için dev kaya sahası.|Champ de roches pour des murs solides.|Wielkie pole skał na mocne mury.|Groot rotsveld voor sterke muren.|튼튼한 성벽용 거대한 바위 지대.|适合修筑坚固城墙的巨岩地带。
+Seltene Kristall- und Obsidianformation für den späten Ausbau.|Rare crystal and obsidian formation for late upgrades.|İleri yapılar için nadir kristal ve obsidyen.|Formation rare de cristal et d’obsidienne.|Rzadkie kryształy i obsydian na późne rozbudowy.|Zeldzame kristallen en obsidiaan voor latere uitbreidingen.|후반 증축용 희귀 수정·흑요석.|用于后期扩建的稀有水晶黑曜岩。
+Rauchendes Jägerlager neben weidenden Pflanzenfressern.|A smoking hunter camp beside grazing herbivores.|Otlayan hayvanların yanında dumanlı avcı kampı.|Camp de chasseurs fumant près d’herbivores.|Dymiący obóz łowców obok roślinożerców.|Rokend jagerskamp naast grazende planteneters.|초식공룡 옆의 연기 나는 사냥 야영지.|食草恐龙旁冒烟的猎人营地。
+Hochland-Lager nahe gewaltiger Herden mit reichen Fleischvorräten.|Highland camp near mighty herds with rich meat stores.|Dev sürülere yakın, bol etli yayla kampı.|Camp des hauts plateaux près d’immenses troupeaux.|Obóz na wyżynie przy wielkich stadach.|Hooglandkamp bij grote kuddes met veel vlees.|거대한 무리 근처의 고원 야영지.|高地营地，毗邻兽群，肉食丰富。
+Weide-Senke|Grazing hollow|Otlak çukuru|Cuvette aux pâtures|Kotlina pastwisk|Weidekom|방목 분지|牧草洼地
+Fruchtbare Ebene mit zahlreichen Urzeit-Herden.|Fertile plain with many primal herds.|Çok sayıda ilkel sürülü bereketli ova.|Plaine fertile aux nombreux troupeaux.|Żyzna równina z wieloma stadami.|Vruchtbare vlakte met veel oerkuddes.|원시 무리가 많은 비옥한 평원.|兽群众多的肥沃平原。
+Saurier-Tränke|Dinosaur watering hole|Dinozor sulağı|Abreuvoir des sauriens|Wodopój dinozaurów|Dinodrinkplaats|공룡 물웅덩이|恐龙饮水地
+Lebendige Wasserstelle mit reichlich frischer Jagdbeute.|Lively water hole with plenty of fresh game.|Bol taze avlı canlı su başı.|Point d’eau animé, gibier abondant.|Ruchliwy wodopój pełen zwierzyny.|Levendige drinkplaats met veel wild.|신선한 사냥감이 많은 물가.|生机勃勃的水源，猎物充足。
+Glühende Bernsteinfelsen — reich an dichten Fellen und Häuten.|Glowing amber rocks — rich in thick furs and hides.|Kızıl kehribar kayaları — bol kalın post.|Rochers d’ambre — riches en fourrures épaisses.|Bursztynowe skały — bogate w grube skóry.|Gloeiende barnsteenrotsen — rijk aan dikke vachten.|빛나는 호박 바위 — 두꺼운 가죽이 풍부.|琥珀岩——盛产厚实毛皮。
+Uralte Lagerstätte mit robusten Winterfellen.|Ancient deposit with tough winter furs.|Sağlam kış postlu eski yatak.|Ancien gisement de fourrures d’hiver.|Stare złoże mocnych zimowych skór.|Oude vindplaats met stevige wintervachten.|튼튼한 겨울 가죽이 있는 오래된 터.|出产结实冬皮的古老矿点。
+Pelzjäger-Versteck|Trapper hideout|Kürk avcısı sığınağı|Cache des trappeurs|Kryjówka futrzarzy|Schuilplaats van pelsjagers|모피 사냥꾼 은신처|毛皮猎人藏身处
+Geschütztes Tal mit warmen Fellen gegen die Eiszeit.|Sheltered valley with warm furs against the cold.|Soğuğa karşı sıcak postlu korunaklı vadi.|Vallée abritée aux fourrures chaudes.|Osłonięta dolina z ciepłymi skórami.|Beschut dal met warme vachten tegen de kou.|추위를 막는 따뜻한 가죽이 있는 골짜기.|避风山谷，出产御寒毛皮。
+Frostgrat-Lager|Frost ridge camp|Ayaz sırtı kampı|Camp de la crête gelée|Obóz na mroźnej grani|Vorstkamkamp|서릿발 능선 야영지|霜脊营地
+Windumtoste Felsen voller dichter Mammut- und Bärenfelle.|Windswept rocks full of thick mammoth and bear furs.|Kalın mamut ve ayı postlu rüzgârlı kayalar.|Rochers battus par les vents, fourrures de mammouth et d’ours.|Wietrzne skały pełne skór mamutów i niedźwiedzi.|Winderige rotsen vol mammoet- en berenvachten.|매머드와 곰 가죽이 가득한 바람 부는 바위.|狂风岩地，盛产猛犸与熊皮。
+Prankenhieb|Claw swipe|Pençe darbesi|Coup de griffe|Cios łapą|Klauwslag|발톱 후려치기|利爪重击
+Urzeit-Brüllen|Primal roar|İlkel kükreme|Rugissement primitif|Pradawny ryk|Oergebrul|원시의 포효|远古咆哮
+Truppe|Troop|Birlik|Troupe|Oddział|Troep|부대|部队
+{name}-Vorstoß|{name} advance|{name} hamlesi|Assaut des {name}|Natarcie: {name}|{name}-uitval|{name} 돌격|{name}突击
+Soldaten-Salve|Soldier volley|Asker yaylımı|Salve des soldats|Salwa żołnierzy|Soldatensalvo|병사 일제 공격|士兵齐射
+(Konter-Bonus!)|(counter bonus!)|(karşı bonusu!)|(bonus de contre !)|(premia kontry!)|(counterbonus!)|(상성 보너스!)|（克制加成！）
+Jagdtrupp|Hunting squad|Av ekibi|Chasseurs|Oddział łowiecki|Jachtgroep|사냥대|狩猎队
+{name} setzt „{name2}“ ein und bezwingt {name3} mit {num} Schaden!|{name} uses “{name2}” and brings down {name3} with {num} damage!|{name} “{name2}” kullanıp {name3} hedefini {num} hasarla yendi!|{name} utilise « {name2} » et terrasse {name3} avec {num} dégâts !|{name} używa „{name2}” i powala: {name3} ({num} obrażeń)!|{name} gebruikt “{name2}” en velt {name3} met {num} schade!|{name}이(가) “{name2}”(으)로 {name3}을(를) {num} 피해를 주며 쓰러뜨림!|{name}使用“{name2}”以{num}伤害击败{name3}！
+{name} trifft mit „{name2}“ für {num} Schaden.|{name} hits with “{name2}” for {num} damage.|{name} “{name2}” ile {num} hasar verdi.|{name} touche avec « {name2} » : {num} dégâts.|{name} trafia „{name2}” za {num} obrażeń.|{name} raakt met “{name2}” voor {num} schade.|{name}의 “{name2}” 공격, {num} 피해.|{name}以“{name2}”造成{num}伤害。
+{name} trifft mit „{name2}“ für {num} Schaden — Kritischer Treffer!|{name} hits with “{name2}” for {num} damage — critical hit!|{name} “{name2}” ile {num} hasar verdi — kritik vuruş!|{name} touche avec « {name2} » : {num} dégâts — coup critique !|{name} trafia „{name2}” za {num} obrażeń — trafienie krytyczne!|{name} raakt met “{name2}” voor {num} schade — voltreffer!|{name}의 “{name2}” 공격, {num} 피해 — 치명타!|{name}以“{name2}”造成{num}伤害——暴击！
+— Kritischer Treffer!|— critical hit!|— kritik vuruş!|— coup critique !|— trafienie krytyczne!|— voltreffer!|— 치명타!|——暴击！
+{name} fängt den Stoß ab!|{name} blocks the blow!|{name} darbeyi karşıladı!|{name} encaisse le coup !|{name} przyjmuje cios!|{name} vangt de klap op!|{name}이(가) 공격을 막아냄!|{name}挡下了攻击！
+{name} greift mit „{name2}“ an ({num} Schaden).|{name} attacks with “{name2}” ({num} damage).|{name} “{name2}” ile saldırıyor ({num} hasar).|{name} attaque avec « {name2} » ({num} dégâts).|{name} atakuje „{name2}” ({num} obrażeń).|{name} valt aan met “{name2}” ({num} schade).|{name}의 “{name2}” 공격 ({num} 피해).|{name}使用“{name2}”进攻（{num}伤害）。
+`;
+
+export const WILD_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));
