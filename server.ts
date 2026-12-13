@@ -130,6 +130,7 @@ import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
 import { sanitizeAvatar } from './src/shared/avatarRules.ts';
+import { volcanoDefenseMail } from './src/server/serverReports.ts';
 import { MailboxFiles } from './src/server/mailboxFiles.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
 import { buildRankings, rankingAvatars, type RankingPlayer } from './src/server/rankings.ts';
@@ -1623,6 +1624,7 @@ async function startServer() {
     const casualtiesBooked = bookCasualties(identity.uid, `${battle.battleId}:a`, attackerWon ? 'capacity' : 'split', attackerLosses);
     if (defenderUid) {
       battle.defenderBooked = bookCasualties(defenderUid, `${battle.battleId}:d`, attackerWon ? 'capacity' : 'infirmary', defenderWounded);
+      if (defenderUid !== identity.uid) mailboxes.deliver(defenderUid, volcanoDefenseMail(battle));
     }
 
     if (attackerWon) {

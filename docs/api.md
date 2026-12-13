@@ -420,3 +420,7 @@ Liefert sechs Listen (`power`, `alliance`, `hero`, `heroTotal`, `exploration`, `
 Die Antwort enthält unter `avatars` die Profilbilder der angezeigten Spieler. Das eigene Bild meldet der Browser mit `POST /api/v1/player/avatar` (`{ avatar: {type:'hero', heroId} | {type:'upload', src} | null }`); eigene Bilder werden auf 96 Pixel verkleinert, höchstens 20.000 Zeichen, nur JPEG/PNG/WebP, keine Internetadressen.
 
 Allianzen haben ein Wappen aus Symbol (`emblemSymbol`, Liste in `ALLIANCE_EMBLEM_SYMBOLS`) und Farbe (`emblemColor`). Beides wird beim Gründen und in den Einstellungen (nur R4/R5) gesetzt; unbekannte Werte werden zum Standard. In der Allianz-Rangliste steht es unter `emblem`.
+
+## Postfach
+
+`POST /api/v1/mailbox/sync` (nur mit Anmeldung, höchstens 60 Anfragen pro Minute): `{ upsert: Brief[], remove: id[], rev }` → `{ rev, entries? }`. `entries` fehlt, wenn sich seit `rev` nichts geändert hat. Höchstens 100 Briefe je Spieler, ein Brief höchstens 32.000 Zeichen. Je Spieler eine Datei unter `data/mail` (nicht in den Welt-Backups). Gelöschte Kennungen merkt sich der Server, „eingesammelt“ bleibt eingesammelt. Bei Vulkan-Angriffen legt der Server dem Verteidiger selbst einen Bericht hinein (`src/server/serverReports.ts`, Text auf Deutsch). Ablauf im Browser: `src/services/mailboxSync.ts`.
