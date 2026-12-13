@@ -18138,7 +18138,7 @@ export function initGameRuntime(hooks = {}) {
           const travelSec = Math.max(8, Math.min(28, getWorldMarchTravelSec(VOLCANO_POS)));
 
           document.getElementById('sheetTitle').textContent = 'Vulkan-Zitadelle';
-          document.getElementById('sheetSub').textContent = `Server-Weltwunder · Zyklus #${v.cycleNumber} (alle 4 Wochen) · [X: 600, Y: 600]`;
+          document.getElementById('sheetSub').textContent = `Server-Weltwunder · Zyklus #${Math.max(1, v.cycleNumber || 1)} (alle 4 Wochen) · [X: 600, Y: 600]`;
 
           // Bereinige volcanoDraft
           const busyHeroes = getDeployedHeroIds();
@@ -18187,7 +18187,7 @@ export function initGameRuntime(hooks = {}) {
                 <span class="volcano-phase-badge ${isBattle ? 'is-battle' : 'is-peace'}">
                   ${isBattle ? '⚔ Server-Kampf Aktiv' : '🛡 4-Wochen Kaldera-Schild'}
                 </span>
-                <span class="mono" style="font-size:11px; color:#fde68a; font-weight:700;">Zyklus #${v.cycleNumber}</span>
+                <span class="mono" style="font-size:11px; color:#fde68a; font-weight:700;">Zyklus #${Math.max(1, v.cycleNumber || 1)}</span>
               </div>
               <div class="volcano-countdown-box">
                 <div>

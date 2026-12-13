@@ -504,7 +504,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                 <p className="volc-hud-meta">
                   <span>
                     {activeEventTab === 'volcano'
-                      ? t('ev.meta.volcano', { cycle: effective.cycleNumber })
+                      ? t('ev.meta.volcano', { cycle: Math.max(1, effective.cycleNumber) })
                       : activeEventTab === 'buffs'
                       ? isBuffBeneficiary
                         ? t('ev.meta.buffsActiveFor', {
@@ -1425,7 +1425,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                 <h3 className="volc-section-heading">{t('ev.rew.recentBattlesTitle')}</h3>
                 {recentBattles.length === 0 ? (
                   <p className="volc-empty-note">
-                    {t('ev.rew.noBattlesEmpty', { cycle: effective.cycleNumber })}
+                    {t('ev.rew.noBattlesEmpty', { cycle: Math.max(1, effective.cycleNumber) })}
                   </p>
                 ) : (
                   <ul className="volc-chronicle-list">

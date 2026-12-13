@@ -9,6 +9,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { FileWorldPersistence, type WorldPersistence } from './worldPersistence.ts';
 import { buildExclusions, sanitizeDinoWorld, settleDinos, type DinoWorld } from './dinoWorld.ts';
+import { VOLCANO_BATTLE_DURATION_MS, VOLCANO_CYCLE_INTERVAL_MS, volcanoWindow } from '../shared/volcanoSchedule.ts';
 import { ensureBosses, sanitizeBossWorld, settleBosses, type BossWorld } from './bossWorld.ts';
 import { sanitizeNodeWorld, type NodeWorld } from './nodeWorld.ts';
 import { loadRallies, putRally, renameRallyPlayer } from './rallyStore.ts';
@@ -55,8 +56,7 @@ import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs.ts';
 import { createEmptyEconomyState } from './economy.ts';
 import { sanitizeLedger } from './economyAuthority.ts';
 
-export const VOLCANO_CYCLE_INTERVAL_MS = 28 * 24 * 60 * 60 * 1000; // Exakt 4 Wochen (28 Tage)
-export const VOLCANO_BATTLE_DURATION_MS = 6 * 60 * 60 * 1000; // 6 Stunden epische Server-Vulkanschlacht pro Zyklus
+export { VOLCANO_CYCLE_INTERVAL_MS, VOLCANO_BATTLE_DURATION_MS };
 export const VOLCANO_GUARDIAN_POWER = 380;
 
 const __filename = fileURLToPath(import.meta.url);
@@ -163,12 +163,12 @@ function findFreeTileNear(baseX: number, baseY: number): { tileX: number; tileY:
 
 function createInitialVolcanoState(nowMs: number): WorldVolcanoStateDTO {
   return {
-    cycleNumber: 1,
+    cycleNumber: 0,
     cycleIntervalMs: VOLCANO_CYCLE_INTERVAL_MS,
     battleDurationMs: VOLCANO_BATTLE_DURATION_MS,
-    phase: 'battle',
+    phase: 'peace',
     cycleStartedAt: nowMs,
-    battleEndsAt: nowMs + VOLCANO_BATTLE_DURATION_MS,
+    battleEndsAt: nowMs,
     nextBattleStartAt: nowMs + VOLCANO_CYCLE_INTERVAL_MS,
     holderUid: null,
     holderTribeName: null,
@@ -570,8 +570,7 @@ export class PersistentWorldStore {
 
   /**
    * Synchronisiert den server-autoritativen 4-Wochen-Zyklus der zentralen Vulkan-Zitadelle.
-   * Öffnet alle 28 Tage automatisch das 6-stündige Server-Schlachtfenster und schützt
-   * den Sieger anschließend für die nächsten 4 Wochen unter dem Kaldera-Schild.
+   * Zeitplan in shared/volcanoSchedule.ts; außerhalb der Schlacht schützt der Kaldera-Schild.
    */
   syncVolcanoCycle(nowMs: number): {
     state: WorldVolcanoStateDTO;
@@ -582,35 +581,24 @@ export class PersistentWorldStore {
     let changed = false;
     let announcement: string | undefined;
 
-    // Vorlauf über eventuell verpasste 4-Wochen-Zyklen (z. B. nach längerer Server-Pause)
-    let guard = 0;
-    while (guard < 24) {
-      guard++;
-      if (v.phase === 'battle' && nowMs >= v.battleEndsAt) {
-        v.phase = 'peace';
-        v.nextBattleStartAt = v.cycleStartedAt + VOLCANO_CYCLE_INTERVAL_MS;
-        if (v.nextBattleStartAt <= v.battleEndsAt) {
-          v.nextBattleStartAt = v.battleEndsAt + VOLCANO_CYCLE_INTERVAL_MS;
-        }
-        if (v.holderUid) {
-          v.reignCount = (v.reignCount || 0) + 1;
-        }
-        v.updatedAt = nowMs;
-        changed = true;
+    // Testschalter wie BOSS_UNLOCK_ALL: Vulkan sofort offen
+    const w = process.env.VOLCANO_BATTLE_NOW === 'true'
+      ? { cycleNumber: 1, phase: 'battle' as const, cycleStartedAt: nowMs, battleEndsAt: nowMs + VOLCANO_BATTLE_DURATION_MS, nextBattleStartAt: nowMs + VOLCANO_CYCLE_INTERVAL_MS }
+      : volcanoWindow(this.bossWorld.startedAt, nowMs);
+    const opened = w.phase === 'battle' && (v.phase !== 'battle' || v.cycleNumber !== w.cycleNumber);
+    const closed = w.phase === 'peace' && v.phase === 'battle' && w.cycleNumber > 0;
+    const testRunning = process.env.VOLCANO_BATTLE_NOW === 'true' && v.phase === 'battle';
+
+    if (!testRunning && (v.phase !== w.phase || v.cycleNumber !== w.cycleNumber || v.nextBattleStartAt !== w.nextBattleStartAt)) {
+      Object.assign(v, w, { updatedAt: nowMs });
+      changed = true;
+      if (closed) {
+        if (v.holderUid) v.reignCount = (v.reignCount || 0) + 1;
         announcement = v.holderTribeName
           ? `🌋 Die Vulkanschlacht (Zyklus #${v.cycleNumber}) ist beendet! Stamm „${v.holderTribeName}“ herrscht für die nächsten 4 Wochen über die Vulkan-Zitadelle!`
           : `🌋 Die Vulkanschlacht (Zyklus #${v.cycleNumber}) ist beendet. Die Vulkan-Wächter halten die Zitadelle bis in 4 Wochen.`;
-      } else if (v.phase === 'peace' && nowMs >= v.nextBattleStartAt) {
-        v.cycleNumber = (v.cycleNumber || 1) + 1;
-        v.phase = 'battle';
-        v.cycleStartedAt = v.nextBattleStartAt;
-        v.battleEndsAt = v.cycleStartedAt + VOLCANO_BATTLE_DURATION_MS;
-        v.nextBattleStartAt = v.cycleStartedAt + VOLCANO_CYCLE_INTERVAL_MS;
-        v.updatedAt = nowMs;
-        changed = true;
+      } else if (opened) {
         announcement = `🌋 ALARM IN DER KALDERA! Der 4-Wochen-Schild der Vulkan-Zitadelle (Zyklus #${v.cycleNumber}) ist gefallen — alle Stämme können jetzt um die Herrschaft kämpfen!`;
-      } else {
-        break;
       }
     }
 
