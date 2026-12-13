@@ -4,6 +4,7 @@
  */
 import type { BossDTO } from '../shared/apiTypes.ts';
 import { BOSS_RESPAWN_MS, bossSlots, bossTarget } from '../shared/bossRules.ts';
+import { onTimeParticipants } from '../shared/rallyJoin.ts';
 import { isRallyDueForResolution, WORLD_RALLY_TARGETS, type RallyBattleResultDTO, type RallyDTO, type RallyTargetDTO, emptyRallyTroops, sanitizeRallyTroops } from '../shared/rallyEngine.ts';
 import { pickFreeSpawnSpot, type ExclusionPoint } from '../shared/worldDinos.ts';
 
@@ -62,7 +63,7 @@ export function ensureBosses(world: BossWorld, nowMs: number, unlockAll: boolean
 /** Ergebnis für eine Rallye, die zu spät kommt: kein Kampf, keine Verluste, keine Beute. */
 function missedBattle(rally: RallyDTO, nowMs: number): RallyBattleResultDTO {
   const outcomes: RallyBattleResultDTO['participantOutcomes'] = {};
-  for (const p of rally.participants) {
+  for (const p of onTimeParticipants(rally)) {
     outcomes[p.playerId] = {
       surviving: sanitizeRallyTroops(p.troops),
       wounded: emptyRallyTroops(),
@@ -73,7 +74,7 @@ function missedBattle(rally: RallyDTO, nowMs: number): RallyBattleResultDTO {
   return {
     victory: false,
     missed: true,
-    totalRallyPower: rally.participants.reduce((sum, p) => sum + Math.max(0, Math.round(Number(p.power) || 0)), 0),
+    totalRallyPower: onTimeParticipants(rally).reduce((sum, p) => sum + Math.max(0, Math.round(Number(p.power) || 0)), 0),
     targetPower: Math.max(1, Math.round(rally.target.power)),
     lossRate: 0,
     battleTimestamp: nowMs,
@@ -88,7 +89,7 @@ function missedBattle(rally: RallyDTO, nowMs: number): RallyBattleResultDTO {
  */
 export function cancelLoneRallies(rallies: Iterable<RallyDTO>, nowMs: number): RallyDTO[] {
   return [...rallies]
-    .filter((r) => r.bossSpawn !== undefined && r.status === 'gathering' && nowMs >= r.gatherEndsAt && r.participants.length < 2)
+    .filter((r) => r.bossSpawn !== undefined && r.status === 'gathering' && nowMs >= r.gatherEndsAt && onTimeParticipants(r).length < 2)
     .map((rally) => ({
       ...rally,
       status: 'resolved' as const,
@@ -116,7 +117,8 @@ export function resolveBossRallies(
     if (!boss || boss.respawnAt || boss.spawnVersion !== rally.bossSpawn) {
       return { ...rally, status: 'resolved', battleResult: missedBattle(rally, nowMs) };
     }
-    const { battleResult, updatedTarget } = fight(rally, nowMs);
+    // Nur wer rechtzeitig beim Starter war, kämpft mit und bekommt Beute
+    const { battleResult, updatedTarget } = fight({ ...rally, participants: onTimeParticipants(rally) }, nowMs);
     if (battleResult.victory) boss.respawnAt = nowMs + BOSS_RESPAWN_MS;
     return { ...rally, status: 'resolved', battleResult, target: updatedTarget };
   });

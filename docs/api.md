@@ -384,3 +384,7 @@ Bosse stehen auf der Weltkarte und sind nur per Allianz-Rallye angreifbar. Freis
 ### Dorf-Position
 
 Den Platz bestimmt der Server (`src/server/settlementPlacement.ts`). `POST /world/settlement` ignoriert `tileX/tileY` aus der Anfrage: Ein bestehendes Dorf bleibt, ein neues oder zurückgesetztes bekommt einen zufälligen freien Platz. Umzug nur mit `POST /economy/command` `{ type: "teleport", tileX, tileY }`: verbraucht ein `teleportItem`, Antwort enthält `settlement`. Fehlercodes: `no_teleport`, `occupied`, `territory` (fremdes Allianzgebiet, nur Mitglieder).
+
+### Rallye-Beitritt
+
+Mitstreiter laufen erst vom eigenen Dorf zum Dorf des Starters (`rally.gatherTile`), Dauer wie zum Boss (`participants[].travelMs`). Wer vor `gatherEndsAt` ankommt, zieht mit und läuft nach dem Kampf vom Starter nach Hause. Wer später ankommt, kämpft nicht mit, bekommt nichts und verliert nichts; er ist nach Hin- und Rückweg wieder abholbar, auch ohne Kampfergebnis (`outcome.late`). Die Märsche stehen als `kind: "rally"` in den Weltmärschen und sind für alle sichtbar. Regeln: `src/shared/rallyJoin.ts`.

@@ -16200,7 +16200,7 @@ export function initGameRuntime(hooks = {}) {
 
           // Fremde Spielermärsche auf der gemeinsamen Weltkarte einzeichnen (Route + Timer unter den 3D-Raptoren)
           for (const om of mpWorld.marches || []) {
-            if (ownUid && om.uid === ownUid) continue;
+            if (ownUid && om.uid === ownUid && om.kind !== 'rally') continue; // eigene Rallye-Märsche kommen vom Server
             if (om.status !== 'active') continue;
             const dur = Math.max(1000, (om.endsAt || now + 10000) - (om.startedAt || now));
             const p = Math.min(1, Math.max(0, (now - (om.startedAt || now)) / dur));
@@ -16217,7 +16217,7 @@ export function initGameRuntime(hooks = {}) {
               svgHtml += `<line class="wm-march-line other-player" x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
             }
             if (curPt.visible) {
-              svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, '#38bdf8', remSec);
+              svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, om.kind === 'rally' ? '#f59e0b' : '#38bdf8', remSec);
             }
           }
           svgEl.innerHTML = svgHtml;
@@ -17065,7 +17065,7 @@ export function initGameRuntime(hooks = {}) {
             });
           }
           for (const om of mpWorld.marches || []) {
-            if (ownUid && om.uid === ownUid) continue;
+            if (ownUid && om.uid === ownUid && om.kind !== 'rally') continue; // eigene Rallye-Märsche kommen vom Server
             if (om.status !== 'active' || now >= (om.endsAt || 0)) continue;
             marches3D.push({
               id: `mp:${om.marchId || om.uid}`,
@@ -17075,7 +17075,7 @@ export function initGameRuntime(hooks = {}) {
               toWy: (Number(om.toY) / 100) * WORLD_GRID_ROWS,
               startedAt: Number(om.startedAt || now),
               endsAt: Number(om.endsAt || now + 10000),
-              color: '#38bdf8'
+              color: om.kind === 'rally' ? '#f59e0b' : '#38bdf8'
             });
           }
 
@@ -26204,11 +26204,11 @@ export function initGameRuntime(hooks = {}) {
         }
 
         const booked = Boolean(outcome.serverBooked); // dann kommen Verluste und Beute mit dem Abgleich
-        if (outcome.missed || outcome.cancelled) {
+        if (outcome.missed || outcome.cancelled || outcome.late) {
           // Kein Kampf (Boss schon weg oder Rallye storniert): nur die Soldaten freigeben
           if (state.inRallyTroops) delete state.inRallyTroops[rallyId];
           saveState();
-          showToast(t(outcome.cancelled ? 'boss.cancelled' : 'boss.missed'), 'warn');
+          showToast(t(outcome.late ? 'boss.lateHome' : outcome.cancelled ? 'boss.cancelled' : 'boss.missed'), 'warn');
           renderAll();
           emitSnapshot();
           return true;

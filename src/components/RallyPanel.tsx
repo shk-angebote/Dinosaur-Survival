@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import bridge from '../multiplayerBridge';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
+import { isLateJoiner, onTimeParticipants } from '../shared/rallyJoin';
 import { gameNow } from '../game/gameClock';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
 import {
@@ -275,7 +276,8 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                 100,
                 Math.round((rally.currentTroopCount / Math.max(1, rally.maxTroopCapacity)) * 100)
               );
-              const totalPower = rally.participants.reduce((s, p) => s + p.power, 0);
+              const totalPower = onTimeParticipants(rally).reduce((s, p) => s + p.power, 0);
+              const me = rally.participants.find((p) => p.playerId === playerId);
               const canJoin =
                 phase === 'gathering' &&
                 !isParticipant &&
@@ -372,7 +374,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                     </div>
                   </div>
 
-                  {phase === 'gathering' && rally.bossSpawn !== undefined && rally.participants.length < 2 && (
+                  {phase === 'gathering' && rally.bossSpawn !== undefined && onTimeParticipants(rally).length < 2 && (
                     <div className="mt-2 text-[11px] text-amber-300/90">{t('boss.needJoiner')}</div>
                   )}
                   {/* Teilnehmer-Kurzliste + Aktionen */}
@@ -382,6 +384,13 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                         <span key={p.playerId} className="font-mono tabular-nums">
                           <span className="font-sans font-semibold text-stone-200">{p.name}</span> (
                           {p.totalTroops.toLocaleString()})
+                          {isLateJoiner(rally, p) ? (
+                            <span className="ml-1 font-sans text-rose-300">{t('boss.lateShort')}</span>
+                          ) : nowMs < p.joinedAt + (p.travelMs || 0) ? (
+                            <span className="ml-1 text-sky-300">
+                              {t('boss.enRoute')} {formatRallyCountdown(p.joinedAt + (p.travelMs || 0) - nowMs)}
+                            </span>
+                          ) : null}
                         </span>
                       ))}
                       {rally.participants.length > 5 && (
@@ -413,9 +422,9 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                           {t('ali.rally.joinBtn')}
                         </button>
                       )}
-                      {isParticipant && phase === 'gathering' && (
-                        <span className="text-xs font-semibold text-emerald-400">
-                          {t('ali.rally.participatingBadge')}
+                      {me && phase === 'gathering' && (
+                        <span className={`text-xs font-semibold ${isLateJoiner(rally, me) ? 'text-rose-300' : 'text-emerald-400'}`}>
+                          {isLateJoiner(rally, me) ? t('boss.late') : t('ali.rally.participatingBadge')}
                         </span>
                       )}
                     </div>
@@ -526,6 +535,8 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
         mode="join"
         target={joinTargetRally?.target || null}
         rally={joinTargetRally}
+        travelMs={joinTargetRally?.gatherTile ? bossMarchMs(myVillage, { x: joinTargetRally.gatherTile.tileX, y: joinTargetRally.gatherTile.tileY }) : undefined}
+        gatherLeftMs={joinTargetRally ? Math.max(0, joinTargetRally.gatherEndsAt - nowMs) : 0}
         troopSnapshot={troopSnap}
         busy={Boolean(joinTargetRally && busyId === `join:${joinTargetRally.rallyId}`)}
         onClose={() => setJoinTargetRally(null)}

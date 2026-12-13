@@ -1,3 +1,4 @@
+import { participantReturnAt } from '../shared/rallyJoin';
 import { gameNow } from '../game/gameClock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import bridge from '../multiplayerBridge';
@@ -97,9 +98,11 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
       rallies.some(
         (r) =>
           r.status !== 'resolved' ||
-          (r.battleResult && gameNow() < r.battleResult.returnEndsAt + 2000)
+          (r.battleResult && gameNow() < r.battleResult.returnEndsAt + 2000) ||
+          // Eigener Heimweg vom Starter dauert länger als der der Rallye
+          r.participants.some((p) => p.playerId === playerId && !p.claimed && gameNow() < (participantReturnAt(r, p) ?? 0) + 2000)
       ),
-    [rallies]
+    [rallies, playerId]
   );
 
   useEffect(() => {

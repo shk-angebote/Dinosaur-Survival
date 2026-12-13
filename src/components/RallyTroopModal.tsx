@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
 import { useI18n } from '../shared/i18n';
+import { formatRallyCountdown } from '../shared/rallyEngine';
+import { onTimeParticipants } from '../shared/rallyJoin';
 import {
   computeRallyTargetMatchup,
   computeRallyTroopPower,
@@ -19,6 +21,9 @@ export interface RallyTroopModalProps {
   mode: 'start' | 'join';
   target: RallyTargetDTO | null;
   rally?: RallyDTO | null;
+  /** Beitritt: Weg vom eigenen Dorf zum Starter und verbleibende Sammelzeit. */
+  travelMs?: number;
+  gatherLeftMs?: number;
   troopSnapshot: RallyTroopSnapshot;
   busy?: boolean;
   onClose: () => void;
@@ -38,6 +43,8 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
   mode,
   target,
   rally,
+  travelMs,
+  gatherLeftMs = 0,
   troopSnapshot,
   busy = false,
   onClose,
@@ -155,7 +162,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
 
   const projectedPower =
     mode === 'join' && rally
-      ? rally.participants.reduce((s, p) => s + p.power, 0) + selectedPower
+      ? onTimeParticipants(rally).reduce((s, p) => s + p.power, 0) + selectedPower
       : selectedPower;
   const powerRatio = projectedPower / Math.max(1, target.power);
 
@@ -244,6 +251,17 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                   );
                 })}
               </div>
+            </div>
+          )}
+
+          {mode === 'join' && travelMs !== undefined && (
+            <div
+              className={`rounded-xl border px-3 py-2 text-xs ${travelMs > gatherLeftMs ? 'border-rose-500/50 bg-rose-950/40 text-rose-200' : 'border-stone-800 bg-stone-900/80 text-stone-300'}`}
+            >
+              <div className="font-mono tabular-nums">
+                {t('boss.joinTravel')}: {formatRallyCountdown(travelMs)} · {formatRallyCountdown(gatherLeftMs)}
+              </div>
+              {travelMs > gatherLeftMs && <div className="mt-0.5 font-semibold">{t('boss.tooLate')}</div>}
             </div>
           )}
 

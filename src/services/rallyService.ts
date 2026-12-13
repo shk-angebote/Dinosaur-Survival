@@ -81,6 +81,9 @@ function parseParticipant(raw: Record<string, unknown>): RallyParticipantDTO {
     power,
     joinedAt: Math.max(0, Math.floor(Number(raw.joinedAt || gameNow()))),
     claimed: Boolean(raw.claimed),
+    ...(raw.reserved === true ? { reserved: true } : {}),
+    ...(Number(raw.travelMs) > 0 ? { travelMs: Math.floor(Number(raw.travelMs)) } : {}),
+    ...(raw.from && typeof raw.from === 'object' ? { from: raw.from as { tileX: number; tileY: number } } : {}),
   };
 }
 
@@ -163,6 +166,7 @@ export function parseRallyDoc(id: string, d: Record<string, unknown>): RallyDTO 
     participants,
     battleResult: parseBattleResult(d.battleResult),
     ...(typeof d.bossSpawn === 'number' ? { bossSpawn: d.bossSpawn } : {}),
+    ...(d.gatherTile && typeof d.gatherTile === 'object' ? { gatherTile: d.gatherTile as { tileX: number; tileY: number } } : {}),
   };
 }
 
@@ -603,7 +607,8 @@ export async function claimOwnRallyReturn(params: {
     if (!canPlayerClaimRally(current, playerId, gameNow())) {
       return { ok: false, alreadyHandled: true };
     }
-    const outcome = current.battleResult!.participantOutcomes[playerId];
+    const outcome = current.battleResult?.participantOutcomes[playerId];
+    if (!outcome) return { ok: false, alreadyHandled: true };
     const updatedParticipants = current.participants.map((p) =>
       p.playerId === playerId ? { ...p, claimed: true } : p
     );

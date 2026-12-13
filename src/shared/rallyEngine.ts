@@ -4,6 +4,7 @@
  * die deterministische Kampf-, Verlust- und Beuteaufteilungsformel.
  */
 
+import { isLateJoiner, participantReturnAt } from './rallyJoin.ts';
 import type { ResourceKey, TroopKey } from './apiTypes';
 import { getTroopDisplayMeta } from './i18n';
 
@@ -37,6 +38,9 @@ export interface RallyTargetDTO {
 }
 
 export interface RallyParticipantDTO {
+  /** Nur Mitstreiter: Weg zum Starter und das eigene Dorf beim Beitritt. */
+  travelMs?: number;
+  from?: { tileX: number; tileY: number };
   playerId: string;
   /** Vom Server gesetzt: die Soldaten bleiben im Dorf-Bestand und sind bis zur Abholung gebunden. */
   reserved?: boolean;
@@ -57,6 +61,8 @@ export interface RallyParticipantOutcomeDTO {
   missed?: boolean;
   /** Rallye storniert: kein Kampf. */
   cancelled?: boolean;
+  /** Zu spät beim Starter: nicht dabei gewesen. */
+  late?: boolean;
   surviving: RallyTroopsDTO;
   wounded: RallyTroopsDTO;
   dead: RallyTroopsDTO;
@@ -78,6 +84,8 @@ export interface RallyBattleResultDTO {
 }
 
 export interface RallyDTO {
+  /** Dorf des Starters beim Start: dorthin laufen die Mitstreiter. */
+  gatherTile?: { tileX: number; tileY: number };
   /** Boss-Rallye: Erscheinung des Bosses beim Start (server). */
   bossSpawn?: number;
   rallyId: string;
@@ -586,11 +594,13 @@ export function isRallyDueForResolution(rally: RallyDTO, nowMs = Date.now()): bo
  * Prüft, ob ein Teilnehmer nach Rückkehr (Phase C) noch eine nicht abgeholte Belohnung/Rückkehr hat.
  */
 export function canPlayerClaimRally(rally: RallyDTO, playerId: string, nowMs = Date.now()): boolean {
-  if (rally.status !== 'resolved' || !rally.battleResult) return false;
-  if (nowMs < rally.battleResult.returnEndsAt) return false;
   const participant = rally.participants.find((p) => p.playerId === playerId);
   if (!participant || participant.claimed) return false;
-  return Boolean(rally.battleResult.participantOutcomes[playerId]);
+  const returnAt = participantReturnAt(rally, participant);
+  if (returnAt === null || nowMs < returnAt) return false;
+  // Wer zu spät kam, war nicht dabei und wartet auf kein Ergebnis
+  if (isLateJoiner(rally, participant)) return true;
+  return rally.status === 'resolved' && Boolean(rally.battleResult?.participantOutcomes[playerId]);
 }
 
 /**
