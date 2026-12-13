@@ -242,7 +242,6 @@ for (const rk of ['meat', 'wood', 'stone', 'fur'] as ResourceKey[]) {
 }
 
 const MAILBOX_STORAGE_KEY = 'glut_basalt_mailbox_v2';
-const MAILBOX_SEEDED_KEY = 'glut_basalt_mailbox_seeded_v2';
 const MAX_STORED_MAILS = 100;
 
 /**
@@ -288,254 +287,6 @@ export function buildUnitStatBonuses(opts: {
     },
     { label: 'Steinschleuderer-Tödlichkeit', valuePct: round1(baseScale * 0.88 + off * 2.6) },
     { label: 'Steinschleuderer-Gesundheit', valuePct: round1(baseScale * 0.72 + barPct * 0.8 + off * 1.4) },
-  ];
-}
-
-/**
- * Austauschbare Beispiel-Briefe zum Testen aller Tabs & Detailansichten (Kriege, Spähbericht,
- * Kampfbericht für Siedlung & Sammelstelle, Allianz, System/Belohnung).
- */
-export function createSampleMailboxEntries(nowMs = Date.now()): MailEntry[] {
-  const min = 60 * 1000;
-  return [
-    {
-      id: 'sample_combat_settlement_win',
-      category: 'combat',
-      combatRole: 'attacker',
-      title: 'Angreifer Sieg',
-      sender: 'Kriegsrat',
-      summary: 'Du hast [VUL] Glutklauen-Lager besiegt!',
-      body: 'Dein Sturmtrupp hat die Barrikade von [VUL] Glutklauen-Lager bei [X:618 Y:542] durchbrochen und reiche Vorräte erbeutet.',
-      createdAt: nowMs - 6 * min,
-      read: false,
-      starred: true,
-      outcome: 'victory',
-      coordinates: { x: 618, y: 542, label: '[VUL] Glutklauen-Lager' },
-      combatDetail: {
-        battleType: 'settlement',
-        role: 'attacker',
-        victory: true,
-        coordinates: { x: 618, y: 542, label: '[VUL] Glutklauen-Lager' },
-        lootResources: { meat: 245, wood: 210, stone: 165, fur: 120 },
-        ruleSummary:
-          'Siedlungs-Kampfregel: Angreifer erleidet Verletzte (22) & Verluste (12). Verteidiger erhält zuerst Verletzte fürs Krankenzelt (68/68 Betten) und erst bei vollem Krankenzelt Verluste (19).',
-        roundLogs: [
-          'Runde 1: Dinoreiter-Phalanx von Torv prallt gegen die Basalt-Barrikade (St. 8, +18 % Schutz) und bricht das Außentor auf.',
-          'Runde 2: Steinschleuderer-Salve von Aurelia trifft die Verteidiger auf dem Wall für 4.820 Schaden.',
-          'Runde 3: Keulenschwinger von Rexar stürmen den Lagerkern — 68 Verteidiger werden ins Krankenzelt gebracht, 19 fallen nach Überlastung der Lazarettbetten.',
-          'Runde 4: Sieg! Plündertrupp sichert +245 Fleisch, +210 Holz, +165 Stein und +120 Fell.',
-        ],
-        attacker: {
-          name: 'Dein Glutstamm',
-          allianceTag: 'G&B',
-          coordinates: { x: 240, y: 940 },
-          power: 34820,
-          powerLost: 1680,
-          squadTotal: 360,
-          fallen: 12,
-          injured: 22,
-          lightlyInjured: 38,
-          survivors: 288,
-          heroes: [
-            { id: 'torv', name: 'Torv Eisenhorn', role: 'Tank', level: 12, rarity: 'legendary', skills: [4, 3, 3] },
-            { id: 'rexar', name: 'Rexar Glutklaue', role: 'Nahkampf', level: 11, rarity: 'epic', skills: [3, 3, 2] },
-            { id: 'aurelia', name: 'Aurelia Aschepfeil', role: 'Fernkampf', level: 10, rarity: 'epic', skills: [3, 2, 2] },
-          ],
-          troops: { clubman: 130, dinorider: 110, slinger: 120, tier: 3 },
-          statBonuses: buildUnitStatBonuses({ level: 10, power: 34820, heroCount: 3, seedOffset: 4 }),
-        },
-        defender: {
-          name: 'Glutklauen-Lager',
-          allianceTag: 'VUL',
-          coordinates: { x: 618, y: 542 },
-          power: 28450,
-          powerLost: 3190,
-          squadTotal: 310,
-          fallen: 19,
-          injured: 68,
-          lightlyInjured: 44,
-          survivors: 179,
-          infirmaryCapacity: 68,
-          barricadeLevel: 8,
-          barricadeBonusPct: 18,
-          heroes: [
-            { id: 'krag', name: 'Krag Felsbrecher', role: 'Tank', level: 9, rarity: 'epic', skills: [2, 2, 2] },
-            { id: 'mira', name: 'Mira Feuerzahn', role: 'Nahkampf', level: 8, rarity: 'rare', skills: [2, 2, 1] },
-            { id: 'sera', name: 'Sera Sturmauge', role: 'Fernkampf', level: 8, rarity: 'rare', skills: [2, 1, 1] },
-          ],
-          troops: { clubman: 115, dinorider: 85, slinger: 110, tier: 2 },
-          statBonuses: buildUnitStatBonuses({
-            level: 8,
-            power: 28450,
-            barricadeBonusPct: 18,
-            heroCount: 3,
-            seedOffset: 1,
-          }),
-        },
-      },
-      isSample: true,
-    },
-    {
-      id: 'sample_scout_enemy_camp',
-      category: 'scout',
-      title: 'Spähen erfolgreich',
-      sender: 'Späher-Posten',
-      summary: 'Du hast die Siedlung von [VUL] Glutklauen-Lager gespäht',
-      body: 'Unsere Späher haben das fremde Lager unentdeckt aus dem Aschegrat ausgekundschaftet. Die Barrikade (St. 8) ist intakt, und im Lager liegen ungeschützte Vorräte bereit.',
-      createdAt: nowMs - 14 * min,
-      read: false,
-      outcome: 'info',
-      coordinates: { x: 618, y: 542, label: '[VUL] Glutklauen-Lager' },
-      scoutDetail: {
-        targetName: 'Glutklauen-Lager',
-        allianceTag: 'VUL',
-        serverTag: '#1',
-        coordinates: { x: 618, y: 542, label: '[VUL] Glutklauen-Lager' },
-        power: 28450,
-        bonfireLevel: 8,
-        barricadeLevel: 8,
-        barricadeDurability: { current: 5550, max: 5550 },
-        plunderable: { meat: 1840, wood: 1620, stone: 1190, fur: 780 },
-        totalTroops: 310,
-        troops: { clubman: 115, dinorider: 85, slinger: 110, tier: 2 },
-        heroes: [
-          { id: 'krag', name: 'Krag Felsbrecher', role: 'Tank', level: 9, rarity: 'epic' },
-          { id: 'mira', name: 'Mira Feuerzahn', role: 'Nahkampf', level: 8, rarity: 'rare' },
-          { id: 'sera', name: 'Sera Sturmauge', role: 'Fernkampf', level: 8, rarity: 'rare' },
-        ],
-        statBonuses: buildUnitStatBonuses({
-          level: 8,
-          power: 28450,
-          barricadeBonusPct: 18,
-          heroCount: 3,
-          seedOffset: 1,
-        }),
-      },
-      isSample: true,
-    },
-    {
-      id: 'sample_combat_node_defense',
-      category: 'combat',
-      combatRole: 'defender',
-      title: 'Defensive Sieg',
-      sender: 'Kriegsrat',
-      summary: 'Du hast deine Sammlungsschwadron bei Basalt-Steinbruch verteidigt!',
-      body: 'Ein feindlicher Trupp von [OBS] Schattenkamm griff deinen Sammeltrupp am Basalt-Steinbruch an. Nach der Sammelstellen-Regel entstanden ausschließlich Verletzte und 0 Verluste.',
-      createdAt: nowMs - 32 * min,
-      read: false,
-      outcome: 'victory',
-      coordinates: { x: 332, y: 440, label: 'Basalt-Steinbruch (St. 4)' },
-      combatDetail: {
-        battleType: 'resource_node',
-        role: 'defender',
-        victory: true,
-        coordinates: { x: 332, y: 440, label: 'Basalt-Steinbruch (St. 4)' },
-        ruleSummary:
-          'Sammelstellen-Regel: Beim Kampf um ein Ressourcenfeld entstehen ausschließlich Verletzte fürs Krankenzelt und KEINE Verluste (0 Gefallene auf beiden Seiten).',
-        roundLogs: [
-          'Runde 1: [OBS] Schattenkamm greift deinen Sammeltrupp am Basalt-Steinbruch überraschend an.',
-          'Runde 2: Deine Dinoreiter und Keulenschwinger bilden einen Schildwall um die Steinader.',
-          'Runde 3: Der Angreifer zieht sich mit 34 Verletzten zurück. Deine 14 Verletzten werden direkt im Krankenzelt versorgt (0 Verluste).',
-        ],
-        attacker: {
-          name: 'Schattenkamm',
-          allianceTag: 'OBS',
-          coordinates: { x: 412, y: 508 },
-          power: 14200,
-          powerLost: 0,
-          squadTotal: 150,
-          fallen: 0,
-          injured: 34,
-          lightlyInjured: 26,
-          survivors: 90,
-          heroes: [
-            { id: 'brak', name: 'Brak Knochenspalter', role: 'Nahkampf', level: 7, rarity: 'rare', skills: [2, 1, 1] },
-          ],
-          troops: { clubman: 60, dinorider: 35, slinger: 55, tier: 2 },
-          statBonuses: buildUnitStatBonuses({ level: 7, power: 14200, heroCount: 1, seedOffset: 2 }),
-        },
-        defender: {
-          name: 'Dein Glutstamm',
-          allianceTag: 'G&B',
-          coordinates: { x: 332, y: 440 },
-          power: 19650,
-          powerLost: 0,
-          squadTotal: 185,
-          fallen: 0,
-          injured: 14,
-          lightlyInjured: 21,
-          survivors: 150,
-          heroes: [
-            { id: 'torv', name: 'Torv Eisenhorn', role: 'Tank', level: 10, rarity: 'legendary', skills: [3, 3, 2] },
-            { id: 'zara', name: 'Zara Funkenflug', role: 'Fernkampf', level: 9, rarity: 'epic', skills: [3, 2, 2] },
-          ],
-          troops: { clubman: 65, dinorider: 55, slinger: 65, tier: 3 },
-          statBonuses: buildUnitStatBonuses({ level: 9, power: 19650, heroCount: 2, seedOffset: 3 }),
-        },
-      },
-      isSample: true,
-    },
-    {
-      id: 'sample_alliance_notice',
-      category: 'alliance',
-      title: 'Allianz-Kriegsrat: Caldera-Sammelpunkt',
-      sender: 'Allianz-Kriegsrat',
-      summary: 'Alle Stammesführer bereiten ihre Garnisonen und Barrikaden für den Vulkan-Zyklus vor.',
-      body: 'Der Allianz-Kriegsrat ruft alle Mitglieder auf, die neue Barrikade auszubauen und das Krankenzelt frei zu halten. Bei gemeinsamen Rallyes und Siedlungsverteidigungen schützt die Barrikade eure Vorräte und senkt die Ausfallrate der Garnison.',
-      createdAt: nowMs - 48 * min,
-      read: false,
-      outcome: 'info',
-      coordinates: { x: 600, y: 600, label: 'Vulkan-Zitadelle' },
-      stats: [
-        { label: 'Allianz-Ziel', value: 'Vulkan-Zitadelle [X:600 Y:600]', tone: 'warn' },
-        { label: 'Empfohlene Barrikade', value: 'Mind. Stufe 5', tone: 'good' },
-      ],
-      isSample: true,
-    },
-    {
-      id: 'sample_reward_caldera_milestone',
-      category: 'reward',
-      title: 'Caldera-Erwachen: Vorratslieferung',
-      sender: 'Caldera-Chronik',
-      summary: 'Belohnungstruhe bereit: +450 Fleisch, +400 Holz, +350 Stein, +200 Fell.',
-      body: 'Dein Stamm hat das Signalfeuer sicher durch die jüngste Aschewelle gebracht. Als Anerkennung für eure Ausdauer sendet der Rat der Caldera diese Vorratslieferung an euer Dorf.',
-      createdAt: nowMs - 75 * min,
-      read: false,
-      outcome: 'info',
-      rewards: {
-        resources: {
-          meat: 450,
-          wood: 400,
-          stone: 350,
-          fur: 200,
-        },
-        items: [{ id: 'shaman_totem', label: 'Schamanen-Totem', quantity: 2 }],
-        claimed: false,
-      },
-      stats: [
-        { label: 'Event', value: 'Caldera-Erwachen' },
-        { label: 'Rang-Stufe', value: 'Meilenstein III', tone: 'good' },
-      ],
-      isSample: true,
-    },
-    {
-      id: 'sample_gather_basalt_quarry',
-      category: 'gather',
-      title: 'Sammelbericht: Basalt-Steinbruch (St. 3)',
-      sender: 'Sammeltrupp',
-      summary: '110 Stein erfolgreich abgebaut und ins Dorflager gebracht.',
-      body: 'Der Sammeltrupp ist wohlbehalten aus dem Basalt-Steinbruch zurückgekehrt. Die komplette Ader wurde ohne feindliche Störung abgebaut.',
-      createdAt: nowMs - 140 * min,
-      read: true,
-      outcome: 'info',
-      coordinates: { x: 332, y: 440, label: 'Basalt-Steinbruch' },
-      stats: [
-        { label: 'Ressource', value: '110 Stein', tone: 'good' },
-        { label: 'Sammeldauer', value: '01:20 Min' },
-        { label: 'Ausfälle', value: 'Keine' },
-      ],
-      isSample: true,
-    },
   ];
 }
 
@@ -639,29 +390,20 @@ function normalizeMailEntry(raw: MailEntry): MailEntry {
 }
 
 function loadFromStorage(): MailEntry[] {
-  if (typeof window === 'undefined') {
-    return createSampleMailboxEntries();
-  }
+  if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(MAILBOX_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return parsed
-          .map((item) => normalizeMailEntry(item as MailEntry))
-          .sort((a, b) => b.createdAt - a.createdAt);
-      }
-    }
-    const alreadySeeded = window.localStorage.getItem(MAILBOX_SEEDED_KEY) === '1';
-    if (!alreadySeeded) {
-      const samples = createSampleMailboxEntries();
-      window.localStorage.setItem(MAILBOX_STORAGE_KEY, JSON.stringify(samples));
-      window.localStorage.setItem(MAILBOX_SEEDED_KEY, '1');
-      return samples;
-    }
-    return [];
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    return (
+      parsed
+        .map((item) => normalizeMailEntry(item as MailEntry))
+        // Die früher mitgelieferten Beispiel-Briefe (mit Gratis-Belohnung) werden nicht mehr geladen
+        .filter((mail) => !mail.isSample && !mail.id.startsWith('sample_'))
+        .sort((x, y) => y.createdAt - x.createdAt)
+    );
   } catch {
-    return createSampleMailboxEntries();
+    return [];
   }
 }
 
@@ -671,7 +413,6 @@ function persistEntries(next: MailEntry[]): MailEntry[] {
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(MAILBOX_STORAGE_KEY, JSON.stringify(sorted));
-      window.localStorage.setItem(MAILBOX_SEEDED_KEY, '1');
     } catch {
       // ignore storage quota failures
     }

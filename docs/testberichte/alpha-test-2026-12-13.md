@@ -67,3 +67,4 @@ Neu gesehen (klein, noch offen): Im Handelsforum überlappen sich in der Anzeige
 161 fehlende Texte in allen 8 Sprachen ergänzt (`src/shared/i18nUiGaps.ts`), falsche Platzhalter wie `{cur}` korrigiert. Ein Test (`tests/uiTexts.test.ts`) meldet neue Lücken. Im Spiel angesehen: Vulkan-Fenster, Welt-Chat, Postfach (Deutsch).
 
 Neu gesehen (offen): Ein neues Postfach enthält erfundene Beispiel-Berichte, einer davon mit abholbaren Rohstoffen und 2 Schamanen-Totems.
+Behoben: Die Beispiel-Berichte samt Gratis-Belohnung werden nicht mehr angelegt und aus vorhandenen Postfächern entfernt (`tests/mailbox.test.ts`).
