@@ -130,6 +130,7 @@ import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
 import { sanitizeAvatar } from './src/shared/avatarRules.ts';
+import { chatAvatars } from './src/server/chatAuthors.ts';
 import { volcanoDefenseMail } from './src/server/serverReports.ts';
 import { MailboxFiles } from './src/server/mailboxFiles.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
@@ -226,6 +227,7 @@ async function startServer() {
   app.use('/api/v1/mailbox', createRateLimiter({ windowMs: 60_000, max: 60, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/rankings', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/alliances/chat', chatLimiter);
+  app.use('/api/v1/avatars/chat', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
 
   const server = http.createServer(app);
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
@@ -1135,6 +1137,22 @@ async function startServer() {
     res.json({ serverTimeMs: Date.now(), messages: worldStore.chatHistory.slice(-120) });
   });
 
+  // Profilbilder zu den Chat-Nachrichten, die der Anfragende sehen darf (Allianzchat nur der eigene).
+  app.get('/api/v1/avatars/chat', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Authentifizierung erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    const messages = [
+      ...worldStore.chatHistory.slice(-120),
+      ...(alliance ? worldStore.getAllianceChat(alliance.allianceId) : []),
+    ];
+    res.json({ ok: true, avatars: chatAvatars(messages, (uid) => worldStore.getAvatar(uid)) });
+  });
+
   app.post('/api/v1/chat', async (req, res) => {
     const identity = await verifyBearerHeader(req.headers.authorization);
     if (!identity) {
@@ -1153,7 +1171,8 @@ async function startServer() {
         ? body.messageId
         : `msg_${nowMs}_${Math.floor(Math.random() * 9999)}`,
       uid: identity.uid,
-      tribeName: sanitizeText(body.tribeName || 'Urzeit-Stamm', 28) || 'Urzeit-Stamm',
+      // Der Name kommt vom Server, damit niemand unter fremdem Namen schreiben kann.
+      tribeName: worldStore.settlements.get(identity.uid)?.tribeName || sanitizeText(body.tribeName || 'Urzeit-Stamm', 28) || 'Urzeit-Stamm',
       bonfireLevel: Math.max(1, Math.min(25, Math.floor(Number(body.bonfireLevel || 1)))),
       text,
       channel: 'world',

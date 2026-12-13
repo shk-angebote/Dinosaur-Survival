@@ -54,6 +54,7 @@ import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
 import { useTabSwipe } from '../hooks/useTabSwipe';
 import { RallyPanel } from './RallyPanel';
 import { AllianceEmblem, EmblemPicker } from './alliance/AllianceEmblem';
+import { PlayerAvatar, useChatAvatars } from './PlayerAvatar';
 import { AllianceMembersTab } from './alliance/AllianceMembersTab';
 import { AllianceOverviewTab } from './alliance/AllianceOverviewTab';
 import { AllianceSkillTreeTab } from './alliance/AllianceSkillTreeTab';
@@ -508,6 +509,11 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   }, [myAlliance, activeTab]);
 
   // Unread private chat tracking
+  const chatAvatars = useChatAvatars(
+    allianceChat.filter((m) => !m.isSystem).map((m) => m.uid),
+    open
+  );
+
   useEffect(() => {
     const newest = allianceChat.length > 0 ? allianceChat[allianceChat.length - 1] : null;
     if (!newest) {
@@ -2347,10 +2353,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                           >
                             <div className="ali-chat-meta">
                               <span className="ali-chat-sender">
-                                {!m.isSystem && myAlliance && isValidAllianceTag(myAlliance.tag)
-                                  ? `[${myAlliance.tag}] `
-                                  : ''}
-                                <span data-no-i18n>{m.tribeName}</span>
+                                {!m.isSystem && <PlayerAvatar avatar={chatAvatars[m.uid]} name={m.tribeName || '?'} size={22} />}
+                                <span data-no-i18n={m.isSystem ? undefined : true}>{m.tribeName}</span>
                                 {!m.isSystem && (
                                   <span
                                     className="ali-chat-rank mono"

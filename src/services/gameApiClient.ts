@@ -339,6 +339,10 @@ export async function postMailboxSync(
   return fetchJson('/api/v1/mailbox/sync', { method: 'POST', body: JSON.stringify(req) }, bearerToken);
 }
 
+export async function fetchChatAvatars(bearerToken: string): Promise<{ ok: boolean; avatars: Record<string, AvatarDTO> }> {
+  return fetchJson('/api/v1/avatars/chat', { method: 'GET' }, bearerToken);
+}
+
 export async function fetchRankings(serverId: string, bearerToken: string): Promise<RankingsResponse> {
   return fetchJson(`/api/v1/rankings?serverId=${encodeURIComponent(serverId)}`, { method: 'GET' }, bearerToken);
 }

@@ -96,6 +96,7 @@ import {
   fetchServerHealth,
   postSettlement,
   fetchRankings,
+  fetchChatAvatars,
   postAvatar,
   postMailboxSync,
   postSpawnRelocate,
@@ -878,6 +879,18 @@ class DinoMultiplayerBridge {
     if (!token) return null;
     try {
       return await fetchRankings(this.activeServerId, token);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Profilbilder zu den Chat-Nachrichten. Lädt vorher das eigene Bild hoch. */
+  async fetchChatAvatars(): Promise<Record<string, AvatarDTO> | null> {
+    await this.syncAvatar();
+    const token = await this.getAuthToken();
+    if (!token) return null;
+    try {
+      return (await fetchChatAvatars(token)).avatars;
     } catch {
       return null;
     }

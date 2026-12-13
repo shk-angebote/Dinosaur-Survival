@@ -3,43 +3,12 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { RANKING_KEYS, type AvatarDTO, type RankingEntryDTO, type RankingKey, type RankingsResponse } from '../shared/apiTypes';
+import { RANKING_KEYS, type RankingEntryDTO, type RankingKey, type RankingsResponse } from '../shared/apiTypes';
 import { getHeroDisplayName, useI18n } from '../shared/i18n';
 import { useTabSwipe } from '../hooks/useTabSwipe';
 import { SwipeableTabStrip } from './SwipeableTabStrip';
 import { AllianceEmblem } from './alliance/AllianceEmblem';
-import rexarImg from '../assets/images/hero_rexar_portrait_1795947594048.jpg';
-import aureliaImg from '../assets/images/hero_aurelia_portrait_1795947593952.jpg';
-import torvImg from '../assets/images/hero_torv_portrait_1795947595739.jpg';
-import seraImg from '../assets/images/hero_sera_portrait_1795947596183.jpg';
-import miraImg from '../assets/images/hero_mira_portrait_1795947597992.jpg';
-import valkorImg from '../assets/images/hero_valkor_portrait_1795947597791.jpg';
-import zaraImg from '../assets/images/hero_zara_portrait_1795960813354.jpg';
-import brakImg from '../assets/images/hero_brak_portrait_1795960813978.jpg';
-import kragImg from '../assets/images/hero_krag_portrait_1795960814573.jpg';
-
-const HERO_PORTRAITS: Record<string, string> = {
-  rexar: rexarImg,
-  aurelia: aureliaImg,
-  torv: torvImg,
-  sera: seraImg,
-  mira: miraImg,
-  valkor: valkorImg,
-  zara: zaraImg,
-  brak: brakImg,
-  krag: kragImg,
-};
-
-/** Profilbild, ohne Bild der Anfangsbuchstabe des Namens. */
-const Avatar: React.FC<{ avatar?: AvatarDTO; name: string }> = ({ avatar, name }) => {
-  const src = avatar?.type === 'upload' ? avatar.src : avatar ? HERO_PORTRAITS[avatar.heroId] : undefined;
-  return (
-    <span className="rank-avatar" aria-hidden="true">
-      {src ? <img src={src} alt="" /> : name.slice(0, 1).toUpperCase()}
-    </span>
-  );
-};
-
+import { PlayerAvatar } from './PlayerAvatar';
 export const RankingWidget: React.FC<{ visible: boolean }> = ({ visible }) => {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -85,7 +54,7 @@ export const RankingWidget: React.FC<{ visible: boolean }> = ({ visible }) => {
             <AllianceEmblem symbol={entry.emblem.symbol} size={18} />
           </span>
         ) : (
-          <Avatar avatar={data?.avatars[entry.id]} name={entry.name} />
+          <PlayerAvatar avatar={data?.avatars[entry.id]} name={entry.name} />
         )}
         <span className="rank-name">
           {entry.tag ? `[${entry.tag}] ` : ''}

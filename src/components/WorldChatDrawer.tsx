@@ -9,6 +9,7 @@ import {
   stripSharedReportToken,
 } from '../shared/mailboxStore';
 import { ChatSharedReportCard } from './ChatSharedReportCard';
+import { PlayerAvatar, useChatAvatars } from './PlayerAvatar';
 import { useI18n } from '../shared/i18n';
 
 interface WorldChatDrawerProps {
@@ -21,6 +22,7 @@ type ChatChannel = 'world' | 'server_events' | 'alliance';
 
 interface ChatPreviewLine {
   id: string;
+  uid?: string;
   tag?: string;
   sender: string;
   text: string;
@@ -98,6 +100,10 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
   );
 
   const totalUnread = unreadWorld + unreadServer + unreadAlliance;
+  const avatars = useChatAvatars(
+    [...worldMessages, ...(myAlliance ? allianceChat : [])].filter((m) => !m.isSystem).map((m) => m.uid),
+    open
+  );
 
   useEffect(() => {
     let rafId = 0;
@@ -230,6 +236,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
       const tag = allianceTagByUid.get(m.uid);
       items.push({
         id: `w:${m.messageId}`,
+        uid: m.uid,
         tag,
         sender: m.tribeName || 'Stamm',
         text: stripSharedReportToken(m.text),
@@ -254,7 +261,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
       for (const m of allianceChat) {
         items.push({
           id: `a:${m.messageId}`,
-          tag: m.isSystem || !myAllianceTag ? undefined : myAllianceTag,
+          uid: m.isSystem ? undefined : m.uid,
           sender: m.tribeName || myAlliance.name,
           text: stripSharedReportToken(m.text),
           channel: 'alliance',
@@ -266,7 +273,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
 
     items.sort((a, b) => a.createdAt - b.createdAt);
     return items.slice(-2);
-  }, [worldMessages, serverEventMessages, allianceChat, myAlliance, myAllianceTag, allianceTagByUid]);
+  }, [worldMessages, serverEventMessages, allianceChat, myAlliance, allianceTagByUid]);
 
   const handleSelectChannel = (nextChannel: ChatChannel) => {
     setChannel(nextChannel);
@@ -455,6 +462,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
                       : ''
                 }`}
               >
+                {line.uid && <PlayerAvatar avatar={avatars[line.uid]} name={line.sender} size={16} />}
                 {line.tag && <span className="mp-chat-preview-tag">[{line.tag}]</span>}{' '}
                 {line.channel !== 'server_events' && (
                   <span className="mp-chat-preview-name" data-no-i18n={line.isSystem ? undefined : true}>{line.sender}: </span>
@@ -595,8 +603,8 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
                   >
                     <div className="mp-chat-msg-meta">
                       <span className="mp-chat-sender">
-                        {!m.isSystem && myAllianceTag ? `[${myAllianceTag}] ` : ''}
-                        <span data-no-i18n>{m.tribeName}</span>{!m.tribeName && 'Stamm'}
+                        {!m.isSystem && <PlayerAvatar avatar={avatars[m.uid]} name={m.tribeName || '?'} size={22} />}
+                        <span data-no-i18n={m.isSystem ? undefined : true}>{m.tribeName}</span>{!m.tribeName && 'Stamm'}
                         {!m.isSystem && (
                           <span className="mp-chat-lvl" style={{ color: rMeta.color }}>
                             {' '}
@@ -633,8 +641,9 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
                 <div key={m.messageId} className={`mp-chat-msg${isMine ? ' is-mine' : ''}`}>
                   <div className="mp-chat-msg-meta">
                     <span className="mp-chat-sender">
+                      <PlayerAvatar avatar={avatars[m.uid]} name={m.tribeName || '?'} size={22} />
                       {tag ? `[${tag}] ` : ''}
-                      <span data-no-i18n>{m.tribeName}</span>{!m.tribeName && 'Stamm'}{' '}
+                      <span data-no-i18n={m.isSystem ? undefined : true}>{m.tribeName}</span>{!m.tribeName && 'Stamm'}{' '}
                       <span className="mp-chat-lvl">· Feuer St.{m.bonfireLevel || 1}</span>
                     </span>
                     <span className="mp-chat-lvl mono">{timeStr}</span>
