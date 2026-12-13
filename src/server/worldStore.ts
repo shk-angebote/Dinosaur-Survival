@@ -1,3 +1,5 @@
+import type { AvatarDTO } from '../shared/apiTypes.ts';
+import { sanitizeAvatar } from '../shared/avatarRules.ts';
 /**
  * Dauerhafte, atomare Server-Speicherung für die gemeinsame Dinosaurier-Weltkarte,
  * den Welt-Chat und serverseitige Spieler-Spielstände (überlebt Server-Neustarts).
@@ -94,6 +96,7 @@ interface PersistedWorldSnapshot {
   allianceChats?: Record<string, AllianceChatMessageDTO[]>;
   allianceNodes?: WorldAllianceNodeDTO[];
   economyLedgers?: Record<string, EconomyLedgerDTO>;
+  avatars?: Record<string, AvatarDTO>;
 }
 
 interface AllianceNodeSeed {
@@ -195,6 +198,7 @@ export class PersistentWorldStore {
   readonly playerSaves = new Map<string, PersistedPlayerSave>();
   /** Wirtschaftsbuch pro Spieler (M2b): maßgeblicher Rohstoffbestand. */
   readonly economyLedgers = new Map<string, EconomyLedgerDTO>();
+  readonly avatars = new Map<string, AvatarDTO>();
   readonly alliances = new Map<string, AllianceDTO>();
   readonly allianceChats = new Map<string, AllianceChatMessageDTO[]>();
   readonly allianceNodes = new Map<string, WorldAllianceNodeDTO>();
@@ -304,6 +308,12 @@ export class PersistentWorldStore {
         for (const [uid, rawLedger] of Object.entries(parsed.economyLedgers)) {
           const ledger = sanitizeLedger(rawLedger);
           if (ledger) this.economyLedgers.set(uid, ledger);
+        }
+      }
+      if (isCurrentResetSnapshot && parsed.avatars && typeof parsed.avatars === 'object') {
+        for (const [uid, raw] of Object.entries(parsed.avatars)) {
+          const avatar = sanitizeAvatar(raw);
+          if (avatar) this.avatars.set(uid, avatar);
         }
       }
       if (Array.isArray(parsed.trades)) {
@@ -480,6 +490,7 @@ export class PersistentWorldStore {
         allianceChats: allianceChatsObj,
         allianceNodes: Array.from(this.allianceNodes.values()),
         economyLedgers: ledgersObj,
+        avatars: Object.fromEntries(this.avatars),
       };
       this.persistence.save(JSON.stringify(payload));
     } catch (err) {
@@ -674,6 +685,16 @@ export class PersistentWorldStore {
     return save.economy;
   }
 
+  getAvatar(uid: string): AvatarDTO | undefined {
+    return this.avatars.get(uid);
+  }
+
+  setAvatar(uid: string, avatar: AvatarDTO | null): void {
+    if (avatar) this.avatars.set(uid, avatar);
+    else this.avatars.delete(uid);
+    this.schedulePersist();
+  }
+
   getEconomyLedger(uid: string): EconomyLedgerDTO | undefined {
     return this.economyLedgers.get(uid);
   }
@@ -710,6 +731,7 @@ export class PersistentWorldStore {
     const nowMs = Date.now();
     this.playerSaves.delete(uid);
     this.economyLedgers.delete(uid);
+    this.avatars.delete(uid);
 
     const completedMarchIds: string[] = [];
     for (const [marchId, march] of this.activeMarches.entries()) {
@@ -804,6 +826,11 @@ export class PersistentWorldStore {
       }
     }
 
+    const guestAvatar = this.avatars.get(guestUid);
+    if (guestAvatar) {
+      if (!this.avatars.has(verifiedUid)) this.avatars.set(verifiedUid, guestAvatar);
+      this.avatars.delete(guestUid);
+    }
     const guestLedger = this.economyLedgers.get(guestUid);
     if (guestLedger) {
       if (!this.economyLedgers.has(verifiedUid)) this.economyLedgers.set(verifiedUid, guestLedger);

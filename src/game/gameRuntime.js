@@ -21829,6 +21829,7 @@ export function initGameRuntime(hooks = {}) {
           } catch (_) {
             showToast('Profilbild konnte lokal nicht gespeichert werden (Speicher voll).', 'err');
           }
+          if (window.DinoMultiplayer) void window.DinoMultiplayer.syncAvatar(!avatarObj);
         }
 
         function resolveActiveProfileAvatarUrl() {

@@ -1,5 +1,6 @@
 import type {
   RankingsResponse,
+  AvatarDTO,
   AllianceChatMessageDTO,
   AllianceDTO,
   AllianceRank,
@@ -324,6 +325,10 @@ export async function postExplorationBattle(
     method: 'POST',
     body: JSON.stringify(req),
   });
+}
+
+export async function postAvatar(avatar: AvatarDTO | null, bearerToken: string): Promise<{ ok: boolean }> {
+  return fetchJson('/api/v1/player/avatar', { method: 'POST', body: JSON.stringify({ avatar }) }, bearerToken);
 }
 
 export async function fetchRankings(serverId: string, bearerToken: string): Promise<RankingsResponse> {

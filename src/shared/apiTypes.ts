@@ -1195,8 +1195,12 @@ export interface RankingListDTO {
   total: number;
 }
 
+export type AvatarDTO = { type: 'hero'; heroId: string } | { type: 'upload'; src: string };
+
 export interface RankingsResponse {
   ok: boolean;
   serverTimeMs: number;
+  /** Profilbilder der angezeigten Spieler (Schlüssel = Kennung). */
+  avatars: Record<string, AvatarDTO>;
   lists: Record<RankingKey, RankingListDTO>;
 }

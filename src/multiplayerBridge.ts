@@ -1,5 +1,6 @@
 import { ALLIANCE_CONTRIBUTION_PACKS } from './shared/allianceConfig';
 import { gameNow } from './game/gameClock';
+import { AVATAR_PIXELS } from './shared/avatarRules';
 import type { User } from 'firebase/auth';
 import {
   CLEAN_START_RESET_VERSION,
@@ -8,6 +9,7 @@ import {
   INITIAL_SETTLEMENT_TILE_X,
   INITIAL_SETTLEMENT_TILE_Y,
   type RankingsResponse,
+  type AvatarDTO,
   type AllianceChatMessageDTO,
   type AllianceDTO,
   type AllianceRank,
@@ -92,6 +94,7 @@ import {
   fetchServerHealth,
   postSettlement,
   fetchRankings,
+  postAvatar,
   postSpawnRelocate,
   postValidateBuild,
   postVolcanoAttack,
@@ -273,6 +276,20 @@ export interface EconomyAdapter {
 const SAVE_OWNER_KEY = 'glut_und_basalt_save_owner_uid';
 type SaveSyncResult = 'ready' | 'replaced' | 'wait' | 'failed';
 
+/** Profilbild aus dem Browser-Speicher (Schlüssel wie in gameRuntime.js), eigene Bilder verkleinert. */
+async function readLocalAvatar(): Promise<AvatarDTO | null> {
+  const saved = JSON.parse(localStorage.getItem('glut_basalt_profile_avatar_v1') || 'null');
+  if (saved?.type === 'hero') return { type: 'hero', heroId: String(saved.heroId) };
+  if (saved?.type !== 'upload' || typeof saved.src !== 'string') return null;
+  const img = new Image();
+  img.src = saved.src;
+  await img.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = AVATAR_PIXELS;
+  canvas.getContext('2d')?.drawImage(img, 0, 0, AVATAR_PIXELS, AVATAR_PIXELS);
+  return { type: 'upload', src: canvas.toDataURL('image/jpeg', 0.8) };
+}
+
 class DinoMultiplayerBridge {
   private callbacks: BridgeCallbacks = {};
   private firebaseUser: User | null = null;
@@ -303,6 +320,7 @@ class DinoMultiplayerBridge {
   private allianceNodesMap = new Map<string, WorldAllianceNodeDTO>();
   private myAlliance: AllianceDTO | null = null;
   private activeServerId: string = ALLIANCE_DEFAULT_SERVER_ID;
+  private sentAvatar = '';
   private allianceChatMap = new Map<string, AllianceChatMessageDTO>();
   private handledContestIds = new Set<string>();
   private chatMap = new Map<string, WorldChatMessageDTO>();
@@ -802,8 +820,29 @@ class DinoMultiplayerBridge {
     return this.activeServerId;
   }
 
+  /**
+   * Schickt das Profilbild (verkleinert) an den Server, damit andere es sehen.
+   * Ohne Bild wird nur bei `removed` gelöscht, sonst würde ein zweites Gerät es entfernen.
+   */
+  async syncAvatar(removed = false): Promise<void> {
+    try {
+      const avatar = await readLocalAvatar();
+      if (!avatar && !removed) return;
+      await this.ensureBootstrapped();
+      const token = await this.getAuthToken();
+      if (!token) return;
+      const signature = this.getSession().uid + JSON.stringify(avatar);
+      if (signature === this.sentAvatar) return;
+      const res = await postAvatar(avatar, token);
+      if (res.ok) this.sentAvatar = signature;
+    } catch {
+      // Ohne Server bleibt das Bild lokal, beim nächsten Öffnen wird es erneut versucht.
+    }
+  }
+
   async getRankings(): Promise<RankingsResponse | null> {
     await this.ensureBootstrapped();
+    await this.syncAvatar();
     const token = await this.getAuthToken();
     if (!token) return null;
     try {

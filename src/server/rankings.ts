@@ -1,7 +1,7 @@
 /**
  * Ranglisten (reine Funktionen). Alle Werte kommen aus dem Server-Buch, nie aus einer Anfrage.
  */
-import { RANKING_KEYS, type EconomyLedgerDTO, type RankingEntryDTO, type RankingKey, type RankingListDTO } from '../shared/apiTypes.ts';
+import { RANKING_KEYS, type AvatarDTO, type EconomyLedgerDTO, type RankingEntryDTO, type RankingKey, type RankingListDTO } from '../shared/apiTypes.ts';
 import { heroPower } from '../shared/combatPower.ts';
 import { HERO_ROSTER } from '../shared/heroRules.ts';
 import { playerPower } from '../shared/powerRules.ts';
@@ -12,6 +12,7 @@ export interface RankingPlayer {
   uid: string;
   name: string;
   ledger: EconomyLedgerDTO;
+  avatar?: AvatarDTO;
 }
 
 export interface RankingAlliance {
@@ -75,4 +76,13 @@ export function buildRankings(input: { players: RankingPlayer[]; alliances: Rank
   }
 
   return Object.fromEntries(RANKING_KEYS.map((k) => [k, toList(rows[k])])) as Record<RankingKey, RankingListDTO>;
+}
+
+/** Nur die Bilder der Spieler, die in einer Liste wirklich vorkommen. */
+export function rankingAvatars(lists: Record<RankingKey, RankingListDTO>, players: RankingPlayer[]): Record<string, AvatarDTO> {
+  const shown = new Set<string>();
+  for (const list of Object.values(lists)) for (const e of [...list.top, list.own]) if (e) shown.add(e.id);
+  const out: Record<string, AvatarDTO> = {};
+  for (const p of players) if (p.avatar && shown.has(p.uid)) out[p.uid] = p.avatar;
+  return out;
 }

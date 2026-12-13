@@ -128,8 +128,9 @@ import { bookRallyReturn, evaluateRallySquad, mergeReservations, rallyReservatio
 import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/settlementActions.ts';
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
+import { sanitizeAvatar } from './src/shared/avatarRules.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
-import { buildRankings, type RankingPlayer } from './src/server/rankings.ts';
+import { buildRankings, rankingAvatars, type RankingPlayer } from './src/server/rankings.ts';
 import { executeEconomyCommand } from './src/server/economyCommands.ts';
 import { settleTradeLedgers } from './src/server/economyTrade.ts';
 import type { AllianceTradePostDTO } from './src/shared/apiTypes.ts';
@@ -1712,12 +1713,30 @@ async function startServer() {
     const players: RankingPlayer[] = [];
     for (const settlement of worldStore.settlements.values()) {
       const ledger = worldStore.getEconomyLedger(settlement.uid);
-      if (ledger) players.push({ uid: settlement.uid, name: settlement.tribeName, ledger });
+      if (ledger) players.push({ uid: settlement.uid, name: settlement.tribeName, ledger, avatar: worldStore.getAvatar(settlement.uid) });
     }
     const alliances = Array.from(worldStore.alliances.values())
       .filter((a) => normalizeAllianceServerId(a.serverId) === serverId)
       .map((a) => ({ id: a.allianceId, name: a.name, tag: a.tag, memberUids: a.members.map((m) => m.uid) }));
-    res.json({ ok: true, serverTimeMs: Date.now(), lists: buildRankings({ players, alliances, viewerUid: identity.uid }) });
+    const lists = buildRankings({ players, alliances, viewerUid: identity.uid });
+    res.json({ ok: true, serverTimeMs: Date.now(), lists, avatars: rankingAvatars(lists, players) });
+  });
+
+  // Eigenes Profilbild für andere sichtbar machen. null entfernt es; die Kennung kommt nur aus dem Token.
+  app.post('/api/v1/player/avatar', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Authentifizierung erforderlich.' });
+      return;
+    }
+    const raw = (req.body as { avatar?: unknown } | undefined)?.avatar ?? null;
+    const avatar = sanitizeAvatar(raw);
+    if (raw !== null && !avatar) {
+      res.status(400).json({ ok: false, error: 'Ungültiges Profilbild.' });
+      return;
+    }
+    worldStore.setAvatar(identity.uid, avatar);
+    res.json({ ok: true });
   });
 
   // 17a. Allianz-Verzeichnis & Such-Tool (Name, [TAG], Anführer, Filter, Sortierung)
