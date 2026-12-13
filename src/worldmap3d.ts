@@ -1,5 +1,6 @@
 import { gameNow } from './game/gameClock';
 import * as THREE from 'three';
+import { BIOME_COLORS, biomeAt, scatterWorldPlants, type Biome } from './worldBiomes';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   getMarchSkinById,
@@ -225,7 +226,7 @@ function createContinentGroundTextures(maxAniso: number): {
   map: THREE.CanvasTexture;
   bumpMap: THREE.CanvasTexture;
 } {
-  const size = 1024;
+  const size = 2048;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -236,79 +237,69 @@ function createContinentGroundTextures(maxAniso: number): {
   bumpCanvas.height = size;
   const bCtx = bumpCanvas.getContext('2d')!;
 
-  // Exact volcanic earth color language matching village3d.ts
-  const baseGrad = ctx.createRadialGradient(size * 0.5, size * 0.5, size * 0.05, size * 0.5, size * 0.5, size * 0.62);
-  baseGrad.addColorStop(0.0, '#4f2414');
-  baseGrad.addColorStop(0.16, '#463327');
-  baseGrad.addColorStop(0.42, '#3a2d24');
-  baseGrad.addColorStop(0.75, '#2b221c');
-  baseGrad.addColorStop(1.0, '#1c1613');
-  ctx.fillStyle = baseGrad;
-  ctx.fillRect(0, 0, size, size);
-
-  bCtx.fillStyle = '#747474';
-  bCtx.fillRect(0, 0, size, size);
-
   let seed = 90210;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
 
-  // Biome patches: packed volcanic soil, ash meadows, mossy prehistoric glades, basalt plateaus
-  for (let i = 0; i < 240; i++) {
+  // Bodenfarben je Landschaft: erst grob berechnen, dann weich vergrößern
+  const small = document.createElement('canvas');
+  small.width = small.height = 400;
+  const sctx = small.getContext('2d')!;
+  const img = sctx.createImageData(400, 400);
+  for (let y = 0; y < 400; y++) {
+    for (let x = 0; x < 400; x++) {
+      const c = BIOME_COLORS[biomeAt(x * 3 + 1.5, y * 3 + 1.5)];
+      const k = 0.9 + rand() * 0.2;
+      img.data.set([c[0] * k, c[1] * k, c[2] * k, 255], (y * 400 + x) * 4);
+    }
+  }
+  sctx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(small, 0, 0, size, size);
+
+  bCtx.fillStyle = '#747474';
+  bCtx.fillRect(0, 0, size, size);
+
+  // Helle und dunkle Flecken
+  for (let i = 0; i < 1500; i++) {
     const x = rand() * size;
     const y = rand() * size;
-    const r = 18 + rand() * 58;
-    const distCenter = Math.hypot(x - size * 0.5, y - size * 0.5) / (size * 0.5);
-    const patchGrad = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
-    if (distCenter < 0.34) {
-      patchGrad.addColorStop(0, 'rgba(92, 49, 28, 0.38)');
-    } else if (i % 4 === 0) {
-      // Subtle prehistoric olive-ash valley tint
-      patchGrad.addColorStop(0, 'rgba(66, 74, 48, 0.24)');
-    } else if (i % 3 === 0) {
-      // Warm packed volcanic dirt (matching village clearings)
-      patchGrad.addColorStop(0, 'rgba(84, 64, 48, 0.34)');
-    } else {
-      patchGrad.addColorStop(0, 'rgba(34, 27, 23, 0.32)');
-    }
-    patchGrad.addColorStop(1, 'rgba(26, 21, 18, 0)');
-    ctx.fillStyle = patchGrad;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
+    const r = 8 + rand() * 38;
+    const tone = rand() > 0.5 ? '214, 190, 130' : '20, 18, 10';
+    const g = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
+    g.addColorStop(0, `rgba(${tone}, ${0.07 + rand() * 0.13})`);
+    g.addColorStop(1, `rgba(${tone}, 0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  // Organic volcanic soil & ash pebbles grain
-  for (let i = 0; i < 6500; i++) {
+  // Körnung
+  for (let i = 0; i < 46000; i++) {
     const x = rand() * size;
     const y = rand() * size;
-    const r = 0.9 + rand() * 3.8;
-    const shade = Math.floor(24 + rand() * 38);
-    ctx.fillStyle = `rgba(${shade + 15}, ${shade + 7}, ${shade}, ${0.09 + rand() * 0.14})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-
-    const bVal = Math.floor(86 + rand() * 82);
-    bCtx.fillStyle = `rgba(${bVal}, ${bVal}, ${bVal}, 0.18)`;
-    bCtx.beginPath();
-    bCtx.arc(x, y, r, 0, Math.PI * 2);
-    bCtx.fill();
+    const r = 0.8 + rand() * 2.6;
+    ctx.fillStyle = rand() > 0.5 ? `rgba(232, 214, 160, ${0.05 + rand() * 0.14})` : `rgba(16, 14, 8, ${0.08 + rand() * 0.18})`;
+    ctx.fillRect(x, y, r, r);
+    if (i % 4 === 0) {
+      const bVal = Math.floor(86 + rand() * 82);
+      bCtx.fillStyle = `rgba(${bVal}, ${bVal}, ${bVal}, 0.22)`;
+      bCtx.fillRect(x, y, r * 1.6, r * 1.6);
+    }
   }
 
   // Faint ancient volcanic trail network connecting outer valleys around the caldera
   ctx.save();
   ctx.strokeStyle = 'rgba(96, 74, 54, 0.32)';
-  ctx.lineWidth = 7;
+  ctx.lineWidth = 14;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.arc(size * 0.5, size * 0.5, size * 0.25, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.strokeStyle = 'rgba(84, 64, 48, 0.24)';
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 10;
   ctx.beginPath();
   ctx.arc(size * 0.5, size * 0.5, size * 0.39, 0, Math.PI * 2);
   ctx.stroke();
@@ -338,10 +329,10 @@ function createContinentGroundTextures(maxAniso: number): {
       ctx.lineTo(cx, cy);
     }
     ctx.strokeStyle = 'rgba(234, 88, 12, 0.48)';
-    ctx.lineWidth = 4.2;
+    ctx.lineWidth = 8.4;
     ctx.stroke();
     ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 3.2;
     ctx.stroke();
     ctx.restore();
   };
@@ -3051,55 +3042,48 @@ class WorldMap3DController implements WorldMap3DAPI {
       return (seed - 1) / 2147483646;
     };
 
-    const treePositions: { x: number; z: number; sc: number; rot: number }[] = [];
-    for (let i = 0; i < 650 && treePositions.length < 380; i++) {
-      const gx = 30 + rand() * (WORLD_GRID_COLS - 60);
-      const gy = 30 + rand() * (WORLD_GRID_ROWS - 60);
-      if (getStaticTileBlocked(gx, gy)) continue;
-      treePositions.push({
-        x: gx - HALF_WORLD,
-        z: gy - HALF_WORLD,
-        sc: 0.72 + rand() * 0.78,
-        rot: rand() * Math.PI * 2
-      });
-    }
+    const plants = scatterWorldPlants(this.isSoftGl ? 600 : 3200, this.isSoftGl ? 0 : 4200, getStaticTileBlocked);
+    const green = () => new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0.02, flatShading: true });
+    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.65, 1.0, 4.4, 5), mats.woodDark, plants.trees.length);
+    const crownsLow = new THREE.InstancedMesh(new THREE.ConeGeometry(3.8, 7.6, 6), green(), plants.trees.length);
+    const crownsHigh = new THREE.InstancedMesh(new THREE.ConeGeometry(2.6, 5.8, 6), green(), plants.trees.length);
+    const bushes = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.5, 0), green(), plants.bushes.length);
 
-    const trunkGeo = new THREE.CylinderGeometry(0.65, 1.0, 4.4, 5);
-    const crownLowGeo = new THREE.ConeGeometry(3.8, 7.6, 6);
-    const crownHighGeo = new THREE.ConeGeometry(2.6, 5.8, 6);
-
-    const trunks = new THREE.InstancedMesh(trunkGeo, mats.woodDark, treePositions.length);
-    const crownsLow = new THREE.InstancedMesh(crownLowGeo, mats.foliageDark, treePositions.length);
-    const crownsHigh = new THREE.InstancedMesh(crownHighGeo, mats.foliageOlive, treePositions.length);
-
-    for (let i = 0; i < treePositions.length; i++) {
-      const t = treePositions[i];
-      _dummy.position.set(t.x, 2.2 * t.sc, t.z);
+    plants.trees.forEach((t, i) => {
+      const x = t.x - HALF_WORLD;
+      const z = t.y - HALF_WORLD;
+      _dummy.position.set(x, 2.2 * t.scale, z);
       _dummy.rotation.set(0, t.rot, 0);
-      _dummy.scale.set(t.sc, t.sc, t.sc);
+      _dummy.scale.setScalar(t.scale);
       _dummy.updateMatrix();
       trunks.setMatrixAt(i, _dummy.matrix);
-
-      _dummy.position.set(t.x, 6.2 * t.sc, t.z);
+      _dummy.position.y = 6.2 * t.scale;
       _dummy.updateMatrix();
       crownsLow.setMatrixAt(i, _dummy.matrix);
-
-      _dummy.position.set(t.x, 9.8 * t.sc, t.z);
+      _dummy.position.y = 9.8 * t.scale;
       _dummy.updateMatrix();
       crownsHigh.setMatrixAt(i, _dummy.matrix);
+      // In Asche stehen verbrannte, sonst grüne Bäume
+      const burnt = biomeAt(t.x, t.y) === 'ash';
+      crownsLow.setColorAt(i, _color.setHSL(burnt ? 0.07 : 0.27 + t.shade * 0.07, burnt ? 0.15 : 0.42, 0.18 + t.shade * 0.08, THREE.SRGBColorSpace));
+      crownsHigh.setColorAt(i, _color.setHSL(burnt ? 0.07 : 0.24 + t.shade * 0.08, burnt ? 0.15 : 0.45, 0.26 + t.shade * 0.1, THREE.SRGBColorSpace));
+    });
 
-      const tint = 0.85 + (i % 5) * 0.07;
-      _color.setRGB(0.2 * tint, 0.28 * tint, 0.18 * tint);
-      crownsLow.setColorAt(i, _color);
+    const bushTone: Record<Biome, [number, number, number]> = { forest: [0.28, 0.4, 0.22], meadow: [0.2, 0.45, 0.34], steppe: [0.11, 0.45, 0.4], ash: [0.06, 0.1, 0.25] };
+    plants.bushes.forEach((b, i) => {
+      _dummy.position.set(b.x - HALF_WORLD, 0.6 * b.scale, b.y - HALF_WORLD);
+      _dummy.rotation.set(0, b.rot, 0);
+      _dummy.scale.set(b.scale, b.scale * 0.6, b.scale);
+      _dummy.updateMatrix();
+      bushes.setMatrixAt(i, _dummy.matrix);
+      const [h, sat, light] = bushTone[biomeAt(b.x, b.y)];
+      bushes.setColorAt(i, _color.setHSL(h + (b.shade - 0.5) * 0.05, sat, light + (b.shade - 0.5) * 0.12, THREE.SRGBColorSpace));
+    });
+
+    for (const mesh of [trunks, crownsLow, crownsHigh, bushes]) {
+      mesh.computeBoundingSphere();
+      scene.add(mesh);
     }
-    trunks.instanceMatrix.needsUpdate = true;
-    crownsLow.instanceMatrix.needsUpdate = true;
-    crownsHigh.instanceMatrix.needsUpdate = true;
-    if (crownsLow.instanceColor) crownsLow.instanceColor.needsUpdate = true;
-    trunks.computeBoundingSphere();
-    crownsLow.computeBoundingSphere();
-    crownsHigh.computeBoundingSphere();
-    scene.add(trunks, crownsLow, crownsHigh);
 
     // Instanced basalt boulders scattered across volcanic plains
     const rockPositions: { x: number; z: number; sx: number; sy: number; sz: number; rot: number }[] = [];
