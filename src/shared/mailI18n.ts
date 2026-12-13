@@ -4,6 +4,7 @@
  * Neue Berichtstexte: hier eine Zeile mit {platzhaltern} ergänzen (tests/mailI18n.test.ts prüft das).
  */
 import { getLanguage, type LanguageCode } from './i18n.ts';
+import { BUILDING_TEXT_ROWS } from './uiTextVillage.ts';
 
 const ORDER: LanguageCode[] = ['de', 'en', 'tr', 'fr', 'pl', 'nl', 'ko', 'zh'];
 
@@ -216,7 +217,7 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const exact = new Map<string, string[]>();
 const patterns: { regex: RegExp; names: string[]; row: string[]; weight: number }[] = [];
-for (const row of MAIL_TEXT_ROWS) {
+for (const row of [...BUILDING_TEXT_ROWS, ...MAIL_TEXT_ROWS]) {
   const parts = row[0].split(/\{(\w+)\}/);
   if (parts.length === 1) {
     exact.set(row[0], row);

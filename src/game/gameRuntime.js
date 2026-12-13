@@ -1,6 +1,7 @@
 /* eslint-disable */
 import { gameNow } from './gameClock';
 import { tm } from '../shared/mailI18n';
+import { watchTranslation } from '../shared/domI18n';
 import { isSettlementActionAvailable } from '../shared/settlementActions';
 import { rallyTroopDelta } from '../shared/rallyReturn';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
@@ -19853,6 +19854,8 @@ export function initGameRuntime(hooks = {}) {
 
         function renderAll() {
           if (!isShellMounted()) return;
+          // Fenster und Dorfansicht beim Anzeigen in die Spielsprache übersetzen.
+          watchTranslation(['detailPanel', 'mapNodes', 'villageQueueBar']);
           applyStaticTranslations();
           renderHUD();
           if (activeTab === 'village') renderVillageMap();
