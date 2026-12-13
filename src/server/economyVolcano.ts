@@ -49,3 +49,20 @@ export function evaluateVolcanoSquad(
   }
   return { ok: true, heroIds: ids, troops, power: volcanoSquadPower(ids, troops, ledger.heroes, ledger.gear, vipTroopPowerPct(ledger), isRuler) };
 }
+
+/** Beute für einen Sieg an der Zitadelle. */
+export const VOLCANO_LOOT = {
+  resources: { meat: 350, wood: 350, stone: 350 },
+  items: { goldenBones: 3, heroXp: 450 },
+} as const;
+
+/** Schreibt die Beute in das Buch und gibt sie für die Anzeige im Browser zurück. */
+export function bookVolcanoLoot(ledger: EconomyLedgerDTO): { resources: Record<'meat' | 'wood' | 'stone', number>; items: Record<string, number> } {
+  const resources = { ...VOLCANO_LOOT.resources };
+  const items: Record<string, number> = { ...VOLCANO_LOOT.items };
+  for (const [key, n] of Object.entries(resources)) ledger.resources[key as 'meat'] += n;
+  if (ledger.inventory) {
+    for (const [id, n] of Object.entries(items)) ledger.inventory[id] = (ledger.inventory[id] || 0) + n;
+  }
+  return { resources, items };
+}

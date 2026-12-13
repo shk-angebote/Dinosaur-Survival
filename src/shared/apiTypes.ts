@@ -793,6 +793,8 @@ export interface VolcanoAttackResponse {
   battle?: WorldVolcanoBattleLogDTO;
   /** Der Server bucht die Verluste des Angreifers selbst; der Browser zieht nichts ab. */
   casualtiesBooked?: boolean;
+  /** Beute bei einem Sieg, die der Server schon gebucht hat. */
+  loot?: { resources: Partial<Record<ResourceKey, number>>; items: Record<string, number> };
   volcano: WorldVolcanoStateDTO;
   serverTimeMs: number;
   error?: string;

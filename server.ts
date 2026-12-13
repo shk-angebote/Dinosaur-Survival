@@ -112,7 +112,7 @@ import { PersistentWorldStore, VOLCANO_GUARDIAN_POWER } from './src/server/world
 import type { WorldDinoDTO } from './src/shared/worldDinos.ts';
 import { overlayLedgerOnState } from './src/server/saveOverlay.ts';
 import { importMode } from './src/server/economyImport.ts';
-import { evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
+import { bookVolcanoLoot, evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { bossMarchMs } from './src/shared/bossRules.ts';
 import { heroMarchPct } from './src/shared/marchRules.ts';
@@ -1646,6 +1646,14 @@ async function startServer() {
       if (defenderUid !== identity.uid) mailboxes.deliver(defenderUid, volcanoDefenseMail(battle));
     }
 
+    // Die Beute bucht der Server, der Browser zeigt sie nur an
+    let loot: ReturnType<typeof bookVolcanoLoot> | undefined;
+    const winner = attackerWon && ECONOMY_AUTHORITY ? worldStore.getEconomyLedger(identity.uid) : undefined;
+    if (winner) {
+      loot = bookVolcanoLoot(winner);
+      worldStore.setEconomyLedger(identity.uid, winner);
+    }
+
     if (attackerWon) {
       // Eroberer-Soldaten & Helden bleiben im Vulkan stationiert, bis ein anderer Stamm sie vertreibt
       v.holderUid = identity.uid;
@@ -1715,6 +1723,7 @@ async function startServer() {
       defenderPower,
       battle,
       casualtiesBooked,
+      loot,
       volcano: v,
       serverTimeMs: nowMs,
     });

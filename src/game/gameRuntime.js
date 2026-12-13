@@ -8558,9 +8558,15 @@ export function initGameRuntime(hooks = {}) {
                   }
                   const casNote = cas ? formatCasualtyNote(cas) : '';
 
-                  addInventoryItem('goldenBones', 3, 'volcano_loot');
-                  addInventoryItem('heroXp', 450, 'volcano_loot');
-                  creditResources({ meat: 350, wood: 350, stone: 350 }, 'volcano_loot');
+                  if (resp.loot) {
+                    // Der Server hat die Beute schon gebucht (reason false = keine eigene Meldung)
+                    for (const [rk, n] of Object.entries(resp.loot.resources || {})) state.resources[rk] = (state.resources[rk] || 0) + n;
+                    for (const [itemId, n] of Object.entries(resp.loot.items || {})) addInventoryItem(itemId, n, false);
+                  } else {
+                    addInventoryItem('goldenBones', 3, 'volcano_loot');
+                    addInventoryItem('heroXp', 450, 'volcano_loot');
+                    creditResources({ meat: 350, wood: 350, stone: 350 }, 'volcano_loot');
+                  }
 
                   const g = ensureVolcanoGarrisonState();
                   const srv = resp.volcano;
