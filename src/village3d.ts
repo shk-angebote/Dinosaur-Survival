@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildGrassTufts, createGroundTexture, type GroundSpot } from './villageGround';
+import { createFireEffects } from './villageFire';
 import { VOLCANO, buildVillageScenery } from './villageScenery';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { getSettlementSkinById, normalizeSettlementSkinId } from './shared/settlementSkins';
@@ -1213,6 +1214,9 @@ function buildBonfire(mats: SharedMaterials): {
     brazierFlames.push(bf);
   }
 
+  const effects = createFireEffects();
+  group.add(effects.group);
+
   return {
     group,
     update: (t, _dt, _snap, g) => {
@@ -1223,6 +1227,7 @@ function buildBonfire(mats: SharedMaterials): {
       const sY = emberNorm * hotBoost * flicker;
 
       flameGroup.scale.set(sXZ, Math.max(0.2, sY), sXZ);
+      effects.update(t, emberNorm * hotBoost);
       flameOuter.rotation.y = t * 1.4;
       flameCore.rotation.y = -t * 2.1;
       flameMidL.rotation.z = 0.18 + Math.sin(t * 8.4) * 0.12;
@@ -2974,12 +2979,12 @@ class Village3DController implements Village3DAPI {
     this.camera = camera;
 
     // Warm-cool 3-point volcanic twilight lighting
-    const hemi = new THREE.HemisphereLight(0x9fb8d8, 0x3b2618, 0.72);
+    const hemi = new THREE.HemisphereLight(0x8ca8e0, 0x4a2c1a, 0.74);
     scene.add(hemi);
     this.hemiLight = hemi;
 
-    const key = new THREE.DirectionalLight(0xffd7b0, 1.48);
-    key.position.set(14, 24, 15);
+    const key = new THREE.DirectionalLight(0xffb873, 1.9);
+    key.position.set(19, 19, 11);
     key.castShadow = !this.isSoftGl;
     key.shadow.mapSize.set(1024, 1024);
     key.shadow.camera.near = 4;
@@ -2993,7 +2998,7 @@ class Village3DController implements Village3DAPI {
     scene.add(key);
     this.keyLight = key;
 
-    const rim = new THREE.DirectionalLight(0x88b4e6, 0.45);
+    const rim = new THREE.DirectionalLight(0x6f9ff0, 0.62);
     rim.position.set(-15, 12, -16);
     scene.add(rim);
 
@@ -3888,9 +3893,9 @@ class Village3DController implements Village3DAPI {
     }
 
     if (this.hemiLight && this.keyLight) {
-      _colorB.setHex(isColdStorm ? 0x7cb8e8 : isAshStorm ? 0xc28a62 : 0x9fb8d8);
+      _colorB.setHex(isColdStorm ? 0x7cb8e8 : isAshStorm ? 0xc28a62 : 0x8ca8e0);
       this.hemiLight.color.lerp(_colorB, Math.min(1, dt * 2.2));
-      this.keyLight.intensity = THREE.MathUtils.damp(this.keyLight.intensity, isAshStorm ? 1.15 : 1.48, 2.5, dt);
+      this.keyLight.intensity = THREE.MathUtils.damp(this.keyLight.intensity, isAshStorm ? 1.4 : 1.9, 2.5, dt);
     }
 
     // Animate visible buildings + hover polish + 3D model swap pop pulse
