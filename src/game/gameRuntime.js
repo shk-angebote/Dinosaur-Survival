@@ -112,6 +112,7 @@ import {
 } from '../shared/settlementSkins';
 import {
   hasPurchasedPermanentSecondBuildQueue,
+  OFFER_PACKAGES,
 } from '../shared/offersCatalog';
 import {
   SUPPORTED_LANGUAGES,
@@ -3123,6 +3124,9 @@ export function initGameRuntime(hooks = {}) {
         // Übernimmt Bauschleifen, Gebäudestufen und fertige Ausbauten vom Server (Antwort von Abgleich oder Befehl).
         function applyServerEconomy(resp) {
           if (!resp || !state) return;
+          // Shop: Käufe und Freigabe gehören dem Server
+          if (resp.shopPurchases) state.shopPurchases = { ...resp.shopPurchases };
+          if (typeof resp.shopEnabled === 'boolean') state.shopEnabled = resp.shopEnabled;
           mirrorVipDaily(resp);
           if (mirrorTroops(resp)) {
             saveState({ localOnly: true });
@@ -4371,6 +4375,8 @@ export function initGameRuntime(hooks = {}) {
 
         function isSecondBuildQueuePermanentUnlocked() {
           if (state?.isSecondBuildQueuePermanent) return true;
+          // Mit Server zählt nur, was der Server freigeschaltet hat
+          if (isServerManaged()) return false;
           const pid = typeof getImmutablePlayerId === 'function' ? getImmutablePlayerId() : mpWorld?.session?.uid;
           if (pid && hasPurchasedPermanentSecondBuildQueue(pid)) {
             if (state) state.isSecondBuildQueuePermanent = true;
@@ -26146,6 +26152,30 @@ export function initGameRuntime(hooks = {}) {
       } catch {
         // ignore refund failure
       }
+    },
+    // Shop-Fenster: Stand der Käufe; ohne Server (managed: false) läuft der Kauf wie bisher im Browser
+    getShopState() {
+      return {
+        managed: isServerManaged(),
+        enabled: state?.shopEnabled !== false,
+        purchases: { ...(state?.shopPurchases || {}) },
+        ownsPermanentQueue: Boolean(state?.isSecondBuildQueuePermanent),
+      };
+    },
+    async buyOffer(offerId) {
+      const resp = await runServerCommand({ type: 'shop_buy', targetId: offerId }, (r) => {
+        if (!r.ok) return;
+        // Der Server hat schon gebucht: hier nur nachziehen, ohne neue Gutschrift anzumelden
+        const pkg = OFFER_PACKAGES.find((p) => p.id === offerId);
+        for (const [rk, n] of Object.entries(pkg?.resources || {})) state.resources[rk] = (state.resources[rk] || 0) + Math.max(0, Math.floor(Number(n) || 0));
+        if (pkg?.sapphires > 0) addSapphires(pkg.sapphires, false);
+        for (const it of pkg?.items || []) addInventoryItem(it.id, it.quantity, false);
+        applyServerEconomy(r);
+        SoundFX.play('complete');
+        saveState();
+        renderAll();
+      });
+      return { ok: Boolean(resp.ok), code: resp.code, error: resp.ok ? undefined : describeCommandError(resp) };
     },
     grantMailboxRewards(payload) {
       try {

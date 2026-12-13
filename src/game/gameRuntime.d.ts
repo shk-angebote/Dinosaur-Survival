@@ -1,3 +1,4 @@
+import type { ShopState } from '../components/OffersShopWidget';
 export type ResourceKey = 'meat' | 'wood' | 'stone' | 'fur';
 
 export interface ResourceStock {
@@ -338,6 +339,8 @@ export interface GameRuntimeHandle {
   spendResources: (cost: Partial<ResourceStock>) => boolean;
   refundResources: (refund: Partial<ResourceStock>) => void;
   grantMailboxRewards: (payload: MailRewardGrantPayload) => void;
+  getShopState: () => ShopState;
+  buyOffer: (offerId: string) => Promise<{ ok: boolean; code?: string; error?: string }>;
   startAlliancePlacement: (kind: 'hq' | 'totem') => void;
   getRallyTroopSnapshot: () => RallyTroopSnapshot;
   reserveTroopsForRally: (rallyId: string, troops: RallyTroopsDTO) => RallyReservationResult;

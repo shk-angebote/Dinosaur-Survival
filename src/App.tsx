@@ -290,6 +290,9 @@ export default function App() {
     runtimeRef.current?.refundResources(refund);
   }, []);
 
+  const handleGetShopState = useCallback(() => runtimeRef.current?.getShopState(), []);
+  const handleBuyOffer = useCallback(async (offerId: string) => runtimeRef.current?.buyOffer(offerId), []);
+
   const handleGrantMailRewards = useCallback((payload: MailRewardGrantPayload) => {
     runtimeRef.current?.grantMailboxRewards(payload);
   }, []);
@@ -542,6 +545,8 @@ export default function App() {
         playerId={session.uid}
         externalOpenRequest={offersExternalOpen}
         onGrantRewards={handleGrantMailRewards}
+        getShopState={handleGetShopState}
+        onBuyOffer={handleBuyOffer}
         onPermanentSecondQueueUnlocked={handlePermanentSecondQueueUnlocked}
       />
       <AllianceDashboard

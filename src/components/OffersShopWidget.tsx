@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { MailRewardGrantPayload } from '../game/gameRuntime';
 import { useTabSwipe } from '../hooks/useTabSwipe';
@@ -11,6 +11,7 @@ import {
   isOfferPackageSoldOut,
   markOffersCatalogSeen,
   OFFER_PACKAGES,
+  SECOND_BUILD_QUEUE_OFFER_ID,
   OFFER_TABS,
   type OfferPackageDefinition,
   type OfferTabId,
@@ -24,7 +25,17 @@ export interface OffersExternalOpenRequest {
   nonce: number;
 }
 
+export interface ShopState {
+  /** Server führt das Konto: Er bucht Käufe und zählt die Kaufgrenzen. */
+  managed: boolean;
+  enabled: boolean;
+  purchases: Record<string, number>;
+  ownsPermanentQueue: boolean;
+}
+
 interface OffersShopWidgetProps {
+  getShopState?: () => ShopState | undefined;
+  onBuyOffer?: (offerId: string) => Promise<{ ok: boolean; code?: string; error?: string } | undefined>;
   visible?: boolean;
   playerId?: string | null;
   externalOpenRequest?: OffersExternalOpenRequest | null;
@@ -49,6 +60,8 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
   externalOpenRequest = null,
   onGrantRewards,
   onPermanentSecondQueueUnlocked,
+  getShopState,
+  onBuyOffer,
 }) => {
   const { lang, t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -62,9 +75,24 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
   const [highlightedPkgId, setHighlightedPkgId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
 
+  const [shopEnabled, setShopEnabled] = useState(true);
+  const [buying, setBuying] = useState(false);
+
+  /** Mit Server zählen dessen Käufe, sonst die im Browser gespeicherten. */
+  const refreshShop = useCallback(() => {
+    const shop = getShopState?.();
+    if (!shop?.managed) {
+      setShopEnabled(true);
+      setPurchaseCounts(getOfferPurchaseCounts(playerId));
+      return;
+    }
+    setShopEnabled(shop.enabled);
+    setPurchaseCounts({ ...shop.purchases, ...(shop.ownsPermanentQueue ? { [SECOND_BUILD_QUEUE_OFFER_ID]: 1 } : {}) });
+  }, [getShopState, playerId]);
+
   useEffect(() => {
-    setPurchaseCounts(getOfferPurchaseCounts(playerId));
-  }, [playerId]);
+    refreshShop();
+  }, [refreshShop, open, activeTab]);
 
   useEffect(() => {
     if (!visible) {
@@ -173,8 +201,32 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
   );
   const showHudBadge = hasUnseen || starterAvailableCount > 0;
 
-  const handleConfirmPurchase = () => {
-    if (!confirmPkg) return;
+  const handleConfirmPurchase = async () => {
+    if (!confirmPkg || buying) return;
+    if (getShopState?.()?.managed && onBuyOffer) {
+      const pkg = confirmPkg;
+      setBuying(true);
+      const res = await onBuyOffer(pkg.id);
+      setBuying(false);
+      setConfirmPkg(null);
+      refreshShop();
+      if (res?.ok) {
+        const sap = pkg.sapphires ?? 0;
+        // Das Bauschleifen-Paket enthält keine Saphire: dort reicht die Freischalt-Meldung
+        const text = pkg.unlocksSecondBuildQueue && sap === 0
+          ? t('offers.slot2Active')
+          : `„${pkg.title}“${t(pkg.unlocksSecondBuildQueue ? 'offers.feedback.successSlot2' : 'offers.feedback.successNormal', { sap })}`;
+        setFeedback({ tone: 'ok', text });
+        if (pkg.unlocksSecondBuildQueue) onPermanentSecondQueueUnlocked?.();
+      } else {
+        const text =
+          res?.code === 'shop_unavailable' ? t('offers.unavailable')
+          : res?.code === 'sold_out' ? t('offers.feedback.limitReached', { title: pkg.title })
+          : res?.error || t('offers.unavailable');
+        setFeedback({ tone: 'err', text });
+      }
+      return;
+    }
     const result = executeOfferTestPurchase({
       playerId,
       packageId: confirmPkg.id,
@@ -422,8 +474,8 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                         <span className="offers-proto-hint">{t('offers.directCreditHint')}</span>
                         <button
                           type="button"
-                          className={`offers-buy-btn${soldOut ? ' is-disabled' : ''}`}
-                          disabled={soldOut}
+                          className={`offers-buy-btn${soldOut || !shopEnabled ? ' is-disabled' : ''}`}
+                          disabled={soldOut || !shopEnabled}
                           onClick={() => {
                             setFeedback(null);
                             setConfirmPkg(pkg);
@@ -431,7 +483,9 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                         >
                           {soldOut
                             ? t('offers.alreadyBought')
-                            : t('offers.buyBtn', { price: pkg.priceLabel })}
+                            : !shopEnabled
+                              ? t('offers.unavailable')
+                              : t('offers.buyBtn', { price: pkg.priceLabel })}
                         </button>
                       </div>
                     </article>

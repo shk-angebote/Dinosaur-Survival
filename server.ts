@@ -711,7 +711,8 @@ async function startServer() {
           })
         );
       }
-      res.json(result.response);
+      // Sagt dem Shop-Fenster, ob Kaufen (ohne Bezahlung, nur Testbetrieb) erlaubt ist
+      res.json({ ...result.response, shopEnabled: testShopAllowed() });
     } catch (err) {
       console.error('[economy/sync] Fehler:', err);
       res.status(500).json({ ok: false, error: 'Wirtschafts-Abgleich fehlgeschlagen.' });
@@ -838,7 +839,7 @@ async function startServer() {
             }
             return false;
           },
-          allowTestShop: process.env.NODE_ENV !== 'production' || process.env.ENABLE_TEST_SHOP === 'true',
+          allowTestShop: testShopAllowed(),
           allowAdminGiftCodes: process.env.NODE_ENV !== 'production' || process.env.ENABLE_ADMIN_GIFT_CODES === 'true',
         },
         Date.now(),
@@ -3335,6 +3336,7 @@ async function startServer() {
   });
 
   /** Alles, was außer Jagd und Sammeln gebunden ist: Vulkan-Besatzung und Rallye-Truppen. */
+  const testShopAllowed = () => process.env.NODE_ENV !== 'production' || process.env.ENABLE_TEST_SHOP === 'true';
   const villageTile = (uid: string) => {
     const s = worldStore.settlements.get(uid);
     return { tileX: s?.tileX ?? INITIAL_SETTLEMENT_TILE_X, tileY: s?.tileY ?? INITIAL_SETTLEMENT_TILE_Y };
