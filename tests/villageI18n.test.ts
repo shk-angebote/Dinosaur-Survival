@@ -53,6 +53,7 @@ test('Gebaeudetexte: 8 Sprachen mit denselben Platzhaltern', () => {
 
 test('die Fenster werden beim Anzeigen uebersetzt', () => {
   const src = fs.readFileSync('src/game/gameRuntime.js', 'utf8');
+  assert.match(src, /translateLabels\('appShell'\)/);
   const ids = src.match(/watchTranslation\(\[([^\]]*)\]/)![1];
   for (const id of ['detailPanel', 'mapNodes', 'heroesContainer', 'inventoryContainer', 'wildernessContainer', 'tab-worldmap', 'centerModalContent', 'battleModalContent']) {
     assert.ok(ids.includes(`'${id}'`), id);

@@ -1,7 +1,7 @@
 /* eslint-disable */
 import { gameNow } from './gameClock';
 import { tm } from '../shared/mailI18n';
-import { watchTranslation } from '../shared/domI18n';
+import { translateLabels, watchTranslation } from '../shared/domI18n';
 import { isSettlementActionAvailable } from '../shared/settlementActions';
 import { rallyTroopDelta } from '../shared/rallyReturn';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
@@ -19858,6 +19858,7 @@ export function initGameRuntime(hooks = {}) {
           watchTranslation(['detailPanel', 'mapNodes', 'villageQueueBar', 'villageNotifyBar', 'heroesContainer', 'inventoryContainer',
             'wildernessContainer', 'tab-worldmap', 'centerModalContent', 'battleModalContent']);
           applyStaticTranslations();
+          translateLabels('appShell');
           renderHUD();
           if (activeTab === 'village') renderVillageMap();
           else if (activeTab === 'worldmap') renderWorldMap();

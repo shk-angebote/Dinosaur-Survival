@@ -158,3 +158,55 @@ Soldaten-Salve
 — Kritischer Treffer!
 5 fängt den Stoß ab!
 5 greift mit „5“ an (5 Schaden).
+Asche-Compsognathus
+Beutejäger
+Fernkampf-Helden und Steinschleuderer dezimieren das Rudel aus sicherer Distanz.
+Glutklauen-Raptor
+Raubsaurier
+Ein Tank-Held mit Dinoreitern fängt den tödlichen Sprungangriff ab.
+Schwefel-Dilophosaurus
+Spucker
+Schnelle Nahkampf-Helden und Keulenschwinger unterbrechen seine Angriffe.
+Basalt-Stegosaurus
+Gepanzert
+Fernkämpfer umgehen die tödliche Reichweite seines Stachelschwanzes.
+Obsidian-Triceratops
+Bollwerk
+Nahkampf-Flankenangriffe durchbrechen den schweren Frontschild.
+Magma-Ankylosaurus
+Festung
+Präzise Fernkampf-Salven treffen die ungeschützten Gelenke.
+Lavastrom-Spinosaurus
+Apex-Jäger
+Ein starker Tank mit vollem 3-Helden-Trupp hält seinem Dauerangriff stand.
+Caldera-Tyrannosaurus
+Urzeit-König
+Nur ein komplett gerüsteter 3-Klassen-Trupp (Tank + Nahkampf + Fernkampf) bezwingt den Urzeit-König.
+Flinkes Rudel
+Schneller Flankenangriff
+Scharfe Sprungklauen
+Hohe Krit-Treffer
+Ätzender Schwefel-Speichel
+Fernkampf-Störung
+Obsidian-Rückenplatten
+Schwerer Stachelschwanz
+Dreifach-Hornsturm
+Massiver Nackenschild
+Vulkangestein-Panzer
+Erdbeben-Keulenschwanz
+Glühendes Rückensegel
+Reißende Kiefer-Kombo
+Königs-Brüllen
+Knochenbrecher-Biss
+Unbändige Ausdauer
+Meine Siedlung
+5 / 5 (nächste St. 5)
+5× St.5+ (5 frei)
+Ausgebildete Soldaten (5 gewählt)
+Fleisch (5–5)
+Fell (5–5)
+Urzeit-Knochen (5)
+Ausrüstungskiste (5)
+Level 5 · Beutejäger
+St.5
+Mit einem Fernkampf-Helden im Trupp gibt es einen Konter-Bonus. Soldaten gehen in der Erkundung nicht verloren. Helden und Soldaten auf Märschen sind nicht verfügbar.

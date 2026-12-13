@@ -1,0 +1,125 @@
+Ungültiger Beschleuniger.
+5 ist nicht mehr vorrätig.
+5 passt nicht zu diesem Vorgang.
+Kein aktiver Gebäude-Ausbau zum Beschleunigen.
+Keine aktive Technologie-Forschung zum Beschleunigen.
+Keine aktive Truppen-Ausbildung zum Beschleunigen.
+Keine aktive Heilung im Krankenzelt zum Beschleunigen.
+Kein aktiver Vorgang zum Beschleunigen.
+Beschleunigt.
+Wird beim Server ausgeführt …
+5 (St. 5) fertiggestellt! Überschuss erstattet: 5
+5 erreicht Stufe 5! (+1 Knochen, +Saphire)
+Forschung „5“ abgeschlossen! Überschuss erstattet: 5
+Forschung „5“ abgeschlossen! (+1 Knochen, +5 Saphire)
+Ausbildung fertig: +5 5! Überschuss erstattet: 5
+Ausbildung fertig: +5 5!
+Krankenzelt: 5 Einheiten geheilt! Überschuss erstattet: 5
+Krankenzelt: 5 Einheiten vollständig genesen!
+Abgeschlossen! Überschuss erstattet: 5
+Ausrüstungs-Filter und Sortierung
+5★ Max
+Max. Lv. 5/5
+Aktives Ritual-Item · Friedhof St. 5 · 5× verfügbar
+Aktives Ritual-Item · 5× im Inventar
+Friedhof erforderlich
+5× Totem
+Um gefallene Krieger mit einem
+wiederzubeleben, muss der
+Friedhof
+im Dorf errichtet sein.
+Aktuell warten
+auf ihre Wiedererweckung.
+Friedhof errichten →
+Voraussetzung: 5
+Krankenzelt St. 1
+Gewählt: 5 / 5 gefallen
+Gefallene (Friedhof St. 5)
+Einheiten wählen (5 / 5 pro Totem)
+Wiederbelebung auslösen
+Wiederbelebte Krieger kehren sofort kampfbereit in dein Stammesheer zurück. Ein Ausbau des Friedhofs erhöht die Kapazität pro Totem (+3 Einheiten/Stufe).
+Einheiten auswählen
+1× Schamanen-Totem einsetzen (5 Einh. wiederbeleben)
+Alle mit 5× Schamanen-Totems wiederbeleben
+Schließt sofort ab · Erstattung: 5
+Schließt Vorgang sofort ab
+Bestand:
+Verbleibende Zeit
+Allgemeine Beschleuniger
+Abgeschlossen: 5
+Erforscht: 5
+5 Expedition(en) zurückgekehrt
+5 Sammeltrupp(s) von der Weltkarte geliefert
++5 neue(r) Bewohner
+Ressourcen
+Log
+✓ Erhalten
+Tag 5
+Tägliche Login-Belohnung
+Sichere dir jeden Tag beim ersten Spielstart Saphire und wertvolle Ressourcen-Pakete für dein Dorf.
+Aktueller Login-Tag
+Tag 5 / 7 (5 gesamt)
+5 Saphire
+(im Rucksack einlösbar).
+Bereit zum Abholen
+Heute bereits abgeholt ✓
+Belohnung abholen (+5 Saphire & Pakete)
+Rucksack öffnen
+Weiter ins Dorf
+Feuer
+Ausbau läuft
+Gratis fertig
+Leere Fläche
+6×6 Bauplatz frei für Siedlungs-Teleport
+Siedlung teleportieren
+✓ 6×6 Fläche frei (36/36 Kacheln)
+Grid [240, 940]
+Ziehe die 6×6-Vorschau über das Raster oder tippe ein Ziel an · Karte bleibt verschieb- & zoombar.
+Abbrechen
+Teleportieren
+✓ 15×15 Bauplatz gültig
+Tippe oder ziehe das 15×15 Allianz-Gebietsfeld auf der Karte · umschlossene Allianz-Sammelstellen sammeln automatisch fürs Allianz-Lager.
+Jetzt errichten
+Weltkarte
+Helden
+Inventar
+Gebäude
+Ressourcenübersicht
+Spielerprofil & Einstellungen öffnen
+Spielerprofil und Einstellungen öffnen
+Spielerprofilbild
+Fleisch (Nahrung)
+Holz (Bau & Brennstoff)
+Stein (Bau & Werkzeuge)
+Fell (Isolierung & Kleidung)
+Saphire (Statt Beschleuniger für Sofort-Abschluss)
+Bewohner: Frei / Gesamt
+Gesamte Kampfkraft anzeigen
+VIP-System & Boni öffnen
+VIP-System und Boni öffnen
+Stammesprofil öffnen
+3D Dorf-Ansicht
+Animierte 3D-Urzeit-Siedlung
+Auf Signalfeuer zentrieren
+Urzeit-Weltkarte
+Animierte 3D-Urzeit-Weltkarte (1200×1200)
+Vulkanische Urzeit-Weltkarte (1200×1200)
+Auf meine Siedlung zentrieren
+Tippen zum Springen (1200×1200)
+Weltkarten-Zoom
+Hineinzoomen
+Herauszoomen
+Gesamtübersicht (1200×1200)
+Gesamtübersicht
+Wildnis-Sammelstelle Infofenster
+Stammes-Helden
+Lager-Inventar
+Wildnis und Expeditionen
+Allianz-Dashboard
+Hauptnavigation
+Jagdkampf-Animation und Kampf-Log
+Persistente Urzeit-Siedlung im Schatten vulkanischer Asche-Nächte
+Neuer Stamm bereit am Großen Signalfeuer
+Siedlung betreten
+Gebäude antippen · Arbeiter zuweisen · Feuer-Glut sichern
+Ashvale Tribes Logo

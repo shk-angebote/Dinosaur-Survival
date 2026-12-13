@@ -166,6 +166,58 @@ Jagdtrupp|Hunting squad|Av ekibi|Chasseurs|Oddział łowiecki|Jachtgroep|사냥�
 — Kritischer Treffer!|— critical hit!|— kritik vuruş!|— coup critique !|— trafienie krytyczne!|— voltreffer!|— 치명타!|——暴击！
 {name} fängt den Stoß ab!|{name} blocks the blow!|{name} darbeyi karşıladı!|{name} encaisse le coup !|{name} przyjmuje cios!|{name} vangt de klap op!|{name}이(가) 공격을 막아냄!|{name}挡下了攻击！
 {name} greift mit „{name2}“ an ({num} Schaden).|{name} attacks with “{name2}” ({num} damage).|{name} “{name2}” ile saldırıyor ({num} hasar).|{name} attaque avec « {name2} » ({num} dégâts).|{name} atakuje „{name2}” ({num} obrażeń).|{name} valt aan met “{name2}” ({num} schade).|{name}의 “{name2}” 공격 ({num} 피해).|{name}使用“{name2}”进攻（{num}伤害）。
+Asche-Compsognathus|Ash compsognathus|Kül compsognathus’u|Compsognathus des cendres|Popielny kompsognat|Ascompsognathus|잿빛 콤프소그나투스|灰烬美颌龙
+Glutklauen-Raptor|Emberclaw raptor|Kor pençeli raptor|Raptor griffe-de-braise|Raptor o żarzących szponach|Gloedklauwraptor|불씨발톱 랩터|烬爪迅猛龙
+Schwefel-Dilophosaurus|Sulphur dilophosaurus|Kükürt dilophosaurus|Dilophosaure soufré|Siarkowy dilofozaur|Zwaveldilophosaurus|유황 딜로포사우루스|硫磺双脊龙
+Basalt-Stegosaurus|Basalt stegosaurus|Bazalt stegosaurus|Stégosaure de basalte|Bazaltowy stegozaur|Basaltstegosaurus|현무암 스테고사우루스|玄武岩剑龙
+Obsidian-Triceratops|Obsidian triceratops|Obsidyen triceratops|Tricératops d’obsidienne|Obsydianowy triceratops|Obsidiaantriceratops|흑요석 트리케라톱스|黑曜石三角龙
+Magma-Ankylosaurus|Magma ankylosaurus|Magma ankylosaurus|Ankylosaure de magma|Magmowy ankylozaur|Magma-ankylosaurus|마그마 안킬로사우루스|岩浆甲龙
+Lavastrom-Spinosaurus|Lava-flow spinosaurus|Lav akıntısı spinosaurus|Spinosaure de lave|Lawowy spinozaur|Lavaspinosaurus|용암류 스피노사우루스|熔流棘龙
+Caldera-Tyrannosaurus|Caldera tyrannosaurus|Kaldera tyrannosaurus|Tyrannosaure de la caldeira|Tyranozaur z kaldery|Calderatyrannosaurus|칼데라 티라노사우루스|火山口暴龙
+Beutejäger|Scavenger hunter|Ganimet avcısı|Chapardeur|Łupieżca|Buitjager|약탈자|掠食者
+Raubsaurier|Predator|Yırtıcı|Prédateur|Drapieżnik|Roofsaurus|포식자|猛兽
+Spucker|Spitter|Tükürücü|Cracheur|Plujący|Spuger|독 뱉기|喷毒者
+Gepanzert|Armoured|Zırhlı|Cuirassé|Opancerzony|Gepantserd|장갑|装甲
+Bollwerk|Bulwark|Kale duvarı|Rempart|Przedmurze|Bolwerk|방벽|壁垒
+Festung|Fortress|Hisar|Forteresse|Twierdza|Vesting|요새|堡垒
+Apex-Jäger|Apex hunter|Zirve avcısı|Superprédateur|Szczytowy łowca|Toppredator|최상위 포식자|顶级猎手
+Urzeit-König|Primal king|İlkel kral|Roi primordial|Pradawny król|Oerkoning|원시의 왕|远古之王
+Flinkes Rudel|Nimble pack|Çevik sürü|Meute agile|Zwinne stado|Vlugge roedel|날쌘 무리|敏捷群体
+Schneller Flankenangriff|Fast flank attack|Hızlı kanat saldırısı|Attaque de flanc rapide|Szybki atak z flanki|Snelle flankaanval|빠른 측면 공격|快速侧袭
+Scharfe Sprungklauen|Sharp leaping claws|Keskin sıçrama pençeleri|Griffes bondissantes|Ostre szpony w skoku|Scherpe springklauwen|날카로운 도약 발톱|锋利跳爪
+Hohe Krit-Treffer|Strong critical hits|Güçlü kritik vuruş|Coups critiques puissants|Mocne trafienia krytyczne|Zware voltreffers|강한 치명타|高暴击
+Ätzender Schwefel-Speichel|Corrosive sulphur spit|Aşındırıcı kükürt salyası|Crachat de soufre corrosif|Żrąca siarkowa ślina|Bijtend zwavelspeeksel|부식성 유황 침|腐蚀硫磺唾液
+Fernkampf-Störung|Disrupts ranged units|Menzilli birlikleri bozar|Gêne les tireurs|Zakłóca strzelców|Stoort schutters|원거리 방해|干扰远程
+Obsidian-Rückenplatten|Obsidian back plates|Obsidyen sırt plakaları|Plaques d’obsidienne|Obsydianowe płyty|Obsidiaanrugplaten|흑요석 등판|黑曜石背板
+Schwerer Stachelschwanz|Heavy spiked tail|Ağır dikenli kuyruk|Lourde queue à pointes|Ciężki kolczasty ogon|Zware stekelstaart|무거운 가시 꼬리|沉重尾刺
+Dreifach-Hornsturm|Triple horn charge|Üçlü boynuz hücumu|Charge à trois cornes|Szarża trzech rogów|Drievoudige hoornstoot|삼중 뿔 돌진|三角冲锋
+Massiver Nackenschild|Massive neck frill|Dev boyun kalkanı|Énorme collerette|Potężna kryza|Enorm nekschild|거대한 목 방패|巨型颈盾
+Vulkangestein-Panzer|Volcanic rock armour|Volkanik kaya zırhı|Armure de roche volcanique|Pancerz ze skał wulkanicznych|Pantser van vulkaangesteente|화산암 갑옷|火山岩护甲
+Erdbeben-Keulenschwanz|Quake club tail|Deprem topuz kuyruk|Queue-massue sismique|Ogon-maczuga|Bevende knotsstaart|지진 곤봉 꼬리|震地尾锤
+Glühendes Rückensegel|Glowing back sail|Kızıl sırt yelkeni|Voile dorsale ardente|Żarzący się żagiel|Gloeiend rugzeil|빛나는 등 돛|炽热背帆
+Reißende Kiefer-Kombo|Tearing jaw combo|Parçalayıcı çene serisi|Enchaînement de mâchoires|Seria kłapnięć szczęk|Verscheurende kaakcombo|물어뜯기 연속기|撕咬连击
+Königs-Brüllen|King’s roar|Kral kükremesi|Rugissement royal|Królewski ryk|Koningsgebrul|왕의 포효|王者咆哮
+Knochenbrecher-Biss|Bone-crushing bite|Kemik kıran ısırık|Morsure broie-os|Ugryzienie łamiące kości|Bottenkrakende beet|뼈 분쇄 물기|碎骨撕咬
+Unbändige Ausdauer|Untamed stamina|Tükenmez güç|Endurance indomptable|Nieposkromiona wytrzymałość|Ontembaar uithoudingsvermogen|끝없는 지구력|无尽耐力
+Fernkampf-Helden und Steinschleuderer dezimieren das Rudel aus sicherer Distanz.|Ranged heroes and slingers thin the pack from a safe distance.|Menzilli kahramanlar ve sapancılar sürüyü uzaktan azaltır.|Héros à distance et frondeurs déciment la meute de loin.|Strzelcy i procarze przerzedzają stado z bezpiecznej odległości.|Afstandshelden en slingeraars dunnen de roedel veilig uit.|원거리 영웅과 투석병이 안전한 거리에서 무리를 줄입니다.|远程英雄和投石兵可在安全距离削减兽群。
+Ein Tank-Held mit Dinoreitern fängt den tödlichen Sprungangriff ab.|A tank hero with dino riders stops the deadly leap.|Dino binicili bir tank kahraman ölümcül sıçramayı durdurur.|Un héros tank avec des cavaliers bloque le bond mortel.|Bohater-tank z jeźdźcami powstrzyma śmiertelny skok.|Een tankheld met dinoruiters vangt de dodelijke sprong op.|탱커 영웅과 공룡 기수가 치명적인 도약을 막습니다.|坦克英雄配恐龙骑兵可拦下致命扑击。
+Schnelle Nahkampf-Helden und Keulenschwinger unterbrechen seine Angriffe.|Fast melee heroes and clubmen interrupt its attacks.|Hızlı yakın dövüş kahramanları ve topuzcular saldırısını keser.|Des héros rapides et des massiers interrompent ses attaques.|Szybcy wojownicy i maczugnicy przerywają jego ataki.|Snelle nabijhelden en knotsvechters onderbreken zijn aanvallen.|빠른 근접 영웅과 곤봉병이 공격을 끊습니다.|快速近战英雄和棍棒兵可打断其攻击。
+Fernkämpfer umgehen die tödliche Reichweite seines Stachelschwanzes.|Ranged units stay outside the reach of its spiked tail.|Menzilli birlikler dikenli kuyruğun erişimi dışında kalır.|Les tireurs restent hors de portée de sa queue.|Strzelcy trzymają się poza zasięgiem ogona.|Schutters blijven buiten bereik van de stekelstaart.|원거리 병사는 가시 꼬리의 사거리를 피합니다.|远程单位可避开其尾刺范围。
+Nahkampf-Flankenangriffe durchbrechen den schweren Frontschild.|Melee flank attacks get past the heavy front shield.|Yakın dövüş kanat saldırıları ağır ön kalkanı aşar.|Les attaques de flanc contournent le lourd bouclier.|Ataki z flanki przełamują ciężką tarczę.|Flankaanvallen omzeilen het zware frontschild.|근접 측면 공격이 두꺼운 앞 방패를 뚫습니다.|近战侧袭可突破厚重的正面盾。
+Präzise Fernkampf-Salven treffen die ungeschützten Gelenke.|Precise ranged volleys hit the unprotected joints.|İsabetli atışlar korumasız eklemleri vurur.|Des salves précises touchent les articulations.|Celne salwy trafiają w odsłonięte stawy.|Precieze salvo’s raken de onbeschermde gewrichten.|정확한 원거리 사격이 드러난 관절을 맞힙니다.|精准齐射可命中无防护的关节。
+Ein starker Tank mit vollem 3-Helden-Trupp hält seinem Dauerangriff stand.|A strong tank in a full 3-hero squad withstands its onslaught.|Üç kahramanlı ekipte güçlü bir tank saldırısına dayanır.|Un tank solide dans un trio complet tient le choc.|Mocny tank w pełnej trójce wytrzyma jego napór.|Een sterke tank in een vol trio houdt stand.|영웅 3명 부대의 강한 탱커가 맹공을 버팁니다.|三英雄满编中的强力坦克可顶住其猛攻。
+Nur ein komplett gerüsteter 3-Klassen-Trupp (Tank + Nahkampf + Fernkampf) bezwingt den Urzeit-König.|Only a fully equipped squad of all three classes (tank + melee + ranged) can beat the primal king.|İlkel kralı yalnız tam donanımlı üç sınıflı ekip (tank + yakın + menzilli) yener.|Seule une troupe complète des trois classes (tank + mêlée + distance) vainc le roi.|Tylko w pełni uzbrojony oddział trzech klas pokona pradawnego króla.|Alleen een volledig uitgeruste groep met alle drie klassen verslaat de oerkoning.|세 병종(탱커+근접+원거리)을 모두 갖춘 부대만 원시의 왕을 이깁니다.|只有装备齐全的三兵种队伍（坦克+近战+远程）能击败远古之王。
+Meine Siedlung|My settlement|Yerleşimim|Mon village|Moja osada|Mijn dorp|내 거점|我的据点
+{num} / {num2} (nächste St. {num3})|{num} / {num2} (next Lv. {num3})|{num} / {num2} (sonraki Sv. {num3})|{num} / {num2} (prochain niv. {num3})|{num} / {num2} (następny poz. {num3})|{num} / {num2} (volgende nv. {num3})|{num} / {num2} (다음 Lv.{num3})|{num} / {num2}（下一级{num3}）
+{num}× St.{num2}+ ({num3} frei)|{num}× Lv.{num2}+ ({num3} free)|{num}× Sv.{num2}+ ({num3} boş)|{num}× niv.{num2}+ ({num3} libres)|{num}× poz.{num2}+ ({num3} wolnych)|{num}× nv.{num2}+ ({num3} vrij)|Lv.{num2}+ {num}명 (여유 {num3})|{num2}级以上{num}名（空闲{num3}）
+Ausgebildete Soldaten ({num} gewählt)|Trained soldiers ({num} chosen)|Eğitimli askerler ({num} seçildi)|Soldats formés ({num} choisis)|Wyszkoleni żołnierze (wybrano {num})|Getrainde soldaten ({num} gekozen)|훈련된 병사 ({num}명 선택)|受训士兵（已选{num}）
+Urzeit-Knochen|Primal bones|İlkel kemik|Os primitifs|Pradawne kości|Oerbotten|원시 뼈|远古骨头
+Ausrüstungskiste|Gear chest|Ekipman sandığı|Coffre d’équipement|Skrzynia ekwipunku|Uitrustingskist|장비 상자|装备宝箱
+{name} ({num}–{num2})|{name} ({num}–{num2})|{name} ({num}–{num2})|{name} ({num} à {num2})|{name} ({num}–{num2})|{name} ({num}–{num2})|{name} ({num}~{num2})|{name}（{num}–{num2}）
+{name} ({num})|{name} ({num})|{name} ({num})|{name} (× {num})|{name} ({num})|{name} ({num})|{name} ({num})|{name}（{num}）
+Level {num} · {name}|Level {num} · {name}|Seviye {num} · {name}|Niveau {num} · {name}|Poziom {num} · {name}|Niveau {num} · {name}|{num}레벨 · {name}|{num}级 · {name}
+St.{num}|Lv.{num}|Sv.{num}|Niv.{num}|Poz.{num}|Nv.{num}|Lv.{num}|{num}级
+Mit einem {name}-Helden im Trupp gibt es einen Konter-Bonus. Soldaten gehen in der Erkundung nicht verloren. Helden und Soldaten auf Märschen sind nicht verfügbar.|A {name} hero in the squad gives a counter bonus. Soldiers are not lost while exploring. Heroes and soldiers on marches are unavailable.|Ekipte {name} kahramanı karşı bonusu verir. Askerler keşifte kaybolmaz. Yürüyüştekiler kullanılamaz.|Un héros {name} donne un bonus de contre. Les soldats ne sont pas perdus en exploration. Les unités en marche sont indisponibles.|Bohater typu {name} daje premię kontry. Żołnierze nie giną w zwiadzie. Oddziały w marszu są niedostępne.|Een {name}-held geeft een counterbonus. Soldaten gaan niet verloren bij verkennen. Wie op mars is, is niet beschikbaar.|{name} 영웅이 있으면 상성 보너스를 받습니다. 병사는 탐험에서 잃지 않습니다. 행군 중인 영웅·병사는 쓸 수 없습니다.|队伍中有{name}英雄可获得克制加成。士兵在探索中不会损失。行军中的英雄和士兵不可用。
 `;
 
 export const WILD_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

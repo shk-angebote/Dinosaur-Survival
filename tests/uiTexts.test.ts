@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { tm } from '../src/shared/mailI18n.ts';
 import { WORLD_TEXT_ROWS } from '../src/shared/uiTextWorld.ts';
 import { WILD_TEXT_ROWS } from '../src/shared/uiTextWild.ts';
+import { MISC_TEXT_ROWS } from '../src/shared/uiTextMisc.ts';
 
 // Je Datei in tests/fixtures: aus dem Programmtext gesammelte Anzeigetexte (Zahlen als 5).
 const files = fs.readdirSync('tests/fixtures').filter((f) => /^ui-.*\.txt$/.test(f));
@@ -17,7 +18,7 @@ for (const file of files) {
 
 test('Textzeilen: 8 Sprachen mit denselben Platzhaltern', () => {
   const holes = (s: string) => (s.match(/\{\w+\}/g) || []).sort().join();
-  for (const row of [...WORLD_TEXT_ROWS, ...WILD_TEXT_ROWS]) {
+  for (const row of [...WORLD_TEXT_ROWS, ...WILD_TEXT_ROWS, ...MISC_TEXT_ROWS]) {
     assert.equal(row.length, 8, row[0]);
     assert.ok(row.every(Boolean), row[0]);
     for (const cell of row) assert.equal(holes(cell), holes(row[0]), `${row[0]} -> ${cell}`);

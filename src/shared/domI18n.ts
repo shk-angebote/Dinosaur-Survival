@@ -60,3 +60,26 @@ export function watchTranslation(ids: string[]): void {
     }).observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
   }
 }
+
+const labels = new WeakMap<Element, Record<string, { original: string; applied: string }>>();
+
+/**
+ * Nur die Beschriftungen (Tooltips, Vorlesetexte) des festen Spielrahmens. Der deutsche
+ * Ausgangstext wird gemerkt, damit ein Sprachwechsel erneut übersetzen kann.
+ */
+export function translateLabels(id: string): void {
+  const root = document.getElementById(id);
+  if (!root) return;
+  for (const el of [root, ...root.querySelectorAll('[title], [aria-label], [placeholder], [alt]')]) {
+    const known = labels.get(el) || {};
+    for (const name of [...ATTRS, 'alt']) {
+      const value = el.getAttribute(name);
+      if (!value) continue;
+      const original = known[name]?.applied === value ? known[name].original : value;
+      const applied = translated(original);
+      known[name] = { original, applied };
+      if (applied !== value) el.setAttribute(name, applied);
+    }
+    labels.set(el, known);
+  }
+}
