@@ -4,6 +4,7 @@ import {
   openSharedReportInModal,
   type SharedReportPayload,
 } from '../shared/mailboxStore';
+import { localizeMail, tm } from '../shared/mailI18n';
 
 export interface ChatSharedReportCardProps {
   report: SharedReportPayload;
@@ -16,10 +17,11 @@ function formatNumDe(val: number): string {
 }
 
 export const ChatSharedReportCard: React.FC<ChatSharedReportCardProps> = ({
-  report,
+  report: rawReport,
   onJumpToCoordinates,
   onOpenReport,
 }) => {
+  const report = localizeMail(rawReport);
   const isScout = report.reportType === 'scout' || Boolean(report.scoutDetail);
   const scout = report.scoutDetail;
   const combat = report.combatDetail;
@@ -31,9 +33,9 @@ export const ChatSharedReportCard: React.FC<ChatSharedReportCardProps> = ({
 
   const handleOpen = () => {
     if (onOpenReport) {
-      onOpenReport(report);
+      onOpenReport(rawReport);
     }
-    openSharedReportInModal(report);
+    openSharedReportInModal(rawReport);
   };
 
   const handleCoordClick = (e: React.MouseEvent) => {
@@ -66,19 +68,19 @@ export const ChatSharedReportCard: React.FC<ChatSharedReportCardProps> = ({
             handleOpen();
           }
         }}
-        title="Tippen, um den vollständigen Spähbericht zu öffnen"
+        title={tm('Tippen, um den vollständigen Spähbericht zu öffnen')}
         className="group mt-1.5 flex w-full cursor-pointer flex-col gap-2 rounded-xl border border-sky-400/45 bg-gradient-to-br from-[#142534]/95 via-[#121c26]/95 to-[#120e0b]/95 p-2.5 text-left shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition-all hover:border-sky-300/80 hover:brightness-110 active:scale-[0.99]"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-1.5 rounded-md border border-sky-400/40 bg-sky-950/70 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-sky-200">
             <span>🔭</span>
-            <span>Spähbericht</span>
+            <span>{tm('Spähbericht')}</span>
           </div>
 
           <button
             type="button"
             onClick={handleCoordClick}
-            title={`Auf Weltkarte zeigen (X:${coords.x} Y:${coords.y})`}
+            title={`${tm('Auf Weltkarte zeigen')} (X:${coords.x} Y:${coords.y})`}
             className="mono inline-flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-bold text-amber-200 transition-colors hover:bg-amber-500/30 hover:text-white"
           >
             <span>📍</span>
@@ -94,17 +96,17 @@ export const ChatSharedReportCard: React.FC<ChatSharedReportCardProps> = ({
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-xs font-extrabold text-amber-50">
-              Ziel: {targetDisplay}
+              {tm('Ziel')}: {targetDisplay}
             </div>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-stone-300">
               <span>
-                Macht: <strong className="mono text-amber-200">{formatNumDe(scout.power)}</strong>
+                {tm('Macht')}: <strong className="mono text-amber-200">{formatNumDe(scout.power)}</strong>
               </span>
               <span>
-                Barrikade: <strong className="mono text-sky-200">St. {scout.barricadeLevel}</strong>
+                {tm('Barrikade')}: <strong className="mono text-sky-200">{tm(`St. ${scout.barricadeLevel}`)}</strong>
               </span>
               <span>
-                Truppen: <strong className="mono text-stone-100">{formatNumDe(scout.totalTroops)}</strong>
+                {tm('Truppen')}: <strong className="mono text-stone-100">{formatNumDe(scout.totalTroops)}</strong>
               </span>
             </div>
           </div>
@@ -112,10 +114,10 @@ export const ChatSharedReportCard: React.FC<ChatSharedReportCardProps> = ({
 
         <div className="flex items-center justify-between gap-2 border-t border-sky-400/20 pt-1.5 text-[11px]">
           <span className="mono truncate text-[10px] text-stone-400">
-            Plünderbar: {formatNumDe(totalPlunder)} · {formatFullMailDateTime(report.createdAt)}
+            {tm('Plünderbar')}: {formatNumDe(totalPlunder)} · {formatFullMailDateTime(report.createdAt)}
           </span>
           <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-sky-400/50 bg-sky-500/20 px-2 py-0.5 text-[11px] font-extrabold text-sky-100 group-hover:bg-sky-500/35 group-hover:text-white">
-            <span>Bericht öffnen</span>
+            <span>{tm('Bericht öffnen')}</span>
             <span>›</span>
           </span>
         </div>
@@ -129,12 +131,12 @@ export const ChatSharedReportCard: React.FC<ChatSharedReportCardProps> = ({
     ? combat.attacker.allianceTag
       ? `[${combat.attacker.allianceTag}] ${combat.attacker.name}`
       : combat.attacker.name
-    : 'Angreifer';
+    : tm('Angreifer');
   const defName = combat
     ? combat.defender.allianceTag
       ? `[${combat.defender.allianceTag}] ${combat.defender.name}`
       : combat.defender.name
-    : 'Verteidiger';
+    : tm('Verteidiger');
 
   return (
     <div
@@ -147,7 +149,7 @@ export const ChatSharedReportCard: React.FC<ChatSharedReportCardProps> = ({
           handleOpen();
         }
       }}
-      title="Tippen, um den vollständigen Kampfbericht zu öffnen"
+      title={tm('Tippen, um den vollständigen Kampfbericht zu öffnen')}
       className={`group mt-1.5 flex w-full cursor-pointer flex-col gap-2 rounded-xl border p-2.5 text-left shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition-all hover:brightness-110 active:scale-[0.99] ${
         isVictory
           ? 'border-amber-400/55 bg-gradient-to-br from-[#331f13]/95 via-[#22150e]/95 to-[#120c09]/95 hover:border-amber-300/85'
@@ -164,7 +166,7 @@ export const ChatSharedReportCard: React.FC<ChatSharedReportCardProps> = ({
             }`}
           >
             <span>{isDefender ? '🛡️' : '⚔️'}</span>
-            <span>{report.title || 'Kampfbericht'}</span>
+            <span>{report.title || tm('Kampfbericht')}</span>
           </span>
           <span
             className={`rounded px-1.5 py-0.5 text-[10px] font-black uppercase ${
@@ -173,14 +175,14 @@ export const ChatSharedReportCard: React.FC<ChatSharedReportCardProps> = ({
                 : 'bg-red-500/25 text-red-300'
             }`}
           >
-            {isVictory ? 'SIEG' : 'NIEDERLAGE'}
+            {isVictory ? tm('SIEG') : tm('NIEDERLAGE')}
           </span>
         </div>
 
         <button
           type="button"
           onClick={handleCoordClick}
-          title={`Auf Weltkarte zeigen (X:${coords.x} Y:${coords.y})`}
+          title={`${tm('Auf Weltkarte zeigen')} (X:${coords.x} Y:${coords.y})`}
           className="mono inline-flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-bold text-amber-200 transition-colors hover:bg-amber-500/30 hover:text-white"
         >
           <span>📍</span>
@@ -208,7 +210,7 @@ export const ChatSharedReportCard: React.FC<ChatSharedReportCardProps> = ({
           {combat ? (
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-stone-300">
               <span>
-                Schwadron:{' '}
+                {tm('Schwadron')}:{' '}
                 <strong className="mono text-sky-200">
                   {formatNumDe(combat.attacker.squadTotal)}
                 </strong>{' '}
@@ -218,13 +220,13 @@ export const ChatSharedReportCard: React.FC<ChatSharedReportCardProps> = ({
                 </strong>
               </span>
               <span>
-                Verluste:{' '}
+                {tm('Verluste')}:{' '}
                 <strong className="mono text-red-300">
                   {formatNumDe(combat.attacker.fallen)}/{formatNumDe(combat.defender.fallen)}
                 </strong>
               </span>
               <span>
-                Verletzt:{' '}
+                {tm('Verletzt')}:{' '}
                 <strong className="mono text-amber-200">
                   {formatNumDe(combat.attacker.injured)}/{formatNumDe(combat.defender.injured)}
                 </strong>
@@ -247,7 +249,7 @@ export const ChatSharedReportCard: React.FC<ChatSharedReportCardProps> = ({
               : 'border-red-400/55 bg-red-500/20 text-red-100 group-hover:bg-red-500/35 group-hover:text-white'
           }`}
         >
-          <span>Bericht öffnen</span>
+          <span>{tm('Bericht öffnen')}</span>
           <span>›</span>
         </span>
       </div>

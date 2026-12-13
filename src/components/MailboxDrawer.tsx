@@ -24,6 +24,7 @@ import {
 import { MailboxCombatReportView } from './MailboxCombatReportView';
 import { MailboxScoutReportView } from './MailboxScoutReportView';
 import { useI18n } from '../shared/i18n';
+import { localizeMail, tm } from '../shared/mailI18n';
 
 export interface MailboxRewardGrantPayload {
   resources: Partial<ResourceStock>;
@@ -187,11 +188,11 @@ function summarizeRewardText(
   const parts: string[] = [];
   for (const rk of ['meat', 'wood', 'stone', 'fur'] as ResourceKey[]) {
     const amt = Math.floor(Number(resources[rk] || 0));
-    if (amt > 0) parts.push(`+${formatDeNum(amt)} ${RESOURCE_MAIL_LABELS[rk]}`);
+    if (amt > 0) parts.push(tm(`+${formatDeNum(amt)} ${RESOURCE_MAIL_LABELS[rk]}`));
   }
-  if (sapphires > 0) parts.push(`+${formatDeNum(sapphires)} Saphire`);
+  if (sapphires > 0) parts.push(tm(`+${formatDeNum(sapphires)} Saphire`));
   if (itemCount > 0) {
-    parts.push(`+${formatDeNum(itemCount)} ${itemCount === 1 ? 'Gegenstand' : 'Gegenstände'}`);
+    parts.push(tm(`+${formatDeNum(itemCount)} ${itemCount === 1 ? 'Gegenstand' : 'Gegenstände'}`));
   }
   return parts.join(', ');
 }
@@ -351,7 +352,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
     if (!res.ok) {
       setStatusNotice({
         kind: 'warn',
-        text: res.reason || 'Belohnung konnte nicht eingesammelt werden.',
+        text: tm(res.reason || 'Belohnung konnte nicht eingesammelt werden.'),
       });
       return;
     }
@@ -371,7 +372,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
     );
     setStatusNotice({
       kind: 'ok',
-      text: summary ? `Belohnung eingesammelt: ${summary}.` : 'Belohnung eingesammelt.',
+      text: tm(summary ? `Belohnung eingesammelt: ${summary}.` : 'Belohnung eingesammelt.'),
     });
   };
 
@@ -397,14 +398,14 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
       );
       setStatusNotice({
         kind: 'ok',
-        text: `Alle Nachrichten gelesen & ${res.claimedCount} ${
+        text: tm(`Alle Nachrichten gelesen & ${res.claimedCount} ${
           res.claimedCount === 1 ? 'Belohnung' : 'Belohnungen'
-        } abgeholt${summary ? ` (${summary})` : ''}.`,
+        } abgeholt${summary ? ` (${summary})` : ''}.`),
       });
     } else {
       setStatusNotice({
         kind: 'ok',
-        text: 'Alle Nachrichten als gelesen markiert.',
+        text: tm('Alle Nachrichten als gelesen markiert.'),
       });
     }
   };
@@ -423,7 +424,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
     if (!res.ok) {
       setStatusNotice({
         kind: 'warn',
-        text: res.reason || 'Nachricht konnte nicht gelöscht werden.',
+        text: tm(res.reason || 'Nachricht konnte nicht gelöscht werden.'),
       });
       return;
     }
@@ -435,7 +436,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
       setOpenedFromChat(false);
       setOpen(false);
     } else {
-      setStatusNotice({ kind: 'ok', text: 'Nachricht gelöscht.' });
+      setStatusNotice({ kind: 'ok', text: tm('Nachricht gelöscht.') });
     }
   };
 
@@ -444,7 +445,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
     if (res.removedCount <= 0) {
       setStatusNotice({
         kind: 'warn',
-        text: 'Keine gelesenen Nachrichten (ohne Stern oder offene Belohnung) zum Löschen.',
+        text: tm('Keine gelesenen Nachrichten (ohne Stern oder offene Belohnung) zum Löschen.'),
       });
       return;
     }
@@ -454,9 +455,9 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
     }
     setStatusNotice({
       kind: 'ok',
-      text: `${res.removedCount} gelesene ${
+      text: tm(`${res.removedCount} gelesene ${
         res.removedCount === 1 ? 'Nachricht' : 'Nachrichten'
-      } gelöscht.`,
+      } gelöscht.`),
     });
   };
 
@@ -482,7 +483,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
       setSelectedId(saved.id);
       setStatusNotice({
         kind: 'ok',
-        text: 'Geteilter Bericht im Postfach unter „Stern“ gespeichert.',
+        text: tm('Geteilter Bericht im Postfach unter „Stern“ gespeichert.'),
       });
       return;
     }
@@ -491,8 +492,8 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
     setStatusNotice({
       kind: 'ok',
       text: willBeStarred
-        ? 'Nachricht im Tab „Stern“ gespeichert.'
-        : 'Stern-Markierung entfernt.',
+        ? tm('Nachricht im Tab „Stern“ gespeichert.')
+        : tm('Stern-Markierung entfernt.'),
     });
   };
 
@@ -508,13 +509,13 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
         if (res && res.ok === false) {
           setStatusNotice({
             kind: 'warn',
-            text: res.error || 'Bericht konnte nicht im Welt-Chat geteilt werden.',
+            text: res.error || tm('Bericht konnte nicht im Welt-Chat geteilt werden.'),
           });
           return;
         }
         setStatusNotice({
           kind: 'ok',
-          text: 'Bericht als klickbare Karte im Welt-Chat geteilt!',
+          text: tm('Bericht als klickbare Karte im Welt-Chat geteilt!'),
         });
         return;
       }
@@ -525,21 +526,21 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
         if (res && res.ok === false) {
           setStatusNotice({
             kind: 'warn',
-            text: res.error || 'Bericht konnte nicht im Allianz-Chat geteilt werden.',
+            text: res.error || tm('Bericht konnte nicht im Allianz-Chat geteilt werden.'),
           });
           return;
         }
         setStatusNotice({
           kind: 'ok',
-          text: 'Bericht als klickbare Karte im Allianz-Chat geteilt!',
+          text: tm('Bericht als klickbare Karte im Allianz-Chat geteilt!'),
         });
         return;
       }
       const cleanCopy = stripSharedReportToken(text);
       await navigator.clipboard?.writeText(cleanCopy);
-      setStatusNotice({ kind: 'ok', text: 'Bericht in die Zwischenablage kopiert!' });
+      setStatusNotice({ kind: 'ok', text: tm('Bericht in die Zwischenablage kopiert!') });
     } catch {
-      setStatusNotice({ kind: 'ok', text: `Geteilt: ${stripSharedReportToken(text)}` });
+      setStatusNotice({ kind: 'ok', text: tm(`Geteilt: ${stripSharedReportToken(text)}`) });
     }
   };
 
@@ -616,7 +617,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
           className="fixed inset-0 z-[1350] flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Nachrichten und Berichte"
+          aria-label={tm('Nachrichten und Berichte')}
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               setSelectedId(null);
@@ -651,10 +652,10 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                   }}
                   aria-label={
                     openedFromChat
-                      ? 'Zurück zum Chat'
+                      ? tm('Zurück zum Chat')
                       : selectedMail
-                        ? 'Zurück zur Nachrichtenliste'
-                        : 'Postfach schließen'
+                        ? tm('Zurück zur Nachrichtenliste')
+                        : tm('Postfach schließen')
                   }
                   className="flex h-8 w-9 items-center justify-center rounded-lg border border-amber-400/45 bg-gradient-to-b from-[#3b2518] to-[#21150e] text-amber-200 shadow-sm transition-transform hover:brightness-110 active:scale-95"
                 >
@@ -692,7 +693,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                   setOpenedFromChat(false);
                   setOpen(false);
                 }}
-                aria-label="Schließen"
+                aria-label={tm('Schließen')}
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-700 bg-[#221813] text-stone-300 transition-colors hover:border-amber-400/50 hover:text-white"
               >
                 <svg
@@ -715,7 +716,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
               <div
                 className="grid grid-cols-5 gap-1 border-b border-amber-500/30 bg-[#1a130e] px-2 pt-2"
                 role="tablist"
-                aria-label="Nachrichten-Kategorien"
+                aria-label={tm('Nachrichten-Kategorien')}
               >
                 {tabs.map((tab) => {
                   const active = activeTab === tab.id;
@@ -802,13 +803,13 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                                     : 'font-extrabold text-amber-50'
                                 }`}
                               >
-                                {mail.title}
+                                {tm(mail.title)}
                               </span>
                               <div className="flex shrink-0 items-center gap-1.5">
                                 {mail.starred && (
                                   <span
                                     className="text-xs text-amber-400"
-                                    title="Mit Stern markiert"
+                                    title={tm('Mit Stern markiert')}
                                   >
                                     ★
                                   </span>
@@ -821,14 +822,14 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                                 {!mail.read && (
                                   <span
                                     className="h-2.5 w-2.5 rounded-full bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.9)]"
-                                    title="Ungelesen"
+                                    title={tm('Ungelesen')}
                                   />
                                 )}
                               </div>
                             </div>
 
                             <p className="mt-0.5 truncate text-xs font-medium text-stone-300/90">
-                              {mail.summary}
+                              {tm(mail.summary)}
                             </p>
 
                             <div className="mono mt-1 text-[11px] font-semibold text-amber-200/60 tabular-nums">
@@ -877,7 +878,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => handleStepMail(-1)}
-                      aria-label="Vorherige Nachricht"
+                      aria-label={tm('Vorherige Nachricht')}
                       className="fixed left-[max(12px,calc(50%-252px))] top-1/2 z-20 flex h-9 w-7 -translate-y-1/2 items-center justify-center rounded-lg border border-amber-400/50 bg-[#271a12]/90 text-sm font-black text-amber-200 shadow-lg hover:bg-[#382519]"
                     >
                       ‹
@@ -888,7 +889,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                       <button
                         type="button"
                         onClick={() => handleStepMail(1)}
-                        aria-label="Nächste Nachricht"
+                        aria-label={tm('Nächste Nachricht')}
                         className="fixed right-[max(12px,calc(50%-252px))] top-1/2 z-20 flex h-9 w-7 -translate-y-1/2 items-center justify-center rounded-lg border border-amber-400/50 bg-[#271a12]/90 text-sm font-black text-amber-200 shadow-lg hover:bg-[#382519]"
                       >
                         ›
@@ -897,14 +898,14 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
 
                   {selectedMail.scoutDetail ? (
                     <MailboxScoutReportView
-                      mail={selectedMail}
-                      detail={selectedMail.scoutDetail}
+                      mail={localizeMail(selectedMail)}
+                      detail={localizeMail(selectedMail.scoutDetail)}
                       onJumpToCoordinates={handleJumpCoords}
                     />
                   ) : selectedMail.combatDetail ? (
                     <MailboxCombatReportView
-                      mail={selectedMail}
-                      detail={selectedMail.combatDetail}
+                      mail={localizeMail(selectedMail)}
+                      detail={localizeMail(selectedMail.combatDetail)}
                       onJumpToCoordinates={handleJumpCoords}
                     />
                   ) : (
@@ -929,7 +930,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                           <div className="rounded-xl border border-stone-700/80 bg-[#1a130e] p-4">
                             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-400">
                               <span style={{ color: meta.accent }} className="font-bold">
-                                {meta.label} · {selectedMail.sender}
+                                {tm(meta.label)} · {tm(selectedMail.sender)}
                               </span>
                               <span className="mono tabular-nums">
                                 {formatFullMailDateTime(selectedMail.createdAt)}
@@ -937,11 +938,11 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                             </div>
 
                             <h3 className="mt-1.5 text-base font-extrabold text-amber-50">
-                              {selectedMail.title}
+                              {tm(selectedMail.title)}
                             </h3>
 
                             <p className="mt-3 whitespace-pre-line text-xs leading-relaxed text-stone-300">
-                              {selectedMail.body}
+                              {tm(selectedMail.body)}
                             </p>
 
                             {selectedMail.stats && selectedMail.stats.length > 0 && (
@@ -974,7 +975,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 bg-[#140f0c] px-3.5 py-2.5">
                                 <div>
                                   <div className="text-[11px] font-medium text-stone-400">
-                                    {selectedMail.coordinates.label || 'Ort auf der Weltkarte'}
+                                    {tm(selectedMail.coordinates.label || 'Ort auf der Weltkarte')}
                                   </div>
                                   <div className="mono text-xs font-extrabold text-amber-200 tabular-nums">
                                     X:{selectedMail.coordinates.x} Y:{selectedMail.coordinates.y}
@@ -990,7 +991,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                                   }
                                   className="rounded-lg border border-amber-400/55 bg-amber-600/20 px-3 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-600/35 hover:text-white"
                                 >
-                                  Auf Weltkarte zeigen
+                                  {tm('Auf Weltkarte zeigen')}
                                 </button>
                               </div>
                             )}
@@ -1000,7 +1001,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                             <div className="rounded-xl border border-amber-500/35 bg-[#1b140f] p-4">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-xs font-extrabold text-amber-200">
-                                  Belohnungs-Anhang
+                                  {tm('Belohnungs-Anhang')}
                                 </span>
                                 <span
                                   className={`text-xs font-bold ${
@@ -1008,8 +1009,8 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                                   }`}
                                 >
                                   {rewardUnclaimed
-                                    ? 'Bereit zum Einsammeln'
-                                    : 'Bereits eingesammelt'}
+                                    ? tm('Bereit zum Einsammeln')
+                                    : tm('Bereits eingesammelt')}
                                 </span>
                               </div>
 
@@ -1019,7 +1020,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                                     key={r.key}
                                     className="flex items-center justify-between rounded-lg bg-[#120d0a] px-3 py-2 text-xs"
                                   >
-                                    <span className="text-stone-400">{r.label}</span>
+                                    <span className="text-stone-400">{tm(r.label)}</span>
                                     <span className="mono font-bold text-amber-200 tabular-nums">
                                       +{formatDeNum(r.amount)}
                                     </span>
@@ -1028,7 +1029,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                                 {selectedMail.rewards.sapphires &&
                                   selectedMail.rewards.sapphires > 0 && (
                                     <div className="flex items-center justify-between rounded-lg bg-[#120d0a] px-3 py-2 text-xs">
-                                      <span className="text-stone-400">Saphire</span>
+                                      <span className="text-stone-400">{tm('Saphire')}</span>
                                       <span className="mono font-bold text-sky-300 tabular-nums">
                                         +{formatDeNum(selectedMail.rewards.sapphires)}
                                       </span>
@@ -1039,7 +1040,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                                     key={item.id}
                                     className="flex items-center justify-between gap-2 rounded-lg bg-[#120d0a] px-3 py-2 text-xs"
                                   >
-                                    <span className="truncate text-stone-300">{item.label}</span>
+                                    <span className="truncate text-stone-300">{tm(item.label)}</span>
                                     <span className="mono shrink-0 font-bold text-emerald-300 tabular-nums">
                                       ×{formatDeNum(item.quantity)}
                                     </span>
@@ -1054,11 +1055,11 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                                     onClick={() => handleClaimSingle(selectedMail.id)}
                                     className="w-full rounded-xl border border-amber-300/70 bg-gradient-to-b from-amber-500 to-amber-700 px-4 py-2.5 text-xs font-extrabold text-stone-950 shadow transition-transform hover:brightness-110 active:scale-[0.99]"
                                   >
-                                    Belohnung einsammeln
+                                    {tm('Belohnung einsammeln')}
                                   </button>
                                 ) : (
                                   <div className="rounded-lg border border-stone-800 bg-[#120d0a] px-3 py-2 text-center text-xs font-semibold text-stone-500">
-                                    Belohnung wurde deinem Dorflager gutgeschrieben
+                                    {tm('Belohnung wurde deinem Dorflager gutgeschrieben')}
                                   </div>
                                 )}
                               </div>

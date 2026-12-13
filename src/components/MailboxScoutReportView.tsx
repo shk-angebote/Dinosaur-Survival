@@ -7,6 +7,7 @@ import {
 } from '../shared/mailboxStore';
 import type { ResourceKey } from '../shared/apiTypes';
 import { getHeroDisplayMeta, getTroopDisplayMeta, useI18n } from '../shared/i18n';
+import { tm } from '../shared/mailI18n';
 
 export interface MailboxScoutReportViewProps {
   mail: MailEntry;
@@ -126,7 +127,7 @@ export const MailboxScoutReportView: React.FC<MailboxScoutReportViewProps> = ({
           </div>
           <div
             className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-300"
-            title={`Barrikade Stufe ${detail.barricadeLevel}`}
+            title={tm(`Barrikade Stufe ${detail.barricadeLevel}`)}
           >
             <span className="text-amber-400" aria-hidden="true">
               🛡️
@@ -135,7 +136,7 @@ export const MailboxScoutReportView: React.FC<MailboxScoutReportViewProps> = ({
               {detail.barricadeDurability.current.toLocaleString('de-DE')}/
               {detail.barricadeDurability.max.toLocaleString('de-DE')}
             </span>
-            <span className="text-[11px] text-amber-300/80">(Barrikade St.{detail.barricadeLevel})</span>
+            <span className="text-[11px] text-amber-300/80">({tm(`Barrikade St.${detail.barricadeLevel}`)})</span>
           </div>
         </div>
       </div>
@@ -282,7 +283,7 @@ export const MailboxScoutReportView: React.FC<MailboxScoutReportViewProps> = ({
       {/* Block: Stat-Boni */}
       <div className="overflow-hidden rounded-xl border border-stone-700/80 bg-[#1a130e]">
         <div className="border-b border-stone-800 bg-gradient-to-r from-[#2c1f16] via-[#241912] to-[#2c1f16] px-4 py-2 text-center text-xs font-extrabold uppercase tracking-wider text-amber-100">
-          Stat-Boni
+          {tm('Stat-Boni')}
         </div>
         <div className="divide-y divide-stone-800/70 text-xs">
           {detail.statBonuses.map((row, idx) => (

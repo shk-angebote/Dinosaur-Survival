@@ -7,6 +7,7 @@ import {
 } from '../shared/mailboxStore';
 import type { ResourceKey } from '../shared/apiTypes';
 import { getHeroDisplayMeta, getTroopDisplayMeta, useI18n } from '../shared/i18n';
+import { tm } from '../shared/mailI18n';
 
 export interface MailboxCombatReportViewProps {
   mail: MailEntry;
@@ -64,7 +65,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
   const lootEntries = (['meat', 'wood', 'stone', 'fur'] as ResourceKey[])
     .map((rk) => ({
       key: rk,
-      label: RESOURCE_MAIL_LABELS[rk],
+      label: tm(RESOURCE_MAIL_LABELS[rk]),
       amount: Math.max(0, Math.floor(Number(detail.lootResources?.[rk] || 0))),
     }))
     .filter((item) => item.amount > 0);
@@ -141,7 +142,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
               {atk.name.slice(0, 2).toUpperCase()}
               <span
                 className="absolute -left-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-amber-300/70 bg-red-700 text-xs shadow"
-                title="Angreifer"
+                title={tm('Angreifer')}
               >
                 ⚔️
               </span>
@@ -225,7 +226,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
               tone: 'text-amber-400',
             },
             {
-              label: 'Leicht verletzt',
+              label: tm('Leicht verletzt'),
               left: atk.lightlyInjured,
               right: def.lightlyInjured,
               tone: 'text-stone-300',
@@ -427,7 +428,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
       {/* Block 4: Stat-Boni Vergleich */}
       <div className="overflow-hidden rounded-xl border border-stone-700/80 bg-[#1a130e]">
         <div className="border-b border-stone-800 bg-gradient-to-r from-[#2c1f16] via-[#241912] to-[#2c1f16] px-4 py-2 text-center text-xs font-extrabold uppercase tracking-wider text-amber-100">
-          Stat-Boni
+          {tm('Stat-Boni')}
         </div>
 
         <div className="divide-y divide-stone-800/75 text-xs">
@@ -471,7 +472,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
           onClick={() => setShowBattleDetails((prev) => !prev)}
           className="rounded-xl border border-amber-400/50 bg-gradient-to-b from-[#332218] to-[#1d140e] px-4 py-2.5 text-xs font-extrabold text-amber-100 shadow transition-colors hover:border-amber-400 hover:text-white"
         >
-          {showBattleDetails ? 'Schlachtdetails ausblenden' : 'Schlachtdetails'}
+          {showBattleDetails ? tm('Schlachtdetails ausblenden') : tm('Schlachtdetails')}
         </button>
         <button
           type="button"
@@ -480,7 +481,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
           }
           className="rounded-xl border border-amber-400/60 bg-gradient-to-b from-amber-500 to-amber-700 px-4 py-2.5 text-xs font-extrabold text-stone-950 shadow transition-transform hover:brightness-110 active:scale-[0.99]"
         >
-          Zum Kampfort (X:{detail.coordinates.x} Y:{detail.coordinates.y})
+          {tm('Zum Kampfort')} (X:{detail.coordinates.x} Y:{detail.coordinates.y})
         </button>
       </div>
 
@@ -508,7 +509,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
           onClick={handleCopyMailId}
           className="rounded border border-stone-700 bg-[#1d1510] px-1.5 py-0.5 text-[11px] font-semibold text-stone-300 hover:border-amber-400/50 hover:text-amber-200"
         >
-          {copiedId ? 'Kopiert!' : '📋'}
+          {copiedId ? tm('Kopiert!') : '📋'}
         </button>
       </div>
     </div>
