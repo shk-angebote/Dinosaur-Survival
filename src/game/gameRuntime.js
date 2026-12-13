@@ -1,5 +1,6 @@
 /* eslint-disable */
 import { gameNow } from './gameClock';
+import { tm } from '../shared/mailI18n';
 import { isSettlementActionAvailable } from '../shared/settlementActions';
 import { rallyTroopDelta } from '../shared/rallyReturn';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
@@ -5933,6 +5934,9 @@ export function initGameRuntime(hooks = {}) {
           if (!bar || !title) return;
 
           const noticeKey = String(key || `${kind}:${title}`);
+          // In der Spielsprache anzeigen; Gebäude-, Truppen- und Forschungsnamen sind schon übersetzt.
+          title = tm(title);
+          detail = tm(detail);
           const existing = Array.from(bar.children).find((node) => node.dataset.noticeKey === noticeKey);
           if (existing) {
             if (existing._hideTimer) clearTimeout(existing._hideTimer);

@@ -171,6 +171,45 @@ export const MAIL_TEXT_ROWS: string[][] = [
   ['Barrikade St.{l}', 'Barricade Lv.{l}', 'Barikat Sv.{l}', 'Barricade niv. {l}', 'Barykada poz. {l}', 'Barricade nv. {l}', '바리케이드 Lv.{l}', '路障{l}级'],
   ['SIEG', 'WIN', 'ZAFER', 'VICTOIRE', 'WYGRANA', 'WINST', '승리', '胜利'],
   ['NIEDERLAGE', 'DEFEAT', 'YENİLGİ', 'DÉFAITE', 'PRZEGRANA', 'VERLIES', '패배', '失败'],
+  // Hinweiskarten im Dorf
+  ['Ausbildung abgeschlossen', 'Training complete', 'Eğitim tamamlandı', 'Entraînement terminé', 'Szkolenie zakończone', 'Training voltooid', '훈련 완료', '训练完成'],
+  ['Ausbau abgeschlossen', 'Upgrade complete', 'Yükseltme tamamlandı', 'Amélioration terminée', 'Rozbudowa zakończona', 'Uitbreiding voltooid', '건설 완료', '升级完成'],
+  ['Forschung abgeschlossen', 'Research complete', 'Araştırma tamamlandı', 'Recherche terminée', 'Badanie zakończone', 'Onderzoek voltooid', '연구 완료', '研究完成'],
+  ['Heilung abgeschlossen', 'Healing complete', 'Tedavi tamamlandı', 'Soins terminés', 'Leczenie zakończone', 'Genezing voltooid', '치료 완료', '治疗完成'],
+  ['Beschleuniger eingesetzt', 'Speed-up used', 'Hızlandırıcı kullanıldı', 'Accélérateur utilisé', 'Użyto przyspieszenia', 'Versneller gebruikt', '가속 사용', '已使用加速'],
+  ['Ausbildung gestartet', 'Training started', 'Eğitim başladı', 'Entraînement lancé', 'Rozpoczęto szkolenie', 'Training gestart', '훈련 시작', '开始训练'],
+  ['Ausbildung ({unit})', 'Training ({unit})', 'Eğitim ({unit})', 'Entraînement ({unit})', 'Szkolenie ({unit})', 'Training ({unit})', '훈련 ({unit})', '训练（{unit}）'],
+  ['Ausbildung ({num} Kasernen)', 'Training ({num} barracks)', 'Eğitim ({num} kışla)', 'Entraînement ({num} casernes)', 'Szkolenie (koszary: {num})', 'Training ({num} kazernes)', '훈련 (병영 {num}곳)', '训练（{num}座兵营）'],
+  ['Soldaten-Aufwertung (St. {num} → St. {num2})', 'Troop upgrade (Lv. {num} → Lv. {num2})', 'Asker yükseltme (Sv. {num} → Sv. {num2})', 'Promotion (niv. {num} → niv. {num2})', 'Awans wojsk (poz. {num} → poz. {num2})', 'Troepenupgrade (nv. {num} → nv. {num2})', '병사 승급 (Lv.{num} → Lv.{num2})', '士兵晋升（{num}级→{num2}级）'],
+  ['Baufortschritt ({num}%)', 'Construction ({num}%)', 'İnşaat ({num}%)', 'Construction ({num} %)', 'Budowa ({num}%)', 'Bouwvoortgang ({num}%)', '건설 진행 ({num}%)', '建造进度（{num}%）'],
+  ['Fast fertig ({num}%)', 'Almost done ({num}%)', 'Neredeyse bitti ({num}%)', 'Presque fini ({num} %)', 'Prawie gotowe ({num}%)', 'Bijna klaar ({num}%)', '거의 완료 ({num}%)', '即将完成（{num}%）'],
+  ['Ausbau gestartet (Schleife {num})', 'Upgrade started (queue {num})', 'Yükseltme başladı (sıra {num})', 'Amélioration lancée (file {num})', 'Rozpoczęto rozbudowę (kolejka {num})', 'Uitbreiding gestart (rij {num})', '건설 시작 (대기열 {num})', '开始升级（队列{num}）'],
+  ['+{n} {unit} einsatzbereit!', '+{n} {unit} ready for battle!', '+{n} {unit} göreve hazır!', '+{n} {unit} prêts au combat !', '+{n} {unit} gotowi do walki!', '+{n} {unit} inzetbaar!', '{unit} +{n} 준비 완료!', '{unit} +{n}，可以出战！'],
+  ['+{n} {unit} einsatzbereit (−{num} Saphire)', '+{n} {unit} ready (−{num} sapphires)', '+{n} {unit} hazır (−{num} safir)', '+{n} {unit} prêts (−{num} saphirs)', '+{n} {unit} gotowi (−{num} szafirów)', '+{n} {unit} inzetbaar (−{num} saffieren)', '{unit} +{n} 준비 완료 (사파이어 −{num})', '{unit} +{n}，可以出战（−{num}蓝宝石）'],
+  ['+{n} {unit} · Rückerstattung: {list}', '+{n} {unit} · Refunded: {list}', '+{n} {unit} · İade: {list}', '+{n} {unit} · Remboursé : {list}', '+{n} {unit} · Zwrot: {list}', '+{n} {unit} · Terugbetaald: {list}', '+{n} {unit} · 환급: {list}', '+{n} {unit} · 返还：{list}'],
+  ['{name} erreicht Stufe {num}!', '{name} reached level {num}!', '{name} seviye {num} oldu!', '{name} atteint le niveau {num} !', '{name}: poziom {num}!', '{name} bereikt niveau {num}!', '{name} {num}레벨 달성!', '{name}升到{num}级！'],
+  ['{name} erreicht Stufe {num} (−{num2} Saphire)', '{name} reached level {num} (−{num2} sapphires)', '{name} seviye {num} oldu (−{num2} safir)', '{name} atteint le niveau {num} (−{num2} saphirs)', '{name}: poziom {num} (−{num2} szafirów)', '{name} bereikt niveau {num} (−{num2} saffieren)', '{name} {num}레벨 달성 (사파이어 −{num2})', '{name}升到{num}级（−{num2}蓝宝石）'],
+  ['{name} sofort beendet (−{num} Saphire)', '{name} finished instantly (−{num} sapphires)', '{name} anında bitirildi (−{num} safir)', '{name} terminé aussitôt (−{num} saphirs)', '{name}: ukończono natychmiast (−{num} szafirów)', '{name} direct voltooid (−{num} saffieren)', '{name} 즉시 완료 (사파이어 −{num})', '{name}立即完成（−{num}蓝宝石）'],
+  ['{name} abgeschlossen!', '{name} complete!', '{name} tamamlandı!', '{name} : terminé !', '{name}: ukończono!', '{name} voltooid!', '{name} 완료!', '{name}已完成！'],
+  ['{name} · Rückerstattung: {list}', '{name} · Refunded: {list}', '{name} · İade: {list}', '{name} · Remboursé : {list}', '{name} · Zwrot: {list}', '{name} · Terugbetaald: {list}', '{name} · 환급: {list}', '{name} · 返还：{list}'],
+  ['{num} Einheiten genesen · Rückerstattung: {list}', '{num} units recovered · Refunded: {list}', '{num} birlik iyileşti · İade: {list}', '{num} unités soignées · Remboursé : {list}', 'Wyleczeni: {num} · Zwrot: {list}', '{num} eenheden genezen · Terugbetaald: {list}', '{num}명 회복 · 환급: {list}', '{num}人康复 · 返还：{list}'],
+  ['{num} Einheiten vollständig genesen!', '{num} units fully recovered!', '{num} birlik tamamen iyileşti!', '{num} unités entièrement soignées !', 'Wszyscy wyleczeni: {num}!', '{num} eenheden volledig genezen!', '{num}명 완전 회복!', '{num}人已完全康复！'],
+  ['{num} Einheiten genesen (−{num2} Saphire)', '{num} units recovered (−{num2} sapphires)', '{num} birlik iyileşti (−{num2} safir)', '{num} unités soignées (−{num2} saphirs)', 'Wyleczeni: {num} (−{num2} szafirów)', '{num} eenheden genezen (−{num2} saffieren)', '{num}명 회복 (사파이어 −{num2})', '{num}人康复（−{num2}蓝宝石）'],
+  ['{name} um {time} verkürzt', '{name} shortened by {time}', '{name} {time} kısaltıldı', '{name} : {time} en moins', '{name}: skrócono o {time}', '{name} {time} ingekort', '{name} {time} 단축', '{name}缩短{time}'],
+  ['{num}× {unit} · Dauer {time}', '{num}× {unit} · Time {time}', '{num}× {unit} · Süre {time}', '{num}× {unit} · Durée {time}', '{num}× {unit} · Czas {time}', '{num}× {unit} · Duur {time}', '{num}× {unit} · 소요 {time}', '{num}× {unit} · 耗时{time}'],
+  ['{name} → St. {num} · Rückerstattung: {list}', '{name} → Lv. {num} · Refunded: {list}', '{name} → Sv. {num} · İade: {list}', '{name} → niv. {num} · Remboursé : {list}', '{name} → poz. {num} · Zwrot: {list}', '{name} → nv. {num} · Terugbetaald: {list}', '{name} → Lv.{num} · 환급: {list}', '{name} → {num}级 · 返还：{list}'],
+  ['{name} → St. {num} · noch {time}', '{name} → Lv. {num} · {time} left', '{name} → Sv. {num} · {time} kaldı', '{name} → niv. {num} · encore {time}', '{name} → poz. {num} · jeszcze {time}', '{name} → nv. {num} · nog {time}', '{name} → Lv.{num} · {time} 남음', '{name} → {num}级 · 剩余{time}'],
+  ['{name} → St. {num}', '{name} → Lv. {num}', '{name} → Sv. {num}', '{name} → Niv. {num}', '{name} → Poz. {num}', '{name} → Nv. {num}', '{name} → Lv.{num}', '{name} → {num}级'],
+  ['{name} → St. {num} ({time})', '{name} → Lv. {num} ({time})', '{name} → Sv. {num} ({time})', '{name} → Niv. {num} ({time})', '{name} → Poz. {num} ({time})', '{name} → Nv. {num} ({time})', '{name} → Lv.{num} ({time})', '{name} → {num}级（{time}）'],
+  ['{unit} ({num}×)', '{unit} ({num}×)', '{unit} ({num}×)', '{unit} ({num}×)', '{unit} ({num}×)', '{unit} ({num}×)', '{unit} ({num}×)', '{unit}（{num}×）'],
+  ['Krankenzelt ({num} Verletzte)', 'Infirmary ({num} wounded)', 'Revir ({num} yaralı)', 'Infirmerie ({num} blessés)', 'Lazaret (ranni: {num})', 'Ziekentent ({num} gewonden)', '치료소 (부상 {num}명)', '医疗帐篷（{num}名伤员）'],
+  ['{num} Sek.', '{num} sec', '{num} sn', '{num} s', '{num} s', '{num} sec', '{num}초', '{num}秒'],
+  ['{num} Min.', '{num} min', '{num} dk', '{num} min', '{num} min', '{num} min', '{num}분', '{num}分'],
+  ['{num} Min. {num2} Sek.', '{num} min {num2} sec', '{num} dk {num2} sn', '{num} min {num2} s', '{num} min {num2} s', '{num} min {num2} sec', '{num}분 {num2}초', '{num}分{num2}秒'],
+  ['{num} Std.', '{num} h', '{num} sa', '{num} h', '{num} godz.', '{num} u', '{num}시간', '{num}小时'],
+  ['{num} Std. {num2} Min.', '{num} h {num2} min', '{num} sa {num2} dk', '{num} h {num2} min', '{num} godz. {num2} min', '{num} u {num2} min', '{num}시간 {num2}분', '{num}小时{num2}分'],
+  ['{num} T.', '{num} d', '{num} g', '{num} j', '{num} dn.', '{num} d', '{num}일', '{num}天'],
+  ['{num} T. {num2} Std.', '{num} d {num2} h', '{num} g {num2} sa', '{num} j {num2} h', '{num} dn. {num2} godz.', '{num} d {num2} u', '{num}일 {num2}시간', '{num}天{num2}小时'],
 ];
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -184,7 +223,7 @@ for (const row of MAIL_TEXT_ROWS) {
     continue;
   }
   const names = parts.filter((_, i) => i % 2);
-  const regex = new RegExp(`^${parts.map((p, i) => (i % 2 ? (p === 'n' ? '([0-9.,]+[kKmM]?)' : '(.+?)') : escape(p))).join('')}$`);
+  const regex = new RegExp(`^${parts.map((p, i) => (i % 2 ? (p === 'n' || p.startsWith('num') ? '([0-9.,]+[kKmM]?)' : '(.+?)') : escape(p))).join('')}$`);
   patterns.push({ regex, names, row, weight: parts.filter((_, i) => i % 2 === 0).join('').length });
 }
 // Die genauesten Muster zuerst (z. B. „Sammelstelle … erobert (Trupp sammelt …)“ vor „Sammelstelle … erobert“).
