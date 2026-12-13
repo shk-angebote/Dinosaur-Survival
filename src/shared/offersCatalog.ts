@@ -473,7 +473,7 @@ export interface OfferPurchaseResult {
 export function formatOfferRewardSummaryLines(pkg: OfferPackageDefinition): string[] {
   const lines: string[] = [];
   if (pkg.unlocksSecondBuildQueue) {
-    lines.push(`${t('offers.secondBuildQueue')} (${t('offers.permanentActive')})`);
+    lines.push(`${t('offers.slot2Tag')} (${t('offers.confirmPermanent')})`);
   }
   if (pkg.sapphires && pkg.sapphires > 0) {
     lines.push(`${pkg.sapphires.toLocaleString('de-DE')} ${t('offers.sapphires')}`);
@@ -515,7 +515,7 @@ export function executeOfferTestPurchase(opts: {
   if (!pkg) {
     return {
       ok: false,
-      message: t('offers.msg.notFound'),
+      message: t('offers.feedback.notAvailable'),
       nextCounts: currentCounts,
     };
   }
@@ -524,7 +524,7 @@ export function executeOfferTestPurchase(opts: {
   if (pkg.purchaseLimit !== null && alreadyBought >= pkg.purchaseLimit) {
     return {
       ok: false,
-      message: t('offers.msg.limitReached', { title: pkg.title, limit: pkg.limitLabel }),
+      message: t('offers.feedback.limitReached', { title: pkg.title }),
       pkg,
       nextCounts: currentCounts,
     };
@@ -546,8 +546,8 @@ export function executeOfferTestPurchase(opts: {
   return {
     ok: true,
     message: pkg.unlocksSecondBuildQueue
-      ? t('offers.msg.queuePurchased', { title: pkg.title })
-      : t('offers.msg.purchased', { title: pkg.title }),
+      ? `„${pkg.title}“${t('offers.feedback.successSlot2', { sap: pkg.sapphires ?? 0 })}`
+      : `„${pkg.title}“${t('offers.feedback.successNormal', { sap: pkg.sapphires ?? 0 })}`,
     pkg,
     nextCounts,
     unlocksSecondBuildQueue: Boolean(pkg.unlocksSecondBuildQueue),

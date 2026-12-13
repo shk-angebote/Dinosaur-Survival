@@ -260,7 +260,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
         className={`events-hud-btn offers-hud-btn${open ? ' is-open' : ''}${showHudBadge ? ' has-badge' : ''}`}
         aria-expanded={open}
         aria-controls="offers-shop-modal"
-        aria-label={t('offers.openAria')}
+        aria-label={t('offers.hudAria')}
         onClick={() => {
           setFeedback(null);
           setHighlightedPkgId(null);
@@ -415,9 +415,9 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                               {soldOut
                                 ? t('offers.limitReached', {
                                     bought,
-                                    limit: pkg.purchaseLimit,
+                                    max: pkg.purchaseLimit,
                                   })
-                                : t('offers.remaining', { count: remaining ?? 0 })}
+                                : t('offers.limitLeft', { left: remaining ?? 0, max: pkg.purchaseLimit })}
                             </span>
                           )}
                         </div>
@@ -427,8 +427,8 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                         {pkg.unlocksSecondBuildQueue && (
                           <div className="offers-reward-chip is-item">
                             <span className="offers-reward-dot" style={{ background: '#fb923c' }} />
-                            <span className="offers-reward-name">{t('offers.secondBuildQueue')}</span>
-                            <strong className="offers-reward-qty mono">{t('offers.permanent')}</strong>
+                            <span className="offers-reward-name">{t('offers.slot2Tag')}</span>
+                            <strong className="offers-reward-qty mono">{t('offers.confirmPermanent')}</strong>
                           </div>
                         )}
                         {pkg.sapphires && pkg.sapphires > 0 && (
@@ -507,19 +507,19 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
               >
                 <div className="offers-confirm-dialog">
                   <div className="offers-confirm-head">
-                    <span className="offers-confirm-kicker">{t('offers.confirmKicker')}</span>
+                    <span className="offers-confirm-kicker">{t('offers.confirmBadge')}</span>
                     <h3 className="offers-confirm-title">{confirmPkg.title}</h3>
                     <div className="offers-confirm-price mono">{confirmPkg.priceLabel}</div>
                   </div>
 
-                  <p className="offers-confirm-notice">{t('offers.confirmNotice')}</p>
+                  <p className="offers-confirm-notice">{t('offers.confirmSub')}</p>
 
                   <div className="offers-confirm-summary">
                     {confirmPkg.unlocksSecondBuildQueue && (
                       <div className="offers-confirm-row">
-                        <span>{t('offers.secondBuildQueuePlayerId')}</span>
+                        <span>{t('offers.slot2Tag')}</span>
                         <strong className="mono" style={{ color: '#fbbf24' }}>
-                          {t('offers.permanentActive')}
+                          {t('offers.confirmPermanent')}
                         </strong>
                       </div>
                     )}
@@ -570,14 +570,14 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                       className="offers-confirm-cancel"
                       onClick={() => setConfirmPkg(null)}
                     >
-                      {t('offers.cancel')}
+                      {t('offers.cancelBtn')}
                     </button>
                     <button
                       type="button"
                       className="offers-confirm-submit"
                       onClick={handleConfirmPurchase}
                     >
-                      {t('offers.buyNow', { price: confirmPkg.priceLabel })}
+                      {t('offers.buyNowBtn', { price: confirmPkg.priceLabel })}
                     </button>
                   </div>
                 </div>
