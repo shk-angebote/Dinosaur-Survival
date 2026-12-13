@@ -11,7 +11,7 @@
 !-- Unteres 5-Spalten Material- & Ausrüstungs-Tablett (2 Amethysten vorne + Rucksack-Ausrüstung) --
 !-- Urzeit-Stiel aus Eisenholz mit Lederwicklung & Knochenknauf --
 !-- Äußere Amulett-Fassung mit Urzeit-Krallen --
-(1 Späher erholt sich 90 Sek.)
+(1 Späher erholt sich 10 Min.)
 (5 online, 5 offline), 5 auffällig,
 (Benötigt: 5)
 (Rückzug mit 5 5)

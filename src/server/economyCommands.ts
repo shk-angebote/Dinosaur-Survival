@@ -55,7 +55,7 @@ import { awayTotal, completeHeal, completeTroopJobs, sanitizeTroopState, takeFro
 import { GIFT_CODE_CATALOG, normalizeGiftCode } from '../shared/giftCodeStore.ts';
 import { OFFER_PACKAGES } from '../shared/offersCatalog.ts';
 import { boostGather, boostHunt, MARCH_BOOSTS } from './marchBoost.ts';
-import { EXPEDITION_RULES, MAX_HERO_MARCH_BONUS, MAX_VOLCANO_MARCH_BONUS, calcExpeditionDuration, getMaxExpeditions } from '../shared/expeditionRules.ts';
+import { EXPEDITION_RULES, MAX_HERO_MARCH_BONUS, MAX_VOLCANO_MARCH_BONUS, calcExpeditionDuration, getMaxExpeditions, EXPEDITION_RECOVERY_MS } from '../shared/expeditionRules.ts';
 import { calcExplorationIdle, getExplorationStage, EXPLORATION_MAX_STAGE } from '../shared/explorationConfig.ts';
 import { resolveExplorationBattle } from '../shared/gameEngine.ts';
 import { FREE_BONE_COOLDOWN_MS, MAX_SUMMON_COUNT, calcFreeBoneCooldownMs, rollSummon } from '../shared/heroCaveRules.ts';
@@ -1155,7 +1155,7 @@ function runEconomyCommand(
       return reject(ledger, completed, nowMs, 'busy', 'Maximale Anzahl gleichzeitiger Expeditionen erreicht.');
     }
     const assigned = Object.values(ledger.buildings).reduce((a, b) => a + (b.workers || 0), 0);
-    const free = ledger.pop.total - assigned - scoutsOut(ledger.expeditions) - (ledger.pop.injured || 0);
+    const free = ledger.pop.total - assigned - scoutsOut(ledger.expeditions) - (nowMs < ledger.pop.injuryHealsAt ? ledger.pop.injured || 0 : 0);
     if (free < def.scoutsNeeded) {
       return reject(ledger, completed, nowMs, 'no_scouts', `Benötigt ${def.scoutsNeeded} freie Bewohner als Späher.`);
     }
@@ -1263,6 +1263,12 @@ function runEconomyCommand(
     if (ledger.inventory) {
       for (const [id, q] of Object.entries(items)) ledger.inventory[id] = (ledger.inventory[id] || 0) + q;
       if (job.heroXp) ledger.inventory.heroXp = (ledger.inventory.heroXp || 0) + job.heroXp;
+    }
+    // Verletzte bucht der Server, sonst wären sie beim nächsten Speichern wieder gesund.
+    if (job.injured > 0) {
+      const still = nowMs < ledger.pop.injuryHealsAt ? ledger.pop.injured || 0 : 0;
+      ledger.pop.injured = still + job.injured;
+      ledger.pop.injuryHealsAt = nowMs + EXPEDITION_RECOVERY_MS;
     }
     ledger.expeditions.active.splice(idx, 1);
     return {

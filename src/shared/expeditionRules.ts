@@ -69,6 +69,9 @@ export function calcExpeditionRisk(def: ExpeditionRule, hasNets: boolean): numbe
   return Math.max(0.03, risk) * EXPEDITION_RISK_MULTIPLIER;
 }
 
+/** Erholung verletzter Späher (13.12.2026: 10 Minuten statt 90 Sekunden). */
+export const EXPEDITION_RECOVERY_MS = 10 * 60_000;
+
 export function rollExpeditionInjured(def: ExpeditionRule, hasNets: boolean, rnd: () => number): number {
   const risk = calcExpeditionRisk(def, hasNets);
   const sure = Math.floor(risk);

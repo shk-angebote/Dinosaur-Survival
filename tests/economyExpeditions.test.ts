@@ -139,3 +139,24 @@ test('Netze (Forschung) senken Risiko beim Abschluss', () => {
   completeExpeditions(st2, 5, false, () => 0.8);
   assert.equal(st2.active[0].injured, 1);
 });
+
+test('Verletzte Späher: der Server bucht sie und sie erholen sich erst nach 10 Minuten', () => {
+  const a = cmd(first(), { type: 'expedition_start', targetId: 'amber_river' });
+  const l = a.ledger;
+  Object.assign(l.expeditions!.active[0], { completed: true, injured: 1, loot: {}, items: {} });
+  const at = T0 + 200_000;
+  const r = cmd(l, { type: 'expedition_collect', expeditionId: l.expeditions!.active[0].id }, {}, at);
+  assert.equal(r.response.ok, true);
+  assert.equal(r.ledger.pop.injured, 1);
+  assert.equal(r.ledger.pop.injuryHealsAt, at + 10 * 60_000);
+});
+
+test('Verletzte Späher: bereits Genesene zählen bei neuen Verletzten nicht mit', () => {
+  const a = cmd(first(), { type: 'expedition_start', targetId: 'amber_river' });
+  const l = a.ledger;
+  Object.assign(l.expeditions!.active[0], { completed: true, injured: 1, loot: {}, items: {} });
+  l.pop.injured = 5;
+  l.pop.injuryHealsAt = T0;
+  const r = cmd(l, { type: 'expedition_collect', expeditionId: l.expeditions!.active[0].id }, {}, T0 + 200_000);
+  assert.equal(r.ledger.pop.injured, 1);
+});

@@ -21,7 +21,7 @@ import {
 } from '../shared/economyClaims';
 import { RESEARCH_RULES, calcResearchDuration } from '../shared/researchRules';
 import * as TroopRules from '../shared/troopRules';
-import { EXPEDITION_RULES, calcExpeditionRisk, rollExpeditionInjured } from '../shared/expeditionRules';
+import { EXPEDITION_RULES, calcExpeditionRisk, rollExpeditionInjured, EXPEDITION_RECOVERY_MS } from '../shared/expeditionRules';
 import * as HealRules from '../shared/healRules';
 import { FREE_BONE_COOLDOWN_MS as CAVE_FREE_BONE_COOLDOWN_MS, calcFreeBoneCooldownMs } from '../shared/heroCaveRules';
 import { TROOP_RULES, TROOP_TIER_RULES } from '../shared/troopRules';
@@ -9698,7 +9698,7 @@ export function initGameRuntime(hooks = {}) {
               if (got.heroXp > 0) addInventoryItem('heroXp', got.heroXp, false);
               if (got.injured > 0) {
                 state.pop.injured += got.injured;
-                state.pop.injuryHealsAt = gameNow() + 90000;
+                state.pop.injuryHealsAt = gameNow() + EXPEDITION_RECOVERY_MS;
               }
               applyServerEconomy(resp);
             })
@@ -9715,7 +9715,7 @@ export function initGameRuntime(hooks = {}) {
                   }
                   SoundFX.play('complete');
                   saveState();
-                  const injMsg = got.injured > 0 ? ` (${got.injured} Späher erholt sich 90 Sek.)` : '';
+                  const injMsg = got.injured > 0 ? ` (${got.injured} Späher erholt sich 10 Min.)` : '';
                   showToast(`Beute geborgen: ${parts.join(', ')}${injMsg}${bestiaryMsg}`, 'ok');
                 } else {
                   SoundFX.play('error');
@@ -9768,12 +9768,12 @@ export function initGameRuntime(hooks = {}) {
 
           if (exp.injured > 0) {
             state.pop.injured += exp.injured;
-            state.pop.injuryHealsAt = gameNow() + 90000; // 90s Erholung
+            state.pop.injuryHealsAt = gameNow() + EXPEDITION_RECOVERY_MS;
           }
           state.activeExpeditions.splice(idx, 1);
           SoundFX.play('complete');
           saveState();
-          const injMsg = exp.injured > 0 ? ` (${exp.injured} Späher erholt sich 90 Sek.)` : '';
+          const injMsg = exp.injured > 0 ? ` (${exp.injured} Späher erholt sich 10 Min.)` : '';
           showToast(`Beute geborgen: ${parts.join(', ')}${injMsg}${bestiaryMsg}`, 'ok');
           renderAll();
         }
