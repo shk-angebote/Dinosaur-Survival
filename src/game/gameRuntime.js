@@ -6789,6 +6789,7 @@ export function initGameRuntime(hooks = {}) {
           const dinoPos = getDinoPos(def.id) || def;
           const travelSec = getWorldMarchTravelSec(dinoPos);
           const marchId = `hunt_${now}_${Math.floor(Math.random() * 999)}`;
+          let serverTravelSec = travelSec;
           buildCommandBusy = true;
           runServerCommand(
             {
@@ -6798,13 +6799,13 @@ export function initGameRuntime(hooks = {}) {
               speciesId: species.id,
               dinoLevel: dState.level,
               huntTroops: { ...sendTroops },
-              itemIds: [...validHeroes],
-              travelSec
+              itemIds: [...validHeroes]
             },
             (resp) => {
               if (!resp.ok) return;
               const job = ((resp.world && resp.world.hunts) || []).find((j) => j.id === marchId);
               if (!job) return;
+              serverTravelSec = Math.round((job.arriveAt - job.startedAt) / 1000);
               const dinoWx = typeof dinoPos.wx === 'number' ? dinoPos.wx : (dinoPos.xPct / 100) * WORLD_GRID_COLS;
               const dinoWy = typeof dinoPos.wy === 'number' ? dinoPos.wy : (dinoPos.yPct / 100) * WORLD_GRID_ROWS;
               state.worldMarches.push({
@@ -6825,9 +6826,9 @@ export function initGameRuntime(hooks = {}) {
                 troops: { ...job.troops },
                 squadPower: job.squadPower,
                 phase: 'marching_out',
-                startedAt: now,
-                phaseEndsAt: now + travelSec * 1000,
-                travelSec,
+                startedAt: job.startedAt,
+                phaseEndsAt: job.arriveAt,
+                travelSec: Math.round((job.arriveAt - job.startedAt) / 1000),
                 outcome: null,
                 serverCombat: {
                   victory: job.victory,
@@ -6858,7 +6859,7 @@ export function initGameRuntime(hooks = {}) {
                   toX: dinoPos.xPct,
                   toY: dinoPos.yPct,
                   targetLabel: `${species.name} St.${dState.level}`,
-                  durationMs: travelSec * 1000
+                  durationMs: serverTravelSec * 1000
                 });
               }
               SoundFX.play('horn');
@@ -7348,13 +7349,15 @@ export function initGameRuntime(hooks = {}) {
           if (buildCommandBusy) return;
           const now = gameNow();
           const marchId = `wm_${now}_${Math.floor(Math.random() * 999)}`;
+          let serverTravelSec = travelSec;
           buildCommandBusy = true;
           runServerCommand(
-            { type: 'gather_start', expeditionId: marchId, targetId: info.id, huntTroops: { ...troops }, itemIds: [...heroes], travelSec },
+            { type: 'gather_start', expeditionId: marchId, targetId: info.id, huntTroops: { ...troops }, itemIds: [...heroes] },
             (resp) => {
               if (!resp.ok) return;
               const job = ((resp.world && resp.world.gathers) || []).find((j) => j.id === marchId);
               if (!job) return;
+              serverTravelSec = Math.round((job.arriveAt - job.startedAt) / 1000);
               state.worldMarches.push({
                 id: marchId,
                 kind: 'gather',
@@ -7370,9 +7373,9 @@ export function initGameRuntime(hooks = {}) {
                 troops: { ...job.troops },
                 squadPower: job.squadPower,
                 phase: 'marching_out',
-                startedAt: now,
+                startedAt: job.startedAt,
                 phaseEndsAt: job.arriveAt,
-                travelSec,
+                travelSec: job.travelSec,
                 gatherSec: gatherSecEstimate,
                 targetAmount: 0,
                 carriedAmount: 0,
@@ -7397,7 +7400,7 @@ export function initGameRuntime(hooks = {}) {
                   toX: nodePos.xPct,
                   toY: nodePos.yPct,
                   targetLabel: enemyOcc ? `⚔ Angriff: ${info.name}` : info.name,
-                  durationMs: (travelSec * 2 + gatherSecEstimate) * 1000
+                  durationMs: (serverTravelSec * 2 + gatherSecEstimate) * 1000
                 });
               }
               SoundFX.play('horn');
@@ -9551,15 +9554,8 @@ export function initGameRuntime(hooks = {}) {
           if (isServerManaged()) {
             if (buildCommandBusy) return;
             buildCommandBusy = true;
-            let volcPct = 0;
-            try {
-              const vb = getActiveVolcanoAllianceBuffs();
-              volcPct = vb && vb.active ? (Number(vb.troopSpeedPct) || 0) / 100 : 0;
-            } catch (e) {
-              // neutral
-            }
             runServerCommand(
-              { type: 'expedition_start', targetId: def.id, heroMarchPct: Number(getHeroBonuses().march) || 0, volcanoMarchPct: volcPct },
+              { type: 'expedition_start', targetId: def.id },
               (resp) => {
                 if (resp.ok) applyServerEconomy(resp);
               }

@@ -388,3 +388,7 @@ Den Platz bestimmt der Server (`src/server/settlementPlacement.ts`). `POST /worl
 ### Rallye-Beitritt
 
 Mitstreiter laufen erst vom eigenen Dorf zum Dorf des Starters (`rally.gatherTile`), Dauer wie zum Boss (`participants[].travelMs`). Wer vor `gatherEndsAt` ankommt, zieht mit und läuft nach dem Kampf vom Starter nach Hause. Wer später ankommt, kämpft nicht mit, bekommt nichts und verliert nichts; er ist nach Hin- und Rückweg wieder abholbar, auch ohne Kampfergebnis (`outcome.late`). Die Märsche stehen als `kind: "rally"` in den Weltmärschen und sind für alle sichtbar. Regeln: `src/shared/rallyJoin.ts`.
+
+### Marschzeit (Jagd, Sammeln, Expedition)
+
+Der Server bestimmt die Dauer selbst: Entfernung vom Dorfplatz zum Ziel, Heldenbonus (Mira), VIP, Forschung „Netze“ und Vulkan-Tempo, alles aus seinen eigenen Daten (`src/server/marchTime.ts`, Formel in `src/shared/marchRules.ts`). `travelSec`, `heroMarchPct` und `volcanoMarchPct` aus der Anfrage werden ignoriert. Die Vulkan-Schlacht-Märsche sind noch nicht umgestellt.

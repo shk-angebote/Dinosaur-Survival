@@ -114,6 +114,8 @@ import { importMode } from './src/server/economyImport.ts';
 import { evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { bossMarchMs } from './src/shared/bossRules.ts';
+import { heroMarchPct } from './src/shared/marchRules.ts';
+import { serverMarchSec, volcanoSpeedPct } from './src/server/marchTime.ts';
 import { isLateJoiner, rallyMarches } from './src/shared/rallyJoin.ts';
 import { INITIAL_SETTLEMENT_TILE_X, INITIAL_SETTLEMENT_TILE_Y } from './src/shared/apiTypes.ts';
 import { emptyRallyTroops } from './src/shared/rallyEngine.ts';
@@ -717,7 +719,7 @@ async function startServer() {
         res.status(409).json({ ok: false, code: 'disabled', error: 'Server-Befehle sind abgeschaltet.' });
         return;
       }
-      const body = (req.body || {}) as { type?: unknown; buildingId?: unknown; itemId?: unknown; count?: unknown; points?: unknown; techId?: unknown; code?: unknown; targetId?: unknown; expeditionId?: unknown; squadPower?: unknown; heroes?: unknown; banner?: unknown; heroId?: unknown; smallAmethyst?: unknown; largeAmethyst?: unknown; itemIds?: unknown; slot?: unknown; branch?: unknown; idx?: unknown; generalShards?: unknown; heroMarchPct?: unknown; volcanoMarchPct?: unknown; injured?: unknown; revive?: unknown; paymentId?: unknown; troopType?: unknown; fromTier?: unknown; heroResearchPct?: unknown; vipBuildSpeedPct?: unknown; freeFinishSec?: unknown; speciesId?: unknown; dinoLevel?: unknown; huntTroops?: unknown; travelSec?: unknown };
+      const body = (req.body || {}) as { type?: unknown; buildingId?: unknown; itemId?: unknown; count?: unknown; points?: unknown; techId?: unknown; code?: unknown; targetId?: unknown; expeditionId?: unknown; squadPower?: unknown; heroes?: unknown; banner?: unknown; heroId?: unknown; smallAmethyst?: unknown; largeAmethyst?: unknown; itemIds?: unknown; slot?: unknown; branch?: unknown; idx?: unknown; generalShards?: unknown; injured?: unknown; revive?: unknown; paymentId?: unknown; troopType?: unknown; fromTier?: unknown; heroResearchPct?: unknown; vipBuildSpeedPct?: unknown; freeFinishSec?: unknown; speciesId?: unknown; dinoLevel?: unknown; huntTroops?: unknown };
       const COMMAND_TYPES = [
         'build_start',
         'build_finish_free',
@@ -793,16 +795,24 @@ async function startServer() {
           return;
         }
       }
+      // Marsch-Tempo und -Zeit bestimmt allein der Server (Dorfplatz, Ziel, Held, VIP, Forschung, Vulkan)
+      const volcanoMarchPct = volcanoSpeedPct(worldStore.volcanoState, identity.uid, worldStore.getAllianceByUid(identity.uid)?.allianceId ?? null);
+      const marchTarget =
+        typeof body.targetId !== 'string' ? undefined
+          : type === 'hunt_start' ? worldStore.dinoWorld[body.targetId.slice(0, 40)]
+          : type === 'gather_start' ? worldStore.nodeWorld[body.targetId.slice(0, 40)]
+          : undefined;
+      const travelSec = marchTarget ? serverMarchSec(ledger, villageTile(identity.uid), marchTarget, volcanoMarchPct) : undefined;
       const result = executeEconomyCommand(
         ledger,
         identity.uid,
-        { type, buildingId, itemId, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 64) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds: Array.isArray(body.itemIds) ? body.itemIds.slice(0, 60).filter((x: unknown): x is string => typeof x === 'string').map((x: string) => x.slice(0, 64)) : undefined, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec: Number(body.travelSec) || undefined },
+        { type, buildingId, itemId, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 64) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds: Array.isArray(body.itemIds) ? body.itemIds.slice(0, 60).filter((x: unknown): x is string => typeof x === 'string').map((x: string) => x.slice(0, 64)) : undefined, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec },
         {
           vipBuildSpeedPct: Number(body.vipBuildSpeedPct) || 0,
           freeFinishSec: Number(body.freeFinishSec) || 0,
           heroResearchPct: Number(body.heroResearchPct) || 0,
-          heroMarchPct: Number(body.heroMarchPct) || 0,
-          volcanoMarchPct: Number(body.volcanoMarchPct) || 0,
+          heroMarchPct: heroMarchPct(ledger.heroes),
+          volcanoMarchPct,
           reserved: troopReservation(identity.uid),
           allowAdminGiftCodes: process.env.NODE_ENV !== 'production' || process.env.ENABLE_ADMIN_GIFT_CODES === 'true',
         },

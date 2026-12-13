@@ -4,6 +4,7 @@ import {
   getDinoSpeciesDisplayMeta,
   getWorldNodeDisplayMeta,
 } from '../shared/i18n';
+import { calcMarchSec } from '../shared/marchRules';
 import { BASE_DINOS, generateDenseSpawns, getStaticWorldTileState as sharedGetStaticWorldTileState } from '../shared/worldDinos';
 
 /* =====================================================================
@@ -419,12 +420,8 @@ export function calcWorldMarchTravelSec({
 }) {
   const tx = typeof targetPos?.xPct === 'number' ? targetPos.xPct : homePos.xPct;
   const ty = typeof targetPos?.yPct === 'number' ? targetPos.yPct : homePos.yPct;
-  const dx = (tx - homePos.xPct) * 1.6;
-  const dy = ty - homePos.yPct;
-  const dist = Math.hypot(dx, dy);
-  let sec = Math.max(16, Math.round((14 + dist * 1.15) / (1 + heroMarchBonus + volcSpeedBonus + vipMarchBonus)));
-  if (hasNetsTech) sec = Math.max(12, Math.round(sec * 0.8));
-  return sec;
+  // Gemeinsame Rechnung mit dem Server, der die verbindliche Zeit bestimmt
+  return calcMarchSec(homePos, { xPct: tx, yPct: ty }, { hero: heroMarchBonus, volcano: volcSpeedBonus, vip: vipMarchBonus, nets: hasNetsTech });
 }
 
 export function calcWorldGatherSpeedMult({ resource, vipResProdPct = 0, hasTech }) {
