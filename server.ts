@@ -115,6 +115,7 @@ import { evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVo
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { bossMarchMs } from './src/shared/bossRules.ts';
 import { heroMarchPct } from './src/shared/marchRules.ts';
+import { boostRallyMarch, MARCH_BOOSTS } from './src/server/marchBoost.ts';
 import { serverMarchSec, volcanoSpeedPct } from './src/server/marchTime.ts';
 import { isLateJoiner, rallyMarches } from './src/shared/rallyJoin.ts';
 import { INITIAL_SETTLEMENT_TILE_X, INITIAL_SETTLEMENT_TILE_Y } from './src/shared/apiTypes.ts';
@@ -340,6 +341,16 @@ async function startServer() {
     bosses: visibleBosses(worldStore.bossWorld),
     nextUnlockAt: BOSS_UNLOCK_ALL ? null : nextBossUnlockAt(worldStore.bossWorld.startedAt, nowMs),
   });
+  /** Die für andere sichtbare Marschlinie einer Jagd oder eines Sammelzugs mit verkürzen. */
+  function shortenPublicMarch(uid: string, marchId: string, pct: number) {
+    const march = worldStore.activeMarches.get(marchId);
+    const nowMs = Date.now();
+    if (!march || march.uid !== uid || march.kind === 'rally' || march.endsAt <= nowMs) return;
+    const next = { ...march, endsAt: march.endsAt - Math.floor((march.endsAt - nowMs) * pct) };
+    worldStore.upsertMarch(next);
+    broadcast({ type: 'world:march', payload: next });
+  }
+
   /** Rallye-Märsche (hin zum Starter, zurück) für alle auf der Karte sichtbar halten. */
   function syncRallyMarches(nowMs: number) {
     const tribes = new Map([...worldStore.settlements.values()].map((x) => [x.uid, x.tribeName] as const));
@@ -350,7 +361,7 @@ async function startServer() {
       broadcast({ type: 'world:march', payload: { ...m, status: 'completed' } });
     }
     for (const m of wanted.values()) {
-      if (worldStore.activeMarches.has(m.marchId)) continue;
+      if (worldStore.activeMarches.get(m.marchId)?.endsAt === m.endsAt) continue;
       worldStore.upsertMarch(m);
       broadcast({ type: 'world:march', payload: m });
     }
@@ -747,6 +758,7 @@ async function startServer() {
         'troop_heal_speedup_sapphires',
         'troop_revive',
       'teleport',
+      'march_boost',
         'gift_redeem',
         'expedition_start',
         'expedition_collect',
@@ -806,7 +818,7 @@ async function startServer() {
       const result = executeEconomyCommand(
         ledger,
         identity.uid,
-        { type, buildingId, itemId, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 64) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds: Array.isArray(body.itemIds) ? body.itemIds.slice(0, 60).filter((x: unknown): x is string => typeof x === 'string').map((x: string) => x.slice(0, 64)) : undefined, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec },
+        { type, buildingId, itemId, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 120) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds: Array.isArray(body.itemIds) ? body.itemIds.slice(0, 60).filter((x: unknown): x is string => typeof x === 'string').map((x: string) => x.slice(0, 64)) : undefined, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec },
         {
           vipBuildSpeedPct: Number(body.vipBuildSpeedPct) || 0,
           freeFinishSec: Number(body.freeFinishSec) || 0,
@@ -814,6 +826,17 @@ async function startServer() {
           heroMarchPct: heroMarchPct(ledger.heroes),
           volcanoMarchPct,
           reserved: troopReservation(identity.uid),
+          // Weg zum Rallye-Starter: liegt in der Rallye, nicht im Wirtschaftsbuch
+          boostJoin: (marchId: string, pct: number) => {
+            for (const rally of worldStore.rallies.values()) {
+              const next = boostRallyMarch(rally, identity.uid, marchId, Date.now(), pct);
+              if (!next) continue;
+              worldStore.saveRally(next);
+              broadcast({ type: 'rally:update', payload: next });
+              return true;
+            }
+            return false;
+          },
           allowAdminGiftCodes: process.env.NODE_ENV !== 'production' || process.env.ENABLE_ADMIN_GIFT_CODES === 'true',
         },
         Date.now(),
@@ -821,6 +844,11 @@ async function startServer() {
         worldStore.nodeWorld
       );
       worldStore.setEconomyLedger(identity.uid, result.ledger);
+      if (type === 'march_boost' && result.response.ok) {
+        worldStore.schedulePersist();
+        syncRallyMarches(Date.now());
+        shortenPublicMarch(identity.uid, String(body.expeditionId ?? '').slice(0, 120), MARCH_BOOSTS[String(body.itemId)] ?? 0);
+      }
       if (type === 'teleport' && result.response.ok) {
         const moved: WorldSettlementDTO = { ...worldStore.settlements.get(identity.uid)!, ...target, chunkKey: getChunkKey(target.tileX, target.tileY), updatedAt: Date.now() };
         worldStore.upsertSettlement(moved);

@@ -744,6 +744,22 @@ export function initGameRuntime(hooks = {}) {
             actionType: 'teleport'
           },
           {
+            id: 'march_boost_25',
+            name: 'Marsch-Tempo 25 %',
+            category: 'boosts',
+            accent: '#f59e0b',
+            desc: 'Verkürzt die restliche Zeit eines laufenden Marschs um 25 % (Jagd, Sammeln, Weg zum Rallye-Starter).',
+            actionType: 'march_boost'
+          },
+          {
+            id: 'march_boost_50',
+            name: 'Marsch-Tempo 50 %',
+            category: 'boosts',
+            accent: '#ef4444',
+            desc: 'Verkürzt die restliche Zeit eines laufenden Marschs um 50 % (Jagd, Sammeln, Weg zum Rallye-Starter).',
+            actionType: 'march_boost'
+          },
+          {
             id: 'shamanTotem',
             name: 'Schamanen-Totem',
             category: 'bones',
@@ -1312,6 +1328,8 @@ export function initGameRuntime(hooks = {}) {
             speedup5m: 0,
             speedup15m: 0,
             teleportItem: 0,
+            march_boost_25: 0,
+            march_boost_50: 0,
             shamanTotem: 0,
             amethystSmall: 0,
             amethystLarge: 0,
@@ -2739,6 +2757,51 @@ export function initGameRuntime(hooks = {}) {
           return dm.sendEconomyCommand({ ...command, vipBuildSpeedPct: vipPct, freeFinishSec: freeSec }, onResponse);
         }
 
+        // Tempo-Items: Knöpfe an der Marschkarte, nur wenn welche im Rucksack sind
+        function renderBoostButtons(marchId) {
+          if (!isServerManaged()) return '';
+          const html = [25, 50]
+            .map((pct) => {
+              const id = `march_boost_${pct}`;
+              const have = (state.inventory && state.inventory[id]) || 0;
+              return have > 0 ? `<button class="wm-recall-btn" data-wm-boost="${id}" data-wm-boost-march="${marchId}">⚡ ${pct} % (${have})</button>` : '';
+            })
+            .join('');
+          return html ? `<div style="display:flex; gap:6px; margin-top:6px;">${html}</div>` : '';
+        }
+
+        function useMarchBoost(itemId, marchId) {
+          if (buildCommandBusy || !itemId || !marchId) return;
+          buildCommandBusy = true;
+          runServerCommand({ type: 'march_boost', itemId, expeditionId: marchId }, (resp) => {
+            if (!resp.ok) return;
+            state.inventory[itemId] = Math.max(0, (state.inventory[itemId] || 0) - 1);
+            applyServerEconomy(resp);
+            // Jagd: Ankunft und Rückkehr aus dem Server-Auftrag übernehmen (Sammelzüge folgen ihm von selbst)
+            const job = ((resp.world && resp.world.hunts) || []).find((j) => j.id === marchId);
+            const march = (state.worldMarches || []).find((m) => m.id === marchId);
+            if (job && march) {
+              march.returnAt = job.returnAt;
+              march.phaseEndsAt = march.phase === 'marching_out' ? job.arriveAt : job.returnAt;
+            }
+          })
+            .then((resp) => {
+              if (!resp.ok) {
+                SoundFX.play('error');
+                showToast(describeCommandError(resp), 'err');
+                return;
+              }
+              SoundFX.play('horn');
+              showToast(t('boost.done'), 'ok');
+              saveState();
+              renderAll();
+              renderWorldMap();
+            })
+            .finally(() => {
+              buildCommandBusy = false;
+            });
+        }
+
         function describeCommandError(resp) {
           if (resp && resp.backendUnavailable) return 'Server nicht erreichbar. Bitte erneut versuchen.';
           return (resp && resp.error) || 'Der Server hat die Aktion abgelehnt.';
@@ -4145,6 +4208,13 @@ export function initGameRuntime(hooks = {}) {
             }
             heroSubTab = 'heroes';
             switchTab('heroes');
+            return;
+          }
+          if (itemDef.actionType === 'march_boost') {
+            if (have <= 0) return;
+            SoundFX.play('tap');
+            switchTab('worldmap');
+            showToast(t('boost.useHint'), 'ok');
             return;
           }
           if (itemDef.actionType === 'teleport') {
@@ -6828,6 +6898,7 @@ export function initGameRuntime(hooks = {}) {
                 phase: 'marching_out',
                 startedAt: job.startedAt,
                 phaseEndsAt: job.arriveAt,
+                returnAt: job.returnAt,
                 travelSec: Math.round((job.arriveAt - job.startedAt) / 1000),
                 outcome: null,
                 serverCombat: {
@@ -8734,7 +8805,7 @@ export function initGameRuntime(hooks = {}) {
                   }
                   march.phase = 'marching_back';
                   march.startedAt = startT;
-                  march.phaseEndsAt = startT + march.travelSec * 1000;
+                  march.phaseEndsAt = march.serverHunt && march.returnAt ? march.returnAt : startT + march.travelSec * 1000;
                 } else if (march.phase === 'marching_back') {
                   if (march.serverHunt) {
                     // Beute bucht der Server (hunt_collect), nicht der Browser
@@ -10167,6 +10238,9 @@ export function initGameRuntime(hooks = {}) {
           }
           if (itemId === 'teleportItem') {
             return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z"/><circle cx="12" cy="10" r="3"/></svg>`;
+          }
+          if (itemId === 'march_boost_25' || itemId === 'march_boost_50') {
+            return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>`;
           }
           if (itemId === 'shamanTotem') {
             return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M7 6h10l-1.5 4h-7L7 6Z"/><path d="M6 12h12"/><path d="M8 16h8l-1 4H9l-1-4Z"/><circle cx="10" cy="8" r="0.8" fill="${color}"/><circle cx="14" cy="8" r="0.8" fill="${color}"/></svg>`;
@@ -13601,7 +13675,7 @@ export function initGameRuntime(hooks = {}) {
           } else {
             const tabCategoryMap = {
               resources: (it) => it.category === 'resources',
-              boosts: (it) => it.actionType === 'speedup',
+              boosts: (it) => it.actionType === 'speedup' || it.actionType === 'march_boost',
               bonus: (it) =>
                 it.id === 'teleportItem' ||
                 it.id === 'shamanTotem' ||
@@ -17596,9 +17670,12 @@ export function initGameRuntime(hooks = {}) {
 
           const marchBar = document.getElementById('wmMarchBar');
           const marches = state.worldMarches || [];
+          const myUid = mpWorld.session ? mpWorld.session.uid : null;
+          // Eigener Weg zum Rallye-Starter: kommt vom Server, nicht aus dem Spielstand
+          const joinMarches = (mpWorld.marches || []).filter((m) => m.kind === 'rally' && m.uid === myUid && m.status === 'active' && m.endsAt > now);
           if (teleportGhost.active || allianceBuildGhost.active) {
             if (marchBar) marchBar.classList.remove('visible');
-          } else if (marches.length === 0) {
+          } else if (marches.length === 0 && joinMarches.length === 0) {
             if (marchBar) {
               marchBar.classList.remove('visible');
               marchBar.innerHTML = '';
@@ -17640,6 +17717,7 @@ export function initGameRuntime(hooks = {}) {
                   if (!sp || !dDef) return '';
                   const soldCnt = (m.troops?.slinger || 0) + (m.troops?.clubman || 0) + (m.troops?.dinorider || 0);
                   const hCnt = (m.heroes || []).length;
+                  const boosts = m.serverHunt && (m.phase === 'marching_out' || m.phase === 'marching_back') ? renderBoostButtons(m.id) : '';
                   const phaseText =
                     m.phase === 'marching_out'
                       ? `Jagd-Hinmarsch (${hCnt} Helden · ${soldCnt} Soldaten)`
@@ -17660,6 +17738,7 @@ export function initGameRuntime(hooks = {}) {
                           <span class="mono">${fmtClock(rem)}</span>
                         </div>
                         <div class="wm-march-phase">${phaseText}</div>
+                        ${boosts}
                       </div>
                       ${
                         m.phase !== 'marching_back'
@@ -17729,6 +17808,7 @@ export function initGameRuntime(hooks = {}) {
                         <span class="mono">${fmtClock(rem)}</span>
                       </div>
                       <div class="wm-march-phase">${phaseText}</div>
+                      ${m.serverGather && (m.phase === 'marching_out' || m.phase === 'marching_back') ? renderBoostButtons(m.id) : ''}
                     </div>
                     ${
                       m.phase !== 'marching_back'
@@ -17738,7 +17818,22 @@ export function initGameRuntime(hooks = {}) {
                   </div>
                 `;
               })
-              .join('');
+              .join('') +
+              joinMarches
+                .map(
+                  (m) => `
+                    <div class="wm-march-card">
+                      <div class="wm-march-meta">
+                        <div class="wm-march-title">
+                          <span>Rally: ${escapeHtmlMp(m.targetLabel || '')}</span>
+                          <span class="mono">${fmtClock(Math.max(0, (m.endsAt - now) / 1000))}</span>
+                        </div>
+                        <div class="wm-march-phase">${t(m.marchId.endsWith('_back') ? 'boost.rallyHome' : 'boost.rallyOut')}</div>
+                        ${renderBoostButtons(m.marchId)}
+                      </div>
+                    </div>`
+                )
+                .join('');
           }
           renderWorldNodePreviewPopup();
         }
@@ -23221,6 +23316,12 @@ export function initGameRuntime(hooks = {}) {
               e.stopPropagation();
               SoundFX.play('tap');
               openBattleReplayModal(openBattleBtn.dataset.openBattle, { animate: true });
+              return;
+            }
+            const boostBtn = e.target.closest('[data-wm-boost]');
+            if (boostBtn) {
+              e.stopPropagation();
+              useMarchBoost(boostBtn.dataset.wmBoost, boostBtn.dataset.wmBoostMarch);
               return;
             }
             const recallBtn = e.target.closest('[data-wm-recall]');

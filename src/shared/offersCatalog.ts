@@ -164,6 +164,7 @@ export const OFFER_PACKAGES: OfferPackageDefinition[] = [
       { id: 'gearChest', label: 'Ausrüstungskiste', quantity: 6 },
       { id: 'vipToken500', label: 'VIP-Marke (+500 VIP)', quantity: 2 },
       { id: 'teleportItem', label: 'Siedlungs-Teleport', quantity: 1 },
+      { id: 'march_boost_50', label: 'Marsch-Tempo 50 %', quantity: 3 },
     ],
   },
 
@@ -300,6 +301,8 @@ export const OFFER_PACKAGES: OfferPackageDefinition[] = [
       { id: 'speedup_train_8h', label: 'Ausbildungs-Beschleuniger (8 Std.)', quantity: 4 },
       { id: 'speedup_heal_8h', label: 'Heilungs-Beschleuniger (8 Std.)', quantity: 3 },
       { id: 'teleportItem', label: 'Siedlungs-Teleport', quantity: 2 },
+      { id: 'march_boost_25', label: 'Marsch-Tempo 25 %', quantity: 8 },
+      { id: 'march_boost_50', label: 'Marsch-Tempo 50 %', quantity: 5 },
     ],
   },
   {

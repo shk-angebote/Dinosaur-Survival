@@ -194,6 +194,17 @@ export const GIFT_CODE_CATALOG: Record<string, GiftCodeDefinition> = {
       'Erst beim Klick auf „Belohnung einsammeln“ (oder „Lesen & Alles Nehmen“) werden die Gegenstände deinem Spielerinventar gutgeschrieben.',
     items: ADMIN_TEST_ITEMS,
   },
+  TEMPO2026: {
+    code: 'TEMPO2026',
+    title: 'Testpaket: TEMPO2026',
+    summary: '10× Marsch-Tempo 25 % und 10× Marsch-Tempo 50 %',
+    sender: 'Geschenkcode-System',
+    body: 'Dein Testpaket mit Tempo-Items für laufende Märsche.',
+    items: [
+      { id: 'march_boost_25', label: 'Marsch-Tempo 25 %', quantity: 10 },
+      { id: 'march_boost_50', label: 'Marsch-Tempo 50 %', quantity: 10 },
+    ],
+  },
 };
 
 const REDEEMED_CODES_STORAGE_KEY = 'glut_basalt_redeemed_gift_codes_v1';

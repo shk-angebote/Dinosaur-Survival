@@ -52,6 +52,7 @@ import {
 } from '../shared/troopRules.ts';
 import { awayTotal, completeHeal, completeTroopJobs, sanitizeTroopState, takeFromAway } from './economyTroops.ts';
 import { GIFT_CODE_CATALOG, normalizeGiftCode } from '../shared/giftCodeStore.ts';
+import { boostGather, boostHunt, MARCH_BOOSTS } from './marchBoost.ts';
 import { EXPEDITION_RULES, MAX_HERO_MARCH_BONUS, MAX_VOLCANO_MARCH_BONUS, calcExpeditionDuration, getMaxExpeditions } from '../shared/expeditionRules.ts';
 import { calcExplorationIdle, getExplorationStage, EXPLORATION_MAX_STAGE } from '../shared/explorationConfig.ts';
 import { resolveExplorationBattle } from '../shared/gameEngine.ts';
@@ -108,6 +109,8 @@ export interface CommandContext {
   /** Test-Codes (z. B. ADMINTEST2026) nur in Entwicklung oder auf ausdrücklichen Wunsch. Wird vom Server gesetzt, nie vom Browser. */
   allowAdminGiftCodes?: boolean;
   /** Helden- und Vulkan-Bonus auf das Marschtempo als Anteil (vorläufig vom Browser gemeldet, serverseitig begrenzt). */
+  /** Tempo-Item auf den Weg zum Rallye-Starter (liegt nicht im Wirtschaftsbuch). */
+  boostJoin?: (marchId: string, pct: number) => boolean;
   heroMarchPct?: number;
   volcanoMarchPct?: number;
   /** Besatzung im Vulkan; wird vom Server gesetzt, nie vom Browser. */
@@ -1247,7 +1250,7 @@ export function executeEconomyCommand(
   if (command.type === 'gift_redeem') {
     const code = normalizeGiftCode(String(command.code ?? ''));
     if (!code) return reject(ledger, completed, nowMs, 'empty_code', 'Bitte gib einen Geschenkcode ein.');
-    const adminOnly = code === 'ADMINTEST2026';
+    const adminOnly = code === 'ADMINTEST2026' || code === 'TEMPO2026';
     const def = adminOnly && !ctx.allowAdminGiftCodes ? undefined : GIFT_CODE_CATALOG[code];
     if (!def) return reject(ledger, completed, nowMs, 'invalid_code', `Geschenkcode „${code}“ ist ungültig oder abgelaufen.`);
     const used = ledger.giftCodes ?? [];
@@ -1274,6 +1277,33 @@ export function executeEconomyCommand(
         gift: { code, title: def.title, summary: def.summary, body: def.body, sender: def.sender, rewards: { resources, sapphires, items } },
       },
     };
+  }
+
+  if (command.type === 'march_boost') {
+    const itemId = String(command.itemId ?? '');
+    const pct = MARCH_BOOSTS[itemId];
+    if (!pct) return reject(ledger, completed, nowMs, 'invalid_item', 'Das ist kein Tempo-Item.');
+    const have = ledger.inventory?.[itemId] ?? 0;
+    if (!ledger.inventory || have < 1) return reject(ledger, completed, nowMs, 'no_item', 'Kein Tempo-Item im Rucksack.');
+    const marchId = String(command.expeditionId ?? '');
+    const hunt = ledger.world?.hunts.find((h) => h.id === marchId);
+    const gather = ledger.world?.gathers?.find((g) => g.id === marchId);
+    let done = false;
+    if (hunt) {
+      done = boostHunt(hunt, nowMs, pct);
+      // Der Saurier weiß, wann der Trupp ankommt
+      const engaged = dinos?.[hunt.dinoId]?.engagedBy;
+      if (done && engaged && engaged.uid === uid && engaged.marchId === marchId) engaged.arriveAt = hunt.arriveAt;
+    } else if (gather) {
+      done = boostGather(gather, nowMs, pct);
+      const claim = nodes?.[gather.nodeId]?.pending?.find((c) => c.uid === uid && c.marchId === marchId);
+      if (done && claim) claim.arriveAt = gather.arriveAt;
+    } else {
+      done = ctx.boostJoin?.(marchId, pct) ?? false;
+    }
+    if (!done) return reject(ledger, completed, nowMs, 'no_march', 'Dieser Marsch ist nicht (mehr) unterwegs.');
+    ledger.inventory[itemId] = have - 1;
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
   }
 
   if (command.type === 'teleport') {

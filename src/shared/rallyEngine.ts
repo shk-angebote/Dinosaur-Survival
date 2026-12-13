@@ -40,6 +40,9 @@ export interface RallyTargetDTO {
 export interface RallyParticipantDTO {
   /** Nur Mitstreiter: Weg zum Starter und das eigene Dorf beim Beitritt. */
   travelMs?: number;
+  /** Durch Tempo-Items eingesparte Zeit auf Hin- und Heimweg. */
+  outCutMs?: number;
+  backCutMs?: number;
   from?: { tileX: number; tileY: number };
   playerId: string;
   /** Vom Server gesetzt: die Soldaten bleiben im Dorf-Bestand und sind bis zur Abholung gebunden. */

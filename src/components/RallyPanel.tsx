@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import bridge from '../multiplayerBridge';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
-import { isLateJoiner, onTimeParticipants } from '../shared/rallyJoin';
+import { isLateJoiner, joinerArrivesAt, onTimeParticipants } from '../shared/rallyJoin';
 import { gameNow } from '../game/gameClock';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
 import {
@@ -386,9 +386,9 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                           {p.totalTroops.toLocaleString()})
                           {isLateJoiner(rally, p) ? (
                             <span className="ml-1 font-sans text-rose-300">{t('boss.lateShort')}</span>
-                          ) : nowMs < p.joinedAt + (p.travelMs || 0) ? (
+                          ) : nowMs < joinerArrivesAt(p) ? (
                             <span className="ml-1 text-sky-300">
-                              {t('boss.enRoute')} {formatRallyCountdown(p.joinedAt + (p.travelMs || 0) - nowMs)}
+                              {t('boss.enRoute')} {formatRallyCountdown(joinerArrivesAt(p) - nowMs)}
                             </span>
                           ) : null}
                         </span>

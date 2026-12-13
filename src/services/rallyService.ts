@@ -83,6 +83,8 @@ function parseParticipant(raw: Record<string, unknown>): RallyParticipantDTO {
     claimed: Boolean(raw.claimed),
     ...(raw.reserved === true ? { reserved: true } : {}),
     ...(Number(raw.travelMs) > 0 ? { travelMs: Math.floor(Number(raw.travelMs)) } : {}),
+    ...(Number(raw.outCutMs) > 0 ? { outCutMs: Math.floor(Number(raw.outCutMs)) } : {}),
+    ...(Number(raw.backCutMs) > 0 ? { backCutMs: Math.floor(Number(raw.backCutMs)) } : {}),
     ...(raw.from && typeof raw.from === 'object' ? { from: raw.from as { tileX: number; tileY: number } } : {}),
   };
 }

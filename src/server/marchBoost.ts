@@ -1,0 +1,53 @@
+/**
+ * Tempo-Items: Sie verkürzen die restliche Zeit eines laufenden Marschs um 25 % oder 50 %.
+ * Gilt für Jagd, Sammeln (Hin- und Rückweg) und den Weg zum Rallye-Starter samt Heimweg,
+ * nicht für den gemeinsamen Marsch einer Rallye und nicht für den Vulkan.
+ */
+import type { GatherJobDTO, HuntJobDTO } from '../shared/apiTypes.ts';
+import { isLateJoiner, joinerArrivesAt, participantReturnAt } from '../shared/rallyJoin.ts';
+import type { RallyDTO } from '../shared/rallyEngine.ts';
+
+export const MARCH_BOOSTS: Record<string, number> = { march_boost_25: 0.25, march_boost_50: 0.5 };
+
+const cutOf = (endMs: number, nowMs: number, pct: number) => Math.floor(Math.max(0, endMs - nowMs) * pct);
+
+export function boostHunt(job: HuntJobDTO, nowMs: number, pct: number): boolean {
+  if (nowMs >= job.returnAt) return false;
+  const out = nowMs < job.arriveAt;
+  const cut = cutOf(out ? job.arriveAt : job.returnAt, nowMs, pct);
+  if (out) job.arriveAt -= cut;
+  job.returnAt -= cut;
+  return true;
+}
+
+export function boostGather(job: GatherJobDTO, nowMs: number, pct: number): boolean {
+  if (!job.resolved) {
+    if (nowMs >= job.arriveAt) return false;
+    job.arriveAt -= cutOf(job.arriveAt, nowMs, pct);
+    // Sammel- und Rückkehrzeit stehen erst nach der Ankunft fest
+    job.gatherEndsAt = job.returnAt = job.arriveAt;
+    return true;
+  }
+  if (nowMs < job.gatherEndsAt || nowMs >= job.returnAt) return false;
+  job.returnAt -= cutOf(job.returnAt, nowMs, pct);
+  return true;
+}
+
+/** Liefert die geänderte Rallye oder null, wenn dieser Marsch nicht (mehr) läuft oder nicht dem Spieler gehört. */
+export function boostRallyMarch(rally: RallyDTO, uid: string, marchId: string, nowMs: number, pct: number): RallyDTO | null {
+  const p = rally.participants.find((x) => x.playerId === uid);
+  if (!p?.travelMs) return null;
+  const prefix = `rj_${rally.rallyId}_${uid}_`;
+  let changed: typeof p | null = null;
+  if (marchId === `${prefix}out`) {
+    const arrives = joinerArrivesAt(p);
+    if (nowMs < arrives) changed = { ...p, outCutMs: (p.outCutMs || 0) + cutOf(arrives, nowMs, pct) };
+  } else if (marchId === `${prefix}back`) {
+    const end = participantReturnAt(rally, p);
+    const start = isLateJoiner(rally, p) ? joinerArrivesAt(p) : rally.battleResult?.returnEndsAt;
+    if (end !== null && start !== undefined && nowMs >= start && nowMs < end) {
+      changed = { ...p, backCutMs: (p.backCutMs || 0) + cutOf(end, nowMs, pct) };
+    }
+  }
+  return changed ? { ...rally, participants: rally.participants.map((x) => (x === p ? changed! : x)) } : null;
+}

@@ -311,6 +311,7 @@ export type EconomyCommandType =
   | 'troop_heal_speedup_sapphires'
   | 'troop_revive'
   | 'teleport'
+  | 'march_boost'
   | 'gift_redeem'
   | 'expedition_start'
   | 'expedition_collect'

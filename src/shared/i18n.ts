@@ -4282,6 +4282,16 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       short: '15m Allg.',
       desc: 'Verkürzt laufenden Bau, Forschung, Truppen-Ausbildung oder Heilung um 15 Minuten.',
     },
+    march_boost_25: {
+      name: 'Marsch-Tempo 25 %',
+      short: 'Tempo 25 %',
+      desc: 'Verkürzt die restliche Zeit eines laufenden Marschs um 25 % (Jagd, Sammeln, Weg zum Rallye-Starter).',
+    },
+    march_boost_50: {
+      name: 'Marsch-Tempo 50 %',
+      short: 'Tempo 50 %',
+      desc: 'Verkürzt die restliche Zeit eines laufenden Marschs um 50 % (Jagd, Sammeln, Weg zum Rallye-Starter).',
+    },
     teleportItem: {
       name: 'Siedlungs-Teleport',
       short: 'Teleport',
@@ -4398,6 +4408,16 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       name: '15-Min Speedup',
       short: '15m Gen.',
       desc: 'Shortens active construction, research, troop training, or healing by 15 minutes.',
+    },
+    march_boost_25: {
+      name: 'March Speed 25 %',
+      short: 'Speed 25 %',
+      desc: 'Cuts the remaining time of a running march by 25 % (hunt, gathering, way to the rally leader).',
+    },
+    march_boost_50: {
+      name: 'March Speed 50 %',
+      short: 'Speed 50 %',
+      desc: 'Cuts the remaining time of a running march by 50 % (hunt, gathering, way to the rally leader).',
     },
     teleportItem: {
       name: 'Settlement Teleport',
@@ -4516,6 +4536,16 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       short: '15d Gen.',
       desc: 'Devam eden inşaat, araştırma, birlik eğitimi veya iyileştirmeyi 15 dakika kısaltır.',
     },
+    march_boost_25: {
+      name: 'Yürüyüş Hızı 25 %',
+      short: 'Hız 25 %',
+      desc: 'Devam eden yürüyüşün kalan süresini 25 % kısaltır (av, toplama, ralli liderine gidiş).',
+    },
+    march_boost_50: {
+      name: 'Yürüyüş Hızı 50 %',
+      short: 'Hız 50 %',
+      desc: 'Devam eden yürüyüşün kalan süresini 50 % kısaltır (av, toplama, ralli liderine gidiş).',
+    },
     teleportItem: {
       name: 'Yerleşim Işınlayıcı',
       short: 'Işınlanma',
@@ -4632,6 +4662,16 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       name: 'Accélérateur 15 min',
       short: '15m Gén.',
       desc: 'Réduit de 15 minutes une construction, recherche, entraînement ou soin en cours.',
+    },
+    march_boost_25: {
+      name: 'Vitesse de Marche 25 %',
+      short: 'Vitesse 25 %',
+      desc: 'Réduit de 25 % le temps restant d’une marche en cours (chasse, récolte, trajet vers le chef de ralliement).',
+    },
+    march_boost_50: {
+      name: 'Vitesse de Marche 50 %',
+      short: 'Vitesse 50 %',
+      desc: 'Réduit de 50 % le temps restant d’une marche en cours (chasse, récolte, trajet vers le chef de ralliement).',
     },
     teleportItem: {
       name: 'Téléportation de Village',
@@ -4750,6 +4790,16 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       short: '15m Ogól.',
       desc: 'Skraca trwającą budowę, badania, szkolenie wojsk lub leczenie o 15 minut.',
     },
+    march_boost_25: {
+      name: 'Tempo Marszu 25 %',
+      short: 'Tempo 25 %',
+      desc: 'Skraca pozostały czas trwającego marszu o 25 % (polowanie, zbieranie, droga do lidera rajdu).',
+    },
+    march_boost_50: {
+      name: 'Tempo Marszu 50 %',
+      short: 'Tempo 50 %',
+      desc: 'Skraca pozostały czas trwającego marszu o 50 % (polowanie, zbieranie, droga do lidera rajdu).',
+    },
     teleportItem: {
       name: 'Teleport Osady',
       short: 'Teleport',
@@ -4866,6 +4916,16 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       name: '15-Min.-Versneller',
       short: '15m Alg.',
       desc: 'Verkort lopende bouw, onderzoek, troepentraining of genezing met 15 minuten.',
+    },
+    march_boost_25: {
+      name: 'Marssnelheid 25 %',
+      short: 'Snelheid 25 %',
+      desc: 'Verkort de resterende tijd van een lopende mars met 25 % (jacht, verzamelen, weg naar de rallyleider).',
+    },
+    march_boost_50: {
+      name: 'Marssnelheid 50 %',
+      short: 'Snelheid 50 %',
+      desc: 'Verkort de resterende tijd van een lopende mars met 50 % (jacht, verzamelen, weg naar de rallyleider).',
     },
     teleportItem: {
       name: 'Nederzettingsteleport',
@@ -4984,6 +5044,16 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       short: '15분 일반',
       desc: '진행 중인 건설, 연구, 부대 훈련 또는 치료 시간을 15분 단축합니다.',
     },
+    march_boost_25: {
+      name: '행군 가속 25 %',
+      short: '가속 25 %',
+      desc: '진행 중인 행군의 남은 시간을 25 % 단축합니다 (사냥, 채집, 집결장에게 이동).',
+    },
+    march_boost_50: {
+      name: '행군 가속 50 %',
+      short: '가속 50 %',
+      desc: '진행 중인 행군의 남은 시간을 50 % 단축합니다 (사냥, 채집, 집결장에게 이동).',
+    },
     teleportItem: {
       name: '정착지 순간이동',
       short: '순간이동',
@@ -5100,6 +5170,16 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       name: '15分钟加速',
       short: '15m 通用',
       desc: '使正在进行的建造、研究、训练或治疗缩短 15 分钟。',
+    },
+    march_boost_25: {
+      name: '行军加速 25 %',
+      short: '加速 25 %',
+      desc: '将进行中行军的剩余时间缩短 25 %（狩猎、采集、前往集结队长）。',
+    },
+    march_boost_50: {
+      name: '行军加速 50 %',
+      short: '加速 50 %',
+      desc: '将进行中行军的剩余时间缩短 50 %（狩猎、采集、前往集结队长）。',
     },
     teleportItem: {
       name: '部落迁城令',

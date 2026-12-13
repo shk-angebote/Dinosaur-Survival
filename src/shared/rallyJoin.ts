@@ -9,10 +9,12 @@ import type { WorldMarchDTO } from './apiTypes.ts';
 
 type Timed = Pick<RallyDTO, 'gatherEndsAt' | 'battleResult'>;
 
-const arrivesAt = (p: RallyParticipantDTO) => p.joinedAt + (p.travelMs || 0);
+/** Ankunft beim Starter; Tempo-Items (`outCutMs`) verkürzen den Hinweg. */
+export const joinerArrivesAt = (p: RallyParticipantDTO) => p.joinedAt + (p.travelMs || 0) - (p.outCutMs || 0);
+const homeMs = (p: RallyParticipantDTO) => (p.travelMs || 0) - (p.backCutMs || 0);
 
 export function isLateJoiner(rally: Pick<RallyDTO, 'gatherEndsAt'>, p: RallyParticipantDTO): boolean {
-  return Boolean(p.travelMs) && arrivesAt(p) > rally.gatherEndsAt;
+  return Boolean(p.travelMs) && joinerArrivesAt(p) > rally.gatherEndsAt;
 }
 
 export function onTimeParticipants(rally: Pick<RallyDTO, 'gatherEndsAt' | 'participants'>): RallyParticipantDTO[] {
@@ -21,9 +23,8 @@ export function onTimeParticipants(rally: Pick<RallyDTO, 'gatherEndsAt' | 'parti
 
 /** Wann die Truppen dieses Teilnehmers wieder zu Hause sind; null, solange das Kampfergebnis fehlt. */
 export function participantReturnAt(rally: Timed, p: RallyParticipantDTO): number | null {
-  const travel = p.travelMs || 0;
-  if (isLateJoiner(rally, p)) return arrivesAt(p) + travel;
-  return rally.battleResult ? rally.battleResult.returnEndsAt + travel : null;
+  if (isLateJoiner(rally, p)) return joinerArrivesAt(p) + homeMs(p);
+  return rally.battleResult ? rally.battleResult.returnEndsAt + homeMs(p) : null;
 }
 
 const pct = (tile: number, size: number) => ((tile + SETTLEMENT_FOOTPRINT_SIZE / 2) / size) * 100;
@@ -39,7 +40,8 @@ export function rallyMarches(rallies: Iterable<RallyDTO>, nowMs: number, tribeNa
       const home = { x: pct(p.from.tileX, WORLD_GRID_COLS), y: pct(p.from.tileY, WORLD_GRID_ROWS) };
       const meet = { x: pct(gather.tileX, WORLD_GRID_COLS), y: pct(gather.tileY, WORLD_GRID_ROWS) };
       const march = (leg: 'out' | 'back', startedAt: number) => {
-        if (nowMs < startedAt || nowMs >= startedAt + p.travelMs!) return;
+        const endsAt = leg === 'out' ? joinerArrivesAt(p) : startedAt + homeMs(p);
+        if (nowMs < startedAt || nowMs >= endsAt) return;
         const [from, to] = leg === 'out' ? [home, meet] : [meet, home];
         out.push({
           marchId: `rj_${rally.rallyId}_${p.playerId}_${leg}`,
@@ -52,12 +54,12 @@ export function rallyMarches(rallies: Iterable<RallyDTO>, nowMs: number, tribeNa
           toY: to.y,
           targetLabel: rally.target.targetName,
           startedAt,
-          endsAt: startedAt + p.travelMs!,
+          endsAt,
           status: 'active',
         });
       };
       march('out', p.joinedAt);
-      if (isLateJoiner(rally, p)) march('back', arrivesAt(p));
+      if (isLateJoiner(rally, p)) march('back', joinerArrivesAt(p));
       else if (rally.battleResult) march('back', rally.battleResult.returnEndsAt);
     }
   }
