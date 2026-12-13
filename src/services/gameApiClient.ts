@@ -1,4 +1,5 @@
 import type {
+  RankingsResponse,
   AllianceChatMessageDTO,
   AllianceDTO,
   AllianceRank,
@@ -323,6 +324,10 @@ export async function postExplorationBattle(
     method: 'POST',
     body: JSON.stringify(req),
   });
+}
+
+export async function fetchRankings(serverId: string, bearerToken: string): Promise<RankingsResponse> {
+  return fetchJson(`/api/v1/rankings?serverId=${encodeURIComponent(serverId)}`, { method: 'GET' }, bearerToken);
 }
 
 export async function postSettlement(

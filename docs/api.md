@@ -410,3 +410,9 @@ Alle Allianz-Abzüge bucht der Server (`src/server/allianceEconomy.ts`). Die Ant
 - `alliances/trade-forum/accept`: Annehmender zahlt, beide erhalten ihre Ware mit dem nächsten Abgleich (`tradeCredits`), auch wenn der Ersteller offline ist. Die eigene Anfrage kann man nicht annehmen.
 - `alliances/trade-forum/cancel`, Austritt, Entfernen und Auflösen: die Hinterlegung geht an den Ersteller zurück.
 - Befehl `support_bonfire`: kostet 20 Holz, +8 Glut, +3 Moral.
+
+## Ranglisten
+
+`GET /api/v1/rankings?serverId=…` (nur mit Anmeldung, höchstens 30 Anfragen pro Minute)
+
+Liefert sechs Listen (`power`, `alliance`, `hero`, `heroTotal`, `exploration`, `bonfire`), jeweils die besten 50 (`top`), den eigenen Eintrag (`own`, sonst `null`) und die Anzahl der Platzierten (`total`). Alle Werte rechnet der Server aus seinen Wirtschaftsbüchern, aus der Anfrage zählt nur die Server-Kennung (für die Allianzen). Die Kampfkraft entspricht der „KK“-Anzeige im Spiel (`src/shared/powerRules.ts`). Einträge mit Wert 0 werden nicht geführt. Bei Spielern, die nicht online sind, gilt der Stand ihres letzten Abgleichs.

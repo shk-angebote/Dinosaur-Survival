@@ -14,6 +14,7 @@ import { RallyTroopModal } from './components/RallyTroopModal';
 import { SecondBuildQueueModal } from './components/SecondBuildQueueModal';
 import { VillageTrainingWidget } from './components/VillageTrainingWidget';
 import { VolcanoStatusWidget } from './components/VolcanoStatusWidget';
+import { RankingWidget } from './components/RankingWidget';
 import { WorldChatDrawer } from './components/WorldChatDrawer';
 import {
   WorldPlayerTargetModal,
@@ -528,6 +529,15 @@ export default function App() {
         onAdjustTroop={handleAdjustVolcanoTroop}
         onFillAllTroops={handleFillAllVolcanoTroops}
         onClearTroops={handleClearVolcanoTroops}
+      />
+      <RankingWidget
+        visible={
+          started &&
+          (activeTab === 'village' || activeTab === 'worldmap') &&
+          !profileModalOpen &&
+          !powerStatsModalOpen &&
+          !secondQueueModalOpen
+        }
       />
       <OffersShopWidget
         visible={

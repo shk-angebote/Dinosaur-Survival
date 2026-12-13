@@ -7,6 +7,7 @@ import {
   INITIAL_SETTLEMENT_POWER,
   INITIAL_SETTLEMENT_TILE_X,
   INITIAL_SETTLEMENT_TILE_Y,
+  type RankingsResponse,
   type AllianceChatMessageDTO,
   type AllianceDTO,
   type AllianceRank,
@@ -90,6 +91,7 @@ import {
   postEconomyCommand,
   fetchServerHealth,
   postSettlement,
+  fetchRankings,
   postSpawnRelocate,
   postValidateBuild,
   postVolcanoAttack,
@@ -798,6 +800,17 @@ class DinoMultiplayerBridge {
 
   getActiveServerId(): string {
     return this.activeServerId;
+  }
+
+  async getRankings(): Promise<RankingsResponse | null> {
+    await this.ensureBootstrapped();
+    const token = await this.getAuthToken();
+    if (!token) return null;
+    try {
+      return await fetchRankings(this.activeServerId, token);
+    } catch {
+      return null;
+    }
   }
 
   private hydrateLocalAlliances(): void {

@@ -9,6 +9,26 @@ const ORDER: readonly LanguageCode[] = ['de', 'en', 'tr', 'fr', 'pl', 'nl', 'ko'
 type Row = [string, string, string, string, string, string, string, string];
 
 const ROWS: Record<string, Row> = {
+  // Ranglisten
+  'ranking.hud': ['Rangliste', 'Ranking', 'Sıralama', 'Classement', 'Ranking', 'Ranglijst', '랭킹', '排行'],
+  'ranking.title': ['Ranglisten', 'Leaderboards', 'Sıralamalar', 'Classements', 'Rankingi', 'Ranglijsten', '랭킹', '排行榜'],
+  'ranking.subtitle': ['Vom Spielserver berechnet, die besten 50', 'Calculated by the game server, top 50', 'Oyun sunucusu hesaplar, ilk 50', 'Calculé par le serveur, 50 premiers', 'Liczone przez serwer, najlepsza 50', 'Berekend door de server, top 50', '게임 서버 계산, 상위 50', '由游戏服务器计算，前 50 名'],
+  'ranking.tab.power': ['Kampfkraft', 'Power', 'Savaş gücü', 'Puissance', 'Siła', 'Gevechtskracht', '전투력', '战斗力'],
+  'ranking.tab.alliance': ['Allianz-Kraft', 'Alliance power', 'İttifak gücü', 'Puissance d’alliance', 'Siła sojuszu', 'Alliantiekracht', '동맹 전투력', '联盟战力'],
+  'ranking.tab.hero': ['Heldenkraft', 'Best hero', 'En güçlü kahraman', 'Meilleur héros', 'Najlepszy bohater', 'Sterkste held', '최강 영웅', '最强英雄'],
+  'ranking.tab.heroTotal': ['Alle Helden', 'All heroes', 'Tüm kahramanlar', 'Tous les héros', 'Wszyscy bohaterowie', 'Alle helden', '전체 영웅', '全部英雄'],
+  'ranking.tab.exploration': ['Erkundung', 'Exploration', 'Keşif', 'Exploration', 'Eksploracja', 'Verkenning', '탐험', '探索'],
+  'ranking.tab.bonfire': ['Signalfeuer', 'Signal fire', 'İşaret ateşi', 'Feu de signal', 'Ognisko', 'Signaalvuur', '봉화', '烽火'],
+  'ranking.own': ['Dein Platz', 'Your rank', 'Senin sıran', 'Ton rang', 'Twoje miejsce', 'Jouw plaats', '내 순위', '你的名次'],
+  'ranking.ownAlliance': ['Deine Allianz', 'Your alliance', 'İttifakın', 'Ton alliance', 'Twój sojusz', 'Jouw alliantie', '내 동맹', '你的联盟'],
+  'ranking.notRanked': ['Noch nicht platziert', 'Not ranked yet', 'Henüz sıralamada değil', 'Pas encore classé', 'Jeszcze bez miejsca', 'Nog niet geplaatst', '아직 순위 없음', '尚未上榜'],
+  'ranking.empty': ['Noch keine Einträge', 'No entries yet', 'Henüz kayıt yok', 'Aucune entrée', 'Brak wpisów', 'Nog geen vermeldingen', '아직 항목이 없습니다', '暂无记录'],
+  'ranking.loading': ['Lade Rangliste …', 'Loading ranking …', 'Sıralama yükleniyor …', 'Chargement …', 'Wczytywanie …', 'Ranglijst laden …', '불러오는 중 …', '加载中 …'],
+  'ranking.error': ['Die Rangliste ist gerade nicht erreichbar.', 'The ranking is unavailable right now.', 'Sıralama şu an kullanılamıyor.', 'Classement indisponible pour le moment.', 'Ranking jest teraz niedostępny.', 'De ranglijst is nu niet bereikbaar.', '지금은 랭킹을 불러올 수 없습니다.', '暂时无法获取排行榜。'],
+  'ranking.retry': ['Erneut versuchen', 'Try again', 'Tekrar dene', 'Réessayer', 'Spróbuj ponownie', 'Opnieuw proberen', '다시 시도', '重试'],
+  'ranking.close': ['Rangliste schließen', 'Close ranking', 'Sıralamayı kapat', 'Fermer le classement', 'Zamknij ranking', 'Ranglijst sluiten', '랭킹 닫기', '关闭排行榜'],
+  'ranking.value.level': ['St. {n}', 'Lv. {n}', 'Sv. {n}', 'Niv. {n}', 'Poz. {n}', 'Nv. {n}', 'Lv.{n}', 'Lv.{n}'],
+  'ranking.value.stage': ['Stufe {n}', 'Stage {n}', 'Aşama {n}', 'Étape {n}', 'Etap {n}', 'Fase {n}', '{n}단계', '第 {n} 关'],
   // Kopfzeile, Allianz, Bauleiste
   'alliance.subtitleNoAlliance': ['Noch in keiner Allianz', 'Not in an alliance yet', 'Henüz bir ittifakta değilsin', 'Pas encore d’alliance', 'Nie należysz jeszcze do sojuszu', 'Nog geen alliantie', '아직 동맹이 없습니다', '尚未加入联盟'],
   'hud.levelShort': ['St.', 'Lv.', 'Sv.', 'Niv.', 'Poz.', 'Nv.', 'Lv.', 'Lv.'],
