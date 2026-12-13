@@ -1,0 +1,225 @@
+Der Server hat die Aktion abgelehnt.
+Rexar steigt eine Stufe auf!
+3× Allg. Splitter (Episch) für Rexar angerechnet!
+Abschluss-Teil 5/5 von Stern 2
+Rexar wurde über Splitter freigeschaltet!
+Rexar vollendet einen Stern!
+Rexar: Stern-Teil aufgewertet!
+Nur Ressourcen
+Direkt ins Lager geliefert
+Ausrüstungs-Fund
+Fähigkeiten-Malerei
+Ressourcen-Fund
+Ressourcen-Kiste
+Im Helden-Reiter & Inventar öffnen
+Für Helden-Fähigkeiten (bis Lv. 6)
+Für Helden-Aufwertung
+Im Inventar abgelegt
+3× Ausrüstungskiste
+Im Inventar zum Öffnen
+Fähigkeit auf Lv. 3/6 erhöht (+120 Macht)!
+2. Bauschleife ist bereits dauerhaft freigeschaltet.
+Nicht genügend Saphire (10 / 500).
+Bitte einen Moment warten …
+2. Bauschleife für 3 Tage (72 Std.) freigeschaltet!
+Aki (St. 4) fertiggestellt! Überschuss erstattet: 20 Holz
+Baue Kaserne auf Stufe 2+ aus, um Soldaten aufzuwerten.
+In der Arena-Kaserne läuft bereits ein Auftrag.
+Keine Soldaten auf Stufe 2 zum Aufwerten vorhanden.
+Nicht genügend Ressourcen für diese Soldaten-Aufwertung.
+5× Keulenschwinger werden von St. 1 auf Max. St. 3 aufgewertet!
+Heilung für 7 Einheiten (davon 2 aus dem Vulkan-Kampf) gestartet (30 Sek.)!
+Heilung für 7 verletzte Einheiten gestartet (30 Sek.)!
+⚔ Kampftrupp (2 Helden · 40 Soldaten) greift Aki bei „Vulkan“ an!
+Dein Stamm
+🛡 Angriff von „Aki“ auf deine Vulkan-Zitadelle abgewehrt! 4 Soldaten wurden verletzt und ins Krankenzelt gebracht.
+🛡 Angriff von „Aki“ auf deine Vulkan-Zitadelle erfolgreich abgewehrt!
+🛡 Verstärkung (2 Helden · 40 Soldaten · 900 KK) marschiert zur Vulkan-Zitadelle!
+Späher kehren zur Siedlung zurück.
+Verstärkungstrupp kehrt zur Siedlung zurück.
+Angriffstrupp bricht den Marsch ab und kehrt zurück.
+Trupp kehrt mit 200 Holz zurück.
+Sammeltrupp zurückgerufen.
+Überheizmodus dauerhaft aktiv (1,8× Holzverbrauch · voller Kälteschutz).
+Späher-Kompass
+Grün
+Gewöhnl.
+Kräutermedizin zur Heilungsverkürzung
+Soldat wurde beim Gefecht an der Vulkan-Zitadelle verletzt und wartet auf Behandlung.
+Soldaten wurden beim Gefecht an der Vulkan-Zitadelle verletzt und warten auf Behandlung.
+Stärkste Einheiten (Dinoreiter → Keulenschwinger → Steinschleuderer) werden zuerst erweckt — oder wähle gezielt über das Totem-Ritual. Schamanen-Totems findest du als Beute bei der Dinojagd und kannst sie direkt im Inventar einsetzen.
+Keine gefallenen Einheiten
+Kein Schamanen-Totem vorhanden
+Mit 1× Schamanen-Totem wiedererwecken (bis 5)
+Wechsle oben auf „Gebäude & Ausbau“, um die Werkstatt / das Schamanen-Zelt zu errichten (erfordert Großes Signalfeuer Stufe 2).
+Ziehe die Vorschau oder tippe auf ein freies Feld. Von diesem HQ aus errichtet ihr eure 15×15 Allianz-Totempfähle.
+Allianz-Totempfahl (15×15) bei [5, 7] errichtet!
+Allianz-Hauptstützpunkt bei [5, 7] errichtet!
+Allianz-Hauptstützpunkt
+Rückzug nach hartem Gefecht
+GEFECHT BEENDET · SIEG
+GEFECHT BEENDET · RÜCKZUG
+TÄGLICHE STAMMES-GABE · 7-TAGE-ZYKLUS
+Code „ABC“ eingelöst! Die Belohnung wurde deinem Lager gutgeschrieben (Beleg im Postfach, Tab „System“).
+Soldaten konnten nicht aufgewertet werden.
+Keine Truppen ausgewählt.
+Keine bereiten Kasernen ausgewählt (gebaut & frei).
+Nicht genügend Ressourcen für die kombinierte Ausbildung.
+Ausbildung konnte nicht gestartet werden.
+2. Bauschleife konnte nicht aktiviert werden.
+Ungültige Handelsauswahl.
+Direkt-Handel mit Nachbarn läuft nur über Tauschangebote.
+Handel konnte nicht abgeschlossen werden.
+Kein Zielstamm gewählt.
+Benötigt 100 Holz für Signalfeuer-Unterstützung (vorhanden: 40).
+Signalfeuer von Aki mit 100 Holz unterstützt (+8% eigene Glut, +3 Moral).
+🔥 Unterstützt das Signalfeuer von Aki mit 100 Feuerholz!
+Signalfeuer-Unterstützung fehlgeschlagen.
+Spielzustand nicht bereit.
+Mindestens 1 Einheit auswählen.
+Nicht genügend freie Truppen verfügbar.
+Truppen konnten nicht für die Rally reserviert werden.
+Kein gültiges Siedlungsziel ausgewählt.
+Alle 3 Marschwarteschlange(n) belegt. Baue das Signalfeuer aus für mehr Plätze!
+Angriff und Verstärkung auf andere Siedlungen kommen später.
+Bitte wähle mindestens 1 Einheit aus.
+Nicht genügend freie Truppen in der Siedlung verfügbar.
+Späher unterwegs zu Aki (12s).
+Verstärkung (40 Einheiten) zu Aki entsandt (12s).
+Marsch konnte nicht gestartet werden.
+Profilbild gelöscht.
+Ungültiges Helden-Porträt ausgewählt.
+Helden-Porträt als Profilbild gesetzt.
+Ungültiges Bildformat.
+Profilbild konnte nicht gespeichert werden.
+Der Anzeigename muss mindestens 2 Zeichen lang sein.
+Bitte gib einen neuen Anzeigenamen ein.
+Kein Namens-Token im Inventar vorhanden. Nutze stattdessen 500 Saphire.
+Anzeigename auf „Aki“ geändert (-500 Saphire).
+Anzeigename konnte nicht geändert werden.
+Siedlungsskin konnte nicht gewechselt werden.
+Marschskin konnte nicht gewechselt werden.
+Auf meine Siedlung zentrieren
+Auf Signalfeuer zentrieren
+Gesamtübersicht (1200×1200)
+Gesamtübersicht
+Jagdkampf-Animation und Kampf-Log
+Mit Saphiren sofort abschließen
+Ressourcenübersicht
+Saphire (Statt Beschleuniger für Sofort-Abschluss)
+Schließen
+Spielerprofil und Einstellungen öffnen
+Stammesprofil öffnen
+Tippen zum Springen (1200×1200)
+VIP-System und Boni öffnen
+Wildnis und Expeditionen
+Das Kürzel muss genau 3 Großbuchstaben (A-Z) haben
+Mitglieder-Plätze
+Mitglieder-Plätze, Hauptstützpunkt & 15×15 Totempfähle freischalten
+Drillplätze, Feldlazarett & Vulkan-Belagerungsboni im Gebiet
++5 Mitglieder-Plätze / St.
+Schaltet HQ-Bau auf der Karte frei (ab 10 Mitgliedern)
++3 Totempfähle (je 15×15 Feld) / St.
+Totempfähle (15×15)
++10 % Heiltempo & Kapazität / St.
+Spiel-Runtime noch nicht bereit.
+Ein unerwarteter Fehler ist aufgetreten.
+In der Oberfläche ist ein Fehler aufgetreten. Dein Spielstand bleibt gespeichert.
+Spielserver-API nicht erreichbar (statische Testversion).
+Nicht genügend Ressourcen (Holz fehlt).
+6×6-Bereich liegt außerhalb der 5×5 Weltkarte.
+Hindernis blockiert diese 5×5-Fläche.
+Feld ist durch ein Lager oder eine Ressource belegt.
+Fläche überschneidet sich mit „Aki“.
+Einen Geschenkcode-Beschleuniger für einen laufenden Gebäude-Ausbau
+Dein Geschenkcode „BASALT2026“ wurde erfolgreich bestätigt!
+Im Anhang findest du dein kleines Starterpaket mit 500 Saphiren sowie Vorräten an Basalt, Nahrung und Holz.
+Klicke unten auf „Belohnung einsammeln“ (oder „Lesen & Alles Nehmen“ in der Nachrichtenliste), um die Inhalte deinem Lager gutzuschreiben.
+Dein Geschenkcode „ADMINTEST2026“ wurde erfolgreich bestätigt!
+Erst beim Klick auf „Belohnung einsammeln“ (oder „Lesen & Alles Nehmen“) werden die Gegenstände deinem Spielerinventar gutgeschrieben.
+Der Code „ABC“ wurde für deine PlayerID (x1) bereits eingelöst.
+Code „ABC“ eingelöst! Dein Belohnungsbrief liegt im Postfach (Tab „System“) zum Einsammeln bereit.
+Nächstes Gebäude ausbauen (Kaserne)
+Allianz nicht gefunden.
+Ungültiger Rang (1–5).
+Aki hat den Allianz-Hauptstützpunkt bei (5 | 7) errichtet!
+Nur Anführer (R5) und Vize-Anführer (R4) können den Hauptstützpunkt abbauen.
+Kein Hauptstützpunkt vorhanden.
+Aki hat den Allianz-Hauptstützpunkt abgebaut.
+Nur Anführer (R5) und Vize-Anführer (R4) können Totempfähle errichten.
+Errichtet zuerst den Allianz-Hauptstützpunkt.
+Bauplatz blockiert. Bitte freies Terrain wählen.
+Totempfahl muss an den Hauptstützpunkt oder einen bestehenden Totempfahl angrenzen.
+Mindestabstand von 5 Feldern zu anderen Bauwerken erforderlich.
+Aki hat einen Allianz-Totempfahl bei (5 | 7) errichtet.
+Aki hat einen Totempfahl bei (5 | 7) abgebaut.
+Ungültige Ressource.
+Gesuchte und gebotene Ressource müssen unterschiedlich sein.
+Handelsmengen müssen zwischen 10 und 50.000 liegen.
+Handelsanfrage ist nicht mehr offen.
+Du kannst deine eigene Handelsanfrage nicht annehmen.
+5 errichtete einen 15×15 Allianz-Totempfahl bei (5 | 7).
+Aki sucht 100 Holz und bietet 50 Stein.
+Aki hat deine Besatzung angegriffen (Kampfkraft 900 gegen 700).
+Vulkan-Wache
+Angreifer: Aki
+Siedlungs-Kampfregel: Angreifer (Aki) erhält Verletzte (3) & Verluste (1). Verteidiger (Bo) erhält zuerst Verletzte fürs Krankenzelt (4/10) und nur bei vollem Krankenzelt Verluste (0).
+Spähen erfolgreich
+Spähbericht über Aki
+Spähhen erfolgreich
+Geschenkcode-System
+Deine Truppen aus „Aki“ sind zurück.
+Schnellangriff
+Standard-Rally
+Großangriff
+Schwer gepanzerter Raub- oder Plattensaurier. Fernkämpfer treffen Schwachstellen, Tanks binden den Ansturm.
+Kolossale Caldera-Bestie mit Flächenangriffen. Erfordert massive Tank-Frontlinie und kombinierte Waffen.
+Verzweigtes Gelege voller flinker Rudeljäger. Nahkämpfer räumen Engpässe, Fernkämpfer geben Deckung.
+Trifft Gelenke & Panzerlücken aus sicherer Distanz
+Blockt Prankenhiebe & schützt die Schützenlinie
+Stürmt verwundete Flanken im Nahkampf
+Konstanter Distanzbeschuss außerhalb des Kiefer-Radius
+Hoher Durchbruchsschaden an den Hinterläufen
+Unterdrückt ausbrechende Jungtiere am Nestrand
+Sichert den Rückzugsweg des Trupps
+Dominiert im engen Nest-Nahkampf gegen Schwärme
+Keulenschwinger zerschlagen flinke Rudelschwärme (+10% Konter)
+Dinoreiter brechen den tödlichen Flanken-Ansturm der Raptoren (+12% Konter)
+Steinschleuderer schalten Giftspucker außerhalb der Säurereichweite aus (+12% Konter)
+Steinschleuderer umgehen den Stachelschwanz und treffen Rückenplatten-Lücken (+14% Konter)
+Keulenschwinger umgehen den frontalen Nackenschild über die Flanke (+14% Konter)
+Dinoreiter widerstehen dem Hitzewellen-Brüllen und Doppelbiss (+16% Konter)
+Dinoreiter halten den zermalmenden Kieferbiss des Alpha-Tyrannosaurus auf (+18% Konter)
+Bitte mindestens 1 Einheit für die Rally auswählen.
+Truppenanzahl überschreitet das Rally-Limit (200).
+Bitte mindestens 1 Einheit zum Beitreten auswählen.
+Die Sammelphase dieser Rally ist bereits abgelaufen.
+Du nimmst bereits an dieser Rally teil.
+Maximale Rally-Kapazität überschritten (noch 12 Plätze frei).
+Maximale Rally-Kapazität erreicht.
+Du musst einer Allianz angehören, um eine Rally zu starten.
+Bitte mindestens 1 Einheit auswählen.
+Rally konnte nicht gestartet werden.
+Beitritt zur Rally fehlgeschlagen.
+Du bist der Rally gegen Aki mit 40 Truppen beigetreten.
+AKTIV (+5% auf alle)
+Zu viele Anfragen. Bitte 5 Sekunden warten.
+Vorgänger-Forschung fehlt.
+Allianz-Rallyes auf andere Siedlungen kommen später.
+Nächster Reiter
+Verbündeter Stamm
+Keine Garnison
+Aki setzt „Hieb“ ein und bezwingt Raptor mit 120 Schaden!
+Aki trifft mit „Hieb“ für 120 Schaden.
+Aki trifft mit „Hieb“ für 120 Schaden — Kritischer Treffer!
+Raptor greift mit „Biss“ an (30 Schaden).
+Beide haben bestätigt! Handel mit Aki wurde ausgeführt.
+Dein Dorf ist auf dem Spielserver gespeichert. Verknüpfe ein Google-Konto für deinen Spielstand auf allen Geräten.
+Schalte auf „Alle“ um, um 3 weiter entfernte Stämme zu sehen.
+Melde dich oben mit Google an, um benachbarte Spieler aus der Cloud-Weltkarte live zu sehen und zu besuchen.
+Der Spielserver ist gerade nicht erreichbar. Ohne ihn gibt es keine Speicherung, keinen Welt-Chat und keine anderen Spieler.
+Aktuell befinden sich noch keine anderen Spieler auf der Weltkarte. Sobald ein weiterer Stamm beitritt, erscheint er hier nach Entfernung sortiert.
+Keine Spieler im 40-Felder-Umkreis.
+Mitglied wurde aus der Allianz entfernt.
+Entfernen fehlgeschlagen.
+Signalfeuer-Unterstützung (100 Holz)

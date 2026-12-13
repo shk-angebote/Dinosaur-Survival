@@ -55,3 +55,8 @@ test('die Seite wird beim Anzeigen uebersetzt, nur einmal gestartet', () => {
   const src = fs.readFileSync('src/game/gameRuntime.js', 'utf8');
   assert.match(src, /watchTranslation\(\);/);
 });
+
+test('Zeitangaben erscheinen in der Spielsprache, auch mitten in einem übersetzten Satz', () => {
+  const source = fs.readFileSync('src/game/gameRuntime.js', 'utf8');
+  assert.match(source, /function fmtDuration\(totalSec\) \{\s*return tm\(fmtDurationDe\(totalSec\)\);/);
+});

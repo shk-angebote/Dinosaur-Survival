@@ -8,6 +8,8 @@ import { MISC_TEXT_ROWS } from '../src/shared/uiTextMisc.ts';
 import { ALLIANCE_TEXT_ROWS } from '../src/shared/uiTextAlliance.ts';
 import { BATTLE_TEXT_ROWS } from '../src/shared/uiTextBattle.ts';
 import { ONLINE_TEXT_ROWS } from '../src/shared/uiTextOnline.ts';
+import { GAME_TEXT_ROWS } from '../src/shared/uiTextGame.ts';
+import { GAME_ALLIANCE_TEXT_ROWS } from '../src/shared/uiTextGameAlliance.ts';
 import { SERVER_TEXT_ROWS } from '../src/shared/uiTextServer.ts';
 import { SERVER_ALLIANCE_TEXT_ROWS } from '../src/shared/uiTextServerAlliance.ts';
 
@@ -23,7 +25,7 @@ for (const file of files) {
 
 test('Textzeilen: 8 Sprachen mit denselben Platzhaltern', () => {
   const holes = (s: string) => (s.match(/\{\w+\}/g) || []).sort().join();
-  for (const row of [...WORLD_TEXT_ROWS, ...WILD_TEXT_ROWS, ...MISC_TEXT_ROWS, ...ALLIANCE_TEXT_ROWS, ...BATTLE_TEXT_ROWS, ...ONLINE_TEXT_ROWS, ...SERVER_TEXT_ROWS, ...SERVER_ALLIANCE_TEXT_ROWS]) {
+  for (const row of [...WORLD_TEXT_ROWS, ...WILD_TEXT_ROWS, ...MISC_TEXT_ROWS, ...ALLIANCE_TEXT_ROWS, ...BATTLE_TEXT_ROWS, ...ONLINE_TEXT_ROWS, ...SERVER_TEXT_ROWS, ...SERVER_ALLIANCE_TEXT_ROWS, ...GAME_TEXT_ROWS, ...GAME_ALLIANCE_TEXT_ROWS]) {
     assert.equal(row.length, 8, row[0]);
     assert.ok(row.every(Boolean), row[0]);
     for (const cell of row) assert.equal(holes(cell), holes(row[0]), `${row[0]} -> ${cell}`);

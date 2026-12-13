@@ -5883,6 +5883,10 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function fmtDuration(totalSec) {
+          return tm(fmtDurationDe(totalSec));
+        }
+
+        function fmtDurationDe(totalSec) {
           const s = Math.max(0, Math.ceil(totalSec));
           if (s < 60) return `${s} Sek.`;
           const days = Math.floor(s / 86400);

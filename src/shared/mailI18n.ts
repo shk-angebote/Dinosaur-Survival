@@ -11,6 +11,8 @@ import { MISC_TEXT_ROWS } from './uiTextMisc.ts';
 import { ALLIANCE_TEXT_ROWS } from './uiTextAlliance.ts';
 import { BATTLE_TEXT_ROWS } from './uiTextBattle.ts';
 import { ONLINE_TEXT_ROWS } from './uiTextOnline.ts';
+import { GAME_TEXT_ROWS } from './uiTextGame.ts';
+import { GAME_ALLIANCE_TEXT_ROWS } from './uiTextGameAlliance.ts';
 import { SERVER_TEXT_ROWS } from './uiTextServer.ts';
 import { SERVER_ALLIANCE_TEXT_ROWS } from './uiTextServerAlliance.ts';
 
@@ -225,7 +227,7 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const exact = new Map<string, string[]>();
 const patterns: { regex: RegExp; names: string[]; row: string[]; weight: number }[] = [];
-for (const row of [...BUILDING_TEXT_ROWS, ...WORLD_TEXT_ROWS, ...WILD_TEXT_ROWS, ...MISC_TEXT_ROWS, ...ALLIANCE_TEXT_ROWS, ...BATTLE_TEXT_ROWS, ...ONLINE_TEXT_ROWS, ...SERVER_TEXT_ROWS, ...SERVER_ALLIANCE_TEXT_ROWS, ...MAIL_TEXT_ROWS]) {
+for (const row of [...BUILDING_TEXT_ROWS, ...WORLD_TEXT_ROWS, ...WILD_TEXT_ROWS, ...MISC_TEXT_ROWS, ...ALLIANCE_TEXT_ROWS, ...BATTLE_TEXT_ROWS, ...ONLINE_TEXT_ROWS, ...SERVER_TEXT_ROWS, ...SERVER_ALLIANCE_TEXT_ROWS, ...GAME_TEXT_ROWS, ...GAME_ALLIANCE_TEXT_ROWS, ...MAIL_TEXT_ROWS]) {
   const parts = row[0].split(/\{(\w+)\}/);
   if (parts.length === 1) {
     exact.set(row[0], row);

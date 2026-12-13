@@ -612,8 +612,7 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
               {session.isGuest ? (
                 session.wsConnected ? (
                   <>
-                    Dein Dorf ist auf dem Spielserver gespeichert. Verknüpfe ein Google-Konto für
-                    deinen Spielstand auf <strong>allen Geräten</strong>.
+                    Dein Dorf ist auf dem Spielserver gespeichert. Verknüpfe ein Google-Konto für deinen Spielstand auf allen Geräten.
                   </>
                 ) : (
                   <>
@@ -951,9 +950,8 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
               <div className="mp-nearby-empty">
                 {nearbyPlayers.length > 0 ? (
                   <>
-                    Keine Spieler im {NEARBY_RADIUS_TILES}-Felder-Umkreis. Schalte auf{' '}
-                    <strong>Alle</strong> um, um {nearbyPlayers.length} weiter entfernte Stämme zu
-                    sehen.
+                    {`Keine Spieler im ${NEARBY_RADIUS_TILES}-Felder-Umkreis.`}{' '}
+                    {`Schalte auf „Alle“ um, um ${nearbyPlayers.length} weiter entfernte Stämme zu sehen.`}
                   </>
                 ) : isLive ? (
                   <>
@@ -962,8 +960,7 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
                   </>
                 ) : (
                   <>
-                    Melde dich oben mit <strong>Google</strong> an, um benachbarte Spieler aus der
-                    Cloud-Weltkarte live zu sehen und zu besuchen.
+                    Melde dich oben mit Google an, um benachbarte Spieler aus der Cloud-Weltkarte live zu sehen und zu besuchen.
                   </>
                 )}
               </div>
