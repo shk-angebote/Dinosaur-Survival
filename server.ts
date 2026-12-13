@@ -131,6 +131,7 @@ import { EconomyShadowTracker, createFileLogSink } from './src/server/economySha
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
 import { executeEconomyCommand } from './src/server/economyCommands.ts';
 import { settleTradeLedgers } from './src/server/economyTrade.ts';
+import { chargeLedger, type ResourceAmounts } from './src/server/allianceEconomy.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -761,6 +762,7 @@ async function startServer() {
       'teleport',
       'march_boost',
       'shop_buy',
+      'support_bonfire',
         'gift_redeem',
         'expedition_start',
         'expedition_collect',
@@ -2365,6 +2367,12 @@ async function startServer() {
       return;
     }
 
+    const charged: ResourceAmounts = { [pack.resource]: pack.amount };
+    const refused = chargePlayer(identity.uid, charged);
+    if (refused) {
+      res.status(409).json({ ok: false, error: refused });
+      return;
+    }
     alliance.skills[skillId] = {
       level: cur.level,
       xp: Math.min(reqXp, cur.xp + pack.xpGain),
@@ -2387,6 +2395,7 @@ async function startServer() {
       ok: true,
       alliance: updated,
       xpGained: pack.xpGain,
+      charged,
       serverTimeMs: nowMs,
     });
   });
@@ -2511,6 +2520,12 @@ async function startServer() {
     }
 
     const donatedAmount = Math.min(rawAmount, freeSpace);
+    const charged: ResourceAmounts = { [resource]: donatedAmount };
+    const refused = chargePlayer(identity.uid, charged);
+    if (refused) {
+      res.status(409).json({ ok: false, error: refused });
+      return;
+    }
     const xpEarned = Math.max(1, Math.round(donatedAmount * 0.5));
     if (!alliance.warehouse) alliance.warehouse = createEmptyWarehouse();
     alliance.warehouse[resource] = currentStock + donatedAmount;
@@ -2532,6 +2547,7 @@ async function startServer() {
       ok: true,
       alliance: updated,
       donatedAmount,
+      charged,
       xpEarned,
       serverTimeMs: nowMs,
     });
@@ -3336,6 +3352,16 @@ async function startServer() {
   });
 
   /** Alles, was außer Jagd und Sammeln gebunden ist: Vulkan-Besatzung und Rallye-Truppen. */
+  /** Bezahlt aus dem Server-Buch und liefert sonst den Ablehnungsgrund. Ohne Server-Wirtschaft zieht nur der Browser ab. */
+  const chargePlayer = (uid: string, cost: ResourceAmounts): string | null => {
+    if (!ECONOMY_AUTHORITY) return null;
+    const ledger = worldStore.getEconomyLedger(uid);
+    if (!ledger?.build) return 'Dein Konto ist noch nicht mit dem Server abgeglichen. Bitte kurz warten.';
+    const next = chargeLedger(ledger, cost);
+    if (!next) return 'Nicht genug Rohstoffe.';
+    worldStore.setEconomyLedger(uid, next);
+    return null;
+  };
   const testShopAllowed = () => process.env.NODE_ENV !== 'production' || process.env.ENABLE_TEST_SHOP === 'true';
   const villageTile = (uid: string) => {
     const s = worldStore.settlements.get(uid);

@@ -1073,19 +1073,14 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       setFeedback({ kind: 'err', text: `Nicht genug Rohstoffe (${stock}/${amount}).` });
       return;
     }
-    const spent = onSpendResources({ [resource]: amount });
-    if (!spent) {
-      setFeedback({ kind: 'err', text: 'Rohstoffe konnten nicht abgebucht werden.' });
-      return;
-    }
+    // Abgebucht wird erst, wenn der Server die Spende annimmt (multiplayerBridge)
     setBusyKey(`donate:${skillId}:${resource}`);
     const res = await contributeAllianceSkill(skillId, resource);
     setBusyKey(null);
     if (res.ok) {
       setFeedback({ kind: 'ok', text: `+${res.xpGained || 0} Allianz-XP in den Skillbaum gespendet.` });
     } else {
-      onRefundResources({ [resource]: amount });
-      setFeedback({ kind: 'err', text: res.error || 'Spende fehlgeschlagen (Rohstoffe erstattet).' });
+      setFeedback({ kind: 'err', text: res.error || 'Spende fehlgeschlagen.' });
     }
   };
 
@@ -1138,28 +1133,19 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       });
       return;
     }
-    const spent = onSpendResources({ [resource]: actualAmount });
-    if (!spent) {
-      setFeedback({ kind: 'err', text: 'Rohstoffe konnten nicht abgebucht werden.' });
-      return;
-    }
     setBusyKey(`wh-donate:${resource}`);
     const res = await donateToAllianceWarehouse(resource, actualAmount);
     setBusyKey(null);
     if (res.ok) {
       const credited = Math.max(0, Math.floor(Number(res.donatedAmount ?? actualAmount)));
-      if (credited < actualAmount) {
-        onRefundResources({ [resource]: actualAmount - credited });
-      }
       setFeedback({
         kind: 'ok',
         text: `${credited.toLocaleString('de-DE')} ${ALLIANCE_RESOURCE_LABELS[resource]} ins Allianz-Lager gespendet (+${res.xpEarned || 0} Spenden-XP).`,
       });
     } else {
-      onRefundResources({ [resource]: actualAmount });
       setFeedback({
         kind: 'err',
-        text: res.error || 'Spende ins Allianz-Lager fehlgeschlagen (Rohstoffe erstattet).',
+        text: res.error || 'Spende ins Allianz-Lager fehlgeschlagen.',
       });
     }
   };

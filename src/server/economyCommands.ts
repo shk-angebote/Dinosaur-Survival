@@ -1282,6 +1282,15 @@ export function executeEconomyCommand(
     };
   }
 
+  if (command.type === 'support_bonfire') {
+    // Gleiche Werte wie supportNeighborBonfire in gameRuntime.js
+    if (ledger.resources.wood + COST_TOLERANCE < 20) return reject(ledger, completed, nowMs, 'resources', 'Nicht genug Holz.');
+    ledger.resources.wood = Math.max(0, ledger.resources.wood - 20);
+    ledger.ember = Math.min(100, ledger.ember + 8);
+    ledger.morale = Math.min(100, ledger.morale + 3);
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
   if (command.type === 'shop_buy') {
     // Ohne echte Bezahlung nur im Testbetrieb
     if (!ctx.allowTestShop) return reject(ledger, completed, nowMs, 'shop_unavailable', 'Der Shop ist noch nicht verfügbar.');

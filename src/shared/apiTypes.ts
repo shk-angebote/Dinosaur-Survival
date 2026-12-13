@@ -315,6 +315,7 @@ export type EconomyCommandType =
   | 'teleport'
   | 'march_boost'
   | 'shop_buy'
+  | 'support_bonfire'
   | 'gift_redeem'
   | 'expedition_start'
   | 'expedition_collect'

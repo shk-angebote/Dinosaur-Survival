@@ -25101,6 +25101,16 @@ export function initGameRuntime(hooks = {}) {
                 serverManagedState = Boolean(managed);
                 updateServerLockOverlay();
               },
+              applySpend(cost) {
+                if (!state) return;
+                for (const rk of ['meat', 'wood', 'stone', 'fur']) {
+                  const n = Math.max(0, Number(cost?.[rk] || 0));
+                  if (n > 0) state.resources[rk] = Math.max(0, (state.resources[rk] || 0) - n);
+                }
+                saveState({ localOnly: true });
+                renderAll();
+                emitSnapshot();
+              },
               applyResponse(response) {
                 if (!state || !response) return;
                 applyServerEconomy(response);
@@ -26096,16 +26106,27 @@ export function initGameRuntime(hooks = {}) {
           };
         }
 
-        state.resources.wood = Math.max(0, state.resources.wood - woodCost);
-        state.ember = Math.min(100, Number(state.ember || 0) + 8);
-        state.morale = Math.min(100, Number(state.morale || 100) + 3);
-
-        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
-          SoundFX.play("upgrade");
+        const applySupport = () => {
+          state.resources.wood = Math.max(0, state.resources.wood - woodCost);
+          state.ember = Math.min(100, Number(state.ember || 0) + 8);
+          state.morale = Math.min(100, Number(state.morale || 100) + 3);
+          if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+            SoundFX.play("upgrade");
+          }
+          if (typeof saveState === "function") saveState();
+          if (typeof renderAll === "function") renderAll();
+          emitSnapshot();
+        };
+        // Mit Server bucht er den Holzverbrauch, sonst käme das Holz beim Abgleich zurück
+        if (isServerManaged()) {
+          void runServerCommand({ type: 'support_bonfire' }, (resp) => {
+            if (resp.ok) applySupport();
+          }).then((resp) => {
+            if (!resp.ok) showToast(describeCommandError(resp), 'err');
+          });
+        } else {
+          applySupport();
         }
-        if (typeof saveState === "function") saveState();
-        if (typeof renderAll === "function") renderAll();
-        emitSnapshot();
 
         const msg = `Signalfeuer von ${target.tribeName} mit ${woodCost} Holz unterstützt (+8% eigene Glut, +3 Moral).`;
         if (typeof showToast === "function") showToast(msg, "ok");

@@ -1,3 +1,4 @@
+import { ALLIANCE_CONTRIBUTION_PACKS } from './shared/allianceConfig';
 import { gameNow } from './game/gameClock';
 import type { User } from 'firebase/auth';
 import {
@@ -263,6 +264,8 @@ export interface EconomyAdapter {
   applyResponse(response: EconomySyncResponse, sentClaims: number): void;
   /** Verbindungsstatus zum Server; managed = Server führt Bauschleifen und Stufen. */
   setLink(link: ServerLink, managed: boolean): void;
+  /** Zieht einen Betrag ab, den der Server schon gebucht hat (ohne Gutschrift-Meldung). */
+  applySpend(cost: Partial<Record<ResourceKey, number>>): void;
 }
 
 const SAVE_OWNER_KEY = 'glut_und_basalt_save_owner_uid';
@@ -1780,6 +1783,26 @@ class DinoMultiplayerBridge {
     );
   }
 
+  /**
+   * Server-Buchung in der Wirtschafts-Kette ausführen und direkt im Spiel nachziehen, damit kein Abgleich
+   * dazwischenkommt (sonst würde doppelt abgezogen).
+   */
+  private paidRequest<T extends { ok?: boolean; charged?: Partial<Record<ResourceKey, number>> }>(run: () => Promise<T>): Promise<T> {
+    return this.enqueueEconomy(async () => {
+      const resp = await run();
+      if (resp.ok && resp.charged) this.economyAdapter?.applySpend(resp.charged);
+      return resp;
+    });
+  }
+
+  /** Lokaler Notbetrieb nur ohne Server-Führung (Offline-Entwicklung); sonst gilt: kein Server, keine Aktion. */
+  private localOnly<T>(run: () => T, cost?: Partial<Record<ResourceKey, number>>): T | { ok: false; error: string } {
+    if (this.economyManaged) return { ok: false, error: 'Der Spielserver ist nicht erreichbar. Bitte erneut versuchen.' };
+    const res = run();
+    if (cost && (res as { ok?: boolean }).ok) this.economyAdapter?.applySpend(cost);
+    return res;
+  }
+
   private enqueueEconomy<T>(task: () => Promise<T>): Promise<T> {
     const next = this.economyChain.then(task, task);
     this.economyChain = next.catch(() => undefined);
@@ -2435,7 +2458,11 @@ class DinoMultiplayerBridge {
     resource: ResourceKey
   ): Promise<{ ok: boolean; alliance?: AllianceDTO; xpGained?: number; error?: string }> {
     await this.ensureBootstrapped();
-    const runLocal = () => {
+    const cost = () => {
+      const pack = ALLIANCE_CONTRIBUTION_PACKS.find((c) => c.resource === resource);
+      return pack ? { [resource]: pack.amount } : undefined;
+    };
+    const localRun = () => {
       const localRes = localContributeSkill(this.getSession().uid, skillId, resource);
       if (localRes.ok && localRes.alliance) {
         this.applyMyAllianceResponse(localRes.alliance);
@@ -2443,15 +2470,16 @@ class DinoMultiplayerBridge {
       }
       return { ok: false, error: localRes.error || 'Spende fehlgeschlagen.' };
     };
+    const runLocal = () => this.localOnly(localRun, cost());
     if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      let resp = await postAllianceSkillContribute({ skillId, resource }, token);
+      let resp = await this.paidRequest(() => postAllianceSkillContribute({ skillId, resource }, token));
       if (resp.status === 401) {
         const refreshed = await this.getFreshTokenAfter401();
         if (refreshed) {
-          resp = await postAllianceSkillContribute({ skillId, resource }, refreshed);
+          resp = await this.paidRequest(() => postAllianceSkillContribute({ skillId, resource }, refreshed));
         }
       }
       if (resp.backendUnavailable) {
@@ -2516,7 +2544,7 @@ class DinoMultiplayerBridge {
     amount: number
   ): Promise<{ ok: boolean; alliance?: AllianceDTO; donatedAmount?: number; xpEarned?: number; error?: string }> {
     await this.ensureBootstrapped();
-    const runLocal = () => {
+    const localRun = () => {
       const localRes = localDonateWarehouse(this.getSession().uid, resource, amount);
       if (localRes.ok && localRes.alliance) {
         this.applyMyAllianceResponse(localRes.alliance);
@@ -2529,15 +2557,16 @@ class DinoMultiplayerBridge {
       }
       return { ok: false, error: localRes.error || 'Spende ins Allianz-Lager fehlgeschlagen.' };
     };
+    const runLocal = () => this.localOnly(localRun, { [resource]: amount });
     if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      let resp = await postAllianceWarehouseDonate({ resource, amount }, token);
+      let resp = await this.paidRequest(() => postAllianceWarehouseDonate({ resource, amount }, token));
       if (resp.status === 401) {
         const refreshed = await this.getFreshTokenAfter401();
         if (refreshed) {
-          resp = await postAllianceWarehouseDonate({ resource, amount }, refreshed);
+          resp = await this.paidRequest(() => postAllianceWarehouseDonate({ resource, amount }, refreshed));
         }
       }
       if (resp.backendUnavailable) {
@@ -2732,7 +2761,7 @@ class DinoMultiplayerBridge {
     note?: string;
   }): Promise<{ ok: boolean; alliance?: AllianceDTO; post?: AllianceTradePostDTO; error?: string }> {
     await this.ensureBootstrapped();
-    const runLocal = () => {
+    const localRun = () => {
       const localRes = localCreateTradePost(this.getSession().uid, payload);
       if (localRes.ok && localRes.alliance) {
         this.applyMyAllianceResponse(localRes.alliance);
@@ -2740,11 +2769,12 @@ class DinoMultiplayerBridge {
       }
       return { ok: false, error: localRes.error || 'Handelsanfrage konnte nicht veröffentlicht werden.' };
     };
+    const runLocal = () => this.localOnly(localRun, { [payload.offerResource]: payload.offerAmount });
     if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      const resp = await postAllianceTradeForumCreate(payload, token);
+      const resp = await this.paidRequest(() => postAllianceTradeForumCreate(payload, token));
       if (resp.backendUnavailable) {
         this.markAllianceBackendOffline();
         return runLocal();
@@ -2763,7 +2793,7 @@ class DinoMultiplayerBridge {
     postId: string
   ): Promise<{ ok: boolean; alliance?: AllianceDTO; post?: AllianceTradePostDTO; error?: string }> {
     await this.ensureBootstrapped();
-    const runLocal = () => {
+    const localRun = () => {
       const localRes = localAcceptTradePost(this.getSession().uid, postId);
       if (localRes.ok && localRes.alliance) {
         this.applyMyAllianceResponse(localRes.alliance);
@@ -2771,11 +2801,12 @@ class DinoMultiplayerBridge {
       }
       return { ok: false, error: localRes.error || 'Handel konnte nicht durchgeführt werden.' };
     };
+    const runLocal = () => this.localOnly(localRun);
     if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      const resp = await postAllianceTradeForumAccept({ postId }, token);
+      const resp = await this.paidRequest(() => postAllianceTradeForumAccept({ postId }, token));
       if (resp.backendUnavailable) {
         this.markAllianceBackendOffline();
         return runLocal();
@@ -2794,7 +2825,7 @@ class DinoMultiplayerBridge {
     postId: string
   ): Promise<{ ok: boolean; alliance?: AllianceDTO; post?: AllianceTradePostDTO; error?: string }> {
     await this.ensureBootstrapped();
-    const runLocal = () => {
+    const localRun = () => {
       const localRes = localCancelTradePost(this.getSession().uid, postId);
       if (localRes.ok && localRes.alliance) {
         this.applyMyAllianceResponse(localRes.alliance);
@@ -2802,11 +2833,12 @@ class DinoMultiplayerBridge {
       }
       return { ok: false, error: localRes.error || 'Handelsanfrage konnte nicht zurückgezogen werden.' };
     };
+    const runLocal = () => this.localOnly(localRun);
     if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      const resp = await postAllianceTradeForumCancel({ postId }, token);
+      const resp = await this.paidRequest(() => postAllianceTradeForumCancel({ postId }, token));
       if (resp.backendUnavailable) {
         this.markAllianceBackendOffline();
         return runLocal();

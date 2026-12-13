@@ -632,6 +632,8 @@ export async function postAllianceSkillContribute(
   ApiStructuredResult & {
     alliance?: AllianceDTO;
     xpGained?: number;
+    /** Vom Server gebuchter Betrag, den der Browser ebenfalls abzieht. */
+    charged?: Partial<Record<ResourceKey, number>>;
     serverTimeMs?: number;
   }
 > {
@@ -667,6 +669,8 @@ export async function postAllianceWarehouseDonate(
     alliance?: AllianceDTO;
     donatedAmount?: number;
     xpEarned?: number;
+    /** Vom Server gebuchter Betrag, den der Browser ebenfalls abzieht. */
+    charged?: Partial<Record<ResourceKey, number>>;
     serverTimeMs?: number;
   }
 > {
@@ -757,6 +761,8 @@ export async function postAllianceTradeForumCreate(
   ApiStructuredResult & {
     alliance?: AllianceDTO;
     post?: AllianceTradePostDTO;
+    /** Vom Server gebuchter Betrag, den der Browser ebenfalls abzieht. */
+    charged?: Partial<Record<ResourceKey, number>>;
     serverTimeMs?: number;
   }
 > {
@@ -774,6 +780,8 @@ export async function postAllianceTradeForumAccept(
   ApiStructuredResult & {
     alliance?: AllianceDTO;
     post?: AllianceTradePostDTO;
+    /** Vom Server gebuchter Betrag, den der Browser ebenfalls abzieht. */
+    charged?: Partial<Record<ResourceKey, number>>;
     serverTimeMs?: number;
   }
 > {
@@ -791,6 +799,8 @@ export async function postAllianceTradeForumCancel(
   ApiStructuredResult & {
     alliance?: AllianceDTO;
     post?: AllianceTradePostDTO;
+    /** Vom Server gebuchter Betrag, den der Browser ebenfalls abzieht. */
+    charged?: Partial<Record<ResourceKey, number>>;
     serverTimeMs?: number;
   }
 > {
