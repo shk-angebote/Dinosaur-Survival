@@ -130,6 +130,7 @@ import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
 import { sanitizeAvatar } from './src/shared/avatarRules.ts';
+import { MailboxFiles } from './src/server/mailboxFiles.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
 import { buildRankings, rankingAvatars, type RankingPlayer } from './src/server/rankings.ts';
 import { executeEconomyCommand } from './src/server/economyCommands.ts';
@@ -153,6 +154,7 @@ const staticWorldGrid = createStaticWorldGrid();
 const worldStore = new PersistentWorldStore();
 // Schattenrechnung der Wirtschaft (nur Messen und Protokollieren, siehe src/server/economyShadow.ts)
 const economyLog = createFileLogSink(path.resolve(__dirname, 'data'));
+const mailboxes = new MailboxFiles(path.resolve(__dirname, 'data/mail'));
 const economyShadow = new EconomyShadowTracker({ log: economyLog });
 // Feuerschalter für die Server-Wirtschaft (M2b): auf "false" setzen, dann protokolliert der Server nur und überschreibt nichts.
 const ECONOMY_AUTHORITY = process.env.ECONOMY_AUTHORITY !== 'false';
@@ -220,6 +222,7 @@ async function startServer() {
     })
   );
   app.use('/api/v1/chat', chatLimiter);
+  app.use('/api/v1/mailbox', createRateLimiter({ windowMs: 60_000, max: 60, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/rankings', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/alliances/chat', chatLimiter);
 
@@ -908,6 +911,7 @@ async function startServer() {
     }
 
     const migrated = worldStore.migrateGuestToVerifiedUid(guestIdentity.uid, identity.uid);
+    mailboxes.move(guestIdentity.uid, identity.uid);
     if (migrated.removedGuestUid) {
       broadcast({ type: 'world:settlement_removed', payload: { uid: migrated.removedGuestUid } });
     }
@@ -1738,6 +1742,19 @@ async function startServer() {
     }
     worldStore.setAvatar(identity.uid, avatar);
     res.json({ ok: true });
+  });
+
+  // Postfach: Änderungen melden und den Stand holen. Jeder erreicht nur sein eigenes (Kennung aus dem Token).
+  app.post('/api/v1/mailbox/sync', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Authentifizierung erforderlich.' });
+      return;
+    }
+    const body = (req.body || {}) as { upsert?: unknown; remove?: unknown; rev?: unknown };
+    const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 500) : []);
+    const box = mailboxes.sync(identity.uid, { upsert: list(body.upsert), remove: list(body.remove) });
+    res.json({ ok: true, rev: box.rev, entries: box.rev === Number(body.rev) ? undefined : box.entries });
   });
 
   // 17a. Allianz-Verzeichnis & Such-Tool (Name, [TAG], Anführer, Filter, Sortierung)
