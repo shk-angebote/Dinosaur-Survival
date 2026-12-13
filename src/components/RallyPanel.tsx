@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import bridge from '../multiplayerBridge';
-import { bossTarget } from '../shared/bossRules';
+import { bossMarchMs, bossTarget } from '../shared/bossRules';
 import { gameNow } from '../game/gameClock';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
 import {
@@ -101,6 +101,8 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
   // Boss-Dinos vom Server (Karte und Rallye-Fenster zeigen dieselben)
   const [world, setWorld] = useState(() => bridge.getWorldData());
   useEffect(() => bridge.subscribe(() => setWorld(bridge.getWorldData())), []);
+  const myUid = bridge.getSession().uid;
+  const myVillage = world.settlements.find((s) => s.uid === myUid);
   const bosses = (world.bosses || []).flatMap((boss) => {
     const target = bossTarget(boss);
     return target ? [{ boss, target }] : [];
@@ -226,6 +228,9 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                       <div className="font-mono text-[11px] text-stone-400 tabular-nums">
                         {t('ali.tree.levelPrefix')} {target.level} · {t('hud.power.short')}{' '}
                         {target.power.toLocaleString()} · X:{target.x} | Y:{target.y}
+                      </div>
+                      <div className="font-mono text-[11px] text-sky-300/90 tabular-nums">
+                        {t('boss.march')}: {formatRallyCountdown(bossMarchMs(myVillage, target))}
                       </div>
                       <div className="mt-0.5 font-mono text-[11px] text-amber-300/90 tabular-nums">
                         {t('ali.rally.lootLabel')} {target.rewardResources.meat.toLocaleString()}{' '}

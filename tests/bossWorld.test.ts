@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { BOSS_RESPAWN_MS, BOSS_SCHEDULE, bossSlots, nextBossUnlockAt } from '../src/shared/bossRules.ts';
 import { bossRallyTarget, ensureBosses, resolveBossRallies, sanitizeBossWorld, settleBosses, visibleBosses } from '../src/server/bossWorld.ts';
 import { evaluateRallyCombat, WORLD_RALLY_TARGETS } from '../src/shared/rallyEngine.ts';
+import { bossMarchMs } from '../src/shared/bossRules.ts';
 
 const T0 = Date.UTC(2027, 0, 10);
 const DAY = 86_400_000;
@@ -122,4 +123,17 @@ test('Nach dem Sieg: 30 Minuten weg, dann woanders neu', () => {
   assert.equal(visibleBosses(w).length, 6);
   assert.equal(w.bosses[BOSS].spawnVersion, before.spawnVersion + 1);
   assert.notDeepEqual([w.bosses[BOSS].xPct, w.bosses[BOSS].yPct], [before.xPct, before.yPct]);
+});
+
+test('Marschzeit zum Boss wächst mit der Entfernung vom Dorf des Anführers', () => {
+  const boss = { x: 600, y: 600 };
+  assert.equal(bossMarchMs({ tileX: 600, tileY: 600 }, boss), 30_000);
+  assert.equal(bossMarchMs({ tileX: 600, tileY: 700 }, boss), 80_000);
+  assert.equal(bossMarchMs({ tileX: 300, tileY: 200 }, boss), 280_000);
+});
+
+test('Ohne bekannte Dorf-Position zählt der Startplatz', () => {
+  const boss = { x: 240, y: 940 };
+  assert.equal(bossMarchMs(undefined, boss), 30_000);
+  assert.equal(bossMarchMs({ tileX: Number.NaN, tileY: 5 }, boss), 30_000);
 });

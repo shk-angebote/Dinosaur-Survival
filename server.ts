@@ -51,9 +51,7 @@ import {
   canPlayerClaimRally,
   computeRallyTroopPower,
   DEFAULT_ACTIVE_SERVER_ID,
-  DEFAULT_RALLY_MARCH_MS,
   DEFAULT_RALLY_MAX_CAPACITY,
-  DEFAULT_RALLY_RETURN_MS,
   evaluateRallyCombat,
   isRallyDueForResolution,
   sanitizeRallyTroops,
@@ -117,6 +115,7 @@ import { overlayLedgerOnState } from './src/server/saveOverlay.ts';
 import { importMode } from './src/server/economyImport.ts';
 import { evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
+import { bossMarchMs } from './src/shared/bossRules.ts';
 import { bossRallyTarget, resolveBossRallies, visibleBosses } from './src/server/bossWorld.ts';
 import { nextBossUnlockAt } from './src/shared/bossRules.ts';
 import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
@@ -3327,6 +3326,8 @@ async function startServer() {
       res.status(409).json({ ok: false, code: squad.code, error: squad.error });
       return;
     }
+    // Näher dran = früher da: Marschzeit vom Dorf des Anführers (Serverstand) zum Boss
+    const marchMs = bossMarchMs(worldStore.settlements.get(identity.uid), target);
     const leaderParticipant: RallyParticipantDTO = {
       playerId: identity.uid,
       name: String(firstPart.name || body.leaderName || 'Stamm').trim().slice(0, 32) || 'Stamm',
@@ -3352,8 +3353,8 @@ async function startServer() {
       status: 'gathering',
       createdAt: nowMs,
       gatherEndsAt,
-      marchDurationMs: DEFAULT_RALLY_MARCH_MS,
-      returnDurationMs: DEFAULT_RALLY_RETURN_MS,
+      marchDurationMs: marchMs,
+      returnDurationMs: marchMs,
       maxTroopCapacity: maxCap,
       currentTroopCount: totalTroops,
       participants: [leaderParticipant],

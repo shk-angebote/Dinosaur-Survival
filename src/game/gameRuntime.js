@@ -2,7 +2,7 @@
 import { gameNow } from './gameClock';
 import { isSettlementActionAvailable } from '../shared/settlementActions';
 import { rallyTroopDelta } from '../shared/rallyReturn';
-import { bossTarget } from '../shared/bossRules';
+import { bossMarchMs, bossTarget } from '../shared/bossRules';
 import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
 import { getWeatherAt } from '../shared/weather';
 import {
@@ -17831,10 +17831,15 @@ export function initGameRuntime(hooks = {}) {
           const disabled = !hasAlliance;
           const note = hasAlliance ? t('boss.onlyRally') : t('boss.needAlliance');
           document.getElementById('sheetTitle').textContent = `👑 ${b.target.targetName}`;
+          const myUid = window.DinoMultiplayer?.getSession?.().uid;
+          const marchMs = bossMarchMs(window.DinoMultiplayer?.getWorldData?.().settlements.find((s) => s.uid === myUid), b.target);
+          const marchSec = Math.ceil(marchMs / 1000);
+          const march = `${Math.floor(marchSec / 60)}:${String(marchSec % 60).padStart(2, '0')}`;
           document.getElementById('sheetSub').textContent = `${t('boss.title')} · St. ${b.target.level} · X:${b.target.x} | Y:${b.target.y}`;
           document.getElementById('sheetBody').innerHTML = `
             <p>${t('boss.power')}: <strong>${fmtNum(b.target.power)}</strong></p>
             <p>${t('boss.loot')}: ${['meat', 'wood', 'stone', 'fur'].map((k) => `${fmtNum(r[k])} ${RESOURCE_LABELS[k] || k}`).join(' · ')}</p>
+            <p>${t('boss.march')}: <strong>${march}</strong></p>
             <p>${note}</p>
             <button class="btn-primary" style="width:100%; margin-top:8px;" data-rally-boss="${b.id}" ${disabled ? 'disabled' : ''}>${t('boss.startRally')}</button>
           `;
