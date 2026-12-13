@@ -18779,3 +18779,6 @@
 .ali-symbol-btn.active { border-color: var(--ali-swatch, #ea580c); background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px var(--ali-swatch, #ea580c); }
 .ali-crest-sm, .events-terr-tag { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 .wm-cap-name svg { vertical-align: -1px; color: var(--ali-accent, currentColor); }
+
+/* VIP-Stufe vor dem Namen im Chat */
+.chat-vip { display: inline-block; margin-right: 5px; padding: 0 5px; border-radius: 6px; font-size: 10px; font-weight: 800; line-height: 1.5; color: #1c1917; background: linear-gradient(180deg, #fde68a, #f59e0b); text-shadow: none; vertical-align: middle; }

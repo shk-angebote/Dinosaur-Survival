@@ -885,12 +885,13 @@ class DinoMultiplayerBridge {
   }
 
   /** Profilbilder zu den Chat-Nachrichten. Lädt vorher das eigene Bild hoch. */
-  async fetchChatAvatars(): Promise<Record<string, AvatarDTO> | null> {
+  async fetchChatAvatars(): Promise<{ avatars: Record<string, AvatarDTO>; vip: Record<string, number> } | null> {
     await this.syncAvatar();
     const token = await this.getAuthToken();
     if (!token) return null;
     try {
-      return (await fetchChatAvatars(token)).avatars;
+      const res = await fetchChatAvatars(token);
+      return { avatars: res.avatars, vip: res.vip ?? {} };
     } catch {
       return null;
     }

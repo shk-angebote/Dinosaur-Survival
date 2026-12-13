@@ -54,7 +54,7 @@ import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
 import { useTabSwipe } from '../hooks/useTabSwipe';
 import { RallyPanel } from './RallyPanel';
 import { AllianceEmblem, EmblemPicker } from './alliance/AllianceEmblem';
-import { PlayerAvatar, useChatAvatars } from './PlayerAvatar';
+import { PlayerAvatar, VipBadge, useChatAvatars } from './PlayerAvatar';
 import { AllianceMembersTab } from './alliance/AllianceMembersTab';
 import { AllianceOverviewTab } from './alliance/AllianceOverviewTab';
 import { AllianceSkillTreeTab } from './alliance/AllianceSkillTreeTab';
@@ -509,7 +509,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   }, [myAlliance, activeTab]);
 
   // Unread private chat tracking
-  const chatAvatars = useChatAvatars(
+  const chatAuthors = useChatAvatars(
     allianceChat.filter((m) => !m.isSystem).map((m) => m.uid),
     open
   );
@@ -2353,7 +2353,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                           >
                             <div className="ali-chat-meta">
                               <span className="ali-chat-sender">
-                                {!m.isSystem && <PlayerAvatar avatar={chatAvatars[m.uid]} name={m.tribeName || '?'} size={22} />}
+                                {!m.isSystem && <PlayerAvatar avatar={chatAuthors.avatars[m.uid]} name={m.tribeName || '?'} size={40} />}
+                                {!m.isSystem && <VipBadge level={chatAuthors.vip[m.uid]} />}
                                 <span data-no-i18n={m.isSystem ? undefined : true}>{m.tribeName}</span>
                                 {!m.isSystem && (
                                   <span

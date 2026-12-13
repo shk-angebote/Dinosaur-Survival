@@ -130,7 +130,7 @@ import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
 import { sanitizeAvatar } from './src/shared/avatarRules.ts';
-import { chatAvatars } from './src/server/chatAuthors.ts';
+import { chatAvatars, chatVipLevels } from './src/server/chatAuthors.ts';
 import { volcanoDefenseMail } from './src/server/serverReports.ts';
 import { MailboxFiles } from './src/server/mailboxFiles.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
@@ -1150,7 +1150,13 @@ async function startServer() {
       ...worldStore.chatHistory.slice(-120),
       ...(alliance ? worldStore.getAllianceChat(alliance.allianceId) : []),
     ];
-    res.json({ ok: true, avatars: chatAvatars(messages, (uid) => worldStore.getAvatar(uid)) });
+    const vipPoints = (uid: string) => {
+      const ledger = worldStore.economyLedgers.get(uid);
+      return ledger ? ledger.vip?.points ?? 0 : undefined;
+    };
+    // Ausblenden ist eine Anzeige-Einstellung des Spielers, sie steht in seinem Spielstand.
+    const vipHidden = (uid: string) => (worldStore.getPlayerSave(uid)?.state as { hideOwnVip?: boolean } | undefined)?.hideOwnVip === true;
+    res.json({ ok: true, avatars: chatAvatars(messages, (uid) => worldStore.getAvatar(uid)), vip: chatVipLevels(messages, vipPoints, vipHidden) });
   });
 
   app.post('/api/v1/chat', async (req, res) => {

@@ -9,7 +9,7 @@ import {
   stripSharedReportToken,
 } from '../shared/mailboxStore';
 import { ChatSharedReportCard } from './ChatSharedReportCard';
-import { PlayerAvatar, useChatAvatars } from './PlayerAvatar';
+import { PlayerAvatar, VipBadge, useChatAvatars } from './PlayerAvatar';
 import { useI18n } from '../shared/i18n';
 
 interface WorldChatDrawerProps {
@@ -100,7 +100,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
   );
 
   const totalUnread = unreadWorld + unreadServer + unreadAlliance;
-  const avatars = useChatAvatars(
+  const { avatars, vip } = useChatAvatars(
     [...worldMessages, ...(myAlliance ? allianceChat : [])].filter((m) => !m.isSystem).map((m) => m.uid),
     open
   );
@@ -462,7 +462,8 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
                       : ''
                 }`}
               >
-                {line.uid && <PlayerAvatar avatar={avatars[line.uid]} name={line.sender} size={16} />}
+                {line.uid && <PlayerAvatar avatar={avatars[line.uid]} name={line.sender} size={24} />}
+                {line.uid && <VipBadge level={vip[line.uid]} />}
                 {line.tag && <span className="mp-chat-preview-tag">[{line.tag}]</span>}{' '}
                 {line.channel !== 'server_events' && (
                   <span className="mp-chat-preview-name" data-no-i18n={line.isSystem ? undefined : true}>{line.sender}: </span>
@@ -603,7 +604,8 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
                   >
                     <div className="mp-chat-msg-meta">
                       <span className="mp-chat-sender">
-                        {!m.isSystem && <PlayerAvatar avatar={avatars[m.uid]} name={m.tribeName || '?'} size={22} />}
+                        {!m.isSystem && <PlayerAvatar avatar={avatars[m.uid]} name={m.tribeName || '?'} size={40} />}
+                        {!m.isSystem && <VipBadge level={vip[m.uid]} />}
                         <span data-no-i18n={m.isSystem ? undefined : true}>{m.tribeName}</span>{!m.tribeName && 'Stamm'}
                         {!m.isSystem && (
                           <span className="mp-chat-lvl" style={{ color: rMeta.color }}>
@@ -641,7 +643,8 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
                 <div key={m.messageId} className={`mp-chat-msg${isMine ? ' is-mine' : ''}`}>
                   <div className="mp-chat-msg-meta">
                     <span className="mp-chat-sender">
-                      <PlayerAvatar avatar={avatars[m.uid]} name={m.tribeName || '?'} size={22} />
+                      <PlayerAvatar avatar={avatars[m.uid]} name={m.tribeName || '?'} size={40} />
+                      <VipBadge level={vip[m.uid]} />
                       {tag ? `[${tag}] ` : ''}
                       <span data-no-i18n={m.isSystem ? undefined : true}>{m.tribeName}</span>{!m.tribeName && 'Stamm'}{' '}
                       <span className="mp-chat-lvl">· Feuer St.{m.bonfireLevel || 1}</span>

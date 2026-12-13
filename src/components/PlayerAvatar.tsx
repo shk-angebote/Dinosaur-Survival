@@ -40,21 +40,40 @@ export const PlayerAvatar: React.FC<{ avatar?: AvatarDTO; name: string; size?: n
   );
 };
 
-/** Bilder der Chat-Verfasser; neu geladen, wenn jemand Neues schreibt oder der Chat geöffnet wird. */
-export function useChatAvatars(uids: string[], open: boolean): Record<string, AvatarDTO> {
-  const [avatars, setAvatars] = useState<Record<string, AvatarDTO>>({});
+/** Schalter „VIP-Stufen im Chat“ (nur diese Ansicht, auf diesem Gerät). Gesetzt in den Einstellungen. */
+const HIDE_CHAT_VIP_KEY = 'ashvale.hideChatVip';
+const hidesChatVip = () => localStorage.getItem(HIDE_CHAT_VIP_KEY) === '1';
+
+export const VipBadge: React.FC<{ level?: number }> = ({ level }) =>
+  level ? (
+    <span className="chat-vip" data-no-i18n>
+      VIP {level}
+    </span>
+  ) : null;
+
+/** Bilder und VIP-Stufen der Chat-Verfasser; neu geladen, wenn jemand Neues schreibt oder der Chat geöffnet wird. */
+export function useChatAvatars(uids: string[], open: boolean): { avatars: Record<string, AvatarDTO>; vip: Record<string, number> } {
+  const [data, setData] = useState<{ avatars: Record<string, AvatarDTO>; vip: Record<string, number> }>({ avatars: {}, vip: {} });
+  const [hideVip, setHideVip] = useState(hidesChatVip);
+
+  useEffect(() => {
+    const onChange = () => setHideVip(hidesChatVip());
+    window.addEventListener('ashvale:chat-vip', onChange);
+    return () => window.removeEventListener('ashvale:chat-vip', onChange);
+  }, []);
+
   const authors = Array.from(new Set(uids)).sort().join();
 
   useEffect(() => {
     if (!authors) return;
     let stale = false;
     void window.DinoMultiplayer?.fetchChatAvatars().then((result) => {
-      if (!stale && result) setAvatars(result);
+      if (!stale && result) setData(result);
     });
     return () => {
       stale = true;
     };
   }, [authors, open]);
 
-  return avatars;
+  return hideVip ? { avatars: data.avatars, vip: {} } : data;
 }

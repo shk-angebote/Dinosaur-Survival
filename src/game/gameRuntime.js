@@ -22524,6 +22524,10 @@ export function initGameRuntime(hooks = {}) {
               <button class="btn-secondary" id="btnToggleSound">${state.soundEnabled ? t('settings.sound.on') : t('settings.sound.off')}</button>
               <button class="btn-secondary" id="btnShowTitle">${t('settings.titleScreen')}</button>
             </div>
+            <div class="btn-row">
+              <button class="btn-secondary" id="btnToggleOwnVip">${state.hideOwnVip ? t('settings.vip.own.off') : t('settings.vip.own.on')}</button>
+              <button class="btn-secondary" id="btnToggleChatVip">${localStorage.getItem('ashvale.hideChatVip') === '1' ? t('settings.vip.view.off') : t('settings.vip.view.on')}</button>
+            </div>
             <button class="btn-secondary" id="btnOpenDailyLogin" style="width:100%; border-color:rgba(245,158,11,0.45); color:#fde68a;">
               ${t('settings.dailyLogin', { day: getDailyLoginActiveDay(), status: canClaimDailyLogin() ? t('settings.dailyLogin.ready') : '✓' })}
             </button>
@@ -24647,6 +24651,18 @@ export function initGameRuntime(hooks = {}) {
               state.soundEnabled = !state.soundEnabled;
               SoundFX.enabled = state.soundEnabled;
               saveState();
+              openSettingsModal();
+              return;
+            }
+            if (e.target.id === 'btnToggleOwnVip') {
+              state.hideOwnVip = !state.hideOwnVip;
+              saveState();
+              openSettingsModal();
+              return;
+            }
+            if (e.target.id === 'btnToggleChatVip') {
+              localStorage.setItem('ashvale.hideChatVip', localStorage.getItem('ashvale.hideChatVip') === '1' ? '0' : '1');
+              window.dispatchEvent(new Event('ashvale:chat-vip'));
               openSettingsModal();
               return;
             }
