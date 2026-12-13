@@ -278,3 +278,23 @@ test('sanitizeBuildState: ein durch Beschleuniger vorgezogener Ausbau bleibt erh
   const s = sanitizeBuildState({ slot1: { buildingId: 'quarry', targetLevel: 1, startedAt: 5000, endsAt: 1000 } });
   assert.equal(s.slot1?.buildingId, 'quarry');
 });
+
+test('Beschleuniger-Überschuss: der Server schreibt die kleineren Beschleuniger selbst gut', () => {
+  const l = start(ledgerWith(), 'lumber').ledger; // 120 s
+  l.inventory = { speedup15m: 1 };
+  const r = executeEconomyCommand(l, UID, { type: 'build_speedup_item', itemId: 'speedup15m' }, {}, T0 + 2000);
+  assert.equal(r.response.ok, true);
+  // 900 s eingesetzt, rund 119 s gebraucht: 781 s Überschuss = 2 × 5 Minuten
+  assert.deepEqual(r.response.speedupRefunds, [{ itemId: 'speedup5m', count: 2 }]);
+  assert.equal(r.ledger.inventory!.speedup5m, 2);
+  assert.equal(r.ledger.inventory!.speedup15m, 0);
+  assert.equal(r.response.inventory!.speedup5m, 2);
+});
+
+test('Beschleuniger-Überschuss: unter 5 Minuten gibt es nichts zurück', () => {
+  const l = start(ledgerWith(), 'lumber').ledger;
+  l.inventory = { speedup5m: 1 };
+  const r = executeEconomyCommand(l, UID, { type: 'build_speedup_item', itemId: 'speedup5m' }, {}, T0 + 2000);
+  assert.equal(r.response.ok, true);
+  assert.equal(r.response.speedupRefunds, undefined);
+});

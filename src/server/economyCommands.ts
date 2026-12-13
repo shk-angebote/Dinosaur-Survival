@@ -6,6 +6,7 @@
  * Gebäudestufen, Voraussetzungen, Bauschleifen, Kosten und Bauzeit. Fertige Ausbauten schließt der Server
  * nach Serverzeit ab, auch wenn der Spieler offline war.
  */
+import { computeSpeedupExcessRefund } from '../shared/speedupRefund.ts';
 import type {
   BuildJobDTO,
   BuildRewardDTO,
@@ -355,6 +356,37 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
 }
 
 export function executeEconomyCommand(
+  prev: EconomyLedgerDTO,
+  uid: string,
+  command: EconomyCommandRequest,
+  rawCtx: CommandContext,
+  nowMs: number,
+  dinos?: DinoWorld,
+  nodes?: NodeWorld
+): CommandResult {
+  const result = runEconomyCommand(prev, uid, command, rawCtx, nowMs, dinos, nodes);
+  return refundSpeedupExcess(result, command);
+}
+
+/** Überschuss eines Beschleunigers als kleinere Beschleuniger in den Rucksack des Servers. */
+function refundSpeedupExcess(result: CommandResult, command: EconomyCommandRequest): CommandResult {
+  const { ledger, response } = result;
+  const used = typeof command.itemId === 'string' ? SPEEDUP_ITEMS[command.itemId] : undefined;
+  if (!response.ok || !used || !ledger.inventory || !response.usedItemSec || (response.excessSec || 0) < 300) return result;
+  const plan = computeSpeedupExcessRefund({
+    excessSeconds: response.excessSec!,
+    usedItemSeconds: response.usedItemSec,
+    usedCategory: used.target,
+    inventoryItems: Object.entries(SPEEDUP_ITEMS).map(([id, d]) => ({ id, actionType: 'speedup', seconds: d.seconds, speedupTarget: d.target })),
+  });
+  if (!plan.refunds.length) return result;
+  for (const r of plan.refunds) ledger.inventory[r.itemId] = (ledger.inventory[r.itemId] || 0) + r.count;
+  response.inventory = { ...ledger.inventory };
+  response.speedupRefunds = plan.refunds.map((r) => ({ itemId: r.itemId, count: r.count }));
+  return result;
+}
+
+function runEconomyCommand(
   prev: EconomyLedgerDTO,
   uid: string,
   command: EconomyCommandRequest,

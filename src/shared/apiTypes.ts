@@ -428,6 +428,8 @@ export interface EconomyCommandResponse {
   /** Nur troop_train/troop_upgrade: tatsächlich beauftragte Menge (kann kleiner als angefragt sein). */
   trainedCount?: number;
   excessSec?: number;
+  /** Bei Beschleunigern: kleinere Beschleuniger, die der Server für den Überschuss gutgeschrieben hat. */
+  speedupRefunds?: { itemId: string; count: number }[];
   /** Bei open_crate: gutgeschriebene Rohstoffe. */
   crateGain?: Partial<Record<ResourceKey, number>>;
   crateCount?: number;

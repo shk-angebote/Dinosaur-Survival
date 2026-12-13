@@ -4616,17 +4616,13 @@ export function initGameRuntime(hooks = {}) {
               state.inventory[itemId] = Math.max(0, Number(state.inventory[itemId] || 0) - 1);
               applyServerEconomy(resp);
               // Überschuss über die Restzeit hinaus wird wie bisher in kleineren Beschleunigern erstattet
-              if (Number(resp.excessSec) >= 300) {
-                const refundPlan = computeSpeedupExcessRefund({
-                  excessSeconds: resp.excessSec,
-                  usedItemSeconds: resp.usedItemSec,
-                  usedCategory: itemTarget === 'general' ? 'general' : kind,
-                  inventoryItems: INVENTORY_ITEMS
-                });
-                for (const rf of refundPlan.refunds) addInventoryItem(rf.itemId, rf.count, 'refund');
-                const txt = formatSpeedupRefundText(refundPlan.refunds);
-                if (txt) showToast(`Überschuss erstattet: ${txt}`, 'ok');
-              }
+              // Der Server hat die Erstattung schon gebucht (reason false = keine eigene Meldung)
+              const refunds = Array.isArray(resp.speedupRefunds) ? resp.speedupRefunds : [];
+              for (const rf of refunds) addInventoryItem(rf.itemId, rf.count, false);
+              const txt = formatSpeedupRefundText(
+                refunds.map((rf) => ({ ...INVENTORY_ITEMS.find((i) => i.id === rf.itemId), count: rf.count }))
+              );
+              if (txt) showToast(`Überschuss erstattet: ${txt}`, 'ok');
             })
               .then((resp) => {
                 if (!resp.ok) {
