@@ -182,3 +182,11 @@ test('Übernahme einer schon laufenden Heilung und Speichern/Laden', () => {
   const back = sanitizeLedger(JSON.parse(JSON.stringify(a.ledger)));
   assert.deepEqual(back!.troops!.heal, a.ledger.troops.heal);
 });
+
+test('Teleport: verbraucht genau ein Teleport-Item aus dem Buch', () => {
+  const l = wounded({ inventory: { teleportItem: 1 } });
+  const r = cmd(l, { type: 'teleport' });
+  assert.equal(r.response.ok, true);
+  assert.equal(r.ledger.inventory.teleportItem, 0);
+  assert.equal(cmd(r.ledger, { type: 'teleport' }, T0 + 2000).response.code, 'no_teleport');
+});

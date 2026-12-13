@@ -310,6 +310,7 @@ export type EconomyCommandType =
   | 'troop_heal_speedup_item'
   | 'troop_heal_speedup_sapphires'
   | 'troop_revive'
+  | 'teleport'
   | 'gift_redeem'
   | 'expedition_start'
   | 'expedition_collect'
@@ -337,6 +338,9 @@ export type EconomyCommandType =
 
 export interface EconomyCommandRequest {
   type: EconomyCommandType;
+  /** Nur für teleport. */
+  tileX?: number;
+  tileY?: number;
   buildingId?: string;
   /** Nur für build_speedup_item und open_crate. */
   itemId?: string;

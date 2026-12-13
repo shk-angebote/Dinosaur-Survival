@@ -95,13 +95,11 @@ import { evaluateHuntSquad } from './src/server/economyCombat.ts';
 import { heroRoleLabel } from './src/shared/combatPower.ts';
 import {
   createStaticWorldGrid,
-  findFree2x2Spot,
   getChunkKey,
   getStaticWorldTileState,
   resolveAuthoritativeDinoHunt,
   TILE_FREE,
   validateBuildingUpgrade,
-  validateSettlementPlacement2x2,
 } from './src/shared/gameEngine.ts';
 import {
   FIREBASE_PROJECT_ID,
@@ -116,6 +114,7 @@ import { importMode } from './src/server/economyImport.ts';
 import { evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { bossMarchMs } from './src/shared/bossRules.ts';
+import { checkTeleportTarget, settlementPosition } from './src/server/settlementPlacement.ts';
 import { bossRallyTarget, resolveBossRallies, visibleBosses } from './src/server/bossWorld.ts';
 import { nextBossUnlockAt } from './src/shared/bossRules.ts';
 import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
@@ -718,6 +717,7 @@ async function startServer() {
         'troop_heal_speedup_item',
         'troop_heal_speedup_sapphires',
         'troop_revive',
+      'teleport',
         'gift_redeem',
         'expedition_start',
         'expedition_collect',
@@ -756,6 +756,16 @@ async function startServer() {
         return;
       }
       settleDinosAndBroadcast(Date.now());
+      const target = { tileX: Number((req.body as { tileX?: unknown }).tileX), tileY: Number((req.body as { tileY?: unknown }).tileY) };
+      if (type === 'teleport') {
+        const check = worldStore.settlements.has(identity.uid)
+          ? checkTeleportTarget({ uid: identity.uid, settlements: worldStore.settlements.values(), alliances: worldStore.alliances.values(), ...target })
+          : ({ ok: false, code: 'occupied', error: 'Dein Dorf ist noch nicht auf der Karte.' } as const);
+        if (!check.ok) {
+          res.status(422).json({ ok: false, code: check.code, error: check.error, serverTimeMs: Date.now() });
+          return;
+        }
+      }
       const result = executeEconomyCommand(
         ledger,
         identity.uid,
@@ -774,6 +784,13 @@ async function startServer() {
         worldStore.nodeWorld
       );
       worldStore.setEconomyLedger(identity.uid, result.ledger);
+      if (type === 'teleport' && result.response.ok) {
+        const moved: WorldSettlementDTO = { ...worldStore.settlements.get(identity.uid)!, ...target, chunkKey: getChunkKey(target.tileX, target.tileY), updatedAt: Date.now() };
+        worldStore.upsertSettlement(moved);
+        broadcast({ type: 'world:settlement', payload: moved });
+        res.json({ ...result.response, settlement: moved });
+        return;
+      }
       if (type === 'hunt_start' && result.response.ok && typeof body.targetId === 'string') {
         const d = worldStore.dinoWorld[body.targetId.slice(0, 40)];
         if (d) {
@@ -921,6 +938,14 @@ async function startServer() {
   });
 
   // 9. Spielerdorf auf der gemeinsamen 1200x1200-Weltkarte registrieren oder atomar teleportieren
+  /** Stellen, auf die kein neues Dorf gesetzt wird: Dinos, Sammelstellen, Bosse. */
+  const spawnAvoidPoints = () =>
+    [...Object.values(worldStore.dinoWorld), ...Object.values(worldStore.nodeWorld), ...Object.values(worldStore.bossWorld.bosses)].map((p) => ({
+      gx: (p.xPct / 100) * 1200,
+      gy: (p.yPct / 100) * 1200,
+      minDist: 14,
+    }));
+
   app.post('/api/v1/world/settlement', async (req, res) => {
     const identity = await verifyBearerHeader(req.headers.authorization);
     if (!identity) {
@@ -940,8 +965,16 @@ async function startServer() {
     const power = isResetReq
       ? Math.max(0, Math.min(100_000_000, Math.floor(Number(body.power || INITIAL_SETTLEMENT_POWER))))
       : Math.max(0, Math.min(100_000_000, Math.floor(Number(body.power || 0))));
-    let tileX = Math.floor(Number(body.tileX ?? 240));
-    let tileY = Math.floor(Number(body.tileY ?? 940));
+    // Die Position bestimmt der Server, die Zahlen des Browsers zählen nicht
+    const { tileX, tileY } = settlementPosition({
+      uid: verifiedUid,
+      settlements: worldStore.settlements.values(),
+      alliances: worldStore.alliances.values(),
+      avoid: spawnAvoidPoints(),
+      rand: Math.random,
+      existing: worldStore.settlements.get(verifiedUid),
+      reset: isResetReq,
+    });
 
     if (isResetReq) {
       const resetRes = worldStore.resetPlayerWorldState(verifiedUid, {
@@ -955,30 +988,6 @@ async function startServer() {
       }
       if (resetRes.volcanoChanged) {
         broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
-      }
-    }
-
-    const check = validateSettlementPlacement2x2(
-      staticWorldGrid,
-      worldStore.settlements.values(),
-      verifiedUid,
-      tileX,
-      tileY
-    );
-    if (!check.valid) {
-      if (body.autoAssignIfOccupied) {
-        const spot = findFree2x2Spot(
-          staticWorldGrid,
-          worldStore.settlements.values(),
-          verifiedUid,
-          tileX,
-          tileY
-        );
-        tileX = spot.tileX;
-        tileY = spot.tileY;
-      } else {
-        res.status(409).json({ ok: false, reason: check.reason, serverTimeMs: Date.now() });
-        return;
       }
     }
 

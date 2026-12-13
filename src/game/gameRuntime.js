@@ -2,6 +2,7 @@
 import { gameNow } from './gameClock';
 import { isSettlementActionAvailable } from '../shared/settlementActions';
 import { rallyTroopDelta } from '../shared/rallyReturn';
+import { foreignTerritory } from '../shared/allianceConfig.ts';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
 import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
 import { getWeatherAt } from '../shared/weather';
@@ -1529,6 +1530,11 @@ export function initGameRuntime(hooks = {}) {
           let valid = true;
           let blockedReason = '';
           const ownUid = mpWorld.session ? mpWorld.session.uid : null;
+          const foreign = foreignTerritory(mpWorld.alliances || [], (a) => (a.memberUids || []).includes(ownUid) || a.allianceId === getMyAllianceLive()?.allianceId, anchorX, anchorY, size);
+          if (foreign) {
+            valid = false;
+            blockedReason = `Gebiet der Allianz „${foreign.name}“ (nur Mitglieder)`;
+          }
 
           for (let dy = 0; dy < size; dy++) {
             for (let dx = 0; dx < size; dx++) {
@@ -16702,6 +16708,7 @@ export function initGameRuntime(hooks = {}) {
           renderWorldMap();
         }
 
+        let teleportPending = false;
         async function confirmTeleportGhost() {
           if (!teleportGhost.active) return;
           const targetX = teleportGhost.anchorX;
@@ -16719,32 +16726,28 @@ export function initGameRuntime(hooks = {}) {
             return;
           }
 
-          // Serverseitige atomare 6×6-Prüfung gegen andere Spielerdörfer
-          if (window.DinoMultiplayer) {
-            const srvResp = await window.DinoMultiplayer.teleportSettlement({
-              bonfireLevel: state.buildings.bonfire.level,
-              power: computeVillagePowerMp(),
-              tileX: targetX,
-              tileY: targetY
-            });
-            if (srvResp && !srvResp.ok) {
+          // Der Server prüft das Ziel, zieht das Teleport-Item ab und versetzt das Dorf
+          if (teleportPending) return;
+          teleportPending = true;
+          await runServerCommand({ type: 'teleport', tileX: targetX, tileY: targetY }, (resp) => {
+            if (!resp || !resp.ok || !resp.settlement) {
               SoundFX.play('error');
-              showToast(srvResp.reason || 'Diese 6×6-Fläche wurde gerade belegt.', 'err');
+              showToast(describeCommandError(resp), 'err');
               renderWorldMap();
               return;
             }
-          }
-
-          state.inventory.teleportItem -= 1;
-          state.homeTile = { x: targetX, y: targetY };
-          teleportGhost.active = false;
-          teleportGhost.dragging = false;
-          const home = getHomePos();
-          SoundFX.play('horn');
-          showToast(`Siedlung nach [X: ${home.coordX}, Y: ${home.coordY}] teleportiert!`, 'ok');
-          saveState();
-          renderAll();
-          centerWorldMapOn(home.xPct, home.yPct, { animate: true });
+            state.inventory.teleportItem = Math.max(0, (state.inventory.teleportItem || 0) - 1);
+            state.homeTile = { x: resp.settlement.tileX, y: resp.settlement.tileY };
+            teleportGhost.active = false;
+            teleportGhost.dragging = false;
+            const home = getHomePos();
+            SoundFX.play('horn');
+            showToast(`Siedlung nach [X: ${home.coordX}, Y: ${home.coordY}] teleportiert!`, 'ok');
+            saveState();
+            renderAll();
+            centerWorldMapOn(home.xPct, home.yPct, { animate: true });
+          });
+          teleportPending = false;
         }
 
         function setAllianceGhostPos(rawX, rawY) {
@@ -24901,6 +24904,12 @@ export function initGameRuntime(hooks = {}) {
               return false;
             },
             getCurrentLocalState: () => state,
+            onOwnSettlement: ({ tileX, tileY }) => {
+              if (!state || (state.homeTile?.x === tileX && state.homeTile?.y === tileY)) return;
+              state.homeTile = { x: tileX, y: tileY };
+              saveState();
+              renderAll();
+            },
             getCurrentSettlementMeta: () => ({
               bonfireLevel: state.buildings.bonfire.level,
               power: computeVillagePowerMp(),

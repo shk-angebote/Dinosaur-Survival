@@ -380,3 +380,7 @@ Offen: Truppen und Kampfstärke der Teilnehmer meldet noch der Browser; Beute un
 ### Boss-Dinos
 
 Bosse stehen auf der Weltkarte und sind nur per Allianz-Rallye angreifbar. Freischaltung nach Serveralter, Anzahl und Wartezeit: `src/shared/bossRules.ts`. `GET /api/v1/world/state` liefert `bosses` (nur sichtbare) und `nextUnlockAt`; Änderungen kommen als `world:bosses`. `POST /rallies/start`: `target.targetId` ist die Boss-Kennung (z. B. `boss_alpha_raptor_1`); 409 `no_boss`. Mehrere Rallyes je Boss sind erlaubt; der Server wertet sie in der Reihenfolge ihrer Ankunft aus, die erste siegreiche nimmt den Boss. Spätere bekommen `battleResult.missed` (kein Kampf, keine Verluste, keine Beute). Die Marschzeit (Hin- und Rückweg) hängt von der Entfernung zwischen dem Dorf des Anführers (Serverstand) und dem Boss ab: 30 s plus 0,5 s je Feld (`BOSS_MARCH_BASE_MS`, `BOSS_MARCH_MS_PER_TILE`). Nach einem Sieg erscheint der Boss nach 30 Minuten an anderer Stelle. Test: Umgebungsvariable `BOSS_UNLOCK_ALL=true` schaltet alle Typen frei.
+
+### Dorf-Position
+
+Den Platz bestimmt der Server (`src/server/settlementPlacement.ts`). `POST /world/settlement` ignoriert `tileX/tileY` aus der Anfrage: Ein bestehendes Dorf bleibt, ein neues oder zurückgesetztes bekommt einen zufälligen freien Platz. Umzug nur mit `POST /economy/command` `{ type: "teleport", tileX, tileY }`: verbraucht ein `teleportItem`, Antwort enthält `settlement`. Fehlercodes: `no_teleport`, `occupied`, `territory` (fremdes Allianzgebiet, nur Mitglieder).

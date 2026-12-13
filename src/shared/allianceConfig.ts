@@ -256,6 +256,27 @@ export function isTileInside15x15Field(
 }
 
 /**
+ * Die Allianz, deren Gebiet (Hauptsitz oder Totem) eine Fläche der Größe `size` berühren würde und zu der der
+ * Spieler nicht gehört. Server und Browser benutzen dieselbe Prüfung.
+ */
+export function foreignTerritory<T extends { hq?: { tileX: number; tileY: number } | null; totems?: Array<{ tileX: number; tileY: number }> }>(
+  alliances: Iterable<T>,
+  isMember: (alliance: T) => boolean,
+  tileX: number,
+  tileY: number,
+  size: number
+): T | null {
+  const reach = ALLIANCE_TERRITORY_HALF;
+  for (const a of alliances) {
+    if (isMember(a)) continue;
+    for (const c of [...(a.hq ? [a.hq] : []), ...(a.totems || [])]) {
+      if (tileX <= c.tileX + reach && tileX + size - 1 >= c.tileX - reach && tileY <= c.tileY + reach && tileY + size - 1 >= c.tileY - reach) return a;
+    }
+  }
+  return null;
+}
+
+/**
  * Prüft, ob sich zwei 15×15-Felder berühren oder überlappen, sodass ein neuer Totempfahl
  * nahtlos vom Hauptstützpunkt oder einem bestehenden Totempfahl aus gebaut werden kann.
  */

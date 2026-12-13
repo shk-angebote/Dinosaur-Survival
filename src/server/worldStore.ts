@@ -740,7 +740,8 @@ export class PersistentWorldStore {
     const power = opts?.power ?? INITIAL_SETTLEMENT_POWER;
 
     let settlement: WorldSettlementDTO | null = null;
-    if (existingSettlement || opts) {
+    // Ohne bekannte Position entsteht hier kein Dorf: Den Platz wählt der Server beim Anmelden (zufällig)
+    if (existingSettlement || opts?.tileX !== undefined) {
       settlement = {
         uid,
         tribeName,

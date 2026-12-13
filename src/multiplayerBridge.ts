@@ -194,6 +194,8 @@ export interface BridgeCallbacks {
   /** Übernimmt den Server-Spielstand; false = nicht übernommen. */
   onCloudStateLoaded?: (cloudState: Record<string, unknown>, tribeName: string) => boolean;
   getCurrentLocalState?: () => Record<string, unknown> | null;
+  /** Der Server bestimmt, wo das eigene Dorf steht. */
+  onOwnSettlement?: (tile: { tileX: number; tileY: number }) => void;
   getCurrentSettlementMeta?: () => {
     bonfireLevel: number;
     power: number;
@@ -1251,6 +1253,7 @@ class DinoMultiplayerBridge {
             finalBonfire = resp.settlement.bonfireLevel;
             finalPower = resp.settlement.power;
             this.settlementsMap.set(resp.settlement.uid, resp.settlement);
+            this.callbacks.onOwnSettlement?.({ tileX: finalTileX, tileY: finalTileY });
             if (isReset) {
               this.pendingServerReset = false;
             }
@@ -1338,51 +1341,6 @@ class DinoMultiplayerBridge {
       autoAssignIfOccupied: true,
       reset: true,
     });
-  }
-
-  async teleportSettlement(payload: {
-    bonfireLevel: number;
-    power: number;
-    tileX: number;
-    tileY: number;
-  }): Promise<TeleportResponse> {
-    const session = this.getSession();
-    let finalTileX = payload.tileX;
-    let finalTileY = payload.tileY;
-    let finalBonfire = payload.bonfireLevel;
-    let finalPower = payload.power;
-    let resp: TeleportResponse = { ok: true, serverTimeMs: gameNow() };
-
-    if (this.serverAvailable || this.wsConnected) {
-      const token = await this.getActiveBearerToken();
-      if (token) {
-        try {
-          resp = await postSettlement(
-            {
-              tribeName: session.tribeName,
-              bonfireLevel: payload.bonfireLevel,
-              power: payload.power,
-              tileX: payload.tileX,
-              tileY: payload.tileY,
-              autoAssignIfOccupied: false,
-            },
-            token
-          );
-          if (resp.ok && resp.settlement) {
-            finalTileX = resp.settlement.tileX;
-            finalTileY = resp.settlement.tileY;
-            finalBonfire = resp.settlement.bonfireLevel;
-            finalPower = resp.settlement.power;
-            this.settlementsMap.set(resp.settlement.uid, resp.settlement);
-            this.emitWorld();
-          }
-        } catch {
-          resp = { ok: true, serverTimeMs: gameNow() };
-        }
-      }
-    }
-
-    return resp;
   }
 
   async broadcastMarch(payload: {

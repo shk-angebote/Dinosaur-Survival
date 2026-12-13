@@ -1276,6 +1276,14 @@ export function executeEconomyCommand(
     };
   }
 
+  if (command.type === 'teleport') {
+    // Das Ziel prüft der Server vorher (settlementPlacement.ts), hier zählt nur das Item
+    const have = ledger.inventory?.teleportItem ?? 0;
+    if (!ledger.inventory || have < 1) return reject(ledger, completed, nowMs, 'no_teleport', 'Kein Siedlungs-Teleport im Rucksack.');
+    ledger.inventory.teleportItem = have - 1;
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
   if (command.type === 'vip_use_token') {
     const pts = typeof command.itemId === 'string' ? VIP_TOKEN_POINTS[command.itemId] : undefined;
     if (!pts) return reject(ledger, completed, nowMs, 'invalid_item', 'Unbekanntes VIP-Token.');
