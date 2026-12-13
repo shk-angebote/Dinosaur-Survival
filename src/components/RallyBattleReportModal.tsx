@@ -230,7 +230,7 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
                     className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
                   >
                     <div>
-                      <span className="font-bold text-stone-100">{p.name}</span>
+                      <span className="font-bold text-stone-100" data-no-i18n>{p.name}</span>
                       {p.playerId === rally.leaderId && (
                         <span className="ml-2 text-[11px] font-semibold text-amber-400">
                           ★

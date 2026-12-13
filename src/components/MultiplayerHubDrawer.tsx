@@ -989,7 +989,7 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
                       <div className="mp-nearby-card-head">
                         <div className="mp-nearby-info">
                           <div className="mp-nearby-top">
-                            <span className="mp-world-row-name">{s.tribeName}</span>
+                            <span className="mp-world-row-name" data-no-i18n>{s.tribeName}</span>
                             <span
                               className="mp-status-badge"
                               style={{ color: status.color, background: status.bg }}
@@ -1160,7 +1160,7 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
                     >
                       <div style={{ textAlign: 'left', minWidth: 0 }}>
                         <div className="mp-world-row-name">
-                          {s.tribeName} {isOwn && <span style={{ color: '#86efac' }}>(Du)</span>}
+                          <span data-no-i18n>{s.tribeName}</span> {isOwn && <span style={{ color: '#86efac' }}>(Du)</span>}
                         </div>
                         <div className="mp-world-row-sub mono">
                           Feuer St.{s.bonfireLevel} · Macht {s.power} · Grid [{s.tileX},{s.tileY}]

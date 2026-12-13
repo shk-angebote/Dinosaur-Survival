@@ -89,7 +89,7 @@ export const RankingWidget: React.FC<{ visible: boolean }> = ({ visible }) => {
         )}
         <span className="rank-name">
           {entry.tag ? `[${entry.tag}] ` : ''}
-          {entry.name}
+          <span data-no-i18n>{entry.name}</span>
           {tab === 'hero' && entry.heroId ? <small>{getHeroDisplayName({ id: entry.heroId, name: entry.heroId })}</small> : null}
         </span>
         <span className="rank-value mono">{formatValue(tab, entry)}</span>

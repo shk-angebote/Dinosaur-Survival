@@ -1591,9 +1591,9 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                       <AllianceEmblem symbol={a.emblemSymbol} size={13} />
                                       {a.tag}
                                     </span>
-                                    <strong className="ali-dir-name">{a.name}</strong>
+                                    <strong className="ali-dir-name" data-no-i18n>{a.name}</strong>
                                   </div>
-                                  <p className="ali-dir-desc">{a.description}</p>
+                                  <p className="ali-dir-desc" data-no-i18n>{a.description}</p>
                                   <div className="ali-dir-meta mono">
                                     {t('ali.dash.dirMeta', {
                                       leader: a.leaderTribeName,
@@ -2350,7 +2350,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                 {!m.isSystem && myAlliance && isValidAllianceTag(myAlliance.tag)
                                   ? `[${myAlliance.tag}] `
                                   : ''}
-                                {m.tribeName}
+                                <span data-no-i18n>{m.tribeName}</span>
                                 {!m.isSystem && (
                                   <span
                                     className="ali-chat-rank mono"
@@ -2369,7 +2369,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                 onJumpToCoordinates={onJumpToTile}
                               />
                             ) : (
-                              <div className="ali-chat-text">{m.text}</div>
+                              <div className="ali-chat-text" data-no-i18n={m.isSystem ? undefined : true}>{m.text}</div>
                             )}
                           </div>
                         );

@@ -457,9 +457,9 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
               >
                 {line.tag && <span className="mp-chat-preview-tag">[{line.tag}]</span>}{' '}
                 {line.channel !== 'server_events' && (
-                  <span className="mp-chat-preview-name">{line.sender}: </span>
+                  <span className="mp-chat-preview-name" data-no-i18n={line.isSystem ? undefined : true}>{line.sender}: </span>
                 )}
-                <span className="mp-chat-preview-text">{line.text}</span>
+                <span className="mp-chat-preview-text" data-no-i18n={line.isSystem || line.channel === 'server_events' ? undefined : true}>{line.text}</span>
               </span>
             ))
           )}
@@ -596,7 +596,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
                     <div className="mp-chat-msg-meta">
                       <span className="mp-chat-sender">
                         {!m.isSystem && myAllianceTag ? `[${myAllianceTag}] ` : ''}
-                        {m.tribeName || 'Stamm'}
+                        <span data-no-i18n>{m.tribeName}</span>{!m.tribeName && 'Stamm'}
                         {!m.isSystem && (
                           <span className="mp-chat-lvl" style={{ color: rMeta.color }}>
                             {' '}
@@ -634,7 +634,7 @@ export const WorldChatDrawer: React.FC<WorldChatDrawerProps> = ({
                   <div className="mp-chat-msg-meta">
                     <span className="mp-chat-sender">
                       {tag ? `[${tag}] ` : ''}
-                      {m.tribeName || 'Stamm'}{' '}
+                      <span data-no-i18n>{m.tribeName}</span>{!m.tribeName && 'Stamm'}{' '}
                       <span className="mp-chat-lvl">· Feuer St.{m.bonfireLevel || 1}</span>
                     </span>
                     <span className="mp-chat-lvl mono">{timeStr}</span>

@@ -218,10 +218,10 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
           ) : (
             <>
               <p className="ali-notice-text">
-                {myAlliance.notice || t('ali.members.noNotice')}
+                {myAlliance.notice ? <span data-no-i18n>{myAlliance.notice}</span> : t('ali.members.noNotice')}
               </p>
               {myAlliance.description && (
-                <p className="ali-desc-text">{myAlliance.description}</p>
+                <p className="ali-desc-text" data-no-i18n>{myAlliance.description}</p>
               )}
             </>
           )}
@@ -310,7 +310,7 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
                     <div className="ali-member-main">
                       <div className="ali-member-top">
                         <span className="ali-member-name">
-                          {m.tribeName}
+                          <span data-no-i18n>{m.tribeName}</span>
                           {isSelf ? t('ali.members.youSuffix') : ''}
                         </span>
                         <span

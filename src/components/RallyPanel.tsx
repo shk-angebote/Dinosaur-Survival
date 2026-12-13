@@ -382,7 +382,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-400">
                       {rally.participants.slice(0, 5).map((p) => (
                         <span key={p.playerId} className="font-mono tabular-nums">
-                          <span className="font-sans font-semibold text-stone-200">{p.name}</span> (
+                          <span className="font-sans font-semibold text-stone-200" data-no-i18n>{p.name}</span> (
                           {p.totalTroops.toLocaleString()})
                           {isLateJoiner(rally, p) ? (
                             <span className="ml-1 font-sans text-rose-300">{t('boss.lateShort')}</span>
