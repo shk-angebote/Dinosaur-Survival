@@ -17415,7 +17415,7 @@ export function initGameRuntime(hooks = {}) {
           for (const b of getBossViews()) {
             markersHtml += `
               <button
-                class="wm-node is-dino is-boss ${b.busy ? 'active-hunt' : ''}"
+                class="wm-node is-dino is-boss"
                 data-wm-boss="${b.id}"
                 data-wx="${b.wx.toFixed(2)}"
                 data-wy="${b.wy.toFixed(2)}"
@@ -17812,7 +17812,7 @@ export function initGameRuntime(hooks = {}) {
               const target = bossTarget(boss);
               const sp = target ? getDinoSpecies(target.icon) : null;
               if (!target || !sp) return null;
-              return { id: boss.id, target, sp, busy: Boolean(boss.rallyId), wx: (boss.xPct / 100) * WORLD_GRID_COLS, wy: (boss.yPct / 100) * WORLD_GRID_ROWS };
+              return { id: boss.id, target, sp, wx: (boss.xPct / 100) * WORLD_GRID_COLS, wy: (boss.yPct / 100) * WORLD_GRID_ROWS };
             })
             .filter(Boolean);
         }
@@ -17828,8 +17828,8 @@ export function initGameRuntime(hooks = {}) {
           if (!b) return closeSheet();
           const r = b.target.rewardResources;
           const hasAlliance = Boolean(getMyAllianceLive());
-          const disabled = b.busy || !hasAlliance;
-          const note = b.busy ? t('boss.busy') : hasAlliance ? t('boss.onlyRally') : t('boss.needAlliance');
+          const disabled = !hasAlliance;
+          const note = hasAlliance ? t('boss.onlyRally') : t('boss.needAlliance');
           document.getElementById('sheetTitle').textContent = `👑 ${b.target.targetName}`;
           document.getElementById('sheetSub').textContent = `${t('boss.title')} · St. ${b.target.level} · X:${b.target.x} | Y:${b.target.y}`;
           document.getElementById('sheetBody').innerHTML = `
@@ -23826,7 +23826,7 @@ export function initGameRuntime(hooks = {}) {
             const rallyBossBtn = e.target.closest('[data-rally-boss]');
             if (rallyBossBtn) {
               const b = getBossViews().find((x) => x.id === rallyBossBtn.dataset.rallyBoss);
-              if (b && !b.busy && typeof hooks.onRequestStartRallyFromMap === 'function') {
+              if (b && typeof hooks.onRequestStartRallyFromMap === 'function') {
                 SoundFX.play('horn');
                 closeSheet();
                 hooks.onRequestStartRallyFromMap(b.target);
@@ -26190,6 +26190,15 @@ export function initGameRuntime(hooks = {}) {
         }
 
         const booked = Boolean(outcome.serverBooked); // dann kommen Verluste und Beute mit dem Abgleich
+        if (outcome.missed) {
+          // Boss war schon weg: nur die Soldaten freigeben
+          if (state.inRallyTroops) delete state.inRallyTroops[rallyId];
+          saveState();
+          showToast(t('boss.missed'), 'warn');
+          renderAll();
+          emitSnapshot();
+          return true;
+        }
 
         // 2. Verwundete (70%) direkt ins Krankenzelt
         const sWound = Math.max(0, Math.floor(Number(wound.slinger || 0)));

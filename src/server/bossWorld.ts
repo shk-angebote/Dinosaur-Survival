@@ -1,10 +1,10 @@
 /**
- * Boss-Dinos auf dem Server: erzeugen nach Serveralter, nur eine Rallye je Boss, nach einem Sieg später
- * an anderer Stelle neu. Reine Funktionen auf `BossWorld`.
+ * Boss-Dinos auf dem Server: erzeugen nach Serveralter, mehrere Rallyes je Boss möglich (wer zuerst ankommt
+ * und gewinnt, bekommt ihn), nach einem Sieg später an anderer Stelle neu. Reine Funktionen auf `BossWorld`.
  */
 import type { BossDTO } from '../shared/apiTypes.ts';
 import { BOSS_RESPAWN_MS, bossSlots, bossTarget } from '../shared/bossRules.ts';
-import { WORLD_RALLY_TARGETS, type RallyDTO, type RallyTargetDTO } from '../shared/rallyEngine.ts';
+import { isRallyDueForResolution, WORLD_RALLY_TARGETS, type RallyBattleResultDTO, type RallyDTO, type RallyTargetDTO, emptyRallyTroops, sanitizeRallyTroops } from '../shared/rallyEngine.ts';
 import { pickFreeSpawnSpot, type ExclusionPoint } from '../shared/worldDinos.ts';
 
 export interface BossWorld {
@@ -25,7 +25,6 @@ export function sanitizeBossWorld(raw: unknown, nowMs: number): BossWorld {
     out.bosses[b.id] = {
       id: b.id, typeId: b.typeId, xPct: b.xPct, yPct: b.yPct,
       spawnVersion: Math.max(0, Math.floor(Number(b.spawnVersion) || 0)),
-      ...(typeof b.rallyId === 'string' ? { rallyId: b.rallyId } : {}),
       ...(Number(b.respawnAt) > 0 ? { respawnAt: Number(b.respawnAt) } : {}),
     };
   }
@@ -47,7 +46,7 @@ export function ensureBosses(world: BossWorld, nowMs: number, unlockAll: boolean
   const wanted = new Set(slots.map((s) => s.id));
   let changed = false;
   for (const b of Object.values(world.bosses)) {
-    if (!wanted.has(b.id) && !b.rallyId) {
+    if (!wanted.has(b.id)) {
       delete world.bosses[b.id];
       changed = true;
     }
@@ -60,24 +59,59 @@ export function ensureBosses(world: BossWorld, nowMs: number, unlockAll: boolean
   return changed;
 }
 
-/** Ausgang der Rallyes übernehmen und fällige Bosse neu setzen. */
-export function settleBosses(
+/** Ergebnis für eine Rallye, die zu spät kommt: kein Kampf, keine Verluste, keine Beute. */
+function missedBattle(rally: RallyDTO, nowMs: number): RallyBattleResultDTO {
+  const outcomes: RallyBattleResultDTO['participantOutcomes'] = {};
+  for (const p of rally.participants) {
+    outcomes[p.playerId] = {
+      surviving: sanitizeRallyTroops(p.troops),
+      wounded: emptyRallyTroops(),
+      dead: emptyRallyTroops(),
+      loot: { meat: 0, wood: 0, stone: 0, fur: 0 },
+    };
+  }
+  return {
+    victory: false,
+    missed: true,
+    totalRallyPower: rally.participants.reduce((sum, p) => sum + Math.max(0, Math.round(Number(p.power) || 0)), 0),
+    targetPower: Math.max(1, Math.round(rally.target.power)),
+    lossRate: 0,
+    battleTimestamp: nowMs,
+    returnEndsAt: nowMs + rally.returnDurationMs,
+    participantOutcomes: outcomes,
+  };
+}
+
+const arrival = (r: RallyDTO) => r.gatherEndsAt + r.marchDurationMs;
+
+/**
+ * Alle angekommenen Boss-Rallyes in der Reihenfolge ihrer Ankunft auswerten. Die erste siegreiche nimmt den Boss,
+ * spätere finden ihn nicht mehr vor. Gibt die ausgewerteten Rallyes zurück.
+ */
+export function resolveBossRallies(
   world: BossWorld,
-  rallyById: (rallyId: string) => RallyDTO | undefined,
+  rallies: Iterable<RallyDTO>,
   nowMs: number,
-  exclusions: ExclusionPoint[],
-  rand: () => number
-): boolean {
+  fight: (rally: RallyDTO, nowMs: number) => { battleResult: RallyBattleResultDTO; updatedTarget: RallyTargetDTO }
+): RallyDTO[] {
+  const due = [...rallies]
+    .filter((r) => r.bossSpawn !== undefined && isRallyDueForResolution(r, nowMs))
+    .sort((a, b) => arrival(a) - arrival(b) || a.createdAt - b.createdAt);
+  return due.map((rally) => {
+    const boss = has(world.bosses, rally.target.targetId) ? world.bosses[rally.target.targetId] : undefined;
+    if (!boss || boss.respawnAt || boss.spawnVersion !== rally.bossSpawn) {
+      return { ...rally, status: 'resolved', battleResult: missedBattle(rally, nowMs) };
+    }
+    const { battleResult, updatedTarget } = fight(rally, nowMs);
+    if (battleResult.victory) boss.respawnAt = nowMs + BOSS_RESPAWN_MS;
+    return { ...rally, status: 'resolved', battleResult, target: updatedTarget };
+  });
+}
+
+/** Fällige Bosse an neuer Stelle erscheinen lassen. */
+export function settleBosses(world: BossWorld, nowMs: number, exclusions: ExclusionPoint[], rand: () => number): boolean {
   let changed = false;
   for (const b of Object.values(world.bosses)) {
-    if (b.rallyId) {
-      const rally = rallyById(b.rallyId);
-      if (!rally || rally.status === 'resolved') {
-        if (rally?.battleResult?.victory) b.respawnAt = rally.battleResult.battleTimestamp + BOSS_RESPAWN_MS;
-        delete b.rallyId;
-        changed = true;
-      }
-    }
     if (b.respawnAt && nowMs >= b.respawnAt) {
       Object.assign(b, spotFor(world, b.id, exclusions, rand));
       b.spawnVersion += 1;
@@ -91,7 +125,7 @@ export function settleBosses(
 /** Bosse, die gerade auf der Karte stehen. */
 export const visibleBosses = (world: BossWorld): BossDTO[] => Object.values(world.bosses).filter((b) => !b.respawnAt);
 
-export type BossTargetResult = { ok: true; target: RallyTargetDTO } | { ok: false; code: 'no_boss' | 'boss_busy'; error: string };
+export type BossTargetResult = { ok: true; target: RallyTargetDTO; spawnVersion: number } | { ok: false; code: 'no_boss'; error: string };
 
 /** Rally-Ziel aus dem Boss auf der Karte. Vom Browser zählt nur die Kennung. */
 export function bossRallyTarget(world: BossWorld, requested: unknown): BossTargetResult {
@@ -99,6 +133,5 @@ export function bossRallyTarget(world: BossWorld, requested: unknown): BossTarge
   const boss = typeof id === 'string' && has(world.bosses, id) ? world.bosses[id] : undefined;
   const target = boss && !boss.respawnAt ? bossTarget(boss) : null;
   if (!boss || !target) return { ok: false, code: 'no_boss', error: 'Diesen Boss gibt es gerade nicht.' };
-  if (boss.rallyId) return { ok: false, code: 'boss_busy', error: 'Gegen diesen Boss läuft bereits eine Rallye.' };
-  return { ok: true, target };
+  return { ok: true, target, spawnVersion: boss.spawnVersion };
 }

@@ -112,6 +112,7 @@ function parseBattleResult(raw: unknown): RallyBattleResultDTO | null {
   }
   return {
     victory: Boolean(br.victory),
+    ...(br.missed === true ? { missed: true } : {}),
     totalRallyPower: Math.max(0, Math.round(Number(br.totalRallyPower || 0))),
     targetPower: Math.max(1, Math.round(Number(br.targetPower || 1))),
     lossRate: Math.min(1, Math.max(0, Number(br.lossRate || 0))),
@@ -160,6 +161,7 @@ export function parseRallyDoc(id: string, d: Record<string, unknown>): RallyDTO 
     currentTroopCount,
     participants,
     battleResult: parseBattleResult(d.battleResult),
+    ...(typeof d.bossSpawn === 'number' ? { bossSpawn: d.bossSpawn } : {}),
   };
 }
 

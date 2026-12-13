@@ -516,11 +516,11 @@ export class PersistentWorldStore {
     }
   }
 
-  /** Bosse nach Serveralter anlegen, Rallye-Ausgänge übernehmen, neu setzen. true = etwas hat sich geändert. */
+  /** Bosse nach Serveralter anlegen und fällige neu setzen. true = etwas hat sich geändert. */
   updateBossWorld(nowMs: number, unlockAll: boolean, rand: () => number = Math.random): boolean {
     const settlements = Array.from(this.settlements.values()).map((s) => ({ tileX: Number(s.tileX) || 0, tileY: Number(s.tileY) || 0 }));
     const exclusions = buildExclusions(this.dinoWorld, '', settlements, Object.values(this.nodeWorld));
-    const settled = settleBosses(this.bossWorld, (id) => this.rallies.get(id), nowMs, exclusions, rand);
+    const settled = settleBosses(this.bossWorld, nowMs, exclusions, rand);
     const added = ensureBosses(this.bossWorld, nowMs, unlockAll, exclusions, rand);
     if (settled || added) this.schedulePersist();
     return settled || added;

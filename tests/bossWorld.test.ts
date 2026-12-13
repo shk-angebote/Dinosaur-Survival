@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOSS_RESPAWN_MS, BOSS_SCHEDULE, bossSlots, nextBossUnlockAt } from '../src/shared/bossRules.ts';
-import { bossRallyTarget, ensureBosses, sanitizeBossWorld, settleBosses, visibleBosses } from '../src/server/bossWorld.ts';
-import { WORLD_RALLY_TARGETS } from '../src/shared/rallyEngine.ts';
+import { bossRallyTarget, ensureBosses, resolveBossRallies, sanitizeBossWorld, settleBosses, visibleBosses } from '../src/server/bossWorld.ts';
+import { evaluateRallyCombat, WORLD_RALLY_TARGETS } from '../src/shared/rallyEngine.ts';
 
 const T0 = Date.UTC(2027, 0, 10);
 const DAY = 86_400_000;
@@ -14,9 +14,6 @@ const world = (days: number, unlockAll = false) => {
 };
 const count = (w: ReturnType<typeof world>, typeId: string) => Object.values(w.bosses).filter((b) => b.typeId === typeId).length;
 const [RAPTOR, STEGO, ANKYLO, SPINO, REX] = WORLD_RALLY_TARGETS.map((t) => t.targetId);
-const resolved = (rallyId: string, victory: boolean, at: number) => ({ rallyId, status: 'resolved', battleResult: { victory, battleTimestamp: at } }) as any;
-const running = (rallyId: string) => ({ rallyId, status: 'gathering' }) as any;
-
 test('Freischaltung: erst nichts, dann nach Plan mehr Typen', () => {
   assert.equal(bossSlots(13 * DAY).length, 0);
   const at = (d: number) => Object.fromEntries([RAPTOR, STEGO, ANKYLO, SPINO, REX].map((t) => [t, count(world(d), t)]));
@@ -53,47 +50,76 @@ test('Ziel für die Rallye: Werte vom Typ, Ort vom Boss auf der Karte', () => {
   for (const id of [RAPTOR, 'map_dino_3_lv4', `${REX}_1`, 'constructor', '']) assert.equal(bossRallyTarget(w, { targetId: id }).ok, false, id);
 });
 
-test('Ein Boss, eine Rallye', () => {
+const BOSS = `${RAPTOR}_1`;
+const NOW = T0 + 14 * DAY;
+/** Rallye, die zum Zeitpunkt `arrives` beim Boss ankommt. */
+const rally = (w: ReturnType<typeof world>, rallyId: string, arrives: number, power: number, targetId = BOSS) => {
+  const t = bossRallyTarget(w, { targetId });
+  assert.ok(t.ok);
+  return {
+    rallyId, status: 'gathering', createdAt: arrives - 120_000, gatherEndsAt: arrives - 60_000, marchDurationMs: 60_000, returnDurationMs: 60_000,
+    target: t.target, bossSpawn: w.bosses[targetId].spawnVersion, battleResult: null,
+    participants: [{ playerId: rallyId, troops: { slinger: 100, rider: 0, clubber: 0 }, power }],
+  } as any;
+};
+const run = (w: ReturnType<typeof world>, rallies: any[], now: number) => resolveBossRallies(w, rallies, now, evaluateRallyCombat);
+
+test('Mehrere Rallyes auf denselben Boss sind erlaubt', () => {
   const w = world(14);
-  const id = `${RAPTOR}_1`;
-  w.bosses[id].rallyId = 'r1';
-  assert.equal(bossRallyTarget(w, { targetId: id }).ok, false);
+  rally(w, 'r1', NOW, 5000);
+  assert.equal(bossRallyTarget(w, { targetId: BOSS }).ok, true);
 });
 
-test('Niederlage oder verschwundene Rallye: Boss bleibt stehen und ist wieder frei', () => {
-  for (const rally of [resolved('r1', false, T0 + 14 * DAY), undefined]) {
-    const w = world(14);
-    const id = `${RAPTOR}_1`;
-    const { xPct, yPct } = w.bosses[id];
-    w.bosses[id].rallyId = 'r1';
-    settleBosses(w, () => rally, T0 + 14 * DAY + 1000, [], rnd());
-    assert.deepEqual([w.bosses[id].rallyId, w.bosses[id].xPct, w.bosses[id].yPct], [undefined, xPct, yPct]);
-    assert.equal(visibleBosses(w).length, 6);
-  }
-});
-
-test('Laufende Rallye: nichts ändert sich', () => {
+test('Wer zuerst ankommt und gewinnt, bekommt die Beute; die spätere Rallye geht leer und ohne Verluste aus', () => {
   const w = world(14);
-  w.bosses[`${RAPTOR}_1`].rallyId = 'r1';
-  assert.equal(settleBosses(w, () => running('r1'), T0 + 14 * DAY, [], rnd()), false);
-  assert.equal(w.bosses[`${RAPTOR}_1`].rallyId, 'r1');
+  const late = rally(w, 'spaet', NOW + 5000, 5000);
+  const early = rally(w, 'frueh', NOW, 5000);
+  const done = run(w, [late, early], NOW + 10_000);
+  assert.deepEqual(done.map((r) => r.rallyId), ['frueh', 'spaet']);
+  const [first, second] = done.map((r) => r.battleResult!);
+  assert.equal(first.victory, true);
+  assert.ok(first.participantOutcomes.frueh.loot.meat > 0);
+  assert.equal(second.victory, false);
+  assert.equal(second.missed, true);
+  assert.deepEqual(second.participantOutcomes.spaet.loot, { meat: 0, wood: 0, stone: 0, fur: 0 });
+  assert.equal(second.participantOutcomes.spaet.surviving.slinger, 100);
+  assert.deepEqual([second.participantOutcomes.spaet.wounded.slinger, second.participantOutcomes.spaet.dead.slinger], [0, 0]);
+  assert.equal(w.bosses[BOSS].respawnAt, NOW + 10_000 + BOSS_RESPAWN_MS);
 });
 
-test('Sieg: verschwindet 30 Minuten und erscheint woanders neu', () => {
+test('Verliert die erste Rallye, darf die zweite noch kämpfen', () => {
+  const w = world(14);
+  const done = run(w, [rally(w, 'schwach', NOW, 10), rally(w, 'stark', NOW + 1000, 5000)], NOW + 2000);
+  assert.deepEqual(done.map((r) => [r.battleResult!.victory, Boolean(r.battleResult!.missed)]), [[false, false], [true, false]]);
+});
+
+test('Noch nicht angekommene und fremde Rallyes bleiben unberührt', () => {
+  const w = world(14);
+  const open = rally(w, 'unterwegs', NOW + 1000, 5000);
+  const other = { ...rally(w, 'ohne', NOW, 5000), bossSpawn: undefined };
+  assert.deepEqual(run(w, [open, other], NOW), []);
+  assert.equal(w.bosses[BOSS].respawnAt, undefined);
+});
+
+test('Ist der Boss inzwischen woanders neu erschienen, gilt die alte Rallye als zu spät', () => {
+  const w = world(14);
+  const old = rally(w, 'alt', NOW, 5000);
+  w.bosses[BOSS].spawnVersion += 1;
+  assert.equal(run(w, [old], NOW)[0].battleResult!.missed, true);
+  assert.equal(w.bosses[BOSS].respawnAt, undefined);
+});
+
+test('Nach dem Sieg: 30 Minuten weg, dann woanders neu', () => {
   assert.equal(BOSS_RESPAWN_MS, 30 * 60_000);
   const w = world(14);
-  const id = `${RAPTOR}_1`;
-  const before = { ...w.bosses[id] };
-  const t = T0 + 14 * DAY;
-  w.bosses[id].rallyId = 'r1';
-  assert.equal(settleBosses(w, () => resolved('r1', true, t), t + 1000, [], rnd()), true);
+  const before = { ...w.bosses[BOSS] };
+  run(w, [rally(w, 'r1', NOW, 5000)], NOW);
   assert.equal(visibleBosses(w).length, 5);
-  assert.equal(bossRallyTarget(w, { targetId: id }).ok, false);
-  settleBosses(w, () => undefined, t + BOSS_RESPAWN_MS - 1, [], rnd());
-  assert.equal(visibleBosses(w).length, 5);
+  assert.equal(bossRallyTarget(w, { targetId: BOSS }).ok, false);
+  assert.equal(settleBosses(w, NOW + BOSS_RESPAWN_MS - 1, [], rnd()), false);
   const r = rnd(); r(); r(); r(); r();
-  settleBosses(w, () => undefined, t + BOSS_RESPAWN_MS, [], r);
+  assert.equal(settleBosses(w, NOW + BOSS_RESPAWN_MS, [], r), true);
   assert.equal(visibleBosses(w).length, 6);
-  assert.equal(w.bosses[id].spawnVersion, before.spawnVersion + 1);
-  assert.notDeepEqual([w.bosses[id].xPct, w.bosses[id].yPct], [before.xPct, before.yPct]);
+  assert.equal(w.bosses[BOSS].spawnVersion, before.spawnVersion + 1);
+  assert.notDeepEqual([w.bosses[BOSS].xPct, w.bosses[BOSS].yPct], [before.xPct, before.yPct]);
 });

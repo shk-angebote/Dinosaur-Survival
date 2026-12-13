@@ -240,9 +240,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => setStartTarget(target)}
-                    disabled={Boolean(boss.rallyId)}
-                    title={boss.rallyId ? t('boss.busy') : undefined}
-                    className="disabled:opacity-40 shrink-0 whitespace-nowrap rounded-lg border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25"
+                    className="shrink-0 whitespace-nowrap rounded-lg border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25"
                   >
                     {t('ali.rally.rallyBtn')}
                   </button>
@@ -293,7 +291,9 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                 countdownText = '00:00';
                 phaseColor = 'text-sky-300';
               } else if (phase === 'returning' && rally.battleResult) {
-                phaseText = rally.battleResult.victory
+                phaseText = rally.battleResult.missed
+                  ? t('boss.missed')
+                  : rally.battleResult.victory
                   ? t('ali.rally.phaseReturningWin')
                   : t('ali.rally.phaseReturningLoss');
                 countdownText = formatRallyCountdown(rally.battleResult.returnEndsAt - nowMs);
@@ -446,7 +446,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-sm font-bold">
                         <span className={br.victory ? 'text-emerald-400' : 'text-rose-400'}>
-                          {br.victory ? t('ali.rally.victory') : t('ali.rally.defeat')}
+                          {br.missed ? t('boss.missed') : br.victory ? t('ali.rally.victory') : t('ali.rally.defeat')}
                         </span>
                         <span className="truncate text-stone-100">{rally.target.targetName}</span>
                       </div>

@@ -193,8 +193,6 @@ export interface BossDTO {
   xPct: number;
   yPct: number;
   spawnVersion: number;
-  /** Läuft eine Rallye gegen ihn. */
-  rallyId?: string;
   /** Besiegt: erscheint zu diesem Zeitpunkt an anderer Stelle neu. */
   respawnAt?: number;
 }

@@ -117,7 +117,7 @@ import { overlayLedgerOnState } from './src/server/saveOverlay.ts';
 import { importMode } from './src/server/economyImport.ts';
 import { evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
-import { bossRallyTarget, visibleBosses } from './src/server/bossWorld.ts';
+import { bossRallyTarget, resolveBossRallies, visibleBosses } from './src/server/bossWorld.ts';
 import { nextBossUnlockAt } from './src/shared/bossRules.ts';
 import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
 import { bookRallyReturn, evaluateRallySquad, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
@@ -336,11 +336,13 @@ async function startServer() {
     nextUnlockAt: BOSS_UNLOCK_ALL ? null : nextBossUnlockAt(worldStore.bossWorld.startedAt, nowMs),
   });
   function updateBossesAndBroadcast(nowMs: number) {
-    for (const b of Object.values(worldStore.bossWorld.bosses)) {
-      const rally = b.rallyId ? worldStore.rallies.get(b.rallyId) : undefined;
-      if (rally && isRallyDueForResolution(rally, nowMs)) resolveRally(rally, nowMs);
+    // Boss-Rallyes nur hier auswerten, damit die Reihenfolge der Ankunft gilt
+    const fought = resolveBossRallies(worldStore.bossWorld, worldStore.rallies.values(), nowMs, evaluateRallyCombat);
+    for (const rally of fought) {
+      worldStore.saveRally(rally);
+      broadcast({ type: 'rally:update', payload: rally });
     }
-    if (worldStore.updateBossWorld(nowMs, BOSS_UNLOCK_ALL)) broadcast({ type: 'world:bosses', payload: bossPayload(nowMs) });
+    if (worldStore.updateBossWorld(nowMs, BOSS_UNLOCK_ALL) || fought.length > 0) broadcast({ type: 'world:bosses', payload: bossPayload(nowMs) });
   }
 
   function settleDinosAndBroadcast(nowMs: number) {
@@ -3346,6 +3348,7 @@ async function startServer() {
       leaderId: identity.uid,
       leaderName: leaderParticipant.name,
       target,
+      bossSpawn: boss.spawnVersion,
       status: 'gathering',
       createdAt: nowMs,
       gatherEndsAt,
@@ -3357,10 +3360,6 @@ async function startServer() {
       battleResult: null,
     };
     worldStore.saveRally(rally);
-    // Ein Boss, eine Rallye
-    worldStore.bossWorld.bosses[target.targetId].rallyId = rally.rallyId;
-    updateBossesAndBroadcast(nowMs);
-    broadcast({ type: 'world:bosses', payload: bossPayload(nowMs) });
     broadcast({ type: 'rally:update', payload: rally });
     res.json({ ok: true, rally, serverTimeMs: nowMs });
   });
@@ -3442,7 +3441,13 @@ async function startServer() {
       res.json({ ok: true, rally, alreadyHandled: true, serverTimeMs: nowMs });
       return;
     }
-    const resolved = resolveRally(rally, nowMs);
+    let resolved = rally;
+    if (rally.bossSpawn !== undefined) {
+      updateBossesAndBroadcast(nowMs);
+      resolved = worldStore.rallies.get(rally.rallyId) ?? rally;
+    } else {
+      resolved = resolveRally(rally, nowMs);
+    }
     res.json({ ok: true, rally: resolved, serverTimeMs: nowMs });
   });
 
@@ -3471,7 +3476,7 @@ async function startServer() {
       bookRallyReturn(ledger, rally.rallyId, identity.uid, result);
       worldStore.setEconomyLedger(identity.uid, ledger);
     }
-    const outcome = { ...result, troopsStayed: reserved, serverBooked: Boolean(ledger) };
+    const outcome = { ...result, troopsStayed: reserved, serverBooked: Boolean(ledger), missed: rally.battleResult!.missed === true };
     const updatedParticipants = rally.participants.map((p) =>
       p.playerId === identity.uid ? { ...p, claimed: true } : p
     );

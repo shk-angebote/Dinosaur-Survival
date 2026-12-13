@@ -53,6 +53,8 @@ export interface RallyParticipantOutcomeDTO {
   troopsStayed?: boolean;
   /** Verluste und Beute hat der Server gebucht; sie kommen mit dem nächsten Abgleich. */
   serverBooked?: boolean;
+  /** Zu spät gekommen: kein Kampf. */
+  missed?: boolean;
   surviving: RallyTroopsDTO;
   wounded: RallyTroopsDTO;
   dead: RallyTroopsDTO;
@@ -61,6 +63,8 @@ export interface RallyParticipantOutcomeDTO {
 
 export interface RallyBattleResultDTO {
   victory: boolean;
+  /** Boss war bei der Ankunft schon weg: kein Kampf. */
+  missed?: boolean;
   totalRallyPower: number;
   targetPower: number;
   lossRate: number;
@@ -70,6 +74,8 @@ export interface RallyBattleResultDTO {
 }
 
 export interface RallyDTO {
+  /** Boss-Rallye: Erscheinung des Bosses beim Start (server). */
+  bossSpawn?: number;
   rallyId: string;
   serverId: string;
   allianceId: string;
