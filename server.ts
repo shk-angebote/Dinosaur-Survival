@@ -701,7 +701,7 @@ async function startServer() {
         body.claims,
         identity.uid,
         nowMs,
-        { authoritative: ECONOMY_AUTHORITY, importMode: importMode() }
+        { authoritative: ECONOMY_AUTHORITY, importMode: importMode(), claimsClosed: true }
       );
       if (!result.ok) {
         res.status(result.code === 'import_rejected' ? 403 : 400).json({ ok: false, error: result.error, code: result.code });

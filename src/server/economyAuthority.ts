@@ -338,7 +338,8 @@ export function reconcileEconomy(
   rawClaims: unknown,
   uid: string,
   nowMs: number,
-  options: { authoritative: boolean; importMode?: 'open' | 'fresh' }
+  /** claimsClosed: Der Server bucht alle Belohnungen selbst, Meldungen des Browsers werden abgelehnt. */
+  options: { authoritative: boolean; importMode?: 'open' | 'fresh'; claimsClosed?: boolean }
 ): ReconcileResult {
   const snap = extractShadowSnapshot(stateBlob);
   if (!snap) return { ok: false, error: 'Ungültige Wirtschaftsdaten.' };
@@ -446,7 +447,15 @@ export function reconcileEconomy(
   const claimResults: { id: string; status: EconomyClaimStatus }[] = [];
   const claimIssues: ReconcileDiagnostics['claimIssues'] = [];
 
+  const closed = options.authoritative && options.claimsClosed === true;
   for (const claim of claims) {
+    if (closed) {
+      if (!seen.has(claim.id)) seenList.push(claim.id);
+      seen.add(claim.id);
+      claimResults.push({ id: claim.id, status: 'rejected' });
+      claimIssues.push({ id: claim.id, reason: claim.reason, status: 'rejected' });
+      continue;
+    }
     if (seen.has(claim.id)) {
       claimResults.push({ id: claim.id, status: 'duplicate' });
       continue;

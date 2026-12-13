@@ -27,6 +27,8 @@ Authentifiziert (Bearer-Token, der Spieler kommt nur aus dem Token). Der Browser
 
 Ablauf auf dem Server: Produktion seit dem letzten Abgleich nachrechnen, Gutschriften prüfen (Grund-Code, Obergrenze pro Rohstoff und Stunde, jede Kennung nur einmal), gemeldeten Bestand vergleichen (weniger = Ausgabe, der Server folgt; mehr = Überschuss, abgelehnt). Grund-Codes: `crate`, `hunt_loot`, `expedition_loot`, `world_loot`, `gift_code`, `trade`, `daily_reward`, `refund`, `other` (alles Unbekannte zählt als `other`).
 
+**Stand 13.12.2026: Gutschriften sind geschlossen.** Der Spielserver lehnt jede vom Browser gemeldete Gutschrift ab (`claimsClosed`), auch für Gegenstände und Saphire. Alle Belohnungen bucht der Server selbst (Befehle, Vulkan-Angriff, Rallye, Handel). Die unten beschriebenen Grund-Codes und Obergrenzen wirken nur noch ohne diese Sperre (Tests).
+
 Antwort:
 
 ```json
