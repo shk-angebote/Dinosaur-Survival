@@ -1,0 +1,655 @@
+!-- 3+. Unangelegte Ausrüstung aus dem Rucksack als Aufwertungs-Material --
+!-- 3D Layered Flames (larger & brighter in Überheizen mode) --
+!-- 3D-projizierte anklickbare Gebäude-Plaketten --
+!-- Doppelte Obsidian-Streitaxt-Klinge mit glühenden Glutrunen --
+!-- Gold/Bronze-Öse des Medaillons --
+!-- Knochenperlen & seitliche Reißzähne an der Kette --
+!-- Rechtes größeres Riesen-Dodo-Ei im Vordergrund --
+!-- Scharfe glühende Schneide & Runenader --
+!-- TAB 1: DORF (INTERAKTIVE 3D-SIEDLUNG MIT ANIMIERTEN GEBÄUDEN & FIXIERTER KAMERARICHTUNG) --
+!-- TAB 2: WELTKARTE (1200×1200 RASTER MIT ZOOM & INTERAKTIVEN SAMMELSTELLEN) --
+!-- Unteres 5-Spalten Material- & Ausrüstungs-Tablett (2 Amethysten vorne + Rucksack-Ausrüstung) --
+!-- Urzeit-Stiel aus Eisenholz mit Lederwicklung & Knochenknauf --
+!-- Äußere Amulett-Fassung mit Urzeit-Krallen --
+(1 Späher erholt sich 90 Sek.)
+(5 online, 5 offline), 5 auffällig,
+(Benötigt: 5)
+(Rückzug mit 5 5)
+(kein Auth-User)
+) und nur bei vollem Krankenzelt Verluste (5).
++1 Urzeit-Knochen in der Heldenhöhle geborgen!
++10 % Heiltempo & Kapazität / St.
++15 % Schaden gegen ungeschützte Fernkämpfer
++25 % Holzfäller-Effizienz.
++3 Totempfähle (je 15×15 Feld) / St.
++30 % Fleisch- und Fell-Ausbeute der Jäger.
++5 % Fell-Ertrag der Jagdhütte
++5 % Holz- & Stein-Ausbeute in der Siedlung
++5 % Holzfäller-Ertrag
++5 % schneller auf Weltkarte & Expeditionen
++5 Ausrüstungs-XP hinzugefügt (5/5).
++5 Ausrüstungs-XP hinzugefügt.
++5 Ausrüstungskiste5
++5 Mitglieder-Plätze / St.
+-20 % Expeditionsdauer und halbiertes Verletzungsrisiko.
+1× Holz-Bündel
+2. Bauschleife dauerhaft für deine PlayerID freigeschaltet!
+2. Bauschleife für 3 Tage (72 Std.) freigeschaltet!
+2. Bauschleife ist bereits dauerhaft freigeschaltet.
+2. Bauschleife konnte nicht aktiviert werden.
+2× Holz-Bündel
+4 Eck-Obsidianpylone mit schwebenden Kristallen und Prunk-Torbogen.
+5 Allianz-Sammelstelle5 im 15×15-Gebiet (5 neu für euer Allianz-Lager).
+5 Ausrüstungsteile von 5 abgelegt.
+5 Einheiten sind vollständig genesen!
+5 Einheiten wurden sofort geheilt und sind wieder einsatzbereit!
+5 Späher unterwegs5
+5 auf Level 5 aufgewertet (5)!
+5 beim Gefecht an der Vulkan-Zitadelle verletzt und 5 auf Behandlung.
+5 errichtete einen 15×15 Allianz-Totempfahl bei (5 | 5).
+5 erweckt 5 wieder zum Leben!
+5 greift mit „5“ an (5 Schaden).5
+5 hat 5 auf 5: 5 gesetzt.
+5 hat Totempfahl #5 bei (5 | 5) errichtet (15×15 Gebietsfeld).5
+5 hat deine Besatzung angegriffen (Kampfkraft 5 gegen 5).\n\n5
+5 hat den Allianz-Hauptstützpunkt abgebaut.
+5 hat den Allianz-Hauptstützpunkt bei (5 | 5) errichtet!
+5 hat einen Allianz-Totempfahl bei (5 | 5) errichtet.
+5 hat einen Totempfahl bei (5 | 5) abgebaut.
+5 ist bereits auf einem anderen Jagdmarsch.
+5 ist bereits auf einem anderen Marsch im Einsatz.
+5 mit 5 Saphiren sofort auf Stufe 5 fertiggestellt!
+5 setzt „5“ ein und bezwingt 5 mit 5 Schaden!5
+5 sofort auf Stufe 5 fertiggestellt!
+5 steigt eine Stufe auf!
+5 sucht 5 5 und bietet 5 5.
+5 trifft mit „5“ für 5 Schaden55
+5 trägt keine Ausrüstung.
+5 um 5 verkürzt.
+5 vollendet Stern 5★! Fähigkeiten jetzt bis Lv. 5/5 freigeschaltet.5
+5 werden von St. 5 auf Max. St. 5 aufgewertet!
+5 wurde über Splitter freigeschaltet!
+5 „5“ auf Lv. 5/6 erhöht (+120 Macht)!
+5-Platz mit 5 getauscht (max. 1 Held pro Art).
+5Schamanen-Totem erweckt 5 wieder zum Leben!
+5× 5 werden von St. 5 auf Max. St. 5 aufgewertet!
+5× Allg. Splitter (5) für 5 angerechnet!
+5× Ausrüstungskiste
+5× stärkere Ausrüstung an 5 angelegt!
+6×6-Bereich liegt außerhalb der 5×5 Weltkarte.
+AKTIV (+5% auf alle)
+API 5 nicht erreichbar (5, kein JSON)
+API-Endpunkt nicht gefunden (5 5).
+Abgemeldet. Du spielst im Gast-Modus weiter.
+Abschluss-Teil 5/5 von Stern 5
+Aktuell befinden sich noch keine anderen Spieler auf der Weltkarte. Sobald ein
+Alle 5 Marschwarteschlange(n) belegt. Baue das Signalfeuer aus für mehr Plätze!
+Alle 5× Ausrüstungsstücke (außer Gold) sind bereits ausgewählt.
+Allgemeine Heldensplitter aller Stufen & Goldene Knochen für die Heldenhöhle
+Allgemeine Heldensplitter können nur bei bereits freigeschalteten Helden eingesetzt werden.
+Allgemeiner epischer Heldensplitter (Lila) zur Stern-Aufwertung bereits freigeschalteter epischer Helden.
+Allgemeiner legendärer Heldensplitter (Gold) zur Stern-Aufwertung bereits freigeschalteter legendärer Helden.
+Allgemeiner seltener Heldensplitter (Blau) zur Stern-Aufwertung bereits freigeschalteter seltener Helden.
+Allianz nicht gefunden.
+Allianz-Hauptstützpunkt
+Allianz-Hauptstützpunkt bei [5, 5] errichtet!
+Allianz-Rallyes auf andere Siedlungen kommen später.
+Allianz-Totempfahl (15×15) bei [5, 5] errichtet!
+Allianz-Totempfahl bei [5, 5] errichtet! 5 Allianz-Sammelstelle5 sammeln nun fürs Allianz-Lager.
+Allianz-Totempfähle
+Angeschlossene Allianz-Sammelstellen: 5 (sammeln jetzt automatisch fürs Allianz-Lager!).
+Angriff und Verstärkung auf andere Siedlungen kommen später.
+Angriffstrupp bricht den Marsch ab und kehrt zurück.
+Angst-Brüllen
+Anzeigename auf „5“ geändert (-5).
+Anzeigename konnte nicht geändert werden.
+Apex-Räuber
+Aschebedecktes Knochenfeld voller dichter Felle, Stoßzähne und gewaltiger Vorräte.
+Auf Level 5 aufgewertet (5)!
+Auf Lv. 1 zurückgesetzt! 50% Rückerstattung gutgeschrieben.
+Auf Lv. 1 zurückgesetzt! 50% Rückerstattung: +5 Urzeit-Amethyst, +5 Splitter-Amethyst & +5 Dodoeier!
+Auf Signalfeuer zentrieren\
+Auf T5 aufwerten
+Auf meine Siedlung zentrieren\
+Ausbildung konnte nicht gestartet werden.
+Ausgewogene Stärkung für Dorf-Erträge und Marschwege.
+Ausrüs-
+Ausrüstungs-Fund
+Backend /api/v1/world/state nicht erreichbar
+Basalt-Erschütterung
+Basalt-Förderung
+Basalt-Wächter
+Bau-, Forschungs-Beschleuniger & volle Vorratslager für dein Signalfeuer
+Bau-Beschleuniger sowie Holz & Stein für mehrere Signalfeuer-Stufen
+Baue 5 auf Stufe 2+ aus, um Soldaten aufzuwerten.
+Bauplatz blockiert. Bitte freies Terrain wählen.
+Befestigter Schutzwall aus Basaltblöcken, Hartholz-Palisaden und angespitzten Knochenpfählen am südlichen Dorfrand. Erhöht die Verteidigungskraft deiner Siedlung, schützt die Garnison und reduziert feindliche Plünderungen.
+Beide Bauschleifen sind bereits belegt. Warte bis zum Abschluss.
+Beitritt zur Rally fehlgeschlagen.
+Benötigt 10 eigene Helden-Splitter zum Freischalten (5/10).
+Benötigt 5 5 (Quelle: Heldenhöhle & Wildnis).
+Benötigt 5 Dodoeier (5/5) aus dem Event „Riesen-Dodo-Jagd“.
+Benötigt 5 Holz für Signalfeuer-Unterstützung (vorhanden: 5).
+Benötigt 5 Splitter für 5 (5/5).
+Benötigt 5× goldene (Mythische) Ausrüstung im Rucksack zum Opfern (5/5 verfügbar).
+Bereits optimal ausgerüstet für 5.
+Bernstein-Flussbett & Südwest-Aschefeld
+Beschleunigt Technologien in der Werkstatt und füllt alle Lager
+Besänftigt wilde Dinos und senkt erlittenen Wildnis-Schaden um 5%.
+Beute-Schlächter
+Bewahrt die ältesten Obsidian-Runen und zähmt die Flammen im Sturm.
+Bewahrt gefallene Einheiten aus schweren Gefechten auf. Mit einem Schamanen-Totem kannst du gefallene Krieger wieder ins Leben zurückrufen.
+Bild konnte nicht geladen werden.
+Bildet Fernkampf-Steinschleuderer aus, die deine Stammes-Kampfkraft stärken und Expeditionen sichern.
+Bitte die Datei 5 von Hand sichern oder umbenennen.
+Bitte einen Moment warten …
+Bitte gib einen neuen Anzeigenamen ein.
+Bitte mindestens 1 Einheit auswählen.
+Bitte mindestens 1 Einheit für die Rally auswählen.
+Bitte mindestens 1 Einheit zum Beitreten auswählen.
+Bitte wähle eine gültige Bilddatei (JPG, PNG oder WebP).
+Bitte wähle mindestens 1 Einheit aus.
+Blockt Prankenhiebe & schützt die Schützenlinie
+Bricht Basalt und Feuerstein für massive Bauten, Werkzeuge und Forschungen.
+Bricht Basaltstein für höhere Ausbaustufen und Werkzeuge.
+Browser meldet keine Internetverbindung (navigator.onLine = false).
+Bändigte einen gepanzerten Triceratops direkt am Rand der Zentralcaldera.
+Caldera-Fürst
+Chance von 5%, feindlichen Treffern im PvP zu entgehen.
+Cloud-Weltkarte live zu sehen und zu besuchen.
+Code „5“ eingelöst! Dein Belohnungsbrief liegt im Postfach (Tab „System“) zum Einsammeln bereit.
+Code „5“ eingelöst! Die Belohnung wurde deinem Lager gutgeschrieben (Beleg im Postfach, Tab „System“).
+Das Bild ist zu groß (maximal 10 MB).
+Das Kürzel muss genau 3 Großbuchstaben (A-Z) haben
+Das größte Elite-Paket mit 6.500 Saphiren, legendären Splittern & 24h-Schub
+Dein Dorf ist auf dem Spielserver gespeichert. Verknüpfe ein Google-Konto für
+Dein Geschenkcode „ADMINTEST2026“ wurde erfolgreich bestätigt!\n\n
+Dein Geschenkcode „BASALT2026“ wurde erfolgreich bestätigt!\n\n
+Dein Stamm
+Deine Truppen aus „5“ sind zurück.
+Der Anzeigename muss mindestens 2 Zeichen lang sein.
+Der Code „5“ wurde für deine PlayerID (5) bereits eingelöst.
+Der Kaldera-Schild blockiert den Angriff.
+Der Kaldera-Schild ist aktiv! Nächster Server-Kampf in 5.
+Der Server hat die Aktion abgelehnt.
+Der Spielserver ist gerade nicht erreichbar. Ohne ihn gibt es keine
+Der Sturm zieht ab — die vulkanische Nacht beruhigt sich.
+Der unangefochtene Herrscher des Vulkantals. Nur voll ausgerüstete Helden aller drei Klassen mit einer starken Armee bezwingen ihn.
+Derzeit gibt es keine verletzten Einheiten.
+Derzeit läuft keine Heilung im Krankenzelt.
+Derzeit ruhen keine gefallenen Einheiten auf dem Friedhof.
+Dicht gegerbte Felle isolieren Hütten und Kleidung, sodass Kälteeinbrüche und schwache Glut den Stamm kaum noch schwächen.
+Dicke Rückenplatten-Rüstung
+Die Sammelphase dieser Rally ist bereits abgelaufen.
+Die Weltdatei ist defekt und konnte nicht beiseitegelegt werden (5).
+Die klassische Glut-&-Basalt-Darstellung für deine Marschtrupps und Marschlinien auf der Weltkarte.
+Die klassische Glut-&-Basalt-Darstellung mit dem animierten 3D-Signalfeuer in der Siedlung und auf der Weltkarte.
+Diese Ausrüstung ist bereits auf Level 1 (Lv. 1).
+Dieser Saurier wurde kürzlich erlegt und kehrt bald zurück.
+Dieser Slot ist aktuell leer.
+Dinoreiter brechen den tödlichen Flanken-Ansturm der Raptoren (+12% Konter)
+Dinoreiter halten den zermalmenden Kieferbiss des Alpha-Tyrannosaurus auf (+18% Konter)
+Dinoreiter widerstehen dem Hitzewellen-Brüllen und Doppelbiss (+16% Konter)
+Direkt-Handel mit Nachbarn läuft nur über Tauschangebote.
+Dominiert im engen Nest-Nahkampf gegen Schwärme
+Drillplätze, Feldlazarett & Vulkan-Belagerungsboni im Gebiet
+Dschungel-Jade-Rudel & smaragdgrüne Spur
+Du bist der Rally gegen 5 mit 5 Truppen beigetreten.
+Du hast deine heutige Login-Belohnung bereits abgeholt.
+Du kannst deine eigene Handelsanfrage nicht annehmen.
+Du musst einer Allianz angehören, um eine Rally zu starten.
+Du nimmst bereits an dieser Rally teil.
+Durchdringt dicke Baumriesen und Saurierknochen (+5% DMG).
+Durchdringt harte Saurierpanzer für 5% Schaden.
+Echsen-Zähmung
+Effektiv dagegen: Fernkampf-Helden zielen auf Gelenklücken (+8 % Bonus)
+Effektiv dagegen: Tank-Helden + starke PvE-Fähigkeiten (+8 % Bonus)
+Eigenständiges Forschungsgebäude der Siedlung: Öffne dieses Gebäude, um den Urzeit-Forschungsbaum zu verwalten, neue Technologien zu starten und Schamanen einzuteilen.
+Ein gewaltiger Dreihorn-Koloss mit massivem Nackenschild, der feindliche Linien im vollen Ansturm durchbricht.
+Ein neuer Stammesbewohner ist am Signalfeuer eingetroffen!
+Ein unerwarteter Fehler ist aufgetreten.
+Eine Expedition ist zurückgekehrt! Beute wartet in der Wildnis.
+Einmalige Gründer- & Aufbruchspakete für den schnellen Siedlungsstart
+Entfacht alle Dorf-Werkstätten mit vulkanischer Wärme.
+Enthält 1 zufälliges Ausrüstungsteil (Waffe, Helm, Rüstung oder Amulett) für Nahkampf-, Tank- oder Fernkampf-Helden (Seltenheit: Gewöhnlich bis Mythisch). Stärkt Angriff, Lebenspunkte und Kampfkraft deiner Helden. Öffnen erst ab Signalfeuer Stufe 10 möglich.
+Entlang der Wildwechsel gespannte Schlingen sichern stetigen Fleischertrag — selbst wenn Jäger abgezogen werden.
+Erhöht Fernkampf-Angriffstempo der Steinschleuderer um +5%.
+Erhöht Fleisch- & Fell-Ausbeute bei Jagdzügen um +5%.
+Erhöht Fleisch- & Holzbeute bei Wildnis-Expeditionen um +5%.
+Erhöht Fleisch- & Knochenbeute aus Dino-Nestern um +5%.
+Erhöht Holz- & Stein-Ausbeute bei Wildnis-Funden um +5%.
+Erhöht Lebenspunkte aller verbündeten Dinoreiter um +5%.
+Erhöht Marschtempo in der Aschewüste um +5%.
+Erhöht Moral und Widerstand verbündeter Einheiten um +5%.
+Erhöht Ressourcenfunde beim Plündern in der Wildnis um +5%.
+Erhöht das Holz-Sammeltempo in der Wildnis um +5%.
+Erhöht das Sammeltempo an Basalt-Sammelstellen um +5%.
+Erhöht das allgemeine Sammeltempo auf der Weltkarte um +5%.
+Erhöht das maximale Bewohner-Limit. Solange Nahrung und Glut stabil sind, schließen sich neue Stammesmitglieder an. Pflichtgebäude für jeden Ausbau des Signalfeuers.
+Erhöht den Angriff verbündeter Nahkämpfer um +5%.
+Erhöht den Nahkampf-Angriff aller Keulenschwinger um +5%.
+Erhöht den Schaden beim Angriff auf fremde Lager um +5%.
+Erhöht die Holz-Transportkapazität aller Trupps um +5%.
+Erhöht die Krit-Rate aller Steinschleuderer im Kampf um +5%.
+Erhöht die Stein-Transportkapazität auf Märschen um +5%.
+Erhöht die Steinbruch-Traglast auf Sammelzügen um +5%.
+Erhöht die Truppen-Traglast auf Sammelzügen um +5%.
+Erhöht die Truppen-Traglast auf Weltkarten-Märschen um +5%.
+Erhöht die eigene Fernkampf-Schussrate um +5%.
+Erlaubt eine kostenlose Änderung deines Stammes-/Anzeigenamens im Profil-Menü (statt 500 Saphiren).
+Errichte zuerst das Krankenzelt!
+Errichte zuerst den Friedhof im Dorf, um das Schamanen-Totem einzusetzen!
+Errichtet zuerst den Allianz-Hauptstützpunkt.
+Ersetzt in deiner Siedlung das Signalfeuer und auf der Weltkarte deine eigene Siedlung durch die plastische 2,5D-Wasserfall-Festung mit T-Rex-Reiter.
+Erzeugt einen Schild über 5% Max-LP für verbündete Nahkämpfer.
+Es ist bereits ein eigener Sturmtrupp auf dem Weg zur Vulkan-Zitadelle.
+Expedition zum Ziel „5“ aufgebrochen!
+Fehler in der Schattenrechnung: 5
+Feld ist durch ein Lager oder eine Ressource belegt.
+Feuerhüter
+Flammen-Hüter
+Flinke Kleinsaurier, die in Schwärmen durch die warmen Ascheebenen streifen und unachtsame Vorräte plündern.
+Fläche überschneidet sich mit „5“.
+Forschungsgebäude
+Friedhof noch nicht freigeschaltet$
+Fähigkeit auf Lv. 5/6 erhöht (+120 Macht)!
+Fähigkeit bereits auf Max. Lv. 6!
+Fähigkeiten-Malerei
+Fährtenleser
+Fügt einem Einzelfeind 5% Nahkampfschaden zu.
+Fügt feindlicher Infanterie 5% Schaden zu und betäubt kurz.
+Fügt gegnerischen Kommandanten 5% Schaden zu.
+Fügt gepanzerten Boss-Dinos 5% Extraschaden zu.
+Führt die schwersten Axt-Trupps durch die verkohlten Aschewälder.
+Für Goldene Beschwörungen in der Heldenhöhle mit Chance auf Legendäre Helden.
+Für Helden-Aufwertung
+Für Helden-Fähigkeiten (bis Lv. 6)
+Für Standard-Beschwörungen in der Heldenhöhle (Helden oder Ressourcen-Funde).
+GAME_SESSION_SECRET fehlt. Im Produktivbetrieb muss ein geheimer Wert (mindestens 32 Zeichen) gesetzt sein, sonst verfallen alle Gast-Anmeldungen bei jedem Neustart.
+GAME_SESSION_SECRET ist zu kurz. Im Produktivbetrieb sind mindestens 32 Zeichen nötig.
+GEFECHT BEENDET · RÜCKZUG
+Gast-Migration auf Server übersprungen
+Gast-Siedlung auf Google-UID migriert
+Gefährliches Brutgebiet kleiner Raubsaurier mit reichen Fleisch- und Fellfunden.
+Geröll-Träger
+Gesamtübersicht (1200×1200)\
+Gesamtübersicht\
+Geschmiedete Bronzeringe, verstärkte Basaltpfeiler und Kriegsbanner.
+Gesuchte und gebotene Ressource müssen unterschiedlich sein.
+Gewährt +10 Ausrüstungs-XP beim Aufwerten der Ausrüstungs-Stufe (+XX). Fundort: Dinojagd & Wildnis.
+Gewährt +100 Ausrüstungs-XP beim Aufwerten der Ausrüstungs-Stufe (+XX). Fundort: Dinojagd-Bosse & Event-Belohnungen.
+Gewährt beim Öffnen sofort +100 Stein für massive Bauten.
+Gewährt beim Öffnen sofort +120 Fleisch für dein Lager.
+Gewährt beim Öffnen sofort +120 Holz für Ausbau & Signalfeuer.
+Gewährt beim Öffnen sofort +90 Fell für Hütten & Ausrüstung.
+Gewährt sofort +100 VIP-Punkte zur Erhöhung deiner Stammes-VIP-Stufe und dauerhaften Boni.
+Gewährt sofort +500 VIP-Punkte zur Erhöhung deiner Stammes-VIP-Stufe und dauerhaften Boni.
+Gewöhnl.
+Gewöhnlich
+Gezielte Keiltechnik sprengt große Basaltblöcke mit geringerem Kraftaufwand.
+Glut-Anwärter
+Glühende Asche-Steine bombardieren hintere Reihen für 5% Brandschaden.
+Glühende Basaltschlucht am Fuß des Vulkans mit massiven Stein- und Rohstoffvorkommen.
+Google X509 Zertifikate konnten nicht geladen werden (5)
+Google-Konto verknüpft! Spielstand wird auf dem Spielserver gesichert.
+Großangriff
+Große Gründer-Ausstattung mit legendären Splittern & 24h-Beschleunigern
+Großes Caldera-Lager
+Großes Signalfeuer
+Großes VIP-Token (500)
+Großwild-Spur
+Grundlegende Holz-, Flechtwerk- und Basaltbauweise des Stammes.
+Grün
+Handel konnte nicht abgeschlossen werden.
+Handel mit 5 beidseitig bestätigt: -5 5 → +5 5
+Handel mit 5: -5 5 → +5 5
+Handelsanfrage ist nicht mehr offen.
+Handelsmengen müssen zwischen 10 und 50.000 liegen.
+Hauptgebäude & Wärmezentrum
+Hauptstützpunkt
+Heilung für 5 Einheiten (davon 5 aus dem Vulkan-Kampf) gestartet (5)!
+Heilung für 5 verletzte Einheiten gestartet (5)!
+Heilung für 5 verletzte Einheiten gestartet!
+Helden-Porträt als Profilbild gesetzt.
+Heldenhöhle
+Hindernis blockiert diese 5×5-Fläche.
+Hitzewellen-Brüllen
+Hoher Durchbruchsschaden an den Hinterläufen
+Holz verfügbar — Signalfeuer legt wieder automatisch nach.
+Holz-Bündel
+Holzbestand leer — Signalfeuer kann nicht automatisch nachlegen!
+Holzfäller
+Holzfäller-Camp
+Hornstoß-Lanze
+Häuptlings-Aufbruch
+Höhere Kälteresistenz: -50 % Moral- & Kältemalus bei sinkender Feuer-Glut.
+Hüllt deine eigenen Marschtrupps auf der Weltkarte in glühende Lava-Sättel, feurige Raptorenkämme und eine leuchtende Glut-Marschlinie.
+ID-Token konnte nicht abgerufen werden
+ID-Token-Prüfung erfolgreich
+ID-Token-Prüfung fehlgeschlagen
+Idealer Einstieg für Signalfeuer, erste Helden und zügigen Ausbau
+Im Anhang findest du dein kleines Starterpaket mit 500 Saphiren sowie Vorräten an Basalt, Nahrung und Holz.\n\n
+Im Helden-Reiter & Inventar öffnen
+Im Inventar zum Öffnen
+In der 5-Kaserne läuft bereits ein Auftrag.
+In der Oberfläche ist ein Fehler aufgetreten. Dein Spielstand bleibt gespeichert.
+Intelligente Jäger mit sichelförmigen Krallen, die Beutetrupps gezielt einkreisen und flankieren.
+Jagd- & Naturbemalung zum Aufwerten der 3 Dinojagd- & Wildnis-Fähigkeiten (bis Lv. 6). Fundort: Wildnis & Heldenhöhle.
+Jagdhütte
+Jagdkampf-Animation und Kampf-Log\
+Jagdtrupp kehrt zur Siedlung zurück.
+Jagt Urzeit-Wild für Fleisch (Nahrung) und Fell (Isolierung).
+Jeder Feuerhüter spart 10 % Holzverbrauch und stabilisiert die Glut im Sturm.
+Jeder Fährtenleser verkürzt Expeditionszeiten um +6 %.
+Kein Google-Konto angemeldet — Gast-Modus aktiv
+Kein Hauptstützpunkt vorhanden.
+Kein Namens-Token im Inventar vorhanden. Nutze stattdessen 500 Saphire.
+Kein Node-Backend erreichbar (statisches Hosting / 404)
+Kein Node.js-Spielserver auf
+Kein Raubsaurier entgeht ihren Obsidian-Schleudergeschossen.
+Kein Schamanen-Totem im Inventar. Erbeute Totems bei der Dinojagd!
+Kein Siedlungs-Teleport im Inventar.
+Kein Siedlungs-Teleport-Item mehr im Inventar.
+Kein Trupp verfügbar: Du brauchst einen freien Helden oder ausgebildete Soldaten.
+Kein Zielstamm gewählt.
+Kein aktiver Bau, Forschung, Training oder Heilung zum Beschleunigen.
+Kein aktiver Vorgang zum Beschleunigen vorhanden.
+Kein authentifizierter Firebase-Benutzer aktiv (Gast-Modus)
+Kein gültiges Siedlungsziel ausgewählt.
+Keine Ausrüstung vorhanden. Öffne zuerst eine Ausrüstungskiste!
+Keine Ausrüstungskisten vorhanden! Finde welche in der Wildnis oder Heldenhöhle.
+Keine Garnison
+Keine Serververbindung für den Vulkan-Kampf.
+Keine Soldaten auf Stufe 5 zum Aufwerten vorhanden.
+Keine Truppen ausgewählt.
+Keine auswählbare Ausrüstung (außer Gold) oder Amethysten verfügbar.
+Keine bereiten Kasernen ausgewählt (gebaut & frei).
+Keine freien Bewohner verfügbar. Ziehe Arbeiter ab oder baue die Wohnhütte aus.
+Keine gefallenen Einheiten
+Keine passenden allgemeinen Heldensplitter im Inventar.
+Keine weiteren Amethysten verfügbar! Jage Dinos auf der Weltkarte für Nachschub.
+Keine weiteren Splitter-Amethysten im Rucksack (Quelle: Dinojagd).
+Keine weiteren Urzeit-Amethysten im Rucksack (Quelle: Dinojagd & Events).
+Kennt jeden Schleichweg zwischen den heißen Lavaschluchten.
+Kennt verborgene Lavapfade für maximalen Marschtempo-Schub.
+Keulenschwinger umgehen den frontalen Nackenschild über die Flanke (+14% Konter)
+Keulenschwinger zerschlagen flinke Rudelschwärme (+10% Konter)
+Kolossale Caldera-Bestie mit Flächenangriffen. Erfordert massive Tank-Frontlinie und kombinierte Waffen.
+Konstanter Distanzbeschuss außerhalb des Kiefer-Radius
+Krankenzelt: 5 Einheiten mit 5 Saphiren sofort geheilt!
+Kriegsbemalung zum Aufwerten der 3 PvP-Fähigkeiten deiner Helden (bis Lv. 6). Fundort: Heldenhöhle & Wildnis.
+Kriegszug-Ausrüstung
+Kräutermedizin (5 5) angewendet: Alle 5 Soldaten sind sofort genesen!
+Kräutermedizin (5 5): Heilzeit sofort um 25 % (−5) verkürzt!
+Kräutermedizin (5 5): Heilzeit sofort um 25 % verkürzt!
+Kräutermedizin zur Heilungsverkürzung
+Lastenbündel
+Legendär
+Legt automatisch Holz nach, solange Vorrat besteht. Bestimmt das maximale Stufen-Limit aller Gebäude und lässt sich dauerhaft zwischen Normal- und Überheizmodus umschalten.
+Leitet schnelle Späh- und Jagdkolonnen durch die Kaldera.
+Liefert Bauholz und laufenden Brennstoff, den das Große Signalfeuer automatisch verfeuert.
+Magma-Spur & brennende Rudel-Fährte · Test-Freischaltung
+Marsch konnte nicht gestartet werden.
+Marschskin konnte nicht gewechselt werden.
+Maximal 3 Helden für den Vulkan-Sturmangriff möglich.
+Maximal 3 Helden pro Jagdtrupp möglich.
+Maximal 3 Helden pro Sammeltrupp möglich.
+Maximale Rally-Kapazität erreicht.
+Maximale Rally-Kapazität überschritten (noch 5 Plätze frei).
+Maximales Ausrüstungs-Level (Lv. 5) bereits erreicht!
+Mindestabstand von 5 Feldern zu anderen Bauwerken erforderlich.
+Mindestens 1 Einheit auswählen.
+Mira Fährtenleserin
+Mit
+Mit Saphiren sofort abschließen\
+Mitglieder-Plätze
+Mitglieder-Plätze, Hauptstützpunkt & 15×15 Totempfähle freischalten
+Multiplayer-Verbindung nicht bereit.
+Mythischer Titanenkönig
+Nest-Plünderung
+Neuer Stamm am Großen Signalfeuer gegründet.
+Nicht genug 5 für Kräutermedizin (5 / 5).
+Nicht genügend Ressourcen (5 fehlt).
+Nicht genügend Ressourcen für die Heilung.
+Nicht genügend Ressourcen für die kombinierte Ausbildung.
+Nicht genügend Ressourcen für diese Ausbildungsmenge.
+Nicht genügend Ressourcen für diese Soldaten-Aufwertung.
+Nicht genügend Ressourcen für diesen Ausbau.
+Nicht genügend Saphire (5 / 5).
+Nicht genügend freie Truppen in der Siedlung verfügbar.
+Nicht genügend freie Truppen verfügbar.
+Noch nicht alle Gebäude-Voraussetzungen erfüllt.
+Nur Anführer (R5) und Vize-Anführer (R4) können Totempfähle errichten.
+Nur Anführer (R5) und Vize-Anführer (R4) können den Hauptstützpunkt abbauen.
+Nur Ressourcen
+Nur für 5-Helden geeignet!
+Nächster Reiter
+Nächstes Gebäude ausbauen (5)
+Obsidian-Frostjäger
+Obsidian-Gründertruhe
+Passive Fleischproduktion auch mit 1 Arbeiter weniger im Slot (+1 passiver Jagd-Slot).
+Plündertrupp aus „5“ zurückgekehrt: 5!
+Produziert stetig Holz für Ausbau und Signalfeuer.
+Profilbild gelöscht und auf Standard zurückgesetzt.
+Profilbild gelöscht.
+Profilbild konnte lokal nicht gespeichert werden (Speicher voll).
+Profilbild konnte nicht gespeichert werden.
+Profilbild konnte nicht verarbeitet werden.
+Präzisionsgesang
+Prüfe /api/v1/world/state...
+Pulsierender Magmagraben, schwebender Titanen-Kristallobelisk und Zitadellenkrone.
+Rally konnte nicht gestartet werden.
+Rally-Rückkehr (5): 5 zurück, 5 im Krankenzelt$
+Reduziert den Flächenschaden großer Raubsaurier um 5%.
+Reduziert erlittenen Schaden bei eigener Dorf-Verteidigung um 5%.
+Reflektiert 5% Nahkampfschaden zurück auf Angreifer.
+Reißender Doppelangriff auf Front & Mitte
+Reißzahn-Kette
+Ressourcenübersicht\
+Rexar der Glutreiter
+Robuste Fangnetze schützen Späher vor schnellen Raubsauriern und beschleunigen das Bergen der Beute.
+Rudeljäger
+Ruhestätte & Wiedererweckung
+Räuchern
+Rückzug nach hartem Gefecht$
+Rückzugs-Eile
+Rüstet Jäger für freiwillige Expeditionen in die Dino-Wildnis aus und schaltet gefährlichere Beuteziele frei.
+Rüstet deine Truppen & Helden für Vulkan-Schlachten und Dinojagden
+Rüstung
+Sammel- und Jagdtrupps kehren 5% schneller ins Lager zurück.
+Sammeltrupp zurückgerufen.
+Saphire (Statt Beschleuniger für Sofort-Abschluss)\
+Schalte 5 zuerst in der Heldenhöhle frei.
+Schalte zuerst einen passenden Helden frei — allgemeine Splitter gelten nur für freigeschaltete Helden.
+Schaltet HQ-Bau auf der Karte frei (ab 10 Mitgliedern)
+Schaltet den zweiten Bauslot dauerhaft für diese PlayerID frei — baue zwei Gebäude gleichzeitig aus!
+Scharf geschlagene Obsidian- und Feuersteinspitzen machen jede Jagd deutlich ergiebiger.
+Schickt bei deinen eigenen aktiven Märschen einen animierten 3D-Eisdrachen in Marschrichtung über die Weltkarte – samt frostiger Marschspur und automatischem Fallback.
+Schildkrötenpanzer
+Schließen\
+Schmettert gegnerische Schilde für 5% Schaden.
+Schmückt dein Marschrudel mit smaragdgrünen Urzeit-Schuppen, goldenen Kämmen und einer markanten Jade-Marschlinie.
+Schnellauswahl: 5× Ausrüstung ausgewählt (alle Stufen außer Gold).
+Schwarze Obsidian-Strebepfeiler, glühender Runenring und Feuerschalen.
+Schwebender Ahnen-Runenkranz mit kreisenden Kristallen und Herrscherbannern.
+Schwer gepanzerter Raub- oder Plattensaurier. Fernkämpfer treffen Schwachstellen, Tanks binden den Ansturm.
+Schwere gebundene Basaltbeile beschleunigen das Fällen und Spalten von Brennholz.
+Schwächt Asche-Wölfe und Raptorlinge für 5% Schaden.
+Schwächt feindliche Frontreihen
+Schädelhaube
+Sein glühendes Rückensegel strahlt gewaltige Hitze aus. Mit rasiermesserscharfem Kiefer zerreißt er selbst Dinoreiter.
+Seine Basaltkeule spaltet Felsen so mühelos wie Knochen.
+Seine vulkanharten Rückenplatten leiten Hitze ab, während sein Stachelschwanz ganze Formationen zerschmettert.
+Seltener Runenkristall für das Meister-Schmieden (Erhöht das Meisterschafts-Level Lv. deiner Ausrüstung). Quelle: Event „Riesen-Dodo-Jagd“.
+Senkt den gegnerischen Angriffswert für 3s um 5%.
+Senkt die Treffsicherheit gegnerischer Fernkämpfer um 5%.
+Server-Spielstand für „5“ geladen!
+Sichert den Rückzugsweg des Trupps
+Sichert hohe Vorrats-Erträge in allen Siedlungen.
+Sie gehen beim nächsten Neustart verloren. Vor dem Live-Betrieb muss der Speicher auf eine Datenbank umgestellt werden.
+Siedlungs-Kampfregel: Angreifer (5) erhält Verletzte (5) & Verluste (5). Verteidiger (5) erhält zuerst Verletzte fürs Krankenzelt (5$
+Siedlungsskin konnte nicht gewechselt werden.
+Sieg über 5 St. 5! Beute: 5
+Sieg über 5 St. 5! Beute: 555
+Signalfeuer von 5 mit 5 Holz unterstützt (+8% eigene Glut, +3 Moral).
+Signalfeuer-Unterstützung fehlgeschlagen.
+Smaragd-Alpha-Fährte
+Soldaten konnten nicht aufgewertet werden.
+Sorgt dafür, dass der Brennholz-Vorrat niemals abreißt.
+Souverän der Asche
+Speicherung, keinen Welt-Chat und keine anderen Spieler.
+Speit brennenden Schwefelschleim aus der Deckung heraus und blendet vorrückende Krieger.
+Spiel-Runtime noch nicht bereit.
+Spielerprofil &amp; Einstellungen öffnen\
+Spielerprofil und Einstellungen öffnen\
+Spielserver-API nicht erreichbar (statische Testversion).
+Spielstand wurde auf dem Spielserver gesichert.
+Spielzustand nicht bereit.
+Spähbericht über 5
+Späher
+Späher kehren zur Siedlung zurück.
+Späher unterwegs zu 5 (5s).
+Späher-Kapuze
+Späher-Kompass
+Spähhen erfolgreich
+Stammesname geändert zu „5“.
+Stammesprofil öffnen\
+Starker Schub für Kaserne, Forschung und epische Stammes-Helden
+Steigert den Rohstoff-Ausstoß aller alliierten Dörfer.
+Steinschleuderer schalten Giftspucker außerhalb der Säurereichweite aus (+12% Konter)
+Steinschleuderer umgehen den Stachelschwanz und treffen Rückenplatten-Lücken (+14% Konter)
+Stern-Limit erreicht! Benötigt 5★ (vollständige Sterne) für Fähigkeits-Stufe 5.
+Stufe 5 verloren – stärke Helden und Truppen und versuche es erneut.
+Stärkste Einheiten (Dinoreiter → Keulenschwinger → Steinschleuderer) werden zuerst erweckt — oder wähle gezielt über das Totem-Ritual. Schamanen-Totems findest du als Beute bei der Dinojagd und kannst sie direkt im Inventar einsetzen.
+Stärkt Stein- & Holzlogistik und treibt Reitermärsche an.
+Stößt feindliche Nahkämpfer zurück und verursacht 5% Schaden.
+Stürmt verwundete Flanken im Nahkampf
+Süd-Knochenfeld & Mammut-Friedhof
+Tag 1 · Späher-Proviant
+Tag 3 · Jäger-Tribut
+Tag 4 · Krater-Vorräte
+Tag 6 · Ältesten-Hort
+Tag 7 · Große Häuptlings-Truhe
+Temporärer Allianz-Segen aus stationierten Helden &amp; 5 Einheiten im Vulkan$
+Tippen zum Springen (1200×1200)\
+Torv Stammhüter
+Totempfahl muss an den Hauptstützpunkt oder einen bestehenden Totempfahl angrenzen.
+Totempfähle (15×15)
+Trainiert zähe Nahkampf-Keulenschwinger für die Verteidigung des Lagers und Raubzüge.
+Treffpunkt für Urzeit-Händler: Hole hier täglich um 00:00 Uhr und 12:00 Uhr kostenlos 300 Ausdauer für die Dinojagd auf der Weltkarte ab.
+Treibholz, glatte Flusssteine und verstreute Beute am Rand des Vulkantals.
+Trifft Gelenke & Panzerlücken aus sicherer Distanz
+Tritt zuerst einer Allianz bei.
+Trupp kehrt mit 5 5 zurück.
+Trupp von „5“ kehrt ohne Beute zurück.
+Trupp zurückrufen5
+Truppen konnten nicht für die Rally reserviert werden.
+Truppenanzahl überschreitet das Rally-Limit (5).
+TÄGLICHE STAMMES-GABE · 7-TAGE-ZYKLUS
+Unermüdlicher Vorarbeiter der tiefen Basaltgruben.
+Ungewöhnlich
+Ungültige Handelsauswahl.
+Ungültige Position: 5
+Ungültige Ressource.
+Ungültiger Rang (1–5).
+Ungültiges Bildformat.
+Ungültiges Helden-Porträt ausgewählt.
+Unterdrückt ausbrechende Jungtiere am Nestrand
+Unterstützung
+Uralte Opferhöhle im Basaltfelsen: Ziehe hier mit Knochen oder Goldenen Knochen mächtige Stammes-Helden — oder birg wertvolle Rohstoff-Funde.
+VIP-System &amp; Boni öffnen\
+VIP-System und Boni öffnen\
+Verbündeter Stamm
+Verkürzt 5 um 5.
+Verkürzt Expeditionen & Dinojagd-Vorbereitung um 5%.
+Verkürzt Reisezeiten zu Dino-Höhlen und Sammelstellen um 5%.
+Verkürzt laufenden Bau, Forschung, Truppen-Ausbildung oder Heilung um 15 Minuten.
+Verkürzt laufenden Bau, Forschung, Truppen-Ausbildung oder Heilung um 5 Minuten.
+Verlangsamt gegnerische Einheiten für 3s und verursacht 5% Schaden.
+Verletzte Späher sind wieder einsatzbereit.
+Versetzt deine 2×2-Siedlung per Ghost-Vorschau auf ein freies Quadrat-Rasterfeld der Weltkarte.
+Versorgt den Stamm mit Fleisch und liefert warmes Fell für Hütten und Kälteschutz.
+Versorgt die gesamte Allianz mit beschleunigtem Nachschub.
+Versorgt im Kampf verletzte Einheiten, damit sie nicht verloren gehen. Höhere Stufen erhöhen die Betten-Kapazität und Heiler beschleunigen die Genesung.
+Verstärkung (5 Einheiten) zu 5 entsandt (5s).
+Verstärkungstrupp kehrt zur Siedlung zurück.
+Verteidigung der gesamten Frontlinie steigt im PvP um +5%.
+Verteidigung steigt bei niedrigen LP um +5%.
+Verwandelt deine Marschtruppen in nachtschwarze Obsidian-Raptoren mit leuchtend eisblauen Kämmen und klarer Frost-Route.
+Verzweigtes Gelege voller flinker Rudeljäger. Nahkämpfer räumen Engpässe, Fernkämpfer geben Deckung.
+Von geschmolzenem Basalt verkrustete Panzerplatten machen ihn nahezu unverwundbar gegen stumpfe Keulen.
+Vorgänger-Forschung fehlt.
+Vorwarnung: 5 zieht auf! Prüfe Holz und Glut.
+Vulkan-Souverän
+Vulkan-Sturmtrupp kehrt zur Siedlung zurück.
+Warte auf Backend-Check
+Wechsle oben auf „Gebäude &amp; Ausbau“, um das Krankenzelt zu errichten und verletzte Einheiten vor dem Tod zu bewahren.
+Wechsle oben auf „Gebäude &amp; Ausbau“, um das Lagerhaus zu errichten und deine Vorräte vor Plünderungen zu schützen.
+Wechsle oben auf „Gebäude &amp; Ausbau“, um den Friedhof zu errichten und gefallene Krieger mit einem Schamanen-Totem wiederzuerwecken.
+Wechsle oben auf „Gebäude &amp; Ausbau“, um den Marktplatz zu errichten und zweimal täglich um 00:00 Uhr sowie 12:00 Uhr kostenlos 300 Ausdauer abzuholen.
+Wechsle oben auf „Gebäude &amp; Ausbau“, um die Barrikade zu errichten und deine Siedlung mit einem befestigten Basalt- und Palisadenwall zu schützen.
+Wechsle oben auf „Gebäude &amp; Ausbau“, um die Heldenhöhle zuerst zu errichten.
+Wechsle oben auf „Gebäude &amp; Ausbau“, um die Werkstatt / das Schamanen-Zelt zu errichten (erfordert Großes Signalfeuer Stufe 2).
+Wildnis und Expeditionen\
+Wird im Helden-Reiter eingesetzt, um deine Stammes-Helden im Level aufzuwerten.
+Wohnhütte
+Wächter-Mut
+Wähle mindestens 1 ausgebildeten Soldaten für die Dinojagd aus.
+Wähle mindestens 1 gefallene Einheit für das Ritual aus.
+Wähle mindestens einen Helden oder Soldaten für den Marsch zur Vulkan-Zitadelle!
+Wähle mindestens einen Helden oder Soldaten für den Sammeltrupp.
+Zara Raptorjägerin
+Zieht feindliche Angriffe auf sich und blockt 5% Schaden.
+Zu viele Anfragen. Bitte 5 Sekunden warten.
+Zusammenfassung: 5 Spielstände, 5 verglichen
+Zwingt wilde Raubsaurier auf Rexar und senkt ihren Schaden um 5%.
+Zähigkeit
+Zähmt gepanzerte Urzeit-Reittiere als schwere Tank-Einheiten mit gewaltiger Kampfkraft.
+[BERICHT:scout:5] 🔭 Spähbericht 5 55 · KK 5 · Barrikade St.5 · Schwadron 5
+[Dinosaur Survival Server] Läuft auf http://0.0.0.0:5 (API v1 + WebSocket /ws + Persistent Store)
+[Wirtschafts-Befehl] Antwort konnte nicht angewendet werden
+[WorldStore] ACHTUNG: 5 Spielerstände werden NICHT gespeichert (Grenze 5).
+[WorldStore] ACHTUNG: 5 Wirtschaftsbücher werden NICHT gespeichert (Grenze 5).
+[WorldStore] Hauptdatei nicht lesbar:
+[WorldStore] Kein gültiges Backup gefunden, starte mit einer frischen Welt.
+[WorldStore] Laden fehlgeschlagen, starte mit leerem Weltstand:
+[WorldStore] Weltdatei war leer oder defekt. Sie wurde aufgehoben als 5.
+\n Tippe oder ziehe das 15×15 Allianz-Gebietsfeld auf der Karte · umschlossene Allianz-Sammelstellen sammeln automatisch fürs Allianz-Lager.\n
+\n Ziehe die 6×6-Vorschau über das Raster oder tippe ein Ziel an · Karte bleibt verschieb- &amp; zoombar.\n
+an, um benachbarte Spieler aus der
+deinen Spielstand auf
+eine laufende Heilung im Krankenzelt
+eine laufende Technologie-Forschung
+eine laufende Truppen-Ausbildung
+einen laufenden Gebäude-Ausbau
+gelöscht.
+getIdToken(true) lieferte kein Token zurück
+muss in der Firebase Console unter Authentication → Settings → Authorized domains freigegeben werden.
+weiter entfernte Stämme zu
+Ätzender Distanz-Giftspuck
+Öffne zuerst eine Ausrüstungskiste, um Ausrüstung aufzuwerten.
+Über glimmender Vulkan-Asche haltbar gemachtes Fleisch streckt die Vorräte dauerhaft um ein Viertel.
+Überheizmodus dauerhaft aktiv (1,8× Holzverbrauch · voller Kälteschutz).
+Überschuss erstattet: 5
+Übersprungen (kein Backend-Server)
+„5“ ist von 5 besetzt! Wähle Helden oder Soldaten zum Angreifen.
+⚔ Angriff auf Siedlung „5“ [X:5 Y:5] abgewehrt (Verteidigung KK 5).5 · Kampfbericht im Postfach!
+⚔ Angriff auf „5“ abgewehrt! 5 war stärker.5
+⚔ Kampftrupp (5 Helden · 5 Soldaten · 5 KK) greift 5 bei „5“ an!
+⚔ Kampftrupp (5 Helden · 5 Soldaten) greift 5 bei „5“ an!
+⚔ Sieg bei „5“! 5 vertrieben — dein Trupp sammelt jetzt!5
+⚔ Sieg gegen Siedlung „5“ [X:5 Y:5]! Beute auf dem Rückmarsch: 55 · Kampfbericht im Postfach!
+⚔ Sturm auf die Vulkan-Zitadelle von 5 abgewehrt.5
+⚔ Überfall auf „5“! 5 hat deinen Trupp vertrieben$
+⚔ Überfall auf „5“! 5 hat deinen Trupp vertrieben.5
+⚔ „5“ hat deine Garnison aus der Vulkan-Zitadelle vertrieben! Deine überlebenden Helden und Soldaten sind ins Dorf zurückgekehrt5.
+👑 SIEG! Dein Stamm beherrscht die Vulkan-Zitadelle! Alle überlebenden Soldaten & Helden bleiben im Vulkan stationiert, bis ein anderer Stamm sie vertreibt (+3 Goldene Knochen, +450 XP, +350 Rohstoffe)5
+👑 VIP-Aufstieg auf VIP 5 (5)! (+5 VIP-Punkte)
+🔍 Spähbericht [5 · X:5 Y:5]: Signalfeuer St. 5 · Verteidigungs-KK 5 · Bericht im Postfach!
+🔥 Unterstützt das Signalfeuer von 5 mit 5 Feuerholz!
+🔭 Spähbericht
+🛡 Angriff von „5“ auf deine Vulkan-Zitadelle abgewehrt! 5 Soldaten wurden verletzt und ins Krankenzelt gebracht.
+🛡 Angriff von „5“ auf deine Vulkan-Zitadelle erfolgreich abgewehrt!
+🛡 Verstärkung (5 Einheiten) hat die Siedlung von 5 [X:5 Y:5] gesichert und kehrt zurück.
+🛡 Verstärkung (5 Helden · 5 Soldaten · 5 KK) marschiert zur Vulkan-Zitadelle!
+🛡 Vulkan-Garnison verstärkt! Deine Soldaten & Helden bleiben im Vulkan stationiert (KK 5).

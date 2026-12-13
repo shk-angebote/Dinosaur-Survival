@@ -1,0 +1,326 @@
+Allianz-Chronik
+Server Ereignisse
+Zu viele Nachrichten
+Authentifizierung erforderlich.
+Ungültiger Spielstand.
+Veraltete Spielstand-Version abgelehnt.
+Wirtschafts-Abgleich fehlgeschlagen.
+Server-Befehle sind abgeschaltet.
+Unbekannter Befehl.
+Wirtschaft noch nicht abgeglichen.
+Dein Dorf ist noch nicht auf der Karte.
+Befehl fehlgeschlagen.
+Ungültige Bauanfrage.
+Ungültige Kampfanfrage.
+Kein Trupp.
+Sitzungstoken erforderlich.
+Ungültige Marsch-ID.
+Keine Berechtigung für diesen Marsch.
+Ungültige Ressourcenauswahl.
+Ungültige Handelsmenge (1–5000).
+Tausch-ID existiert bereits.
+Nachbar-Stamm
+Ungültige Tausch-Antwort.
+Tauschangebot nicht gefunden.
+Keine Berechtigung für dieses Tauschangebot.
+Dieser Tausch ist bereits abgeschlossen oder abgebrochen.
+Ein Partner
+Ungültiger Tausch.
+Ein Handelspartner ist noch nicht mit dem Server abgeglichen. Bitte später erneut versuchen.
+5 hat nicht genug Ressourcen. Tausch abgebrochen.
+Sammelstellen werden vom Server verwaltet.
+Ungültige Sammelstellen-ID.
+Dinos und Sammelstellen werden vom Server gesetzt.
+Der Vulkan-Schild ist aktiv! Kämpfe sind erst beim nächsten 4-Wochen-Event wieder möglich.
+Mindestens ein gültiger Kampftrupp erforderlich.
+Vulkan-Garnison verstärkt
+5 verstärkte die Vulkan-Zitadelle. Temporäre Allianz-Buffs: 5.
+🌋 5 hat die Vulkan-Garnison verstärkt! Alle Mitglieder erhalten jetzt 5.
+Vulkan-Zitadelle erobert
+🌋 Sieg an der Vulkan-Zitadelle durch 5! Temporäre Allianz-Buffs aktiviert: 5.
+🌋 Stamm „5“ (KK 5) hat 5 besiegt und die zentrale Vulkan-Zitadelle erobert!
+Ungültiges Profilbild.
+Du bist bereits Mitglied einer Allianz.
+Allianzname muss zwischen 3 und 32 Zeichen lang sein.
+Gemeinsam stark in der vulkanischen Urzeit.
+Willkommen! Spendet Rohstoffe ins Allianz-Lager, schaltet den Hauptstützpunkt (ab 10 Mitgliedern) und 15×15 Totempfähle frei!
+Allianz gegründet
+5 hat [5] 5 gegründet (R5: Anführer).
+5 hat die Allianz [5] 5 gegründet (Rang 5: Anführer).
+🛡️ Neue Allianz gegründet: [5] 5 unter Führung von 5!
+Ungültige Allianz-ID.
+Du bist bereits Mitglied von [5] 5.
+Allianz nicht gefunden oder bereits aufgelöst.
+Diese Allianz nimmt aktuell keine freien Beitritte an.
+Allianz ist voll. Erweitert zuerst „Stammes-Versammlung“.
+Neues Mitglied beigetreten
+5 ist der Allianz als Rekrut (R1) beigetreten.
+5 hat die Allianz verlassen. 5 übernimmt als neuer Anführer (R5).
+Ein Mitglied
+5 hat die Allianz verlassen.
+Austritt & Führungswechsel
+Mitglied ausgetreten
+Ungültige Ziel-ID oder ungültiger Rang (1–5).
+Zielmitglied nicht gefunden.
+Dein Rang reicht für diese Beförderung/Degradierung nicht aus.
+5 hat die Führung an 5 (R5: Anführer) übergeben und ist nun Vize-Anführer (R4).
+Führung übergeben
+Rang geändert
+Ungültige Ziel-ID.
+Mitglied nicht gefunden.
+Keine Berechtigung, dieses Mitglied zu entfernen.
+5 wurde von 5 (5) aus der Allianz entfernt.
+Mitglied entfernt
+Kein Mitglied dieser Allianz.
+Nur Anführer (R5) und Vize-Anführer (R4) können Einstellungen ändern.
+Mindestens Rang 3 (Kriegsherr) erforderlich, um den Fokus-Skill zu wählen.
+Unbekannter Allianz-Skill.
+Nur Allianzmitglieder können den Allianzchat nutzen.
+Ungültige Spenden-Ressource.
+Voraussetzung fehlt: 5 Stufe 5 benötigt.
+5 hat bereits die Maximalstufe erreicht.
+5 ist bereit zum Ausbau! Ein Anführer (R5) oder Vize-Anführer (R4) kann die Stufe freischalten.
+Skill-Spende: 5
+5 spendete 5 5 für „5“ (+5 XP).
+Nur Anführer (R5) und Vize-Anführer (R4) können Allianz-Skills freischalten oder ausbauen.
+5 ist bereits vollständig ausgebaut.
+Noch nicht genug Allianz-XP (5/5). Mitglieder können Rohstoffe spenden.
+5 (5) hat „5“ auf Stufe 5 im Allianzgebiet ausgebaut!
+Projekt abgeschlossen: 5 St.5
+Ungültige Ressource (meat, wood, stone, fur).
+Spendenmenge muss zwischen 1 und 50.000 liegen.
+Allianz-Lager für 5 ist voll (5). Baut „Allianz-Lagerhaus“ aus.
+Lager-Spende (+5 5)
+Nur Anführer (R5) und Vize-Anführer (R4) können Ressourcen aus dem Allianz-Lager einsetzen.
+5 hat bereits 100 % XP und kann sofort ausgebaut werden.
+Das Allianz-Lager ist leer. Mitglieder müssen zuerst Rohstoffe spenden.
+Ungültige Lager-Ressource.
+Ungültige Einsatzmenge (1–50.000).
+Kein 5 im Allianz-Lager vorhanden.
+Projekt bereit: 5
+Lager-Förderung: 5
+Lager-Ressourcen
+5 hat „5“ mit Mitteln aus dem Allianz-Lager vollständig gefüllt (5 XP)!
+Nur Anführer (R5) und Vize-Anführer (R4) können den Allianz-Hauptstützpunkt bauen.
+Schaltet zuerst den Skill „Allianz-Hauptstützpunkt“ (Stufe 1) im Allianz-Skillbaum frei.
+Mindestens 5 Allianz-Mitglieder erforderlich (aktuell 5/5).
+Euer Hauptstützpunkt steht bereits bei (5 | 5).
+Koordinaten liegen zu nah am Kartenrand.
+Bauplatz blockiert (Vulkan-Caldera, Klippe oder NPC-Lager). Bitte freies Terrain wählen.
+Zu nah am Hauptstützpunkt von [5] 5.
+Zu nah am Totempfahl-Gebiet von [5] 5.
+Nicht genug Rohstoffe im Allianz-Lager (benötigt: 5 Fleisch, 5 Holz, 5 Stein, 5 Fell).
+5 hat den Allianz-Hauptstützpunkt bei (5 | 5) errichtet! Von hier aus können nun Allianz-Totempfähle (15×15) gebaut werden.
+Hauptstützpunkt errichtet
+🏰 Allianz [5] 5 hat ihren Hauptstützpunkt bei (5 | 5) errichtet!
+Nur der Anführer (R5) kann den Hauptstützpunkt abbauen.
+Es steht aktuell kein Allianz-Hauptstützpunkt.
+5 hat den Allianz-Hauptstützpunkt abgebaut (50 % Baukosten ins Allianz-Lager erstattet).
+Hauptstützpunkt abgebaut
+Nur Anführer (R5) und Vize-Anführer (R4) können Allianz-Totempfähle errichten.
+Errichtet zuerst den Allianz-Hauptstützpunkt (ab 10 Mitgliedern), bevor Totempfähle gebaut werden können.
+Schaltet zuerst den Skill „Allianz-Totempfähle“ im Allianz-Skillbaum frei.
+Totempfahl-Limit erreicht (5/5). Baut „Allianz-Totempfähle“ weiter aus.
+Bauplatz ist durch Terrain blockiert.
+Totempfahl muss an das 15×15-Gebiet eures Hauptstützpunkts oder eines bestehenden Totempfahls anschließen (max. 15 Kacheln Abstand).
+Zu nah am eigenen Hauptstützpunkt (mind. 3 Kacheln Abstand).
+Zu nah an einem eigenen Totempfahl (mind. 3 Kacheln Abstand).
+Zu nah am Hauptstützpunkt von [5].
+Bauplatz durch Totempfahl von [5] belegt.
+Totempfahl #5 errichtet
+Nur Anführer (R5) und Vize-Anführer (R4) können Totempfähle abbauen.
+Ungültige Totempfahl-ID.
+Totempfahl nicht gefunden.
+5 hat den Totempfahl bei (5 | 5) abgebaut.
+Totempfahl abgebaut
+Ungültige Ressource gewählt.
+Gesuchte und angebotene Ressource müssen sich unterscheiden.
+Tauschmengen müssen zwischen 10 und 25.000 Einheiten liegen.
+Zu viele offene Anfragen. Ziehe zuerst eine zurück.
+Ungültige Handelsanfrage-ID.
+Handelsanfrage nicht gefunden.
+Diese Handelsanfrage wurde bereits abgeschlossen oder zurückgezogen.
+Die eigene Anfrage kannst du nicht annehmen.
+Handel abgeschlossen (5 5 ⇄ 5 5)
+5 hat die Anfrage von 5 direkt aus dem Lagerraum erfüllt (+5 5).
+Anfrage ist nicht mehr offen.
+Nur der Ersteller oder die Allianzführung (R4/R5) kann diese Anfrage zurückziehen.
+Dein Konto ist noch nicht mit dem Server abgeglichen. Bitte kurz warten.
+Nicht genug Rohstoffe.
+Du musst Mitglied einer Allianz sein, um eine Rally zu starten.
+Unvollständige Rally-Daten.
+Mindestens 1 Einheit erforderlich.
+Truppenanzahl überschreitet Rally-Kapazität.
+Rally nicht gefunden.
+Die Sammelphase ist bereits beendet.
+Du bist dieser Rally bereits beigetreten.
+Diesen Boss gibt es gerade nicht.
+Unbekannter Saurier.
+Auf diesen Saurier marschiert bereits ein Jagdtrupp.
+Ungültige Wirtschaftsdaten.
+Helden/Truppen sind noch nicht abgeglichen.
+Ungültige Heldenauswahl.
+Mehr Soldaten als im Dorf.
+Unbekanntes Gebäude.
+Dieses Gebäude wird bereits ausgebaut.
+Alle Bauschleifen sind belegt.
+Höchste Stufe bereits erreicht.
+Voraussetzungen nicht erfüllt.
+Nicht genügend Ressourcen.
+Kein laufender Ausbau.
+Zu lange für das kostenlose Fertigstellen.
+Beschleuniger passt nicht zu einem Ausbau.
+Dieser Beschleuniger ist nicht im Rucksack.
+Nicht genügend Saphire.
+Die dauerhafte zweite Bauschleife gibt es nur im Shop.
+Unbekannte Kiste.
+Rucksack noch nicht abgeglichen.
+Diese Kiste ist nicht im Rucksack.
+Forschung noch nicht abgeglichen.
+Unbekannte Forschung.
+Es läuft bereits eine Forschung.
+Keine laufende Forschung.
+Beschleuniger passt nicht zu einer Forschung.
+Truppen noch nicht abgeglichen.
+Unbekannter Truppentyp.
+Kaserne noch nicht errichtet.
+In dieser Kaserne läuft bereits ein Auftrag.
+Ungültige Menge.
+Ungültige Ausgangsstufe.
+Keine Soldaten auf dieser Stufe.
+Kein laufender Auftrag.
+Beschleuniger passt nicht zu einer Ausbildung.
+Errichte zuerst den Friedhof.
+Keine Gefallenen zum Wiederbeleben.
+Nicht genug Schamanen-Totems.
+Errichte zuerst das Krankenzelt.
+Im Krankenzelt läuft bereits eine Heilung.
+Keine Verwundeten zum Heilen.
+Keine laufende Heilung.
+Ungültige Bezahlung.
+Nicht genug Knochen.
+Beschleuniger passt nicht zur Heilung.
+Heldenhöhle ist noch nicht abgeglichen.
+Der Gratis-Knochen ist noch nicht bereit.
+Unbekanntes Banner.
+Ungültige Anzahl.
+Benötigt 5 Goldene Knochen.
+Benötigt 5 Urzeit-Knochen.
+Ausrüstung ist noch nicht abgeglichen.
+Unbekannter Held.
+Unbekannter Platz.
+Held ist noch nicht freigeschaltet.
+Gegenstand unbekannt.
+Passt nicht zur Rolle des Helden.
+Gegenstand ist schon angelegt.
+Ungültige Auswahl.
+Angelegte Teile können nicht geopfert werden.
+Maximale Stufe erreicht.
+Benötigt 5 Dodoeier.
+Benötigt genau 5 Mythische Teile zum Opfern.
+Nicht genug Amethysten.
+Nichts ausgewählt.
+Gegenstand ist angelegt.
+Keine Ausrüstungskisten vorhanden.
+Ausrüstungstasche ist voll.
+Helden sind noch nicht abgeglichen.
+Benötigt 5 Helden-XP.
+Unbekannte Fähigkeit.
+Fähigkeit ist bereits auf Maximum.
+Stern-Limit erreicht.
+Benötigt 5 Malerei.
+Nur bei freigeschalteten Helden.
+Keine passenden allgemeinen Splitter.
+Nichts umzuwandeln.
+Maximale Sterne erreicht.
+Benötigt 5 Splitter.
+Erkundung ist noch nicht abgeglichen.
+Noch keine Idle-Beute angesammelt.
+Alle Stufen sind bereits bezwungen.
+Kein Trupp verfügbar.
+Expeditionen sind noch nicht abgeglichen.
+Unbekanntes Expeditionsziel.
+Maximale Anzahl gleichzeitiger Expeditionen erreicht.
+Benötigt 5 freie Bewohner als Späher.
+Unbekannte Sammelstelle.
+Ausdauer ist noch nicht abgeglichen.
+Baue zuerst den Marktplatz!
+Die nächste Lieferung ist noch nicht bereit.
+Expedition nicht gefunden.
+Die Expedition ist noch unterwegs.
+Bitte gib einen Geschenkcode ein.
+Geschenkcode „5“ ist ungültig oder abgelaufen.
+Der Code „5“ wurde bereits eingelöst.
+Nicht genug Holz.
+Der Shop ist noch nicht verfügbar.
+Unbekanntes Angebot.
+Rucksack ist noch nicht abgeglichen.
+Dieses Angebot ist bereits ausgeschöpft.
+Das ist kein Tempo-Item.
+Kein Tempo-Item im Rucksack.
+Dieser Marsch ist nicht (mehr) unterwegs.
+Kein Siedlungs-Teleport im Rucksack.
+Unbekanntes VIP-Token.
+VIP-Konto noch nicht abgeglichen.
+Dieses Token ist nicht im Rucksack.
+Ungültige Punktzahl.
+Dieses Punktepaket gibt es nicht.
+Heute bereits abgeholt.
+Login-Belohnung noch nicht abgeglichen.
+Dieser Marsch läuft bereits.
+Hier ist bereits ein eigener Sammeltrupp unterwegs.
+Zu viele Trupps unterwegs.
+Diese Sammelstelle ist bereits erschöpft.
+Mehr Soldaten als verfügbar.
+Wähle mindestens einen Helden oder Soldaten.
+Märsche sind noch nicht abgeglichen.
+Sammeltrupp nicht gefunden.
+Der Sammeltrupp ist noch unterwegs.
+Unbekanntes Jagdziel.
+Diese Jagd läuft bereits.
+Zu viele Jagdtrupps unterwegs.
+Ungültige Dino-Stufe.
+Zu wenig Ausdauer (5/5).
+Ein Held ist bereits unterwegs.
+Wähle mindestens 1 Soldaten.
+Jagden sind noch nicht abgeglichen.
+Jagd nicht gefunden.
+Der Jagdtrupp ist noch unterwegs.
+Zu viele Rohstoffe (5) für einen neuen Spielstand.
+Zu viele Saphire für einen neuen Spielstand.
+Zu viele VIP-Punkte für einen neuen Spielstand.
+Zu viele Bewohner für einen neuen Spielstand.
+Zu viel Ausdauer für einen neuen Spielstand.
+Zu viele Truppen für einen neuen Spielstand.
+Heldenstufe zu hoch für einen neuen Spielstand.
+Zu viele Helden für einen neuen Spielstand.
+Gebäudestufe zu hoch für einen neuen Spielstand.
+Gebäudestufen zu hoch für einen neuen Spielstand.
+Zu viele Gegenstände für einen neuen Spielstand.
+Zu viel Ausrüstung für einen neuen Spielstand.
+Ein Held ist nicht verfügbar.
+Truppen sind noch nicht abgeglichen.
+Zu viele Anfragen. Bitte kurz warten.
+Ungültige Position.
+Fläche ist belegt.
+Gebiet der Allianz „5“: Nur Mitglieder dürfen hierher teleportieren.
+Willkommen in der gemeinsamen Dinosaurierwelt! Alle globalen Ereignisse rund um Vulkan-Zyklen, Eroberungen und Allianzen erscheinen hier live.
+🌋 Die Vulkanschlacht (Zyklus #5) ist beendet! Stamm „5“ herrscht für die nächsten 4 Wochen über die Vulkan-Zitadelle!
+🌋 Die Vulkanschlacht (Zyklus #5) ist beendet. Die Vulkan-Wächter halten die Zitadelle bis in 4 Wochen.
+🌋 ALARM IN DER KALDERA! Der 4-Wochen-Schild der Vulkan-Zitadelle (Zyklus #5) ist gefallen — alle Stämme können jetzt um die Herrschaft kämpfen!
+5 hat [5] 5 gegründet.
+5 errichtete den Allianz-Hauptstützpunkt bei (5 | 5).
+Aki hat Totempfahl #2 bei (5 | 7) errichtet (15×15 Gebietsfeld).
+Aki hat Totempfahl #2 bei (5 | 7) errichtet (15×15 Gebietsfeld). Angeschlossene Allianz-Sammelstellen: Allianz-Jagdrevier (sammeln jetzt automatisch fürs Allianz-Lager!).
+Totempfahl #2 & 1 Sammelstelle
+Totempfahl #2 & 3 Sammelstellen
++5% Produktion · +10% Truppentempo (Tier II)
+Aki eroberte den Vulkan! Alle Allianzmitglieder erhalten +5% Produktion · +10% Truppentempo (Tier II).
+Erneut versuchen
+Spielserver nicht erreichbar
+Verbindung wird hergestellt …
+Das Spiel ist pausiert, bis die Verbindung wieder steht. Dein Fortschritt läuft auf dem Server weiter und geht nicht verloren.
+Einen Moment bitte, das Spiel verbindet sich mit dem Spielserver.
+Server nicht erreichbar.
+Server nicht erreichbar. Bitte erneut versuchen.
+Spielserver momentan nicht erreichbar.

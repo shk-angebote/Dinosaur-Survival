@@ -218,10 +218,10 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
           ) : (
             <>
               <p className="ali-notice-text">
-                {myAlliance.notice ? <span data-no-i18n>{myAlliance.notice}</span> : t('ali.members.noNotice')}
+                {myAlliance.notice || t('ali.members.noNotice')}
               </p>
               {myAlliance.description && (
-                <p className="ali-desc-text" data-no-i18n>{myAlliance.description}</p>
+                <p className="ali-desc-text">{myAlliance.description}</p>
               )}
             </>
           )}

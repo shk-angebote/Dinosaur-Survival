@@ -3234,6 +3234,7 @@ export function initGameRuntime(hooks = {}) {
               '<p id="serverLockText" style="margin:0 0 18px;line-height:1.5"></p>' +
               '<button id="serverLockRetry" type="button" style="padding:10px 22px;font-size:16px;border-radius:10px;border:0;background:#f59e0b;color:#1c1208;cursor:pointer">Erneut versuchen</button></div>';
             document.body.appendChild(serverLockEl);
+            watchTranslation();
             serverLockEl.querySelector('#serverLockRetry').addEventListener('click', () => {
               serverLockRetryAt = Date.now();
               if (window.DinoMultiplayer) void window.DinoMultiplayer.requestEconomySync();
