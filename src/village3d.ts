@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildGrassTufts, createGroundTexture, type GroundSpot } from './villageGround';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { getSettlementSkinById, normalizeSettlementSkinId } from './shared/settlementSkins';
 
@@ -178,138 +179,6 @@ function detectSoftwareWebGL(): boolean {
   } catch {
     return false;
   }
-}
-
-function createGroundTexture(maxAniso: number): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
-  const size = 1024;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
-
-  const bumpCanvas = document.createElement('canvas');
-  bumpCanvas.width = size;
-  bumpCanvas.height = size;
-  const bCtx = bumpCanvas.getContext('2d')!;
-
-  // Base dark volcanic earth gradient
-  const grad = ctx.createRadialGradient(size * 0.5, size * 0.48, 30, size * 0.5, size * 0.5, size * 0.52);
-  grad.addColorStop(0, '#4c3a2d');
-  grad.addColorStop(0.32, '#3a2d24');
-  grad.addColorStop(0.66, '#28201b');
-  grad.addColorStop(1, '#1a1512');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, size, size);
-
-  bCtx.fillStyle = '#707070';
-  bCtx.fillRect(0, 0, size, size);
-
-  // Organic volcanic soil & ash grain
-  let seed = 1337;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-
-  for (let i = 0; i < 4200; i++) {
-    const x = rand() * size;
-    const y = rand() * size;
-    const r = 1 + rand() * 5.5;
-    const shade = Math.floor(24 + rand() * 36);
-    ctx.fillStyle = `rgba(${shade + 14}, ${shade + 6}, ${shade}, ${0.09 + rand() * 0.14})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-
-    const bVal = Math.floor(90 + rand() * 75);
-    bCtx.fillStyle = `rgba(${bVal}, ${bVal}, ${bVal}, 0.16)`;
-    bCtx.beginPath();
-    bCtx.arc(x, y, r, 0, Math.PI * 2);
-    bCtx.fill();
-  }
-
-  // Convert world coordinates (-34..34) to UV pixel coords
-  const toPx = (wx: number, wz: number): [number, number] => [
-    ((wx + 34) / 68) * size,
-    ((wz + 34) / 68) * size
-  ];
-
-  // Packed dirt clearings around each building
-  for (const id of BUILDING_IDS) {
-    const lay = BUILDING_LAYOUTS[id];
-    const [px, py] = toPx(lay.x, lay.z);
-    const pr = (lay.radius * 1.42 / 68) * size;
-    const cGrad = ctx.createRadialGradient(px, py, pr * 0.15, px, py, pr);
-    cGrad.addColorStop(0, id === 'bonfire' ? 'rgba(94, 67, 46, 0.72)' : 'rgba(84, 64, 48, 0.56)');
-    cGrad.addColorStop(0.7, 'rgba(66, 51, 39, 0.28)');
-    cGrad.addColorStop(1, 'rgba(42, 33, 26, 0)');
-    ctx.fillStyle = cGrad;
-    ctx.beginPath();
-    ctx.arc(px, py, pr, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Cobblestone stone paths radiating from central Bonfire to every building
-  const [cx, cy] = toPx(0, 0);
-  for (const id of BUILDING_IDS) {
-    if (id === 'bonfire') continue;
-    const lay = BUILDING_LAYOUTS[id];
-    const [tx, ty] = toPx(lay.x, lay.z);
-
-    // Dirt footpath base
-    ctx.strokeStyle = 'rgba(72, 57, 45, 0.52)';
-    ctx.lineWidth = 14;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    const midX = (cx + tx) * 0.5 + (rand() - 0.5) * 16;
-    const midY = (cy + ty) * 0.5 + (rand() - 0.5) * 16;
-    ctx.quadraticCurveTo(midX, midY, tx, ty);
-    ctx.stroke();
-
-    // Individual flat volcanic stepping stones
-    const steps = 14;
-    for (let s = 2; s < steps - 1; s++) {
-      const u = s / steps;
-      const omt = 1 - u;
-      const sx = omt * omt * cx + 2 * omt * u * midX + u * u * tx + (rand() - 0.5) * 3.5;
-      const sy = omt * omt * cy + 2 * omt * u * midY + u * u * ty + (rand() - 0.5) * 3.5;
-      const rw = 4.0 + rand() * 4.0;
-      const rh = 2.8 + rand() * 2.8;
-      ctx.save();
-      ctx.translate(sx, sy);
-      ctx.rotate(rand() * Math.PI);
-      ctx.fillStyle = rand() > 0.4 ? '#6d625a' : '#584e47';
-      ctx.strokeStyle = 'rgba(20, 15, 12, 0.65)';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.roundRect(-rw * 0.5, -rh * 0.5, rw, rh, 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-
-      bCtx.fillStyle = '#cfcfcf';
-      bCtx.beginPath();
-      bCtx.arc(sx, sy, rw * 0.55, 0, Math.PI * 2);
-      bCtx.fill();
-    }
-  }
-
-  // Central stone ring around Signalfeuer
-  ctx.strokeStyle = 'rgba(116, 102, 92, 0.55)';
-  ctx.lineWidth = 9;
-  ctx.beginPath();
-  ctx.arc(cx, cy, (2.45 / 68) * size, 0, Math.PI * 2);
-  ctx.stroke();
-
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = maxAniso;
-
-  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-  bumpMap.anisotropy = maxAniso;
-
-  return { map, bumpMap };
 }
 
 function createThatchTexture(maxAniso: number): THREE.CanvasTexture {
@@ -2801,10 +2670,12 @@ function buildBarricade(mats: SharedMaterials): {
 function buildVolcanicEnvironment(
   scene: THREE.Scene,
   mats: SharedMaterials,
-  maxAniso: number
+  maxAniso: number,
+  tuftCount: number
 ): { lavaPools: THREE.Mesh[]; villagers: VillagerAgent[] } {
   // Extended volcanic ground plane (extends far into horizon fog so no edges ever show)
-  const { map, bumpMap } = createGroundTexture(maxAniso);
+  const spots: GroundSpot[] = BUILDING_IDS.map((id) => ({ id, ...BUILDING_LAYOUTS[id] }));
+  const { map, bumpMap } = createGroundTexture(spots, maxAniso);
   const innerGround = new THREE.Mesh(
     new THREE.PlaneGeometry(68, 68),
     new THREE.MeshStandardMaterial({
@@ -2818,6 +2689,8 @@ function buildVolcanicEnvironment(
   innerGround.rotation.x = -Math.PI / 2;
   innerGround.receiveShadow = true;
   scene.add(innerGround);
+  // Grasbüschel; ohne Grafikkarte weggelassen
+  if (tuftCount > 0) scene.add(buildGrassTufts(spots, tuftCount));
 
   // Infinite outer volcanic apron seamlessly blending into fog
   const outerApron = new THREE.Mesh(
@@ -3134,7 +3007,7 @@ class Village3DController implements Village3DAPI {
     this.tierMatsCache.set(0, mats);
 
     // Build terrain, lava fissures, perimeter cliffs, dead trees, and strolling villagers
-    const env = buildVolcanicEnvironment(scene, mats, maxAniso);
+    const env = buildVolcanicEnvironment(scene, mats, maxAniso, this.isSoftGl ? 0 : 1400);
     this.lavaPools = env.lavaPools;
     this.villagers = env.villagers;
 
