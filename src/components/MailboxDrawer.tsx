@@ -5,6 +5,7 @@ import { useMailbox } from '../hooks/useMailbox';
 import type { ResourceKey } from '../shared/apiTypes';
 import {
   addMailEntry,
+  subscribeMailbox,
   buildSharedReportPayload,
   filterMailsByTab,
   formatFullMailDateTime,
@@ -203,6 +204,23 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
   onShareToWorldChat,
   onShareToAllianceChat,
 }) => {
+  // Postfach mit dem Server abgleichen: beim Start, kurz nach jeder Änderung und jede Minute.
+  useEffect(() => {
+    const sync = () => void window.DinoMultiplayer?.syncMailbox();
+    let soon: number | undefined;
+    const unsubscribe = subscribeMailbox(() => {
+      window.clearTimeout(soon);
+      soon = window.setTimeout(sync, 2000);
+    });
+    const start = window.setTimeout(sync, 3000);
+    const every = window.setInterval(sync, 60_000);
+    return () => {
+      unsubscribe();
+      window.clearTimeout(soon);
+      window.clearTimeout(start);
+      window.clearInterval(every);
+    };
+  }, []);
   const {
     entries,
     unreadCount,

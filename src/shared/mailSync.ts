@@ -19,3 +19,22 @@ export function sanitizeMail(raw: unknown): MailEntry | null {
   if (JSON.stringify(m).length > MAIL_MAX_CHARS) return null;
   return { ...(m as MailEntry), read: Boolean(m.read), starred: Boolean(m.starred) };
 }
+
+/** Die veränderlichen Teile eines Briefs, so wie der Server sie zuletzt bestätigt hat. */
+export const mailFlags = (m: MailEntry): string => `${+Boolean(m.read)}${+Boolean(m.starred)}${+Boolean(m.rewards?.claimed)}`;
+
+export type MailSynced = Record<string, string>;
+
+/** Was der Server noch nicht kennt, in Portionen. Zu große Briefe bleiben nur im Browser. */
+export function diffMailbox(local: MailEntry[], synced: MailSynced): { upsert: MailEntry[]; remove: string[] } {
+  const upsert: MailEntry[] = [];
+  let size = 0;
+  for (const m of local) {
+    if (synced[m.id] === mailFlags(m) || !sanitizeMail(m)) continue;
+    size += JSON.stringify(m).length;
+    if (size > MAIL_BATCH_CHARS) break;
+    upsert.push(m);
+  }
+  const have = new Set(local.map((m) => m.id));
+  return { upsert, remove: Object.keys(synced).filter((id) => !have.has(id)) };
+}

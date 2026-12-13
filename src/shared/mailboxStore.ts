@@ -429,6 +429,11 @@ export function getMailboxEntries(): MailEntry[] {
   return cachedEntries;
 }
 
+/** Übernimmt den Stand vom Server-Abgleich. */
+export function replaceMailboxEntries(next: MailEntry[]): void {
+  persistEntries(next.map((item) => normalizeMailEntry(item)));
+}
+
 /** Abonniert Änderungen am Postfach für reaktive UI-Updates. */
 export function subscribeMailbox(listener: () => void): () => void {
   listeners.add(listener);

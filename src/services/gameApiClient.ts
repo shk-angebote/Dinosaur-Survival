@@ -1,3 +1,4 @@
+import type { MailEntry } from '../shared/mailboxStore';
 import type {
   RankingsResponse,
   AvatarDTO,
@@ -329,6 +330,13 @@ export async function postExplorationBattle(
 
 export async function postAvatar(avatar: AvatarDTO | null, bearerToken: string): Promise<{ ok: boolean }> {
   return fetchJson('/api/v1/player/avatar', { method: 'POST', body: JSON.stringify({ avatar }) }, bearerToken);
+}
+
+export async function postMailboxSync(
+  req: { upsert: unknown[]; remove: string[]; rev: number },
+  bearerToken: string
+): Promise<{ ok: boolean; rev: number; entries?: MailEntry[] }> {
+  return fetchJson('/api/v1/mailbox/sync', { method: 'POST', body: JSON.stringify(req) }, bearerToken);
 }
 
 export async function fetchRankings(serverId: string, bearerToken: string): Promise<RankingsResponse> {

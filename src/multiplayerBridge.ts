@@ -1,5 +1,7 @@
 import { ALLIANCE_CONTRIBUTION_PACKS } from './shared/allianceConfig';
 import { gameNow } from './game/gameClock';
+import { runMailboxSync } from './services/mailboxSync';
+import { getMailboxEntries, replaceMailboxEntries } from './shared/mailboxStore';
 import { AVATAR_PIXELS } from './shared/avatarRules';
 import type { User } from 'firebase/auth';
 import {
@@ -95,6 +97,7 @@ import {
   postSettlement,
   fetchRankings,
   postAvatar,
+  postMailboxSync,
   postSpawnRelocate,
   postValidateBuild,
   postVolcanoAttack,
@@ -321,6 +324,7 @@ class DinoMultiplayerBridge {
   private myAlliance: AllianceDTO | null = null;
   private activeServerId: string = ALLIANCE_DEFAULT_SERVER_ID;
   private sentAvatar = '';
+  private mailboxRun: Promise<void> | null = null;
   private allianceChatMap = new Map<string, AllianceChatMessageDTO>();
   private handledContestIds = new Set<string>();
   private chatMap = new Map<string, WorldChatMessageDTO>();
@@ -838,6 +842,33 @@ class DinoMultiplayerBridge {
     } catch {
       // Ohne Server bleibt das Bild lokal, beim nächsten Öffnen wird es erneut versucht.
     }
+  }
+
+  /** Gleicht das Postfach mit dem Server ab. Ohne Server bleibt alles lokal bis zum nächsten Versuch. */
+  syncMailbox(): Promise<void> {
+    this.mailboxRun ??= (async () => {
+      try {
+        await this.ensureBootstrapped();
+        const token = await this.getAuthToken();
+        if (!token) return;
+        await runMailboxSync({
+          uid: this.getSession().uid,
+          storage: localStorage,
+          read: getMailboxEntries,
+          replace: replaceMailboxEntries,
+          post: async (req) => {
+            const res = await postMailboxSync(req, token);
+            if (!res.ok) throw new Error('Postfach-Abgleich abgelehnt');
+            return res;
+          },
+        });
+      } catch {
+        // nächster Versuch beim nächsten Anlass
+      } finally {
+        this.mailboxRun = null;
+      }
+    })();
+    return this.mailboxRun;
   }
 
   async getRankings(): Promise<RankingsResponse | null> {
