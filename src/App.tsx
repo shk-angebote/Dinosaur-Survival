@@ -281,11 +281,6 @@ export default function App() {
     runtimeRef.current?.forceSave();
   }, []);
 
-  const handleSpendResources = useCallback((cost: Partial<ResourceStock>): boolean => {
-    if (!runtimeRef.current) return false;
-    return runtimeRef.current.spendResources(cost);
-  }, []);
-
   const handleRefundResources = useCallback((refund: Partial<ResourceStock>) => {
     runtimeRef.current?.refundResources(refund);
   }, []);
@@ -556,8 +551,6 @@ export default function App() {
         homeTile={homeTile}
         resources={resources}
         onJumpToTile={handleJumpToTile}
-        onSpendResources={handleSpendResources}
-        onRefundResources={handleRefundResources}
         onStartAlliancePlacement={handleStartAlliancePlacement}
         rallies={rallyState.rallies}
         activeRallyCount={rallyState.activeCount}

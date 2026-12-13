@@ -25104,8 +25104,8 @@ export function initGameRuntime(hooks = {}) {
               applySpend(cost) {
                 if (!state) return;
                 for (const rk of ['meat', 'wood', 'stone', 'fur']) {
-                  const n = Math.max(0, Number(cost?.[rk] || 0));
-                  if (n > 0) state.resources[rk] = Math.max(0, (state.resources[rk] || 0) - n);
+                  const n = Number(cost?.[rk] || 0);
+                  if (n !== 0) state.resources[rk] = Math.max(0, (state.resources[rk] || 0) - n);
                 }
                 saveState({ localOnly: true });
                 renderAll();

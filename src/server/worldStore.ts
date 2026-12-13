@@ -849,6 +849,11 @@ export class PersistentWorldStore {
         if (guestAlliance.leaderUid === guestUid) {
           guestAlliance.leaderUid = verifiedUid;
         }
+        guestAlliance.tradePosts = (guestAlliance.tradePosts ?? []).map((p) => ({
+          ...p,
+          creatorUid: p.creatorUid === guestUid ? verifiedUid : p.creatorUid,
+          acceptedByUid: p.acceptedByUid === guestUid ? verifiedUid : p.acceptedByUid,
+        }));
         this.upsertAlliance(guestAlliance);
         migratedAlliance = true;
       }
@@ -988,7 +993,7 @@ export class PersistentWorldStore {
 
     const validResources = new Set<ResourceKey>(['meat', 'wood', 'stone', 'fur']);
     const rawTradePosts = Array.isArray(alliance.tradePosts) ? alliance.tradePosts : [];
-    let tradePosts: AllianceTradePostDTO[] = rawTradePosts
+    const tradePosts: AllianceTradePostDTO[] = rawTradePosts
       .filter(
         (post): post is AllianceTradePostDTO =>
           Boolean(post) &&
@@ -996,7 +1001,10 @@ export class PersistentWorldStore {
           validResources.has(post.requestResource) &&
           validResources.has(post.offerResource) &&
           Number(post.requestAmount) > 0 &&
-          Number(post.offerAmount) > 0
+          Number(post.offerAmount) > 0 &&
+          // Frühere Beispiel-Händler und offene Anfragen ohne hinterlegte Ware entfallen
+          !post.postId.startsWith('tpost_seed_') &&
+          (post.escrowed === true || post.status === 'completed' || post.status === 'cancelled')
       )
       .map((post) => ({
         postId: post.postId,
@@ -1013,6 +1021,7 @@ export class PersistentWorldStore {
           post.status === 'completed' || post.status === 'cancelled'
             ? post.status
             : ('open' as const),
+        escrowed: post.escrowed === true,
         acceptedByUid: typeof post.acceptedByUid === 'string' ? post.acceptedByUid : undefined,
         acceptedByTribeName:
           typeof post.acceptedByTribeName === 'string' ? post.acceptedByTribeName : undefined,
@@ -1026,53 +1035,6 @@ export class PersistentWorldStore {
       })
       .slice(0, 50);
 
-    if (tradePosts.length === 0) {
-      const baseTs = Number(alliance.createdAt || Date.now());
-      tradePosts = [
-        {
-          postId: `tpost_seed_1_${alliance.allianceId}`,
-          allianceId: alliance.allianceId,
-          creatorUid: `ali_elder_1_${alliance.allianceId}`,
-          creatorTribeName: 'Steinbruch-Ältester Gorak',
-          creatorRank: 4,
-          requestResource: 'stone',
-          requestAmount: 500,
-          offerResource: 'wood',
-          offerAmount: 500,
-          note: 'Suche 500 Stein für den Mauerbau, biete 500 Holz direkt ab Lager!',
-          status: 'open',
-          createdAt: baseTs + 1000,
-        },
-        {
-          postId: `tpost_seed_2_${alliance.allianceId}`,
-          allianceId: alliance.allianceId,
-          creatorUid: `ali_elder_2_${alliance.allianceId}`,
-          creatorTribeName: 'Jägerin Nala',
-          creatorRank: 3,
-          requestResource: 'wood',
-          requestAmount: 300,
-          offerResource: 'meat',
-          offerAmount: 350,
-          note: 'Brauche Feuerholz für die Nachtschicht, gebe frisches Jagdfleisch.',
-          status: 'open',
-          createdAt: baseTs + 2000,
-        },
-        {
-          postId: `tpost_seed_3_${alliance.allianceId}`,
-          allianceId: alliance.allianceId,
-          creatorUid: `ali_elder_3_${alliance.allianceId}`,
-          creatorTribeName: 'Pelzhändler Tarek',
-          creatorRank: 3,
-          requestResource: 'fur',
-          requestAmount: 150,
-          offerResource: 'stone',
-          offerAmount: 250,
-          note: 'Suche warme Felle für Späher, biete behauenen Basaltstein.',
-          status: 'open',
-          createdAt: baseTs + 3000,
-        },
-      ];
-    }
 
     return {
       ...alliance,

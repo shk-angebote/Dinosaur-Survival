@@ -1014,6 +1014,8 @@ export interface AllianceTradePostDTO {
   acceptedByTribeName?: string;
   createdAt: number;
   completedAt?: number;
+  /** Die angebotene Ware ist beim Server hinterlegt. */
+  escrowed?: boolean;
 }
 
 export interface AllianceDTO extends AllianceSummaryDTO {

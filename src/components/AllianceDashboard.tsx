@@ -67,8 +67,6 @@ export interface AllianceDashboardProps {
   homeTile: { x: number; y: number };
   resources: ResourceStock;
   onJumpToTile: (tileX: number, tileY: number) => void;
-  onSpendResources: (cost: Partial<ResourceStock>) => boolean;
-  onRefundResources: (refund: Partial<ResourceStock>) => void;
   onStartAlliancePlacement: (kind: 'hq' | 'totem') => void;
   rallies: RallyDTO[];
   activeRallyCount: number;
@@ -317,8 +315,6 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   homeTile,
   resources,
   onJumpToTile,
-  onSpendResources,
-  onRefundResources,
   onStartAlliancePlacement,
   rallies,
   activeRallyCount,
@@ -386,7 +382,6 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   const [tradeOfferAmountInput, setTradeOfferAmountInput] = useState<string>('500');
   const [tradeNoteInput, setTradeNoteInput] = useState<string>('');
   const [tradeFilterResource, setTradeFilterResource] = useState<'all' | ResourceKey>('all');
-  const [localTradePosts, setLocalTradePosts] = useState<AllianceTradePostDTO[]>([]);
 
   // Search directory state
   const [searchQuery, setSearchQuery] = useState('');
@@ -719,20 +714,12 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   }, [myAlliance, volcano]);
 
   const allTradePosts = useMemo(() => {
-    const serverPosts = myAlliance?.tradePosts || [];
-    const seen = new Set<string>();
-    const combined: AllianceTradePostDTO[] = [];
-    for (const p of [...localTradePosts, ...serverPosts]) {
-      if (!p || !p.postId || seen.has(p.postId)) continue;
-      seen.add(p.postId);
-      combined.push(p);
-    }
-    return combined.sort((a, b) => {
+    return [...(myAlliance?.tradePosts || [])].sort((a, b) => {
       if (a.status === 'open' && b.status !== 'open') return -1;
       if (a.status !== 'open' && b.status === 'open') return 1;
       return (b.createdAt || 0) - (a.createdAt || 0);
     });
-  }, [myAlliance?.tradePosts, localTradePosts]);
+  }, [myAlliance?.tradePosts]);
 
   const openTradePosts = useMemo(
     () =>
@@ -1247,15 +1234,6 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       });
       return;
     }
-    const spent = onSpendResources({ [tradeOfferResource]: offerAmount });
-    if (!spent) {
-      setFeedback({
-        kind: 'err',
-        text: `${ALLIANCE_RESOURCE_LABELS[tradeOfferResource]} konnte nicht aus deinem Lagerraum reserviert werden.`,
-      });
-      return;
-    }
-
     setBusyKey('trade:post');
     const cleanNote = tradeNoteInput.trim();
     const res = await createAllianceTradePost({
@@ -1268,36 +1246,13 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     setBusyKey(null);
 
     if (res.ok) {
-      if (res.post) {
-        setLocalTradePosts((prev) => prev.filter((p) => p.postId !== res.post!.postId));
-      }
       setTradeNoteInput('');
       setFeedback({
         kind: 'ok',
         text: `Anfrage gepostet: „Suche ${reqAmount} ${ALLIANCE_RESOURCE_LABELS[tradeReqResource]}, biete ${offerAmount} ${ALLIANCE_RESOURCE_LABELS[tradeOfferResource]}“ (${offerAmount} ${ALLIANCE_RESOURCE_LABELS[tradeOfferResource]} im Handelsforum hinterlegt).`,
       });
     } else {
-      // Fallback: falls Offline-Modus, lokal im Handelsforum speichern
-      const fallbackPost: AllianceTradePostDTO = {
-        postId: `tpost_local_${gameNow().toString(36)}`,
-        allianceId: myAlliance.allianceId,
-        creatorUid: session.uid,
-        creatorTribeName: session.tribeName || 'Dein Stamm',
-        creatorRank: myRank,
-        requestResource: tradeReqResource,
-        requestAmount: reqAmount,
-        offerResource: tradeOfferResource,
-        offerAmount,
-        note: cleanNote || undefined,
-        status: 'open',
-        createdAt: gameNow(),
-      };
-      setLocalTradePosts((prev) => [fallbackPost, ...prev]);
-      setTradeNoteInput('');
-      setFeedback({
-        kind: 'ok',
-        text: `Anfrage im Handelsforum veröffentlicht: „Suche ${reqAmount} ${ALLIANCE_RESOURCE_LABELS[tradeReqResource]}, biete ${offerAmount} ${ALLIANCE_RESOURCE_LABELS[tradeOfferResource]}“.`,
-      });
+      setFeedback({ kind: 'err', text: res.error || 'Handelsanfrage konnte nicht veröffentlicht werden.' });
     }
   };
 
@@ -1312,46 +1267,19 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       return;
     }
 
-    const spent = onSpendResources({ [post.requestResource]: post.requestAmount });
-    if (!spent) {
-      setFeedback({
-        kind: 'err',
-        text: `${ALLIANCE_RESOURCE_LABELS[post.requestResource]} konnte nicht aus dem Lagerraum abgebucht werden.`,
-      });
-      return;
-    }
-
     setBusyKey(`trade:accept:${post.postId}`);
-    const isLocalPost = post.postId.startsWith('tpost_local_');
-    const res = isLocalPost
-      ? { ok: true as const }
-      : await acceptAllianceTradePost(post.postId);
+    const res = await acceptAllianceTradePost(post.postId);
     setBusyKey(null);
 
-    if (res.ok || isLocalPost) {
-      onRefundResources({ [post.offerResource]: post.offerAmount });
-      setLocalTradePosts((prev) =>
-        prev.map((p) =>
-          p.postId === post.postId
-            ? {
-                ...p,
-                status: 'completed',
-                acceptedByUid: session.uid,
-                acceptedByTribeName: session.tribeName || 'Dein Stamm',
-                completedAt: gameNow(),
-              }
-            : p
-        )
-      );
+    if (res.ok) {
       setFeedback({
         kind: 'ok',
         text: `Direkt aus dem Lagerraum getauscht: −${post.requestAmount.toLocaleString('de-DE')} ${ALLIANCE_RESOURCE_LABELS[post.requestResource]} ⇄ +${post.offerAmount.toLocaleString('de-DE')} ${ALLIANCE_RESOURCE_LABELS[post.offerResource]}!`,
       });
     } else {
-      onRefundResources({ [post.requestResource]: post.requestAmount });
       setFeedback({
         kind: 'err',
-        text: res.error || 'Tausch fehlgeschlagen (Rohstoffe in den Lagerraum erstattet).',
+        text: res.error || 'Tausch fehlgeschlagen.',
       });
     }
   };
@@ -1359,23 +1287,10 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   const handleCancelTradePost = async (post: AllianceTradePostDTO) => {
     if (!myAlliance || post.status !== 'open') return;
     setBusyKey(`trade:cancel:${post.postId}`);
-    const isLocalPost = post.postId.startsWith('tpost_local_');
-    const res = isLocalPost
-      ? { ok: true as const }
-      : await cancelAllianceTradePost(post.postId);
+    const res = await cancelAllianceTradePost(post.postId);
     setBusyKey(null);
 
-    if (res.ok || isLocalPost) {
-      if (post.creatorUid === session.uid) {
-        onRefundResources({ [post.offerResource]: post.offerAmount });
-      }
-      setLocalTradePosts((prev) =>
-        prev.map((p) =>
-          p.postId === post.postId
-            ? { ...p, status: 'cancelled', completedAt: gameNow() }
-            : p
-        )
-      );
+    if (res.ok) {
       setFeedback({
         kind: 'ok',
         text:
@@ -1964,7 +1879,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                               className="ali-input mono"
                               min={10}
                               max={25000}
-                              step={50}
+                              step={10}
                               value={tradeReqAmountInput}
                               onChange={(e) => setTradeReqAmountInput(e.target.value)}
                               aria-label={t('ali.trade.requestKicker')}
@@ -2028,7 +1943,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                               className="ali-input mono"
                               min={10}
                               max={25000}
-                              step={50}
+                              step={10}
                               value={tradeOfferAmountInput}
                               onChange={(e) => setTradeOfferAmountInput(e.target.value)}
                               aria-label={t('ali.trade.offerKicker')}

@@ -264,7 +264,7 @@ export interface EconomyAdapter {
   applyResponse(response: EconomySyncResponse, sentClaims: number): void;
   /** Verbindungsstatus zum Server; managed = Server führt Bauschleifen und Stufen. */
   setLink(link: ServerLink, managed: boolean): void;
-  /** Zieht einen Betrag ab, den der Server schon gebucht hat (ohne Gutschrift-Meldung). */
+  /** Zieht einen Betrag ab, den der Server schon gebucht hat (ohne Gutschrift-Meldung); negativ = Zugang (nur offline). */
   applySpend(cost: Partial<Record<ResourceKey, number>>): void;
 }
 
@@ -1796,10 +1796,14 @@ class DinoMultiplayerBridge {
   }
 
   /** Lokaler Notbetrieb nur ohne Server-Führung (Offline-Entwicklung); sonst gilt: kein Server, keine Aktion. */
-  private localOnly<T>(run: () => T, cost?: Partial<Record<ResourceKey, number>>): T | { ok: false; error: string } {
+  private localOnly<T>(
+    run: () => T,
+    booking?: (res: T) => Partial<Record<ResourceKey, number>> | undefined
+  ): T | { ok: false; error: string } {
     if (this.economyManaged) return { ok: false, error: 'Der Spielserver ist nicht erreichbar. Bitte erneut versuchen.' };
     const res = run();
-    if (cost && (res as { ok?: boolean }).ok) this.economyAdapter?.applySpend(cost);
+    const cost = (res as { ok?: boolean }).ok ? booking?.(res) : undefined;
+    if (cost) this.economyAdapter?.applySpend(cost);
     return res;
   }
 
@@ -2470,7 +2474,7 @@ class DinoMultiplayerBridge {
       }
       return { ok: false, error: localRes.error || 'Spende fehlgeschlagen.' };
     };
-    const runLocal = () => this.localOnly(localRun, cost());
+    const runLocal = () => this.localOnly(localRun, cost);
     if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
@@ -2557,7 +2561,7 @@ class DinoMultiplayerBridge {
       }
       return { ok: false, error: localRes.error || 'Spende ins Allianz-Lager fehlgeschlagen.' };
     };
-    const runLocal = () => this.localOnly(localRun, { [resource]: amount });
+    const runLocal = () => this.localOnly(localRun, () => ({ [resource]: amount }));
     if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
@@ -2769,7 +2773,7 @@ class DinoMultiplayerBridge {
       }
       return { ok: false, error: localRes.error || 'Handelsanfrage konnte nicht veröffentlicht werden.' };
     };
-    const runLocal = () => this.localOnly(localRun, { [payload.offerResource]: payload.offerAmount });
+    const runLocal = () => this.localOnly(localRun, () => ({ [payload.offerResource]: payload.offerAmount }));
     if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
@@ -2801,7 +2805,9 @@ class DinoMultiplayerBridge {
       }
       return { ok: false, error: localRes.error || 'Handel konnte nicht durchgeführt werden.' };
     };
-    const runLocal = () => this.localOnly(localRun);
+    const runLocal = () => this.localOnly(localRun, ({ post }: { post?: AllianceTradePostDTO }) =>
+      post ? { [post.requestResource]: post.requestAmount, [post.offerResource]: -post.offerAmount } : undefined
+    );
     if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
@@ -2833,7 +2839,9 @@ class DinoMultiplayerBridge {
       }
       return { ok: false, error: localRes.error || 'Handelsanfrage konnte nicht zurückgezogen werden.' };
     };
-    const runLocal = () => this.localOnly(localRun);
+    const runLocal = () => this.localOnly(localRun, ({ post }: { post?: AllianceTradePostDTO }) =>
+      post && post.creatorUid === this.getSession().uid ? { [post.offerResource]: -post.offerAmount } : undefined
+    );
     if (!this.isAllianceBackendLive()) return runLocal();
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();

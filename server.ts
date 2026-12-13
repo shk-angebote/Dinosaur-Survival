@@ -131,7 +131,8 @@ import { EconomyShadowTracker, createFileLogSink } from './src/server/economySha
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
 import { executeEconomyCommand } from './src/server/economyCommands.ts';
 import { settleTradeLedgers } from './src/server/economyTrade.ts';
-import { chargeLedger, type ResourceAmounts } from './src/server/allianceEconomy.ts';
+import type { AllianceTradePostDTO } from './src/shared/apiTypes.ts';
+import { chargeLedger, closeOpenPosts, creditLedger, type ResourceAmounts } from './src/server/allianceEconomy.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -2043,6 +2044,7 @@ async function startServer() {
     const leavingMember = current.members.find((m) => m.uid === identity.uid);
     const remaining = current.members.filter((m) => m.uid !== identity.uid);
 
+    refundTradePosts(current, identity.uid);
     if (remaining.length === 0) {
       worldStore.deleteAlliance(current.allianceId);
       broadcast({ type: 'alliance:removed', payload: { allianceId: current.allianceId } });
@@ -2171,6 +2173,7 @@ async function startServer() {
     const nowMs = Date.now();
     const kickedUid = target.uid;
     alliance.members = alliance.members.filter((m) => m.uid !== kickedUid);
+    refundTradePosts(alliance, kickedUid);
     const kickNotice = `${target.tribeName} wurde von ${actor.tribeName} (${ALLIANCE_RANKS[actor.rank].name}) aus der Allianz entfernt.`;
     const updated =
       worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
@@ -3174,9 +3177,21 @@ async function startServer() {
       note: cleanNote,
       status: 'open' as const,
       createdAt: nowMs,
+      escrowed: true,
     };
 
     const existingPosts = Array.isArray(alliance.tradePosts) ? alliance.tradePosts : [];
+    const open = existingPosts.filter((p) => p.status === 'open');
+    if (open.length >= 40 || open.filter((p) => p.creatorUid === actor.uid).length >= 5) {
+      res.status(409).json({ ok: false, error: 'Zu viele offene Anfragen. Ziehe zuerst eine zurück.' });
+      return;
+    }
+    const charged: ResourceAmounts = { [offerResource]: offerAmount };
+    const refused = chargePlayer(identity.uid, charged);
+    if (refused) {
+      res.status(409).json({ ok: false, error: refused });
+      return;
+    }
     alliance.tradePosts = [post, ...existingPosts].slice(0, 50);
 
     const updated =
@@ -3194,6 +3209,7 @@ async function startServer() {
       ok: true,
       alliance: updated,
       post,
+      charged,
       serverTimeMs: nowMs,
     });
   });
@@ -3238,6 +3254,20 @@ async function startServer() {
       return;
     }
 
+    if (target.creatorUid === actor.uid) {
+      res.status(409).json({ ok: false, error: 'Die eigene Anfrage kannst du nicht annehmen.' });
+      return;
+    }
+    const charged: ResourceAmounts = { [target.requestResource]: target.requestAmount };
+    const refused = chargePlayer(identity.uid, charged);
+    if (refused) {
+      res.status(409).json({ ok: false, error: refused });
+      return;
+    }
+    // Beide erhalten ihre Ware mit dem nächsten Abgleich
+    creditPlayer(identity.uid, { [target.offerResource]: target.offerAmount });
+    creditPlayer(target.creatorUid, { [target.requestResource]: target.requestAmount });
+
     const nowMs = Date.now();
     const completedPost = {
       ...target,
@@ -3265,6 +3295,7 @@ async function startServer() {
       ok: true,
       alliance: updated,
       post: completedPost,
+      charged,
       serverTimeMs: nowMs,
     });
   });
@@ -3316,6 +3347,7 @@ async function startServer() {
     };
     posts[idx] = cancelledPost;
     alliance.tradePosts = posts;
+    creditPlayer(target.creatorUid, { [target.offerResource]: target.offerAmount });
 
     const updated = worldStore.upsertAlliance(alliance);
     publishAllianceUpdate(updated);
@@ -3361,6 +3393,18 @@ async function startServer() {
     if (!next) return 'Nicht genug Rohstoffe.';
     worldStore.setEconomyLedger(uid, next);
     return null;
+  };
+  /** Gutschrift ins Server-Buch; kommt beim nächsten Abgleich an, auch wenn der Spieler gerade offline ist. */
+  const creditPlayer = (uid: string, gain: ResourceAmounts) => {
+    if (!ECONOMY_AUTHORITY) return;
+    const ledger = worldStore.getEconomyLedger(uid);
+    if (ledger) worldStore.setEconomyLedger(uid, creditLedger(ledger, gain));
+  };
+  /** Wer die Allianz verlässt, bekommt die hinterlegte Ware seiner offenen Anfragen zurück. */
+  const refundTradePosts = (alliance: { tradePosts?: AllianceTradePostDTO[] }, uid: string) => {
+    const closed = closeOpenPosts(alliance.tradePosts ?? [], uid, Date.now());
+    alliance.tradePosts = closed.posts;
+    creditPlayer(uid, closed.refund);
   };
   const testShopAllowed = () => process.env.NODE_ENV !== 'production' || process.env.ENABLE_TEST_SHOP === 'true';
   const villageTile = (uid: string) => {
