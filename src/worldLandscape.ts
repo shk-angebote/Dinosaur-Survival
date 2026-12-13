@@ -76,13 +76,13 @@ export function mountainRing(count: number): Mountain[] {
     return (seed - 1) / 2147483646;
   };
   return Array.from({ length: count }, (_, i) => {
-    const radius = 34 + rand() * 40;
+    const radius = 22 + rand() * 24;
     const out = radius + 2 + rand() * 46;
     const along = ((i % (count / 4)) + rand() * 0.6) * (1300 / (count / 4)) - 50;
     const side = Math.floor(i / (count / 4));
     const x = side === 0 || side === 1 ? along : side === 2 ? -out : 1200 + out;
     const y = side === 0 ? -out : side === 1 ? 1200 + out : along;
-    return { x, y, radius, height: 34 + rand() * 72 };
+    return { x, y, radius, height: 16 + rand() * 38 };
   });
 }
 
@@ -167,7 +167,7 @@ export function buildLandscape(halfWorld: number): THREE.Group {
     rock.setMatrixAt(i, dummy.matrix);
     rock.setColorAt(i, color.setHSL(0.07, 0.14, 0.22 + (i % 5) * 0.03, THREE.SRGBColorSpace));
     // Schneekappe nur auf den hohen Gipfeln
-    const cap = m.height > 68 ? 0.3 : 0;
+    const cap = m.height > 42 ? 0.3 : 0;
     dummy.position.y = m.height * (1 - cap / 2) - 2 + 0.6;
     dummy.scale.set(m.radius * cap * 1.04, m.height * cap, m.radius * cap * 1.04);
     dummy.updateMatrix();

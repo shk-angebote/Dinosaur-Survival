@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { biomeAt, scatterWorldPlants, type Biome } from '../src/worldBiomes.ts';
+import { biomeAt, hiddenPlants, scatterWorldPlants, type Biome } from '../src/worldBiomes.ts';
 
 test('Landschaftsarten: um den Vulkan Asche, sonst Wald, Wiese, Steppe und Asche in großen Flächen', () => {
   assert.equal(biomeAt(600, 600), 'ash');
@@ -29,4 +29,10 @@ test('Bäume stehen vor allem im Wald und meiden gesperrte Felder', () => {
   assert.ok(share('ash') < 0.05);
   assert.ok([...trees, ...bushes].every((p) => !blocked(p.x, p.y)));
   assert.deepEqual(scatterWorldPlants(1500, 1500, blocked).trees, trees, 'bei jedem Start gleich');
+});
+
+test('Rund um Siedlungen und andere Ziele bleibt eine Lichtung', () => {
+  const plants = [{ x: 100, y: 100 }, { x: 118, y: 100 }, { x: 140, y: 100 }];
+  assert.deepEqual(hiddenPlants(plants, [{ x: 100, y: 100, r: 22 }]), [true, true, false]);
+  assert.deepEqual(hiddenPlants(plants, []), [false, false, false]);
 });

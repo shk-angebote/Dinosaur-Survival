@@ -1,5 +1,6 @@
 /* eslint-disable */
 import { gameNow } from './gameClock';
+import { clampMapCenter } from '../worldCameraBounds';
 import { tm } from '../shared/mailI18n';
 import { watchTranslation } from '../shared/domI18n';
 import { isSettlementActionAvailable } from '../shared/settlementActions';
@@ -15662,16 +15663,8 @@ export function initGameRuntime(hooks = {}) {
           const halfH = vh / (2 * z * isoY);
           let nextCx = cx;
           let nextCy = cy;
-          if (WORLD_GRID_COLS * z <= vw) {
-            nextCx = WORLD_GRID_COLS / 2;
-          } else {
-            nextCx = Math.max(halfW, Math.min(WORLD_GRID_COLS - halfW, cx));
-          }
-          if (WORLD_GRID_ROWS * z * isoY <= vh) {
-            nextCy = WORLD_GRID_ROWS / 2;
-          } else {
-            nextCy = Math.max(halfH, Math.min(WORLD_GRID_ROWS - halfH, cy));
-          }
+          nextCx = clampMapCenter(cx, WORLD_GRID_COLS, halfW * 2);
+          nextCy = clampMapCenter(cy, WORLD_GRID_ROWS, halfH * 2);
           return { cx: nextCx, cy: nextCy, zoom: z, minZoom, vw, vh };
         }
 

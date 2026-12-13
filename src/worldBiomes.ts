@@ -74,7 +74,12 @@ export function scatterWorldPlants(
     return out;
   };
   return {
-    trees: fill(treeCount, { forest: 1, meadow: 0.09, steppe: 0.04, ash: 0.015 }, 0.65, 1.45),
-    bushes: fill(bushCount, { forest: 0.55, meadow: 1, steppe: 0.4, ash: 0.08 }, 0.6, 1.5),
+    trees: fill(treeCount, { forest: 1, meadow: 0.09, steppe: 0.04, ash: 0.015 }, 0.55, 1.1),
+    bushes: fill(bushCount, { forest: 0.55, meadow: 1, steppe: 0.4, ash: 0.08 }, 0.5, 1.2),
   };
+}
+
+/** Welche Pflanzen wegen einer Siedlung, Sammelstelle oder eines Dinos ausgeblendet werden. */
+export function hiddenPlants(plants: { x: number; y: number }[], spots: { x: number; y: number; r: number }[]): boolean[] {
+  return plants.map((p) => spots.some((s) => Math.abs(p.x - s.x) < s.r && Math.hypot(p.x - s.x, p.y - s.y) < s.r));
 }

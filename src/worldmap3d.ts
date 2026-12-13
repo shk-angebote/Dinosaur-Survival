@@ -1,6 +1,6 @@
 import { gameNow } from './game/gameClock';
 import * as THREE from 'three';
-import { BIOME_COLORS, biomeAt, scatterWorldPlants, type Biome } from './worldBiomes';
+import { BIOME_COLORS, biomeAt, hiddenPlants, scatterWorldPlants, type Biome, type WorldPlant } from './worldBiomes';
 import { buildLandscape, createVolcanoSmoke, isWater, paintWater } from './worldLandscape';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
@@ -2227,6 +2227,8 @@ class WorldMap3DController implements WorldMap3DAPI {
   private aliGhostPillarMat: THREE.MeshBasicMaterial | null = null;
 
   private settlementEntries = new Map<string, SettlementEntry>();
+  private plantLayers: { plants: WorldPlant[]; meshes: THREE.InstancedMesh[]; original: Float32Array[] }[] = [];
+  private clearingKey = '';
   private settlementSkinTextures = new Map<string, THREE.Texture>();
   private skinTextureLoader = new THREE.TextureLoader();
   private trexFallbackTexture: THREE.Texture | null = null;
@@ -2682,8 +2684,9 @@ class WorldMap3DController implements WorldMap3DAPI {
         Math.hypot(x + 560, z - 560),
         Math.hypot(x - 560, z - 560)
       );
-      if (cornerDist < 135) {
-        y += ((135 - cornerDist) / 135) * 18;
+      // Nur im gesperrten Eckfeld, sonst verschwinden Dörfer unter dem Hügel
+      if (cornerDist < 55) {
+        y += ((55 - cornerDist) / 55) * 12;
       }
       pos.setY(i, y);
     }
@@ -3058,7 +3061,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       return (seed - 1) / 2147483646;
     };
 
-    const plants = scatterWorldPlants(this.isSoftGl ? 600 : 3200, this.isSoftGl ? 0 : 4200, (x, y) => getStaticTileBlocked(x, y) || isWater(x, y));
+    const plants = scatterWorldPlants(this.isSoftGl ? 300 : 1200, this.isSoftGl ? 0 : 1800, (x, y) => getStaticTileBlocked(x, y) || isWater(x, y));
     const green = () => new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0.02, flatShading: true });
     const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.65, 1.0, 4.4, 5), mats.woodDark, plants.trees.length);
     const crownsLow = new THREE.InstancedMesh(new THREE.ConeGeometry(3.8, 7.6, 6), green(), plants.trees.length);
@@ -3100,6 +3103,14 @@ class WorldMap3DController implements WorldMap3DAPI {
       mesh.computeBoundingSphere();
       scene.add(mesh);
     }
+    this.plantLayers = [
+      { plants: plants.trees, meshes: [trunks, crownsLow, crownsHigh] },
+      { plants: plants.bushes, meshes: [bushes] }
+    ].map((layer) => ({
+      ...layer,
+      original: layer.meshes.map((mesh) => Float32Array.from(mesh.instanceMatrix.array))
+    }));
+    this.clearingKey = '';
 
     // Instanced basalt boulders scattered across volcanic plains
     const rockPositions: { x: number; z: number; sx: number; sy: number; sz: number; rot: number }[] = [];
@@ -3285,7 +3296,8 @@ class WorldMap3DController implements WorldMap3DAPI {
   private applyEntityScales(): void {
     const { settle, node, dino } = this.computeEntityScale();
     for (const entry of this.settlementEntries.values()) {
-      const s = settle * entry.baseScale;
+      // Siedlungen größer zeichnen, damit sie zwischen Bäumen und Sammelstellen auffallen
+      const s = settle * entry.baseScale * 1.8;
       entry.root.scale.set(s, s, s);
     }
     for (const entry of this.nodeEntries.values()) {
@@ -3360,6 +3372,29 @@ class WorldMap3DController implements WorldMap3DAPI {
     this.updateCameraTransform();
     if (this.visible && this.renderer && this.scene && this.camera) {
       this.renderer.render(this.scene, this.camera);
+    }
+  }
+
+  /** Bäume und Büsche rund um Siedlungen, Sammelstellen und Dinos ausblenden, damit man sie sieht. */
+  private updateClearings(payload: WorldMapEntitiesPayload): void {
+    const spots = [
+      ...payload.settlements.map((s) => ({ x: s.wx, y: s.wy, r: 30 })),
+      ...payload.nodes.map((n) => ({ x: n.wx, y: n.wy, r: 14 })),
+      ...payload.dinos.map((d) => ({ x: d.wx, y: d.wy, r: 14 }))
+    ];
+    const key = spots.map((s) => `${Math.round(s.x)},${Math.round(s.y)}`).join(';');
+    if (key === this.clearingKey) return;
+    this.clearingKey = key;
+    for (const layer of this.plantLayers) {
+      const hidden = hiddenPlants(layer.plants, spots);
+      layer.meshes.forEach((mesh, m) => {
+        const array = mesh.instanceMatrix.array as Float32Array;
+        array.set(layer.original[m]);
+        hidden.forEach((hide, i) => {
+          if (hide) array.fill(0, i * 16, i * 16 + 15);
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+      });
     }
   }
 
@@ -3481,6 +3516,8 @@ class WorldMap3DController implements WorldMap3DAPI {
         this.nodeEntries.delete(id);
       }
     }
+
+    this.updateClearings(payload);
 
     // 3. Sync 40 wild dinosaurs (T-Rex uses cached GLB model with automatic 2D-sprite fallback)
     const activeDinoIds = new Set<string>();
