@@ -72,3 +72,9 @@ Behoben: Die Beispiel-Berichte samt Gratis-Belohnung werden nicht mehr angelegt 
 ## Nachtrag: Punkt 6 entschieden (13.12.2026)
 
 Die Truppenstufe beim Sammeln ist nur eine Empfehlung, keine Pflicht. Die Anzeige sagt jetzt „empfohlen“ statt „nötig“ bzw. „erforderlich“.
+
+## Nachtrag: Punkte 7 und 8 sowie Handelsforum-Anzeige behoben (13.12.2026)
+
+- Der Postfach-Knopf weicht Sammel-Fenster und Kartenleisten aus, die Marschleiste liegt darüber (im Spiel geprüft).
+- Rallye: Storno-Text und Rückkehr-Meldungen stimmen jetzt, „Beute“ nur noch, wenn es welche gibt. Der Abholen-Knopf zeigte „Tribut einsammeln“, jetzt richtig. (Per Test geprüft, nicht im Spiel.)
+- Handelsforum: Die Lagerzahlen überlappen nicht mehr (im Spiel geprüft).

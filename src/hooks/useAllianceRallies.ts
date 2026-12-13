@@ -3,7 +3,7 @@ import { gameNow } from '../game/gameClock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import bridge from '../multiplayerBridge';
 import type { RallyReservationResult, RallyTroopSnapshot } from '../game/gameRuntime';
-import {
+import { rallyReturnMessage,
   canPlayerClaimRally,
   computeRallyTroopPower,
   DEFAULT_ACTIVE_SERVER_ID,
@@ -156,7 +156,7 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
           }
           setFeedback({
             kind: 'ok',
-            text: `Truppen & Beute aus "${rally.target.targetName}" erfolgreich eingebucht.`,
+            text: rallyReturnMessage(res.outcome.loot, rally.target.targetName),
           });
           return true;
         }

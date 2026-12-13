@@ -12472,14 +12472,15 @@
 
 .ali-tradeforum-storage-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
   gap: 8px;
 }
 
 .ali-tradeforum-storage-cell {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 2px 8px;
   padding: 7px 10px;
   border-radius: 9px;
   background: rgba(10, 9, 8, 0.72);
@@ -18744,4 +18745,12 @@
   font-size: 11px;
   color: var(--text-secondary);
   line-height: 1.35;
+}
+
+/* Postfach-Knopf: Sammel-Fenster und Bauleisten nicht verdecken, Marschleiste rueckt darueber */
+.phone-shell:has(.wm-node-info-popup.visible, .wm-teleport-bar.visible, .wm-empty-tile-bar.visible) .mail-fab {
+  display: none;
+}
+.phone-shell:has(.mail-fab) .wm-march-bar {
+  bottom: 98px;
 }

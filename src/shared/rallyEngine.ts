@@ -72,6 +72,12 @@ export interface RallyParticipantOutcomeDTO {
   loot: Record<ResourceKey, number>;
 }
 
+/** Meldung nach der Rückkehr: Beute nur nennen, wenn es welche gab. */
+export function rallyReturnMessage(loot: Partial<Record<ResourceKey, number>> | undefined, targetName: string): string {
+  const hasLoot = Object.values(loot ?? {}).some((n) => Number(n) > 0);
+  return hasLoot ? `Truppen & Beute aus „${targetName}“ sind eingebucht.` : `Deine Truppen aus „${targetName}“ sind zurück.`;
+}
+
 export interface RallyBattleResultDTO {
   victory: boolean;
   /** Boss war bei der Ankunft schon weg: kein Kampf. */

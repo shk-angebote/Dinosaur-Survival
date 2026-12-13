@@ -113,7 +113,7 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
                 <div className="font-mono text-xs tabular-nums">
                   {myParticipant.claimed ? (
                     <span className="font-semibold text-emerald-400">
-                      Truppen & Beute abgeholt
+                      {myLootTotal > 0 ? 'Truppen & Beute abgeholt' : 'Truppen abgeholt'}
                     </span>
                   ) : returnRemainingMs > 0 ? (
                     <span className="text-amber-300">
@@ -261,7 +261,7 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
               onClick={() => void onClaim(rally)}
               className="whitespace-nowrap rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-sm font-bold text-stone-950 transition hover:brightness-110 disabled:opacity-45"
             >
-              {busy ? '...' : t('daily.claimBtn', undefined, 'Truppen & Beute jetzt abholen')}
+              {busy ? '...' : myLootTotal > 0 ? 'Truppen & Beute jetzt abholen' : 'Truppen jetzt abholen'}
             </button>
           )}
           <button

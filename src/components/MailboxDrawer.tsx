@@ -565,7 +565,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
         bottom: 'calc(var(--nav-h, 58px) + 56px + env(safe-area-inset-bottom, 0px))',
         zIndex: 42,
       }}
-      className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-amber-400/35 bg-gradient-to-b from-[#241b16]/95 to-[#140f0c]/95 px-2.5 text-xs font-bold text-amber-50 shadow-[0_8px_20px_rgba(0,0,0,0.48)] transition-transform hover:border-amber-400/60 hover:brightness-110 active:translate-y-px"
+      className="mail-fab inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-amber-400/35 bg-gradient-to-b from-[#241b16]/95 to-[#140f0c]/95 px-2.5 text-xs font-bold text-amber-50 shadow-[0_8px_20px_rgba(0,0,0,0.48)] transition-transform hover:border-amber-400/60 hover:brightness-110 active:translate-y-px"
     >
       <span className="relative inline-flex items-center justify-center text-amber-300">
         <svg
