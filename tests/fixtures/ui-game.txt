@@ -249,3 +249,5 @@ Marschgröße: 5 von 5 Soldaten
 Vulkanasche pro Stunde: 0,30
 Vulkanasche: 2 · höchstens 15 pro Tag
 Vulkanasche: 50 % Chance auf 1 · höchstens 15 pro Tag
+Besatzung
+500 von 20000 Soldaten

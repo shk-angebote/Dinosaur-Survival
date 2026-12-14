@@ -1,4 +1,5 @@
 /* eslint-disable */
+import { countedJoiners, garrisonContributions, garrisonTroopsOf } from '../shared/volcanoGarrison';
 import { holdStandings } from '../shared/volcanoControl';
 import { ASH_ITEM, ASH_EXPEDITION_DAILY_CAP, expeditionAshHint } from '../shared/volcanicAsh';
 import { fitTroops, marchCapacity, rallyCapacity, rallyShareCapacity } from '../shared/marchSize';
@@ -7926,6 +7927,50 @@ export function initGameRuntime(hooks = {}) {
           return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
         }
 
+        /* Besatzung je Spieler (docs/vulkan.md) */
+        function getOwnVolcanoPart(volcano) {
+          const myUid = mpWorld.session ? mpWorld.session.uid : null;
+          return (myUid && garrisonContributions(volcano || {}).find((c) => c.uid === myUid)) || null;
+        }
+        const isOwnSideInVolcano = (v) => ['own', 'alliance'].includes(getVolcanoHolderStatus(v));
+
+        /** Soldaten, die dieser Trupp höchstens mitnehmen darf: Marschgröße, beim Nachfüllen auch der freie Platz. */
+        function getVolcanoDraftLimit(v, heroIds) {
+          let limit = getDraftMarchLimit(heroIds);
+          if (isOwnSideInVolcano(v) && v.garrisonCapacity) {
+            const inside = v.garrisonTroops || {};
+            limit = Math.min(limit, Math.max(0, v.garrisonCapacity - (inside.slinger || 0) - (inside.clubman || 0) - (inside.dinorider || 0)));
+          }
+          return limit;
+        }
+
+        function volcanoGarrisonBoxHTML(v) {
+          const list = garrisonContributions(v);
+          if (!list.length) return '';
+          const inside = garrisonTroopsOf(list);
+          const total = inside.slinger + inside.clubman + inside.dinorider;
+          const counted = new Set(countedJoiners(list, v.holderUid).map((c) => c.uid));
+          const rows = list
+            .map((c) => {
+              const n = c.troops.slinger + c.troops.clubman + c.troops.dinorider;
+              const heroes = c.heroNames.map((h, i) => `${i === 0 && counted.has(c.uid) ? '★ ' : ''}${escapeHtmlMp(h)}`).join(', ');
+              return `
+                <div style="display:flex; justify-content:space-between; gap:8px; font-size:11.5px; margin-top:4px;">
+                  <span>${c.uid === v.holderUid ? '👑 ' : ''}${escapeHtmlMp(c.name)}${heroes ? ` <span style="color:var(--text-muted);">· ${heroes}</span>` : ''}</span>
+                  <span class="mono">${fmtNum(n)}</span>
+                </div>`;
+            })
+            .join('');
+          return `
+            <div class="stat-box" style="margin-top:8px;">
+              <div class="stat-label">Besatzung</div>
+              ${v.garrisonCapacity ? `<div class="mono" style="font-size:11.5px; color:#fde68a;">${fmtNum(total)} von ${fmtNum(v.garrisonCapacity)} Soldaten</div>` : ''}
+              ${rows}
+              <div style="font-size:10.5px; color:var(--text-muted); margin-top:6px;">👑 Eroberer: alle Fähigkeiten seiner Helden zählen. ★ Startheld, dessen Fähigkeit mitzählt.</div>
+            </div>
+          `;
+        }
+
         function getActiveMarchForVolcano() {
           return (state.worldMarches || []).find((m) => m.kind === 'volcano') || null;
         }
@@ -8116,12 +8161,13 @@ export function initGameRuntime(hooks = {}) {
           const battles = Array.isArray(volcano.recentBattles) ? [...volcano.recentBattles].reverse() : [];
           for (const b of battles) {
             if (!b || !b.battleId) continue;
-            if (b.defenderUid !== myUid || b.reinforced) continue;
+            const mineLost = b.defenders ? b.defenders[myUid] : b.defenderUid === myUid ? b.defenderWounded : null;
+            if (!mineLost || b.reinforced) continue;
             if (state.processedVolcanoBattleIds.includes(b.battleId)) continue;
             markVolcanoBattleProcessed(b.battleId);
             changed = true;
 
-            const rawWounded = b.defenderWounded || { slinger: 0, clubman: 0, dinorider: 0 };
+            const rawWounded = mineLost;
             const clampedWounded = {
               slinger: Math.min(g.active ? g.troops.slinger : state.troops.slinger || 0, Math.max(0, Math.floor(Number(rawWounded.slinger || 0)))),
               clubman: Math.min(g.active ? g.troops.clubman : state.troops.clubman || 0, Math.max(0, Math.floor(Number(rawWounded.clubman || 0)))),
@@ -8160,10 +8206,11 @@ export function initGameRuntime(hooks = {}) {
           }
 
           // 2. Autoritativer Abgleich mit aktuellem Server-Herrscher
-          if (volcano.holderUid === myUid) {
-            const srvTroops = volcano.garrisonTroops || { slinger: 0, clubman: 0, dinorider: 0 };
-            const srvHeroIds = Array.isArray(volcano.garrisonHeroIds) ? volcano.garrisonHeroIds.slice(0, 3) : [];
-            const srvHeroNames = Array.isArray(volcano.garrisonHeroNames) ? volcano.garrisonHeroNames.slice(0, 3) : [];
+          const part = getOwnVolcanoPart(volcano);
+          if (part) {
+            const srvTroops = part.troops;
+            const srvHeroIds = part.heroIds.slice(0, 3);
+            const srvHeroNames = part.heroNames.slice(0, 3);
             const syncedTroops = {
               slinger: Math.min(state.troops?.slinger || 0, Math.max(0, Math.floor(Number(srvTroops.slinger || 0)))),
               clubman: Math.min(state.troops?.clubman || 0, Math.max(0, Math.floor(Number(srvTroops.clubman || 0)))),
@@ -8442,6 +8489,7 @@ export function initGameRuntime(hooks = {}) {
             clubman: Math.min(getAvailableTroopCount('clubman'), Math.max(0, Math.floor(volcanoDraft.troops.clubman || 0))),
             dinorider: Math.min(getAvailableTroopCount('dinorider'), Math.max(0, Math.floor(volcanoDraft.troops.dinorider || 0)))
           };
+          Object.assign(sendTroops, fitTroops(sendTroops, getVolcanoDraftLimit(v, validHeroes)));
           const totalSoldiers = sendTroops.slinger + sendTroops.clubman + sendTroops.dinorider;
           if (validHeroes.length === 0 && totalSoldiers === 0) {
             SoundFX.play('error');
@@ -8455,7 +8503,7 @@ export function initGameRuntime(hooks = {}) {
           const heroNames = validHeroes
             .map((hId) => HEROES_LIST.find((h) => h.id === hId)?.name || hId)
             .slice(0, 3);
-          const isReinforce = getVolcanoHolderStatus(v) === 'own';
+          const isReinforce = isOwnSideInVolcano(v);
 
           const marchId = `vm_${now}_${Math.floor(Math.random() * 999)}`;
           state.worldMarches.push({
@@ -8528,22 +8576,13 @@ export function initGameRuntime(hooks = {}) {
                   // Verstärkungstruppen & Helden bleiben direkt im Vulkan stationiert
                   const g = ensureVolcanoGarrisonState();
                   const srv = resp.volcano;
-                  const mergedHeroIds = Array.isArray(srv?.garrisonHeroIds) && srv.garrisonHeroIds.length > 0
-                    ? srv.garrisonHeroIds.slice(0, 3)
-                    : Array.from(new Set([...(g.heroIds || []), ...(march.heroes || [])])).slice(0, 3);
-                  const mergedHeroNames = Array.isArray(srv?.garrisonHeroNames) && srv.garrisonHeroNames.length > 0
-                    ? srv.garrisonHeroNames.slice(0, 3)
-                    : Array.from(new Set([...(g.heroNames || []), ...(march.heroNames || [])])).slice(0, 3);
+                  const part = getOwnVolcanoPart(srv);
                   g.active = true;
                   g.cycleNumber = srv?.cycleNumber || g.cycleNumber || 1;
-                  g.since = srv?.holderSince || g.since || now;
-                  g.heroIds = mergedHeroIds;
-                  g.heroNames = mergedHeroNames;
-                  g.troops = {
-                    slinger: Math.min(state.troops?.slinger || 0, Math.max(0, Math.floor(Number(srv?.garrisonTroops?.slinger ?? ((g.troops.slinger || 0) + (march.troops?.slinger || 0)))))),
-                    clubman: Math.min(state.troops?.clubman || 0, Math.max(0, Math.floor(Number(srv?.garrisonTroops?.clubman ?? ((g.troops.clubman || 0) + (march.troops?.clubman || 0)))))),
-                    dinorider: Math.min(state.troops?.dinorider || 0, Math.max(0, Math.floor(Number(srv?.garrisonTroops?.dinorider ?? ((g.troops.dinorider || 0) + (march.troops?.dinorider || 0))))))
-                  };
+                  g.since = g.since || now;
+                  g.heroIds = part ? part.heroIds.slice(0, 3) : [];
+                  g.heroNames = part ? part.heroNames.slice(0, 3) : [];
+                  g.troops = part ? { ...part.troops } : { slinger: 0, clubman: 0, dinorider: 0 };
                   g.squadPower = Math.max(0, Math.round(Number(srv?.garrisonPower || resp.defenderPower || 0)));
                   stationedInVolcano = true;
 
@@ -18305,6 +18344,7 @@ export function initGameRuntime(hooks = {}) {
             volcanoDraft.troops[tk] = Math.min(getAvailableTroopCount(tk), Math.max(0, volcanoDraft.troops[tk] || 0));
           }
 
+          Object.assign(volcanoDraft.troops, fitTroops(volcanoDraft.troops, getVolcanoDraftLimit(v, volcanoDraft.heroIds)));
           const totalSelectedSoldiers = Object.keys(TROOP_DEFS).reduce((s, k) => s + (volcanoDraft.troops[k] || 0), 0);
           const selectedHeroCount = volcanoDraft.heroIds.length;
           const squadInfo = computeGatherSquadPower(volcanoDraft.heroIds, volcanoDraft.troops, 0);
@@ -18319,7 +18359,7 @@ export function initGameRuntime(hooks = {}) {
 
           const ratio = squadInfo.total / garrisonPower;
           const oddsLabel =
-            holderStatus === 'own'
+            isOwnSideInVolcano(v)
               ? 'Verstärkt eigene Garnison'
               : selectedHeroCount === 0 && totalSelectedSoldiers === 0
               ? 'Trupp auswählen'
@@ -18329,7 +18369,7 @@ export function initGameRuntime(hooks = {}) {
               ? 'Offener Großkampf (±10%)'
               : 'Garnison aktuell stärker';
           const oddsColor =
-            holderStatus === 'own'
+            isOwnSideInVolcano(v)
               ? '#4ade80'
               : ratio >= 1.2
               ? '#4ade80'
@@ -18374,6 +18414,7 @@ export function initGameRuntime(hooks = {}) {
                 Verteidiger: <strong style="color:var(--text-primary);">${garrisonHeroNames}</strong> · Marschzeit: <span class="mono">${fmtDuration(travelSec)}</span>
               </div>
               ${volcanoHoldBoxHTML(v, now)}
+              ${volcanoGarrisonBoxHTML(v)}
             </div>
 
             ${(() => {
@@ -18430,7 +18471,7 @@ export function initGameRuntime(hooks = {}) {
                           ${gSnap.troops.slinger} Steinschleuderer · ${gSnap.troops.clubman} Keulenkämpfer · ${gSnap.troops.dinorider} Dino-Reiter
                         </div>
                         <div style="font-size:10.5px; color:var(--text-muted); margin-top:4px; line-height:1.4;">
-                          Alle Helden und Soldaten bleiben im Vulkan stationiert, bis ein anderer Stamm sie vertreibt. Verletzte aus abgewehrten Angriffen landen direkt im Krankenzelt.
+                          Deine Helden und Soldaten bleiben im Vulkan, bis die Besatzung vertrieben wird. Verletzte aus abgewehrten Angriffen landen direkt im Krankenzelt.
                         </div>
                       </div>
                     `;
@@ -18502,6 +18543,7 @@ export function initGameRuntime(hooks = {}) {
               <div>
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
                   <p class="sheet-section-title" style="margin:0;">Soldaten für den Sturmangriff</p>
+                  <span class="march-limit mono" style="font-size:11px;">Marschgröße: ${totalSelectedSoldiers} von ${getVolcanoDraftLimit(v, volcanoDraft.heroIds)} Soldaten</span>
                   <div style="display:inline-flex; gap:5px;">
                     <button class="hunt-mini-btn" data-volcano-fill-all="1">Alle</button>
                     <button class="hunt-mini-btn" data-volcano-clear="1">0</button>
@@ -18542,15 +18584,15 @@ export function initGameRuntime(hooks = {}) {
                   return hd ? hd.name.split(' ')[0] : id;
                 });
                 const combinedHeroIds =
-                  holderStatus === 'own' && Array.isArray(v.garrisonHeroIds)
+                  isOwnSideInVolcano(v) && Array.isArray(v.garrisonHeroIds)
                     ? Array.from(new Set([...v.garrisonHeroIds, ...volcanoDraft.heroIds])).slice(0, 3)
                     : volcanoDraft.heroIds;
                 const combinedHeroNames =
-                  holderStatus === 'own' && Array.isArray(v.garrisonHeroNames)
+                  isOwnSideInVolcano(v) && Array.isArray(v.garrisonHeroNames)
                     ? Array.from(new Set([...v.garrisonHeroNames, ...draftHeroNames])).slice(0, 3)
                     : draftHeroNames;
                 const combinedTroops =
-                  holderStatus === 'own'
+                  isOwnSideInVolcano(v)
                     ? {
                         slinger: (v.garrisonTroops?.slinger || 0) + (volcanoDraft.troops.slinger || 0),
                         clubman: (v.garrisonTroops?.clubman || 0) + (volcanoDraft.troops.clubman || 0),
