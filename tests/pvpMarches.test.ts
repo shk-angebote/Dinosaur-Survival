@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advancePvpMarch, pvpMarch, syncPvpMarches } from '../src/shared/pvpMarches.ts';
+import { advancePvpMarch, pvpMarch, syncPvpMarches , pvpBattleJustEnded } from '../src/shared/pvpMarches.ts';
 import { calcDeployedHeroIds, calcDeployedTroops } from '../src/game/worldHuntAndCombat.js';
 
 const own = { attackId: 'p1', defenderName: 'Opfer', targetTile: { tileX: 20, tileY: 30 }, heroIds: ['mira'], troops: { slinger: 40, clubman: 0, dinorider: 2 }, startedAt: 1000, arrivesAt: 61_000, returnsAt: 121_000 };
@@ -24,4 +24,14 @@ test('Truppen und Helden auf einem Angriff sind nicht verfügbar', () => {
   const state = { worldMarches: [pvpMarch(own, 2000)] };
   assert.deepEqual(calcDeployedTroops(state), { slinger: 40, clubman: 0, dinorider: 2 });
   assert.deepEqual([...calcDeployedHeroIds(state)], ['mira']);
+});
+
+test('Nach jedem Kampf wird das Postfach genau einmal neu geholt', () => {
+  const seen = new Set<string>();
+  const own = [{ attackId: 'a1', arrivesAt: 10_000 }];
+  assert.equal(pvpBattleJustEnded(seen, own, [], [], 12_000), false, 'kurz nach Ankunft ist der Bericht evtl. noch nicht da');
+  assert.equal(pvpBattleJustEnded(seen, own, [], [], 14_000), true);
+  assert.equal(pvpBattleJustEnded(seen, own, [], [], 24_000), false, 'nicht bei jeder Abfrage wieder');
+  assert.equal(pvpBattleJustEnded(seen, [], [{ attackId: 'b1' }], [{ attackId: 'b1' }], 30_000), false, 'Angreifer noch unterwegs');
+  assert.equal(pvpBattleJustEnded(seen, [], [{ attackId: 'b1' }], [], 40_000), true, 'Warnung verschwunden: Kampf vorbei');
 });

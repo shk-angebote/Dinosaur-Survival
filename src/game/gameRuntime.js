@@ -14,7 +14,7 @@ import { clampMapCenter } from '../worldCameraBounds';
 import { tm } from '../shared/mailI18n';
 import { watchTranslation } from '../shared/domI18n';
 import { isSettlementActionAvailable } from '../shared/settlementActions';
-import { advancePvpMarch, syncPvpMarches } from '../shared/pvpMarches.ts';
+import { advancePvpMarch, pvpBattleJustEnded, syncPvpMarches } from '../shared/pvpMarches.ts';
 import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules';
 import { rallyTroopDelta } from '../shared/rallyReturn';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
@@ -18586,6 +18586,7 @@ export function initGameRuntime(hooks = {}) {
         // Eingehende Angriffe, für die die rote Warnung läuft
         let pvpIncoming = [];
         const pvpWarned = new Set();
+        const pvpReported = new Set();
 
         /** Holt eigene und eingehende Angriffe vom Server; er ist maßgeblich. */
         async function refreshPvp() {
@@ -18594,6 +18595,8 @@ export function initGameRuntime(hooks = {}) {
           const now = gameNow();
           const before = (state.worldMarches || []).filter((m) => m.kind === 'pvp').map((m) => m.id).join();
           state.worldMarches = syncPvpMarches(state.worldMarches || [], resp.own, now);
+          // Nach einem Kampf den Bericht sofort holen, nicht erst beim minütlichen Postfach-Abgleich.
+          if (pvpBattleJustEnded(pvpReported, resp.own, pvpIncoming, resp.incoming, now)) window.DinoMultiplayer?.syncMailbox?.();
           pvpIncoming = resp.incoming;
           pvpMinBonfire = resp.minBonfire;
           for (const a of pvpIncoming) {

@@ -61,3 +61,24 @@ export function pvpMarch(a: PvpOwnAttackDTO, now: number): PvpMarch {
 export function syncPvpMarches<T extends { id: string; kind?: string }>(marches: readonly T[], own: readonly PvpOwnAttackDTO[], now: number): (T | PvpMarch)[] {
   return [...marches.filter((m) => m.kind !== 'pvp'), ...own.filter((a) => a.returnsAt > now).map((a) => pvpMarch(a, now))];
 }
+
+/**
+ * Ist seit der letzten Abfrage ein Kampf zu Ende gegangen? Dann liegt ein neuer Bericht auf dem Server.
+ * Eigener Angriff: kurz nach der Ankunft (der Server rechnet im 3-Sekunden-Takt).
+ * Angriff auf uns: sobald er nicht mehr als anrückend gemeldet wird.
+ */
+export function pvpBattleJustEnded(
+  seen: Set<string>,
+  own: { attackId: string; arrivesAt: number }[],
+  incomingBefore: { attackId: string }[],
+  incoming: { attackId: string }[],
+  now: number
+): boolean {
+  const still = new Set(incoming.map((a) => a.attackId));
+  const ended = [
+    ...own.filter((a) => now >= a.arrivesAt + 4000),
+    ...incomingBefore.filter((a) => !still.has(a.attackId)),
+  ].filter((a) => !seen.has(a.attackId));
+  for (const a of ended) seen.add(a.attackId);
+  return ended.length > 0;
+}
