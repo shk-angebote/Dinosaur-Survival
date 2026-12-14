@@ -75,14 +75,15 @@ test('Stärke: VIP-Bonus aus dem Buch erhöht die Stärke', () => {
   assert.ok(vip.power > plain.power);
 });
 
-test('Eigener Rallye-Anteil ist auf die Marschgröße der drei stärksten freien Helden begrenzt', () => {
-  const big = () => ledger(tiers({ 1: 5000 }));
-  const ask = (n: number, l = big()) => evaluateRallySquad(l, { slinger: n, rider: 0, clubber: 0 }, NONE, target);
+test('Eigener Rallye-Anteil richtet sich nach den mitgeschickten Helden', () => {
+  const l = ledger(tiers({ 1: 5000 }), { heroes: { rexar: { unlocked: true, level: 1, stars: 1, skills: { pvp: [1, 1, 1], pve: [3, 1, 1] } } } });
+  const ask = (n: number, heroes: string[] = []) => evaluateRallySquad(l, { slinger: n, rider: 0, clubber: 0 }, NONE, target, heroes) as any;
   assert.equal(ask(300).ok, true);
-  const over = ask(301) as any;
-  assert.equal(over.code, 'march_size');
-  assert.match(over.error, /höchstens 300/);
-  const withHero = ledger(tiers({ 1: 5000 }), { heroes: { rexar: { unlocked: true, level: 1, stars: 1 } } });
-  assert.equal(ask(1100, withHero).ok, true);
-  assert.equal(ask(1101, withHero).ok, false);
+  assert.equal(ask(301).code, 'march_size');
+  assert.match(ask(301).error, /höchstens 300/);
+  assert.equal(ask(1100, ['rexar']).ok, true);
+  assert.equal(ask(1101, ['rexar']).ok, false);
+  assert.equal(ask(300, ['rexar']).leadSkillPct, 4);
+  assert.ok(ask(300, ['rexar']).power > ask(300).power);
+  assert.equal(ask(1, ['mira']).code, 'invalid_heroes');
 });

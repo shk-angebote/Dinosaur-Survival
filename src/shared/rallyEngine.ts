@@ -5,6 +5,7 @@
  */
 
 import { isLateJoiner, participantReturnAt } from './rallyJoin.ts';
+import { rallySkillPct } from './rallyHeroes.ts';
 import type { ResourceKey, TroopKey } from './apiTypes';
 import { getTroopDisplayMeta } from './i18n';
 
@@ -45,6 +46,12 @@ export interface RallyParticipantDTO {
   backCutMs?: number;
   from?: { tileX: number; tileY: number };
   playerId: string;
+  /** Mitgeschickte Helden; der erste ist der Startheld. Werte setzt der Server (shared/rallyHeroes.ts). */
+  heroIds?: string[];
+  heroNames?: string[];
+  skillPct?: number;
+  leadSkillPct?: number;
+  leadHeroPower?: number;
   /** Vom Server gesetzt: die Soldaten bleiben im Dorf-Bestand und sind bis zur Abholung gebunden. */
   reserved?: boolean;
   /** Vom Server gesetzt: Anteil der Verluste nach der Forschung „Schildwall“ (0.7 = 30 % weniger). */
@@ -648,7 +655,9 @@ export function evaluateRallyCombat(
     return pwr;
   });
 
-  const ratio = totalRallyPower / targetPower;
+  // Heldenfähigkeiten stärken die ganze Rally; die Beute teilt sich weiter nach Marschstärke
+  const boostedPower = Math.round(totalRallyPower * (1 + rallySkillPct(rally.participants, rally.leaderId) / 100));
+  const ratio = boostedPower / targetPower;
   const victory = ratio >= 1.0;
 
   // Gesamtverlustrate deterministisch und fair skaliert
@@ -718,7 +727,7 @@ export function evaluateRallyCombat(
 
   const battleResult: RallyBattleResultDTO = {
     victory,
-    totalRallyPower,
+    totalRallyPower: boostedPower,
     targetPower,
     lossRate,
     battleTimestamp: nowMs,

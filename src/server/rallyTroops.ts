@@ -8,7 +8,9 @@ import { computeRallyTroopPower, sanitizeRallyTroops, type RallyDTO, type RallyP
 import { TROOP_RULES, TROOP_TIER_RULES, TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
 import { homeTroops, vipTroopPowerPct } from './economyCombat.ts';
 import { awayHeroes, awayTroops, type Reservation } from './economyGather.ts';
-import { marchSizeError, rallyShareCapacity } from '../shared/marchSize.ts';
+import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
+import { MAX_SQUAD_HEROES } from '../shared/combatPower.ts';
+import { rallyHeroInfo, type RallyHeroInfo } from '../shared/rallyHeroes.ts';
 import { queueCasualties } from './economyTroops.ts';
 
 /** Die Rallye benennt Truppenarten anders als das Dorf. */
@@ -16,14 +18,16 @@ const RALLY_KEY: Record<TroopType, keyof RallyTroopsDTO> = { slinger: 'slinger',
 
 export function rallyReservation(rallies: Iterable<RallyDTO>, uid: string): Reservation {
   const troops: Record<TroopType, number> = { slinger: 0, clubman: 0, dinorider: 0 };
+  const heroIds: string[] = [];
   for (const rally of rallies) {
     for (const p of rally.participants) {
       if (p.playerId !== uid || !p.reserved || p.claimed) continue;
+      heroIds.push(...(p.heroIds ?? []));
       const own = sanitizeRallyTroops(p.troops);
       for (const t of TROOP_TYPES) troops[t] += own[RALLY_KEY[t]];
     }
   }
-  return { heroIds: [], troops };
+  return { heroIds, troops };
 }
 
 export function mergeReservations(a: Reservation, b: Reservation): Reservation {
@@ -32,9 +36,9 @@ export function mergeReservations(a: Reservation, b: Reservation): Reservation {
   return { heroIds: [...a.heroIds, ...b.heroIds], troops };
 }
 
-export type RallySquadCheck = { ok: true; troops: RallyTroopsDTO; power: number } | { ok: false; code: string; error: string };
+export type RallySquadCheck = ({ ok: true; troops: RallyTroopsDTO; power: number; heroIds: string[] } & RallyHeroInfo) | { ok: false; code: string; error: string };
 
-export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown, reserved: Reservation, target: RallyTargetDTO): RallySquadCheck {
+export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown, reserved: Reservation, target: RallyTargetDTO, heroIdsRaw: unknown = []): RallySquadCheck {
   if (!ledger.troops) return { ok: false, code: 'no_ledger_data', error: 'Truppen sind noch nicht abgeglichen.' };
   const troops = sanitizeRallyTroops(troopsRaw as Partial<RallyTroopsDTO>);
   const home = homeTroops(ledger);
@@ -53,9 +57,18 @@ export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown,
     unitPower[key] = Math.round((home[t] > 0 ? sum / home[t] : TROOP_RULES[t].powerPerUnit) * factors[t]);
   }
   if (troops.slinger + troops.rider + troops.clubber <= 0) return { ok: false, code: 'no_squad', error: 'Mindestens 1 Einheit erforderlich.' };
-  const limit = rallyShareCapacity(ledger.heroes ?? {}, awayHeroes(ledger, reserved), (id) => Boolean(ledger.inputs?.completedTechs?.includes(id)));
+  const heroIds = Array.isArray(heroIdsRaw) ? heroIdsRaw.filter((x): x is string => typeof x === 'string') : [];
+  const away = awayHeroes(ledger, reserved);
+  if (heroIds.length > MAX_SQUAD_HEROES || new Set(heroIds).size !== heroIds.length || heroIds.some((id) => !ledger.heroes?.[id]?.unlocked || away.has(id))) {
+    return { ok: false, code: 'invalid_heroes', error: 'Ein Held ist nicht verfügbar.' };
+  }
+  // Die Marschgröße richtet sich nach den mitgeschickten Helden
+  const limit = marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id)));
   if (troops.slinger + troops.rider + troops.clubber > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
-  return { ok: true, troops, power: computeRallyTroopPower(troops, { unitPower, bonusPct: vipTroopPowerPct(ledger), target }) };
+  const info = rallyHeroInfo(heroIds, ledger.heroes ?? {}, ledger.gear, ledger.inputs?.completedTechs ?? [], 'pve');
+  const vip = vipTroopPowerPct(ledger);
+  const power = computeRallyTroopPower(troops, { unitPower, bonusPct: vip, target }) + Math.round(info.heroBase * (1 + vip / 100));
+  return { ok: true, troops, power, heroIds, ...info };
 }
 
 /**

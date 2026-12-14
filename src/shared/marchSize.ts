@@ -33,14 +33,6 @@ export function marchCapacity(heroIds: readonly string[], heroes: MarchHeroes, h
   return Math.round(sum * (1 + researchBonus(hasTech).march));
 }
 
-/** Eigener Anteil an einer Rallye: Rallyes haben keine Heldenauswahl, es zählen die drei stärksten freien Helden. */
-export function rallyShareCapacity(heroes: MarchHeroes, awayHeroIds: ReadonlySet<string>, hasTech: HasTech): number {
-  const best = Object.keys(heroes)
-    .filter((id) => !awayHeroIds.has(id))
-    .sort((a, b) => heroMarchCapacity(b, heroes[b]) - heroMarchCapacity(a, heroes[a]));
-  return marchCapacity(best.slice(0, MAX_MARCH_HEROES), heroes, hasTech);
-}
-
 /** Gesamtgröße einer selbst gestarteten Rallye. */
 export function rallyCapacity(hasTech: HasTech): number {
   return RALLY_BASE + researchBonus(hasTech).rally;

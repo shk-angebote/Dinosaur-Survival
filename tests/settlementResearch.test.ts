@@ -4,7 +4,7 @@ import { tm } from '../src/shared/mailI18n.ts';
 import { RESEARCH_RULES } from '../src/shared/researchRules.ts';
 import { researchBonus, researchTreeOf } from '../src/shared/researchTree.ts';
 import { researchText } from '../src/shared/i18nResearch.ts';
-import { fitTroops, marchCapacity, rallyCapacity, rallyShareCapacity, heroMarchCapacity } from '../src/shared/marchSize.ts';
+import { fitTroops, marchCapacity, rallyCapacity, heroMarchCapacity } from '../src/shared/marchSize.ts';
 import { getTroopMaxBatchSize, getTroopTrainingCost, getTroopTrainingDurationSec, getTroopUpgradeCost } from '../src/shared/troopRules.ts';
 import { calcHealing, calcInfirmaryCapacity } from '../src/shared/healRules.ts';
 
@@ -42,8 +42,6 @@ test('Rallye-Größe wächst von 20.000 auf 150.000; der eigene Anteil zählt di
   assert.equal(rallyCapacity(has()), 20000);
   assert.equal(rallyCapacity(has(...upTo('set_rally', 5))), 150000);
   const heroes = { krag: hero(), valkor: hero(), zara: hero(), rexar: hero() };
-  assert.equal(rallyShareCapacity(heroes, new Set(), has()), 300 + 800 + 500 + 500);
-  assert.equal(rallyShareCapacity(heroes, new Set(['rexar']), has()), 300 + 500 + 500 + 300);
 });
 
 test('Ausbildung wird größer, schneller und günstiger', () => {

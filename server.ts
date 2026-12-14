@@ -3556,11 +3556,26 @@ async function startServer() {
     return 1 + researchBonus((id) => done.includes(id)).marchSpeed;
   };
 
-  const checkRallySquad = (uid: string, troops: unknown, target: RallyTargetDTO) => {
+  /** Helden-Angaben eines Teilnehmers aus dem geprüften Trupp; Namen nur zur Anzeige. */
+  const rallyHeroFields = (squad: { ok: boolean } | null, names: unknown) =>
+    squad && squad.ok
+      ? (() => {
+          const s = squad as Extract<ReturnType<typeof evaluateRallySquad>, { ok: true }>;
+          return {
+            heroIds: s.heroIds,
+            heroNames: s.heroIds.map((id, i) => sanitizeText(Array.isArray(names) ? names[i] : '', 28) || id),
+            skillPct: s.skillPct,
+            leadSkillPct: s.leadSkillPct,
+            leadHeroPower: s.leadHeroPower,
+          };
+        })()
+      : {};
+
+  const checkRallySquad = (uid: string, troops: unknown, target: RallyTargetDTO, heroIds?: unknown) => {
     if (!ECONOMY_AUTHORITY) return null;
     const ledger = worldStore.getEconomyLedger(uid);
     return ledger
-      ? evaluateRallySquad(ledger, troops, troopReservation(uid), target)
+      ? evaluateRallySquad(ledger, troops, troopReservation(uid), target, heroIds)
       : ({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.' } as const);
   };
 
@@ -3616,7 +3631,7 @@ async function startServer() {
       nowMs + 15000,
       Math.min(nowMs + 30 * 60 * 1000, Math.floor(Number(body.gatherEndsAt || nowMs + 180000)))
     );
-    const squad = checkRallySquad(identity.uid, cleanTroops, target);
+    const squad = checkRallySquad(identity.uid, cleanTroops, target, firstPart.heroIds);
     if (squad && !squad.ok) {
       res.status(409).json({ ok: false, code: squad.code, error: squad.error });
       return;
@@ -3634,6 +3649,7 @@ async function startServer() {
       claimed: false,
       reserved: true,
       lossFactor: lossFactor(worldStore.getEconomyLedger(identity.uid)?.inputs.completedTechs),
+      ...rallyHeroFields(squad, firstPart.heroNames),
     };
     const rally: RallyDTO = {
       rallyId,
@@ -3697,7 +3713,7 @@ async function startServer() {
       res.status(409).json({ ok: false, error: 'Maximale Rally-Kapazität überschritten.' });
       return;
     }
-    const squad = checkRallySquad(identity.uid, cleanTroops, rally.target);
+    const squad = checkRallySquad(identity.uid, cleanTroops, rally.target, body.participant?.heroIds);
     if (squad && !squad.ok) {
       res.status(409).json({ ok: false, code: squad.code, error: squad.error });
       return;
@@ -3710,6 +3726,7 @@ async function startServer() {
       power: squad ? squad.power : Math.max(1, Math.round(Number(body.participant?.power || computeRallyTroopPower(cleanTroops)))),
       reserved: true,
       lossFactor: lossFactor(worldStore.getEconomyLedger(identity.uid)?.inputs.completedTechs),
+      ...rallyHeroFields(squad, body.participant?.heroNames),
       joinedAt: nowMs,
       claimed: false,
       // Erst zum Starter laufen; wer nach Ablauf der Sammelzeit ankommt, wird heimgeschickt
