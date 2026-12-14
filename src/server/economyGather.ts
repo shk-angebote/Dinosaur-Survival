@@ -6,6 +6,7 @@
  *   in der gemeinsamen Sammelstellen-Welt. Die Zusatzbeute wird beim Start gewürfelt.
  * - Rohstoffe und Zusatzbeute werden erst bei `gather_collect` gutgeschrieben, frühestens bei der Rückkehr, genau einmal.
  */
+import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
 import type { EconomyLedgerDTO, GatherJobDTO } from '../shared/apiTypes.ts';
 import { TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
 import { heroRoleLabel, huntSquadPower } from '../shared/combatPower.ts';
@@ -141,6 +142,8 @@ export function startGather(
   }
   const soldiers = TROOP_TYPES.reduce((a, t) => a + wanted[t], 0);
   if (ids.length === 0 && soldiers === 0) return { ok: false, code: 'no_squad', error: 'Wähle mindestens einen Helden oder Soldaten.' };
+  const limit = marchCapacity(ids, ledger.heroes, (id) => ledger.inputs.completedTechs.includes(id));
+  if (soldiers > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
 
   const travelSec = Math.max(MIN_GATHER_TRAVEL_SEC, Math.min(MAX_GATHER_TRAVEL_SEC, Math.floor(num(req.travelSec, MIN_GATHER_TRAVEL_SEC))));
   const arriveAt = nowMs + travelSec * 1000;

@@ -55,6 +55,8 @@ const EMPTY_RALLY_TROOP_SNAPSHOT: RallyTroopSnapshot = {
   inRally: { slinger: 0, rider: 0, clubber: 0 },
   unitPower: { slinger: 10, rider: 22, clubber: 12 },
   vipPowerPct: 0,
+  marchLimit: 0,
+  rallyCapacity: 0,
   infirmaryLevel: 0,
   graveyardLevel: 0,
 };

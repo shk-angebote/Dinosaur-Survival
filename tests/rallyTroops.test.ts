@@ -74,3 +74,15 @@ test('Stärke: VIP-Bonus aus dem Buch erhöht die Stärke', () => {
   assert.ok(plain.ok && vip.ok);
   assert.ok(vip.power > plain.power);
 });
+
+test('Eigener Rallye-Anteil ist auf die Marschgröße der drei stärksten freien Helden begrenzt', () => {
+  const big = () => ledger(tiers({ 1: 5000 }));
+  const ask = (n: number, l = big()) => evaluateRallySquad(l, { slinger: n, rider: 0, clubber: 0 }, NONE, target);
+  assert.equal(ask(300).ok, true);
+  const over = ask(301) as any;
+  assert.equal(over.code, 'march_size');
+  assert.match(over.error, /höchstens 300/);
+  const withHero = ledger(tiers({ 1: 5000 }), { heroes: { rexar: { unlocked: true, level: 1, stars: 1 } } });
+  assert.equal(ask(1100, withHero).ok, true);
+  assert.equal(ask(1101, withHero).ok, false);
+});

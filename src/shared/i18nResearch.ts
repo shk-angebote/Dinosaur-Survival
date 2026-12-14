@@ -17,6 +17,15 @@ const NAMES: Record<string, string[]> = {
   eco_study: ['Forscherwissen', 'Lore of study', 'Araştırma bilgisi', 'Savoir des anciens', 'Wiedza badaczy', 'Onderzoekskennis', '연구 지식', '钻研之学'],
   eco_harvest: ['Reiche Ernte', 'Rich harvest', 'Bereketli hasat', 'Riche moisson', 'Obfite żniwa', 'Rijke oogst', '풍성한 수확', '丰收'],
   eco_caravan: ['Große Karawanen', 'Great caravans', 'Büyük kervanlar', 'Grandes caravanes', 'Wielkie karawany', 'Grote karavanen', '대상단', '大商队'],
+  set_train_speed: ['Drill', 'Drill', 'Talim', 'Exercice', 'Musztra', 'Exercitie', '훈련법', '操练'],
+  set_train_cost: ['Sparsame Ausrüstung', 'Thrifty outfitting', 'Tutumlu donanım', 'Équipement économe', 'Oszczędny rynsztunek', 'Zuinige uitrusting', '절약 무장', '节俭装备'],
+  set_batch: ['Musterung', 'Muster', 'Asker toplama', 'Levée', 'Pobór', 'Monstering', '징집', '征募'],
+  set_heal_speed: ['Kräuterkunde', 'Herb lore', 'Ot bilgisi', 'Herboristerie', 'Zielarstwo', 'Kruidenkunde', '약초학', '草药学'],
+  set_beds: ['Krankenlager', 'Sickbeds', 'Hasta yatakları', 'Lits de soins', 'Łoża chorych', 'Ziekenbedden', '병상', '病床'],
+  set_march: ['Heerführung', 'Command', 'Komuta', 'Commandement', 'Dowodzenie', 'Legerleiding', '통솔', '统帅'],
+  set_rally: ['Stammesruf', 'Tribal call', 'Kabile çağrısı', 'Appel des tribus', 'Zew plemion', 'Stamroep', '부족의 부름', '部落号召'],
+  set_host: ['Große Heerschar', 'Great host', 'Büyük ordu', 'Grande armée', 'Wielka armia', 'Grote legerschare', '대군', '大军'],
+  set_springs: ['Heilquellen', 'Healing springs', 'Şifalı kaynaklar', 'Sources guérisseuses', 'Lecznicze źródła', 'Helende bronnen', '치유의 샘', '疗愈之泉'],
 };
 
 const EFFECTS: Record<string, string[]> = {
@@ -29,6 +38,15 @@ const EFFECTS: Record<string, string[]> = {
   eco_study: ['+{p} % Forschungstempo', '+{p}% research speed', '+%{p} araştırma hızı', '+{p} % de vitesse de recherche', '+{p}% tempa badań', '+{p}% onderzoekssnelheid', '연구 속도 +{p}%', '研究速度+{p}%'],
   eco_harvest: ['+20 % Fleisch, Holz, Stein und Fell', '+20% meat, wood, stone and hide', '+%20 et, odun, taş ve post', '+20 % de viande, bois, pierre et fourrure', '+20% mięsa, drewna, kamienia i skór', '+20% vlees, hout, steen en vacht', '고기·나무·돌·가죽 +20%', '肉、木材、石头、毛皮+20%'],
   eco_caravan: ['+25 % Sammeltempo und Tragkraft', '+25% gathering speed and carry capacity', '+%25 toplama hızı ve taşıma kapasitesi', '+25 % de vitesse de récolte et de transport', '+25% tempa zbierania i udźwigu', '+25% verzamelsnelheid en draagkracht', '채집 속도·적재량 +25%', '采集速度与负重+25%'],
+  set_train_speed: ['+{p} % Ausbildungstempo', '+{p}% training speed', '+%{p} eğitim hızı', '+{p} % de vitesse d’entraînement', '+{p}% tempa szkolenia', '+{p}% trainingssnelheid', '훈련 속도 +{p}%', '训练速度+{p}%'],
+  set_train_cost: ['-{p} % Kosten beim Ausbilden', '-{p}% training cost', 'Eğitim maliyeti -%{p}', '-{p} % de coût d’entraînement', '-{p}% kosztu szkolenia', '-{p}% trainingskosten', '훈련 비용 -{p}%', '训练费用-{p}%'],
+  set_batch: ['+{p} % Truppen je Ausbildung', '+{p}% troops per training batch', 'Eğitim başına +%{p} asker', '+{p} % de troupes par entraînement', '+{p}% wojska na szkolenie', '+{p}% troepen per training', '1회 훈련 병력 +{p}%', '每次训练兵力+{p}%'],
+  set_heal_speed: ['+{p} % Heiltempo im Krankenzelt', '+{p}% healing speed', '+%{p} iyileştirme hızı', '+{p} % de vitesse de soin', '+{p}% tempa leczenia', '+{p}% geneessnelheid', '치료 속도 +{p}%', '治疗速度+{p}%'],
+  set_beds: ['+{p} % Betten im Krankenzelt', '+{p}% infirmary beds', 'Revirde +%{p} yatak', '+{p} % de lits à l’infirmerie', '+{p}% łóżek w lazarecie', '+{p}% bedden in de ziekentent', '병상 +{p}%', '病床+{p}%'],
+  set_march: ['+{p} % Marschgröße', '+{p}% march size', '+%{p} yürüyüş büyüklüğü', '+{p} % de taille de marche', '+{p}% wielkości marszu', '+{p}% marsgrootte', '행군 규모 +{p}%', '行军规模+{p}%'],
+  set_rally: ['+{p} Plätze in deinen Rallyes', '+{p} places in your rallies', 'Seferlerine +{p} yer', '+{p} places dans tes ralliements', '+{p} miejsc w twoich rajdach', '+{p} plaatsen in jouw rallies', '내 집결 정원 +{p}', '你的集结名额+{p}'],
+  set_host: ['+25 % Marschgröße', '+25% march size', '+%25 yürüyüş büyüklüğü', '+25 % de taille de marche', '+25% wielkości marszu', '+25% marsgrootte', '행군 규모 +25%', '行军规模+25%'],
+  set_springs: ['+25 % Heiltempo und Betten', '+25% healing speed and beds', '+%25 iyileştirme hızı ve yatak', '+25 % de vitesse de soin et de lits', '+25% tempa leczenia i łóżek', '+25% geneessnelheid en bedden', '치료 속도·병상 +25%', '治疗速度与病床+25%'],
 };
 
 export const RESEARCH_TREE_IDS: string[] = [
@@ -42,7 +60,9 @@ export function researchText(id: string, lang: LanguageCode): { name: string; ef
   const key = line?.key ?? id;
   if (!NAMES[key]) return null;
   const col = Math.max(0, ORDER.indexOf(lang));
-  const effect = EFFECTS[key][col].replace('{p}', String(Math.round((line?.perLevel ?? 0) * 100)));
+  const per = line?.perLevel ?? 0;
+  const value = line?.effect === 'rally' ? new Intl.NumberFormat(ORDER[col]).format(per) : String(Math.round(per * 100));
+  const effect = EFFECTS[key][col].replace('{p}', value);
   const name = line ? `${NAMES[key][col]} ${id.slice(key.length + 1)}/${RESEARCH_LEVELS}` : NAMES[key][col];
   // Keine eigene Beschreibung: das Detailfenster zeigt die Wirkung schon an
   return { name, effect, detail: '' };

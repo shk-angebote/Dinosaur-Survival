@@ -218,6 +218,8 @@ export interface RallyTroopSnapshot {
   inRally: RallyTroopsDTO;
   unitPower: RallyTroopsDTO;
   vipPowerPct: number;
+  marchLimit: number;
+  rallyCapacity: number;
   infirmaryLevel: number;
   graveyardLevel: number;
 }

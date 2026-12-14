@@ -245,3 +245,4 @@ Grundlagen
 Stufenforschungen
 Große Forschungen
 Diese Forschungen kommen mit der nächsten Etappe.
+Marschgröße: 5 von 5 Soldaten

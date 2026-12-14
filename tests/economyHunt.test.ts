@@ -18,7 +18,8 @@ function blob(over: Record<string, unknown> = {}) {
     ember: 80, morale: 100,
     pop: { total: 10, growthProgress: 0, injured: 0, injuryHealsAt: 0 },
     buildings: { bonfire: { level: 5, workers: 0 }, marketplace: { level: 2, workers: 0 } },
-    economyInputs: structuredClone(NEUTRAL_INPUTS),
+    // 400 Soldaten ohne Helden brauchen die Marschforschung (Grenze 300 → 450)
+    economyInputs: { ...structuredClone(NEUTRAL_INPUTS), completedTechs: ['set_march_1', 'set_march_2', 'set_march_3', 'set_march_4', 'set_march_5', 'set_host'] },
     sapphires: 10, inventory: { bones: 1 }, vipPoints: 0,
     troopTiers: { slinger: { 1: 400 }, clubman: {}, dinorider: {} },
     heroes: { zara: { unlocked: true, level: 1, stars: 1 } },
@@ -130,4 +131,13 @@ test('Speichern/Laden übersteht', () => {
   assert.equal(back!.world!.hunts.length, 1);
   assert.equal(back!.world!.stamina, 75);
   assert.equal(sanitizeWorld(null, T0).stamina, 120);
+});
+
+test('Marschgröße: mehr Soldaten als die Helden führen können wird abgelehnt', () => {
+  const tooMany = cmd(first({ troopTiers: { slinger: { 1: 900 }, clubman: {}, dinorider: {} }, economyInputs: structuredClone(NEUTRAL_INPUTS) }), hunt({ huntTroops: { slinger: 301 } }));
+  assert.equal(tooMany.response.ok, false);
+  assert.equal(tooMany.response.code, 'march_size');
+  assert.match(tooMany.response.error, /höchstens 300/);
+  // Zara (episch) führt zusätzlich 500
+  assert.equal(cmd(first({ troopTiers: { slinger: { 1: 900 }, clubman: {}, dinorider: {} }, economyInputs: structuredClone(NEUTRAL_INPUTS) }), hunt({ huntTroops: { slinger: 800 }, itemIds: ['zara'] })).response.ok, true);
 });

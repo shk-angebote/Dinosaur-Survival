@@ -33,17 +33,26 @@ Große Einzelforschungen am Ende: **40 Tage**, Zelt Stufe 20, 60.000 Holz, 45.00
 
 Die sieben alten Forschungen liegen als Einzelforschungen im Wirtschaftsbaum und bleiben erledigt.
 
-## Etappe 2: Siedlung (offen)
+## Etappe 2: Siedlung (umgesetzt)
 
-Schneller und günstiger ausbilden, mehr Truppen je Ausbildung, schneller heilen, mehr Lazarettbetten,
-größere Märsche, größere Rallyes. Zwei große Einzelforschungen, z. B. „Große Heerschar“ (Märsche +25 %).
+| Forschung | Wirkung je Stufe |
+|---|---|
+| Drill | +8 % Ausbildungstempo |
+| Sparsame Ausrüstung | −4 % Kosten beim Ausbilden und Aufwerten |
+| Musterung | +8 % Truppen je Ausbildung |
+| Kräuterkunde | +8 % Heiltempo |
+| Krankenlager | +10 % Betten im Krankenzelt |
+| Heerführung | +5 % Marschgröße |
+| Stammesruf | +26.000 Plätze in eigenen Rallyes |
+| **Große Heerschar** (groß) | +25 % Marschgröße (nach Heerführung und Stammesruf Stufe 5) |
+| **Heilquellen** (groß) | +25 % Heiltempo und Betten (nach Kräuterkunde und Krankenlager Stufe 5) |
 
-**Marschgröße (neu, Entscheidung des Auftraggebers):** Grundwert 300 ohne Helden, dazu je Held
-(höchstens 3): selten 300 bis rund 830, episch 500 bis rund 1.400, legendär 800 bis rund 2.200
-(nach Stufe und Sternen). Forschung bis +50 %. Gilt für Jagd, Sammeln und den eigenen Anteil an einer
-Rally, nicht für den Vulkan.
+**Marschgröße** (`src/shared/marchSize.ts`): Grundwert 300 ohne Helden, dazu je Held (höchstens 3)
+selten 300 (+6 je Heldenstufe), episch 500 (+10), legendär 800 (+16), jeder weitere Stern +10 %.
+Forschung bis +50 %. Gilt für Jagd, Sammeln und den eigenen Anteil an einer Rallye, nicht für den Vulkan.
+Rallyes haben keine Heldenauswahl: es zählen die drei stärksten Helden, die nicht unterwegs sind.
 
-**Rallye-Größe:** Start 20.000, durch Forschung bis 150.000 (heute fest 150.000).
+**Rallye-Größe:** Start 20.000, durch „Stammesruf“ bis 150.000.
 
 ## Etappe 3: Schlacht (offen)
 

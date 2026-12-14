@@ -6,7 +6,8 @@ import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
 import { computeRallyTroopPower, sanitizeRallyTroops, type RallyDTO, type RallyParticipantOutcomeDTO, type RallyTargetDTO, type RallyTroopsDTO } from '../shared/rallyEngine.ts';
 import { TROOP_RULES, TROOP_TIER_RULES, TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
 import { homeTroops, vipTroopPowerPct } from './economyCombat.ts';
-import { awayTroops, type Reservation } from './economyGather.ts';
+import { awayHeroes, awayTroops, type Reservation } from './economyGather.ts';
+import { marchSizeError, rallyShareCapacity } from '../shared/marchSize.ts';
 import { queueCasualties } from './economyTroops.ts';
 
 /** Die Rallye benennt Truppenarten anders als das Dorf. */
@@ -50,6 +51,8 @@ export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown,
     unitPower[key] = home[t] > 0 ? Math.round(sum / home[t]) : TROOP_RULES[t].powerPerUnit;
   }
   if (troops.slinger + troops.rider + troops.clubber <= 0) return { ok: false, code: 'no_squad', error: 'Mindestens 1 Einheit erforderlich.' };
+  const limit = rallyShareCapacity(ledger.heroes ?? {}, awayHeroes(ledger, reserved), (id) => Boolean(ledger.inputs?.completedTechs?.includes(id)));
+  if (troops.slinger + troops.rider + troops.clubber > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
   return { ok: true, troops, power: computeRallyTroopPower(troops, { unitPower, bonusPct: vipTroopPowerPct(ledger), target }) };
 }
 

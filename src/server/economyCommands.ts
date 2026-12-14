@@ -643,6 +643,7 @@ function runEconomyCommand(
     const type = command.troopType;
     if (!isTroopType(type)) return reject(ledger, completed, nowMs, 'invalid_troop', 'Unbekannter Truppentyp.');
     const bLvl = ledger.buildings[type]?.level ?? 0;
+    const techs = ledger.inputs.completedTechs;
 
     if (command.type === 'troop_train' || command.type === 'troop_upgrade') {
       if (bLvl <= 0) return reject(ledger, completed, nowMs, 'no_barracks', 'Kaserne noch nicht errichtet.');
@@ -655,9 +656,9 @@ function runEconomyCommand(
       let fromTier = 0;
       let count: number;
       if (command.type === 'troop_train') {
-        count = Math.min(wanted, getTroopMaxBatchSize(type, bLvl));
-        cost = getTroopTrainingCost(type, count, bLvl);
-        const dur = getTroopTrainingDurationSec(type, count, bLvl);
+        count = Math.min(wanted, getTroopMaxBatchSize(type, bLvl, techs));
+        cost = getTroopTrainingCost(type, count, bLvl, techs);
+        const dur = getTroopTrainingDurationSec(type, count, bLvl, techs);
         job = { troopType: type, count, mode: 'train', toTier: maxTier, startedAt: nowMs, endsAt: nowMs + dur * 1000 };
       } else {
         if (maxTier <= 1) return reject(ledger, completed, nowMs, 'no_upgrade', 'Aufwerten erst ab Kaserne Stufe 2.');
@@ -665,9 +666,9 @@ function runEconomyCommand(
         if (!(fromTier >= 1 && fromTier < maxTier)) return reject(ledger, completed, nowMs, 'invalid_tier', 'Ungültige Ausgangsstufe.');
         const avail = troops.tiers[type][fromTier] || 0;
         if (avail <= 0) return reject(ledger, completed, nowMs, 'no_troops_in_tier', 'Keine Soldaten auf dieser Stufe.');
-        count = Math.min(wanted, avail, getTroopUpgradeBatchLimit(type, bLvl));
-        cost = getTroopUpgradeCost(type, fromTier, maxTier, count);
-        const dur = getTroopUpgradeDurationSec(type, fromTier, maxTier, count, bLvl);
+        count = Math.min(wanted, avail, getTroopUpgradeBatchLimit(type, bLvl, techs));
+        cost = getTroopUpgradeCost(type, fromTier, maxTier, count, techs);
+        const dur = getTroopUpgradeDurationSec(type, fromTier, maxTier, count, bLvl, techs);
         job = { troopType: type, count, mode: 'upgrade', fromTier, toTier: maxTier, startedAt: nowMs, endsAt: nowMs + dur * 1000 };
       }
       for (const [res, amt] of Object.entries(cost)) {
@@ -775,7 +776,7 @@ function runEconomyCommand(
         total += plan[tk];
       }
       if (total <= 0) return reject(ledger, completed, nowMs, 'no_wounded', 'Keine Verwundeten zum Heilen.');
-      const calc = calcHealing(total, infirmary.level, infirmary.workers);
+      const calc = calcHealing(total, infirmary.level, infirmary.workers, ledger.inputs.completedTechs);
       for (const [res, amt] of Object.entries(calc.cost)) {
         if ((ledger.resources[res as ResourceKey] ?? 0) + COST_TOLERANCE < amt) {
           return reject(ledger, completed, nowMs, 'cost', 'Nicht genügend Ressourcen.');

@@ -5,6 +5,7 @@
  * dauerhafte Welt-Speicherung und Echtzeit-WebSockets auf Port 3000.
  */
 
+import { rallyCapacity } from './src/shared/marchSize.ts';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -3564,7 +3565,9 @@ async function startServer() {
       return;
     }
     const target = boss.target;
-    const maxCap = DEFAULT_RALLY_MAX_CAPACITY;
+    // Größe der Rallye aus der Forschung des Anführers (Siedlungsbaum "Stammesruf")
+    const leaderTechs = worldStore.getEconomyLedger(identity.uid)?.inputs.completedTechs ?? [];
+    const maxCap = ECONOMY_AUTHORITY ? rallyCapacity((id) => leaderTechs.includes(id)) : DEFAULT_RALLY_MAX_CAPACITY;
     if (totalTroops > maxCap) {
       res.status(400).json({ ok: false, error: 'Truppenanzahl überschreitet Rally-Kapazität.' });
       return;

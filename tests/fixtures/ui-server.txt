@@ -324,3 +324,4 @@ Einen Moment bitte, das Spiel verbindet sich mit dem Spielserver.
 Server nicht erreichbar.
 Server nicht erreichbar. Bitte erneut versuchen.
 Spielserver momentan nicht erreichbar.
+Zu viele Soldaten für diesen Trupp (höchstens 300).

@@ -1,4 +1,5 @@
 /* eslint-disable */
+import { fitTroops, marchCapacity, rallyCapacity, rallyShareCapacity } from '../shared/marchSize';
 import { HUD_ICONS, gameIcon } from './hudIcons';
 import { buildingActions } from './buildingActions';
 import { RESEARCH_GREAT, RESEARCH_LINES, BASE_RESEARCH_IDS, researchBonus, researchLevel, researchTreeOf } from '../shared/researchTree';
@@ -4809,11 +4810,11 @@ export function initGameRuntime(hooks = {}) {
         const upgradeAmountDraft = { slinger: null, clubman: null, dinorider: null };
 
         function getTroopBatchSize(troopType, bLvl) {
-          return TroopRules.getTroopBatchSize(troopType, bLvl);
+          return TroopRules.getTroopBatchSize(troopType, bLvl, state.completedTechs);
         }
 
         function getTroopMaxBatchSize(troopType, bLvl) {
-          return TroopRules.getTroopMaxBatchSize(troopType, bLvl);
+          return TroopRules.getTroopMaxBatchSize(troopType, bLvl, state.completedTechs);
         }
 
         function getSelectedTrainingCount(troopType, bLvl) {
@@ -4828,12 +4829,12 @@ export function initGameRuntime(hooks = {}) {
 
         function getTroopTrainingCost(troopType, count, bLvl) {
           if (!TROOP_DEFS[troopType]) return {};
-          return TroopRules.getTroopTrainingCost(troopType, count, bLvl);
+          return TroopRules.getTroopTrainingCost(troopType, count, bLvl, state.completedTechs);
         }
 
         function getTroopTrainingDurationSec(troopType, count, bLvl) {
           if (!TROOP_DEFS[troopType]) return 30;
-          return TroopRules.getTroopTrainingDurationSec(troopType, count, bLvl);
+          return TroopRules.getTroopTrainingDurationSec(troopType, count, bLvl, state.completedTechs);
         }
 
         function getMaxAffordableTroopCount(troopType, bLvl) {
@@ -4857,7 +4858,7 @@ export function initGameRuntime(hooks = {}) {
 
         // --- SOLDATEN AUFWERTEN (Stufe X -> aktuelle Maximalstufe, stark skalierte Groß-Kontingente) ---
         function getTroopUpgradeBatchLimit(troopType, bLvl) {
-          return TroopRules.getTroopUpgradeBatchLimit(troopType, bLvl);
+          return TroopRules.getTroopUpgradeBatchLimit(troopType, bLvl, state.completedTechs);
         }
 
         function getSelectedUpgradeFromTier(troopType, bLvl) {
@@ -4906,11 +4907,11 @@ export function initGameRuntime(hooks = {}) {
 
         function getTroopUpgradeCost(troopType, fromTier, toTier, count, bLvl) {
           if (!TROOP_DEFS[troopType]) return {};
-          return TroopRules.getTroopUpgradeCost(troopType, fromTier, toTier, count);
+          return TroopRules.getTroopUpgradeCost(troopType, fromTier, toTier, count, state.completedTechs);
         }
 
         function getTroopUpgradeDurationSec(troopType, fromTier, toTier, count, bLvl) {
-          return TroopRules.getTroopUpgradeDurationSec(troopType, fromTier, toTier, count, bLvl);
+          return TroopRules.getTroopUpgradeDurationSec(troopType, fromTier, toTier, count, bLvl, state.completedTechs);
         }
 
         function getMaxAffordableUpgradeCount(troopType, fromTier, bLvl) {
@@ -5194,7 +5195,7 @@ export function initGameRuntime(hooks = {}) {
         /* --- KRANKENZELT, FRIEDHOF, MARKTPLATZ & LAGERHAUS LOGIK --- */
         function getInfirmaryCapacity(lvl) {
           const level = typeof lvl === 'number' ? lvl : (state.buildings.infirmary ? state.buildings.infirmary.level : 0);
-          return calcInfirmaryCapacity(level);
+          return calcInfirmaryCapacity(level, state.completedTechs);
         }
 
         function getTotalInjuredTroops() {
@@ -5226,7 +5227,7 @@ export function initGameRuntime(hooks = {}) {
           const inj = state.injuredTroops || { slinger: 0, clubman: 0, dinorider: 0 };
           const total = getTotalInjuredTroops();
           const bState = state.buildings.infirmary || { level: 0, workers: 0 };
-          const calc = HealRules.calcHealing(total, bState.level, bState.workers || 0);
+          const calc = HealRules.calcHealing(total, bState.level, bState.workers || 0, state.completedTechs);
           return { total, troops: { slinger: inj.slinger || 0, clubman: inj.clubman || 0, dinorider: inj.dinorider || 0 }, cost: calc.cost, durationSec: calc.durationSec };
         }
 
@@ -5260,7 +5261,7 @@ export function initGameRuntime(hooks = {}) {
               if (!resp.ok) return;
               const healed = (resp.troops && resp.troops.heal && resp.troops.heal.troops) || plan.troops;
               const total = (resp.troops && resp.troops.heal && resp.troops.heal.total) || plan.total;
-              payCost(HealRules.calcHealing(total, infLvl, state.buildings.infirmary.workers || 0).cost);
+              payCost(HealRules.calcHealing(total, infLvl, state.buildings.infirmary.workers || 0, state.completedTechs).cost);
               const vinj = state.volcanoInjuredTroops || { slinger: 0, clubman: 0, dinorider: 0 };
               const volcanoTroops = { slinger: 0, clubman: 0, dinorider: 0 };
               state.injuredTroops = state.injuredTroops || { slinger: 0, clubman: 0, dinorider: 0 };
@@ -6651,6 +6652,21 @@ export function initGameRuntime(hooks = {}) {
           };
         }
 
+        /* --- MARSCHGRÖSSE (Forschung Siedlung): Grundwert + Helden, der Server prüft dasselbe --- */
+        const getDraftMarchLimit = (heroIds) => marchCapacity(heroIds || [], state.heroes || {}, hasTech);
+
+        /** Wie viele dieser Art noch in den Entwurf passen (frei im Dorf und unter der Marschgröße). */
+        function getDraftTroopRoom(draft, troopType) {
+          const others = Object.keys(TROOP_DEFS).reduce((sum, k) => (k === troopType ? sum : sum + (draft.troops[k] || 0)), 0);
+          return Math.max(0, Math.min(getAvailableTroopCount(troopType), getDraftMarchLimit(draft.heroIds) - others));
+        }
+
+        function fillDraftTroops(draft) {
+          const avail = {};
+          for (const key of Object.keys(TROOP_DEFS)) avail[key] = getAvailableTroopCount(key);
+          Object.assign(draft.troops, fitTroops(avail, getDraftMarchLimit(draft.heroIds)));
+        }
+
         function toggleHuntDraftHero(heroId) {
           const def = HEROES_LIST.find((h) => h.id === heroId);
           const hState = state.heroes && state.heroes[heroId];
@@ -6690,24 +6706,21 @@ export function initGameRuntime(hooks = {}) {
 
         function adjustHuntDraftTroop(troopType, delta) {
           if (!TROOP_DEFS[troopType]) return;
-          const avail = getAvailableTroopCount(troopType);
           const cur = huntDraft.troops[troopType] || 0;
-          huntDraft.troops[troopType] = Math.max(0, Math.min(avail, cur + delta));
+          huntDraft.troops[troopType] = Math.max(0, Math.min(getDraftTroopRoom(huntDraft, troopType), cur + delta));
           SoundFX.play('tap');
           renderSheet();
         }
 
         function setHuntDraftTroopMax(troopType) {
           if (!TROOP_DEFS[troopType]) return;
-          huntDraft.troops[troopType] = getAvailableTroopCount(troopType);
+          huntDraft.troops[troopType] = getDraftTroopRoom(huntDraft, troopType);
           SoundFX.play('tap');
           renderSheet();
         }
 
         function fillHuntDraftAllTroops() {
-          for (const key of Object.keys(TROOP_DEFS)) {
-            huntDraft.troops[key] = getAvailableTroopCount(key);
-          }
+          fillDraftTroops(huntDraft);
           SoundFX.play('tap');
           renderSheet();
         }
@@ -6763,6 +6776,7 @@ export function initGameRuntime(hooks = {}) {
             clubman: Math.min(getAvailableTroopCount('clubman'), Math.max(0, Math.floor(huntDraft.troops.clubman || 0))),
             dinorider: Math.min(getAvailableTroopCount('dinorider'), Math.max(0, Math.floor(huntDraft.troops.dinorider || 0)))
           };
+          Object.assign(sendTroops, fitTroops(sendTroops, getDraftMarchLimit(validHeroes)));
           const totalSoldiers = sendTroops.slinger + sendTroops.clubman + sendTroops.dinorider;
           if (totalSoldiers <= 0) {
             SoundFX.play('error');
@@ -7265,24 +7279,21 @@ export function initGameRuntime(hooks = {}) {
 
         function adjustGatherDraftTroop(troopType, delta) {
           if (!TROOP_DEFS[troopType]) return;
-          const avail = getAvailableTroopCount(troopType);
           const cur = gatherDraft.troops[troopType] || 0;
-          gatherDraft.troops[troopType] = Math.max(0, Math.min(avail, cur + delta));
+          gatherDraft.troops[troopType] = Math.max(0, Math.min(getDraftTroopRoom(gatherDraft, troopType), cur + delta));
           SoundFX.play('tap');
           renderSheet();
         }
 
         function setGatherDraftTroopMax(troopType) {
           if (!TROOP_DEFS[troopType]) return;
-          gatherDraft.troops[troopType] = getAvailableTroopCount(troopType);
+          gatherDraft.troops[troopType] = getDraftTroopRoom(gatherDraft, troopType);
           SoundFX.play('tap');
           renderSheet();
         }
 
         function fillGatherDraftAllTroops() {
-          for (const key of Object.keys(TROOP_DEFS)) {
-            gatherDraft.troops[key] = getAvailableTroopCount(key);
-          }
+          fillDraftTroops(gatherDraft);
           SoundFX.play('tap');
           renderSheet();
         }
@@ -7346,6 +7357,7 @@ export function initGameRuntime(hooks = {}) {
             clubman: Math.min(getAvailableTroopCount('clubman'), Math.max(0, Math.floor(gatherDraft.troops.clubman || 0))),
             dinorider: Math.min(getAvailableTroopCount('dinorider'), Math.max(0, Math.floor(gatherDraft.troops.dinorider || 0)))
           };
+          Object.assign(sendTroops, fitTroops(sendTroops, getDraftMarchLimit(validHeroes)));
           const totalSoldiers = sendTroops.slinger + sendTroops.clubman + sendTroops.dinorider;
           const usingCombatSquad = validHeroes.length > 0 || totalSoldiers > 0;
           const workersNeeded = usingCombatSquad ? 0 : info.workersNeeded;
@@ -18828,6 +18840,7 @@ export function initGameRuntime(hooks = {}) {
           for (const tk of Object.keys(TROOP_DEFS)) {
             huntDraft.troops[tk] = Math.min(getAvailableTroopCount(tk), Math.max(0, huntDraft.troops[tk] || 0));
           }
+          Object.assign(huntDraft.troops, fitTroops(huntDraft.troops, getDraftMarchLimit(huntDraft.heroIds)));
 
           // 3 Helden-Klassen-Slots (streng max. 1 pro Art: Nahkampf, Tank, Fernkampf)
           const roleSlots = ['Nahkampf', 'Tank', 'Fernkampf'].map((role) => {
@@ -18885,6 +18898,7 @@ export function initGameRuntime(hooks = {}) {
                   <button class="hunt-mini-btn" data-hunt-clear="1" ${totalSelectedSoldiers <= 0 ? 'disabled' : ''}>0</button>
                 </div>
               </div>
+              <p class="sheet-desc march-limit" style="margin:0 0 6px;">Marschgröße: ${totalSelectedSoldiers} von ${getDraftMarchLimit(huntDraft.heroIds)} Soldaten</p>
               <div class="hunt-troop-list">
                 ${Object.values(TROOP_DEFS)
                   .map((td) => {
@@ -18899,8 +18913,8 @@ export function initGameRuntime(hooks = {}) {
                         <div class="hunt-troop-controls">
                           <button class="hunt-mini-btn" data-hunt-troop-delta="${td.id}|-5" ${chosen <= 0 ? 'disabled' : ''}>-5</button>
                           <button class="hunt-mini-btn" data-hunt-troop-delta="${td.id}|-1" ${chosen <= 0 ? 'disabled' : ''}>−</button>
-                          <button class="hunt-mini-btn" data-hunt-troop-delta="${td.id}|1" ${chosen >= avail ? 'disabled' : ''}>+</button>
-                          <button class="hunt-mini-btn" data-hunt-troop-max="${td.id}" ${chosen >= avail ? 'disabled' : ''}>Max</button>
+                          <button class="hunt-mini-btn" data-hunt-troop-delta="${td.id}|1" ${chosen >= getDraftTroopRoom(huntDraft, td.id) ? 'disabled' : ''}>+</button>
+                          <button class="hunt-mini-btn" data-hunt-troop-max="${td.id}" ${chosen >= getDraftTroopRoom(huntDraft, td.id) ? 'disabled' : ''}>Max</button>
                         </div>
                       </div>
                     `;
@@ -19051,6 +19065,7 @@ export function initGameRuntime(hooks = {}) {
           for (const tk of Object.keys(TROOP_DEFS)) {
             gatherDraft.troops[tk] = Math.min(getAvailableTroopCount(tk), Math.max(0, gatherDraft.troops[tk] || 0));
           }
+          Object.assign(gatherDraft.troops, fitTroops(gatherDraft.troops, getDraftMarchLimit(gatherDraft.heroIds)));
 
           const totalAvailSoldiers = Object.keys(TROOP_DEFS).reduce((s, k) => s + getAvailableTroopCount(k), 0);
           const totalSelectedSoldiers = Object.keys(TROOP_DEFS).reduce((s, k) => s + (gatherDraft.troops[k] || 0), 0);
@@ -19237,7 +19252,8 @@ export function initGameRuntime(hooks = {}) {
                     <button class="hunt-mini-btn" data-gather-clear="1" ${totalSelectedSoldiers <= 0 ? 'disabled' : ''}>0</button>
                   </div>
                 </div>
-                <div class="hunt-troop-list">
+                <p class="sheet-desc march-limit" style="margin:0 0 6px;">Marschgröße: ${totalSelectedSoldiers} von ${getDraftMarchLimit(gatherDraft.heroIds)} Soldaten</p>
+              <div class="hunt-troop-list">
                   ${Object.values(TROOP_DEFS)
                     .map((td) => {
                       const avail = getAvailableTroopCount(td.id);
@@ -19251,8 +19267,8 @@ export function initGameRuntime(hooks = {}) {
                           <div class="hunt-troop-controls">
                             <button class="hunt-mini-btn" data-gather-troop-delta="${td.id}|-5" ${chosen <= 0 ? 'disabled' : ''}>-5</button>
                             <button class="hunt-mini-btn" data-gather-troop-delta="${td.id}|-1" ${chosen <= 0 ? 'disabled' : ''}>−</button>
-                            <button class="hunt-mini-btn" data-gather-troop-delta="${td.id}|1" ${chosen >= avail ? 'disabled' : ''}>+</button>
-                            <button class="hunt-mini-btn" data-gather-troop-max="${td.id}" ${chosen >= avail ? 'disabled' : ''}>Max</button>
+                            <button class="hunt-mini-btn" data-gather-troop-delta="${td.id}|1" ${chosen >= getDraftTroopRoom(gatherDraft, td.id) ? 'disabled' : ''}>+</button>
+                            <button class="hunt-mini-btn" data-gather-troop-max="${td.id}" ${chosen >= getDraftTroopRoom(gatherDraft, td.id) ? 'disabled' : ''}>Max</button>
                           </div>
                         </div>
                       `;
@@ -26300,6 +26316,9 @@ export function initGameRuntime(hooks = {}) {
           clubber: calcUnitPower("clubman", 12)
         },
         vipPowerPct,
+        // Grenzen für Rallyes (Forschung Siedlung); der Server prüft sie erneut
+        marchLimit: rallyShareCapacity(state?.heroes || {}, getDeployedHeroIds(), hasTech),
+        rallyCapacity: rallyCapacity(hasTech),
         infirmaryLevel: Number(state?.buildings?.infirmary?.level || 0),
         graveyardLevel: Number(state?.buildings?.graveyard?.level || 0)
       };

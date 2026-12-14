@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
 import { useI18n } from '../shared/i18n';
+import { tm } from '../shared/mailI18n';
 import { formatRallyCountdown } from '../shared/rallyEngine';
 import { onTimeParticipants } from '../shared/rallyJoin';
 import {
@@ -51,17 +52,16 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
   onConfirmStart,
   onConfirmJoin,
 }) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [troops, setTroops] = useState<RallyTroopsDTO>({ slinger: 0, rider: 0, clubber: 0 });
   const [gatherDurationMs, setGatherDurationMs] = useState<number>(RALLY_GATHER_PRESETS[1].durationMs);
   const [localErr, setLocalErr] = useState<string | null>(null);
 
   const remainingCapacity = useMemo(() => {
-    if (mode === 'join' && rally) {
-      return Math.max(0, rally.maxTroopCapacity - rally.currentTroopCount);
-    }
-    return 150000;
-  }, [mode, rally]);
+    // Eigener Anteil nach Marschgröße; insgesamt so viel, wie die Rallye noch fasst
+    const free = mode === 'join' && rally ? rally.maxTroopCapacity - rally.currentTroopCount : troopSnapshot.rallyCapacity;
+    return Math.max(0, Math.min(free, troopSnapshot.marchLimit));
+  }, [mode, rally, troopSnapshot.marchLimit, troopSnapshot.rallyCapacity]);
 
   // Sinnvolle Vorauswahl (alle freien Truppen bis zur freien Kapazität) beim Öffnen
   useEffect(() => {
@@ -195,6 +195,9 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
               </span>
             </h3>
             <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-stone-400">
+              <span className="font-mono tabular-nums text-stone-300">
+                {tm(`Marschgröße: ${totalSelected} von ${remainingCapacity} Soldaten`, lang)}
+              </span>
               <span className="font-mono tabular-nums">
                 X:{target.x} | Y:{target.y}
               </span>

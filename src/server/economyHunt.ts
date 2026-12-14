@@ -14,6 +14,7 @@ import {
   regenStamina, resolveHunt,
 } from '../shared/huntRules.ts';
 import { evaluateHuntSquad, homeTroops } from './economyCombat.ts';
+import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
 import { awayHeroes, awayTroops, cleanGathers, marchCount, type Reservation } from './economyGather.ts';
 
 const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -131,6 +132,8 @@ export function startHunt(
     if (wanted[t] > Math.max(0, home[t] - awayT[t])) return { ok: false, code: 'invalid_troops', error: 'Mehr Soldaten als verfügbar.' };
   }
   if (TROOP_TYPES.every((t) => wanted[t] === 0)) return { ok: false, code: 'no_troops', error: 'Wähle mindestens 1 Soldaten.' };
+  const limit = marchCapacity(heroIds, ledger.heroes ?? {}, (id) => ledger.inputs.completedTechs.includes(id));
+  if (TROOP_TYPES.reduce((a, t) => a + wanted[t], 0) > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
   const squad = evaluateHuntSquad(ledger, heroIds, wanted, { id: species.id, counterRole: species.counterRole });
   if (!squad.ok) return { ok: false, code: squad.code, error: squad.error };
 

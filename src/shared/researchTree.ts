@@ -6,12 +6,14 @@
 
 export type ResearchTreeId = 'settlement' | 'battle' | 'economy';
 
-export type ResearchEffect = 'meat' | 'wood' | 'stone' | 'fur' | 'gatherSpeed' | 'carry' | 'researchSpeed';
+export type ResearchEffect =
+  | 'meat' | 'wood' | 'stone' | 'fur' | 'gatherSpeed' | 'carry' | 'researchSpeed'
+  | 'trainSpeed' | 'trainCost' | 'batch' | 'healSpeed' | 'beds' | 'march' | 'rally';
 
 export interface ResearchLine {
   key: string;
   tree: ResearchTreeId;
-  icon: 'meat' | 'wood' | 'stone' | 'pelt' | 'bag' | 'map' | 'research';
+  icon: 'meat' | 'wood' | 'stone' | 'pelt' | 'bag' | 'map' | 'research' | 'villager' | 'power' | 'heal' | 'shield' | 'alliance';
   /** Forschungen, die vor Stufe 1 nötig sind. */
   gate: string[];
   effect: ResearchEffect;
@@ -36,6 +38,14 @@ export const RESEARCH_LINES: ResearchLine[] = [
   { key: 'eco_gather', tree: 'economy', icon: 'map', gate: ['smoking'], effect: 'gatherSpeed', perLevel: 0.05 },
   { key: 'eco_carry', tree: 'economy', icon: 'bag', gate: ['tanning'], effect: 'carry', perLevel: 0.06 },
   { key: 'eco_study', tree: 'economy', icon: 'research', gate: [], effect: 'researchSpeed', perLevel: 0.08 },
+  { key: 'set_train_speed', tree: 'settlement', icon: 'power', gate: [], effect: 'trainSpeed', perLevel: 0.08 },
+  { key: 'set_train_cost', tree: 'settlement', icon: 'stone', gate: [], effect: 'trainCost', perLevel: 0.04 },
+  { key: 'set_batch', tree: 'settlement', icon: 'villager', gate: [], effect: 'batch', perLevel: 0.08 },
+  { key: 'set_heal_speed', tree: 'settlement', icon: 'heal', gate: [], effect: 'healSpeed', perLevel: 0.08 },
+  { key: 'set_beds', tree: 'settlement', icon: 'shield', gate: [], effect: 'beds', perLevel: 0.1 },
+  { key: 'set_march', tree: 'settlement', icon: 'map', gate: [], effect: 'march', perLevel: 0.05 },
+  // Rallye: perLevel sind zusätzliche Plätze (20.000 → 150.000), siehe marchSize.ts
+  { key: 'set_rally', tree: 'settlement', icon: 'alliance', gate: [], effect: 'rally', perLevel: 26000 },
 ];
 
 export const RESEARCH_GREAT: GreatResearch[] = [
@@ -53,6 +63,8 @@ export const RESEARCH_GREAT: GreatResearch[] = [
     gate: ['eco_gather_5', 'eco_carry_5'],
     effects: { gatherSpeed: 0.25, carry: 0.25 },
   },
+  { key: 'set_host', tree: 'settlement', icon: 'map', gate: ['set_march_5', 'set_rally_5'], effects: { march: 0.25 } },
+  { key: 'set_springs', tree: 'settlement', icon: 'heal', gate: ['set_heal_speed_5', 'set_beds_5'], effects: { healSpeed: 0.25, beds: 0.25 } },
 ];
 
 /** Die sieben ursprünglichen Forschungen; sie liegen im Wirtschaftsbaum. */
@@ -73,7 +85,10 @@ export function researchLevel(hasTech: (id: string) => boolean, key: string): nu
 
 /** Summe aller Boni aus den Forschungsbäumen als Anteil (0.12 = +12 %). */
 export function researchBonus(hasTech: (id: string) => boolean): Record<ResearchEffect, number> {
-  const out: Record<ResearchEffect, number> = { meat: 0, wood: 0, stone: 0, fur: 0, gatherSpeed: 0, carry: 0, researchSpeed: 0 };
+  const out: Record<ResearchEffect, number> = {
+    meat: 0, wood: 0, stone: 0, fur: 0, gatherSpeed: 0, carry: 0, researchSpeed: 0,
+    trainSpeed: 0, trainCost: 0, batch: 0, healSpeed: 0, beds: 0, march: 0, rally: 0,
+  };
   for (const line of RESEARCH_LINES) out[line.effect] += line.perLevel * researchLevel(hasTech, line.key);
   for (const great of RESEARCH_GREAT) {
     if (!hasTech(great.key)) continue;

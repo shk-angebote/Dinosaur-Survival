@@ -4,6 +4,8 @@
  * Anzeigetexte (Namen, Farben) bleiben im Browser.
  */
 
+import { researchBonus } from './researchTree.ts';
+
 export type TroopType = 'slinger' | 'clubman' | 'dinorider';
 export const TROOP_TYPES: readonly TroopType[] = ['slinger', 'clubman', 'dinorider'];
 
@@ -39,55 +41,62 @@ export function isTroopType(x: unknown): x is TroopType {
   return typeof x === 'string' && (TROOP_TYPES as readonly string[]).includes(x);
 }
 
+/** Boni aus dem Siedlungsbaum (Ausbildung). */
+const forResearch = (completed: readonly string[]) => researchBonus((id) => completed.includes(id));
+
 export function getMaxUnlockedTroopTier(bLvl: number): number {
   const lvl = Math.max(0, Math.floor(Number(bLvl || 0)));
   if (lvl <= 1) return 1;
   return Math.max(1, Math.min(8, lvl));
 }
 
-export function getTroopBatchSize(troopType: TroopType, bLvl: number): number {
+function baseBatchSize(troopType: TroopType, bLvl: number): number {
   const def = TROOP_RULES[troopType];
   if (!def) return 0;
   const level = Math.max(1, Math.floor(Number(bLvl || 1)));
   return Math.round(def.batchSize + (level - 1) * def.batchPerLevel + Math.pow(level - 1, 2) * def.batchQuad);
 }
 
-export function getTroopMaxBatchSize(troopType: TroopType, bLvl: number): number {
-  const base = getTroopBatchSize(troopType, bLvl);
-  if (base <= 0) return 1;
-  return Math.max(240, base * 4);
+export function getTroopBatchSize(troopType: TroopType, bLvl: number, completed: readonly string[] = []): number {
+  return Math.round(baseBatchSize(troopType, bLvl) * (1 + forResearch(completed).batch));
 }
 
-export function getTroopTrainingCost(troopType: TroopType, count: number, bLvl: number): Record<string, number> {
+export function getTroopMaxBatchSize(troopType: TroopType, bLvl: number, completed: readonly string[] = []): number {
+  const base = baseBatchSize(troopType, bLvl);
+  if (base <= 0) return 1;
+  return Math.round(Math.max(240, base * 4) * (1 + forResearch(completed).batch));
+}
+
+export function getTroopTrainingCost(troopType: TroopType, count: number, bLvl: number, completed: readonly string[] = []): Record<string, number> {
   const def = TROOP_RULES[troopType];
   if (!def) return {};
   const refBatch = Math.max(1, Number(def.batchSize || 60));
   const qty = Math.max(1, Math.floor(Number(count || refBatch)));
   const tierCostMult = TROOP_TIER_RULES[getMaxUnlockedTroopTier(bLvl)]?.costMult || 1;
-  const ratio = (qty / refBatch) * tierCostMult;
+  const ratio = (qty / refBatch) * tierCostMult * (1 - forResearch(completed).trainCost);
   const out: Record<string, number> = {};
   for (const [res, amt] of Object.entries(def.cost)) out[res] = Math.max(1, Math.round((amt as number) * ratio));
   return out;
 }
 
-export function getTroopTrainingDurationSec(troopType: TroopType, count: number, bLvl: number): number {
+export function getTroopTrainingDurationSec(troopType: TroopType, count: number, bLvl: number, completed: readonly string[] = []): number {
   const def = TROOP_RULES[troopType];
   if (!def) return 30;
   const level = Math.max(1, Math.floor(Number(bLvl || 1)));
-  const base = Math.max(1, getTroopBatchSize(troopType, level));
+  const base = Math.max(1, getTroopBatchSize(troopType, level, completed));
   const qty = Math.max(1, Math.floor(Number(count || base)));
   const maxTier = getMaxUnlockedTroopTier(level);
   const tierTimeMult = 1 + (maxTier - 1) * 0.24;
   const levelSpeedDiv = 1 + (level - 1) * 0.04;
-  return Math.max(10, Math.round((qty * def.secPerUnit * tierTimeMult) / levelSpeedDiv));
+  return Math.max(10, Math.round((qty * def.secPerUnit * tierTimeMult) / levelSpeedDiv / (1 + forResearch(completed).trainSpeed)));
 }
 
-export function getTroopUpgradeBatchLimit(troopType: TroopType, bLvl: number): number {
-  const maxTrainBatch = Math.max(60, getTroopMaxBatchSize(troopType, bLvl));
+export function getTroopUpgradeBatchLimit(troopType: TroopType, bLvl: number, completed: readonly string[] = []): number {
+  const maxTrainBatch = Math.max(60, getTroopMaxBatchSize(troopType, bLvl, completed));
   return Math.max(120, Math.round(maxTrainBatch * 2));
 }
 
-export function getTroopUpgradeCost(troopType: TroopType, fromTier: number, toTier: number, count: number): Record<string, number> {
+export function getTroopUpgradeCost(troopType: TroopType, fromTier: number, toTier: number, count: number, completed: readonly string[] = []): Record<string, number> {
   const def = TROOP_RULES[troopType];
   if (!def) return {};
   const refBatch = Math.max(1, Number(def.batchSize || 60));
@@ -95,14 +104,14 @@ export function getTroopUpgradeCost(troopType: TroopType, fromTier: number, toTi
   const fromMult = TROOP_TIER_RULES[fromTier]?.costMult || 1;
   const toMult = TROOP_TIER_RULES[toTier]?.costMult || 1.18;
   const diffMult = Math.max(0.28, toMult - fromMult * 0.78);
-  const ratio = (qty / refBatch) * diffMult;
+  const ratio = (qty / refBatch) * diffMult * (1 - forResearch(completed).trainCost);
   const out: Record<string, number> = {};
   for (const [res, amt] of Object.entries(def.cost)) out[res] = Math.max(1, Math.round((amt as number) * ratio));
   return out;
 }
 
-export function getTroopUpgradeDurationSec(troopType: TroopType, fromTier: number, toTier: number, count: number, bLvl: number): number {
-  const trainDur = getTroopTrainingDurationSec(troopType, count, bLvl);
+export function getTroopUpgradeDurationSec(troopType: TroopType, fromTier: number, toTier: number, count: number, bLvl: number, completed: readonly string[] = []): number {
+  const trainDur = getTroopTrainingDurationSec(troopType, count, bLvl, completed);
   const tierJump = Math.max(1, toTier - fromTier);
   const factor = Math.min(0.95, 0.55 + (tierJump - 1) * 0.08);
   return Math.max(8, Math.round(trainDur * factor));

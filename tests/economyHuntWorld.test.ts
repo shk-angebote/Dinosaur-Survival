@@ -14,7 +14,8 @@ function blob() {
     ember: 80, morale: 100,
     pop: { total: 10, growthProgress: 0, injured: 0, injuryHealsAt: 0 },
     buildings: { bonfire: { level: 5, workers: 0 }, marketplace: { level: 2, workers: 0 } },
-    economyInputs: structuredClone(NEUTRAL_INPUTS),
+    // 400 Soldaten ohne Helden brauchen die Marschforschung (Grenze 300 → 450)
+    economyInputs: { ...structuredClone(NEUTRAL_INPUTS), completedTechs: ['set_march_1', 'set_march_2', 'set_march_3', 'set_march_4', 'set_march_5', 'set_host'] },
     sapphires: 10, inventory: { bones: 1 }, vipPoints: 0,
     troopTiers: { slinger: { 1: 400 }, clubman: {}, dinorider: {} },
     heroes: { zara: { unlocked: true, level: 1, stars: 1 } },
