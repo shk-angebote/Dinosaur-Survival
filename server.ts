@@ -136,6 +136,9 @@ import { checkTeleportTarget, settlementPosition } from './src/server/settlement
 import { bossRallyTarget, cancelLoneRallies, resolveBossRallies, visibleBosses } from './src/server/bossWorld.ts';
 import { onTimeParticipants } from './src/shared/rallyJoin.ts';
 import { assaultNest, nestReservation, refillNest } from './src/server/nests.ts';
+import { SWARM_INTERVAL_MS, swarmStrike, tickSwarms } from './src/server/swarms.ts';
+import { queueSwarmCasualties } from './src/server/economyTroops.ts';
+import { WORLD_GRID_COLS, WORLD_GRID_ROWS } from './src/shared/gameConfig.ts';
 import { nestTarget } from './src/shared/volcanoRallyTarget.ts';
 import type { NestDTO } from './src/shared/apiTypes.ts';
 import { volcanoRallyTarget } from './src/server/volcanoRally.ts';
@@ -493,6 +496,52 @@ async function startServer() {
     settleDinosAndBroadcast(Date.now());
     updateBossesAndBroadcast(Date.now());
   }, 3000);
+
+  // Dinoschwärme: Nester einer anderen Seite verwunden alle 30 Sekunden die Vulkan-Besatzung
+  let nextSwarmAt = 0;
+  const gridPct = (value: number, max: number) => (value / max) * 100;
+  function runSwarms(nowMs: number) {
+    const v = worldStore.volcanoState;
+    const flying = nextSwarmAt > 0;
+    const tick = tickSwarms(v, worldStore.nests, nextSwarmAt, nowMs);
+    nextSwarmAt = tick.nextAt;
+
+    if (tick.arrived > 0) {
+      const { next, lost } = swarmStrike(garrisonContributions(v), v.garrisonCapacity ?? 0, tick.arrived);
+      for (const [uid, troops] of Object.entries(lost)) {
+        const ledger = ECONOMY_AUTHORITY ? worldStore.getEconomyLedger(uid) : undefined;
+        if (!ledger?.troops || troops.slinger + troops.clubman + troops.dinorider === 0) continue;
+        queueSwarmCasualties(ledger, troops, nowMs);
+        worldStore.setEconomyLedger(uid, ledger);
+      }
+      applyGarrison(v, next);
+      v.updatedAt = nowMs;
+      worldStore.setVolcanoState(v);
+      broadcast({ type: 'world:volcano', payload: v });
+    }
+
+    for (const nest of tick.launched) {
+      const march: WorldMarchDTO = {
+        marchId: `swarm_${nest.id}`,
+        uid: 'swarm',
+        tribeName: 'Dinoschwarm',
+        kind: 'swarm',
+        fromX: gridPct(nest.x, WORLD_GRID_COLS),
+        fromY: gridPct(nest.y, WORLD_GRID_ROWS),
+        toX: 50,
+        toY: 50,
+        targetLabel: 'Dinoschwarm',
+        startedAt: nowMs,
+        endsAt: nowMs + SWARM_INTERVAL_MS,
+        status: 'active',
+      };
+      worldStore.upsertMarch(march);
+      broadcast({ type: 'world:march', payload: march });
+    }
+    if (!flying && tick.launched.length > 0) publishServerEvent('🦖 Dinoschwärme greifen die Besatzung der Vulkan-Zitadelle an!', 'volcano', nowMs);
+  }
+
+  setInterval(() => runSwarms(Date.now()), 3000);
 
   // Automatische 4-Wochen-Zyklus-Überwachung (Vulkan) & Allianz-Sammelstellen-Ernte
   setInterval(() => {

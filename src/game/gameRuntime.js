@@ -3118,7 +3118,7 @@ export function initGameRuntime(hooks = {}) {
             }
           }
           if (injured + fallen === 0) return false;
-          const label = events.every((e) => e.mode === 'rally') ? 'Rallye-Verluste' : events.some((e) => e.mode === 'rally') ? 'Verluste' : 'Vulkan-Verluste';
+          const label = events.every((e) => String(e.id).startsWith('swarm:')) ? 'Dinoschwarm' : events.every((e) => e.mode === 'rally') ? 'Rallye-Verluste' : events.some((e) => e.mode === 'rally') ? 'Verluste' : 'Vulkan-Verluste';
           showToast(`${label}: ${fmtNum(injured)} Verwundete im Krankenzelt, ${fmtNum(fallen)} Gefallene.`, 'warn');
           return true;
         }
@@ -16450,10 +16450,10 @@ export function initGameRuntime(hooks = {}) {
             const curPt = worldToScreen(fromWx + (toWx - fromWx) * p, fromWy + (toWy - fromWy) * p, vw, vh);
             const remSec = Math.max(0, ((om.endsAt || now) - now) / 1000);
             if (seg.visible) {
-              svgHtml += `<line class="wm-march-line other-player" x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
+              svgHtml += `<line class="wm-march-line other-player${om.kind === 'swarm' ? ' is-swarm' : ''}" x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
             }
             if (curPt.visible) {
-              svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, om.kind === 'rally' ? '#f59e0b' : '#38bdf8', remSec);
+              svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, om.kind === 'swarm' ? '#a855f7' : om.kind === 'rally' ? '#f59e0b' : '#38bdf8', remSec);
             }
           }
           svgEl.innerHTML = svgHtml;
@@ -17311,7 +17311,7 @@ export function initGameRuntime(hooks = {}) {
               toWy: (Number(om.toY) / 100) * WORLD_GRID_ROWS,
               startedAt: Number(om.startedAt || now),
               endsAt: Number(om.endsAt || now + 10000),
-              color: om.kind === 'rally' ? '#f59e0b' : '#38bdf8'
+              color: om.kind === 'swarm' ? '#a855f7' : om.kind === 'rally' ? '#f59e0b' : '#38bdf8'
             });
           }
 
@@ -18407,7 +18407,7 @@ export function initGameRuntime(hooks = {}) {
               ${nest.holderUid ? `<span>Besatzung: ${soldiers} von ${nest.garrisonCapacity} Soldaten</span>` : '<span>Neutrale Wächter</span>'}
               ${own ? `<span>Deine Besatzung: ${(own.troops.slinger || 0) + (own.troops.clubman || 0) + (own.troops.dinorider || 0)} Soldaten</span>` : ''}
             </div>
-            <p style="font-size:11.5px; color:var(--text-secondary); margin:8px 0;">Ein Nest in fremder Hand schickt später Dinoschwärme auf den Vulkan.</p>
+            <p style="font-size:11.5px; color:var(--text-secondary); margin:8px 0;">Ein Nest in fremder Hand schickt alle 30 Sekunden einen Dinoschwarm auf den Vulkan.</p>
             ${
               battle
                 ? `<button class="btn-primary" style="width:100%;" data-nest-attack="${nest.id}">${ownSide ? '🛡 Besatzung verstärken' : '⚔ Allein angreifen'}</button>
@@ -18508,6 +18508,15 @@ export function initGameRuntime(hooks = {}) {
         }
 
         /* Rangliste der Besetzungszeit (docs/vulkan.md) */
+        /* Fremde Nester schicken Schwärme (die Verluste bucht der Server) */
+        function volcanoSwarmBoxHTML(v) {
+          if (v.phase !== 'battle' || !v.holderUid) return '';
+          const count = (mpWorld.nests || []).filter((n) => n.holderUid && n.holderUid !== v.holderUid && n.holderSide !== v.holderSide).length;
+          if (count === 0) return '';
+          const each = Math.max(1, Math.round((v.garrisonCapacity || 0) * 0.0025)) * count;
+          return `<div class="stat-box" style="margin-top:8px; font-size:12px; color:#d8b4fe;">🦖 Dinoschwärme aus ${count} fremden Nestern: ${each} Verwundete alle 30 Sekunden. Erobere die Nester, um sie zu stoppen.</div>`;
+        }
+
         function volcanoHoldBoxHTML(v, now) {
           const rows = holdStandings(v, now);
           const list = rows.length
@@ -18620,6 +18629,7 @@ export function initGameRuntime(hooks = {}) {
               <div style="font-size:11px; color:var(--text-secondary);">
                 Verteidiger: <strong style="color:var(--text-primary);">${garrisonHeroNames}</strong> · Marschzeit: <span class="mono">${fmtDuration(travelSec)}</span>
               </div>
+              ${volcanoSwarmBoxHTML(v)}
               ${volcanoHoldBoxHTML(v, now)}
               ${volcanoLordBoxHTML(v)}
               ${volcanoGarrisonBoxHTML(v)}

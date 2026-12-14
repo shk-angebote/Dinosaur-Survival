@@ -576,7 +576,7 @@ export interface WorldMarchDTO {
   marchId: string;
   uid: string;
   tribeName: string;
-  kind: 'gather' | 'hunt' | 'volcano' | 'rally';
+  kind: 'gather' | 'hunt' | 'volcano' | 'rally' | 'swarm';
   fromX: number;
   fromY: number;
   toX: number;

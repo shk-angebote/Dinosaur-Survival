@@ -440,3 +440,4 @@ Allianzen haben ein Wappen aus Symbol (`emblemSymbol`, Liste in `ALLIANCE_EMBLEM
 - `POST /api/v1/world/nest/attack` (nur mit Anmeldung): `{ nestId, heroIds, heroNames, troops }`. Nur während der Vulkanschlacht. Prüfung, Kampf und Verluste wie am Vulkan, keine Beute. Eigene Seite drin: die Besatzung wird aufgefüllt.
 - Allianz-Rally: `/rallies/start` mit Ziel `nest_1` bis `nest_4`.
 - Beginn und Ende einer Schlacht setzen alle Nester zurück; die Truppen sind wieder daheim.
+- Dinoschwärme (Etappe 4, `src/server/swarms.ts`): Während der Schlacht verwundet jedes Nest einer anderen Seite alle 30 Sekunden 0,25 % der vollen Vulkan-Besatzung, anteilig auf alle Teilnehmer. Neutrale Wächter greifen nie an und werden nie getroffen. Die Verluste bucht der Server (Krankenzelt, bei vollem Zelt Friedhof), auf der Karte fliegt ein Marsch `kind: 'swarm'`.

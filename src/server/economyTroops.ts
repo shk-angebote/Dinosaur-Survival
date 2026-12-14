@@ -105,6 +105,14 @@ export function queueCasualties(ledger: EconomyLedgerDTO, event: TroopCasualtyDT
   if (next.length > 0) ledger.troops.pending = next;
 }
 
+/** Dinoschwärme kommen alle 30 Sekunden: offene Verluste zu einer Buchung sammeln, damit die Liste nicht überläuft. */
+export function queueSwarmCasualties(ledger: EconomyLedgerDTO, lost: TroopCasualtyDTO['troops'], nowMs: number): void {
+  if (!ledger.troops) return;
+  const open = ledger.troops.pending?.find((e) => e.id.startsWith('swarm:'));
+  if (!open) return queueCasualties(ledger, { id: `swarm:${nowMs}`, mode: 'capacity', troops: lost });
+  for (const tk of TROOP_TYPES) open.troops[tk] = Math.min(MAX_TROOPS_PER_TIER, open.troops[tk] + Math.max(0, Math.floor(lost[tk] || 0)));
+}
+
 /** Bucht vorgemerkte Verluste aus dem Dorf ab (niedrigste Stufe zuerst) und gibt sie zur Meldung zurück. */
 export function applyPendingCasualties(state: TroopStateDTO): TroopCasualtyDTO[] {
   const done: TroopCasualtyDTO[] = [];
