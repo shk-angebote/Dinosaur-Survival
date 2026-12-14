@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { startPvpAttack, tickPvp, pvpReservation, type PvpContext } from '../src/server/pvpAttacks.ts';
+import { startPvpAttack, tickPvp, pvpOverview, pvpReservation, type PvpContext } from '../src/server/pvpAttacks.ts';
 import { reconcileEconomy, sanitizeLedger } from '../src/server/economyAuthority.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import type { MailEntry } from '../src/shared/mailboxStore.ts';
@@ -55,6 +55,19 @@ test('Start: Truppen sind gebunden, das eigene Schild erlischt', () => {
   assert.equal(pvpReservation(ctx.attacks.values(), 'a').troops.slinger, 300);
   assert.equal(pvpReservation(ctx.attacks.values(), 'b').troops.slinger, 0);
   assert.equal(code(attack(ctx, 1)), 'invalid_troops', 'dieselben Soldaten gehen nicht zweimal los');
+});
+
+test('Sicht: der Angreifer sieht seinen Trupp, das Ziel nur Name und Ankunft', () => {
+  const { ctx } = world();
+  attack(ctx);
+  const mine = pvpOverview(ctx.attacks.values(), 'a');
+  assert.equal(mine.own[0].troops.slinger, 300);
+  assert.equal(mine.incoming.length, 0);
+  assert.deepEqual(Object.keys(pvpOverview(ctx.attacks.values(), 'b').incoming[0]).sort(), ['arrivesAt', 'attackId', 'attackerName']);
+  assert.equal(pvpOverview(ctx.attacks.values(), 'c').own.length, 0);
+  assert.equal(tickPvp(ctx, T0 + 60_000).arrived.length, 1);
+  assert.equal(pvpOverview(ctx.attacks.values(), 'b').incoming.length, 0, 'nach dem Kampf keine Warnung mehr');
+  assert.equal(pvpOverview(ctx.attacks.values(), 'a').own.length, 1);
 });
 
 test('Start abgelehnt: ohne Soldaten, zu viele, geschützt, verbündet, unbekannt', () => {

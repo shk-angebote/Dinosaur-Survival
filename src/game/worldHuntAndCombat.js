@@ -461,7 +461,7 @@ export function calcDeployedHeroIds(state) {
   }
   for (const m of state.worldMarches || []) {
     if (
-      (m.kind === 'hunt' || m.kind === 'volcano' || m.kind === 'nest' || m.kind === 'settlement' || (m.kind || 'gather') === 'gather') &&
+      (m.kind === 'hunt' || m.kind === 'volcano' || m.kind === 'nest' || m.kind === 'pvp' || m.kind === 'settlement' || (m.kind || 'gather') === 'gather') &&
       Array.isArray(m.heroes)
     ) {
       for (const hId of m.heroes) set.add(hId);
@@ -489,7 +489,7 @@ export function calcDeployedTroops(state) {
   }
   for (const m of state.worldMarches || []) {
     if (
-      (m.kind === 'hunt' || m.kind === 'volcano' || m.kind === 'nest' || m.kind === 'settlement' || (m.kind || 'gather') === 'gather') &&
+      (m.kind === 'hunt' || m.kind === 'volcano' || m.kind === 'nest' || m.kind === 'pvp' || m.kind === 'settlement' || (m.kind || 'gather') === 'gather') &&
       m.troops
     ) {
       out.slinger += m.troops.slinger || 0;

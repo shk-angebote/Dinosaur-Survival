@@ -187,6 +187,30 @@ export interface PvpForceDTO {
   lossFactor: number;
 }
 
+/** Eigener laufender Angriff, wie ihn der Browser sieht. */
+export interface PvpOwnAttackDTO {
+  attackId: string;
+  defenderName: string;
+  targetTile: { tileX: number; tileY: number };
+  heroIds: string[];
+  troops: { slinger: number; clubman: number; dinorider: number };
+  startedAt: number;
+  arrivesAt: number;
+  returnsAt: number;
+}
+
+/** Angriff, der auf die eigene Siedlung zuläuft. Truppenstärke bleibt verborgen. */
+export interface PvpIncomingDTO {
+  attackId: string;
+  attackerName: string;
+  arrivesAt: number;
+}
+
+export interface PvpOverviewDTO {
+  own: PvpOwnAttackDTO[];
+  incoming: PvpIncomingDTO[];
+}
+
 /** Laufender Angriff auf eine Siedlung (docs/pvp.md). */
 export interface PvpAttackDTO {
   attackId: string;
@@ -618,7 +642,7 @@ export interface WorldMarchDTO {
   marchId: string;
   uid: string;
   tribeName: string;
-  kind: 'gather' | 'hunt' | 'volcano' | 'rally' | 'swarm';
+  kind: 'gather' | 'hunt' | 'volcano' | 'rally' | 'swarm' | 'attack';
   fromX: number;
   fromY: number;
   toX: number;

@@ -1,3 +1,4 @@
+import type { PvpIncomingDTO, PvpOwnAttackDTO } from '../shared/apiTypes.ts';
 import type { MailEntry } from '../shared/mailboxStore';
 import type {
   RankingsResponse,
@@ -973,4 +974,15 @@ export async function postNestAttack(
   bearerToken: string
 ): Promise<{ ok: boolean; won: boolean; reinforced?: boolean; error?: string }> {
   return fetchJson('/api/v1/world/nest/attack', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
+}
+
+export async function getPvpOverview(bearerToken: string): Promise<{ ok: boolean; own: PvpOwnAttackDTO[]; incoming: PvpIncomingDTO[] }> {
+  return fetchJson('/api/v1/world/pvp', { method: 'GET' }, bearerToken);
+}
+
+export async function postPvpAttack(
+  payload: { targetUid: string; heroIds: string[]; troops: { slinger: number; clubman: number; dinorider: number } },
+  bearerToken: string
+): Promise<{ ok: boolean; attack?: { attackId: string; arrivesAt: number; returnsAt: number; defenderName: string }; code?: string; error?: string }> {
+  return fetchJson('/api/v1/world/pvp/attack', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
 }

@@ -22,9 +22,9 @@ Freigegeben am 14.12.2026. Alles entscheidet der Server, der Browser zeigt nur a
 
 | Nr. | Inhalt | Stand |
 |---|---|---|
-| 1 | Kampfregeln als reine Server-Rechnung (`src/shared/pvpRules.ts`, `src/server/pvpCombat.ts`, `tests/pvp.test.ts`) | fertig, noch nicht im Spiel angeschlossen |
-| 2 | Angriff auf dem Server: Marsch, Ankunft, Verluste, Beute, Berichte (`src/server/pvpAttacks.ts`, `pvpReports.ts`, `tests/pvpAttacks.test.ts`) | fertig, im Spiel noch ohne Knopf |
-| 3 | Oberfläche: Angriffsfenster, sichtbarer Marsch, Warnung beim Verteidiger | offen |
+| 1 | Kampfregeln als reine Server-Rechnung (`src/shared/pvpRules.ts`, `src/server/pvpCombat.ts`, `tests/pvp.test.ts`) | fertig |
+| 2 | Angriff auf dem Server: Marsch, Ankunft, Verluste, Beute, Berichte (`src/server/pvpAttacks.ts`, `pvpReports.ts`, `tests/pvpAttacks.test.ts`) | fertig |
+| 3 | Oberfläche: Angriffsfenster, sichtbarer Marsch, Warnung beim Verteidiger | fertig |
 | 4 | Spähen auf den Server | offen |
 | 5 | Spieltest mit zwei Browsern, Feinabstimmung | offen |
 
@@ -38,10 +38,15 @@ Später: Allianz-Angriffe auf Siedlungen, Verstärkung schicken, PvP-Rangliste.
 
 Laufende Angriffe stehen in der Weltdatei. War der Server aus, werden sie beim nächsten Takt nachgeholt.
 
-## Offen für Etappe 3
+## Im Spiel
 
-- Angriffsfenster; Angriff und Verstärkung sind noch gesperrt (`src/shared/settlementActions.ts`).
-- Der Browser weiß noch nicht, dass Truppen und Helden auf einem Angriff sind.
-- Sichtbarer Marsch auf der Weltkarte, Warnung beim Verteidiger, Liste der eigenen Angriffe.
-- Meldung bei Verlusten aus PvP: heute stünde dort „Vulkan-Verluste“.
-- Tempo-Items wirken noch nicht auf Angriffe.
+- Fremde Siedlung auf der Weltkarte antippen, „Angreifen“, Helden und Truppen wählen. Die Heldenwahl bestimmt, wie viele Soldaten mitkommen dürfen.
+- Der Marsch ist als Karte unten und als Linie auf der Weltkarte zu sehen.
+- Der Verteidiger sieht oben eine rote Warnung mit Restzeit.
+- Nach dem Kampf bekommen beide einen Bericht im Postfach.
+
+## Noch nicht enthalten
+
+- Einen Angriff kann man nicht zurückrufen.
+- Tempo-Items wirken nicht auf Angriffe.
+- Verstärkung und Rallye gegen Siedlungen bleiben gesperrt.

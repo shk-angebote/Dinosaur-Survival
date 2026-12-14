@@ -1,6 +1,7 @@
 /**
- * Aktionen gegen andere Siedlungen. Angriff und Verstärkung sind gesperrt, bis der Server sie selbst berechnet:
- * Bisher würfelte nur der Browser des Angreifers, beim Ziel kam nichts an und die Beute entstand aus dem Nichts.
+ * Aktionen gegen andere Siedlungen, die der Browser selbst ausführen darf: nur noch das Spähen.
+ * Angriffe laufen über den Server (launchPvpAttack, docs/pvp.md), Verstärkung bleibt gesperrt.
+ * Der alte Angriffsweg im Browser (Würfeln ohne Ziel, Beute aus dem Nichts) darf nie wieder benutzt werden.
  */
 export function isSettlementActionAvailable(action: string): boolean {
   return action === 'scout';

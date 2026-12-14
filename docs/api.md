@@ -442,6 +442,7 @@ Allianzen haben ein Wappen aus Symbol (`emblemSymbol`, Liste in `ALLIANCE_EMBLEM
 - Beginn und Ende einer Schlacht setzen alle Nester zurück; die Truppen sind wieder daheim.
 - Dinoschwärme (Etappe 4, `src/server/swarms.ts`): Während der Schlacht verwundet jedes Nest einer anderen Seite alle 30 Sekunden 0,25 % der vollen Vulkan-Besatzung, anteilig auf alle Teilnehmer. Neutrale Wächter greifen nie an und werden nie getroffen. Die Verluste bucht der Server (Krankenzelt, bei vollem Zelt Friedhof), auf der Karte fliegt ein Marsch `kind: 'swarm'`.
 
-## Angriffe auf Siedlungen (PvP, Etappe 2)
+## Angriffe auf Siedlungen (PvP)
 
-- `POST /api/v1/world/pvp/attack` (nur mit Anmeldung, 30 Anfragen pro Minute): `{ targetUid, heroIds, troops }`. Antwort: `{ ok, attack: { attackId, arrivesAt, returnsAt, defenderName } }` oder `422` mit `code`. Marschzeit, Kampf, Verluste, Beute und Berichte bestimmt allein der Server. Regeln und Ablauf in `docs/pvp.md`. Im Spiel gibt es dafür noch keinen Knopf.
+- `POST /api/v1/world/pvp/attack` (nur mit Anmeldung, 30 Anfragen pro Minute): `{ targetUid, heroIds, troops }`. Antwort: `{ ok, attack: { attackId, arrivesAt, returnsAt, defenderName } }` oder `409` mit `code` und `error`. Marschzeit, Kampf, Verluste, Beute und Berichte bestimmt allein der Server. Regeln und Ablauf in `docs/pvp.md`.
+- `GET /api/v1/world/pvp` (nur mit Anmeldung): `{ ok, own, incoming, serverTimeMs }`. `own` sind die eigenen laufenden Angriffe (Ziel, Helden, Truppen, Ankunft, Rückkehr), `incoming` die anrückenden Angriffe auf die eigene Siedlung (nur Name des Angreifers und Ankunft, keine Truppenzahlen). Der Browser fragt alle 10 Sekunden.

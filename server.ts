@@ -146,8 +146,9 @@ import { assaultVolcano, refillVolcano } from './src/server/volcanoAssault.ts';
 import { nextBossUnlockAt } from './src/shared/bossRules.ts';
 import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
 import { bookRallyReturn, evaluateRallySquad, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
-import { pvpReservation, startPvpAttack, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
+import { pvpOverview, pvpReservation, startPvpAttack, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
 import { villagePoint } from './src/shared/marchRules.ts';
+import type { PvpAttackDTO } from './src/shared/apiTypes.ts';
 import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/settlementActions.ts';
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
@@ -3865,13 +3866,46 @@ async function startServer() {
     worldStore.upsertSettlement(own);
     broadcast({ type: 'world:settlement', payload: worldStore.settlements.get(uid)! });
   };
+  /** Trupp auf der Karte: hin zum Ziel oder zurück nach Hause, für alle sichtbar. */
+  const publishPvpMarch = (attack: PvpAttackDTO, back: boolean) => {
+    const home = villagePoint(villageTile(attack.attackerUid));
+    const target = villagePoint(attack.targetTile);
+    const [from, to] = back ? [target, home] : [home, target];
+    const march: WorldMarchDTO = {
+      marchId: back ? `${attack.attackId}_back` : attack.attackId,
+      uid: attack.attackerUid,
+      tribeName: attack.attackerName,
+      kind: 'attack',
+      fromX: from.xPct,
+      fromY: from.yPct,
+      toX: to.xPct,
+      toY: to.yPct,
+      targetLabel: attack.defenderName,
+      startedAt: back ? attack.arrivesAt : attack.startedAt,
+      endsAt: back ? attack.returnsAt : attack.arrivesAt,
+      status: 'active',
+    };
+    worldStore.upsertMarch(march);
+    broadcast({ type: 'world:march', payload: march });
+  };
   if (ECONOMY_AUTHORITY) {
     setInterval(() => {
-      const tick = tickPvp(pvpContext, Date.now());
+      const now = Date.now();
+      const tick = tickPvp(pvpContext, now);
       if (tick.changed) worldStore.schedulePersist();
       tick.shielded.forEach(broadcastShield);
+      for (const a of tick.arrived) if (a.returnsAt > now) publishPvpMarch(a, true);
     }, 3000);
   }
+
+  app.get('/api/v1/world/pvp', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    res.json({ ok: true, ...pvpOverview(worldStore.pvpAttacks.values(), identity.uid), serverTimeMs: Date.now() });
+  });
 
   app.post('/api/v1/world/pvp/attack', async (req, res) => {
     const identity = await verifyBearerHeader(req.headers.authorization);
@@ -3888,11 +3922,12 @@ async function startServer() {
     const targetUid = String(body.targetUid ?? '').slice(0, 128);
     const result = startPvpAttack(pvpContext, { attackerUid: identity.uid, targetUid, heroIds: body.heroIds, troops: body.troops }, nowMs);
     if (!result.ok) {
-      res.status(422).json({ ok: false, code: result.code, error: result.error, serverTimeMs: nowMs });
+      res.status(409).json({ ok: false, code: result.code, error: result.error, serverTimeMs: nowMs });
       return;
     }
     worldStore.schedulePersist();
     broadcastShield(identity.uid);
+    publishPvpMarch(result.attack, false);
     const { attackId, arrivesAt, returnsAt, defenderName } = result.attack;
     res.json({ ok: true, attack: { attackId, arrivesAt, returnsAt, defenderName }, serverTimeMs: nowMs });
   });

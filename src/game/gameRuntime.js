@@ -14,6 +14,7 @@ import { clampMapCenter } from '../worldCameraBounds';
 import { tm } from '../shared/mailI18n';
 import { watchTranslation } from '../shared/domI18n';
 import { isSettlementActionAvailable } from '../shared/settlementActions';
+import { advancePvpMarch, syncPvpMarches } from '../shared/pvpMarches.ts';
 import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules';
 import { rallyTroopDelta } from '../shared/rallyReturn';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
@@ -3168,7 +3169,7 @@ export function initGameRuntime(hooks = {}) {
               if (ev.mode === 'rally') toBed = lost - Math.min(lost, Math.max(0, Math.floor(Number(ev.fallen?.[tk] || 0))));
               else if (ev.mode === 'split') toBed = lost - Math.round(lost * 0.05);
               else if (ev.mode === 'capacity') toBed = Math.min(lost, getInfirmaryFreeBeds());
-              const fromVolcano = ev.mode !== 'rally';
+              const fromVolcano = ev.mode !== 'rally' && !String(ev.id).startsWith('pvp_');
               for (const [bucket, n] of [['injuredTroops', toBed], ['volcanoInjuredTroops', fromVolcano ? toBed : 0], ['fallenTroops', lost - toBed]]) {
                 if (!state[bucket]) state[bucket] = { slinger: 0, clubman: 0, dinorider: 0 };
                 state[bucket][tk] = (state[bucket][tk] || 0) + n;
@@ -3178,7 +3179,7 @@ export function initGameRuntime(hooks = {}) {
             }
           }
           if (injured + fallen === 0) return false;
-          const label = events.every((e) => String(e.id).startsWith('swarm:')) ? 'Dinoschwarm' : events.every((e) => e.mode === 'rally') ? 'Rallye-Verluste' : events.some((e) => e.mode === 'rally') ? 'Verluste' : 'Vulkan-Verluste';
+          const label = events.every((e) => String(e.id).startsWith('pvp_')) ? 'Kampfverluste' : events.every((e) => String(e.id).startsWith('swarm:')) ? 'Dinoschwarm' : events.every((e) => e.mode === 'rally') ? 'Rallye-Verluste' : events.some((e) => e.mode === 'rally') ? 'Verluste' : 'Vulkan-Verluste';
           showToast(`${label}: ${fmtNum(injured)} Verwundete im Krankenzelt, ${fmtNum(fallen)} Gefallene.`, 'warn');
           return true;
         }
@@ -8835,7 +8836,7 @@ export function initGameRuntime(hooks = {}) {
 
         function recallWorldMarch(marchId) {
           const march = state.worldMarches.find((m) => m.id === marchId);
-          if (!march || march.phase === 'marching_back') return;
+          if (!march || march.phase === 'marching_back' || march.kind === 'pvp') return;
           const now = gameNow();
 
           if (march.kind === 'volcano') {
@@ -8977,6 +8978,12 @@ export function initGameRuntime(hooks = {}) {
           let freshLiveBattleId = null;
 
           for (const march of state.worldMarches || []) {
+            if (march.kind === 'pvp') {
+              // Kampf, Verluste und Beute bestimmt der Server; hier läuft nur die Uhr
+              if (advancePvpMarch(march, now)) remainingMarches.push(march);
+              else window.DinoMultiplayer?.requestEconomySync?.();
+              continue;
+            }
             if (march.kind === 'nest') {
               if (march.phase === 'marching_back') {
                 if (now < march.phaseEndsAt) remainingMarches.push(march);
@@ -15951,7 +15958,7 @@ export function initGameRuntime(hooks = {}) {
           if (march.kind === 'volcano') {
             return { wx: VOLCANO_POS.wx, wy: VOLCANO_POS.wy };
           }
-          if (march.kind === 'nest') {
+          if (march.kind === 'nest' || march.kind === 'pvp') {
             return { wx: (march.targetX / 100) * WORLD_GRID_COLS, wy: (march.targetY / 100) * WORLD_GRID_ROWS };
           }
           if (march.kind === 'settlement') {
@@ -16445,7 +16452,7 @@ export function initGameRuntime(hooks = {}) {
             // und sofort ausgeblendet, sobald das Ziel erreicht wurde (prog >= 1 oder gathering/occupying/attacking).
             if (!isMarchActivelyTraveling(march, now)) continue;
 
-            const isHunt = march.kind === 'hunt' || (march.kind === 'settlement' && march.action === 'attack');
+            const isHunt = march.kind === 'hunt' || march.kind === 'pvp' || (march.kind === 'settlement' && march.action === 'attack');
             const isVolcano = march.kind === 'volcano';
             const targetCoords = resolveMarchTargetWorldCoords(march);
             if (!targetCoords) continue;
@@ -17358,7 +17365,7 @@ export function initGameRuntime(hooks = {}) {
           const activeMarchSkin = getMarchSkinById(activeMarchSkinId);
           for (const march of state.worldMarches || []) {
             if (!isMarchActivelyTraveling(march, now)) continue;
-            const isHunt = march.kind === 'hunt' || (march.kind === 'settlement' && march.action === 'attack');
+            const isHunt = march.kind === 'hunt' || march.kind === 'pvp' || (march.kind === 'settlement' && march.action === 'attack');
             const isVolcano = march.kind === 'volcano';
             const targetCoords = resolveMarchTargetWorldCoords(march);
             if (!targetCoords) continue;
@@ -17895,7 +17902,7 @@ export function initGameRuntime(hooks = {}) {
             const total = Math.max(1000, march.phaseEndsAt - march.startedAt);
             const prog = Math.min(1, Math.max(0, (now - march.startedAt) / total));
             if (prog >= 1) continue;
-            const isHunt = march.kind === 'hunt' || (march.kind === 'settlement' && march.action === 'attack');
+            const isHunt = march.kind === 'hunt' || march.kind === 'pvp' || (march.kind === 'settlement' && march.action === 'attack');
             const isVolcano = march.kind === 'volcano';
             const targetCoords = resolveMarchTargetWorldCoords(march);
             if (!targetCoords) continue;
@@ -17954,6 +17961,19 @@ export function initGameRuntime(hooks = {}) {
             marchBar.innerHTML = marches
               .map((m) => {
                 const rem = Math.max(0, (m.phaseEndsAt - now) / 1000);
+                if (m.kind === 'pvp') {
+                  const soldiers = (m.troops?.slinger || 0) + (m.troops?.clubman || 0) + (m.troops?.dinorider || 0);
+                  return `
+                    <div class="wm-march-card is-hunt" data-wm-focus-coords="${m.targetX}|${m.targetY}">
+                      <div class="wm-march-meta">
+                        <div class="wm-march-title">
+                          <span style="color:#fecaca;">⚔ Angriff: ${escapeHtmlMp(m.targetName || 'Siedlung')} [${m.targetTileX}, ${m.targetTileY}]</span>
+                          <span class="mono">${fmtClock(rem)}</span>
+                        </div>
+                        <div class="wm-march-phase">${m.phase === 'marching_out' ? `Hinmarsch (${soldiers} Soldaten)` : 'Rückmarsch zur Siedlung'}</div>
+                      </div>
+                    </div>`;
+                }
                 if (m.kind === 'nest') {
                   return `
                     <div class="wm-march-card is-volcano">
@@ -18543,6 +18563,70 @@ export function initGameRuntime(hooks = {}) {
           renderAll();
           emitSnapshot();
           return { ok: true };
+        }
+
+        /** Angriff auf eine Spieler-Siedlung: alles rechnet der Server (docs/pvp.md). */
+        async function launchPvpAttack(targetUid, heroIds, troops) {
+          if ((state.worldMarches || []).length >= getMaxWorldMarches()) {
+            return { ok: false, message: 'Alle Marschwarteschlangen sind belegt.' };
+          }
+          const resp = await window.DinoMultiplayer?.attackPlayer?.({
+            targetUid,
+            heroIds: [...heroIds],
+            troops: { slinger: troops.slinger || 0, clubman: troops.clubber || 0, dinorider: troops.rider || 0 }
+          });
+          if (!resp?.ok) return { ok: false, message: resp?.error || 'Der Server ist nicht erreichbar.' };
+          state.shieldUntil = 0;
+          SoundFX.play('horn');
+          await refreshPvp();
+          return { ok: true };
+        }
+
+        // Eingehende Angriffe, für die die rote Warnung läuft
+        let pvpIncoming = [];
+        const pvpWarned = new Set();
+
+        /** Holt eigene und eingehende Angriffe vom Server; er ist maßgeblich. */
+        async function refreshPvp() {
+          const resp = await window.DinoMultiplayer?.fetchPvp?.();
+          if (!resp?.ok || !state) return;
+          const now = gameNow();
+          const before = (state.worldMarches || []).filter((m) => m.kind === 'pvp').map((m) => m.id).join();
+          state.worldMarches = syncPvpMarches(state.worldMarches || [], resp.own, now);
+          pvpIncoming = resp.incoming;
+          for (const a of pvpIncoming) {
+            if (pvpWarned.has(a.attackId)) continue;
+            pvpWarned.add(a.attackId);
+            SoundFX.play('horn');
+            showToast(tm(`${a.attackerName} greift deine Siedlung an!`), 'warn');
+          }
+          renderPvpWarning();
+          if (before !== state.worldMarches.filter((m) => m.kind === 'pvp').map((m) => m.id).join()) {
+            saveState();
+            renderAll();
+            emitSnapshot();
+          }
+        }
+
+        /** Rote Leiste, solange ein Angriff auf die eigene Siedlung unterwegs ist. */
+        function renderPvpWarning() {
+          const now = gameNow();
+          const open = pvpIncoming.filter((a) => a.arrivesAt > now).sort((a, b) => a.arrivesAt - b.arrivesAt);
+          let el = document.getElementById('pvpWarning');
+          if (!open.length || !isShellMounted()) {
+            el?.remove();
+            return;
+          }
+          if (!el) {
+            el = document.createElement('div');
+            el.id = 'pvpWarning';
+            el.setAttribute('role', 'alert');
+            el.style.cssText = 'position:fixed; top:72px; left:50%; transform:translateX(-50%); z-index:1200; pointer-events:none; max-width:calc(100vw - 24px); padding:8px 14px; border-radius:12px; border:1px solid #fca5a5; background:rgba(153,27,27,0.94); color:#fff; font-size:13px; font-weight:700; text-align:center; box-shadow:0 6px 20px rgba(220,38,38,0.45);';
+            document.body.appendChild(el);
+          }
+          const first = open[0];
+          const more = open.length > 1 ? ` (+${open.length - 1})` : '';
+          el.textContent = `⚠ ${tm(`${first.attackerName} greift deine Siedlung an!`)} ${fmtClock(Math.ceil((first.arrivesAt - now) / 1000))}${more}`;
         }
 
         async function resolveNestArrival(march) {
@@ -25545,6 +25629,13 @@ export function initGameRuntime(hooks = {}) {
             });
           }, 60000);
 
+          // Angriffe zwischen Spielern: Liste vom Server holen, Warnung sekündlich nachführen
+          setTimeout(() => void refreshPvp(), 4000);
+          setInterval(() => {
+            if (isShellMounted() && state?.started) void refreshPvp();
+          }, 10000);
+          setInterval(renderPvpWarning, 1000);
+
           // Wirtschaftsbuch (M2b-2 Teil A): Abgleich mit dem Server alle ca. 10 s, noch ohne neue Gutschriften.
           if (typeof window.DinoMultiplayer.registerEconomyAdapter === 'function') {
             window.DinoMultiplayer.registerEconomyAdapter({
@@ -26794,6 +26885,7 @@ export function initGameRuntime(hooks = {}) {
       };
     },
     launchNestMarch,
+    launchPvpAttack,
     reserveTroopsForRally(rallyId, rallyTroops, heroIds = []) {
       try {
         if (!rallyId || !rallyTroops || !state?.troops) {

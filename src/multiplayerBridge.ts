@@ -103,6 +103,8 @@ import {
   postSpawnRelocate,
   postValidateBuild,
   postNestAttack,
+  getPvpOverview,
+  postPvpAttack,
   postVolcanoAttack,
   postVolcanoLord,
   postVolcanoLordSkin,
@@ -2105,6 +2107,29 @@ class DinoMultiplayerBridge {
     } catch (err) {
       this.pushLog('error', 'API', 'Nest-Angriff fehlgeschlagen', this.formatErrorDetail(err));
       return { ok: false, won: false, error: err instanceof Error ? err.message : undefined };
+    }
+  }
+
+  /** Angriff auf eine Siedlung: Der Server prüft, führt den Marsch und rechnet den Kampf. */
+  async attackPlayer(payload: Parameters<typeof postPvpAttack>[0]): Promise<{ ok: boolean; error?: string }> {
+    await this.requestEconomySync();
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false };
+    try {
+      return await postPvpAttack(payload, token);
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : undefined };
+    }
+  }
+
+  /** Eigene und eingehende Angriffe; null, wenn der Server gerade nicht antwortet. */
+  async fetchPvp(): Promise<Awaited<ReturnType<typeof getPvpOverview>> | null> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return null;
+    try {
+      return await getPvpOverview(token);
+    } catch {
+      return null;
     }
   }
 

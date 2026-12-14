@@ -2,7 +2,7 @@
  * Angriffe auf Spieler-Siedlungen (docs/pvp.md, Etappe 2): Losschicken, Ankunft, Heimkehr.
  * Verteidiger wird bei der Ankunft gebucht, der Angreifer bei der Heimkehr. Bis dahin sind seine Truppen gebunden.
  */
-import type { EconomyLedgerDTO, PvpAttackDTO } from '../shared/apiTypes.ts';
+import type { EconomyLedgerDTO, PvpAttackDTO, PvpOverviewDTO } from '../shared/apiTypes.ts';
 import { MAX_SQUAD_HEROES } from '../shared/combatPower.ts';
 import { MAX_HUNT_MARCHES } from '../shared/huntRules.ts';
 import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
@@ -121,6 +121,20 @@ export function startPvpAttack(
   return { ok: true, attack };
 }
 
+/** Was ein Spieler von den laufenden Angriffen sehen darf: seine eigenen und die, die auf ihn zulaufen. */
+export function pvpOverview(attacks: Iterable<PvpAttackDTO>, uid: string): PvpOverviewDTO {
+  const out: PvpOverviewDTO = { own: [], incoming: [] };
+  for (const a of attacks) {
+    if (a.attackerUid === uid) {
+      const { attackId, defenderName, targetTile, startedAt, arrivesAt, returnsAt } = a;
+      out.own.push({ attackId, defenderName, targetTile, heroIds: a.force.heroIds, troops: a.force.troops, startedAt, arrivesAt, returnsAt });
+    } else if (a.defenderUid === uid && a.status === 'outbound') {
+      out.incoming.push({ attackId: a.attackId, attackerName: a.attackerName, arrivesAt: a.arrivesAt });
+    }
+  }
+  return out;
+}
+
 /** Angriffe aus der Weltdatei laden; unvollständige Einträge fallen weg. */
 export function loadPvpAttacks(raw: unknown): Map<string, PvpAttackDTO> {
   const out = new Map<string, PvpAttackDTO>();
@@ -197,7 +211,7 @@ function comeHome(ctx: PvpContext, a: PvpAttackDTO): void {
 }
 
 /** Fällige Ankünfte und Heimkehrer abarbeiten, in zeitlicher Reihenfolge. */
-export function tickPvp(ctx: PvpContext, nowMs: number): { changed: boolean; shielded: string[] } {
+export function tickPvp(ctx: PvpContext, nowMs: number): { changed: boolean; shielded: string[]; arrived: PvpAttackDTO[] } {
   const shielded: string[] = [];
   let changed = false;
   const arriving = Array.from(ctx.attacks.values())
@@ -212,5 +226,5 @@ export function tickPvp(ctx: PvpContext, nowMs: number): { changed: boolean; shi
     changed = true;
     comeHome(ctx, a);
   }
-  return { changed, shielded };
+  return { changed, shielded, arrived: arriving };
 }

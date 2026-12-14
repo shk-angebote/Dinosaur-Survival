@@ -7,6 +7,10 @@ import {
 } from '../game/worldHuntAndCombat';
 import type { AllianceDTO } from '../shared/apiTypes';
 import { useI18n } from '../shared/i18n';
+import { tm } from '../shared/mailI18n';
+import { fitTroops, marchCapacity } from '../shared/marchSize';
+import { MAX_SQUAD_HEROES } from '../shared/combatPower';
+import { pvpTargetCheck } from '../shared/pvpRules';
 import {
   computeRallyTroopPower,
   RALLY_TROOP_KEYS,
@@ -34,6 +38,8 @@ export interface WorldPlayerTargetModalProps {
     target: WorldPlayerTarget,
     troops?: RallyTroopsDTO
   ) => { ok: boolean; message: string };
+  /** Angriff: Der Server prüft und führt ihn aus. */
+  onAttack: (target: WorldPlayerTarget, troops: RallyTroopsDTO, heroIds: string[]) => Promise<{ ok: boolean; message?: string }>;
   onShareToWorldChat: (message: string, bonfireLevel: number) => Promise<{ ok: boolean; error?: string }>;
   onShareToAllianceChat: (message: string) => Promise<{ ok: boolean; error?: string }>;
 }
@@ -212,10 +218,13 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
   onClose,
   onStartRally,
   onDispatchAction,
+  onAttack,
   onShareToWorldChat,
   onShareToAllianceChat,
 }) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const [heroIds, setHeroIds] = useState<string[]>([]);
+  const [sending, setSending] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
@@ -230,6 +239,8 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
     setShareMenuOpen(false);
     setFeedback(null);
     setMarchComposer(null);
+    setSending(false);
+    setHeroIds(troopSnapshot.heroes.slice(0, MAX_SQUAD_HEROES).map((h) => h.id));
     const saved = readBookmarks();
     setBookmarked(Boolean(saved[target.uid]));
     setTroops({
@@ -360,7 +371,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
   const comingSoon = t('target.comingSoon', undefined, 'kommt später');
   const showComingSoon = () => {
     setShareMenuOpen(false);
-    setFeedback({ kind: 'warn', text: t('target.comingSoonHint', undefined, 'Angriff, Verstärkung und Rallye gegen andere Siedlungen kommen später.') });
+    setFeedback({ kind: 'warn', text: t('target.comingSoonHint', undefined, 'Verstärkung und Rallye gegen andere Siedlungen kommen später.') });
   };
 
   const handleScoutClick = () => {
@@ -373,13 +384,53 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
     }
   };
 
-  const handleConfirmTroopMarch = () => {
-    if (!marchComposer) return;
+  const marchLimit = marchCapacity(heroIds, troopSnapshot.heroState, (id) => troopSnapshot.completedTechs.includes(id));
+  const toggleHero = (id: string) =>
+    setHeroIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < MAX_SQUAD_HEROES ? [...prev, id] : prev));
+
+  /** Sofort sagen, warum ein Angriff nicht geht; verbindlich prüft der Server. */
+  const handleAttackClick = () => {
+    setShareMenuOpen(false);
+    const check = pvpTargetCheck({
+      attackerUid: 'me',
+      targetUid: target.uid,
+      attackerBonfire: bonfireLevel,
+      targetBonfire: target.bonfireLevel,
+      sameAlliance: target.isAlly,
+      targetShieldUntil: undefined,
+      nowMs: gameNow(),
+    });
+    if (check.ok === false) {
+      setFeedback({ kind: 'warn', text: tm(check.error, lang) });
+      return;
+    }
+    setFeedback(null);
+    setTroops((prev) => {
+      const fit = fitTroops({ slinger: prev.slinger, clubman: prev.clubber, dinorider: prev.rider }, marchLimit);
+      return { slinger: fit.slinger, clubber: fit.clubman, rider: fit.dinorider };
+    });
+    setMarchComposer('attack');
+  };
+
+  const handleConfirmTroopMarch = async () => {
+    if (!marchComposer || sending) return;
     if (selectedTotal <= 0) {
       setFeedback({
         kind: 'warn',
         text: 'Wähle mindestens 1 Einheit für den Marsch aus.',
       });
+      return;
+    }
+    if (marchComposer === 'attack') {
+      if (selectedTotal > marchLimit) {
+        setFeedback({ kind: 'warn', text: tm(`Höchstens ${marchLimit} Soldaten mit diesen Helden.`, lang) });
+        return;
+      }
+      setSending(true);
+      const sent = await onAttack(target, troops, heroIds);
+      setSending(false);
+      if (sent.ok) onClose();
+      else setFeedback({ kind: 'warn', text: tm(sent.message || 'Der Server ist nicht erreichbar.', lang) });
       return;
     }
     const res = onDispatchAction(marchComposer, target, troops);
@@ -623,6 +674,29 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
                 </button>
               </div>
 
+              {marchComposer === 'attack' && troopSnapshot.heroes.length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-stone-400">
+                    {tm(`Helden (${heroIds.length}/${MAX_SQUAD_HEROES})`, lang)}
+                  </span>
+                  <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+                    {troopSnapshot.heroes.map((h) => (
+                      <button
+                        key={h.id}
+                        type="button"
+                        aria-pressed={heroIds.includes(h.id)}
+                        onClick={() => toggleHero(h.id)}
+                        className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
+                          heroIds.includes(h.id) ? 'border-amber-400 bg-amber-500/15 text-amber-200' : 'border-stone-800 bg-stone-900/80 text-stone-300'
+                        }`}
+                      >
+                        {h.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-2.5">
                 {RALLY_TROOP_KEYS.map((key) => {
                   const meta = RALLY_TROOP_META[key];
@@ -667,9 +741,18 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
                 </span>
               </div>
 
+              {marchComposer === 'attack' && (
+                <div className="space-y-1 text-[11px] text-stone-400">
+                  <div className={selectedTotal > marchLimit ? 'font-semibold text-rose-400' : ''}>
+                    {tm(`Höchstens ${marchLimit} Soldaten mit diesen Helden.`, lang)}
+                  </div>
+                  <div>{tm('Verwundete kommen ins Krankenzelt, bei voller Belegung auf den Friedhof. Dein Feuerwall erlischt beim Angriff.', lang)}</div>
+                </div>
+              )}
+
               <button
                 type="button"
-                disabled={selectedTotal <= 0}
+                disabled={selectedTotal <= 0 || sending}
                 onClick={handleConfirmTroopMarch}
                 className={`w-full rounded-xl border px-4 py-2.5 text-sm font-bold tracking-wide text-white shadow-lg transition-transform active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45 ${
                   marchComposer === 'reinforce'
@@ -755,9 +838,8 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
 
                   <button
                     type="button"
-                    onClick={showComingSoon}
-                    aria-disabled="true"
-                    className="col-span-2 opacity-55 flex items-center justify-center gap-2 rounded-xl border border-red-400/60 bg-gradient-to-b from-red-600 to-red-800 px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_18px_rgba(220,38,38,0.32)] transition-transform hover:brightness-110 active:scale-[0.98]"
+                    onClick={handleAttackClick}
+                    className="col-span-2 flex items-center justify-center gap-2 rounded-xl border border-red-400/60 bg-gradient-to-b from-red-600 to-red-800 px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_18px_rgba(220,38,38,0.32)] transition-transform hover:brightness-110 active:scale-[0.98]"
                   >
                     <svg
                       width="16"
@@ -775,7 +857,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
                       <line x1="16" y1="16" x2="20" y2="20" />
                       <line x1="19" y1="21" x2="21" y2="19" />
                     </svg>
-                    <span>{t('target.attackBtn', undefined, 'Angreifen')} · {comingSoon}</span>
+                    <span>{t('target.attackBtn', undefined, 'Angreifen')}</span>
                   </button>
                 </div>
               )}
