@@ -117,11 +117,12 @@ import { overlayLedgerOnState } from './src/server/saveOverlay.ts';
 import { importMode } from './src/server/economyImport.ts';
 import { bookVolcanoLoot, evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { takeHold, volcanoSide } from './src/shared/volcanoControl.ts';
-import { applyGarrisonLosses, garrisonContributions, garrisonPowerOf, garrisonTroopsOf, mergeContribution, type VolcanoContribution } from './src/shared/volcanoGarrison.ts';
+import { applyGarrisonLosses, garrisonContributions, garrisonTroopsOf, mergeContribution, type VolcanoContribution } from './src/shared/volcanoGarrison.ts';
 import { vipTroopPowerPct } from './src/server/economyCombat.ts';
 import { volcanoSquadParts } from './src/shared/combatPower.ts';
 import { computeVolcanoAllianceBuffs } from './src/shared/volcanoBuffs.ts';
-import { chooseLord, recordPeakBuffs } from './src/shared/volcanoLord.ts';
+import { chooseLord } from './src/shared/volcanoLord.ts';
+import { applyGarrison } from './src/server/volcanoApply.ts';
 import { marchCapacity } from './src/shared/marchSize.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { bossMarchMs } from './src/shared/bossRules.ts';
@@ -1414,17 +1415,6 @@ async function startServer() {
       serverTimeMs: nowMs,
     });
   });
-
-  /** Besatzung übernehmen und die daraus abgeleiteten Werte neu rechnen. */
-  function applyGarrison(v: WorldVolcanoStateDTO, list: VolcanoContribution[]) {
-    const captor = list.find((c) => c.uid === v.holderUid);
-    v.contributions = list;
-    v.garrisonTroops = garrisonTroopsOf(list);
-    v.garrisonPower = Math.max(80, garrisonPowerOf(list, v.holderUid, v.lordUid ?? null));
-    if (v.holderSide) recordPeakBuffs(v, v.holderSide, computeVolcanoAllianceBuffs(v));
-    v.garrisonHeroIds = (captor?.heroIds ?? []).slice(0, 3);
-    v.garrisonHeroNames = captor?.heroNames.length ? captor.heroNames.slice(0, 3) : ['Stammes-Garde'];
-  }
 
   // Der Anführer der Siegerallianz bestimmt einmal den Feuerfürsten (Kennung nur aus dem Token)
   app.post('/api/v1/world/volcano/lord', async (req, res) => {

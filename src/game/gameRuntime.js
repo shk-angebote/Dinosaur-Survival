@@ -7944,6 +7944,9 @@ export function initGameRuntime(hooks = {}) {
           return limit;
         }
 
+        /** Wie viele Helden noch in die Besatzung dürfen (höchstens 3 je Spieler). */
+        const getVolcanoHeroSlots = (v) => (isOwnSideInVolcano(v) ? Math.max(0, 3 - (getOwnVolcanoPart(v)?.heroIds.length || 0)) : 3);
+
         function volcanoLordBoxHTML(v) {
           if (!v.lordUid || !v.lordName) return '';
           const ali = getMyAllianceLive();
@@ -8519,6 +8522,7 @@ export function initGameRuntime(hooks = {}) {
             clubman: Math.min(getAvailableTroopCount('clubman'), Math.max(0, Math.floor(volcanoDraft.troops.clubman || 0))),
             dinorider: Math.min(getAvailableTroopCount('dinorider'), Math.max(0, Math.floor(volcanoDraft.troops.dinorider || 0)))
           };
+          validHeroes.length = Math.min(validHeroes.length, getVolcanoHeroSlots(v));
           Object.assign(sendTroops, fitTroops(sendTroops, getVolcanoDraftLimit(v, validHeroes)));
           const totalSoldiers = sendTroops.slinger + sendTroops.clubman + sendTroops.dinorider;
           if (validHeroes.length === 0 && totalSoldiers === 0) {
@@ -18374,6 +18378,7 @@ export function initGameRuntime(hooks = {}) {
             volcanoDraft.troops[tk] = Math.min(getAvailableTroopCount(tk), Math.max(0, volcanoDraft.troops[tk] || 0));
           }
 
+          volcanoDraft.heroIds = volcanoDraft.heroIds.slice(0, getVolcanoHeroSlots(v));
           Object.assign(volcanoDraft.troops, fitTroops(volcanoDraft.troops, getVolcanoDraftLimit(v, volcanoDraft.heroIds)));
           const totalSelectedSoldiers = Object.keys(TROOP_DEFS).reduce((s, k) => s + (volcanoDraft.troops[k] || 0), 0);
           const selectedHeroCount = volcanoDraft.heroIds.length;
@@ -18483,7 +18488,9 @@ export function initGameRuntime(hooks = {}) {
                     </div>
                   </div>
                   <div style="font-size:10.5px; color:var(--text-muted); margin-top:5px; line-height:1.4;">
-                    Temporärer Allianz-Segen aus stationierten Helden &amp; ${fmtNum(liveBuffs.stationedTroopsTotal || 0)} Einheiten im Vulkan${liveBuffs.nextTierTroops ? ` (nächste Stufe ab ${fmtNum(liveBuffs.nextTierTroops)} Einheiten)` : ' (Max-Stufe erreicht)'}.
+                    ${v.phase !== 'battle' && v.lordBuffs
+                      ? 'Aus der letzten Schlacht: der höchste Stand der Siegerbesatzung. Gilt bis zur nächsten Schlacht.'
+                      : `Temporärer Allianz-Segen aus stationierten Helden &amp; ${fmtNum(liveBuffs.stationedTroopsTotal || 0)} Einheiten im Vulkan${liveBuffs.nextTierTroops ? ` (nächste Stufe ab ${fmtNum(liveBuffs.nextTierTroops)} Einheiten)` : ' (Max-Stufe erreicht)'}.`}
                   </div>
                 </div>
               `;
@@ -18539,7 +18546,7 @@ export function initGameRuntime(hooks = {}) {
             const unlockedHeroes = HEROES_LIST.filter((h) => state.heroes && state.heroes[h.id] && state.heroes[h.id].unlocked);
             html += `
               <div>
-                <p class="sheet-section-title">Helden für den Vulkan-Kampf wählen (${selectedHeroCount} / 3)</p>
+                <p class="sheet-section-title">Helden für den Vulkan-Kampf wählen (${selectedHeroCount} / ${getVolcanoHeroSlots(v)})</p>
                 <div class="hunt-hero-grid">
                   ${unlockedHeroes
                     .map((h) => {

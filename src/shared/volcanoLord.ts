@@ -12,6 +12,7 @@ export interface VolcanoLordState {
   contributions?: VolcanoContribution[];
   garrisonPower: number;
   garrisonHeroIds?: string[];
+  garrisonHeroNames?: string[];
   garrisonTroops: { slinger: number; clubman: number; dinorider: number };
   peakBuffs?: Record<string, VolcanoAllianceBuffsDTO>;
   lordUid?: string | null;
@@ -49,6 +50,7 @@ export function crownWinner(v: VolcanoLordState, winner: { key: string; name: st
   v.lordBuffs = winner ? v.peakBuffs?.[winner.key] ?? null : null;
   v.contributions = [];
   v.garrisonHeroIds = [];
+  v.garrisonHeroNames = [];
   v.garrisonTroops = { slinger: 0, clubman: 0, dinorider: 0 };
   v.garrisonPower = 0;
 }
