@@ -14,7 +14,7 @@ export const NEST_SPOTS: NestSpot[] = [
 ];
 
 /** Halbe Kantenlänge der freigehaltenen Fläche um ein Nest. */
-export const NEST_CLEAR_RADIUS = 12;
+export const NEST_CLEAR_RADIUS = 26; // so breit wie das Nest-Bild auf der Karte (52 Kacheln)
 
 export const isNestTile = (gx: number, gy: number): boolean =>
   NEST_SPOTS.some((s) => Math.abs(gx - s.x) <= NEST_CLEAR_RADIUS && Math.abs(gy - s.y) <= NEST_CLEAR_RADIUS);

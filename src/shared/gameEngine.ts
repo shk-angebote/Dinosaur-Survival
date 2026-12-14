@@ -16,6 +16,7 @@ import type {
   WorldSettlementDTO
 } from './apiTypes.ts';
 import { clampExplorationStage, getExplorationStage } from './explorationConfig.ts';
+import { isNestTile } from './nestSpots.ts';
 import { BUILDING_RULES, calcBuildingCost, calcBuildingDuration } from './buildingRules.ts';
 import {
   BUILDING_CONFIGS,
@@ -119,6 +120,9 @@ export function getStaticWorldTileState(gx: number, gy: number): number {
   const dx = (gx + 0.5 - 600) / 145;
   const dy = (gy + 0.5 - 600) / 145;
   if (dx * dx + dy * dy <= 1.0) return TILE_BLOCKED;
+
+  // Dinonester: gleiche Sperre wie für Dinos und Sammelstellen (worldDinos.ts)
+  if (isNestTile(gx, gy)) return TILE_BLOCKED;
 
   // 4 große Urzeit-Dino-Höhlen (Nord, Süd, West, Ost)
   if (gx >= 530 && gx <= 670 && gy >= 110 && gy <= 230) return TILE_BLOCKED;
