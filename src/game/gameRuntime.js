@@ -2,7 +2,7 @@
 import { countedJoiners, garrisonContributions, garrisonTroopsOf } from '../shared/volcanoGarrison';
 import { holdStandings } from '../shared/volcanoControl';
 import { ASH_ITEM, ASH_EXPEDITION_DAILY_CAP, expeditionAshHint } from '../shared/volcanicAsh';
-import { volcanoTarget } from '../shared/volcanoRallyTarget';
+import { nestTarget, volcanoTarget } from '../shared/volcanoRallyTarget';
 import { fitTroops, marchCapacity, rallyCapacity } from '../shared/marchSize';
 import { HUD_ICONS, gameIcon } from './hudIcons';
 import { buildingActions } from './buildingActions';
@@ -8886,6 +8886,15 @@ export function initGameRuntime(hooks = {}) {
           let freshLiveBattleId = null;
 
           for (const march of state.worldMarches || []) {
+            if (march.kind === 'nest') {
+              if (march.phase === 'marching_back') {
+                if (now < march.phaseEndsAt) remainingMarches.push(march);
+                continue;
+              }
+              remainingMarches.push(march);
+              if (march.phase === 'marching_out' && now >= march.phaseEndsAt) void resolveNestArrival(march);
+              continue;
+            }
             if (march.kind === 'volcano') {
               if (march.phase === 'attacking') {
                 remainingMarches.push(march);
@@ -15846,6 +15855,9 @@ export function initGameRuntime(hooks = {}) {
           if (march.kind === 'volcano') {
             return { wx: VOLCANO_POS.wx, wy: VOLCANO_POS.wy };
           }
+          if (march.kind === 'nest') {
+            return { wx: (march.targetX / 100) * WORLD_GRID_COLS, wy: (march.targetY / 100) * WORLD_GRID_ROWS };
+          }
           if (march.kind === 'settlement') {
             if (typeof march.targetTileX === 'number' && typeof march.targetTileY === 'number') {
               return { wx: Number(march.targetTileX) + 1, wy: Number(march.targetTileY) + 1 };
@@ -17638,6 +17650,28 @@ export function initGameRuntime(hooks = {}) {
             `;
           }
 
+          for (const n of mpWorld.nests || []) {
+            markersHtml += `
+              <button
+                class="wm-node is-dino is-boss"
+                data-wm-nest="${n.id}"
+                data-wx="${n.x}"
+                data-wy="${n.y}"
+                data-y-off="14"
+                style="--node-accent:#f59e0b;"
+                aria-label="${n.name}"
+              >
+                <div class="wm-caption">
+                  <div class="wm-cap-row">
+                    <span class="wm-cap-dot"></span>
+                    <span class="wm-cap-name">🥚 ${n.name}</span>
+                  </div>
+                  <span class="wm-cap-meta" data-no-i18n>${n.holderTribeName ? `👑 ${escapeHtmlMp(n.holderTribeName)}` : '-'}</span>
+                </div>
+              </button>
+            `;
+          }
+
           // Boss-Dinos (nur per Allianz-Rallye angreifbar)
           for (const b of getBossViews()) {
             markersHtml += `
@@ -17839,6 +17873,16 @@ export function initGameRuntime(hooks = {}) {
             marchBar.innerHTML = marches
               .map((m) => {
                 const rem = Math.max(0, (m.phaseEndsAt - now) / 1000);
+                if (m.kind === 'nest') {
+                  return `
+                    <div class="wm-march-card is-volcano">
+                      <div class="wm-march-meta">
+                        <div class="wm-march-title">🥚 ${escapeHtmlMp(m.targetName)}</div>
+                        <div class="mono">${fmtTime(rem)}</div>
+                      </div>
+                    </div>
+                  `;
+                }
                 if (m.kind === 'volcano') {
                   const soldCnt = (m.troops?.slinger || 0) + (m.troops?.clubman || 0) + (m.troops?.dinorider || 0);
                   const hCnt = (m.heroes || []).length;
@@ -18318,6 +18362,133 @@ export function initGameRuntime(hooks = {}) {
                 : ''
             }
           `;
+        }
+
+        /* Dinonester (docs/vulkan.md): Besatzung kommt vom Server, der Browser hält nur fest, was davon ihm gehört */
+        function reconcileNestGarrisonsWithServer(nests) {
+          const myUid = mpWorld.session ? mpWorld.session.uid : null;
+          if (!myUid) return;
+          const next = {};
+          for (const n of nests) {
+            const own = (n.contributions || []).find((c) => c.uid === myUid);
+            if (own) next[n.id] = { heroIds: [...own.heroIds], troops: { ...own.troops } };
+          }
+          if (JSON.stringify(next) === JSON.stringify(state.nestGarrisons || {})) return;
+          state.nestGarrisons = next;
+          saveState();
+          renderAll();
+          emitSnapshot();
+        }
+
+        const nestPos = (nest) => ({ wx: nest.x, wy: nest.y, xPct: (nest.x / WORLD_GRID_COLS) * 100, yPct: (nest.y / WORLD_GRID_ROWS) * 100 });
+
+        function openNestSheet(nestId) {
+          openSheet = { type: 'nest', id: String(nestId) };
+          document.getElementById('detailBackdrop')?.classList.add('open');
+          renderSheet();
+        }
+
+        function renderNestSheet(nestId) {
+          const nest = (mpWorld.nests || []).find((n) => n.id === nestId);
+          if (!nest) return closeSheet();
+          const battle = getVolcanoState().phase === 'battle';
+          const myUid = mpWorld.session ? mpWorld.session.uid : null;
+          const myAli = getMyAllianceLive();
+          const ownSide = Boolean(nest.holderUid) && (nest.holderUid === myUid || (myAli && nest.holderSide === `a:${myAli.allianceId}`));
+          const own = state.nestGarrisons?.[nest.id];
+          const inside = nest.garrisonTroops || {};
+          const soldiers = (inside.slinger || 0) + (inside.clubman || 0) + (inside.dinorider || 0);
+          document.getElementById('sheetTitle').textContent = `🥚 ${nest.name}`;
+          document.getElementById('sheetSub').textContent = `X:${nest.x} | Y:${nest.y}`;
+          document.getElementById('sheetBody').innerHTML = `
+            <div class="stat-box" style="display:flex; flex-direction:column; gap:4px;">
+              <span>Besatzer: <strong data-no-i18n>${nest.holderTribeName ? escapeHtmlMp(nest.holderTribeName) : '-'}</strong></span>
+              <span>Kampfkraft der Besatzung: ${fmtNum(nest.garrisonPower)}</span>
+              ${nest.holderUid ? `<span>Besatzung: ${soldiers} von ${nest.garrisonCapacity} Soldaten</span>` : '<span>Neutrale Wächter</span>'}
+              ${own ? `<span>Deine Besatzung: ${(own.troops.slinger || 0) + (own.troops.clubman || 0) + (own.troops.dinorider || 0)} Soldaten</span>` : ''}
+            </div>
+            <p style="font-size:11.5px; color:var(--text-secondary); margin:8px 0;">Ein Nest in fremder Hand schickt später Dinoschwärme auf den Vulkan.</p>
+            ${
+              battle
+                ? `<button class="btn-primary" style="width:100%;" data-nest-attack="${nest.id}">${ownSide ? '🛡 Besatzung verstärken' : '⚔ Allein angreifen'}</button>
+                   ${myAli ? `<button class="btn-primary" style="width:100%; margin-top:6px;" data-nest-rally="${nest.id}">🚩 Allianz-Rally</button>` : ''}`
+                : '<div class="stat-box">Die Nester sind nur während der Vulkanschlacht angreifbar.</div>'
+            }
+          `;
+        }
+
+        /** Trupp aus dem Auswahlfenster losschicken; am Ziel rechnet der Server. */
+        function launchNestMarch(nestId, heroIds, heroNames, troops) {
+          const nest = (mpWorld.nests || []).find((n) => n.id === nestId);
+          if (!nest) return { ok: false, message: 'Dieses Dinonest gibt es nicht.' };
+          if ((state.worldMarches || []).length >= getMaxWorldMarches()) {
+            return { ok: false, message: 'Alle Marschwarteschlangen sind belegt.' };
+          }
+          const now = gameNow();
+          const pos = nestPos(nest);
+          const travelSec = Math.max(8, Math.min(28, getWorldMarchTravelSec(pos)));
+          const marchId = `nm_${now}_${Math.floor(Math.random() * 999)}`;
+          state.worldMarches.push({
+            id: marchId,
+            kind: 'nest',
+            nestId,
+            targetName: nest.name,
+            targetX: pos.xPct,
+            targetY: pos.yPct,
+            heroes: [...heroIds],
+            heroNames: [...heroNames],
+            troops: { slinger: troops.slinger || 0, clubman: troops.clubber || 0, dinorider: troops.rider || 0 },
+            phase: 'marching_out',
+            startedAt: now,
+            phaseEndsAt: now + travelSec * 1000,
+            travelSec,
+            arrivalPending: false
+          });
+          if (window.DinoMultiplayer) {
+            const home = getHomePos();
+            window.DinoMultiplayer.broadcastMarch({
+              marchId,
+              kind: 'volcano',
+              fromX: home.xPct,
+              fromY: home.yPct,
+              toX: pos.xPct,
+              toY: pos.yPct,
+              targetLabel: nest.name,
+              durationMs: travelSec * 1000
+            });
+          }
+          SoundFX.play('horn');
+          saveState();
+          renderAll();
+          emitSnapshot();
+          return { ok: true };
+        }
+
+        async function resolveNestArrival(march) {
+          if (!march || march.arrivalPending) return;
+          march.arrivalPending = true;
+          march.phase = 'attacking';
+          const resp = await window.DinoMultiplayer?.attackNest?.({
+            nestId: march.nestId,
+            heroIds: march.heroes || [],
+            heroNames: march.heroNames || [],
+            troops: march.troops || { slinger: 0, clubman: 0, dinorider: 0 }
+          });
+          // Ob Sieg oder Niederlage: Besatzung und Verluste meldet der Server, der Trupp ist damit erledigt
+          state.worldMarches = (state.worldMarches || []).filter((m) => m.id !== march.id);
+          if (!resp || !resp.ok) {
+            SoundFX.play('error');
+            showToast(resp?.error || 'Der Server ist nicht erreichbar.', 'err');
+          } else if (resp.won) {
+            SoundFX.play('complete');
+            showToast(resp.reinforced ? '🛡 Besatzung im Dinonest verstärkt!' : '🥚 Dinonest eingenommen!', 'ok');
+          } else {
+            SoundFX.play('error');
+            showToast('Der Angriff auf das Dinonest wurde abgewehrt. Die Überlebenden sind heimgekehrt.', 'warn');
+          }
+          saveState();
+          renderAll();
+          emitSnapshot();
         }
 
         function openVolcanoSheet() {
@@ -18870,6 +19041,8 @@ export function initGameRuntime(hooks = {}) {
             renderOwnSettlementSheet();
           } else if (openSheet.type === 'volcano') {
             renderVolcanoSheet();
+          } else if (openSheet.type === 'nest') {
+            renderNestSheet(openSheet.id);
           } else if (openSheet.type === 'shamanTotem') {
             renderShamanTotemSheet();
           } else if (openSheet.type === 'allianceNode') {
@@ -23405,6 +23578,13 @@ export function initGameRuntime(hooks = {}) {
               }
               return;
             }
+            const nestBtn = e.target.closest('[data-wm-nest]');
+            if (nestBtn) {
+              SoundFX.play('tap');
+              clearWorldNodePreview();
+              openNestSheet(nestBtn.dataset.wmNest);
+              return;
+            }
             const bossBtn = e.target.closest('[data-wm-boss]');
             if (bossBtn) {
               SoundFX.play('tap');
@@ -24304,6 +24484,18 @@ export function initGameRuntime(hooks = {}) {
               clearVolcanoDraftTroops();
               return;
             }
+            const nestAct = e.target.closest('[data-nest-attack], [data-nest-rally]');
+            if (nestAct) {
+              const id = nestAct.dataset.nestAttack || nestAct.dataset.nestRally;
+              const nest = (mpWorld.nests || []).find((n) => n.id === id);
+              const hook = nestAct.dataset.nestAttack ? hooks.onRequestNestAttack : hooks.onRequestStartRallyFromMap;
+              if (nest && typeof hook === 'function') {
+                SoundFX.play('horn');
+                closeSheet();
+                hook(nestTarget(nest));
+              }
+              return;
+            }
             if (e.target.closest('[data-volcano-rally]')) {
               if (typeof hooks.onRequestStartRallyFromMap === 'function') {
                 SoundFX.play('horn');
@@ -25006,7 +25198,7 @@ export function initGameRuntime(hooks = {}) {
               renderWorldChatUI();
               renderProfileHud();
             },
-            onWorldUpdate: ({ settlements, marches, nodeOccupants, dynamicSpawns, volcano, alliances, allianceNodes, onlinePlayers }) => {
+            onWorldUpdate: ({ settlements, marches, nodeOccupants, dynamicSpawns, volcano, nests, alliances, allianceNodes, onlinePlayers }) => {
               mpWorld.settlements = settlements || [];
               mpWorld.marches = marches || [];
               mpWorld.nodeOccupants = nodeOccupants || [];
@@ -25021,6 +25213,10 @@ export function initGameRuntime(hooks = {}) {
                 mpWorld.volcano = volcano;
                 reconcileVolcanoGarrisonWithServer(volcano);
               }
+              if (Array.isArray(nests)) {
+                mpWorld.nests = nests;
+                reconcileNestGarrisonsWithServer(nests);
+              }
               mpWorld.onlinePlayers = onlinePlayers || 1;
               applyRemoteDynamicSpawns(mpWorld.dynamicSpawns);
               if (activeTab === 'worldmap') {
@@ -25030,6 +25226,8 @@ export function initGameRuntime(hooks = {}) {
                 renderWorldNodeSheet(openSheet.id);
               } else if (openSheet && openSheet.type === 'volcano') {
                 renderVolcanoSheet();
+              } else if (openSheet && openSheet.type === 'nest') {
+                renderNestSheet(openSheet.id);
               } else if (openSheet && openSheet.type === 'allianceNode') {
                 renderAllianceNodeSheet(openSheet.id);
               } else if (openSheet && openSheet.type === 'allianceStructure') {
@@ -26497,6 +26695,7 @@ export function initGameRuntime(hooks = {}) {
         graveyardLevel: Number(state?.buildings?.graveyard?.level || 0)
       };
     },
+    launchNestMarch,
     reserveTroopsForRally(rallyId, rallyTroops, heroIds = []) {
       try {
         if (!rallyId || !rallyTroops || !state?.troops) {

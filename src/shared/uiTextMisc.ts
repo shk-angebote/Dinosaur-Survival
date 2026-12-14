@@ -185,6 +185,22 @@ Dinonest Südwest|Southwest dino nest|Güneybatı dino yuvası|Nid du sud-ouest|
 Dinonest Südost|Southeast dino nest|Güneydoğu dino yuvası|Nid du sud-est|Gniazdo południowo-wschodnie|Zuidoostelijk dinonest|남동 공룡 둥지|东南恐龙巢穴
 🥚 Stamm „{num}“ hat das {num2} eingenommen!|🥚 Tribe “{num}” has taken the {num2}!|🥚 “{num}” kabilesi {num2} ele geçirdi!|🥚 La tribu « {num} » a pris le {num2} !|🥚 Plemię „{num}” zajęło {num2}!|🥚 Stam “{num}” heeft het {num2} ingenomen!|🥚 “{num}” 부족이 {num2}를 점령했습니다!|🥚 部落“{num}”占领了{num2}！
 Dieses Dinonest gibt es nicht.|This dino nest does not exist.|Böyle bir dino yuvası yok.|Ce nid n’existe pas.|Takie gniazdo nie istnieje.|Dit dinonest bestaat niet.|존재하지 않는 공룡 둥지입니다.|该恐龙巢穴不存在。
+Kampfkraft der Besatzung: {num}|Garrison power: {num}|Garnizon gücü: {num}|Puissance de la garnison : {num}|Siła załogi: {num}|Kracht van de bezetting: {num}|주둔군 전투력: {num}|驻军战力：{num}
+Besatzung: {num} von {num2} Soldaten|Garrison: {num} of {num2} soldiers|Garnizon: {num} / {num2} asker|Garnison : {num} sur {num2} soldats|Załoga: {num} z {num2} żołnierzy|Bezetting: {num} van {num2} soldaten|주둔군: 병사 {num} / {num2}|驻军：士兵{num}/{num2}
+Neutrale Wächter|Neutral guardians|Tarafsız muhafızlar|Gardiens neutres|Neutralni strażnicy|Neutrale wachters|중립 수호자|中立守卫
+Deine Besatzung: {num} Soldaten|Your garrison: {num} soldiers|Senin garnizonun: {num} asker|Ta garnison : {num} soldats|Twoja załoga: {num} żołnierzy|Jouw bezetting: {num} soldaten|내 주둔군: 병사 {num}명|你的驻军：{num}名士兵
+Ein Nest in fremder Hand schickt später Dinoschwärme auf den Vulkan.|Later, a nest held by another side will send dino swarms at the volcano.|Başka bir tarafın elindeki yuva ileride yanardağa dino sürüleri gönderecek.|Plus tard, un nid tenu par un autre camp enverra des nuées de dinos sur le volcan.|Później gniazdo w obcych rękach będzie wysyłać roje dinozaurów na wulkan.|Later stuurt een nest van een andere partij dinozwermen op de vulkaan af.|이후 다른 진영이 차지한 둥지는 화산에 공룡 떼를 보냅니다.|今后，敌方占据的巢穴会向火山派出恐龙群。
+Die Nester sind nur während der Vulkanschlacht angreifbar.|Nests can only be attacked during the volcano battle.|Yuvalara yalnızca yanardağ savaşı sırasında saldırılabilir.|Les nids ne sont attaquables que pendant la bataille du volcan.|Gniazda można atakować tylko podczas bitwy o wulkan.|Nesten zijn alleen aan te vallen tijdens de vulkaanslag.|둥지는 화산 전투 중에만 공격할 수 있습니다.|只有在火山之战期间才能进攻巢穴。
+Der Server ist nicht erreichbar.|The server cannot be reached.|Sunucuya ulaşılamıyor.|Le serveur est injoignable.|Serwer jest nieosiągalny.|De server is niet bereikbaar.|서버에 연결할 수 없습니다.|无法连接服务器。
+🛡 Besatzung im Dinonest verstärkt!|🛡 Dino nest garrison reinforced!|🛡 Dino yuvası garnizonu güçlendirildi!|🛡 Garnison du nid renforcée !|🛡 Załoga gniazda wzmocniona!|🛡 Bezetting van het nest versterkt!|🛡 둥지 주둔군을 강화했습니다!|🛡 巢穴驻军已增援！
+Der Angriff auf das Dinonest wurde abgewehrt. Die Überlebenden sind heimgekehrt.|The attack on the dino nest was repelled. The survivors have returned home.|Dino yuvasına saldırı püskürtüldü. Hayatta kalanlar eve döndü.|L’attaque du nid a été repoussée. Les survivants sont rentrés.|Atak na gniazdo został odparty. Ocalali wrócili do domu.|De aanval op het nest is afgeslagen. De overlevenden zijn thuis.|둥지 공격이 막혔습니다. 생존자들이 귀환했습니다.|对巢穴的进攻被击退。幸存者已返回。
+🥚 Dinonest eingenommen!|🥚 Dino nest captured!|🥚 Dino yuvası ele geçirildi!|🥚 Nid capturé !|🥚 Gniazdo zdobyte!|🥚 Dinonest ingenomen!|🥚 공룡 둥지를 점령했습니다!|🥚 已占领恐龙巢穴！
+Dinonest angreifen|Attack dino nest|Dino yuvasına saldır|Attaquer le nid|Atakuj gniazdo|Dinonest aanvallen|공룡 둥지 공격|进攻恐龙巢穴
+⚔ Allein angreifen|⚔ Attack alone|⚔ Tek başına saldır|⚔ Attaquer seul|⚔ Atakuj samodzielnie|⚔ Alleen aanvallen|⚔ 단독 공격|⚔ 单独进攻
+🛡 Besatzung verstärken|🛡 Reinforce garrison|🛡 Garnizonu güçlendir|🛡 Renforcer la garnison|🛡 Wzmocnij załogę|🛡 Bezetting versterken|🛡 주둔군 강화|🛡 增援驻军
+🚩 Allianz-Rally|🚩 Alliance rally|🚩 İttifak rallisi|🚩 Ralliement d’alliance|🚩 Zbiórka sojuszu|🚩 Alliantierally|🚩 연맹 집결|🚩 联盟集结
+Alle Marschwarteschlangen sind belegt.|All march queues are busy.|Tüm yürüyüş sıraları dolu.|Toutes les files de marche sont occupées.|Wszystkie kolejki marszu są zajęte.|Alle marswachtrijen zijn bezet.|모든 행군 대기열이 사용 중입니다.|所有行军队列已占用。
+Besatzer:|Holder:|Sahibi:|Occupant :|Właściciel:|Bezetter:|점령자:|占领者：
 `;
 
 export const MISC_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

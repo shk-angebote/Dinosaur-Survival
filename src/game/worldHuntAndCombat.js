@@ -453,12 +453,15 @@ export function calcWorldGatherDurationSec({ nodeInfo, amount, heroIds = [], tro
 
 export function calcDeployedHeroIds(state) {
   const set = new Set();
+  for (const g of Object.values(state.nestGarrisons || {})) {
+    for (const hId of g.heroIds || []) set.add(hId);
+  }
   for (const e of Object.values(state.inRallyTroops || {})) {
     for (const hId of e?.heroes || []) set.add(hId);
   }
   for (const m of state.worldMarches || []) {
     if (
-      (m.kind === 'hunt' || m.kind === 'volcano' || m.kind === 'settlement' || (m.kind || 'gather') === 'gather') &&
+      (m.kind === 'hunt' || m.kind === 'volcano' || m.kind === 'nest' || m.kind === 'settlement' || (m.kind || 'gather') === 'gather') &&
       Array.isArray(m.heroes)
     ) {
       for (const hId of m.heroes) set.add(hId);
@@ -472,6 +475,11 @@ export function calcDeployedHeroIds(state) {
 
 export function calcDeployedTroops(state) {
   const out = { slinger: 0, clubman: 0, dinorider: 0 };
+  for (const g of Object.values(state.nestGarrisons || {})) {
+    out.slinger += g.troops?.slinger || 0;
+    out.clubman += g.troops?.clubman || 0;
+    out.dinorider += g.troops?.dinorider || 0;
+  }
   // Rallye-Truppen, die im Bestand bleiben (kept), sind gebunden. Ältere Einträge wurden schon abgezogen.
   for (const e of Object.values(state.inRallyTroops || {})) {
     if (!e?.kept) continue;
@@ -481,7 +489,7 @@ export function calcDeployedTroops(state) {
   }
   for (const m of state.worldMarches || []) {
     if (
-      (m.kind === 'hunt' || m.kind === 'volcano' || m.kind === 'settlement' || (m.kind || 'gather') === 'gather') &&
+      (m.kind === 'hunt' || m.kind === 'volcano' || m.kind === 'nest' || m.kind === 'settlement' || (m.kind || 'gather') === 'gather') &&
       m.troops
     ) {
       out.slinger += m.troops.slinger || 0;

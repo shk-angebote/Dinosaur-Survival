@@ -299,6 +299,7 @@ export default function App() {
   }, []);
 
   const [mapRallyTarget, setMapRallyTarget] = useState<RallyTargetDTO | null>(null);
+  const [nestAttackTarget, setNestAttackTarget] = useState<RallyTargetDTO | null>(null);
   const [selectedPlayerTarget, setSelectedPlayerTarget] = useState<WorldPlayerTarget | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState<boolean>(false);
   const [powerStatsModalOpen, setPowerStatsModalOpen] = useState<boolean>(false);
@@ -468,6 +469,7 @@ export default function App() {
         onSnapshot={handleSnapshot}
         onRuntimeReady={handleRuntimeReady}
         onRequestStartRallyFromMap={handleRequestStartRallyFromMap}
+        onRequestNestAttack={setNestAttackTarget}
         onSelectPlayerSettlement={handleSelectPlayerSettlement}
         onOpenProfileModal={handleOpenProfileModal}
         onOpenPowerStatsModal={handleOpenPowerStatsModal}
@@ -590,6 +592,18 @@ export default function App() {
           if (res.ok) {
             setMapRallyTarget(null);
           }
+        }}
+      />
+      <RallyTroopModal
+        open={Boolean(nestAttackTarget)}
+        mode="attack"
+        target={nestAttackTarget}
+        troopSnapshot={handleGetRallyTroopSnapshot()}
+        onClose={() => setNestAttackTarget(null)}
+        onConfirmAttack={({ target, troops, heroIds, heroNames }) => {
+          const res = runtimeRef.current?.launchNestMarch(target.targetId, heroIds, heroNames, troops);
+          if (res?.ok) setNestAttackTarget(null);
+          return res?.ok ? undefined : res?.message;
         }}
       />
       <WorldPlayerTargetModal

@@ -26,3 +26,4 @@ export function calcSettlementActionTravelSec(params: {
 }): number;
 
 export function calcDeployedHeroIds(state: any): Set<string>;
+export function calcDeployedTroops(state: any): { slinger: number; clubman: number; dinorider: number };

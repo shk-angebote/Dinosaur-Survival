@@ -19,3 +19,13 @@ test('Helden und Vulkan-Kennzeichen überleben das Einlesen im Browser', async (
   assert.equal(rally.volcanoBooked, true);
   assert.equal(rally.target.type, 'volcano');
 });
+
+test('Besatzung in Nestern und Märsche dorthin binden Helden und Truppen', async () => {
+  const { calcDeployedTroops } = await import('../src/game/worldHuntAndCombat.js');
+  const state = {
+    worldMarches: [{ kind: 'nest', heroes: ['zara'], troops: { slinger: 3 } }],
+    nestGarrisons: { nest_1: { heroIds: ['mira'], troops: { slinger: 4, clubman: 1, dinorider: 0 } } },
+  };
+  assert.deepEqual([...calcDeployedHeroIds(state)].sort(), ['mira', 'zara']);
+  assert.equal(calcDeployedTroops(state).slinger, 7);
+});

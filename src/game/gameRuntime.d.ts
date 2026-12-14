@@ -350,6 +350,7 @@ export interface GameRuntimeHandle {
   getRallyTroopSnapshot: () => RallyTroopSnapshot;
   reserveTroopsForRally: (rallyId: string, troops: RallyTroopsDTO, heroIds?: string[]) => RallyReservationResult;
   rollbackRallyReservation: (rallyId: string) => void;
+  launchNestMarch: (nestId: string, heroIds: string[], heroNames: string[], troops: RallyTroopsDTO) => RallyReservationResult;
   applyRallyReturn: (rallyId: string, outcome: RallyParticipantOutcomeDTO, targetName?: string) => boolean;
   dispatchSettlementAction: (
     action: 'scout' | 'reinforce' | 'attack',
@@ -372,6 +373,7 @@ export interface GameRuntimeHandle {
 export interface GameRuntimeHooks {
   onSnapshot?: (snapshot: GameRuntimeSnapshot) => void;
   onRequestStartRallyFromMap?: (target: RallyTargetDTO) => void;
+  onRequestNestAttack?: (target: RallyTargetDTO) => void;
   onSelectPlayerSettlement?: (target: WorldPlayerTarget) => void;
   onOpenProfileModal?: () => void;
   onOpenPowerStatsModal?: () => void;

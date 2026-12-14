@@ -1,3 +1,4 @@
+import { NEST_SPOTS } from './shared/nestSpots';
 import { gameNow } from './game/gameClock';
 import * as THREE from 'three';
 import { BIOME_COLORS, biomeAt, hiddenPlants, scatterWorldPlants, type Biome, type WorldPlant } from './worldBiomes';
@@ -2975,6 +2976,30 @@ class WorldMap3DController implements WorldMap3DAPI {
     this.volcanoHitMesh = volcanoHit;
 
     scene.add(volcanoGroup);
+
+    // 4 Dinonester rund um den Vulkan: Zweigring mit Eiern
+    const twigMat = new THREE.MeshStandardMaterial({ color: 0x5b4129, roughness: 1, flatShading: true });
+    const eggMat = new THREE.MeshStandardMaterial({ color: 0xe8ddc4, roughness: 0.6, flatShading: true });
+    const twigGeo = new THREE.TorusGeometry(17, 4.5, 6, 14);
+    const eggGeo = new THREE.IcosahedronGeometry(5.5, 1);
+    for (const spot of NEST_SPOTS) {
+      const nest = new THREE.Group();
+      nest.position.set(spot.x - HALF_WORLD, 0, spot.y - HALF_WORLD);
+      for (const [height, scale, turn] of [[3, 1, 0], [8, 0.86, 0.6]]) {
+        const ring = new THREE.Mesh(twigGeo, twigMat);
+        ring.rotation.set(-Math.PI / 2, 0, turn);
+        ring.position.y = height;
+        ring.scale.setScalar(scale);
+        nest.add(ring);
+      }
+      for (const [ex, ez] of [[-5, -2], [5, -4], [1, 6]]) {
+        const egg = new THREE.Mesh(eggGeo, eggMat);
+        egg.position.set(ex, 9, ez);
+        egg.scale.set(1, 1.35, 1);
+        nest.add(egg);
+      }
+      scene.add(nest);
+    }
 
     // 2. 4 Ancient Dino Caves (North, South, West, East)
     const caveCoords: [number, number][] = [

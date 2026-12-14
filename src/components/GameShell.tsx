@@ -14,6 +14,7 @@ interface GameShellProps {
   onSnapshot?: (snapshot: GameRuntimeSnapshot) => void;
   onRuntimeReady?: (handle: GameRuntimeHandle) => void;
   onRequestStartRallyFromMap?: (target: RallyTargetDTO) => void;
+  onRequestNestAttack?: (target: RallyTargetDTO) => void;
   onSelectPlayerSettlement?: (target: WorldPlayerTarget) => void;
   onOpenProfileModal?: () => void;
   onOpenPowerStatsModal?: () => void;
@@ -31,6 +32,7 @@ export const GameShell: React.FC<GameShellProps> = React.memo(
     onSnapshot,
     onRuntimeReady,
     onRequestStartRallyFromMap,
+    onRequestNestAttack,
     onSelectPlayerSettlement,
     onOpenProfileModal,
     onOpenPowerStatsModal,
@@ -41,12 +43,14 @@ export const GameShell: React.FC<GameShellProps> = React.memo(
     const onReadyRef = useRef(onRuntimeReady);
     const onRallyFromMapRef = useRef(onRequestStartRallyFromMap);
     const onSelectPlayerRef = useRef(onSelectPlayerSettlement);
+    const onNestAttackRef = useRef(onRequestNestAttack);
     const onOpenProfileRef = useRef(onOpenProfileModal);
     const onOpenPowerStatsRef = useRef(onOpenPowerStatsModal);
     const onOpenSecondQueueRef = useRef(onOpenSecondBuildQueueModal);
     onSnapshotRef.current = onSnapshot;
     onReadyRef.current = onRuntimeReady;
     onRallyFromMapRef.current = onRequestStartRallyFromMap;
+    onNestAttackRef.current = onRequestNestAttack;
     onSelectPlayerRef.current = onSelectPlayerSettlement;
     onOpenProfileRef.current = onOpenProfileModal;
     onOpenPowerStatsRef.current = onOpenPowerStatsModal;
@@ -77,6 +81,9 @@ export const GameShell: React.FC<GameShellProps> = React.memo(
           },
           onRequestStartRallyFromMap: (target) => {
             onRallyFromMapRef.current?.(target);
+          },
+          onRequestNestAttack: (target) => {
+            onNestAttackRef.current?.(target);
           },
           onSelectPlayerSettlement: (target) => {
             onSelectPlayerRef.current?.(target);

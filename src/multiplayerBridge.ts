@@ -40,6 +40,7 @@ import {
   type WorldSettlementDTO,
   type WorldTradeDTO,
   type WorldVolcanoStateDTO,
+  type NestDTO,
   type EconomyCommandRequest,
   type EconomyCommandResponse,
   type EconomySyncRequest,
@@ -101,6 +102,7 @@ import {
   postMailboxSync,
   postSpawnRelocate,
   postValidateBuild,
+  postNestAttack,
   postVolcanoAttack,
   postVolcanoLord,
   ApiRateLimitError,
@@ -193,6 +195,7 @@ export interface BridgeCallbacks {
     nodeOccupants: WorldNodeOccupantDTO[];
     dynamicSpawns: WorldDynamicSpawnDTO[];
     bosses: BossDTO[];
+    nests: NestDTO[];
     nextBossUnlockAt: number | null;
     volcano: WorldVolcanoStateDTO | null;
     alliances: AllianceSummaryDTO[];
@@ -321,6 +324,7 @@ class DinoMultiplayerBridge {
   private bossList: BossDTO[] = [];
   private nextBossUnlockAt: number | null = null;
   private volcanoState: WorldVolcanoStateDTO | null = null;
+  private nestList: NestDTO[] = [];
   private alliancesMap = new Map<string, AllianceSummaryDTO>();
   private allianceNodesMap = new Map<string, WorldAllianceNodeDTO>();
   private myAlliance: AllianceDTO | null = null;
@@ -494,6 +498,7 @@ class DinoMultiplayerBridge {
     nodeOccupants: WorldNodeOccupantDTO[];
     dynamicSpawns: WorldDynamicSpawnDTO[];
     bosses: BossDTO[];
+    nests: NestDTO[];
     nextBossUnlockAt: number | null;
     volcano: WorldVolcanoStateDTO | null;
     alliances: AllianceSummaryDTO[];
@@ -544,6 +549,7 @@ class DinoMultiplayerBridge {
       bosses: this.bossList,
       nextBossUnlockAt: this.nextBossUnlockAt,
       volcano: this.volcanoState,
+      nests: this.nestList,
       alliances,
       allianceNodes,
       myAlliance: this.myAlliance,
@@ -760,6 +766,7 @@ class DinoMultiplayerBridge {
       for (const occ of world.nodeOccupants || []) {
         this.nodeOccupantsMap.set(occ.nodeId, occ);
       }
+      if (world.nests) this.nestList = world.nests;
       if (world.bosses) {
         this.bossList = world.bosses;
         this.nextBossUnlockAt = world.nextUnlockAt ?? null;
@@ -940,6 +947,7 @@ class DinoMultiplayerBridge {
       for (const occ of w.nodeOccupants || []) {
         this.nodeOccupantsMap.set(occ.nodeId, occ);
       }
+      if (w.nests) this.nestList = w.nests;
       if (w.bosses) {
         this.bossList = w.bosses;
         this.nextBossUnlockAt = w.nextUnlockAt ?? null;
@@ -1001,6 +1009,9 @@ class DinoMultiplayerBridge {
     } else if (ev.type === 'world:bosses') {
       this.bossList = ev.payload.bosses;
       this.nextBossUnlockAt = ev.payload.nextUnlockAt;
+      this.emitWorld();
+    } else if (ev.type === 'world:nests') {
+      this.nestList = ev.payload;
       this.emitWorld();
     } else if (ev.type === 'world:volcano') {
       this.volcanoState = ev.payload;
@@ -2068,6 +2079,19 @@ class DinoMultiplayerBridge {
     }
   }
 
+  /** Trupp ist am Nest angekommen: Der Server prüft und rechnet den Kampf. */
+  async attackNest(payload: Parameters<typeof postNestAttack>[0]): Promise<{ ok: boolean; won: boolean; reinforced?: boolean; error?: string } | null> {
+    await this.requestEconomySync();
+    const token = await this.getActiveBearerToken();
+    if (!token) return null;
+    try {
+      return await postNestAttack(payload, token);
+    } catch (err) {
+      this.pushLog('error', 'API', 'Nest-Angriff fehlgeschlagen', this.formatErrorDetail(err));
+      return { ok: false, won: false, error: err instanceof Error ? err.message : undefined };
+    }
+  }
+
   // ==================== ALLIANZSYSTEM (SUCHE, GRÜNDUNG, 5 RÄNGE, SKILLBAUM, CHAT) ====================
 
   private async syncSocketAuth(): Promise<void> {
@@ -2993,6 +3017,7 @@ class DinoMultiplayerBridge {
       bosses: w.bosses,
       nextBossUnlockAt: w.nextBossUnlockAt,
       volcano: w.volcano,
+      nests: w.nests,
       alliances: w.alliances,
       allianceNodes: w.allianceNodes,
       onlinePlayers: w.onlinePlayers,

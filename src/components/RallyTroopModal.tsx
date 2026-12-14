@@ -21,7 +21,8 @@ import {
 
 export interface RallyTroopModalProps {
   open: boolean;
-  mode: 'start' | 'join';
+  /** 'attack' = Einzelangriff (Dinonest). */
+  mode: 'start' | 'join' | 'attack';
   target: RallyTargetDTO | null;
   rally?: RallyDTO | null;
   /** Beitritt: Weg vom eigenen Dorf zum Starter und verbleibende Sammelzeit. */
@@ -37,6 +38,8 @@ export interface RallyTroopModalProps {
     heroNames: string[];
     gatherDurationMs: number;
   }) => Promise<void> | void;
+  /** Gibt bei einem Fehler die Meldung zurück. */
+  onConfirmAttack?: (payload: { target: RallyTargetDTO; troops: RallyTroopsDTO; heroIds: string[]; heroNames: string[] }) => string | undefined;
   onConfirmJoin?: (payload: {
     rally: RallyDTO;
     troops: RallyTroopsDTO;
@@ -57,6 +60,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
   onClose,
   onConfirmStart,
   onConfirmJoin,
+  onConfirmAttack,
 }) => {
   const { t, lang } = useI18n();
   const [troops, setTroops] = useState<RallyTroopsDTO>({ slinger: 0, rider: 0, clubber: 0 });
@@ -170,6 +174,9 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
     const heroNames = heroIds.map((id) => troopSnapshot.heroes.find((h) => h.id === id)?.name || id);
     if (mode === 'start' && onConfirmStart) {
       await onConfirmStart({ target, troops, heroIds, heroNames, gatherDurationMs });
+    } else if (mode === 'attack' && onConfirmAttack) {
+      const problem = onConfirmAttack({ target, troops, heroIds, heroNames });
+      if (problem) setLocalErr(problem);
     } else if (mode === 'join' && rally && onConfirmJoin) {
       await onConfirmJoin({ rally, troops, heroIds, heroNames });
     }
@@ -186,7 +193,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
       className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label={mode === 'start' ? t('rally.startModalTitle', undefined, 'Allianz-Rally starten') : t('rally.joinModalTitle', undefined, 'Allianz-Rally beitreten')}
+      aria-label={mode === 'attack' ? tm('Dinonest angreifen', lang) : mode === 'start' ? t('rally.startModalTitle', undefined, 'Allianz-Rally starten') : t('rally.joinModalTitle', undefined, 'Allianz-Rally beitreten')}
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
       }}
@@ -197,7 +204,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
-                {mode === 'start' ? t('rally.startModalTitle', undefined, 'Neue Allianz-Rally') : t('rally.joinModalTitle', undefined, 'Allianz-Rally beitreten')}
+                {mode === 'attack' ? tm('Dinonest angreifen', lang) : mode === 'start' ? t('rally.startModalTitle', undefined, 'Neue Allianz-Rally') : t('rally.joinModalTitle', undefined, 'Allianz-Rally beitreten')}
               </span>
               <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-200">
                 {matchup.targetTypeLabel}

@@ -963,3 +963,10 @@ export class GameRealtimeSocket {
     }, delay);
   }
 }
+
+export async function postNestAttack(
+  payload: { nestId: string; heroIds: string[]; heroNames: string[]; troops: { slinger: number; clubman: number; dinorider: number } },
+  bearerToken: string
+): Promise<{ ok: boolean; won: boolean; reinforced?: boolean; error?: string }> {
+  return fetchJson('/api/v1/world/nest/attack', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
+}

@@ -817,6 +817,7 @@ export interface VolcanoAttackResponse {
   casualtiesBooked?: boolean;
   /** Beute bei einem Sieg, die der Server schon gebucht hat. */
   loot?: { resources: Partial<Record<ResourceKey, number>>; items: Record<string, number> };
+  nests?: NestDTO[];
   volcano: WorldVolcanoStateDTO;
   serverTimeMs: number;
   error?: string;
@@ -1073,6 +1074,7 @@ export interface WorldStateResponse {
   allianceNodes?: WorldAllianceNodeDTO[];
   /** Bosse, die gerade auf der Karte stehen, und die nächste Freischaltung. */
   bosses?: BossDTO[];
+  nests?: NestDTO[];
   nextUnlockAt?: number | null;
 }
 
