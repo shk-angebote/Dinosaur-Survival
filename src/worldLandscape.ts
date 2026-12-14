@@ -1,6 +1,7 @@
 /**
- * Seen, Bäche, Berge und Vulkanrauch der Weltkarte (Grafik Weltkarte 2, 14.12.2026). Nur Aussehen:
- * Seen liegen auf ohnehin gesperrten Feldern, Berge außerhalb der Karte. Bäche sind flach und
+ * Seen, Bäche und Vulkanrauch der Weltkarte (Grafik Weltkarte 2, 14.12.2026). Nur Aussehen:
+ * Seen liegen auf ohnehin gesperrten Feldern. Außerhalb der Karte steht bewusst nichts, damit später
+ * mehrere Server-Karten nebeneinander liegen können. Bäche sind flach und
  * ändern an den Regeln nichts.
  */
 import * as THREE from 'three';
@@ -61,31 +62,6 @@ export function isWater(x: number, y: number, streams = true): boolean {
   return streams && STREAMS.some((s) => s.some(([sx, sy]) => Math.hypot(x - sx, y - sy) <= STREAM_WIDTH));
 }
 
-export interface Mountain {
-  x: number;
-  y: number;
-  radius: number;
-  height: number;
-}
-
-/** Bergkette rund um die Karte, vollständig außerhalb der bespielbaren Fläche. */
-export function mountainRing(count: number): Mountain[] {
-  let seed = 7717;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-  return Array.from({ length: count }, (_, i) => {
-    const radius = 22 + rand() * 24;
-    const out = radius + 2 + rand() * 46;
-    const along = ((i % (count / 4)) + rand() * 0.6) * (1300 / (count / 4)) - 50;
-    const side = Math.floor(i / (count / 4));
-    const x = side === 0 || side === 1 ? along : side === 2 ? -out : 1200 + out;
-    const y = side === 0 ? -out : side === 1 ? 1200 + out : along;
-    return { x, y, radius, height: 16 + rand() * 38 };
-  });
-}
-
 /** Ufer und Wasser in das Bodenbild malen (px = Bildpunkte je Kartenfeld). */
 export function paintWater(ctx: CanvasRenderingContext2D, px: number): void {
   const path = (points: [number, number][]) => {
@@ -117,7 +93,7 @@ export function paintWater(ctx: CanvasRenderingContext2D, px: number): void {
   ctx.restore();
 }
 
-/** Spiegelnde Seeflächen und die Bergkette. halfWorld rechnet Kartenfelder in die 3D-Welt um. */
+/** Spiegelnde Seeflächen mit Schilf und Steinen. halfWorld rechnet Kartenfelder in die 3D-Welt um. */
 export function buildLandscape(halfWorld: number): THREE.Group {
   const group = new THREE.Group();
   const water = new THREE.MeshStandardMaterial({ color: 0x1d5470, roughness: 0.12, metalness: 0.45, transparent: true, opacity: 0.8 });
@@ -151,31 +127,6 @@ export function buildLandscape(halfWorld: number): THREE.Group {
   reeds.computeBoundingSphere();
   stones.computeBoundingSphere();
   group.add(reeds, stones);
-
-  const ring = mountainRing(120);
-  const rock = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 6), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), ring.length);
-  const snow = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 6), new THREE.MeshStandardMaterial({ color: 0xd9dee6, roughness: 0.8, flatShading: true }), ring.length);
-  const dummy = new THREE.Object3D();
-  const color = new THREE.Color();
-  ring.forEach((m, i) => {
-    const x = m.x - halfWorld;
-    const z = m.y - halfWorld;
-    dummy.position.set(x, m.height / 2 - 2, z);
-    dummy.rotation.set(0, i * 1.3, 0);
-    dummy.scale.set(m.radius, m.height, m.radius);
-    dummy.updateMatrix();
-    rock.setMatrixAt(i, dummy.matrix);
-    rock.setColorAt(i, color.setHSL(0.07, 0.14, 0.22 + (i % 5) * 0.03, THREE.SRGBColorSpace));
-    // Schneekappe nur auf den hohen Gipfeln
-    const cap = m.height > 42 ? 0.3 : 0;
-    dummy.position.y = m.height * (1 - cap / 2) - 2 + 0.6;
-    dummy.scale.set(m.radius * cap * 1.04, m.height * cap, m.radius * cap * 1.04);
-    dummy.updateMatrix();
-    snow.setMatrixAt(i, dummy.matrix);
-  });
-  rock.computeBoundingSphere();
-  snow.computeBoundingSphere();
-  group.add(rock, snow);
   return group;
 }
 

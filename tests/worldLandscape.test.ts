@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LAKES, STREAMS, isWater, lakeOutline, mountainRing } from '../src/worldLandscape.ts';
+import * as THREE from 'three';
+import { LAKES, STREAMS, isWater, lakeOutline, buildLandscape } from '../src/worldLandscape.ts';
 import { getStaticWorldTileState, TILE_FREE } from '../src/shared/worldDinos.ts';
 
 test('Seen liegen ganz auf gesperrten Feldern, dort steht also nie ein Dorf oder Dino', () => {
@@ -29,10 +30,9 @@ test('Jeder Bach fließt von seinem See bis zum Kartenrand und meidet den Vulkan
   assert.ok(!isWater(400, 400));
 });
 
-test('Berge stehen vollständig außerhalb der Karte', () => {
-  const ring = mountainRing(120);
-  assert.equal(ring.length, 120);
-  for (const m of ring) {
-    assert.ok(m.x + m.radius < 0 || m.x - m.radius > 1200 || m.y + m.radius < 0 || m.y - m.radius > 1200, `${m.x}/${m.y}`);
-  }
+test('Außerhalb der Karte steht nichts, damit später Server-Karten nebeneinander passen', () => {
+  const group = buildLandscape(600);
+  group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(group);
+  for (const v of [box.min.x, box.min.z, box.max.x, box.max.z]) assert.ok(Math.abs(v) <= 610, `${v}`);
 });

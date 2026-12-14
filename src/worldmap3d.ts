@@ -2677,17 +2677,6 @@ class WorldMap3DController implements WorldMap3DAPI {
       } else if (dist <= 82) {
         y -= (1 - dist / 82) * 3.5;
       }
-      // Subtle corner lava cliff hills
-      const cornerDist = Math.min(
-        Math.hypot(x + 560, z + 560),
-        Math.hypot(x - 560, z + 560),
-        Math.hypot(x + 560, z - 560),
-        Math.hypot(x - 560, z - 560)
-      );
-      // Nur im gesperrten Eckfeld, sonst verschwinden Dörfer unter dem Hügel
-      if (cornerDist < 55) {
-        y += ((55 - cornerDist) / 55) * 12;
-      }
       pos.setY(i, y);
     }
     geo.computeVertexNormals();
@@ -3017,22 +3006,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       scene.add(caveGroup);
     }
 
-    // 3. 4 Corner obsidian cliff clusters
-    const corners: [number, number][] = [
-      [-550, -550],
-      [550, -550],
-      [-550, 550],
-      [550, 550]
-    ];
-    for (const [cx, cz] of corners) {
-      for (let j = 0; j < 4; j++) {
-        const rock = new THREE.Mesh(new THREE.ConeGeometry(28 + j * 4, 52 + (j % 2) * 18, 6), mats.basaltDark);
-        rock.position.set(cx + (j - 1.5) * 18, 22, cz + ((j % 2) - 0.5) * 24);
-        scene.add(rock);
-      }
-    }
-
-    // 4. 3 Fortified NPC Tribal Camps (NW, NE, SE)
+    // 3. 3 Fortified NPC Tribal Camps (NW, NE, SE)
     const npcCoords: [number, number][] = [
       [252 - HALF_WORLD, 232 - HALF_WORLD],
       [947 - HALF_WORLD, 232 - HALF_WORLD],
