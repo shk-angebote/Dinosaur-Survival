@@ -207,20 +207,7 @@ export function executeMarketStaminaClaim(state, now = gameNow()) {
   };
 }
 
-export function calcWarehouseSafeCaps(level) {
-  const lvl = Number(level) || 0;
-  if (lvl <= 0) return { meat: 0, wood: 0, stone: 0, fur: 0 };
-  const scale =
-    lvl <= 10
-      ? Math.pow(1.42, lvl - 1)
-      : Math.pow(1.42, 9) * Math.pow(1.22, lvl - 10);
-  return {
-    meat: Math.round(500 * scale),
-    wood: Math.round(500 * scale),
-    stone: Math.round(350 * scale),
-    fur: Math.round(250 * scale),
-  };
-}
+export { calcWarehouseSafeCaps } from '../shared/warehouseRules.ts';
 
 // Die Produktionsrechnung steht jetzt in src/shared/economySim.ts (gemeinsam mit dem Server).
 export { calculateEconomyRates } from '../shared/economySim';

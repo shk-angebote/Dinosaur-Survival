@@ -42,6 +42,14 @@ export interface FortressRules<T extends Fortress> {
   capture: (f: T, side: VolcanoSide, nowMs: number) => void;
 }
 
+/** Verlustquoten nach Kräfteverhältnis: je klarer der Sieg, desto weniger verliert der Sieger. */
+export function lossRates(won: boolean, attackerPower: number, defenderPower: number): { attacker: number; defender: number } {
+  const ratio = won ? attackerPower / defenderPower : defenderPower / attackerPower;
+  const winner = Number(Math.max(0.06, Math.min(0.2, 0.18 - (ratio - 1) * 0.08)).toFixed(3));
+  const loser = Number(Math.max(0.16, Math.min(0.32, 0.24 + (ratio - 1) * 0.08)).toFixed(3));
+  return won ? { attacker: winner, defender: loser } : { attacker: loser, defender: winner };
+}
+
 const VOLCANO_RULES: FortressRules<WorldVolcanoStateDTO> = { apply: applyGarrison, capture: takeHold };
 
 export function assaultVolcano<T extends Fortress = WorldVolcanoStateDTO>(
@@ -58,11 +66,7 @@ export function assaultVolcano<T extends Fortress = WorldVolcanoStateDTO>(
 
   // ±10% Schlachtglück
   const won = attackerPower * (0.9 + o.rand() * 0.2) >= defenderPower * (0.9 + o.rand() * 0.2);
-  const ratio = won ? attackerPower / defenderPower : defenderPower / attackerPower;
-  const winnerRate = Number(Math.max(0.06, Math.min(0.2, 0.18 - (ratio - 1) * 0.08)).toFixed(3));
-  const loserRate = Number(Math.max(0.16, Math.min(0.32, 0.24 + (ratio - 1) * 0.08)).toFixed(3));
-  const attackerLossRate = won ? winnerRate : loserRate;
-  const defenderLossRate = won ? loserRate : winnerRate;
+  const { attacker: attackerLossRate, defender: defenderLossRate } = lossRates(won, attackerPower, defenderPower);
 
   const attack = applyGarrisonLosses(attackers, (uid) => attackerLossRate * o.lossFactorOf(uid));
   const defence = applyGarrisonLosses(
