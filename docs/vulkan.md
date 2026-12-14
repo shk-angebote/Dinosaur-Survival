@@ -23,10 +23,19 @@ Stand: mit dem Auftraggeber abgestimmt, **noch nicht gebaut**. Ersetzt die bishe
 - Platz in der Besatzung: Rally-Größe des Eroberers, ohne Allianz seine Marschgröße.
 - Mitglieder derselben Allianz greifen nicht an, sondern füllen nach.
   Jeder behält seine Truppen; Verluste treffen alle anteilig.
-- Helden stellt nur der Eroberer (höchstens 3).
+- Wer nachfüllt, schickt Helden mit (siehe unten).
 - Nach dem Event gehen alle Truppen heim.
 - Die Allianz-Boni (Produktion, Marschtempo) der Siegerseite gelten 4 Wochen,
   fest auf dem höchsten Stand, den ihre Besatzung während der Schlacht erreicht hat.
+
+## Helden in Rallys und beim Nachfüllen
+
+- Jeder Teilnehmer kann Helden mitschicken (höchstens 3), in Rallys und beim Nachfüllen.
+- Vom Starter bzw. Eroberer zählen seine Helden wie bisher.
+- Zusätzlich zählen die PvP-Fähigkeiten des **Startheldes** (erster Held im Marsch) der
+  **4 stärksten Mitstreiter** für die ganze Rally bzw. Besatzung.
+- Die Marschgröße eines Teilnehmers richtet sich nach den Helden, die er mitschickt.
+- Ein Held kann nur an einem Ort sein.
 
 ## Dinonester
 
