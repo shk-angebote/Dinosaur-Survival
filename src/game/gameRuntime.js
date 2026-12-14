@@ -1,4 +1,5 @@
 /* eslint-disable */
+import { holdStandings } from '../shared/volcanoControl';
 import { ASH_ITEM, ASH_EXPEDITION_DAILY_CAP, expeditionAshHint } from '../shared/volcanicAsh';
 import { fitTroops, marchCapacity, rallyCapacity, rallyShareCapacity } from '../shared/marchSize';
 import { HUD_ICONS, gameIcon } from './hudIcons';
@@ -18261,6 +18262,29 @@ export function initGameRuntime(hooks = {}) {
           }
         }
 
+        /* Rangliste der Besetzungszeit (docs/vulkan.md) */
+        function volcanoHoldBoxHTML(v, now) {
+          const rows = holdStandings(v, now);
+          const list = rows.length
+            ? rows.slice(0, 5).map((r, i) => `
+                <div style="display:flex; justify-content:space-between; gap:8px; font-size:12px; margin-top:4px;">
+                  <span style="color:${r.key === v.holderSide ? '#fb923c' : 'var(--text-primary)'};">${i + 1}. ${escapeHtmlMp(r.name)}${r.key === v.holderSide && v.phase === 'battle' ? ' 🔥' : ''}</span>
+                  <span class="mono">${fmtDuration(Math.floor(r.ms / 1000))}</span>
+                </div>`).join('')
+            : '<div style="font-size:11.5px; color:var(--text-muted); margin-top:4px;">Noch hat niemand den Vulkan besetzt.</div>';
+          const winner = v.phase !== 'battle' && v.winnerName
+            ? `<div style="font-size:12px; margin-top:6px; color:#4ade80;">Sieger der letzten Schlacht: <strong>${escapeHtmlMp(v.winnerName)}</strong></div>`
+            : '';
+          return `
+            <div class="stat-box" style="margin-top:8px;">
+              <div class="stat-label">Besetzungszeit dieser Schlacht</div>
+              ${list}
+              ${winner}
+              <div style="font-size:10.5px; color:var(--text-muted); margin-top:6px;">Die längste Besetzungszeit gewinnt. Allianzmitglieder zählen zusammen.</div>
+            </div>
+          `;
+        }
+
         function renderVolcanoSheet() {
           const v = getVolcanoState();
           const now = gameNow();
@@ -18349,6 +18373,7 @@ export function initGameRuntime(hooks = {}) {
               <div style="font-size:11px; color:var(--text-secondary);">
                 Verteidiger: <strong style="color:var(--text-primary);">${garrisonHeroNames}</strong> · Marschzeit: <span class="mono">${fmtDuration(travelSec)}</span>
               </div>
+              ${volcanoHoldBoxHTML(v, now)}
             </div>
 
             ${(() => {
