@@ -123,6 +123,7 @@ import {
   normalizeMarchSkinId,
   normalizeSettlementSkinId,
 } from '../shared/settlementSkins';
+import { MARCH_LINE_COLORS, marchLineSide } from '../shared/marchLineColors';
 import {
   hasPurchasedPermanentSecondBuildQueue,
   OFFER_PACKAGES,
@@ -16366,7 +16367,10 @@ export function initGameRuntime(hooks = {}) {
 
           const activeMarchSkinId = getEffectiveMarchSkinId();
           const activeMarchSkin = getMarchSkinById(activeMarchSkinId);
-          const hasCustomMarchSkin = activeMarchSkinId !== DEFAULT_MARCH_SKIN_ID;
+          const ownColor = MARCH_LINE_COLORS.own;
+          const ownLineAttr = ` style="stroke:${ownColor};stroke-width:3px;filter:drop-shadow(0 0 4px ${ownColor});"${
+            activeMarchSkin.lineDashArray ? ` stroke-dasharray="${activeMarchSkin.lineDashArray}"` : ''
+          }`;
 
           for (const march of state.worldMarches || []) {
             // Marschroute & Timer-Badge werden NUR angezeigt, solange der 3D-Trupp unterwegs ist,
@@ -16390,22 +16394,9 @@ export function initGameRuntime(hooks = {}) {
               const curWx = home.wx + (targetWx - home.wx) * prog;
               const curWy = home.wy + (targetWy - home.wy) * prog;
               const curPt = worldToScreen(curWx, curWy, vw, vh);
-              const defaultStrokeCol = isVolcano ? '#f97316' : isHunt ? '#f87171' : '#fbbf24';
-              const strokeCol =
-                hasCustomMarchSkin && activeMarchSkin.lineColorOut
-                  ? activeMarchSkin.lineColorOut
-                  : defaultStrokeCol;
               const lineCls = isVolcano ? 'volcano-out' : isHunt ? 'hunt-out' : 'out';
-              const skinStyleAttr =
-                hasCustomMarchSkin && activeMarchSkin.lineColorOut
-                  ? ` style="stroke:${activeMarchSkin.lineColorOut};stroke-width:3px;filter:drop-shadow(0 0 4px ${activeMarchSkin.accentHex});"${
-                      activeMarchSkin.lineDashArray
-                        ? ` stroke-dasharray="${activeMarchSkin.lineDashArray}"`
-                        : ''
-                    }`
-                  : '';
               if (seg.visible) {
-                svgHtml += `<line class="wm-march-line ${lineCls}"${skinStyleAttr} x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
+                svgHtml += `<line class="wm-march-line ${lineCls}"${ownLineAttr} x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
               }
               if (curPt.visible) {
                 if (!has3dMap) {
@@ -16416,11 +16407,11 @@ export function initGameRuntime(hooks = {}) {
                     curPt.sx,
                     curPt.sy,
                     angleDeg,
-                    strokeCol,
+                    ownColor,
                     activeMarchSkinId === 'icy_dragon'
                   );
                 }
-                svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, strokeCol, remSec);
+                svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, ownColor, remSec);
               }
             } else if (march.phase === 'marching_back') {
               anyMoving = true;
@@ -16428,20 +16419,8 @@ export function initGameRuntime(hooks = {}) {
               const curWx = targetWx + (home.wx - targetWx) * prog;
               const curWy = targetWy + (home.wy - targetWy) * prog;
               const curPt = worldToScreen(curWx, curWy, vw, vh);
-              const backStrokeCol =
-                hasCustomMarchSkin && activeMarchSkin.lineColorBack
-                  ? activeMarchSkin.lineColorBack
-                  : '#4ade80';
-              const backSkinStyleAttr =
-                hasCustomMarchSkin && activeMarchSkin.lineColorBack
-                  ? ` style="stroke:${activeMarchSkin.lineColorBack};stroke-width:3px;filter:drop-shadow(0 0 4px ${activeMarchSkin.accentHex});"${
-                      activeMarchSkin.lineDashArray
-                        ? ` stroke-dasharray="${activeMarchSkin.lineDashArray}"`
-                        : ''
-                    }`
-                  : '';
               if (seg.visible) {
-                svgHtml += `<line class="wm-march-line ${isHunt ? 'hunt-back' : 'back'}"${backSkinStyleAttr} x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
+                svgHtml += `<line class="wm-march-line ${isHunt ? 'hunt-back' : 'back'}"${ownLineAttr} x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
               }
               if (curPt.visible) {
                 if (!has3dMap) {
@@ -16452,16 +16431,17 @@ export function initGameRuntime(hooks = {}) {
                     curPt.sx,
                     curPt.sy,
                     angleDeg,
-                    backStrokeCol,
+                    ownColor,
                     activeMarchSkinId === 'icy_dragon'
                   );
                 }
-                svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, backStrokeCol, remSec);
+                svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, ownColor, remSec);
               }
             }
           }
 
           // Fremde Spielermärsche auf der gemeinsamen Weltkarte einzeichnen (Route + Timer unter den 3D-Raptoren)
+          const myAlliance = getMyAllianceLive();
           for (const om of mpWorld.marches || []) {
             if (ownUid && om.uid === ownUid && om.kind !== 'rally') continue; // eigene Rallye-Märsche kommen vom Server
             if (om.status !== 'active') continue;
@@ -16476,11 +16456,12 @@ export function initGameRuntime(hooks = {}) {
             const seg = worldSegmentToScreen(fromWx, fromWy, toWx, toWy, vw, vh);
             const curPt = worldToScreen(fromWx + (toWx - fromWx) * p, fromWy + (toWy - fromWy) * p, vw, vh);
             const remSec = Math.max(0, ((om.endsAt || now) - now) / 1000);
+            const sideColor = MARCH_LINE_COLORS[marchLineSide(om, ownUid, myAlliance)];
             if (seg.visible) {
-              svgHtml += `<line class="wm-march-line other-player${om.kind === 'swarm' ? ' is-swarm' : ''}" x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
+              svgHtml += `<line class="wm-march-line other-player" style="stroke:${sideColor}" x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" />`;
             }
             if (curPt.visible) {
-              svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, om.kind === 'swarm' ? '#a855f7' : om.kind === 'rally' ? '#f59e0b' : '#38bdf8', remSec);
+              svgHtml += renderMarchTimerBadgeSVG(curPt.sx, curPt.sy, sideColor, remSec);
             }
           }
           svgEl.innerHTML = svgHtml;

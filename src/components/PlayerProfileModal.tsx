@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { MARCH_LINE_COLORS } from '../shared/marchLineColors';
 import type {
   NeighborActionResult,
   PlayerProfileSnapshot,
@@ -740,7 +741,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                       const isLocked = mSkin.id === 'fire_lord' && !profile.fireLordUnlocked;
                       const primaryCol = `#${mSkin.raptorPrimaryHex.toString(16).padStart(6, '0')}`;
                       const crestCol = `#${mSkin.raptorCrestHex.toString(16).padStart(6, '0')}`;
-                      const routeCol = mSkin.lineColorOut || '#fbbf24';
+                      const routeCol = MARCH_LINE_COLORS.own;
                       return (
                         <div
                           key={mSkin.id}
@@ -756,6 +757,14 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                                 src="./assets/images/fire_lord_skin.webp"
                                 alt=""
                                 className={`h-full w-full object-contain ${isLocked ? 'opacity-60 grayscale' : ''}`}
+                              />
+                            </div>
+                          ) : mSkin.id === 'sabertooth_pack' || mSkin.id === 'xmas_raptor' ? (
+                            <div className="relative mb-3 flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-amber-500/30 bg-[radial-gradient(circle_at_50%_50%,rgba(240,168,60,0.22),rgba(18,13,8,0.96)_76%)]">
+                              <img
+                                src={`./assets/images/${mSkin.id === 'xmas_raptor' ? 'xmas_raptor' : 'sabertooth'}_skin.webp`}
+                                alt=""
+                                className="h-full w-full object-contain"
                               />
                             </div>
                           ) : mSkin.id === 'icy_dragon' ? (

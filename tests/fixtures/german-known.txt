@@ -480,3 +480,9 @@ muss in der Firebase Console unter Authentication → Settings → Authorized do
 🔭 Spähbericht
 🛡 Verstärkung (5 Einheiten) hat die Siedlung von 5 [X:5 Y:5] gesichert und kehrt zurück.
 🛡 Vulkan-Garnison verstärkt! Deine Soldaten & Helden bleiben im Vulkan stationiert (KK 5).
+Säbelzahn-Kriegsrudel
+Drei gepanzerte Säbelzahntiger · Test-Freischaltung
+Deine Märsche ziehen als Rudel aus drei gepanzerten Säbelzahntigern im Galopp über die Weltkarte.
+Weihnachtsraptor
+Mit Mütze, Schal und Lichterkette · Test-Freischaltung
+Ein festlich geschmückter Raptor trägt bei deinen Märschen sein Geschenk über die Weltkarte.

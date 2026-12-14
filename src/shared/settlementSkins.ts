@@ -95,6 +95,8 @@ export function getSettlementSkinById(id: unknown): SettlementSkinDefinition {
 export type MarchSkinId =
   | 'default'
   | 'fire_lord'
+  | 'sabertooth_pack'
+  | 'xmas_raptor'
   | 'icy_dragon'
   | 'ember_pack'
   | 'obsidian_frost'
@@ -105,8 +107,6 @@ export interface MarchSkinDefinition {
   name: string;
   subtitle: string;
   description: string;
-  lineColorOut: string | null;
-  lineColorBack: string | null;
   lineDashArray: string | null;
   accentHex: string;
   raptorPrimaryHex: number;
@@ -126,8 +126,6 @@ export const MARCH_SKINS: readonly MarchSkinDefinition[] = [
     subtitle: 'Nur für den Feuerfürsten · +1,5 % Tödlichkeit',
     description:
       'Gepanzerter Reiter auf einem Magmadrachen. Nur der amtierende Feuerfürst kann ihn wählen; ausgewählt gibt er +1,5 % Tödlichkeit in Anzeige und Kämpfen.',
-    lineColorOut: '#ff7a18',
-    lineColorBack: '#ffc22e',
     lineDashArray: '12 5',
     accentHex: '#ff5a1f',
     raptorPrimaryHex: 0x3a2f33,
@@ -143,8 +141,6 @@ export const MARCH_SKINS: readonly MarchSkinDefinition[] = [
     subtitle: 'Animiertes 3D-Modell · Kostenloser Test-Marschskin',
     description:
       'Schickt bei deinen eigenen aktiven Märschen einen animierten 3D-Eisdrachen in Marschrichtung über die Weltkarte – samt frostiger Marschspur und automatischem Fallback.',
-    lineColorOut: '#67e8f9',
-    lineColorBack: '#bae6fd',
     lineDashArray: '10 5',
     accentHex: '#38bdf8',
     raptorPrimaryHex: 0x0c4a6e,
@@ -155,13 +151,41 @@ export const MARCH_SKINS: readonly MarchSkinDefinition[] = [
     has3dModel: true,
   },
   {
+    id: 'sabertooth_pack',
+    name: 'Säbelzahn-Kriegsrudel',
+    subtitle: 'Drei gepanzerte Säbelzahntiger · Test-Freischaltung',
+    description:
+      'Deine Märsche ziehen als Rudel aus drei gepanzerten Säbelzahntigern im Galopp über die Weltkarte.',
+    lineDashArray: '10 5',
+    accentHex: '#e8952e',
+    raptorPrimaryHex: 0xc9822f,
+    raptorFlankHex: 0x4a2a16,
+    raptorCrestHex: 0xebd9b4,
+    trailRingHex: 0xf0a83c,
+    unlockedForTesting: true,
+    has3dModel: true,
+  },
+  {
+    id: 'xmas_raptor',
+    name: 'Weihnachtsraptor',
+    subtitle: 'Mit Mütze, Schal und Lichterkette · Test-Freischaltung',
+    description:
+      'Ein festlich geschmückter Raptor trägt bei deinen Märschen sein Geschenk über die Weltkarte.',
+    lineDashArray: '8 5',
+    accentHex: '#e5484d',
+    raptorPrimaryHex: 0x3c6b41,
+    raptorFlankHex: 0x8e1518,
+    raptorCrestHex: 0xf2eee4,
+    trailRingHex: 0x46c46a,
+    unlockedForTesting: true,
+    has3dModel: true,
+  },
+  {
     id: 'ember_pack',
     name: 'Glut-Raptorenrudel',
     subtitle: 'Magma-Spur & brennende Rudel-Fährte · Test-Freischaltung',
     description:
       'Hüllt deine eigenen Marschtrupps auf der Weltkarte in glühende Lava-Sättel, feurige Raptorenkämme und eine leuchtende Glut-Marschlinie.',
-    lineColorOut: '#fb923c',
-    lineColorBack: '#facc15',
     lineDashArray: '9 5',
     accentHex: '#ff6b2b',
     raptorPrimaryHex: 0x991b1b,
@@ -176,8 +200,6 @@ export const MARCH_SKINS: readonly MarchSkinDefinition[] = [
     subtitle: 'Eisblaue Marschlinie & dunkle Basalt-Raptoren',
     description:
       'Verwandelt deine Marschtruppen in nachtschwarze Obsidian-Raptoren mit leuchtend eisblauen Kämmen und klarer Frost-Route.',
-    lineColorOut: '#38bdf8',
-    lineColorBack: '#7dd3fc',
     lineDashArray: '11 5',
     accentHex: '#38bdf8',
     raptorPrimaryHex: 0x1e293b,
@@ -192,8 +214,6 @@ export const MARCH_SKINS: readonly MarchSkinDefinition[] = [
     subtitle: 'Dschungel-Jade-Rudel & smaragdgrüne Spur',
     description:
       'Schmückt dein Marschrudel mit smaragdgrünen Urzeit-Schuppen, goldenen Kämmen und einer markanten Jade-Marschlinie.',
-    lineColorOut: '#34d399',
-    lineColorBack: '#86efac',
     lineDashArray: '8 4',
     accentHex: '#10b981',
     raptorPrimaryHex: 0x065f46,
@@ -208,8 +228,6 @@ export const MARCH_SKINS: readonly MarchSkinDefinition[] = [
     subtitle: 'Klassisches Rudel & Standard-Marschlinien',
     description:
       'Die klassische Glut-&-Basalt-Darstellung für deine Marschtrupps und Marschlinien auf der Weltkarte.',
-    lineColorOut: null,
-    lineColorBack: null,
     lineDashArray: null,
     accentHex: '#fbbf24',
     raptorPrimaryHex: 0xea580c,
@@ -247,6 +265,8 @@ export function isValidMarchSkinId(value: unknown): value is MarchSkinId {
     value === 'default' ||
     value === 'fire_lord' ||
     value === 'icy_dragon' ||
+    value === 'sabertooth_pack' ||
+    value === 'xmas_raptor' ||
     value === 'ember_pack' ||
     value === 'obsidian_frost' ||
     value === 'jade_alpha'

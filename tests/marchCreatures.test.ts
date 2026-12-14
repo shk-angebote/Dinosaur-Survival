@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { MARCH_CREATURES, buildMarchCreature } from '../src/services/marchCreatures';
+import { MARCH_CREATURES, buildMarchCreature, isMarchCreatureId } from '../src/services/marchCreatures';
+import { MARCH_SKINS, normalizeMarchSkinId } from '../src/shared/settlementSkins';
 import { fireLordMarchSkin } from '../src/shared/volcanoLord';
 
 test('Marschfiguren liegen am erwarteten Ort und sind animiert', () => {
@@ -36,4 +37,18 @@ test('Das Feuerfürsten-Reittier gehört nur dem Feuerfürsten, solange er regie
   assert.equal(fireLordMarchSkin({ lordUid: 'ben', lordSkin: true }, 'anna'), undefined); // nächster Fürst gekrönt
   assert.equal(fireLordMarchSkin({ lordUid: null, lordSkin: true }, 'anna'), undefined);
   assert.equal(fireLordMarchSkin(null, null), undefined);
+});
+
+test('Das Säbelzahn-Rudel ist wählbar und läuft als drei Tiere', () => {
+  assert.equal(normalizeMarchSkinId('sabertooth_pack'), 'sabertooth_pack');
+  assert.ok(MARCH_SKINS.some((skin) => skin.id === 'sabertooth_pack'));
+  assert.ok(isMarchCreatureId('sabertooth_pack'));
+  assert.equal(MARCH_CREATURES.sabertooth_pack.spots.length, 3);
+});
+
+test('Der Weihnachtsraptor ist wählbar und läuft einzeln', () => {
+  assert.equal(normalizeMarchSkinId('xmas_raptor'), 'xmas_raptor');
+  assert.ok(MARCH_SKINS.some((skin) => skin.id === 'xmas_raptor'));
+  assert.ok(isMarchCreatureId('xmas_raptor'));
+  assert.equal(MARCH_CREATURES.xmas_raptor.spots.length, 1);
 });

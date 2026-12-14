@@ -4990,11 +4990,6 @@
       .wm-node.other-settlement .wm-cap-name {
         color: #bae6fd;
       }
-      .wm-march-line.other-player.is-swarm {
-        stroke: #a855f7;
-        stroke-width: 3;
-      }
-
       .wm-march-line.other-player {
         stroke: #38bdf8;
         stroke-width: 2;
