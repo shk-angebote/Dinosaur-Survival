@@ -45,6 +45,7 @@ import {
   OWN_DINO_MODELS,
   createOwnDinoInstance,
   getCachedOwnDinoTemplate,
+  ownDinoModelKey,
   loadOwnDinoTemplate,
   releaseOwnDinoInstance,
   type OwnDinoTemplate
@@ -1164,6 +1165,7 @@ function buildWildDinoModel(accentHex: string, speciesId: string, mats: WorldMat
   return g;
 }
 
+const BOSS_SIZE_FACTOR = 1.9; // Bosse sind so viel größer als normale Dinos
 type DinoRenderMode = 'procedural' | 'trex_2d_fallback' | 'trex_glb' | 'spinosaurus_2d_fallback' | 'spinosaurus_glb' | 'triceratops_2d_fallback' | 'triceratops_glb' | 'own_glb';
 
 /**
@@ -1997,6 +1999,7 @@ interface NodeEntry {
 interface DinoEntry {
   id: string;
   speciesId: string;
+  modelKey: string; // Art, bei eigenem Boss-Modell mit "_boss"
   accent: string;
   root: THREE.Group;
   visualRoot: THREE.Group;
@@ -2544,7 +2547,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
     }
     return {
-      visualRoot: buildWildDinoModel(accentHex, speciesId, mats),
+      visualRoot: buildWildDinoModel(accentHex, speciesId.replace(/_boss$/, ''), mats),
       renderMode: 'procedural',
       mixer: null,
       fallbackPivot: null
@@ -2612,7 +2615,7 @@ class WorldMap3DController implements WorldMap3DAPI {
     const mats = this.mats;
     let upgraded = false;
     for (const entry of this.dinoEntries.values()) {
-      if (entry.speciesId !== speciesId || entry.renderMode === 'own_glb') continue;
+      if (entry.modelKey !== speciesId || entry.renderMode === 'own_glb') continue;
       entry.root.remove(entry.visualRoot);
       disposeDinoVisualRoot(entry.visualRoot, entry.renderMode, entry.mixer, mats.shadowDisc, null);
       const glbBuilt = buildOwnDinoVisual(template, entry.accent, mats);
@@ -3435,7 +3438,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       entry.root.scale.set(node, node, node);
     }
     for (const entry of this.dinoEntries.values()) {
-      entry.root.scale.set(dino, dino, dino);
+      entry.root.scale.setScalar(dino * (entry.root.userData.sizeFactor || 1));
     }
     for (const entry of this.allianceStructureEntries.values()) {
       const s = entry.kind === 'hq' ? settle * 1.12 : settle * 0.92;
@@ -3670,7 +3673,8 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
       if (!entry) {
         const root = new THREE.Group();
-        const built = this.buildDinoVisual(d.speciesId, accent, mats);
+        const modelKey = ownDinoModelKey(d.speciesId, d.boss);
+        const built = this.buildDinoVisual(modelKey, accent, mats);
         root.add(built.visualRoot);
 
         const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.85, 2.5, 8), mats.hitMat);
@@ -3681,7 +3685,7 @@ class WorldMap3DController implements WorldMap3DAPI {
         root.add(hitMesh);
 
         if (d.boss) {
-          root.scale.setScalar(1.9);
+          root.userData.sizeFactor = BOSS_SIZE_FACTOR; // gilt beim Zoomen weiter (applyEntityScales)
           const ring = new THREE.Mesh(
             new THREE.RingGeometry(1.7, 2.15, 32),
             new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
@@ -3695,6 +3699,7 @@ class WorldMap3DController implements WorldMap3DAPI {
         entry = {
           id: d.id,
           speciesId: d.speciesId,
+          modelKey,
           accent,
           root,
           visualRoot: built.visualRoot,
