@@ -166,6 +166,9 @@ Neuer Stamm bereit am Großen Signalfeuer|A new tribe is ready at the great sign
 Siedlung betreten|Enter settlement|Yerleşime gir|Entrer au village|Wejdź do osady|Nederzetting betreden|거점 입장|进入据点
 Gebäude antippen · Arbeiter zuweisen · Feuer-Glut sichern|Tap buildings · assign workers · keep the embers alive|Binalara dokun · işçi ata · koru canlı tut|Touche les bâtiments · affecte des ouvriers · garde les braises|Dotykaj budynków · przydzielaj pracowników · pilnuj żaru|Tik op gebouwen · verdeel arbeiders · houd de gloed brandend|건물 누르기 · 일꾼 배치 · 불씨 지키기|点击建筑 · 分配工人 · 守住余烬
 Ashvale Tribes Logo|Ashvale Tribes logo|Ashvale Tribes logosu|Logo Ashvale Tribes|Logo Ashvale Tribes (PL)|Ashvale Tribes-logo|Ashvale Tribes 로고|Ashvale Tribes 标志
+Helden ({num}/{num2})|Heroes ({num}/{num2})|Kahramanlar ({num}/{num2})|Héros ({num}/{num2})|Bohaterowie ({num}/{num2})|Helden ({num}/{num2})|영웅 ({num}/{num2})|英雄（{num}/{num2}）
+Der zuerst gewählte Held ist der Startheld.|The hero you pick first is the lead hero.|İlk seçtiğin kahraman öncü kahramandır.|Le premier héros choisi est le héros de tête.|Pierwszy wybrany bohater jest bohaterem prowadzącym.|De eerst gekozen held is de voorste held.|처음 고른 영웅이 선두 영웅입니다.|最先选择的英雄为首位英雄。
+Keine freien Helden.|No free heroes.|Boşta kahraman yok.|Aucun héros libre.|Brak wolnych bohaterów.|Geen vrije helden.|남는 영웅이 없습니다.|没有空闲英雄。
 `;
 
 export const MISC_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

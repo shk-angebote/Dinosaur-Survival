@@ -29,7 +29,7 @@ export interface UseAllianceRalliesOptions {
   playerName: string;
   autoClaimEnabled: boolean; // true wenn Weltkarte oder Rally-Fenster offen ist (Phase C)
   getTroopSnapshot: () => RallyTroopSnapshot;
-  reserveTroops: (rallyId: string, troops: RallyTroopsDTO) => RallyReservationResult;
+  reserveTroops: (rallyId: string, troops: RallyTroopsDTO, heroIds?: string[]) => RallyReservationResult;
   rollbackReservation: (rallyId: string) => void;
   applyReturnOutcome: (rallyId: string, outcome: RallyParticipantOutcomeDTO, targetName?: string) => boolean;
 }
@@ -195,6 +195,8 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
     async (params: {
       target: RallyTargetDTO;
       troops: RallyTroopsDTO;
+      heroIds?: string[];
+      heroNames?: string[];
       gatherDurationMs: number;
     }): Promise<{ ok: boolean; rally?: RallyDTO; error?: string }> => {
       if (!allianceId) {
@@ -229,6 +231,8 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
           leaderName: playerName,
           target: params.target,
           troops: params.troops,
+          heroIds: params.heroIds,
+          heroNames: params.heroNames,
           power,
           gatherDurationMs: params.gatherDurationMs,
           authToken: token,
@@ -241,7 +245,7 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
         }
 
         // Danach genau 1 Spieler-Reserve-Write ausführen
-        const reserved = reserveTroops(res.rally.rallyId, params.troops);
+        const reserved = reserveTroops(res.rally.rallyId, params.troops, params.heroIds);
         if (!reserved.ok) {
           setFeedback({
             kind: 'err',
@@ -271,6 +275,8 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
     async (params: {
       rally: RallyDTO;
       troops: RallyTroopsDTO;
+      heroIds?: string[];
+      heroNames?: string[];
     }): Promise<{ ok: boolean; rally?: RallyDTO; error?: string }> => {
       const snap = getTroopSnapshot();
       const total = sumRallyTroops(params.troops);
@@ -288,7 +294,7 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
 
       setBusyId(`join:${params.rally.rallyId}`);
       // Vorab Truppen lokal prüfen & reservieren; bei Schreibfehler sauber zurückrollen
-      const reserved = reserveTroops(params.rally.rallyId, params.troops);
+      const reserved = reserveTroops(params.rally.rallyId, params.troops, params.heroIds);
       if (!reserved.ok) {
         setBusyId(null);
         const msg = reserved.message || 'Nicht genügend freie Truppen verfügbar.';
@@ -304,6 +310,8 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
           playerId,
           playerName,
           troops: params.troops,
+          heroIds: params.heroIds,
+          heroNames: params.heroNames,
           power,
           authToken: token,
         });

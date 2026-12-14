@@ -29,11 +29,15 @@ export interface RallyPanelProps {
   onStartRally: (params: {
     target: RallyTargetDTO;
     troops: RallyTroopsDTO;
+    heroIds?: string[];
+    heroNames?: string[];
     gatherDurationMs: number;
   }) => Promise<{ ok: boolean; error?: string }>;
   onJoinRally: (params: {
     rally: RallyDTO;
     troops: RallyTroopsDTO;
+    heroIds?: string[];
+    heroNames?: string[];
   }) => Promise<{ ok: boolean; error?: string }>;
   onClaimRally: (rally: RallyDTO) => Promise<boolean>;
 }

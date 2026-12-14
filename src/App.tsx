@@ -55,7 +55,9 @@ const EMPTY_RALLY_TROOP_SNAPSHOT: RallyTroopSnapshot = {
   inRally: { slinger: 0, rider: 0, clubber: 0 },
   unitPower: { slinger: 10, rider: 22, clubber: 12 },
   vipPowerPct: 0,
-  marchLimit: 0,
+  heroes: [],
+  heroState: {},
+  completedTechs: [],
   rallyCapacity: 0,
   marchSpeed: 1,
   infirmaryLevel: 0,
@@ -423,11 +425,11 @@ export default function App() {
   }, []);
 
   const handleReserveTroopsForRally = useCallback(
-    (rallyId: string, troops: RallyTroopsDTO): RallyReservationResult => {
+    (rallyId: string, troops: RallyTroopsDTO, heroIds?: string[]): RallyReservationResult => {
       if (!runtimeRef.current) {
         return { ok: false, message: 'Spiel-Runtime noch nicht bereit.' };
       }
-      return runtimeRef.current.reserveTroopsForRally(rallyId, troops);
+      return runtimeRef.current.reserveTroopsForRally(rallyId, troops, heroIds);
     },
     []
   );

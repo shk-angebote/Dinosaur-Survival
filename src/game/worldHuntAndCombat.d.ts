@@ -24,3 +24,5 @@ export function calcSettlementActionTravelSec(params: {
   homePos: { xPct: number; yPct: number };
   action?: 'scout' | 'reinforce' | 'attack';
 }): number;
+
+export function calcDeployedHeroIds(state: any): Set<string>;

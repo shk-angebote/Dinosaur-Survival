@@ -2,7 +2,7 @@
 import { countedJoiners, garrisonContributions, garrisonTroopsOf } from '../shared/volcanoGarrison';
 import { holdStandings } from '../shared/volcanoControl';
 import { ASH_ITEM, ASH_EXPEDITION_DAILY_CAP, expeditionAshHint } from '../shared/volcanicAsh';
-import { fitTroops, marchCapacity, rallyCapacity, rallyShareCapacity } from '../shared/marchSize';
+import { fitTroops, marchCapacity, rallyCapacity } from '../shared/marchSize';
 import { HUD_ICONS, gameIcon } from './hudIcons';
 import { buildingActions } from './buildingActions';
 import { RESEARCH_GREAT, RESEARCH_LINES, BASE_RESEARCH_IDS, researchBonus, researchLevel, researchTreeOf, combatFactors } from '../shared/researchTree';
@@ -26470,14 +26470,19 @@ export function initGameRuntime(hooks = {}) {
         },
         vipPowerPct,
         // Grenzen für Rallyes (Forschung Siedlung); der Server prüft sie erneut
-        marchLimit: rallyShareCapacity(state?.heroes || {}, getDeployedHeroIds(), hasTech),
+        // Für die Heldenauswahl: freie Helden (stärkste zuerst); die Marschgröße ergibt sich aus der Wahl
+        heroes: HEROES_LIST.filter((h) => state?.heroes?.[h.id]?.unlocked && !getDeployedHeroIds().has(h.id))
+          .map((h) => ({ id: h.id, name: h.name, power: getHeroPower(h, state.heroes[h.id]) }))
+          .sort((a, b) => b.power - a.power),
+        heroState: state?.heroes || {},
+        completedTechs: [...(state?.completedTechs || [])],
         rallyCapacity: rallyCapacity(hasTech),
         marchSpeed: 1 + researchBonus(hasTech).marchSpeed,
         infirmaryLevel: Number(state?.buildings?.infirmary?.level || 0),
         graveyardLevel: Number(state?.buildings?.graveyard?.level || 0)
       };
     },
-    reserveTroopsForRally(rallyId, rallyTroops) {
+    reserveTroopsForRally(rallyId, rallyTroops, heroIds = []) {
       try {
         if (!rallyId || !rallyTroops || !state?.troops) {
           return { ok: false, message: "Spielzustand nicht bereit." };
@@ -26502,6 +26507,7 @@ export function initGameRuntime(hooks = {}) {
           slinger: reqSlinger,
           dinorider: reqRider,
           clubman: reqClubber,
+          heroes: [...heroIds],
           kept: true // Soldaten bleiben im Bestand, gelten aber als unterwegs
         };
         if (typeof saveState === "function") saveState();

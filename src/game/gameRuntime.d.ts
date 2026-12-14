@@ -218,7 +218,9 @@ export interface RallyTroopSnapshot {
   inRally: RallyTroopsDTO;
   unitPower: RallyTroopsDTO;
   vipPowerPct: number;
-  marchLimit: number;
+  heroes: { id: string; name: string; power: number }[];
+  heroState: Record<string, { unlocked?: boolean; level?: number; stars?: number } | undefined>;
+  completedTechs: string[];
   rallyCapacity: number;
   marchSpeed: number;
   infirmaryLevel: number;
@@ -346,7 +348,7 @@ export interface GameRuntimeHandle {
   buyOffer: (offerId: string) => Promise<{ ok: boolean; code?: string; error?: string }>;
   startAlliancePlacement: (kind: 'hq' | 'totem') => void;
   getRallyTroopSnapshot: () => RallyTroopSnapshot;
-  reserveTroopsForRally: (rallyId: string, troops: RallyTroopsDTO) => RallyReservationResult;
+  reserveTroopsForRally: (rallyId: string, troops: RallyTroopsDTO, heroIds?: string[]) => RallyReservationResult;
   rollbackRallyReservation: (rallyId: string) => void;
   applyRallyReturn: (rallyId: string, outcome: RallyParticipantOutcomeDTO, targetName?: string) => boolean;
   dispatchSettlementAction: (

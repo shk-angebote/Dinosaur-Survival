@@ -453,6 +453,9 @@ export function calcWorldGatherDurationSec({ nodeInfo, amount, heroIds = [], tro
 
 export function calcDeployedHeroIds(state) {
   const set = new Set();
+  for (const e of Object.values(state.inRallyTroops || {})) {
+    for (const hId of e?.heroes || []) set.add(hId);
+  }
   for (const m of state.worldMarches || []) {
     if (
       (m.kind === 'hunt' || m.kind === 'volcano' || m.kind === 'settlement' || (m.kind || 'gather') === 'gather') &&

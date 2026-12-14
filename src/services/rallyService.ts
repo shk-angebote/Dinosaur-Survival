@@ -234,6 +234,8 @@ export interface StartRallyInput {
   leaderName: string;
   target: RallyTargetDTO;
   troops: RallyTroopsDTO;
+  heroIds?: string[];
+  heroNames?: string[];
   power: number;
   gatherDurationMs: number;
   marchDurationMs?: number;
@@ -247,6 +249,8 @@ export interface JoinRallyInput {
   playerId: string;
   playerName: string;
   troops: RallyTroopsDTO;
+  heroIds?: string[];
+  heroNames?: string[];
   power: number;
   authToken?: string | null;
 }
@@ -375,6 +379,8 @@ export async function startAllianceRally(input: StartRallyInput): Promise<RallyA
   const leaderParticipant: RallyParticipantDTO = {
     playerId: input.leaderId,
     name: sanitizeTribeName(input.leaderName),
+    heroIds: input.heroIds,
+    heroNames: input.heroNames,
     troops: cleanTroops,
     totalTroops,
     power: Math.max(1, Math.round(input.power || computeRallyTroopPower(cleanTroops))),
@@ -452,6 +458,8 @@ export async function joinAllianceRally(input: JoinRallyInput): Promise<RallyAct
   const newParticipant: RallyParticipantDTO = {
     playerId: input.playerId,
     name: sanitizeTribeName(input.playerName),
+    heroIds: input.heroIds,
+    heroNames: input.heroNames,
     troops: cleanTroops,
     totalTroops: joinCount,
     power: Math.max(1, Math.round(input.power || computeRallyTroopPower(cleanTroops))),

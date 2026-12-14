@@ -5,6 +5,8 @@ import { useI18n } from '../shared/i18n';
 import { tm } from '../shared/mailI18n';
 import { formatRallyCountdown } from '../shared/rallyEngine';
 import { onTimeParticipants } from '../shared/rallyJoin';
+import { MAX_SQUAD_HEROES } from '../shared/combatPower';
+import { marchCapacity } from '../shared/marchSize';
 import {
   computeRallyTargetMatchup,
   computeRallyTroopPower,
@@ -31,11 +33,15 @@ export interface RallyTroopModalProps {
   onConfirmStart?: (payload: {
     target: RallyTargetDTO;
     troops: RallyTroopsDTO;
+    heroIds: string[];
+    heroNames: string[];
     gatherDurationMs: number;
   }) => Promise<void> | void;
   onConfirmJoin?: (payload: {
     rally: RallyDTO;
     troops: RallyTroopsDTO;
+    heroIds: string[];
+    heroNames: string[];
   }) => Promise<void> | void;
 }
 
@@ -56,12 +62,20 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
   const [troops, setTroops] = useState<RallyTroopsDTO>({ slinger: 0, rider: 0, clubber: 0 });
   const [gatherDurationMs, setGatherDurationMs] = useState<number>(RALLY_GATHER_PRESETS[1].durationMs);
   const [localErr, setLocalErr] = useState<string | null>(null);
+  // Der erste gewählte Held ist der Startheld
+  const [heroIds, setHeroIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (open) setHeroIds(troopSnapshot.heroes.slice(0, MAX_SQUAD_HEROES).map((h) => h.id));
+  }, [open]);
+  const toggleHero = (id: string) =>
+    setHeroIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < MAX_SQUAD_HEROES ? [...prev, id] : prev));
+  const marchLimit = marchCapacity(heroIds, troopSnapshot.heroState, (id) => troopSnapshot.completedTechs.includes(id));
 
   const remainingCapacity = useMemo(() => {
     // Eigener Anteil nach Marschgröße; insgesamt so viel, wie die Rallye noch fasst
     const free = mode === 'join' && rally ? rally.maxTroopCapacity - rally.currentTroopCount : troopSnapshot.rallyCapacity;
-    return Math.max(0, Math.min(free, troopSnapshot.marchLimit));
-  }, [mode, rally, troopSnapshot.marchLimit, troopSnapshot.rallyCapacity]);
+    return Math.max(0, Math.min(free, marchLimit));
+  }, [mode, rally, marchLimit, troopSnapshot.rallyCapacity]);
 
   // Sinnvolle Vorauswahl (alle freien Truppen bis zur freien Kapazität) beim Öffnen
   useEffect(() => {
@@ -153,10 +167,11 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
       setLocalErr('Maximale Rally-Kapazität überschritten.');
       return;
     }
+    const heroNames = heroIds.map((id) => troopSnapshot.heroes.find((h) => h.id === id)?.name || id);
     if (mode === 'start' && onConfirmStart) {
-      await onConfirmStart({ target, troops, gatherDurationMs });
+      await onConfirmStart({ target, troops, heroIds, heroNames, gatherDurationMs });
     } else if (mode === 'join' && rally && onConfirmJoin) {
-      await onConfirmJoin({ rally, troops });
+      await onConfirmJoin({ rally, troops, heroIds, heroNames });
     }
   };
 
@@ -267,6 +282,47 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
               {travelMs > gatherLeftMs && <div className="mt-0.5 font-semibold">{t('boss.tooLate')}</div>}
             </div>
           )}
+
+          {/* Helden: bestimmen die Marschgröße, ihre Fähigkeiten helfen der Rally */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">
+                {tm(`Helden (${heroIds.length}/${MAX_SQUAD_HEROES})`, lang)}
+              </span>
+              <span className="text-[11px] text-stone-500">{tm('Der zuerst gewählte Held ist der Startheld.', lang)}</span>
+            </div>
+            {troopSnapshot.heroes.length === 0 ? (
+              <div className="text-xs text-stone-400">{tm('Keine freien Helden.', lang)}</div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {troopSnapshot.heroes.map((h) => {
+                  const index = heroIds.indexOf(h.id);
+                  return (
+                    <button
+                      key={h.id}
+                      type="button"
+                      data-rally-hero={h.id}
+                      aria-pressed={index >= 0}
+                      onClick={() => toggleHero(h.id)}
+                      className={`rounded-xl border px-3 py-2 text-left transition ${
+                        index >= 0
+                          ? 'border-amber-400 bg-amber-500/15 text-amber-200'
+                          : 'border-stone-800 bg-stone-900/80 text-stone-300 hover:border-stone-600'
+                      }`}
+                    >
+                      <div className="truncate text-sm font-bold">
+                        {index === 0 ? '★ ' : index > 0 ? '✓ ' : ''}
+                        {h.name}
+                      </div>
+                      <div className="font-mono text-[11px] tabular-nums text-stone-400">
+                        KK {h.power.toLocaleString('de-DE')}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           {/* Schnellauswahl-Zeile */}
           <div className="flex flex-wrap items-center justify-between gap-2">
