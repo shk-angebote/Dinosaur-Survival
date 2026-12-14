@@ -126,7 +126,7 @@ import { applyGarrison } from './src/server/volcanoApply.ts';
 import { marchCapacity } from './src/shared/marchSize.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { bossMarchMs } from './src/shared/bossRules.ts';
-import { testPhaseFrom, zoneStatus } from './src/shared/worldZones.ts';
+import { isPointOpen, testPhaseFrom, zoneStatus } from './src/shared/worldZones.ts';
 import { heroMarchPct } from './src/shared/marchRules.ts';
 import { boostRallyMarch, MARCH_BOOSTS } from './src/server/marchBoost.ts';
 import { serverMarchSec, volcanoSpeedPct } from './src/server/marchTime.ts';
@@ -628,6 +628,10 @@ async function startServer() {
   const testPhase = testPhaseFrom(process.env.WORLD_PHASE, isProd);
   if (testPhase) console.warn(`[zones] TEST MODE: world phase is fixed to ${testPhase} (WORLD_PHASE).`);
   const currentPhase = () => zoneStatus(worldStore.bossWorld.startedAt, Date.now(), testPhase).phase;
+  // Nichts Neues erscheint im Nebel, und dort lässt sich nichts angreifen
+  const isOpenAt = (xPct: number, yPct: number) => isPointOpen(xPct * 12, yPct * 12, currentPhase());
+  worldStore.spawnAllowed = (gx, gy) => isPointOpen(gx, gy, currentPhase());
+  const FOG_ERROR = 'Dieses Gebiet liegt noch im Nebel.';
   app.get('/api/v1/world/zones', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, ...zoneStatus(worldStore.bossWorld.startedAt, Date.now(), testPhase) });
@@ -918,6 +922,10 @@ async function startServer() {
           : type === 'hunt_start' ? worldStore.dinoWorld[body.targetId.slice(0, 40)]
           : type === 'gather_start' ? worldStore.nodeWorld[body.targetId.slice(0, 40)]
           : undefined;
+      if (marchTarget && !isOpenAt(marchTarget.xPct, marchTarget.yPct)) {
+        res.status(422).json({ ok: false, code: 'locked', error: FOG_ERROR, serverTimeMs: Date.now() });
+        return;
+      }
       const travelSec = marchTarget ? serverMarchSec(ledger, villageTile(identity.uid), marchTarget, volcanoMarchPct) : undefined;
       const result = executeEconomyCommand(
         ledger,
@@ -4067,6 +4075,11 @@ async function startServer() {
       target = volcano;
     } else {
       const boss = bossRallyTarget(worldStore.bossWorld, body.target);
+      const spot = boss.ok ? worldStore.bossWorld.bosses[boss.target.targetId] : undefined;
+      if (spot && !isOpenAt(spot.xPct, spot.yPct)) {
+        res.status(409).json({ ok: false, code: 'locked', error: FOG_ERROR });
+        return;
+      }
       if (!boss.ok) {
         res.status(409).json({ ok: false, code: boss.code, error: boss.error });
         return;

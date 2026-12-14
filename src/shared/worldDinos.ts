@@ -148,25 +148,35 @@ export function createInitialDinoWorld(nowMs: number): Record<string, WorldDinoD
 
 export interface ExclusionPoint { gx: number; gy: number; minDist: number }
 
+/** Wo etwas neu erscheinen darf (Gebiete im Nebel sind ausgenommen). */
+export type SpawnAllowed = (gx: number, gy: number) => boolean;
+export const spawnAnywhere: SpawnAllowed = () => true;
+
 /** Freier Platz für ein neu gesetztes Ding (wie pickFreeWorldSpawnSpot im Browser). `occupied` enthält Dörfer, Sammelstellen und andere Dinos. */
-export function pickFreeSpawnSpot(occupied: ExclusionPoint[], rand: () => number): { gx: number; gy: number; xPct: number; yPct: number } {
+export function pickFreeSpawnSpot(occupied: ExclusionPoint[], rand: () => number, allowed: SpawnAllowed = spawnAnywhere): { gx: number; gy: number; xPct: number; yPct: number } {
   for (let attempt = 0; attempt < 180; attempt++) {
     const gx = 65 + Math.floor(rand() * (WORLD_GRID_COLS - 130));
     const gy = 65 + Math.floor(rand() * (WORLD_GRID_ROWS - 130));
-    if (getStaticWorldTileState(gx, gy) !== TILE_FREE) continue;
+    if (!allowed(gx, gy) || getStaticWorldTileState(gx, gy) !== TILE_FREE) continue;
     if (occupied.some((p) => Math.hypot(gx - p.gx, gy - p.gy) < p.minDist)) continue;
     return { gx, gy, xPct: pct(gx, WORLD_GRID_COLS), yPct: pct(gy, WORLD_GRID_ROWS) };
   }
-  const angle = rand() * Math.PI * 2;
-  const r = 240 + rand() * 260;
-  const gx = Math.max(100, Math.min(WORLD_GRID_COLS - 100, Math.round(600 + Math.cos(angle) * r)));
-  const gy = Math.max(100, Math.min(WORLD_GRID_ROWS - 100, Math.round(600 + Math.sin(angle) * r)));
+  // Kein Platz mit Abstand: Abstände aufgeben, die Sperren aber nicht
+  let gx = 0;
+  let gy = 0;
+  for (let attempt = 0; attempt < 2000; attempt++) {
+    const angle = rand() * Math.PI * 2;
+    const r = 240 + rand() * 500;
+    gx = Math.max(100, Math.min(WORLD_GRID_COLS - 100, Math.round(600 + Math.cos(angle) * r)));
+    gy = Math.max(100, Math.min(WORLD_GRID_ROWS - 100, Math.round(600 + Math.sin(angle) * r)));
+    if (allowed(gx, gy)) break;
+  }
   return { gx, gy, xPct: pct(gx, WORLD_GRID_COLS), yPct: pct(gy, WORLD_GRID_ROWS) };
 }
 
 /** Neue Art, Stufe und Lage für einen besiegten Dino. `others` = Lage aller anderen Dinge auf der Karte (Dörfer, Sammelstellen, Dinos). */
-export function pickDinoRelocation(others: ExclusionPoint[], rand: () => number): { xPct: number; yPct: number; speciesId: string; level: number } {
-  const spot = pickFreeSpawnSpot(others, rand);
+export function pickDinoRelocation(others: ExclusionPoint[], rand: () => number, allowed?: SpawnAllowed): { xPct: number; yPct: number; speciesId: string; level: number } {
+  const spot = pickFreeSpawnSpot(others, rand, allowed);
   const normCenter = Math.max(0, Math.min(1, 1 - (Math.hypot(spot.gx - 600, spot.gy - 600) - 155) / 480));
   const spIndex = Math.max(0, Math.min(DINO_SPECIES.length - 1, Math.floor(normCenter * DINO_SPECIES.length * 0.92 + rand() * 1.4)));
   const sp = DINO_SPECIES[spIndex];

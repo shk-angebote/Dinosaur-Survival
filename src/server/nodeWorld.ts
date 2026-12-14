@@ -5,6 +5,7 @@
  * - Ein Trupp reserviert seine Menge beim Start (`takeFromNode`), damit zwei Spieler nie mehr mitnehmen als da ist.
  * - Ist der Vorrat leer, wird die Stelle zum Ende der Sammelzeit des letzten Trupps neu gesetzt (`settleNodes`).
  */
+import type { SpawnAllowed } from '../shared/worldDinos.ts';
 import { exclusionFrom, getAllBaseDinos, type ExclusionPoint } from '../shared/worldDinos.ts';
 import { NODE_RESOURCES, createInitialNodeWorld, nodeStatsFor, pickNodeRelocation, type WorldNodeDTO } from '../shared/worldNodes.ts';
 
@@ -97,14 +98,15 @@ export function settleNodes(
   nowMs: number,
   settlements: Array<{ tileX: number; tileY: number }>,
   rand: () => number,
-  dinoPoints?: Array<{ xPct: number; yPct: number }>
+  dinoPoints?: Array<{ xPct: number; yPct: number }>,
+  allowed?: SpawnAllowed
 ): WorldNodeDTO[] {
   const changed: WorldNodeDTO[] = [];
   const due = Object.values(nodes)
     .filter((x) => x.remaining <= 0 && nowMs >= (x.relocateAt || 0))
     .sort((a, b) => (a.relocateAt || 0) - (b.relocateAt || 0));
   for (const x of due) {
-    const next = pickNodeRelocation(buildNodeExclusions(nodes, x.id, settlements, dinoPoints), rand);
+    const next = pickNodeRelocation(buildNodeExclusions(nodes, x.id, settlements, dinoPoints), rand, allowed);
     x.xPct = next.xPct;
     x.yPct = next.yPct;
     x.resource = next.resource;

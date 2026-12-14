@@ -6,7 +6,7 @@ import type { BossDTO } from '../shared/apiTypes.ts';
 import { BOSS_RESPAWN_MS, bossSlots, bossTarget } from '../shared/bossRules.ts';
 import { onTimeParticipants } from '../shared/rallyJoin.ts';
 import { isRallyDueForResolution, WORLD_RALLY_TARGETS, type RallyBattleResultDTO, type RallyDTO, type RallyTargetDTO, emptyRallyTroops, sanitizeRallyTroops } from '../shared/rallyEngine.ts';
-import { pickFreeSpawnSpot, type ExclusionPoint } from '../shared/worldDinos.ts';
+import { pickFreeSpawnSpot, spawnAnywhere, type ExclusionPoint, type SpawnAllowed } from '../shared/worldDinos.ts';
 
 export interface BossWorld {
   /** Erster Start des Servers mit Bossen; daraus ergibt sich das Serveralter. */
@@ -33,16 +33,16 @@ export function sanitizeBossWorld(raw: unknown, nowMs: number): BossWorld {
 }
 
 /** Freier Platz mit Abstand zu Dörfern, Stellen, Dinos und den anderen Bossen. */
-function spotFor(world: BossWorld, exceptId: string, exclusions: ExclusionPoint[], rand: () => number) {
+function spotFor(world: BossWorld, exceptId: string, exclusions: ExclusionPoint[], rand: () => number, allowed: SpawnAllowed) {
   const others = Object.values(world.bosses)
     .filter((b) => b.id !== exceptId)
     .map((b) => ({ gx: b.xPct * 12, gy: b.yPct * 12, minDist: 60 }));
-  const { xPct, yPct } = pickFreeSpawnSpot([...exclusions, ...others], rand);
+  const { xPct, yPct } = pickFreeSpawnSpot([...exclusions, ...others], rand, allowed);
   return { xPct, yPct };
 }
 
 /** Freigeschaltete Plätze anlegen; Plätze, die es laut Tabelle nicht mehr gibt, ohne laufende Rallye entfernen. */
-export function ensureBosses(world: BossWorld, nowMs: number, unlockAll: boolean, exclusions: ExclusionPoint[], rand: () => number): boolean {
+export function ensureBosses(world: BossWorld, nowMs: number, unlockAll: boolean, exclusions: ExclusionPoint[], rand: () => number, allowed: SpawnAllowed = spawnAnywhere): boolean {
   const slots = bossSlots(nowMs - world.startedAt, unlockAll);
   const wanted = new Set(slots.map((s) => s.id));
   let changed = false;
@@ -50,11 +50,16 @@ export function ensureBosses(world: BossWorld, nowMs: number, unlockAll: boolean
     if (!wanted.has(b.id)) {
       delete world.bosses[b.id];
       changed = true;
+    } else if (!allowed(b.xPct * 12, b.yPct * 12)) {
+      // Steht noch im Nebel: in ein offenes Gebiet umsetzen
+      Object.assign(b, spotFor(world, b.id, exclusions, rand, allowed));
+      b.spawnVersion += 1;
+      changed = true;
     }
   }
   for (const s of slots) {
     if (has(world.bosses, s.id)) continue;
-    world.bosses[s.id] = { id: s.id, typeId: s.typeId, ...spotFor(world, s.id, exclusions, rand), spawnVersion: 0 };
+    world.bosses[s.id] = { id: s.id, typeId: s.typeId, ...spotFor(world, s.id, exclusions, rand, allowed), spawnVersion: 0 };
     changed = true;
   }
   return changed;
@@ -125,11 +130,11 @@ export function resolveBossRallies(
 }
 
 /** Fällige Bosse an neuer Stelle erscheinen lassen. */
-export function settleBosses(world: BossWorld, nowMs: number, exclusions: ExclusionPoint[], rand: () => number): boolean {
+export function settleBosses(world: BossWorld, nowMs: number, exclusions: ExclusionPoint[], rand: () => number, allowed: SpawnAllowed = spawnAnywhere): boolean {
   let changed = false;
   for (const b of Object.values(world.bosses)) {
     if (b.respawnAt && nowMs >= b.respawnAt) {
-      Object.assign(b, spotFor(world, b.id, exclusions, rand));
+      Object.assign(b, spotFor(world, b.id, exclusions, rand, allowed));
       b.spawnVersion += 1;
       delete b.respawnAt;
       changed = true;

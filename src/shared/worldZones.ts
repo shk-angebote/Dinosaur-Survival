@@ -66,6 +66,9 @@ export function zoneStatus(serverStartedAt: number, nowMs: number, testPhase: Wo
   return { phase, openZones, nextPhaseAt, test: testPhase !== null };
 }
 
+/** Ob ein Punkt (in Kartenfeldern) nicht mehr im Nebel liegt. */
+export const isPointOpen = (x: number, y: number, phase: WorldPhase): boolean => isZoneOpen(zoneAt(x, y), phase);
+
 /** Testschalter WORLD_PHASE=1, 2 oder 3; im Livebetrieb ohne Wirkung. */
 export function testPhaseFrom(value: string | undefined, isProd: boolean): WorldPhase | null {
   return !isProd && (value === '1' || value === '2' || value === '3') ? (Number(value) as WorldPhase) : null;

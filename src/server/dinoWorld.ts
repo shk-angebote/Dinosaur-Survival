@@ -7,7 +7,7 @@
  */
 import { DINO_SPECIES } from '../shared/dinoRules.ts';
 import {
-  MAX_DINO_LEVEL, createInitialDinoWorld, exclusionFrom, getAllBaseNodePoints, pickDinoRelocation,
+  MAX_DINO_LEVEL, createInitialDinoWorld, exclusionFrom, getAllBaseNodePoints, pickDinoRelocation, type SpawnAllowed,
   type DinoEngagementDTO, type ExclusionPoint, type WorldDinoDTO,
 } from '../shared/worldDinos.ts';
 
@@ -89,7 +89,8 @@ export function settleDinos(
   nowMs: number,
   settlements: Array<{ tileX: number; tileY: number }>,
   rand: () => number,
-  nodePoints?: Array<{ xPct: number; yPct: number }>
+  nodePoints?: Array<{ xPct: number; yPct: number }>,
+  allowed?: SpawnAllowed
 ): WorldDinoDTO[] {
   const changed: WorldDinoDTO[] = [];
   const due = Object.values(dinos)
@@ -99,7 +100,7 @@ export function settleDinos(
     const eng = d.engagedBy!;
     delete d.engagedBy;
     if (eng.victory) {
-      const next = pickDinoRelocation(buildExclusions(dinos, d.id, settlements, nodePoints), rand);
+      const next = pickDinoRelocation(buildExclusions(dinos, d.id, settlements, nodePoints), rand, allowed);
       d.xPct = next.xPct;
       d.yPct = next.yPct;
       d.speciesId = next.speciesId;

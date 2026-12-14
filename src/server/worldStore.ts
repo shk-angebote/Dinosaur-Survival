@@ -1,3 +1,4 @@
+import { spawnAnywhere, type SpawnAllowed } from '../shared/worldDinos.ts';
 import type { AvatarDTO } from '../shared/apiTypes.ts';
 import { sanitizeAvatar } from '../shared/avatarRules.ts';
 /**
@@ -198,6 +199,8 @@ export class PersistentWorldStore {
   /** Alle wilden Dinos der Welt: für alle Spieler dieselben, nur der Server verändert sie. */
   dinoWorld: DinoWorld = sanitizeDinoWorld(undefined, Date.now());
   bossWorld: BossWorld = sanitizeBossWorld(undefined, Date.now());
+  /** Wo Dinos, Sammelstellen und Bosse neu erscheinen dürfen; der Server sperrt damit den Nebel. */
+  spawnAllowed: SpawnAllowed = spawnAnywhere;
   nodeWorld: NodeWorld = sanitizeNodeWorld(undefined);
   nests: Nests = createNests();
   readonly trades = new Map<string, WorldTradeDTO>();
@@ -548,8 +551,8 @@ export class PersistentWorldStore {
   updateBossWorld(nowMs: number, unlockAll: boolean, rand: () => number = Math.random): boolean {
     const settlements = Array.from(this.settlements.values()).map((s) => ({ tileX: Number(s.tileX) || 0, tileY: Number(s.tileY) || 0 }));
     const exclusions = buildExclusions(this.dinoWorld, '', settlements, Object.values(this.nodeWorld));
-    const settled = settleBosses(this.bossWorld, nowMs, exclusions, rand);
-    const added = ensureBosses(this.bossWorld, nowMs, unlockAll, exclusions, rand);
+    const settled = settleBosses(this.bossWorld, nowMs, exclusions, rand, this.spawnAllowed);
+    const added = ensureBosses(this.bossWorld, nowMs, unlockAll, exclusions, rand, this.spawnAllowed);
     if (settled || added) this.schedulePersist();
     return settled || added;
   }
@@ -558,7 +561,7 @@ export class PersistentWorldStore {
   settleDinoWorld(nowMs: number, rand: () => number = Math.random): WorldDinoDTO[] {
     const settlements = Array.from(this.settlements.values()).map((s) => ({ tileX: Number(s.tileX) || 0, tileY: Number(s.tileY) || 0 }));
     const nodesAndBosses = [...Object.values(this.nodeWorld), ...Object.values(this.bossWorld.bosses)];
-    const changed = settleDinos(this.dinoWorld, nowMs, settlements, rand, nodesAndBosses);
+    const changed = settleDinos(this.dinoWorld, nowMs, settlements, rand, nodesAndBosses, this.spawnAllowed);
     if (changed.length > 0) this.schedulePersist();
     return changed;
   }
@@ -574,7 +577,7 @@ export class PersistentWorldStore {
     const changed = resolveNodeArrivals(this.nodeWorld, nowMs, settlements, rand, {
       get: (uid) => this.getEconomyLedger(uid),
       put: (uid, ledger) => this.setEconomyLedger(uid, ledger),
-    }, Object.values(this.dinoWorld));
+    }, Object.values(this.dinoWorld), this.spawnAllowed);
     if (changed.length > 0) this.schedulePersist();
     return changed;
   }

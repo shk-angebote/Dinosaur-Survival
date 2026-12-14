@@ -3,7 +3,7 @@
  * Übernommen aus worldHuntAndCombat.js (WORLD_NODES, buildNodeMetadataForSpot, Neusetzen einer erschöpften Stelle).
  * Der Server hält den Zustand (`WorldNodeDTO`), der Browser zeigt ihn nur an.
  */
-import { BASE_NODE_POINTS, generateDenseSpawns, pickFreeSpawnSpot, WORLD_GRID_COLS, WORLD_GRID_ROWS, type ExclusionPoint } from './worldDinos.ts';
+import { BASE_NODE_POINTS, generateDenseSpawns, pickFreeSpawnSpot, WORLD_GRID_COLS, WORLD_GRID_ROWS, type ExclusionPoint, type SpawnAllowed } from './worldDinos.ts';
 
 export type NodeResource = 'wood' | 'meat' | 'stone' | 'fur';
 export const NODE_RESOURCES: NodeResource[] = ['wood', 'meat', 'stone', 'fur'];
@@ -78,8 +78,8 @@ export function createInitialNodeWorld(): Record<string, WorldNodeDTO> {
 }
 
 /** Neuer Rohstoff, neue Stufe und Lage für eine erschöpfte Stelle. `others` = Dörfer, andere Stellen und Dinos. */
-export function pickNodeRelocation(others: ExclusionPoint[], rand: () => number): { xPct: number; yPct: number; resource: NodeResource; level: number; capacity: number } {
-  const spot = pickFreeSpawnSpot(others, rand);
+export function pickNodeRelocation(others: ExclusionPoint[], rand: () => number, allowed?: SpawnAllowed): { xPct: number; yPct: number; resource: NodeResource; level: number; capacity: number } {
+  const spot = pickFreeSpawnSpot(others, rand, allowed);
   const normCenter = Math.max(0, Math.min(1, 1 - (Math.hypot(spot.gx - 600, spot.gy - 600) - 155) / 480));
   const resource = NODE_RESOURCES[Math.floor(rand() * NODE_RESOURCES.length)];
   const level = Math.max(1, Math.min(8, Math.round(1 + normCenter * 6 + (rand() - 0.5) * 2)));

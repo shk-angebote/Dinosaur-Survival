@@ -6,6 +6,7 @@
  *   Verliert der Angreifer: er kehrt ohne Beute zurück. Gewinnt er: der Besetzer behält nur den Fortschritt, den Rest bekommt der Angreifer.
  * - Wurde die Stelle inzwischen neu gesetzt, kommt der Trupp mit leeren Händen zurück.
  */
+import type { SpawnAllowed } from '../shared/worldDinos.ts';
 import { lossFactor } from '../shared/researchTree.ts';
 import type { EconomyLedgerDTO, GatherJobDTO } from '../shared/apiTypes.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
@@ -91,7 +92,8 @@ export function resolveNodeArrivals(
   settlements: Array<{ tileX: number; tileY: number }>,
   rand: () => number,
   ledgers: LedgerAccess,
-  dinoPoints?: Array<{ xPct: number; yPct: number }>
+  dinoPoints?: Array<{ xPct: number; yPct: number }>,
+  allowed?: SpawnAllowed
 ): WorldNodeDTO[] {
   const touched = new Map<string, WorldNodeDTO>();
   const due: Array<{ node: WorldNodeDTO; uid: string; marchId: string; arriveAt: number }> = [];
@@ -100,7 +102,7 @@ export function resolveNodeArrivals(
   }
   due.sort((a, b) => a.arriveAt - b.arriveAt);
   for (const d of due) {
-    for (const x of settleNodes(nodes, d.arriveAt, settlements, rand, dinoPoints)) touched.set(x.id, x);
+    for (const x of settleNodes(nodes, d.arriveAt, settlements, rand, dinoPoints, allowed)) touched.set(x.id, x);
     const node = d.node;
     node.pending = (node.pending ?? []).filter((c) => !(c.uid === d.uid && c.marchId === d.marchId));
     if (node.pending.length === 0) delete node.pending;
@@ -129,6 +131,6 @@ export function resolveNodeArrivals(
     }
     ledgers.put(d.uid, ledger);
   }
-  for (const x of settleNodes(nodes, nowMs, settlements, rand, dinoPoints)) touched.set(x.id, x);
+  for (const x of settleNodes(nodes, nowMs, settlements, rand, dinoPoints, allowed)) touched.set(x.id, x);
   return [...touched.values()];
 }
