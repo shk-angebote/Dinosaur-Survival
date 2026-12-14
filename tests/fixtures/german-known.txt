@@ -486,3 +486,4 @@ Deine Märsche ziehen als Rudel aus drei gepanzerten Säbelzahntigern im Galopp 
 Weihnachtsraptor
 Mit Mütze, Schal und Lichterkette · Test-Freischaltung
 Ein festlich geschmückter Raptor trägt bei deinen Märschen sein Geschenk über die Weltkarte.
+Das befestigte Stammesdorf auf der Weltkarte. In der Siedlung bleibt das Signalfeuer unverändert.

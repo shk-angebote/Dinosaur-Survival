@@ -17577,7 +17577,7 @@ export function initGameRuntime(hooks = {}) {
               data-wm-home="1"
               data-wx="${home.wx}"
               data-wy="${home.wy}"
-              data-y-off="${hasCustomOwnSkin ? '20' : '14'}"
+              data-y-off="${hasCustomOwnSkin ? '20' : '28'}"
               aria-label="${ownTribeLabel} Stufe ${bfLvl} (${ownEpic.current.title})"
             >
               ${ownSkinFallbackHtml}
@@ -17611,7 +17611,7 @@ export function initGameRuntime(hooks = {}) {
                 data-wm-player="${escapeHtmlMp(pl.uid)}"
                 data-wx="${wx}"
                 data-wy="${wy}"
-                data-y-off="13"
+                data-y-off="28"
                 aria-label="Spielerstamm ${safeName} Stufe ${pl.bonfireLevel} (${plEpic.current.title})"
               >
                 <div class="wm-caption">

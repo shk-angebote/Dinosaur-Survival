@@ -9,7 +9,8 @@ import {
   loadMarchCreature
 } from './services/marchCreatures';
 import { createPaintedEffects, showPaintedColors, skinEffects } from './paintedEffects';
-import { type NestArt, NEST_ART_URL, createNestArtFactory } from './worldNestArt';
+import { type NestArt, NEST_ART_URL, createNestArtFactory, createPaintedArtFactory } from './worldNestArt';
+import { VILLAGE_ART_SPEC, VILLAGE_ART_URL } from './worldVillageArt';
 import { gameNow } from './game/gameClock';
 import * as THREE from 'three';
 import { BIOME_COLORS, biomeAt, hiddenPlants, scatterWorldPlants, type Biome, type WorldPlant } from './worldBiomes';
@@ -1277,6 +1278,8 @@ interface SettlementEntry {
   baseScale: number;
   firewall: THREE.Group | null;
   shieldUntil: number;
+  /** Gemaltes Dorf der Standard-Siedlung */
+  art: NestArt | null;
 }
 
 interface SingleRunningRaptorRig {
@@ -1832,6 +1835,7 @@ class WorldMap3DController implements WorldMap3DAPI {
   private scene: THREE.Scene | null = null;
   private camera: THREE.PerspectiveCamera | null = null;
   private nestArts: NestArt[] = [];
+  private villageArtFactory: ((x: number, z: number, seed: number) => NestArt) | null = null;
   private mats: WorldMats | null = null;
   private calderaLight: THREE.PointLight | null = null;
   private calderaLavaMesh: THREE.Mesh | null = null;
@@ -2484,6 +2488,10 @@ class WorldMap3DController implements WorldMap3DAPI {
       scene.add(nest);
       twigNests.push(nest);
     }
+    this.villageArtFactory = null;
+    new THREE.TextureLoader().load(VILLAGE_ART_URL, (art) => {
+      this.villageArtFactory = createPaintedArtFactory(art, FIXED_CAM_DIR, VILLAGE_ART_SPEC);
+    });
     this.nestArts = [];
     new THREE.TextureLoader().load(NEST_ART_URL, (art) => {
       const buildNest = createNestArtFactory(art, FIXED_CAM_DIR);
@@ -2905,7 +2913,9 @@ class WorldMap3DController implements WorldMap3DAPI {
       const skinId = normalizeSettlementSkinId(s.skinId);
       activeSettleKeys.add(key);
       let entry = this.settlementEntries.get(key);
-      if (entry && (entry.epicTier !== epicTier || entry.skinId !== skinId)) {
+      // Standard-Siedlung: sobald das Dorfbild geladen ist, ersetzt es das 3D-Ersatzmodell
+      const wantsArt = skinId === 'default' && this.villageArtFactory !== null;
+      if (entry && (entry.epicTier !== epicTier || entry.skinId !== skinId || (wantsArt && !entry.art))) {
         scene.remove(entry.root);
         this.settlementEntries.delete(key);
         entry = undefined;
@@ -2913,6 +2923,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       if (!entry) {
         const skinDef = getSettlementSkinById(skinId);
         const useCustomSkin = skinId !== 'default' && Boolean(skinDef.imageUrl);
+        let art: NestArt | null = null;
         let built: {
           group: THREE.Group;
           flame: THREE.Group;
@@ -2932,10 +2943,20 @@ class WorldMap3DController implements WorldMap3DAPI {
             this.settlementSkinTextures.set(skinDef.imageUrl, tex);
           }
           built = buildSkinnedSettlementModel(s.isOwn, skinDef.aspectRatio, tex, mats, skinId);
+        } else if (wantsArt) {
+          art = this.villageArtFactory!(0, 0, this.settlementEntries.size);
+          const g = new THREE.Group();
+          // Bodenring zeigt: eigene oder fremde Siedlung
+          const ring = new THREE.Mesh(new THREE.RingGeometry(2.62, 2.8, 36), s.isOwn ? mats.ownRing : mats.otherRing);
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.y = 0.06;
+          const flame = new THREE.Group();
+          g.add(ring, art.group, flame);
+          built = { group: g, flame, orbitGroup: null, apexCrown: null };
         } else {
           built = buildSettlementModel(s.isOwn, bfLevel, mats);
         }
-        const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.7, 2.2, 8), mats.hitMat);
+        const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(art ? 2.4 : 1.6, art ? 2.5 : 1.7, 2.2, 8), mats.hitMat);
         hitMesh.position.y = 1.1;
         hitMesh.layers.set(1);
         hitMesh.userData.pickKind = s.isOwn ? 'home' : 'player';
@@ -2956,7 +2977,8 @@ class WorldMap3DController implements WorldMap3DAPI {
           hitMesh,
           baseScale: 1,
           firewall: null,
-          shieldUntil: 0
+          shieldUntil: 0,
+          art
         };
         this.settlementEntries.set(key, entry);
       }
@@ -3498,13 +3520,16 @@ class WorldMap3DController implements WorldMap3DAPI {
       const shielded = entry.shieldUntil > gameNow();
       if (shielded && !entry.firewall) {
         // Gezeichnete Skins sind breiter als die Basis-Siedlung, der Ring liegt jeweils direkt außen an
-        entry.firewall = entry.skinPivot ? buildFirewall(2.05, 1.45) : buildFirewall(1.62 + entry.epicTier * 0.07);
+        entry.firewall = entry.art
+          ? buildFirewall(2.7, 1.45)
+          : entry.skinPivot ? buildFirewall(2.05, 1.45) : buildFirewall(1.62 + entry.epicTier * 0.07);
         entry.root.add(entry.firewall);
       }
       if (entry.firewall) {
         entry.firewall.visible = shielded;
         if (shielded) animateFirewall(entry.firewall, t);
       }
+      entry.art?.update(t, this.camera);
       if (entry.orbitGroup) {
         entry.orbitGroup.rotation.y = t * 0.95 + idx;
       }

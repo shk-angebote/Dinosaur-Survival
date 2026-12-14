@@ -47,8 +47,8 @@ export const SETTLEMENT_SKINS: readonly SettlementSkinDefinition[] = [
     name: 'Standard-Siedlung',
     subtitle: 'Klassisches Signalfeuer · Basalt-Dorf',
     description:
-      'Die klassische Glut-&-Basalt-Darstellung mit dem animierten 3D-Signalfeuer in der Siedlung und auf der Weltkarte.',
-    imageUrl: null,
+      'Das befestigte Stammesdorf auf der Weltkarte. In der Siedlung bleibt das Signalfeuer unverändert.',
+    imageUrl: '/assets/images/settlement_default.webp',
     aspectRatio: 1,
     unlockedForTesting: true,
   },

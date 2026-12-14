@@ -45,11 +45,29 @@ export interface NestArt {
   update(time: number, camera: THREE.Camera): void;
 }
 
-/** Baut eine Funktion, die Nester erzeugt; Texturen und Flächen werden geteilt. */
-export function createNestArtFactory(art: THREE.Texture, cameraDir: THREE.Vector3): (x: number, z: number, seed: number) => NestArt {
+/** Maße eines gemalten Bildes auf der Karte. */
+export interface PaintedArtSpec {
+  imageSize: number;
+  /** Bildpunkt, der auf dem Platz am Boden liegt */
+  anchorX: number;
+  anchorY: number;
+  /** Länge eines Bildpunkts */
+  unit: number;
+  /** So weit rückt das Bild zur Kamera, damit der untere Teil nicht im Boden verschwindet */
+  lift: number;
+  effects: PaintedEffects;
+}
+
+/** Baut eine Funktion, die gemalte Grafiken erzeugt; Texturen und Flächen werden geteilt. */
+export function createPaintedArtFactory(
+  art: THREE.Texture,
+  cameraDir: THREE.Vector3,
+  spec: PaintedArtSpec
+): (x: number, z: number, seed: number) => NestArt {
   art.colorSpace = THREE.SRGBColorSpace;
   art.anisotropy = 4;
-  const artGeo = new THREE.PlaneGeometry(IMAGE_SIZE * UNIT, IMAGE_SIZE * UNIT);
+  const size = spec.imageSize * spec.unit;
+  const artGeo = new THREE.PlaneGeometry(size, size);
   const artMat = new THREE.MeshBasicMaterial({ map: art, transparent: true, alphaTest: 0.08, toneMapped: false });
   const pitch = Math.atan2(cameraDir.y, cameraDir.z);
 
@@ -60,20 +78,24 @@ export function createNestArtFactory(art: THREE.Texture, cameraDir: THREE.Vector
     group.position.copy(anchor);
 
     const image = new THREE.Mesh(artGeo, artMat);
-    const centre = nestPoint(IMAGE_SIZE / 2, IMAGE_SIZE / 2);
-    image.position.set(centre.x, centre.y, 0);
+    image.position.set((spec.imageSize / 2 - spec.anchorX) * spec.unit, (spec.anchorY - spec.imageSize / 2) * spec.unit, 0);
     image.renderOrder = 2;
     group.add(image);
 
-    const effects = createPaintedEffects(NEST_EFFECTS, ANCHOR_X, ANCHOR_Y, UNIT);
+    const effects = createPaintedEffects(spec.effects, spec.anchorX, spec.anchorY, spec.unit);
     group.add(effects.group);
 
     const toCamera = new THREE.Vector3();
     const update = (time: number, camera: THREE.Camera) => {
+      // Der Träger (z. B. eine Siedlung) kann verschoben und mit dem Zoom skaliert sein
+      const parent = group.parent;
+      const scale = parent ? parent.scale.x : 1;
+      toCamera.copy(anchor).multiplyScalar(scale);
+      if (parent) toCamera.add(parent.position);
+      toCamera.subVectors(camera.position, toCamera);
       // Näher zur Kamera rücken und passend verkleinern: sieht gleich aus, liegt aber über dem Boden
-      toCamera.copy(camera.position).sub(anchor);
-      const k = Math.min(0.6, DEPTH_LIFT / Math.max(1, toCamera.length()));
-      group.position.copy(anchor).addScaledVector(toCamera, k);
+      const k = Math.min(0.6, (spec.lift * scale) / Math.max(1, toCamera.length()));
+      group.position.copy(anchor).addScaledVector(toCamera, k / scale);
       group.scale.setScalar(1 - k);
 
       effects.update(time + seed * 7.3);
@@ -81,4 +103,15 @@ export function createNestArtFactory(art: THREE.Texture, cameraDir: THREE.Vector
 
     return { group, update };
   };
+}
+
+export function createNestArtFactory(art: THREE.Texture, cameraDir: THREE.Vector3): (x: number, z: number, seed: number) => NestArt {
+  return createPaintedArtFactory(art, cameraDir, {
+    imageSize: IMAGE_SIZE,
+    anchorX: ANCHOR_X,
+    anchorY: ANCHOR_Y,
+    unit: UNIT,
+    lift: DEPTH_LIFT,
+    effects: NEST_EFFECTS
+  });
 }
