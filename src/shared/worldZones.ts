@@ -41,11 +41,34 @@ export function isZoneOpen(zone: ZoneId, phase: WorldPhase): boolean {
   return phase >= OPEN_FROM[zone];
 }
 
+const secondPhaseAt = (serverStartedAt: number) => serverStartedAt + SECOND_ZONE_AFTER_DAYS * DAY_MS;
+const thirdPhaseAt = (serverStartedAt: number) => Math.floor(firstVolcanoBattleAt(serverStartedAt) / DAY_MS) * DAY_MS;
+
 /** Aktuelle Phase aus Serverstart und Serverzeit. Phase 3 beginnt um 00:00 UTC am Tag des ersten Vulkankampfes. */
 export function worldPhase(serverStartedAt: number, nowMs: number): WorldPhase {
-  const battleDay = Math.floor(firstVolcanoBattleAt(serverStartedAt) / DAY_MS) * DAY_MS;
-  if (nowMs >= battleDay) return 3;
-  return nowMs >= serverStartedAt + SECOND_ZONE_AFTER_DAYS * DAY_MS ? 2 : 1;
+  if (nowMs >= thirdPhaseAt(serverStartedAt)) return 3;
+  return nowMs >= secondPhaseAt(serverStartedAt) ? 2 : 1;
+}
+
+export interface WorldZonesDTO {
+  phase: WorldPhase;
+  openZones: ZoneId[];
+  /** Serverzeit des nächsten Phasenwechsels; null, wenn keiner mehr kommt. */
+  nextPhaseAt: number | null;
+  /** Phase ist per Testschalter festgelegt. */
+  test: boolean;
+}
+
+export function zoneStatus(serverStartedAt: number, nowMs: number, testPhase: WorldPhase | null = null): WorldZonesDTO {
+  const phase = testPhase ?? worldPhase(serverStartedAt, nowMs);
+  const openZones = (Object.keys(OPEN_FROM) as ZoneId[]).filter((zone) => isZoneOpen(zone, phase));
+  const nextPhaseAt = testPhase || phase === 3 ? null : phase === 1 ? secondPhaseAt(serverStartedAt) : thirdPhaseAt(serverStartedAt);
+  return { phase, openZones, nextPhaseAt, test: testPhase !== null };
+}
+
+/** Testschalter WORLD_PHASE=1, 2 oder 3; im Livebetrieb ohne Wirkung. */
+export function testPhaseFrom(value: string | undefined, isProd: boolean): WorldPhase | null {
+  return !isProd && (value === '1' || value === '2' || value === '3') ? (Number(value) as WorldPhase) : null;
 }
 
 /** Ob in einem Gebiet Allianzgebäude gebaut werden dürfen. `deadLand`: Forschung „Totes Land“. */

@@ -126,6 +126,7 @@ import { applyGarrison } from './src/server/volcanoApply.ts';
 import { marchCapacity } from './src/shared/marchSize.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { bossMarchMs } from './src/shared/bossRules.ts';
+import { testPhaseFrom, zoneStatus } from './src/shared/worldZones.ts';
 import { heroMarchPct } from './src/shared/marchRules.ts';
 import { boostRallyMarch, MARCH_BOOSTS } from './src/server/marchBoost.ts';
 import { serverMarchSec, volcanoSpeedPct } from './src/server/marchTime.ts';
@@ -621,6 +622,14 @@ async function startServer() {
   app.get('/api/v1/time', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, serverTimeMs: Date.now() });
+  });
+
+  // Gebiete der Weltkarte: welche Phase läuft (Serverzeit seit Serverstart)
+  const testPhase = testPhaseFrom(process.env.WORLD_PHASE, isProd);
+  if (testPhase) console.warn(`[zones] TEST MODE: world phase is fixed to ${testPhase} (WORLD_PHASE).`);
+  app.get('/api/v1/world/zones', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, ...zoneStatus(worldStore.bossWorld.startedAt, Date.now(), testPhase) });
   });
 
   app.get('/api/v1/health', (_req, res) => {

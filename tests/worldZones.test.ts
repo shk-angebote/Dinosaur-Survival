@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { zoneAt, zoneOfArea, isZoneOpen, worldPhase, allianceBuildingRule } from '../src/shared/worldZones.ts';
+import { zoneAt, zoneOfArea, isZoneOpen, worldPhase, allianceBuildingRule, zoneStatus, testPhaseFrom } from '../src/shared/worldZones.ts';
 import { firstVolcanoBattleAt } from '../src/shared/volcanoSchedule.ts';
 
 const DAY = 86_400_000;
@@ -50,4 +50,24 @@ test('Allianzgebäude: Startgebiet frei, 2. Gebiet nur mit „Totes Land“, wei
   assert.equal(allianceBuildingRule('second', true), 'allowed');
   assert.equal(allianceBuildingRule('battle', true), 'never');
   assert.equal(allianceBuildingRule('volcano', true), 'never');
+});
+
+test('Stand der Gebiete: offene Gebiete und nächster Phasenwechsel', () => {
+  assert.deepEqual(zoneStatus(START, START), { phase: 1, openZones: ['start'], nextPhaseAt: START + 14 * DAY, test: false });
+  const second = zoneStatus(START, START + 14 * DAY);
+  assert.deepEqual(second.openZones, ['start', 'second']);
+  assert.equal(worldPhase(START, second.nextPhaseAt! - 1), 2);
+  assert.equal(worldPhase(START, second.nextPhaseAt!), 3);
+  const last = zoneStatus(START, START + 100 * DAY);
+  assert.deepEqual(last.openZones, ['start', 'second', 'battle', 'volcano']);
+  assert.equal(last.nextPhaseAt, null);
+});
+
+test('Testschalter WORLD_PHASE setzt die Phase, im Livebetrieb nie', () => {
+  assert.equal(testPhaseFrom('2', false), 2);
+  assert.equal(testPhaseFrom('3', false), 3);
+  assert.equal(testPhaseFrom('2', true), null);
+  assert.equal(testPhaseFrom('4', false), null);
+  assert.equal(testPhaseFrom(undefined, false), null);
+  assert.deepEqual(zoneStatus(START, START, 3), { phase: 3, openZones: ['start', 'second', 'battle', 'volcano'], nextPhaseAt: null, test: true });
 });
