@@ -9,6 +9,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 export const OWN_DINO_MODELS: Record<string, { url: string; size: number }> = {
   compsognathus: { url: '/assets/models/compsognathus.glb', size: 4.8 }, // Rudel aus drei Tieren
   velociraptor: { url: '/assets/models/raptor.glb', size: 3.0 },
+  dilophosaurus: { url: '/assets/models/dilophosaurus.glb', size: 3.4 },
   stegosaurus: { url: '/assets/models/stegosaurus.glb', size: 3.4 },
   ankylosaurus: { url: '/assets/models/ankylosaurus.glb', size: 3.4 },
   // "_boss" = eigenes Aussehen für den Boss dieser Art
