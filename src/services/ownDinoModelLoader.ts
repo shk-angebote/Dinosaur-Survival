@@ -7,6 +7,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
  * HIER ANPASSEN: neue Art mit Datei und Größe (längste Kante auf der Karte) eintragen.
  */
 export const OWN_DINO_MODELS: Record<string, { url: string; size: number }> = {
+  compsognathus: { url: '/assets/models/compsognathus.glb', size: 4.8 }, // Rudel aus drei Tieren
   velociraptor: { url: '/assets/models/raptor.glb', size: 3.0 },
   stegosaurus: { url: '/assets/models/stegosaurus.glb', size: 3.4 },
   ankylosaurus: { url: '/assets/models/ankylosaurus.glb', size: 3.4 },
