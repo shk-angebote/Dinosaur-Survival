@@ -1147,7 +1147,7 @@ async function startServer() {
     const alliance = worldStore.getAllianceByUid(moved.uid);
     if (alliance) worldStore.upsertAlliance(alliance);
   }
-  if (fogMoves.length) console.log(`[zones] ${fogMoves.length} settlement(s) moved out of the fog into the start area.`);
+  if (fogMoves.length) console.log(`[zones] ${fogMoves.length} settlement(s) moved out of the fog or off a cave into the start area.`);
 
   app.post('/api/v1/world/settlement', async (req, res) => {
     const identity = await verifyBearerHeader(req.headers.authorization);

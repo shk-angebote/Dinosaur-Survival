@@ -1,8 +1,10 @@
+import { ZONE_HALF_SIZE } from './shared/worldZones.ts';
+
 /**
  * Landschaften der Weltkarte (Grafik Weltkarte 1, 14.12.2026). Nur Aussehen: Wege, Dörfer, Dinos
  * und Sammelstellen richten sich nicht danach. Gleiche Eingabe = gleiche Landschaft.
  */
-export type Biome = 'forest' | 'meadow' | 'steppe' | 'ash';
+export type Biome = 'forest' | 'meadow' | 'steppe' | 'ash' | 'lava';
 
 export interface WorldPlant {
   /** Kartenfeld 0..1200 */
@@ -15,10 +17,11 @@ export interface WorldPlant {
 
 /** Bodenfarbe je Landschaft. HIER ANPASSEN. */
 export const BIOME_COLORS: Record<Biome, [number, number, number]> = {
-  forest: [58, 78, 38],
-  meadow: [112, 110, 54],
-  steppe: [156, 114, 66],
-  ash: [78, 66, 60],
+  forest: [52, 84, 34],
+  meadow: [98, 118, 46],
+  steppe: [172, 138, 72],
+  ash: [98, 90, 86],
+  lava: [46, 32, 29],
 };
 
 function hash(x: number, y: number): number {
@@ -39,16 +42,38 @@ function noise(x: number, y: number): number {
   return top * (1 - sy) + bottom * sy;
 }
 
+/** Grenzen der vier Ringe: Abstand zur Kartenmitte in Feldern, eckig wie die Gebiete. */
+const RING = { lava: ZONE_HALF_SIZE.volcano, ash: ZONE_HALF_SIZE.battle, savanna: ZONE_HALF_SIZE.second };
+
+/** Abstand zur Mitte mit ausgefransten Rändern statt gerader Grenzen. */
+function frayedDistance(x: number, y: number): number {
+  const jx = (noise(x / 34, y / 34) - 0.5) * 30;
+  const jy = (noise(x / 34 + 9, y / 34 + 4) - 0.5) * 30;
+  return Math.max(Math.abs(x + jx - 600), Math.abs(y + jy - 600));
+}
+
+/** Im grünen Außenring wechseln sich Wald und Wiese ab. */
+const greenAt = (x: number, y: number): Biome => (noise(x / 110 + 3.1, y / 110 + 7.7) > 0.48 ? 'forest' : 'meadow');
+
 export function biomeAt(x: number, y: number): Biome {
-  // Ausgefranste Ränder statt gerader Grenzen
-  const wx = x + (noise(x / 34, y / 34) - 0.5) * 46;
-  const wy = y + (noise(x / 34 + 9, y / 34 + 4) - 0.5) * 46;
-  if (Math.hypot(wx - 600, wy - 600) < 135) return 'ash';
-  const wet = noise(wx / 150 + 3.1, wy / 150 + 7.7);
-  const hot = noise(wx / 190 + 21.4, wy / 190 + 1.9);
-  if (wet > 0.55) return 'forest';
-  if (hot > 0.56) return wet < 0.36 ? 'ash' : 'steppe';
-  return wet < 0.3 ? 'steppe' : 'meadow';
+  const d = frayedDistance(x, y);
+  if (d < RING.lava) return 'lava';
+  if (d < RING.ash) return 'ash';
+  if (d < RING.savanna) return 'steppe';
+  return greenAt(x, y);
+}
+
+/** Bodenfarbe mit fließendem Übergang von Ring zu Ring. */
+export function groundColorAt(x: number, y: number): [number, number, number] {
+  const d = frayedDistance(x, y);
+  const mix = (from: [number, number, number], to: [number, number, number], edge: number, half: number) => {
+    const t = Math.max(0, Math.min(1, (d - (edge - half)) / (2 * half)));
+    const k = t * t * (3 - 2 * t);
+    return from.map((v, i) => v + (to[i] - v) * k) as [number, number, number];
+  };
+  const inner = mix(BIOME_COLORS.lava, BIOME_COLORS.ash, RING.lava, 20);
+  const middle = mix(inner, BIOME_COLORS.steppe, RING.ash, 24);
+  return mix(middle, BIOME_COLORS[greenAt(x, y)], RING.savanna, 45);
 }
 
 /** Bäume (meist im Wald) und Büsche/Grasbüschel (meist auf Wiesen) über die ganze Karte. */
@@ -74,8 +99,8 @@ export function scatterWorldPlants(
     return out;
   };
   return {
-    trees: fill(treeCount, { forest: 1, meadow: 0.09, steppe: 0.04, ash: 0.015 }, 0.55, 1.1),
-    bushes: fill(bushCount, { forest: 0.55, meadow: 1, steppe: 0.4, ash: 0.08 }, 0.5, 1.2),
+    trees: fill(treeCount, { forest: 1, meadow: 0.09, steppe: 0.04, ash: 0.03, lava: 0 }, 0.55, 1.1),
+    bushes: fill(bushCount, { forest: 0.55, meadow: 1, steppe: 0.4, ash: 0.08, lava: 0 }, 0.5, 1.2),
   };
 }
 

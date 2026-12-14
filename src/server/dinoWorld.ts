@@ -7,7 +7,7 @@
  */
 import { DINO_SPECIES } from '../shared/dinoRules.ts';
 import {
-  MAX_DINO_LEVEL, createInitialDinoWorld, exclusionFrom, getAllBaseNodePoints, pickDinoRelocation, type SpawnAllowed,
+  MAX_DINO_LEVEL, createInitialDinoWorld, exclusionFrom, getAllBaseNodePoints, pickDinoRelocation, isNoSpawnSpot, type SpawnAllowed,
   type DinoEngagementDTO, type ExclusionPoint, type WorldDinoDTO,
 } from '../shared/worldDinos.ts';
 
@@ -93,21 +93,28 @@ export function settleDinos(
   allowed?: SpawnAllowed
 ): WorldDinoDTO[] {
   const changed: WorldDinoDTO[] = [];
+  const relocate = (d: WorldDinoDTO) => {
+    const next = pickDinoRelocation(buildExclusions(dinos, d.id, settlements, nodePoints), rand, allowed);
+    d.xPct = next.xPct;
+    d.yPct = next.yPct;
+    d.speciesId = next.speciesId;
+    d.level = next.level;
+    d.spawnVersion += 1;
+    d.updatedAt = nowMs;
+  };
   const due = Object.values(dinos)
     .filter((d) => d.engagedBy && nowMs >= d.engagedBy.arriveAt)
     .sort((a, b) => a.engagedBy!.arriveAt - b.engagedBy!.arriveAt);
   for (const d of due) {
     const eng = d.engagedBy!;
     delete d.engagedBy;
-    if (eng.victory) {
-      const next = pickDinoRelocation(buildExclusions(dinos, d.id, settlements, nodePoints), rand, allowed);
-      d.xPct = next.xPct;
-      d.yPct = next.yPct;
-      d.speciesId = next.speciesId;
-      d.level = next.level;
-      d.spawnVersion += 1;
-      d.updatedAt = nowMs;
-    }
+    if (eng.victory) relocate(d);
+    changed.push(d);
+  }
+  // Was (noch) im roten Bereich oder auf einer Höhle steht, umsetzen, solange kein Trupp unterwegs ist
+  for (const d of Object.values(dinos)) {
+    if (d.engagedBy || !isNoSpawnSpot(d.xPct * 12, d.yPct * 12)) continue;
+    relocate(d);
     changed.push(d);
   }
   return changed;

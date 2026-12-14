@@ -15,10 +15,10 @@ export interface Lake {
 
 /** Ein See vor jeder der vier Höhlen. HIER ANPASSEN. */
 export const LAKES: Lake[] = [
-  { x: 600, y: 198, rx: 40, ry: 22 },
-  { x: 170, y: 630, rx: 40, ry: 24 },
-  { x: 600, y: 1058, rx: 40, ry: 22 },
-  { x: 1030, y: 630, rx: 40, ry: 24 },
+  { x: 600, y: 268, rx: 40, ry: 22 },
+  { x: 240, y: 630, rx: 40, ry: 24 },
+  { x: 600, y: 988, rx: 40, ry: 22 },
+  { x: 960, y: 630, rx: 40, ry: 24 },
 ];
 
 /** Breite der Bäche in Feldern */
@@ -45,10 +45,10 @@ function meander(from: [number, number], to: [number, number]): [number, number]
 }
 
 export const STREAMS: [number, number][][] = [
-  meander([636, 196], [735, 0]),
-  meander([136, 640], [0, 725]),
-  meander([564, 1062], [468, 1200]),
-  meander([1064, 620], [1200, 520]),
+  meander([636, 266], [735, 0]),
+  meander([206, 640], [0, 725]),
+  meander([564, 992], [468, 1200]),
+  meander([994, 620], [1200, 520]),
 ];
 
 export function isWater(x: number, y: number, streams = true): boolean {

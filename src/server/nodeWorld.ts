@@ -6,7 +6,7 @@
  * - Ist der Vorrat leer, wird die Stelle zum Ende der Sammelzeit des letzten Trupps neu gesetzt (`settleNodes`).
  */
 import type { SpawnAllowed } from '../shared/worldDinos.ts';
-import { exclusionFrom, getAllBaseDinos, type ExclusionPoint } from '../shared/worldDinos.ts';
+import { exclusionFrom, getAllBaseDinos, isNoSpawnSpot, type ExclusionPoint } from '../shared/worldDinos.ts';
 import { NODE_RESOURCES, createInitialNodeWorld, nodeStatsFor, pickNodeRelocation, type WorldNodeDTO } from '../shared/worldNodes.ts';
 
 export type NodeWorld = Record<string, WorldNodeDTO>;
@@ -103,7 +103,10 @@ export function settleNodes(
 ): WorldNodeDTO[] {
   const changed: WorldNodeDTO[] = [];
   const due = Object.values(nodes)
-    .filter((x) => x.remaining <= 0 && nowMs >= (x.relocateAt || 0))
+    .filter((x) =>
+      (x.remaining <= 0 && nowMs >= (x.relocateAt || 0)) ||
+      // Im roten Bereich oder auf einer Höhle: umsetzen, solange niemand dort ist oder hinläuft
+      (!x.holder && !x.pending?.length && isNoSpawnSpot(x.xPct * 12, x.yPct * 12)))
     .sort((a, b) => (a.relocateAt || 0) - (b.relocateAt || 0));
   for (const x of due) {
     const next = pickNodeRelocation(buildNodeExclusions(nodes, x.id, settlements, dinoPoints), rand, allowed);

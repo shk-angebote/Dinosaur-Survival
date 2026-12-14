@@ -113,8 +113,8 @@ test('Speichern/Laden: übersteht, kaputte Einträge fallen auf den Startstand z
   assert.equal(WORLD_GRID_ROWS, 1200);
 });
 
-test('Festpunkt: Prüfsumme der Startwelt = Stand des Browsers vor der Umstellung auf den gemeinsamen Code', () => {
+test('Festpunkt: Prüfsumme der Startwelt (Stand nach Höhlen-Umzug und freiem rotem Bereich)', () => {
   const h = (o: unknown) => createHash('sha1').update(JSON.stringify(o)).digest('hex');
-  assert.equal(h(getAllBaseDinos()), '256554c7b7719b6f920be4cc7152b98893da3363');
-  assert.equal(h(getAllBaseNodePoints()), '8058c7e0ba807224dfb07a5623d762d0412b8338');
+  assert.equal(h(getAllBaseDinos()), '1d09a8f0308b79db95fa12fe5a0da7d4eea5ae88');
+  assert.equal(h(getAllBaseNodePoints()), 'e5b973a25d89e55b1b1cdce02138a5a508991288');
 });

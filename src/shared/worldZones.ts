@@ -10,7 +10,7 @@ export type WorldPhase = 1 | 2 | 3;
 export type AllianceBuildingRule = 'allowed' | 'needs_research' | 'never';
 
 /** Halbe Kantenlänge der eckigen Gebiete um die Kartenmitte, in Feldern. Alles weiter außen ist Startgebiet. */
-export const ZONE_HALF_SIZE = { volcano: 200, battle: 300, second: 420 } as const;
+export const ZONE_HALF_SIZE = { volcano: 200, battle: 250, second: 420 } as const;
 export const SECOND_ZONE_AFTER_DAYS = 14;
 
 /** Ab dieser Phase ist ein Gebiet offen. */

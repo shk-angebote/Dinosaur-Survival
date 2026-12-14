@@ -13,10 +13,10 @@ import { type NestArt, NEST_ART_URL, createNestArtFactory, createPaintedArtFacto
 import { VILLAGE_ART_SPEC, VILLAGE_ART_URL } from './worldVillageArt';
 import { gameNow } from './game/gameClock';
 import * as THREE from 'three';
-import { BIOME_COLORS, biomeAt, hiddenPlants, scatterWorldPlants, type Biome, type WorldPlant } from './worldBiomes';
+import { biomeAt, groundColorAt, hiddenPlants, scatterWorldPlants, type Biome, type WorldPlant } from './worldBiomes';
 import { buildLandscape, createGroundGeometry, createVolcanoSmoke, isWater, paintWater } from './worldLandscape';
 import { createZoneOverlay } from './worldZonesOverlay';
-import type { ZoneId } from './shared/worldZones';
+import { ZONE_HALF_SIZE, type ZoneId } from './shared/worldZones';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   getMarchSkinById,
@@ -279,7 +279,7 @@ function createContinentGroundTextures(maxAniso: number): {
   const img = sctx.createImageData(400, 400);
   for (let y = 0; y < 400; y++) {
     for (let x = 0; x < 400; x++) {
-      const c = BIOME_COLORS[biomeAt(x * 3 + 1.5, y * 3 + 1.5)];
+      const c = groundColorAt(x * 3 + 1.5, y * 3 + 1.5);
       const k = 0.9 + rand() * 0.2;
       img.data.set([c[0] * k, c[1] * k, c[2] * k, 255], (y * 400 + x) * 4);
     }
@@ -372,6 +372,22 @@ function createContinentGroundTextures(maxAniso: number): {
     const ang = (i / 14) * Math.PI * 2 + rand() * 0.25;
     const r0 = size * 0.085;
     drawMagmaCrack(size * 0.5 + Math.cos(ang) * r0, size * 0.5 + Math.sin(ang) * r0, ang, size * (0.06 + rand() * 0.07));
+  }
+
+  // Lavaadern und Glutpfützen im ganzen Vulkan-Bereich
+  const lavaHalf = (size * (ZONE_HALF_SIZE.volcano - 15)) / WORLD_GRID_COLS;
+  for (let i = 0; i < 70; i++) {
+    const x = size * 0.5 + (rand() * 2 - 1) * lavaHalf;
+    const y = size * 0.5 + (rand() * 2 - 1) * lavaHalf;
+    drawMagmaCrack(x, y, rand() * Math.PI * 2, size * (0.02 + rand() * 0.035));
+    if (i % 4) continue;
+    const r = 10 + rand() * 18;
+    const pool = ctx.createRadialGradient(x, y, 1, x, y, r);
+    pool.addColorStop(0, 'rgba(255, 170, 40, 0.95)');
+    pool.addColorStop(0.55, 'rgba(226, 74, 12, 0.8)');
+    pool.addColorStop(1, 'rgba(120, 30, 8, 0)');
+    ctx.fillStyle = pool;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
   // Darkened crater floor under central caldera
@@ -2513,10 +2529,10 @@ class WorldMap3DController implements WorldMap3DAPI {
 
     // 2. 4 Ancient Dino Caves (North, South, West, East)
     const caveCoords: [number, number][] = [
-      [0, -430],
-      [0, 430],
-      [-430, 0],
-      [430, 0]
+      [0, -360],
+      [0, 360],
+      [-360, 0],
+      [360, 0]
     ];
     for (const [cx, cz] of caveCoords) {
       const caveGroup = new THREE.Group();
@@ -2597,7 +2613,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       crownsHigh.setColorAt(i, _color.setHSL(burnt ? 0.07 : 0.24 + t.shade * 0.08, burnt ? 0.15 : 0.45, 0.26 + t.shade * 0.1, THREE.SRGBColorSpace));
     });
 
-    const bushTone: Record<Biome, [number, number, number]> = { forest: [0.28, 0.4, 0.22], meadow: [0.2, 0.45, 0.34], steppe: [0.11, 0.45, 0.4], ash: [0.06, 0.1, 0.25] };
+    const bushTone: Record<Biome, [number, number, number]> = { forest: [0.28, 0.4, 0.22], meadow: [0.2, 0.45, 0.34], steppe: [0.11, 0.45, 0.4], ash: [0.06, 0.1, 0.25], lava: [0.03, 0.2, 0.16] };
     plants.bushes.forEach((b, i) => {
       _dummy.position.set(b.x - HALF_WORLD, 0.6 * b.scale, b.y - HALF_WORLD);
       _dummy.rotation.set(0, b.rot, 0);

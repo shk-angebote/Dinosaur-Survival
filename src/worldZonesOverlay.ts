@@ -28,12 +28,12 @@ function square(ctx: CanvasRenderingContext2D, half: number): void {
 /** Kampfbereich rötlich, Vulkan-Bereich dunkler, dazu die drei Grenzen. Liegt auf dem Boden. */
 function groundTexture(): THREE.CanvasTexture {
   return canvasTexture((ctx) => {
-    ctx.fillStyle = 'rgba(200, 60, 30, 0.26)';
+    ctx.fillStyle = 'rgba(200, 60, 30, 0.07)';
     ctx.beginPath();
     square(ctx, ZONE_HALF_SIZE.battle);
     square(ctx, ZONE_HALF_SIZE.volcano);
     ctx.fill('evenodd');
-    ctx.fillStyle = 'rgba(120, 15, 10, 0.34)';
+    ctx.fillStyle = 'rgba(120, 15, 10, 0.12)';
     ctx.beginPath();
     square(ctx, ZONE_HALF_SIZE.volcano);
     ctx.fill();

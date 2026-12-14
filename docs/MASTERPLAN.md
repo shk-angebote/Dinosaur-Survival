@@ -584,7 +584,9 @@ In gesperrten Gebieten liegt Nebel: Dort kann man nichts ansteuern und keine Sie
 
 Zeitpunkte: Phase 2 beginnt 2 Wochen nach Serverstart, Phase 3 am Tag des ersten Vulkankampfes.
 
-Größen (Abstand zur Kartenmitte in Feldern, bei Bedarf nachregeln): Vulkan bis 200, Kampfbereich bis 300, zweites Gebiet bis 420, Startgebiet bis zum Rand (600). Bestehende Siedlungen in gesperrten Gebieten werden ins Startgebiet versetzt.
+Größen (Abstand zur Kartenmitte in Feldern, bei Bedarf nachregeln): Vulkan bis 200, Kampfbereich bis 250, zweites Gebiet bis 420, Startgebiet bis zum Rand (600). Bestehende Siedlungen in gesperrten Gebieten werden ins Startgebiet versetzt.
+
+Die vier großen Dino-Höhlen samt See liegen vollständig im zweiten Gebiet. Im Vulkan-Bereich (rot) entstehen keine Dinos, Boss-Dinos und Sammelstellen. Die Landschaft wechselt von außen nach innen fließend: grüne lebende Gegend, Savanne, Asche, Lava.
 
 Siedlungen und Allianzgebäude (in offenen Gebieten):
 

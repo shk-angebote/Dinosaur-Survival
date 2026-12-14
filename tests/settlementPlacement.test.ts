@@ -88,8 +88,8 @@ test('Teleport in den Nebel wird abgelehnt, nach der Freischaltung erlaubt', () 
   assert.equal(at(1, 100, 500).ok, true);
   assert.equal(at(1, 240, 800).code, 'locked'); // 2. Gebiet
   assert.equal(at(2, 240, 800).ok, true);
-  assert.equal(at(2, 340, 600).code, 'locked'); // Kampfbereich
-  assert.equal(at(3, 340, 600).ok, true);
+  assert.equal(at(2, 350, 600).code, 'locked'); // Kampfbereich (bis 250 Felder von der Mitte)
+  assert.equal(at(3, 350, 600).ok, true);
 });
 
 test('Dörfer im Nebel werden ins Startgebiet versetzt, andere bleiben, nichts überschneidet sich', () => {

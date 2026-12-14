@@ -6,6 +6,7 @@ import { SETTLEMENT_FOOTPRINT_SIZE, WORLD_GRID_COLS, WORLD_GRID_ROWS } from '../
 import { findFree2x2Spot, validateSettlementPlacement2x2 } from '../shared/gameEngine.ts';
 import { foreignTerritory } from '../shared/allianceConfig.ts';
 import { isZoneOpen, zoneOfArea, type WorldPhase } from '../shared/worldZones.ts';
+import { isCaveTile } from '../shared/caveSpots.ts';
 import type { AllianceDTO, WorldSettlementDTO } from '../shared/apiTypes.ts';
 
 /** Abstand zum Kartenrand für neue Dörfer. */
@@ -26,6 +27,14 @@ export function inForeignTerritory(alliances: Iterable<AllianceDTO>, uid: string
 /** Ob ein Dorf an dieser Stelle in dieser Phase im Nebel läge. */
 export function inFog(tileX: number, tileY: number, phase: WorldPhase): boolean {
   return !isZoneOpen(zoneOfArea(tileX, tileY, SETTLEMENT_FOOTPRINT_SIZE), phase);
+}
+
+/** Ob ein Teil des Dorfs auf einer Höhle stünde. */
+function onCave(tileX: number, tileY: number): boolean {
+  for (let dx = 0; dx < SETTLEMENT_FOOTPRINT_SIZE; dx++) {
+    for (let dy = 0; dy < SETTLEMENT_FOOTPRINT_SIZE; dy++) if (isCaveTile(tileX + dx, tileY + dy)) return true;
+  }
+  return false;
 }
 
 /** Zufälliger freier Platz im Startgebiet, außerhalb aller fremden Allianzgebiete. */
@@ -51,11 +60,11 @@ export function settlementPosition(
   input: Surroundings & { avoid: AvoidPoint[]; rand: () => number; existing?: WorldSettlementDTO; reset: boolean; phase: WorldPhase }
 ): Tile {
   const kept = input.existing;
-  if (kept && !input.reset && !inFog(kept.tileX, kept.tileY, input.phase)) return { tileX: kept.tileX, tileY: kept.tileY };
+  if (kept && !input.reset && !inFog(kept.tileX, kept.tileY, input.phase) && !onCave(kept.tileX, kept.tileY)) return { tileX: kept.tileX, tileY: kept.tileY };
   return randomSpawnSpot(input);
 }
 
-/** Alle Dörfer, die im Nebel stehen, mit ihrem neuen Platz im Startgebiet. Die Eingabe bleibt unverändert. */
+/** Alle Dörfer, die im Nebel oder auf einer Höhle stehen, mit ihrem neuen Platz im Startgebiet. Die Eingabe bleibt unverändert. */
 export function relocateFromFog(input: {
   settlements: Iterable<WorldSettlementDTO>;
   alliances: Iterable<AllianceDTO>;
@@ -67,7 +76,7 @@ export function relocateFromFog(input: {
   const alliances = [...input.alliances];
   const moved: WorldSettlementDTO[] = [];
   for (const s of [...all.values()]) {
-    if (!inFog(s.tileX, s.tileY, input.phase)) continue;
+    if (!inFog(s.tileX, s.tileY, input.phase) && !onCave(s.tileX, s.tileY)) continue;
     const spot = randomSpawnSpot({ uid: s.uid, settlements: all.values(), alliances, avoid: input.avoid, rand: input.rand });
     const next = { ...s, ...spot };
     all.set(s.uid, next);

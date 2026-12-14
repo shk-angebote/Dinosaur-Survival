@@ -6,7 +6,7 @@ import type { BossDTO } from '../shared/apiTypes.ts';
 import { BOSS_RESPAWN_MS, bossSlots, bossTarget } from '../shared/bossRules.ts';
 import { onTimeParticipants } from '../shared/rallyJoin.ts';
 import { isRallyDueForResolution, WORLD_RALLY_TARGETS, type RallyBattleResultDTO, type RallyDTO, type RallyTargetDTO, emptyRallyTroops, sanitizeRallyTroops } from '../shared/rallyEngine.ts';
-import { pickFreeSpawnSpot, spawnAnywhere, type ExclusionPoint, type SpawnAllowed } from '../shared/worldDinos.ts';
+import { isNoSpawnSpot, pickFreeSpawnSpot, spawnAnywhere, type ExclusionPoint, type SpawnAllowed } from '../shared/worldDinos.ts';
 
 export interface BossWorld {
   /** Erster Start des Servers mit Bossen; daraus ergibt sich das Serveralter. */
@@ -50,8 +50,8 @@ export function ensureBosses(world: BossWorld, nowMs: number, unlockAll: boolean
     if (!wanted.has(b.id)) {
       delete world.bosses[b.id];
       changed = true;
-    } else if (!allowed(b.xPct * 12, b.yPct * 12)) {
-      // Steht noch im Nebel: in ein offenes Gebiet umsetzen
+    } else if (!allowed(b.xPct * 12, b.yPct * 12) || isNoSpawnSpot(b.xPct * 12, b.yPct * 12)) {
+      // Steht im Nebel, im roten Bereich oder auf einer Höhle: umsetzen
       Object.assign(b, spotFor(world, b.id, exclusions, rand, allowed));
       b.spawnVersion += 1;
       changed = true;

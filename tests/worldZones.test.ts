@@ -10,7 +10,8 @@ test('Vier eckige Gebiete rund um die Kartenmitte', () => {
   assert.equal(zoneAt(600, 600), 'volcano');
   assert.equal(zoneAt(600, 399.5), 'battle'); // 200,5 Felder über der Mitte
   assert.equal(zoneAt(600, 400.5), 'volcano');
-  assert.equal(zoneAt(600, 299.5), 'second');
+  assert.equal(zoneAt(600, 350.5), 'battle'); // Kampfbereich reicht 250 Felder weit
+  assert.equal(zoneAt(600, 349.5), 'second');
   assert.equal(zoneAt(600, 179.5), 'start');
   assert.equal(zoneAt(0, 0), 'start');
   assert.equal(zoneAt(1199, 1199), 'start');
@@ -74,6 +75,6 @@ test('Testschalter WORLD_PHASE setzt die Phase, im Livebetrieb nie', () => {
 
 test('Nebelfläche: in Phase 1 ab dem 2. Gebiet, in Phase 2 ab dem Kampfbereich, in Phase 3 keine', () => {
   assert.equal(fogHalfSize(['start']), 420);
-  assert.equal(fogHalfSize(['start', 'second']), 300);
+  assert.equal(fogHalfSize(['start', 'second']), 250);
   assert.equal(fogHalfSize(['start', 'second', 'battle', 'volcano']), 0);
 });

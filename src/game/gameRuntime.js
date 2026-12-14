@@ -21,6 +21,7 @@ import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
 import { fogHalfSize, isPointOpen, isZoneOpen, zoneOfArea } from '../shared/worldZones';
 import { fetchWorldZones } from '../services/gameApiClient';
+import { CAVE_AREAS } from '../shared/caveSpots';
 import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
 import { getWeatherAt } from '../shared/weather';
 import {
@@ -16237,10 +16238,7 @@ export function initGameRuntime(hooks = {}) {
               ctx.ellipse(mapLeft + 600 * zoom, mapTop + 600 * zoom, 145 * zoom, 145 * zoom, 0, 0, Math.PI * 2);
               ctx.fill();
               const blockedRects = [
-                [530, 110, 140, 120],
-                [530, 970, 140, 120],
-                [110, 530, 120, 140],
-                [970, 530, 120, 140],
+                ...CAVE_AREAS.map((a) => [a.x1, a.y1, a.x2 - a.x1, a.y2 - a.y1]),
                 [0, 0, 96, 96],
                 [1104, 0, 96, 96],
                 [0, 1104, 96, 96],

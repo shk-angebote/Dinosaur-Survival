@@ -3,6 +3,8 @@
  * Übernommen aus worldHuntAndCombat.js / gameRuntime.js: Gelände, die 40 Startdinos (fester Zufallsstart) und das Neusetzen eines Dinos.
  * Der Server hält den Zustand (`WorldDinoDTO`), der Browser zeigt ihn nur an.
  */
+import { isCaveTile } from './caveSpots.ts';
+import { zoneAt } from './worldZones.ts';
 import { isNestTile } from './nestSpots.ts';
 import { DINO_SPECIES } from './dinoRules.ts';
 
@@ -28,9 +30,9 @@ export const BASE_DINOS: WorldDinoBase[] = [
   { id: 'dino_1', speciesId: 'compsognathus', defaultLevel: 1, xPct: 22.8, yPct: 76.2, respawnSec: 65 },
   { id: 'dino_2', speciesId: 'compsognathus', defaultLevel: 3, xPct: 16.5, yPct: 58.0, respawnSec: 75 },
   { id: 'dino_3', speciesId: 'velociraptor', defaultLevel: 4, xPct: 45.2, yPct: 74.8, respawnSec: 85 },
-  { id: 'dino_4', speciesId: 'velociraptor', defaultLevel: 6, xPct: 33.4, yPct: 56.5, respawnSec: 95 },
+  { id: 'dino_4', speciesId: 'velociraptor', defaultLevel: 6, xPct: 31.5, yPct: 56.5, respawnSec: 95 },
   { id: 'dino_5', speciesId: 'dilophosaurus', defaultLevel: 8, xPct: 20.6, yPct: 23.2, respawnSec: 110 },
-  { id: 'dino_6', speciesId: 'stegosaurus', defaultLevel: 11, xPct: 54.5, yPct: 83.2, respawnSec: 125 },
+  { id: 'dino_6', speciesId: 'stegosaurus', defaultLevel: 11, xPct: 58.5, yPct: 83.2, respawnSec: 125 },
   { id: 'dino_7', speciesId: 'triceratops', defaultLevel: 14, xPct: 68.4, yPct: 56.8, respawnSec: 145 },
   { id: 'dino_8', speciesId: 'ankylosaurus', defaultLevel: 17, xPct: 81.2, yPct: 22.5, respawnSec: 160 },
   { id: 'dino_9', speciesId: 'spinosaurus', defaultLevel: 21, xPct: 62.6, yPct: 16.4, respawnSec: 185 },
@@ -43,10 +45,7 @@ export function getStaticWorldTileState(gx: number, gy: number): number {
   const dy = (gy + 0.5 - 600) / 145;
   if (dx * dx + dy * dy <= 1.0) return TILE_BLOCKED;
   if (isNestTile(gx, gy)) return TILE_BLOCKED;
-  if (gx >= 530 && gx <= 670 && gy >= 110 && gy <= 230) return TILE_BLOCKED;
-  if (gx >= 530 && gx <= 670 && gy >= 970 && gy <= 1090) return TILE_BLOCKED;
-  if (gx >= 110 && gx <= 230 && gy >= 530 && gy <= 670) return TILE_BLOCKED;
-  if (gx >= 970 && gx <= 1090 && gy >= 530 && gy <= 670) return TILE_BLOCKED;
+  if (isCaveTile(gx, gy)) return TILE_BLOCKED;
   if (gx <= 95 && gy <= 95) return TILE_BLOCKED;
   if (gx >= 1104 && gy <= 95) return TILE_BLOCKED;
   if (gx <= 95 && gy >= 1104) return TILE_BLOCKED;
@@ -74,7 +73,7 @@ export function generateDenseSpawns(): { nodes: Array<{ id: string; xPct: number
     for (let attempt = 0; attempt < 220; attempt++) {
       const gx = 62 + Math.floor(nextRand() * (WORLD_GRID_COLS - 124));
       const gy = 62 + Math.floor(nextRand() * (WORLD_GRID_ROWS - 124));
-      if (getStaticWorldTileState(gx, gy) !== TILE_FREE) continue;
+      if (isNoSpawnSpot(gx, gy)) continue;
       if (Math.hypot(gx - DEFAULT_HOME_TILE.x, gy - DEFAULT_HOME_TILE.y) < 34) continue;
       if (placed.some((p) => Math.hypot(gx - p.gx, gy - p.gy) < minSpacing)) continue;
       placed.push({ gx, gy });
@@ -153,11 +152,15 @@ export type SpawnAllowed = (gx: number, gy: number) => boolean;
 export const spawnAnywhere: SpawnAllowed = () => true;
 
 /** Freier Platz für ein neu gesetztes Ding (wie pickFreeWorldSpawnSpot im Browser). `occupied` enthält Dörfer, Sammelstellen und andere Dinos. */
+/** Hier entsteht nie ein Dino, eine Sammelstelle oder ein Boss: roter Vulkanbereich und gesperrte Felder. */
+export const isNoSpawnSpot = (gx: number, gy: number): boolean =>
+  zoneAt(gx, gy) === 'volcano' || getStaticWorldTileState(Math.floor(gx), Math.floor(gy)) !== TILE_FREE;
+
 export function pickFreeSpawnSpot(occupied: ExclusionPoint[], rand: () => number, allowed: SpawnAllowed = spawnAnywhere): { gx: number; gy: number; xPct: number; yPct: number } {
   for (let attempt = 0; attempt < 180; attempt++) {
     const gx = 65 + Math.floor(rand() * (WORLD_GRID_COLS - 130));
     const gy = 65 + Math.floor(rand() * (WORLD_GRID_ROWS - 130));
-    if (!allowed(gx, gy) || getStaticWorldTileState(gx, gy) !== TILE_FREE) continue;
+    if (!allowed(gx, gy) || isNoSpawnSpot(gx, gy)) continue;
     if (occupied.some((p) => Math.hypot(gx - p.gx, gy - p.gy) < p.minDist)) continue;
     return { gx, gy, xPct: pct(gx, WORLD_GRID_COLS), yPct: pct(gy, WORLD_GRID_ROWS) };
   }
@@ -169,7 +172,7 @@ export function pickFreeSpawnSpot(occupied: ExclusionPoint[], rand: () => number
     const r = 240 + rand() * 500;
     gx = Math.max(100, Math.min(WORLD_GRID_COLS - 100, Math.round(600 + Math.cos(angle) * r)));
     gy = Math.max(100, Math.min(WORLD_GRID_ROWS - 100, Math.round(600 + Math.sin(angle) * r)));
-    if (allowed(gx, gy)) break;
+    if (allowed(gx, gy) && !isNoSpawnSpot(gx, gy)) break;
   }
   return { gx, gy, xPct: pct(gx, WORLD_GRID_COLS), yPct: pct(gy, WORLD_GRID_ROWS) };
 }

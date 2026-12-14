@@ -17,6 +17,7 @@ import type {
 } from './apiTypes.ts';
 import { clampExplorationStage, getExplorationStage } from './explorationConfig.ts';
 import { isNestTile } from './nestSpots.ts';
+import { isCaveTile } from './caveSpots.ts';
 import { BUILDING_RULES, calcBuildingCost, calcBuildingDuration } from './buildingRules.ts';
 import {
   BUILDING_CONFIGS,
@@ -125,10 +126,7 @@ export function getStaticWorldTileState(gx: number, gy: number): number {
   if (isNestTile(gx, gy)) return TILE_BLOCKED;
 
   // 4 große Urzeit-Dino-Höhlen (Nord, Süd, West, Ost)
-  if (gx >= 530 && gx <= 670 && gy >= 110 && gy <= 230) return TILE_BLOCKED;
-  if (gx >= 530 && gx <= 670 && gy >= 970 && gy <= 1090) return TILE_BLOCKED;
-  if (gx >= 110 && gx <= 230 && gy >= 530 && gy <= 670) return TILE_BLOCKED;
-  if (gx >= 970 && gx <= 1090 && gy >= 530 && gy <= 670) return TILE_BLOCKED;
+  if (isCaveTile(gx, gy)) return TILE_BLOCKED;
 
   // Lava-Klippen an den 4 Kartenecken
   if (gx <= 95 && gy <= 95) return TILE_BLOCKED;
