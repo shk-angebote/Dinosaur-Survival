@@ -17,6 +17,8 @@ import { sanitizeNodeWorld, type NodeWorld } from './nodeWorld.ts';
 import { createNests, resetNests, type Nests } from './nests.ts';
 import { loadRallies, putRally, renameRallyPlayer } from './rallyStore.ts';
 import type { RallyDTO } from '../shared/rallyEngine.ts';
+import { loadPvpAttacks, renamePvpPlayer } from './pvpAttacks.ts';
+import type { PvpAttackDTO } from '../shared/apiTypes.ts';
 import { resolveNodeArrivals } from './nodeArrivals.ts';
 import type { WorldNodeDTO } from '../shared/worldNodes.ts';
 import type { WorldDinoDTO } from '../shared/worldDinos.ts';
@@ -96,6 +98,7 @@ interface PersistedWorldSnapshot {
   nests?: Partial<Nests>;
   nodeWorld?: Record<string, unknown>;
   rallies?: RallyDTO[];
+  pvpAttacks?: PvpAttackDTO[];
   volcanoState?: WorldVolcanoStateDTO;
   alliances?: AllianceDTO[];
   allianceChats?: Record<string, AllianceChatMessageDTO[]>;
@@ -200,6 +203,8 @@ export class PersistentWorldStore {
   readonly trades = new Map<string, WorldTradeDTO>();
   /** Gruppenangriffe (Aufgabe 12a), mit der Weltdatei gespeichert. */
   rallies = new Map<string, RallyDTO>();
+  /** Laufende Angriffe auf Siedlungen (docs/pvp.md). */
+  pvpAttacks = new Map<string, PvpAttackDTO>();
   readonly chatHistory: WorldChatMessageDTO[] = [];
   readonly playerSaves = new Map<string, PersistedPlayerSave>();
   /** Wirtschaftsbuch pro Spieler (M2b): maßgeblicher Rohstoffbestand. */
@@ -335,6 +340,7 @@ export class PersistentWorldStore {
       if (isCurrentResetSnapshot) this.bossWorld = sanitizeBossWorld(parsed.bossWorld, Date.now());
       if (isCurrentResetSnapshot) this.nests = createNests(parsed.nests);
       if (isCurrentResetSnapshot) this.rallies = loadRallies(parsed.rallies);
+      if (isCurrentResetSnapshot) this.pvpAttacks = loadPvpAttacks(parsed.pvpAttacks);
       if (Array.isArray(parsed.dynamicSpawns)) {
         for (const sp of parsed.dynamicSpawns.slice(-200)) {
           if (sp && sp.kind !== 'dino' && sp.kind !== 'node' && typeof sp.key === 'string' && typeof sp.id === 'string' && typeof sp.xPct === 'number') {
@@ -494,6 +500,7 @@ export class PersistentWorldStore {
         bossWorld: this.bossWorld,
         nests: this.nests,
         rallies: Array.from(this.rallies.values()),
+        pvpAttacks: Array.from(this.pvpAttacks.values()),
         volcanoState: this.volcanoState,
         alliances: Array.from(this.alliances.values()),
         allianceChats: allianceChatsObj,
@@ -766,6 +773,7 @@ export class PersistentWorldStore {
     this.playerSaves.delete(uid);
     this.economyLedgers.delete(uid);
     this.avatars.delete(uid);
+    for (const [id, a] of this.pvpAttacks) if (a.attackerUid === uid) this.pvpAttacks.delete(id);
 
     const completedMarchIds: string[] = [];
     for (const [marchId, march] of this.activeMarches.entries()) {
@@ -892,6 +900,7 @@ export class PersistentWorldStore {
     }
 
     renameRallyPlayer(this.rallies, guestUid, verifiedUid);
+    renamePvpPlayer(this.pvpAttacks, guestUid, verifiedUid);
     for (const n of Object.values(this.nests)) {
       for (const c of n.contributions) if (c.uid === guestUid) c.uid = verifiedUid;
       if (n.holderUid === guestUid) n.holderUid = verifiedUid;

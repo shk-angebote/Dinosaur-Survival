@@ -1,0 +1,216 @@
+/**
+ * Angriffe auf Spieler-Siedlungen (docs/pvp.md, Etappe 2): Losschicken, Ankunft, Heimkehr.
+ * Verteidiger wird bei der Ankunft gebucht, der Angreifer bei der Heimkehr. Bis dahin sind seine Truppen gebunden.
+ */
+import type { EconomyLedgerDTO, PvpAttackDTO } from '../shared/apiTypes.ts';
+import { MAX_SQUAD_HEROES } from '../shared/combatPower.ts';
+import { MAX_HUNT_MARCHES } from '../shared/huntRules.ts';
+import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
+import { PVP_DEFEAT_SHIELD_MS, pvpTargetCheck } from '../shared/pvpRules.ts';
+import { TROOP_TYPES } from '../shared/troopRules.ts';
+import type { MailEntry } from '../shared/mailboxStore.ts';
+import { creditLedger } from './allianceEconomy.ts';
+import { homeTroops } from './economyCombat.ts';
+import { advanceLedger } from './economyCommands.ts';
+import { awayHeroes, awayTroops, marchCount, type Reservation } from './economyGather.ts';
+import { queueCasualties } from './economyTroops.ts';
+import { pvpDefender, pvpForce, resolvePvp } from './pvpCombat.ts';
+import { pvpAbortMail, pvpAttackerMail, pvpDefenderMail } from './pvpReports.ts';
+
+type Troops = { slinger: number; clubman: number; dinorider: number };
+const KEYS = ['meat', 'wood', 'stone', 'fur'] as const;
+
+export interface PvpContext {
+  attacks: Map<string, PvpAttackDTO>;
+  ledger(uid: string): EconomyLedgerDTO | undefined;
+  putLedger(uid: string, ledger: EconomyLedgerDTO): void;
+  settlement(uid: string): { tileX?: number; tileY?: number; tribeName: string } | undefined;
+  sameAlliance(a: string, b: string): boolean;
+  /** Alles, was außer Jagd und Sammeln gebunden ist, einschließlich laufender Angriffe. */
+  reserved(uid: string): Reservation;
+  travelSec(attackerUid: string, target: { tileX: number; tileY: number }): number;
+  mail(uid: string, mail: MailEntry): void;
+  rand(): number;
+}
+
+/** Truppen und Helden, die gerade auf einem Angriff sind. */
+export function pvpReservation(attacks: Iterable<PvpAttackDTO>, uid: string): Reservation {
+  const troops: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
+  const heroIds: string[] = [];
+  let marches = 0;
+  for (const a of attacks) {
+    if (a.attackerUid !== uid) continue;
+    marches++;
+    heroIds.push(...a.force.heroIds);
+    for (const t of TROOP_TYPES) troops[t] += a.force.troops[t];
+  }
+  return { heroIds, troops, marches };
+}
+
+const bonfire = (l: EconomyLedgerDTO) => l.buildings.bonfire?.level ?? 0;
+
+function check(ctx: PvpContext, attackerUid: string, targetUid: string, nowMs: number) {
+  const attacker = ctx.ledger(attackerUid);
+  const target = ctx.ledger(targetUid);
+  const village = ctx.settlement(targetUid);
+  if (!attacker?.troops || !target || !village) return { ok: false as const, code: 'target_unknown', error: 'Diese Siedlung ist nicht angreifbar.' };
+  return pvpTargetCheck({
+    attackerUid,
+    targetUid,
+    attackerBonfire: bonfire(attacker),
+    targetBonfire: bonfire(target),
+    sameAlliance: ctx.sameAlliance(attackerUid, targetUid),
+    targetShieldUntil: target.shieldUntil,
+    nowMs,
+  });
+}
+
+export type StartPvpResult = { ok: true; attack: PvpAttackDTO } | { ok: false; code: string; error: string };
+
+export function startPvpAttack(
+  ctx: PvpContext,
+  req: { attackerUid: string; targetUid: string; heroIds: unknown; troops: unknown },
+  nowMs: number
+): StartPvpResult {
+  const { attackerUid, targetUid } = req;
+  const allowed = check(ctx, attackerUid, targetUid, nowMs);
+  if (!allowed.ok) return allowed;
+  const ledger = ctx.ledger(attackerUid)!;
+  const reserved = ctx.reserved(attackerUid);
+  const no = (code: string, error: string): StartPvpResult => ({ ok: false, code, error });
+
+  const raw = (req.troops && typeof req.troops === 'object' ? req.troops : {}) as Partial<Troops>;
+  const troops: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
+  const home = homeTroops(ledger);
+  const gone = awayTroops(ledger, reserved);
+  for (const t of TROOP_TYPES) {
+    troops[t] = Math.max(0, Math.floor(Number(raw[t]) || 0));
+    if (troops[t] > Math.max(0, home[t] - gone[t])) return no('invalid_troops', 'Mehr Soldaten als verfügbar.');
+  }
+  const total = troops.slinger + troops.clubman + troops.dinorider;
+  if (total <= 0) return no('no_squad', 'Mindestens 1 Einheit erforderlich.');
+
+  const heroIds = Array.isArray(req.heroIds) ? req.heroIds.filter((x): x is string => typeof x === 'string') : [];
+  const away = awayHeroes(ledger, reserved);
+  if (heroIds.length > MAX_SQUAD_HEROES || new Set(heroIds).size !== heroIds.length || heroIds.some((id) => !ledger.heroes?.[id]?.unlocked || away.has(id))) {
+    return no('invalid_heroes', 'Ein Held ist nicht verfügbar.');
+  }
+  const limit = marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id)));
+  if (total > limit) return no('march_size', marchSizeError(limit));
+  if (marchCount(ledger) + (reserved.marches ?? 0) >= MAX_HUNT_MARCHES) return no('busy', 'Zu viele Trupps unterwegs.');
+
+  const village = ctx.settlement(targetUid)!;
+  const targetTile = { tileX: Number(village.tileX) || 0, tileY: Number(village.tileY) || 0 };
+  const travelMs = Math.max(1, ctx.travelSec(attackerUid, targetTile)) * 1000;
+  const attack: PvpAttackDTO = {
+    attackId: `pvp_${nowMs}_${Math.floor(ctx.rand() * 1e9)}`,
+    attackerUid,
+    defenderUid: targetUid,
+    attackerName: ctx.settlement(attackerUid)?.tribeName || 'Unbekannter Stamm',
+    defenderName: village.tribeName || 'Unbekannter Stamm',
+    targetTile,
+    force: pvpForce(ledger, troops, heroIds),
+    startedAt: nowMs,
+    arrivesAt: nowMs + travelMs,
+    returnsAt: nowMs + travelMs * 2,
+    status: 'outbound',
+  };
+  ctx.attacks.set(attack.attackId, attack);
+  // Wer angreift, verliert seinen Feuerwall
+  ctx.putLedger(attackerUid, { ...ledger, shieldUntil: 0 });
+  return { ok: true, attack };
+}
+
+/** Angriffe aus der Weltdatei laden; unvollständige Einträge fallen weg. */
+export function loadPvpAttacks(raw: unknown): Map<string, PvpAttackDTO> {
+  const out = new Map<string, PvpAttackDTO>();
+  if (!Array.isArray(raw)) return out;
+  for (const a of raw as PvpAttackDTO[]) {
+    if (!a || typeof a.attackId !== 'string' || typeof a.attackerUid !== 'string' || typeof a.defenderUid !== 'string') continue;
+    if (!a.force?.troops || !Array.isArray(a.force.heroIds) || !a.targetTile) continue;
+    if (!Number.isFinite(a.arrivesAt) || !Number.isFinite(a.returnsAt)) continue;
+    out.set(a.attackId, a);
+  }
+  return out;
+}
+
+/** Gast-Konto wird zu einem angemeldeten Konto: laufende Angriffe mitnehmen. */
+export function renamePvpPlayer(attacks: Map<string, PvpAttackDTO>, fromUid: string, toUid: string): void {
+  for (const a of attacks.values()) {
+    if (a.attackerUid === fromUid) a.attackerUid = toUid;
+    if (a.defenderUid === fromUid) a.defenderUid = toUid;
+  }
+}
+
+/** Ankunft. Gibt zurück, ob der Verteidiger einen Feuerwall bekommen hat. */
+function arrive(ctx: PvpContext, a: PvpAttackDTO): boolean {
+  a.status = 'returning';
+  const at = a.arrivesAt;
+  const village = ctx.settlement(a.defenderUid);
+  const moved = village && ((Number(village.tileX) || 0) !== a.targetTile.tileX || (Number(village.tileY) || 0) !== a.targetTile.tileY);
+  if (moved || !check(ctx, a.attackerUid, a.defenderUid, at).ok) {
+    ctx.mail(a.attackerUid, pvpAbortMail(a));
+    return false;
+  }
+  const def = structuredClone(ctx.ledger(a.defenderUid)!);
+  const open = def.pendingDebits ?? {};
+  const now = advanceLedger(def, a.defenderUid, at).ledger.resources;
+  const resources = { meat: 0, wood: 0, stone: 0, fur: 0 };
+  for (const k of KEYS) resources[k] = Math.max(0, (now[k] || 0) - (open[k] || 0));
+
+  const result = resolvePvp({
+    attacker: a.force,
+    defender: pvpDefender(def, ctx.reserved(a.defenderUid)),
+    barricadeLevel: def.buildings.barricade?.level ?? 0,
+    warehouseLevel: def.buildings.warehouse?.level ?? 0,
+    resources,
+    rand: () => ctx.rand(),
+  });
+  a.lost = result.attackerLost;
+  a.loot = result.loot;
+
+  if (TROOP_TYPES.some((t) => result.defenderLost[t] > 0)) {
+    queueCasualties(def, { id: `${a.attackId}:d`, mode: 'infirmary', troops: result.defenderLost });
+  }
+  if (KEYS.some((k) => result.loot[k] > 0)) {
+    def.pendingDebits = { ...open };
+    for (const k of KEYS) if (result.loot[k] > 0) def.pendingDebits[k] = (open[k] || 0) + result.loot[k];
+  }
+  if (result.won) def.shieldUntil = Math.max(def.shieldUntil ?? 0, at + PVP_DEFEAT_SHIELD_MS);
+  ctx.putLedger(a.defenderUid, def);
+
+  ctx.mail(a.attackerUid, pvpAttackerMail(a, result));
+  ctx.mail(a.defenderUid, pvpDefenderMail(a, result));
+  return result.won;
+}
+
+/** Heimkehr: Verluste und Beute beim Angreifer buchen. */
+function comeHome(ctx: PvpContext, a: PvpAttackDTO): void {
+  ctx.attacks.delete(a.attackId);
+  const ledger = ctx.ledger(a.attackerUid);
+  if (!ledger) return;
+  const next = creditLedger(ledger, a.loot ?? {});
+  if (a.lost && TROOP_TYPES.some((t) => a.lost![t] > 0)) {
+    queueCasualties(next, { id: `${a.attackId}:a`, mode: 'capacity', troops: a.lost });
+  }
+  ctx.putLedger(a.attackerUid, next);
+}
+
+/** Fällige Ankünfte und Heimkehrer abarbeiten, in zeitlicher Reihenfolge. */
+export function tickPvp(ctx: PvpContext, nowMs: number): { changed: boolean; shielded: string[] } {
+  const shielded: string[] = [];
+  let changed = false;
+  const arriving = Array.from(ctx.attacks.values())
+    .filter((a) => a.status === 'outbound' && a.arrivesAt <= nowMs)
+    .sort((a, b) => a.arrivesAt - b.arrivesAt);
+  for (const a of arriving) {
+    changed = true;
+    if (arrive(ctx, a)) shielded.push(a.defenderUid);
+  }
+  for (const a of Array.from(ctx.attacks.values())) {
+    if (a.status !== 'returning' || a.returnsAt > nowMs) continue;
+    changed = true;
+    comeHome(ctx, a);
+  }
+  return { changed, shielded };
+}

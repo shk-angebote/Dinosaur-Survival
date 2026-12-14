@@ -36,7 +36,8 @@ export function rallyReservation(rallies: Iterable<RallyDTO>, uid: string): Rese
 export function mergeReservations(a: Reservation, b: Reservation): Reservation {
   const troops = { ...a.troops };
   for (const t of TROOP_TYPES) troops[t] += b.troops[t];
-  return { heroIds: [...a.heroIds, ...b.heroIds], troops };
+  const marches = (a.marches ?? 0) + (b.marches ?? 0);
+  return { heroIds: [...a.heroIds, ...b.heroIds], troops, ...(marches ? { marches } : {}) };
 }
 
 export type RallySquadCheck = ({ ok: true; troops: RallyTroopsDTO; power: number; heroIds: string[] } & RallyHeroInfo) | { ok: false; code: string; error: string };

@@ -171,6 +171,38 @@ export interface EconomyLedgerDTO {
   gear?: Record<string, GearItemDTO>;
   /** Gutschriften aus abgeschlossenem Spieler-Handel, die der Browser mit der nächsten Antwort einmalig bucht. */
   pendingCredits?: Partial<Record<ResourceKey, number>>;
+  /** Geplünderte Rohstoffe: werden beim nächsten Abgleich abgezogen. */
+  pendingDebits?: Partial<Record<ResourceKey, number>>;
+}
+
+/** Kampfwerte eines Trupps beim Angriff auf eine Siedlung. */
+export interface PvpForceDTO {
+  heroIds: string[];
+  troops: { slinger: number; clubman: number; dinorider: number };
+  heroBase: number;
+  troopBase: number;
+  /** PvP-Fähigkeiten der Helden plus VIP-Bonus in Prozent. */
+  bonusPct: number;
+  /** Forschung „Schildwall“: eigene Verluste werden kleiner. */
+  lossFactor: number;
+}
+
+/** Laufender Angriff auf eine Siedlung (docs/pvp.md). */
+export interface PvpAttackDTO {
+  attackId: string;
+  attackerUid: string;
+  defenderUid: string;
+  attackerName: string;
+  defenderName: string;
+  /** Feld des Ziels beim Start: zieht der Verteidiger um, kehrt der Trupp um. */
+  targetTile: { tileX: number; tileY: number };
+  force: PvpForceDTO;
+  startedAt: number;
+  arrivesAt: number;
+  returnsAt: number;
+  status: 'outbound' | 'returning';
+  lost?: { slinger: number; clubman: number; dinorider: number };
+  loot?: Partial<Record<ResourceKey, number>>;
 }
 
 export interface GiftRedeemDTO {

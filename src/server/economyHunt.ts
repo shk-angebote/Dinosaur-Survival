@@ -117,7 +117,7 @@ export function startHunt(
   if (!marchId || !dinoId || !species) return { ok: false, code: 'invalid_target', error: 'Unbekanntes Jagdziel.' };
   if (w.hunts.some((h) => h.id === marchId)) return { ok: false, code: 'duplicate', error: 'Diese Jagd läuft bereits.' };
   if (w.hunts.some((h) => h.dinoId === dinoId)) return { ok: false, code: 'dino_busy', error: 'Auf diesen Saurier marschiert bereits ein Jagdtrupp.' };
-  if (marchCount(ledger) >= MAX_HUNT_MARCHES) return { ok: false, code: 'busy', error: 'Zu viele Jagdtrupps unterwegs.' };
+  if (marchCount(ledger) + (reserved?.marches ?? 0) >= MAX_HUNT_MARCHES) return { ok: false, code: 'busy', error: 'Zu viele Jagdtrupps unterwegs.' };
   const level = Math.floor(num(req.dinoLevel, species.levelRange[0]));
   if (level < species.levelRange[0] || level > species.levelRange[1]) return { ok: false, code: 'invalid_level', error: 'Ungültige Dino-Stufe.' };
   if (w.stamina < DINO_HUNT_STAMINA_COST) return { ok: false, code: 'stamina', error: `Zu wenig Ausdauer (${Math.floor(w.stamina)}/${DINO_HUNT_STAMINA_COST}).` };

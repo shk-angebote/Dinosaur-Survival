@@ -79,6 +79,8 @@ export function cleanGathers(raw: unknown): GatherJobDTO[] {
 export interface Reservation {
   heroIds: string[];
   troops: Record<TroopType, number>;
+  /** Weitere laufende Märsche außerhalb des Buchs (Angriffe auf Siedlungen). */
+  marches?: number;
 }
 
 /** Helden und Soldaten, die gerade auf einer Jagd, einem Sammelzug oder in der Vulkan-Besatzung sind. */
@@ -120,7 +122,7 @@ export function startGather(
   if (!marchId || !node) return { ok: false, code: 'no_node', error: 'Unbekannte Sammelstelle.' };
   if (w.hunts.some((h) => h.id === marchId) || w.gathers.some((g) => g.id === marchId)) return { ok: false, code: 'duplicate', error: 'Dieser Marsch läuft bereits.' };
   if (w.gathers.some((g) => g.nodeId === nodeId && (!g.resolved || g.gatherEndsAt > nowMs))) return { ok: false, code: 'node_own_busy', error: 'Hier ist bereits ein eigener Sammeltrupp unterwegs.' };
-  if (marchCount(ledger) >= MAX_HUNT_MARCHES) return { ok: false, code: 'busy', error: 'Zu viele Trupps unterwegs.' };
+  if (marchCount(ledger) + (reserved?.marches ?? 0) >= MAX_HUNT_MARCHES) return { ok: false, code: 'busy', error: 'Zu viele Trupps unterwegs.' };
   // Besetzt hält die Stelle, wer sie bei Ankunft zuerst bekommt; ein Trupp, der später eintrifft, kämpft. Eine leere, unbesetzte Stelle ist nicht mehr zu erreichen.
   const holderActive = !!node.holder && node.holder.gatherEndsAt > nowMs;
   if (node.remaining <= 0 && !holderActive && !(node.pending && node.pending.length)) return { ok: false, code: 'node_empty', error: 'Diese Sammelstelle ist bereits erschöpft.' };

@@ -2,7 +2,7 @@
  * Kampf um eine Spieler-Siedlung: Stärke aus dem Server-Buch, Ausgang, Verluste und Beute. Reine Funktionen,
  * gebucht wird noch nichts (docs/pvp.md, Etappe 2).
  */
-import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
+import type { EconomyLedgerDTO, PvpForceDTO } from '../shared/apiTypes.ts';
 import { bestSquadHeroIds, volcanoSquadParts } from '../shared/combatPower.ts';
 import { pvpBarricade, pvpCarry, pvpLoot, type PvpResources } from '../shared/pvpRules.ts';
 import { combatFactors, lossFactor } from '../shared/researchTree.ts';
@@ -13,16 +13,7 @@ import { lossRates } from './volcanoAssault.ts';
 
 type Troops = { slinger: number; clubman: number; dinorider: number };
 
-export interface PvpForce {
-  heroIds: string[];
-  troops: Troops;
-  heroBase: number;
-  troopBase: number;
-  /** PvP-Fähigkeiten der Helden plus VIP-Bonus in Prozent. */
-  bonusPct: number;
-  /** Forschung „Schildwall“: eigene Verluste werden kleiner. */
-  lossFactor: number;
-}
+export type PvpForce = PvpForceDTO;
 
 export function pvpForce(ledger: EconomyLedgerDTO, troops: Troops, heroIds: string[]): PvpForce {
   const completed = ledger.inputs?.completedTechs ?? [];

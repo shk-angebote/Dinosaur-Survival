@@ -441,3 +441,7 @@ Allianzen haben ein Wappen aus Symbol (`emblemSymbol`, Liste in `ALLIANCE_EMBLEM
 - Allianz-Rally: `/rallies/start` mit Ziel `nest_1` bis `nest_4`.
 - Beginn und Ende einer Schlacht setzen alle Nester zurück; die Truppen sind wieder daheim.
 - Dinoschwärme (Etappe 4, `src/server/swarms.ts`): Während der Schlacht verwundet jedes Nest einer anderen Seite alle 30 Sekunden 0,25 % der vollen Vulkan-Besatzung, anteilig auf alle Teilnehmer. Neutrale Wächter greifen nie an und werden nie getroffen. Die Verluste bucht der Server (Krankenzelt, bei vollem Zelt Friedhof), auf der Karte fliegt ein Marsch `kind: 'swarm'`.
+
+## Angriffe auf Siedlungen (PvP, Etappe 2)
+
+- `POST /api/v1/world/pvp/attack` (nur mit Anmeldung, 30 Anfragen pro Minute): `{ targetUid, heroIds, troops }`. Antwort: `{ ok, attack: { attackId, arrivesAt, returnsAt, defenderName } }` oder `422` mit `code`. Marschzeit, Kampf, Verluste, Beute und Berichte bestimmt allein der Server. Regeln und Ablauf in `docs/pvp.md`. Im Spiel gibt es dafür noch keinen Knopf.

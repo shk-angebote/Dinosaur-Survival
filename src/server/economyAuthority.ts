@@ -241,6 +241,14 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
     }
     if (Object.keys(pc).length > 0) ledger.pendingCredits = pc;
   }
+  if (r.pendingDebits && typeof r.pendingDebits === 'object') {
+    const pd: Partial<Record<ResourceKey, number>> = {};
+    for (const key of RESOURCE_KEYS) {
+      const n = Math.floor(Number((r.pendingDebits as Record<string, unknown>)[key]));
+      if (Number.isFinite(n) && n > 0) pd[key] = Math.min(n, 1_000_000);
+    }
+    if (Object.keys(pd).length > 0) ledger.pendingDebits = pd;
+  }
   if (Array.isArray(r.seenClaimIds)) {
     ledger.seenClaimIds = r.seenClaimIds
       .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.length <= 64)
@@ -628,6 +636,13 @@ export function reconcileEconomy(
       resultRes[key] += n;
     }
   }
+  // Plünderung: erst nach dem Vergleich abziehen, sonst ginge eine gleichzeitige Ausgabe in ihr auf
+  const debitsIn = options.authoritative ? (adv?.ledger.pendingDebits ?? prev.pendingDebits) : undefined;
+  const debited = zero();
+  for (const key of RESOURCE_KEYS) {
+    debited[key] = Math.min(resultRes[key], Math.floor(Number(debitsIn?.[key] || 0)));
+    resultRes[key] -= debited[key];
+  }
   const giftCodes = adv?.ledger.giftCodes ?? prev.giftCodes;
   const shopPurchases = adv?.ledger.shopPurchases ?? prev.shopPurchases;
   const baseExp = adv?.ledger.expeditions ?? prev.expeditions;
@@ -646,6 +661,7 @@ export function reconcileEconomy(
   const baseExpl = adv?.ledger.exploration ?? prev.exploration;
   const finalExpl = options.authoritative ? (baseExpl ?? report.exploration) : prev.exploration;
   const pendingKept = options.authoritative ? undefined : prev.pendingCredits;
+  const debitsKept = options.authoritative ? undefined : prev.pendingDebits;
 
   const ledger: EconomyLedgerDTO = {
     atMs: nowMs,
@@ -686,6 +702,7 @@ export function reconcileEconomy(
     ...(finalHeroes ? { heroes: structuredClone(finalHeroes) } : {}),
     ...(finalGear ? { gear: structuredClone(finalGear) } : {}),
     ...(pendingKept ? { pendingCredits: { ...pendingKept } } : {}),
+    ...(debitsKept ? { pendingDebits: { ...debitsKept } } : {}),
     ...(prev.shieldUntil ? { shieldUntil: prev.shieldUntil } : {}),
   };
 
@@ -693,7 +710,7 @@ export function reconcileEconomy(
   applyResearchInput(ledger);
 
   const corrections = zero();
-  for (const key of RESOURCE_KEYS) corrections[key] = options.authoritative ? round3(finalRes[key] - reported[key]) : 0;
+  for (const key of RESOURCE_KEYS) corrections[key] = options.authoritative ? round3(finalRes[key] - reported[key] - debited[key]) : 0;
 
   return {
     ok: true,

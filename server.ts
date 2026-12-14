@@ -146,6 +146,8 @@ import { assaultVolcano, refillVolcano } from './src/server/volcanoAssault.ts';
 import { nextBossUnlockAt } from './src/shared/bossRules.ts';
 import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
 import { bookRallyReturn, evaluateRallySquad, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
+import { pvpReservation, startPvpAttack, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
+import { villagePoint } from './src/shared/marchRules.ts';
 import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/settlementActions.ts';
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
@@ -244,6 +246,7 @@ async function startServer() {
     })
   );
   app.use('/api/v1/chat', chatLimiter);
+  app.use('/api/v1/world/pvp', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/mailbox', createRateLimiter({ windowMs: 60_000, max: 60, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/rankings', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/alliances/chat', chatLimiter);
@@ -3837,8 +3840,62 @@ async function startServer() {
   const troopReservation = (uid: string) =>
     mergeReservations(
       mergeReservations(volcanoReservation(worldStore.volcanoState, uid), nestReservation(worldStore.nests, uid)),
-      rallyReservation(worldStore.rallies.values(), uid),
+      mergeReservations(rallyReservation(worldStore.rallies.values(), uid), pvpReservation(worldStore.pvpAttacks.values(), uid)),
     );
+
+  // Angriffe auf Spieler-Siedlungen (docs/pvp.md): Regeln in pvpAttacks.ts, hier nur die Anbindung
+  const allianceIdOf = (uid: string) => worldStore.getAllianceByUid(uid)?.allianceId;
+  const pvpContext: PvpContext = {
+    attacks: worldStore.pvpAttacks,
+    ledger: (uid) => worldStore.getEconomyLedger(uid),
+    putLedger: (uid, ledger) => worldStore.setEconomyLedger(uid, ledger),
+    settlement: (uid) => worldStore.settlements.get(uid),
+    sameAlliance: (a, b) => Boolean(allianceIdOf(a)) && allianceIdOf(a) === allianceIdOf(b),
+    reserved: troopReservation,
+    travelSec: (uid, tile) =>
+      serverMarchSec(worldStore.getEconomyLedger(uid), villageTile(uid), villagePoint(tile), volcanoSpeedPct(worldStore.volcanoState, uid, allianceIdOf(uid) ?? null)),
+    mail: (uid, mail) => void mailboxes.deliver(uid, mail),
+    rand: Math.random,
+  };
+  /** Feuerwall auf der Karte für alle aktualisieren. */
+  const broadcastShield = (uid: string) => {
+    const own = worldStore.settlements.get(uid);
+    const until = worldStore.getEconomyLedger(uid)?.shieldUntil ?? 0;
+    if (!own || (own.shieldUntil ?? 0) === until) return;
+    worldStore.upsertSettlement(own);
+    broadcast({ type: 'world:settlement', payload: worldStore.settlements.get(uid)! });
+  };
+  if (ECONOMY_AUTHORITY) {
+    setInterval(() => {
+      const tick = tickPvp(pvpContext, Date.now());
+      if (tick.changed) worldStore.schedulePersist();
+      tick.shielded.forEach(broadcastShield);
+    }, 3000);
+  }
+
+  app.post('/api/v1/world/pvp/attack', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const nowMs = Date.now();
+    if (!ECONOMY_AUTHORITY) {
+      res.status(409).json({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.', serverTimeMs: nowMs });
+      return;
+    }
+    const body = (req.body || {}) as { targetUid?: unknown; heroIds?: unknown; troops?: unknown };
+    const targetUid = String(body.targetUid ?? '').slice(0, 128);
+    const result = startPvpAttack(pvpContext, { attackerUid: identity.uid, targetUid, heroIds: body.heroIds, troops: body.troops }, nowMs);
+    if (!result.ok) {
+      res.status(422).json({ ok: false, code: result.code, error: result.error, serverTimeMs: nowMs });
+      return;
+    }
+    worldStore.schedulePersist();
+    broadcastShield(identity.uid);
+    const { attackId, arrivesAt, returnsAt, defenderName } = result.attack;
+    res.json({ ok: true, attack: { attackId, arrivesAt, returnsAt, defenderName }, serverTimeMs: nowMs });
+  });
 
   /** null = Server-Wirtschaft abgeschaltet (dann zählen die Angaben des Browsers). */
   /** Forschung „Eilmarsch“ (1.3 = 30 % schneller). */
