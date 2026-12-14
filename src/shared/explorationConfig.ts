@@ -6,6 +6,7 @@
  * (kein Zufall), damit Server und Client exakt dasselbe berechnen.
  */
 
+import { ASH_ITEM, idleAshPerHour } from './volcanicAsh.ts';
 import type { HeroRole, ResourceKey } from './apiTypes.ts';
 import { DINO_SPECIES_CONFIG } from './gameConfig.ts';
 
@@ -162,12 +163,14 @@ export interface ExplorationIdleResult {
   capped: boolean;
   resources: Record<ResourceKey, number>;
   items: Record<string, number>;
+  /** Angefangene Vulkanasche, die für die nächste Abholung stehen bleibt. */
+  ashCarry: number;
   /** true, wenn überhaupt etwas abholbar ist. */
   hasLoot: boolean;
 }
 
 /** Angesammelte Idle-Beute seit `sinceMs` (ganze Einheiten, abgerundet). */
-export function calcExplorationIdle(highestCleared: number, sinceMs: number, nowMs: number): ExplorationIdleResult {
+export function calcExplorationIdle(highestCleared: number, sinceMs: number, nowMs: number, carry = 0): ExplorationIdleResult {
   const rates = getExplorationIdleRatesPerHour(highestCleared);
   const rawHours = Math.max(0, (nowMs - sinceMs) / 3_600_000);
   const hours = Math.min(EXPLORATION_IDLE_CAP_HOURS, rawHours);
@@ -177,11 +180,14 @@ export function calcExplorationIdle(highestCleared: number, sinceMs: number, now
     stone: Math.floor(rates.resources.stone * hours),
     fur: Math.floor(rates.resources.fur * hours)
   };
+  const ash = idleAshPerHour(highestCleared) * hours + Math.max(0, Math.min(0.999, carry));
   const items: Record<string, number> = {
+    [ASH_ITEM]: Math.floor(ash + 1e-9),
     bones: Math.floor(rates.items.bones * hours),
     heroXp: Math.floor(rates.items.heroXp * hours)
   };
   const hasLoot =
-    resources.meat + resources.wood + resources.stone + resources.fur + items.bones + items.heroXp > 0;
-  return { hours, capped: rawHours >= EXPLORATION_IDLE_CAP_HOURS, resources, items, hasLoot };
+    resources.meat + resources.wood + resources.stone + resources.fur + items.bones + items.heroXp + items[ASH_ITEM] > 0;
+  const ashCarry = Math.max(0, Math.round((ash - items[ASH_ITEM]) * 1000) / 1000);
+  return { hours, capped: rawHours >= EXPLORATION_IDLE_CAP_HOURS, resources, items, ashCarry, hasLoot };
 }

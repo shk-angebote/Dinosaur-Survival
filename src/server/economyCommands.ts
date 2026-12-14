@@ -6,6 +6,7 @@
  * Gebäudestufen, Voraussetzungen, Bauschleifen, Kosten und Bauzeit. Fertige Ausbauten schließt der Server
  * nach Serverzeit ab, auch wenn der Spieler offline war.
  */
+import { ASH_ITEM, grantExpeditionAsh } from '../shared/volcanicAsh.ts';
 import { computeSpeedupExcessRefund } from '../shared/speedupRefund.ts';
 import type {
   BuildJobDTO,
@@ -570,6 +571,12 @@ function runEconomyCommand(
           return reject(ledger, completed, nowMs, 'cost', 'Nicht genügend Ressourcen.');
         }
       }
+      const ash = RESEARCH_RULES[techId].ash ?? 0;
+      if (ash > 0) {
+        const have = ledger.inventory?.[ASH_ITEM] ?? 0;
+        if (have < ash) return reject(ledger, completed, nowMs, 'ash', 'Nicht genügend Vulkanasche.');
+        ledger.inventory![ASH_ITEM] = have - ash;
+      }
       for (const key of RESOURCE_KEYS) {
         const amt = (cost as Record<string, number>)[key] || 0;
         if (amt > 0) ledger.resources[key] = Math.max(0, ledger.resources[key] - amt);
@@ -1098,10 +1105,11 @@ function runEconomyCommand(
     };
 
     if (command.type === 'exploration_claim_idle') {
-      const idle = calcExplorationIdle(ex.highestCleared, ex.idleSince, nowMs);
+      const idle = calcExplorationIdle(ex.highestCleared, ex.idleSince, nowMs, ex.ashCarry);
       if (!idle.hasLoot) return reject(ledger, completed, nowMs, 'no_loot', 'Noch keine Idle-Beute angesammelt.');
       credit(idle.resources, idle.items);
       ex.idleSince = nowMs;
+      ex.ashCarry = idle.ashCarry;
       return {
         ledger,
         response: { ...snapshot(ledger, completed, nowMs), explorationRewards: { resources: idle.resources, items: idle.items } },
@@ -1261,6 +1269,12 @@ function runEconomyCommand(
     if (!job.completed || !job.loot) return reject(ledger, completed, nowMs, 'not_ready', 'Die Expedition ist noch unterwegs.');
     for (const key of RESOURCE_KEYS) ledger.resources[key] += job.loot[key];
     const items: Record<string, number> = { ...(job.items ?? {}) };
+    if (items[ASH_ITEM]) {
+      // Tageslimit: was darüber liegt, verfällt
+      const ash = grantExpeditionAsh(ledger.ashDaily, items[ASH_ITEM], nowMs);
+      ledger.ashDaily = ash.daily;
+      items[ASH_ITEM] = ash.granted;
+    }
     if (ledger.inventory) {
       for (const [id, q] of Object.entries(items)) ledger.inventory[id] = (ledger.inventory[id] || 0) + q;
       if (job.heroXp) ledger.inventory.heroXp = (ledger.inventory.heroXp || 0) + job.heroXp;

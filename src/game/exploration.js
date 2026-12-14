@@ -7,6 +7,7 @@
  * für den Reiter „Erkundung“ im Wildnis-Tab. Der eigentliche Kampf (Server-Aufruf, Beute
  * gutschreiben, Speichern) läuft in gameRuntime.js.
  */
+import { idleAshPerHour } from '../shared/volcanicAsh';
 import { gameNow } from './gameClock';
 import {
   EXPLORATION_IDLE_CAP_HOURS,
@@ -34,6 +35,7 @@ export function normalizeExplorationState(raw, now = gameNow()) {
     idleSince: Number.isFinite(since) && since > 0 ? Math.min(since, now) : now,
     battles: Math.max(0, Math.floor(Number(raw.battles) || 0)),
     wins: Math.max(0, Math.floor(Number(raw.wins) || 0)),
+    ashCarry: Math.max(0, Number(raw.ashCarry) || 0),
   };
 }
 
@@ -107,7 +109,7 @@ export function buildExplorationIdleBodyHTML({ state, now, resourceLabels, itemN
   if (ex.highestCleared <= 0) {
     return `<p class="card-effect">Besiege Stufe 1, um Beute freizuschalten, die sich auch ansammelt, während du nicht spielst.</p>`;
   }
-  const idle = calcExplorationIdle(ex.highestCleared, ex.idleSince, now);
+  const idle = calcExplorationIdle(ex.highestCleared, ex.idleSince, now, ex.ashCarry);
   const pct = Math.min(100, (idle.hours / EXPLORATION_IDLE_CAP_HOURS) * 100);
   const hh = Math.floor(idle.hours);
   const mm = Math.floor((idle.hours - hh) * 60);
@@ -123,6 +125,7 @@ export function buildExplorationIdleBodyHTML({ state, now, resourceLabels, itemN
     <div class="prog-bar"><div class="prog-fill ${idle.capped ? 'done' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
     <div class="bestiary-strength-list" style="margin-top:8px;">${pile || '<span class="bestiary-strength-chip">Noch nichts angesammelt</span>'}</div>
     <p class="card-effect" style="margin-top:6px;">Pro Stunde: ${perHour}</p>
+    <p class="card-effect" style="color:#fb923c;">Vulkanasche pro Stunde: ${idleAshPerHour(ex.highestCleared).toFixed(2).replace('.', ',')}</p>
     <div style="margin-top:10px;"><button class="btn-primary" data-explore-claim="1" ${idle.hasLoot ? '' : 'disabled'}>Beute abholen</button></div>
   `;
 }

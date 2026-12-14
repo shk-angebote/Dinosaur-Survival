@@ -69,3 +69,19 @@ Kraft gilt für Jagd, Sammelstellen, Erkundung, Vulkan und Rallyes. Weniger Verl
 Sammelstellen, Vulkan (jede Seite nach ihren eigenen Forschungen) und Rallyes (je Mitstreiter).
 Marschtempo gilt für Jagd, Sammeln, Expedition und den Weg zum Boss.
 Die angezeigte Stammes-Kampfkraft oben im Bild ändert sich dadurch nicht.
+
+## Vulkanasche (ergänzt 14.12.2026)
+
+Zweiter Preis der Forschung (`src/shared/volcanicAsh.ts`). Liegt als Gegenstand im Rucksack, nicht handelbar.
+
+| Stufe | 1 | 2 | 3 | 4 | 5 | Große |
+|---|---|---|---|---|---|---|
+| Asche | 0 | 5 | 15 | 40 | 80 | 300 |
+
+Zusammen 4.600. Die sieben alten Forschungen kosten keine Asche.
+
+**Quellen:** Auto-Idle der Erkundung (0,3 + 0,006 je besiegter Stufe pro Stunde, höchstens 12 Stunden,
+angefangene Asche bleibt stehen) und Expeditionen (Raptorennest 15 % auf 1, Mammutfriedhof 50 % auf 1,
+Obsidiankrater 2; höchstens 15 pro Tag, Überschuss verfällt, Tageswechsel 00:00 UTC).
+
+Schätzung: normales Spielen rund 20 Asche am Tag, alle Bäume in etwa 8 Monaten.

@@ -1,4 +1,5 @@
 /* eslint-disable */
+import { ASH_ITEM, ASH_EXPEDITION_DAILY_CAP, expeditionAshHint } from '../shared/volcanicAsh';
 import { fitTroops, marchCapacity, rallyCapacity, rallyShareCapacity } from '../shared/marchSize';
 import { HUD_ICONS, gameIcon } from './hudIcons';
 import { buildingActions } from './buildingActions';
@@ -795,6 +796,13 @@ export function initGameRuntime(hooks = {}) {
             actionType: 'goto_gear_enhance'
           },
           {
+            id: 'volcanicAsh',
+            name: 'Vulkanasche',
+            category: 'other',
+            accent: '#fb923c',
+            desc: 'Rohstoff für die Forschung im Schamanenzelt. Fundort: Expeditionen & Auto-Idle der Erkundung.'
+          },
+          {
             id: 'dodoEssence',
             name: 'Riesen-Dodo-Runenstein',
             category: 'other',
@@ -1012,6 +1020,7 @@ export function initGameRuntime(hooks = {}) {
           researchEntry.reqWorkshop = rule.reqWorkshop;
           researchEntry.reqTechs = [...rule.reqTechs];
           researchEntry.cost = { ...rule.cost };
+          researchEntry.ash = rule.ash || 0;
           researchEntry.duration = rule.duration;
         }
 
@@ -1346,6 +1355,7 @@ export function initGameRuntime(hooks = {}) {
             amethystSmall: 0,
             amethystLarge: 0,
             dodoEssence: 0,
+            volcanicAsh: 0,
             vipToken100: 0,
             vipToken500: 0,
             nameToken: 0
@@ -2314,7 +2324,7 @@ export function initGameRuntime(hooks = {}) {
             status: allMet ? 'ready' : 'locked',
             label: allMet ? 'Erforschbar' : 'Gesperrt',
             checks,
-            canStart: allMet && !state.activeResearch && canAfford(tech.cost)
+            canStart: allMet && !state.activeResearch && canAffordTech(tech)
           };
         }
 
@@ -2858,7 +2868,8 @@ export function initGameRuntime(hooks = {}) {
             highestCleared: Math.max(0, Math.floor(Number(e.highestCleared) || 0)),
             idleSince: Number(e.idleSince) || gameNow(),
             battles: Math.max(0, Math.floor(Number(e.battles) || 0)),
-            wins: Math.max(0, Math.floor(Number(e.wins) || 0))
+            wins: Math.max(0, Math.floor(Number(e.wins) || 0)),
+            ashCarry: Math.max(0, Number(e.ashCarry) || 0)
           };
           return true;
         }
@@ -9558,6 +9569,20 @@ export function initGameRuntime(hooks = {}) {
           }
         }
 
+        /* --- Vulkanasche: zweiter Preis der Forschung, liegt im Rucksack --- */
+        function expeditionAshLine(expeditionId) {
+          const hint = expeditionAshHint(expeditionId);
+          if (!hint) return '';
+          const text = hint.chancePct >= 100
+            ? `Vulkanasche: ${hint.amount} · höchstens ${ASH_EXPEDITION_DAILY_CAP} pro Tag`
+            : `Vulkanasche: ${hint.chancePct} % Chance auf ${hint.amount} · höchstens ${ASH_EXPEDITION_DAILY_CAP} pro Tag`;
+          return `<div class="exp-loot-line" style="color:#fb923c;">${text}</div>`;
+        }
+
+        const getAshStock = () => Math.floor((state.inventory && state.inventory[ASH_ITEM]) || 0);
+        const getAshName = () => getInventoryItemDisplay({ id: ASH_ITEM, name: 'Vulkanasche' }).name;
+        const canAffordTech = (tech) => canAfford(tech.cost) && getAshStock() >= (tech.ash || 0);
+
         function startResearch(techId) {
           if (state.activeResearch) {
             SoundFX.play('error');
@@ -9567,7 +9592,7 @@ export function initGameRuntime(hooks = {}) {
           const tech = RESEARCH_LIST.find((t) => t.id === techId);
           if (!tech) return;
           const info = evaluateResearchStatus(tech);
-          if (info.status !== 'ready' || !canAfford(tech.cost)) {
+          if (info.status !== 'ready' || !canAffordTech(tech)) {
             SoundFX.play('error');
             showToast('Voraussetzungen oder Ressourcen fehlen.', 'err');
             return;
@@ -9595,6 +9620,7 @@ export function initGameRuntime(hooks = {}) {
             return;
           }
           payCost(tech.cost);
+          if (tech.ash) state.inventory[ASH_ITEM] = getAshStock() - tech.ash;
           const dur = getResearchDuration(tech);
           const now = gameNow();
           state.activeResearch = {
@@ -9728,7 +9754,7 @@ export function initGameRuntime(hooks = {}) {
                   const got = resp.expeditionCollected;
                   const parts = [];
                   for (const [res, amt] of Object.entries(got.loot || {})) parts.push(`+${amt} ${RESOURCE_LABELS[res]}`);
-                  for (const [itemId, qty] of Object.entries(got.items || {})) parts.push(`+${qty} ${getInventoryItemDisplayName(itemId)}`);
+                  for (const [itemId, qty] of Object.entries(got.items || {})) if (qty > 0) parts.push(`+${qty} ${getInventoryItemDisplayName(itemId)}`);
                   let bestiaryMsg = '';
                   if (got.speciesId && recordBestiaryDiscovery(got.speciesId)) {
                     const sp = getDinoSpecies(got.speciesId);
@@ -10030,7 +10056,7 @@ export function initGameRuntime(hooks = {}) {
           }
           const ex = state.exploration;
           const now = gameNow();
-          const idle = calcExplorationIdle(ex.highestCleared, ex.idleSince, now);
+          const idle = calcExplorationIdle(ex.highestCleared, ex.idleSince, now, ex.ashCarry);
           if (!idle.hasLoot) {
             SoundFX.play('error');
             showToast('Noch keine Idle-Beute angesammelt.', 'warn');
@@ -10038,6 +10064,7 @@ export function initGameRuntime(hooks = {}) {
           }
           const parts = grantExplorationRewards({ resources: idle.resources, items: idle.items });
           ex.idleSince = now;
+          ex.ashCarry = idle.ashCarry;
           SoundFX.play('complete');
           showToast(`Idle-Beute abgeholt: ${parts.join(', ')}`, 'ok');
           saveState();
@@ -10259,6 +10286,9 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function getInventoryIconSVG(itemId, color) {
+          if (itemId === ASH_ITEM) {
+            return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18L14.5 9h-5L3 20Z"/><path d="M10 9l2 3 2-3"/><circle cx="12" cy="4" r="1.6"/><circle cx="7" cy="6" r="1"/><circle cx="17" cy="5.5" r="1"/></svg>`;
+          }
           if (itemId === 'gearChest') {
             return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 12h18"/><path d="M7 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg>`;
           }
@@ -10473,7 +10503,7 @@ export function initGameRuntime(hooks = {}) {
           const readyExps = state.activeExpeditions.filter((e) => e.completed).length;
           const explorationIdleReady =
             state.exploration.highestCleared > 0 &&
-            calcExplorationIdle(state.exploration.highestCleared, state.exploration.idleSince, gameNow()).hours >=
+            calcExplorationIdle(state.exploration.highestCleared, state.exploration.idleSince, gameNow(), state.exploration.ashCarry).hours >=
               EXPLORATION_IDLE_HINT_HOURS;
           setTabDot(
             'navWildHint',
@@ -13729,6 +13759,7 @@ export function initGameRuntime(hooks = {}) {
                 it.id === 'amethystSmall' ||
                 it.id === 'amethystLarge' ||
                 it.id === 'dodoEssence' ||
+                it.id === ASH_ITEM ||
                 it.id === 'bones' ||
                 it.id === 'goldenBones' ||
                 it.id === 'heroXp' ||
@@ -15341,6 +15372,7 @@ export function initGameRuntime(hooks = {}) {
               const dur = getResearchDuration(tech);
               const costSummary = Object.entries(tech.cost)
                 .map(([r, a]) => `${a} ${RESOURCE_LABELS[r]}`)
+                .concat(tech.ash ? [`${tech.ash} ${getAshName()}`] : [])
                 .join(' · ');
 
               let progHtml = '';
@@ -15511,6 +15543,7 @@ export function initGameRuntime(hooks = {}) {
                   <span class="status-text ${unlocked ? 'ready' : 'locked'}">${unlocked ? fmtDuration(dur) : `Späher St. ${def.reqScoutLevel}`}</span>
                 </div>
                 <div class="exp-loot-line">${lootPreview}</div>
+                ${expeditionAshLine(def.id)}
                 <div class="exp-actions-row">
                   <span style="font-size:11.5px; color:var(--text-muted);">
                     ${def.scoutsNeeded} Späher · Risiko: <strong class="mono">${riskPct}%</strong> (${def.riskLabel})
@@ -19842,6 +19875,14 @@ export function initGameRuntime(hooks = {}) {
                 </div>
               `;
             }
+            if (tech.ash) {
+              html += `
+                <div class="cost-item ${getAshStock() >= tech.ash ? 'enough' : 'short'}">
+                  <span>${getAshName()}</span>
+                  <span class="cost-nums">${fmtNum(getAshStock())} / ${fmtNum(tech.ash)}</span>
+                </div>
+              `;
+            }
             html += `</div></div>`;
 
             if (info.status === 'running' && state.activeResearch) {
@@ -19872,7 +19913,7 @@ export function initGameRuntime(hooks = {}) {
                 ? 'Andere Forschung aktiv'
                 : info.status === 'locked'
                 ? 'Voraussetzungen fehlen'
-                : !canAfford(tech.cost)
+                : !canAffordTech(tech)
                 ? 'Ressourcen fehlen'
                 : `Forschung starten (${fmtDuration(dur)})`;
               html += `<button class="btn-primary" data-start-tech="${tech.id}" ${info.canStart ? '' : 'disabled'}>${label}</button>`;

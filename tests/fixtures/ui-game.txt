@@ -246,3 +246,6 @@ Stufenforschungen
 Große Forschungen
 Diese Forschungen kommen mit der nächsten Etappe.
 Marschgröße: 5 von 5 Soldaten
+Vulkanasche pro Stunde: 0,30
+Vulkanasche: 2 · höchstens 15 pro Tag
+Vulkanasche: 50 % Chance auf 1 · höchstens 15 pro Tag

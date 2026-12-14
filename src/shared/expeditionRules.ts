@@ -2,6 +2,7 @@
  * Expeditions-Regeln (M5 Etappe 2a). Einzige Quelle für Browser und Server.
  * Reine Funktionen: Zufall wird als Funktion übergeben, damit Tests deterministisch sind.
  */
+import { ASH_ITEM, expeditionAsh } from './volcanicAsh.ts';
 import type { ResourceKey } from './apiTypes.ts';
 
 export interface ExpeditionRule {
@@ -103,5 +104,7 @@ export function rollExpeditionOutcome(def: ExpeditionRule, hasNets: boolean, rnd
   if (def.reqScoutLevel >= 2) items.pvpPaint = def.reqScoutLevel;
   if (def.reqScoutLevel >= 3) items.goldenBones = 1;
   const speciesId = def.speciesIds.length > 0 ? def.speciesIds[Math.floor(rnd() * def.speciesIds.length)] : null;
+  const ash = expeditionAsh(def.id, rnd);
+  if (ash > 0) items[ASH_ITEM] = ash;
   return { loot, injured, items, heroXp: 80 * bones, speciesId };
 }

@@ -4,6 +4,7 @@
  * Anzeigetexte (Name, Wirkung) bleiben im Browser.
  */
 
+import { ASH_GREAT_COST, ASH_LEVEL_COSTS } from './volcanicAsh.ts';
 import { RESEARCH_GREAT, RESEARCH_LINES, researchBonus } from './researchTree.ts';
 
 export interface ResearchRule {
@@ -11,6 +12,8 @@ export interface ResearchRule {
   reqWorkshop: number;
   reqTechs: readonly string[];
   cost: Partial<Record<'meat' | 'wood' | 'stone' | 'fur', number>>;
+  /** Vulkanasche (liegt im Rucksack, siehe volcanicAsh.ts). */
+  ash?: number;
   /** Grunddauer in Sekunden (vor Boni). */
   duration: number;
 }
@@ -130,11 +133,12 @@ export const RESEARCH_RULES: Record<string, ResearchRule> = {
           reqTechs: i === 0 ? line.gate : [`${line.key}_${i}`],
           cost: { wood: 400 * lv.factor, stone: 300 * lv.factor, fur: 200 * lv.factor },
           duration: lv.duration,
+          ...(ASH_LEVEL_COSTS[i] > 0 ? { ash: ASH_LEVEL_COSTS[i] } : {}),
         },
       ])
     )
   ),
-  ...Object.fromEntries(RESEARCH_GREAT.map((g) => [g.key, { ...GREAT_RULE, reqTechs: g.gate }])),
+  ...Object.fromEntries(RESEARCH_GREAT.map((g) => [g.key, { ...GREAT_RULE, reqTechs: g.gate, ash: ASH_GREAT_COST }])),
 };
 
 /** Dauer nach Boni (wie getResearchDuration im Browser): Schamanen, Helden-Bonus (Anteil, z. B. 0.1), VIP-Prozent und Forscherwissen. */

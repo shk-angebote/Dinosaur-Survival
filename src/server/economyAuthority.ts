@@ -216,6 +216,7 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   if (r.troops && typeof r.troops === 'object') ledger.troops = sanitizeTroopState(r.troops);
   if (r.expeditions && typeof r.expeditions === 'object') ledger.expeditions = sanitizeExpeditionState(r.expeditions);
   if (r.exploration && typeof r.exploration === 'object') ledger.exploration = sanitizeExplorationState(r.exploration, Date.now());
+  if (r.ashDaily && Number(r.ashDaily.day) > 0 && Number(r.ashDaily.count) >= 0) ledger.ashDaily = { day: Math.floor(Number(r.ashDaily.day)), count: Math.floor(Number(r.ashDaily.count)) };
   if (r.heroCave && typeof r.heroCave === 'object') ledger.heroCave = sanitizeHeroCave((r.heroCave as { freeAt?: unknown }).freeAt, Date.now());
   if (r.world && typeof r.world === 'object') ledger.world = sanitizeWorld(r.world, Date.now());
   if (r.heroes && typeof r.heroes === 'object') ledger.heroes = sanitizeHeroes(r.heroes);

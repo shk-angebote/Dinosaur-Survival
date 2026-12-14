@@ -18,6 +18,7 @@ export function sanitizeExplorationState(raw: unknown, nowMs: number): Explorati
     idleSince: Number.isFinite(since) && since > 0 ? Math.min(Math.floor(since), nowMs) : nowMs,
     battles,
     wins,
+    ...(Number(r.ashCarry) > 0 ? { ashCarry: Math.min(0.999, Number(r.ashCarry)) } : {}),
   };
 }
 

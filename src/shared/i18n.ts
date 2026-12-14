@@ -4275,6 +4275,11 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       short: 'Knochen',
       desc: 'Für Standard-Beschwörungen in der Heldenhöhle (Helden oder Ressourcen-Funde).',
     },
+    volcanicAsh: {
+      name: "Vulkanasche",
+      short: "Asche",
+      desc: "Rohstoff für die Forschung im Schamanenzelt. Fundort: Expeditionen & Auto-Idle der Erkundung.",
+    },
     goldenBones: {
       name: 'Goldene Knochen',
       short: 'Gold-Kn.',
@@ -4401,6 +4406,11 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       name: 'Primeval Bones',
       short: 'Bones',
       desc: 'Used for standard summonings in the Hero Cave (heroes or resource finds).',
+    },
+    volcanicAsh: {
+      name: "Volcanic Ash",
+      short: "Ash",
+      desc: "Needed for research in the shaman tent. Found on expeditions and in the exploration idle loot.",
     },
     goldenBones: {
       name: 'Golden Bones',
@@ -4529,6 +4539,11 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       short: 'Kemik',
       desc: 'Kahraman Mağarasında standart çağırmalar için kullanılır (kahraman veya kaynak buluntuları).',
     },
+    volcanicAsh: {
+      name: "Volkan Külü",
+      short: "Kül",
+      desc: "Şaman çadırındaki araştırmalar için gerekir. Seferlerden ve keşfin bekleme ganimetinden gelir.",
+    },
     goldenBones: {
       name: 'Altın Kemik',
       short: 'Altın Km.',
@@ -4655,6 +4670,11 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       name: 'Os Préhistoriques',
       short: 'Os',
       desc: 'Pour les invocations standard dans la Grotte des Héros (héros ou ressources).',
+    },
+    volcanicAsh: {
+      name: "Cendre volcanique",
+      short: "Cendre",
+      desc: "Nécessaire aux recherches de la tente du chaman. Trouvée en expédition et dans le butin passif de l’exploration.",
     },
     goldenBones: {
       name: 'Os Dorés',
@@ -4783,6 +4803,11 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       short: 'Kości',
       desc: 'Do standardowych przywołań w Jaskini Bohaterów (bohaterowie lub surowce).',
     },
+    volcanicAsh: {
+      name: "Popiół wulkaniczny",
+      short: "Popiół",
+      desc: "Potrzebny do badań w namiocie szamana. Zdobywany na wyprawach i z bezczynnego łupu eksploracji.",
+    },
     goldenBones: {
       name: 'Złote Kości',
       short: 'Zł. Kości',
@@ -4909,6 +4934,11 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       name: 'Oerbotten',
       short: 'Botten',
       desc: 'Voor standaard oproepingen in de Heldengrot (helden of grondstofvondsten).',
+    },
+    volcanicAsh: {
+      name: "Vulkaanas",
+      short: "As",
+      desc: "Nodig voor onderzoek in de sjamanentent. Te vinden op expedities en in de inactieve buit van de verkenning.",
     },
     goldenBones: {
       name: 'Gouden Botten',
@@ -5037,6 +5067,11 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       short: '고대 뼈',
       desc: '영웅 동굴에서 일반 소환(영웅 또는 자원 획득)에 사용됩니다.',
     },
+    volcanicAsh: {
+      name: "화산재",
+      short: "화산재",
+      desc: "주술사 천막의 연구에 필요합니다. 원정과 탐험의 방치 보상에서 얻습니다.",
+    },
     goldenBones: {
       name: '황금 뼈',
       short: '황금 뼈',
@@ -5163,6 +5198,11 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
       name: '远古兽骨',
       short: '兽骨',
       desc: '用于在英雄洞穴中进行普通召唤（可获得英雄或资源）。',
+    },
+    volcanicAsh: {
+      name: "火山灰",
+      short: "火山灰",
+      desc: "萨满帐篷研究所需。通过远征和探索的挂机收益获得。",
     },
     goldenBones: {
       name: '黄金兽骨',

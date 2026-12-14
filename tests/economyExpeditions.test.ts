@@ -47,7 +47,7 @@ test('Regeln: Beute liegt in der Spanne, Zusatzbeute nach Stufe', () => {
   const hi = rollExpeditionOutcome(EXPEDITION_RULES.mammoth_grave, false, () => 0.999);
   assert.equal(lo.loot.meat, 140);
   assert.equal(hi.loot.meat, 210);
-  assert.deepEqual(lo.items, { bones: 3, gearChest: 2, pvePaint: 5, pvpPaint: 3, goldenBones: 1 });
+  assert.deepEqual(lo.items, { bones: 3, gearChest: 2, pvePaint: 5, pvpPaint: 3, goldenBones: 1, volcanicAsh: 1 });
   assert.equal(lo.heroXp, 240);
   assert.equal(lo.injured, 2, 'Risiko 120 %: einer sicher, ein zweiter bei Wurf 0');
   assert.equal(hi.injured, 1, 'einer ist sicher verletzt');

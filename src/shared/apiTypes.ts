@@ -154,6 +154,8 @@ export interface EconomyLedgerDTO {
   expeditions?: ExpeditionStateDTO;
   /** Erkundungs-Kampagne (M5 Etappe 2b). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
   exploration?: ExplorationStateDTO;
+  /** Heute aus Expeditionen erhaltene Vulkanasche (Tageslimit). */
+  ashDaily?: { day: number; count: number };
   /** Heldenhöhle (M5 Teil 3a): Zeitpunkt, ab dem der Gratis-Knochen wieder bereit ist. */
   heroCave?: { freeAt: number };
   /** Ausdauer und laufende Dinojagden (Aufgabe 10 B). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
@@ -1171,6 +1173,8 @@ export interface ExplorationStateDTO {
   idleSince: number;
   battles: number;
   wins: number;
+  /** Angefangene Vulkanasche aus dem Auto-Idle. */
+  ashCarry?: number;
 }
 
 export type SummonResultDTO =
