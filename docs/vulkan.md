@@ -31,9 +31,10 @@ Stand: mit dem Auftraggeber abgestimmt, **noch nicht gebaut**. Ersetzt die bishe
 ## Helden in Rallys und beim Nachfüllen
 
 - Jeder Teilnehmer kann Helden mitschicken (höchstens 3), in Rallys und beim Nachfüllen.
-- Vom Starter bzw. Eroberer zählen seine Helden wie bisher.
-- Zusätzlich zählen die PvP-Fähigkeiten des **Startheldes** (erster Held im Marsch) der
-  **4 stärksten Mitstreiter** für die ganze Rally bzw. Besatzung.
+- Vom Rallystarter bzw. Eroberer zählen **alle PvP-Fähigkeiten aller 3 Helden**.
+- Von den **4 stärksten Mitstreitern** zählt je **eine** PvP-Fähigkeit, die erste des Startheldes.
+- „Stärkster“ richtet sich nach der **Heldenkraft des Startheldes**.
+- Bei Boss-Dino-Rallys gilt dasselbe mit den PvE-Fähigkeiten.
 - Die Marschgröße eines Teilnehmers richtet sich nach den Helden, die er mitschickt.
 - Ein Held kann nur an einem Ort sein.
 
