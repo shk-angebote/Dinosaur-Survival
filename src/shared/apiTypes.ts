@@ -764,6 +764,13 @@ export interface WorldVolcanoStateDTO {
   holderAllianceTag?: string | null;
   holderAllianceName?: string | null;
   holderSince: number | null;
+  /** Besetzungszeit je Seite in dieser Schlacht (shared/volcanoControl.ts). */
+  holds?: Record<string, { name: string; ms: number }>;
+  holderSide?: string | null;
+  holdCreditedAt?: number;
+  /** Nach Schlachtende: Seite mit der längsten Besetzungszeit. */
+  winnerSide?: string | null;
+  winnerName?: string | null;
   garrisonPower: number;
   garrisonHeroIds?: string[];
   garrisonHeroNames: string[];

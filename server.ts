@@ -115,6 +115,7 @@ import type { WorldDinoDTO } from './src/shared/worldDinos.ts';
 import { overlayLedgerOnState } from './src/server/saveOverlay.ts';
 import { importMode } from './src/server/economyImport.ts';
 import { bookVolcanoLoot, evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
+import { takeHold, volcanoSide } from './src/shared/volcanoControl.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { bossMarchMs } from './src/shared/bossRules.ts';
 import { heroMarchPct } from './src/shared/marchRules.ts';
@@ -1669,6 +1670,7 @@ async function startServer() {
       v.holderUid = identity.uid;
       v.holderTribeName = tribeName;
       v.holderSince = nowMs;
+      takeHold(v, volcanoSide(identity.uid, tribeName, worldStore.getAllianceByUid(identity.uid)), nowMs);
       v.garrisonPower = Math.max(120, Math.round(squadPower * (1 - attackerLossRate * 0.45)));
       v.garrisonHeroIds = heroIds;
       v.garrisonHeroNames = heroNames.length > 0 ? heroNames : ['Stammes-Garde'];

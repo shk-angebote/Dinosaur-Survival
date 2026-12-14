@@ -36,3 +36,9 @@ export function volcanoWindow(serverStartedAt: number, nowMs: number): VolcanoWi
   const end = start + VOLCANO_BATTLE_DURATION_MS;
   return { cycleNumber: index + 1, phase: nowMs < end ? 'battle' : 'peace', cycleStartedAt: start, battleEndsAt: end, nextBattleStartAt: start + VOLCANO_CYCLE_INTERVAL_MS };
 }
+
+/** Nur zum Testen (VOLCANO_BATTLE_MINUTES): eine kurze Schlacht ab Serverstart, danach Frieden. */
+export function testVolcanoWindow(testStartedAt: number, minutes: number, nowMs: number): VolcanoWindow {
+  const end = testStartedAt + minutes * 60_000;
+  return { cycleNumber: 1, phase: nowMs < end ? 'battle' : 'peace', cycleStartedAt: testStartedAt, battleEndsAt: end, nextBattleStartAt: testStartedAt + VOLCANO_CYCLE_INTERVAL_MS };
+}

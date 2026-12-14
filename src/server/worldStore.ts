@@ -9,7 +9,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { FileWorldPersistence, type WorldPersistence } from './worldPersistence.ts';
 import { buildExclusions, sanitizeDinoWorld, settleDinos, type DinoWorld } from './dinoWorld.ts';
-import { VOLCANO_BATTLE_DURATION_MS, VOLCANO_CYCLE_INTERVAL_MS, volcanoWindow } from '../shared/volcanoSchedule.ts';
+import { VOLCANO_BATTLE_DURATION_MS, VOLCANO_CYCLE_INTERVAL_MS, testVolcanoWindow, volcanoWindow } from '../shared/volcanoSchedule.ts';
+import { creditHold, takeHold, volcanoSide, volcanoWinner } from '../shared/volcanoControl.ts';
 import { ensureBosses, sanitizeBossWorld, settleBosses, type BossWorld } from './bossWorld.ts';
 import { sanitizeNodeWorld, type NodeWorld } from './nodeWorld.ts';
 import { loadRallies, putRally, renameRallyPlayer } from './rallyStore.ts';
@@ -204,6 +205,7 @@ export class PersistentWorldStore {
   readonly allianceChats = new Map<string, AllianceChatMessageDTO[]>();
   readonly allianceNodes = new Map<string, WorldAllianceNodeDTO>();
   volcanoState: WorldVolcanoStateDTO = createInitialVolcanoState(Date.now());
+  private readonly volcanoTestStartedAt = Date.now();
 
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private dirty = false;
@@ -581,23 +583,37 @@ export class PersistentWorldStore {
     let changed = false;
     let announcement: string | undefined;
 
-    // Testschalter wie BOSS_UNLOCK_ALL: Vulkan sofort offen
-    const w = process.env.VOLCANO_BATTLE_NOW === 'true'
+    // Testschalter wie BOSS_UNLOCK_ALL: Vulkan sofort offen; VOLCANO_BATTLE_MINUTES = kurze Schlacht mit Ende
+    const testMinutes = Number(process.env.VOLCANO_BATTLE_MINUTES) || 0;
+    const openNow = process.env.VOLCANO_BATTLE_NOW === 'true';
+    const w = testMinutes > 0
+      ? testVolcanoWindow(this.volcanoTestStartedAt, testMinutes, nowMs)
+      : openNow
       ? { cycleNumber: 1, phase: 'battle' as const, cycleStartedAt: nowMs, battleEndsAt: nowMs + VOLCANO_BATTLE_DURATION_MS, nextBattleStartAt: nowMs + VOLCANO_CYCLE_INTERVAL_MS }
       : volcanoWindow(this.bossWorld.startedAt, nowMs);
-    const opened = w.phase === 'battle' && (v.phase !== 'battle' || v.cycleNumber !== w.cycleNumber);
+    const opened = w.phase === 'battle' && (v.phase !== 'battle' || v.cycleNumber !== w.cycleNumber || (testMinutes > 0 && v.cycleStartedAt !== w.cycleStartedAt));
     const closed = w.phase === 'peace' && v.phase === 'battle' && w.cycleNumber > 0;
-    const testRunning = process.env.VOLCANO_BATTLE_NOW === 'true' && v.phase === 'battle';
+    const testRunning = openNow && testMinutes <= 0 && v.phase === 'battle' && nowMs < v.battleEndsAt;
 
-    if (!testRunning && (v.phase !== w.phase || v.cycleNumber !== w.cycleNumber || v.nextBattleStartAt !== w.nextBattleStartAt)) {
+    creditHold(v, nowMs);
+    if (!testRunning && (opened || v.phase !== w.phase || v.cycleNumber !== w.cycleNumber || v.nextBattleStartAt !== w.nextBattleStartAt)) {
+      const winner = closed ? volcanoWinner(v) : null;
       Object.assign(v, w, { updatedAt: nowMs });
       changed = true;
       if (closed) {
+        v.winnerSide = winner?.key ?? null;
+        v.winnerName = winner?.name ?? null;
         if (v.holderUid) v.reignCount = (v.reignCount || 0) + 1;
-        announcement = v.holderTribeName
-          ? `🌋 Die Vulkanschlacht (Zyklus #${v.cycleNumber}) ist beendet! Stamm „${v.holderTribeName}“ herrscht für die nächsten 4 Wochen über die Vulkan-Zitadelle!`
+        announcement = winner
+          ? `🌋 Die Vulkanschlacht (Zyklus #${v.cycleNumber}) ist beendet! „${winner.name}“ hielt den Vulkan am längsten (${Math.round(winner.ms / 60_000)} Minuten) und gewinnt!`
           : `🌋 Die Vulkanschlacht (Zyklus #${v.cycleNumber}) ist beendet. Die Vulkan-Wächter halten die Zitadelle bis in 4 Wochen.`;
       } else if (opened) {
+        v.holds = {};
+        v.holderSide = null;
+        v.winnerSide = null;
+        v.winnerName = null;
+        // Eine noch stehende Besatzung zählt ab dem Start
+        if (v.holderUid) takeHold(v, volcanoSide(v.holderUid, v.holderTribeName || 'Glutstamm', this.getAllianceByUid(v.holderUid)), nowMs);
         announcement = `🌋 ALARM IN DER KALDERA! Der 4-Wochen-Schild der Vulkan-Zitadelle (Zyklus #${v.cycleNumber}) ist gefallen — alle Stämme können jetzt um die Herrschaft kämpfen!`;
       }
     }
