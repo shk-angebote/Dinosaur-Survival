@@ -74,3 +74,8 @@ export function chooseLord(
   v.lordChosen = true;
   return { ok: true };
 }
+
+/** Marschfigur des Feuerfürsten: für alle sichtbar, von der Krönung bis der nächste Fürst feststeht. */
+export function fireLordMarchSkin(volcano: { lordUid?: string | null } | null | undefined, uid: string | null | undefined): 'fire_lord' | undefined {
+  return uid && volcano?.lordUid === uid ? 'fire_lord' : undefined;
+}

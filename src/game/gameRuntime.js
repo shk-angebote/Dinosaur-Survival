@@ -1,6 +1,7 @@
 /* eslint-disable */
 import { countedJoiners, garrisonContributions, garrisonTroopsOf } from '../shared/volcanoGarrison';
 import { holdStandings } from '../shared/volcanoControl';
+import { fireLordMarchSkin } from '../shared/volcanoLord';
 import { ASH_ITEM, ASH_EXPEDITION_DAILY_CAP, expeditionAshHint } from '../shared/volcanicAsh';
 import { nestTarget, volcanoTarget } from '../shared/volcanoRallyTarget';
 import { fitTroops, marchCapacity, rallyCapacity } from '../shared/marchSize';
@@ -17297,7 +17298,8 @@ export function initGameRuntime(hooks = {}) {
               startedAt: Number(march.startedAt),
               endsAt: Number(march.phaseEndsAt),
               color,
-              marchSkinId: activeMarchSkinId
+              // Feuerfürst: eigene Marschfigur für die Regierungszeit (shared/volcanoLord.ts)
+              marchSkinId: fireLordMarchSkin(mpWorld.volcano, ownUid) || activeMarchSkinId
             });
           }
           for (const om of mpWorld.marches || []) {
@@ -17311,7 +17313,9 @@ export function initGameRuntime(hooks = {}) {
               toWy: (Number(om.toY) / 100) * WORLD_GRID_ROWS,
               startedAt: Number(om.startedAt || now),
               endsAt: Number(om.endsAt || now + 10000),
-              color: om.kind === 'swarm' ? '#a855f7' : om.kind === 'rally' ? '#f59e0b' : '#38bdf8'
+              color: om.kind === 'swarm' ? '#a855f7' : om.kind === 'rally' ? '#f59e0b' : '#38bdf8',
+              // Dinoschwärme aus den Nestern erscheinen als drei rote Drachen (worldmap3d.ts)
+              marchSkinId: om.kind === 'swarm' ? 'red_dragon_swarm' : fireLordMarchSkin(mpWorld.volcano, om.uid)
             });
           }
 

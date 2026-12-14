@@ -17,6 +17,7 @@ Stand: mit dem Auftraggeber abgestimmt. **Etappe 1 bis 4 sind gebaut** (Besetzun
 - Mit Allianz: der **Allianzanführer wählt ein Mitglied** (auch sich selbst).
   Solange er nicht gewählt hat, trägt er den Titel selbst. Er kann **einmal** wählen.
 - Der Feuerfürst hat 4 Wochen den bisherigen Kampfbonus (+15 %).
+- Auf der Weltkarte marschiert er für die Dauer seiner Regierung auf dem Magmadrachen (Figur `fire_lord`), für alle sichtbar.
 
 ## Besatzung und Nachfüllen
 

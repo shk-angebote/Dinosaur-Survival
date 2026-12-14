@@ -1,4 +1,12 @@
 import { NEST_SPOTS } from './shared/nestSpots';
+import {
+  type MarchCreature,
+  MARCH_CREATURES,
+  buildMarchCreature,
+  getCachedMarchCreature,
+  isMarchCreatureId,
+  loadMarchCreature
+} from './services/marchCreatures';
 import { type NestArt, NEST_ART_URL, createNestArtFactory } from './worldNestArt';
 import { gameNow } from './game/gameClock';
 import * as THREE from 'three';
@@ -1709,7 +1717,7 @@ interface SingleRunningRaptorRig {
   phaseOffset: number;
 }
 
-type MarchVisualMode = 'raptor_pack' | 'icy_dragon_glb';
+type MarchVisualMode = 'raptor_pack' | 'icy_dragon_glb' | 'creature';
 
 interface MarchRaptorPackEntry {
   id: string;
@@ -1924,6 +1932,11 @@ function disposeMarchRaptorPackModel(
   renderMode: MarchVisualMode = 'raptor_pack',
   mixer: THREE.AnimationMixer | null = null
 ): void {
+  if (renderMode === 'creature') {
+    (group.userData.creature as MarchCreature).release();
+    return;
+  }
+
   if (renderMode === 'icy_dragon_glb') {
     releaseIcyDragonModelInstance(mixer);
     for (const child of group.children) {
@@ -2398,6 +2411,7 @@ class WorldMap3DController implements WorldMap3DAPI {
           this.upgradeTriceratopsEntriesToGlb(tpl);
         }
       });
+      for (const id of Object.keys(MARCH_CREATURES)) if (isMarchCreatureId(id)) void loadMarchCreature(id);
       void loadRaptorModelTemplate().then((tpl) => {
         if (tpl && this.initialized) {
           this.upgradeRaptorEntriesToGlb(tpl);
@@ -2637,6 +2651,15 @@ class WorldMap3DController implements WorldMap3DAPI {
     renderMode: MarchVisualMode;
     mixer: THREE.AnimationMixer | null;
   } {
+    if (isMarchCreatureId(marchSkinId)) {
+      const tpl = getCachedMarchCreature(marchSkinId);
+      if (tpl) {
+        const creature = buildMarchCreature(MARCH_CREATURES[marchSkinId], tpl, mats.shadowDisc);
+        creature.group.userData.creature = creature;
+        return { group: creature.group, raptors: [], renderMode: 'creature', mixer: null };
+      }
+      void loadMarchCreature(marchSkinId); // bis dahin läuft das Raptorenrudel
+    }
     if (marchSkinId === 'icy_dragon') {
       const tpl = getCachedIcyDragonModelTemplate();
       if (tpl) {
@@ -3834,9 +3857,13 @@ class WorldMap3DController implements WorldMap3DAPI {
       const prog = (nowMs - m.startedAt) / dur;
       if (prog < 0 || prog >= 1) continue;
       activeMarchIds.add(m.id);
-      const nextSkinId = normalizeMarchSkinId(m.marchSkinId);
+      // Schwarm und Feuerfürst sind nicht wählbar und stehen deshalb nicht in der Skin-Liste
+      const nextSkinId = isMarchCreatureId(m.marchSkinId) ? m.marchSkinId : normalizeMarchSkinId(m.marchSkinId);
       let entry = this.marchPackEntries.get(m.id);
-      if (entry && (entry.color !== m.color || entry.marchSkinId !== nextSkinId)) {
+      // Modell erst nach dem Marschbeginn geladen: Ersatzfigur austauschen
+      const creatureArrived =
+        entry?.renderMode === 'raptor_pack' && isMarchCreatureId(nextSkinId) && getCachedMarchCreature(nextSkinId) !== null;
+      if (entry && (entry.color !== m.color || entry.marchSkinId !== nextSkinId || creatureArrived)) {
         scene.remove(entry.root);
         disposeMarchRaptorPackModel(entry.root, mats.shadowDisc, entry.renderMode, entry.mixer);
         this.marchPackEntries.delete(m.id);
@@ -4125,7 +4152,9 @@ class WorldMap3DController implements WorldMap3DAPI {
         }
         continue;
       }
-      if (pack.renderMode === 'icy_dragon_glb') {
+      if (pack.renderMode === 'creature') {
+        (pack.root.userData.creature as MarchCreature).update(dt);
+      } else if (pack.renderMode === 'icy_dragon_glb') {
         if (pack.mixer) {
           try {
             pack.mixer.update(dt);
