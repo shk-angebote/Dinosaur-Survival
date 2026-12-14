@@ -31,6 +31,8 @@ export interface PvpContext {
   travelSec(attackerUid: string, target: { tileX: number; tileY: number }): number;
   mail(uid: string, mail: MailEntry): void;
   rand(): number;
+  /** Anfängerschutz-Grenze; nur der Testschalter setzt sie herab. */
+  minBonfire?: number;
 }
 
 /** Truppen und Helden, die gerade auf einem Angriff sind. */
@@ -62,6 +64,7 @@ function check(ctx: PvpContext, attackerUid: string, targetUid: string, nowMs: n
     sameAlliance: ctx.sameAlliance(attackerUid, targetUid),
     targetShieldUntil: target.shieldUntil,
     nowMs,
+    minBonfire: ctx.minBonfire,
   });
 }
 

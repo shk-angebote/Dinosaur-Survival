@@ -209,6 +209,8 @@ export interface PvpIncomingDTO {
 export interface PvpOverviewDTO {
   own: PvpOwnAttackDTO[];
   incoming: PvpIncomingDTO[];
+  /** Ab dieser Signalfeuer-Stufe darf man angreifen und angegriffen werden. */
+  minBonfire?: number;
 }
 
 /** Laufender Angriff auf eine Siedlung (docs/pvp.md). */

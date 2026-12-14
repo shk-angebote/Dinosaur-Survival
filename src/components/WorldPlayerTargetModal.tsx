@@ -399,6 +399,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
       sameAlliance: target.isAlly,
       targetShieldUntil: undefined,
       nowMs: gameNow(),
+      minBonfire: troopSnapshot.pvpMinBonfire,
     });
     if (check.ok === false) {
       setFeedback({ kind: 'warn', text: tm(check.error, lang) });

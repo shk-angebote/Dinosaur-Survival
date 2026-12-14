@@ -146,6 +146,7 @@ import { assaultVolcano, refillVolcano } from './src/server/volcanoAssault.ts';
 import { nextBossUnlockAt } from './src/shared/bossRules.ts';
 import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
 import { bookRallyReturn, evaluateRallySquad, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
+import { PVP_MIN_BONFIRE } from './src/shared/pvpRules.ts';
 import { pvpOverview, pvpReservation, startPvpAttack, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
 import { villagePoint } from './src/shared/marchRules.ts';
 import type { PvpAttackDTO } from './src/shared/apiTypes.ts';
@@ -3846,7 +3847,11 @@ async function startServer() {
 
   // Angriffe auf Spieler-Siedlungen (docs/pvp.md): Regeln in pvpAttacks.ts, hier nur die Anbindung
   const allianceIdOf = (uid: string) => worldStore.getAllianceByUid(uid)?.allianceId;
+  // Testschalter: Anfängerschutz abschalten, damit man allein mit zwei Browsern probieren kann. Nie im Produktivbetrieb.
+  const pvpMinBonfire = !isProd && process.env.PVP_TEST_NO_PROTECTION === 'true' ? 0 : PVP_MIN_BONFIRE;
+  if (pvpMinBonfire === 0) console.warn('[pvp] TEST MODE: beginner protection is off (PVP_TEST_NO_PROTECTION).');
   const pvpContext: PvpContext = {
+    minBonfire: pvpMinBonfire,
     attacks: worldStore.pvpAttacks,
     ledger: (uid) => worldStore.getEconomyLedger(uid),
     putLedger: (uid, ledger) => worldStore.setEconomyLedger(uid, ledger),
@@ -3904,7 +3909,7 @@ async function startServer() {
       res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
       return;
     }
-    res.json({ ok: true, ...pvpOverview(worldStore.pvpAttacks.values(), identity.uid), serverTimeMs: Date.now() });
+    res.json({ ok: true, ...pvpOverview(worldStore.pvpAttacks.values(), identity.uid), minBonfire: pvpMinBonfire, serverTimeMs: Date.now() });
   });
 
   app.post('/api/v1/world/pvp/attack', async (req, res) => {

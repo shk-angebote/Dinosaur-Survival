@@ -225,6 +225,8 @@ export interface RallyTroopSnapshot {
   marchSpeed: number;
   infirmaryLevel: number;
   graveyardLevel: number;
+  /** Anfängerschutz-Grenze laut Server (nur im Testbetrieb abweichend). */
+  pvpMinBonfire?: number;
 }
 
 export interface RallyReservationResult {

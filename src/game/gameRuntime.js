@@ -1630,6 +1630,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         let state = createInitialState();
+        let pvpMinBonfire; // Anfängerschutz-Grenze laut Server (PvP)
         let activeTab = 'village';
         let openSheet = null; // { type: 'building' | 'research' | 'worldNode' | 'ownSettlement', id: string, subTab?: string }
         let lastWoodEmptyWarned = false;
@@ -18594,6 +18595,7 @@ export function initGameRuntime(hooks = {}) {
           const before = (state.worldMarches || []).filter((m) => m.kind === 'pvp').map((m) => m.id).join();
           state.worldMarches = syncPvpMarches(state.worldMarches || [], resp.own, now);
           pvpIncoming = resp.incoming;
+          pvpMinBonfire = resp.minBonfire;
           for (const a of pvpIncoming) {
             if (pvpWarned.has(a.attackId)) continue;
             pvpWarned.add(a.attackId);
@@ -26879,6 +26881,7 @@ export function initGameRuntime(hooks = {}) {
         heroState: state?.heroes || {},
         completedTechs: [...(state?.completedTechs || [])],
         rallyCapacity: rallyCapacity(hasTech),
+        pvpMinBonfire,
         marchSpeed: 1 + researchBonus(hasTech).marchSpeed,
         infirmaryLevel: Number(state?.buildings?.infirmary?.level || 0),
         graveyardLevel: Number(state?.buildings?.graveyard?.level || 0)

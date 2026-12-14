@@ -25,11 +25,14 @@ export function pvpTargetCheck(o: {
   sameAlliance: boolean;
   targetShieldUntil: number | undefined;
   nowMs: number;
+  /** Nur für den Testschalter des Servers (PVP_TEST_NO_PROTECTION); sonst gilt PVP_MIN_BONFIRE. */
+  minBonfire?: number;
 }): PvpTargetCheck {
+  const minBonfire = o.minBonfire ?? PVP_MIN_BONFIRE;
   const no = (code: string, error: string): PvpTargetCheck => ({ ok: false, code, error });
   if (o.attackerUid === o.targetUid) return no('own_settlement', 'Das ist deine eigene Siedlung.');
-  if (o.attackerBonfire < PVP_MIN_BONFIRE) return no('attacker_protected', 'Angriffe sind erst ab Signalfeuer Stufe 6 möglich.');
-  if (o.targetBonfire < PVP_MIN_BONFIRE) return no('target_protected', 'Diese Siedlung steht unter Anfängerschutz.');
+  if (o.attackerBonfire < minBonfire) return no('attacker_protected', 'Angriffe sind erst ab Signalfeuer Stufe 6 möglich.');
+  if (o.targetBonfire < minBonfire) return no('target_protected', 'Diese Siedlung steht unter Anfängerschutz.');
   if (o.sameAlliance) return no('same_alliance', 'Allianzmitglieder kannst du nicht angreifen.');
   if (shieldRemainingMs(o.targetShieldUntil, o.nowMs) > 0) return no('target_shielded', 'Die Siedlung ist durch einen Feuerwall geschützt.');
   return { ok: true };

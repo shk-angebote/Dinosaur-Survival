@@ -22,6 +22,8 @@ const check = (over: Record<string, unknown> = {}) =>
 
 test('Ziel: Anfängerschutz, Allianz, Feuerwall und das eigene Lager sind tabu', () => {
   assert.equal(PVP_MIN_BONFIRE, 6);
+  assert.equal(check({ attackerBonfire: 0, targetBonfire: 0, minBonfire: 0 }).ok, true, 'Testschalter hebt nur den Anfängerschutz auf');
+  assert.equal(check({ minBonfire: 0, sameAlliance: true }).ok, false);
   assert.equal(check().ok, true);
   const code = (over: Record<string, unknown>) => {
     const r = check(over);

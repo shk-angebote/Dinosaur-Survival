@@ -50,3 +50,13 @@ Laufende Angriffe stehen in der Weltdatei. War der Server aus, werden sie beim n
 - Einen Angriff kann man nicht zurückrufen.
 - Tempo-Items wirken nicht auf Angriffe.
 - Verstärkung und Rallye gegen Siedlungen bleiben gesperrt.
+
+## Allein ausprobieren (Testschalter)
+
+Ein neuer Zweitspieler steht unter Anfängerschutz. Zum Testen den Server so starten (PowerShell):
+
+```powershell
+$env:PVP_TEST_NO_PROTECTION="true"; npm run dev
+```
+
+Der Schalter wirkt nicht im Produktivbetrieb (`NODE_ENV=production`). Ohne ihn gelten wieder die normalen Regeln (neues PowerShell-Fenster oder `$env:PVP_TEST_NO_PROTECTION=""`).
