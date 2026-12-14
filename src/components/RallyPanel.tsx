@@ -46,6 +46,7 @@ export interface RallyPanelProps {
 }
 
 function renderTargetIcon(icon: string, isTitan: boolean): React.ReactNode {
+  if (icon === '🌋') return <span aria-hidden="true" className="text-xl">🌋</span>;
   const stroke = isTitan ? '#f97316' : '#fbbf24';
   switch (icon) {
     case 'velociraptor':
