@@ -986,3 +986,10 @@ export async function postPvpAttack(
 ): Promise<{ ok: boolean; attack?: { attackId: string; arrivesAt: number; returnsAt: number; defenderName: string }; code?: string; error?: string }> {
   return fetchJson('/api/v1/world/pvp/attack', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
 }
+
+export async function postPvpScout(
+  payload: { targetUid: string },
+  bearerToken: string
+): Promise<{ ok: boolean; attack?: { attackId: string; arrivesAt: number; returnsAt: number; defenderName: string }; code?: string; error?: string }> {
+  return fetchJson('/api/v1/world/pvp/scout', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
+}

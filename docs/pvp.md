@@ -25,7 +25,7 @@ Freigegeben am 14.12.2026. Alles entscheidet der Server, der Browser zeigt nur a
 | 1 | Kampfregeln als reine Server-Rechnung (`src/shared/pvpRules.ts`, `src/server/pvpCombat.ts`, `tests/pvp.test.ts`) | fertig |
 | 2 | Angriff auf dem Server: Marsch, Ankunft, Verluste, Beute, Berichte (`src/server/pvpAttacks.ts`, `pvpReports.ts`, `tests/pvpAttacks.test.ts`) | fertig |
 | 3 | Oberfläche: Angriffsfenster, sichtbarer Marsch, Warnung beim Verteidiger | fertig |
-| 4 | Spähen auf den Server | offen |
+| 4 | Spähen auf dem Server: echte Werte statt erfundener (`src/server/pvpScout.ts`, `tests/pvpScout.test.ts`) | fertig |
 | 5 | Spieltest mit zwei Browsern, Feinabstimmung | offen |
 
 Später: Allianz-Angriffe auf Siedlungen, Verstärkung schicken, PvP-Rangliste.
@@ -44,6 +44,12 @@ Laufende Angriffe stehen in der Weltdatei. War der Server aus, werden sie beim n
 - Der Marsch ist als Karte unten und als Linie auf der Weltkarte zu sehen.
 - Der Verteidiger sieht oben eine rote Warnung mit Restzeit.
 - Nach dem Kampf bekommen beide einen Bericht im Postfach.
+
+## Spähen
+
+- Kostet 20 Fleisch und den eigenen Feuerwall. Der Spähtrupp ist schneller als ein Heer und belegt einen Marschplatz.
+- Der Bericht zeigt den Stand bei der Ankunft: freie Truppen, die 3 besten freien Helden, Verteidigungskraft (mit Barrikade), Signalfeuer und die höchstens erbeutbaren Rohstoffe.
+- Der Ausgespähte bekommt keine Warnung. Anfängerschutz verhindert das Spähen nicht, ein Feuerwall schon.
 
 ## Noch nicht enthalten
 

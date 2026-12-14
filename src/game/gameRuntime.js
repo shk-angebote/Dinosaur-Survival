@@ -8983,7 +8983,13 @@ export function initGameRuntime(hooks = {}) {
             if (march.kind === 'pvp') {
               // Kampf, Verluste und Beute bestimmt der Server; hier läuft nur die Uhr
               if (advancePvpMarch(march, now)) remainingMarches.push(march);
-              else window.DinoMultiplayer?.requestEconomySync?.();
+              else {
+                if (march.scout) {
+                  const csScout = ensureCombatStats();
+                  csScout.scoutsSucceeded = (csScout.scoutsSucceeded || 0) + 1;
+                }
+                window.DinoMultiplayer?.requestEconomySync?.();
+              }
               continue;
             }
             if (march.kind === 'nest') {
@@ -17969,10 +17975,10 @@ export function initGameRuntime(hooks = {}) {
                     <div class="wm-march-card is-hunt" data-wm-focus-coords="${m.targetX}|${m.targetY}">
                       <div class="wm-march-meta">
                         <div class="wm-march-title">
-                          <span style="color:#fecaca;">⚔ Angriff: ${escapeHtmlMp(m.targetName || 'Siedlung')} [${m.targetTileX}, ${m.targetTileY}]</span>
+                          <span style="color:#fecaca;">${m.scout ? '🔍 Spähtrupp' : '⚔ Angriff'}: ${escapeHtmlMp(m.targetName || 'Siedlung')} [${m.targetTileX}, ${m.targetTileY}]</span>
                           <span class="mono">${fmtClock(rem)}</span>
                         </div>
-                        <div class="wm-march-phase">${m.phase === 'marching_out' ? `Hinmarsch (${soldiers} Soldaten)` : 'Rückmarsch zur Siedlung'}</div>
+                        <div class="wm-march-phase">${m.phase !== 'marching_out' ? 'Rückmarsch zur Siedlung' : m.scout ? 'Hinmarsch' : `Hinmarsch (${soldiers} Soldaten)`}</div>
                       </div>
                     </div>`;
                 }
@@ -18580,6 +18586,21 @@ export function initGameRuntime(hooks = {}) {
           if (!resp?.ok) return { ok: false, message: resp?.error || 'Der Server ist nicht erreichbar.' };
           state.shieldUntil = 0;
           SoundFX.play('horn');
+          await refreshPvp();
+          return { ok: true };
+        }
+
+        /** Spähen: Der Server nimmt das Fleisch und schreibt den Bericht mit den echten Werten. */
+        async function launchPvpScout(targetUid) {
+          if ((state.worldMarches || []).length >= getMaxWorldMarches()) {
+            return { ok: false, message: 'Alle Marschwarteschlangen sind belegt.' };
+          }
+          const resp = await window.DinoMultiplayer?.scoutPlayer?.(targetUid);
+          if (!resp?.ok) return { ok: false, message: resp?.error || 'Der Server ist nicht erreichbar.' };
+          state.shieldUntil = 0;
+          const cs = ensureCombatStats();
+          cs.scoutAttempts = (cs.scoutAttempts || 0) + 1;
+          SoundFX.play('tap');
           await refreshPvp();
           return { ok: true };
         }
@@ -26892,7 +26913,7 @@ export function initGameRuntime(hooks = {}) {
       };
     },
     launchNestMarch,
-    launchPvpAttack,
+    launchPvpAttack, launchPvpScout,
     reserveTroopsForRally(rallyId, rallyTroops, heroIds = []) {
       try {
         if (!rallyId || !rallyTroops || !state?.troops) {

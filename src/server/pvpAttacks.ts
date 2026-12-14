@@ -6,7 +6,7 @@ import type { EconomyLedgerDTO, PvpAttackDTO, PvpOverviewDTO } from '../shared/a
 import { MAX_SQUAD_HEROES } from '../shared/combatPower.ts';
 import { MAX_HUNT_MARCHES } from '../shared/huntRules.ts';
 import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
-import { PVP_DEFEAT_SHIELD_MS, pvpTargetCheck } from '../shared/pvpRules.ts';
+import { PVP_DEFEAT_SHIELD_MS, PVP_SCOUT_COST, pvpTargetCheck } from '../shared/pvpRules.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import type { MailEntry } from '../shared/mailboxStore.ts';
 import { creditLedger } from './allianceEconomy.ts';
@@ -15,6 +15,8 @@ import { advanceLedger } from './economyCommands.ts';
 import { awayHeroes, awayTroops, marchCount, type Reservation } from './economyGather.ts';
 import { queueCasualties } from './economyTroops.ts';
 import { pvpDefender, pvpForce, resolvePvp } from './pvpCombat.ts';
+import { shieldRemainingMs } from '../shared/shieldRules.ts';
+import { pvpScoutDetail, pvpScoutAbortMail, pvpScoutMail } from './pvpScout.ts';
 import { pvpAbortMail, pvpAttackerMail, pvpDefenderMail } from './pvpReports.ts';
 
 type Troops = { slinger: number; clubman: number; dinorider: number };
@@ -30,6 +32,7 @@ export interface PvpContext {
   reserved(uid: string): Reservation;
   travelSec(attackerUid: string, target: { tileX: number; tileY: number }): number;
   mail(uid: string, mail: MailEntry): void;
+  allianceTag?(uid: string): string | undefined;
   rand(): number;
   /** Anfängerschutz-Grenze; nur der Testschalter setzt sie herab. */
   minBonfire?: number;
@@ -124,14 +127,50 @@ export function startPvpAttack(
   return { ok: true, attack };
 }
 
+/** Spähtrupp losschicken: kostet Fleisch und den eigenen Feuerwall, der Bericht kommt bei der Ankunft. */
+export function startPvpScout(ctx: PvpContext, req: { attackerUid: string; targetUid: string }, nowMs: number): StartPvpResult {
+  const { attackerUid, targetUid } = req;
+  const no = (code: string, error: string): StartPvpResult => ({ ok: false, code, error });
+  if (attackerUid === targetUid) return no('own_settlement', 'Das ist deine eigene Siedlung.');
+  const ledger = ctx.ledger(attackerUid);
+  const target = ctx.ledger(targetUid);
+  const village = ctx.settlement(targetUid);
+  if (!ledger?.troops || !target?.troops || !village) return no('target_unknown', 'Diese Siedlung lässt sich nicht ausspähen.');
+  if (shieldRemainingMs(target.shieldUntil, nowMs) > 0) return no('target_shielded', 'Die Siedlung ist durch einen Feuerwall geschützt.');
+  const debits = ledger.pendingDebits ?? {};
+  if ((ledger.resources.meat || 0) - (debits.meat || 0) < PVP_SCOUT_COST) return no('no_meat', 'Nicht genug Fleisch zum Spähen.');
+  if (marchCount(ledger) + (ctx.reserved(attackerUid).marches ?? 0) >= MAX_HUNT_MARCHES) return no('busy', 'Zu viele Trupps unterwegs.');
+
+  const targetTile = { tileX: Number(village.tileX) || 0, tileY: Number(village.tileY) || 0 };
+  // Späher sind schneller als ein Heer
+  const travelMs = Math.max(5, Math.round(ctx.travelSec(attackerUid, targetTile) * 0.55)) * 1000;
+  const attack: PvpAttackDTO = {
+    attackId: `pvp_${nowMs}_${Math.floor(ctx.rand() * 1e9)}`,
+    scout: true,
+    attackerUid,
+    defenderUid: targetUid,
+    attackerName: ctx.settlement(attackerUid)?.tribeName || 'Unbekannter Stamm',
+    defenderName: village.tribeName || 'Unbekannter Stamm',
+    targetTile,
+    force: { heroIds: [], troops: { slinger: 0, clubman: 0, dinorider: 0 }, heroBase: 0, troopBase: 0, bonusPct: 0, lossFactor: 1 },
+    startedAt: nowMs,
+    arrivesAt: nowMs + travelMs,
+    returnsAt: nowMs + travelMs * 2,
+    status: 'outbound',
+  };
+  ctx.attacks.set(attack.attackId, attack);
+  ctx.putLedger(attackerUid, { ...ledger, shieldUntil: 0, pendingDebits: { ...debits, meat: (debits.meat || 0) + PVP_SCOUT_COST } });
+  return { ok: true, attack };
+}
+
 /** Was ein Spieler von den laufenden Angriffen sehen darf: seine eigenen und die, die auf ihn zulaufen. */
 export function pvpOverview(attacks: Iterable<PvpAttackDTO>, uid: string): PvpOverviewDTO {
   const out: PvpOverviewDTO = { own: [], incoming: [] };
   for (const a of attacks) {
     if (a.attackerUid === uid) {
       const { attackId, defenderName, targetTile, startedAt, arrivesAt, returnsAt } = a;
-      out.own.push({ attackId, defenderName, targetTile, heroIds: a.force.heroIds, troops: a.force.troops, startedAt, arrivesAt, returnsAt });
-    } else if (a.defenderUid === uid && a.status === 'outbound') {
+      out.own.push({ ...(a.scout ? { scout: true } : {}), attackId, defenderName, targetTile, heroIds: a.force.heroIds, troops: a.force.troops, startedAt, arrivesAt, returnsAt });
+    } else if (a.defenderUid === uid && a.status === 'outbound' && !a.scout) {
       out.incoming.push({ attackId: a.attackId, attackerName: a.attackerName, arrivesAt: a.arrivesAt });
     }
   }
@@ -160,11 +199,37 @@ export function renamePvpPlayer(attacks: Map<string, PvpAttackDTO>, fromUid: str
 }
 
 /** Ankunft. Gibt zurück, ob der Verteidiger einen Feuerwall bekommen hat. */
+/** Spähtrupp angekommen: Bericht mit dem Stand von jetzt; das Ziel merkt nichts und verliert nichts. */
+function scoutArrives(ctx: PvpContext, a: PvpAttackDTO, moved: boolean): void {
+  const at = a.arrivesAt;
+  const target = ctx.ledger(a.defenderUid);
+  if (moved || !target?.troops || !ctx.settlement(a.defenderUid) || shieldRemainingMs(target.shieldUntil, at) > 0) {
+    ctx.mail(a.attackerUid, pvpScoutAbortMail(a));
+    return;
+  }
+  const copy = structuredClone(target);
+  const now = advanceLedger(copy, a.defenderUid, at).ledger.resources;
+  const resources = { meat: 0, wood: 0, stone: 0, fur: 0 };
+  for (const k of KEYS) resources[k] = Math.max(0, (now[k] || 0) - (target.pendingDebits?.[k] || 0));
+  const detail = pvpScoutDetail(copy, {
+    reserved: ctx.reserved(a.defenderUid),
+    resources,
+    name: a.defenderName,
+    allianceTag: ctx.allianceTag?.(a.defenderUid),
+    tile: a.targetTile,
+  });
+  ctx.mail(a.attackerUid, pvpScoutMail(a, detail));
+}
+
 function arrive(ctx: PvpContext, a: PvpAttackDTO): boolean {
   a.status = 'returning';
   const at = a.arrivesAt;
   const village = ctx.settlement(a.defenderUid);
   const moved = village && ((Number(village.tileX) || 0) !== a.targetTile.tileX || (Number(village.tileY) || 0) !== a.targetTile.tileY);
+  if (a.scout) {
+    scoutArrives(ctx, a, Boolean(moved));
+    return false;
+  }
   if (moved || !check(ctx, a.attackerUid, a.defenderUid, at).ok) {
     ctx.mail(a.attackerUid, pvpAbortMail(a));
     return false;

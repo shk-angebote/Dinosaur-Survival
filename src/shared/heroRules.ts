@@ -17,6 +17,10 @@ export const HERO_ROSTER: Record<string, HeroRarity> = {
   sera: 'rare',
 };
 
+export const HERO_NAMES: Record<string, string> = {
+  rexar: 'Rexar der Glutreiter', aurelia: 'Aurelia die Glutschamanin', valkor: 'Valkor Mammutbrecher', zara: 'Zara Raptorjägerin', brak: 'Brak Holzspalter', krag: 'Krag Felsenhauer', mira: 'Mira Fährtenleserin', torv: 'Torv Stammhüter', sera: 'Sera Fellgerberin',
+};
+
 /** Kampfrolle je Held (bestimmt, welche Ausrüstung passt). */
 export const HERO_ROLE: Record<string, 'melee' | 'tank' | 'ranged'> = {
   rexar: 'tank', aurelia: 'ranged', valkor: 'tank', zara: 'ranged', brak: 'melee', krag: 'melee', mira: 'ranged', torv: 'melee', sera: 'tank',

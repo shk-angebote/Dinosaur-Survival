@@ -132,10 +132,12 @@ export const MailboxScoutReportView: React.FC<MailboxScoutReportViewProps> = ({
             <span className="text-amber-400" aria-hidden="true">
               🛡️
             </span>
-            <span className="mono tabular-nums">
-              {detail.barricadeDurability.current.toLocaleString('de-DE')}/
-              {detail.barricadeDurability.max.toLocaleString('de-DE')}
-            </span>
+            {detail.barricadeDurability.max > 0 && (
+              <span className="mono tabular-nums">
+                {detail.barricadeDurability.current.toLocaleString('de-DE')}/
+                {detail.barricadeDurability.max.toLocaleString('de-DE')}
+              </span>
+            )}
             <span className="text-[11px] text-amber-300/80">({tm(`Barrikade St.${detail.barricadeLevel}`)})</span>
           </div>
         </div>
@@ -281,6 +283,7 @@ export const MailboxScoutReportView: React.FC<MailboxScoutReportViewProps> = ({
       </div>
 
       {/* Block: Stat-Boni */}
+      {detail.statBonuses.length > 0 && (
       <div className="overflow-hidden rounded-xl border border-stone-700/80 bg-[#1a130e]">
         <div className="border-b border-stone-800 bg-gradient-to-r from-[#2c1f16] via-[#241912] to-[#2c1f16] px-4 py-2 text-center text-xs font-extrabold uppercase tracking-wider text-amber-100">
           {tm('Stat-Boni')}
@@ -301,6 +304,7 @@ export const MailboxScoutReportView: React.FC<MailboxScoutReportViewProps> = ({
           ))}
         </div>
       </div>
+      )}
     </div>
   );
 };

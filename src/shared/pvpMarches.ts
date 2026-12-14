@@ -8,6 +8,7 @@ import { villagePoint } from './marchRules.ts';
 export interface PvpMarch {
   id: string;
   kind: 'pvp';
+  scout?: boolean;
   targetName: string;
   targetTileX: number;
   targetTileY: number;
@@ -38,6 +39,7 @@ export function pvpMarch(a: PvpOwnAttackDTO, now: number): PvpMarch {
   const march: PvpMarch = {
     id: a.attackId,
     kind: 'pvp',
+    ...(a.scout ? { scout: true } : {}),
     targetName: a.defenderName,
     targetTileX: a.targetTile.tileX,
     targetTileY: a.targetTile.tileY,

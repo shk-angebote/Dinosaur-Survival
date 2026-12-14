@@ -190,6 +190,7 @@ export interface PvpForceDTO {
 /** Eigener laufender Angriff, wie ihn der Browser sieht. */
 export interface PvpOwnAttackDTO {
   attackId: string;
+  scout?: boolean;
   defenderName: string;
   targetTile: { tileX: number; tileY: number };
   heroIds: string[];
@@ -216,6 +217,8 @@ export interface PvpOverviewDTO {
 /** Laufender Angriff auf eine Siedlung (docs/pvp.md). */
 export interface PvpAttackDTO {
   attackId: string;
+  /** Spähtrupp statt Angriff: keine Truppen, kein Kampf, nur ein Bericht. */
+  scout?: boolean;
   attackerUid: string;
   defenderUid: string;
   attackerName: string;

@@ -38,6 +38,8 @@ export interface WorldPlayerTargetModalProps {
     target: WorldPlayerTarget,
     troops?: RallyTroopsDTO
   ) => { ok: boolean; message: string };
+  /** Spähen: Der Server nimmt die Kosten und schreibt den Bericht. */
+  onScout: (target: WorldPlayerTarget) => Promise<{ ok: boolean; message?: string }>;
   /** Angriff: Der Server prüft und führt ihn aus. */
   onAttack: (target: WorldPlayerTarget, troops: RallyTroopsDTO, heroIds: string[]) => Promise<{ ok: boolean; message?: string }>;
   onShareToWorldChat: (message: string, bonfireLevel: number) => Promise<{ ok: boolean; error?: string }>;
@@ -219,6 +221,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
   onStartRally,
   onDispatchAction,
   onAttack,
+  onScout,
   onShareToWorldChat,
   onShareToAllianceChat,
 }) => {
@@ -374,14 +377,14 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
     setFeedback({ kind: 'warn', text: t('target.comingSoonHint', undefined, 'Verstärkung und Rallye gegen andere Siedlungen kommen später.') });
   };
 
-  const handleScoutClick = () => {
+  const handleScoutClick = async () => {
     setShareMenuOpen(false);
-    const res = onDispatchAction('scout', target);
-    if (res.ok) {
-      onClose();
-    } else {
-      setFeedback({ kind: 'warn', text: res.message });
-    }
+    if (sending) return;
+    setSending(true);
+    const res = await onScout(target);
+    setSending(false);
+    if (res.ok) onClose();
+    else setFeedback({ kind: 'warn', text: tm(res.message || 'Der Server ist nicht erreichbar.', lang) });
   };
 
   const marchLimit = marchCapacity(heroIds, troopSnapshot.heroState, (id) => troopSnapshot.completedTechs.includes(id));

@@ -1,10 +1,10 @@
 /**
- * Aktionen gegen andere Siedlungen, die der Browser selbst ausführen darf: nur noch das Spähen.
- * Angriffe laufen über den Server (launchPvpAttack, docs/pvp.md), Verstärkung bleibt gesperrt.
- * Der alte Angriffsweg im Browser (Würfeln ohne Ziel, Beute aus dem Nichts) darf nie wieder benutzt werden.
+ * Aktionen gegen andere Siedlungen, die der Browser selbst ausführen darf: keine mehr.
+ * Spähen und Angreifen laufen über den Server (launchPvpScout/launchPvpAttack, docs/pvp.md), Verstärkung bleibt gesperrt.
+ * Die alten Wege im Browser (erfundener Spähbericht, Würfeln ohne Ziel) dürfen nie wieder benutzt werden.
  */
-export function isSettlementActionAvailable(action: string): boolean {
-  return action === 'scout';
+export function isSettlementActionAvailable(_action: string): boolean {
+  return false;
 }
 
 export const SETTLEMENT_RALLY_BLOCKED = 'Allianz-Rallyes auf andere Siedlungen kommen später.';

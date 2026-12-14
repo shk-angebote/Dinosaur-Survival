@@ -417,6 +417,11 @@ export default function App() {
     []
   );
 
+  const handleScoutPlayer = useCallback(
+    async (target: WorldPlayerTarget) => runtimeRef.current?.launchPvpScout(target.uid) ?? { ok: false, message: 'Spiel-Runtime noch nicht bereit.' },
+    []
+  );
+
   const handleAttackPlayer = useCallback(
     async (target: WorldPlayerTarget, troops: RallyTroopsDTO, heroIds: string[]) =>
       runtimeRef.current?.launchPvpAttack(target.uid, heroIds, troops) ?? { ok: false, message: 'Spiel-Runtime noch nicht bereit.' },
@@ -623,6 +628,7 @@ export default function App() {
         onStartRally={handleRequestStartRallyFromMap}
         onDispatchAction={handleDispatchSettlementAction}
         onAttack={handleAttackPlayer}
+        onScout={handleScoutPlayer}
         onShareToWorldChat={sendChat}
         onShareToAllianceChat={sendAllianceChat}
       />

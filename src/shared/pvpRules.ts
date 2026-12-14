@@ -5,6 +5,8 @@ import { calcWarehouseSafeCaps } from './warehouseRules.ts';
 import { shieldRemainingMs } from './shieldRules.ts';
 
 export const PVP_MIN_BONFIRE = 6;
+/** Fleisch je Spähtrupp. */
+export const PVP_SCOUT_COST = 20;
 /** Anteil des ungeschützten Bestands, den ein Sieger mitnimmt. */
 export const PVP_LOOT_SHARE = 0.25;
 /** Kostenloser Feuerwall nach einer verlorenen Verteidigung. */

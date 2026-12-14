@@ -7,7 +7,7 @@ import { isSettlementActionAvailable, isSettlementRallyTarget } from '../src/sha
 const buildSettlementRallyTarget = (BrowserModule as any).buildSettlementRallyTarget;
 
 test('Siedlungen: nur Spähen ist möglich, Angriff und Verstärkung sind gesperrt', () => {
-  assert.equal(isSettlementActionAvailable('scout'), true);
+  assert.equal(isSettlementActionAvailable('scout'), false, 'Spähen läuft über den Server');
   assert.equal(isSettlementActionAvailable('attack'), false);
   assert.equal(isSettlementActionAvailable('reinforce'), false);
   assert.equal(isSettlementActionAvailable('irgendwas'), false);

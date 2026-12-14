@@ -147,7 +147,7 @@ import { nextBossUnlockAt } from './src/shared/bossRules.ts';
 import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
 import { bookRallyReturn, evaluateRallySquad, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
 import { PVP_MIN_BONFIRE } from './src/shared/pvpRules.ts';
-import { pvpOverview, pvpReservation, startPvpAttack, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
+import { pvpOverview, pvpReservation, startPvpAttack, startPvpScout, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
 import { villagePoint } from './src/shared/marchRules.ts';
 import type { PvpAttackDTO } from './src/shared/apiTypes.ts';
 import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/settlementActions.ts';
@@ -3852,6 +3852,7 @@ async function startServer() {
   if (pvpMinBonfire === 0) console.warn('[pvp] TEST MODE: beginner protection is off (PVP_TEST_NO_PROTECTION).');
   const pvpContext: PvpContext = {
     minBonfire: pvpMinBonfire,
+    allianceTag: (uid) => worldStore.getAllianceByUid(uid)?.tag,
     attacks: worldStore.pvpAttacks,
     ledger: (uid) => worldStore.getEconomyLedger(uid),
     putLedger: (uid, ledger) => worldStore.setEconomyLedger(uid, ledger),
@@ -3873,6 +3874,8 @@ async function startServer() {
   };
   /** Trupp auf der Karte: hin zum Ziel oder zurück nach Hause, für alle sichtbar. */
   const publishPvpMarch = (attack: PvpAttackDTO, back: boolean) => {
+    // Spähtrupps sehen andere Spieler nicht auf der Karte
+    if (attack.scout) return;
     const home = villagePoint(villageTile(attack.attackerUid));
     const target = villagePoint(attack.targetTile);
     const [from, to] = back ? [target, home] : [home, target];
@@ -3933,6 +3936,29 @@ async function startServer() {
     worldStore.schedulePersist();
     broadcastShield(identity.uid);
     publishPvpMarch(result.attack, false);
+    const { attackId, arrivesAt, returnsAt, defenderName } = result.attack;
+    res.json({ ok: true, attack: { attackId, arrivesAt, returnsAt, defenderName }, serverTimeMs: nowMs });
+  });
+
+  app.post('/api/v1/world/pvp/scout', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const nowMs = Date.now();
+    if (!ECONOMY_AUTHORITY) {
+      res.status(409).json({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.', serverTimeMs: nowMs });
+      return;
+    }
+    const targetUid = String((req.body as { targetUid?: unknown })?.targetUid ?? '').slice(0, 128);
+    const result = startPvpScout(pvpContext, { attackerUid: identity.uid, targetUid }, nowMs);
+    if (!result.ok) {
+      res.status(409).json({ ok: false, code: result.code, error: result.error, serverTimeMs: nowMs });
+      return;
+    }
+    worldStore.schedulePersist();
+    broadcastShield(identity.uid);
     const { attackId, arrivesAt, returnsAt, defenderName } = result.attack;
     res.json({ ok: true, attack: { attackId, arrivesAt, returnsAt, defenderName }, serverTimeMs: nowMs });
   });

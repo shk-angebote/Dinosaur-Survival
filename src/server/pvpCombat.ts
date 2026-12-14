@@ -65,6 +65,12 @@ export interface PvpResult {
 
 const powerOf = (f: PvpForce) => (f.heroBase + f.troopBase) * (1 + f.bonusPct / 100);
 
+/** Verteidigungsstärke einschließlich Barrikade, ohne Schlachtglück. */
+export function pvpDefencePower(defender: PvpForce, barricadeLevel: number): number {
+  const barricade = pvpBarricade(barricadeLevel);
+  return Math.max(80, Math.round((powerOf(defender) + barricade.flat) * (1 + barricade.pct / 100)));
+}
+
 function losses(troops: Troops, rate: number): Troops {
   const out: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
   for (const t of TROOP_TYPES) out[t] = Math.min(troops[t], Math.round(troops[t] * Math.max(0, Math.min(0.9, rate))));
@@ -79,9 +85,8 @@ export function resolvePvp(o: {
   resources: PvpResources;
   rand: () => number;
 }): PvpResult {
-  const barricade = pvpBarricade(o.barricadeLevel);
   const attackerPower = Math.max(10, Math.round(powerOf(o.attacker)));
-  const defenderPower = Math.max(80, Math.round((powerOf(o.defender) + barricade.flat) * (1 + barricade.pct / 100)));
+  const defenderPower = pvpDefencePower(o.defender, o.barricadeLevel);
   // ±10 % Schlachtglück, wie am Vulkan
   const won = attackerPower * (0.9 + o.rand() * 0.2) >= defenderPower * (0.9 + o.rand() * 0.2);
   const rates = lossRates(won, attackerPower, defenderPower);

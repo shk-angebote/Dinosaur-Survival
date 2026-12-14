@@ -104,7 +104,7 @@ import {
   postValidateBuild,
   postNestAttack,
   getPvpOverview,
-  postPvpAttack,
+  postPvpAttack, postPvpScout,
   postVolcanoAttack,
   postVolcanoLord,
   postVolcanoLordSkin,
@@ -2117,6 +2117,21 @@ class DinoMultiplayerBridge {
     if (!token) return { ok: false };
     try {
       return await postPvpAttack(payload, token);
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : undefined };
+    }
+  }
+
+  /** Spähtrupp losschicken; der Server nimmt das Fleisch und schreibt den Bericht. */
+  async scoutPlayer(targetUid: string): Promise<{ ok: boolean; error?: string }> {
+    await this.requestEconomySync();
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false };
+    try {
+      const res = await postPvpScout({ targetUid }, token);
+      // Die Kosten gleich im Lager zeigen
+      if (res.ok) await this.requestEconomySync();
+      return res;
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : undefined };
     }
