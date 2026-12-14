@@ -843,6 +843,9 @@ async function startServer() {
         'troop_revive',
       'teleport',
       'march_boost',
+      'shield_buy',
+      'shield_use',
+      'shield_spy',
       'shop_buy',
       'support_bonfire',
         'gift_redeem',
@@ -923,6 +926,7 @@ async function startServer() {
             }
             return false;
           },
+          targetShieldUntil: type === 'shield_spy' ? worldStore.settlements.get(String(body.targetId ?? '').slice(0, 128))?.shieldUntil : undefined,
           allowTestShop: testShopAllowed(),
           allowAdminGiftCodes: process.env.NODE_ENV !== 'production' || process.env.ENABLE_ADMIN_GIFT_CODES === 'true',
         },
@@ -935,6 +939,14 @@ async function startServer() {
         worldStore.schedulePersist();
         syncRallyMarches(Date.now());
         shortenPublicMarch(identity.uid, String(body.expeditionId ?? '').slice(0, 120), MARCH_BOOSTS[String(body.itemId)] ?? 0);
+      }
+      // Feuerwall auf der Karte für alle aktualisieren
+      if ((type === 'shield_use' || type === 'shield_spy') && result.response.ok) {
+        const own = worldStore.settlements.get(identity.uid);
+        if (own && (own.shieldUntil ?? 0) !== (result.ledger.shieldUntil ?? 0)) {
+          worldStore.upsertSettlement(own);
+          broadcast({ type: 'world:settlement', payload: worldStore.settlements.get(identity.uid)! });
+        }
       }
       if (type === 'teleport' && result.response.ok) {
         const moved: WorldSettlementDTO = { ...worldStore.settlements.get(identity.uid)!, ...target, chunkKey: getChunkKey(target.tileX, target.tileY), updatedAt: Date.now() };
@@ -1156,7 +1168,8 @@ async function startServer() {
       resetVersion: CLEAN_START_RESET_VERSION,
     };
     worldStore.upsertSettlement(dto);
-    broadcast({ type: 'world:settlement', payload: dto });
+    // Gespeicherte Fassung senden: dort steht der Feuerwall (shieldUntil) mit drin
+    broadcast({ type: 'world:settlement', payload: worldStore.settlements.get(verifiedUid)! });
     const memberAlliance = worldStore.getAllianceByUid(verifiedUid);
     if (memberAlliance) {
       const updatedAli = worldStore.upsertAlliance(memberAlliance);

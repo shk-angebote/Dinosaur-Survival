@@ -14,6 +14,7 @@ import { clampMapCenter } from '../worldCameraBounds';
 import { tm } from '../shared/mailI18n';
 import { watchTranslation } from '../shared/domI18n';
 import { isSettlementActionAvailable } from '../shared/settlementActions';
+import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules';
 import { rallyTroopDelta } from '../shared/rallyReturn';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
@@ -750,6 +751,14 @@ export function initGameRuntime(hooks = {}) {
             desc: 'Verkürzt laufenden Bau, Forschung, Truppen-Ausbildung oder Heilung um 15 Minuten.',
             actionType: 'speedup'
           },
+          ...Object.entries(SHIELD_ITEMS).map(([id, s]) => ({
+            id,
+            name: `Feuerwall-Schild (${s.label})`,
+            category: 'boosts',
+            accent: '#f97316',
+            desc: '',
+            actionType: 'shield'
+          })),
           {
             id: 'teleportItem',
             name: 'Siedlungs-Teleport',
@@ -1356,6 +1365,7 @@ export function initGameRuntime(hooks = {}) {
             teleportItem: 0,
             march_boost_25: 0,
             march_boost_50: 0,
+            ...Object.fromEntries(Object.keys(SHIELD_ITEMS).map((id) => [id, 0])),
             shamanTotem: 0,
             amethystSmall: 0,
             amethystLarge: 0,
@@ -2782,6 +2792,54 @@ export function initGameRuntime(hooks = {}) {
           return dm.sendEconomyCommand({ ...command, vipBuildSpeedPct: vipPct, freeFinishSec: freeSec }, onResponse);
         }
 
+        // Feuerwall-Schild: Kauf, Aktivierung und Restzeit kommen vom Server
+        function getOwnShieldUntil() {
+          const uid = window.DinoMultiplayer?.getSession?.()?.uid;
+          const own = (mpWorld.settlements || []).find((s) => s && s.uid === uid);
+          return Number(own && own.shieldUntil !== undefined ? own.shieldUntil : state.shieldUntil) || 0;
+        }
+
+        function shieldStatusText() {
+          const left = shieldRemainingMs(getOwnShieldUntil(), gameNow());
+          return left > 0 ? t('shield.active', { time: fmtDuration(left / 1000) }) : '';
+        }
+
+        function runShieldCommand(type, itemId) {
+          if (buildCommandBusy) return;
+          if (!isServerManaged()) {
+            showToast('Server nicht erreichbar. Bitte erneut versuchen.', 'err');
+            return;
+          }
+          buildCommandBusy = true;
+          runServerCommand({ type, itemId }, (resp) => {
+            if (!resp.ok) return;
+            if (resp.sapphiresSpent) state.sapphires = Math.max(0, getSapphireBalance() - Number(resp.sapphiresSpent));
+            state.inventory[itemId] = (resp.inventory && resp.inventory[itemId]) || 0;
+            applyServerEconomy(resp);
+          })
+            .then((resp) => {
+              if (!resp.ok) {
+                SoundFX.play('error');
+                showToast(describeCommandError(resp), 'err');
+                return;
+              }
+              SoundFX.play('complete');
+              const name = getInventoryItemDisplay({ id: itemId }).name;
+              showToast(type === 'shield_buy' ? t('shield.bought', { name }) : t('shield.activated', { time: fmtDuration(shieldRemainingMs(resp.shieldUntil, gameNow()) / 1000) }), 'ok');
+            })
+            .finally(() => {
+              buildCommandBusy = false;
+              saveState({ localOnly: true });
+              renderAll();
+              renderInventoryTab();
+            });
+        }
+
+        setInterval(() => {
+          const el = document.querySelector('[data-shield-left]');
+          if (el) el.textContent = shieldStatusText();
+        }, 1000);
+
         // Tempo-Items: Knöpfe an der Marschkarte, nur wenn welche im Rucksack sind
         function renderBoostButtons(marchId) {
           if (!isServerManaged()) return '';
@@ -3149,6 +3207,7 @@ export function initGameRuntime(hooks = {}) {
         // Übernimmt Bauschleifen, Gebäudestufen und fertige Ausbauten vom Server (Antwort von Abgleich oder Befehl).
         function applyServerEconomy(resp) {
           if (!resp || !state) return;
+          if (typeof resp.shieldUntil === 'number') state.shieldUntil = resp.shieldUntil;
           // Shop: Käufe und Freigabe gehören dem Server
           if (resp.shopPurchases) state.shopPurchases = { ...resp.shopPurchases };
           if (typeof resp.shopEnabled === 'boolean') state.shopEnabled = resp.shopEnabled;
@@ -4238,6 +4297,10 @@ export function initGameRuntime(hooks = {}) {
             }
             heroSubTab = 'heroes';
             switchTab('heroes');
+            return;
+          }
+          if (itemDef.actionType === 'shield') {
+            if (have > 0) runShieldCommand('shield_use', itemDef.id);
             return;
           }
           if (itemDef.actionType === 'march_boost') {
@@ -10422,6 +10485,9 @@ export function initGameRuntime(hooks = {}) {
           if (itemId === 'march_boost_25' || itemId === 'march_boost_50') {
             return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>`;
           }
+          if (itemId.startsWith('shield_')) {
+            return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10Z"/><path d="M12 7c1 2.5 3.5 3.5 3.5 6.2a3.5 3.5 0 0 1-7 0c0-1.3.7-2.2 1.4-2.9.2 1 .7 1.5 1.3 1.7C10.8 10.200000000000001 11.2 8.5 12 7Z"/></svg>`;
+          }
           if (itemId === 'shamanTotem') {
             return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M7 6h10l-1.5 4h-7L7 6Z"/><path d="M6 12h12"/><path d="M8 16h8l-1 4H9l-1-4Z"/><circle cx="10" cy="8" r="0.8" fill="${color}"/><circle cx="14" cy="8" r="0.8" fill="${color}"/></svg>`;
           }
@@ -13856,7 +13922,7 @@ export function initGameRuntime(hooks = {}) {
           } else {
             const tabCategoryMap = {
               resources: (it) => it.category === 'resources',
-              boosts: (it) => it.actionType === 'speedup' || it.actionType === 'march_boost',
+              boosts: (it) => it.actionType === 'speedup' || it.actionType === 'march_boost' || it.actionType === 'shield',
               bonus: (it) =>
                 it.id === 'teleportItem' ||
                 it.id === 'shamanTotem' ||
@@ -14010,6 +14076,7 @@ export function initGameRuntime(hooks = {}) {
                         <span>${itLoc.name}</span>
                         <span class="rk-dock-badge mono">×${fmtNum(qty)}</span>
                       </div>
+                      ${it.actionType === 'shield' ? `<div style="color:#fb923c;font-size:12px;font-weight:700;" data-shield-left>${shieldStatusText()}</div>` : ''}
                       <div class="rk-dock-sub">
                         ${itLoc.desc}
                         ${
@@ -14023,6 +14090,7 @@ export function initGameRuntime(hooks = {}) {
                       <button type="button" class="rk-dock-btn primary" data-inv-use="${it.id}" ${qty > 0 || alwaysClickable ? '' : 'disabled'}>
                         ${isGearChestLocked ? `🔒 SF ${gearChestReqLv}` : t('inventory.use')}
                       </button>
+                      ${it.actionType === 'shield' ? `<button type="button" class="rk-dock-btn secondary" data-shield-buy="${it.id}">${t('shield.buy', { cost: fmtNum(SHIELD_ITEMS[it.id].sapphires) })}</button>` : ''}
                       ${
                         canUseMultiple
                           ? `<button type="button" class="rk-dock-btn secondary" data-inv-use-all="${it.id}">${t('inventory.useAll', { count: Math.min(qty, 10) })}</button>`
@@ -17185,7 +17253,8 @@ export function initGameRuntime(hooks = {}) {
               wy: home.wy,
               bonfireLevel: state.buildings.bonfire.level,
               tribeName: (mpWorld.session && mpWorld.session.tribeName) || 'Meine Siedlung',
-              skinId: getEffectiveSettlementSkinId()
+              skinId: getEffectiveSettlementSkinId(),
+              shieldUntil: getOwnShieldUntil()
             }
           ];
           const footprintHalf = SETTLEMENT_FOOTPRINT_SIZE / 2;
@@ -17198,7 +17267,8 @@ export function initGameRuntime(hooks = {}) {
               wx: Number(pl.tileX) + footprintHalf,
               wy: Number(pl.tileY) + footprintHalf,
               bonfireLevel: Number(pl.bonfireLevel) || 1,
-              tribeName: pl.tribeName || 'Fremdstamm'
+              tribeName: pl.tribeName || 'Fremdstamm',
+              shieldUntil: Number(pl.shieldUntil) || 0
             });
           }
 
@@ -24196,6 +24266,11 @@ export function initGameRuntime(hooks = {}) {
               useInventoryItem(useAllBtn.dataset.invUseAll, true);
               return;
             }
+            const shieldBuyBtn = e.target.closest('[data-shield-buy]');
+            if (shieldBuyBtn) {
+              runShieldCommand('shield_buy', shieldBuyBtn.dataset.shieldBuy);
+              return;
+            }
             const useBtn = e.target.closest('[data-inv-use]');
             if (useBtn) {
               useInventoryItem(useBtn.dataset.invUse, false);
@@ -26943,6 +27018,14 @@ export function initGameRuntime(hooks = {}) {
           }
         }
 
+        // Feuerwall: geschützte Siedlungen lassen sich nicht ausspähen
+        if (kindAction === "scout") {
+          const known = (mpWorld.settlements || []).find((s) => s && s.uid === String(target.uid));
+          if (shieldRemainingMs(known && known.shieldUntil, gameNow()) > 0) {
+            return { ok: false, message: t('shield.targetProtected') };
+          }
+        }
+
         const now = gameNow();
         const homePos = getHomePos();
         const travelSec = calcSettlementActionTravelSec({ target, homePos, action: kindAction });
@@ -26989,6 +27072,24 @@ export function initGameRuntime(hooks = {}) {
           travelSec,
           outcome: null
         });
+
+        // Der Server prüft den Feuerwall des Ziels und löscht beim Spähen den eigenen
+        if (kindAction === "scout" && isServerManaged()) {
+          const hadShield = shieldRemainingMs(getOwnShieldUntil(), now) > 0;
+          void runServerCommand({ type: "shield_spy", targetId: String(target.uid) }, (resp) => {
+            if (resp.ok) applyServerEconomy(resp);
+          }).then((resp) => {
+            if (resp.ok) {
+              if (hadShield) showToast(t("shield.lost"), "info");
+            } else if (resp.code === "target_shielded") {
+              state.worldMarches = state.worldMarches.filter((m) => m.id !== marchId);
+              window.DinoMultiplayer.completeMarch(marchId);
+              showToast(t("shield.targetProtected"), "err");
+              saveState();
+              renderAll();
+            }
+          });
+        }
 
         if (window.DinoMultiplayer && typeof window.DinoMultiplayer.broadcastMarch === "function") {
           void window.DinoMultiplayer.broadcastMarch({

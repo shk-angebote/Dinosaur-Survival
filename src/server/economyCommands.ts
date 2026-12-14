@@ -6,6 +6,7 @@
  * Gebäudestufen, Voraussetzungen, Bauschleifen, Kosten und Bauzeit. Fertige Ausbauten schließt der Server
  * nach Serverzeit ab, auch wenn der Spieler offline war.
  */
+import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules.ts';
 import { ASH_ITEM, grantExpeditionAsh } from '../shared/volcanicAsh.ts';
 import { computeSpeedupExcessRefund } from '../shared/speedupRefund.ts';
 import type {
@@ -103,6 +104,8 @@ export const SECOND_BUILD_QUEUE_SAPPHIRE_COST = 1500;
 export const SECOND_BUILD_QUEUE_DURATION_MS = 72 * 60 * 60 * 1000;
 
 export interface CommandContext {
+  /** Nur shield_spy: Schild des ausgespähten Ziels. */
+  targetShieldUntil?: number;
   /** Beschleunigung der Bauzeit durch VIP in Prozent (vorläufig vom Browser gemeldet, wird mit M3c Serverwert). */
   vipBuildSpeedPct?: number;
   /** Zeit in Sekunden, unter der ein Ausbau kostenlos sofort fertig wird (Standard 30, VIP mehr). */
@@ -329,6 +332,7 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
     build: structuredClone(ledger.build || emptyBuildState()),
     buildings: structuredClone(ledger.buildings),
     sapphires: ledger.sapphires,
+    shieldUntil: ledger.shieldUntil ?? 0,
     ...(ledger.inventory ? { inventory: { ...ledger.inventory } } : {}),
     ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
     ...(ledger.shopPurchases ? { shopPurchases: { ...ledger.shopPurchases } } : {}),
@@ -1392,6 +1396,35 @@ function runEconomyCommand(
     }
     if (!done) return reject(ledger, completed, nowMs, 'no_march', 'Dieser Marsch ist nicht (mehr) unterwegs.');
     ledger.inventory[itemId] = have - 1;
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
+  if (command.type === 'shield_buy' || command.type === 'shield_use') {
+    const itemId = typeof command.itemId === 'string' && Object.hasOwn(SHIELD_ITEMS, command.itemId) ? command.itemId : null;
+    if (!itemId) return reject(ledger, completed, nowMs, 'invalid_item', 'Unbekannter Schutzschild.');
+    if (!ledger.inventory) return reject(ledger, completed, nowMs, 'no_item', 'Kein Schutzschild im Rucksack.');
+    const shield = SHIELD_ITEMS[itemId];
+    const have = ledger.inventory[itemId] || 0;
+    if (command.type === 'shield_buy') {
+      const sapphires = ledger.sapphires ?? 0;
+      if (sapphires < shield.sapphires) return reject(ledger, completed, nowMs, 'sapphires', 'Nicht genügend Saphire.');
+      ledger.sapphires = sapphires - shield.sapphires;
+      ledger.inventory[itemId] = have + 1;
+      return { ledger, response: { ...snapshot(ledger, completed, nowMs), sapphiresSpent: shield.sapphires } };
+    }
+    if (have < 1) return reject(ledger, completed, nowMs, 'no_item', 'Kein Schutzschild im Rucksack.');
+    ledger.inventory[itemId] = have - 1;
+    // Ein zweites Schild verlängert die Restzeit
+    ledger.shieldUntil = Math.max(nowMs, ledger.shieldUntil ?? 0) + shield.seconds * 1000;
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
+  // Spähen: geschützte Ziele sind tabu, und wer selbst späht, verliert seinen Schild
+  if (command.type === 'shield_spy') {
+    if (shieldRemainingMs(ctx.targetShieldUntil, nowMs) > 0) {
+      return reject(ledger, completed, nowMs, 'target_shielded', 'Die Siedlung ist durch einen Feuerwall geschützt.');
+    }
+    delete ledger.shieldUntil;
     return { ledger, response: snapshot(ledger, completed, nowMs) };
   }
 

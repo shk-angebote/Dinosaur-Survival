@@ -1,3 +1,4 @@
+import { animateFirewall, buildFirewall } from './services/firewallModel';
 import { NEST_SPOTS } from './shared/nestSpots';
 import {
   type MarchCreature,
@@ -66,6 +67,8 @@ export interface WorldMapSettlementItem {
   bonfireLevel: number;
   tribeName: string;
   skinId?: string;
+  /** Feuerwall um die Siedlung bis (Serverzeit, ms). */
+  shieldUntil?: number;
 }
 
 export interface WorldMapNodeItem {
@@ -1272,6 +1275,8 @@ interface SettlementEntry {
   skinParticles: SkinnedSettlementParticle[] | null;
   hitMesh: THREE.Mesh;
   baseScale: number;
+  firewall: THREE.Group | null;
+  shieldUntil: number;
 }
 
 interface SingleRunningRaptorRig {
@@ -2949,10 +2954,13 @@ class WorldMap3DController implements WorldMap3DAPI {
           skinPivot: built.skinPivot || null,
           skinParticles: built.skinParticles || null,
           hitMesh,
-          baseScale: 1
+          baseScale: 1,
+          firewall: null,
+          shieldUntil: 0
         };
         this.settlementEntries.set(key, entry);
       }
+      entry.shieldUntil = Number(s.shieldUntil) || 0;
       entry.root.position.set(s.wx - HALF_WORLD, 0, s.wy - HALF_WORLD);
       entry.baseScale = Math.min(1.26, 1 + Math.max(0, bfLevel - 1) * 0.012 + epicTier * 0.022);
     }
@@ -3487,6 +3495,16 @@ class WorldMap3DController implements WorldMap3DAPI {
       const flick = 0.9 + Math.sin(t * 9.5 + idx * 1.7) * 0.12 + Math.cos(t * 15.2 + idx) * 0.06;
       entry.flame.scale.set(1, flick, 1);
       entry.flame.rotation.y = t * 1.4 + idx;
+      const shielded = entry.shieldUntil > gameNow();
+      if (shielded && !entry.firewall) {
+        // Gezeichnete Skins sind breiter als die Basis-Siedlung, der Ring liegt jeweils direkt außen an
+        entry.firewall = entry.skinPivot ? buildFirewall(2.05, 1.45) : buildFirewall(1.62 + entry.epicTier * 0.07);
+        entry.root.add(entry.firewall);
+      }
+      if (entry.firewall) {
+        entry.firewall.visible = shielded;
+        if (shielded) animateFirewall(entry.firewall, t);
+      }
       if (entry.orbitGroup) {
         entry.orbitGroup.rotation.y = t * 0.95 + idx;
       }

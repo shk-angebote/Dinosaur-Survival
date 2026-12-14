@@ -208,6 +208,7 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   if (Number.isFinite(Number(r.sapphires)) && Number(r.sapphires) >= 0) ledger.sapphires = Math.floor(Number(r.sapphires));
   const inv = sanitizeInventory(r.inventory);
   if (inv) ledger.inventory = inv;
+  if (Number.isFinite(Number(r.shieldUntil)) && Number(r.shieldUntil) > 0) ledger.shieldUntil = Number(r.shieldUntil);
   const vipS = sanitizeVip(r.vip);
   if (vipS) ledger.vip = vipS;
   const dailyS = sanitizeDaily(r.daily);
@@ -685,6 +686,7 @@ export function reconcileEconomy(
     ...(finalHeroes ? { heroes: structuredClone(finalHeroes) } : {}),
     ...(finalGear ? { gear: structuredClone(finalGear) } : {}),
     ...(pendingKept ? { pendingCredits: { ...pendingKept } } : {}),
+    ...(prev.shieldUntil ? { shieldUntil: prev.shieldUntil } : {}),
   };
 
   applyVipInput(ledger);

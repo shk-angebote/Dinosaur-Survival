@@ -139,6 +139,8 @@ export interface EconomyLedgerDTO {
   sapphires?: number;
   /** Gegenstände im Rucksack (M3b). Fehlt bei alten Büchern, dann wird der Bestand einmalig übernommen. */
   inventory?: Record<string, number>;
+  /** Feuerwall-Schutzschild: Ende in Serverzeit (ms). */
+  shieldUntil?: number;
   /** VIP-Konto (M3c). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
   vip?: VipAccountDTO;
   /** Feuerfürst-Skin ausgewählt; setzt der Server bei jedem Zugriff aus dem Vulkan-Stand. */
@@ -318,6 +320,9 @@ export type EconomyCommandType =
   | 'troop_heal_speedup_sapphires'
   | 'troop_revive'
   | 'teleport'
+  | 'shield_buy'
+  | 'shield_use'
+  | 'shield_spy'
   | 'march_boost'
   | 'shop_buy'
   | 'support_bonfire'
@@ -412,6 +417,7 @@ export interface CompletedBuildDTO {
 }
 
 export interface EconomyCommandResponse {
+  shieldUntil?: number;
   shopPurchases?: Record<string, number>;
   ok: boolean;
   error?: string;
@@ -572,6 +578,8 @@ export interface WorldSettlementDTO {
   chunkKey: string;
   updatedAt: number;
   resetVersion?: string;
+  /** Feuerwall um die Siedlung bis (Serverzeit, ms). Füllt der Server aus dem Wirtschaftsbuch. */
+  shieldUntil?: number;
 }
 
 export interface WorldMarchDTO {

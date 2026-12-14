@@ -511,6 +511,7 @@ export class PersistentWorldStore {
     this.settlements.set(dto.uid, {
       ...dto,
       resetVersion: dto.resetVersion || CLEAN_START_RESET_VERSION,
+      shieldUntil: this.economyLedgers.get(dto.uid)?.shieldUntil ?? 0,
     });
     this.schedulePersist();
   }

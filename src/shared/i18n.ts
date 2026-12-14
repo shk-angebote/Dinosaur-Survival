@@ -6502,6 +6502,12 @@ export function getInventoryItemDisplay(
     };
   }
 
+  const shield = /^shield_(30m|1h|8h|12h|24h|72h)$/.exec(id);
+  if (shield) {
+    const d = shield[1];
+    return { name: t('shield.name', { d }), shortLabel: t('shield.short', { d }), desc: t('shield.desc', { d }) };
+  }
+
   // Dynamic speedup_{target}_{1h|8h|24h}
   const match = /^speedup_(general|build|train|research|heal)_(1h|8h|24h)$/.exec(id);
   if (match) {
