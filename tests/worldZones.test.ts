@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { zoneAt, zoneOfArea, isZoneOpen, worldPhase, allianceBuildingRule, zoneStatus, testPhaseFrom } from '../src/shared/worldZones.ts';
+import { zoneAt, zoneOfArea, isZoneOpen, worldPhase, allianceBuildingRule, zoneStatus, testPhaseFrom, fogHalfSize } from '../src/shared/worldZones.ts';
 import { firstVolcanoBattleAt } from '../src/shared/volcanoSchedule.ts';
 
 const DAY = 86_400_000;
@@ -70,4 +70,10 @@ test('Testschalter WORLD_PHASE setzt die Phase, im Livebetrieb nie', () => {
   assert.equal(testPhaseFrom('4', false), null);
   assert.equal(testPhaseFrom(undefined, false), null);
   assert.deepEqual(zoneStatus(START, START, 3), { phase: 3, openZones: ['start', 'second', 'battle', 'volcano'], nextPhaseAt: null, test: true });
+});
+
+test('Nebelfläche: in Phase 1 ab dem 2. Gebiet, in Phase 2 ab dem Kampfbereich, in Phase 3 keine', () => {
+  assert.equal(fogHalfSize(['start']), 420);
+  assert.equal(fogHalfSize(['start', 'second']), 300);
+  assert.equal(fogHalfSize(['start', 'second', 'battle', 'volcano']), 0);
 });

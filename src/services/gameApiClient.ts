@@ -1,3 +1,4 @@
+import type { WorldZonesDTO } from '../shared/worldZones';
 import type { PvpIncomingDTO, PvpOwnAttackDTO } from '../shared/apiTypes.ts';
 import type { MailEntry } from '../shared/mailboxStore';
 import type {
@@ -295,6 +296,10 @@ export async function postMigrateGuest(
     },
     firebaseIdToken
   );
+}
+
+export async function fetchWorldZones(): Promise<WorldZonesDTO> {
+  return fetchJson('/api/v1/world/zones');
 }
 
 export async function fetchWorldState(): Promise<WorldStateResponse> {

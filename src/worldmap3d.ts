@@ -15,6 +15,8 @@ import { gameNow } from './game/gameClock';
 import * as THREE from 'three';
 import { BIOME_COLORS, biomeAt, hiddenPlants, scatterWorldPlants, type Biome, type WorldPlant } from './worldBiomes';
 import { buildLandscape, createGroundGeometry, createVolcanoSmoke, isWater, paintWater } from './worldLandscape';
+import { createZoneOverlay } from './worldZonesOverlay';
+import type { ZoneId } from './shared/worldZones';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   getMarchSkinById,
@@ -158,6 +160,8 @@ export interface WorldMapEntitiesPayload {
   allianceNodes?: WorldMapAllianceNodeItem[];
   allianceBuildGhost?: WorldMapAllianceBuildGhostState;
   marches?: WorldMapMarchItem[];
+  /** Offene Gebiete laut Server; fehlt, solange er noch nicht geantwortet hat. */
+  openZones?: ZoneId[];
 }
 
 export interface WorldMapPickResult {
@@ -1854,6 +1858,7 @@ class WorldMap3DController implements WorldMap3DAPI {
   private gridLineMajor: THREE.LineSegments | null = null;
   private gridLineMinor: THREE.LineSegments | null = null;
   private ghostGroup: THREE.Group | null = null;
+  private zoneOverlay: ReturnType<typeof createZoneOverlay> | null = null;
   private ghostFillMat: THREE.MeshBasicMaterial | null = null;
   private ghostBorderMat: THREE.LineBasicMaterial | null = null;
   private aliGhostGroup: THREE.Group | null = null;
@@ -2177,6 +2182,9 @@ class WorldMap3DController implements WorldMap3DAPI {
     });
     const groundMesh = new THREE.Mesh(geo, groundMat);
     scene.add(groundMesh);
+
+    this.zoneOverlay = createZoneOverlay();
+    scene.add(this.zoneOverlay.group);
 
     // Subtle warm volcanic border outline around the 1200×1200 continent
     const borderPts = [
@@ -2903,6 +2911,8 @@ class WorldMap3DController implements WorldMap3DAPI {
     if (!this.scene || !this.mats) return;
     const scene = this.scene;
     const mats = this.mats;
+
+    if (payload.openZones) this.zoneOverlay?.update(payload.openZones);
 
     // 1. Sync settlements (own + multiplayer) — rebuilds 3D Signalfeuer & village miniature whenever 5-level epicTier or active skin changes
     const activeSettleKeys = new Set<string>();

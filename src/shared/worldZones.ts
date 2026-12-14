@@ -80,3 +80,9 @@ export function allianceBuildingRule(zone: ZoneId, deadLand: boolean): AllianceB
   if (zone === 'second') return deadLand ? 'allowed' : 'needs_research';
   return 'never';
 }
+
+/** Halbe Kantenlänge des Nebels um die Kartenmitte; 0 = kein Nebel. Gesperrt ist immer das Innere. */
+export function fogHalfSize(openZones: ZoneId[]): number {
+  if (!openZones.includes('second')) return ZONE_HALF_SIZE.second;
+  return openZones.includes('battle') ? 0 : ZONE_HALF_SIZE.battle;
+}

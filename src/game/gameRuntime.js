@@ -19,6 +19,8 @@ import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules';
 import { rallyTroopDelta } from '../shared/rallyReturn';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
+import { fogHalfSize, isPointOpen, isZoneOpen, zoneOfArea } from '../shared/worldZones';
+import { fetchWorldZones } from '../services/gameApiClient';
 import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
 import { getWeatherAt } from '../shared/weather';
 import {
@@ -1563,6 +1565,8 @@ export function initGameRuntime(hooks = {}) {
         }
 
         // Gemeinsamer Multiplayer-Weltzustand (aus dem Node.js WebSocket-Server)
+        // Offene Gebiete der Weltkarte (vom Server); null, solange er noch nicht geantwortet hat
+        let worldZones = null;
         const mpWorld = {
           session: null,
           settlements: [],
@@ -1590,6 +1594,11 @@ export function initGameRuntime(hooks = {}) {
           if (foreign) {
             valid = false;
             blockedReason = `Gebiet der Allianz „${foreign.name}“ (nur Mitglieder)`;
+          }
+
+          if (worldZones && !isZoneOpen(zoneOfArea(anchorX, anchorY, size), worldZones.phase)) {
+            valid = false;
+            blockedReason = 'Dieses Gebiet liegt noch im Nebel.';
           }
 
           for (let dy = 0; dy < size; dy++) {
@@ -17442,6 +17451,7 @@ export function initGameRuntime(hooks = {}) {
               phase: volcanoState.phase,
               holderStatus: getVolcanoHolderStatus(volcanoState)
             },
+            openZones: worldZones ? worldZones.openZones : undefined,
             teleportGhost: {
               active: Boolean(teleportGhost.active),
               anchorX: teleportGhost.anchorX,
@@ -17666,7 +17676,7 @@ export function initGameRuntime(hooks = {}) {
             const info = getWorldNodeInfo(def.id);
             const nState = getWorldNodeState(def.id);
             const pos = getNodePos(def.id);
-            if (!info || !pos) continue;
+            if (!info || !pos || isInFog(pos.wx, pos.wy)) continue;
             const march = getActiveMarchForNode(def.id);
             const enemyOcc = getEnemyNodeOccupant(def.id);
             const depleted = nState.remaining <= 0 && !march;
@@ -17720,7 +17730,7 @@ export function initGameRuntime(hooks = {}) {
             const dState = getWorldDinoState(dDef.id);
             const sp = getDinoSpecies(dState.speciesId);
             const pos = getDinoPos(dDef.id);
-            if (!sp || !pos) continue;
+            if (!sp || !pos || isInFog(pos.wx, pos.wy)) continue;
             const march = getActiveMarchForDino(dDef.id);
             const respawning = dState.respawnAt > now && !march;
             const wx = pos.wx.toFixed(2);
@@ -17769,6 +17779,7 @@ export function initGameRuntime(hooks = {}) {
           }
 
           for (const n of mpWorld.nests || []) {
+            if (isInFog(n.x, n.y)) continue;
             markersHtml += `
               <button
                 class="wm-node is-dino is-boss"
@@ -17866,6 +17877,7 @@ export function initGameRuntime(hooks = {}) {
 
           // Allianz-Sammelstellen auf der Weltkarte
           for (const an of mpWorld.allianceNodes || []) {
+            if (isInFog(an.tileX, an.tileY)) continue;
             const resAccent = RESOURCE_COLORS[an.resource] || '#fbbf24';
             const ownerCol = an.ownerEmblemColor || resAccent;
             const isOwnNode = Boolean(myAliLive && an.ownerAllianceId === myAliLive.allianceId);
@@ -17906,6 +17918,12 @@ export function initGameRuntime(hooks = {}) {
             <circle cx="60" cy="60" r="15" fill="${vIsBattle ? 'rgba(249,115,22,0.34)' : 'rgba(56,189,248,0.18)'}" stroke="${vMiniRingColor}" stroke-width="1" />
             <circle cx="60" cy="60" r="6.5" fill="${vHolderStatus === 'own' ? '#22c55e' : '#ea580c'}" />
           `;
+          const fogHalf = worldZones ? fogHalfSize(worldZones.openZones) : 0;
+          if (fogHalf) {
+            const from = ((WORLD_GRID_COLS / 2 - fogHalf) * mScale).toFixed(1);
+            const side = (fogHalf * 2 * mScale).toFixed(1);
+            miniHtml += `<rect x="${from}" y="${from}" width="${side}" height="${side}" fill="#969ca6" fill-opacity="0.7" stroke="#f0f3f8" stroke-width="0.8" />`;
+          }
           // 15×15 Allianz-Gebiete auf der Minimap
           for (const ali of mpWorld.alliances || []) {
             const col = ali.emblemColor || '#ea580c';
@@ -18633,6 +18651,19 @@ export function initGameRuntime(hooks = {}) {
         const pvpReported = new Set();
 
         /** Holt eigene und eingehende Angriffe vom Server; er ist maßgeblich. */
+        async function refreshWorldZones() {
+          try {
+            worldZones = await fetchWorldZones();
+          } catch (err) {
+            console.warn('[zones] status not loaded', err);
+          }
+        }
+
+        /** Ob eine Stelle der Weltkarte noch im Nebel liegt. */
+        function isInFog(wx, wy) {
+          return Boolean(worldZones) && !isPointOpen(wx, wy, worldZones.phase);
+        }
+
         async function refreshPvp() {
           const resp = await window.DinoMultiplayer?.fetchPvp?.();
           if (!resp?.ok || !state) return;
@@ -25684,6 +25715,10 @@ export function initGameRuntime(hooks = {}) {
             if (isShellMounted() && state?.started) void refreshPvp();
           }, 10000);
           setInterval(renderPvpWarning, 1000);
+
+          // Offene Gebiete (Nebel): beim Start und dann jede Minute
+          void refreshWorldZones();
+          setInterval(() => void refreshWorldZones(), 60000);
 
           // Wirtschaftsbuch (M2b-2 Teil A): Abgleich mit dem Server alle ca. 10 s, noch ohne neue Gutschriften.
           if (typeof window.DinoMultiplayer.registerEconomyAdapter === 'function') {
