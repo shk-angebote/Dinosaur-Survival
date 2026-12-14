@@ -59,7 +59,7 @@ export const RallyBonusModal: React.FC<{ rally: RallyDTO | null; onClose: () => 
                   {p.heroNames?.length ? p.heroNames.map((n, i) => (i === 0 ? `★ ${n}` : n)).join(' · ') : <span className="text-stone-500">{tm('Ohne Helden', lang)}</span>}
                 </div>
                 <div className="mt-1 font-mono text-[11px] tabular-nums text-stone-400">
-                  🪃 {p.troops.slinger.toLocaleString('de-DE')} · 🪓 {p.troops.clubber.toLocaleString('de-DE')} · 🦖 {p.troops.rider.toLocaleString('de-DE')} · KK{' '}
+                  🏹 {p.troops.slinger.toLocaleString('de-DE')} · 🪓 {p.troops.clubber.toLocaleString('de-DE')} · 🦖 {p.troops.rider.toLocaleString('de-DE')} · KK{' '}
                   {p.power.toLocaleString('de-DE')}
                 </div>
               </div>

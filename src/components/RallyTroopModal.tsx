@@ -331,7 +331,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
               {totalAvailable.toLocaleString('de-DE')})
             </span>
             <div className="flex items-center gap-1.5">
-              <button
+              {target.type !== 'volcano' && <button
                 type="button"
                 disabled={totalAvailable <= 0}
                 onClick={applyCounterPriority}
@@ -339,7 +339,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                 title="Priorisiert Einheiten mit dem höchsten Konter-Bonus gegen dieses Ziel"
               >
                 ⚔ Konter-Fokus
-              </button>
+              </button>}
               {[
                 { label: '0%', val: 0 },
                 { label: '50%', val: 0.5 },
@@ -389,7 +389,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                         <span className="text-[11px] font-medium text-stone-400">
                           {meta.role}
                         </span>
-                        <span
+                        {target.type !== 'volcano' && <span
                           className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
                             isCounter
                               ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
@@ -399,7 +399,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                           }`}
                         >
                           +{mEntry.totalBonusPct}% Bonus · {mEntry.ratingLabel}
-                        </span>
+                        </span>}
                       </div>
                       <div className="mt-0.5 font-mono text-[11px] text-stone-400 tabular-nums">
                         {mEntry.unitBasePower} →{' '}

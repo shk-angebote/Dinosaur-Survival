@@ -48,7 +48,7 @@ function parseTarget(raw: Record<string, unknown> | null | undefined): RallyTarg
     ? t.rewardResources
     : {}) as Record<string, unknown>;
   const hpMax = Math.max(100, Math.round(Number(t.hpMax || 5000)));
-  const type = t.type === 'titan' || t.type === 'nest' ? t.type : 'dino_boss';
+  const type = t.type === 'titan' || t.type === 'nest' || t.type === 'volcano' ? t.type : 'dino_boss';
   return {
     targetId: sanitizeId(String(t.targetId || 'boss_unknown')) || 'boss_unknown',
     targetName: String(t.targetName || 'Dino-Boss').trim().slice(0, 64) || 'Dino-Boss',
@@ -81,6 +81,11 @@ function parseParticipant(raw: Record<string, unknown>): RallyParticipantDTO {
     power,
     joinedAt: Math.max(0, Math.floor(Number(raw.joinedAt || gameNow()))),
     claimed: Boolean(raw.claimed),
+    ...(Array.isArray(raw.heroIds) ? { heroIds: raw.heroIds.slice(0, 3).map(String) } : {}),
+    ...(Array.isArray(raw.heroNames) ? { heroNames: raw.heroNames.slice(0, 3).map((n) => String(n).slice(0, 28)) } : {}),
+    ...(Number(raw.skillPct) > 0 ? { skillPct: Number(raw.skillPct) } : {}),
+    ...(Number(raw.leadSkillPct) > 0 ? { leadSkillPct: Number(raw.leadSkillPct) } : {}),
+    ...(Number(raw.leadHeroPower) > 0 ? { leadHeroPower: Number(raw.leadHeroPower) } : {}),
     ...(raw.reserved === true ? { reserved: true } : {}),
     ...(Number(raw.travelMs) > 0 ? { travelMs: Math.floor(Number(raw.travelMs)) } : {}),
     ...(Number(raw.outCutMs) > 0 ? { outCutMs: Math.floor(Number(raw.outCutMs)) } : {}),
@@ -168,6 +173,7 @@ export function parseRallyDoc(id: string, d: Record<string, unknown>): RallyDTO 
     participants,
     battleResult: parseBattleResult(d.battleResult),
     ...(typeof d.bossSpawn === 'number' ? { bossSpawn: d.bossSpawn } : {}),
+    ...(d.volcanoBooked === true ? { volcanoBooked: true } : {}),
     ...(d.gatherTile && typeof d.gatherTile === 'object' ? { gatherTile: d.gatherTile as { tileX: number; tileY: number } } : {}),
   };
 }
