@@ -39,7 +39,7 @@ export function pvpDefenderMail(a: PvpAttackDTO, r: PvpResult): MailEntry {
     `${a.attackerName} hat deine Siedlung angegriffen (Kampfkraft ${num(r.attackerPower)} gegen ${num(r.defenderPower)}).`,
     `${num(sum(r.defenderLost))} deiner Soldaten wurden verletzt und liegen im Krankenzelt.`,
   ];
-  if (r.won) parts.push(lootLine(r), 'Ein Feuerwall schützt deine Siedlung für 1 Stunde.');
+  if (r.won) parts.push(lootLine(r), 'Ein Feuerwall schützt deine Siedlung für 10 Minuten.');
   return {
     ...base(a, 'defender'),
     title: r.won ? 'Deine Siedlung wurde geplündert' : 'Angriff auf deine Siedlung abgewehrt',

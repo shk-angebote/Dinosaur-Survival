@@ -10,7 +10,7 @@ export const PVP_SCOUT_COST = 20;
 /** Anteil des ungeschützten Bestands, den ein Sieger mitnimmt. */
 export const PVP_LOOT_SHARE = 0.25;
 /** Kostenloser Feuerwall nach einer verlorenen Verteidigung. */
-export const PVP_DEFEAT_SHIELD_MS = 60 * 60 * 1000;
+export const PVP_DEFEAT_SHIELD_MS = 10 * 60 * 1000;
 
 const CARRY = { hero: 55, slinger: 8, clubman: 11, dinorider: 18 };
 const KEYS = ['meat', 'wood', 'stone', 'fur'] as const;

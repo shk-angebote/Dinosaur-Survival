@@ -93,7 +93,7 @@ test('Sieg: Ankunft bucht beim Verteidiger, Heimkehr beim Angreifer', () => {
   const arrived = tickPvp(ctx, T0 + 60_000);
   const def = ledgers.get('b');
   assert.deepEqual(arrived.shielded, ['b']);
-  assert.equal(def.shieldUntil, T0 + 60_000 + HOUR);
+  assert.equal(def.shieldUntil, T0 + 60_000 + 10 * 60_000, 'nach einer Niederlage 10 Minuten Schutz');
   assert.ok(def.pendingDebits.meat > 0);
   assert.equal(def.troops.pending[0].mode, 'infirmary');
   assert.ok(def.troops.pending[0].troops.slinger > 0);

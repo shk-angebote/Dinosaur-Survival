@@ -12,7 +12,7 @@ Freigegeben am 14.12.2026. Alles entscheidet der Server, der Browser zeigt nur a
 | Verluste Angreifer | Als Strafe fällt immer ein Teil: bis gleich stark die Hälfte der Verluste, danach weniger, ab fünffacher Überlegenheit niemand. Der Rest ins Krankenzelt, bei voller Belegung Tote |
 | Verluste Verteidiger | Nur Verwundete, keine Toten |
 | Beute | Bei Sieg ein Viertel von dem, was der Tresor nicht schützt, begrenzt durch die Tragkraft der überlebenden Truppen |
-| Nach einer Niederlage | Der Verteidiger erhält 1 Stunde kostenlosen Feuerwall |
+| Nach einer Niederlage | Der Verteidiger erhält 10 Minuten kostenlosen Feuerwall |
 | Schild des Angreifers | Erlischt, sobald er angreift |
 | Schild während eines Anmarschs | Die Angreifer kehren ohne Kampf um |
 | Umzug des Verteidigers während des Anmarschs | Ebenfalls Umkehr ohne Kampf |
