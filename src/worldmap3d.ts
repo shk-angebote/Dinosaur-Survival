@@ -1166,175 +1166,20 @@ function buildWildDinoModel(accentHex: string, speciesId: string, mats: WorldMat
 }
 
 const BOSS_SIZE_FACTOR = 1.9; // Bosse sind so viel größer als normale Dinos
-type DinoRenderMode = 'procedural' | 'trex_2d_fallback' | 'trex_glb' | 'own_glb';
+type DinoRenderMode = 'procedural' | 'own_glb';
 
 /**
  * Generates a crisp 256×256 transparent canvas texture rendering the game's canonical
  * 2D T-Rex sprite silhouette so fallback rendering works synchronously without WebGL/GLB failure.
  */
-function createTrexFallbackSpriteTexture(maxAniso: number): THREE.CanvasTexture {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.clearRect(0, 0, size, size);
-
-    // Subtle volcanic dark-basalt emblem halo behind the T-Rex silhouette for terrain readability
-    const radial = ctx.createRadialGradient(128, 134, 18, 128, 134, 108);
-    radial.addColorStop(0, 'rgba(34, 15, 13, 0.88)');
-    radial.addColorStop(0.68, 'rgba(26, 12, 11, 0.62)');
-    radial.addColorStop(0.9, 'rgba(239, 68, 68, 0.28)');
-    radial.addColorStop(1, 'rgba(239, 68, 68, 0)');
-    ctx.fillStyle = radial;
-    ctx.beginPath();
-    ctx.arc(128, 134, 108, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Subtle forged ember rim ring
-    ctx.save();
-    ctx.strokeStyle = 'rgba(248, 113, 113, 0.62)';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.arc(128, 134, 92, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    // Canonical T-Rex 2D SVG silhouette (matching worldHuntAndCombat.js getDinoIconSVG('tyrannosaurus'))
-    ctx.save();
-    ctx.translate(32, 34);
-    ctx.scale(8.0, 8.0);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    const bodyPath = new Path2D('M2 17c4-1 6-5 9-5l3-6h6l1 3-3 1 2 2-4 1-1 4-3 1');
-    const legsPath = new Path2D('M10 15v5M14 15l2 5');
-    const eyePath = new Path2D('M16 8h1');
-
-    // Filled dark-crimson predator body + warm ember highlight stroke
-    ctx.fillStyle = 'rgba(127, 29, 29, 0.78)';
-    ctx.fill(bodyPath);
-
-    ctx.shadowColor = 'rgba(239, 68, 68, 0.72)';
-    ctx.shadowBlur = 2.2;
-    ctx.strokeStyle = '#f87171';
-    ctx.lineWidth = 2.15;
-    ctx.stroke(bodyPath);
-    ctx.stroke(legsPath);
-
-    // Bright apex predator eye gleam
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = '#fde68a';
-    ctx.lineWidth = 2.2;
-    ctx.stroke(eyePath);
-    ctx.restore();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = maxAniso;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.needsUpdate = true;
-  return tex;
-}
-
 /**
  * Ground-anchored 2D T-Rex sprite fallback used automatically on the 3D world map
  * whenever /assets/models/dinosaur.glb is unavailable, loading, or fails to parse.
  */
-function buildTrex2DSpriteFallback(
-  accentHex: string,
-  texture: THREE.Texture,
-  mats: WorldMats
-): { group: THREE.Group; fallbackPivot: THREE.Group } {
-  const g = new THREE.Group();
-  const camPitch = Math.atan2(FIXED_CAM_DIR.y, FIXED_CAM_DIR.z);
-
-  // Soft dark elliptical contact shadow anchored at world tile center (0, 0, 0)
-  const contactShadow = new THREE.Mesh(new THREE.CircleGeometry(1.24, 24), mats.shadowDisc);
-  contactShadow.rotation.x = -Math.PI / 2;
-  contactShadow.scale.set(1.12, 0.86, 1);
-  contactShadow.position.set(0, 0.04, 0.04);
-  contactShadow.renderOrder = 1;
-  g.add(contactShadow);
-
-  // Crimson apex ground ring aligned to tile anchor
-  const ringMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(accentHex || '#dc2626'),
-    transparent: true,
-    opacity: 0.62,
-    side: THREE.DoubleSide,
-    depthWrite: false
-  });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.02, 1.24, 24), ringMat);
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.055;
-  g.add(ring);
-
-  // Bottom-anchored camera-facing 2D sprite plane (no skew, no mirroring)
-  const fallbackPivot = new THREE.Group();
-  fallbackPivot.position.set(0, 0.05, 0.04);
-  g.add(fallbackPivot);
-
-  const spriteSize = 2.45;
-  const planeGeo = new THREE.PlaneGeometry(spriteSize, spriteSize);
-  planeGeo.translate(0, spriteSize * 0.44, 0);
-  const spriteMat = new THREE.MeshBasicMaterial({
-    map: texture,
-    transparent: true,
-    alphaTest: 0.06,
-    depthWrite: true
-  });
-  const spriteMesh = new THREE.Mesh(planeGeo, spriteMat);
-  spriteMesh.rotation.x = -camPitch;
-  spriteMesh.renderOrder = 3;
-  fallbackPivot.add(spriteMesh);
-
-  return { group: g, fallbackPivot };
-}
-
 /**
  * Wraps a cloned GLB T-Rex instance with a grounded shadow disc and apex territory ring
  * so the 3D model sits flush on the world tile at local (0, 0, 0).
  */
-function buildTrexGlbVisual(
-  template: NormalizedTrexTemplate,
-  accentHex: string,
-  mats: WorldMats
-): { group: THREE.Group; mixer: THREE.AnimationMixer | null } {
-  const g = new THREE.Group();
-
-  const shadowRadius = Math.max(1.12, template.footprintRadius * 1.16);
-  const contactShadow = new THREE.Mesh(new THREE.CircleGeometry(shadowRadius, 24), mats.shadowDisc);
-  contactShadow.rotation.x = -Math.PI / 2;
-  contactShadow.scale.set(1.12, 0.88, 1);
-  contactShadow.position.set(0, 0.04, 0.04);
-  contactShadow.renderOrder = 1;
-  g.add(contactShadow);
-
-  const ringInner = Math.max(1.04, template.footprintRadius * 0.96);
-  const ringMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(accentHex || '#dc2626'),
-    transparent: true,
-    opacity: 0.56,
-    side: THREE.DoubleSide,
-    depthWrite: false
-  });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(ringInner, ringInner + 0.22, 24), ringMat);
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.055;
-  g.add(ring);
-
-  const instance = createTrexModelInstance(template);
-  // Natural isometric three-quarter profile facing toward the viewer without mirroring
-  instance.group.rotation.y = Math.PI * 0.22;
-  g.add(instance.group);
-
-  return { group: g, mixer: instance.mixer };
-}
-
 function buildOwnDinoVisual(
   template: OwnDinoTemplate,
   accentHex: string,
@@ -1376,9 +1221,8 @@ function disposeDinoVisualRoot(
   sharedShadowMat: THREE.Material,
   sharedSpriteTex: THREE.Texture | null
 ): void {
-  if (renderMode === 'trex_glb' || renderMode === 'own_glb') {
-    if (renderMode === 'trex_glb') releaseTrexModelInstance(mixer);
-    else releaseOwnDinoInstance(mixer);
+  if (renderMode === 'own_glb') {
+    releaseOwnDinoInstance(mixer);
     // Dispose only the local shadow/ring meshes added around the shared GLB clone
     for (const child of visualRoot.children) {
       if (child instanceof THREE.Mesh) {
@@ -2013,7 +1857,6 @@ class WorldMap3DController implements WorldMap3DAPI {
   private clearingKey = '';
   private settlementSkinTextures = new Map<string, THREE.Texture>();
   private skinTextureLoader = new THREE.TextureLoader();
-  private trexFallbackTexture: THREE.Texture | null = null;
   private maxAniso = 4;
   private nodeEntries = new Map<string, NodeEntry>();
   private dinoEntries = new Map<string, DinoEntry>();
@@ -2120,11 +1963,6 @@ class WorldMap3DController implements WorldMap3DAPI {
       this.lastTime = performance.now();
 
       // Non-blocking preload of dinosaur models
-      void loadTrexModelTemplate(maxAniso).then((tpl) => {
-        if (tpl && this.initialized) {
-          this.upgradeTrexEntriesToGlb(tpl);
-        }
-      });
       for (const id of Object.keys(MARCH_CREATURES)) if (isMarchCreatureId(id)) void loadMarchCreature(id);
       for (const speciesId of Object.keys(OWN_DINO_MODELS)) {
         void loadOwnDinoTemplate(speciesId).then((tpl) => {
@@ -2140,13 +1978,6 @@ class WorldMap3DController implements WorldMap3DAPI {
     }
   }
 
-  private getTrexFallbackTexture(): THREE.Texture {
-    if (!this.trexFallbackTexture) {
-      this.trexFallbackTexture = createTrexFallbackSpriteTexture(this.maxAniso);
-    }
-    return this.trexFallbackTexture;
-  }
-
 
 
   private buildDinoVisual(
@@ -2159,25 +1990,6 @@ class WorldMap3DController implements WorldMap3DAPI {
     mixer: THREE.AnimationMixer | null;
     fallbackPivot: THREE.Group | null;
   } {
-    if (speciesId === 'tyrannosaurus') {
-      const tpl = getCachedTrexModelTemplate();
-      if (tpl) {
-        const glbBuilt = buildTrexGlbVisual(tpl, accentHex, mats);
-        return {
-          visualRoot: glbBuilt.group,
-          renderMode: 'trex_glb',
-          mixer: glbBuilt.mixer,
-          fallbackPivot: null
-        };
-      }
-      const fallbackBuilt = buildTrex2DSpriteFallback(accentHex, this.getTrexFallbackTexture(), mats);
-      return {
-        visualRoot: fallbackBuilt.group,
-        renderMode: 'trex_2d_fallback',
-        mixer: null,
-        fallbackPivot: fallbackBuilt.fallbackPivot
-      };
-    }
     if (OWN_DINO_MODELS[speciesId]) {
       const tpl = getCachedOwnDinoTemplate(speciesId);
       if (tpl) {
@@ -2196,34 +2008,6 @@ class WorldMap3DController implements WorldMap3DAPI {
       mixer: null,
       fallbackPivot: null
     };
-  }
-
-  private upgradeTrexEntriesToGlb(template: NormalizedTrexTemplate): void {
-    if (!this.mats) return;
-    const mats = this.mats;
-    let upgraded = false;
-    for (const entry of this.dinoEntries.values()) {
-      if (entry.speciesId !== 'tyrannosaurus' || entry.renderMode === 'trex_glb') continue;
-      entry.root.remove(entry.visualRoot);
-      disposeDinoVisualRoot(
-        entry.visualRoot,
-        entry.renderMode,
-        entry.mixer,
-        mats.shadowDisc,
-        this.trexFallbackTexture
-      );
-      const glbBuilt = buildTrexGlbVisual(template, entry.accent, mats);
-      entry.root.rotation.y = 0;
-      entry.root.add(glbBuilt.group);
-      entry.visualRoot = glbBuilt.group;
-      entry.renderMode = 'trex_glb';
-      entry.mixer = glbBuilt.mixer;
-      entry.fallbackPivot = null;
-      upgraded = true;
-    }
-    if (upgraded && this.visible && this.renderer && this.scene && this.camera) {
-      this.renderer.render(this.scene, this.camera);
-    }
   }
 
   private upgradeOwnDinoEntriesToGlb(speciesId: string, template: OwnDinoTemplate): void {
@@ -3253,7 +3037,7 @@ class WorldMap3DController implements WorldMap3DAPI {
           entry.renderMode,
           entry.mixer,
           mats.shadowDisc,
-          this.trexFallbackTexture
+          null
         );
         scene.remove(entry.root);
         this.dinoEntries.delete(d.id);
@@ -3310,7 +3094,7 @@ class WorldMap3DController implements WorldMap3DAPI {
           entry.renderMode,
           entry.mixer,
           mats.shadowDisc,
-          this.trexFallbackTexture
+          null
         );
         scene.remove(entry.root);
         this.dinoEntries.delete(id);
@@ -3795,21 +3579,11 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
     }
 
-    // Gentle living animation on wild dinosaurs (GLB mixer, grounded 2D T-Rex fallback, or procedural sway)
+    // Gentle living animation on wild dinosaurs (GLB mixer or procedural sway)
     for (const d of this.dinoEntries.values()) {
       if (!d.root.visible) continue;
-      if (d.renderMode === 'trex_glb') {
-        if (d.mixer) {
-          d.mixer.update(dt);
-        }
-        d.visualRoot.rotation.y = Math.sin(t * 0.48 + d.phase) * 0.14;
-      } else if (d.renderMode === 'own_glb') {
+      if (d.renderMode === 'own_glb') {
         d.mixer?.update(dt);
-      } else if (d.renderMode === 'trex_2d_fallback') {
-        if (d.fallbackPivot) {
-          const breathe = Math.sin(t * 1.55 + d.phase) * 0.022;
-          d.fallbackPivot.scale.set(1 - breathe * 0.35, 1 + breathe, 1);
-        }
       } else {
         d.root.rotation.y = Math.sin(t * 0.7 + d.phase) * 0.35;
       }

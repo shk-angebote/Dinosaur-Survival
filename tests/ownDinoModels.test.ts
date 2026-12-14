@@ -19,5 +19,6 @@ for (const [speciesId, def] of Object.entries(OWN_DINO_MODELS)) {
 test('Nur Bosse mit eigenem Modell bekommen es, alle anderen zeigen ihre Art', () => {
   assert.equal(ownDinoModelKey('stegosaurus', true), 'stegosaurus_boss');
   assert.equal(ownDinoModelKey('stegosaurus', false), 'stegosaurus');
-  assert.equal(ownDinoModelKey('velociraptor', true), 'velociraptor');
+  assert.equal(ownDinoModelKey('velociraptor', true), 'velociraptor_boss');
+  assert.equal(ownDinoModelKey('compsognathus', true), 'compsognathus'); // ohne eigenes Boss-Modell
 });
