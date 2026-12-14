@@ -428,3 +428,8 @@ Allianzen haben ein Wappen aus Symbol (`emblemSymbol`, Liste in `ALLIANCE_EMBLEM
 ## Postfach
 
 `POST /api/v1/mailbox/sync` (nur mit Anmeldung, höchstens 60 Anfragen pro Minute): `{ upsert: Brief[], remove: id[], rev }` → `{ rev, entries? }`. `entries` fehlt, wenn sich seit `rev` nichts geändert hat. Höchstens 100 Briefe je Spieler, ein Brief höchstens 32.000 Zeichen. Je Spieler eine Datei unter `data/mail` (nicht in den Welt-Backups). Gelöschte Kennungen merkt sich der Server, „eingesammelt“ bleibt eingesammelt. Bei Vulkan-Angriffen legt der Server dem Verteidiger selbst einen Bericht hinein (`src/server/serverReports.ts`). Berichte werden auf Deutsch gespeichert und beim Anzeigen in die Spielsprache übersetzt (`src/shared/mailI18n.ts`; neue Berichtstexte dort eintragen). Ablauf im Browser: `src/services/mailboxSync.ts`.
+
+## Rallys: Helden und Vulkan (Etappe 2)
+
+- `POST /api/v1/rallies/start` und `/join`: Teilnehmer schicken zusätzlich `heroIds` (höchstens 3, der erste ist der Startheld) und `heroNames`. Der Server prüft Besitz und Verfügbarkeit; die Marschgröße richtet sich nach diesen Helden. Fähigkeiten: alle vom Starter, je eine von den 4 Mitstreitern mit den stärksten Startheldern (PvE gegen Bosse, PvP am Vulkan).
+- Ziel `volcano` (nur während der Schlacht, nur mit Allianz; Beitritt nur aus derselben Allianz): Bei Ankunft füllt die Rally die eigene Besatzung nach oder greift an. Bei einem Sieg ist der Starter der Eroberer, jeder Mitkämpfer behält seine Truppen in der Besatzung und bekommt die Vulkan-Beute. Verluste bucht der Server.

@@ -172,6 +172,9 @@ Keine freien Helden.|No free heroes.|Boşta kahraman yok.|Aucun héros libre.|Br
 Der Vulkan-Schild ist aktiv.|The volcano shield is active.|Volkan kalkanı etkin.|Le bouclier du volcan est actif.|Tarcza wulkanu jest aktywna.|Het vulkaanschild is actief.|화산 보호막이 활성화되어 있습니다.|火山护盾已启动。
 Diese Rally gehört zu einer anderen Allianz.|This rally belongs to another alliance.|Bu ralli başka bir ittifaka ait.|Ce ralliement appartient à une autre alliance.|Ta zbiórka należy do innego sojuszu.|Deze rally hoort bij een andere alliantie.|이 집결은 다른 연맹의 것입니다.|该集结属于另一个联盟。
 🚩 Allianz-Rally auf den Vulkan|🚩 Alliance rally on the volcano|🚩 Volkana ittifak rallisi|🚩 Ralliement d'alliance sur le volcan|🚩 Zbiórka sojuszu na wulkan|🚩 Alliantierally op de vulkaan|🚩 화산 연맹 집결|🚩 对火山发起联盟集结
+Rally-Bonus|Rally bonus|Ralli bonusu|Bonus de ralliement|Premia zbiórki|Rallybonus|집결 보너스|集结加成
+Vom Starter zählen alle Fähigkeiten, von den 4 Mitstreitern mit den stärksten Startheldern je eine.|All of the starter's skills count, plus one from each of the 4 joiners with the strongest lead heroes.|Başlatanın tüm yetenekleri, en güçlü öncü kahramana sahip 4 katılımcının da birer yeteneği sayılır.|Toutes les compétences du lanceur comptent, plus une de chacun des 4 participants aux héros de tête les plus forts.|Liczą się wszystkie umiejętności inicjatora oraz po jednej od 4 uczestników z najsilniejszymi bohaterami prowadzącymi.|Alle vaardigheden van de starter tellen, plus één van elk van de 4 deelnemers met de sterkste voorste helden.|시작한 사람의 모든 기술과, 선두 영웅이 가장 강한 참가자 4명의 기술 하나씩이 적용됩니다.|发起者的全部技能生效，另加首位英雄最强的4名参与者各一个技能。
+Ohne Helden|No heroes|Kahramansız|Sans héros|Bez bohaterów|Zonder helden|영웅 없음|无英雄
 `;
 
 export const MISC_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

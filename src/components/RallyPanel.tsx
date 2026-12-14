@@ -14,6 +14,9 @@ import {
 } from '../shared/rallyEngine';
 import { RallyBattleReportModal } from './RallyBattleReportModal';
 import { RallyTroopModal } from './RallyTroopModal';
+import { RallyBonusModal } from './RallyBonusModal';
+import { useI18n as useLang } from '../shared/i18n';
+import { tm } from '../shared/mailI18n';
 import { useI18n } from '../shared/i18n';
 import { ALLIANCE_RESOURCE_LABELS } from '../shared/allianceConfig';
 
@@ -115,6 +118,8 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
   const nextBossDays = world.nextBossUnlockAt ? Math.max(1, Math.ceil((world.nextBossUnlockAt - gameNow()) / 86_400_000)) : null;
 
   const troopSnap = getTroopSnapshot();
+  const { lang } = useLang();
+  const [bonusRallyId, setBonusRallyId] = useState<string | null>(null);
 
   const { activeRallies, resolvedRallies } = useMemo(() => {
     const active: RallyDTO[] = [];
@@ -407,6 +412,14 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        data-rally-bonus={rally.rallyId}
+                        onClick={() => setBonusRallyId(rally.rallyId)}
+                        className="whitespace-nowrap rounded-lg border border-emerald-500/40 bg-emerald-950/50 px-3 py-1.5 text-xs font-bold text-emerald-300 transition hover:border-emerald-400"
+                      >
+                        {tm('Rally-Bonus', lang)}
+                      </button>
                       {rally.battleResult && (
                         <button
                           type="button"
@@ -515,6 +528,8 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
           </div>
         </div>
       )}
+
+      <RallyBonusModal rally={rallies.find((r) => r.rallyId === bonusRallyId) ?? null} onClose={() => setBonusRallyId(null)} />
 
       {/* Modal: Neue Rally starten */}
       <RallyTroopModal
