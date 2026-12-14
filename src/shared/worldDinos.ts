@@ -3,6 +3,7 @@
  * Übernommen aus worldHuntAndCombat.js / gameRuntime.js: Gelände, die 40 Startdinos (fester Zufallsstart) und das Neusetzen eines Dinos.
  * Der Server hält den Zustand (`WorldDinoDTO`), der Browser zeigt ihn nur an.
  */
+import { isNestTile } from './nestSpots.ts';
 import { DINO_SPECIES } from './dinoRules.ts';
 
 export const WORLD_GRID_COLS = 1200;
@@ -41,6 +42,7 @@ export function getStaticWorldTileState(gx: number, gy: number): number {
   const dx = (gx + 0.5 - 600) / 145;
   const dy = (gy + 0.5 - 600) / 145;
   if (dx * dx + dy * dy <= 1.0) return TILE_BLOCKED;
+  if (isNestTile(gx, gy)) return TILE_BLOCKED;
   if (gx >= 530 && gx <= 670 && gy >= 110 && gy <= 230) return TILE_BLOCKED;
   if (gx >= 530 && gx <= 670 && gy >= 970 && gy <= 1090) return TILE_BLOCKED;
   if (gx >= 110 && gx <= 230 && gy >= 530 && gy <= 670) return TILE_BLOCKED;

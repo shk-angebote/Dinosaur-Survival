@@ -1236,3 +1236,20 @@ export interface RankingsResponse {
   avatars: Record<string, AvatarDTO>;
   lists: Record<RankingKey, RankingListDTO>;
 }
+
+/** Ein Dinonest beim Vulkan (docs/vulkan.md). */
+export interface NestDTO {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  holderUid: string | null;
+  holderTribeName: string | null;
+  holderSide: string | null;
+  holderSince: number | null;
+  contributions: import('./volcanoGarrison.ts').VolcanoContribution[];
+  garrisonPower: number;
+  garrisonCapacity: number;
+  garrisonTroops: { slinger: number; clubman: number; dinorider: number };
+  updatedAt: number;
+}

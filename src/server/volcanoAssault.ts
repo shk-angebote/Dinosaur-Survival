@@ -34,7 +34,22 @@ export interface AssaultResult {
   defenderLost: Record<string, Troops>;
 }
 
-export function assaultVolcano(v: WorldVolcanoStateDTO, attackers: VolcanoContribution[], o: AssaultOptions): AssaultResult {
+/** Was Vulkan und Dinonest gemeinsam haben. */
+export type Fortress = Pick<WorldVolcanoStateDTO, 'holderUid' | 'holderTribeName' | 'holderSince' | 'contributions' | 'garrisonPower' | 'garrisonCapacity'> & { lordUid?: string | null };
+
+export interface FortressRules<T extends Fortress> {
+  apply: (f: T, list: VolcanoContribution[]) => void;
+  capture: (f: T, side: VolcanoSide, nowMs: number) => void;
+}
+
+const VOLCANO_RULES: FortressRules<WorldVolcanoStateDTO> = { apply: applyGarrison, capture: takeHold };
+
+export function assaultVolcano<T extends Fortress = WorldVolcanoStateDTO>(
+  v: T,
+  attackers: VolcanoContribution[],
+  o: AssaultOptions,
+  rules: FortressRules<T> = VOLCANO_RULES as unknown as FortressRules<T>,
+): AssaultResult {
   const garrison = garrisonContributions(v);
   const defenderUid = v.holderUid || null;
   const defenderName = v.holderTribeName || 'Vulkan-Wächter';
@@ -60,18 +75,22 @@ export function assaultVolcano(v: WorldVolcanoStateDTO, attackers: VolcanoContri
     v.holderUid = o.leaderUid;
     v.holderTribeName = attackers.find((c) => c.uid === o.leaderUid)?.name ?? o.side.name;
     v.holderSince = o.nowMs;
-    takeHold(v, o.side, o.nowMs);
+    rules.capture(v, o.side, o.nowMs);
     v.garrisonCapacity = o.capacity;
-    applyGarrison(v, attack.next);
+    rules.apply(v, attack.next);
   } else if (defenderUid) {
-    applyGarrison(v, defence.next);
+    rules.apply(v, defence.next);
   }
 
   return { won, attackerPower, defenderPower, defenderUid, defenderName, attackerLossRate, defenderLossRate, attackerLost: attack.lost, defenderLost: defence.lost };
 }
 
 /** Eigene Seite hält den Vulkan: auffüllen, so weit Platz ist. */
-export function refillVolcano(v: WorldVolcanoStateDTO, arrivals: VolcanoContribution[]): void {
+export function refillVolcano<T extends Fortress = WorldVolcanoStateDTO>(
+  v: T,
+  arrivals: VolcanoContribution[],
+  apply: FortressRules<T>['apply'] = VOLCANO_RULES.apply as unknown as FortressRules<T>['apply'],
+): void {
   let list = garrisonContributions(v);
   for (const add of arrivals) {
     const inside = garrisonTroopsOf(list);
@@ -89,5 +108,5 @@ export function refillVolcano(v: WorldVolcanoStateDTO, arrivals: VolcanoContribu
     if (taken === 0 && heroes.heroIds.length === 0) continue;
     list = mergeContribution(list, { ...heroes, troops, troopBase: sent > 0 ? Math.round((add.troopBase * taken) / sent) : 0 });
   }
-  applyGarrison(v, list);
+  apply(v, list);
 }
