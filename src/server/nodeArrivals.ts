@@ -33,7 +33,7 @@ function sendHomeEmpty(job: GatherJobDTO, atMs: number): void {
 /** Trupp besetzt die Stelle: Menge reservieren, Sammelzeit und Rückkehr festlegen. */
 function occupy(node: WorldNodeDTO, nodes: NodeWorld, ledger: EconomyLedgerDTO, job: GatherJobDTO, atMs: number): void {
   const soldiers = TROOP_TYPES.reduce((a, t) => a + job.troops[t], 0);
-  const want = Math.min(node.remaining, gatherCarryCapacity(node.capacity, job.heroIds.length, job.troops));
+  const want = Math.min(node.remaining, gatherCarryCapacity(node.capacity, job.heroIds.length, job.troops, ledger.inputs.completedTechs));
   if (want <= 0) return sendHomeEmpty(job, atMs);
   const speed = gatherSpeedMult(node.resource, job.heroIds.length, soldiers, getVipRule(ledger.vip?.points ?? 0).resProdPct, ledger.inputs.completedTechs);
   const gatherSec = gatherDurationSec(node.capacity, nodeStatsFor(node.resource, node.level).baseGatherSec, want, speed);

@@ -575,7 +575,7 @@ function runEconomyCommand(
         if (amt > 0) ledger.resources[key] = Math.max(0, ledger.resources[key] - amt);
       }
       const hero = Math.max(0, Math.min(MAX_HERO_RESEARCH_BONUS, Number(ctx.heroResearchPct) || 0));
-      const durSec = calcResearchDuration(techId, ledger.buildings.workshop?.workers ?? 0, hero, researchSpeedPct(ledger));
+      const durSec = calcResearchDuration(techId, ledger.buildings.workshop?.workers ?? 0, hero, researchSpeedPct(ledger), research.completed);
       const job: ResearchJobDTO = { techId, startedAt: nowMs, endsAt: nowMs + durSec * 1000 };
       research.active = job;
       return { ledger, response: snapshot(ledger, completed, nowMs) };

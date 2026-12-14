@@ -99,7 +99,7 @@ test('Einlesen: Forschungsliste wird gefiltert und begrenzt, fehlende Gebäude z
   blob.economyInputs.completedTechs = ['flint', 42, '', 'x'.repeat(100), ...Array.from({ length: 500 }, (_, i) => `t${i}`)];
   const snap = extractShadowSnapshot(blob)!;
   assert.ok(snap.inputs.completedTechs.includes('flint'));
-  assert.ok(snap.inputs.completedTechs.length <= 100);
+  assert.ok(snap.inputs.completedTechs.length <= 500);
   assert.ok(snap.inputs.completedTechs.every((t) => typeof t === 'string' && t.length > 0 && t.length <= 40));
   assert.deepEqual(snap.state.buildings.warehouse, { level: 0, workers: 0 });
 });

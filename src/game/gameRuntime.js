@@ -1,6 +1,8 @@
 /* eslint-disable */
 import { HUD_ICONS, gameIcon } from './hudIcons';
 import { buildingActions } from './buildingActions';
+import { RESEARCH_GREAT, RESEARCH_LINES, BASE_RESEARCH_IDS, researchBonus, researchLevel, researchTreeOf } from '../shared/researchTree';
+import { RESEARCH_TREE_IDS, researchText } from '../shared/i18nResearch';
 import { gameNow } from './gameClock';
 import { clampMapCenter } from '../worldCameraBounds';
 import { tm } from '../shared/mailI18n';
@@ -999,6 +1001,9 @@ export function initGameRuntime(hooks = {}) {
           }
         ];
 
+        // Stufen- und große Forschungen der Bäume: Name und Wirkung aus src/shared/i18nResearch.ts
+        for (const id of RESEARCH_TREE_IDS) RESEARCH_LIST.push({ id, ...researchText(id, 'de') });
+
         // Zahlen (Stufe, Werkstatt, Voraussetzungen, Kosten, Dauer) kommen aus src/shared/researchRules.ts (einzige Quelle, auch für den Server).
         for (const researchEntry of RESEARCH_LIST) {
           const rule = RESEARCH_RULES[researchEntry.id];
@@ -1131,9 +1136,9 @@ export function initGameRuntime(hooks = {}) {
           const tId = techEntry.id;
           const fb = { name: techEntry.name, effect: techEntry.effect, detail: techEntry.detail };
           Object.defineProperties(techEntry, {
-            name: { get: () => getTechDisplayMeta(tId).name || fb.name, enumerable: true, configurable: true },
-            effect: { get: () => getTechDisplayMeta(tId).effect || fb.effect, enumerable: true, configurable: true },
-            detail: { get: () => getTechDisplayMeta(tId).detail || fb.detail, enumerable: true, configurable: true },
+            name: { get: () => researchText(tId, getLanguage())?.name || getTechDisplayMeta(tId).name || fb.name, enumerable: true, configurable: true },
+            effect: { get: () => researchText(tId, getLanguage())?.effect || getTechDisplayMeta(tId).effect || fb.effect, enumerable: true, configurable: true },
+            detail: { get: () => researchText(tId, getLanguage())?.detail || getTechDisplayMeta(tId).detail || fb.detail, enumerable: true, configurable: true },
           });
         }
         for (const expEntry of EXPEDITIONS) {
@@ -1843,7 +1848,7 @@ export function initGameRuntime(hooks = {}) {
             const volcano = getActiveVolcanoAllianceBuffs() || {};
             const vip = getVipBonuses() || {};
             return {
-              completedTechs: Array.isArray(state.completedTechs) ? state.completedTechs.slice(0, 100) : [],
+              completedTechs: Array.isArray(state.completedTechs) ? state.completedTechs.slice(0, 500) : [],
               fireMode: isOverheatMode() ? 'overheat' : 'normal',
               hero: {
                 meat: Number(hero.meat) || 0,
@@ -2240,7 +2245,7 @@ export function initGameRuntime(hooks = {}) {
 
         function getResearchDuration(tech) {
           const shamans = state.buildings.workshop.workers || 0;
-          return calcResearchDuration(tech.id, shamans, getHeroBonuses().research, getVipBonuses().researchSpeedPct || 0);
+          return calcResearchDuration(tech.id, shamans, getHeroBonuses().research, getVipBonuses().researchSpeedPct || 0, state.completedTechs);
         }
 
         function getExpeditionDuration(expDef) {
@@ -10171,6 +10176,8 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function getTechIconSVG(id) {
+          const node = RESEARCH_LINES.find((l) => id.startsWith(`${l.key}_`)) || RESEARCH_GREAT.find((g) => g.key === id);
+          if (node) return gameIcon(node.icon);
           switch (id) {
             case 'smoking':
               return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 19c0-2 2-3 2-5s-2-3-2-5"/><path d="M14 19c0-2 2-3 2-5s-2-3-2-5"/><path d="M4 21h16"/></svg>`;
@@ -15240,12 +15247,15 @@ export function initGameRuntime(hooks = {}) {
           `;
         }
 
+        // Gewählter Reiter im Forschungsfenster
+        let researchTab = 'economy';
+
         function buildResearchTreeHTML() {
           const wsLvl = state.buildings.workshop.level;
           const shamans = state.buildings.workshop.workers;
           const heroResPct = Math.round(getHeroBonuses().research * 100);
           const vipResPct = getVipBonuses().researchSpeedPct || 0;
-          const totalResPct = shamans * 8 + heroResPct + vipResPct;
+          const totalResPct = shamans * 8 + heroResPct + vipResPct + Math.round(researchBonus(hasTech).researchSpeed * 100);
           const now = gameNow();
 
           let html = `
@@ -15285,16 +15295,31 @@ export function initGameRuntime(hooks = {}) {
             `;
           }
 
-          const tiers = [1, 2, 3, 4];
-          for (const tier of tiers) {
-            const techs = RESEARCH_LIST.filter((t) => t.tier === tier);
-            const unlockedTier = wsLvl >= tier;
+          const trees = [
+            ['settlement', 'Siedlung'],
+            ['battle', 'Schlacht'],
+            ['economy', 'Wirtschaft'],
+          ];
+          html += `<div class="sheet-tabs research-tabs" role="tablist">${trees
+            .map(([id, label]) => `<button class="sheet-tab-btn ${researchTab === id ? 'active' : ''}" data-research-tab="${id}">${label}</button>`)
+            .join('')}</div>`;
+
+          const byId = (id) => RESEARCH_LIST.find((t) => t.id === id);
+          const sections = [
+            ['Grundlagen', BASE_RESEARCH_IDS.filter((id) => researchTreeOf(id) === researchTab).map(byId)],
+            // Je Stufenforschung eine Karte: die nächste offene Stufe (oder die letzte, wenn alles erforscht ist)
+            ['Stufenforschungen', RESEARCH_LINES.filter((l) => l.tree === researchTab).map((l) => byId(`${l.key}_${Math.min(5, researchLevel(hasTech, l.key) + 1)}`))],
+            ['Große Forschungen', RESEARCH_GREAT.filter((g) => g.tree === researchTab).map((g) => byId(g.key))],
+          ].filter(([, techs]) => techs.length > 0);
+
+          if (sections.length === 0) {
+            html += `<p class="info-line">Diese Forschungen kommen mit der nächsten Etappe.</p>`;
+          }
+
+          for (const [title, techs] of sections) {
             html += `
               <div class="tier-block" style="margin-bottom:4px;">
-                <div class="tier-label">
-                  <span>Stufe ${tier} · Forschungszelt St. ${tier}</span>
-                  <span style="color:${unlockedTier ? 'var(--state-ok)' : 'var(--text-muted)'}">${unlockedTier ? '✓ Freigeschaltet' : 'Gesperrt'}</span>
-                </div>
+                <div class="tier-label"><span>${title}</span></div>
                 <div class="card-list">
             `;
 
@@ -19549,9 +19574,9 @@ export function initGameRuntime(hooks = {}) {
               stat2Val = hasTech('wedges') ? '+25 % aktiv' : 'Nicht erforscht';
             } else if (buildingId === 'workshop') {
               stat1Label = 'Forschungstempo';
-              stat1Val = `+${bState.workers * 8 + Math.round(getHeroBonuses().research * 100) + (vipActive.researchSpeedPct || 0)} % Bonus`;
+              stat1Val = `+${bState.workers * 8 + Math.round(getHeroBonuses().research * 100) + (vipActive.researchSpeedPct || 0) + Math.round(researchBonus(hasTech).researchSpeed * 100)} % Bonus`;
               stat2Label = 'Forschungsstufen';
-              stat2Val = `Bis Stufe ${Math.min(4, bState.level)} offen`;
+              stat2Val = `${state.completedTechs.length}/${RESEARCH_LIST.length} erforscht`;
             } else if (buildingId === 'scout') {
               stat1Label = 'Expeditions-Plätze';
               stat1Val = `${state.activeExpeditions.length} / ${getMaxExpeditions()} aktiv`;
@@ -19756,7 +19781,7 @@ export function initGameRuntime(hooks = {}) {
 
           let html = `
             <button class="back-inline-btn" data-back-research-tree="1">← Zurück zum Forschungsbaum</button>
-            <p class="info-line">${tech.detail}</p>
+            ${tech.detail ? `<p class="info-line">${tech.detail}</p>` : ''}
             <div class="stat-box">
               <div class="stat-label">Dauerhafter Effekt</div>
               <div class="stat-value" style="font-family:var(--font-body); font-size:13.5px; color:var(--accent-amber);">${tech.effect}</div>
@@ -24275,6 +24300,13 @@ export function initGameRuntime(hooks = {}) {
             if (backTreeBtn) {
               SoundFX.play('tap');
               openBuildingSheet('workshop', 'tree');
+              return;
+            }
+            const researchTabBtn = e.target.closest('[data-research-tab]');
+            if (researchTabBtn) {
+              SoundFX.play('tap');
+              researchTab = researchTabBtn.dataset.researchTab;
+              renderSheet();
               return;
             }
             const techCard = e.target.closest('[data-tech]');

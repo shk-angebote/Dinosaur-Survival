@@ -85,7 +85,7 @@ export function extractShadowSnapshot(stateBlob: unknown): { state: ShadowState;
       : [];
   const completedTechs = techSource
     .filter((t): t is string => typeof t === 'string' && t.length > 0 && t.length <= 40)
-    .slice(0, 100);
+    .slice(0, 500);
   const hero = isObject(raw.hero) ? raw.hero : {};
   const volcano = isObject(raw.volcano) ? raw.volcano : {};
   const inputs: ShadowInputs = {

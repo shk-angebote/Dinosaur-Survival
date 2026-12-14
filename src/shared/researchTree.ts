@@ -1,0 +1,85 @@
+/**
+ * Aufbau der Forschungsbäume (Siedlung, Schlacht, Wirtschaft) und ihre Wirkungen.
+ * Jede Stufe ist eine eigene Forschung ("eco_wood_3"), damit Speichern und Server unverändert bleiben.
+ * Beschreibung der Werte: docs/forschung.md. Anzeigetexte: i18nResearch.ts.
+ */
+
+export type ResearchTreeId = 'settlement' | 'battle' | 'economy';
+
+export type ResearchEffect = 'meat' | 'wood' | 'stone' | 'fur' | 'gatherSpeed' | 'carry' | 'researchSpeed';
+
+export interface ResearchLine {
+  key: string;
+  tree: ResearchTreeId;
+  icon: 'meat' | 'wood' | 'stone' | 'pelt' | 'bag' | 'map' | 'research';
+  /** Forschungen, die vor Stufe 1 nötig sind. */
+  gate: string[];
+  effect: ResearchEffect;
+  perLevel: number;
+}
+
+export interface GreatResearch {
+  key: string;
+  tree: ResearchTreeId;
+  icon: ResearchLine['icon'];
+  gate: string[];
+  effects: Partial<Record<ResearchEffect, number>>;
+}
+
+export const RESEARCH_LEVELS = 5;
+
+export const RESEARCH_LINES: ResearchLine[] = [
+  { key: 'eco_meat', tree: 'economy', icon: 'meat', gate: ['flint'], effect: 'meat', perLevel: 0.04 },
+  { key: 'eco_wood', tree: 'economy', icon: 'wood', gate: ['axes'], effect: 'wood', perLevel: 0.04 },
+  { key: 'eco_stone', tree: 'economy', icon: 'stone', gate: ['wedges'], effect: 'stone', perLevel: 0.04 },
+  { key: 'eco_fur', tree: 'economy', icon: 'pelt', gate: ['traps'], effect: 'fur', perLevel: 0.04 },
+  { key: 'eco_gather', tree: 'economy', icon: 'map', gate: ['smoking'], effect: 'gatherSpeed', perLevel: 0.05 },
+  { key: 'eco_carry', tree: 'economy', icon: 'bag', gate: ['tanning'], effect: 'carry', perLevel: 0.06 },
+  { key: 'eco_study', tree: 'economy', icon: 'research', gate: [], effect: 'researchSpeed', perLevel: 0.08 },
+];
+
+export const RESEARCH_GREAT: GreatResearch[] = [
+  {
+    key: 'eco_harvest',
+    tree: 'economy',
+    icon: 'meat',
+    gate: ['eco_meat_5', 'eco_wood_5', 'eco_stone_5', 'eco_fur_5'],
+    effects: { meat: 0.2, wood: 0.2, stone: 0.2, fur: 0.2 },
+  },
+  {
+    key: 'eco_caravan',
+    tree: 'economy',
+    icon: 'bag',
+    gate: ['eco_gather_5', 'eco_carry_5'],
+    effects: { gatherSpeed: 0.25, carry: 0.25 },
+  },
+];
+
+/** Die sieben ursprünglichen Forschungen; sie liegen im Wirtschaftsbaum. */
+export const BASE_RESEARCH_IDS = ['smoking', 'tanning', 'flint', 'axes', 'wedges', 'traps', 'nets'];
+
+export function researchTreeOf(id: string): ResearchTreeId | null {
+  if (BASE_RESEARCH_IDS.includes(id)) return 'economy';
+  const line = RESEARCH_LINES.find((l) => id.startsWith(`${l.key}_`));
+  return line?.tree ?? RESEARCH_GREAT.find((g) => g.key === id)?.tree ?? null;
+}
+
+/** Erreichte Stufe einer Stufenforschung. */
+export function researchLevel(hasTech: (id: string) => boolean, key: string): number {
+  let level = 0;
+  while (level < RESEARCH_LEVELS && hasTech(`${key}_${level + 1}`)) level++;
+  return level;
+}
+
+/** Summe aller Boni aus den Forschungsbäumen als Anteil (0.12 = +12 %). */
+export function researchBonus(hasTech: (id: string) => boolean): Record<ResearchEffect, number> {
+  const out: Record<ResearchEffect, number> = { meat: 0, wood: 0, stone: 0, fur: 0, gatherSpeed: 0, carry: 0, researchSpeed: 0 };
+  for (const line of RESEARCH_LINES) out[line.effect] += line.perLevel * researchLevel(hasTech, line.key);
+  for (const great of RESEARCH_GREAT) {
+    if (!hasTech(great.key)) continue;
+    for (const [effect, value] of Object.entries(great.effects)) out[effect as ResearchEffect] += value;
+  }
+  // Rundungsreste der Gleitkommarechnung entfernen
+  for (const effect of Object.keys(out) as ResearchEffect[]) out[effect] = Math.round(out[effect] * 1000) / 1000;
+  return out;
+}

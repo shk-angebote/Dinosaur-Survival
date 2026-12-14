@@ -239,3 +239,9 @@ Wiederbeleben
 Ausdauer
 Tresor
 Schutz
+Schlacht
+Wirtschaft
+Grundlagen
+Stufenforschungen
+Große Forschungen
+Diese Forschungen kommen mit der nächsten Etappe.

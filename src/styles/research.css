@@ -1,0 +1,14 @@
+/* Forschungsbäume im Schamanenzelt (14.12.2026) */
+.research-tabs {
+  margin-bottom: 4px;
+}
+
+.card-icon-box .gi {
+  width: 24px;
+  height: 24px;
+}
+
+/* Drei Reiter nebeneinander */
+.sheet-tabs.research-tabs {
+  grid-template-columns: repeat(3, 1fr);
+}

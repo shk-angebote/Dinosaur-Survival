@@ -10,6 +10,7 @@
  * (Vergleich mit einer Kopie der alten Browser-Rechnung).
  */
 
+import { researchBonus } from './researchTree.ts';
 import { BUILDING_RULES } from './buildingRules.ts';
 
 export interface EconomyRates {
@@ -84,6 +85,9 @@ export function calculateEconomyRates({
     (isOwnTribeVolcanoRuler() ? 1.2 : 1.0) + volcanoProdBonus + vipProdBonus;
   const prodMult = (0.5 + (targetMorale / 100) * 0.5) * sovereignProdMult; // 65%..100% + Vulkan-Allianz- & VIP-Buffs
 
+  // Boni aus dem Wirtschaftsbaum (Stufenforschungen und "Reiche Ernte")
+  const research = researchBonus(hasTech);
+
   // Jagdhütte (Fleisch & Fell)
   const hLvl = state.buildings.hunter.level;
   const hWorkers = state.buildings.hunter.workers;
@@ -96,6 +100,7 @@ export function calculateEconomyRates({
         buildingsConfig.hunter.meatPerWorkerPerMin(hLvl) *
         flintMult *
         (1 + heroBonus.meat) *
+        (1 + research.meat) *
         prodMult
       : 0;
   const furProd =
@@ -104,6 +109,7 @@ export function calculateEconomyRates({
         buildingsConfig.hunter.furPerWorkerPerMin(hLvl) *
         flintMult *
         (1 + heroBonus.fur) *
+        (1 + research.fur) *
         prodMult
       : 0;
 
@@ -120,6 +126,7 @@ export function calculateEconomyRates({
         buildingsConfig.lumber.prodPerWorkerPerMin(lLvl) *
         (hasTech('axes') ? 1.25 : 1.0) *
         (1 + heroBonus.wood) *
+        (1 + research.wood) *
         prodMult
       : 0;
 
@@ -146,6 +153,7 @@ export function calculateEconomyRates({
         buildingsConfig.quarry.prodPerWorkerPerMin(qLvl) *
         (hasTech('wedges') ? 1.25 : 1.0) *
         (1 + heroBonus.stone) *
+        (1 + research.stone) *
         prodMult
       : 0;
 

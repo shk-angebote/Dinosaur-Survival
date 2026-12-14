@@ -99,6 +99,12 @@ Heilen|Heal|İyileştir|Soigner|Lecz|Genezen|치료|治疗
 Wiederbeleben|Revive|Dirilt|Ranimer|Wskrześ|Opwekken|부활|复活
 Tresor|Vault|Kasa|Coffre|Skarbiec|Kluis|금고|金库
 Schutz|Defense|Savunma|Défense|Obrona|Verdediging|방어|防御
+Schlacht|Battle|Savaş|Bataille|Bitwa|Strijd|전투|战斗
+Wirtschaft|Economy|Ekonomi|Économie|Gospodarka|Economie|경제|经济
+Grundlagen|Basics|Temeller|Bases|Podstawy|Basis|기초|基础
+Stufenforschungen|Tiered research|Aşamalı araştırmalar|Recherches par paliers|Badania stopniowe|Trapsgewijs onderzoek|단계 연구|分级研究
+Große Forschungen|Great research|Büyük araştırmalar|Grandes recherches|Wielkie badania|Groot onderzoek|대형 연구|重大研究
+Diese Forschungen kommen mit der nächsten Etappe.|This research arrives in the next stage.|Bu araştırmalar bir sonraki aşamada gelecek.|Ces recherches arrivent à la prochaine étape.|Te badania pojawią się w następnym etapie.|Dit onderzoek komt in de volgende fase.|이 연구는 다음 단계에서 추가됩니다.|这些研究将在下一阶段推出。
 Weltkarte|World map|Dünya haritası|Carte du monde|Mapa świata|Wereldkaart|월드맵|世界地图
 Helden|Heroes|Kahramanlar|Héros|Bohaterowie|Helden|영웅|英雄
 Inventar|Inventory|Envanter|Inventaire|Ekwipunek|Inventaris|가방|背包

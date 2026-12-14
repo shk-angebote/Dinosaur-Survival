@@ -4,6 +4,8 @@
  * Anzeigetexte (Name, Wirkung) bleiben im Browser.
  */
 
+import { RESEARCH_GREAT, RESEARCH_LINES, researchBonus } from './researchTree.ts';
+
 export interface ResearchRule {
   tier: number;
   reqWorkshop: number;
@@ -13,7 +15,7 @@ export interface ResearchRule {
   duration: number;
 }
 
-export const RESEARCH_RULES: Record<string, ResearchRule> = {
+const BASE_RULES: Record<string, ResearchRule> = {
   "smoking": {
     "tier": 1,
     "reqWorkshop": 1,
@@ -100,11 +102,46 @@ export const RESEARCH_RULES: Record<string, ResearchRule> = {
   }
 };
 
-/** Dauer nach Boni (wie getResearchDuration im Browser): Schamanen, Helden-Bonus (Anteil, z. B. 0.1) und VIP-Prozent. */
-export function calcResearchDuration(techId: string, shamans: number, heroResearch: number, vipResearchPct: number): number {
+/** Stufe 1 bis 5 jeder Stufenforschung: Grundzeit, nötige Zelt-Stufe, Vielfaches der Grundkosten. */
+const LEVELS = [
+  { duration: 20 * 60, reqWorkshop: 3, factor: 1 },
+  { duration: 6 * 3600, reqWorkshop: 5, factor: 3 },
+  { duration: 18 * 3600, reqWorkshop: 8, factor: 8 },
+  { duration: 2 * 86400, reqWorkshop: 12, factor: 18 },
+  { duration: 4 * 86400, reqWorkshop: 16, factor: 40 },
+];
+
+const GREAT_RULE = {
+  tier: 6,
+  reqWorkshop: 20,
+  cost: { wood: 60000, stone: 45000, fur: 30000, meat: 30000 },
+  duration: 40 * 86400,
+};
+
+export const RESEARCH_RULES: Record<string, ResearchRule> = {
+  ...BASE_RULES,
+  ...Object.fromEntries(
+    RESEARCH_LINES.flatMap((line) =>
+      LEVELS.map((lv, i) => [
+        `${line.key}_${i + 1}`,
+        {
+          tier: i + 1,
+          reqWorkshop: lv.reqWorkshop,
+          reqTechs: i === 0 ? line.gate : [`${line.key}_${i}`],
+          cost: { wood: 400 * lv.factor, stone: 300 * lv.factor, fur: 200 * lv.factor },
+          duration: lv.duration,
+        },
+      ])
+    )
+  ),
+  ...Object.fromEntries(RESEARCH_GREAT.map((g) => [g.key, { ...GREAT_RULE, reqTechs: g.gate }])),
+};
+
+/** Dauer nach Boni (wie getResearchDuration im Browser): Schamanen, Helden-Bonus (Anteil, z. B. 0.1), VIP-Prozent und Forscherwissen. */
+export function calcResearchDuration(techId: string, shamans: number, heroResearch: number, vipResearchPct: number, completed: readonly string[] = []): number {
   const rule = RESEARCH_RULES[techId];
   if (!rule) return 0;
-  const speedMult = 1 + Math.max(0, shamans) * 0.08 + Math.max(0, heroResearch) + Math.max(0, vipResearchPct) / 100;
+  const speedMult = 1 + Math.max(0, shamans) * 0.08 + Math.max(0, heroResearch) + Math.max(0, vipResearchPct) / 100 + researchBonus((id) => completed.includes(id)).researchSpeed;
   return Math.max(10, Math.round(rule.duration / speedMult));
 }
 
