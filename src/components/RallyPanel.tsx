@@ -516,6 +516,14 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                     )}
                     <button
                       type="button"
+                      data-rally-bonus={rally.rallyId}
+                      onClick={() => setBonusRallyId(rally.rallyId)}
+                      className="whitespace-nowrap rounded-lg border border-emerald-500/40 bg-emerald-950/50 px-3 py-1.5 text-xs font-bold text-emerald-300 transition hover:border-emerald-400"
+                    >
+                      {tm('Rally-Bonus', lang)}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setReportRallyId(rally.rallyId)}
                       className="whitespace-nowrap rounded-lg border border-stone-700 bg-stone-900 px-3 py-1.5 text-xs font-semibold text-stone-200 transition hover:border-amber-400/60 hover:text-amber-200"
                     >
