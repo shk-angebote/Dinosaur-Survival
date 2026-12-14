@@ -91,7 +91,7 @@ function cleanPending(raw: unknown[]): TroopCasualtyDTO[] {
     const dead = o.fallen && typeof o.fallen === 'object' ? (o.fallen as Record<string, unknown>) : {};
     const fallen = { slinger: 0, clubman: 0, dinorider: 0 };
     for (const tk of TROOP_TYPES) fallen[tk] = Math.min(troops[tk], Math.max(0, Math.floor(Number(dead[tk]) || 0)));
-    if (typeof o.id === 'string' && TROOP_TYPES.some((tk) => troops[tk] > 0)) out.push({ id: o.id.slice(0, 80), mode, troops, ...(mode === 'rally' ? { fallen } : {}) });
+    if (typeof o.id === 'string' && TROOP_TYPES.some((tk) => troops[tk] > 0)) out.push({ id: o.id.slice(0, 80), mode, troops, ...(mode === 'rally' || (mode === 'capacity' && TROOP_TYPES.some((tk) => fallen[tk] > 0)) ? { fallen } : {}) });
   }
   return out.slice(-MAX_PENDING_CASUALTIES);
 }

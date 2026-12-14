@@ -3169,7 +3169,8 @@ export function initGameRuntime(hooks = {}) {
               let toBed = lost;
               if (ev.mode === 'rally') toBed = lost - Math.min(lost, Math.max(0, Math.floor(Number(ev.fallen?.[tk] || 0))));
               else if (ev.mode === 'split') toBed = lost - Math.round(lost * 0.05);
-              else if (ev.mode === 'capacity') toBed = Math.min(lost, getInfirmaryFreeBeds());
+              // PvP-Angriffe: ein Teil fällt sofort, für den Rest entscheiden die freien Betten
+              else if (ev.mode === 'capacity') toBed = Math.min(lost - Math.min(lost, Math.max(0, Math.floor(Number(ev.fallen?.[tk] || 0)))), getInfirmaryFreeBeds());
               const fromVolcano = ev.mode !== 'rally' && !String(ev.id).startsWith('pvp_');
               for (const [bucket, n] of [['injuredTroops', toBed], ['volcanoInjuredTroops', fromVolcano ? toBed : 0], ['fallenTroops', lost - toBed]]) {
                 if (!state[bucket]) state[bucket] = { slinger: 0, clubman: 0, dinorider: 0 };

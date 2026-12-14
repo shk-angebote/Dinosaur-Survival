@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PVP_MIN_BONFIRE, pvpBarricade, pvpCarry, pvpLoot, pvpTargetCheck } from '../src/shared/pvpRules.ts';
+import { PVP_MIN_BONFIRE, pvpBarricade, pvpCarry, pvpDeadShare, pvpLoot, pvpTargetCheck } from '../src/shared/pvpRules.ts';
 import { calcWarehouseSafeCaps } from '../src/shared/warehouseRules.ts';
 import { pvpDefender, pvpForce, resolvePvp } from '../src/server/pvpCombat.ts';
 
@@ -92,4 +92,19 @@ test('Niederlage: keine Beute; die Barrikade kann den Ausschlag geben', () => {
   assert.deepEqual(fight(50, 300).loot, { meat: 0, wood: 0, stone: 0, fur: 0 });
   assert.equal(fight(110, 100).won, true);
   assert.equal(fight(110, 100, { barricadeLevel: 5 }).won, false);
+});
+
+test('Gefallene des Angreifers: immer ein Teil, bei klarer Überlegenheit bis 0', () => {
+  assert.equal(pvpDeadShare(100, 400), 0.5);
+  assert.equal(pvpDeadShare(100, 100), 0.5);
+  assert.equal(pvpDeadShare(300, 100), 0.25);
+  assert.equal(pvpDeadShare(500, 100), 0);
+  assert.equal(pvpDeadShare(9000, 100), 0);
+  const even = fight(100, 100);
+  assert.equal(even.attackerFallen.slinger, Math.ceil(even.attackerLost.slinger * 0.5));
+  const crushed = fight(50, 300);
+  assert.equal(crushed.attackerFallen.slinger, Math.ceil(crushed.attackerLost.slinger / 2));
+  const overwhelming = fight(2000, 20);
+  assert.ok(overwhelming.attackerLost.slinger > 0);
+  assert.equal(overwhelming.attackerFallen.slinger, 0);
 });

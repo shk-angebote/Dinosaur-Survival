@@ -747,7 +747,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
                   <div className={selectedTotal > marchLimit ? 'font-semibold text-rose-400' : ''}>
                     {tm(`Höchstens ${marchLimit} Soldaten mit diesen Helden.`, lang)}
                   </div>
-                  <div>{tm('Verwundete kommen ins Krankenzelt, bei voller Belegung auf den Friedhof. Dein Feuerwall erlischt beim Angriff.', lang)}</div>
+                  <div>{tm('Ein Teil deiner Verluste fällt, je überlegener du bist, desto weniger. Der Rest kommt ins Krankenzelt, bei voller Belegung auf den Friedhof. Dein Feuerwall erlischt beim Angriff.', lang)}</div>
                 </div>
               )}
 

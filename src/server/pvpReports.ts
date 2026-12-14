@@ -22,7 +22,7 @@ const lootLine = (r: PvpResult) =>
 export function pvpAttackerMail(a: PvpAttackDTO, r: PvpResult): MailEntry {
   const parts = [
     `Du hast die Siedlung von ${a.defenderName} angegriffen (Kampfkraft ${num(r.attackerPower)} gegen ${num(r.defenderPower)}).`,
-    `${num(sum(r.attackerLost))} Soldaten sind verletzt (Krankenzelt, bei voller Belegung Friedhof).`,
+    `${num(sum(r.attackerFallen))} Soldaten sind gefallen, ${num(sum(r.attackerLost) - sum(r.attackerFallen))} verletzt (Krankenzelt, bei voller Belegung Friedhof).`,
   ];
   if (r.won) parts.push(lootLine(r));
   return {

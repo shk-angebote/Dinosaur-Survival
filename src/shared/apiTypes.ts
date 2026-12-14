@@ -228,6 +228,8 @@ export interface PvpAttackDTO {
   returnsAt: number;
   status: 'outbound' | 'returning';
   lost?: { slinger: number; clubman: number; dinorider: number };
+  /** Teil von lost, der gefallen ist. */
+  fallen?: { slinger: number; clubman: number; dinorider: number };
   loot?: Partial<Record<ResourceKey, number>>;
 }
 
@@ -268,7 +270,7 @@ export interface TroopCasualtyDTO {
   id: string;
   /** infirmary: alle ins Krankenzelt; split: 5 % Gefallene; capacity: freie Betten, der Rest fällt; rally: genau `fallen` fallen. */
   mode: 'infirmary' | 'split' | 'capacity' | 'rally';
-  /** Nur bei mode 'rally': wie viele der Verluste gefallen sind. */
+  /** mode 'rally': genau so viele fallen. mode 'capacity': so viele fallen auf jeden Fall (PvP-Angriff). */
   fallen?: Record<'slinger' | 'clubman' | 'dinorider', number>;
   troops: Record<'slinger' | 'clubman' | 'dinorider', number>;
   /** Erst beim Abbuchen gesetzt: Stufen, aus denen abgezogen wurde. */

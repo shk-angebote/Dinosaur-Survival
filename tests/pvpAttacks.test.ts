@@ -106,6 +106,9 @@ test('Sieg: Ankunft bucht beim Verteidiger, Heimkehr beim Angreifer', () => {
   const atk = ledgers.get('a');
   assert.deepEqual(atk.pendingCredits, def.pendingDebits);
   assert.equal(atk.troops.pending[0].mode, 'capacity');
+  assert.ok(atk.troops.pending[0].fallen.slinger > 0, 'ein Teil der Verluste fällt');
+  assert.ok(atk.troops.pending[0].fallen.slinger <= atk.troops.pending[0].troops.slinger);
+  assert.equal(def.troops.pending[0].fallen, undefined, 'Verteidiger verlieren nie Tote');
   tickPvp(ctx, T0 + 180_000);
   assert.equal(mails.length, 2);
 });
@@ -116,6 +119,7 @@ test('Niederlage: keine Beute, kein Schild für den Verteidiger', () => {
   assert.deepEqual(tickPvp(ctx, T0 + 60_000).shielded, []);
   assert.equal(ledgers.get('b').pendingDebits, undefined);
   assert.equal(mails[0][1].outcome, 'defeat');
+  assert.match(mails[0][1].body, /\d+ Soldaten sind gefallen, \d+ verletzt/);
   tickPvp(ctx, T0 + 120_000);
   assert.equal(ledgers.get('a').pendingCredits, undefined);
   assert.ok(ledgers.get('a').troops.pending[0].troops.slinger > 0);

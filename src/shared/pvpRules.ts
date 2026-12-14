@@ -38,6 +38,17 @@ export function pvpTargetCheck(o: {
   return { ok: true };
 }
 
+/** Strafe fürs Angreifen: dieser Anteil der Angreifer-Verluste fällt, der Rest ist verwundet. */
+export const PVP_DEAD_SHARE_MAX = 0.5;
+/** Ab diesem Kräfteverhältnis (Angreifer zu Verteidiger) fällt niemand mehr. */
+export const PVP_NO_DEAD_RATIO = 5;
+
+/** Bis gleich stark die Hälfte, danach gleichmäßig weniger. */
+export function pvpDeadShare(attackerPower: number, defenderPower: number): number {
+  const ratio = attackerPower / Math.max(1, defenderPower);
+  return PVP_DEAD_SHARE_MAX * Math.max(0, Math.min(1, (PVP_NO_DEAD_RATIO - ratio) / (PVP_NO_DEAD_RATIO - 1)));
+}
+
 export function pvpCarry(troops: { slinger: number; clubman: number; dinorider: number }, heroes: number): number {
   return heroes * CARRY.hero + troops.slinger * CARRY.slinger + troops.clubman * CARRY.clubman + troops.dinorider * CARRY.dinorider;
 }

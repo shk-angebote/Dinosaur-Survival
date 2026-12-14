@@ -184,6 +184,7 @@ function arrive(ctx: PvpContext, a: PvpAttackDTO): boolean {
     rand: () => ctx.rand(),
   });
   a.lost = result.attackerLost;
+  a.fallen = result.attackerFallen;
   a.loot = result.loot;
 
   if (TROOP_TYPES.some((t) => result.defenderLost[t] > 0)) {
@@ -208,7 +209,7 @@ function comeHome(ctx: PvpContext, a: PvpAttackDTO): void {
   if (!ledger) return;
   const next = creditLedger(ledger, a.loot ?? {});
   if (a.lost && TROOP_TYPES.some((t) => a.lost![t] > 0)) {
-    queueCasualties(next, { id: `${a.attackId}:a`, mode: 'capacity', troops: a.lost });
+    queueCasualties(next, { id: `${a.attackId}:a`, mode: 'capacity', troops: a.lost, fallen: a.fallen });
   }
   ctx.putLedger(a.attackerUid, next);
 }

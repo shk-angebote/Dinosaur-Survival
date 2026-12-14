@@ -4,7 +4,7 @@
  */
 import type { EconomyLedgerDTO, PvpForceDTO } from '../shared/apiTypes.ts';
 import { bestSquadHeroIds, volcanoSquadParts } from '../shared/combatPower.ts';
-import { pvpBarricade, pvpCarry, pvpLoot, type PvpResources } from '../shared/pvpRules.ts';
+import { pvpBarricade, pvpCarry, pvpDeadShare, pvpLoot, type PvpResources } from '../shared/pvpRules.ts';
 import { combatFactors, lossFactor } from '../shared/researchTree.ts';
 import { TROOP_RULES, TROOP_TIER_RULES, TROOP_TYPES } from '../shared/troopRules.ts';
 import { homeTroops, troopBonusPct } from './economyCombat.ts';
@@ -57,6 +57,8 @@ export interface PvpResult {
   attackerLossRate: number;
   defenderLossRate: number;
   attackerLost: Troops;
+  /** Teil von attackerLost, der gefallen ist. */
+  attackerFallen: Troops;
   defenderLost: Troops;
   loot: PvpResources;
 }
@@ -85,6 +87,9 @@ export function resolvePvp(o: {
   const rates = lossRates(won, attackerPower, defenderPower);
   const attackerLost = losses(o.attacker.troops, rates.attacker * o.attacker.lossFactor);
   const defenderLost = losses(o.defender.troops, rates.defender * o.defender.lossFactor);
+  const deadShare = pvpDeadShare(attackerPower, defenderPower);
+  const attackerFallen: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
+  for (const t of TROOP_TYPES) attackerFallen[t] = Math.ceil(attackerLost[t] * deadShare);
   const survivors: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
   for (const t of TROOP_TYPES) survivors[t] = o.attacker.troops[t] - attackerLost[t];
   const loot = won
@@ -97,6 +102,7 @@ export function resolvePvp(o: {
     attackerLossRate: rates.attacker,
     defenderLossRate: rates.defender,
     attackerLost,
+    attackerFallen,
     defenderLost,
     loot,
   };

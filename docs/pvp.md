@@ -9,7 +9,7 @@ Freigegeben am 14.12.2026. Alles entscheidet der Server, der Browser zeigt nur a
 | Anfängerschutz | Unter Signalfeuer 6 kann man weder angreifen noch angegriffen werden |
 | Tabu | Die eigene Allianz und Lager mit Feuerwall |
 | Verteidigung | Alle Truppen zu Hause, die 3 besten freien Helden und die Barrikade, auch wenn der Spieler offline ist |
-| Verluste Angreifer | Wie am Vulkan: Verwundete ins Krankenzelt, bei voller Belegung Tote |
+| Verluste Angreifer | Als Strafe fällt immer ein Teil: bis gleich stark die Hälfte der Verluste, danach weniger, ab fünffacher Überlegenheit niemand. Der Rest ins Krankenzelt, bei voller Belegung Tote |
 | Verluste Verteidiger | Nur Verwundete, keine Toten |
 | Beute | Bei Sieg ein Viertel von dem, was der Tresor nicht schützt, begrenzt durch die Tragkraft der überlebenden Truppen |
 | Nach einer Niederlage | Der Verteidiger erhält 1 Stunde kostenlosen Feuerwall |
