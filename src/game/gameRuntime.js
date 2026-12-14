@@ -2791,7 +2791,29 @@ export function initGameRuntime(hooks = {}) {
           } catch (e) {
             // neutrale Werte
           }
-          return dm.sendEconomyCommand({ ...command, vipBuildSpeedPct: vipPct, freeFinishSec: freeSec }, onResponse);
+          return dm.sendEconomyCommand({ ...command, vipBuildSpeedPct: vipPct, freeFinishSec: freeSec }, onResponse).then((resp) => {
+            // Kurze Einblendungen sind abgeschaltet: die Absage wegen Nebel braucht einen eigenen Hinweis
+            if (resp && resp.code === 'locked') showFogNotice(resp.error);
+            return resp;
+          });
+        }
+
+        function showFogNotice(text) {
+          document.getElementById('fogNotice')?.remove();
+          const box = document.createElement('div');
+          box.id = 'fogNotice';
+          box.setAttribute('role', 'alertdialog');
+          box.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:100000;width:min(300px,86vw);padding:18px;border-radius:14px;border:1px solid #f59e0b;background:#1b130e;color:#fde9c8;text-align:center;font-size:15px;font-weight:700;box-shadow:0 10px 40px rgba(0,0,0,.6);';
+          const msg = document.createElement('div');
+          msg.textContent = text || 'Dieses Gebiet liegt noch im Nebel.';
+          const ok = document.createElement('button');
+          ok.type = 'button';
+          ok.textContent = 'OK';
+          ok.style.cssText = 'margin-top:14px;padding:8px 34px;border-radius:9px;border:0;background:#ea7a1f;color:#fff;font-weight:800;cursor:pointer;';
+          ok.addEventListener('click', () => box.remove());
+          box.append(msg, ok);
+          document.body.appendChild(box);
+          setTimeout(() => box.remove(), 6000);
         }
 
         // Feuerwall-Schild: Kauf, Aktivierung und Restzeit kommen vom Server
