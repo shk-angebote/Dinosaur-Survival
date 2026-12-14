@@ -57,7 +57,7 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-amber-500/30 bg-[#17120e] text-stone-100 shadow-2xl">
+      <div className="ui-window w-full max-w-2xl overflow-hidden rounded-2xl border border-amber-500/30 bg-[#17120e] text-stone-100 shadow-2xl">
         {/* Sieges-/Niederlagen-Banner */}
         <div
           className={`flex items-start justify-between gap-3 border-b px-5 py-4 ${
@@ -95,7 +95,7 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 rounded-lg border border-stone-700 bg-stone-900 px-3 py-1.5 text-xs font-semibold text-stone-300 transition hover:border-stone-500 hover:text-white"
+            className="ui-close shrink-0 rounded-lg border border-stone-700 bg-stone-900 px-3 py-1.5 text-xs font-semibold text-stone-300 transition hover:border-stone-500 hover:text-white"
           >
             {t('battle.closeBtn', undefined, 'Schließen')}
           </button>

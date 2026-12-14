@@ -65,7 +65,7 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-amber-500/35 bg-gradient-to-b from-[#1c1613] via-[#14100e] to-[#0d0a09] text-stone-100 shadow-[0_24px_70px_rgba(0,0,0,0.88)] overflow-hidden"
+        className="ui-window w-full max-w-lg rounded-2xl border border-amber-500/35 bg-gradient-to-b from-[#1c1613] via-[#14100e] to-[#0d0a09] text-stone-100 shadow-[0_24px_70px_rgba(0,0,0,0.88)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -81,7 +81,7 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-700/80 bg-stone-900/80 text-stone-300 hover:border-amber-500/50 hover:text-white transition"
+            className="ui-close flex h-8 w-8 items-center justify-center rounded-lg border border-stone-700/80 bg-stone-900/80 text-stone-300 hover:border-amber-500/50 hover:text-white transition"
             aria-label={t('common.close')}
           >
             ✕

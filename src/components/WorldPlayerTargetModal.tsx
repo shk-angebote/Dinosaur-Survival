@@ -400,7 +400,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-[368px] overflow-visible rounded-2xl border border-amber-500/35 bg-[#19130f] text-stone-100 shadow-[0_22px_54px_rgba(0,0,0,0.85)]">
+      <div className="ui-window relative w-full max-w-[368px] overflow-visible rounded-2xl border border-amber-500/35 bg-[#19130f] text-stone-100 shadow-[0_22px_54px_rgba(0,0,0,0.85)]">
         {/* Obere rechte Aktions-Icons (Lesezeichen, Teilen, Schließen) angelehnt an die Vorlage */}
         <div className="absolute -top-3.5 right-3 z-20 flex items-center gap-1.5">
           <button
@@ -504,7 +504,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Schließen"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-stone-700/80 bg-[#221914] text-stone-300 transition-colors hover:bg-stone-800 hover:text-white"
+            className="ui-close flex h-9 w-9 items-center justify-center rounded-lg border border-stone-700/80 bg-[#221914] text-stone-300 transition-colors hover:bg-stone-800 hover:text-white"
           >
             <svg
               width="16"

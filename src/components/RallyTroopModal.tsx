@@ -176,7 +176,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
         if (e.target === e.currentTarget && !busy) onClose();
       }}
     >
-      <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-amber-500/30 bg-[#18130f] text-stone-100 shadow-2xl">
+      <div className="ui-window w-full max-w-xl overflow-hidden rounded-2xl border border-amber-500/30 bg-[#18130f] text-stone-100 shadow-2xl">
         {/* Kopfzeile */}
         <div className="flex items-start justify-between gap-3 border-b border-stone-800 bg-stone-950/70 px-5 py-4">
           <div className="min-w-0">
@@ -212,7 +212,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="shrink-0 rounded-lg border border-stone-700 bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-stone-300 transition hover:border-stone-500 hover:text-white disabled:opacity-40"
+            className="ui-close shrink-0 rounded-lg border border-stone-700 bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-stone-300 transition hover:border-stone-500 hover:text-white disabled:opacity-40"
           >
             {t('battle.closeBtn', undefined, 'Schließen')}
           </button>

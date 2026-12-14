@@ -224,3 +224,6 @@ Mitglied wurde aus der Allianz entfernt.
 Entfernen fehlgeschlagen.
 Signalfeuer-Unterstützung (100 Holz)
 (2 Späher erholt sich 10 Min.)
+TAG 5
+HEUTE
+sowie

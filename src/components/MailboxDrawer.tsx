@@ -627,7 +627,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
             }
           }}
         >
-          <div className="flex h-[min(740px,92vh)] w-full max-w-[520px] flex-col overflow-hidden rounded-2xl border-2 border-amber-500/40 bg-[#140f0c] text-stone-100 shadow-[0_28px_70px_rgba(0,0,0,0.9)]">
+          <div className="ui-window flex h-[min(740px,92vh)] w-full max-w-[520px] flex-col overflow-hidden rounded-2xl border-2 border-amber-500/40 bg-[#140f0c] text-stone-100 shadow-[0_28px_70px_rgba(0,0,0,0.9)]">
             {/* Obere Titelleiste: Zurück-Pfeil links, "Nachrichten", Schließen rechts */}
             <div className="flex items-center justify-between gap-3 border-b border-amber-500/25 bg-gradient-to-r from-[#2b1a11] via-[#1f140e] to-[#2b1a11] px-4 py-3">
               <div className="flex items-center gap-2.5">
@@ -694,7 +694,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                   setOpen(false);
                 }}
                 aria-label={tm('Schließen')}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-700 bg-[#221813] text-stone-300 transition-colors hover:border-amber-400/50 hover:text-white"
+                className="ui-close flex h-8 w-8 items-center justify-center rounded-lg border border-stone-700 bg-[#221813] text-stone-300 transition-colors hover:border-amber-400/50 hover:text-white"
               >
                 <svg
                   width="16"

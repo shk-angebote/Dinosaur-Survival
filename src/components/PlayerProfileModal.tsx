@@ -180,7 +180,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-amber-500/35 bg-gradient-to-b from-[#1c1613] via-[#15110f] to-[#0f0c0a] text-stone-100 shadow-[0_24px_70px_rgba(0,0,0,0.85)] overflow-hidden"
+        className="ui-window w-full max-w-md rounded-2xl border border-amber-500/35 bg-gradient-to-b from-[#1c1613] via-[#15110f] to-[#0f0c0a] text-stone-100 shadow-[0_24px_70px_rgba(0,0,0,0.85)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -196,7 +196,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-700/80 bg-stone-900/80 text-stone-300 hover:border-amber-500/50 hover:text-white transition"
+            className="ui-close flex h-8 w-8 items-center justify-center rounded-lg border border-stone-700/80 bg-stone-900/80 text-stone-300 hover:border-amber-500/50 hover:text-white transition"
             aria-label={t('profile.title')}
           >
             ✕

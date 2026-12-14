@@ -93,7 +93,7 @@ export const SecondBuildQueueModal: React.FC<SecondBuildQueueModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-[360px] overflow-hidden rounded-2xl border border-amber-500/45 bg-gradient-to-b from-[#241b15] via-[#19130f] to-[#110d0a] text-stone-100 shadow-[0_24px_60px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(254,243,199,0.16)]">
+      <div className="ui-window w-full max-w-[360px] overflow-hidden rounded-2xl border border-amber-500/45 bg-gradient-to-b from-[#241b15] via-[#19130f] to-[#110d0a] text-stone-100 shadow-[0_24px_60px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(254,243,199,0.16)]">
         {/* Kopfzeile */}
         <div className="flex items-start justify-between gap-3 border-b border-amber-500/20 bg-gradient-to-r from-amber-950/50 via-[#1f1712] to-[#1a130f] px-4 py-3.5">
           <div>
@@ -111,7 +111,7 @@ export const SecondBuildQueueModal: React.FC<SecondBuildQueueModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t('battle.closeBtn', undefined, 'Dialog schließen')}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-stone-700/80 bg-stone-900/80 text-stone-300 hover:border-amber-400/60 hover:text-amber-100 transition"
+            className="ui-close flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-stone-700/80 bg-stone-900/80 text-stone-300 hover:border-amber-400/60 hover:text-amber-100 transition"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
               <path d="M18 6 6 18M6 6l12 12" />

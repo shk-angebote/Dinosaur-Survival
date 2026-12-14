@@ -59,6 +59,9 @@ Erforscht: {name}|Researched: {name}|Araştırıldı: {name}|Recherché : {name}
 Ressourcen|Resources|Kaynaklar|Ressources|Surowce|Grondstoffen|자원|资源
 Log|Log|Kayıt|Journal|Dziennik|Logboek|기록|记录
 ✓ Erhalten|✓ Received|✓ Alındı|✓ Reçu|✓ Odebrane|✓ Ontvangen|✓ 수령 완료|✓ 已获得
+TAG {num}|DAY {num}|{num}. GÜN|JOUR {num}|DZIEŃ {num}|DAG {num}|{num}일차|第{num}天
+HEUTE|TODAY|BUGÜN|AUJOURD’HUI|DZIŚ|VANDAAG|오늘|今天
+sowie|plus|ve ayrıca|ainsi que|oraz|en ook|및|以及
 Tag {num}|Day {num}|{num}. gün|Jour {num}|Dzień {num}|Dag {num}|{num}일차|第{num}天
 Tägliche Login-Belohnung|Daily login reward|Günlük giriş ödülü|Récompense quotidienne|Codzienna nagroda|Dagelijkse beloning|매일 접속 보상|每日登录奖励
 Sichere dir jeden Tag beim ersten Spielstart Saphire und wertvolle Ressourcen-Pakete für dein Dorf.|Get sapphires and resource packs for your village on your first visit each day.|Her gün ilk girişte köyün için safir ve kaynak paketleri al.|Chaque jour, à ta première connexion, reçois saphirs et paquets de ressources.|Codziennie przy pierwszym wejściu odbierz szafiry i paczki surowców.|Haal elke dag bij je eerste bezoek saffieren en grondstofpakketten op.|매일 첫 접속 시 사파이어와 자원 꾸러미를 받으세요.|每天首次进入游戏即可为村庄领取蓝宝石和资源包。
