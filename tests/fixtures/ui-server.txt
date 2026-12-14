@@ -328,3 +328,7 @@ Zu viele Soldaten für diesen Trupp (höchstens 300).
 Nicht genügend Vulkanasche.
 Die Besatzung ist voll (noch 5 Plätze frei).
 Höchstens 3 Helden je Spieler in der Besatzung.
+Deine Allianz hat gerade keinen Feuerfürsten zu vergeben.
+Nur der Allianzanführer wählt den Feuerfürsten.
+Der Feuerfürst wurde bereits gewählt.
+Dieser Spieler ist nicht in deiner Allianz.

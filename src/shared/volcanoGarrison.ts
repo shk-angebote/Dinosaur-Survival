@@ -115,8 +115,8 @@ export function garrisonContributions(v: {
   garrisonHeroNames?: string[];
   garrisonTroops?: Partial<Troops>;
 }): VolcanoContribution[] {
+  if (v.contributions) return v.contributions;
   if (!v.holderUid) return [];
-  if (v.contributions?.length) return v.contributions;
   return [{
     uid: v.holderUid,
     name: v.holderTribeName || 'Glutstamm',

@@ -102,6 +102,7 @@ import {
   postSpawnRelocate,
   postValidateBuild,
   postVolcanoAttack,
+  postVolcanoLord,
   ApiRateLimitError,
   type SocketDebugEvent,
 } from './services/gameApiClient';
@@ -2022,6 +2023,21 @@ class DinoMultiplayerBridge {
       // keep cached volcano state if offline
     }
     return this.volcanoState;
+  }
+
+  async chooseVolcanoLord(uid: string): Promise<{ ok: boolean; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false };
+    try {
+      const resp = await postVolcanoLord(uid, token);
+      if (resp.volcano) {
+        this.volcanoState = resp.volcano;
+        this.emitWorld();
+      }
+      return resp;
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : undefined };
+    }
   }
 
   async attackVolcano(payload: Omit<VolcanoAttackRequest, 'tribeName'> & { tribeName?: string }): Promise<VolcanoAttackResponse | null> {

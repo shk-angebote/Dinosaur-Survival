@@ -120,6 +120,8 @@ import { takeHold, volcanoSide } from './src/shared/volcanoControl.ts';
 import { applyGarrisonLosses, garrisonContributions, garrisonPowerOf, garrisonTroopsOf, mergeContribution, type VolcanoContribution } from './src/shared/volcanoGarrison.ts';
 import { vipTroopPowerPct } from './src/server/economyCombat.ts';
 import { volcanoSquadParts } from './src/shared/combatPower.ts';
+import { computeVolcanoAllianceBuffs } from './src/shared/volcanoBuffs.ts';
+import { chooseLord, recordPeakBuffs } from './src/shared/volcanoLord.ts';
 import { marchCapacity } from './src/shared/marchSize.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { bossMarchMs } from './src/shared/bossRules.ts';
@@ -1418,10 +1420,33 @@ async function startServer() {
     const captor = list.find((c) => c.uid === v.holderUid);
     v.contributions = list;
     v.garrisonTroops = garrisonTroopsOf(list);
-    v.garrisonPower = Math.max(80, garrisonPowerOf(list, v.holderUid, null));
+    v.garrisonPower = Math.max(80, garrisonPowerOf(list, v.holderUid, v.lordUid ?? null));
+    if (v.holderSide) recordPeakBuffs(v, v.holderSide, computeVolcanoAllianceBuffs(v));
     v.garrisonHeroIds = (captor?.heroIds ?? []).slice(0, 3);
     v.garrisonHeroNames = captor?.heroNames.length ? captor.heroNames.slice(0, 3) : ['Stammes-Garde'];
   }
+
+  // Der Anführer der Siegerallianz bestimmt einmal den Feuerfürsten (Kennung nur aus dem Token)
+  app.post('/api/v1/world/volcano/lord', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const nowMs = Date.now();
+    const v = worldStore.syncVolcanoCycle(nowMs).state;
+    const uid = String((req.body as { uid?: unknown } | undefined)?.uid ?? '');
+    const result = chooseLord(v, identity.uid, worldStore.getAllianceByUid(identity.uid), uid);
+    if (result.ok === false) {
+      res.status(409).json({ ok: false, error: result.error, volcano: v, serverTimeMs: nowMs });
+      return;
+    }
+    v.updatedAt = nowMs;
+    worldStore.setVolcanoState(v);
+    broadcast({ type: 'world:volcano', payload: v });
+    publishServerEvent(`🔥 „${v.lordName}“ ist der neue Feuerfürst!`, 'volcano', nowMs);
+    res.json({ ok: true, volcano: v, serverTimeMs: nowMs });
+  });
 
   app.post('/api/v1/world/volcano/attack', async (req, res) => {
     const identity = await verifyBearerHeader(req.headers.authorization);
@@ -1458,7 +1483,7 @@ async function startServer() {
     if (ECONOMY_AUTHORITY) {
       const ledger = worldStore.getEconomyLedger(identity.uid);
       const squad = ledger
-        ? evaluateVolcanoSquad(ledger, body.heroIds, body.troops, mergeReservations(volcanoReservation(v, identity.uid), rallyReservation(worldStore.rallies.values(), identity.uid)), v.holderUid === identity.uid)
+        ? evaluateVolcanoSquad(ledger, body.heroIds, body.troops, mergeReservations(volcanoReservation(v, identity.uid), rallyReservation(worldStore.rallies.values(), identity.uid)), v.lordUid === identity.uid)
         : ({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.' } as const);
       if (!squad.ok) {
         // 409 wie beim Schild: der Browser zeigt die Meldung an und schickt den Trupp zurück

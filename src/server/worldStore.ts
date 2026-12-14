@@ -10,7 +10,8 @@ import { fileURLToPath } from 'url';
 import { FileWorldPersistence, type WorldPersistence } from './worldPersistence.ts';
 import { buildExclusions, sanitizeDinoWorld, settleDinos, type DinoWorld } from './dinoWorld.ts';
 import { VOLCANO_BATTLE_DURATION_MS, VOLCANO_CYCLE_INTERVAL_MS, testVolcanoWindow, volcanoWindow } from '../shared/volcanoSchedule.ts';
-import { creditHold, takeHold, volcanoSide, volcanoWinner } from '../shared/volcanoControl.ts';
+import { creditHold, volcanoWinner } from '../shared/volcanoControl.ts';
+import { crownWinner } from '../shared/volcanoLord.ts';
 import { ensureBosses, sanitizeBossWorld, settleBosses, type BossWorld } from './bossWorld.ts';
 import { sanitizeNodeWorld, type NodeWorld } from './nodeWorld.ts';
 import { loadRallies, putRally, renameRallyPlayer } from './rallyStore.ts';
@@ -601,9 +602,12 @@ export class PersistentWorldStore {
       Object.assign(v, w, { updatedAt: nowMs });
       changed = true;
       if (closed) {
+        // Feuerfürst krönen, Truppen gehen heim
+        const winnerAlliance = winner?.key.startsWith('a:') ? this.alliances.get(winner.key.slice(2)) ?? null : null;
+        crownWinner(v, winner, winnerAlliance);
         v.winnerSide = winner?.key ?? null;
         v.winnerName = winner?.name ?? null;
-        if (v.holderUid) v.reignCount = (v.reignCount || 0) + 1;
+        if (v.lordUid) v.reignCount = (v.reignCount || 0) + 1;
         announcement = winner
           ? `🌋 Die Vulkanschlacht (Zyklus #${v.cycleNumber}) ist beendet! „${winner.name}“ hielt den Vulkan am längsten (${Math.round(winner.ms / 60_000)} Minuten) und gewinnt!`
           : `🌋 Die Vulkanschlacht (Zyklus #${v.cycleNumber}) ist beendet. Die Vulkan-Wächter halten die Zitadelle bis in 4 Wochen.`;
@@ -612,8 +616,12 @@ export class PersistentWorldStore {
         v.holderSide = null;
         v.winnerSide = null;
         v.winnerName = null;
-        // Eine noch stehende Besatzung zählt ab dem Start
-        if (v.holderUid) takeHold(v, volcanoSide(v.holderUid, v.holderTribeName || 'Glutstamm', this.getAllianceByUid(v.holderUid)), nowMs);
+        // Neue Schlacht: die Wächter halten den Vulkan, alte Boni enden
+        const guard = createInitialVolcanoState(nowMs);
+        Object.assign(v, {
+          holderUid: null, holderTribeName: null, holderSince: null, contributions: [], peakBuffs: {}, lordBuffs: null, lordAllianceId: null,
+          garrisonPower: guard.garrisonPower, garrisonHeroIds: [], garrisonHeroNames: guard.garrisonHeroNames, garrisonTroops: guard.garrisonTroops,
+        });
         announcement = `🌋 ALARM IN DER KALDERA! Der 4-Wochen-Schild der Vulkan-Zitadelle (Zyklus #${v.cycleNumber}) ist gefallen — alle Stämme können jetzt um die Herrschaft kämpfen!`;
       }
     }
@@ -632,6 +640,14 @@ export class PersistentWorldStore {
     v.holderAllianceTag = holderAlliance ? holderAlliance.tag : null;
     v.holderAllianceName = holderAlliance ? holderAlliance.name : null;
     v.activeBuffs = computeVolcanoAllianceBuffs(v, holderAlliance);
+    // Nach der Schlacht gelten die gemerkten Boni der Siegerseite
+    if (v.phase !== 'battle' && v.lordBuffs) {
+      const winners = v.lordAllianceId ? this.alliances.get(v.lordAllianceId) : null;
+      v.holderAllianceId = winners?.allianceId ?? null;
+      v.holderAllianceTag = winners?.tag ?? null;
+      v.holderAllianceName = winners?.name ?? null;
+      v.activeBuffs = { ...v.lordBuffs, holderAllianceId: v.holderAllianceId, holderAllianceTag: v.holderAllianceTag, holderAllianceName: v.holderAllianceName, holderTribeName: v.holderTribeName, expiresAt: v.nextBattleStartAt };
+    }
     return v;
   }
 
@@ -860,6 +876,8 @@ export class PersistentWorldStore {
     renameRallyPlayer(this.rallies, guestUid, verifiedUid);
 
     let migratedVolcano = false;
+    for (const c of this.volcanoState.contributions ?? []) if (c.uid === guestUid) c.uid = verifiedUid;
+    if (this.volcanoState.lordUid === guestUid) this.volcanoState.lordUid = verifiedUid;
     if (this.volcanoState.holderUid === guestUid) {
       this.volcanoState.holderUid = verifiedUid;
       this.volcanoState.updatedAt = Date.now();

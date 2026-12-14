@@ -1,6 +1,6 @@
 # Vulkanschlacht (neuer Entwurf, 14.12.2026)
 
-Stand: mit dem Auftraggeber abgestimmt, **noch nicht gebaut**. Ersetzt die bisherige Regel
+Stand: mit dem Auftraggeber abgestimmt. **Etappe 1 ist gebaut** (Besetzungszeit, Nachfüllen mit Helden, Feuerfürst); Rallys, Nester und Schwärme fehlen noch. Ersetzt die bisherige Regel
 „wer am Ende drin sitzt, herrscht“.
 
 ## Ablauf

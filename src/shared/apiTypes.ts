@@ -774,6 +774,13 @@ export interface WorldVolcanoStateDTO {
   /** Besatzung je Spieler und wie viele Soldaten hineinpassen. */
   contributions?: VolcanoContribution[];
   garrisonCapacity?: number;
+  /** Feuerfürst und gemerkte Boni (shared/volcanoLord.ts). */
+  peakBuffs?: Record<string, VolcanoAllianceBuffsDTO>;
+  lordUid?: string | null;
+  lordName?: string | null;
+  lordAllianceId?: string | null;
+  lordChosen?: boolean;
+  lordBuffs?: VolcanoAllianceBuffsDTO | null;
   /** Nach Schlachtende: Seite mit der längsten Besetzungszeit. */
   winnerSide?: string | null;
   winnerName?: string | null;

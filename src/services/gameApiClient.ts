@@ -499,6 +499,10 @@ export async function postVolcanoAttack(
   );
 }
 
+export async function postVolcanoLord(uid: string, bearerToken: string): Promise<{ ok: boolean; error?: string; volcano?: WorldVolcanoStateDTO }> {
+  return fetchJson('/api/v1/world/volcano/lord', { method: 'POST', body: JSON.stringify({ uid }) }, bearerToken);
+}
+
 export async function fetchAlliances(params?: {
   serverId?: string;
   q?: string;

@@ -7867,7 +7867,7 @@ export function initGameRuntime(hooks = {}) {
         function isOwnTribeVolcanoRuler() {
           const v = mpWorld.volcano;
           const ownUid = mpWorld.session ? mpWorld.session.uid : null;
-          return Boolean(v && ownUid && v.holderUid && v.holderUid === ownUid);
+          return Boolean(v && ownUid && v.lordUid === ownUid);
         }
 
         function getActiveVolcanoAllianceBuffs() {
@@ -7942,6 +7942,36 @@ export function initGameRuntime(hooks = {}) {
             limit = Math.min(limit, Math.max(0, v.garrisonCapacity - (inside.slinger || 0) - (inside.clubman || 0) - (inside.dinorider || 0)));
           }
           return limit;
+        }
+
+        function volcanoLordBoxHTML(v) {
+          if (!v.lordUid || !v.lordName) return '';
+          const ali = getMyAllianceLive();
+          const myUid = mpWorld.session ? mpWorld.session.uid : null;
+          const canChoose = v.phase !== 'battle' && !v.lordChosen && ali && ali.allianceId === v.lordAllianceId
+            && (ali.members || []).some((m) => m.uid === myUid && m.rank === 5);
+          const choices = canChoose
+            ? `<div style="font-size:11px; color:var(--text-secondary); margin-top:6px;">Wähle den Feuerfürsten (nur einmal möglich):</div>
+               <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:5px;">
+                 ${ali.members.map((m) => `<button class="hunt-mini-btn" data-volcano-lord="${escapeHtmlMp(m.uid)}">${escapeHtmlMp(m.tribeName)}</button>`).join('')}
+               </div>`
+            : '';
+          return `
+            <div class="stat-box" style="margin-top:8px; border-color:rgba(251,146,60,0.45);">
+              <div class="stat-label">Feuerfürst</div>
+              <div class="stat-value" style="color:#fb923c;">🔥 ${escapeHtmlMp(v.lordName)}</div>
+              <div style="font-size:10.5px; color:var(--text-muted); margin-top:4px;">+15 % Kampfkraft im Vulkan bis zum Ende der nächsten Schlacht.</div>
+              ${choices}
+            </div>
+          `;
+        }
+
+        async function chooseVolcanoLordFromSheet(uid) {
+          if (!window.DinoMultiplayer) return;
+          const resp = await window.DinoMultiplayer.chooseVolcanoLord(uid);
+          SoundFX.play(resp.ok ? 'complete' : 'error');
+          if (!resp.ok) showToast(resp.error || 'Keine Serververbindung für den Vulkan-Kampf.', 'warn');
+          if (openSheet && openSheet.type === 'volcano') renderVolcanoSheet();
         }
 
         function volcanoGarrisonBoxHTML(v) {
@@ -18414,6 +18444,7 @@ export function initGameRuntime(hooks = {}) {
                 Verteidiger: <strong style="color:var(--text-primary);">${garrisonHeroNames}</strong> · Marschzeit: <span class="mono">${fmtDuration(travelSec)}</span>
               </div>
               ${volcanoHoldBoxHTML(v, now)}
+              ${volcanoLordBoxHTML(v)}
               ${volcanoGarrisonBoxHTML(v)}
             </div>
 
@@ -24227,6 +24258,11 @@ export function initGameRuntime(hooks = {}) {
             const wmSendBtn = e.target.closest('[data-wm-send]');
             if (wmSendBtn) {
               launchWorldMarch(wmSendBtn.dataset.wmSend);
+              return;
+            }
+            const volLordBtn = e.target.closest('[data-volcano-lord]');
+            if (volLordBtn) {
+              void chooseVolcanoLordFromSheet(volLordBtn.dataset.volcanoLord);
               return;
             }
             const volHeroBtn = e.target.closest('[data-volcano-toggle-hero]');
