@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { HUD_ICONS } from '../game/hudIcons';
 import { createPortal } from 'react-dom';
 import type { ResourceStock } from '../game/gameRuntime';
 import { useMailbox } from '../hooks/useMailbox';
@@ -587,20 +588,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
       className="mail-fab inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-amber-400/35 bg-gradient-to-b from-[#241b16]/95 to-[#140f0c]/95 px-2.5 text-xs font-bold text-amber-50 shadow-[0_8px_20px_rgba(0,0,0,0.48)] transition-transform hover:border-amber-400/60 hover:brightness-110 active:translate-y-px"
     >
       <span className="relative inline-flex items-center justify-center text-amber-300">
-        <svg
-          width="17"
-          height="17"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <rect x="3" y="5" width="18" height="14" rx="2" />
-          <path d="m3 7 9 6 9-6" />
-        </svg>
+        <svg className="gi" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: HUD_ICONS.mail }} />
         {badgeCount > 0 && (
           <span className="mono absolute -right-2 -top-2 inline-flex h-4 min-w-4 items-center justify-center rounded-full border border-[#18120e] bg-red-600 px-1 text-[10px] font-extrabold leading-none text-white tabular-nums">
             {badgeCount > 99 ? '99+' : badgeCount}

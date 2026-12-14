@@ -1,4 +1,5 @@
 import { gameNow } from '../game/gameClock';
+import { HUD_ICONS } from '../game/hudIcons';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AllianceEmblem } from './alliance/AllianceEmblem';
 import { createPortal } from 'react-dom';
@@ -466,22 +467,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
         onClick={() => setOpen((prev) => !prev)}
       >
         <span className="events-hud-icon-wrap" aria-hidden="true">
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.9"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <rect x="3" y="4" width="18" height="17" rx="3" />
-            <line x1="16" y1="2.5" x2="16" y2="6" />
-            <line x1="8" y1="2.5" x2="8" y2="6" />
-            <line x1="3" y1="9.5" x2="21" y2="9.5" />
-            <path d="m12 12.2 1.2 2.4 2.6.4-1.9 1.8.5 2.6L12 18.2 9.6 19.4l.5-2.6-1.9-1.8 2.6-.4L12 12.2Z" />
-          </svg>
+          <svg className="gi" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: HUD_ICONS.events }} />
           {isBattle && <span className="events-hud-live-dot" />}
         </span>
         <span className="events-hud-label">{t('hud.events')}</span>

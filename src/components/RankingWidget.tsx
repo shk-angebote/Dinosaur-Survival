@@ -1,6 +1,7 @@
 /**
  * Ranglisten-Knopf und Fenster. Zeigt nur an, was der Spielserver berechnet hat.
  */
+import { HUD_ICONS } from '../game/hudIcons';
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { RANKING_KEYS, type RankingEntryDTO, type RankingKey, type RankingsResponse } from '../shared/apiTypes';
@@ -78,9 +79,7 @@ export const RankingWidget: React.FC<{ visible: boolean }> = ({ visible }) => {
         onClick={() => setOpen((v) => !v)}
       >
         <span className="events-hud-icon-wrap" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4" />
-          </svg>
+          <svg className="gi" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: HUD_ICONS.ranking }} />
         </span>
         <span className="events-hud-label">{t('ranking.hud')}</span>
       </button>

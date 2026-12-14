@@ -1,4 +1,5 @@
 /* eslint-disable */
+import { HUD_ICONS } from './hudIcons';
 import { gameNow } from './gameClock';
 import { clampMapCenter } from '../worldCameraBounds';
 import { tm } from '../shared/mailI18n';
@@ -19935,9 +19936,7 @@ export function initGameRuntime(hooks = {}) {
             labelEl.textContent = inVillage ? t('nav.worldmap') : t('nav.village');
           }
           if (iconEl) {
-            iconEl.innerHTML = inVillage
-              ? '<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>'
-              : '<path d="M12 2c2.5 3.6 5 6.4 5 10a5 5 0 1 1-10 0c0-3.6 2.5-6.4 5-10Z"/><path d="M5 21h14"/>';
+            iconEl.innerHTML = inVillage ? HUD_ICONS.map : HUD_ICONS.village;
           }
           const wmLock = nextTarget === 'worldmap' ? getFeatureLockInfo('worldmap') : { locked: false, hint: '' };
           setNavButtonLockVisual(toggleBtn, wmLock.locked, wmLock.hint);

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { HUD_ICONS } from '../game/hudIcons';
 import { createPortal } from 'react-dom';
 import type { MailRewardGrantPayload } from '../game/gameRuntime';
 import { useTabSwipe } from '../hooks/useTabSwipe';
@@ -268,21 +269,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
         }}
       >
         <span className="events-hud-icon-wrap" aria-hidden="true">
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.9"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <rect x="3" y="8" width="18" height="4" rx="1" />
-            <path d="M12 8v13" />
-            <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
-            <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" />
-          </svg>
+          <svg className="gi" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: HUD_ICONS.offers }} />
           {showHudBadge && (
             <span className="offers-hud-badge mono">
               {hasUnseen ? t('hud.new') : starterAvailableCount}

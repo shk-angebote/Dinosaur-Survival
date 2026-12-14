@@ -1,0 +1,120 @@
+/*
+ * Hauptbildschirm (Menü-Grafik Etappe 3, 14.12.2026). Wird nach game.css geladen.
+ * Rohstoffleiste, Menüleiste unten und Seitenknöpfe; die Plätze bleiben gleich.
+ */
+
+/* Zeichnungen */
+.gi {
+  overflow: visible;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6));
+}
+
+/* Rohstoffleiste: Holzbalken mit Bernsteinkante */
+.top-hud {
+  background: linear-gradient(180deg, #2b2019 0%, #17110e 100%);
+  border-bottom: 1px solid rgba(245, 170, 60, 0.5);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 226, 180, 0.14);
+}
+
+.res-cell:not(.res-cell-vip) {
+  background: rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(245, 170, 60, 0.14);
+}
+
+.res-icon.gi {
+  width: 13px;
+  height: 13px;
+}
+
+/* Menüleiste unten */
+.bottom-tabs {
+  background: linear-gradient(180deg, #2c211a 0%, #150f0c 100%);
+  border-top: 1px solid rgba(245, 170, 60, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 226, 180, 0.12);
+}
+
+.tab-btn svg.gi {
+  width: 23px;
+  height: 23px;
+  filter: saturate(0.85) brightness(1) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6));
+  transition: filter 150ms var(--ease-out), scale 150ms var(--ease-out);
+}
+
+.tab-btn.active {
+  background: radial-gradient(ellipse at 50% 0%, rgba(251, 146, 60, 0.26), transparent 72%);
+}
+
+.tab-btn.active svg.gi {
+  filter: drop-shadow(0 0 6px rgba(251, 146, 60, 0.6));
+  scale: 1.14;
+  animation: hudPop 260ms var(--ease-out);
+}
+
+.tab-btn:active svg.gi {
+  scale: 0.9;
+}
+
+.tab-dot {
+  top: 3px;
+  right: 8%;
+  box-shadow: 0 0 0 1.5px #150f0c, 0 0 8px rgba(234, 88, 12, 0.7);
+}
+
+.tab-dot.visible {
+  animation: hudPulse 1.8s ease-in-out infinite;
+}
+
+/* Seitenknöpfe (Events, Angebote, Rangliste) als Holzmedaillons */
+.events-hud-btn {
+  border: 1.5px solid rgba(245, 170, 60, 0.62);
+  background: radial-gradient(circle at 50% 28%, #46332a 0%, #1b1310 78%);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 226, 180, 0.22),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.35);
+}
+
+.events-hud-btn .gi {
+  width: 24px;
+  height: 24px;
+}
+
+.offers-hud-btn.has-badge .gi {
+  animation: hudWiggle 3.2s ease-in-out infinite;
+  transform-origin: 50% 90%;
+}
+
+/* Feuer-Zentrieren und Postfach */
+.village-center-btn .gi {
+  width: 17px;
+  height: 17px;
+}
+
+.village-center-btn,
+.mail-fab {
+  border-color: rgba(245, 170, 60, 0.55);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 226, 180, 0.18);
+}
+
+@keyframes hudPop {
+  0% { scale: 0.85; }
+  60% { scale: 1.24; }
+  100% { scale: 1.14; }
+}
+
+@keyframes hudPulse {
+  50% { scale: 1.14; }
+}
+
+@keyframes hudWiggle {
+  0%, 82%, 100% { rotate: 0deg; }
+  86% { rotate: -11deg; }
+  90% { rotate: 9deg; }
+  94% { rotate: -5deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-btn.active svg.gi,
+  .tab-dot.visible,
+  .offers-hud-btn.has-badge .gi {
+    animation: none;
+  }
+}
