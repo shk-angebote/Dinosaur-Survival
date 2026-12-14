@@ -31,9 +31,9 @@ test('Ein Schwarm sind drei Drachen, die versetzt mit den Flügeln schlagen', ()
   swarm.release();
 });
 
-test('Das Feuerfürsten-Reittier gehört nur dem Feuerfürsten, solange er regiert', () => {
-  assert.equal(fireLordMarchSkin({ lordUid: 'anna' }, 'anna'), 'fire_lord');
-  assert.equal(fireLordMarchSkin({ lordUid: 'ben' }, 'anna'), undefined); // nächster Fürst gekrönt
-  assert.equal(fireLordMarchSkin({ lordUid: null }, 'anna'), undefined);
+test('Das Feuerfürsten-Reittier gehört nur dem Feuerfürsten, solange er regiert und es ausgewählt hat', () => {
+  assert.equal(fireLordMarchSkin({ lordUid: 'anna', lordSkin: true }, 'anna'), 'fire_lord');
+  assert.equal(fireLordMarchSkin({ lordUid: 'ben', lordSkin: true }, 'anna'), undefined); // nächster Fürst gekrönt
+  assert.equal(fireLordMarchSkin({ lordUid: null, lordSkin: true }, 'anna'), undefined);
   assert.equal(fireLordMarchSkin(null, null), undefined);
 });

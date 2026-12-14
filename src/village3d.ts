@@ -4,6 +4,7 @@ import { createFireEffects } from './villageFire';
 import { VOLCANO, buildVillageScenery } from './villageScenery';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { getSettlementSkinById, normalizeSettlementSkinId } from './shared/settlementSkins';
+import { createPaintedEffects, showPaintedColors, skinEffects } from './paintedEffects';
 
 export type BuildingId =
   | 'bonfire'
@@ -119,6 +120,10 @@ const _colorB = new THREE.Color();
 const _dummy = new THREE.Object3D();
 
 // Fixed isometric viewing direction (strictly locked — never orbits/rotates)
+// Gemalter Siedlungsskin im Dorf; HIER ANPASSEN
+const PAINTED_VILLAGE_HEIGHT = 10; // Bildhöhe in der Szene (Breite rund 11)
+const PAINTED_GROUND_Y = 1030; // Bildzeile der Vorlage in der Mitte der Grundfläche
+const PAINTED_VILLAGE_LIFT = 4.5; // so weit rückt das Bild zur Kamera
 const FIXED_CAM_DIR = new THREE.Vector3(0.0, 1.08, 0.94).normalize();
 const PAN_BOUNDS = { minX: -15.5, maxX: 15.5, minZ: -14.5, maxZ: 18.8 };
 const ZOOM_BOUNDS = { min: 15.0, max: 42.0 };
@@ -2878,6 +2883,7 @@ class Village3DController implements Village3DAPI {
   private activeSettlementSkinId = 'default';
   private bonfireSkinGroup: THREE.Group | null = null;
   private bonfireSkinPivot: THREE.Group | null = null;
+  private bonfireSkinBuiltId = '';
   private bonfireSkinParticles: Array<{
     mesh: THREE.Mesh;
     baseX: number;
@@ -3402,13 +3408,24 @@ class Village3DController implements Village3DAPI {
     }
 
     const tex = this.getOrLoadSettlementSkinTexture(skinDef.imageUrl);
+    // Jeder Skin hat eigene Maße und Effekte, deshalb beim Wechsel neu bauen
+    if (this.bonfireSkinGroup && this.bonfireSkinBuiltId !== this.activeSettlementSkinId) {
+      bonfireRig.root.remove(this.bonfireSkinGroup);
+      this.bonfireSkinGroup = null;
+    }
     if (!this.bonfireSkinGroup) {
+      this.bonfireSkinBuiltId = this.activeSettlementSkinId;
       // Grounded 2.5D Signalfeuer replacement mounted strictly inside bonfireRig.root (Layer 0 only).
       // Bottom-foundation pivot stays locked to (0, 0, 0); hitMesh (Layer 1), zoom math & all other buildings remain untouched.
       const g = new THREE.Group();
       const mats = this.sharedMats;
 
-      const planeHeight = 5.55;
+      // Ein Gemälde mit eigener Grundfläche (Raute) liegt mit deren Mitte auf dem Feuerplatz statt auf der Unterkante zu stehen
+      const painted = skinEffects(this.activeSettlementSkinId);
+      const planeHeight = painted ? PAINTED_VILLAGE_HEIGHT : 5.55;
+      // Anteil der Bildhöhe (von oben), der im Ursprung der Fläche liegt
+      const originV = painted ? (PAINTED_GROUND_Y - painted.crop.y) / painted.crop.height : 0.93;
+      const planeShift = planeHeight * (originV - 0.5);
       const planeWidth = planeHeight * Math.max(0.45, skinDef.aspectRatio);
       const camPitch = Math.atan2(FIXED_CAM_DIR.y, FIXED_CAM_DIR.z);
 
@@ -3433,6 +3450,11 @@ class Village3DController implements Village3DAPI {
       coreShadow.renderOrder = 1;
       g.add(coreShadow);
 
+      if (painted) {
+        coreShadow.visible = false; // die Grundfläche ist im Bild schon gemalt
+        outerShadow.position.set(0, 0.028, 0);
+      }
+
       // 2. Subtle directional silhouette cast shadow falling softly opposite Key Light (+14, +24, +15)
       const shadowGeo = new THREE.PlaneGeometry(planeWidth * 1.02, planeHeight * 0.82);
       const shadowMat = new THREE.MeshBasicMaterial({
@@ -3447,18 +3469,19 @@ class Village3DController implements Village3DAPI {
       castShadowMesh.rotation.z = 0.24;
       castShadowMesh.position.set(-0.52, 0.035, -0.82);
       castShadowMesh.renderOrder = 1;
+      castShadowMesh.visible = !painted; // ein schräger Schatten ließe die Festung schweben
       g.add(castShadowMesh);
       this.bonfireSkinShadowMat = shadowMat;
 
       // 3. Bottom-anchored 2.5D pivot group (exact foundation origin at local (0, 0, 0) — never drifts on zoom/pan)
       const pivot = new THREE.Group();
-      pivot.position.set(0, 0.04, 0.12);
+      pivot.position.set(0, 0.04, painted ? 0 : 0.12);
       g.add(pivot);
       this.bonfireSkinPivot = pivot;
 
       // Subtle dark silhouette edge-depth rim behind the sprite for carved 2.5D thickness
       const backGeo = new THREE.PlaneGeometry(planeWidth * 1.016, planeHeight * 1.014);
-      backGeo.translate(0, planeHeight * 0.43, 0);
+      backGeo.translate(0, planeShift, 0);
       const backMat = new THREE.MeshBasicMaterial({
         map: tex,
         color: 0x15100d,
@@ -3471,12 +3494,13 @@ class Village3DController implements Village3DAPI {
       backMesh.rotation.x = -camPitch;
       backMesh.position.set(-0.04, -0.02, -0.1);
       backMesh.renderOrder = 2;
+      backMesh.visible = !painted;
       pivot.add(backMesh);
       this.bonfireSkinBackMat = backMat;
 
       // Primary distortion-free 2.5D fortress sprite perpendicular to FIXED_CAM_DIR
       const mainGeo = new THREE.PlaneGeometry(planeWidth, planeHeight);
-      mainGeo.translate(0, planeHeight * 0.43, 0);
+      mainGeo.translate(0, planeShift, 0);
       const mainMat = new THREE.MeshStandardMaterial({
         map: tex,
         transparent: true,
@@ -3494,6 +3518,14 @@ class Village3DController implements Village3DAPI {
       mainMesh.renderOrder = 3;
       pivot.add(mainMesh);
       this.bonfireSkinMainMat = mainMat;
+
+      if (painted) {
+        const { crop } = painted;
+        const effects = createPaintedEffects(painted.effects, crop.x + crop.width / 2, PAINTED_GROUND_Y, planeHeight / crop.height);
+        mainMesh.add(effects.group);
+        showPaintedColors(mainMat);
+        pivot.userData.paintedEffects = effects;
+      }
 
       // 4. Calm tiny ambient 2.5D particles (warm torch embers & pale waterfall mist motes)
       const sparkGeo = new THREE.OctahedronGeometry(0.055, 0);
@@ -3526,7 +3558,7 @@ class Village3DController implements Village3DAPI {
         { x: -0.34, y: 2.05, z: -0.62, speed: 0.34, phase: 4.1, rise: 0.62, isMist: true }
       ];
       this.bonfireSkinParticles = [];
-      for (const ps of particleSpecs) {
+      for (const ps of painted ? [] : particleSpecs) {
         const mesh = new THREE.Mesh(sparkGeo, ps.isMist ? mistMat : emberMat);
         mesh.position.set(ps.x, ps.y, ps.z);
         mesh.renderOrder = 4;
@@ -3973,7 +4005,15 @@ class Village3DController implements Village3DAPI {
 
     // Calm 2.5D idle motion & ambient particles for custom Signalfeuer skin (strictly bottom-anchored, zero GC)
     if (this.bonfireSkinGroup && this.bonfireSkinGroup.visible) {
-      if (this.bonfireSkinPivot) {
+      const painted = this.bonfireSkinPivot?.userData.paintedEffects;
+      if (this.bonfireSkinPivot && painted && this.camera) {
+        painted.update(t);
+        // Näher zur Kamera rücken und passend verkleinern: sieht gleich aus, der untere Teil verschwindet nicht im Boden
+        const toCamera = this.bonfireSkinGroup.getWorldPosition(new THREE.Vector3()).negate().add(this.camera.position);
+        const k = Math.min(0.5, PAINTED_VILLAGE_LIFT / Math.max(1, toCamera.length()));
+        this.bonfireSkinPivot.position.copy(toCamera.multiplyScalar(k));
+        this.bonfireSkinPivot.scale.setScalar(1 - k);
+      } else if (this.bonfireSkinPivot) {
         const breathe = Math.sin(t * 1.35) * 0.007;
         this.bonfireSkinPivot.scale.set(1 - breathe * 0.35, 1 + breathe, 1);
         this.bonfireSkinPivot.rotation.z = Math.sin(t * 0.85) * 0.0055;

@@ -141,6 +141,8 @@ export interface EconomyLedgerDTO {
   inventory?: Record<string, number>;
   /** VIP-Konto (M3c). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
   vip?: VipAccountDTO;
+  /** Feuerfürst-Skin ausgewählt; setzt der Server bei jedem Zugriff aus dem Vulkan-Stand. */
+  fireLordSkin?: boolean;
   /** Tägliche Login-Belohnung (M3c). */
   daily?: DailyLoginDTO;
   /** Forschung (M4a). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
@@ -781,6 +783,10 @@ export interface WorldVolcanoStateDTO {
   lordAllianceId?: string | null;
   lordChosen?: boolean;
   lordBuffs?: VolcanoAllianceBuffsDTO | null;
+  /** Der Feuerfürst hat seinen Marschskin ausgewählt. */
+  lordSkin?: boolean;
+  /** Der Feuerfürst hat seinen Siedlungsskin ausgewählt. */
+  lordCastle?: boolean;
   /** Nach Schlachtende: Seite mit der längsten Besetzungszeit. */
   winnerSide?: string | null;
   winnerName?: string | null;

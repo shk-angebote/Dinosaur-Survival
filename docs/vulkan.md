@@ -17,7 +17,8 @@ Stand: mit dem Auftraggeber abgestimmt. **Etappe 1 bis 4 sind gebaut** (Besetzun
 - Mit Allianz: der **Allianzanführer wählt ein Mitglied** (auch sich selbst).
   Solange er nicht gewählt hat, trägt er den Titel selbst. Er kann **einmal** wählen.
 - Der Feuerfürst hat 4 Wochen den bisherigen Kampfbonus (+15 %).
-- Auf der Weltkarte marschiert er für die Dauer seiner Regierung auf dem Magmadrachen (Figur `fire_lord`), für alle sichtbar.
+- Er kann im Profil den Marschskin „Magmadrache des Feuerfürsten“ wählen (sonst gesperrt): für alle sichtbar, +1,5 % Tödlichkeit in Anzeige und Kämpfen, bis zur nächsten Krönung.
+- Ebenso nur er: der Siedlungsskin „Lava-Zitadelle“ (Dorf und Weltkarte, für alle sichtbar, ohne Bonus).
 
 ## Besatzung und Nachfüllen
 

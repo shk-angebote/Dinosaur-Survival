@@ -105,6 +105,7 @@ import {
   postNestAttack,
   postVolcanoAttack,
   postVolcanoLord,
+  postVolcanoLordSkin,
   ApiRateLimitError,
   type SocketDebugEvent,
 } from './services/gameApiClient';
@@ -2034,6 +2035,21 @@ class DinoMultiplayerBridge {
       // keep cached volcano state if offline
     }
     return this.volcanoState;
+  }
+
+  async setVolcanoLordSkin(active: boolean, kind: 'march' | 'settlement' = 'march'): Promise<{ ok: boolean; error?: string }> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false };
+    try {
+      const resp = await postVolcanoLordSkin(active, kind, token);
+      if (resp.volcano) {
+        this.volcanoState = resp.volcano;
+        this.emitWorld();
+      }
+      return resp;
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : undefined };
+    }
   }
 
   async chooseVolcanoLord(uid: string): Promise<{ ok: boolean; error?: string }> {

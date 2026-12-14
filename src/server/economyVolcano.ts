@@ -6,7 +6,7 @@ import { garrisonContributions } from '../shared/volcanoGarrison.ts';
 import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
 import { MAX_SQUAD_HEROES, volcanoSquadPower, type TroopCounts } from '../shared/combatPower.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
-import { homeTroops, vipTroopPowerPct } from './economyCombat.ts';
+import { homeTroops, troopBonusPct } from './economyCombat.ts';
 import { awayHeroes, awayTroops, type Reservation } from './economyGather.ts';
 
 /** Was von diesem Spieler im Vulkan steht (als Eroberer oder Mitstreiter). */
@@ -48,7 +48,7 @@ export function evaluateVolcanoSquad(
   }
   const limit = marchCapacity(ids, ledger.heroes, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id)));
   if (TROOP_TYPES.reduce((a, t) => a + troops[t], 0) > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
-  return { ok: true, heroIds: ids, troops, power: volcanoSquadPower(ids, troops, ledger.heroes, ledger.gear, vipTroopPowerPct(ledger), isRuler, ledger.inputs?.completedTechs) };
+  return { ok: true, heroIds: ids, troops, power: volcanoSquadPower(ids, troops, ledger.heroes, ledger.gear, troopBonusPct(ledger), isRuler, ledger.inputs?.completedTechs) };
 }
 
 /** Beute für einen Sieg an der Zitadelle. */

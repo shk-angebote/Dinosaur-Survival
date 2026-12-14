@@ -19,6 +19,8 @@ export interface VolcanoLordState {
   lordName?: string | null;
   lordAllianceId?: string | null;
   lordChosen?: boolean;
+  lordSkin?: boolean;
+  lordCastle?: boolean;
   lordBuffs?: VolcanoAllianceBuffsDTO | null;
 }
 
@@ -47,6 +49,8 @@ export function crownWinner(v: VolcanoLordState, winner: { key: string; name: st
   else setLord(v, null, null);
   v.lordAllianceId = leader ? alliance!.allianceId : null;
   v.lordChosen = false;
+  v.lordSkin = false;
+  v.lordCastle = false;
   v.lordBuffs = winner ? v.peakBuffs?.[winner.key] ?? null : null;
   v.contributions = [];
   v.garrisonHeroIds = [];
@@ -70,12 +74,34 @@ export function chooseLord(
   if (v.lordChosen) return { ok: false, error: 'Der Feuerfürst wurde bereits gewählt.' };
   const target = alliance.members.find((m) => m.uid === targetUid);
   if (!target) return { ok: false, error: 'Dieser Spieler ist nicht in deiner Allianz.' };
+  if (target.uid !== v.lordUid) v.lordSkin = v.lordCastle = false;
   setLord(v, target.uid, target.tribeName);
   v.lordChosen = true;
   return { ok: true };
 }
 
-/** Marschfigur des Feuerfürsten: für alle sichtbar, von der Krönung bis der nächste Fürst feststeht. */
-export function fireLordMarchSkin(volcano: { lordUid?: string | null } | null | undefined, uid: string | null | undefined): 'fire_lord' | undefined {
-  return uid && volcano?.lordUid === uid ? 'fire_lord' : undefined;
+/** Tödlichkeit des Feuerfürst-Skins in Prozent: gilt für Anzeige und Kämpfe, solange er ausgewählt ist. */
+export const FIRE_LORD_SKIN_LETHALITY_PCT = 1.5;
+
+type LordSkinState = { lordUid?: string | null; lordSkin?: boolean; lordCastle?: boolean } | null | undefined;
+
+export function isFireLordSkinActive(volcano: LordSkinState, uid: string | null | undefined): boolean {
+  return Boolean(uid && volcano?.lordSkin && volcano.lordUid === uid);
+}
+
+/** Marschfigur des Feuerfürsten: für alle sichtbar, solange er sie ausgewählt hat. */
+export function fireLordMarchSkin(volcano: LordSkinState, uid: string | null | undefined): 'fire_lord' | undefined {
+  return isFireLordSkinActive(volcano, uid) ? 'fire_lord' : undefined;
+}
+
+/** Siedlungsskin des Feuerfürsten (ohne Bonus), für alle sichtbar, solange er ihn ausgewählt hat. */
+export function fireLordSettlementSkin(volcano: LordSkinState, uid: string | null | undefined): 'lava_citadel' | undefined {
+  return uid && volcano?.lordCastle && volcano.lordUid === uid ? 'lava_citadel' : undefined;
+}
+
+export function setLordSkin(v: VolcanoLordState, callerUid: string, active: boolean, kind: 'march' | 'settlement' = 'march'): { ok: true } | { ok: false; error: string } {
+  if (v.lordUid !== callerUid) return { ok: false, error: 'Nur der Feuerfürst kann diesen Skin wählen.' };
+  if (kind === 'settlement') v.lordCastle = active;
+  else v.lordSkin = active;
+  return { ok: true };
 }

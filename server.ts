@@ -118,10 +118,10 @@ import { importMode } from './src/server/economyImport.ts';
 import { bookVolcanoLoot, evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { takeHold, volcanoSide } from './src/shared/volcanoControl.ts';
 import { applyGarrisonLosses, garrisonContributions, garrisonTroopsOf, mergeContribution, type VolcanoContribution } from './src/shared/volcanoGarrison.ts';
-import { vipTroopPowerPct } from './src/server/economyCombat.ts';
+import { troopBonusPct } from './src/server/economyCombat.ts';
 import { volcanoSquadParts } from './src/shared/combatPower.ts';
 import { computeVolcanoAllianceBuffs } from './src/shared/volcanoBuffs.ts';
-import { chooseLord } from './src/shared/volcanoLord.ts';
+import { chooseLord, setLordSkin } from './src/shared/volcanoLord.ts';
 import { applyGarrison } from './src/server/volcanoApply.ts';
 import { marchCapacity } from './src/shared/marchSize.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
@@ -1498,6 +1498,27 @@ async function startServer() {
     res.json({ ok: true, volcano: v, serverTimeMs: nowMs });
   });
 
+  // Der Feuerfürst wählt seinen Marschskin (mit +1,5 % Tödlichkeit) oder Siedlungsskin an oder ab
+  app.post('/api/v1/world/volcano/lord-skin', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const nowMs = Date.now();
+    const v = worldStore.syncVolcanoCycle(nowMs).state;
+    const body = req.body as { active?: unknown; kind?: unknown } | undefined;
+    const result = setLordSkin(v, identity.uid, body?.active === true, body?.kind === 'settlement' ? 'settlement' : 'march');
+    if (result.ok === false) {
+      res.status(403).json({ ok: false, error: result.error, volcano: v, serverTimeMs: nowMs });
+      return;
+    }
+    v.updatedAt = nowMs;
+    worldStore.setVolcanoState(v);
+    broadcast({ type: 'world:volcano', payload: v });
+    res.json({ ok: true, volcano: v, serverTimeMs: nowMs });
+  });
+
   /** Verluste vormerken: abgebucht werden sie beim nächsten Abgleich des jeweiligen Spielers, auch wenn er gerade offline ist. */
   function bookCasualties(uid: string, id: string, mode: 'infirmary' | 'split' | 'capacity', lost: { slinger: number; clubman: number; dinorider: number }): boolean {
     const ledger = ECONOMY_AUTHORITY ? worldStore.getEconomyLedger(uid) : undefined;
@@ -1547,7 +1568,7 @@ async function startServer() {
       heroNames,
       troops,
       ...(ledger?.heroes
-        ? { ...volcanoSquadParts(heroIds, troops, ledger.heroes, ledger.gear, ledger.inputs?.completedTechs), vipPct: vipTroopPowerPct(ledger) }
+        ? { ...volcanoSquadParts(heroIds, troops, ledger.heroes, ledger.gear, ledger.inputs?.completedTechs), vipPct: troopBonusPct(ledger) }
         : { heroBase: fallbackPower, troopBase: 0, pvpPct: 0, leadSkillPct: 0, leadHeroPower: 0, vipPct: 0 }),
     };
   }
@@ -1830,7 +1851,7 @@ async function startServer() {
       heroNames: heroIds.map((id, i) => heroNames[i] || id),
       troops,
       ...(attackerLedger?.heroes
-        ? { ...volcanoSquadParts(heroIds, troops, attackerLedger.heroes, attackerLedger.gear, attackerLedger.inputs?.completedTechs), vipPct: vipTroopPowerPct(attackerLedger) }
+        ? { ...volcanoSquadParts(heroIds, troops, attackerLedger.heroes, attackerLedger.gear, attackerLedger.inputs?.completedTechs), vipPct: troopBonusPct(attackerLedger) }
         : { heroBase: squadPower, troopBase: 0, pvpPct: 0, leadSkillPct: 0, leadHeroPower: 0, vipPct: 0 }),
     };
     const garrison = garrisonContributions(v);

@@ -11,7 +11,7 @@ import { FileWorldPersistence, type WorldPersistence } from './worldPersistence.
 import { buildExclusions, sanitizeDinoWorld, settleDinos, type DinoWorld } from './dinoWorld.ts';
 import { VOLCANO_BATTLE_DURATION_MS, VOLCANO_CYCLE_INTERVAL_MS, testVolcanoWindow, volcanoWindow } from '../shared/volcanoSchedule.ts';
 import { creditHold, volcanoWinner } from '../shared/volcanoControl.ts';
-import { crownWinner } from '../shared/volcanoLord.ts';
+import { isFireLordSkinActive, crownWinner } from '../shared/volcanoLord.ts';
 import { ensureBosses, sanitizeBossWorld, settleBosses, type BossWorld } from './bossWorld.ts';
 import { sanitizeNodeWorld, type NodeWorld } from './nodeWorld.ts';
 import { createNests, resetNests, type Nests } from './nests.ts';
@@ -727,7 +727,9 @@ export class PersistentWorldStore {
   }
 
   getEconomyLedger(uid: string): EconomyLedgerDTO | undefined {
-    return this.economyLedgers.get(uid);
+    const ledger = this.economyLedgers.get(uid);
+    if (ledger) ledger.fireLordSkin = isFireLordSkinActive(this.volcanoState, uid) || undefined;
+    return ledger;
   }
 
   setEconomyLedger(uid: string, ledger: EconomyLedgerDTO): void {

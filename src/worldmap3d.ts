@@ -7,6 +7,7 @@ import {
   isMarchCreatureId,
   loadMarchCreature
 } from './services/marchCreatures';
+import { createPaintedEffects, showPaintedColors, skinEffects } from './paintedEffects';
 import { type NestArt, NEST_ART_URL, createNestArtFactory } from './worldNestArt';
 import { gameNow } from './game/gameClock';
 import * as THREE from 'three';
@@ -574,7 +575,8 @@ function buildSkinnedSettlementModel(
   isOwn: boolean,
   skinAspectRatio: number,
   texture: THREE.Texture,
-  mats: WorldMats
+  mats: WorldMats,
+  skinId: string
 ): {
   group: THREE.Group;
   flame: THREE.Group;
@@ -584,7 +586,7 @@ function buildSkinnedSettlementModel(
   skinParticles: SkinnedSettlementParticle[];
 } {
   const g = new THREE.Group();
-  const planeHeight = 5.0;
+  const planeHeight = skinEffects(skinId) ? 6.8 : 5.0; // Gemälde mit vielen Details größer zeichnen
   const planeWidth = planeHeight * Math.max(0.4, skinAspectRatio);
   const camPitch = Math.atan2(FIXED_CAM_DIR.y, FIXED_CAM_DIR.z);
 
@@ -676,6 +678,16 @@ function buildSkinnedSettlementModel(
   skinMesh.renderOrder = 3;
   skinPivot.add(skinMesh);
 
+  // Lava, Flammen und Rauch liegen in der Bildebene (paintedEffects.ts)
+  const painted = skinEffects(skinId);
+  if (painted) {
+    const { crop } = painted;
+    const effects = createPaintedEffects(painted.effects, crop.x + crop.width / 2, crop.y + crop.height * 0.93, planeHeight / crop.height);
+    skinMesh.add(effects.group);
+    showPaintedColors(skinMat);
+    skinPivot.userData.paintedEffects = effects;
+  }
+
   // 4. Calm tiny ambient particles (warm torch embers & pale waterfall mist sparkles)
   const sparkGeo = new THREE.OctahedronGeometry(0.055, 0);
   const emberMat = new THREE.MeshBasicMaterial({
@@ -698,7 +710,7 @@ function buildSkinnedSettlementModel(
     { x: 0.2, y: 0.86, z: 0.12, speed: 0.28, phase: 2.7, rise: 0.52, isMist: true }
   ];
   const skinParticles: SkinnedSettlementParticle[] = [];
-  for (const ps of specs) {
+  for (const ps of painted ? [] : specs) {
     const mesh = new THREE.Mesh(sparkGeo, ps.isMist ? mistMat : emberMat);
     mesh.position.set(ps.x, ps.y, ps.z);
     mesh.renderOrder = 4;
@@ -3554,7 +3566,7 @@ class WorldMap3DController implements WorldMap3DAPI {
             tex.magFilter = THREE.LinearFilter;
             this.settlementSkinTextures.set(skinDef.imageUrl, tex);
           }
-          built = buildSkinnedSettlementModel(s.isOwn, skinDef.aspectRatio, tex, mats);
+          built = buildSkinnedSettlementModel(s.isOwn, skinDef.aspectRatio, tex, mats, skinId);
         } else {
           built = buildSettlementModel(s.isOwn, bfLevel, mats);
         }
@@ -4120,6 +4132,7 @@ class WorldMap3DController implements WorldMap3DAPI {
         entry.apexCrown.rotation.y = -t * 1.6 + idx;
       }
       if (entry.skinPivot) {
+        entry.skinPivot.userData.paintedEffects?.update(t);
         const breathe = Math.sin(t * 1.35 + idx) * 0.007;
         entry.skinPivot.scale.set(1 - breathe * 0.35, 1 + breathe, 1);
         entry.skinPivot.rotation.z = Math.sin(t * 0.85 + idx) * 0.0055;

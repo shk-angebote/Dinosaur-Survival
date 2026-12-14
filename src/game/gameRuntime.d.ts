@@ -254,6 +254,7 @@ export interface PlayerProfileSnapshot {
   heroPresets: HeroAvatarPresetDTO[];
   activeSettlementSkin: SettlementSkinId;
   activeMarchSkin: MarchSkinId;
+  fireLordUnlocked: boolean;
 }
 
 export interface PlayerPowerSourcesBreakdown {

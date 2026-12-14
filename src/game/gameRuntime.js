@@ -1,7 +1,7 @@
 /* eslint-disable */
 import { countedJoiners, garrisonContributions, garrisonTroopsOf } from '../shared/volcanoGarrison';
 import { holdStandings } from '../shared/volcanoControl';
-import { fireLordMarchSkin } from '../shared/volcanoLord';
+import { FIRE_LORD_SKIN_LETHALITY_PCT, fireLordMarchSkin, fireLordSettlementSkin, isFireLordSkinActive } from '../shared/volcanoLord';
 import { ASH_ITEM, ASH_EXPEDITION_DAILY_CAP, expeditionAshHint } from '../shared/volcanicAsh';
 import { nestTarget, volcanoTarget } from '../shared/volcanoRallyTarget';
 import { fitTroops, marchCapacity, rallyCapacity } from '../shared/marchSize';
@@ -2646,7 +2646,7 @@ export function initGameRuntime(hooks = {}) {
               sum += cnt * getTroopTierUnitPower(troopType, t);
             }
           }
-          const vipMult = 1 + (getVipBonuses().troopPowerPct || 0) / 100;
+          const vipMult = 1 + getTroopBonusPct() / 100;
           return Math.round(sum * vipMult);
         }
 
@@ -6639,7 +6639,7 @@ export function initGameRuntime(hooks = {}) {
             heroesList: HEROES_LIST,
             troopDefs: TROOP_DEFS,
             getHeroPower,
-            vipPowerPct: getVipBonuses().troopPowerPct || 0
+            vipPowerPct: getTroopBonusPct()
           });
         }
 
@@ -7232,7 +7232,7 @@ export function initGameRuntime(hooks = {}) {
             troopDefs: TROOP_DEFS,
             getHeroPower,
             isVolcanoRuler: isOwnTribeVolcanoRuler(),
-            vipPowerPct: getVipBonuses().troopPowerPct || 0
+            vipPowerPct: getTroopBonusPct()
           });
         }
 
@@ -7864,6 +7864,32 @@ export function initGameRuntime(hooks = {}) {
             recentBattles: [],
             updatedAt: now
           };
+        }
+
+        const isOwnFireLordSkinActive = () => isFireLordSkinActive(mpWorld.volcano, mpWorld.session ? mpWorld.session.uid : null);
+
+        /** VIP-Truppenkraft plus Tödlichkeit des ausgewählten Feuerfürst-Skins (wie auf dem Server). */
+        function getTroopBonusPct() {
+          return Number(getVipBonuses().troopPowerPct || 0) + (isOwnFireLordSkinActive() ? FIRE_LORD_SKIN_LETHALITY_PCT : 0);
+        }
+
+        /** Gewählter Marschskin; der Feuerfürst-Skin liegt auf dem Server, danach gilt wieder die alte Wahl. */
+        function getEffectiveMarchSkinId() {
+          return isOwnFireLordSkinActive() ? 'fire_lord' : normalizeMarchSkinId(state.activeMarchSkin);
+        }
+
+        /** Wie beim Marschskin: die Lava-Zitadelle liegt auf dem Server, sonst gilt die eigene Wahl. */
+        function getEffectiveSettlementSkinId() {
+          const own = normalizeSettlementSkinId(state.activeSettlementSkin);
+          return fireLordSettlementSkin(mpWorld.volcano, mpWorld.session ? mpWorld.session.uid : null) || (own === 'lava_citadel' ? 'default' : own);
+        }
+
+        async function setFireLordSkin(active, kind = 'march') {
+          const resp = window.DinoMultiplayer ? await window.DinoMultiplayer.setVolcanoLordSkin(active, kind) : { ok: false };
+          if (!resp.ok) showToast(resp.error || "Skin konnte nicht gewechselt werden.", "warn");
+          renderVillageMap();
+          syncWorldMap3DEntities();
+          emitSnapshot();
         }
 
         function isOwnTribeVolcanoRuler() {
@@ -10790,7 +10816,7 @@ export function initGameRuntime(hooks = {}) {
               weatherPhase: state.weather.phase,
               weatherType: state.weather.type,
               popTotal: state.pop.total,
-              activeSettlementSkin: normalizeSettlementSkinId(state.activeSettlementSkin),
+              activeSettlementSkin: getEffectiveSettlementSkinId(),
               buildings: buildingSnapshots
             });
           }
@@ -16338,7 +16364,7 @@ export function initGameRuntime(hooks = {}) {
           let svgHtml = '';
           let anyMoving = false;
 
-          const activeMarchSkinId = normalizeMarchSkinId(state.activeMarchSkin);
+          const activeMarchSkinId = getEffectiveMarchSkinId();
           const activeMarchSkin = getMarchSkinById(activeMarchSkinId);
           const hasCustomMarchSkin = activeMarchSkinId !== DEFAULT_MARCH_SKIN_ID;
 
@@ -17178,13 +17204,14 @@ export function initGameRuntime(hooks = {}) {
               wy: home.wy,
               bonfireLevel: state.buildings.bonfire.level,
               tribeName: (mpWorld.session && mpWorld.session.tribeName) || 'Meine Siedlung',
-              skinId: normalizeSettlementSkinId(state.activeSettlementSkin)
+              skinId: getEffectiveSettlementSkinId()
             }
           ];
           const footprintHalf = SETTLEMENT_FOOTPRINT_SIZE / 2;
           for (const pl of mpWorld.settlements || []) {
             if (ownUid && pl.uid === ownUid) continue;
             settlements.push({
+              skinId: fireLordSettlementSkin(mpWorld.volcano, pl.uid),
               id: String(pl.uid),
               isOwn: false,
               wx: Number(pl.tileX) + footprintHalf,
@@ -17276,7 +17303,7 @@ export function initGameRuntime(hooks = {}) {
 
           // Aktive Märsche (nur solange der Trupp unterwegs ist) an die 3D-Weltkarte übergeben
           const marches3D = [];
-          const activeMarchSkinId = normalizeMarchSkinId(state.activeMarchSkin);
+          const activeMarchSkinId = getEffectiveMarchSkinId();
           const activeMarchSkin = getMarchSkinById(activeMarchSkinId);
           for (const march of state.worldMarches || []) {
             if (!isMarchActivelyTraveling(march, now)) continue;
@@ -17298,8 +17325,7 @@ export function initGameRuntime(hooks = {}) {
               startedAt: Number(march.startedAt),
               endsAt: Number(march.phaseEndsAt),
               color,
-              // Feuerfürst: eigene Marschfigur für die Regierungszeit (shared/volcanoLord.ts)
-              marchSkinId: fireLordMarchSkin(mpWorld.volcano, ownUid) || activeMarchSkinId
+              marchSkinId: activeMarchSkinId
             });
           }
           for (const om of mpWorld.marches || []) {
@@ -17470,7 +17496,7 @@ export function initGameRuntime(hooks = {}) {
             ownEpic.tier > 0
               ? `<span class="wm-epic-tier-badge tier-${ownEpic.tier}" title="Signalfeuer-Evolutionsstufe: ${ownEpic.current.title}">★${ownEpic.current.roman}</span>`
               : '';
-          const activeOwnSkinId = normalizeSettlementSkinId(state.activeSettlementSkin);
+          const activeOwnSkinId = getEffectiveSettlementSkinId();
           const activeOwnSkin = getSettlementSkinById(activeOwnSkinId);
           const hasCustomOwnSkin = activeOwnSkinId !== 'default' && Boolean(activeOwnSkin.imageUrl);
           const isWorld3dActive = isWorldMap3DReady();
@@ -22580,7 +22606,8 @@ export function initGameRuntime(hooks = {}) {
               rangedHeroLevels * 1.25 +
               totalGearAtk * 0.25 +
               totalGearLethality * 1.4 +
-              vipPowerPct * 0.8
+              vipPowerPct * 0.8 +
+              (isOwnFireLordSkinActive() ? FIRE_LORD_SKIN_LETHALITY_PCT : 0)
             ).toFixed(1)
           );
           const defensePct = Number(
@@ -22661,8 +22688,9 @@ export function initGameRuntime(hooks = {}) {
               nameTokens: Math.max(0, Math.floor(Number(state.inventory.nameToken || 0))),
               renameSapphireCost: 500,
               heroPresets,
-              activeSettlementSkin: normalizeSettlementSkinId(state.activeSettlementSkin),
-              activeMarchSkin: normalizeMarchSkinId(state.activeMarchSkin)
+              activeSettlementSkin: getEffectiveSettlementSkinId(),
+              activeMarchSkin: getEffectiveMarchSkinId(),
+              fireLordUnlocked: isOwnTribeVolcanoRuler()
             },
             powerStats: {
               powerBreakdown: breakdown,
@@ -26676,7 +26704,7 @@ export function initGameRuntime(hooks = {}) {
         inClubman += Math.max(0, Math.floor(Number(entry.clubman || 0)));
         inRider += Math.max(0, Math.floor(Number(entry.dinorider || 0)));
       }
-      const vipPowerPct = typeof getVipBonuses === "function" ? Number(getVipBonuses().troopPowerPct || 0) : 0;
+      const vipPowerPct = typeof getVipBonuses === "function" ? getTroopBonusPct() : 0;
       const calcUnitPower = (tk, fallback) => {
         const owned = Math.max(0, Math.floor(Number(state?.troops?.[tk] || 0)));
         if (owned > 0 && typeof getTroopTotalPowerForType === "function") {
@@ -27141,7 +27169,15 @@ export function initGameRuntime(hooks = {}) {
       try {
         const nextSkinId = normalizeSettlementSkinId(skinId);
         const skinDef = getSettlementSkinById(nextSkinId);
-        state.activeSettlementSkin = nextSkinId;
+        if (nextSkinId === 'lava_citadel') {
+          if (!isOwnTribeVolcanoRuler()) {
+            return { ok: false, message: "Nur der Feuerfürst kann diesen Skin wählen." };
+          }
+          void setFireLordSkin(true, 'settlement');
+        } else {
+          if (getEffectiveSettlementSkinId() === 'lava_citadel') void setFireLordSkin(false, 'settlement');
+          state.activeSettlementSkin = nextSkinId;
+        }
         if (typeof saveState === "function") saveState();
         if (typeof renderVillageMap === "function") renderVillageMap();
         if (typeof syncWorldMap3DEntities === "function") syncWorldMap3DEntities();
@@ -27168,7 +27204,15 @@ export function initGameRuntime(hooks = {}) {
       try {
         const nextSkinId = normalizeMarchSkinId(skinId);
         const skinDef = getMarchSkinById(nextSkinId);
-        state.activeMarchSkin = nextSkinId;
+        if (nextSkinId === 'fire_lord') {
+          if (!isOwnTribeVolcanoRuler()) {
+            return { ok: false, message: "Nur der Feuerfürst kann diesen Skin wählen." };
+          }
+          void setFireLordSkin(true);
+        } else {
+          if (isOwnFireLordSkinActive()) void setFireLordSkin(false);
+          state.activeMarchSkin = nextSkinId;
+        }
         if (typeof saveState === "function") saveState();
         if (typeof syncWorldMap3DEntities === "function") syncWorldMap3DEntities();
         if (activeTab === "worldmap" && typeof renderWorldMap === "function") {

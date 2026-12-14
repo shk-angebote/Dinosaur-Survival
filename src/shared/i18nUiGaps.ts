@@ -85,6 +85,7 @@ const ROWS: Record<string, Row> = {
   'profile.skins.switchToDefault': ['Zurück zum Standard', 'Switch to default', 'Varsayılana dön', 'Revenir au modèle de base', 'Wróć do domyślnego', 'Terug naar standaard', '기본으로 전환', '切换回默认'],
   'profile.skins.activateSkin': ['Aktivieren', 'Activate', 'Etkinleştir', 'Activer', 'Aktywuj', 'Activeren', '적용', '启用'],
   'profile.skins.marchHint': ['Ändert das Aussehen deiner Märsche auf der Weltkarte.', 'Changes how your marches look on the world map.', 'Yürüyüşlerinin dünya haritasındaki görünümünü değiştirir.', 'Change l’apparence de tes marches sur la carte du monde.', 'Zmienia wygląd twoich marszów na mapie świata.', 'Verandert het uiterlijk van je marsen op de wereldkaart.', '월드 맵에 보이는 행군의 모습을 바꿉니다.', '改变你的行军在世界地图上的外观。'],
+  'profile.skins.locked': ['Gesperrt', 'Locked', 'Kilitli', 'Verrouillé', 'Zablokowane', 'Vergrendeld', '잠김', '已锁定'],
   'profile.skins.free': ['Kostenlos', 'Free', 'Ücretsiz', 'Gratuit', 'Darmowy', 'Gratis', '무료', '免费'],
   'profile.skins.activateMarchSkin': ['Marsch-Skin aktivieren', 'Activate march skin', 'Yürüyüş görünümünü etkinleştir', 'Activer l’apparence de marche', 'Aktywuj skórkę marszu', 'Mars-skin activeren', '행군 스킨 적용', '启用行军皮肤'],
 

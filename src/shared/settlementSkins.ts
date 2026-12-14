@@ -4,7 +4,7 @@ import {
   getSettlementSkinDisplayMeta,
 } from './i18n';
 
-export type SettlementSkinId = 'default' | 'waterfall_trex_fortress';
+export type SettlementSkinId = 'default' | 'waterfall_trex_fortress' | 'lava_citadel';
 
 export interface SettlementSkinDefinition {
   id: SettlementSkinId;
@@ -22,6 +22,16 @@ export const WATERFALL_TREX_SKIN_URL =
   '/assets/aistudio/ElevenLabs_Background_removal_ece6b787.png';
 
 export const SETTLEMENT_SKINS: readonly SettlementSkinDefinition[] = [
+  {
+    id: 'lava_citadel',
+    name: 'Lava-Zitadelle',
+    subtitle: 'Nur für den Feuerfürsten · fließende Lava',
+    description:
+      'Gemalte Festung mit Flammen, fließender Lava und Rauch. Nur der amtierende Feuerfürst kann sie wählen; sie ersetzt sein Signalfeuer und seine Siedlung auf der Weltkarte.',
+    imageUrl: '/assets/images/lava_citadel.webp',
+    aspectRatio: 1520 / 1350,
+    unlockedForTesting: false,
+  },
   {
     id: 'waterfall_trex_fortress',
     name: 'Wasserfall-Bastion',
@@ -67,7 +77,7 @@ for (const skin of SETTLEMENT_SKINS) {
 }
 
 export function isValidSettlementSkinId(value: unknown): value is SettlementSkinId {
-  return value === 'default' || value === 'waterfall_trex_fortress';
+  return value === 'default' || value === 'waterfall_trex_fortress' || value === 'lava_citadel';
 }
 
 export function normalizeSettlementSkinId(value: unknown): SettlementSkinId {
@@ -84,6 +94,7 @@ export function getSettlementSkinById(id: unknown): SettlementSkinDefinition {
 
 export type MarchSkinId =
   | 'default'
+  | 'fire_lord'
   | 'icy_dragon'
   | 'ember_pack'
   | 'obsidian_frost'
@@ -109,6 +120,23 @@ export interface MarchSkinDefinition {
 export const DEFAULT_MARCH_SKIN_ID: MarchSkinId = 'default';
 
 export const MARCH_SKINS: readonly MarchSkinDefinition[] = [
+  {
+    id: 'fire_lord',
+    name: 'Magmadrache des Feuerfürsten',
+    subtitle: 'Nur für den Feuerfürsten · +1,5 % Tödlichkeit',
+    description:
+      'Gepanzerter Reiter auf einem Magmadrachen. Nur der amtierende Feuerfürst kann ihn wählen; ausgewählt gibt er +1,5 % Tödlichkeit in Anzeige und Kämpfen.',
+    lineColorOut: '#ff7a18',
+    lineColorBack: '#ffc22e',
+    lineDashArray: '12 5',
+    accentHex: '#ff5a1f',
+    raptorPrimaryHex: 0x3a2f33,
+    raptorFlankHex: 0x7f1d1d,
+    raptorCrestHex: 0xff8a1f,
+    trailRingHex: 0xf97316,
+    unlockedForTesting: false,
+    has3dModel: true,
+  },
   {
     id: 'icy_dragon',
     name: 'Eisdrache',
@@ -217,6 +245,7 @@ for (const mSkin of MARCH_SKINS) {
 export function isValidMarchSkinId(value: unknown): value is MarchSkinId {
   return (
     value === 'default' ||
+    value === 'fire_lord' ||
     value === 'icy_dragon' ||
     value === 'ember_pack' ||
     value === 'obsidian_frost' ||

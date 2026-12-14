@@ -609,6 +609,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                   <div className="space-y-3">
                     {SETTLEMENT_SKINS.map((skin) => {
                       const isActive = skin.id === activeSkinId;
+                      const isLocked = skin.id === 'lava_citadel' && !profile.fireLordUnlocked;
                       const showImage = Boolean(skin.imageUrl && !brokenSkinImages[skin.id]);
                       return (
                         <div
@@ -628,7 +629,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                                 onError={() =>
                                   setBrokenSkinImages((prev) => ({ ...prev, [skin.id]: true }))
                                 }
-                                className="h-full w-auto max-w-full object-contain drop-shadow-[0_14px_20px_rgba(0,0,0,0.85)]"
+                                className={`h-full w-auto max-w-full object-contain drop-shadow-[0_14px_20px_rgba(0,0,0,0.85)] ${isLocked ? 'opacity-60 grayscale' : ''}`}
                               />
                             ) : (
                               <div className="flex flex-col items-center justify-center gap-2 text-center">
@@ -684,7 +685,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                                 isActive ? 'text-emerald-400' : 'text-amber-300/90'
                               }`}
                             >
-                              {isActive ? t('profile.skins.activeLabel') : t('profile.skins.freeAvailable')}
+                              {isActive ? t('profile.skins.activeLabel') : isLocked ? t('profile.skins.locked') : t('profile.skins.freeAvailable')}
                             </div>
                           </div>
 
@@ -694,7 +695,8 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
 
                           <button
                             type="button"
-                            disabled={isActive}
+                            disabled={isActive || isLocked}
+                            style={isLocked ? { background: '#44403c', color: '#8f8781', border: '1px solid #57534e' } : undefined}
                             onClick={() => handleSelectSkin(skin.id)}
                             className={`mt-3 w-full rounded-xl px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition ${
                               isActive
@@ -735,6 +737,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                   <div className="space-y-3">
                     {MARCH_SKINS.map((mSkin) => {
                       const isActive = mSkin.id === activeMarchSkinId;
+                      const isLocked = mSkin.id === 'fire_lord' && !profile.fireLordUnlocked;
                       const primaryCol = `#${mSkin.raptorPrimaryHex.toString(16).padStart(6, '0')}`;
                       const crestCol = `#${mSkin.raptorCrestHex.toString(16).padStart(6, '0')}`;
                       const routeCol = mSkin.lineColorOut || '#fbbf24';
@@ -747,7 +750,15 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                               : 'border-stone-800 bg-stone-900/65 hover:border-amber-500/35'
                           }`}
                         >
-                          {mSkin.id === 'icy_dragon' ? (
+                          {mSkin.id === 'fire_lord' ? (
+                            <div className="relative mb-3 flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-orange-500/30 bg-[radial-gradient(circle_at_50%_50%,rgba(249,115,22,0.22),rgba(16,10,8,0.96)_76%)]">
+                              <img
+                                src="./assets/images/fire_lord_skin.webp"
+                                alt=""
+                                className={`h-full w-full object-contain ${isLocked ? 'opacity-60 grayscale' : ''}`}
+                              />
+                            </div>
+                          ) : mSkin.id === 'icy_dragon' ? (
                             <div className="relative mb-3 flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-sky-500/30 bg-[radial-gradient(circle_at_50%_46%,rgba(56,189,248,0.2),rgba(10,16,26,0.96)_76%)]">
                               <IcyDragonPreview
                                 accentHex={mSkin.accentHex}
@@ -845,7 +856,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                                 isActive ? 'text-emerald-400' : 'text-amber-300/90'
                               }`}
                             >
-                              {isActive ? t('profile.skins.activeLabel') : t('profile.skins.free')}
+                              {isActive ? t('profile.skins.activeLabel') : isLocked ? t('profile.skins.locked') : mSkin.id === 'fire_lord' ? '+1,5 %' : t('profile.skins.free')}
                             </div>
                           </div>
 
@@ -869,11 +880,15 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                           ) : (
                             <button
                               type="button"
-                              disabled={isActive}
+                              disabled={isActive || isLocked}
+                              // Als Stil, weil eine allgemeine Knopf-Regel des Spiels die Farbklassen überschreibt
+                              style={isLocked ? { background: '#44403c', color: '#8f8781', border: '1px solid #57534e' } : undefined}
                               onClick={() => handleSelectMarch(mSkin.id)}
                               className={`mt-3 w-full rounded-xl px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition ${
                                 isActive
                                   ? 'border border-emerald-500/40 bg-emerald-950/50 text-emerald-300 cursor-default'
+                                  : isLocked
+                                  ? 'border border-stone-600 bg-stone-700 text-stone-400 cursor-not-allowed'
                                   : 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-600 text-white shadow-md hover:from-amber-500 hover:to-orange-500'
                               }`}
                             >

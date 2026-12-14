@@ -6,7 +6,7 @@ import { combatFactors } from '../shared/researchTree.ts';
 import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
 import { computeRallyTroopPower, sanitizeRallyTroops, type RallyDTO, type RallyParticipantOutcomeDTO, type RallyTargetDTO, type RallyTroopsDTO } from '../shared/rallyEngine.ts';
 import { TROOP_RULES, TROOP_TIER_RULES, TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
-import { homeTroops, vipTroopPowerPct } from './economyCombat.ts';
+import { homeTroops, troopBonusPct } from './economyCombat.ts';
 import { awayHeroes, awayTroops, type Reservation } from './economyGather.ts';
 import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
 import { MAX_SQUAD_HEROES, volcanoSquadParts } from '../shared/combatPower.ts';
@@ -71,7 +71,7 @@ export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown,
   const completed = ledger.inputs?.completedTechs ?? [];
   const atVolcano = target.type === 'volcano';
   const info = rallyHeroInfo(heroIds, ledger.heroes ?? {}, ledger.gear, completed, atVolcano ? 'pvp' : 'pve');
-  const vip = vipTroopPowerPct(ledger);
+  const vip = troopBonusPct(ledger);
   // Am Vulkan dieselbe Rechnung wie beim Einzelangriff
   const troopPower = atVolcano
     ? Math.round(volcanoSquadParts([], { slinger: troops.slinger, clubman: troops.clubber, dinorider: troops.rider }, {}, undefined, completed).troopBase * (1 + vip / 100))

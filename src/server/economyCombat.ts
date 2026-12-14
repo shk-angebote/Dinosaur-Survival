@@ -2,6 +2,7 @@
  * Kampfkraft aus dem Server-Buch (Aufgabe 10, Etappe A). Reine Funktionen.
  * Der Server rechnet Helden- und Truppenstärke selbst und übernimmt keine Kampfkraft aus Anfragen.
  */
+import { FIRE_LORD_SKIN_LETHALITY_PCT } from '../shared/volcanoLord.ts';
 import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
 import { getVipRule } from '../shared/vipRules.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
@@ -16,7 +17,8 @@ export function homeTroops(ledger: EconomyLedgerDTO): TroopCounts {
   return out;
 }
 
-export const vipTroopPowerPct = (ledger: EconomyLedgerDTO): number => getVipRule(ledger.vip?.points ?? 0).troopPowerPct;
+export const troopBonusPct = (ledger: EconomyLedgerDTO): number =>
+  getVipRule(ledger.vip?.points ?? 0).troopPowerPct + (ledger.fireLordSkin ? FIRE_LORD_SKIN_LETHALITY_PCT : 0);
 
 export type SquadCheck =
   | { ok: true; heroIds: string[]; troops: TroopCounts; power: SquadPower }
@@ -50,7 +52,7 @@ export function evaluateHuntSquad(
     if (n < 0 || n > home[t]) return { ok: false, code: 'invalid_troops', error: 'Mehr Soldaten als im Dorf.' };
     troops[t] = n;
   }
-  const power = huntSquadPower(ids, troops, species, ledger.heroes, ledger.gear, vipTroopPowerPct(ledger), ledger.inputs?.completedTechs);
+  const power = huntSquadPower(ids, troops, species, ledger.heroes, ledger.gear, troopBonusPct(ledger), ledger.inputs?.completedTechs);
   return { ok: true, heroIds: ids, troops, power };
 }
 
@@ -59,6 +61,6 @@ export function buildExplorationSquad(ledger: EconomyLedgerDTO, species: { id: s
   if (!ledger.heroes || !ledger.troops) return null;
   const heroIds = bestSquadHeroIds(ledger.heroes, ledger.gear);
   const troops = homeTroops(ledger);
-  const power = huntSquadPower(heroIds, troops, species, ledger.heroes, ledger.gear, vipTroopPowerPct(ledger), ledger.inputs?.completedTechs);
+  const power = huntSquadPower(heroIds, troops, species, ledger.heroes, ledger.gear, troopBonusPct(ledger), ledger.inputs?.completedTechs);
   return { heroIds, troops, power };
 }
