@@ -169,6 +169,9 @@ Ashvale Tribes Logo|Ashvale Tribes logo|Ashvale Tribes logosu|Logo Ashvale Tribe
 Helden ({num}/{num2})|Heroes ({num}/{num2})|Kahramanlar ({num}/{num2})|Héros ({num}/{num2})|Bohaterowie ({num}/{num2})|Helden ({num}/{num2})|영웅 ({num}/{num2})|英雄（{num}/{num2}）
 Der zuerst gewählte Held ist der Startheld.|The hero you pick first is the lead hero.|İlk seçtiğin kahraman öncü kahramandır.|Le premier héros choisi est le héros de tête.|Pierwszy wybrany bohater jest bohaterem prowadzącym.|De eerst gekozen held is de voorste held.|처음 고른 영웅이 선두 영웅입니다.|最先选择的英雄为首位英雄。
 Keine freien Helden.|No free heroes.|Boşta kahraman yok.|Aucun héros libre.|Brak wolnych bohaterów.|Geen vrije helden.|남는 영웅이 없습니다.|没有空闲英雄。
+Der Vulkan-Schild ist aktiv.|The volcano shield is active.|Volkan kalkanı etkin.|Le bouclier du volcan est actif.|Tarcza wulkanu jest aktywna.|Het vulkaanschild is actief.|화산 보호막이 활성화되어 있습니다.|火山护盾已启动。
+Diese Rally gehört zu einer anderen Allianz.|This rally belongs to another alliance.|Bu ralli başka bir ittifaka ait.|Ce ralliement appartient à une autre alliance.|Ta zbiórka należy do innego sojuszu.|Deze rally hoort bij een andere alliantie.|이 집결은 다른 연맹의 것입니다.|该集结属于另一个联盟。
+🚩 Allianz-Rally auf den Vulkan|🚩 Alliance rally on the volcano|🚩 Volkana ittifak rallisi|🚩 Ralliement d'alliance sur le volcan|🚩 Zbiórka sojuszu na wulkan|🚩 Alliantierally op de vulkaan|🚩 화산 연맹 집결|🚩 对火山发起联盟集结
 `;
 
 export const MISC_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

@@ -134,6 +134,9 @@ import { INITIAL_SETTLEMENT_TILE_X, INITIAL_SETTLEMENT_TILE_Y } from './src/shar
 import { emptyRallyTroops } from './src/shared/rallyEngine.ts';
 import { checkTeleportTarget, settlementPosition } from './src/server/settlementPlacement.ts';
 import { bossRallyTarget, cancelLoneRallies, resolveBossRallies, visibleBosses } from './src/server/bossWorld.ts';
+import { onTimeParticipants } from './src/shared/rallyJoin.ts';
+import { volcanoRallyTarget } from './src/server/volcanoRally.ts';
+import { assaultVolcano, refillVolcano } from './src/server/volcanoAssault.ts';
 import { nextBossUnlockAt } from './src/shared/bossRules.ts';
 import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
 import { bookRallyReturn, evaluateRallySquad, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
@@ -396,6 +399,9 @@ async function startServer() {
     for (const rally of cancelled) {
       worldStore.saveRally(rally);
       broadcast({ type: 'rally:update', payload: rally });
+    }
+    for (const rally of [...worldStore.rallies.values()]) {
+      if (rally.target.type === 'volcano' && isRallyDueForResolution(rally, nowMs)) resolveVolcanoRally(rally, nowMs);
     }
     // Boss-Rallyes nur hier auswerten, damit die Reihenfolge der Ankunft gilt
     const fought = resolveBossRallies(worldStore.bossWorld, worldStore.rallies.values(), nowMs, evaluateRallyCombat);
@@ -1438,6 +1444,161 @@ async function startServer() {
     res.json({ ok: true, volcano: v, serverTimeMs: nowMs });
   });
 
+  /** Verluste vormerken: abgebucht werden sie beim nächsten Abgleich des jeweiligen Spielers, auch wenn er gerade offline ist. */
+  function bookCasualties(uid: string, id: string, mode: 'infirmary' | 'split' | 'capacity', lost: { slinger: number; clubman: number; dinorider: number }): boolean {
+    const ledger = ECONOMY_AUTHORITY ? worldStore.getEconomyLedger(uid) : undefined;
+    if (!ledger?.troops) return false;
+    queueCasualties(ledger, { id, mode, troops: lost });
+    worldStore.setEconomyLedger(uid, ledger);
+    return true;
+  }
+
+  function announceVolcanoCapture(v: WorldVolcanoStateDTO, uid: string, tribeName: string, power: number, defenderName: string, nowMs: number) {
+    if (v.holderAllianceId && v.activeBuffs) {
+      const buffSummary = `+${v.activeBuffs.resourceProdPct}% Produktion · +${v.activeBuffs.troopSpeedPct}% Truppentempo (${v.activeBuffs.tierLabel})`;
+      const aliAfter = worldStore.appendAllianceActivity(v.holderAllianceId, {
+        category: 'territory',
+        actorUid: uid,
+        actorName: tribeName,
+        title: 'Vulkan-Zitadelle erobert',
+        detail: `${tribeName} eroberte den Vulkan! Alle Allianzmitglieder erhalten ${buffSummary}.`,
+        createdAt: nowMs,
+      });
+      if (aliAfter) {
+        appendAllianceSystemNotice(
+          aliAfter.allianceId,
+          `🌋 Sieg an der Vulkan-Zitadelle durch ${tribeName}! Temporäre Allianz-Buffs aktiviert: ${buffSummary}.`,
+          nowMs
+        );
+        publishAllianceUpdate(aliAfter);
+      }
+    }
+    publishServerEvent(
+      `🌋 Stamm „${tribeName}“ (KK ${power}) hat ${defenderName} besiegt und die zentrale Vulkan-Zitadelle erobert!`,
+      'volcano',
+      nowMs
+    );
+  }
+
+  /** Allianz-Rally am Vulkan: eigene Seite drin → nachfüllen, sonst Angriff. Der Starter ist der Eroberer. */
+  function resolveVolcanoRally(rally: RallyDTO, nowMs: number) {
+    const v = worldStore.syncVolcanoCycle(nowMs).state;
+    const onTime = onTimeParticipants(rally);
+    const nameOf = (uid: string, fallback: string) => worldStore.settlements.get(uid)?.tribeName || fallback;
+    const none = () => ({ meat: 0, wood: 0, stone: 0, fur: 0 });
+    const open = v.phase === 'battle';
+    const attackers: VolcanoContribution[] = onTime.map((p) => {
+      const ledger = worldStore.getEconomyLedger(p.playerId);
+      const troops = { slinger: p.troops.slinger, clubman: p.troops.clubber, dinorider: p.troops.rider };
+      const heroIds = p.heroIds ?? [];
+      return {
+        uid: p.playerId,
+        name: nameOf(p.playerId, p.name),
+        heroIds,
+        heroNames: p.heroNames ?? heroIds,
+        troops,
+        ...(ledger?.heroes
+          ? { ...volcanoSquadParts(heroIds, troops, ledger.heroes, ledger.gear, ledger.inputs?.completedTechs), vipPct: vipTroopPowerPct(ledger) }
+          : { heroBase: p.power, troopBase: 0, pvpPct: 0, leadSkillPct: 0, leadHeroPower: 0, vipPct: 0 }),
+      };
+    });
+
+    const leaderName = nameOf(rally.leaderId, rally.leaderName);
+    const leaderAlliance = worldStore.getAllianceByUid(rally.leaderId);
+    const side = volcanoSide(rally.leaderId, leaderName, leaderAlliance);
+    const reinforce = open && Boolean(v.holderUid) && (v.holderUid === rally.leaderId || v.holderSide === side.key);
+    let fight: ReturnType<typeof assaultVolcano> | null = null;
+    if (reinforce) {
+      refillVolcano(v, attackers);
+    } else if (open && attackers.length > 0) {
+      const leaderTechs = worldStore.getEconomyLedger(rally.leaderId)?.inputs.completedTechs ?? [];
+      fight = assaultVolcano(v, attackers, {
+        leaderUid: rally.leaderId,
+        side,
+        capacity: rallyCapacity((id) => leaderTechs.includes(id)),
+        lossFactorOf: (uid) => lossFactor(worldStore.getEconomyLedger(uid)?.inputs.completedTechs),
+        rand: Math.random,
+        nowMs,
+      });
+    }
+
+    const outcomes: NonNullable<RallyDTO['battleResult']>['participantOutcomes'] = {};
+    for (const p of onTime) {
+      const lost = fight?.attackerLost[p.playerId] ?? { slinger: 0, clubman: 0, dinorider: 0 };
+      const toRally = (t: { slinger: number; clubman: number; dinorider: number }) => ({ slinger: t.slinger, rider: t.dinorider, clubber: t.clubman });
+      const sent = sanitizeRallyTroops(p.troops);
+      const gone = toRally(lost);
+      const wounded = toRally({ slinger: Math.floor(lost.slinger * 0.7), clubman: Math.floor(lost.clubman * 0.7), dinorider: Math.floor(lost.dinorider * 0.7) });
+      outcomes[p.playerId] = {
+        surviving: { slinger: sent.slinger - gone.slinger, rider: sent.rider - gone.rider, clubber: sent.clubber - gone.clubber },
+        wounded,
+        dead: { slinger: gone.slinger - wounded.slinger, rider: gone.rider - wounded.rider, clubber: gone.clubber - wounded.clubber },
+        loot: none(),
+      };
+    }
+
+    let battle: WorldVolcanoBattleLogDTO | null = null;
+    if (fight) {
+      battle = {
+        battleId: `volc_${nowMs}_${Math.floor(Math.random() * 9999)}`,
+        cycleNumber: v.cycleNumber,
+        attackerUid: rally.leaderId,
+        attackerTribeName: leaderName,
+        attackerPower: fight.attackerPower,
+        defenderUid: fight.defenderUid,
+        defenderTribeName: fight.defenderName,
+        defenderPower: fight.defenderPower,
+        attackerWon: fight.won,
+        evicted: Boolean(fight.won && fight.defenderUid),
+        attackerLossRate: fight.attackerLossRate,
+        defenderLossRate: fight.defenderLossRate,
+        defenderWounded: (fight.defenderUid && fight.defenderLost[fight.defenderUid]) || { slinger: 0, clubman: 0, dinorider: 0 },
+        defenders: fight.defenderLost,
+        timestamp: nowMs,
+      };
+      for (const [uid, lost] of Object.entries(fight.attackerLost)) bookCasualties(uid, `${battle.battleId}:a:${uid}`.slice(0, 80), fight.won ? 'capacity' : 'split', lost);
+      for (const [uid, lost] of Object.entries(fight.defenderLost)) {
+        const booked = bookCasualties(uid, `${battle.battleId}:d`, fight.won ? 'capacity' : 'infirmary', lost);
+        if (uid === fight.defenderUid) battle.defenderBooked = booked;
+        mailboxes.deliver(uid, volcanoDefenseMail({ ...battle, defenderUid: uid, defenderWounded: lost }));
+      }
+      // Jeder Mitkämpfer bekommt bei einem Sieg die Beute
+      if (fight.won && ECONOMY_AUTHORITY) {
+        for (const p of onTime) {
+          const ledger = worldStore.getEconomyLedger(p.playerId);
+          if (!ledger) continue;
+          bookVolcanoLoot(ledger);
+          worldStore.setEconomyLedger(p.playerId, ledger);
+        }
+      }
+      v.recentBattles = [battle, ...(v.recentBattles || [])].slice(0, 24);
+    }
+    if (open) {
+      v.updatedAt = nowMs;
+      worldStore.setVolcanoState(v);
+      broadcast({ type: 'world:volcano', payload: v });
+      if (battle?.attackerWon) announceVolcanoCapture(v, rally.leaderId, leaderName, battle.attackerPower, battle.defenderTribeName, nowMs);
+    }
+
+    const resolved: RallyDTO = {
+      ...rally,
+      status: 'resolved',
+      volcanoBooked: true,
+      battleResult: {
+        victory: reinforce || Boolean(fight?.won),
+        ...(open ? {} : { missed: true }),
+        totalRallyPower: fight?.attackerPower ?? onTime.reduce((a, p) => a + p.power, 0),
+        targetPower: fight?.defenderPower ?? rally.target.power,
+        lossRate: fight?.attackerLossRate ?? 0,
+        battleTimestamp: nowMs,
+        returnEndsAt: nowMs,
+        participantOutcomes: outcomes,
+      },
+    };
+    worldStore.saveRally(resolved);
+    broadcast({ type: 'rally:update', payload: resolved });
+  }
+
   app.post('/api/v1/world/volcano/attack', async (req, res) => {
     const identity = await verifyBearerHeader(req.headers.authorization);
     if (!identity) {
@@ -1678,14 +1839,6 @@ async function startServer() {
       timestamp: nowMs,
     };
 
-    // Verluste vormerken: abgebucht werden sie beim nächsten Abgleich des jeweiligen Spielers, auch wenn er gerade offline ist
-    const bookCasualties = (uid: string, id: string, mode: 'infirmary' | 'split' | 'capacity', lost: typeof attackerLosses): boolean => {
-      const ledger = ECONOMY_AUTHORITY ? worldStore.getEconomyLedger(uid) : undefined;
-      if (!ledger?.troops) return false;
-      queueCasualties(ledger, { id, mode, troops: lost });
-      worldStore.setEconomyLedger(uid, ledger);
-      return true;
-    };
     const casualtiesBooked = bookCasualties(identity.uid, `${battle.battleId}:a`, attackerWon ? 'capacity' : 'split', attackerLosses);
     for (const [uid, lost] of Object.entries(defence.lost)) {
       const booked = bookCasualties(uid, `${battle.battleId}:d`, attackerWon ? 'capacity' : 'infirmary', lost);
@@ -1722,32 +1875,7 @@ async function startServer() {
     broadcast({ type: 'world:volcano', payload: v });
 
     // Server-Chronik im Welt-Chat & Allianz-Aktivitäten bei Machtwechsel
-    if (attackerWon) {
-      if (v.holderAllianceId && v.activeBuffs) {
-        const buffSummary = `+${v.activeBuffs.resourceProdPct}% Produktion · +${v.activeBuffs.troopSpeedPct}% Truppentempo (${v.activeBuffs.tierLabel})`;
-        const aliAfter = worldStore.appendAllianceActivity(v.holderAllianceId, {
-          category: 'territory',
-          actorUid: identity.uid,
-          actorName: tribeName,
-          title: 'Vulkan-Zitadelle erobert',
-          detail: `${tribeName} eroberte den Vulkan! Alle Allianzmitglieder erhalten ${buffSummary}.`,
-          createdAt: nowMs,
-        });
-        if (aliAfter) {
-          appendAllianceSystemNotice(
-            aliAfter.allianceId,
-            `🌋 Sieg an der Vulkan-Zitadelle durch ${tribeName}! Temporäre Allianz-Buffs aktiviert: ${buffSummary}.`,
-            nowMs
-          );
-          publishAllianceUpdate(aliAfter);
-        }
-      }
-      publishServerEvent(
-        `🌋 Stamm „${tribeName}“ (KK ${squadPower}) hat ${defenderName} besiegt und die zentrale Vulkan-Zitadelle erobert!`,
-        'volcano',
-        nowMs
-      );
-    }
+    if (attackerWon) announceVolcanoCapture(v, identity.uid, tribeName, squadPower, defenderName, nowMs);
 
     res.json({
       ok: true,
@@ -3610,12 +3738,28 @@ async function startServer() {
     const nowMs = Date.now();
     // Stärke, Belohnung, Zeiten und Kapazität legt der Server fest; vom Browser zählt nur, welches Ziel gemeint ist
     updateBossesAndBroadcast(nowMs);
-    const boss = bossRallyTarget(worldStore.bossWorld, body.target);
-    if (!boss.ok) {
-      res.status(409).json({ ok: false, code: boss.code, error: boss.error });
-      return;
+    let target: RallyTargetDTO;
+    let bossSpawn: number | undefined;
+    if (body.target.targetId === 'volcano') {
+      if (!alliance) {
+        res.status(403).json({ ok: false, error: 'Du musst Mitglied einer Allianz sein, um eine Rally zu starten.' });
+        return;
+      }
+      const volcano = volcanoRallyTarget(worldStore.syncVolcanoCycle(nowMs).state);
+      if (!volcano) {
+        res.status(409).json({ ok: false, code: 'volcano_shield', error: 'Der Vulkan-Schild ist aktiv.' });
+        return;
+      }
+      target = volcano;
+    } else {
+      const boss = bossRallyTarget(worldStore.bossWorld, body.target);
+      if (!boss.ok) {
+        res.status(409).json({ ok: false, code: boss.code, error: boss.error });
+        return;
+      }
+      target = boss.target;
+      bossSpawn = boss.spawnVersion;
     }
-    const target = boss.target;
     // Größe der Rallye aus der Forschung des Anführers (Siedlungsbaum "Stammesruf")
     const leaderTechs = worldStore.getEconomyLedger(identity.uid)?.inputs.completedTechs ?? [];
     const maxCap = ECONOMY_AUTHORITY ? rallyCapacity((id) => leaderTechs.includes(id)) : DEFAULT_RALLY_MAX_CAPACITY;
@@ -3661,7 +3805,7 @@ async function startServer() {
       leaderId: identity.uid,
       leaderName: leaderParticipant.name,
       target,
-      bossSpawn: boss.spawnVersion,
+      bossSpawn,
       gatherTile: villageTile(identity.uid),
       status: 'gathering',
       createdAt: nowMs,
@@ -3697,6 +3841,10 @@ async function startServer() {
     }
     if (rally.status !== 'gathering' || nowMs >= rally.gatherEndsAt) {
       res.status(409).json({ ok: false, error: 'Die Sammelphase ist bereits beendet.' });
+      return;
+    }
+    if (rally.target.type === 'volcano' && worldStore.getAllianceByUid(identity.uid)?.allianceId !== rally.allianceId) {
+      res.status(403).json({ ok: false, error: 'Diese Rally gehört zu einer anderen Allianz.' });
       return;
     }
     if (rally.participants.some((p) => p.playerId === identity.uid)) {
@@ -3761,7 +3909,7 @@ async function startServer() {
       return;
     }
     let resolved = rally;
-    if (rally.bossSpawn !== undefined) {
+    if (rally.bossSpawn !== undefined || rally.target.type === 'volcano') {
       updateBossesAndBroadcast(nowMs);
       resolved = worldStore.rallies.get(rally.rallyId) ?? rally;
     } else {
@@ -3795,12 +3943,13 @@ async function startServer() {
       ? { surviving: sanitizeRallyTroops(mine.troops), wounded: emptyRallyTroops(), dead: emptyRallyTroops(), loot: { meat: 0, wood: 0, stone: 0, fur: 0 } }
       : rally.battleResult!.participantOutcomes[identity.uid];
     // Verluste und Beute bucht der Server; ältere Rallyes (Soldaten schon abgezogen) rechnet weiter der Browser ab
-    const ledger = ECONOMY_AUTHORITY && reserved ? worldStore.getEconomyLedger(identity.uid) : undefined;
+    const atVolcano = rally.volcanoBooked === true && !late;
+    const ledger = ECONOMY_AUTHORITY && reserved && !atVolcano ? worldStore.getEconomyLedger(identity.uid) : undefined;
     if (ledger) {
       bookRallyReturn(ledger, rally.rallyId, identity.uid, result);
       worldStore.setEconomyLedger(identity.uid, ledger);
     }
-    const outcome = { ...result, troopsStayed: reserved, serverBooked: Boolean(ledger), late, missed: !late && rally.battleResult!.missed === true, cancelled: !late && rally.battleResult!.cancelled === true };
+    const outcome = { ...result, troopsStayed: reserved, serverBooked: Boolean(ledger) || (atVolcano && ECONOMY_AUTHORITY), late, missed: !late && rally.battleResult!.missed === true, cancelled: !late && rally.battleResult!.cancelled === true };
     const updatedParticipants = rally.participants.map((p) =>
       p.playerId === identity.uid ? { ...p, claimed: true } : p
     );

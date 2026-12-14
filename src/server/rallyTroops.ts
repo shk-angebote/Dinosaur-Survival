@@ -9,7 +9,8 @@ import { TROOP_RULES, TROOP_TIER_RULES, TROOP_TYPES, type TroopType } from '../s
 import { homeTroops, vipTroopPowerPct } from './economyCombat.ts';
 import { awayHeroes, awayTroops, type Reservation } from './economyGather.ts';
 import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
-import { MAX_SQUAD_HEROES } from '../shared/combatPower.ts';
+import { MAX_SQUAD_HEROES, volcanoSquadParts } from '../shared/combatPower.ts';
+import { isLateJoiner } from '../shared/rallyJoin.ts';
 import { rallyHeroInfo, type RallyHeroInfo } from '../shared/rallyHeroes.ts';
 import { queueCasualties } from './economyTroops.ts';
 
@@ -22,6 +23,8 @@ export function rallyReservation(rallies: Iterable<RallyDTO>, uid: string): Rese
   for (const rally of rallies) {
     for (const p of rally.participants) {
       if (p.playerId !== uid || !p.reserved || p.claimed) continue;
+      // Am Vulkan sind die Truppen danach in der Besatzung oder schon zu Hause
+      if (rally.volcanoBooked && !isLateJoiner(rally, p)) continue;
       heroIds.push(...(p.heroIds ?? []));
       const own = sanitizeRallyTroops(p.troops);
       for (const t of TROOP_TYPES) troops[t] += own[RALLY_KEY[t]];
@@ -65,9 +68,15 @@ export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown,
   // Die Marschgröße richtet sich nach den mitgeschickten Helden
   const limit = marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id)));
   if (troops.slinger + troops.rider + troops.clubber > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
-  const info = rallyHeroInfo(heroIds, ledger.heroes ?? {}, ledger.gear, ledger.inputs?.completedTechs ?? [], 'pve');
+  const completed = ledger.inputs?.completedTechs ?? [];
+  const atVolcano = target.type === 'volcano';
+  const info = rallyHeroInfo(heroIds, ledger.heroes ?? {}, ledger.gear, completed, atVolcano ? 'pvp' : 'pve');
   const vip = vipTroopPowerPct(ledger);
-  const power = computeRallyTroopPower(troops, { unitPower, bonusPct: vip, target }) + Math.round(info.heroBase * (1 + vip / 100));
+  // Am Vulkan dieselbe Rechnung wie beim Einzelangriff
+  const troopPower = atVolcano
+    ? Math.round(volcanoSquadParts([], { slinger: troops.slinger, clubman: troops.clubber, dinorider: troops.rider }, {}, undefined, completed).troopBase * (1 + vip / 100))
+    : computeRallyTroopPower(troops, { unitPower, bonusPct: vip, target });
+  const power = troopPower + Math.round(info.heroBase * (1 + vip / 100));
   return { ok: true, troops, power, heroIds, ...info };
 }
 

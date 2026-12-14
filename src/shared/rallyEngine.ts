@@ -16,7 +16,7 @@ export const DEFAULT_RALLY_RETURN_MS = 60000;
 
 export type RallyStatus = 'gathering' | 'marching' | 'evaluating' | 'resolved';
 export type RallyTroopKey = 'slinger' | 'rider' | 'clubber';
-export type RallyTargetType = 'dino_boss' | 'titan' | 'nest';
+export type RallyTargetType = 'dino_boss' | 'titan' | 'nest' | 'volcano';
 
 export interface RallyTroopsDTO {
   slinger: number; // Steinschleuderer (Fernkampf / Ranged)
@@ -106,6 +106,8 @@ export interface RallyDTO {
   gatherTile?: { tileX: number; tileY: number };
   /** Boss-Rallye: Erscheinung des Bosses beim Start (server). */
   bossSpawn?: number;
+  /** Vulkan-Rally ausgewertet: Verluste, Beute und Besatzung hat der Server schon gebucht. */
+  volcanoBooked?: boolean;
   rallyId: string;
   serverId: string;
   allianceId: string;
@@ -350,6 +352,7 @@ const RALLY_TARGET_TYPE_META: Record<
     bonuses: Record<RallyTroopKey, { pct: number; note: string }>;
   }
 > = {
+  volcano: { label: 'Vulkan', desc: 'Kampf um die Vulkan-Zitadelle', bonuses: { slinger: { pct: 0, note: '' }, rider: { pct: 0, note: '' }, clubber: { pct: 0, note: '' } } },
   dino_boss: {
     label: 'Dino-Boss (Einzelkoloss)',
     desc: 'Schwer gepanzerter Raub- oder Plattensaurier. Fernkämpfer treffen Schwachstellen, Tanks binden den Ansturm.',
@@ -453,7 +456,8 @@ export function computeRallyTargetMatchup(
   const clean = sanitizeRallyTroops(troops);
   const vipBonusPct = Math.max(0, Number(opts?.bonusPct || 0));
   const typeMeta = RALLY_TARGET_TYPE_META[target.type] || RALLY_TARGET_TYPE_META.dino_boss;
-  const speciesInfo = SPECIES_COUNTER_MAP[target.icon] || {
+  // Am Vulkan zählen Helden und PvP-Fähigkeiten, keine Truppen-Konter
+  const speciesInfo = target.type === 'volcano' ? { counterTroop: 'slinger' as const, counterRole: '-', counterBonusPct: 0, counterReason: '' } : SPECIES_COUNTER_MAP[target.icon] || {
     counterTroop: target.type === 'titan' ? 'rider' : target.type === 'nest' ? 'clubber' : 'slinger',
     counterRole: target.type === 'titan' ? 'Tank' : target.type === 'nest' ? 'Nahkampf' : 'Fernkampf',
     counterBonusPct: 12,
@@ -463,7 +467,7 @@ export function computeRallyTargetMatchup(
   // Kombinierte-Waffen-Synergie: Wenn alle 3 Truppentypen im Aufgebot vertreten sind (besonders stark gegen Titanen)
   const activeTypesCount = RALLY_TROOP_KEYS.filter((tk) => clean[tk] > 0).length;
   const combinedArmsActive = activeTypesCount === 3;
-  const combinedArmsBonusPct = combinedArmsActive ? (target.type === 'titan' ? 8 : 5) : 0;
+  const combinedArmsBonusPct = combinedArmsActive && target.type !== 'volcano' ? (target.type === 'titan' ? 8 : 5) : 0;
 
   let totalSelectedBasePower = 0;
   let totalSelectedEffectivePower = 0;

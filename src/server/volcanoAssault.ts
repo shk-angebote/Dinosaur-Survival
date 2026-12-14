@@ -1,0 +1,93 @@
+/**
+ * Kampf um den Vulkan mit mehreren Angreifern (Allianz-Rally, docs/vulkan.md). Gleiche Regeln wie beim Einzelangriff.
+ */
+import type { WorldVolcanoStateDTO } from '../shared/apiTypes.ts';
+import { takeHold, type VolcanoSide } from '../shared/volcanoControl.ts';
+import {
+  applyGarrisonLosses, garrisonContributions, garrisonPowerOf, garrisonTroopsOf, mergeContribution, type VolcanoContribution,
+} from '../shared/volcanoGarrison.ts';
+import { applyGarrison } from './volcanoApply.ts';
+
+type Troops = { slinger: number; clubman: number; dinorider: number };
+const KEYS = ['slinger', 'clubman', 'dinorider'] as const;
+const MAX_HEROES_PER_PLAYER = 3;
+
+export interface AssaultOptions {
+  leaderUid: string;
+  side: VolcanoSide;
+  /** Platz in der Besatzung nach einer Eroberung. */
+  capacity: number;
+  lossFactorOf: (uid: string) => number;
+  rand: () => number;
+  nowMs: number;
+}
+
+export interface AssaultResult {
+  won: boolean;
+  attackerPower: number;
+  defenderPower: number;
+  defenderUid: string | null;
+  defenderName: string;
+  attackerLossRate: number;
+  defenderLossRate: number;
+  attackerLost: Record<string, Troops>;
+  defenderLost: Record<string, Troops>;
+}
+
+export function assaultVolcano(v: WorldVolcanoStateDTO, attackers: VolcanoContribution[], o: AssaultOptions): AssaultResult {
+  const garrison = garrisonContributions(v);
+  const defenderUid = v.holderUid || null;
+  const defenderName = v.holderTribeName || 'Vulkan-Wächter';
+  const defenderPower = Math.max(80, v.garrisonPower || 0);
+  const attackerPower = Math.max(10, Math.min(2_500_000, garrisonPowerOf(attackers, o.leaderUid, v.lordUid ?? null)));
+
+  // ±10% Schlachtglück
+  const won = attackerPower * (0.9 + o.rand() * 0.2) >= defenderPower * (0.9 + o.rand() * 0.2);
+  const ratio = won ? attackerPower / defenderPower : defenderPower / attackerPower;
+  const winnerRate = Number(Math.max(0.06, Math.min(0.2, 0.18 - (ratio - 1) * 0.08)).toFixed(3));
+  const loserRate = Number(Math.max(0.16, Math.min(0.32, 0.24 + (ratio - 1) * 0.08)).toFixed(3));
+  const attackerLossRate = won ? winnerRate : loserRate;
+  const defenderLossRate = won ? loserRate : winnerRate;
+
+  const attack = applyGarrisonLosses(attackers, (uid) => attackerLossRate * o.lossFactorOf(uid));
+  const defence = applyGarrisonLosses(
+    garrison,
+    (uid) => (won ? defenderLossRate : Math.max(0.08, defenderLossRate * 0.85)) * o.lossFactorOf(uid),
+    true,
+  );
+
+  if (won) {
+    v.holderUid = o.leaderUid;
+    v.holderTribeName = attackers.find((c) => c.uid === o.leaderUid)?.name ?? o.side.name;
+    v.holderSince = o.nowMs;
+    takeHold(v, o.side, o.nowMs);
+    v.garrisonCapacity = o.capacity;
+    applyGarrison(v, attack.next);
+  } else if (defenderUid) {
+    applyGarrison(v, defence.next);
+  }
+
+  return { won, attackerPower, defenderPower, defenderUid, defenderName, attackerLossRate, defenderLossRate, attackerLost: attack.lost, defenderLost: defence.lost };
+}
+
+/** Eigene Seite hält den Vulkan: auffüllen, so weit Platz ist. */
+export function refillVolcano(v: WorldVolcanoStateDTO, arrivals: VolcanoContribution[]): void {
+  let list = garrisonContributions(v);
+  for (const add of arrivals) {
+    const inside = garrisonTroopsOf(list);
+    let free = Math.max(0, (v.garrisonCapacity ?? Infinity) - (inside.slinger + inside.clubman + inside.dinorider));
+    const troops: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
+    let sent = 0;
+    for (const t of KEYS) {
+      sent += add.troops[t];
+      troops[t] = Math.min(add.troops[t], free);
+      free -= troops[t];
+    }
+    const taken = troops.slinger + troops.clubman + troops.dinorider;
+    const heroesFit = (list.find((c) => c.uid === add.uid)?.heroIds.length ?? 0) + add.heroIds.length <= MAX_HEROES_PER_PLAYER;
+    const heroes = heroesFit ? add : { ...add, heroIds: [], heroNames: [], heroBase: 0, pvpPct: 0, leadSkillPct: 0, leadHeroPower: 0 };
+    if (taken === 0 && heroes.heroIds.length === 0) continue;
+    list = mergeContribution(list, { ...heroes, troops, troopBase: sent > 0 ? Math.round((add.troopBase * taken) / sent) : 0 });
+  }
+  applyGarrison(v, list);
+}

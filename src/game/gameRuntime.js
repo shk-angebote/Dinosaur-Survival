@@ -2,6 +2,7 @@
 import { countedJoiners, garrisonContributions, garrisonTroopsOf } from '../shared/volcanoGarrison';
 import { holdStandings } from '../shared/volcanoControl';
 import { ASH_ITEM, ASH_EXPEDITION_DAILY_CAP, expeditionAshHint } from '../shared/volcanicAsh';
+import { volcanoTarget } from '../shared/volcanoRallyTarget';
 import { fitTroops, marchCapacity, rallyCapacity } from '../shared/marchSize';
 import { HUD_ICONS, gameIcon } from './hudIcons';
 import { buildingActions } from './buildingActions';
@@ -18664,6 +18665,11 @@ export function initGameRuntime(hooks = {}) {
                     : `🌋 Vulkan-Zitadelle angreifen (KK ${fmtNum(squadInfo.total)})`
                 }
               </button>
+              ${
+                getMyAllianceLive()
+                  ? `<button class="btn-primary" data-volcano-rally="1" style="margin-top:6px;">🚩 Allianz-Rally auf den Vulkan</button>`
+                  : ''
+              }
             `;
           } else {
             html += `
@@ -24296,6 +24302,15 @@ export function initGameRuntime(hooks = {}) {
             const volClearBtn = e.target.closest('[data-volcano-clear]');
             if (volClearBtn) {
               clearVolcanoDraftTroops();
+              return;
+            }
+            if (e.target.closest('[data-volcano-rally]')) {
+              if (typeof hooks.onRequestStartRallyFromMap === 'function') {
+                SoundFX.play('horn');
+                const v = getVolcanoState();
+                closeSheet();
+                hooks.onRequestStartRallyFromMap(volcanoTarget(v.garrisonPower));
+              }
               return;
             }
             const volLaunchBtn = e.target.closest('[data-volcano-launch]');
