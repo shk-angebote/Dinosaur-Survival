@@ -1,0 +1,47 @@
+# Vulkanschlacht (neuer Entwurf, 14.12.2026)
+
+Stand: mit dem Auftraggeber abgestimmt, **noch nicht gebaut**. Ersetzt die bisherige Regel
+„wer am Ende drin sitzt, herrscht“.
+
+## Ablauf
+
+- Zeitplan unverändert: alle 4 Wochen, 6 Stunden (`src/shared/volcanoSchedule.ts`).
+- Angriff auf den Vulkan allein oder als Allianz-Rally.
+- **Besetzungszeit** wird über die 6 Stunden addiert: für die Allianz, ohne Allianz für den Spieler.
+  Die meiste Zeit gewinnt, bei Gleichstand die Seite, die am Ende drin sitzt.
+  Hat niemand den Vulkan besetzt, gibt es keinen Feuerfürsten.
+
+## Feuerfürst
+
+- Ohne Allianz: der Spieler selbst.
+- Mit Allianz: der **Allianzanführer wählt ein Mitglied** (auch sich selbst).
+  Solange er nicht gewählt hat, trägt er den Titel selbst. Er kann **einmal** wählen.
+- Der Feuerfürst hat 4 Wochen den bisherigen Kampfbonus (+15 %).
+
+## Besatzung und Nachfüllen
+
+- Platz in der Besatzung: Rally-Größe des Eroberers, ohne Allianz seine Marschgröße.
+- Mitglieder derselben Allianz greifen nicht an, sondern füllen nach.
+  Jeder behält seine Truppen; Verluste treffen alle anteilig.
+- Helden stellt nur der Eroberer (höchstens 3).
+- Nach dem Event gehen alle Truppen heim.
+- Die Allianz-Boni (Produktion, Marschtempo) der Siegerseite gelten 4 Wochen,
+  fest auf dem höchsten Stand, den ihre Besatzung während der Schlacht erreicht hat.
+
+## Dinonester
+
+- 4 Nester rund um den Vulkan, einnehmbar wie er selbst (allein oder Rally).
+- Gehört ein Nest einer anderen Seite als der Vulkan, fliegt alle 30 Sekunden ein Dinoschwarm
+  auf den Vulkan und verwundet Truppen in Höhe von 0,25 % der Besatzungsgröße
+  (4 feindliche Nester: eine volle, nicht nachgefüllte Besatzung ist nach rund 50 Minuten weg).
+- Die neutralen Wächter werden nicht getroffen.
+- Verwundete wie bei heutigen Vulkanverlusten (Krankenzelt, bei vollem Zelt Friedhof).
+
+Alle Zahlen sind Startwerte zum Nachjustieren.
+
+## Etappen
+
+1. Besetzungszeit, Feuerfürst und Nachfüllen
+2. Rallys auf den Vulkan
+3. Nester auf der Weltkarte
+4. Dinoschwärme
