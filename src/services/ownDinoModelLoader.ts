@@ -9,8 +9,10 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 export const OWN_DINO_MODELS: Record<string, { url: string; size: number }> = {
   velociraptor: { url: '/assets/models/raptor.glb', size: 3.0 },
   stegosaurus: { url: '/assets/models/stegosaurus.glb', size: 3.4 },
+  ankylosaurus: { url: '/assets/models/ankylosaurus.glb', size: 3.4 },
   // "_boss" = eigenes Aussehen für den Boss dieser Art
-  stegosaurus_boss: { url: '/assets/models/stegosaurus_boss.glb', size: 3.6 }
+  stegosaurus_boss: { url: '/assets/models/stegosaurus_boss.glb', size: 3.6 },
+  ankylosaurus_boss: { url: '/assets/models/ankylosaurus_boss.glb', size: 3.7 }
 };
 
 /** Welches Modell eine Figur zeigt: Bosse mit eigenem Modell bekommen dieses, sonst gilt die Art. */
