@@ -10,9 +10,12 @@ export const OWN_DINO_MODELS: Record<string, { url: string; size: number }> = {
   compsognathus: { url: '/assets/models/compsognathus.glb', size: 4.8 }, // Rudel aus drei Tieren
   velociraptor: { url: '/assets/models/raptor.glb', size: 3.0 },
   dilophosaurus: { url: '/assets/models/dilophosaurus.glb', size: 3.4 },
+  triceratops: { url: '/assets/models/triceratops.glb', size: 3.6 },
+  spinosaurus: { url: '/assets/models/spinosaurus.glb', size: 4.6 },
   stegosaurus: { url: '/assets/models/stegosaurus.glb', size: 3.4 },
   ankylosaurus: { url: '/assets/models/ankylosaurus.glb', size: 3.4 },
   // "_boss" = eigenes Aussehen für den Boss dieser Art
+  spinosaurus_boss: { url: '/assets/models/spinosaurus_boss.glb', size: 4.9 },
   stegosaurus_boss: { url: '/assets/models/stegosaurus_boss.glb', size: 3.6 },
   ankylosaurus_boss: { url: '/assets/models/ankylosaurus_boss.glb', size: 3.7 }
 };
