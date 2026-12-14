@@ -565,6 +565,44 @@ Funktionen:
 
 Die Weltkarte muss mit der tatsächlichen serverseitigen Spielwelt verbunden sein.
 
+12.1 Vier Gebiete und ihre Freischaltung
+
+Die Weltkarte ist eckig und besteht aus vier ineinanderliegenden Gebieten, von außen nach innen:
+
+1. Startgebiet
+2. Zweites Gebiet
+3. Kampfbereich (anders eingefärbt)
+4. Vulkan mit Kampfbereich ohne Schutz
+
+Freischaltung in drei Phasen:
+
+* Phase 1: Nur das Startgebiet ist offen.
+* Phase 2: Das zweite Gebiet wird freigeschaltet.
+* Phase 3: Am Tag des ersten Vulkankampfes verschwindet der Nebel. Beide Kampfbereiche bleiben dauerhaft offen.
+
+In gesperrten Gebieten liegt Nebel: Dort kann man nichts ansteuern und keine Siedlung aufstellen. Truppen dürfen aber durch den Nebel hindurchmarschieren.
+
+Zeitpunkte: Phase 2 beginnt 2 Wochen nach Serverstart, Phase 3 am Tag des ersten Vulkankampfes.
+
+Größen (Abstand zur Kartenmitte in Feldern, bei Bedarf nachregeln): Vulkan bis 200, Kampfbereich bis 300, zweites Gebiet bis 420, Startgebiet bis zum Rand (600). Bestehende Siedlungen in gesperrten Gebieten werden ins Startgebiet versetzt.
+
+Siedlungen und Allianzgebäude (in offenen Gebieten):
+
+* Startgebiet: Siedlungen und Allianzgebäude.
+* Zweites Gebiet: Siedlungen; Allianzgebäude erst, wenn die Allianz im Allianzforschungsbaum „Totes Land“ erforscht hat.
+* Kampfbereich und Vulkan-Bereich: Siedlungen ja, Allianzgebäude nein.
+
+12.2 Feuerring (Schutzschild der Siedlung)
+
+* Verbrauchsgegenstand mit 30 Minuten, 1, 2, 8, 12, 24 oder 72 Stunden Dauer. Er heißt überall „Feuerring“.
+* Kleiner Pfeil unter dem Profilbild: Er öffnet ein Menü mit allen Feuerringen. Vorhandene kann man dort benutzen, fehlende mit Saphiren kaufen.
+* Ein neuer Feuerring ersetzt den alten; vorher erfolgt eine Rückfrage.
+* Er geht beim Angriff auf andere Spieler verloren, nicht beim Angriff auf Dinosaurier. Als Angriff zählen auch Spähen, der Kampf um Sammelstellen und der Vulkankampf.
+* Vor einem solchen Angriff kommt bei aktivem Ring eine Warnung. Wer trotzdem angreift, verliert den Ring und kann 30 Minuten lang keinen neuen aktivieren.
+* Im Vulkan-Bereich wirkt er nicht.
+
+Gebietssperren, Schutz und Restzeit prüft der Server (Serverzeit).
+
 13. CHAT UND SPRACHEN
 
 Das Spiel soll international nutzbar sein.
