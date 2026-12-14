@@ -133,7 +133,7 @@ import { serverMarchSec, volcanoSpeedPct } from './src/server/marchTime.ts';
 import { isLateJoiner, rallyMarches } from './src/shared/rallyJoin.ts';
 import { INITIAL_SETTLEMENT_TILE_X, INITIAL_SETTLEMENT_TILE_Y } from './src/shared/apiTypes.ts';
 import { emptyRallyTroops } from './src/shared/rallyEngine.ts';
-import { checkTeleportTarget, settlementPosition } from './src/server/settlementPlacement.ts';
+import { checkTeleportTarget, relocateFromFog, settlementPosition } from './src/server/settlementPlacement.ts';
 import { bossRallyTarget, cancelLoneRallies, resolveBossRallies, visibleBosses } from './src/server/bossWorld.ts';
 import { onTimeParticipants } from './src/shared/rallyJoin.ts';
 import { assaultNest, nestReservation, refillNest } from './src/server/nests.ts';
@@ -627,6 +627,7 @@ async function startServer() {
   // Gebiete der Weltkarte: welche Phase läuft (Serverzeit seit Serverstart)
   const testPhase = testPhaseFrom(process.env.WORLD_PHASE, isProd);
   if (testPhase) console.warn(`[zones] TEST MODE: world phase is fixed to ${testPhase} (WORLD_PHASE).`);
+  const currentPhase = () => zoneStatus(worldStore.bossWorld.startedAt, Date.now(), testPhase).phase;
   app.get('/api/v1/world/zones', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, ...zoneStatus(worldStore.bossWorld.startedAt, Date.now(), testPhase) });
@@ -903,7 +904,7 @@ async function startServer() {
       const target = { tileX: Number((req.body as { tileX?: unknown }).tileX), tileY: Number((req.body as { tileY?: unknown }).tileY) };
       if (type === 'teleport') {
         const check = worldStore.settlements.has(identity.uid)
-          ? checkTeleportTarget({ uid: identity.uid, settlements: worldStore.settlements.values(), alliances: worldStore.alliances.values(), ...target })
+          ? checkTeleportTarget({ uid: identity.uid, settlements: worldStore.settlements.values(), alliances: worldStore.alliances.values(), phase: currentPhase(), ...target })
           : ({ ok: false, code: 'occupied', error: 'Dein Dorf ist noch nicht auf der Karte.' } as const);
         if (!check.ok) {
           res.status(422).json({ ok: false, code: check.code, error: check.error, serverTimeMs: Date.now() });
@@ -1125,6 +1126,21 @@ async function startServer() {
       minDist: 14,
     }));
 
+  // Dörfer, die in einem gesperrten Gebiet stehen, ziehen beim Start ins Startgebiet um (Besitz bleibt)
+  const fogMoves = relocateFromFog({
+    settlements: worldStore.settlements.values(),
+    alliances: worldStore.alliances.values(),
+    avoid: spawnAvoidPoints(),
+    rand: Math.random,
+    phase: currentPhase(),
+  });
+  for (const moved of fogMoves) {
+    worldStore.upsertSettlement({ ...moved, chunkKey: getChunkKey(moved.tileX, moved.tileY), updatedAt: Date.now() });
+    const alliance = worldStore.getAllianceByUid(moved.uid);
+    if (alliance) worldStore.upsertAlliance(alliance);
+  }
+  if (fogMoves.length) console.log(`[zones] ${fogMoves.length} settlement(s) moved out of the fog into the start area.`);
+
   app.post('/api/v1/world/settlement', async (req, res) => {
     const identity = await verifyBearerHeader(req.headers.authorization);
     if (!identity) {
@@ -1153,6 +1169,7 @@ async function startServer() {
       rand: Math.random,
       existing: worldStore.settlements.get(verifiedUid),
       reset: isResetReq,
+      phase: currentPhase(),
     });
 
     if (isResetReq) {

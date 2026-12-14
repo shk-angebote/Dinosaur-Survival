@@ -13,6 +13,7 @@ Wirtschafts-Abgleich fehlgeschlagen.|Economy sync failed.|Ekonomi eşitlemesi ba
 Server-Befehle sind abgeschaltet.|Server commands are turned off.|Sunucu komutları kapalı.|Les commandes serveur sont désactivées.|Polecenia serwera są wyłączone.|Servercommando’s zijn uitgeschakeld.|서버 명령이 꺼져 있습니다.|服务器指令已关闭。
 Unbekannter Befehl.|Unknown command.|Bilinmeyen komut.|Commande inconnue.|Nieznane polecenie.|Onbekend commando.|알 수 없는 명령입니다.|未知指令。
 Wirtschaft noch nicht abgeglichen.|Economy not synced yet.|Ekonomi henüz eşitlenmedi.|Économie pas encore synchronisée.|Gospodarka jeszcze nie zsynchronizowana.|Economie nog niet gesynchroniseerd.|경제가 아직 동기화되지 않았습니다.|经济数据尚未同步。
+Dieses Gebiet liegt noch im Nebel.|This area is still hidden in fog.|Bu bölge hâlâ sis altında.|Cette zone est encore dans le brouillard.|Ten obszar wciąż skrywa mgła.|Dit gebied ligt nog in de mist.|이 지역은 아직 안개에 가려져 있습니다.|该区域仍被迷雾笼罩。
 Dein Dorf ist noch nicht auf der Karte.|Your village is not on the map yet.|Köyün henüz haritada değil.|Ton village n’est pas encore sur la carte.|Twojej wioski nie ma jeszcze na mapie.|Je dorp staat nog niet op de kaart.|마을이 아직 지도에 없습니다.|你的村庄还未出现在地图上。
 Befehl fehlgeschlagen.|Command failed.|Komut başarısız.|Échec de la commande.|Polecenie nieudane.|Commando mislukt.|명령에 실패했습니다.|指令执行失败。
 Ungültige Bauanfrage.|Invalid build request.|Geçersiz inşaat isteği.|Demande de construction invalide.|Nieprawidłowe żądanie budowy.|Ongeldige bouwaanvraag.|잘못된 건설 요청입니다.|无效的建造请求。

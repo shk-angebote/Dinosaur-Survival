@@ -1,10 +1,11 @@
 /**
  * Wo ein Dorf steht, entscheidet der Server: neue Spieler bekommen einen zufälligen freien Platz,
- * fremde Allianzgebiete sind gesperrt. Reine Funktionen.
+ * fremde Allianzgebiete und Gebiete im Nebel sind gesperrt. Reine Funktionen.
  */
 import { SETTLEMENT_FOOTPRINT_SIZE, WORLD_GRID_COLS, WORLD_GRID_ROWS } from '../shared/gameConfig.ts';
 import { findFree2x2Spot, validateSettlementPlacement2x2 } from '../shared/gameEngine.ts';
 import { foreignTerritory } from '../shared/allianceConfig.ts';
+import { isZoneOpen, zoneOfArea, type WorldPhase } from '../shared/worldZones.ts';
 import type { AllianceDTO, WorldSettlementDTO } from '../shared/apiTypes.ts';
 
 /** Abstand zum Kartenrand für neue Dörfer. */
@@ -22,7 +23,12 @@ export function inForeignTerritory(alliances: Iterable<AllianceDTO>, uid: string
   return foreignTerritory(alliances, (a) => a.members.some((m) => m.uid === uid), tileX, tileY, SETTLEMENT_FOOTPRINT_SIZE);
 }
 
-/** Zufälliger freier Platz irgendwo auf der Karte, außerhalb aller fremden Gebiete. */
+/** Ob ein Dorf an dieser Stelle in dieser Phase im Nebel läge. */
+export function inFog(tileX: number, tileY: number, phase: WorldPhase): boolean {
+  return !isZoneOpen(zoneOfArea(tileX, tileY, SETTLEMENT_FOOTPRINT_SIZE), phase);
+}
+
+/** Zufälliger freier Platz im Startgebiet, außerhalb aller fremden Allianzgebiete. */
 export function randomSpawnSpot(input: Surroundings & { avoid: AvoidPoint[]; rand: () => number }): Tile {
   const settlements = [...input.settlements];
   const alliances = [...input.alliances];
@@ -30,6 +36,7 @@ export function randomSpawnSpot(input: Surroundings & { avoid: AvoidPoint[]; ran
   for (let attempt = 0; attempt < 500; attempt++) {
     const tileX = SPAWN_MARGIN + Math.floor(input.rand() * (WORLD_GRID_COLS - 2 * SPAWN_MARGIN - 5));
     const tileY = SPAWN_MARGIN + Math.floor(input.rand() * (WORLD_GRID_ROWS - 2 * SPAWN_MARGIN - 5));
+    if (zoneOfArea(tileX, tileY, SETTLEMENT_FOOTPRINT_SIZE) !== 'start') continue;
     if (!validateSettlementPlacement2x2(new Uint8Array(0), settlements, input.uid, tileX, tileY).valid) continue;
     if (inForeignTerritory(alliances, input.uid, tileX, tileY)) continue;
     if (input.avoid.some((p) => Math.hypot(tileX + half - p.gx, tileY + half - p.gy) < p.minDist)) continue;
@@ -41,17 +48,40 @@ export function randomSpawnSpot(input: Surroundings & { avoid: AvoidPoint[]; ran
 
 /** Beim Anmelden eines Dorfs: Ein bestehendes bleibt stehen, ein neues oder zurückgesetztes bekommt Zufall. */
 export function settlementPosition(
-  input: Surroundings & { avoid: AvoidPoint[]; rand: () => number; existing?: WorldSettlementDTO; reset: boolean }
+  input: Surroundings & { avoid: AvoidPoint[]; rand: () => number; existing?: WorldSettlementDTO; reset: boolean; phase: WorldPhase }
 ): Tile {
-  if (input.existing && !input.reset) return { tileX: input.existing.tileX, tileY: input.existing.tileY };
+  const kept = input.existing;
+  if (kept && !input.reset && !inFog(kept.tileX, kept.tileY, input.phase)) return { tileX: kept.tileX, tileY: kept.tileY };
   return randomSpawnSpot(input);
 }
 
+/** Alle Dörfer, die im Nebel stehen, mit ihrem neuen Platz im Startgebiet. Die Eingabe bleibt unverändert. */
+export function relocateFromFog(input: {
+  settlements: Iterable<WorldSettlementDTO>;
+  alliances: Iterable<AllianceDTO>;
+  avoid: AvoidPoint[];
+  rand: () => number;
+  phase: WorldPhase;
+}): WorldSettlementDTO[] {
+  const all = new Map([...input.settlements].map((s) => [s.uid, s]));
+  const alliances = [...input.alliances];
+  const moved: WorldSettlementDTO[] = [];
+  for (const s of [...all.values()]) {
+    if (!inFog(s.tileX, s.tileY, input.phase)) continue;
+    const spot = randomSpawnSpot({ uid: s.uid, settlements: all.values(), alliances, avoid: input.avoid, rand: input.rand });
+    const next = { ...s, ...spot };
+    all.set(s.uid, next);
+    moved.push(next);
+  }
+  return moved;
+}
+
 export function checkTeleportTarget(
-  input: Surroundings & Tile
-): { ok: true } | { ok: false; code: 'occupied' | 'territory'; error: string } {
+  input: Surroundings & Tile & { phase: WorldPhase }
+): { ok: true } | { ok: false; code: 'occupied' | 'territory' | 'locked'; error: string } {
   const { tileX, tileY } = input;
   if (!Number.isInteger(tileX) || !Number.isInteger(tileY)) return { ok: false, code: 'occupied', error: 'Ungültige Position.' };
+  if (inFog(tileX, tileY, input.phase)) return { ok: false, code: 'locked', error: 'Dieses Gebiet liegt noch im Nebel.' };
   const place = validateSettlementPlacement2x2(new Uint8Array(0), input.settlements, input.uid, tileX, tileY);
   if (!place.valid) return { ok: false, code: 'occupied', error: place.reason || 'Fläche ist belegt.' };
   const foreign = inForeignTerritory(input.alliances, input.uid, tileX, tileY);
