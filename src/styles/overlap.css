@@ -1,0 +1,38 @@
+/*
+ * Gegen Überlappungen (14.12.2026). Wird als Letztes geladen.
+ * Schwebende Knöpfe weichen Leisten aus, damit nichts Antippbares verdeckt wird.
+ */
+
+/* Dorf: Bauwarteschlange (Gratis fertig / Saphire) bleibt frei */
+.phone-shell:has(#tab-village.active .village-queue-bar.visible) :is(.mail-fab, .village-center-btn) {
+  translate: 0 -60px;
+}
+
+/* Weltkarte: beim Teleportieren und in Sammel-Fenstern kein Online-Knopf davor */
+/* (Der Online-Knopf liegt außerhalb des Spielrahmens, deshalb hier "body".) */
+body:has(.wm-node-info-popup.visible, .wm-teleport-bar.visible, .wm-empty-tile-bar.visible) .mp-hub-fab {
+  display: none;
+}
+
+/* Listen (Helden, Inventar, Wildnis): ganz unten bleibt Platz für den Online-Knopf */
+body:has(.mp-hub-fab) :is(.tab-scroll, .hl-scroll-body) {
+  padding-bottom: 60px;
+}
+
+/* Niedrige Handys: Teleport-Leiste ohne Erklärtext, damit die Zoom-Knöpfe frei bleiben */
+@media (max-height: 700px) {
+  #wmTpHelpText,
+  #wmAliBuildHelpText {
+    display: none;
+  }
+
+  .phone-shell:has(.wm-teleport-bar.visible) .wm-zoom-fit {
+    display: none;
+  }
+}
+
+/* Schmale Handys: kleine Zeilen oben ("Morale 100%", "Sapphires") nicht abschneiden */
+.res-cell .res-rate {
+  font-size: 7.5px;
+  letter-spacing: -0.06em;
+}
