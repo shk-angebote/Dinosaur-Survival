@@ -1,4 +1,5 @@
 import { NEST_SPOTS } from './shared/nestSpots';
+import { type NestArt, NEST_ART_URL, createNestArtFactory } from './worldNestArt';
 import { gameNow } from './game/gameClock';
 import * as THREE from 'three';
 import { BIOME_COLORS, biomeAt, hiddenPlants, scatterWorldPlants, type Biome, type WorldPlant } from './worldBiomes';
@@ -31,6 +32,13 @@ import {
   releaseTriceratopsModelInstance,
   type NormalizedTriceratopsTemplate
 } from './services/triceratopsModelLoader';
+import {
+  type NormalizedRaptorTemplate,
+  createRaptorModelInstance,
+  getCachedRaptorModelTemplate,
+  loadRaptorModelTemplate,
+  releaseRaptorModelInstance
+} from './services/raptorModelLoader';
 import {
   createIcyDragonModelInstance,
   getCachedIcyDragonModelTemplate,
@@ -1135,7 +1143,7 @@ function buildWildDinoModel(accentHex: string, speciesId: string, mats: WorldMat
   return g;
 }
 
-type DinoRenderMode = 'procedural' | 'trex_2d_fallback' | 'trex_glb' | 'spinosaurus_2d_fallback' | 'spinosaurus_glb' | 'triceratops_2d_fallback' | 'triceratops_glb';
+type DinoRenderMode = 'procedural' | 'trex_2d_fallback' | 'trex_glb' | 'spinosaurus_2d_fallback' | 'spinosaurus_glb' | 'triceratops_2d_fallback' | 'triceratops_glb' | 'raptor_glb';
 
 /**
  * Generates a crisp 256×256 transparent canvas texture rendering the game's canonical
@@ -1594,6 +1602,40 @@ function buildTriceratopsGlbVisual(
   return { group: g, mixer: instance.mixer };
 }
 
+function buildRaptorGlbVisual(
+  template: NormalizedRaptorTemplate,
+  accentHex: string,
+  mats: WorldMats
+): { group: THREE.Group; mixer: THREE.AnimationMixer | null } {
+  const g = new THREE.Group();
+
+  const contactShadow = new THREE.Mesh(new THREE.CircleGeometry(1.05, 24), mats.shadowDisc);
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = 0.04;
+  contactShadow.renderOrder = 1;
+  g.add(contactShadow);
+
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(1.02, 1.22, 24),
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(accentHex || '#65a30d'),
+      transparent: true,
+      opacity: 0.56,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.055;
+  g.add(ring);
+
+  const instance = createRaptorModelInstance(template);
+  instance.group.rotation.y = Math.PI * 0.3; // schräg, damit man die Silhouette sieht
+  g.add(instance.group);
+
+  return { group: g, mixer: instance.mixer };
+}
+
 function disposeDinoVisualRoot(
   visualRoot: THREE.Group,
   renderMode: DinoRenderMode,
@@ -1601,10 +1643,11 @@ function disposeDinoVisualRoot(
   sharedShadowMat: THREE.Material,
   sharedSpriteTex: THREE.Texture | null
 ): void {
-  if (renderMode === 'trex_glb' || renderMode === 'spinosaurus_glb' || renderMode === 'triceratops_glb') {
+  if (renderMode === 'trex_glb' || renderMode === 'spinosaurus_glb' || renderMode === 'triceratops_glb' || renderMode === 'raptor_glb') {
     if (renderMode === 'trex_glb') releaseTrexModelInstance(mixer);
     else if (renderMode === 'spinosaurus_glb') releaseSpinosaurusModelInstance(mixer);
-    else releaseTriceratopsModelInstance(mixer);
+    else if (renderMode === 'triceratops_glb') releaseTriceratopsModelInstance(mixer);
+    else releaseRaptorModelInstance(mixer);
     // Dispose only the local shadow/ring meshes added around the shared GLB clone
     for (const child of visualRoot.children) {
       if (child instanceof THREE.Mesh) {
@@ -2202,6 +2245,7 @@ class WorldMap3DController implements WorldMap3DAPI {
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene | null = null;
   private camera: THREE.PerspectiveCamera | null = null;
+  private nestArts: NestArt[] = [];
   private mats: WorldMats | null = null;
   private calderaLight: THREE.PointLight | null = null;
   private calderaLavaMesh: THREE.Mesh | null = null;
@@ -2354,6 +2398,11 @@ class WorldMap3DController implements WorldMap3DAPI {
           this.upgradeTriceratopsEntriesToGlb(tpl);
         }
       });
+      void loadRaptorModelTemplate().then((tpl) => {
+        if (tpl && this.initialized) {
+          this.upgradeRaptorEntriesToGlb(tpl);
+        }
+      });
 
       return true;
     } catch {
@@ -2453,6 +2502,18 @@ class WorldMap3DController implements WorldMap3DAPI {
         fallbackPivot: fallbackBuilt.fallbackPivot
       };
     }
+    if (speciesId === 'velociraptor') {
+      const tpl = getCachedRaptorModelTemplate();
+      if (tpl) {
+        const glbBuilt = buildRaptorGlbVisual(tpl, accentHex, mats);
+        return {
+          visualRoot: glbBuilt.group,
+          renderMode: 'raptor_glb',
+          mixer: glbBuilt.mixer,
+          fallbackPivot: null
+        };
+      }
+    }
     return {
       visualRoot: buildWildDinoModel(accentHex, speciesId, mats),
       renderMode: 'procedural',
@@ -2510,6 +2571,27 @@ class WorldMap3DController implements WorldMap3DAPI {
       entry.renderMode = 'spinosaurus_glb';
       entry.mixer = glbBuilt.mixer;
       entry.fallbackPivot = null;
+      upgraded = true;
+    }
+    if (upgraded && this.visible && this.renderer && this.scene && this.camera) {
+      this.renderer.render(this.scene, this.camera);
+    }
+  }
+
+  private upgradeRaptorEntriesToGlb(template: NormalizedRaptorTemplate): void {
+    if (!this.mats) return;
+    const mats = this.mats;
+    let upgraded = false;
+    for (const entry of this.dinoEntries.values()) {
+      if (entry.speciesId !== 'velociraptor' || entry.renderMode === 'raptor_glb') continue;
+      entry.root.remove(entry.visualRoot);
+      disposeDinoVisualRoot(entry.visualRoot, entry.renderMode, entry.mixer, mats.shadowDisc, null);
+      const glbBuilt = buildRaptorGlbVisual(template, entry.accent, mats);
+      entry.root.rotation.y = 0;
+      entry.root.add(glbBuilt.group);
+      entry.visualRoot = glbBuilt.group;
+      entry.renderMode = 'raptor_glb';
+      entry.mixer = glbBuilt.mixer;
       upgraded = true;
     }
     if (upgraded && this.visible && this.renderer && this.scene && this.camera) {
@@ -2977,7 +3059,8 @@ class WorldMap3DController implements WorldMap3DAPI {
 
     scene.add(volcanoGroup);
 
-    // 4 Dinonester rund um den Vulkan: Zweigring mit Eiern
+    // 4 Dinonester rund um den Vulkan. Der Zweigring bleibt nur, falls das Bild nicht lädt.
+    const twigNests: THREE.Group[] = [];
     const twigMat = new THREE.MeshStandardMaterial({ color: 0x5b4129, roughness: 1, flatShading: true });
     const eggMat = new THREE.MeshStandardMaterial({ color: 0xe8ddc4, roughness: 0.6, flatShading: true });
     const twigGeo = new THREE.TorusGeometry(17, 4.5, 6, 14);
@@ -2999,7 +3082,18 @@ class WorldMap3DController implements WorldMap3DAPI {
         nest.add(egg);
       }
       scene.add(nest);
+      twigNests.push(nest);
     }
+    this.nestArts = [];
+    new THREE.TextureLoader().load(NEST_ART_URL, (art) => {
+      const buildNest = createNestArtFactory(art, FIXED_CAM_DIR);
+      this.nestArts = NEST_SPOTS.map((spot, i) => {
+        const nestArt = buildNest(spot.x - HALF_WORLD, spot.y - HALF_WORLD, i);
+        scene.add(nestArt.group);
+        twigNests[i].visible = false;
+        return nestArt;
+      });
+    });
 
     // 2. 4 Ancient Dino Caves (North, South, West, East)
     const caveCoords: [number, number][] = [
@@ -4071,6 +4165,8 @@ class WorldMap3DController implements WorldMap3DAPI {
           d.mixer.update(dt);
         }
         d.visualRoot.rotation.y = Math.sin(t * 0.48 + d.phase) * 0.14;
+      } else if (d.renderMode === 'raptor_glb') {
+        d.mixer?.update(dt);
       } else if (d.renderMode === 'trex_2d_fallback') {
         if (d.fallbackPivot) {
           const breathe = Math.sin(t * 1.55 + d.phase) * 0.022;
@@ -4082,6 +4178,9 @@ class WorldMap3DController implements WorldMap3DAPI {
     }
 
     // Floating alliance crystal rotation on HQs, Totems & Alliance Gathering Nodes
+    if (this.camera) {
+      for (const nestArt of this.nestArts) nestArt.update(t, this.camera);
+    }
     for (const st of this.allianceStructureEntries.values()) {
       st.crownMesh.rotation.y = t * 1.1;
       st.crownMesh.position.y = (st.kind === 'hq' ? 2.55 : 2.52) + Math.sin(t * 2.4) * 0.12;
