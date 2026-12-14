@@ -1,5 +1,6 @@
 /* eslint-disable */
-import { HUD_ICONS } from './hudIcons';
+import { HUD_ICONS, gameIcon } from './hudIcons';
+import { buildingActions } from './buildingActions';
 import { gameNow } from './gameClock';
 import { clampMapCenter } from '../worldCameraBounds';
 import { tm } from '../shared/mailI18n';
@@ -10337,6 +10338,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function renderHUD() {
+          updateBuildingActions();
           const meatEl = document.getElementById('hud-meat');
           const woodEl = document.getElementById('hud-wood');
           const stoneEl = document.getElementById('hud-stone');
@@ -14061,9 +14063,6 @@ export function initGameRuntime(hooks = {}) {
           const maxTierUnitPower = getTroopTierUnitPower(troopType, maxTier);
           const totalPowerForType = getTroopTotalPowerForType(troopType);
           const now = gameNow();
-
-          const tabBtn = bodyEl.querySelector('[data-barracks-tab="train"]');
-          if (tabBtn) tabBtn.textContent = `Ausbildung (${count})`;
 
           const statCountEl = bodyEl.querySelector('[data-train-stat-count]');
           if (statCountEl) statCountEl.textContent = `${fmtNum(count)} (${def.role} · Max. St. ${maxTier})`;
@@ -17850,9 +17849,9 @@ export function initGameRuntime(hooks = {}) {
         /* =====================================================================
            10. DETAIL-POPUPS (GEBÄUDE, FORSCHUNG & WELTKARTE)
            ===================================================================== */
-        function openBuildingSheet(buildingId, preferredSubTab) {
+        /** Gesperrt und noch nicht gebaut: Hinweis zeigen und true melden. */
+        function isBuildingLocked(buildingId) {
           const def = BUILDINGS[buildingId];
-          if (!def) return;
           const bState = state.buildings[buildingId];
           const isCurrentlyBuilding = Boolean(getActiveBuildEntryForBuilding(buildingId));
           const isLockedUnbuilt =
@@ -17867,8 +17866,76 @@ export function initGameRuntime(hooks = {}) {
                 : missingText || t('unlock.locked', undefined, 'Gesperrt');
             SoundFX.play('error');
             showToast(`${def.name}: ${hint}`, 'warn');
+            return true;
+          }
+          return false;
+        }
+
+        // Knopfleiste unter dem angetippten Gebäude (Details, Aufwerten, Bewohner, Funktion)
+        let selectedBuildingId = null;
+        let buildingSelectedAt = 0;
+
+        function selectBuilding(buildingId) {
+          if (!BUILDINGS[buildingId] || isBuildingLocked(buildingId)) return;
+          selectedBuildingId = buildingId;
+          buildingSelectedAt = performance.now();
+          updateBuildingActions();
+        }
+
+        function closeBuildingActions() {
+          selectedBuildingId = null;
+          updateBuildingActions();
+        }
+
+        function updateBuildingActions() {
+          const stage = document.getElementById('villageStage');
+          if (!stage) return;
+          let bar = document.getElementById('bldgActions');
+          if (!selectedBuildingId) {
+            bar?.classList.remove('visible');
             return;
           }
+          if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'bldgActions';
+            bar.className = 'bldg-actions';
+            bar.addEventListener('click', (e) => {
+              const btn = e.target.closest('[data-bldg-view]');
+              if (!btn || !selectedBuildingId) return;
+              SoundFX.play('tap');
+              openBuildingSheet(selectedBuildingId, btn.dataset.bldgView);
+            });
+            stage.appendChild(bar);
+          }
+          const def = BUILDINGS[selectedBuildingId];
+          const bState = state.buildings[selectedBuildingId];
+          const actions = buildingActions({ id: selectedBuildingId, level: bState.level, hasWorkers: def.hasWorkers, troopType: def.troopType });
+          const workers = def.hasWorkers && bState.level > 0 ? `${bState.workers}/${def.maxWorkers(bState.level)}` : '';
+          const sig = [selectedBuildingId, def.name, bState.level, workers].join('|');
+          if (bar.dataset.sig !== sig) {
+            bar.dataset.sig = sig;
+            bar.innerHTML = `
+              <div class="bldg-actions-title"><span>${def.name}</span><span class="mono">Stufe ${bState.level}</span></div>
+              <div class="bldg-actions-row">
+                ${actions
+                  .map(
+                    (a) => `<button type="button" class="bldg-action" data-bldg-view="${a.view}">
+                      <span class="bldg-action-icon">${gameIcon(a.icon)}</span>
+                      <span class="bldg-action-label">${a.label}</span>
+                      ${a.view === 'workers' ? `<span class="bldg-action-count mono">${workers}</span>` : ''}
+                    </button>`
+                  )
+                  .join('')}
+              </div>
+            `;
+          }
+          bar.classList.add('visible');
+        }
+
+        function openBuildingSheet(buildingId, preferredSubTab) {
+          const def = BUILDINGS[buildingId];
+          if (!def) return;
+          if (isBuildingLocked(buildingId)) return;
           let defaultSub = preferredSubTab || 'building';
           if (!preferredSubTab) {
             if (buildingId === 'workshop') {
@@ -19217,7 +19284,8 @@ export function initGameRuntime(hooks = {}) {
           document.getElementById('sheetBody').innerHTML = html;
         }
 
-        function renderBuildingSheet(buildingId, subTab = 'building') {
+        function renderBuildingSheet(buildingId, subTab = 'upgrade') {
+          if (subTab === 'building') subTab = 'upgrade';
           const def = BUILDINGS[buildingId];
           const bState = state.buildings[buildingId];
           const bonfireLvl = state.buildings.bonfire.level;
@@ -19237,12 +19305,6 @@ export function initGameRuntime(hooks = {}) {
 
           // Für das Forschungsgebäude (Werkstatt / Schamanen-Zelt): Umschalter Forschungsbaum <-> Gebäude & Ausbau
           if (buildingId === 'workshop') {
-            html += `
-              <div class="sheet-tabs" role="tablist">
-                <button class="sheet-tab-btn ${subTab === 'tree' ? 'active' : ''}" data-workshop-tab="tree">${t('bldg.tabResearch', undefined, 'Forschungsbaum')} (${state.completedTechs.length}/${RESEARCH_LIST.length})</button>
-                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-workshop-tab="building">${t('bldg.tabOverview', undefined, 'Gebäude & Ausbau')}</button>
-              </div>
-            `;
             if (subTab === 'tree') {
               html += buildResearchTreeHTML();
               document.getElementById('sheetBody').innerHTML = html;
@@ -19253,12 +19315,6 @@ export function initGameRuntime(hooks = {}) {
           // Für die Heldenhöhle: Umschalter Knochen-Beschwörung <-> Gebäude & Ausbau
           if (buildingId === 'hero_cave') {
             const inv = state.inventory || {};
-            html += `
-              <div class="sheet-tabs" role="tablist">
-                <button class="sheet-tab-btn ${subTab === 'summon' ? 'active' : ''}" data-cave-tab="summon">${t('bldg.tabHeroAltar', undefined, 'Beschwörung')} (${inv.bones || 0} / ${inv.goldenBones || 0})</button>
-                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-cave-tab="building">${t('bldg.tabOverview', undefined, 'Gebäude & Ausbau')}</button>
-              </div>
-            `;
             if (subTab === 'summon') {
               html += buildHeroCaveSummonHTML();
               document.getElementById('sheetBody').innerHTML = html;
@@ -19280,12 +19336,6 @@ export function initGameRuntime(hooks = {}) {
                 return;
               }
             }
-            html += `
-              <div class="sheet-tabs" role="tablist">
-                <button class="sheet-tab-btn ${subTab === 'train' ? 'active' : ''}" data-barracks-tab="train">${t('bldg.tabTrain', undefined, 'Ausbildung')} (${tCount})</button>
-                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-barracks-tab="building">${t('bldg.tabOverview', undefined, 'Gebäude & Ausbau')}</button>
-              </div>
-            `;
             if (subTab === 'train') {
               html += buildBarracksTrainHTML(def.troopType);
               if (bodyEl) {
@@ -19307,12 +19357,6 @@ export function initGameRuntime(hooks = {}) {
                 return;
               }
             }
-            html += `
-              <div class="sheet-tabs" role="tablist">
-                <button class="sheet-tab-btn ${subTab === 'heal' ? 'active' : ''}" data-infirmary-tab="heal">${t('bldg.tabInfirmary', undefined, 'Lazarett')} (${injCnt})</button>
-                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-infirmary-tab="building">${t('bldg.tabOverview', undefined, 'Gebäude & Ausbau')}</button>
-              </div>
-            `;
             if (subTab === 'heal') {
               html += buildInfirmaryHTML();
               if (bodyEl) {
@@ -19326,12 +19370,6 @@ export function initGameRuntime(hooks = {}) {
           // Für Friedhof: Wiedererweckung <-> Gebäude & Ausbau
           if (buildingId === 'graveyard') {
             const falCnt = getTotalFallenTroops();
-            html += `
-              <div class="sheet-tabs" role="tablist">
-                <button class="sheet-tab-btn ${subTab === 'revive' ? 'active' : ''}" data-graveyard-tab="revive">${t('bldg.tabGraveyard', undefined, 'Friedhof')} (${falCnt})</button>
-                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-graveyard-tab="building">${t('bldg.tabOverview', undefined, 'Gebäude & Ausbau')}</button>
-              </div>
-            `;
             if (subTab === 'revive') {
               html += buildGraveyardHTML();
               document.getElementById('sheetBody').innerHTML = html;
@@ -19341,12 +19379,6 @@ export function initGameRuntime(hooks = {}) {
 
           // Für Marktplatz: Gratis-Ausdauer <-> Gebäude & Ausbau
           if (buildingId === 'marketplace') {
-            html += `
-              <div class="sheet-tabs" role="tablist">
-                <button class="sheet-tab-btn ${subTab === 'market' ? 'active' : ''}" data-marketplace-tab="market">${t('bldg.tabMarketplace', undefined, 'Ausdauer')} (+${MARKET_STAMINA_REWARD})</button>
-                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-marketplace-tab="building">${t('bldg.tabOverview', undefined, 'Gebäude & Ausbau')}</button>
-              </div>
-            `;
             if (subTab === 'market') {
               html += buildMarketplaceHTML();
               document.getElementById('sheetBody').innerHTML = html;
@@ -19356,12 +19388,6 @@ export function initGameRuntime(hooks = {}) {
 
           // Für Lagerhaus: Ressourcenschutz <-> Gebäude & Ausbau
           if (buildingId === 'warehouse') {
-            html += `
-              <div class="sheet-tabs" role="tablist">
-                <button class="sheet-tab-btn ${subTab === 'vault' ? 'active' : ''}" data-warehouse-tab="vault">${t('bldg.tabWarehouse', undefined, 'Safe-Kapazität')}</button>
-                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-warehouse-tab="building">${t('bldg.tabOverview', undefined, 'Gebäude & Ausbau')}</button>
-              </div>
-            `;
             if (subTab === 'vault') {
               html += buildWarehouseHTML();
               document.getElementById('sheetBody').innerHTML = html;
@@ -19371,12 +19397,6 @@ export function initGameRuntime(hooks = {}) {
 
           // Für Barrikade: Siedlungsschutz <-> Gebäude & Ausbau
           if (buildingId === 'barricade') {
-            html += `
-              <div class="sheet-tabs" role="tablist">
-                <button class="sheet-tab-btn ${subTab === 'defense' ? 'active' : ''}" data-barricade-tab="defense">${t('bldg.tabBarricade', undefined, 'Siedlungsschutz')}</button>
-                <button class="sheet-tab-btn ${subTab === 'building' ? 'active' : ''}" data-barricade-tab="building">${t('bldg.tabOverview', undefined, 'Gebäude & Ausbau')}</button>
-              </div>
-            `;
             if (subTab === 'defense') {
               html += buildBarricadeHTML();
               document.getElementById('sheetBody').innerHTML = html;
@@ -19384,6 +19404,7 @@ export function initGameRuntime(hooks = {}) {
             }
           }
 
+          if (subTab === 'details') {
           html += `<p class="info-line">${def.desc}</p>`;
 
           // Epische 5-Stufen-Gebäude-Evolution (Stufe 5, 10, 15, 20, 25)
@@ -19590,8 +19611,10 @@ export function initGameRuntime(hooks = {}) {
             `;
           }
 
-          // Arbeiter-Zuweisung direkt im Detailfenster ([-], [+])
-          if (def.hasWorkers && bState.level > 0) {
+          } // Ende Details
+
+          // Arbeiter-Zuweisung ([-], [+])
+          if (subTab === 'workers' && def.hasWorkers && bState.level > 0) {
             const maxW = def.maxWorkers(bState.level);
             const free = getFreePop();
             html += `
@@ -19610,6 +19633,10 @@ export function initGameRuntime(hooks = {}) {
           }
 
           // Ausbau-Bereich & STRIKTE ABHÄNGIGKEITS-CHECKLISTE
+          if (subTab !== 'upgrade') {
+            document.getElementById('sheetBody').innerHTML = html;
+            return;
+          }
           if (!evalReq.isMax) {
             const target = evalReq.targetLevel;
             const cost = getBuildingCost(buildingId, target);
@@ -19943,6 +19970,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function switchTab(tabName) {
+          if (tabName !== 'village') closeBuildingActions();
           if (typeof window.cleanupTrexPreviews === 'function') {
             window.cleanupTrexPreviews();
           }
@@ -22757,7 +22785,16 @@ export function initGameRuntime(hooks = {}) {
             const node = e.target.closest('[data-building]');
             if (!node) return;
             SoundFX.play('tap');
-            openBuildingSheet(node.dataset.building);
+            selectBuilding(node.dataset.building);
+          });
+
+          // Tipp neben ein Gebäude schließt die Knopfleiste
+          document.getElementById('villageStage').addEventListener('click', (e) => {
+            if (window.Village3D && window.Village3D.isDragging()) return;
+            if (e.target.closest('[data-building], .bldg-actions, button')) return;
+            // Beim Tipp auf das 3D-Modell folgt auf die Auswahl noch dieser Klick
+            if (performance.now() - buildingSelectedAt < 500) return;
+            if (selectedBuildingId) closeBuildingActions();
           });
 
           // Weltkarte: Ziehen (Pan), Mausrad-Zoom, 2-Finger-Pinch-Zoom, Doppelklick-Zoom & 2x2 Ghost-Ziehen
@@ -24078,62 +24115,6 @@ export function initGameRuntime(hooks = {}) {
               recallWorldMarch(wmRecallBtn.dataset.wmRecall);
               return;
             }
-            const wsTabBtn = e.target.closest('[data-workshop-tab]');
-            if (wsTabBtn && openSheet && openSheet.type === 'building' && openSheet.id === 'workshop') {
-              SoundFX.play('tap');
-              openSheet.subTab = wsTabBtn.dataset.workshopTab;
-              renderSheet();
-              return;
-            }
-            const caveTabBtn = e.target.closest('[data-cave-tab]');
-            if (caveTabBtn && openSheet && openSheet.type === 'building' && openSheet.id === 'hero_cave') {
-              SoundFX.play('tap');
-              openSheet.subTab = caveTabBtn.dataset.caveTab;
-              renderSheet();
-              return;
-            }
-            const barracksTabBtn = e.target.closest('[data-barracks-tab]');
-            if (barracksTabBtn && openSheet && openSheet.type === 'building') {
-              SoundFX.play('tap');
-              openSheet.subTab = barracksTabBtn.dataset.barracksTab;
-              renderSheet();
-              return;
-            }
-            const infTabBtn = e.target.closest('[data-infirmary-tab]');
-            if (infTabBtn && openSheet && openSheet.type === 'building' && openSheet.id === 'infirmary') {
-              SoundFX.play('tap');
-              openSheet.subTab = infTabBtn.dataset.infirmaryTab;
-              renderSheet();
-              return;
-            }
-            const gyTabBtn = e.target.closest('[data-graveyard-tab]');
-            if (gyTabBtn && openSheet && openSheet.type === 'building' && openSheet.id === 'graveyard') {
-              SoundFX.play('tap');
-              openSheet.subTab = gyTabBtn.dataset.graveyardTab;
-              renderSheet();
-              return;
-            }
-            const mktTabBtn = e.target.closest('[data-marketplace-tab]');
-            if (mktTabBtn && openSheet && openSheet.type === 'building' && openSheet.id === 'marketplace') {
-              SoundFX.play('tap');
-              openSheet.subTab = mktTabBtn.dataset.marketplaceTab;
-              renderSheet();
-              return;
-            }
-            const whTabBtn = e.target.closest('[data-warehouse-tab]');
-            if (whTabBtn && openSheet && openSheet.type === 'building' && openSheet.id === 'warehouse') {
-              SoundFX.play('tap');
-              openSheet.subTab = whTabBtn.dataset.warehouseTab;
-              renderSheet();
-              return;
-            }
-            const barTabBtn = e.target.closest('[data-barricade-tab]');
-            if (barTabBtn && openSheet && openSheet.type === 'building' && openSheet.id === 'barricade') {
-              SoundFX.play('tap');
-              openSheet.subTab = barTabBtn.dataset.barricadeTab;
-              renderSheet();
-              return;
-            }
             const startHealBtn = e.target.closest('[data-start-heal]');
             if (startHealBtn) {
               startTroopHealing();
@@ -25191,7 +25172,7 @@ export function initGameRuntime(hooks = {}) {
           window.Village3D.init(mount, nodes, {
             onSelectBuilding: (id) => {
               SoundFX.play('tap');
-              openBuildingSheet(id);
+              selectBuilding(id);
             }
           });
           window.Village3D.setVisible(activeTab === 'village');

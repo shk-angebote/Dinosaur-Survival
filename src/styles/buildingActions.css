@@ -1,0 +1,116 @@
+/*
+ * Knopfleiste nach dem Antippen eines Gebäudes im Dorf (14.12.2026).
+ * Sie liegt über Bauwarteschlange und Chat-Zeile und verdeckt nichts Antippbares.
+ */
+.bldg-actions {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 52px;
+  z-index: 28;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.bldg-actions.visible {
+  display: flex;
+  animation: bldgActionsIn 180ms var(--ease-out);
+}
+
+.village-stage:has(.village-queue-bar.visible) .bldg-actions {
+  bottom: 118px;
+}
+
+.bldg-actions-title {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(18, 13, 10, 0.92);
+  border: 1px solid rgba(245, 170, 60, 0.45);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffe2b0;
+}
+
+.bldg-actions-title .mono {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.bldg-actions-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.bldg-action {
+  position: relative;
+  width: 70px;
+  min-height: 62px;
+  padding: 6px 2px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 14px;
+  border: 1.5px solid rgba(245, 170, 60, 0.65);
+  background: radial-gradient(circle at 50% 25%, #4b372c 0%, #1b1310 80%);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 226, 180, 0.22), inset 0 -3px 0 rgba(0, 0, 0, 0.35);
+  color: #fdecc8;
+  font-size: 10px;
+  font-weight: 700;
+  transition: scale 0.08s ease-out;
+}
+
+.bldg-action:active {
+  scale: 0.93;
+}
+
+.bldg-action-icon .gi {
+  display: block;
+  width: 28px;
+  height: 28px;
+}
+
+.bldg-action-label {
+  white-space: nowrap;
+}
+
+.bldg-action-count {
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  padding: 1px 5px;
+  border-radius: 8px;
+  background: #ea580c;
+  color: #fffaf5;
+  font-size: 9px;
+}
+
+/* Solange die Leiste offen ist, machen Postfach und Feuer-Knopf Platz */
+.phone-shell:has(#tab-village.active .bldg-actions.visible) :is(.mail-fab, .village-center-btn) {
+  display: none;
+}
+
+@keyframes bldgActionsIn {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bldg-actions.visible {
+    animation: none;
+  }
+}

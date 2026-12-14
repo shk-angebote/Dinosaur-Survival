@@ -88,6 +88,17 @@ Teleportieren|Teleport|Işınlan|Téléporter|Teleportuj|Teleporteren|이동|传
 ✓ 15×15 Bauplatz gültig|✓ 15×15 site valid|✓ 15×15 alan geçerli|✓ Terrain 15×15 valide|✓ Pole 15×15 poprawne|✓ 15×15-bouwplek geldig|✓ 15×15 부지 가능|✓ 15×15场地有效
 Tippe oder ziehe das 15×15 Allianz-Gebietsfeld auf der Karte · umschlossene Allianz-Sammelstellen sammeln automatisch fürs Allianz-Lager.|Tap or drag the 15×15 alliance territory on the map · alliance gathering spots inside it gather automatically for the alliance storage.|15×15 ittifak alanına dokun veya sürükle · içindeki ittifak noktaları depo için otomatik toplar.|Touche ou glisse le territoire 15×15 · les points d’alliance inclus récoltent automatiquement pour l’entrepôt.|Dotknij lub przeciągnij teren 15×15 · złoża sojuszu w środku same zbierają do magazynu.|Tik of sleep het 15×15-alliantiegebied · plekken erbinnen verzamelen vanzelf voor de alliantie.|15×15 연맹 영토를 누르거나 끌어 놓으세요 · 안의 연맹 채집지는 자동으로 창고에 모읍니다.|点击或拖动15×15联盟领地 · 范围内的联盟采集点会自动为联盟仓库采集。
 Jetzt errichten|Build now|Şimdi kur|Construire|Buduj teraz|Nu bouwen|지금 건설|立即建造
+Details|Details|Ayrıntılar|Détails|Szczegóły|Details|상세|详情
+Aufwerten|Upgrade|Yükselt|Améliorer|Ulepsz|Upgraden|강화|升级
+Bauen|Build|İnşa et|Construire|Buduj|Bouwen|건설|建造
+Bewohner|Villagers|Köylüler|Habitants|Mieszkańcy|Bewoners|주민|居民
+Ausbilden|Train|Eğit|Entraîner|Szkól|Trainen|훈련|训练
+Forschen|Research|Araştır|Rechercher|Badaj|Onderzoek|연구|研究
+Beschwören|Summon|Çağır|Invoquer|Przywołaj|Oproepen|소환|召唤
+Heilen|Heal|İyileştir|Soigner|Lecz|Genezen|치료|治疗
+Wiederbeleben|Revive|Dirilt|Ranimer|Wskrześ|Opwekken|부활|复活
+Tresor|Vault|Kasa|Coffre|Skarbiec|Kluis|금고|金库
+Schutz|Defense|Savunma|Défense|Obrona|Verdediging|방어|防御
 Weltkarte|World map|Dünya haritası|Carte du monde|Mapa świata|Wereldkaart|월드맵|世界地图
 Helden|Heroes|Kahramanlar|Héros|Bohaterowie|Helden|영웅|英雄
 Inventar|Inventory|Envanter|Inventaire|Ekwipunek|Inventaris|가방|背包

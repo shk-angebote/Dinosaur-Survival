@@ -34,5 +34,5 @@ body:has(.mp-hub-fab) :is(.tab-scroll, .hl-scroll-body) {
 /* Schmale Handys: kleine Zeilen oben ("Morale 100%", "Sapphires") nicht abschneiden */
 .res-cell .res-rate {
   font-size: 7.5px;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.085em;
 }

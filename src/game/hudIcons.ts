@@ -43,6 +43,12 @@ export const HUD_ICONS = {
   mail: `<rect x="3" y="6" width="18" height="13" rx="2" fill="#e3c48a" ${O}/><path d="m3.500 7 8.500 7 8.500-7" fill="#cda766" ${O}/><circle cx="12" cy="14.500" r="2.800" fill="#c0392b" ${O}/>`,
   // Lagerfeuer
   fire: `<path d="M12 2c3 4 6 6.500 6 10.500a6 6 0 0 1-12 0C6 10 8 8 9 6c.500 2 1.500 2.500 2 3 1-2 1.500-4.500 1-7Z" fill="#fb7a24" ${O}/><path d="M12 11c1.500 2 3 3 3 4.500a3 3 0 0 1-6 0c0-1.500 1.500-2.500 3-4.500Z" fill="#ffd35a"/><path d="m4 22 16-3M4 19l16 3" fill="none" stroke="#a86a34" stroke-width="2.2" stroke-linecap="round"/>`,
+  // Gebäudeleiste: Info, Ausbau, Heilung, Forschung, Schutz
+  details: `<circle cx="12" cy="12" r="10" fill="#2f9fe0" ${O}/><circle cx="12" cy="7" r="1.700" fill="#eafaff"/><path d="M12 11v7" fill="none" stroke="#eafaff" stroke-width="2.800" stroke-linecap="round"/>`,
+  upgrade: `<polygon points="12,2 22,12 16,12 16,21 8,21 8,12 2,12" fill="#3fbf5f" ${O}/><path d="m7 10 5-5 5 5" fill="none" stroke="#c9ffd6" stroke-width="1.600" stroke-linecap="round"/>`,
+  heal: `<path d="M8.500 3h7v5.500H21v7h-5.500V21h-7v-5.500H3v-7h5.500Z" fill="#d9573a" ${O}/><path d="M11 6v5H6" fill="none" stroke="#ffb39a" stroke-width="1.600" stroke-linecap="round"/>`,
+  research: `<path d="M9 3h6M10 3v6l-5 9a2.500 2.500 0 0 0 2 3.500h10a2.500 2.500 0 0 0 2-3.500l-5-9V3" fill="#d8d1ca" ${O}/><path d="M8 14h8l2.500 4.500a1 1 0 0 1-1 1.500h-11a1 1 0 0 1-1-1.500Z" fill="#8b5cf6"/><circle cx="11" cy="17" r="1.200" fill="#e9ddff"/>`,
+  shield: `<path d="M12 2 4 5v6c0 5.500 3.400 9.600 8 11 4.600-1.400 8-5.500 8-11V5Z" fill="#a86a34" ${O}/><path d="M12 5v14M7 10h10" fill="none" stroke="#f4d9a8" stroke-width="2" stroke-linecap="round"/>`,
 };
 
 export type HudIconName = keyof typeof HUD_ICONS;

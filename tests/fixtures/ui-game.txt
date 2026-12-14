@@ -227,3 +227,15 @@ Signalfeuer-Unterstützung (100 Holz)
 TAG 5
 HEUTE
 sowie
+Details
+Aufwerten
+Bauen
+Bewohner
+Ausbilden
+Forschen
+Beschwören
+Heilen
+Wiederbeleben
+Ausdauer
+Tresor
+Schutz
