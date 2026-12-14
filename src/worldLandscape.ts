@@ -130,6 +130,34 @@ export function buildLandscape(halfWorld: number): THREE.Group {
   return group;
 }
 
+/**
+ * Äußerer Rand des Walls um die Vulkanmitte. Der Boden ist in ca. 12,5 Felder große Dreiecke geteilt, deshalb
+ * muss der Wall deutlich vor der Bau-Sperrzone (145 Felder) enden, sonst versinken Siedlungen darin.
+ */
+const RIDGE_OUTER = 126;
+
+/** Der Boden der 1200×1200-Karte: flach, nur unter dem Vulkan mit Wall und Mulde. */
+export function createGroundGeometry(): THREE.PlaneGeometry {
+  const geo = new THREE.PlaneGeometry(1200, 1200, 96, 96);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const dist = Math.hypot(x, z);
+    let y = 0;
+    if (dist > 82 && dist < RIDGE_OUTER) {
+      const ridge = Math.sin(((dist - 82) / (RIDGE_OUTER - 82)) * Math.PI);
+      y += ridge * 16 + Math.sin(x * 0.09 + z * 0.07) * 2.5 * ridge;
+    } else if (dist <= 82) {
+      y -= (1 - dist / 82) * 3.5;
+    }
+    pos.setY(i, y);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
 /** Rauchsäule über dem Vulkan in der Kartenmitte. */
 export function createVolcanoSmoke(): { group: THREE.Group; update: (t: number) => void } {
   const group = new THREE.Group();

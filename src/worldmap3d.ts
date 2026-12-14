@@ -12,7 +12,7 @@ import { type NestArt, NEST_ART_URL, createNestArtFactory } from './worldNestArt
 import { gameNow } from './game/gameClock';
 import * as THREE from 'three';
 import { BIOME_COLORS, biomeAt, hiddenPlants, scatterWorldPlants, type Biome, type WorldPlant } from './worldBiomes';
-import { buildLandscape, createVolcanoSmoke, isWater, paintWater } from './worldLandscape';
+import { buildLandscape, createGroundGeometry, createVolcanoSmoke, isWater, paintWater } from './worldLandscape';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   getMarchSkinById,
@@ -2157,25 +2157,7 @@ class WorldMap3DController implements WorldMap3DAPI {
 
     // Main 1200×1200 continent ground with subtle volcanic ridge height relief
     const { map, bumpMap } = createContinentGroundTextures(maxAniso);
-    const geo = new THREE.PlaneGeometry(WORLD_GRID_COLS, WORLD_GRID_ROWS, 96, 96);
-    geo.rotateX(-Math.PI / 2);
-
-    const pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const z = pos.getZ(i);
-      const dist = Math.hypot(x, z);
-      let y = 0;
-      // Central caldera rim elevation
-      if (dist > 82 && dist < 168) {
-        const ridge = Math.sin(((dist - 82) / 86) * Math.PI);
-        y += ridge * 16 + Math.sin(x * 0.09 + z * 0.07) * 2.5 * ridge;
-      } else if (dist <= 82) {
-        y -= (1 - dist / 82) * 3.5;
-      }
-      pos.setY(i, y);
-    }
-    geo.computeVertexNormals();
+    const geo = createGroundGeometry();
 
     const groundMat = new THREE.MeshStandardMaterial({
       map,
