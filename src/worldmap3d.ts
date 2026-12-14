@@ -42,12 +42,13 @@ import {
   type NormalizedTriceratopsTemplate
 } from './services/triceratopsModelLoader';
 import {
-  type NormalizedRaptorTemplate,
-  createRaptorModelInstance,
-  getCachedRaptorModelTemplate,
-  loadRaptorModelTemplate,
-  releaseRaptorModelInstance
-} from './services/raptorModelLoader';
+  OWN_DINO_MODELS,
+  createOwnDinoInstance,
+  getCachedOwnDinoTemplate,
+  loadOwnDinoTemplate,
+  releaseOwnDinoInstance,
+  type OwnDinoTemplate
+} from './services/ownDinoModelLoader';
 import {
   createIcyDragonModelInstance,
   getCachedIcyDragonModelTemplate,
@@ -1163,7 +1164,7 @@ function buildWildDinoModel(accentHex: string, speciesId: string, mats: WorldMat
   return g;
 }
 
-type DinoRenderMode = 'procedural' | 'trex_2d_fallback' | 'trex_glb' | 'spinosaurus_2d_fallback' | 'spinosaurus_glb' | 'triceratops_2d_fallback' | 'triceratops_glb' | 'raptor_glb';
+type DinoRenderMode = 'procedural' | 'trex_2d_fallback' | 'trex_glb' | 'spinosaurus_2d_fallback' | 'spinosaurus_glb' | 'triceratops_2d_fallback' | 'triceratops_glb' | 'own_glb';
 
 /**
  * Generates a crisp 256×256 transparent canvas texture rendering the game's canonical
@@ -1622,8 +1623,8 @@ function buildTriceratopsGlbVisual(
   return { group: g, mixer: instance.mixer };
 }
 
-function buildRaptorGlbVisual(
-  template: NormalizedRaptorTemplate,
+function buildOwnDinoVisual(
+  template: OwnDinoTemplate,
   accentHex: string,
   mats: WorldMats
 ): { group: THREE.Group; mixer: THREE.AnimationMixer | null } {
@@ -1649,7 +1650,7 @@ function buildRaptorGlbVisual(
   ring.position.y = 0.055;
   g.add(ring);
 
-  const instance = createRaptorModelInstance(template);
+  const instance = createOwnDinoInstance(template);
   instance.group.rotation.y = Math.PI * 0.3; // schräg, damit man die Silhouette sieht
   g.add(instance.group);
 
@@ -1663,11 +1664,11 @@ function disposeDinoVisualRoot(
   sharedShadowMat: THREE.Material,
   sharedSpriteTex: THREE.Texture | null
 ): void {
-  if (renderMode === 'trex_glb' || renderMode === 'spinosaurus_glb' || renderMode === 'triceratops_glb' || renderMode === 'raptor_glb') {
+  if (renderMode === 'trex_glb' || renderMode === 'spinosaurus_glb' || renderMode === 'triceratops_glb' || renderMode === 'own_glb') {
     if (renderMode === 'trex_glb') releaseTrexModelInstance(mixer);
     else if (renderMode === 'spinosaurus_glb') releaseSpinosaurusModelInstance(mixer);
     else if (renderMode === 'triceratops_glb') releaseTriceratopsModelInstance(mixer);
-    else releaseRaptorModelInstance(mixer);
+    else releaseOwnDinoInstance(mixer);
     // Dispose only the local shadow/ring meshes added around the shared GLB clone
     for (const child of visualRoot.children) {
       if (child instanceof THREE.Mesh) {
@@ -2424,11 +2425,13 @@ class WorldMap3DController implements WorldMap3DAPI {
         }
       });
       for (const id of Object.keys(MARCH_CREATURES)) if (isMarchCreatureId(id)) void loadMarchCreature(id);
-      void loadRaptorModelTemplate().then((tpl) => {
-        if (tpl && this.initialized) {
-          this.upgradeRaptorEntriesToGlb(tpl);
-        }
-      });
+      for (const speciesId of Object.keys(OWN_DINO_MODELS)) {
+        void loadOwnDinoTemplate(speciesId).then((tpl) => {
+          if (tpl && this.initialized) {
+            this.upgradeOwnDinoEntriesToGlb(speciesId, tpl);
+          }
+        });
+      }
 
       return true;
     } catch {
@@ -2528,13 +2531,13 @@ class WorldMap3DController implements WorldMap3DAPI {
         fallbackPivot: fallbackBuilt.fallbackPivot
       };
     }
-    if (speciesId === 'velociraptor') {
-      const tpl = getCachedRaptorModelTemplate();
+    if (OWN_DINO_MODELS[speciesId]) {
+      const tpl = getCachedOwnDinoTemplate(speciesId);
       if (tpl) {
-        const glbBuilt = buildRaptorGlbVisual(tpl, accentHex, mats);
+        const glbBuilt = buildOwnDinoVisual(tpl, accentHex, mats);
         return {
           visualRoot: glbBuilt.group,
-          renderMode: 'raptor_glb',
+          renderMode: 'own_glb',
           mixer: glbBuilt.mixer,
           fallbackPivot: null
         };
@@ -2604,19 +2607,19 @@ class WorldMap3DController implements WorldMap3DAPI {
     }
   }
 
-  private upgradeRaptorEntriesToGlb(template: NormalizedRaptorTemplate): void {
+  private upgradeOwnDinoEntriesToGlb(speciesId: string, template: OwnDinoTemplate): void {
     if (!this.mats) return;
     const mats = this.mats;
     let upgraded = false;
     for (const entry of this.dinoEntries.values()) {
-      if (entry.speciesId !== 'velociraptor' || entry.renderMode === 'raptor_glb') continue;
+      if (entry.speciesId !== speciesId || entry.renderMode === 'own_glb') continue;
       entry.root.remove(entry.visualRoot);
       disposeDinoVisualRoot(entry.visualRoot, entry.renderMode, entry.mixer, mats.shadowDisc, null);
-      const glbBuilt = buildRaptorGlbVisual(template, entry.accent, mats);
+      const glbBuilt = buildOwnDinoVisual(template, entry.accent, mats);
       entry.root.rotation.y = 0;
       entry.root.add(glbBuilt.group);
       entry.visualRoot = glbBuilt.group;
-      entry.renderMode = 'raptor_glb';
+      entry.renderMode = 'own_glb';
       entry.mixer = glbBuilt.mixer;
       upgraded = true;
     }
@@ -4207,7 +4210,7 @@ class WorldMap3DController implements WorldMap3DAPI {
           d.mixer.update(dt);
         }
         d.visualRoot.rotation.y = Math.sin(t * 0.48 + d.phase) * 0.14;
-      } else if (d.renderMode === 'raptor_glb') {
+      } else if (d.renderMode === 'own_glb') {
         d.mixer?.update(dt);
       } else if (d.renderMode === 'trex_2d_fallback') {
         if (d.fallbackPivot) {

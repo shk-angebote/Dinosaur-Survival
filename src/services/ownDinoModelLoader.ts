@@ -1,0 +1,80 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+/**
+ * Selbst gebaute Dino-Modelle (Blender-Quellen in art/<name>/, Bewegungen "Idle" und "Run").
+ * HIER ANPASSEN: neue Art mit Datei und Größe (längste Kante auf der Karte) eintragen.
+ */
+export const OWN_DINO_MODELS: Record<string, { url: string; size: number }> = {
+  velociraptor: { url: '/assets/models/raptor.glb', size: 3.0 },
+  stegosaurus: { url: '/assets/models/stegosaurus.glb', size: 3.4 }
+};
+
+export interface OwnDinoTemplate {
+  scene: THREE.Group;
+  animations: THREE.AnimationClip[];
+  baseScale: number;
+  offset: THREE.Vector3;
+}
+
+const cachedTemplates = new Map<string, OwnDinoTemplate>();
+const loadPromises = new Map<string, Promise<OwnDinoTemplate | null>>();
+
+/** Liefert null, wenn die Datei fehlt oder kaputt ist; die Karte behält dann die einfache Figur. */
+export function loadOwnDinoTemplate(speciesId: string): Promise<OwnDinoTemplate | null> {
+  const def = OWN_DINO_MODELS[speciesId];
+  if (!def) return Promise.resolve(null);
+  let promise = loadPromises.get(speciesId);
+  if (!promise) {
+    promise = new GLTFLoader()
+      .loadAsync(def.url)
+      .then((gltf) => {
+        gltf.scene.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(gltf.scene);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const baseScale = def.size / Math.max(size.x, size.y, size.z, 1e-4);
+        const template: OwnDinoTemplate = {
+          scene: gltf.scene,
+          animations: gltf.animations,
+          baseScale,
+          offset: new THREE.Vector3(-center.x, -box.min.y, -center.z).multiplyScalar(baseScale)
+        };
+        cachedTemplates.set(speciesId, template);
+        return template;
+      })
+      .catch(() => null);
+    loadPromises.set(speciesId, promise);
+  }
+  return promise;
+}
+
+export function getCachedOwnDinoTemplate(speciesId: string): OwnDinoTemplate | null {
+  return cachedTemplates.get(speciesId) || null;
+}
+export function createOwnDinoInstance(template: OwnDinoTemplate): {
+  group: THREE.Group;
+  mixer: THREE.AnimationMixer | null;
+} {
+  const model = SkeletonUtils.clone(template.scene) as THREE.Group;
+  model.scale.setScalar(template.baseScale);
+  model.position.copy(template.offset);
+
+  const group = new THREE.Group();
+  group.add(model);
+
+  const idle = THREE.AnimationClip.findByName(template.animations, 'Idle');
+  if (!idle) return { group, mixer: null };
+  const mixer = new THREE.AnimationMixer(model);
+  const action = mixer.clipAction(idle);
+  action.time = Math.random() * idle.duration; // nicht alle im Gleichtakt
+  action.play();
+  return { group, mixer };
+}
+
+export function releaseOwnDinoInstance(mixer: THREE.AnimationMixer | null): void {
+  if (!mixer) return;
+  mixer.stopAllAction();
+  mixer.uncacheRoot(mixer.getRoot());
+}

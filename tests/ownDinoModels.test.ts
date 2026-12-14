@@ -1,0 +1,17 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { OWN_DINO_MODELS } from '../src/services/ownDinoModelLoader';
+import { DINO_SPECIES } from '../src/shared/dinoRules';
+
+for (const [speciesId, def] of Object.entries(OWN_DINO_MODELS)) {
+  test(`Eigenes Modell ${speciesId} liegt am erwarteten Ort und bringt die Bewegungen mit`, () => {
+    assert.ok(DINO_SPECIES.some((s) => s.id === speciesId), 'Art muss es im Spiel geben');
+    const file = readFileSync(new URL(`../public${def.url}`, import.meta.url));
+    assert.equal(file.subarray(0, 4).toString(), 'glTF');
+    const json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
+    assert.deepEqual(json.animations.map((a: { name: string }) => a.name).sort(), ['Idle', 'Run']);
+    assert.equal(json.skins.length, 1);
+    assert.ok(file.byteLength < 1024 * 1024, 'fürs Handy unter 1 MB halten');
+  });
+}
