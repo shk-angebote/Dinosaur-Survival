@@ -433,3 +433,10 @@ Allianzen haben ein Wappen aus Symbol (`emblemSymbol`, Liste in `ALLIANCE_EMBLEM
 
 - `POST /api/v1/rallies/start` und `/join`: Teilnehmer schicken zusätzlich `heroIds` (höchstens 3, der erste ist der Startheld) und `heroNames`. Der Server prüft Besitz und Verfügbarkeit; die Marschgröße richtet sich nach diesen Helden. Fähigkeiten: alle vom Starter, je eine von den 4 Mitstreitern mit den stärksten Startheldern (PvE gegen Bosse, PvP am Vulkan).
 - Ziel `volcano` (nur während der Schlacht, nur mit Allianz; Beitritt nur aus derselben Allianz): Bei Ankunft füllt die Rally die eigene Besatzung nach oder greift an. Bei einem Sieg ist der Starter der Eroberer, jeder Mitkämpfer behält seine Truppen in der Besatzung und bekommt die Vulkan-Beute. Verluste bucht der Server.
+
+## Dinonester (Vulkan Etappe 3)
+
+- 4 feste Nester rund um den Vulkan (`src/shared/nestSpots.ts`), neutral mit Wächtern. Stand unter `nests` in `/world/state`, Änderungen live als `world:nests`.
+- `POST /api/v1/world/nest/attack` (nur mit Anmeldung): `{ nestId, heroIds, heroNames, troops }`. Nur während der Vulkanschlacht. Prüfung, Kampf und Verluste wie am Vulkan, keine Beute. Eigene Seite drin: die Besatzung wird aufgefüllt.
+- Allianz-Rally: `/rallies/start` mit Ziel `nest_1` bis `nest_4`.
+- Beginn und Ende einer Schlacht setzen alle Nester zurück; die Truppen sind wieder daheim.

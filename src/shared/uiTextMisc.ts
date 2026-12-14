@@ -201,6 +201,7 @@ Dinonest angreifen|Attack dino nest|Dino yuvasına saldır|Attaquer le nid|Ataku
 🚩 Allianz-Rally|🚩 Alliance rally|🚩 İttifak rallisi|🚩 Ralliement d’alliance|🚩 Zbiórka sojuszu|🚩 Alliantierally|🚩 연맹 집결|🚩 联盟集结
 Alle Marschwarteschlangen sind belegt.|All march queues are busy.|Tüm yürüyüş sıraları dolu.|Toutes les files de marche sont occupées.|Wszystkie kolejki marszu są zajęte.|Alle marswachtrijen zijn bezet.|모든 행군 대기열이 사용 중입니다.|所有行军队列已占用。
 Besatzer:|Holder:|Sahibi:|Occupant :|Właściciel:|Bezetter:|점령자:|占领者：
+Kampf um die Vulkan-Zitadelle|Battle for the volcano citadel|Volkan hisarı savaşı|Bataille pour la citadelle du volcan|Bitwa o cytadelę wulkanu|Strijd om de vulkaancitadel|화산 성채 전투|火山要塞之战
 `;
 
 export const MISC_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

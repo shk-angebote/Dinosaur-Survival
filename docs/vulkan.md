@@ -1,6 +1,6 @@
 # Vulkanschlacht (neuer Entwurf, 14.12.2026)
 
-Stand: mit dem Auftraggeber abgestimmt. **Etappe 1 und 2 sind gebaut** (Besetzungszeit, Nachfüllen mit Helden, Feuerfürst, Helden in Rallys, Allianz-Rally auf den Vulkan, Rally-Bonus-Fenster); Nester und Schwärme fehlen noch. Ersetzt die bisherige Regel
+Stand: mit dem Auftraggeber abgestimmt. **Etappe 1 bis 3 sind gebaut** (Besetzungszeit, Nachfüllen mit Helden, Feuerfürst, Helden in Rallys, Allianz-Rally auf den Vulkan, Rally-Bonus-Fenster, die 4 Dinonester mit Einzelangriff und Allianz-Rally); die Schwärme fehlen noch. Ersetzt die bisherige Regel
 „wer am Ende drin sitzt, herrscht“.
 
 ## Ablauf

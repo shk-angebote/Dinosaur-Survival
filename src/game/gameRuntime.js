@@ -17878,7 +17878,7 @@ export function initGameRuntime(hooks = {}) {
                     <div class="wm-march-card is-volcano">
                       <div class="wm-march-meta">
                         <div class="wm-march-title">🥚 ${escapeHtmlMp(m.targetName)}</div>
-                        <div class="mono">${fmtTime(rem)}</div>
+                        <div class="mono">${fmtClock(rem)}</div>
                       </div>
                     </div>
                   `;
