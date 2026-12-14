@@ -47,7 +47,7 @@ export function evaluateVolcanoSquad(
   if (ids.length === 0 && TROOP_TYPES.every((t) => troops[t] === 0)) {
     return { ok: false, code: 'no_squad', error: 'Wähle mindestens einen Helden oder Soldaten.' };
   }
-  return { ok: true, heroIds: ids, troops, power: volcanoSquadPower(ids, troops, ledger.heroes, ledger.gear, vipTroopPowerPct(ledger), isRuler) };
+  return { ok: true, heroIds: ids, troops, power: volcanoSquadPower(ids, troops, ledger.heroes, ledger.gear, vipTroopPowerPct(ledger), isRuler, ledger.inputs?.completedTechs) };
 }
 
 /** Beute für einen Sieg an der Zitadelle. */

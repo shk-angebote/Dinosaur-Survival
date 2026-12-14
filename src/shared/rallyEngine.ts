@@ -47,6 +47,8 @@ export interface RallyParticipantDTO {
   playerId: string;
   /** Vom Server gesetzt: die Soldaten bleiben im Dorf-Bestand und sind bis zur Abholung gebunden. */
   reserved?: boolean;
+  /** Vom Server gesetzt: Anteil der Verluste nach der Forschung „Schildwall“ (0.7 = 30 % weniger). */
+  lossFactor?: number;
   name: string;
   troops: RallyTroopsDTO;
   totalTroops: number;
@@ -676,7 +678,7 @@ export function evaluateRallyCombat(
 
     for (const tk of RALLY_TROOP_KEYS) {
       const sentCount = sent[tk];
-      const totalLoss = Math.min(sentCount, Math.floor(sentCount * lossRate));
+      const totalLoss = Math.min(sentCount, Math.floor(sentCount * lossRate * (participant.lossFactor ?? 1)));
       const woundedCount = Math.floor(totalLoss * 0.7);
       const deadCount = totalLoss - woundedCount;
       const survivingCount = sentCount - totalLoss;

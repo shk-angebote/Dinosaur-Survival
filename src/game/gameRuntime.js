@@ -2,7 +2,7 @@
 import { fitTroops, marchCapacity, rallyCapacity, rallyShareCapacity } from '../shared/marchSize';
 import { HUD_ICONS, gameIcon } from './hudIcons';
 import { buildingActions } from './buildingActions';
-import { RESEARCH_GREAT, RESEARCH_LINES, BASE_RESEARCH_IDS, researchBonus, researchLevel, researchTreeOf } from '../shared/researchTree';
+import { RESEARCH_GREAT, RESEARCH_LINES, BASE_RESEARCH_IDS, researchBonus, researchLevel, researchTreeOf, combatFactors } from '../shared/researchTree';
 import { RESEARCH_TREE_IDS, researchText } from '../shared/i18nResearch';
 import { gameNow } from './gameClock';
 import { clampMapCenter } from '../worldCameraBounds';
@@ -6275,7 +6275,8 @@ export function initGameRuntime(hooks = {}) {
             heroMarchBonus: heroBonus.march,
             volcSpeedBonus,
             vipMarchBonus,
-            hasNetsTech: hasTech('nets')
+            hasNetsTech: hasTech('nets'),
+            researchSpeedBonus: researchBonus(hasTech).marchSpeed
           });
         }
 
@@ -18039,7 +18040,7 @@ export function initGameRuntime(hooks = {}) {
           const note = hasAlliance ? t('boss.onlyRally') : t('boss.needAlliance');
           document.getElementById('sheetTitle').textContent = `👑 ${b.target.targetName}`;
           const myUid = window.DinoMultiplayer?.getSession?.().uid;
-          const marchMs = bossMarchMs(window.DinoMultiplayer?.getWorldData?.().settlements.find((s) => s.uid === myUid), b.target);
+          const marchMs = Math.round(bossMarchMs(window.DinoMultiplayer?.getWorldData?.().settlements.find((s) => s.uid === myUid), b.target) / (1 + researchBonus(hasTech).marchSpeed));
           const marchSec = Math.ceil(marchMs / 1000);
           const march = `${Math.floor(marchSec / 60)}:${String(marchSec % 60).padStart(2, '0')}`;
           document.getElementById('sheetSub').textContent = `${t('boss.title')} · St. ${b.target.level} · X:${b.target.x} | Y:${b.target.y}`;
@@ -26307,18 +26308,20 @@ export function initGameRuntime(hooks = {}) {
         }
         return Number(TROOP_DEFS?.[tk]?.powerPerUnit || fallback);
       };
+      const factors = combatFactors(state?.completedTechs);
       return {
         available: { slinger: availSlinger, rider: availRider, clubber: availClubman },
         inRally: { slinger: inSlinger, rider: inRider, clubber: inClubman },
         unitPower: {
-          slinger: calcUnitPower("slinger", 10),
-          rider: calcUnitPower("dinorider", 22),
-          clubber: calcUnitPower("clubman", 12)
+          slinger: Math.round(calcUnitPower("slinger", 10) * factors.slinger),
+          rider: Math.round(calcUnitPower("dinorider", 22) * factors.dinorider),
+          clubber: Math.round(calcUnitPower("clubman", 12) * factors.clubman)
         },
         vipPowerPct,
         // Grenzen für Rallyes (Forschung Siedlung); der Server prüft sie erneut
         marchLimit: rallyShareCapacity(state?.heroes || {}, getDeployedHeroIds(), hasTech),
         rallyCapacity: rallyCapacity(hasTech),
+        marchSpeed: 1 + researchBonus(hasTech).marchSpeed,
         infirmaryLevel: Number(state?.buildings?.infirmary?.level || 0),
         graveyardLevel: Number(state?.buildings?.graveyard?.level || 0)
       };

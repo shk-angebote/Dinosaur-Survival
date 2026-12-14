@@ -1,4 +1,5 @@
 /* eslint-disable */
+import { combatFactors } from '../shared/researchTree';
 import {
   t,
   getDinoSpeciesDisplayMeta,
@@ -416,12 +417,13 @@ export function calcWorldMarchTravelSec({
   heroMarchBonus = 0,
   volcSpeedBonus = 0,
   vipMarchBonus = 0,
-  hasNetsTech = false
+  hasNetsTech = false,
+  researchSpeedBonus = 0
 }) {
   const tx = typeof targetPos?.xPct === 'number' ? targetPos.xPct : homePos.xPct;
   const ty = typeof targetPos?.yPct === 'number' ? targetPos.yPct : homePos.yPct;
   // Gemeinsame Rechnung mit dem Server, der die verbindliche Zeit bestimmt
-  return calcMarchSec(homePos, { xPct: tx, yPct: ty }, { hero: heroMarchBonus, volcano: volcSpeedBonus, vip: vipMarchBonus, nets: hasNetsTech });
+  return calcMarchSec(homePos, { xPct: tx, yPct: ty }, { hero: heroMarchBonus, volcano: volcSpeedBonus, vip: vipMarchBonus, nets: hasNetsTech, research: researchSpeedBonus });
 }
 
 export function calcWorldGatherSpeedMult({ resource, vipResProdPct = 0, hasTech }) {
@@ -531,10 +533,13 @@ export function calcHuntSquadPower({
     counterBonusPct = 6;
   }
 
+  const factors = combatFactors(state.completedTechs);
+  heroBase = Math.round(heroBase * factors.hero);
   let troopBase = 0;
   for (const key of Object.keys(troopDefs)) {
-    troopBase += ((troops && troops[key]) || 0) * troopDefs[key].powerPerUnit;
+    troopBase += ((troops && troops[key]) || 0) * troopDefs[key].powerPerUnit * (factors[key] || 1);
   }
+  troopBase = Math.round(troopBase);
 
   const mult = 1 + (pveBonusPct + counterBonusPct + vipPowerPct) / 100;
   const total = Math.round((heroBase + troopBase) * mult);
@@ -564,11 +569,14 @@ export function calcGatherSquadPower({
       pvpBonusPct += Math.max(0, lv - 1) * 2.5;
     }
   }
+  const factors = combatFactors(state.completedTechs);
+  heroBase = Math.round(heroBase * factors.hero);
   let troopBase = 0;
   for (const [key, tDef] of Object.entries(troopDefs)) {
     const count = (troops && troops[key]) || 0;
-    troopBase += count * tDef.powerPerUnit;
+    troopBase += count * tDef.powerPerUnit * (factors[key] || 1);
   }
+  troopBase = Math.round(troopBase);
   const militiaBase = heroBase === 0 && troopBase === 0 ? Math.max(1, fallbackWorkers) * 18 : 0;
   const sovereignCombatMult = isVolcanoRuler ? 1.15 : 1.0;
   const mult = (1 + (pvpBonusPct + vipPowerPct) / 100) * sovereignCombatMult;

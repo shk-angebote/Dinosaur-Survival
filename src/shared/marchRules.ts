@@ -7,11 +7,11 @@ import { heroStarTier, HERO_STAR_PARTS, MAX_HERO_STARS, type HeroStateDTO } from
 
 export interface MapPoint { xPct: number; yPct: number }
 /** Boni als Anteil (0.1 = 10 % schneller). */
-export interface MarchBonuses { hero?: number; volcano?: number; vip?: number; nets?: boolean }
+export interface MarchBonuses { hero?: number; volcano?: number; vip?: number; nets?: boolean; research?: number }
 
 export function calcMarchSec(home: MapPoint, target: MapPoint, bonus: MarchBonuses): number {
   const dist = Math.hypot((target.xPct - home.xPct) * 1.6, target.yPct - home.yPct);
-  const speed = 1 + (bonus.hero || 0) + (bonus.volcano || 0) + (bonus.vip || 0);
+  const speed = 1 + (bonus.hero || 0) + (bonus.volcano || 0) + (bonus.vip || 0) + (bonus.research || 0);
   const sec = Math.max(16, Math.round((14 + dist * 1.15) / speed));
   return bonus.nets ? Math.max(12, Math.round(sec * 0.8)) : sec;
 }

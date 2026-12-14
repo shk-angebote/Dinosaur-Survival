@@ -148,7 +148,7 @@ export function startGather(
   const travelSec = Math.max(MIN_GATHER_TRAVEL_SEC, Math.min(MAX_GATHER_TRAVEL_SEC, Math.floor(num(req.travelSec, MIN_GATHER_TRAVEL_SEC))));
   const arriveAt = nowMs + travelSec * 1000;
   const bonus = rollGatherBonus(node.level, rand);
-  const power = huntSquadPower(ids, wanted, null, ledger.heroes, ledger.gear, vipTroopPowerPct(ledger));
+  const power = huntSquadPower(ids, wanted, null, ledger.heroes, ledger.gear, vipTroopPowerPct(ledger), ledger.inputs.completedTechs);
   const job: GatherJobDTO = {
     id: marchId, nodeId, resource: node.resource as NodeResource, level: node.level,
     heroIds: ids, troops: wanted, squadPower: power.total,

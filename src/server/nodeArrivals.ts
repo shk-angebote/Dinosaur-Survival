@@ -6,6 +6,7 @@
  *   Verliert der Angreifer: er kehrt ohne Beute zurück. Gewinnt er: der Besetzer behält nur den Fortschritt, den Rest bekommt der Angreifer.
  * - Wurde die Stelle inzwischen neu gesetzt, kommt der Trupp mit leeren Händen zurück.
  */
+import { lossFactor } from '../shared/researchTree.ts';
 import type { EconomyLedgerDTO, GatherJobDTO } from '../shared/apiTypes.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { getVipRule } from '../shared/vipRules.ts';
@@ -59,8 +60,8 @@ function contest(
   const ratio = attackerWon ? atkPower / defPower : defPower / atkPower;
   const winnerLoss = Math.max(0.05, Math.min(0.18, 0.17 - (ratio - 1) * 0.08));
   const loserLoss = Math.max(0.16, Math.min(0.36, 0.22 + (ratio - 1) * 0.1));
-  const atkLoss = attackerWon ? winnerLoss : loserLoss;
-  const defLoss = attackerWon ? loserLoss : winnerLoss;
+  const atkLoss = (attackerWon ? winnerLoss : loserLoss) * lossFactor(atk.ledger.inputs.completedTechs);
+  const defLoss = (attackerWon ? loserLoss : winnerLoss) * lossFactor(def.ledger.inputs.completedTechs);
   atk.job.contest = { role: 'attacker', won: attackerWon, ownPower: atkPower, otherPower: defPower, ownLossRate: Number(atkLoss.toFixed(3)), otherUid: def.uid, at: atMs };
   def.job.contest = { role: 'defender', won: !attackerWon, ownPower: defPower, otherPower: atkPower, ownLossRate: Number(defLoss.toFixed(3)), otherUid: atk.uid, at: atMs };
   if (!attackerWon) {

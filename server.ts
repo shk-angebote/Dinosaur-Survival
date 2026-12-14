@@ -5,6 +5,7 @@
  * dauerhafte Welt-Speicherung und Echtzeit-WebSockets auf Port 3000.
  */
 
+import { lossFactor, researchBonus } from './src/shared/researchTree.ts';
 import { rallyCapacity } from './src/shared/marchSize.ts';
 import http from 'http';
 import path from 'path';
@@ -1604,7 +1605,9 @@ async function startServer() {
     const attackerLossRate = attackerWon ? winnerLossRate : loserLossRate;
     const defenderLossRate = attackerWon ? loserLossRate : winnerLossRate;
 
-    const attackerLosses = computeUnitCasualties(troops, attackerLossRate, false);
+    // Forschung „Schildwall“: jede Seite verliert nach ihren eigenen Forschungen weniger
+    const lossFactorOf = (uid: string) => lossFactor(worldStore.getEconomyLedger(uid)?.inputs.completedTechs);
+    const attackerLosses = computeUnitCasualties(troops, attackerLossRate * lossFactorOf(identity.uid), false);
     const attackerSurvivingTroops = {
       slinger: Math.max(0, troops.slinger - attackerLosses.slinger),
       clubman: Math.max(0, troops.clubman - attackerLosses.clubman),
@@ -1617,7 +1620,7 @@ async function startServer() {
     const defenderWounded = defenderUid
       ? computeUnitCasualties(
           prevGarrisonTroops,
-          attackerWon ? defenderLossRate : Math.max(0.08, defenderLossRate * 0.85),
+          (attackerWon ? defenderLossRate : Math.max(0.08, defenderLossRate * 0.85)) * lossFactorOf(defenderUid),
           true
         )
       : { slinger: 0, clubman: 0, dinorider: 0 };
@@ -3520,6 +3523,12 @@ async function startServer() {
     mergeReservations(volcanoReservation(worldStore.volcanoState, uid), rallyReservation(worldStore.rallies.values(), uid));
 
   /** null = Server-Wirtschaft abgeschaltet (dann zählen die Angaben des Browsers). */
+  /** Forschung „Eilmarsch“ (1.3 = 30 % schneller). */
+  const marchSpeedFactor = (uid: string) => {
+    const done = worldStore.getEconomyLedger(uid)?.inputs.completedTechs ?? [];
+    return 1 + researchBonus((id) => done.includes(id)).marchSpeed;
+  };
+
   const checkRallySquad = (uid: string, troops: unknown, target: RallyTargetDTO) => {
     if (!ECONOMY_AUTHORITY) return null;
     const ledger = worldStore.getEconomyLedger(uid);
@@ -3586,7 +3595,7 @@ async function startServer() {
       return;
     }
     // Näher dran = früher da: Marschzeit vom Dorf des Anführers (Serverstand) zum Boss
-    const marchMs = bossMarchMs(worldStore.settlements.get(identity.uid), target);
+    const marchMs = Math.round(bossMarchMs(worldStore.settlements.get(identity.uid), target) / marchSpeedFactor(identity.uid));
     const leaderParticipant: RallyParticipantDTO = {
       playerId: identity.uid,
       name: String(firstPart.name || body.leaderName || 'Stamm').trim().slice(0, 32) || 'Stamm',
@@ -3597,6 +3606,7 @@ async function startServer() {
       joinedAt: nowMs,
       claimed: false,
       reserved: true,
+      lossFactor: lossFactor(worldStore.getEconomyLedger(identity.uid)?.inputs.completedTechs),
     };
     const rally: RallyDTO = {
       rallyId,
@@ -3672,10 +3682,11 @@ async function startServer() {
       totalTroops: joinCount,
       power: squad ? squad.power : Math.max(1, Math.round(Number(body.participant?.power || computeRallyTroopPower(cleanTroops)))),
       reserved: true,
+      lossFactor: lossFactor(worldStore.getEconomyLedger(identity.uid)?.inputs.completedTechs),
       joinedAt: nowMs,
       claimed: false,
       // Erst zum Starter laufen; wer nach Ablauf der Sammelzeit ankommt, wird heimgeschickt
-      ...(rally.gatherTile ? { from: villageTile(identity.uid), travelMs: bossMarchMs(villageTile(identity.uid), { x: rally.gatherTile.tileX, y: rally.gatherTile.tileY }) } : {}),
+      ...(rally.gatherTile ? { from: villageTile(identity.uid), travelMs: Math.round(bossMarchMs(villageTile(identity.uid), { x: rally.gatherTile.tileX, y: rally.gatherTile.tileY }) / marchSpeedFactor(identity.uid)) } : {}),
     };
     const updated: RallyDTO = {
       ...rally,

@@ -77,7 +77,9 @@ export function resolveHunt(
   dinoLevel: number,
   squadPower: number,
   troops: Record<TroopType, number>,
-  rand: () => number
+  rand: () => number,
+  /** Anteil der Verluste nach Forschung (Schildwall). */
+  lossCutFactor = 1
 ): HuntOutcome {
   const dinoPower = getDinoCombatPower(species, dinoLevel);
   const ratio = squadPower / Math.max(1, dinoPower);
@@ -87,7 +89,7 @@ export function resolveHunt(
   const troopsLost: Record<TroopType, number> = { slinger: 0, clubman: 0, dinorider: 0 };
   for (const k of Object.keys(troopsLost) as TroopType[]) {
     const sent = Math.max(0, Math.floor(troops[k] || 0));
-    troopsLost[k] = Math.min(sent, Math.floor(sent * lossRate));
+    troopsLost[k] = Math.min(sent, Math.floor(sent * lossRate * lossCutFactor));
   }
   const resources: Partial<Record<ResourceKey, number>> = {};
   const items: Record<string, number> = {};

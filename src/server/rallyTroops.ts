@@ -2,6 +2,7 @@
  * Rallye-Truppen: Der Server prüft sie gegen sein Buch und rechnet die Kampfstärke selbst. Reine Funktionen.
  * Die Soldaten bleiben im Dorf-Bestand und sind bis zur Abholung gebunden (wie bei Jagd und Vulkan).
  */
+import { combatFactors } from '../shared/researchTree.ts';
 import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
 import { computeRallyTroopPower, sanitizeRallyTroops, type RallyDTO, type RallyParticipantOutcomeDTO, type RallyTargetDTO, type RallyTroopsDTO } from '../shared/rallyEngine.ts';
 import { TROOP_RULES, TROOP_TIER_RULES, TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
@@ -39,6 +40,7 @@ export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown,
   const home = homeTroops(ledger);
   const gone = awayTroops(ledger, reserved);
   const unitPower: Partial<RallyTroopsDTO> = {};
+  const factors = combatFactors(ledger.inputs?.completedTechs);
   for (const t of TROOP_TYPES) {
     const key = RALLY_KEY[t];
     if (troops[key] > Math.max(0, home[t] - gone[t])) return { ok: false, code: 'invalid_troops', error: 'Mehr Soldaten als verfügbar.' };
@@ -48,7 +50,7 @@ export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown,
       const count = Math.max(0, Math.floor(Number(ledger.troops.tiers[t]?.[tier]) || 0));
       sum += count * Math.round(TROOP_RULES[t].powerPerUnit * (TROOP_TIER_RULES[tier]?.powerMult ?? 1));
     }
-    unitPower[key] = home[t] > 0 ? Math.round(sum / home[t]) : TROOP_RULES[t].powerPerUnit;
+    unitPower[key] = Math.round((home[t] > 0 ? sum / home[t] : TROOP_RULES[t].powerPerUnit) * factors[t]);
   }
   if (troops.slinger + troops.rider + troops.clubber <= 0) return { ok: false, code: 'no_squad', error: 'Mindestens 1 Einheit erforderlich.' };
   const limit = rallyShareCapacity(ledger.heroes ?? {}, awayHeroes(ledger, reserved), (id) => Boolean(ledger.inputs?.completedTechs?.includes(id)));

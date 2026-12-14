@@ -3,6 +3,7 @@
  * Reine Funktionen. Dieselben Zahlen wie bisher im Browser (gameRuntime.js: getHeroPower, worldHuntAndCombat.js: calcHuntSquadPower),
  * nur dass der Server sie jetzt aus seinem Buch statt aus Zahlen der Anfrage rechnet.
  */
+import { combatFactors } from './researchTree.ts';
 import { HERO_ROLE, HERO_ROSTER, type HeroRarity, type HeroStateDTO } from './heroRules.ts';
 import { GEAR_MAX_LEVEL, GEAR_RARITY_TABLE, GEAR_SLOT_KEYS, type GearItemDTO } from './gearRules.ts';
 import { TROOP_RULES, TROOP_TYPES, type TroopType } from './troopRules.ts';
@@ -56,13 +57,21 @@ export interface SquadPower {
 }
 
 /** Vulkan-Trupp (PvP-Fähigkeiten, +15 % für den Herrscher). Entspricht calcGatherSquadPower. */
+/** Truppenkraft mit den Boni des Schlachtbaums. */
+function researchedTroopPower(troops: Partial<TroopCounts>, factors: Record<keyof TroopCounts, number>): number {
+  let sum = 0;
+  for (const t of TROOP_TYPES) sum += Math.max(0, Math.floor(troops[t] || 0)) * TROOP_RULES[t].powerPerUnit * factors[t];
+  return Math.round(sum);
+}
+
 export function volcanoSquadPower(
   heroIds: string[],
   troops: Partial<TroopCounts>,
   heroes: Record<string, HeroStateDTO>,
   gear: Record<string, GearItemDTO> | undefined,
   vipPowerPct: number,
-  isRuler: boolean
+  isRuler: boolean,
+  completed: readonly string[] = []
 ): number {
   let heroBase = 0;
   let pvpBonusPct = 0;
@@ -72,8 +81,9 @@ export function volcanoSquadPower(
     heroBase += heroPower(id, h, gear);
     for (const lv of h.skills.pvp) pvpBonusPct += Math.max(0, lv - 1) * 2.5;
   }
-  let troopBase = 0;
-  for (const t of TROOP_TYPES) troopBase += Math.max(0, Math.floor(troops[t] || 0)) * TROOP_RULES[t].powerPerUnit;
+  const f = combatFactors(completed);
+  heroBase = Math.round(heroBase * f.hero);
+  const troopBase = researchedTroopPower(troops, f);
   return Math.round((heroBase + troopBase) * ((1 + (pvpBonusPct + vipPowerPct) / 100) * (isRuler ? 1.15 : 1)));
 }
 
@@ -84,7 +94,8 @@ export function huntSquadPower(
   species: { id: string; counterRole: string } | null,
   heroes: Record<string, HeroStateDTO>,
   gear: Record<string, GearItemDTO> | undefined,
-  vipPowerPct: number
+  vipPowerPct: number,
+  completed: readonly string[] = []
 ): SquadPower {
   let heroBase = 0;
   let pveBonusPct = 0;
@@ -100,8 +111,9 @@ export function huntSquadPower(
     if (species && role === species.counterRole) counterBonusPct = 4;
   }
   if (species && species.id === 'tyrannosaurus' && roles.size === 3) counterBonusPct = 6;
-  let troopBase = 0;
-  for (const t of TROOP_TYPES) troopBase += Math.max(0, Math.floor(troops[t] || 0)) * TROOP_RULES[t].powerPerUnit;
+  const f = combatFactors(completed);
+  heroBase = Math.round(heroBase * f.hero);
+  const troopBase = researchedTroopPower(troops, f);
   const mult = 1 + (pveBonusPct + counterBonusPct + vipPowerPct) / 100;
   return { total: Math.round((heroBase + troopBase) * mult), heroBase, troopBase, pveBonusPct, counterBonusPct, vipPowerPct };
 }

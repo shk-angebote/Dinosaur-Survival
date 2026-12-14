@@ -26,6 +26,14 @@ const NAMES: Record<string, string[]> = {
   set_rally: ['Stammesruf', 'Tribal call', 'Kabile çağrısı', 'Appel des tribus', 'Zew plemion', 'Stamroep', '부족의 부름', '部落号召'],
   set_host: ['Große Heerschar', 'Great host', 'Büyük ordu', 'Grande armée', 'Wielka armia', 'Grote legerschare', '대군', '大军'],
   set_springs: ['Heilquellen', 'Healing springs', 'Şifalı kaynaklar', 'Sources guérisseuses', 'Lecznicze źródła', 'Helende bronnen', '치유의 샘', '疗愈之泉'],
+  war_slinger: ['Schleuderkunst', 'Slingcraft', 'Sapan ustalığı', 'Art de la fronde', 'Sztuka procy', 'Slingerkunst', '투석술', '投石术'],
+  war_clubman: ['Keulenkampf', 'Club fighting', 'Gürz dövüşü', 'Combat à la massue', 'Walka maczugą', 'Knotsgevecht', '곤봉술', '棍棒格斗'],
+  war_rider: ['Reiterschule', 'Riding school', 'Binicilik okulu', 'École de monte', 'Szkoła jeźdźców', 'Rijschool', '기수 훈련', '骑术'],
+  war_heroes: ['Heldenmut', 'Heroism', 'Kahramanlık', 'Héroïsme', 'Bohaterstwo', 'Heldenmoed', '영웅의 용기', '英勇'],
+  war_losses: ['Schildwall', 'Shield wall', 'Kalkan duvarı', 'Mur de boucliers', 'Ściana tarcz', 'Schildmuur', '방패벽', '盾墙'],
+  war_march: ['Eilmarsch', 'Forced march', 'Cebri yürüyüş', 'Marche forcée', 'Marsz forsowny', 'Geforceerde mars', '강행군', '急行军'],
+  war_alpha: ['Alphatöter', 'Alpha slayer', 'Alfa avcısı', 'Tueur d’alpha', 'Pogromca alf', 'Alfadoder', '알파 사냥꾼', '首领杀手'],
+  war_veterans: ['Veteranen', 'Veterans', 'Kıdemliler', 'Vétérans', 'Weterani', 'Veteranen', '노련병', '老兵'],
 };
 
 const EFFECTS: Record<string, string[]> = {
@@ -47,6 +55,14 @@ const EFFECTS: Record<string, string[]> = {
   set_rally: ['+{p} Plätze in deinen Rallyes', '+{p} places in your rallies', 'Seferlerine +{p} yer', '+{p} places dans tes ralliements', '+{p} miejsc w twoich rajdach', '+{p} plaatsen in jouw rallies', '내 집결 정원 +{p}', '你的集结名额+{p}'],
   set_host: ['+25 % Marschgröße', '+25% march size', '+%25 yürüyüş büyüklüğü', '+25 % de taille de marche', '+25% wielkości marszu', '+25% marsgrootte', '행군 규모 +25%', '行军规模+25%'],
   set_springs: ['+25 % Heiltempo und Betten', '+25% healing speed and beds', '+%25 iyileştirme hızı ve yatak', '+25 % de vitesse de soin et de lits', '+25% tempa leczenia i łóżek', '+25% geneessnelheid en bedden', '치료 속도·병상 +25%', '治疗速度与病床+25%'],
+  war_slinger: ['+{p} % Kraft der Schleuderer', '+{p}% slinger power', 'Sapancı gücü +%{p}', '+{p} % de puissance des frondeurs', '+{p}% siły procarzy', '+{p}% kracht van slingeraars', '투석병 전투력 +{p}%', '投石兵战力+{p}%'],
+  war_clubman: ['+{p} % Kraft der Keulenkämpfer', '+{p}% clubman power', 'Gürzlü gücü +%{p}', '+{p} % de puissance des massues', '+{p}% siły maczugowników', '+{p}% kracht van knotsvechters', '곤봉병 전투력 +{p}%', '棍棒兵战力+{p}%'],
+  war_rider: ['+{p} % Kraft der Saurierreiter', '+{p}% dino rider power', 'Dino binicisi gücü +%{p}', '+{p} % de puissance des cavaliers dino', '+{p}% siły jeźdźców dinozaurów', '+{p}% kracht van dinoruiters', '공룡 기병 전투력 +{p}%', '恐龙骑兵战力+{p}%'],
+  war_heroes: ['+{p} % Heldenkraft im Trupp', '+{p}% hero power in squads', 'Birlikteki kahraman gücü +%{p}', '+{p} % de puissance des héros', '+{p}% siły bohaterów w oddziale', '+{p}% heldenkracht in de groep', '부대 영웅 전투력 +{p}%', '队伍英雄战力+{p}%'],
+  war_losses: ['-{p} % Verluste im Kampf', '-{p}% battle losses', 'Savaş kaybı -%{p}', '-{p} % de pertes au combat', '-{p}% strat w walce', '-{p}% verliezen in gevechten', '전투 손실 -{p}%', '战斗损失-{p}%'],
+  war_march: ['+{p} % Marschtempo', '+{p}% march speed', '+%{p} yürüyüş hızı', '+{p} % de vitesse de marche', '+{p}% tempa marszu', '+{p}% marssnelheid', '행군 속도 +{p}%', '行军速度+{p}%'],
+  war_alpha: ['+15 % Kraft aller Truppen', '+15% power for all troops', 'Tüm askerlerin gücü +%15', '+15 % de puissance pour toutes les troupes', '+15% siły wszystkich wojsk', '+15% kracht voor alle troepen', '모든 병력 전투력 +15%', '全部兵种战力+15%'],
+  war_veterans: ['-10 % Verluste, +15 % Heldenkraft', '-10% losses, +15% hero power', 'Kayıp -%10, kahraman gücü +%15', '-10 % de pertes, +15 % de puissance des héros', '-10% strat, +15% siły bohaterów', '-10% verliezen, +15% heldenkracht', '손실 -10%, 영웅 전투력 +15%', '损失-10%，英雄战力+15%'],
 };
 
 export const RESEARCH_TREE_IDS: string[] = [

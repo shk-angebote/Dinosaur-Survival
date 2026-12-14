@@ -57,6 +57,7 @@ const EMPTY_RALLY_TROOP_SNAPSHOT: RallyTroopSnapshot = {
   vipPowerPct: 0,
   marchLimit: 0,
   rallyCapacity: 0,
+  marchSpeed: 1,
   infirmaryLevel: 0,
   graveyardLevel: 0,
 };

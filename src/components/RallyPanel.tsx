@@ -231,7 +231,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                         {target.power.toLocaleString()} · X:{target.x} | Y:{target.y}
                       </div>
                       <div className="font-mono text-[11px] text-sky-300/90 tabular-nums">
-                        {t('boss.march')}: {formatRallyCountdown(bossMarchMs(myVillage, target))}
+                        {t('boss.march')}: {formatRallyCountdown(Math.round(bossMarchMs(myVillage, target) / troopSnap.marchSpeed))}
                       </div>
                       <div className="mt-0.5 font-mono text-[11px] text-amber-300/90 tabular-nums">
                         {t('ali.rally.lootLabel')} {target.rewardResources.meat.toLocaleString()}{' '}
@@ -535,7 +535,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
         mode="join"
         target={joinTargetRally?.target || null}
         rally={joinTargetRally}
-        travelMs={joinTargetRally?.gatherTile ? bossMarchMs(myVillage, { x: joinTargetRally.gatherTile.tileX, y: joinTargetRally.gatherTile.tileY }) : undefined}
+        travelMs={joinTargetRally?.gatherTile ? bossMarchMs(myVillage, { x: joinTargetRally.gatherTile.tileX, y: joinTargetRally.gatherTile.tileY }) / troopSnap.marchSpeed : undefined}
         gatherLeftMs={joinTargetRally ? Math.max(0, joinTargetRally.gatherEndsAt - nowMs) : 0}
         troopSnapshot={troopSnap}
         busy={Boolean(joinTargetRally && busyId === `join:${joinTargetRally.rallyId}`)}

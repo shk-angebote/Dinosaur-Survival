@@ -220,6 +220,7 @@ export interface RallyTroopSnapshot {
   vipPowerPct: number;
   marchLimit: number;
   rallyCapacity: number;
+  marchSpeed: number;
   infirmaryLevel: number;
   graveyardLevel: number;
 }

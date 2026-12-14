@@ -3,6 +3,7 @@
  * (Dorfplatz, Ziel, Helden, VIP, Forschung, Vulkan). Angaben des Browsers zählen nicht.
  */
 import { calcMarchSec, heroMarchPct, villagePoint, type MapPoint } from '../shared/marchRules.ts';
+import { researchBonus } from '../shared/researchTree.ts';
 import { getVipRule } from '../shared/vipRules.ts';
 import type { EconomyLedgerDTO, WorldVolcanoStateDTO } from '../shared/apiTypes.ts';
 
@@ -17,6 +18,7 @@ export function serverMarchSec(
     vip: ledger?.vip ? getVipRule(ledger.vip.points).marchSpeedPct / 100 : 0,
     volcano: volcanoPct,
     nets: ledger?.inputs.completedTechs.includes('nets') ?? false,
+    research: researchBonus((id) => ledger?.inputs.completedTechs.includes(id) ?? false).marchSpeed,
   });
 }
 

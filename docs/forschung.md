@@ -54,7 +54,18 @@ Rallyes haben keine Heldenauswahl: es zählen die drei stärksten Helden, die ni
 
 **Rallye-Größe:** Start 20.000, durch „Stammesruf“ bis 150.000.
 
-## Etappe 3: Schlacht (offen)
+## Etappe 3: Schlacht (umgesetzt)
 
-Mehr Kraft je Truppenart, stärkere Helden, weniger Verluste, schneller marschieren.
-Zwei große Einzelforschungen, z. B. „Alphatöter“ (Truppenkraft +15 %).
+| Forschung | Wirkung je Stufe |
+|---|---|
+| Schleuderkunst / Keulenkampf / Reiterschule | +4 % Kraft der jeweiligen Truppenart |
+| Heldenmut | +5 % Heldenkraft im Trupp |
+| Schildwall | −4 % Verluste |
+| Eilmarsch | +6 % Marschtempo |
+| **Alphatöter** (groß) | +15 % Kraft aller Truppen (nach den drei Truppenforschungen Stufe 5) |
+| **Veteranen** (groß) | −10 % Verluste, +15 % Heldenkraft (nach Heldenmut und Schildwall Stufe 5) |
+
+Kraft gilt für Jagd, Sammelstellen, Erkundung, Vulkan und Rallyes. Weniger Verluste gelten für Jagd,
+Sammelstellen, Vulkan (jede Seite nach ihren eigenen Forschungen) und Rallyes (je Mitstreiter).
+Marschtempo gilt für Jagd, Sammeln, Expedition und den Weg zum Boss.
+Die angezeigte Stammes-Kampfkraft oben im Bild ändert sich dadurch nicht.
