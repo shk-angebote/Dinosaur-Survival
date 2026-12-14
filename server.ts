@@ -48,6 +48,7 @@ import {
   type WorldSettlementDTO,
   type WorldTradeDTO,
   type WorldVolcanoBattleLogDTO,
+  type WorldVolcanoStateDTO,
 } from './src/shared/apiTypes.ts';
 import {
   canPlayerClaimRally,
@@ -116,6 +117,10 @@ import { overlayLedgerOnState } from './src/server/saveOverlay.ts';
 import { importMode } from './src/server/economyImport.ts';
 import { bookVolcanoLoot, evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { takeHold, volcanoSide } from './src/shared/volcanoControl.ts';
+import { applyGarrisonLosses, garrisonContributions, garrisonPowerOf, garrisonTroopsOf, mergeContribution, type VolcanoContribution } from './src/shared/volcanoGarrison.ts';
+import { vipTroopPowerPct } from './src/server/economyCombat.ts';
+import { volcanoSquadParts } from './src/shared/combatPower.ts';
+import { marchCapacity } from './src/shared/marchSize.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { bossMarchMs } from './src/shared/bossRules.ts';
 import { heroMarchPct } from './src/shared/marchRules.ts';
@@ -1408,6 +1413,16 @@ async function startServer() {
     });
   });
 
+  /** Besatzung übernehmen und die daraus abgeleiteten Werte neu rechnen. */
+  function applyGarrison(v: WorldVolcanoStateDTO, list: VolcanoContribution[]) {
+    const captor = list.find((c) => c.uid === v.holderUid);
+    v.contributions = list;
+    v.garrisonTroops = garrisonTroopsOf(list);
+    v.garrisonPower = Math.max(80, garrisonPowerOf(list, v.holderUid, null));
+    v.garrisonHeroIds = (captor?.heroIds ?? []).slice(0, 3);
+    v.garrisonHeroNames = captor?.heroNames.length ? captor.heroNames.slice(0, 3) : ['Stammes-Garde'];
+  }
+
   app.post('/api/v1/world/volcano/attack', async (req, res) => {
     const identity = await verifyBearerHeader(req.headers.authorization);
     if (!identity) {
@@ -1504,31 +1519,38 @@ async function startServer() {
       return out;
     };
 
-    // Bereits Herrscher der Zitadelle → Garnison verstärken (Verstärkung bleibt im Vulkan)
-    if (v.holderUid && v.holderUid === identity.uid) {
-      const existingHeroIds = Array.isArray(v.garrisonHeroIds) ? [...v.garrisonHeroIds] : [];
-      const existingHeroNames = Array.isArray(v.garrisonHeroNames) ? [...v.garrisonHeroNames] : [];
-      for (let i = 0; i < heroIds.length; i++) {
-        const hId = heroIds[i];
-        if (!existingHeroIds.includes(hId) && existingHeroIds.length < 3) {
-          existingHeroIds.push(hId);
-          const hName = heroNames[i] || hId;
-          if (!existingHeroNames.includes(hName)) existingHeroNames.push(hName);
-        }
+    const attackerLedger = ECONOMY_AUTHORITY ? worldStore.getEconomyLedger(identity.uid) : undefined;
+    const attackerAlliance = worldStore.getAllianceByUid(identity.uid);
+    const mine: VolcanoContribution = {
+      uid: identity.uid,
+      name: tribeName,
+      heroIds,
+      heroNames: heroIds.map((id, i) => heroNames[i] || id),
+      troops,
+      ...(attackerLedger?.heroes
+        ? { ...volcanoSquadParts(heroIds, troops, attackerLedger.heroes, attackerLedger.gear, attackerLedger.inputs?.completedTechs), vipPct: vipTroopPowerPct(attackerLedger) }
+        : { heroBase: squadPower, troopBase: 0, pvpPct: 0, leadSkillPct: 0, leadHeroPower: 0, vipPct: 0 }),
+    };
+    const garrison = garrisonContributions(v);
+    const mySide = volcanoSide(identity.uid, tribeName, attackerAlliance);
+    const holderSide = v.holderSide ?? (v.holderUid ? `u:${v.holderUid}` : null);
+
+    // Eigene Seite im Vulkan → nachfüllen statt angreifen
+    if (v.holderUid && (v.holderUid === identity.uid || mySide.key === holderSide)) {
+      const present = garrisonTroopsOf(garrison);
+      const free = Math.max(0, (v.garrisonCapacity ?? 0) - (present.slinger + present.clubman + present.dinorider));
+      const sent = troops.slinger + troops.clubman + troops.dinorider;
+      const ownHeroes = garrison.find((c) => c.uid === identity.uid)?.heroIds.length ?? 0;
+      const problem = v.garrisonCapacity && sent > free
+        ? { code: 'garrison_full', error: `Die Besatzung ist voll (noch ${free} Plätze frei).` }
+        : ownHeroes + heroIds.length > 3
+        ? { code: 'invalid_heroes', error: 'Höchstens 3 Helden je Spieler in der Besatzung.' }
+        : null;
+      if (problem) {
+        res.status(409).json({ ok: false, won: false, ...problem, attackerLossRate: 0, defenderLossRate: 0, volcano: v, serverTimeMs: nowMs });
+        return;
       }
-      v.holderTribeName = tribeName;
-      v.garrisonPower = Math.min(350000, Math.round((v.garrisonPower || 0) + squadPower));
-      v.garrisonHeroIds = existingHeroIds.slice(0, 3);
-      if (existingHeroNames.length > 0) {
-        v.garrisonHeroNames = existingHeroNames.slice(0, 3);
-      } else if (heroNames.length > 0) {
-        v.garrisonHeroNames = heroNames.slice(0, 3);
-      }
-      v.garrisonTroops = {
-        slinger: Math.min(30000, (v.garrisonTroops?.slinger || 0) + troops.slinger),
-        clubman: Math.min(30000, (v.garrisonTroops?.clubman || 0) + troops.clubman),
-        dinorider: Math.min(30000, (v.garrisonTroops?.dinorider || 0) + troops.dinorider),
-      };
+      applyGarrison(v, mergeContribution(garrison, mine));
       v.updatedAt = nowMs;
 
       const reinforceLog: WorldVolcanoBattleLogDTO = {
@@ -1615,16 +1637,13 @@ async function startServer() {
       dinorider: Math.max(0, troops.dinorider - attackerLosses.dinorider),
     };
 
-    // Bei nicht siegreichen Angriffen wird ein Teil der stationierten Besetzer-Soldaten verletzt
-    // und landet im Krankenhaus (Krankenzelt) des Besetzers; bei Eroberung werden Verluste verbucht
-    // und die restliche Besetzer-Garnison kehrt nach Hause zurück.
-    const defenderWounded = defenderUid
-      ? computeUnitCasualties(
-          prevGarrisonTroops,
-          (attackerWon ? defenderLossRate : Math.max(0.08, defenderLossRate * 0.85)) * lossFactorOf(defenderUid),
-          true
-        )
-      : { slinger: 0, clubman: 0, dinorider: 0 };
+    // Verluste der Besatzung: bei Abwehr Krankenzelt, bei Eroberung kehrt der Rest heim
+    const defence = applyGarrisonLosses(
+      garrison,
+      (uid) => (attackerWon ? defenderLossRate : Math.max(0.08, defenderLossRate * 0.85)) * lossFactorOf(uid),
+      true,
+    );
+    const defenderWounded = (defenderUid && defence.lost[defenderUid]) || { slinger: 0, clubman: 0, dinorider: 0 };
 
     const battle: WorldVolcanoBattleLogDTO = {
       battleId: `volc_${nowMs}_${Math.floor(Math.random() * 9999)}`,
@@ -1640,6 +1659,7 @@ async function startServer() {
       attackerLossRate,
       defenderLossRate,
       defenderWounded,
+      defenders: defence.lost,
       timestamp: nowMs,
     };
 
@@ -1652,9 +1672,10 @@ async function startServer() {
       return true;
     };
     const casualtiesBooked = bookCasualties(identity.uid, `${battle.battleId}:a`, attackerWon ? 'capacity' : 'split', attackerLosses);
-    if (defenderUid) {
-      battle.defenderBooked = bookCasualties(defenderUid, `${battle.battleId}:d`, attackerWon ? 'capacity' : 'infirmary', defenderWounded);
-      if (defenderUid !== identity.uid) mailboxes.deliver(defenderUid, volcanoDefenseMail(battle));
+    for (const [uid, lost] of Object.entries(defence.lost)) {
+      const booked = bookCasualties(uid, `${battle.battleId}:d`, attackerWon ? 'capacity' : 'infirmary', lost);
+      if (uid === defenderUid) battle.defenderBooked = booked;
+      if (uid !== identity.uid) mailboxes.deliver(uid, volcanoDefenseMail({ ...battle, defenderUid: uid, defenderWounded: lost }));
     }
 
     // Die Beute bucht der Server, der Browser zeigt sie nur an
@@ -1671,24 +1692,13 @@ async function startServer() {
       v.holderTribeName = tribeName;
       v.holderSince = nowMs;
       takeHold(v, volcanoSide(identity.uid, tribeName, worldStore.getAllianceByUid(identity.uid)), nowMs);
-      v.garrisonPower = Math.max(120, Math.round(squadPower * (1 - attackerLossRate * 0.45)));
-      v.garrisonHeroIds = heroIds;
-      v.garrisonHeroNames = heroNames.length > 0 ? heroNames : ['Stammes-Garde'];
-      v.garrisonTroops = attackerSurvivingTroops;
-    } else {
-      // Angriff abgewehrt: Verletzte Besetzer-Soldaten verlassen den Vulkan ins Krankenzelt, Rest bleibt stationiert
-      const prevTotal = prevGarrisonTroops.slinger + prevGarrisonTroops.clubman + prevGarrisonTroops.dinorider;
-      const woundedTotal = defenderWounded.slinger + defenderWounded.clubman + defenderWounded.dinorider;
-      const powerScale =
-        prevTotal > 0
-          ? Math.max(0.55, 1 - (woundedTotal / prevTotal) * 0.55)
-          : Math.max(0.65, 1 - defenderLossRate * 0.35);
-      v.garrisonPower = Math.max(80, Math.round(defenderPower * powerScale));
-      v.garrisonTroops = {
-        slinger: Math.max(0, prevGarrisonTroops.slinger - defenderWounded.slinger),
-        clubman: Math.max(0, prevGarrisonTroops.clubman - defenderWounded.clubman),
-        dinorider: Math.max(0, prevGarrisonTroops.dinorider - defenderWounded.dinorider),
-      };
+      const survivors = { ...mine, troops: attackerSurvivingTroops, troopBase: mine.troopBase * (1 - attackerLossRate * 0.45) };
+      v.garrisonCapacity = attackerAlliance
+        ? rallyCapacity((id) => Boolean(attackerLedger?.inputs?.completedTechs?.includes(id)))
+        : marchCapacity(heroIds, attackerLedger?.heroes ?? {}, (id) => Boolean(attackerLedger?.inputs?.completedTechs?.includes(id)));
+      applyGarrison(v, [survivors]);
+    } else if (defenderUid) {
+      applyGarrison(v, defence.next);
     }
 
     v.recentBattles = [battle, ...(v.recentBattles || [])].slice(0, 24);

@@ -64,6 +64,34 @@ function researchedTroopPower(troops: Partial<TroopCounts>, factors: Record<keyo
   return Math.round(sum);
 }
 
+/** Die Bestandteile der Vulkan-Kampfkraft: Grundkraft und Fähigkeiten getrennt. */
+export function volcanoSquadParts(
+  heroIds: string[],
+  troops: Partial<TroopCounts>,
+  heroes: Record<string, HeroStateDTO>,
+  gear: Record<string, GearItemDTO> | undefined,
+  completed: readonly string[] = []
+): { heroBase: number; troopBase: number; pvpPct: number; leadSkillPct: number; leadHeroPower: number } {
+  const skillPct = (lv: number) => Math.max(0, lv - 1) * 2.5;
+  let heroBase = 0;
+  let pvpPct = 0;
+  let leadSkillPct = 0;
+  let leadHeroPower = 0;
+  heroIds.forEach((id, i) => {
+    const h = heroes[id];
+    if (!h || !h.unlocked || !HERO_ROSTER[id]) return;
+    const power = heroPower(id, h, gear);
+    heroBase += power;
+    for (const lv of h.skills.pvp) pvpPct += skillPct(lv);
+    if (i === 0) {
+      leadSkillPct = skillPct(h.skills.pvp[0] ?? 1);
+      leadHeroPower = power;
+    }
+  });
+  const f = combatFactors(completed);
+  return { heroBase: Math.round(heroBase * f.hero), troopBase: researchedTroopPower(troops, f), pvpPct, leadSkillPct, leadHeroPower };
+}
+
 export function volcanoSquadPower(
   heroIds: string[],
   troops: Partial<TroopCounts>,
@@ -73,18 +101,8 @@ export function volcanoSquadPower(
   isRuler: boolean,
   completed: readonly string[] = []
 ): number {
-  let heroBase = 0;
-  let pvpBonusPct = 0;
-  for (const id of heroIds) {
-    const h = heroes[id];
-    if (!h || !h.unlocked || !HERO_ROSTER[id]) continue;
-    heroBase += heroPower(id, h, gear);
-    for (const lv of h.skills.pvp) pvpBonusPct += Math.max(0, lv - 1) * 2.5;
-  }
-  const f = combatFactors(completed);
-  heroBase = Math.round(heroBase * f.hero);
-  const troopBase = researchedTroopPower(troops, f);
-  return Math.round((heroBase + troopBase) * ((1 + (pvpBonusPct + vipPowerPct) / 100) * (isRuler ? 1.15 : 1)));
+  const p = volcanoSquadParts(heroIds, troops, heroes, gear, completed);
+  return Math.round((p.heroBase + p.troopBase) * ((1 + (p.pvpPct + vipPowerPct) / 100) * (isRuler ? 1.15 : 1)));
 }
 
 /** Jagd-/Erkundungs-Trupp (PvE). Entspricht calcHuntSquadPower. */

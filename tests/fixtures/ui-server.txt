@@ -326,3 +326,5 @@ Server nicht erreichbar. Bitte erneut versuchen.
 Spielserver momentan nicht erreichbar.
 Zu viele Soldaten für diesen Trupp (höchstens 300).
 Nicht genügend Vulkanasche.
+Die Besatzung ist voll (noch 5 Plätze frei).
+Höchstens 3 Helden je Spieler in der Besatzung.

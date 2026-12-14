@@ -758,6 +758,9 @@ export class PersistentWorldStore {
     if (this.volcanoState.holderUid === uid) {
       this.volcanoState = createInitialVolcanoState(nowMs);
       volcanoChanged = true;
+    } else if (this.volcanoState.contributions?.some((c) => c.uid === uid)) {
+      this.volcanoState.contributions = this.volcanoState.contributions.filter((c) => c.uid !== uid);
+      volcanoChanged = true;
     }
 
     const existingSettlement = this.settlements.get(uid);

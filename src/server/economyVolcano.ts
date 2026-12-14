@@ -1,21 +1,20 @@
 /**
  * Vulkan-Angriff: Der Server prüft den Trupp gegen sein Buch und rechnet die Kampfkraft selbst. Reine Funktionen.
  */
+import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
+import { garrisonContributions } from '../shared/volcanoGarrison.ts';
 import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
 import { MAX_SQUAD_HEROES, volcanoSquadPower, type TroopCounts } from '../shared/combatPower.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { homeTroops, vipTroopPowerPct } from './economyCombat.ts';
 import { awayHeroes, awayTroops, type Reservation } from './economyGather.ts';
 
-/** Was als Besatzung im Vulkan steht; nur beim Herrscher selbst. */
-export function volcanoReservation(
-  volcano: { holderUid?: string | null; garrisonHeroIds?: string[] | null; garrisonTroops?: Partial<TroopCounts> | null },
-  uid: string
-): Reservation {
-  const own = volcano.holderUid === uid;
+/** Was von diesem Spieler im Vulkan steht (als Eroberer oder Mitstreiter). */
+export function volcanoReservation(volcano: Parameters<typeof garrisonContributions>[0], uid: string): Reservation {
+  const own = garrisonContributions(volcano).find((c) => c.uid === uid);
   const troops: TroopCounts = { slinger: 0, clubman: 0, dinorider: 0 };
-  if (own) for (const t of TROOP_TYPES) troops[t] = Math.max(0, Math.floor(Number(volcano.garrisonTroops?.[t]) || 0));
-  return { heroIds: own ? [...(volcano.garrisonHeroIds ?? [])] : [], troops };
+  if (own) for (const t of TROOP_TYPES) troops[t] = Math.max(0, Math.floor(Number(own.troops[t]) || 0));
+  return { heroIds: own ? [...own.heroIds] : [], troops };
 }
 
 export type VolcanoSquadCheck =
@@ -47,6 +46,8 @@ export function evaluateVolcanoSquad(
   if (ids.length === 0 && TROOP_TYPES.every((t) => troops[t] === 0)) {
     return { ok: false, code: 'no_squad', error: 'Wähle mindestens einen Helden oder Soldaten.' };
   }
+  const limit = marchCapacity(ids, ledger.heroes, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id)));
+  if (TROOP_TYPES.reduce((a, t) => a + troops[t], 0) > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
   return { ok: true, heroIds: ids, troops, power: volcanoSquadPower(ids, troops, ledger.heroes, ledger.gear, vipTroopPowerPct(ledger), isRuler, ledger.inputs?.completedTechs) };
 }
 

@@ -1,3 +1,4 @@
+import type { VolcanoContribution } from './volcanoGarrison.ts';
 import type { HeroStateDTO } from "./heroRules.ts";
 import type { GearItemDTO } from "./gearRules.ts";
 /**
@@ -719,6 +720,8 @@ export interface WorldVolcanoBattleLogDTO {
   /** Der Server bucht die Verluste des Verteidigers selbst; der Browser zieht nichts ab. */
   defenderBooked?: boolean;
   timestamp: number;
+  /** Verluste je Verteidiger (Eroberer und Mitstreiter). */
+  defenders?: Record<string, Record<TroopKey, number>>;
 }
 
 export interface VolcanoBuffBreakdownItemDTO {
@@ -768,6 +771,9 @@ export interface WorldVolcanoStateDTO {
   holds?: Record<string, { name: string; ms: number }>;
   holderSide?: string | null;
   holdCreditedAt?: number;
+  /** Besatzung je Spieler und wie viele Soldaten hineinpassen. */
+  contributions?: VolcanoContribution[];
+  garrisonCapacity?: number;
   /** Nach Schlachtende: Seite mit der längsten Besetzungszeit. */
   winnerSide?: string | null;
   winnerName?: string | null;
