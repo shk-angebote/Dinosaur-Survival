@@ -175,6 +175,16 @@ Diese Rally gehört zu einer anderen Allianz.|This rally belongs to another alli
 Rally-Bonus|Rally bonus|Ralli bonusu|Bonus de ralliement|Premia zbiórki|Rallybonus|집결 보너스|集结加成
 Vom Starter zählen alle Fähigkeiten, von den 4 Mitstreitern mit den stärksten Startheldern je eine.|All of the starter's skills count, plus one from each of the 4 joiners with the strongest lead heroes.|Başlatanın tüm yetenekleri, en güçlü öncü kahramana sahip 4 katılımcının da birer yeteneği sayılır.|Toutes les compétences du lanceur comptent, plus une de chacun des 4 participants aux héros de tête les plus forts.|Liczą się wszystkie umiejętności inicjatora oraz po jednej od 4 uczestników z najsilniejszymi bohaterami prowadzącymi.|Alle vaardigheden van de starter tellen, plus één van elk van de 4 deelnemers met de sterkste voorste helden.|시작한 사람의 모든 기술과, 선두 영웅이 가장 강한 참가자 4명의 기술 하나씩이 적용됩니다.|发起者的全部技能生效，另加首位英雄最强的4名参与者各一个技能。
 Ohne Helden|No heroes|Kahramansız|Sans héros|Bez bohaterów|Zonder helden|영웅 없음|无英雄
+Angriff auf das Dinonest abgewehrt|Attack on the dino nest repelled|Dino yuvasına saldırı püskürtüldü|Attaque contre le nid repoussée|Atak na gniazdo odparty|Aanval op het dinonest afgeslagen|공룡 둥지 공격을 막았습니다|恐龙巢穴的进攻已击退
+Aus dem Dinonest vertrieben|Driven out of the dino nest|Dino yuvasından sürüldün|Chassé du nid de dinosaures|Wyparty z gniazda dinozaurów|Uit het dinonest verdreven|공룡 둥지에서 쫓겨났습니다|被赶出恐龙巢穴
+{num} Soldaten wurden verletzt und liegen im Krankenzelt. Der Rest hält {num2}.|{num} soldiers were wounded and are in the infirmary. The rest hold {num2}.|{num} asker yaralandı ve revirde. Kalanlar {num2} tutuyor.|{num} soldats sont blessés et à l’infirmerie. Les autres tiennent {num2}.|{num} żołnierzy rannych leży w lazarecie. Reszta trzyma {num2}.|{num} soldaten zijn gewond en liggen in de ziekenboeg. De rest houdt {num2}.|병사 {num}명이 부상으로 의무실에 있습니다. 나머지는 {num2} 지킵니다.|{num}名士兵受伤，正在医帐中。其余仍守住{num2}。
+das Nest|the nest|yuva|le nid|gniazdo|het nest|둥지|巢穴
+Dinonest Nordwest|Northwest dino nest|Kuzeybatı dino yuvası|Nid du nord-ouest|Gniazdo północno-zachodnie|Noordwestelijk dinonest|북서 공룡 둥지|西北恐龙巢穴
+Dinonest Nordost|Northeast dino nest|Kuzeydoğu dino yuvası|Nid du nord-est|Gniazdo północno-wschodnie|Noordoostelijk dinonest|북동 공룡 둥지|东北恐龙巢穴
+Dinonest Südwest|Southwest dino nest|Güneybatı dino yuvası|Nid du sud-ouest|Gniazdo południowo-zachodnie|Zuidwestelijk dinonest|남서 공룡 둥지|西南恐龙巢穴
+Dinonest Südost|Southeast dino nest|Güneydoğu dino yuvası|Nid du sud-est|Gniazdo południowo-wschodnie|Zuidoostelijk dinonest|남동 공룡 둥지|东南恐龙巢穴
+🥚 Stamm „{num}“ hat das {num2} eingenommen!|🥚 Tribe “{num}” has taken the {num2}!|🥚 “{num}” kabilesi {num2} ele geçirdi!|🥚 La tribu « {num} » a pris le {num2} !|🥚 Plemię „{num}” zajęło {num2}!|🥚 Stam “{num}” heeft het {num2} ingenomen!|🥚 “{num}” 부족이 {num2}를 점령했습니다!|🥚 部落“{num}”占领了{num2}！
+Dieses Dinonest gibt es nicht.|This dino nest does not exist.|Böyle bir dino yuvası yok.|Ce nid n’existe pas.|Takie gniazdo nie istnieje.|Dit dinonest bestaat niet.|존재하지 않는 공룡 둥지입니다.|该恐龙巢穴不存在。
 `;
 
 export const MISC_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

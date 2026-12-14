@@ -17,3 +17,8 @@ export function volcanoTarget(garrisonPower: number): RallyTargetDTO {
     rewardResources: { meat: 0, wood: 0, stone: 0, fur: 0 },
   };
 }
+
+/** Ein Dinonest als Rally-Ziel: gleicher Kampf wie am Vulkan (PvP-Fähigkeiten, keine Truppen-Konter). */
+export function nestTarget(nest: { id: string; name: string; x: number; y: number; garrisonPower: number }): RallyTargetDTO {
+  return { ...volcanoTarget(nest.garrisonPower), targetId: nest.id, targetName: nest.name, icon: '🥚', x: nest.x, y: nest.y };
+}

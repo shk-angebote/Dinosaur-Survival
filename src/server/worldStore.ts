@@ -14,6 +14,7 @@ import { creditHold, volcanoWinner } from '../shared/volcanoControl.ts';
 import { crownWinner } from '../shared/volcanoLord.ts';
 import { ensureBosses, sanitizeBossWorld, settleBosses, type BossWorld } from './bossWorld.ts';
 import { sanitizeNodeWorld, type NodeWorld } from './nodeWorld.ts';
+import { createNests, resetNests, type Nests } from './nests.ts';
 import { loadRallies, putRally, renameRallyPlayer } from './rallyStore.ts';
 import type { RallyDTO } from '../shared/rallyEngine.ts';
 import { resolveNodeArrivals } from './nodeArrivals.ts';
@@ -92,6 +93,7 @@ interface PersistedWorldSnapshot {
   /** Gemeinsame Dino-Welt (Aufgabe 10 C). */
   dinoWorld?: Record<string, unknown>;
   bossWorld?: unknown;
+  nests?: Partial<Nests>;
   nodeWorld?: Record<string, unknown>;
   rallies?: RallyDTO[];
   volcanoState?: WorldVolcanoStateDTO;
@@ -194,6 +196,7 @@ export class PersistentWorldStore {
   dinoWorld: DinoWorld = sanitizeDinoWorld(undefined, Date.now());
   bossWorld: BossWorld = sanitizeBossWorld(undefined, Date.now());
   nodeWorld: NodeWorld = sanitizeNodeWorld(undefined);
+  nests: Nests = createNests();
   readonly trades = new Map<string, WorldTradeDTO>();
   /** Gruppenangriffe (Aufgabe 12a), mit der Weltdatei gespeichert. */
   rallies = new Map<string, RallyDTO>();
@@ -330,6 +333,7 @@ export class PersistentWorldStore {
       if (isCurrentResetSnapshot) this.dinoWorld = sanitizeDinoWorld(parsed.dinoWorld, Date.now());
       if (isCurrentResetSnapshot) this.nodeWorld = sanitizeNodeWorld(parsed.nodeWorld);
       if (isCurrentResetSnapshot) this.bossWorld = sanitizeBossWorld(parsed.bossWorld, Date.now());
+      if (isCurrentResetSnapshot) this.nests = createNests(parsed.nests);
       if (isCurrentResetSnapshot) this.rallies = loadRallies(parsed.rallies);
       if (Array.isArray(parsed.dynamicSpawns)) {
         for (const sp of parsed.dynamicSpawns.slice(-200)) {
@@ -488,6 +492,7 @@ export class PersistentWorldStore {
         dinoWorld: this.dinoWorld as unknown as Record<string, unknown>,
         nodeWorld: this.nodeWorld as unknown as Record<string, unknown>,
         bossWorld: this.bossWorld,
+        nests: this.nests,
         rallies: Array.from(this.rallies.values()),
         volcanoState: this.volcanoState,
         alliances: Array.from(this.alliances.values()),
@@ -601,6 +606,7 @@ export class PersistentWorldStore {
       const winner = closed ? volcanoWinner(v) : null;
       Object.assign(v, w, { updatedAt: nowMs });
       changed = true;
+      if (closed || opened) resetNests(this.nests, nowMs);
       if (closed) {
         // Feuerfürst krönen, Truppen gehen heim
         const winnerAlliance = winner?.key.startsWith('a:') ? this.alliances.get(winner.key.slice(2)) ?? null : null;
@@ -649,6 +655,10 @@ export class PersistentWorldStore {
       v.activeBuffs = { ...v.lordBuffs, holderAllianceId: v.holderAllianceId, holderAllianceTag: v.holderAllianceTag, holderAllianceName: v.holderAllianceName, holderTribeName: v.holderTribeName, expiresAt: v.nextBattleStartAt };
     }
     return v;
+  }
+
+  saveNests(): void {
+    this.schedulePersist();
   }
 
   setVolcanoState(next: WorldVolcanoStateDTO): void {
@@ -770,6 +780,11 @@ export class PersistentWorldStore {
       }
     }
 
+    for (const n of Object.values(this.nests)) {
+      if (n.holderUid === uid) n.holderUid = null;
+      n.contributions = n.contributions.filter((c) => c.uid !== uid);
+    }
+
     let volcanoChanged = false;
     if (this.volcanoState.holderUid === uid) {
       this.volcanoState = createInitialVolcanoState(nowMs);
@@ -874,6 +889,10 @@ export class PersistentWorldStore {
     }
 
     renameRallyPlayer(this.rallies, guestUid, verifiedUid);
+    for (const n of Object.values(this.nests)) {
+      for (const c of n.contributions) if (c.uid === guestUid) c.uid = verifiedUid;
+      if (n.holderUid === guestUid) n.holderUid = verifiedUid;
+    }
 
     let migratedVolcano = false;
     for (const c of this.volcanoState.contributions ?? []) if (c.uid === guestUid) c.uid = verifiedUid;

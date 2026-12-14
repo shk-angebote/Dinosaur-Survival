@@ -1134,6 +1134,7 @@ export type RealtimeEvent =
   | { type: 'world:spawn_update'; payload: WorldDynamicSpawnDTO }
   | { type: 'world:bosses'; payload: { bosses: BossDTO[]; nextUnlockAt: number | null } }
   | { type: 'world:volcano'; payload: WorldVolcanoStateDTO }
+  | { type: 'world:nests'; payload: NestDTO[] }
   | { type: 'world:alliance_nodes'; payload: WorldAllianceNodeDTO[] }
   | { type: 'alliance:summary'; payload: AllianceSummaryDTO }
   | { type: 'alliance:removed'; payload: { allianceId: string } }
