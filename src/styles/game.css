@@ -14421,6 +14421,42 @@
   height: 204px;
 }
 
+.hd-3d-host {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 72%, #b4401a 0%, #4a1a14 42%, #120a12 100%);
+  transition: opacity 0.35s ease;
+}
+
+.hd-3d-host.is-ready {
+  opacity: 1;
+}
+
+.hd-3d-fight {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  padding: 5px 16px;
+  border-radius: 999px;
+  border: 1.5px solid #fbbf24;
+  background: rgba(40, 16, 8, 0.82);
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.hd-3d-fight:active {
+  transform: translateX(-50%) scale(0.95);
+}
+
 .hd-ground-shadow {
   width: 164px;
   height: 20px;

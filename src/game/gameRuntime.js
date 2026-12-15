@@ -11709,6 +11709,25 @@ export function initGameRuntime(hooks = {}) {
         }
 
         // Verhindert unnötige DOM-Rebuilds beim 1-Sekunden-Tick und bewahrt alle Scroll-Positionen
+        // Helden mit eigenem 3D-Modell im Heldenfenster (public/assets/models/heroes/<id>.glb, geladen erst beim Öffnen)
+        const HERO_3D_MODEL_IDS = new Set(['kaya']);
+        let heroModelViewerModule = null;
+
+        function syncHeroModel3D(container) {
+          if (!container || container.id !== 'heroesContainer') return;
+          const wants = !!container.querySelector('[data-hero-3d]');
+          if (!wants && !heroModelViewerModule) return;
+          const run = (m) => m.syncHeroModelViewer(container);
+          if (heroModelViewerModule) {
+            run(heroModelViewerModule);
+            return;
+          }
+          import('../services/heroModelViewer').then((m) => {
+            heroModelViewerModule = m;
+            run(m);
+          }).catch(() => {});
+        }
+
         function setHtmlPreservingScroll(container, html) {
           if (!container) return;
           if (container._lastRenderedHtml === html) return;
@@ -11739,6 +11758,7 @@ export function initGameRuntime(hooks = {}) {
             const el = container.querySelector(sel);
             if (el) el.scrollTop = top;
           }
+          syncHeroModel3D(container);
         }
 
         function renderHeroesTab() {
@@ -12061,6 +12081,7 @@ export function initGameRuntime(hooks = {}) {
                     <div class="hd-hero-figure ${activeState.unlocked ? '' : 'is-locked'}">
                       <div class="hd-figure-frame is-${activeHero.rarity}">
                         ${renderHeroPortraitHTML(activeHero, 'detail')}
+                        ${HERO_3D_MODEL_IDS.has(activeHero.id) ? `<div class="hd-3d-host" data-hero-3d="${activeHero.id}"></div><button type="button" class="hd-3d-fight" data-hero-3d-fight="1">Kampf</button>` : ''}
                       </div>
                       <div class="hd-ground-shadow"></div>
                     </div>
