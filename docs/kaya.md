@@ -52,3 +52,19 @@ Keine anderen Helden ändern, keine echte Bezahlung, kein Effekt bei PvE, keine 
 - Bei den anderen Helden wirken Fähigkeiten heute nur über ihre Stufen als Kampfkraft-Prozent, die beschriebenen Einzeleffekte
   gibt es nicht. „Rudelführerin“ ist die erste Fähigkeit mit eigenem, echtem Effekt. Die Texte der übrigen Fähigkeiten von Kaya
   beschreiben deshalb dasselbe wie bei den anderen Helden.
+
+## Abnahme: so prüfst du Kaya selbst (Windows)
+
+Stand: Etappe 1 bis 4 sind fertig. Der Testshop ist bei `npm run dev` automatisch an (kein echtes Geld). Preise sind Platzhalter.
+
+1. **Server neu starten.** Das Fenster mit dem Server schließen (Strg+C), dann im Ordner `G:\Games\Ashvale Tribes\Dinosaur-Survival`: `npm run dev`. Ohne Neustart gelten die neuen Server-Regeln nicht.
+2. **Browser neu laden** mit Strg+F5 auf `http://localhost:3000`, dann „Resume Camp“.
+3. **Kaya im gesperrten Zustand ansehen:** unten „Helden“. Kaya hat eine Karte mit „Nur im Shop“ und 0/10. Antippen: Im Fenster steht „Nur im Shop erhältlich · 0/10 eigene Splitter · Allgemeine Splitter zählen nicht“, und es gibt keinen Knopf für die Heldenhöhle. Das 3D-Modell dreht sich, „Kampf“ spielt die Kampf-Animation.
+4. **Paket kaufen:** im Dorf den Shop öffnen, Reiter „Spezial“, Paket „Kaya erwacht“ (14,99 € Platzhalter) kaufen. Es gibt 10 Splitter, 2 Ausrüstungskisten und 500 Helden-XP. Ein zweiter Kauf muss abgelehnt werden (1× pro Spieler).
+5. **Freischalten:** zurück zu „Helden“, Kaya antippen, den Pfeil-Knopf unter den Sternen drücken. Kaya wird freigeschaltet (Level 1, Stern 1), die Splitter gehen auf 0.
+6. **Sterne:** Im Shop „Kayas Splitter (klein)“ kaufen (10 Splitter, beliebig oft). Der Pfeil-Knopf muss die Stern-Teile füllen. Goldene allgemeine Splitter (aus „Helden-Reliquiar“) dürfen ihr dabei **nicht** helfen.
+7. **Rudelführerin:** im Tab „Skills“ steht „Rudelführerin“ mit +5 % bei Stufe 1. Mit Malerei auf Stufe 2 steigt der Wert auf +8 % (je Stufe +3 %, höchstens +20 % bei Stufe 6).
+8. **Wirkung im Kampf:** einen Marsch zum Vulkan mit Kaya und einem zweiten Helden schicken. Die Kampfkraft des Trupps muss höher sein als ohne Kaya (Heldenanteil +5 % bis +20 %). Gegen normale Dinos (Jagd) gibt es **keinen** Aufschlag.
+9. **Nicht ziehbar:** in der Heldenhöhle viele Knochen einsetzen. Kaya darf nie erscheinen.
+
+Meldest du etwas, das anders aussieht, bitte mit Schritt-Nummer und Bildschirmfoto.
