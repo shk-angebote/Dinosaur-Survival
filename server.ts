@@ -134,6 +134,9 @@ import { marchCapacity } from './src/shared/marchSize.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { bossMarchMs } from './src/shared/bossRules.ts';
 import { hqMinMembers } from './src/server/allianceTest.ts';
+import { CONSTRUCTION_WORK, advanceConstruction, builderReservation, cancelConstruction, createConstruction, pruneReturns, remainingMs, sendBuilders, soldierCount, type BuilderTroops, type ConstructionDTO } from './src/shared/allianceConstruction.ts';
+import { awayTroops } from './src/server/economyGather.ts';
+import { homeTroops } from './src/server/economyCombat.ts';
 import { checkAllianceField, isPointOpen, testPhaseFrom, zoneStatus } from './src/shared/worldZones.ts';
 import { heroMarchPct } from './src/shared/marchRules.ts';
 import { boostRallyMarch, MARCH_BOOSTS } from './src/server/marchBoost.ts';
@@ -3188,6 +3191,240 @@ async function startServer() {
     });
   });
 
+  // ===== Allianz-Baustelle: Hauptstützpunkt, zweites HQ und Totempfähle entstehen erst, wenn Soldaten sie gebaut haben =====
+  const buildSpeed = () => (process.env.NODE_ENV === 'production' ? 1 : Math.max(1, Number(process.env.ALLIANCE_BUILD_SPEED) || 1));
+  const constructionTravelMs = (uid: string, c: ConstructionDTO) =>
+    Math.round(
+      serverMarchSec(worldStore.getEconomyLedger(uid), villageTile(uid), villagePoint({ tileX: c.tileX, tileY: c.tileY }), volcanoSpeedPct(worldStore.volcanoState, uid, allianceIdOf(uid) ?? null)) * 1000
+    );
+  const COST_OF = { hq: ALLIANCE_HQ_BUILD_COST, hq2: ALLIANCE_HQ2_BUILD_COST, totem: ALLIANCE_TOTEM_BUILD_COST };
+
+  function startConstructionSite(alliance: AllianceDTO, kind: 'hq' | 'hq2' | 'totem', tileX: number, tileY: number, actor: { uid: string; tribeName: string }, nowMs: number): AllianceDTO {
+    alliance.construction = { ...createConstruction({ id: `con_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 6)}`, kind, tileX, tileY, startedAt: nowMs, startedByUid: actor.uid }), speed: buildSpeed() };
+    const notice =
+      kind === 'hq'
+        ? `${actor.tribeName} hat eine Baustelle für den Hauptstützpunkt bei (${tileX} | ${tileY}) angelegt. Schickt Soldaten, damit sie schneller fertig wird!`
+        : kind === 'hq2'
+        ? `${actor.tribeName} hat eine Baustelle für das zweite Hauptquartier bei (${tileX} | ${tileY}) angelegt. Schickt Soldaten, damit sie schneller fertig wird!`
+        : `${actor.tribeName} hat eine Baustelle für einen Totempfahl bei (${tileX} | ${tileY}) angelegt. Schickt Soldaten, damit sie schneller fertig wird!`;
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
+        category: 'territory',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title: 'Baustelle angelegt',
+        detail: notice,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(alliance);
+    appendAllianceSystemNotice(updated.allianceId, `🏗️ ${notice}`, nowMs);
+    publishAllianceUpdate(updated);
+    return updated;
+  }
+
+  /** Die Soldaten verlassen die Baustelle und sind erst nach der Heimreise wieder frei. */
+  function releaseBuilders(alliance: AllianceDTO, nowMs: number) {
+    const c = alliance.construction;
+    if (!c) return;
+    alliance.constructionReturns = [...pruneReturns(alliance.constructionReturns, nowMs), ...cancelConstruction(c, nowMs, (uid) => constructionTravelMs(uid, c))];
+    alliance.construction = null;
+  }
+
+  /** Bau fertig: Das Gebäude steht jetzt, Gebiet und Sammelstellen werden zugeordnet. */
+  function finishConstruction(alliance: AllianceDTO, nowMs: number): AllianceDTO {
+    const c = alliance.construction!;
+    const starter = alliance.members.find((m) => m.uid === c.startedByUid);
+    const actor = { uid: c.startedByUid, tribeName: starter?.tribeName || alliance.leaderTribeName || 'Anführer' };
+    const { tileX, tileY, kind } = c;
+    releaseBuilders(alliance, nowMs);
+    if (kind === 'totem' && !alliance.hq) {
+      // Der Hauptstützpunkt wurde inzwischen abgebaut: nichts zu bauen, Lagerkosten zur Hälfte zurück
+      refundHalf(alliance, COST_OF.totem);
+      return worldStore.upsertAlliance(alliance);
+    }
+    if (kind === 'totem') {
+      const newTotem: AllianceTotemDTO = {
+        totemId: `totem_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        tileX,
+        tileY,
+        fieldSize: ALLIANCE_TOTEM_FIELD_SIZE,
+        builtAt: nowMs,
+        builtByUid: actor.uid,
+        builtByTribeName: actor.tribeName,
+      };
+      alliance.totems.push(newTotem);
+      worldStore.upsertAlliance(alliance);
+      const recomputed = worldStore.recomputeAllianceNodeOwnership(nowMs);
+      const capturedNow = recomputed.newlyCapturedByAlliance.get(alliance.allianceId) || [];
+      const baseTotemCount = (worldStore.alliances.get(alliance.allianceId) || alliance).totems.length;
+      const captureSummary =
+        capturedNow.length > 0
+          ? ` Angeschlossene Allianz-Sammelstellen: ${capturedNow.map((n) => n.name).join(', ')} (sammeln jetzt automatisch fürs Allianz-Lager!).`
+          : '';
+      const totemDetail = `${actor.tribeName} hat Totempfahl #${baseTotemCount} bei (${tileX} | ${tileY}) errichtet (25×25 Gebietsfeld).${captureSummary}`;
+      const finalAlliance =
+        worldStore.appendAllianceActivity(alliance.allianceId, {
+          category: 'territory',
+          actorUid: actor.uid,
+          actorName: actor.tribeName,
+          title:
+            capturedNow.length > 0
+              ? `Totempfahl #${baseTotemCount} & ${capturedNow.length} Sammelstelle${capturedNow.length > 1 ? 'n' : ''}`
+              : `Totempfahl #${baseTotemCount} errichtet`,
+          detail: totemDetail,
+          createdAt: nowMs,
+        }) ||
+        worldStore.alliances.get(alliance.allianceId) ||
+        alliance;
+      appendAllianceSystemNotice(finalAlliance.allianceId, `🗿 ${totemDetail}`, nowMs);
+      if (recomputed.changed) broadcast({ type: 'world:alliance_nodes', payload: worldStore.getAllianceNodes() });
+      for (const aid of recomputed.affectedAllianceIds) {
+        if (aid !== finalAlliance.allianceId) {
+          const other = worldStore.alliances.get(aid);
+          if (other) publishAllianceUpdate(other);
+        }
+      }
+      publishAllianceUpdate(finalAlliance);
+      return finalAlliance;
+    }
+    const newHq = { tileX, tileY, fieldSize: ALLIANCE_HQ_FIELD_SIZE, builtAt: nowMs, builtByUid: actor.uid, builtByTribeName: actor.tribeName };
+    if (kind === 'hq2') {
+      alliance.hq2 = newHq;
+    } else {
+      alliance.hq = newHq;
+      alliance.territoryCenter = { tileX, tileY };
+    }
+    const hqNotice =
+      kind === 'hq2'
+        ? `${actor.tribeName} hat das zweite Hauptquartier im toten Land bei (${tileX} | ${tileY}) errichtet! Von hier aus können Allianz-Totempfähle (25×25) weiterwachsen.`
+        : `${actor.tribeName} hat den Allianz-Hauptstützpunkt bei (${tileX} | ${tileY}) errichtet! Von hier aus können nun Allianz-Totempfähle (25×25) gebaut werden.`;
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
+        category: 'territory',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title: kind === 'hq2' ? 'Zweites Hauptquartier errichtet' : 'Hauptstützpunkt errichtet',
+        detail: hqNotice,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(alliance);
+    appendAllianceSystemNotice(updated.allianceId, `🏰 ${hqNotice}`, nowMs);
+    publishServerEvent(`🏰 Allianz [${updated.tag}] ${updated.name} hat ihren Hauptstützpunkt bei (${tileX} | ${tileY}) errichtet!`, 'alliance', nowMs);
+    publishAllianceUpdate(updated);
+    return updated;
+  }
+
+  function refundHalf(alliance: AllianceDTO, cost: Record<'meat' | 'wood' | 'stone' | 'fur', number>) {
+    const cap = computeAllianceTerritoryStats(alliance.skills).warehouseCapacity;
+    for (const k of ['meat', 'wood', 'stone', 'fur'] as const) alliance.warehouse[k] = Math.min(cap, (alliance.warehouse[k] || 0) + Math.floor(cost[k] * 0.5));
+  }
+
+  /** Alle paar Sekunden: Arbeit nachrechnen, fertige Baustellen aufstellen, heimgekehrte Soldaten freigeben. */
+  function tickConstructions(nowMs: number) {
+    for (const alliance of [...worldStore.alliances.values()]) {
+      let changed = false;
+      if (alliance.constructionReturns?.length) {
+        const kept = pruneReturns(alliance.constructionReturns, nowMs);
+        if (kept.length !== alliance.constructionReturns.length) {
+          alliance.constructionReturns = kept;
+          changed = true;
+        }
+      }
+      if (alliance.construction && advanceConstruction(alliance.construction, nowMs, buildSpeed())) {
+        finishConstruction(alliance, nowMs);
+        changed = true;
+      }
+      if (changed) worldStore.schedulePersist();
+    }
+  }
+  setInterval(() => tickConstructions(Date.now()), 3000);
+
+  // Soldaten zur Baustelle schicken (jedes Mitglied)
+  app.post('/api/v1/alliances/construction/send', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    const member = alliance?.members.find((m) => m.uid === identity.uid);
+    if (!alliance || !member) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const nowMs = Date.now();
+    const c = alliance.construction;
+    if (!c) {
+      res.status(409).json({ ok: false, error: 'Es gibt aktuell keine Baustelle.' });
+      return;
+    }
+    advanceConstruction(c, nowMs, buildSpeed());
+    const ledger = ECONOMY_AUTHORITY ? worldStore.getEconomyLedger(identity.uid) : undefined;
+    if (!ledger || !ledger.troops) {
+      res.status(409).json({ ok: false, error: 'Deine Truppen sind noch nicht abgeglichen.' });
+      return;
+    }
+    const raw = ((req.body || {}) as { troops?: Record<string, unknown> }).troops || {};
+    const wanted: BuilderTroops = { slinger: 0, clubman: 0, dinorider: 0 };
+    for (const k of ['slinger', 'clubman', 'dinorider'] as const) wanted[k] = Math.max(0, Math.min(10_000_000, Math.floor(Number(raw[k]) || 0)));
+    const home = homeTroops(ledger);
+    const away = awayTroops(ledger, troopReservation(identity.uid));
+    for (const k of ['slinger', 'clubman', 'dinorider'] as const) {
+      if (wanted[k] > Math.max(0, home[k] - away[k])) {
+        res.status(409).json({ ok: false, error: 'Mehr Soldaten als verfügbar.' });
+        return;
+      }
+    }
+    const result = sendBuilders(c, {
+      uid: identity.uid,
+      name: member.tribeName,
+      troops: wanted,
+      arriveAt: nowMs + constructionTravelMs(identity.uid, c),
+      capacity: rallyCapacity((id) => ledger.inputs.completedTechs.includes(id)),
+    });
+    if (!result.ok) {
+      res.status(409).json({ ok: false, error: result.error });
+      return;
+    }
+    const updated = worldStore.upsertAlliance(alliance);
+    publishAllianceUpdate(updated);
+    res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
+  });
+
+  // Baustelle abbrechen (R4/R5): Hälfte der Kosten zurück, Soldaten wandern heim
+  app.post('/api/v1/alliances/construction/cancel', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    const actor = alliance?.members.find((m) => m.uid === identity.uid);
+    if (!alliance || !actor || !canBuildAllianceStructure(actor.rank)) {
+      res.status(403).json({ ok: false, error: 'Nur Anführer (R5) und Vize-Anführer (R4) können die Baustelle abbrechen.' });
+      return;
+    }
+    const c = alliance.construction;
+    if (!c) {
+      res.status(409).json({ ok: false, error: 'Es gibt aktuell keine Baustelle.' });
+      return;
+    }
+    const nowMs = Date.now();
+    refundHalf(alliance, COST_OF[c.kind]);
+    releaseBuilders(alliance, nowMs);
+    const notice = `${actor.tribeName} hat die Baustelle abgebrochen (50 % der Kosten ins Allianz-Lager erstattet, die Soldaten wandern heim).`;
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
+        category: 'territory',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title: 'Baustelle abgebrochen',
+        detail: notice,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(alliance);
+    appendAllianceSystemNotice(updated.allianceId, notice, nowMs);
+    publishAllianceUpdate(updated);
+    res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
+  });
+
   // 17n. Allianz-Hauptstützpunkt (HQ) auf der Weltkarte bauen (Skill + mind. 10 Mitglieder erforderlich!)
   app.post('/api/v1/alliances/hq/build', async (req, res) => {
     const identity = await verifyBearerHeader(req.headers.authorization);
@@ -3209,6 +3446,10 @@ async function startServer() {
       return;
     }
 
+    if (alliance.construction) {
+      res.status(409).json({ ok: false, code: 'construction_busy', error: 'Es wird bereits gebaut. Erst wenn die Baustelle fertig ist, kann die nächste beginnen.' });
+      return;
+    }
     const hqKind: 'hq' | 'hq2' = (req.body || {}).kind === 'hq2' ? 'hq2' : 'hq';
     const hqCost = hqKind === 'hq2' ? ALLIANCE_HQ2_BUILD_COST : ALLIANCE_HQ_BUILD_COST;
     const stats = computeAllianceTerritoryStats(alliance.skills);
@@ -3296,41 +3537,7 @@ async function startServer() {
     alliance.warehouse.stone -= hqCost.stone;
     alliance.warehouse.fur -= hqCost.fur;
 
-    const newHq = {
-      tileX,
-      tileY,
-      fieldSize: ALLIANCE_HQ_FIELD_SIZE,
-      builtAt: nowMs,
-      builtByUid: actor.uid,
-      builtByTribeName: actor.tribeName,
-    };
-    if (hqKind === 'hq2') {
-      alliance.hq2 = newHq;
-    } else {
-      alliance.hq = newHq;
-      alliance.territoryCenter = { tileX, tileY };
-    }
-
-    const hqNotice =
-      hqKind === 'hq2'
-        ? `${actor.tribeName} hat das zweite Hauptquartier im toten Land bei (${tileX} | ${tileY}) errichtet! Von hier aus können Allianz-Totempfähle (25×25) weiterwachsen.`
-        : `${actor.tribeName} hat den Allianz-Hauptstützpunkt bei (${tileX} | ${tileY}) errichtet! Von hier aus können nun Allianz-Totempfähle (25×25) gebaut werden.`;
-    const updated =
-      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
-        category: 'territory',
-        actorUid: actor.uid,
-        actorName: actor.tribeName,
-        title: hqKind === 'hq2' ? 'Zweites Hauptquartier errichtet' : 'Hauptstützpunkt errichtet',
-        detail: hqNotice,
-        createdAt: nowMs,
-      }) || worldStore.upsertAlliance(alliance);
-    appendAllianceSystemNotice(updated.allianceId, `🏰 ${hqNotice}`, nowMs);
-    publishServerEvent(
-      `🏰 Allianz [${updated.tag}] ${updated.name} hat ihren Hauptstützpunkt bei (${tileX} | ${tileY}) errichtet!`,
-      'alliance',
-      nowMs
-    );
-    publishAllianceUpdate(updated);
+    const updated = startConstructionSite(alliance, hqKind, tileX, tileY, actor, nowMs);
     res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
   });
 
@@ -3418,6 +3625,10 @@ async function startServer() {
         ok: false,
         error: 'Nur Anführer (R5) und Vize-Anführer (R4) können Allianz-Totempfähle errichten.',
       });
+      return;
+    }
+    if (alliance.construction) {
+      res.status(409).json({ ok: false, code: 'construction_busy', error: 'Es wird bereits gebaut. Erst wenn die Baustelle fertig ist, kann die nächste beginnen.' });
       return;
     }
     if (!alliance.hq) {
@@ -3508,59 +3719,8 @@ async function startServer() {
     alliance.warehouse.stone -= ALLIANCE_TOTEM_BUILD_COST.stone;
     alliance.warehouse.fur -= ALLIANCE_TOTEM_BUILD_COST.fur;
 
-    const newTotem: AllianceTotemDTO = {
-      totemId: `totem_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-      tileX,
-      tileY,
-      fieldSize: ALLIANCE_TOTEM_FIELD_SIZE,
-      builtAt: nowMs,
-      builtByUid: actor.uid,
-      builtByTribeName: actor.tribeName,
-    };
-    alliance.totems.push(newTotem);
-
-    worldStore.upsertAlliance(alliance);
-    const recomputed = worldStore.recomputeAllianceNodeOwnership(nowMs);
-    const capturedNow = recomputed.newlyCapturedByAlliance.get(alliance.allianceId) || [];
-    const baseTotemCount = (worldStore.alliances.get(alliance.allianceId) || alliance).totems.length;
-    const captureSummary =
-      capturedNow.length > 0
-        ? ` Angeschlossene Allianz-Sammelstellen: ${capturedNow.map((n) => n.name).join(', ')} (sammeln jetzt automatisch fürs Allianz-Lager!).`
-        : '';
-    const totemDetail = `${actor.tribeName} hat Totempfahl #${baseTotemCount} bei (${tileX} | ${tileY}) errichtet (25×25 Gebietsfeld).${captureSummary}`;
-    const finalAlliance =
-      worldStore.appendAllianceActivity(alliance.allianceId, {
-        category: 'territory',
-        actorUid: actor.uid,
-        actorName: actor.tribeName,
-        title:
-          capturedNow.length > 0
-            ? `Totempfahl #${baseTotemCount} & ${capturedNow.length} Sammelstelle${capturedNow.length > 1 ? 'n' : ''}`
-            : `Totempfahl #${baseTotemCount} errichtet`,
-        detail: totemDetail,
-        createdAt: nowMs,
-      }) ||
-      worldStore.alliances.get(alliance.allianceId) ||
-      alliance;
-
-    appendAllianceSystemNotice(finalAlliance.allianceId, `🗿 ${totemDetail}`, nowMs);
-
-    if (recomputed.changed) {
-      broadcast({ type: 'world:alliance_nodes', payload: worldStore.getAllianceNodes() });
-    }
-    for (const aid of recomputed.affectedAllianceIds) {
-      if (aid !== finalAlliance.allianceId) {
-        const other = worldStore.alliances.get(aid);
-        if (other) publishAllianceUpdate(other);
-      }
-    }
-    publishAllianceUpdate(finalAlliance);
-    res.json({
-      ok: true,
-      alliance: finalAlliance,
-      capturedNodes: capturedNow.length,
-      serverTimeMs: nowMs,
-    });
+    const updated = startConstructionSite(alliance, 'totem', tileX, tileY, actor, nowMs);
+    res.json({ ok: true, alliance: updated, capturedNodes: 0, serverTimeMs: nowMs });
   });
 
   // 17q. Allianz-Totempfahl abbauen (R4/R5)
@@ -3931,7 +4091,10 @@ async function startServer() {
   const troopReservation = (uid: string) =>
     mergeReservations(
       mergeReservations(volcanoReservation(worldStore.volcanoState, uid), nestReservation(worldStore.nests, uid)),
-      mergeReservations(rallyReservation(worldStore.rallies.values(), uid), pvpReservation(worldStore.pvpAttacks.values(), uid)),
+      mergeReservations(
+        mergeReservations(rallyReservation(worldStore.rallies.values(), uid), pvpReservation(worldStore.pvpAttacks.values(), uid)),
+        builderReservation(worldStore.alliances.values(), uid, Date.now()),
+      ),
     );
 
   // Angriffe auf Spieler-Siedlungen (docs/pvp.md): Regeln in pvpAttacks.ts, hier nur die Anbindung

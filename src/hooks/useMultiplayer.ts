@@ -206,6 +206,9 @@ export function useMultiplayer() {
     return bridge.buildAllianceHQ(tileX, tileY);
   }, []);
 
+  const sendConstructionTroops = useCallback(async (troops: { slinger: number; clubman: number; dinorider: number }) => bridge.sendConstructionTroops(troops), []);
+  const cancelConstruction = useCallback(async () => bridge.cancelConstruction(), []);
+
   const dismantleAllianceHQ = useCallback(async () => {
     return bridge.dismantleAllianceHQ();
   }, []);
@@ -266,6 +269,8 @@ export function useMultiplayer() {
     fundAllianceSkillFromWarehouse,
     buildAllianceHQ,
     dismantleAllianceHQ,
+    sendConstructionTroops,
+    cancelConstruction,
     buildAllianceTotem,
     dismantleAllianceTotem,
     createAllianceTradePost,

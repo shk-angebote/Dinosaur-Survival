@@ -66,6 +66,8 @@ import {
   postAllianceChat,
   postAllianceHQBuild,
   postAllianceHQDismantle,
+  postConstructionSend,
+  postConstructionCancel,
   postAllianceKick,
   postAllianceRank,
   postAllianceSettings,
@@ -2860,6 +2862,38 @@ class DinoMultiplayerBridge {
         return { ok: true, alliance: resp.alliance };
       }
       return { ok: false, error: resp.error || 'Hauptstützpunkt konnte nicht gebaut werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async sendConstructionTroops(troops: { slinger: number; clubman: number; dinorider: number }): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Nicht angemeldet.' };
+    try {
+      const resp = await postConstructionSend({ troops }, token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance };
+      }
+      return { ok: false, error: resp.error || 'Soldaten konnten nicht geschickt werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async cancelConstruction(): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Nicht angemeldet.' };
+    try {
+      const resp = await postConstructionCancel(token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance };
+      }
+      return { ok: false, error: resp.error || 'Baustelle konnte nicht abgebrochen werden.' };
     } catch (err) {
       return { ok: false, error: this.formatErrorDetail(err) };
     }

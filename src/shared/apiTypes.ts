@@ -1,3 +1,4 @@
+import type { BuilderReturn, ConstructionDTO } from './allianceConstruction.ts';
 import type { VolcanoContribution } from './volcanoGarrison.ts';
 import type { HeroStateDTO } from "./heroRules.ts";
 import type { GearItemDTO } from "./gearRules.ts";
@@ -1091,6 +1092,10 @@ export interface AllianceSummaryDTO {
   hq: AllianceHQDTO | null;
   /** Zweites Hauptquartier, nur im toten Land. */
   hq2?: AllianceHQDTO | null;
+  /** Laufende Baustelle (immer nur eine je Allianz). */
+  construction?: ConstructionDTO | null;
+  /** Soldaten, die nach einem Bau noch heimwandern (nur Server). */
+  constructionReturns?: BuilderReturn[];
   totems: AllianceTotemDTO[];
   maxTotems: number;
   /** Mindestmitglieder für den Hauptstützpunkt (Standard 10; im Testbetrieb vom Server gesenkt). */

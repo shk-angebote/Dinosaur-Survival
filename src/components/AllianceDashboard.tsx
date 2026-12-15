@@ -368,6 +368,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     donateToAllianceWarehouse,
     fundAllianceSkillFromWarehouse,
     dismantleAllianceHQ,
+    sendConstructionTroops,
+    cancelConstruction,
     dismantleAllianceTotem,
     createAllianceTradePost,
     acceptAllianceTradePost,
@@ -692,6 +694,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   const canStartHqBuild = Boolean(
     myAlliance &&
       !myAlliance.hq &&
+      !myAlliance.construction &&
       canBuildStructures &&
       territoryStats.hqUnlocked &&
       hqMembersOk &&
@@ -703,6 +706,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   const canStartTotemBuild = Boolean(
     myAlliance &&
       myAlliance.hq &&
+      !myAlliance.construction &&
       canBuildStructures &&
       territoryStats.totemUnlocked &&
       totemCount < territoryStats.maxTotems &&
@@ -1508,6 +1512,9 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                     setOpen(false);
                     onStartAlliancePlacement(kind);
                   }}
+                  getTroopSnapshot={getRallyTroopSnapshot}
+                  onSendBuilders={sendConstructionTroops}
+                  onCancelConstruction={cancelConstruction}
                   onDismantleTotem={handleDismantleTotem}
                 />
               )}

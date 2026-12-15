@@ -19,6 +19,7 @@ import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules';
 import { rallyTroopDelta } from '../shared/rallyReturn';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
+import { advanceConstruction, progressPct } from '../shared/allianceConstruction';
 import { checkAllianceField, fogHalfSize, isPointOpen, isZoneOpen, zoneOfArea } from '../shared/worldZones';
 import { fetchWorldZones } from '../services/gameApiClient';
 import { CAVE_AREAS } from '../shared/caveSpots';
@@ -209,6 +210,7 @@ import {
   resolveSettlementAttackOutcome,
 } from './worldHuntAndCombat';
 import heroRexarImg from '../assets/images/hero_rexar_portrait_1795947594048.jpg';
+import heroKayaImg from '../assets/images/hero_kaya_portrait.png';
 import heroAureliaImg from '../assets/images/hero_aurelia_portrait_1795947593952.jpg';
 import heroTorvImg from '../assets/images/hero_torv_portrait_1795947595739.jpg';
 import heroSeraImg from '../assets/images/hero_sera_portrait_1795947596183.jpg';
@@ -409,6 +411,18 @@ export function initGameRuntime(hooks = {}) {
             lore: 'Bewahrt die ältesten Obsidian-Runen und zähmt die Flammen im Sturm.'
           },
           {
+            id: 'kaya',
+            name: 'Kaya die Säbelzahnreiterin',
+            rarity: 'legendary',
+            role: 'Nahkampf',
+            // Nur im Shop erhältlich: nicht ziehbar, nur mit eigenen Splittern aufzuwerten (docs/kaya.md)
+            paidOnly: true,
+            bonusType: 'meat_fur',
+            baseBonusPct: 16,
+            bonusLabel: (pct) => `+${pct} % Fleisch- & Fell-Ausbeute`,
+            lore: 'Reitet auf einem Säbelzahntiger in jede Schlacht und führt ihr Rudel mit der Peitsche.'
+          },
+          {
             id: 'valkor',
             name: 'Valkor Mammutbrecher',
             rarity: 'epic',
@@ -556,6 +570,18 @@ export function initGameRuntime(hooks = {}) {
               { id: 'au_pve1', name: 'Schwachstellen-Rune', desc: (lv) => `Fügt gepanzerten Boss-Dinos ${170 + lv * 35}% Extraschaden zu.` },
               { id: 'au_pve2', name: 'Flammen-Weisheit', desc: (lv) => `Verkürzt Expeditionen & Dinojagd-Vorbereitung um ${5 + lv * 2}%.` },
               { id: 'au_pve3', name: 'Rohstoff-Gabe', desc: (lv) => `Erhöht Ressourcenfunde beim Plündern in der Wildnis um +${8 + lv * 4}%.` }
+            ]
+          },
+          kaya: {
+            pvp: [
+              { id: 'ky_pvp1', name: 'Rudelführerin', desc: (lv) => `Stärkt die Heldenkraft aller Helden im Marsch oder in der Rallye im PvP um +${2 + lv * 3}%.` },
+              { id: 'ky_pvp2', name: 'Reißzahn-Sprung', desc: (lv) => `Säbelzahn und Reiterin stürzen sich auf die vorderste Reihe und fügen ${150 + lv * 30}% Schaden zu.` },
+              { id: 'ky_pvp3', name: 'Peitschenknall', desc: (lv) => `Senkt den gegnerischen Verteidigungswert für 3s um ${6 + lv * 3}%.` }
+            ],
+            pve: [
+              { id: 'ky_pve1', name: 'Jagdinstinkt', desc: (lv) => `Verursacht +${10 + lv * 4}% Schaden gegen Raubsaurier.` },
+              { id: 'ky_pve2', name: 'Fährtenleserin', desc: (lv) => `Erhöht Fleisch- und Fellfunde beim Plündern in der Wildnis um +${8 + lv * 4}%.` },
+              { id: 'ky_pve3', name: 'Säbelzahn-Gefährte', desc: (lv) => `Verkürzt die Marschzeit von Dinojagden um ${4 + lv * 2}%.` }
             ]
           },
           valkor: {
@@ -3582,6 +3608,8 @@ export function initGameRuntime(hooks = {}) {
 
         function getGeneralShardMetaForHero(heroDef) {
           if (!heroDef) return null;
+          // Bezahlte Heldin: kennt nur eigene Splitter (docs/kaya.md)
+          if (heroDef.paidOnly) return null;
           const map = {
             rare: { itemId: 'hero_shard_rare', label: getRarityDisplayLabel('colorBlue'), color: '#60a5fa' },
             epic: { itemId: 'hero_shard_epic', label: getRarityDisplayLabel('colorPurple'), color: '#c084fc' },
@@ -3885,7 +3913,7 @@ export function initGameRuntime(hooks = {}) {
 
           const rarePool = HEROES_LIST.filter((h) => h.rarity === 'rare');
           const epicPool = HEROES_LIST.filter((h) => h.rarity === 'epic');
-          const legPool = HEROES_LIST.filter((h) => h.rarity === 'legendary');
+          const legPool = HEROES_LIST.filter((h) => h.rarity === 'legendary' && !h.paidOnly);
 
           for (let i = 0; i < count; i++) {
             const roll = Math.random();
@@ -11192,6 +11220,7 @@ export function initGameRuntime(hooks = {}) {
         const HERO_PORTRAIT_IMAGES = {
           rexar: heroRexarImg,
           aurelia: heroAureliaImg,
+          kaya: heroKayaImg,
           torv: heroTorvImg,
           sera: heroSeraImg,
           mira: heroMiraImg,
@@ -11204,6 +11233,7 @@ export function initGameRuntime(hooks = {}) {
         const HERO_RELIC_META = {
           rexar: { name: 'Caldera-Siegel', short: 'Holz & Stein' },
           aurelia: { name: 'Obsidian-Kodex', short: 'Feuer & Wissen' },
+          kaya: { name: 'Reißzahn-Amulett', short: 'Fleisch & Fell' },
           valkor: { name: 'Mammut-Banner', short: 'Steinbruch' },
           zara: { name: 'Raptor-Talisman', short: 'Jagd & Fell' },
           brak: { name: 'Ascheaxt-Totem', short: 'Holzfäller' },
@@ -11839,6 +11869,7 @@ export function initGameRuntime(hooks = {}) {
                 const shardText = `${cardHeroShards}/10`;
                 bottomOverlay = `
                   <div class="hl-card-bottom is-locked">
+                    ${hero.paidOnly ? '<div class="hl-shop-only" style="font-size:10px;font-weight:800;letter-spacing:.04em;color:#facc15;text-align:center;margin-bottom:3px;text-transform:uppercase;">Nur im Shop</div>' : ''}
                     <div class="hl-shard-bar">
                       <div class="hl-shard-fill" style="width:${shardPct}%;"></div>
                       <span class="hl-shard-text mono">${shardText}</span>
@@ -17474,17 +17505,13 @@ export function initGameRuntime(hooks = {}) {
           allianceBuildGhost.active = false;
           allianceBuildGhost.dragging = false;
           SoundFX.play('horn');
-          if (builtKind === 'totem') {
-            const cap = Number(res.capturedCount || 0);
-            showToast(
-              cap > 0
-                ? `Allianz-Totempfahl bei [${bx}, ${by}] errichtet! ${cap} Allianz-Sammelstelle${cap === 1 ? '' : 'n'} sammeln nun fürs Allianz-Lager.`
-                : `Allianz-Totempfahl (25×25) bei [${bx}, ${by}] errichtet!`,
-              'ok'
-            );
-          } else {
-            showToast(`Allianz-Hauptstützpunkt bei [${bx}, ${by}] errichtet!`, 'ok');
-          }
+          showFogNotice(
+            builtKind === 'totem'
+              ? `Baustelle für den Totempfahl bei [${bx}, ${by}] angelegt! Schickt Soldaten (Allianz → Lager & Gebiet), damit er schneller fertig wird.`
+              : builtKind === 'hq2'
+              ? `Baustelle für das zweite Hauptquartier bei [${bx}, ${by}] angelegt! Schickt Soldaten (Allianz → Lager & Gebiet), damit es schneller fertig wird.`
+              : `Baustelle für den Hauptstützpunkt bei [${bx}, ${by}] angelegt! Schickt Soldaten (Allianz → Lager & Gebiet), damit er schneller fertig wird.`
+          );
           renderWorldMap();
         }
 
@@ -18083,6 +18110,28 @@ export function initGameRuntime(hooks = {}) {
                       <span class="wm-cap-name">${emblemSvgMarkup(ali.emblemSymbol, 11)} [${safeTag}] ${safeAliName}</span>
                     </div>
                     <span class="wm-cap-meta">35×35 Kern · [${ali.hq2.tileX}, ${ali.hq2.tileY}]</span>
+                  </div>
+                </button>
+              `;
+            }
+            if (ali.construction) {
+              const con = ali.construction;
+              const view = { ...con, builders: (con.builders || []).map((b) => ({ ...b })) };
+              advanceConstruction(view, gameNow(), con.speed || 1);
+              markersHtml += `
+                <button
+                  class="wm-node is-ali-totem ${isOwnAli ? 'is-own' : ''}"
+                  data-wx="${(Number(con.tileX) + 0.5).toFixed(2)}"
+                  data-wy="${(Number(con.tileY) + 0.5).toFixed(2)}"
+                  data-y-off="11"
+                  style="--ali-accent:${col};"
+                  aria-label="Baustelle [${safeTag}]"
+                >
+                  <div class="wm-caption">
+                    <div class="wm-cap-row">
+                      <span class="wm-cap-lvl">🏗️</span>
+                      <span class="wm-cap-name">${emblemSvgMarkup(ali.emblemSymbol, 11)} [${safeTag}] Baustelle ${progressPct(view)} %</span>
+                    </div>
                   </div>
                 </button>
               `;

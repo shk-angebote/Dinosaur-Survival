@@ -21,6 +21,9 @@ import {
 } from '../../shared/allianceConfig';
 import { useI18n } from '../../shared/i18n';
 import { tm } from '../../shared/mailI18n';
+import { ConstructionCard } from './ConstructionCard';
+import type { RallyTroopSnapshot } from '../../game/gameRuntime';
+import type { BuilderTroops } from '../../shared/allianceConstruction';
 
 const RESOURCE_KEYS: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 
@@ -53,6 +56,9 @@ export interface AllianceOverviewTabProps {
   onDismantleHq: () => void | Promise<void>;
   onOpenSkillInTree: (skillId: string) => void;
   onStartPlacementAndClose: (kind: 'hq' | 'hq2' | 'totem') => void;
+  getTroopSnapshot: () => RallyTroopSnapshot;
+  onSendBuilders: (troops: BuilderTroops) => Promise<{ ok: boolean; error?: string }>;
+  onCancelConstruction: () => Promise<{ ok: boolean; error?: string }>;
   onDismantleTotem: (totemId: string) => void | Promise<void>;
 }
 
@@ -85,6 +91,9 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
   onDismantleHq,
   onOpenSkillInTree,
   onStartPlacementAndClose,
+  getTroopSnapshot,
+  onSendBuilders,
+  onCancelConstruction,
   onDismantleTotem,
 }) => {
   const { t } = useI18n();
@@ -93,7 +102,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
   const hq2CostOk = hasWarehouseResources(warehouse, ALLIANCE_HQ2_BUILD_COST);
   const hq2SkillOk = territoryStats.deadLandLevel >= 1;
   const canStartHq2Build = Boolean(
-    myAlliance.hq && !myAlliance.hq2 && canBuildStructures && hq2SkillOk && hq2MembersOk && hq2CostOk
+    myAlliance.hq && !myAlliance.hq2 && !myAlliance.construction && canBuildStructures && hq2SkillOk && hq2MembersOk && hq2CostOk
   );
 
   return (
@@ -231,6 +240,16 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
 
       {/* 2. Allianz-Hauptstützpunkt (HQ) & 25×25 Totempfähle */}
       <div className="alidash-struct-grid">
+        {myAlliance.construction && (
+          <ConstructionCard
+            myAlliance={myAlliance}
+            canCancel={canBuildStructures}
+            getTroopSnapshot={getTroopSnapshot}
+            onSend={onSendBuilders}
+            onCancel={onCancelConstruction}
+            onJumpToTile={onJumpToTileAndClose}
+          />
+        )}
         {/* Hauptstützpunkt */}
         <div className="ali-section alidash-struct-card">
           <div className="ali-section-head">

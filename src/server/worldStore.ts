@@ -1180,6 +1180,7 @@ export class PersistentWorldStore {
       totalSkillLevels: norm.totalSkillLevels,
       hq: norm.hq,
       hq2: norm.hq2,
+      construction: norm.construction ?? null,
       totems: norm.totems,
       maxTotems: norm.maxTotems,
       hqMinMembers: norm.hqMinMembers,

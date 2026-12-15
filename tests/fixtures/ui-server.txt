@@ -340,3 +340,16 @@ Euer zweites Hauptquartier steht bereits bei (5 | 5).
 Zu nah am Gebiet von [5] 5.
 5 hat das zweite Hauptquartier im toten Land bei (5 | 5) errichtet! Von hier aus können Allianz-Totempfähle (25×25) weiterwachsen.
 Es steht aktuell kein zweites Hauptquartier.
+Wähle mindestens einen Soldaten.
+Die Baustelle ist voll.
+Es ist nur noch Platz für 5 Soldaten.
+5 hat eine Baustelle für den Hauptstützpunkt bei (5 | 5) angelegt. Schickt Soldaten, damit sie schneller fertig wird!
+5 hat eine Baustelle für das zweite Hauptquartier bei (5 | 5) angelegt. Schickt Soldaten, damit sie schneller fertig wird!
+5 hat eine Baustelle für einen Totempfahl bei (5 | 5) angelegt. Schickt Soldaten, damit sie schneller fertig wird!
+Es gibt aktuell keine Baustelle.
+Deine Truppen sind noch nicht abgeglichen.
+Nur Anführer (R5) und Vize-Anführer (R4) können die Baustelle abbrechen.
+5 hat die Baustelle abgebrochen (50 % der Kosten ins Allianz-Lager erstattet, die Soldaten wandern heim).
+Es wird bereits gebaut. Erst wenn die Baustelle fertig ist, kann die nächste beginnen.
+Baustelle angelegt
+Baustelle abgebrochen

@@ -748,6 +748,19 @@ export async function postAllianceHQBuild(
   );
 }
 
+export async function postConstructionSend(
+  payload: { troops: { slinger: number; clubman: number; dinorider: number } },
+  bearerToken: string
+): Promise<ApiStructuredResult & { alliance?: AllianceDTO; serverTimeMs?: number }> {
+  return fetchStructuredJson('/api/v1/alliances/construction/send', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
+}
+
+export async function postConstructionCancel(
+  bearerToken: string
+): Promise<ApiStructuredResult & { alliance?: AllianceDTO; serverTimeMs?: number }> {
+  return fetchStructuredJson('/api/v1/alliances/construction/cancel', { method: 'POST', body: '{}' }, bearerToken);
+}
+
 export async function postAllianceHQDismantle(
   bearerToken: string
 ): Promise<ApiStructuredResult & { alliance?: AllianceDTO; serverTimeMs?: number }> {
