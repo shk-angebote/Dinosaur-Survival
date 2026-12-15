@@ -12,6 +12,7 @@ import { createPaintedEffects, showPaintedColors, skinEffects } from './paintedE
 import { type NestArt, NEST_ART_URL, createNestArtFactory, createPaintedArtFactory } from './worldNestArt';
 import { VILLAGE_ART_SPEC, VILLAGE_ART_URL } from './worldVillageArt';
 import { gameNow } from './game/gameClock';
+import { SETTLEMENT_FOOTPRINT_SIZE } from './shared/gameConfig';
 import * as THREE from 'three';
 import { biomeAt, groundColorAt, hiddenPlants, scatterWorldPlants, type Biome, type WorldPlant } from './worldBiomes';
 import { buildLandscape, createGroundGeometry, createVolcanoSmoke, isWater, paintWater } from './worldLandscape';
@@ -1295,7 +1296,8 @@ interface SettlementEntry {
   skinPivot: THREE.Group | null;
   skinParticles: SkinnedSettlementParticle[] | null;
   hitMesh: THREE.Mesh;
-  baseScale: number;
+  /** Breite des Modells ohne Skalierung; daraus ergibt sich die Größe auf dem 6×6-Feld */
+  footprintWidth: number;
   firewall: THREE.Group | null;
   shieldUntil: number;
   /** Gemaltes Dorf der Standard-Siedlung */
@@ -2821,9 +2823,11 @@ class WorldMap3DController implements WorldMap3DAPI {
   private applyEntityScales(): void {
     const { settle, node, dino } = this.computeEntityScale();
     for (const entry of this.settlementEntries.values()) {
-      // Siedlungen größer zeichnen, damit sie zwischen Bäumen und Sammelstellen auffallen
-      const s = settle * entry.baseScale * 1.8;
+      // Eine Siedlung ist bei jedem Zoom genau so breit wie ihr Feld
+      const s = SETTLEMENT_FOOTPRINT_SIZE / entry.footprintWidth;
       entry.root.scale.set(s, s, s);
+      // Die Fläche zum Antippen bleibt beim Herauszoomen größer, sonst trifft man die Siedlung kaum
+      entry.hitMesh.scale.setScalar(Math.max(1, (settle * 1.8) / s));
     }
     for (const entry of this.nodeEntries.values()) {
       entry.root.scale.set(node, node, node);
@@ -3001,7 +3005,11 @@ class WorldMap3DController implements WorldMap3DAPI {
           skinPivot: built.skinPivot || null,
           skinParticles: built.skinParticles || null,
           hitMesh,
-          baseScale: 1,
+          footprintWidth: art
+            ? 5.6 // Bodenring um das Dorfbild
+            : built.skinPivot
+              ? (skinEffects(skinId) ? 6.8 : 5.0) * Math.max(0.4, skinDef.aspectRatio)
+              : 2 * (1.76 + epicTier * 0.07),
           firewall: null,
           shieldUntil: 0,
           art
@@ -3010,7 +3018,6 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
       entry.shieldUntil = Number(s.shieldUntil) || 0;
       entry.root.position.set(s.wx - HALF_WORLD, 0, s.wy - HALF_WORLD);
-      entry.baseScale = Math.min(1.26, 1 + Math.max(0, bfLevel - 1) * 0.012 + epicTier * 0.022);
     }
     for (const [key, entry] of this.settlementEntries.entries()) {
       if (!activeSettleKeys.has(key)) {
