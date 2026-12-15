@@ -17726,6 +17726,30 @@ export function initGameRuntime(hooks = {}) {
             });
           }
 
+          // Eigene Trupps auf dem Weg zu einer Allianz-Baustelle (der Server liefert nur die Ankunftszeit)
+          {
+            const myLive = getMyAllianceLive();
+            const con = myLive && myLive.construction;
+            const sq = con && ownUid ? (con.builders || []).find((b) => b.uid === ownUid) : null;
+            if (sq && sq.arriveAt > now) {
+              const homeP = getHomePos();
+              const travelMs = Math.round(
+                getWorldMarchTravelSec({ xPct: ((con.tileX + 0.5) / WORLD_GRID_COLS) * 100, yPct: ((con.tileY + 0.5) / WORLD_GRID_ROWS) * 100 }) * 1000
+              );
+              marches3D.push({
+                id: 'con:' + con.id + ':' + ownUid,
+                fromWx: homeP.wx,
+                fromWy: homeP.wy,
+                toWx: Number(con.tileX) + 0.5,
+                toWy: Number(con.tileY) + 0.5,
+                startedAt: Math.min(now, sq.arriveAt - travelMs),
+                endsAt: sq.arriveAt,
+                color: activeMarchSkinId !== DEFAULT_MARCH_SKIN_ID ? activeMarchSkin.accentHex : '#fbbf24',
+                marchSkinId: activeMarchSkinId
+              });
+            }
+          }
+
           const volcanoState = getVolcanoState();
           window.WorldMap3D.syncEntities({
             settlements,
@@ -18132,6 +18156,7 @@ export function initGameRuntime(hooks = {}) {
                       <span class="wm-cap-name">${emblemSvgMarkup(ali.emblemSymbol, 11)} [${safeTag}] ${safeAliName}</span>
                     </div>
                     <span class="wm-cap-meta">35×35 Kern · [${ali.hq.tileX}, ${ali.hq.tileY}]</span>
+                    ${garrisonMetaHtml(ali.hq)}
                   </div>
                 </button>
               `;
@@ -18153,6 +18178,7 @@ export function initGameRuntime(hooks = {}) {
                       <span class="wm-cap-name">${emblemSvgMarkup(ali.emblemSymbol, 11)} [${safeTag}] ${safeAliName}</span>
                     </div>
                     <span class="wm-cap-meta">35×35 Kern · [${ali.hq2.tileX}, ${ali.hq2.tileY}]</span>
+                    ${garrisonMetaHtml(ali.hq2)}
                   </div>
                 </button>
               `;
@@ -18174,8 +18200,9 @@ export function initGameRuntime(hooks = {}) {
                   <div class="wm-caption">
                     <div class="wm-cap-row">
                       <span class="wm-cap-lvl">🏗️</span>
-                      <span class="wm-cap-name">${emblemSvgMarkup(ali.emblemSymbol, 11)} [${safeTag}] Baustelle ${progressPct(view)} %</span>
+                      <span class="wm-cap-name">${emblemSvgMarkup(ali.emblemSymbol, 11)} [${safeTag}] Baustelle</span>
                     </div>
+                    <span class="wm-cap-meta">${fmtNum(constructionHp(view).hp)} / ${fmtNum(constructionHp(view).hpMax)} HP · ${(con.builders || []).length} Trupps</span>
                   </div>
                 </button>
               `;
@@ -18197,6 +18224,7 @@ export function initGameRuntime(hooks = {}) {
                       <span class="wm-cap-lvl">25×25</span>
                       <span class="wm-cap-name">${emblemSvgMarkup(ali.emblemSymbol, 11)} [${safeTag}] Totem #${ti + 1}</span>
                     </div>
+                    ${garrisonMetaHtml(t)}
                   </div>
                 </button>
               `;
@@ -18890,6 +18918,14 @@ export function initGameRuntime(hooks = {}) {
               <button class="btn-primary" data-con-send="1" ${chosenTotal <= 0 ? 'disabled' : ''}>Trupp entsenden</button>
               <button class="hunt-mini-btn" data-con-close="1">Abbrechen</button>
             </div>`;
+        }
+
+        /** Kleine Zeile unter dem Namen auf der Karte: Besatzung eines fertigen Bauwerks. */
+        function garrisonMetaHtml(owner) {
+          const g = (owner && owner.garrison) || [];
+          if (!g.length) return '';
+          const soldiers = g.reduce((sum, q) => sum + soldierCount(q.troops), 0);
+          return `<span class="wm-cap-meta">Besetzt · ${g.length} Trupps · ${fmtNum(soldiers)} Soldaten</span>`;
         }
 
         function renderHpBar(hp, hpMax) {

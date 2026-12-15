@@ -234,6 +234,8 @@ Maximal 3 Helden pro Trupp.|At most 3 heroes per squad.|Ekip başına en fazla 3
 ohne Helden|no heroes|kahramansız|sans héros|bez bohaterów|zonder helden|영웅 없음|无英雄
 vor Ort|on site|yerinde|sur place|na miejscu|ter plaatse|현장|已到达
 Trupps|Squads|Ekipler|Troupes|Oddziały|Groepen|부대|队伍
+Besetzt · {num} Trupps · {num2} Soldaten|Occupied · {num} squads · {num2} soldiers|Dolu · {num} ekip · {num2} asker|Occupé · {num} troupes · {num2} soldats|Obsadzone · {num} oddziałów · {num2} żołnierzy|Bezet · {num} groepen · {num2} soldaten|점령됨 · 부대 {num} · 병사 {num2}|已驻守 · {num} 支队伍 · {num2} 名士兵
+{num} / {num2} HP · {num3} Trupps|{num} / {num2} HP · {num3} squads|{num} / {num2} HP · {num3} ekip|{num} / {num2} PV · {num3} troupes|{num} / {num2} HP · {num3} oddziałów|{num} / {num2} HP · {num3} groepen|{num} / {num2} HP · 부대 {num3}|{num} / {num2} HP · {num3} 支队伍
 `;
 
 export const ALLIANCE_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));
