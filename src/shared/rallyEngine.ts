@@ -6,6 +6,7 @@
 
 import { isLateJoiner, participantReturnAt } from './rallyJoin.ts';
 import { rallySkillPct } from './rallyHeroes.ts';
+import { rallyAuraBonus } from './heroAura.ts';
 import type { ResourceKey, TroopKey } from './apiTypes';
 import { getTroopDisplayMeta } from './i18n';
 
@@ -52,6 +53,10 @@ export interface RallyParticipantDTO {
   skillPct?: number;
   leadSkillPct?: number;
   leadHeroPower?: number;
+  /** Heldenkraft des Marsches (vom Server) und Rudelführerin-Aura, siehe shared/heroAura.ts. */
+  heroBase?: number;
+  auraPct?: number;
+  leadAuraPct?: number;
   /** Vom Server gesetzt: die Soldaten bleiben im Dorf-Bestand und sind bis zur Abholung gebunden. */
   reserved?: boolean;
   /** Vom Server gesetzt: Anteil der Verluste nach der Forschung „Schildwall“ (0.7 = 30 % weniger). */
@@ -660,7 +665,7 @@ export function evaluateRallyCombat(
   });
 
   // Heldenfähigkeiten stärken die ganze Rally; die Beute teilt sich weiter nach Marschstärke
-  const boostedPower = Math.round(totalRallyPower * (1 + rallySkillPct(rally.participants, rally.leaderId) / 100));
+  const boostedPower = Math.round((totalRallyPower + rallyAuraBonus(rally.participants, rally.leaderId)) * (1 + rallySkillPct(rally.participants, rally.leaderId) / 100));
   const ratio = boostedPower / targetPower;
   const victory = ratio >= 1.0;
 

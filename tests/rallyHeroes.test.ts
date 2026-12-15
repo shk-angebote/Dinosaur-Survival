@@ -20,7 +20,7 @@ test('PvP- oder PvE-Fähigkeiten je nach Ziel; der erste Held ist der Startheld'
 });
 
 test('Ohne Helden gibt es nichts dazu', () => {
-  assert.deepEqual(rallyHeroInfo([], {}, undefined, [], 'pvp'), { heroBase: 0, skillPct: 0, leadSkillPct: 0, leadHeroPower: 0 });
+  assert.deepEqual(rallyHeroInfo([], {}, undefined, [], 'pvp'), { heroBase: 0, skillPct: 0, leadSkillPct: 0, leadHeroPower: 0, auraPct: 0, leadAuraPct: 0 });
 });
 
 test('Starter alle Fähigkeiten, dazu je eine der 4 Mitstreiter mit den stärksten Startheldern', () => {

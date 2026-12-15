@@ -4,6 +4,7 @@
  */
 import type { GearItemDTO } from './gearRules.ts';
 import { heroPower } from './combatPower.ts';
+import { auraPctOf } from './heroAura.ts';
 import { HERO_ROSTER, type HeroStateDTO } from './heroRules.ts';
 import type { RallyParticipantDTO } from './rallyEngine.ts';
 import { combatFactors } from './researchTree.ts';
@@ -20,6 +21,10 @@ export interface RallyHeroInfo {
   /** Erste Fähigkeit des Startheldes (zählt bei Mitstreitern). */
   leadSkillPct: number;
   leadHeroPower: number;
+  /** Rudelführerin (Kaya): Aura des Trupps, nur gegen PvP-Ziele. */
+  auraPct: number;
+  /** Dieselbe Aura, aber nur wenn Kaya der Starthelden ist (zählt bei Mitstreitern). */
+  leadAuraPct: number;
 }
 
 export function rallyHeroInfo(
@@ -30,7 +35,7 @@ export function rallyHeroInfo(
   kind: RallySkillKind,
 ): RallyHeroInfo {
   const pct = (lv: number) => Math.max(0, lv - 1) * SKILL_PCT_PER_LEVEL[kind];
-  const out: RallyHeroInfo = { heroBase: 0, skillPct: 0, leadSkillPct: 0, leadHeroPower: 0 };
+  const out: RallyHeroInfo = { heroBase: 0, skillPct: 0, leadSkillPct: 0, leadHeroPower: 0, auraPct: 0, leadAuraPct: 0 };
   heroIds.forEach((id, i) => {
     const h = heroes[id];
     if (!h || !h.unlocked || !HERO_ROSTER[id]) return;
@@ -43,6 +48,10 @@ export function rallyHeroInfo(
     }
   });
   out.heroBase = Math.round(out.heroBase * combatFactors(completed).hero);
+  if (kind === 'pvp') {
+    out.auraPct = auraPctOf(heroIds, heroes);
+    out.leadAuraPct = heroIds[0] ? auraPctOf([heroIds[0]], heroes) : 0;
+  }
   return out;
 }
 

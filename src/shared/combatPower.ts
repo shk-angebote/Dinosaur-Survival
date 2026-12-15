@@ -7,6 +7,7 @@ import { combatFactors } from './researchTree.ts';
 import { HERO_ROLE, HERO_ROSTER, type HeroRarity, type HeroStateDTO } from './heroRules.ts';
 import { GEAR_MAX_LEVEL, GEAR_RARITY_TABLE, GEAR_SLOT_KEYS, type GearItemDTO } from './gearRules.ts';
 import { TROOP_RULES, TROOP_TYPES, type TroopType } from './troopRules.ts';
+import { auraPctOf } from './heroAura.ts';
 
 export type HeroRoleLabel = 'Nahkampf' | 'Tank' | 'Fernkampf';
 export const HERO_ROLE_LABEL: Record<'melee' | 'tank' | 'ranged', HeroRoleLabel> = { melee: 'Nahkampf', tank: 'Tank', ranged: 'Fernkampf' };
@@ -89,7 +90,8 @@ export function volcanoSquadParts(
     }
   });
   const f = combatFactors(completed);
-  return { heroBase: Math.round(heroBase * f.hero), troopBase: researchedTroopPower(troops, f), pvpPct, leadSkillPct, leadHeroPower };
+  const aura = auraPctOf(heroIds, heroes);
+  return { heroBase: Math.round(heroBase * f.hero * (1 + aura / 100)), troopBase: researchedTroopPower(troops, f), pvpPct, leadSkillPct, leadHeroPower };
 }
 
 export function volcanoSquadPower(
