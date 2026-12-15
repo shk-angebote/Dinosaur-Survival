@@ -463,10 +463,13 @@ export class PersistentWorldStore {
     this.dirty = false;
     try {
       const savesObj: Record<string, PersistedPlayerSave> = {};
+      // Nur der Datei-Speicher (Notausstieg) braucht Obergrenzen. Der Datenbank-Speicher (saveSnapshot) hat keine.
+      const capped = !this.persistence.saveSnapshot;
       // Begrenze gespeicherte Spielerstände auf die aktivsten Einträge (Grenze sichtbar melden)
-      const sortedSaves = Array.from(this.playerSaves.entries())
-        .sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0))
-        .slice(0, MAX_PERSISTED_PLAYER_SAVES);
+      const allSaves = Array.from(this.playerSaves.entries());
+      const sortedSaves = capped
+        ? allSaves.sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0)).slice(0, MAX_PERSISTED_PLAYER_SAVES)
+        : allSaves;
       const droppedSaves = this.playerSaves.size - sortedSaves.length;
       if (droppedSaves > 0 && Date.now() - this.lastCapWarningMs > CAP_WARNING_INTERVAL_MS) {
         this.lastCapWarningMs = Date.now();
@@ -491,9 +494,10 @@ export class PersistentWorldStore {
       }
 
       const ledgersObj: Record<string, EconomyLedgerDTO> = {};
-      const sortedLedgers = Array.from(this.economyLedgers.entries())
-        .sort((a, b) => (b[1].atMs || 0) - (a[1].atMs || 0))
-        .slice(0, MAX_PERSISTED_ECONOMY_LEDGERS);
+      const allLedgers = Array.from(this.economyLedgers.entries());
+      const sortedLedgers = capped
+        ? allLedgers.sort((a, b) => (b[1].atMs || 0) - (a[1].atMs || 0)).slice(0, MAX_PERSISTED_ECONOMY_LEDGERS)
+        : allLedgers;
       for (const [uid, ledger] of sortedLedgers) ledgersObj[uid] = ledger;
       if (this.economyLedgers.size > sortedLedgers.length && Date.now() - this.lastCapWarningMs > CAP_WARNING_INTERVAL_MS) {
         this.lastCapWarningMs = Date.now();
