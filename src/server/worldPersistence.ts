@@ -35,9 +35,9 @@ export interface WorldPersistence {
 export const BACKUP_KEEP_COUNT = 48;
 export const BACKUP_INTERVAL_MS = 30 * 60 * 1000;
 const BACKUP_ON_START_MIN_AGE_MS = 10 * 60 * 1000;
-const BACKUP_NAME = /^world-state-\d{4}-\d{2}-\d{2}T[\d-]+Z\.json$/;
+export const BACKUP_NAME = /^world-state-\d{4}-\d{2}-\d{2}T[\d-]+Z\.json$/;
 
-function isValidSnapshotText(raw: string): boolean {
+export function isValidSnapshotText(raw: string): boolean {
   if (!raw || !raw.trim()) return false;
   try {
     const value = JSON.parse(raw);
@@ -47,7 +47,7 @@ function isValidSnapshotText(raw: string): boolean {
   }
 }
 
-function timestampForFileName(ms: number): string {
+export function timestampForFileName(ms: number): string {
   return new Date(ms).toISOString().replace(/[:.]/g, '-');
 }
 

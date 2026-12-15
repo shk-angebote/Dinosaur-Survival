@@ -68,7 +68,6 @@ Allgemeine Heldensplitter können nur bei bereits freigeschalteten Helden einges
 Allgemeiner epischer Heldensplitter (Lila) zur Stern-Aufwertung bereits freigeschalteter epischer Helden.
 Allgemeiner legendärer Heldensplitter (Gold) zur Stern-Aufwertung bereits freigeschalteter legendärer Helden.
 Allgemeiner seltener Heldensplitter (Blau) zur Stern-Aufwertung bereits freigeschalteter seltener Helden.
-Allianz-Totempfahl bei [5, 5] errichtet! 5 Allianz-Sammelstelle5 sammeln nun fürs Allianz-Lager.
 Allianz-Totempfähle
 Angeschlossene Allianz-Sammelstellen: 5 (sammeln jetzt automatisch fürs Allianz-Lager!).
 Angst-Brüllen
@@ -105,6 +104,7 @@ Bewahrt gefallene Einheiten aus schweren Gefechten auf. Mit einem Schamanen-Tote
 Bild konnte nicht geladen werden.
 Bildet Fernkampf-Steinschleuderer aus, die deine Stammes-Kampfkraft stärken und Expeditionen sichern.
 Bitte die Datei 5 von Hand sichern oder umbenennen.
+Bitte die Datei nicht löschen, sondern sichern oder umbenennen.
 Bitte wähle eine gültige Bilddatei (JPG, PNG oder WebP).
 Bricht Basalt und Feuerstein für massive Bauten, Werkzeuge und Forschungen.
 Bricht Basaltstein für höhere Ausbaustufen und Werkzeuge.
@@ -122,12 +122,14 @@ Der Kaldera-Schild blockiert den Angriff.
 Der Kaldera-Schild ist aktiv! Nächster Server-Kampf in 5.
 Der Spielserver ist gerade nicht erreichbar. Ohne ihn gibt es keine
 Der Sturm zieht ab — die vulkanische Nacht beruhigt sich.
+Der defekte Welt-Eintrag konnte nicht beiseitegelegt werden (5).
 Der unangefochtene Herrscher des Vulkantals. Nur voll ausgerüstete Helden aller drei Klassen mit einer starken Armee bezwingen ihn.
 Derzeit gibt es keine verletzten Einheiten.
 Derzeit läuft keine Heilung im Krankenzelt.
 Derzeit ruhen keine gefallenen Einheiten auf dem Friedhof.
 Dicht gegerbte Felle isolieren Hütten und Kleidung, sodass Kälteeinbrüche und schwache Glut den Stamm kaum noch schwächen.
 Dicke Rückenplatten-Rüstung
+Die Welt-Datenbank 5 konnte nicht geöffnet werden (5).
 Die Weltdatei ist defekt und konnte nicht beiseitegelegt werden (5).
 Die klassische Glut-&-Basalt-Darstellung für deine Marschtrupps und Marschlinien auf der Weltkarte.
 Diese Ausrüstung ist bereits auf Level 1 (Lv. 1).
@@ -154,6 +156,7 @@ Erhöht Fernkampf-Angriffstempo der Steinschleuderer um +5%.
 Erhöht Fleisch- & Fell-Ausbeute bei Jagdzügen um +5%.
 Erhöht Fleisch- & Holzbeute bei Wildnis-Expeditionen um +5%.
 Erhöht Fleisch- & Knochenbeute aus Dino-Nestern um +5%.
+Erhöht Fleisch- und Fellfunde beim Plündern in der Wildnis um +5%.
 Erhöht Holz- & Stein-Ausbeute bei Wildnis-Funden um +5%.
 Erhöht Lebenspunkte aller verbündeten Dinoreiter um +5%.
 Erhöht Marschtempo in der Aschewüste um +5%.
@@ -188,6 +191,7 @@ Forschungsgebäude
 Friedhof noch nicht freigeschaltet$
 Fähigkeit bereits auf Max. Lv. 6!
 Fährtenleser
+Fährtenleserin
 Fügt einem Einzelfeind 5% Nahkampfschaden zu.
 Fügt feindlicher Infanterie 5% Schaden zu und betäubt kurz.
 Fügt gegnerischen Kommandanten 5% Schaden zu.
@@ -228,7 +232,6 @@ Grundlegende Holz-, Flechtwerk- und Basaltbauweise des Stammes.
 Handel mit 5 beidseitig bestätigt: -5 5 → +5 5
 Handel mit 5: -5 5 → +5 5
 Hauptgebäude & Wärmezentrum
-Hauptstützpunkt
 Heilung für 5 verletzte Einheiten gestartet!
 Heldenhöhle
 Hitzewellen-Brüllen
@@ -321,11 +324,15 @@ Rally-Rückkehr (5): 5 zurück, 5 im Krankenzelt$
 Reduziert den Flächenschaden großer Raubsaurier um 5%.
 Reduziert erlittenen Schaden bei eigener Dorf-Verteidigung um 5%.
 Reflektiert 5% Nahkampfschaden zurück auf Angreifer.
+Reitet auf einem Säbelzahntiger in jede Schlacht und führt ihr Rudel mit der Peitsche.
 Reißender Doppelangriff auf Front & Mitte
+Reißzahn-Amulett
 Reißzahn-Kette
+Reißzahn-Sprung
 Ressourcenübersicht\
 Rexar der Glutreiter
 Robuste Fangnetze schützen Späher vor schnellen Raubsauriern und beschleunigen das Bergen der Beute.
+Rudelführerin
 Rudeljäger
 Ruhestätte & Wiedererweckung
 Räuchern
@@ -357,6 +364,7 @@ Seine Basaltkeule spaltet Felsen so mühelos wie Knochen.
 Seine vulkanharten Rückenplatten leiten Hitze ab, während sein Stachelschwanz ganze Formationen zerschmettert.
 Seltener Runenkristall für das Meister-Schmieden (Erhöht das Meisterschafts-Level Lv. deiner Ausrüstung). Quelle: Event „Riesen-Dodo-Jagd“.
 Senkt den gegnerischen Angriffswert für 3s um 5%.
+Senkt den gegnerischen Verteidigungswert für 3s um 5%.
 Senkt die Treffsicherheit gegnerischer Fernkämpfer um 5%.
 Server-Spielstand für „5“ geladen!
 Sichert hohe Vorrats-Erträge in allen Siedlungen.
@@ -381,7 +389,10 @@ Steigert den Rohstoff-Ausstoß aller alliierten Dörfer.
 Stern-Limit erreicht! Benötigt 5★ (vollständige Sterne) für Fähigkeits-Stufe 5.
 Stufe 5 verloren – stärke Helden und Truppen und versuche es erneut.
 Stärkt Stein- & Holzlogistik und treibt Reitermärsche an.
+Stärkt die Heldenkraft aller Helden im Marsch oder in der Rallye im PvP um +5%.
 Stößt feindliche Nahkämpfer zurück und verursacht 5% Schaden.
+Säbelzahn und Reiterin stürzen sich auf die vorderste Reihe und fügen 5% Schaden zu.
+Säbelzahn-Gefährte
 Säbelzahn-Kriegsrudel
 Süd-Knochenfeld & Mammut-Friedhof
 Tag 1 · Späher-Proviant
@@ -408,6 +419,7 @@ VIP-System und Boni öffnen\
 Verkürzt 5 um 5.
 Verkürzt Expeditionen & Dinojagd-Vorbereitung um 5%.
 Verkürzt Reisezeiten zu Dino-Höhlen und Sammelstellen um 5%.
+Verkürzt die Marschzeit von Dinojagden um 5%.
 Verkürzt laufenden Bau, Forschung, Truppen-Ausbildung oder Heilung um 15 Minuten.
 Verkürzt laufenden Bau, Forschung, Truppen-Ausbildung oder Heilung um 5 Minuten.
 Verlangsamt gegnerische Einheiten für 3s und verursacht 5% Schaden.
@@ -450,9 +462,13 @@ Zähmt gepanzerte Urzeit-Reittiere als schwere Tank-Einheiten mit gewaltiger Kam
 [Wirtschafts-Befehl] Antwort konnte nicht angewendet werden
 [WorldStore] ACHTUNG: 5 Spielerstände werden NICHT gespeichert (Grenze 5).
 [WorldStore] ACHTUNG: 5 Wirtschaftsbücher werden NICHT gespeichert (Grenze 5).
+[WorldStore] Alte Weltdatei ist leer oder defekt und wurde nicht übernommen. Sie bleibt unverändert liegen.
+[WorldStore] Alte Weltdatei nicht lesbar:
+[WorldStore] Alte Weltdatei wurde in die Datenbank übernommen (die Datei bleibt unverändert liegen).
 [WorldStore] Hauptdatei nicht lesbar:
 [WorldStore] Kein gültiges Backup gefunden, starte mit einer frischen Welt.
 [WorldStore] Laden fehlgeschlagen, starte mit leerem Weltstand:
+[WorldStore] Welt-Eintrag in der Datenbank war defekt und wurde in die Tabelle quarantine verschoben.
 [WorldStore] Weltdatei war leer oder defekt. Sie wurde aufgehoben als 5.
 \n Tippe oder ziehe das 25×25 Allianz-Gebietsfeld auf der Karte · umschlossene Allianz-Sammelstellen sammeln automatisch fürs Allianz-Lager.\n
 \n Ziehe die 6×6-Vorschau über das Raster oder tippe ein Ziel an · Karte bleibt verschieb- &amp; zoombar.\n
@@ -484,14 +500,3 @@ muss in der Firebase Console unter Authentication → Settings → Authorized do
 🔭 Spähbericht
 🛡 Verstärkung (5 Einheiten) hat die Siedlung von 5 [X:5 Y:5] gesichert und kehrt zurück.
 🛡 Vulkan-Garnison verstärkt! Deine Soldaten & Helden bleiben im Vulkan stationiert (KK 5).
-Reitet auf einem Säbelzahntiger in jede Schlacht und führt ihr Rudel mit der Peitsche.
-Rudelführerin
-Stärkt die Heldenkraft aller Helden im Marsch oder in der Rallye im PvP um +5%.
-Reißzahn-Sprung
-Säbelzahn und Reiterin stürzen sich auf die vorderste Reihe und fügen 5% Schaden zu.
-Senkt den gegnerischen Verteidigungswert für 3s um 5%.
-Fährtenleserin
-Erhöht Fleisch- und Fellfunde beim Plündern in der Wildnis um +5%.
-Säbelzahn-Gefährte
-Verkürzt die Marschzeit von Dinojagden um 5%.
-Reißzahn-Amulett

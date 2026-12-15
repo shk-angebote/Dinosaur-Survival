@@ -11,6 +11,7 @@ import { sanitizeAvatar } from '../shared/avatarRules.ts';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { FileWorldPersistence, type WorldPersistence } from './worldPersistence.ts';
+import { SqliteWorldPersistence } from './sqlitePersistence.ts';
 import { buildExclusions, sanitizeDinoWorld, settleDinos, type DinoWorld } from './dinoWorld.ts';
 import { VOLCANO_BATTLE_DURATION_MS, VOLCANO_CYCLE_INTERVAL_MS, testVolcanoWindow, volcanoWindow } from '../shared/volcanoSchedule.ts';
 import { creditHold, volcanoWinner } from '../shared/volcanoControl.ts';
@@ -74,6 +75,15 @@ const __dirname = path.dirname(__filename);
 const DATA_DIR = path.resolve(__dirname, '../../data');
 
 /** Höchstzahl der Spielerstände, die in die Weltdatei geschrieben werden (die aktivsten zuerst). */
+/**
+ * Standard ist die SQLite-Datenbank (`data/world.db`). Eine vorhandene `world-state.json` wird beim ersten Start
+ * übernommen. Notausstieg: Umgebungsvariable `WORLD_STORAGE=file` speichert wieder in die Datei (Achtung: dann gilt
+ * der Stand der Datei, nicht der der Datenbank).
+ */
+function createDefaultPersistence(): WorldPersistence {
+  return process.env.WORLD_STORAGE === 'file' ? new FileWorldPersistence(DATA_DIR) : new SqliteWorldPersistence(DATA_DIR);
+}
+
 const MAX_PERSISTED_PLAYER_SAVES = 500;
 const MAX_PERSISTED_ECONOMY_LEDGERS = 5000;
 const CAP_WARNING_INTERVAL_MS = 10 * 60 * 1000;
@@ -228,7 +238,7 @@ export class PersistentWorldStore {
   private readonly persistence: WorldPersistence;
 
   constructor(persistence?: WorldPersistence) {
-    this.persistence = persistence || new FileWorldPersistence(DATA_DIR);
+    this.persistence = persistence || createDefaultPersistence();
     this.loadFromDisk();
     this.ensureDefaultAllianceNodes(Date.now());
     this.recomputeAllianceNodeOwnership(Date.now());
