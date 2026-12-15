@@ -15,7 +15,7 @@ import { advanceLedger } from './economyCommands.ts';
 import { awayHeroes, awayTroops, marchCount, type Reservation } from './economyGather.ts';
 import { queueCasualties } from './economyTroops.ts';
 import { pvpDefender, pvpForce, resolvePvp } from './pvpCombat.ts';
-import { shieldRemainingMs } from '../shared/shieldRules.ts';
+import { SHIELD_WARNING, dropShieldForAttack, effectiveShieldUntil, shieldRemainingMs } from '../shared/shieldRules.ts';
 import { pvpScoutDetail, pvpScoutAbortMail, pvpScoutMail } from './pvpScout.ts';
 import { pvpAbortMail, pvpAttackerMail, pvpDefenderMail } from './pvpReports.ts';
 
@@ -65,7 +65,7 @@ function check(ctx: PvpContext, attackerUid: string, targetUid: string, nowMs: n
     attackerBonfire: bonfire(attacker),
     targetBonfire: bonfire(target),
     sameAlliance: ctx.sameAlliance(attackerUid, targetUid),
-    targetShieldUntil: target.shieldUntil,
+    targetShieldUntil: effectiveShieldUntil(target.shieldUntil, village),
     nowMs,
     minBonfire: ctx.minBonfire,
   });
@@ -75,7 +75,7 @@ export type StartPvpResult = { ok: true; attack: PvpAttackDTO } | { ok: false; c
 
 export function startPvpAttack(
   ctx: PvpContext,
-  req: { attackerUid: string; targetUid: string; heroIds: unknown; troops: unknown },
+  req: { attackerUid: string; targetUid: string; heroIds: unknown; troops: unknown; acceptShieldLoss?: boolean },
   nowMs: number
 ): StartPvpResult {
   const { attackerUid, targetUid } = req;
@@ -105,6 +105,7 @@ export function startPvpAttack(
   if (total > limit) return no('march_size', marchSizeError(limit));
   if (marchCount(ledger) + (reserved.marches ?? 0) >= MAX_HUNT_MARCHES) return no('busy', 'Zu viele Trupps unterwegs.');
 
+  if (shieldRemainingMs(ledger.shieldUntil, nowMs) > 0 && !req.acceptShieldLoss) return no('shield_warning', SHIELD_WARNING);
   const village = ctx.settlement(targetUid)!;
   const targetTile = { tileX: Number(village.tileX) || 0, tileY: Number(village.tileY) || 0 };
   const travelMs = Math.max(1, ctx.travelSec(attackerUid, targetTile)) * 1000;
@@ -122,13 +123,15 @@ export function startPvpAttack(
     status: 'outbound',
   };
   ctx.attacks.set(attack.attackId, attack);
-  // Wer angreift, verliert seinen Feuerwall
-  ctx.putLedger(attackerUid, { ...ledger, shieldUntil: 0 });
+  // Wer angreift, verliert seinen Feuerring
+  const paid = { ...ledger };
+  dropShieldForAttack(paid, nowMs);
+  ctx.putLedger(attackerUid, paid);
   return { ok: true, attack };
 }
 
-/** Spähtrupp losschicken: kostet Fleisch und den eigenen Feuerwall, der Bericht kommt bei der Ankunft. */
-export function startPvpScout(ctx: PvpContext, req: { attackerUid: string; targetUid: string }, nowMs: number): StartPvpResult {
+/** Spähtrupp losschicken: kostet Fleisch und den eigenen Feuerring, der Bericht kommt bei der Ankunft. */
+export function startPvpScout(ctx: PvpContext, req: { attackerUid: string; targetUid: string; acceptShieldLoss?: boolean }, nowMs: number): StartPvpResult {
   const { attackerUid, targetUid } = req;
   const no = (code: string, error: string): StartPvpResult => ({ ok: false, code, error });
   if (attackerUid === targetUid) return no('own_settlement', 'Das ist deine eigene Siedlung.');
@@ -136,11 +139,12 @@ export function startPvpScout(ctx: PvpContext, req: { attackerUid: string; targe
   const target = ctx.ledger(targetUid);
   const village = ctx.settlement(targetUid);
   if (!ledger?.troops || !target?.troops || !village) return no('target_unknown', 'Diese Siedlung lässt sich nicht ausspähen.');
-  if (shieldRemainingMs(target.shieldUntil, nowMs) > 0) return no('target_shielded', 'Die Siedlung ist durch einen Feuerwall geschützt.');
+  if (shieldRemainingMs(effectiveShieldUntil(target.shieldUntil, village), nowMs) > 0) return no('target_shielded', 'Die Siedlung ist durch einen Feuerring geschützt.');
   const debits = ledger.pendingDebits ?? {};
   if ((ledger.resources.meat || 0) - (debits.meat || 0) < PVP_SCOUT_COST) return no('no_meat', 'Nicht genug Fleisch zum Spähen.');
   if (marchCount(ledger) + (ctx.reserved(attackerUid).marches ?? 0) >= MAX_HUNT_MARCHES) return no('busy', 'Zu viele Trupps unterwegs.');
 
+  if (shieldRemainingMs(ledger.shieldUntil, nowMs) > 0 && !req.acceptShieldLoss) return no('shield_warning', SHIELD_WARNING);
   const targetTile = { tileX: Number(village.tileX) || 0, tileY: Number(village.tileY) || 0 };
   // Späher sind schneller als ein Heer
   const travelMs = Math.max(5, Math.round(ctx.travelSec(attackerUid, targetTile) * 0.55)) * 1000;
@@ -159,7 +163,9 @@ export function startPvpScout(ctx: PvpContext, req: { attackerUid: string; targe
     status: 'outbound',
   };
   ctx.attacks.set(attack.attackId, attack);
-  ctx.putLedger(attackerUid, { ...ledger, shieldUntil: 0, pendingDebits: { ...debits, meat: (debits.meat || 0) + PVP_SCOUT_COST } });
+  const paid = { ...ledger };
+  dropShieldForAttack(paid, nowMs);
+  ctx.putLedger(attackerUid, { ...paid, pendingDebits: { ...debits, meat: (debits.meat || 0) + PVP_SCOUT_COST } });
   return { ok: true, attack };
 }
 
@@ -203,7 +209,7 @@ export function renamePvpPlayer(attacks: Map<string, PvpAttackDTO>, fromUid: str
 function scoutArrives(ctx: PvpContext, a: PvpAttackDTO, moved: boolean): void {
   const at = a.arrivesAt;
   const target = ctx.ledger(a.defenderUid);
-  if (moved || !target?.troops || !ctx.settlement(a.defenderUid) || shieldRemainingMs(target.shieldUntil, at) > 0) {
+  if (moved || !target?.troops || !ctx.settlement(a.defenderUid) || shieldRemainingMs(effectiveShieldUntil(target.shieldUntil, ctx.settlement(a.defenderUid)), at) > 0) {
     ctx.mail(a.attackerUid, pvpScoutAbortMail(a));
     return;
   }
@@ -288,6 +294,15 @@ export function tickPvp(ctx: PvpContext, nowMs: number): { changed: boolean; shi
     .sort((a, b) => a.arrivesAt - b.arrivesAt);
   for (const a of arriving) {
     changed = true;
+    // Wer unterwegs einen neuen Feuerring entzündet hat, verliert ihn beim Zuschlagen
+    const attacker = ctx.ledger(a.attackerUid);
+    if (attacker) {
+      const paid = { ...attacker };
+      if (dropShieldForAttack(paid, a.arrivesAt)) {
+        ctx.putLedger(a.attackerUid, paid);
+        shielded.push(a.attackerUid);
+      }
+    }
     if (arrive(ctx, a)) shielded.push(a.defenderUid);
   }
   for (const a of Array.from(ctx.attacks.values())) {

@@ -757,7 +757,7 @@ export function initGameRuntime(hooks = {}) {
           },
           ...Object.entries(SHIELD_ITEMS).map(([id, s]) => ({
             id,
-            name: `Feuerwall-Schild (${s.label})`,
+            name: `Feuerring (${s.label})`,
             category: 'boosts',
             accent: '#f97316',
             desc: '',
@@ -2801,12 +2801,61 @@ export function initGameRuntime(hooks = {}) {
           } catch (e) {
             // neutrale Werte
           }
-          return dm.sendEconomyCommand({ ...command, vipBuildSpeedPct: vipPct, freeFinishSec: freeSec }, onResponse).then((resp) => {
+          return dm.sendEconomyCommand({ ...command, vipBuildSpeedPct: vipPct, freeFinishSec: freeSec }, onResponse).then(async (resp) => {
             // Kurze Einblendungen sind abgeschaltet: die Absage wegen Nebel braucht einen eigenen Hinweis
             if (resp && resp.code === 'locked') showFogNotice(resp.error);
+            // Angriff mit brennendem Feuerring: erst fragen, dann mit Bestätigung noch einmal senden
+            if (resp && resp.code === 'shield_warning' && !command.acceptShieldLoss) {
+              if (await confirmShieldLoss(true)) return runServerCommand({ ...command, acceptShieldLoss: true }, onResponse);
+              return { ...resp, cancelled: true };
+            }
             return resp;
           });
         }
+
+        // Feuerring-Fenster: echte Rückfrage statt der abgeschalteten Kurzeinblendungen
+        function showRingDialog(text, buttons) {
+          return new Promise((resolve) => {
+            document.getElementById('ringDialog')?.remove();
+            const wrap = document.createElement('div');
+            wrap.id = 'ringDialog';
+            wrap.setAttribute('role', 'alertdialog');
+            wrap.style.cssText = 'position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);';
+            const box = document.createElement('div');
+            box.style.cssText = 'width:min(320px,88vw);padding:18px;border-radius:14px;border:1px solid #f59e0b;background:#1b130e;color:#fde9c8;text-align:center;font-size:15px;font-weight:700;box-shadow:0 10px 40px rgba(0,0,0,.6);';
+            const msg = document.createElement('div');
+            msg.textContent = text;
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex;gap:10px;justify-content:center;margin-top:16px;';
+            for (const b of buttons) {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.textContent = b.label;
+              btn.style.cssText = 'padding:9px 16px;border-radius:9px;border:0;font-weight:800;cursor:pointer;' + (b.primary ? 'background:#ea7a1f;color:#fff;' : 'background:#3b2a1d;color:#fde9c8;');
+              btn.addEventListener('click', () => {
+                wrap.remove();
+                resolve(b.value);
+              });
+              row.appendChild(btn);
+            }
+            box.append(msg, row);
+            wrap.appendChild(box);
+            document.body.appendChild(wrap);
+          });
+        }
+
+        /** Vor einem Angriff auf Spieler: Warnung, wenn der eigene Feuerring brennt (der Server nimmt ihn beim Angriff). */
+        function confirmShieldLoss(force) {
+          if (!force && shieldRemainingMs(getOwnShieldUntil(), gameNow()) <= 0) return Promise.resolve(true);
+          return showRingDialog(t('shield.warning'), [
+            { label: t('shield.cancel'), value: false },
+            { label: t('shield.attackAnyway'), value: true, primary: true }
+          ]);
+        }
+        window.DinoShield = { confirmAttack: () => confirmShieldLoss(false) };
+        // Läuft ein Angriff erst nach der Rückfrage los, merkt sich das diese Marke für den zweiten Aufruf
+        let shieldLossAccepted = false;
+
 
         function showFogNotice(text) {
           document.getElementById('fogNotice')?.remove();
@@ -2826,7 +2875,7 @@ export function initGameRuntime(hooks = {}) {
           setTimeout(() => box.remove(), 6000);
         }
 
-        // Feuerwall-Schild: Kauf, Aktivierung und Restzeit kommen vom Server
+        // Feuerring: Kauf, Aktivierung und Restzeit kommen vom Server
         function getOwnShieldUntil() {
           const uid = window.DinoMultiplayer?.getSession?.()?.uid;
           const own = (mpWorld.settlements || []).find((s) => s && s.uid === uid);
@@ -2838,12 +2887,28 @@ export function initGameRuntime(hooks = {}) {
           return left > 0 ? t('shield.active', { time: fmtDuration(left / 1000) }) : '';
         }
 
-        function runShieldCommand(type, itemId) {
+        async function runShieldCommand(type, itemId) {
           if (buildCommandBusy) return;
           if (!isServerManaged()) {
-            showToast('Server nicht erreichbar. Bitte erneut versuchen.', 'err');
+            showFogNotice('Server nicht erreichbar. Bitte erneut versuchen.');
             return;
           }
+          if (type === 'shield_use') {
+            const lockedMs = (Number(state.shieldLockUntil) || 0) - gameNow();
+            if (lockedMs > 0) {
+              showFogNotice(t('shield.locked', { time: fmtDuration(lockedMs / 1000) }));
+              return;
+            }
+            const left = shieldRemainingMs(getOwnShieldUntil(), gameNow());
+            if (left > 0) {
+              const yes = await showRingDialog(t('shield.replace', { time: fmtDuration(left / 1000) }), [
+                { label: t('shield.cancel'), value: false },
+                { label: t('shield.replaceYes'), value: true, primary: true }
+              ]);
+              if (!yes) return;
+            }
+          }
+          if (buildCommandBusy) return;
           buildCommandBusy = true;
           runServerCommand({ type, itemId }, (resp) => {
             if (!resp.ok) return;
@@ -2854,7 +2919,7 @@ export function initGameRuntime(hooks = {}) {
             .then((resp) => {
               if (!resp.ok) {
                 SoundFX.play('error');
-                showToast(describeCommandError(resp), 'err');
+                showFogNotice(describeCommandError(resp));
                 return;
               }
               SoundFX.play('complete');
@@ -2868,6 +2933,94 @@ export function initGameRuntime(hooks = {}) {
               renderInventoryTab();
             });
         }
+
+        // Menü unter dem Profilbild: alle Feuerringe auf einen Blick (benutzen oder mit Saphiren kaufen)
+        let ringMenuOpen = false;
+        let ringMenuSignature = '';
+        function removeRingMenu() {
+          document.getElementById('ringArrowBtn')?.remove();
+          document.getElementById('ringMenu')?.remove();
+        }
+        function ringMenuHtml() {
+          const left = shieldRemainingMs(getOwnShieldUntil(), gameNow());
+          const lockMs = (Number(state.shieldLockUntil) || 0) - gameNow();
+          const rows = Object.entries(SHIELD_ITEMS)
+            .map(([id, s]) => {
+              const have = (state.inventory && state.inventory[id]) || 0;
+              const name = t('shield.name', { d: s.label });
+              const action = have > 0
+                ? `<button type="button" data-ring-use="${id}" style="padding:6px 10px;border:0;border-radius:8px;background:#ea7a1f;color:#fff;font-weight:800;cursor:pointer;">${t('shield.use')}</button>`
+                : `<button type="button" data-ring-buy="${id}" style="padding:6px 10px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:800;cursor:pointer;">${t('shield.buy', { cost: s.sapphires })}</button>`;
+              return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid rgba(253,233,200,.15);"><div style="text-align:left;"><div style="font-weight:800;">🔥 ${name}</div><div style="font-size:11px;opacity:.75;">${t('shield.have', { n: have })}</div></div>${action}</div>`;
+            })
+            .join('');
+          const status = left > 0 ? t('shield.active', { time: `<span data-ring-left>${fmtDuration(left / 1000)}</span>` }) : t('shield.none');
+          const lock = lockMs > 0 ? `<div style="font-size:11px;color:#fca5a5;margin-top:3px;">${t('shield.locked', { time: fmtDuration(lockMs / 1000) })}</div>` : '';
+          return `<div style="font-weight:900;margin-bottom:2px;">${t('shield.menuTitle')}</div><div style="font-size:12px;opacity:.9;">${status}</div>${lock}<div style="margin-top:6px;">${rows}</div>`;
+        }
+        function refreshRingMenu() {
+          if (!isShellMounted()) {
+            removeRingMenu();
+            return;
+          }
+          const profile = document.getElementById('btnHudProfile');
+          if (!profile) return;
+          const r = profile.getBoundingClientRect();
+          let arrow = document.getElementById('ringArrowBtn');
+          if (!arrow) {
+            arrow = document.createElement('button');
+            arrow.id = 'ringArrowBtn';
+            arrow.type = 'button';
+            arrow.setAttribute('aria-label', 'Feuerringe');
+            arrow.style.cssText = 'position:fixed;z-index:9000;width:26px;height:16px;padding:0;border:1px solid #f59e0b;border-radius:8px;background:#1b130e;color:#fbbf24;font-size:11px;line-height:14px;cursor:pointer;';
+            arrow.textContent = '▾';
+            arrow.addEventListener('click', () => {
+              ringMenuOpen = !ringMenuOpen;
+              ringMenuSignature = '';
+              refreshRingMenu();
+            });
+            document.body.appendChild(arrow);
+          }
+          arrow.style.left = `${Math.round(r.left + r.width / 2 - 13)}px`;
+          arrow.style.top = `${Math.round(r.bottom + 1)}px`;
+          arrow.style.boxShadow = shieldRemainingMs(getOwnShieldUntil(), gameNow()) > 0 ? '0 0 8px #f97316' : 'none';
+          let menu = document.getElementById('ringMenu');
+          if (!ringMenuOpen) {
+            menu?.remove();
+            return;
+          }
+          if (!menu) {
+            menu = document.createElement('div');
+            menu.id = 'ringMenu';
+            menu.style.cssText = 'position:fixed;z-index:9001;width:min(270px,86vw);max-height:70vh;overflow:auto;padding:12px;border-radius:12px;border:1px solid #f59e0b;background:#1b130e;color:#fde9c8;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.6);';
+            menu.addEventListener('click', (e) => {
+              const use = e.target.closest('[data-ring-use]');
+              const buy = e.target.closest('[data-ring-buy]');
+              if (use) void runShieldCommand('shield_use', use.dataset.ringUse);
+              else if (buy) void runShieldCommand('shield_buy', buy.dataset.ringBuy);
+            });
+            document.body.appendChild(menu);
+          }
+          menu.style.left = `${Math.max(6, Math.round(r.left))}px`;
+          menu.style.top = `${Math.round(r.bottom + 20)}px`;
+          const inv = Object.keys(SHIELD_ITEMS).map((id) => (state.inventory && state.inventory[id]) || 0).join(',');
+          const left = shieldRemainingMs(getOwnShieldUntil(), gameNow());
+          const sig = `${inv}|${left > 0}|${Math.max(0, Math.ceil(((Number(state.shieldLockUntil) || 0) - gameNow()) / 60000))}|${buildCommandBusy}`;
+          if (sig !== ringMenuSignature) {
+            ringMenuSignature = sig;
+            menu.innerHTML = ringMenuHtml();
+          } else {
+            const timeEl = menu.querySelector('[data-ring-left]');
+            if (timeEl) timeEl.textContent = fmtDuration(left / 1000);
+          }
+        }
+        setInterval(refreshRingMenu, 1000);
+        document.addEventListener('click', (e) => {
+          if (ringMenuOpen && !e.target.closest('#ringMenu') && !e.target.closest('#ringArrowBtn') && !e.target.closest('#ringDialog')) {
+            ringMenuOpen = false;
+            refreshRingMenu();
+          }
+        });
 
         setInterval(() => {
           const el = document.querySelector('[data-shield-left]');
@@ -3243,6 +3396,7 @@ export function initGameRuntime(hooks = {}) {
         function applyServerEconomy(resp) {
           if (!resp || !state) return;
           if (typeof resp.shieldUntil === 'number') state.shieldUntil = resp.shieldUntil;
+          if (typeof resp.shieldLockUntil === 'number') state.shieldLockUntil = resp.shieldLockUntil;
           // Shop: Käufe und Freigabe gehören dem Server
           if (resp.shopPurchases) state.shopPurchases = { ...resp.shopPurchases };
           if (typeof resp.shopEnabled === 'boolean') state.shopEnabled = resp.shopEnabled;
@@ -8665,6 +8819,19 @@ export function initGameRuntime(hooks = {}) {
             .map((hId) => HEROES_LIST.find((h) => h.id === hId)?.name || hId)
             .slice(0, 3);
           const isReinforce = isOwnSideInVolcano(v);
+          // Ein Sturm auf den Vulkan kostet den Feuerring: erst fragen
+          if (!isReinforce && !shieldLossAccepted && shieldRemainingMs(getOwnShieldUntil(), gameNow()) > 0) {
+            void confirmShieldLoss(false).then((ok) => {
+              if (!ok) return;
+              shieldLossAccepted = true;
+              try {
+                launchVolcanoMarch();
+              } finally {
+                shieldLossAccepted = false;
+              }
+            });
+            return;
+          }
 
           const marchId = `vm_${now}_${Math.floor(Math.random() * 999)}`;
           state.worldMarches.push({
@@ -18571,6 +18738,22 @@ export function initGameRuntime(hooks = {}) {
           if ((state.worldMarches || []).length >= getMaxWorldMarches()) {
             return { ok: false, message: 'Alle Marschwarteschlangen sind belegt.' };
           }
+          // Ein Angriff auf ein Nest kostet den Feuerring: erst fragen (Verstärken der eigenen Besatzung nicht)
+          const nestMyUid = mpWorld.session ? mpWorld.session.uid : null;
+          const nestMyAli = getMyAllianceLive();
+          const nestOwnSide = Boolean(nest.holderUid) && (nest.holderUid === nestMyUid || (nestMyAli && nest.holderSide === `a:${nestMyAli.allianceId}`));
+          if (!nestOwnSide && !shieldLossAccepted && shieldRemainingMs(getOwnShieldUntil(), gameNow()) > 0) {
+            void confirmShieldLoss(false).then((ok) => {
+              if (!ok) return;
+              shieldLossAccepted = true;
+              try {
+                launchNestMarch(nestId, heroIds, heroNames, troops);
+              } finally {
+                shieldLossAccepted = false;
+              }
+            });
+            return { ok: true };
+          }
           const now = gameNow();
           const pos = nestPos(nest);
           const travelSec = Math.max(8, Math.min(28, getWorldMarchTravelSec(pos)));
@@ -18616,11 +18799,16 @@ export function initGameRuntime(hooks = {}) {
           if ((state.worldMarches || []).length >= getMaxWorldMarches()) {
             return { ok: false, message: 'Alle Marschwarteschlangen sind belegt.' };
           }
-          const resp = await window.DinoMultiplayer?.attackPlayer?.({
+          const payload = {
             targetUid,
             heroIds: [...heroIds],
             troops: { slinger: troops.slinger || 0, clubman: troops.clubber || 0, dinorider: troops.rider || 0 }
-          });
+          };
+          let resp = await window.DinoMultiplayer?.attackPlayer?.(payload);
+          if (resp && resp.code === 'shield_warning') {
+            if (!(await confirmShieldLoss(true))) return { ok: false, message: '' };
+            resp = await window.DinoMultiplayer?.attackPlayer?.({ ...payload, acceptShieldLoss: true });
+          }
           if (!resp?.ok) return { ok: false, message: resp?.error || 'Der Server ist nicht erreichbar.' };
           state.shieldUntil = 0;
           SoundFX.play('horn');
@@ -18633,7 +18821,11 @@ export function initGameRuntime(hooks = {}) {
           if ((state.worldMarches || []).length >= getMaxWorldMarches()) {
             return { ok: false, message: 'Alle Marschwarteschlangen sind belegt.' };
           }
-          const resp = await window.DinoMultiplayer?.scoutPlayer?.(targetUid);
+          let resp = await window.DinoMultiplayer?.scoutPlayer?.(targetUid);
+          if (resp && resp.code === 'shield_warning') {
+            if (!(await confirmShieldLoss(true))) return { ok: false, message: '' };
+            resp = await window.DinoMultiplayer?.scoutPlayer?.(targetUid, true);
+          }
           if (!resp?.ok) return { ok: false, message: resp?.error || 'Der Server ist nicht erreichbar.' };
           state.shieldUntil = 0;
           const cs = ensureCombatStats();
@@ -27256,10 +27448,10 @@ export function initGameRuntime(hooks = {}) {
           }).then((resp) => {
             if (resp.ok) {
               if (hadShield) showToast(t("shield.lost"), "info");
-            } else if (resp.code === "target_shielded") {
+            } else if (resp.code === "target_shielded" || resp.cancelled) {
               state.worldMarches = state.worldMarches.filter((m) => m.id !== marchId);
               window.DinoMultiplayer.completeMarch(marchId);
-              showToast(t("shield.targetProtected"), "err");
+              if (!resp.cancelled) showFogNotice(t("shield.targetProtected"));
               saveState();
               renderAll();
             }

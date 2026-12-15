@@ -6,7 +6,7 @@
  * Gebäudestufen, Voraussetzungen, Bauschleifen, Kosten und Bauzeit. Fertige Ausbauten schließt der Server
  * nach Serverzeit ab, auch wenn der Spieler offline war.
  */
-import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules.ts';
+import { SHIELD_ITEMS, SHIELD_WARNING, dropShieldForAttack, shieldRemainingMs } from '../shared/shieldRules.ts';
 import { ASH_ITEM, grantExpeditionAsh } from '../shared/volcanicAsh.ts';
 import { computeSpeedupExcessRefund } from '../shared/speedupRefund.ts';
 import type {
@@ -333,6 +333,7 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
     buildings: structuredClone(ledger.buildings),
     sapphires: ledger.sapphires,
     shieldUntil: ledger.shieldUntil ?? 0,
+    shieldLockUntil: ledger.shieldLockUntil ?? 0,
     ...(ledger.inventory ? { inventory: { ...ledger.inventory } } : {}),
     ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
     ...(ledger.shopPurchases ? { shopPurchases: { ...ledger.shopPurchases } } : {}),
@@ -1233,7 +1234,7 @@ function runEconomyCommand(
       ledger,
       nodes,
       uid,
-      { marchId: command.expeditionId, nodeId: command.targetId, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec },
+      { marchId: command.expeditionId, nodeId: command.targetId, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec, acceptShieldLoss: command.acceptShieldLoss },
       nowMs,
       Math.random,
       ctx.reserved
@@ -1401,8 +1402,8 @@ function runEconomyCommand(
 
   if (command.type === 'shield_buy' || command.type === 'shield_use') {
     const itemId = typeof command.itemId === 'string' && Object.hasOwn(SHIELD_ITEMS, command.itemId) ? command.itemId : null;
-    if (!itemId) return reject(ledger, completed, nowMs, 'invalid_item', 'Unbekannter Schutzschild.');
-    if (!ledger.inventory) return reject(ledger, completed, nowMs, 'no_item', 'Kein Schutzschild im Rucksack.');
+    if (!itemId) return reject(ledger, completed, nowMs, 'invalid_item', 'Unbekannter Feuerring.');
+    if (!ledger.inventory) return reject(ledger, completed, nowMs, 'no_item', 'Kein Feuerring im Rucksack.');
     const shield = SHIELD_ITEMS[itemId];
     const have = ledger.inventory[itemId] || 0;
     if (command.type === 'shield_buy') {
@@ -1412,19 +1413,22 @@ function runEconomyCommand(
       ledger.inventory[itemId] = have + 1;
       return { ledger, response: { ...snapshot(ledger, completed, nowMs), sapphiresSpent: shield.sapphires } };
     }
-    if (have < 1) return reject(ledger, completed, nowMs, 'no_item', 'Kein Schutzschild im Rucksack.');
+    if (have < 1) return reject(ledger, completed, nowMs, 'no_item', 'Kein Feuerring im Rucksack.');
+    const lockedMs = (ledger.shieldLockUntil ?? 0) - nowMs;
+    if (lockedMs > 0) return reject(ledger, completed, nowMs, 'shield_locked', `Nach deinem Angriff kannst du noch ${Math.ceil(lockedMs / 60_000)} Minuten keinen Feuerring aktivieren.`);
     ledger.inventory[itemId] = have - 1;
-    // Ein zweites Schild verlängert die Restzeit
-    ledger.shieldUntil = Math.max(nowMs, ledger.shieldUntil ?? 0) + shield.seconds * 1000;
+    // Ein neuer Ring ersetzt den alten
+    ledger.shieldUntil = nowMs + shield.seconds * 1000;
     return { ledger, response: snapshot(ledger, completed, nowMs) };
   }
 
   // Spähen: geschützte Ziele sind tabu, und wer selbst späht, verliert seinen Schild
   if (command.type === 'shield_spy') {
     if (shieldRemainingMs(ctx.targetShieldUntil, nowMs) > 0) {
-      return reject(ledger, completed, nowMs, 'target_shielded', 'Die Siedlung ist durch einen Feuerwall geschützt.');
+      return reject(ledger, completed, nowMs, 'target_shielded', 'Die Siedlung ist durch einen Feuerring geschützt.');
     }
-    delete ledger.shieldUntil;
+    if (shieldRemainingMs(ledger.shieldUntil, nowMs) > 0 && !command.acceptShieldLoss) return reject(ledger, completed, nowMs, 'shield_warning', SHIELD_WARNING);
+    dropShieldForAttack(ledger, nowMs);
     return { ledger, response: snapshot(ledger, completed, nowMs) };
   }
 

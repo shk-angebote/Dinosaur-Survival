@@ -8,6 +8,7 @@
  */
 import type { SpawnAllowed } from '../shared/worldDinos.ts';
 import { lossFactor } from '../shared/researchTree.ts';
+import { dropShieldForAttack } from '../shared/shieldRules.ts';
 import type { EconomyLedgerDTO, GatherJobDTO } from '../shared/apiTypes.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { getVipRule } from '../shared/vipRules.ts';
@@ -55,6 +56,8 @@ function contest(
   atk: { uid: string; ledger: EconomyLedgerDTO; job: GatherJobDTO },
   def: { uid: string; ledger: EconomyLedgerDTO; job: GatherJobDTO }
 ): boolean {
+  // Auch wer erst bei der Ankunft auf einen Besetzer trifft, greift an
+  dropShieldForAttack(atk.ledger, atMs);
   const atkPower = Math.max(10, atk.job.squadPower);
   const defPower = Math.max(10, def.job.squadPower);
   const attackerWon = atkPower * (0.88 + rand() * 0.24) >= defPower * (0.88 + rand() * 0.24);

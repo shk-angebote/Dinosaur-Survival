@@ -148,6 +148,7 @@ import { nextBossUnlockAt } from './src/shared/bossRules.ts';
 import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
 import { bookRallyReturn, evaluateRallySquad, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
 import { PVP_MIN_BONFIRE } from './src/shared/pvpRules.ts';
+import { dropShieldForAttack, effectiveShieldUntil } from './src/shared/shieldRules.ts';
 import { pvpOverview, pvpReservation, startPvpAttack, startPvpScout, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
 import { villagePoint } from './src/shared/marchRules.ts';
 import type { PvpAttackDTO } from './src/shared/apiTypes.ts';
@@ -426,10 +427,13 @@ async function startServer() {
 
   function settleDinosAndBroadcast(nowMs: number) {
     for (const d of worldStore.settleDinoWorld(nowMs)) broadcast({ type: 'world:spawn_update', payload: dinoToSpawn(d) });
-    for (const x of worldStore.settleNodeWorld(nowMs)) {
+    const nodes = worldStore.settleNodeWorld(nowMs);
+    for (const x of nodes) {
       broadcast({ type: 'world:spawn_update', payload: nodeToSpawn(x) });
       syncNodeOccupant(x, nowMs);
     }
+    // Beim Kampf um eine Stelle kann der Ring des Angreifers erloschen sein
+    if (nodes.length > 0) for (const uid of worldStore.settlements.keys()) broadcastShield(uid);
   }
   // Besetzer der Sammelstellen kommen aus der Server-Rechnung (nicht mehr aus Browser-Meldungen)
   function syncNodeOccupant(x: WorldNodeDTO, nowMs: number) {
@@ -930,7 +934,7 @@ async function startServer() {
       const result = executeEconomyCommand(
         ledger,
         identity.uid,
-        { type, buildingId, itemId, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 120) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds: Array.isArray(body.itemIds) ? body.itemIds.slice(0, 60).filter((x: unknown): x is string => typeof x === 'string').map((x: string) => x.slice(0, 64)) : undefined, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec },
+        { type, buildingId, itemId, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 120) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds: Array.isArray(body.itemIds) ? body.itemIds.slice(0, 60).filter((x: unknown): x is string => typeof x === 'string').map((x: string) => x.slice(0, 64)) : undefined, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec, acceptShieldLoss: (req.body as { acceptShieldLoss?: unknown }).acceptShieldLoss === true },
         {
           vipBuildSpeedPct: Number(body.vipBuildSpeedPct) || 0,
           freeFinishSec: Number(body.freeFinishSec) || 0,
@@ -963,14 +967,8 @@ async function startServer() {
         syncRallyMarches(Date.now());
         shortenPublicMarch(identity.uid, String(body.expeditionId ?? '').slice(0, 120), MARCH_BOOSTS[String(body.itemId)] ?? 0);
       }
-      // Feuerwall auf der Karte für alle aktualisieren
-      if ((type === 'shield_use' || type === 'shield_spy') && result.response.ok) {
-        const own = worldStore.settlements.get(identity.uid);
-        if (own && (own.shieldUntil ?? 0) !== (result.ledger.shieldUntil ?? 0)) {
-          worldStore.upsertSettlement(own);
-          broadcast({ type: 'world:settlement', payload: worldStore.settlements.get(identity.uid)! });
-        }
-      }
+      // Feuerring auf der Karte für alle aktualisieren (entzündet oder durch Angriff erloschen)
+      if (result.response.ok) broadcastShield(identity.uid);
       if (type === 'teleport' && result.response.ok) {
         const moved: WorldSettlementDTO = { ...worldStore.settlements.get(identity.uid)!, ...target, chunkKey: getChunkKey(target.tileX, target.tileY), updatedAt: Date.now() };
         worldStore.upsertSettlement(moved);
@@ -1629,6 +1627,26 @@ async function startServer() {
    * Angreifer kommen am Vulkan (nest = null) oder an einem Nest an: eigene Seite drin → nachfüllen, sonst Kampf.
    * Bucht Verluste, Beute (nur Vulkan) und Postfach-Berichte und meldet den neuen Stand an alle.
    */
+  /** Feuerring auf der Karte für alle aktualisieren. */
+  function broadcastShield(uid: string) {
+    const own = worldStore.settlements.get(uid);
+    const until = effectiveShieldUntil(worldStore.getEconomyLedger(uid)?.shieldUntil, own);
+    if (!own || (own.shieldUntil ?? 0) === until) return;
+    worldStore.upsertSettlement(own);
+    broadcast({ type: 'world:settlement', payload: worldStore.settlements.get(uid)! });
+  }
+
+  /** Vulkankampf (Zitadelle, Nest, auch als Rallye): Ein brennender Ring erlischt. */
+  function dropShieldOf(uid: string) {
+    const ledger = worldStore.getEconomyLedger(uid);
+    if (!ledger) return;
+    const paid = { ...ledger };
+    if (!dropShieldForAttack(paid, Date.now())) return;
+    worldStore.setEconomyLedger(uid, paid);
+    worldStore.schedulePersist();
+    broadcastShield(uid);
+  }
+
   function settleFortress(nest: NestDTO | null, attackers: VolcanoContribution[], leaderUid: string, leaderName: string, capacity: number, nowMs: number) {
     const v = worldStore.volcanoState;
     const fortress = nest ?? v;
@@ -1639,6 +1657,7 @@ async function startServer() {
       if (nest) refillNest(nest, attackers);
       else refillVolcano(v, attackers);
     } else if (attackers.length > 0) {
+      for (const a of attackers) dropShieldOf(a.uid);
       const options = {
         leaderUid,
         side,
@@ -1982,6 +2001,7 @@ async function startServer() {
     }
 
     // Serverseitige Belagerungsschlacht um die Vulkan-Zitadelle
+    dropShieldOf(identity.uid);
     const defenderUid = v.holderUid || null;
     const defenderName = v.holderTribeName || 'Vulkan-Wächter';
     const defenderPower = Math.max(80, v.garrisonPower || VOLCANO_GUARDIAN_POWER);
@@ -3898,14 +3918,6 @@ async function startServer() {
     mail: (uid, mail) => void mailboxes.deliver(uid, mail),
     rand: Math.random,
   };
-  /** Feuerwall auf der Karte für alle aktualisieren. */
-  const broadcastShield = (uid: string) => {
-    const own = worldStore.settlements.get(uid);
-    const until = worldStore.getEconomyLedger(uid)?.shieldUntil ?? 0;
-    if (!own || (own.shieldUntil ?? 0) === until) return;
-    worldStore.upsertSettlement(own);
-    broadcast({ type: 'world:settlement', payload: worldStore.settlements.get(uid)! });
-  };
   /** Trupp auf der Karte: hin zum Ziel oder zurück nach Hause, für alle sichtbar. */
   const publishPvpMarch = (attack: PvpAttackDTO, back: boolean) => {
     // Spähtrupps sehen andere Spieler nicht auf der Karte
@@ -3960,9 +3972,9 @@ async function startServer() {
       res.status(409).json({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.', serverTimeMs: nowMs });
       return;
     }
-    const body = (req.body || {}) as { targetUid?: unknown; heroIds?: unknown; troops?: unknown };
+    const body = (req.body || {}) as { targetUid?: unknown; heroIds?: unknown; troops?: unknown; acceptShieldLoss?: unknown };
     const targetUid = String(body.targetUid ?? '').slice(0, 128);
-    const result = startPvpAttack(pvpContext, { attackerUid: identity.uid, targetUid, heroIds: body.heroIds, troops: body.troops }, nowMs);
+    const result = startPvpAttack(pvpContext, { attackerUid: identity.uid, targetUid, heroIds: body.heroIds, troops: body.troops, acceptShieldLoss: body.acceptShieldLoss === true }, nowMs);
     if (!result.ok) {
       res.status(409).json({ ok: false, code: result.code, error: result.error, serverTimeMs: nowMs });
       return;
@@ -3986,7 +3998,8 @@ async function startServer() {
       return;
     }
     const targetUid = String((req.body as { targetUid?: unknown })?.targetUid ?? '').slice(0, 128);
-    const result = startPvpScout(pvpContext, { attackerUid: identity.uid, targetUid }, nowMs);
+    const acceptShieldLoss = (req.body as { acceptShieldLoss?: unknown })?.acceptShieldLoss === true;
+    const result = startPvpScout(pvpContext, { attackerUid: identity.uid, targetUid, acceptShieldLoss }, nowMs);
     if (!result.ok) {
       res.status(409).json({ ok: false, code: result.code, error: result.error, serverTimeMs: nowMs });
       return;

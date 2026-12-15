@@ -39,7 +39,10 @@ function world() {
 
 test('Spähen: kostet 20 Fleisch, der Bericht zeigt die echten Werte des Ziels', () => {
   const { ctx, ledgers, mails } = world();
-  const r = startPvpScout(ctx, { attackerUid: 'a', targetUid: 'b' }, T0);
+  const unconfirmed = startPvpScout(ctx, { attackerUid: 'a', targetUid: 'b' }, T0);
+  assert.equal(unconfirmed.ok === false && unconfirmed.code, 'shield_warning');
+  assert.equal(ledgers.get('a').shieldUntil, T0 + HOUR);
+  const r = startPvpScout(ctx, { attackerUid: 'a', targetUid: 'b', acceptShieldLoss: true }, T0);
   assert.ok(r.ok);
   assert.equal(ledgers.get('a').pendingDebits.meat, 20);
   assert.equal(ledgers.get('a').shieldUntil, 0, 'wer späht, verliert den Feuerwall');
@@ -85,7 +88,7 @@ test('Spähen: Feuerwall, fehlendes Fleisch und unbekannte Ziele werden abgelehn
 
 test('Spähen: Schild während des Anmarschs, kein Bericht mit Werten', () => {
   const { ctx, ledgers, mails } = world();
-  startPvpScout(ctx, { attackerUid: 'a', targetUid: 'b' }, T0);
+  startPvpScout(ctx, { attackerUid: 'a', targetUid: 'b', acceptShieldLoss: true }, T0);
   ledgers.get('b').shieldUntil = T0 + HOUR;
   tickPvp(ctx, T0 + 55_000);
   assert.equal(mails.length, 1);

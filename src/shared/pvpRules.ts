@@ -36,7 +36,7 @@ export function pvpTargetCheck(o: {
   if (o.attackerBonfire < minBonfire) return no('attacker_protected', 'Angriffe sind erst ab Signalfeuer Stufe 6 möglich.');
   if (o.targetBonfire < minBonfire) return no('target_protected', 'Diese Siedlung steht unter Anfängerschutz.');
   if (o.sameAlliance) return no('same_alliance', 'Allianzmitglieder kannst du nicht angreifen.');
-  if (shieldRemainingMs(o.targetShieldUntil, o.nowMs) > 0) return no('target_shielded', 'Die Siedlung ist durch einen Feuerwall geschützt.');
+  if (shieldRemainingMs(o.targetShieldUntil, o.nowMs) > 0) return no('target_shielded', 'Die Siedlung ist durch einen Feuerring geschützt.');
   return { ok: true };
 }
 

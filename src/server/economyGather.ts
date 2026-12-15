@@ -6,6 +6,7 @@
  *   in der gemeinsamen Sammelstellen-Welt. Die Zusatzbeute wird beim Start gewürfelt.
  * - Rohstoffe und Zusatzbeute werden erst bei `gather_collect` gutgeschrieben, frühestens bei der Rückkehr, genau einmal.
  */
+import { SHIELD_WARNING, dropShieldForAttack, shieldRemainingMs } from '../shared/shieldRules.ts';
 import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
 import type { EconomyLedgerDTO, GatherJobDTO } from '../shared/apiTypes.ts';
 import { TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
@@ -107,7 +108,7 @@ export function startGather(
   ledger: EconomyLedgerDTO,
   nodes: NodeWorld,
   uid: string,
-  req: { marchId?: string; nodeId?: string; heroIds?: unknown; troops?: unknown; travelSec?: number },
+  req: { marchId?: string; nodeId?: string; heroIds?: unknown; troops?: unknown; travelSec?: number; acceptShieldLoss?: boolean },
   nowMs: number,
   rand: () => number,
   reserved?: Reservation
@@ -158,6 +159,11 @@ export function startGather(
     amount: 0, items: bonus.items, xp: bonus.xp,
     startedAt: nowMs, arriveAt, gatherEndsAt: arriveAt, returnAt: arriveAt, travelSec, nodeVersion: node.spawnVersion, resolved: false,
   };
+  // An einer fremd besetzten Stelle wird gekämpft: Das ist ein Angriff auf einen Spieler
+  if (holderActive && node.holder!.uid !== uid) {
+    if (shieldRemainingMs(ledger.shieldUntil, nowMs) > 0 && !req.acceptShieldLoss) return { ok: false, code: 'shield_warning', error: SHIELD_WARNING };
+    dropShieldForAttack(ledger, nowMs);
+  }
   w.gathers.push(job);
   (node.pending ??= []).push({ uid, marchId, arriveAt });
   return { ok: true, job };

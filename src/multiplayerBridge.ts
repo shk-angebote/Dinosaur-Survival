@@ -2111,7 +2111,7 @@ class DinoMultiplayerBridge {
   }
 
   /** Angriff auf eine Siedlung: Der Server prüft, führt den Marsch und rechnet den Kampf. */
-  async attackPlayer(payload: Parameters<typeof postPvpAttack>[0]): Promise<{ ok: boolean; error?: string }> {
+  async attackPlayer(payload: Parameters<typeof postPvpAttack>[0]): Promise<{ ok: boolean; error?: string; code?: string }> {
     await this.requestEconomySync();
     const token = await this.getActiveBearerToken();
     if (!token) return { ok: false };
@@ -2123,12 +2123,12 @@ class DinoMultiplayerBridge {
   }
 
   /** Spähtrupp losschicken; der Server nimmt das Fleisch und schreibt den Bericht. */
-  async scoutPlayer(targetUid: string): Promise<{ ok: boolean; error?: string }> {
+  async scoutPlayer(targetUid: string, acceptShieldLoss = false): Promise<{ ok: boolean; error?: string; code?: string }> {
     await this.requestEconomySync();
     const token = await this.getActiveBearerToken();
     if (!token) return { ok: false };
     try {
-      const res = await postPvpScout({ targetUid }, token);
+      const res = await postPvpScout({ targetUid, ...(acceptShieldLoss ? { acceptShieldLoss: true } : {}) }, token);
       // Die Kosten gleich im Lager zeigen
       if (res.ok) await this.requestEconomySync();
       return res;

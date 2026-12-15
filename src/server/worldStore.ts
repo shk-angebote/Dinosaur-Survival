@@ -1,3 +1,4 @@
+import { effectiveShieldUntil } from '../shared/shieldRules.ts';
 import { spawnAnywhere, type SpawnAllowed } from '../shared/worldDinos.ts';
 import type { AvatarDTO } from '../shared/apiTypes.ts';
 import { sanitizeAvatar } from '../shared/avatarRules.ts';
@@ -521,7 +522,7 @@ export class PersistentWorldStore {
     this.settlements.set(dto.uid, {
       ...dto,
       resetVersion: dto.resetVersion || CLEAN_START_RESET_VERSION,
-      shieldUntil: this.economyLedgers.get(dto.uid)?.shieldUntil ?? 0,
+      shieldUntil: effectiveShieldUntil(this.economyLedgers.get(dto.uid)?.shieldUntil, dto),
     });
     this.schedulePersist();
   }

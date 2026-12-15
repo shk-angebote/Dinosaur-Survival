@@ -139,8 +139,10 @@ export interface EconomyLedgerDTO {
   sapphires?: number;
   /** Gegenstände im Rucksack (M3b). Fehlt bei alten Büchern, dann wird der Bestand einmalig übernommen. */
   inventory?: Record<string, number>;
-  /** Feuerwall-Schutzschild: Ende in Serverzeit (ms). */
+  /** Feuerring: Ende in Serverzeit (ms). */
   shieldUntil?: number;
+  /** Bis dahin lässt sich kein neuer Feuerring aktivieren (nach einem Angriff). */
+  shieldLockUntil?: number;
   /** VIP-Konto (M3c). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
   vip?: VipAccountDTO;
   /** Feuerfürst-Skin ausgewählt; setzt der Server bei jedem Zugriff aus dem Vulkan-Stand. */
@@ -415,6 +417,8 @@ export type EconomyCommandType =
   | 'gear_reforge';
 
 export interface EconomyCommandRequest {
+  /** Bestätigung der Warnung: Der Angriff darf den Feuerring kosten. */
+  acceptShieldLoss?: boolean;
   type: EconomyCommandType;
   /** Nur für teleport. */
   tileX?: number;
@@ -481,6 +485,8 @@ export interface CompletedBuildDTO {
 
 export interface EconomyCommandResponse {
   shieldUntil?: number;
+  /** Bis dahin lässt sich kein neuer Feuerring aktivieren (nach einem Angriff). */
+  shieldLockUntil?: number;
   shopPurchases?: Record<string, number>;
   ok: boolean;
   error?: string;
@@ -641,7 +647,7 @@ export interface WorldSettlementDTO {
   chunkKey: string;
   updatedAt: number;
   resetVersion?: string;
-  /** Feuerwall um die Siedlung bis (Serverzeit, ms). Füllt der Server aus dem Wirtschaftsbuch. */
+  /** Feuerring um die Siedlung bis (Serverzeit, ms). Füllt der Server aus dem Wirtschaftsbuch. */
   shieldUntil?: number;
 }
 

@@ -358,7 +358,15 @@ export function subscribeAllianceRallies(params: {
  * Phase A — Rally starten:
  * Meldet die neue Rally an den Server (status: 'gathering').
  */
+/** Vulkan- und Nest-Rallyes zählen als Angriff auf Spieler-Gebiet: bei brennendem Feuerring erst fragen. */
+async function confirmRingLoss(target: { type?: string } | undefined): Promise<boolean> {
+  if (!target || (target.type !== 'volcano' && target.type !== 'nest')) return true;
+  const guard = (window as unknown as { DinoShield?: { confirmAttack?: () => Promise<boolean> } }).DinoShield;
+  return guard?.confirmAttack ? guard.confirmAttack() : true;
+}
+
 export async function startAllianceRally(input: StartRallyInput): Promise<RallyActionResult> {
+  if (!(await confirmRingLoss(input.target))) return { ok: false, error: '' };
   const cleanTroops = sanitizeRallyTroops(input.troops);
   const totalTroops = sumRallyTroops(cleanTroops);
   if (totalTroops <= 0) {
@@ -439,6 +447,7 @@ export async function startAllianceRally(input: StartRallyInput): Promise<RallyA
  * Meldet den Beitritt an den Server.
  */
 export async function joinAllianceRally(input: JoinRallyInput): Promise<RallyActionResult> {
+  if (!(await confirmRingLoss(input.rally.target))) return { ok: false, error: '' };
   const { rally } = input;
   const cleanTroops = sanitizeRallyTroops(input.troops);
   const joinCount = sumRallyTroops(cleanTroops);

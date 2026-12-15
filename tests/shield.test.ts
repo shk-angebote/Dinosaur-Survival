@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { executeEconomyCommand } from '../src/server/economyCommands.ts';
 import { sanitizeLedger } from '../src/server/economyAuthority.ts';
-import { SHIELD_ITEMS, shieldRemainingMs } from '../src/shared/shieldRules.ts';
+import { SHIELD_ITEMS, shieldRemainingMs, dropShieldForAttack, effectiveShieldUntil } from '../src/shared/shieldRules.ts';
 
 const T0 = 1_800_000_000_000;
 const ledger = (over: Record<string, unknown> = {}) =>
@@ -22,12 +22,13 @@ const ledger = (over: Record<string, unknown> = {}) =>
   }) as any;
 const run = (l: any, command: any, ctx: any = {}, at = T0) => executeEconomyCommand(l, 'u1', command, ctx, at);
 
-test('Sechs Schilde mit Dauer und Preis', () => {
+test('Sieben Feuerringe mit Dauer und Preis', () => {
   assert.deepEqual(
     Object.entries(SHIELD_ITEMS).map(([id, s]) => [id, s.seconds, s.sapphires]),
     [
       ['shield_30m', 1800, 50],
       ['shield_1h', 3600, 80],
+      ['shield_2h', 7200, 130],
       ['shield_8h', 28800, 300],
       ['shield_12h', 43200, 400],
       ['shield_24h', 86400, 600],
@@ -53,7 +54,7 @@ test('Aktivieren: Item weg, Restzeit läuft; ein zweites Schild verlängert', ()
   assert.equal(r.response.shieldUntil, T0 + 3_600_000);
   assert.equal(r.ledger.inventory!.shield_1h, 1);
   const again = run({ ...r.ledger, atMs: T0 + 600_000 }, { type: 'shield_use', itemId: 'shield_1h' }, {}, T0 + 600_000);
-  assert.equal(again.ledger.shieldUntil, T0 + 7_200_000);
+  assert.equal(again.ledger.shieldUntil, T0 + 600_000 + 3_600_000, 'der neue Ring ersetzt den alten');
   assert.equal(run({ ...again.ledger, atMs: T0 }, { type: 'shield_use', itemId: 'shield_1h' }).response.code, 'no_item');
   assert.equal(shieldRemainingMs(T0 + 5000, T0), 5000);
   assert.equal(shieldRemainingMs(T0 - 1, T0), 0);
@@ -65,12 +66,41 @@ test('Spähen: geschütztes Ziel abgelehnt, sonst erlischt der eigene Schild', (
   const blocked = run(own, { type: 'shield_spy' }, { targetShieldUntil: T0 + 1000 });
   assert.equal(blocked.response.code, 'target_shielded');
   assert.equal(blocked.ledger.shieldUntil, T0 + 3_600_000);
-  const ok = run(own, { type: 'shield_spy' }, { targetShieldUntil: T0 - 1 });
+  const warned = run(own, { type: 'shield_spy' }, { targetShieldUntil: T0 - 1 });
+  assert.equal(warned.response.code, 'shield_warning');
+  assert.equal(warned.ledger.shieldUntil, T0 + 3_600_000, 'ohne Bestätigung bleibt der Ring');
+  const ok = run(own, { type: 'shield_spy', acceptShieldLoss: true }, { targetShieldUntil: T0 - 1 });
   assert.equal(ok.response.ok, true);
   assert.equal(ok.response.shieldUntil, 0);
-  assert.equal(ok.ledger.shieldUntil, undefined);
+  assert.ok(!ok.ledger.shieldUntil);
 });
 
 test('Der Schild übersteht Speichern und Laden', () => {
   assert.equal(sanitizeLedger(ledger({ shieldUntil: T0 + 99 }))!.shieldUntil, T0 + 99);
+});
+
+test('Angriff nimmt den aktiven Ring und sperrt 30 Minuten; ohne Ring keine Sperre', () => {
+  const l = { shieldUntil: T0 + 1000 } as { shieldUntil?: number; shieldLockUntil?: number };
+  assert.equal(dropShieldForAttack(l, T0), true);
+  assert.equal(l.shieldUntil, 0);
+  assert.equal(l.shieldLockUntil, T0 + 30 * 60_000);
+  const none = {} as { shieldLockUntil?: number };
+  assert.equal(dropShieldForAttack(none, T0), false);
+  assert.equal(none.shieldLockUntil, undefined);
+});
+
+test('Während der Sperre lässt sich kein Ring aktivieren, danach wieder; die Sperre wird gespeichert', () => {
+  const locked = ledger({ inventory: { shield_1h: 1 }, shieldLockUntil: T0 + 30 * 60_000 });
+  const r = run(locked, { type: 'shield_use', itemId: 'shield_1h' });
+  assert.equal(r.response.code, 'shield_locked');
+  assert.equal(r.ledger.inventory!.shield_1h, 1);
+  const later = run({ ...locked, atMs: T0 + 31 * 60_000 }, { type: 'shield_use', itemId: 'shield_1h' }, {}, T0 + 31 * 60_000);
+  assert.equal(later.response.ok, true);
+  assert.equal(sanitizeLedger(JSON.parse(JSON.stringify(locked)))?.shieldLockUntil, T0 + 30 * 60_000);
+});
+
+test('Im Vulkan-Bereich wirkt der Ring nicht', () => {
+  assert.equal(effectiveShieldUntil(T0, { tileX: 597, tileY: 597 }), 0);
+  assert.equal(effectiveShieldUntil(T0, { tileX: 100, tileY: 100 }), T0);
+  assert.equal(effectiveShieldUntil(undefined, { tileX: 100, tileY: 100 }), 0);
 });

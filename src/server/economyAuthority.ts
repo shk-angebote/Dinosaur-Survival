@@ -209,6 +209,7 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   const inv = sanitizeInventory(r.inventory);
   if (inv) ledger.inventory = inv;
   if (Number.isFinite(Number(r.shieldUntil)) && Number(r.shieldUntil) > 0) ledger.shieldUntil = Number(r.shieldUntil);
+  if (Number.isFinite(Number(r.shieldLockUntil)) && Number(r.shieldLockUntil) > 0) ledger.shieldLockUntil = Number(r.shieldLockUntil);
   const vipS = sanitizeVip(r.vip);
   if (vipS) ledger.vip = vipS;
   const dailyS = sanitizeDaily(r.daily);
@@ -704,6 +705,7 @@ export function reconcileEconomy(
     ...(pendingKept ? { pendingCredits: { ...pendingKept } } : {}),
     ...(debitsKept ? { pendingDebits: { ...debitsKept } } : {}),
     ...(prev.shieldUntil ? { shieldUntil: prev.shieldUntil } : {}),
+    ...(prev.shieldLockUntil ? { shieldLockUntil: prev.shieldLockUntil } : {}),
   };
 
   applyVipInput(ledger);

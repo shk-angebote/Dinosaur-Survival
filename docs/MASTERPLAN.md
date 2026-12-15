@@ -605,6 +605,8 @@ Siedlungen und Allianzgebäude (in offenen Gebieten):
 
 Gebietssperren, Schutz und Restzeit prüft der Server (Serverzeit).
 
+Stand (Dezember 2026): umgesetzt. Server: `shieldRules.ts` (Dauern, Sperre `shieldLockUntil`, Vulkan-Bereich), Befehl `shield_use` ersetzt statt zu addieren, Angriff/Spähen/Sammelstellenkampf/Vulkan/Nest/Rallye nehmen den Ring und sperren 30 Minuten. Browser: Pfeil unter dem Profilbild mit Menü, Warnfenster und Ersetzen-Rückfrage. Der Server verlangt bei PvP, Spähen und Sammelstellen-Angriff die Bestätigung (`acceptShieldLoss`); beim Vulkan, Nest und Rallye warnt der Browser beim Start, der Server nimmt den Ring beim Kampf.
+
 13. CHAT UND SPRACHEN
 
 Das Spiel soll international nutzbar sein.

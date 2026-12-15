@@ -986,14 +986,14 @@ export async function getPvpOverview(bearerToken: string): Promise<{ ok: boolean
 }
 
 export async function postPvpAttack(
-  payload: { targetUid: string; heroIds: string[]; troops: { slinger: number; clubman: number; dinorider: number } },
+  payload: { targetUid: string; heroIds: string[]; troops: { slinger: number; clubman: number; dinorider: number }; acceptShieldLoss?: boolean },
   bearerToken: string
 ): Promise<{ ok: boolean; attack?: { attackId: string; arrivesAt: number; returnsAt: number; defenderName: string }; code?: string; error?: string }> {
   return fetchJson('/api/v1/world/pvp/attack', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
 }
 
 export async function postPvpScout(
-  payload: { targetUid: string },
+  payload: { targetUid: string; acceptShieldLoss?: boolean },
   bearerToken: string
 ): Promise<{ ok: boolean; attack?: { attackId: string; arrivesAt: number; returnsAt: number; defenderName: string }; code?: string; error?: string }> {
   return fetchJson('/api/v1/world/pvp/scout', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);

@@ -48,10 +48,13 @@ const code = (r: ReturnType<typeof startPvpAttack>) => (r.ok ? 'ok' : r.code);
 test('Start: Truppen sind gebunden, das eigene Schild erlischt', () => {
   const { ctx, ledgers } = world();
   ledgers.get('a').shieldUntil = T0 + HOUR;
-  const r = attack(ctx);
+  assert.equal(code(attack(ctx)), 'shield_warning', 'mit aktivem Ring erst nach Bestätigung');
+  assert.equal(ledgers.get('a').shieldUntil, T0 + HOUR);
+  const r = startPvpAttack(ctx, { attackerUid: 'a', targetUid: 'b', heroIds: [], troops: { slinger: 300, clubman: 0, dinorider: 0 }, acceptShieldLoss: true }, T0);
   assert.ok(r.ok);
   assert.equal(r.attack.arrivesAt, T0 + 60_000);
   assert.equal(ledgers.get('a').shieldUntil, 0);
+  assert.equal(ledgers.get('a').shieldLockUntil, T0 + 30 * 60_000);
   assert.equal(pvpReservation(ctx.attacks.values(), 'a').troops.slinger, 300);
   assert.equal(pvpReservation(ctx.attacks.values(), 'b').troops.slinger, 0);
   assert.equal(code(attack(ctx, 1)), 'invalid_troops', 'dieselben Soldaten gehen nicht zweimal los');
@@ -168,4 +171,22 @@ test('Abzug kommt genau einmal an, auch wenn der Spieler gleichzeitig etwas ausg
   assert.equal(r.ledger.resources.meat, 5000);
   assert.equal(r.response.corrections.meat, -2000);
   assert.equal(r.ledger.pendingDebits, undefined);
+});
+
+test('Ein Ring schützt ein Lager im Vulkan-Bereich nicht', () => {
+  const { ctx, ledgers, settlements } = world();
+  ledgers.get('b').shieldUntil = T0 + HOUR;
+  assert.equal(code(attack(ctx)), 'target_shielded');
+  settlements.set('b', { tileX: 597, tileY: 597, tribeName: 'Opfer' });
+  assert.equal(code(attack(ctx)), 'ok');
+});
+
+test('Ein unterwegs neu aktivierter Ring erlischt, wenn der Trupp zuschlägt', () => {
+  const { ctx, ledgers } = world();
+  assert.ok(attack(ctx).ok);
+  ledgers.get('a').shieldUntil = T0 + HOUR;
+  const tick = tickPvp(ctx, T0 + 60_000);
+  assert.equal(ledgers.get('a').shieldUntil, 0);
+  assert.equal(ledgers.get('a').shieldLockUntil, T0 + 60_000 + 30 * 60_000);
+  assert.ok(tick.shielded.includes('a'), 'die Karte wird für den Angreifer aktualisiert');
 });

@@ -311,3 +311,34 @@ test('Eigener Trupp: wartet ein fertiger, noch nicht abgeholter Trupp an der Ste
   assert.equal(w.cmd('a', start({ expeditionId: 'g2', targetId: 'stone_se', huntTroops: { slinger: 5 } }), j.arriveAt + 1000).code, 'node_own_busy', 'sammelt noch');
   assert.equal(w.cmd('a', start({ expeditionId: 'g2', targetId: 'stone_se', huntTroops: { slinger: 5 } }), j.gatherEndsAt + 1000).ok, true, 'fertig, nur noch nicht abgeholt');
 });
+
+test('Feuerring: Sammeln an einer besetzten Stelle ist ein Angriff, an einer freien nicht', () => {
+  const w = world('a', 'b');
+  w.books.get('b')!.shieldUntil = T0 + 3_600_000;
+  w.cmd('a', start({ targetId: 'stone_se', huntTroops: { slinger: 90 } }));
+  w.settle(T0 + 1000 + 60_000, lowRoll);
+  const at = T0 + 1000 + 61_000;
+  const attack = start({ expeditionId: 'gb', targetId: 'stone_se', huntTroops: { slinger: 5 }, travelSec: 120 });
+  assert.equal(w.cmd('b', attack, at).code, 'shield_warning');
+  assert.equal(w.books.get('b')!.shieldUntil, T0 + 3_600_000);
+  assert.equal(w.cmd('b', { ...attack, acceptShieldLoss: true }, at).ok, true);
+  assert.equal(w.books.get('b')!.shieldUntil, 0);
+  assert.equal(w.books.get('b')!.shieldLockUntil, at + 30 * 60_000);
+  // Freie Stelle: kein Angriff, der Ring bleibt
+  w.books.get('a')!.shieldUntil = T0 + 3_600_000;
+  assert.equal(w.cmd('a', start({ expeditionId: 'g2', targetId: 'wood_south', huntTroops: { slinger: 5 } }), at).ok, true);
+  assert.equal(w.books.get('a')!.shieldUntil, T0 + 3_600_000);
+});
+
+test('Feuerring: Kommt es erst bei der Ankunft zum Kampf, erlischt der Ring des Angreifers dann', () => {
+  const w = world('a', 'b');
+  w.books.get('b')!.shieldUntil = T0 + 3_600_000;
+  w.cmd('a', start({ targetId: 'stone_se', huntTroops: { slinger: 90 } }));
+  assert.equal(w.cmd('b', start({ expeditionId: 'gb', targetId: 'stone_se', huntTroops: { slinger: 5 }, travelSec: 120 })).ok, true);
+  w.settle(T0 + 1000 + 60_000, lowRoll);
+  assert.equal(w.books.get('b')!.shieldUntil, T0 + 3_600_000, 'unterwegs brennt er noch');
+  w.settle(T0 + 1000 + 120_000, lowRoll);
+  assert.equal(w.books.get('b')!.shieldUntil, 0);
+  assert.equal(w.books.get('b')!.shieldLockUntil, T0 + 1000 + 120_000 + 30 * 60_000);
+  assert.equal(w.books.get('a')!.shieldLockUntil, undefined, 'der Verteidiger verliert nichts');
+});
