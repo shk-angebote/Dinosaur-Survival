@@ -91,3 +91,9 @@ test('WebSocket: Verbindungsgrenze pro Adresse und Nachrichten pro Zeitfenster',
   t = 10_001;
   assert.equal(budget(), true);
 });
+
+test('Die Trupp-Befehle an Bauwerken haben ein eigenes Anfragelimit', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(src, /app\.use\('\/api\/v1\/alliances\/construction',\s*onlyPost\(createRateLimiter\(/);
+});
