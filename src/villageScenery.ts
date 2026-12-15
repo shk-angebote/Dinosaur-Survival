@@ -3,6 +3,7 @@
  * und ein rauchender Vulkan im Norden. Alles aus einfachen Formen, ohne Modelle und Bilddateien.
  */
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { distanceToPath, groundPaths, type GroundSpot } from './villageGround';
 
 export const VOLCANO = { x: -7.6, z: -21.4, radius: 5, height: 4.6 };
@@ -215,8 +216,7 @@ export function buildVillageScenery(spots: GroundSpot[], detailed: boolean): THR
   const leaf = new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide });
   // Palmfarne: Stamm und Krone
   const trunk = new THREE.CylinderGeometry(0.16, 0.3, 2.4, 6);
-  group.add(
-    instanced(
+  const trunkMesh = instanced(
       trunk,
       new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }),
       trees,
@@ -226,8 +226,8 @@ export function buildVillageScenery(spots: GroundSpot[], detailed: boolean): THR
         d.scale.setScalar(p.scale);
       },
       (p, c) => c.setHSL(0.07, 0.4, 0.2 + p.shade * 0.08, THREE.SRGBColorSpace)
-    ),
-    instanced(
+    );
+  const crownMesh = instanced(
       frondGeometry(9, 2.1, 1.3, 1.9, 0.34),
       leaf,
       trees,
@@ -237,7 +237,10 @@ export function buildVillageScenery(spots: GroundSpot[], detailed: boolean): THR
         d.scale.setScalar(p.scale);
       },
       (p, c) => c.setHSL(0.24 + p.shade * 0.08, 0.45, 0.24 + p.shade * 0.1, THREE.SRGBColorSpace)
-    ),
+    );
+  group.add(
+    trunkMesh,
+    crownMesh,
     instanced(
       frondGeometry(8, 0.95, 0.9, 0.75, 0.15),
       leaf,
@@ -262,5 +265,75 @@ export function buildVillageScenery(spots: GroundSpot[], detailed: boolean): THR
       (p, c) => (p.shade > 0.65 ? c.setHSL(0.22, 0.3, 0.28, THREE.SRGBColorSpace) : c.setHSL(0.07, 0.12, 0.25 + p.shade * 0.18, THREE.SRGBColorSpace))
     )
   );
+  void upgradeTreesToModel(group, [trunkMesh, crownMesh], trees);
   return group;
+}
+
+/** Palmen-Modell (Datei public/assets/models/scenery/palme.glb), Höhe der Palme in Spielmetern. */
+const PALM_HEIGHT = 3.6;
+
+/**
+ * Ersetzt die einfachen Palmen durch das Modell, sobald es geladen ist. Schlägt das Laden fehl
+ * (Datei fehlt, kein Netz), bleiben die einfachen Palmen stehen.
+ */
+async function upgradeTreesToModel(group: THREE.Group, simple: THREE.Object3D[], trees: SceneryPlace[]): Promise<void> {
+  const loader = new GLTFLoader();
+  let gltf: Awaited<ReturnType<GLTFLoader['loadAsync']>> | null = null;
+  for (const prefix of ['./', '/']) {
+    try {
+      gltf = await loader.loadAsync(prefix + 'assets/models/scenery/palme.glb');
+      break;
+    } catch {
+      // nächsten Pfad versuchen
+    }
+  }
+  if (!gltf || !group.parent) return;
+  try {
+    gltf.scene.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(gltf.scene);
+    const size = box.getSize(new THREE.Vector3());
+    if (!(size.y > 0)) return;
+    const k = PALM_HEIGHT / size.y;
+    const center = box.getCenter(new THREE.Vector3());
+    // Fuß der Palme auf Höhe 0, Stamm in die Mitte
+    const fit = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(-center.x, -box.min.y, -center.z));
+    const meshes: THREE.InstancedMesh[] = [];
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    gltf.scene.traverse((o) => {
+      const src = o as THREE.Mesh;
+      if (!src.isMesh) return;
+      const old = src.material as THREE.MeshStandardMaterial;
+      const geo = src.geometry.clone();
+      geo.applyMatrix4(src.matrixWorld);
+      geo.applyMatrix4(fit);
+      const mat = new THREE.MeshStandardMaterial({ map: old.map, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
+      // Blätter: das Modell ist über eine Leuchtkarte aufgehellt, hier dosiert übernommen
+      if (old.emissiveMap) {
+        mat.emissive.set(0xffffff);
+        mat.emissiveMap = old.emissiveMap;
+        mat.emissiveIntensity = 0.75;
+      }
+      const inst = new THREE.InstancedMesh(geo, mat, trees.length);
+      trees.forEach((p, i) => {
+        dummy.position.set(p.x, 0, p.z);
+        dummy.rotation.set(0, p.rot, 0);
+        dummy.scale.setScalar(p.scale);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+        inst.setColorAt(i, color.setScalar(0.82 + p.shade * 0.18));
+      });
+      inst.castShadow = true;
+      inst.receiveShadow = true;
+      meshes.push(inst);
+    });
+    if (!meshes.length) return;
+    group.add(...meshes);
+    for (const m of simple) {
+      group.remove(m);
+      (m as THREE.Mesh).geometry.dispose();
+    }
+  } catch {
+    // einfache Palmen bleiben
+  }
 }
