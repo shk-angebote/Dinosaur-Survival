@@ -19,7 +19,7 @@ import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules';
 import { rallyTroopDelta } from '../shared/rallyReturn';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
-import { advanceConstruction, progressPct } from '../shared/allianceConstruction';
+import { advanceConstruction, buildersInside, progressPct, remainingMs, soldierCount } from '../shared/allianceConstruction';
 import { checkAllianceField, fogHalfSize, isPointOpen, isZoneOpen, zoneOfArea } from '../shared/worldZones';
 import { fetchWorldZones } from '../services/gameApiClient';
 import { CAVE_AREAS } from '../shared/caveSpots';
@@ -17626,6 +17626,18 @@ export function initGameRuntime(hooks = {}) {
                 fieldSize: ALLIANCE_HQ_FIELD_SIZE
               });
             }
+            if (ali.construction) {
+              allianceStructures.push({
+                id: `con:${ali.allianceId}|${ali.construction.id}`,
+                kind: 'totem',
+                allianceId: ali.allianceId,
+                tag: ali.tag,
+                color: col,
+                wx: Number(ali.construction.tileX) + 0.5,
+                wy: Number(ali.construction.tileY) + 0.5,
+                fieldSize: ali.construction.kind === 'totem' ? ALLIANCE_FIELD_SIZE : ALLIANCE_HQ_FIELD_SIZE
+              });
+            }
             if (ali.hq2) {
               allianceStructures.push({
                 id: `hq2:${ali.allianceId}`,
@@ -18142,6 +18154,7 @@ export function initGameRuntime(hooks = {}) {
               markersHtml += `
                 <button
                   class="wm-node is-ali-totem ${isOwnAli ? 'is-own' : ''}"
+                  data-wm-ali-totem="con:${escapeHtmlMp(ali.allianceId)}|${escapeHtmlMp(con.id)}"
                   data-wx="${(Number(con.tileX) + 0.5).toFixed(2)}"
                   data-wy="${(Number(con.tileY) + 0.5).toFixed(2)}"
                   data-y-off="11"
@@ -18735,7 +18748,61 @@ export function initGameRuntime(hooks = {}) {
           renderSheet();
         }
 
+        function renderConstructionSheet(refId) {
+          const aliId = String(refId).slice(4).split('|')[0];
+          const ali = (mpWorld.alliances || []).find((a) => a.allianceId === aliId);
+          const con = ali && ali.construction;
+          if (!ali || !con) {
+            closeSheet();
+            return;
+          }
+          const myAli = getMyAllianceLive();
+          const isOwn = Boolean(myAli && myAli.allianceId === ali.allianceId);
+          const now = gameNow();
+          const view = { ...con, builders: (con.builders || []).map((b) => ({ ...b })) };
+          advanceConstruction(view, now, con.speed || 1);
+          const inside = soldierCount(buildersInside(view, now));
+          const all = soldierCount(buildersInside(view, Infinity));
+          const left = remainingMs(view, now, con.speed || 1);
+          const leftText = Number.isFinite(left) ? fmtDurationDe(Math.ceil(left / 1000)) : '–';
+          const kindLabel = con.kind === 'hq' ? 'Hauptstützpunkt' : con.kind === 'hq2' ? 'Zweites Hauptquartier' : 'Totempfahl';
+          const size = con.kind === 'totem' ? ALLIANCE_FIELD_SIZE : ALLIANCE_HQ_FIELD_SIZE;
+          document.getElementById('sheetTitle').textContent = `[${ali.tag}] Baustelle`;
+          document.getElementById('sheetSub').textContent = `${ali.name} · ${size}×${size} Gebietsfeld · [X: ${con.tileX}, Y: ${con.tileY}]`;
+          const full = con.capacity != null && all >= con.capacity;
+          const avail = { slinger: getAvailableTroopCount('slinger'), clubman: getAvailableTroopCount('clubman'), dinorider: getAvailableTroopCount('dinorider') };
+          const unit = (key, label) => `
+            <label style="display:flex; flex-direction:column; font-size:12px; gap:2px;">
+              ${label} (${fmtNum(avail[key])})
+              <input type="number" min="0" max="${avail[key]}" data-con-troop="${key}" style="width:92px;" />
+            </label>`;
+          document.getElementById('sheetBody').innerHTML = `
+            <div class="stat-grid">
+              <div class="stat-box"><div class="stat-label">Baustelle</div><div class="stat-value">${kindLabel}</div></div>
+              <div class="stat-box"><div class="stat-label">Fortschritt</div><div class="stat-value mono">${progressPct(view)} %</div></div>
+              <div class="stat-box"><div class="stat-label">Restzeit</div><div class="stat-value mono">${leftText}</div></div>
+              <div class="stat-box"><div class="stat-label">Soldaten vor Ort</div><div class="stat-value mono">${fmtNum(inside)} / ${fmtNum(all)}</div></div>
+              <div class="stat-box"><div class="stat-label">Höchstzahl</div><div class="stat-value mono">${con.capacity != null ? fmtNum(con.capacity) : '–'}</div></div>
+            </div>
+            <div class="stat-box" style="height:10px; padding:0; overflow:hidden;"><div style="width:${progressPct(view)}%; height:100%; background:#4ade80;"></div></div>
+            ${
+              isOwn && !full
+                ? `<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
+                    ${unit('slinger', 'Steinschleuderer')}${unit('clubman', 'Keulenkämpfer')}${unit('dinorider', 'Dino-Reiter')}
+                    <button class="btn-primary" data-con-send="1">Soldaten schicken</button>
+                  </div>`
+                : full && isOwn
+                ? '<div class="stat-box" style="font-size:12px;">Die Baustelle ist voll.</div>'
+                : ''
+            }
+          `;
+        }
+
         function renderAllianceStructureSheet(kind, refId) {
+          if (String(refId).startsWith('con:')) {
+            renderConstructionSheet(refId);
+            return;
+          }
           const isHq = kind === 'hq';
           let ali = null;
           let struct = null;
@@ -24308,6 +24375,25 @@ export function initGameRuntime(hooks = {}) {
           const sheetBodyEl = document.getElementById('sheetBody');
           if (sheetBodyEl) {
             sheetBodyEl.addEventListener('click', (e) => {
+              const conSend = e.target.closest('[data-con-send]');
+              if (conSend) {
+                const troops = { slinger: 0, clubman: 0, dinorider: 0 };
+                sheetBodyEl.querySelectorAll('[data-con-troop]').forEach((inp) => {
+                  troops[inp.dataset.conTroop] = Math.max(0, Math.floor(Number(inp.value) || 0));
+                });
+                conSend.disabled = true;
+                Promise.resolve(window.DinoMultiplayer && window.DinoMultiplayer.sendConstructionTroops(troops)).then((res) => {
+                  if (!res || !res.ok) {
+                    SoundFX.play('error');
+                    showFogNotice((res && res.error) || 'Soldaten konnten nicht geschickt werden.');
+                    conSend.disabled = false;
+                    return;
+                  }
+                  showFogNotice('Soldaten sind unterwegs zur Baustelle.');
+                  renderSheet();
+                });
+                return;
+              }
               const placeBtn = e.target.closest('[data-ali-place-from-sheet]');
               if (placeBtn) {
                 const [kind, sx, sy] = String(placeBtn.dataset.aliPlaceFromSheet || '').split('|');

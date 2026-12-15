@@ -209,6 +209,11 @@ Baustelle für das zweite Hauptquartier bei [{num}, {num2}] angelegt! Schickt So
 Baustelle für den Hauptstützpunkt bei [{num}, {num2}] angelegt! Schickt Soldaten (Allianz → Lager & Gebiet), damit er schneller fertig wird.|Construction site for the headquarters at [{num}, {num2}] started! Send soldiers (Alliance → Storage & Territory) to finish it faster.|Karargâh için [{num}, {num2}] konumunda inşaat başlatıldı! Daha hızlı bitmesi için asker gönderin (İttifak → Depo ve Bölge).|Chantier du QG lancé en [{num}, {num2}] ! Envoyez des soldats (Alliance → Entrepôt et territoire) pour l’achever plus vite.|Założono plac budowy kwatery w [{num}, {num2}]! Wyślijcie żołnierzy (Sojusz → Magazyn i teren), by ukończyć ją szybciej.|Bouwplaats voor het HK op [{num}, {num2}] aangelegd! Stuur soldaten (Alliantie → Opslag & gebied) om sneller klaar te zijn.|[{num}, {num2}]에 본부 공사를 시작했습니다! 병사를 보내 (연맹 → 창고 및 영토) 더 빨리 완성하세요.|已在[{num}, {num2}]开始建造总部！请派出士兵（联盟→仓库与领地）以加快完工。
 [{name}] Baustelle {num} %|[{name}] Construction {num}%|[{name}] İnşaat %{num}|[{name}] Chantier {num} %|[{name}] Budowa {num}%|[{name}] Bouwplaats {num}%|[{name}] 공사 {num}%|[{name}] 工地 {num}%
 Nicht angemeldet.|Not signed in.|Giriş yapılmadı.|Non connecté.|Nie zalogowano.|Niet aangemeld.|로그인되지 않았습니다.|未登录。
+Fortschritt|Progress|İlerleme|Progression|Postęp|Voortgang|진행|进度
+Restzeit|Time left|Kalan süre|Temps restant|Pozostały czas|Resterende tijd|남은 시간|剩余时间
+[{name}] Baustelle|[{name}] Construction site|[{name}] İnşaat alanı|[{name}] Chantier|[{name}] Plac budowy|[{name}] Bouwplaats|[{name}] 공사장|[{name}] 工地
+{num} / {num2} (Höchstzahl {num3})|{num} / {num2} (maximum {num3})|{num} / {num2} (üst sınır {num3})|{num} / {num2} (maximum {num3})|{num} / {num2} (maksimum {num3})|{num} / {num2} (maximum {num3})|{num} / {num2} (최대 {num3})|{num} / {num2}（上限{num3}）
+{num} / {num2}|{num} / {num2}|{num} / {num2}|{num} / {num2}|{num} / {num2}|{num} / {num2}|{num} / {num2}|{num} / {num2}
 `;
 
 export const ALLIANCE_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));
