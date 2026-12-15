@@ -28,6 +28,8 @@ export interface WorldPersistence {
   /** Gibt null zurück, wenn keine gespeicherte Welt existiert. Wirft nur bei einem nicht lösbaren Fehler. */
   load(): LoadedWorldData | null;
   save(raw: string): void;
+  /** Optional: speichert den Weltstand als Objekt. Der Tabellen-Speicher schreibt damit nur Geändertes. */
+  saveSnapshot?(snapshot: Record<string, unknown>): void;
   /** Legt sofort ein Backup des aktuellen Hauptstands an (falls gültig). */
   snapshotNow(): void;
 }

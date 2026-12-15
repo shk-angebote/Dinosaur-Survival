@@ -40,14 +40,14 @@ test('SQLite: Speichern und Laden über neue Instanz, Stand bleibt erhalten', ()
   assert.equal(JSON.parse(loaded!.raw).a, 1);
 });
 
-test('SQLite: zweites Speichern überschreibt den Stand, es bleibt genau ein Eintrag', () => {
+test('SQLite: zweites Speichern überschreibt den Stand, nichts bleibt doppelt', () => {
   const dir = tempDir();
   const p = new SqliteWorldPersistence(dir, { now: () => START });
   p.save(JSON.stringify({ a: 1 }));
   p.save(JSON.stringify({ a: 2 }));
   assert.equal(JSON.parse(new SqliteWorldPersistence(dir).load()!.raw).a, 2);
   const db = new DatabaseSync(path.join(dir, 'world.db'));
-  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM world').get() as { n: number }).n, 1);
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM kv WHERE key = ?').get('a') as { n: number }).n, 1);
   db.close();
 });
 
@@ -71,21 +71,25 @@ test('SQLite: defekte alte Weltdatei wird nicht übernommen und nicht gelöscht'
   assert.equal(fs.readFileSync(path.join(dir, 'world-state.json'), 'utf8'), '{kaputt');
 });
 
-test('SQLite: defekter Datenbankeintrag wird aufgehoben, Wiederherstellung aus dem neuesten Backup', () => {
+test('SQLite: defekter Gesamtstand einer Stufe-1-Datenbank wird nicht übernommen, Wiederherstellung aus dem neuesten Backup', () => {
   const dir = tempDir();
-  const p = new SqliteWorldPersistence(dir, { now: () => START });
-  p.save(JSON.stringify({ stand: 'gut' }));
-  p.snapshotNow();
+  // Ein gültiges Backup anlegen (über eine normale Datenbank), dann eine Stufe-1-Datenbank mit defektem Eintrag bauen.
+  const first = new SqliteWorldPersistence(dir, { now: () => START });
+  first.save(JSON.stringify({ stand: 'gut' }));
+  first.snapshotNow();
+  first.close();
+  fs.rmSync(path.join(dir, 'world.db'));
   const db = new DatabaseSync(path.join(dir, 'world.db'));
-  db.prepare('UPDATE world SET json = ?').run('{kaputt');
+  db.exec('CREATE TABLE world (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL, saved_at INTEGER NOT NULL)');
+  db.prepare('INSERT INTO world (id, json, saved_at) VALUES (1, ?, ?)').run('{kaputt', START);
   db.close();
   const loaded = quiet(() => new SqliteWorldPersistence(dir, { now: () => START + 1000 }).load());
   assert.equal(loaded?.source, 'backup');
   assert.equal(JSON.parse(loaded!.raw).stand, 'gut');
   const db2 = new DatabaseSync(path.join(dir, 'world.db'));
-  const q = db2.prepare('SELECT COUNT(*) AS n FROM quarantine').get() as { n: number };
+  const row = db2.prepare('SELECT json FROM world WHERE id = 1').get() as { json: string };
   db2.close();
-  assert.equal(q.n, 1, 'der defekte Eintrag muss aufgehoben sein');
+  assert.equal(row.json, '{kaputt', 'der defekte Eintrag darf nicht gelöscht werden');
 });
 
 test('SQLite: Backups höchstens alle 30 Minuten und nur die letzten BACKUP_KEEP_COUNT', () => {

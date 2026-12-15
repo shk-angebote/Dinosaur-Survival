@@ -120,9 +120,9 @@ Dein Geschenkcode „BASALT2026“ wurde erfolgreich bestätigt!\n\n
 Deine Märsche ziehen als Rudel aus drei gepanzerten Säbelzahntigern im Galopp über die Weltkarte.
 Der Kaldera-Schild blockiert den Angriff.
 Der Kaldera-Schild ist aktiv! Nächster Server-Kampf in 5.
+Der Server startet nicht, damit nichts überschrieben wird. Bitte data/world.db sichern und ein Backup aus data/backups einspielen.
 Der Spielserver ist gerade nicht erreichbar. Ohne ihn gibt es keine
 Der Sturm zieht ab — die vulkanische Nacht beruhigt sich.
-Der defekte Welt-Eintrag konnte nicht beiseitegelegt werden (5).
 Der unangefochtene Herrscher des Vulkantals. Nur voll ausgerüstete Helden aller drei Klassen mit einer starken Armee bezwingen ihn.
 Derzeit gibt es keine verletzten Einheiten.
 Derzeit läuft keine Heilung im Krankenzelt.
@@ -130,6 +130,7 @@ Derzeit ruhen keine gefallenen Einheiten auf dem Friedhof.
 Dicht gegerbte Felle isolieren Hütten und Kleidung, sodass Kälteeinbrüche und schwache Glut den Stamm kaum noch schwächen.
 Dicke Rückenplatten-Rüstung
 Die Welt-Datenbank 5 konnte nicht geöffnet werden (5).
+Die Welt-Datenbank ist beschädigt: 5 enthält ungültigen Text.
 Die Weltdatei ist defekt und konnte nicht beiseitegelegt werden (5).
 Die klassische Glut-&-Basalt-Darstellung für deine Marschtrupps und Marschlinien auf der Weltkarte.
 Diese Ausrüstung ist bereits auf Level 1 (Lv. 1).
@@ -465,10 +466,11 @@ Zähmt gepanzerte Urzeit-Reittiere als schwere Tank-Einheiten mit gewaltiger Kam
 [WorldStore] Alte Weltdatei ist leer oder defekt und wurde nicht übernommen. Sie bleibt unverändert liegen.
 [WorldStore] Alte Weltdatei nicht lesbar:
 [WorldStore] Alte Weltdatei wurde in die Datenbank übernommen (die Datei bleibt unverändert liegen).
+[WorldStore] Der Gesamtstand der Stufe-1-Datenbank ist defekt. Er bleibt unverändert liegen.
 [WorldStore] Hauptdatei nicht lesbar:
 [WorldStore] Kein gültiges Backup gefunden, starte mit einer frischen Welt.
 [WorldStore] Laden fehlgeschlagen, starte mit leerem Weltstand:
-[WorldStore] Welt-Eintrag in der Datenbank war defekt und wurde in die Tabelle quarantine verschoben.
+[WorldStore] Welt wurde aus dem Gesamtstand in Tabellen verteilt (die alte Zeile bleibt als Sicherheitskopie liegen).
 [WorldStore] Weltdatei war leer oder defekt. Sie wurde aufgehoben als 5.
 \n Tippe oder ziehe das 25×25 Allianz-Gebietsfeld auf der Karte · umschlossene Allianz-Sammelstellen sammeln automatisch fürs Allianz-Lager.\n
 \n Ziehe die 6×6-Vorschau über das Raster oder tippe ein Ziel an · Karte bleibt verschieb- &amp; zoombar.\n

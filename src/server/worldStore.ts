@@ -524,7 +524,8 @@ export class PersistentWorldStore {
         economyLedgers: ledgersObj,
         avatars: Object.fromEntries(this.avatars),
       };
-      this.persistence.save(JSON.stringify(payload));
+      if (this.persistence.saveSnapshot) this.persistence.saveSnapshot(payload as unknown as Record<string, unknown>);
+      else this.persistence.save(JSON.stringify(payload));
     } catch (err) {
       console.error('[WorldStore] Speichern fehlgeschlagen:', err);
     }
