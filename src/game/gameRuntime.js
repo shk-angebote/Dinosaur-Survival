@@ -19,7 +19,7 @@ import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules';
 import { rallyTroopDelta } from '../shared/rallyReturn';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
-import { advanceConstruction, buildersInside, progressPct, remainingMs, soldierCount } from '../shared/allianceConstruction';
+import { CONSTRUCTION_WORK, advanceConstruction, buildersInside, builderReservation, constructionHp, progressPct, remainingMs, soldierCount } from '../shared/allianceConstruction';
 import { checkAllianceField, fogHalfSize, isPointOpen, isZoneOpen, zoneOfArea } from '../shared/worldZones';
 import { fetchWorldZones } from '../services/gameApiClient';
 import { CAVE_AREAS } from '../shared/caveSpots';
@@ -6917,8 +6917,18 @@ export function initGameRuntime(hooks = {}) {
 
         // getDinoCombatPower imported from ./worldHuntAndCombat
 
+        /** Helden und Soldaten, die an Baustellen und in Besatzungen der eigenen Allianz gebunden sind (der Server führt das Buch). */
+        function getConstructionBound() {
+          const my = getMyAllianceLive();
+          const uid = mpWorld.session ? mpWorld.session.uid : null;
+          if (!my || !uid) return { heroIds: [], troops: { slinger: 0, clubman: 0, dinorider: 0 } };
+          return builderReservation([my], uid, gameNow());
+        }
+
         function getDeployedHeroIds() {
-          return calcDeployedHeroIds(state);
+          const set = calcDeployedHeroIds(state);
+          for (const id of getConstructionBound().heroIds) set.add(id);
+          return set;
         }
 
         function getDeployedTroops() {
@@ -6926,7 +6936,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function getAvailableTroopCount(troopType) {
-          return calcAvailableTroopCount(state, troopType);
+          return Math.max(0, calcAvailableTroopCount(state, troopType) - (getConstructionBound().troops[troopType] || 0));
         }
 
         function getActiveMarchForDino(dinoId) {
@@ -18748,53 +18758,188 @@ export function initGameRuntime(hooks = {}) {
           renderSheet();
         }
 
+        /* --- Trupps an Allianz-Bauwerken: Entwurf, Liste, Zurückrufen --- */
+        let conDraft = { open: false, heroIds: [], troops: { slinger: 0, clubman: 0, dinorider: 0 } };
+
+        function conDraftLimit(capLeft) {
+          const base = getDraftMarchLimit(conDraft.heroIds);
+          return capLeft == null ? base : Math.max(0, Math.min(base, capLeft));
+        }
+
+        function conDraftRoom(type, capLeft) {
+          const others = Object.keys(TROOP_DEFS).reduce((sum, k) => (k === type ? sum : sum + (conDraft.troops[k] || 0)), 0);
+          return Math.max(0, Math.min(getAvailableTroopCount(type), conDraftLimit(capLeft) - others));
+        }
+
+        function openConDraft() {
+          const busy = getDeployedHeroIds();
+          const best = HEROES_LIST.filter((h) => state.heroes && state.heroes[h.id] && state.heroes[h.id].unlocked && !busy.has(h.id))
+            .sort((x, y) => getHeroPower(y, state.heroes[y.id]) - getHeroPower(x, state.heroes[x.id]))
+            .slice(0, 3)
+            .map((h) => h.id);
+          conDraft = { open: true, heroIds: best, troops: { slinger: 0, clubman: 0, dinorider: 0 } };
+        }
+
+        function squadStatusText(sq, now) {
+          return sq.arriveAt > now ? `marschiert · noch ${fmtDurationDe(Math.ceil((sq.arriveAt - now) / 1000))}` : 'vor Ort';
+        }
+
+        function heroNamesOf(ids) {
+          return (ids || []).map((id) => (HEROES_LIST.find((h) => h.id === id) || { name: id }).name.split(' ')[0]).join(', ');
+        }
+
+        /** Liste der Trupps eines Bauwerks mit Zurückrufen (eigener) und Ausweisen (R4/R5). */
+        function renderSquadList(ali, target, squads) {
+          const myUid = mpWorld.session ? mpWorld.session.uid : null;
+          const myAli = getMyAllianceLive();
+          const me = myAli && (myAli.members || []).find((m) => m.uid === myUid);
+          const canManage = Boolean(me && me.rank >= 4 && myAli.allianceId === ali.allianceId);
+          const now = gameNow();
+          const rows = (squads || [])
+            .map((sq) => {
+              const soldiers = soldierCount(sq.troops);
+              const mine = sq.uid === myUid;
+              const heroes = (sq.heroIds || []).length ? heroNamesOf(sq.heroIds) : 'ohne Helden';
+              return `
+                <div class="stat-box" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <div>
+                    <div style="font-weight:700;">${escapeHtmlMp(sq.name || '?')}</div>
+                    <div class="mono" style="font-size:11px; color:var(--text-secondary);">${fmtNum(soldiers)} Soldaten · ${escapeHtmlMp(heroes)}</div>
+                    <div style="font-size:11px; color:var(--text-muted);">${escapeHtmlMp(squadStatusText(sq, now))}</div>
+                  </div>
+                  <div style="display:flex; gap:6px;">
+                    ${mine ? `<button class="hunt-mini-btn" data-con-recall="${escapeHtmlMp(target)}">Zurückrufen</button>` : canManage ? `<button class="hunt-mini-btn" data-con-dismiss="${escapeHtmlMp(target)}|${escapeHtmlMp(sq.uid)}">Ausweisen</button>` : ''}
+                  </div>
+                </div>`;
+            })
+            .join('');
+          return `
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                <p class="sheet-section-title" style="margin:0;">Trupps</p>
+                ${canManage && (squads || []).length ? `<button class="hunt-mini-btn" data-con-dismiss="${escapeHtmlMp(target)}|">Alle ausweisen</button>` : ''}
+              </div>
+              ${rows || '<div class="stat-box" style="font-size:12px;">Noch keine Trupps.</div>'}
+            </div>`;
+        }
+
+        /** Formular "Truppen entsenden": Helden, Soldaten, Kapazität, Marschzeit. */
+        function renderSquadForm(con, capLeft) {
+          const busy = getDeployedHeroIds();
+          conDraft.heroIds = conDraft.heroIds.filter((id) => !busy.has(id) && state.heroes && state.heroes[id] && state.heroes[id].unlocked);
+          const limit = conDraftLimit(capLeft);
+          for (const k of Object.keys(TROOP_DEFS)) conDraft.troops[k] = Math.min(conDraft.troops[k] || 0, conDraftRoom(k, capLeft));
+          const chosenTotal = Object.keys(TROOP_DEFS).reduce((sum, k) => sum + (conDraft.troops[k] || 0), 0);
+          const unlocked = HEROES_LIST.filter((h) => state.heroes && state.heroes[h.id] && state.heroes[h.id].unlocked);
+          const heroBtns = unlocked
+            .map((h) => {
+              const hSt = state.heroes[h.id];
+              const isBusy = busy.has(h.id);
+              const sel = conDraft.heroIds.includes(h.id);
+              return `
+                <button class="hunt-hero-btn ${sel ? 'selected' : ''}" data-con-hero="${h.id}" ${isBusy ? 'disabled' : ''}>
+                  <div style="display:flex; width:100%; justify-content:space-between; align-items:center; gap:4px;">
+                    <span style="font-size:11.5px; font-weight:700; color:var(--text-primary);">${h.name.split(' ')[0]}</span>
+                    <span class="mono" style="font-size:10px; color:${isBusy ? '#f87171' : sel ? '#fbbf24' : 'var(--text-muted)'};">${isBusy ? 'Im Einsatz' : `KK ${fmtNum(getHeroPower(h, hSt))}`}</span>
+                  </div>
+                  <span style="font-size:10px; color:var(--text-secondary);">${h.role} · St. ${hSt.level}</span>
+                </button>`;
+            })
+            .join('');
+          const troopRows = Object.values(TROOP_DEFS)
+            .map((td) => {
+              const chosen = conDraft.troops[td.id] || 0;
+              const room = conDraftRoom(td.id, capLeft);
+              return `
+                <div class="hunt-troop-row">
+                  <div>
+                    <div style="font-size:12px; font-weight:700; color:var(--text-primary);">${td.name}</div>
+                    <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">${chosen} / ${getAvailableTroopCount(td.id)}</div>
+                  </div>
+                  <div class="hunt-troop-controls">
+                    <button class="hunt-mini-btn" data-con-delta="${td.id}|-5" ${chosen <= 0 ? 'disabled' : ''}>-5</button>
+                    <button class="hunt-mini-btn" data-con-delta="${td.id}|-1" ${chosen <= 0 ? 'disabled' : ''}>−</button>
+                    <button class="hunt-mini-btn" data-con-delta="${td.id}|1" ${chosen >= room ? 'disabled' : ''}>+</button>
+                    <button class="hunt-mini-btn" data-con-max="${td.id}" ${chosen >= room ? 'disabled' : ''}>Max</button>
+                  </div>
+                </div>`;
+            })
+            .join('');
+          const travelSec = getWorldMarchTravelSec({
+            xPct: ((con.tileX + 0.5) / WORLD_GRID_COLS) * 100,
+            yPct: ((con.tileY + 0.5) / WORLD_GRID_ROWS) * 100
+          });
+          return `
+            <div>
+              <p class="sheet-section-title">Helden wählen (Max. 3)</p>
+              <div class="hunt-hero-grid">${heroBtns || '<div class="stat-box" style="font-size:12px;">Keine Helden freigeschaltet.</div>'}</div>
+            </div>
+            <div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+                <p class="sheet-section-title" style="margin:0;">Soldaten</p>
+                <div style="display:inline-flex; gap:5px;">
+                  <button class="hunt-mini-btn" data-con-fill="1">Alle</button>
+                  <button class="hunt-mini-btn" data-con-clear="1" ${chosenTotal <= 0 ? 'disabled' : ''}>0</button>
+                </div>
+              </div>
+              <p class="sheet-desc march-limit" style="margin:0 0 6px;">Marschkapazität: <span class="mono">${fmtNum(chosenTotal)} / ${fmtNum(limit)}</span></p>
+              <div class="hunt-troop-list">${troopRows}</div>
+            </div>
+            <div class="stat-box" style="display:flex; justify-content:space-between;"><span>Marschzeit</span><span class="mono">${fmtDurationDe(Math.ceil(travelSec))}</span></div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn-primary" data-con-send="1" ${chosenTotal <= 0 ? 'disabled' : ''}>Trupp entsenden</button>
+              <button class="hunt-mini-btn" data-con-close="1">Abbrechen</button>
+            </div>`;
+        }
+
+        function renderHpBar(hp, hpMax) {
+          const pct = hpMax > 0 ? Math.min(100, (hp / hpMax) * 100) : 0;
+          return `
+            <div class="stat-box"><div class="stat-label">Haltbarkeit</div><div class="stat-value mono">${fmtNum(hp)} / ${fmtNum(hpMax)}</div></div>
+            <div class="stat-box" style="height:10px; padding:0; overflow:hidden;"><div style="width:${pct}%; height:100%; background:#4ade80;"></div></div>`;
+        }
+
         function renderConstructionSheet(refId) {
           const aliId = String(refId).slice(4).split('|')[0];
           const ali = (mpWorld.alliances || []).find((a) => a.allianceId === aliId);
           const con = ali && ali.construction;
           if (!ali || !con) {
+            conDraft.open = false;
             closeSheet();
             return;
           }
           const myAli = getMyAllianceLive();
+          const myUid = mpWorld.session ? mpWorld.session.uid : null;
           const isOwn = Boolean(myAli && myAli.allianceId === ali.allianceId);
           const now = gameNow();
           const view = { ...con, builders: (con.builders || []).map((b) => ({ ...b })) };
           advanceConstruction(view, now, con.speed || 1);
-          const inside = soldierCount(buildersInside(view, now));
           const all = soldierCount(buildersInside(view, Infinity));
           const left = remainingMs(view, now, con.speed || 1);
           const leftText = Number.isFinite(left) ? fmtDurationDe(Math.ceil(left / 1000)) : '–';
           const kindLabel = con.kind === 'hq' ? 'Hauptstützpunkt' : con.kind === 'hq2' ? 'Zweites Hauptquartier' : 'Totempfahl';
           const size = con.kind === 'totem' ? ALLIANCE_FIELD_SIZE : ALLIANCE_HQ_FIELD_SIZE;
-          document.getElementById('sheetTitle').textContent = `[${ali.tag}] Baustelle`;
+          const hp = constructionHp(view);
+          document.getElementById('sheetTitle').textContent = `[${ali.tag}] ${kindLabel}`;
           document.getElementById('sheetSub').textContent = `${ali.name} · ${size}×${size} Gebietsfeld · [X: ${con.tileX}, Y: ${con.tileY}]`;
-          const full = con.capacity != null && all >= con.capacity;
-          const avail = { slinger: getAvailableTroopCount('slinger'), clubman: getAvailableTroopCount('clubman'), dinorider: getAvailableTroopCount('dinorider') };
-          const unit = (key, label) => `
-            <label style="display:flex; flex-direction:column; font-size:12px; gap:2px;">
-              ${label} (${fmtNum(avail[key])})
-              <input type="number" min="0" max="${avail[key]}" data-con-troop="${key}" style="width:92px;" />
-            </label>`;
+          const capLeft = con.capacity != null ? Math.max(0, con.capacity - all) : null;
+          const hasSquad = (con.builders || []).some((b) => b.uid === myUid);
+          let action = '';
+          if (isOwn && !hasSquad) {
+            if (conDraft.open) action = renderSquadForm(con, capLeft);
+            else if (capLeft === 0) action = '<div class="stat-box" style="font-size:12px;">Die Baustelle ist voll.</div>';
+            else action = '<button class="btn-primary" data-con-open="1">Truppen entsenden</button>';
+          }
           document.getElementById('sheetBody').innerHTML = `
             <div class="stat-grid">
-              <div class="stat-box"><div class="stat-label">Baustelle</div><div class="stat-value">${kindLabel}</div></div>
-              <div class="stat-box"><div class="stat-label">Fortschritt</div><div class="stat-value mono">${progressPct(view)} %</div></div>
+              <div class="stat-box"><div class="stat-label">Bauwerk</div><div class="stat-value">${kindLabel}</div></div>
               <div class="stat-box"><div class="stat-label">Restzeit</div><div class="stat-value mono">${leftText}</div></div>
-              <div class="stat-box"><div class="stat-label">Soldaten vor Ort</div><div class="stat-value mono">${fmtNum(inside)} / ${fmtNum(all)}</div></div>
+              <div class="stat-box"><div class="stat-label">Soldaten</div><div class="stat-value mono">${fmtNum(all)}</div></div>
               <div class="stat-box"><div class="stat-label">Höchstzahl</div><div class="stat-value mono">${con.capacity != null ? fmtNum(con.capacity) : '–'}</div></div>
             </div>
-            <div class="stat-box" style="height:10px; padding:0; overflow:hidden;"><div style="width:${progressPct(view)}%; height:100%; background:#4ade80;"></div></div>
-            ${
-              isOwn && !full
-                ? `<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
-                    ${unit('slinger', 'Steinschleuderer')}${unit('clubman', 'Keulenkämpfer')}${unit('dinorider', 'Dino-Reiter')}
-                    <button class="btn-primary" data-con-send="1">Soldaten schicken</button>
-                  </div>`
-                : full && isOwn
-                ? '<div class="stat-box" style="font-size:12px;">Die Baustelle ist voll.</div>'
-                : ''
-            }
+            ${renderHpBar(hp.hp, hp.hpMax)}
+            ${renderSquadList(ali, 'site', con.builders)}
+            ${action}
           `;
         }
 
@@ -18886,6 +19031,8 @@ export function initGameRuntime(hooks = {}) {
                     }
                   </div>`
             }
+            ${renderHpBar(CONSTRUCTION_WORK[isHq ? (isHq2 ? 'hq2' : 'hq') : 'totem'] / 1000, CONSTRUCTION_WORK[isHq ? (isHq2 ? 'hq2' : 'hq') : 'totem'] / 1000)}
+            ${renderSquadList(ali, isHq ? (isHq2 ? 'hq2' : 'hq') : struct.totemId, struct.garrison)}
             ${
               canExpandTotem
                 ? `<button class="btn-primary" data-ali-place-from-sheet="totem|${tx + (isHq ? 30 : 25)}|${ty}">Nächsten 25×25 Totempfahl anschließen</button>`
@@ -24375,23 +24522,114 @@ export function initGameRuntime(hooks = {}) {
           const sheetBodyEl = document.getElementById('sheetBody');
           if (sheetBodyEl) {
             sheetBodyEl.addEventListener('click', (e) => {
+              const conCapLeft = () => {
+                const m = String(openSheet && openSheet.id || '').startsWith('con:') ? String(openSheet.id).slice(4).split('|')[0] : null;
+                const al = m && (mpWorld.alliances || []).find((x) => x.allianceId === m);
+                const c = al && al.construction;
+                if (!c || c.capacity == null) return null;
+                const v = { ...c, builders: (c.builders || []).map((x) => ({ ...x })) };
+                return Math.max(0, c.capacity - soldierCount(buildersInside(v, Infinity)));
+              };
+              const conAfter = (res, okText, failText) => {
+                if (!res || !res.ok) {
+                  SoundFX.play('error');
+                  showFogNotice((res && res.error) || failText);
+                  return;
+                }
+                SoundFX.play('tap');
+                if (okText) showFogNotice(okText);
+                renderSheet();
+              };
+              if (e.target.closest('[data-con-open]')) {
+                SoundFX.play('tap');
+                openConDraft();
+                renderSheet();
+                return;
+              }
+              if (e.target.closest('[data-con-close]')) {
+                SoundFX.play('tap');
+                conDraft.open = false;
+                renderSheet();
+                return;
+              }
+              const conHero = e.target.closest('[data-con-hero]');
+              if (conHero) {
+                const id = conHero.dataset.conHero;
+                const i = conDraft.heroIds.indexOf(id);
+                if (i >= 0) conDraft.heroIds.splice(i, 1);
+                else if (conDraft.heroIds.length < 3) conDraft.heroIds.push(id);
+                else {
+                  SoundFX.play('error');
+                  showFogNotice('Maximal 3 Helden pro Trupp.');
+                  return;
+                }
+                SoundFX.play('tap');
+                renderSheet();
+                return;
+              }
+              const conDelta = e.target.closest('[data-con-delta]');
+              if (conDelta) {
+                const [type, d] = String(conDelta.dataset.conDelta).split('|');
+                if (TROOP_DEFS[type]) {
+                  conDraft.troops[type] = Math.max(0, Math.min(conDraftRoom(type, conCapLeft()), (conDraft.troops[type] || 0) + Number(d)));
+                  SoundFX.play('tap');
+                  renderSheet();
+                }
+                return;
+              }
+              const conMax = e.target.closest('[data-con-max]');
+              if (conMax) {
+                const type = conMax.dataset.conMax;
+                if (TROOP_DEFS[type]) {
+                  conDraft.troops[type] = conDraftRoom(type, conCapLeft());
+                  SoundFX.play('tap');
+                  renderSheet();
+                }
+                return;
+              }
+              if (e.target.closest('[data-con-fill]')) {
+                const cap = conCapLeft();
+                const avail = {};
+                for (const k of Object.keys(TROOP_DEFS)) avail[k] = getAvailableTroopCount(k);
+                Object.assign(conDraft.troops, fitTroops(avail, conDraftLimit(cap)));
+                SoundFX.play('tap');
+                renderSheet();
+                return;
+              }
+              if (e.target.closest('[data-con-clear]')) {
+                for (const k of Object.keys(TROOP_DEFS)) conDraft.troops[k] = 0;
+                SoundFX.play('tap');
+                renderSheet();
+                return;
+              }
               const conSend = e.target.closest('[data-con-send]');
               if (conSend) {
                 const troops = { slinger: 0, clubman: 0, dinorider: 0 };
-                sheetBodyEl.querySelectorAll('[data-con-troop]').forEach((inp) => {
-                  troops[inp.dataset.conTroop] = Math.max(0, Math.floor(Number(inp.value) || 0));
-                });
+                for (const k of Object.keys(troops)) troops[k] = Math.max(0, Math.floor(conDraft.troops[k] || 0));
+                const heroIds = [...conDraft.heroIds];
                 conSend.disabled = true;
-                Promise.resolve(window.DinoMultiplayer && window.DinoMultiplayer.sendConstructionTroops(troops)).then((res) => {
-                  if (!res || !res.ok) {
-                    SoundFX.play('error');
-                    showFogNotice((res && res.error) || 'Soldaten konnten nicht geschickt werden.');
-                    conSend.disabled = false;
-                    return;
-                  }
-                  showFogNotice('Soldaten sind unterwegs zur Baustelle.');
-                  renderSheet();
+                Promise.resolve(window.DinoMultiplayer && window.DinoMultiplayer.sendConstructionTroops(troops, heroIds)).then((res) => {
+                  if (res && res.ok) conDraft.open = false;
+                  conAfter(res, 'Trupp ist unterwegs.', 'Trupp konnte nicht geschickt werden.');
+                  if (!res || !res.ok) conSend.disabled = false;
                 });
+                return;
+              }
+              const conRecall = e.target.closest('[data-con-recall]');
+              if (conRecall) {
+                conRecall.disabled = true;
+                Promise.resolve(window.DinoMultiplayer && window.DinoMultiplayer.recallConstructionSquad(conRecall.dataset.conRecall)).then((res) =>
+                  conAfter(res, 'Trupp läuft zurück.', 'Trupp konnte nicht zurückgerufen werden.')
+                );
+                return;
+              }
+              const conDismiss = e.target.closest('[data-con-dismiss]');
+              if (conDismiss) {
+                const [target, uid] = String(conDismiss.dataset.conDismiss).split('|');
+                conDismiss.disabled = true;
+                Promise.resolve(window.DinoMultiplayer && window.DinoMultiplayer.dismissConstructionSquads(target, uid || undefined)).then((res) =>
+                  conAfter(res, 'Trupps laufen zurück.', 'Trupps konnten nicht ausgewiesen werden.')
+                );
                 return;
               }
               const placeBtn = e.target.closest('[data-ali-place-from-sheet]');

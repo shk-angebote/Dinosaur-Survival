@@ -68,6 +68,8 @@ import {
   postAllianceHQDismantle,
   postConstructionSend,
   postConstructionCancel,
+  postConstructionRecall,
+  postConstructionDismiss,
   postAllianceKick,
   postAllianceRank,
   postAllianceSettings,
@@ -2867,12 +2869,38 @@ class DinoMultiplayerBridge {
     }
   }
 
-  async sendConstructionTroops(troops: { slinger: number; clubman: number; dinorider: number }): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+  /** Eigenen Trupp zurückrufen (target: 'site', 'hq', 'hq2' oder Totem-Kennung). */
+  async recallConstructionSquad(target: string): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    return this.constructionSquadCall((token) => postConstructionRecall({ target }, token), 'Trupp konnte nicht zurückgerufen werden.');
+  }
+
+  /** R4/R5: Trupps ausweisen (alle, oder nur die von uid). */
+  async dismissConstructionSquads(target: string, uid?: string): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    return this.constructionSquadCall((token) => postConstructionDismiss({ target, ...(uid ? { uid } : {}) }, token), 'Trupps konnten nicht ausgewiesen werden.');
+  }
+
+  private async constructionSquadCall(call: (token: string) => Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }>, fallback: string): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
     await this.ensureBootstrapped();
     const token = await this.getActiveBearerToken();
     if (!token) return { ok: false, error: 'Nicht angemeldet.' };
     try {
-      const resp = await postConstructionSend({ troops }, token);
+      const resp = await call(token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance };
+      }
+      return { ok: false, error: resp.error || fallback };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async sendConstructionTroops(troops: { slinger: number; clubman: number; dinorider: number }, heroIds: string[] = []): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Nicht angemeldet.' };
+    try {
+      const resp = await postConstructionSend({ troops, heroIds }, token);
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance);
         return { ok: true, alliance: resp.alliance };

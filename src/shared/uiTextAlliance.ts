@@ -214,6 +214,26 @@ Restzeit|Time left|Kalan süre|Temps restant|Pozostały czas|Resterende tijd|남
 [{name}] Baustelle|[{name}] Construction site|[{name}] İnşaat alanı|[{name}] Chantier|[{name}] Plac budowy|[{name}] Bouwplaats|[{name}] 공사장|[{name}] 工地
 {num} / {num2} (Höchstzahl {num3})|{num} / {num2} (maximum {num3})|{num} / {num2} (üst sınır {num3})|{num} / {num2} (maximum {num3})|{num} / {num2} (maksimum {num3})|{num} / {num2} (maximum {num3})|{num} / {num2} (최대 {num3})|{num} / {num2}（上限{num3}）
 {num} / {num2}|{num} / {num2}|{num} / {num2}|{num} / {num2}|{num} / {num2}|{num} / {num2}|{num} / {num2}|{num} / {num2}
+marschiert · noch {num}|marching · {num} left|yürüyor · {num} kaldı|en marche · encore {num}|w marszu · jeszcze {num}|onderweg · nog {num}|행군 중 · {num} 남음|行军中 · 还剩 {num}
+Zurückrufen|Recall|Geri çağır|Rappeler|Odwołaj|Terugroepen|귀환|召回
+Helden wählen (Max. 3)|Choose heroes (max. 3)|Kahramanları seç (en fazla 3)|Choisir les héros (max. 3)|Wybierz bohaterów (maks. 3)|Kies helden (max. 3)|영웅 선택 (최대 3명)|选择英雄（最多3名）
+Marschkapazität:|March capacity:|Yürüyüş kapasitesi:|Capacité de marche :|Pojemność marszu:|Marskracht:|행군 용량:|行军容量：
+Trupp ist unterwegs.|The squad is on its way.|Ekip yolda.|La troupe est en route.|Oddział jest w drodze.|De groep is onderweg.|부대가 출발했습니다.|队伍已出发。
+Trupp konnte nicht geschickt werden.|The squad could not be sent.|Ekip gönderilemedi.|La troupe n’a pas pu être envoyée.|Nie udało się wysłać oddziału.|De groep kon niet worden gestuurd.|부대를 보낼 수 없습니다.|无法派出队伍。
+Trupp läuft zurück.|The squad is returning.|Ekip geri dönüyor.|La troupe revient.|Oddział wraca.|De groep keert terug.|부대가 돌아오고 있습니다.|队伍正在返回。
+Trupp konnte nicht zurückgerufen werden.|The squad could not be recalled.|Ekip geri çağrılamadı.|La troupe n’a pas pu être rappelée.|Nie udało się odwołać oddziału.|De groep kon niet worden teruggeroepen.|부대를 귀환시킬 수 없습니다.|无法召回队伍。
+Trupps laufen zurück.|The squads are returning.|Ekipler geri dönüyor.|Les troupes reviennent.|Oddziały wracają.|De groepen keren terug.|부대들이 돌아오고 있습니다.|队伍正在返回。
+Trupps konnten nicht ausgewiesen werden.|The squads could not be dismissed.|Ekipler çıkarılamadı.|Les troupes n’ont pas pu être renvoyées.|Nie udało się wydalić oddziałów.|De groepen konden niet worden weggestuurd.|부대를 내보낼 수 없습니다.|无法遣散队伍。
+Alle ausweisen|Dismiss all|Hepsini çıkar|Tout renvoyer|Wydal wszystkich|Alles wegsturen|모두 내보내기|全部遣散
+Ausweisen|Dismiss|Çıkar|Renvoyer|Wydal|Wegsturen|내보내기|遣散
+Noch keine Trupps.|No squads yet.|Henüz ekip yok.|Pas encore de troupes.|Jeszcze brak oddziałów.|Nog geen groepen.|아직 부대가 없습니다.|暂无队伍。
+Haltbarkeit|Durability|Dayanıklılık|Durabilité|Wytrzymałość|Duurzaamheid|내구도|耐久度
+Marschzeit|March time|Yürüyüş süresi|Temps de marche|Czas marszu|Marstijd|행군 시간|行军时间
+Trupp entsenden|Send squad|Ekip gönder|Envoyer la troupe|Wyślij oddział|Stuur groep|부대 보내기|派出队伍
+Maximal 3 Helden pro Trupp.|At most 3 heroes per squad.|Ekip başına en fazla 3 kahraman.|3 héros maximum par troupe.|Maksymalnie 3 bohaterów na oddział.|Maximaal 3 helden per groep.|부대당 영웅은 최대 3명입니다.|每支队伍最多3名英雄。
+ohne Helden|no heroes|kahramansız|sans héros|bez bohaterów|zonder helden|영웅 없음|无英雄
+vor Ort|on site|yerinde|sur place|na miejscu|ter plaatse|현장|已到达
+Trupps|Squads|Ekipler|Troupes|Oddziały|Groepen|부대|队伍
 `;
 
 export const ALLIANCE_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

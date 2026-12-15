@@ -206,7 +206,7 @@ export function useMultiplayer() {
     return bridge.buildAllianceHQ(tileX, tileY);
   }, []);
 
-  const sendConstructionTroops = useCallback(async (troops: { slinger: number; clubman: number; dinorider: number }) => bridge.sendConstructionTroops(troops), []);
+  const sendConstructionTroops = useCallback(async (troops: { slinger: number; clubman: number; dinorider: number }, heroIds: string[] = []) => bridge.sendConstructionTroops(troops, heroIds), []);
   const cancelConstruction = useCallback(async () => bridge.cancelConstruction(), []);
 
   const dismantleAllianceHQ = useCallback(async () => {
