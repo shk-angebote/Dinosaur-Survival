@@ -12,6 +12,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { FileWorldPersistence, type WorldPersistence } from './worldPersistence.ts';
 import { SqliteWorldPersistence } from './sqlitePersistence.ts';
+import { sanitizeSquads } from '../shared/allianceConstruction.ts';
 import { buildExclusions, sanitizeDinoWorld, settleDinos, type DinoWorld } from './dinoWorld.ts';
 import { VOLCANO_BATTLE_DURATION_MS, VOLCANO_CYCLE_INTERVAL_MS, testVolcanoWindow, volcanoWindow } from '../shared/volcanoSchedule.ts';
 import { creditHold, volcanoWinner } from '../shared/volcanoControl.ts';
@@ -995,6 +996,11 @@ export class PersistentWorldStore {
       fur: Math.max(0, Math.min(cap, Math.floor(Number(rawWh.fur || 0)))),
     };
 
+    // Besatzung (Trupps im fertigen Gebäude) bleibt beim Normalisieren erhalten
+    const garrisonFields = (o: { garrison?: unknown; garrisonCapacity?: number | null }) =>
+      Array.isArray(o.garrison)
+        ? { garrison: sanitizeSquads(o.garrison), garrisonCapacity: typeof o.garrisonCapacity === 'number' ? Math.max(0, Math.floor(o.garrisonCapacity)) : null }
+        : {};
     const normHq = (raw: AllianceHQDTO | null | undefined): AllianceHQDTO | null =>
       raw && typeof raw.tileX === 'number' && typeof raw.tileY === 'number'
         ? {
@@ -1004,6 +1010,7 @@ export class PersistentWorldStore {
             builtAt: Number(raw.builtAt || alliance.createdAt || Date.now()),
             builtByUid: String(raw.builtByUid || alliance.leaderUid || ''),
             builtByTribeName: String(raw.builtByTribeName || alliance.leaderTribeName || 'Anführer'),
+            ...garrisonFields(raw),
           }
         : null;
     const hq = normHq(alliance.hq);
@@ -1026,6 +1033,7 @@ export class PersistentWorldStore {
             builtAt: Number(t.builtAt || Date.now()),
             builtByUid: String(t.builtByUid || alliance.leaderUid || ''),
             builtByTribeName: String(t.builtByTribeName || alliance.leaderTribeName || 'Anführer'),
+            ...garrisonFields(t),
           }))
       : [];
 

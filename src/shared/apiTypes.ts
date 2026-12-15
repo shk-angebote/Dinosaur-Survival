@@ -1,4 +1,4 @@
-import type { BuilderReturn, ConstructionDTO } from './allianceConstruction.ts';
+import type { BuilderReturn, ConstructionBuilder, ConstructionDTO } from './allianceConstruction.ts';
 import type { VolcanoContribution } from './volcanoGarrison.ts';
 import type { HeroStateDTO } from "./heroRules.ts";
 import type { GearItemDTO } from "./gearRules.ts";
@@ -1042,6 +1042,9 @@ export interface AllianceHQDTO {
   builtAt: number;
   builtByUid: string;
   builtByTribeName: string;
+  /** Besatzung: Trupps, die nach dem Bau drin bleiben, bis sie zurückgerufen werden. */
+  garrison?: ConstructionBuilder[];
+  garrisonCapacity?: number | null;
 }
 
 export interface AllianceTotemDTO {
@@ -1052,6 +1055,8 @@ export interface AllianceTotemDTO {
   builtAt: number;
   builtByUid: string;
   builtByTribeName: string;
+  garrison?: ConstructionBuilder[];
+  garrisonCapacity?: number | null;
 }
 
 export interface WorldAllianceNodeDTO {

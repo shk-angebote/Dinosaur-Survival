@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   CONSTRUCTION_WORK, createConstruction, sendBuilders, advanceConstruction, buildersInside, remainingMs, progressPct,
   cancelConstruction, builderReservation, pruneReturns, soldierCount,
+  constructionHp, recallBuilder, finishToGarrison, garrisonInside, recallFromGarrison,
 } from '../src/shared/allianceConstruction.ts';
 
 const T = (n: number) => ({ slinger: n, clubman: 0, dinorider: 0 });
@@ -63,5 +64,129 @@ test('Abbruch: Truppen gehen heim und sind erst nach der Heimreise frei', () => 
   const c = site();
   sendBuilders(c, { uid: 'a', name: 'A', troops: T(100), arriveAt: NOW, capacity: 20_000 });
   const back = cancelConstruction(c, NOW + 1000, 60_000);
-  assert.deepEqual(back, [{ uid: 'a', troops: T(100), freeAt: NOW + 61_000 }]);
+  assert.deepEqual(back, [{ uid: 'a', troops: T(100), heroIds: [], freeAt: NOW + 61_000 }]);
+});
+
+const H = ['mira', 'krag'];
+
+test('Haltbarkeit: das Bauwerk steht mit 1 HP da und wächst mit der Arbeit bis zum Höchstwert', () => {
+  const c = site();
+  assert.deepEqual(constructionHp(c), { hp: 1, hpMax: 10_800 });
+  sendBuilders(c, { uid: 'a', name: 'A', troops: T(10_000), arriveAt: NOW, capacity: 20_000 });
+  advanceConstruction(c, NOW + 9 * 60_000); // halbe Bauzeit
+  assert.equal(constructionHp(c).hp, 5_400);
+  advanceConstruction(c, NOW + 18 * 60_000);
+  assert.deepEqual(constructionHp(c), { hp: 10_800, hpMax: 10_800 });
+  assert.equal(constructionHp(createConstruction({ id: 'x', kind: 'hq', tileX: 1, tileY: 1, startedAt: NOW, startedByUid: 'a' })).hpMax, 36_000);
+});
+
+test('Trupp: Helden werden mitgespeichert, jedes Mitglied hat höchstens einen Trupp pro Bauwerk', () => {
+  const c = site();
+  assert.equal(sendBuilders(c, { uid: 'a', name: 'A', troops: T(100), heroIds: H, arriveAt: NOW, capacity: 20_000 }).ok, true);
+  assert.deepEqual(c.builders[0].heroIds, H);
+  const again = sendBuilders(c, { uid: 'a', name: 'A', troops: T(50), arriveAt: NOW, capacity: 20_000 });
+  assert.equal(again.ok, false);
+  assert.match((again as { error: string }).error, /bereits einen Trupp/);
+  assert.equal(sendBuilders(c, { uid: 'b', name: 'B', troops: T(50), arriveAt: NOW, capacity: 20_000 }).ok, true);
+});
+
+test('Zurückrufen: nur der eigene Trupp geht heim, der Baufortschritt bleibt, danach darf man neu schicken', () => {
+  const c = site();
+  sendBuilders(c, { uid: 'a', name: 'A', troops: T(10_000), heroIds: H, arriveAt: NOW, capacity: 20_000 });
+  sendBuilders(c, { uid: 'b', name: 'B', troops: T(10_000), arriveAt: NOW, capacity: 20_000 });
+  advanceConstruction(c, NOW + 60_000);
+  const done = c.workDone;
+  const back = recallBuilder(c, 'a', NOW + 60_000, 30_000);
+  assert.deepEqual(back, { uid: 'a', troops: T(10_000), heroIds: H, freeAt: NOW + 90_000 });
+  assert.equal(c.workDone, done);
+  assert.deepEqual(c.builders.map((b) => b.uid), ['b']);
+  assert.equal(recallBuilder(c, 'a', NOW + 60_000, 30_000), null, 'kein Trupp mehr da');
+  assert.equal(sendBuilders(c, { uid: 'a', name: 'A', troops: T(10), arriveAt: NOW + 100_000, capacity: 20_000 }).ok, true);
+});
+
+test('Fertig: alle Trupps bleiben im Gebäude, auch solche, die noch unterwegs sind', () => {
+  const c = site();
+  sendBuilders(c, { uid: 'a', name: 'A', troops: T(10_000), heroIds: H, arriveAt: NOW, capacity: 20_000 });
+  sendBuilders(c, { uid: 'b', name: 'B', troops: T(500), arriveAt: NOW + 999_000_000, capacity: 20_000 });
+  const g = finishToGarrison(c);
+  assert.equal(g.capacity, 20_000);
+  assert.deepEqual(g.squads.map((s) => s.uid), ['a', 'b']);
+  assert.deepEqual(garrisonInside({ garrison: g.squads }, NOW + 1000), T(10_000), 'nur Angekommene zählen als drin');
+});
+
+test('Besatzung: Zurückrufen schickt Soldaten und Helden heim', () => {
+  const squads = [
+    { uid: 'a', name: 'A', troops: T(100), heroIds: H, arriveAt: NOW },
+    { uid: 'b', name: 'B', troops: T(50), heroIds: [], arriveAt: NOW },
+  ];
+  const s = { garrison: squads };
+  assert.deepEqual(recallFromGarrison(s, 'a', NOW + 5, 1000), { uid: 'a', troops: T(100), heroIds: H, freeAt: NOW + 1005 });
+  assert.deepEqual(s.garrison.map((q) => q.uid), ['b']);
+  assert.equal(recallFromGarrison(s, 'zz', NOW, 1000), null);
+});
+
+test('Reservierung: Helden und Truppen sind gebunden beim Bauen, in der Besatzung, auf dem Heimweg; jeder Trupp ist ein Marsch', () => {
+  const c = site();
+  sendBuilders(c, { uid: 'a', name: 'A', troops: T(100), heroIds: ['mira'], arriveAt: NOW + 1000, capacity: 20_000 });
+  const alli = {
+    construction: c,
+    constructionReturns: [{ uid: 'a', troops: T(7), heroIds: ['krag'], freeAt: NOW + 5000 }],
+    hq: { garrison: [{ uid: 'a', name: 'A', troops: T(20), heroIds: ['sera'], arriveAt: NOW }] },
+    totems: [{ garrison: [{ uid: 'a', name: 'A', troops: T(3), heroIds: [], arriveAt: NOW }] }],
+  };
+  const r = builderReservation([alli], 'a', NOW);
+  assert.equal(r.troops.slinger, 130);
+  assert.deepEqual([...r.heroIds].sort(), ['krag', 'mira', 'sera']);
+  assert.equal(r.marches, 4, 'Baustellen-Trupp + Heimweg + zwei Besatzungs-Trupps');
+  assert.equal(builderReservation([alli], 'b', NOW).troops.slinger, 0);
+  const later = builderReservation([alli], 'a', NOW + 6000);
+  assert.deepEqual([...later.heroIds].sort(), ['mira', 'sera'], 'Heimweg ist vorbei');
+});
+
+// ---- Besatzung übersteht das Speichern und Laden der Allianz (Normalisierer)
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PersistentWorldStore } from '../src/server/worldStore.ts';
+import { FileWorldPersistence } from '../src/server/worldPersistence.ts';
+import { sanitizeSquads } from '../src/shared/allianceConstruction.ts';
+
+const squad = (uid: string, n: number, heroIds: string[] = []) => ({ uid, name: uid, troops: T(n), heroIds, arriveAt: NOW });
+const normalize = (extra: Record<string, unknown>) => {
+  const s = new PersistentWorldStore(new FileWorldPersistence(mkdtempSync(join(tmpdir(), 'garrison-'))));
+  return s.normalizeAlliance({
+    allianceId: 'a1', name: 'Bund', tag: 'BND', leaderUid: 'u1', leaderTribeName: 'A', createdAt: 1,
+    members: [{ uid: 'u1', tribeName: 'A', rank: 5, joinedAt: 1, power: 1, contributionXp: 0 }],
+    skills: {}, ...extra,
+  } as any);
+};
+
+test('Normalisierer: Besatzung und Höchstzahl von HQ, zweitem HQ und Totem bleiben erhalten', () => {
+  const hq = { tileX: 100, tileY: 100, fieldSize: 35, builtAt: 1, builtByUid: 'u1', builtByTribeName: 'A', garrison: [squad('u1', 100, ['mira'])], garrisonCapacity: 20_000 };
+  const hq2 = { ...hq, tileX: 600, tileY: 600, garrison: [squad('u1', 7)], garrisonCapacity: 5_000 };
+  const totem = { totemId: 't1', tileX: 120, tileY: 100, fieldSize: 25, builtAt: 1, builtByUid: 'u1', builtByTribeName: 'A', garrison: [squad('u1', 3)], garrisonCapacity: 9_000 };
+  const a = normalize({ hq, hq2, totems: [totem] });
+  assert.deepEqual(a.hq!.garrison, hq.garrison);
+  assert.equal(a.hq!.garrisonCapacity, 20_000);
+  assert.deepEqual(a.totems[0].garrison, totem.garrison);
+  assert.equal(a.totems[0].garrisonCapacity, 9_000);
+  assert.equal(a.hq2 ? a.hq2.garrison?.length : 0, 1);
+});
+
+test('Normalisierer: Gebäude ohne Besatzung bleiben unverändert, kaputte Trupps werden verworfen', () => {
+  const a = normalize({ hq: { tileX: 100, tileY: 100, fieldSize: 35, builtAt: 1, builtByUid: 'u1', builtByTribeName: 'A', garrison: [{ kaputt: true }, squad('u1', 5)] } });
+  assert.equal(a.hq!.garrison!.length, 1);
+  const b = normalize({ hq: { tileX: 100, tileY: 100, fieldSize: 35, builtAt: 1, builtByUid: 'u1', builtByTribeName: 'A' } });
+  assert.equal(b.hq!.garrison, undefined);
+});
+
+test('sanitizeSquads: Zahlen werden bereinigt, höchstens 3 Helden, Fremdes fliegt raus', () => {
+  const out = sanitizeSquads([
+    { uid: 'u1', name: 'A', troops: { slinger: -5, clubman: 2.9, dinorider: 'x' }, heroIds: ['a', 'a', 'b', 'c', 'd', 7], arriveAt: 5 },
+    { uid: 3 },
+    null,
+  ]);
+  assert.equal(out.length, 1);
+  assert.deepEqual(out[0].troops, { slinger: 0, clubman: 2, dinorider: 0 });
+  assert.deepEqual(out[0].heroIds, ['a', 'b', 'c']);
 });

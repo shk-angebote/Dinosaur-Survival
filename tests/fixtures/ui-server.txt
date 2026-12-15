@@ -353,3 +353,8 @@ Nur Anführer (R5) und Vize-Anführer (R4) können die Baustelle abbrechen.
 Es wird bereits gebaut. Erst wenn die Baustelle fertig ist, kann die nächste beginnen.
 Baustelle angelegt
 Baustelle abgebrochen
+Du hast bereits einen Trupp hier. Ruf ihn zuerst zurück.
+Dieses Bauwerk gibt es nicht mehr.
+Du hast hier keinen Trupp.
+Nur Anführer (R5) und Vize-Anführer (R4) können Trupps ausweisen.
+Es sind keine Trupps da.

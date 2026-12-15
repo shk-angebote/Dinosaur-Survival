@@ -151,6 +151,11 @@ Nur Anführer (R5) und Vize-Anführer (R4) können die Baustelle abbrechen.|Only
 Es wird bereits gebaut. Erst wenn die Baustelle fertig ist, kann die nächste beginnen.|Something is already being built. The next site can only start once this one is finished.|Zaten bir inşaat sürüyor. Bir sonraki ancak bu bitince başlayabilir.|Un chantier est déjà en cours. Le suivant ne peut commencer qu’une fois celui-ci terminé.|Budowa już trwa. Kolejną można rozpocząć dopiero po ukończeniu tej.|Er wordt al gebouwd. De volgende bouwplaats kan pas starten als deze klaar is.|이미 공사 중입니다. 이 공사가 끝나야 다음 공사를 시작할 수 있습니다.|已有工地在建。须等其完工后才能开始下一个。
 Baustelle angelegt|Construction site started|İnşaat başlatıldı|Chantier lancé|Założono plac budowy|Bouwplaats aangelegd|공사 시작|工地已建立
 Baustelle abgebrochen|Construction site cancelled|İnşaat iptal edildi|Chantier annulé|Budowę anulowano|Bouwplaats geannuleerd|공사 취소|工地已取消
+Du hast bereits einen Trupp hier. Ruf ihn zuerst zurück.|You already have a squad here. Recall it first.|Burada zaten bir ekibin var. Önce onu geri çağır.|Tu as déjà une troupe ici. Rappelle-la d’abord.|Masz tu już oddział. Najpierw go odwołaj.|Je hebt hier al een groep. Roep die eerst terug.|이미 이곳에 부대가 있습니다. 먼저 귀환시키세요.|你在这里已有一支队伍。请先召回。
+Dieses Bauwerk gibt es nicht mehr.|This structure no longer exists.|Bu yapı artık yok.|Cette construction n’existe plus.|Ta budowla już nie istnieje.|Dit bouwwerk bestaat niet meer.|이 건축물은 더 이상 없습니다.|此建筑已不存在。
+Du hast hier keinen Trupp.|You have no squad here.|Burada ekibin yok.|Tu n’as pas de troupe ici.|Nie masz tu oddziału.|Je hebt hier geen groep.|이곳에 부대가 없습니다.|你在这里没有队伍。
+Nur Anführer (R5) und Vize-Anführer (R4) können Trupps ausweisen.|Only the leader (R5) and deputy leaders (R4) can dismiss squads.|Yalnızca lider (R5) ve yardımcı liderler (R4) ekipleri çıkarabilir.|Seuls le chef (R5) et les adjoints (R4) peuvent renvoyer des troupes.|Tylko lider (R5) i zastępcy (R4) mogą wydalać oddziały.|Alleen de leider (R5) en onderleiders (R4) kunnen groepen wegsturen.|리더(R5)와 부리더(R4)만 부대를 내보낼 수 있습니다.|只有首领（R5）和副首领（R4）可以遣散队伍。
+Es sind keine Trupps da.|There are no squads here.|Burada ekip yok.|Il n’y a pas de troupes ici.|Nie ma tu oddziałów.|Er zijn hier geen groepen.|부대가 없습니다.|这里没有队伍。
 `;
 
 export const SERVER_ALLIANCE_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

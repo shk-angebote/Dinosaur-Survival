@@ -403,6 +403,8 @@ Eine Rallye muss:
 * Serverseitig berechnet werden
 * Ein gemeinsames Kampfergebnis erzeugen
 
+Später: Die maximale Zahl der Rallye-Teilnehmer (heute Grundwert 20.000 plus Forschung, `rallyCapacity` in `marchSize.ts`) soll zusätzlich durch Gebäude erweitert werden können.
+
 9. DINOSAURIER UND PvE
 
 Dinosaurier sind ein zentraler Bestandteil der Spielwelt.

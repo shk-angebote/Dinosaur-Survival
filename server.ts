@@ -130,12 +130,13 @@ import { volcanoSquadParts } from './src/shared/combatPower.ts';
 import { computeVolcanoAllianceBuffs } from './src/shared/volcanoBuffs.ts';
 import { chooseLord, setLordSkin } from './src/shared/volcanoLord.ts';
 import { applyGarrison } from './src/server/volcanoApply.ts';
-import { marchCapacity } from './src/shared/marchSize.ts';
+import { marchCapacity, marchSizeError } from './src/shared/marchSize.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { bossMarchMs } from './src/shared/bossRules.ts';
 import { hqMinMembers } from './src/server/allianceTest.ts';
-import { CONSTRUCTION_WORK, advanceConstruction, builderReservation, cancelConstruction, createConstruction, pruneReturns, remainingMs, sendBuilders, soldierCount, type BuilderTroops, type ConstructionDTO } from './src/shared/allianceConstruction.ts';
-import { awayTroops } from './src/server/economyGather.ts';
+import { CONSTRUCTION_WORK, advanceConstruction, builderReservation, cancelConstruction, createConstruction, finishToGarrison, pruneReturns, recallBuilder, recallFromGarrison, remainingMs, sendBuilders, soldierCount, type BuilderReturn, type BuilderTroops, type ConstructionBuilder, type ConstructionDTO, type GarrisonOwner } from './src/shared/allianceConstruction.ts';
+import { awayHeroes, awayTroops, marchCount } from './src/server/economyGather.ts';
+import { MAX_HUNT_MARCHES } from './src/shared/huntRules.ts';
 import { homeTroops } from './src/server/economyCombat.ts';
 import { checkAllianceField, isPointOpen, testPhaseFrom, zoneStatus } from './src/shared/worldZones.ts';
 import { heroMarchPct } from './src/shared/marchRules.ts';
@@ -2533,6 +2534,7 @@ async function startServer() {
     const remaining = current.members.filter((m) => m.uid !== identity.uid);
 
     refundTradePosts(current, identity.uid);
+    releaseMemberSquads(current, identity.uid, nowMs);
     if (remaining.length === 0) {
       worldStore.deleteAlliance(current.allianceId);
       broadcast({ type: 'alliance:removed', payload: { allianceId: current.allianceId } });
@@ -2662,6 +2664,7 @@ async function startServer() {
     const kickedUid = target.uid;
     alliance.members = alliance.members.filter((m) => m.uid !== kickedUid);
     refundTradePosts(alliance, kickedUid);
+    releaseMemberSquads(alliance, kickedUid, nowMs);
     const kickNotice = `${target.tribeName} wurde von ${actor.tribeName} (${ALLIANCE_RANKS[actor.rank].name}) aus der Allianz entfernt.`;
     const updated =
       worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
@@ -3193,10 +3196,41 @@ async function startServer() {
 
   // ===== Allianz-Baustelle: Hauptstützpunkt, zweites HQ und Totempfähle entstehen erst, wenn Soldaten sie gebaut haben =====
   const buildSpeed = () => (process.env.NODE_ENV === 'production' ? 1 : Math.max(1, Number(process.env.ALLIANCE_BUILD_SPEED) || 1));
-  const constructionTravelMs = (uid: string, c: ConstructionDTO) =>
+  const constructionTravelMs = (uid: string, c: { tileX: number; tileY: number }) =>
     Math.round(
       serverMarchSec(worldStore.getEconomyLedger(uid), villageTile(uid), villagePoint({ tileX: c.tileX, tileY: c.tileY }), volcanoSpeedPct(worldStore.volcanoState, uid, allianceIdOf(uid) ?? null)) * 1000
     );
+  const addReturns = (alliance: AllianceDTO, list: BuilderReturn[], nowMs: number) => {
+    if (list.length) alliance.constructionReturns = [...pruneReturns(alliance.constructionReturns, nowMs), ...list];
+  };
+  /** Alle Trupps eines Gebäudes laufen heim (Abbau, Abbruch). */
+  const releaseGarrison = (alliance: AllianceDTO, owner: { tileX: number; tileY: number } & GarrisonOwner, nowMs: number) => {
+    const out: BuilderReturn[] = [];
+    for (const uid of [...new Set((owner.garrison ?? []).map((q) => q.uid))]) {
+      let back = recallFromGarrison(owner, uid, nowMs, constructionTravelMs(uid, owner));
+      while (back) {
+        out.push(back);
+        back = recallFromGarrison(owner, uid, nowMs, constructionTravelMs(uid, owner));
+      }
+    }
+    addReturns(alliance, out, nowMs);
+  };
+  /** Ein Mitglied verlässt die Allianz: seine Trupps (Baustelle und Besatzungen) laufen heim. */
+  const releaseMemberSquads = (alliance: AllianceDTO, uid: string, nowMs: number) => {
+    const out: BuilderReturn[] = [];
+    const c = alliance.construction;
+    if (c) {
+      advanceConstruction(c, nowMs, buildSpeed());
+      const back = recallBuilder(c, uid, nowMs, constructionTravelMs(uid, c));
+      if (back) out.push(back);
+    }
+    for (const owner of [alliance.hq, alliance.hq2, ...alliance.totems]) {
+      if (!owner) continue;
+      const back = recallFromGarrison(owner, uid, nowMs, constructionTravelMs(uid, owner));
+      if (back) out.push(back);
+    }
+    addReturns(alliance, out, nowMs);
+  };
   const COST_OF = { hq: ALLIANCE_HQ_BUILD_COST, hq2: ALLIANCE_HQ2_BUILD_COST, totem: ALLIANCE_TOTEM_BUILD_COST };
 
   function startConstructionSite(alliance: AllianceDTO, kind: 'hq' | 'hq2' | 'totem', tileX: number, tileY: number, actor: { uid: string; tribeName: string }, nowMs: number): AllianceDTO {
@@ -3235,12 +3269,15 @@ async function startServer() {
     const starter = alliance.members.find((m) => m.uid === c.startedByUid);
     const actor = { uid: c.startedByUid, tribeName: starter?.tribeName || alliance.leaderTribeName || 'Anführer' };
     const { tileX, tileY, kind } = c;
-    releaseBuilders(alliance, nowMs);
     if (kind === 'totem' && !alliance.hq) {
-      // Der Hauptstützpunkt wurde inzwischen abgebaut: nichts zu bauen, Lagerkosten zur Hälfte zurück
+      // Der Hauptstützpunkt wurde inzwischen abgebaut: nichts zu bauen, Lagerkosten zur Hälfte zurück, Trupps laufen heim
+      releaseBuilders(alliance, nowMs);
       refundHalf(alliance, COST_OF.totem);
       return worldStore.upsertAlliance(alliance);
     }
+    // Die Trupps bleiben als Besatzung im fertigen Gebäude, bis sie zurückgerufen werden.
+    const garrisonInfo = finishToGarrison(c);
+    alliance.construction = null;
     if (kind === 'totem') {
       const newTotem: AllianceTotemDTO = {
         totemId: `totem_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
@@ -3250,6 +3287,8 @@ async function startServer() {
         builtAt: nowMs,
         builtByUid: actor.uid,
         builtByTribeName: actor.tribeName,
+        garrison: garrisonInfo.squads,
+        garrisonCapacity: garrisonInfo.capacity,
       };
       alliance.totems.push(newTotem);
       worldStore.upsertAlliance(alliance);
@@ -3286,7 +3325,7 @@ async function startServer() {
       publishAllianceUpdate(finalAlliance);
       return finalAlliance;
     }
-    const newHq = { tileX, tileY, fieldSize: ALLIANCE_HQ_FIELD_SIZE, builtAt: nowMs, builtByUid: actor.uid, builtByTribeName: actor.tribeName };
+    const newHq = { tileX, tileY, fieldSize: ALLIANCE_HQ_FIELD_SIZE, builtAt: nowMs, builtByUid: actor.uid, builtByTribeName: actor.tribeName, garrison: garrisonInfo.squads, garrisonCapacity: garrisonInfo.capacity };
     if (kind === 'hq2') {
       alliance.hq2 = newHq;
     } else {
@@ -3362,21 +3401,47 @@ async function startServer() {
       res.status(409).json({ ok: false, error: 'Deine Truppen sind noch nicht abgeglichen.' });
       return;
     }
-    const raw = ((req.body || {}) as { troops?: Record<string, unknown> }).troops || {};
+    const body = (req.body || {}) as { troops?: Record<string, unknown>; heroIds?: unknown };
+    const raw = body.troops || {};
     const wanted: BuilderTroops = { slinger: 0, clubman: 0, dinorider: 0 };
     for (const k of ['slinger', 'clubman', 'dinorider'] as const) wanted[k] = Math.max(0, Math.min(10_000_000, Math.floor(Number(raw[k]) || 0)));
+    const reserved = troopReservation(identity.uid);
+    // Helden: freigeschaltet, höchstens 3, keiner doppelt, keiner schon unterwegs
+    const heroIds = Array.isArray(body.heroIds) ? body.heroIds.filter((x): x is string => typeof x === 'string') : [];
+    if (heroIds.length > 3 || new Set(heroIds).size !== heroIds.length) {
+      res.status(409).json({ ok: false, error: 'Ungültige Heldenauswahl.' });
+      return;
+    }
+    const busyHeroes = awayHeroes(ledger, reserved);
+    for (const id of heroIds) {
+      const h = ledger.heroes?.[id];
+      if (!h || !h.unlocked || !heroRoleLabel(id) || busyHeroes.has(id)) {
+        res.status(409).json({ ok: false, error: 'Ungültige Heldenauswahl.' });
+        return;
+      }
+    }
+    if (marchCount(ledger) + (reserved.marches ?? 0) >= MAX_HUNT_MARCHES) {
+      res.status(409).json({ ok: false, error: 'Zu viele Trupps unterwegs.' });
+      return;
+    }
     const home = homeTroops(ledger);
-    const away = awayTroops(ledger, troopReservation(identity.uid));
+    const away = awayTroops(ledger, reserved);
     for (const k of ['slinger', 'clubman', 'dinorider'] as const) {
       if (wanted[k] > Math.max(0, home[k] - away[k])) {
         res.status(409).json({ ok: false, error: 'Mehr Soldaten als verfügbar.' });
         return;
       }
     }
+    const squadLimit = marchCapacity(heroIds, ledger.heroes ?? {}, (id) => ledger.inputs.completedTechs.includes(id));
+    if (soldierCount(wanted) > squadLimit) {
+      res.status(409).json({ ok: false, error: marchSizeError(squadLimit) });
+      return;
+    }
     const result = sendBuilders(c, {
       uid: identity.uid,
       name: member.tribeName,
       troops: wanted,
+      heroIds,
       arriveAt: nowMs + constructionTravelMs(identity.uid, c),
       capacity: rallyCapacity((id) => ledger.inputs.completedTechs.includes(id)),
     });
@@ -3385,6 +3450,102 @@ async function startServer() {
       return;
     }
     const updated = worldStore.upsertAlliance(alliance);
+    publishAllianceUpdate(updated);
+    res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
+  });
+
+  /** Baustelle ("site"), Hauptstützpunkt ("hq"), zweites HQ ("hq2") oder Totempfahl (Kennung) einer Allianz finden. */
+  const squadTarget = (alliance: AllianceDTO, target: unknown): { site: ConstructionDTO } | { owner: { tileX: number; tileY: number } & GarrisonOwner } | null => {
+    if (target === 'site' || target === undefined) return alliance.construction ? { site: alliance.construction } : null;
+    if (target === 'hq') return alliance.hq ? { owner: alliance.hq } : null;
+    if (target === 'hq2') return alliance.hq2 ? { owner: alliance.hq2 } : null;
+    const totem = typeof target === 'string' ? alliance.totems.find((t) => t.totemId === target) : undefined;
+    return totem ? { owner: totem } : null;
+  };
+
+  // Eigenen Trupp zurückrufen (Baustelle oder Besatzung): Soldaten und Helden laufen heim und sind erst danach wieder frei
+  app.post('/api/v1/alliances/construction/recall', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const nowMs = Date.now();
+    const t = squadTarget(alliance, (req.body || {}).target);
+    if (!t) {
+      res.status(409).json({ ok: false, error: 'Dieses Bauwerk gibt es nicht mehr.' });
+      return;
+    }
+    let back: BuilderReturn | null;
+    if ('site' in t) {
+      advanceConstruction(t.site, nowMs, buildSpeed());
+      back = recallBuilder(t.site, identity.uid, nowMs, constructionTravelMs(identity.uid, t.site));
+    } else {
+      back = recallFromGarrison(t.owner, identity.uid, nowMs, constructionTravelMs(identity.uid, t.owner));
+    }
+    if (!back) {
+      res.status(409).json({ ok: false, error: 'Du hast hier keinen Trupp.' });
+      return;
+    }
+    addReturns(alliance, [back], nowMs);
+    const updated = worldStore.upsertAlliance(alliance);
+    publishAllianceUpdate(updated);
+    res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
+  });
+
+  // Trupps ausweisen (R4/R5): alle oder nur der eines Mitglieds (uid) verlassen das Bauwerk
+  app.post('/api/v1/alliances/construction/dismiss', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    const actor = alliance?.members.find((m) => m.uid === identity.uid);
+    if (!alliance || !actor || !canBuildAllianceStructure(actor.rank)) {
+      res.status(403).json({ ok: false, error: 'Nur Anführer (R5) und Vize-Anführer (R4) können Trupps ausweisen.' });
+      return;
+    }
+    const body = (req.body || {}) as { target?: unknown; uid?: unknown };
+    const t = squadTarget(alliance, body.target);
+    if (!t) {
+      res.status(409).json({ ok: false, error: 'Dieses Bauwerk gibt es nicht mehr.' });
+      return;
+    }
+    const nowMs = Date.now();
+    const only = typeof body.uid === 'string' ? body.uid : null;
+    const list: ConstructionBuilder[] = 'site' in t ? t.site.builders : t.owner.garrison ?? [];
+    if ('site' in t) advanceConstruction(t.site, nowMs, buildSpeed());
+    const uids = [...new Set(list.map((q) => q.uid))].filter((u) => !only || u === only);
+    const out: BuilderReturn[] = [];
+    for (const uid of uids) {
+      const tile = 'site' in t ? t.site : t.owner;
+      let back = 'site' in t ? recallBuilder(t.site, uid, nowMs, constructionTravelMs(uid, tile)) : recallFromGarrison(t.owner, uid, nowMs, constructionTravelMs(uid, tile));
+      while (back) {
+        out.push(back);
+        back = 'site' in t ? recallBuilder(t.site, uid, nowMs, constructionTravelMs(uid, tile)) : recallFromGarrison(t.owner, uid, nowMs, constructionTravelMs(uid, tile));
+      }
+    }
+    if (out.length === 0) {
+      res.status(409).json({ ok: false, error: 'Es sind keine Trupps da.' });
+      return;
+    }
+    addReturns(alliance, out, nowMs);
+    const notice = `${actor.tribeName} hat ${only ? 'einen Trupp' : 'alle Trupps'} aus dem Bauwerk ausgewiesen.`;
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
+        category: 'territory',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title: 'Trupps ausgewiesen',
+        detail: notice,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(alliance);
     publishAllianceUpdate(updated);
     res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
   });
@@ -3575,6 +3736,7 @@ async function startServer() {
       alliance.warehouse.stone = Math.min(cap, (alliance.warehouse.stone || 0) + Math.floor(cost.stone * 0.5));
       alliance.warehouse.fur = Math.min(cap, (alliance.warehouse.fur || 0) + Math.floor(cost.fur * 0.5));
     }
+    const ownersBefore = [alliance.hq, alliance.hq2, ...alliance.totems].filter((o): o is NonNullable<typeof o> => !!o);
     if (dismantleKind === 'hq2') {
       alliance.hq2 = null;
       alliance.totems = connectedTotems(structureFields({ hq: alliance.hq }), alliance.totems);
@@ -3583,6 +3745,9 @@ async function startServer() {
       alliance.hq2 = null;
       alliance.totems = [];
     }
+    // Trupps in Gebäuden, die verschwinden, laufen heim
+    const ownersAfter = new Set<unknown>([alliance.hq, alliance.hq2, ...alliance.totems]);
+    for (const o of ownersBefore) if (!ownersAfter.has(o)) releaseGarrison(alliance, o, nowMs);
 
     worldStore.upsertAlliance(alliance);
     const recomputed = worldStore.recomputeAllianceNodeOwnership(nowMs);
@@ -3757,6 +3922,7 @@ async function startServer() {
     const nowMs = Date.now();
     const removed = alliance.totems[idx];
     alliance.totems.splice(idx, 1);
+    releaseGarrison(alliance, removed, nowMs);
 
     worldStore.upsertAlliance(alliance);
     const recomputed = worldStore.recomputeAllianceNodeOwnership(nowMs);

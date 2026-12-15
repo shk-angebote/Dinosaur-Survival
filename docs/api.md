@@ -450,3 +450,15 @@ Allianzen haben ein Wappen aus Symbol (`emblemSymbol`, Liste in `ALLIANCE_EMBLEM
 - `GET /api/v1/world/zones`: `{ phase, openZones, nextPhaseAt, test }`. Phase 2 beginnt 14 Tage nach Serverstart, Phase 3 am Tag des ersten Vulkankampfes (00:00 UTC). Testschalter `WORLD_PHASE=1|2|3` (nicht im Livebetrieb).
 - Gesperrte Gebiete (seit K3): Neue Dörfer entstehen nur im Startgebiet, der Befehl `teleport` antwortet für Ziele im Nebel mit `422` und Code `locked`, und beim Serverstart ziehen Dörfer in gesperrten Gebieten ins Startgebiet um.
 - Ziele im Nebel (seit K4): `hunt_start` und `gather_start` antworten mit `422` und Code `locked`, eine Boss-Rallye mit `409`. Dinos, Sammelstellen und Bosse erscheinen nur in offenen Gebieten neu. Der Vulkan und die Nester bleiben an das Schlachtfenster gebunden.
+
+## Allianz-Bauwerke: Baustelle, Trupps und Besatzung
+
+Hauptstützpunkt (`hq`), zweites HQ (`hq2`) und Totempfahl entstehen als Baustelle. `hq/build` und `totem/build` buchen die Kosten ab und legen `alliance.construction` an. Es gibt höchstens eine Baustelle je Allianz. Die Haltbarkeit (HP) steht bei 1 und wächst mit der Arbeit bis zum Höchstwert (Totem 10.800, HQ 36.000, zweites HQ 108.000). Die Berechnung steht in `src/shared/allianceConstruction.ts`.
+
+- `POST /api/v1/alliances/construction/send` (jedes Mitglied): `{ heroIds: string[] (0–3), troops: { slinger, clubman, dinorider } }`. Der Trupp marschiert von der eigenen Siedlung zum Bauwerk. Prüfungen: Helden freigeschaltet und nicht unterwegs, Soldaten im Dorf verfügbar, Trupp nicht größer als die Marschkapazität (`marchSize.ts`, Helden vergrößern sie), nicht mehr als 6 Märsche, höchstens ein Trupp je Mitglied und Bauwerk. Die Gesamt-Höchstzahl legt der erste Trupp fest (seine Rallye-Größe). Helden bauen nicht mit, nur die Soldaten bestimmen das Bautempo.
+- `POST /api/v1/alliances/construction/recall` (jedes Mitglied): `{ target }` mit `"site"` (Baustelle), `"hq"`, `"hq2"` oder der Totempfahl-Kennung. Der eigene Trupp läuft heim, der Fortschritt bleibt.
+- `POST /api/v1/alliances/construction/dismiss` (R4/R5): `{ target, uid? }`. Alle Trupps (oder nur der des Mitglieds `uid`) verlassen das Bauwerk.
+- `POST /api/v1/alliances/construction/cancel` (R4/R5): bricht die Baustelle ab, 50 % der Kosten zurück, alle Trupps laufen heim.
+- Ist ein Bauwerk fertig, bleiben alle Trupps als Besatzung (`garrison`, `garrisonCapacity` am Gebäude), bis sie zurückgerufen oder ausgewiesen werden. Wird das Gebäude abgebaut oder verlässt ein Mitglied die Allianz, laufen die betroffenen Trupps heim.
+- Heimkehrende Trupps stehen in `alliance.constructionReturns` (`freeAt`). Soldaten und Helden bleiben bis dahin gebunden (`builderReservation`), jeder Trupp zählt als ein Marsch.
+- Noch nicht gebaut: Trupps zu einem **fertigen** Gebäude schicken, Verteidigungsbonus der Besatzung.
