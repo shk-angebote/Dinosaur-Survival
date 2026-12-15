@@ -134,7 +134,7 @@ import { marchCapacity, marchSizeError } from './src/shared/marchSize.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { bossMarchMs } from './src/shared/bossRules.ts';
 import { hqMinMembers } from './src/server/allianceTest.ts';
-import { CONSTRUCTION_WORK, advanceConstruction, builderReservation, cancelConstruction, createConstruction, finishToGarrison, pruneReturns, recallBuilder, recallFromGarrison, remainingMs, sendBuilders, soldierCount, type BuilderReturn, type BuilderTroops, type ConstructionBuilder, type ConstructionDTO, type GarrisonOwner } from './src/shared/allianceConstruction.ts';
+import { CONSTRUCTION_WORK, advanceConstruction, builderReservation, cancelConstruction, createConstruction, finishToGarrison, pruneReturns, recallBuilder, recallFromGarrison, remainingMs, sendBuilders, sendToGarrison, soldierCount, type BuilderReturn, type BuilderTroops, type ConstructionBuilder, type ConstructionDTO, type GarrisonOwner } from './src/shared/allianceConstruction.ts';
 import { awayHeroes, awayTroops, marchCount } from './src/server/economyGather.ts';
 import { MAX_HUNT_MARCHES } from './src/shared/huntRules.ts';
 import { homeTroops } from './src/server/economyCombat.ts';
@@ -3392,12 +3392,14 @@ async function startServer() {
       return;
     }
     const nowMs = Date.now();
-    const c = alliance.construction;
-    if (!c) {
-      res.status(409).json({ ok: false, error: 'Es gibt aktuell keine Baustelle.' });
+    // Ziel: die Baustelle (Standard) oder ein fertiges Gebäude ("hq", "hq2" oder Totem-Kennung)
+    const sendTarget = squadTarget(alliance, ((req.body || {}) as { target?: unknown }).target);
+    if (!sendTarget) {
+      const wantsSite = ((req.body || {}) as { target?: unknown }).target === undefined || ((req.body || {}) as { target?: unknown }).target === 'site';
+      res.status(409).json({ ok: false, error: wantsSite ? 'Es gibt aktuell keine Baustelle.' : 'Dieses Bauwerk gibt es nicht mehr.' });
       return;
     }
-    advanceConstruction(c, nowMs, buildSpeed());
+    if ('site' in sendTarget) advanceConstruction(sendTarget.site, nowMs, buildSpeed());
     const ledger = ECONOMY_AUTHORITY ? worldStore.getEconomyLedger(identity.uid) : undefined;
     if (!ledger || !ledger.troops) {
       res.status(409).json({ ok: false, error: 'Deine Truppen sind noch nicht abgeglichen.' });
@@ -3439,14 +3441,15 @@ async function startServer() {
       res.status(409).json({ ok: false, error: marchSizeError(squadLimit) });
       return;
     }
-    const result = sendBuilders(c, {
+    const squadInfo = {
       uid: identity.uid,
       name: member.tribeName,
       troops: wanted,
       heroIds,
-      arriveAt: nowMs + constructionTravelMs(identity.uid, c),
+      arriveAt: nowMs + constructionTravelMs(identity.uid, 'site' in sendTarget ? sendTarget.site : sendTarget.owner),
       capacity: rallyCapacity((id) => ledger.inputs.completedTechs.includes(id)),
-    });
+    };
+    const result = 'site' in sendTarget ? sendBuilders(sendTarget.site, squadInfo) : sendToGarrison(sendTarget.owner, squadInfo);
     if (!result.ok) {
       res.status(409).json({ ok: false, error: result.error });
       return;

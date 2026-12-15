@@ -18783,6 +18783,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function openAllianceStructureSheet(kind, refId) {
+          conDraft.open = false;
           openSheet = { type: 'allianceStructure', id: String(refId), subTab: kind };
           document.getElementById('detailBackdrop')?.classList.add('open');
           renderSheet();
@@ -18790,6 +18791,41 @@ export function initGameRuntime(hooks = {}) {
 
         /* --- Trupps an Allianz-Bauwerken: Entwurf, Liste, Zurückrufen --- */
         let conDraft = { open: false, heroIds: [], troops: { slinger: 0, clubman: 0, dinorider: 0 } };
+
+        /** Ziel des offenen Bauwerk-Fensters (nur eigene Allianz): Baustelle oder fertiges Gebäude, samt freien Plätzen. */
+        function getSheetSquadTarget() {
+          if (!openSheet || openSheet.type !== 'allianceStructure') return null;
+          const my = getMyAllianceLive();
+          if (!my) return null;
+          const id = String(openSheet.id || '');
+          if (id.startsWith('con:')) {
+            const con = my.construction;
+            if (!con || id.slice(4).split('|')[0] !== my.allianceId) return null;
+            const v = { ...con, builders: (con.builders || []).map((x) => ({ ...x })) };
+            return { target: 'site', pos: con, capLeft: con.capacity != null ? Math.max(0, con.capacity - soldierCount(buildersInside(v, Infinity))) : null };
+          }
+          let target = null;
+          let owner = null;
+          if (openSheet.subTab === 'hq') {
+            if (id.startsWith('hq2:')) {
+              if (id.slice(4) !== my.allianceId) return null;
+              target = 'hq2';
+              owner = my.hq2;
+            } else {
+              if (id !== my.allianceId && id.replace(/^hq:/, '') !== my.allianceId) return null;
+              target = 'hq';
+              owner = my.hq;
+            }
+          } else {
+            const [aid, tid] = id.split('|');
+            if (aid !== my.allianceId) return null;
+            target = tid;
+            owner = (my.totems || []).find((t) => t.totemId === tid) || null;
+          }
+          if (!owner) return null;
+          const used = (owner.garrison || []).reduce((sum, q) => sum + soldierCount(q.troops), 0);
+          return { target, pos: owner, capLeft: owner.garrisonCapacity != null ? Math.max(0, owner.garrisonCapacity - used) : null };
+        }
 
         function conDraftLimit(capLeft) {
           const base = getDraftMarchLimit(conDraft.heroIds);
@@ -18855,6 +18891,7 @@ export function initGameRuntime(hooks = {}) {
 
         /** Formular "Truppen entsenden": Helden, Soldaten, Kapazität, Marschzeit. */
         function renderSquadForm(con, capLeft) {
+          // con: Baustelle oder fertiges Gebäude (nur tileX/tileY werden gebraucht)
           const busy = getDeployedHeroIds();
           conDraft.heroIds = conDraft.heroIds.filter((id) => !busy.has(id) && state.heroes && state.heroes[id] && state.heroes[id].unlocked);
           const limit = conDraftLimit(capLeft);
@@ -19118,6 +19155,14 @@ export function initGameRuntime(hooks = {}) {
             }
             ${renderHpBar(CONSTRUCTION_WORK[isHq ? (isHq2 ? 'hq2' : 'hq') : 'totem'] / 1000, CONSTRUCTION_WORK[isHq ? (isHq2 ? 'hq2' : 'hq') : 'totem'] / 1000)}
             ${renderSquadList(ali, isHq ? (isHq2 ? 'hq2' : 'hq') : struct.totemId, struct.garrison)}
+            ${(() => {
+              const myUid = mpWorld.session ? mpWorld.session.uid : null;
+              const tg = isOwn ? getSheetSquadTarget() : null;
+              if (!tg || (struct.garrison || []).some((q) => q.uid === myUid)) return '';
+              if (conDraft.open) return renderSquadForm(tg.pos, tg.capLeft);
+              if (tg.capLeft === 0) return '<div class="stat-box" style="font-size:12px;">Das Bauwerk ist voll.</div>';
+              return '<button class="btn-primary" data-con-open="1">Truppen entsenden</button>';
+            })()}
             ${
               canExpandTotem
                 ? `<button class="btn-primary" data-ali-place-from-sheet="totem|${tx + (isHq ? 30 : 25)}|${ty}">Nächsten 25×25 Totempfahl anschließen</button>`
@@ -24608,12 +24653,8 @@ export function initGameRuntime(hooks = {}) {
           if (sheetBodyEl) {
             sheetBodyEl.addEventListener('click', (e) => {
               const conCapLeft = () => {
-                const m = String(openSheet && openSheet.id || '').startsWith('con:') ? String(openSheet.id).slice(4).split('|')[0] : null;
-                const al = m && (mpWorld.alliances || []).find((x) => x.allianceId === m);
-                const c = al && al.construction;
-                if (!c || c.capacity == null) return null;
-                const v = { ...c, builders: (c.builders || []).map((x) => ({ ...x })) };
-                return Math.max(0, c.capacity - soldierCount(buildersInside(v, Infinity)));
+                const tg = getSheetSquadTarget();
+                return tg ? tg.capLeft : null;
               };
               const conAfter = (res, okText, failText) => {
                 if (!res || !res.ok) {
@@ -24693,7 +24734,7 @@ export function initGameRuntime(hooks = {}) {
                 for (const k of Object.keys(troops)) troops[k] = Math.max(0, Math.floor(conDraft.troops[k] || 0));
                 const heroIds = [...conDraft.heroIds];
                 conSend.disabled = true;
-                Promise.resolve(window.DinoMultiplayer && window.DinoMultiplayer.sendConstructionTroops(troops, heroIds)).then((res) => {
+                Promise.resolve(window.DinoMultiplayer && window.DinoMultiplayer.sendConstructionTroops(troops, heroIds, (getSheetSquadTarget() || { target: 'site' }).target)).then((res) => {
                   if (res && res.ok) conDraft.open = false;
                   conAfter(res, 'Trupp ist unterwegs.', 'Trupp konnte nicht geschickt werden.');
                   if (!res || !res.ok) conSend.disabled = false;

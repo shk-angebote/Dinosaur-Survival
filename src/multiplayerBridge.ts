@@ -2896,12 +2896,12 @@ class DinoMultiplayerBridge {
     }
   }
 
-  async sendConstructionTroops(troops: { slinger: number; clubman: number; dinorider: number }, heroIds: string[] = []): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+  async sendConstructionTroops(troops: { slinger: number; clubman: number; dinorider: number }, heroIds: string[] = [], target = 'site'): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
     await this.ensureBootstrapped();
     const token = await this.getActiveBearerToken();
     if (!token) return { ok: false, error: 'Nicht angemeldet.' };
     try {
-      const resp = await postConstructionSend({ troops, heroIds }, token);
+      const resp = await postConstructionSend({ troops, heroIds, target }, token);
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance);
         return { ok: true, alliance: resp.alliance };

@@ -213,3 +213,22 @@ export function sanitizeSquads(raw: unknown): ConstructionBuilder[] {
   }
   return out;
 }
+
+/** Einen weiteren Trupp zu einem fertigen Gebäude schicken. Die Plätze zählen auch noch marschierende Trupps. */
+export function sendToGarrison(
+  owner: GarrisonOwner,
+  add: { uid: string; name: string; troops: BuilderTroops; heroIds?: string[]; arriveAt: number; capacity: number },
+): { ok: true } | { ok: false; error: string } {
+  const n = soldierCount(add.troops);
+  if (n <= 0) return { ok: false, error: 'Wähle mindestens einen Soldaten.' };
+  const list = owner.garrison ?? [];
+  if (list.some((b) => b.uid === add.uid)) return { ok: false, error: 'Du hast bereits einen Trupp hier. Ruf ihn zuerst zurück.' };
+  const cap = owner.garrisonCapacity ?? add.capacity;
+  const used = list.reduce((sum, b) => sum + soldierCount(b.troops), 0);
+  if (used + n > cap) {
+    return { ok: false, error: used >= cap ? 'Das Bauwerk ist voll.' : `Es ist nur noch Platz für ${(cap - used).toLocaleString('de-DE')} Soldaten.` };
+  }
+  if (owner.garrisonCapacity == null) owner.garrisonCapacity = add.capacity;
+  owner.garrison = [...list, { uid: add.uid, name: add.name, troops: { ...add.troops }, heroIds: [...(add.heroIds ?? [])], arriveAt: add.arriveAt }];
+  return { ok: true };
+}

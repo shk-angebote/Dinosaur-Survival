@@ -190,3 +190,46 @@ test('sanitizeSquads: Zahlen werden bereinigt, höchstens 3 Helden, Fremdes flie
   assert.deepEqual(out[0].troops, { slinger: 0, clubman: 2, dinorider: 0 });
   assert.deepEqual(out[0].heroIds, ['a', 'b', 'c']);
 });
+
+// ---- Trupps zu einem fertigen Gebäude schicken
+import { sendToGarrison } from '../src/shared/allianceConstruction.ts';
+
+test('Fertiges Gebäude: Trupp mit Helden wird aufgenommen und kommt nach der Marschzeit an', () => {
+  const owner: any = { garrison: [], garrisonCapacity: 1000 };
+  const r = sendToGarrison(owner, { uid: 'u1', name: 'A', troops: T(300), heroIds: ['krag'], arriveAt: NOW + 5000, capacity: 20_000 });
+  assert.equal(r.ok, true);
+  assert.equal(owner.garrison.length, 1);
+  assert.deepEqual(owner.garrison[0].heroIds, ['krag']);
+  assert.equal(soldierCount(garrisonInside(owner, NOW)), 0);
+  assert.equal(soldierCount(garrisonInside(owner, NOW + 5000)), 300);
+});
+
+test('Fertiges Gebäude: nur ein Trupp je Mitglied, mindestens ein Soldat', () => {
+  const owner: any = { garrison: [], garrisonCapacity: 1000 };
+  assert.equal(sendToGarrison(owner, { uid: 'u1', name: 'A', troops: T(0), arriveAt: NOW, capacity: 20_000 }).ok, false);
+  assert.equal(sendToGarrison(owner, { uid: 'u1', name: 'A', troops: T(10), arriveAt: NOW, capacity: 20_000 }).ok, true);
+  const again: any = sendToGarrison(owner, { uid: 'u1', name: 'A', troops: T(10), arriveAt: NOW, capacity: 20_000 });
+  assert.equal(again.ok, false);
+  assert.match(again.error, /bereits einen Trupp/);
+});
+
+test('Fertiges Gebäude: Höchstzahl gilt, die Plätze zählen auch marschierende Trupps', () => {
+  const owner: any = { garrison: [], garrisonCapacity: 500 };
+  assert.equal(sendToGarrison(owner, { uid: 'u1', name: 'A', troops: T(300), arriveAt: NOW + 9000, capacity: 20_000 }).ok, true);
+  const r: any = sendToGarrison(owner, { uid: 'u2', name: 'B', troops: T(250), arriveAt: NOW, capacity: 20_000 });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /Platz für 200/);
+  assert.equal(sendToGarrison(owner, { uid: 'u2', name: 'B', troops: T(200), arriveAt: NOW, capacity: 20_000 }).ok, true);
+  const full: any = sendToGarrison(owner, { uid: 'u3', name: 'C', troops: T(1), arriveAt: NOW, capacity: 20_000 });
+  assert.match(full.error, /voll/);
+});
+
+test('Fertiges Gebäude ohne gespeicherte Höchstzahl (alte Daten): der erste Trupp legt sie fest', () => {
+  const owner: any = { garrison: [{ uid: 'u9', name: 'X', troops: T(5), heroIds: [], arriveAt: NOW }] };
+  const r: any = sendToGarrison(owner, { uid: 'u1', name: 'A', troops: T(10), arriveAt: NOW, capacity: 8 });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /Platz für 3/);
+  assert.equal(owner.garrisonCapacity, undefined, 'eine abgelehnte Anfrage ändert nichts');
+  assert.equal(sendToGarrison(owner, { uid: 'u1', name: 'A', troops: T(3), arriveAt: NOW, capacity: 8 }).ok, true);
+  assert.equal(owner.garrisonCapacity, 8);
+});

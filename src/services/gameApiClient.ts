@@ -749,7 +749,7 @@ export async function postAllianceHQBuild(
 }
 
 export async function postConstructionSend(
-  payload: { troops: { slinger: number; clubman: number; dinorider: number }; heroIds?: string[] },
+  payload: { troops: { slinger: number; clubman: number; dinorider: number }; heroIds?: string[]; target?: string },
   bearerToken: string
 ): Promise<ApiStructuredResult & { alliance?: AllianceDTO; serverTimeMs?: number }> {
   return fetchStructuredJson('/api/v1/alliances/construction/send', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);

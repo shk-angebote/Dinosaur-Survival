@@ -358,3 +358,4 @@ Dieses Bauwerk gibt es nicht mehr.
 Du hast hier keinen Trupp.
 Nur Anführer (R5) und Vize-Anführer (R4) können Trupps ausweisen.
 Es sind keine Trupps da.
+Das Bauwerk ist voll.

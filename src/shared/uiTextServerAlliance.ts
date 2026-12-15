@@ -156,6 +156,7 @@ Dieses Bauwerk gibt es nicht mehr.|This structure no longer exists.|Bu yapı art
 Du hast hier keinen Trupp.|You have no squad here.|Burada ekibin yok.|Tu n’as pas de troupe ici.|Nie masz tu oddziału.|Je hebt hier geen groep.|이곳에 부대가 없습니다.|你在这里没有队伍。
 Nur Anführer (R5) und Vize-Anführer (R4) können Trupps ausweisen.|Only the leader (R5) and deputy leaders (R4) can dismiss squads.|Yalnızca lider (R5) ve yardımcı liderler (R4) ekipleri çıkarabilir.|Seuls le chef (R5) et les adjoints (R4) peuvent renvoyer des troupes.|Tylko lider (R5) i zastępcy (R4) mogą wydalać oddziały.|Alleen de leider (R5) en onderleiders (R4) kunnen groepen wegsturen.|리더(R5)와 부리더(R4)만 부대를 내보낼 수 있습니다.|只有首领（R5）和副首领（R4）可以遣散队伍。
 Es sind keine Trupps da.|There are no squads here.|Burada ekip yok.|Il n’y a pas de troupes ici.|Nie ma tu oddziałów.|Er zijn hier geen groepen.|부대가 없습니다.|这里没有队伍。
+Das Bauwerk ist voll.|The structure is full.|Yapı dolu.|La construction est pleine.|Budowla jest pełna.|Het bouwwerk is vol.|건축물이 가득 찼습니다.|建筑已满。
 `;
 
 export const SERVER_ALLIANCE_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));
