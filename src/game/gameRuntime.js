@@ -18355,9 +18355,10 @@ export function initGameRuntime(hooks = {}) {
           const myUid = mpWorld.session ? mpWorld.session.uid : null;
           // Eigener Weg zum Rallye-Starter: kommt vom Server, nicht aus dem Spielstand
           const joinMarches = (mpWorld.marches || []).filter((m) => m.kind === 'rally' && m.uid === myUid && m.status === 'active' && m.endsAt > now);
+          const conMarches = getConstructionMarchCards(now);
           if (teleportGhost.active || allianceBuildGhost.active) {
             if (marchBar) marchBar.classList.remove('visible');
-          } else if (marches.length === 0 && joinMarches.length === 0) {
+          } else if (marches.length === 0 && joinMarches.length === 0 && conMarches.length === 0) {
             if (marchBar) {
               marchBar.classList.remove('visible');
               marchBar.innerHTML = '';
@@ -18538,7 +18539,8 @@ export function initGameRuntime(hooks = {}) {
                       </div>
                     </div>`
                 )
-                .join('');
+                .join('') +
+              conMarches.map((c) => renderConstructionMarchCard(c, now)).join('');
           }
           renderWorldNodePreviewPopup();
         }
@@ -18917,6 +18919,53 @@ export function initGameRuntime(hooks = {}) {
             <div style="display:flex; gap:8px;">
               <button class="btn-primary" data-con-send="1" ${chosenTotal <= 0 ? 'disabled' : ''}>Trupp entsenden</button>
               <button class="hunt-mini-btn" data-con-close="1">Abbrechen</button>
+            </div>`;
+        }
+
+        /** Eigene Trupps an Allianz-Bauwerken für die Marschleiste: unterwegs, arbeitend, als Besatzung oder auf dem Heimweg. */
+        function getConstructionMarchCards(now) {
+          const myUid = mpWorld.session ? mpWorld.session.uid : null;
+          const my = getMyAllianceLive();
+          if (!my || !myUid) return [];
+          const out = [];
+          const labelOf = (kind) => (kind === 'hq' ? 'Hauptstützpunkt' : kind === 'hq2' ? 'Zweites Hauptquartier' : 'Totempfahl');
+          const pos = (o) => ({ x: ((Number(o.tileX) + 0.5) / WORLD_GRID_COLS) * 100, y: ((Number(o.tileY) + 0.5) / WORLD_GRID_ROWS) * 100 });
+          const con = my.construction;
+          const sq = con ? (con.builders || []).find((b) => b.uid === myUid) : null;
+          if (con && sq) {
+            out.push({ target: 'site', label: labelOf(con.kind) + ' (Baustelle)', phase: sq.arriveAt > now ? 'out' : 'work', until: sq.arriveAt, sq, at: pos(con) });
+          }
+          const owners = [];
+          if (my.hq) owners.push(['hq', my.hq, 'hq']);
+          if (my.hq2) owners.push(['hq2', my.hq2, 'hq2']);
+          (my.totems || []).forEach((t) => owners.push([t.totemId, t, 'totem']));
+          for (const [target, o, kind] of owners) {
+            const g = (o.garrison || []).find((q) => q.uid === myUid);
+            if (g) out.push({ target, label: labelOf(kind), phase: g.arriveAt > now ? 'out' : 'garrison', until: g.arriveAt, sq: g, at: pos(o) });
+          }
+          for (const r of my.constructionReturns || []) {
+            if (r.uid === myUid && r.freeAt > now) out.push({ target: null, label: 'Allianz-Bauwerk', phase: 'back', until: r.freeAt, sq: r, at: null });
+          }
+          return out;
+        }
+
+        function renderConstructionMarchCard(c, now) {
+          const soldiers = soldierCount(c.sq.troops);
+          const hCnt = (c.sq.heroIds || []).length;
+          const phaseText =
+            c.phase === 'out' ? 'Hinmarsch' : c.phase === 'work' ? 'Baut mit' : c.phase === 'garrison' ? 'Besatzung' : 'Rückmarsch';
+          const clock = c.phase === 'work' || c.phase === 'garrison' ? '' : `<span class="mono">${fmtClock(Math.max(0, (c.until - now) / 1000))}</span>`;
+          const focus = c.at ? `data-wm-focus-coords="${c.at.x.toFixed(2)}|${c.at.y.toFixed(2)}"` : '';
+          return `
+            <div class="wm-march-card" ${focus}>
+              <div class="wm-march-meta">
+                <div class="wm-march-title">
+                  <span>🏗️ ${escapeHtmlMp(c.label)}</span>
+                  ${clock}
+                </div>
+                <div class="wm-march-phase">${phaseText} (${hCnt} Helden · ${soldiers} Soldaten)</div>
+              </div>
+              ${c.target ? `<button class="wm-recall-btn" data-con-recall="${escapeHtmlMp(c.target)}">Zurück</button>` : `<span class="mono" style="font-size:11px; color:var(--state-ok); font-weight:700;">Heimweg</span>`}
             </div>`;
         }
 
@@ -24692,6 +24741,23 @@ export function initGameRuntime(hooks = {}) {
           });
 
           document.getElementById('wmMarchBar').addEventListener('click', (e) => {
+            const conRecallBtn = e.target.closest('[data-con-recall]');
+            if (conRecallBtn) {
+              e.stopPropagation();
+              conRecallBtn.disabled = true;
+              Promise.resolve(window.DinoMultiplayer && window.DinoMultiplayer.recallConstructionSquad(conRecallBtn.dataset.conRecall)).then((res) => {
+                if (!res || !res.ok) {
+                  SoundFX.play('error');
+                  showFogNotice((res && res.error) || 'Trupp konnte nicht zurückgerufen werden.');
+                  conRecallBtn.disabled = false;
+                  return;
+                }
+                SoundFX.play('tap');
+                showFogNotice('Trupp läuft zurück.');
+                renderWorldMap();
+              });
+              return;
+            }
             const openBattleBtn = e.target.closest('[data-open-battle]');
             if (openBattleBtn) {
               e.stopPropagation();
