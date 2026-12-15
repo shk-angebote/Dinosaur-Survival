@@ -19,7 +19,7 @@ import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules';
 import { rallyTroopDelta } from '../shared/rallyReturn';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
-import { fogHalfSize, isPointOpen, isZoneOpen, zoneOfArea } from '../shared/worldZones';
+import { checkAllianceField, fogHalfSize, isPointOpen, isZoneOpen, zoneOfArea } from '../shared/worldZones';
 import { fetchWorldZones } from '../services/gameApiClient';
 import { CAVE_AREAS } from '../shared/caveSpots';
 import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
@@ -1735,8 +1735,13 @@ export function initGameRuntime(hooks = {}) {
         };
 
         // Zustand der 15x15 Allianz-Bauvorschau (Allianz-Hauptstützpunkt & Allianz-Totempfahl)
-        const ALLIANCE_FIELD_SIZE = 15;
-        const ALLIANCE_FIELD_HALF = 7;
+        // Totem-Feld 25×25, Hauptstützpunkte (HQ und zweites HQ) 35×35 — gleiche Zahlen wie src/shared/allianceSizes.ts
+        const ALLIANCE_FIELD_SIZE = 25;
+        const ALLIANCE_FIELD_HALF = 12;
+        const ALLIANCE_HQ_FIELD_SIZE = 35;
+        const ALLIANCE_HQ_FIELD_HALF = 17;
+        const allianceFieldSizeOf = (kind) => (kind === 'totem' ? ALLIANCE_FIELD_SIZE : ALLIANCE_HQ_FIELD_SIZE);
+        const allianceFieldHalfOf = (kind) => (kind === 'totem' ? ALLIANCE_FIELD_HALF : ALLIANCE_HQ_FIELD_HALF);
         const ALLIANCE_STRUCT_MIN_SPACING = 3;
         const allianceBuildGhost = {
           active: false,
@@ -1767,17 +1772,18 @@ export function initGameRuntime(hooks = {}) {
           if (!myAli) {
             return { valid: false, reason: 'Du bist in keiner Allianz.', capturedNodes: [], newlyCaptured: 0 };
           }
+          const half = allianceFieldHalfOf(kind);
           const inBounds =
-            tx >= ALLIANCE_FIELD_HALF + 1 &&
-            tx <= WORLD_GRID_COLS - ALLIANCE_FIELD_HALF - 2 &&
-            ty >= ALLIANCE_FIELD_HALF + 1 &&
-            ty <= WORLD_GRID_ROWS - ALLIANCE_FIELD_HALF - 2;
+            tx >= half + 1 &&
+            tx <= WORLD_GRID_COLS - half - 2 &&
+            ty >= half + 1 &&
+            ty <= WORLD_GRID_ROWS - half - 2;
           let valid = true;
           let reason = '';
 
           if (!inBounds) {
             valid = false;
-            reason = 'Zu nah am Kartenrand (15×15 Feld)';
+            reason = `Zu nah am Kartenrand (${allianceFieldSizeOf(kind)}×${allianceFieldSizeOf(kind)} Feld)`;
           } else {
             const tileSt = getWorldTileState(tx, ty);
             if (tileSt !== TILE_FREE) {
@@ -1844,18 +1850,34 @@ export function initGameRuntime(hooks = {}) {
               valid = false;
               reason = 'Zuerst Allianz-Hauptstützpunkt errichten';
             } else {
-              const anchors = [myAli.hq, ...(myAli.totems || [])];
+              const anchors = [
+                ...[myAli.hq, myAli.hq2].filter(Boolean).map((a) => ({ ...a, size: ALLIANCE_HQ_FIELD_SIZE })),
+                ...(myAli.totems || []).map((a) => ({ ...a, size: ALLIANCE_FIELD_SIZE }))
+              ];
               const connected = anchors.some(
-                (a) => Math.max(Math.abs(tx - a.tileX), Math.abs(ty - a.tileY)) <= ALLIANCE_FIELD_SIZE
+                (a) => Math.max(Math.abs(tx - a.tileX), Math.abs(ty - a.tileY)) <= (ALLIANCE_FIELD_SIZE + a.size) / 2
               );
               if (!connected) {
                 valid = false;
-                reason = 'Muss an HQ oder bestehenden Totempfahl (max. 15 Kacheln) anschließen';
+                reason = 'Muss an HQ, zweites HQ oder bestehenden Totempfahl anschließen';
               }
             }
           }
 
-          // Ermittle alle Allianz-Sammelstellen innerhalb des 15×15-Gebietsfelds [tx-7..tx+7] × [ty-7..ty+7]
+          // Gebiet: das normale HQ nur im Startgebiet, das zweite HQ nur im toten Land (die Forschung prüft der Server)
+          if (valid && worldZones) {
+            const zoneCheck = checkAllianceField(tx, ty, 2, worldZones.phase, kind);
+            if (!zoneCheck.ok) {
+              valid = false;
+              reason = zoneCheck.error;
+            }
+          }
+          if (valid && kind === 'hq2' && !myAli.hq) {
+            valid = false;
+            reason = 'Das zweite Hauptquartier braucht zuerst den fertigen Hauptstützpunkt';
+          }
+
+          // Ermittle alle Allianz-Sammelstellen innerhalb des 25×25-Gebietsfelds [tx-7..tx+7] × [ty-7..ty+7]
           const capturedNodes = [];
           let newlyCaptured = 0;
           for (const an of mpWorld.allianceNodes || []) {
@@ -16426,14 +16448,16 @@ export function initGameRuntime(hooks = {}) {
             }
           }
 
-          // 2b. 15×15 Allianz-Gebietsfelder (HQ & Totempfähle) im 2D-Fallback zeichnen
+          // 2b. 25×25 Allianz-Gebietsfelder (HQ & Totempfähle) im 2D-Fallback zeichnen
           const fieldPx = ALLIANCE_FIELD_SIZE * zoom;
           if (fieldPx >= 2) {
             for (const ali of mpWorld.alliances || []) {
               const col = ali.emblemColor || '#ea580c';
               const drawAliField = (cx, cy, isHq) => {
-                const fx = mapLeft + (cx - ALLIANCE_FIELD_HALF) * zoom;
-                const fy = mapTop + (cy - ALLIANCE_FIELD_HALF) * zoom;
+                const fieldPx = (isHq ? ALLIANCE_HQ_FIELD_SIZE : ALLIANCE_FIELD_SIZE) * zoom;
+                const half = isHq ? ALLIANCE_HQ_FIELD_HALF : ALLIANCE_FIELD_HALF;
+                const fx = mapLeft + (cx - half) * zoom;
+                const fy = mapTop + (cy - half) * zoom;
                 if (fx + fieldPx < 0 || fx > vw || fy + fieldPx < 0 || fy > vh) return;
                 ctx.save();
                 ctx.globalAlpha = isHq ? 0.18 : 0.13;
@@ -16447,20 +16471,23 @@ export function initGameRuntime(hooks = {}) {
                 ctx.restore();
               };
               if (ali.hq) drawAliField(ali.hq.tileX, ali.hq.tileY, true);
+              if (ali.hq2) drawAliField(ali.hq2.tileX, ali.hq2.tileY, true);
               for (const t of ali.totems || []) {
                 drawAliField(t.tileX, t.tileY, false);
               }
             }
             if (allianceBuildGhost.active) {
-              const gx = mapLeft + (allianceBuildGhost.cx - ALLIANCE_FIELD_HALF) * zoom;
-              const gy = mapTop + (allianceBuildGhost.cy - ALLIANCE_FIELD_HALF) * zoom;
+              const gHalf = allianceFieldHalfOf(allianceBuildGhost.kind);
+              const gPx = allianceFieldSizeOf(allianceBuildGhost.kind) * zoom;
+              const gx = mapLeft + (allianceBuildGhost.cx - gHalf) * zoom;
+              const gy = mapTop + (allianceBuildGhost.cy - gHalf) * zoom;
               ctx.save();
               ctx.fillStyle = allianceBuildGhost.valid ? 'rgba(34, 197, 94, 0.22)' : 'rgba(239, 68, 68, 0.25)';
-              ctx.fillRect(gx, gy, fieldPx, fieldPx);
+              ctx.fillRect(gx, gy, gPx, gPx);
               ctx.strokeStyle = allianceBuildGhost.valid ? '#4ade80' : '#f87171';
               ctx.lineWidth = 2.2;
               ctx.setLineDash([6, 4]);
-              ctx.strokeRect(gx + 0.5, gy + 0.5, fieldPx - 1, fieldPx - 1);
+              ctx.strokeRect(gx + 0.5, gy + 0.5, gPx - 1, gPx - 1);
               ctx.restore();
             }
           }
@@ -16768,7 +16795,7 @@ export function initGameRuntime(hooks = {}) {
           const preview = document.getElementById('wmAliGhostPreview');
           if (!preview) return;
           const isoY = getWorldIsoYScale();
-          const sizePx = Math.max(64, ALLIANCE_FIELD_SIZE * worldCam.zoom);
+          const sizePx = Math.max(64, allianceFieldSizeOf(allianceBuildGhost.kind) * worldCam.zoom);
           const heightPx = Math.max(48, sizePx * isoY);
           const centerPt = worldToScreen(allianceBuildGhost.cx + 0.5, allianceBuildGhost.cy + 0.5, vw, vh);
           preview.style.left = `${(centerPt.sx - sizePx / 2).toFixed(1)}px`;
@@ -17274,8 +17301,9 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function setAllianceGhostPos(rawX, rawY) {
-          const tx = Math.max(ALLIANCE_FIELD_HALF + 1, Math.min(WORLD_GRID_COLS - ALLIANCE_FIELD_HALF - 2, Math.round(rawX)));
-          const ty = Math.max(ALLIANCE_FIELD_HALF + 1, Math.min(WORLD_GRID_ROWS - ALLIANCE_FIELD_HALF - 2, Math.round(rawY)));
+          const gh = allianceFieldHalfOf(allianceBuildGhost.kind);
+          const tx = Math.max(gh + 1, Math.min(WORLD_GRID_COLS - gh - 2, Math.round(rawX)));
+          const ty = Math.max(gh + 1, Math.min(WORLD_GRID_ROWS - gh - 2, Math.round(rawY)));
           allianceBuildGhost.cx = tx;
           allianceBuildGhost.cy = ty;
           allianceBuildGhost.validation = validateAlliancePlacement(allianceBuildGhost.kind, tx, ty);
@@ -17284,7 +17312,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function enterAlliancePlacementMode(kind) {
-          const mode = kind === 'totem' ? 'totem' : 'hq';
+          const mode = kind === 'totem' ? 'totem' : kind === 'hq2' ? 'hq2' : 'hq';
           const myAli = getMyAllianceLive();
           if (!myAli) {
             showToast('Tritt zuerst einer Allianz bei.', 'err');
@@ -17307,12 +17335,16 @@ export function initGameRuntime(hooks = {}) {
               Array.isArray(myAli.totems) && myAli.totems.length > 0
                 ? myAli.totems[myAli.totems.length - 1]
                 : myAli.hq;
-            startX = lastAnchor.tileX + 12;
+            startX = lastAnchor.tileX + (lastAnchor === myAli.hq ? 30 : 25);
             startY = lastAnchor.tileY;
+          } else if (mode === 'hq2' && myAli.hq) {
+            // Das zweite HQ gehört ins tote Land (2. Gebiet): Startvorschlag am Rand des Startgebiets Richtung Mitte
+            startX = Math.round(WORLD_GRID_COLS / 2 - 300);
+            startY = Math.round(WORLD_GRID_ROWS / 2);
           }
           setAllianceGhostPos(startX, startY);
-          // Zoom ~10, damit ein 15×15-Feld komplett auf dem Bildschirm sichtbar ist
-          setWorldCameraTarget(allianceBuildGhost.cx + 0.5, allianceBuildGhost.cy + 0.5, 10, true);
+          // Zoom ~8, damit das Feld komplett auf dem Bildschirm sichtbar ist
+          setWorldCameraTarget(allianceBuildGhost.cx + 0.5, allianceBuildGhost.cy + 0.5, 8, true);
           SoundFX.play('tap');
           renderWorldMap();
         }
@@ -17342,8 +17374,9 @@ export function initGameRuntime(hooks = {}) {
             allianceBuildGhost.validation ||
             validateAlliancePlacement(allianceBuildGhost.kind, allianceBuildGhost.cx, allianceBuildGhost.cy);
           const isTotem = allianceBuildGhost.kind === 'totem';
-          const label = isTotem ? 'Allianz-Totempfahl (15×15)' : 'Allianz-Hauptstützpunkt (HQ)';
-          const sizePx = Math.max(64, ALLIANCE_FIELD_SIZE * worldCam.zoom);
+          const label = isTotem ? 'Allianz-Totempfahl (25×25)' : allianceBuildGhost.kind === 'hq2' ? 'Zweites Hauptquartier (35×35)' : 'Allianz-Hauptstützpunkt (35×35)';
+          const ghostSize = allianceFieldSizeOf(allianceBuildGhost.kind);
+          const sizePx = Math.max(64, ghostSize * worldCam.zoom);
           const heightPx = Math.max(48, sizePx * isoY);
           const centerPt = worldToScreen(allianceBuildGhost.cx + 0.5, allianceBuildGhost.cy + 0.5, vw, vh);
           const leftPx = centerPt.sx - sizePx / 2;
@@ -17352,7 +17385,7 @@ export function initGameRuntime(hooks = {}) {
           if (ghostLayer) {
             const capNote =
               isTotem && v.capturedNodes.length > 0
-                ? ` · ${v.capturedNodes.length} Sammelstelle${v.capturedNodes.length === 1 ? '' : 'n'} im 15×15-Feld`
+                ? ` · ${v.capturedNodes.length} Sammelstelle${v.capturedNodes.length === 1 ? '' : 'n'} im 25×25-Feld`
                 : '';
             ghostLayer.innerHTML = `
               <div
@@ -17361,10 +17394,10 @@ export function initGameRuntime(hooks = {}) {
                 style="left:${leftPx.toFixed(1)}px; top:${topPx.toFixed(1)}px; width:${sizePx.toFixed(1)}px; height:${heightPx.toFixed(1)}px;"
               >
                 <div class="wm-ghost-15x15-core">
-                  <span>${isTotem ? 'TOTEM' : 'HQ'}</span>
+                  <span>${isTotem ? 'TOTEM' : allianceBuildGhost.kind === 'hq2' ? 'HQ 2' : 'HQ'}</span>
                 </div>
-                <span class="wm-ghost-badge">${v.valid ? `✓ 15×15 [${allianceBuildGhost.cx}, ${allianceBuildGhost.cy}]${capNote}` : `✕ ${escapeHtmlMp(v.reason)}`}</span>
-                <span class="wm-ghost-drag-hint">15×15 Ziehen oder Tippen</span>
+                <span class="wm-ghost-badge">${v.valid ? `✓ ${ghostSize}×${ghostSize} [${allianceBuildGhost.cx}, ${allianceBuildGhost.cy}]${capNote}` : `✕ ${escapeHtmlMp(v.reason)}`}</span>
+                <span class="wm-ghost-drag-hint">${ghostSize}×${ghostSize} Ziehen oder Tippen</span>
               </div>
             `;
           }
@@ -17381,17 +17414,19 @@ export function initGameRuntime(hooks = {}) {
               : `✕ ${v.reason || 'Position nicht erlaubt'}`;
           }
           if (coordEl) {
-            coordEl.textContent = `Zentrum [${allianceBuildGhost.cx}, ${allianceBuildGhost.cy}] · 15×15`;
+            coordEl.textContent = `Zentrum [${allianceBuildGhost.cx}, ${allianceBuildGhost.cy}] · ${ghostSize}×${ghostSize}`;
           }
           if (helpEl) {
             if (isTotem) {
               helpEl.textContent =
                 v.capturedNodes.length > 0
-                  ? `${v.capturedNodes.length} Allianz-Sammelstelle${v.capturedNodes.length === 1 ? '' : 'n'} im 15×15-Gebiet (${v.newlyCaptured} neu für euer Allianz-Lager).`
-                  : 'Ziehe das 15×15-Feld an eine Allianz-Sammelstelle (muss an HQ oder bestehenden Totempfahl anschließen).';
+                  ? `${v.capturedNodes.length} Allianz-Sammelstelle${v.capturedNodes.length === 1 ? '' : 'n'} im 25×25-Gebiet (${v.newlyCaptured} neu für euer Allianz-Lager).`
+                  : 'Ziehe das 25×25-Feld an eine Allianz-Sammelstelle (muss an HQ oder bestehenden Totempfahl anschließen).';
             } else {
               helpEl.textContent =
-                'Ziehe die Vorschau oder tippe auf ein freies Feld. Von diesem HQ aus errichtet ihr eure 15×15 Allianz-Totempfähle.';
+                allianceBuildGhost.kind === 'hq2'
+                  ? 'Das zweite Hauptquartier steht im toten Land (2. Gebiet). Von hier aus wachsen eure 25×25 Allianz-Totempfähle weiter.'
+                  : 'Ziehe die Vorschau oder tippe auf ein freies Feld. Von diesem HQ aus errichtet ihr eure 25×25 Allianz-Totempfähle.';
             }
           }
           if (confirmBtn) {
@@ -17400,6 +17435,8 @@ export function initGameRuntime(hooks = {}) {
               ? 'Wird errichtet...'
               : isTotem
               ? 'Totempfahl errichten'
+              : allianceBuildGhost.kind === 'hq2'
+              ? 'Zweites Hauptquartier errichten'
               : 'Hauptstützpunkt errichten';
           }
         }
@@ -17409,7 +17446,7 @@ export function initGameRuntime(hooks = {}) {
           const v = validateAlliancePlacement(allianceBuildGhost.kind, allianceBuildGhost.cx, allianceBuildGhost.cy);
           if (!v.valid) {
             SoundFX.play('error');
-            showToast(v.reason || 'Ungültige Position.', 'err');
+            showFogNotice(v.reason || 'Ungültige Position.');
             return;
           }
           if (!window.DinoMultiplayer) {
@@ -17421,12 +17458,12 @@ export function initGameRuntime(hooks = {}) {
           const res =
             allianceBuildGhost.kind === 'totem'
               ? await window.DinoMultiplayer.buildAllianceTotem(allianceBuildGhost.cx, allianceBuildGhost.cy)
-              : await window.DinoMultiplayer.buildAllianceHQ(allianceBuildGhost.cx, allianceBuildGhost.cy);
+              : await window.DinoMultiplayer.buildAllianceHQ(allianceBuildGhost.cx, allianceBuildGhost.cy, allianceBuildGhost.kind === 'hq2' ? 'hq2' : 'hq');
           allianceBuildGhost.submitting = false;
 
           if (!res || !res.ok) {
             SoundFX.play('error');
-            showToast((res && res.error) || 'Bau fehlgeschlagen.', 'err');
+            showFogNotice((res && res.error) || 'Bau fehlgeschlagen.');
             renderAllianceBuildGhostUI();
             return;
           }
@@ -17442,7 +17479,7 @@ export function initGameRuntime(hooks = {}) {
             showToast(
               cap > 0
                 ? `Allianz-Totempfahl bei [${bx}, ${by}] errichtet! ${cap} Allianz-Sammelstelle${cap === 1 ? '' : 'n'} sammeln nun fürs Allianz-Lager.`
-                : `Allianz-Totempfahl (15×15) bei [${bx}, ${by}] errichtet!`,
+                : `Allianz-Totempfahl (25×25) bei [${bx}, ${by}] errichtet!`,
               'ok'
             );
           } else {
@@ -17538,7 +17575,19 @@ export function initGameRuntime(hooks = {}) {
                 color: col,
                 wx: Number(ali.hq.tileX) + 0.5,
                 wy: Number(ali.hq.tileY) + 0.5,
-                fieldSize: ALLIANCE_FIELD_SIZE
+                fieldSize: ALLIANCE_HQ_FIELD_SIZE
+              });
+            }
+            if (ali.hq2) {
+              allianceStructures.push({
+                id: `hq2:${ali.allianceId}`,
+                kind: 'hq',
+                allianceId: ali.allianceId,
+                tag: ali.tag,
+                color: col,
+                wx: Number(ali.hq2.tileX) + 0.5,
+                wy: Number(ali.hq2.tileY) + 0.5,
+                fieldSize: ALLIANCE_HQ_FIELD_SIZE
               });
             }
             for (const t of ali.totems || []) {
@@ -17627,10 +17676,10 @@ export function initGameRuntime(hooks = {}) {
             allianceNodes,
             allianceBuildGhost: {
               active: Boolean(allianceBuildGhost.active),
-              kind: allianceBuildGhost.kind,
+              kind: allianceBuildGhost.kind === 'totem' ? 'totem' : 'hq',
               cx: allianceBuildGhost.cx + 0.5,
               cy: allianceBuildGhost.cy + 0.5,
-              fieldSize: ALLIANCE_FIELD_SIZE,
+              fieldSize: allianceFieldSizeOf(allianceBuildGhost.kind),
               valid: Boolean(allianceBuildGhost.valid)
             },
             marches: marches3D
@@ -17989,7 +18038,7 @@ export function initGameRuntime(hooks = {}) {
             `;
           }
 
-          // Allianz-Hauptstützpunkte & 15×15 Totempfähle
+          // Allianz-Hauptstützpunkte & 25×25 Totempfähle
           const myAliLive = getMyAllianceLive();
           for (const ali of mpWorld.alliances || []) {
             const isOwnAli = Boolean(myAliLive && myAliLive.allianceId === ali.allianceId);
@@ -18012,7 +18061,28 @@ export function initGameRuntime(hooks = {}) {
                       <span class="wm-cap-lvl">HQ</span>
                       <span class="wm-cap-name">${emblemSvgMarkup(ali.emblemSymbol, 11)} [${safeTag}] ${safeAliName}</span>
                     </div>
-                    <span class="wm-cap-meta">15×15 Kern · [${ali.hq.tileX}, ${ali.hq.tileY}]</span>
+                    <span class="wm-cap-meta">35×35 Kern · [${ali.hq.tileX}, ${ali.hq.tileY}]</span>
+                  </div>
+                </button>
+              `;
+            }
+            if (ali.hq2) {
+              markersHtml += `
+                <button
+                  class="wm-node is-ali-hq ${isOwnAli ? 'is-own' : ''}"
+                  data-wm-ali-hq="hq2:${escapeHtmlMp(ali.allianceId)}"
+                  data-wx="${(Number(ali.hq2.tileX) + 0.5).toFixed(2)}"
+                  data-wy="${(Number(ali.hq2.tileY) + 0.5).toFixed(2)}"
+                  data-y-off="16"
+                  style="--ali-accent:${col};"
+                  aria-label="Zweites Hauptquartier [${safeTag}] ${safeAliName}"
+                >
+                  <div class="wm-caption">
+                    <div class="wm-cap-row">
+                      <span class="wm-cap-lvl">HQ 2</span>
+                      <span class="wm-cap-name">${emblemSvgMarkup(ali.emblemSymbol, 11)} [${safeTag}] ${safeAliName}</span>
+                    </div>
+                    <span class="wm-cap-meta">35×35 Kern · [${ali.hq2.tileX}, ${ali.hq2.tileY}]</span>
                   </div>
                 </button>
               `;
@@ -18031,7 +18101,7 @@ export function initGameRuntime(hooks = {}) {
                 >
                   <div class="wm-caption">
                     <div class="wm-cap-row">
-                      <span class="wm-cap-lvl">15×15</span>
+                      <span class="wm-cap-lvl">25×25</span>
                       <span class="wm-cap-name">${emblemSvgMarkup(ali.emblemSymbol, 11)} [${safeTag}] Totem #${ti + 1}</span>
                     </div>
                   </div>
@@ -18089,14 +18159,16 @@ export function initGameRuntime(hooks = {}) {
             const side = (fogHalf * 2 * mScale).toFixed(1);
             miniHtml += `<rect x="${from}" y="${from}" width="${side}" height="${side}" fill="#969ca6" fill-opacity="0.7" stroke="#f0f3f8" stroke-width="0.8" />`;
           }
-          // 15×15 Allianz-Gebiete auf der Minimap
+          // 25×25 Allianz-Gebiete auf der Minimap
           for (const ali of mpWorld.alliances || []) {
             const col = ali.emblemColor || '#ea580c';
             const sizeMini = Math.max(1.8, ALLIANCE_FIELD_SIZE * mScale);
-            if (ali.hq) {
-              const hx = (ali.hq.tileX - ALLIANCE_FIELD_HALF) * mScale;
-              const hy = (ali.hq.tileY - ALLIANCE_FIELD_HALF) * mScale;
-              miniHtml += `<rect x="${hx.toFixed(1)}" y="${hy.toFixed(1)}" width="${sizeMini.toFixed(1)}" height="${sizeMini.toFixed(1)}" fill="${col}" fill-opacity="0.35" stroke="${col}" stroke-width="0.9" />`;
+            const sizeMiniHq = Math.max(2.4, ALLIANCE_HQ_FIELD_SIZE * mScale);
+            for (const h of [ali.hq, ali.hq2]) {
+              if (!h) continue;
+              const hx = (h.tileX - ALLIANCE_HQ_FIELD_HALF) * mScale;
+              const hy = (h.tileY - ALLIANCE_HQ_FIELD_HALF) * mScale;
+              miniHtml += `<rect x="${hx.toFixed(1)}" y="${hy.toFixed(1)}" width="${sizeMiniHq.toFixed(1)}" height="${sizeMiniHq.toFixed(1)}" fill="${col}" fill-opacity="0.35" stroke="${col}" stroke-width="0.9" />`;
             }
             for (const t of ali.totems || []) {
               const tx = (t.tileX - ALLIANCE_FIELD_HALF) * mScale;
@@ -18577,7 +18649,7 @@ export function initGameRuntime(hooks = {}) {
               </div>
             </div>
             <div class="stat-box" style="font-size:12px; color:var(--text-secondary); line-height:1.45;">
-              Sobald diese Allianz-Sammelstelle von dem <strong>15×15-Gebietsfeld eines Allianz-Totempfahls</strong> erreicht wird, wird sie automatisch dieser Allianz zugeordnet und liefert laufend <strong>${resLabel}</strong> direkt ins gemeinsame <strong>Allianz-Lager</strong>.
+              Sobald diese Allianz-Sammelstelle von dem <strong>25×25-Gebietsfeld eines Allianz-Totempfahls</strong> erreicht wird, wird sie automatisch dieser Allianz zugeordnet und liefert laufend <strong>${resLabel}</strong> direkt ins gemeinsame <strong>Allianz-Lager</strong>.
             </div>
             ${
               canBuildTotemHere
@@ -18598,10 +18670,11 @@ export function initGameRuntime(hooks = {}) {
           let ali = null;
           let struct = null;
           let totemIdx = 0;
+          const isHq2 = isHq && String(refId).startsWith('hq2:');
           if (isHq) {
-            const cleanId = String(refId).replace(/^hq:/, '');
+            const cleanId = String(refId).replace(/^hq2?:/, '');
             ali = (mpWorld.alliances || []).find((a) => a.allianceId === cleanId);
-            struct = ali ? ali.hq : null;
+            struct = ali ? (isHq2 ? ali.hq2 : ali.hq) : null;
           } else {
             const [aliId, totemId] = String(refId).split('|');
             ali = (mpWorld.alliances || []).find((a) => a.allianceId === aliId);
@@ -18618,14 +18691,20 @@ export function initGameRuntime(hooks = {}) {
           const isOwn = Boolean(myAli && myAli.allianceId === ali.allianceId);
           const tx = Number(struct.tileX);
           const ty = Number(struct.tileY);
-          const coveredNodes = (mpWorld.allianceNodes || []).filter(
-            (n) => Math.abs(n.tileX - tx) <= ALLIANCE_FIELD_HALF && Math.abs(n.tileY - ty) <= ALLIANCE_FIELD_HALF
-          );
+          const sHalf = isHq ? ALLIANCE_HQ_FIELD_HALF : ALLIANCE_FIELD_HALF;
+          const sSize = isHq ? ALLIANCE_HQ_FIELD_SIZE : ALLIANCE_FIELD_SIZE;
+          const coveredNodes = isHq
+            ? []
+            : (mpWorld.allianceNodes || []).filter(
+                (n) => Math.abs(n.tileX - tx) <= sHalf && Math.abs(n.tileY - ty) <= sHalf
+              );
 
           document.getElementById('sheetTitle').textContent = isHq
-            ? `[${ali.tag}] Allianz-Hauptstützpunkt`
+            ? isHq2
+              ? `[${ali.tag}] Zweites Hauptquartier`
+              : `[${ali.tag}] Allianz-Hauptstützpunkt`
             : `[${ali.tag}] Allianz-Totempfahl #${totemIdx + 1}`;
-          document.getElementById('sheetSub').textContent = `${ali.name} · 15×15 Gebietsfeld · [X: ${tx}, Y: ${ty}]`;
+          document.getElementById('sheetSub').textContent = `${ali.name} · ${sSize}×${sSize} Gebietsfeld · [X: ${tx}, Y: ${ty}]`;
 
           const canExpandTotem =
             isOwn &&
@@ -18640,7 +18719,7 @@ export function initGameRuntime(hooks = {}) {
               </div>
               <div class="stat-box">
                 <div class="stat-label">Gebietsfeld</div>
-                <div class="stat-value mono">15×15 (${tx - 7}..${tx + 7}, ${ty - 7}..${ty + 7})</div>
+                <div class="stat-value mono">${sSize}×${sSize} (${tx - sHalf}..${tx + sHalf}, ${ty - sHalf}..${ty + sHalf})</div>
               </div>
               <div class="stat-box">
                 <div class="stat-label">Errichtet von</div>
@@ -18665,14 +18744,14 @@ export function initGameRuntime(hooks = {}) {
                 : `<div class="stat-box" style="font-size:12px; color:var(--text-secondary);">
                     ${
                       isHq
-                        ? 'Von diesem Hauptstützpunkt aus können angrenzende 15×15 Allianz-Totempfähle errichtet werden, um Allianz-Sammelstellen anzuschließen.'
-                        : 'Dieses 15×15-Feld erweitert euer Allianzgebiet. Verbinde weitere Totempfähle, um neue Allianz-Sammelstellen zu erreichen.'
+                        ? 'Von diesem Hauptstützpunkt aus können angrenzende 25×25 Allianz-Totempfähle errichtet werden, um Allianz-Sammelstellen anzuschließen.'
+                        : 'Dieses 25×25-Feld erweitert euer Allianzgebiet. Verbinde weitere Totempfähle, um neue Allianz-Sammelstellen zu erreichen.'
                     }
                   </div>`
             }
             ${
               canExpandTotem
-                ? `<button class="btn-primary" data-ali-place-from-sheet="totem|${tx + 12}|${ty}">Nächsten 15×15 Totempfahl anschließen</button>`
+                ? `<button class="btn-primary" data-ali-place-from-sheet="totem|${tx + (isHq ? 30 : 25)}|${ty}">Nächsten 25×25 Totempfahl anschließen</button>`
                 : ''
             }
           `;
@@ -23675,7 +23754,7 @@ export function initGameRuntime(hooks = {}) {
               return;
             }
 
-            // Direktes Ziehen der 15×15 Allianz-Bauvorschau
+            // Direktes Ziehen der 25×25 Allianz-Bauvorschau
             const aliGhostEl = e.target.closest('#wmAliGhostPreview');
             if (allianceBuildGhost.active && aliGhostEl) {
               e.stopPropagation();
@@ -23850,7 +23929,7 @@ export function initGameRuntime(hooks = {}) {
               if (wmViewport.hasPointerCapture(e.pointerId)) wmViewport.releasePointerCapture(e.pointerId);
             } catch (_) {}
 
-            // Tippen auf die Weltkarte im Allianz-Bau-Modus snappt das 15×15-Feld direkt dorthin
+            // Tippen auf die Weltkarte im Allianz-Bau-Modus snappt das 25×25-Feld direkt dorthin
             if (
               !wasMoved &&
               allianceBuildGhost.active &&
@@ -24163,7 +24242,7 @@ export function initGameRuntime(hooks = {}) {
               if (placeBtn) {
                 const [kind, sx, sy] = String(placeBtn.dataset.aliPlaceFromSheet || '').split('|');
                 closeSheet();
-                enterAlliancePlacementMode(kind === 'hq' ? 'hq' : 'totem');
+                enterAlliancePlacementMode(kind === 'hq' ? 'hq' : kind === 'hq2' ? 'hq2' : 'totem');
                 const nx = Number(sx);
                 const ny = Number(sy);
                 if (Number.isFinite(nx) && Number.isFinite(ny)) {
@@ -26532,7 +26611,7 @@ export function initGameRuntime(hooks = {}) {
         if (typeof switchTab === "function") switchTab("worldmap");
         setTimeout(() => {
           if (typeof enterAlliancePlacementMode === "function") {
-            enterAlliancePlacementMode(kind === "totem" ? "totem" : "hq");
+            enterAlliancePlacementMode(kind === "totem" ? "totem" : kind === "hq2" ? "hq2" : "hq");
           }
         }, 70);
       } catch {

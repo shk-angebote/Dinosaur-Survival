@@ -9,6 +9,9 @@ import type {
 import {
   ALLIANCE_HQ_BUILD_COST,
   ALLIANCE_HQ_MIN_MEMBERS,
+  ALLIANCE_HQ2_BUILD_COST,
+  ALLIANCE_HQ2_MIN_MEMBERS,
+  hasWarehouseResources,
   ALLIANCE_RESOURCE_LABELS,
   ALLIANCE_TERRITORY_FIELD_SIZE,
   ALLIANCE_TOTEM_BUILD_COST,
@@ -17,6 +20,7 @@ import {
   type AllianceTerritoryStats,
 } from '../../shared/allianceConfig';
 import { useI18n } from '../../shared/i18n';
+import { tm } from '../../shared/mailI18n';
 
 const RESOURCE_KEYS: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 
@@ -48,7 +52,7 @@ export interface AllianceOverviewTabProps {
   onJumpToTileAndClose: (tileX: number, tileY: number) => void;
   onDismantleHq: () => void | Promise<void>;
   onOpenSkillInTree: (skillId: string) => void;
-  onStartPlacementAndClose: (kind: 'hq' | 'totem') => void;
+  onStartPlacementAndClose: (kind: 'hq' | 'hq2' | 'totem') => void;
   onDismantleTotem: (totemId: string) => void | Promise<void>;
 }
 
@@ -84,6 +88,13 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
   onDismantleTotem,
 }) => {
   const { t } = useI18n();
+  const hq2Min = myAlliance.hq2MinMembers ?? ALLIANCE_HQ2_MIN_MEMBERS;
+  const hq2MembersOk = myAlliance.memberCount >= hq2Min;
+  const hq2CostOk = hasWarehouseResources(warehouse, ALLIANCE_HQ2_BUILD_COST);
+  const hq2SkillOk = territoryStats.deadLandLevel >= 1;
+  const canStartHq2Build = Boolean(
+    myAlliance.hq && !myAlliance.hq2 && canBuildStructures && hq2SkillOk && hq2MembersOk && hq2CostOk
+  );
 
   return (
     <div className="ali-stack">
@@ -218,7 +229,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
         </div>
       </div>
 
-      {/* 2. Allianz-Hauptstützpunkt (HQ) & 15×15 Totempfähle */}
+      {/* 2. Allianz-Hauptstützpunkt (HQ) & 25×25 Totempfähle */}
       <div className="alidash-struct-grid">
         {/* Hauptstützpunkt */}
         <div className="ali-section alidash-struct-card">
@@ -284,10 +295,10 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                 <li className={hqMembersOk ? 'is-met' : 'is-missing'}>
                   <span>
                     {hqMembersOk ? '✓' : '✕'}{' '}
-                    {t('ali.ov.reqMinMembers', { min: ALLIANCE_HQ_MIN_MEMBERS })}
+                    {t('ali.ov.reqMinMembers', { min: myAlliance.hqMinMembers ?? ALLIANCE_HQ_MIN_MEMBERS })}
                   </span>
                   <span className="mono">
-                    {myAlliance.memberCount}/{ALLIANCE_HQ_MIN_MEMBERS}
+                    {myAlliance.memberCount}/{myAlliance.hqMinMembers ?? ALLIANCE_HQ_MIN_MEMBERS}
                   </span>
                 </li>
                 <li className={hqCostOk ? 'is-met' : 'is-missing'}>
@@ -314,7 +325,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                   ? t('ali.ov.unlockInTreeFirst')
                   : !hqMembersOk
                   ? t('ali.ov.needMoreMembers', {
-                      count: ALLIANCE_HQ_MIN_MEMBERS - myAlliance.memberCount,
+                      count: (myAlliance.hqMinMembers ?? ALLIANCE_HQ_MIN_MEMBERS) - myAlliance.memberCount,
                     })
                   : !hqCostOk
                   ? t('ali.ov.fillWarehouse')
@@ -324,7 +335,73 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
           )}
         </div>
 
-        {/* Allianz-Totempfähle (15×15) */}
+        {/* Zweites Hauptquartier (nur im toten Land) */}
+        <div className="ali-section alidash-struct-card">
+          <div className="ali-section-head">
+            <h3 className="ali-section-title">{tm('Zweites Hauptquartier')}</h3>
+            <span className="ali-inline-meta mono">
+              {myAlliance.hq2 ? `[${myAlliance.hq2.tileX}, ${myAlliance.hq2.tileY}]` : t('ali.ov.notBuilt')}
+            </span>
+          </div>
+          <div className="alidash-struct-body">
+            <p className="alidash-struct-desc">
+              {tm('Steht nur im toten Land (2. Gebiet, mit „Totes Land“ Stufe 2 auch im Kampfbereich). Von hier wachsen eure Totempfähle weiter. Braucht mehr Mitglieder und kostet das Dreifache.')}
+            </p>
+            {myAlliance.hq2 ? (
+              <div className="ali-btn-group">
+                <button
+                  type="button"
+                  className="ali-btn-subtle ali-btn-compact"
+                  onClick={() => {
+                    if (!myAlliance.hq2) return;
+                    onJumpToTileAndClose(myAlliance.hq2.tileX, myAlliance.hq2.tileY);
+                  }}
+                >
+                  {t('ali.ov.showOnMap')}
+                </button>
+              </div>
+            ) : (
+              <>
+                <ul className="alidash-req-list">
+                  <li className={myAlliance.hq ? 'is-met' : 'is-missing'}>
+                    <span>{myAlliance.hq ? '✓' : '✕'} {t('ali.ov.reqHqBuilt')}</span>
+                  </li>
+                  <li className={hq2SkillOk ? 'is-met' : 'is-missing'}>
+                    <span>{hq2SkillOk ? '✓' : '✕'} {tm('Forschung „Totes Land“ (Stufe 1)')}</span>
+                    {!hq2SkillOk && (
+                      <button type="button" className="ali-link-btn" onClick={() => onOpenSkillInTree('territory_deadland')}>
+                        {t('ali.ov.skillTreeLink')}
+                      </button>
+                    )}
+                  </li>
+                  <li className={hq2MembersOk ? 'is-met' : 'is-missing'}>
+                    <span>{hq2MembersOk ? '✓' : '✕'} {t('ali.ov.reqMinMembers', { min: hq2Min })}</span>
+                    <span className="mono">{myAlliance.memberCount}/{hq2Min}</span>
+                  </li>
+                  <li className={hq2CostOk ? 'is-met' : 'is-missing'}>
+                    <span>{hq2CostOk ? '✓' : '✕'} {t('ali.ov.reqBuildCost')}</span>
+                    <span className="mono">
+                      {ALLIANCE_HQ2_BUILD_COST.meat} {ALLIANCE_RESOURCE_LABELS.meat.slice(0, 2)} ·{' '}
+                      {ALLIANCE_HQ2_BUILD_COST.wood} {ALLIANCE_RESOURCE_LABELS.wood.slice(0, 2)} ·{' '}
+                      {ALLIANCE_HQ2_BUILD_COST.stone} {ALLIANCE_RESOURCE_LABELS.stone.slice(0, 2)} ·{' '}
+                      {ALLIANCE_HQ2_BUILD_COST.fur} {ALLIANCE_RESOURCE_LABELS.fur.slice(0, 2)}
+                    </span>
+                  </li>
+                </ul>
+                <button
+                  type="button"
+                  className="ali-btn-primary"
+                  disabled={!canStartHq2Build}
+                  onClick={() => onStartPlacementAndClose('hq2')}
+                >
+                  {tm('Zweites Hauptquartier auf der Karte platzieren')}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Allianz-Totempfähle (25×25) */}
         <div className="ali-section alidash-struct-card">
           <div className="ali-section-head">
             <h3 className="ali-section-title">

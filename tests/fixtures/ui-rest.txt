@@ -77,8 +77,8 @@ Grid [240, 940]
 Ziehe die 6×6-Vorschau über das Raster oder tippe ein Ziel an · Karte bleibt verschieb- & zoombar.
 Abbrechen
 Teleportieren
-✓ 15×15 Bauplatz gültig
-Tippe oder ziehe das 15×15 Allianz-Gebietsfeld auf der Karte · umschlossene Allianz-Sammelstellen sammeln automatisch fürs Allianz-Lager.
+✓ 25×25 Bauplatz gültig
+Tippe oder ziehe das 25×25 Allianz-Gebietsfeld auf der Karte · umschlossene Allianz-Sammelstellen sammeln automatisch fürs Allianz-Lager.
 Jetzt errichten
 Weltkarte
 Helden

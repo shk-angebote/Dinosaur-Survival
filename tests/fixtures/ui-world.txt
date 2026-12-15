@@ -61,7 +61,7 @@ Jagd...
 5 Stufe 5
 Boss 5 5
 Allianz
-15×15 Kern · [5, 5]
+25×25 Kern · [5, 5]
 Allianz-Hauptstützpunkt [5] 5
 5 [5] Totem #5
 Allianz-Totempfahl [5] #5

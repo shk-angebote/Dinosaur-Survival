@@ -65,7 +65,7 @@ Respawn {time}|Respawn {time}|Yeniden doğuş {time}|Réapparition {time}|Odrodz
 Jagd...|Hunting...|Av...|Chasse...|Polowanie...|Jacht...|사냥 중...|狩猎中...
 Boss {name}|Boss {name}|Boss {name}|Chef {name}|Boss {name}|Boss {name}|보스 {name}|首领{name}
 Allianz|Alliance|İttifak|Alliance|Sojusz|Alliantie|연맹|联盟
-15×15 Kern · [{num}, {num2}]|15×15 core · [{num}, {num2}]|15×15 merkez · [{num}, {num2}]|Cœur 15×15 · [{num}, {num2}]|Rdzeń 15×15 · [{num}, {num2}]|15×15-kern · [{num}, {num2}]|15×15 핵심 · [{num}, {num2}]|15×15核心 · [{num}, {num2}]
+25×25 Kern · [{num}, {num2}]|25×25 core · [{num}, {num2}]|25×25 merkez · [{num}, {num2}]|Cœur 25×25 · [{num}, {num2}]|Rdzeń 25×25 · [{num}, {num2}]|25×25-kern · [{num}, {num2}]|25×25 핵심 · [{num}, {num2}]|25×25核心 · [{num}, {num2}]
 Allianz-Hauptstützpunkt [{tag}] {name}|Alliance headquarters [{tag}] {name}|İttifak karargâhı [{tag}] {name}|QG d’alliance [{tag}] {name}|Główna baza sojuszu [{tag}] {name}|Alliantiehoofdkwartier [{tag}] {name}|연맹 본거지 [{tag}] {name}|联盟总部[{tag}] {name}
 {name} [{tag}] Totem #{num}|{name} [{tag}] totem #{num}|{name} [{tag}] totem #{num}|{name} [{tag}] totem n° {num}|{name} [{tag}] totem #{num}|{name} [{tag}] totem #{num}|{name} [{tag}] 토템 #{num}|{name} [{tag}] 图腾#{num}
 Allianz-Totempfahl [{tag}] #{num}|Alliance totem pole [{tag}] #{num}|İttifak totemi [{tag}] #{num}|Totem d’alliance [{tag}] n° {num}|Totem sojuszu [{tag}] #{num}|Alliantietotem [{tag}] #{num}|연맹 토템 기둥 [{tag}] #{num}|联盟图腾柱[{tag}] #{num}

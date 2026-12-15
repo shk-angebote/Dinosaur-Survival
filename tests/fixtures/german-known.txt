@@ -11,7 +11,6 @@
 !-- Unteres 5-Spalten Material- & Ausrüstungs-Tablett (2 Amethysten vorne + Rucksack-Ausrüstung) --
 !-- Urzeit-Stiel aus Eisenholz mit Lederwicklung & Knochenknauf --
 !-- Äußere Amulett-Fassung mit Urzeit-Krallen --
-(1 Späher erholt sich 10 Min.)
 (5 online, 5 offline), 5 auffällig,
 (Benötigt: 5)
 (Rückzug mit 5 5)
@@ -33,7 +32,7 @@
 2. Bauschleife dauerhaft für deine PlayerID freigeschaltet!
 2× Holz-Bündel
 4 Eck-Obsidianpylone mit schwebenden Kristallen und Prunk-Torbogen.
-5 Allianz-Sammelstelle5 im 15×15-Gebiet (5 neu für euer Allianz-Lager).
+5 Allianz-Sammelstelle5 im 25×25-Gebiet (5 neu für euer Allianz-Lager).
 5 Ausrüstungsteile von 5 abgelegt.
 5 Einheiten sind vollständig genesen!
 5 Einheiten wurden sofort geheilt und sind wieder einsatzbereit!
@@ -43,7 +42,7 @@
 5 erweckt 5 wieder zum Leben!
 5 greift mit „5“ an (5 Schaden).5
 5 hat 5 auf 5: 5 gesetzt.
-5 hat Totempfahl #5 bei (5 | 5) errichtet (15×15 Gebietsfeld).5
+5 hat Totempfahl #5 bei (5 | 5) errichtet (25×25 Gebietsfeld).5
 5 hat deine Besatzung angegriffen (Kampfkraft 5 gegen 5).\n\n5
 5 ist bereits auf einem anderen Jagdmarsch.
 5 ist bereits auf einem anderen Marsch im Einsatz.
@@ -114,9 +113,11 @@ Bändigte einen gepanzerten Triceratops direkt am Rand der Zentralcaldera.
 Caldera-Fürst
 Chance von 5%, feindlichen Treffern im PvP zu entgehen.
 Das Bild ist zu groß (maximal 10 MB).
+Das befestigte Stammesdorf auf der Weltkarte. In der Siedlung bleibt das Signalfeuer unverändert.
 Das größte Elite-Paket mit 6.500 Saphiren, legendären Splittern & 24h-Schub
 Dein Geschenkcode „ADMINTEST2026“ wurde erfolgreich bestätigt!\n\n
 Dein Geschenkcode „BASALT2026“ wurde erfolgreich bestätigt!\n\n
+Deine Märsche ziehen als Rudel aus drei gepanzerten Säbelzahntigern im Galopp über die Weltkarte.
 Der Kaldera-Schild blockiert den Angriff.
 Der Kaldera-Schild ist aktiv! Nächster Server-Kampf in 5.
 Der Spielserver ist gerade nicht erreichbar. Ohne ihn gibt es keine
@@ -129,10 +130,10 @@ Dicht gegerbte Felle isolieren Hütten und Kleidung, sodass Kälteeinbrüche und
 Dicke Rückenplatten-Rüstung
 Die Weltdatei ist defekt und konnte nicht beiseitegelegt werden (5).
 Die klassische Glut-&-Basalt-Darstellung für deine Marschtrupps und Marschlinien auf der Weltkarte.
-Die klassische Glut-&-Basalt-Darstellung mit dem animierten 3D-Signalfeuer in der Siedlung und auf der Weltkarte.
 Diese Ausrüstung ist bereits auf Level 1 (Lv. 1).
 Dieser Saurier wurde kürzlich erlegt und kehrt bald zurück.
 Dieser Slot ist aktuell leer.
+Drei gepanzerte Säbelzahntiger · Test-Freischaltung
 Dschungel-Jade-Rudel & smaragdgrüne Spur
 Du hast deine heutige Login-Belohnung bereits abgeholt.
 Durchdringt dicke Baumriesen und Saurierknochen (+5% DMG).
@@ -141,6 +142,7 @@ Echsen-Zähmung
 Effektiv dagegen: Fernkampf-Helden zielen auf Gelenklücken (+8 % Bonus)
 Effektiv dagegen: Tank-Helden + starke PvE-Fähigkeiten (+8 % Bonus)
 Eigenständiges Forschungsgebäude der Siedlung: Öffne dieses Gebäude, um den Urzeit-Forschungsbaum zu verwalten, neue Technologien zu starten und Schamanen einzuteilen.
+Ein festlich geschmückter Raptor trägt bei deinen Märschen sein Geschenk über die Weltkarte.
 Ein gewaltiger Dreihorn-Koloss mit massivem Nackenschild, der feindliche Linien im vollen Ansturm durchbricht.
 Ein neuer Stammesbewohner ist am Signalfeuer eingetroffen!
 Eine Expedition ist zurückgekehrt! Beute wartet in der Wildnis.
@@ -292,6 +294,7 @@ Maximal 3 Helden pro Sammeltrupp möglich.
 Maximales Ausrüstungs-Level (Lv. 5) bereits erreicht!
 Mira Fährtenleserin
 Mit
+Mit Mütze, Schal und Lichterkette · Test-Freischaltung
 Mit Saphiren sofort abschließen\
 Multiplayer-Verbindung nicht bereit.
 Mythischer Titanenkönig
@@ -379,6 +382,7 @@ Stern-Limit erreicht! Benötigt 5★ (vollständige Sterne) für Fähigkeits-Stu
 Stufe 5 verloren – stärke Helden und Truppen und versuche es erneut.
 Stärkt Stein- & Holzlogistik und treibt Reitermärsche an.
 Stößt feindliche Nahkämpfer zurück und verursacht 5% Schaden.
+Säbelzahn-Kriegsrudel
 Süd-Knochenfeld & Mammut-Friedhof
 Tag 1 · Späher-Proviant
 Tag 3 · Jäger-Tribut
@@ -450,7 +454,7 @@ Zähmt gepanzerte Urzeit-Reittiere als schwere Tank-Einheiten mit gewaltiger Kam
 [WorldStore] Kein gültiges Backup gefunden, starte mit einer frischen Welt.
 [WorldStore] Laden fehlgeschlagen, starte mit leerem Weltstand:
 [WorldStore] Weltdatei war leer oder defekt. Sie wurde aufgehoben als 5.
-\n Tippe oder ziehe das 15×15 Allianz-Gebietsfeld auf der Karte · umschlossene Allianz-Sammelstellen sammeln automatisch fürs Allianz-Lager.\n
+\n Tippe oder ziehe das 25×25 Allianz-Gebietsfeld auf der Karte · umschlossene Allianz-Sammelstellen sammeln automatisch fürs Allianz-Lager.\n
 \n Ziehe die 6×6-Vorschau über das Raster oder tippe ein Ziel an · Karte bleibt verschieb- &amp; zoombar.\n
 eine laufende Heilung im Krankenzelt
 eine laufende Technologie-Forschung
@@ -480,10 +484,3 @@ muss in der Firebase Console unter Authentication → Settings → Authorized do
 🔭 Spähbericht
 🛡 Verstärkung (5 Einheiten) hat die Siedlung von 5 [X:5 Y:5] gesichert und kehrt zurück.
 🛡 Vulkan-Garnison verstärkt! Deine Soldaten & Helden bleiben im Vulkan stationiert (KK 5).
-Säbelzahn-Kriegsrudel
-Drei gepanzerte Säbelzahntiger · Test-Freischaltung
-Deine Märsche ziehen als Rudel aus drei gepanzerten Säbelzahntigern im Galopp über die Weltkarte.
-Weihnachtsraptor
-Mit Mütze, Schal und Lichterkette · Test-Freischaltung
-Ein festlich geschmückter Raptor trägt bei deinen Märschen sein Geschenk über die Weltkarte.
-Das befestigte Stammesdorf auf der Weltkarte. In der Siedlung bleibt das Signalfeuer unverändert.

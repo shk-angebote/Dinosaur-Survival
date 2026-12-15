@@ -4,6 +4,7 @@
  */
 import { WORLD_GRID_COLS, WORLD_GRID_ROWS } from './gameConfig.ts';
 import { firstVolcanoBattleAt } from './volcanoSchedule.ts';
+import { allianceFieldHalf, allianceFieldSize, type AllianceStructureKind } from './allianceSizes.ts';
 
 export type ZoneId = 'start' | 'second' | 'battle' | 'volcano';
 export type WorldPhase = 1 | 2 | 3;
@@ -74,11 +75,35 @@ export function testPhaseFrom(value: string | undefined, isProd: boolean): World
   return !isProd && (value === '1' || value === '2' || value === '3') ? (Number(value) as WorldPhase) : null;
 }
 
-/** Ob in einem Gebiet Allianzgebäude gebaut werden dürfen. `deadLand`: Forschung „Totes Land“. */
-export function allianceBuildingRule(zone: ZoneId, deadLand: boolean): AllianceBuildingRule {
+/** Ob in einem Gebiet Allianzgebäude gebaut werden dürfen. `deadLandLevel`: Stufe der Forschung „Totes Land“ (1 = 2. Gebiet, 2 = Kampfbereich). */
+export function allianceBuildingRule(zone: ZoneId, deadLandLevel: number): AllianceBuildingRule {
   if (zone === 'start') return 'allowed';
-  if (zone === 'second') return deadLand ? 'allowed' : 'needs_research';
+  if (zone === 'second') return deadLandLevel >= 1 ? 'allowed' : 'needs_research';
+  if (zone === 'battle') return deadLandLevel >= 2 ? 'allowed' : 'needs_research';
   return 'never';
+}
+
+export type AllianceFieldCheck = { ok: true } | { ok: false; code: 'zone_closed' | 'dead_land' | 'volcano' | 'hq_zone' | 'hq2_zone'; error: string };
+
+/**
+ * Darf ein Allianzfeld mit Mittelpunkt (Feld x, y) jetzt gebaut werden? Zählt das innerste Gebiet, das es berührt.
+ * Das normale HQ nur im Startgebiet, das zweite HQ nur im toten Land (2. Gebiet, mit Stufe 2 auch Kampfbereich), Totems nach „Totes Land“.
+ */
+export function checkAllianceField(centerX: number, centerY: number, deadLandLevel: number, phase: WorldPhase, kind: AllianceStructureKind = 'totem'): AllianceFieldCheck {
+  const half = allianceFieldHalf(kind);
+  const zone = zoneOfArea(centerX - half, centerY - half, allianceFieldSize(kind));
+  if (zone === 'volcano') {
+    return kind === 'hq'
+      ? { ok: false, code: 'hq_zone', error: 'Der Hauptstützpunkt lässt sich nur im Startgebiet bauen.' }
+      : { ok: false, code: 'volcano', error: 'Im Vulkan-Bereich sind keine Allianzgebäude erlaubt.' };
+  }
+  if (kind === 'hq' && zone !== 'start') return { ok: false, code: 'hq_zone', error: 'Der Hauptstützpunkt lässt sich nur im Startgebiet bauen.' };
+  if (kind === 'hq2' && zone === 'start') return { ok: false, code: 'hq2_zone', error: 'Das zweite Hauptquartier lässt sich nur im toten Land bauen.' };
+  if (!isZoneOpen(zone, phase)) return { ok: false, code: 'zone_closed', error: 'Dieses Gebiet liegt noch im Nebel.' };
+  if (allianceBuildingRule(zone, deadLandLevel) === 'needs_research') {
+    return { ok: false, code: 'dead_land', error: 'Für Allianzgebäude in diesem Gebiet fehlt die Allianz-Forschung „Totes Land“.' };
+  }
+  return { ok: true };
 }
 
 /** Halbe Kantenlänge des Nebels um die Kartenmitte; 0 = kein Nebel. Gesperrt ist immer das Innere. */

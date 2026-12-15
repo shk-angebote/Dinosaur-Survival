@@ -1,3 +1,4 @@
+import { hqMinMembers } from './allianceTest.ts';
 import { effectiveShieldUntil } from '../shared/shieldRules.ts';
 import { spawnAnywhere, type SpawnAllowed } from '../shared/worldDinos.ts';
 import type { AvatarDTO } from '../shared/apiTypes.ts';
@@ -52,6 +53,7 @@ import {
 } from '../shared/apiTypes.ts';
 import {
   ALLIANCE_TERRITORY_FIELD_SIZE,
+  ALLIANCE_HQ_FIELD_SIZE,
   computeAllianceTerritoryStats,
   createEmptyWarehouse,
   isTileInside15x15Field,
@@ -978,19 +980,19 @@ export class PersistentWorldStore {
       fur: Math.max(0, Math.min(cap, Math.floor(Number(rawWh.fur || 0)))),
     };
 
-    const hq: AllianceHQDTO | null =
-      alliance.hq &&
-      typeof alliance.hq.tileX === 'number' &&
-      typeof alliance.hq.tileY === 'number'
+    const normHq = (raw: AllianceHQDTO | null | undefined): AllianceHQDTO | null =>
+      raw && typeof raw.tileX === 'number' && typeof raw.tileY === 'number'
         ? {
-            tileX: Math.floor(alliance.hq.tileX),
-            tileY: Math.floor(alliance.hq.tileY),
-            fieldSize: ALLIANCE_TERRITORY_FIELD_SIZE,
-            builtAt: Number(alliance.hq.builtAt || alliance.createdAt || Date.now()),
-            builtByUid: String(alliance.hq.builtByUid || alliance.leaderUid || ''),
-            builtByTribeName: String(alliance.hq.builtByTribeName || alliance.leaderTribeName || 'Anführer'),
+            tileX: Math.floor(raw.tileX),
+            tileY: Math.floor(raw.tileY),
+            fieldSize: ALLIANCE_HQ_FIELD_SIZE,
+            builtAt: Number(raw.builtAt || alliance.createdAt || Date.now()),
+            builtByUid: String(raw.builtByUid || alliance.leaderUid || ''),
+            builtByTribeName: String(raw.builtByTribeName || alliance.leaderTribeName || 'Anführer'),
           }
         : null;
+    const hq = normHq(alliance.hq);
+    const hq2 = hq ? normHq(alliance.hq2) : null;
 
     const totems: AllianceTotemDTO[] = Array.isArray(alliance.totems)
       ? alliance.totems
@@ -1072,7 +1074,7 @@ export class PersistentWorldStore {
           actorUid: t.builtByUid,
           actorName: t.builtByTribeName,
           title: `Totempfahl #${i + 1} errichtet`,
-          detail: `${t.builtByTribeName} errichtete einen 15×15 Allianz-Totempfahl bei (${t.tileX} | ${t.tileY}).`,
+          detail: `${t.builtByTribeName} errichtete einen 25×25 Allianz-Totempfahl bei (${t.tileX} | ${t.tileY}).`,
           createdAt: t.builtAt,
         });
       }
@@ -1137,8 +1139,11 @@ export class PersistentWorldStore {
       territoryRadius: stats.territoryRadius,
       totalSkillLevels: stats.totalSkillLevels,
       hq,
+      hq2,
       totems,
       maxTotems: stats.maxTotems,
+      hqMinMembers: hqMinMembers(),
+      hq2MinMembers: hqMinMembers('hq2'),
       hqUnlocked: stats.hqUnlocked,
       totemUnlocked: stats.totemUnlocked,
       capturedNodeCount,
@@ -1174,8 +1179,11 @@ export class PersistentWorldStore {
       territoryRadius: norm.territoryRadius,
       totalSkillLevels: norm.totalSkillLevels,
       hq: norm.hq,
+      hq2: norm.hq2,
       totems: norm.totems,
       maxTotems: norm.maxTotems,
+      hqMinMembers: norm.hqMinMembers,
+      hq2MinMembers: norm.hq2MinMembers,
       hqUnlocked: norm.hqUnlocked,
       totemUnlocked: norm.totemUnlocked,
       capturedNodeCount: norm.capturedNodeCount,
@@ -1221,7 +1229,7 @@ export class PersistentWorldStore {
 
   /**
    * Ordnet jede Allianz-Sammelstelle auf der Karte automatisch der Allianz zu,
-   * deren Totempfahl-Gebiet (15×15) den Sammelpunkt umschließt (ältester Totempfahl gewinnt).
+   * deren Totempfahl-Gebiet (25×25) den Sammelpunkt umschließt (ältester Totempfahl gewinnt).
    */
   recomputeAllianceNodeOwnership(nowMs: number): {
     changed: boolean;

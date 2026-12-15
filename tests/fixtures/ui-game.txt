@@ -52,8 +52,8 @@ Keine gefallenen Einheiten
 Kein Schamanen-Totem vorhanden
 Mit 1× Schamanen-Totem wiedererwecken (bis 5)
 Wechsle oben auf „Gebäude & Ausbau“, um die Werkstatt / das Schamanen-Zelt zu errichten (erfordert Großes Signalfeuer Stufe 2).
-Ziehe die Vorschau oder tippe auf ein freies Feld. Von diesem HQ aus errichtet ihr eure 15×15 Allianz-Totempfähle.
-Allianz-Totempfahl (15×15) bei [5, 7] errichtet!
+Ziehe die Vorschau oder tippe auf ein freies Feld. Von diesem HQ aus errichtet ihr eure 25×25 Allianz-Totempfähle.
+Allianz-Totempfahl (25×25) bei [5, 7] errichtet!
 Allianz-Hauptstützpunkt bei [5, 7] errichtet!
 Allianz-Hauptstützpunkt
 Rückzug nach hartem Gefecht
@@ -115,12 +115,12 @@ VIP-System und Boni öffnen
 Wildnis und Expeditionen
 Das Kürzel muss genau 3 Großbuchstaben (A-Z) haben
 Mitglieder-Plätze
-Mitglieder-Plätze, Hauptstützpunkt & 15×15 Totempfähle freischalten
+Mitglieder-Plätze, Hauptstützpunkt & 25×25 Totempfähle freischalten
 Drillplätze, Feldlazarett & Vulkan-Belagerungsboni im Gebiet
 +5 Mitglieder-Plätze / St.
 Schaltet HQ-Bau auf der Karte frei (ab 10 Mitgliedern)
-+3 Totempfähle (je 15×15 Feld) / St.
-Totempfähle (15×15)
++3 Totempfähle (je 25×25 Feld) / St.
+Totempfähle (25×25)
 +10 % Heiltempo & Kapazität / St.
 Spiel-Runtime noch nicht bereit.
 Ein unerwarteter Fehler ist aufgetreten.
@@ -158,7 +158,7 @@ Gesuchte und gebotene Ressource müssen unterschiedlich sein.
 Handelsmengen müssen zwischen 10 und 50.000 liegen.
 Handelsanfrage ist nicht mehr offen.
 Du kannst deine eigene Handelsanfrage nicht annehmen.
-5 errichtete einen 15×15 Allianz-Totempfahl bei (5 | 7).
+5 errichtete einen 25×25 Allianz-Totempfahl bei (5 | 7).
 Aki sucht 100 Holz und bietet 50 Stein.
 Aki hat deine Besatzung angegriffen (Kampfkraft 900 gegen 700).
 Vulkan-Wache

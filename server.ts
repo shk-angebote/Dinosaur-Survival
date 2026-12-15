@@ -67,6 +67,13 @@ import {
   ALLIANCE_EMBLEM_COLORS,
   sanitizeEmblemSymbol,
   ALLIANCE_HQ_BUILD_COST,
+  ALLIANCE_HQ2_BUILD_COST,
+  ALLIANCE_HQ_FIELD_SIZE,
+  ALLIANCE_TOTEM_FIELD_SIZE,
+  connectedTotems,
+  fieldsConnected,
+  fieldsOverlap,
+  structureFields,
   ALLIANCE_HQ_MIN_MEMBERS,
   ALLIANCE_RANKS,
   ALLIANCE_RESOURCE_LABELS,
@@ -126,7 +133,8 @@ import { applyGarrison } from './src/server/volcanoApply.ts';
 import { marchCapacity } from './src/shared/marchSize.ts';
 import { queueCasualties } from './src/server/economyTroops.ts';
 import { bossMarchMs } from './src/shared/bossRules.ts';
-import { isPointOpen, testPhaseFrom, zoneStatus } from './src/shared/worldZones.ts';
+import { hqMinMembers } from './src/server/allianceTest.ts';
+import { checkAllianceField, isPointOpen, testPhaseFrom, zoneStatus } from './src/shared/worldZones.ts';
 import { heroMarchPct } from './src/shared/marchRules.ts';
 import { boostRallyMarch, MARCH_BOOSTS } from './src/server/marchBoost.ts';
 import { serverMarchSec, volcanoSpeedPct } from './src/server/marchTime.ts';
@@ -2330,7 +2338,7 @@ async function startServer() {
       name,
       tag: rawTag,
       description,
-      notice: 'Willkommen! Spendet Rohstoffe ins Allianz-Lager, schaltet den Hauptstützpunkt (ab 10 Mitgliedern) und 15×15 Totempfähle frei!',
+      notice: 'Willkommen! Spendet Rohstoffe ins Allianz-Lager, schaltet den Hauptstützpunkt (ab 10 Mitgliedern) und 25×25 Totempfähle frei!',
       emblemColor,
       emblemSymbol: sanitizeEmblemSymbol(body.emblemSymbol),
       openJoin,
@@ -3201,6 +3209,8 @@ async function startServer() {
       return;
     }
 
+    const hqKind: 'hq' | 'hq2' = (req.body || {}).kind === 'hq2' ? 'hq2' : 'hq';
+    const hqCost = hqKind === 'hq2' ? ALLIANCE_HQ2_BUILD_COST : ALLIANCE_HQ_BUILD_COST;
     const stats = computeAllianceTerritoryStats(alliance.skills);
     if (!stats.hqUnlocked) {
       res.status(409).json({
@@ -3209,19 +3219,34 @@ async function startServer() {
       });
       return;
     }
-    if (alliance.members.length < ALLIANCE_HQ_MIN_MEMBERS) {
+    const minMembers = hqMinMembers(hqKind);
+    if (alliance.members.length < minMembers) {
       res.status(409).json({
         ok: false,
-        error: `Mindestens ${ALLIANCE_HQ_MIN_MEMBERS} Allianz-Mitglieder erforderlich (aktuell ${alliance.members.length}/${ALLIANCE_HQ_MIN_MEMBERS}).`,
+        error: `Mindestens ${minMembers} Allianz-Mitglieder erforderlich (aktuell ${alliance.members.length}/${minMembers}).`,
       });
       return;
     }
-    if (alliance.hq) {
+    if (hqKind === 'hq' && alliance.hq) {
       res.status(409).json({
         ok: false,
         error: `Euer Hauptstützpunkt steht bereits bei (${alliance.hq.tileX} | ${alliance.hq.tileY}).`,
       });
       return;
+    }
+    if (hqKind === 'hq2') {
+      if (!alliance.hq) {
+        res.status(409).json({ ok: false, error: 'Das zweite Hauptquartier braucht zuerst den fertigen Hauptstützpunkt.' });
+        return;
+      }
+      if (stats.deadLandLevel < 1) {
+        res.status(409).json({ ok: false, code: 'dead_land', error: 'Für das zweite Hauptquartier fehlt die Allianz-Forschung „Totes Land“.' });
+        return;
+      }
+      if (alliance.hq2) {
+        res.status(409).json({ ok: false, error: `Euer zweites Hauptquartier steht bereits bei (${alliance.hq2.tileX} | ${alliance.hq2.tileY}).` });
+        return;
+      }
     }
 
     const body = (req.body || {}) as { tileX?: number; tileY?: number };
@@ -3229,6 +3254,11 @@ async function startServer() {
     const tileY = Math.floor(Number(body.tileY));
     if (!Number.isFinite(tileX) || !Number.isFinite(tileY) || tileX < 12 || tileY < 12 || tileX > 1188 || tileY > 1188) {
       res.status(400).json({ ok: false, error: 'Koordinaten liegen zu nah am Kartenrand.' });
+      return;
+    }
+    const zoneCheck = checkAllianceField(tileX, tileY, stats.deadLandLevel, currentPhase(), hqKind);
+    if (!zoneCheck.ok) {
+      res.status(409).json({ ok: false, code: zoneCheck.code, error: zoneCheck.error });
       return;
     }
     for (let dy = -1; dy <= 1; dy++) {
@@ -3242,58 +3272,55 @@ async function startServer() {
         }
       }
     }
-    // Abstand zu fremden Hauptstützpunkten & Totems
+    // Das Feld darf kein fremdes Allianzgebiet überlappen
     for (const other of worldStore.alliances.values()) {
       if (other.allianceId === alliance.allianceId) continue;
-      if (other.hq && Math.max(Math.abs(other.hq.tileX - tileX), Math.abs(other.hq.tileY - tileY)) < 10) {
-        res.status(409).json({
-          ok: false,
-          error: `Zu nah am Hauptstützpunkt von [${other.tag}] ${other.name}.`,
-        });
+      const clash = structureFields(other).some((o) => fieldsOverlap(tileX, tileY, ALLIANCE_HQ_FIELD_SIZE, o.tileX, o.tileY, o.size));
+      if (clash) {
+        res.status(409).json({ ok: false, error: `Zu nah am Gebiet von [${other.tag}] ${other.name}.` });
         return;
-      }
-      for (const t of other.totems || []) {
-        if (Math.max(Math.abs(t.tileX - tileX), Math.abs(t.tileY - tileY)) < 8) {
-          res.status(409).json({
-            ok: false,
-            error: `Zu nah am Totempfahl-Gebiet von [${other.tag}] ${other.name}.`,
-          });
-          return;
-        }
       }
     }
 
-    if (!hasWarehouseResources(alliance.warehouse, ALLIANCE_HQ_BUILD_COST)) {
+    if (!hasWarehouseResources(alliance.warehouse, hqCost)) {
       res.status(409).json({
         ok: false,
-        error: `Nicht genug Rohstoffe im Allianz-Lager (benötigt: ${ALLIANCE_HQ_BUILD_COST.meat} Fleisch, ${ALLIANCE_HQ_BUILD_COST.wood} Holz, ${ALLIANCE_HQ_BUILD_COST.stone} Stein, ${ALLIANCE_HQ_BUILD_COST.fur} Fell).`,
+        error: `Nicht genug Rohstoffe im Allianz-Lager (benötigt: ${hqCost.meat} Fleisch, ${hqCost.wood} Holz, ${hqCost.stone} Stein, ${hqCost.fur} Fell).`,
       });
       return;
     }
 
     const nowMs = Date.now();
-    alliance.warehouse.meat -= ALLIANCE_HQ_BUILD_COST.meat;
-    alliance.warehouse.wood -= ALLIANCE_HQ_BUILD_COST.wood;
-    alliance.warehouse.stone -= ALLIANCE_HQ_BUILD_COST.stone;
-    alliance.warehouse.fur -= ALLIANCE_HQ_BUILD_COST.fur;
+    alliance.warehouse.meat -= hqCost.meat;
+    alliance.warehouse.wood -= hqCost.wood;
+    alliance.warehouse.stone -= hqCost.stone;
+    alliance.warehouse.fur -= hqCost.fur;
 
-    alliance.hq = {
+    const newHq = {
       tileX,
       tileY,
-      fieldSize: ALLIANCE_TERRITORY_FIELD_SIZE,
+      fieldSize: ALLIANCE_HQ_FIELD_SIZE,
       builtAt: nowMs,
       builtByUid: actor.uid,
       builtByTribeName: actor.tribeName,
     };
-    alliance.territoryCenter = { tileX, tileY };
+    if (hqKind === 'hq2') {
+      alliance.hq2 = newHq;
+    } else {
+      alliance.hq = newHq;
+      alliance.territoryCenter = { tileX, tileY };
+    }
 
-    const hqNotice = `${actor.tribeName} hat den Allianz-Hauptstützpunkt bei (${tileX} | ${tileY}) errichtet! Von hier aus können nun Allianz-Totempfähle (15×15) gebaut werden.`;
+    const hqNotice =
+      hqKind === 'hq2'
+        ? `${actor.tribeName} hat das zweite Hauptquartier im toten Land bei (${tileX} | ${tileY}) errichtet! Von hier aus können Allianz-Totempfähle (25×25) weiterwachsen.`
+        : `${actor.tribeName} hat den Allianz-Hauptstützpunkt bei (${tileX} | ${tileY}) errichtet! Von hier aus können nun Allianz-Totempfähle (25×25) gebaut werden.`;
     const updated =
       worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
         category: 'territory',
         actorUid: actor.uid,
         actorName: actor.tribeName,
-        title: 'Hauptstützpunkt errichtet',
+        title: hqKind === 'hq2' ? 'Zweites Hauptquartier errichtet' : 'Hauptstützpunkt errichtet',
         detail: hqNotice,
         createdAt: nowMs,
       }) || worldStore.upsertAlliance(alliance);
@@ -3324,20 +3351,31 @@ async function startServer() {
       res.status(403).json({ ok: false, error: 'Nur der Anführer (R5) kann den Hauptstützpunkt abbauen.' });
       return;
     }
-    if (!alliance.hq) {
-      res.status(409).json({ ok: false, error: 'Es steht aktuell kein Allianz-Hauptstützpunkt.' });
+    const dismantleKind: 'hq' | 'hq2' = (req.body || {}).kind === 'hq2' ? 'hq2' : 'hq';
+    if (dismantleKind === 'hq2' ? !alliance.hq2 : !alliance.hq) {
+      res.status(409).json({ ok: false, error: dismantleKind === 'hq2' ? 'Es steht aktuell kein zweites Hauptquartier.' : 'Es steht aktuell kein Allianz-Hauptstützpunkt.' });
       return;
     }
 
     const nowMs = Date.now();
     const stats = computeAllianceTerritoryStats(alliance.skills);
     const cap = stats.warehouseCapacity;
-    alliance.warehouse.meat = Math.min(cap, (alliance.warehouse.meat || 0) + Math.floor(ALLIANCE_HQ_BUILD_COST.meat * 0.5));
-    alliance.warehouse.wood = Math.min(cap, (alliance.warehouse.wood || 0) + Math.floor(ALLIANCE_HQ_BUILD_COST.wood * 0.5));
-    alliance.warehouse.stone = Math.min(cap, (alliance.warehouse.stone || 0) + Math.floor(ALLIANCE_HQ_BUILD_COST.stone * 0.5));
-    alliance.warehouse.fur = Math.min(cap, (alliance.warehouse.fur || 0) + Math.floor(ALLIANCE_HQ_BUILD_COST.fur * 0.5));
-    alliance.hq = null;
-    alliance.totems = [];
+    // Wer den Hauptstützpunkt abbaut, verliert auch das zweite HQ und alle Totems; sonst nur das zweite HQ und was daran hing.
+    const refundCosts = dismantleKind === 'hq2' ? [ALLIANCE_HQ2_BUILD_COST] : [ALLIANCE_HQ_BUILD_COST, ...(alliance.hq2 ? [ALLIANCE_HQ2_BUILD_COST] : [])];
+    for (const cost of refundCosts) {
+      alliance.warehouse.meat = Math.min(cap, (alliance.warehouse.meat || 0) + Math.floor(cost.meat * 0.5));
+      alliance.warehouse.wood = Math.min(cap, (alliance.warehouse.wood || 0) + Math.floor(cost.wood * 0.5));
+      alliance.warehouse.stone = Math.min(cap, (alliance.warehouse.stone || 0) + Math.floor(cost.stone * 0.5));
+      alliance.warehouse.fur = Math.min(cap, (alliance.warehouse.fur || 0) + Math.floor(cost.fur * 0.5));
+    }
+    if (dismantleKind === 'hq2') {
+      alliance.hq2 = null;
+      alliance.totems = connectedTotems(structureFields({ hq: alliance.hq }), alliance.totems);
+    } else {
+      alliance.hq = null;
+      alliance.hq2 = null;
+      alliance.totems = [];
+    }
 
     worldStore.upsertAlliance(alliance);
     const recomputed = worldStore.recomputeAllianceNodeOwnership(nowMs);
@@ -3362,7 +3400,7 @@ async function startServer() {
     res.json({ ok: true, alliance: finalAlliance, serverTimeMs: nowMs });
   });
 
-  // 17p. Allianz-Totempfahl (15×15 Gebietsfeld) vom HQ oder bestehenden Totempfahl aus bauen
+  // 17p. Allianz-Totempfahl (25×25 Gebietsfeld) vom HQ oder bestehenden Totempfahl aus bauen
   app.post('/api/v1/alliances/totem/build', async (req, res) => {
     const identity = await verifyBearerHeader(req.headers.authorization);
     if (!identity) {
@@ -3413,31 +3451,33 @@ async function startServer() {
       res.status(400).json({ ok: false, error: 'Koordinaten liegen zu nah am Kartenrand.' });
       return;
     }
+    const zoneCheck = checkAllianceField(tileX, tileY, stats.deadLandLevel, currentPhase(), 'totem');
+    if (!zoneCheck.ok) {
+      res.status(409).json({ ok: false, code: zoneCheck.code, error: zoneCheck.error });
+      return;
+    }
     if (getStaticWorldTileState(tileX, tileY) !== TILE_FREE) {
       res.status(409).json({ ok: false, error: 'Bauplatz ist durch Terrain blockiert.' });
       return;
     }
 
-    // Muss vom Hauptstützpunkt oder einem bestehenden Totempfahl derselben Allianz ausgehen (15×15-Verbindung)
-    const connectedToHQ = are15x15FieldsConnected(tileX, tileY, alliance.hq.tileX, alliance.hq.tileY);
-    const connectedToTotem = alliance.totems.some((t) =>
-      are15x15FieldsConnected(tileX, tileY, t.tileX, t.tileY)
-    );
-    if (!connectedToHQ && !connectedToTotem) {
+    // Muss vom Hauptstützpunkt, vom zweiten HQ oder einem bestehenden Totempfahl derselben Allianz ausgehen
+    const ownFields = structureFields(alliance);
+    const connected = ownFields.some((o) => fieldsConnected(tileX, tileY, o.tileX, o.tileY, ALLIANCE_TOTEM_FIELD_SIZE, o.size));
+    if (!connected) {
       res.status(409).json({
         ok: false,
-        error: 'Totempfahl muss an das 15×15-Gebiet eures Hauptstützpunkts oder eines bestehenden Totempfahls anschließen (max. 15 Kacheln Abstand).',
+        error: 'Totempfahl muss an das Gebiet eures Hauptstützpunkts, des zweiten HQ oder eines bestehenden Totempfahls anschließen.',
       });
       return;
     }
 
     // Mindestabstand zu eigenen Bauwerken & fremden Bauwerken
-    if (
-      Math.max(Math.abs(alliance.hq.tileX - tileX), Math.abs(alliance.hq.tileY - tileY)) <
-      ALLIANCE_STRUCTURE_MIN_SPACING
-    ) {
-      res.status(409).json({ ok: false, error: 'Zu nah am eigenen Hauptstützpunkt (mind. 3 Kacheln Abstand).' });
-      return;
+    for (const h of [alliance.hq, alliance.hq2]) {
+      if (h && Math.max(Math.abs(h.tileX - tileX), Math.abs(h.tileY - tileY)) < ALLIANCE_STRUCTURE_MIN_SPACING) {
+        res.status(409).json({ ok: false, error: 'Zu nah am eigenen Hauptstützpunkt (mind. 3 Kacheln Abstand).' });
+        return;
+      }
     }
     for (const t of alliance.totems) {
       if (Math.max(Math.abs(t.tileX - tileX), Math.abs(t.tileY - tileY)) < ALLIANCE_STRUCTURE_MIN_SPACING) {
@@ -3447,15 +3487,10 @@ async function startServer() {
     }
     for (const other of worldStore.alliances.values()) {
       if (other.allianceId === alliance.allianceId) continue;
-      if (other.hq && Math.max(Math.abs(other.hq.tileX - tileX), Math.abs(other.hq.tileY - tileY)) < 8) {
-        res.status(409).json({ ok: false, error: `Zu nah am Hauptstützpunkt von [${other.tag}].` });
+      const clash = structureFields(other).some((o) => fieldsOverlap(tileX, tileY, ALLIANCE_TOTEM_FIELD_SIZE, o.tileX, o.tileY, o.size));
+      if (clash) {
+        res.status(409).json({ ok: false, error: `Zu nah am Gebiet von [${other.tag}] ${other.name}.` });
         return;
-      }
-      for (const t of other.totems || []) {
-        if (Math.max(Math.abs(t.tileX - tileX), Math.abs(t.tileY - tileY)) < ALLIANCE_STRUCTURE_MIN_SPACING) {
-          res.status(409).json({ ok: false, error: `Bauplatz durch Totempfahl von [${other.tag}] belegt.` });
-          return;
-        }
       }
     }
 
@@ -3477,7 +3512,7 @@ async function startServer() {
       totemId: `totem_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       tileX,
       tileY,
-      fieldSize: ALLIANCE_TERRITORY_FIELD_SIZE,
+      fieldSize: ALLIANCE_TOTEM_FIELD_SIZE,
       builtAt: nowMs,
       builtByUid: actor.uid,
       builtByTribeName: actor.tribeName,
@@ -3492,7 +3527,7 @@ async function startServer() {
       capturedNow.length > 0
         ? ` Angeschlossene Allianz-Sammelstellen: ${capturedNow.map((n) => n.name).join(', ')} (sammeln jetzt automatisch fürs Allianz-Lager!).`
         : '';
-    const totemDetail = `${actor.tribeName} hat Totempfahl #${baseTotemCount} bei (${tileX} | ${tileY}) errichtet (15×15 Gebietsfeld).${captureSummary}`;
+    const totemDetail = `${actor.tribeName} hat Totempfahl #${baseTotemCount} bei (${tileX} | ${tileY}) errichtet (25×25 Gebietsfeld).${captureSummary}`;
     const finalAlliance =
       worldStore.appendAllianceActivity(alliance.allianceId, {
         category: 'territory',
@@ -4028,6 +4063,9 @@ async function startServer() {
             skillPct: s.skillPct,
             leadSkillPct: s.leadSkillPct,
             leadHeroPower: s.leadHeroPower,
+            heroBase: s.heroBase,
+            auraPct: s.auraPct,
+            leadAuraPct: s.leadAuraPct,
           };
         })()
       : {};

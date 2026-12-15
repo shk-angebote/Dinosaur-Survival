@@ -2196,6 +2196,7 @@ class DinoMultiplayerBridge {
         territoryRadius: alliance.territoryRadius,
         totalSkillLevels: alliance.totalSkillLevels,
         hq: alliance.hq,
+        hq2: alliance.hq2 ?? null,
         totems: alliance.totems,
         maxTotems: alliance.maxTotems,
         hqUnlocked: alliance.hqUnlocked,
@@ -2832,10 +2833,12 @@ class DinoMultiplayerBridge {
 
   async buildAllianceHQ(
     tileX: number,
-    tileY: number
+    tileY: number,
+    kind: 'hq' | 'hq2' = 'hq'
   ): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
     await this.ensureBootstrapped();
     const runLocal = () => {
+      if (kind === 'hq2') return { ok: false, error: 'Das zweite Hauptquartier braucht den Spielserver.' };
       const localRes = localBuildHQ(this.getSession().uid, tileX, tileY);
       if (localRes.ok && localRes.alliance) {
         this.applyMyAllianceResponse(localRes.alliance);
@@ -2847,7 +2850,7 @@ class DinoMultiplayerBridge {
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      const resp = await postAllianceHQBuild({ tileX, tileY }, token);
+      const resp = await postAllianceHQBuild({ tileX, tileY, kind }, token);
       if (resp.backendUnavailable) {
         this.markAllianceBackendOffline();
         return runLocal();

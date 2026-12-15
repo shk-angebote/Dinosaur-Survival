@@ -44,12 +44,12 @@ test('Neuer Spieler landet nicht auf Dörfern, in Allianzgebieten oder auf Dinos
 
 test('Fremdes Allianzgebiet: jede berührte Kachel zählt, eigenes Gebiet ist erlaubt', () => {
   const alliances = [ally(['mitglied'], [400, 400], [[415, 400]])];
-  // Gebiet des Hauptsitzes: 393..407; das Dorf ist 6x6 groß
-  assert.ok(inForeignTerritory(alliances, UID, 407, 407));
-  assert.ok(inForeignTerritory(alliances, UID, 388, 400));
-  assert.equal(inForeignTerritory(alliances, UID, 387, 400), null);
-  assert.ok(inForeignTerritory(alliances, UID, 422, 400)); // Totem
-  assert.equal(inForeignTerritory(alliances, UID, 423, 400), null);
+  // Gebiet des Hauptsitzes (35×35): 383..417; Totem (25×25) bei 415: 403..427; das Dorf ist 6x6 groß
+  assert.ok(inForeignTerritory(alliances, UID, 417, 417));
+  assert.ok(inForeignTerritory(alliances, UID, 378, 400));
+  assert.equal(inForeignTerritory(alliances, UID, 377, 400), null);
+  assert.ok(inForeignTerritory(alliances, UID, 427, 400)); // Totem
+  assert.equal(inForeignTerritory(alliances, UID, 428, 400), null);
   assert.equal(inForeignTerritory(alliances, 'mitglied', 400, 400), null);
 });
 

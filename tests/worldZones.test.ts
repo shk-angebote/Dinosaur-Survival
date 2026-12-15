@@ -45,12 +45,12 @@ test('Phase 2 nach zwei Wochen, Phase 3 am Tag des ersten Vulkankampfes und daue
   assert.equal(worldPhase(START, dayStart + 200 * DAY), 3);
 });
 
-test('Allianzgebäude: Startgebiet frei, 2. Gebiet nur mit „Totes Land“, weiter innen nie', () => {
-  assert.equal(allianceBuildingRule('start', false), 'allowed');
-  assert.equal(allianceBuildingRule('second', false), 'needs_research');
-  assert.equal(allianceBuildingRule('second', true), 'allowed');
-  assert.equal(allianceBuildingRule('battle', true), 'never');
-  assert.equal(allianceBuildingRule('volcano', true), 'never');
+test('Allianzgebäude: Startgebiet frei, 2. Gebiet mit „Totes Land“ 1, Kampfbereich mit 2, Vulkan nie', () => {
+  assert.equal(allianceBuildingRule('start', 0), 'allowed');
+  assert.equal(allianceBuildingRule('second', 0), 'needs_research');
+  assert.equal(allianceBuildingRule('second', 1), 'allowed');
+  assert.equal(allianceBuildingRule('battle', 1), 'needs_research');
+  assert.equal(allianceBuildingRule('volcano', 2), 'never');
 });
 
 test('Stand der Gebiete: offene Gebiete und nächster Phasenwechsel', () => {

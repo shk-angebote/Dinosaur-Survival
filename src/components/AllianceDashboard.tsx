@@ -71,7 +71,7 @@ export interface AllianceDashboardProps {
   homeTile: { x: number; y: number };
   resources: ResourceStock;
   onJumpToTile: (tileX: number, tileY: number) => void;
-  onStartAlliancePlacement: (kind: 'hq' | 'totem') => void;
+  onStartAlliancePlacement: (kind: 'hq' | 'hq2' | 'totem') => void;
   rallies: RallyDTO[];
   activeRallyCount: number;
   rallyNowMs: number;
@@ -254,6 +254,21 @@ function renderSkillGlyph(skillId: string): React.ReactNode {
           <circle cx="9" cy="7" r="3" />
           <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
           <path d="M16 3.13a3 3 0 0 1 0 5.75" />
+        </svg>
+      );
+    case 'territory_deadland':
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 20h18" />
+          <path d="M12 20V9M12 13l-4-3M12 11l4-3" />
+          <path d="M6 20c0-3 2-4 2-6M18 20c0-3-2-4-2-6" />
+        </svg>
+      );
+    case 'territory_ancestors':
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 3v18M8 7h8M8 11h8M9 15h6" />
+          <circle cx="12" cy="5" r="1.2" />
         </svg>
       );
     case 'territory_fortress':
@@ -672,7 +687,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   const canBuildStructures = myMember ? canBuildAllianceStructure(myRank) : false;
   const canMarkPriority = myMember ? canSetPrioritySkill(myRank) : false;
 
-  const hqMembersOk = Boolean(myAlliance && myAlliance.memberCount >= ALLIANCE_HQ_MIN_MEMBERS);
+  const hqMembersOk = Boolean(myAlliance && myAlliance.memberCount >= (myAlliance.hqMinMembers ?? ALLIANCE_HQ_MIN_MEMBERS));
   const hqCostOk = hasWarehouseResources(warehouse, ALLIANCE_HQ_BUILD_COST);
   const canStartHqBuild = Boolean(
     myAlliance &&
@@ -1453,7 +1468,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                 />
               )}
 
-              {/* ==================== TAB 1B: ALLIANZ-LAGER, HQ, 15×15 TOTEMPFÄHLE & SAMMELSTELLEN ==================== */}
+              {/* ==================== TAB 1B: ALLIANZ-LAGER, HQ, 25×25 TOTEMPFÄHLE & SAMMELSTELLEN ==================== */}
               {myAlliance && activeTab === 'warehouse' && (
                 <AllianceOverviewTab
                   myAlliance={myAlliance}

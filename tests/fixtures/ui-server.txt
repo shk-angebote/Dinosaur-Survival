@@ -43,7 +43,7 @@ Ungültiges Profilbild.
 Du bist bereits Mitglied einer Allianz.
 Allianzname muss zwischen 3 und 32 Zeichen lang sein.
 Gemeinsam stark in der vulkanischen Urzeit.
-Willkommen! Spendet Rohstoffe ins Allianz-Lager, schaltet den Hauptstützpunkt (ab 10 Mitgliedern) und 15×15 Totempfähle frei!
+Willkommen! Spendet Rohstoffe ins Allianz-Lager, schaltet den Hauptstützpunkt (ab 10 Mitgliedern) und 25×25 Totempfähle frei!
 Allianz gegründet
 5 hat [5] 5 gegründet (R5: Anführer).
 5 hat die Allianz [5] 5 gegründet (Rang 5: Anführer).
@@ -110,7 +110,7 @@ Bauplatz blockiert (Vulkan-Caldera, Klippe oder NPC-Lager). Bitte freies Terrain
 Zu nah am Hauptstützpunkt von [5] 5.
 Zu nah am Totempfahl-Gebiet von [5] 5.
 Nicht genug Rohstoffe im Allianz-Lager (benötigt: 5 Fleisch, 5 Holz, 5 Stein, 5 Fell).
-5 hat den Allianz-Hauptstützpunkt bei (5 | 5) errichtet! Von hier aus können nun Allianz-Totempfähle (15×15) gebaut werden.
+5 hat den Allianz-Hauptstützpunkt bei (5 | 5) errichtet! Von hier aus können nun Allianz-Totempfähle (25×25) gebaut werden.
 Hauptstützpunkt errichtet
 🏰 Allianz [5] 5 hat ihren Hauptstützpunkt bei (5 | 5) errichtet!
 Nur der Anführer (R5) kann den Hauptstützpunkt abbauen.
@@ -122,7 +122,7 @@ Errichtet zuerst den Allianz-Hauptstützpunkt (ab 10 Mitgliedern), bevor Totempf
 Schaltet zuerst den Skill „Allianz-Totempfähle“ im Allianz-Skillbaum frei.
 Totempfahl-Limit erreicht (5/5). Baut „Allianz-Totempfähle“ weiter aus.
 Bauplatz ist durch Terrain blockiert.
-Totempfahl muss an das 15×15-Gebiet eures Hauptstützpunkts oder eines bestehenden Totempfahls anschließen (max. 15 Kacheln Abstand).
+Totempfahl muss an das Gebiet eures Hauptstützpunkts, des zweiten HQ oder eines bestehenden Totempfahls anschließen.
 Zu nah am eigenen Hauptstützpunkt (mind. 3 Kacheln Abstand).
 Zu nah an einem eigenen Totempfahl (mind. 3 Kacheln Abstand).
 Zu nah am Hauptstützpunkt von [5].
@@ -310,8 +310,8 @@ Willkommen in der gemeinsamen Dinosaurierwelt! Alle globalen Ereignisse rund um 
 🌋 ALARM IN DER KALDERA! Der 4-Wochen-Schild der Vulkan-Zitadelle (Zyklus #5) ist gefallen — alle Stämme können jetzt um die Herrschaft kämpfen!
 5 hat [5] 5 gegründet.
 5 errichtete den Allianz-Hauptstützpunkt bei (5 | 5).
-Aki hat Totempfahl #2 bei (5 | 7) errichtet (15×15 Gebietsfeld).
-Aki hat Totempfahl #2 bei (5 | 7) errichtet (15×15 Gebietsfeld). Angeschlossene Allianz-Sammelstellen: Allianz-Jagdrevier (sammeln jetzt automatisch fürs Allianz-Lager!).
+Aki hat Totempfahl #2 bei (5 | 7) errichtet (25×25 Gebietsfeld).
+Aki hat Totempfahl #2 bei (5 | 7) errichtet (25×25 Gebietsfeld). Angeschlossene Allianz-Sammelstellen: Allianz-Jagdrevier (sammeln jetzt automatisch fürs Allianz-Lager!).
 Totempfahl #2 & 1 Sammelstelle
 Totempfahl #2 & 3 Sammelstellen
 +5% Produktion · +10% Truppentempo (Tier II)
@@ -332,3 +332,11 @@ Deine Allianz hat gerade keinen Feuerfürsten zu vergeben.
 Nur der Allianzanführer wählt den Feuerfürsten.
 Der Feuerfürst wurde bereits gewählt.
 Dieser Spieler ist nicht in deiner Allianz.
+Der Hauptstützpunkt lässt sich nur im Startgebiet bauen.
+Das zweite Hauptquartier lässt sich nur im toten Land bauen.
+Das zweite Hauptquartier braucht zuerst den fertigen Hauptstützpunkt.
+Für das zweite Hauptquartier fehlt die Allianz-Forschung „Totes Land“.
+Euer zweites Hauptquartier steht bereits bei (5 | 5).
+Zu nah am Gebiet von [5] 5.
+5 hat das zweite Hauptquartier im toten Land bei (5 | 5) errichtet! Von hier aus können Allianz-Totempfähle (25×25) weiterwachsen.
+Es steht aktuell kein zweites Hauptquartier.

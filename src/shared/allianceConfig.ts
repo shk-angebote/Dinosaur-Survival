@@ -1,5 +1,9 @@
 import type { ResourceKey } from './apiTypes';
 import { getResourceDisplayLabel, t } from './i18n';
+import { ALLIANCE_HQ_FIELD_SIZE, ALLIANCE_TOTEM_FIELD_SIZE, allianceFieldHalf, allianceFieldSize, type AllianceStructureKind } from './allianceSizes.ts';
+
+export { ALLIANCE_HQ_FIELD_SIZE, ALLIANCE_TOTEM_FIELD_SIZE, allianceFieldHalf, allianceFieldSize };
+export type { AllianceStructureKind };
 
 export type AllianceRank = 1 | 2 | 3 | 4 | 5;
 
@@ -170,8 +174,11 @@ export function canAssignRank(
 // ==================== ALLIANZ-LAGER, HAUPTSTÜTZPUNKT & 15x15 TOTEMPFÄHLE ====================
 
 export const ALLIANCE_HQ_MIN_MEMBERS = 10;
-export const ALLIANCE_TERRITORY_FIELD_SIZE = 15; // Exakt 15x15 Kacheln pro Totempfahl / HQ-Kern
-export const ALLIANCE_TERRITORY_HALF = 7; // [cx - 7 .. cx + 7] => 15 Kacheln Breite/Höhe
+/** Zweites Hauptquartier (nur im toten Land): mehr Mitglieder, dreifache Kosten. */
+export const ALLIANCE_HQ2_MIN_MEMBERS = 25;
+/** Totempfahl-Feld (25×25). Die Hauptstützpunkte haben ein größeres Feld (ALLIANCE_HQ_FIELD_SIZE). */
+export const ALLIANCE_TERRITORY_FIELD_SIZE = ALLIANCE_TOTEM_FIELD_SIZE;
+export const ALLIANCE_TERRITORY_HALF = (ALLIANCE_TOTEM_FIELD_SIZE - 1) / 2;
 export const ALLIANCE_STRUCTURE_MIN_SPACING = 3; // Mindestabstand zwischen zwei Bauwerken
 export const ALLIANCE_WAREHOUSE_BASE_CAPACITY = 10000;
 export const ALLIANCE_WAREHOUSE_CAPACITY_PER_LEVEL = 3500;
@@ -182,6 +189,13 @@ export const ALLIANCE_HQ_BUILD_COST: Record<ResourceKey, number> = {
   wood: 400,
   stone: 400,
   fur: 120,
+};
+
+export const ALLIANCE_HQ2_BUILD_COST: Record<ResourceKey, number> = {
+  meat: ALLIANCE_HQ_BUILD_COST.meat * 3,
+  wood: ALLIANCE_HQ_BUILD_COST.wood * 3,
+  stone: ALLIANCE_HQ_BUILD_COST.stone * 3,
+  fur: ALLIANCE_HQ_BUILD_COST.fur * 3,
 };
 
 export const ALLIANCE_TOTEM_BUILD_COST: Record<ResourceKey, number> = {
@@ -239,37 +253,38 @@ export function hasWarehouseResources(
   );
 }
 
-/**
- * Prüft, ob eine Weltkarten-Kachel (tileX, tileY) innerhalb eines 15×15-Gebietsfelds
- * rund um (centerX, centerY) liegt.
- */
-export function isTileInside15x15Field(
-  tileX: number,
-  tileY: number,
-  centerX: number,
-  centerY: number
-): boolean {
-  return (
-    Math.abs(tileX - centerX) <= ALLIANCE_TERRITORY_HALF &&
-    Math.abs(tileY - centerY) <= ALLIANCE_TERRITORY_HALF
-  );
+/** Liegt die Kachel in einem Gebietsfeld der Kantenlänge `size` (ungerade) um (centerX, centerY)? */
+export function isTileInsideField(tileX: number, tileY: number, centerX: number, centerY: number, size: number): boolean {
+  const half = (size - 1) / 2;
+  return Math.abs(tileX - centerX) <= half && Math.abs(tileY - centerY) <= half;
 }
 
+/** Wie isTileInsideField für ein Totempfahl-Feld (25×25). Der Name stammt noch aus der Zeit mit 15×15 Feldern. */
+export function isTileInside15x15Field(tileX: number, tileY: number, centerX: number, centerY: number): boolean {
+  return isTileInsideField(tileX, tileY, centerX, centerY, ALLIANCE_TOTEM_FIELD_SIZE);
+}
+
+type Anchor = { tileX: number; tileY: number };
+
 /**
- * Die Allianz, deren Gebiet (Hauptsitz oder Totem) eine Fläche der Größe `size` berühren würde und zu der der
+ * Die Allianz, deren Gebiet (Hauptstützpunkt, zweites HQ oder Totem) eine Fläche der Größe `size` berühren würde und zu der der
  * Spieler nicht gehört. Server und Browser benutzen dieselbe Prüfung.
  */
-export function foreignTerritory<T extends { hq?: { tileX: number; tileY: number } | null; totems?: Array<{ tileX: number; tileY: number }> }>(
+export function foreignTerritory<T extends { hq?: Anchor | null; hq2?: Anchor | null; totems?: Anchor[] }>(
   alliances: Iterable<T>,
   isMember: (alliance: T) => boolean,
   tileX: number,
   tileY: number,
   size: number
 ): T | null {
-  const reach = ALLIANCE_TERRITORY_HALF;
   for (const a of alliances) {
     if (isMember(a)) continue;
-    for (const c of [...(a.hq ? [a.hq] : []), ...(a.totems || [])]) {
+    const fields: Array<[Anchor, number]> = [
+      ...(a.hq ? [[a.hq, allianceFieldHalf('hq')] as [Anchor, number]] : []),
+      ...(a.hq2 ? [[a.hq2, allianceFieldHalf('hq2')] as [Anchor, number]] : []),
+      ...(a.totems || []).map((t) => [t, allianceFieldHalf('totem')] as [Anchor, number]),
+    ];
+    for (const [c, reach] of fields) {
       if (tileX <= c.tileX + reach && tileX + size - 1 >= c.tileX - reach && tileY <= c.tileY + reach && tileY + size - 1 >= c.tileY - reach) return a;
     }
   }
@@ -277,16 +292,53 @@ export function foreignTerritory<T extends { hq?: { tileX: number; tileY: number
 }
 
 /**
- * Prüft, ob sich zwei 15×15-Felder berühren oder überlappen, sodass ein neuer Totempfahl
- * nahtlos vom Hauptstützpunkt oder einem bestehenden Totempfahl aus gebaut werden kann.
+ * Berühren oder überlappen sich zwei Gebietsfelder (Kantenlängen sizeA, sizeB)? Damit schließt ein neuer Totempfahl
+ * nahtlos an einen Hauptstützpunkt oder ein Totem an.
  */
-export function are15x15FieldsConnected(
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number
-): boolean {
-  return Math.max(Math.abs(ax - bx), Math.abs(ay - by)) <= ALLIANCE_TERRITORY_FIELD_SIZE;
+export function fieldsConnected(ax: number, ay: number, bx: number, by: number, sizeA: number, sizeB: number): boolean {
+  return Math.max(Math.abs(ax - bx), Math.abs(ay - by)) <= (sizeA + sizeB) / 2;
+}
+
+/** Überlappen sich zwei Gebietsfelder? Reines Berühren zählt nicht. */
+export function fieldsOverlap(ax: number, ay: number, sizeA: number, bx: number, by: number, sizeB: number): boolean {
+  return Math.max(Math.abs(ax - bx), Math.abs(ay - by)) < (sizeA + sizeB) / 2;
+}
+
+export interface StructureField {
+  tileX: number;
+  tileY: number;
+  size: number;
+}
+
+/** Alle Gebietsfelder einer Allianz (Hauptstützpunkt, zweites HQ, Totempfähle) mit Größe. */
+export function structureFields(a: { hq?: Anchor | null; hq2?: Anchor | null; totems?: Anchor[] }): StructureField[] {
+  return [
+    ...(a.hq ? [{ tileX: a.hq.tileX, tileY: a.hq.tileY, size: ALLIANCE_HQ_FIELD_SIZE }] : []),
+    ...(a.hq2 ? [{ tileX: a.hq2.tileX, tileY: a.hq2.tileY, size: ALLIANCE_HQ_FIELD_SIZE }] : []),
+    ...(a.totems || []).map((t) => ({ tileX: t.tileX, tileY: t.tileY, size: ALLIANCE_TOTEM_FIELD_SIZE })),
+  ];
+}
+
+/** Die Totems, die über eine Kette berührender Felder an einem der Anker hängen. */
+export function connectedTotems<T extends Anchor>(anchors: StructureField[], totems: T[]): T[] {
+  const reached = new Set<T>();
+  const frontier: StructureField[] = [...anchors];
+  while (frontier.length) {
+    const cur = frontier.pop()!;
+    for (const t of totems) {
+      if (reached.has(t)) continue;
+      if (fieldsConnected(cur.tileX, cur.tileY, t.tileX, t.tileY, cur.size, ALLIANCE_TOTEM_FIELD_SIZE)) {
+        reached.add(t);
+        frontier.push({ tileX: t.tileX, tileY: t.tileY, size: ALLIANCE_TOTEM_FIELD_SIZE });
+      }
+    }
+  }
+  return totems.filter((t) => reached.has(t));
+}
+
+/** Wie fieldsConnected für zwei Totem-Felder. */
+export function are15x15FieldsConnected(ax: number, ay: number, bx: number, by: number): boolean {
+  return fieldsConnected(ax, ay, bx, by, ALLIANCE_TOTEM_FIELD_SIZE, ALLIANCE_TOTEM_FIELD_SIZE);
 }
 
 export type AllianceSkillBranch = 'territory' | 'economy' | 'warfare';
@@ -317,7 +369,7 @@ export const ALLIANCE_SKILL_BRANCHES: Array<{
   {
     id: 'territory',
     title: 'Gebiet & Bauwerke',
-    subtitle: 'Mitglieder-Plätze, Hauptstützpunkt & 15×15 Totempfähle freischalten',
+    subtitle: 'Mitglieder-Plätze, Hauptstützpunkt & 25×25 Totempfähle freischalten',
   },
   {
     id: 'economy',
@@ -388,14 +440,42 @@ export const ALLIANCE_SKILLS: AllianceSkillDefinition[] = [
     branch: 'territory',
     tier: 3,
     name: 'Allianz-Totempfähle',
-    shortEffect: '+3 Totempfähle (je 15×15 Feld) / St.',
-    description: 'Schaltet baubare Allianz-Totempfähle frei, die vom Hauptstützpunkt aus errichtet werden und jeweils ein 15×15 Allianz-Gebietsfeld erzeugen. Umschlossene Allianz-Sammelstellen sammeln automatisch fürs Allianz-Lager.',
+    shortEffect: '+3 Totempfähle (je 25×25 Feld) / St.',
+    description: 'Schaltet baubare Allianz-Totempfähle frei, die vom Hauptstützpunkt aus errichtet werden und jeweils ein 25×25 Allianz-Gebietsfeld erzeugen. Umschlossene Allianz-Sammelstellen sammeln automatisch fürs Allianz-Lager.',
     maxLevel: 5,
     baseXpRequired: 320,
     xpStepMultiplier: 1.65,
     prerequisite: { skillId: 'territory_hq', minLevel: 1 },
     perLevelValue: ALLIANCE_TOTEMS_PER_SKILL_LEVEL,
-    valueUnit: 'Totempfähle (15×15)',
+    valueUnit: 'Totempfähle (25×25)',
+  },
+  {
+    id: 'territory_deadland',
+    branch: 'territory',
+    tier: 3,
+    name: 'Totes Land',
+    shortEffect: 'Allianzgebäude im 2. Gebiet (St. 1) und Kampfbereich (St. 2)',
+    description: 'Erforscht, wie sich auf der verbrannten Erde der inneren Gebiete bauen lässt. Stufe 1 erlaubt Hauptstützpunkt und Totempfähle im zweiten Gebiet, Stufe 2 auch im Kampfbereich. Im Vulkan-Bereich bleibt es verboten.',
+    maxLevel: 2,
+    baseXpRequired: 600,
+    xpStepMultiplier: 2,
+    prerequisite: { skillId: 'territory_hq', minLevel: 1 },
+    perLevelValue: 1,
+    valueUnit: 'Gebietsstufe',
+  },
+  {
+    id: 'territory_ancestors',
+    branch: 'territory',
+    tier: 4,
+    name: 'Ahnen-Totems',
+    shortEffect: '+2 Totempfähle / St.',
+    description: 'Die Ahnen weisen weitere Plätze für Totempfähle. Jede Stufe erlaubt zwei zusätzliche 25×25-Gebietsfelder.',
+    maxLevel: 5,
+    baseXpRequired: 420,
+    xpStepMultiplier: 1.7,
+    prerequisite: { skillId: 'territory_totems', minLevel: 5 },
+    perLevelValue: 2,
+    valueUnit: 'Totempfähle (25×25)',
   },
   {
     id: 'territory_fortress',
@@ -616,6 +696,8 @@ export interface AllianceTerritoryStats {
   totalSkillLevels: number;
   hqUnlocked: boolean;
   totemUnlocked: boolean;
+  /** Forschung „Totes Land“: 0 = nur Startgebiet, 1 = auch 2. Gebiet, 2 = auch Kampfbereich. */
+  deadLandLevel: number;
   maxTotems: number;
   warehouseCapacity: number;
   allianceNodeYieldBonusPct: number;
@@ -648,7 +730,8 @@ export function computeAllianceTerritoryStats(
     totalSkillLevels,
     hqUnlocked: hqLevel >= 1,
     totemUnlocked: totemLevel >= 1,
-    maxTotems: totemLevel * ALLIANCE_TOTEMS_PER_SKILL_LEVEL,
+    deadLandLevel: Math.min(2, lvl('territory_deadland')),
+    maxTotems: totemLevel * ALLIANCE_TOTEMS_PER_SKILL_LEVEL + lvl('territory_ancestors') * 2,
     warehouseCapacity:
       ALLIANCE_WAREHOUSE_BASE_CAPACITY + warehouseLevel * ALLIANCE_WAREHOUSE_CAPACITY_PER_LEVEL,
     allianceNodeYieldBonusPct: warehouseLevel * 20,

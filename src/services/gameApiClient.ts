@@ -738,7 +738,7 @@ export async function postAllianceSkillFundFromWarehouse(
 }
 
 export async function postAllianceHQBuild(
-  payload: { tileX: number; tileY: number },
+  payload: { tileX: number; tileY: number; kind?: 'hq' | 'hq2' },
   bearerToken: string
 ): Promise<ApiStructuredResult & { alliance?: AllianceDTO; serverTimeMs?: number }> {
   return fetchStructuredJson(

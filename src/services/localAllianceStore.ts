@@ -339,7 +339,7 @@ export function localCreateAlliance(
     tag: rawTag,
     description,
     notice:
-      'Willkommen! Spendet Rohstoffe ins Allianz-Lager, schaltet den Hauptstützpunkt (ab 10 Mitgliedern) und 15×15 Totempfähle frei!',
+      'Willkommen! Spendet Rohstoffe ins Allianz-Lager, schaltet den Hauptstützpunkt (ab 10 Mitgliedern) und 25×25 Totempfähle frei!',
     emblemColor,
     openJoin: payload.openJoin !== false,
     leaderUid: uid,

@@ -1037,7 +1037,7 @@ export interface AllianceChatMessageDTO {
 export interface AllianceHQDTO {
   tileX: number;
   tileY: number;
-  fieldSize: number; // 15x15 Kerngebiet
+  fieldSize: number; // 35x35 Hauptstützpunkt-Feld
   builtAt: number;
   builtByUid: string;
   builtByTribeName: string;
@@ -1047,7 +1047,7 @@ export interface AllianceTotemDTO {
   totemId: string;
   tileX: number;
   tileY: number;
-  fieldSize: number; // 15x15 Allianz-Gebietsfeld
+  fieldSize: number; // 25x25 Allianz-Gebietsfeld
   builtAt: number;
   builtByUid: string;
   builtByTribeName: string;
@@ -1089,8 +1089,14 @@ export interface AllianceSummaryDTO {
   territoryRadius: number;
   totalSkillLevels: number;
   hq: AllianceHQDTO | null;
+  /** Zweites Hauptquartier, nur im toten Land. */
+  hq2?: AllianceHQDTO | null;
   totems: AllianceTotemDTO[];
   maxTotems: number;
+  /** Mindestmitglieder für den Hauptstützpunkt (Standard 10; im Testbetrieb vom Server gesenkt). */
+  hqMinMembers?: number;
+  /** Mindestmitglieder für das zweite Hauptquartier (Standard 25). */
+  hq2MinMembers?: number;
   hqUnlocked: boolean;
   totemUnlocked: boolean;
   capturedNodeCount: number;

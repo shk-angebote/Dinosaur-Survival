@@ -227,7 +227,7 @@ Stückzahl für alle
 Gemeinsame Stückzahl für alle Truppentypen
 Leistbar
 Du bist in keiner Allianz.
-Zu nah am Kartenrand (15×15 Feld)
+Zu nah am Kartenrand (25×25 Feld)
 Kachel durch Sammelstelle oder Lager belegt
 Auf eigener Siedlung nicht baubar
 Spielerstamm
@@ -241,18 +241,18 @@ Unbesetzt
 Vulkan-Zitadelle
 🛡 Vulkan-Garnison verstärken
 🌋 Sturm auf Vulkan-Zitadelle
-Allianz-Totempfahl (15×15)
+Allianz-Totempfahl (25×25)
 Allianz-Hauptstützpunkt (HQ)
-· 5 Sammelstelle im 15×15-Feld
-· 5 Sammelstellen im 15×15-Feld
-15×15 Ziehen oder Tippen
+· 5 Sammelstelle im 25×25-Feld
+· 5 Sammelstellen im 25×25-Feld
+25×25 Ziehen oder Tippen
 ✓ 5 gültig
 Position nicht erlaubt
-Zentrum [5, 5] · 15×15
-5 Allianz-Sammelstelle im 15×15-Gebiet (5 neu für euer Allianz-Lager).
-5 Allianz-Sammelstellen im 15×15-Gebiet (5 neu für euer Allianz-Lager).
-Ziehe das 15×15-Feld an eine Allianz-Sammelstelle (muss an HQ oder bestehenden Totempfahl anschließen).
-Ziehe die Vorschau oder tippe auf ein freies Feld. Von diesem HQ aus errichtet ihr eure 15×15 Allianz-Totempfähle.
+Zentrum [5, 5] · 25×25
+5 Allianz-Sammelstelle im 25×25-Gebiet (5 neu für euer Allianz-Lager).
+5 Allianz-Sammelstellen im 25×25-Gebiet (5 neu für euer Allianz-Lager).
+Ziehe das 25×25-Feld an eine Allianz-Sammelstelle (muss an HQ oder bestehenden Totempfahl anschließen).
+Ziehe die Vorschau oder tippe auf ein freies Feld. Von diesem HQ aus errichtet ihr eure 25×25 Allianz-Totempfähle.
 Wird errichtet...
 Totempfahl errichten
 Hauptstützpunkt errichten
@@ -264,22 +264,22 @@ Basis-Ertrag fürs Lager
 Zugeordnete Allianz
 Bisher gesammelt
 Sobald diese Allianz-Sammelstelle von dem
-15×15-Gebietsfeld eines Allianz-Totempfahls
+25×25-Gebietsfeld eines Allianz-Totempfahls
 erreicht wird, wird sie automatisch dieser Allianz zugeordnet und liefert laufend
 Allianz-Lager
 Totempfahl in Richtung dieser Sammelstelle bauen
 [5] Allianz-Hauptstützpunkt
 [5] Allianz-Totempfahl #5
-5 · 15×15 Gebietsfeld · [X: 5, Y: 5]
+5 · 25×25 Gebietsfeld · [X: 5, Y: 5]
 Gebietsfeld
 Errichtet von
 Sammelstellen im Feld
 Allianzführung
 Umschlossene Allianz-Sammelstellen:
 • 5 (+5 5/Min)
-Von diesem Hauptstützpunkt aus können angrenzende 15×15 Allianz-Totempfähle errichtet werden, um Allianz-Sammelstellen anzuschließen.
-Dieses 15×15-Feld erweitert euer Allianzgebiet. Verbinde weitere Totempfähle, um neue Allianz-Sammelstellen zu erreichen.
-Nächsten 15×15 Totempfahl anschließen
+Von diesem Hauptstützpunkt aus können angrenzende 25×25 Allianz-Totempfähle errichtet werden, um Allianz-Sammelstellen anzuschließen.
+Dieses 25×25-Feld erweitert euer Allianzgebiet. Verbinde weitere Totempfähle, um neue Allianz-Sammelstellen zu erreichen.
+Nächsten 25×25 Totempfahl anschließen
 Server-Weltwunder · Zyklus #5 (alle 4 Wochen) · [X: 600, Y: 600]
 Vulkan-Wächter (Neutral)
 Kaldera-Wache
@@ -438,7 +438,7 @@ Oberste Führung: Ränge 1–5 verwalten, Führung übergeben, HQ/Totems bauen &
 Stammes-Versammlung
 Vergrößert das Versammlungslager, damit genügend Stämme für den Hauptstützpunkt (ab 10 Mitgliedern) beitreten können.
 Erlaubt Anführer (R5) & Vize-Anführer (R4), den Allianz-Hauptstützpunkt auf der Weltkarte zu errichten. Voraussetzung für den Bau: mindestens 10 Allianz-Mitglieder.
-Schaltet baubare Allianz-Totempfähle frei, die vom Hauptstützpunkt aus errichtet werden und jeweils ein 15×15 Allianz-Gebietsfeld erzeugen. Umschlossene Allianz-Sammelstellen sammeln automatisch fürs Allianz-Lager.
+Schaltet baubare Allianz-Totempfähle frei, die vom Hauptstützpunkt aus errichtet werden und jeweils ein 25×25 Allianz-Gebietsfeld erzeugen. Umschlossene Allianz-Sammelstellen sammeln automatisch fürs Allianz-Lager.
 Basalt-Zitadelle
 Verstärkt den Hauptstützpunkt und alle Totempfahl-Zonen mit einem Basaltwall für alle verbündeten Garnisonen.
 Allianz-Lagerhaus
