@@ -4,6 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import type { AvatarDTO } from '../shared/apiTypes';
 import rexarImg from '../assets/images/hero_rexar_portrait_1795947594048.jpg';
+import kayaImg from '../assets/images/hero_kaya_portrait.png';
 import aureliaImg from '../assets/images/hero_aurelia_portrait_1795947593952.jpg';
 import torvImg from '../assets/images/hero_torv_portrait_1795947595739.jpg';
 import seraImg from '../assets/images/hero_sera_portrait_1795947596183.jpg';
@@ -16,6 +17,7 @@ import kragImg from '../assets/images/hero_krag_portrait_1795960814573.jpg';
 const HERO_PORTRAITS: Record<string, string> = {
   rexar: rexarImg,
   aurelia: aureliaImg,
+  kaya: kayaImg,
   torv: torvImg,
   sera: seraImg,
   mira: miraImg,

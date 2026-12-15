@@ -18,7 +18,7 @@ import {
   type OfferTabId,
 } from '../shared/offersCatalog';
 import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
-import { getResourceDisplayLabel, useI18n } from '../shared/i18n';
+import { getHeroDisplayShortName, getResourceDisplayLabel, useI18n } from '../shared/i18n';
 
 export interface OffersExternalOpenRequest {
   tab?: OfferTabId;
@@ -446,6 +446,13 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                               </div>
                             );
                           })}
+                        {Object.entries(pkg.heroShards || {}).map(([heroId, qty]) => (
+                          <div key={`shards-${heroId}`} className="offers-reward-chip is-item">
+                            <span className="offers-reward-dot" style={{ background: '#facc15' }} />
+                            <span className="offers-reward-name">{t('offers.heroShards', { hero: getHeroDisplayShortName({ id: heroId }) })}</span>
+                            <strong className="offers-reward-qty mono">{formatNumDe(qty)}×</strong>
+                          </div>
+                        ))}
                         {(pkg.items || []).map((item) => (
                           <div key={item.id} className="offers-reward-chip is-item">
                             <span className="offers-reward-dot" style={{ background: '#fbbf24' }} />
@@ -529,6 +536,12 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                           </div>
                         );
                       })}
+                    {Object.entries(confirmPkg.heroShards || {}).map(([heroId, qty]) => (
+                      <div key={`shards-${heroId}`} className="offers-confirm-row">
+                        <span>{t('offers.heroShards', { hero: getHeroDisplayShortName({ id: heroId }) })}</span>
+                        <strong className="mono">{formatNumDe(qty)}×</strong>
+                      </div>
+                    ))}
                     {(confirmPkg.items || []).map((item) => (
                       <div key={item.id} className="offers-confirm-row">
                         <span>{item.label}</span>

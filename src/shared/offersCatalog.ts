@@ -11,6 +11,7 @@
 import type { ResourceKey } from './apiTypes';
 import type { MailRewardItem } from './mailboxStore';
 import {
+  getHeroDisplayShortName,
   getInventoryItemDisplay,
   getLanguage,
   getOfferPackageDisplayMeta,
@@ -541,6 +542,11 @@ export function formatOfferRewardSummaryLines(pkg: OfferPackageDefinition): stri
       if (qty > 0) {
         lines.push(`${qty.toLocaleString('de-DE')} ${getResourceDisplayLabel(resKey)}`);
       }
+    }
+  }
+  if (pkg.heroShards) {
+    for (const [heroId, n] of Object.entries(pkg.heroShards)) {
+      if (n > 0) lines.push(`${n.toLocaleString('de-DE')}× ${t('offers.heroShards', { hero: getHeroDisplayShortName({ id: heroId }) })}`);
     }
   }
   if (pkg.items) {

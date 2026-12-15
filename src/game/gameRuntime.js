@@ -12170,10 +12170,10 @@ export function initGameRuntime(hooks = {}) {
                             </button>
                           `
                           : `
-                            <div class="hd-locked-hint">${t('hd.notRecruitedHint', { cur: activeState.shards || 0 })}</div>
+                            ${activeHero.paidOnly ? `<div class="hd-locked-hint">${t('hd.shopOnlyHint', { cur: activeState.shards || 0 })}</div>` : `<div class="hd-locked-hint">${t('hd.notRecruitedHint', { cur: activeState.shards || 0 })}</div>
                             <button type="button" class="hd-btn-primary" data-goto-cave="1">
                               ${t('hd.drawInCave')}
-                            </button>
+                            </button>`}
                           `
                     }
                   </div>

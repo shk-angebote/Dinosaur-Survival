@@ -219,6 +219,7 @@ Kaya die Säbelzahnreiterin|Kaya the Sabertooth Rider|Kılıçdiş Binicisi Kaya
 Die Säbelzahnreiterin schließt sich dir an: 10 eigene Splitter schalten sie frei|The sabertooth rider joins you: 10 of her own shards unlock her|Kılıçdiş binicisi sana katılıyor: kendi 10 parçası onu açar|La cavalière dents-de-sabre te rejoint : 10 de ses éclats la débloquent|Jeźdźczyni szablozębnego dołącza do ciebie: 10 jej odłamków ją odblokowuje|De sabeltandrijdster sluit zich bij je aan: 10 eigen scherven ontgrendelen haar|검치호 기수가 합류합니다: 전용 조각 10개로 해금됩니다|剑齿虎骑手加入你：10个专属碎片即可解锁
 Eigene Splitter für Kayas Sterne|Her own shards for Kaya's stars|Kaya'nın yıldızları için kendi parçaları|Éclats propres pour les étoiles de Kaya|Własne odłamki na gwiazdki Kai|Eigen scherven voor Kaya's sterren|카야의 별을 위한 전용 조각|用于提升卡娅星级的专属碎片
 Kayas Splitter (groß)|Kaya's shards (large)|Kaya'nın parçaları (büyük)|Éclats de Kaya (grand)|Odłamki Kai (duże)|Kaya's scherven (groot)|카야의 조각 (대)|卡娅的碎片（大）
+Nur im Shop|Shop only|Yalnızca mağaza|Boutique uniquement|Tylko w sklepie|Alleen in de winkel|상점 전용|仅限商店
 `;
 
 export const MISC_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));
