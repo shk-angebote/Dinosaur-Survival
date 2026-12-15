@@ -15,16 +15,21 @@ export const HERO_ROSTER: Record<string, HeroRarity> = {
   mira: 'rare',
   torv: 'rare',
   sera: 'rare',
+  kaya: 'legendary',
 };
 
 export const HERO_NAMES: Record<string, string> = {
-  rexar: 'Rexar der Glutreiter', aurelia: 'Aurelia die Glutschamanin', valkor: 'Valkor Mammutbrecher', zara: 'Zara Raptorjägerin', brak: 'Brak Holzspalter', krag: 'Krag Felsenhauer', mira: 'Mira Fährtenleserin', torv: 'Torv Stammhüter', sera: 'Sera Fellgerberin',
+  rexar: 'Rexar der Glutreiter', aurelia: 'Aurelia die Glutschamanin', valkor: 'Valkor Mammutbrecher', zara: 'Zara Raptorjägerin', brak: 'Brak Holzspalter', krag: 'Krag Felsenhauer', mira: 'Mira Fährtenleserin', torv: 'Torv Stammhüter', sera: 'Sera Fellgerberin', kaya: 'Kaya die Säbelzahnreiterin',
 };
 
 /** Kampfrolle je Held (bestimmt, welche Ausrüstung passt). */
 export const HERO_ROLE: Record<string, 'melee' | 'tank' | 'ranged'> = {
-  rexar: 'tank', aurelia: 'ranged', valkor: 'tank', zara: 'ranged', brak: 'melee', krag: 'melee', mira: 'ranged', torv: 'melee', sera: 'tank',
+  rexar: 'tank', aurelia: 'ranged', valkor: 'tank', zara: 'ranged', brak: 'melee', krag: 'melee', mira: 'ranged', torv: 'melee', sera: 'tank', kaya: 'melee',
 };
+
+/** Nur im Shop erhältlich: nicht ziehbar, und nur mit eigenen Splittern aufzuwerten (docs/kaya.md). */
+export const PAID_ONLY_HEROES: ReadonlySet<string> = new Set(['kaya']);
+export const isPaidOnlyHero = (heroId: string): boolean => PAID_ONLY_HEROES.has(heroId);
 
 export const MAX_HERO_LEVEL = 50;
 export const HERO_STAR_PARTS = 5;

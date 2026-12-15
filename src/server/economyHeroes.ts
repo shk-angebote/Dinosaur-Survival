@@ -12,6 +12,7 @@ import {
   SUMMON_DUPLICATE_SHARDS,
   createInitialHeroState,
   HERO_ROLE,
+  isPaidOnlyHero,
   type HeroStateDTO,
 } from '../shared/heroRules.ts';
 import { GEAR_SLOT_KEYS, type GearItemDTO } from '../shared/gearRules.ts';
@@ -72,7 +73,10 @@ export function sanitizeHeroes(raw: unknown): HeroesMap {
 export function extractHeroesReport(blob: unknown): HeroesMap | undefined {
   const o = blob && typeof blob === 'object' ? (blob as Record<string, unknown>) : null;
   if (!o || !o.heroes || typeof o.heroes !== 'object') return undefined;
-  return sanitizeHeroes(o.heroes);
+  const heroes = sanitizeHeroes(o.heroes);
+  // Bezahlte Helden kommen nur über den Shop, der Browser kann sie nicht melden
+  for (const id of Object.keys(heroes)) if (isPaidOnlyHero(id)) heroes[id] = createInitialHeroState();
+  return heroes;
 }
 
 /** Entfernt ungültige Ausrüstungs-Zuordnungen: unbekannter Gegenstand, falscher Platz, falsche Rolle, doppelt vergeben, Held gesperrt. */

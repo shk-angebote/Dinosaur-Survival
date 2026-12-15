@@ -43,6 +43,8 @@ export interface OfferPackageDefinition {
   sapphires?: number;
   resources?: Partial<Record<ResourceKey, number>>;
   items?: MailRewardItem[];
+  /** Eigene Heldensplitter je Held (nur Shop-Helden wie Kaya, docs/kaya.md). */
+  heroShards?: Record<string, number>;
   /** Schaltet Bauschleife 2 dauerhaft für diese PlayerID frei */
   unlocksSecondBuildQueue?: boolean;
 }
@@ -281,6 +283,61 @@ export const OFFER_PACKAGES: OfferPackageDefinition[] = [
       { id: 'hero_shard_legendary', label: 'Allgemeiner Heldensplitter (Gold)', quantity: 5 },
       { id: 'goldenBones', label: 'Goldene Knochen', quantity: 6 },
     ],
+  },
+  // ---- Kaya die Säbelzahnreiterin (bezahlte Heldin, docs/kaya.md). Preise sind Platzhalter. ----
+  {
+    id: 'special_kaya_awakening',
+    tab: 'special',
+    title: 'Kaya erwacht',
+    subtitle: 'Die Säbelzahnreiterin schließt sich dir an: 10 eigene Splitter schalten sie frei',
+    priceEur: 14.99,
+    priceLabel: '14,99 €',
+    highlight: 'Neue Heldin',
+    valueBadge: 'Legendär',
+    accentTone: 'crimson',
+    purchaseLimit: 1,
+    limitLabel: '1× pro Spieler',
+    heroShards: { kaya: 10 },
+    items: [
+      { id: 'gearChest', label: 'Ausrüstungskiste', quantity: 2 },
+      { id: 'heroXp', label: 'Helden-XP', quantity: 500 },
+    ],
+  },
+  {
+    id: 'special_kaya_shards_s',
+    tab: 'special',
+    title: 'Kayas Splitter (klein)',
+    subtitle: 'Eigene Splitter für Kayas Sterne',
+    priceEur: 4.99,
+    priceLabel: '4,99 €',
+    accentTone: 'crimson',
+    purchaseLimit: null,
+    limitLabel: 'Unbegrenzt',
+    heroShards: { kaya: 10 },
+  },
+  {
+    id: 'special_kaya_shards_m',
+    tab: 'special',
+    title: 'Kayas Splitter (mittel)',
+    subtitle: 'Eigene Splitter für Kayas Sterne',
+    priceEur: 14.99,
+    priceLabel: '14,99 €',
+    accentTone: 'crimson',
+    purchaseLimit: null,
+    limitLabel: 'Unbegrenzt',
+    heroShards: { kaya: 40 },
+  },
+  {
+    id: 'special_kaya_shards_l',
+    tab: 'special',
+    title: 'Kayas Splitter (groß)',
+    subtitle: 'Eigene Splitter für Kayas Sterne',
+    priceEur: 39.99,
+    priceLabel: '39,99 €',
+    accentTone: 'crimson',
+    purchaseLimit: null,
+    limitLabel: 'Unbegrenzt',
+    heroShards: { kaya: 120 },
   },
   {
     id: 'special_warband_mobilize',

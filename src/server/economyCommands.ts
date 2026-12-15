@@ -72,7 +72,7 @@ import { claimMarketStamina } from '../shared/huntRules.ts';
 import { heroRoleLabel } from '../shared/combatPower.ts';
 import { HERO_ROLE } from '../shared/heroRules.ts';
 import { GEAR_MAX_LEVEL, AMETHYST_LARGE_XP, AMETHYST_SMALL_XP, MAX_FODDER_PER_ACTION, gearFodderXp, gearMasteryDodoRequired, gearMasteryGoldRequired, gearReforgeRefund, simulateEnhance, GEAR_SLOT_KEYS, isGearSlot, GEAR_CHEST_UNLOCK_BONFIRE_LEVEL, MAX_CHESTS_PER_OPEN, MAX_GEAR_ITEMS, gearDismantleXp, rollGearItem, type GearItemDTO } from '../shared/gearRules.ts';
-import { MAX_HERO_LEVEL, MAX_HERO_STARS, MAX_SKILL_LEVEL, applyAscend, generalShardItem, heroLevelCost, heroMaxSkillLevel, heroRequiredShards, planAscend, skillUpgradeCost, HERO_ROSTER } from '../shared/heroRules.ts';
+import { MAX_HERO_LEVEL, MAX_HERO_STARS, MAX_SKILL_LEVEL, applyAscend, generalShardItem, heroLevelCost, heroMaxSkillLevel, heroRequiredShards, planAscend, skillUpgradeCost, HERO_ROSTER, createInitialHeroState, isPaidOnlyHero } from '../shared/heroRules.ts';
 import { completeExpeditions, sanitizeExpeditionState, scoutsOut } from './economyExpeditions.ts';
 import { calcHealing, calcHerbal, graveyardRevivePerTotem, type HerbalId } from '../shared/healRules.ts';
 import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
@@ -1072,6 +1072,7 @@ function runEconomyCommand(
     }
 
     if (command.type === 'hero_convert_shards') {
+      if (isPaidOnlyHero(heroId)) return reject(ledger, completed, nowMs, 'paid_only', 'Diese Heldin kennt nur ihre eigenen Splitter aus dem Shop.');
       if (!h.unlocked) return reject(ledger, completed, nowMs, 'locked', 'Nur bei freigeschalteten Helden.');
       const avail = Math.max(0, Math.floor(inv[shardItem] || 0));
       if (avail <= 0) return reject(ledger, completed, nowMs, 'no_item', 'Keine passenden allgemeinen Splitter.');
@@ -1088,7 +1089,8 @@ function runEconomyCommand(
     // hero_ascend
     if (h.unlocked && h.stars >= MAX_HERO_STARS) return reject(ledger, completed, nowMs, 'max_stars', 'Maximale Sterne erreicht.');
     const gsRaw = command.generalShards;
-    const plan = planAscend(h, Math.max(0, Math.floor(inv[shardItem] || 0)), gsRaw === undefined ? undefined : Number(gsRaw));
+    const generalAvail = isPaidOnlyHero(heroId) ? 0 : Math.max(0, Math.floor(inv[shardItem] || 0));
+    const plan = planAscend(h, generalAvail, gsRaw === undefined ? undefined : Number(gsRaw));
     if (!plan.ok) return reject(ledger, completed, nowMs, 'no_shards', `Benötigt ${plan.required} Splitter.`);
     h.shards = Math.max(0, h.shards - plan.deductHero);
     if (plan.deductGen > 0) inv[shardItem] = Math.max(0, (inv[shardItem] || 0) - plan.deductGen);
@@ -1357,6 +1359,7 @@ function runEconomyCommand(
     if (!ledger.inventory || typeof ledger.sapphires !== 'number') {
       return reject(ledger, completed, nowMs, 'not_synced', 'Rucksack ist noch nicht abgeglichen.');
     }
+    if (pkg.heroShards && !ledger.heroes) return reject(ledger, completed, nowMs, 'not_synced', 'Helden sind noch nicht abgeglichen.');
     const bought = ledger.shopPurchases?.[pkg.id] ?? 0;
     const owned = Boolean(pkg.unlocksSecondBuildQueue && build.secondQueuePermanent);
     if (owned || (pkg.purchaseLimit !== null && bought >= pkg.purchaseLimit)) {
@@ -1365,6 +1368,12 @@ function runEconomyCommand(
     for (const key of RESOURCE_KEYS) ledger.resources[key] += Math.max(0, Math.floor(Number(pkg.resources?.[key] || 0)));
     ledger.sapphires += Math.max(0, Math.floor(Number(pkg.sapphires || 0)));
     for (const it of pkg.items ?? []) ledger.inventory[it.id] = (ledger.inventory[it.id] || 0) + it.quantity;
+    for (const [heroId, n] of Object.entries(pkg.heroShards ?? {})) {
+      if (!HERO_ROSTER[heroId]) continue;
+      const heroes = ledger.heroes!;
+      const hs = (heroes[heroId] ??= createInitialHeroState());
+      hs.shards = Math.min(1_000_000, hs.shards + Math.max(0, Math.floor(n)));
+    }
     if (pkg.unlocksSecondBuildQueue) {
       build.secondQueuePermanent = true;
       build.secondQueueUntil = 0;
