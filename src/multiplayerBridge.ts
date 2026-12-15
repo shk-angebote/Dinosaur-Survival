@@ -2201,6 +2201,7 @@ class DinoMultiplayerBridge {
         totalSkillLevels: alliance.totalSkillLevels,
         hq: alliance.hq,
         hq2: alliance.hq2 ?? null,
+        construction: alliance.construction ?? null,
         totems: alliance.totems,
         maxTotems: alliance.maxTotems,
         hqUnlocked: alliance.hqUnlocked,
