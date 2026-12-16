@@ -1204,6 +1204,8 @@ export class PersistentWorldStore {
       hq: norm.hq,
       hq2: norm.hq2,
       construction: norm.construction ?? null,
+      // Heimkehrende Trupps (für die Anzeige der Märsche auf der Karte)
+      constructionReturns: (norm.constructionReturns ?? []).filter((r) => r.freeAt > Date.now()),
       totems: norm.totems,
       maxTotems: norm.maxTotems,
       hqMinMembers: norm.hqMinMembers,

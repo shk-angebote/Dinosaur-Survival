@@ -3446,6 +3446,7 @@ async function startServer() {
       name: member.tribeName,
       troops: wanted,
       heroIds,
+      sentAt: nowMs,
       arriveAt: nowMs + constructionTravelMs(identity.uid, 'site' in sendTarget ? sendTarget.site : sendTarget.owner),
       capacity: rallyCapacity((id) => ledger.inputs.completedTechs.includes(id)),
     };

@@ -17726,27 +17726,49 @@ export function initGameRuntime(hooks = {}) {
             });
           }
 
-          // Eigene Trupps auf dem Weg zu einer Allianz-Baustelle (der Server liefert nur die Ankunftszeit)
+          // Trupps der Allianzen zu ihren Bauwerken: Hinmarsch (Baustelle und fertige Gebäude) und Heimweg, für alle Mitglieder
           {
-            const myLive = getMyAllianceLive();
-            const con = myLive && myLive.construction;
-            const sq = con && ownUid ? (con.builders || []).find((b) => b.uid === ownUid) : null;
-            if (sq && sq.arriveAt > now) {
-              const homeP = getHomePos();
-              const travelMs = Math.round(
-                getWorldMarchTravelSec({ xPct: ((con.tileX + 0.5) / WORLD_GRID_COLS) * 100, yPct: ((con.tileY + 0.5) / WORLD_GRID_ROWS) * 100 }) * 1000
-              );
+            const halfFoot = SETTLEMENT_FOOTPRINT_SIZE / 2;
+            const villageOf = (uid) => {
+              if (ownUid && uid === ownUid) {
+                const hp = getHomePos();
+                return { wx: hp.wx, wy: hp.wy };
+              }
+              const st = (mpWorld.settlements || []).find((x) => x.uid === uid);
+              return st ? { wx: Number(st.tileX) + halfFoot, wy: Number(st.tileY) + halfFoot } : null;
+            };
+            const pushSquad = (id, uid, from, to, startedAt, endsAt) => {
+              if (!from || !to || !(endsAt > now)) return;
+              const mine = Boolean(ownUid && uid === ownUid);
               marches3D.push({
-                id: 'con:' + con.id + ':' + ownUid,
-                fromWx: homeP.wx,
-                fromWy: homeP.wy,
-                toWx: Number(con.tileX) + 0.5,
-                toWy: Number(con.tileY) + 0.5,
-                startedAt: Math.min(now, sq.arriveAt - travelMs),
-                endsAt: sq.arriveAt,
-                color: activeMarchSkinId !== DEFAULT_MARCH_SKIN_ID ? activeMarchSkin.accentHex : '#fbbf24',
-                marchSkinId: activeMarchSkinId
+                id,
+                fromWx: from.wx,
+                fromWy: from.wy,
+                toWx: to.wx,
+                toWy: to.wy,
+                startedAt: Math.min(startedAt, now),
+                endsAt,
+                color: mine && activeMarchSkinId !== DEFAULT_MARCH_SKIN_ID ? activeMarchSkin.accentHex : mine ? '#fbbf24' : '#38bdf8',
+                marchSkinId: mine ? activeMarchSkinId : DEFAULT_MARCH_SKIN_ID
               });
+            };
+            const spot = (o) => ({ wx: Number(o.tileX) + 0.5, wy: Number(o.tileY) + 0.5 });
+            for (const ali of mpWorld.alliances || []) {
+              const places = [];
+              if (ali.construction) places.push([ali.construction.id, ali.construction, ali.construction.builders]);
+              if (ali.hq) places.push(['hq', ali.hq, ali.hq.garrison]);
+              if (ali.hq2) places.push(['hq2', ali.hq2, ali.hq2.garrison]);
+              for (const t of ali.totems || []) places.push([t.totemId, t, t.garrison]);
+              for (const [pid, place, squads] of places) {
+                for (const sq of squads || []) {
+                  if (!(sq.arriveAt > now)) continue;
+                  pushSquad('con:' + ali.allianceId + ':' + pid + ':' + sq.uid, sq.uid, villageOf(sq.uid), spot(place), sq.sentAt != null ? sq.sentAt : sq.arriveAt - 30000, sq.arriveAt);
+                }
+              }
+              for (const r of ali.constructionReturns || []) {
+                if (r.tileX == null || r.tileY == null || !(r.freeAt > now)) continue;
+                pushSquad('conback:' + ali.allianceId + ':' + r.uid + ':' + r.freeAt, r.uid, spot(r), villageOf(r.uid), r.sentAt != null ? r.sentAt : r.freeAt - 30000, r.freeAt);
+              }
             }
           }
 

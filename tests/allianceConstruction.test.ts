@@ -64,7 +64,7 @@ test('Abbruch: Truppen gehen heim und sind erst nach der Heimreise frei', () => 
   const c = site();
   sendBuilders(c, { uid: 'a', name: 'A', troops: T(100), arriveAt: NOW, capacity: 20_000 });
   const back = cancelConstruction(c, NOW + 1000, 60_000);
-  assert.deepEqual(back, [{ uid: 'a', troops: T(100), heroIds: [], freeAt: NOW + 61_000 }]);
+  assert.deepEqual(back, [{ uid: 'a', troops: T(100), heroIds: [], freeAt: NOW + 61_000, tileX: 100, tileY: 100, sentAt: NOW + 1000 }]);
 });
 
 const H = ['mira', 'krag'];
@@ -97,7 +97,7 @@ test('Zurückrufen: nur der eigene Trupp geht heim, der Baufortschritt bleibt, d
   advanceConstruction(c, NOW + 60_000);
   const done = c.workDone;
   const back = recallBuilder(c, 'a', NOW + 60_000, 30_000);
-  assert.deepEqual(back, { uid: 'a', troops: T(10_000), heroIds: H, freeAt: NOW + 90_000 });
+  assert.deepEqual(back, { uid: 'a', troops: T(10_000), heroIds: H, freeAt: NOW + 90_000, tileX: 100, tileY: 100, sentAt: NOW + 60_000 });
   assert.equal(c.workDone, done);
   assert.deepEqual(c.builders.map((b) => b.uid), ['b']);
   assert.equal(recallBuilder(c, 'a', NOW + 60_000, 30_000), null, 'kein Trupp mehr da');
@@ -120,7 +120,7 @@ test('Besatzung: Zurückrufen schickt Soldaten und Helden heim', () => {
     { uid: 'b', name: 'B', troops: T(50), heroIds: [], arriveAt: NOW },
   ];
   const s = { garrison: squads };
-  assert.deepEqual(recallFromGarrison(s, 'a', NOW + 5, 1000), { uid: 'a', troops: T(100), heroIds: H, freeAt: NOW + 1005 });
+  assert.deepEqual(recallFromGarrison(s, 'a', NOW + 5, 1000), { uid: 'a', troops: T(100), heroIds: H, freeAt: NOW + 1005, sentAt: NOW + 5 });
   assert.deepEqual(s.garrison.map((q) => q.uid), ['b']);
   assert.equal(recallFromGarrison(s, 'zz', NOW, 1000), null);
 });
@@ -232,4 +232,38 @@ test('Fertiges Gebäude ohne gespeicherte Höchstzahl (alte Daten): der erste Tr
   assert.equal(owner.garrisonCapacity, undefined, 'eine abgelehnte Anfrage ändert nichts');
   assert.equal(sendToGarrison(owner, { uid: 'u1', name: 'A', troops: T(3), arriveAt: NOW, capacity: 8 }).ok, true);
   assert.equal(owner.garrisonCapacity, 8);
+});
+
+// ---- Märsche auf der Karte: Abmarschzeit und Position des Bauwerks
+test('Trupp merkt sich die Abmarschzeit (Baustelle und fertiges Gebäude)', () => {
+  const c = site();
+  sendBuilders(c, { uid: 'u1', name: 'A', troops: T(10), arriveAt: NOW + 9000, sentAt: NOW + 1000, capacity: 20_000 });
+  assert.equal(c.builders[0].sentAt, NOW + 1000);
+  const owner: any = { garrison: [], garrisonCapacity: 100 };
+  sendToGarrison(owner, { uid: 'u2', name: 'B', troops: T(10), arriveAt: NOW + 9000, sentAt: NOW + 2000, capacity: 20_000 });
+  assert.equal(owner.garrison[0].sentAt, NOW + 2000);
+});
+
+test('Heimweg kennt Bauwerk-Position und Startzeit (Zurückrufen, Abbruch, Besatzung)', () => {
+  const c = site();
+  sendBuilders(c, { uid: 'u1', name: 'A', troops: T(10), arriveAt: NOW, capacity: 20_000 });
+  const back = recallBuilder(c, 'u1', NOW + 100, 5000)!;
+  assert.equal(back.tileX, 100);
+  assert.equal(back.tileY, 100);
+  assert.equal(back.sentAt, NOW + 100);
+  assert.equal(back.freeAt, NOW + 5100);
+
+  const c2 = site();
+  sendBuilders(c2, { uid: 'u1', name: 'A', troops: T(10), arriveAt: NOW, capacity: 20_000 });
+  const [r] = cancelConstruction(c2, NOW + 100, 7000);
+  assert.deepEqual([r.tileX, r.tileY, r.sentAt], [100, 100, NOW + 100]);
+
+  const owner: any = { tileX: 42, tileY: 43, garrison: [{ uid: 'u3', name: 'C', troops: T(5), heroIds: [], arriveAt: NOW }] };
+  const g = recallFromGarrison(owner, 'u3', NOW + 200, 3000)!;
+  assert.deepEqual([g.tileX, g.tileY, g.sentAt], [42, 43, NOW + 200]);
+});
+
+test('sanitizeSquads behält die Abmarschzeit', () => {
+  const out = sanitizeSquads([{ uid: 'u1', name: 'A', troops: T(1), heroIds: [], arriveAt: 5, sentAt: 3 }]);
+  assert.equal(out[0].sentAt, 3);
 });

@@ -22,6 +22,8 @@ export interface ConstructionBuilder {
   heroIds?: string[];
   /** Wann die Soldaten an der Baustelle ankommen und zu arbeiten beginnen. */
   arriveAt: number;
+  /** Wann der Trupp abmarschiert ist (für die Anzeige auf der Karte). */
+  sentAt?: number;
 }
 
 export interface ConstructionDTO {
@@ -44,10 +46,19 @@ export interface ConstructionDTO {
 }
 
 /** Soldaten, die nach Abbruch oder Fertigstellung noch heimwandern und bis dahin gebunden bleiben. */
-export interface BuilderReturn { uid: string; troops: BuilderTroops; heroIds?: string[]; freeAt: number }
+export interface BuilderReturn {
+  uid: string;
+  troops: BuilderTroops;
+  heroIds?: string[];
+  freeAt: number;
+  /** Bauwerk, von dem der Trupp heimläuft, und Abmarschzeit (für die Anzeige auf der Karte). */
+  tileX?: number;
+  tileY?: number;
+  sentAt?: number;
+}
 
 /** Fertiges Gebäude (HQ, zweites HQ, Totem) mit Besatzung. */
-export interface GarrisonOwner { garrison?: ConstructionBuilder[]; garrisonCapacity?: number | null }
+export interface GarrisonOwner { garrison?: ConstructionBuilder[]; garrisonCapacity?: number | null; tileX?: number; tileY?: number }
 
 /** Haltbarkeit: 1 HP zu Beginn, wächst mit der Arbeit bis zum Höchstwert (1 HP je 1.000 Soldaten-Sekunden). */
 export function constructionHp(c: ConstructionDTO): { hp: number; hpMax: number } {
@@ -72,7 +83,7 @@ export function buildersInside(c: ConstructionDTO, atMs: number): BuilderTroops 
 
 export function sendBuilders(
   c: ConstructionDTO,
-  add: { uid: string; name: string; troops: BuilderTroops; heroIds?: string[]; arriveAt: number; capacity: number },
+  add: { uid: string; name: string; troops: BuilderTroops; heroIds?: string[]; arriveAt: number; sentAt?: number; capacity: number },
 ): { ok: true } | { ok: false; error: string } {
   const n = soldierCount(add.troops);
   if (n <= 0) return { ok: false, error: 'Wähle mindestens einen Soldaten.' };
@@ -84,7 +95,7 @@ export function sendBuilders(
   }
   if (c.capacity == null) c.capacity = add.capacity;
   // Rückwirkend wird keine Arbeit gutgeschrieben
-  c.builders.push({ uid: add.uid, name: add.name, troops: { ...add.troops }, heroIds: [...(add.heroIds ?? [])], arriveAt: Math.max(add.arriveAt, c.lastTickAt) });
+  c.builders.push({ uid: add.uid, name: add.name, troops: { ...add.troops }, heroIds: [...(add.heroIds ?? [])], arriveAt: Math.max(add.arriveAt, c.lastTickAt), ...(add.sentAt != null ? { sentAt: add.sentAt } : {}) });
   return { ok: true };
 }
 
@@ -134,17 +145,24 @@ export function cancelConstruction(c: ConstructionDTO, nowMs: number, travelMs: 
     sum.heroIds.push(...(b.heroIds ?? []));
     byUid.set(b.uid, sum);
   }
-  return [...byUid].map(([uid, v]) => ({ uid, troops: v.troops, heroIds: v.heroIds, freeAt: nowMs + (typeof travelMs === 'number' ? travelMs : travelMs(uid)) }));
+  return [...byUid].map(([uid, v]) => ({ uid, troops: v.troops, heroIds: v.heroIds, freeAt: nowMs + (typeof travelMs === 'number' ? travelMs : travelMs(uid)), tileX: c.tileX, tileY: c.tileY, sentAt: nowMs }));
 }
 
-const toReturn = (b: ConstructionBuilder, nowMs: number, travelMs: number): BuilderReturn => ({ uid: b.uid, troops: { ...b.troops }, heroIds: [...(b.heroIds ?? [])], freeAt: nowMs + travelMs });
+const toReturn = (b: ConstructionBuilder, nowMs: number, travelMs: number, at?: { tileX?: number; tileY?: number }): BuilderReturn => ({
+  uid: b.uid,
+  troops: { ...b.troops },
+  heroIds: [...(b.heroIds ?? [])],
+  freeAt: nowMs + travelMs,
+  sentAt: nowMs,
+  ...(at && at.tileX != null && at.tileY != null ? { tileX: at.tileX, tileY: at.tileY } : {}),
+});
 
 /** Der eigene Trupp verlässt die Baustelle, der Baufortschritt bleibt. Gibt null zurück, wenn kein Trupp da ist. */
 export function recallBuilder(c: ConstructionDTO, uid: string, nowMs: number, travelMs: number): BuilderReturn | null {
   const i = c.builders.findIndex((b) => b.uid === uid);
   if (i < 0) return null;
   const [b] = c.builders.splice(i, 1);
-  return toReturn(b, nowMs, travelMs);
+  return toReturn(b, nowMs, travelMs, c);
 }
 
 /** Bau fertig: alle Trupps (auch noch marschierende) bleiben als Besatzung im Gebäude. */
@@ -165,7 +183,7 @@ export function recallFromGarrison(o: GarrisonOwner, uid: string, nowMs: number,
   const i = list.findIndex((b) => b.uid === uid);
   if (i < 0) return null;
   const [b] = list.splice(i, 1);
-  return toReturn(b, nowMs, travelMs);
+  return toReturn(b, nowMs, travelMs, o);
 }
 
 export const pruneReturns = (list: BuilderReturn[] | undefined, nowMs: number): BuilderReturn[] => (list ?? []).filter((r) => r.freeAt > nowMs);
@@ -209,6 +227,7 @@ export function sanitizeSquads(raw: unknown): ConstructionBuilder[] {
       troops: { slinger: num(o.troops?.slinger), clubman: num(o.troops?.clubman), dinorider: num(o.troops?.dinorider) },
       heroIds,
       arriveAt: Math.max(0, Math.floor(Number(o.arriveAt) || 0)),
+      ...(Number.isFinite(Number(o.sentAt)) && o.sentAt != null ? { sentAt: Math.max(0, Math.floor(Number(o.sentAt))) } : {}),
     });
   }
   return out;
@@ -217,7 +236,7 @@ export function sanitizeSquads(raw: unknown): ConstructionBuilder[] {
 /** Einen weiteren Trupp zu einem fertigen Gebäude schicken. Die Plätze zählen auch noch marschierende Trupps. */
 export function sendToGarrison(
   owner: GarrisonOwner,
-  add: { uid: string; name: string; troops: BuilderTroops; heroIds?: string[]; arriveAt: number; capacity: number },
+  add: { uid: string; name: string; troops: BuilderTroops; heroIds?: string[]; arriveAt: number; sentAt?: number; capacity: number },
 ): { ok: true } | { ok: false; error: string } {
   const n = soldierCount(add.troops);
   if (n <= 0) return { ok: false, error: 'Wähle mindestens einen Soldaten.' };
@@ -229,6 +248,6 @@ export function sendToGarrison(
     return { ok: false, error: used >= cap ? 'Das Bauwerk ist voll.' : `Es ist nur noch Platz für ${(cap - used).toLocaleString('de-DE')} Soldaten.` };
   }
   if (owner.garrisonCapacity == null) owner.garrisonCapacity = add.capacity;
-  owner.garrison = [...list, { uid: add.uid, name: add.name, troops: { ...add.troops }, heroIds: [...(add.heroIds ?? [])], arriveAt: add.arriveAt }];
+  owner.garrison = [...list, { uid: add.uid, name: add.name, troops: { ...add.troops }, heroIds: [...(add.heroIds ?? [])], arriveAt: add.arriveAt, ...(add.sentAt != null ? { sentAt: add.sentAt } : {}) }];
   return { ok: true };
 }
