@@ -16,20 +16,25 @@ export interface BonfireTierModel {
   height: number;
   /** Anteil der Höhe, auf dem die Feuerschale liegt */
   bowlFrac: number;
+  /** Kleine Feuerschalen im Modell (Punkte x/y/z im Modellmaß, vor der Vergrößerung); leer = keine */
+  smallBowls: Array<[number, number, number]>;
 }
 
 /** Ausbaustufe 0 bis 5 (Stufe ÷ 5, abgerundet): Wachturm, dann Ausbau bis zur Festung. */
 export const BONFIRE_TIER_MODELS: BonfireTierModel[] = [
-  { file: 'assets/models/village/bonfire_t0.glb', scale: 3.1, height: 1.683, bowlFrac: 0.855 },
-  { file: 'assets/models/village/bonfire_t1.glb', scale: 3.3, height: 1.677, bowlFrac: 0.855 },
-  { file: 'assets/models/village/bonfire_t2.glb', scale: 3.5, height: 1.691, bowlFrac: 0.855 },
-  { file: 'assets/models/village/bonfire_t3.glb', scale: 3.9, height: 1.425, bowlFrac: 0.86 },
-  { file: 'assets/models/village/bonfire_t4.glb', scale: 4.1, height: 1.494, bowlFrac: 0.86 },
-  { file: 'assets/models/village/bonfire_t5.glb', scale: 4.3, height: 1.46, bowlFrac: 0.86 }
+  { file: 'assets/models/village/bonfire_t0.glb', scale: 3.1, height: 1.683, bowlFrac: 0.855, smallBowls: [] },
+  { file: 'assets/models/village/bonfire_t1.glb', scale: 3.3, height: 1.677, bowlFrac: 0.855, smallBowls: [] },
+  { file: 'assets/models/village/bonfire_t2.glb', scale: 3.5, height: 1.691, bowlFrac: 0.855,
+    smallBowls: [[-0.469, 0.53, 0.2], [0.4, 0.47, 0.126], [0.286, 0.223, 0.449], [-0.263, 0.223, 0.409], [-0.394, 0.2, 0.794], [0.477, 0.194, 0.754]] },
+  { file: 'assets/models/village/bonfire_t3.glb', scale: 3.9, height: 1.425, bowlFrac: 0.86, smallBowls: [[-0.333, 0.205, 0.5], [0.333, 0.205, 0.5]] },
+  { file: 'assets/models/village/bonfire_t4.glb', scale: 4.1, height: 1.494, bowlFrac: 0.86,
+    smallBowls: [[-0.61, 0.415, 0.463], [0.61, 0.415, 0.463], [-0.61, 0.39, -0.476], [0.634, 0.39, -0.476]] },
+  { file: 'assets/models/village/bonfire_t5.glb', scale: 4.3, height: 1.46, bowlFrac: 0.86,
+    smallBowls: [[-0.721, 0.337, 0.326], [0.698, 0.337, 0.326], [-0.733, 0.337, -0.349], [0.709, 0.337, -0.349]] }
 ];
 
 /** Flammengröße beim kleinsten Modell; größere Modelle bekommen eine größere Flamme. */
-export const BONFIRE_FLAME_BASE = 0.6;
+export const BONFIRE_FLAME_BASE = 0.48;
 const BASE_SCALE = BONFIRE_TIER_MODELS[0].scale;
 
 const SWITCH_KEY = 'ashvale.villageModels';
@@ -123,6 +128,10 @@ export interface BonfireModelInstance {
   width: number;
   height: number;
   flameScale: number;
+  /** Kleine Feuerschalen im Dorfmaß (schon vergrößert) */
+  smallBowls: Array<{ x: number; y: number; z: number }>;
+  /** Größe der kleinen Flammen */
+  smallFlameScale: number;
 }
 
 /** Eine Kopie für das Gebäude (Formen und Bilder werden geteilt). `null`, solange nichts geladen oder der Schalter aus ist. */
@@ -140,6 +149,8 @@ export function cloneBonfireModel(wantedTier: number): BonfireModelInstance | nu
     bowlY: height * def.bowlFrac,
     width: 1.9 * def.scale,
     height,
-    flameScale: BONFIRE_FLAME_BASE * (def.scale / BASE_SCALE)
+    flameScale: BONFIRE_FLAME_BASE * (def.scale / BASE_SCALE),
+    smallBowls: def.smallBowls.map(([x, y, z]) => ({ x: x * def.scale, y: y * def.scale, z: z * def.scale })),
+    smallFlameScale: 0.25 * (def.scale / 3.5)
   };
 }

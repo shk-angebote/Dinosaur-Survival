@@ -1187,21 +1187,31 @@ function buildBonfire(mats: SharedMaterials, epicTier: number): {
   flameGroup.position.y = modelInst ? modelInst.bowlY : 2.02;
   group.add(flameGroup);
 
-  const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.76, 1.85, 7), mats.flameOuter);
+  // Beim Modell etwas dunklere, weniger grelle Flammen (eigene Materialien, damit die anderen Gebäude gleich bleiben)
+  const fOutMat = modelInst ? mats.flameOuter.clone() : mats.flameOuter;
+  const fInMat = modelInst ? mats.flameInner.clone() : mats.flameInner;
+  if (modelInst) {
+    fOutMat.color.set(0xc2410c);
+    fOutMat.emissive.set(0xb93a0a);
+    fOutMat.opacity = 0.85;
+    fInMat.color.set(0xf59e0b);
+    fInMat.emissive.set(0xd97706);
+  }
+  const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.76, 1.85, 7), fOutMat);
   flameOuter.position.y = 0.78;
   flameGroup.add(flameOuter);
 
-  const flameMidL = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.25, 6), mats.flameOuter);
+  const flameMidL = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.25, 6), fOutMat);
   flameMidL.position.set(-0.32, 0.56, 0.12);
   flameMidL.rotation.z = 0.18;
   flameGroup.add(flameMidL);
 
-  const flameMidR = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.18, 6), mats.flameOuter);
+  const flameMidR = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.18, 6), fOutMat);
   flameMidR.position.set(0.3, 0.52, -0.14);
   flameMidR.rotation.z = -0.2;
   flameGroup.add(flameMidR);
 
-  const flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.15, 6), mats.flameInner);
+  const flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.15, 6), fInMat);
   flameCore.position.y = 0.54;
   flameGroup.add(flameCore);
 
@@ -1241,6 +1251,23 @@ function buildBonfire(mats: SharedMaterials, epicTier: number): {
   }
   group.add(effects.group);
 
+  // Kleine Feuerschalen im Modell (Hof, Ecktürme): eigene kleine Flammen
+  const smallFlames: THREE.Group[] = [];
+  if (modelInst) {
+    modelInst.smallBowls.forEach((bp, i) => {
+      const sf = new THREE.Group();
+      sf.position.set(bp.x, bp.y, bp.z);
+      const o = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.7, 7), fOutMat);
+      o.position.y = 0.7;
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.05, 6), fInMat);
+      c.position.y = 0.45;
+      sf.add(o, c);
+      sf.userData.phase = i * 1.7;
+      group.add(sf);
+      smallFlames.push(sf);
+    });
+  }
+
   return {
     group,
     update: (t, _dt, _snap, g) => {
@@ -1249,9 +1276,9 @@ function buildBonfire(mats: SharedMaterials, epicTier: number): {
       // Beim Modell unterscheiden sich die drei Zustände deutlich: Ofen aus (nur Glut), normal, Max-Modus (hoch, breit, unruhig)
       const fireOff = !g.autoFeedActive;
       const fireMax = g.overheat && g.autoFeedActive;
-      const modeH = modelInst ? (fireOff ? 0.28 : fireMax ? 1.6 : 1.0) : 1;
-      const modeW = modelInst ? (fireOff ? 0.5 : fireMax ? 1.3 : 1.0) : 1;
-      const modePower = modelInst ? (fireOff ? 0.4 : fireMax ? 1.25 : 1.0) : 1;
+      const modeH = modelInst ? (fireOff ? 0.28 : fireMax ? 1.05 : 1.0) : 1;
+      const modeW = modelInst ? (fireOff ? 0.5 : fireMax ? 1.0 : 1.0) : 1;
+      const modePower = modelInst ? (fireOff ? 0.4 : fireMax ? 1.0 : 1.0) : 1;
       const flickSpeed = modelInst && fireMax ? 1.4 : 1;
       const flicker = 0.92 + Math.sin(t * 11.3 * flickSpeed) * 0.08 + Math.sin(t * 17.9 * flickSpeed) * 0.06;
       const sXZ = (0.7 + emberNorm * 0.35) * (g.overheat && g.autoFeedActive ? 1.18 : 1.0) * modeW;
@@ -1263,13 +1290,24 @@ function buildBonfire(mats: SharedMaterials, epicTier: number): {
       if (coalMat) coalMat.emissiveIntensity = (fireOff ? 1.5 : 0.7) + Math.sin(t * 3.1) * 0.35;
       if (coals) coals.visible = fireOff || !fireMax;
       effects.update(t, emberNorm * hotBoost * modePower);
+      if (smallFlames.length) {
+        const smallK = modelInst ? modelInst.smallFlameScale : 1;
+        for (const sf of smallFlames) {
+          const ph = sf.userData.phase as number;
+          const fl = 0.88 + Math.sin(t * 9.5 + ph) * 0.1 + Math.sin(t * 15.3 + ph * 2) * 0.06;
+          sf.visible = !fireOff;
+          sf.scale.set(smallK * (fireMax ? 1.05 : 1), smallK * fl * (fireMax ? 1.15 : 1), smallK * (fireMax ? 1.05 : 1));
+          sf.rotation.y = t * 1.2 + ph;
+        }
+      }
       flameOuter.rotation.y = t * 1.4;
       flameCore.rotation.y = -t * 2.1;
       flameMidL.rotation.z = 0.18 + Math.sin(t * 8.4) * 0.12;
       flameMidR.rotation.z = -0.2 + Math.cos(t * 7.6) * 0.12;
 
-      mats.flameOuter.emissiveIntensity = (1.6 + emberNorm * 1.2) * hotBoost;
-      mats.flameInner.emissiveIntensity = (2.0 + emberNorm * 1.2) * hotBoost;
+      const darkK = modelInst ? (fireMax ? 0.55 : 0.5) : 1;
+      fOutMat.emissiveIntensity = (1.6 + emberNorm * 1.2) * hotBoost * darkK;
+      fInMat.emissiveIntensity = (2.0 + emberNorm * 1.2) * hotBoost * darkK;
       mats.lava.emissiveIntensity = 1.4 + Math.sin(t * 2.6) * 0.35 + (g.overheat && g.autoFeedActive ? 0.8 : 0);
 
       for (let i = 0; i < brazierFlames.length; i++) {
