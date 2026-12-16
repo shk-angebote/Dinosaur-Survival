@@ -1,4 +1,6 @@
-# Hosting vorbereiten (Stand 12.12.2026, noch nichts gebucht)
+# Hosting (Anleitung vom 12.12.2026, vServer inzwischen gebucht und eingerichtet)
+
+**Stand 16.12.2026:** Das Spiel ist erreichbar unter https://play.dinosurvival.dpdns.org. Beim Prüfen lieferte der Server die neuen 3D-Dateien (z. B. `/assets/models/village/bonfire_A.glb`) noch nicht aus, sondern die Startseite: Die Seite dort ist also älter als der Stand auf `alpha-0.1`. Zum Aktualisieren der Abschnitt "Update einspielen" weiter unten.
 
 ## Empfehlung
 
