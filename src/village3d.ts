@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildGrassTufts, createGroundTexture, type GroundSpot } from './villageGround';
 import { createFireEffects } from './villageFire';
+import { BONFIRE_BOWL_Y, BONFIRE_FLAME_SCALE, cloneBonfireModel, loadBonfireModel, villageModelsEnabled } from './villageModels';
 import { VOLCANO, buildVillageScenery } from './villageScenery';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { getSettlementSkinById, normalizeSettlementSkinId } from './shared/settlementSkins';
@@ -1133,16 +1134,19 @@ function buildBonfire(mats: SharedMaterials): {
   update: (t: number, dt: number, snap: BuildingSnapshot | undefined, g: VillageSnapshot) => void;
 } {
   const group = new THREE.Group();
+  // Ist das 3D-Modell geladen, ersetzt es Sockel, Stufen, Herd, Schale und Fackeln aus Formen (Notlauf)
+  const model = cloneBonfireModel();
+  if (model) group.add(model);
 
   // Wide octagonal volcanic plinth
   const base = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.55, 0.34, 8), mats.basalt);
   base.position.y = 0.17;
   base.receiveShadow = true;
   base.castShadow = true;
-  group.add(base);
+  if (!model) group.add(base);
 
   // Carved stone steps on 4 sides
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < (model ? 0 : 4); i++) {
     const a = (i * Math.PI) / 2;
     const step = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.26, 0.62), mats.stoneLight);
     step.position.set(Math.sin(a) * 2.15, 0.13, Math.cos(a) * 2.15);
@@ -1157,11 +1161,11 @@ function buildBonfire(mats: SharedMaterials): {
   cone.position.y = 1.12;
   cone.castShadow = true;
   cone.receiveShadow = true;
-  group.add(cone);
+  if (!model) group.add(cone);
 
   // Glowing furnace arches on 4 sides + magma veins
   const magmaParts: THREE.Mesh[] = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < (model ? 0 : 4); i++) {
     const a = (i * Math.PI) / 2 + Math.PI / 4;
     const arch = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.72, 0.45), mats.lava);
     arch.position.set(Math.sin(a) * 1.15, 0.72, Math.cos(a) * 1.15);
@@ -1173,11 +1177,11 @@ function buildBonfire(mats: SharedMaterials): {
   // Crater lava bowl
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.65, 0.22, 8), mats.lava);
   bowl.position.y = 1.92;
-  group.add(bowl);
+  if (!model) group.add(bowl);
 
   // Multi-layered animated 3D flames
   const flameGroup = new THREE.Group();
-  flameGroup.position.y = 2.02;
+  flameGroup.position.y = model ? BONFIRE_BOWL_Y : 2.02;
   group.add(flameGroup);
 
   const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.76, 1.85, 7), mats.flameOuter);
@@ -1200,7 +1204,7 @@ function buildBonfire(mats: SharedMaterials): {
 
   // 4 corner stone torches / braziers
   const brazierFlames: THREE.Mesh[] = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < (model ? 0 : 4); i++) {
     const a = (i * Math.PI) / 2 + Math.PI / 4;
     const bx = Math.sin(a) * 2.05;
     const bz = Math.cos(a) * 2.05;
@@ -1220,6 +1224,12 @@ function buildBonfire(mats: SharedMaterials): {
   }
 
   const effects = createFireEffects();
+  // Funken und Rauch steigen aus der Schale des Modells auf, nicht aus dem alten Herd
+  const fk = model ? BONFIRE_FLAME_SCALE : 1; // Flammengröße (beim Modell kleiner)
+  if (model) {
+    effects.group.scale.setScalar(fk);
+    effects.group.position.y = BONFIRE_BOWL_Y - 2.02 * fk;
+  }
   group.add(effects.group);
 
   return {
@@ -1231,7 +1241,7 @@ function buildBonfire(mats: SharedMaterials): {
       const sXZ = (0.7 + emberNorm * 0.35) * (g.overheat && g.autoFeedActive ? 1.18 : 1.0);
       const sY = emberNorm * hotBoost * flicker;
 
-      flameGroup.scale.set(sXZ, Math.max(0.2, sY), sXZ);
+      flameGroup.scale.set(sXZ * fk, Math.max(0.2, sY) * fk, sXZ * fk);
       effects.update(t, emberNorm * hotBoost);
       flameOuter.rotation.y = t * 1.4;
       flameCore.rotation.y = -t * 2.1;
@@ -3040,6 +3050,13 @@ class Village3DController implements Village3DAPI {
 
     this.bindInputEvents(renderer.domElement);
 
+    // 3D-Signalfeuer nachladen; bis dahin (und bei Fehler) steht das alte aus Formen da
+    if (villageModelsEnabled()) {
+      void loadBonfireModel().then((m) => {
+        if (m && this.initialized) this.rebuildBonfireWithModel();
+      });
+    }
+
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(mountEl);
 
@@ -3096,7 +3113,9 @@ class Village3DController implements Village3DAPI {
     };
 
     const built = builders[id]();
-    const epicUpgrade = buildEpicUpgradeRig(id, lay, mats);
+    // Das Signalfeuer-Modell bringt seine Details selbst mit, die Zusatzringe der Ausbaustufen passen nicht dazu
+    const hasModel = id === 'bonfire' && cloneBonfireModel() !== null;
+    const epicUpgrade = hasModel ? { tiers: [] as THREE.Group[], update: () => {} } : buildEpicUpgradeRig(id, lay, mats);
     for (let ti = 0; ti < epicUpgrade.tiers.length; ti++) {
       const tg = epicUpgrade.tiers[ti];
       tg.visible = epicTier >= ti + 1;
@@ -3379,6 +3398,22 @@ class Village3DController implements Village3DAPI {
     }
 
     this.updateLabelPositions();
+  }
+
+  /** Tauscht das Signalfeuer aus Formen gegen das geladene Modell (gleiche Stelle wie der Stufenwechsel). */
+  private rebuildBonfireWithModel(): void {
+    const rig = this.rigs.get('bonfire');
+    if (!rig || !this.sharedMats) return;
+    rig.root.remove(rig.builtGroup);
+    const swapped = this.buildBuildingVariantForTier('bonfire', rig.currentEpicTier);
+    rig.root.add(swapped.group);
+    rig.builtGroup = swapped.group;
+    rig.epicTiers = swapped.epicTiers;
+    rig.builtUpdate = swapped.builtUpdate;
+    rig.epicUpdate = swapped.epicUpdate;
+    // Das Punktlicht sitzt jetzt über der Schale auf dem Turm
+    if (this.bonfireLight) this.bonfireLight.position.y = BONFIRE_BOWL_Y + 0.9;
+    this.syncState(this.lastSnapshot);
   }
 
   private getOrLoadSettlementSkinTexture(imageUrl: string): THREE.Texture {
