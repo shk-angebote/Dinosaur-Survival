@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildGrassTufts, createGroundTexture, type GroundSpot } from './villageGround';
 import { createFireEffects } from './villageFire';
+import { applyVillageOverride, mountVillageTestPanel, villageOverride, villageTestModeRequested } from './villageTestMode';
 import { bonfireTierLoaded, cloneBonfireModel, loadBonfireTier, villageModelsEnabled } from './villageModels';
 import { VOLCANO, buildVillageScenery } from './villageScenery';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -1227,9 +1228,16 @@ function buildBonfire(mats: SharedMaterials, epicTier: number): {
 
   const effects = createFireEffects();
   // Funken und Rauch steigen aus der Schale des Modells auf, nicht aus dem alten Herd
+  let coals: THREE.Mesh | null = null;
+  let coalMat: THREE.MeshStandardMaterial | null = null;
   if (modelInst) {
     effects.group.scale.setScalar(fk);
     effects.group.position.y = modelInst.bowlY - 2.02 * fk;
+    // Glühende Kohlen unter der Flamme; bei ausgegangenem Ofen das Einzige, was noch leuchtet
+    coalMat = mats.lava.clone();
+    coals = new THREE.Mesh(new THREE.CylinderGeometry(1.0 * fk, 0.8 * fk, 0.14, 10), coalMat);
+    coals.position.y = modelInst.bowlY - 0.04;
+    group.add(coals);
   }
   group.add(effects.group);
 
@@ -1238,12 +1246,23 @@ function buildBonfire(mats: SharedMaterials, epicTier: number): {
     update: (t, _dt, _snap, g) => {
       const emberNorm = Math.max(0.08, g.ember / 100);
       const hotBoost = g.overheat && g.autoFeedActive ? 1.38 : g.autoFeedActive ? 1.0 : 0.42;
-      const flicker = 0.92 + Math.sin(t * 11.3) * 0.08 + Math.sin(t * 17.9) * 0.06;
-      const sXZ = (0.7 + emberNorm * 0.35) * (g.overheat && g.autoFeedActive ? 1.18 : 1.0);
-      const sY = emberNorm * hotBoost * flicker;
+      // Beim Modell unterscheiden sich die drei Zustände deutlich: Ofen aus (nur Glut), normal, Max-Modus (hoch, breit, unruhig)
+      const fireOff = !g.autoFeedActive;
+      const fireMax = g.overheat && g.autoFeedActive;
+      const modeH = modelInst ? (fireOff ? 0.28 : fireMax ? 1.6 : 1.0) : 1;
+      const modeW = modelInst ? (fireOff ? 0.5 : fireMax ? 1.3 : 1.0) : 1;
+      const modePower = modelInst ? (fireOff ? 0.4 : fireMax ? 1.25 : 1.0) : 1;
+      const flickSpeed = modelInst && fireMax ? 1.4 : 1;
+      const flicker = 0.92 + Math.sin(t * 11.3 * flickSpeed) * 0.08 + Math.sin(t * 17.9 * flickSpeed) * 0.06;
+      const sXZ = (0.7 + emberNorm * 0.35) * (g.overheat && g.autoFeedActive ? 1.18 : 1.0) * modeW;
+      const sY = emberNorm * hotBoost * flicker * modeH;
 
-      flameGroup.scale.set(sXZ * fk, Math.max(0.2, sY) * fk, sXZ * fk);
-      effects.update(t, emberNorm * hotBoost);
+      // Ofen aus und kaum Glut: keine Flamme, nur die glimmenden Kohlen in der Schale
+      flameGroup.visible = !(modelInst && fireOff && g.ember < 15);
+      flameGroup.scale.set(sXZ * fk, Math.max(modelInst ? 0.1 : 0.2, sY) * fk, sXZ * fk);
+      if (coalMat) coalMat.emissiveIntensity = (fireOff ? 1.5 : 0.7) + Math.sin(t * 3.1) * 0.35;
+      if (coals) coals.visible = fireOff || !fireMax;
+      effects.update(t, emberNorm * hotBoost * modePower);
       flameOuter.rotation.y = t * 1.4;
       flameCore.rotation.y = -t * 2.1;
       flameMidL.rotation.z = 0.18 + Math.sin(t * 8.4) * 0.12;
@@ -2934,6 +2953,7 @@ class Village3DController implements Village3DAPI {
   private pinchStartDist = 0;
   private pinchStartZoom = 22.8;
 
+  private rawSnapshot: VillageSnapshot | null = null;
   private lastSnapshot: VillageSnapshot = {
     ember: 100,
     overheat: false,
@@ -3055,8 +3075,9 @@ class Village3DController implements Village3DAPI {
     this.resizeObserver.observe(mountEl);
 
     this.initialized = true;
+    if (villageTestModeRequested()) mountVillageTestPanel(() => this.syncState(this.rawSnapshot ?? this.lastSnapshot));
     this.lastTime = performance.now();
-    this.syncState(this.lastSnapshot);
+    this.syncState(this.rawSnapshot ?? this.lastSnapshot);
     this.scheduleNextFrame();
   }
 
@@ -3254,7 +3275,9 @@ class Village3DController implements Village3DAPI {
     }
   }
 
-  public syncState(snapshot: VillageSnapshot): void {
+  public syncState(raw: VillageSnapshot): void {
+    this.rawSnapshot = raw;
+    const snapshot = applyVillageOverride(raw, villageOverride);
     this.lastSnapshot = snapshot;
     this.snapMap.clear();
     for (const b of snapshot.buildings) {
@@ -3417,7 +3440,7 @@ class Village3DController implements Village3DAPI {
     rig.builtUpdate = swapped.builtUpdate;
     rig.epicUpdate = swapped.epicUpdate;
     this.fitBonfireToModel(rig);
-    this.syncState(this.lastSnapshot);
+    this.syncState(this.rawSnapshot ?? this.lastSnapshot);
   }
 
   /** Klickfläche und Licht an das gezeigte Signalfeuer anpassen (Festung ist größer als der Turm). */
