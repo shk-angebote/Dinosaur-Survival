@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildGrassTufts, createGroundTexture, type GroundSpot } from './villageGround';
 import { createFireEffects } from './villageFire';
-import { BONFIRE_BOWL_Y, BONFIRE_FLAME_SCALE, cloneBonfireModel, loadBonfireModel, villageModelsEnabled } from './villageModels';
+import { bonfireTierLoaded, cloneBonfireModel, loadBonfireTier, villageModelsEnabled } from './villageModels';
 import { VOLCANO, buildVillageScenery } from './villageScenery';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { getSettlementSkinById, normalizeSettlementSkinId } from './shared/settlementSkins';
@@ -1129,14 +1129,16 @@ function buildEpicUpgradeRig(
   };
 }
 
-function buildBonfire(mats: SharedMaterials): {
+function buildBonfire(mats: SharedMaterials, epicTier: number): {
   group: THREE.Group;
   update: (t: number, dt: number, snap: BuildingSnapshot | undefined, g: VillageSnapshot) => void;
 } {
   const group = new THREE.Group();
   // Ist das 3D-Modell geladen, ersetzt es Sockel, Stufen, Herd, Schale und Fackeln aus Formen (Notlauf)
-  const model = cloneBonfireModel();
+  const modelInst = cloneBonfireModel(epicTier);
+  const model = modelInst ? modelInst.object : null;
   if (model) group.add(model);
+  const fk = modelInst ? modelInst.flameScale : 1; // Flammengröße (beim Modell angepasst)
 
   // Wide octagonal volcanic plinth
   const base = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.55, 0.34, 8), mats.basalt);
@@ -1181,7 +1183,7 @@ function buildBonfire(mats: SharedMaterials): {
 
   // Multi-layered animated 3D flames
   const flameGroup = new THREE.Group();
-  flameGroup.position.y = model ? BONFIRE_BOWL_Y : 2.02;
+  flameGroup.position.y = modelInst ? modelInst.bowlY : 2.02;
   group.add(flameGroup);
 
   const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.76, 1.85, 7), mats.flameOuter);
@@ -1225,10 +1227,9 @@ function buildBonfire(mats: SharedMaterials): {
 
   const effects = createFireEffects();
   // Funken und Rauch steigen aus der Schale des Modells auf, nicht aus dem alten Herd
-  const fk = model ? BONFIRE_FLAME_SCALE : 1; // Flammengröße (beim Modell kleiner)
-  if (model) {
+  if (modelInst) {
     effects.group.scale.setScalar(fk);
-    effects.group.position.y = BONFIRE_BOWL_Y - 2.02 * fk;
+    effects.group.position.y = modelInst.bowlY - 2.02 * fk;
   }
   group.add(effects.group);
 
@@ -3050,13 +3051,6 @@ class Village3DController implements Village3DAPI {
 
     this.bindInputEvents(renderer.domElement);
 
-    // 3D-Signalfeuer nachladen; bis dahin (und bei Fehler) steht das alte aus Formen da
-    if (villageModelsEnabled()) {
-      void loadBonfireModel().then((m) => {
-        if (m && this.initialized) this.rebuildBonfireWithModel();
-      });
-    }
-
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(mountEl);
 
@@ -3094,7 +3088,7 @@ class Village3DController implements Village3DAPI {
         update: (t: number, dt: number, snap: BuildingSnapshot | undefined, g: VillageSnapshot) => void;
       }
     > = {
-      bonfire: () => buildBonfire(mats),
+      bonfire: () => buildBonfire(mats, epicTier),
       hut: () => buildHutCluster(mats),
       quarry: () => buildQuarry(mats),
       lumber: () => buildLumber(mats),
@@ -3114,7 +3108,7 @@ class Village3DController implements Village3DAPI {
 
     const built = builders[id]();
     // Das Signalfeuer-Modell bringt seine Details selbst mit, die Zusatzringe der Ausbaustufen passen nicht dazu
-    const hasModel = id === 'bonfire' && cloneBonfireModel() !== null;
+    const hasModel = id === 'bonfire' && cloneBonfireModel(epicTier) !== null;
     const epicUpgrade = hasModel ? { tiers: [] as THREE.Group[], update: () => {} } : buildEpicUpgradeRig(id, lay, mats);
     for (let ti = 0; ti < epicUpgrade.tiers.length; ti++) {
       const tg = epicUpgrade.tiers[ti];
@@ -3305,7 +3299,9 @@ class Village3DController implements Village3DAPI {
         rig.epicUpdate = swapped.epicUpdate;
         rig.currentEpicTier = epicTier;
         rig.evolvePop = 1.0;
+        if (b.id === 'bonfire') this.fitBonfireToModel(rig);
       }
+      if (b.id === 'bonfire' && isBuilt) this.ensureBonfireTier(epicTier);
 
       const replaceWithCustomSkin = b.id === 'bonfire' && hasCustomBonfireSkin && isBuilt;
       const lockedPadGroup = (rig.root.userData.lockedPad as THREE.Group | null) || null;
@@ -3400,7 +3396,16 @@ class Village3DController implements Village3DAPI {
     this.updateLabelPositions();
   }
 
-  /** Tauscht das Signalfeuer aus Formen gegen das geladene Modell (gleiche Stelle wie der Stufenwechsel). */
+  /** Lädt das Signalfeuer-Modell der Stufe nach; bis dahin (und bei Fehler) steht das alte aus Formen oder die nächste geladene Stufe da. */
+  private ensureBonfireTier(tier: number): void {
+    if (!villageModelsEnabled() || bonfireTierLoaded(tier)) return;
+    void loadBonfireTier(tier).then((m) => {
+      const rig = this.rigs.get('bonfire');
+      if (m && this.initialized && rig && rig.currentEpicTier === tier) this.rebuildBonfireWithModel();
+    });
+  }
+
+  /** Tauscht das Signalfeuer gegen die gerade passende Fassung (Modell oder Formen), gleiche Stelle wie der Stufenwechsel. */
   private rebuildBonfireWithModel(): void {
     const rig = this.rigs.get('bonfire');
     if (!rig || !this.sharedMats) return;
@@ -3411,9 +3416,28 @@ class Village3DController implements Village3DAPI {
     rig.epicTiers = swapped.epicTiers;
     rig.builtUpdate = swapped.builtUpdate;
     rig.epicUpdate = swapped.epicUpdate;
-    // Das Punktlicht sitzt jetzt über der Schale auf dem Turm
-    if (this.bonfireLight) this.bonfireLight.position.y = BONFIRE_BOWL_Y + 0.9;
+    this.fitBonfireToModel(rig);
     this.syncState(this.lastSnapshot);
+  }
+
+  /** Klickfläche und Licht an das gezeigte Signalfeuer anpassen (Festung ist größer als der Turm). */
+  private fitBonfireToModel(rig: BuildingRig): void {
+    const lay = BUILDING_LAYOUTS.bonfire;
+    const inst = cloneBonfireModel(rig.currentEpicTier);
+    if (inst) {
+      const k = (inst.width * 0.46) / (lay.radius * 0.96);
+      const hk = (inst.height * 0.95) / lay.hitHeight;
+      rig.hitMesh.scale.set(k, hk, k);
+      rig.hitMesh.position.y = (lay.hitHeight * hk) / 2;
+      if (this.bonfireLight) this.bonfireLight.position.y = inst.bowlY + 0.9;
+      // Beschriftung vor die breitere Festung legen statt mitten hinein
+      rig.labelAnchor.z = lay.z + Math.max(lay.labelOffsetZ, inst.width * 0.5 * 0.92);
+    } else {
+      rig.labelAnchor.z = lay.z + lay.labelOffsetZ;
+      rig.hitMesh.scale.set(1, 1, 1);
+      rig.hitMesh.position.y = lay.hitHeight * 0.5;
+      if (this.bonfireLight) this.bonfireLight.position.y = 3.2;
+    }
   }
 
   private getOrLoadSettlementSkinTexture(imageUrl: string): THREE.Texture {

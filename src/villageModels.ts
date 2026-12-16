@@ -1,21 +1,36 @@
 /**
- * 3D-Modelle für das Dorf (Grafik-Phase 3, Probe mit dem Signalfeuer).
- * Das Modell wird nachgeladen. Solange es fehlt oder der Schalter aus ist, baut das Dorf die
- * alten Gebäude aus einfachen Formen, die bleiben als Notlauf erhalten.
+ * 3D-Modelle für das Dorf (Grafik-Phase 3). Bisher: das Signalfeuer in 6 Ausbaustufen.
+ * Jedes Modell wird erst nachgeladen, wenn die Stufe gebraucht wird. Fehlt es (oder ist der Schalter aus),
+ * baut das Dorf das alte Signalfeuer aus einfachen Formen, die bleiben als Notlauf erhalten.
  *
- * Schalter (wird im Browser gemerkt): Adresse mit `?dorf=alt` hängen = alte Formen,
- * `?dorf=3d` = Modelle. Ohne Angabe: Modelle.
+ * Schalter (wird im Browser gemerkt): Adresse mit `?dorf=alt` = alte Formen, `?dorf=3d` = Modelle. Ohne Angabe: Modelle.
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-export const BONFIRE_MODEL_FILE = 'assets/models/village/bonfire_A.glb';
-/** Das Modell wird im Dorf so viel größer gezeigt, wie es die Lesbarkeit aus der Spielkamera braucht. */
-export const BONFIRE_MODEL_SCALE = 1.3;
-/** Höhe der Feuerschale oben auf dem Turm (im Modell 3,45), dorthin kommen Flamme, Funken und Licht. */
-export const BONFIRE_BOWL_Y = 3.45 * BONFIRE_MODEL_SCALE;
-/** Die Flamme war für die Schale des Modells zu groß und verdeckte den Turm. */
-export const BONFIRE_FLAME_SCALE = 0.6;
+export interface BonfireTierModel {
+  file: string;
+  /** Vergrößerung des Modells im Dorf (das Modell selbst ist rund 1,9 breit) */
+  scale: number;
+  /** Höhe des Modells vor der Vergrößerung */
+  height: number;
+  /** Anteil der Höhe, auf dem die Feuerschale liegt */
+  bowlFrac: number;
+}
+
+/** Ausbaustufe 0 bis 5 (Stufe ÷ 5, abgerundet): Wachturm, dann Ausbau bis zur Festung. */
+export const BONFIRE_TIER_MODELS: BonfireTierModel[] = [
+  { file: 'assets/models/village/bonfire_t0.glb', scale: 3.1, height: 1.683, bowlFrac: 0.855 },
+  { file: 'assets/models/village/bonfire_t1.glb', scale: 3.3, height: 1.677, bowlFrac: 0.855 },
+  { file: 'assets/models/village/bonfire_t2.glb', scale: 3.5, height: 1.691, bowlFrac: 0.855 },
+  { file: 'assets/models/village/bonfire_t3.glb', scale: 3.9, height: 1.425, bowlFrac: 0.86 },
+  { file: 'assets/models/village/bonfire_t4.glb', scale: 4.1, height: 1.494, bowlFrac: 0.86 },
+  { file: 'assets/models/village/bonfire_t5.glb', scale: 4.3, height: 1.46, bowlFrac: 0.86 }
+];
+
+/** Flammengröße beim kleinsten Modell; größere Modelle bekommen eine größere Flamme. */
+export const BONFIRE_FLAME_BASE = 0.6;
+const BASE_SCALE = BONFIRE_TIER_MODELS[0].scale;
 
 const SWITCH_KEY = 'ashvale.villageModels';
 
@@ -47,17 +62,36 @@ export function villageModelsEnabled(): boolean {
   return r.enabled;
 }
 
-let bonfireTemplate: THREE.Object3D | null = null;
-let bonfirePromise: Promise<THREE.Object3D | null> | null = null;
+/** Welche geladene Stufe zeigt man? Die gewünschte, sonst die nächstliegende geladene, sonst keine. */
+export function pickLoadedTier(wanted: number, loaded: ReadonlySet<number>): number | null {
+  const w = Math.max(0, Math.min(BONFIRE_TIER_MODELS.length - 1, Math.floor(wanted)));
+  if (loaded.has(w)) return w;
+  let best: number | null = null;
+  for (const t of loaded) {
+    if (best === null || Math.abs(t - w) < Math.abs(best - w) || (Math.abs(t - w) === Math.abs(best - w) && t < best)) best = t;
+  }
+  return best;
+}
 
-export function loadBonfireModel(): Promise<THREE.Object3D | null> {
-  if (bonfireTemplate) return Promise.resolve(bonfireTemplate);
-  if (!bonfirePromise) {
-    bonfirePromise = (async () => {
+const templates = new Map<number, THREE.Object3D>();
+const loading = new Map<number, Promise<THREE.Object3D | null>>();
+
+export function bonfireTierLoaded(tier: number): boolean {
+  return templates.has(tier);
+}
+
+export function loadBonfireTier(tier: number): Promise<THREE.Object3D | null> {
+  const def = BONFIRE_TIER_MODELS[tier];
+  if (!def) return Promise.resolve(null);
+  const have = templates.get(tier);
+  if (have) return Promise.resolve(have);
+  let p = loading.get(tier);
+  if (!p) {
+    p = (async () => {
       const loader = new GLTFLoader();
       for (const prefix of ['./', '/']) {
         try {
-          const gltf = await loader.loadAsync(prefix + BONFIRE_MODEL_FILE);
+          const gltf = await loader.loadAsync(prefix + def.file);
           gltf.scene.traverse((o) => {
             const m = o as THREE.Mesh;
             if (!m.isMesh) return;
@@ -66,23 +100,46 @@ export function loadBonfireModel(): Promise<THREE.Object3D | null> {
             const mat = m.material as THREE.MeshStandardMaterial;
             if (mat.map) mat.map.anisotropy = 4;
           });
-          bonfireTemplate = gltf.scene;
-          return bonfireTemplate;
+          templates.set(tier, gltf.scene);
+          return gltf.scene;
         } catch {
           // nächsten Pfad versuchen
         }
       }
-      bonfirePromise = null; // später noch einmal versuchen dürfen
+      loading.delete(tier); // später noch einmal versuchen dürfen
       return null;
     })();
+    loading.set(tier, p);
   }
-  return bonfirePromise;
+  return p;
 }
 
-/** Eine Kopie für ein Gebäude (Formen und Bilder werden geteilt). `null`, solange nicht geladen oder aus. */
-export function cloneBonfireModel(): THREE.Object3D | null {
-  if (!bonfireTemplate || !villageModelsEnabled()) return null;
-  const copy = bonfireTemplate.clone(true);
-  copy.scale.setScalar(BONFIRE_MODEL_SCALE);
-  return copy;
+export interface BonfireModelInstance {
+  object: THREE.Object3D;
+  /** tatsächlich gezeigte Stufe (kann niedriger sein, solange die gewünschte noch lädt) */
+  tier: number;
+  /** Höhe der Feuerschale im Dorf */
+  bowlY: number;
+  width: number;
+  height: number;
+  flameScale: number;
+}
+
+/** Eine Kopie für das Gebäude (Formen und Bilder werden geteilt). `null`, solange nichts geladen oder der Schalter aus ist. */
+export function cloneBonfireModel(wantedTier: number): BonfireModelInstance | null {
+  if (!villageModelsEnabled()) return null;
+  const tier = pickLoadedTier(wantedTier, new Set(templates.keys()));
+  if (tier === null) return null;
+  const def = BONFIRE_TIER_MODELS[tier];
+  const object = templates.get(tier)!.clone(true);
+  object.scale.setScalar(def.scale);
+  const height = def.height * def.scale;
+  return {
+    object,
+    tier,
+    bowlY: height * def.bowlFrac,
+    width: 1.9 * def.scale,
+    height,
+    flameScale: BONFIRE_FLAME_BASE * (def.scale / BASE_SCALE)
+  };
 }
