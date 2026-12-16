@@ -34,9 +34,9 @@ Dreiecksgrenzen und Dateigrenzen: `docs/GRAPHICS_AUDIT.md` Abschnitt 9. Texturen
 
 | Nr. | Asset | Aussehen | max. Dreiecke | max. Datei | Besonderheit |
 |---|---|---|---|---|---|
-| 1 | Signalfeuer | A | 5.000 | 1,2 MB | **ohne Flamme und Rauch**, die macht das Spiel selbst (Licht, Partikel) |
-| 2 | Signalfeuer | B | 6.000 | 1,5 MB | wie 1 |
-| 3 | Signalfeuer | C | 7.000 | 1,8 MB | wie 1 |
+| 1 | Signalfeuer | A | 10.000 | 1,3 MB | **ohne Flamme und Rauch**, die macht das Spiel selbst (Licht, Partikel) |
+| 2 | Signalfeuer | B | 12.000 | 1,6 MB | wie 1 |
+| 3 | Signalfeuer | C | 14.000 | 2,0 MB | wie 1 |
 | 4 | Wohnhütte | A | 3.000 | 0,8 MB | eine Gruppe von 2–3 Hütten auf einer Plattform |
 | 5 | Wohnhütte | B | 3.500 | 0,9 MB | |
 | 6 | Wohnhütte | C | 4.000 | 1,0 MB | |
@@ -51,6 +51,8 @@ Dreiecksgrenzen und Dateigrenzen: `docs/GRAPHICS_AUDIT.md` Abschnitt 9. Texturen
 | 15 | Steinbruch | C | 4.000 | 1,0 MB | |
 
 **Empfohlene Reihenfolge (Credits sparen):** zuerst **Nr. 1 (Signalfeuer A)** und **Nr. 4 (Wohnhütte A)** als Probe. Sehen sie im Spiel gut aus und passen zusammen, werden die übrigen bestellt. Passt der Stil nicht, wird nur der Prompt angepasst, bevor viel Guthaben verbraucht ist.
+
+**Stand 16.12.:** Nr. 1 liegt als Probe vor (`Sf1.glb`, 5 Mio. Dreiecke, 188 MB). Verkleinert auf 9.500 Dreiecke und 1,2 MB (`Sf1_spiel.glb`), Aussehen weitgehend erhalten. Das Signalfeuer steht nur einmal im Dorf, deshalb darf es mehr Dreiecke haben als die anderen Gebäude. **Meshy liefert also hoch aufgelöst, ich verkleinere durch Backen** (Abschnitt 1 im Workflow).
 
 ## 4. Landschaft und Dekoration (zweite Bestellung, nach der Probe)
 
