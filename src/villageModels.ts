@@ -22,15 +22,15 @@ export interface BonfireTierModel {
 
 /** Ausbaustufe 0 bis 5 (Stufe ÷ 5, abgerundet): Wachturm, dann Ausbau bis zur Festung. */
 export const BONFIRE_TIER_MODELS: BonfireTierModel[] = [
-  { file: 'assets/models/village/bonfire_t0.glb', scale: 3.1, height: 1.683, bowlFrac: 0.855, smallBowls: [] },
-  { file: 'assets/models/village/bonfire_t1.glb', scale: 3.3, height: 1.677, bowlFrac: 0.855, smallBowls: [] },
+  { file: 'assets/models/village/bonfire_t0.glb', scale: 3.1, height: 1.683, bowlFrac: 0.855, smallBowls: [[-0.4, 0.06, 0.69], [0.544, 0.045, 0.616], [0.28, 0.26, 0.44]] },
+  { file: 'assets/models/village/bonfire_t1.glb', scale: 3.3, height: 1.677, bowlFrac: 0.855, smallBowls: [[-0.68, 0.04, -0.384], [-0.62, 0.045, 0.54], [0.36, 0.11, 0.67]] },
   { file: 'assets/models/village/bonfire_t2.glb', scale: 3.5, height: 1.691, bowlFrac: 0.855,
-    smallBowls: [[-0.469, 0.53, 0.2], [0.4, 0.47, 0.126], [0.286, 0.223, 0.449], [-0.263, 0.223, 0.409], [-0.394, 0.2, 0.794], [0.477, 0.194, 0.754]] },
-  { file: 'assets/models/village/bonfire_t3.glb', scale: 3.9, height: 1.425, bowlFrac: 0.86, smallBowls: [[-0.333, 0.205, 0.5], [0.333, 0.205, 0.5]] },
+    smallBowls: [[-0.456, 0.63, -0.5], [0.42, 0.63, -0.504], [-0.456, 0.63, 0.344], [0.384, 0.625, 0.336], [0.286, 0.26, 0.45], [-0.43, 0.04, 0.66], [0.53, 0.05, 0.61]] },
+  { file: 'assets/models/village/bonfire_t3.glb', scale: 3.9, height: 1.425, bowlFrac: 0.86, smallBowls: [[-0.62, 0.462, -0.544], [0.62, 0.463, -0.544], [-0.62, 0.456, 0.42], [0.62, 0.46, 0.42], [-0.33, 0.216, 0.46], [0.33, 0.214, 0.46]] },
   { file: 'assets/models/village/bonfire_t4.glb', scale: 4.1, height: 1.494, bowlFrac: 0.86,
-    smallBowls: [[-0.61, 0.415, 0.463], [0.61, 0.415, 0.463], [-0.61, 0.39, -0.476], [0.634, 0.39, -0.476]] },
+    smallBowls: [[0.17, 0.518, -0.82], [0.71, 0.399, -0.48], [-0.79, 0.513, -0.13], [-0.626, 0.39, 0.44], [0.56, 0.395, 0.51]] },
   { file: 'assets/models/village/bonfire_t5.glb', scale: 4.3, height: 1.46, bowlFrac: 0.86,
-    smallBowls: [[-0.721, 0.337, 0.326], [0.698, 0.337, 0.326], [-0.733, 0.337, -0.349], [0.709, 0.337, -0.349]] }
+    smallBowls: [[-0.34, 0.314, -0.8], [0.344, 0.312, -0.8], [-0.73, 0.3, -0.39], [0.73, 0.306, -0.4], [-0.73, 0.305, 0.336], [0.73, 0.3, 0.336], [-0.34, 0.322, 0.686], [0.344, 0.32, 0.686]] }
 ];
 
 /** Flammengröße beim kleinsten Modell; größere Modelle bekommen eine größere Flamme. */
