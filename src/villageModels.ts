@@ -167,9 +167,9 @@ export function cloneBonfireModel(wantedTier: number): BonfireModelInstance | nu
 }
 
 /* ------------------------------------------------------------------ */
-/* Wohnhaus und Arbeitsplätze (Jagdhütte, Holzfäller, Steinbruch): gleiche Idee wie beim Signalfeuer; Wohnhaus und Jagdhütte haben Feuerstellen */
+/* Wohnhaus und Arbeitsplätze (Jagdhütte, Holzfäller, Steinbruch): gleiche Idee wie beim Signalfeuer; Heldenhöhle, Wohnhaus und Jagdhütte haben Feuerstellen */
 
-export type SiteModelId = 'hunter' | 'hut' | 'lumber' | 'quarry';
+export type SiteModelId = 'hero_cave' | 'hunter' | 'hut' | 'lumber' | 'quarry';
 
 export interface SiteTierModel {
   file: string;
@@ -202,6 +202,8 @@ const siteList = (id: SiteModelId, pits: Array<Array<[number, number, number]>> 
   [2.3, 2.4, 2.5, 2.6, 2.7, 2.8].map((scale, tier) => ({ file: `assets/models/village/${id}_t${tier}.glb`, scale, firePits: pits[tier] ?? [] }));
 
 export const SITE_MODELS: Record<SiteModelId, SiteTierModel[]> = {
+  // Ein Modell für alle Ausbaustufen; die Feuerschale steht rechts vor dem Eingang
+  hero_cave: siteList('hero_cave', Array(6).fill([[0.46, 0.256, 0.22]])).map((d) => ({ ...d, file: 'assets/models/village/hero_cave.glb' })),
   hunter: siteList('hunter', HUNTER_FIRE_PITS),
   hut: siteList('hut', HUT_FIRE_PITS),
   lumber: siteList('lumber'),
@@ -209,7 +211,7 @@ export const SITE_MODELS: Record<SiteModelId, SiteTierModel[]> = {
 };
 
 export function isSiteModelId(id: string): id is SiteModelId {
-  return id === 'hunter' || id === 'hut' || id === 'lumber' || id === 'quarry';
+  return id === 'hero_cave' || id === 'hunter' || id === 'hut' || id === 'lumber' || id === 'quarry';
 }
 
 const siteTemplates = new Map<string, THREE.Object3D>();
