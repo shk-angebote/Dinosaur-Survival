@@ -1288,8 +1288,9 @@ function buildBonfire(mats: SharedMaterials, epicTier: number): {
       flameGroup.visible = !(modelInst && fireOff && g.ember < 15);
       flameGroup.scale.set(sXZ * fk, Math.max(modelInst ? 0.1 : 0.2, sY) * fk, sXZ * fk);
       if (coalMat) coalMat.emissiveIntensity = (fireOff ? 1.5 : 0.7) + Math.sin(t * 3.1) * 0.35;
-      if (coals) coals.visible = fireOff || !fireMax;
+      if (coals) coals.visible = !fireOff && !fireMax; // Ofen aus: nur das Holz in der Schale
       effects.update(t, emberNorm * hotBoost * modePower);
+      effects.group.visible = !(modelInst && fireOff);
       if (smallFlames.length) {
         const smallK = modelInst ? modelInst.smallFlameScale : 1;
         for (const sf of smallFlames) {
@@ -2969,6 +2970,8 @@ class Village3DController implements Village3DAPI {
 
   // 3D Bonfire rising ember particles
   private emberInst: THREE.InstancedMesh | null = null;
+  /** Höhe und Breite, aus der die Glut aufsteigt (beim 3D-Modell die Feuerschale); `model` = Modell steht da */
+  private emberOrigin = { y: 2.0, spread: 1.1, model: false };
   private emberMotes: EmberMote[] = [];
 
   // Camera pan & zoom state (direction strictly locked!)
@@ -3360,8 +3363,8 @@ class Village3DController implements Village3DAPI {
         rig.epicUpdate = swapped.epicUpdate;
         rig.currentEpicTier = epicTier;
         rig.evolvePop = 1.0;
-        if (b.id === 'bonfire') this.fitBonfireToModel(rig);
       }
+      if (b.id === 'bonfire') this.fitBonfireToModel(rig);
       if (b.id === 'bonfire' && isBuilt) this.ensureBonfireTier(epicTier);
 
       const replaceWithCustomSkin = b.id === 'bonfire' && hasCustomBonfireSkin && isBuilt;
@@ -3491,9 +3494,11 @@ class Village3DController implements Village3DAPI {
       rig.hitMesh.scale.set(k, hk, k);
       rig.hitMesh.position.y = (lay.hitHeight * hk) / 2;
       if (this.bonfireLight) this.bonfireLight.position.y = inst.bowlY + 0.9;
+      this.emberOrigin = { y: inst.bowlY, spread: 1.1 * inst.flameScale, model: true };
       // Beschriftung vor die breitere Festung legen statt mitten hinein
       rig.labelAnchor.z = lay.z + Math.max(lay.labelOffsetZ, inst.width * 0.5 * 0.92);
     } else {
+      this.emberOrigin = { y: 2.0, spread: 1.1, model: false };
       rig.labelAnchor.z = lay.z + lay.labelOffsetZ;
       rig.hitMesh.scale.set(1, 1, 1);
       rig.hitMesh.position.y = lay.hitHeight * 0.5;
@@ -4098,15 +4103,16 @@ class Village3DController implements Village3DAPI {
 
     // Animate 3D bonfire rising ember sparks
     if (this.emberInst) {
+      this.emberInst.visible = !(this.emberOrigin.model && !snap.autoFeedActive);
       const speedMul = overheatActive ? 1.55 : snap.autoFeedActive ? 1.0 : 0.4;
       for (let i = 0; i < this.emberMotes.length; i++) {
         const m = this.emberMotes[i];
         m.age += dt * speedMul;
         if (m.age >= m.life) {
           m.age = 0;
-          m.x = (Math.random() - 0.5) * 1.1;
-          m.y = 2.0 + Math.random() * 0.35;
-          m.z = (Math.random() - 0.5) * 1.1;
+          m.x = (Math.random() - 0.5) * this.emberOrigin.spread;
+          m.y = this.emberOrigin.y + Math.random() * 0.35;
+          m.z = (Math.random() - 0.5) * this.emberOrigin.spread;
         } else {
           m.x += (m.vx + Math.sin(t * 2.5 + i) * 0.32) * dt;
           m.y += m.vy * speedMul * dt;
