@@ -15,6 +15,9 @@ export interface VillageOverride {
 
 export const villageOverride: VillageOverride = { level: null, fire: null };
 
+/** Wird nach jedem Klick im Testfeld am Fenster ausgelöst (die Weltkarte zeichnet dann neu). */
+export const VILLAGE_OVERRIDE_EVENT = 'ashvale-village-override';
+
 export const TEST_LEVELS = [1, 5, 10, 15, 20, 25];
 
 interface SnapshotLike {
@@ -76,6 +79,7 @@ export function mountVillageTestPanel(onChange: () => void): void {
       set();
       refresh();
       onChange();
+      window.dispatchEvent(new Event(VILLAGE_OVERRIDE_EVENT));
     });
     (b as HTMLButtonElement & { _active: () => boolean })._active = isActive;
     group.appendChild(b);

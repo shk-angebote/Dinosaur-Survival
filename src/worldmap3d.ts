@@ -12,6 +12,7 @@ import { createPaintedEffects, showPaintedColors, skinEffects } from './paintedE
 import { type NestArt, NEST_ART_URL, createNestArtFactory, createPaintedArtFactory } from './worldNestArt';
 import { VILLAGE_ART_SPEC, VILLAGE_ART_URL } from './worldVillageArt';
 import { cloneBonfireModel, loadBonfireTier, villageModelsEnabled, type BonfireModelInstance } from './villageModels';
+import { VILLAGE_OVERRIDE_EVENT, villageOverride } from './villageTestMode';
 import { gameNow } from './game/gameClock';
 import { SETTLEMENT_FOOTPRINT_SIZE } from './shared/gameConfig';
 import * as THREE from 'three';
@@ -1899,6 +1900,10 @@ class WorldMap3DController implements WorldMap3DAPI {
   private scene: THREE.Scene | null = null;
   private camera: THREE.PerspectiveCamera | null = null;
   private nestArts: NestArt[] = [];
+  private lastPayload: Parameters<WorldMap3DController['syncEntities']>[0] | null = null;
+  private resyncSettlements = (): void => {
+    if (this.lastPayload) this.syncEntities(this.lastPayload);
+  };
   private villageArtFactory: ((x: number, z: number, seed: number) => NestArt) | null = null;
   private mats: WorldMats | null = null;
   private calderaLight: THREE.PointLight | null = null;
@@ -2557,6 +2562,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       twigNests.push(nest);
     }
     this.villageArtFactory = null;
+    window.addEventListener(VILLAGE_OVERRIDE_EVENT, this.resyncSettlements);
     new THREE.TextureLoader().load(VILLAGE_ART_URL, (art) => {
       this.villageArtFactory = createPaintedArtFactory(art, FIXED_CAM_DIR, VILLAGE_ART_SPEC);
     });
@@ -2974,13 +2980,16 @@ class WorldMap3DController implements WorldMap3DAPI {
     const scene = this.scene;
     const mats = this.mats;
 
+    this.lastPayload = payload;
     if (payload.openZones) this.zoneOverlay?.update(payload.openZones);
 
     // 1. Sync settlements (own + multiplayer) — rebuilds 3D Signalfeuer & village miniature whenever 5-level epicTier or active skin changes
     const activeSettleKeys = new Set<string>();
     for (const s of payload.settlements) {
       const key = s.isOwn ? 'home' : `pl:${s.id}`;
-      const bfLevel = Math.max(1, Number(s.bonfireLevel) || 1);
+      // Testfeld (?dorftest=1): die eigene Siedlung zeigt auch auf der Karte die gewählte Stufe
+      const testLevel = s.isOwn ? villageOverride.level : null;
+      const bfLevel = Math.max(1, testLevel ?? (Number(s.bonfireLevel) || 1));
       const epicTier = Math.min(5, Math.floor(bfLevel / 5));
       const skinId = normalizeSettlementSkinId(s.skinId);
       activeSettleKeys.add(key);
@@ -2989,7 +2998,8 @@ class WorldMap3DController implements WorldMap3DAPI {
       // Standard-Siedlung: das 3D-Signalfeuer der Stufe; solange es lädt, das gemalte Dorfbild bzw. die Miniatur
       const wantsModel = skinId === 'default' && villageModelsEnabled();
       const inst = wantsModel ? cloneBonfireModel(epicTier) : null;
-      if (wantsModel && inst?.tier !== epicTier) void loadBonfireTier(epicTier);
+      // Lädt die Stufe noch, wird nach dem Laden neu gezeichnet (sonst bliebe das alte Modell stehen)
+      if (wantsModel && inst?.tier !== epicTier) void loadBonfireTier(epicTier).then((tpl) => { if (tpl) this.resyncSettlements(); });
       const wantsArt = skinId === 'default' && !inst && this.villageArtFactory !== null;
       if (entry && (entry.epicTier !== epicTier || entry.skinId !== skinId || (inst && entry.model?.tier !== inst.tier) || (wantsArt && !entry.art))) {
         scene.remove(entry.root);
