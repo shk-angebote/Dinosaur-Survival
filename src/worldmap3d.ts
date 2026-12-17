@@ -11,6 +11,7 @@ import {
 import { createPaintedEffects, showPaintedColors, skinEffects } from './paintedEffects';
 import { type NestArt, NEST_ART_URL, createNestArtFactory, createPaintedArtFactory } from './worldNestArt';
 import { VILLAGE_ART_SPEC, VILLAGE_ART_URL } from './worldVillageArt';
+import { cloneBonfireModel, loadBonfireTier, villageModelsEnabled, type BonfireModelInstance } from './villageModels';
 import { gameNow } from './game/gameClock';
 import { SETTLEMENT_FOOTPRINT_SIZE } from './shared/gameConfig';
 import * as THREE from 'three';
@@ -1284,6 +1285,45 @@ function disposeDinoVisualRoot(
   });
 }
 
+/** Gemeinsame Formen für die Flammen der 3D-Siedlungen auf der Weltkarte */
+const WORLD_FLAME_OUTER_GEO = new THREE.ConeGeometry(0.62, 1.7, 7);
+const WORLD_FLAME_INNER_GEO = new THREE.ConeGeometry(0.34, 1.05, 6);
+const WORLD_FLAME_OUTER_MAT = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.92 });
+const WORLD_FLAME_INNER_MAT = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+
+function buildWorldFlame(scale: number): THREE.Group {
+  const g = new THREE.Group();
+  const outer = new THREE.Mesh(WORLD_FLAME_OUTER_GEO, WORLD_FLAME_OUTER_MAT);
+  outer.position.y = 0.7;
+  const inner = new THREE.Mesh(WORLD_FLAME_INNER_GEO, WORLD_FLAME_INNER_MAT);
+  inner.position.y = 0.45;
+  g.add(outer, inner);
+  g.scale.setScalar(scale);
+  return g;
+}
+
+/** Standard-Siedlung auf der Weltkarte: dasselbe Signalfeuer-Modell wie im Dorf, mit Bodenring (eigen/fremd). */
+function buildBonfireSettlement(isOwn: boolean, inst: BonfireModelInstance, mats: WorldMats): { group: THREE.Group; flame: THREE.Group } {
+  const g = new THREE.Group();
+  const radius = inst.width * 0.5;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(radius + 0.02, radius + 0.22, 40), isOwn ? mats.ownRing : mats.otherRing);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.06;
+  g.add(ring, inst.object);
+  // Die große Flamme dreht und flackert in `flame`; die Gruppe steht in der Schale
+  const flame = new THREE.Group();
+  flame.position.set(inst.bowlX, inst.bowlY, inst.bowlZ);
+  const main = buildWorldFlame(inst.flameScale * 1.7); // auf der Karte größer, sonst geht sie unter
+  flame.add(main);
+  g.add(flame);
+  for (const bowl of inst.smallBowls) {
+    const small = buildWorldFlame(inst.smallFlameScale);
+    small.position.set(bowl.x, bowl.y, bowl.z);
+    g.add(small);
+  }
+  return { group: g, flame };
+}
+
 interface SettlementEntry {
   key: string;
   isOwn: boolean;
@@ -1298,6 +1338,8 @@ interface SettlementEntry {
   hitMesh: THREE.Mesh;
   /** Breite des Modells ohne Skalierung; daraus ergibt sich die Größe auf dem 6×6-Feld */
   footprintWidth: number;
+  /** 3D-Signalfeuer als Standard-Siedlung: gezeigte Ausbaustufe und Breite, sonst null */
+  model: { tier: number; width: number } | null;
   firewall: THREE.Group | null;
   shieldUntil: number;
   /** Gemaltes Dorf der Standard-Siedlung */
@@ -2944,8 +2986,12 @@ class WorldMap3DController implements WorldMap3DAPI {
       activeSettleKeys.add(key);
       let entry = this.settlementEntries.get(key);
       // Standard-Siedlung: sobald das Dorfbild geladen ist, ersetzt es das 3D-Ersatzmodell
-      const wantsArt = skinId === 'default' && this.villageArtFactory !== null;
-      if (entry && (entry.epicTier !== epicTier || entry.skinId !== skinId || (wantsArt && !entry.art))) {
+      // Standard-Siedlung: das 3D-Signalfeuer der Stufe; solange es lädt, das gemalte Dorfbild bzw. die Miniatur
+      const wantsModel = skinId === 'default' && villageModelsEnabled();
+      const inst = wantsModel ? cloneBonfireModel(epicTier) : null;
+      if (wantsModel && inst?.tier !== epicTier) void loadBonfireTier(epicTier);
+      const wantsArt = skinId === 'default' && !inst && this.villageArtFactory !== null;
+      if (entry && (entry.epicTier !== epicTier || entry.skinId !== skinId || (inst && entry.model?.tier !== inst.tier) || (wantsArt && !entry.art))) {
         scene.remove(entry.root);
         this.settlementEntries.delete(key);
         entry = undefined;
@@ -2973,6 +3019,9 @@ class WorldMap3DController implements WorldMap3DAPI {
             this.settlementSkinTextures.set(skinDef.imageUrl, tex);
           }
           built = buildSkinnedSettlementModel(s.isOwn, skinDef.aspectRatio, tex, mats, skinId);
+        } else if (inst) {
+          const b = buildBonfireSettlement(s.isOwn, inst, mats);
+          built = { group: b.group, flame: b.flame, orbitGroup: null, apexCrown: null };
         } else if (wantsArt) {
           art = this.villageArtFactory!(0, 0, this.settlementEntries.size);
           const g = new THREE.Group();
@@ -2986,8 +3035,9 @@ class WorldMap3DController implements WorldMap3DAPI {
         } else {
           built = buildSettlementModel(s.isOwn, bfLevel, mats);
         }
-        const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(art ? 2.4 : 1.6, art ? 2.5 : 1.7, 2.2, 8), mats.hitMat);
-        hitMesh.position.y = 1.1;
+        const hitR = inst ? inst.width * 0.45 : art ? 2.4 : 1.6;
+        const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(hitR, hitR + 0.1, inst ? inst.height : 2.2, 8), mats.hitMat);
+        hitMesh.position.y = inst ? inst.height / 2 : 1.1;
         hitMesh.layers.set(1);
         hitMesh.userData.pickKind = s.isOwn ? 'home' : 'player';
         hitMesh.userData.pickId = s.id;
@@ -3005,7 +3055,10 @@ class WorldMap3DController implements WorldMap3DAPI {
           skinPivot: built.skinPivot || null,
           skinParticles: built.skinParticles || null,
           hitMesh,
-          footprintWidth: art
+          model: inst && !useCustomSkin ? { tier: inst.tier, width: inst.width } : null,
+          footprintWidth: inst && !useCustomSkin
+            ? inst.width + 0.5 // Bodenring um das Modell
+            : art
             ? 5.6 // Bodenring um das Dorfbild
             : built.skinPivot
               ? (skinEffects(skinId) ? 6.8 : 5.0) * Math.max(0.4, skinDef.aspectRatio)
@@ -3553,7 +3606,9 @@ class WorldMap3DController implements WorldMap3DAPI {
       const shielded = entry.shieldUntil > gameNow();
       if (shielded && !entry.firewall) {
         // Gezeichnete Skins sind breiter als die Basis-Siedlung, der Ring liegt jeweils direkt außen an
-        entry.firewall = entry.art
+        entry.firewall = entry.model
+          ? buildFirewall(entry.model.width * 0.5 + 0.3, 1.45)
+          : entry.art
           ? buildFirewall(2.7, 1.45)
           : entry.skinPivot ? buildFirewall(2.05, 1.45) : buildFirewall(1.62 + entry.epicTier * 0.07);
         entry.root.add(entry.firewall);

@@ -16,20 +16,22 @@ export interface BonfireTierModel {
   height: number;
   /** Anteil der Höhe, auf dem die Feuerschale liegt */
   bowlFrac: number;
+  /** Mitte der großen Schale neben der Modellmitte (x, z im Modellmaß) */
+  bowlOffset: [number, number];
   /** Kleine Feuerschalen im Modell (Punkte x/y/z im Modellmaß, vor der Vergrößerung); leer = keine */
   smallBowls: Array<[number, number, number]>;
 }
 
 /** Ausbaustufe 0 bis 5 (Stufe ÷ 5, abgerundet): Wachturm, dann Ausbau bis zur Festung. */
 export const BONFIRE_TIER_MODELS: BonfireTierModel[] = [
-  { file: 'assets/models/village/bonfire_t0.glb', scale: 3.1, height: 1.683, bowlFrac: 0.855, smallBowls: [[-0.4, 0.06, 0.69], [0.544, 0.045, 0.616], [0.28, 0.26, 0.44], [-0.27, 0.26, 0.47]] },
-  { file: 'assets/models/village/bonfire_t1.glb', scale: 3.3, height: 1.677, bowlFrac: 0.855, smallBowls: [[-0.68, 0.04, -0.384], [-0.62, 0.045, 0.54], [0.36, 0.11, 0.67]] },
-  { file: 'assets/models/village/bonfire_t2.glb', scale: 3.5, height: 1.691, bowlFrac: 0.855,
+  { file: 'assets/models/village/bonfire_t0.glb', scale: 3.1, height: 1.683, bowlFrac: 0.855, bowlOffset: [0, -0.026], smallBowls: [[-0.4, 0.06, 0.69], [0.544, 0.045, 0.616], [0.28, 0.26, 0.44], [-0.27, 0.26, 0.47]] },
+  { file: 'assets/models/village/bonfire_t1.glb', scale: 3.3, height: 1.677, bowlFrac: 0.855, bowlOffset: [0, 0.008], smallBowls: [[-0.68, 0.04, -0.384], [-0.62, 0.045, 0.54], [0.36, 0.11, 0.67]] },
+  { file: 'assets/models/village/bonfire_t2.glb', scale: 3.5, height: 1.691, bowlFrac: 0.855, bowlOffset: [-0.045, -0.12],
     smallBowls: [[-0.456, 0.63, -0.5], [0.42, 0.63, -0.504], [-0.456, 0.63, 0.344], [0.384, 0.625, 0.336], [0.286, 0.26, 0.45], [-0.3, 0.26, 0.46], [-0.43, 0.04, 0.66], [0.53, 0.05, 0.61]] },
-  { file: 'assets/models/village/bonfire_t3.glb', scale: 3.9, height: 1.425, bowlFrac: 0.86, smallBowls: [[-0.62, 0.462, -0.544], [0.62, 0.463, -0.544], [-0.62, 0.456, 0.42], [0.62, 0.46, 0.42], [-0.33, 0.216, 0.46], [0.33, 0.214, 0.46]] },
-  { file: 'assets/models/village/bonfire_t4.glb', scale: 4.1, height: 1.494, bowlFrac: 0.86,
+  { file: 'assets/models/village/bonfire_t3.glb', scale: 3.9, height: 1.425, bowlFrac: 0.86, bowlOffset: [0, -0.065], smallBowls: [[-0.62, 0.462, -0.544], [0.62, 0.463, -0.544], [-0.62, 0.456, 0.42], [0.62, 0.46, 0.42], [-0.33, 0.216, 0.46], [0.33, 0.214, 0.46]] },
+  { file: 'assets/models/village/bonfire_t4.glb', scale: 4.1, height: 1.494, bowlFrac: 0.86, bowlOffset: [-0.01, -0.13],
     smallBowls: [[0.17, 0.518, -0.82], [0.71, 0.399, -0.48], [-0.79, 0.513, -0.13], [-0.626, 0.39, 0.44], [0.56, 0.395, 0.51]] },
-  { file: 'assets/models/village/bonfire_t5.glb', scale: 4.3, height: 1.46, bowlFrac: 0.86,
+  { file: 'assets/models/village/bonfire_t5.glb', scale: 4.3, height: 1.46, bowlFrac: 0.86, bowlOffset: [0, -0.036],
     smallBowls: [[-0.34, 0.314, -0.8], [0.344, 0.312, -0.8], [-0.73, 0.3, -0.39], [0.73, 0.306, -0.4], [-0.73, 0.305, 0.336], [0.73, 0.3, 0.336], [-0.34, 0.322, 0.686], [0.344, 0.32, 0.686]] }
 ];
 
@@ -125,6 +127,9 @@ export interface BonfireModelInstance {
   tier: number;
   /** Höhe der Feuerschale im Dorf */
   bowlY: number;
+  /** Versatz der großen Schale im Dorfmaß */
+  bowlX: number;
+  bowlZ: number;
   width: number;
   height: number;
   flameScale: number;
@@ -147,6 +152,8 @@ export function cloneBonfireModel(wantedTier: number): BonfireModelInstance | nu
     object,
     tier,
     bowlY: height * def.bowlFrac,
+    bowlX: def.bowlOffset[0] * def.scale,
+    bowlZ: def.bowlOffset[1] * def.scale,
     width: 1.9 * def.scale,
     height,
     flameScale: BONFIRE_FLAME_BASE * (def.scale / BASE_SCALE),

@@ -1185,6 +1185,7 @@ function buildBonfire(mats: SharedMaterials, epicTier: number): {
   // Multi-layered animated 3D flames
   const flameGroup = new THREE.Group();
   flameGroup.position.y = modelInst ? modelInst.bowlY : 2.02;
+  if (modelInst) flameGroup.position.set(modelInst.bowlX, modelInst.bowlY, modelInst.bowlZ);
   group.add(flameGroup);
 
   // Beim Modell etwas dunklere, weniger grelle Flammen (eigene Materialien, damit die anderen Gebäude gleich bleiben)
@@ -1242,11 +1243,11 @@ function buildBonfire(mats: SharedMaterials, epicTier: number): {
   let coalMat: THREE.MeshStandardMaterial | null = null;
   if (modelInst) {
     effects.group.scale.setScalar(fk);
-    effects.group.position.y = modelInst.bowlY - 2.02 * fk;
+    effects.group.position.set(modelInst.bowlX, modelInst.bowlY - 2.02 * fk, modelInst.bowlZ);
     // Glühende Kohlen unter der Flamme; bei ausgegangenem Ofen das Einzige, was noch leuchtet
     coalMat = mats.lava.clone();
     coals = new THREE.Mesh(new THREE.CylinderGeometry(1.0 * fk, 0.8 * fk, 0.14, 10), coalMat);
-    coals.position.y = modelInst.bowlY - 0.04;
+    coals.position.set(modelInst.bowlX, modelInst.bowlY - 0.04, modelInst.bowlZ);
     group.add(coals);
   }
   group.add(effects.group);
@@ -2971,7 +2972,7 @@ class Village3DController implements Village3DAPI {
   // 3D Bonfire rising ember particles
   private emberInst: THREE.InstancedMesh | null = null;
   /** Höhe und Breite, aus der die Glut aufsteigt (beim 3D-Modell die Feuerschale); `model` = Modell steht da */
-  private emberOrigin = { y: 2.0, spread: 1.1, model: false };
+  private emberOrigin = { x: 0, z: 0, y: 2.0, spread: 1.1, model: false };
   private emberMotes: EmberMote[] = [];
 
   // Camera pan & zoom state (direction strictly locked!)
@@ -3493,16 +3494,16 @@ class Village3DController implements Village3DAPI {
       const hk = (inst.height * 0.95) / lay.hitHeight;
       rig.hitMesh.scale.set(k, hk, k);
       rig.hitMesh.position.y = (lay.hitHeight * hk) / 2;
-      if (this.bonfireLight) this.bonfireLight.position.y = inst.bowlY + 0.9;
-      this.emberOrigin = { y: inst.bowlY, spread: 1.1 * inst.flameScale, model: true };
+      if (this.bonfireLight) this.bonfireLight.position.set(inst.bowlX, inst.bowlY + 0.9, inst.bowlZ);
+      this.emberOrigin = { x: inst.bowlX, z: inst.bowlZ, y: inst.bowlY, spread: 1.1 * inst.flameScale, model: true };
       // Beschriftung vor die breitere Festung legen statt mitten hinein
       rig.labelAnchor.z = lay.z + Math.max(lay.labelOffsetZ, inst.width * 0.5 * 0.92);
     } else {
-      this.emberOrigin = { y: 2.0, spread: 1.1, model: false };
+      this.emberOrigin = { x: 0, z: 0, y: 2.0, spread: 1.1, model: false };
       rig.labelAnchor.z = lay.z + lay.labelOffsetZ;
       rig.hitMesh.scale.set(1, 1, 1);
       rig.hitMesh.position.y = lay.hitHeight * 0.5;
-      if (this.bonfireLight) this.bonfireLight.position.y = 3.2;
+      if (this.bonfireLight) this.bonfireLight.position.set(0, 3.2, 0);
     }
   }
 
@@ -4110,9 +4111,9 @@ class Village3DController implements Village3DAPI {
         m.age += dt * speedMul;
         if (m.age >= m.life) {
           m.age = 0;
-          m.x = (Math.random() - 0.5) * this.emberOrigin.spread;
+          m.x = this.emberOrigin.x + (Math.random() - 0.5) * this.emberOrigin.spread;
           m.y = this.emberOrigin.y + Math.random() * 0.35;
-          m.z = (Math.random() - 0.5) * this.emberOrigin.spread;
+          m.z = this.emberOrigin.z + (Math.random() - 0.5) * this.emberOrigin.spread;
         } else {
           m.x += (m.vx + Math.sin(t * 2.5 + i) * 0.32) * dt;
           m.y += m.vy * speedMul * dt;
