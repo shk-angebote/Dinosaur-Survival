@@ -1,12 +1,12 @@
 /*
  * Knopfleiste nach dem Antippen eines Gebäudes im Dorf (14.12.2026).
- * Sie liegt über Bauwarteschlange und Chat-Zeile und verdeckt nichts Antippbares.
+ * Sie hängt unter dem angetippten Gebäude; die Position setzt `village3d.ts` bei jedem Bild.
  */
 .bldg-actions {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 52px;
+  left: 0;
+  top: 0;
+  width: max-content;
   z-index: 28;
   display: none;
   flex-direction: column;
@@ -17,11 +17,23 @@
 
 .bldg-actions.visible {
   display: flex;
-  animation: bldgActionsIn 180ms var(--ease-out);
 }
 
-.village-stage:has(.village-queue-bar.visible) .bldg-actions {
-  bottom: 118px;
+/* Knöpfe ploppen nacheinander auf */
+.bldg-actions.visible :is(.bldg-actions-title, .bldg-action) {
+  animation: bldgActionPop 240ms cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+
+.bldg-action:nth-child(2) {
+  animation-delay: 45ms !important;
+}
+
+.bldg-action:nth-child(3) {
+  animation-delay: 90ms !important;
+}
+
+.bldg-action:nth-child(4) {
+  animation-delay: 135ms !important;
 }
 
 .bldg-actions-title {
@@ -102,15 +114,16 @@
   display: none;
 }
 
-@keyframes bldgActionsIn {
+@keyframes bldgActionPop {
   from {
     opacity: 0;
-    translate: 0 16px;
+    scale: 0.5;
+    translate: 0 -10px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bldg-actions.visible {
+  .bldg-actions.visible :is(.bldg-actions-title, .bldg-action) {
     animation: none;
   }
 }

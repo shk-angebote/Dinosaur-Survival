@@ -35,3 +35,28 @@ export function buildingActions(b: {
   if (FUNCTIONS[b.id]) actions.push(FUNCTIONS[b.id]);
   return actions;
 }
+
+/**
+ * Wo die Knopfleiste steht: mittig unter dem Namensschild des Gebäudes (Punkt `sx`/`sy` im Dorfbild,
+ * das Schild liegt mit 35 % darüber und 65 % darunter). Unten ist `reserveBottom` belegt (Chat, Bauleiste).
+ * `null` = Gebäude ist aus dem Bild geschoben.
+ */
+export function placeActionBar(p: {
+  sx: number;
+  sy: number;
+  labelH: number;
+  barW: number;
+  barH: number;
+  stageW: number;
+  stageH: number;
+  reserveBottom: number;
+}): { x: number; y: number } | null {
+  if (p.sx < -70 || p.sx > p.stageW + 70 || p.sy < 36 || p.sy > p.stageH + 30) return null;
+  const edge = 6;
+  const gap = 4;
+  const x = Math.max(edge, Math.min(p.stageW - p.barW - edge, p.sx - p.barW / 2));
+  const floor = p.stageH - p.reserveBottom;
+  let y = p.sy + p.labelH * 0.65 + gap;
+  if (y + p.barH > floor) y = Math.min(p.sy - p.labelH * 0.35 - gap - p.barH, floor - p.barH);
+  return { x: Math.round(x), y: Math.round(Math.max(edge, y)) };
+}

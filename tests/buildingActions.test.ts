@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildingActions } from '../src/game/buildingActions.ts';
+import { buildingActions, placeActionBar } from '../src/game/buildingActions.ts';
 import { HUD_ICONS } from '../src/game/hudIcons.ts';
 
 const keys = (b: Parameters<typeof buildingActions>[0]) => buildingActions(b).map((a) => a.view);
@@ -29,5 +29,30 @@ test('Jeder Knopf hat ein vorhandenes Symbol', () => {
     for (const a of buildingActions({ id, level: 3, hasWorkers: true, troopType: id === 'slinger' ? id : undefined })) {
       assert.ok(HUD_ICONS[a.icon], `${id}: ${a.icon}`);
     }
+  }
+});
+
+const view = { barW: 240, barH: 96, labelH: 60, stageW: 400, stageH: 700, reserveBottom: 90 };
+
+test('Knopfleiste: mittig direkt unter dem Namensschild', () => {
+  // Schild sitzt mit 35 % über und 65 % unter dem Ankerpunkt (39 px darunter)
+  assert.deepEqual(placeActionBar({ ...view, sx: 200, sy: 300 }), { x: 80, y: 343 });
+});
+
+test('Knopfleiste bleibt seitlich im Bild', () => {
+  assert.equal(placeActionBar({ ...view, sx: 20, sy: 300 })!.x, 6);
+  assert.equal(placeActionBar({ ...view, sx: 390, sy: 300 })!.x, 154);
+});
+
+test('Knopfleiste: reicht der Platz unten nicht, steht sie über dem Schild', () => {
+  // unten: 560 + 39 + 4 + 96 > 700 - 90; oben: 560 - 21 - 4 - 96
+  assert.equal(placeActionBar({ ...view, sx: 200, sy: 560 })!.y, 439);
+  // ganz unten am Rand: nie in Chat oder Bauleiste
+  assert.equal(placeActionBar({ ...view, sx: 200, sy: 690 })!.y, 514);
+});
+
+test('Knopfleiste verschwindet, wenn das Gebäude aus dem Bild geschoben ist', () => {
+  for (const [sx, sy] of [[-90, 300], [490, 300], [200, -20], [200, 760]]) {
+    assert.equal(placeActionBar({ ...view, sx, sy }), null, `${sx}/${sy}`);
   }
 });

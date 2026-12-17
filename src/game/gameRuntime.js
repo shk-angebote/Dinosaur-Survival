@@ -18602,11 +18602,13 @@ export function initGameRuntime(hooks = {}) {
           selectedBuildingId = buildingId;
           buildingSelectedAt = performance.now();
           updateBuildingActions();
+          window.Village3D?.setSelected(buildingId);
         }
 
         function closeBuildingActions() {
           selectedBuildingId = null;
           updateBuildingActions();
+          window.Village3D?.setSelected(null);
         }
 
         function updateBuildingActions() {

@@ -1,3 +1,4 @@
+import { placeActionBar } from './game/buildingActions';
 import * as THREE from 'three';
 import { buildGrassTufts, createGroundTexture, type GroundSpot } from './villageGround';
 import { createFireEffects } from './villageFire';
@@ -84,6 +85,8 @@ export interface Village3DAPI {
   syncState: (snapshot: VillageSnapshot) => void;
   setVisible: (visible: boolean) => void;
   centerOn: (id?: BuildingId) => void;
+  /** Angetipptes Gebäude: federt kurz, die Knopfleiste `#bldgActions` bleibt an ihm (`null` = keines). */
+  setSelected: (id: BuildingId | null) => void;
   resize: () => void;
   isDragging: () => boolean;
 }
@@ -164,6 +167,8 @@ interface BuildingRig {
   epicTiers: THREE.Group[];
   currentEpicTier: number;
   evolvePop: number;
+  /** Kurzes Federn beim Antippen (1 → 0) */
+  tapPop: number;
   builtUpdate: (t: number, dt: number, snap: BuildingSnapshot | undefined, globalSnap: VillageSnapshot) => void;
   epicUpdate: (t: number, activeTier: number) => void;
   hitMesh: THREE.Mesh;
@@ -2990,6 +2995,7 @@ class Village3DController implements Village3DAPI {
   private mountEl: HTMLElement | null = null;
   private labelLayerEl: HTMLElement | null = null;
   private onSelectBuilding: ((id: BuildingId) => void) | null = null;
+  private selectedId: BuildingId | null = null;
 
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene | null = null;
@@ -3342,6 +3348,7 @@ class Village3DController implements Village3DAPI {
         epicTiers: variant.epicTiers,
         currentEpicTier: 0,
         evolvePop: 0,
+        tapPop: 0,
         builtUpdate: variant.builtUpdate,
         epicUpdate: variant.epicUpdate,
         hitMesh,
@@ -4031,6 +4038,41 @@ class Village3DController implements Village3DAPI {
     this.camera.lookAt(this.panX, 0, this.panZ);
   }
 
+  setSelected(id: BuildingId | null): void {
+    this.selectedId = id;
+    const rig = id ? this.rigs.get(id) : null;
+    if (rig) rig.tapPop = 1;
+    this.updateLabelPositions();
+  }
+
+  /** Heftet die Knopfleiste an das angetippte Gebäude. */
+  private updateActionBar(width: number, height: number): void {
+    const id = this.selectedId;
+    const rig = id ? this.rigs.get(id) : null;
+    const bar = id ? document.getElementById('bldgActions') : null;
+    if (!id || !rig || !bar || !this.camera || !this.mountEl) return;
+    _vec3.copy(rig.labelAnchor).project(this.camera);
+    const stage = this.mountEl.getBoundingClientRect();
+    // Platz, den Bauleiste und Chat unten belegen
+    let reserveBottom = 8;
+    for (const el of document.querySelectorAll('.village-queue-bar.visible, .mp-chat-preview-lines')) {
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.top < stage.bottom) reserveBottom = Math.max(reserveBottom, stage.bottom - r.top + 8);
+    }
+    const pos = placeActionBar({
+      sx: (_vec3.x * 0.5 + 0.5) * width,
+      sy: (-_vec3.y * 0.5 + 0.5) * height,
+      labelH: this.labelEls.get(id)?.offsetHeight ?? 0,
+      barW: bar.offsetWidth,
+      barH: bar.offsetHeight,
+      stageW: width,
+      stageH: height,
+      reserveBottom
+    });
+    bar.style.visibility = pos && _vec3.z < 1 ? 'visible' : 'hidden';
+    if (pos) bar.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0)`;
+  }
+
   private updateLabelPositions(): void {
     if (!this.camera || !this.mountEl) return;
     const width = this.mountEl.clientWidth;
@@ -4066,6 +4108,7 @@ class Village3DController implements Village3DAPI {
         btn.style.zIndex = String(Math.round(sy));
       }
     }
+    this.updateActionBar(width, height);
   }
 
   private scheduleNextFrame(): void {
@@ -4161,7 +4204,8 @@ class Village3DController implements Village3DAPI {
       } else {
         rig.evolvePop = 0;
       }
-      const popPulse = Math.sin(rig.evolvePop * Math.PI) * 0.16;
+      rig.tapPop = rig.tapPop > 0.001 ? THREE.MathUtils.damp(rig.tapPop, 0, 7, dt) : 0;
+      const popPulse = Math.sin(rig.evolvePop * Math.PI) * 0.16 + Math.sin(rig.tapPop * Math.PI) * 0.09;
       const s = gebaeudeGroesse(id) * rig.baseScale * (1 + rig.hoverAmount * 0.038 + popPulse);
       rig.root.scale.setScalar(s);
     }
