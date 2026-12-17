@@ -7,6 +7,7 @@ import { nestTarget, volcanoTarget } from '../shared/volcanoRallyTarget';
 import { fitTroops, marchCapacity, rallyCapacity } from '../shared/marchSize';
 import { HUD_ICONS, gameIcon } from './hudIcons';
 import { buildingActions } from './buildingActions';
+import { barracksTabs, upgradeSources } from './barracksView';
 import { RESEARCH_GREAT, RESEARCH_LINES, BASE_RESEARCH_IDS, researchBonus, researchLevel, researchTreeOf, combatFactors } from '../shared/researchTree';
 import { RESEARCH_TREE_IDS, researchText } from '../shared/i18nResearch';
 import { gameNow } from './gameClock';
@@ -14579,7 +14580,7 @@ export function initGameRuntime(hooks = {}) {
               return `${tk}:${lvl > 0 ? 1 : 0}:${job ? `${job.mode || 'train'}-${job.count}` : 0}`;
             })
             .join('|');
-          return `${troopType}:${bLvl}:${activeJob ? `${activeJob.mode || 'train'}-${activeJob.count}` : 'idle'}:${fromTier}:${tierSig}:${slotSig}`;
+          return `${barracksTab}:${troopType}:${bLvl}:${activeJob ? `${activeJob.mode || 'train'}-${activeJob.count}` : 'idle'}:${fromTier}:${tierSig}:${slotSig}`;
         }
 
         function updateBarracksTrainDOM(bodyEl, troopType, syncSource) {
@@ -14595,10 +14596,10 @@ export function initGameRuntime(hooks = {}) {
           const now = gameNow();
 
           const statCountEl = bodyEl.querySelector('[data-train-stat-count]');
-          if (statCountEl) statCountEl.textContent = `${fmtNum(count)} (${def.role} · Max. St. ${maxTier})`;
+          if (statCountEl) statCountEl.textContent = fmtNum(count);
           const statPowerEl = bodyEl.querySelector('[data-train-stat-power]');
           if (statPowerEl) {
-            statPowerEl.textContent = `${fmtNum(totalPowerForType)} (${maxTierUnitPower} KK/Einh. auf St. ${maxTier})`;
+            statPowerEl.textContent = fmtNum(totalPowerForType);
           }
 
           // Simultan-Übersicht aller 3 Kasernen live aktualisieren
@@ -14667,11 +14668,6 @@ export function initGameRuntime(hooks = {}) {
             summaryEl.textContent = `+${fmtNum(selected * maxTierUnitPower)} Kampfkraft (St. ${maxTier}) · Dauer: ${fmtDuration(dur)}`;
           }
 
-          const costTitleEl = bodyEl.querySelector('[data-train-cost-title]');
-          if (costTitleEl) {
-            costTitleEl.textContent = `Ausbildungskosten für ${fmtNum(selected)}× ${def.name} (St. ${maxTier} · ${fmtDuration(dur)})`;
-          }
-
           for (const [res, amt] of Object.entries(cost)) {
             const have = Math.floor(state.resources[res] || 0);
             const itemEl = bodyEl.querySelector(`[data-train-cost-item="${res}"]`);
@@ -14681,14 +14677,16 @@ export function initGameRuntime(hooks = {}) {
             }
             const numsEl = bodyEl.querySelector(`[data-train-cost-nums="${res}"]`);
             if (numsEl) {
-              numsEl.textContent = `${fmtNum(have)} / ${fmtNum(amt)}`;
+              numsEl.textContent = fmtNum(amt);
             }
+            const haveEl = bodyEl.querySelector(`[data-train-cost-have="${res}"]`);
+            if (haveEl) haveEl.textContent = `von ${fmtNum(have)}`;
           }
 
           const affPresetBtn = bodyEl.querySelector('[data-train-preset="affordable"]');
           if (affPresetBtn) {
             affPresetBtn.disabled = maxAff <= 0;
-            affPresetBtn.textContent = maxAff > 0 ? `Leistbar (${fmtNum(maxAff)})` : 'Leistbar (0)';
+            affPresetBtn.textContent = 'Leistbar';
           }
 
           const ctaBtn = bodyEl.querySelector(`[data-train-troop="${troopType}"]`);
@@ -14758,14 +14756,16 @@ export function initGameRuntime(hooks = {}) {
               }
               const numsEl = bodyEl.querySelector(`[data-upgrade-cost-nums="${res}"]`);
               if (numsEl) {
-                numsEl.textContent = `${fmtNum(have)} / ${fmtNum(amt)}`;
+                numsEl.textContent = fmtNum(amt);
               }
+              const haveEl = bodyEl.querySelector(`[data-upgrade-cost-have="${res}"]`);
+              if (haveEl) haveEl.textContent = `von ${fmtNum(have)}`;
             }
 
             const upgAffBtn = bodyEl.querySelector('[data-upgrade-preset="affordable"]');
             if (upgAffBtn) {
               upgAffBtn.disabled = maxAffUpg <= 0;
-              upgAffBtn.textContent = maxAffUpg > 0 ? `Leistbar (${fmtNum(maxAffUpg)})` : 'Leistbar (0)';
+              upgAffBtn.textContent = 'Leistbar';
             }
 
             const upgCtaBtn = bodyEl.querySelector(`[data-upgrade-troop="${troopType}"]`);
@@ -14781,33 +14781,193 @@ export function initGameRuntime(hooks = {}) {
           }
         }
 
-        function buildBarracksTrainHTML(troopType) {
-          const def = TROOP_DEFS[troopType];
-          const bState = state.buildings[troopType];
-          const count = (state.troops && state.troops[troopType]) || 0;
-          const bLvl = bState ? bState.level : 0;
-          const maxTier = getMaxUnlockedTroopTier(bLvl);
-          const maxTierMeta = TROOP_TIER_MAP[maxTier];
-          const maxTierUnitPower = getTroopTierUnitPower(troopType, maxTier);
-          const totalPowerForType = getTroopTotalPowerForType(troopType);
-          const tiers = ensureTroopTiers()[troopType] || {};
+        // Kasernen-Fenster: oben Bild und Kennzahlen, darunter die Reiter Ausbilden / Aufwerten / Truppen
+        let barracksTab = 'train';
 
+        function renderBarracksCostRow(cost, kind) {
+          const icons = { meat: 'meat', wood: 'wood', stone: 'stone', fur: 'pelt' };
+          return `<div class="bk-costs">${Object.entries(cost)
+            .map(([res, amt]) => {
+              const have = Math.floor(state.resources[res] || 0);
+              return `
+                <div class="bk-cost ${have >= amt ? 'enough' : 'short'}" data-${kind}-cost-item="${res}" title="${RESOURCE_LABELS[res]}">
+                  ${gameIcon(icons[res] || res, 'bk-cost-icon')}
+                  <strong class="mono" data-${kind}-cost-nums="${res}">${fmtNum(amt)}</strong>
+                  <span class="mono" data-${kind}-cost-have="${res}">von ${fmtNum(have)}</span>
+                </div>
+              `;
+            })
+            .join('')}</div>`;
+        }
+
+        function renderBarracksActiveJob(troopType, activeJob, maxTier) {
+          const def = TROOP_DEFS[troopType];
+          const total = Math.max(1, (activeJob.endsAt - activeJob.startedAt) / 1000);
+          const rem = Math.max(0, (activeJob.endsAt - gameNow()) / 1000);
+          const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
+          const sapCost = getSapphireInstantCost(rem);
+          const canSap = getSapphireBalance() >= sapCost;
+          const jobTitle =
+            activeJob.mode === 'upgrade'
+              ? `Aufwertung: ${fmtNum(activeJob.count)}× ${def.name}, St. ${activeJob.fromTier || 1} → St. ${activeJob.toTier || maxTier}`
+              : `Ausbildung: ${fmtNum(activeJob.count)}× ${def.name}, St. ${activeJob.toTier || maxTier}`;
+          return `
+            <div class="barracks-active-card">
+              <div class="queue-title"><span>${jobTitle}</span><span class="mono" data-train-active-rem>${fmtClock(rem)}</span></div>
+              <div class="prog-bar"><div class="prog-fill" data-train-active-fill style="width:${pct.toFixed(1)}%"></div></div>
+              <button type="button" class="speedup-open-btn" data-open-speedup="train:${troopType}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <span>Beschleunigen</span>
+                <span class="speedup-count-pill mono">${fmtNum(getSpeedupStockCountForQueue('train'))}</span>
+              </button>
+              <button type="button" class="sapphire-speedup-btn" data-sapphire-speedup="train:${troopType}" ${canSap ? '' : 'disabled'}>
+                ${SAPPHIRE_ICON_SVG}
+                <span>Mit <strong class="mono" data-sap-cost>${sapCost}</strong> Saphiren sofort abschließen</span>
+              </button>
+              <p class="bk-note">Wechsle oben die Kaserne, um gleichzeitig weitere Truppen auszubilden.</p>
+            </div>
+          `;
+        }
+
+        function renderBarracksTrainTab(troopType, bLvl, maxTier) {
+          const def = TROOP_DEFS[troopType];
           const baseBatch = getTroopBatchSize(troopType, bLvl);
           const maxBatch = getTroopMaxBatchSize(troopType, bLvl);
           const selected = getSelectedTrainingCount(troopType, bLvl);
           const maxAff = getMaxAffordableTroopCount(troopType, bLvl);
           const cost = getTroopTrainingCost(troopType, selected, bLvl);
           const dur = getTroopTrainingDurationSec(troopType, selected, bLvl);
+          const doubleBatch = Math.min(maxBatch, baseBatch * 2);
+          const affordable = canAfford(cost);
+          const off = bLvl <= 0 ? 'disabled' : '';
+          const btnLabel =
+            bLvl <= 0
+              ? 'Gebäude zuerst errichten'
+              : !affordable
+              ? 'Ressourcen fehlen'
+              : `${fmtNum(selected)}× ${def.name} (St. ${maxTier}) ausbilden (${fmtDuration(dur)})`;
+          const preset = (key, label, disabled) =>
+            `<button type="button" class="barracks-preset-btn" data-train-preset="${key}" data-train-troop-target="${troopType}" ${disabled ? 'disabled' : ''}>${label}</button>`;
+
+          return `
+            <div class="barracks-qty-card">
+              <div class="bk-amount">
+                <input type="number" class="barracks-qty-input bk-amount-input mono" data-train-input="${troopType}"
+                  min="1" max="${maxBatch}" step="1" inputmode="numeric" value="${selected}" aria-label="Menge ${def.name} eingeben" ${off} />
+                <span class="bk-amount-hint" data-train-affordable-hint>${
+                  maxAff > 0 ? `Max. leistbar: ${fmtNum(maxAff)} / ${fmtNum(maxBatch)}` : `Max. Kapazität: ${fmtNum(maxBatch)}`
+                }</span>
+              </div>
+              <input type="range" class="barracks-qty-slider" data-train-range="${troopType}"
+                min="1" max="${maxBatch}" step="1" value="${selected}" aria-label="Anzahl ${def.name} für die Ausbildung" ${off} />
+              <div class="barracks-qty-presets">
+                ${preset('base', `Standard`, bLvl <= 0)}
+                ${preset('double', `2×`, bLvl <= 0)}
+                ${preset('affordable', 'Leistbar', bLvl <= 0 || maxAff <= 0)}
+                ${preset('max', `Max`, bLvl <= 0)}
+              </div>
+              <div class="barracks-qty-summary" data-train-summary>+${fmtNum(selected * getTroopTierUnitPower(troopType, maxTier))} Kampfkraft (St. ${maxTier}) · Dauer: ${fmtDuration(dur)}</div>
+            </div>
+            ${renderBarracksCostRow(cost, 'train')}
+            <div class="bk-cta"><button class="btn-primary" data-train-troop="${troopType}" ${bLvl > 0 && affordable ? '' : 'disabled'}>${btnLabel}</button></div>
+          `;
+        }
+
+        function renderBarracksUpgradeTab(troopType, bLvl, maxTier) {
+          const def = TROOP_DEFS[troopType];
+          const tiers = ensureTroopTiers()[troopType] || {};
+          if (maxTier <= 1) {
+            return `<div class="bk-empty">${gameIcon('upgrade', 'bk-empty-icon')}<p>Aufwerten gibt es ab Gebäudestufe 2.</p></div>`;
+          }
+          const sources = upgradeSources(tiers, maxTier);
+          const maxTierMeta = TROOP_TIER_MAP[maxTier];
+          if (!sources.length) {
+            return `<div class="bk-empty">${gameIcon('upgrade', 'bk-empty-icon')}<p>Alle deine ${def.name} haben schon die höchste Stufe (St. ${maxTier} · ${maxTierMeta.title}).</p></div>`;
+          }
+
+          const fromTier = getSelectedUpgradeFromTier(troopType, bLvl);
+          const availFrom = Math.max(0, Math.floor(Number(tiers[fromTier] || 0)));
+          const maxUpgSlider = getMaxUpgradeSliderCount(troopType, fromTier, bLvl);
+          const selectedUpg = getSelectedUpgradeCount(troopType, fromTier, bLvl);
+          const maxAffUpg = getMaxAffordableUpgradeCount(troopType, fromTier, bLvl);
+          const upgCost = getTroopUpgradeCost(troopType, fromTier, maxTier, selectedUpg, bLvl);
+          const upgDur = getTroopUpgradeDurationSec(troopType, fromTier, maxTier, selectedUpg, bLvl);
+          const gain = Math.max(1, getTroopTierUnitPower(troopType, maxTier) - getTroopTierUnitPower(troopType, fromTier));
+          const halfUpg = Math.max(1, Math.ceil(maxUpgSlider * 0.5));
+          const off = maxUpgSlider <= 0 ? 'disabled' : '';
+          const upgAffordable = availFrom > 0 && maxUpgSlider > 0 && canAfford(upgCost);
+          const upgBtnLabel = !canAfford(upgCost)
+            ? 'Ressourcen für Aufwertung fehlen'
+            : `${fmtNum(selectedUpg)}× St. ${fromTier} → St. ${maxTier} aufwerten (${fmtDuration(upgDur)})`;
+          const pills = sources
+            .map(
+              (s) => `
+                <button type="button" class="barracks-upgrade-tier-pill has-stock ${s.tier === fromTier ? 'active' : ''}"
+                  data-upgrade-from-tier="${s.tier}" data-upgrade-troop-target="${troopType}">
+                  <span>St. ${s.tier}</span><strong class="mono">${fmtNum(s.count)}×</strong>
+                </button>`
+            )
+            .join('');
+          const preset = (key, label, disabled) =>
+            `<button type="button" class="barracks-preset-btn" data-upgrade-preset="${key}" data-upgrade-troop-target="${troopType}" ${disabled ? 'disabled' : ''}>${label}</button>`;
+
+          return `
+            <div class="barracks-qty-card">
+              <div class="barracks-upgrade-tier-selector" role="group" aria-label="Stufe zum Aufwerten wählen">${pills}</div>
+              <p class="bk-note">Auf St. ${maxTier} · ${maxTierMeta.title}</p>
+              <div class="bk-amount">
+                <input type="number" class="barracks-qty-input bk-amount-input mono" data-upgrade-input="${troopType}"
+                  min="1" max="${Math.max(1, maxUpgSlider)}" step="1" inputmode="numeric" value="${selectedUpg}" aria-label="Menge ${def.name} zum Aufwerten eingeben" ${off} />
+                <span class="bk-amount-hint" data-upgrade-limit-hint>Vorhanden: ${fmtNum(availFrom)}× St. ${fromTier} · Max. pro Schub: ${fmtNum(maxUpgSlider)}×</span>
+              </div>
+              <input type="range" class="barracks-qty-slider" data-upgrade-range="${troopType}"
+                min="1" max="${Math.max(1, maxUpgSlider)}" step="1" value="${selectedUpg}" aria-label="Anzahl ${def.name} zum Aufwerten" ${off} />
+              <div class="barracks-qty-presets">
+                ${preset('one', '1×', maxUpgSlider <= 0)}
+                ${preset('half', `50% (${fmtNum(halfUpg)})`, maxUpgSlider <= 0)}
+                ${preset('affordable', 'Leistbar', maxUpgSlider <= 0 || maxAffUpg <= 0)}
+                ${preset('max', 'Max', maxUpgSlider <= 0)}
+              </div>
+              <div class="barracks-qty-summary" data-upgrade-summary>St. ${fromTier} → Max. St. ${maxTier} · +${fmtNum(selectedUpg * gain)} Kampfkraft (+${gain}/Einh.) · Dauer: ${fmtDuration(upgDur)}</div>
+            </div>
+            ${renderBarracksCostRow(upgCost, 'upgrade')}
+            <div class="bk-cta"><button class="btn-primary" data-upgrade-troop="${troopType}" ${upgAffordable ? '' : 'disabled'}>${upgBtnLabel}</button></div>
+          `;
+        }
+
+        function renderBarracksTroopsTab(troopType, bLvl, maxTier) {
+          const tiers = ensureTroopTiers()[troopType] || {};
+          return `<div class="bk-tiers">${TROOP_TIER_DEFS.map((tDef) => {
+            const count = Math.max(0, Math.floor(Number(tiers[tDef.tier] || 0)));
+            const unlocked = bLvl >= tDef.reqBuildingLevel;
+            const current = bLvl > 0 && tDef.tier === maxTier;
+            const status = current ? 'Aktuelle Max.-Stufe' : unlocked ? '' : `ab Gebäudestufe ${tDef.reqBuildingLevel}`;
+            return `
+              <div class="bk-tier ${current ? 'is-current' : ''} ${unlocked ? '' : 'is-locked'}" style="--tier-col:${tDef.color};">
+                <span class="bk-tier-roman">${tDef.roman}</span>
+                <span class="bk-tier-main">
+                  <strong>${tDef.title}</strong>
+                  <span>${getTroopTierUnitPower(troopType, tDef.tier)} Kampfkraft${status ? ` · ${status}` : ''}</span>
+                </span>
+                <strong class="bk-tier-count mono">${fmtNum(count)}×</strong>
+              </div>
+            `;
+          }).join('')}</div>`;
+        }
+
+        function buildBarracksTrainHTML(troopType) {
+          const def = TROOP_DEFS[troopType];
+          const bState = state.buildings[troopType];
+          const count = (state.troops && state.troops[troopType]) || 0;
+          const bLvl = bState ? bState.level : 0;
+          const maxTier = getMaxUnlockedTroopTier(bLvl);
           const now = gameNow();
           const activeJob = getActiveTraining(troopType);
-          const activeTotalCount = getAllActiveTrainings().length;
 
-          const parallelCards = ['slinger', 'clubman', 'dinorider']
+          const chips = ['slinger', 'clubman', 'dinorider']
             .map((tk) => {
-              const tDef = TROOP_DEFS[tk];
               const tLvl = state.buildings[tk] ? state.buildings[tk].level : 0;
               const job = getActiveTraining(tk);
-              const isCurrent = tk === troopType;
               let statusText = `St. ${getMaxUnlockedTroopTier(tLvl)} bereit`;
               let stateClass = 'is-idle';
               if (tLvl <= 0) {
@@ -14820,305 +14980,46 @@ export function initGameRuntime(hooks = {}) {
                 stateClass = 'is-running';
               }
               return `
-                <button type="button" class="barracks-parallel-chip ${stateClass} ${isCurrent ? 'is-current' : ''}" data-switch-barracks="${tk}">
-                  <span class="barracks-parallel-name">${tDef.name}</span>
+                <button type="button" class="barracks-parallel-chip ${stateClass} ${tk === troopType ? 'is-current' : ''}" data-switch-barracks="${tk}">
+                  <span class="barracks-parallel-name">${TROOP_DEFS[tk].name}</span>
                   <span class="barracks-parallel-status mono" data-parallel-status="${tk}">${statusText}</span>
                 </button>
               `;
             })
             .join('');
 
-          // 8 Stärke-Kategorien (Stufe 1 bis Stufe 8 je nach Lager-Stufe)
-          const tierCardsHtml = TROOP_TIER_DEFS.map((tDef) => {
-            const tCount = Math.max(0, Math.floor(Number(tiers[tDef.tier] || 0)));
-            const tPower = getTroopTierUnitPower(troopType, tDef.tier);
-            const isUnlocked = bLvl >= tDef.reqBuildingLevel;
-            const isMaxCurrent = bLvl > 0 && tDef.tier === maxTier;
-            const canUpgradeThis = isUnlocked && tDef.tier < maxTier && tCount > 0;
-            return `
-              <div class="barracks-tier-card ${isUnlocked ? 'is-unlocked' : 'is-locked'} ${isMaxCurrent ? 'is-max-tier' : ''} ${tCount > 0 ? 'has-troops' : ''}" style="--tier-col:${tDef.color};">
-                <div class="barracks-tier-top">
-                  <span class="barracks-tier-badge mono" style="color:${tDef.color};border-color:${tDef.color}55;">St. ${tDef.tier} · Kat. ${tDef.roman}</span>
-                  <span class="barracks-tier-power mono">${tPower} KK</span>
-                </div>
-                <div class="barracks-tier-title">${tDef.title}</div>
-                <div class="barracks-tier-bottom">
-                  <strong class="barracks-tier-count mono">${fmtNum(tCount)}×</strong>
-                  <span class="barracks-tier-status">${
-                    isMaxCurrent
-                      ? 'Aktuelle Max.-Stufe'
-                      : isUnlocked
-                      ? canUpgradeThis
-                        ? 'Aufwertbar ↑'
-                        : 'Freigeschaltet'
-                      : `Ab Lager St. ${tDef.reqBuildingLevel}`
-                  }</span>
-                </div>
-              </div>
-            `;
-          }).join('');
+          const canUpgrade = upgradeSources(ensureTroopTiers()[troopType] || {}, maxTier).length > 0;
+          const tabs = barracksTabs(canUpgrade)
+            .map(
+              (tab) => `<button type="button" role="tab" class="bk-tab ${tab.id === barracksTab ? 'is-active' : ''}" aria-selected="${tab.id === barracksTab}" data-barracks-tab="${tab.id}">${tab.label}${tab.dot ? '<i class="bk-tab-dot"></i>' : ''}</button>`
+            )
+            .join('');
 
-          // Aufwerten-Sektion (niedrigere Soldaten -> aktuelle Maximalstufe, mit Regler & Batch-Limit)
-          const fromTier = getSelectedUpgradeFromTier(troopType, bLvl);
-          const availFrom = Math.max(0, Math.floor(Number(tiers[fromTier] || 0)));
-          const maxUpgSlider = getMaxUpgradeSliderCount(troopType, fromTier, bLvl);
-          const selectedUpg = getSelectedUpgradeCount(troopType, fromTier, bLvl);
-          const maxAffUpg = getMaxAffordableUpgradeCount(troopType, fromTier, bLvl);
-          const upgCost = getTroopUpgradeCost(troopType, fromTier, Math.max(2, maxTier), selectedUpg, bLvl);
-          const upgDur = getTroopUpgradeDurationSec(troopType, fromTier, Math.max(2, maxTier), selectedUpg, bLvl);
-          const powerGainPerUnit = Math.max(
-            1,
-            getTroopTierUnitPower(troopType, Math.max(2, maxTier)) - getTroopTierUnitPower(troopType, fromTier)
-          );
-          const halfUpg = Math.max(1, Math.ceil(maxUpgSlider * 0.5));
+          let body;
+          if (barracksTab === 'troops') body = renderBarracksTroopsTab(troopType, bLvl, maxTier);
+          else if (activeJob) body = renderBarracksActiveJob(troopType, activeJob, maxTier);
+          else if (barracksTab === 'upgrade') body = renderBarracksUpgradeTab(troopType, bLvl, maxTier);
+          else body = renderBarracksTrainTab(troopType, bLvl, maxTier);
 
-          let upgradeSectionHtml = '';
-          if (maxTier <= 1) {
-            const st1Count = Math.max(0, Math.floor(Number(tiers[1] || 0)));
-            upgradeSectionHtml = `
-              <div class="barracks-upgrade-card is-locked-preview">
-                <div class="barracks-qty-head">
-                  <span class="barracks-qty-title">Soldaten aufwerten (Stufe 1 → Max. Stufe)</span>
-                  <span class="barracks-qty-hint mono">Freischaltung ab Lager Stufe 2</span>
+          return `
+            <div class="bk-root" data-barracks-train-root="${troopType}">
+              <div class="barracks-parallel-grid">${chips}</div>
+              <div class="bk-hero">
+                <div class="bk-hero-figure">
+                  ${buildInfirmaryUnitSvg(troopType)}
+                  <span>Platzhalter · 3D-Modell folgt</span>
                 </div>
-                <p class="info-line" style="margin:4px 0 8px; font-size:11.5px;">
-                  Du besitzt aktuell <strong>${fmtNum(st1Count)}× Stufe-1-${def.name}</strong>. Baue dieses Lager auf <strong>Stufe 2 bis 8</strong> aus, um deine niedrigeren Soldaten per Schieberegler schubweise auf die jeweils verfügbare Maximalstufe aufzuwerten!
-                </p>
+                <div class="bk-hero-stats">
+                  <div><span>Truppen</span><strong data-train-stat-count>${fmtNum(count)}</strong></div>
+                  <div><span>Kampfkraft</span><strong data-train-stat-power>${fmtNum(getTroopTotalPowerForType(troopType))}</strong></div>
+                  <div><span>Höchste Stufe</span><strong>${maxTier} / 8</strong></div>
+                </div>
+                <div class="bk-hero-name">${TROOP_TIER_MAP[maxTier].title} · ${def.role}</div>
               </div>
-            `;
-          } else {
-            const lowerTierPills = TROOP_TIER_DEFS.filter((t) => t.tier < maxTier)
-              .map((t) => {
-                const c = Math.max(0, Math.floor(Number(tiers[t.tier] || 0)));
-                const active = t.tier === fromTier;
-                return `
-                  <button
-                    type="button"
-                    class="barracks-upgrade-tier-pill ${active ? 'active' : ''} ${c > 0 ? 'has-stock' : ''}"
-                    data-upgrade-from-tier="${t.tier}"
-                    data-upgrade-troop-target="${troopType}"
-                  >
-                    <span>St. ${t.tier} (${t.roman})</span>
-                    <strong class="mono">${fmtNum(c)}×</strong>
-                  </button>
-                `;
-              })
-              .join('');
-
-            const upgAffordable = availFrom > 0 && maxUpgSlider > 0 && canAfford(upgCost);
-            const upgBtnLabel =
-              availFrom <= 0
-                ? `Keine St. ${fromTier} ${def.name} zum Aufwerten`
-                : !canAfford(upgCost)
-                ? 'Ressourcen für Aufwertung fehlen'
-                : `${fmtNum(selectedUpg)}× St. ${fromTier} → St. ${maxTier} aufwerten (${fmtDuration(upgDur)})`;
-
-            upgradeSectionHtml = `
-              <div class="barracks-upgrade-card">
-                <div class="barracks-qty-head">
-                  <span class="barracks-qty-title">Soldaten aufwerten (St. ${fromTier} → Max. St. ${maxTier} · Kat. ${maxTierMeta.roman})</span>
-                  <span class="barracks-qty-hint mono" data-upgrade-limit-hint>${
-                    availFrom > 0
-                      ? `Vorhanden: ${fmtNum(availFrom)}× St. ${fromTier} · Max. pro Schub: ${fmtNum(maxUpgSlider)}×`
-                      : `Keine Soldaten auf St. ${fromTier} vorhanden`
-                  }</span>
-                </div>
-                <p class="info-line" style="margin:2px 0 8px; font-size:11.5px;">
-                  Aufwertungen bringen niedrigere Soldaten immer direkt auf deine verfügbare Maximalstufe (<strong>Stufe ${maxTier} · ${maxTierMeta.title}</strong>). Pro Durchgang kann nur ein Teil-Kontingent aufgewertet werden.
-                </p>
-                <div class="barracks-upgrade-tier-selector" role="group" aria-label="Niedrigere Soldatenstufe zum Aufwerten wählen">
-                  ${lowerTierPills}
-                </div>
-                <div class="barracks-qty-controls">
-                  <input
-                    type="range"
-                    class="barracks-qty-slider"
-                    data-upgrade-range="${troopType}"
-                    min="1"
-                    max="${Math.max(1, maxUpgSlider)}"
-                    step="1"
-                    value="${selectedUpg}"
-                    aria-label="Anzahl ${def.name} zum Aufwerten"
-                    ${maxUpgSlider <= 0 ? 'disabled' : ''}
-                  />
-                  <input
-                    type="number"
-                    class="barracks-qty-input mono"
-                    data-upgrade-input="${troopType}"
-                    min="1"
-                    max="${Math.max(1, maxUpgSlider)}"
-                    step="1"
-                    inputmode="numeric"
-                    value="${selectedUpg}"
-                    aria-label="Menge ${def.name} zum Aufwerten eingeben"
-                    ${maxUpgSlider <= 0 ? 'disabled' : ''}
-                  />
-                </div>
-                <div class="barracks-qty-presets">
-                  <button type="button" class="barracks-preset-btn" data-upgrade-preset="one" data-upgrade-troop-target="${troopType}" ${maxUpgSlider <= 0 ? 'disabled' : ''}>1×</button>
-                  <button type="button" class="barracks-preset-btn" data-upgrade-preset="half" data-upgrade-troop-target="${troopType}" ${maxUpgSlider <= 0 ? 'disabled' : ''}>50% (${fmtNum(halfUpg)})</button>
-                  <button type="button" class="barracks-preset-btn" data-upgrade-preset="affordable" data-upgrade-troop-target="${troopType}" ${maxUpgSlider <= 0 || maxAffUpg <= 0 ? 'disabled' : ''}>${
-                    maxAffUpg > 0 ? `Leistbar (${fmtNum(maxAffUpg)})` : 'Leistbar (0)'
-                  }</button>
-                  <button type="button" class="barracks-preset-btn" data-upgrade-preset="max" data-upgrade-troop-target="${troopType}" ${maxUpgSlider <= 0 ? 'disabled' : ''}>Max. Schub (${fmtNum(maxUpgSlider)})</button>
-                </div>
-                <div class="barracks-qty-summary" data-upgrade-summary>
-                  St. ${fromTier} → Max. St. ${maxTier} · +${fmtNum(selectedUpg * powerGainPerUnit)} Kampfkraft (+${powerGainPerUnit}/Einh.) · Dauer: ${fmtDuration(upgDur)}
-                </div>
-                <div class="cost-grid" style="margin-top:8px;">
-                  ${Object.entries(upgCost)
-                    .map(([res, amt]) => {
-                      const have = Math.floor(state.resources[res] || 0);
-                      return `
-                        <div class="cost-item ${have >= amt ? 'enough' : 'short'}" data-upgrade-cost-item="${res}">
-                          <span>${RESOURCE_LABELS[res]}</span>
-                          <span class="cost-nums" data-upgrade-cost-nums="${res}">${fmtNum(have)} / ${fmtNum(amt)}</span>
-                        </div>
-                      `;
-                    })
-                    .join('')}
-                </div>
-                <button class="btn-primary barracks-upgrade-cta" style="margin-top:10px;" data-upgrade-troop="${troopType}" ${upgAffordable ? '' : 'disabled'}>${upgBtnLabel}</button>
-              </div>
-            `;
-          }
-
-          let html = `
-            <div data-barracks-train-root="${troopType}">
-              <p class="info-line">${BUILDINGS[troopType].desc}</p>
-              <div class="barracks-parallel-wrap">
-                <div class="barracks-parallel-head">
-                  <span class="sheet-section-title" style="margin:0;">Simultan-Ausbildung (${activeTotalCount} / 3 Kasernen aktiv)</span>
-                  <span class="barracks-parallel-hint">Antippen zum Wechseln</span>
-                </div>
-                <div class="barracks-parallel-grid">${parallelCards}</div>
-              </div>
-              <div class="stat-grid">
-                <div class="stat-box">
-                  <div class="stat-label">Ausgebildete ${def.name}</div>
-                  <div class="stat-value" data-train-stat-count>${fmtNum(count)} (${def.role} · Max. St. ${maxTier})</div>
-                </div>
-                <div class="stat-box">
-                  <div class="stat-label">Gesamte Kampfkraft</div>
-                  <div class="stat-value" style="color:#fbbf24;" data-train-stat-power>${fmtNum(totalPowerForType)} (${maxTierUnitPower} KK/Einh. auf St. ${maxTier})</div>
-                </div>
-              </div>
-
-              <div class="barracks-tiers-section">
-                <div class="barracks-tiers-head">
-                  <span class="sheet-section-title" style="margin:0;">8 Soldaten-Stärke-Kategorien (Lager St. ${bLvl} → Max. Soldaten St. ${maxTier})</span>
-                  <span class="barracks-tiers-sub mono">Kat. I – VIII</span>
-                </div>
-                <div class="barracks-tiers-grid">${tierCardsHtml}</div>
-              </div>
+              <div class="bk-tabs" role="tablist">${tabs}</div>
+              ${body}
+            </div>
           `;
-
-          if (activeJob) {
-            const total = Math.max(1, (activeJob.endsAt - activeJob.startedAt) / 1000);
-            const rem = Math.max(0, (activeJob.endsAt - now) / 1000);
-            const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
-            const sapCost = getSapphireInstantCost(rem);
-            const canSap = getSapphireBalance() >= sapCost;
-            const jobTitle =
-              activeJob.mode === 'upgrade'
-                ? `Aufwertung (${fmtNum(activeJob.count)}× ${def.name}: St. ${activeJob.fromTier || 1} → St. ${activeJob.toTier || maxTier}) läuft...`
-                : `Ausbildung (${fmtNum(activeJob.count)}× ${def.name} · St. ${activeJob.toTier || maxTier}) läuft...`;
-            html += `
-              <div class="barracks-active-card">
-                <div class="queue-title"><span>${jobTitle}</span><span class="mono" data-train-active-rem>${fmtClock(rem)}</span></div>
-                <div class="prog-bar"><div class="prog-fill" data-train-active-fill style="width:${pct.toFixed(1)}%"></div></div>
-                <button type="button" class="speedup-open-btn" data-open-speedup="train:${troopType}">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                  <span>Beschleunigen</span>
-                  <span class="speedup-count-pill mono">${fmtNum(getSpeedupStockCountForQueue('train'))}</span>
-                </button>
-                <button type="button" class="sapphire-speedup-btn" data-sapphire-speedup="train:${troopType}" ${canSap ? '' : 'disabled'}>
-                  ${SAPPHIRE_ICON_SVG}
-                  <span>Mit <strong class="mono" data-sap-cost>${sapCost}</strong> Saphiren sofort abschließen</span>
-                </button>
-                <p class="info-line" style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">
-                  Wechsle oben auf eine andere Kaserne, um gleichzeitig weitere Truppentypen auszubilden oder aufzuwerten.
-                </p>
-              </div>
-            `;
-          } else {
-            const affordable = canAfford(cost);
-            const enabled = bLvl > 0 && affordable;
-            const btnLabel =
-              bLvl <= 0
-                ? 'Gebäude zuerst errichten'
-                : !affordable
-                ? 'Ressourcen fehlen'
-                : `${fmtNum(selected)}× ${def.name} (St. ${maxTier}) ausbilden (${fmtDuration(dur)})`;
-
-            const doubleBatch = Math.min(maxBatch, baseBatch * 2);
-
-            html += `
-              ${upgradeSectionHtml}
-              <div class="barracks-qty-card">
-                <div class="barracks-qty-head">
-                  <span class="barracks-qty-title">Neue ${def.name} ausbilden (${maxTierMeta.shortName} · ${maxTierMeta.title})</span>
-                  <span class="barracks-qty-hint" data-train-affordable-hint>${
-                    maxAff > 0 ? `Max. leistbar: ${fmtNum(maxAff)} / ${fmtNum(maxBatch)}` : `Max. Kapazität: ${fmtNum(maxBatch)}`
-                  }</span>
-                </div>
-                <div class="barracks-qty-controls">
-                  <input
-                    type="range"
-                    class="barracks-qty-slider"
-                    data-train-range="${troopType}"
-                    min="1"
-                    max="${maxBatch}"
-                    step="1"
-                    value="${selected}"
-                    aria-label="Anzahl ${def.name} für die Ausbildung"
-                    ${bLvl <= 0 ? 'disabled' : ''}
-                  />
-                  <input
-                    type="number"
-                    class="barracks-qty-input mono"
-                    data-train-input="${troopType}"
-                    min="1"
-                    max="${maxBatch}"
-                    step="1"
-                    inputmode="numeric"
-                    value="${selected}"
-                    aria-label="Menge ${def.name} eingeben"
-                    ${bLvl <= 0 ? 'disabled' : ''}
-                  />
-                </div>
-                <div class="barracks-qty-presets">
-                  <button type="button" class="barracks-preset-btn" data-train-preset="base" data-train-troop-target="${troopType}" ${bLvl <= 0 ? 'disabled' : ''}>Standard (${fmtNum(baseBatch)})</button>
-                  <button type="button" class="barracks-preset-btn" data-train-preset="double" data-train-troop-target="${troopType}" ${bLvl <= 0 ? 'disabled' : ''}>2× (${fmtNum(doubleBatch)})</button>
-                  <button type="button" class="barracks-preset-btn" data-train-preset="affordable" data-train-troop-target="${troopType}" ${bLvl <= 0 || maxAff <= 0 ? 'disabled' : ''}>${
-                    maxAff > 0 ? `Leistbar (${fmtNum(maxAff)})` : 'Leistbar (0)'
-                  }</button>
-                  <button type="button" class="barracks-preset-btn" data-train-preset="max" data-train-troop-target="${troopType}" ${bLvl <= 0 ? 'disabled' : ''}>Max (${fmtNum(maxBatch)})</button>
-                </div>
-                <div class="barracks-qty-summary" data-train-summary>+${fmtNum(selected * maxTierUnitPower)} Kampfkraft (St. ${maxTier}) · Dauer: ${fmtDuration(dur)}</div>
-              </div>
-              <div>
-                <p class="sheet-section-title" data-train-cost-title>Ausbildungskosten für ${fmtNum(selected)}× ${def.name} (St. ${maxTier} · ${fmtDuration(dur)})</p>
-                <div class="cost-grid">
-                  ${Object.entries(cost)
-                    .map(([res, amt]) => {
-                      const have = Math.floor(state.resources[res] || 0);
-                      return `
-                        <div class="cost-item ${have >= amt ? 'enough' : 'short'}" data-train-cost-item="${res}">
-                          <span>${RESOURCE_LABELS[res]}</span>
-                          <span class="cost-nums" data-train-cost-nums="${res}">${fmtNum(have)} / ${fmtNum(amt)}</span>
-                        </div>
-                      `;
-                    })
-                    .join('')}
-                </div>
-              </div>
-              <button class="btn-primary" data-train-troop="${troopType}" ${enabled ? '' : 'disabled'}>${btnLabel}</button>
-            `;
-          }
-
-          html += `</div>`;
-          return html;
         }
 
         function buildInfirmaryUnitSvg(troopKey) {
@@ -25691,6 +25592,13 @@ export function initGameRuntime(hooks = {}) {
             const clearSummonBtn = e.target.closest('[data-clear-summon]');
             if (clearSummonBtn) {
               lastSummonResults = [];
+              renderSheet();
+              return;
+            }
+            const barracksTabBtn = e.target.closest('[data-barracks-tab]');
+            if (barracksTabBtn) {
+              SoundFX.play('tap');
+              barracksTab = barracksTabBtn.dataset.barracksTab;
               renderSheet();
               return;
             }

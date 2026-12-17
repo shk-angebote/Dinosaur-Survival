@@ -1,0 +1,322 @@
+/*
+ * Kasernen-Fenster mit Reitern (17.12.2026): Bild und Kennzahlen oben, darunter
+ * Ausbilden / Aufwerten / Truppen. Aufbau in gameRuntime.js (buildBarracksTrainHTML).
+ */
+.bk-root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bk-root .barracks-parallel-chip {
+  align-items: center;
+  text-align: center;
+  padding: 6px 4px;
+}
+
+.bk-root .barracks-parallel-name {
+  font-size: 10.5px;
+}
+
+/* Kopf: Bild der Einheit und Kennzahlen */
+.bk-hero {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 4px 10px;
+  padding: 8px;
+  border-radius: 16px;
+  border: 1px solid rgba(245, 170, 60, 0.45);
+  background: radial-gradient(circle at 20% 15%, #5a3a26 0%, #1c130f 75%);
+  box-shadow: inset 0 1px 0 rgba(255, 226, 180, 0.18), 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+
+.bk-hero-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(255, 226, 180, 0.4);
+  background: rgba(0, 0, 0, 0.3);
+  color: #fdd9a0;
+  text-align: center;
+}
+
+.bk-hero-figure svg {
+  width: 40px;
+  height: 40px;
+}
+
+.bk-hero-figure span {
+  font-size: 9px;
+  color: var(--text-secondary);
+}
+
+.bk-hero-stats {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+}
+
+.bk-hero-stats div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 9px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.bk-hero-stats strong {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: #ffe2b0;
+}
+
+.bk-hero-name {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 13px;
+  color: #ffe2b0;
+}
+
+/* Reiter */
+.bk-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.bk-tab {
+  position: relative;
+  min-height: 34px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bk-tab.is-active {
+  background: linear-gradient(180deg, #f59e0b 0%, #c2570c 100%);
+  color: #fffaf0;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+
+.bk-tab-dot {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ef4444;
+}
+
+.bk-root .barracks-qty-card,
+.bk-root .barracks-active-card {
+  margin: 0;
+}
+
+/* Große Mengenzahl (antippen zum Eintippen) */
+.bk-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.bk-root .bk-amount-input {
+  width: 150px;
+  min-height: 38px;
+  font-size: 22px;
+}
+
+.bk-amount-hint {
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.bk-root .barracks-qty-slider {
+  flex: none;
+  width: 100%;
+  margin: 4px 0;
+}
+
+.bk-root .barracks-preset-btn {
+  min-height: 32px;
+  font-size: 11.5px;
+}
+
+.bk-root .barracks-qty-summary {
+  text-align: center;
+}
+
+.bk-note {
+  margin: 0;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+/* Kosten: vier Symbole in einer Reihe */
+.bk-costs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.bk-cost {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 2px 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  background: rgba(20, 17, 15, 0.8);
+}
+
+.bk-cost-icon {
+  width: 26px;
+  height: 26px;
+}
+
+.bk-cost strong {
+  font-size: 14px;
+  color: #86efac;
+}
+
+.bk-cost span {
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+.bk-cost.short {
+  border-color: rgba(248, 113, 113, 0.6);
+}
+
+.bk-cost.short strong {
+  color: #fca5a5;
+}
+
+/* Startknopf bleibt unten sichtbar */
+.bk-cta {
+  position: sticky;
+  bottom: -18px;
+  z-index: 2;
+  margin: 0 -4px -6px;
+  padding: 8px 4px 10px;
+  background: linear-gradient(180deg, rgba(24, 18, 15, 0) 0%, rgba(24, 18, 15, 0.96) 30%);
+}
+
+.bk-cta .btn-primary {
+  width: 100%;
+  min-height: 46px;
+  padding-left: 8px;
+  padding-right: 8px;
+  font-size: 12.5px;
+}
+
+.bk-root .barracks-qty-card {
+  gap: 8px;
+  padding: 10px;
+}
+
+.bk-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 16px;
+  border-radius: 14px;
+  background: rgba(20, 17, 15, 0.7);
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.bk-empty p {
+  margin: 0;
+}
+
+.bk-empty-icon {
+  width: 36px;
+  height: 36px;
+  opacity: 0.8;
+}
+
+/* Truppen-Liste */
+.bk-tiers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bk-tier {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(24, 20, 18, 0.8);
+}
+
+.bk-tier-roman {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1.5px solid var(--tier-col);
+  color: var(--tier-col);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bk-tier-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 12.5px;
+}
+
+.bk-tier-main span {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.bk-tier-count {
+  font-size: 14px;
+}
+
+.bk-tier.is-current {
+  border-color: var(--tier-col);
+  background: rgba(249, 115, 22, 0.14);
+}
+
+.bk-tier.is-locked {
+  opacity: 0.5;
+}
+
+.bk-root .barracks-upgrade-tier-pill {
+  gap: 8px;
+  min-height: 34px;
+}
