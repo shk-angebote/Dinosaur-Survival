@@ -4,8 +4,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { SITE_MODELS } from '../src/villageModels.ts';
 
-test('Holzfäller und Steinbruch: je sechs Stufen mit vorhandener Datei, werden nicht kleiner', () => {
-  assert.deepEqual(Object.keys(SITE_MODELS).sort(), ['lumber', 'quarry']);
+test('Wohnhaus, Holzfäller und Steinbruch: je sechs Stufen mit vorhandener Datei, werden nicht kleiner', () => {
+  assert.deepEqual(Object.keys(SITE_MODELS).sort(), ['hut', 'lumber', 'quarry']);
   for (const list of Object.values(SITE_MODELS)) {
     assert.equal(list.length, 6);
     for (let i = 0; i < 6; i++) {

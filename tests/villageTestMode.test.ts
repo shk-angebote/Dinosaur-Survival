@@ -8,7 +8,8 @@ const base = () => ({
   autoFeedActive: true,
   buildings: [
     { id: 'bonfire', level: 3, isBuilding: true },
-    { id: 'hut', level: 2 }
+    { id: 'hut', level: 2 },
+    { id: 'scout', level: 2 }
   ]
 });
 
@@ -17,12 +18,13 @@ test('Testwerte: ohne Auswahl bleibt der Schnappschuss derselbe', () => {
   assert.equal(applyVillageOverride(s, { level: null, fire: null }), s);
 });
 
-test('Testwerte: Stufe gilt nur für das Signalfeuer, das Original wird nicht verändert', () => {
+test('Testwerte: Stufe gilt nur für Gebäude mit 3D-Modell, das Original wird nicht verändert', () => {
   const s = base();
   const o = applyVillageOverride(s, { level: 20, fire: null });
   assert.equal(o.buildings[0].level, 20);
   assert.equal(o.buildings[0].isBuilding, false);
-  assert.equal(o.buildings[1].level, 2);
+  assert.equal(o.buildings[1].level, 20);
+  assert.equal(o.buildings[2].level, 2);
   assert.equal(s.buildings[0].level, 3, 'Original unverändert');
   assert.equal(o.ember, 55);
 });

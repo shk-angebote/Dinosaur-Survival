@@ -19,7 +19,7 @@ export const villageOverride: VillageOverride = { level: null, fire: null };
 export const VILLAGE_OVERRIDE_EVENT = 'ashvale-village-override';
 
 /** Gebäude mit 3D-Modellen, deren Stufe das Testfeld umstellt. */
-const TEST_BUILDINGS = ['bonfire', 'lumber', 'quarry'];
+const TEST_BUILDINGS = ['bonfire', 'hut', 'lumber', 'quarry'];
 
 export const TEST_LEVELS = [1, 5, 10, 15, 20, 25];
 

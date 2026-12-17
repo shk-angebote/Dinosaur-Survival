@@ -3197,7 +3197,7 @@ class Village3DController implements Village3DAPI {
       barricade: () => buildBarricade(mats)
     };
 
-    // Holzfäller und Steinbruch: 3D-Modell der Stufe, sonst die alten Formen als Notlauf
+    // Wohnhaus, Holzfäller und Steinbruch: 3D-Modell der Stufe, sonst die alten Formen als Notlauf
     const site = isSiteModelId(id) ? cloneSiteModel(id, epicTier) : null;
     const built = site
       ? { group: new THREE.Group().add(site.object), update: () => {} }

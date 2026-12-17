@@ -167,20 +167,21 @@ export function cloneBonfireModel(wantedTier: number): BonfireModelInstance | nu
 }
 
 /* ------------------------------------------------------------------ */
-/* Arbeitsplätze (Holzfäller, Steinbruch): gleiche Idee wie beim Signalfeuer, aber ohne Feuerstellen */
+/* Wohnhaus und Arbeitsplätze (Holzfäller, Steinbruch): gleiche Idee wie beim Signalfeuer, aber ohne Feuerstellen */
 
-export type SiteModelId = 'lumber' | 'quarry';
+export type SiteModelId = 'hut' | 'lumber' | 'quarry';
 
 const siteList = (id: SiteModelId): Array<{ file: string; scale: number }> =>
   [2.3, 2.4, 2.5, 2.6, 2.7, 2.8].map((scale, tier) => ({ file: `assets/models/village/${id}_t${tier}.glb`, scale }));
 
 export const SITE_MODELS: Record<SiteModelId, Array<{ file: string; scale: number }>> = {
+  hut: siteList('hut'),
   lumber: siteList('lumber'),
   quarry: siteList('quarry')
 };
 
 export function isSiteModelId(id: string): id is SiteModelId {
-  return id === 'lumber' || id === 'quarry';
+  return id === 'hut' || id === 'lumber' || id === 'quarry';
 }
 
 const siteTemplates = new Map<string, THREE.Object3D>();
