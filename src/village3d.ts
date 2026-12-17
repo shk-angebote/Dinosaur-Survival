@@ -2768,6 +2768,9 @@ function buildBarricade(mats: SharedMaterials): {
   };
 }
 
+/** So weit (Grundmaß) stehen Felsen und tote Bäume vom Dorf weg, damit die großen 3D-Gebäude Platz haben. */
+const RAND_WEITER = 3;
+
 function buildVolcanicEnvironment(
   scene: THREE.Object3D,
   mats: SharedMaterials,
@@ -2826,6 +2829,9 @@ function buildVolcanicEnvironment(
     lavaPools.push(fissure);
   }
 
+  // Felsen und tote Bäume am Rand dürfen in kein Gebäude ragen
+  const beruehrtGebaeude = (x: number, z: number, r: number) => spots.some((s) => Math.hypot(x - s.x, z - s.z) < s.radius + r);
+
   // Instanced jagged obsidian cliff rocks around perimeter
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x413935, roughness: 0.92, metalness: 0.06 });
@@ -2842,8 +2848,8 @@ function buildVolcanicEnvironment(
 
   for (let i = 0; i < rockCount; i++) {
     const angle = (i / rockCount) * Math.PI * 2 + (rand() - 0.5) * 0.14;
-    const distX = 20.4 + rand() * 8.5;
-    const distZ = 21.0 + rand() * 7.5;
+    const distX = RAND_WEITER + 20.4 + rand() * 6.0;
+    const distZ = RAND_WEITER + 21.0 + rand() * 5.0;
     const rx = Math.cos(angle) * distX;
     const rz = Math.sin(angle) * distZ;
     const sx = 1.1 + rand() * 2.2;
@@ -2852,8 +2858,8 @@ function buildVolcanicEnvironment(
     _dummy.position.set(rx, sy * 0.38, rz);
     _dummy.rotation.set(rand() * 0.4, rand() * Math.PI * 2, rand() * 0.4);
     _dummy.scale.set(sx, sy, sz);
-    // Platz für den Vulkan: dort stehende Randfelsen ausblenden
-    if (Math.hypot(rx - VOLCANO.x, rz - VOLCANO.z) < VOLCANO.radius + 2.5) _dummy.scale.setScalar(0);
+    // Platz für den Vulkan und die Gebäude: dort stehende Randfelsen ausblenden
+    if (Math.hypot(rx - VOLCANO.x, rz - VOLCANO.z) < VOLCANO.radius + 2.5 || beruehrtGebaeude(rx, rz, Math.max(sx, sz))) _dummy.scale.setScalar(0);
     _dummy.updateMatrix();
     rockInst.setMatrixAt(i, _dummy.matrix);
     _colorA.setRGB(0.24 + rand() * 0.14, 0.21 + rand() * 0.12, 0.19 + rand() * 0.11);
@@ -2895,12 +2901,13 @@ function buildVolcanicEnvironment(
   trunkInst.castShadow = true;
   for (let i = 0; i < treeCount; i++) {
     const a = (i / treeCount) * Math.PI * 2 + 0.25;
-    const rx = Math.cos(a) * (19.0 + rand() * 5.8);
-    const rz = Math.sin(a) * (19.8 + rand() * 5.2);
+    const rx = Math.cos(a) * (RAND_WEITER + 19.0 + rand() * 5.8);
+    const rz = Math.sin(a) * (RAND_WEITER + 19.8 + rand() * 5.2);
     const sc = 0.8 + rand() * 0.8;
     _dummy.position.set(rx, 0.85 * sc, rz);
     _dummy.rotation.set((rand() - 0.5) * 0.25, rand() * Math.PI * 2, (rand() - 0.5) * 0.25);
     _dummy.scale.set(sc, sc, sc);
+    if (beruehrtGebaeude(rx, rz, 0.5)) _dummy.scale.setScalar(0);
     _dummy.updateMatrix();
     trunkInst.setMatrixAt(i, _dummy.matrix);
   }
