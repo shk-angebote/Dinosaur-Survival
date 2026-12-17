@@ -1,3 +1,4 @@
+import { SHOP_FREE } from '../shared/offersCatalog';
 import { gameNow } from '../game/gameClock';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -202,7 +203,7 @@ export const SecondBuildQueueModal: React.FC<SecondBuildQueueModalProps> = ({
                   </h3>
                 </div>
                 <div className="rounded-lg border border-amber-400/60 bg-amber-950/70 px-2.5 py-1 font-mono text-xs font-black text-amber-200">
-                  3,49 €
+                  {SHOP_FREE ? t('offers.freeTag') : '3,49 €'}
                 </div>
               </div>
               <p className="mt-1.5 text-[11.5px] leading-relaxed text-stone-300">
@@ -213,7 +214,7 @@ export const SecondBuildQueueModal: React.FC<SecondBuildQueueModalProps> = ({
                 onClick={onOpenPermanentOffer}
                 className="mt-2.5 w-full rounded-xl border border-amber-300/75 bg-gradient-to-b from-amber-500 via-orange-600 to-amber-800 px-3 py-2.5 text-xs font-black tracking-wide text-amber-50 shadow-[inset_0_1px_0_rgba(254,243,199,0.4),0_6px_18px_rgba(234,88,12,0.35)] hover:from-amber-400 hover:to-orange-700 active:scale-[0.98] transition"
               >
-                {t('queue2.permTitle', undefined, 'Dauerhaft freischalten')} · 3,49 €
+                {t('queue2.permTitle', undefined, 'Dauerhaft freischalten')} · {SHOP_FREE ? t('offers.freeTag') : '3,49 €'}
               </button>
             </div>
           )}

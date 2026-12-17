@@ -13,6 +13,7 @@ import {
   markOffersCatalogSeen,
   OFFER_PACKAGES,
   SECOND_BUILD_QUEUE_OFFER_ID,
+  SHOP_FREE,
   OFFER_TABS,
   type OfferPackageDefinition,
   type OfferTabId,
@@ -479,7 +480,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                             ? t('offers.alreadyBought')
                             : !shopEnabled
                               ? t('offers.unavailable')
-                              : t('offers.buyBtn', { price: pkg.priceLabel })}
+                              : SHOP_FREE ? t('offers.freeBtn') : t('offers.buyBtn', { price: pkg.priceLabel })}
                         </button>
                       </div>
                     </article>
@@ -503,7 +504,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                   <div className="offers-confirm-head">
                     <span className="offers-confirm-kicker">{t('offers.confirmBadge')}</span>
                     <h3 className="offers-confirm-title">{confirmPkg.title}</h3>
-                    <div className="offers-confirm-price mono">{confirmPkg.priceLabel}</div>
+                    <div className="offers-confirm-price mono">{SHOP_FREE ? t('offers.freeTag') : confirmPkg.priceLabel}</div>
                   </div>
 
                   <p className="offers-confirm-notice">{t('offers.confirmSub')}</p>
@@ -577,7 +578,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
                       className="offers-confirm-submit"
                       onClick={handleConfirmPurchase}
                     >
-                      {t('offers.buyNowBtn', { price: confirmPkg.priceLabel })}
+                      {SHOP_FREE ? t('offers.freeBtn') : t('offers.buyNowBtn', { price: confirmPkg.priceLabel })}
                     </button>
                   </div>
                 </div>

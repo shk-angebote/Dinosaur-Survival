@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
+import 'd3-transition'; // sonst fehlt .transition() im Server-Build (Absturz im Eventfenster)
 import { useI18n } from '../shared/i18n';
 
 interface VolcanoStrengthChartProps {

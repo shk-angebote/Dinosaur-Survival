@@ -28,6 +28,9 @@ export interface OfferTabDefinition {
   accentColor: string;
 }
 
+/** Vorerst sind alle Angebote gratis (Entscheidung 17.12.2026). Auf `false` stellen, sobald es eine Bezahlung gibt. */
+export const SHOP_FREE: boolean = true;
+
 export interface OfferPackageDefinition {
   id: string;
   tab: OfferTabId;

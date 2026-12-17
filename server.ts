@@ -5,6 +5,7 @@
  * dauerhafte Welt-Speicherung und Echtzeit-WebSockets auf Port 3000.
  */
 
+import { SHOP_FREE } from './src/shared/offersCatalog';
 import { lossFactor, researchBonus } from './src/shared/researchTree.ts';
 import { rallyCapacity } from './src/shared/marchSize.ts';
 import http from 'http';
@@ -4255,7 +4256,7 @@ async function startServer() {
     alliance.tradePosts = closed.posts;
     creditPlayer(uid, closed.refund);
   };
-  const testShopAllowed = () => process.env.NODE_ENV !== 'production' || process.env.ENABLE_TEST_SHOP === 'true';
+  const testShopAllowed = () => SHOP_FREE || process.env.NODE_ENV !== 'production' || process.env.ENABLE_TEST_SHOP === 'true';
   const villageTile = (uid: string) => {
     const s = worldStore.settlements.get(uid);
     return { tileX: s?.tileX ?? INITIAL_SETTLEMENT_TILE_X, tileY: s?.tileY ?? INITIAL_SETTLEMENT_TILE_Y };

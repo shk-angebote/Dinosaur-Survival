@@ -133,6 +133,7 @@ import { MARCH_LINE_COLORS, marchLineSide } from '../shared/marchLineColors';
 import {
   hasPurchasedPermanentSecondBuildQueue,
   OFFER_PACKAGES,
+  SHOP_FREE,
 } from '../shared/offersCatalog';
 import {
   SUPPORTED_LANGUAGES,
@@ -21051,7 +21052,7 @@ export function initGameRuntime(hooks = {}) {
               if (canUnlockSecondQueueHere) {
                 html += `
                   <button type="button" class="sapphire-speedup-btn" style="margin-top:8px;" data-open-second-queue-modal="1">
-                    <span>${t('village.unlockSlot2', undefined, '2. Bauschleife freischalten')} (1.500 / 3,49 €)</span>
+                    <span>${t('village.unlockSlot2', undefined, '2. Bauschleife freischalten')} (1.500 / ${SHOP_FREE ? t('offers.freeTag') : '3,49 €'})</span>
                   </button>
                 `;
               }
