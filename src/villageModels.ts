@@ -167,9 +167,9 @@ export function cloneBonfireModel(wantedTier: number): BonfireModelInstance | nu
 }
 
 /* ------------------------------------------------------------------ */
-/* Wohnhaus und Arbeitsplätze (Jagdhütte, Holzfäller, Steinbruch): gleiche Idee wie beim Signalfeuer; Heldenhöhle, Wohnhaus, Jagdhütte und Marktplatz haben Feuerstellen */
+/* Wohnhaus und Arbeitsplätze (Jagdhütte, Holzfäller, Steinbruch): gleiche Idee wie beim Signalfeuer; Heldenhöhle, Wohnhaus, Jagdhütte, Marktplatz, Friedhof und Späherturm haben Feuerstellen */
 
-export type SiteModelId = 'hero_cave' | 'hunter' | 'hut' | 'lumber' | 'marketplace' | 'quarry';
+export type SiteModelId = 'graveyard' | 'hero_cave' | 'hunter' | 'hut' | 'lumber' | 'marketplace' | 'quarry' | 'scout' | 'warehouse';
 
 export interface SiteTierModel {
   file: string;
@@ -198,10 +198,21 @@ const HUNTER_FIRE_PITS: Array<Array<[number, number, number]>> = [
   [[0.112, 0.226, 0.162], [-0.256, 0.093, 0.558]]
 ];
 
+/** Feuerstellen der Friedhöfe je Ausbaustufe (Feuerschale in der Mitte, später Feuer im Vorhof und am Altar). */
+const GRAVEYARD_FIRE_PITS: Array<Array<[number, number, number]>> = [
+  [[-0.03, 0.122, 0.14]],
+  [[-0.03, 0.123, 0.14]],
+  [[-0.01, 0.242, 0.155]],
+  [[0.47, 0.177, 0.365], [0.095, 0.428, -0.21]],
+  [[0.47, 0.211, 0.33], [0.1, 0.433, -0.27]],
+  [[0.37, 0.07, 0.35]]
+];
+
 const siteList = (id: SiteModelId, pits: Array<Array<[number, number, number]>> = []): SiteTierModel[] =>
   [2.3, 2.4, 2.5, 2.6, 2.7, 2.8].map((scale, tier) => ({ file: `assets/models/village/${id}_t${tier}.glb`, scale, firePits: pits[tier] ?? [] }));
 
 export const SITE_MODELS: Record<SiteModelId, SiteTierModel[]> = {
+  graveyard: siteList('graveyard', GRAVEYARD_FIRE_PITS),
   // Ein Modell für alle Ausbaustufen; die Feuerschale steht rechts vor dem Eingang
   hero_cave: siteList('hero_cave', Array(6).fill([[0.46, 0.256, 0.22]])).map((d) => ({ ...d, file: 'assets/models/village/hero_cave.glb' })),
   hunter: siteList('hunter', HUNTER_FIRE_PITS),
@@ -209,11 +220,15 @@ export const SITE_MODELS: Record<SiteModelId, SiteTierModel[]> = {
   lumber: siteList('lumber'),
   // Ein Modell für alle Ausbaustufen; Feuerstelle mit Bratspieß im Hof; je eine Flamme links und rechts vom Spieß
   marketplace: siteList('marketplace', Array(6).fill([[0.33, 0.2, 0.25], [0.45, 0.2, 0.25]])).map((d) => ({ ...d, file: 'assets/models/village/marketplace.glb' })),
-  quarry: siteList('quarry')
+  quarry: siteList('quarry'),
+  // Ein Modell für alle Ausbaustufen; kleines Lagerfeuer im Hof
+  scout: siteList('scout', Array(6).fill([[-0.255, 0.168, 0.245]])).map((d) => ({ ...d, file: 'assets/models/village/scout.glb' })),
+  // Ein Modell für alle Ausbaustufen, ohne Feuer
+  warehouse: siteList('warehouse').map((d) => ({ ...d, file: 'assets/models/village/warehouse.glb' }))
 };
 
 export function isSiteModelId(id: string): id is SiteModelId {
-  return id === 'hero_cave' || id === 'hunter' || id === 'hut' || id === 'lumber' || id === 'marketplace' || id === 'quarry';
+  return id in SITE_MODELS;
 }
 
 const siteTemplates = new Map<string, THREE.Object3D>();

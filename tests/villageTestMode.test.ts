@@ -9,7 +9,7 @@ const base = () => ({
   buildings: [
     { id: 'bonfire', level: 3, isBuilding: true },
     { id: 'hut', level: 2 },
-    { id: 'scout', level: 2 }
+    { id: 'workshop', level: 2 }
   ]
 });
 

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { SITE_MODELS } from '../src/villageModels.ts';
 
 test('3D-Gebäude: je sechs Stufen mit vorhandener Datei, werden nicht kleiner', () => {
-  assert.deepEqual(Object.keys(SITE_MODELS).sort(), ['hero_cave', 'hunter', 'hut', 'lumber', 'marketplace', 'quarry']);
+  assert.deepEqual(Object.keys(SITE_MODELS).sort(), ['graveyard', 'hero_cave', 'hunter', 'hut', 'lumber', 'marketplace', 'quarry', 'scout', 'warehouse']);
   for (const list of Object.values(SITE_MODELS)) {
     assert.equal(list.length, 6);
     for (let i = 0; i < 6; i++) {
@@ -35,4 +35,17 @@ test('Heldenhöhle: ein Modell für alle Stufen, mit Feuerschale', () => {
 test('Marktplatz: ein Modell für alle Stufen, mit Feuerstelle', () => {
   assert.deepEqual([...new Set(SITE_MODELS.marketplace.map((d) => d.file))], ['assets/models/village/marketplace.glb']);
   for (const d of SITE_MODELS.marketplace) assert.equal(d.firePits.length, 2);
+});
+
+test('Friedhof: je Stufe eigene Datei mit Feuerstellen', () => {
+  assert.equal(new Set(SITE_MODELS.graveyard.map((d) => d.file)).size, 6);
+  assert.deepEqual(SITE_MODELS.graveyard.map((d) => d.firePits.length), [1, 1, 1, 2, 2, 1]);
+});
+
+test('Späherturm und Lagerhaus: ein Modell für alle Stufen, nur der Turm hat ein Feuer', () => {
+  for (const id of ['scout', 'warehouse'] as const) {
+    assert.deepEqual([...new Set(SITE_MODELS[id].map((d) => d.file))], [`assets/models/village/${id}.glb`]);
+  }
+  for (const d of SITE_MODELS.scout) assert.equal(d.firePits.length, 1);
+  for (const d of SITE_MODELS.warehouse) assert.equal(d.firePits.length, 0);
 });
