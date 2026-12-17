@@ -14,3 +14,11 @@ test('Wohnhaus, Holzfäller und Steinbruch: je sechs Stufen mit vorhandener Date
     }
   }
 });
+
+test('Feuerstellen: jedes Wohnhaus hat welche innerhalb des Modells, die Arbeitsplätze keine', () => {
+  for (const def of SITE_MODELS.hut) {
+    assert.ok(def.firePits.length >= 1);
+    for (const [x, y, z] of def.firePits) assert.ok(Math.abs(x) < 0.95 && Math.abs(z) < 0.95 && y > 0 && y < 0.5);
+  }
+  for (const def of [...SITE_MODELS.lumber, ...SITE_MODELS.quarry]) assert.equal(def.firePits.length, 0);
+});

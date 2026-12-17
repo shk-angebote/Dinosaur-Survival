@@ -167,15 +167,32 @@ export function cloneBonfireModel(wantedTier: number): BonfireModelInstance | nu
 }
 
 /* ------------------------------------------------------------------ */
-/* Wohnhaus und Arbeitsplätze (Holzfäller, Steinbruch): gleiche Idee wie beim Signalfeuer, aber ohne Feuerstellen */
+/* Wohnhaus und Arbeitsplätze (Holzfäller, Steinbruch): gleiche Idee wie beim Signalfeuer; nur das Wohnhaus hat Feuerstellen */
 
 export type SiteModelId = 'hut' | 'lumber' | 'quarry';
 
-const siteList = (id: SiteModelId): Array<{ file: string; scale: number }> =>
-  [2.3, 2.4, 2.5, 2.6, 2.7, 2.8].map((scale, tier) => ({ file: `assets/models/village/${id}_t${tier}.glb`, scale }));
+export interface SiteTierModel {
+  file: string;
+  scale: number;
+  /** Feuerstellen im Hof (Punkte x/y/z im Modellmaß, vor der Vergrößerung) */
+  firePits: Array<[number, number, number]>;
+}
 
-export const SITE_MODELS: Record<SiteModelId, Array<{ file: string; scale: number }>> = {
-  hut: siteList('hut'),
+/** Feuerstellen der Wohnhäuser je Ausbaustufe (aus der Draufsicht der Modelle ausgemessen). */
+const HUT_FIRE_PITS: Array<Array<[number, number, number]>> = [
+  [[-0.457, 0.113, 0.13], [0.071, 0.115, 0.405]],
+  [[-0.512, 0.122, 0.173], [0.04, 0.115, 0.405]],
+  [[-0.464, 0.119, 0.183], [0.09, 0.115, 0.395]],
+  [[-0.508, 0.119, 0.172]],
+  [[-0.348, 0.143, 0.33], [0.302, 0.143, 0.326]],
+  [[-0.32, 0.163, 0.41], [0.31, 0.167, 0.41]]
+];
+
+const siteList = (id: SiteModelId, pits: Array<Array<[number, number, number]>> = []): SiteTierModel[] =>
+  [2.3, 2.4, 2.5, 2.6, 2.7, 2.8].map((scale, tier) => ({ file: `assets/models/village/${id}_t${tier}.glb`, scale, firePits: pits[tier] ?? [] }));
+
+export const SITE_MODELS: Record<SiteModelId, SiteTierModel[]> = {
+  hut: siteList('hut', HUT_FIRE_PITS),
   lumber: siteList('lumber'),
   quarry: siteList('quarry')
 };
@@ -210,6 +227,9 @@ export function loadSiteTier(id: SiteModelId, tier: number): Promise<THREE.Objec
 export interface SiteModelInstance {
   object: THREE.Object3D;
   width: number;
+  /** Feuerstellen im Dorfmaß (schon vergrößert) */
+  firePits: Array<{ x: number; y: number; z: number }>;
+  flameScale: number;
 }
 
 /** Kopie für das Gebäude; `null`, solange nichts geladen oder der Schalter aus ist. */
@@ -221,5 +241,10 @@ export function cloneSiteModel(id: SiteModelId, wantedTier: number): SiteModelIn
   const def = SITE_MODELS[id][tier];
   const object = siteTemplates.get(`${id}:${tier}`)!.clone(true);
   object.scale.setScalar(def.scale);
-  return { object, width: 1.9 * def.scale };
+  return {
+    object,
+    width: 1.9 * def.scale,
+    firePits: def.firePits.map(([x, y, z]) => ({ x: x * def.scale, y: y * def.scale, z: z * def.scale })),
+    flameScale: 0.15 * (def.scale / 2.5)
+  };
 }

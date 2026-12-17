@@ -6,6 +6,7 @@ import {
   bonfireTierLoaded,
   cloneBonfireModel,
   cloneSiteModel,
+  type SiteModelInstance,
   isSiteModelId,
   loadBonfireTier,
   loadSiteTier,
@@ -1280,13 +1281,8 @@ function buildBonfire(mats: SharedMaterials, epicTier: number): {
   const smallFlames: THREE.Group[] = [];
   if (modelInst) {
     modelInst.smallBowls.forEach((bp, i) => {
-      const sf = new THREE.Group();
+      const sf = createPitFlame(fOutMat, fInMat);
       sf.position.set(bp.x, bp.y, bp.z);
-      const o = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.7, 7), fOutMat);
-      o.position.y = 0.7;
-      const c = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.05, 6), fInMat);
-      c.position.y = 0.45;
-      sf.add(o, c);
       sf.userData.phase = i * 1.7;
       group.add(sf);
       smallFlames.push(sf);
@@ -2944,6 +2940,45 @@ function buildVolcanicEnvironment(
   return { lavaPools, villagers };
 }
 
+/** Flamme für eine kleine Feuerstelle im Modell; Größe 1 = 1,7 hoch, deshalb stark verkleinert benutzen. */
+function createPitFlame(outer: THREE.Material, inner: THREE.Material): THREE.Group {
+  const g = new THREE.Group();
+  const o = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.7, 7), outer);
+  o.position.y = 0.7;
+  const c = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.05, 6), inner);
+  c.position.y = 0.45;
+  g.add(o, c);
+  return g;
+}
+
+/** Gebäude als 3D-Modell; in den Feuerstellen (Wohnhaus) brennen kleine Flammen. */
+function buildSiteModel(mats: SharedMaterials, site: SiteModelInstance) {
+  const group = new THREE.Group().add(site.object);
+  // Dunkler als die Grundfarben, wie beim Signalfeuer
+  const outer = mats.flameOuter.clone();
+  const inner = mats.flameInner.clone();
+  outer.emissiveIntensity = 1.2;
+  inner.emissiveIntensity = 1.5;
+  const flames = site.firePits.map((p) => {
+    const f = createPitFlame(outer, inner);
+    f.position.set(p.x, p.y, p.z);
+    f.scale.setScalar(site.flameScale);
+    group.add(f);
+    return f;
+  });
+  return {
+    group,
+    update: (t: number) => {
+      flames.forEach((f, i) => {
+        const ph = i * 1.7;
+        const fl = 0.88 + Math.sin(t * 9.5 + ph) * 0.1 + Math.sin(t * 15.3 + ph * 2) * 0.06;
+        f.scale.y = site.flameScale * fl;
+        f.rotation.y = t * 1.2 + ph;
+      });
+    }
+  };
+}
+
 class Village3DController implements Village3DAPI {
   private mountEl: HTMLElement | null = null;
   private labelLayerEl: HTMLElement | null = null;
@@ -3199,9 +3234,7 @@ class Village3DController implements Village3DAPI {
 
     // Wohnhaus, Holzfäller und Steinbruch: 3D-Modell der Stufe, sonst die alten Formen als Notlauf
     const site = isSiteModelId(id) ? cloneSiteModel(id, epicTier) : null;
-    const built = site
-      ? { group: new THREE.Group().add(site.object), update: () => {} }
-      : builders[id]();
+    const built = site ? buildSiteModel(mats, site) : builders[id]();
     // Das Signalfeuer-Modell bringt seine Details selbst mit, die Zusatzringe der Ausbaustufen passen nicht dazu
     const hasModel = site !== null || (id === 'bonfire' && cloneBonfireModel(epicTier) !== null);
     const epicUpgrade = hasModel ? { tiers: [] as THREE.Group[], update: () => {} } : buildEpicUpgradeRig(id, lay, mats);
