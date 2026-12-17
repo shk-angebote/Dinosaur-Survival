@@ -2,6 +2,17 @@
 
 **Stand 16.12.2026:** Das Spiel ist erreichbar unter https://play.dinosurvival.dpdns.org. Beim Prüfen lieferte der Server die neuen 3D-Dateien (z. B. `/assets/models/village/bonfire_A.glb`) noch nicht aus, sondern die Startseite: Die Seite dort ist also älter als der Stand auf `alpha-0.1`. Zum Aktualisieren der Abschnitt "Update einspielen" weiter unten.
 
+## So ist der Server eingerichtet (17.12.2026)
+
+- vServer (Prepaid, Standort Offenbach), Ubuntu 24.04, 4 Kerne, 4 GB RAM, 50 GB. Laufzeit im Auge behalten.
+- Node 24, Caddy 2.6.2, Firewall `ufw` (nur SSH, 80, 443). Spiel unter `/opt/ashvale/app` (Branch `alpha-0.1`),
+  Dienst `ashvale`, Geheimnis in `/etc/ashvale.env`.
+- Adresse `play.dinosurvival.dpdns.org` (DNS bei DigitalPlat, A-Eintrag `play`), Ersatz ist der Hostname des Anbieters.
+  Beide stehen in `/etc/caddy/Caddyfile`. `dinosurvival.dpdns.org` (alte Live-Seite) ist unverändert.
+- Firebase (Projekt `nice-symbol-kflln`): Die Adresse ist unter Authorized domains eingetragen, Google ist aktiviert.
+  Anmeldung geht am PC und in Safari.
+- **Offen:** Vom iPhone-Home-Bildschirm gestartet, schlägt die Google-Anmeldung fehl ("The requested action is invalid").
+
 ## Empfehlung
 
 Alles auf **einem** vServer bei ZAP-Hosting: Der Server liefert Spielseite, API und WebSocket unter einer Adresse. Davor sitzt
