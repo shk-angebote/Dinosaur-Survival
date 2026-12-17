@@ -2,7 +2,7 @@
  * Besondere Marschfiguren auf der Weltkarte (nur Darstellung, eigene Modelle):
  * - Dinoschwärme: drei rote Drachen (art/red_dragon/red_dragon.blend)
  * - Feuerfürst: gepanzerter Reiter auf Magmadrache, für seine Regierungszeit (art/fire_lord/fire_lord.blend)
- * - Säbelzahn-Kriegsrudel: drei gepanzerte Säbelzahntiger (art/sabertooth/sabertooth.blend)
+ * - Säbelzahn-Kriegsrudel: drei gepanzerte Säbelzahntiger (Meshy-Modell mit Laufbewegung)
  * - Weihnachtsraptor mit Mütze, Schal, Lichterkette und Geschenk (art/xmas_raptor/xmas_raptor.blend)
  */
 import * as THREE from 'three';
@@ -43,7 +43,7 @@ export const MARCH_CREATURES = {
   sabertooth_pack: {
     url: '/assets/models/sabertooth.glb',
     clip: 'Run',
-    scale: 0.75,
+    scale: 2,
     shadowRadius: 1,
     // Leittier vorn, zwei Begleiter dahinter
     spots: [

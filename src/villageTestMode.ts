@@ -18,6 +18,9 @@ export const villageOverride: VillageOverride = { level: null, fire: null };
 /** Wird nach jedem Klick im Testfeld am Fenster ausgelöst (die Weltkarte zeichnet dann neu). */
 export const VILLAGE_OVERRIDE_EVENT = 'ashvale-village-override';
 
+/** Gebäude mit 3D-Modellen, deren Stufe das Testfeld umstellt. */
+const TEST_BUILDINGS = ['bonfire', 'lumber', 'quarry'];
+
 export const TEST_LEVELS = [1, 5, 10, 15, 20, 25];
 
 interface SnapshotLike {
@@ -32,10 +35,9 @@ export function applyVillageOverride<T extends SnapshotLike>(snap: T, o: Village
   if (o.level === null && o.fire === null) return snap;
   const out = { ...snap, buildings: snap.buildings.map((b) => ({ ...b })) } as T;
   if (o.level !== null) {
-    const b = out.buildings.find((x) => x.id === 'bonfire');
-    if (b) {
-      b.level = o.level;
-      b.isBuilding = false;
+    for (const b of out.buildings) {
+      if (!TEST_BUILDINGS.includes(b.id)) continue;
+      Object.assign(b, { level: o.level, isBuilding: false, isLocked: false, isVisible: true });
     }
   }
   if (o.fire === 'aus') {
@@ -85,7 +87,7 @@ export function mountVillageTestPanel(onChange: () => void): void {
     group.appendChild(b);
   };
   const title = document.createElement('div');
-  title.textContent = 'Signalfeuer testen';
+  title.textContent = '3D-Modelle testen';
   title.style.cssText = 'font-weight:700;margin-bottom:2px;';
   const lv = document.createElement('div');
   lv.append('Stufe:');

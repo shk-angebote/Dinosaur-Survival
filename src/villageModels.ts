@@ -87,6 +87,27 @@ export function bonfireTierLoaded(tier: number): boolean {
   return templates.has(tier);
 }
 
+async function loadModelFile(file: string): Promise<THREE.Object3D | null> {
+  const loader = new GLTFLoader();
+  for (const prefix of ['./', '/']) {
+    try {
+      const gltf = await loader.loadAsync(prefix + file);
+      gltf.scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        m.castShadow = true;
+        m.receiveShadow = true;
+        const mat = m.material as THREE.MeshStandardMaterial;
+        if (mat.map) mat.map.anisotropy = 4;
+      });
+      return gltf.scene;
+    } catch {
+      // nächsten Pfad versuchen
+    }
+  }
+  return null;
+}
+
 export function loadBonfireTier(tier: number): Promise<THREE.Object3D | null> {
   const def = BONFIRE_TIER_MODELS[tier];
   if (!def) return Promise.resolve(null);
@@ -94,28 +115,11 @@ export function loadBonfireTier(tier: number): Promise<THREE.Object3D | null> {
   if (have) return Promise.resolve(have);
   let p = loading.get(tier);
   if (!p) {
-    p = (async () => {
-      const loader = new GLTFLoader();
-      for (const prefix of ['./', '/']) {
-        try {
-          const gltf = await loader.loadAsync(prefix + def.file);
-          gltf.scene.traverse((o) => {
-            const m = o as THREE.Mesh;
-            if (!m.isMesh) return;
-            m.castShadow = true;
-            m.receiveShadow = true;
-            const mat = m.material as THREE.MeshStandardMaterial;
-            if (mat.map) mat.map.anisotropy = 4;
-          });
-          templates.set(tier, gltf.scene);
-          return gltf.scene;
-        } catch {
-          // nächsten Pfad versuchen
-        }
-      }
-      loading.delete(tier); // später noch einmal versuchen dürfen
-      return null;
-    })();
+    p = loadModelFile(def.file).then((obj) => {
+      if (obj) templates.set(tier, obj);
+      else loading.delete(tier); // später noch einmal versuchen dürfen
+      return obj;
+    });
     loading.set(tier, p);
   }
   return p;
@@ -160,4 +164,61 @@ export function cloneBonfireModel(wantedTier: number): BonfireModelInstance | nu
     smallBowls: def.smallBowls.map(([x, y, z]) => ({ x: x * def.scale, y: y * def.scale, z: z * def.scale })),
     smallFlameScale: 0.25 * (def.scale / 3.5)
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Arbeitsplätze (Holzfäller, Steinbruch): gleiche Idee wie beim Signalfeuer, aber ohne Feuerstellen */
+
+export type SiteModelId = 'lumber' | 'quarry';
+
+const siteList = (id: SiteModelId): Array<{ file: string; scale: number }> =>
+  [2.3, 2.4, 2.5, 2.6, 2.7, 2.8].map((scale, tier) => ({ file: `assets/models/village/${id}_t${tier}.glb`, scale }));
+
+export const SITE_MODELS: Record<SiteModelId, Array<{ file: string; scale: number }>> = {
+  lumber: siteList('lumber'),
+  quarry: siteList('quarry')
+};
+
+export function isSiteModelId(id: string): id is SiteModelId {
+  return id === 'lumber' || id === 'quarry';
+}
+
+const siteTemplates = new Map<string, THREE.Object3D>();
+const siteLoading = new Map<string, Promise<THREE.Object3D | null>>();
+
+export function siteTierLoaded(id: SiteModelId, tier: number): boolean {
+  return siteTemplates.has(`${id}:${tier}`);
+}
+
+export function loadSiteTier(id: SiteModelId, tier: number): Promise<THREE.Object3D | null> {
+  const def = SITE_MODELS[id][tier];
+  if (!def) return Promise.resolve(null);
+  const key = `${id}:${tier}`;
+  let p = siteLoading.get(key);
+  if (!p) {
+    p = loadModelFile(def.file).then((obj) => {
+      if (obj) siteTemplates.set(key, obj);
+      else siteLoading.delete(key); // später noch einmal versuchen dürfen
+      return obj;
+    });
+    siteLoading.set(key, p);
+  }
+  return p;
+}
+
+export interface SiteModelInstance {
+  object: THREE.Object3D;
+  width: number;
+}
+
+/** Kopie für das Gebäude; `null`, solange nichts geladen oder der Schalter aus ist. */
+export function cloneSiteModel(id: SiteModelId, wantedTier: number): SiteModelInstance | null {
+  if (!villageModelsEnabled()) return null;
+  const loaded = new Set([0, 1, 2, 3, 4, 5].filter((t) => siteTierLoaded(id, t)));
+  const tier = pickLoadedTier(wantedTier, loaded);
+  if (tier === null) return null;
+  const def = SITE_MODELS[id][tier];
+  const object = siteTemplates.get(`${id}:${tier}`)!.clone(true);
+  object.scale.setScalar(def.scale);
+  return { object, width: 1.9 * def.scale };
 }

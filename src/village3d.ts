@@ -2,7 +2,17 @@ import * as THREE from 'three';
 import { buildGrassTufts, createGroundTexture, type GroundSpot } from './villageGround';
 import { createFireEffects } from './villageFire';
 import { applyVillageOverride, mountVillageTestPanel, villageOverride, villageTestModeRequested } from './villageTestMode';
-import { bonfireTierLoaded, cloneBonfireModel, loadBonfireTier, villageModelsEnabled } from './villageModels';
+import {
+  bonfireTierLoaded,
+  cloneBonfireModel,
+  cloneSiteModel,
+  isSiteModelId,
+  loadBonfireTier,
+  loadSiteTier,
+  siteTierLoaded,
+  villageModelsEnabled,
+  type SiteModelId
+} from './villageModels';
 import { VOLCANO, buildVillageScenery } from './villageScenery';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { getSettlementSkinById, normalizeSettlementSkinId } from './shared/settlementSkins';
@@ -3169,9 +3179,13 @@ class Village3DController implements Village3DAPI {
       barricade: () => buildBarricade(mats)
     };
 
-    const built = builders[id]();
+    // Holzfäller und Steinbruch: 3D-Modell der Stufe, sonst die alten Formen als Notlauf
+    const site = isSiteModelId(id) ? cloneSiteModel(id, epicTier) : null;
+    const built = site
+      ? { group: new THREE.Group().add(site.object), update: () => {} }
+      : builders[id]();
     // Das Signalfeuer-Modell bringt seine Details selbst mit, die Zusatzringe der Ausbaustufen passen nicht dazu
-    const hasModel = id === 'bonfire' && cloneBonfireModel(epicTier) !== null;
+    const hasModel = site !== null || (id === 'bonfire' && cloneBonfireModel(epicTier) !== null);
     const epicUpgrade = hasModel ? { tiers: [] as THREE.Group[], update: () => {} } : buildEpicUpgradeRig(id, lay, mats);
     for (let ti = 0; ti < epicUpgrade.tiers.length; ti++) {
       const tg = epicUpgrade.tiers[ti];
@@ -3367,6 +3381,10 @@ class Village3DController implements Village3DAPI {
       }
       if (b.id === 'bonfire') this.fitBonfireToModel(rig);
       if (b.id === 'bonfire' && isBuilt) this.ensureBonfireTier(epicTier);
+      if (isSiteModelId(b.id)) {
+        this.fitSiteToModel(b.id, rig);
+        if (isBuilt) this.ensureSiteTier(b.id, epicTier);
+      }
 
       const replaceWithCustomSkin = b.id === 'bonfire' && hasCustomBonfireSkin && isBuilt;
       const lockedPadGroup = (rig.root.userData.lockedPad as THREE.Group | null) || null;
@@ -3466,22 +3484,39 @@ class Village3DController implements Village3DAPI {
     if (!villageModelsEnabled() || bonfireTierLoaded(tier)) return;
     void loadBonfireTier(tier).then((m) => {
       const rig = this.rigs.get('bonfire');
-      if (m && this.initialized && rig && rig.currentEpicTier === tier) this.rebuildBonfireWithModel();
+      if (m && this.initialized && rig && rig.currentEpicTier === tier) this.rebuildWithModel('bonfire');
     });
   }
 
-  /** Tauscht das Signalfeuer gegen die gerade passende Fassung (Modell oder Formen), gleiche Stelle wie der Stufenwechsel. */
-  private rebuildBonfireWithModel(): void {
-    const rig = this.rigs.get('bonfire');
+  private ensureSiteTier(id: SiteModelId, tier: number): void {
+    if (!villageModelsEnabled() || siteTierLoaded(id, tier)) return;
+    void loadSiteTier(id, tier).then((m) => {
+      const rig = this.rigs.get(id);
+      if (m && this.initialized && rig && rig.currentEpicTier === tier) this.rebuildWithModel(id);
+    });
+  }
+
+  /** Klickfläche und Beschriftung an das breitere Modell anpassen. */
+  private fitSiteToModel(id: SiteModelId, rig: BuildingRig): void {
+    const lay = BUILDING_LAYOUTS[id];
+    const inst = cloneSiteModel(id, rig.currentEpicTier);
+    const k = inst ? Math.max(1, (inst.width * 0.46) / (lay.radius * 0.96)) : 1;
+    rig.hitMesh.scale.set(k, 1, k);
+    rig.labelAnchor.z = lay.z + (inst ? Math.max(lay.labelOffsetZ, inst.width * 0.5 * 0.85) : lay.labelOffsetZ);
+  }
+
+  /** Tauscht ein Gebäude gegen die gerade passende Fassung (Modell oder Formen), gleiche Stelle wie der Stufenwechsel. */
+  private rebuildWithModel(id: BuildingId): void {
+    const rig = this.rigs.get(id);
     if (!rig || !this.sharedMats) return;
     rig.root.remove(rig.builtGroup);
-    const swapped = this.buildBuildingVariantForTier('bonfire', rig.currentEpicTier);
+    const swapped = this.buildBuildingVariantForTier(id, rig.currentEpicTier);
     rig.root.add(swapped.group);
     rig.builtGroup = swapped.group;
     rig.epicTiers = swapped.epicTiers;
     rig.builtUpdate = swapped.builtUpdate;
     rig.epicUpdate = swapped.epicUpdate;
-    this.fitBonfireToModel(rig);
+    if (id === 'bonfire') this.fitBonfireToModel(rig);
     this.syncState(this.rawSnapshot ?? this.lastSnapshot);
   }
 
