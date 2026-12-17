@@ -44,10 +44,12 @@ export function isTroopType(x: unknown): x is TroopType {
 /** Boni aus dem Siedlungsbaum (Ausbildung). */
 const forResearch = (completed: readonly string[]) => researchBonus((id) => completed.includes(id));
 
+/** Kasernenstufe, ab der die Truppenstufe 1 bis 8 freigeschaltet ist (gleichmäßig auf 25 Stufen verteilt). */
+export const TROOP_TIER_LEVELS = [1, 4, 8, 11, 15, 18, 22, 25] as const;
+
 export function getMaxUnlockedTroopTier(bLvl: number): number {
   const lvl = Math.max(0, Math.floor(Number(bLvl || 0)));
-  if (lvl <= 1) return 1;
-  return Math.max(1, Math.min(8, lvl));
+  return Math.max(1, TROOP_TIER_LEVELS.filter((need) => lvl >= need).length);
 }
 
 function baseBatchSize(troopType: TroopType, bLvl: number): number {

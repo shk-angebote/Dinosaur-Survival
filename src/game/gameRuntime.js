@@ -285,7 +285,6 @@ export function initGameRuntime(hooks = {}) {
             title: 'Frischling',
             name: 'Stufe 1 · Kat. I (Frischling)',
             shortName: 'St. 1 (Kat. I)',
-            reqBuildingLevel: 1,
             color: '#a8a29e'
           },
           {
@@ -294,7 +293,6 @@ export function initGameRuntime(hooks = {}) {
             title: 'Stammeskrieger',
             name: 'Stufe 2 · Kat. II (Stammeskrieger)',
             shortName: 'St. 2 (Kat. II)',
-            reqBuildingLevel: 2,
             color: '#86efac'
           },
           {
@@ -303,7 +301,6 @@ export function initGameRuntime(hooks = {}) {
             title: 'Knochenbrecher',
             name: 'Stufe 3 · Kat. III (Knochenbrecher)',
             shortName: 'St. 3 (Kat. III)',
-            reqBuildingLevel: 3,
             color: '#4ade80'
           },
           {
@@ -312,7 +309,6 @@ export function initGameRuntime(hooks = {}) {
             title: 'Basalt-Wächter',
             name: 'Stufe 4 · Kat. IV (Basalt-Wächter)',
             shortName: 'St. 4 (Kat. IV)',
-            reqBuildingLevel: 4,
             color: '#38bdf8'
           },
           {
@@ -321,7 +317,6 @@ export function initGameRuntime(hooks = {}) {
             title: 'Obsidian-Garde',
             name: 'Stufe 5 · Kat. V (Obsidian-Garde)',
             shortName: 'St. 5 (Kat. V)',
-            reqBuildingLevel: 5,
             color: '#818cf8'
           },
           {
@@ -330,7 +325,6 @@ export function initGameRuntime(hooks = {}) {
             title: 'Glut-Veteran',
             name: 'Stufe 6 · Kat. VI (Glut-Veteran)',
             shortName: 'St. 6 (Kat. VI)',
-            reqBuildingLevel: 6,
             color: '#c084fc'
           },
           {
@@ -339,7 +333,6 @@ export function initGameRuntime(hooks = {}) {
             title: 'Kaldera-Champion',
             name: 'Stufe 7 · Kat. VII (Kaldera-Champion)',
             shortName: 'St. 7 (Kat. VII)',
-            reqBuildingLevel: 7,
             color: '#fb923c'
           },
           {
@@ -348,11 +341,10 @@ export function initGameRuntime(hooks = {}) {
             title: 'Urzeit-Elite',
             name: 'Stufe 8 · Kat. VIII (Urzeit-Elite)',
             shortName: 'St. 8 (Kat. VIII)',
-            reqBuildingLevel: 8,
             color: '#fbbf24'
           }
         ];
-        for (const td of TROOP_TIER_DEFS) Object.assign(td, TROOP_TIER_RULES[td.tier]);
+        for (const td of TROOP_TIER_DEFS) Object.assign(td, TROOP_TIER_RULES[td.tier], { reqBuildingLevel: TroopRules.TROOP_TIER_LEVELS[td.tier - 1] });
 
 
         const TROOP_TIER_MAP = Object.fromEntries(TROOP_TIER_DEFS.map((t) => [t.tier, t]));
@@ -14878,7 +14870,7 @@ export function initGameRuntime(hooks = {}) {
           const def = TROOP_DEFS[troopType];
           const tiers = ensureTroopTiers()[troopType] || {};
           if (maxTier <= 1) {
-            return `<div class="bk-empty">${gameIcon('upgrade', 'bk-empty-icon')}<p>Aufwerten gibt es ab Gebäudestufe 2.</p></div>`;
+            return `<div class="bk-empty">${gameIcon('upgrade', 'bk-empty-icon')}<p>Aufwerten gibt es ab Gebäudestufe ${TroopRules.TROOP_TIER_LEVELS[1]}.</p></div>`;
           }
           const sources = upgradeSources(tiers, maxTier);
           const maxTierMeta = TROOP_TIER_MAP[maxTier];

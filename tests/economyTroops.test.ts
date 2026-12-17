@@ -19,7 +19,7 @@ const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
 const UID = 'guest_truppen1';
 
 const tiers = (a: Record<number, number> = {}) => ({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, ...a });
-function blob(over: Record<string, unknown> = {}, lvl = 3) {
+function blob(over: Record<string, unknown> = {}, lvl = 8) {
   return {
     resources: { meat: 50000, wood: 50000, stone: 50000, fur: 50000 },
     ember: 80,
@@ -41,7 +41,8 @@ function blob(over: Record<string, unknown> = {}, lvl = 3) {
     ...over,
   };
 }
-function first(over: Record<string, unknown> = {}, lvl = 3): EconomyLedgerDTO {
+// Kaserne 8 bildet Truppenstufe 3 aus
+function first(over: Record<string, unknown> = {}, lvl = 8): EconomyLedgerDTO {
   const r: any = reconcileEconomy(undefined, blob(over, lvl), [], UID, T0, { authoritative: true });
   assert.ok(r.ok);
   return r.ledger;
@@ -56,8 +57,8 @@ const tiersOf = (a: any) => (Object.fromEntries(Object.entries(a).map(([k, v]: a
 
 test('Regeln: Kosten und Dauer wie im Spiel', () => {
   assert.equal(getMaxUnlockedTroopTier(0), 1);
-  assert.equal(getMaxUnlockedTroopTier(3), 3);
-  assert.equal(getMaxUnlockedTroopTier(20), 8);
+  assert.equal(getMaxUnlockedTroopTier(8), 3);
+  assert.equal(getMaxUnlockedTroopTier(25), 8);
   assert.deepEqual(getTroopTrainingCost('slinger', 60, 1), { meat: 48, wood: 38, stone: 32 });
   assert.equal(getTroopTrainingDurationSec('slinger', 60, 1), 270);
   assert.equal(getTroopTrainingDurationSec('slinger', 1, 1), 10);
@@ -115,14 +116,14 @@ test('troop_train: Kosten, Dauer, Menge nach Serverregeln; ein Auftrag pro Kaser
   const l = first();
   const r = cmd(l, { type: 'troop_train', troopType: 'slinger', count: 60 });
   assert.equal(r.response.ok, true);
-  const dur = getTroopTrainingDurationSec('slinger', 60, 3);
+  const dur = getTroopTrainingDurationSec('slinger', 60, 8);
   assert.equal(r.ledger.troops.jobs.slinger.endsAt, T0 + 1000 + dur * 1000);
   assert.equal(r.ledger.troops.jobs.slinger.toTier, 3);
-  const cost = getTroopTrainingCost('slinger', 60, 3);
+  const cost = getTroopTrainingCost('slinger', 60, 8);
   assert.equal(Math.round(l.resources.meat - r.ledger.resources.meat), cost.meat);
   assert.equal(cmd(r.ledger, { type: 'troop_train', troopType: 'slinger', count: 5 }).response.code, 'busy');
   const huge = cmd(l, { type: 'troop_train', troopType: 'clubman', count: 9_999_999 });
-  assert.equal(huge.response.trainedCount, getTroopMaxBatchSize('clubman', 3));
+  assert.equal(huge.response.trainedCount, getTroopMaxBatchSize('clubman', 8));
 });
 
 test('troop_train: Ablehnungen', () => {

@@ -45,7 +45,7 @@ import {
 } from '../shared/researchRules.ts';
 import {
   TROOP_TYPES,
-  getMaxUnlockedTroopTier,
+  getMaxUnlockedTroopTier, TROOP_TIER_LEVELS,
   getTroopMaxBatchSize,
   getTroopTrainingCost,
   getTroopTrainingDurationSec,
@@ -676,7 +676,7 @@ function runEconomyCommand(
         const dur = getTroopTrainingDurationSec(type, count, bLvl, techs);
         job = { troopType: type, count, mode: 'train', toTier: maxTier, startedAt: nowMs, endsAt: nowMs + dur * 1000 };
       } else {
-        if (maxTier <= 1) return reject(ledger, completed, nowMs, 'no_upgrade', 'Aufwerten erst ab Kaserne Stufe 2.');
+        if (maxTier <= 1) return reject(ledger, completed, nowMs, 'no_upgrade', `Aufwerten erst ab Kaserne Stufe ${TROOP_TIER_LEVELS[1]}.`);
         fromTier = Math.floor(Number(command.fromTier));
         if (!(fromTier >= 1 && fromTier < maxTier)) return reject(ledger, completed, nowMs, 'invalid_tier', 'Ungültige Ausgangsstufe.');
         const avail = troops.tiers[type][fromTier] || 0;
