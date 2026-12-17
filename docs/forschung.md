@@ -2,7 +2,7 @@
 
 Drei Reiter im Schamanenzelt: **Siedlung, Schlacht, Wirtschaft**. Mischung aus Stufenforschungen
 (5 Stufen) und großen Einzelforschungen. Es läuft immer nur eine Forschung gleichzeitig.
-Grundzeit aller Bäume zusammen rund 13 Monate, mit Schamanen, Helden, VIP und „Forscherwissen“
+Grundzeit aller Bäume zusammen rund 13,5 Monate, mit Schamanen, Helden, VIP und „Forscherwissen“
 etwa 5–6 Monate, Beschleuniger und Saphire verkürzen zusätzlich.
 
 ## Stufen (für jede Stufenforschung gleich)
@@ -70,6 +70,17 @@ Sammelstellen, Vulkan (jede Seite nach ihren eigenen Forschungen) und Rallyes (j
 Marschtempo gilt für Jagd, Sammeln, Expedition und den Weg zum Boss.
 Die angezeigte Stammes-Kampfkraft oben im Bild ändert sich dadurch nicht.
 
+## Nachtrag 17.12.2026: vier weitere Stufenforschungen
+
+| Forschung | Baum | Wirkung je Stufe |
+|---|---|---|
+| Baumeister | Siedlung | +5 % Bautempo (wird zum VIP-Bonus addiert) |
+| Totemkunde | Siedlung | +10 % Wiederbelebte je Schamanen-Totem |
+| Spurenleser | Schlacht | +5 % Rohstoffe aus der Dinojagd (nicht Gegenstände, nicht Rallye-Bosse) |
+| Kundschafter | Wirtschaft | +6 % Rohstoffe aus Expeditionen |
+
+Kosten, Zeiten, Zelt-Stufen und Asche wie oben. Keine Vorbedingung.
+
 ## Vulkanasche (ergänzt 14.12.2026)
 
 Zweiter Preis der Forschung (`src/shared/volcanicAsh.ts`). Liegt als Gegenstand im Rucksack, nicht handelbar.
@@ -78,10 +89,10 @@ Zweiter Preis der Forschung (`src/shared/volcanicAsh.ts`). Liegt als Gegenstand 
 |---|---|---|---|---|---|---|
 | Asche | 0 | 5 | 15 | 40 | 80 | 300 |
 
-Zusammen 4.600. Die sieben alten Forschungen kosten keine Asche.
+Zusammen 5.160. Die sieben alten Forschungen kosten keine Asche.
 
 **Quellen:** Auto-Idle der Erkundung (0,3 + 0,006 je besiegter Stufe pro Stunde, höchstens 12 Stunden,
 angefangene Asche bleibt stehen) und Expeditionen (Raptorennest 15 % auf 1, Mammutfriedhof 50 % auf 1,
 Obsidiankrater 2; höchstens 15 pro Tag, Überschuss verfällt, Tageswechsel 00:00 UTC).
 
-Schätzung: normales Spielen rund 20 Asche am Tag, alle Bäume in etwa 8 Monaten.
+Schätzung: normales Spielen rund 20 Asche am Tag, alle Bäume in etwa 9 Monaten.

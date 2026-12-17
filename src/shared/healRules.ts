@@ -43,7 +43,8 @@ export function calcHerbal(totalCount: number, baseDurationMs: number) {
 }
 
 /** Wie viele Gefallene ein Schamanen-Totem je Friedhofsstufe wiederbelebt. */
-export function graveyardRevivePerTotem(level: number): number {
+export function graveyardRevivePerTotem(level: number, reviveBonus = 0): number {
+  if (reviveBonus > 0) return Math.floor(graveyardRevivePerTotem(level) * (1 + reviveBonus));
   const l = Math.floor(Number(level) || 0);
   return l <= 0 ? 0 : 5 + l * 3;
 }

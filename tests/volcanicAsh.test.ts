@@ -13,12 +13,12 @@ const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
 const HOUR = 3_600_000;
 const UID = 'guest_ash1';
 
-test('Kosten: Stufe 1 frei, dann 5/15/40/80, große 300, zusammen 4.600', () => {
+test('Kosten: Stufe 1 frei, dann 5/15/40/80, große 300, zusammen 5.160', () => {
   assert.deepEqual([1, 2, 3, 4, 5].map((n) => RESEARCH_RULES[`eco_wood_${n}`].ash ?? 0), [0, 5, 15, 40, 80]);
   assert.equal(RESEARCH_RULES.war_alpha.ash, 300);
   assert.equal(RESEARCH_RULES.axes.ash ?? 0, 0);
   const total = Object.keys(RESEARCH_RULES).filter((id) => researchTreeOf(id)).reduce((sum, id) => sum + (RESEARCH_RULES[id].ash ?? 0), 0);
-  assert.equal(total, 4600);
+  assert.equal(total, 5160);
 });
 
 test('Expeditionen: Mengen je Ziel', () => {

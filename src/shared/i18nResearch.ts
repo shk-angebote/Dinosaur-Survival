@@ -8,6 +8,10 @@ import { RESEARCH_GREAT, RESEARCH_LEVELS, RESEARCH_LINES } from './researchTree.
 const ORDER: LanguageCode[] = ['de', 'en', 'tr', 'fr', 'pl', 'nl', 'ko', 'zh'];
 
 const NAMES: Record<string, string[]> = {
+  set_build: ['Baumeister', 'Master builders', 'Usta yapıcılar', 'Maîtres bâtisseurs', 'Budowniczowie', 'Bouwmeesters', '건축 장인', '营造大师'],
+  set_totem: ['Totemkunde', 'Totem lore', 'Totem bilgisi', 'Savoir des totems', 'Wiedza o totemach', 'Totemkunde', '토템 지식', '图腾学'],
+  war_tracker: ['Spurenleser', 'Trackers', 'İz sürücüler', 'Pisteurs', 'Tropiciele', 'Spoorzoekers', '추적자', '追踪者'],
+  eco_scouts: ['Kundschafter', 'Pathfinders', 'Kâşifler', 'Éclaireurs', 'Zwiadowcy', 'Verkenners', '정찰대', '斥候'],
   eco_meat: ['Fleischwirtschaft', 'Meat husbandry', 'Et ekonomisi', 'Économie de la viande', 'Gospodarka mięsna', 'Vleeshuishouding', '육류 관리', '肉类经营'],
   eco_wood: ['Waldwirtschaft', 'Forestry', 'Ormancılık', 'Sylviculture', 'Leśnictwo', 'Bosbouw', '임업', '林业'],
   eco_stone: ['Steinwerk', 'Stonework', 'Taş işçiliği', 'Taille de pierre', 'Kamieniarstwo', 'Steenbewerking', '석공술', '石工'],
@@ -37,6 +41,10 @@ const NAMES: Record<string, string[]> = {
 };
 
 const EFFECTS: Record<string, string[]> = {
+  set_build: ['+{p} % Bautempo', '+{p}% building speed', '+%{p} inşaat hızı', '+{p} % de vitesse de construction', '+{p}% tempa budowy', '+{p}% bouwsnelheid', '건설 속도 +{p}%', '建造速度+{p}%'],
+  set_totem: ['+{p} % Wiederbelebte je Schamanen-Totem', '+{p}% revived per shaman totem', 'Şaman totemi başına +%{p} diriltme', '+{p} % de ressuscités par totem', '+{p}% wskrzeszonych na totem', '+{p}% herrezenen per totem', '토템당 부활 인원 +{p}%', '每个图腾复活人数+{p}%'],
+  war_tracker: ['+{p} % Rohstoffe aus der Dinojagd', '+{p}% resources from dino hunts', 'Dino avından +%{p} kaynak', '+{p} % de ressources de la chasse aux dinos', '+{p}% surowców z polowań na dinozaury', '+{p}% grondstoffen uit dinojachten', '공룡 사냥 자원 +{p}%', '猎龙资源+{p}%'],
+  eco_scouts: ['+{p} % Rohstoffe aus Expeditionen', '+{p}% resources from expeditions', 'Seferlerden +%{p} kaynak', '+{p} % de ressources des expéditions', '+{p}% surowców z wypraw', '+{p}% grondstoffen uit expedities', '원정 자원 +{p}%', '远征资源+{p}%'],
   eco_meat: ['+{p} % Fleisch aus der Jagdhütte', '+{p}% meat from the hunter lodge', 'Avcı kulübesinden +%{p} et', '+{p} % de viande du pavillon de chasse', '+{p}% mięsa z chaty łowców', '+{p}% vlees uit de jagershut', '사냥꾼 오두막 고기 +{p}%', '猎人小屋肉类+{p}%'],
   eco_wood: ['+{p} % Holz aus dem Holzfäller-Camp', '+{p}% wood from the lumber camp', 'Oduncu kampından +%{p} odun', '+{p} % de bois du camp de bûcherons', '+{p}% drewna z obozu drwali', '+{p}% hout uit het houthakkerskamp', '벌목장 나무 +{p}%', '伐木营木材+{p}%'],
   eco_stone: ['+{p} % Stein aus dem Steinbruch', '+{p}% stone from the quarry', 'Taş ocağından +%{p} taş', '+{p} % de pierre de la carrière', '+{p}% kamienia z kamieniołomu', '+{p}% steen uit de steengroeve', '채석장 돌 +{p}%', '采石场石头+{p}%'],

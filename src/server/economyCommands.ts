@@ -6,6 +6,7 @@
  * Gebäudestufen, Voraussetzungen, Bauschleifen, Kosten und Bauzeit. Fertige Ausbauten schließt der Server
  * nach Serverzeit ab, auch wenn der Spieler offline war.
  */
+import { researchBonus } from '../shared/researchTree.ts';
 import { SHIELD_ITEMS, SHIELD_WARNING, dropShieldForAttack, shieldRemainingMs } from '../shared/shieldRules.ts';
 import { ASH_ITEM, grantExpeditionAsh } from '../shared/volcanicAsh.ts';
 import { computeSpeedupExcessRefund } from '../shared/speedupRefund.ts';
@@ -305,7 +306,8 @@ export function advanceLedger(prev: EconomyLedgerDTO, uid: string, nowMs: number
   }
   if (ledger.expeditions) {
     ledger.expeditions = sanitizeExpeditionState(ledger.expeditions);
-    completeExpeditions(ledger.expeditions, nowMs, ledger.inputs.completedTechs.includes('nets'));
+    completeExpeditions(ledger.expeditions, nowMs, ledger.inputs.completedTechs.includes('nets'), Math.random,
+      researchBonus((id) => ledger.inputs.completedTechs.includes(id)).expeditionLoot);
   }
   return { ledger, completed };
 }
@@ -443,7 +445,8 @@ function runEconomyCommand(
     }
 
     const vip = Math.max(0, Math.min(200, Number(ctx.vipBuildSpeedPct) || 0));
-    const durSec = calcBuildingDuration(id, req.targetLevel, vip);
+    const study = researchBonus((t) => ledger.inputs.completedTechs.includes(t)).buildSpeed * 100;
+    const durSec = calcBuildingDuration(id, req.targetLevel, vip + study);
     const job: BuildJobDTO = { buildingId: id, targetLevel: req.targetLevel, startedAt: nowMs, endsAt: nowMs + durSec * 1000 };
     if (slot === 1) build.slot1 = job;
     else build.slot2 = job;
@@ -751,7 +754,7 @@ function runEconomyCommand(
 
     if (command.type === 'troop_revive') {
       const gLvl = ledger.buildings.graveyard?.level ?? 0;
-      const per = graveyardRevivePerTotem(gLvl);
+      const per = graveyardRevivePerTotem(gLvl, researchBonus((id) => ledger.inputs.completedTechs.includes(id)).revive);
       if (per <= 0) return reject(ledger, completed, nowMs, 'no_graveyard', 'Errichte zuerst den Friedhof.');
       const want = command.revive && typeof command.revive === 'object' ? command.revive : {};
       const plan: Record<string, number> = {};

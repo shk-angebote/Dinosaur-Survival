@@ -6,7 +6,7 @@
  * - Eine Jagd wird beim Start vom Server entschieden (Kampfkraft aus dem Buch, Verluste, Beute, XP) und als Auftrag
  *   gespeichert. Die Beute wird erst bei `hunt_collect` gutgeschrieben, frühestens bei der Rückkehr, genau einmal.
  */
-import { lossFactor } from '../shared/researchTree.ts';
+import { researchBonus, lossFactor } from '../shared/researchTree.ts';
 import type { EconomyLedgerDTO, HuntJobDTO, WorldStateDTO } from '../shared/apiTypes.ts';
 import { DINO_SPECIES } from '../shared/dinoRules.ts';
 import { TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
@@ -139,7 +139,8 @@ export function startHunt(
   if (!squad.ok) return { ok: false, code: squad.code, error: squad.error };
 
   const travelSec = Math.max(MIN_HUNT_TRAVEL_SEC, Math.min(MAX_HUNT_TRAVEL_SEC, Math.floor(num(req.travelSec, MIN_HUNT_TRAVEL_SEC))));
-  const out = resolveHunt(species, level, squad.power.total, wanted, rand, lossFactor(ledger.inputs.completedTechs));
+  const out = resolveHunt(species, level, squad.power.total, wanted, rand, lossFactor(ledger.inputs.completedTechs),
+    researchBonus((id) => ledger.inputs.completedTechs.includes(id)).dinoLoot);
   w.stamina -= DINO_HUNT_STAMINA_COST;
   const job: HuntJobDTO = {
     id: marchId, dinoId, speciesId: species.id, dinoLevel: level,

@@ -88,11 +88,11 @@ export interface ExpeditionOutcome {
   speciesId: string | null;
 }
 
-export function rollExpeditionOutcome(def: ExpeditionRule, hasNets: boolean, rnd: () => number): ExpeditionOutcome {
+export function rollExpeditionOutcome(def: ExpeditionRule, hasNets: boolean, rnd: () => number, lootBonus = 0): ExpeditionOutcome {
   const loot = {} as Record<ResourceKey, number>;
   for (const key of ['meat', 'wood', 'stone', 'fur'] as ResourceKey[]) {
     const [min, max] = def.loot[key];
-    loot[key] = Math.round(min + rnd() * (max - min));
+    loot[key] = Math.round(Math.round(min + rnd() * (max - min)) * (1 + lootBonus));
   }
   const injured = rollExpeditionInjured(def, hasNets, rnd);
   const bones = Math.max(1, def.reqScoutLevel);

@@ -2329,7 +2329,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function getBuildingDuration(buildingId, targetLevel) {
-          return calcBuildingDuration(buildingId, targetLevel, getVipBonuses().buildSpeedPct || 0);
+          return calcBuildingDuration(buildingId, targetLevel, (getVipBonuses().buildSpeedPct || 0) + researchBonus(hasTech).buildSpeed * 100);
         }
 
         function getResearchDuration(tech) {
@@ -5870,7 +5870,7 @@ export function initGameRuntime(hooks = {}) {
 
         function getGraveyardRevivePerTotem(lvl) {
           const level = typeof lvl === 'number' ? lvl : (state.buildings.graveyard ? state.buildings.graveyard.level : 0);
-          return HealRules.graveyardRevivePerTotem(level);
+          return HealRules.graveyardRevivePerTotem(level, researchBonus(hasTech).revive);
         }
 
         // Aktives SchamanenTotem-System: Wiederbelebung gefallener Einheiten direkt aus dem Inventar oder am Friedhof
@@ -6509,7 +6509,7 @@ export function initGameRuntime(hooks = {}) {
           const loot = {};
           for (const [res, range] of Object.entries(def.loot)) {
             const [min, max] = range;
-            loot[res] = Math.round(min + Math.random() * (max - min));
+            loot[res] = Math.round((min + Math.random() * (max - min)) * (1 + researchBonus(hasTech).expeditionLoot));
           }
           const injured = rollExpeditionInjured(def, hasTech('nets'), Math.random);
           exp.completed = true;
@@ -15681,7 +15681,8 @@ export function initGameRuntime(hooks = {}) {
           trainSpeed: 'Ausbildungstempo', trainCost: 'Ausbildungskosten', batch: 'Truppen je Ausbildung',
           healSpeed: 'Heiltempo', beds: 'Betten im Krankenzelt', march: 'Marschgröße', rally: 'Rallye-Plätze',
           slingerPower: 'Kraft der Schleuderer', clubmanPower: 'Kraft der Keulenkämpfer', riderPower: 'Kraft der Saurierreiter',
-          heroPower: 'Heldenkraft', lossCut: 'Verluste im Kampf', marchSpeed: 'Marschtempo'
+          heroPower: 'Heldenkraft', lossCut: 'Verluste im Kampf', marchSpeed: 'Marschtempo',
+          buildSpeed: 'Bautempo', revive: 'Wiederbelebte je Totem', dinoLoot: 'Beute aus der Dinojagd', expeditionLoot: 'Beute aus Expeditionen'
         };
 
         /** Die Forschung, die für einen Knoten gerade zählt: die nächste offene Stufe (oder die letzte). */
@@ -15962,7 +15963,7 @@ export function initGameRuntime(hooks = {}) {
             const riskPct = Math.min(100, Math.round(getExpeditionRisk(def) * 100));
             const canSend = unlocked && state.activeExpeditions.length < maxExp && freePop >= def.scoutsNeeded;
             const lootPreview = Object.entries(def.loot)
-              .map(([r, rng]) => `${RESOURCE_LABELS[r]} ${rng[0]}–${rng[1]}`)
+              .map(([r, rng]) => `${RESOURCE_LABELS[r]} ${Math.round(rng[0] * (1 + researchBonus(hasTech).expeditionLoot))}–${Math.round(rng[1] * (1 + researchBonus(hasTech).expeditionLoot))}`)
               .join(' · ');
 
             html += `

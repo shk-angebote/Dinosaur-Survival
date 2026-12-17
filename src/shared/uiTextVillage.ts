@@ -378,6 +378,10 @@ export const BUILDING_TEXT_ROWS: string[][] = [
   ['Ausbildung: {num}× {unit}, St. {num2}', 'Training: {num}× {unit}, Lv. {num2}', 'Eğitim: {num}× {unit}, Sv. {num2}', 'Entraînement : {num}× {unit}, niv. {num2}', 'Szkolenie: {num}× {unit}, poz. {num2}', 'Training: {num}× {unit}, nv. {num2}', '훈련: {unit} {num}명, Lv.{num2}', '训练：{num}×{unit}，{num2}级'],
   ['Wechsle oben die Kaserne, um gleichzeitig weitere Truppen auszubilden.', 'Switch barracks above to train more troops at the same time.', 'Aynı anda başka birlik eğitmek için yukarıdan kışlayı değiştir.', 'Change de caserne ci-dessus pour entraîner d’autres troupes en même temps.', 'Zmień koszary u góry, aby szkolić kolejne wojska równocześnie.', 'Wissel hierboven van kazerne om tegelijk meer troepen te trainen.', '위에서 병영을 바꾸면 동시에 다른 병력을 훈련할 수 있습니다.', '在上方切换兵营即可同时训练更多部队。'],
   // Forschungsfenster mit Baum
+  ['Bautempo', 'Building speed', 'İnşaat hızı', 'Vitesse de construction', 'Tempo budowy', 'Bouwsnelheid', '건설 속도', '建造速度'],
+  ['Wiederbelebte je Totem', 'Revived per totem', 'Totem başına diriltilen', 'Ressuscités par totem', 'Wskrzeszeni na totem', 'Herrezenen per totem', '토템당 부활', '每个图腾复活'],
+  ['Beute aus der Dinojagd', 'Dino hunt loot', 'Dino avı ganimeti', 'Butin de chasse aux dinos', 'Łupy z polowań', 'Buit uit dinojachten', '공룡 사냥 전리품', '猎龙战利品'],
+  ['Beute aus Expeditionen', 'Expedition loot', 'Sefer ganimeti', 'Butin d’expédition', 'Łupy z wypraw', 'Expeditiebuit', '원정 전리품', '远征战利品'],
   ['Fleisch-Ertrag', 'Meat yield', 'Et verimi', 'Rendement de viande', 'Zbiory mięsa', 'Vleesopbrengst', '고기 생산량', '肉类产量'],
   ['Holz-Ertrag', 'Wood yield', 'Odun verimi', 'Rendement de bois', 'Zbiory drewna', 'Houtopbrengst', '나무 생산량', '木材产量'],
   ['Stein-Ertrag', 'Stone yield', 'Taş verimi', 'Rendement de pierre', 'Wydobycie kamienia', 'Steenopbrengst', '돌 생산량', '石头产量'],

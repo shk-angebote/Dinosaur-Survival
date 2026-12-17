@@ -16,11 +16,11 @@ const has = (ids: string[]) => (id: string) => ids.includes(id);
 const hero = { unlocked: true, level: 1, stars: 1, starTier: 0, shards: 0, skills: { pve: [1, 1, 1], pvp: [1, 1, 1] } } as any;
 const troops = { slinger: 100, clubman: 100, dinorider: 100 };
 
-test('der Schlachtbaum hat 6 Stufenforschungen und 2 große, zusammen rund vier Monate', () => {
+test('der Schlachtbaum hat 7 Stufenforschungen und 2 große, zusammen gut vier Monate', () => {
   const ids = Object.keys(RESEARCH_RULES).filter((id) => researchTreeOf(id) === 'battle');
-  assert.equal(ids.length, 6 * 5 + 2);
+  assert.equal(ids.length, 7 * 5 + 2);
   const days = ids.reduce((sum, id) => sum + RESEARCH_RULES[id].duration, 0) / 86400;
-  assert.ok(days > 115 && days < 130, `${days} Tage`);
+  assert.ok(days > 125 && days < 135, `${days} Tage`);
   assert.match(researchText('war_slinger_1', 'de')!.effect, /\+4 %/);
   assert.match(researchText('war_losses_1', 'de')!.effect, /-4 %/);
 });

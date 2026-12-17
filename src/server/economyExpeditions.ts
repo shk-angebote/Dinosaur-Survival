@@ -83,10 +83,10 @@ export function extractExpeditionReport(blob: unknown): ExpeditionStateDTO | und
 }
 
 /** Schließt fällige Expeditionen ab und würfelt ihre Beute. Verändert `state`. */
-export function completeExpeditions(state: ExpeditionStateDTO, nowMs: number, hasNets: boolean, rnd: () => number = Math.random): void {
+export function completeExpeditions(state: ExpeditionStateDTO, nowMs: number, hasNets: boolean, rnd: () => number = Math.random, lootBonus = 0): void {
   for (const job of state.active) {
     if (job.completed || nowMs < job.endsAt) continue;
-    const out = rollExpeditionOutcome(EXPEDITION_RULES[job.targetId], hasNets, rnd);
+    const out = rollExpeditionOutcome(EXPEDITION_RULES[job.targetId], hasNets, rnd, lootBonus);
     job.completed = true;
     job.loot = out.loot;
     job.injured = out.injured;

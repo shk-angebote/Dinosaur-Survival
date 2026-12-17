@@ -9,7 +9,8 @@ export type ResearchTreeId = 'settlement' | 'battle' | 'economy';
 export type ResearchEffect =
   | 'meat' | 'wood' | 'stone' | 'fur' | 'gatherSpeed' | 'carry' | 'researchSpeed'
   | 'trainSpeed' | 'trainCost' | 'batch' | 'healSpeed' | 'beds' | 'march' | 'rally'
-  | 'slingerPower' | 'clubmanPower' | 'riderPower' | 'heroPower' | 'lossCut' | 'marchSpeed';
+  | 'slingerPower' | 'clubmanPower' | 'riderPower' | 'heroPower' | 'lossCut' | 'marchSpeed'
+  | 'buildSpeed' | 'revive' | 'dinoLoot' | 'expeditionLoot';
 
 export interface ResearchLine {
   key: string;
@@ -47,6 +48,10 @@ export const RESEARCH_LINES: ResearchLine[] = [
   { key: 'set_march', tree: 'settlement', icon: 'map', gate: [], effect: 'march', perLevel: 0.05 },
   // Rallye: perLevel sind zusätzliche Plätze (20.000 → 150.000), siehe marchSize.ts
   { key: 'set_rally', tree: 'settlement', icon: 'alliance', gate: [], effect: 'rally', perLevel: 26000 },
+  { key: 'set_build', tree: 'settlement', icon: 'wood', gate: [], effect: 'buildSpeed', perLevel: 0.05 },
+  { key: 'set_totem', tree: 'settlement', icon: 'heal', gate: [], effect: 'revive', perLevel: 0.1 },
+  { key: 'eco_scouts', tree: 'economy', icon: 'bag', gate: [], effect: 'expeditionLoot', perLevel: 0.06 },
+  { key: 'war_tracker', tree: 'battle', icon: 'meat', gate: [], effect: 'dinoLoot', perLevel: 0.05 },
   { key: 'war_slinger', tree: 'battle', icon: 'power', gate: [], effect: 'slingerPower', perLevel: 0.04 },
   { key: 'war_clubman', tree: 'battle', icon: 'power', gate: [], effect: 'clubmanPower', perLevel: 0.04 },
   { key: 'war_rider', tree: 'battle', icon: 'power', gate: [], effect: 'riderPower', perLevel: 0.04 },
@@ -98,6 +103,7 @@ export function researchBonus(hasTech: (id: string) => boolean): Record<Research
     meat: 0, wood: 0, stone: 0, fur: 0, gatherSpeed: 0, carry: 0, researchSpeed: 0,
     trainSpeed: 0, trainCost: 0, batch: 0, healSpeed: 0, beds: 0, march: 0, rally: 0,
     slingerPower: 0, clubmanPower: 0, riderPower: 0, heroPower: 0, lossCut: 0, marchSpeed: 0,
+    buildSpeed: 0, revive: 0, dinoLoot: 0, expeditionLoot: 0,
   };
   for (const line of RESEARCH_LINES) out[line.effect] += line.perLevel * researchLevel(hasTech, line.key);
   for (const great of RESEARCH_GREAT) {

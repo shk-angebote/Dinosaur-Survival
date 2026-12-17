@@ -12,11 +12,11 @@ const has = (...ids: string[]) => (id: string) => ids.includes(id);
 const upTo = (key: string, n: number) => Array.from({ length: n }, (_, i) => `${key}_${i + 1}`);
 const hero = (level = 1, stars = 1) => ({ unlocked: true, level, stars, starTier: 0, shards: 0, skills: { pve: [], pvp: [] } }) as any;
 
-test('der Siedlungsbaum hat 7 Stufenforschungen und 2 große, zusammen rund vier Monate', () => {
+test('der Siedlungsbaum hat 9 Stufenforschungen und 2 große, zusammen knapp fünf Monate', () => {
   const ids = Object.keys(RESEARCH_RULES).filter((id) => researchTreeOf(id) === 'settlement');
-  assert.equal(ids.length, 7 * 5 + 2);
+  assert.equal(ids.length, 9 * 5 + 2);
   const days = ids.reduce((sum, id) => sum + RESEARCH_RULES[id].duration, 0) / 86400;
-  assert.ok(days > 120 && days < 140, `${days} Tage`);
+  assert.ok(days > 135 && days < 150, `${days} Tage`);
   assert.match(researchText('set_rally_1', 'de')!.effect, /26\.000/);
   assert.match(researchText('set_march_1', 'de')!.effect, /\+5 %/);
 });

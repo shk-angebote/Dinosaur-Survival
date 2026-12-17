@@ -298,3 +298,13 @@ test('Beschleuniger-Überschuss: unter 5 Minuten gibt es nichts zurück', () => 
   assert.equal(r.response.ok, true);
   assert.equal(r.response.speedupRefunds, undefined);
 });
+
+test('build_start: Baumeister verkürzt die Bauzeit auf dem Server', () => {
+  const l = ledgerWith();
+  l.inputs = { ...l.inputs, completedTechs: ['set_build_1', 'set_build_2'] };
+  l.research = { completed: ['set_build_1', 'set_build_2'], active: null };
+  const r = start(l, 'quarry');
+  assert.equal(r.response.ok, true);
+  assert.equal(r.ledger.build!.slot1!.endsAt, T0 + 1000 + calcBuildingDuration('quarry', 1, 10) * 1000);
+  assert.ok(calcBuildingDuration('quarry', 1, 10) < calcBuildingDuration('quarry', 1, 0));
+});
