@@ -102,7 +102,13 @@ interface BuildingLayout {
   labelOffsetZ: number;
 }
 
-const BUILDING_LAYOUTS: Record<BuildingId, BuildingLayout> = {
+/** Dorfgröße: Plätze (und die Landschaft) rücken um diesen Faktor auseinander. */
+const DORF_WEITE = 1.25;
+/** Vergrößerung der Gebäude. Das Signalfeuer ist schon groß; der Südwall wächst mit der Dorfbreite. */
+const gebaeudeGroesse = (id: string): number => (id === 'bonfire' ? 1 : id === 'barricade' ? DORF_WEITE : 1.3);
+
+/** Plätze im Grundmaß; `radius` und `hitHeight` wachsen mit dem Gebäude (über dessen Maßstab). */
+const BASE_LAYOUTS: Record<BuildingId, BuildingLayout> = {
   bonfire: { x: 0.0, z: 0.0, radius: 2.35, hitHeight: 3.4, labelOffsetY: 0.25, labelOffsetZ: 2.15 },
   hero_cave: { x: 0.0, z: -13.2, radius: 2.4, hitHeight: 3.2, labelOffsetY: 0.25, labelOffsetZ: 2.05 },
   quarry: { x: -6.8, z: -7.6, radius: 2.15, hitHeight: 2.6, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
@@ -121,7 +127,15 @@ const BUILDING_LAYOUTS: Record<BuildingId, BuildingLayout> = {
   barricade: { x: 0.0, z: 17.6, radius: 2.5, hitHeight: 2.9, labelOffsetY: 0.3, labelOffsetZ: 1.75 }
 };
 
-const BUILDING_IDS = Object.keys(BUILDING_LAYOUTS) as BuildingId[];
+const BUILDING_IDS = Object.keys(BASE_LAYOUTS) as BuildingId[];
+
+const BUILDING_LAYOUTS = Object.fromEntries(
+  BUILDING_IDS.map((id) => {
+    const l = BASE_LAYOUTS[id];
+    const g = gebaeudeGroesse(id);
+    return [id, { ...l, x: l.x * DORF_WEITE, z: l.z * DORF_WEITE, labelOffsetY: l.labelOffsetY * g, labelOffsetZ: l.labelOffsetZ * g }];
+  })
+) as Record<BuildingId, BuildingLayout>;
 
 // Pre-allocated scratch math objects (zero GC in render loop)
 const _vec3 = new THREE.Vector3();
@@ -137,8 +151,8 @@ const PAINTED_VILLAGE_HEIGHT = 10; // Bildhöhe in der Szene (Breite rund 11)
 const PAINTED_GROUND_Y = 1030; // Bildzeile der Vorlage in der Mitte der Grundfläche
 const PAINTED_VILLAGE_LIFT = 4.5; // so weit rückt das Bild zur Kamera
 const FIXED_CAM_DIR = new THREE.Vector3(0.0, 1.08, 0.94).normalize();
-const PAN_BOUNDS = { minX: -15.5, maxX: 15.5, minZ: -14.5, maxZ: 18.8 };
-const ZOOM_BOUNDS = { min: 15.0, max: 42.0 };
+const PAN_BOUNDS = { minX: -15.5 * DORF_WEITE, maxX: 15.5 * DORF_WEITE, minZ: -14.5 * DORF_WEITE, maxZ: 18.8 * DORF_WEITE };
+const ZOOM_BOUNDS = { min: 15.0, max: 50.0 };
 
 interface BuildingRig {
   id: BuildingId;
@@ -2759,13 +2773,14 @@ function buildBarricade(mats: SharedMaterials): {
 }
 
 function buildVolcanicEnvironment(
-  scene: THREE.Scene,
+  scene: THREE.Object3D,
   mats: SharedMaterials,
   maxAniso: number,
   tuftCount: number
 ): { lavaPools: THREE.Mesh[]; villagers: VillagerAgent[] } {
   // Extended volcanic ground plane (extends far into horizon fog so no edges ever show)
-  const spots: GroundSpot[] = BUILDING_IDS.map((id) => ({ id, ...BUILDING_LAYOUTS[id] }));
+  // Die Landschaft wird als Ganzes um DORF_WEITE vergrößert, deshalb hier im Grundmaß
+  const spots: GroundSpot[] = BUILDING_IDS.map((id) => ({ id, ...BASE_LAYOUTS[id], radius: (BASE_LAYOUTS[id].radius * gebaeudeGroesse(id)) / DORF_WEITE }));
   const { map, bumpMap } = createGroundTexture(spots, maxAniso);
   const innerGround = new THREE.Mesh(
     new THREE.PlaneGeometry(68, 68),
@@ -3077,11 +3092,11 @@ class Village3DController implements Village3DAPI {
     key.castShadow = !this.isSoftGl;
     key.shadow.mapSize.set(1024, 1024);
     key.shadow.camera.near = 4;
-    key.shadow.camera.far = 75;
-    key.shadow.camera.left = -22;
-    key.shadow.camera.right = 22;
-    key.shadow.camera.top = 22;
-    key.shadow.camera.bottom = -22;
+    key.shadow.camera.far = 95;
+    key.shadow.camera.left = -28;
+    key.shadow.camera.right = 28;
+    key.shadow.camera.top = 28;
+    key.shadow.camera.bottom = -28;
     key.shadow.bias = -0.0005;
     key.shadow.normalBias = 0.025;
     scene.add(key);
@@ -3105,7 +3120,10 @@ class Village3DController implements Village3DAPI {
     this.tierMatsCache.set(0, mats);
 
     // Build terrain, lava fissures, perimeter cliffs, dead trees, and strolling villagers
-    const env = buildVolcanicEnvironment(scene, mats, maxAniso, this.isSoftGl ? 0 : 1400);
+    const landscape = new THREE.Group();
+    landscape.scale.setScalar(DORF_WEITE);
+    scene.add(landscape);
+    const env = buildVolcanicEnvironment(landscape, mats, maxAniso, this.isSoftGl ? 0 : 1400);
     this.lavaPools = env.lavaPools;
     this.villagers = env.villagers;
 
@@ -3502,7 +3520,7 @@ class Village3DController implements Village3DAPI {
     const inst = cloneSiteModel(id, rig.currentEpicTier);
     const k = inst ? Math.max(1, (inst.width * 0.46) / (lay.radius * 0.96)) : 1;
     rig.hitMesh.scale.set(k, 1, k);
-    rig.labelAnchor.z = lay.z + (inst ? Math.max(lay.labelOffsetZ, inst.width * 0.5 * 0.85) : lay.labelOffsetZ);
+    rig.labelAnchor.z = lay.z + (inst ? Math.max(lay.labelOffsetZ, inst.width * 0.5 * 0.85 * gebaeudeGroesse(id)) : lay.labelOffsetZ);
   }
 
   /** Tauscht ein Gebäude gegen die gerade passende Fassung (Modell oder Formen), gleiche Stelle wie der Stufenwechsel. */
@@ -4104,7 +4122,7 @@ class Village3DController implements Village3DAPI {
         rig.evolvePop = 0;
       }
       const popPulse = Math.sin(rig.evolvePop * Math.PI) * 0.16;
-      const s = rig.baseScale * (1 + rig.hoverAmount * 0.038 + popPulse);
+      const s = gebaeudeGroesse(id) * rig.baseScale * (1 + rig.hoverAmount * 0.038 + popPulse);
       rig.root.scale.setScalar(s);
     }
 
