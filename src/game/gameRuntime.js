@@ -8,6 +8,7 @@ import { fitTroops, marchCapacity, rallyCapacity } from '../shared/marchSize';
 import { HUD_ICONS, gameIcon } from './hudIcons';
 import { buildingActions } from './buildingActions';
 import { barracksTabs, upgradeSources } from './barracksView';
+import { activeBonuses, recommendResearch, treeLayout } from './researchView';
 import { RESEARCH_GREAT, RESEARCH_LINES, BASE_RESEARCH_IDS, researchBonus, researchLevel, researchTreeOf, combatFactors } from '../shared/researchTree';
 import { RESEARCH_TREE_IDS, researchText } from '../shared/i18nResearch';
 import { gameNow } from './gameClock';
@@ -15674,16 +15675,147 @@ export function initGameRuntime(hooks = {}) {
         // Gewählter Reiter im Forschungsfenster
         let researchTab = 'economy';
 
+        const RESEARCH_BONUS_LABELS = {
+          meat: 'Fleisch-Ertrag', wood: 'Holz-Ertrag', stone: 'Stein-Ertrag', fur: 'Fell-Ertrag',
+          gatherSpeed: 'Sammeltempo', carry: 'Tragkraft', researchSpeed: 'Forschungstempo',
+          trainSpeed: 'Ausbildungstempo', trainCost: 'Ausbildungskosten', batch: 'Truppen je Ausbildung',
+          healSpeed: 'Heiltempo', beds: 'Betten im Krankenzelt', march: 'Marschgröße', rally: 'Rallye-Plätze',
+          slingerPower: 'Kraft der Schleuderer', clubmanPower: 'Kraft der Keulenkämpfer', riderPower: 'Kraft der Saurierreiter',
+          heroPower: 'Heldenkraft', lossCut: 'Verluste im Kampf', marchSpeed: 'Marschtempo'
+        };
+
+        /** Die Forschung, die für einen Knoten gerade zählt: die nächste offene Stufe (oder die letzte). */
+        function currentResearchOf(family) {
+          const isLine = RESEARCH_LINES.some((l) => l.key === family);
+          const id = isLine ? `${family}_${Math.min(5, researchLevel(hasTech, family) + 1)}` : family;
+          return RESEARCH_LIST.find((t) => t.id === id);
+        }
+
+        function researchCostText(tech) {
+          return Object.entries(tech.cost)
+            .map(([r, a]) => `${fmtNum(a)} ${RESOURCE_LABELS[r]}`)
+            .concat(tech.ash ? [`${tech.ash} ${getAshName()}`] : [])
+            .join(' · ');
+        }
+
+        function renderResearchRunning(now) {
+          const tech = state.activeResearch && RESEARCH_LIST.find((t) => t.id === state.activeResearch.techId);
+          if (!tech) return '';
+          const total = Math.max(1, (state.activeResearch.endsAt - state.activeResearch.startedAt) / 1000);
+          const rem = Math.max(0, (state.activeResearch.endsAt - now) / 1000);
+          const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
+          const action = rem <= getFreeFinishSec()
+            ? `<button class="free-finish-btn" data-action="free-research">Gratis fertigstellen</button>`
+            : `<button type="button" class="speedup-open-btn" data-open-speedup="research"><span>Beschleunigen</span><span class="speedup-count-pill mono">${fmtNum(getSpeedupStockCountForQueue('research'))}</span></button>`;
+          return `
+            <div class="rs-banner rs-running">
+              <div class="card-top-row">
+                <div>
+                  <p class="card-title">Läuft: ${tech.name}</p>
+                  <p class="card-effect">${tech.effect}</p>
+                </div>
+                <span class="status-text running mono">${fmtClock(rem)}</span>
+              </div>
+              <div class="prog-bar"><div class="prog-fill" style="width:${pct.toFixed(1)}%"></div></div>
+              ${action}
+            </div>
+          `;
+        }
+
+        function renderResearchRecommendation() {
+          if (state.activeResearch) return '';
+          const families = ['settlement', 'battle', 'economy'].flatMap((tree) => treeLayout(tree).rows.flat());
+          const options = families.map((family) => {
+            const tech = currentResearchOf(family);
+            return { id: tech.id, canStart: evaluateResearchStatus(tech).canStart, duration: getResearchDuration(tech) };
+          });
+          const tech = RESEARCH_LIST.find((t) => t.id === recommendResearch(options));
+          if (!tech) return '';
+          return `
+            <div class="rs-banner rs-recommend">
+              <p class="rs-kicker">Empfohlen als Nächstes</p>
+              <button type="button" class="rs-recommend-main" data-tech="${tech.id}">
+                <span class="card-icon-box">${getTechIconSVG(tech.id)}</span>
+                <span class="rs-recommend-text"><strong>${tech.name}</strong><span>${tech.effect}</span><span class="mono">${fmtDuration(getResearchDuration(tech))}</span></span>
+              </button>
+              <p class="rs-recommend-cost">${researchCostText(tech)}</p>
+              <button type="button" class="btn-primary" data-start-tech="${tech.id}">Erforschen</button>
+            </div>
+          `;
+        }
+
+        function renderResearchTree(tree) {
+          const { rows, edges } = treeLayout(tree);
+          const rowHeight = 112;
+          const at = (key) => {
+            const r = rows.findIndex((row) => row.includes(key));
+            return { x: ((rows[r].indexOf(key) + 0.5) / rows[r].length) * 100, y: r * rowHeight + 30 };
+          };
+          const lines = edges
+            .map(([from, to]) => {
+              const a = at(from);
+              const b = at(to);
+              const done = currentResearchOf(from) && hasTech(currentResearchOf(from).id);
+              return `<line class="${done ? 'is-done' : ''}" x1="${a.x.toFixed(1)}" y1="${a.y}" x2="${b.x.toFixed(1)}" y2="${b.y}" vector-effect="non-scaling-stroke"/>`;
+            })
+            .join('');
+          const body = rows
+            .map((row) => `<div class="rs-row">${row
+              .map((family) => {
+                const tech = currentResearchOf(family);
+                const info = evaluateResearchStatus(tech);
+                const isLine = RESEARCH_LINES.some((l) => l.key === family);
+                const level = isLine ? researchLevel(hasTech, family) : 0;
+                const pips = isLine
+                  ? `<span class="rs-pips">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= level ? 'on' : ''}"></i>`).join('')}</span>`
+                  : '';
+                const name = isLine ? tech.name.replace(/\s*\d\/5$/, '') : tech.name;
+                return `
+                  <button type="button" class="rs-node is-${info.status} ${info.canStart ? 'can-start' : ''}" data-tech="${tech.id}">
+                    <span class="rs-circle">${getTechIconSVG(tech.id)}</span>
+                    <span class="rs-name">${name}</span>
+                    ${pips}
+                  </button>`;
+              })
+              .join('')}</div>`)
+            .join('');
+          return `
+            <div class="rs-tree" style="height:${rows.length * rowHeight}px">
+              <svg class="rs-lines" viewBox="0 0 100 ${rows.length * rowHeight}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
+              ${body}
+            </div>
+          `;
+        }
+
+        function renderResearchBonuses() {
+          const bonuses = activeBonuses(state.completedTechs);
+          const basics = BASE_RESEARCH_IDS.filter((id) => hasTech(id)).map((id) => RESEARCH_LIST.find((t) => t.id === id));
+          if (bonuses.length === 0 && basics.length === 0) {
+            return `<div class="bk-empty"><p>Noch keine Boni. Deine erste Forschung zeigt sich hier.</p></div>`;
+          }
+          const rows = bonuses
+            .map((b) => `<div class="rs-bonus"><span>${RESEARCH_BONUS_LABELS[b.effect]}</span><strong class="mono">${b.sign}${fmtNum(b.value)}${b.percent ? ' %' : ''}</strong></div>`)
+            .concat(basics.map((t) => `<div class="rs-bonus rs-bonus-text"><span>${t.name}</span><span>${t.effect}</span></div>`))
+            .join('');
+          return `<div class="rs-bonus-list">${rows}</div>`;
+        }
+
         function buildResearchTreeHTML() {
           const wsLvl = state.buildings.workshop.level;
           const shamans = state.buildings.workshop.workers;
           const heroResPct = Math.round(getHeroBonuses().research * 100);
           const vipResPct = getVipBonuses().researchSpeedPct || 0;
           const totalResPct = shamans * 8 + heroResPct + vipResPct + Math.round(researchBonus(hasTech).researchSpeed * 100);
-          const now = gameNow();
 
           let html = `
-            <p class="info-line" style="font-size:12px;">Werkstatt St. ${wsLvl} · Tempo: +${totalResPct} % (inkl. VIP +${vipResPct}%${heroResPct > 0 ? ` &amp; Helden +${heroResPct}%` : ''}) · ${state.completedTechs.length}/${RESEARCH_LIST.length} erforscht</p>
+            <div class="rs-hero">
+              <div class="rs-hero-figure">${gameIcon('research')}<span>Platzhalter · 3D-Modell folgt</span></div>
+              <div class="bk-hero-stats">
+                <div><span>Zelt-Stufe</span><strong>${wsLvl}</strong></div>
+                <div><span>Forschungstempo</span><strong>+${totalResPct} %</strong></div>
+                <div><span>Erforscht</span><strong>${state.completedTechs.length} / ${RESEARCH_LIST.length}</strong></div>
+              </div>
+            </div>
           `;
 
           if (wsLvl === 0) {
@@ -15695,100 +15827,20 @@ export function initGameRuntime(hooks = {}) {
             `;
           }
 
-          if (state.activeResearch) {
-            const rTech = RESEARCH_LIST.find((t) => t.id === state.activeResearch.techId);
-            const total = Math.max(1, (state.activeResearch.endsAt - state.activeResearch.startedAt) / 1000);
-            const rem = Math.max(0, (state.activeResearch.endsAt - now) / 1000);
-            const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
-            html += `
-              <div class="game-card state-running">
-                <div class="card-top-row">
-                  <div>
-                    <p class="card-title">Läuft: ${rTech.name}</p>
-                    <p class="card-effect">${rTech.effect}</p>
-                  </div>
-                  <span class="status-text running mono">${fmtClock(rem)}</span>
-                </div>
-                <div class="prog-bar"><div class="prog-fill" style="width:${pct.toFixed(1)}%"></div></div>
-                ${
-                  rem <= getFreeFinishSec()
-                    ? `<div style="margin-top:10px;"><button class="free-finish-btn" data-action="free-research">Gratis fertigstellen</button></div>`
-                    : ''
-                }
-              </div>
-            `;
-          }
+          html += renderResearchRunning(gameNow());
+          html += renderResearchRecommendation();
 
-          const trees = [
+          const tabs = [
             ['settlement', 'Siedlung'],
             ['battle', 'Schlacht'],
             ['economy', 'Wirtschaft'],
+            ['bonus', 'Meine Boni'],
           ];
-          html += `<div class="sheet-tabs research-tabs" role="tablist">${trees
-            .map(([id, label]) => `<button class="sheet-tab-btn ${researchTab === id ? 'active' : ''}" data-research-tab="${id}">${label}</button>`)
+          html += `<div class="bk-tabs rs-tabs" role="tablist">${tabs
+            .map(([id, label]) => `<button type="button" class="bk-tab ${researchTab === id ? 'is-active' : ''}" data-research-tab="${id}">${label}</button>`)
             .join('')}</div>`;
 
-          const byId = (id) => RESEARCH_LIST.find((t) => t.id === id);
-          const sections = [
-            ['Grundlagen', BASE_RESEARCH_IDS.filter((id) => researchTreeOf(id) === researchTab).map(byId)],
-            // Je Stufenforschung eine Karte: die nächste offene Stufe (oder die letzte, wenn alles erforscht ist)
-            ['Stufenforschungen', RESEARCH_LINES.filter((l) => l.tree === researchTab).map((l) => byId(`${l.key}_${Math.min(5, researchLevel(hasTech, l.key) + 1)}`))],
-            ['Große Forschungen', RESEARCH_GREAT.filter((g) => g.tree === researchTab).map((g) => byId(g.key))],
-          ].filter(([, techs]) => techs.length > 0);
-
-          if (sections.length === 0) {
-            html += `<p class="info-line">Diese Forschungen kommen mit der nächsten Etappe.</p>`;
-          }
-
-          for (const [title, techs] of sections) {
-            html += `
-              <div class="tier-block" style="margin-bottom:4px;">
-                <div class="tier-label"><span>${title}</span></div>
-                <div class="card-list">
-            `;
-
-            for (const tech of techs) {
-              const info = evaluateResearchStatus(tech);
-              const dur = getResearchDuration(tech);
-              const costSummary = Object.entries(tech.cost)
-                .map(([r, a]) => `${a} ${RESOURCE_LABELS[r]}`)
-                .concat(tech.ash ? [`${tech.ash} ${getAshName()}`] : [])
-                .join(' · ');
-
-              let progHtml = '';
-              if (info.status === 'running' && state.activeResearch) {
-                const total = Math.max(1, (state.activeResearch.endsAt - state.activeResearch.startedAt) / 1000);
-                const rem = Math.max(0, (state.activeResearch.endsAt - now) / 1000);
-                const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
-                progHtml = `<div class="prog-bar"><div class="prog-fill" style="width:${pct.toFixed(1)}%"></div></div>`;
-              } else if (info.status === 'done') {
-                progHtml = `<div class="prog-bar"><div class="prog-fill done" style="width:100%"></div></div>`;
-              }
-
-              html += `
-                <button class="game-card state-${info.status}" data-tech="${tech.id}">
-                  <div class="card-top-row">
-                    <div class="card-title-wrap">
-                      <div class="card-icon-box">${getTechIconSVG(tech.id)}</div>
-                      <div>
-                        <p class="card-title">${tech.name}</p>
-                        <p class="card-effect">${tech.effect}</p>
-                      </div>
-                    </div>
-                    <span class="status-text ${info.status}">${info.label}</span>
-                  </div>
-                  ${progHtml}
-                  <div class="card-meta-row">
-                    <span>${info.status === 'done' ? 'Dauerhafter Bonus aktiv' : costSummary}</span>
-                    <span class="mono">${info.status === 'done' ? '✓ Aktiv' : fmtDuration(dur)}</span>
-                  </div>
-                </button>
-              `;
-            }
-
-            html += `</div></div>`;
-          }
-
+          html += researchTab === 'bonus' ? renderResearchBonuses() : renderResearchTree(researchTab);
           return html;
         }
 

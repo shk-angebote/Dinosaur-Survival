@@ -1,14 +1,302 @@
-/* Forschungsbäume im Schamanenzelt (14.12.2026) */
-.research-tabs {
-  margin-bottom: 4px;
-}
-
+/* Forschungsfenster im Schamanenzelt (17.12.2026): Kopf, Baum, Empfehlung, Boni */
 .card-icon-box .gi {
   width: 24px;
   height: 24px;
 }
 
-/* Drei Reiter nebeneinander */
-.sheet-tabs.research-tabs {
-  grid-template-columns: repeat(3, 1fr);
+.rs-hero {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px;
+  border-radius: 16px;
+  border: 1px solid rgba(167, 139, 250, 0.5);
+  background: radial-gradient(circle at 20% 15%, #3b2a55 0%, #17111f 75%);
+}
+
+.rs-hero-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(216, 200, 255, 0.4);
+  color: #d8c8ff;
+  text-align: center;
+}
+
+.rs-hero-figure .gi {
+  width: 40px;
+  height: 40px;
+}
+
+.rs-hero-figure span {
+  font-size: 9px;
+  color: var(--text-secondary);
+}
+
+.rs-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(24, 20, 18, 0.85);
+}
+
+.rs-running {
+  border: 1px solid rgba(96, 165, 250, 0.55);
+}
+
+.rs-recommend {
+  border: 1px solid rgba(245, 158, 11, 0.6);
+}
+
+.rs-banner p {
+  margin: 0;
+}
+
+.rs-kicker {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fbbf24;
+}
+
+.rs-recommend-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rs-recommend-text {
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.rs-recommend-text strong {
+  font-size: 13.5px;
+  color: #ffe2b0;
+}
+
+.rs-recommend-cost {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.bk-tabs.rs-tabs {
+  grid-template-columns: repeat(4, 1fr);
+  flex: none;
+}
+
+.rs-tabs .bk-tab {
+  font-size: 11.5px;
+}
+
+.rs-tree {
+  position: relative;
+  flex: none;
+}
+
+.rs-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.rs-lines line {
+  stroke: rgba(255, 255, 255, 0.18);
+  stroke-width: 2px;
+}
+
+.rs-lines line.is-done {
+  stroke: #4ade80;
+}
+
+.rs-row {
+  position: relative;
+  display: flex;
+  height: 112px;
+}
+
+.rs-node {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 1px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.rs-circle {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 2px solid #57514d;
+  background: #1c1714;
+  color: #a8a29e;
+}
+
+.rs-circle svg,
+.rs-circle .gi {
+  width: 28px;
+  height: 28px;
+}
+
+.rs-name {
+  font-size: 10px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.rs-pips {
+  display: flex;
+  gap: 2px;
+}
+
+.rs-pips i {
+  width: 7px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.rs-pips i.on {
+  background: #fbbf24;
+}
+
+.rs-node.is-ready .rs-circle {
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
+.rs-node.can-start .rs-circle {
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.75);
+}
+
+.rs-node.is-running .rs-circle {
+  border-color: #60a5fa;
+  color: #bfdbfe;
+  box-shadow: 0 0 12px rgba(96, 165, 250, 0.75);
+}
+
+.rs-node.is-done .rs-circle {
+  border-color: #4ade80;
+  color: #bbf7d0;
+}
+
+.rs-node.is-locked .rs-circle,
+.rs-node.is-locked .rs-name {
+  opacity: 0.55;
+}
+
+.rs-bonus-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rs-bonus {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(24, 20, 18, 0.85);
+  font-size: 12px;
+}
+
+.rs-bonus strong {
+  color: #86efac;
+}
+
+.rs-bonus-text {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.rs-bonus-text span + span {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+/* Empfehlung kompakt: Knopf rechts neben den Kosten, damit der Baum höher beginnt */
+.rs-recommend {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 10px;
+  padding: 8px 10px;
+}
+
+.rs-recommend .rs-kicker,
+.rs-recommend .rs-recommend-main {
+  grid-column: 1 / -1;
+}
+
+.rs-recommend-cost {
+  align-self: center;
+}
+
+.rs-recommend .btn-primary {
+  width: auto;
+  min-height: 34px;
+  padding: 0 16px;
+  font-size: 12px;
+}
+
+.rs-hero-figure .gi {
+  width: 30px;
+  height: 30px;
+}
+
+/* Lange Namen passen in eine Spalte; Linien laufen hinter Kreisen und Schrift durch */
+.rs-node {
+  position: relative;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.rs-name {
+  max-width: 100%;
+  padding: 0 1px;
+  border-radius: 4px;
+  background: rgba(22, 17, 14, 0.92);
+  font-size: 9px;
+  letter-spacing: -0.25px;
+  overflow-wrap: break-word;
+}
+
+.rs-node.is-locked .rs-circle,
+.rs-node.is-locked .rs-name {
+  opacity: 1;
+}
+
+.rs-node.is-locked .rs-circle {
+  border-color: #3a3532;
+  color: #6b6460;
+  filter: grayscale(0.8) brightness(0.75);
+}
+
+.rs-node.is-locked .rs-name {
+  color: #7d7570;
 }
