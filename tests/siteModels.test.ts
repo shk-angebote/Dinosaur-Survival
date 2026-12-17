@@ -4,8 +4,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { SITE_MODELS } from '../src/villageModels.ts';
 
-test('Wohnhaus, Holzfäller und Steinbruch: je sechs Stufen mit vorhandener Datei, werden nicht kleiner', () => {
-  assert.deepEqual(Object.keys(SITE_MODELS).sort(), ['hut', 'lumber', 'quarry']);
+test('Wohnhaus, Jagdhütte, Holzfäller und Steinbruch: je sechs Stufen mit vorhandener Datei, werden nicht kleiner', () => {
+  assert.deepEqual(Object.keys(SITE_MODELS).sort(), ['hunter', 'hut', 'lumber', 'quarry']);
   for (const list of Object.values(SITE_MODELS)) {
     assert.equal(list.length, 6);
     for (let i = 0; i < 6; i++) {
@@ -21,4 +21,8 @@ test('Feuerstellen: jedes Wohnhaus hat welche innerhalb des Modells, die Arbeits
     for (const [x, y, z] of def.firePits) assert.ok(Math.abs(x) < 0.95 && Math.abs(z) < 0.95 && y > 0 && y < 0.5);
   }
   for (const def of [...SITE_MODELS.lumber, ...SITE_MODELS.quarry]) assert.equal(def.firePits.length, 0);
+});
+
+test('Jagdhütte: Feuerstellen in allen Stufen außer der zweiten', () => {
+  assert.deepEqual(SITE_MODELS.hunter.map((d) => d.firePits.length), [1, 0, 1, 1, 2, 2]);
 });

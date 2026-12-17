@@ -2951,7 +2951,7 @@ function createPitFlame(outer: THREE.Material, inner: THREE.Material): THREE.Gro
   return g;
 }
 
-/** Gebäude als 3D-Modell; in den Feuerstellen (Wohnhaus) brennen kleine Flammen. */
+/** Gebäude als 3D-Modell; in den Feuerstellen (Wohnhaus, Jagdhütte) brennen kleine Flammen. */
 function buildSiteModel(mats: SharedMaterials, site: SiteModelInstance) {
   const group = new THREE.Group().add(site.object);
   // Dunkler als die Grundfarben, wie beim Signalfeuer
@@ -3232,7 +3232,7 @@ class Village3DController implements Village3DAPI {
       barricade: () => buildBarricade(mats)
     };
 
-    // Wohnhaus, Holzfäller und Steinbruch: 3D-Modell der Stufe, sonst die alten Formen als Notlauf
+    // Wohnhaus, Jagdhütte, Holzfäller und Steinbruch: 3D-Modell der Stufe, sonst die alten Formen als Notlauf
     const site = isSiteModelId(id) ? cloneSiteModel(id, epicTier) : null;
     const built = site ? buildSiteModel(mats, site) : builders[id]();
     // Das Signalfeuer-Modell bringt seine Details selbst mit, die Zusatzringe der Ausbaustufen passen nicht dazu

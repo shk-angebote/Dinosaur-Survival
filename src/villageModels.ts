@@ -167,9 +167,9 @@ export function cloneBonfireModel(wantedTier: number): BonfireModelInstance | nu
 }
 
 /* ------------------------------------------------------------------ */
-/* Wohnhaus und Arbeitsplätze (Holzfäller, Steinbruch): gleiche Idee wie beim Signalfeuer; nur das Wohnhaus hat Feuerstellen */
+/* Wohnhaus und Arbeitsplätze (Jagdhütte, Holzfäller, Steinbruch): gleiche Idee wie beim Signalfeuer; Wohnhaus und Jagdhütte haben Feuerstellen */
 
-export type SiteModelId = 'hut' | 'lumber' | 'quarry';
+export type SiteModelId = 'hunter' | 'hut' | 'lumber' | 'quarry';
 
 export interface SiteTierModel {
   file: string;
@@ -188,17 +188,28 @@ const HUT_FIRE_PITS: Array<Array<[number, number, number]>> = [
   [[-0.32, 0.163, 0.41], [0.31, 0.167, 0.41]]
 ];
 
+/** Feuerstellen der Jagdhütten je Ausbaustufe (die zweite Stufe hat keine). */
+const HUNTER_FIRE_PITS: Array<Array<[number, number, number]>> = [
+  [[-0.622, 0.235, -0.368]],
+  [],
+  [[-0.252, 0.226, 0.542]],
+  [[-0.28, 0.063, 0.474]],
+  [[0.07, 0.242, 0.132], [-0.266, 0.107, 0.514]],
+  [[0.112, 0.226, 0.162], [-0.256, 0.093, 0.558]]
+];
+
 const siteList = (id: SiteModelId, pits: Array<Array<[number, number, number]>> = []): SiteTierModel[] =>
   [2.3, 2.4, 2.5, 2.6, 2.7, 2.8].map((scale, tier) => ({ file: `assets/models/village/${id}_t${tier}.glb`, scale, firePits: pits[tier] ?? [] }));
 
 export const SITE_MODELS: Record<SiteModelId, SiteTierModel[]> = {
+  hunter: siteList('hunter', HUNTER_FIRE_PITS),
   hut: siteList('hut', HUT_FIRE_PITS),
   lumber: siteList('lumber'),
   quarry: siteList('quarry')
 };
 
 export function isSiteModelId(id: string): id is SiteModelId {
-  return id === 'hut' || id === 'lumber' || id === 'quarry';
+  return id === 'hunter' || id === 'hut' || id === 'lumber' || id === 'quarry';
 }
 
 const siteTemplates = new Map<string, THREE.Object3D>();
