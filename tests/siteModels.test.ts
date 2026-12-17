@@ -4,8 +4,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { SITE_MODELS } from '../src/villageModels.ts';
 
-test('Heldenhöhle, Wohnhaus, Jagdhütte, Holzfäller und Steinbruch: je sechs Stufen mit vorhandener Datei, werden nicht kleiner', () => {
-  assert.deepEqual(Object.keys(SITE_MODELS).sort(), ['hero_cave', 'hunter', 'hut', 'lumber', 'quarry']);
+test('3D-Gebäude: je sechs Stufen mit vorhandener Datei, werden nicht kleiner', () => {
+  assert.deepEqual(Object.keys(SITE_MODELS).sort(), ['hero_cave', 'hunter', 'hut', 'lumber', 'marketplace', 'quarry']);
   for (const list of Object.values(SITE_MODELS)) {
     assert.equal(list.length, 6);
     for (let i = 0; i < 6; i++) {
@@ -30,4 +30,9 @@ test('Jagdhütte: Feuerstellen in allen Stufen außer der zweiten', () => {
 test('Heldenhöhle: ein Modell für alle Stufen, mit Feuerschale', () => {
   assert.deepEqual([...new Set(SITE_MODELS.hero_cave.map((d) => d.file))], ['assets/models/village/hero_cave.glb']);
   for (const d of SITE_MODELS.hero_cave) assert.equal(d.firePits.length, 1);
+});
+
+test('Marktplatz: ein Modell für alle Stufen, mit Feuerstelle', () => {
+  assert.deepEqual([...new Set(SITE_MODELS.marketplace.map((d) => d.file))], ['assets/models/village/marketplace.glb']);
+  for (const d of SITE_MODELS.marketplace) assert.equal(d.firePits.length, 2);
 });
