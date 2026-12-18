@@ -221,6 +221,16 @@ function renderActivityGlyph(category: AllianceActivityCategory): React.ReactNod
   }
 }
 
+function formatResearchSpan(ms: number): string {
+  const totalMin = Math.max(1, Math.round(ms / 60000));
+  const d = Math.floor(totalMin / 1440);
+  const h = Math.floor((totalMin % 1440) / 60);
+  const m = totalMin % 60;
+  if (d > 0) return h > 0 ? `${d}d ${h}h` : `${d}d`;
+  if (h > 0) return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  return `${m}m`;
+}
+
 function renderSkillGlyph(skillId: string): React.ReactNode {
   switch (skillId) {
     case 'territory_hq':
@@ -1098,10 +1108,11 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     }
     // Abgebucht wird erst, wenn der Server die Spende annimmt (multiplayerBridge)
     setBusyKey(`donate:${skillId}:${resource}`);
-    const res = await contributeAllianceSkill(skillId, resource);
+    const packSize = ALLIANCE_CONTRIBUTION_PACKS.find((p) => p.resource === resource)?.amount || amount;
+    const res = await contributeAllianceSkill(skillId, resource, Math.max(1, Math.round(amount / packSize)));
     setBusyKey(null);
     if (res.ok) {
-      setFeedback({ kind: 'ok', text: `+${res.xpGained || 0} Allianz-XP in den Skillbaum gespendet.` });
+      setFeedback({ kind: 'ok', text: t('ali.rs.donatedOk', { xp: res.xpGained || 0 }) });
     } else {
       setFeedback({ kind: 'err', text: res.error || 'Spende fehlgeschlagen.' });
     }
@@ -1114,7 +1125,9 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     if (res.ok) {
       setFeedback({
         kind: 'ok',
-        text: `Allianz-Skill erfolgreich auf Stufe ${res.upgradedLevel} ausgebaut!`,
+        text: t('ali.rs.startedOk', {
+          time: res.endsAt ? formatResearchSpan(res.endsAt - Date.now()) : '',
+        }),
       });
     } else {
       setFeedback({ kind: 'err', text: res.error || 'Skill konnte nicht ausgebaut werden.' });
@@ -1803,6 +1816,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                   onDonateSkill={handleDonateSkill}
                   onFundSkillFromWarehouse={handleFundSkillFromWarehouse}
                   onSetPrioritySkill={handleSetPrioritySkill}
+                  onResearchDue={() => void refreshMyAlliance()}
                 />
               )}
 

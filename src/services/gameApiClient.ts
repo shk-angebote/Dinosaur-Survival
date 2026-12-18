@@ -665,7 +665,7 @@ export async function postAllianceChat(
 }
 
 export async function postAllianceSkillContribute(
-  payload: { skillId: string; resource: ResourceKey },
+  payload: { skillId: string; resource: ResourceKey; packs?: number },
   bearerToken: string
 ): Promise<
   ApiStructuredResult & {
@@ -690,6 +690,9 @@ export async function postAllianceSkillUpgrade(
   ApiStructuredResult & {
     alliance?: AllianceDTO;
     upgradedLevel?: number;
+    researchStarted?: boolean;
+    endsAt?: number;
+    targetLevel?: number;
     serverTimeMs?: number;
   }
 > {

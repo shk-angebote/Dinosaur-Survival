@@ -2668,7 +2668,8 @@ class DinoMultiplayerBridge {
 
   async contributeAllianceSkill(
     skillId: string,
-    resource: ResourceKey
+    resource: ResourceKey,
+    packs = 1
   ): Promise<{ ok: boolean; alliance?: AllianceDTO; xpGained?: number; error?: string }> {
     await this.ensureBootstrapped();
     const cost = () => {
@@ -2688,11 +2689,11 @@ class DinoMultiplayerBridge {
     const token = await this.getActiveBearerToken();
     if (!token) return runLocal();
     try {
-      let resp = await this.paidRequest(() => postAllianceSkillContribute({ skillId, resource }, token));
+      let resp = await this.paidRequest(() => postAllianceSkillContribute({ skillId, resource, packs }, token));
       if (resp.status === 401) {
         const refreshed = await this.getFreshTokenAfter401();
         if (refreshed) {
-          resp = await this.paidRequest(() => postAllianceSkillContribute({ skillId, resource }, refreshed));
+          resp = await this.paidRequest(() => postAllianceSkillContribute({ skillId, resource, packs }, refreshed));
         }
       }
       if (resp.backendUnavailable) {
@@ -2714,7 +2715,7 @@ class DinoMultiplayerBridge {
 
   async upgradeAllianceSkill(
     skillId: string
-  ): Promise<{ ok: boolean; alliance?: AllianceDTO; upgradedLevel?: number; error?: string }> {
+  ): Promise<{ ok: boolean; alliance?: AllianceDTO; upgradedLevel?: number; endsAt?: number; error?: string }> {
     await this.ensureBootstrapped();
     const runLocal = () => {
       const localRes = localUpgradeSkill(this.getSession().uid, skillId);
@@ -2744,7 +2745,7 @@ class DinoMultiplayerBridge {
       }
       if (resp.ok && resp.alliance) {
         this.applyMyAllianceResponse(resp.alliance);
-        return { ok: true, alliance: resp.alliance, upgradedLevel: resp.upgradedLevel };
+        return { ok: true, alliance: resp.alliance, upgradedLevel: resp.upgradedLevel, endsAt: resp.endsAt };
       }
       return { ok: false, error: resp.error || 'Skill-Ausbau fehlgeschlagen.' };
     } catch (err) {

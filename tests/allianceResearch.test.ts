@@ -7,6 +7,7 @@ import {
   finishDueAllianceResearch,
   startAllianceResearch,
   canDonateToAllianceSkill,
+  donationPackCount,
   totalAllianceResearchXp,
 } from '../src/shared/allianceResearch.ts';
 
@@ -130,4 +131,13 @@ test('Weltspeicher: abgelaufene Forschung wird beim Lesen abgeschlossen, Wirkung
   assert.equal(done.activeResearch, null);
   assert.ok(computeAllianceTerritoryStats(done.skills).memberLimit > before, 'Bonus gilt erst nach Abschluss');
   assert.equal(s.getAllianceByUid('u1')!.skills.territory_capacity.level, 2);
+});
+
+test('Spenden-Pakete: 1 bis 100, nie mehr als bis zur vollen Leiste', () => {
+  assert.equal(donationPackCount(undefined, 1000, 30), 1);
+  assert.equal(donationPackCount('abc', 1000, 30), 1);
+  assert.equal(donationPackCount(10, 1000, 30), 10);
+  assert.equal(donationPackCount(500, 1e9, 30), 100, 'höchstens 100');
+  assert.equal(donationPackCount(50, 100, 30), 4, 'nur so viele wie nötig (4 x 30 >= 100)');
+  assert.equal(donationPackCount(-5, 1000, 30), 1);
 });

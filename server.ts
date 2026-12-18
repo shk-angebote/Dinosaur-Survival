@@ -101,7 +101,7 @@ import {
   isValidAllianceRank,
   normalizeAllianceServerId,
 } from './src/shared/allianceConfig.ts';
-import { canDonateToAllianceSkill, startAllianceResearch } from './src/shared/allianceResearch.ts';
+import { canDonateToAllianceSkill, donationPackCount, startAllianceResearch } from './src/shared/allianceResearch.ts';
 import { getPublicGameConfig } from './src/shared/gameConfig.ts';
 import { GiftCodeRegistry } from './src/server/giftCodeRegistry.ts';
 import { createAdminApp } from './src/server/adminApi.ts';
@@ -2842,7 +2842,7 @@ async function startServer() {
       return;
     }
 
-    const body = (req.body || {}) as { skillId?: string; resource?: ResourceKey };
+    const body = (req.body || {}) as { skillId?: string; resource?: ResourceKey; packs?: number };
     const skillId = typeof body.skillId === 'string' ? body.skillId.trim() : '';
     const skillDef = ALLIANCE_SKILL_MAP[skillId];
     if (!skillDef) {
@@ -2882,7 +2882,10 @@ async function startServer() {
       return;
     }
 
-    const charged: ResourceAmounts = { [pack.resource]: pack.amount };
+    // Mehrere Pakete auf einmal (1–100), aber nicht mehr, als bis zur vollen Leiste nötig ist
+    const packCount = donationPackCount(body.packs, reqXp - cur.xp, pack.xpGain);
+    const xpGain = pack.xpGain * packCount;
+    const charged: ResourceAmounts = { [pack.resource]: pack.amount * packCount };
     const refused = chargePlayer(identity.uid, charged);
     if (refused) {
       res.status(409).json({ ok: false, error: refused });
@@ -2890,9 +2893,9 @@ async function startServer() {
     }
     alliance.skills[skillId] = {
       level: cur.level,
-      xp: Math.min(reqXp, cur.xp + pack.xpGain),
+      xp: Math.min(reqXp, cur.xp + xpGain),
     };
-    actor.contributionXp = (actor.contributionXp || 0) + pack.xpGain;
+    actor.contributionXp = (actor.contributionXp || 0) + xpGain;
 
     const nowMs = Date.now();
     const updated =
@@ -2901,7 +2904,7 @@ async function startServer() {
         actorUid: actor.uid,
         actorName: actor.tribeName,
         title: `Skill-Spende: ${skillDef.name}`,
-        detail: `${actor.tribeName} spendete ${pack.amount} ${ALLIANCE_RESOURCE_LABELS[pack.resource]} für „${skillDef.name}“ (+${pack.xpGain} XP).`,
+        detail: `${actor.tribeName} spendete ${pack.amount * packCount} ${ALLIANCE_RESOURCE_LABELS[pack.resource]} für „${skillDef.name}“ (+${xpGain} XP).`,
         createdAt: nowMs,
       }) || worldStore.upsertAlliance(alliance);
     publishAllianceUpdate(updated);
@@ -2909,7 +2912,7 @@ async function startServer() {
     res.json({
       ok: true,
       alliance: updated,
-      xpGained: pack.xpGain,
+      xpGained: xpGain,
       charged,
       serverTimeMs: nowMs,
     });

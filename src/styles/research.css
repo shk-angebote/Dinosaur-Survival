@@ -300,3 +300,144 @@
 .rs-node.is-locked .rs-name {
   color: #7d7570;
 }
+
+/* Allianzforschung (18.12.2026): gleiche Optik wie das Schamanenzelt, Felder als Kette */
+.ali-rs-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px;
+  border-radius: 16px;
+  border: 1px solid rgba(167, 139, 250, 0.5);
+  background: radial-gradient(circle at 20% 15%, #3b2a55 0%, #17111f 75%);
+}
+
+.ali-rs-stats > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.ali-rs-stats strong {
+  font-size: 15px;
+  color: #e9defd;
+}
+
+.ali-rs-chain {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.ali-rs-node {
+  position: relative;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 14px;
+  text-align: left;
+}
+
+.ali-rs-node.is-selected {
+  background: rgba(255, 255, 255, 0.07);
+  outline: 1px solid rgba(251, 191, 36, 0.55);
+}
+
+.ali-rs-node .rs-circle {
+  flex: none;
+}
+
+.ali-rs-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ali-rs-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f2e8dc;
+  line-height: 1.2;
+}
+
+.ali-rs-effect {
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--text-secondary);
+}
+
+.ali-rs-text .rs-pips {
+  margin-top: 2px;
+}
+
+.ali-rs-status {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+.ali-rs-node.is-running .ali-rs-status span:last-child {
+  color: #93c5fd;
+}
+
+.ali-rs-node.is-ready .ali-rs-status span:last-child {
+  color: #fbbf24;
+}
+
+.ali-rs-link {
+  width: 2px;
+  height: 14px;
+  margin-left: 33px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.ali-rs-link.is-done {
+  background: #4ade80;
+}
+
+.rs-circle.ali-rs-mini {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
+.ali-rs-mult {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.ali-rs-mult span {
+  margin-right: auto;
+}
+
+.ali-rs-mult-btn {
+  min-width: 44px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(24, 20, 18, 0.85);
+  color: #d6cfc8;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ali-rs-mult-btn.is-active {
+  border-color: #f59e0b;
+  color: #fde68a;
+}

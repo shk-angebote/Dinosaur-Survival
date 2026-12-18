@@ -183,8 +183,8 @@ export function useMultiplayer() {
     []
   );
 
-  const contributeAllianceSkill = useCallback(async (skillId: string, resource: ResourceKey) => {
-    return bridge.contributeAllianceSkill(skillId, resource);
+  const contributeAllianceSkill = useCallback(async (skillId: string, resource: ResourceKey, packs = 1) => {
+    return bridge.contributeAllianceSkill(skillId, resource, packs);
   }, []);
 
   const upgradeAllianceSkill = useCallback(async (skillId: string) => {

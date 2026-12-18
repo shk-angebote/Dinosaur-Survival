@@ -121,3 +121,10 @@ export function canDonateToAllianceSkill(
 ): boolean {
   return !(active && active.skillId === skillId);
 }
+
+/** Wie viele Spenden-Pakete auf einmal gehen: 1–100, aber nicht mehr, als bis zur vollen Leiste nötig sind. */
+export function donationPackCount(wanted: unknown, missingXp: number, xpPerPack: number): number {
+  const w = Math.min(100, Math.max(1, Math.floor(Number(wanted) || 1)));
+  const useful = Math.ceil(Math.max(0, missingXp) / Math.max(1, xpPerPack));
+  return Math.max(1, Math.min(w, useful));
+}
