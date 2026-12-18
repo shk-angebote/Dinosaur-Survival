@@ -478,3 +478,15 @@ Hauptstützpunkt (`hq`), zweites HQ (`hq2`) und Totempfahl entstehen als Baustel
 ### Allianzforschung mit Forschungszeit (seit 18.12.2026)
 Regeln: `src/shared/allianceResearch.ts` (reine Funktionen), Kosten: `ALLIANCE_XP_COST_FACTOR = 50` in `allianceConfig.ts` (ganzer Baum rund 2 Mio. XP statt 40.000). Ablauf: XP spenden (`alliances/skill/contribute`, `skill/fund-warehouse`) bis die Leiste voll ist, dann startet ein Anführer/Vize `POST /api/v1/alliances/skill/upgrade` die Forschung. Der Server zieht die XP ab und setzt `alliance.activeResearch` (`skillId`, `targetLevel`, `startedAt`, `endsAt`). Die Stufe steigt erst nach Ablauf; der Server schließt sie beim nächsten Lesen der Allianz ab (`normalizeAlliance`), auch wenn niemand online war. Dauer je Stufe: Tier 1 = 1 h, Tier 2 = 4 h, Tier 3 = 10 h, Tier 4 = 20 h, mit jeder Stufe +80 % (alle Felder nacheinander ca. 40 Tage). Nur eine Forschung gleichzeitig (409 `busy`); in das gerade erforschte Feld kann nicht gespendet werden. Antwort von `skill/upgrade`: `researchStarted`, `endsAt`, `targetLevel`. Fehlercodes: `unknown`, `busy`, `prerequisite`, `max_level`, `not_enough_xp`. Kein Beschleuniger.
 `alliances/skill/contribute` nimmt zusätzlich `packs` (1–100, Standard 1): so viele Spenden-Pakete auf einmal. Der Server begrenzt auf das, was bis zur vollen XP-Leiste nötig ist (`donationPackCount`), und bucht Kosten und XP entsprechend. Die Oberfläche bietet ×1, ×10 und ×50.
+
+## Charaktere (zwei je Welt, unabhängig)
+
+Ein Konto darf in jeder Welt zwei voneinander unabhängige Charaktere haben (eigene Siedlung, Wirtschaftsbuch, Allianz, Name). Regeln in `src/shared/characterRules.ts`, Verzeichnis in `src/server/characters.ts`, gespeichert im Weltstand (`characters`).
+
+- Der Browser nennt den gewählten Platz im Kopf `X-Character-Slot` (`1` oder `2`, ohne Kopf = `1`). Ungültig → 400 `bad_slot`. Der Kopf ist in der Zugriffsbeschränkung (CORS) erlaubt.
+- Der Server macht daraus an einer Stelle die Spieler-Kennung: Platz 1 = Konto-Kennung (bestehende Spielstände bleiben), Platz 2 = `<Konto>_c2`. Alle Schnittstellen arbeiten danach wie bisher mit `identity.uid`.
+- Platz 2 gilt nur, wenn er angelegt wurde. Sonst antwortet jede Schnittstelle mit 401.
+- Die WebSocket-Anmeldung (`{type:'auth', token, slot}`) nimmt denselben Platz.
+- `GET /api/v1/characters` (Anmeldung nötig, Konto-Ebene): `{characters:[{slot, exists, tribeName?, bonfireLevel?, power?}]}`.
+- `POST /api/v1/characters` `{slot:2}`: legt Charakter 2 an. 409 `exists`, wenn es ihn schon gibt (Platz 1 gibt es immer).
+- Wird ein Gast-Konto mit Google verknüpft, zieht Charakter 2 mit um (Siedlung, Buch, Allianz, Postfach).

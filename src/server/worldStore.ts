@@ -15,6 +15,8 @@ import { SqliteWorldPersistence } from './sqlitePersistence.ts';
 import { sanitizeSquads } from '../shared/allianceConstruction.ts';
 import { buildExclusions, sanitizeDinoWorld, settleDinos, type DinoWorld } from './dinoWorld.ts';
 import { loadMarketPosts, renameMarketPlayer } from './marketPosts.ts';
+import { loadCharacterBook, renameCharacterAccount, serializeCharacterBook, type CharacterBook, type CharacterRecord } from './characters.ts';
+import { characterUid } from '../shared/characterRules.ts';
 import { VOLCANO_BATTLE_DURATION_MS, VOLCANO_CYCLE_INTERVAL_MS, testVolcanoWindow, volcanoWindow } from '../shared/volcanoSchedule.ts';
 import { creditHold, volcanoWinner } from '../shared/volcanoControl.ts';
 import { isFireLordSkinActive, crownWinner } from '../shared/volcanoLord.ts';
@@ -117,6 +119,7 @@ interface PersistedWorldSnapshot {
   nodeWorld?: Record<string, unknown>;
   rallies?: RallyDTO[];
   marketPosts?: MarketPostDTO[];
+  characters?: Record<string, CharacterRecord[]>;
   pvpAttacks?: PvpAttackDTO[];
   volcanoState?: WorldVolcanoStateDTO;
   alliances?: AllianceDTO[];
@@ -226,6 +229,8 @@ export class PersistentWorldStore {
   rallies = new Map<string, RallyDTO>();
   /** Handelsposten: Angebote aller Spieler, mit der Weltdatei gespeichert. */
   marketPosts: MarketPostDTO[] = [];
+  /** Angelegte Zusatz-Charaktere je Konto (Charakter 2). Charakter 1 ist immer da. */
+  characters: CharacterBook = new Map();
   /** Laufende Angriffe auf Siedlungen (docs/pvp.md). */
   pvpAttacks = new Map<string, PvpAttackDTO>();
   readonly chatHistory: WorldChatMessageDTO[] = [];
@@ -364,6 +369,7 @@ export class PersistentWorldStore {
       if (isCurrentResetSnapshot) this.nests = createNests(parsed.nests);
       if (isCurrentResetSnapshot) this.rallies = loadRallies(parsed.rallies);
       if (isCurrentResetSnapshot) this.marketPosts = loadMarketPosts(parsed.marketPosts);
+      if (isCurrentResetSnapshot) this.characters = loadCharacterBook(parsed.characters);
       if (isCurrentResetSnapshot) this.pvpAttacks = loadPvpAttacks(parsed.pvpAttacks);
       if (Array.isArray(parsed.dynamicSpawns)) {
         for (const sp of parsed.dynamicSpawns.slice(-200)) {
@@ -529,6 +535,7 @@ export class PersistentWorldStore {
         nests: this.nests,
         rallies: Array.from(this.rallies.values()),
         marketPosts: this.marketPosts,
+        characters: serializeCharacterBook(this.characters),
         pvpAttacks: Array.from(this.pvpAttacks.values()),
         volcanoState: this.volcanoState,
         alliances: Array.from(this.alliances.values()),
@@ -886,6 +893,21 @@ export class PersistentWorldStore {
    * dauerhafte Firebase-UID, sobald der Spieler sein Google-Konto verknüpft.
    */
   migrateGuestToVerifiedUid(
+    guestUid: string,
+    verifiedUid: string
+  ): { removedGuestUid: string | null; migratedSettlement: WorldSettlementDTO | null } {
+    // Hatte der Gast einen zweiten Charakter, zieht er mit (eigene Siedlung, eigenes Buch, eigene Allianz).
+    const hadSecond = (this.characters.get(guestUid) ?? []).some((r) => r.slot === 2);
+    const result = this.migrateOneUid(guestUid, verifiedUid);
+    if (hadSecond) {
+      this.migrateOneUid(characterUid(guestUid, 2), characterUid(verifiedUid, 2));
+      renameCharacterAccount(this.characters, guestUid, verifiedUid);
+      this.schedulePersist();
+    }
+    return result;
+  }
+
+  private migrateOneUid(
     guestUid: string,
     verifiedUid: string
   ): { removedGuestUid: string | null; migratedSettlement: WorldSettlementDTO | null } {

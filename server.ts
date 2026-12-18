@@ -9,6 +9,7 @@ import { SHOP_FREE } from './src/shared/offersCatalog';
 import { lossFactor, researchBonus } from './src/shared/researchTree.ts';
 import { rallyCapacity } from './src/shared/marchSize.ts';
 import http from 'http';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
@@ -120,10 +121,12 @@ import {
 import {
   FIREBASE_PROJECT_ID,
   issueGuestSessionToken,
-  verifyBearerHeader,
+  verifyBearerHeader as verifyAccountHeader,
   verifyGuestSessionToken,
 } from './src/server/firebaseTokenVerifier.ts';
 import { PersistentWorldStore, VOLCANO_GUARDIAN_POWER } from './src/server/worldStore.ts';
+import { parseCharacterSlot, characterUid, type CharacterSlot } from './src/shared/characterRules.ts';
+import { createCharacter, listCharacters, resolveCharacterIdentity } from './src/server/characters.ts';
 import type { WorldDinoDTO } from './src/shared/worldDinos.ts';
 import { overlayLedgerOnState } from './src/server/saveOverlay.ts';
 import { importMode } from './src/server/economyImport.ts';
@@ -201,6 +204,13 @@ const MAX_WS_CONNECTIONS_PER_IP = 20;
 // Dauerhafter, autoritativer Multiplayer-Weltzustand (überlebt Server-Neustarts)
 const staticWorldGrid = createStaticWorldGrid();
 const worldStore = new PersistentWorldStore();
+// Charaktere (zwei je Welt, unabhängig): Der Browser nennt den Platz im Kopf X-Character-Slot. Der Server macht daraus
+// an EINER Stelle die Kennung des Charakters. Alle Schnittstellen arbeiten danach wie bisher mit identity.uid.
+const characterContext = new AsyncLocalStorage<{ slot: CharacterSlot }>();
+async function verifyBearerHeader(authHeader: string | undefined) {
+  const account = await verifyAccountHeader(authHeader);
+  return resolveCharacterIdentity(account, characterContext.getStore()?.slot ?? 1, worldStore.characters);
+}
 // Schattenrechnung der Wirtschaft (nur Messen und Protokollieren, siehe src/server/economyShadow.ts)
 const economyLog = createFileLogSink(path.resolve(__dirname, 'data'));
 const mailboxes = new MailboxFiles(path.resolve(__dirname, 'data/mail'));
@@ -242,6 +252,16 @@ async function startServer() {
   // (lokal, die Live-Seite und alles, was in ALLOWED_ORIGINS steht).
   app.use('/api', createCorsMiddleware(ALLOWED_ORIGINS));
 
+  // Gewählter Charakter-Platz (1 oder 2) gilt für die ganze Anfrage
+  app.use('/api', (req, res, next) => {
+    const slot = parseCharacterSlot(req.header('x-character-slot'));
+    if (slot === null) {
+      res.status(400).json({ ok: false, code: 'bad_slot', error: 'Ungültiger Charakter-Platz.' });
+      return;
+    }
+    characterContext.run({ slot }, next);
+  });
+
   // Anfragelimits (großzügig gewählt, damit normales Spielen nie betroffen ist)
   app.use(
     '/api',
@@ -277,6 +297,7 @@ async function startServer() {
   app.use('/api/v1/mailbox', createRateLimiter({ windowMs: 60_000, max: 60, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/rankings', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/alliances/chat', chatLimiter);
+  app.use('/api/v1/characters', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/market', createRateLimiter({ windowMs: 60_000, max: 60, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   // Trupps an Bauwerken (entsenden, zurückrufen, ausweisen, abbrechen): höchstens 20 Anfragen pro Minute je Spieler
   app.use('/api/v1/alliances/construction', onlyPost(createRateLimiter({ windowMs: 60_000, max: 20, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) })));
@@ -622,7 +643,8 @@ async function startServer() {
         if (text.length > 8192) return;
         const parsed = JSON.parse(text) as { type?: string; token?: string };
         if (parsed?.type === 'auth' && typeof parsed.token === 'string' && parsed.token.trim().length > 8) {
-          const identity = await verifyBearerHeader(`Bearer ${parsed.token.trim()}`);
+          const wsSlot = parseCharacterSlot((parsed as { slot?: unknown }).slot) ?? 1;
+          const identity = await characterContext.run({ slot: wsSlot }, () => verifyBearerHeader(`Bearer ${parsed.token!.trim()}`));
           if (identity && ws.readyState === WebSocket.OPEN) {
             socketUidMap.set(ws, identity.uid);
             const myAlliance = worldStore.getAllianceByUid(identity.uid);
@@ -1024,9 +1046,40 @@ async function startServer() {
     }
   });
 
+  // 4b. Charaktere dieser Welt (Konto-Ebene: gilt unabhängig vom gewählten Platz)
+  const characterList = (accountUid: string) =>
+    listCharacters(worldStore.characters, accountUid, (uid) => worldStore.settlements.get(uid));
+  app.get('/api/v1/characters', async (req, res) => {
+    const account = await verifyAccountHeader(req.headers.authorization);
+    if (!account) {
+      res.status(401).json({ ok: false, error: 'Authentifizierung erforderlich.' });
+      return;
+    }
+    res.json({ ok: true, characters: characterList(account.uid), serverTimeMs: Date.now() });
+  });
+  app.post('/api/v1/characters', async (req, res) => {
+    const account = await verifyAccountHeader(req.headers.authorization);
+    if (!account) {
+      res.status(401).json({ ok: false, error: 'Authentifizierung erforderlich.' });
+      return;
+    }
+    const slot = parseCharacterSlot((req.body as { slot?: unknown } | undefined)?.slot);
+    if (slot === null) {
+      res.status(400).json({ ok: false, code: 'bad_slot', error: 'Ungültiger Charakter-Platz.' });
+      return;
+    }
+    const r = createCharacter(worldStore.characters, account.uid, slot, Date.now());
+    if (!r.ok) {
+      res.status(r.status).json({ ok: false, code: r.code, error: r.error });
+      return;
+    }
+    worldStore.schedulePersist();
+    res.json({ ok: true, characters: characterList(account.uid), serverTimeMs: Date.now() });
+  });
+
   // 5. Gast-Siedlung & Spielstand atomar auf verifiziertes Google/Firebase-Konto übertragen
   app.post('/api/v1/world/migrate-guest', async (req, res) => {
-    const identity = await verifyBearerHeader(req.headers.authorization);
+    const identity = await verifyAccountHeader(req.headers.authorization); // Konto-Ebene, nicht Charakter
     if (!identity || identity.provider !== 'firebase') {
       res.status(401).json({ ok: false, error: 'Verifiziertes Firebase-Konto erforderlich.' });
       return;
@@ -1046,6 +1099,7 @@ async function startServer() {
 
     const migrated = worldStore.migrateGuestToVerifiedUid(guestIdentity.uid, identity.uid);
     mailboxes.move(guestIdentity.uid, identity.uid);
+    mailboxes.move(characterUid(guestIdentity.uid, 2), characterUid(identity.uid, 2));
     if (migrated.removedGuestUid) {
       broadcast({ type: 'world:settlement_removed', payload: { uid: migrated.removedGuestUid } });
     }
