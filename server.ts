@@ -4496,7 +4496,7 @@ async function startServer() {
       res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
       return;
     }
-    res.json({ ok: true, ...pvpOverview(worldStore.pvpAttacks.values(), identity.uid), minBonfire: pvpMinBonfire, serverTimeMs: Date.now() });
+    res.json({ ok: true, ...pvpOverview(worldStore.pvpAttacks.values(), identity.uid, allianceIdOf(identity.uid)), minBonfire: pvpMinBonfire, serverTimeMs: Date.now() });
   });
 
   app.post('/api/v1/world/pvp/attack', async (req, res) => {

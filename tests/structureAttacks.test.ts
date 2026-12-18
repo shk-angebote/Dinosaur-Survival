@@ -292,3 +292,23 @@ test('Normalisierer markiert ruhende Totems, und sie besitzen keine Sammelstelle
   s.recomputeAllianceNodeOwnership(2);
   assert.equal(s.allianceNodes.get('n1')!.ownerAllianceId, null, 'ruhendes Totem gibt die Sammelstelle frei');
 });
+
+import { pvpOverview } from '../src/server/pvpAttacks.ts';
+
+test('Warnung: jedes Mitglied der angegriffenen Allianz sieht den Angriff, Fremde und der Angreifer nicht als eingehend', () => {
+  const w = setup();
+  assert.ok(go(w).ok);
+  const list = w.ctx.attacks.values();
+  const forB = pvpOverview(w.ctx.attacks.values(), 'someMember', 'B');
+  assert.equal(forB.incoming.length, 1);
+  assert.deepEqual(forB.incoming[0].structure, { kind: 'totem', tileX: 125, tileY: 100 });
+  assert.equal(forB.incoming[0].attackerName, 'Angreifer');
+  assert.equal(pvpOverview(w.ctx.attacks.values(), 'x', 'Q').incoming.length, 0);
+  assert.equal(pvpOverview(w.ctx.attacks.values(), 'x').incoming.length, 0);
+  const mine = pvpOverview(w.ctx.attacks.values(), 'a', 'A');
+  assert.equal(mine.incoming.length, 0);
+  assert.equal(mine.own.length, 1);
+  void list;
+  tickPvp(w.ctx, T0 + 60_000);
+  assert.equal(pvpOverview(w.ctx.attacks.values(), 'someMember', 'B').incoming.length, 0, 'nach der Ankunft keine Warnung mehr');
+});

@@ -23,7 +23,8 @@ import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules';
 import { rallyTroopDelta } from '../shared/rallyReturn';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
-import { CONSTRUCTION_WORK, advanceConstruction, buildersInside, builderReservation, constructionHp, progressPct, remainingMs, soldierCount } from '../shared/allianceConstruction';
+import { CONSTRUCTION_WORK, advanceConstruction, buildersInside, builderReservation, constructionHp, garrisonInside, progressPct, remainingMs, soldierCount } from '../shared/allianceConstruction';
+import { isAdjacentToAlliance, structureHpMax, structureHpNow } from '../shared/structureSiege';
 import { checkAllianceField, fogHalfSize, isPointOpen, isZoneOpen, zoneOfArea } from '../shared/worldZones';
 import { fetchWorldZones } from '../services/gameApiClient';
 import { CAVE_AREAS } from '../shared/caveSpots';
@@ -18875,13 +18876,13 @@ export function initGameRuntime(hooks = {}) {
           return Math.max(0, Math.min(getAvailableTroopCount(type), conDraftLimit(capLeft) - others));
         }
 
-        function openConDraft() {
+        function openConDraft(attack = false) {
           const busy = getDeployedHeroIds();
           const best = HEROES_LIST.filter((h) => state.heroes && state.heroes[h.id] && state.heroes[h.id].unlocked && !busy.has(h.id))
             .sort((x, y) => getHeroPower(y, state.heroes[y.id]) - getHeroPower(x, state.heroes[x.id]))
             .slice(0, 3)
             .map((h) => h.id);
-          conDraft = { open: true, heroIds: best, troops: { slinger: 0, clubman: 0, dinorider: 0 } };
+          conDraft = { open: true, attack, heroIds: best, troops: { slinger: 0, clubman: 0, dinorider: 0 } };
         }
 
         function squadStatusText(sq, now) {
@@ -18992,7 +18993,7 @@ export function initGameRuntime(hooks = {}) {
             </div>
             <div class="stat-box" style="display:flex; justify-content:space-between;"><span>Marschzeit</span><span class="mono">${fmtDurationDe(Math.ceil(travelSec))}</span></div>
             <div style="display:flex; gap:8px;">
-              <button class="btn-primary" data-con-send="1" ${chosenTotal <= 0 ? 'disabled' : ''}>Trupp entsenden</button>
+              <button class="btn-primary" data-con-send="1" ${chosenTotal <= 0 ? 'disabled' : ''}>${conDraft.attack ? '⚔ Angreifen' : 'Trupp entsenden'}</button>
               <button class="hunt-mini-btn" data-con-close="1">Abbrechen</button>
             </div>`;
         }
@@ -19191,7 +19192,22 @@ export function initGameRuntime(hooks = {}) {
                     }
                   </div>`
             }
-            ${renderHpBar(CONSTRUCTION_WORK[isHq ? (isHq2 ? 'hq2' : 'hq') : 'totem'] / 1000, CONSTRUCTION_WORK[isHq ? (isHq2 ? 'hq2' : 'hq') : 'totem'] / 1000)}
+            ${(() => {
+              const sKind = isHq ? (isHq2 ? 'hq2' : 'hq') : 'totem';
+              const nowMs = gameNow();
+              const inside = soldierCount(garrisonInside(struct, nowMs));
+              return `${renderHpBar(structureHpNow(struct, sKind, inside, nowMs), structureHpMax(sKind))}
+                <div class="stat-box"><div class="stat-label">Soldaten im Bauwerk</div><div class="stat-value mono">${fmtNum(inside)}</div></div>
+                ${struct.inactive ? '<div class="stat-box" style="font-size:12px; color:#f87171;">Inaktiv: keine Verbindung zum Hauptstützpunkt, keine Gebietswirkung</div>' : ''}`;
+            })()}
+            ${(() => {
+              if (isOwn) return '';
+              const sKind = isHq ? (isHq2 ? 'hq2' : 'hq') : 'totem';
+              if (conDraft.open && conDraft.attack) return `<p class="sheet-section-title">Angriff auf dieses Bauwerk</p>${renderSquadForm(struct, null)}`;
+              if (!myAli) return '<div class="stat-box" style="font-size:12px;">Nur Allianzmitglieder können Bauwerke angreifen.</div>';
+              if (!isAdjacentToAlliance(myAli, { tileX: tx, tileY: ty, kind: sKind })) return '<div class="stat-box" style="font-size:12px;">Dein Allianzgebiet muss an dieses Bauwerk grenzen.</div>';
+              return '<button class="btn-primary" data-struct-attack="1">⚔ Bauwerk angreifen</button>';
+            })()}
             ${renderSquadList(ali, isHq ? (isHq2 ? 'hq2' : 'hq') : struct.totemId, struct.garrison)}
             ${(() => {
               const myUid = mpWorld.session ? mpWorld.session.uid : null;
@@ -19347,6 +19363,35 @@ export function initGameRuntime(hooks = {}) {
           return { ok: true };
         }
 
+        /** Angriff auf ein Allianz-Bauwerk: alles rechnet der Server (docs/pvp.md, Teil Bauwerke). */
+        async function launchStructureAttack(allianceId, target, totemId, heroIds, troops) {
+          if ((state.worldMarches || []).length >= getMaxWorldMarches()) {
+            return { ok: false, error: 'Alle Marschwarteschlangen sind belegt.' };
+          }
+          const payload = { allianceId, target, ...(totemId ? { totemId } : {}), heroIds: [...heroIds], troops: { slinger: troops.slinger || 0, clubman: troops.clubman || 0, dinorider: troops.dinorider || 0 } };
+          let resp = await window.DinoMultiplayer?.attackStructure?.(payload);
+          if (resp && resp.code === 'shield_warning') {
+            if (!(await confirmShieldLoss(true))) return { ok: false, error: '' };
+            resp = await window.DinoMultiplayer?.attackStructure?.({ ...payload, acceptShieldLoss: true });
+          }
+          if (!resp?.ok) return { ok: false, error: resp?.error || 'Der Server ist nicht erreichbar.' };
+          state.shieldUntil = 0;
+          SoundFX.play('horn');
+          await refreshPvp();
+          return { ok: true };
+        }
+
+        /** Welches Bauwerk das offene Fenster zeigt: Allianz, Art und Totem-Kennung. */
+        function getSheetStructureRef() {
+          if (!openSheet || openSheet.type !== 'allianceStructure') return null;
+          const id = String(openSheet.id || '');
+          if (openSheet.subTab === 'hq') {
+            return id.startsWith('hq2:') ? { allianceId: id.slice(4), target: 'hq2' } : { allianceId: id.replace(/^hq:/, ''), target: 'hq' };
+          }
+          const [allianceId, totemId] = id.split('|');
+          return { allianceId, target: 'totem', totemId };
+        }
+
         /** Spähen: Der Server nimmt das Fleisch und schreibt den Bericht mit den echten Werten. */
         async function launchPvpScout(targetUid) {
           if ((state.worldMarches || []).length >= getMaxWorldMarches()) {
@@ -19399,7 +19444,7 @@ export function initGameRuntime(hooks = {}) {
             if (pvpWarned.has(a.attackId)) continue;
             pvpWarned.add(a.attackId);
             SoundFX.play('horn');
-            showToast(tm(`${a.attackerName} greift deine Siedlung an!`), 'warn');
+            showToast(tm(a.structure ? `${a.attackerName} greift ein Bauwerk deiner Allianz an!` : `${a.attackerName} greift deine Siedlung an!`), 'warn');
           }
           renderPvpWarning();
           if (before !== state.worldMarches.filter((m) => m.kind === 'pvp').map((m) => m.id).join()) {
@@ -19427,7 +19472,7 @@ export function initGameRuntime(hooks = {}) {
           }
           const first = open[0];
           const more = open.length > 1 ? ` (+${open.length - 1})` : '';
-          el.textContent = `⚠ ${tm(`${first.attackerName} greift deine Siedlung an!`)} ${fmtClock(Math.ceil((first.arrivesAt - now) / 1000))}${more}`;
+          el.textContent = `⚠ ${tm(first.structure ? `${first.attackerName} greift ein Bauwerk deiner Allianz an!` : `${first.attackerName} greift deine Siedlung an!`)} ${fmtClock(Math.ceil((first.arrivesAt - now) / 1000))}${more}`;
         }
 
         async function resolveNestArrival(march) {
@@ -24709,6 +24754,12 @@ export function initGameRuntime(hooks = {}) {
                 if (okText) showFogNotice(okText);
                 renderSheet();
               };
+              if (e.target.closest('[data-struct-attack]')) {
+                SoundFX.play('tap');
+                openConDraft(true);
+                renderSheet();
+                return;
+              }
               if (e.target.closest('[data-con-open]')) {
                 SoundFX.play('tap');
                 openConDraft();
@@ -24777,6 +24828,15 @@ export function initGameRuntime(hooks = {}) {
                 for (const k of Object.keys(troops)) troops[k] = Math.max(0, Math.floor(conDraft.troops[k] || 0));
                 const heroIds = [...conDraft.heroIds];
                 conSend.disabled = true;
+                if (conDraft.attack) {
+                  const ref = getSheetStructureRef();
+                  Promise.resolve(ref ? launchStructureAttack(ref.allianceId, ref.target, ref.totemId, heroIds, troops) : { ok: false, error: 'Bauwerk nicht gefunden.' }).then((res) => {
+                    if (res && res.ok) conDraft.open = false;
+                    conAfter(res, 'Angriff ist unterwegs.', 'Angriff konnte nicht gestartet werden.');
+                    if (!res || !res.ok) conSend.disabled = false;
+                  });
+                  return;
+                }
                 Promise.resolve(window.DinoMultiplayer && window.DinoMultiplayer.sendConstructionTroops(troops, heroIds, (getSheetSquadTarget() || { target: 'site' }).target)).then((res) => {
                   if (res && res.ok) conDraft.open = false;
                   conAfter(res, 'Trupp ist unterwegs.', 'Trupp konnte nicht geschickt werden.');

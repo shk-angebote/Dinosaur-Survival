@@ -113,7 +113,7 @@ import {
   postValidateBuild,
   postNestAttack,
   getPvpOverview,
-  postPvpAttack, postPvpScout,
+  postPvpAttack, postPvpScout, postStructureAttack,
   postVolcanoAttack,
   postVolcanoLord,
   postVolcanoLordSkin,
@@ -2126,6 +2126,18 @@ class DinoMultiplayerBridge {
     if (!token) return { ok: false };
     try {
       return await postPvpAttack(payload, token);
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : undefined };
+    }
+  }
+
+  /** Angriff auf ein Allianz-Bauwerk (HQ, zweites HQ, Totem): Der Server prüft, führt den Marsch und rechnet den Kampf. */
+  async attackStructure(payload: Parameters<typeof postStructureAttack>[0]): Promise<{ ok: boolean; error?: string; code?: string }> {
+    await this.requestEconomySync();
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false };
+    try {
+      return await postStructureAttack(payload, token);
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : undefined };
     }

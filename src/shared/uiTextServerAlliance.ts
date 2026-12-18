@@ -184,6 +184,15 @@ Dieses Bauwerk ist nicht angreifbar.|This structure cannot be attacked.|Bu yapı
 Bauwerk angegriffen|Structure attacked|Yapıya saldırıldı|Construction attaquée|Zaatakowano budowlę|Bouwwerk aangevallen|건축물 공격받음|建筑遭到进攻
 Ungültiges Ziel.|Invalid target.|Geçersiz hedef.|Cible invalide.|Nieprawidłowy cel.|Ongeldig doel.|잘못된 목표입니다.|无效目标。
 Das zweite Hauptquartier lässt sich nur im 2. Gebiet (Phase 2) bauen.|The second headquarters can only be built in the 2nd area (phase 2).|İkinci karargâh yalnızca 2. bölgede (2. faz) kurulabilir.|Le second QG ne peut être construit que dans la 2e zone (phase 2).|Drugą kwaterę można zbudować tylko w 2. strefie (faza 2).|Het tweede hoofdkwartier kan alleen in het 2e gebied (fase 2) worden gebouwd.|두 번째 본부는 2구역(2단계)에서만 지을 수 있습니다.|第二总部只能建在第2区域（第2阶段）。
+Angriff auf dieses Bauwerk|Attack on this structure|Bu yapıya saldırı|Attaque de cette construction|Atak na tę budowlę|Aanval op dit bouwwerk|이 건축물 공격|进攻该建筑
+{name} greift ein Bauwerk deiner Allianz an!|{name} is attacking a structure of your alliance!|{name} ittifakının bir yapısına saldırıyor!|{name} attaque une construction de ton alliance !|{name} atakuje budowlę twojego sojuszu!|{name} valt een bouwwerk van je alliantie aan!|{name}이(가) 우리 연맹의 건축물을 공격합니다!|{name}正在进攻你联盟的建筑！
+Bauwerk nicht gefunden.|Structure not found.|Yapı bulunamadı.|Construction introuvable.|Nie znaleziono budowli.|Bouwwerk niet gevonden.|건축물을 찾을 수 없습니다.|未找到建筑。
+Angriff ist unterwegs.|The attack is on its way.|Saldırı yolda.|L’attaque est en route.|Atak jest w drodze.|De aanval is onderweg.|공격이 진행 중입니다.|进攻已出发。
+Angriff konnte nicht gestartet werden.|The attack could not be started.|Saldırı başlatılamadı.|L’attaque n’a pas pu être lancée.|Nie udało się rozpocząć ataku.|De aanval kon niet worden gestart.|공격을 시작할 수 없습니다.|无法发起进攻。
+Soldaten im Bauwerk|Soldiers in the structure|Yapıdaki askerler|Soldats dans la construction|Żołnierze w budowli|Soldaten in het bouwwerk|건축물 안의 병사|建筑内的士兵
+⚔ Bauwerk angreifen|⚔ Attack structure|⚔ Yapıya saldır|⚔ Attaquer la construction|⚔ Zaatakuj budowlę|⚔ Bouwwerk aanvallen|⚔ 건축물 공격|⚔ 进攻建筑
+⚔ Angreifen|⚔ Attack|⚔ Saldır|⚔ Attaquer|⚔ Atakuj|⚔ Aanvallen|⚔ 공격|⚔ 进攻
+Inaktiv: keine Verbindung zum Hauptstützpunkt, keine Gebietswirkung|Inactive: not connected to the headquarters, no territory effect|Etkin değil: karargâhla bağlantı yok, bölge etkisi yok|Inactif : plus relié au QG, aucun effet de territoire|Nieaktywny: brak połączenia z kwaterą główną, brak efektu terytorium|Inactief: geen verbinding met het hoofdkwartier, geen gebiedseffect|비활성: 본부와 연결되지 않아 영토 효과가 없습니다|未激活：与总部断开连接，无领地效果
 `;
 
 export const SERVER_ALLIANCE_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

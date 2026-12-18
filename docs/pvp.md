@@ -69,7 +69,7 @@ Der Schalter wirkt nicht im Produktivbetrieb (`NODE_ENV=production`). Ohne ihn g
 
 ## Angriffe auf Allianz-Bauwerke (Totem, Hauptstützpunkt, 2. HQ)
 
-Entschieden am 19.12.2026. **Stand: Etappe 1 (Regeln) und 2 (Server) fertig, noch keine Oberfläche.**
+Entschieden am 19.12.2026. **Stand: Etappe 1 (Regeln), 2 (Server) und 3 (Oberfläche) fertig; Zweispieler-Test steht aus.**
 
 | Thema | Regel |
 |---|---|
@@ -92,4 +92,6 @@ Etappe 2 (Server), `src/server/structureAttacks.ts`, `structureReports.ts`:
 - Zerstört: Es verschwindet nur das getroffene Bauwerk. Das zweite HQ steht eigenständig (auch ohne Hauptstützpunkt) und lässt sich nur im 2. Gebiet (Phase 2) bauen. Totems bleiben immer stehen. Hängt ein Totem nicht mehr über eine Kette berührender Felder am HQ oder zweiten HQ (`activeTotems`), ist es **inaktiv** (`inactive` am Totem, vom Server beim Normalisieren gesetzt): Es besitzt keine Sammelstellen mehr, und neue Totems können nicht daran anschließen. Wird die Verbindung wieder hergestellt (z. B. HQ neu gebaut), ist es sofort wieder aktiv. In der Allianz-Übersicht steht „Inaktiv“, auf der Karte ist das Feld grau. Der Abbau durch den Anführer folgt denselben Regeln (nur das gewählte Gebäude verschwindet, 50 % Rückerstattung nur für dieses Gebäude). Besatzungen des zerstörten Bauwerks laufen heim.
 - Berichte: Angreifer, jeder Spieler mit Trupp im Bauwerk, dazu ein Hinweis im Allianz-Chat und in der Aktivitätsliste.
 
-Etappen: 1 Regeln (fertig) · 2 Server (fertig) · 3 Oberfläche · 4 Zweispieler-Test und Feinabstimmung der Zahlen.
+Etappe 3 (Oberfläche, `gameRuntime.js`): Das Bauwerk-Fenster auf der Weltkarte zeigt für alle die echten HP (mit Reparatur), die Soldaten im Bauwerk und „Inaktiv“. Fremde Bauwerke haben den Knopf „Bauwerk angreifen“ (nur mit Allianz, nur wenn das eigene Gebiet angrenzt); er öffnet dieselbe Helden-/Soldatenwahl wie beim Trupp-Entsenden, mit Marschzeit, und fragt vor dem Verlust des Feuerrings nach. Die Verteidiger-Allianz wird über `GET /api/v1/world/pvp` gewarnt: Jedes Mitglied bekommt den Angriff in `incoming` (mit `structure`), die rote Leiste und der Hinweis erscheinen wie bei Siedlungen.
+
+Etappen: 1 Regeln (fertig) · 2 Server (fertig) · 3 Oberfläche (fertig) · 4 Zweispieler-Test und Feinabstimmung der Zahlen.

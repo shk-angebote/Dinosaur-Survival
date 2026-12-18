@@ -185,7 +185,7 @@ export function startPvpScout(ctx: PvpContext, req: { attackerUid: string; targe
 }
 
 /** Was ein Spieler von den laufenden Angriffen sehen darf: seine eigenen und die, die auf ihn zulaufen. */
-export function pvpOverview(attacks: Iterable<PvpAttackDTO>, uid: string): PvpOverviewDTO {
+export function pvpOverview(attacks: Iterable<PvpAttackDTO>, uid: string, allianceId?: string | null): PvpOverviewDTO {
   const out: PvpOverviewDTO = { own: [], incoming: [] };
   for (const a of attacks) {
     if (a.attackerUid === uid) {
@@ -193,6 +193,10 @@ export function pvpOverview(attacks: Iterable<PvpAttackDTO>, uid: string): PvpOv
       out.own.push({ ...(a.scout ? { scout: true } : {}), attackId, defenderName, targetTile, heroIds: a.force.heroIds, troops: a.force.troops, startedAt, arrivesAt, returnsAt });
     } else if (a.defenderUid === uid && a.status === 'outbound' && !a.scout) {
       out.incoming.push({ attackId: a.attackId, attackerName: a.attackerName, arrivesAt: a.arrivesAt });
+    } else if (allianceId && a.structure?.allianceId === allianceId && a.status === 'outbound') {
+      // Angriff auf ein Bauwerk der eigenen Allianz: jedes Mitglied wird gewarnt
+      const { kind } = a.structure;
+      out.incoming.push({ attackId: a.attackId, attackerName: a.attackerName, arrivesAt: a.arrivesAt, structure: { kind, tileX: a.targetTile.tileX, tileY: a.targetTile.tileY } });
     }
   }
   return out;

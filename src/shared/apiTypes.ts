@@ -210,6 +210,8 @@ export interface PvpIncomingDTO {
   attackId: string;
   attackerName: string;
   arrivesAt: number;
+  /** Gesetzt, wenn der Angriff einem Bauwerk der eigenen Allianz gilt (alle Allianzmitglieder werden gewarnt). */
+  structure?: { kind: 'hq' | 'hq2' | 'totem'; tileX: number; tileY: number };
 }
 
 export interface PvpOverviewDTO {
