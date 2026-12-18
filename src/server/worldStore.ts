@@ -1029,7 +1029,7 @@ export class PersistentWorldStore {
           }
         : null;
     const hq = normHq(alliance.hq);
-    const hq2 = hq ? normHq(alliance.hq2) : null;
+    const hq2 = normHq(alliance.hq2); // eigenständig, auch ohne Hauptstützpunkt
 
     const totems: AllianceTotemDTO[] = Array.isArray(alliance.totems)
       ? alliance.totems

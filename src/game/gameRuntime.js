@@ -1869,7 +1869,7 @@ export function initGameRuntime(hooks = {}) {
 
           // Für Totempfähle: muss nahtlos an HQ oder bestehenden eigenen Totempfahl anschließen (Chebyshev <= 15)
           if (valid && kind === 'totem') {
-            if (!myAli.hq) {
+            if (!myAli.hq && !myAli.hq2) {
               valid = false;
               reason = 'Zuerst Allianz-Hauptstützpunkt errichten';
             } else {
@@ -1894,10 +1894,6 @@ export function initGameRuntime(hooks = {}) {
               valid = false;
               reason = zoneCheck.error;
             }
-          }
-          if (valid && kind === 'hq2' && !myAli.hq) {
-            valid = false;
-            reason = 'Das zweite Hauptquartier braucht zuerst den fertigen Hauptstützpunkt';
           }
 
           // Ermittle alle Allianz-Sammelstellen innerhalb des 25×25-Gebietsfelds [tx-7..tx+7] × [ty-7..ty+7]

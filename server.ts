@@ -3300,7 +3300,7 @@ async function startServer() {
     const starter = alliance.members.find((m) => m.uid === c.startedByUid);
     const actor = { uid: c.startedByUid, tribeName: starter?.tribeName || alliance.leaderTribeName || 'Anführer' };
     const { tileX, tileY, kind } = c;
-    if (kind === 'totem' && !alliance.hq) {
+    if (kind === 'totem' && !alliance.hq && !alliance.hq2) {
       // Der Hauptstützpunkt wurde inzwischen abgebaut: nichts zu bauen, Lagerkosten zur Hälfte zurück, Trupps laufen heim
       releaseBuilders(alliance, nowMs);
       refundHalf(alliance, COST_OF.totem);
@@ -3672,10 +3672,6 @@ async function startServer() {
       return;
     }
     if (hqKind === 'hq2') {
-      if (!alliance.hq) {
-        res.status(409).json({ ok: false, error: 'Das zweite Hauptquartier braucht zuerst den fertigen Hauptstützpunkt.' });
-        return;
-      }
       if (stats.deadLandLevel < 1) {
         res.status(409).json({ ok: false, code: 'dead_land', error: 'Für das zweite Hauptquartier fehlt die Allianz-Forschung „Totes Land“.' });
         return;
@@ -3763,26 +3759,16 @@ async function startServer() {
     const nowMs = Date.now();
     const stats = computeAllianceTerritoryStats(alliance.skills);
     const cap = stats.warehouseCapacity;
-    // Wer den Hauptstützpunkt abbaut, verliert auch das zweite HQ und alle Totems; sonst nur das zweite HQ und was daran hing.
-    const refundCosts = dismantleKind === 'hq2' ? [ALLIANCE_HQ2_BUILD_COST] : [ALLIANCE_HQ_BUILD_COST, ...(alliance.hq2 ? [ALLIANCE_HQ2_BUILD_COST] : [])];
+    // Wie bei der Zerstörung verschwindet nur das gewählte Gebäude; Totems bleiben stehen und ruhen, wenn sie keine Verbindung mehr haben.
+    const refundCosts = [dismantleKind === 'hq2' ? ALLIANCE_HQ2_BUILD_COST : ALLIANCE_HQ_BUILD_COST];
     for (const cost of refundCosts) {
       alliance.warehouse.meat = Math.min(cap, (alliance.warehouse.meat || 0) + Math.floor(cost.meat * 0.5));
       alliance.warehouse.wood = Math.min(cap, (alliance.warehouse.wood || 0) + Math.floor(cost.wood * 0.5));
       alliance.warehouse.stone = Math.min(cap, (alliance.warehouse.stone || 0) + Math.floor(cost.stone * 0.5));
       alliance.warehouse.fur = Math.min(cap, (alliance.warehouse.fur || 0) + Math.floor(cost.fur * 0.5));
     }
-    const ownersBefore = [alliance.hq, alliance.hq2, ...alliance.totems].filter((o): o is NonNullable<typeof o> => !!o);
-    if (dismantleKind === 'hq2') {
-      alliance.hq2 = null;
-      alliance.totems = connectedTotems(structureFields({ hq: alliance.hq }), alliance.totems);
-    } else {
-      alliance.hq = null;
-      alliance.hq2 = null;
-      alliance.totems = [];
-    }
-    // Trupps in Gebäuden, die verschwinden, laufen heim
-    const ownersAfter = new Set<unknown>([alliance.hq, alliance.hq2, ...alliance.totems]);
-    for (const o of ownersBefore) if (!ownersAfter.has(o)) releaseGarrison(alliance, o, nowMs);
+    // Trupps im abgebauten Gebäude laufen heim
+    for (const o of removeDestroyedStructure(alliance, dismantleKind)) releaseGarrison(alliance, o as NonNullable<typeof alliance.hq>, nowMs);
 
     worldStore.upsertAlliance(alliance);
     const recomputed = worldStore.recomputeAllianceNodeOwnership(nowMs);
@@ -3831,7 +3817,7 @@ async function startServer() {
       res.status(409).json({ ok: false, code: 'construction_busy', error: 'Es wird bereits gebaut. Erst wenn die Baustelle fertig ist, kann die nächste beginnen.' });
       return;
     }
-    if (!alliance.hq) {
+    if (!alliance.hq && !alliance.hq2) {
       res.status(409).json({
         ok: false,
         error: 'Errichtet zuerst den Allianz-Hauptstützpunkt (ab 10 Mitgliedern), bevor Totempfähle gebaut werden können.',

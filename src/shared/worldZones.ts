@@ -98,7 +98,8 @@ export function checkAllianceField(centerX: number, centerY: number, deadLandLev
       : { ok: false, code: 'volcano', error: 'Im Vulkan-Bereich sind keine Allianzgebäude erlaubt.' };
   }
   if (kind === 'hq' && zone !== 'start') return { ok: false, code: 'hq_zone', error: 'Der Hauptstützpunkt lässt sich nur im Startgebiet bauen.' };
-  if (kind === 'hq2' && zone === 'start') return { ok: false, code: 'hq2_zone', error: 'Das zweite Hauptquartier lässt sich nur im toten Land bauen.' };
+  // Das zweite HQ steht eigenständig und nur im 2. Gebiet (Phase 2), weder im Startgebiet noch im Kampfbereich
+  if (kind === 'hq2' && zone !== 'second') return { ok: false, code: 'hq2_zone', error: 'Das zweite Hauptquartier lässt sich nur im 2. Gebiet (Phase 2) bauen.' };
   if (!isZoneOpen(zone, phase)) return { ok: false, code: 'zone_closed', error: 'Dieses Gebiet liegt noch im Nebel.' };
   if (allianceBuildingRule(zone, deadLandLevel) === 'needs_research') {
     return { ok: false, code: 'dead_land', error: 'Für Allianzgebäude in diesem Gebiet fehlt die Allianz-Forschung „Totes Land“.' };

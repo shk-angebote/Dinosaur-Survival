@@ -183,6 +183,7 @@ Die Besatzung hat den Angriff von {name} auf {kind} bei [X:{x} Y:{y}] abgewehrt.
 Dieses Bauwerk ist nicht angreifbar.|This structure cannot be attacked.|Bu yapıya saldırılamaz.|Cette construction ne peut pas être attaquée.|Tej budowli nie da się zaatakować.|Dit bouwwerk kan niet worden aangevallen.|이 건축물은 공격할 수 없습니다.|无法进攻该建筑。
 Bauwerk angegriffen|Structure attacked|Yapıya saldırıldı|Construction attaquée|Zaatakowano budowlę|Bouwwerk aangevallen|건축물 공격받음|建筑遭到进攻
 Ungültiges Ziel.|Invalid target.|Geçersiz hedef.|Cible invalide.|Nieprawidłowy cel.|Ongeldig doel.|잘못된 목표입니다.|无效目标。
+Das zweite Hauptquartier lässt sich nur im 2. Gebiet (Phase 2) bauen.|The second headquarters can only be built in the 2nd area (phase 2).|İkinci karargâh yalnızca 2. bölgede (2. faz) kurulabilir.|Le second QG ne peut être construit que dans la 2e zone (phase 2).|Drugą kwaterę można zbudować tylko w 2. strefie (faza 2).|Het tweede hoofdkwartier kan alleen in het 2e gebied (fase 2) worden gebouwd.|두 번째 본부는 2구역(2단계)에서만 지을 수 있습니다.|第二总部只能建在第2区域（第2阶段）。
 `;
 
 export const SERVER_ALLIANCE_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

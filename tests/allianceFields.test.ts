@@ -53,7 +53,7 @@ test('Fremdes Gebiet für Siedlungen berücksichtigt die neuen Größen', () => 
   assert.equal(foreignTerritory([b], () => false, 517, 500, 2), b);
 });
 
-test('Hauptstützpunkt nur im Startgebiet, zweites HQ nur im toten Land', () => {
+test('Hauptstützpunkt nur im Startgebiet, zweites HQ nur im 2. Gebiet', () => {
   const START = { x: 100, y: 100 };
   const SECOND = { x: 300, y: 600 };
   const BATTLE = { x: 365, y: 600 };
@@ -67,8 +67,8 @@ test('Hauptstützpunkt nur im Startgebiet, zweites HQ nur im toten Land', () => 
   assert.equal(code('hq2', SECOND, 1, 1), 'zone_closed');
   assert.equal(code('hq2', SECOND, 0, 2), 'dead_land');
   assert.equal(code('hq2', SECOND, 1, 2), 'ok');
-  assert.equal(code('hq2', BATTLE, 1, 3), 'dead_land');
-  assert.equal(code('hq2', BATTLE, 2, 3), 'ok');
+  assert.equal(code('hq2', BATTLE, 1, 3), 'hq2_zone', 'das zweite HQ nur im 2. Gebiet, nie im Kampfbereich');
+  assert.equal(code('hq2', BATTLE, 2, 3), 'hq2_zone');
   assert.equal(code('totem', START, 0, 1), 'ok');
   assert.equal(code('hq', { x: 600, y: 600 }, 2, 3), 'hq_zone');
   assert.equal(code('hq2', { x: 600, y: 600 }, 2, 3), 'volcano');

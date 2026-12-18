@@ -242,11 +242,11 @@ test('Aktive Totems: nur was über eine Kette am HQ oder zweiten HQ hängt', () 
 test('Zerstörung: Totems bleiben stehen, nur das Ziel verschwindet', () => {
   const a: any = layout();
   const hit = removeDestroyedStructure(a, 'hq', undefined);
-  assert.equal(hit.length, 2, 'HQ und zweites HQ (ohne HQ gibt es kein zweites)');
+  assert.equal(hit.length, 1, 'nur der Hauptstützpunkt');
   assert.equal(a.hq, null);
-  assert.equal(a.hq2, null);
+  assert.deepEqual(a.hq2, P(500, 500), 'das zweite HQ steht eigenständig weiter');
   assert.equal(a.totems.length, 4, 'kein Totem verschwindet');
-  assert.deepEqual(ids(a), [], 'alle ruhen');
+  assert.deepEqual(ids(a), ['t3'], 't1 und t2 ruhen, t3 hängt am zweiten HQ');
 
   const b: any = layout();
   removeDestroyedStructure(b, 'hq2', undefined);
@@ -269,6 +269,8 @@ test('Normalisierer markiert ruhende Totems, und sie besitzen keine Sammelstelle
   });
   const hq = { ...P(100, 100), fieldSize: 35, builtAt: 1, builtByUid: 'u1', builtByTribeName: 'A' };
   const totem = (id: string, x: number, y: number) => ({ totemId: id, ...P(x, y), fieldSize: 25, builtAt: 1, builtByUid: 'u1', builtByTribeName: 'A' });
+  const onlyHq2 = s.normalizeAlliance(mk({ hq: null, hq2: hq, totems: [] }) as any);
+  assert.ok(onlyHq2.hq2, 'zweites HQ bleibt auch ohne Hauptstützpunkt');
   const withHq = s.normalizeAlliance(mk({ hq, totems: [totem('t1', 127, 100), totem('t4', 900, 900)] }) as any);
   assert.equal(withHq.totems[0].inactive, undefined);
   assert.equal(withHq.totems[1].inactive, true);
