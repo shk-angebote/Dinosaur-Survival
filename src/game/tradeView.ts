@@ -4,8 +4,9 @@
  */
 import type { ResourceKey, WorldSettlementDTO, WorldTradeDTO } from '../shared/apiTypes';
 
-/** Handel ist ab der Freischaltung der Allianzen offen (Signalfeuer Stufe 6). */
-export const TRADE_MIN_BONFIRE = 6;
+import { TRADE_MIN_BONFIRE } from '../shared/marketRules';
+
+export { TRADE_MIN_BONFIRE };
 export const isTradeUnlocked = (bonfireLevel: number): boolean => Number(bonfireLevel) >= TRADE_MIN_BONFIRE;
 
 /** Mengen im Allianz-Handelsforum und beim direkten Tausch (wie im Server und in der Bridge). */

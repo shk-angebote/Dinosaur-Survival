@@ -1126,6 +1126,23 @@ export interface AllianceActivityDTO {
   createdAt: number;
 }
 
+/** Angebot am Handelsposten (offener Marktstand für alle Spieler). */
+export interface MarketPostDTO {
+  postId: string;
+  creatorUid: string;
+  creatorTribeName: string;
+  offerResource: ResourceKey;
+  offerAmount: number;
+  requestResource: ResourceKey;
+  requestAmount: number;
+  status: 'open' | 'completed' | 'cancelled' | 'expired';
+  createdAt: number;
+  expiresAt: number;
+  acceptedByUid?: string;
+  acceptedByTribeName?: string;
+  completedAt?: number;
+}
+
 export interface AllianceTradePostDTO {
   postId: string;
   allianceId: string;

@@ -178,6 +178,8 @@ import { executeEconomyCommand } from './src/server/economyCommands.ts';
 import { settleTradeLedgers } from './src/server/economyTrade.ts';
 import type { AllianceTradePostDTO } from './src/shared/apiTypes.ts';
 import { chargeLedger, closeOpenPosts, creditLedger, type ResourceAmounts } from './src/server/allianceEconomy.ts';
+import { cancelMarketPost, completeMarketPost, createMarketPost, expireMarketPosts, peekAccept, pruneMarketPosts } from './src/server/marketPosts.ts';
+import { TRADE_MIN_BONFIRE } from './src/shared/marketRules.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -267,6 +269,7 @@ async function startServer() {
   app.use('/api/v1/mailbox', createRateLimiter({ windowMs: 60_000, max: 60, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/rankings', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/alliances/chat', chatLimiter);
+  app.use('/api/v1/market', createRateLimiter({ windowMs: 60_000, max: 60, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   // Trupps an Bauwerken (entsenden, zurückrufen, ausweisen, abbrechen): höchstens 20 Anfragen pro Minute je Spieler
   app.use('/api/v1/alliances/construction', onlyPost(createRateLimiter({ windowMs: 60_000, max: 20, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) })));
   app.use('/api/v1/avatars/chat', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
@@ -4207,6 +4210,112 @@ async function startServer() {
       post: cancelledPost,
       serverTimeMs: nowMs,
     });
+  });
+
+  // ==================== 17u. HANDELSPOSTEN (offener Marktstand für alle Spieler, ab Signalfeuer ${TRADE_MIN_BONFIRE}) ====================
+  const marketNow = () => Date.now();
+  /** Abgelaufene Angebote schließen und die hinterlegte Ware zurückgeben. */
+  const runMarketExpiry = (nowMs: number) => {
+    const refunds = expireMarketPosts(worldStore.marketPosts, nowMs);
+    for (const r of refunds) creditPlayer(r.uid, r.refund);
+    const pruned = pruneMarketPosts(worldStore.marketPosts, nowMs);
+    const changed = refunds.length > 0 || pruned.length !== worldStore.marketPosts.length;
+    if (changed) {
+      worldStore.marketPosts = pruned;
+      worldStore.schedulePersist();
+    }
+  };
+  setInterval(() => runMarketExpiry(marketNow()), 5 * 60_000).unref?.();
+  /** Wer handeln will: angemeldet, mit Stammesnamen und freigeschaltetem Handel. */
+  const marketPlayer = async (req: express.Request, res: express.Response) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return null;
+    }
+    const settlement = worldStore.settlements.get(identity.uid);
+    const bonfire = worldStore.getEconomyLedger(identity.uid)?.buildings?.bonfire?.level ?? settlement?.bonfireLevel ?? 0;
+    if (bonfire < TRADE_MIN_BONFIRE) {
+      res.status(403).json({ ok: false, code: 'locked', error: `Der Handel wird mit Signalfeuer Stufe ${TRADE_MIN_BONFIRE} freigeschaltet.` });
+      return null;
+    }
+    return { uid: identity.uid, tribeName: settlement?.tribeName || 'Stamm' };
+  };
+
+  app.get('/api/v1/market/posts', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const nowMs = marketNow();
+    runMarketExpiry(nowMs);
+    const posts = worldStore.marketPosts.filter((p) => p.status === 'open' || p.creatorUid === identity.uid || p.acceptedByUid === identity.uid);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, posts, serverTimeMs: nowMs });
+  });
+
+  app.post('/api/v1/market/post', async (req, res) => {
+    const me = await marketPlayer(req, res);
+    if (!me) return;
+    const nowMs = marketNow();
+    runMarketExpiry(nowMs);
+    const created = createMarketPost(worldStore.marketPosts, me, (req.body || {}) as Record<string, unknown> as never, nowMs, `mpost_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 7)}`);
+    if (!created.ok) {
+      res.status(created.status).json({ ok: false, code: created.code, error: created.error });
+      return;
+    }
+    const charged: ResourceAmounts = { [created.post.offerResource]: created.post.offerAmount };
+    const refused = chargePlayer(me.uid, charged);
+    if (refused) {
+      worldStore.marketPosts = worldStore.marketPosts.filter((p) => p.postId !== created.post.postId);
+      res.status(409).json({ ok: false, code: 'cost', error: refused });
+      return;
+    }
+    worldStore.schedulePersist();
+    res.json({ ok: true, post: created.post, charged, serverTimeMs: nowMs });
+  });
+
+  app.post('/api/v1/market/accept', async (req, res) => {
+    const me = await marketPlayer(req, res);
+    if (!me) return;
+    const nowMs = marketNow();
+    runMarketExpiry(nowMs);
+    const postId = typeof req.body?.postId === 'string' ? req.body.postId.trim() : '';
+    const peek = peekAccept(worldStore.marketPosts, postId, me.uid, nowMs);
+    if (!peek.ok) {
+      res.status(peek.status).json({ ok: false, code: peek.code, error: peek.error });
+      return;
+    }
+    const refused = chargePlayer(me.uid, peek.charge);
+    if (refused) {
+      res.status(409).json({ ok: false, code: 'cost', error: refused });
+      return;
+    }
+    creditPlayer(me.uid, peek.creditAcceptor);
+    creditPlayer(peek.post.creatorUid, peek.creditCreator);
+    const done = completeMarketPost(peek.post, me, nowMs);
+    worldStore.schedulePersist();
+    res.json({ ok: true, post: done, charged: peek.charge, serverTimeMs: nowMs });
+  });
+
+  app.post('/api/v1/market/cancel', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const nowMs = marketNow();
+    runMarketExpiry(nowMs);
+    const postId = typeof req.body?.postId === 'string' ? req.body.postId.trim() : '';
+    const cancelled = cancelMarketPost(worldStore.marketPosts, postId, identity.uid, nowMs);
+    if (!cancelled.ok) {
+      res.status(cancelled.status).json({ ok: false, code: cancelled.code, error: cancelled.error });
+      return;
+    }
+    creditPlayer(identity.uid, cancelled.refund);
+    worldStore.schedulePersist();
+    res.json({ ok: true, post: cancelled.post, serverTimeMs: nowMs });
   });
 
   // ==================== 18. ALLIANZ-RALLIES (gespeichert in der Weltdatei) ====================

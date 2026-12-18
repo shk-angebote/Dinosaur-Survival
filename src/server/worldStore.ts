@@ -14,6 +14,7 @@ import { FileWorldPersistence, type WorldPersistence } from './worldPersistence.
 import { SqliteWorldPersistence } from './sqlitePersistence.ts';
 import { sanitizeSquads } from '../shared/allianceConstruction.ts';
 import { buildExclusions, sanitizeDinoWorld, settleDinos, type DinoWorld } from './dinoWorld.ts';
+import { loadMarketPosts, renameMarketPlayer } from './marketPosts.ts';
 import { VOLCANO_BATTLE_DURATION_MS, VOLCANO_CYCLE_INTERVAL_MS, testVolcanoWindow, volcanoWindow } from '../shared/volcanoSchedule.ts';
 import { creditHold, volcanoWinner } from '../shared/volcanoControl.ts';
 import { isFireLordSkinActive, crownWinner } from '../shared/volcanoLord.ts';
@@ -23,7 +24,7 @@ import { createNests, resetNests, type Nests } from './nests.ts';
 import { loadRallies, putRally, renameRallyPlayer } from './rallyStore.ts';
 import type { RallyDTO } from '../shared/rallyEngine.ts';
 import { loadPvpAttacks, renamePvpPlayer } from './pvpAttacks.ts';
-import type { PvpAttackDTO } from '../shared/apiTypes.ts';
+import type { PvpAttackDTO, MarketPostDTO } from '../shared/apiTypes.ts';
 import { resolveNodeArrivals } from './nodeArrivals.ts';
 import type { WorldNodeDTO } from '../shared/worldNodes.ts';
 import type { WorldDinoDTO } from '../shared/worldDinos.ts';
@@ -113,6 +114,7 @@ interface PersistedWorldSnapshot {
   nests?: Partial<Nests>;
   nodeWorld?: Record<string, unknown>;
   rallies?: RallyDTO[];
+  marketPosts?: MarketPostDTO[];
   pvpAttacks?: PvpAttackDTO[];
   volcanoState?: WorldVolcanoStateDTO;
   alliances?: AllianceDTO[];
@@ -220,6 +222,8 @@ export class PersistentWorldStore {
   readonly trades = new Map<string, WorldTradeDTO>();
   /** Gruppenangriffe (Aufgabe 12a), mit der Weltdatei gespeichert. */
   rallies = new Map<string, RallyDTO>();
+  /** Handelsposten: Angebote aller Spieler, mit der Weltdatei gespeichert. */
+  marketPosts: MarketPostDTO[] = [];
   /** Laufende Angriffe auf Siedlungen (docs/pvp.md). */
   pvpAttacks = new Map<string, PvpAttackDTO>();
   readonly chatHistory: WorldChatMessageDTO[] = [];
@@ -357,6 +361,7 @@ export class PersistentWorldStore {
       if (isCurrentResetSnapshot) this.bossWorld = sanitizeBossWorld(parsed.bossWorld, Date.now());
       if (isCurrentResetSnapshot) this.nests = createNests(parsed.nests);
       if (isCurrentResetSnapshot) this.rallies = loadRallies(parsed.rallies);
+      if (isCurrentResetSnapshot) this.marketPosts = loadMarketPosts(parsed.marketPosts);
       if (isCurrentResetSnapshot) this.pvpAttacks = loadPvpAttacks(parsed.pvpAttacks);
       if (Array.isArray(parsed.dynamicSpawns)) {
         for (const sp of parsed.dynamicSpawns.slice(-200)) {
@@ -521,6 +526,7 @@ export class PersistentWorldStore {
         bossWorld: this.bossWorld,
         nests: this.nests,
         rallies: Array.from(this.rallies.values()),
+        marketPosts: this.marketPosts,
         pvpAttacks: Array.from(this.pvpAttacks.values()),
         volcanoState: this.volcanoState,
         alliances: Array.from(this.alliances.values()),
@@ -922,6 +928,7 @@ export class PersistentWorldStore {
     }
 
     renameRallyPlayer(this.rallies, guestUid, verifiedUid);
+    renameMarketPlayer(this.marketPosts, guestUid, verifiedUid);
     renamePvpPlayer(this.pvpAttacks, guestUid, verifiedUid);
     for (const n of Object.values(this.nests)) {
       for (const c of n.contributions) if (c.uid === guestUid) c.uid = verifiedUid;
