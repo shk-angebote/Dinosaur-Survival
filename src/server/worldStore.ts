@@ -17,6 +17,7 @@ import { buildExclusions, sanitizeDinoWorld, settleDinos, type DinoWorld } from 
 import { loadMarketPosts, renameMarketPlayer } from './marketPosts.ts';
 import { loadCharacterBook, renameCharacterAccount, serializeCharacterBook, type CharacterBook, type CharacterRecord } from './characters.ts';
 import { characterUid } from '../shared/characterRules.ts';
+import { readWorldConfig } from './worldConfig.ts';
 import { VOLCANO_BATTLE_DURATION_MS, VOLCANO_CYCLE_INTERVAL_MS, testVolcanoWindow, volcanoWindow } from '../shared/volcanoSchedule.ts';
 import { creditHold, volcanoWinner } from '../shared/volcanoControl.ts';
 import { isFireLordSkinActive, crownWinner } from '../shared/volcanoLord.ts';
@@ -78,7 +79,8 @@ export const VOLCANO_GUARDIAN_POWER = 380;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const DATA_DIR = path.resolve(__dirname, '../../data');
+// Mehrere Welten: Jede Welt hat ihren eigenen Datenordner (Umgebungsvariable DATA_DIR, sonst data/)
+const DATA_DIR = readWorldConfig(process.env, path.resolve(__dirname, '../../data')).dataDir;
 
 /** Höchstzahl der Spielerstände, die in die Weltdatei geschrieben werden (die aktivsten zuerst). */
 /**

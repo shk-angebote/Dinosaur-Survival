@@ -105,3 +105,33 @@ systemctl restart ashvale
 - **Vor fremden Spielern:** Die Welt liegt in einer Datei (höchstens 500 Spielstände), eine Datenbank ist noch offen
   (Aufgabe 5b). Gruppenangriffs-Truppen, Verluste und Marschzeiten prüft der Server noch nicht.
 - **Firestore-Regeln:** `firestore.rules` erst veröffentlichen, wenn die alte Live-Seite abgelöst ist.
+
+## Mehrere Welten (Stand 18.12.2026)
+
+Jede Welt ist ein eigener Server-Prozess mit eigenem Datenordner. Welt 1 liegt unter `/`, weitere unter einem Pfad wie `/w/2`. So bleiben Google-Anmeldung und Gast-Kennung für alle Welten gemeinsam (gleicher Ursprung im Browser).
+
+Einstellungen je Welt (Umgebungsvariablen):
+
+| Variable | Bedeutung | Standard |
+|---|---|---|
+| `DATA_DIR` | Datenordner der Welt (Datenbank, Backups, Postfächer, Geschenkcodes) | `data/` im Programmordner |
+| `WORLD_ID` | Kennung (a-z, 0-9, `_`, `-`) | `caldera_s1` |
+| `WORLD_NAME` | Anzeigename (bis 32 Zeichen) | `Caldera 1` |
+| `WORLD_BASE_PATH` | Pfad im Netz, z. B. `/w/2` (Welt 1: leer) | leer |
+| `WORLDS_FILE` | JSON-Datei mit der Liste aller Welten (`deploy/worlds.json.example`) | keine (nur diese Welt) |
+| `PORT` | Port des Prozesses | 3000 |
+
+Gemeinsam sein muss nur `GAME_SESSION_SECRET` (gleicher Wert in allen Welten). `ADMIN_API_TOKEN` (Discord-Bot) gehört nur zu Welt 1.
+
+Öffentliche Schnittstellen: `GET /api/v1/world/info` (Name, Spielerzahl, Phase, Alter) und `GET /api/v1/worlds` (Liste). Die Startseite bekommt Kennung und Pfad der Welt eingetragen (`window.__WORLD_ID__`, `window.__GAME_API_BASE__`). Das gilt im Produktivbetrieb; im Entwicklungsbetrieb (`npm run dev`) wird nichts eingetragen.
+
+Vorlagen: `deploy/ashvale-world2.service`, `deploy/ashvale-world2.env.example`, `deploy/worlds.json.example`, `deploy/Caddyfile.mehrere-welten`.
+
+Eine zweite Welt einrichten (auf dem Server, nur mit Freigabe und nach einer Datensicherung):
+1. `mkdir /opt/ashvale/data-w2 && chown ashvale: /opt/ashvale/data-w2`
+2. Vorlagen nach `/etc/systemd/system/ashvale-w2.service`, `/etc/ashvale-w2.env` (Secret aus Welt 1 übernehmen) und `/etc/ashvale-worlds.json` kopieren, in beiden `.env`-Dateien `WORLDS_FILE=/etc/ashvale-worlds.json` und in Welt 1 zusätzlich `WORLD_NAME` setzen.
+3. Caddyfile um den `handle_path /w/2/*`-Block erweitern, `systemctl reload caddy`.
+4. `systemctl daemon-reload && systemctl enable --now ashvale-w2`, Welt 1 neu starten.
+5. Prüfen: `https://<Adresse>/w/2/api/v1/world/info`.
+
+Beim Update des Programms müssen alle Welten neu gestartet werden (`systemctl restart ashvale ashvale-w2`). Jede Welt hat eigene Geschenkcodes (`DATA_DIR/gift-codes.json`).

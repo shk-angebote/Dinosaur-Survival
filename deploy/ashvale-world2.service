@@ -1,0 +1,16 @@
+# Zweite Welt. Ablegen als /etc/systemd/system/ashvale-w2.service (Anleitung: docs/hosting.md, Abschnitt "Mehrere Welten").
+# Gleicher Programmordner wie Welt 1, aber eigene Einstellungen und eigener Datenordner.
+[Unit]
+Description=Ashvale Tribes Spielserver, Welt 2
+After=network.target
+
+[Service]
+User=ashvale
+WorkingDirectory=/opt/ashvale/app
+EnvironmentFile=/etc/ashvale-w2.env
+ExecStart=/usr/bin/npm start
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

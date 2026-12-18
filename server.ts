@@ -11,6 +11,7 @@ import { rallyCapacity } from './src/shared/marchSize.ts';
 import http from 'http';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import path from 'path';
+import fs from 'node:fs';
 import { fileURLToPath } from 'url';
 import express from 'express';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -107,6 +108,7 @@ import { canDonateToAllianceSkill, donationPackCount, startAllianceResearch } fr
 import { getPublicGameConfig } from './src/shared/gameConfig.ts';
 import { GiftCodeRegistry } from './src/server/giftCodeRegistry.ts';
 import { createAdminApp } from './src/server/adminApi.ts';
+import { injectWorldIntoHtml, parseWorldsRegistry, readWorldConfig } from './src/server/worldConfig.ts';
 import { DINO_SPECIES } from './src/shared/dinoRules.ts';
 import { evaluateHuntSquad } from './src/server/economyCombat.ts';
 import { heroRoleLabel } from './src/shared/combatPower.ts';
@@ -194,6 +196,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
+// Diese Welt: Kennung, Name, Pfad und Datenordner (siehe docs/hosting.md, Abschnitt Mehrere Welten)
+const WORLD = readWorldConfig(process.env, path.resolve(__dirname, 'data'));
 const isProd = process.env.NODE_ENV === 'production';
 
 // Grundschutz: Anzahl vorgeschalteter Proxys (0 = lokal/direkt, 1 = z. B. Cloud Run) und erlaubte Webseiten
@@ -212,10 +216,10 @@ async function verifyBearerHeader(authHeader: string | undefined) {
   return resolveCharacterIdentity(account, characterContext.getStore()?.slot ?? 1, worldStore.characters);
 }
 // Schattenrechnung der Wirtschaft (nur Messen und Protokollieren, siehe src/server/economyShadow.ts)
-const economyLog = createFileLogSink(path.resolve(__dirname, 'data'));
-const mailboxes = new MailboxFiles(path.resolve(__dirname, 'data/mail'));
+const economyLog = createFileLogSink(WORLD.dataDir);
+const mailboxes = new MailboxFiles(path.join(WORLD.dataDir, 'mail'));
 // Zur Laufzeit angelegte Geschenkcodes (z. B. vom Discord-Bot), getrennt von der Weltdatenbank
-const giftRegistry = new GiftCodeRegistry(path.resolve(__dirname, 'data/gift-codes.json'));
+const giftRegistry = new GiftCodeRegistry(path.join(WORLD.dataDir, 'gift-codes.json'));
 const economyShadow = new EconomyShadowTracker({ log: economyLog });
 // Feuerschalter für die Server-Wirtschaft (M2b): auf "false" setzen, dann protokolliert der Server nur und überschreibt nichts.
 const ECONOMY_AUTHORITY = process.env.ECONOMY_AUTHORITY !== 'false';
@@ -684,6 +688,43 @@ async function startServer() {
   const isOpenAt = (xPct: number, yPct: number) => isPointOpen(xPct * 12, yPct * 12, currentPhase());
   worldStore.spawnAllowed = (gx, gy) => isPointOpen(gx, gy, currentPhase());
   const FOG_ERROR = 'Dieses Gebiet liegt noch im Nebel.';
+
+  // Mehrere Welten: öffentliche Kurzinfo dieser Welt und die Liste aller Welten (Datei WORLDS_FILE)
+  app.get('/api/v1/world/info', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      id: WORLD.id,
+      name: WORLD.name,
+      path: WORLD.basePath,
+      players: worldStore.settlements.size,
+      online: getOnlineCount(),
+      phase: currentPhase(),
+      startedAt: worldStore.bossWorld.startedAt,
+      serverTimeMs: Date.now(),
+    });
+  });
+  let worldsCache: { at: number; list: ReturnType<typeof parseWorldsRegistry> } = { at: 0, list: [] };
+  const readWorlds = () => {
+    const now = Date.now();
+    if (now - worldsCache.at < 10_000) return worldsCache.list;
+    let list: ReturnType<typeof parseWorldsRegistry> = [];
+    const file = process.env.WORLDS_FILE;
+    if (file) {
+      try {
+        list = parseWorldsRegistry(JSON.parse(fs.readFileSync(file, 'utf8')));
+      } catch (err) {
+        console.warn('[worlds] Welten-Liste unlesbar:', (err as Error).message);
+      }
+    }
+    if (!list.some((w) => w.id === WORLD.id)) list.unshift({ id: WORLD.id, name: WORLD.name, path: WORLD.basePath });
+    worldsCache = { at: now, list };
+    return list;
+  };
+  app.get('/api/v1/worlds', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, current: WORLD.id, worlds: readWorlds() });
+  });
   app.get('/api/v1/world/zones', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, ...zoneStatus(worldStore.bossWorld.startedAt, Date.now(), testPhase) });
@@ -5002,9 +5043,12 @@ export class ErrorOverlay extends HTMLElement {}
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    // Die Startseite bekommt Welt-Kennung und Pfad eingetragen (Mehrere Welten), deshalb nicht von static ausliefern
+    app.use(express.static(distDir, { index: false }));
+    const indexHtml = injectWorldIntoHtml(fs.readFileSync(path.join(distDir, 'index.html'), 'utf8'), WORLD);
     app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.send(indexHtml);
     });
   }
 
