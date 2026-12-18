@@ -63,6 +63,7 @@ import {
   normalizeAllianceServerId,
   sanitizeEmblemSymbol,
 } from '../shared/allianceConfig.ts';
+import { finishDueAllianceResearch } from '../shared/allianceResearch.ts';
 import { getChunkKey, getStaticWorldTileState, TILE_FREE } from '../shared/gameEngine.ts';
 import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs.ts';
 import { createEmptyEconomyState } from './economy.ts';
@@ -979,6 +980,9 @@ export class PersistentWorldStore {
   }
 
   normalizeAlliance(alliance: AllianceDTO): AllianceDTO {
+    // Abgelaufene Allianzforschung abschließen (auch wenn niemand online war)
+    const researchDone = finishDueAllianceResearch(alliance.skills || {}, alliance.activeResearch, Date.now());
+    alliance = { ...alliance, skills: researchDone.skills, activeResearch: researchDone.activeResearch };
     const stats = computeAllianceTerritoryStats(alliance.skills);
     const members = Array.isArray(alliance.members) ? alliance.members : [];
     // Synchronisiere aktuelle Siedlungswerte (Macht, Signalfeuer, Name) der Mitglieder

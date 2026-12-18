@@ -1172,8 +1172,18 @@ export interface AllianceTradePostDTO {
   escrowed?: boolean;
 }
 
+/** Laufende Allianzforschung (nur eine gleichzeitig, siehe `allianceResearch.ts`). */
+export interface AllianceActiveResearchDTO {
+  skillId: string;
+  targetLevel: number;
+  startedAt: number;
+  endsAt: number;
+}
+
 export interface AllianceDTO extends AllianceSummaryDTO {
   notice: string;
+  /** Laufende Forschung; fehlt oder null, wenn gerade keine läuft. */
+  activeResearch?: AllianceActiveResearchDTO | null;
   prioritySkillId: string | null;
   warehouse: Record<ResourceKey, number>;
   warehouseCapacity: number;

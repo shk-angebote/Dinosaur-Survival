@@ -101,6 +101,7 @@ import {
   isValidAllianceRank,
   normalizeAllianceServerId,
 } from './src/shared/allianceConfig.ts';
+import { canDonateToAllianceSkill, startAllianceResearch } from './src/shared/allianceResearch.ts';
 import { getPublicGameConfig } from './src/shared/gameConfig.ts';
 import { GiftCodeRegistry } from './src/server/giftCodeRegistry.ts';
 import { createAdminApp } from './src/server/adminApi.ts';
@@ -2868,11 +2869,15 @@ async function startServer() {
       res.status(409).json({ ok: false, error: `${skillDef.name} hat bereits die Maximalstufe erreicht.` });
       return;
     }
+    if (!canDonateToAllianceSkill(alliance.activeResearch, skillId)) {
+      res.status(409).json({ ok: false, error: `${skillDef.name} wird gerade erforscht. Spenden sind erst danach wieder möglich.` });
+      return;
+    }
     const reqXp = getSkillXpRequiredForNextLevel(skillId, cur.level);
     if (cur.xp >= reqXp) {
       res.status(409).json({
         ok: false,
-        error: `${skillDef.name} ist bereit zum Ausbau! Ein Anführer (R5) oder Vize-Anführer (R4) kann die Stufe freischalten.`,
+        error: `${skillDef.name} ist bereit zum Ausbau! Ein Anführer (R5) oder Vize-Anführer (R4) kann die Forschung starten.`,
       });
       return;
     }
@@ -2962,29 +2967,34 @@ async function startServer() {
     }
 
     const nowMs = Date.now();
-    const nextLevel = cur.level + 1;
-    alliance.skills[skillId] = {
-      level: nextLevel,
-      xp: Math.max(0, cur.xp - reqXp),
-    };
+    const started = startAllianceResearch(alliance, skillId, nowMs);
+    if (!started.ok) {
+      res.status(409).json({ ok: false, code: started.code, error: started.error });
+      return;
+    }
+    alliance.skills = started.skills;
+    alliance.activeResearch = started.activeResearch;
+    const nextLevel = started.activeResearch.targetLevel;
 
-    const upgradeNotice = `${actor.tribeName} (${ALLIANCE_RANKS[actor.rank].name}) hat „${skillDef.name}“ auf Stufe ${nextLevel} im Allianzgebiet ausgebaut!`;
+    const startNotice = `${actor.tribeName} (${ALLIANCE_RANKS[actor.rank].name}) hat die Forschung „${skillDef.name}“ auf Stufe ${nextLevel} gestartet.`;
     const updated =
       worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
         category: 'project',
         actorUid: actor.uid,
         actorName: actor.tribeName,
-        title: `Projekt abgeschlossen: ${skillDef.name} St.${nextLevel}`,
-        detail: upgradeNotice,
+        title: `Forschung gestartet: ${skillDef.name} St.${nextLevel}`,
+        detail: startNotice,
         createdAt: nowMs,
       }) || worldStore.upsertAlliance(alliance);
-    appendAllianceSystemNotice(updated.allianceId, upgradeNotice, nowMs);
+    appendAllianceSystemNotice(updated.allianceId, startNotice, nowMs);
     publishAllianceUpdate(updated);
 
     res.json({
       ok: true,
       alliance: updated,
-      upgradedLevel: nextLevel,
+      researchStarted: true,
+      endsAt: started.activeResearch.endsAt,
+      targetLevel: nextLevel,
       serverTimeMs: nowMs,
     });
   });
@@ -3107,6 +3117,10 @@ async function startServer() {
     const cur = alliance.skills[skillId] || { level: 0, xp: 0 };
     if (cur.level >= skillDef.maxLevel) {
       res.status(409).json({ ok: false, error: `${skillDef.name} hat bereits die Maximalstufe erreicht.` });
+      return;
+    }
+    if (!canDonateToAllianceSkill(alliance.activeResearch, skillId)) {
+      res.status(409).json({ ok: false, error: `${skillDef.name} wird gerade erforscht. Spenden sind erst danach wieder möglich.` });
       return;
     }
     const reqXp = getSkillXpRequiredForNextLevel(skillId, cur.level);

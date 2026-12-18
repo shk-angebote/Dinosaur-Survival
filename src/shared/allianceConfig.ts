@@ -641,11 +641,20 @@ for (const sk of ALLIANCE_SKILLS) {
 export const ALLIANCE_BASE_MEMBER_LIMIT = 20;
 export const ALLIANCE_BASE_TERRITORY_RADIUS = 15;
 
+/**
+ * Allianzforschung ist eine Langzeitaufgabe: Alle XP-Kosten werden mit diesem Faktor multipliziert
+ * (ganzer Baum rund 2 Mio. XP statt 40.000).
+ */
+export const ALLIANCE_XP_COST_FACTOR = 50;
+
 export function getSkillXpRequiredForNextLevel(skillId: string, currentLevel: number): number {
   const def = ALLIANCE_SKILL_MAP[skillId];
   if (!def) return 999999;
   if (currentLevel >= def.maxLevel) return 0;
-  return Math.round(def.baseXpRequired * Math.pow(def.xpStepMultiplier, Math.max(0, currentLevel)));
+  return (
+    Math.round(def.baseXpRequired * Math.pow(def.xpStepMultiplier, Math.max(0, currentLevel))) *
+    ALLIANCE_XP_COST_FACTOR
+  );
 }
 
 export function isSkillPrerequisiteMet(
