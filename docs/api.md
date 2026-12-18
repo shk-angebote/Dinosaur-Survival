@@ -490,3 +490,10 @@ Ein Konto darf in jeder Welt zwei voneinander unabhängige Charaktere haben (eig
 - `GET /api/v1/characters` (Anmeldung nötig, Konto-Ebene): `{characters:[{slot, exists, tribeName?, bonfireLevel?, power?}]}`.
 - `POST /api/v1/characters` `{slot:2}`: legt Charakter 2 an. 409 `exists`, wenn es ihn schon gibt (Platz 1 gibt es immer).
 - Wird ein Gast-Konto mit Google verknüpft, zieht Charakter 2 mit um (Siedlung, Buch, Allianz, Postfach).
+
+### Charaktere im Browser (Etappe 2)
+
+- `src/services/characterSlot.ts` wird als Allererstes geladen (`main.tsx`). Der gewählte Platz steht in `localStorage` (`ashvale.characterSlot`), Wechseln = Platz setzen und Seite neu laden (`bridge.switchCharacter(slot)` sichert vorher den Stand).
+- Bei Platz 2 bekommt jede Anfrage an `/api/v1/` den Kopf `X-Character-Slot: 2`, und die Speicherstellen aus `PER_CHARACTER_KEYS` (Spielstand, Postfach, Profilbild, PlayerID ...) werden mit `@c2` getrennt abgelegt. Neue Speicherstellen, die zu EINEM Charakter gehören, müssen in diese Liste (der Test `characterSlot.test.ts` prüft, dass jeder Eintrag im Code vorkommt).
+- `getSession().uid` liefert die Charakter-Kennung (`<Konto>_c2` bei Platz 2).
+- Oberfläche: Lager-Einstellungen → "Charaktere in dieser Welt" (Spielen / Charakter anlegen). Es gibt noch keinen eigenen Auswahlbildschirm beim Start; der zuletzt gewählte Charakter wird wieder geladen.

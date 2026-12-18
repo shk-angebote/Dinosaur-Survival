@@ -1,5 +1,7 @@
 import { ALLIANCE_CONTRIBUTION_PACKS } from './shared/allianceConfig';
 import { gameNow } from './game/gameClock';
+import { characterUid } from './shared/characterRules';
+import { getActiveSlot, switchToSlot } from './services/characterSlot';
 import { runMailboxSync } from './services/mailboxSync';
 import { getMailboxEntries, replaceMailboxEntries } from './shared/mailboxStore';
 import { AVATAR_PIXELS } from './shared/avatarRules';
@@ -61,6 +63,9 @@ import {
   fetchAlliances,
   fetchMyAlliance,
   fetchServerPlayerSave,
+  fetchCharacters,
+  postCreateCharacter,
+  type CharacterSummaryDTO,
   fetchVolcanoState,
   fetchWorldState,
   GameRealtimeSocket,
@@ -485,9 +490,40 @@ class DinoMultiplayerBridge {
     });
   }
 
+  /** Gewählter Charakter-Platz (1 oder 2). */
+  getCharacterSlot(): 1 | 2 {
+    return getActiveSlot();
+  }
+
+  /** Charaktere dieser Welt für das Konto. */
+  async listCharacters(): Promise<CharacterSummaryDTO[]> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return [];
+    const res = await fetchCharacters(token);
+    return res.ok ? res.characters : [];
+  }
+
+  async createCharacter(slot: 1 | 2): Promise<boolean> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return false;
+    try {
+      const res = await postCreateCharacter(token, slot);
+      return !!res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Eigenen Stand sichern und mit dem anderen Charakter neu starten. */
+  switchCharacter(slot: 1 | 2): void {
+    const state = this.callbacks.getCurrentLocalState?.();
+    if (state) this.saveToCloud(state as Record<string, unknown>, true);
+    window.setTimeout(() => switchToSlot(slot), 700);
+  }
+
   getSession(): PlayerSession {
     return {
-      uid: this.firebaseUser ? this.firebaseUser.uid : this.guestUid,
+      uid: characterUid(this.firebaseUser ? this.firebaseUser.uid : this.guestUid, getActiveSlot()),
       isGuest: !this.firebaseUser,
       email: this.firebaseUser?.email ?? null,
       displayName: this.firebaseUser?.displayName ?? null,

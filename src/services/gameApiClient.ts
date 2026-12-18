@@ -1,3 +1,4 @@
+import { getActiveSlot } from './characterSlot';
 import type { WorldZonesDTO } from '../shared/worldZones';
 import type { PvpIncomingDTO, PvpOwnAttackDTO } from '../shared/apiTypes.ts';
 import type { MailEntry } from '../shared/mailboxStore';
@@ -225,6 +226,17 @@ export async function postAuthGuest(
     method: 'POST',
     body: JSON.stringify({ existingGuestUid, recoveryKey }),
   });
+}
+
+export interface CharacterSummaryDTO { slot: 1 | 2; exists: boolean; tribeName?: string; bonfireLevel?: number; power?: number }
+
+/** Charaktere dieser Welt (Konto-Ebene). */
+export async function fetchCharacters(bearerToken: string): Promise<{ ok: boolean; characters: CharacterSummaryDTO[] }> {
+  return fetchJson('/api/v1/characters', { method: 'GET' }, bearerToken);
+}
+
+export async function postCreateCharacter(bearerToken: string, slot: 1 | 2): Promise<{ ok: boolean; characters: CharacterSummaryDTO[] }> {
+  return fetchJson('/api/v1/characters', { method: 'POST', body: JSON.stringify({ slot }) }, bearerToken);
 }
 
 export async function fetchServerPlayerSave(bearerToken: string): Promise<{
@@ -912,7 +924,7 @@ export class GameRealtimeSocket {
     this.authToken = token;
     if (token && this.ws && this.ws.readyState === WebSocket.OPEN) {
       try {
-        this.ws.send(JSON.stringify({ type: 'auth', token }));
+        this.ws.send(JSON.stringify({ type: 'auth', token, slot: getActiveSlot() }));
       } catch {
         // ignore send errors
       }
@@ -949,7 +961,7 @@ export class GameRealtimeSocket {
         this.onDebug?.({ phase: 'open', url: wsUrl, attempt: 0 });
         if (this.authToken) {
           try {
-            socket.send(JSON.stringify({ type: 'auth', token: this.authToken }));
+            socket.send(JSON.stringify({ type: 'auth', token: this.authToken, slot: getActiveSlot() }));
           } catch {
             // ignore
           }

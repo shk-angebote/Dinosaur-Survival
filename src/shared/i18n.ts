@@ -4,6 +4,7 @@ import { UI_GAPS_I18N } from './i18nUiGaps';
 import { SKINS_OFFERS_POWER_VIP_I18N } from './i18nSkinsOffersPower';
 import { ALLIANCE_PANEL_I18N } from './i18nAlliance';
 import { EVENTS_MODAL_I18N } from './i18nEvents';
+import { CHARACTERS_I18N } from './i18nCharacters';
 
 export type LanguageCode = 'de' | 'en' | 'tr' | 'fr' | 'pl' | 'nl' | 'ko' | 'zh';
 
@@ -6548,6 +6549,7 @@ for (const code of Object.keys(EXTENDED_UI_STRINGS) as LanguageCode[]) {
     SKINS_OFFERS_POWER_VIP_I18N[code] || {},
     ALLIANCE_PANEL_I18N[code] || {},
     EVENTS_MODAL_I18N[code] || {},
+    CHARACTERS_I18N[code] || {},
     UI_GAPS_I18N[code] || {}
   );
 }

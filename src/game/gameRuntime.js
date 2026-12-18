@@ -23923,6 +23923,10 @@ export function initGameRuntime(hooks = {}) {
           const generalBodyHtml = `
             ${languageSelectorHtml}
             ${accountHtml}
+            <div class="mp-account-box" style="gap:8px;">
+              <strong style="font-size:12.5px;color:#fde68a;">${t('char.title')}</strong>
+              <div id="charPanelBody" style="font-size:11.5px;color:var(--text-secondary);">${t('char.loading')}</div>
+            </div>
             <div class="stat-box">
               <div class="stat-label">${t('settings.bonfireRule', { from: state.buildings.bonfire.level, to: Math.min(MAX_LEVEL, state.buildings.bonfire.level + 1) })}</div>
               <div style="font-size:12.5px; color:var(--text-primary); margin-top:4px;">
@@ -23996,6 +24000,37 @@ export function initGameRuntime(hooks = {}) {
             ${currentSettingsModalTab === 'giftcodes' ? giftCodesBodyHtml : generalBodyHtml}
             <button class="btn-primary" id="btnCloseCenterModal">${t('settings.backToCamp')}</button>
           `);
+          if (currentSettingsModalTab !== 'giftcodes') refreshCharacterPanel();
+        }
+
+        /** Zwei unabhängige Charaktere je Welt: Liste füllen, Spielen und Anlegen. */
+        async function refreshCharacterPanel() {
+          const mp = window.DinoMultiplayer;
+          if (!mp || !mp.listCharacters) return;
+          let list = [];
+          try {
+            list = await mp.listCharacters();
+          } catch {
+            list = [];
+          }
+          const body = document.getElementById('charPanelBody');
+          if (!body) return;
+          if (!list.length) {
+            body.textContent = t('char.loadFail');
+            return;
+          }
+          const active = mp.getCharacterSlot();
+          const rows = list.map((c) => {
+            const info = c.tribeName
+              ? t('char.info', { name: escapeHtmlMp(c.tribeName), lvl: c.bonfireLevel || 0 })
+              : t('char.fresh');
+            let action = '';
+            if (c.slot === active) action = `<span style="color:#86efac;font-weight:700;">${t('char.active')}</span>`;
+            else if (c.exists || c.slot === 1) action = `<button class="btn-secondary" data-char-switch="${c.slot}">${t('char.play')}</button>`;
+            else action = `<button class="btn-secondary" data-char-create="${c.slot}">${t('char.create')}</button>`;
+            return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;"><div><div style="color:var(--text-primary);font-weight:700;">${t('char.slot', { n: c.slot })}</div><div>${info}</div></div>${action}</div>`;
+          }).join('');
+          body.innerHTML = `${rows}<div style="margin-top:4px;">${t('char.hint')}</div>`;
         }
 
         function openResetConfirmModal() {
@@ -26204,6 +26239,21 @@ export function initGameRuntime(hooks = {}) {
                 SoundFX.play('tap');
                 showToast('Abgemeldet. Du spielst im Gast-Modus weiter.', 'info');
                 openSettingsModal();
+              }
+              return;
+            }
+            if (e.target.dataset && e.target.dataset.charSwitch && window.DinoMultiplayer) {
+              SoundFX.play('tap');
+              window.DinoMultiplayer.switchCharacter(Number(e.target.dataset.charSwitch));
+              return;
+            }
+            if (e.target.dataset && e.target.dataset.charCreate && window.DinoMultiplayer) {
+              const created = await window.DinoMultiplayer.createCharacter(Number(e.target.dataset.charCreate));
+              if (created) {
+                SoundFX.play('tap');
+                refreshCharacterPanel();
+              } else {
+                showToast(t('char.createFail'), 'warn');
               }
               return;
             }
