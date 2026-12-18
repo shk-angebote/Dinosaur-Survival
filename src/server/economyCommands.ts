@@ -55,7 +55,7 @@ import {
   isTroopType,
 } from '../shared/troopRules.ts';
 import { awayTotal, completeHeal, completeTroopJobs, sanitizeTroopState, takeFromAway } from './economyTroops.ts';
-import { GIFT_CODE_CATALOG, normalizeGiftCode } from '../shared/giftCodeStore.ts';
+import { GIFT_CODE_CATALOG, normalizeGiftCode, type GiftCodeDefinition } from '../shared/giftCodeStore.ts';
 import { OFFER_PACKAGES } from '../shared/offersCatalog.ts';
 import { boostGather, boostHunt, MARCH_BOOSTS } from './marchBoost.ts';
 import { EXPEDITION_RULES, MAX_HERO_MARCH_BONUS, MAX_VOLCANO_MARCH_BONUS, calcExpeditionDuration, getMaxExpeditions, EXPEDITION_RECOVERY_MS } from '../shared/expeditionRules.ts';
@@ -115,6 +115,8 @@ export interface CommandContext {
   heroResearchPct?: number;
   /** Test-Codes (z. B. ADMINTEST2026) nur in Entwicklung oder auf ausdrücklichen Wunsch. Wird vom Server gesetzt, nie vom Browser. */
   allowAdminGiftCodes?: boolean;
+  /** Zusätzliche, zur Laufzeit angelegte Geschenkcodes (vom Server gesetzt, nie vom Browser). */
+  lookupGiftCode?: (code: string) => GiftCodeDefinition | undefined;
   /** Helden- und Vulkan-Bonus auf das Marschtempo als Anteil (vorläufig vom Browser gemeldet, serverseitig begrenzt). */
   /** Tempo-Item auf den Weg zum Rallye-Starter (liegt nicht im Wirtschaftsbuch). */
   boostJoin?: (marchId: string, pct: number) => boolean;
@@ -1317,7 +1319,7 @@ function runEconomyCommand(
     const code = normalizeGiftCode(String(command.code ?? ''));
     if (!code) return reject(ledger, completed, nowMs, 'empty_code', 'Bitte gib einen Geschenkcode ein.');
     const adminOnly = code === 'ADMINTEST2026' || code === 'TEMPO2026';
-    const def = adminOnly && !ctx.allowAdminGiftCodes ? undefined : GIFT_CODE_CATALOG[code];
+    const def = adminOnly && !ctx.allowAdminGiftCodes ? undefined : GIFT_CODE_CATALOG[code] ?? ctx.lookupGiftCode?.(code);
     if (!def) return reject(ledger, completed, nowMs, 'invalid_code', `Geschenkcode „${code}“ ist ungültig oder abgelaufen.`);
     const used = ledger.giftCodes ?? [];
     if (used.includes(code)) return reject(ledger, completed, nowMs, 'already_redeemed', `Der Code „${code}“ wurde bereits eingelöst.`);
@@ -1336,6 +1338,12 @@ function runEconomyCommand(
       for (const it of items) if (it.quantity > 0) ledger.inventory[it.id] = (ledger.inventory[it.id] || 0) + it.quantity;
     }
     ledger.giftCodes = [...used, code].slice(-200);
+    // Hatte der Bot dieses Geschenk schon reserviert, wird es jetzt eingelöst und darf nicht ein zweites Mal ankommen
+    if (ledger.pendingGifts?.some((g) => g.code === code)) {
+      const left = ledger.pendingGifts.filter((g) => g.code !== code);
+      if (left.length) ledger.pendingGifts = left;
+      else delete ledger.pendingGifts;
+    }
     return {
       ledger,
       response: {

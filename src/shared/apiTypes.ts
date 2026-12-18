@@ -156,6 +156,8 @@ export interface EconomyLedgerDTO {
   troops?: TroopStateDTO;
   /** Eingelöste Geschenkcodes (M5): jeder Code einmal pro Konto. */
   giftCodes?: string[];
+  /** Vom Bot reservierte Geschenke (höchstens 10). Der Saldo bleibt unberührt, bis der Spieler das nächste Mal abgleicht. */
+  pendingGifts?: PendingGiftDTO[];
   /** Gekaufte Shop-Angebote (Anzahl je Angebot), für die Kaufgrenzen. */
   shopPurchases?: Record<string, number>;
   /** Expeditionen (M5 Etappe 2a). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
@@ -246,6 +248,11 @@ export interface GiftRedeemDTO {
   body: string;
   sender: string;
   rewards: { resources: Partial<Record<ResourceKey, number>>; sapphires: number; items: { id: string; label: string; quantity: number }[] };
+}
+
+/** Ein vom Bot reserviertes Geschenk: wird beim nächsten Abgleich dem Konto gutgeschrieben und einmalig gemeldet. */
+export interface PendingGiftDTO extends GiftRedeemDTO {
+  grantedAt: number;
 }
 
 export interface TroopJobDTO {
@@ -622,6 +629,8 @@ export interface EconomySyncResponse {
   gear?: Record<string, GearItemDTO>;
   /** Gutschriften aus Spieler-Handel, einmalig zu buchen. */
   tradeCredits?: Partial<Record<ResourceKey, number>>;
+  /** Vom Bot vergebene Geschenke, die der Server soeben dem Konto gutgeschrieben hat (einmalig; der Browser bucht sie lokal nach und legt den Beleg ins Postfach). */
+  giftsDelivered?: GiftRedeemDTO[];
   /** Server-Wert minus Bericht je Truppentyp und Stufe (nur Abweichungen). */
   troopCorrections?: Record<string, Record<number, number>>;
   completedTraining?: CompletedTrainingDTO[];

@@ -9,6 +9,7 @@
  */
 
 import { checkFreshImport } from './economyImport.ts';
+import { sanitizePendingGifts } from './giftCodeRegistry.ts';
 import { getVipRule } from '../shared/vipRules.ts';
 import type {
   DailyLoginDTO,
@@ -18,6 +19,8 @@ import type {
   EconomyLedgerDTO,
   TroopStateDTO,
   EconomySyncResponse,
+  GiftRedeemDTO,
+  PendingGiftDTO,
   ResourceKey,
 } from '../shared/apiTypes.ts';
 import { SHADOW_ONLINE_MAX_GAP_MS, projectEconomy, tolerance, type ShadowInputs, type ShadowState } from './economyShadow.ts';
@@ -233,6 +236,10 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   }
   if (Array.isArray(r.giftCodes)) {
     ledger.giftCodes = r.giftCodes.filter((c: unknown): c is string => typeof c === 'string' && c.length > 0 && c.length <= 60).slice(-200);
+  }
+  if (Array.isArray(r.pendingGifts)) {
+    const pg = sanitizePendingGifts(r.pendingGifts);
+    if (pg.length) ledger.pendingGifts = pg;
   }
   if (r.pendingCredits && typeof r.pendingCredits === 'object') {
     const pc: Partial<Record<ResourceKey, number>> = {};
@@ -637,6 +644,34 @@ export function reconcileEconomy(
       resultRes[key] += n;
     }
   }
+  // M5: Vom Bot reservierte Geschenke werden nach dem Vergleich verrechnet und einmalig gemeldet
+  // (derselbe Weg wie Handels-Gutschriften: der Browser rechnet die Meldung selbst nach, er setzt nie Serverwerte)
+  const giftsDelivered: GiftRedeemDTO[] = [];
+  const giftsLeft: PendingGiftDTO[] = [];
+  let giftCodesNow = [...(adv?.ledger.giftCodes ?? prev.giftCodes ?? [])];
+  const pendingGiftsIn = adv?.ledger.pendingGifts ?? prev.pendingGifts ?? [];
+  if (options.authoritative) {
+    for (const g of pendingGiftsIn) {
+      if (giftCodesNow.includes(g.code)) continue; // schon eingelöst: verwerfen, nie doppelt gutschreiben
+      const wantsSap = g.rewards.sapphires > 0;
+      const wantsItems = g.rewards.items.some((it) => it.quantity > 0);
+      if ((wantsSap && finalSap === undefined) || (wantsItems && !finalInv)) {
+        giftsLeft.push(g); // Rucksack oder Saphire noch nicht abgeglichen: später nochmal versuchen
+        continue;
+      }
+      for (const key of RESOURCE_KEYS) resultRes[key] += Math.max(0, Math.floor(Number(g.rewards.resources[key] || 0)));
+      if (wantsSap && finalSap !== undefined) finalSap += g.rewards.sapphires;
+      if (wantsItems && finalInv) {
+        finalInv = { ...finalInv };
+        for (const it of g.rewards.items) if (it.quantity > 0) finalInv[it.id] = (finalInv[it.id] || 0) + it.quantity;
+      }
+      giftCodesNow = [...giftCodesNow, g.code].slice(-200);
+      const { grantedAt: _grantedAt, ...delivered } = g;
+      giftsDelivered.push(delivered);
+    }
+  } else {
+    giftsLeft.push(...pendingGiftsIn);
+  }
   // Plünderung: erst nach dem Vergleich abziehen, sonst ginge eine gleichzeitige Ausgabe in ihr auf
   const debitsIn = options.authoritative ? (adv?.ledger.pendingDebits ?? prev.pendingDebits) : undefined;
   const debited = zero();
@@ -644,7 +679,7 @@ export function reconcileEconomy(
     debited[key] = Math.min(resultRes[key], Math.floor(Number(debitsIn?.[key] || 0)));
     resultRes[key] -= debited[key];
   }
-  const giftCodes = adv?.ledger.giftCodes ?? prev.giftCodes;
+  const giftCodes = giftsDelivered.length ? giftCodesNow : adv?.ledger.giftCodes ?? prev.giftCodes;
   const shopPurchases = adv?.ledger.shopPurchases ?? prev.shopPurchases;
   const baseExp = adv?.ledger.expeditions ?? prev.expeditions;
   const finalExp = options.authoritative ? (baseExp ?? report.expeditions) : prev.expeditions;
@@ -695,6 +730,7 @@ export function reconcileEconomy(
     ...(finalResearch ? { research: finalResearch } : {}),
     ...(finalTroops ? { troops: finalTroops } : {}),
     ...(giftCodes ? { giftCodes: [...giftCodes] } : {}),
+    ...(giftsLeft.length ? { pendingGifts: structuredClone(giftsLeft) } : {}),
     ...(shopPurchases ? { shopPurchases: { ...shopPurchases } } : {}),
     ...(finalExp ? { expeditions: structuredClone(finalExp) } : {}),
     ...(finalExpl ? { exploration: { ...finalExpl } } : {}),
@@ -736,6 +772,7 @@ export function reconcileEconomy(
             ...(trackInv && finalInv ? { inventory: { ...finalInv }, inventoryCorrections: invCorrections } : {}),
             ...(trackSap ? { sapphireCorrection } : {}),
             ...(Object.keys(tradeCredits).length > 0 ? { tradeCredits } : {}),
+            ...(giftsDelivered.length > 0 ? { giftsDelivered } : {}),
             ...(ledger.expeditions ? { expeditions: structuredClone(ledger.expeditions.active) } : {}),
             ...(ledger.exploration ? { exploration: { ...ledger.exploration } } : {}),
             ...(ledger.heroCave ? { heroCave: { ...ledger.heroCave } } : {}),

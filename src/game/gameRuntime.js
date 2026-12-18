@@ -3438,6 +3438,48 @@ export function initGameRuntime(hooks = {}) {
         }
 
         // Übernimmt Bauschleifen, Gebäudestufen und fertige Ausbauten vom Server (Antwort von Abgleich oder Befehl).
+        // M5: Geschenkcodes, die der Server (z. B. über den Discord-Bot) dem Konto schon gutgeschrieben hat.
+        // Wie bei den Handels-Gutschriften bucht der Browser hier nur lokal nach (der Server hat den Stand bereits)
+        // und legt den Beleg ins Postfach. Der Server meldet jedes Geschenk nur einmal.
+        function applyDeliveredGifts(gifts) {
+          if (!state || !Array.isArray(gifts)) return;
+          let any = false;
+          for (const g of gifts) {
+            if (!g || typeof g !== 'object' || !g.rewards || !g.code) continue;
+            const rewards = g.rewards;
+            for (const [rk, n] of Object.entries(rewards.resources || {})) {
+              state.resources[rk] = (state.resources[rk] || 0) + Math.max(0, Math.floor(Number(n) || 0));
+            }
+            if (rewards.sapphires > 0) addSapphires(rewards.sapphires, false);
+            for (const it of rewards.items || []) {
+              if (it && it.quantity > 0) addInventoryItem(String(it.id), it.quantity, false);
+            }
+            state.redeemedGiftCodes = Array.from(new Set([...(state.redeemedGiftCodes || []), String(g.code)]));
+            addMailEntry({
+              category: 'reward',
+              title: g.title,
+              sender: g.sender,
+              summary: g.summary,
+              body: g.body,
+              read: false,
+              rewards: {
+                resources: { ...(rewards.resources || {}) },
+                sapphires: rewards.sapphires || undefined,
+                items: (rewards.items || []).map((it) => ({ ...it })),
+                claimed: true,
+                claimedAt: Date.now()
+              }
+            });
+            showToast(`Geschenkcode „${g.code}“ erhalten! Beleg im Postfach (Tab „System“).`, 'ok');
+            any = true;
+          }
+          if (any) {
+            SoundFX.play('complete');
+            saveState({ localOnly: true });
+            renderAll();
+          }
+        }
+
         function applyServerEconomy(resp) {
           if (!resp || !state) return;
           if (typeof resp.shieldUntil === 'number') state.shieldUntil = resp.shieldUntil;
@@ -26656,6 +26698,10 @@ export function initGameRuntime(hooks = {}) {
                     saveState({ localOnly: true });
                     renderAll();
                   }
+                }
+                // M5: Vom Discord-Bot vergebene Geschenkcodes (einmalig gemeldet, der Server hat sie schon im Konto)
+                if (Array.isArray(response.giftsDelivered) && response.giftsDelivered.length > 0) {
+                  applyDeliveredGifts(response.giftsDelivered);
                 }
                 const before = Array.isArray(state.pendingEconomyClaims) ? state.pendingEconomyClaims.length : 0;
                 state.pendingEconomyClaims = removeAcknowledged(

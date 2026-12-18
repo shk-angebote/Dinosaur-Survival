@@ -102,6 +102,8 @@ import {
   normalizeAllianceServerId,
 } from './src/shared/allianceConfig.ts';
 import { getPublicGameConfig } from './src/shared/gameConfig.ts';
+import { GiftCodeRegistry } from './src/server/giftCodeRegistry.ts';
+import { createAdminApp } from './src/server/adminApi.ts';
 import { DINO_SPECIES } from './src/shared/dinoRules.ts';
 import { evaluateHuntSquad } from './src/server/economyCombat.ts';
 import { heroRoleLabel } from './src/shared/combatPower.ts';
@@ -198,6 +200,8 @@ const worldStore = new PersistentWorldStore();
 // Schattenrechnung der Wirtschaft (nur Messen und Protokollieren, siehe src/server/economyShadow.ts)
 const economyLog = createFileLogSink(path.resolve(__dirname, 'data'));
 const mailboxes = new MailboxFiles(path.resolve(__dirname, 'data/mail'));
+// Zur Laufzeit angelegte Geschenkcodes (z. B. vom Discord-Bot), getrennt von der Weltdatenbank
+const giftRegistry = new GiftCodeRegistry(path.resolve(__dirname, 'data/gift-codes.json'));
 const economyShadow = new EconomyShadowTracker({ log: economyLog });
 // Feuerschalter für die Server-Wirtschaft (M2b): auf "false" setzen, dann protokolliert der Server nur und überschreibt nichts.
 const ECONOMY_AUTHORITY = process.env.ECONOMY_AUTHORITY !== 'false';
@@ -974,6 +978,7 @@ async function startServer() {
           targetShieldUntil: type === 'shield_spy' ? worldStore.settlements.get(String(body.targetId ?? '').slice(0, 128))?.shieldUntil : undefined,
           allowTestShop: testShopAllowed(),
           allowAdminGiftCodes: process.env.NODE_ENV !== 'production' || process.env.ENABLE_ADMIN_GIFT_CODES === 'true',
+          lookupGiftCode: (c: string) => giftRegistry.get(c),
         },
         Date.now(),
         worldStore.dinoWorld,
@@ -4860,6 +4865,23 @@ export class ErrorOverlay extends HTMLElement {}
       `[Dinosaur Survival Server] Läuft auf http://0.0.0.0:${PORT} (API v1 + WebSocket /ws + Persistent Store)`
     );
   });
+
+  // Interne Schnittstelle für den Discord-Bot: nur mit ADMIN_API_TOKEN, nur auf 127.0.0.1 (nicht aus dem Internet erreichbar)
+  const adminToken = process.env.ADMIN_API_TOKEN ?? '';
+  if (adminToken) {
+    try {
+      const adminPort = Number(process.env.ADMIN_API_PORT || 3001);
+      const adminServer = http.createServer(createAdminApp({ token: adminToken, registry: giftRegistry, worldStore }));
+      adminServer.on('error', (err) => console.error('[AdminAPI] Fehler:', (err as Error).message));
+      adminServer.listen(adminPort, '127.0.0.1', () => {
+        console.log(`[AdminAPI] Läuft intern auf http://127.0.0.1:${adminPort} (nur für den Bot)`);
+      });
+    } catch (err) {
+      console.error('[AdminAPI] Nicht gestartet:', (err as Error).message);
+    }
+  } else {
+    console.log('[AdminAPI] Aus (ADMIN_API_TOKEN nicht gesetzt).');
+  }
 }
 
 startServer().catch((err) => {

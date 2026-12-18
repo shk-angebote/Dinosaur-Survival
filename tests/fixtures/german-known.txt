@@ -113,11 +113,14 @@ Bändigte einen gepanzerten Triceratops direkt am Rand der Zentralcaldera.
 Caldera-Fürst
 Chance von 5%, feindlichen Treffern im PvP zu entgehen.
 Das Bild ist zu groß (maximal 10 MB).
+Das Konto ist noch nicht abgeglichen.
 Das befestigte Stammesdorf auf der Weltkarte. In der Siedlung bleibt das Signalfeuer unverändert.
 Das größte Elite-Paket mit 6.500 Saphiren, legendären Splittern & 24h-Schub
 Dein Geschenkcode „ADMINTEST2026“ wurde erfolgreich bestätigt!\n\n
 Dein Geschenkcode „BASALT2026“ wurde erfolgreich bestätigt!\n\n
 Deine Märsche ziehen als Rudel aus drei gepanzerten Säbelzahntigern im Galopp über die Weltkarte.
+Der Code konnte nicht gespeichert werden.
+Der Code muss 4 bis 32 Zeichen haben (Buchstaben, Zahlen, - und _).
 Der Kaldera-Schild blockiert den Angriff.
 Der Kaldera-Schild ist aktiv! Nächster Server-Kampf in 5.
 Der Server startet nicht, damit nichts überschrieben wird. Bitte data/world.db sichern und ein Backup aus data/backups einspielen.
@@ -129,11 +132,18 @@ Derzeit läuft keine Heilung im Krankenzelt.
 Derzeit ruhen keine gefallenen Einheiten auf dem Friedhof.
 Dicht gegerbte Felle isolieren Hütten und Kleidung, sodass Kälteeinbrüche und schwache Glut den Stamm kaum noch schwächen.
 Dicke Rückenplatten-Rüstung
+Die Anzahl muss eine ganze Zahl von 1 bis 5 sein.
+Die Menge für 5 muss eine ganze Zahl von 1 bis 5 sein.
+Die PlayerID hat kein gültiges Format.
 Die Welt-Datenbank 5 konnte nicht geöffnet werden (5).
 Die Welt-Datenbank ist beschädigt: 5 enthält ungültigen Text.
 Die Weltdatei ist defekt und konnte nicht beiseitegelegt werden (5).
 Die klassische Glut-&-Basalt-Darstellung für deine Marschtrupps und Marschlinien auf der Weltkarte.
 Diese Ausrüstung ist bereits auf Level 1 (Lv. 1).
+Diese PlayerID gehört mehreren Konten.
+Diese PlayerID ist dem Server nicht bekannt.
+Diesen Geschenkcode gibt es nicht.
+Dieser Code ist für das Konto schon vergeben.
 Dieser Saurier wurde kürzlich erlegt und kehrt bald zurück.
 Dieser Slot ist aktuell leer.
 Drei gepanzerte Säbelzahntiger · Test-Freischaltung
@@ -145,10 +155,14 @@ Echsen-Zähmung
 Effektiv dagegen: Fernkampf-Helden zielen auf Gelenklücken (+8 % Bonus)
 Effektiv dagegen: Tank-Helden + starke PvE-Fähigkeiten (+8 % Bonus)
 Eigenständiges Forschungsgebäude der Siedlung: Öffne dieses Gebäude, um den Urzeit-Forschungsbaum zu verwalten, neue Technologien zu starten und Schamanen einzuteilen.
+Ein Geschenkcode braucht mindestens eine Belohnung.
+Ein Titel fehlt.
 Ein festlich geschmückter Raptor trägt bei deinen Märschen sein Geschenk über die Weltkarte.
 Ein gewaltiger Dreihorn-Koloss mit massivem Nackenschild, der feindliche Linien im vollen Ansturm durchbricht.
 Ein neuer Stammesbewohner ist am Signalfeuer eingetroffen!
 Eine Expedition ist zurückgekehrt! Beute wartet in der Wildnis.
+Eine Gegenstands-Kennung ist ungültig.
+Eine Kurzbeschreibung fehlt.
 Einmalige Gründer- & Aufbruchspakete für den schnellen Siedlungsstart
 Entfacht alle Dorf-Werkstätten mit vulkanischer Wärme.
 Enthält 1 zufälliges Ausrüstungsteil (Waffe, Helm, Rüstung oder Amulett) für Nahkampf-, Tank- oder Fernkampf-Helden (Seltenheit: Gewöhnlich bis Mythisch). Stärkt Angriff, Lebenspunkte und Kampfkraft deiner Helden. Öffnen erst ab Signalfeuer Stufe 10 möglich.
@@ -243,6 +257,7 @@ Holzfäller
 Holzfäller-Camp
 Hornstoß-Lanze
 Häuptlings-Aufbruch
+Höchstens 5 Gegenstände.
 Höhere Kälteresistenz: -50 % Moral- & Kältemalus bei sinkender Feuer-Glut.
 Hüllt deine eigenen Marschtrupps auf der Weltkarte in glühende Lava-Sättel, feurige Raptorenkämme und eine leuchtende Glut-Marschlinie.
 ID-Token konnte nicht abgerufen werden
@@ -304,6 +319,7 @@ Multiplayer-Verbindung nicht bereit.
 Mythischer Titanenkönig
 Nest-Plünderung
 Neuer Stamm am Großen Signalfeuer gegründet.
+Nicht erlaubt.
 Nicht genug 5 für Kräutermedizin (5 / 5).
 Nicht genügend Ressourcen für die Heilung.
 Nicht genügend Ressourcen für diese Ausbildungsmenge.
@@ -333,6 +349,7 @@ Reißzahn-Sprung
 Ressourcenübersicht\
 Rexar der Glutreiter
 Robuste Fangnetze schützen Späher vor schnellen Raubsauriern und beschleunigen das Bergen der Beute.
+Rohstoffe sind ungültig.
 Rudelführerin
 Rudeljäger
 Ruhestätte & Wiedererweckung
@@ -344,6 +361,7 @@ Rüstet deine Truppen & Helden für Vulkan-Schlachten und Dinojagden
 Rüstung
 Sammel- und Jagdtrupps kehren 5% schneller ins Lager zurück.
 Saphire (Statt Beschleuniger für Sofort-Abschluss)\
+Saphire müssen eine ganze Zahl von 1 bis 5 sein.
 Schalte 5 zuerst in der Heldenhöhle frei.
 Schalte zuerst einen passenden Helden frei — allgemeine Splitter gelten nur für freigeschaltete Helden.
 Schaltet den zweiten Bauslot dauerhaft für diese PlayerID frei — baue zwei Gebäude gleichzeitig aus!
@@ -412,6 +430,8 @@ Trupp von „5“ kehrt ohne Beute zurück.
 Trupp zurückrufen5
 Unermüdlicher Vorarbeiter der tiefen Basaltgruben.
 Ungewöhnlich
+Ungültige Anfrage.
+Ungültige Eingabe.
 Ungültige Position: 5
 Unterstützung
 Uralte Opferhöhle im Basaltfelsen: Ziehe hier mit Knochen oder Goldenen Knochen mächtige Stammes-Helden — oder birg wertvolle Rohstoff-Funde.
@@ -458,8 +478,13 @@ Zusammenfassung: 5 Spielstände, 5 verglichen
 Zwingt wilde Raubsaurier auf Rexar und senkt ihren Schaden um 5%.
 Zähigkeit
 Zähmt gepanzerte Urzeit-Reittiere als schwere Tank-Einheiten mit gewaltiger Kampfkraft.
+[AdminAPI] Aus (ADMIN_API_TOKEN nicht gesetzt).
+[AdminAPI] Geschenkcode 5 für PlayerID 5 reserviert
+[AdminAPI] Läuft intern auf http://127.0.0.1:5 (nur für den Bot)
+[AdminAPI] Nicht gestartet:
 [BERICHT:scout:5] 🔭 Spähbericht 5 55 · KK 5 · Barrikade St.5 · Schwadron 5
 [Dinosaur Survival Server] Läuft auf http://0.0.0.0:5 (API v1 + WebSocket /ws + Persistent Store)
+[GiftCodes] Datei unlesbar, zur Seite gelegt als 5:
 [Wirtschafts-Befehl] Antwort konnte nicht angewendet werden
 [WorldStore] ACHTUNG: 5 Spielerstände werden NICHT gespeichert (Grenze 5).
 [WorldStore] ACHTUNG: 5 Wirtschaftsbücher werden NICHT gespeichert (Grenze 5).
