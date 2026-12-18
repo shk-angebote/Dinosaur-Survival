@@ -66,3 +66,22 @@ $env:PVP_TEST_NO_PROTECTION="true"; npm run dev
 ```
 
 Der Schalter wirkt nicht im Produktivbetrieb (`NODE_ENV=production`). Ohne ihn gelten wieder die normalen Regeln (neues PowerShell-Fenster oder `$env:PVP_TEST_NO_PROTECTION=""`).
+
+## Angriffe auf Allianz-Bauwerke (Totem, Hauptstützpunkt, 2. HQ)
+
+Entschieden am 19.12.2026. **Stand: Etappe 1 (nur Regeln, noch kein Angriff im Spiel).**
+
+| Thema | Regel |
+|---|---|
+| Wer darf angreifen | Jeder Spieler mit Allianz ab Signalfeuer 6, einzeln oder später auch per Rallye. Die eigene Allianz ist tabu. |
+| Angrenzen | Mindestens ein eigenes Allianzfeld (HQ, 2. HQ oder Totem) muss das Zielfeld berühren oder überlappen (`isAdjacentToAlliance`). |
+| Verteidigung | Die Besatzung des Bauwerks: Summe ihrer Kampfkraft, keine Barrikade, kein Feuerring. Leere Besatzung = Angreifer gewinnt. |
+| Kampf | Wie bei Siedlungen (±10 % Glück, Verluste über `lossRates`). Verteidiger-Verluste sind nur verwundet. Der Angreifer verliert wie bei Siedlungen einen Teil seiner Verluste endgültig. |
+| Schaden | Bei Sieg `10 %` der Kampfkraft der überlebenden Angreifer als HP-Abzug (`SIEGE_DAMAGE_PER_POWER`), höchstens die vorhandene HP. Bei Niederlage kein Schaden. Bei 0 HP ist das Bauwerk zerstört. |
+| Reparatur | Besatzungs-Soldaten stellen 1 HP je 1.000 Soldaten-Sekunden wieder her (wie beim Bau). Ein zerstörtes Bauwerk ist weg. |
+| Beute | Keine. |
+| Höchste HP | Totem 10.800, HQ 36.000, 2. HQ 108.000 (`structureHpMax`). |
+
+Dateien: `src/shared/structureSiege.ts` (Prüfung, Angrenzen, HP, Verlustverteilung auf Trupps), `src/server/structureSiege.ts` (Kampf), `tests/structureSiege.test.ts`.
+
+Etappen: 1 Regeln (fertig) · 2 Server: Marsch, Ankunft, Buchung, Zerstörung, Berichte · 3 Oberfläche · 4 Zweispieler-Test und Feinabstimmung der Zahlen.

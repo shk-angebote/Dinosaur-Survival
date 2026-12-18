@@ -63,7 +63,7 @@ export interface PvpResult {
   loot: PvpResources;
 }
 
-const powerOf = (f: PvpForce) => (f.heroBase + f.troopBase) * (1 + f.bonusPct / 100);
+export const powerOf = (f: PvpForce) => (f.heroBase + f.troopBase) * (1 + f.bonusPct / 100);
 
 /** Verteidigungsstärke einschließlich Barrikade, ohne Schlachtglück. */
 export function pvpDefencePower(defender: PvpForce, barricadeLevel: number): number {
