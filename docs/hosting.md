@@ -11,7 +11,10 @@
   Beide stehen in `/etc/caddy/Caddyfile`. `dinosurvival.dpdns.org` (alte Live-Seite) ist unverändert.
 - Firebase (Projekt `nice-symbol-kflln`): Die Adresse ist unter Authorized domains eingetragen, Google ist aktiviert.
   Anmeldung geht am PC und in Safari.
-- **Offen:** Vom iPhone-Home-Bildschirm gestartet, schlägt die Google-Anmeldung fehl ("The requested action is invalid").
+- **Offen:** Vom iPhone-Home-Bildschirm gestartet, schlägt die Google-Anmeldung fehl ("The requested action is invalid"). In Safari und am PC funktioniert sie.
+  - **Ursache (Stand 18.12.2026):** In der Home-Bildschirm-App blockiert Safari die Anmelde-Seite unter `nice-symbol-kflln.firebaseapp.com`. Der übliche Weg wäre: `authDomain` auf die eigene Domain setzen, `/__/auth/*` in Caddy an Firebase durchreichen, im OAuth-Web-Client die Weiterleitungs-URI `https://play.dinosurvival.dpdns.org/__/auth/handler` eintragen und `signInWithRedirect` nutzen.
+  - **Blockiert:** Das Projekt `nice-symbol-kflln` wird von AI Studio verwaltet. Das Konto des Auftraggebers hat dort nur Einzelrollen (kein Inhaber/Bearbeiter) und darf die OAuth-Einstellungen nicht öffnen (`oauthconfig.testusers.get` fehlt). Der Eintrag der Weiterleitungs-URI ist daher nicht möglich.
+  - **Lösung später:** Eigenes Firebase-/Google-Cloud-Projekt des Auftraggebers anlegen (größerer Umbau: neue Anmeldedaten, Spielstände dem neuen Konto zuordnen; nur nach Freigabe). Bis dahin: Safari oder Gast-Anmeldung.
 
 ## Empfehlung
 
