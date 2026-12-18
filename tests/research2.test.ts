@@ -36,8 +36,8 @@ test('Totemkunde: mehr Wiederbelebte je Totem', () => {
 test('Spurenleser: mehr Rohstoffe aus der Jagd, Gegenstände bleiben gleich', () => {
   const troops = { slinger: 100, clubman: 0, dinorider: 0 };
   const sum = (o: Partial<Record<string, number>>) => Object.values(o).reduce<number>((a, b) => a + (b || 0), 0);
-  const base = resolveHunt(DINO_SPECIES[0] as any, 1, 5000, troops, () => 0.3);
-  const more = resolveHunt(DINO_SPECIES[0] as any, 1, 5000, troops, () => 0.3, 1, 0.25);
+  const base = resolveHunt(DINO_SPECIES[0] as any, 1, 200000, troops, () => 0.3);
+  const more = resolveHunt(DINO_SPECIES[0] as any, 1, 200000, troops, () => 0.3, 1, 0.25);
   assert.ok(sum(base.resources) > 0);
   for (const [k, v] of Object.entries(base.resources)) assert.equal((more.resources as any)[k], Math.round(v! * 1.25));
   assert.deepEqual(more.items, base.items);

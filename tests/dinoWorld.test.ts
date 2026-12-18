@@ -62,10 +62,10 @@ test('Ankunft: Sieg setzt den Dino neu (für alle sichtbar), Niederlage gibt nur
   const before = structuredClone(w.dino_3);
   engageDino(w, 'dino_3', claim());
   engageDino(w, 'dino_4', claim({ marchId: 'm2', victory: false }));
-  assert.deepEqual(settleDinos(w, T0 + 59_999, [], seededRand(1)), [], 'vor der Ankunft passiert nichts');
+  assert.deepEqual(settleDinos(w, T0 + 59_999, [], seededRand(1)).filter((d) => d.engagedBy), [], 'vor der Ankunft passiert bei den Jagden nichts');
   assert.ok(w.dino_3.engagedBy && w.dino_4.engagedBy);
   const changed = settleDinos(w, T0 + 60_000, [], seededRand(1));
-  assert.deepEqual(changed.map((d) => d.id).sort(), ['dino_3', 'dino_4']);
+  assert.deepEqual(changed.map((d) => d.id).filter((id) => id === 'dino_3' || id === 'dino_4').sort(), ['dino_3', 'dino_4']);
   assert.equal(w.dino_3.engagedBy, undefined);
   assert.equal(w.dino_3.spawnVersion, 1);
   assert.equal(w.dino_3.updatedAt, T0 + 60_000);

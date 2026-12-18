@@ -5,6 +5,8 @@
  */
 export const BUILDING_TEXT_ROWS: string[][] = [
   // Dorfansicht
+  ['Vorkommen: im Startgebiet und weiter innen', 'Found: in the starting area and further inside', 'Görüldüğü yer: başlangıç bölgesi ve daha içeri', 'Présence : zone de départ et plus à l’intérieur', 'Występowanie: obszar startowy i dalej w głąb', 'Voorkomen: startgebied en verder naar binnen', '출현: 시작 지역과 그 안쪽', '分布：起始区域及更内侧'],
+  ['Vorkommen: ab dem zweiten Gebiet (Phase 2)', 'Found: from the second area (phase 2)', 'Görüldüğü yer: ikinci bölgeden itibaren (faz 2)', 'Présence : à partir de la deuxième zone (phase 2)', 'Występowanie: od drugiego obszaru (faza 2)', 'Voorkomen: vanaf het tweede gebied (fase 2)', '출현: 두 번째 지역부터 (2단계)', '分布：从第二区域起（第2阶段）'],
   ['Bau {time}', 'Build {time}', 'İnşaat {time}', 'Chantier {time}', 'Budowa {time}', 'Bouw {time}', '건설 {time}', '建造 {time}'],
   ['St. {num} · {num2}/{num3} verl.', 'Lv. {num} · {num2}/{num3} wnd.', 'Sv. {num} · {num2}/{num3} yar.', 'Niv. {num} · {num2}/{num3} bl.', 'Poz. {num} · {num2}/{num3} ran.', 'Nv. {num} · {num2}/{num3} gew.', 'Lv.{num} · 부상 {num2}/{num3}', '{num}级 · 伤员{num2}/{num3}'],
   ['+{num} Ausdauer!', '+{num} stamina!', '+{num} dayanıklılık!', '+{num} endurance !', '+{num} wytrzymałości!', '+{num} uithouding!', '+{num} 행동력!', '+{num}体力！'],

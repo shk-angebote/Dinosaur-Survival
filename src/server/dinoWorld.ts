@@ -7,7 +7,7 @@
  */
 import { DINO_SPECIES } from '../shared/dinoRules.ts';
 import {
-  MAX_DINO_LEVEL, createInitialDinoWorld, exclusionFrom, getAllBaseNodePoints, pickDinoRelocation, isNoSpawnSpot, type SpawnAllowed,
+  MAX_DINO_LEVEL, createInitialDinoWorld, exclusionFrom, getAllBaseNodePoints, pickDinoRelocation, isNoSpawnSpot, isSpeciesAllowedAt, type SpawnAllowed,
   type DinoEngagementDTO, type ExclusionPoint, type WorldDinoDTO,
 } from '../shared/worldDinos.ts';
 
@@ -111,9 +111,13 @@ export function settleDinos(
     if (eng.victory) relocate(d);
     changed.push(d);
   }
-  // Was (noch) im roten Bereich oder auf einer Höhle steht, umsetzen, solange kein Trupp unterwegs ist
+  // Was im roten Bereich, auf einer Höhle, im Nebel oder in einem Gebiet steht, in dem die Art nicht vorkommt, umsetzen (solange kein Trupp unterwegs ist)
   for (const d of Object.values(dinos)) {
-    if (d.engagedBy || !isNoSpawnSpot(d.xPct * 12, d.yPct * 12)) continue;
+    if (d.engagedBy) continue;
+    const gx = d.xPct * 12;
+    const gy = d.yPct * 12;
+    const misplaced = isNoSpawnSpot(gx, gy) || (allowed ? !allowed(gx, gy) : false) || !isSpeciesAllowedAt(d.speciesId, gx, gy);
+    if (!misplaced) continue;
     relocate(d);
     changed.push(d);
   }

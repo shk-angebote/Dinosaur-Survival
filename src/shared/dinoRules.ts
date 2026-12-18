@@ -185,8 +185,8 @@ export const DINO_SPECIES: DinoSpeciesRule[] = [
   }
 ];
 
-/** Schwierigkeit der Jagd (Entscheidung des Auftraggebers, 13.12.2026: dreimal so stark). */
-export const DINO_STRENGTH_MULTIPLIER = 3;
+/** Schwierigkeit der Jagd (Entscheidung des Auftraggebers, 18.12.2026: Faktor 16, damit ein Glutklauen-Raptor Stufe 6 etwa 150.000 Kampfkraft hat, was ein Spieler mit Signalfeuer 6 hat). Vorher 3. */
+export const DINO_STRENGTH_MULTIPLIER = 16;
 
 /** Stärke eines Dinos der Art auf der Stufe. */
 export function getDinoCombatPower(species: Pick<DinoSpeciesRule, 'powerFactor'> | null | undefined, level: number): number {

@@ -177,12 +177,38 @@ export function pickFreeSpawnSpot(occupied: ExclusionPoint[], rand: () => number
   return { gx, gy, xPct: pct(gx, WORLD_GRID_COLS), yPct: pct(gy, WORLD_GRID_ROWS) };
 }
 
+/**
+ * Welche Arten wo erscheinen (Entscheidung des Auftraggebers, 18.12.2026): Im Startgebiet nur die ersten 4 Arten
+ * (Compsognathus, Raptor, Dilophosaurus, Stegosaurus), in allen inneren Gebieten alle 8. Die Zahl je Art ist die Gewichtung beim Auslosen.
+ */
+export const DINO_SPECIES_WEIGHTS_BY_ZONE: Record<'start' | 'inner', number[]> = {
+  start: [4, 4, 3, 2],
+  inner: [1, 1, 2, 3, 3, 3, 3, 2],
+};
+const weightsFor = (zone: ReturnType<typeof zoneAt>): number[] => (zone === 'start' ? DINO_SPECIES_WEIGHTS_BY_ZONE.start : DINO_SPECIES_WEIGHTS_BY_ZONE.inner);
+
+/** Ob die Art an dieser Stelle (Kartenfelder) erscheinen darf. */
+export function isSpeciesAllowedAt(speciesId: string, gx: number, gy: number): boolean {
+  const index = DINO_SPECIES.findIndex((s) => s.id === speciesId);
+  return index >= 0 && index < weightsFor(zoneAt(gx, gy)).length;
+}
+
+/** Art für eine Stelle auslosen (gewichtet nach Gebiet). */
+export function pickSpeciesAt(gx: number, gy: number, rand: () => number): typeof DINO_SPECIES[number] {
+  const weights = weightsFor(zoneAt(gx, gy));
+  const total = weights.reduce((a, b) => a + b, 0);
+  let roll = rand() * total;
+  for (let i = 0; i < weights.length; i++) {
+    roll -= weights[i];
+    if (roll < 0) return DINO_SPECIES[i];
+  }
+  return DINO_SPECIES[weights.length - 1];
+}
+
 /** Neue Art, Stufe und Lage für einen besiegten Dino. `others` = Lage aller anderen Dinge auf der Karte (Dörfer, Sammelstellen, Dinos). */
 export function pickDinoRelocation(others: ExclusionPoint[], rand: () => number, allowed?: SpawnAllowed): { xPct: number; yPct: number; speciesId: string; level: number } {
   const spot = pickFreeSpawnSpot(others, rand, allowed);
-  const normCenter = Math.max(0, Math.min(1, 1 - (Math.hypot(spot.gx - 600, spot.gy - 600) - 155) / 480));
-  const spIndex = Math.max(0, Math.min(DINO_SPECIES.length - 1, Math.floor(normCenter * DINO_SPECIES.length * 0.92 + rand() * 1.4)));
-  const sp = DINO_SPECIES[spIndex];
+  const sp = pickSpeciesAt(spot.gx, spot.gy, rand);
   const [minL, maxL] = sp.levelRange;
   const level = minL + Math.floor(rand() * (maxL - minL + 1));
   return { xPct: spot.xPct, yPct: spot.yPct, speciesId: sp.id, level };

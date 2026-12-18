@@ -16047,6 +16047,7 @@ export function initGameRuntime(hooks = {}) {
                         <span class="status-text locked mono">St. ${sp.levelRange[0]}–${sp.levelRange[1]}</span>
                       </div>
                       <p class="card-effect">Lebensraum: ${sp.habitat}</p>
+                      <p class="card-effect">${DINO_SPECIES.findIndex((x) => x.id === sp.id) < 4 ? 'Vorkommen: im Startgebiet und weiter innen' : 'Vorkommen: ab dem zweiten Gebiet (Phase 2)'}</p>
                     </div>
                   </div>
                   <div class="exp-actions-row">
@@ -16104,7 +16105,7 @@ export function initGameRuntime(hooks = {}) {
                   </div>
                 </div>
                 <div class="exp-actions-row">
-                  <span style="font-size:11px; color:var(--text-muted);">Gebiet: ${sp.habitat}</span>
+                  <span style="font-size:11px; color:var(--text-muted);">Gebiet: ${sp.habitat} · ${DINO_SPECIES.findIndex((x) => x.id === sp.id) < 4 ? 'Vorkommen: im Startgebiet und weiter innen' : 'Vorkommen: ab dem zweiten Gebiet (Phase 2)'}</span>
                   ${
                     matchingSpawn
                       ? `<button class="jump-btn" data-goto-world-dino="${matchingSpawn.id}">Jagen gehen</button>`

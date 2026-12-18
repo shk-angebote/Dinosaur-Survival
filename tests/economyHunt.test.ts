@@ -21,7 +21,7 @@ function blob(over: Record<string, unknown> = {}) {
     // 400 Soldaten ohne Helden brauchen die Marschforschung (Grenze 300 → 450)
     economyInputs: { ...structuredClone(NEUTRAL_INPUTS), completedTechs: ['set_march_1', 'set_march_2', 'set_march_3', 'set_march_4', 'set_march_5', 'set_host'] },
     sapphires: 10, inventory: { bones: 1 }, vipPoints: 0,
-    troopTiers: { slinger: { 1: 400 }, clubman: {}, dinorider: {} },
+    troopTiers: { slinger: { 1: 400 }, clubman: {}, dinorider: { 1: 450 } },
     heroes: { zara: { unlocked: true, level: 1, stars: 1 } },
     stamina: 100, staminaRegenAt: T0, marketClaimAt: 0,
     ...over,
@@ -33,7 +33,7 @@ function first(over: Record<string, unknown> = {}): EconomyLedgerDTO {
   return r.ledger;
 }
 const cmd = (l: EconomyLedgerDTO, c: any, now = T0 + 1000) => executeEconomyCommand(l, UID, c, {}, now) as any;
-const hunt = (o: any = {}) => ({ type: 'hunt_start', expeditionId: 'h1', targetId: 'dino_1', speciesId: 'compsognathus', dinoLevel: 1, huntTroops: { slinger: 400 }, itemIds: [], travelSec: 60, ...o });
+const hunt = (o: any = {}) => ({ type: 'hunt_start', expeditionId: 'h1', targetId: 'dino_1', speciesId: 'compsognathus', dinoLevel: 1, huntTroops: { dinorider: 450 }, itemIds: [], travelSec: 60, ...o });
 
 test('Ausdauer: Startübernahme (auf 900 begrenzt) und Erholung nach Serverzeit', () => {
   assert.equal(first({ stamina: 5000 }).world!.stamina, STAMINA_HARD_CAP);
@@ -71,7 +71,7 @@ test('Jagd starten: Kosten, Auftrag mit Kampfkraft aus dem Buch, erfundene Werte
   assert.equal(r.response.ok, true, JSON.stringify(r.response));
   assert.equal(r.ledger.world.stamina, 75);
   const job = r.ledger.world.hunts[0];
-  assert.equal(job.squadPower, 5600, '400 Schleuderer à 14, nicht die behauptete Kraft');
+  assert.equal(job.squadPower, 18900, '450 Dinoreiter à 42, nicht die behauptete Kraft');
   assert.equal(job.victory, true);
   assert.equal(job.arriveAt, T0 + 1000 + 60_000);
   assert.equal(job.returnAt, T0 + 1000 + 120_000);
@@ -114,7 +114,7 @@ test('Beute abholen: erst bei Rückkehr, genau einmal, Rohstoffe, Gegenstände u
 });
 
 test('Gefecht: Sieg bei Übermacht, Niederlage mit Verlusten bei Unterlegenheit', () => {
-  const win = resolveHunt(comp, 1, 5000, { slinger: 100, clubman: 0, dinorider: 0 }, () => 0.5);
+  const win = resolveHunt(comp, 1, 200000, { slinger: 100, clubman: 0, dinorider: 0 }, () => 0.5);
   assert.equal(win.victory, true);
   assert.equal(win.troopsLost.slinger, 0);
   assert.ok(win.resources.meat! >= 1);

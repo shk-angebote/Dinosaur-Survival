@@ -4,10 +4,12 @@ import { DINO_SPECIES, getDinoCombatPower } from '../src/shared/dinoRules.ts';
 import { getExplorationEnemyPower } from '../src/shared/explorationConfig.ts';
 import { EXPEDITION_RULES, rollExpeditionOutcome } from '../src/shared/expeditionRules.ts';
 
-test('Jagd-Dinos sind dreimal so stark wie zu Beginn', () => {
+test('Jagd-Dinos: Faktor 16, Raptor Stufe 6 liegt bei etwa 150.000 (Spieler mit Signalfeuer 6)', () => {
   const by = (id: string) => DINO_SPECIES.find((s) => s.id === id)!;
-  assert.equal(getDinoCombatPower(by('compsognathus'), 1), 3347);
-  assert.equal(getDinoCombatPower(by('velociraptor'), 3), 10196);
+  assert.equal(getDinoCombatPower(by('compsognathus'), 1), 17850);
+  assert.equal(getDinoCombatPower(by('velociraptor'), 3), 54379);
+  const p = getDinoCombatPower(by('velociraptor'), 6);
+  assert.ok(p > 145_000 && p < 155_000, String(p));
 });
 
 test('Erkundungs-Gegner sind dreimal so stark', () => {
