@@ -17,12 +17,12 @@ const EXPEDITION_ASH: Record<string, { amount: number; chance: number }> = {
 };
 export const ASH_EXPEDITION_DAILY_CAP = 15;
 
-/** Auto-Idle je Stunde: Sockel plus Zuwachs je besiegter Stufe (Stufe 120: rund 1). */
+/** Auto-Idle je Stunde: Sockel plus Zuwachs je besiegter Stufe (Stufe 120: rund 1; darüber bleibt es dabei, damit die Asche knapp bleibt). */
 const IDLE_ASH_BASE = 0.3;
 const IDLE_ASH_PER_STAGE = 0.006;
 
 export const idleAshPerHour = (highestCleared: number): number =>
-  highestCleared > 0 ? Math.round((IDLE_ASH_BASE + highestCleared * IDLE_ASH_PER_STAGE) * 1000) / 1000 : 0;
+  highestCleared > 0 ? Math.round((IDLE_ASH_BASE + Math.min(120, highestCleared) * IDLE_ASH_PER_STAGE) * 1000) / 1000 : 0;
 
 export function expeditionAsh(expeditionId: string, rnd: () => number): number {
   const rule = EXPEDITION_ASH[expeditionId];

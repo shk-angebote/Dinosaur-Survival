@@ -35,13 +35,13 @@ const hero = { id: 'h1', name: 'Held', shortName: 'H', role: 'tank', rarity: 'ra
 
 test('Übernahme: Stand wird einmalig übernommen und begrenzt, Browser kann danach nichts mehr setzen', () => {
   const l = first({ exploration: { highestCleared: 9999, idleSince: T0 + 99999999, battles: 5, wins: 99 } });
-  assert.equal(l.exploration!.highestCleared, 120);
+  assert.equal(l.exploration!.highestCleared, 200);
   assert.equal(l.exploration!.idleSince, T0, 'Zukunft auf jetzt begrenzt');
   assert.equal(l.exploration!.wins, 99);
   assert.ok(l.exploration!.battles >= l.exploration!.wins);
   const r: any = reconcileEconomy(l, blob({ resources: l.resources, exploration: { highestCleared: 1, idleSince: 1, battles: 0, wins: 0 } }), [], UID, T0 + 10_000, { authoritative: true });
-  assert.equal(r.ledger.exploration.highestCleared, 120);
-  assert.equal(r.response.exploration.highestCleared, 120);
+  assert.equal(r.ledger.exploration.highestCleared, 200);
+  assert.equal(r.response.exploration.highestCleared, 200);
 });
 
 test('Kampf: Sieg schaltet die nächste Stufe frei und schreibt Erstbelohnung gut', () => {
@@ -82,7 +82,7 @@ test('Kampf: Stufe bestimmt der Server, nicht der Browser; ohne Trupp keine Anfr
   assert.equal(r.response.explorationResult.stage, 1);
   const empty = first({ troopTiers: { slinger: {}, clubman: {}, dinorider: {} } });
   assert.equal(cmd(empty, { type: 'exploration_fight', squadPower: 1e9 }).response.code, 'no_squad');
-  const max = first({ exploration: { highestCleared: 120, idleSince: T0, battles: 0, wins: 0 } });
+  const max = first({ exploration: { highestCleared: 200, idleSince: T0, battles: 0, wins: 0 } });
   assert.equal(cmd(max, { type: 'exploration_fight', squadPower: 1e6 }).response.code, 'max_stage');
 });
 

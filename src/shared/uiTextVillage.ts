@@ -5,6 +5,14 @@
  */
 export const BUILDING_TEXT_ROWS: string[][] = [
   // Dorfansicht
+  ['Rauchgrat', 'Smoke Ridge', 'Duman Sırtı', 'Crête de Fumée', 'Grzbiet Dymu', 'Rookkam', '연기 능선', '烟脊'],
+  ['Glutwüste', 'Ember Desert', 'Kor Çölü', 'Désert de Braise', 'Pustynia Żaru', 'Gloedwoestijn', '불씨 사막', '余烬荒漠'],
+  ['Splitterfelder', 'Shard Fields', 'Kıymık Tarlaları', 'Champs d’Éclats', 'Pola Odłamków', 'Scherpenvelden', '파편 들판', '碎片原野'],
+  ['Kratersee', 'Crater Lake', 'Krater Gölü', 'Lac du Cratère', 'Jezioro Krateru', 'Kratermeer', '분화구 호수', '火山口湖'],
+  ['Schwefelzinnen', 'Sulfur Spires', 'Kükürt Kuleleri', 'Flèches de Soufre', 'Siarkowe Iglice', 'Zwaveltinnen', '유황 첨탑', '硫磺尖塔'],
+  ['Aschesturm-Pass', 'Ashstorm Pass', 'Kül Fırtınası Geçidi', 'Col de la Tempête de Cendres', 'Przełęcz Popielnej Burzy', 'Asstormpas', '재폭풍 고개', '灰暴隘口'],
+  ['Magmakamm', 'Magma Crest', 'Magma Sırtı', 'Crête de Magma', 'Grań Magmy', 'Magmakam', '마그마 능선', '岩浆山脊'],
+  ['Urwald der Alten', 'Forest of the Ancients', 'Kadimlerin Ormanı', 'Forêt des Anciens', 'Las Przodków', 'Oerwoud der Ouden', '고대의 숲', '远古森林'],
   ['Vorkommen: im Startgebiet und weiter innen', 'Found: in the starting area and further inside', 'Görüldüğü yer: başlangıç bölgesi ve daha içeri', 'Présence : zone de départ et plus à l’intérieur', 'Występowanie: obszar startowy i dalej w głąb', 'Voorkomen: startgebied en verder naar binnen', '출현: 시작 지역과 그 안쪽', '分布：起始区域及更内侧'],
   ['Vorkommen: ab dem zweiten Gebiet (Phase 2)', 'Found: from the second area (phase 2)', 'Görüldüğü yer: ikinci bölgeden itibaren (faz 2)', 'Présence : à partir de la deuxième zone (phase 2)', 'Występowanie: od drugiego obszaru (faza 2)', 'Voorkomen: vanaf het tweede gebied (fase 2)', '출현: 두 번째 지역부터 (2단계)', '分布：从第二区域起（第2阶段）'],
   ['Bau {time}', 'Build {time}', 'İnşaat {time}', 'Chantier {time}', 'Budowa {time}', 'Bouw {time}', '건설 {time}', '建造 {time}'],

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DINO_SPECIES, getDinoCombatPower } from '../src/shared/dinoRules.ts';
-import { getExplorationEnemyPower } from '../src/shared/explorationConfig.ts';
+import { getExplorationEnemyPower, getExplorationStage } from '../src/shared/explorationConfig.ts';
 import { EXPEDITION_RULES, rollExpeditionOutcome } from '../src/shared/expeditionRules.ts';
 
 test('Jagd-Dinos: Faktor 16, Raptor Stufe 6 liegt bei etwa 150.000 (Spieler mit Signalfeuer 6)', () => {
@@ -12,9 +12,15 @@ test('Jagd-Dinos: Faktor 16, Raptor Stufe 6 liegt bei etwa 150.000 (Spieler mit 
   assert.ok(p > 145_000 && p < 155_000, String(p));
 });
 
-test('Erkundungs-Gegner sind dreimal so stark', () => {
-  assert.equal(getExplorationEnemyPower(1), 885);
-  assert.equal(getExplorationEnemyPower(5), 3786); // vorher 1262
+test('Erkundungs-Gegner: 200 Stufen, Stufe 40 rund 150.000, Stufe 200 rund 8 Mio.', () => {
+  assert.equal(getExplorationEnemyPower(1), 1015);
+  assert.ok(Math.abs(getExplorationEnemyPower(41) - 150_000) < 40_000);
+  const p100 = getExplorationEnemyPower(100) / 1.25; // Stufe 100 ist eine Abschlussstufe
+  assert.ok(p100 > 1_400_000 && p100 < 1_600_000, String(p100));
+  assert.ok(getExplorationEnemyPower(200) > 8_000_000);
+  assert.equal(getExplorationStage(200).areaName, 'Urwald der Alten');
+  assert.equal(getExplorationStage(201).stage, 200);
+  for (let n = 2; n <= 200; n++) assert.ok(getExplorationEnemyPower(n) > getExplorationEnemyPower(n - 1) || n % 10 === 1, String(n));
 });
 
 test('Expeditionen: dreifaches Risiko, über 100 % sind mehrere Späher möglich', () => {

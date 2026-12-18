@@ -10,7 +10,7 @@ import { ASH_ITEM, idleAshPerHour } from './volcanicAsh.ts';
 import type { HeroRole, ResourceKey } from './apiTypes.ts';
 import { DINO_SPECIES_CONFIG } from './gameConfig.ts';
 
-export const EXPLORATION_MAX_STAGE = 120;
+export const EXPLORATION_MAX_STAGE = 200;
 export const EXPLORATION_STAGES_PER_AREA = 10;
 /** Idle-Beute sammelt sich höchstens für so viele Stunden an. */
 export const EXPLORATION_IDLE_CAP_HOURS = 12;
@@ -29,7 +29,15 @@ const AREA_NAMES: readonly string[] = [
   'Magma-Schlucht',
   'Klauengrat',
   'Donnerhochland',
-  'Calderarand'
+  'Calderarand',
+  'Rauchgrat',
+  'Glutwüste',
+  'Splitterfelder',
+  'Kratersee',
+  'Schwefelzinnen',
+  'Aschesturm-Pass',
+  'Magmakamm',
+  'Urwald der Alten'
 ];
 
 /** Welche Saurierart in welchem Gebiet (je 10 Stufen) auftritt. */
@@ -43,6 +51,14 @@ const AREA_SPECIES_IDS: readonly string[] = [
   'ankylo',
   'spino',
   'spino',
+  'trex',
+  'trex',
+  'trex',
+  'ankylo',
+  'spino',
+  'spino',
+  'trex',
+  'trex',
   'trex',
   'trex',
   'trex'
@@ -78,13 +94,14 @@ export function clampExplorationStage(stage: number): number {
   return Math.max(1, Math.min(EXPLORATION_MAX_STAGE, n));
 }
 
-/** Schwierigkeit der Erkundung (13.12.2026: Gegner dreimal so stark). */
-export const EXPLORATION_STRENGTH_MULTIPLIER = 3;
-
+/**
+ * Stärke der Gegner (Entscheidung des Auftraggebers, 18.12.2026, 200 Stufen): Stufe 1 rund 1.000, Stufe 40 rund 150.000,
+ * Stufe 100 rund 1,5 Mio., Stufe 200 rund 8,4 Mio. (Abschlussstufen eines Gebiets 25 % stärker). Vorher Faktor 3 auf (200 + 95 · Stufe^1,5).
+ */
 export function getExplorationEnemyPower(stage: number): number {
   const n = clampExplorationStage(stage);
   const isBoss = n % EXPLORATION_STAGES_PER_AREA === 0;
-  return Math.round((200 + 95 * Math.pow(n, 1.5)) * (isBoss ? 1.25 : 1) * EXPLORATION_STRENGTH_MULTIPLIER);
+  return Math.round((1000 + 15 * Math.pow(n, 2.5)) * (isBoss ? 1.25 : 1));
 }
 
 export function getExplorationStage(stageInput: number): ExplorationStageInfo {
