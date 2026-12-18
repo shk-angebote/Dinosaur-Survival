@@ -54,7 +54,7 @@ export function switchToSlot(slot: CharacterSlot): void {
 
 /** Muss als Allererstes laufen, bevor andere Teile den Speicher lesen. */
 export function installCharacterSlot(): void {
-  if (installed || typeof window === 'undefined') return;
+  if (installed || typeof window === 'undefined' || typeof Storage === 'undefined' || !window.localStorage) return;
   installed = true;
   const proto = Storage.prototype;
   const rawGet = proto.getItem;
