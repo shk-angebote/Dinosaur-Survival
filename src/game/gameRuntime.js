@@ -23927,6 +23927,10 @@ export function initGameRuntime(hooks = {}) {
               <strong style="font-size:12.5px;color:#fde68a;">${t('char.title')}</strong>
               <div id="charPanelBody" style="font-size:11.5px;color:var(--text-secondary);">${t('char.loading')}</div>
             </div>
+            <div class="mp-account-box" id="worldPanelBox" style="gap:8px;display:none;">
+              <strong style="font-size:12.5px;color:#fde68a;">${t('char.world.title')}</strong>
+              <div id="worldPanelBody" style="font-size:11.5px;color:var(--text-secondary);"></div>
+            </div>
             <div class="stat-box">
               <div class="stat-label">${t('settings.bonfireRule', { from: state.buildings.bonfire.level, to: Math.min(MAX_LEVEL, state.buildings.bonfire.level + 1) })}</div>
               <div style="font-size:12.5px; color:var(--text-primary); margin-top:4px;">
@@ -24000,7 +24004,32 @@ export function initGameRuntime(hooks = {}) {
             ${currentSettingsModalTab === 'giftcodes' ? giftCodesBodyHtml : generalBodyHtml}
             <button class="btn-primary" id="btnCloseCenterModal">${t('settings.backToCamp')}</button>
           `);
-          if (currentSettingsModalTab !== 'giftcodes') refreshCharacterPanel();
+          if (currentSettingsModalTab !== 'giftcodes') {
+            refreshCharacterPanel();
+            refreshWorldPanel();
+          }
+        }
+
+        /** Welten: Liste mit Spielerzahl und Wechsel (nur sichtbar, wenn es mehr als eine Welt gibt). */
+        async function refreshWorldPanel() {
+          const mp = window.DinoMultiplayer;
+          if (!mp || !mp.listWorlds) return;
+          let worlds = [];
+          try {
+            worlds = await mp.listWorlds();
+          } catch {
+            worlds = [];
+          }
+          const box = document.getElementById('worldPanelBox');
+          const body = document.getElementById('worldPanelBody');
+          if (!box || !body || worlds.length < 2) return;
+          body.innerHTML = worlds.map((w) => {
+            const action = w.current
+              ? `<span style="color:#86efac;font-weight:700;">${t('char.world.current')}</span>`
+              : `<button class="btn-secondary" data-world-switch="${escapeHtmlMp(w.path)}">${t('char.world.enter')}</button>`;
+            return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;"><div><div style="color:var(--text-primary);font-weight:700;">${escapeHtmlMp(w.name)}</div><div>${t('char.world.info', { players: w.players, phase: w.phase })} · ${t('char.world.mine', { n: w.myCharacters })}</div></div>${action}</div>`;
+          }).join('');
+          box.style.display = '';
         }
 
         /** Zwei unabhängige Charaktere je Welt: Liste füllen, Spielen und Anlegen. */
@@ -26245,6 +26274,11 @@ export function initGameRuntime(hooks = {}) {
             if (e.target.dataset && e.target.dataset.charSwitch && window.DinoMultiplayer) {
               SoundFX.play('tap');
               window.DinoMultiplayer.switchCharacter(Number(e.target.dataset.charSwitch));
+              return;
+            }
+            if (e.target.dataset && e.target.dataset.worldSwitch !== undefined && window.DinoMultiplayer) {
+              SoundFX.play('tap');
+              window.DinoMultiplayer.switchWorld(e.target.dataset.worldSwitch);
               return;
             }
             if (e.target.dataset && e.target.dataset.charCreate && window.DinoMultiplayer) {

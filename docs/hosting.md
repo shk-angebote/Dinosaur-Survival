@@ -121,7 +121,7 @@ Einstellungen je Welt (Umgebungsvariablen):
 | `WORLDS_FILE` | JSON-Datei mit der Liste aller Welten (`deploy/worlds.json.example`) | keine (nur diese Welt) |
 | `PORT` | Port des Prozesses | 3000 |
 
-Gemeinsam sein muss nur `GAME_SESSION_SECRET` (gleicher Wert in allen Welten). `ADMIN_API_TOKEN` (Discord-Bot) gehört nur zu Welt 1.
+Gemeinsam sein muss nur `GAME_SESSION_SECRET` (gleicher Wert in allen Welten). **Wichtig:** Hat eine Welt ein anderes Geheimnis, lehnt sie den Gast-Schlüssel ab und vergibt eine neue Gast-Kennung. Beim Test ist genau das passiert: Der Gast hatte danach in der anderen Welt ein neues Konto. `ADMIN_API_TOKEN` (Discord-Bot) gehört nur zu Welt 1.
 
 Öffentliche Schnittstellen: `GET /api/v1/world/info` (Name, Spielerzahl, Phase, Alter) und `GET /api/v1/worlds` (Liste). Die Startseite bekommt Kennung und Pfad der Welt eingetragen (`window.__WORLD_ID__`, `window.__GAME_API_BASE__`). Das gilt im Produktivbetrieb; im Entwicklungsbetrieb (`npm run dev`) wird nichts eingetragen.
 
@@ -135,3 +135,5 @@ Eine zweite Welt einrichten (auf dem Server, nur mit Freigabe und nach einer Dat
 5. Prüfen: `https://<Adresse>/w/2/api/v1/world/info`.
 
 Beim Update des Programms müssen alle Welten neu gestartet werden (`systemctl restart ashvale ashvale-w2`). Jede Welt hat eigene Geschenkcodes (`DATA_DIR/gift-codes.json`).
+
+Im Browser: Lager-Einstellungen → Abschnitt "Welten" (erscheint ab zwei Welten) mit Spielerzahl, Phase und der Zahl deiner Charaktere; "Betreten" öffnet die andere Welt. Spielstand, Postfach usw. liegen je Welt und Charakter getrennt im Browser (`@<Welt>`-Zusatz, siehe `src/services/characterSlot.ts`). Die Assets (`/assets/...`) liefert Welt 1 aus: Beim Update beide Welten gleichzeitig neu starten, sonst passt der Dateiname im Seitenkopf der laufenden Welt nicht mehr zum neuen Build.

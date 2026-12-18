@@ -10,6 +10,25 @@
 import { parseCharacterSlot, type CharacterSlot } from '../shared/characterRules';
 
 const SLOT_KEY = 'ashvale.characterSlot';
+export const DEFAULT_WORLD_ID = 'caldera_s1';
+
+/** Kennung der Welt, in der diese Seite läuft (der Server trägt sie in die Startseite ein; im Entwicklungsbetrieb Welt 1). */
+export function getWorldId(): string {
+  const w = typeof window !== 'undefined' ? (window as unknown as { __WORLD_ID__?: unknown }).__WORLD_ID__ : undefined;
+  return typeof w === 'string' && /^[a-z0-9_-]{2,24}$/.test(w) ? w : DEFAULT_WORLD_ID;
+}
+
+/** Schlüssel, unter dem der gewählte Platz gemerkt wird (je Welt einer). */
+export function slotKeyFor(worldId: string): string {
+  return worldId === DEFAULT_WORLD_ID ? SLOT_KEY : `${SLOT_KEY}@${worldId}`;
+}
+
+/** Zusatz für Speicherstellen: Welt 1 mit Charakter 1 bleibt unverändert (bestehende Spielstände). */
+export function storageSuffix(worldId: string, slot: CharacterSlot): string {
+  const w = worldId === DEFAULT_WORLD_ID ? '' : `@${worldId}`;
+  if (slot === 2) return w ? `${w}-c2` : '@c2';
+  return w;
+}
 
 /** Speicherstellen, die zu genau einem Charakter gehören. */
 export const PER_CHARACTER_KEYS: ReadonlySet<string> = new Set([
@@ -31,8 +50,8 @@ export const PER_CHARACTER_KEYS: ReadonlySet<string> = new Set([
   'glut_basalt_world_bookmarks_v1',
 ]);
 
-export function slotStorageKey(key: string, slot: CharacterSlot): string {
-  return slot === 2 && PER_CHARACTER_KEYS.has(key) ? `${key}@c2` : key;
+export function slotStorageKey(key: string, slot: CharacterSlot, worldId: string = DEFAULT_WORLD_ID): string {
+  return PER_CHARACTER_KEYS.has(key) ? `${key}${storageSuffix(worldId, slot)}` : key;
 }
 
 let activeSlot: CharacterSlot = 1;
@@ -45,7 +64,7 @@ export function getActiveSlot(): CharacterSlot {
 /** Platz merken und Seite neu laden (alles im Spiel startet dann mit dem anderen Charakter). */
 export function switchToSlot(slot: CharacterSlot): void {
   try {
-    window.localStorage.setItem(SLOT_KEY, String(slot));
+    window.localStorage.setItem(slotKeyFor(getWorldId()), String(slot));
   } catch {
     return;
   }
@@ -62,31 +81,35 @@ export function installCharacterSlot(): void {
   const rawRemove = proto.removeItem;
   let stored: string | null = null;
   try {
-    stored = rawGet.call(window.localStorage, SLOT_KEY);
+    stored = rawGet.call(window.localStorage, slotKeyFor(getWorldId()));
   } catch {
     stored = null;
   }
   activeSlot = parseCharacterSlot(stored ?? undefined) ?? 1;
 
-  if (activeSlot === 2) {
+  const worldId = getWorldId();
+  // Eigener Speicherbereich nötig: Charakter 2 oder eine andere Welt als Welt 1
+  if (storageSuffix(worldId, activeSlot) !== '') {
     proto.getItem = function (this: Storage, key: string) {
-      return rawGet.call(this, this === window.localStorage ? slotStorageKey(key, 2) : key);
+      return rawGet.call(this, this === window.localStorage ? slotStorageKey(key, activeSlot, worldId) : key);
     };
     proto.setItem = function (this: Storage, key: string, value: string) {
-      return rawSet.call(this, this === window.localStorage ? slotStorageKey(key, 2) : key, value);
+      return rawSet.call(this, this === window.localStorage ? slotStorageKey(key, activeSlot, worldId) : key, value);
     };
     proto.removeItem = function (this: Storage, key: string) {
-      return rawRemove.call(this, this === window.localStorage ? slotStorageKey(key, 2) : key);
+      return rawRemove.call(this, this === window.localStorage ? slotStorageKey(key, activeSlot, worldId) : key);
     };
 
-    const rawFetch = window.fetch.bind(window);
-    window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (!url.includes('/api/v1/')) return rawFetch(input, init);
-      const headers = new Headers(init?.headers ?? (typeof input === 'object' && 'headers' in input ? (input as Request).headers : undefined));
-      headers.set('X-Character-Slot', '2');
-      return rawFetch(input, { ...init, headers });
-    };
+    if (activeSlot === 2) {
+      const rawFetch = window.fetch.bind(window);
+      window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        if (!url.includes('/api/v1/')) return rawFetch(input, init);
+        const headers = new Headers(init?.headers ?? (typeof input === 'object' && 'headers' in input ? (input as Request).headers : undefined));
+        headers.set('X-Character-Slot', '2');
+        return rawFetch(input, { ...init, headers });
+      };
+    }
   }
 }
 

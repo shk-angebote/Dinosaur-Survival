@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PER_CHARACTER_KEYS, slotStorageKey } from '../src/services/characterSlot.ts';
+import { DEFAULT_WORLD_ID, PER_CHARACTER_KEYS, slotKeyFor, slotStorageKey, storageSuffix } from '../src/services/characterSlot.ts';
 import { readFileSync } from 'node:fs';
 
 test('Charakter 2 legt Spielstand und Postfach getrennt ab, Charakter 1 bleibt unverändert', () => {
@@ -21,4 +21,20 @@ test('Jede Speicherstelle der Liste kommt im Code wirklich vor (kein Tippfehler)
     'src/components/WorldPlayerTargetModal.tsx'];
   const all = files.map((f) => readFileSync(f, 'utf8')).join('\n');
   for (const k of PER_CHARACTER_KEYS) assert.ok(all.includes(`'${k}'`), `Speicherstelle nicht gefunden: ${k}`);
+});
+
+test('Speicher-Zusatz: Welt 1 bleibt wie bisher, andere Welten bekommen einen eigenen Zusatz', () => {
+  assert.equal(storageSuffix(DEFAULT_WORLD_ID, 1), '');
+  assert.equal(storageSuffix(DEFAULT_WORLD_ID, 2), '@c2');
+  assert.equal(storageSuffix('caldera_s2', 1), '@caldera_s2');
+  assert.equal(storageSuffix('caldera_s2', 2), '@caldera_s2-c2');
+  assert.equal(slotStorageKey('glut_und_basalt_save_v1', 1, 'caldera_s2'), 'glut_und_basalt_save_v1@caldera_s2');
+  assert.equal(slotStorageKey('glut_basalt_lang_v1', 1, 'caldera_s2'), 'glut_basalt_lang_v1');
+  const keys = new Set(['caldera_s1', 'caldera_s2'].flatMap((w) => [1, 2].map((sl) => slotStorageKey('glut_und_basalt_save_v1', sl as 1 | 2, w))));
+  assert.equal(keys.size, 4, 'jede Welt und jeder Charakter hat einen eigenen Spielstand-Schlüssel');
+});
+
+test('Platzwahl wird je Welt gemerkt', () => {
+  assert.equal(slotKeyFor(DEFAULT_WORLD_ID), 'ashvale.characterSlot');
+  assert.equal(slotKeyFor('caldera_s2'), 'ashvale.characterSlot@caldera_s2');
 });

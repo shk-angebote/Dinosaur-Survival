@@ -64,6 +64,11 @@ import {
   fetchMyAlliance,
   fetchServerPlayerSave,
   fetchCharacters,
+  fetchWorldList,
+  fetchWorldInfoAt,
+  fetchCharactersAt,
+  isSafeWorldPath,
+  worldsOrigin,
   postCreateCharacter,
   type CharacterSummaryDTO,
   fetchVolcanoState,
@@ -315,6 +320,8 @@ async function readLocalAvatar(): Promise<AvatarDTO | null> {
   return { type: 'upload', src: canvas.toDataURL('image/jpeg', 0.8) };
 }
 
+export interface WorldCardDTO { id: string; name: string; path: string; players: number; online: number; phase: number; current: boolean; myCharacters: number }
+
 class DinoMultiplayerBridge {
   private callbacks: BridgeCallbacks = {};
   private firebaseUser: User | null = null;
@@ -512,6 +519,51 @@ class DinoMultiplayerBridge {
     } catch {
       return false;
     }
+  }
+
+  /** Alle Welten mit Kurzinfo und den eigenen Charakteren dort (Fehler einzelner Welten werden übersprungen). */
+  async listWorlds(): Promise<WorldCardDTO[]> {
+    let list: Awaited<ReturnType<typeof fetchWorldList>>;
+    try {
+      list = await fetchWorldList();
+    } catch {
+      return [];
+    }
+    if (!list.ok) return [];
+    const token = await this.getActiveBearerToken();
+    const cards = await Promise.all(
+      list.worlds
+        .filter((w) => isSafeWorldPath(w.path))
+        .map(async (w): Promise<WorldCardDTO | null> => {
+          try {
+            const info = await fetchWorldInfoAt(w.path);
+            if (!info.ok) return null;
+            let myCharacters = 0;
+            if (token) {
+              try {
+                const ch = await fetchCharactersAt(w.path, token);
+                myCharacters = ch.ok ? ch.characters.filter((c) => c.exists).length : 0;
+              } catch {
+                myCharacters = 0;
+              }
+            }
+            return { id: w.id, name: info.name || w.name, path: w.path, players: info.players, online: info.online, phase: info.phase, current: w.id === list.current, myCharacters };
+          } catch {
+            return null;
+          }
+        })
+    );
+    return cards.filter((c): c is WorldCardDTO => c !== null);
+  }
+
+  /** Eigenen Stand sichern und in eine andere Welt wechseln (öffnet deren Adresse). */
+  switchWorld(worldPath: string): void {
+    if (!isSafeWorldPath(worldPath)) return;
+    const state = this.callbacks.getCurrentLocalState?.();
+    if (state) this.saveToCloud(state as Record<string, unknown>, true);
+    window.setTimeout(() => {
+      window.location.href = `${worldsOrigin()}${worldPath}/`;
+    }, 700);
   }
 
   /** Eigenen Stand sichern und mit dem anderen Charakter neu starten. */

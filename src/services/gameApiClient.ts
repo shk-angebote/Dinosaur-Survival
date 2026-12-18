@@ -228,6 +228,35 @@ export async function postAuthGuest(
   });
 }
 
+export interface WorldListEntryDTO { id: string; name: string; path: string }
+export interface WorldInfoDTO { ok: boolean; id: string; name: string; path: string; players: number; online: number; phase: number; startedAt: number; serverTimeMs: number }
+
+/** Server, auf dem die Adressen der Welten liegen (der gleiche Ursprung wie die Spielseite, sonst der eingestellte Server). */
+export function worldsOrigin(): string {
+  const base = getConfiguredApiBase();
+  if (/^https?:\/\//i.test(base)) return new URL(base).origin;
+  return typeof window !== 'undefined' ? window.location.origin : '';
+}
+
+/** Gültiger Welt-Pfad aus der Liste (nur eigene Pfade, nie fremde Adressen). */
+export function isSafeWorldPath(p: unknown): p is string {
+  return typeof p === 'string' && (p === '' || /^\/[a-z0-9_\-/]{0,38}$/.test(p));
+}
+
+export async function fetchWorldList(): Promise<{ ok: boolean; current: string; worlds: WorldListEntryDTO[] }> {
+  return fetchJson('/api/v1/worlds');
+}
+
+/** Kurzinfo einer Welt (öffentlich, ohne Anmeldung). */
+export async function fetchWorldInfoAt(worldPath: string): Promise<WorldInfoDTO> {
+  return fetchJson(`${worldsOrigin()}${worldPath}/api/v1/world/info`);
+}
+
+/** Charaktere des Kontos in einer bestimmten Welt. */
+export async function fetchCharactersAt(worldPath: string, bearerToken: string): Promise<{ ok: boolean; characters: CharacterSummaryDTO[] }> {
+  return fetchJson(`${worldsOrigin()}${worldPath}/api/v1/characters`, { method: 'GET' }, bearerToken);
+}
+
 export interface CharacterSummaryDTO { slot: 1 | 2; exists: boolean; tribeName?: string; bonfireLevel?: number; power?: number }
 
 /** Charaktere dieser Welt (Konto-Ebene). */
