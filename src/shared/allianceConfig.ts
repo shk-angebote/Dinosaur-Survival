@@ -319,6 +319,11 @@ export function structureFields(a: { hq?: Anchor | null; hq2?: Anchor | null; to
   ];
 }
 
+/** Aktive Totems: Sie hängen über eine Kette berührender Felder an Hauptstützpunkt oder zweitem HQ. Alle anderen sind inaktiv (ohne Gebietswirkung). */
+export function activeTotems<T extends Anchor>(a: { hq?: Anchor | null; hq2?: Anchor | null; totems?: T[] }): T[] {
+  return connectedTotems(structureFields({ hq: a.hq, hq2: a.hq2 }), a.totems ?? []);
+}
+
 /** Die Totems, die über eine Kette berührender Felder an einem der Anker hängen. */
 export function connectedTotems<T extends Anchor>(anchors: StructureField[], totems: T[]): T[] {
   const reached = new Set<T>();

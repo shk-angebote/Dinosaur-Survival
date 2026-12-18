@@ -87,3 +87,30 @@ export function splitLosses(squads: Troops[], total: Troops): Troops[] {
   }
   return out;
 }
+
+type Owner = { tileX: number; tileY: number };
+/**
+ * Zerstörtes Bauwerk aus der Allianz nehmen. Übrige Totems bleiben stehen; hängen sie nicht mehr am HQ, gelten sie als inaktiv.
+ * Ohne Hauptstützpunkt gibt es auch kein zweites HQ (wie beim Abbau). Gibt die entfernten Bauwerke zurück.
+ */
+export function removeDestroyedStructure<T extends Owner & { totemId?: string }>(
+  a: { hq?: Owner | null; hq2?: Owner | null; totems: T[] },
+  kind: StructureKind,
+  totemId?: string
+): Owner[] {
+  const removed: Owner[] = [];
+  if (kind === 'totem') {
+    const hit = a.totems.find((t) => t.totemId === totemId);
+    if (hit) removed.push(hit);
+    a.totems = a.totems.filter((t) => t !== hit);
+  } else if (kind === 'hq2') {
+    if (a.hq2) removed.push(a.hq2);
+    a.hq2 = null;
+  } else {
+    if (a.hq) removed.push(a.hq);
+    if (a.hq2) removed.push(a.hq2);
+    a.hq = null;
+    a.hq2 = null;
+  }
+  return removed;
+}

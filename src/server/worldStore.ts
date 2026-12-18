@@ -57,6 +57,7 @@ import {
 import {
   ALLIANCE_TERRITORY_FIELD_SIZE,
   ALLIANCE_HQ_FIELD_SIZE,
+  activeTotems,
   computeAllianceTerritoryStats,
   createEmptyWarehouse,
   isTileInside15x15Field,
@@ -1052,6 +1053,10 @@ export class PersistentWorldStore {
           }))
       : [];
 
+    // Totems ohne Verbindung zu HQ oder zweitem HQ ruhen
+    const activeSet = new Set<AllianceTotemDTO>(activeTotems({ hq, hq2, totems }));
+    for (const t of totems) if (!activeSet.has(t)) t.inactive = true;
+
     let capturedNodeCount = 0;
     for (const node of this.allianceNodes.values()) {
       if (node.ownerAllianceId === alliance.allianceId) {
@@ -1282,8 +1287,8 @@ export class PersistentWorldStore {
       totem: AllianceTotemDTO;
     }> = [];
     for (const ali of this.alliances.values()) {
-      if (!ali.hq || !Array.isArray(ali.totems)) continue;
-      for (const totem of ali.totems) {
+      if (!Array.isArray(ali.totems)) continue;
+      for (const totem of activeTotems(ali)) {
         totemEntries.push({ alliance: ali, totem });
       }
     }

@@ -89,7 +89,7 @@ Etappe 2 (Server), `src/server/structureAttacks.ts`, `structureReports.ts`:
 - Bei der Ankunft wird alles neu geprüft (Bauwerk steht noch, nicht verlegt, Allianz, Signalfeuer, Angrenzen); sonst Abbruch ohne Kampf.
 - Verteidigt wird mit den Trupps, die schon im Bauwerk angekommen sind. Ihre Kampfkraft kommt aus dem Wirtschaftsbuch des jeweiligen Spielers. Verluste verteilen sich anteilig, die Trupps werden kleiner, die Verwundeten kommen ins Krankenzelt ihres Besitzers.
 - HP stehen als `hp`/`hpAt` am Bauwerk (fehlt = unbeschädigt). Die Reparatur wird bei jedem Angriff bis zur Ankunft nachgerechnet und dann festgeschrieben.
-- Zerstört: Totem wird entfernt; zweites HQ entfernt auch nicht mehr verbundene Totems; Hauptstützpunkt entfernt wie beim Abbau auch zweites HQ und alle Totems. Besatzungen laufen heim, die Gebiete werden neu gerechnet.
+- Zerstört: Es verschwindet nur das getroffene Bauwerk (ohne Hauptstützpunkt gibt es auch kein zweites HQ). Totems bleiben immer stehen. Hängt ein Totem nicht mehr über eine Kette berührender Felder am HQ oder zweiten HQ (`activeTotems`), ist es **inaktiv** (`inactive` am Totem, vom Server beim Normalisieren gesetzt): Es besitzt keine Sammelstellen mehr, und neue Totems können nicht daran anschließen. Wird die Verbindung wieder hergestellt (z. B. HQ neu gebaut), ist es sofort wieder aktiv. In der Allianz-Übersicht steht „Inaktiv“, auf der Karte ist das Feld grau. Der Abbau durch den Anführer entfernt weiterhin Totems wie bisher. Besatzungen des zerstörten Bauwerks laufen heim.
 - Berichte: Angreifer, jeder Spieler mit Trupp im Bauwerk, dazu ein Hinweis im Allianz-Chat und in der Aktivitätsliste.
 
 Etappen: 1 Regeln (fertig) · 2 Server (fertig) · 3 Oberfläche · 4 Zweispieler-Test und Feinabstimmung der Zahlen.

@@ -504,6 +504,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                           [{totem.tileX}, {totem.tileY}] ·{' '}
                           {t('ali.ov.nodesCovered', { count: covered })}
                         </span>
+                        {totem.inactive && <span className="mono" style={{ color: '#f87171' }}>{t('ali.ov.totemInactive')}</span>}
                       </div>
                       <div className="ali-btn-group">
                         <button

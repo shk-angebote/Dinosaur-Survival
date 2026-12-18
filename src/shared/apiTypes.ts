@@ -1073,6 +1073,8 @@ export interface AllianceTotemDTO {
   garrisonCapacity?: number | null;
   hp?: number;
   hpAt?: number;
+  /** Wird vom Server gesetzt: keine Verbindung mehr zu HQ oder zweitem HQ, die Gebietswirkung ruht. */
+  inactive?: boolean;
 }
 
 export interface WorldAllianceNodeDTO {

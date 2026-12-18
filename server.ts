@@ -72,6 +72,7 @@ import {
   ALLIANCE_HQ_FIELD_SIZE,
   ALLIANCE_TOTEM_FIELD_SIZE,
   connectedTotems,
+  activeTotems,
   fieldsConnected,
   fieldsOverlap,
   structureFields,
@@ -166,6 +167,7 @@ import { bookRallyReturn, evaluateRallySquad, mergeReservations, rallyReservatio
 import { PVP_MIN_BONFIRE } from './src/shared/pvpRules.ts';
 import { dropShieldForAttack, effectiveShieldUntil } from './src/shared/shieldRules.ts';
 import { pvpOverview, pvpReservation, startPvpAttack, startPvpScout, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
+import { removeDestroyedStructure } from './src/shared/structureSiege.ts';
 import { startStructureAttack, structureArrives, type StructureContext } from './src/server/structureAttacks.ts';
 import { villagePoint } from './src/shared/marchRules.ts';
 import type { PvpAttackDTO } from './src/shared/apiTypes.ts';
@@ -3871,7 +3873,8 @@ async function startServer() {
     }
 
     // Muss vom Hauptstützpunkt, vom zweiten HQ oder einem bestehenden Totempfahl derselben Allianz ausgehen
-    const ownFields = structureFields(alliance);
+    // Neue Totems schließen nur an das aktive Gebiet an (inaktive Totems zählen nicht als Anker)
+    const ownFields = structureFields({ hq: alliance.hq, hq2: alliance.hq2, totems: activeTotems(alliance) });
     const connected = ownFields.some((o) => fieldsConnected(tileX, tileY, o.tileX, o.tileY, ALLIANCE_TOTEM_FIELD_SIZE, o.size));
     if (!connected) {
       res.status(409).json({
@@ -4432,20 +4435,8 @@ async function startServer() {
     destroy: (view, nowMs) => {
       const al = worldStore.alliances.get(view.allianceId);
       if (!al) return;
-      const before = [al.hq, al.hq2, ...al.totems].filter((o): o is NonNullable<typeof o> => !!o);
-      if (view.kind === 'totem') {
-        al.totems = al.totems.filter((t) => t.totemId !== view.totemId);
-      } else if (view.kind === 'hq2') {
-        al.hq2 = null;
-        al.totems = connectedTotems(structureFields({ hq: al.hq }), al.totems);
-      } else {
-        // Ohne Hauptstützpunkt hängt nichts mehr daran, wie beim Abbau
-        al.hq = null;
-        al.hq2 = null;
-        al.totems = [];
-      }
-      const after = new Set<unknown>([al.hq, al.hq2, ...al.totems]);
-      for (const o of before) if (!after.has(o)) releaseGarrison(al, o, nowMs);
+      // Nur das zerstörte Bauwerk verschwindet. Totems ohne Verbindung zum HQ bleiben stehen und ruhen (siehe normalizeAlliance).
+      for (const o of removeDestroyedStructure(al, view.kind, view.totemId)) releaseGarrison(al, o as typeof al.hq & {}, nowMs);
       worldStore.upsertAlliance(al);
       if (worldStore.recomputeAllianceNodeOwnership(nowMs).changed) broadcast({ type: 'world:alliance_nodes', payload: worldStore.getAllianceNodes() });
       publishAllianceUpdate(al);

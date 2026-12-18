@@ -215,3 +215,78 @@ test('Speicherung: HP und Reparaturzeitpunkt von HQ, zweitem HQ und Totem bleibe
   assert.equal(a.totems[0].hpAt, 7);
   assert.equal(a.totems[1].hp, undefined);
 });
+
+import { removeDestroyedStructure } from '../src/shared/structureSiege.ts';
+import { activeTotems } from '../src/shared/allianceConfig.ts';
+
+const P = (tileX: number, tileY: number) => ({ tileX, tileY });
+const layout = () => ({
+  hq: P(100, 100),
+  hq2: P(500, 500),
+  // t1 hängt am HQ, t2 an t1, t3 am zweiten HQ, t4 steht frei (keine Verbindung)
+  totems: [
+    { totemId: 't1', ...P(127, 100) },
+    { totemId: 't2', ...P(152, 100) },
+    { totemId: 't3', ...P(527, 500) },
+    { totemId: 't4', ...P(900, 900) },
+  ],
+});
+const ids = (a: { hq?: any; hq2?: any; totems: { totemId: string; tileX: number; tileY: number }[] }) => activeTotems(a).map((t) => t.totemId);
+
+test('Aktive Totems: nur was über eine Kette am HQ oder zweiten HQ hängt', () => {
+  assert.deepEqual(ids(layout()), ['t1', 't2', 't3']);
+  assert.deepEqual(ids({ ...layout(), hq2: null }), ['t1', 't2']);
+  assert.deepEqual(ids({ ...layout(), hq: null, hq2: null }), []);
+});
+
+test('Zerstörung: Totems bleiben stehen, nur das Ziel verschwindet', () => {
+  const a: any = layout();
+  const hit = removeDestroyedStructure(a, 'hq', undefined);
+  assert.equal(hit.length, 2, 'HQ und zweites HQ (ohne HQ gibt es kein zweites)');
+  assert.equal(a.hq, null);
+  assert.equal(a.hq2, null);
+  assert.equal(a.totems.length, 4, 'kein Totem verschwindet');
+  assert.deepEqual(ids(a), [], 'alle ruhen');
+
+  const b: any = layout();
+  removeDestroyedStructure(b, 'hq2', undefined);
+  assert.equal(b.totems.length, 4);
+  assert.deepEqual(ids(b), ['t1', 't2'], 't3 ruht, weil das zweite HQ fehlt');
+
+  const c: any = layout();
+  const gone = removeDestroyedStructure(c, 'totem', 't1');
+  assert.equal(gone.length, 1);
+  assert.deepEqual(c.totems.map((t: any) => t.totemId), ['t2', 't3', 't4']);
+  assert.deepEqual(ids(c), ['t3'], 't2 hängt ohne t1 in der Luft und ruht');
+});
+
+test('Normalisierer markiert ruhende Totems, und sie besitzen keine Sammelstellen mehr', () => {
+  const s = new PersistentWorldStore(new FileWorldPersistence(mkdtempSync(join(tmpdir(), 'inactive-'))));
+  const mk = (extra: object) => ({
+    allianceId: 'a1', name: 'Bund', tag: 'BND', leaderUid: 'u1', leaderTribeName: 'A', createdAt: 1,
+    members: [{ uid: 'u1', tribeName: 'A', rank: 5, joinedAt: 1, power: 1, contributionXp: 0 }],
+    skills: {}, ...extra,
+  });
+  const hq = { ...P(100, 100), fieldSize: 35, builtAt: 1, builtByUid: 'u1', builtByTribeName: 'A' };
+  const totem = (id: string, x: number, y: number) => ({ totemId: id, ...P(x, y), fieldSize: 25, builtAt: 1, builtByUid: 'u1', builtByTribeName: 'A' });
+  const withHq = s.normalizeAlliance(mk({ hq, totems: [totem('t1', 127, 100), totem('t4', 900, 900)] }) as any);
+  assert.equal(withHq.totems[0].inactive, undefined);
+  assert.equal(withHq.totems[1].inactive, true);
+
+  const noHq = s.normalizeAlliance(mk({ hq: null, totems: [totem('t1', 127, 100)] }) as any);
+  assert.equal(noHq.totems.length, 1, 'das Totem bleibt erhalten');
+  assert.equal(noHq.totems[0].inactive, true);
+  // Flag verschwindet wieder, sobald die Verbindung zurück ist
+  const back = s.normalizeAlliance({ ...noHq, hq } as any);
+  assert.equal(back.totems[0].inactive, undefined);
+
+  const node = { nodeId: 'n1', name: 'N', resource: 'wood', tileX: 127, tileY: 100, ratePerMin: 1, ownerAllianceId: null, ownerAllianceTag: null, ownerAllianceName: null, ownerEmblemColor: null, capturedByStructureId: null, totalHarvested: 0, lastHarvestAt: 0 };
+  s.allianceNodes.clear();
+  s.allianceNodes.set('n1', node as any);
+  s.upsertAlliance(mk({ hq, totems: [totem('t1', 127, 100)] }) as any);
+  s.recomputeAllianceNodeOwnership(1);
+  assert.equal(s.allianceNodes.get('n1')!.ownerAllianceId, 'a1');
+  s.upsertAlliance(mk({ hq: null, totems: [totem('t1', 127, 100)] }) as any);
+  s.recomputeAllianceNodeOwnership(2);
+  assert.equal(s.allianceNodes.get('n1')!.ownerAllianceId, null, 'ruhendes Totem gibt die Sammelstelle frei');
+});

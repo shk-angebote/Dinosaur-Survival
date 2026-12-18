@@ -16533,18 +16533,18 @@ export function initGameRuntime(hooks = {}) {
           if (fieldPx >= 2) {
             for (const ali of mpWorld.alliances || []) {
               const col = ali.emblemColor || '#ea580c';
-              const drawAliField = (cx, cy, isHq) => {
+              const drawAliField = (cx, cy, isHq, inactive) => {
                 const fieldPx = (isHq ? ALLIANCE_HQ_FIELD_SIZE : ALLIANCE_FIELD_SIZE) * zoom;
                 const half = isHq ? ALLIANCE_HQ_FIELD_HALF : ALLIANCE_FIELD_HALF;
                 const fx = mapLeft + (cx - half) * zoom;
                 const fy = mapTop + (cy - half) * zoom;
                 if (fx + fieldPx < 0 || fx > vw || fy + fieldPx < 0 || fy > vh) return;
                 ctx.save();
-                ctx.globalAlpha = isHq ? 0.18 : 0.13;
-                ctx.fillStyle = col;
+                ctx.globalAlpha = inactive ? 0.06 : isHq ? 0.18 : 0.13;
+                ctx.fillStyle = inactive ? '#6b7280' : col;
                 ctx.fillRect(fx, fy, fieldPx, fieldPx);
-                ctx.globalAlpha = isHq ? 0.85 : 0.65;
-                ctx.strokeStyle = col;
+                ctx.globalAlpha = inactive ? 0.5 : isHq ? 0.85 : 0.65;
+                ctx.strokeStyle = inactive ? '#9ca3af' : col;
                 ctx.lineWidth = isHq ? 2 : 1.4;
                 if (!isHq) ctx.setLineDash([5, 3]);
                 ctx.strokeRect(fx + 0.5, fy + 0.5, fieldPx - 1, fieldPx - 1);
@@ -16553,7 +16553,7 @@ export function initGameRuntime(hooks = {}) {
               if (ali.hq) drawAliField(ali.hq.tileX, ali.hq.tileY, true);
               if (ali.hq2) drawAliField(ali.hq2.tileX, ali.hq2.tileY, true);
               for (const t of ali.totems || []) {
-                drawAliField(t.tileX, t.tileY, false);
+                drawAliField(t.tileX, t.tileY, false, Boolean(t.inactive));
               }
             }
             if (allianceBuildGhost.active) {
