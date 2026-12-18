@@ -1012,6 +1012,8 @@ export class PersistentWorldStore {
       Array.isArray(o.garrison)
         ? { garrison: sanitizeSquads(o.garrison), garrisonCapacity: typeof o.garrisonCapacity === 'number' ? Math.max(0, Math.floor(o.garrisonCapacity)) : null }
         : {};
+    const hpFields = (o: { hp?: unknown; hpAt?: unknown }) =>
+      typeof o.hp === 'number' && Number.isFinite(o.hp) ? { hp: Math.max(0, Math.floor(o.hp)), hpAt: Number.isFinite(Number(o.hpAt)) ? Number(o.hpAt) : Date.now() } : {};
     const normHq = (raw: AllianceHQDTO | null | undefined): AllianceHQDTO | null =>
       raw && typeof raw.tileX === 'number' && typeof raw.tileY === 'number'
         ? {
@@ -1022,6 +1024,7 @@ export class PersistentWorldStore {
             builtByUid: String(raw.builtByUid || alliance.leaderUid || ''),
             builtByTribeName: String(raw.builtByTribeName || alliance.leaderTribeName || 'Anführer'),
             ...garrisonFields(raw),
+            ...hpFields(raw),
           }
         : null;
     const hq = normHq(alliance.hq);
@@ -1045,6 +1048,7 @@ export class PersistentWorldStore {
             builtByUid: String(t.builtByUid || alliance.leaderUid || ''),
             builtByTribeName: String(t.builtByTribeName || alliance.leaderTribeName || 'Anführer'),
             ...garrisonFields(t),
+            ...hpFields(t),
           }))
       : [];
 

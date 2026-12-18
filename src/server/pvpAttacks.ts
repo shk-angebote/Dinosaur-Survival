@@ -36,6 +36,8 @@ export interface PvpContext {
   rand(): number;
   /** Anfängerschutz-Grenze; nur der Testschalter setzt sie herab. */
   minBonfire?: number;
+  /** Ankunft eines Angriffs auf ein Allianz-Bauwerk (structureAttacks.ts); ohne Eintrag werden solche Angriffe abgebrochen. */
+  structureArrive?: (attack: PvpAttackDTO) => void;
 }
 
 /** Truppen und Helden, die gerade auf einem Angriff sind. */
@@ -71,20 +73,15 @@ function check(ctx: PvpContext, attackerUid: string, targetUid: string, nowMs: n
   });
 }
 
-export type StartPvpResult = { ok: true; attack: PvpAttackDTO } | { ok: false; code: string; error: string };
-
-export function startPvpAttack(
+/** Prüft Soldaten und Helden eines Angriffs gegen das Wirtschaftsbuch (gemeinsam für Siedlungen und Bauwerke). */
+export function pickSquad(
   ctx: PvpContext,
-  req: { attackerUid: string; targetUid: string; heroIds: unknown; troops: unknown; acceptShieldLoss?: boolean },
-  nowMs: number
-): StartPvpResult {
-  const { attackerUid, targetUid } = req;
-  const allowed = check(ctx, attackerUid, targetUid, nowMs);
-  if (!allowed.ok) return allowed;
-  const ledger = ctx.ledger(attackerUid)!;
+  attackerUid: string,
+  ledger: EconomyLedgerDTO,
+  req: { heroIds: unknown; troops: unknown }
+): { ok: true; troops: Troops; heroIds: string[] } | { ok: false; code: string; error: string } {
   const reserved = ctx.reserved(attackerUid);
-  const no = (code: string, error: string): StartPvpResult => ({ ok: false, code, error });
-
+  const no = (code: string, error: string) => ({ ok: false as const, code, error });
   const raw = (req.troops && typeof req.troops === 'object' ? req.troops : {}) as Partial<Troops>;
   const troops: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
   const home = homeTroops(ledger);
@@ -104,6 +101,24 @@ export function startPvpAttack(
   const limit = marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id)));
   if (total > limit) return no('march_size', marchSizeError(limit));
   if (marchCount(ledger) + (reserved.marches ?? 0) >= MAX_HUNT_MARCHES) return no('busy', 'Zu viele Trupps unterwegs.');
+  return { ok: true, troops, heroIds };
+}
+
+export type StartPvpResult = { ok: true; attack: PvpAttackDTO } | { ok: false; code: string; error: string };
+
+export function startPvpAttack(
+  ctx: PvpContext,
+  req: { attackerUid: string; targetUid: string; heroIds: unknown; troops: unknown; acceptShieldLoss?: boolean },
+  nowMs: number
+): StartPvpResult {
+  const { attackerUid, targetUid } = req;
+  const allowed = check(ctx, attackerUid, targetUid, nowMs);
+  if (!allowed.ok) return allowed;
+  const ledger = ctx.ledger(attackerUid)!;
+  const no = (code: string, error: string): StartPvpResult => ({ ok: false, code, error });
+  const picked = pickSquad(ctx, attackerUid, ledger, req);
+  if (!picked.ok) return picked;
+  const { troops, heroIds } = picked;
 
   if (shieldRemainingMs(ledger.shieldUntil, nowMs) > 0 && !req.acceptShieldLoss) return no('shield_warning', SHIELD_WARNING);
   const village = ctx.settlement(targetUid)!;
@@ -234,6 +249,10 @@ function arrive(ctx: PvpContext, a: PvpAttackDTO): boolean {
   const moved = village && ((Number(village.tileX) || 0) !== a.targetTile.tileX || (Number(village.tileY) || 0) !== a.targetTile.tileY);
   if (a.scout) {
     scoutArrives(ctx, a, Boolean(moved));
+    return false;
+  }
+  if (a.structure) {
+    ctx.structureArrive?.(a);
     return false;
   }
   if (moved || !check(ctx, a.attackerUid, a.defenderUid, at).ok) {

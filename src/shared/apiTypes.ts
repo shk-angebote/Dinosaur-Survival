@@ -235,6 +235,8 @@ export interface PvpAttackDTO {
   arrivesAt: number;
   returnsAt: number;
   status: 'outbound' | 'returning';
+  /** Gesetzt bei Angriffen auf Allianz-Bauwerke; defenderUid ist dann `structure:<allianceId>`. */
+  structure?: { allianceId: string; allianceName: string; kind: 'hq' | 'hq2' | 'totem'; totemId?: string };
   lost?: { slinger: number; clubman: number; dinorider: number };
   /** Teil von lost, der gefallen ist. */
   fallen?: { slinger: number; clubman: number; dinorider: number };
@@ -1054,6 +1056,9 @@ export interface AllianceHQDTO {
   /** Besatzung: Trupps, die nach dem Bau drin bleiben, bis sie zurückgerufen werden. */
   garrison?: ConstructionBuilder[];
   garrisonCapacity?: number | null;
+  /** Haltbarkeit nach Angriffen; fehlt = unbeschädigt. hpAt = bis wann die Reparatur gerechnet ist. */
+  hp?: number;
+  hpAt?: number;
 }
 
 export interface AllianceTotemDTO {
@@ -1066,6 +1071,8 @@ export interface AllianceTotemDTO {
   builtByTribeName: string;
   garrison?: ConstructionBuilder[];
   garrisonCapacity?: number | null;
+  hp?: number;
+  hpAt?: number;
 }
 
 export interface WorldAllianceNodeDTO {

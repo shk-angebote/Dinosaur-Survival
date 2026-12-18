@@ -5,6 +5,7 @@ import { localizeMail, tm, MAIL_TEXT_ROWS } from '../src/shared/mailI18n.ts';
 import { addPvpCombatReportToMailbox, addScoutReportToMailbox } from '../src/shared/mailboxStore.ts';
 import { GIFT_CODE_CATALOG } from '../src/shared/giftCodeStore.ts';
 import { volcanoDefenseMail } from '../src/server/serverReports.ts';
+import { siegeAbortMail, siegeAttackerMail, siegeDefenderMail } from '../src/server/structureReports.ts';
 
 // Deutsche Spuren, die in einem uebersetzten Bericht nicht mehr vorkommen duerfen (Namen sind hier absichtlich neutral).
 const GERMAN = /[äöüß„]|\b(der|die|das|und|bei|von|du|hat|dein|deine|Sieg|Niederlage|Angreifer|Verteidiger|Sammelstelle|Beute|Barrikade|Schwadron|Angriff|Siedlung|Fleisch|Holz|Stein|Fell|Gefecht|Kampf\w*)\b/;
@@ -31,6 +32,12 @@ function reports() {
   list.push(addScoutReportToMailbox({ targetName: 'Beta', coordinates: { x: 5, y: 6 }, createdAt: 1 } as any));
   for (const won of [true, false]) list.push(volcanoDefenseMail({ battleId: 'b', attackerTribeName: 'Alpha', attackerPower: 10, defenderPower: 5, attackerWon: won, defenderWounded: { slinger: 1, clubman: 0, dinorider: 0 }, timestamp: 1 } as any));
   for (const g of Object.values(GIFT_CODE_CATALOG)) list.push({ title: g.title, sender: g.sender, summary: g.summary, body: g.body, rewards: { items: g.items || [] } });
+  const siegeAttack: any = { attackId: 'x', attackerName: 'Alpha', defenderName: 'Totempfahl (Beta)', arrivesAt: 1, structure: { allianceId: 'B', allianceName: 'Beta', kind: 'totem' } };
+  for (const kind of ['totem', 'hq', 'hq2']) for (const [won, destroyed] of [[true, false], [true, true], [false, false]]) {
+    const a = { ...siegeAttack, structure: { ...siegeAttack.structure, kind } };
+    const r: any = { won, destroyed, attackerPower: 500, defenderPower: 300, hpDamage: 120, hpAfter: 900, attackerLost: { slinger: 5, clubman: 0, dinorider: 0 }, attackerFallen: { slinger: 2, clubman: 0, dinorider: 0 } };
+    list.push(siegeAttackerMail(a, r), siegeDefenderMail(a, r, 'u', { slinger: 3, clubman: 0, dinorider: 0 }), siegeAbortMail(a));
+  }
   list.push({
     title: 'Allianz-Verstärkung: Beta', sender: 'Allianz-Kriegsrat',
     body: 'Dein Verstärkungstrupp (12 Einheiten, Kampfkraft 300) hat die verbündete Siedlung von Beta bei [X:5 Y:6] verstärkt und kehrt nun in deine Siedlung zurück.',

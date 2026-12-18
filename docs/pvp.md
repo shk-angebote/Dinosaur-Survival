@@ -69,7 +69,7 @@ Der Schalter wirkt nicht im Produktivbetrieb (`NODE_ENV=production`). Ohne ihn g
 
 ## Angriffe auf Allianz-Bauwerke (Totem, Hauptstützpunkt, 2. HQ)
 
-Entschieden am 19.12.2026. **Stand: Etappe 1 (nur Regeln, noch kein Angriff im Spiel).**
+Entschieden am 19.12.2026. **Stand: Etappe 1 (Regeln) und 2 (Server) fertig, noch keine Oberfläche.**
 
 | Thema | Regel |
 |---|---|
@@ -84,4 +84,12 @@ Entschieden am 19.12.2026. **Stand: Etappe 1 (nur Regeln, noch kein Angriff im S
 
 Dateien: `src/shared/structureSiege.ts` (Prüfung, Angrenzen, HP, Verlustverteilung auf Trupps), `src/server/structureSiege.ts` (Kampf), `tests/structureSiege.test.ts`.
 
-Etappen: 1 Regeln (fertig) · 2 Server: Marsch, Ankunft, Buchung, Zerstörung, Berichte · 3 Oberfläche · 4 Zweispieler-Test und Feinabstimmung der Zahlen.
+Etappe 2 (Server), `src/server/structureAttacks.ts`, `structureReports.ts`:
+- Der Angriff läuft in derselben Liste wie Siedlungs-Angriffe (`worldStore.pvpAttacks`, Eintrag mit `structure`, `defenderUid = structure:<allianceId>`). Marsch, Bindung der Soldaten, Heimkehr und Verluste des Angreifers sind dieselben wie bei Siedlungen. Der Angreifer verliert wie dort seinen Feuerring.
+- Bei der Ankunft wird alles neu geprüft (Bauwerk steht noch, nicht verlegt, Allianz, Signalfeuer, Angrenzen); sonst Abbruch ohne Kampf.
+- Verteidigt wird mit den Trupps, die schon im Bauwerk angekommen sind. Ihre Kampfkraft kommt aus dem Wirtschaftsbuch des jeweiligen Spielers. Verluste verteilen sich anteilig, die Trupps werden kleiner, die Verwundeten kommen ins Krankenzelt ihres Besitzers.
+- HP stehen als `hp`/`hpAt` am Bauwerk (fehlt = unbeschädigt). Die Reparatur wird bei jedem Angriff bis zur Ankunft nachgerechnet und dann festgeschrieben.
+- Zerstört: Totem wird entfernt; zweites HQ entfernt auch nicht mehr verbundene Totems; Hauptstützpunkt entfernt wie beim Abbau auch zweites HQ und alle Totems. Besatzungen laufen heim, die Gebiete werden neu gerechnet.
+- Berichte: Angreifer, jeder Spieler mit Trupp im Bauwerk, dazu ein Hinweis im Allianz-Chat und in der Aktivitätsliste.
+
+Etappen: 1 Regeln (fertig) · 2 Server (fertig) · 3 Oberfläche · 4 Zweispieler-Test und Feinabstimmung der Zahlen.

@@ -166,6 +166,7 @@ import { bookRallyReturn, evaluateRallySquad, mergeReservations, rallyReservatio
 import { PVP_MIN_BONFIRE } from './src/shared/pvpRules.ts';
 import { dropShieldForAttack, effectiveShieldUntil } from './src/shared/shieldRules.ts';
 import { pvpOverview, pvpReservation, startPvpAttack, startPvpScout, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
+import { startStructureAttack, structureArrives, type StructureContext } from './src/server/structureAttacks.ts';
 import { villagePoint } from './src/shared/marchRules.ts';
 import type { PvpAttackDTO } from './src/shared/apiTypes.ts';
 import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/settlementActions.ts';
@@ -4406,7 +4407,65 @@ async function startServer() {
   // Testschalter: Anfängerschutz abschalten, damit man allein mit zwei Browsern probieren kann. Nie im Produktivbetrieb.
   const pvpMinBonfire = !isProd && process.env.PVP_TEST_NO_PROTECTION === 'true' ? 0 : PVP_MIN_BONFIRE;
   if (pvpMinBonfire === 0) console.warn('[pvp] TEST MODE: beginner protection is off (PVP_TEST_NO_PROTECTION).');
+  // Angriffe auf Allianz-Bauwerke (HQ, zweites HQ, Totem): Regeln in structureAttacks.ts, hier die Anbindung an die Allianzdaten
+  const siegeContext: StructureContext = {
+    allianceOfPlayer: (uid) => worldStore.getAllianceByUid(uid) ?? undefined,
+    find: (allianceId, ref) => {
+      const al = worldStore.alliances.get(allianceId);
+      if (!al) return undefined;
+      const base = { allianceId, allianceName: al.name };
+      if (ref.kind === 'totem') {
+        const t = al.totems.find((x) => x.totemId === ref.totemId);
+        return t ? { ...base, kind: 'totem' as const, totemId: t.totemId, tileX: t.tileX, tileY: t.tileY, owner: t } : undefined;
+      }
+      const o = ref.kind === 'hq2' ? al.hq2 : al.hq;
+      return o ? { ...base, kind: ref.kind, tileX: o.tileX, tileY: o.tileY, owner: o } : undefined;
+    },
+    save: (view, hp, nowMs) => {
+      const al = worldStore.alliances.get(view.allianceId);
+      if (!al) return;
+      view.owner.hp = hp;
+      view.owner.hpAt = nowMs;
+      worldStore.upsertAlliance(al);
+      publishAllianceUpdate(al);
+    },
+    destroy: (view, nowMs) => {
+      const al = worldStore.alliances.get(view.allianceId);
+      if (!al) return;
+      const before = [al.hq, al.hq2, ...al.totems].filter((o): o is NonNullable<typeof o> => !!o);
+      if (view.kind === 'totem') {
+        al.totems = al.totems.filter((t) => t.totemId !== view.totemId);
+      } else if (view.kind === 'hq2') {
+        al.hq2 = null;
+        al.totems = connectedTotems(structureFields({ hq: al.hq }), al.totems);
+      } else {
+        // Ohne Hauptstützpunkt hängt nichts mehr daran, wie beim Abbau
+        al.hq = null;
+        al.hq2 = null;
+        al.totems = [];
+      }
+      const after = new Set<unknown>([al.hq, al.hq2, ...al.totems]);
+      for (const o of before) if (!after.has(o)) releaseGarrison(al, o, nowMs);
+      worldStore.upsertAlliance(al);
+      if (worldStore.recomputeAllianceNodeOwnership(nowMs).changed) broadcast({ type: 'world:alliance_nodes', payload: worldStore.getAllianceNodes() });
+      publishAllianceUpdate(al);
+    },
+    announce: (allianceId, text, nowMs) => {
+      const al =
+        worldStore.appendAllianceActivity(allianceId, {
+          category: 'territory',
+          actorUid: 'system_alliance',
+          actorName: 'Allianz-Chronik',
+          title: 'Bauwerk angegriffen',
+          detail: text,
+          createdAt: nowMs,
+        }) || worldStore.alliances.get(allianceId);
+      appendAllianceSystemNotice(allianceId, text, nowMs);
+      if (al) publishAllianceUpdate(al);
+    },
+  };
   const pvpContext: PvpContext = {
+    structureArrive: (attack) => structureArrives(pvpContext, siegeContext, attack),
     minBonfire: pvpMinBonfire,
     allianceTag: (uid) => worldStore.getAllianceByUid(uid)?.tag,
     attacks: worldStore.pvpAttacks,
@@ -4477,6 +4536,47 @@ async function startServer() {
     const body = (req.body || {}) as { targetUid?: unknown; heroIds?: unknown; troops?: unknown; acceptShieldLoss?: unknown };
     const targetUid = String(body.targetUid ?? '').slice(0, 128);
     const result = startPvpAttack(pvpContext, { attackerUid: identity.uid, targetUid, heroIds: body.heroIds, troops: body.troops, acceptShieldLoss: body.acceptShieldLoss === true }, nowMs);
+    if (!result.ok) {
+      res.status(409).json({ ok: false, code: result.code, error: result.error, serverTimeMs: nowMs });
+      return;
+    }
+    worldStore.schedulePersist();
+    broadcastShield(identity.uid);
+    publishPvpMarch(result.attack, false);
+    const { attackId, arrivesAt, returnsAt, defenderName } = result.attack;
+    res.json({ ok: true, attack: { attackId, arrivesAt, returnsAt, defenderName }, serverTimeMs: nowMs });
+  });
+
+  app.post('/api/v1/world/pvp/structure-attack', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const nowMs = Date.now();
+    if (!ECONOMY_AUTHORITY) {
+      res.status(409).json({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.', serverTimeMs: nowMs });
+      return;
+    }
+    const body = (req.body || {}) as { allianceId?: unknown; target?: unknown; totemId?: unknown; heroIds?: unknown; troops?: unknown; acceptShieldLoss?: unknown };
+    const kind = body.target === 'hq' || body.target === 'hq2' || body.target === 'totem' ? body.target : null;
+    if (!kind) {
+      res.status(400).json({ ok: false, code: 'bad_target', error: 'Ungültiges Ziel.', serverTimeMs: nowMs });
+      return;
+    }
+    const result = startStructureAttack(
+      pvpContext,
+      siegeContext,
+      {
+        attackerUid: identity.uid,
+        allianceId: String(body.allianceId ?? '').slice(0, 128),
+        ref: { kind, totemId: typeof body.totemId === 'string' ? body.totemId.slice(0, 128) : undefined },
+        heroIds: body.heroIds,
+        troops: body.troops,
+        acceptShieldLoss: body.acceptShieldLoss === true,
+      },
+      nowMs
+    );
     if (!result.ok) {
       res.status(409).json({ ok: false, code: result.code, error: result.error, serverTimeMs: nowMs });
       return;
