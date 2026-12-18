@@ -1,6 +1,7 @@
 import type { WorldZonesDTO } from '../shared/worldZones';
 import type { PvpIncomingDTO, PvpOwnAttackDTO } from '../shared/apiTypes.ts';
 import type { MailEntry } from '../shared/mailboxStore';
+import type { MarketPostDTO } from '../shared/apiTypes.ts';
 import type {
   RankingsResponse,
   AvatarDTO,
@@ -1024,4 +1025,28 @@ export async function postPvpScout(
   bearerToken: string
 ): Promise<{ ok: boolean; attack?: { attackId: string; arrivesAt: number; returnsAt: number; defenderName: string }; code?: string; error?: string }> {
   return fetchJson('/api/v1/world/pvp/scout', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
+}
+
+/** Handelsposten (offener Marktstand): Liste, Einstellen, Annehmen, Zurückziehen. Nur mit Server. */
+type MarketResult = ApiStructuredResult & {
+  post?: MarketPostDTO;
+  posts?: MarketPostDTO[];
+  /** Vom Server gebuchter Betrag, den der Browser ebenfalls abzieht. */
+  charged?: Partial<Record<ResourceKey, number>>;
+  serverTimeMs?: number;
+};
+export function getMarketPosts(bearerToken: string): Promise<MarketResult> {
+  return fetchStructuredJson('/api/v1/market/posts', { method: 'GET' }, bearerToken);
+}
+export function postMarketPost(
+  payload: { offerResource: ResourceKey; offerAmount: number; requestResource: ResourceKey; requestAmount: number },
+  bearerToken: string
+): Promise<MarketResult> {
+  return fetchStructuredJson('/api/v1/market/post', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
+}
+export function postMarketAccept(payload: { postId: string }, bearerToken: string): Promise<MarketResult> {
+  return fetchStructuredJson('/api/v1/market/accept', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
+}
+export function postMarketCancel(payload: { postId: string }, bearerToken: string): Promise<MarketResult> {
+  return fetchStructuredJson('/api/v1/market/cancel', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
 }

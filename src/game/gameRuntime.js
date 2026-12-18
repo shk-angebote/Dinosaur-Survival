@@ -15527,6 +15527,7 @@ export function initGameRuntime(hooks = {}) {
               labels: RESOURCE_LABELS,
               tm,
               showToast,
+              now: gameNow,
               rerender: () => {
                 if (openSheet && openSheet.type === 'building' && openSheet.id === 'marketplace' && openSheet.subTab === 'trade') renderSheet();
               }

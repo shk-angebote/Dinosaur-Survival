@@ -17,6 +17,7 @@ import {
   type AllianceRank,
   type AllianceSummaryDTO,
   type AllianceTradePostDTO,
+  type MarketPostDTO,
   type BuildValidationRequest,
   type BuildValidationResponse,
   type DinoHuntCombatRequest,
@@ -81,6 +82,10 @@ import {
   postAllianceTradeForumAccept,
   postAllianceTradeForumCancel,
   postAllianceTradeForumCreate,
+  getMarketPosts,
+  postMarketAccept,
+  postMarketCancel,
+  postMarketPost,
   postAllianceWarehouseDonate,
   postAuthGuest,
   postChatMessage,
@@ -3089,6 +3094,46 @@ class DinoMultiplayerBridge {
     } catch (err) {
       return { ok: false, error: this.formatErrorDetail(err) };
     }
+  }
+
+  /** Handelsposten: Liste laden. Ohne Server gibt es keinen Handel (kein lokaler Notbetrieb). */
+  async fetchMarketPosts(): Promise<{ ok: boolean; posts?: MarketPostDTO[]; error?: string }> {
+    await this.ensureBootstrapped();
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Der Spielserver ist nicht erreichbar. Bitte erneut versuchen.' };
+    try {
+      const resp = await getMarketPosts(token);
+      return resp.ok ? { ok: true, posts: resp.posts || [] } : { ok: false, error: resp.error };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  private async marketAction(
+    call: (token: string) => ReturnType<typeof postMarketPost>,
+    fallback: string
+  ): Promise<{ ok: boolean; post?: MarketPostDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Der Spielserver ist nicht erreichbar. Bitte erneut versuchen.' };
+    try {
+      const resp = await this.paidRequest(() => call(token));
+      return resp.ok ? { ok: true, post: resp.post } : { ok: false, error: resp.error || fallback };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  createMarketPost(payload: { offerResource: ResourceKey; offerAmount: number; requestResource: ResourceKey; requestAmount: number }) {
+    return this.marketAction((t) => postMarketPost(payload, t), 'Angebot konnte nicht eingestellt werden.');
+  }
+
+  acceptMarketPost(postId: string) {
+    return this.marketAction((t) => postMarketAccept({ postId }, t), 'Handel konnte nicht durchgeführt werden.');
+  }
+
+  cancelMarketPost(postId: string) {
+    return this.marketAction((t) => postMarketCancel({ postId }, t), 'Angebot konnte nicht zurückgezogen werden.');
   }
 
   async cancelAllianceTradePost(

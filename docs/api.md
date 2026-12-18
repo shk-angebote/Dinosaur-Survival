@@ -415,6 +415,16 @@ Alle Allianz-Abzüge bucht der Server (`src/server/allianceEconomy.ts`). Die Ant
 - `alliances/trade-forum/cancel`, Austritt, Entfernen und Auflösen: die Hinterlegung geht an den Ersteller zurück.
 - Befehl `support_bonfire`: kostet 20 Holz, +8 Glut, +3 Moral.
 
+### Handelsposten (offener Marktstand für alle Spieler)
+
+Im Marktplatz, Reiter „Handelsposten“. Offen ab Signalfeuer 6 (wie die Allianzen), **ohne Gebühr**. Regeln und Grenzen in `src/shared/marketRules.ts`, Logik in `src/server/marketPosts.ts`, Liste in der Weltdatei (`marketPosts`). Alle Wege nur mit Anmeldung, höchstens 60 Anfragen pro Minute; Mengen und Kosten bestimmt der Server.
+
+- `GET /api/v1/market/posts`: alle offenen Angebote, dazu die eigenen und die selbst angenommenen der letzten 24 Stunden.
+- `POST /api/v1/market/post` `{ offerResource, offerAmount, requestResource, requestAmount }`: die angebotene Ware wird hinterlegt (Antwort `charged`). 10 bis 25.000 je Menge, Verhältnis höchstens 1:2 bis 2:1, höchstens 3 offene Angebote je Spieler und 100 insgesamt.
+- `POST /api/v1/market/accept` `{ postId }`: Annehmender zahlt die gewünschte Ware (`charged`) und bekommt die angebotene; der Ersteller bekommt seine Ware mit dem nächsten Abgleich gutgeschrieben, auch wenn er offline ist. Das eigene Angebot kann man nicht annehmen.
+- `POST /api/v1/market/cancel` `{ postId }`: nur der Ersteller; die Hinterlegung geht zurück.
+- Angebote verfallen nach 3 Tagen, die Ware geht zurück (Prüfung alle 5 Minuten und bei jeder Anfrage). Abgeschlossene bleiben 24 Stunden in der Liste (höchstens 50).
+
 ## Ranglisten
 
 `GET /api/v1/rankings?serverId=…` (nur mit Anmeldung, höchstens 30 Anfragen pro Minute)

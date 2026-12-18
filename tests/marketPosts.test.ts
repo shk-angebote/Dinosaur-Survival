@@ -120,3 +120,10 @@ test('Speichern/Laden: kaputte Einträge fallen weg, Gast-Konto zieht um', () =>
   renameMarketPlayer(back, 'a', 'verified');
   assert.equal(back[0].creatorUid, 'verified');
 });
+
+test('Texte in der Oberfläche nennen die echten Regeln (drei Tage, drei Angebote, doppelt)', () => {
+  assert.equal(R.lifetimeMs, 3 * 86_400_000);
+  assert.equal(R.maxOpenPerPlayer, 3);
+  assert.equal(R.maxRatio, 2);
+  assert.equal(R.minRatio, 0.5);
+});

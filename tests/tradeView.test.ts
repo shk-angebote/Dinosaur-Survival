@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkOffer, isTradeUnlocked, openTradesFor, searchPlayers, TRADE_MIN_BONFIRE } from '../src/game/tradeView.ts';
+import { checkOffer, isTradeUnlocked, openTradesFor, searchPlayers, TRADE_MIN_BONFIRE, timeLeft, marketListFor } from '../src/game/tradeView.ts';
 import { buildingActions } from '../src/game/buildingActions.ts';
 
 const s = (uid: string, tribeName: string, tileX: number, tileY: number) => ({ uid, tribeName, bonfireLevel: 6, power: 1000, tileX, tileY });
@@ -48,4 +48,30 @@ test('Offene Tauschangebote: nur meine, wartende zuerst', () => {
   }) as any;
   const list = openTradesFor([t('1', 'me', 'x', true, false), t('2', 'y', 'me', true, false), t('3', 'a', 'b', false, false), t('4', 'me', 'x', false, false, 'completed')], 'me');
   assert.deepEqual(list.map((x) => [x.tradeId, x.waitingForMe]), [['2', true], ['1', false]]);
+});
+
+test('Handelsposten: checkOffer prüft zusätzlich das Verhältnis', () => {
+  assert.equal(checkOffer('market', 'wood', 1000, 'stone', 1000, 5000).ok, true);
+  assert.equal(checkOffer('market', 'wood', 1000, 'stone', 2000, 5000).ok, true);
+  assert.equal(checkOffer('market', 'wood', 1000, 'stone', 2500, 5000).ok, false);
+  assert.equal(checkOffer('market', 'wood', 1000, 'stone', 400, 5000).ok, false);
+  assert.equal(checkOffer('market', 'wood', 20000, 'stone', 20000, 5000).ok, false, 'zu wenig im Lager');
+  assert.equal(checkOffer('market', 'wood', 20000, 'stone', 20000, 30000).ok, true, 'bis 25.000 erlaubt (wie Forum)');
+});
+
+test('Handelsposten: Restzeit und Liste', () => {
+  const now = 1_000_000;
+  assert.deepEqual(timeLeft(now + 2 * 86_400_000 + 5, now), { n: 2, unit: 'd' });
+  assert.deepEqual(timeLeft(now + 5 * 3_600_000, now), { n: 5, unit: 'h' });
+  assert.deepEqual(timeLeft(now + 90_000, now), { n: 2, unit: 'm' });
+  assert.deepEqual(timeLeft(now - 5, now), { n: 1, unit: 'm' });
+  const posts = [
+    { status: 'open', creatorUid: 'a', createdAt: 1 },
+    { status: 'open', creatorUid: 'me', createdAt: 2 },
+    { status: 'completed', creatorUid: 'b', createdAt: 3 },
+    { status: 'open', creatorUid: 'b', createdAt: 4 },
+  ];
+  const l = marketListFor(posts, 'me');
+  assert.deepEqual(l.others.map((p) => p.createdAt), [4, 1]);
+  assert.deepEqual(l.mine.map((p) => p.createdAt), [2]);
 });
