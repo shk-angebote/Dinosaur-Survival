@@ -4,6 +4,7 @@ import { GameShell } from './components/GameShell';
 import { LeftQueueDrawer } from './components/LeftQueueDrawer';
 import { MailboxDrawer } from './components/MailboxDrawer';
 import { MultiplayerHubDrawer } from './components/MultiplayerHubDrawer';
+import { devToolsEnabled } from './services/devTools';
 import {
   OffersShopWidget,
   type OffersExternalOpenRequest,
@@ -135,6 +136,7 @@ function isSameTroopTraining(
 }
 
 export default function App() {
+  const [showDevTools] = useState<boolean>(() => devToolsEnabled());
   const [bonfireLevel, setBonfireLevel] = useState<number>(1);
   const [power, setPower] = useState<number>(120);
   const [activeTab, setActiveTab] = useState<string>('village');
@@ -633,7 +635,7 @@ export default function App() {
         onShareToAllianceChat={sendAllianceChat}
       />
       <MultiplayerHubDrawer
-        visible={started && activeTab !== 'village'}
+        visible={started && activeTab !== 'village' && showDevTools}
         homeTile={homeTile}
         resources={resources}
         onJumpToTile={handleJumpToTile}
