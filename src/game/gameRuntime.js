@@ -8,6 +8,8 @@ import { fitTroops, marchCapacity, rallyCapacity } from '../shared/marchSize';
 import { HUD_ICONS, gameIcon } from './hudIcons';
 import { buildingActions } from './buildingActions';
 import { barracksTabs, upgradeSources } from './barracksView';
+import { createMarketTrade } from './marketTrade';
+import { isTradeUnlocked } from './tradeView';
 import { activeBonuses, recommendResearch, treeLayout } from './researchView';
 import { RESEARCH_GREAT, RESEARCH_LINES, BASE_RESEARCH_IDS, researchBonus, researchLevel, researchTreeOf, combatFactors } from '../shared/researchTree';
 import { RESEARCH_TREE_IDS, researchText } from '../shared/i18nResearch';
@@ -15513,6 +15515,31 @@ export function initGameRuntime(hooks = {}) {
           `;
         }
 
+        // Handel im Marktplatz (Reiter „Handel“, ab Allianz-Freischaltung)
+        let marketTradeInst = null;
+        function getMarketTrade() {
+          if (!marketTradeInst) {
+            marketTradeInst = createMarketTrade({
+              getState: () => state,
+              getBonfireLevel: () => state.buildings.bonfire.level,
+              fmtNum,
+              esc: escapeHtmlMp,
+              labels: RESOURCE_LABELS,
+              tm,
+              showToast,
+              rerender: () => {
+                if (openSheet && openSheet.type === 'building' && openSheet.id === 'marketplace' && openSheet.subTab === 'trade') renderSheet();
+              }
+            });
+            if (window.DinoMultiplayer && typeof window.DinoMultiplayer.subscribe === 'function') {
+              window.DinoMultiplayer.subscribe(() => {
+                if (openSheet && openSheet.type === 'building' && openSheet.id === 'marketplace' && openSheet.subTab === 'trade') marketTradeInst.onWorldChange();
+              });
+            }
+          }
+          return marketTradeInst;
+        }
+
         function buildMarketplaceHTML() {
           const bState = state.buildings.marketplace;
           const lvl = bState ? bState.level : 0;
@@ -18580,7 +18607,7 @@ export function initGameRuntime(hooks = {}) {
           }
           const def = BUILDINGS[selectedBuildingId];
           const bState = state.buildings[selectedBuildingId];
-          const actions = buildingActions({ id: selectedBuildingId, level: bState.level, hasWorkers: def.hasWorkers, troopType: def.troopType });
+          const actions = buildingActions({ id: selectedBuildingId, level: bState.level, hasWorkers: def.hasWorkers, troopType: def.troopType, canTrade: isTradeUnlocked(state.buildings.bonfire.level) });
           const workers = def.hasWorkers && bState.level > 0 ? `${bState.workers}/${def.maxWorkers(bState.level)}` : '';
           const sig = [selectedBuildingId, def.name, bState.level, workers].join('|');
           if (bar.dataset.sig !== sig) {
@@ -20648,6 +20675,11 @@ export function initGameRuntime(hooks = {}) {
 
           // Für Marktplatz: Gratis-Ausdauer <-> Gebäude & Ausbau
           if (buildingId === 'marketplace') {
+            if (subTab === 'trade' && isTradeUnlocked(state.buildings.bonfire.level)) {
+              html += getMarketTrade().html();
+              document.getElementById('sheetBody').innerHTML = html;
+              return;
+            }
             if (subTab === 'market') {
               html += buildMarketplaceHTML();
               document.getElementById('sheetBody').innerHTML = html;
@@ -25757,6 +25789,7 @@ export function initGameRuntime(hooks = {}) {
               startResearch(techBtn.dataset.startTech);
               return;
             }
+            if (e.target.closest('[data-trade-tab], [data-trade-do]') && getMarketTrade().onClick(e.target)) return;
             const jumpBtn = e.target.closest('[data-jump-building]');
             if (jumpBtn) {
               const targetId = jumpBtn.dataset.jumpBuilding;
@@ -25781,6 +25814,7 @@ export function initGameRuntime(hooks = {}) {
 
           // Live-Updates für Ausbildungs- & Aufwertungs-Schieberegler im Detail-Sheet
           document.getElementById('detailBackdrop').addEventListener('input', (e) => {
+            if (e.target.closest('[data-trade-in]') && getMarketTrade().onInput(e.target)) return;
             const rangeEl = e.target.closest('[data-train-range]');
             if (rangeEl) {
               const tk = rangeEl.dataset.trainRange;

@@ -24,6 +24,8 @@ export function buildingActions(b: {
   level: number;
   hasWorkers?: boolean;
   troopType?: string;
+  /** Handel im Marktplatz ist freigeschaltet (ab Allianzen). */
+  canTrade?: boolean;
 }): BuildingAction[] {
   const actions: BuildingAction[] = [
     { view: 'details', label: 'Details', icon: 'details' },
@@ -33,6 +35,7 @@ export function buildingActions(b: {
   if (b.hasWorkers) actions.push({ view: 'workers', label: 'Bewohner', icon: 'villager' });
   if (b.troopType) actions.push({ view: 'train', label: 'Ausbilden', icon: 'power' });
   if (FUNCTIONS[b.id]) actions.push(FUNCTIONS[b.id]);
+  if (b.id === 'marketplace' && b.canTrade) actions.push({ view: 'trade', label: 'Handel', icon: 'offers' });
   return actions;
 }
 
