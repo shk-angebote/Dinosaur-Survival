@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "kind": "patch",
+  "date": "2026-12-19",
+  "title": "Patch: Allianz-Level",
+  "points": [
+    "Neu: Allianz-Level (1 bis 10). Eure Allianz sammelt gemeinsam Allianz-Erfahrung (EP) durch Spenden ins Allianz-Lager, fertige Allianz-Forschung, fertige Bauwerke (Hauptstützpunkt, Totem) und gewonnene Rallyes gegen Bosse, Vulkan und Nester.",
+    "Im Allianz-Fenster zeigt die neue Karte „Allianz-Level“ euer Level, den Fortschritt bis zum nächsten Level, die aktuellen Boni und wie man EP sammelt. Das Level steht auch in der Kopfzeile.",
+    "Jedes Level bringt für alle Mitglieder: 2 zusätzliche Mitglieder-Plätze, 5 % mehr Allianz-Lager, alle 3 Level 1 zusätzlichen Totem (mit freigeschalteter Totem-Forschung) und 1 % mehr Produktion, Ausbildungs- und Heiltempo.",
+    "Die Allianz-Prozent-Boni wirken jetzt wirklich: Holz und Stein, Fleisch und Fell, schnellere Truppen-Ausbildung und schnellere Heilung. Das gilt auch für die Boni aus der Allianz-Forschung (Steinbrüche, Jagd, Kaserne, Krankenstation), die bisher nur angezeigt wurden. Jeder dieser Boni ist auf 25 % begrenzt.",
+    "Bestehende Allianzen starten nicht bei null, sondern bekommen Start-EP aus ihren bisherigen Spenden, Forschungsstufen und Mitgliedern (höchstens bis knapp unter Level 6)."
+  ]
+}
