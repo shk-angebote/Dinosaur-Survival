@@ -10215,6 +10215,67 @@
   transition: width 200ms var(--ease-out);
 }
 
+.ali-level-badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+  font-weight: 800;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.ali-level-bar {
+  height: 8px;
+  border-radius: 4px;
+}
+
+.ali-level-numbers {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: rgba(254, 243, 199, 0.78);
+}
+
+.ali-level-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.ali-level-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ali-level-sub {
+  font-size: 12px;
+  color: #fef3c7;
+  margin-top: 4px;
+}
+
+.ali-level-list {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgba(254, 243, 199, 0.86);
+}
+
+.ali-level-list.is-next {
+  color: rgba(167, 243, 208, 0.9);
+}
+
+.ali-level-note {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(254, 243, 199, 0.7);
+}
+
 .alidash-wh-donate {
   margin-top: 10px;
   padding-top: 10px;

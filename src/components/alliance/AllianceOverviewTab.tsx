@@ -22,6 +22,7 @@ import {
 import { useI18n } from '../../shared/i18n';
 import { tm } from '../../shared/mailI18n';
 import { ConstructionCard } from './ConstructionCard';
+import { AllianceLevelCard } from './AllianceLevelCard';
 import type { RallyTroopSnapshot } from '../../game/gameRuntime';
 import type { BuilderTroops } from '../../shared/allianceConstruction';
 
@@ -107,6 +108,9 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
 
   return (
     <div className="ali-stack">
+      {/* 0. Allianz-Level */}
+      <AllianceLevelCard ep={myAlliance.ep} />
+
       {/* 1. Gemeinsames Allianz-Lager */}
       <div className="ali-section">
         <div className="ali-section-head">

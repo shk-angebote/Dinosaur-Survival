@@ -1398,7 +1398,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
             </h2>
             <p className="ali-subtitle">
               {myAlliance
-                ? `${myRankMeta.code} ${myRankMeta.name} · ${myAlliance.memberCount}/${myAlliance.memberLimit} · R${territoryStats.territoryRadius} · ${myAlliance.totalSkillLevels}`
+                ? `${t('ali.lvl.level', { level: myAlliance.allianceLevel ?? 1 })} · ${myRankMeta.code} ${myRankMeta.name} · ${myAlliance.memberCount}/${myAlliance.memberLimit} · R${territoryStats.territoryRadius} · ${myAlliance.totalSkillLevels}`
                 : t('alliance.subtitleNoAlliance')}
             </p>
           </div>
