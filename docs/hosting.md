@@ -106,7 +106,9 @@ systemctl restart ashvale
   (Aufgabe 5b). Gruppenangriffs-Truppen, Verluste und Marschzeiten prüft der Server noch nicht.
 - **Firestore-Regeln:** `firestore.rules` erst veröffentlichen, wenn die alte Live-Seite abgelöst ist.
 
-## Mehrere Welten (Stand 18.12.2026)
+## Mehrere Welten (Stand 19.12.2026)
+
+**Live seit 19.12.2026:** Welt 1 (Port 3000, `ashvale.service`, `/etc/ashvale.env`) und Welt 2 "Caldera 2" (Port **3002**, `ashvale-w2.service`, `/etc/ashvale-w2.env`, Daten `/opt/ashvale/data-w2`, Pfad `/w/2`). Port 3001 gehört der Admin-Schnittstelle von Welt 1 und darf nicht für eine Welt benutzt werden. Die Welten-Liste liegt in `/etc/ashvale-worlds.json` (`WORLDS_FILE` steht in beiden `.env`-Dateien). Caddy: `handle_path /w/2/* → 127.0.0.1:3002`, sonst `127.0.0.1:3000` (Sicherung der alten Datei: `/etc/caddy/Caddyfile.vor-welt2`).
 
 Jede Welt ist ein eigener Server-Prozess mit eigenem Datenordner. Welt 1 liegt unter `/`, weitere unter einem Pfad wie `/w/2`. So bleiben Google-Anmeldung und Gast-Kennung für alle Welten gemeinsam (gleicher Ursprung im Browser).
 
@@ -119,7 +121,7 @@ Einstellungen je Welt (Umgebungsvariablen):
 | `WORLD_NAME` | Anzeigename (bis 32 Zeichen) | `Caldera 1` |
 | `WORLD_BASE_PATH` | Pfad im Netz, z. B. `/w/2` (Welt 1: leer) | leer |
 | `WORLDS_FILE` | JSON-Datei mit der Liste aller Welten (`deploy/worlds.json.example`) | keine (nur diese Welt) |
-| `PORT` | Port des Prozesses | 3000 |
+| `PORT` | Port des Prozesses (Welt 2: 3002, nicht 3001) | 3000 |
 
 Gemeinsam sein muss nur `GAME_SESSION_SECRET` (gleicher Wert in allen Welten). **Wichtig:** Hat eine Welt ein anderes Geheimnis, lehnt sie den Gast-Schlüssel ab und vergibt eine neue Gast-Kennung. Beim Test ist genau das passiert: Der Gast hatte danach in der anderen Welt ein neues Konto. `ADMIN_API_TOKEN` (Discord-Bot) gehört nur zu Welt 1.
 
@@ -134,6 +136,11 @@ Eine zweite Welt einrichten (auf dem Server, nur mit Freigabe und nach einer Dat
 4. `systemctl daemon-reload && systemctl enable --now ashvale-w2`, Welt 1 neu starten.
 5. Prüfen: `https://<Adresse>/w/2/api/v1/world/info`.
 
-Beim Update des Programms müssen alle Welten neu gestartet werden (`systemctl restart ashvale ashvale-w2`). Jede Welt hat eigene Geschenkcodes (`DATA_DIR/gift-codes.json`).
+Update (nur mit Freigabe): `cd /opt/ashvale/app`, `systemctl stop ashvale ashvale-w2`, `cp -a data ../data-sicherung-$(date +%F-%H%M)` und `cp -a ../data-w2 ../data-w2-sicherung-$(date +%F-%H%M)`, `sudo -u ashvale git -c safe.directory=/opt/ashvale/app pull`, `sudo -u ashvale npm run build`, `systemctl start ashvale ashvale-w2`. Danach `/api/v1/world/info` und `/w/2/api/v1/world/info` prüfen. Alle Welten müssen gemeinsam neu gestartet werden. Jede Welt hat eigene Geschenkcodes (`DATA_DIR/gift-codes.json`).
 
 Im Browser: Lager-Einstellungen → Abschnitt "Welten" (erscheint ab zwei Welten) mit Spielerzahl, Phase und der Zahl deiner Charaktere; "Betreten" öffnet die andere Welt. Spielstand, Postfach usw. liegen je Welt und Charakter getrennt im Browser (`@<Welt>`-Zusatz, siehe `src/services/characterSlot.ts`). Die Assets (`/assets/...`) liefert Welt 1 aus: Beim Update beide Welten gleichzeitig neu starten, sonst passt der Dateiname im Seitenkopf der laufenden Welt nicht mehr zum neuen Build.
+
+
+### Ansehen-Modus (andere Welt nur anschauen)
+
+Einstellungen → Welten → "Ansehen", der 🌍-Knopf auf der Weltkarte oder weiter Herauszoomen öffnen die Weltenliste. Die Karte zeigt dann den öffentlichen Zustand der anderen Welt (`GET <Pfad>/api/v1/world/state` und `/world/zones`): Siedlungen, Allianz-Bauwerke, Vulkan, Gebiete, Dinos, Sammelstellen, Bosse, Märsche, alle 15 s neu. Alles ist nur lesbar. Ein Dorf antippen zeigt Profilbild (`GET /api/v1/avatars/player?uid=…`, mit Anmeldung), Kampfkraft und Allianz. Umwandlung: `src/shared/worldPreview.ts`, Oberfläche: `gameRuntime.js` (`enterWorldPreview`, `showPreviewPlayerCard`). Die Weltkarte (und damit die Ansicht) ist erst ab Signalfeuer Stufe 4 freigeschaltet.
