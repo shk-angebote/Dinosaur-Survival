@@ -629,6 +629,8 @@ async function startServer() {
   }, 15000);
 
   wss.on('connection', (ws) => {
+    // Fehlerhafte Verbindungen (z. B. Scanner mit ungültigen Frames) dürfen den Server nie abstürzen lassen
+    ws.on('error', (err) => console.warn('[ws] Verbindungsfehler:', (err as Error).message));
     const messageBudget = createMessageBudget(30, 10_000);
     const initEvent: RealtimeEvent = { type: 'world:init', payload: buildWorldSnapshot() };
     ws.send(JSON.stringify(initEvent));

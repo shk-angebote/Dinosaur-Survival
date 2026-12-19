@@ -2,7 +2,7 @@
 # Welt 2 hängt unter /w/2. Caddy entfernt den Pfad und leitet auch den WebSocket weiter.
 spiel.example.org {
 	handle_path /w/2/* {
-		reverse_proxy 127.0.0.1:3001
+		reverse_proxy 127.0.0.1:3002
 	}
 	handle {
 		reverse_proxy 127.0.0.1:3000
