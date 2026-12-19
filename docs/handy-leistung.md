@@ -38,3 +38,19 @@ Gemessen wurde am PC (Handy-Fenster 375×812, Pixeldichte 2), gegen den lokalen 
 `?perf=1` an die Adresse hängen (zum Beispiel `http://<Adresse>/?perf=1`), dann zeigt das Spiel oben links: Bildrate, schlechtestes Bild der letzten Sekunde, je 3D-Ansicht (Dorf, Weltkarte) Zeichenaufrufe, Dreiecke, Texturen, Geometrien, Zeichenfläche, dazu Fenstergröße, Pixeldichte und (nur Chrome/Android) JS-Speicher. `ruht` bedeutet, die Ansicht hat in der letzten halben Sekunde nichts gezeichnet. Der Schalter bleibt im Browser gespeichert; `?perf=0` schaltet ihn aus. Code: `src/perfOverlay.ts`, Tests: `tests/perfOverlay.test.ts`.
 
 Erste Zahl vom PC (Dorf direkt nach dem Start, Signalfeuer Stufe 0): 100 Zeichenaufrufe und rund 529.000 Dreiecke je Bild. Das ist für Handys hoch und sollte auf einem echten Gerät geprüft werden.
+
+## Messung auf einem echten Handy: iPhone 13 (19.12.2026)
+
+Safari, Dorf mit Signalfeuer Stufe 8 und mehreren Gebäuden auf Stufe 5 bis 7, Stromsparmodus **aus** (an: genau 30 FPS, das ist die Grenze von iOS, kein Spielproblem).
+
+| Messwert | Dorf |
+|---|---|
+| Bildrate | 57 FPS |
+| Schlechtestes Bild | 26 ms |
+| Zeichenaufrufe | 375 |
+| Dreiecke je Bild | 636.600 |
+| Texturen | 24 |
+| Geometrien | 357 |
+| Pixeldichte des Handys | 3 (das Spiel begrenzt auf 2) |
+
+**Einschätzung:** Auf einem iPhone 13 läuft das Dorf flüssig. Das Gerät gehört aber zu den schnelleren. Rund 640.000 Dreiecke und 375 Zeichenaufrufe sind für ältere iPhones und günstige Android-Handys viel. Nicht gemessen: Bildrate nach längerer Spielzeit (Wärme), Speicherverbrauch, Weltkarte mit vielen Objekten, schwächere Geräte. Entscheidung über Optimierungen (Texturen verkleinern, Dreiecke senken) erst nach einer Messung auf einem mittleren oder älteren Android-Handy.
