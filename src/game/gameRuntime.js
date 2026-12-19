@@ -16386,6 +16386,12 @@ export function initGameRuntime(hooks = {}) {
 
         function zoomWorldMapAt(factor, focalSx, focalSy, animate = true) {
           const { vw, vh } = getWorldViewportSize();
+          // Weiter herauszoomen, als die Karte hergibt: die anderen Welten anbieten
+          if (factor < 1 && worldsAvailable && !previewWorld && Date.now() > worldsHintUntil && worldCam.targetZoom <= getWorldMinZoom(vw, vh) * 1.02) {
+            worldsHintUntil = Date.now() + 2500;
+            openWorldsModal();
+            return;
+          }
           const fx = typeof focalSx === 'number' ? focalSx : vw / 2;
           const fy = typeof focalSy === 'number' ? focalSy : vh / 2;
           const isoY = getWorldIsoYScale();
@@ -17564,6 +17570,44 @@ export function initGameRuntime(hooks = {}) {
 
         // ---- Ansehen-Modus: eine andere Welt nur anschauen (nichts Eigenes, keine Aktionen) ----
         let previewWorld = null; // { path, name, payload, savedCam, timer }
+        let worldsAvailable = false; // es gibt mehr als eine Welt
+        let worldsHintUntil = 0;
+
+        /** Liste der Welten (Kacheln mit Ansehen/Betreten) als Fenster. */
+        function openWorldsModal() {
+          openCenterModal(
+            `<h3>${t('char.world.title')}</h3>
+            <div class="mp-account-box" id="worldPanelBox" style="gap:8px;display:none;"><div id="worldPanelBody" style="font-size:11.5px;color:var(--text-secondary);"></div></div>
+            <button class="btn-primary" id="btnCloseCenterModal">${t('char.world.back')}</button>`
+          );
+          refreshWorldPanel();
+        }
+
+        /** Knopf "Welten" auf der Weltkarte, sobald es mehr als eine Welt gibt. */
+        async function ensureWorldsButton() {
+          if (worldsAvailable || !window.DinoMultiplayer || !window.DinoMultiplayer.listWorlds) return;
+          try {
+            const list = await window.DinoMultiplayer.listWorlds();
+            if (!list || list.length < 2) return;
+          } catch {
+            return;
+          }
+          worldsAvailable = true;
+          const ctl = document.querySelector('.wm-zoom-controls');
+          if (!ctl || document.getElementById('btnWmWorlds')) return;
+          const b = document.createElement('button');
+          b.id = 'btnWmWorlds';
+          b.type = 'button';
+          b.className = 'wm-zoom-btn';
+          b.title = t('char.world.title');
+          b.setAttribute('aria-label', t('char.world.title'));
+          b.textContent = '🌍';
+          b.addEventListener('click', () => {
+            SoundFX.play('tap');
+            openWorldsModal();
+          });
+          ctl.appendChild(b);
+        }
 
         function ensurePreviewStyle() {
           if (document.getElementById('wmPreviewStyle')) return;
@@ -17575,7 +17619,10 @@ export function initGameRuntime(hooks = {}) {
             '#worldMapViewport.wm-preview .wm-teleport-bar,#worldMapViewport.wm-preview #btnWmCenterHome,#worldMapViewport.wm-preview .wm-minimap{display:none !important}' +
             '#wmPreviewBar{position:absolute;left:8px;right:8px;top:8px;z-index:30;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;' +
             'padding:8px 10px;border-radius:12px;background:rgba(20,16,14,0.92);border:1px solid rgba(245,158,11,0.55);color:#fde68a;font-weight:700;font-size:13px}' +
-            '#wmPreviewBar .wm-preview-actions{display:flex;gap:6px}';
+            '#wmPreviewBar .wm-preview-actions{display:flex;gap:6px}' +
+            '#wmPreviewLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:5}' +
+            '.wm-preview-label{position:absolute;transform:translate(-50%,0);white-space:nowrap;padding:2px 7px;border-radius:8px;background:rgba(20,16,14,0.82);' +
+            'border:1px solid rgba(245,158,11,0.4);color:#fde68a;font-size:11px;font-weight:700}';
           document.head.appendChild(st);
         }
 
@@ -17627,7 +17674,30 @@ export function initGameRuntime(hooks = {}) {
               /* beim nächsten Mal wieder */
             }
           }, 15000);
+          const labels = document.createElement('div');
+          labels.id = 'wmPreviewLabels';
+          vp.appendChild(labels);
+          const placeLabels = () => {
+            if (!previewWorld || previewWorld.labelsEl !== labels) return;
+            const list = (previewWorld.payload && previewWorld.payload.settlements) || [];
+            if (labels.childElementCount !== list.length || labels.dataset.sig !== list.map((x) => x.id + x.tribeName + x.bonfireLevel).join('|')) {
+              labels.dataset.sig = list.map((x) => x.id + x.tribeName + x.bonfireLevel).join('|');
+              labels.innerHTML = list.map((x) => '<div class="wm-preview-label">' + escapeHtmlMp(x.tribeName) + ' · ' + x.bonfireLevel + '</div>').join('');
+            }
+            const { vw, vh } = getWorldViewportSize();
+            list.forEach((x, i) => {
+              const el = labels.children[i];
+              if (!el) return;
+              const pt = worldToScreen(x.wx, x.wy, vw, vh);
+              el.style.display = pt.visible && worldCam.zoom > 1.2 ? '' : 'none';
+              el.style.left = pt.sx + 'px';
+              el.style.top = pt.sy + 14 + 'px';
+            });
+            previewWorld.raf = requestAnimationFrame(placeLabels);
+          };
+          previewWorld.labelsEl = labels;
           refreshPreviewPayload();
+          placeLabels();
           const { vw, vh } = getWorldViewportSize();
           applyWorldCamera(600, 600, getWorldMinZoom(vw, vh));
         }
@@ -17636,7 +17706,10 @@ export function initGameRuntime(hooks = {}) {
           if (!previewWorld) return;
           const saved = previewWorld.savedCam;
           window.clearInterval(previewWorld.timer);
+          cancelAnimationFrame(previewWorld.raf);
           previewWorld = null;
+          const lab = document.getElementById('wmPreviewLabels');
+          if (lab) lab.remove();
           const vp = document.getElementById('worldMapViewport');
           if (vp) vp.classList.remove('wm-preview');
           const bar = document.getElementById('wmPreviewBar');
@@ -21499,6 +21572,7 @@ export function initGameRuntime(hooks = {}) {
           }
           if (tabName === 'village') resizeVillageScene();
           if (tabName === 'worldmap' && window.WorldMap3D) window.WorldMap3D.resize();
+          if (tabName === 'worldmap') ensureWorldsButton();
           renderAll();
           if (typeof emitSnapshot === 'function') emitSnapshot();
         }
