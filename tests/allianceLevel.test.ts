@@ -51,7 +51,7 @@ test('Allianz-EP: Ereignisse werden gedeckelt und ungültige Mengen ergeben nich
   assert.equal(epForEvent('structure', 1), 1_500);
   assert.equal(epForEvent('structure', 99), 3_000); // Obergrenze je Ereignis
   assert.equal(epForEvent('donation', 35), 35);
-  assert.equal(epForEvent('donation', 999_999), 5_000);
+  assert.equal(epForEvent('donation', 999_999), 25_000);
   assert.equal(epForEvent('boss', -3), 0);
   assert.equal(epForEvent('boss', NaN), 0);
   assert.equal(epForEvent('unbekannt' as never, 5), 0);

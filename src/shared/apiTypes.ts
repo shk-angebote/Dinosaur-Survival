@@ -1114,6 +1114,8 @@ export interface AllianceSummaryDTO {
   territoryCenter: { tileX: number; tileY: number };
   territoryRadius: number;
   totalSkillLevels: number;
+  /** Allianz-Level (1 bis 10), vom Server aus den EP berechnet. */
+  allianceLevel?: number;
   hq: AllianceHQDTO | null;
   /** Zweites Hauptquartier, nur im toten Land. */
   hq2?: AllianceHQDTO | null;
@@ -1192,6 +1194,8 @@ export interface AllianceActiveResearchDTO {
 }
 
 export interface AllianceDTO extends AllianceSummaryDTO {
+  /** Gesamte Allianz-Erfahrung (EP). Nur der Server verändert sie. */
+  ep?: number;
   notice: string;
   /** Laufende Forschung; fehlt oder null, wenn gerade keine läuft. */
   activeResearch?: AllianceActiveResearchDTO | null;

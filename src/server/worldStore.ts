@@ -68,6 +68,7 @@ import {
   sanitizeEmblemSymbol,
 } from '../shared/allianceConfig.ts';
 import { finishDueAllianceResearch } from '../shared/allianceResearch.ts';
+import { addAllianceEp, allianceLevelForEp, epForEvent, startEpForExistingAlliance, type AllianceEpSource } from '../shared/allianceLevel.ts';
 import { getChunkKey, getStaticWorldTileState, TILE_FREE } from '../shared/gameEngine.ts';
 import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs.ts';
 import { createEmptyEconomyState } from './economy.ts';
@@ -603,8 +604,25 @@ export class PersistentWorldStore {
   }
 
   saveRally(rally: RallyDTO): void {
-    putRally(this.rallies, rally);
+    putRally(this.rallies, this.bookRallyEp(rally));
     this.schedulePersist();
+  }
+
+  /**
+   * Schreibt der Allianz einmalig EP für einen Rallye-Sieg gut (Boss oder Vulkan/Nest).
+   * Das Gespeicherte entscheidet, ob schon gebucht wurde, damit ein späteres Speichern denselben Sieg nicht doppelt zählt.
+   */
+  private bookRallyEp(rally: RallyDTO): RallyDTO {
+    const stored = this.rallies.get(rally.rallyId);
+    if (stored?.epBooked && !rally.epBooked) rally = { ...rally, epBooked: true };
+    const r = rally.battleResult;
+    if (rally.epBooked || rally.status !== 'resolved' || !r?.victory || r.missed || r.cancelled) return rally;
+    const type = rally.target?.type;
+    const source: AllianceEpSource | null = type === 'dino_boss' || type === 'titan' ? 'boss' : type === 'volcano' || type === 'nest' ? 'volcano' : null;
+    const alliance = source ? this.alliances.get(rally.allianceId) : undefined;
+    if (!source || !alliance) return rally;
+    this.upsertAlliance({ ...alliance, ep: addAllianceEp(alliance.ep, epForEvent(source, 1)) });
+    return { ...rally, epBooked: true };
   }
 
   /** Leere Sammelstellen, deren Zeit abgelaufen ist, neu setzen. Gibt die geänderten Stellen zurück. */
@@ -1007,8 +1025,20 @@ export class PersistentWorldStore {
   normalizeAlliance(alliance: AllianceDTO): AllianceDTO {
     // Abgelaufene Allianzforschung abschließen (auch wenn niemand online war)
     const researchDone = finishDueAllianceResearch(alliance.skills || {}, alliance.activeResearch, Date.now());
+    // Abgeschlossene Forschung bringt Allianz-EP (nach Zielstufe)
+    const researchEp = researchDone.finished ? epForEvent('research', alliance.activeResearch?.targetLevel ?? 1) : 0;
     alliance = { ...alliance, skills: researchDone.skills, activeResearch: researchDone.activeResearch };
     const stats = computeAllianceTerritoryStats(alliance.skills);
+    // Allianz-EP: bestehende Allianzen ohne Wert starten einmalig mit Start-EP aus ihrer bisherigen Leistung
+    const hasEp = typeof alliance.ep === 'number' && Number.isFinite(alliance.ep) && alliance.ep >= 0;
+    const baseEp = hasEp
+      ? (alliance.ep as number)
+      : startEpForExistingAlliance({
+          totalDonated: alliance.warehouseTotalDonated,
+          totalSkillLevels: stats.totalSkillLevels,
+          memberCount: Array.isArray(alliance.members) ? alliance.members.length : 0,
+        });
+    const ep = addAllianceEp(baseEp, researchEp);
     const members = Array.isArray(alliance.members) ? alliance.members : [];
     // Synchronisiere aktuelle Siedlungswerte (Macht, Signalfeuer, Name) der Mitglieder
     for (const m of members) {
@@ -1217,6 +1247,8 @@ export class PersistentWorldStore {
       warehouse,
       warehouseCapacity: cap,
       warehouseTotalDonated: Math.max(0, Math.floor(Number(alliance.warehouseTotalDonated || 0))),
+      ep,
+      allianceLevel: allianceLevelForEp(ep),
       lastWarehouseHarvestAt: Number(alliance.lastWarehouseHarvestAt || alliance.updatedAt || Date.now()),
       members,
       skills: alliance.skills || {},
@@ -1245,6 +1277,7 @@ export class PersistentWorldStore {
       territoryCenter: norm.territoryCenter,
       territoryRadius: norm.territoryRadius,
       totalSkillLevels: norm.totalSkillLevels,
+      allianceLevel: norm.allianceLevel,
       hq: norm.hq,
       hq2: norm.hq2,
       construction: norm.construction ?? null,

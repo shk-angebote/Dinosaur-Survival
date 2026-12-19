@@ -20,8 +20,8 @@ export const ALLIANCE_EP_CAP = 10_000_000;
 export type AllianceEpSource = 'donation' | 'research' | 'structure' | 'boss' | 'volcano';
 
 export const ALLIANCE_EP_SOURCES: Record<AllianceEpSource, { unitEp: number; maxPerEvent: number }> = {
-  /** Je Spenden-Paket die Forschungs-XP des Pakets (30 bis 45); mehrere Pakete auf einmal sind erlaubt. */
-  donation: { unitEp: 1, maxPerEvent: 5_000 },
+  /** Je Spende so viele EP wie Beitrags-XP (halbe Ressourcenmenge); eine Spende hat höchstens 50.000 Ressourcen. */
+  donation: { unitEp: 1, maxPerEvent: 25_000 },
   /** Je erforschter Zielstufe einer Allianz-Forschung. */
   research: { unitEp: 200, maxPerEvent: 5_000 },
   /** Je fertig gebautem Allianz-Bauwerk (Hauptquartier, Totem). */

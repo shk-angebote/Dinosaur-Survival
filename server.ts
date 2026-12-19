@@ -105,6 +105,7 @@ import {
   normalizeAllianceServerId,
 } from './src/shared/allianceConfig.ts';
 import { canDonateToAllianceSkill, donationPackCount, startAllianceResearch } from './src/shared/allianceResearch.ts';
+import { addAllianceEp, epForEvent } from './src/shared/allianceLevel.ts';
 import { getPublicGameConfig } from './src/shared/gameConfig.ts';
 import { GiftCodeRegistry } from './src/server/giftCodeRegistry.ts';
 import { createAdminApp } from './src/server/adminApi.ts';
@@ -2489,6 +2490,7 @@ async function startServer() {
       warehouse: createEmptyWarehouse(),
       warehouseCapacity: baseStats.warehouseCapacity,
       warehouseTotalDonated: 0,
+      ep: 0,
       lastWarehouseHarvestAt: nowMs,
       members: [founder],
       skills: {},
@@ -3167,6 +3169,7 @@ async function startServer() {
     alliance.warehouse[resource] = currentStock + donatedAmount;
     alliance.warehouseTotalDonated = (alliance.warehouseTotalDonated || 0) + donatedAmount;
     actor.contributionXp = (actor.contributionXp || 0) + xpEarned;
+    alliance.ep = addAllianceEp(alliance.ep, epForEvent('donation', xpEarned)); // Allianz-Level
 
     const nowMs = Date.now();
     const updated =
@@ -3419,6 +3422,7 @@ async function startServer() {
     // Die Trupps bleiben als Besatzung im fertigen Gebäude, bis sie zurückgerufen werden.
     const garrisonInfo = finishToGarrison(c);
     alliance.construction = null;
+    alliance.ep = addAllianceEp(alliance.ep, epForEvent('structure', 1)); // Allianz-Level: Bauwerk fertig
     if (kind === 'totem') {
       const newTotem: AllianceTotemDTO = {
         totemId: `totem_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 6)}`,

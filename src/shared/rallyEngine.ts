@@ -113,6 +113,8 @@ export interface RallyDTO {
   bossSpawn?: number;
   /** Vulkan-Rally ausgewertet: Verluste, Beute und Besatzung hat der Server schon gebucht. */
   volcanoBooked?: boolean;
+  /** Allianz-EP für den Sieg sind schon gebucht (nur Server). */
+  epBooked?: boolean;
   rallyId: string;
   serverId: string;
   allianceId: string;
