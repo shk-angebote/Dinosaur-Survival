@@ -17572,7 +17572,7 @@ export function initGameRuntime(hooks = {}) {
           st.textContent =
             '#worldMapViewport.wm-preview #worldMapMarkers,#worldMapViewport.wm-preview #worldMarchSvg,#worldMapViewport.wm-preview #wmGhostLayer,' +
             '#worldMapViewport.wm-preview .wm-march-bar,#worldMapViewport.wm-preview .wm-node-info-popup,#worldMapViewport.wm-preview .wm-empty-tile-bar,' +
-            '#worldMapViewport.wm-preview .wm-teleport-bar,#worldMapViewport.wm-preview #btnWmCenterHome{display:none !important}' +
+            '#worldMapViewport.wm-preview .wm-teleport-bar,#worldMapViewport.wm-preview #btnWmCenterHome,#worldMapViewport.wm-preview .wm-minimap{display:none !important}' +
             '#wmPreviewBar{position:absolute;left:8px;right:8px;top:8px;z-index:30;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;' +
             'padding:8px 10px;border-radius:12px;background:rgba(20,16,14,0.92);border:1px solid rgba(245,158,11,0.55);color:#fde68a;font-weight:700;font-size:13px}' +
             '#wmPreviewBar .wm-preview-actions{display:flex;gap:6px}';
