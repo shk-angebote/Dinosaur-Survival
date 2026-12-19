@@ -75,6 +75,7 @@ import { HERO_ROLE } from '../shared/heroRules.ts';
 import { GEAR_MAX_LEVEL, AMETHYST_LARGE_XP, AMETHYST_SMALL_XP, MAX_FODDER_PER_ACTION, gearFodderXp, gearMasteryDodoRequired, gearMasteryGoldRequired, gearReforgeRefund, simulateEnhance, GEAR_SLOT_KEYS, isGearSlot, GEAR_CHEST_UNLOCK_BONFIRE_LEVEL, MAX_CHESTS_PER_OPEN, MAX_GEAR_ITEMS, gearDismantleXp, rollGearItem, type GearItemDTO } from '../shared/gearRules.ts';
 import { MAX_HERO_LEVEL, MAX_HERO_STARS, MAX_SKILL_LEVEL, applyAscend, generalShardItem, heroLevelCost, heroMaxSkillLevel, heroRequiredShards, planAscend, skillUpgradeCost, HERO_ROSTER, createInitialHeroState, isPaidOnlyHero } from '../shared/heroRules.ts';
 import { completeExpeditions, sanitizeExpeditionState, scoutsOut } from './economyExpeditions.ts';
+import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
 import { calcHealing, calcHerbal, graveyardRevivePerTotem, type HerbalId } from '../shared/healRules.ts';
 import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
 import { projectEconomy, type ShadowInputs, type ShadowState } from './economyShadow.ts';
@@ -105,6 +106,8 @@ export const SECOND_BUILD_QUEUE_SAPPHIRE_COST = 1500;
 export const SECOND_BUILD_QUEUE_DURATION_MS = 72 * 60 * 60 * 1000;
 
 export interface CommandContext {
+  /** Allianz-Boni auf Ausbildung und Heilung. Wird vom Server aus der Allianz bestimmt, nie vom Browser. */
+  allianceBonus?: AllianceEconomyBonus;
   /** Nur shield_spy: Schild des ausgespähten Ziels. */
   targetShieldUntil?: number;
   /** Beschleunigung der Bauzeit durch VIP in Prozent (vorläufig vom Browser gemeldet, wird mit M3c Serverwert). */
@@ -661,6 +664,7 @@ function runEconomyCommand(
     if (!isTroopType(type)) return reject(ledger, completed, nowMs, 'invalid_troop', 'Unbekannter Truppentyp.');
     const bLvl = ledger.buildings[type]?.level ?? 0;
     const techs = ledger.inputs.completedTechs;
+    const allianceBonus = sanitizeAllianceBonus(ctx.allianceBonus);
 
     if (command.type === 'troop_train' || command.type === 'troop_upgrade') {
       if (bLvl <= 0) return reject(ledger, completed, nowMs, 'no_barracks', 'Kaserne noch nicht errichtet.');
@@ -675,7 +679,7 @@ function runEconomyCommand(
       if (command.type === 'troop_train') {
         count = Math.min(wanted, getTroopMaxBatchSize(type, bLvl, techs));
         cost = getTroopTrainingCost(type, count, bLvl, techs);
-        const dur = getTroopTrainingDurationSec(type, count, bLvl, techs);
+        const dur = getTroopTrainingDurationSec(type, count, bLvl, techs, allianceBonus.trainingPct);
         job = { troopType: type, count, mode: 'train', toTier: maxTier, startedAt: nowMs, endsAt: nowMs + dur * 1000 };
       } else {
         if (maxTier <= 1) return reject(ledger, completed, nowMs, 'no_upgrade', `Aufwerten erst ab Kaserne Stufe ${TROOP_TIER_LEVELS[1]}.`);
@@ -685,7 +689,7 @@ function runEconomyCommand(
         if (avail <= 0) return reject(ledger, completed, nowMs, 'no_troops_in_tier', 'Keine Soldaten auf dieser Stufe.');
         count = Math.min(wanted, avail, getTroopUpgradeBatchLimit(type, bLvl, techs));
         cost = getTroopUpgradeCost(type, fromTier, maxTier, count, techs);
-        const dur = getTroopUpgradeDurationSec(type, fromTier, maxTier, count, bLvl, techs);
+        const dur = getTroopUpgradeDurationSec(type, fromTier, maxTier, count, bLvl, techs, allianceBonus.trainingPct);
         job = { troopType: type, count, mode: 'upgrade', fromTier, toTier: maxTier, startedAt: nowMs, endsAt: nowMs + dur * 1000 };
       }
       for (const [res, amt] of Object.entries(cost)) {
@@ -793,7 +797,7 @@ function runEconomyCommand(
         total += plan[tk];
       }
       if (total <= 0) return reject(ledger, completed, nowMs, 'no_wounded', 'Keine Verwundeten zum Heilen.');
-      const calc = calcHealing(total, infirmary.level, infirmary.workers, ledger.inputs.completedTechs);
+      const calc = calcHealing(total, infirmary.level, infirmary.workers, ledger.inputs.completedTechs, sanitizeAllianceBonus(ctx.allianceBonus).healingPct);
       for (const [res, amt] of Object.entries(calc.cost)) {
         if ((ledger.resources[res as ResourceKey] ?? 0) + COST_TOLERANCE < amt) {
           return reject(ledger, completed, nowMs, 'cost', 'Nicht genügend Ressourcen.');

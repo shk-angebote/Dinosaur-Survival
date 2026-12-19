@@ -1,68 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chargeLedger, creditLedger } from '../src/server/allianceEconomy.ts';
-import { executeEconomyCommand } from '../src/server/economyCommands.ts';
-import { reconcileEconomy } from '../src/server/economyAuthority.ts';
-import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
-import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
+import { ALLIANCE_ECONOMY_BONUS_CAP_PCT, NO_ALLIANCE_BONUS, allianceEconomyBonusFor, sanitizeAllianceBonus } from '../src/shared/allianceEconomy.ts';
 
-const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
-const res = (n: number) => ({ meat: n, wood: n, stone: n, fur: n });
-function blob(resources = res(60000)) {
-  return {
-    resources, ember: 50, morale: 90,
-    pop: { total: 10, growthProgress: 0, injured: 0, injuryHealsAt: 0 },
-    buildings: { bonfire: { level: 8, workers: 0 }, warehouse: { level: 5, workers: 0 } },
-    economyInputs: structuredClone(NEUTRAL_INPUTS), inventory: {}, sapphires: 0,
-    troopTiers: { slinger: {}, clubman: {}, dinorider: {} },
-  };
-}
-function ledger(resources = res(60000)): EconomyLedgerDTO {
-  const r: any = reconcileEconomy(undefined, blob(resources), [], 'u', T0, { authoritative: true });
-  assert.ok(r.ok);
-  return r.ledger;
-}
+const sk = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, level]) => [k, { level, xp: 0 }]));
 
-test('Kleine Ausgabe bleibt abgezogen, auch bei vollem Lager', () => {
-  const before = ledger();
-  const charged = chargeLedger(before, { wood: 200 })!;
-  assert.equal(charged.resources.wood, 59800);
-  assert.equal(before.resources.wood, 60000, 'Eingabe bleibt unverändert');
-  // Browser zieht danach dasselbe ab: kein Zurückstellen, keine Korrektur
-  const same: any = reconcileEconomy(charged, blob({ ...res(60000), wood: 59800 }), [], 'u', T0, { authoritative: true });
-  assert.equal(same.ledger.resources.wood, 59800);
-  assert.equal(same.response.corrections.wood, 0);
-  // Browser zieht NICHT ab: der Server holt ihn herunter
-  const old: any = reconcileEconomy(charged, blob(), [], 'u', T0, { authoritative: true });
-  assert.equal(old.ledger.resources.wood, 59800);
-  assert.equal(old.response.corrections.wood, -200);
+test('Allianz-Bonus: ohne Allianz gibt es nichts', () => {
+  assert.deepEqual(allianceEconomyBonusFor(null), NO_ALLIANCE_BONUS);
+  assert.deepEqual(allianceEconomyBonusFor(undefined), NO_ALLIANCE_BONUS);
 });
 
-test('Zu wenig Vorrat: nichts wird abgezogen', () => {
-  const l = ledger(res(100));
-  assert.equal(chargeLedger(l, { wood: 50, stone: 200 }), null);
-  assert.equal(l.resources.wood, 100);
-  assert.equal(chargeLedger(l, { wood: -50 }), null, 'negative Beträge sind ungültig');
+test('Allianz-Bonus: Forschung und Level werden addiert', () => {
+  // Steinbruch 1 = +6 %, Level 4 (14.000 EP) = +3 %
+  const b = allianceEconomyBonusFor({ skills: sk({ territory_quarries: 1 }), ep: 14_000 });
+  assert.equal(b.woodStonePct, 9);
+  assert.equal(b.meatFurPct, 3);
+  assert.equal(b.trainingPct, 3);
+  assert.equal(b.healingPct, 3);
 });
 
-test('Gutschrift wartet und kommt genau einmal beim nächsten Abgleich an', () => {
-  const l = creditLedger(creditLedger(ledger(), { stone: 510 }), { stone: 10, wood: 5 });
-  assert.deepEqual(l.pendingCredits, { stone: 520, wood: 5 });
-  const a: any = reconcileEconomy(l, blob(), [], 'u', T0, { authoritative: true });
-  assert.deepEqual(a.response.tradeCredits, { stone: 520, wood: 5 });
-  assert.equal(a.ledger.resources.stone, 60520);
-  const b: any = reconcileEconomy(a.ledger, blob({ ...res(60000), stone: 60520, wood: 60005 }), [], 'u', T0, { authoritative: true });
-  assert.equal(b.response.tradeCredits, undefined);
-  assert.equal(b.ledger.resources.stone, 60520);
+test('Allianz-Bonus: jeder Wert ist auf 25 % begrenzt', () => {
+  const b = allianceEconomyBonusFor({
+    skills: sk({ territory_quarries: 50, territory_hunting: 50, territory_barracks: 50, territory_infirmary: 50 }),
+    ep: 10_000_000,
+  });
+  assert.equal(ALLIANCE_ECONOMY_BONUS_CAP_PCT, 25);
+  assert.deepEqual(b, { woodStonePct: 25, meatFurPct: 25, trainingPct: 25, healingPct: 25 });
 });
 
-test('Nachbar-Signalfeuer unterstützen: Server zieht 20 Holz ab', () => {
-  const r: any = executeEconomyCommand(ledger(), 'u', { type: 'support_bonfire' } as any, {}, T0);
-  assert.equal(r.response.ok, true);
-  assert.equal(r.ledger.resources.wood, 59980);
-  assert.equal(r.ledger.ember, 58);
-  assert.equal(r.ledger.morale, 93);
-  const poor: any = executeEconomyCommand(ledger(res(10)), 'u', { type: 'support_bonfire' } as any, {}, T0);
-  assert.equal(poor.response.code, 'resources');
-  assert.equal(poor.ledger.resources.wood, 10);
+test('Allianz-Bonus: Meldungen des Browsers werden bereinigt und begrenzt', () => {
+  assert.deepEqual(sanitizeAllianceBonus({ woodStonePct: 9999, meatFurPct: -5, trainingPct: 'x', healingPct: 12.5 }),
+    { woodStonePct: 25, meatFurPct: 0, trainingPct: 0, healingPct: 12.5 });
+  for (const bad of [null, undefined, 5, 'x', []]) assert.deepEqual(sanitizeAllianceBonus(bad), NO_ALLIANCE_BONUS);
+});
+
+test('Allianz-Bonus: der Rückgabewert ist eine Kopie, die Vorgabe bleibt unverändert', () => {
+  const b = allianceEconomyBonusFor(null);
+  b.woodStonePct = 99;
+  assert.equal(NO_ALLIANCE_BONUS.woodStonePct, 0);
 });

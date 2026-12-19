@@ -129,6 +129,8 @@ export interface EconomyLedgerDTO {
     vipResProdPct: number;
     volcano: { active: boolean; resourceProdPct: number };
     isVolcanoRuler: boolean;
+    /** Allianz-Boni (Etappe 5), vom Server aus der Allianz bestimmt, höchstens 25 % je Wert. */
+    alliance?: { woodStonePct: number; meatFurPct: number; trainingPct: number; healingPct: number };
   };
   /** Verbrauchte Gutschrift-Kontingente pro Grund-Code im aktuellen Ein-Stunden-Fenster. */
   usage: Record<string, { windowStartMs: number; used: Record<ResourceKey, number>; items?: Record<string, number>; sapphires?: number }>;

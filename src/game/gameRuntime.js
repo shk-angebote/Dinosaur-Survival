@@ -30,6 +30,7 @@ import { fetchWorldZones, fetchWorldPreviewData } from '../services/gameApiClien
 import { buildPreviewPayload } from '../shared/worldPreview';
 import { CAVE_AREAS } from '../shared/caveSpots';
 import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
+import { allianceEconomyBonusFor } from '../shared/allianceEconomy';
 import { getWeatherAt } from '../shared/weather';
 import {
   addClaim,
@@ -1782,6 +1783,11 @@ export function initGameRuntime(hooks = {}) {
           submitting: false
         };
 
+        // Allianz-Boni (Forschung + Level, höchstens 25 %) – dieselbe Regel wie auf dem Server
+        function getAllianceEconomyBonus() {
+          return allianceEconomyBonusFor(getMyAllianceLive());
+        }
+
         function getMyAllianceLive() {
           if (window.DinoMultiplayer && typeof window.DinoMultiplayer.getWorldData === 'function') {
             const wd = window.DinoMultiplayer.getWorldData();
@@ -1944,6 +1950,7 @@ export function initGameRuntime(hooks = {}) {
                 resourceProdPct: Number(volcano.resourceProdPct) || 0,
               },
               isVolcanoRuler: Boolean(isOwnTribeVolcanoRuler()),
+              alliance: getAllianceEconomyBonus(),
             };
           } catch (e) {
             return null;
@@ -5189,7 +5196,7 @@ export function initGameRuntime(hooks = {}) {
 
         function getTroopTrainingDurationSec(troopType, count, bLvl) {
           if (!TROOP_DEFS[troopType]) return 30;
-          return TroopRules.getTroopTrainingDurationSec(troopType, count, bLvl, state.completedTechs);
+          return TroopRules.getTroopTrainingDurationSec(troopType, count, bLvl, state.completedTechs, getAllianceEconomyBonus().trainingPct);
         }
 
         function getMaxAffordableTroopCount(troopType, bLvl) {
@@ -5266,7 +5273,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function getTroopUpgradeDurationSec(troopType, fromTier, toTier, count, bLvl) {
-          return TroopRules.getTroopUpgradeDurationSec(troopType, fromTier, toTier, count, bLvl, state.completedTechs);
+          return TroopRules.getTroopUpgradeDurationSec(troopType, fromTier, toTier, count, bLvl, state.completedTechs, getAllianceEconomyBonus().trainingPct);
         }
 
         function getMaxAffordableUpgradeCount(troopType, fromTier, bLvl) {
@@ -5582,7 +5589,7 @@ export function initGameRuntime(hooks = {}) {
           const inj = state.injuredTroops || { slinger: 0, clubman: 0, dinorider: 0 };
           const total = getTotalInjuredTroops();
           const bState = state.buildings.infirmary || { level: 0, workers: 0 };
-          const calc = HealRules.calcHealing(total, bState.level, bState.workers || 0, state.completedTechs);
+          const calc = HealRules.calcHealing(total, bState.level, bState.workers || 0, state.completedTechs, getAllianceEconomyBonus().healingPct);
           return { total, troops: { slinger: inj.slinger || 0, clubman: inj.clubman || 0, dinorider: inj.dinorider || 0 }, cost: calc.cost, durationSec: calc.durationSec };
         }
 
@@ -5616,7 +5623,7 @@ export function initGameRuntime(hooks = {}) {
               if (!resp.ok) return;
               const healed = (resp.troops && resp.troops.heal && resp.troops.heal.troops) || plan.troops;
               const total = (resp.troops && resp.troops.heal && resp.troops.heal.total) || plan.total;
-              payCost(HealRules.calcHealing(total, infLvl, state.buildings.infirmary.workers || 0, state.completedTechs).cost);
+              payCost(HealRules.calcHealing(total, infLvl, state.buildings.infirmary.workers || 0, state.completedTechs, getAllianceEconomyBonus().healingPct).cost);
               const vinj = state.volcanoInjuredTroops || { slinger: 0, clubman: 0, dinorider: 0 };
               const volcanoTroops = { slinger: 0, clubman: 0, dinorider: 0 };
               state.injuredTroops = state.injuredTroops || { slinger: 0, clubman: 0, dinorider: 0 };
@@ -6221,6 +6228,7 @@ export function initGameRuntime(hooks = {}) {
             getActiveVolcanoAllianceBuffs,
             getVipBonuses,
             isOwnTribeVolcanoRuler,
+            getAllianceBonuses: getAllianceEconomyBonus,
           });
         }
 

@@ -81,7 +81,8 @@ export function getTroopTrainingCost(troopType: TroopType, count: number, bLvl: 
   return out;
 }
 
-export function getTroopTrainingDurationSec(troopType: TroopType, count: number, bLvl: number, completed: readonly string[] = []): number {
+/** `allianceTrainPct`: Allianz-Bonus auf das Ausbildungstempo in Prozent (höchstens 25). */
+export function getTroopTrainingDurationSec(troopType: TroopType, count: number, bLvl: number, completed: readonly string[] = [], allianceTrainPct = 0): number {
   const def = TROOP_RULES[troopType];
   if (!def) return 30;
   const level = Math.max(1, Math.floor(Number(bLvl || 1)));
@@ -90,7 +91,7 @@ export function getTroopTrainingDurationSec(troopType: TroopType, count: number,
   const maxTier = getMaxUnlockedTroopTier(level);
   const tierTimeMult = 1 + (maxTier - 1) * 0.24;
   const levelSpeedDiv = 1 + (level - 1) * 0.04;
-  return Math.max(10, Math.round((qty * def.secPerUnit * tierTimeMult) / levelSpeedDiv / (1 + forResearch(completed).trainSpeed)));
+  return Math.max(10, Math.round((qty * def.secPerUnit * tierTimeMult) / levelSpeedDiv / (1 + forResearch(completed).trainSpeed + Math.max(0, Math.min(25, Number(allianceTrainPct) || 0)) / 100)));
 }
 
 export function getTroopUpgradeBatchLimit(troopType: TroopType, bLvl: number, completed: readonly string[] = []): number {
@@ -112,8 +113,8 @@ export function getTroopUpgradeCost(troopType: TroopType, fromTier: number, toTi
   return out;
 }
 
-export function getTroopUpgradeDurationSec(troopType: TroopType, fromTier: number, toTier: number, count: number, bLvl: number, completed: readonly string[] = []): number {
-  const trainDur = getTroopTrainingDurationSec(troopType, count, bLvl, completed);
+export function getTroopUpgradeDurationSec(troopType: TroopType, fromTier: number, toTier: number, count: number, bLvl: number, completed: readonly string[] = [], allianceTrainPct = 0): number {
+  const trainDur = getTroopTrainingDurationSec(troopType, count, bLvl, completed, allianceTrainPct);
   const tierJump = Math.max(1, toTier - fromTier);
   const factor = Math.min(0.95, 0.55 + (tierJump - 1) * 0.08);
   return Math.max(8, Math.round(trainDur * factor));

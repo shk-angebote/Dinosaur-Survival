@@ -32,6 +32,7 @@ import { extractWorldReport, sanitizeWorld, tickWorld, worldFromReport } from '.
 import { ensureEquipped, adoptLateEquipment, extractHeroesReport, sanitizeHeroes, validateEquipment } from './economyHeroes.ts';
 import { adoptGearStats, extractGearReport, sanitizeGearRegistry } from './economyGear.ts';
 import { extractExpeditionReport, sanitizeExpeditionState } from './economyExpeditions.ts';
+import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
 import { advanceLedger, sanitizeBuildState, sanitizeResearchState, type AdvanceResult } from './economyCommands.ts';
 
 export const RESOURCE_KEYS: readonly ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
@@ -324,6 +325,11 @@ function applyResearchInput(ledger: EconomyLedgerDTO): void {
   if (ledger.research) ledger.inputs.completedTechs = [...ledger.research.completed];
 }
 
+/** Der Server bestimmt den Allianz-Bonus aus der Allianz des Spielers, nie aus der Meldung des Browsers. */
+function applyAllianceInput(ledger: EconomyLedgerDTO, bonus: AllianceEconomyBonus | undefined): void {
+  if (bonus) ledger.inputs.alliance = sanitizeAllianceBonus(bonus);
+}
+
 function applyVipInput(ledger: EconomyLedgerDTO): void {
   if (ledger.vip) ledger.inputs.vipResProdPct = getVipRule(ledger.vip.points).resProdPct;
 }
@@ -357,7 +363,7 @@ export function reconcileEconomy(
   uid: string,
   nowMs: number,
   /** claimsClosed: Der Server bucht alle Belohnungen selbst, Meldungen des Browsers werden abgelehnt. */
-  options: { authoritative: boolean; importMode?: 'open' | 'fresh'; claimsClosed?: boolean }
+  options: { authoritative: boolean; importMode?: 'open' | 'fresh'; claimsClosed?: boolean; allianceBonus?: AllianceEconomyBonus }
 ): ReconcileResult {
   const snap = extractShadowSnapshot(stateBlob);
   if (!snap) return { ok: false, error: 'Ungültige Wirtschaftsdaten.' };
@@ -394,6 +400,7 @@ export function reconcileEconomy(
       applyVipInput(ledger);
       applyResearchInput(ledger);
     }
+    applyAllianceInput(ledger, options.allianceBonus);
     for (const c of claims) ledger.seenClaimIds.push(c.id);
     ledger.seenClaimIds = ledger.seenClaimIds.slice(-MAX_SEEN_CLAIM_IDS);
     return {
@@ -746,6 +753,7 @@ export function reconcileEconomy(
 
   applyVipInput(ledger);
   applyResearchInput(ledger);
+  applyAllianceInput(ledger, options.allianceBonus);
 
   const corrections = zero();
   for (const key of RESOURCE_KEYS) corrections[key] = options.authoritative ? round3(finalRes[key] - reported[key] - debited[key]) : 0;

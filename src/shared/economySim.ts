@@ -36,6 +36,8 @@ export interface EconomyRateInputs {
   getActiveVolcanoAllianceBuffs: () => { active: boolean; resourceProdPct: number };
   getVipBonuses: () => { resProdPct?: number };
   isOwnTribeVolcanoRuler: () => boolean;
+  /** Allianz-Boni (Etappe 5, höchstens 25 %). Fehlt der Eingang, gibt es keinen Bonus. */
+  getAllianceBonuses?: () => { woodStonePct: number; meatFurPct: number };
 }
 
 /** Maximale Bewohnerzahl (Hütten-Ausbau). */
@@ -52,6 +54,7 @@ export function calculateEconomyRates({
   getActiveVolcanoAllianceBuffs,
   getVipBonuses,
   isOwnTribeVolcanoRuler,
+  getAllianceBonuses,
 }: EconomyRateInputs): EconomyRates {
   const ember = state.ember;
   const coldRes = hasTech('tanning') ? 0.5 : 1.0;
@@ -85,6 +88,11 @@ export function calculateEconomyRates({
     (isOwnTribeVolcanoRuler() ? 1.2 : 1.0) + volcanoProdBonus + vipProdBonus;
   const prodMult = (0.5 + (targetMorale / 100) * 0.5) * sovereignProdMult; // 65%..100% + Vulkan-Allianz- & VIP-Buffs
 
+  // Allianz-Boni (Forschung und Level): Holz/Stein und Fleisch/Fell
+  const allianceBonus = getAllianceBonuses ? getAllianceBonuses() : null;
+  const woodStoneMult = 1 + Math.max(0, Number(allianceBonus?.woodStonePct) || 0) / 100;
+  const meatFurMult = 1 + Math.max(0, Number(allianceBonus?.meatFurPct) || 0) / 100;
+
   // Boni aus dem Wirtschaftsbaum (Stufenforschungen und "Reiche Ernte")
   const research = researchBonus(hasTech);
 
@@ -101,6 +109,7 @@ export function calculateEconomyRates({
         flintMult *
         (1 + heroBonus.meat) *
         (1 + research.meat) *
+        meatFurMult *
         prodMult
       : 0;
   const furProd =
@@ -110,6 +119,7 @@ export function calculateEconomyRates({
         flintMult *
         (1 + heroBonus.fur) *
         (1 + research.fur) *
+        meatFurMult *
         prodMult
       : 0;
 
@@ -127,6 +137,7 @@ export function calculateEconomyRates({
         (hasTech('axes') ? 1.25 : 1.0) *
         (1 + heroBonus.wood) *
         (1 + research.wood) *
+        woodStoneMult *
         prodMult
       : 0;
 
@@ -154,6 +165,7 @@ export function calculateEconomyRates({
         (hasTech('wedges') ? 1.25 : 1.0) *
         (1 + heroBonus.stone) *
         (1 + research.stone) *
+        woodStoneMult *
         prodMult
       : 0;
 

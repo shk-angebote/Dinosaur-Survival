@@ -19,6 +19,7 @@ import {
   calculateEconomyRates,
 } from '../shared/economySim.ts';
 import { getWeatherAt } from '../shared/weather.ts';
+import { NO_ALLIANCE_BONUS, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
 
 export const SHADOW_ONLINE_STEP_SEC = 1;
 /** Liegt zwischen zwei Spielständen mehr Zeit als das, gilt der Zeitraum als "offline". */
@@ -35,6 +36,8 @@ export interface ShadowInputs {
   vipResProdPct: number;
   volcano: { active: boolean; resourceProdPct: number };
   isVolcanoRuler: boolean;
+  /** Allianz-Boni (Etappe 5). Der Server setzt sie aus der Allianz des Spielers. */
+  alliance?: AllianceEconomyBonus;
 }
 
 export interface ShadowState {
@@ -52,6 +55,7 @@ export const NEUTRAL_INPUTS: ShadowInputs = {
   vipResProdPct: 0,
   volcano: { active: false, resourceProdPct: 0 },
   isVolcanoRuler: false,
+  alliance: { ...NO_ALLIANCE_BONUS },
 };
 
 function ratesFor(state: any, inputs: ShadowInputs) {
@@ -64,6 +68,7 @@ function ratesFor(state: any, inputs: ShadowInputs) {
     getActiveVolcanoAllianceBuffs: () => inputs.volcano,
     getVipBonuses: () => ({ resProdPct: inputs.vipResProdPct }),
     isOwnTribeVolcanoRuler: () => inputs.isVolcanoRuler,
+    getAllianceBonuses: () => inputs.alliance ?? NO_ALLIANCE_BONUS,
   });
 }
 

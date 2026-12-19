@@ -12,6 +12,7 @@
 import fs from 'fs';
 import path from 'path';
 import { BUILDING_RULES, MAX_LEVEL } from '../shared/buildingRules.ts';
+import { sanitizeAllianceBonus } from '../shared/allianceEconomy.ts';
 import {
   NEUTRAL_INPUTS,
   compareShadow,
@@ -104,6 +105,7 @@ export function extractShadowSnapshot(stateBlob: unknown): { state: ShadowState;
       resourceProdPct: num(volcano.resourceProdPct, 0, 0, 200),
     },
     isVolcanoRuler: raw.isVolcanoRuler === true,
+    alliance: sanitizeAllianceBonus(raw.alliance),
   };
   return { state, inputs: { ...NEUTRAL_INPUTS, ...inputs } };
 }

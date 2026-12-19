@@ -106,6 +106,7 @@ import {
 } from './src/shared/allianceConfig.ts';
 import { canDonateToAllianceSkill, donationPackCount, startAllianceResearch } from './src/shared/allianceResearch.ts';
 import { addAllianceEp, computeAllianceStatsWithLevel, epForEvent } from './src/shared/allianceLevel.ts';
+import { allianceEconomyBonusFor } from './src/shared/allianceEconomy.ts';
 import { getPublicGameConfig } from './src/shared/gameConfig.ts';
 import { GiftCodeRegistry } from './src/server/giftCodeRegistry.ts';
 import { createAdminApp } from './src/server/adminApi.ts';
@@ -888,7 +889,7 @@ async function startServer() {
         body.claims,
         identity.uid,
         nowMs,
-        { authoritative: ECONOMY_AUTHORITY, importMode: importMode(), claimsClosed: true }
+        { authoritative: ECONOMY_AUTHORITY, importMode: importMode(), claimsClosed: true, allianceBonus: allianceEconomyBonusFor(worldStore.getAllianceByUid(identity.uid)) }
       );
       if (!result.ok) {
         res.status(result.code === 'import_rejected' ? 403 : 400).json({ ok: false, error: result.error, code: result.code });
@@ -1034,6 +1035,7 @@ async function startServer() {
           heroResearchPct: Number(body.heroResearchPct) || 0,
           heroMarchPct: heroMarchPct(ledger.heroes),
           volcanoMarchPct,
+          allianceBonus: allianceEconomyBonusFor(worldStore.getAllianceByUid(identity.uid)),
           reserved: troopReservation(identity.uid),
           // Weg zum Rallye-Starter: liegt in der Rallye, nicht im Wirtschaftsbuch
           boostJoin: (marchId: string, pct: number) => {

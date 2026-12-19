@@ -16,6 +16,7 @@ import {
 } from '../../shared/allianceConfig';
 import { allianceResearchDurationMs } from '../../shared/allianceResearch';
 import { useI18n } from '../../shared/i18n';
+import { ALLIANCE_ECONOMY_BONUS_CAP_PCT } from '../../shared/allianceEconomy';
 
 const RESOURCE_KEYS: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 const PACK_MULTIPLIERS = [1, 10, 50];
@@ -217,11 +218,11 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
         </div>
         <div className="ali-bonus-item">
           <span>{t('ali.tree.bonusWoodStone')}</span>
-          <strong className="mono">+{territoryStats.woodStoneBonusPct} %</strong>
+          <strong className="mono">+{Math.min(ALLIANCE_ECONOMY_BONUS_CAP_PCT, territoryStats.woodStoneBonusPct)} %{territoryStats.woodStoneBonusPct > ALLIANCE_ECONOMY_BONUS_CAP_PCT ? ` (${t('ali.tree.capped')})` : ''}</strong>
         </div>
         <div className="ali-bonus-item">
           <span>{t('ali.tree.bonusMeatFur')}</span>
-          <strong className="mono">+{territoryStats.meatFurBonusPct} %</strong>
+          <strong className="mono">+{Math.min(ALLIANCE_ECONOMY_BONUS_CAP_PCT, territoryStats.meatFurBonusPct)} %{territoryStats.meatFurBonusPct > ALLIANCE_ECONOMY_BONUS_CAP_PCT ? ` (${t('ali.tree.capped')})` : ''}</strong>
         </div>
         <div className="ali-bonus-item">
           <span>{t('ali.tree.bonusFirewood')}</span>
@@ -229,11 +230,11 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
         </div>
         <div className="ali-bonus-item">
           <span>{t('ali.tree.bonusTraining')}</span>
-          <strong className="mono">+{territoryStats.trainingBonusPct} %</strong>
+          <strong className="mono">+{Math.min(ALLIANCE_ECONOMY_BONUS_CAP_PCT, territoryStats.trainingBonusPct)} %{territoryStats.trainingBonusPct > ALLIANCE_ECONOMY_BONUS_CAP_PCT ? ` (${t('ali.tree.capped')})` : ''}</strong>
         </div>
         <div className="ali-bonus-item">
           <span>{t('ali.tree.bonusHealing')}</span>
-          <strong className="mono">+{territoryStats.healingBonusPct} %</strong>
+          <strong className="mono">+{Math.min(ALLIANCE_ECONOMY_BONUS_CAP_PCT, territoryStats.healingBonusPct)} %{territoryStats.healingBonusPct > ALLIANCE_ECONOMY_BONUS_CAP_PCT ? ` (${t('ali.tree.capped')})` : ''}</strong>
         </div>
         <div className="ali-bonus-item">
           <span>{t('ali.tree.bonusDefense')}</span>
