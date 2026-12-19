@@ -91,7 +91,9 @@ export function resolvePvp(o: {
   const won = attackerPower * (0.9 + o.rand() * 0.2) >= defenderPower * (0.9 + o.rand() * 0.2);
   const rates = lossRates(won, attackerPower, defenderPower);
   const attackerLost = losses(o.attacker.troops, rates.attacker * o.attacker.lossFactor);
-  const defenderLost = losses(o.defender.troops, rates.defender * o.defender.lossFactor);
+  // Ein schwacher Angreifer kann dem Verteidiger kaum schaden: Verluste wachsen mit dem Kräfteverhältnis (gegen Dauer-Nadelstiche)
+  const impact = Math.min(1, attackerPower / Math.max(1, defenderPower));
+  const defenderLost = losses(o.defender.troops, rates.defender * o.defender.lossFactor * impact);
   const deadShare = pvpDeadShare(attackerPower, defenderPower);
   const attackerFallen: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
   for (const t of TROOP_TYPES) attackerFallen[t] = Math.ceil(attackerLost[t] * deadShare);

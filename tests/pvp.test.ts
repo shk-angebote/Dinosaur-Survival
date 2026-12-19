@@ -108,3 +108,11 @@ test('Gefallene des Angreifers: immer ein Teil, bei klarer Überlegenheit bis 0'
   assert.ok(overwhelming.attackerLost.slinger > 0);
   assert.equal(overwhelming.attackerFallen.slinger, 0);
 });
+
+test('Kleine Angriffe verwunden den Verteidiger kaum (Verlust wächst mit der Stärke des Angreifers)', () => {
+  assert.deepEqual(fight(1, 400).defenderLost, { slinger: 0, clubman: 0, dinorider: 0 }, 'ein einzelner Soldat richtet nichts an');
+  const weak = fight(50, 300).defenderLost.slinger;
+  const strong = fight(250, 300).defenderLost.slinger;
+  assert.ok(weak < strong, 'schwächerer Angreifer, weniger Verwundete');
+  assert.ok(fight(400, 100).defenderLost.slinger >= 16, 'bei Sieg unverändert');
+});

@@ -95,3 +95,7 @@ Etappe 2 (Server), `src/server/structureAttacks.ts`, `structureReports.ts`:
 Etappe 3 (Oberfläche, `gameRuntime.js`): Das Bauwerk-Fenster auf der Weltkarte zeigt für alle die echten HP (mit Reparatur), die Soldaten im Bauwerk und „Inaktiv“. Fremde Bauwerke haben den Knopf „Bauwerk angreifen“ (nur mit Allianz, nur wenn das eigene Gebiet angrenzt); er öffnet dieselbe Helden-/Soldatenwahl wie beim Trupp-Entsenden, mit Marschzeit, und fragt vor dem Verlust des Feuerrings nach. Die Verteidiger-Allianz wird über `GET /api/v1/world/pvp` gewarnt: Jedes Mitglied bekommt den Angriff in `incoming` (mit `structure`), die rote Leiste und der Hinweis erscheinen wie bei Siedlungen.
 
 Etappen: 1 Regeln (fertig) · 2 Server (fertig) · 3 Oberfläche (fertig) · 4 Zweispieler-Test und Feinabstimmung der Zahlen.
+
+## Verluste des Verteidigers (Stand 19.12.2026)
+
+Gefunden im Zweispieler-Test: Selbst ein Angriff mit einem einzelnen Soldaten verwundete den Verteidiger (Mindestverlust von 6 %). Jetzt wird die Verlustquote des Verteidigers mit `min(1, Angreifer-Kraft / Verteidiger-Kraft)` multipliziert (`resolvePvp` in `pvpCombat.ts`). Gleich starke oder stärkere Angreifer wirken wie vorher; Vulkan-Kämpfe sind nicht betroffen.
