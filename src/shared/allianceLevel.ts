@@ -6,7 +6,11 @@
  * Allianz-Forschung ihren Wert behält. Alle Zahlen stehen hier an einer Stelle und sind leicht änderbar.
  * Reine Funktionen: Eingaben bleiben unverändert. Server und Browser benutzen dieselben Regeln.
  */
-import type { AllianceTerritoryStats } from './allianceConfig.ts';
+import {
+  ALLIANCE_WAREHOUSE_BASE_CAPACITY,
+  computeAllianceTerritoryStats,
+  type AllianceTerritoryStats,
+} from './allianceConfig.ts';
 
 export const ALLIANCE_MAX_LEVEL = 10;
 
@@ -117,6 +121,17 @@ export function applyAllianceLevel(stats: AllianceTerritoryStats, level: unknown
     trainingBonusPct: stats.trainingBonusPct + b.memberBonusPct,
     healingBonusPct: stats.healingBonusPct + b.memberBonusPct,
   };
+}
+
+/**
+ * Die endgültigen Allianz-Werte: Forschung plus Level-Boni. Einzige Stelle, die Server und Browser
+ * für Mitglieder-Limit, Lager-Obergrenze und Totem-Limit benutzen.
+ */
+export function computeAllianceStatsWithLevel(
+  skills: Parameters<typeof computeAllianceTerritoryStats>[0],
+  ep: unknown
+): AllianceTerritoryStats {
+  return applyAllianceLevel(computeAllianceTerritoryStats(skills), allianceLevelForEp(ep), ALLIANCE_WAREHOUSE_BASE_CAPACITY);
 }
 
 /**

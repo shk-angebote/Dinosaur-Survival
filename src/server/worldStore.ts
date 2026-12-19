@@ -68,7 +68,7 @@ import {
   sanitizeEmblemSymbol,
 } from '../shared/allianceConfig.ts';
 import { finishDueAllianceResearch } from '../shared/allianceResearch.ts';
-import { addAllianceEp, allianceLevelForEp, epForEvent, startEpForExistingAlliance, type AllianceEpSource } from '../shared/allianceLevel.ts';
+import { addAllianceEp, allianceLevelForEp, computeAllianceStatsWithLevel, epForEvent, startEpForExistingAlliance, type AllianceEpSource } from '../shared/allianceLevel.ts';
 import { getChunkKey, getStaticWorldTileState, TILE_FREE } from '../shared/gameEngine.ts';
 import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs.ts';
 import { createEmptyEconomyState } from './economy.ts';
@@ -1028,17 +1028,19 @@ export class PersistentWorldStore {
     // Abgeschlossene Forschung bringt Allianz-EP (nach Zielstufe)
     const researchEp = researchDone.finished ? epForEvent('research', alliance.activeResearch?.targetLevel ?? 1) : 0;
     alliance = { ...alliance, skills: researchDone.skills, activeResearch: researchDone.activeResearch };
-    const stats = computeAllianceTerritoryStats(alliance.skills);
+    const researchStats = computeAllianceTerritoryStats(alliance.skills);
     // Allianz-EP: bestehende Allianzen ohne Wert starten einmalig mit Start-EP aus ihrer bisherigen Leistung
     const hasEp = typeof alliance.ep === 'number' && Number.isFinite(alliance.ep) && alliance.ep >= 0;
     const baseEp = hasEp
       ? (alliance.ep as number)
       : startEpForExistingAlliance({
           totalDonated: alliance.warehouseTotalDonated,
-          totalSkillLevels: stats.totalSkillLevels,
+          totalSkillLevels: researchStats.totalSkillLevels,
           memberCount: Array.isArray(alliance.members) ? alliance.members.length : 0,
         });
     const ep = addAllianceEp(baseEp, researchEp);
+    // Endgültige Werte: Forschung plus Level-Boni
+    const stats = computeAllianceStatsWithLevel(alliance.skills, ep);
     const members = Array.isArray(alliance.members) ? alliance.members : [];
     // Synchronisiere aktuelle Siedlungswerte (Macht, Signalfeuer, Name) der Mitglieder
     for (const m of members) {
@@ -1433,7 +1435,7 @@ export class PersistentWorldStore {
       const elapsedMs = Math.max(0, nowMs - (node.lastHarvestAt || nowMs));
       if (elapsedMs < 10_000) continue;
 
-      const stats = computeAllianceTerritoryStats(ali.skills);
+      const stats = computeAllianceStatsWithLevel(ali.skills, ali.ep);
       const yieldMult = 1 + stats.allianceNodeYieldBonusPct / 100;
       const effectivePerMin = node.ratePerMin * yieldMult;
       const exactUnits = (elapsedMs / 60_000) * effectivePerMin;

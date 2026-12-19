@@ -2318,6 +2318,7 @@ class DinoMultiplayerBridge {
         territoryCenter: alliance.territoryCenter,
         territoryRadius: alliance.territoryRadius,
         totalSkillLevels: alliance.totalSkillLevels,
+        allianceLevel: alliance.allianceLevel,
         hq: alliance.hq,
         hq2: alliance.hq2 ?? null,
         construction: alliance.construction ?? null,

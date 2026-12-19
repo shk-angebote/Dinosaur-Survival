@@ -38,7 +38,6 @@ import {
   canSetPrioritySkill,
   canSpendAllianceWarehouse,
   canUpgradeAllianceSkill,
-  computeAllianceTerritoryStats,
   createEmptyWarehouse,
   getSkillXpRequiredForNextLevel,
   hasWarehouseResources,
@@ -61,6 +60,7 @@ import { AllianceSkillTreeTab } from './alliance/AllianceSkillTreeTab';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
 import type { RallyDTO, RallyTargetDTO, RallyTroopsDTO } from '../shared/rallyEngine';
 import { useI18n } from '../shared/i18n';
+import { computeAllianceStatsWithLevel } from '../shared/allianceLevel';
 
 const RESOURCE_KEYS: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 
@@ -461,8 +461,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   const myRankMeta = ALLIANCE_RANKS[myRank];
 
   const territoryStats = useMemo(
-    () => computeAllianceTerritoryStats(myAlliance?.skills),
-    [myAlliance?.skills]
+    () => computeAllianceStatsWithLevel(myAlliance?.skills, myAlliance?.ep),
+    [myAlliance?.skills, myAlliance?.ep]
   );
 
   const warehouse = useMemo(

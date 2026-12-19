@@ -105,7 +105,7 @@ import {
   normalizeAllianceServerId,
 } from './src/shared/allianceConfig.ts';
 import { canDonateToAllianceSkill, donationPackCount, startAllianceResearch } from './src/shared/allianceResearch.ts';
-import { addAllianceEp, epForEvent } from './src/shared/allianceLevel.ts';
+import { addAllianceEp, computeAllianceStatsWithLevel, epForEvent } from './src/shared/allianceLevel.ts';
 import { getPublicGameConfig } from './src/shared/gameConfig.ts';
 import { GiftCodeRegistry } from './src/server/giftCodeRegistry.ts';
 import { createAdminApp } from './src/server/adminApi.ts';
@@ -3146,7 +3146,7 @@ async function startServer() {
       return;
     }
 
-    const stats = computeAllianceTerritoryStats(alliance.skills);
+    const stats = computeAllianceStatsWithLevel(alliance.skills, alliance.ep);
     const currentStock = alliance.warehouse?.[resource] || 0;
     const freeSpace = Math.max(0, stats.warehouseCapacity - currentStock);
     if (freeSpace <= 0) {
@@ -3497,7 +3497,7 @@ async function startServer() {
   }
 
   function refundHalf(alliance: AllianceDTO, cost: Record<'meat' | 'wood' | 'stone' | 'fur', number>) {
-    const cap = computeAllianceTerritoryStats(alliance.skills).warehouseCapacity;
+    const cap = computeAllianceStatsWithLevel(alliance.skills, alliance.ep).warehouseCapacity;
     for (const k of ['meat', 'wood', 'stone', 'fur'] as const) alliance.warehouse[k] = Math.min(cap, (alliance.warehouse[k] || 0) + Math.floor(cost[k] * 0.5));
   }
 
@@ -3762,7 +3762,7 @@ async function startServer() {
     }
     const hqKind: 'hq' | 'hq2' = (req.body || {}).kind === 'hq2' ? 'hq2' : 'hq';
     const hqCost = hqKind === 'hq2' ? ALLIANCE_HQ2_BUILD_COST : ALLIANCE_HQ_BUILD_COST;
-    const stats = computeAllianceTerritoryStats(alliance.skills);
+    const stats = computeAllianceStatsWithLevel(alliance.skills, alliance.ep);
     if (!stats.hqUnlocked) {
       res.status(409).json({
         ok: false,
@@ -3871,7 +3871,7 @@ async function startServer() {
     }
 
     const nowMs = Date.now();
-    const stats = computeAllianceTerritoryStats(alliance.skills);
+    const stats = computeAllianceStatsWithLevel(alliance.skills, alliance.ep);
     const cap = stats.warehouseCapacity;
     // Wie bei der Zerstörung verschwindet nur das gewählte Gebäude; Totems bleiben stehen und ruhen, wenn sie keine Verbindung mehr haben.
     const refundCosts = [dismantleKind === 'hq2' ? ALLIANCE_HQ2_BUILD_COST : ALLIANCE_HQ_BUILD_COST];
@@ -3939,7 +3939,7 @@ async function startServer() {
       return;
     }
 
-    const stats = computeAllianceTerritoryStats(alliance.skills);
+    const stats = computeAllianceStatsWithLevel(alliance.skills, alliance.ep);
     if (!stats.totemUnlocked || stats.maxTotems <= 0) {
       res.status(409).json({
         ok: false,
