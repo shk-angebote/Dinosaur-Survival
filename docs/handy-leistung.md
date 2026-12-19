@@ -1,0 +1,34 @@
+# Handy-Leistung: Messung vom 19.12.2026 (Aufgabe 14, Teil 1)
+
+Gemessen wurde am PC (Handy-Fenster 375×812, Pixeldichte 2), gegen den lokalen Server und den fertigen Build `dist/`. **Nicht gemessen** werden konnte die Bildrate: Das Browser-Fenster der Entwicklungsumgebung wird verdeckt nicht gezeichnet (0 Bilder). Echte Bildraten und Speicherverbrauch brauchen ein echtes Handy.
+
+## Messwerte (Fakten)
+
+| Was | Wert |
+|---|---|
+| Spiel-Code (Build) | 4,06 MB, davon 1,2 MB komprimiert übertragen |
+| 3D-Modelle (`public/assets/models`) | 64 Dateien, zusammen 103 MB |
+| Ordner `public` gesamt | 143 MB |
+| Geladen beim Start des Dorfs (Entwicklungsmodus, ohne Code) | 19 Modelle = 13,7 MB, dazu rund 4 MB Bilder |
+| Größte Modelle | Eisdrache 12,8 MB (134.000 Dreiecke), Kaya 5,1 MB (30.000), Dino 4,5 MB, Palme 2,5 MB |
+| Heldenporträts | 10 Bilder, je 0,7 bis 0,9 MB (JPG) |
+| Zeichenfläche auf dem Handy-Fenster | 750×1380 Pixel (Pixeldichte auf höchstens 2 begrenzt) |
+| Texturen mit 2048×2048 Pixeln | 45 von 64 Modellen (keine mit 4096) |
+| Speicher je Textur-Paar eines Dorfgebäudes | rund 26,6 MB auf der Grafikkarte (jedes Gebäude und jede Ausbaustufe hat eigene Texturen) |
+| Palme | 4 Texturen à 2048, rund 85 MB auf der Grafikkarte, für einen Baum |
+| Komprimierung (Draco, Meshopt, KTX2) | keine |
+| Schatten und Kantenglättung | an (außer bei Software-Grafik) |
+
+## Einschätzung (Annahmen, nicht gemessen)
+
+- **Größtes Risiko ist der Grafikspeicher, nicht die Rechenleistung.** Ein ausgebautes Dorf mit etwa 10 verschiedenen Gebäuden und der Palme kommt rechnerisch auf grob 300 bis 400 MB Texturen. Günstige Android-Handys und iPhones mit wenig Speicher beenden Seiten bei zu hohem Verbrauch von selbst.
+- **Erster Start dauert auf Mobilfunk lange.** 13 MB und mehr an Modellen kommen vor dem ersten Dorf. Beim zweiten Start hilft der Zwischenspeicher des Browsers (nicht geprüft, ob der Server dafür richtige Angaben schickt).
+- Der Spiel-Code (1,2 MB komprimiert) ist unkritisch.
+
+## Empfehlung in Etappen
+
+1. **Messanzeige im Spiel** (klein): Mit `?perf=1` in der Adresse zeigt das Spiel Bildrate, Dreiecke, Texturen und Speicher an. Damit misst du auf deinem Handy, und wir sehen echte Zahlen.
+2. **Texturen verkleinern** (größte Wirkung): Dorfgebäude und Palme von 2048 auf 1024 Pixel. Das spart 75 % Grafikspeicher und macht die Dateien deutlich kleiner. Erst ausprobieren, ob es noch gut aussieht.
+3. **Heldenporträts verkleinern**: von rund 0,8 MB auf rund 0,1 MB je Bild (WebP).
+4. **Handy-Qualitätsstufe**: auf kleinen Geräten Schatten aus und Pixeldichte 1,5, wenn die Messung es nötig macht.
+5. Später: Eisdrache (134.000 Dreiecke) vereinfachen, falls er im Spiel vorkommt.
