@@ -19,6 +19,7 @@ import { VOLCANO, buildVillageScenery } from './villageScenery';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { getSettlementSkinById, normalizeSettlementSkinId } from './shared/settlementSkins';
 import { createPaintedEffects, showPaintedColors, skinEffects } from './paintedEffects';
+import { registerPerfRenderer } from './perfOverlay';
 
 export type BuildingId =
   | 'bonfire'
@@ -3102,6 +3103,7 @@ class Village3DController implements Village3DAPI {
     renderer.setPixelRatio(this.isSoftGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    registerPerfRenderer('Dorf', renderer);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
     renderer.shadowMap.enabled = !this.isSoftGl;

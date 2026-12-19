@@ -9,6 +9,7 @@ import {
   loadMarchCreature
 } from './services/marchCreatures';
 import { createPaintedEffects, showPaintedColors, skinEffects } from './paintedEffects';
+import { registerPerfRenderer } from './perfOverlay';
 import { type NestArt, NEST_ART_URL, createNestArtFactory, createPaintedArtFactory } from './worldNestArt';
 import { VILLAGE_ART_SPEC, VILLAGE_ART_URL } from './worldVillageArt';
 import { cloneBonfireModel, loadBonfireTier, villageModelsEnabled, type BonfireModelInstance } from './villageModels';
@@ -1971,6 +1972,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       renderer.setPixelRatio(this.isSoftGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(this.width, this.height, false);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
+      registerPerfRenderer('Weltkarte', renderer);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.12;
       renderer.shadowMap.enabled = false;

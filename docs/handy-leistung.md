@@ -32,3 +32,9 @@ Gemessen wurde am PC (Handy-Fenster 375×812, Pixeldichte 2), gegen den lokalen 
 3. **Heldenporträts verkleinern**: von rund 0,8 MB auf rund 0,1 MB je Bild (WebP).
 4. **Handy-Qualitätsstufe**: auf kleinen Geräten Schatten aus und Pixeldichte 1,5, wenn die Messung es nötig macht.
 5. Später: Eisdrache (134.000 Dreiecke) vereinfachen, falls er im Spiel vorkommt.
+
+## Messanzeige im Spiel (seit 19.12.2026)
+
+`?perf=1` an die Adresse hängen (zum Beispiel `http://<Adresse>/?perf=1`), dann zeigt das Spiel oben links: Bildrate, schlechtestes Bild der letzten Sekunde, je 3D-Ansicht (Dorf, Weltkarte) Zeichenaufrufe, Dreiecke, Texturen, Geometrien, Zeichenfläche, dazu Fenstergröße, Pixeldichte und (nur Chrome/Android) JS-Speicher. `ruht` bedeutet, die Ansicht hat in der letzten halben Sekunde nichts gezeichnet. Der Schalter bleibt im Browser gespeichert; `?perf=0` schaltet ihn aus. Code: `src/perfOverlay.ts`, Tests: `tests/perfOverlay.test.ts`.
+
+Erste Zahl vom PC (Dorf direkt nach dem Start, Signalfeuer Stufe 0): 100 Zeichenaufrufe und rund 529.000 Dreiecke je Bild. Das ist für Handys hoch und sollte auf einem echten Gerät geprüft werden.
