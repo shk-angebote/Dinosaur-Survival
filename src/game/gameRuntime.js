@@ -3015,7 +3015,7 @@ export function initGameRuntime(hooks = {}) {
             arrow.id = 'ringArrowBtn';
             arrow.type = 'button';
             arrow.setAttribute('aria-label', 'Feuerringe');
-            arrow.style.cssText = 'position:fixed;z-index:9000;width:26px;height:16px;padding:0;border:1px solid #f59e0b;border-radius:8px;background:#1b130e;color:#fbbf24;font-size:11px;line-height:14px;cursor:pointer;';
+            arrow.style.cssText = 'position:fixed;z-index:31;width:26px;height:16px;padding:0;border:1px solid #f59e0b;border-radius:8px;background:#1b130e;color:#fbbf24;font-size:11px;line-height:14px;cursor:pointer;';
             arrow.textContent = '▾';
             arrow.addEventListener('click', () => {
               ringMenuOpen = !ringMenuOpen;
@@ -3035,7 +3035,7 @@ export function initGameRuntime(hooks = {}) {
           if (!menu) {
             menu = document.createElement('div');
             menu.id = 'ringMenu';
-            menu.style.cssText = 'position:fixed;z-index:9001;width:min(270px,86vw);max-height:70vh;overflow:auto;padding:12px;border-radius:12px;border:1px solid #f59e0b;background:#1b130e;color:#fde9c8;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.6);';
+            menu.style.cssText = 'position:fixed;z-index:32;width:min(270px,86vw);max-height:70vh;overflow:auto;padding:12px;border-radius:12px;border:1px solid #f59e0b;background:#1b130e;color:#fde9c8;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.6);';
             menu.addEventListener('click', (e) => {
               const use = e.target.closest('[data-ring-use]');
               const buy = e.target.closest('[data-ring-buy]');
