@@ -305,6 +305,7 @@ async function startServer() {
   app.use('/api/v1/market', createRateLimiter({ windowMs: 60_000, max: 60, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   // Trupps an Bauwerken (entsenden, zurückrufen, ausweisen, abbrechen): höchstens 20 Anfragen pro Minute je Spieler
   app.use('/api/v1/alliances/construction', onlyPost(createRateLimiter({ windowMs: 60_000, max: 20, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) })));
+  app.use('/api/v1/avatars/player', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/avatars/chat', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
 
   const server = http.createServer(app);
@@ -1380,6 +1381,18 @@ async function startServer() {
   // 11. Globaler Welt-Chat & Server-Ereignisse (Lesen & authentifiziertes Senden)
   app.get('/api/v1/chat', (_req, res) => {
     res.json({ serverTimeMs: Date.now(), messages: worldStore.chatHistory.slice(-120) });
+  });
+
+  // Profilbild eines Spielers (für die Ansicht dieser Welt von einer anderen Welt aus; nur mit gültigem Zugang)
+  app.get('/api/v1/avatars/player', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Authentifizierung erforderlich.' });
+      return;
+    }
+    const uid = typeof req.query.uid === 'string' ? req.query.uid.slice(0, 80) : '';
+    res.json({ ok: true, avatar: uid && worldStore.settlements.has(uid) ? worldStore.getAvatar(uid) ?? null : null });
   });
 
   // Profilbilder zu den Chat-Nachrichten, die der Anfragende sehen darf (Allianzchat nur der eigene).

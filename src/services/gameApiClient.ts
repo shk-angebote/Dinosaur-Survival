@@ -262,6 +262,11 @@ export async function fetchWorldPreviewData(worldPath: string): Promise<{ state:
   return { state, zones };
 }
 
+/** Profilbild eines Spielers in einer (anderen) Welt. */
+export async function fetchPlayerAvatarAt(worldPath: string, uid: string, bearerToken: string): Promise<{ ok: boolean; avatar: AvatarDTO | null }> {
+  return fetchJson(`${worldsOrigin()}${worldPath}/api/v1/avatars/player?uid=${encodeURIComponent(uid)}`, { method: 'GET' }, bearerToken);
+}
+
 /** Charaktere des Kontos in einer bestimmten Welt. */
 export async function fetchCharactersAt(worldPath: string, bearerToken: string): Promise<{ ok: boolean; characters: CharacterSummaryDTO[] }> {
   return fetchJson(`${worldsOrigin()}${worldPath}/api/v1/characters`, { method: 'GET' }, bearerToken);

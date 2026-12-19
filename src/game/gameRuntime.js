@@ -17702,6 +17702,38 @@ export function initGameRuntime(hooks = {}) {
           applyWorldCamera(600, 600, getWorldMinZoom(vw, vh));
         }
 
+        /** Karte eines Dorfes in der angesehenen Welt: Profilbild, Kampfkraft, Allianz (nur lesen). */
+        function showPreviewPlayerCard(uid) {
+          if (!previewWorld || !previewWorld.data) return;
+          const st = previewWorld.data.state || {};
+          const pl = (st.settlements || []).find((x) => x && String(x.uid) === uid);
+          if (!pl) return;
+          const ali = (st.alliances || []).find((a) => a && Array.isArray(a.memberUids) && a.memberUids.includes(uid));
+          const path = previewWorld.path;
+          const name = String(pl.tribeName || '?');
+          const aliLine = ali ? `[${escapeHtmlMp(ali.tag || '')}] ${escapeHtmlMp(ali.name || '')}` : t('char.world.cardNoAlliance');
+          SoundFX.play('tap');
+          openCenterModal(
+            `<div style="display:flex;gap:12px;align-items:center;margin-bottom:8px;">
+              <div id="wmPreviewAvatar" style="width:64px;height:64px;border-radius:12px;overflow:hidden;background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.5);display:grid;place-items:center;font-size:28px;font-weight:800;color:#fde68a;flex:none;">${escapeHtmlMp(name.slice(0, 1).toUpperCase())}</div>
+              <div><h3 style="margin:0 0 2px;">${escapeHtmlMp(name)}</h3><div style="font-size:12px;color:var(--text-secondary);">${t('char.world.cardLevel', { lvl: Number(pl.bonfireLevel) || 1 })}</div></div>
+            </div>
+            <div class="stat-box"><div class="stat-label">${t('char.world.cardPower')}</div><div class="mono" style="font-size:16px;color:var(--text-primary);">${Math.max(0, Math.floor(Number(pl.power) || 0)).toLocaleString()}</div></div>
+            <div class="stat-box"><div class="stat-label">${t('char.world.cardAlliance')}</div><div style="font-size:14px;color:var(--text-primary);">${aliLine}</div></div>
+            <button class="btn-primary" id="btnCloseCenterModal">${t('char.world.back')}</button>`
+          );
+          if (window.DinoMultiplayer && window.DinoMultiplayer.getWorldPlayerAvatar) {
+            window.DinoMultiplayer.getWorldPlayerAvatar(path, uid).then((av) => {
+              const box = document.getElementById('wmPreviewAvatar');
+              if (!box || !av) return;
+              let src = '';
+              if (av.type === 'upload' && typeof av.src === 'string' && av.src.startsWith('data:image/')) src = av.src;
+              else if (av.type === 'hero' && HERO_PORTRAIT_IMAGES[av.heroId]) src = HERO_PORTRAIT_IMAGES[av.heroId];
+              if (src) box.innerHTML = '<img alt="" style="width:100%;height:100%;object-fit:cover;" src="' + escapeHtmlMp(src) + '">';
+            });
+          }
+        }
+
         function exitWorldPreview() {
           if (!previewWorld) return;
           const saved = previewWorld.savedCam;
@@ -24658,8 +24690,15 @@ export function initGameRuntime(hooks = {}) {
               if (wmViewport.hasPointerCapture(e.pointerId)) wmViewport.releasePointerCapture(e.pointerId);
             } catch (_) {}
 
-            // Ansehen-Modus (andere Welt): nur schauen, nichts antippen
-            if (previewWorld) return;
+            // Ansehen-Modus (andere Welt): nur schauen; ein Dorf antippen zeigt Profilbild, Kampfkraft und Allianz
+            if (previewWorld) {
+              if (!wasMoved && !e.target.closest('#wmPreviewBar') && !e.target.closest('.wm-top-bar') && isWorldMap3DReady()) {
+                const rect = wmViewport.getBoundingClientRect();
+                const pick = window.WorldMap3D.pickEntityAt(e.clientX - rect.left, e.clientY - rect.top);
+                if (pick && pick.kind === 'player') showPreviewPlayerCard(String(pick.id));
+              }
+              return;
+            }
 
             // Tippen auf die Weltkarte im Allianz-Bau-Modus snappt das 25×25-Feld direkt dorthin
             if (

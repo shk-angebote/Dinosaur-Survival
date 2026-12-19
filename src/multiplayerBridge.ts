@@ -67,6 +67,7 @@ import {
   fetchWorldList,
   fetchWorldInfoAt,
   fetchCharactersAt,
+  fetchPlayerAvatarAt,
   isSafeWorldPath,
   worldsOrigin,
   postCreateCharacter,
@@ -554,6 +555,19 @@ class DinoMultiplayerBridge {
         })
     );
     return cards.filter((c): c is WorldCardDTO => c !== null);
+  }
+
+  /** Profilbild eines Spielers einer anderen Welt (für den Ansehen-Modus); null, wenn keines oder nicht erreichbar. */
+  async getWorldPlayerAvatar(worldPath: string, uid: string): Promise<AvatarDTO | null> {
+    if (!isSafeWorldPath(worldPath)) return null;
+    try {
+      const token = await this.getActiveBearerToken();
+      if (!token) return null;
+      const r = await fetchPlayerAvatarAt(worldPath, uid, token);
+      return r.ok ? r.avatar : null;
+    } catch {
+      return null;
+    }
   }
 
   /** Eigenen Stand sichern und in eine andere Welt wechseln (öffnet deren Adresse). */
