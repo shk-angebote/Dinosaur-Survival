@@ -1,0 +1,9 @@
+{
+  "version": "0.1.2",
+  "kind": "hotfix",
+  "date": "2026-12-19",
+  "title": "Hotfix: Patchnotes im Discord",
+  "points": [
+    "Neue Patches und Hotfixes erscheinen jetzt automatisch in den Patchnotes-Kanälen, in allen Sprachen."
+  ]
+}
