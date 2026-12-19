@@ -1,0 +1,11 @@
+{
+  "version": "0.1.1",
+  "kind": "hotfix",
+  "date": "2026-12-19",
+  "title": "Hotfix: Anzeige und PvP-Verluste",
+  "points": [
+    "Der Pfeil für die Feuerringe liegt nicht mehr über Fenstern und Menüs.",
+    "Die Punkte an Inventar und Helden zeigen nicht mehr dauerhaft 99+, sondern die Zahl der offenen Aufgaben.",
+    "Sehr kleine Angriffe verwunden den Verteidiger kaum noch."
+  ]
+}

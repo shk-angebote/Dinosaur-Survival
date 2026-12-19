@@ -1,0 +1,14 @@
+{
+  "version": "0.1.0",
+  "kind": "patch",
+  "date": "2026-12-19",
+  "title": "Alpha 0.1: mehrere Welten, PvP und Allianz-Bauwerke",
+  "points": [
+    "Zwei Welten (Caldera 1 und Caldera 2) mit je zwei unabhängigen Charakteren pro Konto.",
+    "Ansehen-Modus: Die andere Welt lässt sich auf der Weltkarte ansehen (Dörfer, Dinos, Sammelstellen, Bosse, Märsche). Ein Dorf antippen zeigt Profilbild, Kampfkraft und Allianz.",
+    "Spieler können sich gegenseitig angreifen und ausspähen (ab Signalfeuer 6). Verteidiger bekommen eine Warnung und einen Kampfbericht.",
+    "Allianz-Bauwerke (Totem, Hauptstützpunkt, zweites HQ) lassen sich angreifen und reparieren.",
+    "Boss-Dinos können nur per Allianz-Rallye bekämpft werden.",
+    "Die Spielwerte (Ressourcen, Bauen, Truppen, Beute) rechnet jetzt der Server. Das Spiel ist nur noch online spielbar."
+  ]
+}

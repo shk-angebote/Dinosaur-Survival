@@ -36,3 +36,20 @@ Bekannte Grenze: Geht genau die Abgleich-Antwort mit `giftsDelivered` auf dem We
 ## Speicherung
 - Eigene Codes: `data/gift-codes.json` (nicht in Git, bei Sicherungen von `data/` mitnehmen).
 - Reservierte und eingelöste Codes: im Wirtschaftskonto des Spielers (`pendingGifts`, `giftCodes`).
+
+## Patchnotes für den Discord-Bot
+
+Die Notizen liegen als Dateien im Ordner `patchnotes/` (in Git, eine Datei je Veröffentlichung, z. B. `0.1.1.json`). Der Server liest sie nur (`src/server/patchnotes.ts`), der Bot holt sie ab und postet sie.
+
+| Methode und Pfad | Zweck |
+|---|---|
+| `GET /admin/v1/patchnotes` | Alle Einträge, älteste zuerst. Mit `?after=0.1.0` nur die neueren. |
+| `GET /admin/v1/patchnotes/latest` | Neuester Eintrag (404 `no_patchnotes`, wenn es keinen gibt) |
+
+Eintrag: `{ version, kind: "patch" | "hotfix", date: "YYYY-MM-DD", title, points: [..], commit? }`. Texte werden gekürzt (Titel 100, Punkt 300 Zeichen, höchstens 25 Punkte). Kaputte Dateien und doppelte Nummern werden übersprungen.
+
+**Nummerierung:** Neue Ergänzung = Patch (`0.1.0` → `0.2.0`), kleine Anpassung = Hotfix (`0.2.0` → `0.2.1`). Start war `0.1.0`.
+
+**Bot-Ablauf:** Der Bot merkt sich die zuletzt gepostete Nummer selbst und fragt mit `?after=<Nummer>` nach Neuem. Beim ersten Mal ohne `after` abfragen und nur den neuesten Eintrag (`latest`) posten, sonst erscheinen alle alten Einträge. Bei `kind: "hotfix"` als „Hotfix“, bei `patch` als „Patch“ beschriften.
+
+**Neue Notiz:** Nach einem Commit/Push sagt der Auftraggeber „schreib die Patchnotes“. Claude legt `patchnotes/<Nummer>.json` an und committet sie. Neue Notizen erreichen den Bot erst nach dem Update des Servers (`git pull`), ein Neustart ist nicht nötig, die Dateien werden bei jeder Anfrage gelesen.

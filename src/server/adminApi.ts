@@ -10,6 +10,8 @@
  *   POST /admin/v1/gift-codes             neuen Code anlegen
  *   POST /admin/v1/players/lookup         PlayerID prüfen
  *   POST /admin/v1/gift-codes/grant       Code für eine PlayerID gutschreiben
+ *   GET  /admin/v1/patchnotes[?after=0.1.0]   Patchnotes (nur lesen), älteste zuerst
+ *   GET  /admin/v1/patchnotes/latest      neuester Eintrag
  */
 import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
@@ -21,6 +23,7 @@ import {
 } from './giftCodeRegistry.ts';
 import { normalizeGiftCode } from '../shared/giftCodeStore.ts';
 import type { EconomyLedgerDTO, PendingGiftDTO } from '../shared/apiTypes.ts';
+import { loadPatchNotes, patchNotesAfter } from './patchnotes.ts';
 
 export interface AdminApiWorldStore {
   readonly playerSaves: Map<string, { uid: string; tribeName?: string; state?: Record<string, unknown> }>;
@@ -35,6 +38,8 @@ export interface AdminApiDeps {
   token: string;
   registry: GiftCodeRegistry;
   worldStore: AdminApiWorldStore;
+  /** Ordner mit den Patchnotes (Standard: `patchnotes/` im Programmordner). */
+  patchnotesDir?: string;
   now?: () => number;
   log?: (message: string) => void;
 }
@@ -70,6 +75,22 @@ export function createAdminApp(deps: AdminApiDeps): express.Express {
 
   app.get('/admin/v1/health', (_req, res) => {
     res.json({ ok: true, giftCodes: deps.registry.list().length, serverTimeMs: now() });
+  });
+
+  const notesDir = deps.patchnotesDir ?? 'patchnotes';
+  app.get('/admin/v1/patchnotes', (req, res) => {
+    const after = typeof req.query.after === 'string' ? req.query.after : undefined;
+    res.json({ ok: true, notes: patchNotesAfter(loadPatchNotes(notesDir), after) });
+  });
+
+  app.get('/admin/v1/patchnotes/latest', (_req, res) => {
+    const notes = loadPatchNotes(notesDir);
+    const note = notes[notes.length - 1];
+    if (!note) {
+      res.status(404).json({ ok: false, code: 'no_patchnotes', error: 'No patch notes yet.' });
+      return;
+    }
+    res.json({ ok: true, note });
   });
 
   app.get('/admin/v1/gift-codes', (_req, res) => {
