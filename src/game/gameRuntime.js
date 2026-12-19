@@ -26,7 +26,8 @@ import { bossMarchMs, bossTarget } from '../shared/bossRules';
 import { CONSTRUCTION_WORK, advanceConstruction, buildersInside, builderReservation, constructionHp, garrisonInside, progressPct, remainingMs, soldierCount } from '../shared/allianceConstruction';
 import { isAdjacentToAlliance, structureHpMax, structureHpNow } from '../shared/structureSiege';
 import { checkAllianceField, fogHalfSize, isPointOpen, isZoneOpen, zoneOfArea } from '../shared/worldZones';
-import { fetchWorldZones } from '../services/gameApiClient';
+import { fetchWorldZones, fetchWorldPreviewData } from '../services/gameApiClient';
+import { buildPreviewPayload } from '../shared/worldPreview';
 import { CAVE_AREAS } from '../shared/caveSpots';
 import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
 import { getWeatherAt } from '../shared/weather';
@@ -17561,8 +17562,95 @@ export function initGameRuntime(hooks = {}) {
           renderWorldMap();
         }
 
+        // ---- Ansehen-Modus: eine andere Welt nur anschauen (nichts Eigenes, keine Aktionen) ----
+        let previewWorld = null; // { path, name, payload, savedCam, timer }
+
+        function ensurePreviewStyle() {
+          if (document.getElementById('wmPreviewStyle')) return;
+          const st = document.createElement('style');
+          st.id = 'wmPreviewStyle';
+          st.textContent =
+            '#worldMapViewport.wm-preview #worldMapMarkers,#worldMapViewport.wm-preview #worldMarchSvg,#worldMapViewport.wm-preview #wmGhostLayer,' +
+            '#worldMapViewport.wm-preview .wm-march-bar,#worldMapViewport.wm-preview .wm-node-info-popup,#worldMapViewport.wm-preview .wm-empty-tile-bar,' +
+            '#worldMapViewport.wm-preview .wm-teleport-bar,#worldMapViewport.wm-preview #btnWmCenterHome{display:none !important}' +
+            '#wmPreviewBar{position:absolute;left:8px;right:8px;top:8px;z-index:30;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;' +
+            'padding:8px 10px;border-radius:12px;background:rgba(20,16,14,0.92);border:1px solid rgba(245,158,11,0.55);color:#fde68a;font-weight:700;font-size:13px}' +
+            '#wmPreviewBar .wm-preview-actions{display:flex;gap:6px}';
+          document.head.appendChild(st);
+        }
+
+        function refreshPreviewPayload() {
+          if (!previewWorld || !previewWorld.data) return;
+          previewWorld.payload = buildPreviewPayload(previewWorld.data.state, previewWorld.data.zones, gameNow());
+          if (isWorldMap3DReady()) window.WorldMap3D.syncEntities(previewWorld.payload);
+        }
+
+        async function enterWorldPreview(path, name) {
+          if (previewWorld) exitWorldPreview();
+          let data;
+          try {
+            data = await fetchWorldPreviewData(path);
+          } catch {
+            showToast(t('char.world.viewFail'), 'err');
+            return;
+          }
+          closeCenterModal();
+          switchTab('worldmap');
+          const vp = document.getElementById('worldMapViewport');
+          if (!vp) return;
+          ensurePreviewStyle();
+          previewWorld = { path, name, data, payload: null, savedCam: { cx: worldCam.cx, cy: worldCam.cy, zoom: worldCam.zoom }, timer: 0 };
+          vp.classList.add('wm-preview');
+          const bar = document.createElement('div');
+          bar.id = 'wmPreviewBar';
+          bar.innerHTML =
+            `<span>${escapeHtmlMp(t('char.world.viewing', { name }))}</span>` +
+            `<span class="wm-preview-actions"><button class="btn-primary" data-wm-preview-play style="min-height:36px;padding:4px 12px;">${t('char.world.play')}</button>` +
+            `<button class="btn-secondary" data-wm-preview-back style="min-height:36px;padding:4px 12px;">${t('char.world.back')}</button></span>`;
+          vp.appendChild(bar);
+          bar.addEventListener('click', (e) => {
+            const el = e.target.closest('button');
+            if (!el) return;
+            if (el.hasAttribute('data-wm-preview-back')) exitWorldPreview();
+            else if (el.hasAttribute('data-wm-preview-play') && window.DinoMultiplayer) window.DinoMultiplayer.switchWorld(path);
+          });
+          // Karte alle 15 s neu laden, damit man das Geschehen dort live sieht
+          previewWorld.timer = window.setInterval(async () => {
+            if (!previewWorld) return;
+            try {
+              const fresh = await fetchWorldPreviewData(path);
+              if (previewWorld && previewWorld.path === path) {
+                previewWorld.data = fresh;
+                refreshPreviewPayload();
+              }
+            } catch {
+              /* beim nächsten Mal wieder */
+            }
+          }, 15000);
+          refreshPreviewPayload();
+          const { vw, vh } = getWorldViewportSize();
+          applyWorldCamera(600, 600, getWorldMinZoom(vw, vh));
+        }
+
+        function exitWorldPreview() {
+          if (!previewWorld) return;
+          const saved = previewWorld.savedCam;
+          window.clearInterval(previewWorld.timer);
+          previewWorld = null;
+          const vp = document.getElementById('worldMapViewport');
+          if (vp) vp.classList.remove('wm-preview');
+          const bar = document.getElementById('wmPreviewBar');
+          if (bar) bar.remove();
+          applyWorldCamera(saved.cx, saved.cy, saved.zoom);
+          syncWorldMap3DEntities();
+        }
+
         function syncWorldMap3DEntities() {
           if (!isWorldMap3DReady()) return;
+          if (previewWorld) {
+            if (previewWorld.payload) window.WorldMap3D.syncEntities(previewWorld.payload);
+            return;
+          }
           const now = gameNow();
           const home = getHomePos();
           const ownUid = mpWorld.session ? mpWorld.session.uid : null;
@@ -21369,6 +21457,7 @@ export function initGameRuntime(hooks = {}) {
           }
           const valid = ['village', 'worldmap', 'heroes', 'inventory', 'wilderness', 'alliance'];
           if (!valid.includes(tabName)) tabName = 'village';
+          if (previewWorld && tabName !== 'worldmap') exitWorldPreview();
           const lockInfo = getFeatureLockInfo(tabName);
           if (lockInfo.locked) {
             const featureLabel =
@@ -24026,7 +24115,7 @@ export function initGameRuntime(hooks = {}) {
           body.innerHTML = worlds.map((w) => {
             const action = w.current
               ? `<span style="color:#86efac;font-weight:700;">${t('char.world.current')}</span>`
-              : `<button class="btn-secondary" data-world-switch="${escapeHtmlMp(w.path)}">${t('char.world.enter')}</button>`;
+              : `<span style="display:flex;gap:6px;"><button class="btn-secondary" data-world-view="${escapeHtmlMp(w.path)}" data-world-name="${escapeHtmlMp(w.name)}">${t('char.world.view')}</button><button class="btn-secondary" data-world-switch="${escapeHtmlMp(w.path)}">${t('char.world.enter')}</button></span>`;
             return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;"><div><div style="color:var(--text-primary);font-weight:700;">${escapeHtmlMp(w.name)}</div><div>${t('char.world.info', { players: w.players, phase: w.phase })} · ${t('char.world.mine', { n: w.myCharacters })}</div></div>${action}</div>`;
           }).join('');
           box.style.display = '';
@@ -24494,6 +24583,9 @@ export function initGameRuntime(hooks = {}) {
             try {
               if (wmViewport.hasPointerCapture(e.pointerId)) wmViewport.releasePointerCapture(e.pointerId);
             } catch (_) {}
+
+            // Ansehen-Modus (andere Welt): nur schauen, nichts antippen
+            if (previewWorld) return;
 
             // Tippen auf die Weltkarte im Allianz-Bau-Modus snappt das 25×25-Feld direkt dorthin
             if (
@@ -26274,6 +26366,11 @@ export function initGameRuntime(hooks = {}) {
             if (e.target.dataset && e.target.dataset.charSwitch && window.DinoMultiplayer) {
               SoundFX.play('tap');
               window.DinoMultiplayer.switchCharacter(Number(e.target.dataset.charSwitch));
+              return;
+            }
+            if (e.target.dataset && e.target.dataset.worldView !== undefined) {
+              SoundFX.play('tap');
+              enterWorldPreview(e.target.dataset.worldView, e.target.dataset.worldName || '');
               return;
             }
             if (e.target.dataset && e.target.dataset.worldSwitch !== undefined && window.DinoMultiplayer) {

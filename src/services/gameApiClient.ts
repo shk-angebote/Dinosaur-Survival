@@ -252,6 +252,16 @@ export async function fetchWorldInfoAt(worldPath: string): Promise<WorldInfoDTO>
   return fetchJson(`${worldsOrigin()}${worldPath}/api/v1/world/info`);
 }
 
+/** Öffentlicher Zustand einer anderen Welt zum Ansehen (nur lesen, ohne Anmeldung). */
+export async function fetchWorldPreviewData(worldPath: string): Promise<{ state: Record<string, unknown>; zones: Record<string, unknown> | null }> {
+  const base = `${worldsOrigin()}${worldPath}/api/v1/world`;
+  const [state, zones] = await Promise.all([
+    fetchJson<Record<string, unknown>>(`${base}/state`),
+    fetchJson<Record<string, unknown>>(`${base}/zones`).catch(() => null),
+  ]);
+  return { state, zones };
+}
+
 /** Charaktere des Kontos in einer bestimmten Welt. */
 export async function fetchCharactersAt(worldPath: string, bearerToken: string): Promise<{ ok: boolean; characters: CharacterSummaryDTO[] }> {
   return fetchJson(`${worldsOrigin()}${worldPath}/api/v1/characters`, { method: 'GET' }, bearerToken);
