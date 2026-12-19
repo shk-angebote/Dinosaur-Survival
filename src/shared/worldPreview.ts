@@ -4,7 +4,9 @@
  * die die 3D-Weltkarte zeichnet. Es gibt nichts Eigenes: keine eigene Siedlung, keine Märsche, keine Geister.
  */
 import type { WorldMapEntitiesPayload } from '../worldmap3d.ts';
-import { fireLordSettlementSkin } from './volcanoLord.ts';
+import { fireLordMarchSkin, fireLordSettlementSkin } from './volcanoLord.ts';
+
+const GRID = 1200;
 
 const FOOTPRINT_HALF = 3; // Siedlung = 6x6 Felder
 const FIELD_TOTEM = 25;
@@ -17,6 +19,9 @@ export interface PreviewSnapshot {
   alliances?: Loose[];
   allianceNodes?: Loose[];
   volcano?: Loose | null;
+  dynamicSpawns?: Loose[];
+  nodeOccupants?: Loose[];
+  marches?: Loose[];
 }
 
 export interface PreviewZones {
@@ -27,7 +32,12 @@ const isObj = (v: unknown): v is Loose => typeof v === 'object' && v !== null;
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v: unknown, fallback = ''): string => (typeof v === 'string' && v ? v : fallback);
 
-export function buildPreviewPayload(snap: PreviewSnapshot | null | undefined, zones: PreviewZones | null | undefined, now: number): WorldMapEntitiesPayload {
+export interface PreviewOptions {
+  /** Farbe eines Dinos nach Art (Anzeige); ohne Angabe eine Standardfarbe. */
+  accentOf?: (speciesId: string) => string | undefined;
+}
+
+export function buildPreviewPayload(snap: PreviewSnapshot | null | undefined, zones: PreviewZones | null | undefined, now: number, opts: PreviewOptions = {}): WorldMapEntitiesPayload {
   const settlements: WorldMapEntitiesPayload['settlements'] = [];
   for (const raw of snap?.settlements ?? []) {
     if (!isObj(raw)) continue;
@@ -78,15 +88,57 @@ export function buildPreviewPayload(snap: PreviewSnapshot | null | undefined, zo
     allianceNodes.push({ id: str(an.nodeId, `an${allianceNodes.length}`), resource: str(an.resource, 'wood'), wx: tx + 0.5, wy: ty + 0.5, ownerColor: str(an.ownerEmblemColor) || null });
   }
 
+  const occupied = new Set<string>();
+  for (const o of snap?.nodeOccupants ?? []) if (isObj(o) && str(o.nodeId)) occupied.add(str(o.nodeId));
+  const nodes: WorldMapEntitiesPayload['nodes'] = [];
+  const dinos: WorldMapEntitiesPayload['dinos'] = [];
+  for (const sp of snap?.dynamicSpawns ?? []) {
+    if (!isObj(sp)) continue;
+    const id = str(sp.id);
+    const xp = num(sp.xPct);
+    const yp = num(sp.yPct);
+    if (!id || xp === null || yp === null) continue;
+    const wx = (xp / 100) * GRID;
+    const wy = (yp / 100) * GRID;
+    const level = Math.max(1, num(sp.level) ?? 1);
+    if (sp.kind === 'node') {
+      nodes.push({ id, resource: str(sp.resource, 'wood'), level, wx, wy, depleted: (num(sp.remaining) ?? 1) <= 0, activeGather: false, enemyOccupied: occupied.has(id) });
+    } else if (sp.kind === 'dino') {
+      const speciesId = str(sp.speciesId);
+      if (!speciesId) continue;
+      dinos.push({ id, speciesId, level, accent: opts.accentOf?.(speciesId) ?? '#ef4444', wx, wy, respawning: false, activeHunt: sp.busy === true });
+    }
+  }
+
+  const marches: NonNullable<WorldMapEntitiesPayload['marches']> = [];
+  for (const m of snap?.marches ?? []) {
+    if (!isObj(m) || m.status !== 'active') continue;
+    const endsAt = num(m.endsAt);
+    const fx = num(m.fromX), fy = num(m.fromY), tx = num(m.toX), ty = num(m.toY);
+    if (endsAt === null || endsAt <= now || fx === null || fy === null || tx === null || ty === null) continue;
+    const kind = str(m.kind);
+    marches.push({
+      id: `mp:${str(m.marchId, str(m.uid, String(marches.length)))}`,
+      fromWx: (fx / 100) * GRID,
+      fromWy: (fy / 100) * GRID,
+      toWx: (tx / 100) * GRID,
+      toWy: (ty / 100) * GRID,
+      startedAt: num(m.startedAt) ?? now,
+      endsAt,
+      color: kind === 'swarm' ? '#a855f7' : kind === 'rally' ? '#f59e0b' : '#38bdf8',
+      marchSkinId: kind === 'swarm' ? 'red_dragon_swarm' : fireLordMarchSkin((snap?.volcano ?? null) as never, str(m.uid)),
+    });
+  }
+
   const payload: WorldMapEntitiesPayload = {
     settlements,
-    nodes: [],
-    dinos: [],
+    nodes,
+    dinos,
     teleportGhost: { active: false, anchorX: 0, anchorY: 0, valid: false },
     allianceStructures,
     allianceNodes,
     allianceBuildGhost: { active: false, kind: 'hq', cx: 0, cy: 0, fieldSize: FIELD_HQ, valid: false },
-    marches: [],
+    marches,
   };
   const volcano = snap?.volcano;
   if (isObj(volcano)) {

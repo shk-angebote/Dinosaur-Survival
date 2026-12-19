@@ -17628,7 +17628,19 @@ export function initGameRuntime(hooks = {}) {
 
         function refreshPreviewPayload() {
           if (!previewWorld || !previewWorld.data) return;
-          previewWorld.payload = buildPreviewPayload(previewWorld.data.state, previewWorld.data.zones, gameNow());
+          previewWorld.payload = buildPreviewPayload(previewWorld.data.state, previewWorld.data.zones, gameNow(), {
+            accentOf: (id) => {
+              const sp = getDinoSpecies(id);
+              return sp ? sp.accent : undefined;
+            }
+          });
+          // Boss-Dinos der anderen Welt
+          for (const boss of (previewWorld.data.state && previewWorld.data.state.bosses) || []) {
+            const target = boss ? bossTarget(boss) : null;
+            const sp = target ? getDinoSpecies(target.icon) : null;
+            if (!target || !sp) continue;
+            previewWorld.payload.dinos.push({ id: String(boss.id), speciesId: sp.id, level: target.level, accent: '#ef4444', wx: (boss.xPct / 100) * WORLD_GRID_COLS, wy: (boss.yPct / 100) * WORLD_GRID_ROWS, respawning: false, activeHunt: false, boss: true });
+          }
           if (isWorldMap3DReady()) window.WorldMap3D.syncEntities(previewWorld.payload);
         }
 

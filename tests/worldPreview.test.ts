@@ -82,3 +82,45 @@ test('Welt-Vorschau: kaputte Einträge werden übersprungen statt abzustürzen',
   assert.deepEqual(p.settlements.map((s) => s.id), ['ok']);
   assert.equal(p.settlements[0].tribeName.length > 0, true);
 });
+
+test('Welt-Vorschau: Dinos und Sammelstellen aus den Spawns, Besetzung und Leerstand', () => {
+  const p = buildPreviewPayload(
+    {
+      dynamicSpawns: [
+        { kind: 'dino', id: 'd1', xPct: 50, yPct: 25, speciesId: 'raptor', level: 4, busy: true },
+        { kind: 'dino', id: 'd2', xPct: 10, yPct: 10, level: 2 },
+        { kind: 'node', id: 'n1', xPct: 10, yPct: 20, resource: 'stone', level: 3, remaining: 0 },
+        { kind: 'node', id: 'n2', xPct: 30, yPct: 40, resource: 'meat', level: 1, remaining: 50 },
+      ],
+      nodeOccupants: [{ nodeId: 'n2', uid: 'x' }],
+    },
+    null,
+    NOW,
+    { accentOf: (id) => (id === 'raptor' ? '#123' : undefined) }
+  );
+  assert.equal(p.dinos.length, 1); // ohne Art wird übersprungen
+  assert.deepEqual([p.dinos[0].wx, p.dinos[0].wy, p.dinos[0].accent, p.dinos[0].activeHunt, p.dinos[0].level], [600, 300, '#123', true, 4]);
+  const n = Object.fromEntries(p.nodes.map((x) => [x.id, x]));
+  assert.equal(n.n1.depleted, true);
+  assert.equal(n.n1.wx, 120);
+  assert.equal(n.n2.depleted, false);
+  assert.equal(n.n2.enemyOccupied, true);
+  assert.equal(n.n1.enemyOccupied, false);
+});
+
+test('Welt-Vorschau: nur laufende Märsche, Prozent werden zu Feldern', () => {
+  const p = buildPreviewPayload(
+    {
+      marches: [
+        { uid: 'a', marchId: 'm1', kind: 'hunt', status: 'active', fromX: 10, fromY: 20, toX: 50, toY: 60, startedAt: NOW - 1000, endsAt: NOW + 5000 },
+        { uid: 'a', marchId: 'm2', kind: 'rally', status: 'active', fromX: 0, fromY: 0, toX: 1, toY: 1, endsAt: NOW - 1 },
+        { uid: 'a', marchId: 'm3', kind: 'swarm', status: 'done', fromX: 0, fromY: 0, toX: 1, toY: 1, endsAt: NOW + 9 },
+      ],
+    },
+    null,
+    NOW
+  );
+  assert.equal(p.marches?.length, 1);
+  const m = p.marches![0];
+  assert.deepEqual([m.id, m.fromWx, m.fromWy, m.toWx, m.toWy, m.startedAt, m.endsAt, m.color], ['mp:m1', 120, 240, 600, 720, NOW - 1000, NOW + 5000, '#38bdf8']);
+});
