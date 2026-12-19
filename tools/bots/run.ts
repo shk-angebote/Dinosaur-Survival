@@ -1,0 +1,318 @@
+/**
+ * Test-Bots: Spielen wie normale Spieler über dieselben Server-Schnittstellen (kein Browser nötig).
+ * Alle Bots heißen "[Bot] ..." und sind damit als Testspieler erkennbar.
+ *
+ *   npx tsx tools/bots/run.ts --count 4                       (lokaler Server, http://localhost:3000)
+ *   npx tsx tools/bots/run.ts --count 6 --server http://localhost:3000 --tick 10
+ *
+ * Sicherheit:
+ *  - Fremde Server nur mit --allow-remote (ohne diesen Schalter laufen die Bots nur lokal).
+ *  - Höchstens 20 Bots.
+ *  - Notaus: Datei data/bots/STOP anlegen (oder Strg+C). Alle Bots hören sofort auf.
+ *  - Die Konten (Kennung, Anmeldeschlüssel) liegen in data/bots/ und gehören nicht in Git.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { FREE_FINISH_SEC } from '../../src/shared/buildingRules.ts';
+import { NEUTRAL_INPUTS, projectEconomy } from '../../src/server/economyShadow.ts';
+import {
+  BOT_ALLIANCE_MIN_BONFIRE, PERSONALITIES, PERSONALITY_ORDER, botTribeName, chooseBuild, chooseDonation, chooseTraining, planWorkers,
+  type BotView, type Personality, type Resources,
+} from './brain.ts';
+
+// ------------------------------------------------------------ Aufruf
+
+function arg(name: string, fallback: string): string {
+  const i = process.argv.indexOf(`--${name}`);
+  return i >= 0 && process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : fallback;
+}
+const FLAG = (name: string) => process.argv.includes(`--${name}`);
+
+const SERVER = arg('server', 'http://localhost:3000').replace(/\/$/, '');
+const MAX_BOTS = 20;
+const COUNT = Math.max(1, Math.min(MAX_BOTS, Math.floor(Number(arg('count', '3'))) || 3));
+const TICK_MS = Math.max(5, Math.floor(Number(arg('tick', '10'))) || 10) * 1000;
+const IS_LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/.test(SERVER);
+const DATA_DIR = path.resolve('data', 'bots');
+const STOP_FILE = path.join(DATA_DIR, 'STOP');
+const ACCOUNTS_FILE = path.join(DATA_DIR, `accounts-${SERVER.replace(/[^a-z0-9]+/gi, '_')}.json`);
+
+if (!IS_LOCAL && !FLAG('allow-remote')) {
+  console.error(`Abbruch: ${SERVER} ist kein lokaler Server. Die Bots laufen nur lokal, außer du gibst --allow-remote an.`);
+  process.exit(2);
+}
+if (Number(arg('count', '3')) > MAX_BOTS) console.warn(`Hinweis: höchstens ${MAX_BOTS} Bots, es werden ${COUNT} gestartet.`);
+
+// ------------------------------------------------------------ Hilfen
+
+interface SavedBot {
+  resources: Resources; ember: number; morale: number; pop: { total: number; growthProgress: number; injured: number; injuryHealsAt: number };
+  levels: Record<string, number>; tiers: Record<string, Record<number, number>>; inAlliance: boolean;
+}
+interface Account { uid: string; token: string; expiresAtMs: number; recoveryKey: string; settled?: boolean; saved?: SavedBot }
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const stopRequested = () => fs.existsSync(STOP_FILE);
+const log = (name: string, msg: string) => console.log(`${new Date().toLocaleTimeString('de-DE')} ${name.padEnd(22)} ${msg}`);
+
+function loadAccounts(): Record<string, Account> {
+  try { return JSON.parse(fs.readFileSync(ACCOUNTS_FILE, 'utf8')); } catch { return {}; }
+}
+function saveAccounts(a: Record<string, Account>): void {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(a, null, 2));
+}
+
+async function http(pathname: string, token: string | null, body?: unknown): Promise<{ status: number; json: any }> {
+  const res = await fetch(SERVER + pathname, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  let json: any = {};
+  try { json = JSON.parse(text); } catch { json = { ok: false, error: text.slice(0, 120) }; }
+  return { status: res.status, json };
+}
+
+const BUILDING_IDS = ['bonfire', 'lumber', 'quarry', 'hunter', 'hut', 'slinger', 'clubman', 'dinorider', 'hero_cave', 'workshop', 'scout', 'infirmary', 'graveyard', 'marketplace', 'warehouse', 'barricade'];
+
+// ------------------------------------------------------------ ein Bot
+
+class Bot {
+  readonly name: string;
+  readonly personality: Personality;
+  private acct: Account;
+  private resources: Resources = { meat: 100, wood: 160, stone: 50, fur: 35 };
+  private ember = 92;
+  private morale = 100;
+  private pop = { total: 5, growthProgress: 0, injured: 0, injuryHealsAt: 0 };
+  private levels: Record<string, number> = {};
+  private workers: Record<string, number> = {};
+  private tiers: Record<string, Record<number, number>> = { slinger: { 1: 0 }, clubman: { 1: 0 }, dinorider: { 1: 0 } };
+  private slots: { buildingId: string; endsAt: number }[] = [];
+  private secondQueue = false;
+  private lastSimMs = 0;
+  private offsetMs = 0;
+  private initialized = false;
+  private inAlliance = false;
+  private nextAllianceTry = 0;
+  private nextDonation = 0;
+  private lastStatus = '';
+
+  constructor(readonly index: number, acct: Account, private readonly accounts: Record<string, Account>) {
+    this.name = botTribeName(index);
+    this.personality = PERSONALITIES[PERSONALITY_ORDER[index % PERSONALITY_ORDER.length]];
+    this.acct = acct;
+  }
+
+  private now(): number { return Date.now() + this.offsetMs; }
+  get bonfire(): number { return this.levels.bonfire ?? 0; }
+
+  /** Erneuert den Anmeldeschlüssel kurz vor Ablauf (mit dem Wiederherstellungsschlüssel des Gastes). */
+  private async ensureToken(): Promise<boolean> {
+    if (this.acct.token && this.acct.expiresAtMs - Date.now() > 120_000) return true;
+    const r = await http('/api/v1/auth/guest', null, { existingGuestUid: this.acct.uid || undefined, recoveryKey: this.acct.recoveryKey || undefined });
+    if (!r.json.ok) { log(this.name, `Anmeldung fehlgeschlagen: ${r.json.error ?? r.status}`); return false; }
+    this.acct = { ...this.acct, uid: r.json.uid, token: r.json.token, expiresAtMs: r.json.expiresAtMs, recoveryKey: r.json.recoveryKey ?? this.acct.recoveryKey };
+    this.accounts[String(this.index)] = this.acct;
+    saveAccounts(this.accounts);
+    return true;
+  }
+
+  private view(): BotView {
+    const nowMs = this.now();
+    const active = this.slots.filter((s) => s.endsAt > nowMs - 5_000);
+    return {
+      levels: this.levels,
+      resources: this.resources,
+      pop: { total: this.pop.total },
+      buildingNow: active.map((s) => s.buildingId),
+      freeSlot: active.length < (this.secondQueue ? 2 : 1),
+    };
+  }
+
+  private takeServerTime(j: any): void {
+    if (typeof j?.serverTimeMs === 'number') this.offsetMs = j.serverTimeMs - Date.now();
+  }
+
+  /** Übernimmt, was der Server nach einem Abgleich oder Befehl als maßgeblich meldet. */
+  private apply(j: any): void {
+    this.takeServerTime(j);
+    if (j.resources) this.resources = { meat: j.resources.meat, wood: j.resources.wood, stone: j.resources.stone, fur: j.resources.fur };
+    const lv = j.buildingLevels ?? (j.buildings ? Object.fromEntries(Object.entries<any>(j.buildings).map(([k, v]) => [k, v.level])) : null);
+    if (lv) this.levels = { ...this.levels, ...lv };
+    if (j.build) {
+      this.slots = [j.build.slot1, j.build.slot2].filter(Boolean).map((s: any) => ({ buildingId: s.buildingId, endsAt: s.endsAt }));
+      this.secondQueue = Boolean(j.build.secondQueuePermanent) || (j.build.secondQueueUntil ?? 0) > this.now();
+    }
+    if (j.troops?.tiers) this.tiers = j.troops.tiers;
+  }
+
+  private stateReport() {
+    return {
+      resources: this.resources,
+      ember: this.ember,
+      morale: this.morale,
+      pop: this.pop,
+      buildings: Object.fromEntries(BUILDING_IDS.map((b) => [b, { level: this.levels[b] ?? 0, workers: this.workers[b] ?? 0 }])),
+      sapphires: 0, vipPoints: 0, inventory: {}, stamina: 120, completedTechs: [],
+      troopTiers: this.tiers,
+      activeTrainings: { slinger: null, clubman: null, dinorider: null },
+    };
+  }
+
+  private async command(type: string, extra: Record<string, unknown> = {}): Promise<any> {
+    const r = await http('/api/v1/economy/command', this.acct.token, { type, ...extra });
+    if (r.json?.ok) this.apply(r.json);
+    else this.takeServerTime(r.json);
+    return r.json;
+  }
+
+  private async initialize(): Promise<boolean> {
+    if (!(await this.ensureToken())) return false;
+    const s = await http('/api/v1/world/settlement', this.acct.token, { tribeName: this.name });
+    if (!s.json?.ok) { log(this.name, `Dorf konnte nicht gegründet werden: ${s.json?.reason ?? s.json?.error ?? s.status}`); return false; }
+    // Nach einem Neustart mit dem eigenen letzten Stand weiterspielen (nicht mit dem Startstand, sonst gälte der Unterschied als Ausgabe)
+    const sv = this.acct.saved;
+    if (sv) {
+      this.resources = { ...sv.resources }; this.ember = sv.ember; this.morale = sv.morale; this.pop = { ...sv.pop };
+      this.levels = { ...sv.levels }; this.tiers = structuredClone(sv.tiers); this.inAlliance = sv.inAlliance;
+    }
+    this.lastSimMs = Date.now();
+    const sync = await http('/api/v1/economy/sync', this.acct.token, { state: this.stateReport(), claims: [] });
+    if (!sync.json?.ok) { log(this.name, `Erster Abgleich abgelehnt: ${sync.json?.error ?? sync.status}`); return false; }
+    this.apply(sync.json);
+    this.lastSimMs = this.now();
+    this.initialized = true;
+    this.acct.settled = true;
+    this.accounts[String(this.index)] = this.acct;
+    saveAccounts(this.accounts);
+    log(this.name, `bereit (${this.personality.label}), Dorf @ ${s.json.settlement?.tileX ?? '?'},${s.json.settlement?.tileY ?? '?'}`);
+    return true;
+  }
+
+  /** Ein Zug des Bots: simulieren, Arbeiter verteilen, abgleichen, bauen, ausbilden, Allianz. */
+  async tick(): Promise<void> {
+    if (!this.initialized && !(await this.initialize())) return;
+    if (!(await this.ensureToken())) return;
+
+    // 1. Bewohner, Glut und Moral wie im Browser mitrechnen (gleiche gemeinsame Regeln)
+    const nowMs = this.now();
+    if (nowMs > this.lastSimMs) {
+      const shadow = {
+        resources: { ...this.resources }, ember: this.ember, morale: this.morale, pop: { ...this.pop },
+        buildings: Object.fromEntries(BUILDING_IDS.map((b) => [b, { level: this.levels[b] ?? 0, workers: this.workers[b] ?? 0 }])),
+      };
+      try {
+        const p = projectEconomy(shadow as any, { ...NEUTRAL_INPUTS }, this.acct.uid, this.lastSimMs, nowMs);
+        this.ember = p.state.ember;
+        this.morale = p.state.morale;
+        this.pop = { ...p.state.pop };
+      } catch { /* im Zweifel mit den alten Werten weiterspielen */ }
+      this.lastSimMs = nowMs;
+    }
+
+    // 2. Arbeiter verteilen
+    this.workers = planWorkers(this.view(), this.personality);
+
+    // 3. Abgleich mit dem Server
+    const sync = await http('/api/v1/economy/sync', this.acct.token, { state: this.stateReport(), claims: [] });
+    if (!sync.json?.ok) { log(this.name, `Abgleich abgelehnt: ${sync.json?.error ?? sync.status}`); return; }
+    this.apply(sync.json);
+
+    // 4. Kurz vor Schluss kostenlos fertigstellen (wie ein Spieler mit dem Gratis-Abschluss)
+    for (const s of [...this.slots]) {
+      if (s.endsAt - this.now() <= FREE_FINISH_SEC * 1000) {
+        const r = await this.command('build_finish_free', { buildingId: s.buildingId });
+        if (r.ok) log(this.name, `${s.buildingId} fertig (Stufe ${this.levels[s.buildingId] ?? '?'})`);
+      }
+    }
+
+    // 5. Bauen
+    const pick = chooseBuild(this.view(), this.personality);
+    if (pick) {
+      const r = await this.command('build_start', { buildingId: pick });
+      if (r.ok) log(this.name, `baut ${pick} (Stufe ${(this.levels[pick] ?? 0) + 1})`);
+      else if (!['no_slot', 'already_building'].includes(r.code)) log(this.name, `Bau von ${pick} abgelehnt: ${r.code ?? r.error}`);
+    }
+
+    // 6. Truppen ausbilden
+    const train = chooseTraining(this.view(), this.personality);
+    if (train) {
+      const r = await this.command('troop_train', { troopType: train.troopType, count: train.count });
+      if (r.ok) log(this.name, `bildet ${r.trainedCount ?? train.count} ${train.troopType} aus`);
+    }
+
+    // 7. Allianz (ab Signalfeuer 6) und Spenden
+    if (this.bonfire >= BOT_ALLIANCE_MIN_BONFIRE) await this.allianceStep();
+
+    this.acct.saved = { resources: { ...this.resources }, ember: this.ember, morale: this.morale, pop: { ...this.pop }, levels: { ...this.levels }, tiers: structuredClone(this.tiers), inAlliance: this.inAlliance };
+    this.accounts[String(this.index)] = this.acct;
+    saveAccounts(this.accounts);
+
+    const status = `Feuer ${this.bonfire}, Bewohner ${Math.floor(this.pop.total)}, Holz ${Math.floor(this.resources.wood)}`;
+    if (this.slots.length === 0 && status !== this.lastStatus) { log(this.name, `wartet (${status})`); this.lastStatus = status; }
+  }
+
+  private async allianceStep(): Promise<void> {
+    const nowMs = Date.now();
+    if (!this.inAlliance) {
+      if (nowMs < this.nextAllianceTry) return;
+      this.nextAllianceTry = nowMs + 60_000;
+      const mine = await http('/api/v1/alliances/mine', this.acct.token);
+      if (mine.json?.alliance) { this.inAlliance = true; return; }
+      const list = await http('/api/v1/alliances?onlyOpen=1&q=bot-bund&sort=members', this.acct.token);
+      const open = (list.json?.alliances ?? []).find((a: any) => String(a.name).toLowerCase().startsWith('bot-bund'));
+      if (open) {
+        const j = await http('/api/v1/alliances/join', this.acct.token, { allianceId: open.allianceId, tribeName: this.name, bonfireLevel: this.bonfire });
+        if (j.json?.ok) { this.inAlliance = true; log(this.name, `tritt [${open.tag}] ${open.name} bei`); }
+        return;
+      }
+      for (let i = 0; i < 26; i++) {
+        const tag = `BT${String.fromCharCode(65 + ((this.index + i) % 26))}`;
+        const c = await http('/api/v1/alliances/create', this.acct.token, { name: `Bot-Bund ${tag}`, tag, tribeName: this.name, bonfireLevel: this.bonfire, openJoin: true });
+        if (c.json?.ok) { this.inAlliance = true; log(this.name, `gründet [${tag}] Bot-Bund ${tag}`); return; }
+        if (c.status !== 409) { log(this.name, `Allianz-Gründung abgelehnt: ${c.json?.error ?? c.status}`); return; }
+      }
+      return;
+    }
+    if (nowMs < this.nextDonation) return;
+    const d = chooseDonation(this.resources, this.personality);
+    this.nextDonation = nowMs + 90_000;
+    if (!d) return;
+    const r = await http('/api/v1/alliances/warehouse/donate', this.acct.token, { resource: d.resource, amount: d.amount });
+    if (r.json?.ok) {
+      log(this.name, `spendet ${d.amount} ${d.resource}`);
+      // Die Spende hat der Server aus dem Buch genommen: Bestand beim nächsten Abgleich neu holen
+      this.resources = { ...this.resources, [d.resource]: this.resources[d.resource] - d.amount };
+    } else if (r.status === 404) this.inAlliance = false;
+  }
+}
+
+// ------------------------------------------------------------ Hauptprogramm
+
+async function main(): Promise<void> {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (stopRequested()) { console.log(`Die Datei ${STOP_FILE} existiert noch. Lösche sie, wenn die Bots wieder laufen sollen.`); return; }
+  const accounts = loadAccounts();
+  const bots: Bot[] = [];
+  for (let i = 0; i < COUNT; i++) {
+    const acct = accounts[String(i)] ?? { uid: '', token: '', expiresAtMs: 0, recoveryKey: '' };
+    bots.push(new Bot(i, acct, accounts));
+  }
+  console.log(`Starte ${bots.length} Test-Bots auf ${SERVER} (Takt ${TICK_MS / 1000} s). Notaus: Datei ${path.relative(process.cwd(), STOP_FILE)} anlegen oder Strg+C.`);
+  for (const b of bots) console.log(`  ${b.name}  ${b.personality.label}`);
+
+  let running = true;
+  process.on('SIGINT', () => { running = false; });
+  await Promise.all(bots.map(async (bot, i) => {
+    await sleep(i * 700); // nicht alle gleichzeitig
+    while (running && !stopRequested()) {
+      try { await bot.tick(); } catch (e) { log(bot.name, `Fehler: ${(e as Error).message}`); }
+      await sleep(TICK_MS + Math.floor(Math.random() * 1500));
+    }
+  }));
+  console.log(stopRequested() ? 'Notaus-Datei gefunden: Alle Bots sind angehalten.' : 'Bots beendet.');
+}
+
+main().catch((e) => { console.error('Fehler:', e); process.exit(1); });
