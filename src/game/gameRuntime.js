@@ -10962,7 +10962,8 @@ export function initGameRuntime(hooks = {}) {
 
           const inv = state.inventory || {};
           const openableChests = isGearChestUnlocked() ? inv.gearChest || 0 : 0;
-          let heroActionCount = openableChests + getUnreadBattleCount();
+          // Punkt zählt Aufgaben, nicht Stückzahlen: Kisten und ungelesene Berichte je einmal
+          let heroActionCount = (openableChests > 0 ? 1 : 0) + (getUnreadBattleCount() > 0 ? 1 : 0);
           for (const h of HEROES_LIST) {
             const hs = state.heroes && state.heroes[h.id];
             if (!hs) continue;
@@ -10977,16 +10978,18 @@ export function initGameRuntime(hooks = {}) {
           }
           setTabDot('navHeroesHint', heroActionCount);
 
-          const usableInvCount =
-            openableChests +
-            (inv.bones || 0) +
-            (inv.goldenBones || 0) +
-            (inv.crateMeat || 0) +
-            (inv.crateWood || 0) +
-            (inv.crateStone || 0) +
-            (inv.crateFur || 0) +
-            (inv.vipToken100 || 0) +
-            (inv.vipToken500 || 0);
+          // Anzahl der Sorten, die man benutzen kann (nicht die Stückzahl, sonst steht dort immer 99+)
+          const usableInvCount = [
+            openableChests,
+            inv.bones,
+            inv.goldenBones,
+            inv.crateMeat,
+            inv.crateWood,
+            inv.crateStone,
+            inv.crateFur,
+            inv.vipToken100,
+            inv.vipToken500,
+          ].filter((n) => (n || 0) > 0).length;
           setTabDot('navInvHint', usableInvCount);
 
           const readyExps = state.activeExpeditions.filter((e) => e.completed).length;
