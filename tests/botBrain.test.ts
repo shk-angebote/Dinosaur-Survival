@@ -167,3 +167,34 @@ test('Märsche: Obergrenze und Ausdauer werden beachtet', () => {
   assert.equal(canStartMarch(0, 10, false), true);
   assert.equal(canStartMarch(2, 25, true), true);
 });
+
+// ---- PvP
+import { choosePvpTarget, isBotName, pvpSquad, PVP_MIN_SOLDIERS, type MapSettlement } from '../tools/bots/brain.ts';
+
+const me = { uid: 'me', bonfire: 6, personality: 'raider' as const, soldiers: 100 };
+const S = (uid: string, name: string, bf: number, shield = 0): MapSettlement => ({ uid, tribeName: name, bonfireLevel: bf, shieldUntil: shield });
+const NOW = 1_000_000;
+
+test('PvP: Bots greifen nie echte Spieler an', () => {
+  const list = [S('real', 'Echter Spieler', 8), S('real2', 'Bot ohne Klammer', 8), S('b1', '[Bot] Fuchs', 7)];
+  assert.equal(choosePvpTarget(me, list, new Map(), NOW)?.uid, 'b1');
+  assert.equal(choosePvpTarget(me, list.slice(0, 2), new Map(), NOW), null);
+  assert.ok(isBotName('[Bot] X') && !isBotName('Bot X') && !isBotName('x [Bot] '));
+});
+
+test('PvP: nur Angreifer-Bots ab Signalfeuer 6 und genug Soldaten; geschützte, schwache und zuletzt angegriffene Ziele nicht', () => {
+  const list = [S('a', '[Bot] A', 9), S('b', '[Bot] B', 7, NOW + 1), S('c', '[Bot] C', 5), S('d', '[Bot] D', 8), S('me', '[Bot] Ich', 6)];
+  assert.equal(choosePvpTarget({ ...me, personality: 'peaceful' }, list, new Map(), NOW), null);
+  assert.equal(choosePvpTarget({ ...me, personality: 'gatherer' }, list, new Map(), NOW), null);
+  assert.equal(choosePvpTarget({ ...me, bonfire: 5 }, list, new Map(), NOW), null);
+  assert.equal(choosePvpTarget({ ...me, soldiers: PVP_MIN_SOLDIERS - 1 }, list, new Map(), NOW), null);
+  assert.equal(choosePvpTarget(me, list, new Map(), NOW)?.uid, 'd'); // B geschützt, C zu klein, Ich selbst, D schwächer als A
+  assert.equal(choosePvpTarget(me, list, new Map([['d', NOW + 5]]), NOW)?.uid, 'a');
+});
+
+test('PvP-Trupp: nur ein Teil der Soldaten, nie über der Marschgröße', () => {
+  const s = pvpSquad({ slinger: 100, clubman: 50, dinorider: 0 });
+  assert.deepEqual(s, { slinger: 60, clubman: 30, dinorider: 0 });
+  const big = pvpSquad({ slinger: 5000, clubman: 5000, dinorider: 5000 });
+  assert.ok(totalSoldiers(big) <= MARCH_BASE);
+});

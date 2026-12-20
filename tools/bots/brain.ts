@@ -272,3 +272,42 @@ export function chooseGatherTarget(nodes: MapNode[], village: { xPct: number; yP
 export function canStartMarch(marchesOut: number, stamina: number, forHunt: boolean): boolean {
   return marchesOut < MAX_HUNT_MARCHES && (!forHunt || stamina >= DINO_HUNT_STAMINA_COST);
 }
+
+// ------------------------------------------------------------ PvP (Etappe 3, nur Bot gegen Bot)
+
+export interface MapSettlement { uid: string; tribeName: string; bonfireLevel: number; shieldUntil: number }
+export const PVP_MIN_SOLDIERS = 30;
+export const PVP_COOLDOWN_MS = 8 * 60_000;
+export const PVP_SAME_TARGET_MS = 30 * 60_000;
+export const PVP_SQUAD_SHARE = 0.6;
+
+/** Sicherheitsregel: Bots greifen nur andere Bots an, niemals echte Spieler. */
+export const isBotName = (name: string) => name.startsWith(BOT_PREFIX);
+
+/**
+ * Wählt ein Angriffsziel: nur Angreifer-Bots, nur andere Bots (Name mit "[Bot] "), nicht geschützt,
+ * ab Signalfeuer 6 (Anfängerschutz), nicht zuletzt angegriffen. Bevorzugt das schwächste Signalfeuer.
+ */
+export function choosePvpTarget(
+  me: { uid: string; bonfire: number; personality: PersonalityId; soldiers: number },
+  settlements: MapSettlement[],
+  recentTargets: ReadonlyMap<string, number>,
+  nowMs: number
+): MapSettlement | null {
+  if (me.personality !== 'raider' || me.bonfire < BOT_ALLIANCE_MIN_BONFIRE || me.soldiers < PVP_MIN_SOLDIERS) return null;
+  let best: MapSettlement | null = null;
+  for (const s of settlements) {
+    if (s.uid === me.uid || !isBotName(s.tribeName) || s.bonfireLevel < BOT_ALLIANCE_MIN_BONFIRE) continue;
+    if (s.shieldUntil > nowMs || (recentTargets.get(s.uid) ?? 0) > nowMs) continue;
+    if (!best || s.bonfireLevel < best.bonfireLevel) best = s;
+  }
+  return best;
+}
+
+/** Der Angriffstrupp: ein fester Anteil der freien Soldaten, begrenzt durch die Marschgröße. */
+export function pvpSquad(free: TroopCounts): TroopCounts {
+  const squad: TroopCounts = { slinger: 0, clubman: 0, dinorider: 0 };
+  let room = MARCH_BASE;
+  for (const k of TROOP_TYPES) { const n = Math.min(room, Math.floor((free[k] || 0) * PVP_SQUAD_SHARE)); squad[k] = n; room -= n; }
+  return squad;
+}

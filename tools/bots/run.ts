@@ -16,7 +16,7 @@ import path from 'node:path';
 import { FREE_FINISH_SEC } from '../../src/shared/buildingRules.ts';
 import { NEUTRAL_INPUTS, projectEconomy } from '../../src/server/economyShadow.ts';
 import {
-  BOT_ALLIANCE_MIN_BONFIRE, PERSONALITIES, canStartMarch, chooseGatherTarget, chooseHuntTarget, splitSquads, totalSoldiers, type MapDino, type MapNode, type TroopCounts, PERSONALITY_ORDER, botTribeName, chooseBuild, chooseDonation, chooseTraining, planWorkers,
+  BOT_ALLIANCE_MIN_BONFIRE, PERSONALITIES, canStartMarch, choosePvpTarget, pvpSquad, PVP_COOLDOWN_MS, PVP_SAME_TARGET_MS, type MapSettlement, chooseGatherTarget, chooseHuntTarget, splitSquads, totalSoldiers, type MapDino, type MapNode, type TroopCounts, PERSONALITY_ORDER, botTribeName, chooseBuild, chooseDonation, chooseTraining, planWorkers,
   type BotView, type Personality, type Resources,
 } from './brain.ts';
 
@@ -103,8 +103,16 @@ class Bot {
   private lastStatus = '';
   private world: { stamina: number; hunts: any[]; gathers: any[] } = { stamina: 0, hunts: [], gathers: [] };
   private village = { xPct: 50, yPct: 50 };
-  private map: { dinos: MapDino[]; nodes: MapNode[]; taken: Set<string>; at: number } = { dinos: [], nodes: [], taken: new Set(), at: 0 };
+  private map: { settlements: MapSettlement[]; dinos: MapDino[]; nodes: MapNode[]; taken: Set<string>; at: number } = { settlements: [], dinos: [], nodes: [], taken: new Set(), at: 0 };
   private marchSeq = 0;
+  private pvpAway: { troops: TroopCounts; until: number }[] = []; // Angriffstrupps unterwegs (zählen nicht als frei)
+  private reportedBonfire = 1;
+  private heroes = new Set<string>();
+  private bones = 0;
+  private nextBone = 0;
+  private nextAttack = 0;
+  private attacked = new Map<string, number>();
+  private attackCount = 0;
   private lockedUntil = new Map<string, number>(); // Ziele im Nebel: erst in 10 Minuten wieder versuchen
   private gathered = 0;
 
@@ -155,6 +163,7 @@ class Bot {
       this.secondQueue = Boolean(j.build.secondQueuePermanent) || (j.build.secondQueueUntil ?? 0) > this.now();
     }
     if (j.troops?.tiers) this.tiers = j.troops.tiers;
+    if (j.inventory && typeof j.inventory === 'object') this.bones = Number(j.inventory.bones) || 0;
     if (j.world) this.world = { stamina: j.world.stamina ?? 0, hunts: j.world.hunts ?? [], gathers: j.world.gathers ?? [] };
   }
 
@@ -165,7 +174,7 @@ class Bot {
       morale: this.morale,
       pop: this.pop,
       buildings: Object.fromEntries(BUILDING_IDS.map((b) => [b, { level: this.levels[b] ?? 0, workers: this.workers[b] ?? 0 }])),
-      heroes: {}, sapphires: 0, vipPoints: 0, inventory: {}, stamina: 120, completedTechs: [],
+      heroes: {}, heroCaveFreeAt: 0, sapphires: 0, vipPoints: 0, inventory: {}, stamina: 120, completedTechs: [],
       troopTiers: this.tiers,
       activeTrainings: { slinger: null, clubman: null, dinorider: null },
     };
@@ -184,7 +193,7 @@ class Bot {
     if (!s.json?.ok) { log(this.name, `Dorf konnte nicht gegründet werden: ${s.json?.reason ?? s.json?.error ?? s.status}`); return false; }
     // Nach einem Neustart mit dem eigenen letzten Stand weiterspielen (nicht mit dem Startstand, sonst gälte der Unterschied als Ausgabe)
     if (DEV_START && !this.acct.saved) {
-      this.levels = { bonfire: 6, hut: 6, lumber: 4, hunter: 4, quarry: 4, slinger: 3, clubman: 3, marketplace: 1, warehouse: 2 };
+      this.levels = { bonfire: 6, hut: 6, lumber: 4, hunter: 4, quarry: 4, slinger: 3, clubman: 3, marketplace: 1, warehouse: 2, hero_cave: 2 };
       this.resources = { meat: 3000, wood: 3000, stone: 3000, fur: 3000 };
       this.pop = { total: 40, growthProgress: 0, injured: 0, injuryHealsAt: 0 };
       this.tiers = { slinger: { 1: 80 }, clubman: { 1: 40 }, dinorider: { 1: 0 } };
@@ -200,6 +209,7 @@ class Bot {
     this.apply(sync.json);
     this.lastSimMs = this.now();
     this.initialized = true;
+    if (this.bonfire > 1) { const u = await http('/api/v1/world/settlement', this.acct.token, { tribeName: this.name, bonfireLevel: this.bonfire }); if (u.json?.ok) this.reportedBonfire = this.bonfire; }
     this.acct.settled = true;
     this.accounts[String(this.index)] = this.acct;
     saveAccounts(this.accounts);
@@ -261,8 +271,16 @@ class Bot {
       if (r.ok) log(this.name, `bildet ${r.trainedCount ?? train.count} ${train.troopType} aus`);
     }
 
+    // 6a. Das Dorf meldet sein Signalfeuer (wie der Browser), sonst gilt es für andere als Anfänger
+    if (this.bonfire !== this.reportedBonfire) {
+      const u = await http('/api/v1/world/settlement', this.acct.token, { tribeName: this.name, bonfireLevel: this.bonfire });
+      if (u.json?.ok) this.reportedBonfire = this.bonfire;
+    }
+
     // 6b. Märsche: Beute abholen, Sammeln und Jagen
+    await this.heroStep();
     await this.marchStep();
+    await this.pvpStep();
 
     // 7. Allianz (ab Signalfeuer 6) und Spenden
     if (this.bonfire >= BOT_ALLIANCE_MIN_BONFIRE) await this.allianceStep();
@@ -278,7 +296,9 @@ class Bot {
   private freeSoldiers(): TroopCounts {
     const free: TroopCounts = { slinger: 0, clubman: 0, dinorider: 0 };
     for (const k of Object.keys(free) as (keyof TroopCounts)[]) free[k] = Object.values(this.tiers[k] ?? {}).reduce((a, b) => a + (Number(b) || 0), 0);
-    for (const j of [...this.world.hunts, ...this.world.gathers]) for (const k of Object.keys(free) as (keyof TroopCounts)[]) free[k] = Math.max(0, free[k] - (j.troops?.[k] ?? 0));
+    const nowMs = this.now();
+    this.pvpAway = this.pvpAway.filter((a) => a.until > nowMs);
+    for (const j of [...this.world.hunts, ...this.world.gathers, ...this.pvpAway.map((a) => ({ troops: a.troops }))]) for (const k of Object.keys(free) as (keyof TroopCounts)[]) free[k] = Math.max(0, free[k] - (j.troops?.[k] ?? 0));
     return free;
   }
 
@@ -290,7 +310,49 @@ class Bot {
     const sp: any[] = r.json.dynamicSpawns;
     this.map.dinos = sp.filter((d) => d.kind === 'dino').map((d) => ({ id: d.id, speciesId: d.speciesId, level: d.level, xPct: d.xPct, yPct: d.yPct, busy: Boolean(d.busy) }));
     this.map.nodes = sp.filter((d) => d.kind === 'node').map((d) => ({ id: d.id, resource: d.resource, remaining: d.remaining, xPct: d.xPct, yPct: d.yPct }));
+    this.map.settlements = (r.json.settlements ?? []).map((x: any) => ({ uid: String(x.uid), tribeName: String(x.tribeName ?? ''), bonfireLevel: Number(x.bonfireLevel) || 0, shieldUntil: Number(x.shieldUntil) || 0 }));
     this.map.taken = new Set((r.json.nodeOccupants ?? []).map((o: any) => String(o.nodeId ?? o.id ?? '')));
+  }
+
+  /** Heldenhöhle: Gratis-Knochen holen und beschwören (Helden helfen beim Sammeln). */
+  private async heroStep(): Promise<void> {
+    if ((this.levels.hero_cave ?? 0) < 1) return;
+    const nowMs = Date.now();
+    if (nowMs >= this.nextBone) {
+      this.nextBone = nowMs + 5 * 60_000;
+      const r = await this.command('cave_free_bone');
+      if (r.ok) this.bones += 1;
+      else if (!['cooldown'].includes(r.code)) log(this.name, `Gratis-Knochen abgelehnt: ${r.code ?? r.error}`);
+    }
+    if (this.bones >= 1) {
+      const r = await this.command('cave_summon', { banner: 'normal', count: 1 });
+      if (r.ok) {
+        this.bones = Math.max(0, this.bones - 1);
+        for (const x of r.summonResults ?? []) if (x.kind === 'hero') { if (!this.heroes.has(x.heroId)) log(this.name, `neuer Held: ${x.heroId}`); this.heroes.add(x.heroId); }
+      }
+    }
+  }
+
+  private freeHeroIds(max: number): string[] {
+    const away = new Set([...this.world.hunts, ...this.world.gathers].flatMap((j) => j.heroIds ?? []));
+    return [...this.heroes].filter((h) => !away.has(h)).slice(0, max);
+  }
+
+  /** Angriff auf einen anderen Bot (nur Angreifer-Bots; echte Spieler sind ausgeschlossen). */
+  private async pvpStep(): Promise<void> {
+    if (this.personality.id !== 'raider' || Date.now() < this.nextAttack) return;
+    const free = this.freeSoldiers();
+    const out = this.world.hunts.length + this.world.gathers.length;
+    if (!canStartMarch(out, this.world.stamina, false)) return;
+    await this.refreshMap();
+    const target = choosePvpTarget({ uid: this.acct.uid, bonfire: this.bonfire, personality: this.personality.id, soldiers: totalSoldiers(free) }, this.map.settlements, this.attacked, Date.now());
+    if (!target) return;
+    this.nextAttack = Date.now() + PVP_COOLDOWN_MS;
+    this.attacked.set(target.uid, Date.now() + PVP_SAME_TARGET_MS);
+    const squad = pvpSquad(free);
+    const r = await http('/api/v1/world/pvp/attack', this.acct.token, { targetUid: target.uid, heroIds: [], troops: squad, acceptShieldLoss: true });
+    if (r.json?.ok) { this.attackCount++; this.pvpAway.push({ troops: squad, until: Number(r.json.attack?.returnsAt) || this.now() + 10 * 60_000 }); log(this.name, `greift ${target.tribeName} an mit ${totalSoldiers(squad)} Soldaten`); }
+    else log(this.name, `Angriff auf ${target.tribeName} abgelehnt: ${r.json?.code ?? r.json?.error ?? r.status}`);
   }
 
   private async marchStep(): Promise<void> {
@@ -309,6 +371,8 @@ class Bot {
       }
     }
     const free = this.freeSoldiers();
+    // Angreifer-Bots behalten die Hälfte ihrer Soldaten für Angriffe zu Hause
+    if (this.personality.id === 'raider' && this.bonfire >= BOT_ALLIANCE_MIN_BONFIRE) for (const k of Object.keys(free) as (keyof TroopCounts)[]) free[k] = Math.floor(free[k] * 0.4);
     if (totalSoldiers(free) === 0) return;
     await this.refreshMap();
     const out = this.world.hunts.length + this.world.gathers.length;
@@ -323,7 +387,7 @@ class Bot {
     const huntTarget = huntProbe && totalSoldiers(hunt) > 0 ? chooseHuntTarget(this.map.dinos, this.village, hunt, personality) : null;
     if (gatherProbe && totalSoldiers(gather) > 0) {
       const id = `bot${this.index}_${Date.now().toString(36)}${this.marchSeq++}`;
-      const r = await this.command('gather_start', { expeditionId: id, targetId: gatherProbe.id, itemIds: [], huntTroops: gather, travelSec: 20 });
+      const r = await this.command('gather_start', { expeditionId: id, targetId: gatherProbe.id, itemIds: this.freeHeroIds(1), huntTroops: gather, travelSec: 20 });
       if (r.ok) { log(this.name, `schickt ${totalSoldiers(gather)} Soldaten zum Sammeln (${gatherProbe.resource})`); this.map.nodes = this.map.nodes.filter((n) => n.id !== gatherProbe.id); }
       else if (!['busy', 'stamina', 'node_empty', 'locked', 'node_own_busy'].includes(r.code)) log(this.name, `Sammeln abgelehnt: ${r.code ?? r.error}`);
       else if (r.code === 'node_empty') this.map.nodes = this.map.nodes.filter((n) => n.id !== gatherProbe.id);
@@ -339,6 +403,7 @@ class Bot {
 
   private async allianceStep(): Promise<void> {
     const nowMs = Date.now();
+    if (this.personality.id === 'raider') return;
     if (!this.inAlliance) {
       if (nowMs < this.nextAllianceTry) return;
       this.nextAllianceTry = nowMs + 60_000;

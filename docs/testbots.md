@@ -2,7 +2,7 @@
 
 Test-Bots spielen wie normale Spieler über die Server-Schnittstellen (kein Browser). Sie heißen immer `[Bot] ...` und sind damit als Testspieler erkennbar. Der Server prüft jeden Befehl selbst, Bots können also nichts, was Spieler nicht auch könnten.
 
-**Stand (Etappe 2, nur lokal):** Gast-Konto, Dorf gründen, Arbeiter verteilen, Bauen (mit Gratis-Abschluss kurz vor Schluss), Truppen ausbilden, Allianz gründen/beitreten (ab Signalfeuer 6, nur Bot-Bünde `Bot-Bund BT?`) und ins Allianz-Lager spenden. Seit Etappe 2b auch Sammeln. **Noch nicht:** Jagd (braucht Helden), Expeditionen, PvP, Rallyes.
+**Stand (Etappe 2, nur lokal):** Gast-Konto, Dorf gründen, Arbeiter verteilen, Bauen (mit Gratis-Abschluss kurz vor Schluss), Truppen ausbilden, Allianz gründen/beitreten (ab Signalfeuer 6, nur Bot-Bünde `Bot-Bund BT?`) und ins Allianz-Lager spenden. Seit Etappe 2b auch Sammeln, seit Etappe 3 Helden (Gratis-Knochen, Beschwörung) und PvP zwischen Bots. **Noch nicht:** Jagd (Helden werden noch nicht in Jagdtrupps eingesetzt), Expeditionen, Rallyes.
 
 ## Starten (Windows, Ordner des Spiels, Server muss laufen)
 
@@ -35,3 +35,11 @@ Friedlich, Sammler, Angreifer (reihum). Sie unterscheiden sich in Bau-Vorlieben,
 ```powershell
 npx tsx tools/bots/run.ts --count 3 --first 20 --dev-start
 ```
+
+## Etappe 3: Helden und PvP
+
+- **Helden:** Mit Heldenhöhle holen die Bots den Gratis-Knochen (alle 5 Minuten versucht, der Server hat seinen eigenen Wartezeit-Takt) und beschwören. Ein freier Held begleitet den Sammeltrupp.
+- **PvP nur Bot gegen Bot:** Nur Angreifer-Bots greifen an, ab Signalfeuer 6 und mit mindestens 30 Soldaten, höchstens alle 8 Minuten, dasselbe Ziel frühestens nach 30 Minuten. Ziele sind nur Dörfer mit dem Namen „[Bot] …“ (im Gehirn und im Test abgesichert), nie echte Spieler. Das Schwächste (niedrigstes Signalfeuer) wird bevorzugt. Der Server wendet alle echten Regeln an (Anfängerschutz, Feuerwall, Allianz-Tabu).
+- Angreifer-Bots treten keiner Allianz bei (sonst wären die Bot-Bünde für sie tabu) und behalten 60 % ihrer Soldaten für Angriffe zu Hause.
+- Die Bots melden ihr Signalfeuer an den Server wie der Browser; ohne das würden sie als Anfänger gelten.
+- **Rallyes** (Boss-Dinos mit Allianz) sind noch nicht umgesetzt.
