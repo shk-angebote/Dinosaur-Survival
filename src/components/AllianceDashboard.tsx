@@ -52,6 +52,7 @@ import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs';
 import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
 import { useTabSwipe } from '../hooks/useTabSwipe';
 import { RallyPanel } from './RallyPanel';
+import { DodoEventCard } from './alliance/DodoEventCard';
 import { AllianceEmblem, EmblemPicker } from './alliance/AllianceEmblem';
 import { PlayerAvatar, VipBadge, useChatAvatars } from './PlayerAvatar';
 import { AllianceMembersTab } from './alliance/AllianceMembersTab';
@@ -382,6 +383,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     cancelConstruction,
     dismantleAllianceTotem,
     upgradeAllianceNest,
+    startAllianceDodo,
     createAllianceTradePost,
     acceptAllianceTradePost,
     cancelAllianceTradePost,
@@ -1232,6 +1234,13 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     const res = await upgradeAllianceNest();
     setBusyKey(null);
     setFeedback(res.ok ? { kind: 'ok', text: 'Dodonest ausgebaut.' } : { kind: 'err', text: res.error || 'Das Dodonest konnte nicht ausgebaut werden.' });
+  };
+
+  const handleStartDodo = async () => {
+    setBusyKey('start-dodo');
+    const res = await startAllianceDodo();
+    setBusyKey(null);
+    setFeedback(res.ok ? { kind: 'ok', text: 'Die Dodo-Jagd läuft.' } : { kind: 'err', text: res.error || 'Die Dodo-Jagd konnte nicht gestartet werden.' });
   };
 
   const handleDismantleTotem = async (totemId: string) => {
@@ -2356,6 +2365,18 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
               {/* ==================== TAB: ALLIANZ-RALLIES ==================== */}
               {myAlliance && activeTab === 'rallies' && (
                 <div className="ali-section-body" style={{ padding: '4px 0 18px' }}>
+                  <DodoEventCard
+                    alliance={myAlliance}
+                    myUid={session.uid}
+                    myRank={myRank}
+                    nowMs={rallyNowMs}
+                    busy={busyKey === 'start-dodo'}
+                    rallies={rallies}
+                    getTroopSnapshot={getRallyTroopSnapshot}
+                    onStart={handleStartDodo}
+                    onJumpToTile={onJumpToTile}
+                    onStartRally={onStartRally}
+                  />
                   <RallyPanel
                     rallies={rallies}
                     playerId={session.uid}

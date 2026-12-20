@@ -875,6 +875,12 @@ export async function postAllianceNestUpgrade(
   return fetchStructuredJson('/api/v1/alliances/nest/upgrade', { method: 'POST', body: JSON.stringify({}) }, bearerToken);
 }
 
+export async function postAllianceDodoStart(
+  bearerToken: string
+): Promise<ApiStructuredResult & { alliance?: AllianceDTO; serverTimeMs?: number }> {
+  return fetchStructuredJson('/api/v1/alliances/dodo/start', { method: 'POST', body: JSON.stringify({}) }, bearerToken);
+}
+
 export async function postAllianceTotemDismantle(
   payload: { totemId: string },
   bearerToken: string

@@ -67,7 +67,7 @@ export function recordDodoDamage(s: DodoStateDTO, uid: string, damage: number): 
 
 export function dodoTarget(allianceId: string, level: number, nest: { tileX: number; tileY: number }): RallyTargetDTO {
   return {
-    targetId: `dodo:${allianceId}`,
+    targetId: `dodo_${allianceId}`,
     targetName: 'Dodo',
     type: 'dodo',
     icon: 'dodo',
@@ -195,4 +195,30 @@ export function settleDodo(
   }
   const level = allianceReached ? Math.min(s.level + 1, dodoMaxLevel(nest?.level ?? 1)) : s.level;
   return { players, total, allianceReached, allianceResources, ep: allianceReached ? epForEvent('dodo', 1) : 0, state: { ...s, level, settled: true } };
+}
+
+/** Wo die Allianz gerade steht, für die Anzeige: kein Nest, bereit, läuft (Restzeit) oder Wartezeit (Restzeit). */
+export function dodoPhase(
+  a: { nest?: { level: number } | null; dodo?: DodoStateDTO | null },
+  nowMs: number
+): { phase: 'no_nest' | 'ready' | 'active' | 'cooldown'; remainingMs: number } {
+  if (!a.nest) return { phase: 'no_nest', remainingMs: 0 };
+  const s = a.dodo;
+  if (s && nowMs < s.endsAt) return { phase: 'active', remainingMs: s.endsAt - nowMs };
+  if (s && nowMs < s.endsAt + DODO_CONFIG.cooldownMs) return { phase: 'cooldown', remainingMs: s.endsAt + DODO_CONFIG.cooldownMs - nowMs };
+  return { phase: 'ready', remainingMs: 0 };
+}
+
+export function dodoRanking(s: DodoStateDTO | null | undefined): { rank: number; uid: string; damage: number; tier: number }[] {
+  if (!s) return [];
+  return Object.entries(s.damage)
+    .map(([uid, damage]) => ({ uid, damage: Math.floor(damage), tier: dodoTier(damage) }))
+    .sort((x, y) => y.damage - x.damage || x.uid.localeCompare(y.uid))
+    .map((e, i) => ({ rank: i + 1, ...e }));
+}
+
+export function dodoNextTier(damage: number): { tier: number; nextAt: number; missing: number } {
+  const tier = dodoTier(damage);
+  const nextAt = (tier + 1) * DODO_REWARD.stepDamage;
+  return { tier, nextAt, missing: nextAt - Math.max(0, Math.floor(damage)) };
 }

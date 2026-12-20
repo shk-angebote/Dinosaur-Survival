@@ -91,6 +91,29 @@ Das Dodonest braucht die Verbindung zum Spielserver.|The dodo nest needs a conne
 Das Dodonest konnte nicht gebaut werden.|The dodo nest could not be built.|Dodo yuvası kurulamadı.|Le nid de dodos n’a pas pu être construit.|Nie udało się zbudować gniazda dodo.|Het dodonest kon niet worden gebouwd.|도도 둥지를 지을 수 없습니다.|无法建造渡渡鸟巢。
 Dodonest ausgebaut.|Dodo nest upgraded.|Dodo yuvası geliştirildi.|Nid de dodos amélioré.|Gniazdo dodo ulepszone.|Dodonest geüpgraded.|도도 둥지를 강화했습니다.|渡渡鸟巢已升级。
 Das Dodonest ist die Heimat der Dodo-Jagd. Es steht im Allianzgebiet und kann wie andere Bauwerke angegriffen und verteidigt werden.|The dodo nest is home to the dodo hunt. It stands in alliance territory and can be attacked and defended like other structures.|Dodo yuvası, dodo avının merkezidir. İttifak bölgesinde durur ve diğer yapılar gibi saldırıya uğrayabilir ve savunulabilir.|Le nid de dodos est le cœur de la chasse aux dodos. Il se trouve sur le territoire de l’alliance et peut être attaqué et défendu comme les autres bâtiments.|Gniazdo dodo jest domem polowania na dodo. Stoi na terytorium sojuszu i można je atakować oraz bronić jak inne budowle.|Het dodonest is het thuis van de dodojacht. Het staat in het alliantiegebied en kan net als andere bouwwerken worden aangevallen en verdedigd.|도도 둥지는 도도 사냥의 중심입니다. 동맹 영토에 있으며 다른 건물처럼 공격하고 방어할 수 있습니다.|渡渡鸟巢是渡渡鸟狩猎的据点。它位于联盟领地内，可像其他建筑一样被攻击和防守。
+Greift den Dodo am Dodonest gemeinsam per Rallye an. Je mehr Schaden du machst, desto höher deine Stufe und deine Belohnung.|Attack the dodo at the dodo nest together by rally. The more damage you deal, the higher your tier and your reward.|Dodo yuvasındaki dodoya birlikte akınla saldırın. Ne kadar çok hasar verirsen seviyen ve ödülün o kadar yüksek olur.|Attaquez ensemble le dodo au nid par ralliement. Plus tu infliges de dégâts, plus ton palier et ta récompense sont élevés.|Zaatakujcie razem dodo przy gnieździe za pomocą zbiórki. Im więcej obrażeń zadasz, tym wyższy poziom i nagroda.|Val de dodo bij het dodonest samen aan met een rally. Hoe meer schade je doet, hoe hoger je niveau en je beloning.|도도 둥지의 도도를 랠리로 함께 공격하세요. 피해를 많이 줄수록 단계와 보상이 높아집니다.|通过集结一起攻击渡渡鸟巢处的渡渡鸟。伤害越高，阶数和奖励越高。
+Nur Anführer (R5) und Vize-Anführer (R4)|Only leader (R5) and co-leader (R4)|Yalnız lider (R5) ve yardımcı (R4)|Seulement chef (R5) et chef adjoint (R4)|Tylko przywódca (R5) i zastępca (R4)|Alleen leider (R5) en vice-leider (R4)|리더(R5)와 부리더(R4)만|仅限首领（R5）和副首领（R4）
+Du hast schon eine Rallye gestartet|You have already started a rally|Zaten bir akın başlattın|Tu as déjà lancé un ralliement|Rozpocząłeś już zbiórkę|Je hebt al een rally gestart|이미 랠리를 시작했습니다|你已经发起过集结
+Zum Nest|To the nest|Yuvaya git|Vers le nid|Do gniazda|Naar het nest|둥지로|前往巢穴
+Die Belohnung wird nach dem Ende ausgezahlt, sobald alle Rallyes zurück sind.|The reward is paid out after the end, once all rallies are back.|Ödül, tüm akınlar döndükten sonra bitişte verilir.|La récompense est versée à la fin, dès que tous les ralliements sont rentrés.|Nagroda zostanie wypłacona po zakończeniu, gdy wszystkie zbiórki wrócą.|De beloning wordt na afloop uitbetaald, zodra alle rally’s terug zijn.|모든 랠리가 돌아오면 종료 후 보상이 지급됩니다.|所有集结返回后，奖励将在结束后发放。
+Die Rallye konnte nicht gestartet werden.|The rally could not be started.|Akın başlatılamadı.|Le ralliement n’a pas pu être lancé.|Nie udało się rozpocząć zbiórki.|De rally kon niet worden gestart.|랠리를 시작할 수 없습니다.|无法发起集结。
+Die Dodo-Jagd läuft.|The dodo hunt is running.|Dodo avı sürüyor.|La chasse aux dodos est en cours.|Polowanie na dodo trwa.|De dodojacht loopt.|도도 사냥이 진행 중입니다.|渡渡鸟狩猎进行中。
+Die Dodo-Jagd konnte nicht gestartet werden.|The dodo hunt could not be started.|Dodo avı başlatılamadı.|La chasse aux dodos n’a pas pu être lancée.|Nie udało się rozpocząć polowania na dodo.|De dodojacht kon niet worden gestart.|도도 사냥을 시작할 수 없습니다.|无法开始渡渡鸟狩猎。
+Die Dodo-Jagd braucht die Verbindung zum Spielserver.|The dodo hunt needs a connection to the game server.|Dodo avı oyun sunucusuna bağlantı gerektirir.|La chasse aux dodos nécessite la connexion au serveur de jeu.|Polowanie na dodo wymaga połączenia z serwerem gry.|De dodojacht heeft verbinding met de spelserver nodig.|도도 사냥에는 게임 서버 연결이 필요합니다.|渡渡鸟狩猎需要连接游戏服务器。
+Läuft noch|Still running|Sürüyor|Encore en cours|Jeszcze trwa|Loopt nog|남은 시간|还剩
+Wartezeit noch|Cooldown left|Kalan bekleme|Temps de recharge restant|Pozostałe odnowienie|Resterende wachttijd|남은 대기 시간|剩余冷却
+Bereit|Ready|Hazır|Prêt|Gotowe|Klaar|준비됨|就绪
+Dodo-Jagd|Dodo hunt|Dodo avı|Chasse aux dodos|Polowanie na dodo|Dodojacht|도도 사냥|渡渡鸟狩猎
+Dodo-Stufe|Dodo level|Dodo seviyesi|Niveau du dodo|Poziom dodo|Dodoniveau|도도 단계|渡渡鸟等级
+Dein Schaden|Your damage|Hasarın|Tes dégâts|Twoje obrażenia|Jouw schade|내 피해|你的伤害
+Nächste Stufe bei|Next tier at|Sonraki seviye|Prochain palier à|Następny poziom przy|Volgend niveau bij|다음 단계|下一阶需要
+Deine Belohnung|Your reward|Ödülün|Ta récompense|Twoja nagroda|Jouw beloning|내 보상|你的奖励
+Laufende Dodo-Rallyes|Running dodo rallies|Süren dodo akınları|Ralliements de dodo en cours|Trwające zbiórki na dodo|Lopende dodorally’s|진행 중인 도도 랠리|进行中的渡渡鸟集结
+Beitreten im Reiter Rallyes|Join in the Rallies tab|Akınlar sekmesinde katıl|Rejoindre dans l’onglet Ralliements|Dołącz w zakładce Zbiórki|Doe mee in het tabblad Rally’s|랠리 탭에서 참가|在“集结”标签中加入
+Dodo-Jagd starten|Start dodo hunt|Dodo avını başlat|Lancer la chasse aux dodos|Rozpocznij polowanie na dodo|Dodojacht starten|도도 사냥 시작|开始渡渡鸟狩猎
+Dodo-Rallye starten|Start dodo rally|Dodo akını başlat|Lancer un ralliement de dodo|Rozpocznij zbiórkę na dodo|Dodorally starten|도도 랠리 시작|发起渡渡鸟集结
+Goldene Knochen|Golden bones|Altın kemikler|Os dorés|Złote kości|Gouden botten|황금 뼈|黄金骨头
+Helden-XP|Hero XP|Kahraman XP|XP de héros|PD bohatera|Held-XP|영웅 XP|英雄经验
 Dodonest errichten|Build dodo nest|Dodo yuvasını kur|Construire le nid de dodos|Zbuduj gniazdo dodo|Dodonest bouwen|도도 둥지 짓기|建造渡渡鸟巢
 `;
 

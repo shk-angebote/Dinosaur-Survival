@@ -519,7 +519,7 @@ Entwurf: `docs/superpowers/specs/2026-12-20-dodonest-design.md`. Das Nest steht 
 Regeln und alle Zahlen: `src/shared/dodoEvent.ts` (`DODO_CONFIG`), Zustand je Allianz im Feld `alliance.dodo` (Stufe, Startzeit, Ende, Schaden je Spieler, gestartete Rallye je Spieler).
 
 - `POST /api/v1/alliances/dodo/start` (Token, R4/R5): startet das Fenster (30 Minuten). Fehler: 403 `no_rank`; 409 `no_nest`, `already_active`, `cooldown` (47 Stunden ab Ende des letzten Fensters).
-- Rallye gegen den Dodo: `POST /api/v1/rallies/start` mit `target.targetId = 'dodo:<allianceId>'` (nur Mitglieder dieser Allianz, nur im Fenster). Jeder Spieler darf in einem Event genau eine Rallye starten (409 `already_started`), Beitreten (`rallies/join`) nur mit freier Marschschlange (409 `no_queue`, Obergrenze nach Signalfeuer, belegt durch Jagd, Sammeln und nicht abgeholte Rallyes). Außerhalb des Fensters 409 `not_active`.
+- Rallye gegen den Dodo: `POST /api/v1/rallies/start` mit `target.targetId = 'dodo_<allianceId>'` (nur Mitglieder dieser Allianz, nur im Fenster). Jeder Spieler darf in einem Event genau eine Rallye starten (409 `already_started`), Beitreten (`rallies/join`) nur mit freier Marschschlange (409 `no_queue`, Obergrenze nach Signalfeuer, belegt durch Jagd, Sammeln und nicht abgeholte Rallyes). Außerhalb des Fensters 409 `not_active`.
 - Auswertung (`resolveDodoRally`): Der Schaden jedes pünktlichen Teilnehmers ist seine vom Server berechnete Marschstärke und wird auf `alliance.dodo.damage` addiert (nur wenn die Rallye zum laufenden Event gehört). Gegen den Dodo sterben keine Soldaten: alle Verluste sind Verwundete (Heilung), keine Beute. Abholen wie bei anderen Rallyes (`rallies/claim`). Belohnung siehe unten.
 - Tests: `tests/dodoEvent.test.ts`.
 

@@ -5026,8 +5026,8 @@ async function startServer() {
     updateBossesAndBroadcast(nowMs);
     let target: RallyTargetDTO;
     let bossSpawn: number | undefined;
-    if (typeof body.target.targetId === 'string' && body.target.targetId.startsWith('dodo:')) {
-      if (!alliance || body.target.targetId !== `dodo:${alliance.allianceId}` || !alliance.nest) {
+    if (typeof body.target.targetId === 'string' && body.target.targetId.startsWith('dodo_')) {
+      if (!alliance || body.target.targetId !== `dodo_${alliance.allianceId}` || !alliance.nest) {
         res.status(403).json({ ok: false, code: 'no_nest', error: 'Die Dodo-Jagd gehört zu deiner Allianz und ihrem Dodonest.' });
         return;
       }

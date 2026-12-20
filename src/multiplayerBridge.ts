@@ -92,6 +92,7 @@ import {
   postAllianceTotemBuild,
   postAllianceNestBuild,
   postAllianceNestUpgrade,
+  postAllianceDodoStart,
   postAllianceTotemDismantle,
   postAllianceTradeForumAccept,
   postAllianceTradeForumCancel,
@@ -3143,6 +3144,22 @@ class DinoMultiplayerBridge {
         return { ok: true, alliance: resp.alliance };
       }
       return { ok: false, error: resp.error || 'Das Dodonest konnte nicht ausgebaut werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async startAllianceDodo(): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Die Dodo-Jagd braucht die Verbindung zum Spielserver.' };
+    try {
+      const resp = await postAllianceDodoStart(token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance };
+      }
+      return { ok: false, error: resp.error || 'Die Dodo-Jagd konnte nicht gestartet werden.' };
     } catch (err) {
       return { ok: false, error: this.formatErrorDetail(err) };
     }

@@ -83,7 +83,7 @@ test('Schaden wird je Spieler summiert, nie negativ, Original bleibt unveränder
 test('Ziel für die Rallye: Typ dodo, Stärke nach Stufe, Ort am Nest, keine Beute', () => {
   const t = dodoTarget('A1', 3, nest(2));
   assert.equal(t.type, 'dodo');
-  assert.equal(t.targetId, 'dodo:A1');
+  assert.equal(t.targetId, 'dodo_A1');
   assert.equal(t.level, 3);
   assert.equal(t.power, dodoPower(3));
   assert.equal(t.rewardResources.meat + t.rewardResources.wood + t.rewardResources.stone + t.rewardResources.fur, 0);
@@ -181,4 +181,31 @@ test('Abrechnung: zu wenig Gesamtschaden gibt keine Allianz-Belohnung und keinen
   assert.equal(capped.state.level, 2, 'Nest Stufe 1 erlaubt höchstens Dodo-Stufe 2');
   const gone = settleDodo(active(1, { a: DODO_REWARD.alliance.minTotalDamage }), null, wh(0), 1_000_000);
   assert.equal(gone.state.level, 2, 'Ohne Nest zählt Nest-Stufe 1');
+});
+
+import { dodoNextTier, dodoPhase, dodoRanking } from '../src/shared/dodoEvent.ts';
+
+test('Anzeige: Phase des Events (kein Nest, bereit, läuft, Wartezeit)', () => {
+  assert.deepEqual(dodoPhase({ nest: null, dodo: null }, T0), { phase: 'no_nest', remainingMs: 0 });
+  assert.deepEqual(dodoPhase({ nest: nest(), dodo: null }, T0), { phase: 'ready', remainingMs: 0 });
+  const s = startDodo({ nest: nest(), dodo: null }, T0);
+  assert.deepEqual(dodoPhase({ nest: nest(), dodo: s }, T0 + 60_000), { phase: 'active', remainingMs: 29 * 60_000 });
+  assert.deepEqual(dodoPhase({ nest: nest(), dodo: s }, s.endsAt), { phase: 'cooldown', remainingMs: 47 * H });
+  assert.equal(dodoPhase({ nest: nest(), dodo: s }, s.endsAt + 47 * H).phase, 'ready');
+});
+
+test('Anzeige: Rangliste sortiert nach Schaden, bei Gleichstand nach Name der Kennung, mit Stufe', () => {
+  const s = { ...startDodo({ nest: nest(), dodo: null }, T0), damage: { b: 2500, a: 2500, c: 100, d: 9000 } };
+  const r = dodoRanking(s);
+  assert.deepEqual(r.map((x) => x.uid), ['d', 'a', 'b', 'c']);
+  assert.deepEqual(r.map((x) => x.rank), [1, 2, 3, 4]);
+  assert.equal(r[0].tier, 9);
+  assert.equal(r[3].tier, 0);
+  assert.deepEqual(dodoRanking(null), []);
+});
+
+test('Anzeige: nächste Stufe und fehlender Schaden', () => {
+  assert.deepEqual(dodoNextTier(0), { tier: 0, nextAt: 1000, missing: 1000 });
+  assert.deepEqual(dodoNextTier(1500), { tier: 1, nextAt: 2000, missing: 500 });
+  assert.deepEqual(dodoNextTier(2000), { tier: 2, nextAt: 3000, missing: 1000 });
 });
