@@ -28,6 +28,7 @@ Der Auftraggeber ist **kein ausgebildeter Programmierer**. Deshalb:
 10. Bestehende Spielstände und Daten dürfen nicht unbeabsichtigt verloren gehen.
 11. Jede wichtige Änderung **testen** (`npm run lint`, `npm test`, Spiel im Browser anspielen) und dem Auftraggeber sagen, wie er sie selbst prüfen kann (Windows, einfache Schritte).
 12. Antworten auf Deutsch.
+13. **Agenten:** In `~/.claude/agents` liegen Fach-Agenten (u. a. Wirtschafts-Designer, Spieldesigner, Level-Designer, Erzähler, Audio, Code Reviewer, Sicherheit). Bei fachlichen Fragen (Balance, Level, Sicherheit, Erzählung, Architektur) einen passenden Agenten **empfehlen und vor dem Start nachfragen**. Nie ungefragt starten (kostet Nutzungslimit). Agenten nur lesen und bewerten lassen, Änderungen am Code weiter in kleinen Schritten nach Freigabe.
 
 Der Auftraggeber testet **allein**, es gibt keine fremden Spieler, deren Daten erhalten bleiben müssten.
 
