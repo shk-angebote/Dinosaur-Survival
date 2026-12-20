@@ -1082,6 +1082,8 @@ export interface DodoStateDTO {
   damage: Record<string, number>;
   /** Die in diesem Event gestartete Rallye je Spieler (höchstens eine). */
   rallies: Record<string, string>;
+  /** Belohnung nach dem Ende ist bereits ausgezahlt. */
+  settled?: boolean;
 }
 
 export interface AllianceTotemDTO {

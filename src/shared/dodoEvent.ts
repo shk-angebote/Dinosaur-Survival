@@ -5,6 +5,7 @@
 import type { DodoStateDTO } from './apiTypes.ts';
 import { canBuildAllianceStructure } from './allianceConfig.ts';
 import type { AllianceRank } from './allianceConfig.ts';
+import { epForEvent } from './allianceLevel.ts';
 import { emptyRallyTroops, type RallyParticipantOutcomeDTO, type RallyTargetDTO } from './rallyEngine.ts';
 
 export const DODO_CONFIG = {
@@ -39,7 +40,7 @@ export function canStartDodo(
 
 export function startDodo(a: { nest: { level: number }; dodo?: DodoStateDTO | null }, nowMs: number): DodoStateDTO {
   const level = Math.max(1, Math.min(dodoMaxLevel(a.nest.level), Math.floor(a.dodo?.level ?? 1)));
-  return { level, lastStartAt: nowMs, endsAt: nowMs + DODO_CONFIG.durationMs, damage: {}, rallies: {} };
+  return { level, lastStartAt: nowMs, endsAt: nowMs + DODO_CONFIG.durationMs, damage: {}, rallies: {}, settled: false };
 }
 
 /** Rallye starten (`starting`) oder beitreten: nur im Fenster, nur eine eigene Rallye, eine freie Marschschlange. */
@@ -108,6 +109,90 @@ export function cleanDodoState(raw: unknown): DodoStateDTO | null {
     lastStartAt: num(r.lastStartAt),
     endsAt: num(r.endsAt),
     damage: map(r.damage, (v) => (num(v) > 0 ? num(v) : null)),
+    settled: r.settled === true,
     rallies: map(r.rallies, (v) => (typeof v === 'string' && v.length > 0 && v.length <= 128 ? v : null)),
   };
+}
+
+/** Belohnung nach Event-Ende. Alle Beträge sind Startwerte zum Anpassen. */
+export const DODO_REWARD = {
+  /** Persönliche Stufe = Schaden geteilt durch diese Zahl, abgerundet. Nach oben unbegrenzt. */
+  stepDamage: 1000,
+  /** Je erreichter Stufe (bei Dodo-Stufe 1). */
+  perTier: { resources: { meat: 200, wood: 200, stone: 200, fur: 150 }, goldenBones: 1, heroXp: 100 },
+  /** Je Dodo-Stufe über 1 so viel Prozent mehr persönliche Belohnung. */
+  levelBonusPct: 25,
+  alliance: {
+    /** Alle Spieler zusammen müssen mindestens so viel Schaden machen. */
+    minTotalDamage: 5_000,
+    /** Ins Allianz-Lager, mal Dodo-Stufe (begrenzt durch die Lagerkapazität). */
+    resourcesPerLevel: { meat: 2_000, wood: 2_000, stone: 2_000, fur: 1_500 },
+  },
+} as const;
+
+/** Obergrenze je Ressource in einem Geschenk (siehe giftCodeRegistry). */
+const MAX_GIFT_RESOURCE = 1_000_000;
+type Res = Partial<Record<'meat' | 'wood' | 'stone' | 'fur', number>>;
+const RES_KEYS = ['meat', 'wood', 'stone', 'fur'] as const;
+
+export const dodoTier = (damage: number) => Math.floor(Math.max(0, Number(damage) || 0) / DODO_REWARD.stepDamage);
+
+export interface DodoPersonalReward {
+  tier: number;
+  resources: Res;
+  items: Record<string, number>;
+}
+
+export function dodoPersonalReward(damage: number, dodoLevel: number): DodoPersonalReward {
+  const tier = dodoTier(damage);
+  if (tier <= 0) return { tier: 0, resources: {}, items: {} };
+  const mult = tier * (1 + (DODO_REWARD.levelBonusPct / 100) * (Math.max(1, dodoLevel) - 1));
+  const resources: Res = {};
+  for (const k of RES_KEYS) resources[k] = Math.min(MAX_GIFT_RESOURCE, Math.floor(DODO_REWARD.perTier.resources[k] * mult));
+  return {
+    tier,
+    resources,
+    items: { goldenBones: Math.min(100_000, Math.floor(DODO_REWARD.perTier.goldenBones * mult)), heroXp: Math.min(100_000, Math.floor(DODO_REWARD.perTier.heroXp * mult)) },
+  };
+}
+
+/** Abrechnen, wenn das Fenster zu ist und alle Rallyes des Events ausgewertet (oder weg) sind. */
+export function canSettleDodo(s: DodoStateDTO | null | undefined, nowMs: number, rallyState: (rallyId: string) => 'open' | 'resolved' | 'gone'): boolean {
+  if (!s || s.settled || nowMs < s.endsAt) return false;
+  return Object.values(s.rallies).every((id) => rallyState(id) !== 'open');
+}
+
+export interface DodoSettlement {
+  players: Record<string, DodoPersonalReward>;
+  total: number;
+  allianceReached: boolean;
+  allianceResources: Res;
+  ep: number;
+  state: DodoStateDTO;
+}
+
+export function settleDodo(
+  s: DodoStateDTO,
+  nest: { level: number } | null,
+  warehouse: Record<'meat' | 'wood' | 'stone' | 'fur', number>,
+  warehouseCapacity: number
+): DodoSettlement {
+  const players: Record<string, DodoPersonalReward> = {};
+  let total = 0;
+  for (const [uid, dmg] of Object.entries(s.damage)) {
+    total += Math.max(0, Math.floor(dmg));
+    const r = dodoPersonalReward(dmg, s.level);
+    if (r.tier > 0) players[uid] = r;
+  }
+  const allianceReached = total >= DODO_REWARD.alliance.minTotalDamage;
+  const allianceResources: Res = {};
+  if (allianceReached) {
+    for (const k of RES_KEYS) {
+      const room = Math.max(0, warehouseCapacity - (warehouse[k] || 0));
+      const give = Math.min(room, DODO_REWARD.alliance.resourcesPerLevel[k] * s.level);
+      if (give > 0) allianceResources[k] = give;
+    }
+  }
+  const level = allianceReached ? Math.min(s.level + 1, dodoMaxLevel(nest?.level ?? 1)) : s.level;
+  return { players, total, allianceReached, allianceResources, ep: allianceReached ? epForEvent('dodo', 1) : 0, state: { ...s, level, settled: true } };
 }

@@ -520,5 +520,13 @@ Regeln und alle Zahlen: `src/shared/dodoEvent.ts` (`DODO_CONFIG`), Zustand je Al
 
 - `POST /api/v1/alliances/dodo/start` (Token, R4/R5): startet das Fenster (30 Minuten). Fehler: 403 `no_rank`; 409 `no_nest`, `already_active`, `cooldown` (47 Stunden ab Ende des letzten Fensters).
 - Rallye gegen den Dodo: `POST /api/v1/rallies/start` mit `target.targetId = 'dodo:<allianceId>'` (nur Mitglieder dieser Allianz, nur im Fenster). Jeder Spieler darf in einem Event genau eine Rallye starten (409 `already_started`), Beitreten (`rallies/join`) nur mit freier Marschschlange (409 `no_queue`, Obergrenze nach Signalfeuer, belegt durch Jagd, Sammeln und nicht abgeholte Rallyes). Außerhalb des Fensters 409 `not_active`.
-- Auswertung (`resolveDodoRally`): Der Schaden jedes pünktlichen Teilnehmers ist seine vom Server berechnete Marschstärke und wird auf `alliance.dodo.damage` addiert (nur wenn die Rallye zum laufenden Event gehört). Gegen den Dodo sterben keine Soldaten: alle Verluste sind Verwundete (Heilung), keine Beute. Abholen wie bei anderen Rallyes (`rallies/claim`). Belohnungen folgen in Etappe 3.
+- Auswertung (`resolveDodoRally`): Der Schaden jedes pünktlichen Teilnehmers ist seine vom Server berechnete Marschstärke und wird auf `alliance.dodo.damage` addiert (nur wenn die Rallye zum laufenden Event gehört). Gegen den Dodo sterben keine Soldaten: alle Verluste sind Verwundete (Heilung), keine Beute. Abholen wie bei anderen Rallyes (`rallies/claim`). Belohnung siehe unten.
 - Tests: `tests/dodoEvent.test.ts`.
+
+### Dodo-Jagd (Etappe 3: Belohnung)
+
+Zahlen: `DODO_REWARD` in `src/shared/dodoEvent.ts`. Abrechnung `settleDodoEvents` im Server (alle 5 Sekunden geprüft), sobald das Fenster zu ist und alle Rallyes des Events ausgewertet sind; `alliance.dodo.settled` verhindert doppelte Zahlung.
+
+- **Persönlich:** Stufe = Schaden / 1000 (abgerundet, nach oben unbegrenzt). Je Stufe Ressourcen, Goldene Knochen und Helden-XP, je Dodo-Stufe über 1 +25 %. Kommt als Geschenk (`pendingGifts`, Code `DODO-<Start>-<Allianz>`) ins Wirtschaftsbuch und wird beim nächsten Abgleich einmalig gutgeschrieben. Auch Spieler, die inzwischen die Allianz verlassen haben, bekommen es. Ressourcen je Geschenk höchstens 1.000.000.
+- **Allianz:** Ab 5.000 Gesamtschaden Ressourcen ins Allianz-Lager (je Dodo-Stufe, begrenzt durch die Lagerkapazität), 500 Allianz-EP (Quelle `dodo`) und die Dodo-Stufe steigt um 1 (höchstens Nest-Stufe x 2). Darunter nichts davon.
+- Die Schadensliste bleibt bis zum nächsten Start im Zustand stehen.

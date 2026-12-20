@@ -110,5 +110,75 @@ test('Gespeicherter Zustand wird gesäubert: Müll wird verworfen, Zahlen begren
   assert.equal(cleanDodoState('x'), null);
   assert.equal(cleanDodoState({ level: 3 }), null);
   const c = cleanDodoState({ level: -4, lastStartAt: 10, endsAt: 20.7, damage: { a: 5.9, b: -1, c: 'x' }, rallies: { a: 'r1', b: 7, '': 'r' } })!;
-  assert.deepEqual(c, { level: 1, lastStartAt: 10, endsAt: 20, damage: { a: 5 }, rallies: { a: 'r1' } });
+  assert.deepEqual(c, { level: 1, lastStartAt: 10, endsAt: 20, damage: { a: 5 }, rallies: { a: 'r1' }, settled: false });
+});
+
+import { DODO_REWARD, canSettleDodo, dodoPersonalReward, dodoTier, settleDodo } from '../src/shared/dodoEvent.ts';
+import { epForEvent } from '../src/shared/allianceLevel.ts';
+
+const wh = (n = 0) => ({ meat: n, wood: n, stone: n, fur: n });
+const active = (level: number, damage: Record<string, number>) => ({ level, lastStartAt: T0, endsAt: T0 + 30 * 60_000, damage, rallies: { a: 'r1' } });
+
+test('Stufen sind unbegrenzt: je 1000 Schaden eine Stufe, darunter keine', () => {
+  assert.equal(DODO_REWARD.stepDamage, 1000);
+  assert.equal(dodoTier(0), 0);
+  assert.equal(dodoTier(999), 0);
+  assert.equal(dodoTier(1000), 1);
+  assert.equal(dodoTier(1999), 1);
+  assert.equal(dodoTier(2000), 2);
+  assert.equal(dodoTier(1_234_567), 1234);
+});
+
+test('Persönliche Belohnung wächst mit der Stufe und mit der Dodo-Stufe, bleibt unter der Geschenk-Obergrenze', () => {
+  assert.equal(dodoPersonalReward(500, 1).tier, 0);
+  assert.deepEqual(dodoPersonalReward(500, 1).items, {});
+  const t1 = dodoPersonalReward(1000, 1);
+  const t2 = dodoPersonalReward(2000, 1);
+  const t10 = dodoPersonalReward(10_000, 1);
+  assert.ok(t1.resources.meat! > 0 && t1.items.goldenBones! >= 1 && t1.items.heroXp! > 0);
+  assert.equal(t2.resources.meat, t1.resources.meat! * 2);
+  assert.equal(t10.resources.meat, t1.resources.meat! * 10);
+  assert.ok(dodoPersonalReward(1000, 5).resources.meat! > t1.resources.meat!);
+  const huge = dodoPersonalReward(10_000_000_000, 10);
+  for (const v of Object.values(huge.resources)) assert.ok(v! <= 1_000_000);
+});
+
+test('Abrechnung erst nach dem Ende, nicht doppelt, erst wenn alle Rallyes ausgewertet sind', () => {
+  const s = active(1, {});
+  assert.equal(canSettleDodo(s, T0 + 1000, () => 'resolved'), false, 'Fenster läuft noch');
+  assert.equal(canSettleDodo(s, s.endsAt, () => 'open'), false, 'Rallye noch offen');
+  assert.equal(canSettleDodo(s, s.endsAt, () => 'resolved'), true);
+  assert.equal(canSettleDodo(s, s.endsAt, () => 'gone'), true);
+  assert.equal(canSettleDodo({ ...s, settled: true }, s.endsAt, () => 'resolved'), false);
+  assert.equal(canSettleDodo(null, s.endsAt, () => 'resolved'), false);
+});
+
+test('Abrechnung: Stufe je Spieler, Allianz-Belohnung ab Mindestschaden, Lager-Obergrenze, Dodo-Stufe steigt', () => {
+  const s = active(1, { a: 3500, b: 400, c: 2000 });
+  const r = settleDodo(s, { level: 1 }, wh(100), 1000);
+  assert.equal(r.players.a.tier, 3);
+  assert.equal(r.players.c.tier, 2);
+  assert.equal(r.players.b, undefined, 'ohne Stufe keine Belohnung');
+  assert.equal(r.total, 5900);
+  assert.equal(r.allianceReached, true);
+  // Lager hat 100, Kapazität 1000: höchstens 900 je Ressource
+  assert.equal(r.allianceResources.meat, 900);
+  assert.equal(r.ep, epForEvent('dodo', 1));
+  assert.ok(r.ep > 0);
+  assert.equal(r.state.level, 2);
+  assert.equal(r.state.settled, true);
+  assert.equal(r.state.damage.a, 3500, 'Schadensliste bleibt für die Anzeige');
+});
+
+test('Abrechnung: zu wenig Gesamtschaden gibt keine Allianz-Belohnung und keinen Stufenanstieg; Stufe bleibt an Nest-Grenze', () => {
+  const low = settleDodo(active(1, { a: 1500 }), { level: 1 }, wh(0), 1_000_000);
+  assert.equal(low.allianceReached, false);
+  assert.equal(low.ep, 0);
+  assert.deepEqual(low.allianceResources, {});
+  assert.equal(low.state.level, 1);
+  assert.equal(low.players.a.tier, 1, 'persönliche Belohnung gibt es trotzdem');
+  const capped = settleDodo(active(2, { a: DODO_REWARD.alliance.minTotalDamage }), { level: 1 }, wh(0), 1_000_000);
+  assert.equal(capped.state.level, 2, 'Nest Stufe 1 erlaubt höchstens Dodo-Stufe 2');
+  const gone = settleDodo(active(1, { a: DODO_REWARD.alliance.minTotalDamage }), null, wh(0), 1_000_000);
+  assert.equal(gone.state.level, 2, 'Ohne Nest zählt Nest-Stufe 1');
 });

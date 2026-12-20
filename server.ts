@@ -109,7 +109,7 @@ import { canDonateToAllianceSkill, donationPackCount, startAllianceResearch } fr
 import { addAllianceEp, computeAllianceStatsWithLevel, epForEvent } from './src/shared/allianceLevel.ts';
 import { allianceEconomyBonusFor } from './src/shared/allianceEconomy.ts';
 import { getPublicGameConfig } from './src/shared/gameConfig.ts';
-import { GiftCodeRegistry } from './src/server/giftCodeRegistry.ts';
+import { GiftCodeRegistry, trimPendingGifts } from './src/server/giftCodeRegistry.ts';
 import { createAdminApp } from './src/server/adminApi.ts';
 import { injectWorldIntoHtml, parseWorldsRegistry, readWorldConfig } from './src/server/worldConfig.ts';
 import { DINO_SPECIES } from './src/shared/dinoRules.ts';
@@ -158,7 +158,7 @@ import { serverMarchSec, volcanoSpeedPct } from './src/server/marchTime.ts';
 import { isLateJoiner, rallyMarches } from './src/shared/rallyJoin.ts';
 import { INITIAL_SETTLEMENT_TILE_X, INITIAL_SETTLEMENT_TILE_Y } from './src/shared/apiTypes.ts';
 import { emptyRallyTroops } from './src/shared/rallyEngine.ts';
-import { canStartDodo, dodoActive, dodoJoinCheck, dodoTarget, injuriesOnly, recordDodoDamage, registerDodoRally, startDodo } from './src/shared/dodoEvent.ts';
+import { canSettleDodo, settleDodo, canStartDodo, dodoActive, dodoJoinCheck, dodoTarget, injuriesOnly, recordDodoDamage, registerDodoRally, startDodo } from './src/shared/dodoEvent.ts';
 import { getMaxMarchQueuesForBonfire } from './src/shared/gameEngine.ts';
 import { checkTeleportTarget, relocateFromFog, settlementPosition } from './src/server/settlementPlacement.ts';
 import { bossRallyTarget, cancelLoneRallies, resolveBossRallies, visibleBosses } from './src/server/bossWorld.ts';
@@ -4921,6 +4921,69 @@ async function startServer() {
       publishAllianceUpdate(worldStore.upsertAlliance(alliance));
     }
   }
+
+  /** Dodo-Jagd abrechnen, sobald das Fenster zu ist und alle Rallyes des Events ausgewertet sind: Geschenke, Lager, EP, nächste Dodo-Stufe. */
+  function settleDodoEvents(nowMs: number) {
+    for (const alliance of [...worldStore.alliances.values()]) {
+      const state = alliance.dodo;
+      const rallyState = (id: string) => {
+        const r = worldStore.rallies.get(id);
+        return !r ? ('gone' as const) : r.status === 'resolved' ? ('resolved' as const) : ('open' as const);
+      };
+      if (!state || !canSettleDodo(state, nowMs, rallyState)) continue;
+      const norm = worldStore.upsertAlliance(alliance);
+      const warehouse = { ...norm.warehouse };
+      const result = settleDodo(state, alliance.nest ?? null, warehouse, norm.warehouseCapacity);
+      // Zuerst als abgerechnet markieren, damit nichts doppelt gezahlt wird, auch wenn unten etwas schiefgeht
+      alliance.dodo = result.state;
+      alliance.warehouse = { ...warehouse };
+      for (const [k, n] of Object.entries(result.allianceResources)) alliance.warehouse[k as 'meat'] += n ?? 0;
+      if (result.ep > 0) alliance.ep = addAllianceEp(alliance.ep, result.ep);
+      worldStore.upsertAlliance(alliance);
+      const giftCode = `DODO-${state.lastStartAt.toString(36)}-${alliance.allianceId.slice(-8)}`.toUpperCase();
+      let paid = 0;
+      if (ECONOMY_AUTHORITY) {
+        for (const [uid, reward] of Object.entries(result.players)) {
+          const ledger = worldStore.getEconomyLedger(uid);
+          if (!ledger) continue;
+          const damage = state.damage[uid] ?? 0;
+          const gift = {
+            code: giftCode,
+            title: 'Dodo-Jagd: Belohnung',
+            summary: `Stufe ${reward.tier} mit ${damage} Schaden`,
+            body: `Deine Allianz hat die Dodo-Jagd beendet. Du hast ${damage} Schaden gemacht und Stufe ${reward.tier} erreicht.`,
+            sender: 'Allianz-Chronik',
+            rewards: {
+              resources: reward.resources,
+              sapphires: 0,
+              items: Object.entries(reward.items).map(([id, quantity]) => ({ id, label: id === 'goldenBones' ? 'Goldene Knochen' : 'Helden-XP', quantity })),
+            },
+            grantedAt: nowMs,
+          };
+          const next = structuredClone(ledger);
+          next.pendingGifts = trimPendingGifts([...(next.pendingGifts ?? []), gift], nowMs);
+          worldStore.setEconomyLedger(uid, next);
+          paid++;
+        }
+      }
+      const parts = [`Die Dodo-Jagd ist beendet: ${result.total} Schaden gesamt, ${paid} Belohnungen verteilt.`];
+      if (result.allianceReached) parts.push(`Die Allianz bekommt eine Belohnung. Nächste Dodo-Stufe: ${result.state.level}.`);
+      else parts.push('Die Mindest-Schadenssumme wurde nicht erreicht.');
+      const detail = parts.join(' ');
+      const updated =
+        worldStore.appendAllianceActivity(alliance.allianceId, {
+          category: 'territory',
+          actorUid: 'system_alliance',
+          actorName: 'Allianz-Chronik',
+          title: 'Dodo-Jagd beendet',
+          detail,
+          createdAt: nowMs,
+        }) || alliance;
+      appendAllianceSystemNotice(alliance.allianceId, `🦤 ${detail}`, nowMs);
+      publishAllianceUpdate(updated);
+    }
+  }
+  setInterval(() => settleDodoEvents(Date.now()), 5000).unref?.();
 
   const checkRallySquad = (uid: string, troops: unknown, target: RallyTargetDTO, heroIds?: unknown) => {
     if (!ECONOMY_AUTHORITY) return null;

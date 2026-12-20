@@ -21,7 +21,7 @@ export const ALLIANCE_LEVEL_EP: readonly number[] = [0, 2_000, 6_000, 14_000, 28
 export const ALLIANCE_EP_CAP = 10_000_000;
 
 /** Woher EP kommen und wie viele je Einheit. `unitEp` mal Anzahl, höchstens `maxPerEvent` je Ereignis. */
-export type AllianceEpSource = 'donation' | 'research' | 'structure' | 'boss' | 'volcano';
+export type AllianceEpSource = 'donation' | 'research' | 'structure' | 'boss' | 'volcano' | 'dodo';
 
 export const ALLIANCE_EP_SOURCES: Record<AllianceEpSource, { unitEp: number; maxPerEvent: number }> = {
   /** Je Spende so viele EP wie Beitrags-XP (halbe Ressourcenmenge); eine Spende hat höchstens 50.000 Ressourcen. */
@@ -34,6 +34,8 @@ export const ALLIANCE_EP_SOURCES: Record<AllianceEpSource, { unitEp: number; max
   boss: { unitEp: 300, maxPerEvent: 1_000 },
   /** Je gewonnener Vulkan-Verteidigung oder -Eroberung. */
   volcano: { unitEp: 1_000, maxPerEvent: 3_000 },
+  /** Je Dodo-Jagd, bei der die Allianz die Mindest-Schadenssumme erreicht. */
+  dodo: { unitEp: 500, maxPerEvent: 500 },
 };
 
 const toCount = (n: unknown): number => {
