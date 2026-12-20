@@ -190,3 +190,85 @@ export const BOT_NAMES = [
 export const BOT_PREFIX = '[Bot] ';
 export const botTribeName = (index: number): string =>
   `${BOT_PREFIX}${BOT_NAMES[index % BOT_NAMES.length]}${index >= BOT_NAMES.length ? ` ${Math.floor(index / BOT_NAMES.length) + 1}` : ''}`.slice(0, 28);
+
+// ------------------------------------------------------------ Jagd und Sammeln (Etappe 2b)
+
+import { DINO_SPECIES, getDinoCombatPower } from '../../src/shared/dinoRules.ts';
+import { huntSquadPower } from '../../src/shared/combatPower.ts';
+import { DINO_HUNT_STAMINA_COST, MAX_HUNT_MARCHES } from '../../src/shared/huntRules.ts';
+import { MARCH_BASE } from '../../src/shared/marchSize.ts';
+
+export type TroopCounts = Record<TroopType, number>;
+export interface MapDino { id: string; speciesId: string; level: number; xPct: number; yPct: number; busy: boolean }
+export interface MapNode { id: string; resource: ResourceKey; remaining: number; xPct: number; yPct: number }
+
+/** Anteil der freien Soldaten, der sammeln geht (der Rest jagt). */
+export const GATHER_SHARE: Record<PersonalityId, number> = { peaceful: 0.4, gatherer: 0.6, raider: 0.2 };
+/** Verhältnis Trupp-Kraft zu Dino-Kraft, ab dem der Bot jagt (Server: ab 1.0 sicherer Sieg). */
+export const HUNT_MIN_RATIO: Record<PersonalityId, number> = { peaceful: 1.15, gatherer: 1.1, raider: 1.0 };
+
+const dist = (a: { xPct: number; yPct: number }, b: { xPct: number; yPct: number }) => Math.hypot(a.xPct - b.xPct, a.yPct - b.yPct);
+export const totalSoldiers = (t: TroopCounts) => TROOP_TYPES.reduce((s, k) => s + (t[k] || 0), 0);
+
+/** Teilt die freien Soldaten in einen Sammel- und einen Jagdtrupp (jeweils nur, wenn es das Ziel gibt). */
+export function splitSquads(free: TroopCounts, p: Personality, canHunt: boolean, canGather: boolean): { hunt: TroopCounts; gather: TroopCounts } {
+  const zero = (): TroopCounts => ({ slinger: 0, clubman: 0, dinorider: 0 });
+  const hunt = zero();
+  const gather = zero();
+  const share = canHunt && canGather ? GATHER_SHARE[p.id] : canGather ? 1 : 0;
+  for (const k of TROOP_TYPES) {
+    const n = Math.max(0, Math.floor(free[k] || 0));
+    const g = canGather ? Math.min(n, Math.round(n * share)) : 0;
+    gather[k] = g;
+    hunt[k] = canHunt ? n - g : 0;
+  }
+  // Mindestens ein Soldat je Auftrag, sonst der ganze Trupp auf eine Seite
+  if (canHunt && canGather && (totalSoldiers(hunt) === 0 || totalSoldiers(gather) === 0)) {
+    const all = totalSoldiers(hunt) + totalSoldiers(gather);
+    if (all >= 2) {
+      const src = totalSoldiers(hunt) === 0 ? gather : hunt;
+      const dst = src === gather ? hunt : gather;
+      const k = TROOP_TYPES.find((t) => src[t] > 0)!;
+      src[k] -= 1; dst[k] += 1;
+    }
+  }
+  // Marschgröße (ohne Helden und Forschung): Obergrenze des Servers
+  for (const q of [hunt, gather]) {
+    let sum = totalSoldiers(q);
+    for (const k of TROOP_TYPES) { const cut = Math.min(q[k], Math.max(0, sum - MARCH_BASE)); q[k] -= cut; sum -= cut; }
+  }
+  return { hunt, gather };
+}
+
+/** Der nächste Dino, den der Trupp sicher besiegt (oder null). */
+export function chooseHuntTarget(dinos: MapDino[], village: { xPct: number; yPct: number }, squad: TroopCounts, p: Personality): MapDino | null {
+  if (totalSoldiers(squad) === 0) return null;
+  let best: { d: MapDino; dist: number } | null = null;
+  for (const d of dinos) {
+    if (d.busy) continue;
+    const species = DINO_SPECIES.find((s) => s.id === d.speciesId);
+    if (!species) continue;
+    const power = huntSquadPower([], squad, { id: species.id, counterRole: species.counterRole }, {}, undefined, 0, []).total;
+    if (power / Math.max(1, getDinoCombatPower(species, d.level)) < HUNT_MIN_RATIO[p.id]) continue;
+    const dd = dist(d, village);
+    if (!best || dd < best.dist) best = { d, dist: dd };
+  }
+  return best ? best.d : null;
+}
+
+/** Die nächste Sammelstelle für den Rohstoff, der dem Bot am meisten fehlt. */
+export function chooseGatherTarget(nodes: MapNode[], village: { xPct: number; yPct: number }, res: Resources, taken: ReadonlySet<string>, p: Personality): MapNode | null {
+  const need = (r: ResourceKey) => p.resourceWeights[r] / (1 + res[r] / 400);
+  let best: { n: MapNode; score: number } | null = null;
+  for (const n of nodes) {
+    if (n.remaining <= 0 || taken.has(n.id)) continue;
+    const score = need(n.resource) / (1 + dist(n, village) / 25);
+    if (!best || score > best.score) best = { n, score };
+  }
+  return best ? best.n : null;
+}
+
+/** Hat der Bot noch einen freien Marsch und genug Ausdauer? */
+export function canStartMarch(marchesOut: number, stamina: number, forHunt: boolean): boolean {
+  return marchesOut < MAX_HUNT_MARCHES && (!forHunt || stamina >= DINO_HUNT_STAMINA_COST);
+}

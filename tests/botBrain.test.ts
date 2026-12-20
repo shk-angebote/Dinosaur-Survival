@@ -110,3 +110,60 @@ test('Bot kommt nicht ins Stocken: fehlt ein Rohstoff, baut er zuerst das Gebäu
   const poor = chooseBuild(view({ levels: { bonfire: 1, hut: 1, hunter: 1 }, resources: { meat: 5000, wood: 85, stone: 5000, fur: 5000 } }), PERSONALITIES.peaceful);
   assert.ok(poor === null || evaluateBuildingRequirements({ bonfire: 1, hut: 1, hunter: 1 }, poor).allMet);
 });
+
+// ---- Jagd und Sammeln
+import { DINO_SPECIES, getDinoCombatPower } from '../src/shared/dinoRules.ts';
+import { MARCH_BASE } from '../src/shared/marchSize.ts';
+import { canStartMarch, chooseGatherTarget, chooseHuntTarget, splitSquads, totalSoldiers, type MapDino, type MapNode } from '../tools/bots/brain.ts';
+
+const V = { xPct: 50, yPct: 50 };
+const weakest = [...DINO_SPECIES].sort((a, b) => getDinoCombatPower(a, a.levelRange[0]) - getDinoCombatPower(b, b.levelRange[0]))[0];
+const strongest = [...DINO_SPECIES].sort((a, b) => getDinoCombatPower(b, b.levelRange[1]) - getDinoCombatPower(a, a.levelRange[1]))[0];
+
+test('Jagd: ohne Soldaten kein Ziel, zu starke Dinos werden gemieden, der nächste schwache wird gewählt', () => {
+  const dinos: MapDino[] = [
+    { id: 'far', speciesId: weakest.id, level: weakest.levelRange[0], xPct: 90, yPct: 90, busy: false },
+    { id: 'near', speciesId: weakest.id, level: weakest.levelRange[0], xPct: 55, yPct: 52, busy: false },
+    { id: 'busy', speciesId: weakest.id, level: weakest.levelRange[0], xPct: 51, yPct: 50, busy: true },
+    { id: 'boss', speciesId: strongest.id, level: strongest.levelRange[1], xPct: 50, yPct: 51, busy: false },
+  ];
+  const army = { slinger: 2000, clubman: 500, dinorider: 0 }; // Dinos sind sehr stark: ohne Helden braucht es riesige Heere
+  assert.equal(chooseHuntTarget(dinos, V, { slinger: 0, clubman: 0, dinorider: 0 }, PERSONALITIES.raider), null);
+  assert.equal(chooseHuntTarget(dinos, V, army, PERSONALITIES.raider)?.id, 'near');
+  assert.equal(chooseHuntTarget([dinos[3]], V, { slinger: 1, clubman: 0, dinorider: 0 }, PERSONALITIES.raider), null);
+});
+
+test('Sammeln: knappster Rohstoff und nahe Stelle gewinnen, leere und belegte Stellen nicht', () => {
+  const nodes: MapNode[] = [
+    { id: 'w', resource: 'wood', remaining: 50, xPct: 52, yPct: 50 },
+    { id: 's', resource: 'stone', remaining: 50, xPct: 52, yPct: 50 },
+    { id: 'empty', resource: 'stone', remaining: 0, xPct: 50, yPct: 50 },
+    { id: 'taken', resource: 'stone', remaining: 50, xPct: 50, yPct: 50 },
+  ];
+  const res = { meat: 900, wood: 900, stone: 0, fur: 900 };
+  assert.equal(chooseGatherTarget(nodes, V, res, new Set(['taken']), PERSONALITIES.gatherer)?.id, 's');
+  assert.equal(chooseGatherTarget(nodes.slice(2, 4), V, res, new Set(['taken']), PERSONALITIES.gatherer), null);
+});
+
+test('Trupps teilen: nie mehr als frei, nie über der Marschgröße, jeder Auftrag mindestens 1 Soldat', () => {
+  for (const pid of PERSONALITY_ORDER) {
+    for (const n of [1, 2, 3, 10, 50, 700]) {
+      const free = { slinger: n, clubman: Math.floor(n / 2), dinorider: 0 };
+      const total = totalSoldiers(free);
+      const both = splitSquads(free, PERSONALITIES[pid], true, true);
+      assert.ok(totalSoldiers(both.hunt) + totalSoldiers(both.gather) <= total);
+      assert.ok(totalSoldiers(both.hunt) <= MARCH_BASE && totalSoldiers(both.gather) <= MARCH_BASE);
+      if (total >= 2 && total <= 2 * MARCH_BASE) { assert.ok(totalSoldiers(both.hunt) >= 1 && totalSoldiers(both.gather) >= 1, `${pid} ${n}`); }
+      const onlyG = splitSquads(free, PERSONALITIES[pid], false, true);
+      assert.equal(totalSoldiers(onlyG.hunt), 0);
+      assert.ok(totalSoldiers(onlyG.gather) >= Math.min(total, MARCH_BASE) - 0);
+    }
+  }
+});
+
+test('Märsche: Obergrenze und Ausdauer werden beachtet', () => {
+  assert.equal(canStartMarch(6, 100, false), false);
+  assert.equal(canStartMarch(0, 10, true), false);
+  assert.equal(canStartMarch(0, 10, false), true);
+  assert.equal(canStartMarch(2, 25, true), true);
+});

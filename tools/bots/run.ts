@@ -16,7 +16,7 @@ import path from 'node:path';
 import { FREE_FINISH_SEC } from '../../src/shared/buildingRules.ts';
 import { NEUTRAL_INPUTS, projectEconomy } from '../../src/server/economyShadow.ts';
 import {
-  BOT_ALLIANCE_MIN_BONFIRE, PERSONALITIES, PERSONALITY_ORDER, botTribeName, chooseBuild, chooseDonation, chooseTraining, planWorkers,
+  BOT_ALLIANCE_MIN_BONFIRE, PERSONALITIES, canStartMarch, chooseGatherTarget, chooseHuntTarget, splitSquads, totalSoldiers, type MapDino, type MapNode, type TroopCounts, PERSONALITY_ORDER, botTribeName, chooseBuild, chooseDonation, chooseTraining, planWorkers,
   type BotView, type Personality, type Resources,
 } from './brain.ts';
 
@@ -35,12 +35,15 @@ const TICK_MS = Math.max(5, Math.floor(Number(arg('tick', '10'))) || 10) * 1000;
 const IS_LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/.test(SERVER);
 const DATA_DIR = path.resolve('data', 'bots');
 const STOP_FILE = path.join(DATA_DIR, 'STOP');
-const ACCOUNTS_FILE = path.join(DATA_DIR, `accounts-${SERVER.replace(/[^a-z0-9]+/gi, '_')}.json`);
+const DEV_START = FLAG('dev-start'); // nur lokal: Bots starten mit fertigem Ausbau (zum Testen von Sammeln, Jagd, PvP)
+const FIRST = Math.max(0, Math.floor(Number(arg('first', '0'))) || 0); // Namen/Persönlichkeiten ab diesem Index
+const ACCOUNTS_FILE = path.join(DATA_DIR, `accounts-${SERVER.replace(/[^a-z0-9]+/gi, '_')}${DEV_START ? '-dev' : ''}.json`);
 
 if (!IS_LOCAL && !FLAG('allow-remote')) {
   console.error(`Abbruch: ${SERVER} ist kein lokaler Server. Die Bots laufen nur lokal, außer du gibst --allow-remote an.`);
   process.exit(2);
 }
+if (DEV_START && !IS_LOCAL) { console.error('Abbruch: --dev-start gibt es nur für lokale Server.'); process.exit(2); }
 if (Number(arg('count', '3')) > MAX_BOTS) console.warn(`Hinweis: höchstens ${MAX_BOTS} Bots, es werden ${COUNT} gestartet.`);
 
 // ------------------------------------------------------------ Hilfen
@@ -98,6 +101,12 @@ class Bot {
   private nextAllianceTry = 0;
   private nextDonation = 0;
   private lastStatus = '';
+  private world: { stamina: number; hunts: any[]; gathers: any[] } = { stamina: 0, hunts: [], gathers: [] };
+  private village = { xPct: 50, yPct: 50 };
+  private map: { dinos: MapDino[]; nodes: MapNode[]; taken: Set<string>; at: number } = { dinos: [], nodes: [], taken: new Set(), at: 0 };
+  private marchSeq = 0;
+  private lockedUntil = new Map<string, number>(); // Ziele im Nebel: erst in 10 Minuten wieder versuchen
+  private gathered = 0;
 
   constructor(readonly index: number, acct: Account, private readonly accounts: Record<string, Account>) {
     this.name = botTribeName(index);
@@ -146,6 +155,7 @@ class Bot {
       this.secondQueue = Boolean(j.build.secondQueuePermanent) || (j.build.secondQueueUntil ?? 0) > this.now();
     }
     if (j.troops?.tiers) this.tiers = j.troops.tiers;
+    if (j.world) this.world = { stamina: j.world.stamina ?? 0, hunts: j.world.hunts ?? [], gathers: j.world.gathers ?? [] };
   }
 
   private stateReport() {
@@ -155,7 +165,7 @@ class Bot {
       morale: this.morale,
       pop: this.pop,
       buildings: Object.fromEntries(BUILDING_IDS.map((b) => [b, { level: this.levels[b] ?? 0, workers: this.workers[b] ?? 0 }])),
-      sapphires: 0, vipPoints: 0, inventory: {}, stamina: 120, completedTechs: [],
+      heroes: {}, sapphires: 0, vipPoints: 0, inventory: {}, stamina: 120, completedTechs: [],
       troopTiers: this.tiers,
       activeTrainings: { slinger: null, clubman: null, dinorider: null },
     };
@@ -173,6 +183,12 @@ class Bot {
     const s = await http('/api/v1/world/settlement', this.acct.token, { tribeName: this.name });
     if (!s.json?.ok) { log(this.name, `Dorf konnte nicht gegründet werden: ${s.json?.reason ?? s.json?.error ?? s.status}`); return false; }
     // Nach einem Neustart mit dem eigenen letzten Stand weiterspielen (nicht mit dem Startstand, sonst gälte der Unterschied als Ausgabe)
+    if (DEV_START && !this.acct.saved) {
+      this.levels = { bonfire: 6, hut: 6, lumber: 4, hunter: 4, quarry: 4, slinger: 3, clubman: 3, marketplace: 1, warehouse: 2 };
+      this.resources = { meat: 3000, wood: 3000, stone: 3000, fur: 3000 };
+      this.pop = { total: 40, growthProgress: 0, injured: 0, injuryHealsAt: 0 };
+      this.tiers = { slinger: { 1: 80 }, clubman: { 1: 40 }, dinorider: { 1: 0 } };
+    }
     const sv = this.acct.saved;
     if (sv) {
       this.resources = { ...sv.resources }; this.ember = sv.ember; this.morale = sv.morale; this.pop = { ...sv.pop };
@@ -187,7 +203,9 @@ class Bot {
     this.acct.settled = true;
     this.accounts[String(this.index)] = this.acct;
     saveAccounts(this.accounts);
-    log(this.name, `bereit (${this.personality.label}), Dorf @ ${s.json.settlement?.tileX ?? '?'},${s.json.settlement?.tileY ?? '?'}`);
+    const st = s.json.settlement ?? {};
+    if (typeof st.tileX === 'number') this.village = { xPct: st.tileX / 12, yPct: st.tileY / 12 };
+    log(this.name, `bereit (${this.personality.label}), Dorf @ ${st.tileX ?? '?'},${st.tileY ?? '?'}`);
     return true;
   }
 
@@ -243,6 +261,9 @@ class Bot {
       if (r.ok) log(this.name, `bildet ${r.trainedCount ?? train.count} ${train.troopType} aus`);
     }
 
+    // 6b. Märsche: Beute abholen, Sammeln und Jagen
+    await this.marchStep();
+
     // 7. Allianz (ab Signalfeuer 6) und Spenden
     if (this.bonfire >= BOT_ALLIANCE_MIN_BONFIRE) await this.allianceStep();
 
@@ -252,6 +273,68 @@ class Bot {
 
     const status = `Feuer ${this.bonfire}, Bewohner ${Math.floor(this.pop.total)}, Holz ${Math.floor(this.resources.wood)}`;
     if (this.slots.length === 0 && status !== this.lastStatus) { log(this.name, `wartet (${status})`); this.lastStatus = status; }
+  }
+
+  private freeSoldiers(): TroopCounts {
+    const free: TroopCounts = { slinger: 0, clubman: 0, dinorider: 0 };
+    for (const k of Object.keys(free) as (keyof TroopCounts)[]) free[k] = Object.values(this.tiers[k] ?? {}).reduce((a, b) => a + (Number(b) || 0), 0);
+    for (const j of [...this.world.hunts, ...this.world.gathers]) for (const k of Object.keys(free) as (keyof TroopCounts)[]) free[k] = Math.max(0, free[k] - (j.troops?.[k] ?? 0));
+    return free;
+  }
+
+  private async refreshMap(): Promise<void> {
+    if (Date.now() - this.map.at < 30_000) return;
+    this.map.at = Date.now();
+    const r = await http('/api/v1/world/state', this.acct.token);
+    if (!r.json?.dynamicSpawns) return;
+    const sp: any[] = r.json.dynamicSpawns;
+    this.map.dinos = sp.filter((d) => d.kind === 'dino').map((d) => ({ id: d.id, speciesId: d.speciesId, level: d.level, xPct: d.xPct, yPct: d.yPct, busy: Boolean(d.busy) }));
+    this.map.nodes = sp.filter((d) => d.kind === 'node').map((d) => ({ id: d.id, resource: d.resource, remaining: d.remaining, xPct: d.xPct, yPct: d.yPct }));
+    this.map.taken = new Set((r.json.nodeOccupants ?? []).map((o: any) => String(o.nodeId ?? o.id ?? '')));
+  }
+
+  private async marchStep(): Promise<void> {
+    const nowMs = this.now();
+    // Beute abholen
+    for (const g of [...this.world.gathers]) {
+      if (g.resolved && nowMs >= g.returnAt) {
+        const r = await this.command('gather_collect', { expeditionId: g.id });
+        if (r.ok) { this.gathered++; log(this.name, `sammelt ein: ${r.gatherCollected?.amount ?? 0} ${r.gatherCollected?.resource ?? ''}`); }
+      }
+    }
+    for (const h of [...this.world.hunts]) {
+      if (nowMs >= h.returnAt) {
+        const r = await this.command('hunt_collect', { expeditionId: h.id });
+        if (r.ok) log(this.name, `Jagd beendet (${r.huntCollected?.victory ? 'Sieg' : 'verloren'})`);
+      }
+    }
+    const free = this.freeSoldiers();
+    if (totalSoldiers(free) === 0) return;
+    await this.refreshMap();
+    const out = this.world.hunts.length + this.world.gathers.length;
+    const mine = new Set(this.world.gathers.map((g) => g.nodeId));
+    const lockedNow = [...this.lockedUntil].filter(([, t]) => t > Date.now()).map(([k]) => k);
+    const taken = new Set([...this.map.taken, ...mine, ...lockedNow]);
+    const personality = this.personality;
+    // Erst schauen, ob eine Jagd mit allen freien Soldaten lohnt, dann teilen
+    const huntProbe = canStartMarch(out, this.world.stamina, true) ? chooseHuntTarget(this.map.dinos, this.village, free, personality) : null;
+    const gatherProbe = canStartMarch(out, this.world.stamina, false) ? chooseGatherTarget(this.map.nodes, this.village, this.resources, taken, personality) : null;
+    const { hunt, gather } = splitSquads(free, personality, Boolean(huntProbe), Boolean(gatherProbe));
+    const huntTarget = huntProbe && totalSoldiers(hunt) > 0 ? chooseHuntTarget(this.map.dinos, this.village, hunt, personality) : null;
+    if (gatherProbe && totalSoldiers(gather) > 0) {
+      const id = `bot${this.index}_${Date.now().toString(36)}${this.marchSeq++}`;
+      const r = await this.command('gather_start', { expeditionId: id, targetId: gatherProbe.id, itemIds: [], huntTroops: gather, travelSec: 20 });
+      if (r.ok) { log(this.name, `schickt ${totalSoldiers(gather)} Soldaten zum Sammeln (${gatherProbe.resource})`); this.map.nodes = this.map.nodes.filter((n) => n.id !== gatherProbe.id); }
+      else if (!['busy', 'stamina', 'node_empty', 'locked', 'node_own_busy'].includes(r.code)) log(this.name, `Sammeln abgelehnt: ${r.code ?? r.error}`);
+      else if (r.code === 'node_empty') this.map.nodes = this.map.nodes.filter((n) => n.id !== gatherProbe.id);
+      else if (r.code === 'locked') this.lockedUntil.set(gatherProbe.id, Date.now() + 600_000);
+    }
+    if (huntTarget) {
+      const id = `bot${this.index}_${Date.now().toString(36)}${this.marchSeq++}`;
+      const r = await this.command('hunt_start', { expeditionId: id, targetId: huntTarget.id, huntTroops: hunt, itemIds: [], travelSec: 20 });
+      if (r.ok) { log(this.name, `jagt ${huntTarget.speciesId} Stufe ${huntTarget.level}`); this.map.dinos = this.map.dinos.filter((d) => d.id !== huntTarget.id); }
+      else if (!['busy', 'stamina', 'dino_busy', 'locked'].includes(r.code)) log(this.name, `Jagd abgelehnt: ${r.code ?? r.error}`);
+    }
   }
 
   private async allianceStep(): Promise<void> {
@@ -297,8 +380,8 @@ async function main(): Promise<void> {
   const accounts = loadAccounts();
   const bots: Bot[] = [];
   for (let i = 0; i < COUNT; i++) {
-    const acct = accounts[String(i)] ?? { uid: '', token: '', expiresAtMs: 0, recoveryKey: '' };
-    bots.push(new Bot(i, acct, accounts));
+    const acct = accounts[String(FIRST + i)] ?? { uid: '', token: '', expiresAtMs: 0, recoveryKey: '' };
+    bots.push(new Bot(FIRST + i, acct, accounts));
   }
   console.log(`Starte ${bots.length} Test-Bots auf ${SERVER} (Takt ${TICK_MS / 1000} s). Notaus: Datei ${path.relative(process.cwd(), STOP_FILE)} anlegen oder Strg+C.`);
   for (const b of bots) console.log(`  ${b.name}  ${b.personality.label}`);
