@@ -1,0 +1,10 @@
+{
+  "version": "0.2.1",
+  "kind": "hotfix",
+  "date": "2026-12-20",
+  "title": "Hotfix: Welt merken, Test-Bots",
+  "points": [
+    "Behoben: Das Spiel öffnet jetzt wieder in der zuletzt gespielten Welt. Bisher landete man mit der Hauptadresse beim Start immer in Welt 1, auch wenn man zuletzt in Welt 2 gespielt hatte.",
+    "Neu in Welt 2: gekennzeichnete Test-Bots. Ihre Dörfer heißen „[Bot] …“. Sie bauen, sammeln und bilden Allianzen untereinander. Sie greifen nur andere Bots an, nie echte Spieler. Der Namensanfang „[Bot]“ ist für Spieler gesperrt."
+  ]
+}

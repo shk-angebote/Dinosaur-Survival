@@ -1,4 +1,5 @@
 import './services/characterSlot'; // ZUERST: legt den Charakter-Platz fest, bevor andere Teile den Browser-Speicher lesen
+import { redirectToLastWorld } from './services/lastWorld';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import './multiplayerBridge';
@@ -7,8 +8,11 @@ import './worldmap3d';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 
-createRoot(document.getElementById('root')!).render(
-  <ErrorBoundary>
-    <App />
-  </ErrorBoundary>
-);
+// Hauptadresse: zuerst in die zuletzt gespielte Welt weiterleiten (sonst landet man immer in Welt 1)
+if (!redirectToLastWorld()) {
+  createRoot(document.getElementById('root')!).render(
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
+  );
+}

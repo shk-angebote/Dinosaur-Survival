@@ -1,3 +1,4 @@
+import { normalizeWorldPath, rememberWorld } from './services/lastWorld';
 import { ALLIANCE_CONTRIBUTION_PACKS } from './shared/allianceConfig';
 import { gameNow } from './game/gameClock';
 import { characterUid } from './shared/characterRules';
@@ -575,8 +576,9 @@ class DinoMultiplayerBridge {
     if (!isSafeWorldPath(worldPath)) return;
     const state = this.callbacks.getCurrentLocalState?.();
     if (state) this.saveToCloud(state as Record<string, unknown>, true);
+    rememberWorld(normalizeWorldPath(worldPath));
     window.setTimeout(() => {
-      window.location.href = `${worldsOrigin()}${worldPath}/`;
+      window.location.href = `${worldsOrigin()}${worldPath.replace(/\/+$/, '')}/`;
     }, 700);
   }
 
