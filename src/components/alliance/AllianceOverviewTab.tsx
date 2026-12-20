@@ -19,6 +19,7 @@ import {
   isTileInside15x15Field,
   type AllianceTerritoryStats,
 } from '../../shared/allianceConfig';
+import { DODO_NEST_BUILD_COST, DODO_NEST_MAX_LEVEL, dodoNestUpgradeCost } from '../../shared/dodoNest';
 import { useI18n } from '../../shared/i18n';
 import { tm } from '../../shared/mailI18n';
 import { ConstructionCard } from './ConstructionCard';
@@ -56,7 +57,8 @@ export interface AllianceOverviewTabProps {
   onJumpToTileAndClose: (tileX: number, tileY: number) => void;
   onDismantleHq: () => void | Promise<void>;
   onOpenSkillInTree: (skillId: string) => void;
-  onStartPlacementAndClose: (kind: 'hq' | 'hq2' | 'totem') => void;
+  onStartPlacementAndClose: (kind: 'hq' | 'hq2' | 'totem' | 'nest') => void;
+  onUpgradeNest: () => void | Promise<void>;
   getTroopSnapshot: () => RallyTroopSnapshot;
   onSendBuilders: (troops: BuilderTroops) => Promise<{ ok: boolean; error?: string }>;
   onCancelConstruction: () => Promise<{ ok: boolean; error?: string }>;
@@ -96,6 +98,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
   onSendBuilders,
   onCancelConstruction,
   onDismantleTotem,
+  onUpgradeNest,
 }) => {
   const { t } = useI18n();
   const hq2Min = myAlliance.hq2MinMembers ?? ALLIANCE_HQ2_MIN_MEMBERS;
@@ -537,6 +540,80 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Dodonest (Allianz-Gebäude für die Dodo-Jagd) */}
+      {(() => {
+        const nest = myAlliance.nest;
+        const buildOk = hasWarehouseResources(warehouse, DODO_NEST_BUILD_COST);
+        const upCost = nest ? dodoNestUpgradeCost(nest.level) : null;
+        const upOk = upCost ? hasWarehouseResources(warehouse, upCost) : false;
+        const hasHq = Boolean(myAlliance.hq || myAlliance.hq2);
+        const costText = (c: Record<ResourceKey, number>) =>
+          RESOURCE_KEYS.map((k) => `${c[k]} ${ALLIANCE_RESOURCE_LABELS[k].slice(0, 2)}`).join(' · ');
+        const building = myAlliance.construction?.kind === 'nest';
+        return (
+          <div className="ali-section alidash-struct-card">
+            <div className="ali-section-head">
+              <h3 className="ali-section-title">{tm('Dodonest')}</h3>
+              <span className="ali-inline-meta mono">
+                {nest ? `${tm('Stufe')} ${nest.level}/${DODO_NEST_MAX_LEVEL}` : building ? tm('Im Bau') : tm('Nicht gebaut')}
+              </span>
+            </div>
+            <div className="alidash-struct-body">
+              <p className="alidash-struct-desc">{tm('Das Dodonest ist die Heimat der Dodo-Jagd. Es muss im Allianzgebiet stehen (bei Hauptstützpunkt oder Totems).')}</p>
+              {nest ? (
+                <>
+                  <p className="mono">[{nest.tileX}, {nest.tileY}]</p>
+                  <div className="ali-btn-group">
+                    <button type="button" className="ali-btn-subtle ali-btn-compact" onClick={() => onJumpToTileAndClose(nest.tileX, nest.tileY)}>
+                      {t('ali.ov.mapBtn')}
+                    </button>
+                    {upCost && (
+                      <button
+                        type="button"
+                        className="ali-btn-primary"
+                        disabled={!canBuildStructures || !upOk || busyKey === 'upgrade-nest'}
+                        onClick={() => void onUpgradeNest()}
+                      >
+                        {!canBuildStructures ? t('ali.ov.onlyR4R5') : !upOk ? t('ali.ov.fillWarehouse') : tm('Ausbauen')}
+                      </button>
+                    )}
+                  </div>
+                  {upCost ? <p className="mono">{tm('Ausbau')}: {costText(upCost)}</p> : <p className="mono">{tm('Höchste Stufe erreicht')}</p>}
+                </>
+              ) : (
+                <>
+                  <ul className="alidash-req-list">
+                    <li className={hasHq ? 'is-met' : 'is-missing'}>
+                      <span>{hasHq ? '✓' : '✕'} {t('ali.ov.reqHqBuilt')}</span>
+                    </li>
+                    <li className={buildOk ? 'is-met' : 'is-missing'}>
+                      <span>{buildOk ? '✓' : '✕'} {t('ali.ov.reqBuildCost')}</span>
+                      <span className="mono">{costText(DODO_NEST_BUILD_COST)}</span>
+                    </li>
+                  </ul>
+                  <button
+                    type="button"
+                    className="ali-btn-primary"
+                    disabled={!canBuildStructures || !hasHq || !buildOk || Boolean(myAlliance.construction)}
+                    onClick={() => onStartPlacementAndClose('nest')}
+                  >
+                    {!canBuildStructures
+                      ? t('ali.ov.onlyR4R5')
+                      : !hasHq
+                      ? t('ali.ov.buildHqFirst')
+                      : myAlliance.construction
+                      ? tm('Es wird schon gebaut')
+                      : !buildOk
+                      ? t('ali.ov.fillWarehouse')
+                      : tm('Dodonest auf der Karte platzieren')}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* 3. Allianz-Sammelstellen auf der Weltkarte */}
       <div className="ali-section">

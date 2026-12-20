@@ -217,6 +217,8 @@ export function useMultiplayer() {
     return bridge.buildAllianceTotem(tileX, tileY);
   }, []);
 
+  const upgradeAllianceNest = useCallback(async () => bridge.upgradeAllianceNest(), []);
+
   const dismantleAllianceTotem = useCallback(async (totemId: string) => {
     return bridge.dismantleAllianceTotem(totemId);
   }, []);
@@ -273,6 +275,7 @@ export function useMultiplayer() {
     cancelConstruction,
     buildAllianceTotem,
     dismantleAllianceTotem,
+    upgradeAllianceNest,
     createAllianceTradePost,
     acceptAllianceTradePost,
     cancelAllianceTradePost,

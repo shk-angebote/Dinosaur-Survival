@@ -862,6 +862,19 @@ export async function postAllianceTotemBuild(
   );
 }
 
+export async function postAllianceNestBuild(
+  payload: { tileX: number; tileY: number },
+  bearerToken: string
+): Promise<ApiStructuredResult & { alliance?: AllianceDTO; serverTimeMs?: number }> {
+  return fetchStructuredJson('/api/v1/alliances/nest/build', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
+}
+
+export async function postAllianceNestUpgrade(
+  bearerToken: string
+): Promise<ApiStructuredResult & { alliance?: AllianceDTO; serverTimeMs?: number }> {
+  return fetchStructuredJson('/api/v1/alliances/nest/upgrade', { method: 'POST', body: JSON.stringify({}) }, bearerToken);
+}
+
 export async function postAllianceTotemDismantle(
   payload: { totemId: string },
   bearerToken: string

@@ -22,6 +22,7 @@ import { advancePvpMarch, pvpBattleJustEnded, syncPvpMarches } from '../shared/p
 import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules';
 import { rallyTroopDelta } from '../shared/rallyReturn';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
+import { checkDodoNestPlacement } from '../shared/dodoNest.ts';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
 import { CONSTRUCTION_WORK, advanceConstruction, buildersInside, builderReservation, constructionHp, garrisonInside, progressPct, remainingMs, soldierCount } from '../shared/allianceConstruction';
 import { isAdjacentToAlliance, structureHpMax, structureHpNow } from '../shared/structureSiege';
@@ -1766,8 +1767,9 @@ export function initGameRuntime(hooks = {}) {
         const ALLIANCE_FIELD_HALF = 12;
         const ALLIANCE_HQ_FIELD_SIZE = 35;
         const ALLIANCE_HQ_FIELD_HALF = 17;
-        const allianceFieldSizeOf = (kind) => (kind === 'totem' ? ALLIANCE_FIELD_SIZE : ALLIANCE_HQ_FIELD_SIZE);
-        const allianceFieldHalfOf = (kind) => (kind === 'totem' ? ALLIANCE_FIELD_HALF : ALLIANCE_HQ_FIELD_HALF);
+        // Das Dodonest hat kein Gebietsfeld: Die Vorschau ist nur ein kleiner 3×3-Fleck
+const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? ALLIANCE_FIELD_SIZE : ALLIANCE_HQ_FIELD_SIZE);
+        const allianceFieldHalfOf = (kind) => (kind === 'nest' ? 1 : kind === 'totem' ? ALLIANCE_FIELD_HALF : ALLIANCE_HQ_FIELD_HALF);
         const ALLIANCE_STRUCT_MIN_SPACING = 3;
         const allianceBuildGhost = {
           active: false,
@@ -1895,8 +1897,17 @@ export function initGameRuntime(hooks = {}) {
             }
           }
 
+          // Dodonest: muss im eigenen Allianzgebiet stehen (gleiche Regel wie auf dem Server)
+          if (valid && kind === 'nest') {
+            const nestCheck = checkDodoNestPlacement(myAli, tx, ty);
+            if (!nestCheck.ok) {
+              valid = false;
+              reason = nestCheck.error;
+            }
+          }
+
           // Gebiet: das normale HQ nur im Startgebiet, das zweite HQ nur im toten Land (die Forschung prüft der Server)
-          if (valid && worldZones) {
+          if (valid && worldZones && kind !== 'nest') {
             const zoneCheck = checkAllianceField(tx, ty, 2, worldZones.phase, kind);
             if (!zoneCheck.ok) {
               valid = false;
@@ -17407,7 +17418,7 @@ export function initGameRuntime(hooks = {}) {
         }
 
         function enterAlliancePlacementMode(kind) {
-          const mode = kind === 'totem' ? 'totem' : kind === 'hq2' ? 'hq2' : 'hq';
+          const mode = kind === 'nest' ? 'nest' : kind === 'totem' ? 'totem' : kind === 'hq2' ? 'hq2' : 'hq';
           const myAli = getMyAllianceLive();
           if (!myAli) {
             showToast('Tritt zuerst einer Allianz bei.', 'err');
@@ -17432,6 +17443,10 @@ export function initGameRuntime(hooks = {}) {
                 : myAli.hq;
             startX = lastAnchor.tileX + (lastAnchor === myAli.hq ? 30 : 25);
             startY = lastAnchor.tileY;
+          } else if (mode === 'nest' && (myAli.hq || myAli.hq2)) {
+            const anchor = myAli.hq || myAli.hq2;
+            startX = anchor.tileX + 6;
+            startY = anchor.tileY;
           } else if (mode === 'hq2' && myAli.hq) {
             // Das zweite HQ gehört ins tote Land (2. Gebiet): Startvorschlag am Rand des Startgebiets Richtung Mitte
             startX = Math.round(WORLD_GRID_COLS / 2 - 300);
@@ -17469,7 +17484,8 @@ export function initGameRuntime(hooks = {}) {
             allianceBuildGhost.validation ||
             validateAlliancePlacement(allianceBuildGhost.kind, allianceBuildGhost.cx, allianceBuildGhost.cy);
           const isTotem = allianceBuildGhost.kind === 'totem';
-          const label = isTotem ? 'Allianz-Totempfahl (25×25)' : allianceBuildGhost.kind === 'hq2' ? 'Zweites Hauptquartier (35×35)' : 'Allianz-Hauptstützpunkt (35×35)';
+          const isNest = allianceBuildGhost.kind === 'nest';
+          const label = isNest ? 'Dodonest' : isTotem ? 'Allianz-Totempfahl (25×25)' : allianceBuildGhost.kind === 'hq2' ? 'Zweites Hauptquartier (35×35)' : 'Allianz-Hauptstützpunkt (35×35)';
           const ghostSize = allianceFieldSizeOf(allianceBuildGhost.kind);
           const sizePx = Math.max(64, ghostSize * worldCam.zoom);
           const heightPx = Math.max(48, sizePx * isoY);
@@ -17489,7 +17505,7 @@ export function initGameRuntime(hooks = {}) {
                 style="left:${leftPx.toFixed(1)}px; top:${topPx.toFixed(1)}px; width:${sizePx.toFixed(1)}px; height:${heightPx.toFixed(1)}px;"
               >
                 <div class="wm-ghost-15x15-core">
-                  <span>${isTotem ? 'TOTEM' : allianceBuildGhost.kind === 'hq2' ? 'HQ 2' : 'HQ'}</span>
+                  <span>${isNest ? 'NEST' : isTotem ? 'TOTEM' : allianceBuildGhost.kind === 'hq2' ? 'HQ 2' : 'HQ'}</span>
                 </div>
                 <span class="wm-ghost-badge">${v.valid ? `✓ ${ghostSize}×${ghostSize} [${allianceBuildGhost.cx}, ${allianceBuildGhost.cy}]${capNote}` : `✕ ${escapeHtmlMp(v.reason)}`}</span>
                 <span class="wm-ghost-drag-hint">${ghostSize}×${ghostSize} Ziehen oder Tippen</span>
@@ -17512,7 +17528,9 @@ export function initGameRuntime(hooks = {}) {
             coordEl.textContent = `Zentrum [${allianceBuildGhost.cx}, ${allianceBuildGhost.cy}] · ${ghostSize}×${ghostSize}`;
           }
           if (helpEl) {
-            if (isTotem) {
+            if (isNest) {
+              helpEl.textContent = 'Das Dodonest muss im Allianzgebiet stehen (innerhalb der Felder von Hauptstützpunkt oder Totems).';
+            } else if (isTotem) {
               helpEl.textContent =
                 v.capturedNodes.length > 0
                   ? `${v.capturedNodes.length} Allianz-Sammelstelle${v.capturedNodes.length === 1 ? '' : 'n'} im 25×25-Gebiet (${v.newlyCaptured} neu für euer Allianz-Lager).`
@@ -17528,6 +17546,8 @@ export function initGameRuntime(hooks = {}) {
             confirmBtn.disabled = !v.valid || allianceBuildGhost.submitting;
             confirmBtn.textContent = allianceBuildGhost.submitting
               ? 'Wird errichtet...'
+              : isNest
+              ? 'Dodonest errichten'
               : isTotem
               ? 'Totempfahl errichten'
               : allianceBuildGhost.kind === 'hq2'
@@ -17551,7 +17571,9 @@ export function initGameRuntime(hooks = {}) {
           allianceBuildGhost.submitting = true;
           renderAllianceBuildGhostUI();
           const res =
-            allianceBuildGhost.kind === 'totem'
+            allianceBuildGhost.kind === 'nest'
+              ? await window.DinoMultiplayer.buildAllianceNest(allianceBuildGhost.cx, allianceBuildGhost.cy)
+              : allianceBuildGhost.kind === 'totem'
               ? await window.DinoMultiplayer.buildAllianceTotem(allianceBuildGhost.cx, allianceBuildGhost.cy)
               : await window.DinoMultiplayer.buildAllianceHQ(allianceBuildGhost.cx, allianceBuildGhost.cy, allianceBuildGhost.kind === 'hq2' ? 'hq2' : 'hq');
           allianceBuildGhost.submitting = false;
@@ -17570,7 +17592,9 @@ export function initGameRuntime(hooks = {}) {
           allianceBuildGhost.dragging = false;
           SoundFX.play('horn');
           showFogNotice(
-            builtKind === 'totem'
+            builtKind === 'nest'
+              ? `Baustelle für das Dodonest bei [${bx}, ${by}] angelegt! Schickt Soldaten (Allianz → Lager & Gebiet), damit es schneller fertig wird.`
+              : builtKind === 'totem'
               ? `Baustelle für den Totempfahl bei [${bx}, ${by}] angelegt! Schickt Soldaten (Allianz → Lager & Gebiet), damit er schneller fertig wird.`
               : builtKind === 'hq2'
               ? `Baustelle für das zweite Hauptquartier bei [${bx}, ${by}] angelegt! Schickt Soldaten (Allianz → Lager & Gebiet), damit es schneller fertig wird.`
@@ -17870,13 +17894,25 @@ export function initGameRuntime(hooks = {}) {
             if (ali.construction) {
               allianceStructures.push({
                 id: `con:${ali.allianceId}|${ali.construction.id}`,
-                kind: 'totem',
+                kind: ali.construction.kind === 'nest' ? 'nest' : 'totem',
                 allianceId: ali.allianceId,
                 tag: ali.tag,
                 color: col,
                 wx: Number(ali.construction.tileX) + 0.5,
                 wy: Number(ali.construction.tileY) + 0.5,
-                fieldSize: ali.construction.kind === 'totem' ? ALLIANCE_FIELD_SIZE : ALLIANCE_HQ_FIELD_SIZE
+                fieldSize: ali.construction.kind === 'nest' ? 3 : ali.construction.kind === 'totem' ? ALLIANCE_FIELD_SIZE : ALLIANCE_HQ_FIELD_SIZE
+              });
+            }
+            if (ali.nest) {
+              allianceStructures.push({
+                id: `nest:${ali.allianceId}`,
+                kind: 'nest',
+                allianceId: ali.allianceId,
+                tag: ali.tag,
+                color: col,
+                wx: Number(ali.nest.tileX) + 0.5,
+                wy: Number(ali.nest.tileY) + 0.5,
+                fieldSize: 3
               });
             }
             if (ali.hq2) {
@@ -18023,7 +18059,7 @@ export function initGameRuntime(hooks = {}) {
             allianceNodes,
             allianceBuildGhost: {
               active: Boolean(allianceBuildGhost.active),
-              kind: allianceBuildGhost.kind === 'totem' ? 'totem' : 'hq',
+              kind: allianceBuildGhost.kind === 'totem' || allianceBuildGhost.kind === 'nest' ? 'totem' : 'hq',
               cx: allianceBuildGhost.cx + 0.5,
               cy: allianceBuildGhost.cy + 0.5,
               fieldSize: allianceFieldSizeOf(allianceBuildGhost.kind),
@@ -19220,7 +19256,7 @@ export function initGameRuntime(hooks = {}) {
           const my = getMyAllianceLive();
           if (!my || !myUid) return [];
           const out = [];
-          const labelOf = (kind) => (kind === 'hq' ? 'Hauptstützpunkt' : kind === 'hq2' ? 'Zweites Hauptquartier' : 'Totempfahl');
+          const labelOf = (kind) => (kind === 'hq' ? 'Hauptstützpunkt' : kind === 'hq2' ? 'Zweites Hauptquartier' : kind === 'nest' ? 'Dodonest' : 'Totempfahl');
           const pos = (o) => ({ x: ((Number(o.tileX) + 0.5) / WORLD_GRID_COLS) * 100, y: ((Number(o.tileY) + 0.5) / WORLD_GRID_ROWS) * 100 });
           const con = my.construction;
           const sq = con ? (con.builders || []).find((b) => b.uid === myUid) : null;
@@ -19294,7 +19330,7 @@ export function initGameRuntime(hooks = {}) {
           const all = soldierCount(buildersInside(view, Infinity));
           const left = remainingMs(view, now, con.speed || 1);
           const leftText = Number.isFinite(left) ? fmtDurationDe(Math.ceil(left / 1000)) : '–';
-          const kindLabel = con.kind === 'hq' ? 'Hauptstützpunkt' : con.kind === 'hq2' ? 'Zweites Hauptquartier' : 'Totempfahl';
+          const kindLabel = con.kind === 'hq' ? 'Hauptstützpunkt' : con.kind === 'hq2' ? 'Zweites Hauptquartier' : con.kind === 'nest' ? 'Dodonest' : 'Totempfahl';
           const size = con.kind === 'totem' ? ALLIANCE_FIELD_SIZE : ALLIANCE_HQ_FIELD_SIZE;
           const hp = constructionHp(view);
           document.getElementById('sheetTitle').textContent = `[${ali.tag}] ${kindLabel}`;
@@ -24799,6 +24835,10 @@ export function initGameRuntime(hooks = {}) {
                 } else if (pick.kind === 'alliance_hq') {
                   clearWorldNodePreview();
                   openAllianceStructureSheet('hq', pick.id);
+                } else if (pick.kind === 'alliance_nest') {
+                  clearWorldNodePreview();
+                  const nestAli = (mpWorld.alliances || []).find((a) => 'nest:' + a.allianceId === String(pick.id));
+                  if (nestAli && nestAli.nest) showToast('Dodonest [' + nestAli.tag + '] · Stufe ' + (nestAli.nest.level || 1), 'ok');
                 } else if (pick.kind === 'alliance_totem') {
                   clearWorldNodePreview();
                   openAllianceStructureSheet('totem', pick.id);
@@ -25157,7 +25197,7 @@ export function initGameRuntime(hooks = {}) {
               if (placeBtn) {
                 const [kind, sx, sy] = String(placeBtn.dataset.aliPlaceFromSheet || '').split('|');
                 closeSheet();
-                enterAlliancePlacementMode(kind === 'hq' ? 'hq' : kind === 'hq2' ? 'hq2' : 'totem');
+                enterAlliancePlacementMode(kind === 'hq' ? 'hq' : kind === 'hq2' ? 'hq2' : kind === 'nest' ? 'nest' : 'totem');
                 const nx = Number(sx);
                 const ny = Number(sy);
                 if (Number.isFinite(nx) && Number.isFinite(ny)) {

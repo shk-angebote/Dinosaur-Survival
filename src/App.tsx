@@ -430,7 +430,7 @@ export default function App() {
     []
   );
 
-  const handleStartAlliancePlacement = useCallback((kind: 'hq' | 'hq2' | 'totem') => {
+  const handleStartAlliancePlacement = useCallback((kind: 'hq' | 'hq2' | 'totem' | 'nest') => {
     runtimeRef.current?.startAlliancePlacement(kind);
   }, []);
 

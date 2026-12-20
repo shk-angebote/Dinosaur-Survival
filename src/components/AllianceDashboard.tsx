@@ -71,7 +71,7 @@ export interface AllianceDashboardProps {
   homeTile: { x: number; y: number };
   resources: ResourceStock;
   onJumpToTile: (tileX: number, tileY: number) => void;
-  onStartAlliancePlacement: (kind: 'hq' | 'hq2' | 'totem') => void;
+  onStartAlliancePlacement: (kind: 'hq' | 'hq2' | 'totem' | 'nest') => void;
   rallies: RallyDTO[];
   activeRallyCount: number;
   rallyNowMs: number;
@@ -381,6 +381,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     sendConstructionTroops,
     cancelConstruction,
     dismantleAllianceTotem,
+    upgradeAllianceNest,
     createAllianceTradePost,
     acceptAllianceTradePost,
     cancelAllianceTradePost,
@@ -1226,6 +1227,13 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     }
   };
 
+  const handleUpgradeNest = async () => {
+    setBusyKey('upgrade-nest');
+    const res = await upgradeAllianceNest();
+    setBusyKey(null);
+    setFeedback(res.ok ? { kind: 'ok', text: 'Dodonest ausgebaut.' } : { kind: 'err', text: res.error || 'Das Dodonest konnte nicht ausgebaut werden.' });
+  };
+
   const handleDismantleTotem = async (totemId: string) => {
     if (confirmDismantleTotemId !== totemId) {
       setConfirmDismantleTotemId(totemId);
@@ -1529,6 +1537,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                   onSendBuilders={sendConstructionTroops}
                   onCancelConstruction={cancelConstruction}
                   onDismantleTotem={handleDismantleTotem}
+                  onUpgradeNest={handleUpgradeNest}
                 />
               )}
 

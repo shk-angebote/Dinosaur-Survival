@@ -349,7 +349,7 @@ export interface GameRuntimeHandle {
   grantMailboxRewards: (payload: MailRewardGrantPayload) => void;
   getShopState: () => ShopState;
   buyOffer: (offerId: string) => Promise<{ ok: boolean; code?: string; error?: string }>;
-  startAlliancePlacement: (kind: 'hq' | 'hq2' | 'totem') => void;
+  startAlliancePlacement: (kind: 'hq' | 'hq2' | 'totem' | 'nest') => void;
   getRallyTroopSnapshot: () => RallyTroopSnapshot;
   reserveTroopsForRally: (rallyId: string, troops: RallyTroopsDTO, heroIds?: string[]) => RallyReservationResult;
   rollbackRallyReservation: (rallyId: string) => void;

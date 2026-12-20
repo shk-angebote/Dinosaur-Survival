@@ -116,7 +116,7 @@ export interface WorldMapVolcanoState {
 
 export interface WorldMapAllianceStructureItem {
   id: string;
-  kind: 'hq' | 'totem';
+  kind: 'hq' | 'totem' | 'nest';
   allianceId: string;
   tag: string;
   color: string;
@@ -169,7 +169,7 @@ export interface WorldMapEntitiesPayload {
 }
 
 export interface WorldMapPickResult {
-  kind: 'home' | 'player' | 'node' | 'dino' | 'volcano' | 'alliance_node' | 'alliance_hq' | 'alliance_totem';
+  kind: 'home' | 'player' | 'node' | 'dino' | 'volcano' | 'alliance_node' | 'alliance_hq' | 'alliance_totem' | 'alliance_nest';
   id: string;
 }
 
@@ -1638,7 +1638,7 @@ interface DinoEntry {
 
 interface AllianceStructureEntry {
   id: string;
-  kind: 'hq' | 'totem';
+  kind: 'hq' | 'totem' | 'nest';
   color: string;
   modelRoot: THREE.Group;
   territoryRoot: THREE.Group;
@@ -1803,6 +1803,33 @@ function buildAllianceTotemModel(
   crownMesh.position.y = 2.52;
   g.add(crownMesh);
 
+  return { group: g, crownMesh };
+}
+
+/** Dodonest: Nestring aus Zweigen mit drei Eiern. Hat kein Gebietsfeld. */
+function buildDodoNestModel(colorHex: string, mats: WorldMats): { group: THREE.Group; crownMesh: THREE.Mesh } {
+  const g = new THREE.Group();
+  addShadowDisc(g, 1.5, mats);
+  const col = new THREE.Color(colorHex || '#ea580c');
+  const accentMat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.5, roughness: 0.4, metalness: 0.1 });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.28, 8, 14), mats.woodDark);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.3;
+  g.add(ring);
+  const bed = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.2, 12), mats.wood);
+  bed.position.y = 0.2;
+  g.add(bed);
+  const eggMat = new THREE.MeshStandardMaterial({ color: '#f1e6c8', roughness: 0.55 });
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    const egg = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), eggMat);
+    egg.scale.y = 1.3;
+    egg.position.set(Math.cos(a) * 0.42, 0.62, Math.sin(a) * 0.42);
+    g.add(egg);
+  }
+  const crownMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), accentMat);
+  crownMesh.position.y = 1.5;
+  g.add(crownMesh);
   return { group: g, crownMesh };
 }
 
@@ -3263,15 +3290,17 @@ class WorldMap3DController implements WorldMap3DAPI {
         const built =
           st.kind === 'hq'
             ? buildAllianceHQModel(st.color, mats)
+            : st.kind === 'nest'
+            ? buildDodoNestModel(st.color, mats)
             : buildAllianceTotemModel(st.color, mats);
-        const territoryRoot = buildTerritoryFieldMesh(st.fieldSize || 15, st.color, st.kind === 'hq');
+        const territoryRoot = st.kind === 'nest' ? new THREE.Group() : buildTerritoryFieldMesh(st.fieldSize || 15, st.color, st.kind === 'hq');
         const hitMesh = new THREE.Mesh(
           new THREE.CylinderGeometry(st.kind === 'hq' ? 2.0 : 1.3, st.kind === 'hq' ? 2.1 : 1.4, 3.0, 8),
           mats.hitMat
         );
         hitMesh.position.y = 1.5;
         hitMesh.layers.set(1);
-        hitMesh.userData.pickKind = st.kind === 'hq' ? 'alliance_hq' : 'alliance_totem';
+        hitMesh.userData.pickKind = st.kind === 'hq' ? 'alliance_hq' : st.kind === 'nest' ? 'alliance_nest' : 'alliance_totem';
         hitMesh.userData.pickId = st.id;
         built.group.add(hitMesh);
         scene.add(territoryRoot);
@@ -3720,7 +3749,7 @@ class WorldMap3DController implements WorldMap3DAPI {
     }
     for (const st of this.allianceStructureEntries.values()) {
       st.crownMesh.rotation.y = t * 1.1;
-      st.crownMesh.position.y = (st.kind === 'hq' ? 2.55 : 2.52) + Math.sin(t * 2.4) * 0.12;
+      st.crownMesh.position.y = (st.kind === 'hq' ? 2.55 : st.kind === 'nest' ? 1.5 : 2.52) + Math.sin(t * 2.4) * 0.12;
     }
     for (const an of this.allianceNodeEntries.values()) {
       an.crystalMesh.rotation.y = t * 1.35;

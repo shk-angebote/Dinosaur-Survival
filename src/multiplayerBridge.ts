@@ -90,6 +90,8 @@ import {
   postAllianceSkillFundFromWarehouse,
   postAllianceSkillUpgrade,
   postAllianceTotemBuild,
+  postAllianceNestBuild,
+  postAllianceNestUpgrade,
   postAllianceTotemDismantle,
   postAllianceTradeForumAccept,
   postAllianceTradeForumCancel,
@@ -3108,6 +3110,39 @@ class DinoMultiplayerBridge {
         return { ok: true, alliance: resp.alliance, capturedNodes: resp.capturedNodes };
       }
       return { ok: false, error: resp.error || 'Totempfahl konnte nicht gebaut werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  /** Dodonest: nur über den Spielserver (kein lokaler Ersatz). */
+  async buildAllianceNest(tileX: number, tileY: number): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Das Dodonest braucht die Verbindung zum Spielserver.' };
+    try {
+      const resp = await postAllianceNestBuild({ tileX, tileY }, token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance };
+      }
+      return { ok: false, error: resp.error || 'Das Dodonest konnte nicht gebaut werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  async upgradeAllianceNest(): Promise<{ ok: boolean; alliance?: AllianceDTO; error?: string }> {
+    await this.ensureBootstrapped();
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false, error: 'Das Dodonest braucht die Verbindung zum Spielserver.' };
+    try {
+      const resp = await postAllianceNestUpgrade(token);
+      if (resp.ok && resp.alliance) {
+        this.applyMyAllianceResponse(resp.alliance);
+        return { ok: true, alliance: resp.alliance };
+      }
+      return { ok: false, error: resp.error || 'Das Dodonest konnte nicht ausgebaut werden.' };
     } catch (err) {
       return { ok: false, error: this.formatErrorDetail(err) };
     }

@@ -18,6 +18,7 @@ const KINDS: Record<string, string> = {
   hq: 'Hauptstützpunkt',
   hq2: 'Zweites Hauptquartier',
   totem: 'Totempfahl',
+  nest: 'Dodonest',
 };
 const UNITS: Array<{ key: keyof BuilderTroops; label: string }> = [
   { key: 'slinger', label: 'Steinschleuderer' },
