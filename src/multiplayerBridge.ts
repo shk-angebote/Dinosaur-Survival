@@ -2326,6 +2326,8 @@ class DinoMultiplayerBridge {
         allianceLevel: alliance.allianceLevel,
         hq: alliance.hq,
         hq2: alliance.hq2 ?? null,
+        nest: alliance.nest ?? null,
+        dodo: alliance.dodo ?? null,
         construction: alliance.construction ?? null,
         constructionReturns: alliance.constructionReturns ?? [],
         totems: alliance.totems,

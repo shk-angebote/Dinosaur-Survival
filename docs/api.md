@@ -530,3 +530,9 @@ Zahlen: `DODO_REWARD` in `src/shared/dodoEvent.ts`. Abrechnung `settleDodoEvents
 - **Persönlich:** Stufe = Schaden / 1000 (abgerundet, nach oben unbegrenzt). Je Stufe Ressourcen, Goldene Knochen und Helden-XP, je Dodo-Stufe über 1 +25 %. Kommt als Geschenk (`pendingGifts`, Code `DODO-<Start>-<Allianz>`) ins Wirtschaftsbuch und wird beim nächsten Abgleich einmalig gutgeschrieben. Auch Spieler, die inzwischen die Allianz verlassen haben, bekommen es. Ressourcen je Geschenk höchstens 1.000.000.
 - **Allianz:** Ab 5.000 Gesamtschaden Ressourcen ins Allianz-Lager (je Dodo-Stufe, begrenzt durch die Lagerkapazität), 500 Allianz-EP (Quelle `dodo`) und die Dodo-Stufe steigt um 1 (höchstens Nest-Stufe x 2). Darunter nichts davon.
 - Die Schadensliste bleibt bis zum nächsten Start im Zustand stehen.
+
+### Dodo-Jagd (Etappe 4: Oberfläche)
+
+- Browser: `src/components/alliance/DodoEventCard.tsx` (oben im Reiter Rallies, nutzt das vorhandene Truppenfenster `RallyTroopModal`), Befehl `startAllianceDodo` über `gameApiClient`, `multiplayerBridge` und `useMultiplayer`. Anzeige-Regeln (Phase, Rangliste, nächste Stufe) stehen in `src/shared/dodoEvent.ts` (`dodoPhase`, `dodoRanking`, `dodoNextTier`).
+- Karte: `WorldMapAllianceStructureItem.dodoActive` zeigt einen Dodo am Nest, solange das Fenster läuft (`buildDodoBirdModel` in `worldmap3d.ts`). Das Bauwerk-Fenster des Nests nennt die Restzeit.
+- Der Rallye-Dienst kennt den Zieltyp `dodo`; die Ziel-Kennung heißt `dodo_<allianceId>`.

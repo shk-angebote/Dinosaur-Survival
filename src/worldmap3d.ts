@@ -123,6 +123,8 @@ export interface WorldMapAllianceStructureItem {
   wx: number;
   wy: number;
   fieldSize: number;
+  /** Dodonest: die Dodo-Jagd läuft gerade, ein Dodo steht am Nest. */
+  dodoActive?: boolean;
 }
 
 export interface WorldMapAllianceNodeItem {
@@ -1644,6 +1646,8 @@ interface AllianceStructureEntry {
   territoryRoot: THREE.Group;
   crownMesh: THREE.Mesh;
   hitMesh: THREE.Mesh;
+  /** Nur beim Dodonest: der Dodo, sichtbar während der Dodo-Jagd. */
+  dodoMesh?: THREE.Group;
 }
 
 interface AllianceNodeEntry {
@@ -1831,6 +1835,35 @@ function buildDodoNestModel(colorHex: string, mats: WorldMats): { group: THREE.G
   crownMesh.position.y = 1.5;
   g.add(crownMesh);
   return { group: g, crownMesh };
+}
+
+/** Ein einfacher Dodo (rundlicher Körper, Hals, Kopf, Schnabel) für das Nest. */
+function buildDodoBirdModel(): THREE.Group {
+  const g = new THREE.Group();
+  const body = new THREE.MeshStandardMaterial({ color: '#8b7d6b', roughness: 0.8 });
+  const beakMat = new THREE.MeshStandardMaterial({ color: '#e0b43a', roughness: 0.5 });
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), body);
+  torso.scale.set(1.1, 0.9, 1);
+  torso.position.y = 0.95;
+  g.add(torso);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.5, 8), body);
+  neck.position.set(0.45, 1.4, 0);
+  neck.rotation.z = -0.5;
+  g.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), body);
+  head.position.set(0.68, 1.68, 0);
+  g.add(head);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.42, 8), beakMat);
+  beak.rotation.z = -Math.PI / 2 - 0.25;
+  beak.position.set(0.98, 1.6, 0);
+  g.add(beak);
+  for (const z of [-0.2, 0.2]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 6), beakMat);
+    leg.position.set(0, 0.28, z);
+    g.add(leg);
+  }
+  g.scale.setScalar(2.4);
+  return g;
 }
 
 function buildAllianceNodeModel(
@@ -3303,6 +3336,13 @@ class WorldMap3DController implements WorldMap3DAPI {
         hitMesh.userData.pickKind = st.kind === 'hq' ? 'alliance_hq' : st.kind === 'nest' ? 'alliance_nest' : 'alliance_totem';
         hitMesh.userData.pickId = st.id;
         built.group.add(hitMesh);
+        let dodoMesh: THREE.Group | undefined;
+        if (st.kind === 'nest') {
+          dodoMesh = buildDodoBirdModel();
+          dodoMesh.position.set(0, 0.9, 0);
+          dodoMesh.visible = false;
+          built.group.add(dodoMesh);
+        }
         scene.add(territoryRoot);
         scene.add(built.group);
         entry = {
@@ -3312,7 +3352,8 @@ class WorldMap3DController implements WorldMap3DAPI {
           modelRoot: built.group,
           territoryRoot,
           crownMesh: built.crownMesh,
-          hitMesh
+          hitMesh,
+          dodoMesh
         };
         this.allianceStructureEntries.set(st.id, entry);
       }
@@ -3320,6 +3361,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       const pz = st.wy - HALF_WORLD;
       entry.modelRoot.position.set(px, 0, pz);
       entry.territoryRoot.position.set(px, 0, pz);
+      if (entry.dodoMesh) entry.dodoMesh.visible = Boolean(st.dodoActive);
     }
     for (const [id, entry] of this.allianceStructureEntries.entries()) {
       if (!activeAliStructIds.has(id)) {
@@ -3748,6 +3790,10 @@ class WorldMap3DController implements WorldMap3DAPI {
       for (const nestArt of this.nestArts) nestArt.update(t, this.camera);
     }
     for (const st of this.allianceStructureEntries.values()) {
+      if (st.dodoMesh?.visible) {
+        st.dodoMesh.rotation.y = Math.sin(t * 0.6) * 0.8;
+        st.dodoMesh.position.y = 0.9 + Math.abs(Math.sin(t * 3.2)) * 0.08;
+      }
       st.crownMesh.rotation.y = t * 1.1;
       st.crownMesh.position.y = (st.kind === 'hq' ? 2.55 : st.kind === 'nest' ? 1.5 : 2.52) + Math.sin(t * 2.4) * 0.12;
     }

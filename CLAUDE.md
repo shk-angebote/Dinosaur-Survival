@@ -98,7 +98,7 @@ Der Plan hat die Aufgaben 1–15 (Etappe 1: 1–8, Etappe 2: 9–12, Etappe 3: 1
 
 **Befunde der Schattenrechnung (`data/economy-shadow.log`, ca. 200 Speicherungen):** 185 von 191 Online-Vergleichen ohne Abweichung. Größte Gutschrift einmalig 6.160 Fleisch (Kisten/Beute). Ein Browser-Tab im Hintergrund verliert Spielzeit (`gameTick` begrenzt dt auf 5 s, kein `visibilitychange`), deshalb tauchen "Offline"-Einträge auf. Beschlossen: Spielzeit läuft in Echtzeit auch im Hintergrund, und der Server entscheidet beim Öffnen über Offline-Gewinne.
 
-Vergleich mit dem Masterplan: `docs/MASTERPLAN_ABGLEICH.md` (Stand 18.12.2026). Neu seit der Übergabe: Allianzforschung mit Timer, Angriffe auf Allianz-Bauwerke (`docs/pvp.md`), Totems ruhen ohne Verbindung zum HQ, zweites HQ eigenständig und nur im 2. Gebiet.
+**Dodonest und Dodo-Jagd (20.12.2026, Patch 0.3.0, Alpha 0.1):** Neues Allianz-Gebäude Dodonest (bauen, ausbauen 1–5, besetzen, angreifbar; `src/shared/dodoNest.ts`) und Allianz-Event Dodo-Jagd (30 Minuten, 47 Stunden Wartezeit, Rallye gegen den Dodo, Schaden vom Server, Belohnung nach unbegrenzten Schadensstufen, Allianz-Belohnung und Dodo-Stufe; `src/shared/dodoEvent.ts`, alle Zahlen in `DODO_CONFIG` und `DODO_REWARD`, Oberfläche `DodoEventCard.tsx`). Schnittstellen in `docs/api.md`. Vom Auftraggeber im Spiel noch zu prüfen, Zahlen sind Startwerte. Vergleich mit dem Masterplan: `docs/MASTERPLAN_ABGLEICH.md` (Stand 18.12.2026). Neu seit der Übergabe: Allianzforschung mit Timer, Angriffe auf Allianz-Bauwerke (`docs/pvp.md`), Totems ruhen ohne Verbindung zum HQ, zweites HQ eigenständig und nur im 2. Gebiet.
 
 ## 7. Offene Aufgaben (Reihenfolge und Schätzung)
 

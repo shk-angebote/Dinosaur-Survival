@@ -17912,7 +17912,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 color: col,
                 wx: Number(ali.nest.tileX) + 0.5,
                 wy: Number(ali.nest.tileY) + 0.5,
-                fieldSize: 3
+                fieldSize: 3,
+                dodoActive: Boolean(ali.dodo && gameNow() < Number(ali.dodo.endsAt))
               });
             }
             if (ali.hq2) {
@@ -19464,6 +19465,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               const inside = soldierCount(garrisonInside(struct, nowMs));
               return `${renderHpBar(structureHpNow(struct, sKind, inside, nowMs), structureHpMax(sKind))}
                 <div class="stat-box"><div class="stat-label">Soldaten im Bauwerk</div><div class="stat-value mono">${fmtNum(inside)}</div></div>
+                ${isNest && ali.dodo && nowMs < Number(ali.dodo.endsAt) ? `<div class="stat-box" style="font-size:12px; color:#fbbf24;"><span>Dodo-Jagd läuft</span> · <span class="mono">${fmtDurationDe(Math.ceil((Number(ali.dodo.endsAt) - nowMs) / 1000))}</span></div>` : ''}
                 ${struct.inactive ? '<div class="stat-box" style="font-size:12px; color:#f87171;">Inaktiv: keine Verbindung zum Hauptstützpunkt, keine Gebietswirkung</div>' : ''}`;
             })()}
             ${(() => {
