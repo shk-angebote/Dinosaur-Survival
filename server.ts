@@ -104,6 +104,7 @@ import {
   isValidAllianceRank,
   normalizeAllianceServerId,
 } from './src/shared/allianceConfig.ts';
+import { DODO_NEST_BUILD_COST, applyNestUpgrade, checkDodoNestPlacement } from './src/shared/dodoNest.ts';
 import { canDonateToAllianceSkill, donationPackCount, startAllianceResearch } from './src/shared/allianceResearch.ts';
 import { addAllianceEp, computeAllianceStatsWithLevel, epForEvent } from './src/shared/allianceLevel.ts';
 import { allianceEconomyBonusFor } from './src/shared/allianceEconomy.ts';
@@ -3404,13 +3405,15 @@ async function startServer() {
     }
     addReturns(alliance, out, nowMs);
   };
-  const COST_OF = { hq: ALLIANCE_HQ_BUILD_COST, hq2: ALLIANCE_HQ2_BUILD_COST, totem: ALLIANCE_TOTEM_BUILD_COST };
+  const COST_OF = { hq: ALLIANCE_HQ_BUILD_COST, hq2: ALLIANCE_HQ2_BUILD_COST, totem: ALLIANCE_TOTEM_BUILD_COST, nest: DODO_NEST_BUILD_COST };
 
-  function startConstructionSite(alliance: AllianceDTO, kind: 'hq' | 'hq2' | 'totem', tileX: number, tileY: number, actor: { uid: string; tribeName: string }, nowMs: number): AllianceDTO {
+  function startConstructionSite(alliance: AllianceDTO, kind: 'hq' | 'hq2' | 'totem' | 'nest', tileX: number, tileY: number, actor: { uid: string; tribeName: string }, nowMs: number): AllianceDTO {
     alliance.construction = { ...createConstruction({ id: `con_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 6)}`, kind, tileX, tileY, startedAt: nowMs, startedByUid: actor.uid }), speed: buildSpeed() };
     const notice =
       kind === 'hq'
         ? `${actor.tribeName} hat eine Baustelle für den Hauptstützpunkt bei (${tileX} | ${tileY}) angelegt. Schickt Soldaten, damit sie schneller fertig wird!`
+        : kind === 'nest'
+        ? `${actor.tribeName} hat eine Baustelle für das Dodonest bei (${tileX} | ${tileY}) angelegt. Schickt Soldaten, damit sie schneller fertig wird!`
         : kind === 'hq2'
         ? `${actor.tribeName} hat eine Baustelle für das zweite Hauptquartier bei (${tileX} | ${tileY}) angelegt. Schickt Soldaten, damit sie schneller fertig wird!`
         : `${actor.tribeName} hat eine Baustelle für einen Totempfahl bei (${tileX} | ${tileY}) angelegt. Schickt Soldaten, damit sie schneller fertig wird!`;
@@ -3498,6 +3501,22 @@ async function startServer() {
       }
       publishAllianceUpdate(finalAlliance);
       return finalAlliance;
+    }
+    if (kind === 'nest') {
+      alliance.nest = { tileX, tileY, fieldSize: 0, level: 1, builtAt: nowMs, builtByUid: actor.uid, builtByTribeName: actor.tribeName, garrison: garrisonInfo.squads, garrisonCapacity: garrisonInfo.capacity };
+      const nestDetail = `${actor.tribeName} hat das Dodonest bei (${tileX} | ${tileY}) errichtet!`;
+      const nestDone =
+        worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
+          category: 'territory',
+          actorUid: actor.uid,
+          actorName: actor.tribeName,
+          title: 'Dodonest errichtet',
+          detail: nestDetail,
+          createdAt: nowMs,
+        }) || worldStore.upsertAlliance(alliance);
+      appendAllianceSystemNotice(nestDone.allianceId, `🪺 ${nestDetail}`, nowMs);
+      publishAllianceUpdate(nestDone);
+      return nestDone;
     }
     const newHq = { tileX, tileY, fieldSize: ALLIANCE_HQ_FIELD_SIZE, builtAt: nowMs, builtByUid: actor.uid, builtByTribeName: actor.tribeName, garrison: garrisonInfo.squads, garrisonCapacity: garrisonInfo.capacity };
     if (kind === 'hq2') {
@@ -3934,6 +3953,87 @@ async function startServer() {
     }
     publishAllianceUpdate(finalAlliance);
     res.json({ ok: true, alliance: finalAlliance, serverTimeMs: nowMs });
+  });
+
+  // 17p-2. Dodonest (Allianz-Gebäude für die Dodo-Jagd) im eigenen Allianzgebiet bauen
+  app.post('/api/v1/alliances/nest/build', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const actor = alliance.members.find((m) => m.uid === identity.uid);
+    if (!actor || !canBuildAllianceStructure(actor.rank)) {
+      res.status(403).json({ ok: false, error: 'Nur Anführer (R5) und Vize-Anführer (R4) können das Dodonest errichten.' });
+      return;
+    }
+    const body = (req.body || {}) as { tileX?: number; tileY?: number };
+    const tileX = Math.floor(Number(body.tileX));
+    const tileY = Math.floor(Number(body.tileY));
+    if (!Number.isFinite(tileX) || !Number.isFinite(tileY) || tileX < 10 || tileY < 10 || tileX > 1190 || tileY > 1190) {
+      res.status(400).json({ ok: false, error: 'Koordinaten liegen zu nah am Kartenrand.' });
+      return;
+    }
+    const placement = checkDodoNestPlacement(alliance, tileX, tileY);
+    if (!placement.ok) {
+      res.status(409).json({ ok: false, code: placement.code, error: placement.error });
+      return;
+    }
+    if (getStaticWorldTileState(tileX, tileY) !== TILE_FREE) {
+      res.status(409).json({ ok: false, error: 'Bauplatz ist durch Terrain blockiert.' });
+      return;
+    }
+    if (!hasWarehouseResources(alliance.warehouse, DODO_NEST_BUILD_COST)) {
+      res.status(409).json({ ok: false, code: 'no_resources', error: 'Nicht genug Rohstoffe im Allianz-Lager.' });
+      return;
+    }
+    const nowMs = Date.now();
+    for (const k of ['meat', 'wood', 'stone', 'fur'] as const) alliance.warehouse[k] -= DODO_NEST_BUILD_COST[k];
+    const updated = startConstructionSite(alliance, 'nest', tileX, tileY, actor, nowMs);
+    res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
+  });
+
+  // 17p-3. Dodonest ausbauen (Stufe 1 bis 5, Kosten aus dem Allianz-Lager)
+  app.post('/api/v1/alliances/nest/upgrade', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    if (!alliance) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const actor = alliance.members.find((m) => m.uid === identity.uid);
+    if (!actor || !canBuildAllianceStructure(actor.rank)) {
+      res.status(403).json({ ok: false, error: 'Nur Anführer (R5) und Vize-Anführer (R4) können das Dodonest ausbauen.' });
+      return;
+    }
+    const result = applyNestUpgrade(alliance);
+    if (!result.ok) {
+      res.status(409).json({ ok: false, code: result.code, error: result.error });
+      return;
+    }
+    const nowMs = Date.now();
+    const detail = `${actor.tribeName} hat das Dodonest auf Stufe ${result.level} ausgebaut.`;
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
+        category: 'territory',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title: 'Dodonest ausgebaut',
+        detail,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(alliance);
+    appendAllianceSystemNotice(updated.allianceId, `🪺 ${detail}`, nowMs);
+    publishAllianceUpdate(updated);
+    res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
   });
 
   // 17p. Allianz-Totempfahl (25×25 Gebietsfeld) vom HQ oder bestehenden Totempfahl aus bauen

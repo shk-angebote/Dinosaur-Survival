@@ -5,13 +5,14 @@
  * Helden bauen nicht mit, sie vergrößern nur die Marschkapazität und bleiben im Trupp gebunden.
  * HIER ANPASSEN: Bauaufwand in Truppen-Sekunden (10.000 Soldaten schaffen ein Totem in 18 Minuten, das HQ in 1 Stunde, das zweite HQ in 3 Stunden).
  */
-export type ConstructionKind = 'hq' | 'hq2' | 'totem';
+export type ConstructionKind = 'hq' | 'hq2' | 'totem' | 'nest';
 export interface BuilderTroops { slinger: number; clubman: number; dinorider: number }
 
 export const CONSTRUCTION_WORK: Record<ConstructionKind, number> = {
   totem: 10_800_000,
   hq: 36_000_000,
   hq2: 108_000_000,
+  nest: 21_600_000,
 };
 
 export interface ConstructionBuilder {

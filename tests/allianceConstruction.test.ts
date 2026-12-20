@@ -267,3 +267,10 @@ test('sanitizeSquads behält die Abmarschzeit', () => {
   const out = sanitizeSquads([{ uid: 'u1', name: 'A', troops: T(1), heroIds: [], arriveAt: 5, sentAt: 3 }]);
   assert.equal(out[0].sentAt, 3);
 });
+
+test('Dodonest: Baustelle mit eigenem Aufwand, 10.000 Soldaten brauchen 36 Minuten', () => {
+  assert.equal(CONSTRUCTION_WORK.nest, 21_600_000);
+  const nest = createConstruction({ id: 'n1', kind: 'nest', tileX: 100, tileY: 100, startedAt: NOW, startedByUid: 'a' });
+  assert.equal(nest.kind, 'nest');
+  assert.equal(nest.workTotal, 21_600_000);
+});

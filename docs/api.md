@@ -505,3 +505,11 @@ Regeln stehen in `src/shared/allianceLevel.ts` (Level 1 bis 10, EP-Tabelle, Quel
 ## Allianz-Level Etappe 5: Prozent-Boni der Allianz wirken
 
 `src/shared/allianceEconomy.ts`: Die Allianz-Boni aus Forschung (Steinbrüche, Jagd, Kaserne, Krankenstation) und Level (+1 % je Level ab 2) wirken auf Holz/Stein-Produktion, Fleisch/Fell-Produktion, Ausbildungstempo (Truppen ausbilden und aufwerten) und Heiltempo. **Jeder der vier Werte ist hart auf 25 % begrenzt** (`ALLIANCE_ECONOMY_BONUS_CAP_PCT`). Ohne Allianz gibt es keinen Bonus. Der Server bestimmt den Wert aus der Allianz des Spielers (`allianceEconomyBonusFor`), nie aus der Meldung des Browsers: beim Abgleich (`/economy/sync`, Feld `inputs.alliance` im Buch) und bei den Befehlen `troop_train`, `troop_upgrade` und `heal_*` (`CommandContext.allianceBonus`). Der Browser rechnet mit derselben Funktion (`getAllianceEconomyBonus` in `gameRuntime.js`) und meldet den Wert nur für die Schattenrechnung. Holzverbrauch, Fleischverbrauch, Fackelholz-Ersparnis und der Sammelstellen-Ertrag der Allianz bleiben unverändert. Tests: `tests/allianceEconomy.test.ts`, `tests/allianceEconomyEffects.test.ts`.
+
+## Dodonest (Allianz-Gebäude für die Dodo-Jagd, Etappe 1a)
+
+Entwurf: `docs/superpowers/specs/2026-12-20-dodonest-design.md`. Das Nest steht im Allianzgebiet (kein eigenes Gebietsfeld), je Allianz höchstens eines, im Feld `alliance.nest` (`AllianceNestDTO`, `level` 1 bis 5).
+
+- `POST /api/v1/alliances/nest/build` (Token, R4/R5) Body `{ tileX, tileY }`: legt eine Baustelle `kind: 'nest'` an, Kosten `DODO_NEST_BUILD_COST` aus dem Allianz-Lager. Fehler 409 mit `code`: `already_built`, `construction_busy`, `no_hq`, `outside_territory`, `too_close`, `no_resources`.
+- `POST /api/v1/alliances/nest/upgrade` (Token, R4/R5): eine Stufe höher, Kosten `dodoNestUpgradeCost(level)`. Fehler 409: `no_nest`, `max_level`, `no_resources`.
+- Regeln: `src/shared/dodoNest.ts`, Tests `tests/dodoNest.test.ts`. Noch nicht vorhanden (Etappe 1b): Angriff auf das Nest, Anzeige auf der Karte und im Allianzmenü.

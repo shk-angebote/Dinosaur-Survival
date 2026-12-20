@@ -42,6 +42,7 @@ import {
   type AllianceChatMessageDTO,
   type AllianceDTO,
   type AllianceHQDTO,
+  type AllianceNestDTO,
   type AllianceSummaryDTO,
   type AllianceTotemDTO,
   type AllianceTradePostDTO,
@@ -71,6 +72,7 @@ import { finishDueAllianceResearch } from '../shared/allianceResearch.ts';
 import { addAllianceEp, allianceLevelForEp, computeAllianceStatsWithLevel, epForEvent, startEpForExistingAlliance, type AllianceEpSource } from '../shared/allianceLevel.ts';
 import { getChunkKey, getStaticWorldTileState, TILE_FREE } from '../shared/gameEngine.ts';
 import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs.ts';
+import { DODO_NEST_MAX_LEVEL } from '../shared/dodoNest.ts';
 import { createEmptyEconomyState } from './economy.ts';
 import { sanitizeLedger } from './economyAuthority.ts';
 
@@ -1086,6 +1088,8 @@ export class PersistentWorldStore {
         : null;
     const hq = normHq(alliance.hq);
     const hq2 = normHq(alliance.hq2); // eigenständig, auch ohne Hauptstützpunkt
+    const nestBase = normHq(alliance.nest);
+    const nest: AllianceNestDTO | null = nestBase ? { ...nestBase, fieldSize: 0, level: Math.max(1, Math.min(DODO_NEST_MAX_LEVEL, Math.floor(Number(alliance.nest?.level) || 1))) } : null;
 
     const totems: AllianceTotemDTO[] = Array.isArray(alliance.totems)
       ? alliance.totems
@@ -1239,6 +1243,7 @@ export class PersistentWorldStore {
       totalSkillLevels: stats.totalSkillLevels,
       hq,
       hq2,
+      nest,
       totems,
       maxTotems: stats.maxTotems,
       hqMinMembers: hqMinMembers(),
@@ -1282,6 +1287,7 @@ export class PersistentWorldStore {
       allianceLevel: norm.allianceLevel,
       hq: norm.hq,
       hq2: norm.hq2,
+      nest: norm.nest ?? null,
       construction: norm.construction ?? null,
       // Heimkehrende Trupps (für die Anzeige der Märsche auf der Karte)
       constructionReturns: (norm.constructionReturns ?? []).filter((r) => r.freeAt > Date.now()),

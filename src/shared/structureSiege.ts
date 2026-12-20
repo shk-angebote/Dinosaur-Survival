@@ -8,7 +8,8 @@ import { allianceFieldSize, fieldsConnected, structureFields } from './allianceC
 import { CONSTRUCTION_WORK, type ConstructionKind } from './allianceConstruction.ts';
 import { PVP_MIN_BONFIRE } from './pvpRules.ts';
 
-export type StructureKind = ConstructionKind;
+/** Angreifbare Bauwerke. Das Dodonest kommt erst in Etappe 1b dazu. */
+export type StructureKind = Exclude<ConstructionKind, 'nest'>;
 
 /** Anteil der Kampfkraft der überlebenden Angreifer, der als HP-Schaden ankommt. */
 export const SIEGE_DAMAGE_PER_POWER = 0.1;

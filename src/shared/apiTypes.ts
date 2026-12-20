@@ -1065,6 +1065,11 @@ export interface AllianceHQDTO {
   hpAt?: number;
 }
 
+/** Dodonest: Allianz-Gebäude für die Dodo-Jagd. Steht im Allianzgebiet, hat kein eigenes Gebietsfeld. */
+export interface AllianceNestDTO extends AllianceHQDTO {
+  level: number;
+}
+
 export interface AllianceTotemDTO {
   totemId: string;
   tileX: number;
@@ -1121,6 +1126,8 @@ export interface AllianceSummaryDTO {
   hq: AllianceHQDTO | null;
   /** Zweites Hauptquartier, nur im toten Land. */
   hq2?: AllianceHQDTO | null;
+  /** Dodonest (höchstens eines). */
+  nest?: AllianceNestDTO | null;
   /** Laufende Baustelle (immer nur eine je Allianz). */
   construction?: ConstructionDTO | null;
   /** Soldaten, die nach einem Bau noch heimwandern (nur Server). */
