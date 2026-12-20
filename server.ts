@@ -273,7 +273,7 @@ async function startServer() {
       worldStore.enrichVolcanoState(worldStore.volcanoState);
       broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
     }
-    console.log(`[Bots] ${result.removed.length} Bot-Dorf/Dörfer entfernt.`);
+    console.log(`[Bots] removed ${result.removed.length} bot village(s).`);
     res.json({ ok: true, requested: uids.length, removed: result.removed.length });
   });
 
