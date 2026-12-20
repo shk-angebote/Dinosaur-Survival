@@ -43,3 +43,25 @@ npx tsx tools/bots/run.ts --count 3 --first 20 --dev-start
 - Angreifer-Bots treten keiner Allianz bei (sonst wären die Bot-Bünde für sie tabu) und behalten 60 % ihrer Soldaten für Angriffe zu Hause.
 - Die Bots melden ihr Signalfeuer an den Server wie der Browser; ohne das würden sie als Anfänger gelten.
 - **Rallyes** (Boss-Dinos mit Allianz) sind noch nicht umgesetzt.
+
+## Schutz für den Live-Betrieb (Welt 2)
+
+Der Spielserver schützt sich vor Missbrauch und vor Verwechslung (`src/server/botGuard.ts`, Tests `tests/botGuard.test.ts`):
+
+- **Reservierter Name:** Der Namensanfang „[Bot]“ (auch mit Leerzeichen, Großschreibung, Vollbreite-Zeichen) ist nur mit dem geheimen Bot-Schlüssel erlaubt (Kopfzeile `X-Bot-Key`). Echte Spieler bekommen die Meldung „Dieser Name ist reserviert.“
+- **Schalter:** Ohne `BOT_API_KEY` (mindestens 16 Zeichen) in der Server-Umgebung oder mit `BOTS_ENABLED=false` sind Bots ganz aus.
+- **Obergrenze:** `BOTS_MAX` (Standard 6, höchstens 20) begrenzt die Bot-Dörfer. Weitere werden mit „Die Obergrenze für Test-Bots ist erreicht.“ abgelehnt.
+- **Bots greifen nur Konten an, die in ihrer eigenen Kontendatei stehen,** und treten nur Bündnissen bei, deren Anführer ein Bot ist. Der Name allein genügt nicht.
+- Das Bot-Programm braucht dieselbe Umgebungsvariable `BOT_API_KEY` wie der Server, sonst bricht es sofort ab.
+
+Lokal testen: Server mit `$env:BOT_API_KEY = 'mindestens-16-zeichen-lang'; npm run dev` starten, die Bots im selben Fenstertyp mit demselben Wert.
+
+## Einsatz in Welt 2 (nur nach Freigabe, Schritte)
+
+1. Datensicherung beider Welten (wie beim Update, Abschnitt in `docs/hosting.md`).
+2. Neuen zufälligen Schlüssel erzeugen (`openssl rand -hex 24`), in `/etc/ashvale-w2.env` als `BOT_API_KEY=...` und `BOTS_MAX=6` eintragen. In Welt 1 **nicht** eintragen (dort bleibt „[Bot]“ für alle gesperrt).
+3. `/etc/ashvale-bots.env` mit nur `BOT_API_KEY=...` (gleicher Wert) anlegen, Rechte 600, Besitzer ashvale.
+4. Code aktualisieren (`git pull`, `npm run build`), beide Welten neu starten.
+5. `deploy/ashvale-bots.service` nach `/etc/systemd/system/` kopieren, `systemctl daemon-reload`, `systemctl start ashvale-bots`. Zuerst mit `--count 2` für ca. 30 Minuten, Logs (`journalctl -u ashvale-bots`) und `data-w2/economy-shadow.log` prüfen, dann auf 6.
+6. **Notaus:** `systemctl stop ashvale-bots` (oder Datei `data/bots/STOP` anlegen, dann beenden sie sich selbst). Komplett aus: `BOTS_ENABLED=false` in der Welt-2-Umgebung und Welt 2 neu starten.
+7. **Rückbau der Bot-Dörfer:** noch zu klären (Admin-Schnittstelle oder Weltdatei), vor dem Deploy geprüft.

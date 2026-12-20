@@ -1,0 +1,18 @@
+# Test-Bots für Welt 2. Ablegen als /etc/systemd/system/ashvale-bots.service (Anleitung: docs/testbots.md, Abschnitt "Einsatz in Welt 2").
+# Die Bots sprechen Welt 2 direkt an (Port 3002, ohne Pfad /w/2). Nur starten, wenn BOT_API_KEY in /etc/ashvale-w2.env gesetzt ist.
+[Unit]
+Description=Ashvale Tribes Test-Bots (Welt 2)
+After=ashvale-w2.service
+Wants=ashvale-w2.service
+
+[Service]
+User=ashvale
+WorkingDirectory=/opt/ashvale/app
+# Enthält nur BOT_API_KEY=... (derselbe Wert wie in /etc/ashvale-w2.env), Rechte 600
+EnvironmentFile=/etc/ashvale-bots.env
+ExecStart=/usr/bin/npx tsx tools/bots/run.ts --server http://127.0.0.1:3002 --count 6 --tick 12
+Restart=on-failure
+RestartSec=20
+
+[Install]
+WantedBy=multi-user.target

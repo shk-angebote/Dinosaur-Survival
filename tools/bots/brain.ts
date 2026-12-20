@@ -292,12 +292,14 @@ export function choosePvpTarget(
   me: { uid: string; bonfire: number; personality: PersonalityId; soldiers: number },
   settlements: MapSettlement[],
   recentTargets: ReadonlyMap<string, number>,
-  nowMs: number
+  nowMs: number,
+  /** Kennungen der eigenen Bot-Konten: Nur diese dürfen angegriffen werden (der Name allein genügt nicht). */
+  knownBotUids: ReadonlySet<string>
 ): MapSettlement | null {
   if (me.personality !== 'raider' || me.bonfire < BOT_ALLIANCE_MIN_BONFIRE || me.soldiers < PVP_MIN_SOLDIERS) return null;
   let best: MapSettlement | null = null;
   for (const s of settlements) {
-    if (s.uid === me.uid || !isBotName(s.tribeName) || s.bonfireLevel < BOT_ALLIANCE_MIN_BONFIRE) continue;
+    if (s.uid === me.uid || !knownBotUids.has(s.uid) || !isBotName(s.tribeName) || s.bonfireLevel < BOT_ALLIANCE_MIN_BONFIRE) continue;
     if (s.shieldUntil > nowMs || (recentTargets.get(s.uid) ?? 0) > nowMs) continue;
     if (!best || s.bonfireLevel < best.bonfireLevel) best = s;
   }

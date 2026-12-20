@@ -193,6 +193,7 @@ import type { AllianceTradePostDTO } from './src/shared/apiTypes.ts';
 import { chargeLedger, closeOpenPosts, creditLedger, type ResourceAmounts } from './src/server/allianceEconomy.ts';
 import { cancelMarketPost, completeMarketPost, createMarketPost, expireMarketPosts, peekAccept, pruneMarketPosts } from './src/server/marketPosts.ts';
 import { TRADE_MIN_BONFIRE } from './src/shared/marketRules.ts';
+import { botSlotsLeft, createBotGuard, isReservedBotName, resolveBotConfig } from './src/server/botGuard.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -253,6 +254,9 @@ process.on('SIGINT', () => {
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '512kb' }));
+  // Test-Bots: Der Namensanfang "[Bot]" ist nur mit dem geheimen Bot-Schlüssel erlaubt (siehe docs/testbots.md)
+  const BOT_CONFIG = resolveBotConfig(process.env);
+  app.use('/api/v1', createBotGuard(BOT_CONFIG));
 
   // Zugriffsbeschränkung: Nur bekannte Webseiten dürfen die API aus dem Browser ansprechen
   // (lokal, die Live-Seite und alles, was in ALLOWED_ORIGINS steht).
@@ -1288,6 +1292,10 @@ async function startServer() {
     const verifiedUid = identity.uid;
     const tribeName = sanitizeText(body.tribeName || 'Urzeit-Stamm', 28) || 'Urzeit-Stamm';
     const isResetReq = Boolean(body.reset);
+    if (isReservedBotName(tribeName) && !isReservedBotName(worldStore.settlements.get(verifiedUid)?.tribeName) && botSlotsLeft(BOT_CONFIG, [...worldStore.settlements.values()].map((x) => x.tribeName)) <= 0) {
+      res.status(403).json({ ok: false, code: 'bot_limit', reason: 'Die Obergrenze für Test-Bots ist erreicht.', serverTimeMs: Date.now() });
+      return;
+    }
     const bonfireLevel = isResetReq
       ? INITIAL_SETTLEMENT_BONFIRE_LEVEL
       : Math.max(1, Math.min(25, Math.floor(Number(body.bonfireLevel || 1))));

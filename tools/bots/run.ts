@@ -16,7 +16,7 @@ import path from 'node:path';
 import { FREE_FINISH_SEC } from '../../src/shared/buildingRules.ts';
 import { NEUTRAL_INPUTS, projectEconomy } from '../../src/server/economyShadow.ts';
 import {
-  BOT_ALLIANCE_MIN_BONFIRE, PERSONALITIES, canStartMarch, choosePvpTarget, pvpSquad, PVP_COOLDOWN_MS, PVP_SAME_TARGET_MS, type MapSettlement, chooseGatherTarget, chooseHuntTarget, splitSquads, totalSoldiers, type MapDino, type MapNode, type TroopCounts, PERSONALITY_ORDER, botTribeName, chooseBuild, chooseDonation, chooseTraining, planWorkers,
+  BOT_ALLIANCE_MIN_BONFIRE, PERSONALITIES, canStartMarch, choosePvpTarget, pvpSquad, PVP_COOLDOWN_MS, PVP_SAME_TARGET_MS, type MapSettlement, chooseGatherTarget, chooseHuntTarget, splitSquads, totalSoldiers, type MapDino, type MapNode, type TroopCounts, PERSONALITY_ORDER, BOT_PREFIX, botTribeName, chooseBuild, chooseDonation, chooseTraining, planWorkers,
   type BotView, type Personality, type Resources,
 } from './brain.ts';
 
@@ -32,6 +32,8 @@ const SERVER = arg('server', 'http://localhost:3000').replace(/\/$/, '');
 const MAX_BOTS = 20;
 const COUNT = Math.max(1, Math.min(MAX_BOTS, Math.floor(Number(arg('count', '3'))) || 3));
 const TICK_MS = Math.max(5, Math.floor(Number(arg('tick', '10'))) || 10) * 1000;
+const BOT_KEY = process.env.BOT_API_KEY ?? '';
+if (BOT_KEY.length < 16) { console.error('Abbruch: Die Umgebungsvariable BOT_API_KEY (mindestens 16 Zeichen) fehlt. Sie muss dieselbe sein wie beim Spielserver.'); process.exit(2); }
 const IS_LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/.test(SERVER);
 const DATA_DIR = path.resolve('data', 'bots');
 const STOP_FILE = path.join(DATA_DIR, 'STOP');
@@ -68,7 +70,7 @@ function saveAccounts(a: Record<string, Account>): void {
 async function http(pathname: string, token: string | null, body?: unknown): Promise<{ status: number; json: any }> {
   const res = await fetch(SERVER + pathname, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { 'Content-Type': 'application/json', 'X-Bot-Key': BOT_KEY, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
@@ -345,7 +347,7 @@ class Bot {
     const out = this.world.hunts.length + this.world.gathers.length;
     if (!canStartMarch(out, this.world.stamina, false)) return;
     await this.refreshMap();
-    const target = choosePvpTarget({ uid: this.acct.uid, bonfire: this.bonfire, personality: this.personality.id, soldiers: totalSoldiers(free) }, this.map.settlements, this.attacked, Date.now());
+    const target = choosePvpTarget({ uid: this.acct.uid, bonfire: this.bonfire, personality: this.personality.id, soldiers: totalSoldiers(free) }, this.map.settlements, this.attacked, Date.now(), new Set(Object.values(this.accounts).map((a) => a.uid).filter(Boolean)));
     if (!target) return;
     this.nextAttack = Date.now() + PVP_COOLDOWN_MS;
     this.attacked.set(target.uid, Date.now() + PVP_SAME_TARGET_MS);
@@ -410,7 +412,7 @@ class Bot {
       const mine = await http('/api/v1/alliances/mine', this.acct.token);
       if (mine.json?.alliance) { this.inAlliance = true; return; }
       const list = await http('/api/v1/alliances?onlyOpen=1&q=bot-bund&sort=members', this.acct.token);
-      const open = (list.json?.alliances ?? []).find((a: any) => String(a.name).toLowerCase().startsWith('bot-bund'));
+      const open = (list.json?.alliances ?? []).find((a: any) => String(a.name).toLowerCase().startsWith('bot-bund') && String(a.leaderTribeName ?? '').startsWith(BOT_PREFIX));
       if (open) {
         const j = await http('/api/v1/alliances/join', this.acct.token, { allianceId: open.allianceId, tribeName: this.name, bonfireLevel: this.bonfire });
         if (j.json?.ok) { this.inAlliance = true; log(this.name, `tritt [${open.tag}] ${open.name} bei`); }
