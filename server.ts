@@ -3398,7 +3398,7 @@ async function startServer() {
       const back = recallBuilder(c, uid, nowMs, constructionTravelMs(uid, c));
       if (back) out.push(back);
     }
-    for (const owner of [alliance.hq, alliance.hq2, ...alliance.totems]) {
+    for (const owner of [alliance.hq, alliance.hq2, alliance.nest, ...alliance.totems]) {
       if (!owner) continue;
       const back = recallFromGarrison(owner, uid, nowMs, constructionTravelMs(uid, owner));
       if (back) out.push(back);
@@ -3651,11 +3651,12 @@ async function startServer() {
     res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
   });
 
-  /** Baustelle ("site"), Hauptstützpunkt ("hq"), zweites HQ ("hq2") oder Totempfahl (Kennung) einer Allianz finden. */
+  /** Baustelle ("site"), Hauptstützpunkt ("hq"), zweites HQ ("hq2"), Dodonest ("nest") oder Totempfahl (Kennung) einer Allianz finden. */
   const squadTarget = (alliance: AllianceDTO, target: unknown): { site: ConstructionDTO } | { owner: { tileX: number; tileY: number } & GarrisonOwner } | null => {
     if (target === 'site' || target === undefined) return alliance.construction ? { site: alliance.construction } : null;
     if (target === 'hq') return alliance.hq ? { owner: alliance.hq } : null;
     if (target === 'hq2') return alliance.hq2 ? { owner: alliance.hq2 } : null;
+    if (target === 'nest') return alliance.nest ? { owner: alliance.nest } : null;
     const totem = typeof target === 'string' ? alliance.totems.find((t) => t.totemId === target) : undefined;
     return totem ? { owner: totem } : null;
   };
@@ -4114,7 +4115,7 @@ async function startServer() {
     }
 
     // Mindestabstand zu eigenen Bauwerken & fremden Bauwerken
-    for (const h of [alliance.hq, alliance.hq2]) {
+    for (const h of [alliance.hq, alliance.hq2, alliance.nest]) {
       if (h && Math.max(Math.abs(h.tileX - tileX), Math.abs(h.tileY - tileY)) < ALLIANCE_STRUCTURE_MIN_SPACING) {
         res.status(409).json({ ok: false, error: 'Zu nah am eigenen Hauptstützpunkt (mind. 3 Kacheln Abstand).' });
         return;
@@ -4650,7 +4651,7 @@ async function startServer() {
         const t = al.totems.find((x) => x.totemId === ref.totemId);
         return t ? { ...base, kind: 'totem' as const, totemId: t.totemId, tileX: t.tileX, tileY: t.tileY, owner: t } : undefined;
       }
-      const o = ref.kind === 'hq2' ? al.hq2 : al.hq;
+      const o = ref.kind === 'nest' ? al.nest : ref.kind === 'hq2' ? al.hq2 : al.hq;
       return o ? { ...base, kind: ref.kind, tileX: o.tileX, tileY: o.tileY, owner: o } : undefined;
     },
     save: (view, hp, nowMs) => {
@@ -4779,7 +4780,7 @@ async function startServer() {
       return;
     }
     const body = (req.body || {}) as { allianceId?: unknown; target?: unknown; totemId?: unknown; heroIds?: unknown; troops?: unknown; acceptShieldLoss?: unknown };
-    const kind = body.target === 'hq' || body.target === 'hq2' || body.target === 'totem' ? body.target : null;
+    const kind = body.target === 'hq' || body.target === 'hq2' || body.target === 'totem' || body.target === 'nest' ? body.target : null;
     if (!kind) {
       res.status(400).json({ ok: false, code: 'bad_target', error: 'Ungültiges Ziel.', serverTimeMs: nowMs });
       return;

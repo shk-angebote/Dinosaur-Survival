@@ -115,3 +115,19 @@ test('Verluste der Besatzung verteilen sich anteilig, Summe stimmt', () => {
   assert.deepEqual(splitLosses([], total), []);
   assert.deepEqual(splitLosses(squads, { slinger: 0, clubman: 0, dinorider: 0 }).map((p) => p.slinger + p.clubman + p.dinorider), [0, 0, 0]);
 });
+
+test('Dodonest: HP gleich Bauaufwand, angreifbar wie ein Totem-Feld, nach Zerstörung weg', async () => {
+  const { removeDestroyedStructure } = await import('../src/shared/structureSiege.ts');
+  const { structureLabel } = await import('../src/server/structureReports.ts');
+  assert.equal(structureHpMax('nest'), CONSTRUCTION_WORK.nest / 1000);
+  assert.equal(structureHpMax('nest'), 21600);
+  // Ein eigenes Totem-Feld (25) direkt neben dem Nest grenzt an: Mitte 14 Kacheln entfernt berührt das Nest-Feld (25)
+  assert.equal(isAdjacentToAlliance({ totems: [{ tileX: 100, tileY: 100 }] }, { tileX: 120, tileY: 100, kind: 'nest' }), true);
+  assert.equal(isAdjacentToAlliance({ totems: [{ tileX: 100, tileY: 100 }] }, { tileX: 140, tileY: 100, kind: 'nest' }), false);
+  const al: any = { hq: { tileX: 1, tileY: 1 }, hq2: null, totems: [], nest: { tileX: 5, tileY: 5 } };
+  const gone = removeDestroyedStructure(al, 'nest', undefined);
+  assert.equal(gone.length, 1);
+  assert.equal(al.nest, null);
+  assert.deepEqual(al.hq, { tileX: 1, tileY: 1 }); // HQ bleibt stehen
+  assert.equal(structureLabel('nest'), 'Dodonest');
+});

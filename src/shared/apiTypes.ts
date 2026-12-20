@@ -213,7 +213,7 @@ export interface PvpIncomingDTO {
   attackerName: string;
   arrivesAt: number;
   /** Gesetzt, wenn der Angriff einem Bauwerk der eigenen Allianz gilt (alle Allianzmitglieder werden gewarnt). */
-  structure?: { kind: 'hq' | 'hq2' | 'totem'; tileX: number; tileY: number };
+  structure?: { kind: 'hq' | 'hq2' | 'totem' | 'nest'; tileX: number; tileY: number };
 }
 
 export interface PvpOverviewDTO {
@@ -240,7 +240,7 @@ export interface PvpAttackDTO {
   returnsAt: number;
   status: 'outbound' | 'returning';
   /** Gesetzt bei Angriffen auf Allianz-Bauwerke; defenderUid ist dann `structure:<allianceId>`. */
-  structure?: { allianceId: string; allianceName: string; kind: 'hq' | 'hq2' | 'totem'; totemId?: string };
+  structure?: { allianceId: string; allianceName: string; kind: 'hq' | 'hq2' | 'totem' | 'nest'; totemId?: string };
   lost?: { slinger: number; clubman: number; dinorider: number };
   /** Teil von lost, der gefallen ist. */
   fallen?: { slinger: number; clubman: number; dinorider: number };

@@ -8,7 +8,7 @@ import type { SiegeResult } from './structureSiege.ts';
 const num = (n: number) => Math.round(n).toLocaleString('de-DE');
 const sum = (t: { slinger: number; clubman: number; dinorider: number }) => t.slinger + t.clubman + t.dinorider;
 
-export const structureLabel = (kind: StructureKind) => (kind === 'totem' ? 'Totempfahl' : kind === 'hq' ? 'Hauptstützpunkt' : 'Zweites Hauptquartier');
+export const structureLabel = (kind: StructureKind) => (kind === 'totem' ? 'Totempfahl' : kind === 'nest' ? 'Dodonest' : kind === 'hq' ? 'Hauptstützpunkt' : 'Zweites Hauptquartier');
 
 const base = (a: PvpAttackDTO, role: 'attacker' | 'defender', owner: string) => ({
   id: `srv_${a.attackId}_${role}${role === 'defender' ? `_${owner}` : ''}`.slice(0, 120),

@@ -4,12 +4,12 @@
  * Allianz ab Signalfeuer 6, dessen eigenes Allianzgebiet an das Zielfeld grenzt. Besatzungstrupps reparieren wie beim Bau.
  * HIER ANPASSEN: SIEGE_DAMAGE_PER_POWER (HP-Schaden je Kampfkraft der überlebenden Angreifer).
  */
-import { allianceFieldSize, fieldsConnected, structureFields } from './allianceConfig.ts';
+import { ALLIANCE_TOTEM_FIELD_SIZE, allianceFieldSize, fieldsConnected, structureFields } from './allianceConfig.ts';
 import { CONSTRUCTION_WORK, type ConstructionKind } from './allianceConstruction.ts';
 import { PVP_MIN_BONFIRE } from './pvpRules.ts';
 
-/** Angreifbare Bauwerke. Das Dodonest kommt erst in Etappe 1b dazu. */
-export type StructureKind = Exclude<ConstructionKind, 'nest'>;
+/** Angreifbare Bauwerke (HQ, zweites HQ, Totem, Dodonest). */
+export type StructureKind = ConstructionKind;
 
 /** Anteil der Kampfkraft der überlebenden Angreifer, der als HP-Schaden ankommt. */
 export const SIEGE_DAMAGE_PER_POWER = 0.1;
@@ -58,7 +58,8 @@ export function isAdjacentToAlliance(
   mine: { hq?: Anchor | null; hq2?: Anchor | null; totems?: Anchor[] },
   target: Anchor & { kind: StructureKind },
 ): boolean {
-  const size = allianceFieldSize(target.kind);
+  // Das Dodonest hat kein Gebietsfeld; für das Angrenzen zählt es wie ein Totem-Feld (25×25)
+  const size = target.kind === 'nest' ? ALLIANCE_TOTEM_FIELD_SIZE : allianceFieldSize(target.kind);
   return structureFields(mine).some((f) => fieldsConnected(f.tileX, f.tileY, target.tileX, target.tileY, f.size, size));
 }
 
@@ -95,7 +96,7 @@ type Owner = { tileX: number; tileY: number };
  * Das zweite HQ steht eigenständig und bleibt. Gibt die entfernten Bauwerke zurück.
  */
 export function removeDestroyedStructure<T extends Owner & { totemId?: string }>(
-  a: { hq?: Owner | null; hq2?: Owner | null; totems: T[] },
+  a: { hq?: Owner | null; hq2?: Owner | null; nest?: Owner | null; totems: T[] },
   kind: StructureKind,
   totemId?: string
 ): Owner[] {
@@ -104,6 +105,9 @@ export function removeDestroyedStructure<T extends Owner & { totemId?: string }>
     const hit = a.totems.find((t) => t.totemId === totemId);
     if (hit) removed.push(hit);
     a.totems = a.totems.filter((t) => t !== hit);
+  } else if (kind === 'nest') {
+    if (a.nest) removed.push(a.nest);
+    a.nest = null;
   } else if (kind === 'hq2') {
     if (a.hq2) removed.push(a.hq2);
     a.hq2 = null;
