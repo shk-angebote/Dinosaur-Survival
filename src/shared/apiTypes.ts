@@ -1070,6 +1070,20 @@ export interface AllianceNestDTO extends AllianceHQDTO {
   level: number;
 }
 
+/** Dodo-Jagd einer Allianz (Event am Dodonest). Siehe src/shared/dodoEvent.ts. */
+export interface DodoStateDTO {
+  /** Stufe des Dodos beim nächsten oder laufenden Event. */
+  level: number;
+  /** Zeitpunkt des letzten Starts. */
+  lastStartAt: number;
+  /** Ende des Fensters; die Wartezeit läuft ab hier. */
+  endsAt: number;
+  /** Schaden je Spieler in diesem Event. */
+  damage: Record<string, number>;
+  /** Die in diesem Event gestartete Rallye je Spieler (höchstens eine). */
+  rallies: Record<string, string>;
+}
+
 export interface AllianceTotemDTO {
   totemId: string;
   tileX: number;
@@ -1128,6 +1142,8 @@ export interface AllianceSummaryDTO {
   hq2?: AllianceHQDTO | null;
   /** Dodonest (höchstens eines). */
   nest?: AllianceNestDTO | null;
+  /** Dodo-Jagd (Event); fehlt, solange nie gestartet. */
+  dodo?: DodoStateDTO | null;
   /** Laufende Baustelle (immer nur eine je Allianz). */
   construction?: ConstructionDTO | null;
   /** Soldaten, die nach einem Bau noch heimwandern (nur Server). */

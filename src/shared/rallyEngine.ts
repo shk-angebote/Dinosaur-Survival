@@ -17,7 +17,7 @@ export const DEFAULT_RALLY_RETURN_MS = 60000;
 
 export type RallyStatus = 'gathering' | 'marching' | 'evaluating' | 'resolved';
 export type RallyTroopKey = 'slinger' | 'rider' | 'clubber';
-export type RallyTargetType = 'dino_boss' | 'titan' | 'nest' | 'volcano';
+export type RallyTargetType = 'dino_boss' | 'titan' | 'nest' | 'volcano' | 'dodo';
 
 export interface RallyTroopsDTO {
   slinger: number; // Steinschleuderer (Fernkampf / Ranged)
@@ -359,6 +359,7 @@ const RALLY_TARGET_TYPE_META: Record<
     bonuses: Record<RallyTroopKey, { pct: number; note: string }>;
   }
 > = {
+  dodo: { label: 'Dodo', desc: '', bonuses: { slinger: { pct: 0, note: '' }, rider: { pct: 0, note: '' }, clubber: { pct: 0, note: '' } } },
   volcano: { label: 'Vulkan', desc: 'Kampf um die Vulkan-Zitadelle', bonuses: { slinger: { pct: 0, note: '' }, rider: { pct: 0, note: '' }, clubber: { pct: 0, note: '' } } },
   dino_boss: {
     label: 'Dino-Boss (Einzelkoloss)',

@@ -73,6 +73,7 @@ import { addAllianceEp, allianceLevelForEp, computeAllianceStatsWithLevel, epFor
 import { getChunkKey, getStaticWorldTileState, TILE_FREE } from '../shared/gameEngine.ts';
 import { computeVolcanoAllianceBuffs } from '../shared/volcanoBuffs.ts';
 import { DODO_NEST_MAX_LEVEL } from '../shared/dodoNest.ts';
+import { cleanDodoState } from '../shared/dodoEvent.ts';
 import { createEmptyEconomyState } from './economy.ts';
 import { sanitizeLedger } from './economyAuthority.ts';
 
@@ -1244,6 +1245,7 @@ export class PersistentWorldStore {
       hq,
       hq2,
       nest,
+      dodo: cleanDodoState(alliance.dodo),
       totems,
       maxTotems: stats.maxTotems,
       hqMinMembers: hqMinMembers(),
@@ -1288,6 +1290,7 @@ export class PersistentWorldStore {
       hq: norm.hq,
       hq2: norm.hq2,
       nest: norm.nest ?? null,
+      dodo: norm.dodo ?? null,
       construction: norm.construction ?? null,
       // Heimkehrende Trupps (für die Anzeige der Märsche auf der Karte)
       constructionReturns: (norm.constructionReturns ?? []).filter((r) => r.freeAt > Date.now()),

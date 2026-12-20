@@ -158,6 +158,8 @@ import { serverMarchSec, volcanoSpeedPct } from './src/server/marchTime.ts';
 import { isLateJoiner, rallyMarches } from './src/shared/rallyJoin.ts';
 import { INITIAL_SETTLEMENT_TILE_X, INITIAL_SETTLEMENT_TILE_Y } from './src/shared/apiTypes.ts';
 import { emptyRallyTroops } from './src/shared/rallyEngine.ts';
+import { canStartDodo, dodoActive, dodoJoinCheck, dodoTarget, injuriesOnly, recordDodoDamage, registerDodoRally, startDodo } from './src/shared/dodoEvent.ts';
+import { getMaxMarchQueuesForBonfire } from './src/shared/gameEngine.ts';
 import { checkTeleportTarget, relocateFromFog, settlementPosition } from './src/server/settlementPlacement.ts';
 import { bossRallyTarget, cancelLoneRallies, resolveBossRallies, visibleBosses } from './src/server/bossWorld.ts';
 import { onTimeParticipants } from './src/shared/rallyJoin.ts';
@@ -493,6 +495,7 @@ async function startServer() {
     }
     for (const rally of [...worldStore.rallies.values()]) {
       if (rally.target.type === 'volcano' && isRallyDueForResolution(rally, nowMs)) resolveVolcanoRally(rally, nowMs);
+      if (rally.target.type === 'dodo' && isRallyDueForResolution(rally, nowMs)) resolveDodoRally(rally, nowMs);
     }
     // Boss-Rallyes nur hier auswerten, damit die Reihenfolge der Ankunft gilt
     const fought = resolveBossRallies(worldStore.bossWorld, worldStore.rallies.values(), nowMs, evaluateRallyCombat);
@@ -4037,6 +4040,41 @@ async function startServer() {
     res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
   });
 
+  // Dodo-Jagd starten (R4/R5): 30 Minuten Fenster, danach Wartezeit. Regeln in src/shared/dodoEvent.ts
+  app.post('/api/v1/alliances/dodo/start', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    const actor = alliance?.members.find((m) => m.uid === identity.uid);
+    if (!alliance || !actor) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    const nowMs = Date.now();
+    const check = canStartDodo(alliance, actor.rank, nowMs);
+    if (!check.ok) {
+      res.status(check.code === 'no_rank' ? 403 : 409).json({ ok: false, code: check.code, error: check.error, serverTimeMs: nowMs });
+      return;
+    }
+    alliance.dodo = startDodo({ nest: alliance.nest!, dodo: alliance.dodo }, nowMs);
+    const detail = `${actor.tribeName} hat die Dodo-Jagd gestartet (Dodo-Stufe ${alliance.dodo.level}).`;
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
+        category: 'territory',
+        actorUid: actor.uid,
+        actorName: actor.tribeName,
+        title: 'Dodo-Jagd gestartet',
+        detail,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(alliance);
+    appendAllianceSystemNotice(updated.allianceId, `🦤 ${detail}`, nowMs);
+    publishAllianceUpdate(updated);
+    res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
+  });
+
   // 17p. Allianz-Totempfahl (25×25 Gebietsfeld) vom HQ oder bestehenden Totempfahl aus bauen
   app.post('/api/v1/alliances/totem/build', async (req, res) => {
     const identity = await verifyBearerHeader(req.headers.authorization);
@@ -4858,6 +4896,32 @@ async function startServer() {
         })()
       : {};
 
+  /** Marschschlangen eines Spielers: erlaubte Zahl nach Signalfeuer, belegt durch Jagd/Sammeln und nicht abgeholte Rallyes. */
+  const dodoQueues = (uid: string) => {
+    const ledger = worldStore.getEconomyLedger(uid);
+    const inRallies = [...worldStore.rallies.values()].filter((r) => r.participants.some((p) => p.playerId === uid && !p.claimed && p.reserved)).length;
+    return { usedQueues: (ledger ? marchCount(ledger) : 0) + inRallies, maxQueues: getMaxMarchQueuesForBonfire(ledger?.buildings.bonfire?.level ?? 1) };
+  };
+
+  /** Dodo-Rallye auswerten: Schaden je Teilnehmer ins Event, Truppen werden nur verletzt, keine Beute (Belohnung kommt später). */
+  function resolveDodoRally(rally: RallyDTO, nowMs: number) {
+    const onTime = onTimeParticipants(rally);
+    const { battleResult } = evaluateRallyCombat({ ...rally, participants: onTime }, nowMs);
+    const outcomes: typeof battleResult.participantOutcomes = {};
+    for (const p of onTime) if (battleResult.participantOutcomes[p.playerId]) outcomes[p.playerId] = injuriesOnly(battleResult.participantOutcomes[p.playerId]);
+    const resolved: RallyDTO = { ...rally, status: 'resolved', battleResult: { ...battleResult, victory: true, participantOutcomes: outcomes } };
+    worldStore.saveRally(resolved);
+    broadcast({ type: 'rally:update', payload: resolved });
+    // Schaden zählt nur, wenn die Rallye zum aktuellen Event gehört
+    const alliance = worldStore.alliances.get(rally.allianceId);
+    if (alliance?.dodo && alliance.dodo.rallies[rally.leaderId] === rally.rallyId) {
+      let state = alliance.dodo;
+      for (const p of onTime) state = recordDodoDamage(state, p.playerId, p.power);
+      alliance.dodo = state;
+      publishAllianceUpdate(worldStore.upsertAlliance(alliance));
+    }
+  }
+
   const checkRallySquad = (uid: string, troops: unknown, target: RallyTargetDTO, heroIds?: unknown) => {
     if (!ECONOMY_AUTHORITY) return null;
     const ledger = worldStore.getEconomyLedger(uid);
@@ -4899,7 +4963,18 @@ async function startServer() {
     updateBossesAndBroadcast(nowMs);
     let target: RallyTargetDTO;
     let bossSpawn: number | undefined;
-    if (body.target.targetId === 'volcano' || worldStore.nests[body.target.targetId]) {
+    if (typeof body.target.targetId === 'string' && body.target.targetId.startsWith('dodo:')) {
+      if (!alliance || body.target.targetId !== `dodo:${alliance.allianceId}` || !alliance.nest) {
+        res.status(403).json({ ok: false, code: 'no_nest', error: 'Die Dodo-Jagd gehört zu deiner Allianz und ihrem Dodonest.' });
+        return;
+      }
+      const ok = dodoJoinCheck(alliance.dodo, identity.uid, nowMs, dodoQueues(identity.uid), true);
+      if (!ok.ok) {
+        res.status(409).json({ ok: false, code: ok.code, error: ok.error });
+        return;
+      }
+      target = dodoTarget(alliance.allianceId, alliance.dodo!.level, alliance.nest);
+    } else if (body.target.targetId === 'volcano' || worldStore.nests[body.target.targetId]) {
       if (!alliance) {
         res.status(403).json({ ok: false, error: 'Du musst Mitglied einer Allianz sein, um eine Rally zu starten.' });
         return;
@@ -4984,6 +5059,10 @@ async function startServer() {
       battleResult: null,
     };
     worldStore.saveRally(rally);
+    if (target.type === 'dodo' && alliance?.dodo) {
+      alliance.dodo = registerDodoRally(alliance.dodo, identity.uid, rallyId);
+      publishAllianceUpdate(worldStore.upsertAlliance(alliance));
+    }
     broadcast({ type: 'rally:update', payload: rally });
     res.json({ ok: true, rally, serverTimeMs: nowMs });
   });
@@ -5008,6 +5087,18 @@ async function startServer() {
     if (rally.status !== 'gathering' || nowMs >= rally.gatherEndsAt) {
       res.status(409).json({ ok: false, error: 'Die Sammelphase ist bereits beendet.' });
       return;
+    }
+    if (rally.target.type === 'dodo') {
+      const mine = worldStore.getAllianceByUid(identity.uid);
+      if (mine?.allianceId !== rally.allianceId) {
+        res.status(403).json({ ok: false, error: 'Diese Rally gehört zu einer anderen Allianz.' });
+        return;
+      }
+      const ok = dodoJoinCheck(mine.dodo, identity.uid, nowMs, dodoQueues(identity.uid), false);
+      if (!ok.ok) {
+        res.status(409).json({ ok: false, code: ok.code, error: ok.error });
+        return;
+      }
     }
     if (rally.target.type === 'volcano' && worldStore.getAllianceByUid(identity.uid)?.allianceId !== rally.allianceId) {
       res.status(403).json({ ok: false, error: 'Diese Rally gehört zu einer anderen Allianz.' });
@@ -5075,7 +5166,7 @@ async function startServer() {
       return;
     }
     let resolved = rally;
-    if (rally.bossSpawn !== undefined || rally.target.type === 'volcano') {
+    if (rally.bossSpawn !== undefined || rally.target.type === 'volcano' || rally.target.type === 'dodo') {
       updateBossesAndBroadcast(nowMs);
       resolved = worldStore.rallies.get(rally.rallyId) ?? rally;
     } else {

@@ -512,4 +512,13 @@ Entwurf: `docs/superpowers/specs/2026-12-20-dodonest-design.md`. Das Nest steht 
 
 - `POST /api/v1/alliances/nest/build` (Token, R4/R5) Body `{ tileX, tileY }`: legt eine Baustelle `kind: 'nest'` an, Kosten `DODO_NEST_BUILD_COST` aus dem Allianz-Lager. Fehler 409 mit `code`: `already_built`, `construction_busy`, `no_hq`, `outside_territory`, `too_close`, `no_resources`.
 - `POST /api/v1/alliances/nest/upgrade` (Token, R4/R5): eine Stufe höher, Kosten `dodoNestUpgradeCost(level)`. Fehler 409: `no_nest`, `max_level`, `no_resources`.
-- Regeln: `src/shared/dodoNest.ts`, Tests `tests/dodoNest.test.ts`. Noch nicht vorhanden (Etappe 1b): Angriff auf das Nest, Anzeige auf der Karte und im Allianzmenü.
+- Regeln: `src/shared/dodoNest.ts`, Tests `tests/dodoNest.test.ts`. Das Nest ist angreifbar und kann besetzt werden (Ziel `nest` bei Besatzung und beim Bauwerk-Angriff, HP wie Bauaufwand/1000).
+
+### Dodo-Jagd (Etappe 2: Ablauf auf dem Server)
+
+Regeln und alle Zahlen: `src/shared/dodoEvent.ts` (`DODO_CONFIG`), Zustand je Allianz im Feld `alliance.dodo` (Stufe, Startzeit, Ende, Schaden je Spieler, gestartete Rallye je Spieler).
+
+- `POST /api/v1/alliances/dodo/start` (Token, R4/R5): startet das Fenster (30 Minuten). Fehler: 403 `no_rank`; 409 `no_nest`, `already_active`, `cooldown` (47 Stunden ab Ende des letzten Fensters).
+- Rallye gegen den Dodo: `POST /api/v1/rallies/start` mit `target.targetId = 'dodo:<allianceId>'` (nur Mitglieder dieser Allianz, nur im Fenster). Jeder Spieler darf in einem Event genau eine Rallye starten (409 `already_started`), Beitreten (`rallies/join`) nur mit freier Marschschlange (409 `no_queue`, Obergrenze nach Signalfeuer, belegt durch Jagd, Sammeln und nicht abgeholte Rallyes). Außerhalb des Fensters 409 `not_active`.
+- Auswertung (`resolveDodoRally`): Der Schaden jedes pünktlichen Teilnehmers ist seine vom Server berechnete Marschstärke und wird auf `alliance.dodo.damage` addiert (nur wenn die Rallye zum laufenden Event gehört). Gegen den Dodo sterben keine Soldaten: alle Verluste sind Verwundete (Heilung), keine Beute. Abholen wie bei anderen Rallyes (`rallies/claim`). Belohnungen folgen in Etappe 3.
+- Tests: `tests/dodoEvent.test.ts`.
