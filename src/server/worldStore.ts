@@ -1495,6 +1495,88 @@ export class PersistentWorldStore {
     return normalized;
   }
 
+  /**
+   * Entfernt Spieler samt Dorf, Wirtschaftsbuch, Spielstand, Angriffen, Märschen, Sammelstellen-Belegung und Allianz-Mitgliedschaft.
+   * Gedacht für Test-Bots (siehe botGuard); die Aufrufer prüfen, dass es nur Bots sind. Echte Mitglieder gemischter Allianzen bleiben,
+   * der höchste Rang rückt zum Anführer auf; Allianzen ohne Mitglieder werden aufgelöst.
+   */
+  removePlayers(uids: ReadonlySet<string>): {
+    removed: string[];
+    releasedNodeIds: string[];
+    volcanoChanged: boolean;
+    affectedAlliances: AllianceDTO[];
+    removedAllianceIds: string[];
+  } {
+    const nowMs = Date.now();
+    const removed: string[] = [];
+    const releasedNodeIds: string[] = [];
+    let volcanoChanged = false;
+    for (const uid of uids) {
+      const known = this.settlements.has(uid) || this.economyLedgers.has(uid) || this.playerSaves.has(uid);
+      this.settlements.delete(uid);
+      this.playerSaves.delete(uid);
+      this.economyLedgers.delete(uid);
+      this.avatars.delete(uid);
+      this.characters.delete(uid);
+      if (known) removed.push(uid);
+      for (const [marchId, march] of this.activeMarches.entries()) if (march.uid === uid) this.activeMarches.delete(marchId);
+      for (const [nodeId, occ] of this.nodeOccupants.entries()) {
+        if (occ.uid === uid) {
+          this.nodeOccupants.delete(nodeId);
+          releasedNodeIds.push(nodeId);
+        }
+      }
+      for (const n of Object.values(this.nests)) {
+        if (n.holderUid === uid) n.holderUid = null;
+        n.contributions = n.contributions.filter((c) => c.uid !== uid);
+      }
+      if (this.volcanoState.holderUid === uid) {
+        this.volcanoState = createInitialVolcanoState(nowMs);
+        volcanoChanged = true;
+      } else if (this.volcanoState.contributions?.some((c) => c.uid === uid)) {
+        this.volcanoState.contributions = this.volcanoState.contributions.filter((c) => c.uid !== uid);
+        volcanoChanged = true;
+      }
+    }
+    for (const [id, a] of this.pvpAttacks) if (uids.has(a.attackerUid) || uids.has(a.defenderUid)) this.pvpAttacks.delete(id);
+    for (const [id, r] of this.rallies) if (uids.has(r.leaderId)) this.rallies.delete(id);
+    this.marketPosts = this.marketPosts.filter((p) => !(uids.has(p.creatorUid) && (!p.acceptedByUid || uids.has(p.acceptedByUid))));
+    for (const node of Object.values(this.nodeWorld) as Array<{ holder?: { uid: string }; pending?: Array<{ uid: string }> }>) {
+      if (node.holder && uids.has(node.holder.uid)) delete node.holder;
+      if (node.pending) {
+        node.pending = node.pending.filter((p) => !uids.has(p.uid));
+        if (!node.pending.length) delete node.pending;
+      }
+    }
+    for (const d of Object.values(this.dinoWorld) as Array<{ engagedBy?: { uid: string } }>) {
+      if (d.engagedBy && uids.has(d.engagedBy.uid)) delete d.engagedBy;
+    }
+
+    const affectedAlliances: AllianceDTO[] = [];
+    const removedAllianceIds: string[] = [];
+    for (const ali of [...this.alliances.values()]) {
+      if (!ali.members.some((m) => uids.has(m.uid))) continue;
+      const remaining = ali.members.filter((m) => !uids.has(m.uid));
+      if (remaining.length === 0) {
+        this.alliances.delete(ali.allianceId);
+        this.allianceChats.delete(ali.allianceId);
+        removedAllianceIds.push(ali.allianceId);
+        continue;
+      }
+      if (uids.has(ali.leaderUid) || !remaining.some((m) => m.rank === 5)) {
+        remaining.sort((x, y) => y.rank - x.rank || y.power - x.power || x.joinedAt - y.joinedAt);
+        remaining[0].rank = 5;
+        ali.leaderUid = remaining[0].uid;
+        ali.leaderTribeName = remaining[0].tribeName;
+      }
+      ali.members = remaining;
+      affectedAlliances.push(this.upsertAlliance(ali));
+    }
+    if (removedAllianceIds.length) this.recomputeAllianceNodeOwnership(nowMs);
+    this.schedulePersist();
+    return { removed, releasedNodeIds, volcanoChanged, affectedAlliances, removedAllianceIds };
+  }
+
   deleteAlliance(allianceId: string): void {
     this.alliances.delete(allianceId);
     this.allianceChats.delete(allianceId);

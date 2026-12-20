@@ -50,3 +50,14 @@ export function createBotGuard(cfg: BotConfig): RequestHandler {
     next();
   };
 }
+
+/** Aus einer Liste von Kennungen nur die, deren Dorf einen Bot-Namen trägt (nur diese dürfen entfernt werden). */
+export function removableBotUids(uids: unknown, tribeNameOf: (uid: string) => string | undefined, max = 50): string[] {
+  if (!Array.isArray(uids)) return [];
+  const out = new Set<string>();
+  for (const u of uids.slice(0, max)) {
+    if (typeof u !== 'string' || u.length === 0 || u.length > 128) continue;
+    if (isReservedBotName(tribeNameOf(u))) out.add(u);
+  }
+  return [...out];
+}

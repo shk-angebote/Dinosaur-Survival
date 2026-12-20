@@ -64,4 +64,8 @@ Lokal testen: Server mit `$env:BOT_API_KEY = 'mindestens-16-zeichen-lang'; npm r
 4. Code aktualisieren (`git pull`, `npm run build`), beide Welten neu starten.
 5. `deploy/ashvale-bots.service` nach `/etc/systemd/system/` kopieren, `systemctl daemon-reload`, `systemctl start ashvale-bots`. Zuerst mit `--count 2` für ca. 30 Minuten, Logs (`journalctl -u ashvale-bots`) und `data-w2/economy-shadow.log` prüfen, dann auf 6.
 6. **Notaus:** `systemctl stop ashvale-bots` (oder Datei `data/bots/STOP` anlegen, dann beenden sie sich selbst). Komplett aus: `BOTS_ENABLED=false` in der Welt-2-Umgebung und Welt 2 neu starten.
-7. **Rückbau der Bot-Dörfer:** noch zu klären (Admin-Schnittstelle oder Weltdatei), vor dem Deploy geprüft.
+7. **Rückbau der Bot-Dörfer:** Bots anhalten, dann auf dem Server `BOT_API_KEY=… npx tsx tools/bots/run.ts --server http://127.0.0.1:3002 --remove-all`. Der Server entfernt nur Dörfer mit Bot-Namen (Dorf, Wirtschaftsbuch, Märsche, Sammelstellen, Allianz-Mitgliedschaft; reine Bot-Allianzen werden aufgelöst, echte Mitglieder bleiben). Nicht entfernt wird die kleine Postfach-Datei der Bots in `data/mail`. Lokal getestet (Schnittstelle `POST /api/v1/bots/remove`, nur mit Bot-Schlüssel).
+
+## Last
+
+Gemessen lokal mit 6 aktiven Bots (80 Sekunden, mit viel Aktivität): rund 0,2 Sekunden CPU-Zeit des Servers und etwa 3 MB mehr Arbeitsspeicher. Pro Bot grob 0,05 % eines Prozessorkerns und ca. 0,5 MB, etwa eine Anfrage alle 3 bis 6 Sekunden. Für den Server (Welt 2) ist das vernachlässigbar.

@@ -193,7 +193,7 @@ import type { AllianceTradePostDTO } from './src/shared/apiTypes.ts';
 import { chargeLedger, closeOpenPosts, creditLedger, type ResourceAmounts } from './src/server/allianceEconomy.ts';
 import { cancelMarketPost, completeMarketPost, createMarketPost, expireMarketPosts, peekAccept, pruneMarketPosts } from './src/server/marketPosts.ts';
 import { TRADE_MIN_BONFIRE } from './src/shared/marketRules.ts';
-import { botSlotsLeft, createBotGuard, isReservedBotName, resolveBotConfig } from './src/server/botGuard.ts';
+import { botKeyValid, botSlotsLeft, createBotGuard, isReservedBotName, removableBotUids, resolveBotConfig } from './src/server/botGuard.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -257,6 +257,25 @@ async function startServer() {
   // Test-Bots: Der Namensanfang "[Bot]" ist nur mit dem geheimen Bot-Schlüssel erlaubt (siehe docs/testbots.md)
   const BOT_CONFIG = resolveBotConfig(process.env);
   app.use('/api/v1', createBotGuard(BOT_CONFIG));
+  // Test-Bots entfernen: nur mit Bot-Schlüssel, nur Dörfer mit Bot-Namen (siehe docs/testbots.md)
+  app.post('/api/v1/bots/remove', (req, res) => {
+    if (!botKeyValid(BOT_CONFIG, req.headers['x-bot-key'])) {
+      res.status(403).json({ ok: false, error: 'Nicht erlaubt.' });
+      return;
+    }
+    const uids = removableBotUids((req.body as { uids?: unknown } | undefined)?.uids, (u) => worldStore.settlements.get(u)?.tribeName);
+    const result = worldStore.removePlayers(new Set(uids));
+    for (const nodeId of result.releasedNodeIds) broadcast({ type: 'world:node_occupant', payload: { nodeId, occupant: null } });
+    for (const allianceId of result.removedAllianceIds) broadcast({ type: 'alliance:removed', payload: { allianceId } });
+    for (const a of result.affectedAlliances) publishAllianceUpdate(a);
+    if (result.removedAllianceIds.length) broadcast({ type: 'world:alliance_nodes', payload: worldStore.getAllianceNodes() });
+    if (result.volcanoChanged) {
+      worldStore.enrichVolcanoState(worldStore.volcanoState);
+      broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
+    }
+    console.log(`[Bots] ${result.removed.length} Bot-Dorf/Dörfer entfernt.`);
+    res.json({ ok: true, requested: uids.length, removed: result.removed.length });
+  });
 
   // Zugriffsbeschränkung: Nur bekannte Webseiten dürfen die API aus dem Browser ansprechen
   // (lokal, die Live-Seite und alles, was in ALLOWED_ORIGINS steht).

@@ -52,3 +52,12 @@ test('Obergrenze: freie Plätze zählen nur Bot-Dörfer', () => {
   assert.equal(botSlotsLeft(cfg, [...names, '[Bot] C']), 0);
   assert.equal(botSlotsLeft(cfg, [...names, '[Bot] C', '[Bot] D']), 0);
 });
+
+import { removableBotUids } from '../src/server/botGuard.ts';
+test('Entfernen: nur Dörfer mit Bot-Namen, Müll und Menschen werden übergangen', () => {
+  const names: Record<string, string> = { b1: '[Bot] A', h1: 'Mensch', b2: '[bot] B' };
+  const f = (x: unknown) => removableBotUids(x, (u) => names[u]);
+  assert.deepEqual(f(['b1', 'h1', 'b2', 'zzz', 5, '', null, 'b1']), ['b1', 'b2']);
+  assert.deepEqual(f('b1'), []);
+  assert.deepEqual(removableBotUids(['b1', 'b2'], (u) => names[u], 1), ['b1']);
+});

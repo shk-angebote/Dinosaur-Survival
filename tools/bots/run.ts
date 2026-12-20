@@ -441,7 +441,19 @@ class Bot {
 
 // ------------------------------------------------------------ Hauptprogramm
 
+/** Entfernt alle Bot-Dörfer, die in der Kontendatei stehen, vom Server (der Server prüft zusätzlich den Bot-Namen). */
+async function removeAll(): Promise<void> {
+  const accounts = loadAccounts();
+  const uids = Object.values(accounts).map((a) => a.uid).filter(Boolean);
+  if (uids.length === 0) { console.log('Keine Bot-Konten gefunden.'); return; }
+  const r = await http('/api/v1/bots/remove', null, { uids });
+  if (!r.json?.ok) { console.error('Entfernen fehlgeschlagen:', r.json?.error ?? r.status); process.exit(1); }
+  console.log(`${r.json.removed} von ${uids.length} Bot-Dörfern entfernt. Konten-Datei wird geleert.`);
+  saveAccounts({});
+}
+
 async function main(): Promise<void> {
+  if (FLAG('remove-all')) { await removeAll(); return; }
   fs.mkdirSync(DATA_DIR, { recursive: true });
   if (stopRequested()) { console.log(`Die Datei ${STOP_FILE} existiert noch. Lösche sie, wenn die Bots wieder laufen sollen.`); return; }
   const accounts = loadAccounts();
