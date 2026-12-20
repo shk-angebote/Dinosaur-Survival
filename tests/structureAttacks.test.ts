@@ -22,7 +22,7 @@ function ledger(slinger: number, bonfire = 8): any {
 }
 const squad = (uid: string, slinger: number, arriveAt = T0 - 1000) => ({ uid, name: uid, troops: { slinger, clubman: 0, dinorider: 0 }, heroIds: [], arriveAt, sentAt: arriveAt - 100 });
 
-function setup(over: { atk?: number; garrison?: any[]; hp?: number; atkBonfire?: number } = {}) {
+function setup(over: { atk?: number; garrison?: any[]; hp?: number; atkBonfire?: number; kind?: 'nest' } = {}) {
   const ledgers = new Map<string, any>([
     ['a', ledger(over.atk ?? 300, over.atkBonfire ?? 8)],
     ['b', ledger(200)],
@@ -38,10 +38,10 @@ function setup(over: { atk?: number; garrison?: any[]; hp?: number; atkBonfire?:
   const log = { saved: [] as [number, number][], destroyed: [] as string[], announced: [] as string[], mails: [] as [string, MailEntry][] };
   let target: { tileX: number; tileY: number } | null = { tileX: 125, tileY: 100 };
   const view = (): StructureView | undefined =>
-    target ? { allianceId: 'B', allianceName: 'Bären', kind: 'totem', totemId: 't1', tileX: target.tileX, tileY: target.tileY, owner } : undefined;
+    target ? { allianceId: 'B', allianceName: 'Bären', kind: over.kind ?? 'totem', ...(over.kind ? {} : { totemId: 't1' }), tileX: target.tileX, tileY: target.tileY, owner } : undefined;
   const sc: StructureContext = {
     allianceOfPlayer: (uid) => (uid === 'a' ? { allianceId: 'A', totems: [{ tileX: 100, tileY: 100 }] } : uid === 'z' ? undefined : { allianceId: 'B', totems: [{ tileX: 125, tileY: 100 }] }),
-    find: (id, ref: StructureRef) => (id === 'B' && ref.kind === 'totem' && ref.totemId === 't1' ? view() : undefined),
+    find: (id, ref: StructureRef) => (id === 'B' && (over.kind ? ref.kind === over.kind : ref.kind === 'totem' && ref.totemId === 't1') ? view() : undefined),
     save: (_v, hp, now) => {
       owner.hp = hp;
       owner.hpAt = now;
@@ -311,4 +311,16 @@ test('Warnung: jedes Mitglied der angegriffenen Allianz sieht den Angriff, Fremd
   void list;
   tickPvp(w.ctx, T0 + 60_000);
   assert.equal(pvpOverview(w.ctx.attacks.values(), 'someMember', 'B').incoming.length, 0, 'nach der Ankunft keine Warnung mehr');
+});
+
+test('Dodonest als Ziel: Angriff gewinnt gegen schwache Besatzung, HP sinken vom Nest-Höchstwert (21.600)', () => {
+  const w = setup({ kind: 'nest', garrison: [squad('b', 6), squad('c', 4)] });
+  const r = go(w, { ref: { kind: 'nest' } });
+  assert.ok(r.ok, JSON.stringify(r));
+  tickPvp(w.ctx, T0 + 60_000);
+  assert.equal(w.log.saved.length, 1);
+  const [hp] = w.log.saved[0];
+  assert.ok(hp < 21600 && hp > 0, `HP ${hp}`);
+  assert.ok(w.log.mails.some(([, m]) => m.body.includes('Dodonest')), 'Bericht nennt das Dodonest');
+  assert.ok(code(go(w, { ref: { kind: 'totem', totemId: 'x' } })) !== 'ok', 'anderes Ziel nicht gefunden');
 });

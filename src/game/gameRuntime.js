@@ -22,7 +22,7 @@ import { advancePvpMarch, pvpBattleJustEnded, syncPvpMarches } from '../shared/p
 import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules';
 import { rallyTroopDelta } from '../shared/rallyReturn';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
-import { checkDodoNestPlacement } from '../shared/dodoNest.ts';
+import { DODO_NEST_MAX_LEVEL, checkDodoNestPlacement } from '../shared/dodoNest.ts';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
 import { CONSTRUCTION_WORK, advanceConstruction, buildersInside, builderReservation, constructionHp, garrisonInside, progressPct, remainingMs, soldierCount } from '../shared/allianceConstruction';
 import { isAdjacentToAlliance, structureHpMax, structureHpNow } from '../shared/structureSiege';
@@ -18025,6 +18025,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               if (ali.construction) places.push([ali.construction.id, ali.construction, ali.construction.builders]);
               if (ali.hq) places.push(['hq', ali.hq, ali.hq.garrison]);
               if (ali.hq2) places.push(['hq2', ali.hq2, ali.hq2.garrison]);
+              if (ali.nest) places.push(['nest', ali.nest, ali.nest.garrison]);
               for (const t of ali.totems || []) places.push([t.totemId, t, t.garrison]);
               for (const [pid, place, squads] of places) {
                 for (const sq of squads || []) {
@@ -19097,7 +19098,11 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
           let target = null;
           let owner = null;
-          if (openSheet.subTab === 'hq') {
+          if (openSheet.subTab === 'nest') {
+            if (id.slice(5) !== my.allianceId) return null;
+            target = 'nest';
+            owner = my.nest;
+          } else if (openSheet.subTab === 'hq') {
             if (id.startsWith('hq2:')) {
               if (id.slice(4) !== my.allianceId) return null;
               target = 'hq2';
@@ -19266,6 +19271,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const owners = [];
           if (my.hq) owners.push(['hq', my.hq, 'hq']);
           if (my.hq2) owners.push(['hq2', my.hq2, 'hq2']);
+          if (my.nest) owners.push(['nest', my.nest, 'nest']);
           (my.totems || []).forEach((t) => owners.push([t.totemId, t, 'totem']));
           for (const [target, o, kind] of owners) {
             const g = (o.garrison || []).find((q) => q.uid === myUid);
@@ -19366,7 +19372,11 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           let struct = null;
           let totemIdx = 0;
           const isHq2 = isHq && String(refId).startsWith('hq2:');
-          if (isHq) {
+          const isNest = kind === 'nest';
+          if (isNest) {
+            ali = (mpWorld.alliances || []).find((a) => a.allianceId === String(refId).replace(/^nest:/, ''));
+            struct = ali ? ali.nest : null;
+          } else if (isHq) {
             const cleanId = String(refId).replace(/^hq2?:/, '');
             ali = (mpWorld.alliances || []).find((a) => a.allianceId === cleanId);
             struct = ali ? (isHq2 ? ali.hq2 : ali.hq) : null;
@@ -19388,18 +19398,20 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const ty = Number(struct.tileY);
           const sHalf = isHq ? ALLIANCE_HQ_FIELD_HALF : ALLIANCE_FIELD_HALF;
           const sSize = isHq ? ALLIANCE_HQ_FIELD_SIZE : ALLIANCE_FIELD_SIZE;
-          const coveredNodes = isHq
+          const coveredNodes = isHq || isNest
             ? []
             : (mpWorld.allianceNodes || []).filter(
                 (n) => Math.abs(n.tileX - tx) <= sHalf && Math.abs(n.tileY - ty) <= sHalf
               );
 
-          document.getElementById('sheetTitle').textContent = isHq
+          document.getElementById('sheetTitle').textContent = isNest
+            ? `[${ali.tag}] Dodonest · Stufe ${struct.level || 1}`
+            : isHq
             ? isHq2
               ? `[${ali.tag}] Zweites Hauptquartier`
               : `[${ali.tag}] Allianz-Hauptstützpunkt`
             : `[${ali.tag}] Allianz-Totempfahl #${totemIdx + 1}`;
-          document.getElementById('sheetSub').textContent = `${ali.name} · ${sSize}×${sSize} Gebietsfeld · [X: ${tx}, Y: ${ty}]`;
+          document.getElementById('sheetSub').textContent = isNest ? `${ali.name} · [X: ${tx}, Y: ${ty}]` : `${ali.name} · ${sSize}×${sSize} Gebietsfeld · [X: ${tx}, Y: ${ty}]`;
 
           const canExpandTotem =
             isOwn &&
@@ -19413,8 +19425,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 <div class="stat-value" style="color:${ali.emblemColor || '#fbbf24'};">${emblemSvgMarkup(ali.emblemSymbol, 14)} [${escapeHtmlMp(ali.tag)}] ${escapeHtmlMp(ali.name)}</div>
               </div>
               <div class="stat-box">
-                <div class="stat-label">Gebietsfeld</div>
-                <div class="stat-value mono">${sSize}×${sSize} (${tx - sHalf}..${tx + sHalf}, ${ty - sHalf}..${ty + sHalf})</div>
+                <div class="stat-label">${isNest ? 'Stufe' : 'Gebietsfeld'}</div>
+                <div class="stat-value mono">${isNest ? `${struct.level || 1} / ${DODO_NEST_MAX_LEVEL}` : `${sSize}×${sSize} (${tx - sHalf}..${tx + sHalf}, ${ty - sHalf}..${ty + sHalf})`}</div>
               </div>
               <div class="stat-box">
                 <div class="stat-label">Errichtet von</div>
@@ -19438,14 +19450,16 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   </div>`
                 : `<div class="stat-box" style="font-size:12px; color:var(--text-secondary);">
                     ${
-                      isHq
+                      isNest
+                        ? 'Das Dodonest ist die Heimat der Dodo-Jagd. Es steht im Allianzgebiet und kann wie andere Bauwerke angegriffen und verteidigt werden.'
+                        : isHq
                         ? 'Von diesem Hauptstützpunkt aus können angrenzende 25×25 Allianz-Totempfähle errichtet werden, um Allianz-Sammelstellen anzuschließen.'
                         : 'Dieses 25×25-Feld erweitert euer Allianzgebiet. Verbinde weitere Totempfähle, um neue Allianz-Sammelstellen zu erreichen.'
                     }
                   </div>`
             }
             ${(() => {
-              const sKind = isHq ? (isHq2 ? 'hq2' : 'hq') : 'totem';
+              const sKind = isNest ? 'nest' : isHq ? (isHq2 ? 'hq2' : 'hq') : 'totem';
               const nowMs = gameNow();
               const inside = soldierCount(garrisonInside(struct, nowMs));
               return `${renderHpBar(structureHpNow(struct, sKind, inside, nowMs), structureHpMax(sKind))}
@@ -19454,13 +19468,13 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             })()}
             ${(() => {
               if (isOwn) return '';
-              const sKind = isHq ? (isHq2 ? 'hq2' : 'hq') : 'totem';
+              const sKind = isNest ? 'nest' : isHq ? (isHq2 ? 'hq2' : 'hq') : 'totem';
               if (conDraft.open && conDraft.attack) return `<p class="sheet-section-title">Angriff auf dieses Bauwerk</p>${renderSquadForm(struct, null)}`;
               if (!myAli) return '<div class="stat-box" style="font-size:12px;">Nur Allianzmitglieder können Bauwerke angreifen.</div>';
               if (!isAdjacentToAlliance(myAli, { tileX: tx, tileY: ty, kind: sKind })) return '<div class="stat-box" style="font-size:12px;">Dein Allianzgebiet muss an dieses Bauwerk grenzen.</div>';
               return '<button class="btn-primary" data-struct-attack="1">⚔ Bauwerk angreifen</button>';
             })()}
-            ${renderSquadList(ali, isHq ? (isHq2 ? 'hq2' : 'hq') : struct.totemId, struct.garrison)}
+            ${renderSquadList(ali, isNest ? 'nest' : isHq ? (isHq2 ? 'hq2' : 'hq') : struct.totemId, struct.garrison)}
             ${(() => {
               const myUid = mpWorld.session ? mpWorld.session.uid : null;
               const tg = isOwn ? getSheetSquadTarget() : null;
@@ -19470,7 +19484,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               return '<button class="btn-primary" data-con-open="1">Truppen entsenden</button>';
             })()}
             ${
-              canExpandTotem
+              canExpandTotem && !isNest
                 ? `<button class="btn-primary" data-ali-place-from-sheet="totem|${tx + (isHq ? 30 : 25)}|${ty}">Nächsten 25×25 Totempfahl anschließen</button>`
                 : ''
             }
@@ -19637,6 +19651,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         function getSheetStructureRef() {
           if (!openSheet || openSheet.type !== 'allianceStructure') return null;
           const id = String(openSheet.id || '');
+          if (openSheet.subTab === 'nest') return { allianceId: id.slice(5), target: 'nest' };
           if (openSheet.subTab === 'hq') {
             return id.startsWith('hq2:') ? { allianceId: id.slice(4), target: 'hq2' } : { allianceId: id.replace(/^hq:/, ''), target: 'hq' };
           }
@@ -24837,8 +24852,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   openAllianceStructureSheet('hq', pick.id);
                 } else if (pick.kind === 'alliance_nest') {
                   clearWorldNodePreview();
-                  const nestAli = (mpWorld.alliances || []).find((a) => 'nest:' + a.allianceId === String(pick.id));
-                  if (nestAli && nestAli.nest) showToast('Dodonest [' + nestAli.tag + '] · Stufe ' + (nestAli.nest.level || 1), 'ok');
+                  openAllianceStructureSheet('nest', pick.id);
                 } else if (pick.kind === 'alliance_totem') {
                   clearWorldNodePreview();
                   openAllianceStructureSheet('totem', pick.id);
