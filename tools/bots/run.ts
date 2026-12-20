@@ -235,6 +235,8 @@ class Bot {
       };
       try {
         const p = projectEconomy(shadow as any, { ...NEUTRAL_INPUTS }, this.acct.uid, this.lastSimMs, nowMs);
+        // Auch die Ressourcen mitrechnen (wie der Browser): Wer den alten Stand meldet, dessen Produktion zählt der Server als Ausgabe
+        this.resources = { meat: p.state.resources.meat, wood: p.state.resources.wood, stone: p.state.resources.stone, fur: p.state.resources.fur };
         this.ember = p.state.ember;
         this.morale = p.state.morale;
         this.pop = { ...p.state.pop };
