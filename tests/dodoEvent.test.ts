@@ -113,7 +113,7 @@ test('Gespeicherter Zustand wird gesäubert: Müll wird verworfen, Zahlen begren
   assert.deepEqual(c, { level: 1, lastStartAt: 10, endsAt: 20, damage: { a: 5 }, rallies: { a: 'r1' }, settled: false });
 });
 
-import { DODO_REWARD, canSettleDodo, dodoPersonalReward, dodoTier, settleDodo } from '../src/shared/dodoEvent.ts';
+import { DODO_REWARD, canSettleDodo, dodoEffectiveTier, dodoPersonalReward, dodoTier, settleDodo } from '../src/shared/dodoEvent.ts';
 import { epForEvent } from '../src/shared/allianceLevel.ts';
 
 const wh = (n = 0) => ({ meat: n, wood: n, stone: n, fur: n });
@@ -141,6 +141,25 @@ test('Persönliche Belohnung wächst mit der Stufe und mit der Dodo-Stufe, bleib
   assert.ok(dodoPersonalReward(1000, 5).resources.meat! > t1.resources.meat!);
   const huge = dodoPersonalReward(10_000_000_000, 10);
   for (const v of Object.values(huge.resources)) assert.ok(v! <= 1_000_000);
+});
+
+test('Hohe Stufen zählen nur noch teilweise, Goldene Knochen sind pro Event begrenzt', () => {
+  assert.equal(dodoEffectiveTier(0), 0);
+  assert.equal(dodoEffectiveTier(30), 30);
+  assert.equal(dodoEffectiveTier(40), 35);
+  assert.equal(dodoEffectiveTier(60), 45);
+  assert.equal(dodoEffectiveTier(100), 55);
+  const t30 = dodoPersonalReward(30_000, 1);
+  const t60 = dodoPersonalReward(60_000, 1);
+  const t250 = dodoPersonalReward(250_000, 1);
+  assert.equal(t60.resources.meat, Math.floor(200 * 45));
+  assert.ok(t60.resources.meat! < t30.resources.meat! * 2, 'zweite 30 Stufen bringen weniger');
+  assert.equal(dodoPersonalReward(1000, 1).items.goldenBones, 1);
+  assert.equal(dodoPersonalReward(3000, 1).items.goldenBones, 2);
+  assert.equal(t30.items.goldenBones, 15);
+  assert.equal(t250.items.goldenBones, 20, 'höchstens 20 Knochen');
+  assert.equal(dodoPersonalReward(250_000, 10).items.goldenBones, 20, 'Dodo-Stufe erhöht die Knochen nicht');
+  assert.equal(dodoTier(250_000), 250, 'Stufen bleiben unbegrenzt');
 });
 
 test('Abrechnung erst nach dem Ende, nicht doppelt, erst wenn alle Rallyes ausgewertet sind', () => {

@@ -119,7 +119,11 @@ export const DODO_REWARD = {
   /** Persönliche Stufe = Schaden geteilt durch diese Zahl, abgerundet. Nach oben unbegrenzt. */
   stepDamage: 1000,
   /** Je erreichter Stufe (bei Dodo-Stufe 1). */
-  perTier: { resources: { meat: 200, wood: 200, stone: 200, fur: 150 }, goldenBones: 1, heroXp: 100 },
+  perTier: { resources: { meat: 200, wood: 200, stone: 200, fur: 150 }, heroXp: 100 },
+  /** Ab diesen Stufen zählt jede weitere Stufe nur noch zu diesem Anteil (gegen Inflation). Die Stufen selbst bleiben unbegrenzt. */
+  fade: [{ fromTier: 30, share: 0.5 }, { fromTier: 60, share: 0.25 }],
+  /** Goldene Knochen: eine je 2 Stufen (aufgerundet), höchstens so viele pro Event. */
+  goldenBones: { tiersPerBone: 2, maxPerEvent: 20 },
   /** Je Dodo-Stufe über 1 so viel Prozent mehr persönliche Belohnung. */
   levelBonusPct: 25,
   alliance: {
@@ -137,6 +141,22 @@ const RES_KEYS = ['meat', 'wood', 'stone', 'fur'] as const;
 
 export const dodoTier = (damage: number) => Math.floor(Math.max(0, Number(damage) || 0) / DODO_REWARD.stepDamage);
 
+/** Zählende Stufen für Rohstoffe und Helden-XP: ab Stufe 30 zur Hälfte, ab Stufe 60 zu einem Viertel. */
+export function dodoEffectiveTier(tier: number): number {
+  let eff = 0;
+  let from = 0;
+  let share = 1;
+  const steps = [...DODO_REWARD.fade, { fromTier: Infinity, share: 0 }];
+  for (const step of steps) {
+    const upTo = Math.min(tier, step.fromTier);
+    if (upTo > from) eff += (upTo - from) * share;
+    from = Math.max(from, step.fromTier);
+    share = step.share;
+    if (tier <= step.fromTier) break;
+  }
+  return eff;
+}
+
 export interface DodoPersonalReward {
   tier: number;
   resources: Res;
@@ -146,13 +166,13 @@ export interface DodoPersonalReward {
 export function dodoPersonalReward(damage: number, dodoLevel: number): DodoPersonalReward {
   const tier = dodoTier(damage);
   if (tier <= 0) return { tier: 0, resources: {}, items: {} };
-  const mult = tier * (1 + (DODO_REWARD.levelBonusPct / 100) * (Math.max(1, dodoLevel) - 1));
+  const mult = dodoEffectiveTier(tier) * (1 + (DODO_REWARD.levelBonusPct / 100) * (Math.max(1, dodoLevel) - 1));
   const resources: Res = {};
   for (const k of RES_KEYS) resources[k] = Math.min(MAX_GIFT_RESOURCE, Math.floor(DODO_REWARD.perTier.resources[k] * mult));
   return {
     tier,
     resources,
-    items: { goldenBones: Math.min(100_000, Math.floor(DODO_REWARD.perTier.goldenBones * mult)), heroXp: Math.min(100_000, Math.floor(DODO_REWARD.perTier.heroXp * mult)) },
+    items: { goldenBones: Math.min(DODO_REWARD.goldenBones.maxPerEvent, Math.ceil(tier / DODO_REWARD.goldenBones.tiersPerBone)), heroXp: Math.min(100_000, Math.floor(DODO_REWARD.perTier.heroXp * mult)) },
   };
 }
 
