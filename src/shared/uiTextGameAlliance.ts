@@ -116,6 +116,22 @@ Goldene Knochen|Golden bones|Altın kemikler|Os dorés|Złote kości|Gouden bott
 Helden-XP|Hero XP|Kahraman XP|XP de héros|PD bohatera|Held-XP|영웅 XP|英雄经验
 Dodo-Jagd läuft|Dodo hunt running|Dodo avı sürüyor|Chasse aux dodos en cours|Polowanie na dodo trwa|Dodojacht loopt|도도 사냥 진행 중|渡渡鸟狩猎进行中
 Riesen-Dodo-Runensteine|Giant Dodo Runestones|Dev Dodo Rün Taşları|Pierres runiques du dodo géant|Runy olbrzymiego dodo|Reuzendodo-runenstenen|거대 도도 룬석|巨型渡渡鸟符文石
+Nächstes Ziel|Next goal|Sonraki hedef|Prochain objectif|Następny cel|Volgend doel|다음 목표|下一个目标
+Ziele ausblenden|Hide goals|Hedefleri gizle|Masquer les objectifs|Ukryj cele|Doelen verbergen|목표 숨기기|隐藏目标
+Errichte das Große Signalfeuer|Build the Great Beacon|Büyük Sinyal Ateşini kur|Construis le Grand Feu de signal|Zbuduj Wielkie Ognisko Sygnałowe|Bouw het Grote Signaalvuur|대형 신호 불을 세우세요|建造大信号火堆
+Baue eine Wohnhütte für mehr Bewohner|Build a hut for more inhabitants|Daha çok sakin için bir kulübe yap|Construis une hutte pour plus d'habitants|Zbuduj chatę dla większej liczby mieszkańców|Bouw een hut voor meer bewoners|더 많은 주민을 위해 오두막을 지으세요|建造小屋以容纳更多居民
+Baue eine Jagdhütte für Fleisch|Build a hunting lodge for meat|Et için bir av kulübesi yap|Construis un pavillon de chasse pour la viande|Zbuduj chatę myśliwego na mięso|Bouw een jachthut voor vlees|고기를 위해 사냥꾼 오두막을 지으세요|建造猎人小屋获取肉
+Baue ein Holzfäller-Camp für Holz|Build a lumber camp for wood|Odun için bir oduncu kampı kur|Construis un camp de bûcherons pour le bois|Zbuduj obóz drwali na drewno|Bouw een houthakkerskamp voor hout|목재를 위해 벌목 캠프를 지으세요|建造伐木营地获取木材
+Baue einen Steinbruch für Stein|Build a quarry for stone|Taş için bir taş ocağı kur|Construis une carrière pour la pierre|Zbuduj kamieniołom na kamień|Bouw een steengroeve voor steen|돌을 위해 채석장을 지으세요|建造采石场获取石头
+Verbessere das Große Signalfeuer auf Stufe {num}|Upgrade the Great Beacon to level {num}|Büyük Sinyal Ateşini {num}. seviyeye yükselt|Améliore le Grand Feu de signal au niveau {num}|Ulepsz Wielkie Ognisko Sygnałowe do poziomu {num}|Verbeter het Grote Signaalvuur naar niveau {num}|대형 신호 불을 {num}레벨로 올리세요|将大信号火堆升到 {num} 级
+Baue die Werkstatt, um zu forschen|Build the workshop to research|Araştırma için atölyeyi kur|Construis l'atelier pour faire de la recherche|Zbuduj warsztat, aby badać|Bouw de werkplaats om te onderzoeken|연구를 위해 작업장을 지으세요|建造工坊以进行研究
+Starte deine erste Forschung|Start your first research|İlk araştırmanı başlat|Lance ta première recherche|Rozpocznij pierwsze badanie|Start je eerste onderzoek|첫 연구를 시작하세요|开始你的第一项研究
+Baue die Heldenhöhle, um Helden zu gewinnen|Build the Hero Cave to win heroes|Kahramanlar için Kahraman Mağarasını kur|Construis la grotte des héros pour recruter des héros|Zbuduj Jaskinię Bohaterów, aby zdobywać bohaterów|Bouw de heldengrot om helden te winnen|영웅을 얻기 위해 영웅 동굴을 지으세요|建造英雄洞穴以获得英雄
+Baue das Dinoreiter-Gehege|Build the Dino Rider pen|Dino Binici ağılını kur|Construis l'enclos des cavaliers de dinos|Zbuduj zagrodę jeźdźców dinozaurów|Bouw de dinoruiter-stal|공룡 기수 우리를 지으세요|建造恐龙骑手围栏
+Bilde 10 Soldaten aus|Train 10 soldiers|10 asker eğit|Entraîne 10 soldats|Wyszkol 10 żołnierzy|Train 10 soldaten|병사 10명을 훈련하세요|训练 10 名士兵
+Jage deinen ersten Dino in der Wildnis|Hunt your first dino in the wilderness|Vahşi doğada ilk dinozorunu avla|Chasse ton premier dino dans la nature|Upoluj pierwszego dinozaura na pustkowiu|Jaag op je eerste dino in de wildernis|야생에서 첫 공룡을 사냥하세요|在荒野中猎杀你的第一只恐龙
+Baue das Steinschleuderer-Lager|Build the Slinger camp|Sapan ustası kampını kur|Construis le camp des frondeurs|Zbuduj obóz procarzy|Bouw het slingeraarskamp|투석병 캠프를 지으세요|建造投石手营地
+Tritt einer Allianz bei oder gründe eine|Join an alliance or found one|Bir ittifaka katıl veya kur|Rejoins une alliance ou fonde-en une|Dołącz do sojuszu lub załóż własny|Sluit je aan bij een alliantie of sticht er een|동맹에 가입하거나 새로 만드세요|加入或创建一个联盟
 Dodonest errichten|Build dodo nest|Dodo yuvasını kur|Construire le nid de dodos|Zbuduj gniazdo dodo|Dodonest bouwen|도도 둥지 짓기|建造渡渡鸟巢
 `;
 

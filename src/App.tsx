@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { AllianceDashboard } from './components/AllianceDashboard';
 import { GameShell } from './components/GameShell';
 import { LeftQueueDrawer } from './components/LeftQueueDrawer';
+import { MissionBar } from './components/MissionBar';
 import { MailboxDrawer } from './components/MailboxDrawer';
 import { MultiplayerHubDrawer } from './components/MultiplayerHubDrawer';
 import { devToolsEnabled } from './services/devTools';
@@ -247,6 +248,10 @@ export default function App() {
 
   const handleOpenWorldMapFromDrawer = useCallback((tileX?: number, tileY?: number) => {
     runtimeRef.current?.openWorldMapFromDrawer(tileX, tileY);
+  }, []);
+
+  const handleOpenAllianceFromMission = useCallback(() => {
+    runtimeRef.current?.openAllianceFromDrawer();
   }, []);
 
   const handleOpenDailyLoginFromDrawer = useCallback(() => {
@@ -524,6 +529,15 @@ export default function App() {
         onOpenVip={handleOpenVipFromDrawer}
         onOpenSpeedup={handleOpenSpeedupModal}
         onOpenSecondQueueUnlock={handleOpenSecondQueueModal}
+      />
+      <MissionBar
+        visible={started && activeTab === 'village'}
+        mission={leftDrawerQueues?.mission}
+        onOpenBuilding={handleOpenBuildingFromDrawer}
+        onOpenResearch={handleOpenResearchFromDrawer}
+        onOpenBarracks={handleOpenBarracks}
+        onOpenWorldMap={handleOpenWorldMapFromDrawer}
+        onOpenAlliance={handleOpenAllianceFromMission}
       />
       <VillageTrainingWidget
         visible={false}

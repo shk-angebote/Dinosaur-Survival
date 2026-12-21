@@ -187,6 +187,19 @@ export interface LeftDrawerQueuesSnapshot {
   dailyTasks: LeftDrawerDailyTaskSnapshot[];
   hasSettlementIdleAlert: boolean;
   hasDailyReadyAlert: boolean;
+  /** Einsteiger-Ziel (null = alles geschafft). */
+  mission?: {
+    index: number;
+    total: number;
+    id: string;
+    text: string;
+    target:
+      | { kind: 'building'; buildingId: string }
+      | { kind: 'research' }
+      | { kind: 'train'; troopType: 'slinger' | 'clubman' | 'dinorider' }
+      | { kind: 'worldmap' }
+      | { kind: 'alliance' };
+  } | null;
 }
 
 export interface GameRuntimeSnapshot {
@@ -339,6 +352,7 @@ export interface GameRuntimeHandle {
   openBuildingFromDrawer: (buildingId?: string, subTab?: string) => void;
   openResearchFromDrawer: () => void;
   openWorldMapFromDrawer: (tileX?: number, tileY?: number) => void;
+  openAllianceFromDrawer: () => void;
   openDailyLoginFromDrawer: () => void;
   openVipFromDrawer: () => void;
   visitSettlement: (target: VisitSettlementTarget) => void;

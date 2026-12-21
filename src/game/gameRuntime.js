@@ -228,6 +228,7 @@ import heroValkorImg from '../assets/images/hero_valkor_portrait_1795947597791.j
 import heroZaraImg from '../assets/images/hero_zara_portrait_1795960813354.jpg';
 import heroBrakImg from '../assets/images/hero_brak_portrait_1795960813978.jpg';
 import heroKragImg from '../assets/images/hero_krag_portrait_1795960814573.jpg';
+import { currentMission } from '../shared/missionRules';
 
 // Extrahierte Spiel-Engine aus dem ursprünglichen Monolithen — sauber eingebunden in die React/TypeScript-Struktur.
 let runtimeInitialized = false;
@@ -27531,6 +27532,22 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
       hasIdleBuildSlot || anyBarracksIdle || (workshopLevel > 0 && !activeResearch);
     const hasDailyReadyAlert = dailyLoginReady || vipClaimReady || marketClaimReady;
 
+    // Einsteiger-Ziel ("Nächstes Ziel"): reine Rechnung aus dem Spielstand, siehe src/shared/missionRules.ts
+    let mission = null;
+    try {
+      const buildingLevels = {};
+      for (const id of BUILDING_ORDER) buildingLevels[id] = Math.max(0, Number(state?.buildings?.[id]?.level || 0));
+      mission = currentMission({
+        buildingLevels,
+        troopsTotal: totalTroopsCount,
+        researchStartedOrDone: activeOrDoneResearch,
+        huntsDone: Math.max(Array.isArray(state?.huntLogs) ? state.huntLogs.length : 0, Math.floor(Number(state?.combatStats?.battlesWon || 0))),
+        inAlliance: Boolean(typeof window !== "undefined" && window.DinoMultiplayer && window.DinoMultiplayer.myAlliance)
+      });
+    } catch {
+      mission = null;
+    }
+
     return {
       nowMs: now,
       bonfireLevel: Math.max(0, Math.floor(Number(state?.buildings?.bonfire?.level || 0))),
@@ -27549,7 +27566,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
       marches,
       dailyTasks,
       hasSettlementIdleAlert,
-      hasDailyReadyAlert
+      hasDailyReadyAlert,
+      mission
     };
   }
 
@@ -27939,6 +27957,16 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         if (typeof openBuildingSheet === "function") {
           openBuildingSheet("workshop", wLvl > 0 ? "tree" : "building");
         }
+      } catch {
+        // ignore
+      }
+    },
+    openAllianceFromDrawer() {
+      try {
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
+          SoundFX.play("tap");
+        }
+        if (typeof switchTab === "function") switchTab("alliance");
       } catch {
         // ignore
       }
