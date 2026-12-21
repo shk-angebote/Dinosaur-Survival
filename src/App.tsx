@@ -3,6 +3,7 @@ import { AllianceDashboard } from './components/AllianceDashboard';
 import { GameShell } from './components/GameShell';
 import { LeftQueueDrawer } from './components/LeftQueueDrawer';
 import { MissionBar } from './components/MissionBar';
+import { WelcomeCards } from './components/WelcomeCards';
 import { MailboxDrawer } from './components/MailboxDrawer';
 import { MultiplayerHubDrawer } from './components/MultiplayerHubDrawer';
 import { devToolsEnabled } from './services/devTools';
@@ -530,6 +531,7 @@ export default function App() {
         onOpenSpeedup={handleOpenSpeedupModal}
         onOpenSecondQueueUnlock={handleOpenSecondQueueModal}
       />
+      <WelcomeCards visible={started && (leftDrawerQueues?.bonfireLevel ?? 0) === 0 && leftDrawerQueues?.mission?.id === 'bonfire_1'} />
       <MissionBar
         visible={started && activeTab === 'village'}
         mission={leftDrawerQueues?.mission}

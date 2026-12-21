@@ -1,0 +1,11 @@
+{
+  "version": "0.4.0",
+  "kind": "patch",
+  "date": "2026-12-21",
+  "title": "Patch: Einsteiger-Führung",
+  "points": [
+    "Neu: Die Leiste „Nächstes Ziel“ oben im Dorf zeigt dir immer den nächsten Schritt, vom Großen Signalfeuer über Wohnhütte, Jagdhütte, Holzfäller, Steinbruch und Forschung bis zur ersten Dino-Jagd und zur Allianz (18 Schritte). Ein Tipp darauf führt dich direkt zum richtigen Gebäude oder Fenster. Mit dem × kannst du die Leiste ausblenden.",
+    "Neu: Beim allerersten Start eines neuen Stammes erklären dir drei kurze Karten das Dorf, die Rohstoffe und die Leiste „Nächstes Ziel“. Sie erscheinen nur einmal.",
+    "Bestehende Spielstände springen automatisch an den richtigen Schritt, es geht nichts verloren."
+  ]
+}
