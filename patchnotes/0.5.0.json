@@ -1,0 +1,10 @@
+{
+  "version": "0.5.0",
+  "kind": "patch",
+  "date": "2026-12-21",
+  "title": "Patch: Eventkalender",
+  "points": [
+    "Neu: Im Events-Fenster gibt es jetzt den Reiter „Kalender“. Er zeigt die nächsten Termine mit Datum in deiner Ortszeit und Restzeit: Vulkan-Kampf, neue Boss-Dinos, Marktplatz-Reset und die Dodo-Jagd deiner Allianz.",
+    "Laufende Termine stehen oben, danach folgen die Termine, die jetzt möglich sind, und dann der Rest nach Zeit."
+  ]
+}
