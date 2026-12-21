@@ -160,6 +160,12 @@ test('Hohe Stufen zählen nur noch teilweise, Goldene Knochen sind pro Event beg
   assert.equal(t250.items.goldenBones, 20, 'höchstens 20 Knochen');
   assert.equal(dodoPersonalReward(250_000, 10).items.goldenBones, 20, 'Dodo-Stufe erhöht die Knochen nicht');
   assert.equal(dodoTier(250_000), 250, 'Stufen bleiben unbegrenzt');
+  assert.equal(dodoPersonalReward(500, 1).items.dodoEssence, undefined);
+  assert.equal(dodoPersonalReward(8000, 1).items.dodoEssence, 16, 'Stufe 8: 2 je Stufe');
+  assert.equal(dodoPersonalReward(60_000, 1).items.dodoEssence, 90, 'Stufe 60 zählt wie 45');
+  assert.equal(dodoPersonalReward(100_000, 1).items.dodoEssence, 110, 'Stufe 100 zählt wie 55: 110');
+  assert.equal(t250.items.dodoEssence, 150, 'Stufe 250: Obergrenze 150');
+  assert.equal(dodoPersonalReward(10_000_000, 1).items.dodoEssence, 150, 'höchstens 150');
 });
 
 test('Abrechnung erst nach dem Ende, nicht doppelt, erst wenn alle Rallyes ausgewertet sind', () => {

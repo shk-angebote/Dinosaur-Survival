@@ -4956,7 +4956,7 @@ async function startServer() {
             rewards: {
               resources: reward.resources,
               sapphires: 0,
-              items: Object.entries(reward.items).map(([id, quantity]) => ({ id, label: id === 'goldenBones' ? 'Goldene Knochen' : 'Helden-XP', quantity })),
+              items: Object.entries(reward.items).map(([id, quantity]) => ({ id, label: id === 'goldenBones' ? 'Goldene Knochen' : id === 'dodoEssence' ? 'Riesen-Dodo-Runenstein' : 'Helden-XP', quantity })),
             },
             grantedAt: nowMs,
           };

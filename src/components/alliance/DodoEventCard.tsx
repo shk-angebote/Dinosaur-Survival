@@ -112,7 +112,7 @@ export const DodoEventCard: React.FC<DodoEventCardProps> = ({
             </p>
             {reward.tier > 0 && (
               <p className="mono">
-                {`${tm('Deine Belohnung')}: ${(['meat', 'wood', 'stone', 'fur'] as const).map((k) => `${num(reward.resources[k] ?? 0)} ${ALLIANCE_RESOURCE_LABELS[k]}`).join(' · ')} · ${reward.items.goldenBones ?? 0} ${tm('Goldene Knochen')} · ${num(reward.items.heroXp ?? 0)} ${tm('Helden-XP')}`}
+                {`${tm('Deine Belohnung')}: ${(['meat', 'wood', 'stone', 'fur'] as const).map((k) => `${num(reward.resources[k] ?? 0)} ${ALLIANCE_RESOURCE_LABELS[k]}`).join(' · ')} · ${reward.items.goldenBones ?? 0} ${tm('Goldene Knochen')} · ${reward.items.dodoEssence ?? 0} ${tm('Riesen-Dodo-Runensteine')} · ${num(reward.items.heroXp ?? 0)} ${tm('Helden-XP')}`}
               </p>
             )}
             <p className="alidash-struct-desc">{tm('Die Belohnung wird nach dem Ende ausgezahlt, sobald alle Rallyes zurück sind.')}</p>

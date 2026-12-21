@@ -124,6 +124,8 @@ export const DODO_REWARD = {
   fade: [{ fromTier: 30, share: 0.5 }, { fromTier: 60, share: 0.25 }],
   /** Goldene Knochen: eine je 2 Stufen (aufgerundet), höchstens so viele pro Event. */
   goldenBones: { tiersPerBone: 2, maxPerEvent: 20 },
+  /** Riesen-Dodo-Runensteine (Inventar-Gegenstand `dodoEssence`, für das Meister-Schmieden): je zählender Stufe so viele, höchstens so viele pro Event. */
+  runestones: { perEffectiveTier: 2, maxPerEvent: 150 },
   /** Je Dodo-Stufe über 1 so viel Prozent mehr persönliche Belohnung. */
   levelBonusPct: 25,
   alliance: {
@@ -172,7 +174,7 @@ export function dodoPersonalReward(damage: number, dodoLevel: number): DodoPerso
   return {
     tier,
     resources,
-    items: { goldenBones: Math.min(DODO_REWARD.goldenBones.maxPerEvent, Math.ceil(tier / DODO_REWARD.goldenBones.tiersPerBone)), heroXp: Math.min(100_000, Math.floor(DODO_REWARD.perTier.heroXp * mult)) },
+    items: { goldenBones: Math.min(DODO_REWARD.goldenBones.maxPerEvent, Math.ceil(tier / DODO_REWARD.goldenBones.tiersPerBone)), dodoEssence: Math.min(DODO_REWARD.runestones.maxPerEvent, Math.floor(DODO_REWARD.runestones.perEffectiveTier * dodoEffectiveTier(tier))), heroXp: Math.min(100_000, Math.floor(DODO_REWARD.perTier.heroXp * mult)) },
   };
 }
 

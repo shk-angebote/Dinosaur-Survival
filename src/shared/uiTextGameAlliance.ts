@@ -115,6 +115,7 @@ Dodo-Rallye starten|Start dodo rally|Dodo akını başlat|Lancer un ralliement d
 Goldene Knochen|Golden bones|Altın kemikler|Os dorés|Złote kości|Gouden botten|황금 뼈|黄金骨头
 Helden-XP|Hero XP|Kahraman XP|XP de héros|PD bohatera|Held-XP|영웅 XP|英雄经验
 Dodo-Jagd läuft|Dodo hunt running|Dodo avı sürüyor|Chasse aux dodos en cours|Polowanie na dodo trwa|Dodojacht loopt|도도 사냥 진행 중|渡渡鸟狩猎进行中
+Riesen-Dodo-Runensteine|Giant Dodo Runestones|Dev Dodo Rün Taşları|Pierres runiques du dodo géant|Runy olbrzymiego dodo|Reuzendodo-runenstenen|거대 도도 룬석|巨型渡渡鸟符文石
 Dodonest errichten|Build dodo nest|Dodo yuvasını kur|Construire le nid de dodos|Zbuduj gniazdo dodo|Dodonest bouwen|도도 둥지 짓기|建造渡渡鸟巢
 `;
 
