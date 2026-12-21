@@ -1,0 +1,62 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildCalendar, formatCountdown, type CalendarInput } from '../src/shared/eventCalendar.ts';
+
+const NOW = 1_800_000_000_000;
+const H = 3_600_000;
+const base = (): CalendarInput => ({ nowMs: NOW, volcano: null, nextBossUnlockAt: null, nextMarketResetAt: null, dodo: null });
+
+test('Leerer Kalender, wenn nichts bekannt ist', () => {
+  assert.deepEqual(buildCalendar(base()), []);
+});
+
+test('Vulkan: Frieden zeigt den nächsten Kampf, Kampf zeigt das Ende', () => {
+  const peace = buildCalendar({ ...base(), volcano: { phase: 'peace', battleEndsAt: NOW - H, nextBattleStartAt: NOW + 5 * H } });
+  assert.equal(peace[0].status, 'upcoming');
+  assert.equal(peace[0].at, NOW + 5 * H);
+  const battle = buildCalendar({ ...base(), volcano: { phase: 'battle', battleEndsAt: NOW + 2 * H, nextBattleStartAt: NOW + 99 * H } });
+  assert.equal(battle[0].status, 'live');
+  assert.equal(battle[0].at, NOW + 2 * H);
+});
+
+test('Vulkan: Phase "battle" mit abgelaufenem Ende gilt nicht mehr als laufend', () => {
+  const e = buildCalendar({ ...base(), volcano: { phase: 'battle', battleEndsAt: NOW - 1, nextBattleStartAt: NOW + H } });
+  assert.equal(e[0].status, 'upcoming');
+});
+
+test('Termine in der Vergangenheit werden nicht gezeigt', () => {
+  const e = buildCalendar({ ...base(), nextBossUnlockAt: NOW - 1, nextMarketResetAt: NOW });
+  assert.deepEqual(e, []);
+});
+
+test('Dodo-Jagd: bereit, läuft, Wartezeit, kein Nest', () => {
+  assert.equal(buildCalendar({ ...base(), dodo: { phase: 'ready', remainingMs: 0 } })[0].status, 'ready');
+  const live = buildCalendar({ ...base(), dodo: { phase: 'active', remainingMs: 20 * 60_000 } })[0];
+  assert.equal(live.status, 'live');
+  assert.equal(live.at, NOW + 20 * 60_000);
+  const cd = buildCalendar({ ...base(), dodo: { phase: 'cooldown', remainingMs: 30 * H } })[0];
+  assert.equal(cd.status, 'upcoming');
+  assert.equal(cd.at, NOW + 30 * H);
+  assert.deepEqual(buildCalendar({ ...base(), dodo: { phase: 'no_nest', remainingMs: 0 } }), []);
+});
+
+test('Reihenfolge: laufend, dann bereit, dann nach Zeit', () => {
+  const e = buildCalendar({
+    nowMs: NOW,
+    volcano: { phase: 'peace', battleEndsAt: NOW - H, nextBattleStartAt: NOW + 200 * H },
+    nextBossUnlockAt: NOW + 50 * H,
+    nextMarketResetAt: NOW + 3 * H,
+    dodo: { phase: 'active', remainingMs: H },
+  });
+  assert.deepEqual(e.map((x) => x.id), ['dodo', 'market', 'boss', 'volcano']);
+  const r = buildCalendar({ ...base(), dodo: { phase: 'ready', remainingMs: 0 }, nextMarketResetAt: NOW + H });
+  assert.deepEqual(r.map((x) => x.id), ['dodo', 'market']);
+});
+
+test('Restzeit-Anzeige', () => {
+  assert.equal(formatCountdown(0), '0:00');
+  assert.equal(formatCountdown(65_000), '1:05');
+  assert.equal(formatCountdown(3 * H + 12 * 60_000), '3h 12m');
+  assert.equal(formatCountdown(2 * 86_400_000 + 5 * H), '2d 5h');
+  assert.equal(formatCountdown(-5), '0:00');
+});

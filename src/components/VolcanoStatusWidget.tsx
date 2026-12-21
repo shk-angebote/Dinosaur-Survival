@@ -15,6 +15,11 @@ import {
 import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
 import { VolcanoStrengthChart } from './VolcanoStrengthChart';
 import { useTabSwipe } from '../hooks/useTabSwipe';
+import { EventCalendarView } from './EventCalendarView';
+import { buildCalendar, formatCountdown } from '../shared/eventCalendar';
+import { dodoPhase } from '../shared/dodoEvent';
+import { getNextMarketResetTimestamp } from '../game/staminaAndResources';
+import { tm } from '../shared/mailI18n';
 import { getUnitDisplayMeta, t as translate, useI18n } from '../shared/i18n';
 
 interface VolcanoStatusWidgetProps {
@@ -27,7 +32,7 @@ interface VolcanoStatusWidgetProps {
   onClearTroops: () => void;
 }
 
-type EventTabId = 'volcano' | 'buffs' | 'territory';
+type EventTabId = 'volcano' | 'buffs' | 'territory' | 'calendar';
 type PanelTab = 'control' | 'rewards';
 
 const UNIT_KEYS: TroopKey[] = ['slinger', 'clubman', 'dinorider'];
@@ -114,7 +119,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
   onFillAllTroops,
   onClearTroops,
 }) => {
-  const { session, volcano, alliances, allianceNodes, myAlliance, refreshVolcanoState } =
+  const { session, volcano, alliances, allianceNodes, myAlliance, nextBossUnlockAt, refreshVolcanoState } =
     useMultiplayer();
   const { lang, t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -390,6 +395,19 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
     [allianceNodes]
   );
 
+  const calendarEntries = useMemo(
+    () =>
+      buildCalendar({
+        nowMs,
+        volcano: { phase: effective.phase, battleEndsAt: effective.battleEndsAt, nextBattleStartAt: effective.nextBattleStartAt },
+        nextBossUnlockAt: nextBossUnlockAt ?? null,
+        nextMarketResetAt: getNextMarketResetTimestamp(nowMs),
+        dodo: myAlliance ? dodoPhase(myAlliance, nowMs) : null,
+      }),
+    [nowMs, effective, nextBossUnlockAt, myAlliance]
+  );
+  const nextCalendarEntry = calendarEntries.find((e) => e.status !== 'ready' && e.at != null) ?? null;
+
   const eventTabs: SwipeableTabItem<EventTabId>[] = useMemo(
     () => [
       {
@@ -421,6 +439,12 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
         ),
       },
       {
+        id: 'calendar',
+        label: tm('Kalender'),
+        leading: <span className="events-tab-dot is-peace" aria-hidden="true" />,
+        trailing: <span className="events-tab-timer mono">{nextCalendarEntry && nextCalendarEntry.at != null ? formatCountdown(nextCalendarEntry.at - nowMs) : ''}</span>,
+      },
+      {
         id: 'territory',
         label: t('events.tab.territory'),
         leading: <span className="events-tab-dot is-territory" aria-hidden="true" />,
@@ -432,6 +456,8 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
       },
     ],
     [
+      nextCalendarEntry,
+      nowMs,
       isBattle,
       countdown.compact,
       isBuffBeneficiary,
@@ -489,7 +515,9 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                 <h2 className="volc-hud-title">{t('events.title')}</h2>
                 <p className="volc-hud-meta">
                   <span>
-                    {activeEventTab === 'volcano'
+                    {activeEventTab === 'calendar'
+                      ? tm('Eventkalender')
+                      : activeEventTab === 'volcano'
                       ? t('ev.meta.volcano', { cycle: Math.max(1, effective.cycleNumber) })
                       : activeEventTab === 'buffs'
                       ? isBuffBeneficiary
@@ -573,7 +601,9 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                   : undefined
               }
             >
-            {activeEventTab === 'buffs' ? (
+            {activeEventTab === 'calendar' ? (
+              <EventCalendarView entries={calendarEntries} nowMs={nowMs} />
+            ) : activeEventTab === 'buffs' ? (
               <div className="volc-hud-body">
                 <section className={`volc-buff-hero-card${isBuffBeneficiary ? ' is-active' : ''}`}>
                   <div className="volc-buff-hero-top">

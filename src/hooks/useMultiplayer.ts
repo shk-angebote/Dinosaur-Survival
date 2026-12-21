@@ -30,6 +30,8 @@ export interface MultiplayerSnapshot {
   myAlliance: AllianceDTO | null;
   allianceChat: AllianceChatMessageDTO[];
   onlinePlayers: number;
+  /** Zeitpunkt, an dem neue Boss-Dinos erscheinen (null = keine mehr). */
+  nextBossUnlockAt: number | null;
   diagnostics: ConnectionDiagnostics;
   logs: DiagnosticLogEntry[];
 }
@@ -49,6 +51,7 @@ function readSnapshot(): MultiplayerSnapshot {
     myAlliance: world.myAlliance,
     allianceChat: world.allianceChat,
     onlinePlayers: world.onlinePlayers,
+    nextBossUnlockAt: world.nextBossUnlockAt ?? null,
     diagnostics: bridge.getDiagnostics(),
     logs: bridge.getLogs(),
   };

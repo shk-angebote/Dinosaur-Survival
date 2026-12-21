@@ -141,6 +141,19 @@ Oben im Dorf zeigt dir die Leiste „Nächstes Ziel“ immer den nächsten Schri
 Weiter|Next|İleri|Suivant|Dalej|Volgende|다음|下一步
 Los geht's|Let's go|Hadi başlayalım|C'est parti|Zaczynamy|Aan de slag|시작하기|开始吧
 Überspringen|Skip|Atla|Passer|Pomiń|Overslaan|건너뛰기|跳过
+Kalender|Calendar|Takvim|Calendrier|Kalendarz|Kalender|달력|日历
+Eventkalender|Event calendar|Etkinlik takvimi|Calendrier des événements|Kalendarz wydarzeń|Evenementenkalender|이벤트 달력|活动日历
+Die nächsten Termine auf einen Blick. Zeiten in deiner Ortszeit.|The next dates at a glance. Times in your local time.|Sıradaki tarihler tek bakışta. Saatler yerel saatinle.|Les prochaines dates en un coup d'œil. Heures dans ton fuseau local.|Najbliższe terminy w skrócie. Godziny w Twojej strefie czasowej.|De eerstvolgende data in één oogopslag. Tijden in jouw lokale tijd.|다음 일정을 한눈에. 시간은 현지 시간 기준입니다.|近期日程一览。时间为你的本地时间。
+Keine Termine bekannt.|No dates known.|Bilinen tarih yok.|Aucune date connue.|Brak znanych terminów.|Geen data bekend.|알려진 일정이 없습니다.|暂无已知日程。
+Vulkan-Kampf läuft|Volcano battle running|Yanardağ savaşı sürüyor|Bataille du volcan en cours|Bitwa o wulkan trwa|Vulkaangevecht bezig|화산 전투 진행 중|火山之战进行中
+Nächster Vulkan-Kampf|Next volcano battle|Sonraki yanardağ savaşı|Prochaine bataille du volcan|Następna bitwa o wulkan|Volgend vulkaangevecht|다음 화산 전투|下一次火山之战
+Neue Boss-Dinos erscheinen|New boss dinos appear|Yeni boss dinozorlar beliriyor|De nouveaux dinos boss apparaissent|Pojawiają się nowe bossy-dinozaury|Nieuwe baasdino's verschijnen|새로운 보스 공룡 등장|新的首领恐龙出现
+Marktplatz-Reset (Ausdauer)|Market reset (stamina)|Pazar sıfırlama (dayanıklılık)|Réinitialisation du marché (endurance)|Reset targu (wytrzymałość)|Marktreset (uithoudingsvermogen)|시장 초기화 (스태미나)|市场重置（体力）
+Dodo-Jagd wieder möglich|Dodo hunt possible again|Dodo avı tekrar mümkün|Chasse aux dodos de nouveau possible|Polowanie na dodo znów możliwe|Dodojacht weer mogelijk|도도 사냥 다시 가능|渡渡鸟狩猎再次可用
+Dodo-Jagd kann gestartet werden|Dodo hunt can be started|Dodo avı başlatılabilir|La chasse aux dodos peut être lancée|Polowanie na dodo można rozpocząć|Dodojacht kan worden gestart|도도 사냥을 시작할 수 있습니다|可以开始渡渡鸟狩猎
+Jetzt|Now|Şimdi|Maintenant|Teraz|Nu|지금|现在
+noch|left|kalan|reste|jeszcze|nog|남음|剩余
+in|in|içinde|dans|za|over|후|还有
 Dodonest errichten|Build dodo nest|Dodo yuvasını kur|Construire le nid de dodos|Zbuduj gniazdo dodo|Dodonest bouwen|도도 둥지 짓기|建造渡渡鸟巢
 `;
 
