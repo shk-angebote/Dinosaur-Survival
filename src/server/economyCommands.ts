@@ -78,6 +78,7 @@ import { completeExpeditions, sanitizeExpeditionState, scoutsOut } from './econo
 import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
 import { calcHealing, calcHerbal, graveyardRevivePerTotem, type HerbalId } from '../shared/healRules.ts';
 import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
+import { weeklyBump } from '../shared/weeklyRules.ts';
 import { projectEconomy, type ShadowInputs, type ShadowState } from './economyShadow.ts';
 
 const RESOURCE_KEYS: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
@@ -377,8 +378,26 @@ export function executeEconomyCommand(
   dinos?: DinoWorld,
   nodes?: NodeWorld
 ): CommandResult {
-  const result = runEconomyCommand(prev, uid, command, rawCtx, nowMs, dinos, nodes);
+  const result = countWeekly(runEconomyCommand(prev, uid, command, rawCtx, nowMs, dinos, nodes), command, nowMs);
   return refundSpeedupExcess(result, command);
+}
+
+/** Wochenziele: Jede angenommene Tätigkeit zählt der Server selbst mit (der Browser meldet hier nichts). */
+function countWeekly(result: CommandResult, command: EconomyCommandRequest, nowMs: number): CommandResult {
+  const { ledger, response } = result;
+  if (!response.ok) return result;
+  let goal: string | null = null;
+  let amount = 1;
+  if (command.type === 'build_start') goal = 'builds';
+  else if (command.type === 'hunt_collect' && response.huntCollected?.victory) goal = 'hunts';
+  else if (command.type === 'gather_collect') goal = 'gathers';
+  else if (command.type === 'expedition_collect') goal = 'expeditions';
+  else if (command.type === 'troop_train') {
+    goal = 'troops';
+    amount = Number(response.trainedCount) || 0;
+  }
+  if (goal) ledger.weekly = weeklyBump(ledger.weekly, goal, amount, nowMs);
+  return result;
 }
 
 /** Überschuss eines Beschleunigers als kleinere Beschleuniger in den Rucksack des Servers. */

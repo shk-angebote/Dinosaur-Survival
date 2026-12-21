@@ -7,6 +7,7 @@
 
 import { SHOP_FREE } from './src/shared/offersCatalog';
 import { lossFactor, researchBonus } from './src/shared/researchTree.ts';
+import { weeklyBump, weeklyView } from './src/shared/weeklyRules.ts';
 import { rallyCapacity } from './src/shared/marchSize.ts';
 import http from 'http';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -214,6 +215,19 @@ const MAX_WS_CONNECTIONS_PER_IP = 20;
 // Dauerhafter, autoritativer Multiplayer-Weltzustand (überlebt Server-Neustarts)
 const staticWorldGrid = createStaticWorldGrid();
 const worldStore = new PersistentWorldStore();
+
+/** Wochenziel "Rallye": zählt eine gestartete oder beigetretene Rallye im Buch des Spielers. */
+function bumpWeeklyRally(uid: string, nowMs: number): void {
+  try {
+    const prev = worldStore.getEconomyLedger(uid);
+    if (!prev) return;
+    const next = structuredClone(prev);
+    next.weekly = weeklyBump(next.weekly, 'rallies', 1, nowMs);
+    worldStore.setEconomyLedger(uid, next);
+  } catch (err) {
+    console.warn('[weekly] counter update failed:', err);
+  }
+}
 // Charaktere (zwei je Welt, unabhängig): Der Browser nennt den Platz im Kopf X-Character-Slot. Der Server macht daraus
 // an EINER Stelle die Kennung des Charakters. Alle Schnittstellen arbeiten danach wie bisher mit identity.uid.
 const characterContext = new AsyncLocalStorage<{ slot: CharacterSlot }>();
@@ -898,6 +912,17 @@ async function startServer() {
       economy: ledger ? { ...economy, resources: { ...ledger.resources }, lastUpdatedAt: ledger.atMs } : economy,
       serverTimeMs: Date.now(),
     });
+  });
+
+  // Wochenziele: Zähler zählt der Server, hier nur Lesen (Spieler nur aus dem Token)
+  app.get('/api/v1/weekly', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Authentifizierung erforderlich.' });
+      return;
+    }
+    const now = Date.now();
+    res.json({ ok: true, weekly: weeklyView(worldStore.getEconomyLedger(identity.uid)?.weekly, now), serverTimeMs: now });
   });
 
   // 4.6 Wirtschafts-Abgleich (M2b): Server führt den Rohstoffbestand, Browser meldet Stand und Gutschriften
@@ -5122,6 +5147,7 @@ async function startServer() {
       battleResult: null,
     };
     worldStore.saveRally(rally);
+    bumpWeeklyRally(identity.uid, nowMs);
     if (target.type === 'dodo' && alliance?.dodo) {
       alliance.dodo = registerDodoRally(alliance.dodo, identity.uid, rallyId);
       publishAllianceUpdate(worldStore.upsertAlliance(alliance));
@@ -5206,6 +5232,7 @@ async function startServer() {
       participants: [...rally.participants, nextParticipant],
     };
     worldStore.saveRally(updated);
+    bumpWeeklyRally(identity.uid, nowMs);
     broadcast({ type: 'rally:update', payload: updated });
     syncRallyMarches(nowMs);
     res.json({ ok: true, rally: updated, serverTimeMs: nowMs });

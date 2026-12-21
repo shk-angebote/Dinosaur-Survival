@@ -5,7 +5,7 @@
  * Es wird nichts gespeichert, und es ändert sich nichts am Spielablauf.
  */
 
-export type CalendarKind = 'volcano' | 'boss' | 'market' | 'dodo';
+export type CalendarKind = 'volcano' | 'boss' | 'market' | 'dodo' | 'week';
 
 export interface CalendarInput {
   nowMs: number;
@@ -15,6 +15,8 @@ export interface CalendarInput {
   nextBossUnlockAt: number | null;
   /** Nächster Marktplatz-Reset (Ausdauer), oder null. */
   nextMarketResetAt: number | null;
+  /** Beginn der nächsten Woche (neue Wochenziele), optional. */
+  nextWeekAt?: number | null;
   /** Dodo-Jagd der eigenen Allianz: Phase und Restzeit. null = keine Allianz. */
   dodo: { phase: 'no_nest' | 'ready' | 'active' | 'cooldown'; remainingMs: number } | null;
 }
@@ -51,6 +53,10 @@ export function buildCalendar(input: CalendarInput): CalendarEntry[] {
 
   if (input.nextMarketResetAt != null && input.nextMarketResetAt > nowMs) {
     out.push({ id: 'market', kind: 'market', title: 'Marktplatz-Reset (Ausdauer)', status: 'upcoming', at: input.nextMarketResetAt });
+  }
+
+  if (input.nextWeekAt != null && input.nextWeekAt > nowMs) {
+    out.push({ id: 'week', kind: 'week', title: 'Neue Wochenziele', status: 'upcoming', at: input.nextWeekAt });
   }
 
   const d = input.dodo;

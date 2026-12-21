@@ -283,6 +283,11 @@ export async function postCreateCharacter(bearerToken: string, slot: 1 | 2): Pro
   return fetchJson('/api/v1/characters', { method: 'POST', body: JSON.stringify({ slot }) }, bearerToken);
 }
 
+/** Wochenziele des eigenen Spielers (Zähler führt der Server). */
+export async function fetchWeeklyGoals(bearerToken: string): Promise<{ ok: boolean; weekly: import('../shared/weeklyRules').WeeklyView; serverTimeMs: number }> {
+  return fetchJson('/api/v1/weekly', { method: 'GET' }, bearerToken);
+}
+
 export async function fetchServerPlayerSave(bearerToken: string): Promise<{
   ok: boolean;
   uid: string;

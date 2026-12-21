@@ -60,3 +60,9 @@ test('Restzeit-Anzeige', () => {
   assert.equal(formatCountdown(2 * 86_400_000 + 5 * H), '2d 5h');
   assert.equal(formatCountdown(-5), '0:00');
 });
+
+test('Wochenwechsel erscheint als Termin, vergangener nicht', () => {
+  const e = buildCalendar({ ...base(), nextWeekAt: NOW + 4 * H });
+  assert.deepEqual(e.map((x) => [x.id, x.status, x.at]), [['week', 'upcoming', NOW + 4 * H]]);
+  assert.deepEqual(buildCalendar({ ...base(), nextWeekAt: NOW }), []);
+});

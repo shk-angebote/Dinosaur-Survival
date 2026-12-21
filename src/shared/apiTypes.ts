@@ -168,6 +168,8 @@ export interface EconomyLedgerDTO {
   exploration?: ExplorationStateDTO;
   /** Heute aus Expeditionen erhaltene Vulkanasche (Tageslimit). */
   ashDaily?: { day: number; count: number };
+  /** Wochenziele: Zähler der laufenden Woche (siehe weeklyRules.ts). */
+  weekly?: { week: number; counts: Record<string, number> };
   /** Heldenhöhle (M5 Teil 3a): Zeitpunkt, ab dem der Gratis-Knochen wieder bereit ist. */
   heroCave?: { freeAt: number };
   /** Ausdauer und laufende Dinojagden (Aufgabe 10 B). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */

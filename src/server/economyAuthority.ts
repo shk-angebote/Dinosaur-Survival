@@ -33,6 +33,7 @@ import { ensureEquipped, adoptLateEquipment, extractHeroesReport, sanitizeHeroes
 import { adoptGearStats, extractGearReport, sanitizeGearRegistry } from './economyGear.ts';
 import { extractExpeditionReport, sanitizeExpeditionState } from './economyExpeditions.ts';
 import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
+import { WEEKLY_GOALS, type WeeklyState } from '../shared/weeklyRules.ts';
 import { advanceLedger, sanitizeBuildState, sanitizeResearchState, type AdvanceResult } from './economyCommands.ts';
 
 export const RESOURCE_KEYS: readonly ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
@@ -234,6 +235,15 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
         .filter(([id, n]) => ITEM_ID_PATTERN.test(id) && n > 0)
         .slice(0, MAX_ITEM_KINDS)
     );
+  }
+  if (r.weekly && typeof r.weekly === 'object' && Number.isFinite(Number(r.weekly.week))) {
+    const counts: Record<string, number> = {};
+    for (const g of WEEKLY_GOALS) {
+      const n = Math.floor(Number((r.weekly.counts as Record<string, unknown> | undefined)?.[g.id]));
+      if (Number.isFinite(n) && n > 0) counts[g.id] = Math.min(1_000_000, n);
+    }
+    const weekly: WeeklyState = { week: Math.floor(Number(r.weekly.week)), counts };
+    ledger.weekly = weekly;
   }
   if (Array.isArray(r.giftCodes)) {
     ledger.giftCodes = r.giftCodes.filter((c: unknown): c is string => typeof c === 'string' && c.length > 0 && c.length <= 60).slice(-200);
@@ -688,6 +698,7 @@ export function reconcileEconomy(
   }
   const giftCodes = giftsDelivered.length ? giftCodesNow : adv?.ledger.giftCodes ?? prev.giftCodes;
   const shopPurchases = adv?.ledger.shopPurchases ?? prev.shopPurchases;
+  const weekly = adv?.ledger.weekly ?? prev.weekly;
   const baseExp = adv?.ledger.expeditions ?? prev.expeditions;
   const finalExp = options.authoritative ? (baseExp ?? report.expeditions) : prev.expeditions;
   const finalCave = options.authoritative ? ((adv?.ledger.heroCave ?? prev.heroCave) ?? (report.heroCave ? sanitizeHeroCave(report.heroCave.freeAt, nowMs) : undefined)) : prev.heroCave;
@@ -739,6 +750,7 @@ export function reconcileEconomy(
     ...(giftCodes ? { giftCodes: [...giftCodes] } : {}),
     ...(giftsLeft.length ? { pendingGifts: structuredClone(giftsLeft) } : {}),
     ...(shopPurchases ? { shopPurchases: { ...shopPurchases } } : {}),
+    ...(weekly ? { weekly: { week: weekly.week, counts: { ...weekly.counts } } } : {}),
     ...(finalExp ? { expeditions: structuredClone(finalExp) } : {}),
     ...(finalExpl ? { exploration: { ...finalExpl } } : {}),
     ...(finalCave ? { heroCave: { ...finalCave } } : {}),

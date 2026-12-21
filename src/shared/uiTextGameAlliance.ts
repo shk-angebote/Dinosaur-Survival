@@ -154,6 +154,16 @@ Dodo-Jagd kann gestartet werden|Dodo hunt can be started|Dodo avı başlatılabi
 Jetzt|Now|Şimdi|Maintenant|Teraz|Nu|지금|现在
 noch|left|kalan|reste|jeszcze|nog|남음|剩余
 in|in|içinde|dans|za|over|후|还有
+Wochenziele|Weekly goals|Haftalık hedefler|Objectifs de la semaine|Cele tygodnia|Weekdoelen|주간 목표|每周目标
+Der Server zählt mit. Neue Woche jeden Montag um 00:00 Uhr Weltzeit.|The server keeps count. A new week starts every Monday at 00:00 world time.|Sunucu sayar. Yeni hafta her Pazartesi 00:00 dünya saatinde başlar.|Le serveur compte. Nouvelle semaine chaque lundi à 00h00, heure universelle.|Serwer liczy postępy. Nowy tydzień zaczyna się w każdy poniedziałek o 00:00 czasu światowego.|De server telt mee. Elke maandag om 00:00 wereldtijd begint een nieuwe week.|서버가 집계합니다. 매주 월요일 00:00(세계 표준시)에 새 주가 시작됩니다.|服务器负责统计。每周一世界时间 00:00 开始新的一周。
+Ziele erledigt|goals done|hedef tamamlandı|objectifs atteints|celów wykonanych|doelen gehaald|목표 완료|个目标已完成
+Neue Wochenziele|New weekly goals|Yeni haftalık hedefler|Nouveaux objectifs de la semaine|Nowe cele tygodnia|Nieuwe weekdoelen|새 주간 목표|新的每周目标
+Dino-Jagden gewinnen|Win dino hunts|Dino avlarını kazan|Gagner des chasses aux dinos|Wygraj polowania na dinozaury|Dinojachten winnen|공룡 사냥 승리|赢得恐龙狩猎
+Sammelaufträge abschließen|Complete gathering orders|Toplama görevlerini tamamla|Terminer des missions de collecte|Ukończ zlecenia zbierania|Verzamelopdrachten voltooien|채집 임무 완료|完成采集任务
+Gebäude-Verbesserungen starten|Start building upgrades|Bina geliştirmeleri başlat|Lancer des améliorations de bâtiments|Rozpocznij ulepszenia budynków|Gebouwupgrades starten|건물 업그레이드 시작|开始建筑升级
+Soldaten ausbilden|Train soldiers|Asker eğit|Entraîner des soldats|Szkol żołnierzy|Soldaten trainen|병사 훈련|训练士兵
+Expeditionen abschließen|Complete expeditions|Seferleri tamamla|Terminer des expéditions|Ukończ wyprawy|Expedities voltooien|원정 완료|完成远征
+Rallyes starten oder ihnen beitreten|Start or join rallies|Rallileri başlat veya katıl|Lancer ou rejoindre des rallyes|Rozpocznij rajdy lub dołącz do nich|Rally's starten of eraan deelnemen|랠리 시작 또는 참가|发起或加入集结
 Dodonest errichten|Build dodo nest|Dodo yuvasını kur|Construire le nid de dodos|Zbuduj gniazdo dodo|Dodonest bouwen|도도 둥지 짓기|建造渡渡鸟巢
 `;
 

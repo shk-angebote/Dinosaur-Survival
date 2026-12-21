@@ -1,0 +1,12 @@
+{
+  "version": "0.6.0",
+  "kind": "patch",
+  "date": "2026-12-21",
+  "title": "Patch: Wochenziele",
+  "points": [
+    "Neu: Im Reiter „Kalender“ des Events-Fensters stehen jetzt die Wochenziele: Dino-Jagden gewinnen, Sammelaufträge abschließen, Gebäude-Verbesserungen starten, Soldaten ausbilden, Expeditionen abschließen und Rallyes starten oder beitreten.",
+    "Der Server zählt deinen Fortschritt mit. Jeden Montag um 00:00 Uhr Weltzeit beginnt eine neue Woche, und der Kalender zeigt dir den Wechsel an.",
+    "Belohnungen für erledigte Wochenziele folgen in einem späteren Patch.",
+    "Die Leiste „Nächstes Ziel“ liegt jetzt hinter geöffneten Fenstern, statt sie zu überdecken."
+  ]
+}

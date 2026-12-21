@@ -1,20 +1,52 @@
 import React from 'react';
 import { tm } from '../shared/mailI18n';
 import { formatCountdown, type CalendarEntry } from '../shared/eventCalendar';
+import type { WeeklyView } from '../shared/weeklyRules';
 
 interface EventCalendarViewProps {
   entries: CalendarEntry[];
   nowMs: number;
+  /** Wochenziele vom Server, null = noch nicht geladen oder nicht erreichbar. */
+  weekly?: WeeklyView | null;
 }
 
-const ICON: Record<CalendarEntry['kind'], string> = { volcano: '🌋', boss: '🦖', market: '🛒', dodo: '🥚' };
+const ICON: Record<CalendarEntry['kind'], string> = { volcano: '🌋', boss: '🦖', market: '🛒', dodo: '🥚', week: '📅' };
 
 const whenLabel = (ts: number): string =>
   new Date(ts).toLocaleString(undefined, { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 /** Liste der nächsten Termine mit Restzeit. Die Rechnung steckt in src/shared/eventCalendar.ts. */
-export const EventCalendarView: React.FC<EventCalendarViewProps> = ({ entries, nowMs }) => (
+export const EventCalendarView: React.FC<EventCalendarViewProps> = ({ entries, nowMs, weekly }) => (
   <div className="volc-hud-body">
+    {weekly && (
+      <section style={{ marginBottom: 16 }}>
+        <h3 className="events-terr-title">
+          {tm('Wochenziele')} · {weekly.points}/{weekly.goals.length} {tm('Ziele erledigt')}
+        </h3>
+        <p className="events-terr-sub">{tm('Der Server zählt mit. Neue Woche jeden Montag um 00:00 Uhr Weltzeit.')}</p>
+        <ul style={{ listStyle: 'none', margin: '10px 0 0', padding: 0, display: 'grid', gap: 8 }}>
+          {weekly.goals.map((g) => (
+            <li
+              key={g.id}
+              style={{
+                padding: '8px 11px',
+                borderRadius: 10,
+                border: `1px solid ${g.done ? 'rgba(74,222,128,0.6)' : 'rgba(255,255,255,0.12)'}`,
+                background: g.done ? 'rgba(74,222,128,0.08)' : 'rgba(255,255,255,0.03)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontWeight: 700 }}>
+                <span>{g.done ? '✓ ' : ''}{tm(g.text)}</span>
+                <span className="mono">{g.progress}/{g.target}</span>
+              </div>
+              <div style={{ height: 6, marginTop: 6, borderRadius: 3, background: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
+                <div style={{ height: '100%', width: `${Math.round((g.progress / g.target) * 100)}%`, background: g.done ? '#4ade80' : '#fbbf24' }} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
     <section>
       <h3 className="events-terr-title">{tm('Eventkalender')}</h3>
       <p className="events-terr-sub">{tm('Die nächsten Termine auf einen Blick. Zeiten in deiner Ortszeit.')}</p>

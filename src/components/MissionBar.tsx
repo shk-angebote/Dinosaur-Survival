@@ -53,7 +53,7 @@ export const MissionBar: React.FC<MissionBarProps> = ({ visible, mission, onOpen
 
   return (
     <div
-      className="fixed top-[92px] z-[80] pointer-events-none"
+      className="fixed top-[92px] z-[60] pointer-events-none"
       style={{ left: 'max(8px, calc(50% - 205px))', width: 'min(calc(100vw - 104px), 270px)' }}
       aria-label={tm('Nächstes Ziel')}
     >

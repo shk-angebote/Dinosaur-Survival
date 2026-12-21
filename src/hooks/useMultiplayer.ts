@@ -121,6 +121,8 @@ export function useMultiplayer() {
     return bridge.cancelTrade(tradeId);
   }, []);
 
+  const fetchWeekly = useCallback(async () => bridge.fetchWeekly(), []);
+
   const refreshMyAlliance = useCallback(async () => {
     return bridge.refreshMyAlliance();
   }, []);
@@ -261,6 +263,7 @@ export function useMultiplayer() {
     confirmTrade,
     cancelTrade,
     refreshMyAlliance,
+    fetchWeekly,
     searchAlliances,
     createAlliance,
     joinAlliance,

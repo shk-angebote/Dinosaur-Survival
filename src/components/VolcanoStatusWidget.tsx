@@ -18,6 +18,7 @@ import { useTabSwipe } from '../hooks/useTabSwipe';
 import { EventCalendarView } from './EventCalendarView';
 import { buildCalendar, formatCountdown } from '../shared/eventCalendar';
 import { dodoPhase } from '../shared/dodoEvent';
+import { weekEndsAt, weekIndex, type WeeklyView } from '../shared/weeklyRules';
 import { getNextMarketResetTimestamp } from '../game/staminaAndResources';
 import { tm } from '../shared/mailI18n';
 import { getUnitDisplayMeta, t as translate, useI18n } from '../shared/i18n';
@@ -119,13 +120,14 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
   onFillAllTroops,
   onClearTroops,
 }) => {
-  const { session, volcano, alliances, allianceNodes, myAlliance, nextBossUnlockAt, refreshVolcanoState } =
+  const { session, volcano, alliances, allianceNodes, myAlliance, nextBossUnlockAt, fetchWeekly, refreshVolcanoState } =
     useMultiplayer();
   const { lang, t } = useI18n();
   const [open, setOpen] = useState(false);
   const [activeEventTab, setActiveEventTab] = useState<EventTabId>('volcano');
   const [activeTab, setActiveTab] = useState<PanelTab>('control');
   const [nowMs, setNowMs] = useState<number>(() => gameNow());
+  const [weekly, setWeekly] = useState<WeeklyView | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
 
@@ -402,6 +404,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
         volcano: { phase: effective.phase, battleEndsAt: effective.battleEndsAt, nextBattleStartAt: effective.nextBattleStartAt },
         nextBossUnlockAt: nextBossUnlockAt ?? null,
         nextMarketResetAt: getNextMarketResetTimestamp(nowMs),
+        nextWeekAt: weekEndsAt(weekIndex(nowMs)),
         dodo: myAlliance ? dodoPhase(myAlliance, nowMs) : null,
       }),
     [nowMs, effective, nextBossUnlockAt, myAlliance]
@@ -470,6 +473,23 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
       t,
     ]
   );
+
+  // Wochenziele nur laden, solange der Kalender offen ist (alle 30 s)
+  useEffect(() => {
+    if (!open || activeEventTab !== 'calendar') return;
+    let alive = true;
+    const load = () => {
+      void fetchWeekly().then((w) => {
+        if (alive && w) setWeekly(w);
+      });
+    };
+    load();
+    const id = window.setInterval(load, 30000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [open, activeEventTab, fetchWeekly]);
 
   const eventTabIds = useMemo(() => eventTabs.map((tItem) => tItem.id), [eventTabs]);
 
@@ -602,7 +622,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
               }
             >
             {activeEventTab === 'calendar' ? (
-              <EventCalendarView entries={calendarEntries} nowMs={nowMs} />
+              <EventCalendarView entries={calendarEntries} nowMs={nowMs} weekly={weekly} />
             ) : activeEventTab === 'buffs' ? (
               <div className="volc-hud-body">
                 <section className={`volc-buff-hero-card${isBuffBeneficiary ? ' is-active' : ''}`}>

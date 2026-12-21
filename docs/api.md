@@ -536,3 +536,11 @@ Zahlen: `DODO_REWARD` in `src/shared/dodoEvent.ts`. Abrechnung `settleDodoEvents
 - Browser: `src/components/alliance/DodoEventCard.tsx` (oben im Reiter Rallies, nutzt das vorhandene Truppenfenster `RallyTroopModal`), Befehl `startAllianceDodo` über `gameApiClient`, `multiplayerBridge` und `useMultiplayer`. Anzeige-Regeln (Phase, Rangliste, nächste Stufe) stehen in `src/shared/dodoEvent.ts` (`dodoPhase`, `dodoRanking`, `dodoNextTier`).
 - Karte: `WorldMapAllianceStructureItem.dodoActive` zeigt einen Dodo am Nest, solange das Fenster läuft (`buildDodoBirdModel` in `worldmap3d.ts`). Das Bauwerk-Fenster des Nests nennt die Restzeit.
 - Der Rallye-Dienst kennt den Zieltyp `dodo`; die Ziel-Kennung heißt `dodo_<allianceId>`.
+
+### Wochenziele (Teil 1: Zähler und Anzeige)
+
+- `GET /api/v1/weekly` (Anmeldung nötig, Spieler nur aus dem Token): liefert `weekly` mit `week`, `endsAt`, `goals[]` (`id`, `text`, `target`, `progress`, `done`) und `points` (erledigte Ziele).
+- Die Zähler stehen im Wirtschaftsbuch (`ledger.weekly = { week, counts }`) und werden nur vom Server erhöht: `build_start` (Gebäude-Verbesserungen), `hunt_collect` mit Sieg, `gather_collect`, `expedition_collect`, `troop_train` (Anzahl der beauftragten Soldaten) und beim Starten oder Beitreten einer Rallye (`/rallies/start`, `/rallies/join`). Der Browser meldet nichts.
+- Eine Woche läuft von Montag 00:00 bis Sonntag 24:00 Weltzeit (UTC). Danach beginnen die Zähler bei null (`src/shared/weeklyRules.ts`, dort stehen auch alle Zielwerte in `WEEKLY_GOALS`).
+- Der Abgleich (`economy/sync`) baut das Buch aus einer festen Feldliste neu auf: ein neues Buchfeld muss dort in `reconcileEconomy` ergänzt werden (Test `tests/weeklyCommands.test.ts`).
+- Belohnungen für Wochenpunkte gibt es noch nicht (kommt mit Teil 2, eigener Befehl `weekly_claim`).

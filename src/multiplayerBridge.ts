@@ -64,6 +64,7 @@ import {
   fetchAlliances,
   fetchMyAlliance,
   fetchServerPlayerSave,
+  fetchWeeklyGoals,
   fetchCharacters,
   fetchWorldList,
   fetchWorldInfoAt,
@@ -2349,6 +2350,18 @@ class DinoMultiplayerBridge {
       this.allianceChatMap.clear();
     }
     this.emitWorld();
+  }
+
+  /** Wochenziele vom Server (null, wenn nicht erreichbar oder nicht angemeldet). */
+  async fetchWeekly(): Promise<import('./shared/weeklyRules').WeeklyView | null> {
+    try {
+      const token = await this.getAuthToken();
+      if (!token) return null;
+      const r = await fetchWeeklyGoals(token);
+      return r.ok ? r.weekly : null;
+    } catch {
+      return null;
+    }
   }
 
   async refreshMyAlliance(): Promise<AllianceDTO | null> {
