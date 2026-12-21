@@ -60,3 +60,67 @@ test('Ansicht ohne Daten oder aus alter Woche ist leer', () => {
   assert.equal(v.points, 0);
   assert.ok(v.goals.every((x) => x.progress === 0));
 });
+
+import { WEEKLY_TIERS, weeklyReward, weeklyClaim } from '../src/shared/weeklyRules.ts';
+
+const HOURLY = { meat: 1000, wood: 4000, stone: 0, fur: 100 };
+
+test('Belohnung: Minuten der Stundenproduktion, mindestens der Festwert', () => {
+  const t1 = weeklyReward(0, HOURLY)!;
+  assert.deepEqual(t1.resources, { meat: 1500, wood: 2000, stone: 1500, fur: 1500 });
+  assert.equal(t1.sapphires, 0);
+  const t3 = weeklyReward(2, HOURLY)!;
+  assert.deepEqual(t3.resources, { meat: 5000, wood: 8000, stone: 5000, fur: 5000 });
+  assert.equal(t3.sapphires, 40);
+  assert.deepEqual(t3.items, { goldenBones: 2 });
+});
+
+test('Belohnung: Saphire 20/40, Knochen nur in Stufe 3, Punkte 2/4/6', () => {
+  assert.deepEqual(WEEKLY_TIERS.map((t) => t.points), [2, 4, 6]);
+  assert.deepEqual(WEEKLY_TIERS.map((t) => t.sapphires), [0, 20, 40]);
+  assert.deepEqual(WEEKLY_TIERS.map((t) => t.goldenBones), [0, 0, 2]);
+});
+
+test('Belohnung: unsinnige Produktion wird begrenzt, ungültige Stufe gibt nichts', () => {
+  const huge = weeklyReward(0, { meat: 1e12, wood: NaN, stone: -5, fur: Infinity })!;
+  assert.ok(huge.resources.meat <= 200_000);
+  assert.equal(huge.resources.wood, 1500);
+  assert.equal(huge.resources.stone, 1500);
+  assert.ok(Number.isFinite(huge.resources.fur));
+  assert.equal(weeklyReward(3, HOURLY), null);
+  assert.equal(weeklyReward(-1, HOURLY), null);
+  assert.equal(weeklyReward(0.5, HOURLY), null);
+});
+
+function pointsState(points: number) {
+  let w = undefined as ReturnType<typeof weeklyBump> | undefined;
+  for (const g of WEEKLY_GOALS.slice(0, points)) w = weeklyBump(w, g.id, g.target, MON);
+  return w;
+}
+
+test('Abholen: nur mit genug Punkten, nur einmal pro Stufe, nur in dieser Woche', () => {
+  const none = weeklyClaim(pointsState(1), 0, MON + DAY);
+  assert.equal(none.ok, false);
+  const ok = weeklyClaim(pointsState(2), 0, MON + DAY);
+  assert.equal(ok.ok, true);
+  const again = weeklyClaim(ok.ok ? ok.state : undefined, 0, MON + 2 * DAY);
+  assert.equal(again.ok, false);
+  assert.equal(weeklyClaim(ok.ok ? ok.state : undefined, 1, MON + DAY).ok, false, 'Stufe 2 braucht 4 Punkte');
+  assert.equal(weeklyClaim(pointsState(6), 2, MON + DAY).ok, true);
+  assert.equal(weeklyClaim(pointsState(2), 0, MON + 8 * DAY).ok, false, 'Nächste Woche zählt der alte Stand nicht');
+  assert.equal(weeklyClaim(pointsState(6), 7, MON + DAY).ok, false);
+});
+
+test('Abgeholte Stufe bleibt innerhalb der Woche erhalten, neue Woche setzt sie zurück', () => {
+  const c = weeklyClaim(pointsState(2), 0, MON + DAY);
+  assert.ok(c.ok);
+  const st = c.ok ? c.state : undefined;
+  const after = weeklyBump(st, 'hunts', 1, MON + 2 * DAY);
+  assert.deepEqual(after.claimed, [0]);
+  const next = weeklyBump(st, 'hunts', 1, MON + 8 * DAY);
+  assert.equal(next.claimed, undefined);
+  const v = weeklyView(after, MON + 3 * DAY, HOURLY);
+  assert.equal(v.tiers[0].claimed, true);
+  assert.equal(v.tiers[1].unlocked, false);
+  assert.equal(v.tiers[0].reward.resources.wood, 2000);
+});

@@ -33,7 +33,7 @@ import { ensureEquipped, adoptLateEquipment, extractHeroesReport, sanitizeHeroes
 import { adoptGearStats, extractGearReport, sanitizeGearRegistry } from './economyGear.ts';
 import { extractExpeditionReport, sanitizeExpeditionState } from './economyExpeditions.ts';
 import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
-import { WEEKLY_GOALS, type WeeklyState } from '../shared/weeklyRules.ts';
+import { WEEKLY_GOALS, WEEKLY_TIERS, type WeeklyState } from '../shared/weeklyRules.ts';
 import { advanceLedger, sanitizeBuildState, sanitizeResearchState, type AdvanceResult } from './economyCommands.ts';
 
 export const RESOURCE_KEYS: readonly ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
@@ -243,6 +243,11 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
       if (Number.isFinite(n) && n > 0) counts[g.id] = Math.min(1_000_000, n);
     }
     const weekly: WeeklyState = { week: Math.floor(Number(r.weekly.week)), counts };
+    const claimedRaw: unknown = (r.weekly as { claimed?: unknown }).claimed;
+    if (Array.isArray(claimedRaw)) {
+      const claimed = [...new Set(claimedRaw.map((n) => Math.floor(Number(n))).filter((n) => n >= 0 && n < WEEKLY_TIERS.length))].sort((a, b) => a - b);
+      if (claimed.length) weekly.claimed = claimed;
+    }
     ledger.weekly = weekly;
   }
   if (Array.isArray(r.giftCodes)) {
@@ -750,7 +755,7 @@ export function reconcileEconomy(
     ...(giftCodes ? { giftCodes: [...giftCodes] } : {}),
     ...(giftsLeft.length ? { pendingGifts: structuredClone(giftsLeft) } : {}),
     ...(shopPurchases ? { shopPurchases: { ...shopPurchases } } : {}),
-    ...(weekly ? { weekly: { week: weekly.week, counts: { ...weekly.counts } } } : {}),
+    ...(weekly ? { weekly: { week: weekly.week, counts: { ...weekly.counts }, ...(weekly.claimed?.length ? { claimed: [...weekly.claimed] } : {}) } } : {}),
     ...(finalExp ? { expeditions: structuredClone(finalExp) } : {}),
     ...(finalExpl ? { exploration: { ...finalExpl } } : {}),
     ...(finalCave ? { heroCave: { ...finalCave } } : {}),

@@ -255,6 +255,10 @@ export default function App() {
     runtimeRef.current?.openAllianceFromDrawer();
   }, []);
 
+  const handleClaimWeekly = useCallback(async (tier: number) => {
+    return (await runtimeRef.current?.claimWeeklyReward(tier)) ?? { ok: false, error: 'Spiel nicht bereit.' };
+  }, []);
+
   const handleOpenDailyLoginFromDrawer = useCallback(() => {
     runtimeRef.current?.openDailyLoginFromDrawer();
   }, []);
@@ -560,6 +564,7 @@ export default function App() {
           !secondQueueModalOpen
         }
         mobilization={volcanoMobilization}
+        onClaimWeekly={handleClaimWeekly}
         onFocusVolcano={handleFocusVolcano}
         onOpenVolcano={handleOpenVolcano}
         onAdjustTroop={handleAdjustVolcanoTroop}

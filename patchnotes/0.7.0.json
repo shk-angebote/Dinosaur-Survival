@@ -1,0 +1,11 @@
+{
+  "version": "0.7.0",
+  "kind": "patch",
+  "date": "2026-12-21",
+  "title": "Patch: Wochen-Belohnungen",
+  "points": [
+    "Neu: Für erledigte Wochenziele gibt es jetzt Belohnungen. Im Reiter „Kalender“ des Events-Fensters holst du sie mit „Abholen“ ab: bei 2, 4 und 6 erledigten Zielen.",
+    "Die Rohstoffe wachsen mit deinem Dorf: 30, 60 und 120 Minuten deiner eigenen Produktion, mindestens aber 1.500, 3.000 und 5.000 je Rohstoff. Dazu gibt es 20 Saphire (Belohnung 2) sowie 40 Saphire und 2 Goldene Knochen (Belohnung 3).",
+    "Jede Belohnung kannst du einmal pro Woche abholen. Das Ziel „Gebäude-Verbesserungen starten“ braucht jetzt nur noch 3 statt 5."
+  ]
+}

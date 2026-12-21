@@ -78,8 +78,8 @@ import { completeExpeditions, sanitizeExpeditionState, scoutsOut } from './econo
 import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
 import { calcHealing, calcHerbal, graveyardRevivePerTotem, type HerbalId } from '../shared/healRules.ts';
 import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
-import { weeklyBump } from '../shared/weeklyRules.ts';
-import { projectEconomy, type ShadowInputs, type ShadowState } from './economyShadow.ts';
+import { weeklyBump, weeklyClaim, weeklyReward } from '../shared/weeklyRules.ts';
+import { hourlyProduction, projectEconomy, type ShadowInputs, type ShadowState } from './economyShadow.ts';
 
 const RESOURCE_KEYS: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 /** Wie viel Rundungsspielraum beim Bezahlen erlaubt ist (Browser und Server rechnen minimal verschieden). */
@@ -1383,6 +1383,32 @@ function runEconomyCommand(
     ledger.ember = Math.min(100, ledger.ember + 8);
     ledger.morale = Math.min(100, ledger.morale + 3);
     return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
+  if (command.type === 'weekly_claim') {
+    if (!ledger.inventory || typeof ledger.sapphires !== 'number') {
+      return reject(ledger, completed, nowMs, 'not_synced', 'Rucksack ist noch nicht abgeglichen.');
+    }
+    const tier = typeof command.tier === 'number' ? command.tier : NaN;
+    const claim = weeklyClaim(ledger.weekly, tier, nowMs);
+    if (!claim.ok) {
+      const msg: Record<string, string> = {
+        invalid_tier: 'Ungültige Belohnungsstufe.',
+        not_enough_points: 'Dafür fehlen noch Wochenziele.',
+        already_claimed: 'Diese Belohnung hast du diese Woche schon abgeholt.',
+      };
+      return reject(ledger, completed, nowMs, claim.code, msg[claim.code] ?? 'Nicht möglich.');
+    }
+    const hourly = hourlyProduction(
+      { resources: ledger.resources, ember: ledger.ember, morale: ledger.morale, pop: ledger.pop, buildings: ledger.buildings },
+      ledger.inputs
+    );
+    const reward = weeklyReward(tier, hourly)!;
+    for (const key of RESOURCE_KEYS) ledger.resources[key] += reward.resources[key];
+    ledger.sapphires += reward.sapphires;
+    for (const [id, n] of Object.entries(reward.items)) ledger.inventory[id] = (ledger.inventory[id] || 0) + n;
+    ledger.weekly = claim.state;
+    return { ledger, response: { ...snapshot(ledger, completed, nowMs), weeklyClaimed: { tier, reward } } };
   }
 
   if (command.type === 'shop_buy') {

@@ -164,6 +164,22 @@ Gebäude-Verbesserungen starten|Start building upgrades|Bina geliştirmeleri ba�
 Soldaten ausbilden|Train soldiers|Asker eğit|Entraîner des soldats|Szkol żołnierzy|Soldaten trainen|병사 훈련|训练士兵
 Expeditionen abschließen|Complete expeditions|Seferleri tamamla|Terminer des expéditions|Ukończ wyprawy|Expedities voltooien|원정 완료|完成远征
 Rallyes starten oder ihnen beitreten|Start or join rallies|Rallileri başlat veya katıl|Lancer ou rejoindre des rallyes|Rozpocznij rajdy lub dołącz do nich|Rally's starten of eraan deelnemen|랠리 시작 또는 참가|发起或加入集结
+Fleisch|Meat|Et|Viande|Mięso|Vlees|고기|肉
+Holz|Wood|Odun|Bois|Drewno|Hout|나무|木材
+Stein|Stone|Taş|Pierre|Kamień|Steen|돌|石头
+Fell|Fur|Kürk|Fourrure|Futro|Vacht|가죽|毛皮
+Saphire|Sapphires|Safirler|Saphirs|Szafiry|Saffieren|사파이어|蓝宝石
+Belohnung|Reward|Ödül|Récompense|Nagroda|Beloning|보상|奖励
+Ziele|goals|hedef|objectifs|celów|doelen|목표|个目标
+Abholen|Claim|Al|Récupérer|Odbierz|Ophalen|받기|领取
+Abgeholt|Claimed|Alındı|Récupéré|Odebrano|Opgehaald|수령함|已领取
+Gesperrt|Locked|Kilitli|Verrouillé|Zablokowane|Vergrendeld|잠김|未解锁
+Abholen nicht möglich.|Claiming is not possible.|Alma mümkün değil.|Impossible de récupérer.|Nie można odebrać.|Ophalen is niet mogelijk.|받을 수 없습니다.|无法领取。
+Spiel nicht bereit.|Game not ready.|Oyun hazır değil.|Jeu pas prêt.|Gra nie jest gotowa.|Spel niet klaar.|게임이 준비되지 않았습니다.|游戏尚未就绪。
+Ungültige Belohnungsstufe.|Invalid reward tier.|Geçersiz ödül kademesi.|Palier de récompense invalide.|Nieprawidłowy poziom nagrody.|Ongeldig beloningsniveau.|잘못된 보상 단계입니다.|无效的奖励档位。
+Dafür fehlen noch Wochenziele.|You still need more weekly goals for this.|Bunun için daha fazla haftalık hedef gerekli.|Il te manque encore des objectifs de la semaine.|Brakuje Ci jeszcze celów tygodnia.|Hiervoor mis je nog weekdoelen.|이를 위해 주간 목표가 더 필요합니다.|还需要完成更多每周目标。
+Diese Belohnung hast du diese Woche schon abgeholt.|You already claimed this reward this week.|Bu ödülü bu hafta zaten aldın.|Tu as déjà récupéré cette récompense cette semaine.|Ta nagroda została już odebrana w tym tygodniu.|Je hebt deze beloning deze week al opgehaald.|이번 주에 이미 이 보상을 받았습니다.|本周你已领取过此奖励。
+Nicht möglich.|Not possible.|Mümkün değil.|Impossible.|Niemożliwe.|Niet mogelijk.|불가능합니다.|无法执行。
 Dodonest errichten|Build dodo nest|Dodo yuvasını kur|Construire le nid de dodos|Zbuduj gniazdo dodo|Dodonest bouwen|도도 둥지 짓기|建造渡渡鸟巢
 `;
 

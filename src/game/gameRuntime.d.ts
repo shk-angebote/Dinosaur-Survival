@@ -353,6 +353,7 @@ export interface GameRuntimeHandle {
   openResearchFromDrawer: () => void;
   openWorldMapFromDrawer: (tileX?: number, tileY?: number) => void;
   openAllianceFromDrawer: () => void;
+  claimWeeklyReward: (tier: number) => Promise<{ ok: boolean; error?: string }>;
   openDailyLoginFromDrawer: () => void;
   openVipFromDrawer: () => void;
   visitSettlement: (target: VisitSettlementTarget) => void;

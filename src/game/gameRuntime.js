@@ -27961,6 +27961,31 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         // ignore
       }
     },
+    /** Wochenziele: holt eine Belohnungsstufe beim Server ab und übernimmt den neuen Stand. */
+    claimWeeklyReward(tier) {
+      return runServerCommand({ type: 'weekly_claim', tier }, (resp) => {
+        if (!resp || !resp.ok || !resp.weeklyClaimed) return;
+        // Der Server hat gutgeschrieben: der Browser übernimmt genau diese Menge (wie bei Geschenkcodes)
+        const g = resp.weeklyClaimed.reward;
+        for (const [rk, n] of Object.entries(g.resources || {})) {
+          state.resources[rk] = (state.resources[rk] || 0) + Math.max(0, Math.floor(Number(n) || 0));
+        }
+        if (g.sapphires > 0) addSapphires(g.sapphires, false);
+        for (const [id, q] of Object.entries(g.items || {})) {
+          if (q > 0) addInventoryItem(String(id), q, false);
+        }
+        applyServerEconomy(resp);
+      }).then((resp) => {
+        if (resp && resp.ok) {
+          SoundFX.play('complete');
+          saveState();
+          renderAll();
+          return { ok: true };
+        }
+        SoundFX.play('error');
+        return { ok: false, error: describeCommandError(resp || {}) };
+      });
+    },
     openAllianceFromDrawer() {
       try {
         if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {

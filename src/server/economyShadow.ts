@@ -72,6 +72,14 @@ function ratesFor(state: any, inputs: ShadowInputs) {
   });
 }
 
+/** Bruttoproduktion pro Stunde (Fleisch, Holz, Stein, Fell) bei ruhigem Wetter, z. B. für Wochen-Belohnungen. */
+export function hourlyProduction(state: ShadowState, inputs: ShadowInputs): { meat: number; wood: number; stone: number; fur: number } {
+  const working: any = structuredClone(state);
+  working.weather = { phase: 'calm', type: 'cold', phaseEndsAt: 0 };
+  const rates = ratesFor(working, inputs);
+  return { meat: rates.meatProd * 60, wood: rates.woodProd * 60, stone: rates.stoneNet * 60, fur: rates.furNet * 60 };
+}
+
 export interface ShadowProjection {
   state: ShadowState;
   mode: 'online' | 'offline';

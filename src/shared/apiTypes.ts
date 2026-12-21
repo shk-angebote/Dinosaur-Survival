@@ -169,7 +169,7 @@ export interface EconomyLedgerDTO {
   /** Heute aus Expeditionen erhaltene Vulkanasche (Tageslimit). */
   ashDaily?: { day: number; count: number };
   /** Wochenziele: Zähler der laufenden Woche (siehe weeklyRules.ts). */
-  weekly?: { week: number; counts: Record<string, number> };
+  weekly?: { week: number; counts: Record<string, number>; claimed?: number[] };
   /** Heldenhöhle (M5 Teil 3a): Zeitpunkt, ab dem der Gratis-Knochen wieder bereit ist. */
   heroCave?: { freeAt: number };
   /** Ausdauer und laufende Dinojagden (Aufgabe 10 B). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
@@ -415,6 +415,7 @@ export type EconomyCommandType =
   | 'hunt_start'
   | 'hunt_collect'
   | 'stamina_claim'
+  | 'weekly_claim'
   | 'gather_start'
   | 'gather_collect'
   | 'cave_free_bone'
@@ -444,6 +445,8 @@ export interface EconomyCommandRequest {
   itemId?: string;
   /** Nur für open_crate: Anzahl (1 bis Bestand). */
   count?: number;
+  /** Nur für weekly_claim: Belohnungsstufe (0 bis 2). */
+  tier?: number;
   /** Nur für vip_buy_points: Anzahl Punkte (Paket oder Rest bis zur nächsten Stufe). */
   points?: number;
   /** Nur für research_start. */
@@ -555,6 +558,8 @@ export interface EconomyCommandResponse {
   /** hunt_collect: gutgeschriebene Beute. */
   huntCollected?: { id: string; victory: boolean; resources: Partial<Record<ResourceKey, number>>; items: Record<string, number>; xp: number };
   /** gather_collect: gutgeschriebener Ertrag. */
+  /** Nur weekly_claim: abgeholte Wochen-Belohnung. */
+  weeklyClaimed?: { tier: number; reward: { resources: Record<ResourceKey, number>; sapphires: number; items: Record<string, number> } };
   gatherCollected?: { id: string; resource: ResourceKey; amount: number; items: Record<string, number>; xp: number };
   /** stamina_claim: gewonnene Ausdauer. */
   staminaGained?: number;

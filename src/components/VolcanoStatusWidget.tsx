@@ -26,6 +26,7 @@ import { getUnitDisplayMeta, t as translate, useI18n } from '../shared/i18n';
 interface VolcanoStatusWidgetProps {
   visible?: boolean;
   mobilization: VolcanoMobilizationSnapshot | null;
+  onClaimWeekly?: (tier: number) => Promise<{ ok: boolean; error?: string }>;
   onFocusVolcano: () => void;
   onOpenVolcano: () => void;
   onAdjustTroop: (troopType: TroopKey, delta: number) => void;
@@ -116,6 +117,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
   mobilization,
   onFocusVolcano,
   onOpenVolcano,
+  onClaimWeekly,
   onAdjustTroop,
   onFillAllTroops,
   onClearTroops,
@@ -622,7 +624,17 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
               }
             >
             {activeEventTab === 'calendar' ? (
-              <EventCalendarView entries={calendarEntries} nowMs={nowMs} weekly={weekly} />
+              <EventCalendarView
+                entries={calendarEntries}
+                nowMs={nowMs}
+                weekly={weekly}
+                onClaim={async (tier) => {
+                  const r = (await onClaimWeekly?.(tier)) ?? { ok: false };
+                  const w = await fetchWeekly();
+                  if (w) setWeekly(w);
+                  return r;
+                }}
+              />
             ) : activeEventTab === 'buffs' ? (
               <div className="volc-hud-body">
                 <section className={`volc-buff-hero-card${isBuffBeneficiary ? ' is-active' : ''}`}>

@@ -56,3 +56,66 @@ test('Wochenzähler übersteht den Abgleich (economy/sync baut das Buch neu auf)
   assert.deepEqual(rec.ledger.weekly, l.weekly);
   assert.equal(rec.ledger.weekly.counts.builds, 1);
 });
+
+import { weeklyBump, WEEKLY_GOALS } from '../src/shared/weeklyRules.ts';
+
+function withPoints(points: number): EconomyLedgerDTO {
+  const l = ledger();
+  l.inventory = { ...(l.inventory ?? {}) };
+  l.sapphires = l.sapphires ?? 0;
+  let w: ReturnType<typeof weeklyBump> | undefined;
+  for (const g of WEEKLY_GOALS.slice(0, points)) w = weeklyBump(w, g.id, g.target, T0);
+  l.weekly = w;
+  return l;
+}
+
+test('weekly_claim: Rohstoffe, Saphire und Knochen werden gutgeschrieben, nur einmal', () => {
+  const l = withPoints(6);
+  const before = { ...l.resources };
+  const sap0 = l.sapphires ?? 0;
+  const r = executeEconomyCommand(l, UID, { type: 'weekly_claim', tier: 2 } as any, {}, T0 + 1000);
+  assert.equal(r.response.ok, true, JSON.stringify(r.response.error));
+  const reward = (r.response as any).weeklyClaimed.reward;
+  assert.equal(reward.sapphires, 40);
+  assert.equal(r.ledger.sapphires, sap0 + 40);
+  assert.equal(r.ledger.inventory!.goldenBones, (l.inventory?.goldenBones ?? 0) + 2);
+  for (const k of ['meat', 'wood', 'stone', 'fur'] as const) {
+    assert.ok(reward.resources[k] >= 5000);
+    assert.ok(r.ledger.resources[k] >= before[k] + reward.resources[k] - 1, k);
+  }
+  assert.deepEqual(r.ledger.weekly!.claimed, [2]);
+  const again = executeEconomyCommand(r.ledger, UID, { type: 'weekly_claim', tier: 2 } as any, {}, T0 + 2000);
+  assert.equal(again.response.ok, false);
+  assert.equal(again.response.code, 'already_claimed');
+  assert.equal(again.ledger.sapphires, r.ledger.sapphires);
+});
+
+test('weekly_claim: zu wenig Punkte, falsche Stufe und Fremdwerte werden abgelehnt', () => {
+  const few = executeEconomyCommand(withPoints(1), UID, { type: 'weekly_claim', tier: 0 } as any, {}, T0 + 1000);
+  assert.equal(few.response.code, 'not_enough_points');
+  const bad = executeEconomyCommand(withPoints(6), UID, { type: 'weekly_claim', tier: 9 } as any, {}, T0 + 1000);
+  assert.equal(bad.response.code, 'invalid_tier');
+  const str = executeEconomyCommand(withPoints(6), UID, { type: 'weekly_claim', tier: '0; DROP' } as any, {}, T0 + 1000);
+  assert.equal(str.response.ok, false);
+  const nextWeek = executeEconomyCommand(withPoints(6), UID, { type: 'weekly_claim', tier: 0 } as any, {}, T0 + 8 * 86_400_000);
+  assert.equal(nextWeek.response.code, 'not_enough_points');
+});
+
+test('weekly_claim: abgeholte Stufe übersteht Speichern und Abgleich', () => {
+  const r = executeEconomyCommand(withPoints(2), UID, { type: 'weekly_claim', tier: 0 } as any, {}, T0 + 1000);
+  assert.equal(r.response.ok, true);
+  const again = sanitizeLedger(JSON.parse(JSON.stringify(r.ledger)));
+  assert.deepEqual(again?.weekly?.claimed, [0]);
+  const l = r.ledger;
+  const blob: any = { resources: l.resources, pop: l.pop, buildings: l.buildings, ember: l.ember, morale: l.morale, economyInputs: NEUTRAL_INPUTS };
+  const rec: any = reconcileEconomy(l, blob, [], UID, T0 + 3000, { authoritative: true });
+  assert.deepEqual(rec.ledger.weekly.claimed, [0]);
+});
+
+import { readFileSync } from 'node:fs';
+
+test('Route /economy/command: weekly_claim ist erlaubt und die Stufe 0 wird nicht verschluckt', () => {
+  const src = readFileSync(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.ok(src.includes("'weekly_claim',"), 'Befehl fehlt in der Liste der erlaubten Befehle');
+  assert.ok(src.includes('tier: Number.isInteger(body.tier) ? Number(body.tier) : undefined'), 'Stufe wird nicht übernommen (0 darf nicht wegfallen)');
+});
