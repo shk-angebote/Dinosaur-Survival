@@ -1,0 +1,9 @@
+{
+  "version": "0.7.1",
+  "kind": "hotfix",
+  "date": "2026-12-21",
+  "title": "Hotfix: Wochenziel Rallyes",
+  "points": [
+    "Das Wochenziel „Rallyes starten oder beitreten“ ist jetzt als „nur mit Allianz“ gekennzeichnet. Ohne Allianz sind höchstens 5 von 6 Wochenzielen möglich."
+  ]
+}

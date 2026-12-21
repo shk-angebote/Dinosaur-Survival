@@ -163,7 +163,7 @@ Sammelaufträge abschließen|Complete gathering orders|Toplama görevlerini tama
 Gebäude-Verbesserungen starten|Start building upgrades|Bina geliştirmeleri başlat|Lancer des améliorations de bâtiments|Rozpocznij ulepszenia budynków|Gebouwupgrades starten|건물 업그레이드 시작|开始建筑升级
 Soldaten ausbilden|Train soldiers|Asker eğit|Entraîner des soldats|Szkol żołnierzy|Soldaten trainen|병사 훈련|训练士兵
 Expeditionen abschließen|Complete expeditions|Seferleri tamamla|Terminer des expéditions|Ukończ wyprawy|Expedities voltooien|원정 완료|完成远征
-Rallyes starten oder ihnen beitreten|Start or join rallies|Rallileri başlat veya katıl|Lancer ou rejoindre des rallyes|Rozpocznij rajdy lub dołącz do nich|Rally's starten of eraan deelnemen|랠리 시작 또는 참가|发起或加入集结
+Rallyes starten oder beitreten (nur mit Allianz)|Start or join rallies (alliance only)|Rallileri başlat veya katıl (yalnızca ittifakla)|Lancer ou rejoindre des rallyes (alliance requise)|Rozpocznij rajdy lub dołącz do nich (tylko z sojuszem)|Rally's starten of eraan deelnemen (alleen met alliantie)|랠리 시작 또는 참가 (동맹 필요)|发起或加入集结（需要联盟）
 Fleisch|Meat|Et|Viande|Mięso|Vlees|고기|肉
 Holz|Wood|Odun|Bois|Drewno|Hout|나무|木材
 Stein|Stone|Taş|Pierre|Kamień|Steen|돌|石头

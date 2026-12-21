@@ -17,7 +17,7 @@ export const WEEKLY_GOALS: WeeklyGoalRule[] = [
   { id: 'builds', text: 'Gebäude-Verbesserungen starten', target: 3 },
   { id: 'troops', text: 'Soldaten ausbilden', target: 200 },
   { id: 'expeditions', text: 'Expeditionen abschließen', target: 5 },
-  { id: 'rallies', text: 'Rallyes starten oder ihnen beitreten', target: 3 },
+  { id: 'rallies', text: 'Rallyes starten oder beitreten (nur mit Allianz)', target: 3 },
 ];
 
 const WEEKLY_IDS = new Set<string>(WEEKLY_GOALS.map((g) => g.id));
