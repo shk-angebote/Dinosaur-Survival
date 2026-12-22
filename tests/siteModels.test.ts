@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { SITE_MODELS } from '../src/villageModels.ts';
 
 test('3D-Gebäude: je sechs Stufen mit vorhandener Datei, werden nicht kleiner', () => {
-  assert.deepEqual(Object.keys(SITE_MODELS).sort(), ['graveyard', 'hero_cave', 'hunter', 'hut', 'lumber', 'marketplace', 'quarry', 'scout', 'warehouse']);
+  assert.deepEqual(Object.keys(SITE_MODELS).sort(), ['graveyard', 'hero_cave', 'hunter', 'hut', 'infirmary', 'lumber', 'marketplace', 'quarry', 'scout', 'warehouse']);
   for (const list of Object.values(SITE_MODELS)) {
     assert.equal(list.length, 6);
     for (let i = 0; i < 6; i++) {

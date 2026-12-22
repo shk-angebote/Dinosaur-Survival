@@ -169,7 +169,7 @@ export function cloneBonfireModel(wantedTier: number): BonfireModelInstance | nu
 /* ------------------------------------------------------------------ */
 /* Wohnhaus und Arbeitsplätze (Jagdhütte, Holzfäller, Steinbruch): gleiche Idee wie beim Signalfeuer; Heldenhöhle, Wohnhaus, Jagdhütte, Marktplatz, Friedhof und Späherturm haben Feuerstellen */
 
-export type SiteModelId = 'graveyard' | 'hero_cave' | 'hunter' | 'hut' | 'lumber' | 'marketplace' | 'quarry' | 'scout' | 'warehouse';
+export type SiteModelId = 'graveyard' | 'hero_cave' | 'hunter' | 'hut' | 'infirmary' | 'lumber' | 'marketplace' | 'quarry' | 'scout' | 'warehouse';
 
 export interface SiteTierModel {
   file: string;
@@ -217,6 +217,8 @@ export const SITE_MODELS: Record<SiteModelId, SiteTierModel[]> = {
   hero_cave: siteList('hero_cave', Array(6).fill([[0.46, 0.256, 0.22]])).map((d) => ({ ...d, file: 'assets/models/village/hero_cave.glb' })),
   hunter: siteList('hunter', HUNTER_FIRE_PITS),
   hut: siteList('hut', HUT_FIRE_PITS),
+  // Krankenzelt: 6 Ausbaustufen, ohne Feuerstellen
+  infirmary: siteList('infirmary'),
   lumber: siteList('lumber'),
   // Ein Modell für alle Ausbaustufen; Feuerstelle mit Bratspieß im Hof; je eine Flamme links und rechts vom Spieß
   marketplace: siteList('marketplace', Array(6).fill([[0.33, 0.2, 0.25], [0.45, 0.2, 0.25]])).map((d) => ({ ...d, file: 'assets/models/village/marketplace.glb' })),
