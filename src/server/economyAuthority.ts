@@ -314,6 +314,26 @@ function extractBuildReport(blob: unknown) {
   return { build, sapphires, inventory: sanitizeInventory(o.inventory), vip, daily, research, troops: extractTroopReport(blob), expeditions: extractExpeditionReport(blob), exploration: extractExplorationReport(blob, Number.MAX_SAFE_INTEGER), heroCave: extractHeroCaveReport(blob), world: extractWorldReport(blob), heroes: extractHeroesReport(blob), gear: extractGearReport(blob) };
 }
 
+/**
+ * Erstübernahme im Modus 'fresh': Felder, die `checkFreshImport` nicht begrenzt, werden auf Startwerte gesetzt
+ * (Bauauftrag, Forschung, Erkundung, Tagesserie, Expeditionen, Helden-Sterne/-Fähigkeiten/-Splitter).
+ */
+function stripFreshImportReport(report: ReturnType<typeof extractBuildReport>): void {
+  report.build = { ...report.build, slot1: null, slot2: null };
+  report.research = undefined;
+  report.exploration = undefined;
+  report.daily = undefined;
+  report.expeditions = undefined;
+  if (report.heroes) {
+    for (const h of Object.values(report.heroes)) {
+      h.stars = 1;
+      h.starTier = 0;
+      h.shards = 0;
+      h.skills = { pvp: [1, 1, 1], pve: [1, 1, 1] };
+    }
+  }
+}
+
 function sanitizeVip(raw: unknown): VipAccountDTO | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const r = raw as Record<string, unknown>;
@@ -392,6 +412,8 @@ export function reconcileEconomy(
     if (options.authoritative && options.importMode === 'fresh') {
       const fresh = checkFreshImport(stateBlob);
       if (!fresh.ok) return { ok: false, error: fresh.reason, code: 'import_rejected' };
+      // Sicherheit (Fund H1): Was ein frischer Spieler nicht haben kann, wird nicht aus dem Browser übernommen.
+      stripFreshImportReport(report);
     }
     const ledger = ledgerFromSnapshot(snap, nowMs);
     if (options.authoritative) {
