@@ -124,7 +124,7 @@ const BASE_LAYOUTS: Record<BuildingId, BuildingLayout> = {
   clubman: { x: 9.6, z: 5.8, radius: 2.2, hitHeight: 2.2, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
   dinorider: { x: -6.8, z: 12.2, radius: 2.4, hitHeight: 2.4, labelOffsetY: 0.2, labelOffsetZ: 2.15 },
   scout: { x: 6.8, z: 12.0, radius: 1.95, hitHeight: 3.8, labelOffsetY: 0.2, labelOffsetZ: 1.85 },
-  workshop: { x: 0.0, z: 14.0, radius: 2.05, hitHeight: 3.1, labelOffsetY: 0.2, labelOffsetZ: 1.85 },
+  workshop: { x: 0.0, z: 12.6, radius: 2.05, hitHeight: 3.1, labelOffsetY: 0.2, labelOffsetZ: 1.85 },
   warehouse: { x: -14.4, z: -7.8, radius: 2.15, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
   marketplace: { x: 14.6, z: -7.0, radius: 2.15, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
   infirmary: { x: -14.2, z: 12.2, radius: 2.15, hitHeight: 2.5, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
