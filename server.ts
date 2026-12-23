@@ -530,6 +530,10 @@ async function startServer() {
     }
     // Beim Kampf um eine Stelle kann der Ring des Angreifers erloschen sein
     if (nodes.length > 0) for (const uid of worldStore.settlements.keys()) broadcastShield(uid);
+    // Die Welt wächst mit der Zahl der aktiven Spieler (neue Dinos und Stellen im Startgebiet)
+    const grown = worldStore.growWorld(nowMs);
+    for (const d of grown.dinos) broadcast({ type: 'world:spawn_update', payload: dinoToSpawn(d) });
+    for (const x of grown.nodes) broadcast({ type: 'world:spawn_update', payload: nodeToSpawn(x) });
   }
   // Besetzer der Sammelstellen kommen aus der Server-Rechnung (nicht mehr aus Browser-Meldungen)
   function syncNodeOccupant(x: WorldNodeDTO, nowMs: number) {

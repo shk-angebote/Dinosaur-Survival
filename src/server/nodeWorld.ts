@@ -8,6 +8,7 @@
 import type { SpawnAllowed } from '../shared/worldDinos.ts';
 import { exclusionFrom, getAllBaseDinos, isNoSpawnSpot, type ExclusionPoint } from '../shared/worldDinos.ts';
 import { NODE_RESOURCES, createInitialNodeWorld, nodeStatsFor, pickNodeRelocation, type WorldNodeDTO } from '../shared/worldNodes.ts';
+import { GROW_BATCH, extraIds, nextExtraId } from './dinoWorld.ts';
 
 export type NodeWorld = Record<string, WorldNodeDTO>;
 
@@ -18,7 +19,8 @@ export function sanitizeNodeWorld(raw: unknown): NodeWorld {
   const base = createInitialNodeWorld();
   if (!raw || typeof raw !== 'object') return base;
   const src = raw as Record<string, unknown>;
-  for (const id of Object.keys(base)) {
+  // Zusätzliche Stellen, die der Server wegen vieler Spieler angelegt hat (node_49 …), bleiben erhalten
+  for (const id of [...Object.keys(base), ...extraIds(src, 'node', base)]) {
     const r = src[id];
     if (!r || typeof r !== 'object') continue;
     const o = r as Record<string, unknown>;
@@ -65,6 +67,30 @@ export function buildNodeExclusions(
   out.push(...exclusionFrom(Object.values(nodes).filter((x) => x.id !== exceptNodeId), 22));
   out.push(...exclusionFrom(dinoPoints, 22));
   return out;
+}
+
+/** Legt bis zu `count` neue Sammelstellen an (nie mehr als GROW_BATCH pro Aufruf). Bestehende Stellen bleiben unberührt. */
+export function growNodeWorld(
+  nodes: NodeWorld,
+  count: number,
+  nowMs: number,
+  settlements: Array<{ tileX: number; tileY: number }>,
+  rand: () => number,
+  dinoPoints: Array<{ xPct: number; yPct: number }>,
+  allowed?: SpawnAllowed
+): WorldNodeDTO[] {
+  const added: WorldNodeDTO[] = [];
+  for (let i = 0; i < Math.min(GROW_BATCH, Math.max(0, Math.floor(count))); i++) {
+    const id = nextExtraId(nodes, 'node');
+    const next = pickNodeRelocation(buildNodeExclusions(nodes, id, settlements, dinoPoints), rand, allowed);
+    const x: WorldNodeDTO = {
+      id, xPct: next.xPct, yPct: next.yPct, resource: next.resource, level: next.level,
+      capacity: next.capacity, remaining: next.capacity, spawnVersion: 0, updatedAt: nowMs,
+    };
+    nodes[id] = x;
+    added.push(x);
+  }
+  return added;
 }
 
 export type TakeResult = { ok: true; taken: number; node: WorldNodeDTO } | { ok: false; code: 'no_node' | 'node_empty'; error: string };

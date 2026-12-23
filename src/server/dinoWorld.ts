@@ -15,6 +15,25 @@ export type DinoWorld = Record<string, WorldDinoDTO>;
 
 const n = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 
+/** Neue Dinos je Auffüll-Durchgang (alle 3 Sekunden), damit ein großer Bedarf nicht auf einmal die Karte flutet. */
+export const GROW_BATCH = 10;
+
+/** Kennungen wie `dino_41` im gespeicherten Stand, die nicht zum festen Startbestand gehören. */
+export function extraIds(src: Record<string, unknown>, prefix: 'dino' | 'node', base: Record<string, unknown>): string[] {
+  const re = new RegExp(`^${prefix}_\\d{1,5}$`);
+  return Object.keys(src).filter((id) => re.test(id) && !(id in base));
+}
+
+/** Nächste freie Kennung (`dino_41`, `dino_42` …): höchste vorhandene Nummer + 1. */
+export function nextExtraId(world: Record<string, unknown>, prefix: 'dino' | 'node'): string {
+  let max = 0;
+  for (const id of Object.keys(world)) {
+    const m = new RegExp(`^${prefix}_(\\d{1,5})$`).exec(id);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `${prefix}_${max + 1}`;
+}
+
 function cleanEngagement(raw: unknown): DinoEngagementDTO | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const r = raw as Record<string, unknown>;
@@ -27,7 +46,8 @@ export function sanitizeDinoWorld(raw: unknown, nowMs: number): DinoWorld {
   const base = createInitialDinoWorld(nowMs);
   if (!raw || typeof raw !== 'object') return base;
   const src = raw as Record<string, unknown>;
-  for (const id of Object.keys(base)) {
+  // Zusätzliche Dinos, die der Server wegen vieler Spieler angelegt hat (dino_41 …), bleiben erhalten
+  for (const id of [...Object.keys(base), ...extraIds(src, 'dino', base)]) {
     const r = src[id];
     if (!r || typeof r !== 'object') continue;
     const o = r as Record<string, unknown>;
@@ -61,6 +81,30 @@ export function buildExclusions(
   out.push(...exclusionFrom(nodePoints, 22));
   out.push(...exclusionFrom(Object.values(dinos).filter((d) => d.id !== exceptDinoId), 22));
   return out;
+}
+
+/**
+ * Legt bis zu `count` neue Dinos an (nie mehr als GROW_BATCH pro Aufruf). Bestehende Dinos bleiben unberührt.
+ * `allowed` bestimmt, wo sie erscheinen dürfen (der Aufrufer wählt das Startgebiet).
+ */
+export function growDinoWorld(
+  dinos: DinoWorld,
+  count: number,
+  nowMs: number,
+  settlements: Array<{ tileX: number; tileY: number }>,
+  rand: () => number,
+  nodePoints: Array<{ xPct: number; yPct: number }>,
+  allowed?: SpawnAllowed
+): WorldDinoDTO[] {
+  const added: WorldDinoDTO[] = [];
+  for (let i = 0; i < Math.min(GROW_BATCH, Math.max(0, Math.floor(count))); i++) {
+    const id = nextExtraId(dinos, 'dino');
+    const next = pickDinoRelocation(buildExclusions(dinos, id, settlements, nodePoints), rand, allowed);
+    const d: WorldDinoDTO = { id, xPct: next.xPct, yPct: next.yPct, speciesId: next.speciesId, level: next.level, spawnVersion: 0, updatedAt: nowMs };
+    dinos[id] = d;
+    added.push(d);
+  }
+  return added;
 }
 
 export type EngageResult = { ok: true; dino: WorldDinoDTO } | { ok: false; code: 'no_dino' | 'dino_busy'; error: string };

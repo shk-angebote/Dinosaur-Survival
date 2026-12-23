@@ -13,7 +13,9 @@ import { fileURLToPath } from 'url';
 import { FileWorldPersistence, type WorldPersistence } from './worldPersistence.ts';
 import { SqliteWorldPersistence } from './sqlitePersistence.ts';
 import { sanitizeSquads } from '../shared/allianceConstruction.ts';
-import { buildExclusions, sanitizeDinoWorld, settleDinos, type DinoWorld } from './dinoWorld.ts';
+import { buildExclusions, growDinoWorld, sanitizeDinoWorld, settleDinos, type DinoWorld } from './dinoWorld.ts';
+import { zoneAt } from '../shared/worldZones.ts';
+import { countActivePlayers, missingCounts } from '../shared/worldDensity.ts';
 import { loadMarketPosts, renameMarketPlayer } from './marketPosts.ts';
 import { loadCharacterBook, renameCharacterAccount, serializeCharacterBook, type CharacterBook, type CharacterRecord } from './characters.ts';
 import { characterUid } from '../shared/characterRules.ts';
@@ -22,7 +24,7 @@ import { VOLCANO_BATTLE_DURATION_MS, VOLCANO_CYCLE_INTERVAL_MS, testVolcanoWindo
 import { creditHold, volcanoWinner } from '../shared/volcanoControl.ts';
 import { isFireLordSkinActive, crownWinner } from '../shared/volcanoLord.ts';
 import { ensureBosses, sanitizeBossWorld, settleBosses, type BossWorld } from './bossWorld.ts';
-import { sanitizeNodeWorld, type NodeWorld } from './nodeWorld.ts';
+import { growNodeWorld, sanitizeNodeWorld, type NodeWorld } from './nodeWorld.ts';
 import { createNests, resetNests, type Nests } from './nests.ts';
 import { loadRallies, putRally, renameRallyPlayer } from './rallyStore.ts';
 import type { RallyDTO } from '../shared/rallyEngine.ts';
@@ -595,6 +597,25 @@ export class PersistentWorldStore {
     const added = ensureBosses(this.bossWorld, nowMs, unlockAll, exclusions, rand, this.spawnAllowed);
     if (settled || added) this.schedulePersist();
     return settled || added;
+  }
+
+  /**
+   * Die Welt wächst mit den aktiven Spielern (src/shared/worldDensity.ts): fehlende Dinos und Sammelstellen werden im
+   * Startgebiet ergänzt, nie entfernt. Schalter WORLD_GROWTH=false schaltet das ab. Gibt die neuen Dinge zurück.
+   */
+  growWorld(nowMs: number, rand: () => number = Math.random): { dinos: WorldDinoDTO[]; nodes: WorldNodeDTO[] } {
+    const none = { dinos: [] as WorldDinoDTO[], nodes: [] as WorldNodeDTO[] };
+    if (process.env.WORLD_GROWTH === 'false') return none;
+    const active = countActivePlayers(Array.from(this.playerSaves.values(), (s) => s.updatedAt), nowMs);
+    const miss = missingCounts(Object.keys(this.dinoWorld).length, Object.keys(this.nodeWorld).length, active);
+    if (miss.dinos <= 0 && miss.nodes <= 0) return none;
+    const settlements = Array.from(this.settlements.values()).map((s) => ({ tileX: Number(s.tileX) || 0, tileY: Number(s.tileY) || 0 }));
+    const startOnly = (gx: number, gy: number) => this.spawnAllowed(gx, gy) && zoneAt(gx, gy) === 'start';
+    const bosses = Object.values(this.bossWorld.bosses);
+    const dinos = growDinoWorld(this.dinoWorld, miss.dinos, nowMs, settlements, rand, [...Object.values(this.nodeWorld), ...bosses], startOnly);
+    const nodes = growNodeWorld(this.nodeWorld, miss.nodes, nowMs, settlements, rand, [...Object.values(this.dinoWorld), ...bosses], startOnly);
+    if (dinos.length > 0 || nodes.length > 0) this.schedulePersist();
+    return { dinos, nodes };
   }
 
   /** Angekommene Jagden abschließen (Sieg = Dino neu setzen). Gibt die geänderten Dinos zurück. */
