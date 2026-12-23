@@ -1,0 +1,9 @@
+{
+  "version": "0.10.1",
+  "kind": "hotfix",
+  "date": "2026-12-23",
+  "title": "Hotfix: Werkstatt im Dorf",
+  "points": [
+    "Fix: Die Werkstatt steht jetzt mit Abstand vor dem Südwall und überdeckt die Barrikade nicht mehr."
+  ]
+}
