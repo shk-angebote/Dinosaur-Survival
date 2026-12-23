@@ -193,6 +193,8 @@ import {
   createInitialBestiary,
   getStaticWorldTileState,
   populateDenseWorldSpawns,
+  registerServerNode,
+  registerServerDino,
   initWorldStaticGrid,
   calcHomePos,
   getWorldTileState,
@@ -6885,6 +6887,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           let changed = false;
           for (const sp of dynamicSpawns) {
             if (!sp || !sp.id) continue;
+            // Vom Server neu angelegte Dinos und Stellen (viele Spieler): zuerst anmelden, sonst würden sie übersprungen
+            if (sp.kind === 'node' && !getWorldNodeDef(sp.id) && registerServerNode(sp)) changed = true;
+            if (sp.kind === 'dino' && !getWorldDinoDef(sp.id) && registerServerDino(sp)) changed = true;
             if (sp.kind === 'node') {
               const nState = getWorldNodeState(sp.id);
               if (!nState) continue;

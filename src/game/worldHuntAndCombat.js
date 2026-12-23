@@ -310,6 +310,43 @@ export function populateDenseWorldSpawns() {
   for (const d of dense.dinos) WORLD_DINOS.push({ ...d });
 }
 
+// Zusätzliche Dinos und Sammelstellen, die der Server wegen vieler Spieler angelegt hat (dino_41, node_49 …, siehe
+// src/shared/worldDensity.ts). Der Browser kennt sie nicht vom Start und meldet sie hier an. Nur der Server legt sie fest.
+const SERVER_EXTRA_MAX = 1000;
+const NODE_RESOURCE_IDS = ['wood', 'meat', 'stone', 'fur'];
+const inMap = (v) => Number.isFinite(v) && v >= 0 && v <= 100;
+
+export function registerServerNode(sp) {
+  if (!sp || typeof sp.id !== 'string' || !/^node_\d{1,5}$/.test(sp.id)) return null;
+  if (WORLD_NODES.some((n) => n.id === sp.id) || WORLD_NODES.length >= SERVER_EXTRA_MAX) return null;
+  const xPct = Number(sp.xPct);
+  const yPct = Number(sp.yPct);
+  if (!inMap(xPct) || !inMap(yPct) || !NODE_RESOURCE_IDS.includes(sp.resource)) return null;
+  const level = Math.max(1, Math.min(8, Math.floor(Number(sp.level) || 1)));
+  const meta = buildNodeMetadataForSpot(sp.resource, level);
+  const newNode = { id: sp.id, ...meta, xPct, yPct };
+  const fb = { id: newNode.id, resource: newNode.resource, level: newNode.level, name: newNode.name, desc: newNode.desc };
+  Object.defineProperties(newNode, {
+    name: { get: () => getWorldNodeDisplayMeta(fb).name, enumerable: true, configurable: true },
+    desc: { get: () => getWorldNodeDisplayMeta(fb).desc, enumerable: true, configurable: true },
+  });
+  WORLD_NODES.push(newNode);
+  return newNode;
+}
+
+export function registerServerDino(sp) {
+  if (!sp || typeof sp.id !== 'string' || !/^dino_\d{1,5}$/.test(sp.id)) return null;
+  if (WORLD_DINOS.some((d) => d.id === sp.id) || WORLD_DINOS.length >= SERVER_EXTRA_MAX) return null;
+  const xPct = Number(sp.xPct);
+  const yPct = Number(sp.yPct);
+  const species = DINO_SPECIES.find((s) => s.id === sp.speciesId);
+  if (!inMap(xPct) || !inMap(yPct) || !species) return null;
+  const defaultLevel = Math.max(species.levelRange[0], Math.min(species.levelRange[1], Math.floor(Number(sp.level) || species.levelRange[0])));
+  const def = { id: sp.id, speciesId: species.id, defaultLevel, xPct, yPct, respawnSec: 60 + defaultLevel * 6 };
+  WORLD_DINOS.push(def);
+  return def;
+}
+
 // Markiert die 2x2-Standorte der Sammelstellen & Dinos im kompakten O(1)-Set
 export function initWorldStaticGrid(currentState = null) {
   STATIC_NODE_TILES.clear();
