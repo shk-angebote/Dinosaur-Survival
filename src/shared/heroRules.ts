@@ -82,6 +82,24 @@ export function heroStarPartCost(stars: number, starTier = 0): number {
   return table[idx] || 999;
 }
 
+/** Helden mit Forschungstempo-Bonus (Grundwert in Prozent). Gleich wie `bonusType: 'fire_research'` in HEROES_LIST (gameRuntime.js). */
+export const HERO_RESEARCH_BASE_PCT: Readonly<Record<string, number>> = { aurelia: 14 };
+
+/** Forschungstempo-Bonus aller freigeschalteten Helden als Anteil (0.14 = 14 %). Gleiche Rechnung wie getHeroEffectiveBonusPct im Browser. */
+export function heroResearchBonus(heroes: Readonly<Record<string, HeroStateDTO>> | undefined): number {
+  if (!heroes) return 0;
+  let sum = 0;
+  for (const [id, basePct] of Object.entries(HERO_RESEARCH_BASE_PCT)) {
+    const h = heroes[id];
+    if (!h || !h.unlocked) continue;
+    const full = Math.max(1, Math.min(MAX_HERO_STARS, Math.floor(Number(h.stars || 1))));
+    const effStars = full >= MAX_HERO_STARS ? MAX_HERO_STARS : full + heroStarTier(h) / HERO_STAR_PARTS;
+    const level = Math.max(1, Math.floor(Number(h.level || 1)));
+    sum += Math.round(basePct * (1 + (effStars - 1) * 0.25 + (level - 1) * 0.03)) / 100;
+  }
+  return sum;
+}
+
 /** Splitter, die der nächste Schritt kostet (0 = Maximum erreicht). */
 export function heroRequiredShards(h: HeroStateDTO): number {
   if (!h.unlocked) return UNLOCK_SHARDS;

@@ -71,7 +71,7 @@ import type { NodeWorld } from './nodeWorld.ts';
 import type { DinoWorld } from './dinoWorld.ts';
 import { claimMarketStamina } from '../shared/huntRules.ts';
 import { heroRoleLabel } from '../shared/combatPower.ts';
-import { HERO_ROLE } from '../shared/heroRules.ts';
+import { HERO_ROLE, heroResearchBonus } from '../shared/heroRules.ts';
 import { GEAR_MAX_LEVEL, AMETHYST_LARGE_XP, AMETHYST_SMALL_XP, MAX_FODDER_PER_ACTION, gearFodderXp, gearMasteryDodoRequired, gearMasteryGoldRequired, gearReforgeRefund, simulateEnhance, GEAR_SLOT_KEYS, isGearSlot, GEAR_CHEST_UNLOCK_BONFIRE_LEVEL, MAX_CHESTS_PER_OPEN, MAX_GEAR_ITEMS, gearDismantleXp, rollGearItem, type GearItemDTO } from '../shared/gearRules.ts';
 import { MAX_HERO_LEVEL, MAX_HERO_STARS, MAX_SKILL_LEVEL, applyAscend, generalShardItem, heroLevelCost, heroMaxSkillLevel, heroRequiredShards, planAscend, skillUpgradeCost, HERO_ROSTER, createInitialHeroState, isPaidOnlyHero } from '../shared/heroRules.ts';
 import { completeExpeditions, sanitizeExpeditionState, scoutsOut } from './economyExpeditions.ts';
@@ -429,13 +429,15 @@ function runEconomyCommand(
 ): CommandResult {
   const adv = advanceLedger(prev, uid, nowMs);
   const ledger = adv.ledger;
-  // M3c: Kennt der Server die VIP-Punkte, gelten seine Boni und nicht die Zahlen aus der Anfrage
-  const ctx: CommandContext = ledger.vip
-    ? (() => {
-        const rule = getVipRule(ledger.vip.points);
-        return { ...rawCtx, vipBuildSpeedPct: rule.buildSpeedPct, freeFinishSec: rule.freeFinishSec };
-      })()
-    : rawCtx;
+  // Sicherheit (Fund M1): Bautempo, Gratis-Fertigstellen und Helden-Forschungsbonus bestimmt immer der Server aus dem Buch.
+  // Fehlt das VIP-Konto, gibt es keinen VIP-Bonus (nie die Zahl aus der Anfrage).
+  const vipRule = ledger.vip ? getVipRule(ledger.vip.points) : undefined;
+  const ctx: CommandContext = {
+    ...rawCtx,
+    vipBuildSpeedPct: vipRule?.buildSpeedPct ?? 0,
+    freeFinishSec: vipRule?.freeFinishSec ?? FREE_FINISH_SEC,
+    heroResearchPct: heroResearchBonus(ledger.heroes),
+  };
   const build = ledger.build as BuildStateDTO;
   const completed = adv.completed;
 

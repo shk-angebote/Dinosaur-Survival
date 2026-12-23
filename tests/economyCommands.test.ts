@@ -47,13 +47,23 @@ test('build_start: Kosten werden abgezogen, Job mit Serverzeit angelegt', () => 
   assert.equal(l.build!.slot1, null, 'Eingabe bleibt unverändert');
 });
 
-test('build_start: VIP-Bonus verkürzt die Bauzeit, wird aber begrenzt', () => {
+test('build_start: VIP-Bonus kommt aus dem Buch, Zahlen aus der Anfrage zählen nicht (Fund M1)', () => {
   const l = ledgerWith();
   const normal = start(l, 'quarry').ledger.build!.slot1!;
-  const vip = start(l, 'quarry', T0 + 1000, { vipBuildSpeedPct: 20 }).ledger.build!.slot1!;
-  assert.ok(vip.endsAt < normal.endsAt);
-  const absurd = start(l, 'quarry', T0 + 1000, { vipBuildSpeedPct: 1e9 }).ledger.build!.slot1!;
-  assert.ok(absurd.endsAt - (T0 + 1000) >= 5000, 'Mindestbauzeit 5 s bleibt');
+  const cheat = start(l, 'quarry', T0 + 1000, { vipBuildSpeedPct: 1e9 } as any).ledger.build!.slot1!;
+  assert.equal(cheat.endsAt, normal.endsAt, 'ohne VIP-Konto im Buch gilt VIP 0');
+  const vipLedger: EconomyLedgerDTO = { ...structuredClone(l), vip: { points: 1e9, dailyClaimDay: null } };
+  const vip = start(vipLedger, 'quarry').ledger.build!.slot1!;
+  assert.ok(vip.endsAt < normal.endsAt, 'hoher VIP-Stand aus dem Buch verkürzt die Bauzeit');
+  assert.ok(vip.endsAt - (T0 + 1000) >= 5000, 'Mindestbauzeit 5 s bleibt');
+});
+
+test('build_finish_free: Gratis-Zeit aus der Anfrage zählt nicht (Fund M1)', () => {
+  const l = ledgerWith();
+  const s = start(l, 'lumber');
+  const dur = calcBuildingDuration('lumber', 3, 0);
+  const cheat = executeEconomyCommand(s.ledger, UID, { type: 'build_finish_free', buildingId: 'lumber' }, { freeFinishSec: 3600 } as any, T0 + 2000);
+  assert.equal(cheat.response.code, 'too_long', `Rest ${dur} s ist zu lang, trotz gemeldeter 3600 s`);
 });
 
 test('build_start: Ablehnungsgründe', () => {

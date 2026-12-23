@@ -5,6 +5,7 @@ import { reconcileEconomy, sanitizeLedger } from '../src/server/economyAuthority
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import { RESEARCH_RULES, calcResearchDuration, checkResearchRequirements } from '../src/shared/researchRules.ts';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
+import { heroResearchBonus } from '../src/shared/heroRules.ts';
 
 const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
 const UID = 'guest_forschung1';
@@ -90,11 +91,25 @@ test('research_start: Ablehnungsgründe', () => {
   assert.equal(cmd(lowWs, { type: 'research_start', techId: 'smoking' }).response.code, 'requirements');
 });
 
-test('research_start: Helden-Bonus aus der Anfrage ist auf 50 % begrenzt, VIP kommt vom Server', () => {
+test('research_start: Helden-Bonus aus der Anfrage zählt nicht, nur der Held im Buch (Fund M1)', () => {
   const l = first();
+  const plain = cmd(l, { type: 'research_start', techId: 'axes' }, T0 + 1000, {});
   const cheat = cmd(l, { type: 'research_start', techId: 'axes' }, T0 + 1000, { heroResearchPct: 99 });
-  const maxed = cmd(l, { type: 'research_start', techId: 'axes' }, T0 + 1000, { heroResearchPct: 0.5 });
-  assert.equal(cheat.ledger.research.active.endsAt, maxed.ledger.research.active.endsAt);
+  assert.equal(cheat.ledger.research.active.endsAt, plain.ledger.research.active.endsAt);
+  const withHero: EconomyLedgerDTO = structuredClone(l);
+  withHero.heroes = { ...(withHero.heroes ?? {}), aurelia: { unlocked: true, level: 1, stars: 1, starTier: 0, shards: 0, skills: { pvp: [1, 1, 1], pve: [1, 1, 1] } } } as any;
+  const hero = cmd(withHero, { type: 'research_start', techId: 'axes' }, T0 + 1000, {});
+  assert.ok(hero.ledger.research.active.endsAt < plain.ledger.research.active.endsAt, 'Aurelia im Buch beschleunigt die Forschung');
+});
+
+test('heroResearchBonus: gleiche Rechnung wie der Browser (Aurelia 14 %, +25 % je Stern, +3 % je Stufe)', () => {
+  const h = (level: number, stars: number, starTier = 0) => ({ aurelia: { unlocked: true, level, stars, starTier, shards: 0, skills: { pvp: [1, 1, 1], pve: [1, 1, 1] } } }) as any;
+  assert.equal(heroResearchBonus(undefined), 0);
+  assert.equal(heroResearchBonus({ aurelia: { ...h(1, 1).aurelia, unlocked: false } } as any), 0);
+  assert.equal(heroResearchBonus(h(1, 1)), 0.14);
+  assert.equal(heroResearchBonus(h(10, 3)), Math.round(14 * (1 + 2 * 0.25 + 9 * 0.03)) / 100);
+  assert.equal(heroResearchBonus(h(1, 2, 1)), Math.round(14 * (1 + (1 + 1 / 5) * 0.25)) / 100);
+  assert.equal(heroResearchBonus(h(50, 5)), Math.round(14 * (1 + 4 * 0.25 + 49 * 0.03)) / 100);
 });
 
 test('Fertigstellung nach Serverzeit: Forschung zählt, Belohnung im Server-Konto, Produktion ändert sich', () => {
