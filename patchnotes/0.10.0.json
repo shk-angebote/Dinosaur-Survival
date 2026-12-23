@@ -1,0 +1,10 @@
+{
+  "version": "0.10.0",
+  "kind": "patch",
+  "date": "2026-12-23",
+  "title": "Patch: Die Welt wächst mit den Spielern",
+  "points": [
+    "Neu: Je mehr Spieler aktiv sind, desto mehr Dinos und Sammelstellen gibt es im Startgebiet.",
+    "Neu: Die neuen Dinos und Sammelstellen erscheinen live auf der Weltkarte und können wie alle anderen gejagt und besetzt werden."
+  ]
+}
