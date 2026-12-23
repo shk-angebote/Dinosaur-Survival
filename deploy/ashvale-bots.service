@@ -13,6 +13,23 @@ EnvironmentFile=/etc/ashvale-bots.env
 ExecStart=/usr/bin/npx tsx tools/bots/run.ts --server http://127.0.0.1:3002 --count 6 --tick 12
 Restart=on-failure
 RestartSec=20
+# Härtung (Sicherheitsbericht): Systemordner nur lesbar, eigenes tmp, keine Rechteerweiterung, keine Kernel-Zugriffe.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
 
 [Install]
 WantedBy=multi-user.target

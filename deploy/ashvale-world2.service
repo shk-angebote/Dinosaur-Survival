@@ -11,6 +11,23 @@ EnvironmentFile=/etc/ashvale-w2.env
 ExecStart=/usr/bin/npm start
 Restart=always
 RestartSec=5
+# Härtung (Sicherheitsbericht): Systemordner nur lesbar, eigenes tmp, keine Rechteerweiterung, keine Kernel-Zugriffe.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
 
 [Install]
 WantedBy=multi-user.target
