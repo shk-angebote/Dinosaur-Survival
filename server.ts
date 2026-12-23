@@ -22,6 +22,7 @@ import {
   createCorsMiddleware,
   createMessageBudget,
   createRateLimiter,
+  getClientIp,
   getClientIpFromRaw,
   ipKey,
   onlyPost,
@@ -156,6 +157,7 @@ import { checkAllianceField, isPointOpen, testPhaseFrom, zoneStatus } from './sr
 import { heroMarchPct } from './src/shared/marchRules.ts';
 import { boostRallyMarch, MARCH_BOOSTS } from './src/server/marchBoost.ts';
 import { canJoinRally, rallyStartAllianceId, ralliesForAlliance } from './src/server/rallyAccess.ts';
+import { canAddMarch, clampMarchTimes, createHitLimiter, createTtlMemo, limitSharedReport } from './src/server/abuseLimits.ts';
 import { serverMarchSec, volcanoSpeedPct } from './src/server/marchTime.ts';
 import { isLateJoiner, rallyMarches } from './src/shared/rallyJoin.ts';
 import { INITIAL_SETTLEMENT_TILE_X, INITIAL_SETTLEMENT_TILE_Y } from './src/shared/apiTypes.ts';
@@ -355,6 +357,10 @@ async function startServer() {
   const server = http.createServer(app);
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   const wsConnections = new ConnectionCounter();
+  // Sicherheit (Fund M3): Neue Verbindungen je Adresse begrenzen (jede kostet einen Weltschnappschuss und eine Meldung an alle)
+  const wsConnectAllowed = createHitLimiter(60_000, 30);
+  // Sicherheit (Fund M2): Neue Gast-Identitäten je Adresse und Tag begrenzen
+  const newGuestAllowed = createHitLimiter(24 * 60 * 60_000, 60);
 
   server.on('upgrade', (request, socket, head) => {
     const pathname = (request.url || '').split('?')[0];
@@ -365,6 +371,11 @@ async function startServer() {
         request.headers['x-forwarded-for'],
         TRUST_PROXY_HOPS
       );
+      if (!wsConnectAllowed(clientIp)) {
+        socket.write('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+        return;
+      }
       if (!wsConnections.tryAcquire(clientIp, MAX_WS_CONNECTIONS_PER_IP)) {
         socket.write('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
         socket.destroy();
@@ -558,7 +569,13 @@ async function startServer() {
     broadcast({ type: 'world:node_occupant', payload: { nodeId: x.id, occupant: occ } });
   }
 
+  // Sicherheit (Fund M3): Der Weltschnappschuss wird höchstens alle 2 Sekunden neu gebaut; Uhr und Online-Zahl sind immer aktuell.
+  const worldSnapshotMemo = createTtlMemo<ReturnType<typeof buildWorldSnapshotFresh>>(2000);
   function buildWorldSnapshot() {
+    return { ...worldSnapshotMemo(buildWorldSnapshotFresh), serverTimeMs: Date.now(), onlinePlayers: getOnlineCount() };
+  }
+
+  function buildWorldSnapshotFresh() {
     const nowMs = Date.now();
     settleDinosAndBroadcast(nowMs);
     updateBossesAndBroadcast(nowMs);
@@ -807,6 +824,10 @@ async function startServer() {
   // 3. Signierte Gast-Sitzung anfordern (sofort online spielbar ohne Account-Zwang)
   app.post('/api/v1/auth/guest', (req, res) => {
     const body = (req.body || {}) as { existingGuestUid?: string; recoveryKey?: string };
+    if (!body.existingGuestUid && !newGuestAllowed(getClientIp(req, TRUST_PROXY_HOPS))) {
+      res.status(429).json({ ok: false, error: 'Von dieser Adresse wurden heute zu viele neue Konten angelegt. Bitte morgen erneut versuchen.' });
+      return;
+    }
     const issued = issueGuestSessionToken(body.existingGuestUid, body.recoveryKey);
     res.json({
       ok: true,
@@ -1429,6 +1450,16 @@ async function startServer() {
     }
 
     const nowMs = Date.now();
+    // Sicherheit (Fund M2): höchstens 20 Märsche je Spieler, Zeiten höchstens 24 Stunden um "jetzt"
+    if (!existing && !canAddMarch(worldStore.activeMarches.values(), identity.uid)) {
+      res.status(429).json({ ok: false, error: 'Zu viele gleichzeitige Märsche.' });
+      return;
+    }
+    const times = clampMarchTimes(
+      Number(body.startedAt || existing?.startedAt || nowMs),
+      Number(body.endsAt || existing?.endsAt || nowMs + 15000),
+      nowMs
+    );
     const dto: WorldMarchDTO = {
       marchId: body.marchId,
       uid: identity.uid,
@@ -1439,8 +1470,8 @@ async function startServer() {
       toX: Math.max(0, Math.min(100, Number(body.toX ?? existing?.toX ?? 0))),
       toY: Math.max(0, Math.min(100, Number(body.toY ?? existing?.toY ?? 0))),
       targetLabel: sanitizeText(body.targetLabel || existing?.targetLabel || 'Ziel', 64) || 'Ziel',
-      startedAt: Number(body.startedAt || existing?.startedAt || nowMs),
-      endsAt: Number(body.endsAt || existing?.endsAt || nowMs + 15000),
+      startedAt: times.startedAt,
+      endsAt: times.endsAt,
       status: body.status === 'completed' ? 'completed' : 'active',
     };
     worldStore.upsertMarch(dto);
@@ -1511,8 +1542,8 @@ async function startServer() {
       text,
       channel: 'world',
       isSystem: false,
-      ...(body.sharedReport && typeof body.sharedReport === 'object'
-        ? { sharedReport: body.sharedReport }
+      ...(limitSharedReport<WorldChatMessageDTO['sharedReport']>(body.sharedReport)
+        ? { sharedReport: limitSharedReport<WorldChatMessageDTO['sharedReport']>(body.sharedReport) }
         : {}),
       createdAt: nowMs,
     };
@@ -2998,8 +3029,8 @@ async function startServer() {
       tribeName: actor.tribeName,
       rank: actor.rank,
       text,
-      ...(body.sharedReport && typeof body.sharedReport === 'object'
-        ? { sharedReport: body.sharedReport }
+      ...(limitSharedReport<AllianceChatMessageDTO['sharedReport']>(body.sharedReport)
+        ? { sharedReport: limitSharedReport<AllianceChatMessageDTO['sharedReport']>(body.sharedReport) }
         : {}),
       createdAt: nowMs,
     };
