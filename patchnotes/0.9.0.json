@@ -1,0 +1,10 @@
+{
+  "version": "0.9.0",
+  "kind": "patch",
+  "date": "2026-12-23",
+  "title": "Patch: Warnung bei Spähern und Angriffen",
+  "points": [
+    "Neu: Wirst du ausgespäht, blinkt der Bildschirmrand gelb und eine gelbe Leiste zeigt, wer dich ausspäht.",
+    "Neu: Bei einem Angriff auf dich blinkt der Bildschirmrand rot."
+  ]
+}

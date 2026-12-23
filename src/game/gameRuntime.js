@@ -19707,12 +19707,17 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const before = (state.worldMarches || []).filter((m) => m.kind === 'pvp').map((m) => m.id).join();
           state.worldMarches = syncPvpMarches(state.worldMarches || [], resp.own, now);
           // Nach einem Kampf den Bericht sofort holen, nicht erst beim minütlichen Postfach-Abgleich.
-          if (pvpBattleJustEnded(pvpReported, resp.own, pvpIncoming, resp.incoming, now)) window.DinoMultiplayer?.syncMailbox?.();
+          // Spähtrupps erzeugen keinen Kampfbericht für das Ziel, also nicht mitzählen
+          if (pvpBattleJustEnded(pvpReported, resp.own, pvpIncoming.filter((a) => !a.scout), resp.incoming.filter((a) => !a.scout), now)) window.DinoMultiplayer?.syncMailbox?.();
           pvpIncoming = resp.incoming;
           pvpMinBonfire = resp.minBonfire;
           for (const a of pvpIncoming) {
             if (pvpWarned.has(a.attackId)) continue;
             pvpWarned.add(a.attackId);
+            if (a.scout) {
+              showToast(tm(`${a.attackerName} späht deine Siedlung aus!`), 'warn');
+              continue;
+            }
             SoundFX.play('horn');
             showToast(tm(a.structure ? `${a.attackerName} greift ein Bauwerk deiner Allianz an!` : `${a.attackerName} greift deine Siedlung an!`), 'warn');
           }
@@ -19729,6 +19734,27 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const now = gameNow();
           const open = pvpIncoming.filter((a) => a.arrivesAt > now).sort((a, b) => a.arrivesAt - b.arrivesAt);
           let el = document.getElementById('pvpWarning');
+          // Blinkender Bildschirmrand: gelb beim Ausspähen, rot sobald ein echter Angriff unterwegs ist
+          let edge = document.getElementById('pvpEdgeFlash');
+          const edgeKind = !open.length || !isShellMounted() ? '' : open.some((a) => !a.scout) ? 'attack' : 'scout';
+          if (!edgeKind) {
+            edge?.remove();
+          } else {
+            if (!document.getElementById('pvpEdgeFlashStyle')) {
+              const st = document.createElement('style');
+              st.id = 'pvpEdgeFlashStyle';
+              st.textContent = '@keyframes pvpEdgePulse { 0%,100% { opacity:0.15; } 50% { opacity:1; } } @media (prefers-reduced-motion: reduce) { #pvpEdgeFlash { animation:none !important; opacity:0.8 !important; } }';
+              document.head.appendChild(st);
+            }
+            if (!edge) {
+              edge = document.createElement('div');
+              edge.id = 'pvpEdgeFlash';
+              edge.setAttribute('aria-hidden', 'true');
+              document.body.appendChild(edge);
+            }
+            const col = edgeKind === 'attack' ? '239,68,68' : '250,204,21';
+            edge.style.cssText = `position:fixed; inset:0; z-index:1190; pointer-events:none; box-shadow:inset 0 0 0 5px rgba(${col},0.95), inset 0 0 70px 12px rgba(${col},0.6); animation:pvpEdgePulse ${edgeKind === 'attack' ? '0.7s' : '1.1s'} ease-in-out infinite;`;
+          }
           if (!open.length || !isShellMounted()) {
             el?.remove();
             return;
@@ -19740,9 +19766,15 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             el.style.cssText = 'position:fixed; top:72px; left:50%; transform:translateX(-50%); z-index:1200; pointer-events:none; max-width:calc(100vw - 24px); padding:8px 14px; border-radius:12px; border:1px solid #fca5a5; background:rgba(153,27,27,0.94); color:#fff; font-size:13px; font-weight:700; text-align:center; box-shadow:0 6px 20px rgba(220,38,38,0.45);';
             document.body.appendChild(el);
           }
-          const first = open[0];
+          // Echte Angriffe haben Vorrang vor Spähtrupps
+          const first = open.find((a) => !a.scout) || open[0];
           const more = open.length > 1 ? ` (+${open.length - 1})` : '';
-          el.textContent = `⚠ ${tm(first.structure ? `${first.attackerName} greift ein Bauwerk deiner Allianz an!` : `${first.attackerName} greift deine Siedlung an!`)} ${fmtClock(Math.ceil((first.arrivesAt - now) / 1000))}${more}`;
+          const scoutOnly = Boolean(first.scout);
+          el.style.background = scoutOnly ? 'rgba(161,98,7,0.94)' : 'rgba(153,27,27,0.94)';
+          el.style.borderColor = scoutOnly ? '#fde047' : '#fca5a5';
+          el.style.boxShadow = scoutOnly ? '0 6px 20px rgba(250,204,21,0.45)' : '0 6px 20px rgba(220,38,38,0.45)';
+          const warnText = first.scout ? `${first.attackerName} späht deine Siedlung aus!` : first.structure ? `${first.attackerName} greift ein Bauwerk deiner Allianz an!` : `${first.attackerName} greift deine Siedlung an!`;
+          el.textContent = `⚠ ${tm(warnText)} ${fmtClock(Math.ceil((first.arrivesAt - now) / 1000))}${more}`;
         }
 
         async function resolveNestArrival(march) {

@@ -214,6 +214,8 @@ export interface PvpIncomingDTO {
   attackId: string;
   attackerName: string;
   arrivesAt: number;
+  /** Gesetzt, wenn es nur ein Spähtrupp ist (kein Kampf): Anzeige gelb statt rot. */
+  scout?: boolean;
   /** Gesetzt, wenn der Angriff einem Bauwerk der eigenen Allianz gilt (alle Allianzmitglieder werden gewarnt). */
   structure?: { kind: 'hq' | 'hq2' | 'totem' | 'nest'; tileX: number; tileY: number };
 }

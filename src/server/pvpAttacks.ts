@@ -191,8 +191,9 @@ export function pvpOverview(attacks: Iterable<PvpAttackDTO>, uid: string, allian
     if (a.attackerUid === uid) {
       const { attackId, defenderName, targetTile, startedAt, arrivesAt, returnsAt } = a;
       out.own.push({ ...(a.scout ? { scout: true } : {}), attackId, defenderName, targetTile, heroIds: a.force.heroIds, troops: a.force.troops, startedAt, arrivesAt, returnsAt });
-    } else if (a.defenderUid === uid && a.status === 'outbound' && !a.scout) {
-      out.incoming.push({ attackId: a.attackId, attackerName: a.attackerName, arrivesAt: a.arrivesAt });
+    } else if (a.defenderUid === uid && a.status === 'outbound') {
+      // Auch ein Spähtrupp wird gemeldet (gelbe Warnung statt roter)
+      out.incoming.push({ attackId: a.attackId, attackerName: a.attackerName, arrivesAt: a.arrivesAt, ...(a.scout ? { scout: true } : {}) });
     } else if (allianceId && a.structure?.allianceId === allianceId && a.status === 'outbound') {
       // Angriff auf ein Bauwerk der eigenen Allianz: jedes Mitglied wird gewarnt
       const { kind } = a.structure;

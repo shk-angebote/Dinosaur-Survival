@@ -49,7 +49,7 @@ Laufende Angriffe stehen in der Weltdatei. War der Server aus, werden sie beim n
 
 - Kostet 20 Fleisch und den eigenen Feuerwall. Der Spähtrupp ist schneller als ein Heer und belegt einen Marschplatz.
 - Der Bericht zeigt den Stand bei der Ankunft: freie Truppen, die 3 besten freien Helden, Verteidigungskraft (mit Barrikade), Signalfeuer und die höchstens erbeutbaren Rohstoffe.
-- Der Ausgespähte bekommt keine Warnung. Anfängerschutz verhindert das Spähen nicht, ein Feuerwall schon.
+- Der Ausgespähte wird gewarnt: gelb blinkender Bildschirmrand, gelbe Leiste mit Restzeit und Hinweis. Bei einem echten Angriff blinkt der Rand rot (Angriff hat Vorrang). Der Server meldet den Spähtrupp in `incoming` mit `scout: true`. Anfängerschutz verhindert das Spähen nicht, ein Feuerwall schon.
 
 ## Noch nicht enthalten
 

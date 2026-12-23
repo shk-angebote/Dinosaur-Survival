@@ -47,7 +47,10 @@ test('Spähen: kostet 20 Fleisch, der Bericht zeigt die echten Werte des Ziels',
   assert.equal(ledgers.get('a').pendingDebits.meat, 20);
   assert.equal(ledgers.get('a').shieldUntil, 0, 'wer späht, verliert den Feuerwall');
   assert.equal(pvpReservation(ctx.attacks.values(), 'a').marches, 1);
-  assert.equal(pvpOverview(ctx.attacks.values(), 'b').incoming.length, 0, 'keine Warnung beim Ausspähen');
+  const warn = pvpOverview(ctx.attacks.values(), 'b').incoming;
+  assert.equal(warn.length, 1, 'das Ziel wird beim Ausspähen gewarnt');
+  assert.equal(warn[0].scout, true, 'und zwar als Spähtrupp (gelb)');
+  assert.equal(pvpOverview(ctx.attacks.values(), 'a').incoming.length, 0, 'der Späher selbst bekommt keine Warnung');
   assert.equal(pvpOverview(ctx.attacks.values(), 'a').own[0].scout, true);
 
   tickPvp(ctx, T0 + 30_000);
