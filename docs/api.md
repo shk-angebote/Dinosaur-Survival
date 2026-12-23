@@ -342,7 +342,7 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 ### Aufgabe 12a: Gruppenangriffe (Rallies) dauerhaft
 
 - Rallies liegen jetzt im `worldStore` (`src/server/rallyStore.ts`) und werden mit der Weltdatei gespeichert (höchstens 120, die ältesten fallen weg). Ein Server-Neustart verliert keine laufenden Angriffe mehr.
-- `GET /api/v1/rallies` braucht jetzt eine Anmeldung (Bearer), ohne Token `401`.
+- `GET /api/v1/rallies` braucht jetzt eine Anmeldung (Bearer), ohne Token `401`. Seit dem Sicherheitsfund M4 liefert der Server nur die Rallyes der eigenen Allianz (laut Konto); ein `allianceId`-Parameter wird ignoriert. `/rallies/start` und `/rallies/join` verlangen Mitgliedschaft in der Allianz der Rally (403), die Allianz kommt nie aus der Anfrage (`server/rallyAccess.ts`).
 - Wird ein Gast-Konto zu einem angemeldeten Konto, ziehen Anführerschaft, Teilnahme und Beute mit.
 - Noch offen: Die gemeldeten Truppen einer Rally werden nicht gegen das Server-Buch geprüft.
 

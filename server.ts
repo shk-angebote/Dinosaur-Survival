@@ -155,6 +155,7 @@ import { homeTroops } from './src/server/economyCombat.ts';
 import { checkAllianceField, isPointOpen, testPhaseFrom, zoneStatus } from './src/shared/worldZones.ts';
 import { heroMarchPct } from './src/shared/marchRules.ts';
 import { boostRallyMarch, MARCH_BOOSTS } from './src/server/marchBoost.ts';
+import { canJoinRally, rallyStartAllianceId, ralliesForAlliance } from './src/server/rallyAccess.ts';
 import { serverMarchSec, volcanoSpeedPct } from './src/server/marchTime.ts';
 import { isLateJoiner, rallyMarches } from './src/shared/rallyJoin.ts';
 import { INITIAL_SETTLEMENT_TILE_X, INITIAL_SETTLEMENT_TILE_Y } from './src/shared/apiTypes.ts';
@@ -4658,16 +4659,9 @@ async function startServer() {
       typeof req.query.serverId === 'string' && req.query.serverId.trim()
         ? req.query.serverId.trim().slice(0, 64)
         : DEFAULT_ACTIVE_SERVER_ID;
-    const allianceId =
-      typeof req.query.allianceId === 'string' ? req.query.allianceId.trim().slice(0, 96) : '';
-    if (!allianceId) {
-      res.json({ ok: true, rallies: [], serverTimeMs: Date.now() });
-      return;
-    }
-    const list = Array.from(worldStore.rallies.values())
-      .filter((r) => r.serverId === serverId && r.allianceId === allianceId)
-      .sort((a, b) => b.createdAt - a.createdAt)
-      .slice(0, 30);
+    // Sicherheit (Fund M4): Es zählt nur die Allianz des angemeldeten Spielers, nie eine Kennung aus der Anfrage.
+    const myAllianceId = worldStore.getAllianceByUid(identity.uid)?.allianceId;
+    const list = ralliesForAlliance(worldStore.rallies.values(), myAllianceId, serverId);
     res.json({ ok: true, rallies: list, serverTimeMs: Date.now() });
   });
 
@@ -5036,7 +5030,8 @@ async function startServer() {
     }
     const body = (req.body || {}) as Partial<RallyDTO>;
     const alliance = worldStore.getAllianceByUid(identity.uid);
-    const allianceId = alliance?.allianceId || (typeof body.allianceId === 'string' ? body.allianceId.trim() : '');
+    // Sicherheit (Fund M4): Die Allianz kommt vom Server, nie aus der Anfrage (sonst Rallyes unter fremder Allianz).
+    const allianceId = rallyStartAllianceId(alliance?.allianceId);
     if (!allianceId) {
       res.status(403).json({ ok: false, error: 'Du musst Mitglied einer Allianz sein, um eine Rally zu starten.' });
       return;
@@ -5181,6 +5176,11 @@ async function startServer() {
     const nowMs = Date.now();
     if (isSettlementRallyTarget(rally.target)) {
       res.status(409).json({ ok: false, error: SETTLEMENT_RALLY_BLOCKED });
+      return;
+    }
+    // Sicherheit (Fund M4): Beitreten darf nur, wer zur Allianz der Rally gehört (jedes Ziel, nicht nur Dodo und Vulkan).
+    if (!canJoinRally(rally, worldStore.getAllianceByUid(identity.uid)?.allianceId)) {
+      res.status(403).json({ ok: false, error: 'Diese Rally gehört zu einer anderen Allianz.' });
       return;
     }
     if (rally.status !== 'gathering' || nowMs >= rally.gatherEndsAt) {
