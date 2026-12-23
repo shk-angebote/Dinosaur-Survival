@@ -1,6 +1,15 @@
 # Vorlage für mehrere Welten (ersetzt die einfache deploy/Caddyfile). Adresse durch die eigene ersetzen.
 # Welt 2 hängt unter /w/2. Caddy entfernt den Pfad und leitet auch den WebSocket weiter.
+# Die Sicherheits-Kopfzeilen schützen vor dem Einbetten in fremde Seiten (Clickjacking) und vor falsch erkannten Dateitypen.
 spiel.example.org {
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+		# Erst 30 Tage; nach einer problemlosen Zeit auf 15552000 (180 Tage) erhöhen
+		Strict-Transport-Security "max-age=2592000"
+		-Server
+	}
 	handle_path /w/2/* {
 		reverse_proxy 127.0.0.1:3002
 	}

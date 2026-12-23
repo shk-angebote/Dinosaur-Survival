@@ -1,5 +1,14 @@
 # Ablegen als /etc/caddy/Caddyfile. spiel.example.org durch die eigene Adresse ersetzen.
 # Caddy holt das HTTPS-Zertifikat selbst und leitet auch den WebSocket (/ws) weiter.
+# Die Sicherheits-Kopfzeilen schützen vor dem Einbetten in fremde Seiten (Clickjacking) und vor falsch erkannten Dateitypen.
 spiel.example.org {
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+		# Erst 30 Tage; nach einer problemlosen Zeit auf 15552000 (180 Tage) erhöhen
+		Strict-Transport-Security "max-age=2592000"
+		-Server
+	}
 	reverse_proxy 127.0.0.1:3000
 }
