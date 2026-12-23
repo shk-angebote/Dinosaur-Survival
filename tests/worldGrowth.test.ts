@@ -103,3 +103,21 @@ test('Schalter WORLD_GROWTH=false: die Welt wächst nicht', () => {
   }
   assert.equal(s.growWorld(T0, seededRand(1)).dinos.length, 2);
 });
+
+test('Speichern und Neustart: die gewachsene Welt ist danach noch da, bei 20 aktiven Spielern 80 Dinos und 88 Stellen', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wg-persist-'));
+  const s = new PersistentWorldStore(new FileWorldPersistence(dir));
+  for (let i = 0; i < 20; i++) s.playerSaves.set(`u${i}`, { uid: `u${i}`, schemaVersion: 1, tribeName: 'x', state: {}, updatedAt: T0 } as any);
+  const rand = seededRand(11);
+  for (let tick = 0; tick < 8; tick++) s.growWorld(T0 + tick * 3000, rand);
+  assert.equal(Object.keys(s.dinoWorld).length, 80);
+  assert.equal(Object.keys(s.nodeWorld).length, 88);
+  const ids = new Set(Object.keys(s.dinoWorld));
+  s.flushSync();
+
+  const again = new PersistentWorldStore(new FileWorldPersistence(dir));
+  assert.equal(Object.keys(again.dinoWorld).length, 80, 'nach dem Neustart noch alle Dinos');
+  assert.equal(Object.keys(again.nodeWorld).length, 88);
+  assert.deepEqual(new Set(Object.keys(again.dinoWorld)), ids);
+  assert.deepEqual(again.dinoWorld['dino_80'], s.dinoWorld['dino_80']);
+});
