@@ -5135,7 +5135,7 @@ async function startServer() {
         return;
       }
       target = dodoTarget(alliance.allianceId, alliance.dodo!.level, alliance.nest);
-    } else if (body.target.targetId === 'volcano' || worldStore.nests[body.target.targetId]) {
+    } else if (body.target.targetId === 'volcano' || Object.hasOwn(worldStore.nests, body.target.targetId)) {
       if (!alliance) {
         res.status(403).json({ ok: false, error: 'Du musst Mitglied einer Allianz sein, um eine Rally zu starten.' });
         return;

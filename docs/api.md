@@ -105,6 +105,8 @@ Anfrage: `{ "type": "...", "buildingId"?: "quarry", "itemId"?: "speedup5m", "vip
 
 Antwort: bei Erfolg 200, bei Ablehnung 422 mit `code` (`invalid_building`, `already_building`, `no_slot`, `max_level`, `requirements`, `cost`, `no_job`, `too_long`). In beiden Fällen: `resources`, `build` (Schleifen), `buildings` (Stufen), `sapphires`, `completed` (inzwischen fertige Ausbauten mit Belohnung), `serverTimeMs`. Fertige Ausbauten schließt der Server nach Serverzeit ab, auch nach Offline-Zeit.
 
+Kennungen, die jedes JavaScript-Objekt von Haus aus kennt (`constructor`, `__proto__`, `toString` …), lehnt der Server bei allen Befehlen mit `invalid_id` ab, auch in Listen und als Schlüssel (Sicherheitsfund vom 24.12.2026, `tests/commandIds.test.ts`). Neue Schnittstellen, die mit einer Angabe aus der Anfrage in einer Tabelle nachschlagen, prüfen vorher mit `Object.hasOwn`.
+
 ### `POST /api/v1/economy/validate-build`
 Prüft Gebäudestufe, Kosten, Signalfeuer-Abhängigkeiten und berechnet autoritative Bauzeit & Endzeitstempel.
 

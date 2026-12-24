@@ -598,8 +598,10 @@ export const ALLIANCE_SKILLS: AllianceSkillDefinition[] = [
   },
 ];
 
-export const ALLIANCE_SKILL_MAP: Record<string, AllianceSkillDefinition> = Object.fromEntries(
-  ALLIANCE_SKILLS.map((s) => [s.id, s])
+/** Ohne geerbte Namen: Sonst würde eine Kennung wie "constructor" aus einer Anfrage auch hier etwas finden. */
+export const ALLIANCE_SKILL_MAP: Record<string, AllianceSkillDefinition> = Object.assign(
+  Object.create(null),
+  Object.fromEntries(ALLIANCE_SKILLS.map((s) => [s.id, s]))
 );
 
 for (const sk of ALLIANCE_SKILLS) {

@@ -64,7 +64,7 @@ export function getBuildingDurationSec(buildingId: string, targetLevel: number, 
 }
 
 export function validateBuildingUpgrade(req: BuildValidationRequest, serverNowMs: number): BuildValidationResponse {
-  const cfg = BUILDING_CONFIGS[req.buildingId];
+  const cfg = Object.hasOwn(BUILDING_CONFIGS, req.buildingId) ? BUILDING_CONFIGS[req.buildingId] : undefined;
   const targetLevel = Math.floor(req.currentLevel) + 1;
   if (!cfg) {
     return { allowed: false, reason: 'Unbekanntes Gebäude.', targetLevel, cost: { meat: 0, wood: 0, stone: 0, fur: 0 }, durationSec: 0, serverNowMs, endsAtMs: serverNowMs };

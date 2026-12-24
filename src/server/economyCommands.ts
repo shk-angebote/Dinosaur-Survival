@@ -373,6 +373,12 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
   };
 }
 
+/** Namen wie "constructor" oder "__proto__" kennt jedes Objekt: Als Kennung würden sie in jeder Tabelle etwas finden. */
+const hasBuiltinName = (v: unknown): boolean =>
+  typeof v === 'string'
+    ? v in Object.prototype
+    : !!v && typeof v === 'object' && Object.entries(v).some(([key, x]) => key in Object.prototype || hasBuiltinName(x));
+
 export function executeEconomyCommand(
   prev: EconomyLedgerDTO,
   uid: string,
@@ -382,6 +388,7 @@ export function executeEconomyCommand(
   dinos?: DinoWorld,
   nodes?: NodeWorld
 ): CommandResult {
+  if (hasBuiltinName(command)) return reject(prev, [], nowMs, 'invalid_id', 'Ungültige Auswahl.');
   const result = countWeekly(runEconomyCommand(prev, uid, command, rawCtx, nowMs, dinos, nodes), command, nowMs);
   return refundSpeedupExcess(result, command);
 }
