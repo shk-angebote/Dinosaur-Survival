@@ -140,6 +140,8 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 - `world:settlement` — Neue oder verschobene Spielersiedlung
 - `world:settlement_removed` — Entfernte Gast-Siedlung nach Konto-Migration
 - `world:march` — Neuer oder abgeschlossener Marsch
+- `world:fire_rain` — Ein neuer Glutregen hat begonnen (Zeiten und alle Brocken)
+- `world:fire_chunk` — Ein Glutbrocken wurde vergeben, oder sein Trupp kommt dank Tempo-Item früher an
 - `chat:message` — Neue Welt-Chat-Nachricht
 - `world:presence` — Aktualisierte Online-Spielerzahl
 
@@ -551,3 +553,13 @@ Zahlen: `DODO_REWARD` in `src/shared/dodoEvent.ts`. Abrechnung `settleDodoEvents
 ## Welt wächst mit den Spielern (Weltdichte)
 
 Der Server hält mindestens 40 Dinos und 48 Sammelstellen. Pro aktivem Spieler (Spielstand in den letzten 7 Tagen gespeichert) kommen 2 Dinos und 2 Stellen dazu, höchstens 400 je Sorte (`src/shared/worldDensity.ts`). Alle 3 Sekunden legt der Server bis zu 10 neue von jeder Sorte nach (`growWorld` im `worldStore.ts`), nur im Startgebiet, mit Abstand zu Dörfern, Bossen und anderen Dingen. Neue Kennungen: `dino_41` …, `node_49` …. Es wird nie etwas entfernt. Die neuen Einträge kommen wie alle anderen als `world:spawn_update` und in den `dynamicSpawns` der Weltdaten; der Browser meldet sie beim ersten Auftauchen an (`registerServerDino`/`registerServerNode`). Notausstieg: Umgebungsvariable `WORLD_GROWTH=false`.
+
+## Glutregen (Etappe 1: nur Server, im Spiel noch nicht zu sehen)
+
+Täglich um 11:00 und 18:00 Uhr Weltzeit fallen eine Stunde lang Glutbrocken auf die Weltkarte. Entwurf: `docs/superpowers/specs/2026-12-24-glutregen-design.md`. Alle Zahlen stehen in `FIRE_RAIN` (`src/shared/fireRain.ts`), der Ablauf in `src/server/fireRain.ts`.
+
+- **Weltstand:** `GET /api/v1/world/state` und `world:init` enthalten `fireRain` mit `active`, `startsAt`, `endsAt`, `nextStartsAt` und `chunks[]` (`id`, `xPct`, `yPct`, `takenUntil`). `takenUntil` fehlt, solange der Brocken frei ist. Das Verschwinden meldet der Server nicht: Freie Brocken gelten bis `endsAt`, vergebene bis `takenUntil`.
+- **Losschicken:** `gather_start` wie bei einer Sammelstelle, `targetId` ist die Kennung des Brockens (`fire_…`). Wer zuerst losschickt, hat ihn sicher. Beute und alle Zeiten stehen sofort im Auftrag (`resolved: true`), die Bergung dauert für jeden 2 Minuten, der Feuerring bleibt bestehen. Fehlercodes: `no_chunk`, `chunk_taken`, `chunk_limit` (3 je Regen), sonst wie beim Sammeln.
+- **Abholen:** `gather_collect`, auch nach dem Ende des Regens. Zählt für das Wochenziel „Sammeln“. Tempo-Items wirken auf Hin- und Rückweg.
+- **Zähler** im Wirtschaftsbuch: `world.fireRain` mit `rainAt`, `chunks` (Brocken in diesem Regen), `ashDay` und `ash` (Vulkanasche an diesem Tag, höchstens 3, getrennt von den Expeditionen).
+- **Schalter:** `FIRE_RAIN=off` schaltet ihn ab: Die Brocken verschwinden und `fireRain` fehlt im Weltstand, laufende Trupps bringen ihre Beute trotzdem. `FIRE_RAIN=now` lässt es zum Testen ab dem Serverstart ohne Pause regnen, im Livebetrieb ohne Wirkung. Solange Etappe 2 fehlt, gehört auf den Live-Welten `FIRE_RAIN=off` in die Umgebungsdatei.
