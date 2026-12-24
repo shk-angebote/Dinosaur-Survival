@@ -6,6 +6,8 @@ import { getActiveSlot, switchToSlot } from './services/characterSlot';
 import { runMailboxSync } from './services/mailboxSync';
 import { getMailboxEntries, replaceMailboxEntries } from './shared/mailboxStore';
 import { AVATAR_PIXELS } from './shared/avatarRules';
+import type { FireRainDTO } from './shared/fireRain';
+import { mergeFireChunk } from './game/fireRainView';
 import type { User } from 'firebase/auth';
 import {
   CLEAN_START_RESET_VERSION,
@@ -225,6 +227,7 @@ export interface BridgeCallbacks {
     bosses: BossDTO[];
     nests: NestDTO[];
     nextBossUnlockAt: number | null;
+    fireRain: FireRainDTO | null;
     volcano: WorldVolcanoStateDTO | null;
     alliances: AllianceSummaryDTO[];
     allianceNodes: WorldAllianceNodeDTO[];
@@ -353,6 +356,8 @@ class DinoMultiplayerBridge {
   private dynamicSpawnsMap = new Map<string, WorldDynamicSpawnDTO>();
   private bossList: BossDTO[] = [];
   private nextBossUnlockAt: number | null = null;
+  /** Glutregen, null = auf dem Server abgeschaltet. */
+  private fireRain: FireRainDTO | null = null;
   private volcanoState: WorldVolcanoStateDTO | null = null;
   private nestList: NestDTO[] = [];
   private alliancesMap = new Map<string, AllianceSummaryDTO>();
@@ -620,6 +625,7 @@ class DinoMultiplayerBridge {
     bosses: BossDTO[];
     nests: NestDTO[];
     nextBossUnlockAt: number | null;
+    fireRain: FireRainDTO | null;
     volcano: WorldVolcanoStateDTO | null;
     alliances: AllianceSummaryDTO[];
     allianceNodes: WorldAllianceNodeDTO[];
@@ -668,6 +674,7 @@ class DinoMultiplayerBridge {
       dynamicSpawns,
       bosses: this.bossList,
       nextBossUnlockAt: this.nextBossUnlockAt,
+      fireRain: this.fireRain,
       volcano: this.volcanoState,
       nests: this.nestList,
       alliances,
@@ -891,6 +898,7 @@ class DinoMultiplayerBridge {
         this.bossList = world.bosses;
         this.nextBossUnlockAt = world.nextUnlockAt ?? null;
       }
+      this.fireRain = world.fireRain ?? null;
       for (const sp of world.dynamicSpawns || []) {
         this.dynamicSpawnsMap.set(sp.key, sp);
       }
@@ -1072,6 +1080,7 @@ class DinoMultiplayerBridge {
         this.bossList = w.bosses;
         this.nextBossUnlockAt = w.nextUnlockAt ?? null;
       }
+      this.fireRain = w.fireRain ?? null;
       for (const sp of w.dynamicSpawns || []) {
         this.dynamicSpawnsMap.set(sp.key, sp);
       }
@@ -1129,6 +1138,12 @@ class DinoMultiplayerBridge {
     } else if (ev.type === 'world:bosses') {
       this.bossList = ev.payload.bosses;
       this.nextBossUnlockAt = ev.payload.nextUnlockAt;
+      this.emitWorld();
+    } else if (ev.type === 'world:fire_rain') {
+      this.fireRain = ev.payload;
+      this.emitWorld();
+    } else if (ev.type === 'world:fire_chunk') {
+      this.fireRain = mergeFireChunk(this.fireRain, ev.payload);
       this.emitWorld();
     } else if (ev.type === 'world:nests') {
       this.nestList = ev.payload;
@@ -3369,6 +3384,7 @@ class DinoMultiplayerBridge {
       dynamicSpawns: w.dynamicSpawns,
       bosses: w.bosses,
       nextBossUnlockAt: w.nextBossUnlockAt,
+      fireRain: w.fireRain,
       volcano: w.volcano,
       nests: w.nests,
       alliances: w.alliances,

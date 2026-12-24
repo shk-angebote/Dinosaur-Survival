@@ -17,6 +17,7 @@ import type {
   WorldTradeDTO,
   WorldVolcanoStateDTO,
 } from '../shared/apiTypes';
+import type { FireRainDTO } from '../shared/fireRain';
 
 export interface MultiplayerSnapshot {
   session: PlayerSession;
@@ -32,6 +33,8 @@ export interface MultiplayerSnapshot {
   onlinePlayers: number;
   /** Zeitpunkt, an dem neue Boss-Dinos erscheinen (null = keine mehr). */
   nextBossUnlockAt: number | null;
+  /** Glutregen: Zeiten und Brocken (null = auf dem Server abgeschaltet). */
+  fireRain: FireRainDTO | null;
   diagnostics: ConnectionDiagnostics;
   logs: DiagnosticLogEntry[];
 }
@@ -52,6 +55,7 @@ function readSnapshot(): MultiplayerSnapshot {
     allianceChat: world.allianceChat,
     onlinePlayers: world.onlinePlayers,
     nextBossUnlockAt: world.nextBossUnlockAt ?? null,
+    fireRain: world.fireRain ?? null,
     diagnostics: bridge.getDiagnostics(),
     logs: bridge.getLogs(),
   };
