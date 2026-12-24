@@ -168,6 +168,7 @@ import { canSettleDodo, settleDodo, canStartDodo, dodoActive, dodoJoinCheck, dod
 import { getMaxMarchQueuesForBonfire } from './src/shared/gameEngine.ts';
 import { checkTeleportTarget, relocateFromFog, settlementPosition } from './src/server/settlementPlacement.ts';
 import { bossRallyTarget, cancelLoneRallies, resolveBossRallies, visibleBosses } from './src/server/bossWorld.ts';
+import { fireRainView } from './src/server/fireRain.ts';
 import { onTimeParticipants } from './src/shared/rallyJoin.ts';
 import { assaultNest, nestReservation, refillNest } from './src/server/nests.ts';
 import { SWARM_INTERVAL_MS, swarmStrike, tickSwarms } from './src/server/swarms.ts';
@@ -498,6 +499,8 @@ async function startServer() {
     bosses: visibleBosses(worldStore.bossWorld),
     nextUnlockAt: BOSS_UNLOCK_ALL ? null : nextBossUnlockAt(worldStore.bossWorld.startedAt, nowMs),
   });
+  const fireRainPayload = (nowMs: number) => fireRainView(worldStore.fireRain, worldStore.fireRainWindow(nowMs));
+  const fireChunkById = (id: unknown) => worldStore.fireRain.chunks.find((c) => c.id === id);
   /** Die für andere sichtbare Marschlinie einer Jagd oder eines Sammelzugs mit verkürzen. */
   function shortenPublicMarch(uid: string, marchId: string, pct: number) {
     const march = worldStore.activeMarches.get(marchId);
@@ -545,6 +548,8 @@ async function startServer() {
   }
 
   function settleDinosAndBroadcast(nowMs: number) {
+    const newRain = worldStore.settleFireRainWorld(nowMs) && fireRainPayload(nowMs);
+    if (newRain) broadcast({ type: 'world:fire_rain', payload: newRain });
     for (const d of worldStore.settleDinoWorld(nowMs)) broadcast({ type: 'world:spawn_update', payload: dinoToSpawn(d) });
     const nodes = worldStore.settleNodeWorld(nowMs);
     for (const x of nodes) {
@@ -606,6 +611,7 @@ async function startServer() {
       alliances: worldStore.getAllianceSummaries(DEFAULT_ACTIVE_SERVER_ID),
       allianceNodes: worldStore.getAllianceNodes(),
       ...bossPayload(nowMs),
+      fireRain: fireRainPayload(nowMs),
     };
   }
 
@@ -1117,7 +1123,7 @@ async function startServer() {
       const marchTarget =
         typeof body.targetId !== 'string' ? undefined
           : type === 'hunt_start' ? worldStore.dinoWorld[body.targetId.slice(0, 40)]
-          : type === 'gather_start' ? worldStore.nodeWorld[body.targetId.slice(0, 40)]
+          : type === 'gather_start' ? worldStore.nodeWorld[body.targetId.slice(0, 40)] ?? fireChunkById(body.targetId)
           : undefined;
       if (marchTarget && !isOpenAt(marchTarget.xPct, marchTarget.yPct)) {
         res.status(422).json({ ok: false, code: 'locked', error: FOG_ERROR, serverTimeMs: Date.now() });
@@ -1136,6 +1142,7 @@ async function startServer() {
           volcanoMarchPct,
           allianceBonus: allianceEconomyBonusFor(worldStore.getAllianceByUid(identity.uid)),
           reserved: troopReservation(identity.uid),
+          fireRain: worldStore.fireRain,
           // Weg zum Rallye-Starter: liegt in der Rallye, nicht im Wirtschaftsbuch
           boostJoin: (marchId: string, pct: number) => {
             for (const rally of worldStore.rallies.values()) {
@@ -1184,6 +1191,11 @@ async function startServer() {
           worldStore.schedulePersist();
           broadcast({ type: 'world:spawn_update', payload: nodeToSpawn(x) });
         }
+      }
+      // Glutbrocken: Alle sehen, dass er vergeben ist und wie lange noch
+      if ((type === 'gather_start' || type === 'march_boost') && result.response.ok) {
+        const chunk = fireChunkById(result.ledger.world?.gathers?.find((g) => g.id === body.expeditionId)?.nodeId);
+        if (chunk) broadcast({ type: 'world:fire_chunk', payload: chunk });
       }
       res.status(result.response.ok ? 200 : 422).json(result.response);
     } catch (err) {
@@ -1351,9 +1363,9 @@ async function startServer() {
   });
 
   // 9. Spielerdorf auf der gemeinsamen 1200x1200-Weltkarte registrieren oder atomar teleportieren
-  /** Stellen, auf die kein neues Dorf gesetzt wird: Dinos, Sammelstellen, Bosse. */
+  /** Stellen, auf die kein neues Dorf gesetzt wird: Dinos, Sammelstellen, Bosse, Glutbrocken. */
   const spawnAvoidPoints = () =>
-    [...Object.values(worldStore.dinoWorld), ...Object.values(worldStore.nodeWorld), ...Object.values(worldStore.bossWorld.bosses)].map((p) => ({
+    [...Object.values(worldStore.dinoWorld), ...Object.values(worldStore.nodeWorld), ...Object.values(worldStore.bossWorld.bosses), ...worldStore.fireRain.chunks].map((p) => ({
       gx: (p.xPct / 100) * 1200,
       gy: (p.yPct / 100) * 1200,
       minDist: 14,

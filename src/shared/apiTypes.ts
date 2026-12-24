@@ -1,6 +1,6 @@
 import type { BuilderReturn, ConstructionBuilder, ConstructionDTO } from './allianceConstruction.ts';
 import type { VolcanoContribution } from './volcanoGarrison.ts';
-import type { FireRainTally } from './fireRain.ts';
+import type { FireChunkDTO, FireRainDTO, FireRainTally } from './fireRain.ts';
 import type { HeroStateDTO } from "./heroRules.ts";
 import type { GearItemDTO } from "./gearRules.ts";
 /**
@@ -1266,6 +1266,8 @@ export interface WorldStateResponse {
   bosses?: BossDTO[];
   nests?: NestDTO[];
   nextUnlockAt?: number | null;
+  /** Glutregen: Zeiten und Brocken. Fehlt, wenn er abgeschaltet ist. */
+  fireRain?: FireRainDTO;
 }
 
 export interface TeleportRequest {
@@ -1325,6 +1327,8 @@ export type RealtimeEvent =
   | { type: 'world:node_contest'; payload: WorldNodeContestResultDTO }
   | { type: 'world:spawn_update'; payload: WorldDynamicSpawnDTO }
   | { type: 'world:bosses'; payload: { bosses: BossDTO[]; nextUnlockAt: number | null } }
+  | { type: 'world:fire_rain'; payload: FireRainDTO }
+  | { type: 'world:fire_chunk'; payload: FireChunkDTO }
   | { type: 'world:volcano'; payload: WorldVolcanoStateDTO }
   | { type: 'world:nests'; payload: NestDTO[] }
   | { type: 'world:alliance_nodes'; payload: WorldAllianceNodeDTO[] }

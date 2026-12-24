@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fireRainView, sanitizeFireRain } from '../src/server/fireRain.ts';
@@ -250,4 +250,16 @@ test('Für den Browser: Zeiten und Brocken in einem Paket', () => {
   store.fireRain.chunks[0].takenUntil = NOON + 5 * MIN;
   const view = fireRainView(store.fireRain, store.fireRainWindow(NOON + MIN))!;
   assert.deepEqual(view, { active: true, startsAt: NOON, endsAt: NOON + HOUR, nextStartsAt: EVENING, chunks: store.fireRain.chunks });
+});
+
+test('server.ts benutzt den Glutregen an allen nötigen Stellen', () => {
+  const src = readFileSync(new URL('../server.ts', import.meta.url), 'utf8');
+  const uses = (what: string, code: RegExp) => assert.match(src, code, what);
+  uses('Abgleich alle 3 Sekunden und vor jedem Befehl', /function settleDinosAndBroadcast\(nowMs: number\) \{\s+const newRain = worldStore\.settleFireRainWorld\(nowMs\) && fireRainPayload\(nowMs\);/);
+  uses('Neuer Regen geht an alle', /if \(newRain\) broadcast\(\{ type: 'world:fire_rain', payload: newRain \}\);/);
+  uses('Weltstand', /\.\.\.bossPayload\(nowMs\),\s+fireRain: fireRainPayload\(nowMs\),/);
+  uses('Marschzeit und Nebel-Prüfung kennen den Brocken', /type === 'gather_start' \? worldStore\.nodeWorld\[[^\]]+\] \?\? fireChunkById\(body\.targetId\)/);
+  uses('Befehle kennen den Regen', /reserved: troopReservation\(identity\.uid\),\s+fireRain: worldStore\.fireRain,/);
+  uses('Vergebener oder beschleunigter Brocken geht an alle', /if \(chunk\) broadcast\(\{ type: 'world:fire_chunk', payload: chunk \}\);/);
+  uses('Dörfer halten Abstand', /const spawnAvoidPoints = \(\) =>\s+\[[^\n]*\.\.\.worldStore\.fireRain\.chunks\]/);
 });
