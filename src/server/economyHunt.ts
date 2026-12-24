@@ -8,6 +8,7 @@
  */
 import { researchBonus, lossFactor } from '../shared/researchTree.ts';
 import type { EconomyLedgerDTO, HuntJobDTO, WorldStateDTO } from '../shared/apiTypes.ts';
+import type { FireRainTally } from '../shared/fireRain.ts';
 import { DINO_SPECIES } from '../shared/dinoRules.ts';
 import { TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
 import {
@@ -74,6 +75,8 @@ export function sanitizeWorld(raw: unknown, nowMs: number): WorldStateDTO {
     marketClaimAt: Math.max(0, num(o.marketClaimAt)),
     hunts,
     gathers: cleanGathers(o.gathers),
+    // Kaputte Werte fängt fireRainTally beim nächsten Losschicken ab
+    ...(o.fireRain ? { fireRain: o.fireRain as FireRainTally } : {}),
   };
 }
 

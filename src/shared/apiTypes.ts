@@ -1,5 +1,6 @@
 import type { BuilderReturn, ConstructionBuilder, ConstructionDTO } from './allianceConstruction.ts';
 import type { VolcanoContribution } from './volcanoGarrison.ts';
+import type { FireRainTally } from './fireRain.ts';
 import type { HeroStateDTO } from "./heroRules.ts";
 import type { GearItemDTO } from "./gearRules.ts";
 /**
@@ -78,6 +79,7 @@ export interface HuntJobDTO {
 /** Ein vom Server berechneter Sammelzug. Rohstoffe und Zusatzbeute werden erst bei `gather_collect` gutgeschrieben. */
 export interface GatherJobDTO {
   id: string;
+  /** Sammelstelle oder Glutbrocken (`isFireChunkId`). Beim Brocken stehen Beute und Zeiten schon beim Start fest. */
   nodeId: string;
   resource: ResourceKey;
   /** Stufe der Sammelstelle beim Start (bestimmt Zusatzbeute). */
@@ -111,6 +113,8 @@ export interface WorldStateDTO {
   marketClaimAt: number;
   hunts: HuntJobDTO[];
   gathers?: GatherJobDTO[];
+  /** Zähler für den Glutregen: Brocken je Regen, Asche je Tag. */
+  fireRain?: FireRainTally;
 }
 
 export interface EconomyLedgerDTO {

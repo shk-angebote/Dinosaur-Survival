@@ -1,9 +1,17 @@
 /**
- * Glutregen auf dem Server: welche Brocken wo liegen und welche vergeben sind. Den Stand hält und speichert worldStore.
- * Regeln und Zahlen: src/shared/fireRain.ts.
+ * Glutregen auf dem Server: welche Brocken wo liegen, welche vergeben sind und wer einen Trupp losschicken darf.
+ * Den Stand der Brocken hält und speichert worldStore. Regeln und Zahlen: src/shared/fireRain.ts.
  */
-import { FIRE_RAIN, isFireChunkId, type FireChunkDTO, type FireRainDTO, type FireRainWindow } from '../shared/fireRain.ts';
+import type { EconomyLedgerDTO, GatherJobDTO } from '../shared/apiTypes.ts';
+import {
+  FIRE_RAIN, fireRainTally, isFireChunkId, rollFireChunk,
+  type FireChunkDTO, type FireRainDTO, type FireRainWindow,
+} from '../shared/fireRain.ts';
+import { MAX_HUNT_MARCHES } from '../shared/huntRules.ts';
+import { ASH_ITEM } from '../shared/volcanicAsh.ts';
 import { isNoSpawnSpot, pickFreeSpawnSpot, type ExclusionPoint, type SpawnAllowed } from '../shared/worldDinos.ts';
+import { marchCount, prepareSquad, type Reservation, type StartGatherRequest, type StartGatherResult } from './economyGather.ts';
+import { hourlyProduction } from './economyShadow.ts';
 
 /** Abstand zwischen zwei Brocken in Kartenfeldern, wie bei Sammelstellen. */
 const CHUNK_DISTANCE = 22;
@@ -76,3 +84,46 @@ export function settleFireRain(
 /** Was der Browser sieht. Fehlt ganz, wenn der Glutregen abgeschaltet ist. */
 export const fireRainView = (state: FireRainState, window: FireRainWindow | null): FireRainDTO | undefined =>
   window ? { ...window, chunks: state.chunks } : undefined;
+
+/**
+ * Schickt einen Trupp zu einem Brocken. Wer zuerst losschickt, hat ihn sicher: Beute und alle Zeiten stehen sofort im Buch,
+ * deshalb geht der Trupp auch dann nicht leer aus, wenn der Regen vorher endet. Abgeholt wird mit `gather_collect`.
+ */
+export function startFireChunk(
+  ledger: EconomyLedgerDTO,
+  rain: FireRainState | undefined,
+  req: StartGatherRequest,
+  nowMs: number,
+  rand: () => number,
+  reserved?: Reservation
+): StartGatherResult {
+  const w = ledger.world;
+  if (!w) return { ok: false, code: 'no_world', error: 'Ausdauer ist noch nicht abgeglichen.' };
+  if (!ledger.heroes || !ledger.troops) return { ok: false, code: 'no_ledger_data', error: 'Helden/Truppen sind noch nicht abgeglichen.' };
+  const marchId = typeof req.marchId === 'string' ? req.marchId.slice(0, 64) : '';
+  const chunk = rain?.chunks.find((c) => c.id === req.nodeId);
+  if (!marchId || !rain || !chunk || nowMs >= rain.endsAt) return { ok: false, code: 'no_chunk', error: 'Dieser Glutbrocken ist nicht mehr da.' };
+  if ([...w.hunts, ...(w.gathers ?? [])].some((j) => j.id === marchId)) return { ok: false, code: 'duplicate', error: 'Dieser Marsch läuft bereits.' };
+  if (chunk.takenUntil) return { ok: false, code: 'chunk_taken', error: 'Zu diesem Glutbrocken ist schon ein Trupp unterwegs.' };
+  const tally = fireRainTally(w.fireRain, rain.startsAt, nowMs);
+  if (tally.chunks >= FIRE_RAIN.chunksPerPlayerAndRain) {
+    return { ok: false, code: 'chunk_limit', error: `Du hast in diesem Glutregen schon ${FIRE_RAIN.chunksPerPlayerAndRain} Brocken geholt.` };
+  }
+  if (marchCount(ledger) + (reserved?.marches ?? 0) >= MAX_HUNT_MARCHES) return { ok: false, code: 'busy', error: 'Zu viele Trupps unterwegs.' };
+  const prepared = prepareSquad(ledger, req, nowMs, reserved);
+  if (!prepared.ok) return prepared;
+
+  const { arriveAt, travelSec } = prepared.squad;
+  const gatherEndsAt = arriveAt + FIRE_RAIN.salvageMs;
+  const loot = rollFireChunk(hourlyProduction(ledger, ledger.inputs).stone, FIRE_RAIN.ashPerDay - tally.ash, rand);
+  const job: GatherJobDTO = {
+    id: marchId, nodeId: chunk.id, resource: 'stone', level: 1,
+    ...prepared.squad,
+    amount: loot.stone, items: loot.items, xp: 0,
+    gatherEndsAt, returnAt: gatherEndsAt + travelSec * 1000, nodeVersion: 0, resolved: true,
+  };
+  chunk.takenUntil = gatherEndsAt;
+  w.fireRain = { ...tally, chunks: tally.chunks + 1, ash: tally.ash + (loot.items[ASH_ITEM] ?? 0) };
+  (w.gathers ??= []).push(job);
+  return { ok: true, job };
+}

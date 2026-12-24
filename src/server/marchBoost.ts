@@ -21,11 +21,12 @@ export function boostHunt(job: HuntJobDTO, nowMs: number, pct: number): boolean 
 }
 
 export function boostGather(job: GatherJobDTO, nowMs: number, pct: number): boolean {
-  if (!job.resolved) {
-    if (nowMs >= job.arriveAt) return false;
-    job.arriveAt -= cutOf(job.arriveAt, nowMs, pct);
-    // Sammel- und Rückkehrzeit stehen erst nach der Ankunft fest
-    job.gatherEndsAt = job.returnAt = job.arriveAt;
+  if (nowMs < job.arriveAt) {
+    // Alles Spätere rückt mit vor. An einer Sammelstelle steht es bis zur Ankunft auf der Ankunftszeit, beim Glutbrocken schon fest.
+    const cut = cutOf(job.arriveAt, nowMs, pct);
+    job.arriveAt -= cut;
+    job.gatherEndsAt -= cut;
+    job.returnAt -= cut;
     return true;
   }
   if (nowMs < job.gatherEndsAt || nowMs >= job.returnAt) return false;

@@ -102,13 +102,55 @@ export function awayTroops(ledger: EconomyLedgerDTO, reserved?: Reservation): Re
 }
 export const marchCount = (ledger: EconomyLedgerDTO) => (ledger.world?.hunts.length ?? 0) + (ledger.world?.gathers?.length ?? 0);
 
+export interface StartGatherRequest {
+  marchId?: string;
+  nodeId?: string;
+  heroIds?: unknown;
+  troops?: unknown;
+  travelSec?: number;
+  acceptShieldLoss?: boolean;
+}
 export type StartGatherResult = { ok: true; job: GatherJobDTO } | { ok: false; code: string; error: string };
+type Squad = Pick<GatherJobDTO, 'heroIds' | 'troops' | 'squadPower' | 'startedAt' | 'arriveAt' | 'travelSec'>;
+
+/** Prüft Helden und Soldaten im Buch und rechnet Kampfkraft und Ankunft. Für Sammelstellen und Glutbrocken gleich. */
+export function prepareSquad(
+  ledger: EconomyLedgerDTO,
+  req: StartGatherRequest,
+  nowMs: number,
+  reserved?: Reservation
+): { ok: true; squad: Squad } | { ok: false; code: string; error: string } {
+  const heroes = ledger.heroes ?? {};
+  // Helden: freigeschaltet, höchstens 3, keiner doppelt, keiner schon unterwegs
+  const ids = Array.isArray(req.heroIds) ? req.heroIds.filter((x): x is string => typeof x === 'string') : [];
+  if (ids.length > MAX_GATHER_HEROES || new Set(ids).size !== ids.length) return { ok: false, code: 'invalid_heroes', error: 'Ungültige Heldenauswahl.' };
+  const away = awayHeroes(ledger, reserved);
+  for (const id of ids) {
+    const h = heroes[id];
+    if (!h || !h.unlocked || !heroRoleLabel(id) || away.has(id)) return { ok: false, code: 'invalid_heroes', error: 'Ungültige Heldenauswahl.' };
+  }
+  // Soldaten: nicht mehr als im Dorf (abzüglich der unterwegs befindlichen)
+  const wanted = cleanCounts(req.troops);
+  const home = homeTroops(ledger);
+  const awayT = awayTroops(ledger, reserved);
+  for (const t of TROOP_TYPES) {
+    if (wanted[t] > Math.max(0, home[t] - awayT[t])) return { ok: false, code: 'invalid_troops', error: 'Mehr Soldaten als verfügbar.' };
+  }
+  const soldiers = TROOP_TYPES.reduce((a, t) => a + wanted[t], 0);
+  if (ids.length === 0 && soldiers === 0) return { ok: false, code: 'no_squad', error: 'Wähle mindestens einen Helden oder Soldaten.' };
+  const limit = marchCapacity(ids, heroes, (id) => ledger.inputs.completedTechs.includes(id));
+  if (soldiers > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
+
+  const travelSec = Math.max(MIN_GATHER_TRAVEL_SEC, Math.min(MAX_GATHER_TRAVEL_SEC, Math.floor(num(req.travelSec, MIN_GATHER_TRAVEL_SEC))));
+  const power = huntSquadPower(ids, wanted, null, heroes, ledger.gear, troopBonusPct(ledger), ledger.inputs.completedTechs);
+  return { ok: true, squad: { heroIds: ids, troops: wanted, squadPower: power.total, startedAt: nowMs, arriveAt: nowMs + travelSec * 1000, travelSec } };
+}
 
 export function startGather(
   ledger: EconomyLedgerDTO,
   nodes: NodeWorld,
   uid: string,
-  req: { marchId?: string; nodeId?: string; heroIds?: unknown; troops?: unknown; travelSec?: number; acceptShieldLoss?: boolean },
+  req: StartGatherRequest,
   nowMs: number,
   rand: () => number,
   reserved?: Reservation
@@ -128,36 +170,16 @@ export function startGather(
   const holderActive = !!node.holder && node.holder.gatherEndsAt > nowMs;
   if (node.remaining <= 0 && !holderActive && !(node.pending && node.pending.length)) return { ok: false, code: 'node_empty', error: 'Diese Sammelstelle ist bereits erschöpft.' };
 
-  // Helden: freigeschaltet, höchstens 3, keiner doppelt, keiner schon unterwegs
-  const ids = Array.isArray(req.heroIds) ? req.heroIds.filter((x): x is string => typeof x === 'string') : [];
-  if (ids.length > MAX_GATHER_HEROES || new Set(ids).size !== ids.length) return { ok: false, code: 'invalid_heroes', error: 'Ungültige Heldenauswahl.' };
-  const away = awayHeroes(ledger, reserved);
-  for (const id of ids) {
-    const h = ledger.heroes[id];
-    if (!h || !h.unlocked || !heroRoleLabel(id) || away.has(id)) return { ok: false, code: 'invalid_heroes', error: 'Ungültige Heldenauswahl.' };
-  }
-  // Soldaten: nicht mehr als im Dorf (abzüglich der unterwegs befindlichen)
-  const wanted = cleanCounts(req.troops);
-  const home = homeTroops(ledger);
-  const awayT = awayTroops(ledger, reserved);
-  for (const t of TROOP_TYPES) {
-    if (wanted[t] > Math.max(0, home[t] - awayT[t])) return { ok: false, code: 'invalid_troops', error: 'Mehr Soldaten als verfügbar.' };
-  }
-  const soldiers = TROOP_TYPES.reduce((a, t) => a + wanted[t], 0);
-  if (ids.length === 0 && soldiers === 0) return { ok: false, code: 'no_squad', error: 'Wähle mindestens einen Helden oder Soldaten.' };
-  const limit = marchCapacity(ids, ledger.heroes, (id) => ledger.inputs.completedTechs.includes(id));
-  if (soldiers > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
-
-  const travelSec = Math.max(MIN_GATHER_TRAVEL_SEC, Math.min(MAX_GATHER_TRAVEL_SEC, Math.floor(num(req.travelSec, MIN_GATHER_TRAVEL_SEC))));
-  const arriveAt = nowMs + travelSec * 1000;
+  const prepared = prepareSquad(ledger, req, nowMs, reserved);
+  if (!prepared.ok) return prepared;
+  const { arriveAt } = prepared.squad;
   const bonus = rollGatherBonus(node.level, rand);
-  const power = huntSquadPower(ids, wanted, null, ledger.heroes, ledger.gear, troopBonusPct(ledger), ledger.inputs.completedTechs);
   const job: GatherJobDTO = {
     id: marchId, nodeId, resource: node.resource as NodeResource, level: node.level,
-    heroIds: ids, troops: wanted, squadPower: power.total,
+    ...prepared.squad,
     // Menge und Zeiten stehen erst nach der Ankunft fest (nodeArrivals.ts)
     amount: 0, items: bonus.items, xp: bonus.xp,
-    startedAt: nowMs, arriveAt, gatherEndsAt: arriveAt, returnAt: arriveAt, travelSec, nodeVersion: node.spawnVersion, resolved: false,
+    gatherEndsAt: arriveAt, returnAt: arriveAt, nodeVersion: node.spawnVersion, resolved: false,
   };
   // An einer fremd besetzten Stelle wird gekämpft: Das ist ein Angriff auf einen Spieler
   if (holderActive && node.holder!.uid !== uid) {

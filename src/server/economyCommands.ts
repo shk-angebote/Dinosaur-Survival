@@ -67,6 +67,8 @@ import { applySummonHit, isEquippedAnywhere } from './economyHeroes.ts';
 import { buildExplorationSquad } from './economyCombat.ts';
 import { collectHunt, marketLevel, sanitizeWorld, startHunt, tickWorld } from './economyHunt.ts';
 import { collectGather, startGather, type Reservation } from './economyGather.ts';
+import { startFireChunk, type FireRainState } from './fireRain.ts';
+import { isFireChunkId } from '../shared/fireRain.ts';
 import type { NodeWorld } from './nodeWorld.ts';
 import type { DinoWorld } from './dinoWorld.ts';
 import { claimMarketStamina } from '../shared/huntRules.ts';
@@ -130,6 +132,8 @@ export interface CommandContext {
   volcanoMarchPct?: number;
   /** Besatzung im Vulkan; wird vom Server gesetzt, nie vom Browser. */
   reserved?: Reservation;
+  /** Glutbrocken der gemeinsamen Welt; wird vom Server gesetzt, nie vom Browser. */
+  fireRain?: FireRainState;
 }
 
 export const MAX_HERO_RESEARCH_BONUS = 0.5;
@@ -1262,15 +1266,10 @@ function runEconomyCommand(
   if (command.type === 'gather_start') {
     // Sammelstellen sind eine gemeinsame Welt: Ohne sie (Tests/Altmodus) gibt es kein Sammeln über den Server.
     if (!nodes) return reject(ledger, completed, nowMs, 'no_node', 'Unbekannte Sammelstelle.');
-    const r = startGather(
-      ledger,
-      nodes,
-      uid,
-      { marchId: command.expeditionId, nodeId: command.targetId, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec, acceptShieldLoss: command.acceptShieldLoss },
-      nowMs,
-      Math.random,
-      ctx.reserved
-    );
+    const req = { marchId: command.expeditionId, nodeId: command.targetId, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec, acceptShieldLoss: command.acceptShieldLoss };
+    const r = isFireChunkId(command.targetId)
+      ? startFireChunk(ledger, ctx.fireRain, req, nowMs, Math.random, ctx.reserved)
+      : startGather(ledger, nodes, uid, req, nowMs, Math.random, ctx.reserved);
     if (!r.ok) return reject(ledger, completed, nowMs, r.code, r.error);
     return { ledger, response: snapshot(ledger, completed, nowMs) };
   }
@@ -1463,6 +1462,8 @@ function runEconomyCommand(
       done = boostGather(gather, nowMs, pct);
       const claim = nodes?.[gather.nodeId]?.pending?.find((c) => c.uid === uid && c.marchId === marchId);
       if (done && claim) claim.arriveAt = gather.arriveAt;
+      const chunk = ctx.fireRain?.chunks.find((c) => c.id === gather.nodeId);
+      if (done && chunk) chunk.takenUntil = gather.gatherEndsAt;
     } else {
       done = ctx.boostJoin?.(marchId, pct) ?? false;
     }
