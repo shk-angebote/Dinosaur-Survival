@@ -8,6 +8,9 @@ spiel.example.org {
 		Referrer-Policy strict-origin-when-cross-origin
 		# Erst 30 Tage; nach einer problemlosen Zeit auf 15552000 (180 Tage) erhöhen
 		Strict-Transport-Security "max-age=2592000"
+		# Inhaltsrichtlinie (CSP) vorerst nur im Testmodus: Der Browser meldet Verstösse in der Konsole, blockiert aber nichts.
+		# Erst nach einer Beobachtungszeit ohne Meldungen auf "Content-Security-Policy" umstellen.
+		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' wss: https://*.googleapis.com https://securetoken.google.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
 		-Server
 	}
 	reverse_proxy 127.0.0.1:3000
