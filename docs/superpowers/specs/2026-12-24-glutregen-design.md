@@ -1,6 +1,6 @@
 # Glutregen (Ereignis auf der Weltkarte)
 
-Stand: 24.12.2026. Entwurf, noch nicht freigegeben. Die Belohnungen hat der Auftraggeber am 24.12.2026 angenommen. Eine Zahl ist seitdem geändert (Stein, siehe „Belohnung“).
+Stand: 24.12.2026. Vom Auftraggeber am 24.12.2026 freigegeben, samt der geänderten Stein-Menge (siehe „Belohnung“). Bauplan: `docs/superpowers/plans/2026-12-24-glutregen-etappe1.md`.
 
 ## Worum es geht
 Allein kann man auf der Weltkarte heute jagen und sammeln, aber ein gemeinsamer Termin für die ganze Welt fehlt: Der erste Vulkankampf ist in beiden Welten erst am 13.02.2027. Der Glutregen füllt diese Lücke: Zweimal am Tag schleudert der Vulkan glühende Brocken auf die Karte, und jeder Spieler schickt Trupps los, um sich welche zu holen.
