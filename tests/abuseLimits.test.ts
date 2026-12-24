@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MARCH_MAX_SPAN_MS, MAX_MARCHES_PER_PLAYER, canAddMarch, clampMarchTimes, createHitLimiter, createTtlMemo, limitSharedReport } from '../src/server/abuseLimits.ts';
+import {
+  canProposeTrade, MARCH_MAX_SPAN_MS, MAX_MARCHES_PER_PLAYER, canAddMarch, clampMarchTimes, createHitLimiter, createTtlMemo, limitSharedReport } from '../src/server/abuseLimits.ts';
 
 const NOW = 1_800_000_000_000;
 
@@ -59,4 +60,21 @@ test('Zwischenspeicher: rechnet höchstens einmal je Zeitfenster', () => {
   t += 600;
   assert.equal(memo(() => ++calls), 2, 'abgelaufen, neu gerechnet');
   assert.equal(calls, 2);
+});
+
+test('Handelsangebote: je Absender und je Empfänger begrenzt, nur offene zählen', () => {
+  const open = (f: string, t: string) => ({ fromUid: f, toUid: t, status: 'pending' });
+  const mine = Array.from({ length: 10 }, (_, i) => open('a', 'x' + i));
+  assert.equal(canProposeTrade(mine, 'a', 'neu'), false);
+  assert.equal(canProposeTrade(mine, 'b', 'neu'), true);
+  const closed = mine.map((m) => ({ ...m, status: 'completed' }));
+  assert.equal(canProposeTrade(closed, 'a', 'neu'), true);
+  const toVictim = Array.from({ length: 20 }, (_, i) => open('s' + i, 'opfer'));
+  assert.equal(canProposeTrade(toVictim, 'neuer', 'opfer'), false);
+  assert.equal(canProposeTrade(toVictim, 'neuer', 'anderer'), true);
+});
+
+test('Handelsangebote: über einen Tag alte, unbeantwortete zählen nicht mehr', () => {
+  const old = Array.from({ length: 10 }, (_, i) => ({ fromUid: 'a', toUid: 'x' + i, status: 'pending', createdAt: NOW - 25 * 3_600_000 }));
+  assert.equal(canProposeTrade(old, 'a', 'neu', NOW), true);
 });

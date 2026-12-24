@@ -28,6 +28,27 @@ export function canAddMarch(marches: Iterable<{ uid: string; status?: string }>,
   return n < MAX_MARCHES_PER_PLAYER;
 }
 
+/** Offene Handelsangebote: höchstens 10 je Absender und 20 je Empfänger (gegen Spam an fremde Spieler). */
+export const MAX_OPEN_TRADES_PER_SENDER = 10;
+export const MAX_OPEN_TRADES_PER_RECIPIENT = 20;
+export function canProposeTrade(
+  trades: Iterable<{ fromUid: string; toUid: string; status?: string; createdAt?: number }>,
+  fromUid: string,
+  toUid: string,
+  nowMs: number = Date.now()
+): boolean {
+  let sent = 0;
+  let received = 0;
+  for (const t of trades) {
+    if (t.status !== 'pending') continue;
+    // Angebote, die über einen Tag unbeantwortet liegen, zählen nicht mehr (sonst bliebe man dauerhaft gesperrt)
+    if (typeof t.createdAt === 'number' && nowMs - t.createdAt > 24 * 60 * 60_000) continue;
+    if (t.fromUid === fromUid) sent++;
+    if (t.toUid === toUid) received++;
+  }
+  return sent < MAX_OPEN_TRADES_PER_SENDER && received < MAX_OPEN_TRADES_PER_RECIPIENT;
+}
+
 /** Geteilter Bericht: nur ein einfaches Objekt bis zur Höchstgröße, sonst weglassen. */
 export function limitSharedReport<T>(raw: unknown, maxChars = MAX_SHARED_REPORT_CHARS): T | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;

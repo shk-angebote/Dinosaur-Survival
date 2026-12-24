@@ -158,7 +158,8 @@ import { checkAllianceField, isPointOpen, testPhaseFrom, zoneStatus } from './sr
 import { heroMarchPct } from './src/shared/marchRules.ts';
 import { boostRallyMarch, MARCH_BOOSTS } from './src/server/marchBoost.ts';
 import { canJoinRally, rallyStartAllianceId, ralliesForAlliance } from './src/server/rallyAccess.ts';
-import { canAddMarch, clampMarchTimes, createHitLimiter, createTtlMemo, limitSharedReport } from './src/server/abuseLimits.ts';
+import { canAddMarch,
+  canProposeTrade, clampMarchTimes, createHitLimiter, createTtlMemo, limitSharedReport } from './src/server/abuseLimits.ts';
 import { serverMarchSec, volcanoSpeedPct } from './src/server/marchTime.ts';
 import { isLateJoiner, rallyMarches } from './src/shared/rallyJoin.ts';
 import { INITIAL_SETTLEMENT_TILE_X, INITIAL_SETTLEMENT_TILE_Y } from './src/shared/apiTypes.ts';
@@ -1602,6 +1603,16 @@ async function startServer() {
       requestAmount > 5000
     ) {
       res.status(400).json({ ok: false, error: 'Ungültige Handelsmenge (1–5000).' });
+      return;
+    }
+
+    // Sicherheit: nur an echte Spieler, und nicht beliebig viele offene Angebote
+    if (!worldStore.settlements.has(toUid)) {
+      res.status(404).json({ ok: false, error: 'Handelspartner nicht gefunden.' });
+      return;
+    }
+    if (!canProposeTrade(worldStore.trades.values(), identity.uid, toUid)) {
+      res.status(429).json({ ok: false, error: 'Zu viele offene Handelsangebote.' });
       return;
     }
 
