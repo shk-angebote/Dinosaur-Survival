@@ -10,7 +10,8 @@ spiel.example.org {
 		Strict-Transport-Security "max-age=2592000"
 		# Inhaltsrichtlinie (CSP) vorerst nur im Testmodus: Der Browser meldet Verstösse in der Konsole, blockiert aber nichts.
 		# Erst nach einer Beobachtungszeit ohne Meldungen auf "Content-Security-Policy" umstellen.
-		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' wss: https://*.googleapis.com https://securetoken.google.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+		# Die zwei sha256-Werte erlauben das kleine Welt-Kennungs-Skript des Servers (Welt 1 und Welt 2); jede weitere Welt braucht ihren eigenen Wert.
+		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' https://apis.google.com 'sha256-q0JC23umPaX1E1QvF5Aupw68TNU7PJDRcmvEuLGllJ8=' 'sha256-2FqYB2IYeSw+3Ein+zTvhX4++uUZpI4SxD2eDY0KCKI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' blob: data: wss: https://*.googleapis.com https://securetoken.google.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
 		-Server
 	}
 	reverse_proxy 127.0.0.1:3000
