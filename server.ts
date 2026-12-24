@@ -25,6 +25,7 @@ import {
   getClientIp,
   getClientIpFromRaw,
   ipKey,
+  isWebSocketOriginAllowed,
   onlyPost,
   parseTrustProxyHops,
   tokenOrIpKey,
@@ -368,6 +369,12 @@ async function startServer() {
   server.on('upgrade', (request, socket, head) => {
     const pathname = (request.url || '').split('?')[0];
     if (pathname === '/ws') {
+      // Sicherheit (Fund N): Fremde Webseiten dürfen im Browser eines Spielers keine Verbindung öffnen
+      if (!isWebSocketOriginAllowed(request.headers.origin, request.headers.host, ALLOWED_ORIGINS)) {
+        socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+        return;
+      }
       // Begrenzung gleichzeitiger Verbindungen pro Adresse (mehrere Browser-Tabs bleiben möglich)
       const clientIp = getClientIpFromRaw(
         request.socket.remoteAddress,

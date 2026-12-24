@@ -8,6 +8,7 @@ import {
   createRateLimiter,
   getClientIpFromRaw,
   ipKey,
+  isWebSocketOriginAllowed,
   onlyPost,
   parseTrustProxyHops,
   tokenOrIpKey,
@@ -96,4 +97,23 @@ test('Die Trupp-Befehle an Bauwerken haben ein eigenes Anfragelimit', async () =
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../server.ts', import.meta.url), 'utf8');
   assert.match(src, /app\.use\('\/api\/v1\/alliances\/construction',\s*onlyPost\(createRateLimiter\(/);
+});
+
+test('WebSocket-Herkunft: eigene Seite, erlaubte Liste und Werkzeuge ohne Origin ja, fremde Seite nein', () => {
+  const allowed = buildAllowedOrigins();
+  assert.equal(isWebSocketOriginAllowed(undefined, 'play.example.org', allowed), true);
+  assert.equal(isWebSocketOriginAllowed('https://play.example.org', 'play.example.org', allowed), true);
+  assert.equal(isWebSocketOriginAllowed('https://dinosurvival.dpdns.org', 'play.example.org', allowed), true);
+  assert.equal(isWebSocketOriginAllowed('http://localhost:3000', 'localhost:3000', allowed), true);
+  assert.equal(isWebSocketOriginAllowed('https://boese-seite.example', 'play.example.org', allowed), false);
+  assert.equal(isWebSocketOriginAllowed('https://play.example.org.boese.example', 'play.example.org', allowed), false);
+  assert.equal(isWebSocketOriginAllowed('null', 'play.example.org', allowed), false);
+  assert.equal(isWebSocketOriginAllowed('https://boese-seite.example', undefined, allowed), false);
+  assert.equal(isWebSocketOriginAllowed(['x'], 'play.example.org', allowed), false);
+});
+
+test('Der WebSocket-Upgrade prüft die Herkunft', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(src, /isWebSocketOriginAllowed\(request\.headers\.origin, request\.headers\.host, ALLOWED_ORIGINS\)/);
 });

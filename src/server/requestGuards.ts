@@ -172,6 +172,25 @@ export function createCorsMiddleware(allowed: Set<string>): RequestHandler {
 // WebSocket-Schutz
 // ---------------------------------------------------------------------------
 
+/**
+ * Darf diese Webseite eine WebSocket-Verbindung öffnen?
+ * - Ohne Origin-Kopf (Test-Bots, Werkzeuge, kein Browser): erlaubt, der Browser-Schutz greift dort nicht.
+ * - Webseite des Servers selbst (Origin-Host = Host-Kopf) oder in der Liste erlaubter Webseiten: erlaubt.
+ * - Alles andere (fremde Webseite im Browser eines Spielers): abgelehnt.
+ */
+export function isWebSocketOriginAllowed(origin: unknown, hostHeader: unknown, allowed: Set<string>): boolean {
+  if (origin === undefined || origin === null || origin === '') return true;
+  if (typeof origin !== 'string') return false;
+  const clean = origin.trim().replace(/\/+$/, '');
+  if (allowed.has(clean)) return true;
+  if (typeof hostHeader !== 'string' || !hostHeader) return false;
+  try {
+    return new URL(clean).host.toLowerCase() === hostHeader.trim().toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 /** Zählt gleichzeitige Verbindungen pro Adresse. */
 export class ConnectionCounter {
   private counts = new Map<string, number>();
