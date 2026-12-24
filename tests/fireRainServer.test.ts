@@ -8,7 +8,7 @@ import { PersistentWorldStore } from '../src/server/worldStore.ts';
 import { SqliteWorldPersistence } from '../src/server/sqlitePersistence.ts';
 import { FileWorldPersistence } from '../src/server/worldPersistence.ts';
 import { isNoSpawnSpot } from '../src/shared/worldDinos.ts';
-import { isPointOpen } from '../src/shared/worldZones.ts';
+import { isPointOpen, zoneAt } from '../src/shared/worldZones.ts';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -35,6 +35,15 @@ function aimAt(tiles: Tile[], seed = 1) {
 }
 
 const newStore = () => new PersistentWorldStore(new FileWorldPersistence(mkdtempSync(join(tmpdir(), 'fire-'))));
+/** Welt ohne Dinos, Sammelstellen, Bosse und Allianz-Stellen. */
+function emptyMap() {
+  const store = newStore();
+  store.dinoWorld = {};
+  store.nodeWorld = {};
+  store.bossWorld.bosses = {};
+  store.allianceNodes.clear();
+  return store;
+}
 const seen = (store: PersistentWorldStore, uid: string, updatedAt: number) =>
   store.playerSaves.set(uid, { uid, schemaVersion: 1, tribeName: uid, state: {}, updatedAt } as any);
 
@@ -66,30 +75,45 @@ test('Beginn: pünktlich, einmal je Regen, 2 Brocken mehr je aktivem Spieler, Te
   assert.equal(store.fireRain.chunks.length, 10);
 });
 
-test('Lage: nie im Nebel oder auf gesperrtem Boden, Abstand zu allem, was auf der Karte steht', () => {
-  const store = newStore();
-  store.updateBossWorld(NOON, true, seededRand(3));
-  store.settlements.set('dorf', { uid: 'dorf', tribeName: 'Dorf', tileX: 520, tileY: 1040 } as any);
-  store.alliances.set('ali', {
-    allianceId: 'ali', members: [],
-    hq: { tileX: 150, tileY: 700 }, hq2: { tileX: 700, tileY: 1040 }, nest: { tileX: 150, tileY: 740 }, totems: [{ tileX: 150, tileY: 660 }],
-  } as any);
-  const fog = { gx: 600, gy: 380 };
-  const red = { gx: 600, gy: 600 };
-  store.spawnAllowed = (gx, gy) => Math.hypot(gx - fog.gx, gy - fog.gy) > 40;
-  const obstacles: Record<string, Tile> = {
-    dorf: { gx: 521, gy: 1041 }, hq: { gx: 151, gy: 701 }, hq2: { gx: 701, gy: 1041 }, nest: { gx: 151, gy: 741 }, totem: { gx: 151, gy: 661 },
-    dino: tileOf(Object.values(store.dinoWorld)[0]), stelle: tileOf(Object.values(store.nodeWorld)[0]),
-    boss: tileOf(Object.values(store.bossWorld.bosses)[0]), allianzStelle: { gx: 255, gy: 933 },
+test('Lage: Abstand zu allem, was auf der Karte steht', () => {
+  const tile = { tileX: 520, tileY: 1040 };
+  const spot = { gx: 521, gy: 1041 };
+  const pct = { xPct: spot.gx / 12, yPct: spot.gy / 12 };
+  const alliance = (parts: object) => (s: PersistentWorldStore) => s.alliances.set('ali', { allianceId: 'ali', members: [], ...parts } as any);
+  const obstacles: Record<string, (s: PersistentWorldStore) => unknown> = {
+    Dorf: (s) => s.settlements.set('dorf', { uid: 'dorf', tribeName: 'Dorf', ...tile } as any),
+    'Haupt-HQ': alliance({ hq: tile }),
+    'zweites HQ': alliance({ hq2: tile }),
+    Dodonest: alliance({ nest: tile }),
+    Totem: alliance({ totems: [tile] }),
+    'Allianz-Stelle': (s) => s.allianceNodes.set('a', { nodeId: 'a', ...tile } as any),
+    Sammelstelle: (s) => (s.nodeWorld = { n: { id: 'n', ...pct } } as any),
+    Dino: (s) => (s.dinoWorld = { d: { id: 'd', ...pct } } as any),
+    Boss: (s) => (s.bossWorld.bosses = { b: { id: 'b', ...pct } } as any),
+    'vergebener Brocken': (s) => s.fireRain.chunks.push({ id: 'fire_alt', ...pct, takenUntil: NOON + MIN }),
   };
-  for (const [name, t] of Object.entries(obstacles)) assert.ok(!isNoSpawnSpot(t.gx, t.gy), `${name} muss auf freiem Boden stehen, sonst prüft der Test nichts`);
-  store.settleFireRainWorld(NOON, aimAt([fog, red, ...Object.values(obstacles)]));
-  const chunks = store.fireRain.chunks.map(tileOf);
-  assert.equal(chunks.length, 10);
-  for (const c of chunks) {
-    assert.ok(far(c, fog) > 40, 'im Nebel');
-    assert.ok(!isNoSpawnSpot(c.gx, c.gy), 'auf gesperrtem Boden');
-    for (const [name, t] of Object.entries(obstacles)) assert.ok(far(c, t) > 20, `zu nah: ${name}`);
+  // Der erste Versuch zielt genau auf das Hindernis
+  const nearest = (add: (s: PersistentWorldStore) => unknown) => {
+    const store = emptyMap();
+    add(store);
+    store.settleFireRainWorld(NOON, aimAt([spot]));
+    const fresh = store.fireRain.chunks.filter((c) => c.id !== 'fire_alt');
+    assert.equal(fresh.length, 10);
+    return Math.min(...fresh.map((c) => far(tileOf(c), spot)));
+  };
+  assert.ok(nearest(() => {}) < 0.1, 'ohne Hindernis fällt ein Brocken genau dorthin, sonst prüft der Test nichts');
+  for (const [name, add] of Object.entries(obstacles)) assert.ok(nearest(add) > 21.9, name);
+});
+
+test('Lage: nie im Nebel, nie im roten Bereich', () => {
+  const store = emptyMap();
+  const fog = { gx: 521, gy: 1041 };
+  store.spawnAllowed = (gx, gy) => far({ gx, gy }, fog) > 40;
+  store.settleFireRainWorld(NOON, aimAt([fog, { gx: 600, gy: 600 }]));
+  assert.equal(store.fireRain.chunks.length, 10);
+  for (const c of store.fireRain.chunks.map(tileOf)) {
+    assert.ok(far(c, fog) > 40);
+    assert.ok(!isNoSpawnSpot(c.gx, c.gy));
   }
 });
 
@@ -107,10 +131,7 @@ test('Lage: auch 120 Brocken passen ins Startgebiet, mit Abstand zueinander', ()
 });
 
 test('Lage: ist kein Platz mehr frei, fallen lieber weniger Brocken als einer auf den anderen', () => {
-  const store = newStore();
-  store.dinoWorld = {};
-  store.nodeWorld = {};
-  store.allianceNodes.clear();
+  const store = emptyMap();
   store.spawnAllowed = (gx, gy) => Math.abs(gx - 520) <= 15 && Math.abs(gy - 1040) <= 15;
   store.settleFireRainWorld(NOON, seededRand(6));
   const chunks = store.fireRain.chunks.map(tileOf);
@@ -145,6 +166,7 @@ test('Neustart mitten im Regen: dieselben Brocken und Reservierungen, kein zweit
   for (const Persistence of [SqliteWorldPersistence, FileWorldPersistence]) {
     const dir = mkdtempSync(join(tmpdir(), 'fire-neustart-'));
     const store = new PersistentWorldStore(new Persistence(dir));
+    store.flushSync(); // ab jetzt speichert nur noch, was der Regen selbst anstößt
     store.settleFireRainWorld(NOON);
     store.fireRain.chunks[2].takenUntil = NOON + 20 * MIN;
     store.flushSync();
@@ -188,9 +210,10 @@ test('Neue Dinos, Sammelstellen und Bosse entstehen nicht auf einem Brocken', ()
   }
   // Auch die mit den Spielern wachsende Welt lässt den Brocken frei
   seen(store, 'neu', NOON - MIN);
-  const grown = store.growWorld(NOON, aimAt([chunk]));
+  const inStart = store.fireRain.chunks.map(tileOf).find((t) => zoneAt(t.gx, t.gy) === 'start')!;
+  const grown = store.growWorld(NOON, aimAt([inStart]));
   assert.equal(grown.dinos.length, 2);
-  for (const x of [...grown.dinos, ...grown.nodes]) assert.ok(far(tileOf(x), chunk) > 21.9);
+  for (const x of [...grown.dinos, ...grown.nodes]) assert.ok(far(tileOf(x), inStart) > 21.9);
 });
 
 test('Schalter: FIRE_RAIN=off räumt auf und meldet nichts, FIRE_RAIN=now regnet sofort, aber nie live', () => {
