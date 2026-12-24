@@ -279,6 +279,7 @@ async function startServer() {
   const BOT_CONFIG = resolveBotConfig(process.env);
   app.use('/api/v1', createBotGuard(BOT_CONFIG));
   // Test-Bots entfernen: nur mit Bot-Schlüssel, nur Dörfer mit Bot-Namen (siehe docs/testbots.md)
+  app.use('/api/v1/bots/remove', createRateLimiter({ windowMs: 60_000, max: 10, keyFn: (req) => ipKey(req, TRUST_PROXY_HOPS) }));
   app.post('/api/v1/bots/remove', (req, res) => {
     if (!botKeyValid(BOT_CONFIG, req.headers['x-bot-key'])) {
       res.status(403).json({ ok: false, error: 'Nicht erlaubt.' });
@@ -359,6 +360,8 @@ async function startServer() {
   const wsConnections = new ConnectionCounter();
   // Sicherheit (Fund M3): Neue Verbindungen je Adresse begrenzen (jede kostet einen Weltschnappschuss und eine Meldung an alle)
   const wsConnectAllowed = createHitLimiter(60_000, 30);
+  // Geschenkcodes: höchstens 15 Einlöse-Versuche je Adresse in 10 Minuten (gegen Durchprobieren)
+  const giftAttemptAllowed = createHitLimiter(10 * 60_000, 15);
   // Sicherheit (Fund M2): Neue Gast-Identitäten je Adresse und Tag begrenzen
   const newGuestAllowed = createHitLimiter(24 * 60 * 60_000, 60);
 
@@ -1086,6 +1089,10 @@ async function startServer() {
         res.status(409).json({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.' });
         return;
       }
+      if (type === 'gift_redeem' && !giftAttemptAllowed(getClientIp(req, TRUST_PROXY_HOPS))) {
+        res.status(429).json({ ok: false, code: 'too_many', error: 'Zu viele Code-Versuche. Bitte später erneut versuchen.' });
+        return;
+      }
       settleDinosAndBroadcast(Date.now());
       const target = { tileX: Number((req.body as { tileX?: unknown }).tileX), tileY: Number((req.body as { tileY?: unknown }).tileY) };
       if (type === 'teleport') {
@@ -1463,7 +1470,7 @@ async function startServer() {
     const dto: WorldMarchDTO = {
       marchId: body.marchId,
       uid: identity.uid,
-      tribeName: sanitizeText(body.tribeName || existing?.tribeName || 'Urzeit-Stamm', 28) || 'Urzeit-Stamm',
+      tribeName: sanitizeText(existing?.tribeName || body.tribeName || 'Urzeit-Stamm', 28) || 'Urzeit-Stamm',
       kind: body.kind === 'hunt' ? 'hunt' : body.kind === 'volcano' ? 'volcano' : 'gather',
       fromX: Math.max(0, Math.min(100, Number(body.fromX ?? existing?.fromX ?? 0))),
       fromY: Math.max(0, Math.min(100, Number(body.fromY ?? existing?.fromY ?? 0))),
@@ -1603,12 +1610,12 @@ async function startServer() {
 
     const fromTribeName =
       sanitizeText(
-        body.fromTribeName || worldStore.settlements.get(identity.uid)?.tribeName || 'Urzeit-Stamm',
+        worldStore.settlements.get(identity.uid)?.tribeName || body.fromTribeName || 'Urzeit-Stamm',
         28
       ) || 'Urzeit-Stamm';
     const toTribeName =
       sanitizeText(
-        body.toTribeName || worldStore.settlements.get(toUid)?.tribeName || 'Nachbar-Stamm',
+        worldStore.settlements.get(toUid)?.tribeName || body.toTribeName || 'Nachbar-Stamm',
         28
       ) || 'Nachbar-Stamm';
 
@@ -2084,7 +2091,7 @@ async function startServer() {
     const body = (req.body || {}) as Partial<VolcanoAttackRequest>;
     const settlement = worldStore.settlements.get(identity.uid);
     const tribeName =
-      sanitizeText(body.tribeName || settlement?.tribeName || 'Glutstamm', 28) || 'Glutstamm';
+      sanitizeText(settlement?.tribeName || body.tribeName || 'Glutstamm', 28) || 'Glutstamm';
     // Kampfkraft und Trupp kommen aus dem Buch; die Zahlen der Anfrage zählen nur bei abgeschalteter Server-Wirtschaft
     let checked: { heroIds: string[]; troops: { slinger: number; clubman: number; dinorider: number }; power: number } | null = null;
     if (ECONOMY_AUTHORITY) {
@@ -2532,7 +2539,7 @@ async function startServer() {
     const nowMs = Date.now();
     const settlement = worldStore.settlements.get(identity.uid);
     const tribeName =
-      sanitizeText(body.tribeName || settlement?.tribeName || 'Glutstamm', 28) || 'Glutstamm';
+      sanitizeText(settlement?.tribeName || body.tribeName || 'Glutstamm', 28) || 'Glutstamm';
     const bonfireLevel = Math.max(
       1,
       Math.min(25, Math.floor(Number(settlement?.bonfireLevel ?? body.bonfireLevel ?? 1)))
@@ -2693,7 +2700,7 @@ async function startServer() {
     const nowMs = Date.now();
     const settlement = worldStore.settlements.get(identity.uid);
     const tribeName =
-      sanitizeText(body.tribeName || settlement?.tribeName || 'Glutstamm', 28) || 'Glutstamm';
+      sanitizeText(settlement?.tribeName || body.tribeName || 'Glutstamm', 28) || 'Glutstamm';
     const bonfireLevel = Math.max(
       1,
       Math.min(25, Math.floor(Number(settlement?.bonfireLevel ?? body.bonfireLevel ?? 1)))
@@ -5149,7 +5156,7 @@ async function startServer() {
     const marchMs = Math.round(bossMarchMs(worldStore.settlements.get(identity.uid), target) / marchSpeedFactor(identity.uid));
     const leaderParticipant: RallyParticipantDTO = {
       playerId: identity.uid,
-      name: String(firstPart.name || body.leaderName || 'Stamm').trim().slice(0, 32) || 'Stamm',
+      name: String(worldStore.settlements.get(identity.uid)?.tribeName || firstPart.name || body.leaderName || 'Stamm').trim().slice(0, 32) || 'Stamm',
       troops: cleanTroops,
       totalTroops,
       // Stärke aus dem Buch; die Zahl des Browsers zählt nur bei abgeschalteter Server-Wirtschaft
@@ -5255,7 +5262,7 @@ async function startServer() {
     }
     const nextParticipant: RallyParticipantDTO = {
       playerId: identity.uid,
-      name: String(body.participant?.name || 'Stamm').trim().slice(0, 32) || 'Stamm',
+      name: String(worldStore.settlements.get(identity.uid)?.tribeName || body.participant?.name || 'Stamm').trim().slice(0, 32) || 'Stamm',
       troops: cleanTroops,
       totalTroops: joinCount,
       power: squad ? squad.power : Math.max(1, Math.round(Number(body.participant?.power || computeRallyTroopPower(cleanTroops)))),
