@@ -1,0 +1,78 @@
+/**
+ * Glutregen auf dem Server: welche Brocken wo liegen und welche vergeben sind. Den Stand hält und speichert worldStore.
+ * Regeln und Zahlen: src/shared/fireRain.ts.
+ */
+import { FIRE_RAIN, isFireChunkId, type FireChunkDTO, type FireRainDTO, type FireRainWindow } from '../shared/fireRain.ts';
+import { isNoSpawnSpot, pickFreeSpawnSpot, type ExclusionPoint, type SpawnAllowed } from '../shared/worldDinos.ts';
+
+/** Abstand zwischen zwei Brocken in Kartenfeldern, wie bei Sammelstellen. */
+const CHUNK_DISTANCE = 22;
+
+export interface FireRainState {
+  /** Beginn und Ende des Regens, für den zuletzt Brocken gefallen sind. */
+  startsAt: number;
+  endsAt: number;
+  chunks: FireChunkDTO[];
+}
+
+/** Gespeicherten Stand laden. Ist er unbrauchbar, fallen im laufenden Regen neue Brocken. */
+export function sanitizeFireRain(raw: unknown): FireRainState {
+  const { startsAt, endsAt, chunks } = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  if (typeof startsAt !== 'number' || typeof endsAt !== 'number' || !(endsAt > startsAt) || !Array.isArray(chunks)) {
+    return { startsAt: 0, endsAt: 0, chunks: [] };
+  }
+  const isPct = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 100;
+  return {
+    startsAt,
+    endsAt,
+    chunks: chunks.slice(0, 2 * FIRE_RAIN.maxChunks).flatMap((c): FireChunkDTO[] => {
+      const { id, xPct, yPct, takenUntil } = (c ?? {}) as Record<string, unknown>;
+      if (!isFireChunkId(id) || !isPct(xPct) || !isPct(yPct)) return [];
+      return [{ id, xPct, yPct, ...(typeof takenUntil === 'number' && takenUntil > 0 ? { takenUntil } : {}) }];
+    }),
+  };
+}
+
+/** Sucht Plätze für die Brocken eines Regens. Ist kein Platz mit Abstand mehr frei, werden es weniger. */
+export function placeFireChunks(startsAt: number, count: number, obstacles: ExclusionPoint[], rand: () => number, allowed: SpawnAllowed): FireChunkDTO[] {
+  const blocked = [...obstacles];
+  const chunks: FireChunkDTO[] = [];
+  for (let i = 1; i <= count; i++) {
+    const { gx, gy, xPct, yPct } = pickFreeSpawnSpot(blocked, rand, allowed);
+    // Findet pickFreeSpawnSpot nichts Freies, gibt es am Ende auch einen Platz ohne Abstand zurück
+    if (!allowed(gx, gy) || isNoSpawnSpot(gx, gy) || blocked.some((p) => Math.hypot(gx - p.gx, gy - p.gy) < p.minDist)) continue;
+    blocked.push({ gx, gy, minDist: CHUNK_DISTANCE });
+    chunks.push({ id: `fire_${startsAt.toString(36)}_${i}`, xPct, yPct });
+  }
+  return chunks;
+}
+
+/**
+ * Bringt den Stand auf die aktuelle Zeit: Geborgene Brocken und nach dem Ende auch die übrigen verschwinden, zum neuen Regen
+ * fallen neue (`place`). `window` ist null, wenn der Glutregen abgeschaltet ist.
+ */
+export function settleFireRain(
+  state: FireRainState,
+  window: FireRainWindow | null,
+  nowMs: number,
+  place: (startsAt: number) => FireChunkDTO[]
+): { started: boolean; changed: boolean } {
+  const before = state.chunks.length;
+  if (!window) {
+    state.chunks = [];
+    return { started: false, changed: before > 0 };
+  }
+  const started = window.active && window.startsAt !== state.startsAt;
+  const freeUntil = started ? 0 : state.endsAt;
+  state.chunks = state.chunks.filter((c) => nowMs < (c.takenUntil ?? freeUntil));
+  if (started) {
+    state.startsAt = window.startsAt;
+    state.endsAt = window.endsAt;
+    state.chunks = [...state.chunks, ...place(window.startsAt)];
+  }
+  return { started, changed: started || state.chunks.length !== before };
+}
+
+/** Was der Browser sieht. Fehlt ganz, wenn der Glutregen abgeschaltet ist. */
+export const fireRainView = (state: FireRainState, window: FireRainWindow | null): FireRainDTO | undefined =>
+  window ? { ...window, chunks: state.chunks } : undefined;

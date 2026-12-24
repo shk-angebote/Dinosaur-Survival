@@ -24,7 +24,9 @@ import { VOLCANO_BATTLE_DURATION_MS, VOLCANO_CYCLE_INTERVAL_MS, testVolcanoWindo
 import { creditHold, volcanoWinner } from '../shared/volcanoControl.ts';
 import { isFireLordSkinActive, crownWinner } from '../shared/volcanoLord.ts';
 import { ensureBosses, sanitizeBossWorld, settleBosses, type BossWorld } from './bossWorld.ts';
-import { growNodeWorld, sanitizeNodeWorld, type NodeWorld } from './nodeWorld.ts';
+import { buildNodeExclusions, growNodeWorld, sanitizeNodeWorld, type NodeWorld } from './nodeWorld.ts';
+import { placeFireChunks, sanitizeFireRain, settleFireRain, type FireRainState } from './fireRain.ts';
+import { fireChunkCount, fireRainWindow, testFireRainWindow, type FireRainWindow } from '../shared/fireRain.ts';
 import { createNests, resetNests, type Nests } from './nests.ts';
 import { loadRallies, putRally, renameRallyPlayer } from './rallyStore.ts';
 import type { RallyDTO } from '../shared/rallyEngine.ts';
@@ -125,6 +127,7 @@ interface PersistedWorldSnapshot {
   bossWorld?: unknown;
   nests?: Partial<Nests>;
   nodeWorld?: Record<string, unknown>;
+  fireRain?: unknown;
   rallies?: RallyDTO[];
   marketPosts?: MarketPostDTO[];
   characters?: Record<string, CharacterRecord[]>;
@@ -231,6 +234,8 @@ export class PersistentWorldStore {
   /** Wo Dinos, Sammelstellen und Bosse neu erscheinen dürfen; der Server sperrt damit den Nebel. */
   spawnAllowed: SpawnAllowed = spawnAnywhere;
   nodeWorld: NodeWorld = sanitizeNodeWorld(undefined);
+  /** Glutbrocken des laufenden Regens (src/server/fireRain.ts). */
+  fireRain: FireRainState = sanitizeFireRain(undefined);
   nests: Nests = createNests();
   readonly trades = new Map<string, WorldTradeDTO>();
   /** Gruppenangriffe (Aufgabe 12a), mit der Weltdatei gespeichert. */
@@ -250,7 +255,8 @@ export class PersistentWorldStore {
   readonly allianceChats = new Map<string, AllianceChatMessageDTO[]>();
   readonly allianceNodes = new Map<string, WorldAllianceNodeDTO>();
   volcanoState: WorldVolcanoStateDTO = createInitialVolcanoState(Date.now());
-  private readonly volcanoTestStartedAt = Date.now();
+  /** Beginn für die Testschalter VOLCANO_BATTLE_MINUTES und FIRE_RAIN=now. */
+  private readonly testStartedAt = Date.now();
 
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private dirty = false;
@@ -373,6 +379,7 @@ export class PersistentWorldStore {
       }
       if (isCurrentResetSnapshot) this.dinoWorld = sanitizeDinoWorld(parsed.dinoWorld, Date.now());
       if (isCurrentResetSnapshot) this.nodeWorld = sanitizeNodeWorld(parsed.nodeWorld);
+      if (isCurrentResetSnapshot) this.fireRain = sanitizeFireRain(parsed.fireRain);
       if (isCurrentResetSnapshot) this.bossWorld = sanitizeBossWorld(parsed.bossWorld, Date.now());
       if (isCurrentResetSnapshot) this.nests = createNests(parsed.nests);
       if (isCurrentResetSnapshot) this.rallies = loadRallies(parsed.rallies);
@@ -539,6 +546,7 @@ export class PersistentWorldStore {
         dynamicSpawns: Array.from(this.dynamicSpawns.values()),
         dinoWorld: this.dinoWorld as unknown as Record<string, unknown>,
         nodeWorld: this.nodeWorld as unknown as Record<string, unknown>,
+        fireRain: this.fireRain,
         bossWorld: this.bossWorld,
         nests: this.nests,
         rallies: Array.from(this.rallies.values()),
@@ -592,7 +600,7 @@ export class PersistentWorldStore {
   /** Bosse nach Serveralter anlegen und fällige neu setzen. true = etwas hat sich geändert. */
   updateBossWorld(nowMs: number, unlockAll: boolean, rand: () => number = Math.random): boolean {
     const settlements = Array.from(this.settlements.values()).map((s) => ({ tileX: Number(s.tileX) || 0, tileY: Number(s.tileY) || 0 }));
-    const exclusions = buildExclusions(this.dinoWorld, '', settlements, Object.values(this.nodeWorld));
+    const exclusions = buildExclusions(this.dinoWorld, '', settlements, [...Object.values(this.nodeWorld), ...this.fireRain.chunks]);
     const settled = settleBosses(this.bossWorld, nowMs, exclusions, rand, this.spawnAllowed);
     const added = ensureBosses(this.bossWorld, nowMs, unlockAll, exclusions, rand, this.spawnAllowed);
     if (settled || added) this.schedulePersist();
@@ -606,14 +614,13 @@ export class PersistentWorldStore {
   growWorld(nowMs: number, rand: () => number = Math.random): { dinos: WorldDinoDTO[]; nodes: WorldNodeDTO[] } {
     const none = { dinos: [] as WorldDinoDTO[], nodes: [] as WorldNodeDTO[] };
     if (process.env.WORLD_GROWTH === 'false') return none;
-    const active = countActivePlayers(Array.from(this.playerSaves.values(), (s) => s.updatedAt), nowMs);
-    const miss = missingCounts(Object.keys(this.dinoWorld).length, Object.keys(this.nodeWorld).length, active);
+    const miss = missingCounts(Object.keys(this.dinoWorld).length, Object.keys(this.nodeWorld).length, this.activePlayers(nowMs));
     if (miss.dinos <= 0 && miss.nodes <= 0) return none;
     const settlements = Array.from(this.settlements.values()).map((s) => ({ tileX: Number(s.tileX) || 0, tileY: Number(s.tileY) || 0 }));
     const startOnly = (gx: number, gy: number) => this.spawnAllowed(gx, gy) && zoneAt(gx, gy) === 'start';
-    const bosses = Object.values(this.bossWorld.bosses);
-    const dinos = growDinoWorld(this.dinoWorld, miss.dinos, nowMs, settlements, rand, [...Object.values(this.nodeWorld), ...bosses], startOnly);
-    const nodes = growNodeWorld(this.nodeWorld, miss.nodes, nowMs, settlements, rand, [...Object.values(this.dinoWorld), ...bosses], startOnly);
+    const others = [...Object.values(this.bossWorld.bosses), ...this.fireRain.chunks];
+    const dinos = growDinoWorld(this.dinoWorld, miss.dinos, nowMs, settlements, rand, [...Object.values(this.nodeWorld), ...others], startOnly);
+    const nodes = growNodeWorld(this.nodeWorld, miss.nodes, nowMs, settlements, rand, [...Object.values(this.dinoWorld), ...others], startOnly);
     if (dinos.length > 0 || nodes.length > 0) this.schedulePersist();
     return { dinos, nodes };
   }
@@ -621,8 +628,8 @@ export class PersistentWorldStore {
   /** Angekommene Jagden abschließen (Sieg = Dino neu setzen). Gibt die geänderten Dinos zurück. */
   settleDinoWorld(nowMs: number, rand: () => number = Math.random): WorldDinoDTO[] {
     const settlements = Array.from(this.settlements.values()).map((s) => ({ tileX: Number(s.tileX) || 0, tileY: Number(s.tileY) || 0 }));
-    const nodesAndBosses = [...Object.values(this.nodeWorld), ...Object.values(this.bossWorld.bosses)];
-    const changed = settleDinos(this.dinoWorld, nowMs, settlements, rand, nodesAndBosses, this.spawnAllowed);
+    const others = [...Object.values(this.nodeWorld), ...Object.values(this.bossWorld.bosses), ...this.fireRain.chunks];
+    const changed = settleDinos(this.dinoWorld, nowMs, settlements, rand, others, this.spawnAllowed);
     if (changed.length > 0) this.schedulePersist();
     return changed;
   }
@@ -655,9 +662,40 @@ export class PersistentWorldStore {
     const changed = resolveNodeArrivals(this.nodeWorld, nowMs, settlements, rand, {
       get: (uid) => this.getEconomyLedger(uid),
       put: (uid, ledger) => this.setEconomyLedger(uid, ledger),
-    }, Object.values(this.dinoWorld), this.spawnAllowed);
+    }, [...Object.values(this.dinoWorld), ...this.fireRain.chunks], this.spawnAllowed);
     if (changed.length > 0) this.schedulePersist();
     return changed;
+  }
+
+  /**
+   * Zeitplan des Glutregens. Schalter: FIRE_RAIN=off schaltet ihn ab (null), FIRE_RAIN=now lässt es zum Testen ab dem
+   * Serverstart ohne Pause regnen (im Livebetrieb ohne Wirkung).
+   */
+  fireRainWindow(nowMs: number): FireRainWindow | null {
+    if (process.env.FIRE_RAIN === 'off') return null;
+    const testing = process.env.FIRE_RAIN === 'now' && process.env.NODE_ENV !== 'production';
+    return testing ? testFireRainWindow(this.testStartedAt, nowMs) : fireRainWindow(nowMs);
+  }
+
+  /** Lässt zum Beginn eines Glutregens Brocken fallen und räumt abgelaufene weg. true = gerade hat ein neuer Regen begonnen. */
+  settleFireRainWorld(nowMs: number, rand: () => number = Math.random): boolean {
+    const { started, changed } = settleFireRain(this.fireRain, this.fireRainWindow(nowMs), nowMs, (startsAt) => {
+      const sites = [
+        ...this.settlements.values(),
+        ...Array.from(this.alliances.values()).flatMap((a) => [a.hq, a.hq2, a.nest, ...(a.totems ?? [])].flatMap((x) => (x ? [x] : []))),
+        ...this.allianceNodes.values(),
+      ].map((s) => ({ tileX: Number(s.tileX) || 0, tileY: Number(s.tileY) || 0 }));
+      const others = [...Object.values(this.dinoWorld), ...Object.values(this.bossWorld.bosses), ...this.fireRain.chunks];
+      const obstacles = buildNodeExclusions(this.nodeWorld, '', sites, others);
+      return placeFireChunks(startsAt, fireChunkCount(this.activePlayers(nowMs)), obstacles, rand, this.spawnAllowed);
+    });
+    if (changed) this.schedulePersist();
+    return started;
+  }
+
+  /** Spieler, die in den letzten 7 Tagen da waren. Testbots speichern keinen Spielstand und zählen deshalb nicht mit. */
+  private activePlayers(nowMs: number): number {
+    return countActivePlayers(Array.from(this.playerSaves.values(), (s) => s.updatedAt), nowMs);
   }
 
   upsertDynamicSpawn(dto: WorldDynamicSpawnDTO): void {
@@ -682,7 +720,7 @@ export class PersistentWorldStore {
     const testMinutes = Number(process.env.VOLCANO_BATTLE_MINUTES) || 0;
     const openNow = process.env.VOLCANO_BATTLE_NOW === 'true';
     const w = testMinutes > 0
-      ? testVolcanoWindow(this.volcanoTestStartedAt, testMinutes, nowMs)
+      ? testVolcanoWindow(this.testStartedAt, testMinutes, nowMs)
       : openNow
       ? { cycleNumber: 1, phase: 'battle' as const, cycleStartedAt: nowMs, battleEndsAt: nowMs + VOLCANO_BATTLE_DURATION_MS, nextBattleStartAt: nowMs + VOLCANO_CYCLE_INTERVAL_MS }
       : volcanoWindow(this.bossWorld.startedAt, nowMs);

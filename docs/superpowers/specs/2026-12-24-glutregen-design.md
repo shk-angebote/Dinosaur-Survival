@@ -86,7 +86,7 @@ Marsch 1:08 · Bergung 2:00 · du darfst noch 2 holen
 - Zähler für 3 Brocken je Regen und 3 Asche je Tag im Wirtschaftsbuch. Der Asche-Zähler ist getrennt von dem der Expeditionen.
 - Ein geborgener Brocken zählt als Sammelauftrag für die Wochenziele. Tempo-Items wirken auf Hin- und Rückweg.
 - Im Fenster kein Stufen-Bonus und kein Rückruf-Knopf, weil der Server beides beim Sammeln nicht kennt.
-- Testbots lassen die Brocken liegen und zählen nicht als aktive Spieler (heute zählen sie beim Wachsen der Welt mit). Neue Dörfer entstehen nicht auf einem Brocken.
+- Testbots lassen die Brocken liegen und zählen nicht als aktive Spieler: Gezählt werden gespeicherte Spielstände, und die legt nur der Browser an. (Berichtigt am 24.12.2026. Hier stand, die Bots zählten beim Wachsen der Welt mit. Das stimmt nicht.) Neue Dörfer entstehen nicht auf einem Brocken.
 - Schalter `FIRE_RAIN=now` (nur lokal: es regnet sofort) und `FIRE_RAIN=off` (Notaus).
 - Tests für Regeln und Serverlogik, Texte in allen 8 Sprachen, `docs/api.md`, Patchnote.
 
