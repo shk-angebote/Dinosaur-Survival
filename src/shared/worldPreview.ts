@@ -4,6 +4,7 @@
  * die die 3D-Weltkarte zeichnet. Es gibt nichts Eigenes: keine eigene Siedlung, keine Märsche, keine Geister.
  */
 import type { WorldMapEntitiesPayload } from '../worldmap3d.ts';
+import { visibleFireChunks, type FireRainDTO } from './fireRain.ts';
 import { fireLordMarchSkin, fireLordSettlementSkin } from './volcanoLord.ts';
 
 const GRID = 1200;
@@ -22,6 +23,7 @@ export interface PreviewSnapshot {
   dynamicSpawns?: Loose[];
   nodeOccupants?: Loose[];
   marches?: Loose[];
+  fireRain?: Loose;
 }
 
 export interface PreviewZones {
@@ -36,6 +38,10 @@ export interface PreviewOptions {
   /** Farbe eines Dinos nach Art (Anzeige); ohne Angabe eine Standardfarbe. */
   accentOf?: (speciesId: string) => string | undefined;
 }
+
+/** Glutbrocken als Punkte der Karte, auch für die eigene Welt. */
+export const fireChunkItems = (rain: FireRainDTO | null | undefined, now: number) =>
+  visibleFireChunks(rain, now).map((c) => ({ id: c.id, wx: (c.xPct / 100) * GRID, wy: (c.yPct / 100) * GRID, taken: Boolean(c.takenUntil) }));
 
 export function buildPreviewPayload(snap: PreviewSnapshot | null | undefined, zones: PreviewZones | null | undefined, now: number, opts: PreviewOptions = {}): WorldMapEntitiesPayload {
   const settlements: WorldMapEntitiesPayload['settlements'] = [];
@@ -130,10 +136,12 @@ export function buildPreviewPayload(snap: PreviewSnapshot | null | undefined, zo
     });
   }
 
+  const rain = Array.isArray(snap?.fireRain?.chunks) ? (snap.fireRain as unknown as FireRainDTO) : null;
   const payload: WorldMapEntitiesPayload = {
     settlements,
     nodes,
     dinos,
+    fireChunks: fireChunkItems(rain, now),
     teleportGhost: { active: false, anchorX: 0, anchorY: 0, valid: false },
     allianceStructures,
     allianceNodes,

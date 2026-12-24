@@ -28,7 +28,8 @@ import { CONSTRUCTION_WORK, advanceConstruction, buildersInside, builderReservat
 import { isAdjacentToAlliance, structureHpMax, structureHpNow } from '../shared/structureSiege';
 import { checkAllianceField, fogHalfSize, isPointOpen, isZoneOpen, zoneOfArea } from '../shared/worldZones';
 import { fetchWorldZones, fetchWorldPreviewData } from '../services/gameApiClient';
-import { buildPreviewPayload } from '../shared/worldPreview';
+import { buildPreviewPayload, fireChunkItems } from '../shared/worldPreview';
+import { isFireChunkId } from '../shared/fireRain';
 import { CAVE_AREAS } from '../shared/caveSpots';
 import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
 import { allianceEconomyBonusFor } from '../shared/allianceEconomy';
@@ -1604,6 +1605,7 @@ export function initGameRuntime(hooks = {}) {
           marches: [],
           nodeOccupants: [],
           dynamicSpawns: [],
+          fireRain: null,
           volcano: null,
           alliances: [],
           allianceNodes: [],
@@ -3284,6 +3286,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           state.serverGathers = {};
           for (const g of Array.isArray(resp.world.gathers) ? resp.world.gathers : []) state.serverGathers[g.id] = g;
           state.serverGathersKnown = true;
+          // Glutregen: geholte Brocken in diesem Regen und Vulkanasche heute
+          state.fireRainTally = resp.world.fireRain || null;
           return true;
         }
 
@@ -17278,13 +17282,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         function selectWorldNodePreview(nodeId) {
-          const info = getWorldNodeInfo(nodeId);
-          if (!info) return;
+          if (!getWorldNodeInfo(nodeId) && !isFireChunkId(nodeId)) return;
           clearEmptyTileSelection();
           selectedWorldNodePreviewId = nodeId;
           renderWorldNodePreviewPopup();
-          document.querySelectorAll('.wm-node.is-resource[data-wm-node]').forEach((el) => {
-            el.classList.toggle('is-preview-selected', el.getAttribute('data-wm-node') === String(nodeId));
+          document.querySelectorAll('.wm-node.is-resource').forEach((el) => {
+            el.classList.toggle('is-preview-selected', (el.dataset.wmNode || el.dataset.wmFireChunk) === String(nodeId));
           });
         }
 
@@ -18052,6 +18055,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             settlements,
             nodes,
             dinos,
+            fireChunks: fireChunkItems(mpWorld.fireRain, now),
             volcano: {
               phase: volcanoState.phase,
               holderStatus: getVolcanoHolderStatus(volcanoState)
@@ -18326,6 +18330,25 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     }</span>
                   </div>
                   ${progHtml}
+                </div>
+              </button>
+            `;
+          }
+
+          const fireChunks = fireChunkItems(mpWorld.fireRain, now);
+          for (const c of fireChunks) {
+            const march = getActiveMarchForNode(c.id);
+            const label = march ? (march.phase === 'marching_out' ? 'Hinmarsch' : 'Bergung') : c.taken ? 'Vergeben' : 'Glutbrocken';
+            markersHtml += `
+              <button
+                class="wm-node is-resource is-fire-chunk ${march ? 'active-gather' : c.taken ? 'is-taken' : ''} ${selectedWorldNodePreviewId === c.id ? 'is-preview-selected' : ''}"
+                data-wm-fire-chunk="${c.id}"
+                data-wx="${c.wx.toFixed(2)}"
+                data-wy="${c.wy.toFixed(2)}"
+                data-y-off="12"
+              >
+                <div class="wm-caption">
+                  <div class="wm-cap-row"><span class="wm-cap-dot"></span><span class="wm-cap-name">${label}</span></div>
                 </div>
               </button>
             `;
@@ -18624,6 +18647,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const dState = getWorldDinoState(dDef.id);
             const col = dState.respawnAt > now ? '#57534e' : '#f87171';
             miniHtml += `<circle cx="${(dState.xPct * 1.2).toFixed(1)}" cy="${(dState.yPct * 1.2).toFixed(1)}" r="1.85" fill="${col}" />`;
+          }
+          for (const c of fireChunks) {
+            miniHtml += `<circle cx="${(c.wx * mScale).toFixed(1)}" cy="${(c.wy * mScale).toFixed(1)}" r="2.2" ${c.taken ? 'fill="#57534e"' : 'fill="#fb923c" stroke="#fff7ed" stroke-width="0.6"'} />`;
           }
           for (const pl of mpWorld.settlements || []) {
             if (ownUid && pl.uid === ownUid) continue;
@@ -24880,6 +24906,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   } else {
                     selectWorldNodePreview(pick.id);
                   }
+                } else if (pick.kind === 'fire_chunk') {
+                  selectWorldNodePreview(pick.id);
                 } else if (pick.kind === 'dino') {
                   clearWorldNodePreview();
                   if (getBossViews().some((b) => b.id === String(pick.id))) openWorldBossSheet(pick.id);
@@ -24990,6 +25018,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               } else {
                 selectWorldNodePreview(clickedNodeId);
               }
+              return;
+            }
+            const fireChunkBtn = e.target.closest('[data-wm-fire-chunk]');
+            if (fireChunkBtn) {
+              SoundFX.play('tap');
+              selectWorldNodePreview(fireChunkBtn.dataset.wmFireChunk);
               return;
             }
             const nestBtn = e.target.closest('[data-wm-nest]');
@@ -26789,11 +26823,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               renderWorldChatUI();
               renderProfileHud();
             },
-            onWorldUpdate: ({ settlements, marches, nodeOccupants, dynamicSpawns, volcano, nests, alliances, allianceNodes, onlinePlayers }) => {
+            onWorldUpdate: ({ settlements, marches, nodeOccupants, dynamicSpawns, fireRain, volcano, nests, alliances, allianceNodes, onlinePlayers }) => {
               mpWorld.settlements = settlements || [];
               mpWorld.marches = marches || [];
               mpWorld.nodeOccupants = nodeOccupants || [];
               mpWorld.dynamicSpawns = dynamicSpawns || [];
+              mpWorld.fireRain = fireRain || null;
               if (Array.isArray(alliances)) {
                 mpWorld.alliances = alliances;
               }

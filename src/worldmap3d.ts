@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import { biomeAt, groundColorAt, hiddenPlants, scatterWorldPlants, type Biome, type WorldPlant } from './worldBiomes';
 import { buildLandscape, createGroundGeometry, createVolcanoSmoke, isWater, paintWater } from './worldLandscape';
 import { createZoneOverlay } from './worldZonesOverlay';
+import { createFireChunkLayer } from './fireChunk3d';
 import { ZONE_HALF_SIZE, type ZoneId } from './shared/worldZones';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
@@ -156,10 +157,19 @@ export interface WorldMapMarchItem {
   marchSkinId?: string;
 }
 
+/** Glutbrocken: `taken` = schon ein Trupp unterwegs. */
+export interface WorldMapFireChunkItem {
+  id: string;
+  wx: number;
+  wy: number;
+  taken: boolean;
+}
+
 export interface WorldMapEntitiesPayload {
   settlements: WorldMapSettlementItem[];
   nodes: WorldMapNodeItem[];
   dinos: WorldMapDinoItem[];
+  fireChunks?: WorldMapFireChunkItem[];
   teleportGhost: WorldMapTeleportGhostState;
   volcano?: WorldMapVolcanoState;
   allianceStructures?: WorldMapAllianceStructureItem[];
@@ -171,7 +181,7 @@ export interface WorldMapEntitiesPayload {
 }
 
 export interface WorldMapPickResult {
-  kind: 'home' | 'player' | 'node' | 'dino' | 'volcano' | 'alliance_node' | 'alliance_hq' | 'alliance_totem' | 'alliance_nest';
+  kind: 'home' | 'player' | 'node' | 'dino' | 'fire_chunk' | 'volcano' | 'alliance_node' | 'alliance_hq' | 'alliance_totem' | 'alliance_nest';
   id: string;
 }
 
@@ -2003,6 +2013,7 @@ class WorldMap3DController implements WorldMap3DAPI {
   private allianceStructureEntries = new Map<string, AllianceStructureEntry>();
   private allianceNodeEntries = new Map<string, AllianceNodeEntry>();
   private marchPackEntries = new Map<string, MarchRaptorPackEntry>();
+  private fireChunkLayer: ReturnType<typeof createFireChunkLayer> | null = null;
   private hitMeshes: THREE.Mesh[] = [];
 
   private initialized = false;
@@ -2083,6 +2094,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       this.maxAniso = maxAniso;
       const mats = createWorldMaterials(maxAniso);
       this.mats = mats;
+      this.fireChunkLayer = createFireChunkLayer(scene, mats.shadowDisc, mats.hitMat);
 
       this.buildContinentTerrain(scene, mats, maxAniso);
       this.buildVolcanicLandmarks(scene, mats);
@@ -2957,6 +2969,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       const s = settle * (entry.renderMode === 'icy_dragon_glb' ? 1.32 : 1.48);
       entry.root.scale.set(s, s, s);
     }
+    this.fireChunkLayer?.setScale(settle * 1.7);
   }
 
   private updateCameraTransform(): void {
@@ -3014,12 +3027,13 @@ class WorldMap3DController implements WorldMap3DAPI {
     }
   }
 
-  /** Bäume und Büsche rund um Siedlungen, Sammelstellen und Dinos ausblenden, damit man sie sieht. */
+  /** Bäume und Büsche rund um Siedlungen, Sammelstellen, Dinos und Glutbrocken ausblenden, damit man sie sieht. */
   private updateClearings(payload: WorldMapEntitiesPayload): void {
     const spots = [
       ...payload.settlements.map((s) => ({ x: s.wx, y: s.wy, r: 30 })),
       ...payload.nodes.map((n) => ({ x: n.wx, y: n.wy, r: 14 })),
-      ...payload.dinos.map((d) => ({ x: d.wx, y: d.wy, r: 14 }))
+      ...payload.dinos.map((d) => ({ x: d.wx, y: d.wy, r: 14 })),
+      ...(payload.fireChunks || []).map((c) => ({ x: c.wx, y: c.wy, r: 14 }))
     ];
     const key = spots.map((s) => `${Math.round(s.x)},${Math.round(s.y)}`).join(';');
     if (key === this.clearingKey) return;
@@ -3410,6 +3424,9 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
     }
 
+    // 7b. Glutbrocken
+    this.fireChunkLayer?.sync((payload.fireChunks || []).map((c) => ({ id: c.id, x: c.wx - HALF_WORLD, z: c.wy - HALF_WORLD, taken: c.taken })));
+
     // 8. Sync 15×15 Alliance Build Ghost Preview (HQ / Totem)
     if (this.aliGhostGroup && this.aliGhostFillMat && this.aliGhostBorderMat && this.aliGhostPillarMat) {
       const ag = payload.allianceBuildGhost;
@@ -3487,6 +3504,7 @@ class WorldMap3DController implements WorldMap3DAPI {
     for (const e of this.allianceNodeEntries.values()) this.hitMeshes.push(e.hitMesh);
     for (const e of this.nodeEntries.values()) if (e.hitMesh.visible) this.hitMeshes.push(e.hitMesh);
     for (const e of this.dinoEntries.values()) if (e.hitMesh.visible) this.hitMeshes.push(e.hitMesh);
+    this.hitMeshes.push(...(this.fireChunkLayer?.hitMeshes() ?? []));
     if (this.volcanoHitMesh) this.hitMeshes.push(this.volcanoHitMesh);
 
     this.applyEntityScales();
@@ -3801,6 +3819,7 @@ class WorldMap3DController implements WorldMap3DAPI {
       an.crystalMesh.rotation.y = t * 1.35;
       an.crystalMesh.position.y = 1.98 + Math.sin(t * 2.1) * 0.1;
     }
+    this.fireChunkLayer?.update(now, this.camera);
 
     // Pulsing central volcanic caldera magma glow, roaring Citadel flames, lava falls & erupting embers
     const isBattle = this.volcanoPhase === 'battle';

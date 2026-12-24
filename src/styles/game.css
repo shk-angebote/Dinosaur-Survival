@@ -1478,6 +1478,35 @@
         color: #dfd6cb;
       }
 
+      /* Glutbrocken: Name immer sichtbar, vergebene grau */
+      .wm-node.is-resource.is-fire-chunk {
+        --node-accent: #fb923c;
+      }
+
+      .wm-node.is-resource.is-fire-chunk .wm-caption {
+        opacity: 1;
+        pointer-events: auto;
+        transform: none;
+        border-color: rgba(251, 146, 60, 0.75);
+      }
+
+      .wm-node.is-resource.is-fire-chunk .wm-cap-name {
+        font-weight: 700;
+        color: #fed7aa;
+      }
+
+      .wm-node.is-resource.is-fire-chunk.is-taken {
+        --node-accent: #a8a29e;
+      }
+
+      .wm-node.is-resource.is-fire-chunk.is-taken .wm-caption {
+        border-color: rgba(168, 162, 158, 0.45);
+      }
+
+      .wm-node.is-resource.is-fire-chunk.is-taken .wm-cap-name {
+        color: #a8a29e;
+      }
+
       .wm-cap-gather-btn {
         display: inline-flex;
         align-items: center;
