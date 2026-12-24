@@ -110,3 +110,7 @@ export interface FireChunkDTO {
 export interface FireRainDTO extends FireRainWindow {
   chunks: FireChunkDTO[];
 }
+
+/** Was noch auf der Karte liegt: freie Brocken bis zum Ende des Regens, vergebene, bis der Trupp aufgeladen hat. */
+export const visibleFireChunks = (rain: FireRainDTO | null | undefined, nowMs: number): FireChunkDTO[] =>
+  rain ? rain.chunks.filter((c) => nowMs < (c.takenUntil ?? rain.endsAt)) : [];
