@@ -54,7 +54,7 @@ test('Nur im Testbetrieb, nur bekannte Angebote, nichts bei Ablehnung', () => {
   const l = ledger();
   assert.equal(buy(l, 'starter_ember_spark', {}).response.code, 'shop_unavailable');
   assert.equal(buy(l, 'gibtsnicht').response.code, 'invalid_offer');
-  assert.equal(buy(l, '__proto__').response.code, 'invalid_offer');
+  assert.equal(buy(l, '__proto__').response.code, 'invalid_id');
   assert.equal(l.sapphires, 25);
   const bare = ledger();
   delete bare.inventory;
