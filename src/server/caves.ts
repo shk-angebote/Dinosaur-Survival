@@ -92,22 +92,21 @@ function startFight(world: CaveWorld, window: CaveWindow, nowMs: number, guardia
 
 /** Auswertung: Die Zeiten stehen fest, die Sieger bekommen ihre Höhle, alle Besatzungen gehen heim. */
 function finishFight(world: CaveWorld, nowMs: number, allianceOf: AllianceOf): CaveEvent {
-  const endsAt = Math.min(nowMs, world.endsAt);
   const caves = Object.values(world.caves);
   const claims = caves.flatMap((c) =>
-    holdStandings(c, endsAt).map((s) => ({ caveId: c.id, allianceId: s.key.slice(2), ms: s.ms, inside: s.key === c.holderSide })));
+    holdStandings(c, nowMs).map((s) => ({ caveId: c.id, allianceId: s.key.slice(2), ms: s.ms, inside: s.key === c.holderSide })));
   const awarded = awardCaves(claims.filter((c) => allianceOf(c.allianceId)), (id) => caveLimit(world.previousOwners, id));
   const won: Extract<CaveEvent, { type: 'result' }>['won'] = [];
   for (const c of caves) {
     const claim = awarded.get(c.id);
-    creditHold(c, endsAt);
+    creditHold(c, nowMs);
     Object.assign(c, guardians(world.guardianPower), { phase: 'peace', owner: null, updatedAt: nowMs });
     if (!claim) continue;
     const { allianceId, ms } = claim;
     c.owner = { allianceId, ms, members: (allianceOf(allianceId)?.members ?? []).map((m) => m.uid) };
     won.push({ caveId: c.id, allianceId, ms });
   }
-  Object.assign(world, { fighting: false, endsAt });
+  world.fighting = false;
   return { type: 'result', won };
 }
 

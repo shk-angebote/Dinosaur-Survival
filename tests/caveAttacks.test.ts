@@ -152,6 +152,19 @@ test('Abgewehrt: Die Besatzung bleibt, ihre Verwundeten kommen ins Krankenzelt, 
   }
 });
 
+test('Mehrere Kämpfe, bevor sich das Spiel meldet: Jeder Verlust zählt einzeln, und keiner sieht nach Vulkan aus', () => {
+  const w = caveFight();
+  w.hold('cave_west', { a1: 300 });
+  const before = w.inside().a1;
+  for (const at of [NOW + 5 * MIN, NOW + 10 * MIN]) w.tick(w.sent('b1', 'cave_west', 100, at).arrivesAt);
+  const modes = (uid: string) => w.pendingOf(uid).map((p: any) => p[0]);
+  assert.deepEqual(modes('a1'), ['capacity', 'infirmary', 'infirmary']);
+  assert.deepEqual(modes('b1'), ['split', 'split']);
+  const [, first, second] = w.pendingOf('a1');
+  assert.equal(w.inside().a1, before - first[1] - second[1]);
+  for (const uid of ['a1', 'b1']) for (const e of w.ledgers.get(uid).troops.pending) assert.match(e.id, /^pvp_/);
+});
+
 // ---- Nachfüllen ------------------------------------------------------------------------------------------------
 
 test('Nachfüllen: kein Kampf, keine Verluste, kein Bericht, und der Feuerring brennt weiter', () => {

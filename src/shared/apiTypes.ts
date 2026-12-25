@@ -1441,7 +1441,6 @@ export interface RankingsResponse {
   lists: Record<RankingKey, RankingListDTO>;
 }
 
-/** Ein Dinonest beim Vulkan (docs/vulkan.md). */
 /** Freitagskampf um die Dino-Höhlen (docs/api.md). */
 export interface CavesDTO {
   /** Zeitpunkt, zu dem die Besetzungszeiten gerechnet sind. */
@@ -1471,6 +1470,7 @@ export interface CaveDTO {
   owner: { allianceId: string; tag: string; name: string; ms: number } | null;
 }
 
+/** Ein Dinonest beim Vulkan (docs/vulkan.md). */
 export interface NestDTO {
   id: string;
   name: string;

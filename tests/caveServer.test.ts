@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { caveEventTexts } from '../src/server/caveReports.ts';
+import { CAVE_BATTLE } from '../src/shared/caveBattle.ts';
+import { CAVE_SPOTS } from '../src/shared/caveSpots.ts';
+import { tm } from '../src/shared/mailI18n.ts';
 import { assertTranslated } from './fixtures/caveFight.ts';
 
 const MIN = 60_000;
@@ -40,6 +43,12 @@ test('Alle Meldungen sind übersetzt und passen in den Chat', () => {
   for (const text of texts) {
     assertTranslated(text);
     assert.ok(text.length <= 280, text);
+  }
+});
+
+test('Eingesetzte Namen sind selbst übersetzt: Höhlen, Wächter und Absender', () => {
+  for (const name of [...CAVE_SPOTS.map((s) => s.name), CAVE_BATTLE.guardian.name, 'Höhlen-Wache']) {
+    for (const lang of ['en', 'tr', 'fr', 'pl', 'nl', 'ko', 'zh'] as const) assert.notEqual(tm(name, lang), name, `${name} (${lang})`);
   }
 });
 
