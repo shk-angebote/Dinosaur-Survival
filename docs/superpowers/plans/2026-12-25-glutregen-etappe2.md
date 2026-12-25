@@ -39,33 +39,33 @@
 - `fireLoot(stonePerHour, ashLeft, nameOf): { sure: string; luck: string }`; `fireReturnText(stone, items, nameOf): string`
 - `smallestSquad(troops: Record<string, number>, freeHeroIds: string[]): { heroIds: string[]; troops: Record<string, number> }` (Helden schwächster zuerst)
 - `fireRainBar(rain, tally, nowMs, home): { left: string; count: string; next: 'button' | 'none_free' | 'limit' } | null`
-- [ ] Tests zu jeder Funktion, Grenzen auf die Millisekunde, dann umsetzen.
+- [x] Tests zu jeder Funktion, Grenzen auf die Millisekunde, dann umsetzen.
 
 ### Task 2: Daten bis ins Spiel
 **Files:** `src/multiplayerBridge.ts` (Feld `fireRain`, `world:init`, REST-Start, `world:fire_rain`, `world:fire_chunk`), `src/hooks/useMultiplayer.ts`, `src/game/gameRuntime.js` (`mpWorld.fireRain`, Zähler aus `resp.world.fireRain` als `state.fireRainTally`).
-- [ ] Fehlt `fireRain` im Weltstand, wird der alte Wert gelöscht.
-- [ ] Prüfung im Browser: `window.DinoMultiplayer.getWorldData().fireRain`.
+- [x] Fehlt `fireRain` im Weltstand, wird der alte Wert gelöscht.
+- [x] Prüfung im Browser: `window.DinoMultiplayer.getWorldData().fireRain`.
 
 ### Task 3: Brocken auf der Karte
 **Files:** `src/fireChunk3d.ts` (neu), `src/worldmap3d.ts` (`WorldMapEntitiesPayload.fireChunks?: { id, wx, wy, taken }[]`, Treffer-Art `fire_chunk`), `src/shared/worldPreview.ts`, `src/game/gameRuntime.js` (Marker, Übersichtskarte, 3D-Abgleich), `src/styles/game.css`. Test `tests/fireChunk3d.test.ts`, `tests/worldPreview.test.ts`.
 **Produces:** `fireChunkFall(ageMs): { height: number; back: number; impact: number | null }` (Höhe 1 → 0 beschleunigt, Einschlagring 0 → 1), `createFireChunkLayer(scene, mats)` mit `sync(items)`, `update(t, camera)`, `scale(s)`, `hitMeshes()`.
-- [ ] Freier Brocken: dunkler Fels, glühende Risse, Schein am Boden. Vergeben: erkaltet, ohne Schein, Punkt auf der Übersichtskarte grau.
-- [ ] Bäume weichen wie bei Sammelstellen (`updateClearings`).
+- [x] Freier Brocken: dunkler Fels, glühende Risse, Schein am Boden. Vergeben: erkaltet, ohne Schein, Punkt auf der Übersichtskarte grau.
+- [x] Bäume weichen wie bei Sammelstellen (`updateClearings`).
 
 ### Task 4: Leiste, Fenster, Trupp
 **Files:** `src/game/gameShellMarkup.ts` (`#wmFireRainBar`), `src/game/gameRuntime.js`, `src/styles/game.css`.
-- [ ] Truppprüfung und Truppauswahl aus `launchWorldMarch` und `renderWorldNodeSheet` als Hilfsfunktionen herausziehen (Verhalten unverändert), für Brocken wiederverwenden.
-- [ ] Leiste, Fenster, „Trupp wählen“, „Direkt starten“, Marschkarte ohne Stufe und Rückruf, Meldung bei der Rückkehr.
-- [ ] Im Ansehen-Modus ist die Leiste weg.
+- [x] Truppprüfung und Truppauswahl aus `launchWorldMarch` und `renderWorldNodeSheet` als Hilfsfunktionen herausziehen (Verhalten unverändert), für Brocken wiederverwenden.
+- [x] Leiste, Fenster, „Trupp wählen“, „Direkt starten“, Marschkarte ohne Stufe und Rückruf, Meldung bei der Rückkehr.
+- [x] Im Ansehen-Modus ist die Leiste weg.
 
 ### Task 5: Kalender und Startnachricht
 **Files:** `src/shared/eventCalendar.ts` (Art `fire_rain`), `src/components/EventCalendarView.tsx`, `src/components/VolcanoStatusWidget.tsx`, `src/server/fireRain.ts` (`fireRainStartMessage(freeChunks): string`), `server.ts`. Tests `tests/eventCalendar.test.ts`, `tests/fireRainServer.test.ts`.
-- [ ] „Glutregen läuft“ mit Restzeit, „Nächster Glutregen“ mit Uhrzeit, nichts bei fehlenden Daten.
-- [ ] Nachricht genau einmal je Regen, nicht nach einem Neustart mitten im Regen.
+- [x] „Glutregen läuft“ mit Restzeit, „Nächster Glutregen“ mit Uhrzeit, nichts bei fehlenden Daten.
+- [x] Nachricht genau einmal je Regen, nicht nach einem Neustart mitten im Regen.
 
 ### Task 6: Übersetzungen, Patchnote, Doku
 **Files:** `src/shared/uiTextWorld.ts`, `uiTextGameAlliance.ts`, `uiTextServer.ts`, `patchnotes/0.11.0.json`, `docs/api.md`.
 
 ### Task 7: Anspielen und Abschluss
-- [ ] Eigener Testserver mit `FIRE_RAIN=now`: Handy- und Desktop-Größe, alle Punkte aus „Review Focus“, dazu ein zweiter Spieler.
-- [ ] Gegenprobe mit absichtlichen Fehlern, `npm run lint`, `npm test`, eigene Durchsicht des ganzen Unterschieds, Commit.
+- [x] Eigener Testserver mit `FIRE_RAIN=now`: Handy- und Desktop-Größe, alle Punkte aus „Review Focus“, dazu ein zweiter Spieler.
+- [x] Gegenprobe mit absichtlichen Fehlern, `npm run lint`, `npm test`, eigene Durchsicht des ganzen Unterschieds, Commit.
