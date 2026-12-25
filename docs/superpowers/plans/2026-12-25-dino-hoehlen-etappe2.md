@@ -37,40 +37,38 @@
 - `caveRefusal(who: { allianceId?: string | null; bonfire: number; held: number; own: boolean; previousOwners: readonly string[] }): { code: 'no_alliance' | 'bonfire' | 'cave_limit'; error: string } | null` (die drei Sätze aus `caveCheck`, dort benutzt).
 - `PvpOwnAttackDTO.cave?: { caveId: string; back: boolean }` (`back` = `status === 'returning'`).
 - `caveRallyMail(rally, uid, fight, caveName, atMs)`: jeder Mitkämpfer bekommt Kampfkraft der Rallye, Kampfkraft des Gegners und eigene Verluste. Verstärkung per Rallye, die nicht ganz passt: `caveRestMail` wie beim einzelnen Trupp.
-- [ ] Tests zuerst: jede Ablehnung und keine; eigener Marsch hin und zurück; Rallye gewonnen, verloren, nachgefüllt mit Rest und ohne; ein Bericht je Mitkämpfer mit seinen eigenen Zahlen; alle Zeilen übersetzt.
-- [ ] Umsetzen, grün, Commit.
-
-**Stand 25.12.2026 (Pause wegen Nutzungslimit):** Fertig sind `caveRefusal`, das Kennzeichen am eigenen Marsch und aus Task 2 der Teil in `pvpMarches.ts`, mit Tests. Offen: `caveRallyMail` und die Restmeldung bei Verstärkung per Rallye. Im Spiel ist noch nichts zu sehen.
+- [x] Tests zuerst: jede Ablehnung und keine; eigener Marsch hin und zurück; Rallye gewonnen, verloren, nachgefüllt mit Rest und ohne; ein Bericht je Mitkämpfer mit seinen eigenen Zahlen; alle Zeilen übersetzt.
+- [x] Umsetzen, grün, Commit.
 
 ### Task 2: Höhlen-Stand im Browser
 **Files:** `src/multiplayerBridge.ts`, `src/services/gameApiClient.ts` (`postCaveAttack`, `garrisons` in `getPvpOverview`), `src/hooks/useMultiplayer.ts`, `src/shared/pvpMarches.ts`, `src/game/worldHuntAndCombat.js`, `src/game/gameRuntime.js` (`refreshPvp`, `onWorldUpdate`); Tests `pvpMarches`, `rallyHeroDeploy`.
 **Produces:** `mpWorld.caves: CavesDTO | null`, `state.caveGarrisons: Record<caveId, { heroIds, troops }>` (zählt als unterwegs), `PvpMarch.cave?: { caveId, back }`, `refreshPvpSoon()`.
-- [ ] Tests zuerst: Ein Höhlen-Marsch kehrt nur um, wenn der Server es sagt, und bleibt bis dahin bestehen; Besatzung in der Höhle zählt bei Soldaten und Helden; fehlt der Eintrag, sind sie frei.
-- [ ] Umsetzen, grün, Commit.
+- [x] Tests zuerst: Ein Höhlen-Marsch kehrt nur um, wenn der Server es sagt, und bleibt bis dahin bestehen; Besatzung in der Höhle zählt bei Soldaten und Helden; fehlt der Eintrag, sind sie frei.
+- [x] Umsetzen, grün, Commit.
 
 ### Task 3: Anzeige-Regeln `src/game/caveView.ts` (Test `tests/caveView.test.ts`)
 **Produces:** `caveStandings(cave, caves, nowMs)`, `caveSign(cave, caves, myAllianceId, nowMs) → { meta, tone: 'free' | 'own' | 'enemy', fight }`, `caveCard(...)` (alles, was das Fenster braucht: Titel, Unterzeile, Besetzer, Besatzung, eigener Trupp, Zeiten, Grenze, Knöpfe oder Grund).
-- [ ] Tests zuerst: Zeit des Besetzers läuft weiter und stoppt am Ende; Reihenfolge; Wächter drin; eigene Höhle; Grenze 1 und 2; ohne Allianz; Signalfeuer 5; Kampf gerade vorbei; Besitzer mit und ohne nächsten Termin; niemand.
-- [ ] Umsetzen, grün, Commit.
+- [x] Tests zuerst: Zeit des Besetzers läuft weiter und stoppt am Ende; Reihenfolge; Wächter drin; eigene Höhle; Grenze 1 und 2; ohne Allianz; Signalfeuer 5; Kampf gerade vorbei; Besitzer mit und ohne nächsten Termin; niemand.
+- [x] Umsetzen, grün, Commit.
 
 ### Task 4: Schild und Antippen auf der Karte
 **Files:** `src/game/caveMarkup.ts` (`caveSignHtml`), `src/game/gameRuntime.js` (`renderWorldMap`, Klick auf Schild und Höhle), `src/worldmap3d.ts` (Trefferfläche, `caves` in den Kartendaten), `src/styles/game.css`; Test `caveMarkup`.
-- [ ] Umsetzen, im Browser bei 390 px ansehen (nah, weit, Nebel, Ansehen-Modus), Commit.
+- [x] Umsetzen, im Browser bei 390 px ansehen (nah, weit, Nebel, Ansehen-Modus), Commit.
 
 ### Task 5: Fenster mit Angriff und Verstärkung
 **Files:** `src/game/caveMarkup.ts` (`caveWindowHtml`, `caveActionsHtml`), `src/game/gameRuntime.js` (`openCaveSheet`, `renderCaveSheet`, `launchCaveAttack`), `src/game/gameRuntime.d.ts`, `src/components/GameShell.tsx`, `src/App.tsx`, `src/components/RallyTroopModal.tsx`.
 **Consumes:** `caveCard`, `caveTarget`, `postCaveAttack`. **Produces:** `launchCaveAttack(caveId, heroIds, troops): Promise<{ ok, message? }>`, Hook `onRequestCaveAttack(target, own)`, `RallyTroopModal` mit eigenem Titel je Ziel und `onConfirmAttack`, das warten darf.
-- [ ] Umsetzen: Feuerring-Frage, Ablehnung im Fenster, Marschkarte mit 🦴, Commit.
+- [x] Umsetzen: Feuerring-Frage, Ablehnung im Fenster, Marschkarte mit 🦴, Commit.
 
 ### Task 6: Allianz-Rallye
 **Files:** `src/components/RallyTroopModal.tsx`, `src/components/RallyPanel.tsx`, `src/components/RallyBattleReportModal.tsx`, `src/hooks/useAllianceRallies.ts`, `src/App.tsx`, `src/game/gameRuntime.js` (`applyRallyReturn`).
-- [ ] Ablehnung bei Start und Beitritt im Fenster, Höhlen-Bericht nur vom Server, Texte für „zu spät“, 🦴 in der Liste, richtige Marschzeit, Commit.
+- [x] Ablehnung bei Start und Beitritt im Fenster, Höhlen-Bericht nur vom Server, Texte für „zu spät“, 🦴 in der Liste, richtige Marschzeit, Commit.
 
 ### Task 7: Eventkalender und Texte
 **Files:** `src/shared/eventCalendar.ts`, `src/components/EventCalendarView.tsx`, `src/components/VolcanoStatusWidget.tsx`, `src/shared/uiTextCaves.ts`; Tests `eventCalendar`, `uiTexts`, `germanGuard`.
-- [ ] „Höhlenkampf“ läuft / nächster mit Countdown, alle neuen Texte in 8 Sprachen, Commit.
+- [x] „Höhlenkampf“ läuft / nächster mit Countdown, alle neuen Texte in 8 Sprachen, Commit.
 
 ### Task 8: Gegenprobe, Spieltest, Abschluss
-- [ ] Absichtliche Fehler in Regeln, Anzeige und Ergänzungen am Server: Jeder muss einen Test umwerfen.
-- [ ] Spieltest mit zwei Allianzen auf eigenem Testserver bei 390 px: Angriff, Sieg, Verstärkung, zweite Höhle abgelehnt, Rauswurf, Rallye, Kampfende, Besitzer, Neustart mit zwei Höhlen, Höhlen aus.
-- [ ] `npm run lint`, `npm test`, `npm run build`, `docs/api.md`, Entwurf auf „Etappe 2 fertig“, letzte Selbstprüfung des ganzen Unterschieds, Commit. Kein Push.
+- [x] Absichtliche Fehler in Regeln, Anzeige und Ergänzungen am Server: Jeder muss einen Test umwerfen.
+- [x] Spieltest mit zwei Allianzen auf eigenem Testserver bei 390 px: Angriff, Sieg, Verstärkung, zweite Höhle abgelehnt, Rauswurf, Rallye, Kampfende, Besitzer, Neustart mit zwei Höhlen, Höhlen aus.
+- [x] `npm run lint`, `npm test`, `npm run build`, `docs/api.md`, Entwurf auf „Etappe 2 fertig“, letzte Selbstprüfung des ganzen Unterschieds, Commit. Kein Push.
