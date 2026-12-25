@@ -14,7 +14,7 @@ const card = (over: Partial<CaveCard> = {}): CaveCard => ({
     who: '[GLU] Glutwächter', side: 'enemy', force: '5.800 von 20.000 Soldaten, Kampfkraft 265.000',
     standings: [{ who: '[GLU] Glutwächter', time: '8:10', side: 'enemy' }, { who: '[RAP] Raptorenzahn', time: '3:05', side: 'own' }],
   },
-  squad: '', lines: ['Eure Allianz darf heute eine Höhle gewinnen.'], action: 'attack', problem: '', ...over,
+  squad: '', lines: ['Eure Allianz darf heute eine Höhle gewinnen.'], action: 'attack', problem: '', open: false, ...over,
 });
 /** Sichtbare Texte; mit `fixed` nur die, die übersetzt werden. */
 const texts = (html: string, fixed = false): string[] => {

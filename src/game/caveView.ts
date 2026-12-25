@@ -4,7 +4,9 @@
  */
 import type { CaveDTO, CavesDTO } from '../shared/apiTypes.ts';
 import { CAVE_BATTLE, caveLimit, caveRefusal, holdClock } from '../shared/caveBattle.ts';
+import { CAVE_ENTRY } from '../shared/dinoCaves.ts';
 import { TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
+import { caveTheme } from './chamberView.ts';
 
 /** Wem etwas gehört, aus Sicht des Spielers. 'none' = niemandem, also den Wächtern. */
 export type CaveSide = 'own' | 'enemy' | 'none';
@@ -14,6 +16,8 @@ export interface CaveViewer {
   bonfire: number;
   /** Eigener Trupp in dieser Höhle. */
   squad: { heroIds: string[]; troops: Record<TroopType, number> } | null;
+  /** Darf der Spieler in die Kammern dieser Höhle? Das weiß nur der Server, null = noch nicht gefragt. */
+  access: boolean | null;
 }
 
 export interface CaveSign {
@@ -34,6 +38,8 @@ export interface CaveCard {
   action: 'attack' | 'reinforce' | null;
   /** Warum der Spieler im laufenden Kampf nicht angreifen kann, '' = es geht. */
   problem: string;
+  /** Der Spieler darf in die Kammern (src/game/chamberView.ts). */
+  open: boolean;
 }
 
 const sideOf = (allianceId: string | undefined, mine: string | null): CaveSide =>
@@ -81,9 +87,14 @@ export function caveCard(cave: CaveDTO, caves: CavesDTO, viewer: CaveViewer, now
   const mine = viewer.allianceId;
   const two = mine !== null && caveLimit(caves.previousOwners, mine) > 1;
   const { fight, nextStartsAt } = caves;
+  const theme = caveTheme(cave.id);
 
   if (!fight) {
-    const lines = [ownerLine(cave, nextStartsAt, sideOf(cave.owner?.allianceId, mine) === 'own')];
+    const own = sideOf(cave.owner?.allianceId, mine) === 'own';
+    const lines = [ownerLine(cave, nextStartsAt, own), theme];
+    const card = { id: cave.id, title: cave.name, sub: `[X: ${cave.x}, Y: ${cave.y}]`, fight: null, squad: '', lines, action: null, problem: '' };
+    if (own && viewer.access !== false) return { ...card, open: viewer.access === true };
+    lines.push(own ? CAVE_ENTRY.joinedLate : CAVE_ENTRY.notOwner);
     if (nextStartsAt !== null) lines.push(`Nächster Kampf in ${duration(Math.max(0, nextStartsAt - nowMs) / 1000)}`);
     lines.push(
       `Einmal in der Woche wird ${CAVE_BATTLE.durationMs / 60_000} Minuten lang um die vier Dino-Höhlen gekämpft. Wer eine Höhle am längsten besetzt, dem gehört sie bis zum nächsten Kampf.`,
@@ -94,7 +105,7 @@ export function caveCard(cave: CaveDTO, caves: CavesDTO, viewer: CaveViewer, now
         ? 'Eure Allianz darf im nächsten Kampf zwei Höhlen gewinnen, weil ihr schon eine gehört.'
         : 'Eure Allianz darf im nächsten Kampf eine Höhle gewinnen.');
     }
-    return { id: cave.id, title: cave.name, sub: `[X: ${cave.x}, Y: ${cave.y}]`, fight: null, squad: '', lines, action: null, problem: '' };
+    return { ...card, open: false };
   }
 
   const { holder } = cave;
@@ -117,7 +128,8 @@ export function caveCard(cave: CaveDTO, caves: CavesDTO, viewer: CaveViewer, now
     squad: !viewer.squad ? '' : soldiers > 0
       ? `Dein Trupp sitzt drin (${num(soldiers)} Soldaten) und kommt nach dem Kampf von selbst zurück.`
       : 'Dein Trupp sitzt drin und kommt nach dem Kampf von selbst zurück.',
-    lines: problem ? [] : [
+    lines: problem ? [theme] : [
+      theme,
       two
         ? 'Eure Allianz darf heute zwei Höhlen gewinnen, weil ihr letzte Woche eine gehört hat.'
         : 'Eure Allianz darf heute eine Höhle gewinnen.',
@@ -125,5 +137,6 @@ export function caveCard(cave: CaveDTO, caves: CavesDTO, viewer: CaveViewer, now
     ],
     action: problem ? null : side === 'own' ? 'reinforce' : 'attack',
     problem,
+    open: false,
   };
 }

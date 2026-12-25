@@ -5,11 +5,10 @@
 import { FIRE_RAIN, fireChunkStone, fireRainTally, type FireChunkDTO, type FireRainDTO } from '../shared/fireRain.ts';
 import { tm } from '../shared/mailI18n.ts';
 import { ASH_ITEM } from '../shared/volcanicAsh.ts';
+import { lootList, type NameOf } from './lootList.ts';
 
 type Rain = FireRainDTO | null | undefined;
 type Spot = { xPct: number; yPct: number };
-/** Name eines Gegenstands in der Sprache des Spielers. */
-type NameOf = (itemId: string) => string;
 
 /** Das Ende meldet der Server nicht, deshalb entscheidet die Uhr. */
 export const isFireRaining = (rain: Rain, nowMs: number): rain is FireRainDTO =>
@@ -48,9 +47,9 @@ export function fireChunkProblem(chunk: FireChunkDTO | undefined, chunksLeft: nu
 export const fireAshLeft = (tally: unknown, nowMs: number): number =>
   Math.max(0, FIRE_RAIN.ashPerDay - fireRainTally(tally, 0, nowMs).ash);
 
-/** Menge und Name mit festem Leerzeichen, damit „1×“ nicht allein am Zeilenende steht. */
+/** Steine und Gegenstände eines Brockens als Text. */
 export const fireLootList = (stone: number, items: Record<string, number>, nameOf: NameOf): string[] =>
-  [`${stone.toLocaleString('de-DE')}\u00A0${tm('Stein')}`, ...Object.entries(items).map(([id, n]) => `${n}×\u00A0${nameOf(id)}`)];
+  [`${stone.toLocaleString('de-DE')}\u00A0${tm('Stein')}`, ...lootList(items, nameOf)];
 
 export interface FireLoot {
   sure: string[];

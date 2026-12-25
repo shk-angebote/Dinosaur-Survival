@@ -23,7 +23,8 @@ const cave = (over: Partial<CaveDTO> = {}): CaveDTO => ({
 const held = (a: typeof G): Partial<CaveDTO> => ({ holder: inside(a), power: 265_000, soldiers: 5800, capacity: 20_000, standings: [time(G, 8, 10), time(R, 3, 5)] });
 const world = (over: Partial<CavesDTO> = {}): CavesDTO => ({ asOf: NOW, fight: { startsAt: START, endsAt: END }, week: START, nextStartsAt: NEXT, previousOwners: [], caves: [], ...over });
 const idle = (over: Partial<CavesDTO> = {}) => world({ fight: null, ...over });
-const member: CaveViewer = { allianceId: 'G', bonfire: 6, squad: null };
+const member: CaveViewer = { allianceId: 'G', bonfire: 6, squad: null, access: null };
+const THEME = 'Hier liegt Malerei für die Fähigkeiten deiner Helden.';
 const STAYS = 'Zurückrufen geht nicht: Ein Trupp in der Höhle bleibt bis zum Kampfende drin.';
 /** `others`: was die übrigen Höhlen zeigen. */
 const card = (c: Partial<CaveDTO> = {}, w: CavesDTO = world(), viewer: Partial<CaveViewer> = {}, now = NOW, others: CaveDTO[] = []) => {
@@ -66,7 +67,7 @@ test('Fenster im Kampf: Besetzer, Besatzung, Zeiten und Angriff', () => {
     who: '[RAP] Raptorenzahn', side: 'enemy', force: '5.800 von 20.000 Soldaten, Kampfkraft 265.000',
     standings: [{ who: '[GLU] Glutwächter', time: '8:10', side: 'own' }, { who: '[RAP] Raptorenzahn', time: '3:05', side: 'enemy' }],
   });
-  assert.deepEqual(c.lines, ['Eure Allianz darf heute eine Höhle gewinnen.', STAYS]);
+  assert.deepEqual(c.lines, [THEME, 'Eure Allianz darf heute eine Höhle gewinnen.', STAYS]);
 });
 
 test('Fenster im Kampf: Am Anfang sitzen die Wächter drin', () => {
@@ -97,15 +98,15 @@ test('Fenster im Kampf: Wer nicht darf, sieht den Grund statt der Knöpfe', () =
   assert.equal(why({}, world(), [east]), 'Eure Allianz sitzt schon in einer Dino-Höhle. Mehr darf sie heute nicht besetzen.');
   assert.equal(why({}, world({ previousOwners: ['G'] }), [east, south]), 'Eure Allianz sitzt schon in zwei Dino-Höhlen. Mehr darf sie heute nicht besetzen.');
   assert.equal(why({}, world(), [], END), 'Der Kampf ist vorbei. Gleich steht fest, wem die Höhle gehört.');
-  assert.deepEqual(card(held(R), world(), { allianceId: null }).lines, []);
-  assert.deepEqual(card(held(R), world(), {}, NOW, [east]).lines, [], 'die Grenze steht schon im Grund');
+  assert.deepEqual(card(held(R), world(), { allianceId: null }).lines, [THEME]);
+  assert.deepEqual(card(held(R), world(), {}, NOW, [east]).lines, [THEME], 'die Grenze steht schon im Grund');
 });
 
 test('Fenster im Kampf: Wer in der Vorwoche eine Höhle hatte, darf zwei gewinnen', () => {
   const w = world({ previousOwners: ['G'] });
   const c = card(held(R), w, {}, NOW, [cave({ id: 'cave_east', ...held(G) })]);
   assert.equal(c.action, 'attack');
-  assert.deepEqual(c.lines, ['Eure Allianz darf heute zwei Höhlen gewinnen, weil ihr letzte Woche eine gehört hat.', STAYS]);
+  assert.deepEqual(c.lines, [THEME, 'Eure Allianz darf heute zwei Höhlen gewinnen, weil ihr letzte Woche eine gehört hat.', STAYS]);
 });
 
 const RULES = [
@@ -113,21 +114,33 @@ const RULES = [
   'Mitkämpfen dürfen Allianzmitglieder ab Signalfeuer Stufe 6.',
 ];
 const ONE = 'Eure Allianz darf im nächsten Kampf eine Höhle gewinnen.';
+const TWO = 'Eure Allianz darf im nächsten Kampf zwei Höhlen gewinnen, weil ihr schon eine gehört.';
+const ONLY_OWNERS = 'Hinein darf nur die Allianz, der diese Dino-Höhle gehört.';
 
-test('Fenster unter der Woche: Besitzer bis zum nächsten Kampf in der Zeit des Spielers, Countdown und Regeln', () => {
-  const mine = card({ owner: { ...G, ms: 1 } }, idle({ previousOwners: ['G'] }), {}, NEXT - 90 * SEC);
-  assert.deepEqual([mine.title, mine.sub, mine.fight, mine.action, mine.problem], ['Dino-Höhle West', '[X: 240, Y: 600]', null, null, '']);
-  assert.deepEqual(mine.lines, [
-    'Gehört eurer Allianz bis Freitag, 20:00 Uhr.',
-    'Nächster Kampf in 90 Sek.',
-    ...RULES,
-    'Eure Allianz darf im nächsten Kampf zwei Höhlen gewinnen, weil ihr schon eine gehört.',
-  ]);
-  const other = card({ owner: { ...R, ms: 1 } }, idle({ previousOwners: ['R'] }), {}, NEXT - 90 * SEC);
-  assert.equal(other.lines[0], 'Gehört [RAP] Raptorenzahn bis Freitag, 20:00 Uhr.');
-  assert.equal(other.lines.at(-1), ONE);
+test('Fenster unter der Woche: wem die Höhle gehört, was dort liegt, wer hineindarf, Countdown und Regeln', () => {
+  const other = card({ owner: { ...R, ms: 1 } }, idle({ previousOwners: ['R'] }), { access: false }, NEXT - 90 * SEC);
+  assert.deepEqual([other.title, other.sub, other.fight, other.action, other.problem, other.open], ['Dino-Höhle West', '[X: 240, Y: 600]', null, null, '', false]);
+  assert.deepEqual(other.lines, ['Gehört [RAP] Raptorenzahn bis Freitag, 20:00 Uhr.', THEME, ONLY_OWNERS, 'Nächster Kampf in 90 Sek.', ...RULES, ONE]);
   const nobody = card({}, idle(), { allianceId: null, bonfire: 2 }, NEXT - 90 * SEC);
-  assert.deepEqual(nobody.lines, ['Diese Höhle gehört noch niemandem. Gekämpft wird am Freitag um 20:00 Uhr.', 'Nächster Kampf in 90 Sek.', ...RULES]);
+  assert.deepEqual(nobody.lines, [
+    'Diese Höhle gehört noch niemandem. Gekämpft wird am Freitag um 20:00 Uhr.', THEME, ONLY_OWNERS, 'Nächster Kampf in 90 Sek.', ...RULES,
+  ]);
+});
+
+test('Fenster der Besitzer: Die Kammern sind offen, das Kleingedruckte zum Kampf fällt weg', () => {
+  const own = (access: boolean | null, w = idle({ previousOwners: ['G'] })) => card({ owner: { ...G, ms: 1 } }, w, { access }, NEXT - 90 * SEC);
+  const lines = ['Gehört eurer Allianz bis Freitag, 20:00 Uhr.', THEME];
+  assert.deepEqual([own(true).open, own(true).lines], [true, lines]);
+  assert.deepEqual([own(null).open, own(null).lines], [false, lines], 'noch nicht bekannt: keine falsche Absage');
+  assert.deepEqual([own(false).open, own(false).lines], [false, [
+    ...lines, 'Hinein darf nur, wer beim Ende des letzten Kampfs schon in der Allianz war.', 'Nächster Kampf in 90 Sek.', ...RULES, TWO,
+  ]]);
+  assert.equal(own(true, world()).open, false, 'während gekämpft wird, sind die Kammern zu');
+});
+
+test('Eine fremde oder freie Höhle bleibt zu, auch wenn der Zugang noch von den alten Besitzern stammt', () => {
+  for (const owner of [{ ...R, ms: 1 }, null]) assert.equal(card({ owner }, idle(), { access: true }).open, false);
+  assert.equal(card({ owner: { ...R, ms: 1 } }, idle(), { access: true, allianceId: null }).open, false);
 });
 
 test('Fenster unter der Woche: In anderen Zeitzonen liegt der Kampf am Samstag', () => {
@@ -141,7 +154,7 @@ test('Fenster unter der Woche: In anderen Zeitzonen liegt der Kampf am Samstag',
 
 test('Fenster nach einem Testkampf: ohne nächsten Termin kein Countdown', () => {
   const w = idle({ nextStartsAt: null });
-  assert.deepEqual(card({ owner: { ...G, ms: 1 } }, w).lines, ['Gehört eurer Allianz bis zum nächsten Kampf.', ...RULES, ONE]);
-  assert.equal(card({ owner: { ...R, ms: 1 } }, w).lines[0], 'Gehört [RAP] Raptorenzahn bis zum nächsten Kampf.');
+  assert.equal(card({ owner: { ...G, ms: 1 } }, w).lines[0], 'Gehört eurer Allianz bis zum nächsten Kampf.');
+  assert.deepEqual(card({ owner: { ...R, ms: 1 } }, w).lines, ['Gehört [RAP] Raptorenzahn bis zum nächsten Kampf.', THEME, ONLY_OWNERS, ...RULES, ONE]);
   assert.equal(card({}, w).lines[0], 'Diese Höhle gehört noch niemandem.');
 });

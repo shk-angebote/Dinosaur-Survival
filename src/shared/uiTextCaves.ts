@@ -1,5 +1,5 @@
 /**
- * Texte zu den Dino-Höhlen: Fenster auf der Weltkarte, Ablehnungen (Kampf und Kammern), Berichte und Meldungen im Ereignis-Chat.
+ * Texte zu den Dino-Höhlen: Fenster auf der Weltkarte, Kammern und Truppwahl, Ablehnungen, Berichte und Meldungen im Ereignis-Chat.
  * Je Zeile: de|en|tr|fr|pl|nl|ko|zh. {num} steht für Zahlen, andere Platzhalter für Namen und Zeiten.
  */
 const ROWS = `
@@ -79,6 +79,37 @@ Hinmarsch ({num} Soldaten)|Marching out ({num} soldiers)|Gidiş yürüyüşü ({
 Trupp ist angekommen|Squad has arrived|Ekip vardı|Troupe arrivée|Oddział dotarł|Groep is aangekomen|부대 도착|部队已到达
 Dino-Höhle angreifen|Attack dino cave|Dino mağarasına saldır|Attaquer la grotte|Atakuj jaskinię|Dinogrot aanvallen|공룡 동굴 공격|进攻恐龙洞穴
 Besatzung verstärken|Reinforce garrison|Garnizonu güçlendir|Renforcer la garnison|Wzmocnij załogę|Bezetting versterken|주둔군 강화|增援驻军
+Hier liegen Amethyste und Kisten für die Ausrüstung deiner Helden.|Here you find amethysts and chests for your heroes’ gear.|Burada kahramanlarının ekipmanı için ametist ve sandıklar var.|On trouve ici des améthystes et des coffres pour l’équipement de tes héros.|Znajdziesz tu ametysty i skrzynie z ekwipunkiem dla twoich bohaterów.|Hier liggen amethisten en kisten voor de uitrusting van je helden.|영웅 장비를 위한 자수정과 상자가 있습니다.|这里有用于英雄装备的紫水晶和宝箱。
+Hier liegen Splitter für neue und stärkere Helden.|Here you find shards for new and stronger heroes.|Burada yeni ve daha güçlü kahramanlar için parçalar var.|On trouve ici des fragments pour de nouveaux héros et des héros plus forts.|Znajdziesz tu odłamki, które dają nowych i silniejszych bohaterów.|Hier liggen scherven voor nieuwe en sterkere helden.|새 영웅을 얻고 영웅을 강화하는 조각이 있습니다.|这里有用于获得和强化英雄的碎片。
+Hier liegt Malerei für die Fähigkeiten deiner Helden.|Here you find paint for your heroes’ skills.|Burada kahramanlarının yetenekleri için boya var.|On trouve ici de la peinture pour les compétences de tes héros.|Znajdziesz tu barwy do umiejętności twoich bohaterów.|Hier ligt verf voor de vaardigheden van je helden.|영웅 기술에 쓰는 문양이 있습니다.|这里有用于英雄技能的彩绘。
+Hier liegen Beschleuniger und Marsch-Tempo.|Here you find speedups and march speed items.|Burada hızlandırıcılar ve yürüyüş hızı eşyaları var.|On trouve ici des accélérateurs et de la vitesse de marche.|Znajdziesz tu przyspieszacze i tempo marszu.|Hier liggen versnellers en marssnelheid.|가속권과 행군 가속 아이템이 있습니다.|这里有加速道具和行军加速。
+{num} von {num2} geräumt|{num} of {num2} cleared|{num}/{num2} temizlendi|{num} sur {num2} vidées|Oczyszczone: {num} z {num2}|{num} van {num2} leeggemaakt|{num2}개 중 {num}개 정리|已清空{num}/{num2}
+Als Nächstes: Kammer {num}|Next: chamber {num}|Sıradaki: oda {num}|Prochaine salle : {num}|Następna komnata: {num}|Hierna: kamer {num}|다음: {num}번 방|下一间：洞室{num}
+Als Nächstes: Schatzkammer {num}|Next: treasure chamber {num}|Sıradaki: hazine odası {num}|Prochaine salle au trésor : {num}|Następna komnata skarbów: {num}|Hierna: schatkamer {num}|다음: {num}번 보물 방|下一间：宝藏洞室{num}
+{name}, Stufe {num}, Kampfkraft {num2}|{name}, level {num}, power {num2}|{name}, seviye {num}, güç {num2}|{name}, niveau {num}, puissance {num2}|{name}, poziom {num}, moc {num2}|{name}, niveau {num}, kracht {num2}|{name}, 레벨 {num}, 전투력 {num2}|{name}，等级{num}，战力{num2}
+Erkundet Kammer {num}|Exploring chamber {num}|{num}. oda keşfediliyor|Explore la salle {num}|Bada komnatę {num}|Verkent kamer {num}|{num}번 방 탐험 중|正在探索洞室{num}
+Erkundet Kammer {num} (Ziel: Kammer {num2})|Exploring chamber {num} (goal: chamber {num2})|{num}. oda keşfediliyor (hedef: {num2}. oda)|Explore la salle {num} (objectif : salle {num2})|Bada komnatę {num} (cel: komnata {num2})|Verkent kamer {num} (doel: kamer {num2})|{num}번 방 탐험 중 (목표: {num2}번 방)|正在探索洞室{num}（目标：洞室{num2}）
+Wie tief soll dein Trupp gehen?|How deep should your squad go?|Ekibin ne kadar derine insin?|Jusqu’où ta troupe doit-elle descendre ?|Jak głęboko ma zejść twój oddział?|Hoe diep moet je groep gaan?|부대를 얼마나 깊이 보낼까요?|让部队探索到多深？
+Kammer {num}|Chamber {num}|Oda {num}|Salle {num}|Komnata {num}|Kamer {num}|{num}번 방|洞室{num}
+bis Kammer {num}|to chamber {num}|{num}. odaya kadar|jusqu’à la salle {num}|do komnaty {num}|tot kamer {num}|{num}번 방까지|到洞室{num}
+Eine Kammer weniger|One chamber less|Bir oda eksik|Une salle de moins|O jedną komnatę mniej|Eén kamer minder|방 하나 덜|少一间洞室
+Eine Kammer mehr|One chamber more|Bir oda fazla|Une salle de plus|O jedną komnatę więcej|Eén kamer meer|방 하나 더|多一间洞室
+sicher|certain|kesin|assuré|pewne|zeker|확실|必胜
+keine Chance|no chance|şans yok|aucune chance|bez szans|geen kans|가망 없음|毫无胜算
+Verwundete|Wounded|Yaralı|Blessés|Ranni|Gewonden|부상자|伤员
+{num} (freie Betten: {num2})|{num} (free beds: {num2})|{num} (boş yatak: {num2})|{num} (lits libres : {num2})|{num} (wolne łóżka: {num2})|{num} (vrije bedden: {num2})|{num}명 (빈 침상: {num2})|{num}（空床位：{num2}）
+Dauer|Duration|Süre|Durée|Czas|Duur|소요 시간|耗时
+Aussicht bis Kammer {num}|Odds to chamber {num}|{num}. odaya kadar şans|Chances jusqu’à la salle {num}|Szansa do komnaty {num}|Kans tot kamer {num}|{num}번 방까지 성공 확률|到洞室{num}的胜算
+Scheitert der Trupp, kommt er ohne Beute und mit mindestens {num} Verwundeten zurück.|If the squad fails, it returns without loot and with at least {num} wounded.|Ekip başarısız olursa ganimetsiz ve en az {num} yaralıyla döner.|Si la troupe échoue, elle rentre sans butin et avec au moins {num} blessés.|Jeśli oddział przegra, wróci bez łupów, a rannych będzie co najmniej {num}.|Faalt de groep, dan komt die zonder buit en met minstens {num} gewonden terug.|부대가 실패하면 전리품 없이 부상자 {num}명 이상과 함께 돌아옵니다.|部队失败则空手而归，且至少有{num}名伤员。
+Scheitert der Trupp, kommt er ohne Beute zurück.|If the squad fails, it returns without loot.|Ekip başarısız olursa ganimetsiz döner.|Si la troupe échoue, elle rentre sans butin.|Jeśli oddział przegra, wróci bez łupów.|Faalt de groep, dan komt die zonder buit terug.|부대가 실패하면 전리품 없이 돌아옵니다.|部队失败则空手而归。
+Losschicken ({num} Ausdauer)|Send out ({num} stamina)|Gönder ({num} dayanıklılık)|Envoyer ({num} d’endurance)|Wyślij (wytrzymałość: {num})|Sturen ({num} uithouding)|보내기 (스태미나 {num})|出发（{num}体力）
+Dir fehlt Ausdauer: Du hast {num} von {num2}.|You lack stamina: you have {num} of {num2}.|Dayanıklılığın yetmiyor: {num}/{num2}.|Il te manque de l’endurance : tu as {num} sur {num2}.|Brakuje ci wytrzymałości: masz {num} z {num2}.|Je hebt te weinig uithouding: {num} van {num2}.|스태미나가 부족합니다: {num}/{num2}.|体力不足：{num}/{num2}。
+Gerade ist kein Soldat frei.|No soldier is free right now.|Şu anda boşta asker yok.|Aucun soldat n’est libre en ce moment.|Żaden żołnierz nie jest teraz wolny.|Er is nu geen soldaat vrij.|지금은 대기 중인 병사가 없습니다.|目前没有空闲的士兵。
+{name}: Kammern {num} bis {num2} geräumt|{name}: chambers {num} to {num2} cleared|{name}: {num}–{num2}. odalar temizlendi|{name} : salles {num} à {num2} vidées|{name}: oczyszczone komnaty {num}–{num2}|{name}: kamers {num} tot en met {num2} leeggemaakt|{name}: {num}~{num2}번 방 정리 완료|{name}：已清空洞室{num}至{num2}
+{name}: Kammer {num} geräumt|{name}: chamber {num} cleared|{name}: {num}. oda temizlendi|{name} : salle {num} vidée|{name}: komnata {num} oczyszczona|{name}: kamer {num} leeggemaakt|{name}: {num}번 방 정리 완료|{name}：已清空洞室{num}
+{name}: Kammer {num} war zu stark|{name}: chamber {num} was too strong|{name}: {num}. oda çok güçlüydü|{name} : la salle {num} était trop forte|{name}: komnata {num} była zbyt silna|{name}: kamer {num} was te sterk|{name}: {num}번 방이 너무 강했습니다|{name}：洞室{num}过于强大
+Ohne Beute zurück|Returned without loot|Ganimetsiz döndü|Retour sans butin|Powrót bez łupów|Zonder buit terug|전리품 없이 귀환|空手而归
+{num} Verwundete|{num} wounded|{num} yaralı|{num} blessés|Ranni: {num}|{num} gewonden|부상자 {num}명|{num}名伤员
 Montag|Monday|Pazartesi|lundi|poniedziałek|maandag|월요일|周一
 Dienstag|Tuesday|Salı|mardi|wtorek|dinsdag|화요일|周二
 Mittwoch|Wednesday|Çarşamba|mercredi|środa|woensdag|수요일|周三
