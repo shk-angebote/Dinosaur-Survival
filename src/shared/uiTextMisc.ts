@@ -184,13 +184,14 @@ Vom Starter zählen alle Fähigkeiten, von den 4 Mitstreitern mit den stärksten
 Ohne Helden|No heroes|Kahramansız|Sans héros|Bez bohaterów|Zonder helden|영웅 없음|无英雄
 Angriff auf das Dinonest abgewehrt|Attack on the dino nest repelled|Dino yuvasına saldırı püskürtüldü|Attaque contre le nid repoussée|Atak na gniazdo odparty|Aanval op het dinonest afgeslagen|공룡 둥지 공격을 막았습니다|恐龙巢穴的进攻已击退
 Aus dem Dinonest vertrieben|Driven out of the dino nest|Dino yuvasından sürüldün|Chassé du nid de dinosaures|Wyparty z gniazda dinozaurów|Uit het dinonest verdreven|공룡 둥지에서 쫓겨났습니다|被赶出恐龙巢穴
-{num} Soldaten wurden verletzt und liegen im Krankenzelt. Der Rest hält {num2}.|{num} soldiers were wounded and are in the infirmary. The rest hold {num2}.|{num} asker yaralandı ve revirde. Kalanlar {num2} tutuyor.|{num} soldats sont blessés et à l’infirmerie. Les autres tiennent {num2}.|{num} żołnierzy rannych leży w lazarecie. Reszta trzyma {num2}.|{num} soldaten zijn gewond en liggen in de ziekenboeg. De rest houdt {num2}.|병사 {num}명이 부상으로 의무실에 있습니다. 나머지는 {num2} 지킵니다.|{num}名士兵受伤，正在医帐中。其余仍守住{num2}。
-das Nest|the nest|yuva|le nid|gniazdo|het nest|둥지|巢穴
+Nest-Wache|Nest Watch|Yuva Nöbeti|Garde du nid|Straż Gniazda|Nestwacht|둥지 경비대|巢穴守卫
+{num} Soldaten wurden verletzt und liegen im Krankenzelt. Der Rest hält {name}.|{num} soldiers were wounded and are in the infirmary. The rest hold {name}.|{num} asker yaralandı ve revirde. Kalanlar {name} tutuyor.|{num} soldats sont blessés et à l’infirmerie. Les autres tiennent {name}.|{num} żołnierzy rannych leży w lazarecie. Reszta trzyma {name}.|{num} soldaten zijn gewond en liggen in de ziekenboeg. De rest houdt {name}.|병사 {num}명이 부상으로 의무실에 있습니다. 나머지는 {name} 지킵니다.|{num}名士兵受伤，正在医帐中。其余仍守住{name}。
+das Nest|the nest|yuvayı|le nid|gniazdo|het nest|둥지를|巢穴
 Dinonest Nordwest|Northwest dino nest|Kuzeybatı dino yuvası|Nid du nord-ouest|Gniazdo północno-zachodnie|Noordwestelijk dinonest|북서 공룡 둥지|西北恐龙巢穴
 Dinonest Nordost|Northeast dino nest|Kuzeydoğu dino yuvası|Nid du nord-est|Gniazdo północno-wschodnie|Noordoostelijk dinonest|북동 공룡 둥지|东北恐龙巢穴
 Dinonest Südwest|Southwest dino nest|Güneybatı dino yuvası|Nid du sud-ouest|Gniazdo południowo-zachodnie|Zuidwestelijk dinonest|남서 공룡 둥지|西南恐龙巢穴
 Dinonest Südost|Southeast dino nest|Güneydoğu dino yuvası|Nid du sud-est|Gniazdo południowo-wschodnie|Zuidoostelijk dinonest|남동 공룡 둥지|东南恐龙巢穴
-🥚 Stamm „{num}“ hat das {num2} eingenommen!|🥚 Tribe “{num}” has taken the {num2}!|🥚 “{num}” kabilesi {num2} ele geçirdi!|🥚 La tribu « {num} » a pris le {num2} !|🥚 Plemię „{num}” zajęło {num2}!|🥚 Stam “{num}” heeft het {num2} ingenomen!|🥚 “{num}” 부족이 {num2}를 점령했습니다!|🥚 部落“{num}”占领了{num2}！
+🥚 Stamm „{name}“ hat das {name2} eingenommen!|🥚 Tribe “{name}” has taken the {name2}!|🥚 “{name}” kabilesi {name2} ele geçirdi!|🥚 La tribu « {name} » a pris le {name2} !|🥚 Plemię „{name}” zajęło {name2}!|🥚 Stam “{name}” heeft het {name2} ingenomen!|🥚 “{name}” 부족이 {name2}를 점령했습니다!|🥚 部落“{name}”占领了{name2}！
 Dieses Dinonest gibt es nicht.|This dino nest does not exist.|Böyle bir dino yuvası yok.|Ce nid n’existe pas.|Takie gniazdo nie istnieje.|Dit dinonest bestaat niet.|존재하지 않는 공룡 둥지입니다.|该恐龙巢穴不存在。
 Kampfkraft der Besatzung: {num}|Garrison power: {num}|Garnizon gücü: {num}|Puissance de la garnison : {num}|Siła załogi: {num}|Kracht van de bezetting: {num}|주둔군 전투력: {num}|驻军战力：{num}
 Besatzung: {num} von {num2} Soldaten|Garrison: {num} of {num2} soldiers|Garnizon: {num} / {num2} asker|Garnison : {num} sur {num2} soldats|Załoga: {num} z {num2} żołnierzy|Bezetting: {num} van {num2} soldaten|주둔군: 병사 {num} / {num2}|驻军：士兵{num}/{num2}

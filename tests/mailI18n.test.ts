@@ -6,6 +6,7 @@ import { addPvpCombatReportToMailbox, addScoutReportToMailbox } from '../src/sha
 import { GIFT_CODE_CATALOG } from '../src/shared/giftCodeStore.ts';
 import { volcanoDefenseMail } from '../src/server/serverReports.ts';
 import { siegeAbortMail, siegeAttackerMail, siegeDefenderMail } from '../src/server/structureReports.ts';
+import { NEST_SPOTS } from '../src/shared/nestSpots.ts';
 
 // Deutsche Spuren, die in einem uebersetzten Bericht nicht mehr vorkommen duerfen (Namen sind hier absichtlich neutral).
 const GERMAN = /[äöüß„]|\b(der|die|das|und|bei|von|du|hat|dein|deine|Sieg|Niederlage|Angreifer|Verteidiger|Sammelstelle|Beute|Barrikade|Schwadron|Angriff|Siedlung|Fleisch|Holz|Stein|Fell|Gefecht|Kampf\w*)\b/;
@@ -30,7 +31,7 @@ function reports() {
   ]) list.push(addPvpCombatReportToMailbox({ ...base, battleType: 'rally', role: 'attacker', victory: true, resultNote }));
   list.push(addPvpCombatReportToMailbox({ ...base, battleType: 'settlement', role: 'attacker', victory: true, attackerName: 'Alpha (Allianz-Rally)', lootResources: { meat: 50, wood: 20, stone: 1, fur: 2 } }));
   list.push(addScoutReportToMailbox({ targetName: 'Beta', coordinates: { x: 5, y: 6 }, createdAt: 1 } as any));
-  for (const won of [true, false]) list.push(volcanoDefenseMail({ battleId: 'b', attackerTribeName: 'Alpha', attackerPower: 10, defenderPower: 5, attackerWon: won, defenderWounded: { slinger: 1, clubman: 0, dinorider: 0 }, timestamp: 1 } as any));
+  for (const nest of [false, true]) for (const won of [true, false]) list.push(volcanoDefenseMail({ battleId: 'b', attackerTribeName: 'Alpha', attackerPower: 10, defenderPower: 5, attackerWon: won, defenderWounded: { slinger: 1, clubman: 0, dinorider: 0 }, timestamp: 1 } as any, nest));
   for (const g of Object.values(GIFT_CODE_CATALOG)) list.push({ title: g.title, sender: g.sender, summary: g.summary, body: g.body, rewards: { items: g.items || [] } });
   const siegeAttack: any = { attackId: 'x', attackerName: 'Alpha', defenderName: 'Totempfahl (Beta)', arrivesAt: 1, structure: { allianceId: 'B', allianceName: 'Beta', kind: 'totem' } };
   for (const kind of ['totem', 'hq', 'hq2']) for (const [won, destroyed] of [[true, false], [true, true], [false, false]]) {
@@ -48,6 +49,14 @@ function reports() {
 test('alle Systemberichte lassen sich vollstaendig uebersetzen', () => {
   const left = reports().flatMap((m) => germanLeft(localizeMail(m as any, 'en')));
   assert.deepEqual([...new Set(left)], []);
+});
+
+test('Meldung zum eroberten Dinonest und Absender der Berichte werden uebersetzt', () => {
+  assert.equal(tm('Nest-Wache', 'en'), 'Nest Watch');
+  for (const spot of NEST_SPOTS) {
+    const text = tm(`🥚 Stamm „Alpha“ hat das ${spot.name} eingenommen!`, 'en');
+    assert.match(text, /^🥚 Tribe “Alpha” has taken the \w+ dino nest!$/);
+  }
 });
 
 test('Namen, Zahlen und Koordinaten bleiben, Deutsch bleibt unveraendert', () => {
