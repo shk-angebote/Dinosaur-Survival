@@ -1,106 +1,170 @@
-# Dino-Höhlen erforschen (Weltkarte)
+# Dino-Höhlen: Freitagskampf und Erforschung (Weltkarte)
 
-Stand: 25.12.2026. Entwurf, noch nicht freigegeben. Gebaut ist davon nichts.
+Stand: 25.12.2026, zweite Fassung nach den Wünschen des Auftraggebers. Entwurf, noch nicht freigegeben. Gebaut ist davon nichts.
 
 ## Worum es geht
-Vier große Höhlen stehen schon auf der Weltkarte, im Norden, Süden, Westen und Osten des 2. Gebiets. Heute sind sie nur Kulisse, man kann sie nicht antippen. Jetzt werden sie bewohnt: Ein Trupp steigt Kammer für Kammer hinab, jede ist etwa doppelt so stark besetzt wie die davor. Vor dem Losschicken legst du fest, wie tief er gehen soll. Die Frage dabei: **Wie tief traust du dich?**
+Vier große Höhlen stehen schon auf der Weltkarte, im Norden, Süden, Westen und Osten des 2. Gebiets. Heute sind sie nur Kulisse. Künftig kämpfen die Allianzen jeden Freitag 30 Minuten lang um sie. Wer eine Höhle in dieser Zeit am längsten besetzt, dem gehört sie eine Woche lang. Nur die Mitglieder dieser Allianz dürfen dann hinein und Kammer für Kammer Beute holen.
 
-Der Zeitpunkt passt: Das 2. Gebiet öffnet auf Welt 1 am 30.12.2026 um 17:25 Uhr und auf Welt 2 am 02.01.2027 um 10:19 Uhr. Bis dahin liegen die Höhlen im Nebel.
+**Neu gegenüber der ersten Fassung:** der Freitagskampf, der Anspruch für eine Woche und stärkere Kammern. In den Kammern sitzen jetzt dieselben Dinos wie draußen auf der Karte.
 
 ## Ziele
-- Ein Ziel für jede Woche, allein spielbar, bei dem man merkt, dass man stärker geworden ist.
-- Für jeden etwas: Die erste Kammer schaffen 60 Steinschleuderer ohne Helden, die letzte ist ein Ziel für etwa Signalfeuer 20.
-- Eine echte Entscheidung: sicher heimkehren oder eine Kammer mehr wagen.
+- Ein fester Termin, zu dem sich eine Allianz verabredet.
+- Keine Allianz bekommt alles auf einmal.
+- Der Sieg am Freitag lohnt sich die ganze Woche.
 - Kampf, Zeiten und Beute bestimmt der Server.
 
 ## Nicht dabei
-- Kein Kampf gegen andere Spieler, keine Rangliste, keine Allianz-Wertung.
-- Keine neuen Gegenstände, keine Saphire, keine Dodo-Runensteine (wie beim Glutregen).
+- Keine Anmeldung vorab, keine Rangliste über mehrere Wochen, kein zusätzlicher Bonus für die ganze Allianz.
+- Keine neuen Gegenstände, keine Saphire, keine Dodo-Runensteine.
 - Kein begehbares Inneres in 3D. Die Kammern sieht man als Liste im Fenster.
-- Kein Zurückrufen unterwegs, wie beim Glutregen.
+- Kein Zurückrufen unterwegs.
 
-## Ablauf
-1. **Wann:** Immer, sobald das 2. Gebiet offen ist.
-2. **Kammern:** Jede Höhle hat 10 Kammern. Sie werden der Reihe nach geräumt. Kammer 5 und 10 sind Schatzkammern.
-3. **Losschicken:** Höhle antippen, Tiefe wählen, Trupp wählen. Bis zu 3 Helden und mindestens 1 Soldat, 25 Ausdauer und ein freier Marsch, wie bei der Jagd. Je Höhle ist immer nur ein eigener Trupp unterwegs, in mehrere Höhlen gleichzeitig geht es.
-4. **Kampf:** Der Trupp kämpft sich durch. Ist er deutlich stärker, wird niemand verwundet. Reicht es gerade so, trifft es etwa jeden neunten Soldaten, und wer scheitert, bringt jeden vierten verwundet heim. Verwundete fehlen in der nächsten Kammer. Das Fenster zeigt vorher für jede Kammer die Chance.
-5. **Es zählt nur, was der Trupp nach Hause bringt.** Erreicht er sein Ziel, gehört dir die Beute aller Kammern dieses Zugs, und sie bleiben leer. Scheitert er, kommt er ohne Beute zurück, und die Kammern dieses Zugs sind wieder bewohnt. Früher Geräumtes bleibt dir. Du kannst es gleich noch einmal versuchen.
-6. **Weiter hinab:** Der nächste Trupp beginnt dort, wo du aufgehört hast. Durch leere Kammern läuft er ohne Kampf und ohne Wartezeit.
-7. **Neue Woche:** Montags um 01:00 Uhr deutscher Winterzeit (00:00 UTC), zusammen mit den Wochenzielen, sind alle Kammern wieder bewohnt. Jede gibt ihre Beute also einmal pro Woche und Spieler. Welche Dinos drin sitzen, wechselt jede Woche, die Stärke bleibt gleich.
-8. **Dauer:** 1 Minute je Kammer plus Marsch. Von den heutigen Dörfern sind es 30 bis 70 Sekunden zur nächsten Höhle und höchstens gut 2,5 Minuten zur fernsten.
-9. **Verwundete:** Wie bei der Jagd. Sie kommen ins Krankenzelt, bei vollen Betten fallen die übrigen. Das Fenster nennt vorher, wie viele es etwa werden und wie viele Betten frei sind.
+## So läuft eine Woche
 
-Andere Spieler stören sich nicht: Jeder hat in jeder Höhle seine eigenen Kammern.
+| Wann (deutsche Winterzeit) | Was |
+|---|---|
+| Freitag, 19:50 Uhr | Ankündigung im Spiel |
+| Freitag, 20:00 bis 20:30 Uhr | Kampf um alle vier Höhlen gleichzeitig |
+| Freitag, 20:30 Uhr | Auswertung, die Besatzungen sind sofort wieder zu Hause |
+| bis zum nächsten Freitag, 20:00 Uhr | Die Sieger erforschen ihre Höhle |
 
-## Wie stark die Kammern sind
+Der Server rechnet nach Weltzeit (19:00 UTC), im Sommer ist deshalb alles eine Stunde später. Um 20:00 Uhr endet auch der abendliche Glutregen, der Kampf schließt direkt an.
 
-| Kammer | 1 | 2 | 3 | 4 | **5** | 6 | 7 | 8 | 9 | **10** |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Stärke | 800 | 2.000 | 5.000 | 12.000 | **25.000** | 50.000 | 100.000 | 200.000 | 400.000 | **800.000** |
+Der erste Kampf ist am ersten Freitag, nachdem das 2. Gebiet offen ist: auf Welt 1 frühestens am 01.01.2027, auf Welt 2 frühestens am 08.01.2027. Kommt das Update später, beginnt es am Freitag danach.
 
-**Chance:** Ist der Trupp gleich stark oder stärker, gewinnt er sicher. Ist er höchstens halb so stark, hat er keine Chance. Dazwischen steigt sie gleichmäßig, bei drei Vierteln der Stärke sind es 50 %. Weil jede Kammer etwa doppelt so stark ist wie die davor, steht fast jeder vor genau einer Kammer, die er wagen kann.
+## Der Freitagskampf
+1. **Wer:** Mitglieder einer Allianz ab Signalfeuer 6. Ab dieser Stufe schaltet das Spiel Allianzen frei.
+2. **Angreifen:** Höhle antippen, dann allein oder als Allianz-Rallye. Beides geht erst, wenn der Kampf begonnen hat.
+3. **Wächter:** Am Anfang bewacht ein Raptor-Rudel jede Höhle, so stark wie Kammer 1 (54.000). Erst wer es besiegt, sitzt drin. Ein Beispiel-Trupp mit Signalfeuer 8 schafft das allein, mit Signalfeuer 6 braucht es drei zusammen.
+4. **Besetzen:** Der siegreiche Trupp bleibt in der Höhle, und die Zeit läuft für seine Allianz. Mitglieder füllen die Besatzung auf. Platz ist wie am Vulkan für die Rallye-Größe des Eroberers, also mindestens 20.000 Soldaten, mit Forschung mehr. Vor dem Kampfende lässt sich eine Besatzung nicht zurückholen.
+5. **Hinauswerfen:** Andere Allianzen greifen die Besatzung an. Gewinnen sie, sitzen sie drin, und ihre Zeit läuft. Die bisherige Zeit der anderen bleibt stehen.
+6. **Auswertung:** Alle Zeiten einer Allianz an einer Höhle werden zusammengezählt, die längste gewinnt. Bei Gleichstand gewinnt, wer am Ende drin sitzt.
+7. **Verluste** wie beim Kampf um den Vulkan. Beute gibt es im Kampf selbst keine. Wer angreift, verliert seinen Feuerring.
+8. **Kampfende:** Trupps, die noch auf dem Weg sind, kehren ohne Kampf um.
+
+## Wie viele Höhlen eine Allianz haben darf
+- Normalerweise **eine**.
+- Hatte sie in der Vorwoche schon mindestens eine, darf sie **zwei** gewinnen.
+- Mehr als zwei nie, auch nicht in der dritten Woche.
+
+| Beispiel | 1. Freitag | 2. Freitag | 3. Freitag |
+|---|---|---|---|
+| Allianz A | darf eine, gewinnt West | darf zwei, gewinnt West und Nord | darf wieder zwei |
+| Allianz B | darf eine, geht leer aus | darf eine, gewinnt Süd | darf zwei |
+
+So viele Höhlen darf sie auch höchstens gleichzeitig besetzen. Wird sie hinausgeworfen, kann sie es an einer anderen versuchen. Liegt sie am Ende an mehr Höhlen vorn, als sie haben darf, bekommt sie die mit der längsten Zeit. Die übrigen gehen an die nächste Allianz in der Reihenfolge.
+
+Auch die Höhle der Vorwoche muss neu erkämpft werden, einen Vorsprung gibt es nicht.
+
+## Der Anspruch für eine Woche
+- Hinein darf, wer beim Kampfende Mitglied war und es noch ist. Wer später beitritt, ist ab dem nächsten Freitag dabei. Sonst könnte man von Allianz zu Allianz springen und jede Höhle leer räumen.
+- Eine Höhle, die niemand erobert hat, bleibt bis zum nächsten Freitag zu.
+- Ohne Allianz kommt man in keine Höhle.
+
+**Gut zu wissen:** Heute (25.12.) hat auf Welt 1 ein einziges Dorf Signalfeuer 6 erreicht, auf Welt 2 noch keines. Es gibt deshalb erst eine Allianz, mit einem Mitglied. Echte Kämpfe entstehen, sobald sich mehr Allianzen bilden. Bis dahin genügt es, die Wächter zu besiegen.
+
+## Die Kammern
+Jede Höhle hat 10 Kammern, die der Reihe nach geräumt werden. Kammer 5 und 10 sind Schatzkammern. Jedes Mitglied hat seine eigenen Kammern, niemand nimmt einem anderen etwas weg. Mit jedem Freitagskampf sind sie wieder bewohnt.
+
+1. **Losschicken:** Du legst fest, wie tief der Trupp gehen soll. Bis zu 3 Helden und mindestens 1 Soldat, 25 Ausdauer und ein freier Marsch, wie bei der Jagd. Je Höhle ist immer nur ein eigener Trupp unterwegs.
+2. **Chance:** Ist der Trupp gleich stark oder stärker, gewinnt er sicher. Ist er höchstens halb so stark, hat er keine Chance. Dazwischen steigt sie gleichmäßig, bei drei Vierteln der Stärke sind es 50 %. Das Fenster zeigt sie vorher für jede Kammer.
+3. **Verwundete** fehlen in der nächsten Kammer. Ist der Trupp deutlich stärker, wird niemand verwundet. Reicht es gerade so, trifft es etwa jeden neunten Soldaten. Wer scheitert, bringt jeden vierten verwundet heim.
+4. **Es zählt nur, was der Trupp nach Hause bringt.** Erreicht er sein Ziel, gehört dir die Beute aller Kammern dieses Zugs, und sie bleiben leer. Scheitert er, kommt er ohne Beute zurück, und die Kammern dieses Zugs sind wieder bewohnt. Früher Geräumtes bleibt dir, und du kannst es gleich noch einmal versuchen.
+5. **Weiter hinab:** Der nächste Trupp beginnt dort, wo du aufgehört hast.
+6. **Dauer:** 1 Minute je Kammer plus Marsch.
+
+### Wie stark sie sind
+Dieselben Dinos wie auf der Weltkarte, mit derselben Stärke (hier gerundet). Schon Kammer 1 ist dreimal so stark wie der schwächste Dino draußen.
+
+| Kammer | Bewohner | Stärke |
+|---|---|---|
+| 1 | Glutklauen-Raptor, Stufe 3 | 54.000 |
+| 2 | Glutklauen-Raptor, Stufe 4 | 80.000 |
+| 3 | Glutklauen-Raptor, Stufe 5 | 111.000 |
+| 4 | Schwefel-Dilophosaurus, Stufe 6 | 160.000 |
+| **5** | Schwefel-Dilophosaurus, Stufe 8 | 262.000 |
+| 6 | Basalt-Stegosaurus, Stufe 9 | 345.000 |
+| 7 | Basalt-Stegosaurus, Stufe 11 | 501.000 |
+| 8 | Obsidian-Triceratops, Stufe 13 | 738.000 |
+| 9 | Obsidian-Triceratops, Stufe 16 | 1.107.000 |
+| **10** | Magma-Ankylosaurus, Stufe 19 | 1.662.000 |
 
 So weit kommen Beispiel-Trupps (von mir zusammengestellt und mit den Regeln des Spiels gerechnet, keine echten Spieler):
 
 | Beispiel-Trupp | Stärke | sicher bis Kammer | Chance auf die nächste |
 |---|---|---|---|
-| Signalfeuer 4, 180 Soldaten | 3.100 | 2 | 23 % |
-| Signalfeuer 6, 1.150 Soldaten | 23.400 | 4 | 87 % |
-| Signalfeuer 10, 2.900 Soldaten | 127.000 | 7 | 25 % |
-| Signalfeuer 15, 4.400 Soldaten | 379.000 | 8 | 90 % |
-| Signalfeuer 20, 7.200 Soldaten | 906.000 | 10 | alles geschafft |
+| Signalfeuer 6 | 23.000 | keine | 0 % |
+| Signalfeuer 8 | 66.000 | 1 | 60 % |
+| Signalfeuer 10 | 127.000 | 3 | 50 % |
+| Signalfeuer 15 | 379.000 | 6 | 41 % |
+| Signalfeuer 20 | 906.000 | 8 | 59 % |
+| alles voll ausgebaut | 1.867.000 | 10 | alles geschafft |
 
-**Warum so leicht am Anfang?** Der schwächste Dino auf der Weltkarte hat 17.850 Stärke. Auf Welt 1 haben heute alle Spieler bis auf einen höchstens 2.625 Kampfkraft, auf Welt 2 alle bis auf einen höchstens 100. Mit den Dino-Stärken der Karte könnte also fast niemand auch nur die erste Kammer schaffen.
-
-## Belohnung
-Jede Höhle hat ihr eigenes Thema. So überlegst du, welche du zuerst angehst.
+### Was es zu holen gibt
+Jede Höhle hat ihr eigenes Thema. So überlegt sich eine Allianz, um welche sie kämpft.
 
 | Kammer | Nord: Ausrüstung | Süd: Helden | West: Malerei | Ost: Tempo |
 |---|---|---|---|---|
-| 1 | 3 Splitter-Amethyste | 100 Helden-XP | 2 PvE-Malerei | 1× 5-Min.-Beschleuniger |
-| 2 | 5 Splitter-Amethyste | 200 Helden-XP | 2 PvP-Malerei | 2× 5-Min.-Beschleuniger |
-| 3 | 1 Urzeit-Amethyst | 5 blaue Heldensplitter | 3 PvE-Malerei | 1× 15-Min.-Beschleuniger |
-| 4 | 2 Urzeit-Amethyste | 7 blaue Heldensplitter | 3 PvP-Malerei | 2× 15-Min.-Beschleuniger |
-| **5** | 2 Ausrüstungskisten | 3 lila Heldensplitter | 3 PvE- und 3 PvP-Malerei | 1× 1-Std.-Beschleuniger |
-| 6 | 3 Urzeit-Amethyste | 8 blaue Heldensplitter | 4 PvE-Malerei | 1× Marsch-Tempo 25 % |
-| 7 | 2 Ausrüstungskisten | 4 lila Heldensplitter | 4 PvP-Malerei | 1× 1-Std.-Beschleuniger |
-| 8 | 5 Urzeit-Amethyste | 5 lila Heldensplitter | 6 PvE-Malerei | 1× Marsch-Tempo 50 % |
-| 9 | 3 Ausrüstungskisten | 2 goldene Heldensplitter | 6 PvP-Malerei | 2× 1-Std.-Beschleuniger |
-| **10** | 5 Ausrüstungskisten | 3 goldene Heldensplitter | 8 PvE- und 8 PvP-Malerei | 3× 1-Std.-Beschleuniger |
+| 1 | 2 Urzeit-Amethyste | 5 blaue Heldensplitter | 5 PvE-Malerei | 2× 15-Min.-Beschleuniger |
+| 2 | 2 Urzeit-Amethyste | 5 blaue Heldensplitter | 5 PvP-Malerei | 2× 15-Min.-Beschleuniger |
+| 3 | 3 Urzeit-Amethyste | 5 blaue Heldensplitter | 6 PvE-Malerei | 1× 1-Std.-Beschleuniger |
+| 4 | 3 Urzeit-Amethyste | 5 blaue Heldensplitter | 6 PvP-Malerei | 1× 1-Std.-Beschleuniger |
+| **5** | 4 Ausrüstungskisten | 3 lila Heldensplitter | 6 PvE- und 6 PvP-Malerei | 1× 1-Std.-Beschleuniger |
+| 6 | 5 Urzeit-Amethyste | 4 lila Heldensplitter | 8 PvE-Malerei | 1× Marsch-Tempo 25 % |
+| 7 | 4 Ausrüstungskisten | 5 lila Heldensplitter | 8 PvP-Malerei | 1× 1-Std.-Beschleuniger |
+| 8 | 8 Urzeit-Amethyste | 1 goldener Heldensplitter | 10 PvE-Malerei | 1× Marsch-Tempo 50 % |
+| 9 | 6 Ausrüstungskisten | 1 goldener Heldensplitter | 10 PvP-Malerei | 2× 1-Std.-Beschleuniger |
+| **10** | 10 Ausrüstungskisten | 3 goldene Heldensplitter | 15 PvE- und 15 PvP-Malerei | 3× 1-Std.-Beschleuniger |
 
-In den Schatzkammern liegen überall noch Goldene Knochen: 1 in Kammer 5 und 2 in Kammer 10. Die Beute jeder Kammer ist fest und steht vorher im Fenster. Gemeint sind die allgemeinen Heldensplitter, die für jeden Helden der passenden Seltenheit gelten, und die allgemeinen Beschleuniger. Ausrüstungskisten lassen sich wie bisher erst ab Signalfeuer 10 öffnen, bis dahin bleiben sie im Rucksack.
+In den Schatzkammern liegen überall noch Goldene Knochen: 1 in Kammer 5 und 2 in Kammer 10. Die Beute jeder Kammer ist fest und steht vorher im Fenster. Gemeint sind die allgemeinen Heldensplitter und die allgemeinen Beschleuniger.
 
-**Was das in einer Woche ausmacht** (alle vier Höhlen zusammen):
+**So viel bekommt ein Mitglied in einer Woche aus einer Höhle:**
 
-| Geschafft bis | Kammer 2 | Kammer 5 | Kammer 7 | Kammer 10 |
+| Geschafft bis | Nord | Süd | West | Ost |
 |---|---|---|---|---|
-| Ausrüstungs-XP aus Amethysten | 80 | 380 | 680 | 1.180 |
-| Ausrüstungskisten | 0 | 2 | 4 | 12 |
-| Helden-XP | 300 | 300 | 300 | 300 |
-| Heldensplitter blau / lila / gold | 0 / 0 / 0 | 12 / 3 / 0 | 20 / 7 / 0 | 20 / 12 / 5 |
-| PvE- / PvP-Malerei | 2 / 2 | 8 / 8 | 12 / 12 | 26 / 26 |
-| Beschleuniger zusammen | 15 Minuten | 2 Stunden | 3 Stunden | 8 Stunden |
-| Marsch-Tempo | 0 | 0 | 1 | 2 |
-| Goldene Knochen | 0 | 4 | 4 | 12 |
+| Kammer 3 | 700 Ausrüstungs-XP | 15 blaue Splitter | 16 Malerei | 2 Stunden |
+| Kammer 6 | 1.500 XP, 4 Kisten | 20 blaue, 7 lila | 42 Malerei | 4 Stunden, 1 Marsch-Tempo |
+| Kammer 8 | 2.300 XP, 8 Kisten | 20 blaue, 12 lila, 1 goldener | 60 Malerei | 5 Stunden, 2 Marsch-Tempo |
+| Kammer 10 | 2.300 XP, 24 Kisten | 20 blaue, 12 lila, 5 goldene | 100 Malerei | 10 Stunden, 2 Marsch-Tempo |
 
-Zum Vergleich: Der Glutregen bringt in einer Woche im Schnitt rund 2.300 Ausrüstungs-XP und 4 Goldene Knochen, wenn man jeden Brocken mitnimmt. Alle Wochenziele zusammen geben 2 Goldene Knochen, eine Dodo-Jagd bis zu 20.
+Zum Vergleich: Der Glutregen bringt in einer Woche im Schnitt rund 2.300 Ausrüstungs-XP, wenn man jeden Brocken mitnimmt.
 
-**Wichtig für den Shop:** Allgemeine Heldensplitter, Marsch-Tempo und Beschleuniger ab einer Stunde gibt es bisher nur im Shop und über Geschenkcodes. Kleine Mengen davon machen die Höhlen besonders. Wer alle 10 Kammern der Südhöhle schafft, bekommt aber jede Woche so viele Splitter, wie im Paket „Helden-Reliquiar“ stecken (20 blaue, 12 lila, 5 goldene). Das schafft nur, wer schon sehr weit ist. Ist dir das zu viel, halbieren wir die Splitter.
+**Was sich gegenüber der ersten Fassung geändert hat:** Jeder darf nur noch in eine Höhle, höchstens in zwei. Deshalb gibt es je Höhle etwa doppelt so viel Ausrüstung und Malerei und etwas mehr Beschleuniger. Bei den Heldensplittern bleibt die Gesamtmenge gleich.
+
+**Wichtig für den Shop:** Allgemeine Heldensplitter, Marsch-Tempo und Beschleuniger ab einer Stunde gibt es bisher nur dort und über Geschenkcodes. Wer alle 10 Kammern der Südhöhle schafft, bekommt in der Woche so viele Splitter, wie im Paket „Helden-Reliquiar“ stecken. Das schafft nur, wer sehr weit ist, und jetzt nur noch in der Allianz, der die Südhöhle gehört.
 
 Alle Zahlen sind Startwerte und stehen an einer einzigen Stelle im Code.
 
 ## So sieht es aus
-- **Karte:** Über jeder Höhle ein Schild mit Namen und deinem Stand, zum Beispiel „Dino-Höhle West · 6 von 10 geräumt“. Im Nebel gibt es kein Schild.
-- **Fenster** beim Antippen:
+- **Karte:** Über jeder Höhle ein Schild. Unter der Woche „Dino-Höhle West“ mit dem Kürzel der Besitzer, im Kampf mit der Restzeit. Im Nebel gibt es kein Schild.
+- **Fenster im Kampf:**
+
+```
+Kampf um die Dino-Höhle West             noch 17:42
+
+Drin sitzt     [GLU] Glutwächter
+Besatzung      5.800 von 20.000 Soldaten, Stärke 265.000
+
+Besetzungszeit
+1.  [GLU] Glutwächter        8:10
+2.  [RAP] Raptorenzahn       3:05
+
+Eure Allianz darf heute eine Höhle gewinnen.
+[ Allein angreifen ]      [ Allianz-Rallye ]
+```
+
+- **Fenster der Besitzer** unter der Woche:
 
 ```
 Dino-Höhle West                          [X: 240, Y: 600]
+Gehört eurer Allianz bis Freitag, 20:00 Uhr.
 Hier liegt Malerei für die Fähigkeiten deiner Helden.
 
-■  ■  ■  ■  ◆  ■  □  □  □  ◇      6 von 10 geräumt
+■  ■  ■  ■  ◆  □  □  □  □  ◇      5 von 10 geräumt
 
-Als Nächstes: Kammer 7 · Stärke 100.000 · 4 PvP-Malerei
-Marsch 0:50 · neue Bewohner am Montag, 01:00 Uhr
+Als Nächstes: Kammer 6
+Basalt-Stegosaurus, Stufe 9, Stärke 345.000
+Beute: 8 PvE-Malerei
 [ Trupp wählen ]
 ```
 
@@ -108,13 +172,13 @@ Marsch 0:50 · neue Bewohner am Montag, 01:00 Uhr
 
 ```
 Wie tief soll dein Trupp gehen?
-        [ − ]     bis Kammer 8     [ + ]
+        [ − ]     bis Kammer 7     [ + ]
 
-Kammer 7   Ankylosaurus    100.000    sicher
-Kammer 8   Spinosaurus     200.000    48 %
+Kammer 6   Basalt-Stegosaurus    345.000    sicher
+Kammer 7   Basalt-Stegosaurus    501.000    41 %
 
-Beute:       4 PvP-Malerei · 6 PvE-Malerei
-Verwundete:  etwa 590 (freie Betten: 5.373)
+Beute:       8 PvE-Malerei, 8 PvP-Malerei
+Verwundete:  etwa 1.190 (freie Betten: 9.668)
 Dauer:       3 Min. 40 Sek.
 Scheitert der Trupp, kommt er ohne Beute zurück.
 
@@ -122,47 +186,59 @@ Scheitert der Trupp, kommt er ohne Beute zurück.
 [ Losschicken, 25 Ausdauer ]
 ```
 
-- **Unterwegs:** Die Marschkarte zeigt mit, zum Beispiel „Erkundet Kammer 7, Ziel: Kammer 8“.
-- **Rückkehr:** „Dino-Höhle West: Kammer 8 geräumt. 4 PvP-Malerei, 6 PvE-Malerei, 590 Verwundete.“ Oder: „Dino-Höhle West: Kammer 8 war zu stark. Ohne Beute zurück, 750 Verwundete.“ (Beispiel mit 3.000 Soldaten)
-- **Name:** „Heldenhöhle“ heißt schon das Gebäude, in dem man Helden ruft, und „Erkundung“ die Kampagne in der Wildnis. Deshalb heißen diese hier überall „Dino-Höhle Nord“, „Süd“, „West“ und „Ost“.
+- **Alle anderen** sehen: „Gehört [GLU] Glutwächter bis Freitag, 20:00 Uhr. Nächster Kampf in 3 Tagen und 4 Stunden.“
+- **Meldungen:** Ankündigung, Beginn und Ergebnis im Ereignis-Chat. Wer in einer Höhle verteidigt hat, bekommt einen Kampfbericht ins Postfach, wie am Vulkan.
+- **Eventkalender:** „Höhlenkampf“ mit Countdown.
+- **Name:** Überall „Dino-Höhle“, weil „Heldenhöhle“ schon das Gebäude heißt, in dem man Helden ruft.
 
-## Ansätze
-- **A (empfohlen): Tiefe vorher festlegen.** Du entscheidest beim Losschicken, der Trupp macht den Rest, auch wenn du das Spiel schließt. Marsch, Truppwahl, Kampfstärke und Krankenzelt gibt es schon. 2 Etappen.
-- **B: Nach jeder Kammer live entscheiden, ob es weitergeht.** Spannender, aber du musst dabeibleiben, und dein Trupp steht fest, wenn du kurz weg bist. Deutlich mehr Aufwand. Kammern, Stärken und Beute wären dieselben, deshalb lässt sich B später auf A aufsetzen.
-- **C: Höhlen als besonders ergiebige Sammelstellen.** Nur etwa 1 Etappe, aber nichts Neues zu erleben.
+## Ansätze für den Kampf
+- **A (empfohlen): Besetzen wie am Vulkan.** Besatzung, Nachfüllen, Rallye und das Zählen der Zeit gibt es dort schon und haben Tests. Neu sind der Zeitplan, die Grenze je Allianz und der Besitz für eine Woche.
+- **B: Mit Anmeldung.** Der Anführer meldet die Allianz bis Donnerstag für eine Höhle an, nur Angemeldete kämpfen. Besser planbar, aber eine Hürde mehr. Bei so wenigen Allianzen wie heute lohnt sich das noch nicht, es lässt sich später ergänzen.
+- **C: Punkte statt Zeit**, zum Beispiel für besiegte Soldaten. Schwerer zu verstehen und nicht das, was der Auftraggeber beschrieben hat.
 
 ## Meine Entscheidungen, die du ändern kannst
-1. Wer scheitert, verliert den ganzen Zug, aber nichts für immer. Alternative: Er behält die halbe Beute, dafür sind die Kammern für diese Woche weg.
-2. Neue Bewohner gibt es wöchentlich, nicht täglich. Sonst würden die Höhlen andere Quellen entwerten.
-3. Vier Themen statt überall dieselbe Beute.
-4. Ein gelungener Zug zählt für die Wochenziele als eine gewonnene Dino-Jagd.
+1. **Höchstens zwei Höhlen.** Was in der dritten Woche gilt, hast du offengelassen. Dürfte es jede Woche eine mehr sein, könnten nach vier Wochen alle vier der stärksten Allianz gehören. In Whiteout Survival wächst die Zahl zwar jede Woche, dort gibt es aber 16 Gebäude statt vier ([Quelle, englisch](https://heaven-guardian.com/whiteout-survival-fortress-battles-guide/)). Im Code ist es eine einzige Zahl.
+2. **Freitag, 20:00 Uhr.** Jede andere Uhrzeit geht auch.
+3. **Wer nach dem Kampf beitritt, wartet bis zum nächsten Freitag.**
+4. **Höhlen ohne Besitzer bleiben zu.** Wären sie für alle offen, wäre es am klügsten, gar nicht zu kämpfen.
+5. **Wer in den Kammern scheitert, verliert die Beute des Zugs**, aber nichts für immer.
 
 ## Für die Umsetzung
-- Regeln und alle Zahlen in `src/shared/dinoCaves.ts`: Höhlen, Stärken, Beute, Bewohner der Woche und die Rechnung Kammer für Kammer. Browser (Vorschau) und Server (Ergebnis) benutzen dieselbe Funktion. Die Orte passen zu `caveSpots.ts`, die Woche kommt aus `weeklyRules.ts`.
-- Befehle `delve_start` und `delve_collect` (nicht `cave_…`, das gehört zur Heldenhöhle), Logik in `src/server/economyCaves.ts`. Ergebnis und Zeiten stehen schon beim Start im Wirtschaftsbuch fest, ein Trupp geht deshalb auch bei einem Neustart nicht verloren.
-- Der Stand je Höhle (tiefste geräumte Kammer) und die laufenden Züge liegen im Wirtschaftsbuch. Alte Spielstände laden weiter und beginnen bei 0. Ein Zug zählt für die Woche, in der er losgezogen ist. Kommt er erst nach Montag zurück, gibt es die Beute, der neue Wochenstand bleibt bei 0.
-- Helden, Soldaten und Marschplätze eines Höhlenzugs gelten überall als unterwegs, auch für Jagd, Sammeln, Vulkan, Rallye und Angriffe.
-- Kampfstärke aus dem Buch wie bei der Jagd, samt Klassen-Vorteil. Die Forschung „Schildwall“ senkt die Verluste auch hier. Marsch-Tempo wirkt auf Hin- und Rückweg.
-- Die Verwundeten bucht der Server selbst. Bei der Jagd meldet sie heute noch der Browser.
-- Nebelprüfung auf dem Server: Solange das 2. Gebiet zu ist, lehnt er den Start ab. Schalter `DINO_CAVES=off` als Notaus.
-- Karte: unsichtbare Trefferfläche über jeder Höhle wie beim Vulkan, dazu das Schild. Neue 3D-Modelle sind nicht nötig.
-- Im Eventkalender nennt der vorhandene Eintrag „Neue Wochenziele“ die neuen Höhlenbewohner mit, sobald das 2. Gebiet offen ist.
+- **Freitagskampf:** Zeitplan, Grenze je Allianz und Auswertung in `src/shared/caveBattle.ts`. Besetzungszeit aus `volcanoControl.ts`, Besatzung und Kampf aus `volcanoGarrison.ts` und `volcanoAssault.ts`, wie bei den Dinonestern (`nests.ts`).
+- **Kein Deckel für Angreifer:** Am Vulkan zählt ein Angriff höchstens 2,5 Millionen Stärke, die Verteidigung ist nicht begrenzt. In den Höhlen fällt diese Grenze weg, sonst wäre eine sehr starke Besatzung später mit keinem einzelnen Angriff zu schlagen.
+- **Anmarsch rechnet der Server**, über dieselbe Liste wie Angriffe auf Allianz-Bauwerke (`pvpAttacks.ts`). Am Vulkan rechnet ihn noch der Browser. Bei 30 Minuten Kampfzeit wäre das ein Vorteil für Schummler.
+- **Rallye:** Die Höhlen sind weitere Ziele neben Vulkan und Nestern. Ankunft und Grenze prüft der Server auch dort.
+- **Grenze bei der Ankunft:** Hat die Allianz ihre Grenze erreicht, während ein Trupp noch unterwegs war, kehrt er ohne Kampf um.
+- **Auswertung:** Alle Zeiten aller Höhlen absteigend durchgehen. Eine Höhle geht an die erste Allianz, die ihre Grenze noch nicht erreicht hat. Die Grenze richtet sich nach den Besitzern der Vorwoche.
+- **Speichern:** Besatzung, Zeiten, Besitzer, Besitzer der Vorwoche und die Liste der berechtigten Mitglieder liegen in der Weltdatei, wie die Nester. Startet der Server während des Kampfs neu, geht es mit denselben Zeiten weiter. War er beim Kampfende aus, wertet er beim Start aus. Löst sich die Besitzer-Allianz auf, bleibt ihre Höhle bis Freitag zu.
+- **Kammern:** Regeln und Beute in `src/shared/dinoCaves.ts`, Befehle `delve_start` und `delve_collect` in `src/server/economyCaves.ts`. Browser (Vorschau) und Server (Ergebnis) benutzen dieselbe Rechnung. Die Stärke kommt aus `getDinoCombatPower`. Ändern sich die Dinos auf der Karte, ändern sich die Kammern mit.
+- **Kammerstand:** Er liegt im Wirtschaftsbuch des Spielers und gehört zu Höhle und Freitag. Alte Spielstände laden weiter und beginnen bei 0. Ein Trupp, der vor dem nächsten Kampf losgezogen ist, bringt seine Beute auch danach noch heim.
+- **Trupps:** Helden und Soldaten in einer Besatzung oder auf einem Höhlenzug gelten überall als unterwegs. Verlässt jemand während des Kampfs die Allianz, geht sein Trupp aus der Besatzung nach Hause. Verwundete bucht der Server.
+- **Nebel und Notaus:** Der Server prüft, ob das 2. Gebiet offen ist. Der Schalter `DINO_CAVES=off` macht die Höhlen wieder zur Kulisse.
+- **Testschalter**, im Live-Betrieb ohne Wirkung: `CAVE_BATTLE=now` beginnt bei jedem Serverstart einen Kampf von 10 Minuten, der als neue Woche zählt. `CAVE_EASY=true` senkt Wächter und Kammern auf ein Hundertstel, damit auch ein kleines Dorf alles ausprobieren kann.
+- **Karte:** unsichtbare Trefferfläche über jeder Höhle wie beim Vulkan, dazu das Schild. Neue 3D-Modelle sind nicht nötig.
 - Tests für Regeln und Serverlogik mit Gegenprobe, Texte in allen 8 Sprachen, `docs/api.md`, Patchnote.
 
 ## Etappen
-1. **Server:** Kammern, Kampf, Beute, Wochenstand, Grenzen, Tests. Im Spiel ist davon noch nichts zu sehen.
-2. **Spiel:** Antippen, Schild, Fenster, Tiefenwahl, Marschkarte, Rückkehr-Meldung, Kalender, Übersetzungen, Patchnote.
+1. **Server, Freitagskampf:** Zeitplan, Wächter, Anmarsch, Besatzung, Rallye, Zeiten, Grenze je Allianz, Besitzer. Im Spiel ist davon noch nichts zu sehen.
+2. **Spiel, Freitagskampf:** Schild, Fenster, Angreifen, Verstärken, Rallye, Meldungen, Kalender, Übersetzungen.
+3. **Server, Kammern:** Kampf, Beute, Wochenstand, Zugang nur für die Besitzer.
+4. **Spiel, Kammern:** Fenster, Tiefenwahl, Marschkarte, Rückkehr-Meldung, Übersetzungen, Patchnote.
 
-Jede Etappe wird einzeln freigegeben, getestet und mit einem Commit gesichert. Auf die Live-Welten kommt das erst nach dem Test durch den Auftraggeber. Sind die Höhlen bis zum 30.12. nicht fertig, bleiben sie Kulisse und werden mit einem späteren Update bewohnt.
+Jede Etappe wird einzeln freigegeben, getestet und mit einem Commit gesichert. Auf die Live-Welten kommt alles zusammen nach Etappe 4, denn ohne die Kammern hätte der Kampf keinen Preis. Bis dahin bleiben die Höhlen Kulisse.
 
 ## So prüft der Auftraggeber es
-Nach Etappe 2 lokal mit offenem 2. Gebiet starten:
+Lokal mit offenem 2. Gebiet und sofortigem Kampf starten:
 
 ```powershell
-$env:WORLD_PHASE='2'; npm run dev
+$env:WORLD_PHASE='2'; $env:CAVE_BATTLE='now'; $env:CAVE_EASY='true'; npm run dev
 ```
 
-Prüfen: Die Höhle lässt sich antippen, ein Trupp räumt die sicheren Kammern und bringt genau die angezeigte Beute mit, der nächste beginnt eine Kammer tiefer, und ein zu tief geschickter Trupp kommt ohne Beute zurück.
+- **Nach Etappe 2:** Mit einer Allianz (Signalfeuer 6) eine Höhle angreifen, die Wächter besiegen und warten, bis der Kampf endet. Danach steht das eigene Kürzel am Schild. Den Angriff auf eine zweite Höhle lehnt das Spiel ab. Nach einem Neustart des Servers beginnt der nächste Kampf, jetzt sind zwei Höhlen erlaubt.
+- **Nach Etappe 4:** Die Kammern der eigenen Höhle erforschen. Der Trupp bringt genau die angezeigte Beute mit, und ein zu tief geschickter Trupp kommt ohne Beute zurück.
+- Den Rauswurf durch eine andere Allianz probiere ich selbst mit einem zweiten Testspieler aus.
+
+Danach das PowerShell-Fenster schließen, dann gelten wieder die normalen Regeln.
 
 ## Für später
-Live entscheiden (Ansatz B), eine gemeinsame Höhle für die ganze Allianz, mehr Kammern für sehr starke Spieler. Weiter offen aus dem Brainstorming: fremde Stämme in den drei Lagern, Herdenzug, Weltboss.
+Anmeldung vorab (Ansatz B), ein Bonus für die ganze Besitzer-Allianz, eine Kammer, die eine Allianz gemeinsam per Rallye räumt, mehr Kammern. Weiter offen aus dem Brainstorming: fremde Stämme in den drei Lagern, Herdenzug, Weltboss.
