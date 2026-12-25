@@ -491,6 +491,10 @@ export function calcWorldGatherDurationSec({ nodeInfo, amount, heroIds = [], tro
 /** Eigene Besatzungen in Dinonestern und Dino-Höhlen. */
 const garrisonsOf = (state) => [...Object.values(state.nestGarrisons || {}), ...Object.values(state.caveGarrisons || {})];
 
+/** Märsche, deren Helden und Soldaten unterwegs sind. Ohne Art ist es ein alter Sammel-Marsch. */
+const SQUAD_MARCHES = new Set(['hunt', 'volcano', 'nest', 'pvp', 'settlement', 'gather', 'delve']);
+const marchesWithSquad = (state) => (state.worldMarches || []).filter((m) => SQUAD_MARCHES.has(m.kind || 'gather'));
+
 export function calcDeployedHeroIds(state) {
   const set = new Set();
   for (const g of garrisonsOf(state)) {
@@ -499,13 +503,8 @@ export function calcDeployedHeroIds(state) {
   for (const e of Object.values(state.inRallyTroops || {})) {
     for (const hId of e?.heroes || []) set.add(hId);
   }
-  for (const m of state.worldMarches || []) {
-    if (
-      (m.kind === 'hunt' || m.kind === 'volcano' || m.kind === 'nest' || m.kind === 'pvp' || m.kind === 'settlement' || (m.kind || 'gather') === 'gather') &&
-      Array.isArray(m.heroes)
-    ) {
-      for (const hId of m.heroes) set.add(hId);
-    }
+  for (const m of marchesWithSquad(state)) {
+    for (const hId of Array.isArray(m.heroes) ? m.heroes : []) set.add(hId);
   }
   if (state.volcanoGarrison && state.volcanoGarrison.active && Array.isArray(state.volcanoGarrison.heroIds)) {
     for (const hId of state.volcanoGarrison.heroIds) set.add(hId);
@@ -527,15 +526,10 @@ export function calcDeployedTroops(state) {
     out.clubman += e.clubman || 0;
     out.dinorider += e.dinorider || 0;
   }
-  for (const m of state.worldMarches || []) {
-    if (
-      (m.kind === 'hunt' || m.kind === 'volcano' || m.kind === 'nest' || m.kind === 'pvp' || m.kind === 'settlement' || (m.kind || 'gather') === 'gather') &&
-      m.troops
-    ) {
-      out.slinger += m.troops.slinger || 0;
-      out.clubman += m.troops.clubman || 0;
-      out.dinorider += m.troops.dinorider || 0;
-    }
+  for (const m of marchesWithSquad(state)) {
+    out.slinger += m.troops?.slinger || 0;
+    out.clubman += m.troops?.clubman || 0;
+    out.dinorider += m.troops?.dinorider || 0;
   }
   if (state.volcanoGarrison && state.volcanoGarrison.active && state.volcanoGarrison.troops) {
     out.slinger += Math.max(0, Math.floor(Number(state.volcanoGarrison.troops.slinger || 0)));
