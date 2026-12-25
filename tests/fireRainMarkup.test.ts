@@ -67,6 +67,8 @@ test('Jeder feste Text aus Leiste, Fenster und Blatt ist in alle Sprachen übers
     'Glutregen', 'noch 42:10', 'Brocken 1 von 3', 'Zum nächsten Brocken', 'Mehr gibt es im nächsten Glutregen',
     'Alle Brocken sind vergeben', 'Vergeben', 'Bergung', 'Hinmarsch', 'Rückmarsch (+1.206 Stein)', 'Helden wählen (Max. 3)',
     'Trupp vom Glutbrocken zurück', 'Infofenster schließen',
+    // Truppwahl (auch bei Jagd, Sammeln und Rallye)
+    'Fernkampf · St. 1', 'Tank · St. 12', '(Nahkampf)', '(Fernkampf)',
   ];
   // Dauern liefert das Spiel schon übersetzt an, die Koordinaten sind in jeder Sprache gleich
   const texts = [...new Set([...shown, ...others])].filter((text) => !['1 Min. 8 Sek.', '2 Min.', '[X: 312, Y: 908]'].includes(text));

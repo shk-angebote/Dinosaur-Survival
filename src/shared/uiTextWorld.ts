@@ -226,6 +226,10 @@ Trupp losschicken|Send squad|Ekibi gönder|Envoyer la troupe|Wyślij oddział|Gr
 Die Beute ist für jeden Trupp gleich, ein Soldat genügt. Um Glutbrocken wird nicht gekämpft.|The loot is the same for every squad, one soldier is enough. There is no fighting over ember rocks.|Ganimet her ekip için aynıdır, bir asker yeter. Kor kayaları için savaşılmaz.|Le butin est le même pour chaque troupe, un soldat suffit. On ne se bat pas pour les blocs de braise.|Łup jest taki sam dla każdego oddziału, wystarczy jeden żołnierz. O bryły żaru się nie walczy.|De buit is voor elke groep gelijk, één soldaat is genoeg. Om gloedblokken wordt niet gevochten.|전리품은 어떤 부대든 같으며 병사 한 명이면 충분합니다. 불씨 바위를 두고 싸우지 않습니다.|每支部队的战利品都一样，一名士兵就够。余烬巨石不会引发争夺战。
 Kein Held und kein Soldat ist gerade frei.|No hero and no soldier is free right now.|Şu anda boşta kahraman ya da asker yok.|Aucun héros ni soldat n’est libre en ce moment.|Żaden bohater ani żołnierz nie jest teraz wolny.|Er is nu geen held of soldaat vrij.|지금 쉬고 있는 영웅이나 병사가 없습니다.|目前没有空闲的英雄或士兵。
 Trupp vom Glutbrocken zurück|Squad back from the ember rock|Ekip kor kayasından döndü|Troupe revenue du bloc de braise|Oddział wrócił z bryły żaru|Groep terug van het gloedblok|불씨 바위에서 부대 귀환|部队已从余烬巨石归来
+{name} · St. {num}|{name} · Lv. {num}|{name} · Sv. {num}|{name} · niv. {num}|{name} · poz. {num}|{name} · nv. {num}|{name} · Lv. {num}|{name} · {num}级
+(Nahkampf)|(Melee)|(Yakın dövüş)|(Mêlée)|(Walka wręcz)|(Nabij)|(근접)|（近战）
+(Fernkampf)|(Ranged)|(Uzak dövüş)|(Distance)|(Dystans)|(Afstand)|(원거리)|（远程）
+(Tank)|(Tank)|(Tank)|(Tank)|(Tank)|(Tank)|(탱커)|（坦克）
 `;
 
 export const WORLD_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));
