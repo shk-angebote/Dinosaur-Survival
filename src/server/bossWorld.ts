@@ -102,7 +102,6 @@ export function cancelLoneRallies(rallies: Iterable<RallyDTO>, nowMs: number): R
     }));
 }
 
-
 /**
  * Alle angekommenen Boss-Rallyes in der Reihenfolge ihrer Ankunft auswerten. Die erste siegreiche nimmt den Boss,
  * spätere finden ihn nicht mehr vor. Gibt die ausgewerteten Rallyes zurück.

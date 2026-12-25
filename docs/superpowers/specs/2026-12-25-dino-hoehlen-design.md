@@ -1,6 +1,6 @@
 # Dino-Höhlen: Freitagskampf und Erforschung (Weltkarte)
 
-Stand: 25.12.2026, zweite Fassung nach den Wünschen des Auftraggebers. Freigegeben am 25.12.2026, mit höchstens zwei Höhlen je Allianz. Etappe 1 ist in Arbeit (`docs/superpowers/plans/2026-12-25-dino-hoehlen-etappe1.md`), die Etappen 2 bis 4 werden einzeln freigegeben.
+Stand: 25.12.2026, zweite Fassung nach den Wünschen des Auftraggebers. Freigegeben am 25.12.2026, mit höchstens zwei Höhlen je Allianz. Etappe 1 ist fertig, bisher nur lokal (`docs/superpowers/plans/2026-12-25-dino-hoehlen-etappe1.md`, Schnittstelle in `docs/api.md`). Die Etappen 2 bis 4 werden einzeln freigegeben.
 
 ## Worum es geht
 Vier große Höhlen stehen schon auf der Weltkarte, im Norden, Süden, Westen und Osten des 2. Gebiets. Heute sind sie nur Kulisse. Künftig kämpfen die Allianzen jeden Freitag 30 Minuten lang um sie. Wer eine Höhle in dieser Zeit am längsten besetzt, dem gehört sie eine Woche lang. Nur die Mitglieder dieser Allianz dürfen dann hinein und Kammer für Kammer Beute holen.
@@ -234,6 +234,7 @@ Lokal mit offenem 2. Gebiet und sofortigem Kampf starten:
 $env:WORLD_PHASE='2'; $env:CAVE_BATTLE='now'; $env:CAVE_EASY='true'; npm run dev
 ```
 
+- **Nach Etappe 1:** Im Chat unter „Server Ereignisse“ steht gleich nach dem Start, dass der Kampf begonnen hat, und 10 Minuten später das Ergebnis.
 - **Nach Etappe 2:** Mit einer Allianz (Signalfeuer 6) eine Höhle angreifen, die Wächter besiegen und warten, bis der Kampf endet. Danach steht das eigene Kürzel am Schild. Den Angriff auf eine zweite Höhle lehnt das Spiel ab. Nach einem Neustart des Servers beginnt der nächste Kampf, jetzt sind zwei Höhlen erlaubt.
 - **Nach Etappe 4:** Die Kammern der eigenen Höhle erforschen. Der Trupp bringt genau die angezeigte Beute mit, und ein zu tief geschickter Trupp kommt ohne Beute zurück.
 - Den Rauswurf durch eine andere Allianz probiere ich selbst mit einem zweiten Testspieler aus.
