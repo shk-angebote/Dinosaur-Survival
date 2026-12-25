@@ -1,5 +1,4 @@
 /** Berichte und Meldungen zum Kampf um die Dino-Höhlen. Übersetzt werden sie beim Anzeigen (Zeilen in src/shared/uiTextCaves.ts). */
-import type { PvpAttackDTO } from '../shared/apiTypes.ts';
 import { CAVE_BATTLE } from '../shared/caveBattle.ts';
 import { CAVE_SPOTS } from '../shared/caveSpots.ts';
 import type { MailEntry } from '../shared/mailboxStore.ts';
@@ -28,19 +27,23 @@ const base = (battleId: string, role: 'attacker' | 'defender', createdAt: number
   combatRole: role,
 });
 
-export function caveAttackerMail(a: PvpAttackDTO, fight: AssaultResult): MailEntry {
-  const lost = fight.attackerLost[a.attackerUid];
+/** Für jeden, der angegriffen hat, allein oder in einer Rallye. `lost`: seine eigenen Verluste. */
+export function caveAttackerMail(battleId: string, caveName: string, fight: AssaultResult, lost: Troops, atMs: number, rally = false): MailEntry {
   const fallen = sum(splitFallen(lost));
   const parts = [
-    `Dein Trupp hat gekämpft (Kampfkraft ${num(fight.attackerPower)} gegen ${num(fight.defenderPower)}).`,
+    rally
+      ? `Eure Rallye hat gekämpft (Kampfkraft ${num(fight.attackerPower)} gegen ${num(fight.defenderPower)}).`
+      : `Dein Trupp hat gekämpft (Kampfkraft ${num(fight.attackerPower)} gegen ${num(fight.defenderPower)}).`,
     fight.won
       ? `${num(sum(lost))} Soldaten sind verletzt (Krankenzelt, bei voller Belegung Friedhof).`
       : `${num(fallen)} Soldaten sind gefallen, ${num(sum(lost) - fallen)} liegen verletzt im Krankenzelt.`,
-    fight.won ? 'Dein Trupp hält die Höhle jetzt für deine Allianz.' : 'Der Rest deines Trupps kehrt heim.',
+    fight.won
+      ? 'Dein Trupp hält die Höhle jetzt für deine Allianz.'
+      : rally ? 'Der Rest deines Trupps ist wieder zu Hause.' : 'Der Rest deines Trupps kehrt heim.',
   ];
   return {
-    ...base(a.attackId, 'attacker', a.arrivesAt),
-    title: `Kampf um die ${a.defenderName} ${fight.won ? 'gewonnen' : 'verloren'}`,
+    ...base(battleId, 'attacker', atMs),
+    title: `Kampf um die ${caveName} ${fight.won ? 'gewonnen' : 'verloren'}`,
     summary: `Gegner: ${fight.defenderName}`,
     body: parts.join('\n\n'),
     outcome: fight.won ? 'victory' : 'defeat',
@@ -73,14 +76,14 @@ export function caveReturnMail(battleId: string, caveName: string, reason: strin
 }
 
 /** Verstärkung, die nicht mehr ganz in die Besatzung gepasst hat. */
-export function caveRestMail(a: PvpAttackDTO, rest: { troops: Troops; heroIds: string[] }): MailEntry {
+export function caveRestMail(battleId: string, caveName: string, rest: { troops: Troops; heroIds: string[] }, atMs: number): MailEntry {
   const parts = ['In der Besatzung war nicht genug Platz für deinen ganzen Trupp.'];
   if (sum(rest.troops) > 0) parts.push(`${num(sum(rest.troops))} Soldaten kehren um.`);
   if (rest.heroIds.length > 0) parts.push('Deine Helden kehren um.');
   return {
-    ...base(a.attackId, 'attacker', a.arrivesAt),
-    title: `Kein Platz in der ${a.defenderName}`,
-    summary: `Ziel: ${a.defenderName}`,
+    ...base(battleId, 'attacker', atMs),
+    title: `Kein Platz in der ${caveName}`,
+    summary: `Ziel: ${caveName}`,
     body: parts.join('\n\n'),
     outcome: 'info',
   };

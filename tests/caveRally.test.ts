@@ -6,6 +6,7 @@ import { END, MIN, NOW, caveFight } from './fixtures/caveFight.ts';
 /** Fünf Minuten sammeln, eine Minute Weg. */
 const ARRIVES = NOW + 6 * MIN;
 const only = (slinger: number) => ({ slinger, rider: 0, clubber: 0 });
+const num = (n: number) => n.toLocaleString('de-DE');
 
 test('Ziel: Eine Höhle wird mit den Regeln vom Vulkan angegriffen, so stark wie ihre Besatzung', () => {
   const { target } = caveFight().rally('cave_west', { a1: 1 });
@@ -37,6 +38,15 @@ test('Sieg: Gemeinsam stark genug, alle sitzen in der Höhle, jeder Verlust ist 
     });
   }
   assert.ok(awayHeroes(w.ledgers.get('a2'), w.cc.reserved('a2')).has('kaya'));
+  for (const uid of ['a1', 'a2']) {
+    const [mail, ...more] = w.mailsOf(uid);
+    assert.deepEqual([mail.id, mail.title, mail.summary, mail.outcome, mail.createdAt, more.length], [`srv_pvp_${rallyId}_attacker`, 'Kampf um die Dino-Höhle West gewonnen', 'Gegner: Raptor-Rudel', 'victory', ARRIVES, 0]);
+    assert.deepEqual(mail.body.split('\n\n'), [
+      `Eure Rallye hat gekämpft (Kampfkraft ${num(result.totalRallyPower)} gegen ${num(result.targetPower)}).`,
+      `${result.participantOutcomes[uid].wounded.slinger} Soldaten sind verletzt (Krankenzelt, bei voller Belegung Friedhof).`,
+      'Dein Trupp hält die Höhle jetzt für deine Allianz.',
+    ], 'die eigenen Verluste, nicht die der ganzen Rallye');
+  }
   assert.deepEqual(w.tick(ARRIVES + 5000).rallies, [], 'ausgewertet wird nur einmal');
 });
 
@@ -54,6 +64,12 @@ test('Niederlage: Die Überlebenden sind sofort zu Hause, der Bericht nennt gena
     assert.deepEqual(w.soldiers(uid), { free: 1000 - lost, bound: 0, pending: lost });
     const { surviving, wounded, dead } = outcomes[uid];
     assert.deepEqual([surviving.slinger, dead.slinger, wounded.slinger + dead.slinger], [sent - lost, Math.round(lost * 0.05), lost]);
+    const [mail, ...more] = w.mailsOf(uid);
+    assert.deepEqual([mail.title, mail.outcome, more.length], ['Kampf um die Dino-Höhle West verloren', 'defeat', 0]);
+    assert.deepEqual(mail.body.split('\n\n').slice(1), [
+      `${dead.slinger} Soldaten sind gefallen, ${wounded.slinger} liegen verletzt im Krankenzelt.`,
+      'Der Rest deines Trupps ist wieder zu Hause.',
+    ]);
   }
 });
 
@@ -71,7 +87,8 @@ test('Nachfüllen: kein Kampf, der Feuerring bleibt, und was keinen Platz hat, i
   assert.deepEqual(w.soldiers('a2'), { free: 950, bound: 50, pending: 0 });
   const result = w.rallies.get(rallyId)!.battleResult!;
   assert.deepEqual([result.victory, result.participantOutcomes.a2.surviving], [true, only(200)]);
-  assert.equal(w.mails.length, 0);
+  assert.deepEqual(w.mails.map(([uid, m]) => [uid, m.title, m.outcome, m.createdAt]), [['a2', 'Kein Platz in der Dino-Höhle West', 'info', ARRIVES]], 'nur wer nicht ganz hineinpasst');
+  assert.match(w.mails[0][1].body, /\n\n150 Soldaten kehren um\.$/);
 });
 
 test('Kampf: Alle Feuerringe erlöschen erst bei der Ankunft, die Verteidiger bekommen einen Bericht vom Angriff des Anführers', () => {
@@ -84,7 +101,11 @@ test('Kampf: Alle Feuerringe erlöschen erst bei der Ankunft, die Verteidiger be
   w.tick(ARRIVES);
   assert.deepEqual([w.ledgers.get('a1').shieldUntil, w.ledgers.get('a2').shieldUntil], [0, 0]);
   assert.deepEqual(w.rings, ['a1', 'a2']);
-  assert.deepEqual(w.mails.map(([uid, m]) => [uid, m.title, m.summary]), [['b1', 'Aus der Dino-Höhle West vertrieben', 'Angreifer: Stamm a1']]);
+  assert.deepEqual(w.mails.map(([uid, m]) => [uid, m.title, m.summary]), [
+    ['b1', 'Aus der Dino-Höhle West vertrieben', 'Angreifer: Stamm a1'],
+    ['a1', 'Kampf um die Dino-Höhle West gewonnen', 'Gegner: Stamm b1'],
+    ['a2', 'Kampf um die Dino-Höhle West gewonnen', 'Gegner: Stamm b1'],
+  ]);
 });
 
 test('Kein Kampf: Jeder Grund steht im Postfach aller Mitstreiter, und niemand verliert etwas', () => {
@@ -144,6 +165,8 @@ test('Rallye und Einzelangriffe zählen in der Reihenfolge ihrer Ankunft, auch w
   assert.deepEqual(w.mails.map(([uid, m]) => `${uid}: ${m.title}`), [
     'b1: Kampf um die Dino-Höhle West gewonnen',
     'b1: Aus der Dino-Höhle West vertrieben',
+    'a1: Kampf um die Dino-Höhle West gewonnen',
+    'a2: Kampf um die Dino-Höhle West gewonnen',
     'a1: Angriff auf die Dino-Höhle West abgewehrt',
     'a2: Angriff auf die Dino-Höhle West abgewehrt',
     'b2: Kampf um die Dino-Höhle West verloren',

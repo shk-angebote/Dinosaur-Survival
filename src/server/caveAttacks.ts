@@ -133,6 +133,7 @@ function dropRing(cc: CaveContext, uid: string, atMs: number): void {
 }
 
 type Squad = { troops: Troops; heroIds: string[] };
+const goesHome = (rest?: Squad): rest is Squad => rest !== undefined && (soldiers(rest.troops) > 0 || rest.heroIds.length > 0);
 const minus = (a: Troops, b?: Troops): Troops => ({
   slinger: a.slinger - (b?.slinger ?? 0), clubman: a.clubman - (b?.clubman ?? 0), dinorider: a.dinorider - (b?.dinorider ?? 0),
 });
@@ -205,14 +206,14 @@ function caveArrives(cc: CaveContext, a: PvpAttackDTO): boolean {
     Math.round(powerOf(force))
   );
   const { fight, home } = enterCave(cc, goal, [squad], uid, a.attackId, at);
-  if (fight) cc.mail(uid, caveAttackerMail(a, fight));
+  if (fight) cc.mail(uid, caveAttackerMail(a.attackId, a.defenderName, fight, fight.attackerLost[uid], at));
   const rest = home.get(uid);
-  if (!rest || (soldiers(rest.troops) === 0 && rest.heroIds.length === 0)) {
+  if (!goesHome(rest)) {
     cc.attacks.delete(a.attackId);
     return false;
   }
   a.force = { ...force, ...rest };
-  if (!fight) cc.mail(uid, caveRestMail(a, rest));
+  if (!fight) cc.mail(uid, caveRestMail(a.attackId, a.defenderName, rest, at));
   return true;
 }
 
@@ -220,7 +221,7 @@ const NOBODY: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
 
 /**
  * Eine Rallye kommt an und wird ausgewertet. Danach sind ihre Soldaten in der Höhle oder schon wieder zu Hause, wie am
- * Vulkan. Kommt es nicht zum Kampf, steht der Grund im Postfach aller, die mitgezogen sind.
+ * Vulkan. Jeder, der mitgezogen ist, bekommt seinen eigenen Bericht. Kommt es nicht zum Kampf, steht dort der Grund.
  */
 function resolveCaveRally(cc: CaveContext, rally: RallyDTO): RallyDTO {
   const { leaderId, target } = rally;
@@ -238,7 +239,14 @@ function resolveCaveRally(cc: CaveContext, rally: RallyDTO): RallyDTO {
       .filter((p) => inAlliance(p.playerId) && cc.ledger(p.playerId)?.troops)
       .map(({ playerId: uid, name, heroIds = [], troops, power }) =>
         garrisonContribution(cc.ledger(uid), { uid, name: tribeName(cc, uid, name), heroIds, heroNames: heroIds, troops: fromRally(troops) }, power));
-    fight = enterCave(cc, goal, squads, leaderId, `pvp_${rally.rallyId}`, at).fight;
+    const battleId = `pvp_${rally.rallyId}`;
+    const entered = enterCave(cc, goal, squads, leaderId, battleId, at);
+    fight = entered.fight;
+    for (const { uid } of squads) {
+      const rest = entered.home.get(uid);
+      if (fight) cc.mail(uid, caveAttackerMail(battleId, target.targetName, fight, fight.attackerLost[uid], at, true));
+      else if (goesHome(rest)) cc.mail(uid, caveRestMail(battleId, target.targetName, rest, at));
+    }
   } else {
     for (const p of onTime) cc.mail(p.playerId, caveReturnMail(rally.rallyId, target.targetName, goal.error, at));
   }
