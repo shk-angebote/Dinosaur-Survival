@@ -1,7 +1,7 @@
 import { hqMinMembers } from './allianceTest.ts';
 import { effectiveShieldUntil } from '../shared/shieldRules.ts';
 import { spawnAnywhere, type SpawnAllowed } from '../shared/worldDinos.ts';
-import type { AvatarDTO } from '../shared/apiTypes.ts';
+import type { AvatarDTO, CavesDTO } from '../shared/apiTypes.ts';
 import { sanitizeAvatar } from '../shared/avatarRules.ts';
 /**
  * Dauerhafte, atomare Server-Speicherung für die gemeinsame Dinosaurier-Weltkarte,
@@ -14,7 +14,7 @@ import { FileWorldPersistence, type WorldPersistence } from './worldPersistence.
 import { SqliteWorldPersistence } from './sqlitePersistence.ts';
 import { sanitizeSquads } from '../shared/allianceConstruction.ts';
 import { buildExclusions, growDinoWorld, sanitizeDinoWorld, settleDinos, type DinoWorld } from './dinoWorld.ts';
-import { zoneAt } from '../shared/worldZones.ts';
+import { testPhaseFrom, zoneAt, zoneStatus } from '../shared/worldZones.ts';
 import { countActivePlayers, missingCounts } from '../shared/worldDensity.ts';
 import { loadMarketPosts, renameMarketPlayer } from './marketPosts.ts';
 import { loadCharacterBook, renameCharacterAccount, serializeCharacterBook, type CharacterBook, type CharacterRecord } from './characters.ts';
@@ -28,6 +28,10 @@ import { buildNodeExclusions, growNodeWorld, sanitizeNodeWorld, type NodeWorld }
 import { placeFireChunks, sanitizeFireRain, settleFireRain, type FireRainState } from './fireRain.ts';
 import { fireChunkCount, fireRainWindow, testFireRainWindow, type FireRainWindow } from '../shared/fireRain.ts';
 import { createNests, resetNests, type Nests } from './nests.ts';
+import { caveGuardianPower, caveWindow, testCaveWindow, type CaveWindow } from '../shared/caveBattle.ts';
+import {
+  caveSwitches, cavesView, createCaves, evictFromCaves, renameCavePlayer, settleCaves, stopCaves, type CaveEvent, type CaveWorld,
+} from './caves.ts';
 import { loadRallies, putRally, renameRallyPlayer } from './rallyStore.ts';
 import type { RallyDTO } from '../shared/rallyEngine.ts';
 import { loadPvpAttacks, renamePvpPlayer } from './pvpAttacks.ts';
@@ -126,6 +130,7 @@ interface PersistedWorldSnapshot {
   dinoWorld?: Record<string, unknown>;
   bossWorld?: unknown;
   nests?: Partial<Nests>;
+  caves?: unknown;
   nodeWorld?: Record<string, unknown>;
   fireRain?: unknown;
   rallies?: RallyDTO[];
@@ -237,6 +242,8 @@ export class PersistentWorldStore {
   /** Glutbrocken des laufenden Regens (src/server/fireRain.ts). */
   fireRain: FireRainState = sanitizeFireRain(undefined);
   nests: Nests = createNests();
+  /** Freitagskampf um die Dino-Höhlen (src/server/caves.ts). */
+  caves: CaveWorld = createCaves();
   readonly trades = new Map<string, WorldTradeDTO>();
   /** Gruppenangriffe (Aufgabe 12a), mit der Weltdatei gespeichert. */
   rallies = new Map<string, RallyDTO>();
@@ -255,7 +262,7 @@ export class PersistentWorldStore {
   readonly allianceChats = new Map<string, AllianceChatMessageDTO[]>();
   readonly allianceNodes = new Map<string, WorldAllianceNodeDTO>();
   volcanoState: WorldVolcanoStateDTO = createInitialVolcanoState(Date.now());
-  /** Beginn für die Testschalter VOLCANO_BATTLE_MINUTES und FIRE_RAIN=now. */
+  /** Beginn für die Testschalter VOLCANO_BATTLE_MINUTES, FIRE_RAIN=now und CAVE_BATTLE=now. */
   private readonly testStartedAt = Date.now();
 
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -382,6 +389,7 @@ export class PersistentWorldStore {
       if (isCurrentResetSnapshot) this.fireRain = sanitizeFireRain(parsed.fireRain);
       if (isCurrentResetSnapshot) this.bossWorld = sanitizeBossWorld(parsed.bossWorld, Date.now());
       if (isCurrentResetSnapshot) this.nests = createNests(parsed.nests);
+      if (isCurrentResetSnapshot) this.caves = createCaves(parsed.caves);
       if (isCurrentResetSnapshot) this.rallies = loadRallies(parsed.rallies);
       if (isCurrentResetSnapshot) this.marketPosts = loadMarketPosts(parsed.marketPosts);
       if (isCurrentResetSnapshot) this.characters = loadCharacterBook(parsed.characters);
@@ -549,6 +557,7 @@ export class PersistentWorldStore {
         fireRain: this.fireRain,
         bossWorld: this.bossWorld,
         nests: this.nests,
+        caves: this.caves,
         rallies: Array.from(this.rallies.values()),
         marketPosts: this.marketPosts,
         characters: serializeCharacterBook(this.characters),
@@ -691,6 +700,35 @@ export class PersistentWorldStore {
     });
     if (changed) this.schedulePersist();
     return started;
+  }
+
+  /** Laufender oder nächster Kampf um die Dino-Höhlen; null = abgeschaltet oder keiner in Sicht. */
+  caveWindow(nowMs: number): CaveWindow | null {
+    const { enabled, testFight } = caveSwitches(process.env);
+    if (!enabled) return null;
+    const testPhase = testPhaseFrom(process.env.WORLD_PHASE, process.env.NODE_ENV === 'production');
+    return (testFight && testCaveWindow(this.testStartedAt, nowMs)) || caveWindow(nowMs, (t) => zoneStatus(this.bossWorld.startedAt, t, testPhase).phase >= 2);
+  }
+
+  /** Wer nicht mehr in der Allianz ist, verlässt die Besatzung; danach Auswertung, Ankündigung und Beginn. */
+  settleCaveWorld(nowMs: number): { changed: boolean; events: CaveEvent[] } {
+    const { enabled, easy } = caveSwitches(process.env);
+    let changed: boolean;
+    let events: CaveEvent[] = [];
+    if (enabled) {
+      const left = evictFromCaves(this.caves, (uid, allianceId) => this.getAllianceByUid(uid)?.allianceId !== allianceId, nowMs);
+      events = settleCaves(this.caves, this.caveWindow(nowMs), nowMs, caveGuardianPower(easy), (id) => this.alliances.get(id));
+      changed = left || events.length > 0;
+    } else {
+      changed = stopCaves(this.caves, nowMs);
+    }
+    if (changed) this.schedulePersist();
+    return { changed, events };
+  }
+
+  /** Stand der Höhlen für alle Spieler; null = abgeschaltet. */
+  cavesDTO(nowMs: number): CavesDTO | null {
+    return caveSwitches(process.env).enabled ? cavesView(this.caves, this.caveWindow(nowMs), nowMs, (id) => this.alliances.get(id)) : null;
   }
 
   /** Spieler, die in den letzten 7 Tagen da waren. Testbots speichern keinen Spielstand und zählen deshalb nicht mit. */
@@ -914,6 +952,7 @@ export class PersistentWorldStore {
       if (n.holderUid === uid) n.holderUid = null;
       n.contributions = n.contributions.filter((c) => c.uid !== uid);
     }
+    evictFromCaves(this.caves, (u) => u === uid, nowMs);
 
     let volcanoChanged = false;
     if (this.volcanoState.holderUid === uid) {
@@ -1040,6 +1079,7 @@ export class PersistentWorldStore {
       for (const c of n.contributions) if (c.uid === guestUid) c.uid = verifiedUid;
       if (n.holderUid === guestUid) n.holderUid = verifiedUid;
     }
+    renameCavePlayer(this.caves, guestUid, verifiedUid);
 
     let migratedVolcano = false;
     for (const c of this.volcanoState.contributions ?? []) if (c.uid === guestUid) c.uid = verifiedUid;
@@ -1606,6 +1646,7 @@ export class PersistentWorldStore {
         volcanoChanged = true;
       }
     }
+    evictFromCaves(this.caves, (uid) => uids.has(uid), nowMs);
     for (const [id, a] of this.pvpAttacks) if (uids.has(a.attackerUid) || uids.has(a.defenderUid)) this.pvpAttacks.delete(id);
     for (const [id, r] of this.rallies) if (uids.has(r.leaderId)) this.rallies.delete(id);
     this.marketPosts = this.marketPosts.filter((p) => !(uids.has(p.creatorUid) && (!p.acceptedByUid || uids.has(p.acceptedByUid))));

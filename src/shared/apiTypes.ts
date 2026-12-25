@@ -1435,6 +1435,35 @@ export interface RankingsResponse {
 }
 
 /** Ein Dinonest beim Vulkan (docs/vulkan.md). */
+/** Freitagskampf um die Dino-Höhlen (docs/api.md). */
+export interface CavesDTO {
+  /** Zeitpunkt, zu dem die Besetzungszeiten gerechnet sind. */
+  asOf: number;
+  /** Laufender Kampf. */
+  fight: { startsAt: number; endsAt: number } | null;
+  nextStartsAt: number | null;
+  /** Allianzen mit einer Höhle aus der Vorwoche: Sie dürfen im laufenden oder nächsten Kampf zwei gewinnen. */
+  previousOwners: string[];
+  caves: CaveDTO[];
+}
+
+export interface CaveDTO {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  /** Wer im Kampf drin sitzt; null = die Wächter. */
+  holder: { allianceId: string; tag: string; name: string; tribeName: string; since: number } | null;
+  /** Besatzung oder Wächter. */
+  power: number;
+  soldiers: number;
+  capacity: number;
+  /** Besetzungszeiten im laufenden oder letzten Kampf, die längste zuerst. */
+  standings: { allianceId: string; name: string; ms: number }[];
+  /** Besitzer bis zum Beginn des nächsten Kampfs. */
+  owner: { allianceId: string; tag: string; name: string; ms: number } | null;
+}
+
 export interface NestDTO {
   id: string;
   name: string;
