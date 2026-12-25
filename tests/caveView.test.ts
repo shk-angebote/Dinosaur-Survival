@@ -24,6 +24,7 @@ const held = (a: typeof G): Partial<CaveDTO> => ({ holder: inside(a), power: 265
 const world = (over: Partial<CavesDTO> = {}): CavesDTO => ({ asOf: NOW, fight: { startsAt: START, endsAt: END }, nextStartsAt: NEXT, previousOwners: [], caves: [], ...over });
 const idle = (over: Partial<CavesDTO> = {}) => world({ fight: null, ...over });
 const member: CaveViewer = { allianceId: 'G', bonfire: 6, squad: null };
+const STAYS = 'Zurückrufen geht nicht: Ein Trupp in der Höhle bleibt bis zum Kampfende drin.';
 /** `others`: was die übrigen Höhlen zeigen. */
 const card = (c: Partial<CaveDTO> = {}, w: CavesDTO = world(), viewer: Partial<CaveViewer> = {}, now = NOW, others: CaveDTO[] = []) => {
   const shown = cave(c);
@@ -65,7 +66,7 @@ test('Fenster im Kampf: Besetzer, Besatzung, Zeiten und Angriff', () => {
     who: '[RAP] Raptorenzahn', side: 'enemy', force: '5.800 von 20.000 Soldaten, Kampfkraft 265.000',
     standings: [{ who: '[GLU] Glutwächter', time: '8:10', side: 'own' }, { who: '[RAP] Raptorenzahn', time: '3:05', side: 'enemy' }],
   });
-  assert.deepEqual(c.lines, ['Eure Allianz darf heute eine Höhle gewinnen.']);
+  assert.deepEqual(c.lines, ['Eure Allianz darf heute eine Höhle gewinnen.', STAYS]);
 });
 
 test('Fenster im Kampf: Am Anfang sitzen die Wächter drin', () => {
@@ -77,7 +78,7 @@ test('Fenster im Kampf: Am Anfang sitzen die Wächter drin', () => {
 test('Fenster im Kampf: Die eigene Höhle kann man verstärken, auch an der Grenze', () => {
   const squad = { heroIds: ['kaya'], troops: { slinger: 200, clubman: 60, dinorider: 40 } };
   const c = card(held(G), world(), { squad });
-  assert.deepEqual([c.action, c.problem, c.fight!.side], ['reinforce', '', 'own']);
+  assert.deepEqual([c.action, c.problem, c.fight!.side, c.lines.at(-1)], ['reinforce', '', 'own', STAYS]);
   assert.equal(c.squad, 'Dein Trupp sitzt drin (300 Soldaten) und kommt nach dem Kampf von selbst zurück.');
   const heroOnly = card(held(G), world(), { squad: { heroIds: ['kaya'], troops: { slinger: 0, clubman: 0, dinorider: 0 } } });
   assert.equal(heroOnly.squad, 'Dein Trupp sitzt drin und kommt nach dem Kampf von selbst zurück.');
@@ -104,7 +105,7 @@ test('Fenster im Kampf: Wer in der Vorwoche eine Höhle hatte, darf zwei gewinne
   const w = world({ previousOwners: ['G'] });
   const c = card(held(R), w, {}, NOW, [cave({ id: 'cave_east', ...held(G) })]);
   assert.equal(c.action, 'attack');
-  assert.deepEqual(c.lines, ['Eure Allianz darf heute zwei Höhlen gewinnen, weil ihr letzte Woche eine gehört hat.']);
+  assert.deepEqual(c.lines, ['Eure Allianz darf heute zwei Höhlen gewinnen, weil ihr letzte Woche eine gehört hat.', STAYS]);
 });
 
 const RULES = [

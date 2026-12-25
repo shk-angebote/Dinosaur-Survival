@@ -49,6 +49,7 @@ import {
   type RallyTargetDTO,
   type RallyTroopsDTO,
 } from './shared/rallyEngine';
+import { isCaveId } from './shared/caveSpots';
 import { SECOND_BUILD_QUEUE_OFFER_ID } from './shared/offersCatalog';
 import type { MarchSkinId, SettlementSkinId } from './shared/settlementSkins';
 
@@ -311,7 +312,7 @@ export default function App() {
   }, []);
 
   const [mapRallyTarget, setMapRallyTarget] = useState<RallyTargetDTO | null>(null);
-  const [nestAttackTarget, setNestAttackTarget] = useState<RallyTargetDTO | null>(null);
+  const [squadAttack, setSquadAttack] = useState<{ target: RallyTargetDTO; own: boolean } | null>(null);
   const [selectedPlayerTarget, setSelectedPlayerTarget] = useState<WorldPlayerTarget | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState<boolean>(false);
   const [powerStatsModalOpen, setPowerStatsModalOpen] = useState<boolean>(false);
@@ -473,6 +474,9 @@ export default function App() {
   const handleRequestStartRallyFromMap = useCallback((target: RallyTargetDTO) => {
     setMapRallyTarget(target);
   }, []);
+  const handleRequestSquadAttack = useCallback((target: RallyTargetDTO, own: boolean) => {
+    setSquadAttack({ target, own });
+  }, []);
 
   const rallyState = useAllianceRallies({
     serverId: DEFAULT_ACTIVE_SERVER_ID,
@@ -492,7 +496,7 @@ export default function App() {
         onSnapshot={handleSnapshot}
         onRuntimeReady={handleRuntimeReady}
         onRequestStartRallyFromMap={handleRequestStartRallyFromMap}
-        onRequestNestAttack={setNestAttackTarget}
+        onRequestSquadAttack={handleRequestSquadAttack}
         onSelectPlayerSettlement={handleSelectPlayerSettlement}
         onOpenProfileModal={handleOpenProfileModal}
         onOpenPowerStatsModal={handleOpenPowerStatsModal}
@@ -623,20 +627,22 @@ export default function App() {
         onClose={() => setMapRallyTarget(null)}
         onConfirmStart={async (payload) => {
           const res = await rallyState.startRally(payload);
-          if (res.ok) {
-            setMapRallyTarget(null);
-          }
+          if (!res.ok) return res.error;
+          setMapRallyTarget(null);
         }}
       />
       <RallyTroopModal
-        open={Boolean(nestAttackTarget)}
+        open={Boolean(squadAttack)}
         mode="attack"
-        target={nestAttackTarget}
+        reinforce={squadAttack?.own}
+        target={squadAttack?.target ?? null}
         troopSnapshot={handleGetRallyTroopSnapshot()}
-        onClose={() => setNestAttackTarget(null)}
-        onConfirmAttack={({ target, troops, heroIds, heroNames }) => {
-          const res = runtimeRef.current?.launchNestMarch(target.targetId, heroIds, heroNames, troops);
-          if (res?.ok) setNestAttackTarget(null);
+        onClose={() => setSquadAttack(null)}
+        onConfirmAttack={async ({ target, troops, heroIds, heroNames }) => {
+          const res = isCaveId(target.targetId)
+            ? await runtimeRef.current?.launchCaveAttack(target.targetId, heroIds, troops)
+            : runtimeRef.current?.launchNestMarch(target.targetId, heroIds, heroNames, troops);
+          if (res?.ok) setSquadAttack(null);
           return res?.ok ? undefined : res?.message;
         }}
       />

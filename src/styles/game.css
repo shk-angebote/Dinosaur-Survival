@@ -1665,6 +1665,142 @@
         color: #bae6fd;
       }
 
+      /* Dino-Höhlen: knochenfarben, solange sie niemandem gehören, grün = eigene Allianz, rot = andere. Gekämpft wird mit Glutrand. */
+      .wm-node.is-cave {
+        z-index: 13;
+      }
+
+      .wm-node.is-cave .wm-caption {
+        padding: 3px 8px 4px;
+        background: rgba(26, 22, 17, 0.96);
+        border-color: rgba(222, 207, 176, 0.62);
+      }
+
+      .wm-node.is-cave .wm-cap-name {
+        font-size: 10px;
+        font-weight: 700;
+        color: #f4ead5;
+      }
+
+      .wm-node.is-cave .wm-cap-meta {
+        font-size: 9.5px;
+        font-weight: 700;
+        color: #ecdfc4;
+      }
+
+      .wm-node.is-cave.is-own .wm-caption {
+        background: rgba(13, 30, 20, 0.96);
+        border-color: rgba(74, 222, 128, 0.82);
+      }
+
+      .wm-node.is-cave.is-enemy .wm-caption {
+        background: rgba(42, 14, 14, 0.96);
+        border-color: rgba(248, 113, 113, 0.82);
+      }
+
+      .wm-node.is-cave.is-fight .wm-caption {
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8), 0 0 0 2px rgba(249, 115, 22, 0.75), 0 0 16px rgba(249, 115, 22, 0.55);
+      }
+
+      .cave-march {
+        color: #fecaca;
+      }
+
+      /* Fenster einer Dino-Höhle */
+      .cave-live {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .cave-holder {
+        padding: 11px 13px;
+        border-radius: 10px;
+        border: 1px solid var(--border-subtle);
+        border-left: 4px solid #decfb0;
+        background: var(--bg-earth);
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .cave-holder.is-own {
+        border-left-color: #4ade80;
+      }
+
+      .cave-holder.is-enemy {
+        border-left-color: #f87171;
+      }
+
+      .cave-who {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      strong.cave-who {
+        font-size: 16px;
+        line-height: 1.25;
+        color: var(--text-primary);
+      }
+
+      .cave-force {
+        font-size: 12.5px;
+        color: var(--text-secondary);
+      }
+
+      .cave-times {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .cave-time {
+        display: grid;
+        grid-template-columns: 20px minmax(0, 1fr) auto;
+        gap: 6px;
+        padding: 6px 0;
+        font-size: 13.5px;
+        color: var(--text-primary);
+      }
+
+      .cave-time + .cave-time {
+        border-top: 1px solid var(--border-subtle);
+      }
+
+      .cave-time.is-own {
+        font-weight: 700;
+        color: #86efac;
+      }
+
+      .cave-place {
+        color: var(--text-muted);
+      }
+
+      .cave-line {
+        margin: 0;
+        font-size: 12.5px;
+        line-height: 1.45;
+        color: var(--text-secondary);
+      }
+
+      .cave-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .cave-actions:empty {
+        display: none;
+      }
+
+      .cave-actions .btn-primary {
+        flex: 1 1 140px;
+        width: auto;
+        padding: 10px 8px;
+        font-size: 13px;
+        white-space: normal;
+      }
+
       @keyframes wmVolcanoPulse {
         0%, 100% {
           box-shadow: 0 8px 22px rgba(0, 0, 0, 0.86), 0 0 16px rgba(249, 115, 22, 0.42), 0 0 0 2px rgba(249, 115, 22, 0.3);

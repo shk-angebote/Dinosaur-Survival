@@ -369,6 +369,7 @@ export interface GameRuntimeHandle {
   reserveTroopsForRally: (rallyId: string, troops: RallyTroopsDTO, heroIds?: string[]) => RallyReservationResult;
   rollbackRallyReservation: (rallyId: string) => void;
   launchNestMarch: (nestId: string, heroIds: string[], heroNames: string[], troops: RallyTroopsDTO) => RallyReservationResult;
+  launchCaveAttack: (caveId: string, heroIds: string[], troops: RallyTroopsDTO) => Promise<RallyReservationResult>;
   launchPvpScout: (targetUid: string) => Promise<RallyReservationResult>;
   launchPvpAttack: (targetUid: string, heroIds: string[], troops: RallyTroopsDTO) => Promise<RallyReservationResult>;
   applyRallyReturn: (rallyId: string, outcome: RallyParticipantOutcomeDTO, targetName?: string) => boolean;
@@ -393,7 +394,8 @@ export interface GameRuntimeHandle {
 export interface GameRuntimeHooks {
   onSnapshot?: (snapshot: GameRuntimeSnapshot) => void;
   onRequestStartRallyFromMap?: (target: RallyTargetDTO) => void;
-  onRequestNestAttack?: (target: RallyTargetDTO) => void;
+  /** Einzelner Trupp zu Dinonest oder Dino-Höhle; `own`: die eigene Seite sitzt drin, der Trupp verstärkt. */
+  onRequestSquadAttack?: (target: RallyTargetDTO, own: boolean) => void;
   onSelectPlayerSettlement?: (target: WorldPlayerTarget) => void;
   onOpenProfileModal?: () => void;
   onOpenPowerStatsModal?: () => void;

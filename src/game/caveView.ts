@@ -117,9 +117,12 @@ export function caveCard(cave: CaveDTO, caves: CavesDTO, viewer: CaveViewer, now
     squad: !viewer.squad ? '' : soldiers > 0
       ? `Dein Trupp sitzt drin (${num(soldiers)} Soldaten) und kommt nach dem Kampf von selbst zurück.`
       : 'Dein Trupp sitzt drin und kommt nach dem Kampf von selbst zurück.',
-    lines: problem ? [] : [two
-      ? 'Eure Allianz darf heute zwei Höhlen gewinnen, weil ihr letzte Woche eine gehört hat.'
-      : 'Eure Allianz darf heute eine Höhle gewinnen.'],
+    lines: problem ? [] : [
+      two
+        ? 'Eure Allianz darf heute zwei Höhlen gewinnen, weil ihr letzte Woche eine gehört hat.'
+        : 'Eure Allianz darf heute eine Höhle gewinnen.',
+      'Zurückrufen geht nicht: Ein Trupp in der Höhle bleibt bis zum Kampfende drin.',
+    ],
     action: problem ? null : side === 'own' ? 'reinforce' : 'attack',
     problem,
   };

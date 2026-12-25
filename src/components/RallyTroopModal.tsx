@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
+import bridge from '../multiplayerBridge';
+import { bossMarchMs } from '../shared/bossRules';
+import { isCaveId } from '../shared/caveSpots';
 import { useI18n } from '../shared/i18n';
 import { tm } from '../shared/mailI18n';
 import { formatRallyCountdown } from '../shared/rallyEngine';
@@ -19,10 +22,15 @@ import {
   type RallyTroopsDTO,
 } from '../shared/rallyEngine';
 
+/** Text einer Ablehnung, er steht dann im Fenster. */
+type ConfirmResult = Promise<string | void> | string | void;
+
 export interface RallyTroopModalProps {
   open: boolean;
-  /** 'attack' = Einzelangriff (Dinonest). */
+  /** 'attack' = einzelner Trupp (Dinonest, Dino-Höhle). */
   mode: 'start' | 'join' | 'attack';
+  /** Einzelner Trupp: Die eigene Seite sitzt schon drin. */
+  reinforce?: boolean;
   target: RallyTargetDTO | null;
   rally?: RallyDTO | null;
   /** Beitritt: Weg vom eigenen Dorf zum Starter und verbleibende Sammelzeit. */
@@ -37,26 +45,26 @@ export interface RallyTroopModalProps {
     heroIds: string[];
     heroNames: string[];
     gatherDurationMs: number;
-  }) => Promise<void> | void;
-  /** Gibt bei einem Fehler die Meldung zurück. */
-  onConfirmAttack?: (payload: { target: RallyTargetDTO; troops: RallyTroopsDTO; heroIds: string[]; heroNames: string[] }) => string | undefined;
+  }) => ConfirmResult;
+  onConfirmAttack?: (payload: { target: RallyTargetDTO; troops: RallyTroopsDTO; heroIds: string[]; heroNames: string[] }) => ConfirmResult;
   onConfirmJoin?: (payload: {
     rally: RallyDTO;
     troops: RallyTroopsDTO;
     heroIds: string[];
     heroNames: string[];
-  }) => Promise<void> | void;
+  }) => ConfirmResult;
 }
 
 export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
   open,
   mode,
+  reinforce = false,
   target,
   rally,
   travelMs,
   gatherLeftMs = 0,
   troopSnapshot,
-  busy = false,
+  busy: busyOutside = false,
   onClose,
   onConfirmStart,
   onConfirmJoin,
@@ -66,10 +74,14 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
   const [troops, setTroops] = useState<RallyTroopsDTO>({ slinger: 0, rider: 0, clubber: 0 });
   const [gatherDurationMs, setGatherDurationMs] = useState<number>(RALLY_GATHER_PRESETS[1].durationMs);
   const [localErr, setLocalErr] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const busy = busyOutside || sending;
   // Der erste gewählte Held ist der Startheld
   const [heroIds, setHeroIds] = useState<string[]>([]);
   useEffect(() => {
-    if (open) setHeroIds(troopSnapshot.heroes.slice(0, MAX_SQUAD_HEROES).map((h) => h.id));
+    if (!open) return;
+    setHeroIds(troopSnapshot.heroes.slice(0, MAX_SQUAD_HEROES).map((h) => h.id));
+    setLocalErr(null);
   }, [open]);
   const toggleHero = (id: string) =>
     setHeroIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < MAX_SQUAD_HEROES ? [...prev, id] : prev));
@@ -84,7 +96,6 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
   // Sinnvolle Vorauswahl (alle freien Truppen bis zur freien Kapazität) beim Öffnen
   useEffect(() => {
     if (!open) return;
-    setLocalErr(null);
     let budget = remainingCapacity;
     const initial: RallyTroopsDTO = { slinger: 0, rider: 0, clubber: 0 };
     for (const tk of RALLY_TROOP_KEYS) {
@@ -172,15 +183,26 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
       return;
     }
     const heroNames = heroIds.map((id) => troopSnapshot.heroes.find((h) => h.id === id)?.name || id);
-    if (mode === 'start' && onConfirmStart) {
-      await onConfirmStart({ target, troops, heroIds, heroNames, gatherDurationMs });
-    } else if (mode === 'attack' && onConfirmAttack) {
-      const problem = onConfirmAttack({ target, troops, heroIds, heroNames });
-      if (problem) setLocalErr(problem);
-    } else if (mode === 'join' && rally && onConfirmJoin) {
-      await onConfirmJoin({ rally, troops, heroIds, heroNames });
+    setLocalErr(null);
+    setSending(true);
+    try {
+      const problem =
+        mode === 'start'
+          ? await onConfirmStart?.({ target, troops, heroIds, heroNames, gatherDurationMs })
+          : mode === 'attack'
+          ? await onConfirmAttack?.({ target, troops, heroIds, heroNames })
+          : rally && (await onConfirmJoin?.({ rally, troops, heroIds, heroNames }));
+      setLocalErr(problem || null);
+    } finally {
+      setSending(false);
     }
   };
+
+  const isCave = isCaveId(target.targetId);
+  const attackTitle = reinforce ? 'Besatzung verstärken' : isCave ? 'Dino-Höhle angreifen' : 'Dinonest angreifen';
+  // Der Server rechnet die Marschzeit einer Rallye genauso: vom eigenen Dorf zum Ziel
+  const village = bridge.getWorldData().settlements.find((s) => s.uid === bridge.getSession().uid);
+  const marchMs = bossMarchMs(village, target) / troopSnapshot.marchSpeed;
 
   const projectedPower =
     mode === 'join' && rally
@@ -193,7 +215,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
       className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label={mode === 'attack' ? tm('Dinonest angreifen', lang) : mode === 'start' ? t('rally.startModalTitle', undefined, 'Allianz-Rally starten') : t('rally.joinModalTitle', undefined, 'Allianz-Rally beitreten')}
+      aria-label={mode === 'attack' ? tm(attackTitle, lang) : mode === 'start' ? t('rally.startModalTitle', undefined, 'Allianz-Rally starten') : t('rally.joinModalTitle', undefined, 'Allianz-Rally beitreten')}
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
       }}
@@ -204,17 +226,17 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
-                {mode === 'attack' ? tm('Dinonest angreifen', lang) : mode === 'start' ? t('rally.startModalTitle', undefined, 'Neue Allianz-Rally') : t('rally.joinModalTitle', undefined, 'Allianz-Rally beitreten')}
+                {mode === 'attack' ? tm(attackTitle, lang) : mode === 'start' ? t('rally.startModalTitle', undefined, 'Neue Allianz-Rally') : t('rally.joinModalTitle', undefined, 'Allianz-Rally beitreten')}
               </span>
-              <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-200">
+              {!isCave && <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-200">
                 {matchup.targetTypeLabel}
-              </span>
+              </span>}
             </div>
             <h3 className="mt-0.5 truncate text-lg font-bold text-stone-100">
               {target.targetName}{' '}
-              <span className="font-mono text-sm font-semibold text-amber-300">
+              {!isCave && <span className="font-mono text-sm font-semibold text-amber-300">
                 St. {target.level}
-              </span>
+              </span>}
             </h3>
             <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-stone-400">
               <span className="font-mono tabular-nums text-stone-300">
@@ -253,7 +275,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                   Sammelzeit festlegen
                 </span>
                 <span className="text-[11px] text-stone-500">
-                  Marsch 60s · Rückkehr 60s
+                  {t('boss.march')}: {formatRallyCountdown(marchMs)}
                 </span>
               </div>
               <div className="grid grid-cols-3 gap-2">
@@ -263,15 +285,21 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                     <button
                       key={preset.durationMs}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => setGatherDurationMs(preset.durationMs)}
-                      className={`rounded-xl border px-3 py-2 text-left transition ${
-                        selected
-                          ? 'border-amber-400 bg-amber-500/15 text-amber-200'
-                          : 'border-stone-800 bg-stone-900/80 text-stone-300 hover:border-stone-600'
-                      }`}
+                      className="text-left"
                     >
-                      <div className="font-mono text-sm font-bold">{preset.label}</div>
-                      <div className="text-[11px] text-stone-400">{preset.hint}</div>
+                      {/* Rahmen und Farbe innen: am Knopf selbst überdeckt sie die Grundregel in game.css */}
+                      <div
+                        className={`h-full rounded-xl border px-3 py-2 transition ${
+                          selected
+                            ? 'border-amber-400 bg-amber-500/15 text-amber-200'
+                            : 'border-stone-800 bg-stone-900/80 text-stone-300 hover:border-stone-600'
+                        }`}
+                      >
+                        <div className="font-mono text-sm font-bold">{preset.label}</div>
+                        <div className="text-[11px] text-stone-400">{preset.hint}</div>
+                      </div>
                     </button>
                   );
                 })}
@@ -441,7 +469,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
           </div>
 
           {/* NEU: Taktische Vergleichs-Ansicht (Kampfboni der Truppentypen gegen das anvisierte Weltkarten-Ziel) */}
-          <div className="rounded-xl border border-stone-700/90 bg-stone-950/90 p-3.5 shadow-inner">
+          {!isCave && <div className="rounded-xl border border-stone-700/90 bg-stone-950/90 p-3.5 shadow-inner">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5">
               <div>
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
@@ -567,7 +595,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                 );
               })}
             </div>
-          </div>
+          </div>}
 
           {/* Kampfkraft-Vorschau */}
           <div className="rounded-xl border border-amber-500/25 bg-amber-950/20 p-3">
@@ -579,7 +607,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                 {selectedPower.toLocaleString('de-DE')} KK
               </span>
             </div>
-            <div className="mt-1 flex items-center justify-between gap-2 text-xs">
+            {!reinforce && <div className="mt-1 flex items-center justify-between gap-2 text-xs">
               <span className="text-stone-400">
                 Gesamte Rally-KK vs. Ziel
               </span>
@@ -595,18 +623,20 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                 {projectedPower.toLocaleString('de-DE')} / {target.power.toLocaleString('de-DE')} (
                 {Math.round(powerRatio * 100)}%)
               </span>
-            </div>
-            <div className="mt-2 text-[11px] text-stone-400">
+            </div>}
+            {/* Am Vulkan, an Nestern und Höhlen bucht der Server die Verluste anders */}
+            {target.type !== 'volcano' && <div className="mt-2 text-[11px] text-stone-400">
               Verluste im Gefecht teilen sich auf: 70% Verwundete ins Krankenzelt, 30% endgültig in den Friedhof.
-            </div>
+            </div>}
           </div>
-
-          {localErr && (
-            <div className="rounded-xl border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs font-medium text-rose-200">
-              {localErr}
-            </div>
-          )}
         </div>
+
+        {/* Außerhalb des Rollbereichs, damit man sie auch am Handy sieht */}
+        {localErr && (
+          <div role="alert" className="mx-5 mt-3 rounded-xl border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs font-medium text-rose-200">
+            {localErr}
+          </div>
+        )}
 
         {/* Fußzeile */}
         <div className="flex items-center justify-end gap-2 border-t border-stone-800 bg-stone-950/70 px-5 py-3.5">

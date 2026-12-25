@@ -160,7 +160,6 @@ Karte →
 Bitte wähle mindestens 1 Einheit für die Rally aus.
 Maximale Rally-Kapazität überschritten.
 Sammelzeit festlegen
-Marsch 60s · Rückkehr 60s
 Priorisiert Einheiten mit dem höchsten Konter-Bonus gegen dieses Ziel
 ⚔ Konter-Fokus
 % Bonus ·

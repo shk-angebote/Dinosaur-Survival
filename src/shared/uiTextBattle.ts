@@ -78,7 +78,6 @@ Unbesetzt|Unclaimed|Boş|Inoccupé|Niezajęte|Onbezet|미점령|无人占领
 Bitte wähle mindestens 1 Einheit für die Rally aus.|Please choose at least 1 unit for the rally.|Toplu saldırı için en az 1 birim seç.|Choisis au moins 1 unité pour le rassemblement.|Wybierz co najmniej 1 jednostkę na rajd.|Kies minstens 1 eenheid voor de rally.|집결에 병사를 1명 이상 고르세요.|请至少选择1个单位参加集结。
 Maximale Rally-Kapazität überschritten.|Maximum rally capacity exceeded.|Toplu saldırı kapasitesi aşıldı.|Capacité maximale du rassemblement dépassée.|Przekroczono pojemność rajdu.|Maximale rallycapaciteit overschreden.|집결 최대 인원을 초과했습니다.|超出集结最大容量。
 Sammelzeit festlegen|Set gathering time|Toplanma süresini seç|Définir le temps de rassemblement|Ustaw czas zbiórki|Verzameltijd instellen|집결 시간 설정|设定集结时间
-Marsch 60s · Rückkehr 60s|March 60s · return 60s|Yürüyüş 60 sn · dönüş 60 sn|Marche 60 s · retour 60 s|Marsz 60 s · powrót 60 s|Mars 60s · terug 60s|행군 60초 · 귀환 60초|行军60秒 · 返回60秒
 Priorisiert Einheiten mit dem höchsten Konter-Bonus gegen dieses Ziel|Picks the units with the best counter bonus against this target first|Bu hedefe en yüksek karşı bonusu olan birimleri öne alır|Privilégie les unités avec le meilleur bonus contre cette cible|Najpierw jednostki z najlepszą premią kontry przeciw celowi|Kiest eerst eenheden met de beste counterbonus tegen dit doel|이 목표에 상성 보너스가 가장 높은 병사를 우선합니다|优先选择对该目标克制加成最高的单位
 ⚔ Konter-Fokus|⚔ Counter focus|⚔ Karşı odaklı|⚔ Priorité contre|⚔ Kontra|⚔ Counterfocus|⚔ 상성 우선|⚔ 克制优先
 % Bonus ·|% bonus ·|% bonus ·|% de bonus ·|% premii ·|% bonus ·|% 보너스 ·|%加成 ·

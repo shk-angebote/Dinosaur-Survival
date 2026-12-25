@@ -550,10 +550,9 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
         onClose={() => setStartTarget(null)}
         onConfirmStart={async (payload) => {
           const res = await onStartRally(payload);
-          if (res.ok) {
-            setStartTarget(null);
-            setShowTargetPicker(false);
-          }
+          if (!res.ok) return res.error;
+          setStartTarget(null);
+          setShowTargetPicker(false);
         }}
       />
 
@@ -570,9 +569,8 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
         onClose={() => setJoinTargetRally(null)}
         onConfirmJoin={async (payload) => {
           const res = await onJoinRally(payload);
-          if (res.ok) {
-            setJoinTargetRally(null);
-          }
+          if (!res.ok) return res.error;
+          setJoinTargetRally(null);
         }}
       />
 

@@ -3,7 +3,7 @@ import { countedJoiners, garrisonContributions, garrisonTroopsOf } from '../shar
 import { holdStandings } from '../shared/volcanoControl';
 import { FIRE_LORD_SKIN_LETHALITY_PCT, fireLordMarchSkin, fireLordSettlementSkin, isFireLordSkinActive } from '../shared/volcanoLord';
 import { ASH_ITEM, ASH_EXPEDITION_DAILY_CAP, expeditionAshHint } from '../shared/volcanicAsh';
-import { nestTarget, volcanoTarget } from '../shared/volcanoRallyTarget';
+import { caveTarget, nestTarget, volcanoTarget } from '../shared/volcanoRallyTarget';
 import { fitTroops, marchCapacity, rallyCapacity } from '../shared/marchSize';
 import { HUD_ICONS, gameIcon } from './hudIcons';
 import { buildingActions } from './buildingActions';
@@ -33,6 +33,9 @@ import { FIRE_RAIN, isFireChunkId, visibleFireChunks } from '../shared/fireRain'
 import { fireAshLeft, fireChunkProblem, fireChunksLeft, fireLoot, fireLootList, fireRainBar, freeFireChunks, nextFireChunk, smallestSquad } from './fireRainView';
 import { fireChunkSheetHtml, fireChunkWindowHtml } from './fireRainMarkup';
 import { CAVE_AREAS } from '../shared/caveSpots';
+import { caveCard, caveSign } from './caveView';
+import { caveActionsHtml, caveLiveHtml, caveMarchHtml, caveSignHtml } from './caveMarkup';
+import { escapeHtml as escapeHtmlMp } from './escapeHtml';
 import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
 import { allianceEconomyBonusFor } from '../shared/allianceEconomy';
 import { getWeatherAt } from '../shared/weather';
@@ -18196,6 +18199,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             nodes,
             dinos,
             fireChunks: fireChunkItems(mpWorld.fireRain, now),
+            caves: getOpenCaves().map((c) => c.id),
             volcano: {
               phase: volcanoState.phase,
               holderStatus: getVolcanoHolderStatus(volcanoState)
@@ -18569,6 +18573,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             `;
           }
 
+          for (const c of getOpenCaves()) {
+            markersHtml += caveSignHtml(c, caveSign(c, mpWorld.caves, getMyAllianceLive()?.allianceId || null, now));
+          }
+
           // Boss-Dinos (nur per Allianz-Rallye angreifbar)
           for (const b of getBossViews()) {
             markersHtml += `
@@ -18831,6 +18839,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             marchBar.innerHTML = marches
               .map((m) => {
                 const rem = Math.max(0, (m.phaseEndsAt - now) / 1000);
+                if (m.cave) return caveMarchHtml(m, fmtClock(rem), rem <= 0);
                 if (m.kind === 'pvp') {
                   const soldiers = (m.troops?.slinger || 0) + (m.troops?.clubman || 0) + (m.troops?.dinorider || 0);
                   return `
@@ -19709,13 +19718,19 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           renderSheet();
         }
 
+        /** Besetzt der Spieler oder seine Allianz das Nest? */
+        function isOwnNest(nest) {
+          const myUid = mpWorld.session ? mpWorld.session.uid : null;
+          const myAli = getMyAllianceLive();
+          return Boolean(nest.holderUid && (nest.holderUid === myUid || (myAli && nest.holderSide === `a:${myAli.allianceId}`)));
+        }
+
         function renderNestSheet(nestId) {
           const nest = (mpWorld.nests || []).find((n) => n.id === nestId);
           if (!nest) return closeSheet();
           const battle = getVolcanoState().phase === 'battle';
-          const myUid = mpWorld.session ? mpWorld.session.uid : null;
           const myAli = getMyAllianceLive();
-          const ownSide = Boolean(nest.holderUid) && (nest.holderUid === myUid || (myAli && nest.holderSide === `a:${myAli.allianceId}`));
+          const ownSide = isOwnNest(nest);
           const own = state.nestGarrisons?.[nest.id];
           const inside = nest.garrisonTroops || {};
           const soldiers = (inside.slinger || 0) + (inside.clubman || 0) + (inside.dinorider || 0);
@@ -19738,6 +19753,56 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           `;
         }
 
+        /** Dino-Höhlen, die der Spieler sehen darf: keine, solange sie abgeschaltet sind oder im Nebel liegen. */
+        function getOpenCaves() {
+          return (mpWorld.caves?.caves || []).filter((c) => !isInFog(c.x, c.y));
+        }
+
+        function openCaveSheet(caveId) {
+          openSheet = { type: 'cave', id: String(caveId) };
+          document.getElementById('detailBackdrop')?.classList.add('open');
+          renderSheet();
+        }
+
+        function renderCaveSheet(caveId) {
+          const cave = getOpenCaves().find((c) => c.id === caveId);
+          if (!cave) return closeSheet();
+          const viewer = {
+            allianceId: getMyAllianceLive()?.allianceId || null,
+            bonfire: state.buildings.bonfire.level,
+            squad: state.caveGarrisons?.[cave.id] || null,
+          };
+          const card = caveCard(cave, mpWorld.caves, viewer, gameNow(), fmtDuration);
+          document.getElementById('sheetTitle').textContent = card.title;
+          document.getElementById('sheetSub').textContent = card.sub;
+          const body = document.getElementById('sheetBody');
+          if (!body.querySelector('.cave-live')) body.innerHTML = '<div class="cave-live"></div><div class="cave-actions"></div>';
+          setHtmlIfChanged(body.querySelector('.cave-live'), caveLiveHtml(card));
+          setHtmlIfChanged(body.querySelector('.cave-actions'), caveActionsHtml(card));
+        }
+
+        /** Ein Trupp zu einer Dino-Höhle: greift an oder verstärkt die eigene Allianz. Alles prüft und rechnet der Server. */
+        async function launchCaveAttack(caveId, heroIds, troops) {
+          if ((state.worldMarches || []).length >= getMaxWorldMarches()) {
+            return { ok: false, message: 'Alle Marschwarteschlangen sind belegt.' };
+          }
+          const payload = {
+            caveId,
+            heroIds: [...heroIds],
+            troops: { slinger: troops.slinger || 0, clubman: troops.clubber || 0, dinorider: troops.rider || 0 }
+          };
+          let resp = await window.DinoMultiplayer?.attackCave?.(payload);
+          if (resp?.code === 'shield_warning') {
+            if (!(await confirmShieldLoss(true))) return { ok: false, message: '' };
+            resp = await window.DinoMultiplayer?.attackCave?.({ ...payload, acceptShieldLoss: true });
+            if (resp?.ok) state.shieldUntil = 0;
+          }
+          if (!resp?.ok) return { ok: false, message: resp?.error || 'Der Server ist nicht erreichbar.' };
+          SoundFX.play('horn');
+          await refreshPvp();
+          return { ok: true };
+        }
+
         /** Trupp aus dem Auswahlfenster losschicken; am Ziel rechnet der Server. */
         function launchNestMarch(nestId, heroIds, heroNames, troops) {
           const nest = (mpWorld.nests || []).find((n) => n.id === nestId);
@@ -19746,10 +19811,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             return { ok: false, message: 'Alle Marschwarteschlangen sind belegt.' };
           }
           // Ein Angriff auf ein Nest kostet den Feuerring: erst fragen (Verstärken der eigenen Besatzung nicht)
-          const nestMyUid = mpWorld.session ? mpWorld.session.uid : null;
-          const nestMyAli = getMyAllianceLive();
-          const nestOwnSide = Boolean(nest.holderUid) && (nest.holderUid === nestMyUid || (nestMyAli && nest.holderSide === `a:${nestMyAli.allianceId}`));
-          if (!nestOwnSide && !shieldLossAccepted && shieldRemainingMs(getOwnShieldUntil(), gameNow()) > 0) {
+          if (!isOwnNest(nest) && !shieldLossAccepted && shieldRemainingMs(getOwnShieldUntil(), gameNow()) > 0) {
             void confirmShieldLoss(false).then((ok) => {
               if (!ok) return;
               shieldLossAccepted = true;
@@ -20583,6 +20645,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             renderVolcanoSheet();
           } else if (openSheet.type === 'nest') {
             renderNestSheet(openSheet.id);
+          } else if (openSheet.type === 'cave') {
+            renderCaveSheet(openSheet.id);
           } else if (openSheet.type === 'shamanTotem') {
             renderShamanTotemSheet();
           } else if (openSheet.type === 'allianceNode') {
@@ -23054,15 +23118,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           `);
         }
 
-        function escapeHtmlMp(str) {
-          return String(str || '')
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
-        }
-
         let currentVipPreviewLevel = null;
 
         function formatFreeFinishLabel(sec) {
@@ -25072,6 +25127,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 if (pick.kind === 'volcano') {
                   clearWorldNodePreview();
                   openVolcanoSheet();
+                } else if (pick.kind === 'cave') {
+                  clearWorldNodePreview();
+                  openCaveSheet(pick.id);
                 } else if (pick.kind === 'home') {
                   clearWorldNodePreview();
                   openOwnSettlementSheet();
@@ -25223,6 +25281,13 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               SoundFX.play('tap');
               clearWorldNodePreview();
               openNestSheet(nestBtn.dataset.wmNest);
+              return;
+            }
+            const caveBtn = e.target.closest('[data-wm-cave]');
+            if (caveBtn) {
+              SoundFX.play('tap');
+              clearWorldNodePreview();
+              openCaveSheet(caveBtn.dataset.wmCave);
               return;
             }
             const bossBtn = e.target.closest('[data-wm-boss]');
@@ -26301,11 +26366,22 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             if (nestAct) {
               const id = nestAct.dataset.nestAttack || nestAct.dataset.nestRally;
               const nest = (mpWorld.nests || []).find((n) => n.id === id);
-              const hook = nestAct.dataset.nestAttack ? hooks.onRequestNestAttack : hooks.onRequestStartRallyFromMap;
+              const hook = nestAct.dataset.nestAttack ? hooks.onRequestSquadAttack : hooks.onRequestStartRallyFromMap;
               if (nest && typeof hook === 'function') {
                 SoundFX.play('horn');
                 closeSheet();
-                hook(nestTarget(nest));
+                hook(nestTarget(nest), isOwnNest(nest));
+              }
+              return;
+            }
+            const caveAct = e.target.closest('[data-cave-attack], [data-cave-rally]');
+            if (caveAct) {
+              const cave = getOpenCaves().find((c) => c.id === (caveAct.dataset.caveAttack || caveAct.dataset.caveRally));
+              const hook = caveAct.dataset.caveAttack ? hooks.onRequestSquadAttack : hooks.onRequestStartRallyFromMap;
+              if (cave && typeof hook === 'function') {
+                SoundFX.play('horn');
+                closeSheet();
+                hook(caveTarget({ ...cave, garrisonPower: cave.power }), Boolean(cave.holder) && cave.holder.allianceId === getMyAllianceLive()?.allianceId);
               }
               return;
             }
@@ -27080,6 +27156,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 renderVolcanoSheet();
               } else if (openSheet && openSheet.type === 'nest') {
                 renderNestSheet(openSheet.id);
+              } else if (openSheet && openSheet.type === 'cave') {
+                renderCaveSheet(openSheet.id);
               } else if (openSheet && openSheet.type === 'allianceNode') {
                 renderAllianceNodeSheet(openSheet.id);
               } else if (openSheet && openSheet.type === 'allianceStructure') {
@@ -28616,6 +28694,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
       };
     },
     launchNestMarch,
+    launchCaveAttack,
     launchPvpAttack, launchPvpScout,
     reserveTroopsForRally(rallyId, rallyTroops, heroIds = []) {
       try {

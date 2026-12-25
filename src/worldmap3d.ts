@@ -1,4 +1,5 @@
 import { animateFirewall, buildFirewall } from './services/firewallModel';
+import { CAVE_SPOTS } from './shared/caveSpots';
 import { NEST_SPOTS } from './shared/nestSpots';
 import {
   type MarchCreature,
@@ -172,6 +173,8 @@ export interface WorldMapEntitiesPayload {
   fireChunks?: WorldMapFireChunkItem[];
   teleportGhost: WorldMapTeleportGhostState;
   volcano?: WorldMapVolcanoState;
+  /** Dino-Höhlen, die sich antippen lassen. */
+  caves?: string[];
   allianceStructures?: WorldMapAllianceStructureItem[];
   allianceNodes?: WorldMapAllianceNodeItem[];
   allianceBuildGhost?: WorldMapAllianceBuildGhostState;
@@ -181,7 +184,7 @@ export interface WorldMapEntitiesPayload {
 }
 
 export interface WorldMapPickResult {
-  kind: 'home' | 'player' | 'node' | 'dino' | 'fire_chunk' | 'volcano' | 'alliance_node' | 'alliance_hq' | 'alliance_totem' | 'alliance_nest';
+  kind: 'home' | 'player' | 'node' | 'dino' | 'fire_chunk' | 'volcano' | 'cave' | 'alliance_node' | 'alliance_hq' | 'alliance_totem' | 'alliance_nest';
   id: string;
 }
 
@@ -1987,6 +1990,7 @@ class WorldMap3DController implements WorldMap3DAPI {
   private volcanoShieldDome: THREE.Mesh | null = null;
   private volcanoBattleBeam: THREE.Mesh | null = null;
   private volcanoHitMesh: THREE.Mesh | null = null;
+  private caveHitMeshes: THREE.Mesh[] = [];
   private volcanoPhase: 'battle' | 'peace' = 'battle';
   private emberInst: THREE.InstancedMesh | null = null;
   private volcanoSmoke: ReturnType<typeof createVolcanoSmoke> | null = null;
@@ -2652,16 +2656,11 @@ class WorldMap3DController implements WorldMap3DAPI {
     });
 
     // 2. 4 Ancient Dino Caves (North, South, West, East)
-    const caveCoords: [number, number][] = [
-      [0, -360],
-      [0, 360],
-      [-360, 0],
-      [360, 0]
-    ];
-    for (const [cx, cz] of caveCoords) {
+    this.caveHitMeshes = [];
+    for (const spot of CAVE_SPOTS) {
       const caveGroup = new THREE.Group();
       // Kleiner und nach hinten gerückt, davor liegt der See
-      caveGroup.position.set(cx, 0, cz - 35);
+      caveGroup.position.set(spot.x - HALF_WORLD, 0, spot.y - HALF_WORLD - 35);
       caveGroup.scale.setScalar(0.55);
       const arch = new THREE.Mesh(new THREE.DodecahedronGeometry(46, 0), mats.basalt);
       arch.scale.set(1.35, 0.72, 1.1);
@@ -2678,6 +2677,14 @@ class WorldMap3DController implements WorldMap3DAPI {
         boulder.rotation.set(rz, rx, size);
         caveGroup.add(boulder);
       }
+      // Unsichtbare Trefferfläche um Felsen und Eingang
+      const hit = new THREE.Mesh(new THREE.CylinderGeometry(70, 82, 56, 10), mats.hitMat);
+      hit.position.set(0, 28, 12);
+      hit.layers.set(1);
+      hit.userData.pickKind = 'cave';
+      hit.userData.pickId = spot.id;
+      caveGroup.add(hit);
+      this.caveHitMeshes.push(hit);
       scene.add(caveGroup);
     }
 
@@ -3505,6 +3512,7 @@ class WorldMap3DController implements WorldMap3DAPI {
     for (const e of this.nodeEntries.values()) if (e.hitMesh.visible) this.hitMeshes.push(e.hitMesh);
     for (const e of this.dinoEntries.values()) if (e.hitMesh.visible) this.hitMeshes.push(e.hitMesh);
     this.hitMeshes.push(...(this.fireChunkLayer?.hitMeshes() ?? []));
+    this.hitMeshes.push(...this.caveHitMeshes.filter((m) => payload.caves?.includes(m.userData.pickId)));
     if (this.volcanoHitMesh) this.hitMeshes.push(this.volcanoHitMesh);
 
     this.applyEntityScales();
