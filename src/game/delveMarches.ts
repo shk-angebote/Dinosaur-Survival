@@ -48,6 +48,6 @@ function delveMarch(job: DelveJobDTO, nowMs: number): DelveMarch {
 }
 
 /** Ersetzt die Höhlentrupps durch die Liste des Servers; alle anderen Märsche bleiben. Sie stehen vorn, damit die Karten nicht springen. */
-export function syncDelveMarches<T extends { kind?: string }>(marches: readonly T[] | undefined, delves: readonly DelveJobDTO[] | undefined, nowMs: number): (T | DelveMarch)[] {
+export function syncDelveMarches<T extends { id: string; kind?: string }>(marches: readonly T[] | undefined, delves: readonly DelveJobDTO[] | undefined, nowMs: number): (T | DelveMarch)[] {
   return [...(delves ?? []).map((job) => delveMarch(job, nowMs)), ...(marches ?? []).filter((m) => m.kind !== 'delve')];
 }
