@@ -13,7 +13,6 @@ import { isRallyDueForResolution, rallyArrivesAt, type RallyDTO } from '../share
 import { onTimeParticipants } from '../shared/rallyJoin.ts';
 import { lossFactor } from '../shared/researchTree.ts';
 import { SHIELD_WARNING, dropShieldForAttack, shieldRemainingMs } from '../shared/shieldRules.ts';
-import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { volcanoSide, type VolcanoSide } from '../shared/volcanoControl.ts';
 import type { VolcanoContribution } from '../shared/volcanoGarrison.ts';
 import { assaultCave, type Cave, type CaveWorld } from './caves.ts';

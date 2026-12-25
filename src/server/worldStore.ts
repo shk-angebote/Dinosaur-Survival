@@ -577,13 +577,16 @@ export class PersistentWorldStore {
     }
   }
 
-  upsertSettlement(dto: WorldSettlementDTO): void {
-    this.settlements.set(dto.uid, {
+  /** Gibt die gespeicherte Fassung zurück: Nur dort steht der wirksame Feuerring, auch wenn er erloschen ist (0). */
+  upsertSettlement(dto: WorldSettlementDTO): WorldSettlementDTO {
+    const stored: WorldSettlementDTO = {
       ...dto,
       resetVersion: dto.resetVersion || CLEAN_START_RESET_VERSION,
       shieldUntil: effectiveShieldUntil(this.economyLedgers.get(dto.uid)?.shieldUntil, dto),
-    });
+    };
+    this.settlements.set(dto.uid, stored);
     this.schedulePersist();
+    return stored;
   }
 
   upsertMarch(dto: WorldMarchDTO): void {

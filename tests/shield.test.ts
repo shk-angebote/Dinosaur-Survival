@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { executeEconomyCommand } from '../src/server/economyCommands.ts';
 import { sanitizeLedger } from '../src/server/economyAuthority.ts';
+import { FileWorldPersistence } from '../src/server/worldPersistence.ts';
+import { PersistentWorldStore } from '../src/server/worldStore.ts';
 import { SHIELD_ITEMS, shieldRemainingMs, dropShieldForAttack, effectiveShieldUntil } from '../src/shared/shieldRules.ts';
 
 const T0 = 1_800_000_000_000;
@@ -97,6 +102,25 @@ test('Während der Sperre lässt sich kein Ring aktivieren, danach wieder; die S
   const later = run({ ...locked, atMs: T0 + 31 * 60_000 }, { type: 'shield_use', itemId: 'shield_1h' }, {}, T0 + 31 * 60_000);
   assert.equal(later.response.ok, true);
   assert.equal(sanitizeLedger(JSON.parse(JSON.stringify(locked)))?.shieldLockUntil, T0 + 30 * 60_000);
+});
+
+test('Ein erloschener Ring steht als 0 am Dorf, nicht als „keine Angabe“', () => {
+  const store = new PersistentWorldStore(new FileWorldPersistence(mkdtempSync(join(tmpdir(), 'ring-'))));
+  const village = { uid: 'u1', tribeName: 'A', bonfireLevel: 6, power: 10, tileX: 100, tileY: 100, chunkKey: '2_2', updatedAt: T0 };
+  store.setEconomyLedger('u1', ledger({ shieldUntil: T0 }));
+  assert.equal(store.upsertSettlement(village).shieldUntil, T0);
+  store.setEconomyLedger('u1', ledger({ shieldUntil: 0 }));
+  assert.equal(store.upsertSettlement(village).shieldUntil, 0);
+  assert.equal(store.upsertSettlement({ ...village, shieldUntil: T0 }).shieldUntil, 0, 'was am alten Dorf stand, zählt nicht');
+  assert.deepEqual(store.upsertSettlement(village), store.settlements.get('u1'));
+});
+
+test('server.ts: Der eigene Browser bekommt dieselbe Siedlung wie alle anderen, sonst zeigt er einen erloschenen Ring weiter an', () => {
+  const src = readFileSync(new URL('../server.ts', import.meta.url), 'utf8');
+  const uses = (what: string, code: RegExp) => assert.ok(code.test(src), what);
+  uses('Abgleich: Meldung', /const settlement = worldStore\.upsertSettlement\(dto\);\s+broadcast\(\{ type: 'world:settlement', payload: settlement \}\);/);
+  uses('Abgleich: Antwort', /res\.json\(\{ ok: true, settlement, serverTimeMs: settlement\.updatedAt \}\);/);
+  uses('Teleport', /const settlement = worldStore\.upsertSettlement\(\{ \.\.\.worldStore\.settlements\.get\(identity\.uid\)!, \.\.\.target,[^\n]+\s+broadcast\(\{ type: 'world:settlement', payload: settlement \}\);\s+res\.json\(\{ \.\.\.result\.response, settlement \}\);/);
 });
 
 test('Im Vulkan-Bereich wirkt der Ring nicht', () => {

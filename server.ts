@@ -1182,10 +1182,9 @@ async function startServer() {
       // Feuerring auf der Karte für alle aktualisieren (entzündet oder durch Angriff erloschen)
       if (result.response.ok) broadcastShield(identity.uid);
       if (type === 'teleport' && result.response.ok) {
-        const moved: WorldSettlementDTO = { ...worldStore.settlements.get(identity.uid)!, ...target, chunkKey: getChunkKey(target.tileX, target.tileY), updatedAt: Date.now() };
-        worldStore.upsertSettlement(moved);
-        broadcast({ type: 'world:settlement', payload: moved });
-        res.json({ ...result.response, settlement: moved });
+        const settlement = worldStore.upsertSettlement({ ...worldStore.settlements.get(identity.uid)!, ...target, chunkKey: getChunkKey(target.tileX, target.tileY), updatedAt: Date.now() });
+        broadcast({ type: 'world:settlement', payload: settlement });
+        res.json({ ...result.response, settlement });
         return;
       }
       if (type === 'hunt_start' && result.response.ok && typeof body.targetId === 'string') {
@@ -1457,15 +1456,15 @@ async function startServer() {
       updatedAt: Date.now(),
       resetVersion: CLEAN_START_RESET_VERSION,
     };
-    worldStore.upsertSettlement(dto);
-    // Gespeicherte Fassung senden: dort steht der Feuerwall (shieldUntil) mit drin
-    broadcast({ type: 'world:settlement', payload: worldStore.settlements.get(verifiedUid)! });
+    // Gespeicherte Fassung senden und zurückgeben: dort steht der Feuerring (shieldUntil) mit drin
+    const settlement = worldStore.upsertSettlement(dto);
+    broadcast({ type: 'world:settlement', payload: settlement });
     const memberAlliance = worldStore.getAllianceByUid(verifiedUid);
     if (memberAlliance) {
       const updatedAli = worldStore.upsertAlliance(memberAlliance);
       publishAllianceUpdate(updatedAli);
     }
-    res.json({ ok: true, settlement: dto, serverTimeMs: dto.updatedAt });
+    res.json({ ok: true, settlement, serverTimeMs: settlement.updatedAt });
   });
 
   // 10. Aktiven Marsch für alle Spieler auf der Weltkarte sichtbar machen / beenden
@@ -1907,8 +1906,7 @@ async function startServer() {
     const own = worldStore.settlements.get(uid);
     const until = effectiveShieldUntil(worldStore.getEconomyLedger(uid)?.shieldUntil, own);
     if (!own || (own.shieldUntil ?? 0) === until) return;
-    worldStore.upsertSettlement(own);
-    broadcast({ type: 'world:settlement', payload: worldStore.settlements.get(uid)! });
+    broadcast({ type: 'world:settlement', payload: worldStore.upsertSettlement(own) });
   }
 
   /** Vulkankampf (Zitadelle, Nest, auch als Rallye): Ein brennender Ring erlischt. */
