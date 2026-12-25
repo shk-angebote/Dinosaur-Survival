@@ -35,3 +35,14 @@ test('Nach jedem Kampf wird das Postfach genau einmal neu geholt', () => {
   assert.equal(pvpBattleJustEnded(seen, [], [{ attackId: 'b1' }], [{ attackId: 'b1' }], 30_000), false, 'Angreifer noch unterwegs');
   assert.equal(pvpBattleJustEnded(seen, [], [{ attackId: 'b1' }], [], 40_000), true, 'Warnung verschwunden: Kampf vorbei');
 });
+
+test('Marsch zu einer Dino-Höhle: Umgekehrt wird erst, wenn der Server es sagt', () => {
+  const cave = (back: boolean) => ({ ...own, cave: { caveId: 'cave_west', back } });
+  const m = pvpMarch(cave(false), 2000);
+  assert.deepEqual(m.cave, { caveId: 'cave_west', back: false });
+  assert.equal(advancePvpMarch(m, 70_000), true);
+  assert.deepEqual([m.phase, m.phaseEndsAt], ['marching_out', 61_000], 'er sitzt vielleicht schon in der Höhle');
+  const home = pvpMarch(cave(true), 70_000);
+  assert.deepEqual([home.phase, home.startedAt, home.phaseEndsAt], ['marching_back', 61_000, 121_000]);
+  assert.equal(pvpMarch(own, 2000).cave, undefined);
+});

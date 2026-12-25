@@ -5,7 +5,7 @@
  * Server sofort beim Kampf.
  */
 import type { PvpAttackDTO, TroopCasualtyDTO } from '../shared/apiTypes.ts';
-import { CAVE_BATTLE, caveLimit } from '../shared/caveBattle.ts';
+import { caveRefusal } from '../shared/caveBattle.ts';
 import { isCaveId } from '../shared/caveSpots.ts';
 import { SETTLEMENT_FOOTPRINT_SIZE } from '../shared/gameConfig.ts';
 import { rallyCapacity } from '../shared/marchSize.ts';
@@ -56,19 +56,11 @@ export function caveCheck(cc: CaveContext, uid: string, caveId: unknown, atMs: n
   const ledger = cc.ledger(uid);
   if (!ledger?.troops) return no('no_ledger', 'Wirtschaft noch nicht abgeglichen.');
   const alliance = cc.allianceOf(uid);
-  if (!alliance) return no('no_alliance', 'Nur Allianzmitglieder kämpfen um die Dino-Höhlen.');
-  if ((ledger.buildings.bonfire?.level ?? 0) < CAVE_BATTLE.minBonfire) {
-    return no('bonfire', `Für den Kampf um die Dino-Höhlen brauchst du Signalfeuer Stufe ${CAVE_BATTLE.minBonfire}.`);
-  }
   const side = volcanoSide(uid, tribeName(cc, uid), alliance);
   const own = cave.holderSide === side.key;
-  if (!own) {
-    const held = Object.values(world.caves).filter((c) => c.holderSide === side.key).length;
-    if (held >= caveLimit(world.previousOwners, alliance.allianceId)) {
-      return no('cave_limit', `Eure Allianz sitzt schon in ${held > 1 ? 'zwei Dino-Höhlen' : 'einer Dino-Höhle'}. Mehr darf sie heute nicht besetzen.`);
-    }
-  }
-  return { ok: true, cave, side, own };
+  const held = Object.values(world.caves).filter((c) => c.holderSide === side.key).length;
+  const refusal = caveRefusal({ allianceId: alliance?.allianceId, bonfire: ledger.buildings.bonfire?.level ?? 0, held, own, previousOwners: world.previousOwners });
+  return refusal ? { ok: false, ...refusal } : { ok: true, cave, side, own };
 }
 
 const tribeName = (cc: CaveContext, uid: string, fallback = 'Unbekannter Stamm') => cc.settlement(uid)?.tribeName || fallback;

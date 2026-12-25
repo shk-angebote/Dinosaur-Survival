@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { evictFromCaves } from '../src/server/caves.ts';
 import { awayHeroes } from '../src/server/economyGather.ts';
 import { applyPendingCasualties } from '../src/server/economyTroops.ts';
-import { loadPvpAttacks, tickPvp } from '../src/server/pvpAttacks.ts';
+import { loadPvpAttacks, pvpOverview, tickPvp } from '../src/server/pvpAttacks.ts';
 import { villagePoint } from '../src/shared/marchRules.ts';
 import { END, MIN, NOW, START, caveFight, ledger } from './fixtures/caveFight.ts';
 
@@ -335,4 +335,18 @@ test('Die Abwicklung der Siedlungsangriffe rührt ankommende Höhlentrupps nicht
   const r = tickPvp(w.cc, a.returnsAt + MIN);
   assert.deepEqual([r.changed, r.arrived.length, a.status], [false, 0, 'outbound']);
   assert.equal(w.mails.length, 0);
+});
+
+test('Eigener Marsch: Das Spiel erfährt, zu welcher Höhle er gehört und ob er schon umkehrt', () => {
+  const w = caveFight();
+  const own = () => pvpOverview(w.cc.attacks.values(), 'a1').own.map((a) => a.cave);
+  w.sent('a1', 'cave_west', 300);
+  assert.deepEqual(own(), [{ caveId: 'cave_west', back: false }]);
+  w.tick(NOW + 61_000);
+  assert.deepEqual(own(), [], 'gewonnen: Der Trupp sitzt drin');
+  w.cave('cave_east').garrisonPower = 1_000_000;
+  w.team.set('b1', 'B');
+  w.sent('b1', 'cave_east', 300);
+  w.tick(NOW + 61_000);
+  assert.deepEqual(pvpOverview(w.cc.attacks.values(), 'b1').own.map((a) => a.cave), [{ caveId: 'cave_east', back: true }]);
 });

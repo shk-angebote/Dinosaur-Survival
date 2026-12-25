@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { awardCaves, caveGuardianPower, caveLimit, caveWindow, testCaveWindow, type CaveClaim } from '../src/shared/caveBattle.ts';
+import { awardCaves, caveGuardianPower, caveLimit, caveRefusal, caveWindow, testCaveWindow, type CaveClaim } from '../src/shared/caveBattle.ts';
 import { CAVE_AREAS, CAVE_SPOTS, isCaveId } from '../src/shared/caveSpots.ts';
 import { DINO_SPECIES, getDinoCombatPower } from '../src/shared/dinoRules.ts';
 import { SECOND_ZONE_AFTER_DAYS, zoneStatus } from '../src/shared/worldZones.ts';
@@ -99,4 +99,20 @@ test('Auswertung: Bei Gleichstand gewinnt, wer am Ende drin sitzt, egal in welch
   // Gleich lange Zeiten an zwei Höhlen: immer dasselbe Ergebnis
   const two = [claim('cave_south', 'A', 9), claim('cave_north', 'A', 9)];
   assert.deepEqual(owners(two), owners([...two].reverse()));
+});
+
+test('Mitmachen: Allianz, Signalfeuer 6 und die Grenze der Allianz, in dieser Reihenfolge', () => {
+  const who = { allianceId: 'A', bonfire: 6, held: 0, own: false, previousOwners: [] as string[] };
+  const code = (over: Partial<Parameters<typeof caveRefusal>[0]>) => caveRefusal({ ...who, ...over })?.code ?? 'ok';
+  assert.equal(code({}), 'ok');
+  assert.equal(code({ allianceId: null, bonfire: 1 }), 'no_alliance');
+  assert.equal(code({ allianceId: undefined }), 'no_alliance');
+  assert.equal(code({ bonfire: 5, held: 1 }), 'bonfire');
+  assert.equal(code({ held: 1 }), 'cave_limit');
+  assert.equal(code({ held: 1, own: true }), 'ok', 'die eigene Höhle verstärken geht immer');
+  assert.equal(code({ held: 1, previousOwners: ['B'] }), 'cave_limit');
+  assert.equal(code({ held: 1, previousOwners: ['A'] }), 'ok');
+  assert.equal(code({ held: 2, previousOwners: ['A'] }), 'cave_limit');
+  assert.match(caveRefusal({ ...who, held: 1 })!.error, /sitzt schon in einer Dino-Höhle\./);
+  assert.match(caveRefusal({ ...who, held: 2, previousOwners: ['A'] })!.error, /sitzt schon in zwei Dino-Höhlen\./);
 });

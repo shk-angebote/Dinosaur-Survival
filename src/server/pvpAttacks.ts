@@ -190,7 +190,8 @@ export function pvpOverview(attacks: Iterable<PvpAttackDTO>, uid: string, allian
   for (const a of attacks) {
     if (a.attackerUid === uid) {
       const { attackId, defenderName, targetTile, startedAt, arrivesAt, returnsAt } = a;
-      out.own.push({ ...(a.scout ? { scout: true } : {}), attackId, defenderName, targetTile, heroIds: a.force.heroIds, troops: a.force.troops, startedAt, arrivesAt, returnsAt });
+      const cave = a.cave && { caveId: a.cave.caveId, back: a.status === 'returning' };
+      out.own.push({ ...(a.scout ? { scout: true } : {}), ...(cave ? { cave } : {}), attackId, defenderName, targetTile, heroIds: a.force.heroIds, troops: a.force.troops, startedAt, arrivesAt, returnsAt });
     } else if (a.defenderUid === uid && a.status === 'outbound') {
       // Auch ein Spähtrupp wird gemeldet (gelbe Warnung statt roter)
       out.incoming.push({ attackId: a.attackId, attackerName: a.attackerName, arrivesAt: a.arrivesAt, ...(a.scout ? { scout: true } : {}) });

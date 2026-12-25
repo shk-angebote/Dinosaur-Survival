@@ -9,6 +9,8 @@ export interface PvpMarch {
   id: string;
   kind: 'pvp';
   scout?: boolean;
+  /** Trupp zu einer Dino-Höhle; `back` sagt der Server. */
+  cave?: { caveId: string; back: boolean };
   targetName: string;
   targetTileX: number;
   targetTileY: number;
@@ -27,7 +29,7 @@ export interface PvpMarch {
 
 /** Setzt Hin- oder Rückweg nach der Uhr. Liefert false, wenn der Trupp wieder zu Hause ist. */
 export function advancePvpMarch(m: PvpMarch, now: number): boolean {
-  const back = now >= m.arrivesAt;
+  const back = m.cave ? m.cave.back : now >= m.arrivesAt;
   m.phase = back ? 'marching_back' : 'marching_out';
   m.startedAt = back ? m.arrivesAt : m.attackStartedAt;
   m.phaseEndsAt = back ? m.returnsAt : m.arrivesAt;
@@ -40,6 +42,7 @@ export function pvpMarch(a: PvpOwnAttackDTO, now: number): PvpMarch {
     id: a.attackId,
     kind: 'pvp',
     ...(a.scout ? { scout: true } : {}),
+    ...(a.cave ? { cave: { ...a.cave } } : {}),
     targetName: a.defenderName,
     targetTileX: a.targetTile.tileX,
     targetTileY: a.targetTile.tileY,

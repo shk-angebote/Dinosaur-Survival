@@ -40,6 +40,8 @@
 - [ ] Tests zuerst: jede Ablehnung und keine; eigener Marsch hin und zurück; Rallye gewonnen, verloren, nachgefüllt mit Rest und ohne; ein Bericht je Mitkämpfer mit seinen eigenen Zahlen; alle Zeilen übersetzt.
 - [ ] Umsetzen, grün, Commit.
 
+**Stand 25.12.2026 (Pause wegen Nutzungslimit):** Fertig sind `caveRefusal`, das Kennzeichen am eigenen Marsch und aus Task 2 der Teil in `pvpMarches.ts`, mit Tests. Offen: `caveRallyMail` und die Restmeldung bei Verstärkung per Rallye. Im Spiel ist noch nichts zu sehen.
+
 ### Task 2: Höhlen-Stand im Browser
 **Files:** `src/multiplayerBridge.ts`, `src/services/gameApiClient.ts` (`postCaveAttack`, `garrisons` in `getPvpOverview`), `src/hooks/useMultiplayer.ts`, `src/shared/pvpMarches.ts`, `src/game/worldHuntAndCombat.js`, `src/game/gameRuntime.js` (`refreshPvp`, `onWorldUpdate`); Tests `pvpMarches`, `rallyHeroDeploy`.
 **Produces:** `mpWorld.caves: CavesDTO | null`, `state.caveGarrisons: Record<caveId, { heroIds, troops }>` (zählt als unterwegs), `PvpMarch.cave?: { caveId, back }`, `refreshPvpSoon()`.

@@ -211,6 +211,8 @@ export interface PvpOwnAttackDTO {
   startedAt: number;
   arrivesAt: number;
   returnsAt: number;
+  /** Trupp zu einer Dino-Höhle. `back`: kehrt schon um; sonst sitzt er nach der Ankunft vielleicht in der Höhle. */
+  cave?: { caveId: string; back: boolean };
 }
 
 /** Angriff, der auf die eigene Siedlung zuläuft. Truppenstärke bleibt verborgen. */

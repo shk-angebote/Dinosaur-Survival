@@ -67,6 +67,24 @@ export function caveGuardianPower(easy: boolean): number {
 export const caveLimit = (previousOwners: string[], allianceId: string): number =>
   previousOwners.includes(allianceId) ? CAVE_BATTLE.maxCavesReigning : CAVE_BATTLE.maxCaves;
 
+/** Warum jemand gerade nicht mitkämpfen darf, null = er darf. Dieselbe Regel für den Server und das Fenster im Spiel. */
+export function caveRefusal(who: {
+  allianceId?: string | null;
+  bonfire: number;
+  /** So viele Höhlen hält die eigene Allianz gerade. */
+  held: number;
+  /** Sie sitzt in genau dieser Höhle: Verstärken geht immer. */
+  own: boolean;
+  previousOwners: string[];
+}): { code: 'no_alliance' | 'bonfire' | 'cave_limit'; error: string } | null {
+  if (!who.allianceId) return { code: 'no_alliance', error: 'Nur Allianzmitglieder kämpfen um die Dino-Höhlen.' };
+  if (who.bonfire < CAVE_BATTLE.minBonfire) {
+    return { code: 'bonfire', error: `Für den Kampf um die Dino-Höhlen brauchst du Signalfeuer Stufe ${CAVE_BATTLE.minBonfire}.` };
+  }
+  if (who.own || who.held < caveLimit(who.previousOwners, who.allianceId)) return null;
+  return { code: 'cave_limit', error: `Eure Allianz sitzt schon in ${who.held > 1 ? 'zwei Dino-Höhlen' : 'einer Dino-Höhle'}. Mehr darf sie heute nicht besetzen.` };
+}
+
 /** Besetzungszeit einer Allianz an einer Höhle. */
 export interface CaveClaim {
   caveId: string;
