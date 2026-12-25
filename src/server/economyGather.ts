@@ -10,13 +10,13 @@ import { SHIELD_WARNING, dropShieldForAttack, shieldRemainingMs } from '../share
 import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
 import type { EconomyLedgerDTO, GatherJobDTO } from '../shared/apiTypes.ts';
 import { TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
-import { heroRoleLabel, huntSquadPower } from '../shared/combatPower.ts';
+import { heroRoleLabel, huntSquadPower, type SquadPower, type TroopCounts } from '../shared/combatPower.ts';
 import {
   MAX_GATHER_HEROES, MAX_GATHER_TRAVEL_SEC, MIN_GATHER_TRAVEL_SEC, rollGatherBonus,
 } from '../shared/gatherRules.ts';
-import { MAX_HUNT_MARCHES } from '../shared/huntRules.ts';
+import { DINO_HUNT_STAMINA_COST, MAX_HUNT_MARCHES, MAX_HUNT_TRAVEL_SEC, MIN_HUNT_TRAVEL_SEC } from '../shared/huntRules.ts';
 import { type NodeResource } from '../shared/worldNodes.ts';
-import { homeTroops, troopBonusPct } from './economyCombat.ts';
+import { evaluateHuntSquad, homeTroops, troopBonusPct } from './economyCombat.ts';
 import type { NodeWorld } from './nodeWorld.ts';
 
 const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -84,23 +84,53 @@ export interface Reservation {
   marches?: number;
 }
 
-/** Helden und Soldaten, die gerade auf einer Jagd, einem Sammelzug oder in der Vulkan-Besatzung sind. */
+/** Alle Trupps im Buch, die gerade unterwegs sind: Jagden, Sammelzüge und Züge durch die Dino-Höhlen. */
+const marches = ({ world: w }: EconomyLedgerDTO) => [...(w?.hunts ?? []), ...(w?.gathers ?? []), ...(w?.delves ?? [])];
+
+/** Helden und Soldaten, die gerade mit einem Trupp unterwegs oder in einer Besatzung sind. */
 export function awayHeroes(ledger: EconomyLedgerDTO, reserved?: Reservation): Set<string> {
-  const out = new Set<string>(reserved?.heroIds ?? []);
-  for (const j of ledger.world?.hunts ?? []) for (const h of j.heroIds) out.add(h);
-  for (const j of ledger.world?.gathers ?? []) for (const h of j.heroIds) out.add(h);
-  return out;
+  return new Set([...(reserved?.heroIds ?? []), ...marches(ledger).flatMap((j) => j.heroIds)]);
 }
 export function awayTroops(ledger: EconomyLedgerDTO, reserved?: Reservation): Record<TroopType, number> {
   const out = zeroTroops();
   if (reserved) for (const t of TROOP_TYPES) out[t] += reserved.troops[t];
   // Gefallene und Verwundete, die erst beim nächsten Abgleich abgebucht werden
   for (const e of ledger.troops?.pending ?? []) for (const t of TROOP_TYPES) out[t] += e.troops[t];
-  for (const j of ledger.world?.hunts ?? []) for (const t of TROOP_TYPES) out[t] += j.troops[t];
-  for (const j of ledger.world?.gathers ?? []) for (const t of TROOP_TYPES) out[t] += j.troops[t];
+  for (const j of marches(ledger)) for (const t of TROOP_TYPES) out[t] += j.troops[t];
   return out;
 }
-export const marchCount = (ledger: EconomyLedgerDTO) => (ledger.world?.hunts.length ?? 0) + (ledger.world?.gathers?.length ?? 0);
+export const marchCount = (ledger: EconomyLedgerDTO) => marches(ledger).length;
+export const isMarching = (ledger: EconomyLedgerDTO, marchId: string) => marches(ledger).some((j) => j.id === marchId);
+
+/**
+ * Prüft Ausdauer, Helden und Soldaten eines Kampftrupps (Jagd, Dino-Höhle) und rechnet Kampfkraft und Marschzeit.
+ * Helden und Soldaten, die schon unterwegs sind, stehen nicht zur Verfügung. Ausdauer zieht erst der Aufrufer ab.
+ */
+export function prepareHuntSquad(
+  ledger: EconomyLedgerDTO,
+  req: { heroIds?: unknown; troops?: unknown; travelSec?: number },
+  species: { id: string; counterRole: string } | null,
+  reserved?: Reservation
+): { ok: true; heroIds: string[]; troops: TroopCounts; power: SquadPower; travelSec: number } | { ok: false; code: string; error: string } {
+  const stamina = ledger.world?.stamina ?? 0;
+  if (stamina < DINO_HUNT_STAMINA_COST) return { ok: false, code: 'stamina', error: `Zu wenig Ausdauer (${Math.floor(stamina)}/${DINO_HUNT_STAMINA_COST}).` };
+  const heroIds = Array.isArray(req.heroIds) ? req.heroIds.filter((x): x is string => typeof x === 'string') : [];
+  const awayH = awayHeroes(ledger, reserved);
+  if (heroIds.some((id) => awayH.has(id))) return { ok: false, code: 'invalid_heroes', error: 'Ein Held ist bereits unterwegs.' };
+  const wanted = cleanCounts(req.troops);
+  const home = homeTroops(ledger);
+  const awayT = awayTroops(ledger, reserved);
+  for (const t of TROOP_TYPES) {
+    if (wanted[t] > Math.max(0, home[t] - awayT[t])) return { ok: false, code: 'invalid_troops', error: 'Mehr Soldaten als verfügbar.' };
+  }
+  if (TROOP_TYPES.every((t) => wanted[t] === 0)) return { ok: false, code: 'no_troops', error: 'Wähle mindestens 1 Soldaten.' };
+  const limit = marchCapacity(heroIds, ledger.heroes ?? {}, (id) => ledger.inputs.completedTechs.includes(id));
+  if (TROOP_TYPES.reduce((a, t) => a + wanted[t], 0) > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
+  const squad = evaluateHuntSquad(ledger, heroIds, wanted, species);
+  if (!squad.ok) return squad;
+  const travelSec = Math.max(MIN_HUNT_TRAVEL_SEC, Math.min(MAX_HUNT_TRAVEL_SEC, Math.floor(num(req.travelSec, MIN_HUNT_TRAVEL_SEC))));
+  return { ok: true, heroIds: squad.heroIds, troops: wanted, power: squad.power, travelSec };
+}
 
 export interface StartGatherRequest {
   marchId?: string;

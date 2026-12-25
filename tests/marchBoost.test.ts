@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boostGather, boostHunt, boostRallyMarch, MARCH_BOOSTS } from '../src/server/marchBoost.ts';
+import { boostDelve, boostGather, boostHunt, boostRallyMarch, MARCH_BOOSTS } from '../src/server/marchBoost.ts';
 import { executeEconomyCommand } from '../src/server/economyCommands.ts';
 import { reconcileEconomy } from '../src/server/economyAuthority.ts';
 import { sanitizeDinoWorld } from '../src/server/dinoWorld.ts';
@@ -36,6 +36,21 @@ test('Sammeln: Hinweg und Rückweg ja, beim Sammeln selbst nicht', () => {
   assert.equal(at.returnAt, T0 + 130_000);
   // Ankunft ist vorbei, aber noch nicht ausgewertet: kein Marsch mehr
   assert.equal(boostGather({ resolved: false, arriveAt: T0, gatherEndsAt: T0, returnAt: T0 } as any, T0 + 1, 0.5), false);
+});
+
+test('Dino-Höhle: Hinweg und Rückweg ja, in den Kammern nicht', () => {
+  const delve = () => ({ arriveAt: T0 + 100_000, leavesAt: T0 + 220_000, returnAt: T0 + 320_000 }) as any;
+  const times = (j: any) => [j.arriveAt, j.leavesAt, j.returnAt].map((t) => t - T0);
+  const out = delve();
+  assert.equal(boostDelve(out, T0 + 20_000, 0.5), true);
+  assert.deepEqual(times(out), [60_000, 180_000, 280_000], 'die Zeit in den Kammern bleibt gleich');
+  const inside = delve();
+  assert.equal(boostDelve(inside, T0 + 150_000, 0.5), false);
+  assert.deepEqual(inside, delve());
+  const back = delve();
+  assert.equal(boostDelve(back, T0 + 240_000, 0.25), true);
+  assert.deepEqual(times(back), [100_000, 220_000, 300_000]);
+  assert.equal(boostDelve(delve(), T0 + 320_000, 0.5), false);
 });
 
 const joiner = { playerId: 'nah', name: 'Nah', troops: { slinger: 1, rider: 0, clubber: 0 }, totalTroops: 1, power: 1, joinedAt: T0, claimed: false, travelMs: 100_000, from: { tileX: 1, tileY: 1 } };
@@ -90,6 +105,14 @@ test('Befehl: verbraucht genau ein Item, sonst nichts; Dino und Sammelstelle zie
   assert.equal(nodes.wood_south.pending![0].arriveAt, T1 + 50_000);
   assert.equal(r.ledger.inventory.march_boost_50, 0);
   assert.equal(run(r.ledger, { type: 'march_boost', itemId: 'march_boost_50', expeditionId: 'h1' }).response.code, 'no_item');
+
+  const cave = { ok: true as const, caveId: 'cave_west', fight: T1 - 1, easy: true };
+  let c = ledger({ march_boost_50: 2 });
+  c = run(c, { type: 'delve_start', expeditionId: 'd1', depth: 1, huntTroops: { slinger: 50 }, itemIds: [], travelSec: 100 }, { cave }).ledger;
+  r = run(c, { type: 'march_boost', itemId: 'march_boost_50', expeditionId: 'd1' });
+  assert.deepEqual([r.response.ok, r.ledger.world.delves[0].arriveAt, r.ledger.inventory.march_boost_50], [true, T1 + 50_000, 1]);
+  r = run(r.ledger, { type: 'march_boost', itemId: 'march_boost_50', expeditionId: 'd1' }, {}, T1 + 60_000);
+  assert.deepEqual([r.response.code, r.ledger.inventory.march_boost_50], ['no_march', 1], 'in der Kammer: nichts verbraucht');
 
   const rich = ledger({ march_boost_25: 1, bones: 1 });
   assert.equal(run(rich, { type: 'march_boost', itemId: 'bones', expeditionId: 'h1' }).response.code, 'invalid_item');

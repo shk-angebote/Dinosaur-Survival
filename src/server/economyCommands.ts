@@ -57,7 +57,7 @@ import {
 import { awayTotal, completeHeal, completeTroopJobs, sanitizeTroopState, takeFromAway } from './economyTroops.ts';
 import { GIFT_CODE_CATALOG, normalizeGiftCode, type GiftCodeDefinition } from '../shared/giftCodeStore.ts';
 import { OFFER_PACKAGES } from '../shared/offersCatalog.ts';
-import { boostGather, boostHunt, MARCH_BOOSTS } from './marchBoost.ts';
+import { boostDelve, boostGather, boostHunt, MARCH_BOOSTS } from './marchBoost.ts';
 import { EXPEDITION_RULES, MAX_HERO_MARCH_BONUS, MAX_VOLCANO_MARCH_BONUS, calcExpeditionDuration, getMaxExpeditions, EXPEDITION_RECOVERY_MS } from '../shared/expeditionRules.ts';
 import { calcExplorationIdle, getExplorationStage, EXPLORATION_MAX_STAGE } from '../shared/explorationConfig.ts';
 import { resolveExplorationBattle } from '../shared/gameEngine.ts';
@@ -68,6 +68,7 @@ import { buildExplorationSquad } from './economyCombat.ts';
 import { collectHunt, marketLevel, sanitizeWorld, startHunt, tickWorld } from './economyHunt.ts';
 import { collectGather, startGather, type Reservation } from './economyGather.ts';
 import { startFireChunk, type FireRainState } from './fireRain.ts';
+import { collectDelve, startDelve, type CaveAccess } from './economyCaves.ts';
 import { isFireChunkId } from '../shared/fireRain.ts';
 import type { NodeWorld } from './nodeWorld.ts';
 import type { DinoWorld } from './dinoWorld.ts';
@@ -134,6 +135,8 @@ export interface CommandContext {
   reserved?: Reservation;
   /** Glutbrocken der gemeinsamen Welt; wird vom Server gesetzt, nie vom Browser. */
   fireRain?: FireRainState;
+  /** Nur delve_start: Darf der Spieler in die Kammern dieser Dino-Höhle? Wird vom Server gesetzt, nie vom Browser. */
+  cave?: CaveAccess;
 }
 
 export const MAX_HERO_RESEARCH_BONUS = 0.5;
@@ -1293,6 +1296,19 @@ function runEconomyCommand(
     };
   }
 
+  if (command.type === 'delve_start') {
+    const req = { marchId: command.expeditionId, depth: command.depth, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec };
+    const r = startDelve(ledger, ctx.cave, req, nowMs, Math.random, ctx.reserved);
+    if (!r.ok) return reject(ledger, completed, nowMs, r.code, r.error);
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
+  if (command.type === 'delve_collect') {
+    const r = collectDelve(ledger, command.expeditionId, nowMs);
+    if (!r.ok) return reject(ledger, completed, nowMs, r.code, r.error);
+    return { ledger, response: { ...snapshot(ledger, completed, nowMs), delveCollected: { ...r.job, items: r.items } } };
+  }
+
   if (command.type === 'stamina_claim') {
     if (!ledger.world) return reject(ledger, completed, nowMs, 'no_world', 'Ausdauer ist noch nicht abgeglichen.');
     const w = ledger.world;
@@ -1459,6 +1475,7 @@ function runEconomyCommand(
     const marchId = String(command.expeditionId ?? '');
     const hunt = ledger.world?.hunts.find((h) => h.id === marchId);
     const gather = ledger.world?.gathers?.find((g) => g.id === marchId);
+    const delve = ledger.world?.delves?.find((d) => d.id === marchId);
     let done = false;
     if (hunt) {
       done = boostHunt(hunt, nowMs, pct);
@@ -1471,6 +1488,8 @@ function runEconomyCommand(
       if (done && claim) claim.arriveAt = gather.arriveAt;
       const chunk = ctx.fireRain?.chunks.find((c) => c.id === gather.nodeId);
       if (done && chunk) chunk.takenUntil = gather.gatherEndsAt;
+    } else if (delve) {
+      done = boostDelve(delve, nowMs, pct);
     } else {
       done = ctx.boostJoin?.(marchId, pct) ?? false;
     }

@@ -470,7 +470,9 @@ export type EconomyCommandType =
   | 'gear_unequip_all'
   | 'gear_enhance'
   | 'gear_mastery'
-  | 'gear_reforge';
+  | 'gear_reforge'
+  | 'delve_start'
+  | 'delve_collect';
 
 export interface EconomyCommandRequest {
   /** Bestätigung der Warnung: Der Angriff darf den Feuerring kosten. */
@@ -486,6 +488,8 @@ export interface EconomyCommandRequest {
   count?: number;
   /** Nur für weekly_claim: Belohnungsstufe (0 bis 2). */
   tier?: number;
+  /** Nur für delve_start: Kammer der Dino-Höhle (1 bis 10), bis zu der der Trupp gehen soll. */
+  depth?: number;
   /** Nur für vip_buy_points: Anzahl Punkte (Paket oder Rest bis zur nächsten Stufe). */
   points?: number;
   /** Nur für research_start. */
@@ -600,6 +604,8 @@ export interface EconomyCommandResponse {
   /** Nur weekly_claim: abgeholte Wochen-Belohnung. */
   weeklyClaimed?: { tier: number; reward: { resources: Record<ResourceKey, number>; sapphires: number; items: Record<string, number> } };
   gatherCollected?: { id: string; resource: ResourceKey; amount: number; items: Record<string, number>; xp: number };
+  /** delve_collect: der heimgekehrte Zug mit der gutgeschriebenen Beute. */
+  delveCollected?: DelveJobDTO & { items: Record<string, number> };
   /** stamina_claim: gewonnene Ausdauer. */
   staminaGained?: number;
   summonResults?: SummonResultDTO[];

@@ -1,9 +1,9 @@
 /**
  * Tempo-Items: Sie verkürzen die restliche Zeit eines laufenden Marschs um 25 % oder 50 %.
- * Gilt für Jagd, Sammeln (Hin- und Rückweg) und den Weg zum Rallye-Starter samt Heimweg,
+ * Gilt für Jagd, Sammeln und Dino-Höhlen (Hin- und Rückweg) und den Weg zum Rallye-Starter samt Heimweg,
  * nicht für den gemeinsamen Marsch einer Rallye und nicht für den Vulkan.
  */
-import type { GatherJobDTO, HuntJobDTO } from '../shared/apiTypes.ts';
+import type { DelveJobDTO, GatherJobDTO, HuntJobDTO } from '../shared/apiTypes.ts';
 import { isLateJoiner, joinerArrivesAt, participantReturnAt } from '../shared/rallyJoin.ts';
 import type { RallyDTO } from '../shared/rallyEngine.ts';
 
@@ -20,7 +20,7 @@ export function boostHunt(job: HuntJobDTO, nowMs: number, pct: number): boolean 
   return true;
 }
 
-export function boostGather(job: GatherJobDTO, nowMs: number, pct: number): boolean {
+export function boostGather(job: Pick<GatherJobDTO, 'arriveAt' | 'gatherEndsAt' | 'returnAt'>, nowMs: number, pct: number): boolean {
   if (nowMs < job.arriveAt) {
     // Alles Spätere rückt mit vor. An einer Sammelstelle steht es bis zur Ankunft auf der Ankunftszeit, beim Glutbrocken schon fest.
     const cut = cutOf(job.arriveAt, nowMs, pct);
@@ -31,6 +31,14 @@ export function boostGather(job: GatherJobDTO, nowMs: number, pct: number): bool
   }
   if (nowMs < job.gatherEndsAt || nowMs >= job.returnAt) return false;
   job.returnAt -= cutOf(job.returnAt, nowMs, pct);
+  return true;
+}
+
+/** Zug durch eine Dino-Höhle: wie beim Sammeln, die Zeit in den Kammern bleibt. */
+export function boostDelve(job: DelveJobDTO, nowMs: number, pct: number): boolean {
+  const trip = { arriveAt: job.arriveAt, gatherEndsAt: job.leavesAt, returnAt: job.returnAt };
+  if (!boostGather(trip, nowMs, pct)) return false;
+  Object.assign(job, { arriveAt: trip.arriveAt, leavesAt: trip.gatherEndsAt, returnAt: trip.returnAt });
   return true;
 }
 
