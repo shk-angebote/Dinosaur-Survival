@@ -3414,6 +3414,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           ensureTroopTiers();
           let injured = 0;
           let fallen = 0;
+          // PvP-Angriffe und Dino-Höhlen
+          const isBattle = (ev) => /^(pvp_|delve:)/.test(String(ev.id));
           for (const ev of events) {
             for (const tk of Object.keys(TROOP_DEFS)) {
               let lost = 0;
@@ -3430,7 +3432,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               else if (ev.mode === 'split') toBed = lost - Math.round(lost * 0.05);
               // PvP-Angriffe: ein Teil fällt sofort, für den Rest entscheiden die freien Betten
               else if (ev.mode === 'capacity') toBed = Math.min(lost - Math.min(lost, Math.max(0, Math.floor(Number(ev.fallen?.[tk] || 0)))), getInfirmaryFreeBeds());
-              const fromVolcano = ev.mode !== 'rally' && !String(ev.id).startsWith('pvp_');
+              const fromVolcano = ev.mode !== 'rally' && !isBattle(ev);
               for (const [bucket, n] of [['injuredTroops', toBed], ['volcanoInjuredTroops', fromVolcano ? toBed : 0], ['fallenTroops', lost - toBed]]) {
                 if (!state[bucket]) state[bucket] = { slinger: 0, clubman: 0, dinorider: 0 };
                 state[bucket][tk] = (state[bucket][tk] || 0) + n;
@@ -3440,7 +3442,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             }
           }
           if (injured + fallen === 0) return false;
-          const label = events.every((e) => String(e.id).startsWith('pvp_')) ? 'Kampfverluste' : events.every((e) => String(e.id).startsWith('swarm:')) ? 'Dinoschwarm' : events.every((e) => e.mode === 'rally') ? 'Rallye-Verluste' : events.some((e) => e.mode === 'rally') ? 'Verluste' : 'Vulkan-Verluste';
+          const label = events.every(isBattle) ? 'Kampfverluste' : events.every((e) => String(e.id).startsWith('swarm:')) ? 'Dinoschwarm' : events.every((e) => e.mode === 'rally') ? 'Rallye-Verluste' : events.some((e) => e.mode === 'rally') ? 'Verluste' : 'Vulkan-Verluste';
           showToast(`${label}: ${fmtNum(injured)} Verwundete im Krankenzelt, ${fmtNum(fallen)} Gefallene.`, 'warn');
           return true;
         }

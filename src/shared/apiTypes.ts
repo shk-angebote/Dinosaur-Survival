@@ -260,6 +260,8 @@ export interface PvpOverviewDTO {
   minBonfire?: number;
   /** Eigene Trupps in den Dino-Höhlen. */
   garrisons?: { caveId: string; heroIds: string[]; troops: { slinger: number; clubman: number; dinorider: number } }[];
+  /** Dino-Höhlen, in deren Kammern der Spieler gerade darf. */
+  openCaves?: string[];
 }
 
 /** Laufender Angriff auf eine Siedlung (docs/pvp.md). */

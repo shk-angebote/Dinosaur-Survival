@@ -182,10 +182,11 @@ import { nextBossUnlockAt } from './src/shared/bossRules.ts';
 import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
 import { bookRallyReturn, evaluateRallySquad, fortressOutcomes, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
 import { newRallyId } from './src/server/rallyStore.ts';
-import { isCaveId } from './src/shared/caveSpots.ts';
+import { cavePoint, isCaveId } from './src/shared/caveSpots.ts';
 import { caveGarrisonsOf, caveSwitches } from './src/server/caves.ts';
 import { caveArrivals, caveCheck, startCaveAttack, type CaveContext } from './src/server/caveAttacks.ts';
 import { caveEventTexts } from './src/server/caveReports.ts';
+import { caveAccess, openCaves } from './src/server/economyCaves.ts';
 import { PVP_MIN_BONFIRE } from './src/shared/pvpRules.ts';
 import { dropShieldForAttack, effectiveShieldUntil } from './src/shared/shieldRules.ts';
 import { pvpOverview, pvpReservation, startPvpAttack, startPvpScout, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
@@ -1041,7 +1042,7 @@ async function startServer() {
         res.status(409).json({ ok: false, code: 'disabled', error: 'Server-Befehle sind abgeschaltet.' });
         return;
       }
-      const body = (req.body || {}) as { type?: unknown; tier?: unknown; buildingId?: unknown; itemId?: unknown; count?: unknown; points?: unknown; techId?: unknown; code?: unknown; targetId?: unknown; expeditionId?: unknown; squadPower?: unknown; heroes?: unknown; banner?: unknown; heroId?: unknown; smallAmethyst?: unknown; largeAmethyst?: unknown; itemIds?: unknown; slot?: unknown; branch?: unknown; idx?: unknown; generalShards?: unknown; injured?: unknown; revive?: unknown; paymentId?: unknown; troopType?: unknown; fromTier?: unknown; heroResearchPct?: unknown; vipBuildSpeedPct?: unknown; freeFinishSec?: unknown; speciesId?: unknown; dinoLevel?: unknown; huntTroops?: unknown };
+      const body = (req.body || {}) as { type?: unknown; tier?: unknown; buildingId?: unknown; itemId?: unknown; count?: unknown; points?: unknown; techId?: unknown; code?: unknown; targetId?: unknown; expeditionId?: unknown; squadPower?: unknown; heroes?: unknown; banner?: unknown; heroId?: unknown; smallAmethyst?: unknown; largeAmethyst?: unknown; itemIds?: unknown; slot?: unknown; branch?: unknown; idx?: unknown; generalShards?: unknown; injured?: unknown; revive?: unknown; paymentId?: unknown; troopType?: unknown; fromTier?: unknown; heroResearchPct?: unknown; vipBuildSpeedPct?: unknown; freeFinishSec?: unknown; speciesId?: unknown; dinoLevel?: unknown; huntTroops?: unknown; depth?: unknown };
       const COMMAND_TYPES = [
         'build_start',
         'build_finish_free',
@@ -1086,6 +1087,8 @@ async function startServer() {
         'weekly_claim',
         'gather_start',
         'gather_collect',
+        'delve_start',
+        'delve_collect',
         'cave_free_bone',
         'cave_summon',
         'hero_level_up',
@@ -1108,6 +1111,8 @@ async function startServer() {
       }
       const buildingId = typeof body.buildingId === 'string' ? body.buildingId.slice(0, 40) : undefined;
       const itemId = typeof body.itemId === 'string' ? body.itemId.slice(0, 40) : undefined;
+      // Vor dem Lesen des Buchs: Fällige Höhlenkämpfe buchen Verluste und entscheiden, wem eine Höhle gehört
+      if (type === 'delve_start') settleCavesAndBroadcast(Date.now());
       const ledger = worldStore.getEconomyLedger(identity.uid);
       if (!ledger) {
         res.status(409).json({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.' });
@@ -1134,6 +1139,7 @@ async function startServer() {
         typeof body.targetId !== 'string' ? undefined
           : type === 'hunt_start' ? worldStore.dinoWorld[body.targetId.slice(0, 40)]
           : type === 'gather_start' ? worldStore.nodeWorld[body.targetId.slice(0, 40)] ?? fireChunkById(body.targetId)
+          : type === 'delve_start' ? cavePoint(body.targetId)
           : undefined;
       if (marchTarget && !isOpenAt(marchTarget.xPct, marchTarget.yPct)) {
         res.status(422).json({ ok: false, code: 'locked', error: FOG_ERROR, serverTimeMs: Date.now() });
@@ -1143,7 +1149,7 @@ async function startServer() {
       const result = executeEconomyCommand(
         ledger,
         identity.uid,
-        { type, buildingId, itemId, tier: Number.isInteger(body.tier) ? Number(body.tier) : undefined, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 120) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds: Array.isArray(body.itemIds) ? body.itemIds.slice(0, 60).filter((x: unknown): x is string => typeof x === 'string').map((x: string) => x.slice(0, 64)) : undefined, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec, acceptShieldLoss: (req.body as { acceptShieldLoss?: unknown }).acceptShieldLoss === true },
+        { type, buildingId, itemId, tier: Number.isInteger(body.tier) ? Number(body.tier) : undefined, depth: Number.isInteger(body.depth) ? Number(body.depth) : undefined, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 120) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds: Array.isArray(body.itemIds) ? body.itemIds.slice(0, 60).filter((x: unknown): x is string => typeof x === 'string').map((x: string) => x.slice(0, 64)) : undefined, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec, acceptShieldLoss: (req.body as { acceptShieldLoss?: unknown }).acceptShieldLoss === true },
         {
           vipBuildSpeedPct: Number(body.vipBuildSpeedPct) || 0,
           freeFinishSec: Number(body.freeFinishSec) || 0,
@@ -1153,6 +1159,7 @@ async function startServer() {
           allianceBonus: allianceEconomyBonusFor(worldStore.getAllianceByUid(identity.uid)),
           reserved: troopReservation(identity.uid),
           fireRain: worldStore.fireRain,
+          cave: type === 'delve_start' ? caveAccess(caveContext, identity.uid, body.targetId) : undefined,
           // Weg zum Rallye-Starter: liegt in der Rallye, nicht im Wirtschaftsbuch
           boostJoin: (marchId: string, pct: number) => {
             for (const rally of worldStore.rallies.values()) {
@@ -4864,6 +4871,7 @@ async function startServer() {
     caveOpen: (cave) => isPointOpen(cave.x, cave.y, currentPhase()),
     allianceOf: (uid) => worldStore.getAllianceByUid(uid) ?? undefined,
     shieldDropped: broadcastShield,
+    easy: caveTest.easy,
   };
   /** Erst die fälligen Ankünfte, dann Auswertung, Ankündigung und Beginn. Neuer Stand, Märsche und Meldungen gehen an alle. */
   function settleCavesAndBroadcast(nowMs: number) {
@@ -4915,6 +4923,7 @@ async function startServer() {
       ok: true,
       ...pvpOverview(worldStore.pvpAttacks.values(), identity.uid, allianceIdOf(identity.uid)),
       garrisons: caveGarrisonsOf(worldStore.caves, identity.uid),
+      openCaves: openCaves(caveContext, identity.uid),
       minBonfire: pvpMinBonfire,
       serverTimeMs: Date.now(),
     });

@@ -33,3 +33,9 @@ export const CAVE_SPOTS: CaveSpot[] = [
 ].map(([id, name], i) => ({ id, name, x: (CAVE_AREAS[i].x1 + CAVE_AREAS[i].x2) / 2, y: (CAVE_AREAS[i].y1 + CAVE_AREAS[i].y2) / 2 }));
 
 export const isCaveId = (id: unknown): id is string => CAVE_SPOTS.some((s) => s.id === id);
+
+/** Mitte einer Höhle in Prozent der Karte (1.200 Felder breit), so wie Dinos und Sammelstellen ihre Lage angeben. */
+export function cavePoint(id: unknown): { xPct: number; yPct: number } | undefined {
+  const spot = CAVE_SPOTS.find((s) => s.id === id);
+  return spot && { xPct: spot.x / 12, yPct: spot.y / 12 };
+}

@@ -6,10 +6,13 @@ import { renameCavePlayer, settleCaves } from '../src/server/caves.ts';
 import { sanitizeDinoWorld } from '../src/server/dinoWorld.ts';
 import { sanitizeLedger } from '../src/server/economyAuthority.ts';
 import { executeEconomyCommand, type CommandContext } from '../src/server/economyCommands.ts';
-import { awayHeroes, awayTroops, marchCount, type Reservation } from '../src/server/economyGather.ts';
+import { awayHeroes, awayTroops, marchCount, startGather, type Reservation } from '../src/server/economyGather.ts';
 import { sanitizeWorld, startHunt } from '../src/server/economyHunt.ts';
+import { startFireChunk } from '../src/server/fireRain.ts';
 import { sanitizeNodeWorld } from '../src/server/nodeWorld.ts';
+import { CAVE_SPOTS, cavePoint } from '../src/shared/caveSpots.ts';
 import { chamberLoot, delveLoot } from '../src/shared/dinoCaves.ts';
+import { villagePoint } from '../src/shared/marchRules.ts';
 import { END, MIN, NOW, START, assertTranslated, caveFight, ledger } from './fixtures/caveFight.ts';
 
 const WEEK = 7 * 24 * 60 * MIN;
@@ -271,6 +274,27 @@ test('Doppelt getippt: dieselbe Marsch-Kennung und ein zweiter Trupp in dieselbe
   assert.equal(hunting.code(hunting.send(1)), 'duplicate');
   hunting.book.world = { ...hunting.book.world, hunts: [], gathers: [{ id: 'd1', heroIds: [], troops: men(0) }] };
   assert.equal(hunting.code(hunting.send(1)), 'duplicate');
+});
+
+test('Die Kennung eines Höhlenzugs ist auch für Jagd, Sammeln und Glutbrocken vergeben', () => {
+  const { book, sent } = explorer();
+  sent(1);
+  const squad = { heroIds: [], troops: men(10), travelSec: 60 };
+  const rain = { startsAt: NOON, endsAt: NOON + 60 * MIN, chunks: [{ id: 'fire_1', xPct: 10, yPct: 80 }] };
+  const start = (marchId: string) => [
+    startHunt(book, { marchId, dinoId: 'dino_1', speciesId: 'compsognathus', dinoLevel: 1, ...squad }, NOON, () => 0.5),
+    startGather(book, sanitizeNodeWorld(undefined), 'a3', { marchId, nodeId: 'wood_south', ...squad }, NOON, () => 0.5),
+    startFireChunk(book, rain, { marchId, nodeId: 'fire_1', ...squad }, NOON, () => 0.5),
+  ].map((r) => (r.ok ? 'ok' : r.code));
+  assert.deepEqual(start('d1'), ['duplicate', 'duplicate', 'duplicate']);
+  assert.equal(marchCount(book), 1);
+  assert.equal(start('neu')[0], 'ok');
+});
+
+test('Weg zur Höhle: dasselbe Ziel wie bei einem Angriff, also auch dieselbe Marschzeit', () => {
+  const f = caveFight();
+  for (const { id } of CAVE_SPOTS) assert.deepEqual(cavePoint(id), villagePoint(f.sent('a1', id, 100).targetTile), id);
+  for (const id of ['volcano', 'toString', undefined, 7]) assert.equal(cavePoint(id), undefined);
 });
 
 test('Dieselbe Marsch-Kennung nach der Heimkehr: Auch die Verwundeten des zweiten Zugs zählen', () => {

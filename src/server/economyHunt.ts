@@ -13,7 +13,7 @@ import { DINO_SPECIES } from '../shared/dinoRules.ts';
 import {
   DINO_HUNT_STAMINA_COST, MAX_HUNT_MARCHES, STAMINA_HARD_CAP, STAMINA_START, regenStamina, resolveHunt,
 } from '../shared/huntRules.ts';
-import { cleanCounts, cleanGathers, marchCount, prepareHuntSquad, type Reservation } from './economyGather.ts';
+import { cleanCounts, cleanGathers, isMarching, marchCount, prepareHuntSquad, type Reservation } from './economyGather.ts';
 import { cleanCaveState } from './economyCaves.ts';
 
 const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -108,7 +108,7 @@ export function startHunt(
   const dinoId = typeof req.dinoId === 'string' ? req.dinoId.slice(0, 64) : '';
   const species = DINO_SPECIES.find((s) => s.id === req.speciesId);
   if (!marchId || !dinoId || !species) return { ok: false, code: 'invalid_target', error: 'Unbekanntes Jagdziel.' };
-  if (w.hunts.some((h) => h.id === marchId)) return { ok: false, code: 'duplicate', error: 'Diese Jagd läuft bereits.' };
+  if (isMarching(ledger, marchId)) return { ok: false, code: 'duplicate', error: 'Diese Jagd läuft bereits.' };
   if (w.hunts.some((h) => h.dinoId === dinoId)) return { ok: false, code: 'dino_busy', error: 'Auf diesen Saurier marschiert bereits ein Jagdtrupp.' };
   if (marchCount(ledger) + (reserved?.marches ?? 0) >= MAX_HUNT_MARCHES) return { ok: false, code: 'busy', error: 'Zu viele Jagdtrupps unterwegs.' };
   const level = Math.floor(num(req.dinoLevel, species.levelRange[0]));

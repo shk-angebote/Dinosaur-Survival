@@ -67,4 +67,29 @@ test('server.ts benutzt die Höhlen an allen nötigen Stellen', () => {
   uses('Rallye-Auswertung: nicht mit dem Vulkan', /rally\.target\.type === 'volcano' && !isCaveId\(rally\.target\.targetId\) && isRallyDueForResolution/);
   uses('Rallye-Auswertung auf Anfrage', /if \(isCaveId\(rally\.target\.targetId\)\) settleCavesAndBroadcast\(nowMs\);\s+else updateBossesAndBroadcast\(nowMs\);/);
   uses('Eigene Besatzungen in der Übersicht', /garrisons: caveGarrisonsOf\(worldStore\.caves, identity\.uid\)/);
+  uses('Offene Höhlen in der Übersicht', /openCaves: openCaves\(caveContext, identity\.uid\)/);
+  uses('Testschalter gilt auch für die Kammern', /easy: caveTest\.easy,\n {2}\};/);
+  uses('Befehle für die Kammern', /'delve_start',\s+'delve_collect',[^\]]*\] as const;/);
+  uses('Kammer nur als ganze Zahl', /depth: Number\.isInteger\(body\.depth\) \? Number\(body\.depth\) : undefined/);
+  uses('Losschicken: fällige Kämpfe buchen Verluste, erst danach wird das Buch gelesen',
+    /if \(type === 'delve_start'\) settleCavesAndBroadcast\(Date\.now\(\)\);\s+const ledger = worldStore\.getEconomyLedger\(identity\.uid\);/);
+  uses('Losschicken: Weg und Nebel wie bei jedem Ziel', /: type === 'delve_start' \? cavePoint\(body\.targetId\)/);
+  uses('Losschicken: Den Zugang prüft der Server', /cave: type === 'delve_start' \? caveAccess\(caveContext, identity\.uid, body\.targetId\) : undefined,/);
+});
+
+test('Im Spiel: Verwundete aus den Kammern liegen im Krankenzelt, aber nicht bei den Vulkan-Verwundeten', () => {
+  const game = readFileSync(new URL('../src/game/gameRuntime.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const from = game.indexOf('function applyServerCasualties(events) {');
+  const code = game.slice(from, game.indexOf('\n        }\n', from) + 10);
+  const book = (id: string) => {
+    const state: any = { troopTiers: { slinger: { 1: 60, 2: 40 }, clubman: {}, dinorider: {} }, troops: { slinger: 100, clubman: 0, dinorider: 0 } };
+    const toasts: string[] = [];
+    const names = { slinger: 1, clubman: 1, dinorider: 1 };
+    const run = new Function('state', 'TROOP_DEFS', 'ensureTroopTiers', 'getInfirmaryFreeBeds', 'showToast', 'fmtNum', `${code}; return applyServerCasualties;`);
+    run(state, names, () => {}, () => 0, (text: string) => toasts.push(text), String)([{ id, mode: 'infirmary', byTier: { slinger: { 1: 7, 2: 5 } } }]);
+    return [state.troops.slinger, state.injuredTroops.slinger, state.volcanoInjuredTroops.slinger, state.fallenTroops.slinger, toasts[0]];
+  };
+  assert.deepEqual(book('delve:1798837200000:cave_west'), [88, 12, 0, 0, 'Kampfverluste: 12 Verwundete im Krankenzelt, 0 Gefallene.']);
+  assert.deepEqual(book('pvp_1_2:d'), [88, 12, 0, 0, 'Kampfverluste: 12 Verwundete im Krankenzelt, 0 Gefallene.']);
+  assert.deepEqual(book('volcano_1').slice(0, 4), [88, 12, 12, 0]);
 });

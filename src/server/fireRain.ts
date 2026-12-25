@@ -10,7 +10,7 @@ import {
 import { MAX_HUNT_MARCHES } from '../shared/huntRules.ts';
 import { ASH_ITEM } from '../shared/volcanicAsh.ts';
 import { isNoSpawnSpot, pickFreeSpawnSpot, type ExclusionPoint, type SpawnAllowed } from '../shared/worldDinos.ts';
-import { marchCount, prepareSquad, type Reservation, type StartGatherRequest, type StartGatherResult } from './economyGather.ts';
+import { isMarching, marchCount, prepareSquad, type Reservation, type StartGatherRequest, type StartGatherResult } from './economyGather.ts';
 import { hourlyProduction } from './economyShadow.ts';
 
 /** Abstand zwischen zwei Brocken in Kartenfeldern, wie bei Sammelstellen. */
@@ -107,7 +107,7 @@ export function startFireChunk(
   const marchId = typeof req.marchId === 'string' ? req.marchId.slice(0, 64) : '';
   const chunk = rain?.chunks.find((c) => c.id === req.nodeId);
   if (!marchId || !rain || !chunk || nowMs >= rain.endsAt) return { ok: false, code: 'no_chunk', error: 'Dieser Glutbrocken ist nicht mehr da.' };
-  if ([...w.hunts, ...(w.gathers ?? [])].some((j) => j.id === marchId)) return { ok: false, code: 'duplicate', error: 'Dieser Marsch läuft bereits.' };
+  if (isMarching(ledger, marchId)) return { ok: false, code: 'duplicate', error: 'Dieser Marsch läuft bereits.' };
   if (chunk.takenUntil) return { ok: false, code: 'chunk_taken', error: 'Zu diesem Glutbrocken ist schon ein Trupp unterwegs.' };
   const tally = fireRainTally(w.fireRain, rain.startsAt, nowMs);
   if (tally.chunks >= FIRE_RAIN.chunksPerPlayerAndRain) {
