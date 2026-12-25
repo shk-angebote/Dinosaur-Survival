@@ -16435,7 +16435,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (march.kind === 'volcano') {
             return { wx: VOLCANO_POS.wx, wy: VOLCANO_POS.wy };
           }
-          if (march.kind === 'nest' || march.kind === 'pvp' || march.kind === 'delve') {
+          if (march.kind === 'nest' || march.kind === 'pvp') {
             return { wx: (march.targetX / 100) * WORLD_GRID_COLS, wy: (march.targetY / 100) * WORLD_GRID_ROWS };
           }
           if (march.kind === 'settlement') {

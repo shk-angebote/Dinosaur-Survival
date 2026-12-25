@@ -9,7 +9,7 @@ import * as DelveMarches from '../src/game/delveMarches.ts';
 import * as Squads from '../src/game/worldHuntAndCombat.js';
 import type { CavesDTO, DelveJobDTO } from '../src/shared/apiTypes.ts';
 import { CAVE_SPOTS, cavePoint } from '../src/shared/caveSpots.ts';
-import { CAVE_ENTRY, DELVE, clearedChambers } from '../src/shared/dinoCaves.ts';
+import { CAVE_ENTRY, DELVE, clearedChambers, planDelve } from '../src/shared/dinoCaves.ts';
 import { lossFactor } from '../src/shared/researchTree.ts';
 import { fn, line, source } from './fixtures/gameRuntime.ts';
 
@@ -254,6 +254,9 @@ test('Fenster: Stand der Woche und der eigene Trupp mit Restzeit', async () => {
   p.sync([], { cave_west: { fight: WEEK - 7 * 24 * 60 * MIN, cleared: 5 } });
   p.game.renderSheet();
   assert.match(p.body(), /0 von 10 geräumt/, 'der Stand der Vorwoche zählt nicht');
+  p.sync([job({ caveId: 'cave_north' })]);
+  p.game.renderSheet();
+  assert.match(p.body(), /data-delve-open="cave_west"/, 'ein Trupp in einer anderen Höhle stört nicht');
 });
 
 test('Testschalter CAVE_EASY: Die Kammern im Fenster sind so schwach wie auf dem Server', async () => {
@@ -307,6 +310,26 @@ test('Trupp wählen: stärkste Helden und alle Soldaten, Tiefe folgt dem Trupp, 
   p.tap('Eine Kammer weniger');
   assert.match(p.body(), /bis Kammer 6</);
   assert.throws(() => p.tap('Eine Kammer weniger'), /disabled/, 'die nächste Kammer ist das wenigste');
+});
+
+test('Trupp wählen: Die Vorschau rechnet wie der Server, mit denen, die noch stehen, und mit der Forschung', async () => {
+  for (const completedTechs of [[], ['war_losses_1', 'war_losses_2', 'war_losses_3']]) {
+    const p = await ready();
+    Object.assign(p.state, { completedTechs });
+    p.tap('Eine Kammer mehr');
+    p.tap('Eine Kammer mehr');
+    const powerOf = (t: { slinger: number; clubman: number; dinorider: number }) => 300_000 + 100 * (t.slinger + t.clubman + t.dinorider);
+    const { standing } = planDelve({ from: 6, to: 8, troops: p.state.troops, powerOf, lossFactor: lossFactor(completedTechs), easy: false })[2];
+    const wounded = 1300 - standing.slinger - standing.clubman - standing.dinorider;
+    assert.match(p.body(), new RegExp(`<dt>Verwundete</dt><dd>${wounded} `), `${completedTechs.length} Stufen: ${wounded}`);
+  }
+});
+
+test('Trupp wählen: Wer inzwischen anderswo unterwegs ist, fällt aus der Auswahl', async () => {
+  const p = await ready();
+  p.sync([job({ caveId: 'cave_north', troops: { slinger: 1000, clubman: 0, dinorider: 40 } })], { cave_west: { fight: WEEK, cleared: 5 } });
+  p.game.renderSheet();
+  assert.deepEqual(p.game.draft(), { dinoId: 'cave_west', heroIds: ['brak', 'zara'], troops: { slinger: 200, clubman: 60, dinorider: 0 } });
 });
 
 test('Trupp wählen: Was fehlt, steht statt des Knopfs da', async () => {

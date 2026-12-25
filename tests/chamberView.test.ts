@@ -127,6 +127,7 @@ test('In der Höhle: jede Minute eine Kammer weiter, das Ziel steht dabei, bis e
   ]);
   assert.equal(phase(MIN, { to: 6, reached: 6, leavesAt: T0 + 2 * MIN }), 'Erkundet Kammer 6');
   assert.equal(phase(9 * MIN), 'Rückmarsch zur Siedlung');
+  assert.equal(delvePhaseText(marchAt(T0 + 4 * MIN - 1), T0 + 4 * MIN + 500), 'Erkundet Kammer 8', 'zwischen zwei Takten nie weiter als bis zum Ziel');
 });
 
 test('Die Karte verrät eine Niederlage nicht vor der Umkehr', () => {
@@ -202,6 +203,7 @@ test('Aussicht über mehrere unsichere Kammern: Alle müssen gelingen', () => {
 
 test('Niederlage: mindestens jeder vierte Soldat, mit der Forschung „Schildwall“ weniger, von drei Soldaten keiner', () => {
   assert.match(preview({ depth: 7, lossFactor: 0.7 }).risk, /mindestens 770 Verwundeten/);
+  assert.deepEqual([preview({ depth: 7 }).wounded, preview({ depth: 7, lossFactor: 0.7 }).wounded], [1186, 831], 'auch auf dem Weg dorthin');
   assert.equal(preview({ soldiers: 3, powerOf: () => 1 }).risk, 'Scheitert der Trupp, kommt er ohne Beute zurück.');
 });
 
