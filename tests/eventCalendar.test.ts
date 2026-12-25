@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCalendar, formatCountdown, type CalendarInput } from '../src/shared/eventCalendar.ts';
+import { assertTranslated } from './fixtures/caveFight.ts';
 
 const NOW = 1_800_000_000_000;
 const H = 3_600_000;
@@ -78,4 +79,20 @@ test('Glutregen: läuft bis zum Ende, danach steht der nächste im Kalender', ()
 
 test('Glutregen: ohne Angabe vom Server (abgeschaltet) kein Termin', () => {
   assert.deepEqual(buildCalendar({ ...base(), fireRain: null }), []);
+});
+
+test('Höhlenkampf: läuft bis zum Ende, sonst steht der nächste im Kalender', () => {
+  const caves = { fight: { startsAt: NOW, endsAt: NOW + H / 2 }, nextStartsAt: NOW + 168 * H };
+  const at = (nowMs: number, over: Partial<CalendarInput['caves']> = {}) =>
+    buildCalendar({ ...base(), nowMs, caves: { ...caves, ...over } }).map((x) => [x.kind, x.title, x.status, x.at]);
+  assert.deepEqual(at(NOW), [['caves', 'Höhlenkampf läuft', 'live', caves.fight.endsAt]]);
+  assert.deepEqual(at(caves.fight.endsAt), [['caves', 'Nächster Höhlenkampf', 'upcoming', caves.nextStartsAt]], 'vorbei, der Server hat es nur noch nicht gemeldet');
+  assert.deepEqual(at(NOW, { fight: null }), [['caves', 'Nächster Höhlenkampf', 'upcoming', caves.nextStartsAt]]);
+  assert.deepEqual(at(NOW, { fight: null, nextStartsAt: null }), [], 'der Server kennt noch keinen Termin');
+  assert.deepEqual(at(caves.nextStartsAt), [], 'veraltet, bis der Server den neuen Kampf meldet');
+  for (const title of ['Höhlenkampf läuft', 'Nächster Höhlenkampf']) assertTranslated(title);
+});
+
+test('Höhlenkampf: ohne Angabe vom Server (abgeschaltet) kein Termin', () => {
+  assert.deepEqual(buildCalendar({ ...base(), caves: null }), []);
 });

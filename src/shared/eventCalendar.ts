@@ -1,12 +1,13 @@
 /**
  * Eventkalender: sammelt die nächsten Termine des Spiels für die Anzeige im Events-Fenster.
  *
- * Reine Rechnung aus vorhandenen Regeln (Vulkan-Zeitplan, Boss-Freischaltung, Dodo-Jagd, Marktplatz-Reset, Glutregen).
+ * Reine Rechnung aus vorhandenen Regeln (Vulkan-Zeitplan, Boss-Freischaltung, Dodo-Jagd, Marktplatz-Reset, Glutregen, Höhlenkampf).
  * Es wird nichts gespeichert, und es ändert sich nichts am Spielablauf.
  */
+import type { CavesDTO } from './apiTypes.ts';
 import type { FireRainWindow } from './fireRain.ts';
 
-export type CalendarKind = 'volcano' | 'boss' | 'market' | 'dodo' | 'week' | 'fire_rain';
+export type CalendarKind = 'volcano' | 'boss' | 'market' | 'dodo' | 'week' | 'fire_rain' | 'caves';
 
 export interface CalendarInput {
   nowMs: number;
@@ -20,6 +21,8 @@ export interface CalendarInput {
   nextWeekAt?: number | null;
   /** Glutregen: Zeiten vom Server. Fehlt, wenn er abgeschaltet ist. */
   fireRain?: Pick<FireRainWindow, 'startsAt' | 'endsAt' | 'nextStartsAt'> | null;
+  /** Kampf um die Dino-Höhlen: Zeiten vom Server. Fehlt, wenn die Höhlen abgeschaltet sind. */
+  caves?: Pick<CavesDTO, 'fight' | 'nextStartsAt'> | null;
   /** Dodo-Jagd der eigenen Allianz: Phase und Restzeit. null = keine Allianz. */
   dodo: { phase: 'no_nest' | 'ready' | 'active' | 'cooldown'; remainingMs: number } | null;
 }
@@ -57,6 +60,13 @@ export function buildCalendar(input: CalendarInput): CalendarEntry[] {
     } else if (rain.nextStartsAt > nowMs) {
       out.push({ id: 'fire_rain', kind: 'fire_rain', title: 'Nächster Glutregen', status: 'upcoming', at: rain.nextStartsAt });
     }
+  }
+
+  const caves = input.caves;
+  if (caves?.fight && nowMs < caves.fight.endsAt) {
+    out.push({ id: 'caves', kind: 'caves', title: 'Höhlenkampf läuft', status: 'live', at: caves.fight.endsAt });
+  } else if (caves?.nextStartsAt && caves.nextStartsAt > nowMs) {
+    out.push({ id: 'caves', kind: 'caves', title: 'Nächster Höhlenkampf', status: 'upcoming', at: caves.nextStartsAt });
   }
 
   if (input.nextBossUnlockAt != null && input.nextBossUnlockAt > nowMs) {

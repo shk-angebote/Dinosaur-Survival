@@ -122,7 +122,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
   onFillAllTroops,
   onClearTroops,
 }) => {
-  const { session, volcano, alliances, allianceNodes, myAlliance, nextBossUnlockAt, fireRain, fetchWeekly, refreshVolcanoState } =
+  const { session, volcano, alliances, allianceNodes, myAlliance, nextBossUnlockAt, fireRain, caves, fetchWeekly, refreshVolcanoState } =
     useMultiplayer();
   const { lang, t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -408,9 +408,10 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
         nextMarketResetAt: getNextMarketResetTimestamp(nowMs),
         nextWeekAt: weekEndsAt(weekIndex(nowMs)),
         fireRain,
+        caves,
         dodo: myAlliance ? dodoPhase(myAlliance, nowMs) : null,
       }),
-    [nowMs, effective, nextBossUnlockAt, fireRain, myAlliance]
+    [nowMs, effective, nextBossUnlockAt, fireRain, caves, myAlliance]
   );
   const nextCalendarEntry = calendarEntries.find((e) => e.status !== 'ready' && e.at != null) ?? null;
 
