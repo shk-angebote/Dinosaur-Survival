@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  CHAMBER_COUNT, chamberAt, chamberLoot, chamberPower, clearedChambers, delveChance, delveLoot, planDelve,
+  CHAMBER_COUNT, chamberAt, chamberLoot, chamberPower, clearedChambers, delveChance, delveLoot, delveWounded, planDelve,
 } from '../src/shared/dinoCaves.ts';
 import { CAVE_SPOTS } from '../src/shared/caveSpots.ts';
 import { getDinoCombatPower } from '../src/shared/dinoRules.ts';
@@ -139,6 +139,15 @@ test('Verwundete: ab dem 1,35-Fachen keine, bei gleicher Stärke jeder neunte, n
   };
   assert.deepEqual([lost(2), lost(1.35), lost(1), lost(0.6), lost(0.51)], [0, 0, 1120, 2200, 2200]);
   assert.equal(lost(1, 0.7), 784, 'Forschung Schildwall: 30 % weniger');
+});
+
+test('Verwundete des ganzen Zugs: beim Sieg wer liegen blieb, beim Scheitern mindestens jeder Vierte', () => {
+  const troops = { slinger: 1000, clubman: 10, dinorider: 3 };
+  const standing = { slinger: 900, clubman: 10, dinorider: 3 };
+  assert.deepEqual(delveWounded(troops, standing, true, 1), { slinger: 100, clubman: 0, dinorider: 0 });
+  assert.deepEqual(delveWounded(troops, standing, false, 1), { slinger: 250, clubman: 2, dinorider: 0 });
+  assert.deepEqual(delveWounded(troops, { ...standing, slinger: 600 }, false, 1), { slinger: 400, clubman: 2, dinorider: 0 }, 'vorher lagen schon mehr');
+  assert.deepEqual(delveWounded(troops, troops, false, 0.7), { slinger: 175, clubman: 1, dinorider: 0 }, 'Forschung Schildwall');
 });
 
 test('Jede Truppenart für sich, und die Rechnung kennt den Bewohner für den Rollenvorteil', () => {

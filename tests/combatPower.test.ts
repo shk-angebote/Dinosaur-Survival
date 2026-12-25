@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as BrowserPower from '../src/game/worldHuntAndCombat.js';
+import { CHAMBER_COUNT, chamberAt } from '../src/shared/dinoCaves.ts';
 import { executeEconomyCommand } from '../src/server/economyCommands.ts';
 import { reconcileEconomy } from '../src/server/economyAuthority.ts';
 import { evaluateHuntSquad, homeTroops, buildExplorationSquad } from '../src/server/economyCombat.ts';
 import { gearItemPower, heroPower, huntSquadPower, bestSquadHeroIds } from '../src/shared/combatPower.ts';
 import { createInitialHeroState } from '../src/shared/heroRules.ts';
+import { TROOP_RULES } from '../src/shared/troopRules.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
 
@@ -59,6 +63,52 @@ test('Jagdtrupp: Truppen mal Basiskraft, PvE-Bonus, Gegen-Rolle, VIP', () => {
   assert.equal(huntSquadPower(['zara'], {}, null, heroes as any, {}, 10).total, Math.round(260 * 1.1));
   const pve = hero({ skills: { pvp: [1, 1, 1], pve: [3, 1, 1] } });
   assert.equal(huntSquadPower(['zara'], {}, null, { zara: pve } as any, {}, 0).pveBonusPct, 4);
+});
+
+test('Dino-Höhlen: Die Vorschau im Browser rechnet für jede Kammer dieselbe Kampfkraft wie der Server', () => {
+  const game = readFileSync(new URL('../src/game/gameRuntime.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  /** Ein Stück aus gameRuntime.js, so wie es im Spiel steht: von `start` am Zeilenanfang bis einschließlich `end`. */
+  const cut = (start: string, end: string) => {
+    const from = game.indexOf(`\n        ${start}`);
+    assert.ok(from >= 0, start);
+    return game.slice(from, game.indexOf(end, from + 1) + end.length);
+  };
+  const line = (start: string) => cut(start, ';\n');
+  const block = (start: string) => cut(start, start.endsWith('[') ? '\n        ];\n' : '\n        };\n');
+  const fn = (name: string) => cut(`function ${name}(`, '\n        }\n');
+  const code = [
+    line('const HERO_STAR_PARTS = '), line('const GEAR_MAX_LEVEL = '), block('const RARITY_META = {'), block('const HEROES_LIST = ['),
+    block('const GEAR_SLOTS = ['), block('const GEAR_RARITIES = ['), line('const GEAR_RARITY_MAP = '),
+    block('const TROOP_DEFS = {'), 'for (const k of Object.keys(TROOP_DEFS)) Object.assign(TROOP_DEFS[k], TROOP_RULES[k]);',
+    ...['getHeroStarTier', 'getHeroEffectiveStars', 'getGearItemLevel', 'computeGearDetailedStats', 'syncGearItemComputedStats', 'getHeroGearPower',
+      'getHeroSkillTotalLevels', 'getHeroSkillPower', 'getHeroPower', 'computeHuntSquadPower'].map(fn),
+  ].join('\n');
+  const build = new Function('state', 'calcHuntSquadPower', 'TROOP_RULES', 't', 'getTroopBonusPct', `${code}; return computeHuntSquadPower;`);
+
+  const gear = {
+    g1: { id: 'g1', slot: 'waffe', role: 'tank', rarity: 'gold', name: '', level: 11 },
+    g2: { id: 'g2', slot: 'helm', role: 'ranged', rarity: 'blue', name: '', level: 4 },
+  } as const;
+  const heroes: any = {
+    rexar: hero({ level: 23, stars: 3, starTier: 2, skills: { pvp: [2, 1, 1], pve: [4, 3, 1] }, equipped: { waffe: 'g1', ruestung: null, helm: null, amulett: null } }),
+    zara: hero({ level: 7, stars: 2, equipped: { waffe: null, ruestung: null, helm: 'g2', amulett: null } }),
+    krag: hero({ level: 3, skills: { pvp: [1, 1, 1], pve: [2, 1, 1] } }),
+  };
+  const inBrowser = structuredClone(heroes);
+  for (const h of Object.values<any>(inBrowser)) for (const slot of Object.keys(h.equipped ?? {})) h.equipped[slot] = h.equipped[slot] ? { ...(gear as any)[h.equipped[slot]] } : null;
+  const completed = ['war_slinger_1', 'war_slinger_2', 'war_rider_1', 'war_heroes_1'];
+  const power = build({ heroes: inBrowser, completedTechs: completed }, (BrowserPower as any).calcHuntSquadPower, TROOP_RULES, String, () => 6);
+  const troops = { slinger: 1234, clubman: 567, dinorider: 89 };
+  const totals = new Set<number>();
+  for (let n = 1; n <= CHAMBER_COUNT; n++) {
+    const { species } = chamberAt(n);
+    for (const heroIds of [['rexar', 'zara', 'krag'], ['rexar'], ['zara'], []]) {
+      const server = huntSquadPower(heroIds, troops, species, heroes, gear as any, 6, completed);
+      assert.deepEqual(power(heroIds, troops, species), server, `Kammer ${n}, ${heroIds}`);
+      totals.add(server.total);
+    }
+  }
+  assert.ok(totals.size > 4, 'Die Helden-Art zählt gegen manche Bewohner mehr');
 });
 
 test('Beste Helden: nach Kraft, höchstens 3, jede Rolle einmal', () => {

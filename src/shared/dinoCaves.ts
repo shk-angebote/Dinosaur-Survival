@@ -19,6 +19,12 @@ export const DELVE = {
   failLoss: 0.25,
 };
 
+/** Wer nicht hineindarf, liest im Fenster denselben Satz wie in der Absage des Servers. */
+export const CAVE_ENTRY = {
+  notOwner: 'Hinein darf nur die Allianz, der diese Dino-Höhle gehört.',
+  joinedLate: 'Hinein darf nur, wer beim Ende des letzten Kampfs schon in der Allianz war.',
+};
+
 /** Bewohner von Kammer 1 bis 10: dieselben Dinos wie auf der Karte. */
 const CHAMBERS: [speciesId: string, level: number][] = [
   ['velociraptor', 3], ['velociraptor', 4], ['velociraptor', 5], ['dilophosaurus', 6], ['dilophosaurus', 8],
@@ -117,6 +123,12 @@ export function planDelve(run: {
     steps.push({ chamber, power, squadPower, chance: delveChance(ratio), standing: troops });
   }
   return steps;
+}
+
+/** Verwundete des ganzen Zugs. `standing`: wer nach der letzten gewonnenen Kammer noch steht. */
+export function delveWounded(troops: TroopCounts, standing: TroopCounts, victory: boolean, lossFactor: number): TroopCounts {
+  const hurt = (t: keyof TroopCounts) => Math.max(troops[t] - standing[t], victory ? 0 : Math.floor(troops[t] * DELVE.failLoss * lossFactor));
+  return { slinger: hurt('slinger'), clubman: hurt('clubman'), dinorider: hurt('dinorider') };
 }
 
 /** Geräumte Kammern eines Spielers. `fight`: der Kampf, zu dem der Stand gehört (Beginn, zugleich seine Kennung). */

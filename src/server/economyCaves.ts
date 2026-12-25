@@ -5,7 +5,7 @@
 import type { DelveJobDTO, EconomyLedgerDTO, WorldStateDTO } from '../shared/apiTypes.ts';
 import { CAVE_SPOTS, isCaveId } from '../shared/caveSpots.ts';
 import { MAX_SQUAD_HEROES, huntSquadPower } from '../shared/combatPower.ts';
-import { CHAMBER_COUNT, DELVE, clearedChambers, delveLoot, planDelve } from '../shared/dinoCaves.ts';
+import { CAVE_ENTRY, CHAMBER_COUNT, DELVE, clearedChambers, delveLoot, delveWounded, planDelve } from '../shared/dinoCaves.ts';
 import { DINO_HUNT_STAMINA_COST, MAX_HUNT_MARCHES } from '../shared/huntRules.ts';
 import { lossFactor } from '../shared/researchTree.ts';
 import type { CaveContext } from './caveAttacks.ts';
@@ -30,8 +30,8 @@ export function caveAccess(cc: AccessContext, uid: string, caveId: unknown): Cav
   if (!cc.cavesOn()) return CLOSED;
   if (!cc.caveOpen(cave)) return no('locked', 'Dieses Gebiet liegt noch im Nebel.');
   if (!cave.owner) return CLOSED;
-  if (cc.allianceOf(uid)?.allianceId !== cave.owner.allianceId) return no('not_owner', 'Hinein darf nur die Allianz, der diese Dino-Höhle gehört.');
-  if (!cave.owner.members.includes(uid)) return no('joined_late', 'Hinein darf nur, wer beim Ende des letzten Kampfs schon in der Allianz war.');
+  if (cc.allianceOf(uid)?.allianceId !== cave.owner.allianceId) return no('not_owner', CAVE_ENTRY.notOwner);
+  if (!cave.owner.members.includes(uid)) return no('joined_late', CAVE_ENTRY.joinedLate);
   return { ok: true, caveId, fight: cc.caves.startsAt, easy: cc.easy === true };
 }
 
@@ -79,12 +79,11 @@ export function startDelve(
   const victory = lost < 0;
   const reached = victory ? to : from + lost;
   const standing = steps[victory ? steps.length - 1 : lost - 1]?.standing ?? troops;
-  const wounded = (t: keyof typeof troops) => Math.max(troops[t] - standing[t], victory ? 0 : Math.floor(troops[t] * DELVE.failLoss * cut));
   const arriveAt = nowMs + travelSec * 1000;
   const leavesAt = arriveAt + (reached - from + 1) * DELVE.chamberMs;
   const job: DelveJobDTO = {
     id: marchId, caveId, fight, from, to, reached, victory, heroIds, troops,
-    wounded: { slinger: wounded('slinger'), clubman: wounded('clubman'), dinorider: wounded('dinorider') },
+    wounded: delveWounded(troops, standing, victory, cut),
     startedAt: nowMs, arriveAt, leavesAt, returnAt: leavesAt + travelSec * 1000,
   };
   w.stamina -= DINO_HUNT_STAMINA_COST;
