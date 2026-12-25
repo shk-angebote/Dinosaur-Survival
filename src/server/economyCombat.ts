@@ -6,7 +6,8 @@ import { FIRE_LORD_SKIN_LETHALITY_PCT } from '../shared/volcanoLord.ts';
 import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
 import { getVipRule } from '../shared/vipRules.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
-import { MAX_SQUAD_HEROES, bestSquadHeroIds, heroRoleLabel, huntSquadPower, type SquadPower, type TroopCounts } from '../shared/combatPower.ts';
+import { MAX_SQUAD_HEROES, bestSquadHeroIds, heroRoleLabel, huntSquadPower, volcanoSquadParts, type SquadPower, type TroopCounts } from '../shared/combatPower.ts';
+import type { VolcanoContribution } from '../shared/volcanoGarrison.ts';
 
 /** Truppen im Dorf je Typ (Summe aller Stufen). */
 export function homeTroops(ledger: EconomyLedgerDTO): TroopCounts {
@@ -19,6 +20,20 @@ export function homeTroops(ledger: EconomyLedgerDTO): TroopCounts {
 
 export const troopBonusPct = (ledger: EconomyLedgerDTO): number =>
   getVipRule(ledger.vip?.points ?? 0).troopPowerPct + (ledger.fireLordSkin ? FIRE_LORD_SKIN_LETHALITY_PCT : 0);
+
+/** Beitrag eines Spielers zu einer Besatzung (Vulkan, Nest, Höhle); Kraft und Fähigkeiten kommen aus seinem Buch. */
+export function garrisonContribution(
+  ledger: EconomyLedgerDTO | undefined,
+  squad: Pick<VolcanoContribution, 'uid' | 'name' | 'heroIds' | 'heroNames' | 'troops'>,
+  fallbackPower: number
+): VolcanoContribution {
+  return {
+    ...squad,
+    ...(ledger?.heroes
+      ? { ...volcanoSquadParts(squad.heroIds, squad.troops, ledger.heroes, ledger.gear, ledger.inputs?.completedTechs), vipPct: troopBonusPct(ledger) }
+      : { heroBase: fallbackPower, troopBase: 0, pvpPct: 0, leadSkillPct: 0, leadHeroPower: 0, vipPct: 0 }),
+  };
+}
 
 export type SquadCheck =
   | { ok: true; heroIds: string[]; troops: TroopCounts; power: SquadPower }

@@ -309,12 +309,12 @@ function comeHome(ctx: PvpContext, a: PvpAttackDTO): void {
   ctx.putLedger(a.attackerUid, next);
 }
 
-/** Fällige Ankünfte und Heimkehrer abarbeiten, in zeitlicher Reihenfolge. */
+/** Fällige Ankünfte und Heimkehrer abarbeiten, in zeitlicher Reihenfolge. Ankünfte an den Dino-Höhlen wickelt caveAttacks.ts ab. */
 export function tickPvp(ctx: PvpContext, nowMs: number): { changed: boolean; shielded: string[]; arrived: PvpAttackDTO[] } {
   const shielded: string[] = [];
   let changed = false;
   const arriving = Array.from(ctx.attacks.values())
-    .filter((a) => a.status === 'outbound' && a.arrivesAt <= nowMs)
+    .filter((a) => a.status === 'outbound' && !a.cave && a.arrivesAt <= nowMs)
     .sort((a, b) => a.arrivesAt - b.arrivesAt);
   for (const a of arriving) {
     changed = true;

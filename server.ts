@@ -141,7 +141,7 @@ import { importMode } from './src/server/economyImport.ts';
 import { bookVolcanoLoot, evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { takeHold, volcanoSide } from './src/shared/volcanoControl.ts';
 import { applyGarrisonLosses, garrisonContributions, garrisonTroopsOf, mergeContribution, type VolcanoContribution } from './src/shared/volcanoGarrison.ts';
-import { troopBonusPct } from './src/server/economyCombat.ts';
+import { garrisonContribution, troopBonusPct } from './src/server/economyCombat.ts';
 import { volcanoSquadParts } from './src/shared/combatPower.ts';
 import { computeVolcanoAllianceBuffs } from './src/shared/volcanoBuffs.ts';
 import { chooseLord, setLordSkin } from './src/shared/volcanoLord.ts';
@@ -1888,17 +1888,7 @@ async function startServer() {
 
   /** Beitrag eines Spielers zur Besatzung; Kraft und Fähigkeiten kommen aus seinem Buch. */
   function contributionOf(uid: string, name: string, heroIds: string[], heroNames: string[], troops: Squad, fallbackPower: number): VolcanoContribution {
-    const ledger = worldStore.getEconomyLedger(uid);
-    return {
-      uid,
-      name,
-      heroIds,
-      heroNames,
-      troops,
-      ...(ledger?.heroes
-        ? { ...volcanoSquadParts(heroIds, troops, ledger.heroes, ledger.gear, ledger.inputs?.completedTechs), vipPct: troopBonusPct(ledger) }
-        : { heroBase: fallbackPower, troopBase: 0, pvpPct: 0, leadSkillPct: 0, leadHeroPower: 0, vipPct: 0 }),
-    };
+    return garrisonContribution(worldStore.getEconomyLedger(uid), { uid, name, heroIds, heroNames, troops }, fallbackPower);
   }
 
   /**

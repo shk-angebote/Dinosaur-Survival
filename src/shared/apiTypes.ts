@@ -249,6 +249,8 @@ export interface PvpAttackDTO {
   status: 'outbound' | 'returning';
   /** Gesetzt bei Angriffen auf Allianz-Bauwerke; defenderUid ist dann `structure:<allianceId>`. */
   structure?: { allianceId: string; allianceName: string; kind: 'hq' | 'hq2' | 'totem' | 'nest'; totemId?: string };
+  /** Gesetzt bei Trupps zu einer Dino-Höhle; defenderUid ist dann `cave:<caveId>`. startsAt: für welchen Freitagskampf. */
+  cave?: { caveId: string; startsAt: number };
   lost?: { slinger: number; clubman: number; dinorider: number };
   /** Teil von lost, der gefallen ist. */
   fallen?: { slinger: number; clubman: number; dinorider: number };
