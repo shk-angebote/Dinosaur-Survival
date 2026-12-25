@@ -6321,7 +6321,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return Math.max(1, Math.ceil(sec / 30));
         }
 
-        /** Karten, die warten, bis der Spieler Dorf oder Weltkarte vor sich hat. */
+        /** Karten, die warten, bis der Spieler Dorf oder Weltkarte vor sich hat. Immer eine nach der anderen, sonst verdecken sie die kleine Karte. */
         const pendingNotices = [];
 
         function showPendingNotices() {
@@ -6332,7 +6332,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             !openSheet &&
             !document.hidden &&
             document.getElementById('titleScreen')?.classList.contains('hidden');
-          if (pendingNotices.length && bar && seesBar && bar.children.length < 2) pushVillageNotice({ ...pendingNotices.shift(), bar });
+          if (pendingNotices.length && bar && seesBar && !bar.children.length) pushVillageNotice({ ...pendingNotices.shift(), bar });
         }
 
         function pushVillageNotice({ key, kind = 'build', title, detail, pct = null, done = false, bar = document.getElementById('villageNotifyBar'), ms = 4600 }) {
