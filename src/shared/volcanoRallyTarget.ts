@@ -22,3 +22,6 @@ export function volcanoTarget(garrisonPower: number): RallyTargetDTO {
 export function nestTarget(nest: { id: string; name: string; x: number; y: number; garrisonPower: number }): RallyTargetDTO {
   return { ...volcanoTarget(nest.garrisonPower), targetId: nest.id, targetName: nest.name, icon: '🥚', x: nest.x, y: nest.y };
 }
+
+/** Eine Dino-Höhle als Rally-Ziel, gekämpft wird wie am Vulkan. */
+export const caveTarget = (cave: Parameters<typeof nestTarget>[0]): RallyTargetDTO => ({ ...nestTarget(cave), icon: '🦴' });

@@ -181,6 +181,8 @@ import { assaultVolcano, refillVolcano } from './src/server/volcanoAssault.ts';
 import { nextBossUnlockAt } from './src/shared/bossRules.ts';
 import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
 import { bookRallyReturn, evaluateRallySquad, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
+import { newRallyId } from './src/server/rallyStore.ts';
+import { isCaveId } from './src/shared/caveSpots.ts';
 import { PVP_MIN_BONFIRE } from './src/shared/pvpRules.ts';
 import { dropShieldForAttack, effectiveShieldUntil } from './src/shared/shieldRules.ts';
 import { pvpOverview, pvpReservation, startPvpAttack, startPvpScout, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
@@ -535,7 +537,7 @@ async function startServer() {
       broadcast({ type: 'rally:update', payload: rally });
     }
     for (const rally of [...worldStore.rallies.values()]) {
-      if (rally.target.type === 'volcano' && isRallyDueForResolution(rally, nowMs)) resolveVolcanoRally(rally, nowMs);
+      if (rally.target.type === 'volcano' && !isCaveId(rally.target.targetId) && isRallyDueForResolution(rally, nowMs)) resolveVolcanoRally(rally, nowMs);
       if (rally.target.type === 'dodo' && isRallyDueForResolution(rally, nowMs)) resolveDodoRally(rally, nowMs);
     }
     // Boss-Rallyes nur hier auswerten, damit die Reihenfolge der Ankunft gilt
@@ -5162,10 +5164,7 @@ async function startServer() {
       res.status(400).json({ ok: false, error: 'Truppenanzahl überschreitet Rally-Kapazität.' });
       return;
     }
-    const rallyId =
-      typeof body.rallyId === 'string' && /^[a-zA-Z0-9_-]{3,96}$/.test(body.rallyId)
-        ? body.rallyId
-        : `rally_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    const rallyId = newRallyId(worldStore.rallies, nowMs);
     const gatherEndsAt = Math.max(
       nowMs + 15000,
       Math.min(nowMs + 30 * 60 * 1000, Math.floor(Number(body.gatherEndsAt || nowMs + 180000)))

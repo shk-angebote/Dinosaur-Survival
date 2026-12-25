@@ -81,6 +81,17 @@ export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown,
   return { ok: true, troops, power, heroIds, ...info };
 }
 
+type Squad = Record<TroopType, number>;
+const toRally = (t: Squad): RallyTroopsDTO => ({ slinger: t.slinger, rider: t.dinorider, clubber: t.clubman });
+export const fromRally = (t: RallyTroopsDTO): Squad => ({ slinger: t.slinger, clubman: t.clubber, dinorider: t.rider });
+const less = (a: RallyTroopsDTO, b: RallyTroopsDTO): RallyTroopsDTO => ({ slinger: a.slinger - b.slinger, rider: a.rider - b.rider, clubber: a.clubber - b.clubber });
+
+/** Was aus den Soldaten eines Mitstreiters wurde, wenn es keine Beute gibt. `fallen` ist ein Teil von `lost`. */
+export function squadOutcome(sent: RallyTroopsDTO, lost: Squad, fallen: Squad): RallyParticipantOutcomeDTO {
+  const [gone, dead] = [toRally(lost), toRally(fallen)];
+  return { surviving: less(sanitizeRallyTroops(sent), gone), wounded: less(gone, dead), dead, loot: { meat: 0, wood: 0, stone: 0, fur: 0 } };
+}
+
 /**
  * Bucht die Rückkehr ins Buch: Verluste über den bekannten Weg (beim nächsten Abgleich abgezogen, nur durch
  * Heilung oder Wiederbelebung zurück), Beute als wartende Gutschrift ohne Stundenlimit.

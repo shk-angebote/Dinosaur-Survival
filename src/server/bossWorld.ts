@@ -5,7 +5,7 @@
 import type { BossDTO } from '../shared/apiTypes.ts';
 import { BOSS_RESPAWN_MS, bossSlots, bossTarget } from '../shared/bossRules.ts';
 import { onTimeParticipants } from '../shared/rallyJoin.ts';
-import { isRallyDueForResolution, WORLD_RALLY_TARGETS, type RallyBattleResultDTO, type RallyDTO, type RallyTargetDTO, emptyRallyTroops, sanitizeRallyTroops } from '../shared/rallyEngine.ts';
+import { isRallyDueForResolution, rallyArrivesAt, WORLD_RALLY_TARGETS, type RallyBattleResultDTO, type RallyDTO, type RallyTargetDTO, emptyRallyTroops, sanitizeRallyTroops } from '../shared/rallyEngine.ts';
 import { isNoSpawnSpot, pickFreeSpawnSpot, spawnAnywhere, type ExclusionPoint, type SpawnAllowed } from '../shared/worldDinos.ts';
 
 export interface BossWorld {
@@ -102,7 +102,6 @@ export function cancelLoneRallies(rallies: Iterable<RallyDTO>, nowMs: number): R
     }));
 }
 
-const arrival = (r: RallyDTO) => r.gatherEndsAt + r.marchDurationMs;
 
 /**
  * Alle angekommenen Boss-Rallyes in der Reihenfolge ihrer Ankunft auswerten. Die erste siegreiche nimmt den Boss,
@@ -116,7 +115,7 @@ export function resolveBossRallies(
 ): RallyDTO[] {
   const due = [...rallies]
     .filter((r) => r.bossSpawn !== undefined && isRallyDueForResolution(r, nowMs))
-    .sort((a, b) => arrival(a) - arrival(b) || a.createdAt - b.createdAt);
+    .sort((a, b) => rallyArrivesAt(a) - rallyArrivesAt(b) || a.createdAt - b.createdAt);
   return due.map((rally) => {
     const boss = has(world.bosses, rally.target.targetId) ? world.bosses[rally.target.targetId] : undefined;
     if (!boss || boss.respawnAt || boss.spawnVersion !== rally.bossSpawn) {

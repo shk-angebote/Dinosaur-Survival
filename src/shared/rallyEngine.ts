@@ -617,8 +617,11 @@ export function getRallyVisualPhase(rally: RallyDTO, nowMs = Date.now()): RallyV
  */
 export function isRallyDueForResolution(rally: RallyDTO, nowMs = Date.now()): boolean {
   if (rally.status !== 'gathering' && rally.status !== 'marching') return false;
-  return nowMs >= rally.gatherEndsAt + rally.marchDurationMs;
+  return nowMs >= rallyArrivesAt(rally);
 }
+
+/** Ankunft am Ziel: erst sammeln, dann marschieren. */
+export const rallyArrivesAt = (rally: Pick<RallyDTO, 'gatherEndsAt' | 'marchDurationMs'>): number => rally.gatherEndsAt + rally.marchDurationMs;
 
 /**
  * Prüft, ob ein Teilnehmer nach Rückkehr (Phase C) noch eine nicht abgeholte Belohnung/Rückkehr hat.

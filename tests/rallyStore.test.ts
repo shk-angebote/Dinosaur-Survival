@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadRallies, putRally, renameRallyPlayer, MAX_RALLIES } from '../src/server/rallyStore.ts';
+import { loadRallies, newRallyId, putRally, renameRallyPlayer, MAX_RALLIES } from '../src/server/rallyStore.ts';
 
 function rally(id: string, createdAt = 1000, leader = 'a'): any {
   return {
@@ -36,6 +36,17 @@ test('Obergrenze: die ältesten fallen weg, auch beim Laden', () => {
   const loaded = loadRallies(shuffled);
   assert.equal(loaded.size, MAX_RALLIES);
   assert.equal(loaded.has('r2'), false, 'die ältesten nach Erstellzeit, nicht nach Reihenfolge in der Datei');
+});
+
+test('Neue Kennung: immer eine freie, damit keine laufende Rally überschrieben wird', () => {
+  const map = new Map();
+  const id = newRallyId(map, 1000, () => 0.5);
+  putRally(map, rally(id));
+  const rolls = [0.5, 0.5, 0.25];
+  const next = newRallyId(map, 1000, () => rolls.shift()!);
+  assert.notEqual(next, id);
+  assert.match(next, /^rally_[a-z0-9]+_[a-z0-9]+$/);
+  assert.equal(rolls.length, 0);
 });
 
 test('Aktualisieren ersetzt den Eintrag', () => {

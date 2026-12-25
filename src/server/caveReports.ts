@@ -58,12 +58,12 @@ export function caveDefenderMail(battleId: string, caveName: string, attackerNam
   };
 }
 
-/** Der Trupp durfte bei der Ankunft nicht (mehr) kämpfen. */
-export function caveReturnMail(a: PvpAttackDTO, reason: string): MailEntry {
+/** Der Trupp oder die Rallye durfte bei der Ankunft nicht (mehr) kämpfen. */
+export function caveReturnMail(battleId: string, caveName: string, reason: string, atMs: number): MailEntry {
   return {
-    ...base(a.attackId, 'attacker', a.arrivesAt),
+    ...base(battleId, 'attacker', atMs),
     title: 'Angriff abgebrochen',
-    summary: `Ziel: ${a.defenderName}`,
+    summary: `Ziel: ${caveName}`,
     body: `${reason}\n\nDein Trupp kehrt ohne Kampf um.`,
     outcome: 'info',
   };

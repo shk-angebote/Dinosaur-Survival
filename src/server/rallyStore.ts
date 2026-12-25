@@ -17,6 +17,16 @@ function isRally(r: unknown): r is RallyDTO {
     o.participants.every((p) => !!p && isStr(p.playerId) && !!p.troops);
 }
 
+/**
+ * Kennung für eine neue Rally. Die vergibt immer der Server: Mit einer frei gewählten ließe sich eine laufende Rally
+ * überschreiben, und an der Kennung hängt, welche Verluste schon gebucht sind.
+ */
+export function newRallyId(map: ReadonlyMap<string, RallyDTO>, nowMs: number, rand: () => number = Math.random): string {
+  let id: string;
+  do id = `rally_${nowMs.toString(36)}_${rand().toString(36).slice(2, 8)}`; while (map.has(id));
+  return id;
+}
+
 /** Legt eine Rally ab und entfernt bei Überschreiten der Grenze die ältesten. */
 export function putRally(map: Map<string, RallyDTO>, rally: RallyDTO): void {
   map.set(rally.rallyId, rally);

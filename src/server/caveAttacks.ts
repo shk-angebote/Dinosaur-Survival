@@ -1,25 +1,29 @@
 /**
  * Kampf um die Dino-Höhlen: Losschicken, Ankunft und Einzug (docs/superpowers/specs/2026-12-25-dino-hoehlen-design.md).
- * Der Marsch läuft über dieselbe Liste wie Angriffe auf Siedlungen (pvpAttacks.ts). Geprüft wird beim Start und noch
- * einmal bei der Ankunft, dann mit dem Stand von dort. Verluste bucht der Server sofort beim Kampf.
+ * Ein einzelner Trupp läuft über dieselbe Liste wie Angriffe auf Siedlungen (pvpAttacks.ts), eine Rallye über die der
+ * Rallyes. Geprüft wird beim Start und noch einmal bei der Ankunft, dann mit dem Stand von dort. Verluste bucht der
+ * Server sofort beim Kampf.
  */
 import type { PvpAttackDTO, TroopCasualtyDTO } from '../shared/apiTypes.ts';
 import { CAVE_BATTLE, caveLimit } from '../shared/caveBattle.ts';
 import { isCaveId } from '../shared/caveSpots.ts';
 import { SETTLEMENT_FOOTPRINT_SIZE } from '../shared/gameConfig.ts';
 import { rallyCapacity } from '../shared/marchSize.ts';
+import { isRallyDueForResolution, rallyArrivesAt, type RallyDTO } from '../shared/rallyEngine.ts';
+import { onTimeParticipants } from '../shared/rallyJoin.ts';
 import { lossFactor } from '../shared/researchTree.ts';
 import { SHIELD_WARNING, dropShieldForAttack, shieldRemainingMs } from '../shared/shieldRules.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { volcanoSide, type VolcanoSide } from '../shared/volcanoControl.ts';
 import type { VolcanoContribution } from '../shared/volcanoGarrison.ts';
 import { assaultCave, type Cave, type CaveWorld } from './caves.ts';
-import { caveAttackerMail, caveDefenderMail, caveRestMail, caveReturnMail } from './caveReports.ts';
+import { caveAttackerMail, caveDefenderMail, caveRestMail, caveReturnMail, splitFallen } from './caveReports.ts';
 import { garrisonContribution } from './economyCombat.ts';
 import { queueCasualties } from './economyTroops.ts';
 import { refillNest } from './nests.ts';
 import { pickSquad, type PvpContext, type StartPvpResult } from './pvpAttacks.ts';
 import { powerOf, pvpForce } from './pvpCombat.ts';
+import { fromRally, squadOutcome } from './rallyTroops.ts';
 import type { AssaultResult } from './volcanoAssault.ts';
 
 type Troops = { slinger: number; clubman: number; dinorider: number };
@@ -193,15 +197,15 @@ export function enterCave(
   return { fight, home };
 }
 
-/** Ein einzelner Trupp kommt an. Bleibt er ganz in der Höhle, ist der Marsch zu Ende, sonst läuft der Rest heim. */
-function caveArrives(cc: CaveContext, a: PvpAttackDTO): void {
+/** Ein einzelner Trupp kommt an. Bleibt er ganz in der Höhle, ist der Marsch zu Ende (false), sonst läuft der Rest heim. */
+function caveArrives(cc: CaveContext, a: PvpAttackDTO): boolean {
   const { attackerUid: uid, arrivesAt: at, force } = a;
   a.status = 'returning';
   // Ein Trupp gehört zu dem Kampf, für den er losgezogen ist
   const goal = a.cave!.startsAt === cc.caves.startsAt ? caveCheck(cc, uid, a.cave!.caveId, at) : CLOSED;
   if (!goal.ok) {
-    cc.mail(uid, caveReturnMail(a, goal.error));
-    return;
+    cc.mail(uid, caveReturnMail(a.attackId, a.defenderName, goal.error, at));
+    return true;
   }
   const squad = garrisonContribution(
     cc.ledger(uid),
@@ -213,17 +217,74 @@ function caveArrives(cc: CaveContext, a: PvpAttackDTO): void {
   const rest = home.get(uid);
   if (!rest || (soldiers(rest.troops) === 0 && rest.heroIds.length === 0)) {
     cc.attacks.delete(a.attackId);
-    return;
+    return false;
   }
   a.force = { ...force, ...rest };
   if (!fight) cc.mail(uid, caveRestMail(a, rest));
+  return true;
 }
 
-/** Fällige Trupps kommen an, in der Reihenfolge ihrer Ankunft. `back`: wer danach heimläuft. */
-export function caveArrivals(cc: CaveContext, nowMs: number): { changed: boolean; back: PvpAttackDTO[] } {
-  const due = [...cc.attacks.values()]
-    .filter((a) => a.cave && a.status === 'outbound' && a.arrivesAt <= nowMs)
-    .sort((a, b) => a.arrivesAt - b.arrivesAt);
-  for (const a of due) caveArrives(cc, a);
-  return { changed: due.length > 0, back: due.filter((a) => cc.attacks.has(a.attackId)) };
+const NOBODY: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
+
+/**
+ * Eine Rallye kommt an und wird ausgewertet. Danach sind ihre Soldaten in der Höhle oder schon wieder zu Hause, wie am
+ * Vulkan. Kommt es nicht zum Kampf, steht der Grund im Postfach aller, die mitgezogen sind.
+ */
+function resolveCaveRally(cc: CaveContext, rally: RallyDTO): RallyDTO {
+  const { leaderId, target } = rally;
+  const at = rallyArrivesAt(rally);
+  const onTime = onTimeParticipants(rally);
+  const inAlliance = (uid: string) => cc.allianceOf(uid)?.allianceId === rally.allianceId;
+  let goal: CaveCheck = CLOSED;
+  // Wie der einzelne Trupp gehört sie zu dem Kampf, in dem sie gestartet ist
+  if (rally.createdAt >= cc.caves.startsAt) {
+    goal = inAlliance(leaderId) ? caveCheck(cc, leaderId, target.targetId, at) : no('no_alliance', 'Der Anführer der Rallye ist nicht mehr in eurer Allianz.');
+  }
+  let fight: AssaultResult | null = null;
+  if (goal.ok) {
+    const squads = onTime
+      .filter((p) => inAlliance(p.playerId) && cc.ledger(p.playerId)?.troops)
+      .map(({ playerId: uid, name, heroIds = [], troops, power }) =>
+        garrisonContribution(cc.ledger(uid), { uid, name: tribeName(cc, uid, name), heroIds, heroNames: heroIds, troops: fromRally(troops) }, power));
+    fight = enterCave(cc, goal, squads, leaderId, `pvp_${rally.rallyId}`, at).fight;
+  } else {
+    for (const p of onTime) cc.mail(p.playerId, caveReturnMail(rally.rallyId, target.targetName, goal.error, at));
+  }
+  const participantOutcomes = Object.fromEntries(onTime.map((p) => {
+    const lost = fight?.attackerLost[p.playerId] ?? NOBODY;
+    return [p.playerId, squadOutcome(p.troops, lost, fight?.won ? NOBODY : splitFallen(lost))];
+  }));
+  return {
+    ...rally,
+    status: 'resolved',
+    volcanoBooked: true,
+    battleResult: {
+      victory: goal.ok && (goal.own || fight?.won === true),
+      ...(goal.ok ? {} : { missed: true }),
+      totalRallyPower: fight?.attackerPower ?? onTime.reduce((sum, p) => sum + p.power, 0),
+      targetPower: fight?.defenderPower ?? target.power,
+      lossRate: fight?.attackerLossRate ?? 0,
+      battleTimestamp: at,
+      returnEndsAt: at,
+      participantOutcomes,
+    },
+  };
+}
+
+/**
+ * Fällige Trupps und Rallyes kommen an, in der Reihenfolge ihrer Ankunft. `back`: Trupps, die danach heimlaufen.
+ * `rallies`: ausgewertete Rallyes, noch zu speichern.
+ */
+export function caveArrivals(cc: CaveContext, nowMs: number, rallies: Iterable<RallyDTO>): { changed: boolean; back: PvpAttackDTO[]; rallies: RallyDTO[] } {
+  const back: PvpAttackDTO[] = [];
+  const resolved: RallyDTO[] = [];
+  const due: { at: number; arrive: () => void }[] = [];
+  for (const a of cc.attacks.values()) {
+    if (a.cave && a.status === 'outbound' && a.arrivesAt <= nowMs) due.push({ at: a.arrivesAt, arrive: () => { if (caveArrives(cc, a)) back.push(a); } });
+  }
+  for (const r of rallies) {
+    if (isCaveId(r.target.targetId) && isRallyDueForResolution(r, nowMs)) due.push({ at: rallyArrivesAt(r), arrive: () => { resolved.push(resolveCaveRally(cc, r)); } });
+  }
+  for (const d of due.sort((a, b) => a.at - b.at)) d.arrive();
+  return { changed: due.length > 0, back, rallies: resolved };
 }

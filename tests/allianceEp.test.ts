@@ -78,6 +78,13 @@ test('Allianz-EP: Boss-Sieg bringt 300 EP, Vulkan-Sieg 1.000, Nest ebenfalls', (
   assert.equal(epOf(s), 3_300);
 });
 
+test('Allianz-EP: Der Kampf um die Dino-Höhlen bringt keine', () => {
+  const s = withAlliance();
+  s.saveRally(rally({ target: { ...rally().target, type: 'volcano', targetId: 'cave_west' } }));
+  assert.equal(epOf(s), 1_000);
+  assert.equal(s.rallies.size, 1);
+});
+
 test('Allianz-EP: derselbe Sieg zählt nur einmal, auch wenn die Rallye später erneut gespeichert wird', () => {
   const s = withAlliance();
   const resolved = rally();
