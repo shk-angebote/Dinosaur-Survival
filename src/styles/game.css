@@ -1801,6 +1801,161 @@
         white-space: normal;
       }
 
+      /* Kammern: Quadrat = Kammer, Raute = Schatzkammer, gefüllt = geräumt, Glutrand = als Nächstes dran */
+      .cave-chambers {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 12px;
+      }
+
+      .cave-bar {
+        display: inline-flex;
+        gap: 6px;
+        padding: 4px 3px;
+      }
+
+      .cave-cell {
+        width: 14px;
+        height: 14px;
+        border: 1.5px solid #8d7f66;
+        border-radius: 3px;
+      }
+
+      .cave-cell.is-treasure {
+        transform: rotate(45deg) scale(0.9);
+      }
+
+      .cave-cell.is-cleared {
+        border-color: #decfb0;
+        background: #decfb0;
+      }
+
+      .cave-cell.is-treasure.is-cleared {
+        border-color: #fbbf24;
+        background: #fbbf24;
+      }
+
+      .cave-cell.is-next {
+        border-color: #fb923c;
+        box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.4), 0 0 9px rgba(249, 115, 22, 0.55);
+      }
+
+      .cave-loot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+        margin-top: 5px;
+      }
+
+      /* Blatt „Trupp wählen“ für die Kammern */
+      .delve-part {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .delve-part .sheet-section-title {
+        margin: 0;
+      }
+
+      .delve-depth {
+        display: grid;
+        grid-template-columns: 60px minmax(0, 1fr) 60px;
+        align-items: center;
+        gap: 8px;
+        font-size: 16px;
+        text-align: center;
+        color: var(--text-primary);
+      }
+
+      .delve-step {
+        height: 46px;
+        border-radius: 10px;
+        border: 1px solid var(--border-strong);
+        background: var(--surface-panel);
+        font-size: 22px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .delve-step:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+
+      .delve-chambers {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12.5px;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-secondary);
+      }
+
+      .delve-chambers th,
+      .delve-chambers td {
+        padding: 7px 8px 7px 0;
+        text-align: left;
+        vertical-align: baseline;
+      }
+
+      .delve-chambers tr + tr > * {
+        border-top: 1px solid var(--border-subtle);
+      }
+
+      .delve-chambers th {
+        color: var(--text-primary);
+        white-space: nowrap;
+      }
+
+      .delve-chambers td:nth-child(3),
+      .delve-chambers td:last-child {
+        text-align: right;
+      }
+
+      .delve-chambers td:last-child {
+        padding-right: 0;
+      }
+
+      .delve-odds {
+        font-weight: 700;
+      }
+
+      .delve-odds.is-sure {
+        color: #86efac;
+      }
+
+      .delve-odds.is-risky {
+        color: #fbbf24;
+      }
+
+      .delve-odds.is-hopeless {
+        color: #fca5a5;
+      }
+
+      .delve-facts {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 5px 12px;
+        margin: 0;
+        font-size: 12.5px;
+        color: var(--text-primary);
+      }
+
+      .delve-facts dt {
+        color: var(--text-muted);
+      }
+
+      .delve-facts dd {
+        margin: 0;
+      }
+
+      .delve-outlook {
+        text-align: right;
+      }
+
       @keyframes wmVolcanoPulse {
         0%, 100% {
           box-shadow: 0 8px 22px rgba(0, 0, 0, 0.86), 0 0 16px rgba(249, 115, 22, 0.42), 0 0 0 2px rgba(249, 115, 22, 0.3);

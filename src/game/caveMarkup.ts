@@ -25,21 +25,27 @@ export function caveSignHtml(cave: Pick<CaveDTO, 'id' | 'name' | 'x' | 'y'>, sig
     </button>`;
 }
 
-/** Karte eines eigenen Trupps in der Leiste der Weltkarte. `arrived`: angekommen, die Antwort des Servers steht noch aus. */
-export function caveMarchHtml(march: Pick<PvpMarch, 'cave' | 'targetX' | 'targetY' | 'troops'>, clock: string, arrived: boolean): string {
-  const spot = CAVE_SPOTS.find((s) => s.id === march.cave?.caveId);
-  const soldiers = TROOP_TYPES.reduce((sum, t) => sum + march.troops[t], 0);
-  const phase = march.cave?.back ? 'Rückmarsch zur Siedlung' : arrived ? 'Trupp ist angekommen' : `Hinmarsch (${soldiers.toLocaleString('de-DE')} Soldaten)`;
+/** Karte eines eigenen Trupps in der Leiste der Weltkarte. `to`: Ziel auf der Karte in Prozent, `extra`: Knöpfe unter der Zeile. */
+export function caveMarchCard(caveId: string | undefined, to: { targetX: number; targetY: number }, phase: string, clock: string, extra = ''): string {
+  const spot = CAVE_SPOTS.find((s) => s.id === caveId);
   return `
-    <div class="wm-march-card is-hunt" data-wm-focus-coords="${march.targetX}|${march.targetY}">
+    <div class="wm-march-card is-hunt" data-wm-focus-coords="${to.targetX}|${to.targetY}">
       <div class="wm-march-meta">
         <div class="wm-march-title">
           <span class="cave-march">🦴 <span>${spot?.name}</span> <span>[${spot?.x}, ${spot?.y}]</span></span>
           <span class="mono">${clock}</span>
         </div>
         <div class="wm-march-phase">${phase}</div>
+        ${extra}
       </div>
     </div>`;
+}
+
+/** Trupp zum Kampf um eine Höhle. `arrived`: angekommen, die Antwort des Servers steht noch aus. */
+export function caveMarchHtml(march: Pick<PvpMarch, 'cave' | 'targetX' | 'targetY' | 'troops'>, clock: string, arrived: boolean): string {
+  const soldiers = TROOP_TYPES.reduce((sum, t) => sum + march.troops[t], 0);
+  const phase = march.cave?.back ? 'Rückmarsch zur Siedlung' : arrived ? 'Trupp ist angekommen' : `Hinmarsch (${soldiers.toLocaleString('de-DE')} Soldaten)`;
+  return caveMarchCard(march.cave?.caveId, march, phase, clock);
 }
 
 /** Oberer Teil des Fensters. Ändert sich im Kampf jede Sekunde und steht deshalb getrennt von den Knöpfen. */

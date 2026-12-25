@@ -99,6 +99,7 @@ keine Chance|no chance|şans yok|aucune chance|bez szans|geen kans|가망 없음
 Verwundete|Wounded|Yaralı|Blessés|Ranni|Gewonden|부상자|伤员
 {num} (freie Betten: {num2})|{num} (free beds: {num2})|{num} (boş yatak: {num2})|{num} (lits libres : {num2})|{num} (wolne łóżka: {num2})|{num} (vrije bedden: {num2})|{num}명 (빈 침상: {num2})|{num}（空床位：{num2}）
 Dauer|Duration|Süre|Durée|Czas|Duur|소요 시간|耗时
+Trupp-Kampfkraft|Squad power|Ekip gücü|Puissance de la troupe|Moc oddziału|Groepskracht|부대 전투력|部队战力
 Aussicht bis Kammer {num}|Odds to chamber {num}|{num}. odaya kadar şans|Chances jusqu’à la salle {num}|Szansa do komnaty {num}|Kans tot kamer {num}|{num}번 방까지 성공 확률|到洞室{num}的胜算
 Scheitert der Trupp, kommt er ohne Beute und mit mindestens {num} Verwundeten zurück.|If the squad fails, it returns without loot and with at least {num} wounded.|Ekip başarısız olursa ganimetsiz ve en az {num} yaralıyla döner.|Si la troupe échoue, elle rentre sans butin et avec au moins {num} blessés.|Jeśli oddział przegra, wróci bez łupów, a rannych będzie co najmniej {num}.|Faalt de groep, dan komt die zonder buit en met minstens {num} gewonden terug.|부대가 실패하면 전리품 없이 부상자 {num}명 이상과 함께 돌아옵니다.|部队失败则空手而归，且至少有{num}名伤员。
 Scheitert der Trupp, kommt er ohne Beute zurück.|If the squad fails, it returns without loot.|Ekip başarısız olursa ganimetsiz döner.|Si la troupe échoue, elle rentre sans butin.|Jeśli oddział przegra, wróci bez łupów.|Faalt de groep, dan komt die zonder buit terug.|부대가 실패하면 전리품 없이 돌아옵니다.|部队失败则空手而归。
