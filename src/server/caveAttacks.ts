@@ -17,13 +17,13 @@ import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { volcanoSide, type VolcanoSide } from '../shared/volcanoControl.ts';
 import type { VolcanoContribution } from '../shared/volcanoGarrison.ts';
 import { assaultCave, type Cave, type CaveWorld } from './caves.ts';
-import { caveAttackerMail, caveDefenderMail, caveRestMail, caveReturnMail, splitFallen } from './caveReports.ts';
+import { caveAttackerMail, caveDefenderMail, caveRestMail, caveReturnMail } from './caveReports.ts';
 import { garrisonContribution } from './economyCombat.ts';
 import { queueCasualties } from './economyTroops.ts';
 import { refillNest } from './nests.ts';
 import { pickSquad, type PvpContext, type StartPvpResult } from './pvpAttacks.ts';
 import { powerOf, pvpForce } from './pvpCombat.ts';
-import { fromRally, squadOutcome } from './rallyTroops.ts';
+import { fortressOutcomes, fromRally } from './rallyTroops.ts';
 import type { AssaultResult } from './volcanoAssault.ts';
 
 type Troops = { slinger: number; clubman: number; dinorider: number };
@@ -217,8 +217,6 @@ function caveArrives(cc: CaveContext, a: PvpAttackDTO): boolean {
   return true;
 }
 
-const NOBODY: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
-
 /**
  * Eine Rallye kommt an und wird ausgewertet. Danach sind ihre Soldaten in der Höhle oder schon wieder zu Hause, wie am
  * Vulkan. Jeder, der mitgezogen ist, bekommt seinen eigenen Bericht. Kommt es nicht zum Kampf, steht dort der Grund.
@@ -250,10 +248,8 @@ function resolveCaveRally(cc: CaveContext, rally: RallyDTO): RallyDTO {
   } else {
     for (const p of onTime) cc.mail(p.playerId, caveReturnMail(rally.rallyId, target.targetName, goal.error, at));
   }
-  const participantOutcomes = Object.fromEntries(onTime.map((p) => {
-    const lost = fight?.attackerLost[p.playerId] ?? NOBODY;
-    return [p.playerId, squadOutcome(p.troops, lost, fight?.won ? NOBODY : splitFallen(lost))];
-  }));
+  const participantOutcomes = fortressOutcomes(onTime, fight);
+  for (const outcome of Object.values(participantOutcomes)) outcome.reported = true;
   return {
     ...rally,
     status: 'resolved',

@@ -4,14 +4,15 @@
  */
 import { combatFactors } from '../shared/researchTree.ts';
 import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
-import { computeRallyTroopPower, sanitizeRallyTroops, type RallyDTO, type RallyParticipantOutcomeDTO, type RallyTargetDTO, type RallyTroopsDTO } from '../shared/rallyEngine.ts';
+import { computeRallyTroopPower, sanitizeRallyTroops, type RallyDTO, type RallyParticipantDTO, type RallyParticipantOutcomeDTO, type RallyTargetDTO, type RallyTroopsDTO } from '../shared/rallyEngine.ts';
 import { TROOP_RULES, TROOP_TIER_RULES, TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
 import { homeTroops, troopBonusPct } from './economyCombat.ts';
 import { awayHeroes, awayTroops, type Reservation } from './economyGather.ts';
 import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
 import { MAX_SQUAD_HEROES, volcanoSquadParts } from '../shared/combatPower.ts';
-import { isLateJoiner } from '../shared/rallyJoin.ts';
+import { settledAtBattle } from '../shared/rallyJoin.ts';
 import { rallyHeroInfo, type RallyHeroInfo } from '../shared/rallyHeroes.ts';
+import { splitFallen } from './caveReports.ts';
 import { queueCasualties } from './economyTroops.ts';
 
 /** Die Rallye benennt Truppenarten anders als das Dorf. */
@@ -24,7 +25,7 @@ export function rallyReservation(rallies: Iterable<RallyDTO>, uid: string): Rese
     for (const p of rally.participants) {
       if (p.playerId !== uid || !p.reserved || p.claimed) continue;
       // Am Vulkan sind die Truppen danach in der Besatzung oder schon zu Hause
-      if (rally.volcanoBooked && !isLateJoiner(rally, p)) continue;
+      if (settledAtBattle(rally, p)) continue;
       heroIds.push(...(p.heroIds ?? []));
       const own = sanitizeRallyTroops(p.troops);
       for (const t of TROOP_TYPES) troops[t] += own[RALLY_KEY[t]];
@@ -82,14 +83,18 @@ export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown,
 }
 
 type Squad = Record<TroopType, number>;
+const NOBODY: Squad = { slinger: 0, clubman: 0, dinorider: 0 };
 const toRally = (t: Squad): RallyTroopsDTO => ({ slinger: t.slinger, rider: t.dinorider, clubber: t.clubman });
 export const fromRally = (t: RallyTroopsDTO): Squad => ({ slinger: t.slinger, clubman: t.clubber, dinorider: t.rider });
 const less = (a: RallyTroopsDTO, b: RallyTroopsDTO): RallyTroopsDTO => ({ slinger: a.slinger - b.slinger, rider: a.rider - b.rider, clubber: a.clubber - b.clubber });
 
-/** Was aus den Soldaten eines Mitstreiters wurde, wenn es keine Beute gibt. `fallen` ist ein Teil von `lost`. */
-export function squadOutcome(sent: RallyTroopsDTO, lost: Squad, fallen: Squad): RallyParticipantOutcomeDTO {
-  const [gone, dead] = [toRally(lost), toRally(fallen)];
-  return { surviving: less(sanitizeRallyTroops(sent), gone), wounded: less(gone, dead), dead, loot: { meat: 0, wood: 0, stone: 0, fur: 0 } };
+/** Vulkan, Nest, Dino-Höhle: Was aus jedem Trupp wurde, gerechnet wie gebucht. Sieger haben nur Verletzte, `null` heißt kein Kampf. */
+export function fortressOutcomes(participants: RallyParticipantDTO[], fight: { won: boolean; attackerLost: Record<string, Squad> } | null): Record<string, RallyParticipantOutcomeDTO> {
+  return Object.fromEntries(participants.map((p) => {
+    const lost = fight?.attackerLost[p.playerId] ?? NOBODY;
+    const [gone, dead] = [toRally(lost), toRally(fight?.won ? NOBODY : splitFallen(lost))];
+    return [p.playerId, { surviving: less(sanitizeRallyTroops(p.troops), gone), wounded: less(gone, dead), dead, loot: { meat: 0, wood: 0, stone: 0, fur: 0 } }];
+  }));
 }
 
 /**

@@ -7,7 +7,7 @@ import { SETTLEMENT_FOOTPRINT_SIZE, WORLD_GRID_COLS, WORLD_GRID_ROWS } from './g
 import type { RallyDTO, RallyParticipantDTO } from './rallyEngine.ts';
 import type { WorldMarchDTO } from './apiTypes.ts';
 
-type Timed = Pick<RallyDTO, 'gatherEndsAt' | 'battleResult'>;
+type Timed = Pick<RallyDTO, 'gatherEndsAt' | 'battleResult' | 'volcanoBooked'>;
 
 /** Ankunft beim Starter; Tempo-Items (`outCutMs`) verkürzen den Hinweg. */
 export const joinerArrivesAt = (p: RallyParticipantDTO) => p.joinedAt + (p.travelMs || 0) - (p.outCutMs || 0);
@@ -21,10 +21,15 @@ export function onTimeParticipants(rally: Pick<RallyDTO, 'gatherEndsAt' | 'parti
   return rally.participants.filter((p) => !isLateJoiner(rally, p));
 }
 
+/** Vulkan, Nest, Dino-Höhle: Nach dem Kampf sitzt er in der Besatzung oder ist gleich zu Hause, einen Heimweg gibt es nicht. */
+export function settledAtBattle(rally: Pick<RallyDTO, 'gatherEndsAt' | 'volcanoBooked'>, p: RallyParticipantDTO): boolean {
+  return rally.volcanoBooked === true && !isLateJoiner(rally, p);
+}
+
 /** Wann die Truppen dieses Teilnehmers wieder zu Hause sind; null, solange das Kampfergebnis fehlt. */
 export function participantReturnAt(rally: Timed, p: RallyParticipantDTO): number | null {
   if (isLateJoiner(rally, p)) return joinerArrivesAt(p) + homeMs(p);
-  return rally.battleResult ? rally.battleResult.returnEndsAt + homeMs(p) : null;
+  return rally.battleResult ? rally.battleResult.returnEndsAt + (settledAtBattle(rally, p) ? 0 : homeMs(p)) : null;
 }
 
 const pct = (tile: number, size: number) => ((tile + SETTLEMENT_FOOTPRINT_SIZE / 2) / size) * 100;
@@ -60,7 +65,7 @@ export function rallyMarches(rallies: Iterable<RallyDTO>, nowMs: number, tribeNa
       };
       march('out', p.joinedAt);
       if (isLateJoiner(rally, p)) march('back', joinerArrivesAt(p));
-      else if (rally.battleResult) march('back', rally.battleResult.returnEndsAt);
+      else if (rally.battleResult && !settledAtBattle(rally, p)) march('back', rally.battleResult.returnEndsAt);
     }
   }
   return out;

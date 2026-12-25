@@ -28778,6 +28778,16 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         const booked = Boolean(outcome.serverBooked); // dann kommen Verluste und Beute mit dem Abgleich
+        if (outcome.reported) {
+          // Dino-Höhle: Der Server hat gebucht und den Bericht geschrieben. Wer drin sitzt, steht in der Abfrage.
+          delete state.inRallyTroops?.[rallyId];
+          saveState();
+          renderAll();
+          emitSnapshot();
+          void refreshPvp();
+          window.DinoMultiplayer?.syncMailbox?.();
+          return true;
+        }
         if (outcome.missed || outcome.cancelled || outcome.late) {
           // Kein Kampf (Boss schon weg oder Rallye storniert): nur die Soldaten freigeben
           if (state.inRallyTroops) delete state.inRallyTroops[rallyId];

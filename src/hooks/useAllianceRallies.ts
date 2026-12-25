@@ -1,4 +1,4 @@
-import { participantReturnAt } from '../shared/rallyJoin';
+import { participantReturnAt, settledAtBattle } from '../shared/rallyJoin';
 import { gameNow } from '../game/gameClock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import bridge from '../multiplayerBridge';
@@ -154,9 +154,11 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
               prev.map((item) => (item.rallyId === res.rally!.rallyId ? res.rally! : item))
             );
           }
+          const me = rally.participants.find((p) => p.playerId === playerId)!;
+          const stayed = rally.battleResult?.victory === true && settledAtBattle(rally, me);
           setFeedback({
             kind: 'ok',
-            text: rallyReturnMessage(res.outcome.loot, rally.target.targetName),
+            text: rallyReturnMessage(res.outcome.loot, rally.target.targetName, stayed),
           });
           return true;
         }
@@ -239,8 +241,9 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
         });
 
         if (!res.ok || !res.rally) {
-          const msg = res.error || 'Rally konnte nicht gestartet werden.';
-          setFeedback({ kind: 'err', text: msg });
+          // Leer: Der Spieler behält lieber seinen Feuerring, das ist kein Fehler
+          const msg = res.error ?? 'Rally konnte nicht gestartet werden.';
+          if (msg) setFeedback({ kind: 'err', text: msg });
           return { ok: false, error: msg };
         }
 
@@ -318,8 +321,8 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
 
         if (!res.ok || !res.rally) {
           rollbackReservation(params.rally.rallyId);
-          const msg = res.error || 'Beitritt zur Rally fehlgeschlagen.';
-          setFeedback({ kind: 'err', text: msg });
+          const msg = res.error ?? 'Beitritt zur Rally fehlgeschlagen.';
+          if (msg) setFeedback({ kind: 'err', text: msg });
           return { ok: false, error: msg };
         }
 

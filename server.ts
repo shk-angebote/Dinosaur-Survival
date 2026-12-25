@@ -180,7 +180,7 @@ import { volcanoRallyTarget } from './src/server/volcanoRally.ts';
 import { assaultVolcano, refillVolcano } from './src/server/volcanoAssault.ts';
 import { nextBossUnlockAt } from './src/shared/bossRules.ts';
 import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
-import { bookRallyReturn, evaluateRallySquad, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
+import { bookRallyReturn, evaluateRallySquad, fortressOutcomes, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
 import { newRallyId } from './src/server/rallyStore.ts';
 import { isCaveId } from './src/shared/caveSpots.ts';
 import { caveGarrisonsOf, caveSwitches } from './src/server/caves.ts';
@@ -2010,21 +2010,6 @@ async function startServer() {
       : null;
     const fight = settled?.fight ?? null;
 
-    const toRally = (t: Squad) => ({ slinger: t.slinger, rider: t.dinorider, clubber: t.clubman });
-    const outcomes: NonNullable<RallyDTO['battleResult']>['participantOutcomes'] = {};
-    for (const p of onTime) {
-      const lost = fight?.attackerLost[p.playerId] ?? noTroops();
-      const sent = sanitizeRallyTroops(p.troops);
-      const gone = toRally(lost);
-      const wounded = toRally({ slinger: Math.floor(lost.slinger * 0.7), clubman: Math.floor(lost.clubman * 0.7), dinorider: Math.floor(lost.dinorider * 0.7) });
-      outcomes[p.playerId] = {
-        surviving: { slinger: sent.slinger - gone.slinger, rider: sent.rider - gone.rider, clubber: sent.clubber - gone.clubber },
-        wounded,
-        dead: { slinger: gone.slinger - wounded.slinger, rider: gone.rider - wounded.rider, clubber: gone.clubber - wounded.clubber },
-        loot: { meat: 0, wood: 0, stone: 0, fur: 0 },
-      };
-    }
-
     // Jeder Mitkämpfer bekommt bei einem Sieg am Vulkan die Beute
     if (!nest && fight?.won && ECONOMY_AUTHORITY) {
       for (const p of onTime) {
@@ -2047,7 +2032,7 @@ async function startServer() {
         lossRate: fight?.attackerLossRate ?? 0,
         battleTimestamp: nowMs,
         returnEndsAt: nowMs,
-        participantOutcomes: outcomes,
+        participantOutcomes: fortressOutcomes(onTime, fight),
       },
     };
     worldStore.saveRally(resolved);

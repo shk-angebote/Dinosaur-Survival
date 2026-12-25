@@ -80,15 +80,18 @@ export interface RallyParticipantOutcomeDTO {
   cancelled?: boolean;
   /** Zu spät beim Starter: nicht dabei gewesen. */
   late?: boolean;
+  /** Der Server hat den Kampfbericht schon ins Postfach gelegt (Dino-Höhlen). */
+  reported?: boolean;
   surviving: RallyTroopsDTO;
   wounded: RallyTroopsDTO;
   dead: RallyTroopsDTO;
   loot: Record<ResourceKey, number>;
 }
 
-/** Meldung nach der Rückkehr: Beute nur nennen, wenn es welche gab. */
-export function rallyReturnMessage(loot: Partial<Record<ResourceKey, number>> | undefined, targetName: string): string {
+/** Meldung nach der Rückkehr: Beute nur nennen, wenn es welche gab. `stayed`: gewonnen und als Besatzung eingezogen. */
+export function rallyReturnMessage(loot: Partial<Record<ResourceKey, number>> | undefined, targetName: string, stayed = false): string {
   const hasLoot = Object.values(loot ?? {}).some((n) => Number(n) > 0);
+  if (stayed && !hasLoot) return `Deine Truppen haben „${targetName}“ besetzt.`;
   return hasLoot ? `Truppen & Beute aus „${targetName}“ sind eingebucht.` : `Deine Truppen aus „${targetName}“ sind zurück.`;
 }
 

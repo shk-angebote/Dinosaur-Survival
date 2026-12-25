@@ -35,6 +35,10 @@ Du kannst deine eigene Handelsanfrage nicht annehmen.|You cannot accept your own
 Spähbericht über {name}|Scout report on {name}|{name} hakkında keşif raporu|Rapport d’éclaireurs sur {name}|Raport zwiadu o {name}|Verkenningsrapport over {name}|{name} 정찰 보고|关于{name}的侦察报告
 Spähhen erfolgreich|Scouting successful|Keşif başarılı|Reconnaissance réussie|Zwiad udany|Verkenning geslaagd|정찰 성공|侦察成功
 Deine Truppen aus „{name}“ sind zurück.|Your troops from “{name}” are back.|“{name}” birliklerin döndü.|Tes troupes de « {name} » sont rentrées.|Twoje wojska z „{name}” wróciły.|Je troepen uit “{name}” zijn terug.|“{name}”의 병력이 돌아왔습니다.|你在“{name}”的部队已返回。
+Deine Truppen haben „{name}“ besetzt.|Your troops have occupied “{name}”.|Birliklerin “{name}” hedefini ele geçirdi.|Tes troupes ont occupé « {name} ».|Twoje wojska zajęły „{name}”.|Je troepen hebben “{name}” bezet.|부대가 “{name}”을(를) 점령했습니다.|你的部队已占领“{name}”。
+Als Besatzung eingezogen|Moved in as garrison|Garnizon olarak yerleşti|Installées en garnison|Obsadziły cel jako załoga|Ingetrokken als bezetting|주둔군으로 배치됨|已入驻为驻军
+Wieder zu Hause|Back home|Eve döndü|De retour au village|Z powrotem w domu|Weer thuis|복귀 완료|已返回家中
+Zu spät: Der Kampf war schon vorbei.|Too late: the battle was already over.|Çok geç: savaş çoktan bitmişti.|Trop tard : le combat était déjà terminé.|Za późno: walka już się skończyła.|Te laat: het gevecht was al voorbij.|너무 늦었습니다: 전투가 이미 끝났습니다.|来晚了：战斗已经结束。
 Schnellangriff|Quick strike|Hızlı saldırı|Attaque éclair|Szybki atak|Snelle aanval|기습 공격|快速突击
 Standard-Rally|Standard rally|Standart saldırı|Rassemblement standard|Zwykły rajd|Standaardrally|일반 집결|标准集结
 Großangriff|Major assault|Büyük saldırı|Grand assaut|Wielki szturm|Grote aanval|대공세|大举进攻

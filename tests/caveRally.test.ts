@@ -34,8 +34,8 @@ test('Sieg: Gemeinsam stark genug, alle sitzen in der Höhle, jeder Verlust ist 
     assert.match(w.ledgers.get(uid).troops.pending[0].id, /^pvp_/, 'sonst rechnet das Spiel den Verlust dem Vulkan zu');
     assert.deepEqual(w.soldiers(uid), { free: 1000 - sent, bound: sent - lost, pending: lost });
     assert.deepEqual(result.participantOutcomes[uid], {
-      surviving: only(sent - lost), wounded: only(lost), dead: only(0), loot: { meat: 0, wood: 0, stone: 0, fur: 0 },
-    });
+      surviving: only(sent - lost), wounded: only(lost), dead: only(0), loot: { meat: 0, wood: 0, stone: 0, fur: 0 }, reported: true,
+    }, 'reported: Der Bericht liegt im Postfach, der Browser schreibt keinen eigenen');
   }
   assert.ok(awayHeroes(w.ledgers.get('a2'), w.cc.reserved('a2')).has('kaya'));
   for (const uid of ['a1', 'a2']) {

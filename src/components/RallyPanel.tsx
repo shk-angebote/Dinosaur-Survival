@@ -3,6 +3,7 @@ import bridge from '../multiplayerBridge';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
 import { isLateJoiner, joinerArrivesAt, onTimeParticipants } from '../shared/rallyJoin';
 import { gameNow } from '../game/gameClock';
+import { noFightText, squadFate } from '../game/rallyView';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
 import {
   canPlayerClaimRally,
@@ -46,7 +47,7 @@ export interface RallyPanelProps {
 }
 
 function renderTargetIcon(icon: string, isTitan: boolean): React.ReactNode {
-  if (icon === '🌋') return <span aria-hidden="true" className="text-xl">🌋</span>;
+  if (['🌋', '🥚', '🦴'].includes(icon)) return <span aria-hidden="true" className="text-xl">{icon}</span>;
   const stroke = isTitan ? '#f97316' : '#fbbf24';
   switch (icon) {
     case 'velociraptor':
@@ -311,7 +312,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                 phaseText = rally.battleResult.cancelled
                   ? t('boss.cancelled')
                   : rally.battleResult.missed
-                  ? t('boss.missed')
+                  ? noFightText(rally.target)
                   : rally.battleResult.victory
                   ? t('ali.rally.phaseReturningWin')
                   : t('ali.rally.phaseReturningLoss');
@@ -335,9 +336,11 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                           <span className="truncate text-sm font-extrabold text-stone-100">
                             {rally.target.targetName}
                           </span>
-                          <span className="font-mono text-xs font-semibold text-amber-300">
-                            {t('ali.tree.levelPrefix')} {rally.target.level}
-                          </span>
+                          {rally.target.type !== 'volcano' && (
+                            <span className="font-mono text-xs font-semibold text-amber-300">
+                              {t('ali.tree.levelPrefix')} {rally.target.level}
+                            </span>
+                          )}
                         </div>
                         <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-stone-400">
                           <span>{t('ali.rally.leaderLabel', { name: rally.leaderName })}</span>
@@ -483,7 +486,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-sm font-bold">
                         <span className={br.victory ? 'text-emerald-400' : 'text-rose-400'}>
-                          {br.cancelled ? t('boss.cancelled') : br.missed ? t('boss.missed') : br.victory ? t('ali.rally.victory') : t('ali.rally.defeat')}
+                          {br.cancelled ? t('boss.cancelled') : br.missed ? noFightText(rally.target) : br.victory ? t('ali.rally.victory') : t('ali.rally.defeat')}
                         </span>
                         <span className="truncate text-stone-100">{rally.target.targetName}</span>
                       </div>
@@ -512,7 +515,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                     )}
                     {myPart?.claimed && (
                       <span className="text-[11px] font-semibold text-emerald-400">
-                        {t('ali.rally.claimedBadge')}
+                        {squadFate(rally, myPart) ?? t('ali.rally.claimedBadge')}
                       </span>
                     )}
                     <button

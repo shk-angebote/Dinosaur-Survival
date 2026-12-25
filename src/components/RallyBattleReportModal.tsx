@@ -2,6 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { ALLIANCE_RESOURCE_LABELS } from '../shared/allianceConfig';
 import type { ResourceKey } from '../shared/apiTypes';
+import { noFightText, squadFate } from '../game/rallyView';
 import { useI18n } from '../shared/i18n';
 import {
   canPlayerClaimRally,
@@ -35,6 +36,8 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
   if (!rally || !rally.battleResult) return null;
 
   const br = rally.battleResult;
+  // Vulkan, Nest, Dino-Höhle: ohne Stufe, und die Verluste teilen sich nicht fest in 70 und 30 Prozent
+  const fortress = rally.target.type === 'volcano';
   const myParticipant = rally.participants.find((p) => p.playerId === playerId) || null;
   const myOutcome = br.participantOutcomes[playerId] || null;
   const returnRemainingMs = Math.max(0, br.returnEndsAt - nowMs);
@@ -72,12 +75,12 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
                 br.victory ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
-              {br.cancelled ? t('boss.cancelled') : br.missed ? t('boss.missed') : br.victory ? t('rally.reportVictory', undefined, 'Allianz-Sieg errungen') : t('rally.reportDefeat', undefined, 'Angriff abgewehrt')}
+              {br.cancelled ? t('boss.cancelled') : br.missed ? noFightText(rally.target) : br.victory ? t('rally.reportVictory', undefined, 'Allianz-Sieg errungen') : t('rally.reportDefeat', undefined, 'Angriff abgewehrt')}
             </div>
             <h3 className="mt-0.5 text-xl font-extrabold text-stone-100">
               {rally.target.targetName}{' '}
               <span className="font-mono text-sm font-semibold text-stone-300">
-                (St. {rally.target.level} · X:{rally.target.x} | Y:{rally.target.y})
+                ({!fortress && <>St. {rally.target.level} · </>}X:{rally.target.x} | Y:{rally.target.y})
               </span>
             </h3>
             <div className="mt-1 flex flex-wrap items-center gap-4 text-xs text-stone-300">
@@ -113,7 +116,7 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
                 <div className="font-mono text-xs tabular-nums">
                   {myParticipant.claimed ? (
                     <span className="font-semibold text-emerald-400">
-                      {myLootTotal > 0 ? 'Truppen & Beute abgeholt' : 'Truppen abgeholt'}
+                      {squadFate(rally, myParticipant) ?? (myLootTotal > 0 ? 'Truppen & Beute abgeholt' : 'Truppen abgeholt')}
                     </span>
                   ) : returnRemainingMs > 0 ? (
                     <span className="text-amber-300">
@@ -134,13 +137,13 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
                   </div>
                 </div>
                 <div className="rounded-lg border border-amber-500/25 bg-amber-950/20 p-2.5">
-                  <div className="text-[11px] text-stone-400">{t('report.woundedCount', undefined, 'Krankenzelt')} (70%)</div>
+                  <div className="text-[11px] text-stone-400">{t('report.woundedCount', undefined, 'Krankenzelt')}{!fortress && ' (70%)'}</div>
                   <div className="font-mono text-lg font-extrabold text-amber-300 tabular-nums">
                     {myWoundedTotal.toLocaleString('de-DE')}
                   </div>
                 </div>
                 <div className="rounded-lg border border-rose-500/25 bg-rose-950/20 p-2.5">
-                  <div className="text-[11px] text-stone-400">{t('report.fallenCount', undefined, 'Friedhof')} (30%)</div>
+                  <div className="text-[11px] text-stone-400">{t('report.fallenCount', undefined, 'Friedhof')}{!fortress && ' (30%)'}</div>
                   <div className="font-mono text-lg font-extrabold text-rose-400 tabular-nums">
                     {myDeadTotal.toLocaleString('de-DE')}
                   </div>

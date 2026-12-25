@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isLateJoiner, onTimeParticipants, participantReturnAt, rallyMarches } from '../src/shared/rallyJoin.ts';
+import { isLateJoiner, onTimeParticipants, participantReturnAt, rallyMarches, settledAtBattle } from '../src/shared/rallyJoin.ts';
 import { canPlayerClaimRally, evaluateRallyCombat, WORLD_RALLY_TARGETS } from '../src/shared/rallyEngine.ts';
 import { cancelLoneRallies, ensureBosses, resolveBossRallies, sanitizeBossWorld } from '../src/server/bossWorld.ts';
 import { bossTarget } from '../src/shared/bossRules.ts';
@@ -42,6 +42,19 @@ test('Pünktliche Mitstreiter laufen nach dem Kampf noch vom Starter nach Hause'
   assert.equal(canPlayerClaimRally(done, 'chef', T0 + 180_000), true);
   assert.equal(canPlayerClaimRally(done, 'nah', T0 + 209_999), false);
   assert.equal(canPlayerClaimRally(done, 'nah', T0 + 210_000), true);
+});
+
+test('Vulkan, Nest und Höhle: Nach dem Kampf sind alle in der Besatzung oder zu Hause, nur Zuspätkommende laufen noch', () => {
+  const r = rally(joiner('nah', 30_000), joiner('fern', 100_000));
+  const { battleResult } = evaluateRallyCombat(r, T0 + 120_000);
+  const done = { ...r, status: 'resolved', volcanoBooked: true, battleResult: { ...battleResult, returnEndsAt: T0 + 120_000 } } as RallyDTO;
+  const [chef, nah, fern] = done.participants;
+  assert.deepEqual([chef, nah, fern].map((p) => settledAtBattle(done, p)), [true, true, false]);
+  assert.equal(participantReturnAt(done, nah), T0 + 120_000);
+  assert.equal(canPlayerClaimRally(done, 'nah', T0 + 120_000), true);
+  assert.equal(participantReturnAt(done, fern), T0 + 210_000);
+  assert.deepEqual(rallyMarches([done], T0 + 121_000).map((m) => m.uid), ['fern']);
+  assert.equal(settledAtBattle(r, r.participants[1]), false, 'vor dem Kampf ist er unterwegs');
 });
 
 test('Zu späte zählen weder beim Kampf noch bei der Beute noch gegen die Stornierung', () => {
