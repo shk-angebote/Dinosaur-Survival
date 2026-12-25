@@ -43,6 +43,8 @@ export const HUD_ICONS = {
   mail: `<rect x="3" y="6" width="18" height="13" rx="2" fill="#e3c48a" ${O}/><path d="m3.500 7 8.500 7 8.500-7" fill="#cda766" ${O}/><circle cx="12" cy="14.500" r="2.800" fill="#c0392b" ${O}/>`,
   // Lagerfeuer
   fire: `<path d="M12 2c3 4 6 6.500 6 10.500a6 6 0 0 1-12 0C6 10 8 8 9 6c.500 2 1.500 2.500 2 3 1-2 1.500-4.500 1-7Z" fill="#fb7a24" ${O}/><path d="M12 11c1.500 2 3 3 3 4.500a3 3 0 0 1-6 0c0-1.500 1.500-2.500 3-4.500Z" fill="#ffd35a"/><path d="m4 22 16-3M4 19l16 3" fill="none" stroke="#a86a34" stroke-width="2.2" stroke-linecap="round"/>`,
+  // Dino-Höhle mit Augen im Dunkeln
+  cave: `<path d="M1.500 21.500 4 11l4-6 5-2.500 5 3.500 3 6 1.500 9.500Z" fill="#9b948c" ${O}/><path d="m4 11 4-6 5-2.500-3 5.500Z" fill="#c9c2b8"/><path d="M6 21.500c0-7 2.500-11 6-11s6 4 6 11Z" fill="#2a1608"/><circle cx="9.900" cy="16" r="1.300" fill="#ffd35a"/><circle cx="14.100" cy="16" r="1.300" fill="#ffd35a"/>`,
   // Gebäudeleiste: Info, Ausbau, Heilung, Forschung, Schutz
   details: `<circle cx="12" cy="12" r="10" fill="#2f9fe0" ${O}/><circle cx="12" cy="7" r="1.700" fill="#eafaff"/><path d="M12 11v7" fill="none" stroke="#eafaff" stroke-width="2.800" stroke-linecap="round"/>`,
   upgrade: `<polygon points="12,2 22,12 16,12 16,21 8,21 8,12 2,12" fill="#3fbf5f" ${O}/><path d="m7 10 5-5 5 5" fill="none" stroke="#c9ffd6" stroke-width="1.600" stroke-linecap="round"/>`,

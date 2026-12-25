@@ -12257,14 +12257,21 @@
   border-color: rgba(251, 146, 60, 0.7);
 }
 
-.village-notice-card.is-fire .village-notice-icon .gi {
+.village-notice-card.is-cave {
+  border-color: rgba(230, 211, 180, 0.6);
+}
+
+.village-notice-card.is-fire .village-notice-icon .gi,
+.village-notice-card.is-cave .village-notice-icon .gi {
   width: 17px;
   height: 17px;
 }
 
 /* Die ganze Beute lesbar, auch in langen Sprachen */
 .village-notice-card.is-fire .village-notice-title,
-.village-notice-card.is-fire .village-notice-detail {
+.village-notice-card.is-fire .village-notice-detail,
+.village-notice-card.is-cave .village-notice-title,
+.village-notice-card.is-cave .village-notice-detail {
   white-space: normal;
 }
 

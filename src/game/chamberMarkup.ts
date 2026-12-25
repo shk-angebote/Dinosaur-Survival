@@ -63,7 +63,7 @@ export function delvePlanHtml({ rows, loot, wounded, risk }: DelvePreview, beds:
     ${risk && `<p class="cave-line">${risk}</p>`}`;
 }
 
-/** Kampfkraft und Aussicht noch einmal direkt über dem Knopf: Beim Wählen der Soldaten ist die Vorschau aus dem Bild gerutscht. */
+/** Kampfkraft und Aussicht noch einmal direkt über dem Knopf: Beim Wählen der Soldaten ist die Vorschau aus dem Bild gerutscht. Der Knopf trägt die Tiefe, die da steht. */
 export function delveSendHtml({ caveId, depth, squadPower, outlook }: DelvePreview, problem: string): string {
   return `
     <div class="hunt-power-bar">
@@ -72,7 +72,7 @@ export function delveSendHtml({ caveId, depth, squadPower, outlook }: DelvePrevi
     </div>
     ${problem
       ? `<p class="wm-fire-problem">${problem}</p>`
-      : `<button type="button" class="btn-primary" data-delve-send="${caveId}">Losschicken (${DINO_HUNT_STAMINA_COST} Ausdauer)</button>`}`;
+      : `<button type="button" class="btn-primary" data-delve-send="${caveId}|${depth}">Losschicken (${DINO_HUNT_STAMINA_COST} Ausdauer)</button>`}`;
 }
 
 /** Karte des Trupps in der Leiste der Weltkarte. `boosts`: Knöpfe der Tempo-Items, in der Höhle wirken sie nicht. */

@@ -11,7 +11,7 @@ import { barracksTabs, upgradeSources } from './barracksView';
 import { createMarketTrade } from './marketTrade';
 import { isTradeUnlocked } from './tradeView';
 import { activeBonuses, recommendResearch, treeLayout } from './researchView';
-import { RESEARCH_GREAT, RESEARCH_LINES, BASE_RESEARCH_IDS, researchBonus, researchLevel, researchTreeOf, combatFactors } from '../shared/researchTree';
+import { RESEARCH_GREAT, RESEARCH_LINES, BASE_RESEARCH_IDS, researchBonus, researchLevel, researchTreeOf, combatFactors, lossFactor } from '../shared/researchTree';
 import { RESEARCH_TREE_IDS, researchText } from '../shared/i18nResearch';
 import { gameNow } from './gameClock';
 import { clampMapCenter } from '../worldCameraBounds';
@@ -32,9 +32,13 @@ import { buildPreviewPayload, fireChunkItems } from '../shared/worldPreview';
 import { FIRE_RAIN, isFireChunkId, visibleFireChunks } from '../shared/fireRain';
 import { fireAshLeft, fireChunkProblem, fireChunksLeft, fireLoot, fireLootList, fireRainBar, freeFireChunks, nextFireChunk, smallestSquad } from './fireRainView';
 import { fireChunkSheetHtml, fireChunkWindowHtml } from './fireRainMarkup';
-import { CAVE_AREAS } from '../shared/caveSpots';
+import { CAVE_AREAS, cavePoint } from '../shared/caveSpots';
+import { DELVE, clearedChambers } from '../shared/dinoCaves';
 import { caveCard, caveSign } from './caveView';
 import { caveActionsHtml, caveLiveHtml, caveMarchHtml, caveSignHtml } from './caveMarkup';
+import { caveOwnersKey, chamberBoard, delveNotice, delvePreview, delveProblem } from './chamberView';
+import { chamberActionsHtml, chamberBoardHtml, delveDepthHtml, delveMarchHtml, delvePlanHtml, delveSendHtml } from './chamberMarkup';
+import { advanceDelveMarch, syncDelveMarches } from './delveMarches';
 import { escapeHtml as escapeHtmlMp } from './escapeHtml';
 import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
 import { allianceEconomyBonusFor } from '../shared/allianceEconomy';
@@ -3294,6 +3298,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           state.serverGathersKnown = true;
           // Glutregen: geholte Brocken in diesem Regen und Vulkanasche heute
           state.fireRainTally = resp.world.fireRain || null;
+          // Dino-Höhlen: eigene Trupps in den Kammern und welche Kammern geräumt sind
+          state.worldMarches = syncDelveMarches(state.worldMarches, resp.world.delves, gameNow());
+          state.caveChambers = resp.world.chambers || {};
           return true;
         }
 
@@ -6367,8 +6374,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19 19 13"/><path d="M16 16 20 20"/><path d="M19 21 21 19"/></svg>';
           } else if (kind === 'sapphire') {
             iconSvg = SAPPHIRE_ICON_SVG;
-          } else if (kind === 'fire') {
-            iconSvg = gameIcon('fire');
+          } else if (kind === 'fire' || kind === 'cave') {
+            iconSvg = gameIcon(kind);
           }
 
           const card = document.createElement('div');
@@ -9439,6 +9446,13 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 }
                 window.DinoMultiplayer?.requestEconomySync?.();
               }
+              continue;
+            }
+            if (march.kind === 'delve') {
+              // Der Server hat den Zug schon beim Losschicken gerechnet, hier läuft nur die Uhr
+              advanceDelveMarch(march, now);
+              if (now >= march.job.returnAt) collectDelve(march);
+              remainingMarches.push(march);
               continue;
             }
             if (march.kind === 'nest') {
@@ -16421,7 +16435,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (march.kind === 'volcano') {
             return { wx: VOLCANO_POS.wx, wy: VOLCANO_POS.wy };
           }
-          if (march.kind === 'nest' || march.kind === 'pvp') {
+          if (march.kind === 'nest' || march.kind === 'pvp' || march.kind === 'delve') {
             return { wx: (march.targetX / 100) * WORLD_GRID_COLS, wy: (march.targetY / 100) * WORLD_GRID_ROWS };
           }
           if (march.kind === 'settlement') {
@@ -16829,6 +16843,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
         }
 
+        /** Trupps, die kämpfen wollen: auf der Karte rot. */
+        const isAttackMarch = (m) => ['hunt', 'pvp', 'delve'].includes(m.kind) || (m.kind === 'settlement' && m.action === 'attack');
+
         // Prüft strikt, ob ein Trupp aktuell auf der Weltkarte unterwegs ist (Hin- oder Rückmarsch, Ziel noch nicht erreicht)
         function isMarchActivelyTraveling(march, nowMs = gameNow()) {
           if (!march) return false;
@@ -16923,7 +16940,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             // und sofort ausgeblendet, sobald das Ziel erreicht wurde (prog >= 1 oder gathering/occupying/attacking).
             if (!isMarchActivelyTraveling(march, now)) continue;
 
-            const isHunt = march.kind === 'hunt' || march.kind === 'pvp' || (march.kind === 'settlement' && march.action === 'attack');
+            const isHunt = isAttackMarch(march);
             const isVolcano = march.kind === 'volcano';
             const targetCoords = resolveMarchTargetWorldCoords(march);
             if (!targetCoords) continue;
@@ -18110,7 +18127,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const activeMarchSkin = getMarchSkinById(activeMarchSkinId);
           for (const march of state.worldMarches || []) {
             if (!isMarchActivelyTraveling(march, now)) continue;
-            const isHunt = march.kind === 'hunt' || march.kind === 'pvp' || (march.kind === 'settlement' && march.action === 'attack');
+            const isHunt = isAttackMarch(march);
             const isVolcano = march.kind === 'volcano';
             const targetCoords = resolveMarchTargetWorldCoords(march);
             if (!targetCoords) continue;
@@ -18778,7 +18795,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const total = Math.max(1000, march.phaseEndsAt - march.startedAt);
             const prog = Math.min(1, Math.max(0, (now - march.startedAt) / total));
             if (prog >= 1) continue;
-            const isHunt = march.kind === 'hunt' || march.kind === 'pvp' || (march.kind === 'settlement' && march.action === 'attack');
+            const isHunt = isAttackMarch(march);
             const isVolcano = march.kind === 'volcano';
             const targetCoords = resolveMarchTargetWorldCoords(march);
             if (!targetCoords) continue;
@@ -18842,6 +18859,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               .map((m) => {
                 const rem = Math.max(0, (m.phaseEndsAt - now) / 1000);
                 if (m.cave) return caveMarchHtml(m, fmtClock(rem), rem <= 0);
+                if (m.kind === 'delve') return delveMarchHtml(m, now, fmtClock(rem), renderBoostButtons(m.id));
                 if (m.kind === 'pvp') {
                   const soldiers = (m.troops?.slinger || 0) + (m.troops?.clubman || 0) + (m.troops?.dinorider || 0);
                   return `
@@ -19760,6 +19778,39 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return (mpWorld.caves?.caves || []).filter((c) => !isInFog(c.x, c.y));
         }
 
+        /** Höhlen, in deren Kammern der Spieler darf. Das weiß nur der Server, null = noch nicht gefragt. */
+        let openCaveIds = null;
+
+        /** Neuer Stand der Höhlen vom Server, null = abgeschaltet. */
+        function updateCaves(caves) {
+          if (mpWorld.caves === caves) return;
+          const owners = caveOwnersKey(mpWorld.caves);
+          mpWorld.caves = caves;
+          const decided = owners !== caveOwnersKey(caves);
+          if (decided) openCaveIds = null; // Die alte Antwort galt für die alten Besitzer
+          if (decided || Object.keys(state.caveGarrisons || {}).length || (state.worldMarches || []).some((m) => m.cave)) refreshPvpSoon();
+        }
+
+        /** Was das Fenster einer Höhle zeigt, null = der Spieler sieht sie nicht. `board`: ihre Kammern, null = er darf nicht hinein. */
+        function getCaveView(caveId) {
+          const cave = getOpenCaves().find((c) => c.id === caveId);
+          if (!cave) return null;
+          const { caves } = mpWorld;
+          const nowMs = gameNow();
+          const viewer = {
+            allianceId: getMyAllianceLive()?.allianceId || null,
+            bonfire: state.buildings.bonfire.level,
+            squad: state.caveGarrisons?.[caveId] || null,
+            access: openCaveIds && openCaveIds.includes(caveId)
+          };
+          const card = caveCard(cave, caves, viewer, nowMs, fmtDuration);
+          const march = (state.worldMarches || []).find((m) => m.kind === 'delve' && m.job.caveId === caveId);
+          const board = card.open
+            ? chamberBoard({ caveId, week: caves.week, chambers: state.caveChambers, easy: Boolean(caves.easy), march, nowMs, nameOf: getInventoryItemDisplayName })
+            : null;
+          return { card, board };
+        }
+
         function openCaveSheet(caveId) {
           openSheet = { type: 'cave', id: String(caveId) };
           document.getElementById('detailBackdrop')?.classList.add('open');
@@ -19767,20 +19818,154 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         function renderCaveSheet(caveId) {
-          const cave = getOpenCaves().find((c) => c.id === caveId);
-          if (!cave) return closeSheet();
-          const viewer = {
-            allianceId: getMyAllianceLive()?.allianceId || null,
-            bonfire: state.buildings.bonfire.level,
-            squad: state.caveGarrisons?.[cave.id] || null,
-          };
-          const card = caveCard(cave, mpWorld.caves, viewer, gameNow(), fmtDuration);
+          const view = getCaveView(caveId);
+          if (!view) return closeSheet();
+          const { card, board } = view;
           document.getElementById('sheetTitle').textContent = card.title;
           document.getElementById('sheetSub').textContent = card.sub;
+          const clock = board?.squad ? fmtClock((board.squad.endsAt - gameNow()) / 1000) : '';
           const body = document.getElementById('sheetBody');
           if (!body.querySelector('.cave-live')) body.innerHTML = '<div class="cave-live"></div><div class="cave-actions"></div>';
-          setHtmlIfChanged(body.querySelector('.cave-live'), caveLiveHtml(card));
-          setHtmlIfChanged(body.querySelector('.cave-actions'), caveActionsHtml(card));
+          setHtmlIfChanged(body.querySelector('.cave-live'), caveLiveHtml(card) + (board ? chamberBoardHtml(board, clock) : ''));
+          setHtmlIfChanged(body.querySelector('.cave-actions'), board ? chamberActionsHtml(board) : caveActionsHtml(card));
+        }
+
+        function openDelveSheet(caveId) {
+          initHuntDraft(caveId);
+          openSheet = { type: 'delve', id: caveId, depth: null };
+          renderSheet();
+        }
+
+        /** Trupp für die Kammern: Tiefe, Vorschau, Helden und Soldaten. `openSheet.depth`: gewählte Kammer, null = Vorschlag. */
+        function renderDelveSheet(caveId) {
+          if (buildCommandBusy) return; // Der Trupp wird gerade losgeschickt
+          const view = getCaveView(caveId);
+          if (!view?.board?.next) return openCaveSheet(caveId);
+          cleanHuntDraft();
+          const { heroIds, troops } = huntDraft;
+          const preview = delvePreview({
+            caveId,
+            cleared: clearedChambers(state.caveChambers, caveId, mpWorld.caves.week),
+            depth: openSheet.depth,
+            troops,
+            powerOf: (standing, species) => computeHuntSquadPower(heroIds, standing, species).total,
+            lossFactor: lossFactor(state.completedTechs),
+            easy: Boolean(mpWorld.caves.easy),
+            nameOf: getInventoryItemDisplayName
+          });
+          tickStaminaRegen(gameNow());
+          const problem = delveProblem({
+            freeMarches: getMaxWorldMarches() - (state.worldMarches || []).length,
+            stamina: Math.floor(state.stamina || 0),
+            freeSoldiers: Object.keys(TROOP_DEFS).reduce((sum, k) => sum + getAvailableTroopCount(k), 0),
+            soldiers: soldierCount(troops)
+          });
+          const seconds = 2 * getWorldMarchTravelSec(cavePoint(caveId)) + (preview.rows.length * DELVE.chamberMs) / 1000;
+          const parts = [
+            delveDepthHtml(preview),
+            delvePlanHtml(preview, getInfirmaryFreeBeds(), fmtDuration(seconds)),
+            huntPickerHtml(),
+            delveSendHtml(preview, problem)
+          ];
+          document.getElementById('sheetTitle').textContent = view.card.title;
+          document.getElementById('sheetSub').textContent = view.card.sub;
+          const body = document.getElementById('sheetBody');
+          if (!body.querySelector('.delve-part')) body.innerHTML = '<div class="delve-part"></div>'.repeat(parts.length);
+          body.querySelectorAll('.delve-part').forEach((el, i) => setHtmlIfChanged(el, parts[i]));
+        }
+
+        /** Antippen in den Fenstern der Kammern, true = erledigt. */
+        function handleDelveClick(target) {
+          const button = target.closest('[data-delve-open], [data-delve-depth], [data-delve-send]');
+          if (!button) return false;
+          const { delveOpen, delveDepth, delveSend } = button.dataset;
+          if (delveSend) {
+            const [caveId, depth] = delveSend.split('|');
+            launchDelve(caveId, Number(depth));
+            return true;
+          }
+          SoundFX.play('tap');
+          if (delveOpen) {
+            openDelveSheet(delveOpen);
+          } else {
+            openSheet.depth = Number(delveDepth);
+            renderSheet();
+          }
+          return true;
+        }
+
+        /** Schickt den gewählten Trupp in die Kammern. Den ganzen Zug rechnet der Server, der Marsch kommt mit seiner Antwort. */
+        function launchDelve(caveId, depth) {
+          if (buildCommandBusy) return;
+          buildCommandBusy = true;
+          const marchId = `delve_${gameNow()}_${Math.floor(Math.random() * 999)}`;
+          runServerCommand(
+            { type: 'delve_start', expeditionId: marchId, targetId: caveId, depth, itemIds: [...huntDraft.heroIds], huntTroops: { ...huntDraft.troops } },
+            (resp) => {
+              if (resp.ok) applyServerEconomy(resp);
+            }
+          )
+            .then((resp) => {
+              if (!resp.ok) {
+                SoundFX.play('error');
+                showFogNotice(describeCommandError(resp));
+                return;
+              }
+              const march = state.worldMarches.find((m) => m.id === marchId);
+              if (march) {
+                const home = getHomePos();
+                window.DinoMultiplayer?.broadcastMarch({
+                  marchId,
+                  kind: 'hunt',
+                  fromX: home.xPct,
+                  fromY: home.yPct,
+                  toX: march.targetX,
+                  toY: march.targetY,
+                  targetLabel: march.targetName,
+                  durationMs: march.travelSec * 1000
+                });
+              }
+              SoundFX.play('horn');
+              saveState();
+              closeSheet();
+              renderAll();
+            })
+            .finally(() => {
+              buildCommandBusy = false;
+            });
+        }
+
+        // Nicht am Marsch gemerkt: Der entsteht bei jedem Abgleich neu
+        let delveCollectBusy = false;
+        let delveCollectRetryAt = 0;
+        /** Holt die Beute eines heimgekehrten Trupps beim Server ab und meldet, wie es ausging. */
+        function collectDelve({ id }) {
+          if (delveCollectBusy || gameNow() < delveCollectRetryAt) return;
+          delveCollectBusy = true;
+          runServerCommand({ type: 'delve_collect', expeditionId: id }, (resp) => {
+            if (!resp.ok) return;
+            for (const [itemId, qty] of Object.entries(resp.delveCollected.items)) addInventoryItem(itemId, qty, false);
+            applyServerEconomy(resp);
+          })
+            .then((resp) => {
+              if (!resp.ok && resp.code !== 'no_delve') {
+                delveCollectRetryAt = gameNow() + 5000;
+                return;
+              }
+              state.worldMarches = state.worldMarches.filter((m) => m.id !== id);
+              window.DinoMultiplayer?.completeMarch(id);
+              if (resp.ok) {
+                const got = resp.delveCollected;
+                if (got.victory) SoundFX.play('complete');
+                pendingNotices.push({ key: id, kind: 'cave', ...delveNotice(got, got.items, getInventoryItemDisplayName), ms: 8000 });
+                window.DinoMultiplayer?.requestEconomySync(); // Verwundete gleich ins Krankenzelt
+              }
+              saveState();
+              renderAll();
+            })
+            .finally(() => {
+              delveCollectBusy = false;
+            });
         }
 
         /** Ein Trupp zu einer Dino-Höhle: greift an oder verstärkt die eigene Allianz. Alles prüft und rechnet der Server. */
@@ -19982,6 +20167,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const cavesBefore = caveSquadKey();
           state.worldMarches = syncPvpMarches(state.worldMarches || [], resp.own, now);
           state.caveGarrisons = Object.fromEntries((resp.garrisons ?? []).map(({ caveId, ...squad }) => [caveId, squad]));
+          openCaveIds = resp.openCaves || [];
           const cavesChanged = cavesBefore !== caveSquadKey();
           if (cavesChanged) window.DinoMultiplayer?.requestEconomySync?.();
           // Nach einem Kampf den Bericht sofort holen, nicht erst beim minütlichen Postfach-Abgleich.
@@ -20649,6 +20835,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             renderNestSheet(openSheet.id);
           } else if (openSheet.type === 'cave') {
             renderCaveSheet(openSheet.id);
+          } else if (openSheet.type === 'delve') {
+            renderDelveSheet(openSheet.id);
           } else if (openSheet.type === 'shamanTotem') {
             renderShamanTotemSheet();
           } else if (openSheet.type === 'allianceNode') {
@@ -20656,6 +20844,96 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           } else if (openSheet.type === 'allianceStructure') {
             renderAllianceStructureSheet(openSheet.subTab || 'hq', openSheet.id);
           }
+        }
+
+        /** Nimmt inzwischen beschäftigte Helden und Soldaten aus huntDraft und hält die Marschgröße ein. */
+        function cleanHuntDraft() {
+          const busyHeroes = getDeployedHeroIds();
+          huntDraft.heroIds = (huntDraft.heroIds || []).filter((id) => !busyHeroes.has(id) && state.heroes && state.heroes[id] && state.heroes[id].unlocked);
+          for (const tk of Object.keys(TROOP_DEFS)) {
+            huntDraft.troops[tk] = Math.min(getAvailableTroopCount(tk), Math.max(0, huntDraft.troops[tk] || 0));
+          }
+          Object.assign(huntDraft.troops, fitTroops(huntDraft.troops, getDraftMarchLimit(huntDraft.heroIds)));
+        }
+
+        /** Auswahl der Helden (höchstens einer je Klasse) und Soldaten für Jagd und Dino-Höhlen, gelesen aus huntDraft. */
+        function huntPickerHtml() {
+          const busyHeroes = getDeployedHeroIds();
+          const roleSlots = ['Nahkampf', 'Tank', 'Fernkampf'].map((role) => {
+            const hId = huntDraft.heroIds.find((id) => {
+              const hd = HEROES_LIST.find((h) => h.id === id);
+              return hd && hd.role === role;
+            });
+            const hd = hId ? HEROES_LIST.find((h) => h.id === hId) : null;
+            return `
+              <div class="hunt-slot-box ${hd ? 'filled' : ''}">
+                <div class="hunt-slot-role">${role}</div>
+                <div class="hunt-slot-name">${hd ? hd.name.split(' ')[0] : 'Leer'}</div>
+              </div>
+            `;
+          });
+
+          const unlockedHeroes = HEROES_LIST.filter((h) => state.heroes && state.heroes[h.id] && state.heroes[h.id].unlocked);
+
+          const totalAvailSoldiers = Object.keys(TROOP_DEFS).reduce((s, k) => s + getAvailableTroopCount(k), 0);
+          const totalSelectedSoldiers = soldierCount(huntDraft.troops);
+          return `
+            <div>
+              <p class="sheet-section-title">Helden wählen (Max. 3 · nur 1 Held pro Art)</p>
+              <div class="hunt-class-slots">${roleSlots.join('')}</div>
+              <div class="hunt-hero-grid" style="margin-top:8px;">
+                ${unlockedHeroes
+                  .map((h) => {
+                    const hSt = state.heroes[h.id];
+                    const busy = busyHeroes.has(h.id);
+                    const sel = huntDraft.heroIds.includes(h.id);
+                    const pwr = getHeroPower(h, hSt);
+                    return `
+                      <button class="hunt-hero-btn ${sel ? 'selected' : ''}" data-hunt-toggle-hero="${h.id}" ${busy ? 'disabled' : ''}>
+                        <div style="display:flex; width:100%; justify-content:space-between; align-items:center; gap:4px;">
+                          <span style="font-size:11.5px; font-weight:700; color:var(--text-primary);">${h.name.split(' ')[0]}</span>
+                          <span class="mono" style="font-size:10px; color:${busy ? '#f87171' : sel ? '#fbbf24' : 'var(--text-muted)'};">${busy ? 'Im Einsatz' : `KK ${fmtNum(pwr)}`}</span>
+                        </div>
+                        <span style="font-size:10px; color:var(--text-secondary);">${h.role} · St. ${hSt.level}</span>
+                      </button>
+                    `;
+                  })
+                  .join('')}
+              </div>
+            </div>
+            <div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+                <p class="sheet-section-title" style="margin:0;">Ausgebildete Soldaten (${totalSelectedSoldiers} gewählt)</p>
+                <div style="display:inline-flex; gap:5px;">
+                  <button class="hunt-mini-btn" data-hunt-fill-all="1" ${totalAvailSoldiers <= 0 ? 'disabled' : ''}>Alle</button>
+                  <button class="hunt-mini-btn" data-hunt-clear="1" ${totalSelectedSoldiers <= 0 ? 'disabled' : ''}>0</button>
+                </div>
+              </div>
+              <p class="sheet-desc march-limit" style="margin:0 0 6px;">Marschgröße: ${totalSelectedSoldiers} von ${getDraftMarchLimit(huntDraft.heroIds)} Soldaten</p>
+              <div class="hunt-troop-list">
+                ${Object.values(TROOP_DEFS)
+                  .map((td) => {
+                    const avail = getAvailableTroopCount(td.id);
+                    const chosen = huntDraft.troops[td.id] || 0;
+                    return `
+                      <div class="hunt-troop-row">
+                        <div>
+                          <div style="font-size:12px; font-weight:700; color:var(--text-primary);">${td.name} <span style="font-size:10.5px; color:var(--text-muted);">(${td.role})</span></div>
+                          <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">Gewählt: ${chosen} / ${avail} frei · ${td.powerPerUnit} KK</div>
+                        </div>
+                        <div class="hunt-troop-controls">
+                          <button class="hunt-mini-btn" data-hunt-troop-delta="${td.id}|-5" ${chosen <= 0 ? 'disabled' : ''}>-5</button>
+                          <button class="hunt-mini-btn" data-hunt-troop-delta="${td.id}|-1" ${chosen <= 0 ? 'disabled' : ''}>−</button>
+                          <button class="hunt-mini-btn" data-hunt-troop-delta="${td.id}|1" ${chosen >= getDraftTroopRoom(huntDraft, td.id) ? 'disabled' : ''}>+</button>
+                          <button class="hunt-mini-btn" data-hunt-troop-max="${td.id}" ${chosen >= getDraftTroopRoom(huntDraft, td.id) ? 'disabled' : ''}>Max</button>
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          `;
         }
 
         function renderWorldDinoSheet(dinoId) {
@@ -20758,96 +21036,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             return;
           }
 
-          // Bereinige Entwurf von inzwischen beschäftigten Helden / Truppen
-          const busyHeroes = getDeployedHeroIds();
-          huntDraft.heroIds = (huntDraft.heroIds || []).filter((id) => !busyHeroes.has(id) && state.heroes && state.heroes[id] && state.heroes[id].unlocked);
-          for (const tk of Object.keys(TROOP_DEFS)) {
-            huntDraft.troops[tk] = Math.min(getAvailableTroopCount(tk), Math.max(0, huntDraft.troops[tk] || 0));
-          }
-          Object.assign(huntDraft.troops, fitTroops(huntDraft.troops, getDraftMarchLimit(huntDraft.heroIds)));
+          cleanHuntDraft();
+          html += huntPickerHtml();
 
-          // 3 Helden-Klassen-Slots (streng max. 1 pro Art: Nahkampf, Tank, Fernkampf)
-          const roleSlots = ['Nahkampf', 'Tank', 'Fernkampf'].map((role) => {
-            const hId = huntDraft.heroIds.find((id) => {
-              const hd = HEROES_LIST.find((h) => h.id === id);
-              return hd && hd.role === role;
-            });
-            const hd = hId ? HEROES_LIST.find((h) => h.id === hId) : null;
-            return `
-              <div class="hunt-slot-box ${hd ? 'filled' : ''}">
-                <div class="hunt-slot-role">${role}</div>
-                <div class="hunt-slot-name">${hd ? hd.name.split(' ')[0] : 'Leer'}</div>
-              </div>
-            `;
-          });
-
-          const unlockedHeroes = HEROES_LIST.filter((h) => state.heroes && state.heroes[h.id] && state.heroes[h.id].unlocked);
-
-          html += `
-            <div>
-              <p class="sheet-section-title">Helden wählen (Max. 3 · nur 1 Held pro Art)</p>
-              <div class="hunt-class-slots">${roleSlots.join('')}</div>
-              <div class="hunt-hero-grid" style="margin-top:8px;">
-                ${unlockedHeroes
-                  .map((h) => {
-                    const hSt = state.heroes[h.id];
-                    const busy = busyHeroes.has(h.id);
-                    const sel = huntDraft.heroIds.includes(h.id);
-                    const pwr = getHeroPower(h, hSt);
-                    return `
-                      <button class="hunt-hero-btn ${sel ? 'selected' : ''}" data-hunt-toggle-hero="${h.id}" ${busy ? 'disabled' : ''}>
-                        <div style="display:flex; width:100%; justify-content:space-between; align-items:center; gap:4px;">
-                          <span style="font-size:11.5px; font-weight:700; color:var(--text-primary);">${h.name.split(' ')[0]}</span>
-                          <span class="mono" style="font-size:10px; color:${busy ? '#f87171' : sel ? '#fbbf24' : 'var(--text-muted)'};">${busy ? 'Im Einsatz' : `KK ${fmtNum(pwr)}`}</span>
-                        </div>
-                        <span style="font-size:10px; color:var(--text-secondary);">${h.role} · St. ${hSt.level}</span>
-                      </button>
-                    `;
-                  })
-                  .join('')}
-              </div>
-            </div>
-          `;
-
-          // Ausgebildete Soldaten auswählen
-          const totalAvailSoldiers = Object.keys(TROOP_DEFS).reduce((s, k) => s + getAvailableTroopCount(k), 0);
-          const totalSelectedSoldiers = Object.keys(TROOP_DEFS).reduce((s, k) => s + (huntDraft.troops[k] || 0), 0);
-
-          html += `
-            <div>
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
-                <p class="sheet-section-title" style="margin:0;">Ausgebildete Soldaten (${totalSelectedSoldiers} gewählt)</p>
-                <div style="display:inline-flex; gap:5px;">
-                  <button class="hunt-mini-btn" data-hunt-fill-all="1" ${totalAvailSoldiers <= 0 ? 'disabled' : ''}>Alle</button>
-                  <button class="hunt-mini-btn" data-hunt-clear="1" ${totalSelectedSoldiers <= 0 ? 'disabled' : ''}>0</button>
-                </div>
-              </div>
-              <p class="sheet-desc march-limit" style="margin:0 0 6px;">Marschgröße: ${totalSelectedSoldiers} von ${getDraftMarchLimit(huntDraft.heroIds)} Soldaten</p>
-              <div class="hunt-troop-list">
-                ${Object.values(TROOP_DEFS)
-                  .map((td) => {
-                    const avail = getAvailableTroopCount(td.id);
-                    const chosen = huntDraft.troops[td.id] || 0;
-                    return `
-                      <div class="hunt-troop-row">
-                        <div>
-                          <div style="font-size:12px; font-weight:700; color:var(--text-primary);">${td.name} <span style="font-size:10.5px; color:var(--text-muted);">(${td.role})</span></div>
-                          <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">Gewählt: ${chosen} / ${avail} frei · ${td.powerPerUnit} KK</div>
-                        </div>
-                        <div class="hunt-troop-controls">
-                          <button class="hunt-mini-btn" data-hunt-troop-delta="${td.id}|-5" ${chosen <= 0 ? 'disabled' : ''}>-5</button>
-                          <button class="hunt-mini-btn" data-hunt-troop-delta="${td.id}|-1" ${chosen <= 0 ? 'disabled' : ''}>−</button>
-                          <button class="hunt-mini-btn" data-hunt-troop-delta="${td.id}|1" ${chosen >= getDraftTroopRoom(huntDraft, td.id) ? 'disabled' : ''}>+</button>
-                          <button class="hunt-mini-btn" data-hunt-troop-max="${td.id}" ${chosen >= getDraftTroopRoom(huntDraft, td.id) ? 'disabled' : ''}>Max</button>
-                        </div>
-                      </div>
-                    `;
-                  })
-                  .join('')}
-              </div>
-            </div>
-          `;
-
+          const totalSelectedSoldiers = soldierCount(huntDraft.troops);
           const squadInfo = computeHuntSquadPower(huntDraft.heroIds, huntDraft.troops, sp);
           const ratio = squadInfo.total / Math.max(1, dinoPower);
           const verdict =
@@ -26196,6 +26388,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           });
 
           document.getElementById('sheetBody').addEventListener('click', (e) => {
+            if (handleDelveClick(e.target)) return;
             const huntHeroBtn = e.target.closest('[data-hunt-toggle-hero]');
             if (huntHeroBtn) {
               toggleHuntDraftHero(huntHeroBtn.dataset.huntToggleHero);
@@ -27129,10 +27322,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               mpWorld.nodeOccupants = nodeOccupants || [];
               mpWorld.dynamicSpawns = dynamicSpawns || [];
               mpWorld.fireRain = fireRain || null;
-              if (mpWorld.caves !== (caves || null)) {
-                mpWorld.caves = caves || null;
-                if (Object.keys(state.caveGarrisons || {}).length || (state.worldMarches || []).some((m) => m.cave)) refreshPvpSoon();
-              }
+              updateCaves(caves || null);
               if (Array.isArray(alliances)) {
                 mpWorld.alliances = alliances;
               }

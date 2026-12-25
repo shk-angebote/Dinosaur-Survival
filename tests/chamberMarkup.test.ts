@@ -90,7 +90,7 @@ test('Vorschau: eine Zeile je Kammer mit Chance, dann Beute, Verwundete, Dauer u
 test('Losschicken: Kampfkraft und Aussicht stehen über dem Knopf, der Preis im Knopf', () => {
   const html = delveSendHtml(preview(), '');
   assert.deepEqual(texts(html), ['Trupp-Kampfkraft', '379.097', 'Aussicht bis Kammer 7', '41 %', 'Losschicken (25 Ausdauer)']);
-  assert.deepEqual(html.match(/data-delve-send="[^"]*"/g), ['data-delve-send="cave_west"']);
+  assert.deepEqual(html.match(/data-delve-send="[^"]*"/g), ['data-delve-send="cave_west|7"'], 'geschickt wird die Tiefe, die da steht');
   assert.match(html, /is-risky/);
   assert.match(delveSendHtml(preview({ outlook: { chance: 'keine Chance', tone: 'hopeless' } }), ''), /data-delve-send/, 'auch ohne Chance entscheidet der Spieler');
 });

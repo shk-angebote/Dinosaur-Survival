@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import * as BrowserPower from '../src/game/worldHuntAndCombat.js';
 import { CHAMBER_COUNT, chamberAt } from '../src/shared/dinoCaves.ts';
 import { executeEconomyCommand } from '../src/server/economyCommands.ts';
@@ -11,6 +10,7 @@ import { createInitialHeroState } from '../src/shared/heroRules.ts';
 import { TROOP_RULES } from '../src/shared/troopRules.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
+import { block, fn, line } from './fixtures/gameRuntime.ts';
 
 const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
 const UID = 'guest_power1';
@@ -66,16 +66,6 @@ test('Jagdtrupp: Truppen mal Basiskraft, PvE-Bonus, Gegen-Rolle, VIP', () => {
 });
 
 test('Dino-Höhlen: Die Vorschau im Browser rechnet für jede Kammer dieselbe Kampfkraft wie der Server', () => {
-  const game = readFileSync(new URL('../src/game/gameRuntime.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-  /** Ein Stück aus gameRuntime.js, so wie es im Spiel steht: von `start` am Zeilenanfang bis einschließlich `end`. */
-  const cut = (start: string, end: string) => {
-    const from = game.indexOf(`\n        ${start}`);
-    assert.ok(from >= 0, start);
-    return game.slice(from, game.indexOf(end, from + 1) + end.length);
-  };
-  const line = (start: string) => cut(start, ';\n');
-  const block = (start: string) => cut(start, start.endsWith('[') ? '\n        ];\n' : '\n        };\n');
-  const fn = (name: string) => cut(`function ${name}(`, '\n        }\n');
   const code = [
     line('const HERO_STAR_PARTS = '), line('const GEAR_MAX_LEVEL = '), block('const RARITY_META = {'), block('const HEROES_LIST = ['),
     block('const GEAR_SLOTS = ['), block('const GEAR_RARITIES = ['), line('const GEAR_RARITY_MAP = '),
