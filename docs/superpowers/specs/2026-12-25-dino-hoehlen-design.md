@@ -1,6 +1,6 @@
 # Dino-Höhlen: Freitagskampf und Erforschung (Weltkarte)
 
-Stand: 25.12.2026, zweite Fassung nach den Wünschen des Auftraggebers. Entwurf, noch nicht freigegeben. Gebaut ist davon nichts.
+Stand: 25.12.2026, zweite Fassung nach den Wünschen des Auftraggebers. Freigegeben am 25.12.2026, mit höchstens zwei Höhlen je Allianz. Etappe 1 ist in Arbeit (`docs/superpowers/plans/2026-12-25-dino-hoehlen-etappe1.md`), die Etappen 2 bis 4 werden einzeln freigegeben.
 
 ## Worum es geht
 Vier große Höhlen stehen schon auf der Weltkarte, im Norden, Süden, Westen und Osten des 2. Gebiets. Heute sind sie nur Kulisse. Künftig kämpfen die Allianzen jeden Freitag 30 Minuten lang um sie. Wer eine Höhle in dieser Zeit am längsten besetzt, dem gehört sie eine Woche lang. Nur die Mitglieder dieser Allianz dürfen dann hinein und Kammer für Kammer Beute holen.
