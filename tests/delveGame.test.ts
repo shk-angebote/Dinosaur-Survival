@@ -401,7 +401,7 @@ test('Trupp wählen, während sich etwas ändert: zurück zum Fenster der Höhle
 
 /* ---------- Karte ---------- */
 
-test('Weltkarte: Höhlentrupps ziehen als rote Linie zur Höhle und zurück', () => {
+test('Weltkarte: Höhlentrupps ziehen zur Höhle und sind wie Jagd und Überfall gezeichnet', () => {
   const p = play();
   p.sync([job()]);
   const { wx, wy } = p.game.resolveMarchTargetWorldCoords(p.state.worldMarches[0]);

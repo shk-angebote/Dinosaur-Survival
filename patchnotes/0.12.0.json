@@ -1,0 +1,17 @@
+{
+  "version": "0.12.0",
+  "kind": "patch",
+  "date": "2026-12-25",
+  "title": "Patch: Kampf um die Dino-Höhlen",
+  "points": [
+    "Neu: Jeden Freitag von 19:00 bis 19:30 Uhr Weltzeit (deutsche Winterzeit: 20:00 bis 20:30 Uhr) kämpfen die Allianzen um vier Dino-Höhlen im 2. Gebiet. Wer eine Höhle in dieser Zeit am längsten besetzt, dem gehört sie bis zum nächsten Kampf.",
+    "Neu: Mitkämpfen dürfen Allianzmitglieder ab Signalfeuer Stufe 6, allein oder als Rallye. Zuerst sind die Wächter zu besiegen. Jede Allianz darf eine Höhle besetzen, mit einer Höhle aus der Vorwoche zwei.",
+    "Neu: In der eigenen Höhle warten zehn Kammern mit immer stärkeren Dinos. Du bestimmst, wie tief dein Trupp geht, und siehst vorher Aussicht, Beute, Verwundete und Dauer. Geht er zu tief, kommt er ohne Beute zurück.",
+    "Neu: Jede Höhle hat ihre eigene Beute: Amethyste und Ausrüstungskisten im Norden, Heldensplitter im Süden, PvE- und PvP-Malerei im Westen, Beschleuniger im Osten. In Kammer 5 und 10 liegen dazu Goldene Knochen.",
+    "Neu: In die Kammern darf, wer beim Ende des Kampfs schon in der Allianz war. Nach dem nächsten Kampf sind sie wieder bewohnt.",
+    "Neu: Ein Schild an jeder Höhle zeigt, wem sie gehört. Den nächsten Kampf findest du im Eventkalender, die Berichte im Postfach.",
+    "Fix: Ein erloschener Feuerring wird nach einer Rallye nicht mehr als aktiv angezeigt.",
+    "Fix: Wer zu spät zu einer Rallye kam, hat im Kampfbericht keinen Anteil mehr.",
+    "Fix: Berichte und Meldungen zum Dinonest sind in allen acht Sprachen übersetzt."
+  ]
+}

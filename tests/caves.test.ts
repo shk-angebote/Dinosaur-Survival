@@ -243,9 +243,9 @@ test('Schalter: abschalten geht immer, die Testschalter wirken nicht im Live-Bet
   assert.deepEqual(caveSwitches({ CAVE_BATTLE: 'now', CAVE_EASY: 'true' }), { enabled: true, testFight: true, easy: true });
   assert.equal(caveSwitches({ DINO_CAVES: 'off' }).enabled, false);
   assert.equal(caveSwitches({ ECONOMY_AUTHORITY: 'false' }).enabled, false, 'ohne Server-Wirtschaft gibt es keine geprüften Trupps');
-  assert.equal(caveSwitches(live).enabled, false, 'bis Etappe 4 im Live-Betrieb aus');
-  assert.deepEqual(caveSwitches({ ...live, CAVE_BATTLE: 'now', CAVE_EASY: 'true' }, true), { enabled: true, testFight: false, easy: false });
-  assert.equal(caveSwitches({ ...live, DINO_CAVES: 'off' }, true).enabled, false);
+  assert.equal(caveSwitches(live).enabled, true, 'seit Etappe 4 auch im Live-Betrieb an');
+  assert.deepEqual(caveSwitches({ ...live, CAVE_BATTLE: 'now', CAVE_EASY: 'true' }), { enabled: true, testFight: false, easy: false });
+  assert.equal(caveSwitches({ ...live, DINO_CAVES: 'off' }).enabled, false, 'abschalten geht auch im Live-Betrieb');
 });
 
 test('Ansicht: Zeiten, Besatzung und Besitzer, aber keine Truppen und Namen einzelner Mitstreiter', () => {

@@ -11,9 +11,6 @@ const HOUR_MS = 60 * MIN_MS;
 const DAY_MS = 24 * HOUR_MS;
 const WEEK_MS = 7 * DAY_MS;
 
-/** Im Live-Betrieb bleiben die Höhlen aus, bis sie auch im Spiel zu sehen sind (Etappe 4). */
-export const CAVES_LIVE = false;
-
 export const CAVE_BATTLE = {
   /** Beginn in Weltzeit (UTC): Freitag 19 Uhr, also 20 Uhr deutscher Winterzeit. Sonntag = 0. */
   weekday: 5,

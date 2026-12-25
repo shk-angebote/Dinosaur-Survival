@@ -3,7 +3,7 @@
  * Jede Höhle ist ein Dinonest mit Besetzungszeit; Kampf und Zeiten rechnen dieselben Funktionen wie am Vulkan. Reine Funktionen.
  */
 import type { CavesDTO, NestDTO } from '../shared/apiTypes.ts';
-import { CAVES_LIVE, CAVE_BATTLE, awardCaves, caveGuardianPower, caveLimit, type CaveWindow } from '../shared/caveBattle.ts';
+import { CAVE_BATTLE, awardCaves, caveGuardianPower, caveLimit, type CaveWindow } from '../shared/caveBattle.ts';
 import { CAVE_SPOTS } from '../shared/caveSpots.ts';
 import { creditHold, holdStandings, takeHold, type VolcanoControl } from '../shared/volcanoControl.ts';
 import type { VolcanoContribution } from '../shared/volcanoGarrison.ts';
@@ -49,10 +49,10 @@ type AllianceOf = (allianceId: string) => { tag: string; name: string; members: 
  * Schalter: DINO_CAVES=off macht die Höhlen zur Kulisse, ebenso eine abgeschaltete Server-Wirtschaft (ECONOMY_AUTHORITY).
  * CAVE_BATTLE=now und CAVE_EASY=true sind nur zum Testen und wirken nicht im Live-Betrieb.
  */
-export function caveSwitches(env: Record<string, string | undefined>, live = CAVES_LIVE): { enabled: boolean; testFight: boolean; easy: boolean } {
+export function caveSwitches(env: Record<string, string | undefined>): { enabled: boolean; testFight: boolean; easy: boolean } {
   const prod = env.NODE_ENV === 'production';
   return {
-    enabled: env.DINO_CAVES !== 'off' && env.ECONOMY_AUTHORITY !== 'false' && (live || !prod),
+    enabled: env.DINO_CAVES !== 'off' && env.ECONOMY_AUTHORITY !== 'false',
     testFight: !prod && env.CAVE_BATTLE === 'now',
     easy: !prod && env.CAVE_EASY === 'true',
   };

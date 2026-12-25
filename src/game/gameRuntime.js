@@ -16843,7 +16843,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
         }
 
-        /** Trupps, die kämpfen wollen: auf der Karte rot. */
+        /** Trupps, die kämpfen wollen: Ihr Hinweg ist auf der kleinen Karte rot. */
         const isAttackMarch = (m) => ['hunt', 'pvp', 'delve'].includes(m.kind) || (m.kind === 'settlement' && m.action === 'attack');
 
         // Prüft strikt, ob ein Trupp aktuell auf der Weltkarte unterwegs ist (Hin- oder Rückmarsch, Ziel noch nicht erreicht)
