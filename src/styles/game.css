@@ -1961,6 +1961,134 @@
         text-align: center;
       }
 
+      /* Glutregen: Leiste unter den Koordinaten, darunter die Karten der heimgekehrten Trupps */
+      .wm-fire-col {
+        position: absolute;
+        top: 36px;
+        left: 0;
+        right: 58px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+        pointer-events: none;
+      }
+
+      .wm-fire-bar {
+        display: none;
+        position: relative;
+        max-width: 100%;
+        padding: 6px 9px 11px;
+        border-radius: 12px;
+        background: linear-gradient(180deg, rgba(42, 31, 24, 0.94) 0%, rgba(22, 17, 14, 0.96) 100%);
+        border: 1.5px solid rgba(190, 128, 72, 0.65);
+        box-shadow: inset 0 1px 0 rgba(255, 224, 180, 0.18), 0 6px 18px rgba(0, 0, 0, 0.62);
+        pointer-events: auto;
+      }
+
+      .wm-fire-bar.visible {
+        display: block;
+      }
+
+      .wm-fire-head,
+      .wm-fire-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 3px 7px;
+      }
+
+      .wm-fire-row {
+        margin-top: 4px;
+        justify-content: space-between;
+      }
+
+      .wm-fire-icon {
+        width: 15px;
+        height: 15px;
+        flex-shrink: 0;
+      }
+
+      .wm-fire-title {
+        font-family: var(--font-display);
+        font-size: 12.5px;
+        font-weight: 800;
+        color: #fed7aa;
+      }
+
+      .wm-fire-time {
+        margin-left: auto;
+        font-size: 11px;
+        font-weight: 700;
+        color: #fdba74;
+      }
+
+      .wm-fire-count {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .wm-fire-hint {
+        font-size: 11px;
+        color: var(--text-secondary);
+      }
+
+      .wm-fire-hint:empty {
+        display: none;
+      }
+
+      .wm-fire-next {
+        min-height: 34px;
+        padding: 0 11px;
+        border: 1px solid;
+        border-radius: 9px;
+        font-size: 11.5px;
+        font-weight: 800;
+      }
+
+      .wm-fire-next[hidden] {
+        display: none;
+      }
+
+      /* Die Zündschnur brennt mit der Restzeit ab und lässt Asche zurück */
+      .wm-fire-fuse {
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        bottom: 4px;
+        height: 2px;
+        border-radius: 2px;
+        background: rgba(168, 162, 158, 0.28);
+      }
+
+      .wm-fire-fuse > span {
+        position: relative;
+        display: block;
+        height: 100%;
+        border-radius: 2px;
+        background: linear-gradient(90deg, #9a3412 0%, #fb923c 100%);
+      }
+
+      .wm-fire-fuse > span::after {
+        content: '';
+        position: absolute;
+        right: -2px;
+        top: -1.5px;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #ffedd5;
+        box-shadow: 0 0 6px 2px rgba(251, 146, 60, 0.85);
+      }
+
+      .wm-notify-bar {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-width: 100%;
+      }
+
       /* Floating Active March Bar at Bottom of World Map */
       .wm-march-bar {
         position: absolute;
@@ -11834,6 +11962,21 @@
   border-color: rgba(56, 189, 248, 0.65);
 }
 
+.village-notice-card.is-fire {
+  border-color: rgba(251, 146, 60, 0.7);
+}
+
+.village-notice-card.is-fire .village-notice-icon .gi {
+  width: 17px;
+  height: 17px;
+}
+
+/* Die ganze Beute lesbar, auch in langen Sprachen */
+.village-notice-card.is-fire .village-notice-title,
+.village-notice-card.is-fire .village-notice-detail {
+  white-space: normal;
+}
+
 .village-notice-card.is-done {
   box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.2), 0 0 18px rgba(74, 222, 128, 0.18), 0 8px 20px rgba(0, 0, 0, 0.58);
 }
@@ -13643,6 +13786,61 @@
   gap: 5px;
   font-size: 10px;
   color: var(--text-secondary);
+}
+
+/* Glutbrocken: Was sicher ist, ist gefüllt, was Glück braucht, nur umrandet */
+.wm-fire-loot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.wm-fire-loot > .wm-nip-sec-label {
+  flex-basis: 100%;
+}
+
+.wm-nip-card.is-fire {
+  gap: 8px;
+}
+
+.wm-nip-card.is-fire .wm-nip-meta-line {
+  gap: 2px 12px;
+  font-size: 10.5px;
+}
+
+/* Beide Knöpfe nebeneinander, auch auf schmalen Handys: Das Fenster soll den Brocken nicht verdecken */
+.wm-nip-card.is-fire .wm-nip-btn-primary {
+  flex-basis: 120px;
+}
+
+@media (max-width: 380px) {
+  .wm-nip-card.is-fire .wm-fire-chip {
+    padding: 2px 6px;
+    font-size: 10.5px;
+  }
+}
+
+.wm-fire-chip {
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(251, 146, 60, 0.5);
+  background: rgba(234, 88, 12, 0.24);
+  color: #fed7aa;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.wm-fire-loot.is-luck > .wm-fire-chip {
+  border-style: dashed;
+  background: none;
+  color: #e7e0d6;
+}
+
+.wm-fire-problem {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fde68a;
 }
 
 .wm-nip-req-pill {

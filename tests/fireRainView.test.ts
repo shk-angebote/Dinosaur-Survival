@@ -87,30 +87,31 @@ test('Vulkanasche heute: Limit zählt je Tag', () => {
 test('Beute im Fenster: Stein aus der eigenen Produktion, Chancen aus den Regeln', () => {
   setLanguage('de');
   assert.deepEqual(fireLoot(7236, 3, nameOf), {
-    sure: '1.206 Stein · 3× <amethystSmall>',
-    luck: `<${ASH_ITEM}> 50 % · <amethystLarge> 25 % · <speedup5m> 20 % · <goldenBones> 10 %`,
+    sure: ['1.206\u00A0Stein', '3×\u00A0<amethystSmall>'],
+    luck: [`<${ASH_ITEM}> 50 %`, '<amethystLarge> 25 %', '<speedup5m> 20 %', '<goldenBones> 10 %'],
   });
-  assert.equal(fireLoot(0, 3, nameOf).sure, '400 Stein · 3× <amethystSmall>');
-  assert.equal(fireLoot(0, 0, nameOf).luck, '<amethystLarge> 25 % · <speedup5m> 20 % · <goldenBones> 10 %', 'Asche-Limit erreicht');
+  assert.deepEqual(fireLoot(0, 3, nameOf).sure, ['400\u00A0Stein', '3×\u00A0<amethystSmall>']);
+  assert.deepEqual(fireLoot(0, 0, nameOf).luck, ['<amethystLarge> 25 %', '<speedup5m> 20 %', '<goldenBones> 10 %'], 'Asche-Limit erreicht');
 });
 
 test('Rückkehr: zählt alles auf', () => {
   setLanguage('de');
-  assert.equal(
+  assert.deepEqual(
     fireLootList(1206, { amethystSmall: 3, [ASH_ITEM]: 1, goldenBones: 1 }, nameOf),
-    `1.206 Stein · 3× <amethystSmall> · 1× <${ASH_ITEM}> · 1× <goldenBones>`
+    ['1.206\u00A0Stein', '3×\u00A0<amethystSmall>', `1×\u00A0<${ASH_ITEM}>`, '1×\u00A0<goldenBones>']
   );
-  assert.equal(fireLootList(400, {}, nameOf), '400 Stein');
+  assert.deepEqual(fireLootList(400, {}, nameOf), ['400\u00A0Stein']);
 });
 
 test('Warum gerade kein Trupp losziehen kann: der wichtigste Grund zuerst', () => {
   const [free] = rain().chunks;
   const taken = { ...free, takenUntil: END };
-  assert.equal(fireChunkProblem(free, 1, 1), '');
-  assert.match(fireChunkProblem(undefined, 0, 0), /nicht mehr da/);
-  assert.match(fireChunkProblem(taken, 0, 0), /schon ein Trupp unterwegs/);
-  assert.match(fireChunkProblem(free, 0, 0), /schon 3 Brocken/);
-  assert.match(fireChunkProblem(free, 1, 0), /Marschwarteschlangen belegt/);
+  assert.equal(fireChunkProblem(free, 1, 1, true), '');
+  assert.match(fireChunkProblem(undefined, 0, 0, false), /nicht mehr da/);
+  assert.match(fireChunkProblem(taken, 0, 0, false), /schon ein Trupp unterwegs/);
+  assert.match(fireChunkProblem(free, 0, 0, false), /schon 3 Brocken/);
+  assert.match(fireChunkProblem(free, 1, 0, false), /Marschwarteschlangen belegt/);
+  assert.match(fireChunkProblem(free, 1, 1, false), /Kein Held und kein Soldat/);
 });
 
 test('Vorgeschlagener Trupp: ein Soldat, sonst der erste freie Held, sonst niemand', () => {

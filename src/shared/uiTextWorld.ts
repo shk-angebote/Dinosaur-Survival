@@ -207,6 +207,25 @@ Schamanen-Forschung|Shaman research|Şaman araştırması|Recherche chamanique|B
 Starte oder vollende {num} Technologie|Start or finish {num} technology|{num} teknoloji başlat veya bitir|Lance ou termine {num} technologie|Rozpocznij lub ukończ {num} technologię|Start of voltooi {num} technologie|기술 {num}개 시작/완료|开始或完成{num}项科技
 Wildnis-Expedition|Wilderness expedition|Vahşi doğa keşfi|Expédition sauvage|Wyprawa w dzicz|Wildernisexpeditie|야생 원정|荒野远征
 Entsende {num} Marsch auf die Weltkarte|Send {num} march onto the world map|Haritaya {num} yürüyüş gönder|Lance {num} marche sur la carte|Wyślij {num} marsz na mapę|Stuur {num} mars de wereldkaart op|월드맵으로 행군 {num}회|向世界地图派出{num}次行军
+Glutregen|Ember rain|Kor yağmuru|Pluie de braises|Deszcz żaru|Gloedregen|불씨 비|余烬雨
+Glutbrocken|Ember rock|Kor kayası|Bloc de braise|Bryła żaru|Gloedblok|불씨 바위|余烬巨石
+Vergeben|Taken|Kapıldı|Déjà pris|Zajęta|Bezet|선점됨|已被占
+Bergung|Salvage|Çıkarma|Extraction|Wydobycie|Berging|회수|采掘
+Bergung: {time}|Salvage: {time}|Çıkarma: {time}|Extraction : {time}|Wydobycie: {time}|Berging: {time}|회수: {time}|采掘：{time}
+noch {time}|{time} left|{time} kaldı|encore {time}|jeszcze {time}|nog {time}|{time} 남음|剩余 {time}
+Brocken {num} von {num2}|Rocks {num} of {num2}|Kaya {num} / {num2}|Blocs {num} sur {num2}|Bryły {num} z {num2}|Blokken {num} van {num2}|바위 {num}/{num2}|巨石 {num}/{num2}
+Zum nächsten Brocken|To the next rock|Sonraki kayaya git|Vers le prochain bloc|Do następnej bryły|Naar het volgende blok|다음 바위로|前往下一块巨石
+Mehr gibt es im nächsten Glutregen|More in the next ember rain|Devamı sonraki kor yağmurunda|La suite à la prochaine pluie de braises|Więcej w następnym deszczu żaru|Meer bij de volgende gloedregen|다음 불씨 비에서 더 얻을 수 있습니다|下次余烬雨还有更多
+Alle Brocken sind vergeben|All rocks are taken|Tüm kayalar kapıldı|Tous les blocs sont pris|Wszystkie bryły są zajęte|Alle blokken zijn bezet|모든 바위가 선점되었습니다|所有巨石都已被占
+Sicher|Guaranteed|Kesin|Garanti|Pewne|Zeker|확정|必得
+Mit Glück|With luck|Şansla|Avec de la chance|Przy szczęściu|Met geluk|운이 좋으면|看运气
+Du darfst noch {num} holen|You can claim {num} more|{num} tane daha alabilirsin|Tu peux encore en prendre {num}|Możesz zdobyć jeszcze {num}|Je mag er nog {num} halen|{num}개 더 가져올 수 있습니다|还可领取{num}块
+Trupp wählen|Choose squad|Ekip seç|Choisir la troupe|Wybierz oddział|Groep kiezen|부대 선택|选择部队
+⚡ Direkt starten|⚡ Start now|⚡ Hemen başlat|⚡ Lancer|⚡ Start od razu|⚡ Direct starten|⚡ 바로 출발|⚡ 直接出发
+Trupp losschicken|Send squad|Ekibi gönder|Envoyer la troupe|Wyślij oddział|Groep sturen|부대 보내기|派出部队
+Die Beute ist für jeden Trupp gleich, ein Soldat genügt. Um Glutbrocken wird nicht gekämpft.|The loot is the same for every squad, one soldier is enough. There is no fighting over ember rocks.|Ganimet her ekip için aynıdır, bir asker yeter. Kor kayaları için savaşılmaz.|Le butin est le même pour chaque troupe, un soldat suffit. On ne se bat pas pour les blocs de braise.|Łup jest taki sam dla każdego oddziału, wystarczy jeden żołnierz. O bryły żaru się nie walczy.|De buit is voor elke groep gelijk, één soldaat is genoeg. Om gloedblokken wordt niet gevochten.|전리품은 어떤 부대든 같으며 병사 한 명이면 충분합니다. 불씨 바위를 두고 싸우지 않습니다.|每支部队的战利品都一样，一名士兵就够。余烬巨石不会引发争夺战。
+Kein Held und kein Soldat ist gerade frei.|No hero and no soldier is free right now.|Şu anda boşta kahraman ya da asker yok.|Aucun héros ni soldat n’est libre en ce moment.|Żaden bohater ani żołnierz nie jest teraz wolny.|Er is nu geen held of soldaat vrij.|지금 쉬고 있는 영웅이나 병사가 없습니다.|目前没有空闲的英雄或士兵。
+Trupp vom Glutbrocken zurück|Squad back from the ember rock|Ekip kor kayasından döndü|Troupe revenue du bloc de braise|Oddział wrócił z bryły żaru|Groep terug van het gloedblok|불씨 바위에서 부대 귀환|部队已从余烬巨石归来
 `;
 
 export const WORLD_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

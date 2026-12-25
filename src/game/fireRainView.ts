@@ -35,29 +35,35 @@ export const nextFireChunk = (free: FireChunkDTO[], currentId: string | null): F
 export const fireChunksLeft = (rain: Rain, tally: unknown, nowMs: number): number =>
   rain ? Math.max(0, FIRE_RAIN.chunksPerPlayerAndRain - fireRainTally(tally, rain.startsAt, nowMs).chunks) : 0;
 
-/** Warum zu diesem Brocken gerade kein Trupp losziehen kann, '' = es geht. */
-export function fireChunkProblem(chunk: FireChunkDTO | undefined, chunksLeft: number, freeMarches: number): string {
+/** Warum zu diesem Brocken gerade kein Trupp losziehen kann, '' = es geht. `someoneFree`: Held oder Soldat ist frei. */
+export function fireChunkProblem(chunk: FireChunkDTO | undefined, chunksLeft: number, freeMarches: number, someoneFree: boolean): string {
   if (!chunk) return 'Dieser Glutbrocken ist nicht mehr da.';
   if (chunk.takenUntil) return 'Zu diesem Glutbrocken ist schon ein Trupp unterwegs.';
   if (chunksLeft < 1) return `Du hast in diesem Glutregen schon ${FIRE_RAIN.chunksPerPlayerAndRain} Brocken geholt.`;
-  return freeMarches < 1 ? 'Alle Marschwarteschlangen belegt' : '';
+  if (freeMarches < 1) return 'Alle Marschwarteschlangen belegt';
+  return someoneFree ? '' : 'Kein Held und kein Soldat ist gerade frei.';
 }
 
 /** So viel Vulkanasche darf der Spieler heute noch bekommen. */
 export const fireAshLeft = (tally: unknown, nowMs: number): number =>
   Math.max(0, FIRE_RAIN.ashPerDay - fireRainTally(tally, 0, nowMs).ash);
 
-export const fireLootList = (stone: number, items: Record<string, number>, nameOf: NameOf): string =>
-  [`${stone.toLocaleString('de-DE')} ${tm('Stein')}`, ...Object.entries(items).map(([id, n]) => `${n}× ${nameOf(id)}`)].join(' · ');
+/** Menge und Name mit festem Leerzeichen, damit „1×“ nicht allein am Zeilenende steht. */
+export const fireLootList = (stone: number, items: Record<string, number>, nameOf: NameOf): string[] =>
+  [`${stone.toLocaleString('de-DE')}\u00A0${tm('Stein')}`, ...Object.entries(items).map(([id, n]) => `${n}×\u00A0${nameOf(id)}`)];
+
+export interface FireLoot {
+  sure: string[];
+  luck: string[];
+}
 
 /** Was in einem Brocken steckt. Ist das Tageslimit für Vulkanasche erreicht, fehlt sie. */
-export function fireLoot(stonePerHour: number, ashLeft: number, nameOf: NameOf): { sure: string; luck: string } {
+export function fireLoot(stonePerHour: number, ashLeft: number, nameOf: NameOf): FireLoot {
   return {
     sure: fireLootList(fireChunkStone(stonePerHour), FIRE_RAIN.items, nameOf),
     luck: Object.entries(FIRE_RAIN.chances)
       .filter(([id]) => id !== ASH_ITEM || ashLeft >= 1)
-      .map(([id, chance]) => `${nameOf(id)} ${Math.round(chance * 100)} %`)
-      .join(' · '),
+      .map(([id, chance]) => `${nameOf(id)} ${Math.round(chance * 100)} %`),
   };
 }
 

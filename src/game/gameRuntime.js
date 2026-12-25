@@ -29,7 +29,9 @@ import { isAdjacentToAlliance, structureHpMax, structureHpNow } from '../shared/
 import { checkAllianceField, fogHalfSize, isPointOpen, isZoneOpen, zoneOfArea } from '../shared/worldZones';
 import { fetchWorldZones, fetchWorldPreviewData } from '../services/gameApiClient';
 import { buildPreviewPayload, fireChunkItems } from '../shared/worldPreview';
-import { isFireChunkId } from '../shared/fireRain';
+import { FIRE_RAIN, isFireChunkId, visibleFireChunks } from '../shared/fireRain';
+import { fireAshLeft, fireChunkProblem, fireChunksLeft, fireLoot, fireLootList, fireRainBar, freeFireChunks, nextFireChunk, smallestSquad } from './fireRainView';
+import { fireChunkSheetHtml, fireChunkWindowHtml } from './fireRainMarkup';
 import { CAVE_AREAS } from '../shared/caveSpots';
 import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
 import { allianceEconomyBonusFor } from '../shared/allianceEconomy';
@@ -6236,9 +6238,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         // Berechnet aktuelle Produktions- & Verbrauchsraten pro Minute
-        function computeEconomyRates() {
+        function computeEconomyRates(simState = state) {
           return calculateEconomyRates({
-            state,
+            state: simState,
             buildingsConfig: BUILDINGS,
             hasTech,
             isOverheatMode,
@@ -6319,8 +6321,21 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return Math.max(1, Math.ceil(sec / 30));
         }
 
-        function pushVillageNotice({ key, kind = 'build', title, detail, pct = null, done = false }) {
-          const bar = document.getElementById('villageNotifyBar');
+        /** Karten, die warten, bis der Spieler Dorf oder Weltkarte vor sich hat. */
+        const pendingNotices = [];
+
+        function showPendingNotices() {
+          const bar = document.getElementById(activeTab === 'worldmap' ? 'worldNotifyBar' : 'villageNotifyBar');
+          const seesBar =
+            (activeTab === 'worldmap' || activeTab === 'village') &&
+            !previewWorld &&
+            !openSheet &&
+            !document.hidden &&
+            document.getElementById('titleScreen')?.classList.contains('hidden');
+          if (pendingNotices.length && bar && seesBar && bar.children.length < 2) pushVillageNotice({ ...pendingNotices.shift(), bar });
+        }
+
+        function pushVillageNotice({ key, kind = 'build', title, detail, pct = null, done = false, bar = document.getElementById('villageNotifyBar'), ms = 4600 }) {
           if (!bar || !title) return;
 
           const noticeKey = String(key || `${kind}:${title}`);
@@ -6346,6 +6361,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19 19 13"/><path d="M16 16 20 20"/><path d="M19 21 21 19"/></svg>';
           } else if (kind === 'sapphire') {
             iconSvg = SAPPHIRE_ICON_SVG;
+          } else if (kind === 'fire') {
+            iconSvg = gameIcon('fire');
           }
 
           const card = document.createElement('div');
@@ -6372,7 +6389,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           card._hideTimer = setTimeout(() => {
             card.classList.add('is-leaving');
             setTimeout(() => card.remove(), 240);
-          }, 4600);
+          }, ms);
         }
 
         function accelerateWithSapphires(kind, targetId) {
@@ -7617,11 +7634,16 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
         // computeGatherCarryCapacity imported from ./worldHuntAndCombat
 
-        function initGatherDraft(nodeId) {
+        /** Freigeschaltete Helden, die gerade nicht unterwegs sind, der stärkste zuerst. */
+        function getFreeHeroes() {
           const busyHeroes = getDeployedHeroIds();
-          const unlocked = HEROES_LIST.filter(
+          return HEROES_LIST.filter(
             (h) => state.heroes && state.heroes[h.id] && state.heroes[h.id].unlocked && !busyHeroes.has(h.id)
           ).sort((a, b) => getHeroPower(b, state.heroes[b.id]) - getHeroPower(a, state.heroes[a.id]));
+        }
+
+        function initGatherDraft(nodeId) {
+          const unlocked = getFreeHeroes();
           const picked = [];
           const usedRoles = new Set();
           for (const h of unlocked) {
@@ -7883,6 +7905,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               if (!resp.ok) {
                 SoundFX.play('error');
                 showToast(describeCommandError(resp), 'err');
+                if (isFireChunkId(info.id)) showFogNotice(describeCommandError(resp));
                 return;
               }
               if (window.DinoMultiplayer) {
@@ -7912,6 +7935,92 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             .finally(() => {
               buildCommandBusy = false;
             });
+        }
+
+        /* --- GLUTREGEN: Leiste, Fenster und Trupp zum Brocken (Regeln: shared/fireRain.ts, Texte: fireRainView.ts, fireRainMarkup.ts) --- */
+        const squadSize = (squad) => squad.heroIds.length + soldierCount(squad.troops);
+
+        /** Vorschlag: ein Soldat, sonst der schwächste freie Held. */
+        const smallestFireSquad = () =>
+          smallestSquad(
+            Object.fromEntries(Object.keys(TROOP_DEFS).map((k) => [k, getAvailableTroopCount(k)])),
+            getFreeHeroes().reverse().map((h) => h.id)
+          );
+
+        const getFireChunk = (id) => visibleFireChunks(mpWorld.fireRain, gameNow()).find((c) => c.id === id);
+
+        /** Was Fenster und Blatt über einen Brocken zeigen. */
+        function getFireChunkCard(chunk) {
+          const now = gameNow();
+          const left = fireChunksLeft(mpWorld.fireRain, state.fireRainTally, now);
+          // Wie der Server: eigene Steinproduktion bei ruhigem Wetter
+          const calm = computeEconomyRates({ ...state, weather: { phase: 'calm', type: 'cold', phaseEndsAt: 0 } });
+          return {
+            id: chunk.id,
+            coords: `[X: ${Math.round((chunk.xPct / 100) * WORLD_GRID_COLS)}, Y: ${Math.round((chunk.yPct / 100) * WORLD_GRID_ROWS)}]`,
+            loot: fireLoot(calm.stoneNet * 60, fireAshLeft(state.fireRainTally, now), getInventoryItemDisplayName),
+            march: fmtDuration(getWorldMarchTravelSec(chunk)),
+            salvage: fmtDuration(FIRE_RAIN.salvageMs / 1000),
+            left,
+            own: Boolean(getActiveMarchForNode(chunk.id)),
+            problem: fireChunkProblem(chunk, left, getMaxWorldMarches() - (state.worldMarches || []).length, squadSize(smallestFireSquad()) > 0)
+          };
+        }
+
+        /** Hinmarsch, Bergung, Rückweg und Beute laufen wie beim Sammeln über den Server. */
+        function launchFireChunk(id, squad) {
+          const chunk = getFireChunk(id);
+          if (!chunk) return;
+          launchWorldGatherManaged(
+            { id, name: 'Glutbrocken', resource: 'stone', level: 1 },
+            chunk,
+            getWorldMarchTravelSec(chunk),
+            FIRE_RAIN.salvageMs / 1000,
+            squad.heroIds,
+            squad.troops,
+            soldierCount(squad.troops),
+            null
+          );
+        }
+
+        function openFireChunkSheet(id) {
+          gatherDraft = { nodeId: id, ...smallestFireSquad() };
+          openSheet = { type: 'fireChunk', id };
+          document.getElementById('detailBackdrop')?.classList.add('open');
+          renderSheet();
+        }
+
+        function renderFireChunkSheet(id) {
+          if (buildCommandBusy) return; // Der Trupp wird gerade losgeschickt
+          const chunk = getFireChunk(id);
+          if (!chunk) {
+            closeSheet();
+            showFogNotice(fireChunkProblem(undefined, 0, 0, false));
+            return;
+          }
+          cleanGatherDraft();
+          const card = getFireChunkCard(chunk);
+          document.getElementById('sheetTitle').textContent = 'Glutbrocken';
+          document.getElementById('sheetSub').textContent = card.coords;
+          document.getElementById('sheetBody').innerHTML = fireChunkSheetHtml(card, gatherPickerHtml('Helden wählen (Max. 3)'), squadSize(gatherDraft));
+        }
+
+        /** Leiste unter den Koordinaten: Restzeit, eigene Brocken und der Weg zum nächsten freien. */
+        function renderFireRainBar() {
+          const bar = document.getElementById('wmFireRainBar');
+          if (!bar) return;
+          const view =
+            teleportGhost.active || allianceBuildGhost.active
+              ? null
+              : fireRainBar(mpWorld.fireRain, state.fireRainTally, gameNow(), getHomePos());
+          bar.classList.toggle('visible', Boolean(view));
+          if (!view) return;
+          document.getElementById('wmFireRainTime').textContent = `noch ${fmtClock(view.leftSec)}`;
+          document.getElementById('wmFireRainCount').textContent = `Brocken ${view.used} von ${view.max}`;
+          document.getElementById('btnWmFireNext').hidden = view.next !== 'go';
+          document.getElementById('wmFireRainHint').textContent =
+            view.next === 'limit' ? 'Mehr gibt es im nächsten Glutregen' : view.next === 'none_free' ? 'Alle Brocken sind vergeben' : '';
+          document.getElementById('wmFireRainFuse').style.width = `${(view.leftSec / (FIRE_RAIN.durationMs / 1000)) * 100}%`;
         }
 
         function handleServerGatherContest(march, job) {
@@ -8043,6 +8152,15 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 const got = resp.gatherCollected;
                 state.worldMarches = (state.worldMarches || []).filter((m) => m.id !== march.id);
                 if (window.DinoMultiplayer && march.id) window.DinoMultiplayer.completeMarch(march.id);
+                if (isFireChunkId(march.nodeId)) {
+                  pendingNotices.push({
+                    key: march.id,
+                    kind: 'fire',
+                    title: 'Trupp vom Glutbrocken zurück',
+                    detail: fireLootList(got.amount, got.items || {}, getInventoryItemDisplayName).join(' · '),
+                    ms: 8000
+                  });
+                }
                 const bone = got.items && got.items.bones ? ` (+${got.items.bones} Knochen!)` : '';
                 const gold = got.items && got.items.goldenBones ? ` (+${got.items.goldenBones} Goldener Knochen!)` : '';
                 if (got.amount > 0) {
@@ -16960,7 +17078,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               : typeof opts.minZoom === 'number'
               ? Math.max(worldCam.zoom, opts.minZoom)
               : worldCam.zoom;
-          setWorldCameraTarget(wx, wy, targetZoom, opts.animate !== false);
+          // atY: Bildhöhe in Pixeln, auf der der Ort liegen soll (sonst in der Mitte)
+          const { vh } = getWorldViewportSize();
+          const down = typeof opts.atY === 'number' ? (vh / 2 - opts.atY) / (targetZoom * getWorldIsoYScale()) : 0;
+          setWorldCameraTarget(wx, wy + down, targetZoom, opts.animate !== false);
         }
 
         function renderWorldMinimapViewport(vw, vh) {
@@ -17123,12 +17244,29 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           });
         }
 
+        /** Schreibt nur bei Änderungen. Sonst verschluckt das sekündliche Neuzeichnen das Antippen der Knöpfe. */
+        function setHtmlIfChanged(el, html) {
+          if (el._html === html && el.firstChild) return;
+          el._html = html;
+          el.innerHTML = html;
+        }
+
         function renderWorldNodePreviewPopup() {
           const popup = document.getElementById('wmNodeInfoPopup');
           if (!popup) return;
           if (!selectedWorldNodePreviewId || teleportGhost.active || allianceBuildGhost.active) {
             popup.classList.remove('visible');
             popup.innerHTML = '';
+            return;
+          }
+          if (isFireChunkId(selectedWorldNodePreviewId)) {
+            const chunk = getFireChunk(selectedWorldNodePreviewId);
+            if (!chunk) {
+              clearWorldNodePreview();
+              return;
+            }
+            setHtmlIfChanged(popup, fireChunkWindowHtml(getFireChunkCard(chunk)));
+            popup.classList.add('visible');
             return;
           }
           const summary = getWorldNodeUnitAndResourceSummary(selectedWorldNodePreviewId);
@@ -17185,7 +17323,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             ? `<span class="wm-nip-status is-depleted">Erschöpft · Regeneriert</span>`
             : `<span class="wm-nip-status is-free">🌿 Freie Wildnis-Sammelstelle</span>`;
 
-          popup.innerHTML = `
+          setHtmlIfChanged(popup, `
             <div class="wm-nip-card" style="--nip-accent:${resColor};">
               <div class="wm-nip-header">
                 <div class="wm-nip-title-group">
@@ -17277,7 +17415,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 }
               </div>
             </div>
-          `;
+          `);
           popup.classList.add('visible');
         }
 
@@ -17660,7 +17798,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           st.textContent =
             '#worldMapViewport.wm-preview #worldMapMarkers,#worldMapViewport.wm-preview #worldMarchSvg,#worldMapViewport.wm-preview #wmGhostLayer,' +
             '#worldMapViewport.wm-preview .wm-march-bar,#worldMapViewport.wm-preview .wm-node-info-popup,#worldMapViewport.wm-preview .wm-empty-tile-bar,' +
-            '#worldMapViewport.wm-preview .wm-teleport-bar,#worldMapViewport.wm-preview #btnWmCenterHome,#worldMapViewport.wm-preview .wm-minimap{display:none !important}' +
+            '#worldMapViewport.wm-preview .wm-teleport-bar,#worldMapViewport.wm-preview #btnWmCenterHome,#worldMapViewport.wm-preview .wm-minimap,' +
+            '#worldMapViewport.wm-preview .wm-fire-col{display:none !important}' +
             '#wmPreviewBar{position:absolute;left:8px;right:8px;top:8px;z-index:30;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;' +
             'padding:8px 10px;border-radius:12px;background:rgba(20,16,14,0.92);border:1px solid rgba(245,158,11,0.55);color:#fde68a;font-weight:700;font-size:13px}' +
             '#wmPreviewBar .wm-preview-actions{display:flex;gap:6px}' +
@@ -18811,6 +18950,25 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   `;
                 }
 
+                if (isFireChunkId(m.nodeId)) {
+                  const moving = m.phase === 'marching_out' || m.phase === 'marching_back';
+                  const phaseText =
+                    m.phase === 'marching_out' ? 'Hinmarsch' : moving ? `Rückmarsch (+${m.carriedAmount.toLocaleString('de-DE')} ${RESOURCE_LABELS.stone})` : 'Bergung';
+                  return `
+                    <div class="wm-march-card" data-wm-focus-coords="${m.targetX}|${m.targetY}">
+                      <div class="wm-march-meta">
+                        <div class="wm-march-title">
+                          <span style="color:#fed7aa;">Glutbrocken</span>
+                          <span class="mono">${fmtClock(rem)}</span>
+                        </div>
+                        <div class="wm-march-phase">${phaseText}</div>
+                        ${moving ? renderBoostButtons(m.id) : ''}
+                      </div>
+                      ${m.phase === 'marching_back' ? '<span class="mono" style="font-size:11px; color:var(--state-ok); font-weight:700;">Heimweg</span>' : ''}
+                    </div>
+                  `;
+                }
+
                 const info = getWorldNodeInfo(m.nodeId);
                 const nodeTitle = m.targetName || (info ? info.name : 'Sammelstelle');
                 const nodeLvl = m.targetLevel || (info ? info.level : 1);
@@ -18865,6 +19023,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 .join('') +
               conMarches.map((c) => renderConstructionMarchCard(c, now)).join('');
           }
+          renderFireRainBar();
           renderWorldNodePreviewPopup();
         }
 
@@ -20387,6 +20546,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             renderResearchSheet(openSheet.id);
           } else if (openSheet.type === 'worldNode') {
             renderWorldNodeSheet(openSheet.id);
+          } else if (openSheet.type === 'fireChunk') {
+            renderFireChunkSheet(openSheet.id);
           } else if (openSheet.type === 'worldBoss') {
             renderWorldBossSheet(openSheet.id);
           } else if (openSheet.type === 'worldDino') {
@@ -20709,6 +20870,82 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           document.getElementById('sheetBody').innerHTML = html;
         }
 
+        /** Nimmt inzwischen beschäftigte Helden und Soldaten aus gatherDraft und hält die Marschgröße ein. */
+        function cleanGatherDraft() {
+          const busyHeroes = getDeployedHeroIds();
+          gatherDraft.heroIds = (gatherDraft.heroIds || [])
+            .filter((id) => !busyHeroes.has(id) && state.heroes && state.heroes[id] && state.heroes[id].unlocked)
+            .slice(0, 3);
+          for (const tk of Object.keys(TROOP_DEFS)) {
+            gatherDraft.troops[tk] = Math.min(getAvailableTroopCount(tk), Math.max(0, gatherDraft.troops[tk] || 0));
+          }
+          Object.assign(gatherDraft.troops, fitTroops(gatherDraft.troops, getDraftMarchLimit(gatherDraft.heroIds)));
+        }
+
+        /** Auswahl der Helden und Soldaten für einen Sammeltrupp, gelesen aus gatherDraft. */
+        function gatherPickerHtml(title) {
+          const busyHeroes = getDeployedHeroIds();
+          const totalAvailSoldiers = Object.keys(TROOP_DEFS).reduce((s, k) => s + getAvailableTroopCount(k), 0);
+          const totalSelectedSoldiers = Object.keys(TROOP_DEFS).reduce((s, k) => s + (gatherDraft.troops[k] || 0), 0);
+          const unlockedHeroes = HEROES_LIST.filter((h) => state.heroes && state.heroes[h.id] && state.heroes[h.id].unlocked);
+          return `
+            <div>
+              <p class="sheet-section-title">${title}</p>
+              <div class="hunt-hero-grid">
+                ${unlockedHeroes
+                  .map((h) => {
+                    const hSt = state.heroes[h.id];
+                    const busy = busyHeroes.has(h.id);
+                    const sel = gatherDraft.heroIds.includes(h.id);
+                    const pwr = getHeroPower(h, hSt);
+                    return `
+                      <button class="hunt-hero-btn ${sel ? 'selected' : ''}" data-gather-toggle-hero="${h.id}" ${busy ? 'disabled' : ''}>
+                        <div style="display:flex; width:100%; justify-content:space-between; align-items:center; gap:4px;">
+                          <span style="font-size:11.5px; font-weight:700; color:var(--text-primary);">${h.name.split(' ')[0]}</span>
+                          <span class="mono" style="font-size:10px; color:${busy ? '#f87171' : sel ? '#fbbf24' : 'var(--text-muted)'};">${busy ? 'Im Einsatz' : `KK ${fmtNum(pwr)}`}</span>
+                        </div>
+                        <span style="font-size:10px; color:var(--text-secondary);">${h.role} · St. ${hSt.level}</span>
+                      </button>
+                    `;
+                  })
+                  .join('')}
+              </div>
+            </div>
+            <div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+                <p class="sheet-section-title" style="margin:0;">Soldaten mitschicken (${totalSelectedSoldiers} gewählt)</p>
+                <div style="display:inline-flex; gap:5px;">
+                  <button class="hunt-mini-btn" data-gather-fill-all="1" ${totalAvailSoldiers <= 0 ? 'disabled' : ''}>Alle</button>
+                  <button class="hunt-mini-btn" data-gather-clear="1" ${totalSelectedSoldiers <= 0 ? 'disabled' : ''}>0</button>
+                </div>
+              </div>
+              <p class="sheet-desc march-limit" style="margin:0 0 6px;">Marschgröße: ${totalSelectedSoldiers} von ${getDraftMarchLimit(gatherDraft.heroIds)} Soldaten</p>
+            <div class="hunt-troop-list">
+                ${Object.values(TROOP_DEFS)
+                  .map((td) => {
+                    const avail = getAvailableTroopCount(td.id);
+                    const chosen = gatherDraft.troops[td.id] || 0;
+                    return `
+                      <div class="hunt-troop-row">
+                        <div>
+                          <div style="font-size:12px; font-weight:700; color:var(--text-primary);">${td.name} <span style="font-size:10.5px; color:var(--text-muted);">(${td.role})</span></div>
+                          <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">Gewählt: ${chosen} / ${avail} frei · ${td.powerPerUnit} KK</div>
+                        </div>
+                        <div class="hunt-troop-controls">
+                          <button class="hunt-mini-btn" data-gather-troop-delta="${td.id}|-5" ${chosen <= 0 ? 'disabled' : ''}>-5</button>
+                          <button class="hunt-mini-btn" data-gather-troop-delta="${td.id}|-1" ${chosen <= 0 ? 'disabled' : ''}>−</button>
+                          <button class="hunt-mini-btn" data-gather-troop-delta="${td.id}|1" ${chosen >= getDraftTroopRoom(gatherDraft, td.id) ? 'disabled' : ''}>+</button>
+                          <button class="hunt-mini-btn" data-gather-troop-max="${td.id}" ${chosen >= getDraftTroopRoom(gatherDraft, td.id) ? 'disabled' : ''}>Max</button>
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          `;
+        }
+
         function renderWorldNodeSheet(nodeId) {
           const info = getWorldNodeInfo(nodeId);
           if (!info) return;
@@ -20729,17 +20966,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
           let html = `<p class="sheet-desc">${info.desc}</p>`;
 
-          // Bereinige gatherDraft von inzwischen beschäftigten Helden / Truppen
-          const busyHeroes = getDeployedHeroIds();
-          gatherDraft.heroIds = (gatherDraft.heroIds || [])
-            .filter((id) => !busyHeroes.has(id) && state.heroes && state.heroes[id] && state.heroes[id].unlocked)
-            .slice(0, 3);
-          for (const tk of Object.keys(TROOP_DEFS)) {
-            gatherDraft.troops[tk] = Math.min(getAvailableTroopCount(tk), Math.max(0, gatherDraft.troops[tk] || 0));
-          }
-          Object.assign(gatherDraft.troops, fitTroops(gatherDraft.troops, getDraftMarchLimit(gatherDraft.heroIds)));
-
-          const totalAvailSoldiers = Object.keys(TROOP_DEFS).reduce((s, k) => s + getAvailableTroopCount(k), 0);
+          cleanGatherDraft();
           const totalSelectedSoldiers = Object.keys(TROOP_DEFS).reduce((s, k) => s + (gatherDraft.troops[k] || 0), 0);
           const selectedHeroCount = gatherDraft.heroIds.length;
           const usingCombatSquad = selectedHeroCount > 0 || totalSelectedSoldiers > 0;
@@ -20887,68 +21114,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               html += `<button class="btn-secondary" data-wm-recall="${march.id}">Trupp zurückrufen${march.phase === 'gathering' ? ' (bisherige Beute behalten)' : ''}</button>`;
             }
           } else {
-            // 3-Helden-Auswahl für die Sammelstelle
-            const unlockedHeroes = HEROES_LIST.filter((h) => state.heroes && state.heroes[h.id] && state.heroes[h.id].unlocked);
-            html += `
-              <div>
-                <p class="sheet-section-title">Helden für Sammelstelle wählen (${selectedHeroCount} / 3)</p>
-                <div class="hunt-hero-grid">
-                  ${unlockedHeroes
-                    .map((h) => {
-                      const hSt = state.heroes[h.id];
-                      const busy = busyHeroes.has(h.id);
-                      const sel = gatherDraft.heroIds.includes(h.id);
-                      const pwr = getHeroPower(h, hSt);
-                      return `
-                        <button class="hunt-hero-btn ${sel ? 'selected' : ''}" data-gather-toggle-hero="${h.id}" ${busy ? 'disabled' : ''}>
-                          <div style="display:flex; width:100%; justify-content:space-between; align-items:center; gap:4px;">
-                            <span style="font-size:11.5px; font-weight:700; color:var(--text-primary);">${h.name.split(' ')[0]}</span>
-                            <span class="mono" style="font-size:10px; color:${busy ? '#f87171' : sel ? '#fbbf24' : 'var(--text-muted)'};">${busy ? 'Im Einsatz' : `KK ${fmtNum(pwr)}`}</span>
-                          </div>
-                          <span style="font-size:10px; color:var(--text-secondary);">${h.role} · St. ${hSt.level}</span>
-                        </button>
-                      `;
-                    })
-                    .join('')}
-                </div>
-              </div>
-            `;
-
-            // Ausgebildete Soldaten auswählen
-            html += `
-              <div>
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
-                  <p class="sheet-section-title" style="margin:0;">Soldaten mitschicken (${totalSelectedSoldiers} gewählt)</p>
-                  <div style="display:inline-flex; gap:5px;">
-                    <button class="hunt-mini-btn" data-gather-fill-all="1" ${totalAvailSoldiers <= 0 ? 'disabled' : ''}>Alle</button>
-                    <button class="hunt-mini-btn" data-gather-clear="1" ${totalSelectedSoldiers <= 0 ? 'disabled' : ''}>0</button>
-                  </div>
-                </div>
-                <p class="sheet-desc march-limit" style="margin:0 0 6px;">Marschgröße: ${totalSelectedSoldiers} von ${getDraftMarchLimit(gatherDraft.heroIds)} Soldaten</p>
-              <div class="hunt-troop-list">
-                  ${Object.values(TROOP_DEFS)
-                    .map((td) => {
-                      const avail = getAvailableTroopCount(td.id);
-                      const chosen = gatherDraft.troops[td.id] || 0;
-                      return `
-                        <div class="hunt-troop-row">
-                          <div>
-                            <div style="font-size:12px; font-weight:700; color:var(--text-primary);">${td.name} <span style="font-size:10.5px; color:var(--text-muted);">(${td.role})</span></div>
-                            <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">Gewählt: ${chosen} / ${avail} frei · ${td.powerPerUnit} KK</div>
-                          </div>
-                          <div class="hunt-troop-controls">
-                            <button class="hunt-mini-btn" data-gather-troop-delta="${td.id}|-5" ${chosen <= 0 ? 'disabled' : ''}>-5</button>
-                            <button class="hunt-mini-btn" data-gather-troop-delta="${td.id}|-1" ${chosen <= 0 ? 'disabled' : ''}>−</button>
-                            <button class="hunt-mini-btn" data-gather-troop-delta="${td.id}|1" ${chosen >= getDraftTroopRoom(gatherDraft, td.id) ? 'disabled' : ''}>+</button>
-                            <button class="hunt-mini-btn" data-gather-troop-max="${td.id}" ${chosen >= getDraftTroopRoom(gatherDraft, td.id) ? 'disabled' : ''}>Max</button>
-                          </div>
-                        </div>
-                      `;
-                    })
-                    .join('')}
-                </div>
-              </div>
-            `;
+            html += gatherPickerHtml(`Helden für Sammelstelle wählen (${selectedHeroCount} / 3)`);
 
             const hasSlot = activeMarches < maxMarches;
             const hasForce = usingCombatSquad;
@@ -21617,6 +21783,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
           if (openSheet) renderSheet();
           if (activeSpeedupModal) updateActiveSpeedupModalLive();
+          showPendingNotices();
         }
 
         function getFeatureLockInfo(tabName) {
@@ -25058,6 +25225,19 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 clearWorldNodePreview();
                 return;
               }
+              const fireBtn = e.target.closest('[data-wm-fire-squad], [data-wm-fire-quick]');
+              if (fireBtn) {
+                e.stopPropagation();
+                const { wmFireSquad, wmFireQuick } = fireBtn.dataset;
+                clearWorldNodePreview();
+                if (wmFireSquad) {
+                  SoundFX.play('tap');
+                  openFireChunkSheet(wmFireSquad);
+                } else {
+                  launchFireChunk(wmFireQuick, smallestFireSquad());
+                }
+                return;
+              }
               const attackBtn = e.target.closest('[data-wm-preview-attack]');
               if (attackBtn) {
                 e.stopPropagation();
@@ -25078,6 +25258,17 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               }
             });
           }
+
+          document.getElementById('btnWmFireNext')?.addEventListener('click', () => {
+            const next = nextFireChunk(freeFireChunks(mpWorld.fireRain, gameNow(), getHomePos()), selectedWorldNodePreviewId);
+            if (!next) return;
+            SoundFX.play('tap');
+            selectWorldNodePreview(next.id);
+            // Zwischen Leiste und Fenster, damit der Brocken zu sehen ist
+            const box = (id) => document.getElementById(id).getBoundingClientRect();
+            const atY = (box('wmFireRainBar').bottom + box('wmNodeInfoPopup').top) / 2 - box('worldMapViewport').top;
+            centerWorldMapOn(next.xPct, next.yPct, { minZoom: WORLD_CAM_DEFAULT_ZOOM, animate: true, atY });
+          });
 
           document.getElementById('btnWmCenterHome').addEventListener('click', () => {
             SoundFX.play('tap');
@@ -26037,6 +26228,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const gatherClearBtn = e.target.closest('[data-gather-clear]');
             if (gatherClearBtn) {
               clearGatherDraftTroops();
+              return;
+            }
+            const fireSendBtn = e.target.closest('[data-wm-fire-send]');
+            if (fireSendBtn) {
+              cleanGatherDraft();
+              launchFireChunk(fireSendBtn.dataset.wmFireSend, gatherDraft);
               return;
             }
             const wmSendBtn = e.target.closest('[data-wm-send]');

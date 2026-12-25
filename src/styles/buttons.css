@@ -15,7 +15,7 @@ button:not(:disabled):active {
 
 /* Hauptknopf: orange Glut */
 :is(.btn-primary, .volc-btn-primary, .ali-btn-primary, .vtr-primary-btn, .offers-buy-btn, .inv-use-btn,
-  .battle-watch-btn, .wm-cap-gather-btn, .wm-nip-btn-primary, .hd-btn-primary, .hl-recruit-btn, .hl-alert-btn,
+  .battle-watch-btn, .wm-cap-gather-btn, .wm-nip-btn-primary, .wm-fire-next, .hd-btn-primary, .hl-recruit-btn, .hl-alert-btn,
   .gm-main-cta, .gm-big-blue-btn, .vtr-upgrade-cta, .hd-ascend-sq-btn) {
   background: linear-gradient(180deg, #fb8a2e 0%, #ea580c 48%, #b0400b 100%);
   border-color: #ffb36b;
@@ -61,7 +61,7 @@ button:not(:disabled):active {
 
 /* Eindrücken */
 :is(.btn-primary, .volc-btn-primary, .ali-btn-primary, .vtr-primary-btn, .offers-buy-btn, .inv-use-btn,
-  .battle-watch-btn, .wm-cap-gather-btn, .wm-nip-btn-primary, .hd-btn-primary, .hl-recruit-btn, .hl-alert-btn,
+  .battle-watch-btn, .wm-cap-gather-btn, .wm-nip-btn-primary, .wm-fire-next, .hd-btn-primary, .hl-recruit-btn, .hl-alert-btn,
   .gm-main-cta, .gm-big-blue-btn, .vtr-upgrade-cta, .hd-ascend-sq-btn,
   .wm-tp-confirm-btn, .free-finish-btn,
   .dl-claim-btn, .sapphire-finish-btn, .sapphire-speedup-btn, .btn-secondary, .volc-btn-secondary,
@@ -71,7 +71,7 @@ button:not(:disabled):active {
 }
 
 :is(.btn-primary, .volc-btn-primary, .ali-btn-primary, .vtr-primary-btn, .offers-buy-btn, .inv-use-btn,
-  .battle-watch-btn, .wm-cap-gather-btn, .wm-nip-btn-primary, .hd-btn-primary, .hl-recruit-btn, .hl-alert-btn,
+  .battle-watch-btn, .wm-cap-gather-btn, .wm-nip-btn-primary, .wm-fire-next, .hd-btn-primary, .hl-recruit-btn, .hl-alert-btn,
   .gm-main-cta, .gm-big-blue-btn, .vtr-upgrade-cta, .hd-ascend-sq-btn,
   .wm-tp-confirm-btn, .free-finish-btn,
   .dl-claim-btn, .sapphire-finish-btn, .sapphire-speedup-btn, .btn-secondary, .volc-btn-secondary,
@@ -83,7 +83,7 @@ button:not(:disabled):active {
 
 /* Gesperrt: flacher grauer Stein, egal welche Farbe der Knopf sonst hat */
 :is(.btn-primary, .volc-btn-primary, .ali-btn-primary, .vtr-primary-btn, .offers-buy-btn, .inv-use-btn,
-  .battle-watch-btn, .wm-cap-gather-btn, .wm-nip-btn-primary, .hd-btn-primary, .hl-recruit-btn, .hl-alert-btn,
+  .battle-watch-btn, .wm-cap-gather-btn, .wm-nip-btn-primary, .wm-fire-next, .hd-btn-primary, .hl-recruit-btn, .hl-alert-btn,
   .gm-main-cta, .gm-big-blue-btn, .vtr-upgrade-cta, .hd-ascend-sq-btn,
   .wm-tp-confirm-btn, .free-finish-btn,
   .dl-claim-btn, .sapphire-finish-btn, .sapphire-speedup-btn, .btn-secondary, .volc-btn-secondary,
