@@ -1,0 +1,13 @@
+{
+  "version": "0.11.0",
+  "kind": "patch",
+  "date": "2026-12-25",
+  "title": "Patch: Glutregen auf der Weltkarte",
+  "points": [
+    "Neu: Zweimal am Tag regnet es eine Stunde lang Glutbrocken auf die Weltkarte, um 11:00 und um 18:00 Uhr Weltzeit (deutsche Winterzeit: 12:00 und 19:00 Uhr).",
+    "Neu: Schicke einen Trupp zu einem Brocken, ein Soldat genügt. Er bringt Stein aus 10 Minuten deiner Produktion (mindestens 400) und 3 Splitter-Amethyste mit. Mit Glück sind Vulkanasche, ein Urzeit-Amethyst, ein 5-Min.-Beschleuniger oder ein Goldener Knochen dabei.",
+    "Neu: Jeder darf bis zu 3 Brocken je Glutregen holen. Wer seinen Trupp zuerst losschickt, bekommt den Brocken. Gekämpft wird nicht.",
+    "Neu: Eine Leiste auf der Weltkarte zeigt die Restzeit und führt dich zum nächsten freien Brocken. Den nächsten Termin findest du im Eventkalender.",
+    "Fix: Meldungen im Dorf werden nicht mehr vom Kasten „Nächstes Ziel“ verdeckt."
+  ]
+}
