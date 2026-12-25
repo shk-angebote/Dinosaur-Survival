@@ -21,7 +21,7 @@ const cave = (over: Partial<CaveDTO> = {}): CaveDTO => ({
   id: 'cave_west', name: 'Dino-Höhle West', x: 240, y: 600, holder: null, power: 54_379, soldiers: 0, capacity: 0, standings: [], owner: null, ...over,
 });
 const held = (a: typeof G): Partial<CaveDTO> => ({ holder: inside(a), power: 265_000, soldiers: 5800, capacity: 20_000, standings: [time(G, 8, 10), time(R, 3, 5)] });
-const world = (over: Partial<CavesDTO> = {}): CavesDTO => ({ asOf: NOW, fight: { startsAt: START, endsAt: END }, nextStartsAt: NEXT, previousOwners: [], caves: [], ...over });
+const world = (over: Partial<CavesDTO> = {}): CavesDTO => ({ asOf: NOW, fight: { startsAt: START, endsAt: END }, week: START, nextStartsAt: NEXT, previousOwners: [], caves: [], ...over });
 const idle = (over: Partial<CavesDTO> = {}) => world({ fight: null, ...over });
 const member: CaveViewer = { allianceId: 'G', bonfire: 6, squad: null };
 const STAYS = 'Zurückrufen geht nicht: Ein Trupp in der Höhle bleibt bis zum Kampfende drin.';

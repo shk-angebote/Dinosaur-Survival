@@ -254,6 +254,7 @@ test('Ansicht: Zeiten, Besatzung und Besitzer, aber keine Truppen und Namen einz
   const during = cavesView(w, window(), START + 11 * MIN, allianceOf);
   assert.deepEqual(during.fight, { startsAt: START, endsAt: END });
   assert.equal(during.asOf, START + 11 * MIN);
+  assert.equal(during.week, START);
   assert.equal(during.nextStartsAt, null);
   assert.deepEqual(during.previousOwners, ['B']);
   assert.deepEqual(during.caves.map((c) => c.id), ['cave_north', 'cave_south', 'cave_west', 'cave_east']);
@@ -268,6 +269,7 @@ test('Ansicht: Zeiten, Besatzung und Besitzer, aber keine Truppen und Namen einz
   settle(w, END);
   const after = cavesView(w, window(START + WEEK), END + MIN, allianceOf);
   assert.equal(after.fight, null);
+  assert.equal(after.week, START, 'dazu gehört der Kammerstand, bis der nächste Kampf beginnt');
   assert.equal(after.nextStartsAt, START + WEEK);
   assert.deepEqual(after.previousOwners, ['A'], 'Wer jetzt eine Höhle hat, darf beim nächsten Kampf zwei gewinnen');
   assert.deepEqual(after.caves[2].owner, { allianceId: 'A', tag: 'GLU', name: 'Glutwächter', ms: 29 * MIN });
@@ -339,6 +341,7 @@ test('Zeitplan im Weltstand: erst mit offenem 2. Gebiet, abgeschaltet gar nicht,
     assert.equal(store.caveWindow(START), null);
     assert.equal(store.cavesDTO(START), null);
   });
+  assert.ok(!('easy' in store.cavesDTO(START)!));
   withEnv({ WORLD_PHASE: '2' }, () => assert.deepEqual(store.caveWindow(START), window()));
   withEnv({ WORLD_PHASE: '1' }, () => assert.equal(store.caveWindow(START), null));
   withEnv({ CAVE_BATTLE: 'now', CAVE_EASY: 'true' }, () => {
@@ -348,6 +351,7 @@ test('Zeitplan im Weltstand: erst mit offenem 2. Gebiet, abgeschaltet gar nicht,
     assert.ok(test.startsAt <= now && now < test.endsAt);
     assert.equal(store.settleCaveWorld(now).events[0].type, 'start');
     assert.equal(store.caves.caves.cave_west.garrisonPower, 544);
+    assert.equal(store.cavesDTO(now)?.easy, true, 'damit die Vorschau im Spiel mit denselben Kammern rechnet');
   });
 });
 

@@ -20,15 +20,15 @@ export const NOW = START + MIN;
 /** Wächter, die schon ein kleiner Trupp besiegt. Ein Schleuderer hat Stärke 14. */
 const GUARDS = 500;
 const ALLIANCES: Record<string, { allianceId: string; tag: string; name: string; members: { uid: string }[] }> = {
-  A: { allianceId: 'A', tag: 'GLU', name: 'Glutwächter', members: [] },
-  B: { allianceId: 'B', tag: 'BÄR', name: 'Bären', members: [] },
+  A: { allianceId: 'A', tag: 'GLU', name: 'Glutwächter', members: [{ uid: 'a1' }, { uid: 'a2' }, { uid: 'a3' }] },
+  B: { allianceId: 'B', tag: 'BÄR', name: 'Bären', members: [{ uid: 'b1' }, { uid: 'b2' }] },
 };
 
 const blob = (slinger: number, bonfire: number) => ({
   resources: { meat: 100, wood: 100, stone: 100, fur: 100 }, ember: 50, morale: 90,
   pop: { total: 10, growthProgress: 0, injured: 0, injuryHealsAt: 0 },
   buildings: { bonfire: { level: bonfire, workers: 0 }, warehouse: { level: 1, workers: 0 } },
-  economyInputs: structuredClone(NEUTRAL_INPUTS), inventory: {}, sapphires: 0,
+  economyInputs: structuredClone(NEUTRAL_INPUTS), inventory: {}, sapphires: 0, stamina: 100, staminaRegenAt: START, marketClaimAt: 0,
   troopTiers: { slinger: { 1: slinger }, clubman: {}, dinorider: {} },
 });
 const hero = () => ({ unlocked: true, level: 1, stars: 1, starTier: 0, shards: 0, skills: { pvp: [1, 1, 1], pve: [1, 1, 1] } });

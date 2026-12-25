@@ -186,6 +186,7 @@ export function cavesView(world: CaveWorld, window: CaveWindow | null, nowMs: nu
   return {
     asOf: nowMs,
     fight: world.fighting ? { startsAt: world.startsAt, endsAt: world.endsAt } : null,
+    week: world.startsAt,
     nextStartsAt: window && window.startsAt > nowMs ? window.startsAt : null,
     previousOwners: world.fighting ? world.previousOwners : ownersOf(world),
     caves: Object.values(world.caves).map((c) => {

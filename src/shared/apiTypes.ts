@@ -107,12 +107,39 @@ export interface GatherJobDTO {
   contest?: { role: 'attacker' | 'defender'; won: boolean; ownPower: number; otherPower: number; ownLossRate: number; otherUid: string; at: number };
 }
 
+/** Ein Zug durch die Kammern einer Dino-Höhle. Er ist beim Losschicken entschieden; Beute, Fortschritt und Verwundete bucht erst `delve_collect`. */
+export interface DelveJobDTO {
+  id: string;
+  caveId: string;
+  /** Kampf, mit dem die Allianz die Höhle gewonnen hat (Beginn, zugleich seine Kennung): Zu dieser Woche zählt der Zug. */
+  fight: number;
+  /** Erste Kammer und Ziel des Zugs. */
+  from: number;
+  to: number;
+  /** Letzte Kammer, die der Trupp betritt: das Ziel oder die, die zu stark war. */
+  reached: number;
+  victory: boolean;
+  heroIds: string[];
+  troops: Record<TroopKey, number>;
+  wounded: Record<TroopKey, number>;
+  startedAt: number;
+  /** Ankunft an der Höhle (Serverzeit). */
+  arriveAt: number;
+  /** Aufbruch zum Heimweg. */
+  leavesAt: number;
+  /** Rückkehr: ab hier darf die Beute abgeholt werden. */
+  returnAt: number;
+}
+
 export interface WorldStateDTO {
   stamina: number;
   staminaRegenAt: number;
   marketClaimAt: number;
   hunts: HuntJobDTO[];
   gathers?: GatherJobDTO[];
+  delves?: DelveJobDTO[];
+  /** Geräumte Kammern je Dino-Höhle, siehe `clearedChambers` in dinoCaves.ts. */
+  chambers?: Record<string, import('./dinoCaves.ts').ChamberProgress>;
   /** Zähler für den Glutregen: Brocken je Regen, Asche je Tag. */
   fireRain?: FireRainTally;
 }
@@ -1449,10 +1476,14 @@ export interface CavesDTO {
   asOf: number;
   /** Laufender Kampf. */
   fight: { startsAt: number; endsAt: number } | null;
+  /** Beginn des laufenden oder letzten Kampfs: Dazu gehören Besitzer und Kammerstand. */
+  week: number;
   nextStartsAt: number | null;
   /** Allianzen mit einer Höhle aus der Vorwoche: Sie dürfen im laufenden oder nächsten Kampf zwei gewinnen. */
   previousOwners: string[];
   caves: CaveDTO[];
+  /** Testschalter CAVE_EASY: Kammern mit einem Hundertstel der Stärke. */
+  easy?: boolean;
 }
 
 export interface CaveDTO {

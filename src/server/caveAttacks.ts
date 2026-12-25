@@ -37,6 +37,8 @@ export interface CaveContext extends PvpContext {
   allianceOf(uid: string): { allianceId: string; tag: string; name: string } | undefined;
   /** Ein brennender Feuerring ist beim Kampf erloschen (Karte für alle auffrischen). */
   shieldDropped(uid: string): void;
+  /** Testschalter CAVE_EASY: leichte Kammern (economyCaves.ts). */
+  easy?: boolean;
 }
 
 type Refusal = { ok: false; code: string; error: string };

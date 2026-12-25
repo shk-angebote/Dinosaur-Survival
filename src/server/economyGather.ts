@@ -23,7 +23,7 @@ const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const zeroTroops = (): Record<TroopType, number> => ({ slinger: 0, clubman: 0, dinorider: 0 });
 const RES = ['meat', 'wood', 'stone', 'fur'] as const;
 
-function cleanCounts(raw: unknown): Record<TroopType, number> {
+export function cleanCounts(raw: unknown): Record<TroopType, number> {
   const out = zeroTroops();
   const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   for (const t of TROOP_TYPES) out[t] = Math.max(0, Math.min(10_000_000, Math.floor(num(o[t]))));

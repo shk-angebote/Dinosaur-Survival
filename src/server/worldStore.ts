@@ -732,7 +732,9 @@ export class PersistentWorldStore {
 
   /** Stand der Höhlen für alle Spieler; null = abgeschaltet. */
   cavesDTO(nowMs: number): CavesDTO | null {
-    return caveSwitches(process.env).enabled ? cavesView(this.caves, this.caveWindow(nowMs), nowMs, (id) => this.alliances.get(id)) : null;
+    const { enabled, easy } = caveSwitches(process.env);
+    if (!enabled) return null;
+    return { ...cavesView(this.caves, this.caveWindow(nowMs), nowMs, (id) => this.alliances.get(id)), ...(easy ? { easy } : {}) };
   }
 
   /** Spieler, die in den letzten 7 Tagen da waren. Testbots speichern keinen Spielstand und zählen deshalb nicht mit. */

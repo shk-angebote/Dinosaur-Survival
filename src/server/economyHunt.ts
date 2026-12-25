@@ -10,24 +10,17 @@ import { researchBonus, lossFactor } from '../shared/researchTree.ts';
 import type { EconomyLedgerDTO, HuntJobDTO, WorldStateDTO } from '../shared/apiTypes.ts';
 import type { FireRainTally } from '../shared/fireRain.ts';
 import { DINO_SPECIES } from '../shared/dinoRules.ts';
-import { TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
+import { TROOP_TYPES } from '../shared/troopRules.ts';
 import {
   DINO_HUNT_STAMINA_COST, MAX_HUNT_MARCHES, MAX_HUNT_TRAVEL_SEC, MIN_HUNT_TRAVEL_SEC, STAMINA_HARD_CAP, STAMINA_START,
   regenStamina, resolveHunt,
 } from '../shared/huntRules.ts';
 import { evaluateHuntSquad, homeTroops } from './economyCombat.ts';
 import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
-import { awayHeroes, awayTroops, cleanGathers, marchCount, type Reservation } from './economyGather.ts';
+import { awayHeroes, awayTroops, cleanCounts, cleanGathers, marchCount, type Reservation } from './economyGather.ts';
+import { cleanCaveState } from './economyCaves.ts';
 
 const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
-const zeroTroops = (): Record<TroopType, number> => ({ slinger: 0, clubman: 0, dinorider: 0 });
-
-function cleanCounts(raw: unknown): Record<TroopType, number> {
-  const out = zeroTroops();
-  const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  for (const t of TROOP_TYPES) out[t] = Math.max(0, Math.min(10_000_000, Math.floor(num(o[t]))));
-  return out;
-}
 
 function cleanJob(raw: unknown): HuntJobDTO | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -75,6 +68,7 @@ export function sanitizeWorld(raw: unknown, nowMs: number): WorldStateDTO {
     marketClaimAt: Math.max(0, num(o.marketClaimAt)),
     hunts,
     gathers: cleanGathers(o.gathers),
+    ...cleanCaveState(o.delves, o.chambers),
     // Kaputte Werte fängt fireRainTally beim nächsten Losschicken ab
     ...(o.fireRain ? { fireRain: o.fireRain as FireRainTally } : {}),
   };
