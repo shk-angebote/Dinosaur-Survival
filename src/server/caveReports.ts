@@ -1,5 +1,5 @@
 /** Berichte und Meldungen zum Kampf um die Dino-Höhlen. Übersetzt werden sie beim Anzeigen (Zeilen in src/shared/uiTextCaves.ts). */
-import { CAVE_BATTLE } from '../shared/caveBattle.ts';
+import { CAVE_BATTLE, holdClock } from '../shared/caveBattle.ts';
 import { CAVE_SPOTS } from '../shared/caveSpots.ts';
 import type { MailEntry } from '../shared/mailboxStore.ts';
 import type { CaveEvent } from './caves.ts';
@@ -91,7 +91,6 @@ export function caveRestMail(battleId: string, caveName: string, rest: { troops:
 
 /** Volle Minuten, die noch bleiben: Nach einem Neustart kann das weniger sein als geplant. */
 const minutesLeft = (untilMs: number, nowMs: number) => Math.max(1, Math.ceil((untilMs - nowMs) / 60_000));
-const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 
 /** Meldungen für „Server Ereignisse“, jede wird eine eigene Nachricht. */
 export function caveEventTexts(event: CaveEvent, nowMs: number, allianceName: (allianceId: string) => string): string[] {
@@ -103,5 +102,5 @@ export function caveEventTexts(event: CaveEvent, nowMs: number, allianceName: (a
   }
   if (event.won.length === 0) return ['🦴 Der Kampf um die Dino-Höhlen ist vorbei. Keine Allianz hat eine Höhle gewonnen.'];
   const caveName = (id: string) => CAVE_SPOTS.find((s) => s.id === id)?.name ?? id;
-  return event.won.map((w) => `🏆 ${allianceName(w.allianceId)} gewinnt die ${caveName(w.caveId)} für eine Woche (Besetzungszeit ${clock(w.ms)}).`);
+  return event.won.map((w) => `🏆 ${allianceName(w.allianceId)} gewinnt die ${caveName(w.caveId)} für eine Woche (Besetzungszeit ${holdClock(w.ms)}).`);
 }

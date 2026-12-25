@@ -47,6 +47,7 @@ import {
   type WorldTradeDTO,
   type WorldVolcanoStateDTO,
   type NestDTO,
+  type CavesDTO,
   type EconomyCommandRequest,
   type EconomyCommandResponse,
   type EconomySyncRequest,
@@ -131,7 +132,7 @@ import {
   postValidateBuild,
   postNestAttack,
   getPvpOverview,
-  postPvpAttack, postPvpScout, postStructureAttack,
+  postPvpAttack, postPvpScout, postStructureAttack, postCaveAttack,
   postVolcanoAttack,
   postVolcanoLord,
   postVolcanoLordSkin,
@@ -228,6 +229,7 @@ export interface BridgeCallbacks {
     nests: NestDTO[];
     nextBossUnlockAt: number | null;
     fireRain: FireRainDTO | null;
+    caves: CavesDTO | null;
     volcano: WorldVolcanoStateDTO | null;
     alliances: AllianceSummaryDTO[];
     allianceNodes: WorldAllianceNodeDTO[];
@@ -358,6 +360,8 @@ class DinoMultiplayerBridge {
   private nextBossUnlockAt: number | null = null;
   /** Glutregen, null = auf dem Server abgeschaltet. */
   private fireRain: FireRainDTO | null = null;
+  /** Kampf um die Dino-Höhlen, null = auf dem Server abgeschaltet. */
+  private caves: CavesDTO | null = null;
   private volcanoState: WorldVolcanoStateDTO | null = null;
   private nestList: NestDTO[] = [];
   private alliancesMap = new Map<string, AllianceSummaryDTO>();
@@ -626,6 +630,7 @@ class DinoMultiplayerBridge {
     nests: NestDTO[];
     nextBossUnlockAt: number | null;
     fireRain: FireRainDTO | null;
+    caves: CavesDTO | null;
     volcano: WorldVolcanoStateDTO | null;
     alliances: AllianceSummaryDTO[];
     allianceNodes: WorldAllianceNodeDTO[];
@@ -675,6 +680,7 @@ class DinoMultiplayerBridge {
       bosses: this.bossList,
       nextBossUnlockAt: this.nextBossUnlockAt,
       fireRain: this.fireRain,
+      caves: this.caves,
       volcano: this.volcanoState,
       nests: this.nestList,
       alliances,
@@ -899,6 +905,7 @@ class DinoMultiplayerBridge {
         this.nextBossUnlockAt = world.nextUnlockAt ?? null;
       }
       this.fireRain = world.fireRain ?? null;
+      this.caves = world.caves ?? null;
       for (const sp of world.dynamicSpawns || []) {
         this.dynamicSpawnsMap.set(sp.key, sp);
       }
@@ -1081,6 +1088,7 @@ class DinoMultiplayerBridge {
         this.nextBossUnlockAt = w.nextUnlockAt ?? null;
       }
       this.fireRain = w.fireRain ?? null;
+      this.caves = w.caves ?? null;
       for (const sp of w.dynamicSpawns || []) {
         this.dynamicSpawnsMap.set(sp.key, sp);
       }
@@ -1144,6 +1152,9 @@ class DinoMultiplayerBridge {
       this.emitWorld();
     } else if (ev.type === 'world:fire_chunk') {
       this.fireRain = mergeFireChunk(this.fireRain, ev.payload);
+      this.emitWorld();
+    } else if (ev.type === 'world:caves') {
+      this.caves = ev.payload;
       this.emitWorld();
     } else if (ev.type === 'world:nests') {
       this.nestList = ev.payload;
@@ -2261,6 +2272,18 @@ class DinoMultiplayerBridge {
     if (!token) return { ok: false };
     try {
       return await postStructureAttack(payload, token);
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : undefined };
+    }
+  }
+
+  /** Trupp zu einer Dino-Höhle: Der Server prüft, führt den Marsch und rechnet den Kampf. */
+  async attackCave(payload: Parameters<typeof postCaveAttack>[0]): Promise<{ ok: boolean; error?: string; code?: string }> {
+    await this.requestEconomySync();
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false };
+    try {
+      return await postCaveAttack(payload, token);
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : undefined };
     }
@@ -3385,6 +3408,7 @@ class DinoMultiplayerBridge {
       bosses: w.bosses,
       nextBossUnlockAt: w.nextBossUnlockAt,
       fireRain: w.fireRain,
+      caves: w.caves,
       volcano: w.volcano,
       nests: w.nests,
       alliances: w.alliances,

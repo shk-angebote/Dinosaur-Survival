@@ -1608,6 +1608,7 @@ export function initGameRuntime(hooks = {}) {
           nodeOccupants: [],
           dynamicSpawns: [],
           fireRain: null,
+          caves: null,
           volcano: null,
           alliances: [],
           allianceNodes: [],
@@ -19890,15 +19891,39 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return Boolean(worldZones) && !isPointOpen(wx, wy, worldZones.phase);
         }
 
+        /** Eigene Trupps zu und in den Dino-Höhlen. Ändert sich das, gab es einen Einzug, einen Kampf oder eine Heimkehr. */
+        function caveSquadKey() {
+          const marches = (state.worldMarches || []).filter((m) => m.cave).map((m) => [m.id, m.cave.back]);
+          return JSON.stringify([marches, state.caveGarrisons || {}]);
+        }
+
+        let pvpSoonTimer = null;
+        let pvpFetchedAt = 0;
+        /** An den Höhlen hat sich etwas geändert: eigene Trupps gleich abfragen, höchstens alle 5 Sekunden. */
+        function refreshPvpSoon() {
+          if (pvpSoonTimer) return;
+          const waitMs = Math.max(0, Math.min(5000, pvpFetchedAt + 5000 - gameNow()));
+          pvpSoonTimer = setTimeout(() => {
+            pvpSoonTimer = null;
+            void refreshPvp();
+          }, waitMs);
+        }
+
         async function refreshPvp() {
+          pvpFetchedAt = gameNow();
           const resp = await window.DinoMultiplayer?.fetchPvp?.();
           if (!resp?.ok || !state) return;
           const now = gameNow();
           const before = (state.worldMarches || []).filter((m) => m.kind === 'pvp').map((m) => m.id).join();
+          const cavesBefore = caveSquadKey();
           state.worldMarches = syncPvpMarches(state.worldMarches || [], resp.own, now);
+          state.caveGarrisons = Object.fromEntries((resp.garrisons ?? []).map(({ caveId, ...squad }) => [caveId, squad]));
+          const cavesChanged = cavesBefore !== caveSquadKey();
+          if (cavesChanged) window.DinoMultiplayer?.requestEconomySync?.();
           // Nach einem Kampf den Bericht sofort holen, nicht erst beim minütlichen Postfach-Abgleich.
           // Spähtrupps erzeugen keinen Kampfbericht für das Ziel, also nicht mitzählen
-          if (pvpBattleJustEnded(pvpReported, resp.own, pvpIncoming.filter((a) => !a.scout), resp.incoming.filter((a) => !a.scout), now)) window.DinoMultiplayer?.syncMailbox?.();
+          const battleEnded = pvpBattleJustEnded(pvpReported, resp.own, pvpIncoming.filter((a) => !a.scout), resp.incoming.filter((a) => !a.scout), now);
+          if (battleEnded || cavesChanged) window.DinoMultiplayer?.syncMailbox?.();
           pvpIncoming = resp.incoming;
           pvpMinBonfire = resp.minBonfire;
           for (const a of pvpIncoming) {
@@ -19912,7 +19937,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             showToast(tm(a.structure ? `${a.attackerName} greift ein Bauwerk deiner Allianz an!` : `${a.attackerName} greift deine Siedlung an!`), 'warn');
           }
           renderPvpWarning();
-          if (before !== state.worldMarches.filter((m) => m.kind === 'pvp').map((m) => m.id).join()) {
+          if (cavesChanged || before !== state.worldMarches.filter((m) => m.kind === 'pvp').map((m) => m.id).join()) {
             saveState();
             renderAll();
             emitSnapshot();
@@ -27020,12 +27045,16 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               renderWorldChatUI();
               renderProfileHud();
             },
-            onWorldUpdate: ({ settlements, marches, nodeOccupants, dynamicSpawns, fireRain, volcano, nests, alliances, allianceNodes, onlinePlayers }) => {
+            onWorldUpdate: ({ settlements, marches, nodeOccupants, dynamicSpawns, fireRain, caves, volcano, nests, alliances, allianceNodes, onlinePlayers }) => {
               mpWorld.settlements = settlements || [];
               mpWorld.marches = marches || [];
               mpWorld.nodeOccupants = nodeOccupants || [];
               mpWorld.dynamicSpawns = dynamicSpawns || [];
               mpWorld.fireRain = fireRain || null;
+              if (mpWorld.caves !== (caves || null)) {
+                mpWorld.caves = caves || null;
+                if (Object.keys(state.caveGarrisons || {}).length || (state.worldMarches || []).some((m) => m.cave)) refreshPvpSoon();
+              }
               if (Array.isArray(alliances)) {
                 mpWorld.alliances = alliances;
               }

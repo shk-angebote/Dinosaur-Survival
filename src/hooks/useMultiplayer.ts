@@ -9,6 +9,7 @@ import type {
   AllianceDTO,
   AllianceRank,
   AllianceSummaryDTO,
+  CavesDTO,
   ResourceKey,
   WorldAllianceNodeDTO,
   WorldChatMessageDTO,
@@ -35,6 +36,8 @@ export interface MultiplayerSnapshot {
   nextBossUnlockAt: number | null;
   /** Glutregen: Zeiten und Brocken (null = auf dem Server abgeschaltet). */
   fireRain: FireRainDTO | null;
+  /** Kampf um die Dino-Höhlen (null = auf dem Server abgeschaltet). */
+  caves: CavesDTO | null;
   diagnostics: ConnectionDiagnostics;
   logs: DiagnosticLogEntry[];
 }
@@ -56,6 +59,7 @@ function readSnapshot(): MultiplayerSnapshot {
     onlinePlayers: world.onlinePlayers,
     nextBossUnlockAt: world.nextBossUnlockAt ?? null,
     fireRain: world.fireRain ?? null,
+    caves: world.caves ?? null,
     diagnostics: bridge.getDiagnostics(),
     logs: bridge.getLogs(),
   };

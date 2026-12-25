@@ -85,6 +85,9 @@ export function caveRefusal(who: {
   return { code: 'cave_limit', error: `Eure Allianz sitzt schon in ${who.held > 1 ? 'zwei Dino-Höhlen' : 'einer Dino-Höhle'}. Mehr darf sie heute nicht besetzen.` };
 }
 
+/** Besetzungszeit als „8:10“. */
+export const holdClock = (ms: number): string => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+
 /** Besetzungszeit einer Allianz an einer Höhle. */
 export interface CaveClaim {
   caveId: string;

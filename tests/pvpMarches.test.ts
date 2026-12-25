@@ -26,6 +26,14 @@ test('Truppen und Helden auf einem Angriff sind nicht verfügbar', () => {
   assert.deepEqual([...calcDeployedHeroIds(state)], ['mira']);
 });
 
+test('Besatzungen in Dino-Höhlen sind nicht verfügbar, und nach dem Kampf wieder frei', () => {
+  const inside = (hero: string, slinger: number) => ({ heroIds: [hero], troops: { slinger, clubman: 1, dinorider: 0 } });
+  const state = { worldMarches: [pvpMarch(own, 2000)], caveGarrisons: { cave_west: inside('kaya', 5), cave_east: inside('rexar', 7) } };
+  assert.deepEqual(calcDeployedTroops(state), { slinger: 52, clubman: 2, dinorider: 2 });
+  assert.deepEqual([...calcDeployedHeroIds(state)].sort(), ['kaya', 'mira', 'rexar']);
+  assert.deepEqual(calcDeployedTroops({ worldMarches: [], caveGarrisons: {} }), { slinger: 0, clubman: 0, dinorider: 0 });
+});
+
 test('Nach jedem Kampf wird das Postfach genau einmal neu geholt', () => {
   const seen = new Set<string>();
   const own = [{ attackId: 'a1', arrivesAt: 10_000 }];

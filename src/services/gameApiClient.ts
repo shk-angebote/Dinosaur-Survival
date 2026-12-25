@@ -1,6 +1,6 @@
 import { getActiveSlot } from './characterSlot';
 import type { WorldZonesDTO } from '../shared/worldZones';
-import type { PvpIncomingDTO, PvpOwnAttackDTO } from '../shared/apiTypes.ts';
+import type { PvpOverviewDTO } from '../shared/apiTypes.ts';
 import type { MailEntry } from '../shared/mailboxStore';
 import type { MarketPostDTO } from '../shared/apiTypes.ts';
 import type {
@@ -1092,7 +1092,7 @@ export async function postNestAttack(
   return fetchJson('/api/v1/world/nest/attack', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
 }
 
-export async function getPvpOverview(bearerToken: string): Promise<{ ok: boolean; own: PvpOwnAttackDTO[]; incoming: PvpIncomingDTO[] }> {
+export async function getPvpOverview(bearerToken: string): Promise<{ ok: boolean } & PvpOverviewDTO> {
   return fetchJson('/api/v1/world/pvp', { method: 'GET' }, bearerToken);
 }
 
@@ -1108,6 +1108,14 @@ export async function postStructureAttack(
   bearerToken: string
 ): Promise<{ ok: boolean; attack?: { attackId: string; arrivesAt: number; returnsAt: number; defenderName: string }; code?: string; error?: string }> {
   return fetchJson('/api/v1/world/pvp/structure-attack', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
+}
+
+/** Trupp zu einer Dino-Höhle schicken: angreifen oder die eigene Besatzung verstärken. */
+export async function postCaveAttack(
+  payload: { caveId: string; heroIds: string[]; troops: { slinger: number; clubman: number; dinorider: number }; acceptShieldLoss?: boolean },
+  bearerToken: string
+): Promise<{ ok: boolean; attack?: { attackId: string; arrivesAt: number; returnsAt: number; defenderName: string }; code?: string; error?: string }> {
+  return fetchJson('/api/v1/world/caves/attack', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
 }
 
 export async function postPvpScout(
