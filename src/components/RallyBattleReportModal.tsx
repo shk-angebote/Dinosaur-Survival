@@ -2,7 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { ALLIANCE_RESOURCE_LABELS } from '../shared/allianceConfig';
 import type { ResourceKey } from '../shared/apiTypes';
-import { noFightText, squadFate } from '../game/rallyView';
+import { noFightText, powerShare, squadFate } from '../game/rallyView';
 import { useI18n } from '../shared/i18n';
 import {
   canPlayerClaimRally,
@@ -221,10 +221,6 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
             <div className="divide-y divide-stone-800/80 overflow-hidden rounded-xl border border-stone-800 bg-stone-950/60">
               {rally.participants.map((p) => {
                 const oc = br.participantOutcomes[p.playerId];
-                const sharePct =
-                  br.totalRallyPower > 0
-                    ? Math.round((p.power / br.totalRallyPower) * 100)
-                    : 0;
                 const pWounded = oc ? sumRallyTroops(oc.wounded) : 0;
                 const pDead = oc ? sumRallyTroops(oc.dead) : 0;
                 return (
@@ -241,7 +237,7 @@ export const RallyBattleReportModal: React.FC<RallyBattleReportModalProps> = ({
                       )}
                       <div className="font-mono text-[11px] text-stone-400 tabular-nums">
                         {p.totalTroops.toLocaleString('de-DE')} ·{' '}
-                        {p.power.toLocaleString('de-DE')} KK ({sharePct}%)
+                        {p.power.toLocaleString('de-DE')} KK ({powerShare(rally, p)})
                       </div>
                     </div>
                     <div className="font-mono text-[11px] text-stone-300 tabular-nums">
