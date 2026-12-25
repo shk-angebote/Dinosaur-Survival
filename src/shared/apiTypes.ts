@@ -229,6 +229,8 @@ export interface PvpOverviewDTO {
   incoming: PvpIncomingDTO[];
   /** Ab dieser Signalfeuer-Stufe darf man angreifen und angegriffen werden. */
   minBonfire?: number;
+  /** Eigene Trupps in den Dino-Höhlen. */
+  garrisons?: { caveId: string; heroIds: string[]; troops: { slinger: number; clubman: number; dinorider: number } }[];
 }
 
 /** Laufender Angriff auf eine Siedlung (docs/pvp.md). */
@@ -1270,6 +1272,8 @@ export interface WorldStateResponse {
   nextUnlockAt?: number | null;
   /** Glutregen: Zeiten und Brocken. Fehlt, wenn er abgeschaltet ist. */
   fireRain?: FireRainDTO;
+  /** Kampf um die Dino-Höhlen. Fehlt, wenn er abgeschaltet ist. */
+  caves?: CavesDTO;
 }
 
 export interface TeleportRequest {
@@ -1333,6 +1337,7 @@ export type RealtimeEvent =
   | { type: 'world:fire_chunk'; payload: FireChunkDTO }
   | { type: 'world:volcano'; payload: WorldVolcanoStateDTO }
   | { type: 'world:nests'; payload: NestDTO[] }
+  | { type: 'world:caves'; payload: CavesDTO }
   | { type: 'world:alliance_nodes'; payload: WorldAllianceNodeDTO[] }
   | { type: 'alliance:summary'; payload: AllianceSummaryDTO }
   | { type: 'alliance:removed'; payload: { allianceId: string } }

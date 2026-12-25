@@ -1,6 +1,9 @@
-/** Berichte zum Kampf um die Dino-Höhlen. Übersetzt werden sie beim Anzeigen (Zeilen in src/shared/uiTextCaves.ts). */
+/** Berichte und Meldungen zum Kampf um die Dino-Höhlen. Übersetzt werden sie beim Anzeigen (Zeilen in src/shared/uiTextCaves.ts). */
 import type { PvpAttackDTO } from '../shared/apiTypes.ts';
+import { CAVE_BATTLE } from '../shared/caveBattle.ts';
+import { CAVE_SPOTS } from '../shared/caveSpots.ts';
 import type { MailEntry } from '../shared/mailboxStore.ts';
+import type { CaveEvent } from './caves.ts';
 import type { AssaultResult } from './volcanoAssault.ts';
 
 type Troops = { slinger: number; clubman: number; dinorider: number };
@@ -81,4 +84,21 @@ export function caveRestMail(a: PvpAttackDTO, rest: { troops: Troops; heroIds: s
     body: parts.join('\n\n'),
     outcome: 'info',
   };
+}
+
+/** Volle Minuten, die noch bleiben: Nach einem Neustart kann das weniger sein als geplant. */
+const minutesLeft = (untilMs: number, nowMs: number) => Math.max(1, Math.ceil((untilMs - nowMs) / 60_000));
+const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+
+/** Meldungen für „Server Ereignisse“, jede wird eine eigene Nachricht. */
+export function caveEventTexts(event: CaveEvent, nowMs: number, allianceName: (allianceId: string) => string): string[] {
+  if (event.type === 'soon') {
+    return [`🦴 Noch ${minutesLeft(event.startsAt, nowMs)} Min. bis zum Kampf um die Dino-Höhlen! Mitmachen dürfen Allianzmitglieder ab Signalfeuer Stufe ${CAVE_BATTLE.minBonfire}.`];
+  }
+  if (event.type === 'start') {
+    return [`⚔️ Der Kampf um die Dino-Höhlen hat begonnen und dauert noch ${minutesLeft(event.endsAt, nowMs)} Min.! Jede Höhle gewinnt die Allianz, die am längsten drin sitzt.`];
+  }
+  if (event.won.length === 0) return ['🦴 Der Kampf um die Dino-Höhlen ist vorbei. Keine Allianz hat eine Höhle gewonnen.'];
+  const caveName = (id: string) => CAVE_SPOTS.find((s) => s.id === id)?.name ?? id;
+  return event.won.map((w) => `🏆 ${allianceName(w.allianceId)} gewinnt die ${caveName(w.caveId)} für eine Woche (Besetzungszeit ${clock(w.ms)}).`);
 }

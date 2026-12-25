@@ -8,6 +8,7 @@ import { NEUTRAL_INPUTS } from '../../src/server/economyShadow.ts';
 import { nestReservation } from '../../src/server/nests.ts';
 import { pvpReservation, tickPvp } from '../../src/server/pvpAttacks.ts';
 import { mergeReservations, rallyReservation } from '../../src/server/rallyTroops.ts';
+import { tm } from '../../src/shared/mailI18n.ts';
 import type { MailEntry } from '../../src/shared/mailboxStore.ts';
 import type { RallyDTO } from '../../src/shared/rallyEngine.ts';
 import { caveTarget } from '../../src/shared/volcanoRallyTarget.ts';
@@ -37,6 +38,15 @@ export function ledger(slinger: number, bonfire = 6): any {
   return { ...r.ledger, heroes: { rexar: hero(), kaya: hero(), aurelia: hero(), valkor: hero() } };
 }
 
+/** Was Spieler zu lesen bekommen, muss in den Übersetzungstabellen stehen, auch eingesetzte Namen von Höhlen und Wächtern. */
+export function assertTranslated(text: string): void {
+  for (const line of text.split('\n').filter(Boolean)) {
+    const english = tm(line, 'en');
+    assert.notEqual(english, line, 'ohne Übersetzung');
+    assert.doesNotMatch(english, /[äöüß]/i, line);
+  }
+}
+
 /** Laufender Kampf mit Allianz A (a1 bis a3), Allianz B (b1, b2) und einem Spieler ohne Allianz. Jeder hat 1.000 Schleuderer. */
 export function caveFight(over: { previous?: string[] } = {}) {
   const caves = createCaves();
@@ -57,7 +67,10 @@ export function caveFight(over: { previous?: string[] } = {}) {
     sameAlliance: () => false,
     reserved: (uid) => mergeReservations(mergeReservations(pvpReservation(cc.attacks.values(), uid), nestReservation(caves.caves, uid)), rallyReservation(rallies.values(), uid)),
     travelSec: () => state.travelSec,
-    mail: (uid, mail) => void mails.push([uid, mail]),
+    mail: (uid, mail) => {
+      for (const text of [mail.title, mail.sender, mail.summary, mail.body]) assertTranslated(text);
+      mails.push([uid, mail]);
+    },
     rand: () => 0.5,
     caves,
     cavesOn: () => state.on,
@@ -74,7 +87,9 @@ export function caveFight(over: { previous?: string[] } = {}) {
   };
   const code = (...args: Parameters<typeof send>) => {
     const r = send(...args);
-    return r.ok ? 'ok' : r.code;
+    if (r.ok) return 'ok';
+    assertTranslated(r.error);
+    return r.code;
   };
   /** Was der Server alle 3 Sekunden tut: Ankünfte, Zeitplan, Heimkehrer. */
   const tick = (nowMs: number) => {

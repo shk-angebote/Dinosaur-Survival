@@ -174,7 +174,7 @@ import { assaultNest, nestReservation, refillNest } from './src/server/nests.ts'
 import { SWARM_INTERVAL_MS, swarmStrike, tickSwarms } from './src/server/swarms.ts';
 import { queueSwarmCasualties } from './src/server/economyTroops.ts';
 import { WORLD_GRID_COLS, WORLD_GRID_ROWS } from './src/shared/gameConfig.ts';
-import { nestTarget } from './src/shared/volcanoRallyTarget.ts';
+import { caveTarget, nestTarget } from './src/shared/volcanoRallyTarget.ts';
 import type { NestDTO } from './src/shared/apiTypes.ts';
 import { volcanoRallyTarget } from './src/server/volcanoRally.ts';
 import { assaultVolcano, refillVolcano } from './src/server/volcanoAssault.ts';
@@ -183,6 +183,9 @@ import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
 import { bookRallyReturn, evaluateRallySquad, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
 import { newRallyId } from './src/server/rallyStore.ts';
 import { isCaveId } from './src/shared/caveSpots.ts';
+import { caveGarrisonsOf, caveSwitches } from './src/server/caves.ts';
+import { caveArrivals, caveCheck, startCaveAttack, type CaveContext } from './src/server/caveAttacks.ts';
+import { caveEventTexts } from './src/server/caveReports.ts';
 import { PVP_MIN_BONFIRE } from './src/shared/pvpRules.ts';
 import { dropShieldForAttack, effectiveShieldUntil } from './src/shared/shieldRules.ts';
 import { pvpOverview, pvpReservation, startPvpAttack, startPvpScout, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
@@ -350,6 +353,7 @@ async function startServer() {
   );
   app.use('/api/v1/chat', chatLimiter);
   app.use('/api/v1/world/pvp', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
+  app.use('/api/v1/world/caves', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/mailbox', createRateLimiter({ windowMs: 60_000, max: 60, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/rankings', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/alliances/chat', chatLimiter);
@@ -617,6 +621,7 @@ async function startServer() {
       allianceNodes: worldStore.getAllianceNodes(),
       ...bossPayload(nowMs),
       fireRain: fireRainPayload(nowMs),
+      caves: worldStore.cavesDTO(nowMs) ?? undefined,
     };
   }
 
@@ -4757,13 +4762,14 @@ async function startServer() {
     return { tileX: s?.tileX ?? INITIAL_SETTLEMENT_TILE_X, tileY: s?.tileY ?? INITIAL_SETTLEMENT_TILE_Y };
   };
   const troopReservation = (uid: string) =>
-    mergeReservations(
-      mergeReservations(volcanoReservation(worldStore.volcanoState, uid), nestReservation(worldStore.nests, uid)),
-      mergeReservations(
-        mergeReservations(rallyReservation(worldStore.rallies.values(), uid), pvpReservation(worldStore.pvpAttacks.values(), uid)),
-        builderReservation(worldStore.alliances.values(), uid, Date.now()),
-      ),
-    );
+    [
+      volcanoReservation(worldStore.volcanoState, uid),
+      nestReservation(worldStore.nests, uid),
+      nestReservation(worldStore.caves.caves, uid),
+      rallyReservation(worldStore.rallies.values(), uid),
+      pvpReservation(worldStore.pvpAttacks.values(), uid),
+      builderReservation(worldStore.alliances.values(), uid, Date.now()),
+    ].reduce(mergeReservations);
 
   // Angriffe auf Spieler-Siedlungen (docs/pvp.md): Regeln in pvpAttacks.ts, hier nur die Anbindung
   const allianceIdOf = (uid: string) => worldStore.getAllianceByUid(uid)?.allianceId;
@@ -4864,13 +4870,71 @@ async function startServer() {
     }, 3000);
   }
 
+  // Kampf um die Dino-Höhlen (docs/api.md): Regeln in caves.ts und caveAttacks.ts, hier die Anbindung
+  const caveTest = caveSwitches(process.env);
+  if (caveTest.testFight) console.warn('[caves] TEST MODE: a battle starts now (CAVE_BATTLE).');
+  if (caveTest.easy) console.warn('[caves] TEST MODE: weak guardians (CAVE_EASY).');
+  const caveContext: CaveContext = {
+    ...pvpContext,
+    caves: worldStore.caves,
+    cavesOn: () => caveSwitches(process.env).enabled,
+    caveOpen: (cave) => isPointOpen(cave.x, cave.y, currentPhase()),
+    allianceOf: (uid) => worldStore.getAllianceByUid(uid) ?? undefined,
+    shieldDropped: broadcastShield,
+  };
+  /** Erst die fälligen Ankünfte, dann Auswertung, Ankündigung und Beginn. Neuer Stand, Märsche und Meldungen gehen an alle. */
+  function settleCavesAndBroadcast(nowMs: number) {
+    const arrived = caveArrivals(caveContext, nowMs, worldStore.rallies.values());
+    for (const rally of arrived.rallies) {
+      worldStore.saveRally(rally);
+      broadcast({ type: 'rally:update', payload: rally });
+    }
+    for (const a of arrived.back) if (a.returnsAt > nowMs) publishPvpMarch(a, true);
+    if (arrived.changed) worldStore.schedulePersist();
+    const plan = worldStore.settleCaveWorld(nowMs);
+    const caves = (arrived.changed || plan.changed) && worldStore.cavesDTO(nowMs);
+    if (caves) broadcast({ type: 'world:caves', payload: caves });
+    const allianceName = (id: string) => volcanoSide('', id, worldStore.alliances.get(id)).name;
+    // Jede Nachricht braucht ihre eigene Zeit, sonst könnten zwei dieselbe Kennung bekommen
+    plan.events.flatMap((e) => caveEventTexts(e, nowMs, allianceName)).forEach((text, i) => publishServerEvent(text, 'combat', nowMs + i));
+  }
+  setInterval(() => settleCavesAndBroadcast(Date.now()), 3000);
+
+  // Einzelner Trupp auf eine Dino-Höhle: Angriff oder Nachfüllen der eigenen Besatzung
+  app.post('/api/v1/world/caves/attack', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const nowMs = Date.now();
+    const body = (req.body || {}) as { caveId?: unknown; heroIds?: unknown; troops?: unknown; acceptShieldLoss?: unknown };
+    settleCavesAndBroadcast(nowMs);
+    const result = startCaveAttack(caveContext, { attackerUid: identity.uid, caveId: body.caveId, heroIds: body.heroIds, troops: body.troops, acceptShieldLoss: body.acceptShieldLoss === true }, nowMs);
+    if (!result.ok) {
+      res.status(409).json({ ok: false, code: result.code, error: result.error, serverTimeMs: nowMs });
+      return;
+    }
+    worldStore.schedulePersist();
+    broadcastShield(identity.uid);
+    publishPvpMarch(result.attack, false);
+    const { attackId, arrivesAt, returnsAt, defenderName } = result.attack;
+    res.json({ ok: true, attack: { attackId, arrivesAt, returnsAt, defenderName }, serverTimeMs: nowMs });
+  });
+
   app.get('/api/v1/world/pvp', async (req, res) => {
     const identity = await verifyBearerHeader(req.headers.authorization);
     if (!identity) {
       res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
       return;
     }
-    res.json({ ok: true, ...pvpOverview(worldStore.pvpAttacks.values(), identity.uid, allianceIdOf(identity.uid)), minBonfire: pvpMinBonfire, serverTimeMs: Date.now() });
+    res.json({
+      ok: true,
+      ...pvpOverview(worldStore.pvpAttacks.values(), identity.uid, allianceIdOf(identity.uid)),
+      garrisons: caveGarrisonsOf(worldStore.caves, identity.uid),
+      minBonfire: pvpMinBonfire,
+      serverTimeMs: Date.now(),
+    });
   });
 
   app.post('/api/v1/world/pvp/attack', async (req, res) => {
@@ -5130,6 +5194,14 @@ async function startServer() {
         return;
       }
       target = dodoTarget(alliance.allianceId, alliance.dodo!.level, alliance.nest);
+    } else if (isCaveId(body.target.targetId)) {
+      settleCavesAndBroadcast(nowMs);
+      const goal = caveCheck(caveContext, identity.uid, body.target.targetId, nowMs);
+      if (!goal.ok) {
+        res.status(409).json({ ok: false, code: goal.code, error: goal.error });
+        return;
+      }
+      target = caveTarget(goal.cave);
     } else if (body.target.targetId === 'volcano' || Object.hasOwn(worldStore.nests, body.target.targetId)) {
       if (!alliance) {
         res.status(403).json({ ok: false, error: 'Du musst Mitglied einer Allianz sein, um eine Rally zu starten.' });
@@ -5176,6 +5248,10 @@ async function startServer() {
     }
     // Näher dran = früher da: Marschzeit vom Dorf des Anführers (Serverstand) zum Boss
     const marchMs = Math.round(bossMarchMs(worldStore.settlements.get(identity.uid), target) / marchSpeedFactor(identity.uid));
+    if (isCaveId(target.targetId) && gatherEndsAt + marchMs >= worldStore.caves.endsAt) {
+      res.status(409).json({ ok: false, code: 'too_late', error: 'Die Rallye käme erst nach dem Kampfende an. Wähle eine kürzere Sammelzeit.' });
+      return;
+    }
     const leaderParticipant: RallyParticipantDTO = {
       playerId: identity.uid,
       name: String(worldStore.settlements.get(identity.uid)?.tribeName || firstPart.name || body.leaderName || 'Stamm').trim().slice(0, 32) || 'Stamm',
@@ -5263,6 +5339,14 @@ async function startServer() {
       res.status(403).json({ ok: false, error: 'Diese Rally gehört zu einer anderen Allianz.' });
       return;
     }
+    if (isCaveId(rally.target.targetId)) {
+      settleCavesAndBroadcast(nowMs);
+      const goal = caveCheck(caveContext, identity.uid, rally.target.targetId, nowMs);
+      if (!goal.ok) {
+        res.status(409).json({ ok: false, code: goal.code, error: goal.error });
+        return;
+      }
+    }
     if (rally.participants.some((p) => p.playerId === identity.uid)) {
       res.status(409).json({ ok: false, error: 'Du bist dieser Rally bereits beigetreten.' });
       return;
@@ -5327,7 +5411,8 @@ async function startServer() {
     }
     let resolved = rally;
     if (rally.bossSpawn !== undefined || rally.target.type === 'volcano' || rally.target.type === 'dodo') {
-      updateBossesAndBroadcast(nowMs);
+      if (isCaveId(rally.target.targetId)) settleCavesAndBroadcast(nowMs);
+      else updateBossesAndBroadcast(nowMs);
       resolved = worldStore.rallies.get(rally.rallyId) ?? rally;
     } else {
       resolved = resolveRally(rally, nowMs);

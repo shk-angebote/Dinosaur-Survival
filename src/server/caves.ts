@@ -45,11 +45,14 @@ export type CaveEvent =
 
 type AllianceOf = (allianceId: string) => { tag: string; name: string; members: { uid: string }[] } | undefined;
 
-/** Schalter: DINO_CAVES=off macht die Höhlen zur Kulisse. CAVE_BATTLE=now und CAVE_EASY=true sind nur zum Testen und wirken nicht im Live-Betrieb. */
+/**
+ * Schalter: DINO_CAVES=off macht die Höhlen zur Kulisse, ebenso eine abgeschaltete Server-Wirtschaft (ECONOMY_AUTHORITY).
+ * CAVE_BATTLE=now und CAVE_EASY=true sind nur zum Testen und wirken nicht im Live-Betrieb.
+ */
 export function caveSwitches(env: Record<string, string | undefined>, live = CAVES_LIVE): { enabled: boolean; testFight: boolean; easy: boolean } {
   const prod = env.NODE_ENV === 'production';
   return {
-    enabled: env.DINO_CAVES !== 'off' && (live || !prod),
+    enabled: env.DINO_CAVES !== 'off' && env.ECONOMY_AUTHORITY !== 'false' && (live || !prod),
     testFight: !prod && env.CAVE_BATTLE === 'now',
     easy: !prod && env.CAVE_EASY === 'true',
   };
