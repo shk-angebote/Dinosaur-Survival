@@ -12,7 +12,7 @@ interface EventCalendarViewProps {
   onClaim?: (tier: number) => Promise<{ ok: boolean; error?: string }>;
 }
 
-const ICON: Record<CalendarEntry['kind'], string> = { volcano: '🌋', boss: '🦖', market: '🛒', dodo: '🥚', week: '📅' };
+const ICON: Record<CalendarEntry['kind'], string> = { volcano: '🌋', boss: '🦖', market: '🛒', dodo: '🥚', week: '📅', fire_rain: '☄️' };
 
 const whenLabel = (ts: number): string =>
   new Date(ts).toLocaleString(undefined, { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });

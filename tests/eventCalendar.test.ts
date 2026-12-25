@@ -66,3 +66,16 @@ test('Wochenwechsel erscheint als Termin, vergangener nicht', () => {
   assert.deepEqual(e.map((x) => [x.id, x.status, x.at]), [['week', 'upcoming', NOW + 4 * H]]);
   assert.deepEqual(buildCalendar({ ...base(), nextWeekAt: NOW }), []);
 });
+
+test('Glutregen: läuft bis zum Ende, danach steht der nächste im Kalender', () => {
+  const rain = { startsAt: NOW - H / 2, endsAt: NOW + H / 2, nextStartsAt: NOW + 6 * H };
+  const at = (nowMs: number) => buildCalendar({ ...base(), nowMs, fireRain: rain }).map((x) => [x.id, x.title, x.status, x.at]);
+  assert.deepEqual(at(NOW), [['fire_rain', 'Glutregen läuft', 'live', rain.endsAt]]);
+  assert.deepEqual(at(rain.endsAt), [['fire_rain', 'Nächster Glutregen', 'upcoming', rain.nextStartsAt]]);
+  // Zeiten sind veraltet, bis der Server den neuen Regen meldet
+  assert.deepEqual(at(rain.nextStartsAt), []);
+});
+
+test('Glutregen: ohne Angabe vom Server (abgeschaltet) kein Termin', () => {
+  assert.deepEqual(buildCalendar({ ...base(), fireRain: null }), []);
+});

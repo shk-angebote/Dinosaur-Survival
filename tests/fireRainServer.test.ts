@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fireRainView, sanitizeFireRain } from '../src/server/fireRain.ts';
+import { fireRainStartMessage, fireRainView, sanitizeFireRain } from '../src/server/fireRain.ts';
 import { PersistentWorldStore } from '../src/server/worldStore.ts';
 import { SqliteWorldPersistence } from '../src/server/sqlitePersistence.ts';
 import { FileWorldPersistence } from '../src/server/worldPersistence.ts';
+import { tm } from '../src/shared/mailI18n.ts';
 import { isNoSpawnSpot } from '../src/shared/worldDinos.ts';
 import { isPointOpen, zoneAt } from '../src/shared/worldZones.ts';
 
@@ -252,11 +253,25 @@ test('Für den Browser: Zeiten und Brocken in einem Paket', () => {
   assert.deepEqual(view, { active: true, startsAt: NOON, endsAt: NOON + HOUR, nextStartsAt: EVENING, chunks: store.fireRain.chunks });
 });
 
+test('Startmeldung: zählt nur freie Brocken und ist in alle Sprachen übersetzt', () => {
+  const store = newStore();
+  store.settleFireRainWorld(NOON);
+  const n = store.fireRain.chunks.length;
+  store.fireRain.chunks[0].takenUntil = NOON + 5 * MIN; // noch vom Regen davor unterwegs
+  const text = fireRainStartMessage(store.fireRain);
+  assert.equal(text, `☄️ Glutregen! ${n - 1} Glutbrocken liegen 60 Minuten lang auf der Weltkarte. Jeder darf bis zu 3 holen.`);
+  for (const lang of ['en', 'tr', 'fr', 'pl', 'nl', 'ko', 'zh'] as const) {
+    const other = tm(text, lang);
+    assert.notEqual(other, text, lang);
+    for (const number of [n - 1, 60, 3]) assert.match(other, new RegExp(`(?<!\\d)${number}(?!\\d)`), `${lang}: ${other}`);
+  }
+});
+
 test('server.ts benutzt den Glutregen an allen nötigen Stellen', () => {
   const src = readFileSync(new URL('../server.ts', import.meta.url), 'utf8');
   const uses = (what: string, code: RegExp) => assert.match(src, code, what);
   uses('Abgleich alle 3 Sekunden und vor jedem Befehl', /function settleDinosAndBroadcast\(nowMs: number\) \{\s+const newRain = worldStore\.settleFireRainWorld\(nowMs\) && fireRainPayload\(nowMs\);/);
-  uses('Neuer Regen geht an alle', /if \(newRain\) broadcast\(\{ type: 'world:fire_rain', payload: newRain \}\);/);
+  uses('Neuer Regen geht an alle, mit Meldung', /if \(newRain\) \{\s+broadcast\(\{ type: 'world:fire_rain', payload: newRain \}\);\s+publishServerEvent\(fireRainStartMessage\(newRain\), 'world', nowMs\);\s+\}/);
   uses('Weltstand', /\.\.\.bossPayload\(nowMs\),\s+fireRain: fireRainPayload\(nowMs\),/);
   uses('Marschzeit und Nebel-Prüfung kennen den Brocken', /type === 'gather_start' \? worldStore\.nodeWorld\[[^\]]+\] \?\? fireChunkById\(body\.targetId\)/);
   uses('Befehle kennen den Regen', /reserved: troopReservation\(identity\.uid\),\s+fireRain: worldStore\.fireRain,/);

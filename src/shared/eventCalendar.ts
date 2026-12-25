@@ -1,11 +1,12 @@
 /**
  * Eventkalender: sammelt die nächsten Termine des Spiels für die Anzeige im Events-Fenster.
  *
- * Reine Rechnung aus vorhandenen Regeln (Vulkan-Zeitplan, Boss-Freischaltung, Dodo-Jagd, Marktplatz-Reset).
+ * Reine Rechnung aus vorhandenen Regeln (Vulkan-Zeitplan, Boss-Freischaltung, Dodo-Jagd, Marktplatz-Reset, Glutregen).
  * Es wird nichts gespeichert, und es ändert sich nichts am Spielablauf.
  */
+import type { FireRainWindow } from './fireRain.ts';
 
-export type CalendarKind = 'volcano' | 'boss' | 'market' | 'dodo' | 'week';
+export type CalendarKind = 'volcano' | 'boss' | 'market' | 'dodo' | 'week' | 'fire_rain';
 
 export interface CalendarInput {
   nowMs: number;
@@ -17,6 +18,8 @@ export interface CalendarInput {
   nextMarketResetAt: number | null;
   /** Beginn der nächsten Woche (neue Wochenziele), optional. */
   nextWeekAt?: number | null;
+  /** Glutregen: Zeiten vom Server. Fehlt, wenn er abgeschaltet ist. */
+  fireRain?: Pick<FireRainWindow, 'startsAt' | 'endsAt' | 'nextStartsAt'> | null;
   /** Dodo-Jagd der eigenen Allianz: Phase und Restzeit. null = keine Allianz. */
   dodo: { phase: 'no_nest' | 'ready' | 'active' | 'cooldown'; remainingMs: number } | null;
 }
@@ -44,6 +47,15 @@ export function buildCalendar(input: CalendarInput): CalendarEntry[] {
       out.push({ id: 'volcano', kind: 'volcano', title: 'Vulkan-Kampf läuft', status: 'live', at: v.battleEndsAt });
     } else if (v.nextBattleStartAt > nowMs) {
       out.push({ id: 'volcano', kind: 'volcano', title: 'Nächster Vulkan-Kampf', status: 'upcoming', at: v.nextBattleStartAt });
+    }
+  }
+
+  const rain = input.fireRain;
+  if (rain) {
+    if (nowMs >= rain.startsAt && nowMs < rain.endsAt) {
+      out.push({ id: 'fire_rain', kind: 'fire_rain', title: 'Glutregen läuft', status: 'live', at: rain.endsAt });
+    } else if (rain.nextStartsAt > nowMs) {
+      out.push({ id: 'fire_rain', kind: 'fire_rain', title: 'Nächster Glutregen', status: 'upcoming', at: rain.nextStartsAt });
     }
   }
 

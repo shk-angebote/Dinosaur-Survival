@@ -85,6 +85,10 @@ export function settleFireRain(
 export const fireRainView = (state: FireRainState, window: FireRainWindow | null): FireRainDTO | undefined =>
   window ? { ...window, chunks: state.chunks } : undefined;
 
+/** Meldung für „Server Ereignisse“ zum Beginn eines Regens. */
+export const fireRainStartMessage = (rain: Pick<FireRainState, 'chunks'>): string =>
+  `☄️ Glutregen! ${rain.chunks.filter((c) => !c.takenUntil).length} Glutbrocken liegen ${FIRE_RAIN.durationMs / 60_000} Minuten lang auf der Weltkarte. Jeder darf bis zu ${FIRE_RAIN.chunksPerPlayerAndRain} holen.`;
+
 /**
  * Schickt einen Trupp zu einem Brocken. Wer zuerst losschickt, hat ihn sicher: Beute und alle Zeiten stehen sofort im Buch,
  * deshalb geht der Trupp auch dann nicht leer aus, wenn der Regen vorher endet. Abgeholt wird mit `gather_collect`.

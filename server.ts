@@ -168,7 +168,7 @@ import { canSettleDodo, settleDodo, canStartDodo, dodoActive, dodoJoinCheck, dod
 import { getMaxMarchQueuesForBonfire } from './src/shared/gameEngine.ts';
 import { checkTeleportTarget, relocateFromFog, settlementPosition } from './src/server/settlementPlacement.ts';
 import { bossRallyTarget, cancelLoneRallies, resolveBossRallies, visibleBosses } from './src/server/bossWorld.ts';
-import { fireRainView } from './src/server/fireRain.ts';
+import { fireRainStartMessage, fireRainView } from './src/server/fireRain.ts';
 import { onTimeParticipants } from './src/shared/rallyJoin.ts';
 import { assaultNest, nestReservation, refillNest } from './src/server/nests.ts';
 import { SWARM_INTERVAL_MS, swarmStrike, tickSwarms } from './src/server/swarms.ts';
@@ -549,7 +549,10 @@ async function startServer() {
 
   function settleDinosAndBroadcast(nowMs: number) {
     const newRain = worldStore.settleFireRainWorld(nowMs) && fireRainPayload(nowMs);
-    if (newRain) broadcast({ type: 'world:fire_rain', payload: newRain });
+    if (newRain) {
+      broadcast({ type: 'world:fire_rain', payload: newRain });
+      publishServerEvent(fireRainStartMessage(newRain), 'world', nowMs);
+    }
     for (const d of worldStore.settleDinoWorld(nowMs)) broadcast({ type: 'world:spawn_update', payload: dinoToSpawn(d) });
     const nodes = worldStore.settleNodeWorld(nowMs);
     for (const x of nodes) {

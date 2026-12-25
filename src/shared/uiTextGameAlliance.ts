@@ -147,6 +147,8 @@ Die nächsten Termine auf einen Blick. Zeiten in deiner Ortszeit.|The next dates
 Keine Termine bekannt.|No dates known.|Bilinen tarih yok.|Aucune date connue.|Brak znanych terminów.|Geen data bekend.|알려진 일정이 없습니다.|暂无已知日程。
 Vulkan-Kampf läuft|Volcano battle running|Yanardağ savaşı sürüyor|Bataille du volcan en cours|Bitwa o wulkan trwa|Vulkaangevecht bezig|화산 전투 진행 중|火山之战进行中
 Nächster Vulkan-Kampf|Next volcano battle|Sonraki yanardağ savaşı|Prochaine bataille du volcan|Następna bitwa o wulkan|Volgend vulkaangevecht|다음 화산 전투|下一次火山之战
+Glutregen läuft|Ember rain running|Kor yağmuru sürüyor|Pluie de braises en cours|Deszcz żaru trwa|Gloedregen bezig|불씨 비 진행 중|余烬雨进行中
+Nächster Glutregen|Next ember rain|Sonraki kor yağmuru|Prochaine pluie de braises|Następny deszcz żaru|Volgende gloedregen|다음 불씨 비|下一次余烬雨
 Neue Boss-Dinos erscheinen|New boss dinos appear|Yeni boss dinozorlar beliriyor|De nouveaux dinos boss apparaissent|Pojawiają się nowe bossy-dinozaury|Nieuwe baasdino's verschijnen|새로운 보스 공룡 등장|新的首领恐龙出现
 Marktplatz-Reset (Ausdauer)|Market reset (stamina)|Pazar sıfırlama (dayanıklılık)|Réinitialisation du marché (endurance)|Reset targu (wytrzymałość)|Marktreset (uithoudingsvermogen)|시장 초기화 (스태미나)|市场重置（体力）
 Dodo-Jagd wieder möglich|Dodo hunt possible again|Dodo avı tekrar mümkün|Chasse aux dodos de nouveau possible|Polowanie na dodo znów możliwe|Dodojacht weer mogelijk|도도 사냥 다시 가능|渡渡鸟狩猎再次可用
