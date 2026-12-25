@@ -8,6 +8,11 @@
   translate: 0 -60px;
 }
 
+/* Dorf: Meldungen (Bau fertig, Trupp zurück) stehen unter dem Kasten „Nächstes Ziel“, nicht dahinter */
+body:has(.mission-bar) .village-notify-bar {
+  top: 88px;
+}
+
 /* Weltkarte: beim Teleportieren und in Sammel-Fenstern kein Online-Knopf davor */
 /* (Der Online-Knopf liegt außerhalb des Spielrahmens, deshalb hier "body".) */
 body:has(.wm-node-info-popup.visible, .wm-teleport-bar.visible, .wm-empty-tile-bar.visible) .mp-hub-fab {

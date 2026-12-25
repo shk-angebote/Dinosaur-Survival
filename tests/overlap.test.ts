@@ -18,3 +18,10 @@ test('Der Online-Knopf verdeckt keine Leisten und keine letzte Heldenkarte', () 
   assert.match(css(), /\.wm-teleport-bar\.visible[^{]*\.mp-hub-fab \{ display: none/);
   assert.match(css(), /:has\(\.mp-hub-fab\) :is\(\.tab-scroll, \.hl-scroll-body\) \{ padding-bottom: \d+px/);
 });
+
+test('Dorf-Meldungen stehen unter dem Kasten „Nächstes Ziel“, nicht dahinter', () => {
+  const [, top] = css().match(/body:has\(\.mission-bar\) \.village-notify-bar \{ top: (\d+)px/) ?? [];
+  // Der Kasten endet mit zwei Zeilen Text 80 px unter dem oberen Rand des Dorfs
+  assert.ok(Number(top) >= 84, `top: ${top}`);
+  assert.match(read('src/components/MissionBar.tsx'), /className="mission-bar /);
+});
