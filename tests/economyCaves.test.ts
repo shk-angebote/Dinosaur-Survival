@@ -365,6 +365,7 @@ test('Befehl: Der Server entscheidet mit seinen eigenen Angaben und meldet, was 
   };
   const start = { type: 'delve_start', expeditionId: 'd1', targetId: 'cave_west', depth: 5, itemIds: ['rexar'], huntTroops: { slinger: 300 }, travelSec: 50 };
   assert.equal(run(start, NOON, {}).code, 'no_cave', 'ohne Angaben des Servers geht nichts');
+  assert.equal(run(start, NOON, { cave: x.access(), reserved: { heroIds: ['rexar'], troops: men(0) } }).code, 'invalid_heroes', 'der Held steckt in einer Rallye');
   const sent = run(start, NOON);
   assert.equal(sent.ok, true, sent.error);
   assert.deepEqual([sent.world.delves[0].reached, sent.world.delves[0].victory], [5, true]);
