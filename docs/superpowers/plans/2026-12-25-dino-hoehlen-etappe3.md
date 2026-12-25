@@ -35,27 +35,34 @@
 
 ### Task 1: Regeln `src/shared/dinoCaves.ts` (Test `tests/dinoCaves.test.ts`)
 **Produces:** `DELVE { chamberMs, failLoss, … }`; `CHAMBER_COUNT`; `chamberAt(n) → { species, level, treasure }`; `chamberPower(n, easy?)`; `chamberLoot(caveId, n)`; `delveLoot(caveId, from, to)`; `delveChance(ratio)`; `planDelve({ from, to, troops, powerOf(troops, species), lossFactor, easy? }): DelveStep[]` mit `DelveStep { chamber, power, squadPower, chance, standing }` (`standing` = Soldaten, die nach einem Sieg noch stehen); `ChamberProgress { fight, cleared }`; `clearedChambers(progress, caveId, fight): number`.
-- [ ] Tests: Stärken und Arten aus der Tabelle des Entwurfs, Stufen im erlaubten Bereich der Art; Beute je Kammer und die Wochensummen bis Kammer 3, 6, 8 und 10; jeder Gegenstand ist im Rucksack bekannt; Chance an den Rändern (0,5 / 0,75 / 1); die sechs Beispiel-Trupps (sicher bis, Chance auf die nächste); das Beispiel im Fenster (Kammer 6 und 7, etwa 1.190 Verwundete); Verwundete fehlen in der nächsten Kammer, Helden nicht; Schildwall; leichter Testmodus; Stand einer anderen Woche zählt 0.
-- [ ] Fehlschlag prüfen, umsetzen, grün, Commit.
+- [x] Tests: Stärken und Arten aus der Tabelle des Entwurfs, Stufen im erlaubten Bereich der Art; Beute je Kammer und die Wochensummen bis Kammer 3, 6, 8 und 10; jeder Gegenstand ist im Rucksack bekannt; Chance an den Rändern (0,5 / 0,75 / 1); die sechs Beispiel-Trupps (sicher bis, Chance auf die nächste); das Beispiel im Fenster (Kammer 6 und 7, etwa 1.190 Verwundete); Verwundete fehlen in der nächsten Kammer, Helden nicht; Schildwall; leichter Testmodus; Stand einer anderen Woche zählt 0.
+- [x] Fehlschlag prüfen, umsetzen, grün, Commit.
 
 ### Task 2: Wochenstand und Zugang `src/server/economyCaves.ts` (Test `tests/economyCaves.test.ts`)
 **Files:** dazu `src/shared/apiTypes.ts` (`DelveJobDTO`, `WorldStateDTO.delves`, `.chambers`, `CavesDTO.week`, `.easy`), `src/server/economyHunt.ts` (`sanitizeWorld`), `src/server/caves.ts` (`cavesView`), `src/server/caveAttacks.ts` (`CaveContext.easy`), `src/server/worldStore.ts`.
-**Produces:** `CaveAccess = { ok: true; caveId; fight; easy } | { ok: false; code; error }`; `caveAccess(cc, uid, caveId): CaveAccess`; `openCaves(cc, uid): string[]`; `cleanDelves(raw): DelveJobDTO[]`; `cleanChambers(raw)`. Codes: `no_cave`, `locked`, `cave_closed`, `not_owner`, `joined_late`.
-- [ ] Tests: jeder Code; Mitglied beim Kampfende; später beigetreten; ausgetreten; wieder eingetreten; Allianz aufgelöst; Kampf läuft; Höhle ohne Besitzer; nächste Woche; Gast wird Konto; Laden mit laufendem Zug, alten und kaputten Werten; Ansicht nennt Woche und Testmodus, aber keine Mitglieder.
-- [ ] Fehlschlag prüfen, umsetzen, grün, Commit.
+**Produces:** `CaveAccess = { ok: true; caveId; fight; easy } | { ok: false; code; error }`; `caveAccess(cc, uid, caveId): CaveAccess`; `openCaves(cc, uid): string[]`; `cleanCaveState(delves, chambers)` für `sanitizeWorld`. Codes: `no_cave`, `locked`, `cave_closed`, `not_owner`, `joined_late`.
+- [x] Tests: jeder Code; Mitglied beim Kampfende; später beigetreten; ausgetreten; wieder eingetreten; Allianz aufgelöst; Kampf läuft; Höhle ohne Besitzer; nächste Woche; Gast wird Konto; Laden mit laufendem Zug, alten und kaputten Werten; Ansicht nennt Woche und Testmodus, aber keine Mitglieder.
+- [x] Fehlschlag prüfen, umsetzen, grün, Commit.
 
 ### Task 3: Losschicken und Heimholen (Test `tests/economyCaves.test.ts`, `tests/marchBoost.test.ts`)
 **Files:** `src/server/economyCaves.ts`, `src/server/economyGather.ts` (`awayHeroes`, `awayTroops`, `marchCount`; `prepareHuntSquad` aus `startHunt` herausgezogen, von Jagd und Höhle benutzt), `src/server/economyHunt.ts`, `src/server/marchBoost.ts` (`boostDelve`), `src/server/economyCommands.ts`, `src/shared/apiTypes.ts`.
-**Produces:** `startDelve(ledger, access, { marchId, depth, heroIds, troops, travelSec }, nowMs, rand, reserved?)`; `collectDelve(ledger, marchId, nowMs)`; Befehle `delve_start` (Tiefe in `depth`, Marsch-Kennung in `expeditionId`, Höhle in `targetId`, Helden in `itemIds`, Soldaten in `huntTroops`) und `delve_collect` (`expeditionId`), Antwort `delveCollected: DelveJobDTO`; `CommandContext.cave?: CaveAccess`. Codes: `duplicate`, `cave_busy`, `all_cleared`, `invalid_depth`, `no_delve`, `not_ready`, sonst wie bei der Jagd.
-- [ ] Tests: Sieg über mehrere Kammern, Scheitern in der ersten und in einer späteren, Zeiten, Beute und Fortschritt erst beim Heimholen, Weitermachen, alle 10, Verwundete genau einmal (Modus `infirmary`), jede Ablehnung ohne Kosten, jede Zeile aus „Review Focus“, Marsch-Tempo hin, drinnen und zurück, Wochenziele unverändert.
-- [ ] Fehlschlag prüfen, umsetzen, grün, Commit.
+**Produces:** `startDelve(ledger, access, { marchId, depth, heroIds, troops, travelSec }, nowMs, rand, reserved?)`; `collectDelve(ledger, marchId, nowMs)`; Befehle `delve_start` (Tiefe in `depth`, Marsch-Kennung in `expeditionId`, Höhle in `targetId`, Helden in `itemIds`, Soldaten in `huntTroops`) und `delve_collect` (`expeditionId`), Antwort `delveCollected: DelveJobDTO & { items }`; `CommandContext.cave?: CaveAccess`. Codes: `duplicate`, `cave_busy`, `all_cleared`, `invalid_depth`, `no_delve`, `not_ready`, sonst wie bei der Jagd.
+- [x] Tests: Sieg über mehrere Kammern, Scheitern in der ersten und in einer späteren, Zeiten, Beute und Fortschritt erst beim Heimholen, Weitermachen, alle 10, Verwundete genau einmal (Modus `infirmary`), jede Ablehnung ohne Kosten, jede Zeile aus „Review Focus“, Marsch-Tempo hin, drinnen und zurück, Wochenziele unverändert.
+- [x] Fehlschlag prüfen, umsetzen, grün, Commit.
 
 ### Task 4: Anschluss (Test `tests/caveServer.test.ts`)
 **Files:** `server.ts` (Befehlsliste, `depth`, vor dem Losschicken `settleCavesAndBroadcast`, Marschzeit, `openCaves` in `GET /world/pvp`), `src/game/gameRuntime.js` (Verwundete aus der Höhle zählen nicht als Vulkan-Verwundete), `src/shared/uiTextCaves.ts`.
-- [ ] Tests zuerst: Stellen in `server.ts` und `gameRuntime.js`; jede neue Ablehnung in 8 Sprachen.
-- [ ] Umsetzen, grün, Commit.
+- [x] Tests zuerst: Stellen in `server.ts` und `gameRuntime.js`; jede neue Ablehnung in 8 Sprachen.
+- [x] Umsetzen, grün, Commit.
 
 ### Task 5: Gegenprobe, Probelauf, Abschluss
-- [ ] Absichtliche Fehler in Regeln, Zugang, Losschicken und Heimholen: Jeder muss einen Test umwerfen.
-- [ ] Probelauf an einem echten Server mit eigenem Datenordner: Höhle gewinnen, Kampfende, Fremder und Spätzugang abgelehnt, Zug mit Sieg, Neustart während des Zugs, Heimholen, tiefer weiter, Scheitern, Verwundete im Krankenzelt.
-- [ ] `npm run lint`, `npm test`, `npm run build`, `docs/api.md`, Entwurf auf „Etappe 3 fertig“, letzte Selbstprüfung des ganzen Unterschieds, Commit. Kein Push.
+- [x] Absichtliche Fehler in Regeln, Zugang, Losschicken und Heimholen: Jeder muss einen Test umwerfen.
+- [x] Probelauf an einem echten Server mit eigenem Datenordner: Höhle gewinnen, Kampfende, Fremder und Spätzugang abgelehnt, Zug mit Sieg, Neustart während des Zugs, Heimholen, tiefer weiter, Scheitern, Verwundete im Krankenzelt. Dazu ein zweiter mit den Testschaltern `CAVE_BATTLE=now` und `DINO_CAVES=off`.
+- [x] `npm run lint`, `npm test`, `npm run build`, `docs/api.md`, Entwurf auf „Etappe 3 fertig“, letzte Selbstprüfung des ganzen Unterschieds, Commit. Kein Push.
+
+## Für Etappe 4 gemerkt
+- Vorschau mit `planDelve`, dabei `caves.easy` und den eigenen Stand (`clearedChambers(world.chambers, Höhle, caves.week)`) beachten.
+- `GET /world/pvp` neu holen, wenn sich ein Besitzer oder die eigene Allianz ändert, sonst stimmt `openCaves` nicht mehr.
+- Helden und Soldaten aus `world.delves` als unterwegs zählen, wie `garrisonsOf` in `worldHuntAndCombat.js`.
+- Heimholen von selbst ab `returnAt`, wie bei Jagd und Sammeln. Der Auftrag kennt das Ergebnis schon beim Losschicken: Das Spiel verrät es erst bei der Rückkehr.
+- Rückkehr-Meldung: „Dino-Höhle West: Kammer 8 geräumt. 4 PvP-Malerei, 6 PvE-Malerei, 590 Verwundete.“ oder „Dino-Höhle West: Kammer 8 war zu stark. Ohne Beute zurück, 750 Verwundete.“
