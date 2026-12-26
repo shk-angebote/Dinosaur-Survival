@@ -5040,6 +5040,7 @@ async function startServer() {
             heroBase: s.heroBase,
             auraPct: s.auraPct,
             leadAuraPct: s.leadAuraPct,
+            vipPct: s.vipPct,
           };
         })()
       : {};

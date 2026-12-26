@@ -1,0 +1,12 @@
+{
+  "version": "0.12.1",
+  "kind": "hotfix",
+  "date": "2026-12-26",
+  "title": "Hotfix: Stärkere Boss-Dinos mit mehr Beute",
+  "points": [
+    "Balance: Boss-Dinos sind jetzt so stark, wie es ihre Stufe verspricht, vom Alpha-Raptor-Rudel (Stufe 10, rund 367.000 Kampfkraft) bis zum Urzeit-Titan Tyrannosaurus (Stufe 30, rund 5,1 Millionen). Sie sind Gegner für die ganze Allianz.",
+    "Balance: Dafür gibt es viel mehr Beute, zusammen 45.000 bis 405.000 Rohstoffe je Boss. Sie wird nach der Stärke der Trupps aufgeteilt.",
+    "Fix: Das Rallye-Fenster zeigt jetzt die Stärke, mit der wirklich gekämpft wird. Bisher fehlten die eigenen Helden und die Fähigkeiten aller Helden.",
+    "Fix: Auch bei Rallyes gegen Vulkan, Dinonester und Dino-Höhlen zählen die Helden in der Anzeige jetzt mit."
+  ]
+}

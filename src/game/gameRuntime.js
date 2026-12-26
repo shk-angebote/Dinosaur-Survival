@@ -11,7 +11,7 @@ import { barracksTabs, upgradeSources } from './barracksView';
 import { createMarketTrade } from './marketTrade';
 import { isTradeUnlocked } from './tradeView';
 import { activeBonuses, recommendResearch, treeLayout } from './researchView';
-import { RESEARCH_GREAT, RESEARCH_LINES, BASE_RESEARCH_IDS, researchBonus, researchLevel, researchTreeOf, combatFactors, lossFactor } from '../shared/researchTree';
+import { RESEARCH_GREAT, RESEARCH_LINES, BASE_RESEARCH_IDS, researchBonus, researchLevel, researchTreeOf, lossFactor } from '../shared/researchTree';
 import { RESEARCH_TREE_IDS, researchText } from '../shared/i18nResearch';
 import { gameNow } from './gameClock';
 import { clampMapCenter } from '../worldCameraBounds';
@@ -21,6 +21,7 @@ import { isSettlementActionAvailable } from '../shared/settlementActions';
 import { advancePvpMarch, pvpBattleJustEnded, syncPvpMarches } from '../shared/pvpMarches.ts';
 import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules';
 import { rallyTroopDelta } from '../shared/rallyReturn';
+import { averageUnitPower } from '../shared/rallyPower';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
 import { DODO_NEST_MAX_LEVEL, checkDodoNestPlacement } from '../shared/dodoNest.ts';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
@@ -28852,29 +28853,18 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         inRider += Math.max(0, Math.floor(Number(entry.dinorider || 0)));
       }
       const vipPowerPct = typeof getVipBonuses === "function" ? getTroopBonusPct() : 0;
-      const calcUnitPower = (tk, fallback) => {
-        const owned = Math.max(0, Math.floor(Number(state?.troops?.[tk] || 0)));
-        if (owned > 0 && typeof getTroopTotalPowerForType === "function") {
-          const total = getTroopTotalPowerForType(tk);
-          const raw = total / (1 + vipPowerPct / 100);
-          return Math.max(1, Math.round(raw / owned));
-        }
-        return Number(TROOP_DEFS?.[tk]?.powerPerUnit || fallback);
-      };
-      const factors = combatFactors(state?.completedTechs);
       return {
         available: { slinger: availSlinger, rider: availRider, clubber: availClubman },
         inRally: { slinger: inSlinger, rider: inRider, clubber: inClubman },
-        unitPower: {
-          slinger: Math.round(calcUnitPower("slinger", 10) * factors.slinger),
-          rider: Math.round(calcUnitPower("dinorider", 22) * factors.dinorider),
-          clubber: Math.round(calcUnitPower("clubman", 12) * factors.clubman)
-        },
+        unitPower: averageUnitPower(state?.troops ? ensureTroopTiers() : undefined, state?.completedTechs),
         vipPowerPct,
         // Grenzen für Rallyes (Forschung Siedlung); der Server prüft sie erneut
         // Für die Heldenauswahl: freie Helden (stärkste zuerst); die Marschgröße ergibt sich aus der Wahl
         heroes: HEROES_LIST.filter((h) => state?.heroes?.[h.id]?.unlocked && !getDeployedHeroIds().has(h.id))
-          .map((h) => ({ id: h.id, name: h.name, power: getHeroPower(h, state.heroes[h.id]) }))
+          .map((h) => {
+            ensureHeroSkills(state.heroes[h.id]);
+            return { id: h.id, name: h.name, power: getHeroPower(h, state.heroes[h.id]) };
+          })
           .sort((a, b) => b.power - a.power),
         heroState: state?.heroes || {},
         completedTechs: [...(state?.completedTechs || [])],

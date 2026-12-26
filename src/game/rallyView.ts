@@ -1,8 +1,36 @@
 /** Was das Rallye-Fenster zum Ausgang sagt. Reine Funktionen. */
+import type { RallyTroopSnapshot } from './gameRuntime';
 import { isCaveId } from '../shared/caveSpots.ts';
 import { t } from '../shared/i18n.ts';
-import type { RallyDTO, RallyParticipantDTO, RallyTargetDTO } from '../shared/rallyEngine.ts';
-import { isLateJoiner, settledAtBattle } from '../shared/rallyJoin.ts';
+import { sumRallyTroops, type RallyDTO, type RallyParticipantDTO, type RallyTargetDTO, type RallyTroopsDTO } from '../shared/rallyEngine.ts';
+import { rallyCombatPower, rallyHeroInfo, rallySkillPct } from '../shared/rallyHeroes.ts';
+import { isLateJoiner, onTimeParticipants, settledAtBattle } from '../shared/rallyJoin.ts';
+import { fortressUnitPower, isFortress, rallySquadPower } from '../shared/rallyPower.ts';
+
+type SquadSnapshot = Pick<RallyTroopSnapshot, 'unitPower' | 'vipPowerPct' | 'heroes' | 'heroState' | 'completedTechs'>;
+const ME = 'ich';
+
+/** Kraft je Soldat gegen dieses Ziel. */
+export const squadUnitPower = (target: RallyTargetDTO, snap: SquadSnapshot): RallyTroopsDTO =>
+  isFortress(target) ? fortressUnitPower(snap.completedTechs) : snap.unitPower;
+
+/** Der eigene Trupp, so wie ihn der Server nach dem Losschicken in die Rallye schreibt. */
+export function previewSquad(target: RallyTargetDTO, troops: RallyTroopsDTO, heroIds: string[], snap: SquadSnapshot): RallyParticipantDTO {
+  const info = rallyHeroInfo(heroIds, snap.heroState, undefined, snap.completedTechs, isFortress(target) ? 'pvp' : 'pve',
+    (id) => snap.heroes.find((h) => h.id === id)?.power ?? 0);
+  const power = rallySquadPower(target, troops, { unitPower: snap.unitPower, heroBase: info.heroBase, vipPct: snap.vipPowerPct, completed: snap.completedTechs });
+  return { playerId: ME, name: '', troops, totalTroops: sumRallyTroops(troops), power, joinedAt: 0, claimed: false, vipPct: snap.vipPowerPct, ...info };
+}
+
+/** Kampfkraft und Fähigkeiten-Bonus, wenn der eigene Trupp mitzieht; ohne `rally` ist er der Starter. */
+export function projectedRally(target: RallyTargetDTO, rally: RallyDTO | null | undefined, own: RallyParticipantDTO): { power: number; skillPct: number } {
+  const list = rally ? [...onTimeParticipants(rally), own] : [own];
+  const leaderId = rally ? rally.leaderId : own.playerId;
+  return { power: rallyCombatPower(list, leaderId, isFortress(target)), skillPct: rallySkillPct(list, leaderId) };
+}
+
+/** Kampfkraft einer laufenden Rallye mit allen, die rechtzeitig ankommen. */
+export const rallyPowerNow = (rally: RallyDTO): number => rallyCombatPower(onTimeParticipants(rally), rally.leaderId, isFortress(rally.target));
 
 /** Warum es keinen Kampf gab. Bei einer Dino-Höhle kommen mehrere Gründe in Frage, der Server nennt ihn im Bericht. */
 export function noFightText(target: Pick<RallyTargetDTO, 'targetId' | 'type'>): string {

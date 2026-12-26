@@ -1,18 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
+import { previewSquad, projectedRally, squadUnitPower } from '../game/rallyView';
 import bridge from '../multiplayerBridge';
 import { bossMarchMs } from '../shared/bossRules';
 import { isCaveId } from '../shared/caveSpots';
 import { useI18n } from '../shared/i18n';
 import { tm } from '../shared/mailI18n';
 import { formatRallyCountdown } from '../shared/rallyEngine';
-import { onTimeParticipants } from '../shared/rallyJoin';
 import { MAX_SQUAD_HEROES } from '../shared/combatPower';
 import { marchCapacity } from '../shared/marchSize';
 import {
   computeRallyTargetMatchup,
-  computeRallyTroopPower,
   RALLY_GATHER_PRESETS,
   RALLY_TROOP_KEYS,
   RALLY_TROOP_META,
@@ -116,18 +115,10 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
   const matchup = useMemo(() => {
     if (!target) return null;
     return computeRallyTargetMatchup(target, troops, {
-      unitPower: troopSnapshot.unitPower,
+      unitPower: squadUnitPower(target, troopSnapshot),
       bonusPct: troopSnapshot.vipPowerPct,
     });
-  }, [target, troops, troopSnapshot.unitPower, troopSnapshot.vipPowerPct]);
-
-  const selectedPower = useMemo(() => {
-    if (matchup) return matchup.totalSelectedEffectivePower;
-    return computeRallyTroopPower(troops, {
-      unitPower: troopSnapshot.unitPower,
-      bonusPct: troopSnapshot.vipPowerPct,
-    });
-  }, [matchup, troops, troopSnapshot.unitPower, troopSnapshot.vipPowerPct]);
+  }, [target, troops, troopSnapshot]);
 
   if (!open || !target || !matchup) return null;
 
@@ -204,11 +195,10 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
   const village = bridge.getWorldData().settlements.find((s) => s.uid === bridge.getSession().uid);
   const marchMs = bossMarchMs(village, target) / troopSnapshot.marchSpeed;
 
-  const projectedPower =
-    mode === 'join' && rally
-      ? onTimeParticipants(rally).reduce((s, p) => s + p.power, 0) + selectedPower
-      : selectedPower;
-  const powerRatio = projectedPower / Math.max(1, target.power);
+  // Dieselbe Rechnung wie im Kampf, mit Helden und ihren Fähigkeiten
+  const own = previewSquad(target, troops, heroIds, troopSnapshot);
+  const projected = projectedRally(target, mode === 'join' ? rally : null, own);
+  const powerRatio = projected.power / Math.max(1, target.power);
 
   return createPortal(
     <div
@@ -604,12 +594,15 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                 Deine Entsendungs-Kampfkraft (inkl. +{matchup.totalSelectedBonusPower.toLocaleString('de-DE')} Bonus-KK / +{matchup.effectiveBonusPct}%)
               </span>
               <span className="font-mono text-sm font-bold text-amber-300 tabular-nums">
-                {selectedPower.toLocaleString('de-DE')} KK
+                {own.power.toLocaleString('de-DE')} KK
               </span>
             </div>
             {!reinforce && <div className="mt-1 flex items-center justify-between gap-2 text-xs">
               <span className="text-stone-400">
                 Gesamte Rally-KK vs. Ziel
+                {projected.skillPct > 0 && (
+                  <span className="text-emerald-300"> · {tm('Rally-Bonus', lang)} +{Math.round(projected.skillPct * 10) / 10}%</span>
+                )}
               </span>
               <span
                 className={`font-mono font-bold tabular-nums ${
@@ -620,7 +613,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                     : 'text-rose-400'
                 }`}
               >
-                {projectedPower.toLocaleString('de-DE')} / {target.power.toLocaleString('de-DE')} (
+                {projected.power.toLocaleString('de-DE')} / {target.power.toLocaleString('de-DE')} (
                 {Math.round(powerRatio * 100)}%)
               </span>
             </div>}

@@ -5,8 +5,8 @@
  */
 
 import { isLateJoiner, participantReturnAt } from './rallyJoin.ts';
-import { rallySkillPct } from './rallyHeroes.ts';
-import { rallyAuraBonus } from './heroAura.ts';
+import { DINO_SPECIES, getDinoCombatPower } from './dinoRules.ts';
+import { rallyCombatPower } from './rallyHeroes.ts';
 import type { ResourceKey, TroopKey } from './apiTypes';
 import { getTroopDisplayMeta } from './i18n';
 
@@ -57,6 +57,8 @@ export interface RallyParticipantDTO {
   heroBase?: number;
   auraPct?: number;
   leadAuraPct?: number;
+  /** VIP-Bonus des Spielers, steckt schon in `power`. */
+  vipPct?: number;
   /** Vom Server gesetzt: die Soldaten bleiben im Dorf-Bestand und sind bis zur Abholung gebunden. */
   reserved?: boolean;
   /** Vom Server gesetzt: Anteil der Verluste nach der Forschung „Schildwall“ (0.7 = 30 % weniger). */
@@ -202,11 +204,19 @@ export const RALLY_GATHER_PRESETS: Array<{ label: string; durationMs: number; hi
   { label: '5 Min', durationMs: 5 * 60 * 1000, hint: 'Großangriff' },
 ];
 
+/** Stärke eines Bosses: die eines normalen Dinos seiner Art (`icon`) auf seiner Stufe, dieselbe Formel wie auf der Karte. */
+function bossType(boss: Omit<RallyTargetDTO, 'power' | 'hpMax' | 'hpCurrent'>): RallyTargetDTO {
+  const power = getDinoCombatPower(DINO_SPECIES.find((s) => s.id === boss.icon), boss.level);
+  return { ...boss, power, hpMax: power * 5, hpCurrent: power * 5 };
+}
+
 /**
- * Kuratierte Weltkarten-Rally-Ziele (Dino-Bosse & Urzeit-Titanen) passend zum 1200x1200-Raster.
+ * Boss-Dinos und Urzeit-Titanen der Weltkarte (nur per Allianz-Rallye).
+ * HIER ANPASSEN: `level` macht einen Boss leichter oder schwerer, `rewardResources` ist die Beute für alle zusammen.
+ * Wann und wie viele Bosse erscheinen, steht in bossRules.ts.
  */
 export const WORLD_RALLY_TARGETS: RallyTargetDTO[] = [
-  {
+  bossType({
     targetId: 'boss_alpha_raptor',
     targetName: 'Alpha-Raptor-Rudel',
     type: 'dino_boss',
@@ -214,12 +224,9 @@ export const WORLD_RALLY_TARGETS: RallyTargetDTO[] = [
     x: 412,
     y: 785,
     level: 10,
-    power: 900,
-    hpMax: 4500,
-    hpCurrent: 4500,
-    rewardResources: { meat: 1600, wood: 900, stone: 700, fur: 550 },
-  },
-  {
+    rewardResources: { meat: 16_000, wood: 14_000, stone: 10_000, fur: 5_000 },
+  }),
+  bossType({
     targetId: 'boss_obsidian_stego',
     targetName: 'Obsidian-Stegosaurus',
     type: 'dino_boss',
@@ -227,12 +234,9 @@ export const WORLD_RALLY_TARGETS: RallyTargetDTO[] = [
     x: 648,
     y: 842,
     level: 15,
-    power: 2400,
-    hpMax: 12000,
-    hpCurrent: 12000,
-    rewardResources: { meat: 3200, wood: 2100, stone: 2400, fur: 1200 },
-  },
-  {
+    rewardResources: { meat: 32_000, wood: 28_000, stone: 20_000, fur: 10_000 },
+  }),
+  bossType({
     targetId: 'boss_magma_ankylo',
     targetName: 'Magma-Ankylosaurus',
     type: 'dino_boss',
@@ -240,12 +244,9 @@ export const WORLD_RALLY_TARGETS: RallyTargetDTO[] = [
     x: 915,
     y: 342,
     level: 20,
-    power: 5800,
-    hpMax: 28000,
-    hpCurrent: 28000,
-    rewardResources: { meat: 6500, wood: 4800, stone: 6200, fur: 2800 },
-  },
-  {
+    rewardResources: { meat: 56_000, wood: 49_000, stone: 35_000, fur: 17_500 },
+  }),
+  bossType({
     targetId: 'titan_spino_caldera',
     targetName: 'Caldera-Spinosaurus',
     type: 'titan',
@@ -253,12 +254,9 @@ export const WORLD_RALLY_TARGETS: RallyTargetDTO[] = [
     x: 736,
     y: 238,
     level: 25,
-    power: 14500,
-    hpMax: 75000,
-    hpCurrent: 75000,
-    rewardResources: { meat: 15000, wood: 11000, stone: 13500, fur: 7500 },
-  },
-  {
+    rewardResources: { meat: 88_000, wood: 77_000, stone: 55_000, fur: 27_500 },
+  }),
+  bossType({
     targetId: 'titan_ash_rex',
     targetName: 'Urzeit-Titan Tyrannosaurus',
     type: 'titan',
@@ -266,11 +264,8 @@ export const WORLD_RALLY_TARGETS: RallyTargetDTO[] = [
     x: 600,
     y: 372,
     level: 30,
-    power: 36000,
-    hpMax: 180000,
-    hpCurrent: 180000,
-    rewardResources: { meat: 36000, wood: 26000, stone: 30000, fur: 18000 },
-  },
+    rewardResources: { meat: 144_000, wood: 126_000, stone: 90_000, fur: 45_000 },
+  }),
 ];
 
 export function emptyRallyTroops(): RallyTroopsDTO {
@@ -674,7 +669,7 @@ export function evaluateRallyCombat(
   });
 
   // Heldenfähigkeiten stärken die ganze Rally; die Beute teilt sich weiter nach Marschstärke
-  const boostedPower = Math.round((totalRallyPower + rallyAuraBonus(rally.participants, rally.leaderId)) * (1 + rallySkillPct(rally.participants, rally.leaderId) / 100));
+  const boostedPower = rallyCombatPower(rally.participants.map((p, i) => ({ ...p, power: normalizedPowers[i] })), rally.leaderId, false);
   const ratio = boostedPower / targetPower;
   const victory = ratio >= 1.0;
 

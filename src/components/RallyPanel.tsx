@@ -3,7 +3,7 @@ import bridge from '../multiplayerBridge';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
 import { isLateJoiner, joinerArrivesAt, onTimeParticipants } from '../shared/rallyJoin';
 import { gameNow } from '../game/gameClock';
-import { noFightText, squadFate } from '../game/rallyView';
+import { noFightText, rallyPowerNow, squadFate } from '../game/rallyView';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
 import {
   canPlayerClaimRally,
@@ -287,7 +287,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                 100,
                 Math.round((rally.currentTroopCount / Math.max(1, rally.maxTroopCapacity)) * 100)
               );
-              const totalPower = onTimeParticipants(rally).reduce((s, p) => s + p.power, 0);
+              const totalPower = rallyPowerNow(rally);
               const me = rally.participants.find((p) => p.playerId === playerId);
               const canJoin =
                 phase === 'gathering' &&

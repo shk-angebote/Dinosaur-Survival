@@ -4,7 +4,7 @@
  */
 import type { GearItemDTO } from './gearRules.ts';
 import { heroPower } from './combatPower.ts';
-import { auraPctOf } from './heroAura.ts';
+import { auraPctOf, rallyAuraBonus } from './heroAura.ts';
 import { HERO_ROSTER, type HeroStateDTO } from './heroRules.ts';
 import type { RallyParticipantDTO } from './rallyEngine.ts';
 import { combatFactors } from './researchTree.ts';
@@ -33,13 +33,15 @@ export function rallyHeroInfo(
   gear: Record<string, GearItemDTO> | undefined,
   completed: readonly string[],
   kind: RallySkillKind,
+  /** Der Browser hält die Ausrüstung direkt am Helden und gibt die fertige Kraft mit. */
+  powerOf: (heroId: string) => number = (id) => heroPower(id, heroes[id], gear),
 ): RallyHeroInfo {
   const pct = (lv: number) => Math.max(0, lv - 1) * SKILL_PCT_PER_LEVEL[kind];
   const out: RallyHeroInfo = { heroBase: 0, skillPct: 0, leadSkillPct: 0, leadHeroPower: 0, auraPct: 0, leadAuraPct: 0 };
   heroIds.forEach((id, i) => {
     const h = heroes[id];
     if (!h || !h.unlocked || !HERO_ROSTER[id]) return;
-    const power = heroPower(id, h, gear);
+    const power = powerOf(id);
     out.heroBase += power;
     for (const lv of h.skills[kind]) out.skillPct += pct(lv);
     if (i === 0) {
@@ -65,4 +67,19 @@ export function countedRallyJoiners(list: readonly RallyParticipantDTO[], leader
 export function rallySkillPct(list: readonly RallyParticipantDTO[], leaderId: string): number {
   const leader = list.find((p) => p.playerId === leaderId)?.skillPct ?? 0;
   return leader + countedRallyJoiners(list, leaderId).reduce((a, p) => a + (p.leadSkillPct ?? 0), 0);
+}
+
+/**
+ * Kampfkraft der ganzen Rallye mit den Fähigkeiten der Helden, wie sie im Kampf zählt.
+ * `fortress` (Vulkan, Nest, Höhle) entspricht `garrisonPowerOf`: Dort zählen Fähigkeiten und VIP zusammen, und jede
+ * Aura stärkt nur die eigenen Helden. Der Zuschlag des Vulkanherrschers fehlt, weil die Rallye ihn nicht kennt.
+ */
+export function rallyCombatPower(list: readonly RallyParticipantDTO[], leaderId: string, fortress: boolean): number {
+  const skills = rallySkillPct(list, leaderId);
+  if (!fortress) return Math.round((list.reduce((a, p) => a + p.power, 0) + rallyAuraBonus(list, leaderId)) * (1 + skills / 100));
+  return Math.round(list.reduce((a, p) => {
+    const vip = 100 + (p.vipPct ?? 0);
+    const aura = ((p.heroBase ?? 0) * vip * (p.auraPct ?? 0)) / 10_000;
+    return a + (p.power + aura) * (1 + skills / vip);
+  }, 0));
 }

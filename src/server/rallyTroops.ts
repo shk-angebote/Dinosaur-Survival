@@ -2,16 +2,16 @@
  * Rallye-Truppen: Der Server prüft sie gegen sein Buch und rechnet die Kampfstärke selbst. Reine Funktionen.
  * Die Soldaten bleiben im Dorf-Bestand und sind bis zur Abholung gebunden (wie bei Jagd und Vulkan).
  */
-import { combatFactors } from '../shared/researchTree.ts';
 import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
-import { computeRallyTroopPower, sanitizeRallyTroops, type RallyDTO, type RallyParticipantDTO, type RallyParticipantOutcomeDTO, type RallyTargetDTO, type RallyTroopsDTO } from '../shared/rallyEngine.ts';
-import { TROOP_RULES, TROOP_TIER_RULES, TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
+import { sanitizeRallyTroops, type RallyDTO, type RallyParticipantDTO, type RallyParticipantOutcomeDTO, type RallyTargetDTO, type RallyTroopsDTO } from '../shared/rallyEngine.ts';
+import { TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
 import { homeTroops, troopBonusPct } from './economyCombat.ts';
 import { awayHeroes, awayTroops, type Reservation } from './economyGather.ts';
 import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
-import { MAX_SQUAD_HEROES, volcanoSquadParts } from '../shared/combatPower.ts';
+import { MAX_SQUAD_HEROES } from '../shared/combatPower.ts';
 import { settledAtBattle } from '../shared/rallyJoin.ts';
 import { rallyHeroInfo, type RallyHeroInfo } from '../shared/rallyHeroes.ts';
+import { averageUnitPower, isFortress, rallySquadPower } from '../shared/rallyPower.ts';
 import { splitFallen } from './caveReports.ts';
 import { queueCasualties } from './economyTroops.ts';
 
@@ -41,25 +41,16 @@ export function mergeReservations(a: Reservation, b: Reservation): Reservation {
   return { heroIds: [...a.heroIds, ...b.heroIds], troops, ...(marches ? { marches } : {}) };
 }
 
-export type RallySquadCheck = ({ ok: true; troops: RallyTroopsDTO; power: number; heroIds: string[] } & RallyHeroInfo) | { ok: false; code: string; error: string };
+export type RallySquadCheck = ({ ok: true; troops: RallyTroopsDTO; power: number; heroIds: string[]; vipPct: number } & RallyHeroInfo) | { ok: false; code: string; error: string };
 
 export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown, reserved: Reservation, target: RallyTargetDTO, heroIdsRaw: unknown = []): RallySquadCheck {
   if (!ledger.troops) return { ok: false, code: 'no_ledger_data', error: 'Truppen sind noch nicht abgeglichen.' };
   const troops = sanitizeRallyTroops(troopsRaw as Partial<RallyTroopsDTO>);
   const home = homeTroops(ledger);
   const gone = awayTroops(ledger, reserved);
-  const unitPower: Partial<RallyTroopsDTO> = {};
-  const factors = combatFactors(ledger.inputs?.completedTechs);
   for (const t of TROOP_TYPES) {
     const key = RALLY_KEY[t];
     if (troops[key] > Math.max(0, home[t] - gone[t])) return { ok: false, code: 'invalid_troops', error: 'Mehr Soldaten als verfügbar.' };
-    // Durchschnitt über alle Stufen im Dorf, ohne VIP (wie im Browser)
-    let sum = 0;
-    for (let tier = 1; tier <= 8; tier++) {
-      const count = Math.max(0, Math.floor(Number(ledger.troops.tiers[t]?.[tier]) || 0));
-      sum += count * Math.round(TROOP_RULES[t].powerPerUnit * (TROOP_TIER_RULES[tier]?.powerMult ?? 1));
-    }
-    unitPower[key] = Math.round((home[t] > 0 ? sum / home[t] : TROOP_RULES[t].powerPerUnit) * factors[t]);
   }
   if (troops.slinger + troops.rider + troops.clubber <= 0) return { ok: false, code: 'no_squad', error: 'Mindestens 1 Einheit erforderlich.' };
   const heroIds = Array.isArray(heroIdsRaw) ? heroIdsRaw.filter((x): x is string => typeof x === 'string') : [];
@@ -71,15 +62,10 @@ export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown,
   const limit = marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id)));
   if (troops.slinger + troops.rider + troops.clubber > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
   const completed = ledger.inputs?.completedTechs ?? [];
-  const atVolcano = target.type === 'volcano';
-  const info = rallyHeroInfo(heroIds, ledger.heroes ?? {}, ledger.gear, completed, atVolcano ? 'pvp' : 'pve');
-  const vip = troopBonusPct(ledger);
-  // Am Vulkan dieselbe Rechnung wie beim Einzelangriff
-  const troopPower = atVolcano
-    ? Math.round(volcanoSquadParts([], { slinger: troops.slinger, clubman: troops.clubber, dinorider: troops.rider }, {}, undefined, completed).troopBase * (1 + vip / 100))
-    : computeRallyTroopPower(troops, { unitPower, bonusPct: vip, target });
-  const power = troopPower + Math.round(info.heroBase * (1 + vip / 100));
-  return { ok: true, troops, power, heroIds, ...info };
+  const info = rallyHeroInfo(heroIds, ledger.heroes ?? {}, ledger.gear, completed, isFortress(target) ? 'pvp' : 'pve');
+  const vipPct = troopBonusPct(ledger);
+  const power = rallySquadPower(target, troops, { unitPower: averageUnitPower(ledger.troops.tiers, completed), heroBase: info.heroBase, vipPct, completed });
+  return { ok: true, troops, power, heroIds, vipPct, ...info };
 }
 
 type Squad = Record<TroopType, number>;

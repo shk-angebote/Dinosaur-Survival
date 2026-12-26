@@ -1,4 +1,5 @@
 import type { ShopState } from '../components/OffersShopWidget';
+import type { HeroStateDTO } from '../shared/heroRules';
 export type ResourceKey = 'meat' | 'wood' | 'stone' | 'fur';
 
 export interface ResourceStock {
@@ -232,7 +233,7 @@ export interface RallyTroopSnapshot {
   unitPower: RallyTroopsDTO;
   vipPowerPct: number;
   heroes: { id: string; name: string; power: number }[];
-  heroState: Record<string, { unlocked?: boolean; level?: number; stars?: number } | undefined>;
+  heroState: Record<string, HeroStateDTO>;
   completedTechs: string[];
   rallyCapacity: number;
   marchSpeed: number;
