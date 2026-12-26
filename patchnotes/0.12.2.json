@@ -1,0 +1,11 @@
+{
+  "version": "0.12.2",
+  "kind": "hotfix",
+  "date": "2026-12-26",
+  "title": "Hotfix: Dein Stamm arbeitet weiter, wenn du kurz weg bist",
+  "points": [
+    "Behoben: Lag das Spiel im Hintergrund oder war das Handy gesperrt, ging fast die ganze Produktion dieser Zeit verloren. Jetzt wird sie beim Zurückkommen nachgerechnet, genau wie beim Neuöffnen (höchstens 7 Tage).",
+    "Behoben: Wird in dieser Zeit ein Ausbau oder eine Forschung fertig, zählt der höhere Ertrag ab diesem Moment mit.",
+    "Balance: Auch der Verbrauch von Fleisch und Holz läuft im Hintergrund weiter, wie bisher schon bei geschlossenem Spiel."
+  ]
+}

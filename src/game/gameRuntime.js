@@ -41,7 +41,8 @@ import { caveOwnersKey, chamberBoard, delveNotice, delvePreview, delveProblem } 
 import { chamberActionsHtml, chamberBoardHtml, delveDepthHtml, delveMarchHtml, delvePlanHtml, delveSendHtml } from './chamberMarkup';
 import { advanceDelveMarch, syncDelveMarches } from './delveMarches';
 import { escapeHtml as escapeHtmlMp } from './escapeHtml';
-import { applyOfflineEmberAndPopulation, applyOfflineResources, applyOnlineEconomyTick } from '../shared/economySim';
+import { catchUpEconomy } from '../shared/economyCatchUp';
+import { applyOnlineEconomyTick } from '../shared/economySim';
 import { allianceEconomyBonusFor } from '../shared/allianceEconomy';
 import { getWeatherAt } from '../shared/weather';
 import {
@@ -6256,7 +6257,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return calculateEconomyRates({
             state: simState,
             buildingsConfig: BUILDINGS,
-            hasTech,
+            hasTech: (techId) => simState.completedTechs.includes(techId),
             isOverheatMode,
             getHeroBonuses,
             getActiveVolcanoAllianceBuffs,
@@ -6264,6 +6265,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             isOwnTribeVolcanoRuler,
             getAllianceBonuses: getAllianceEconomyBonus,
           });
+        }
+
+        // Rechnet verpasste Spielzeit nach (Spiel war zu, Handy gesperrt, anderer Tab), mit derselben Rechnung wie der Server.
+        // Muss vor jeder Meldung an den Server laufen: Meldet das Spiel zu wenig, bucht er den Unterschied als Ausgabe.
+        function catchUpMissedTime(now) {
+          return catchUpEconomy(state, { uid: getWeatherSeedId(), now, ratesFor: computeEconomyRates });
         }
 
         /* =====================================================================
@@ -9876,16 +9883,16 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             state.pop.injuryHealsAt = 0;
           }
 
-          // 2. Ressourcen-Fortschritt über verstrichene Minuten (mit Offline-Schutz vor Totalverlust)
-          const rates = computeEconomyRates();
-          report.gained = applyOfflineResources(state, rates, elapsedSec);
+          // 2. Ressourcen, Glut und Bevölkerung über die verstrichene Zeit (Nachtwache schützt die Glut offline bei
+          //    mindestens 28%; gewählter fireMode bleibt dauerhaft erhalten!)
+          const caughtUp = catchUpMissedTime(now);
+          if (caughtUp) {
+            report.gained = caughtUp.gained;
+            report.newVillagers = caughtUp.newVillagers;
+          }
 
           // 2b. Weltkarten-Sammeltrupps offline abschließen & liefern
           processWorldMapTick(now, report);
-
-          // Nachtwache schützt Offline-Glut bei mindestens 28%; gewählter fireMode bleibt dauerhaft erhalten!
-          const addedVillagers = applyOfflineEmberAndPopulation(state, rates, elapsedSec, getPopMax());
-          if (addedVillagers > 0) report.newVillagers = addedVillagers;
 
           advanceWeather(now);
           state.lastTick = now;
@@ -9898,8 +9905,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (!isShellMounted()) return;
           updateServerLockOverlay();
           const now = gameNow();
+          // Nach einer Pause (Hintergrund, gesperrtes Handy) erst die verpasste Zeit nachrechnen
+          const caughtUp = catchUpMissedTime(now);
           const dtSec = Math.min(5, Math.max(0.5, (now - state.lastTick) / 1000));
-          const dtMin = dtSec / 60;
           state.lastTick = now;
           updateExplorationIdleLive();
 
@@ -9909,7 +9917,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           // Wirtschaft berechnen & anwenden (Signalfeuer legt automatisch Holz nach, solange Bestand > 0)
           const rates = computeEconomyRates();
           // Rechenschritt (Moral, Ressourcen, Glut, Bevölkerung, Heilung) steht in src/shared/economySim.ts
-          const tickResult = applyOnlineEconomyTick(state, rates, dtSec, getPopMax(), now);
+          const tickResult = caughtUp
+            ? { newResident: caughtUp.newVillagers > 0, injuredHealed: false }
+            : applyOnlineEconomyTick(state, rates, dtSec, getPopMax(), now);
 
           // Hinweis bei leerem Holzbestand (Modus bleibt dauerhaft gespeichert!)
           if (!rates.autoFeedActive && !lastWoodEmptyWarned) {
@@ -27586,6 +27596,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             window.DinoMultiplayer.registerEconomyAdapter({
               getPayload() {
                 if (!isShellMounted() || !state || !state.started) return null;
+                // Nach einer Pause kann der Abgleich vor dem Spielschritt an der Reihe sein
+                catchUpMissedTime(gameNow());
                 const economyInputs = buildEconomyInputsSnapshot();
                 if (economyInputs) state.economyInputs = economyInputs;
                 state.pendingEconomyClaims = normalizePendingClaims(state.pendingEconomyClaims);

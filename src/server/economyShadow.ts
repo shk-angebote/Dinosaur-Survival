@@ -11,20 +11,14 @@
  */
 
 import { BUILDING_RULES } from '../shared/buildingRules.ts';
-import {
-  applyOfflineEmberAndPopulation,
-  applyOfflineResources,
-  applyOnlineEconomyTick,
-  calcPopMax,
-  calculateEconomyRates,
-} from '../shared/economySim.ts';
-import { getWeatherAt } from '../shared/weather.ts';
+import { OFFLINE_CAP_MS, ONLINE_MAX_GAP_MS, ONLINE_STEP_SEC, advanceEconomy } from '../shared/economyCatchUp.ts';
+import { calcPopMax, calculateEconomyRates } from '../shared/economySim.ts';
 import { NO_ALLIANCE_BONUS, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
 
-export const SHADOW_ONLINE_STEP_SEC = 1;
+export const SHADOW_ONLINE_STEP_SEC = ONLINE_STEP_SEC;
 /** Liegt zwischen zwei Spielständen mehr Zeit als das, gilt der Zeitraum als "offline". */
-export const SHADOW_ONLINE_MAX_GAP_MS = 120_000;
-export const SHADOW_OFFLINE_CAP_MS = 7 * 24 * 3600 * 1000;
+export const SHADOW_ONLINE_MAX_GAP_MS = ONLINE_MAX_GAP_MS;
+export const SHADOW_OFFLINE_CAP_MS = OFFLINE_CAP_MS;
 
 export type ResourceTotals = { meat: number; wood: number; stone: number; fur: number };
 const RESOURCE_KEYS = ['meat', 'wood', 'stone', 'fur'] as const;
@@ -95,37 +89,17 @@ export function projectEconomy(
   toMs: number,
   onlineMaxGapMs: number = SHADOW_ONLINE_MAX_GAP_MS
 ): ShadowProjection {
-  const state: ShadowState = structuredClone(base);
-  const rawGap = Math.max(0, toMs - fromMs);
-  const gapMs = Math.min(rawGap, SHADOW_OFFLINE_CAP_MS);
-  const popMax = calcPopMax(state);
-
-  if (rawGap <= onlineMaxGapMs) {
-    const working: any = state;
-    let t = fromMs;
-    let remainingSec = gapMs / 1000;
-    while (remainingSec > 1e-9) {
-      const dt = Math.min(SHADOW_ONLINE_STEP_SEC, remainingSec);
-      t += dt * 1000;
-      const w = getWeatherAt(uid, t);
-      working.weather = { phase: w.phase, type: w.type, phaseEndsAt: w.phaseEndsAt };
-      const rates = ratesFor(working, inputs);
-      applyOnlineEconomyTick(working, rates, dt, popMax, t);
-      remainingSec -= dt;
-    }
-    delete working.weather;
-    return { state, mode: 'online', intervalMs: gapMs };
-  }
-
-  const working: any = state;
-  const w = getWeatherAt(uid, toMs);
-  working.weather = { phase: w.phase, type: w.type, phaseEndsAt: w.phaseEndsAt };
-  const rates = ratesFor(working, inputs);
-  const elapsedSec = gapMs / 1000;
-  applyOfflineResources(working, rates, elapsedSec);
-  applyOfflineEmberAndPopulation(working, rates, elapsedSec, popMax);
+  const working: any = structuredClone(base);
+  const { mode, intervalMs } = advanceEconomy(working, {
+    uid,
+    fromMs,
+    toMs,
+    popMax: calcPopMax(working),
+    ratesFor: (s) => ratesFor(s, inputs),
+    onlineMaxGapMs,
+  });
   delete working.weather;
-  return { state, mode: 'offline', intervalMs: gapMs };
+  return { state: working as ShadowState, mode, intervalMs };
 }
 
 export interface ShadowReport {

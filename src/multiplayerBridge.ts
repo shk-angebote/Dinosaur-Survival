@@ -2113,8 +2113,7 @@ class DinoMultiplayerBridge {
         this.noteEconomyFailure();
         return;
       }
-      const payload = adapter.getPayload();
-      if (!payload) return;
+      if (!adapter.getPayload()) return;
       const uid = this.getSession().uid;
       const token = await this.getActiveBearerToken();
       if (!token) {
@@ -2123,6 +2122,9 @@ class DinoMultiplayerBridge {
       }
       // Konto während des Wartens gewechselt: diesen Stand nicht mehr schicken
       if (uid !== this.getSession().uid || this.saveSyncedUid !== uid) return;
+      // Erst jetzt melden: Pausiert das Handy während der Anmeldung, wäre ein vorher gebauter Stand veraltet
+      const payload = adapter.getPayload();
+      if (!payload) return;
       const res = await postEconomySync(token, payload);
       if (res && res.ok && res.authoritative) {
         this.economyFailures = 0;
