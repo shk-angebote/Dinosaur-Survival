@@ -18,6 +18,7 @@ import type {
 import { clampExplorationStage, getExplorationStage } from './explorationConfig.ts';
 import { isNestTile } from './nestSpots.ts';
 import { isCaveTile } from './caveSpots.ts';
+import { huntWinChance } from './huntRules.ts';
 import { BUILDING_RULES, calcBuildingCost, calcBuildingDuration } from './buildingRules.ts';
 import {
   BUILDING_CONFIGS,
@@ -233,8 +234,7 @@ export function resolveAuthoritativeDinoHunt(req: DinoHuntCombatRequest, serverT
   const dinoName = typeof req.dinoNameOverride === 'string' && req.dinoNameOverride ? req.dinoNameOverride : species.name;
   const squadPower = Math.max(1, Math.round(req.squadPower || 1));
   const ratio = squadPower / Math.max(1, dinoPower);
-  const winChance = ratio >= 1.0 ? 1.0 : ratio >= 0.72 ? (ratio - 0.65) / 0.35 : 0.08;
-  const victory = Math.random() <= winChance;
+  const victory = Math.random() < huntWinChance(ratio);
 
   const troopsSent = {
     slinger: Math.max(0, Math.floor(req.troops?.slinger || 0)),

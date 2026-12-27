@@ -70,6 +70,15 @@ export interface HuntOutcome {
 
 /** Ab dieser Überlegenheit (Trupp geteilt durch Dino) kostet ein Sieg keine Soldaten. */
 export const HUNT_SAFE_RATIO = 1.35;
+/** Unter der Hälfte der Dino-Kraft gibt es auch mit Glück keinen Sieg. */
+export const HUNT_HOPELESS_RATIO = 0.5;
+
+/** Siegchance (0 bis 1) nach Kräfteverhältnis: Trupp geteilt durch Dino. */
+export function huntWinChance(ratio: number): number {
+  if (ratio >= 1) return 1;
+  if (ratio >= 0.72) return (ratio - 0.65) / 0.35;
+  return ratio >= HUNT_HOPELESS_RATIO ? 0.08 : 0;
+}
 
 /** Der passende Dino: der nächste, den der Trupp ohne Verluste besiegt, sonst der schwächste (bei Gleichstand der nächste). */
 export function pickHuntTarget<T extends { ratio: number; travelSec: number }>(dinos: T[]): T | undefined {
@@ -94,13 +103,17 @@ export function resolveHunt(
 ): HuntOutcome {
   const dinoPower = getDinoCombatPower(species, dinoLevel);
   const ratio = squadPower / Math.max(1, dinoPower);
-  const winChance = ratio >= 1.0 ? 1.0 : ratio >= 0.72 ? (ratio - 0.65) / 0.35 : 0.08;
-  const victory = rand() <= winChance;
+  const victory = rand() < huntWinChance(ratio);
   const lossRate = victory ? (ratio >= HUNT_SAFE_RATIO ? 0 : Math.min(0.22, (HUNT_SAFE_RATIO - ratio) * 0.32)) : 0.25;
   const troopsLost: Record<TroopType, number> = { slinger: 0, clubman: 0, dinorider: 0 };
   for (const k of Object.keys(troopsLost) as TroopType[]) {
     const sent = Math.max(0, Math.floor(troops[k] || 0));
     troopsLost[k] = Math.min(sent, Math.floor(sent * lossRate * lossCutFactor));
+  }
+  // Eine Niederlage kostet auch einen winzigen Trupp mindestens einen Soldaten
+  if (!victory && Object.values(troopsLost).every((n) => n === 0)) {
+    const [most] = (Object.keys(troopsLost) as TroopType[]).sort((a, b) => (troops[b] || 0) - (troops[a] || 0));
+    if (troops[most] >= 1) troopsLost[most] = 1;
   }
   const resources: Partial<Record<ResourceKey, number>> = {};
   const items: Record<string, number> = {};

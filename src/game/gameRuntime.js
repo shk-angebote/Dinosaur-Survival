@@ -61,7 +61,7 @@ import { RESEARCH_RULES, calcResearchDuration } from '../shared/researchRules';
 import * as TroopRules from '../shared/troopRules';
 import { EXPEDITION_RULES, calcExpeditionRisk, rollExpeditionInjured, EXPEDITION_RECOVERY_MS } from '../shared/expeditionRules';
 import * as HealRules from '../shared/healRules';
-import { HUNT_SAFE_RATIO, pickHuntTarget } from '../shared/huntRules';
+import { HUNT_HOPELESS_RATIO, HUNT_SAFE_RATIO, huntWinChance, pickHuntTarget } from '../shared/huntRules';
 import { FREE_BONE_COOLDOWN_MS as CAVE_FREE_BONE_COOLDOWN_MS, calcFreeBoneCooldownMs } from '../shared/heroCaveRules';
 import { TROOP_RULES, TROOP_TIER_RULES } from '../shared/troopRules';
 import {
@@ -7529,8 +7529,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const srv = march.serverCombat;
           const dinoPower = srv ? srv.dinoPower : getDinoCombatPower(species, march.dinoLevel);
           const ratio = march.squadPower / Math.max(1, dinoPower);
-          const winChance = ratio >= 1.0 ? 1.0 : ratio >= 0.72 ? (ratio - 0.65) / 0.35 : 0.08;
-          const victory = srv ? srv.victory : Math.random() <= winChance;
+          const winChance = huntWinChance(ratio);
+          const victory = srv ? srv.victory : Math.random() < winChance;
 
           const newlyDiscovered = victory
             ? recordBestiaryHunt(species.id, march.dinoLevel)
@@ -21153,7 +21153,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               ? { label: 'Hohe Siegchance', color: '#86efac' }
               : ratio >= 0.78
               ? { label: 'Knappes Gefecht', color: '#fbbf24' }
-              : { label: 'Sehr riskant', color: '#f87171' };
+              : ratio >= HUNT_HOPELESS_RATIO
+              ? { label: 'Sehr riskant', color: '#f87171' }
+              : { label: 'Kein Sieg möglich', color: '#f87171' };
 
           tickStaminaRegen(now);
           const curStamina = Math.floor(state.stamina || 0);

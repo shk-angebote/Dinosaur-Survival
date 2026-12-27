@@ -93,7 +93,7 @@ const warning = (squad: number, dino: number) => (huntWarningHtml(squad, dino, f
 test('Das Jagdfenster warnt, sobald der Sieg nicht mehr sicher ist', () => {
   assert.deepEqual(warning(420, 300), []);
   assert.deepEqual(warning(300, 300), []);
-  const defeat = 'Bei einer Niederlage verlierst du bis zu ein Viertel deiner Soldaten.';
+  const defeat = 'Bei einer Niederlage verlierst du bis zu ein Viertel deiner Soldaten, mindestens einen.';
   assert.deepEqual(warning(299, 300), ['Dieser Dino ist stärker als dein Trupp.', 'Dir fehlen 1 Kampfkraft.', defeat]);
   assert.deepEqual(warning(140, 300), ['Dieser Dino ist 2-mal so stark wie dein Trupp.', 'Dir fehlen 160 Kampfkraft.', defeat]);
   assert.deepEqual(warning(14, 1_502_000)[0], 'Dieser Dino ist 107,3k-mal so stark wie dein Trupp.');

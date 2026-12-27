@@ -8,7 +8,7 @@ import { executeEconomyCommand } from '../src/server/economyCommands.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import type { EconomyLedgerDTO, HuntJobDTO } from '../src/shared/apiTypes.ts';
 import { DINO_SPECIES, getDinoCombatPower } from '../src/shared/dinoRules.ts';
-import { HUNT_SAFE_RATIO, resolveHunt } from '../src/shared/huntRules.ts';
+import { HUNT_HOPELESS_RATIO, HUNT_SAFE_RATIO, huntWinChance, resolveHunt } from '../src/shared/huntRules.ts';
 import { fn, line } from './fixtures/gameRuntime.ts';
 
 const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
@@ -60,7 +60,7 @@ function play({ beds = 1000 } = {}) {
   const dinoState = { level: dinos.dino_1.level, busy: false, respawnAt: 0 };
   const nothing = () => {};
   const env: Record<string, unknown> = {
-    state, gameNow: () => clock.now, isServerManaged: () => true, generateDinoBattleLog: (Battle as any).generateDinoBattleLog, getDinoCombatPower,
+    state, gameNow: () => clock.now, isServerManaged: () => true, generateDinoBattleLog: (Battle as any).generateDinoBattleLog, getDinoCombatPower, huntWinChance,
     // Der Server entscheidet sofort; bei langsamer Leitung kommt nur die Antwort später an
     runServerCommand: (command: any, onResponse: (resp: any) => void) => new Promise((resolve) => {
       sent.push(command.type);
@@ -217,11 +217,11 @@ test('Jagd von vor der Umstellung: Ihre Verluste zieht noch der Browser ab', asy
 });
 
 test('Jagdfenster: „0 Verluste“ steht nur da, wenn wirklich niemand verloren geht', () => {
-  const label = new Function('ratio', 'totalSelectedSoldiers', 'HUNT_SAFE_RATIO', `${line('  const verdict =')} return verdict.label;`);
+  const label = new Function('ratio', 'totalSelectedSoldiers', 'HUNT_SAFE_RATIO', 'HUNT_HOPELESS_RATIO', `${line('  const verdict =')} return verdict.label;`);
   const comp = DINO_SPECIES[0];
   const troops = { slinger: 0, clubman: 0, dinorider: 1000 };
   const lost = (ratio: number) => resolveHunt(comp, 1, getDinoCombatPower(comp, 1) * ratio, troops, () => 0).troopsLost.dinorider;
-  const seen = [1, 1.29, 1.3, 1.34, 1.35, 2].map((ratio) => [ratio, label(ratio, 1000, HUNT_SAFE_RATIO).includes('0 Verluste')]);
+  const seen = [1, 1.29, 1.3, 1.34, 1.35, 2].map((ratio) => [ratio, label(ratio, 1000, HUNT_SAFE_RATIO, HUNT_HOPELESS_RATIO).includes('0 Verluste')]);
   assert.deepEqual(seen, [1, 1.29, 1.3, 1.34, 1.35, 2].map((ratio) => [ratio, lost(ratio) === 0]));
   assert.ok(lost(1.3) > 0 && lost(1.35) === 0, 'die Grenze der Kampfregel');
 });

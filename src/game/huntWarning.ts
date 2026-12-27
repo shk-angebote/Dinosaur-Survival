@@ -10,6 +10,6 @@ export function huntWarningHtml(squadPower: number, dinoPower: number, fmtNum: (
     <div class="hunt-warning">
       <strong>${times >= 2 ? `Dieser Dino ist ${fmtNum(times)}-mal so stark wie dein Trupp.` : 'Dieser Dino ist stärker als dein Trupp.'}</strong>
       <span>Dir fehlen ${fmtNum(missing)} Kampfkraft.</span>
-      <span>Bei einer Niederlage verlierst du bis zu ein Viertel deiner Soldaten.</span>
+      <span>Bei einer Niederlage verlierst du bis zu ein Viertel deiner Soldaten, mindestens einen.</span>
     </div>`;
 }
