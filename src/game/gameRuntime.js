@@ -60,7 +60,7 @@ import { RESEARCH_RULES, calcResearchDuration } from '../shared/researchRules';
 import * as TroopRules from '../shared/troopRules';
 import { EXPEDITION_RULES, calcExpeditionRisk, rollExpeditionInjured, EXPEDITION_RECOVERY_MS } from '../shared/expeditionRules';
 import * as HealRules from '../shared/healRules';
-import { HUNT_SAFE_RATIO } from '../shared/huntRules';
+import { HUNT_SAFE_RATIO, pickHuntTarget } from '../shared/huntRules';
 import { FREE_BONE_COOLDOWN_MS as CAVE_FREE_BONE_COOLDOWN_MS, calcFreeBoneCooldownMs } from '../shared/heroCaveRules';
 import { TROOP_RULES, TROOP_TIER_RULES } from '../shared/troopRules';
 import {
@@ -244,6 +244,7 @@ import heroZaraImg from '../assets/images/hero_zara_portrait_1795960813354.jpg';
 import heroBrakImg from '../assets/images/hero_brak_portrait_1795960813978.jpg';
 import heroKragImg from '../assets/images/hero_krag_portrait_1795960814573.jpg';
 import { currentMission } from '../shared/missionRules';
+import { huntWarningHtml } from './huntWarning';
 
 // Extrahierte Spiel-Engine aus dem ursprünglichen Monolithen — sauber eingebunden in die React/TypeScript-Struktur.
 let runtimeInitialized = false;
@@ -7018,6 +7019,11 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           entry.huntedCount = (entry.huntedCount || 0) + 1;
           entry.highestLevel = Math.max(entry.highestLevel || 0, level);
           return newlyDiscovered;
+        }
+
+        /** Alle gewonnenen Dino-Jagden. */
+        function countHuntsWon() {
+          return DINO_SPECIES.reduce((acc, sp) => acc + (getBestiaryEntry(sp.id).huntedCount || 0), 0);
         }
 
         // getDinoCombatPower imported from ./worldHuntAndCombat
@@ -16143,7 +16149,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const now = gameNow();
 
           const discoveredCount = DINO_SPECIES.filter((sp) => getBestiaryEntry(sp.id).discovered).length;
-          const totalHunted = DINO_SPECIES.reduce((acc, sp) => acc + (getBestiaryEntry(sp.id).huntedCount || 0), 0);
+          const totalHunted = countHuntsWon();
 
           let html = `
             <div class="section-head">
@@ -19295,6 +19301,35 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           renderSheet();
         }
 
+        /** Dino für das Ziel „Besiege deinen ersten Dino“: der des eigenen Jagdtrupps, sonst der passende unter den freien. */
+        function findMissionDino() {
+          const hunt = (state.worldMarches || []).find((m) => m.kind === 'hunt');
+          if (hunt) return hunt.dinoId;
+          initHuntDraft(null);
+          cleanHuntDraft();
+          const dinos = WORLD_DINOS.flatMap(({ id }) => {
+            const dino = getWorldDinoState(id);
+            const pos = getDinoPos(id);
+            if (dino.busy || dino.respawnAt > gameNow() || isInFog(pos.wx, pos.wy)) return [];
+            const species = getDinoSpecies(dino.speciesId);
+            const squad = Math.max(1, computeHuntSquadPower(huntDraft.heroIds, huntDraft.troops, species).total);
+            return [{ id, ratio: squad / getDinoCombatPower(species, dino.level), travelSec: getWorldMarchTravelSec(pos) }];
+          });
+          return pickHuntTarget(dinos)?.id;
+        }
+
+        /** Öffnet die Weltkarte und gleich das Fenster dieses Dinos. */
+        function openMissionDino() {
+          switchTab('worldmap');
+          const dinoId = findMissionDino();
+          if (!dinoId) return;
+          setTimeout(() => {
+            const pos = getDinoPos(dinoId);
+            centerWorldMapOn(pos.xPct, pos.yPct, { minZoom: WORLD_CAM_DEFAULT_ZOOM, animate: true });
+            openWorldDinoSheet(dinoId);
+          }, 60);
+        }
+
         function openOwnSettlementSheet() {
           openSheet = { type: 'ownSettlement', id: 'home' };
           document.getElementById('detailBackdrop')?.classList.add('open');
@@ -21133,6 +21168,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               </div>
               <span style="font-size:11.5px; font-weight:700; color:${verdict.color}; text-align:right;">${verdict.label}</span>
             </div>
+            ${totalSelectedSoldiers > 0 ? huntWarningHtml(squadInfo.total, dinoPower, fmtNum) : ''}
             <div class="req-list">
               <div class="req-row ${hasStamina ? 'met' : 'missing'}">
                 <div class="req-main"><span class="req-mark">${hasStamina ? '✓' : '✕'}</span><span>Jagd-Ausdauer (${curStamina} / ${DINO_HUNT_STAMINA_COST} benötigt)</span></div>
@@ -28171,7 +28207,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         buildingLevels,
         troopsTotal: totalTroopsCount,
         researchStartedOrDone: activeOrDoneResearch,
-        huntsDone: Math.max(Array.isArray(state?.huntLogs) ? state.huntLogs.length : 0, Math.floor(Number(state?.combatStats?.battlesWon || 0))),
+        huntsWon: countHuntsWon(),
         inAlliance: Boolean(typeof window !== "undefined" && window.DinoMultiplayer && window.DinoMultiplayer.myAlliance)
       });
     } catch {
@@ -28615,6 +28651,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         SoundFX.play('error');
         return { ok: false, error: describeCommandError(resp || {}) };
       });
+    },
+    openHuntFromMission() {
+      openMissionDino();
     },
     openAllianceFromDrawer() {
       try {

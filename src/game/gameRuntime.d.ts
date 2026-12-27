@@ -198,7 +198,7 @@ export interface LeftDrawerQueuesSnapshot {
       | { kind: 'building'; buildingId: string }
       | { kind: 'research' }
       | { kind: 'train'; troopType: 'slinger' | 'clubman' | 'dinorider' }
-      | { kind: 'worldmap' }
+      | { kind: 'hunt' }
       | { kind: 'alliance' };
   } | null;
 }
@@ -353,6 +353,7 @@ export interface GameRuntimeHandle {
   openBuildingFromDrawer: (buildingId?: string, subTab?: string) => void;
   openResearchFromDrawer: () => void;
   openWorldMapFromDrawer: (tileX?: number, tileY?: number) => void;
+  openHuntFromMission: () => void;
   openAllianceFromDrawer: () => void;
   claimWeeklyReward: (tier: number) => Promise<{ ok: boolean; error?: string }>;
   openDailyLoginFromDrawer: () => void;

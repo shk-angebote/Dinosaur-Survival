@@ -1,0 +1,13 @@
+{
+  "version": "0.12.4",
+  "kind": "hotfix",
+  "date": "2026-12-27",
+  "title": "Hotfix: Leichterer Einstieg in die Dino-Jagd",
+  "points": [
+    "Balance: Der Compsognathus ist jetzt ein Dino für Einsteiger: Stufe 1 hat 300 Kampfkraft (vorher 17.850), Stufe 2 hat 4.000 und Stufe 3 hat 18.000. Zehn Dinoreiter besiegen Stufe 1 sicher und ohne Verluste. Alle anderen Dinos bleiben so stark wie bisher.",
+    "Neu: Ein Tipp auf das Ziel „Besiege deinen ersten Dino“ öffnet gleich den passenden Dino in deiner Nähe. Geschafft ist das Ziel erst nach einem Sieg.",
+    "Neu: Ist ein Dino stärker als dein Trupp, warnt das Jagdfenster deutlich und zeigt, wie viel Kampfkraft dir fehlt.",
+    "Behoben: Schwache Dinos konnten mit der Zeit von der Karte verschwinden. Ein besiegter Dino kommt jetzt als die Art und Stufe wieder, von der gerade am meisten fehlt.",
+    "Behoben: Wer die Tagesbelohnung bei offenem Rucksack abholte, bekam sie zwar, das Fenster blieb aber stehen."
+  ]
+}

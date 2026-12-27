@@ -10,7 +10,7 @@ interface MissionBarProps {
   onOpenBuilding: (buildingId: string) => void;
   onOpenResearch: () => void;
   onOpenBarracks: (troopType: 'slinger' | 'clubman' | 'dinorider') => void;
-  onOpenWorldMap: () => void;
+  onOpenHunt: () => void;
   onOpenAlliance: () => void;
 }
 
@@ -24,7 +24,7 @@ const missionText = (m: Mission) => tm(m.text);
  * Der Fortschritt wird aus dem Spielstand berechnet (src/shared/missionRules.ts), hier wird nichts gespeichert
  * außer dem Wunsch, die Leiste auszublenden.
  */
-export const MissionBar: React.FC<MissionBarProps> = ({ visible, mission, onOpenBuilding, onOpenResearch, onOpenBarracks, onOpenWorldMap, onOpenAlliance }) => {
+export const MissionBar: React.FC<MissionBarProps> = ({ visible, mission, onOpenBuilding, onOpenResearch, onOpenBarracks, onOpenHunt, onOpenAlliance }) => {
   const [hidden, setHidden] = useState<boolean>(() => {
     try {
       return localStorage.getItem(HIDE_KEY) === '1';
@@ -47,7 +47,7 @@ export const MissionBar: React.FC<MissionBarProps> = ({ visible, mission, onOpen
     if (t.kind === 'building') onOpenBuilding(t.buildingId);
     else if (t.kind === 'research') onOpenResearch();
     else if (t.kind === 'train') onOpenBarracks(t.troopType);
-    else if (t.kind === 'worldmap') onOpenWorldMap();
+    else if (t.kind === 'hunt') onOpenHunt();
     else if (t.kind === 'alliance') onOpenAlliance();
   };
 

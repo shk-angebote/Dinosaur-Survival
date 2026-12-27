@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { huntSquadPower } from '../src/shared/combatPower.ts';
 import { DINO_SPECIES, getDinoCombatPower } from '../src/shared/dinoRules.ts';
-import { resolveHunt } from '../src/shared/huntRules.ts';
+import { pickHuntTarget, resolveHunt } from '../src/shared/huntRules.ts';
 import { MISSIONS, type MissionInput } from '../src/shared/missionRules.ts';
 
 const species = (id: string) => DINO_SPECIES.find((s) => s.id === id)!;
@@ -21,6 +21,26 @@ test('Die Dinoreiter aus Ziel 13 besiegen einen Compsognathus der Stufe 1 auch m
   const hunt = unlucky(10, 1);
   assert.equal(hunt.victory, true);
   assert.equal(hunt.troopsLost.dinorider, 0);
+});
+
+test('Der passende Dino ist der nächste, den der Trupp sicher und ohne Verluste besiegt', () => {
+  const dinos = [
+    { id: 'zu stark', ratio: 0.9, travelSec: 20 },
+    { id: 'Sieg mit Verlusten', ratio: 1.34, travelSec: 30 },
+    { id: 'weit weg', ratio: 40, travelSec: 90 },
+    { id: 'passt', ratio: 1.35, travelSec: 60 },
+  ];
+  assert.equal(pickHuntTarget(dinos)?.id, 'passt');
+});
+
+test('Reicht der Trupp für keinen, ist es der schwächste, bei Gleichstand der nächste; ohne Dinos keiner', () => {
+  const dinos = [
+    { id: 'nah, aber stark', ratio: 0.01, travelSec: 10 },
+    { id: 'schwach und weit', ratio: 0.47, travelSec: 80 },
+    { id: 'schwach und nah', ratio: 0.47, travelSec: 50 },
+  ];
+  assert.equal(pickHuntTarget(dinos)?.id, 'schwach und nah');
+  assert.equal(pickHuntTarget([]), undefined);
 });
 
 test('Ab so vielen Dinoreitern ohne Helden ist der Sieg sicher: 8, 96 und 429', () => {

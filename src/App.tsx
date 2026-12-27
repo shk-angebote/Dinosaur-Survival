@@ -252,6 +252,10 @@ export default function App() {
     runtimeRef.current?.openWorldMapFromDrawer(tileX, tileY);
   }, []);
 
+  const handleOpenHuntFromMission = useCallback(() => {
+    runtimeRef.current?.openHuntFromMission();
+  }, []);
+
   const handleOpenAllianceFromMission = useCallback(() => {
     runtimeRef.current?.openAllianceFromDrawer();
   }, []);
@@ -546,7 +550,7 @@ export default function App() {
         onOpenBuilding={handleOpenBuildingFromDrawer}
         onOpenResearch={handleOpenResearchFromDrawer}
         onOpenBarracks={handleOpenBarracks}
-        onOpenWorldMap={handleOpenWorldMapFromDrawer}
+        onOpenHunt={handleOpenHuntFromMission}
         onOpenAlliance={handleOpenAllianceFromMission}
       />
       <VillageTrainingWidget

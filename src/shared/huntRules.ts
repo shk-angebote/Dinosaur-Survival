@@ -71,6 +71,12 @@ export interface HuntOutcome {
 /** Ab dieser Überlegenheit (Trupp geteilt durch Dino) kostet ein Sieg keine Soldaten. */
 export const HUNT_SAFE_RATIO = 1.35;
 
+/** Der passende Dino: der nächste, den der Trupp ohne Verluste besiegt, sonst der schwächste (bei Gleichstand der nächste). */
+export function pickHuntTarget<T extends { ratio: number; travelSec: number }>(dinos: T[]): T | undefined {
+  const rank = (d: T) => Math.min(d.ratio, HUNT_SAFE_RATIO);
+  return [...dinos].sort((a, b) => rank(b) - rank(a) || a.travelSec - b.travelSec)[0];
+}
+
 /**
  * Gefecht, Verluste und Beute einer Dinojagd (wie bisher im Browser).
  * `rand` liefert Zahlen in [0, 1).

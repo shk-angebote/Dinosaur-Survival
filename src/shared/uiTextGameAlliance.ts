@@ -133,7 +133,7 @@ Starte deine erste Forschung|Start your first research|İlk araştırmanı başl
 Baue die Heldenhöhle, um Helden zu gewinnen|Build the Hero Cave to win heroes|Kahramanlar için Kahraman Mağarasını kur|Construis la grotte des héros pour recruter des héros|Zbuduj Jaskinię Bohaterów, aby zdobywać bohaterów|Bouw de heldengrot om helden te winnen|영웅을 얻기 위해 영웅 동굴을 지으세요|建造英雄洞穴以获得英雄
 Baue das Dinoreiter-Gehege|Build the Dino Rider pen|Dino Binici ağılını kur|Construis l'enclos des cavaliers de dinos|Zbuduj zagrodę jeźdźców dinozaurów|Bouw de dinoruiter-stal|공룡 기수 우리를 지으세요|建造恐龙骑手围栏
 Bilde 10 Soldaten aus|Train 10 soldiers|10 asker eğit|Entraîne 10 soldats|Wyszkol 10 żołnierzy|Train 10 soldaten|병사 10명을 훈련하세요|训练 10 名士兵
-Jage deinen ersten Dino in der Wildnis|Hunt your first dino in the wilderness|Vahşi doğada ilk dinozorunu avla|Chasse ton premier dino dans la nature|Upoluj pierwszego dinozaura na pustkowiu|Jaag op je eerste dino in de wildernis|야생에서 첫 공룡을 사냥하세요|在荒野中猎杀你的第一只恐龙
+Besiege deinen ersten Dino|Defeat your first dino|İlk dinozorunu yen|Bats ton premier dino|Pokonaj pierwszego dinozaura|Versla je eerste dino|첫 공룡을 물리치세요|击败第一只恐龙
 Baue das Steinschleuderer-Lager|Build the Slinger camp|Sapan ustası kampını kur|Construis le camp des frondeurs|Zbuduj obóz procarzy|Bouw het slingeraarskamp|투석병 캠프를 지으세요|建造投石手营地
 Tritt einer Allianz bei oder gründe eine|Join an alliance or found one|Bir ittifaka katıl veya kur|Rejoins une alliance ou fonde-en une|Dołącz do sojuszu lub załóż własny|Sluit je aan bij een alliantie of sticht er een|동맹에 가입하거나 새로 만드세요|加入或创建一个联盟
 Willkommen bei Ashvale Tribes|Welcome to Ashvale Tribes|Ashvale Tribes'a hoş geldin|Bienvenue dans Ashvale Tribes|Witaj w Ashvale Tribes|Welkom bij Ashvale Tribes|Ashvale Tribes에 오신 것을 환영합니다|欢迎来到 Ashvale Tribes

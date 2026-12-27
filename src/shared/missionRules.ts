@@ -15,8 +15,8 @@ export interface MissionInput {
   troopsTotal: number;
   /** Fertige plus laufende Forschungen. */
   researchStartedOrDone: number;
-  /** Bisher gespielte Dino-Jagden. */
-  huntsDone: number;
+  /** Gewonnene Dino-Jagden. */
+  huntsWon: number;
   /** Mitglied einer Allianz? */
   inAlliance: boolean;
 }
@@ -25,7 +25,7 @@ export type MissionTarget =
   | { kind: 'building'; buildingId: string }
   | { kind: 'research' }
   | { kind: 'train'; troopType: 'slinger' | 'clubman' | 'dinorider' }
-  | { kind: 'worldmap' }
+  | { kind: 'hunt' }
   | { kind: 'alliance' };
 
 export interface MissionDef {
@@ -63,8 +63,8 @@ export const MISSIONS: readonly MissionDef[] = [
   built('hero_cave', 'Baue die Heldenhöhle, um Helden zu gewinnen'),
   bonfire(4),
   built('dinorider', 'Baue das Dinoreiter-Gehege'),
-  { id: 'train_10', text: 'Bilde 10 Soldaten aus', target: { kind: 'train', troopType: 'dinorider' }, done: (i) => i.troopsTotal >= 10 },
-  { id: 'first_hunt', text: 'Jage deinen ersten Dino in der Wildnis', target: { kind: 'worldmap' }, done: (i) => i.huntsDone >= 1 },
+  { id: 'train_10', text: 'Bilde 10 Soldaten aus', target: { kind: 'train', troopType: 'dinorider' }, done: (i) => i.troopsTotal >= 10 || i.huntsWon >= 1 },
+  { id: 'first_hunt', text: 'Besiege deinen ersten Dino', target: { kind: 'hunt' }, done: (i) => i.huntsWon >= 1 },
   bonfire(5),
   built('slinger', 'Baue das Steinschleuderer-Lager'),
   bonfire(6),
