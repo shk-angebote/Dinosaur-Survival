@@ -16081,6 +16081,13 @@
   color: #c9bfb2;
 }
 
+.hd-skill-hint {
+  margin: 0 0 8px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #c9bfb2;
+}
+
 .hd-skill-list {
   display: flex;
   flex-direction: column;

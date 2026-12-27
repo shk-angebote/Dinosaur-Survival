@@ -9,6 +9,7 @@ import { HERO_ROSTER, type HeroStateDTO } from './heroRules.ts';
 import type { RallyParticipantDTO } from './rallyEngine.ts';
 import { combatFactors } from './researchTree.ts';
 import { JOINER_SKILL_SLOTS } from './volcanoGarrison.ts';
+import { strikeFactor } from './heroSkills.ts';
 
 export type RallySkillKind = 'pvp' | 'pve';
 /** Kampfkraft je Fähigkeitsstufe über 1, wie bisher bei Vulkan (PvP) und Jagd (PvE). */
@@ -35,6 +36,8 @@ export function rallyHeroInfo(
   kind: RallySkillKind,
   /** Der Browser hält die Ausrüstung direkt am Helden und gibt die fertige Kraft mit. */
   powerOf: (heroId: string) => number = (id) => heroPower(id, heroes[id], gear),
+  /** Dinoart des Bosses, gegen die manche Helden stärker sind. */
+  speciesId?: string,
 ): RallyHeroInfo {
   const pct = (lv: number) => Math.max(0, lv - 1) * SKILL_PCT_PER_LEVEL[kind];
   const out: RallyHeroInfo = { heroBase: 0, skillPct: 0, leadSkillPct: 0, leadHeroPower: 0, auraPct: 0, leadAuraPct: 0 };
@@ -42,7 +45,7 @@ export function rallyHeroInfo(
     const h = heroes[id];
     if (!h || !h.unlocked || !HERO_ROSTER[id]) return;
     const power = powerOf(id);
-    out.heroBase += power;
+    out.heroBase += power * strikeFactor(id, heroes, kind, speciesId);
     for (const lv of h.skills[kind]) out.skillPct += pct(lv);
     if (i === 0) {
       out.leadSkillPct = pct(h.skills[kind][0] ?? 1);

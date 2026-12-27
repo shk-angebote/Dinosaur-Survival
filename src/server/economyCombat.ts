@@ -8,6 +8,8 @@ import { getVipRule } from '../shared/vipRules.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { MAX_SQUAD_HEROES, bestSquadHeroIds, heroRoleLabel, huntSquadPower, volcanoSquadParts, type SquadPower, type TroopCounts } from '../shared/combatPower.ts';
 import type { VolcanoContribution } from '../shared/volcanoGarrison.ts';
+import { skillLossFactor, type SkillBranch } from '../shared/heroSkills.ts';
+import { lossFactor } from '../shared/researchTree.ts';
 
 /** Truppen im Dorf je Typ (Summe aller Stufen). */
 export function homeTroops(ledger: EconomyLedgerDTO): TroopCounts {
@@ -20,6 +22,10 @@ export function homeTroops(ledger: EconomyLedgerDTO): TroopCounts {
 
 export const troopBonusPct = (ledger: EconomyLedgerDTO): number =>
   getVipRule(ledger.vip?.points ?? 0).troopPowerPct + (ledger.fireLordSkin ? FIRE_LORD_SKIN_LETHALITY_PCT : 0);
+
+/** Anteil der Verluste, der nach Forschung und Helden im Trupp übrig bleibt (0.7 = 30 % weniger). */
+export const squadLossFactor = (ledger: EconomyLedgerDTO | undefined, heroIds: readonly string[], branch: SkillBranch): number =>
+  lossFactor(ledger?.inputs?.completedTechs) * skillLossFactor(heroIds, ledger?.heroes, branch);
 
 /** Beitrag eines Spielers zu einer Besatzung (Vulkan, Nest, Höhle); Kraft und Fähigkeiten kommen aus seinem Buch. */
 export function garrisonContribution(

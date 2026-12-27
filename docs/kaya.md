@@ -49,9 +49,8 @@ Keine anderen Helden ändern, keine echte Bezahlung, kein Effekt bei PvE, keine 
 - Das Modell stammt aus einer eingefrorenen Sprungpose. Die Animation ist einfach und wirkt stilisiert. Kleine dunkle Flecken auf
   Sattel und Riemen. Datei ca. 5 MB, kann bei Bedarf kleiner werden.
 - Pay-to-Win: Bonus ist begrenzt (max. 20 % auf den Heldenanteil, kein Stapeln). Nach dem Alpha-Test neu bewerten.
-- Bei den anderen Helden wirken Fähigkeiten heute nur über ihre Stufen als Kampfkraft-Prozent, die beschriebenen Einzeleffekte
-  gibt es nicht. „Rudelführerin“ ist die erste Fähigkeit mit eigenem, echtem Effekt. Die Texte der übrigen Fähigkeiten von Kaya
-  beschreiben deshalb dasselbe wie bei den anderen Helden.
+- „Rudelführerin“ war die erste Fähigkeit mit eigenem, echtem Effekt. Seit dem 28.12.2026 wirken alle 60 Fähigkeiten wie
+  beschrieben, auch die übrigen fünf von Kaya (`docs/heldenfaehigkeiten.md`).
 
 ## Abnahme: so prüfst du Kaya selbst (Windows)
 
@@ -64,7 +63,7 @@ Stand: Etappe 1 bis 4 sind fertig. Der Testshop ist bei `npm run dev` automatisc
 5. **Freischalten:** zurück zu „Helden“, Kaya antippen, den Pfeil-Knopf unter den Sternen drücken. Kaya wird freigeschaltet (Level 1, Stern 1), die Splitter gehen auf 0.
 6. **Sterne:** Im Shop „Kayas Splitter (klein)“ kaufen (10 Splitter, beliebig oft). Der Pfeil-Knopf muss die Stern-Teile füllen. Goldene allgemeine Splitter (aus „Helden-Reliquiar“) dürfen ihr dabei **nicht** helfen.
 7. **Rudelführerin:** im Tab „Skills“ steht „Rudelführerin“ mit +5 % bei Stufe 1. Mit Malerei auf Stufe 2 steigt der Wert auf +8 % (je Stufe +3 %, höchstens +20 % bei Stufe 6).
-8. **Wirkung im Kampf:** einen Marsch zum Vulkan mit Kaya und einem zweiten Helden schicken. Die Kampfkraft des Trupps muss höher sein als ohne Kaya (Heldenanteil +5 % bis +20 %). Gegen normale Dinos (Jagd) gibt es **keinen** Aufschlag.
+8. **Wirkung im Kampf:** einen Marsch zum Vulkan mit Kaya und einem zweiten Helden schicken. Die Kampfkraft des Trupps muss höher sein als ohne Kaya (Heldenanteil +5 % bis +20 %). Gegen normale Dinos (Jagd) wirkt „Rudelführerin“ **nicht**, dort zählt nur ihr „Jagdinstinkt“ gegen Raubsaurier.
 9. **Nicht ziehbar:** in der Heldenhöhle viele Knochen einsetzen. Kaya darf nie erscheinen.
 
 Meldest du etwas, das anders aussieht, bitte mit Schritt-Nummer und Bildschirmfoto.

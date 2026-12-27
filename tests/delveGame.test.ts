@@ -11,6 +11,7 @@ import type { CavesDTO, DelveJobDTO } from '../src/shared/apiTypes.ts';
 import { CAVE_SPOTS, cavePoint } from '../src/shared/caveSpots.ts';
 import { CAVE_ENTRY, DELVE, clearedChambers, planDelve } from '../src/shared/dinoCaves.ts';
 import { lossFactor } from '../src/shared/researchTree.ts';
+import { skillLossFactor, skillMarchCut } from '../src/shared/heroSkills.ts';
 import { fn, line, source } from './fixtures/gameRuntime.ts';
 
 const MIN = 60_000;
@@ -88,7 +89,7 @@ function play(over: { caves?: CavesDTO; access?: string[] } = {}) {
   };
   const nothing = () => {};
   const env: Record<string, unknown> = {
-    ...CaveMarkup, ...CaveView, ...ChamberMarkup, ...ChamberView, ...DelveMarches, clearedChambers, lossFactor, cavePoint, DELVE,
+    ...CaveMarkup, ...CaveView, ...ChamberMarkup, ...ChamberView, ...DelveMarches, clearedChambers, lossFactor, skillLossFactor, skillMarchCut, cavePoint, DELVE,
     state, mpWorld, document, window: { DinoMultiplayer }, gameNow: () => clock.now,
     runServerCommand: (command: any, onResponse: (resp: any) => void) =>
       new Promise((resolve) => calls.push({ command, reply: async (resp) => { onResponse?.(resp); resolve(resp); await settled(); } })),
@@ -319,7 +320,7 @@ test('Trupp wählen: Die Vorschau rechnet wie der Server, mit denen, die noch st
     p.tap('Eine Kammer mehr');
     p.tap('Eine Kammer mehr');
     const powerOf = (t: { slinger: number; clubman: number; dinorider: number }) => 300_000 + 100 * (t.slinger + t.clubman + t.dinorider);
-    const { standing } = planDelve({ from: 6, to: 8, troops: p.state.troops, powerOf, lossFactor: lossFactor(completedTechs), easy: false })[2];
+    const { standing } = planDelve({ from: 6, to: 8, troops: p.state.troops, powerOf, lossFactor: lossFactor(completedTechs) * skillLossFactor(['rexar', 'brak', 'zara'], p.state.heroes as never, 'pve'), easy: false })[2];
     const wounded = 1300 - standing.slinger - standing.clubman - standing.dinorider;
     assert.match(p.body(), new RegExp(`<dt>Verwundete</dt><dd>${wounded} `), `${completedTechs.length} Stufen: ${wounded}`);
   }

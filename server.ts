@@ -6,7 +6,8 @@
  */
 
 import { SHOP_FREE } from './src/shared/offersCatalog';
-import { lossFactor, researchBonus } from './src/shared/researchTree.ts';
+import { skillMarchCut } from './src/shared/heroSkills.ts';
+import { researchBonus } from './src/shared/researchTree.ts';
 import { weeklyBump, weeklyView } from './src/shared/weeklyRules.ts';
 import { rallyCapacity } from './src/shared/marchSize.ts';
 import http from 'http';
@@ -116,7 +117,7 @@ import { GiftCodeRegistry, trimPendingGifts } from './src/server/giftCodeRegistr
 import { createAdminApp } from './src/server/adminApi.ts';
 import { injectWorldIntoHtml, parseWorldsRegistry, readWorldConfig } from './src/server/worldConfig.ts';
 import { DINO_SPECIES } from './src/shared/dinoRules.ts';
-import { evaluateHuntSquad } from './src/server/economyCombat.ts';
+import { evaluateHuntSquad, squadLossFactor } from './src/server/economyCombat.ts';
 import { heroRoleLabel } from './src/shared/combatPower.ts';
 import {
   createStaticWorldGrid,
@@ -1145,11 +1146,13 @@ async function startServer() {
         res.status(422).json({ ok: false, code: 'locked', error: FOG_ERROR, serverTimeMs: Date.now() });
         return;
       }
-      const travelSec = marchTarget ? serverMarchSec(ledger, villageTile(identity.uid), marchTarget, volcanoMarchPct) : undefined;
+      const itemIds = Array.isArray(body.itemIds) ? body.itemIds.slice(0, 60).filter((x: unknown): x is string => typeof x === 'string').map((x: string) => x.slice(0, 64)) : undefined;
+      const skillCut = skillMarchCut(itemIds ?? [], ledger.heroes, type === 'hunt_start' ? 'hunt' : 'gather');
+      const travelSec = marchTarget ? serverMarchSec(ledger, villageTile(identity.uid), marchTarget, volcanoMarchPct, skillCut) : undefined;
       const result = executeEconomyCommand(
         ledger,
         identity.uid,
-        { type, buildingId, itemId, tier: Number.isInteger(body.tier) ? Number(body.tier) : undefined, depth: Number.isInteger(body.depth) ? Number(body.depth) : undefined, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 120) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds: Array.isArray(body.itemIds) ? body.itemIds.slice(0, 60).filter((x: unknown): x is string => typeof x === 'string').map((x: string) => x.slice(0, 64)) : undefined, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec, acceptShieldLoss: (req.body as { acceptShieldLoss?: unknown }).acceptShieldLoss === true },
+        { type, buildingId, itemId, tier: Number.isInteger(body.tier) ? Number(body.tier) : undefined, depth: Number.isInteger(body.depth) ? Number(body.depth) : undefined, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 120) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec, acceptShieldLoss: (req.body as { acceptShieldLoss?: unknown }).acceptShieldLoss === true },
         {
           vipBuildSpeedPct: Number(body.vipBuildSpeedPct) || 0,
           freeFinishSec: Number(body.freeFinishSec) || 0,
@@ -1928,6 +1931,9 @@ async function startServer() {
     broadcastShield(uid);
   }
 
+  /** Verluste an Vulkan und Nest: Forschung „Schildwall“ und die Helden im Trupp. */
+  const fortressLossFactor = (uid: string, heroIds: readonly string[]) => squadLossFactor(worldStore.getEconomyLedger(uid), heroIds, 'pvp');
+
   function settleFortress(nest: NestDTO | null, attackers: VolcanoContribution[], leaderUid: string, leaderName: string, capacity: number, nowMs: number) {
     const v = worldStore.volcanoState;
     const fortress = nest ?? v;
@@ -1943,7 +1949,7 @@ async function startServer() {
         leaderUid,
         side,
         capacity,
-        lossFactorOf: (uid: string) => lossFactor(worldStore.getEconomyLedger(uid)?.inputs.completedTechs),
+        lossFactorOf: fortressLossFactor,
         rand: Math.random,
         nowMs,
       };
@@ -2285,9 +2291,8 @@ async function startServer() {
     const attackerLossRate = attackerWon ? winnerLossRate : loserLossRate;
     const defenderLossRate = attackerWon ? loserLossRate : winnerLossRate;
 
-    // Forschung „Schildwall“: jede Seite verliert nach ihren eigenen Forschungen weniger
-    const lossFactorOf = (uid: string) => lossFactor(worldStore.getEconomyLedger(uid)?.inputs.completedTechs);
-    const attackerLosses = computeUnitCasualties(troops, attackerLossRate * lossFactorOf(identity.uid), false);
+    // Jede Seite verliert nach ihren eigenen Forschungen und Helden weniger
+    const attackerLosses = computeUnitCasualties(troops, attackerLossRate * fortressLossFactor(identity.uid, heroIds), false);
     const attackerSurvivingTroops = {
       slinger: Math.max(0, troops.slinger - attackerLosses.slinger),
       clubman: Math.max(0, troops.clubman - attackerLosses.clubman),
@@ -2297,7 +2302,7 @@ async function startServer() {
     // Verluste der Besatzung: bei Abwehr Krankenzelt, bei Eroberung kehrt der Rest heim
     const defence = applyGarrisonLosses(
       garrison,
-      (uid) => (attackerWon ? defenderLossRate : Math.max(0.08, defenderLossRate * 0.85)) * lossFactorOf(uid),
+      (uid, ids) => (attackerWon ? defenderLossRate : Math.max(0.08, defenderLossRate * 0.85)) * fortressLossFactor(uid, ids),
       true,
     );
     const defenderWounded = (defenderUid && defence.lost[defenderUid]) || { slinger: 0, clubman: 0, dinorider: 0 };
@@ -5038,6 +5043,7 @@ async function startServer() {
             auraPct: s.auraPct,
             leadAuraPct: s.leadAuraPct,
             vipPct: s.vipPct,
+            lossFactor: s.lossFactor,
           };
         })()
       : {};
@@ -5252,7 +5258,6 @@ async function startServer() {
       joinedAt: nowMs,
       claimed: false,
       reserved: true,
-      lossFactor: lossFactor(worldStore.getEconomyLedger(identity.uid)?.inputs.completedTechs),
       ...rallyHeroFields(squad, firstPart.heroNames),
     };
     const rally: RallyDTO = {
@@ -5363,7 +5368,6 @@ async function startServer() {
       totalTroops: joinCount,
       power: squad ? squad.power : Math.max(1, Math.round(Number(body.participant?.power || computeRallyTroopPower(cleanTroops)))),
       reserved: true,
-      lossFactor: lossFactor(worldStore.getEconomyLedger(identity.uid)?.inputs.completedTechs),
       ...rallyHeroFields(squad, body.participant?.heroNames),
       joinedAt: nowMs,
       claimed: false,

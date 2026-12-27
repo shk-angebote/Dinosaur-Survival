@@ -7,6 +7,7 @@ import {
   FIRE_RAIN, fireRainTally, isFireChunkId, rollFireChunk,
   type FireChunkDTO, type FireRainDTO, type FireRainWindow,
 } from '../shared/fireRain.ts';
+import { homeTravelSec } from '../shared/heroSkills.ts';
 import { MAX_HUNT_MARCHES } from '../shared/huntRules.ts';
 import { ASH_ITEM } from '../shared/volcanicAsh.ts';
 import { isNoSpawnSpot, pickFreeSpawnSpot, type ExclusionPoint, type SpawnAllowed } from '../shared/worldDinos.ts';
@@ -124,7 +125,7 @@ export function startFireChunk(
     id: marchId, nodeId: chunk.id, resource: 'stone', level: 1,
     ...prepared.squad,
     amount: loot.stone, items: loot.items, xp: 0,
-    gatherEndsAt, returnAt: gatherEndsAt + travelSec * 1000, nodeVersion: 0, resolved: true,
+    gatherEndsAt, returnAt: gatherEndsAt + homeTravelSec(travelSec, prepared.squad.heroIds, ledger.heroes) * 1000, nodeVersion: 0, resolved: true,
   };
   chunk.takenUntil = gatherEndsAt;
   w.fireRain = { ...tally, chunks: tally.chunks + 1, ash: tally.ash + (loot.items[ASH_ITEM] ?? 0) };

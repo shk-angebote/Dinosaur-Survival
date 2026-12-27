@@ -66,18 +66,18 @@ export function mergeContribution(list: readonly VolcanoContribution[], add: Vol
   return list.map((c) => (c === old ? merged : c));
 }
 
-/** Verluste je Spieler nach seiner eigenen Verlustquote. */
+/** Verluste je Spieler nach seiner eigenen Verlustquote (Forschung und seine Helden vor Ort). */
 export function applyGarrisonLosses(
   list: readonly VolcanoContribution[],
-  rateOf: (uid: string) => number,
+  rateOf: (uid: string, heroIds: readonly string[]) => number,
   /** Mindestens ein Verwundeter, auch bei winziger Besatzung. */
   guaranteeOne = false,
 ): { next: VolcanoContribution[]; lost: Record<string, Troops> } {
   const lost: Record<string, Troops> = {};
   const next: VolcanoContribution[] = [];
-  let forced = guaranteeOne && list.every((c) => KEYS.every((t) => Math.round(c.troops[t] * Math.max(0, Math.min(0.9, rateOf(c.uid)))) === 0));
+  let forced = guaranteeOne && list.every((c) => KEYS.every((t) => Math.round(c.troops[t] * Math.max(0, Math.min(0.9, rateOf(c.uid, c.heroIds)))) === 0));
   for (const c of list) {
-    const rate = Math.max(0, Math.min(0.9, rateOf(c.uid)));
+    const rate = Math.max(0, Math.min(0.9, rateOf(c.uid, c.heroIds)));
     const troops: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
     const gone: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
     let before = 0;

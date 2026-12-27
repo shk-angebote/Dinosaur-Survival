@@ -4,10 +4,10 @@
  */
 import type { EconomyLedgerDTO, PvpForceDTO } from '../shared/apiTypes.ts';
 import { bestSquadHeroIds, volcanoSquadParts } from '../shared/combatPower.ts';
+import { skillSidePct } from '../shared/heroSkills.ts';
 import { pvpBarricade, pvpCarry, pvpDeadShare, pvpLoot, type PvpResources } from '../shared/pvpRules.ts';
-import { lossFactor } from '../shared/researchTree.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
-import { homeTroops, troopBonusPct } from './economyCombat.ts';
+import { homeTroops, squadLossFactor, troopBonusPct } from './economyCombat.ts';
 import { awayHeroes, awayTroops, type Reservation } from './economyGather.ts';
 import { lossRates } from './volcanoAssault.ts';
 
@@ -15,7 +15,8 @@ type Troops = { slinger: number; clubman: number; dinorider: number };
 
 export type PvpForce = PvpForceDTO;
 
-export function pvpForce(ledger: EconomyLedgerDTO, troops: Troops, heroIds: string[]): PvpForce {
+/** `side`: beim Kampf um Siedlungen und Allianz-Bauwerke, dort zählen die Angriffs- und Verteidigungs-Fähigkeiten der Helden. */
+export function pvpForce(ledger: EconomyLedgerDTO, troops: Troops, heroIds: string[], side?: 'attack' | 'defense'): PvpForce {
   const completed = ledger.inputs?.completedTechs ?? [];
   const parts = volcanoSquadParts(heroIds, troops, ledger.heroes ?? {}, ledger.gear, completed, ledger.troops?.tiers);
   return {
@@ -23,8 +24,8 @@ export function pvpForce(ledger: EconomyLedgerDTO, troops: Troops, heroIds: stri
     troops,
     heroBase: parts.heroBase,
     troopBase: parts.troopBase,
-    bonusPct: parts.pvpPct + troopBonusPct(ledger),
-    lossFactor: lossFactor(completed),
+    bonusPct: parts.pvpPct + troopBonusPct(ledger) + (side ? skillSidePct(heroIds, ledger.heroes, side) : 0),
+    lossFactor: squadLossFactor(ledger, heroIds, 'pvp'),
   };
 }
 
@@ -35,7 +36,7 @@ export function pvpDefender(ledger: EconomyLedgerDTO, reserved: Reservation): Pv
   const troops: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
   // awayTroops zählt auch vorgemerkte Verluste, die der Browser noch nicht abgeholt hat
   for (const t of TROOP_TYPES) troops[t] = Math.max(0, home[t] - gone[t]);
-  return pvpForce(ledger, troops, bestSquadHeroIds(ledger.heroes ?? {}, ledger.gear, awayHeroes(ledger, reserved)));
+  return pvpForce(ledger, troops, bestSquadHeroIds(ledger.heroes ?? {}, ledger.gear, awayHeroes(ledger, reserved)), 'defense');
 }
 
 export interface PvpResult {

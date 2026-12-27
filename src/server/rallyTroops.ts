@@ -5,7 +5,7 @@
 import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
 import { sanitizeRallyTroops, type RallyDTO, type RallyParticipantDTO, type RallyParticipantOutcomeDTO, type RallyTargetDTO, type RallyTroopsDTO } from '../shared/rallyEngine.ts';
 import { TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
-import { homeTroops, troopBonusPct } from './economyCombat.ts';
+import { homeTroops, squadLossFactor, troopBonusPct } from './economyCombat.ts';
 import { awayHeroes, awayTroops, type Reservation } from './economyGather.ts';
 import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
 import { MAX_SQUAD_HEROES } from '../shared/combatPower.ts';
@@ -41,7 +41,7 @@ export function mergeReservations(a: Reservation, b: Reservation): Reservation {
   return { heroIds: [...a.heroIds, ...b.heroIds], troops, ...(marches ? { marches } : {}) };
 }
 
-export type RallySquadCheck = ({ ok: true; troops: RallyTroopsDTO; power: number; heroIds: string[]; vipPct: number } & RallyHeroInfo) | { ok: false; code: string; error: string };
+export type RallySquadCheck = ({ ok: true; troops: RallyTroopsDTO; power: number; heroIds: string[]; vipPct: number; lossFactor: number } & RallyHeroInfo) | { ok: false; code: string; error: string };
 
 export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown, reserved: Reservation, target: RallyTargetDTO, heroIdsRaw: unknown = []): RallySquadCheck {
   if (!ledger.troops) return { ok: false, code: 'no_ledger_data', error: 'Truppen sind noch nicht abgeglichen.' };
@@ -62,10 +62,12 @@ export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown,
   const limit = marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id)));
   if (troops.slinger + troops.rider + troops.clubber > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
   const completed = ledger.inputs?.completedTechs ?? [];
-  const info = rallyHeroInfo(heroIds, ledger.heroes ?? {}, ledger.gear, completed, isFortress(target) ? 'pvp' : 'pve');
+  const heroes = ledger.heroes ?? {};
+  const kind = isFortress(target) ? 'pvp' : 'pve';
+  const info = rallyHeroInfo(heroIds, heroes, ledger.gear, completed, kind, undefined, target.icon);
   const vipPct = troopBonusPct(ledger);
-  const power = rallySquadPower(target, troops, { unitPower: averageUnitPower(ledger.troops.tiers, completed), heroBase: info.heroBase, vipPct, completed, tiers: ledger.troops.tiers });
-  return { ok: true, troops, power, heroIds, vipPct, ...info };
+  const power = rallySquadPower(target, troops, { unitPower: averageUnitPower(ledger.troops.tiers, completed), heroBase: info.heroBase, vipPct, completed, tiers: ledger.troops.tiers, heroIds, heroes });
+  return { ok: true, troops, power, heroIds, vipPct, lossFactor: squadLossFactor(ledger, heroIds, kind), ...info };
 }
 
 type Squad = Record<TroopType, number>;

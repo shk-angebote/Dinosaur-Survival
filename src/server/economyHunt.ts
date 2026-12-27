@@ -7,13 +7,15 @@
  *   gespeichert. Beute und Verluste bucht erst `hunt_collect`, frühestens bei der Rückkehr, genau einmal.
  * - Bis zur Ankunft lässt sich der Trupp mit `hunt_recall` zurückrufen: kein Kampf, keine Beute, keine Verluste.
  */
-import { researchBonus, lossFactor } from '../shared/researchTree.ts';
+import { homeTravelSec, skillResourceBonus } from '../shared/heroSkills.ts';
+import { researchBonus } from '../shared/researchTree.ts';
 import type { EconomyLedgerDTO, HuntJobDTO, WorldStateDTO } from '../shared/apiTypes.ts';
 import type { FireRainTally } from '../shared/fireRain.ts';
 import { DINO_SPECIES } from '../shared/dinoRules.ts';
 import {
   DINO_HUNT_STAMINA_COST, MAX_HUNT_MARCHES, STAMINA_HARD_CAP, STAMINA_START, regenStamina, resolveHunt,
 } from '../shared/huntRules.ts';
+import { squadLossFactor } from './economyCombat.ts';
 import { cleanCounts, cleanGathers, isMarching, marchCount, prepareHuntSquad, type Reservation } from './economyGather.ts';
 import { cleanCaveState } from './economyCaves.ts';
 import { queueCasualties } from './economyTroops.ts';
@@ -117,16 +119,18 @@ export function startHunt(
   if (level < species.levelRange[0] || level > species.levelRange[1]) return { ok: false, code: 'invalid_level', error: 'Ungültige Dino-Stufe.' };
   const squad = prepareHuntSquad(ledger, req, { id: species.id, counterRole: species.counterRole }, reserved);
   if (!squad.ok) return squad;
-  const { travelSec } = squad;
-  const out = resolveHunt(species, level, squad.power.total, squad.troops, rand, lossFactor(ledger.inputs.completedTechs),
-    researchBonus((id) => ledger.inputs.completedTechs.includes(id)).dinoLoot);
+  const { heroIds, travelSec } = squad;
+  const { dinoLoot } = researchBonus((id) => ledger.inputs.completedTechs.includes(id));
+  const out = resolveHunt(species, level, squad.power.total, squad.troops, rand, squadLossFactor(ledger, heroIds, 'pve'),
+    (resource) => dinoLoot + skillResourceBonus(heroIds, ledger.heroes, 'loot', resource));
   w.stamina -= DINO_HUNT_STAMINA_COST;
   const job: HuntJobDTO = {
     id: marchId, dinoId, speciesId: species.id, dinoLevel: level,
-    heroIds: squad.heroIds, troops: squad.troops,
+    heroIds, troops: squad.troops,
     squadPower: squad.power.total, dinoPower: out.dinoPower, victory: out.victory,
     losses: out.troopsLost, resources: out.resources, items: out.items, xp: out.xp,
-    startedAt: nowMs, arriveAt: nowMs + travelSec * 1000, returnAt: nowMs + travelSec * 2000,
+    startedAt: nowMs, arriveAt: nowMs + travelSec * 1000,
+    returnAt: nowMs + (travelSec + homeTravelSec(travelSec, heroIds, ledger.heroes)) * 1000,
   };
   w.hunts.push(job);
   return { ok: true, job };

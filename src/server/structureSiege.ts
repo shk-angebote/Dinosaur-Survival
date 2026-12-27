@@ -19,7 +19,7 @@ export interface SiegeResult {
   attackerLost: Troops;
   /** Teil von attackerLost, der gefallen ist (Strafe fürs Angreifen). */
   attackerFallen: Troops;
-  /** Verluste der gesamten Besatzung; sie sind verwundet, nicht tot. */
+  /** Verluste der gesamten Besatzung vor Forschung und Helden der einzelnen Trupps; sie sind verwundet, nicht tot. */
   defenderLost: Troops;
   defenderLostTotal: number;
   hpDamage: number;

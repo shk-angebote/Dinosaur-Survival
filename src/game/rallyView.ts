@@ -17,8 +17,8 @@ export const squadUnitPower = (target: RallyTargetDTO, snap: SquadSnapshot): Ral
 /** Der eigene Trupp, so wie ihn der Server nach dem Losschicken in die Rallye schreibt. */
 export function previewSquad(target: RallyTargetDTO, troops: RallyTroopsDTO, heroIds: string[], snap: SquadSnapshot): RallyParticipantDTO {
   const info = rallyHeroInfo(heroIds, snap.heroState, undefined, snap.completedTechs, isFortress(target) ? 'pvp' : 'pve',
-    (id) => snap.heroes.find((h) => h.id === id)?.power ?? 0);
-  const power = rallySquadPower(target, troops, { unitPower: snap.unitPower, heroBase: info.heroBase, vipPct: snap.vipPowerPct, completed: snap.completedTechs, tiers: snap.troopTiers });
+    (id) => snap.heroes.find((h) => h.id === id)?.power ?? 0, target.icon);
+  const power = rallySquadPower(target, troops, { unitPower: snap.unitPower, heroBase: info.heroBase, vipPct: snap.vipPowerPct, completed: snap.completedTechs, tiers: snap.troopTiers, heroIds, heroes: snap.heroState });
   return { playerId: ME, name: '', troops, totalTroops: sumRallyTroops(troops), power, joinedAt: 0, claimed: false, vipPct: snap.vipPowerPct, ...info };
 }
 

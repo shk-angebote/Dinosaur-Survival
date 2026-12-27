@@ -17,7 +17,7 @@ export interface AssaultOptions {
   side: VolcanoSide;
   /** Platz in der Besatzung nach einer Eroberung. */
   capacity: number;
-  lossFactorOf: (uid: string) => number;
+  lossFactorOf: (uid: string, heroIds: readonly string[]) => number;
   rand: () => number;
   nowMs: number;
   guardianName?: string;
@@ -69,10 +69,10 @@ export function assaultVolcano<T extends Fortress = WorldVolcanoStateDTO>(
   const won = attackerPower * (0.9 + o.rand() * 0.2) >= defenderPower * (0.9 + o.rand() * 0.2);
   const { attacker: attackerLossRate, defender: defenderLossRate } = lossRates(won, attackerPower, defenderPower);
 
-  const attack = applyGarrisonLosses(attackers, (uid) => attackerLossRate * o.lossFactorOf(uid));
+  const attack = applyGarrisonLosses(attackers, (uid, heroIds) => attackerLossRate * o.lossFactorOf(uid, heroIds));
   const defence = applyGarrisonLosses(
     garrison,
-    (uid) => (won ? defenderLossRate : Math.max(0.08, defenderLossRate * 0.85)) * o.lossFactorOf(uid),
+    (uid, heroIds) => (won ? defenderLossRate : Math.max(0.08, defenderLossRate * 0.85)) * o.lossFactorOf(uid, heroIds),
     true,
   );
 

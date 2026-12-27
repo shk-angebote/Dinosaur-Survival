@@ -1,13 +1,13 @@
 /**
  * Kampfkraft-Regeln (Aufgabe 10, Etappe A): Heldenkraft, Jagd- und Erkundungs-Trupp.
- * Reine Funktionen. Dieselben Zahlen wie bisher im Browser (gameRuntime.js: getHeroPower, worldHuntAndCombat.js: calcHuntSquadPower),
- * nur dass der Server sie jetzt aus seinem Buch statt aus Zahlen der Anfrage rechnet.
+ * Reine Funktionen. Der Server rechnet damit aus seinem Buch, der Browser die Vorschau (worldHuntAndCombat.js).
  */
 import { combatFactors } from './researchTree.ts';
 import { HERO_ROLE, HERO_ROSTER, type HeroRarity, type HeroStateDTO } from './heroRules.ts';
 import { GEAR_MAX_LEVEL, GEAR_RARITY_TABLE, GEAR_SLOT_KEYS, type GearItemDTO } from './gearRules.ts';
 import { TROOP_RULES, TROOP_TIER_RULES, TROOP_TYPES, type TroopType } from './troopRules.ts';
 import { auraPctOf } from './heroAura.ts';
+import { strikeFactor, troopSkillFactor } from './heroSkills.ts';
 
 export type HeroRoleLabel = 'Nahkampf' | 'Tank' | 'Fernkampf';
 export const HERO_ROLE_LABEL: Record<'melee' | 'tank' | 'ranged', HeroRoleLabel> = { melee: 'Nahkampf', tank: 'Tank', ranged: 'Fernkampf' };
@@ -50,6 +50,9 @@ export function heroPower(heroId: string, h: HeroStateDTO | undefined, gear: Rec
   return base + gearPower + Math.max(0, total - 6) * SKILL_POWER_PER_EXTRA_LEVEL;
 }
 
+/** Kraft eines Helden. Die Vorschau gibt ihre eigene mit, weil der Browser die Ausrüstung anders speichert. */
+type PowerOf = (heroId: string) => number;
+
 export interface SquadPower {
   total: number;
   heroBase: number;
@@ -88,7 +91,8 @@ export function volcanoSquadParts(
   heroes: Record<string, HeroStateDTO>,
   gear: Record<string, GearItemDTO> | undefined,
   completed: readonly string[] = [],
-  tiers?: TierCounts
+  tiers?: TierCounts,
+  powerOf: PowerOf = (id) => heroPower(id, heroes[id], gear)
 ): { heroBase: number; troopBase: number; pvpPct: number; leadSkillPct: number; leadHeroPower: number } {
   const skillPct = (lv: number) => Math.max(0, lv - 1) * 2.5;
   let heroBase = 0;
@@ -98,20 +102,21 @@ export function volcanoSquadParts(
   heroIds.forEach((id, i) => {
     const h = heroes[id];
     if (!h || !h.unlocked || !HERO_ROSTER[id]) return;
-    const power = heroPower(id, h, gear);
-    heroBase += power;
-    for (const lv of h.skills.pvp) pvpPct += skillPct(lv);
+    const power = powerOf(id);
+    heroBase += power * strikeFactor(id, heroes, 'pvp');
+    for (const lv of h.skills?.pvp ?? []) pvpPct += skillPct(lv);
     if (i === 0) {
-      leadSkillPct = skillPct(h.skills.pvp[0] ?? 1);
+      leadSkillPct = skillPct(h.skills?.pvp[0] ?? 1);
       leadHeroPower = power;
     }
   });
   const f = combatFactors(completed);
+  for (const t of TROOP_TYPES) f[t] *= troopSkillFactor(heroIds, heroes, t);
   const aura = auraPctOf(heroIds, heroes);
   return { heroBase: Math.round(heroBase * f.hero * (1 + aura / 100)), troopBase: researchedTroopPower(troops, f, tiers), pvpPct, leadSkillPct, leadHeroPower };
 }
 
-/** Vulkan-Trupp (PvP-Fähigkeiten, +15 % für den Herrscher). Entspricht calcGatherSquadPower. */
+/** Trupp im Kampf gegen Spieler: PvP-Fähigkeiten, am Vulkan +15 % für den Herrscher. */
 export function volcanoSquadPower(
   heroIds: string[],
   troops: Partial<TroopCounts>,
@@ -126,7 +131,7 @@ export function volcanoSquadPower(
   return Math.round((p.heroBase + p.troopBase) * ((1 + (p.pvpPct + vipPowerPct) / 100) * (isRuler ? 1.15 : 1)));
 }
 
-/** Jagd-/Erkundungs-Trupp (PvE). Entspricht calcHuntSquadPower. `tiers`: die Soldatenstufen im Dorf. */
+/** Jagd-/Erkundungs-Trupp (PvE). `tiers`: die Soldatenstufen im Dorf. */
 export function huntSquadPower(
   heroIds: string[],
   troops: Partial<TroopCounts>,
@@ -135,7 +140,8 @@ export function huntSquadPower(
   gear: Record<string, GearItemDTO> | undefined,
   vipPowerPct: number,
   completed: readonly string[] = [],
-  tiers?: TierCounts
+  tiers?: TierCounts,
+  powerOf: PowerOf = (id) => heroPower(id, heroes[id], gear)
 ): SquadPower {
   let heroBase = 0;
   let pveBonusPct = 0;
@@ -145,9 +151,9 @@ export function huntSquadPower(
     const h = heroes[id];
     const role = heroRoleLabel(id);
     if (!h || !h.unlocked || !role) continue;
-    heroBase += heroPower(id, h, gear);
+    heroBase += powerOf(id) * strikeFactor(id, heroes, 'pve', species?.id);
     roles.add(role);
-    for (const lv of h.skills.pve) pveBonusPct += Math.max(0, lv - 1) * 2;
+    for (const lv of h.skills?.pve ?? []) pveBonusPct += Math.max(0, lv - 1) * 2;
     if (species && role === species.counterRole) counterBonusPct = 4;
   }
   if (species && species.id === 'tyrannosaurus' && roles.size === 3) counterBonusPct = 6;

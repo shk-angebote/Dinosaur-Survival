@@ -32,7 +32,7 @@ test('Truppen- und Heldenforschung erhöhen die Kampfkraft', () => {
   const better = huntSquadPower(['rexar'], troops, null, heroes, {}, 0, done);
   assert.equal(better.troopBase, base.troopBase + Math.round(100 * 14 * 0.2));
   assert.equal(better.heroBase, Math.round(heroPower('rexar', hero, {}) * 1.1));
-  assert.equal(volcanoSquadPower(['rexar'], troops, heroes, {}, 0, false, done), better.total);
+  assert.equal(volcanoSquadPower(['rexar'], troops, heroes, {}, 0, false, done), better.total + 100 * 42 * 0.14, 'am Vulkan stärkt Rexar dazu die Dinoreiter');
 });
 
 test('Browser und Server rechnen dieselbe Jagdkraft', () => {

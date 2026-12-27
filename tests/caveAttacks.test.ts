@@ -72,15 +72,15 @@ test('Sieg über die Wächter: Der Trupp bleibt gebunden in der Höhle, die Zeit
   const c = w.cave();
   assert.deepEqual([c.holderUid, c.holderTribeName, c.holderSide, c.holderSince], ['a1', 'Stamm a1', 'a:A', a.arrivesAt]);
   assert.equal(c.garrisonCapacity, 20_000);
-  assert.deepEqual(w.inside(), { a1: 188 });
-  assert.deepEqual(w.pendingOf('a1'), [['capacity', 12]]);
-  assert.deepEqual(w.soldiers('a1'), { free: 800, bound: 188, pending: 12 });
+  assert.deepEqual(w.inside(), { a1: 191 }, 'Rexar rettet ein Viertel der 12');
+  assert.deepEqual(w.pendingOf('a1'), [['capacity', 9]]);
+  assert.deepEqual(w.soldiers('a1'), { free: 800, bound: 191, pending: 9 });
   assert.ok(awayHeroes(w.ledgers.get('a1'), w.cc.reserved('a1')).has('rexar'));
   const [mail] = w.mailsOf('a1');
   assert.deepEqual([mail.title, mail.outcome, mail.summary, mail.combatRole], ['Kampf um die Dino-Höhle West gewonnen', 'victory', 'Gegner: Raptor-Rudel', 'attacker']);
   assert.equal(w.mails.length, 1);
   assert.deepEqual(w.tick(END).events, [{ type: 'result', won: [{ caveId: 'cave_west', allianceId: 'A', ms: END - a.arrivesAt }] }]);
-  assert.deepEqual(w.soldiers('a1'), { free: 988, bound: 0, pending: 12 }, 'nach dem Kampf sind alle Überlebenden sofort zu Hause');
+  assert.deepEqual(w.soldiers('a1'), { free: 991, bound: 0, pending: 9 }, 'nach dem Kampf sind alle Überlebenden sofort zu Hause');
 });
 
 test('Niederlage: Der Trupp läuft geschwächt heim, die Verluste sind genau einmal gebucht', () => {
@@ -91,19 +91,19 @@ test('Niederlage: Der Trupp läuft geschwächt heim, die Verluste sind genau ein
   assert.deepEqual(r.back.map((x) => x.attackId), [a.attackId]);
   assert.equal(w.cave().holderUid, null);
   assert.deepEqual(w.minutes(), {});
-  assert.deepEqual(w.pendingOf('a1'), [['split', 64]]);
-  assert.deepEqual(w.soldiers('a1'), { free: 800, bound: 136, pending: 64 });
+  assert.deepEqual(w.pendingOf('a1'), [['split', 48]], 'Rexar rettet ein Viertel der 64');
+  assert.deepEqual(w.soldiers('a1'), { free: 800, bound: 152, pending: 48 });
   assert.ok(awayHeroes(w.ledgers.get('a1'), w.cc.reserved('a1')).has('rexar'), 'der Held ist noch unterwegs');
   assert.deepEqual([w.mails.length, w.mails[0][1].title, w.mails[0][1].outcome], [1, 'Kampf um die Dino-Höhle West verloren', 'defeat']);
-  assert.match(w.mails[0][1].body, /3 Soldaten sind gefallen, 61 liegen verletzt im Krankenzelt/);
+  assert.match(w.mails[0][1].body, /2 Soldaten sind gefallen, 46 liegen verletzt im Krankenzelt/);
   w.tick(a.returnsAt - 1);
   assert.equal(w.cc.attacks.size, 1);
   w.tick(a.returnsAt);
   assert.equal(w.cc.attacks.size, 0);
-  assert.deepEqual(w.pendingOf('a1'), [['split', 64]]);
-  assert.deepEqual(w.soldiers('a1'), { free: 936, bound: 0, pending: 64 });
+  assert.deepEqual(w.pendingOf('a1'), [['split', 48]]);
+  assert.deepEqual(w.soldiers('a1'), { free: 952, bound: 0, pending: 48 });
   applyPendingCasualties(w.ledgers.get('a1').troops);
-  assert.deepEqual(w.soldiers('a1'), { free: 936, bound: 0, pending: 0 });
+  assert.deepEqual(w.soldiers('a1'), { free: 952, bound: 0, pending: 0 });
 });
 
 test('Hinausgeworfen: Neue Besitzer, Zeit der alten bleibt stehen, Überlebende und Helden sind sofort frei', () => {
@@ -213,7 +213,7 @@ test('Höchstens 3 Helden je Spieler in der Besatzung, auch wenn zwei Trupps gle
   const second = w.sent('a1', 'cave_west', 10, NOW + 2 * MIN + 1, { heroIds: ['valkor'] });
   const r = w.tick(second.arrivesAt);
   assert.deepEqual(w.cave().contributions[0].heroIds, ['rexar', 'kaya', 'aurelia']);
-  assert.deepEqual(w.inside(), { a1: 208 });
+  assert.deepEqual(w.inside(), { a1: 211 });
   assert.deepEqual(r.back.map((a) => [a.force.heroIds, a.force.troops.slinger]), [[['valkor'], 0]]);
   assert.match(w.mailsOf('a1').at(-1)!.body, /Deine Helden kehren um/);
   w.tick(second.returnsAt);

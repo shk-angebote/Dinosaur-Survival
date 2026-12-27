@@ -7,6 +7,7 @@
     "Fix: Die Stufe deiner Soldaten zählt jetzt in jedem Kampf, auch bei Jagd, Vulkan, Dinonestern, Dino-Höhlen, Sammelstellen und Erkundung. Bisher wirkte sie nur bei Angriffen auf Siedlungen und gegen Bosse. Es zählt der Durchschnitt aller Soldaten einer Art im Dorf.",
     "Balance: Die Wächter am Vulkan und an den vier Dinonestern sind jetzt so stark wie die Dinos der Karte: ein Nest wie ein Stegosaurus Stufe 9, der Vulkan wie ein Ankylosaurus Stufe 15. Bisher reichte dafür eine Handvoll Soldaten.",
     "Fix: Am Vulkan zählt die Kraft der Angreifer jetzt voll. Bisher war sie allein auf 250.000 und als Rallye auf 2,5 Millionen begrenzt, eine starke Besatzung war dadurch nicht zu besiegen.",
-    "Balance: Ein Jagdtrupp mit weniger als der halben Kraft des Dinos gewinnt nicht mehr. Bisher siegte selbst ein einzelner Soldat in 8 von 100 Jagden gegen den stärksten Dino und kam immer heil zurück. Das Jagdfenster zeigt dann „Kein Sieg möglich“."
+    "Balance: Ein Jagdtrupp mit weniger als der halben Kraft des Dinos gewinnt nicht mehr. Bisher siegte selbst ein einzelner Soldat in 8 von 100 Jagden gegen den stärksten Dino und kam immer heil zurück. Das Jagdfenster zeigt dann „Kein Sieg möglich“.",
+    "Behoben: Alle 60 Helden-Fähigkeiten tun jetzt, was ihr Text sagt. Sie stärken Helden oder Soldaten, senken Verluste, bringen mehr Beute und Sammelertrag oder verkürzen den Marsch. Bisher gaben sie nur allgemein etwas Kampfkraft."
   ]
 }

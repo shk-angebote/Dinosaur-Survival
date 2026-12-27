@@ -96,10 +96,10 @@ export function resolveHunt(
   squadPower: number,
   troops: Record<TroopType, number>,
   rand: () => number,
-  /** Anteil der Verluste nach Forschung (Schildwall). */
+  /** Anteil der Verluste nach Forschung (Schildwall) und Helden. */
   lossCutFactor = 1,
-  /** Zusatz-Rohstoffe nach Forschung (Spurenleser), z. B. 0.25. */
-  lootBonus = 0
+  /** Zusatz-Rohstoffe nach Forschung (Spurenleser) und Helden, z. B. 0.25. */
+  lootBonus: (resource: ResourceKey) => number = () => 0
 ): HuntOutcome {
   const dinoPower = getDinoCombatPower(species, dinoLevel);
   const ratio = squadPower / Math.max(1, dinoPower);
@@ -124,7 +124,7 @@ export function resolveHunt(
       if (rand() * 100 <= entry.chancePct) {
         const rawQty = entry.min + rand() * (entry.max - entry.min);
         const qty = Math.max(1, Math.round(entry.resKey ? rawQty * lvlScale : rawQty));
-        if (entry.resKey) resources[entry.resKey] = (resources[entry.resKey] || 0) + Math.round(qty * (1 + lootBonus));
+        if (entry.resKey) resources[entry.resKey] = (resources[entry.resKey] || 0) + Math.round(qty * (1 + lootBonus(entry.resKey)));
         else if (entry.itemKey) items[entry.itemKey] = (items[entry.itemKey] || 0) + qty;
       }
     }

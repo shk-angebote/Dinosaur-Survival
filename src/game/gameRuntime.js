@@ -32,6 +32,7 @@ import { checkAllianceField, fogHalfSize, isPointOpen, isZoneOpen, zoneOfArea } 
 import { fetchWorldZones, fetchWorldPreviewData } from '../services/gameApiClient';
 import { buildPreviewPayload, fireChunkItems } from '../shared/worldPreview';
 import { FIRE_RAIN, isFireChunkId, visibleFireChunks } from '../shared/fireRain';
+import { HERO_SKILLS, skillIds, skillLossFactor, skillMarchCut } from '../shared/heroSkills';
 import { fireAshLeft, fireChunkProblem, fireChunksLeft, fireLoot, fireLootList, fireRainBar, freeFireChunks, nextFireChunk, smallestSquad } from './fireRainView';
 import { fireChunkSheetHtml, fireChunkWindowHtml } from './fireRainMarkup';
 import { CAVE_AREAS, cavePoint } from '../shared/caveSpots';
@@ -217,7 +218,6 @@ import {
   getDinoSpecies,
   getWorldDinoDef,
   calcWorldMarchTravelSec,
-  calcWorldGatherSpeedMult,
   calcGatherSquadSpeedMult,
   calcWorldGatherDurationSec,
   getDinoCombatPower,
@@ -565,129 +565,17 @@ export function initGameRuntime(hooks = {}) {
 
         const MAX_SKILL_LEVEL = 6;
 
-        // 6 Fähigkeiten pro Held (3x PvP mit PvP-Malerei + 3x Dinojagd & Wildnis mit PvE-Malerei)
-        const HERO_SKILLS_MAP = {
-          rexar: {
-            pvp: [
-              { id: 'rx_pvp1', name: 'Horn-Ansturm', desc: (lv) => `Zieht feindliche Angriffe auf sich und blockt ${20 + lv * 5}% Schaden.` },
-              { id: 'rx_pvp2', name: 'Glutreiter-Panzer', desc: (lv) => `Erhöht Lebenspunkte aller verbündeten Dinoreiter um +${10 + lv * 4}%.` },
-              { id: 'rx_pvp3', name: 'Konterklaue', desc: (lv) => `Reflektiert ${8 + lv * 3}% Nahkampfschaden zurück auf Angreifer.` }
-            ],
-            pve: [
-              { id: 'rx_pve1', name: 'Rudel-Hohn', desc: (lv) => `Zwingt wilde Raubsaurier auf Rexar und senkt ihren Schaden um ${10 + lv * 4}%.` },
-              { id: 'rx_pve2', name: 'Caldera-Bollwerk', desc: (lv) => `Erhöht Holz- & Stein-Ausbeute bei Wildnis-Funden um +${8 + lv * 4}%.` },
-              { id: 'rx_pve3', name: 'Last-Packtier', desc: (lv) => `Erhöht die Truppen-Traglast auf Weltkarten-Märschen um +${10 + lv * 5}%.` }
-            ]
-          },
-          aurelia: {
-            pvp: [
-              { id: 'au_pvp1', name: 'Vulkan-Salve', desc: (lv) => `Glühende Asche-Steine bombardieren hintere Reihen für ${180 + lv * 35}% Brandschaden.` },
-              { id: 'au_pvp2', name: 'Präzisionsgesang', desc: (lv) => `Erhöht die Krit-Rate aller Steinschleuderer im Kampf um +${8 + lv * 3}%.` },
-              { id: 'au_pvp3', name: 'Rauchvorhang', desc: (lv) => `Senkt die Treffsicherheit gegnerischer Fernkämpfer um ${7 + lv * 3}%.` }
-            ],
-            pve: [
-              { id: 'au_pve1', name: 'Schwachstellen-Rune', desc: (lv) => `Fügt gepanzerten Boss-Dinos ${170 + lv * 35}% Extraschaden zu.` },
-              { id: 'au_pve2', name: 'Flammen-Weisheit', desc: (lv) => `Verkürzt Expeditionen & Dinojagd-Vorbereitung um ${5 + lv * 2}%.` },
-              { id: 'au_pve3', name: 'Rohstoff-Gabe', desc: (lv) => `Erhöht Ressourcenfunde beim Plündern in der Wildnis um +${8 + lv * 4}%.` }
-            ]
-          },
-          kaya: {
-            pvp: [
-              { id: 'ky_pvp1', name: 'Rudelführerin', desc: (lv) => `Stärkt die Heldenkraft aller Helden im Marsch oder in der Rallye im PvP um +${2 + lv * 3}%.` },
-              { id: 'ky_pvp2', name: 'Reißzahn-Sprung', desc: (lv) => `Säbelzahn und Reiterin stürzen sich auf die vorderste Reihe und fügen ${150 + lv * 30}% Schaden zu.` },
-              { id: 'ky_pvp3', name: 'Peitschenknall', desc: (lv) => `Senkt den gegnerischen Verteidigungswert für 3s um ${6 + lv * 3}%.` }
-            ],
-            pve: [
-              { id: 'ky_pve1', name: 'Jagdinstinkt', desc: (lv) => `Verursacht +${10 + lv * 4}% Schaden gegen Raubsaurier.` },
-              { id: 'ky_pve2', name: 'Fährtenleserin', desc: (lv) => `Erhöht Fleisch- und Fellfunde beim Plündern in der Wildnis um +${8 + lv * 4}%.` },
-              { id: 'ky_pve3', name: 'Säbelzahn-Gefährte', desc: (lv) => `Verkürzt die Marschzeit von Dinojagden um ${4 + lv * 2}%.` }
-            ]
-          },
-          valkor: {
-            pvp: [
-              { id: 'vk_pvp1', name: 'Hornwall', desc: (lv) => `Erzeugt einen Schild über ${15 + lv * 4}% Max-LP für verbündete Nahkämpfer.` },
-              { id: 'vk_pvp2', name: 'Bollwerk-Front', desc: (lv) => `Verteidigung der gesamten Frontlinie steigt im PvP um +${8 + lv * 3}%.` },
-              { id: 'vk_pvp3', name: 'Basalt-Erschütterung', desc: (lv) => `Senkt den gegnerischen Angriffswert für 3s um ${6 + lv * 3}%.` }
-            ],
-            pve: [
-              { id: 'vk_pve1', name: 'Stampfer-Schutz', desc: (lv) => `Reduziert den Flächenschaden großer Raubsaurier um ${12 + lv * 4}%.` },
-              { id: 'vk_pve2', name: 'Großwild-Spur', desc: (lv) => `Verursacht +${10 + lv * 4}% Schaden gegen gepanzerte Urzeit-Saurier.` },
-              { id: 'vk_pve3', name: 'Schwere Fracht', desc: (lv) => `Erhöht die Steinbruch-Traglast auf Sammelzügen um +${10 + lv * 4}%.` }
-            ]
-          },
-          zara: {
-            pvp: [
-              { id: 'zr_pvp1', name: 'Fokus-Schuss', desc: (lv) => `Fügt gegnerischen Kommandanten ${160 + lv * 30}% Schaden zu.` },
-              { id: 'zr_pvp2', name: 'Schnellschuss', desc: (lv) => `Erhöht Fernkampf-Angriffstempo der Steinschleuderer um +${6 + lv * 3}%.` },
-              { id: 'zr_pvp3', name: 'Ausweichrolle', desc: (lv) => `Chance von ${6 + lv * 2}%, feindlichen Treffern im PvP zu entgehen.` }
-            ],
-            pve: [
-              { id: 'zr_pve1', name: 'Sturzflug-Kiesel', desc: (lv) => `Verursacht ${150 + lv * 28}% Schaden an flinken Raubsauriern.` },
-              { id: 'zr_pve2', name: 'Nest-Plünderung', desc: (lv) => `Erhöht Fleisch- & Knochenbeute aus Dino-Nestern um +${10 + lv * 4}%.` },
-              { id: 'zr_pve3', name: 'Rückzugs-Eile', desc: (lv) => `Sammel- und Jagdtrupps kehren ${6 + lv * 3}% schneller ins Lager zurück.` }
-            ]
-          },
-          brak: {
-            pvp: [
-              { id: 'bk_pvp1', name: 'Erdbeben-Schwung', desc: (lv) => `Fügt feindlicher Infanterie ${190 + lv * 32}% Schaden zu und betäubt kurz.` },
-              { id: 'bk_pvp2', name: 'Arena-Zorn', desc: (lv) => `Erhöht den Schaden beim Angriff auf fremde Lager um +${8 + lv * 4}%.` },
-              { id: 'bk_pvp3', name: 'Stammes-Bollwerk', desc: (lv) => `Reduziert erlittenen Schaden bei eigener Dorf-Verteidigung um ${8 + lv * 3}%.` }
-            ],
-            pve: [
-              { id: 'bk_pve1', name: 'Alpha-Brecher', desc: (lv) => `Unterbricht Sturmangriffe gigantischer Raubsaurier (+${12 + lv * 5}% DMG).` },
-              { id: 'bk_pve2', name: 'Beute-Schlächter', desc: (lv) => `Erhöht Fleisch- & Holzbeute bei Wildnis-Expeditionen um +${10 + lv * 4}%.` },
-              { id: 'bk_pve3', name: 'Aschepfad-Marsch', desc: (lv) => `Erhöht Marschtempo in der Aschewüste um +${6 + lv * 3}%.` }
-            ]
-          },
-          krag: {
-            pvp: [
-              { id: 'kg_pvp1', name: 'Felsbrecher-Hieb', desc: (lv) => `Schmettert gegnerische Schilde für ${155 + lv * 26}% Schaden.` },
-              { id: 'kg_pvp2', name: 'Eisenfaust', desc: (lv) => `Erhöht den Nahkampf-Angriff aller Keulenschwinger um +${5 + lv * 2}%.` },
-              { id: 'kg_pvp3', name: 'Basalthaut', desc: (lv) => `Reduziert erlittenen Nahkampfschaden im PvP um ${5 + lv * 2}%.` }
-            ],
-            pve: [
-              { id: 'kg_pve1', name: 'Knochen-Spalter', desc: (lv) => `Durchdringt harte Saurierpanzer für ${145 + lv * 24}% Schaden.` },
-              { id: 'kg_pve2', name: 'Steinbruch-Ernte', desc: (lv) => `Erhöht das Sammeltempo an Basalt-Sammelstellen um +${8 + lv * 4}%.` },
-              { id: 'kg_pve3', name: 'Geröll-Träger', desc: (lv) => `Erhöht die Stein-Transportkapazität auf Märschen um +${8 + lv * 4}%.` }
-            ]
-          },
-          mira: {
-            pvp: [
-              { id: 'mr_pvp1', name: 'Ablenkungsstein', desc: (lv) => `Verlangsamt gegnerische Einheiten für 3s und verursacht ${135 + lv * 22}% Schaden.` },
-              { id: 'mr_pvp2', name: 'Flinke Finger', desc: (lv) => `Erhöht die eigene Fernkampf-Schussrate um +${5 + lv * 2}%.` },
-              { id: 'mr_pvp3', name: 'Schluchten-Deckung', desc: (lv) => `Reduziert erlittenen Fernkampfschaden um ${5 + lv * 2}%.` }
-            ],
-            pve: [
-              { id: 'mr_pve1', name: 'Kiesel-Hagel', desc: (lv) => `Schwächt Asche-Wölfe und Raptorlinge für ${140 + lv * 24}% Schaden.` },
-              { id: 'mr_pve2', name: 'Kundschafter-Spur', desc: (lv) => `Verkürzt Reisezeiten zu Dino-Höhlen und Sammelstellen um ${6 + lv * 3}%.` },
-              { id: 'mr_pve3', name: 'Asche-Spurt', desc: (lv) => `Erhöht das allgemeine Sammeltempo auf der Weltkarte um +${8 + lv * 4}%.` }
-            ]
-          },
-          torv: {
-            pvp: [
-              { id: 'tv_pvp1', name: 'Stumpfer Hieb', desc: (lv) => `Fügt einem Einzelfeind ${145 + lv * 24}% Nahkampfschaden zu.` },
-              { id: 'tv_pvp2', name: 'Wächter-Mut', desc: (lv) => `Erhöht den Angriff verbündeter Nahkämpfer um +${5 + lv * 2}%.` },
-              { id: 'tv_pvp3', name: 'Dickes Fell', desc: (lv) => `Erlittener Gesamtschaden sinkt im Kampf um ${4 + lv * 2}%.` }
-            ],
-            pve: [
-              { id: 'tv_pve1', name: 'Stamm-Spalter', desc: (lv) => `Durchdringt dicke Baumriesen und Saurierknochen (+${10 + lv * 4}% DMG).` },
-              { id: 'tv_pve2', name: 'Rodungs-Eifer', desc: (lv) => `Erhöht das Holz-Sammeltempo in der Wildnis um +${10 + lv * 4}%.` },
-              { id: 'tv_pve3', name: 'Lastenbündel', desc: (lv) => `Erhöht die Holz-Transportkapazität aller Trupps um +${8 + lv * 4}%.` }
-            ]
-          },
-          sera: {
-            pvp: [
-              { id: 'sr_pvp1', name: 'Kollision', desc: (lv) => `Stößt feindliche Nahkämpfer zurück und verursacht ${135 + lv * 22}% Schaden.` },
-              { id: 'sr_pvp2', name: 'Zähigkeit', desc: (lv) => `Verteidigung steigt bei niedrigen LP um +${6 + lv * 3}%.` },
-              { id: 'sr_pvp3', name: 'Rudel-Geist', desc: (lv) => `Erhöht Moral und Widerstand verbündeter Einheiten um +${5 + lv * 2}%.` }
-            ],
-            pve: [
-              { id: 'sr_pve1', name: 'Echsen-Zähmung', desc: (lv) => `Besänftigt wilde Dinos und senkt erlittenen Wildnis-Schaden um ${8 + lv * 3}%.` },
-              { id: 'sr_pve2', name: 'Packtier-Gespann', desc: (lv) => `Erhöht die Truppen-Traglast auf Sammelzügen um +${10 + lv * 4}%.` },
-              { id: 'sr_pve3', name: 'Fell-Meisterin', desc: (lv) => `Erhöht Fleisch- & Fell-Ausbeute bei Jagdzügen um +${8 + lv * 4}%.` }
-            ]
-          }
-        };
+        // 3 PvP- und 3 PvE-Fähigkeiten je Held. Wirkung und Zahlen: shared/heroSkills.ts, Namen und Texte: shared/i18nHeroSkills.ts
+        const heroSkillList = (heroId, branch) =>
+          skillIds(heroId, branch).map((id) => ({
+            id,
+            get name() {
+              return getHeroSkillDisplay({ id }, 1).name;
+            }
+          }));
+        const HERO_SKILLS_MAP = Object.fromEntries(
+          Object.keys(HERO_SKILLS).map((heroId) => [heroId, { pvp: heroSkillList(heroId, 'pvp'), pve: heroSkillList(heroId, 'pve') }])
+        );
 
         const INVENTORY_ITEMS = [
           {
@@ -1141,7 +1029,7 @@ export function initGameRuntime(hooks = {}) {
         // M5: Zahlen der Expeditionen kommen aus shared/expeditionRules.ts (Server und Browser rechnen gleich)
         for (const ed of EXPEDITIONS) Object.assign(ed, EXPEDITION_RULES[ed.id]);
 
-        // Bind reactive i18n getters to TROOP_DEFS, TROOP_TIER_DEFS, RARITY_META, HEROES_LIST, HERO_SKILLS_MAP, INVENTORY_ITEMS, VIP_LEVELS, RESEARCH_LIST, EXPEDITIONS
+        // Bind reactive i18n getters to TROOP_DEFS, TROOP_TIER_DEFS, RARITY_META, HEROES_LIST, INVENTORY_ITEMS, VIP_LEVELS, RESEARCH_LIST, EXPEDITIONS
         for (const [tk, tDef] of Object.entries(TROOP_DEFS)) {
           const fbName = tDef.name;
           Object.defineProperties(tDef, {
@@ -1174,22 +1062,6 @@ export function initGameRuntime(hooks = {}) {
               configurable: true,
             },
           });
-        }
-        for (const skillGroup of Object.values(HERO_SKILLS_MAP)) {
-          for (const branch of ['pvp', 'pve']) {
-            const arr = skillGroup[branch] || [];
-            for (const sk of arr) {
-              const skCopy = { id: sk.id, name: sk.name, desc: sk.desc };
-              Object.defineProperties(sk, {
-                name: { get: () => getHeroSkillDisplay(skCopy, 1).name, enumerable: true, configurable: true },
-                desc: {
-                  get: () => (lv) => getHeroSkillDisplay(skCopy, lv).desc,
-                  enumerable: true,
-                  configurable: true,
-                },
-              });
-            }
-          }
         }
         for (const itemDef of INVENTORY_ITEMS) {
           const itCopy = { id: itemDef.id, name: itemDef.name, shortLabel: itemDef.shortLabel, desc: itemDef.desc };
@@ -6685,13 +6557,14 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           };
         }
 
-        function getWorldMarchTravelSec(targetPos) {
+        /** Marschzeit wie auf dem Server. Helden im Trupp kürzen den Weg zu Dinos (`hunt`) oder zu Sammelstellen und Höhlen (`gather`). */
+        function getWorldMarchTravelSec(targetPos, heroIds = [], way = 'gather') {
           const homePos = getHomePos();
           const heroBonus = getHeroBonuses();
           const volcBuffs = getActiveVolcanoAllianceBuffs();
           const volcSpeedBonus = volcBuffs.active ? volcBuffs.troopSpeedPct / 100 : 0;
           const vipMarchBonus = (getVipBonuses().marchSpeedPct || 0) / 100;
-          return calcWorldMarchTravelSec({
+          const sec = calcWorldMarchTravelSec({
             targetPos,
             homePos,
             heroMarchBonus: heroBonus.march,
@@ -6700,14 +6573,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             hasNetsTech: hasTech('nets'),
             researchSpeedBonus: researchBonus(hasTech).marchSpeed
           });
-        }
-
-        function getWorldGatherSpeedMult(resource) {
-          return calcWorldGatherSpeedMult({
-            resource,
-            vipResProdPct: getVipBonuses().resProdPct || 0,
-            hasTech
-          });
+          return Math.round(sec * (1 - skillMarchCut(heroIds, state.heroes, way)));
         }
 
         function getGatherSquadSpeedMult(resource, heroIds = [], troops = null) {
@@ -6716,7 +6582,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             heroIds,
             troops,
             vipResProdPct: getVipBonuses().resProdPct || 0,
-            hasTech
+            completedTechs: state.completedTechs,
+            heroes: state.heroes
           });
         }
 
@@ -6727,7 +6594,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             heroIds,
             troops,
             vipResProdPct: getVipBonuses().resProdPct || 0,
-            hasTech
+            completedTechs: state.completedTechs,
+            heroes: state.heroes
           });
         }
 
@@ -7068,7 +6936,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             species,
             state,
             heroesList: HEROES_LIST,
-            troopDefs: TROOP_DEFS,
             getHeroPower,
             vipPowerPct: getTroopBonusPct()
           });
@@ -7243,7 +7110,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           state.stamina = Math.max(0, Math.floor(state.stamina || 0) - DINO_HUNT_STAMINA_COST);
 
           const dinoPos = getDinoPos(def.id) || def;
-          const travelSec = getWorldMarchTravelSec(dinoPos);
+          const travelSec = getWorldMarchTravelSec(dinoPos, validHeroes, 'hunt');
           const powerInfo = computeHuntSquadPower(validHeroes, sendTroops, species);
 
           const dinoWx = typeof dinoPos.wx === 'number' ? dinoPos.wx : (dinoPos.xPct / 100) * WORLD_GRID_COLS;
@@ -7335,7 +7202,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (buildCommandBusy) return;
           const now = gameNow();
           const dinoPos = getDinoPos(def.id) || def;
-          const travelSec = getWorldMarchTravelSec(dinoPos);
+          const travelSec = getWorldMarchTravelSec(dinoPos, validHeroes, 'hunt');
           const marchId = `hunt_${now}_${Math.floor(Math.random() * 999)}`;
           let serverTravelSec = travelSec;
           buildCommandBusy = true;
@@ -7665,16 +7532,16 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return { victory, resources, items, xp, lostTotal, injuredTotal, fallenTotal, newlyDiscovered, battleId: battleLog.id };
         }
 
-        function computeGatherSquadPower(heroIds, troops, fallbackWorkers = 0) {
+        /** Kampfkraft gegen Spieler. Der Herrscher kämpft nur am Vulkan (`atVolcano`) stärker. */
+        function computeGatherSquadPower(heroIds, troops, fallbackWorkers = 0, atVolcano = false) {
           return calcGatherSquadPower({
             heroIds,
             troops,
             fallbackWorkers,
             state,
             heroesList: HEROES_LIST,
-            troopDefs: TROOP_DEFS,
             getHeroPower,
-            isVolcanoRuler: isOwnTribeVolcanoRuler(),
+            isVolcanoRuler: atVolcano && isOwnTribeVolcanoRuler(),
             vipPowerPct: getTroopBonusPct()
           });
         }
@@ -7842,8 +7709,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
           const now = gameNow();
           const nodePos = getNodePos(nodeId) || info;
-          const travelSec = getWorldMarchTravelSec(nodePos);
-          const carryCap = computeGatherCarryCapacity(info, validHeroes, sendTroops);
+          const travelSec = getWorldMarchTravelSec(nodePos, validHeroes, 'gather');
+          const carryCap = computeGatherCarryCapacity(info, validHeroes, sendTroops, state.completedTechs);
           const targetAmount = Math.min(nState.remaining, carryCap);
           const gatherSec = getWorldGatherDurationSec(info, targetAmount, validHeroes, sendTroops);
           if (isServerManaged()) {
@@ -7996,8 +7863,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
         const getFireChunk = (id) => visibleFireChunks(mpWorld.fireRain, gameNow()).find((c) => c.id === id);
 
-        /** Was Fenster und Blatt über einen Brocken zeigen. */
-        function getFireChunkCard(chunk) {
+        /** Was Fenster und Blatt über einen Brocken zeigen, mit der Marschzeit für diese Helden. */
+        function getFireChunkCard(chunk, heroIds = smallestFireSquad().heroIds) {
           const now = gameNow();
           const left = fireChunksLeft(mpWorld.fireRain, state.fireRainTally, now);
           // Wie der Server: eigene Steinproduktion bei ruhigem Wetter
@@ -8006,7 +7873,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             id: chunk.id,
             coords: `[X: ${Math.round((chunk.xPct / 100) * WORLD_GRID_COLS)}, Y: ${Math.round((chunk.yPct / 100) * WORLD_GRID_ROWS)}]`,
             loot: fireLoot(calm.stoneNet * 60, fireAshLeft(state.fireRainTally, now), getInventoryItemDisplayName),
-            march: fmtDuration(getWorldMarchTravelSec(chunk)),
+            march: fmtDuration(getWorldMarchTravelSec(chunk, heroIds, 'gather')),
             salvage: fmtDuration(FIRE_RAIN.salvageMs / 1000),
             left,
             own: Boolean(getActiveMarchForNode(chunk.id)),
@@ -8021,7 +7888,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           launchWorldGatherManaged(
             { id, name: 'Glutbrocken', resource: 'stone', level: 1 },
             chunk,
-            getWorldMarchTravelSec(chunk),
+            getWorldMarchTravelSec(chunk, squad.heroIds, 'gather'),
             FIRE_RAIN.salvageMs / 1000,
             squad.heroIds,
             squad.troops,
@@ -8046,7 +7913,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             return;
           }
           cleanGatherDraft();
-          const card = getFireChunkCard(chunk);
+          const card = getFireChunkCard(chunk, gatherDraft.heroIds);
           document.getElementById('sheetTitle').textContent = 'Glutbrocken';
           document.getElementById('sheetSub').textContent = card.coords;
           document.getElementById('sheetBody').innerHTML = fireChunkSheetHtml(card, gatherPickerHtml('Helden wählen (Max. 3)'), squadSize(gatherDraft));
@@ -8924,7 +8791,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             .slice(0, 3);
           const squadPower =
             validHeroes.length > 0 || assignedTotal > 0
-              ? computeGatherSquadPower(validHeroes, assignedTroops, 0).total
+              ? computeGatherSquadPower(validHeroes, assignedTroops, 0, true).total
               : 0;
 
           return {
@@ -9105,7 +8972,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
           const now = gameNow();
           const travelSec = Math.max(8, Math.min(28, getWorldMarchTravelSec(VOLCANO_POS)));
-          const powerInfo = computeGatherSquadPower(validHeroes, sendTroops, 0);
+          const powerInfo = computeGatherSquadPower(validHeroes, sendTroops, 0, true);
           const heroNames = validHeroes
             .map((hId) => HEROES_LIST.find((h) => h.id === hId)?.name || hId)
             .slice(0, 3);
@@ -12761,6 +12628,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <span class="hd-skill-card-title">${title}</span>
                   <span class="hd-skill-card-req">${reqLabel}</span>
                 </div>
+                <p class="hd-skill-hint">${t(`hd.${branch}SkillsHint`)}</p>
                 <div class="hd-skill-list">
                   ${list
                     .map((sk, idx) => {
@@ -17274,12 +17142,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             dinorider: getAvailableTroopCount('dinorider')
           };
           const hasCombatForce = previewHeroes.length > 0 || totalAvailSoldiers > 0;
-          const carryCap = computeGatherCarryCapacity(info, previewHeroes, previewTroops);
+          const carryCap = computeGatherCarryCapacity(info, previewHeroes, previewTroops, state.completedTechs);
           const remaining = Math.max(0, Number(nState.remaining || 0));
           const expectedYield = Math.min(remaining, carryCap);
           const tierBonusPct = highestOwnedTier >= reqUnitTier ? Math.min(35, 8 + reqUnitTier * 3) : 0;
           const bonusYield = tierBonusPct > 0 ? Math.round(expectedYield * (tierBonusPct / 100)) : 0;
-          const travelSec = getWorldMarchTravelSec(pos || info);
+          const travelSec = getWorldMarchTravelSec(pos || info, previewHeroes, 'gather');
           const gatherSec = getWorldGatherDurationSec(
             info,
             Math.max(1, expectedYield || info.capacity),
@@ -19320,7 +19188,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             if (dino.busy || dino.respawnAt > gameNow() || isInFog(pos.wx, pos.wy)) return [];
             const species = getDinoSpecies(dino.speciesId);
             const squad = Math.max(1, computeHuntSquadPower(huntDraft.heroIds, huntDraft.troops, species).total);
-            return [{ id, ratio: squad / getDinoCombatPower(species, dino.level), travelSec: getWorldMarchTravelSec(pos) }];
+            return [{ id, ratio: squad / getDinoCombatPower(species, dino.level), travelSec: getWorldMarchTravelSec(pos, huntDraft.heroIds, 'hunt') }];
           });
           return pickHuntTarget(dinos)?.id;
         }
@@ -19951,7 +19819,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             depth: openSheet.depth,
             troops,
             powerOf: (standing, species) => computeHuntSquadPower(heroIds, standing, species).total,
-            lossFactor: lossFactor(state.completedTechs),
+            lossFactor: lossFactor(state.completedTechs) * skillLossFactor(heroIds, state.heroes, 'pve'),
             easy: Boolean(mpWorld.caves.easy),
             nameOf: getInventoryItemDisplayName
           });
@@ -19962,7 +19830,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             freeSoldiers: Object.keys(TROOP_DEFS).reduce((sum, k) => sum + getAvailableTroopCount(k), 0),
             soldiers: soldierCount(troops)
           });
-          const seconds = 2 * getWorldMarchTravelSec(cavePoint(caveId)) + (preview.rows.length * DELVE.chamberMs) / 1000;
+          const seconds = 2 * getWorldMarchTravelSec(cavePoint(caveId), heroIds, 'gather') + (preview.rows.length * DELVE.chamberMs) / 1000;
           const parts = [
             delveDepthHtml(preview),
             delvePlanHtml(preview, getInfirmaryFreeBeds(), fmtDuration(seconds)),
@@ -20443,7 +20311,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           Object.assign(volcanoDraft.troops, fitTroops(volcanoDraft.troops, getVolcanoDraftLimit(v, volcanoDraft.heroIds)));
           const totalSelectedSoldiers = Object.keys(TROOP_DEFS).reduce((s, k) => s + (volcanoDraft.troops[k] || 0), 0);
           const selectedHeroCount = volcanoDraft.heroIds.length;
-          const squadInfo = computeGatherSquadPower(volcanoDraft.heroIds, volcanoDraft.troops, 0);
+          const squadInfo = computeGatherSquadPower(volcanoDraft.heroIds, volcanoDraft.troops, 0, true);
           const garrisonPower = Math.max(1, Number(v.garrisonPower) || volcanoGuardianPower('volcano'));
           const countdownText = isBattle
             ? fmtVolcanoCountdown(v.battleEndsAt - now)
@@ -21049,7 +20917,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const bestEntry = getBestiaryEntry(sp.id);
           const dinoPos = getDinoPos(dinoId) || def;
           const dinoPower = getDinoCombatPower(sp, dState.level);
-          const travelSec = getWorldMarchTravelSec(dinoPos);
           const activeMarches = (state.worldMarches || []).length;
           const maxMarches = getMaxWorldMarches();
           const coordX = dinoPos.coordX ?? Math.round((dinoPos.xPct / 100) * WORLD_GRID_COLS);
@@ -21141,6 +21008,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           cleanHuntDraft();
           html += huntPickerHtml();
 
+          const travelSec = getWorldMarchTravelSec(dinoPos, huntDraft.heroIds, 'hunt');
           const totalSelectedSoldiers = soldierCount(huntDraft.troops);
           const squadInfo = computeHuntSquadPower(huntDraft.heroIds, huntDraft.troops, sp);
           const ratio = squadInfo.total / Math.max(1, dinoPower);
@@ -21345,7 +21213,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const freePop = getFreePop();
           const activeMarches = (state.worldMarches || []).length;
           const maxMarches = getMaxWorldMarches();
-          const travelSec = getWorldMarchTravelSec(pos || info);
           const coordX = pos ? pos.coordX : Math.round((info.xPct / 100) * WORLD_GRID_COLS);
           const coordY = pos ? pos.coordY : Math.round((info.yPct / 100) * WORLD_GRID_ROWS);
 
@@ -21358,7 +21225,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const totalSelectedSoldiers = Object.keys(TROOP_DEFS).reduce((s, k) => s + (gatherDraft.troops[k] || 0), 0);
           const selectedHeroCount = gatherDraft.heroIds.length;
           const usingCombatSquad = selectedHeroCount > 0 || totalSelectedSoldiers > 0;
-          const carryCap = computeGatherCarryCapacity(info, gatherDraft.heroIds, gatherDraft.troops);
+          const travelSec = getWorldMarchTravelSec(pos || info, gatherDraft.heroIds, 'gather');
+          const carryCap = computeGatherCarryCapacity(info, gatherDraft.heroIds, gatherDraft.troops, state.completedTechs);
           const plannedAmount = Math.min(nState.remaining, carryCap);
           const gatherSec = getWorldGatherDurationSec(info, Math.max(1, plannedAmount), gatherDraft.heroIds, gatherDraft.troops);
           const speedMult = getGatherSquadSpeedMult(info.resource, gatherDraft.heroIds, gatherDraft.troops);

@@ -98,7 +98,7 @@ export function startStructureAttack(
     attackerName: ctx.settlement(req.attackerUid)?.tribeName || 'Unbekannter Stamm',
     defenderName: `${structureLabel(view.kind)} (${view.allianceName})`,
     targetTile,
-    force: pvpForce(ledger, picked.troops, picked.heroIds),
+    force: pvpForce(ledger, picked.troops, picked.heroIds, 'attack'),
     startedAt: nowMs,
     arrivesAt: nowMs + travelMs,
     returnsAt: nowMs + travelMs * 2,
@@ -112,14 +112,14 @@ export function startStructureAttack(
   return { ok: true, attack };
 }
 
-/** Besatzung, die schon im Bauwerk ist (angekommen), mit der Kampfkraft aus dem Buch des jeweiligen Besitzers. */
-function squadsInside(ctx: PvpContext, view: StructureView, at: number): { squad: ConstructionBuilder; power: number }[] {
+/** Besatzung, die schon im Bauwerk ist (angekommen), mit Kampfkraft und Verlustfaktor aus dem Buch des jeweiligen Besitzers. */
+function squadsInside(ctx: PvpContext, view: StructureView, at: number): { squad: ConstructionBuilder; power: number; lossFactor: number }[] {
   return (view.owner.garrison ?? [])
     .filter((s) => s.arriveAt <= at)
     .map((squad) => {
       const ledger = ctx.ledger(squad.uid);
-      const power = ledger?.troops ? powerOf(pvpForce(ledger, { ...squad.troops }, squad.heroIds ?? [])) : 0;
-      return { squad, power };
+      const force = ledger?.troops ? pvpForce(ledger, { ...squad.troops }, squad.heroIds ?? [], 'defense') : null;
+      return { squad, power: force ? powerOf(force) : 0, lossFactor: force?.lossFactor ?? 1 };
     });
 }
 
@@ -148,11 +148,12 @@ export function structureArrives(ctx: PvpContext, sc: StructureContext, a: PvpAt
   a.lost = result.attackerLost;
   a.fallen = result.attackerFallen;
 
-  // Verluste der Besatzung: anteilig auf die Trupps, verwundet (Krankenzelt), die Trupps werden kleiner
+  // Verluste der Besatzung: anteilig auf die Trupps, nach Forschung und Helden ihrer Besitzer weniger, verwundet (Krankenzelt)
   const perSquad = splitLosses(inside.map((s) => s.squad.troops), result.defenderLost);
   const woundedByPlayer = new Map<string, Troops>();
-  inside.forEach(({ squad }, i) => {
+  inside.forEach(({ squad, lossFactor }, i) => {
     const lost = perSquad[i];
+    for (const t of TROOP_TYPES) lost[t] = Math.round(lost[t] * lossFactor);
     if (!TROOP_TYPES.some((t) => lost[t] > 0)) return;
     for (const t of TROOP_TYPES) squad.troops[t] -= lost[t];
     const sum = woundedByPlayer.get(squad.uid) ?? { slinger: 0, clubman: 0, dinorider: 0 };

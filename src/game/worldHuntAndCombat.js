@@ -1,6 +1,7 @@
 /* eslint-disable */
-import { averageTierMult } from '../shared/combatPower';
-import { combatFactors } from '../shared/researchTree';
+import { huntSquadPower, volcanoSquadParts } from '../shared/combatPower';
+import { gatherCarryCapacity, gatherDurationSec, gatherSpeedMult } from '../shared/gatherRules';
+import { skillResourceBonus, skillSidePct } from '../shared/heroSkills';
 import {
   t,
   getDinoSpeciesDisplayMeta,
@@ -464,30 +465,16 @@ export function calcWorldMarchTravelSec({
   return calcMarchSec(homePos, { xPct: tx, yPct: ty }, { hero: heroMarchBonus, volcano: volcSpeedBonus, vip: vipMarchBonus, nets: hasNetsTech, research: researchSpeedBonus });
 }
 
-export function calcWorldGatherSpeedMult({ resource, vipResProdPct = 0, hasTech }) {
-  let mult = 1 + (vipResProdPct || 0) / 100;
-  if (resource === 'wood' && hasTech('axes')) mult += 0.25;
-  if (resource === 'stone' && hasTech('wedges')) mult += 0.25;
-  if ((resource === 'meat' || resource === 'fur') && hasTech('flint')) mult += 0.3;
-  return mult;
+const soldiersIn = (troops) => (troops ? (troops.slinger || 0) + (troops.clubman || 0) + (troops.dinorider || 0) : 0);
+
+/** Sammeltempo des Trupps, dieselbe Rechnung wie auf dem Server. */
+export function calcGatherSquadSpeedMult({ resource, heroIds = [], troops = null, vipResProdPct = 0, completedTechs = [], heroes = {} }) {
+  return gatherSpeedMult(resource, heroIds.length, soldiersIn(troops), vipResProdPct, completedTechs, skillResourceBonus(heroIds, heroes, 'gatherSpeed', resource));
 }
 
-export function calcGatherSquadSpeedMult({ resource, heroIds = [], troops = null, vipResProdPct = 0, hasTech }) {
-  let mult = calcWorldGatherSpeedMult({ resource, vipResProdPct, hasTech });
-  const hCnt = Array.isArray(heroIds) ? heroIds.length : 0;
-  const soldCnt = troops ? (troops.slinger || 0) + (troops.clubman || 0) + (troops.dinorider || 0) : 0;
-  mult += hCnt * 0.1;
-  mult += Math.min(0.65, soldCnt * 0.015);
-  return mult;
+export function calcWorldGatherDurationSec({ nodeInfo, amount, ...squad }) {
+  return gatherDurationSec(nodeInfo.capacity, nodeInfo.baseGatherSec, amount, calcGatherSquadSpeedMult({ resource: nodeInfo.resource, ...squad }));
 }
-
-export function calcWorldGatherDurationSec({ nodeInfo, amount, heroIds = [], troops = null, vipResProdPct = 0, hasTech }) {
-  const cap = Math.max(1, nodeInfo.capacity || 60);
-  const ratio = Math.max(0.15, amount / cap);
-  const speed = calcGatherSquadSpeedMult({ resource: nodeInfo.resource, heroIds, troops, vipResProdPct, hasTech });
-  return Math.max(10, Math.round((nodeInfo.baseGatherSec * ratio) / speed));
-}
-
 
 /** Eigene Besatzungen in Dinonestern und Dino-Höhlen. */
 const garrisonsOf = (state) => [...Object.values(state.nestGarrisons || {}), ...Object.values(state.caveGarrisons || {})];
@@ -546,100 +533,32 @@ export function calcAvailableTroopCount(state, troopType) {
   return Math.max(0, total - busy);
 }
 
-export function calcHuntSquadPower({
-  heroIds,
-  troops,
-  species,
-  state,
-  heroesList,
-  troopDefs,
-  getHeroPower,
-  vipPowerPct = 0
-}) {
-  let heroBase = 0;
-  let pveBonusPct = 0;
-  let counterBonusPct = 0;
-  const roles = new Set();
+/** Heldenkraft aus dem Spielstand (Ausrüstung hängt im Browser am Helden). */
+const heroPowerIn = (state, heroesList, getHeroPower) => (id) => getHeroPower(heroesList.find((h) => h.id === id), state.heroes[id]);
 
-  for (const hId of heroIds || []) {
-    const def = heroesList.find((h) => h.id === hId);
-    const hState = state.heroes && state.heroes[hId];
-    if (!def || !hState || !hState.unlocked) continue;
-    heroBase += getHeroPower(def, hState);
-    roles.add(def.role);
-    const pveSkills = (hState.skills && hState.skills.pve) || [1, 1, 1];
-    for (const lv of pveSkills) {
-      pveBonusPct += Math.max(0, lv - 1) * 2;
-    }
-    if (species && def.role === species.counterRole) {
-      counterBonusPct = 4;
-    }
-  }
-  if (species && species.id === 'tyrannosaurus' && roles.size === 3) {
-    counterBonusPct = 6;
-  }
-
-  const factors = combatFactors(state.completedTechs);
-  heroBase = Math.round(heroBase * factors.hero);
-  let troopBase = 0;
-  for (const key of Object.keys(troopDefs)) {
-    troopBase += ((troops && troops[key]) || 0) * troopDefs[key].powerPerUnit * averageTierMult(state.troopTiers, key) * (factors[key] || 1);
-  }
-  troopBase = Math.round(troopBase);
-
-  const mult = 1 + (pveBonusPct + counterBonusPct + vipPowerPct) / 100;
-  const total = Math.round((heroBase + troopBase) * mult);
-  return { total, heroBase, troopBase, pveBonusPct, counterBonusPct, vipPowerPct };
+/** Kraft eines Jagdtrupps, dieselbe Rechnung wie auf dem Server. */
+export function calcHuntSquadPower({ heroIds, troops, species, state, heroesList, getHeroPower, vipPowerPct = 0 }) {
+  return huntSquadPower(heroIds || [], troops || {}, species, state.heroes || {}, undefined, vipPowerPct, state.completedTechs, state.troopTiers,
+    heroPowerIn(state, heroesList, getHeroPower));
 }
 
-export function calcGatherSquadPower({
-  heroIds,
-  troops,
-  fallbackWorkers = 0,
-  state,
-  heroesList,
-  troopDefs,
-  getHeroPower,
-  isVolcanoRuler = false,
-  vipPowerPct = 0
-}) {
-  let heroBase = 0;
-  let pvpBonusPct = 0;
-  for (const hId of heroIds || []) {
-    const def = heroesList.find((h) => h.id === hId);
-    const hState = state.heroes && state.heroes[hId];
-    if (!def || !hState || !hState.unlocked) continue;
-    heroBase += getHeroPower(def, hState);
-    const pvpSkills = (hState.skills && hState.skills.pvp) || [1, 1, 1];
-    for (const lv of pvpSkills) {
-      pvpBonusPct += Math.max(0, lv - 1) * 2.5;
-    }
-  }
-  const factors = combatFactors(state.completedTechs);
-  heroBase = Math.round(heroBase * factors.hero);
-  let troopBase = 0;
-  for (const [key, tDef] of Object.entries(troopDefs)) {
-    const count = (troops && troops[key]) || 0;
-    troopBase += count * tDef.powerPerUnit * averageTierMult(state.troopTiers, key) * (factors[key] || 1);
-  }
-  troopBase = Math.round(troopBase);
+/**
+ * Kraft eines Trupps im Kampf gegen Spieler, dieselbe Rechnung wie auf dem Server. `side`: Angriff auf Siedlungen und
+ * Allianz-Bauwerke oder ihre Verteidigung. `isVolcanoRuler`: nur am Vulkan.
+ */
+export function calcGatherSquadPower({ heroIds, troops, fallbackWorkers = 0, state, heroesList, getHeroPower, isVolcanoRuler = false, vipPowerPct = 0, side }) {
+  const heroes = state.heroes || {};
+  const { heroBase, troopBase, pvpPct } = volcanoSquadParts(heroIds || [], troops || {}, heroes, undefined, state.completedTechs, state.troopTiers,
+    heroPowerIn(state, heroesList, getHeroPower));
+  const pvpBonusPct = pvpPct + (side ? skillSidePct(heroIds || [], heroes, side) : 0);
   const militiaBase = heroBase === 0 && troopBase === 0 ? Math.max(1, fallbackWorkers) * 18 : 0;
-  const sovereignCombatMult = isVolcanoRuler ? 1.15 : 1.0;
-  const mult = (1 + (pvpBonusPct + vipPowerPct) / 100) * sovereignCombatMult;
-  const total = Math.round((heroBase + troopBase + militiaBase) * mult);
-  return { total, heroBase, troopBase, pvpBonusPct, vipPowerPct };
+  const mult = (1 + (pvpBonusPct + vipPowerPct) / 100) * (isVolcanoRuler ? 1.15 : 1);
+  return { total: Math.round((heroBase + troopBase + militiaBase) * mult), heroBase, troopBase, pvpBonusPct, vipPowerPct };
 }
 
-export function computeGatherCarryCapacity(nodeInfo, heroIds, troops) {
-  const hCnt = Array.isArray(heroIds) ? heroIds.length : 0;
-  const s = (troops && troops.slinger) || 0;
-  const c = (troops && troops.clubman) || 0;
-  const d = (troops && troops.dinorider) || 0;
-  const squadCarry = hCnt * 55 + s * 8 + c * 11 + d * 18;
-  if (hCnt === 0 && s + c + d === 0) {
-    return nodeInfo ? nodeInfo.capacity : 80;
-  }
-  return Math.max(nodeInfo ? Math.min(nodeInfo.capacity, 60) : 60, squadCarry);
+/** Was der Trupp tragen kann. Ohne Trupp zählt der Vorrat der Stelle. */
+export function computeGatherCarryCapacity(nodeInfo, heroIds, troops, completedTechs = []) {
+  return gatherCarryCapacity(nodeInfo ? nodeInfo.capacity : 80, Array.isArray(heroIds) ? heroIds.length : 0, troops || {}, completedTechs);
 }
 
 export function generateDinoBattleLog({

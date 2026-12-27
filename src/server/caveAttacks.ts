@@ -11,13 +11,12 @@ import { SETTLEMENT_FOOTPRINT_SIZE } from '../shared/gameConfig.ts';
 import { rallyCapacity } from '../shared/marchSize.ts';
 import { isRallyDueForResolution, rallyArrivesAt, type RallyDTO } from '../shared/rallyEngine.ts';
 import { onTimeParticipants } from '../shared/rallyJoin.ts';
-import { lossFactor } from '../shared/researchTree.ts';
 import { SHIELD_WARNING, dropShieldForAttack, shieldRemainingMs } from '../shared/shieldRules.ts';
 import { volcanoSide, type VolcanoSide } from '../shared/volcanoControl.ts';
 import type { VolcanoContribution } from '../shared/volcanoGarrison.ts';
 import { assaultCave, type Cave, type CaveWorld } from './caves.ts';
 import { caveAttackerMail, caveDefenderMail, caveRestMail, caveReturnMail } from './caveReports.ts';
-import { garrisonContribution } from './economyCombat.ts';
+import { garrisonContribution, squadLossFactor } from './economyCombat.ts';
 import { queueCasualties } from './economyTroops.ts';
 import { refillNest } from './nests.ts';
 import { pickSquad, type PvpContext, type StartPvpResult } from './pvpAttacks.ts';
@@ -174,7 +173,7 @@ export function enterCave(
     leaderUid,
     side,
     capacity: rallyCapacity((id) => leaderTechs.includes(id)),
-    lossFactorOf: (uid) => lossFactor(techsOf(uid)),
+    lossFactorOf: (uid, heroIds) => squadLossFactor(cc.ledger(uid), heroIds, 'pvp'),
     rand: () => cc.rand(),
     nowMs: atMs,
   });

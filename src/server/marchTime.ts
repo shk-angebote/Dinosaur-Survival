@@ -11,15 +11,18 @@ export function serverMarchSec(
   ledger: EconomyLedgerDTO | undefined,
   village: { tileX: number; tileY: number },
   target: MapPoint,
-  volcanoPct: number
+  volcanoPct: number,
+  /** Um diesen Anteil kürzen Fähigkeiten der Helden im Trupp den Weg (heroSkills.ts). */
+  skillCut = 0
 ): number {
-  return calcMarchSec(villagePoint(village), target, {
+  const sec = calcMarchSec(villagePoint(village), target, {
     hero: heroMarchPct(ledger?.heroes),
     vip: ledger?.vip ? getVipRule(ledger.vip.points).marchSpeedPct / 100 : 0,
     volcano: volcanoPct,
     nets: ledger?.inputs.completedTechs.includes('nets') ?? false,
     research: researchBonus((id) => ledger?.inputs.completedTechs.includes(id) ?? false).marchSpeed,
   });
+  return Math.round(sec * (1 - skillCut));
 }
 
 /** Truppentempo aus der Vulkan-Herrschaft: für den Herrscher und seine Allianz. */

@@ -32,7 +32,7 @@ test('Marsch/Vulkan: Heldenkraft aller Helden im Trupp wächst um die Aura', () 
   const without = volcanoSquadParts(['rexar', 'zara'], {}, hs, undefined);
   const withK = volcanoSquadParts(['rexar', 'zara', 'kaya'], {}, hs, undefined);
   const kayaPlain = heroPower('kaya', (hs as any).kaya, undefined);
-  assert.equal(withK.heroBase, Math.round((without.heroBase + kayaPlain) * 1.08));
+  assert.equal(withK.heroBase, Math.round((without.heroBase + kayaPlain * 1.8) * 1.08), 'Kayas eigene Kraft zählt mit „Reißzahn-Sprung“ zu 180 %');
   // Die Aura steckt auch in der Gesamtkraft
   const total = volcanoSquadPower(['rexar', 'zara', 'kaya'], {}, hs, undefined, 0, false);
   assert.equal(total, Math.round(withK.heroBase * (1 + withK.pvpPct / 100)));

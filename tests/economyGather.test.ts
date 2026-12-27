@@ -62,15 +62,14 @@ test('Regeln: Tragekraft, Geschwindigkeit und Dauer wie im Browser', () => {
   const techs = ['axes', 'wedges', 'flint'];
   for (const res of ['wood', 'stone', 'meat', 'fur']) {
     for (const [vip, tt] of [[0, []], [9, techs], [19, ['axes']]] as const) {
-      const hasTech = (id: string) => (tt as readonly string[]).includes(id);
       for (const [h, s] of [[1, 5], [3, 80], [0, 2]]) {
-        assert.equal(gatherSpeedMult(res, h, s, vip, [...tt]), Browser.calcGatherSquadSpeedMult({ resource: res, heroIds: new Array(h).fill('x'), troops: { slinger: s }, vipResProdPct: vip, hasTech }));
+        assert.equal(gatherSpeedMult(res, h, s, vip, [...tt]), Browser.calcGatherSquadSpeedMult({ resource: res, heroIds: new Array(h).fill('x'), troops: { slinger: s }, vipResProdPct: vip, completedTechs: [...tt] }));
       }
     }
   }
   const node = { capacity: 230, baseGatherSec: 150, resource: 'wood' };
   for (const amt of [10, 100, 230]) {
-    assert.equal(gatherDurationSec(230, 150, amt, 1.3), Browser.calcWorldGatherDurationSec({ nodeInfo: node, amount: amt, heroIds: [], troops: { slinger: 0 }, vipResProdPct: 30, hasTech: () => false }));
+    assert.equal(gatherDurationSec(230, 150, amt, 1.3), Browser.calcWorldGatherDurationSec({ nodeInfo: node, amount: amt, heroIds: [], troops: { slinger: 0 }, vipResProdPct: 30 }));
   }
   assert.deepEqual(rollGatherBonus(5, () => 0.1), { items: { bones: 1, goldenBones: 1 }, xp: 75 });
   assert.deepEqual(rollGatherBonus(4, () => 0.1), { items: { bones: 1 }, xp: 60 });

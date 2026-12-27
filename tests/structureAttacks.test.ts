@@ -324,3 +324,32 @@ test('Dodonest als Ziel: Angriff gewinnt gegen schwache Besatzung, HP sinken vom
   assert.ok(w.log.mails.some(([, m]) => m.body.includes('Dodonest')), 'Bericht nennt das Dodonest');
   assert.ok(code(go(w, { ref: { kind: 'totem', totemId: 'x' } })) !== 'ok', 'anderes Ziel nicht gefunden');
 });
+
+test('Angriff auf ein Bauwerk: Braks „Arena-Zorn“ stärkt den Trupp', () => {
+  const w = setup();
+  w.ledgers.get('a').heroes = { brak: { level: 1, stars: 1, starTier: 0, shards: 0, unlocked: true, skills: { pvp: [1, 1, 1], pve: [1, 1, 1] } } };
+  const r = go(w, { heroIds: ['brak'] });
+  assert.ok(r.ok);
+  assert.equal(r.attack.force.bonusPct, 12);
+});
+
+test('Besatzung im Bauwerk: Forschung „Schildwall“ und Helden senken die Verluste, jeder Trupp nach seinem eigenen Buch', () => {
+  const lostOf = (prepare: (w: ReturnType<typeof setup>) => void) => {
+    const w = setup({ garrison: [{ ...squad('b', 100), heroIds: ['rexar'] }, squad('c', 100)] });
+    prepare(w);
+    assert.ok(go(w).ok);
+    tickPvp(w.ctx, T0 + 60_000);
+    return (uid: string) => 100 - w.owner.garrison.find((q: any) => q.uid === uid).troops.slinger;
+  };
+  // Ein Soldat mehr oder weniger kommt vom Aufteilen und Runden
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1.5, `${a} statt ${b}`);
+  const plain = lostOf(() => {});
+  assert.ok(plain('c') >= 16);
+  near(plain('b'), plain('c'));
+  // Rexar „Horn-Ansturm“ auf Stufe 1: 25 % weniger
+  const hero = lostOf((w) => { w.ledgers.get('b').heroes = { rexar: { level: 1, stars: 1, starTier: 0, shards: 0, unlocked: true, skills: { pvp: [1, 1, 1], pve: [1, 1, 1] } } }; });
+  near(hero('b'), hero('c') * 0.75);
+  // „Schildwall“ Stufe 5: 20 % weniger
+  const shield = lostOf((w) => { w.ledgers.get('c').inputs.completedTechs = [1, 2, 3, 4, 5].map((lv) => `war_losses_${lv}`); });
+  near(shield('c'), shield('b') * 0.8);
+});

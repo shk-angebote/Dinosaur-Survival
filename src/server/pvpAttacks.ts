@@ -131,7 +131,7 @@ export function startPvpAttack(
     attackerName: ctx.settlement(attackerUid)?.tribeName || 'Unbekannter Stamm',
     defenderName: village.tribeName || 'Unbekannter Stamm',
     targetTile,
-    force: pvpForce(ledger, troops, heroIds),
+    force: pvpForce(ledger, troops, heroIds, 'attack'),
     startedAt: nowMs,
     arrivesAt: nowMs + travelMs,
     returnsAt: nowMs + travelMs * 2,

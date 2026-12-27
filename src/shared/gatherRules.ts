@@ -20,8 +20,8 @@ export function gatherCarryCapacity(nodeCapacity: number, heroCount: number, tro
   return Math.max(Math.min(nodeCapacity, 60), squadCarry);
 }
 
-/** Sammelgeschwindigkeit: Grundwert + VIP + Forschung je Rohstoff + Helden + Soldaten. */
-export function gatherSpeedMult(resource: string, heroCount: number, soldiers: number, vipResProdPct: number, completedTechs: string[]): number {
+/** Sammelgeschwindigkeit: Grundwert + VIP + Forschung je Rohstoff + Helden + Soldaten, darauf die Fähigkeiten der Helden (0.12 = +12 %). */
+export function gatherSpeedMult(resource: string, heroCount: number, soldiers: number, vipResProdPct: number, completedTechs: string[], skillBonus = 0): number {
   const has = (t: string) => completedTechs.includes(t);
   let mult = 1 + (vipResProdPct || 0) / 100;
   if (resource === 'wood' && has('axes')) mult += 0.25;
@@ -30,7 +30,7 @@ export function gatherSpeedMult(resource: string, heroCount: number, soldiers: n
   mult += researchBonus(has).gatherSpeed;
   mult += heroCount * 0.1;
   mult += Math.min(0.65, soldiers * 0.015);
-  return mult;
+  return mult * (1 + skillBonus);
 }
 
 /** Sammelzeit in Sekunden für `amount` aus einer Stelle mit Vorrat-Höchstwert `nodeCapacity`. */

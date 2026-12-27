@@ -5,6 +5,7 @@
 import type { TroopTiersDTO } from './apiTypes.ts';
 import { averageTierMult, volcanoSquadParts, type TierCounts } from './combatPower.ts';
 import { computeRallyTroopPower, type RallyTargetDTO, type RallyTroopsDTO } from './rallyEngine.ts';
+import type { HeroStateDTO } from './heroRules.ts';
 import { combatFactors } from './researchTree.ts';
 import { TROOP_RULES, TROOP_TIER_RULES, type TroopType } from './troopRules.ts';
 
@@ -34,15 +35,18 @@ export function fortressUnitPower(completed: readonly string[] | undefined, tier
   return perKey((type) => TROOP_RULES[type].powerPerUnit * averageTierMult(tiers, type) * factors[type]);
 }
 
-/** Kraft eines Trupps mit Helden und VIP, ohne die Fähigkeiten der Helden. */
+/** Kraft eines Trupps mit Helden und VIP, ohne den Zuschlag für die Stufen ihrer Fähigkeiten. */
 export function rallySquadPower(
   target: RallyTargetDTO,
   troops: RallyTroopsDTO,
-  squad: { unitPower: RallyTroopsDTO; heroBase: number; vipPct: number; completed: readonly string[]; tiers: TierCounts | undefined },
+  squad: {
+    unitPower: RallyTroopsDTO; heroBase: number; vipPct: number; completed: readonly string[]; tiers: TierCounts | undefined;
+    heroIds: string[]; heroes: Record<string, HeroStateDTO>;
+  },
 ): number {
   const vip = 1 + squad.vipPct / 100;
   const troopPower = isFortress(target)
-    ? Math.round(volcanoSquadParts([], { slinger: troops.slinger, clubman: troops.clubber, dinorider: troops.rider }, {}, undefined, squad.completed, squad.tiers).troopBase * vip)
+    ? Math.round(volcanoSquadParts(squad.heroIds, { slinger: troops.slinger, clubman: troops.clubber, dinorider: troops.rider }, squad.heroes, undefined, squad.completed, squad.tiers).troopBase * vip)
     : computeRallyTroopPower(troops, { unitPower: squad.unitPower, bonusPct: squad.vipPct, target });
   return troopPower + Math.round(squad.heroBase * vip);
 }

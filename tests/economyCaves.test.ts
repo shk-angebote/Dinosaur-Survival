@@ -215,9 +215,11 @@ test('Wie bei der Jagd: Die Forschung senkt die Verwundeten, die passende Helden
   const x = explorer();
   x.book.inputs.completedTechs = ['war_losses_1', 'war_losses_2', 'war_losses_3', 'war_losses_4', 'war_losses_5'];
   assert.equal(x.sent(7, {}, NOON, 0.7).wounded.slinger, 60, '20 % weniger als 75');
-  // Ein Held (460) und ein Schleuderer (14) gegen 544: Tank 91 %, Nahkampf 87 % der Stärke
+  // Ein Held (460) und ein Schleuderer (14) gegen 544: Tank 91 %, Fernkampf 87 % der Stärke
   assert.equal(explorer().sent(1, { heroIds: ['rexar'], troops: men(1) }, NOON, 0.8).victory, true);
-  assert.equal(explorer().sent(1, { heroIds: ['kaya'], troops: men(1) }, NOON, 0.8).victory, false);
+  assert.equal(explorer().sent(1, { heroIds: ['aurelia'], troops: men(1) }, NOON, 0.8).victory, false);
+  // Kayas Jagdinstinkt zählt gegen Raptoren mehr als die Rolle
+  assert.equal(explorer().sent(1, { heroIds: ['kaya'], troops: men(1) }, NOON, 0.8).victory, true);
 });
 
 test('Alle 10 Kammern geräumt: erst nach dem nächsten Kampf wieder', () => {
