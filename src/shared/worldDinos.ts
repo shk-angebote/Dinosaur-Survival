@@ -151,53 +151,49 @@ export interface ExclusionPoint { gx: number; gy: number; minDist: number }
 export type SpawnAllowed = (gx: number, gy: number) => boolean;
 export const spawnAnywhere: SpawnAllowed = () => true;
 
-/** Freier Platz für ein neu gesetztes Ding (wie pickFreeWorldSpawnSpot im Browser). `occupied` enthält Dörfer, Sammelstellen und andere Dinos. */
 /** Hier entsteht nie ein Dino, eine Sammelstelle oder ein Boss: roter Vulkanbereich und gesperrte Felder. */
 export const isNoSpawnSpot = (gx: number, gy: number): boolean =>
   zoneAt(gx, gy) === 'volcano' || getStaticWorldTileState(Math.floor(gx), Math.floor(gy)) !== TILE_FREE;
 
+/** Ein Feld samt der Lage, wie sie gespeichert wird (Prozent mit zwei Stellen). */
+const spotAt = (gx: number, gy: number) => ({ gx, gy, xPct: pct(gx, WORLD_GRID_COLS), yPct: pct(gy, WORLD_GRID_ROWS) });
+
+/**
+ * Darf hier etwas entstehen? Es zählt auch die gespeicherte Lage, denn mit ihr rechnen danach alle: Feld 350 steht als 29,17 % da,
+ * also bei 350,04 und damit schon im nächsten Gebiet. So verschwanden mit der Zeit Sammelstellen im Nebel.
+ */
+const isOpenSpot = (spot: ReturnType<typeof spotAt>, allowed: SpawnAllowed): boolean =>
+  [[spot.gx, spot.gy], [spot.xPct * 12, spot.yPct * 12]].every(([x, y]) => allowed(x, y) && !isNoSpawnSpot(x, y));
+
+/** Freier Platz für ein neu gesetztes Ding (wie pickFreeWorldSpawnSpot im Browser). `occupied` enthält Dörfer, Sammelstellen und andere Dinos. */
 export function pickFreeSpawnSpot(occupied: ExclusionPoint[], rand: () => number, allowed: SpawnAllowed = spawnAnywhere): { gx: number; gy: number; xPct: number; yPct: number } {
   for (let attempt = 0; attempt < 180; attempt++) {
     const gx = 65 + Math.floor(rand() * (WORLD_GRID_COLS - 130));
     const gy = 65 + Math.floor(rand() * (WORLD_GRID_ROWS - 130));
-    if (!allowed(gx, gy) || isNoSpawnSpot(gx, gy)) continue;
+    const spot = spotAt(gx, gy);
+    if (!isOpenSpot(spot, allowed)) continue;
     if (occupied.some((p) => Math.hypot(gx - p.gx, gy - p.gy) < p.minDist)) continue;
-    return { gx, gy, xPct: pct(gx, WORLD_GRID_COLS), yPct: pct(gy, WORLD_GRID_ROWS) };
+    return spot;
   }
   // Kein Platz mit Abstand: Abstände aufgeben, die Sperren aber nicht
-  let gx = 0;
-  let gy = 0;
+  let spot = spotAt(0, 0);
   for (let attempt = 0; attempt < 2000; attempt++) {
     const angle = rand() * Math.PI * 2;
     const r = 240 + rand() * 500;
-    gx = Math.max(100, Math.min(WORLD_GRID_COLS - 100, Math.round(600 + Math.cos(angle) * r)));
-    gy = Math.max(100, Math.min(WORLD_GRID_ROWS - 100, Math.round(600 + Math.sin(angle) * r)));
-    if (allowed(gx, gy) && !isNoSpawnSpot(gx, gy)) break;
+    const gx = Math.max(100, Math.min(WORLD_GRID_COLS - 100, Math.round(600 + Math.cos(angle) * r)));
+    const gy = Math.max(100, Math.min(WORLD_GRID_ROWS - 100, Math.round(600 + Math.sin(angle) * r)));
+    spot = spotAt(gx, gy);
+    if (isOpenSpot(spot, allowed)) break;
   }
-  return { gx, gy, xPct: pct(gx, WORLD_GRID_COLS), yPct: pct(gy, WORLD_GRID_ROWS) };
+  return spot;
 }
 
-/**
- * Welche Arten wo erscheinen (Entscheidung des Auftraggebers, 18.12.2026): Im Startgebiet nur die ersten 4 Arten
- * (Compsognathus, Raptor, Dilophosaurus, Stegosaurus), in allen inneren Gebieten alle 8. Die Zahl je Art ist ihr Anteil an der Mischung.
- */
-export const DINO_SPECIES_WEIGHTS_BY_ZONE: Record<'start' | 'inner', number[]> = {
-  start: [4, 4, 3, 2],
-  inner: [1, 1, 2, 3, 3, 3, 3, 2],
-};
-type DinoArea = keyof typeof DINO_SPECIES_WEIGHTS_BY_ZONE;
-const areaAt = (gx: number, gy: number): DinoArea => (zoneAt(gx, gy) === 'start' ? 'start' : 'inner');
+/** Startgebiet oder alles weiter innen. */
+export type MapArea = 'start' | 'inner';
+const areaAt = (gx: number, gy: number): MapArea => (zoneAt(gx, gy) === 'start' ? 'start' : 'inner');
 
-/** Ob die Art an dieser Stelle (Kartenfelder) erscheinen darf. */
-export function isSpeciesAllowedAt(speciesId: string, gx: number, gy: number): boolean {
-  const index = DINO_SPECIES.findIndex((s) => s.id === speciesId);
-  return index >= 0 && index < DINO_SPECIES_WEIGHTS_BY_ZONE[areaAt(gx, gy)].length;
-}
-
-export type DinoOnMap = Pick<WorldDinoDTO, 'speciesId' | 'level' | 'xPct' | 'yPct'>;
-
-/** Anteil des Startgebiets an der Fläche, auf der gerade Dinos erscheinen dürfen (geschätzt an jedem 20. Feld). */
-function startAreaShare(allowed: SpawnAllowed): number {
+/** Anteil des Startgebiets an der Fläche, auf der gerade etwas erscheinen darf (geschätzt an jedem 20. Feld). */
+export function startAreaShare(allowed: SpawnAllowed): number {
   let start = 0;
   let all = 0;
   for (let gx = 65; gx < WORLD_GRID_COLS - 65; gx += 20) {
@@ -210,7 +206,39 @@ function startAreaShare(allowed: SpawnAllowed): number {
   return all > 0 ? start / all : 1;
 }
 
-interface MissingLevel { area: DinoArea; speciesId: string; level: number; missing: number }
+/** Was in offenen Gebieten steht, nach Gebiet getrennt. Was im Nebel steht, fällt weg. */
+export function splitByArea<T extends { xPct: number; yPct: number }>(onMap: T[], allowed: SpawnAllowed): Record<MapArea, T[]> {
+  const here: Record<MapArea, T[]> = { start: [], inner: [] };
+  for (const x of onMap) {
+    const gx = (x.xPct / 100) * WORLD_GRID_COLS;
+    const gy = (x.yPct / 100) * WORLD_GRID_ROWS;
+    if (allowed(gx, gy)) here[areaAt(gx, gy)].push(x);
+  }
+  return here;
+}
+
+/** Freier Platz in einem der beiden Gebiete. */
+export const pickFreeSpotIn = (area: MapArea, occupied: ExclusionPoint[], rand: () => number, allowed: SpawnAllowed) =>
+  pickFreeSpawnSpot(occupied, rand, (gx, gy) => allowed(gx, gy) && areaAt(gx, gy) === area);
+
+/**
+ * Welche Arten wo erscheinen (Entscheidung des Auftraggebers, 18.12.2026): Im Startgebiet nur die ersten 4 Arten
+ * (Compsognathus, Raptor, Dilophosaurus, Stegosaurus), in allen inneren Gebieten alle 8. Die Zahl je Art ist ihr Anteil an der Mischung.
+ */
+export const DINO_SPECIES_WEIGHTS_BY_ZONE: Record<MapArea, number[]> = {
+  start: [4, 4, 3, 2],
+  inner: [1, 1, 2, 3, 3, 3, 3, 2],
+};
+
+/** Ob die Art an dieser Stelle (Kartenfelder) erscheinen darf. */
+export function isSpeciesAllowedAt(speciesId: string, gx: number, gy: number): boolean {
+  const index = DINO_SPECIES.findIndex((s) => s.id === speciesId);
+  return index >= 0 && index < DINO_SPECIES_WEIGHTS_BY_ZONE[areaAt(gx, gy)].length;
+}
+
+export type DinoOnMap = Pick<WorldDinoDTO, 'speciesId' | 'level' | 'xPct' | 'yPct'>;
+
+interface MissingLevel { area: MapArea; speciesId: string; level: number; missing: number }
 
 /** Der Eintrag, von dem am meisten fehlt, bei Gleichstand ein zufälliger davon. */
 function pickMostMissing<T extends { missing: number }>(list: T[], rand: () => number): T {
@@ -226,14 +254,9 @@ function pickMostMissing<T extends { missing: number }>(list: T[], rand: () => n
  * - Sonst kommt die Art, von der am meisten fehlt (nach ihrem Anteil oben), mit ihrer seltensten Stufe.
  */
 function pickMissingDino(onMap: DinoOnMap[], rand: () => number, allowed: SpawnAllowed): MissingLevel {
-  const here: Record<DinoArea, DinoOnMap[]> = { start: [], inner: [] };
-  for (const d of onMap) {
-    const gx = (d.xPct / 100) * WORLD_GRID_COLS;
-    const gy = (d.yPct / 100) * WORLD_GRID_ROWS;
-    if (allowed(gx, gy)) here[areaAt(gx, gy)].push(d);
-  }
+  const here = splitByArea(onMap, allowed);
   /** Was dem Gebiet zu `size` Dinos in der gewünschten Mischung fehlt. */
-  const missingIn = (area: DinoArea, size: number) => {
+  const missingIn = (area: MapArea, size: number) => {
     const weights = DINO_SPECIES_WEIGHTS_BY_ZONE[area];
     const total = weights.reduce((a, b) => a + b, 0);
     return weights.map((weight, i) => {
@@ -265,7 +288,7 @@ export function pickDinoRelocation(
   allowed: SpawnAllowed = spawnAnywhere
 ): { xPct: number; yPct: number; speciesId: string; level: number } {
   const { area, speciesId, level } = pickMissingDino(onMap, rand, allowed);
-  const spot = pickFreeSpawnSpot(others, rand, (gx, gy) => allowed(gx, gy) && areaAt(gx, gy) === area);
+  const spot = pickFreeSpotIn(area, others, rand, allowed);
   return { xPct: spot.xPct, yPct: spot.yPct, speciesId, level };
 }
 

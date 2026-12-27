@@ -99,8 +99,9 @@ test('Neusetzen: freies Gelände, Abstand zu anderen Stellen, Dörfern und Dinos
     const village = { tileX: 400, tileY: 400 };
     settleNodes(w, T0, [village], seededRand(seed));
     const n = w.wood_nw;
-    const gx = Math.floor((n.xPct / 100) * WORLD_GRID_COLS);
-    const gy = Math.floor((n.yPct / 100) * WORLD_GRID_ROWS);
+    // Runden statt abschneiden: Die Lage ist in Prozent mit zwei Stellen gespeichert (Feld 424 steht da als 423,96)
+    const gx = Math.round((n.xPct / 100) * WORLD_GRID_COLS);
+    const gy = Math.round((n.yPct / 100) * WORLD_GRID_ROWS);
     assert.equal(getStaticWorldTileState(gx, gy), TILE_FREE, `seed ${seed}`);
     for (const o of Object.values(w)) if (o.id !== n.id) assert.ok(dist(n, o) >= 21.5, `seed ${seed} ${o.id}`);
     assert.ok(Math.hypot(gx - 401, gy - 401) >= 23.5, `seed ${seed} Dorf`);

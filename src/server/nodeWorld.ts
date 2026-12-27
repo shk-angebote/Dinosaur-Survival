@@ -3,7 +3,8 @@
  *
  * - Alle Spieler sehen dieselben Stellen mit demselben Vorrat. Nur der Server verändert Vorrat, Ort, Rohstoff und Stufe.
  * - Ein Trupp reserviert seine Menge beim Start (`takeFromNode`), damit zwei Spieler nie mehr mitnehmen als da ist.
- * - Ist der Vorrat leer, wird die Stelle zum Ende der Sammelzeit des letzten Trupps neu gesetzt (`settleNodes`).
+ * - Ist der Vorrat leer, wird die Stelle zum Ende der Sammelzeit des letzten Trupps neu gesetzt (`settleNodes`),
+ *   zuerst im Startgebiet, bis es seinen Anteil hat (`pickNodeRelocation`).
  */
 import type { SpawnAllowed } from '../shared/worldDinos.ts';
 import { exclusionFrom, getAllBaseDinos, isNoSpawnSpot, type ExclusionPoint } from '../shared/worldDinos.ts';
@@ -82,7 +83,7 @@ export function growNodeWorld(
   const added: WorldNodeDTO[] = [];
   for (let i = 0; i < Math.min(GROW_BATCH, Math.max(0, Math.floor(count))); i++) {
     const id = nextExtraId(nodes, 'node');
-    const next = pickNodeRelocation(buildNodeExclusions(nodes, id, settlements, dinoPoints), rand, allowed);
+    const next = pickNodeRelocation(buildNodeExclusions(nodes, id, settlements, dinoPoints), Object.values(nodes), rand, allowed);
     const x: WorldNodeDTO = {
       id, xPct: next.xPct, yPct: next.yPct, resource: next.resource, level: next.level,
       capacity: next.capacity, remaining: next.capacity, spawnVersion: 0, updatedAt: nowMs,
@@ -135,7 +136,7 @@ export function settleNodes(
       (!x.holder && !x.pending?.length && isNoSpawnSpot(x.xPct * 12, x.yPct * 12)))
     .sort((a, b) => (a.relocateAt || 0) - (b.relocateAt || 0));
   for (const x of due) {
-    const next = pickNodeRelocation(buildNodeExclusions(nodes, x.id, settlements, dinoPoints), rand, allowed);
+    const next = pickNodeRelocation(buildNodeExclusions(nodes, x.id, settlements, dinoPoints), Object.values(nodes).filter((o) => o !== x), rand, allowed);
     x.xPct = next.xPct;
     x.yPct = next.yPct;
     x.resource = next.resource;

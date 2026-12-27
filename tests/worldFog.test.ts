@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isPointOpen, zoneAt } from '../src/shared/worldZones.ts';
-import { createInitialDinoWorld, pickFreeSpawnSpot } from '../src/shared/worldDinos.ts';
+import { createInitialDinoWorld, isNoSpawnSpot, pickFreeSpawnSpot } from '../src/shared/worldDinos.ts';
 import { createInitialNodeWorld } from '../src/shared/worldNodes.ts';
 import { settleDinos } from '../src/server/dinoWorld.ts';
 import { settleNodes } from '../src/server/nodeWorld.ts';
@@ -9,6 +9,11 @@ import { ensureBosses, sanitizeBossWorld, settleBosses } from '../src/server/bos
 
 const rnd = (seed = 7) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const phase1 = (gx: number, gy: number) => isPointOpen(gx, gy, 1);
+const phase2 = (gx: number, gy: number) => isPointOpen(gx, gy, 2);
+/** Alles belegt: Nirgends ist genug Abstand. */
+const full = [{ gx: 600, gy: 600, minDist: 5000 }];
+/** Zufall, der genau diese Felder auswählt. */
+const pick = (...tiles: number[]) => () => (tiles.shift()! - 65 + 0.5) / 1070;
 const inStart = (p: { xPct: number; yPct: number }) => zoneAt(p.xPct * 12, p.yPct * 12) === 'start';
 const NOW = 1_800_000_000_000;
 const DAY = 86_400_000;
@@ -27,11 +32,29 @@ test('Freie Plätze werden nur in offenen Gebieten gewählt, auch wenn alles bel
     const spot = pickFreeSpawnSpot([], rand, phase1);
     assert.equal(zoneAt(spot.gx, spot.gy), 'start');
   }
-  const full = [{ gx: 600, gy: 600, minDist: 5000 }];
   for (let i = 0; i < 20; i++) {
     const spot = pickFreeSpawnSpot(full, rand, phase1);
     assert.equal(zoneAt(spot.gx, spot.gy), 'start');
   }
+});
+
+test('Am Rand zählt die Lage, wie sie gespeichert wird: Feld 350 steht als 29,17 % da, also bei 350,04 und schon im Nebel', () => {
+  assert.equal(phase2(350, 646), true, 'das Feld selbst ist offen');
+  const spot = pickFreeSpawnSpot([], pick(350, 646, 340, 646), phase2);
+  assert.deepEqual([spot.gx, spot.gy], [340, 646]);
+});
+
+test('Das Feld selbst muss ebenfalls frei sein: 181 ist gesperrt, gespeichert liegt es bei 180,96 auf freiem Boden', () => {
+  assert.deepEqual([isNoSpawnSpot(181, 540), isNoSpawnSpot(180.96, 540)], [true, false]);
+  const spot = pickFreeSpawnSpot([], pick(181, 540, 340, 646), phase2);
+  assert.deepEqual([spot.gx, spot.gy], [340, 646]);
+});
+
+test('Das gilt auch, wenn alles belegt ist und der Platz ohne Abstand gewählt wird', () => {
+  // 180 vergebliche Versuche, dann zweimal genau links der Mitte: 250 Felder entfernt (Feld 350) und 260 Felder (Feld 340)
+  const values = [...Array(360).fill(0.5), 0.5, 0.02, 0.5, 0.04];
+  const spot = pickFreeSpawnSpot(full, () => values.shift()!, phase2);
+  assert.deepEqual([spot.gx, spot.gy], [340, 600]);
 });
 
 test('Besiegte Dinos und leere Sammelstellen erscheinen nicht im Nebel neu', () => {

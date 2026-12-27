@@ -308,6 +308,7 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 - Neu: `src/shared/worldNodes.ts` (die 48 Startstellen, Formel für Vorrat/Arbeiter/Sammelzeit, Neusetzen) und `src/server/nodeWorld.ts` (`takeFromNode`, `giveBackToNode`, `settleNodes`). Der Zustand `nodeWorld` wird mit der Weltdatei gespeichert (`worldStore.settleNodeWorld`).
 - Noch **nicht** an Browser und Schnittstellen angeschlossen: Das Sammeln läuft bis D2/D4 unverändert im Browser. Das Spiel verhält sich wie vorher.
 - Regeln: Eine Stelle hat einen gemeinsamen Vorrat. Ein Trupp reserviert seine Menge beim Start, nie mehr als der Rest. Ist der Vorrat leer, wird die Stelle zum Ende der Sammelzeit des letzten Trupps neu gesetzt (neuer Ort, Rohstoff, Stufe, voller Vorrat).
+- **Wo eine Stelle wiederkommt** (seit 27.12.2026, `pickNodeRelocation`, vorher ausgelost): Zuerst wird das Startgebiet aufgefüllt (Anteil nach seiner Fläche an den offenen Gebieten, wie bei den Dinos), der Rest geht in die inneren Gebiete. So läuft das Startgebiet nicht leer, wenn weitere Gebiete öffnen. Der Rohstoff wird weiter ausgelost, die Stufe steigt weiter zur Mitte hin. Tests: `tests/nodeSpread.test.ts`.
 
 ### Etappe D2: Sammel-Befehle und Verteilung der Stellen
 
@@ -470,7 +471,7 @@ Allianzen haben ein Wappen aus Symbol (`emblemSymbol`, Liste in `ALLIANCE_EMBLEM
 - `POST /api/v1/world/pvp/scout` (nur mit Anmeldung): `{ targetUid }`. Antwort wie beim Angriff, sonst `409` mit `code` und `error`. Der Server nimmt 20 Fleisch und schreibt bei der Ankunft den Spähbericht ins Postfach. In `GET /api/v1/world/pvp` tragen Spähtrupps `scout: true`.
 - `GET /api/v1/world/zones`: `{ phase, openZones, nextPhaseAt, test }`. Phase 2 beginnt 14 Tage nach Serverstart, Phase 3 am Tag des ersten Vulkankampfes (00:00 UTC). Testschalter `WORLD_PHASE=1|2|3` (nicht im Livebetrieb).
 - Gesperrte Gebiete (seit K3): Neue Dörfer entstehen nur im Startgebiet, der Befehl `teleport` antwortet für Ziele im Nebel mit `422` und Code `locked`, und beim Serverstart ziehen Dörfer in gesperrten Gebieten ins Startgebiet um.
-- Ziele im Nebel (seit K4): `hunt_start` und `gather_start` antworten mit `422` und Code `locked`, eine Boss-Rallye mit `409`. Dinos, Sammelstellen und Bosse erscheinen nur in offenen Gebieten neu. Der Vulkan und die Nester bleiben an das Schlachtfenster gebunden.
+- Ziele im Nebel (seit K4): `hunt_start` und `gather_start` antworten mit `422` und Code `locked`, eine Boss-Rallye mit `409`. Dinos, Sammelstellen und Bosse erscheinen nur in offenen Gebieten neu. Dabei zählt auch die gespeicherte Lage (Prozent mit zwei Stellen, `isOpenSpot` in `src/shared/worldDinos.ts`): Feld 350 liegt gespeichert bei 350,04 und damit schon hinter der Grenze. Der Vulkan und die Nester bleiben an das Schlachtfenster gebunden.
 
 ## Allianz-Bauwerke: Baustelle, Trupps und Besatzung
 

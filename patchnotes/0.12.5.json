@@ -1,0 +1,10 @@
+{
+  "version": "0.12.5",
+  "kind": "hotfix",
+  "date": "2026-12-27",
+  "title": "Hotfix: Das Startgebiet behält seine Sammelstellen",
+  "points": [
+    "Behoben: Leere Sammelstellen kommen jetzt zuerst im Startgebiet wieder, bis dort genug stehen. Sonst wäre das Startgebiet nach der Öffnung des 2. Gebiets mit der Zeit leer geworden.",
+    "Behoben: Neue Sammelstellen landen nicht mehr knapp hinter der Nebelgrenze, wo sie niemand erreicht."
+  ]
+}
