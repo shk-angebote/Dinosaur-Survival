@@ -7054,6 +7054,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return (state.worldMarches || []).find((m) => m.kind === 'hunt' && m.dinoId === dinoId) || null;
         }
 
+        /** Kraft je Soldat im Schnitt aller Stufen im Dorf, mit Forschung. Dieselbe Zahl wie im Rallye-Fenster. */
+        function getTroopAveragePower(troopType) {
+          const unit = averageUnitPower(ensureTroopTiers(), state.completedTechs);
+          return { slinger: unit.slinger, clubman: unit.clubber, dinorider: unit.rider }[troopType];
+        }
+
         function computeHuntSquadPower(heroIds, troops, species) {
           return calcHuntSquadPower({
             heroIds,
@@ -21014,7 +21020,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       <div class="hunt-troop-row">
                         <div>
                           <div style="font-size:12px; font-weight:700; color:var(--text-primary);">${td.name} <span style="font-size:10.5px; color:var(--text-muted);">(${td.role})</span></div>
-                          <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">Gewählt: ${chosen} / ${avail} frei · ${td.powerPerUnit} KK</div>
+                          <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">Gewählt: ${chosen} / ${avail} frei · ${getTroopAveragePower(td.id)} KK</div>
                         </div>
                         <div class="hunt-troop-controls">
                           <button class="hunt-mini-btn" data-hunt-troop-delta="${td.id}|-5" ${chosen <= 0 ? 'disabled' : ''}>-5</button>
@@ -21308,7 +21314,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       <div class="hunt-troop-row">
                         <div>
                           <div style="font-size:12px; font-weight:700; color:var(--text-primary);">${td.name} <span style="font-size:10.5px; color:var(--text-muted);">(${td.role})</span></div>
-                          <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">Gewählt: ${chosen} / ${avail} frei · ${td.powerPerUnit} KK</div>
+                          <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">Gewählt: ${chosen} / ${avail} frei · ${getTroopAveragePower(td.id)} KK</div>
                         </div>
                         <div class="hunt-troop-controls">
                           <button class="hunt-mini-btn" data-gather-troop-delta="${td.id}|-5" ${chosen <= 0 ? 'disabled' : ''}>-5</button>
@@ -28953,10 +28959,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         inRider += Math.max(0, Math.floor(Number(entry.dinorider || 0)));
       }
       const vipPowerPct = typeof getVipBonuses === "function" ? getTroopBonusPct() : 0;
+      const troopTiers = state?.troops ? ensureTroopTiers() : undefined;
       return {
         available: { slinger: availSlinger, rider: availRider, clubber: availClubman },
         inRally: { slinger: inSlinger, rider: inRider, clubber: inClubman },
-        unitPower: averageUnitPower(state?.troops ? ensureTroopTiers() : undefined, state?.completedTechs),
+        unitPower: averageUnitPower(troopTiers, state?.completedTechs),
+        troopTiers,
         vipPowerPct,
         // Grenzen für Rallyes (Forschung Siedlung); der Server prüft sie erneut
         // Für die Heldenauswahl: freie Helden (stärkste zuerst); die Marschgröße ergibt sich aus der Wahl

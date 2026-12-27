@@ -5,8 +5,8 @@
 import type { EconomyLedgerDTO, PvpForceDTO } from '../shared/apiTypes.ts';
 import { bestSquadHeroIds, volcanoSquadParts } from '../shared/combatPower.ts';
 import { pvpBarricade, pvpCarry, pvpDeadShare, pvpLoot, type PvpResources } from '../shared/pvpRules.ts';
-import { combatFactors, lossFactor } from '../shared/researchTree.ts';
-import { TROOP_RULES, TROOP_TIER_RULES, TROOP_TYPES } from '../shared/troopRules.ts';
+import { lossFactor } from '../shared/researchTree.ts';
+import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { homeTroops, troopBonusPct } from './economyCombat.ts';
 import { awayHeroes, awayTroops, type Reservation } from './economyGather.ts';
 import { lossRates } from './volcanoAssault.ts';
@@ -17,24 +17,12 @@ export type PvpForce = PvpForceDTO;
 
 export function pvpForce(ledger: EconomyLedgerDTO, troops: Troops, heroIds: string[]): PvpForce {
   const completed = ledger.inputs?.completedTechs ?? [];
-  const factors = combatFactors(completed);
-  const home = homeTroops(ledger);
-  let troopBase = 0;
-  for (const t of TROOP_TYPES) {
-    // Durchschnitt über alle Stufen im Dorf: höhere Stufen sind stärker
-    let sum = 0;
-    for (let tier = 1; tier <= 8; tier++) {
-      const count = Math.max(0, Math.floor(Number(ledger.troops?.tiers[t]?.[tier]) || 0));
-      sum += count * TROOP_RULES[t].powerPerUnit * (TROOP_TIER_RULES[tier]?.powerMult ?? 1);
-    }
-    troopBase += troops[t] * (home[t] > 0 ? sum / home[t] : TROOP_RULES[t].powerPerUnit) * factors[t];
-  }
-  const parts = volcanoSquadParts(heroIds, {}, ledger.heroes ?? {}, ledger.gear, completed);
+  const parts = volcanoSquadParts(heroIds, troops, ledger.heroes ?? {}, ledger.gear, completed, ledger.troops?.tiers);
   return {
     heroIds,
     troops,
     heroBase: parts.heroBase,
-    troopBase: Math.round(troopBase),
+    troopBase: parts.troopBase,
     bonusPct: parts.pvpPct + troopBonusPct(ledger),
     lossFactor: lossFactor(completed),
   };

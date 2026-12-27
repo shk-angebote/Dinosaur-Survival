@@ -41,6 +41,7 @@ const snapshot = (who: Who): any => {
   const l = LEDGERS[who];
   return {
     unitPower: averageUnitPower(l.troops.tiers, l.inputs.completedTechs),
+    troopTiers: l.troops.tiers,
     vipPowerPct: getVipRule(l.vip.points).troopPowerPct,
     heroes: Object.keys(l.heroes).map((id) => ({ id, name: id, power: heroPower(id, l.heroes[id], l.gear) })),
     heroState: l.heroes,
@@ -99,7 +100,7 @@ test('Der Browser übernimmt alles vom Server, was für die Kampfkraft zählt', 
   }
 });
 
-test('Vulkan, Nest und Höhle: Vorschau wie der Kampf dort, Soldatenstufen zählen nicht', () => {
+test('Vulkan, Nest und Höhle: Vorschau wie der Kampf dort, mit gemischten Soldatenstufen', () => {
   const contribution = (who: Who) =>
     garrisonContribution(LEDGERS[who], {
       uid: who, name: who, heroIds: SENT[who].heroIds, heroNames: [],

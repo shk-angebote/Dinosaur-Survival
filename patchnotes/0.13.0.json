@@ -1,0 +1,9 @@
+{
+  "version": "0.13.0",
+  "kind": "patch",
+  "date": "2026-12-28",
+  "title": "Patch: Großes Aufräumen im Kampf, beim Sammeln und in den Fenstern",
+  "points": [
+    "Fix: Die Stufe deiner Soldaten zählt jetzt in jedem Kampf, auch bei Jagd, Vulkan, Dinonestern, Dino-Höhlen, Sammelstellen und Erkundung. Bisher wirkte sie nur bei Angriffen auf Siedlungen und gegen Bosse. Es zählt der Durchschnitt aller Soldaten einer Art im Dorf."
+  ]
+}

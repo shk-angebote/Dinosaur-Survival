@@ -172,7 +172,7 @@ export function prepareSquad(
   if (soldiers > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
 
   const travelSec = Math.max(MIN_GATHER_TRAVEL_SEC, Math.min(MAX_GATHER_TRAVEL_SEC, Math.floor(num(req.travelSec, MIN_GATHER_TRAVEL_SEC))));
-  const power = huntSquadPower(ids, wanted, null, heroes, ledger.gear, troopBonusPct(ledger), ledger.inputs.completedTechs);
+  const power = huntSquadPower(ids, wanted, null, heroes, ledger.gear, troopBonusPct(ledger), ledger.inputs.completedTechs, ledger.troops?.tiers);
   return { ok: true, squad: { heroIds: ids, troops: wanted, squadPower: power.total, startedAt: nowMs, arriveAt: nowMs + travelSec * 1000, travelSec } };
 }
 

@@ -268,7 +268,7 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 
 Der Server rechnet die Kampfkraft eines Trupps selbst aus seinem Wirtschaftsbuch. Zahlen aus der Anfrage (`squadPower`) zählen nicht mehr.
 
-- Regeln: `src/shared/combatPower.ts` (Heldenkraft aus Stufe, Sternen, Ausrüstung und Fähigkeiten; Trupp = Helden + Truppen × Grundkraft, mit PvE-Bonus, Gegen-Rolle und VIP). Dino-Arten: `src/shared/dinoRules.ts` (vorher nur im Browser, jetzt gemeinsam).
+- Regeln: `src/shared/combatPower.ts` (Heldenkraft aus Stufe, Sternen, Ausrüstung und Fähigkeiten; Trupp = Helden + Truppen × Grundkraft × Soldatenstufe, mit PvE-Bonus, Gegen-Rolle und VIP). Die Soldatenstufe (1 bis 5,6-fach) zählt seit 28.12.2026 in jedem Kampf, als Durchschnitt aller Soldaten einer Art im Dorf (`averageTierMult`, Tests: `tests/troopTierPower.test.ts`). Dino-Arten: `src/shared/dinoRules.ts` (vorher nur im Browser, jetzt gemeinsam).
 - Server: `src/server/economyCombat.ts` (`evaluateHuntSquad`, `buildExplorationSquad`, `homeTroops`).
 - `exploration_fight`: Trupp = die besten drei freigeschalteten Helden (jede Rolle einmal) plus alle Truppen im Dorf, ausgelesen aus dem Buch. Ein mitgeschicktes `squadPower` wird ignoriert; ohne Truppen und Helden Antwort `no_squad`.
 - `POST /api/v1/combat/dino-hunt`: **Anmeldung ist jetzt Pflicht** (401 ohne Token). Helden (freigeschaltet, höchstens 3, jede Rolle einmal) und Truppen (nicht mehr als im Dorf) werden gegen das Buch geprüft (Antwort 422 `invalid_heroes` / `invalid_troops`), die Kraft wird neu berechnet. Ohne Buch Antwort 409 `no_ledger`; der Browser rechnet dann wie bisher lokal (fällt mit Etappe B weg).

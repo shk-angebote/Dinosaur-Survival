@@ -1,4 +1,5 @@
 /* eslint-disable */
+import { averageTierMult } from '../shared/combatPower';
 import { combatFactors } from '../shared/researchTree';
 import {
   t,
@@ -582,7 +583,7 @@ export function calcHuntSquadPower({
   heroBase = Math.round(heroBase * factors.hero);
   let troopBase = 0;
   for (const key of Object.keys(troopDefs)) {
-    troopBase += ((troops && troops[key]) || 0) * troopDefs[key].powerPerUnit * (factors[key] || 1);
+    troopBase += ((troops && troops[key]) || 0) * troopDefs[key].powerPerUnit * averageTierMult(state.troopTiers, key) * (factors[key] || 1);
   }
   troopBase = Math.round(troopBase);
 
@@ -619,7 +620,7 @@ export function calcGatherSquadPower({
   let troopBase = 0;
   for (const [key, tDef] of Object.entries(troopDefs)) {
     const count = (troops && troops[key]) || 0;
-    troopBase += count * tDef.powerPerUnit * (factors[key] || 1);
+    troopBase += count * tDef.powerPerUnit * averageTierMult(state.troopTiers, key) * (factors[key] || 1);
   }
   troopBase = Math.round(troopBase);
   const militiaBase = heroBase === 0 && troopBase === 0 ? Math.max(1, fallbackWorkers) * 18 : 0;

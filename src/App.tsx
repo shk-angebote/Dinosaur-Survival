@@ -58,6 +58,7 @@ const EMPTY_RALLY_TROOP_SNAPSHOT: RallyTroopSnapshot = {
   available: { slinger: 0, rider: 0, clubber: 0 },
   inRally: { slinger: 0, rider: 0, clubber: 0 },
   unitPower: { slinger: 10, rider: 22, clubber: 12 },
+  troopTiers: undefined,
   vipPowerPct: 0,
   heroes: [],
   heroState: {},

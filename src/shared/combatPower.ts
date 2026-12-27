@@ -6,7 +6,7 @@
 import { combatFactors } from './researchTree.ts';
 import { HERO_ROLE, HERO_ROSTER, type HeroRarity, type HeroStateDTO } from './heroRules.ts';
 import { GEAR_MAX_LEVEL, GEAR_RARITY_TABLE, GEAR_SLOT_KEYS, type GearItemDTO } from './gearRules.ts';
-import { TROOP_RULES, TROOP_TYPES, type TroopType } from './troopRules.ts';
+import { TROOP_RULES, TROOP_TIER_RULES, TROOP_TYPES, type TroopType } from './troopRules.ts';
 import { auraPctOf } from './heroAura.ts';
 
 export type HeroRoleLabel = 'Nahkampf' | 'Tank' | 'Fernkampf';
@@ -16,6 +16,8 @@ export const SKILL_POWER_PER_EXTRA_LEVEL = 120;
 export const MAX_SQUAD_HEROES = 3;
 
 export type TroopCounts = Record<TroopType, number>;
+/** Soldaten je Art und Stufe, wie im Server-Buch (`ledger.troops.tiers`) und im Spielstand (`state.troopTiers`). */
+export type TierCounts = Partial<Record<TroopType, Partial<Record<number, number>>>>;
 
 export const heroRoleLabel = (heroId: string): HeroRoleLabel | null => {
   const r = HERO_ROLE[heroId];
@@ -57,21 +59,36 @@ export interface SquadPower {
   vipPowerPct: number;
 }
 
-/** Vulkan-Trupp (PvP-Fähigkeiten, +15 % für den Herrscher). Entspricht calcGatherSquadPower. */
-/** Truppenkraft mit den Boni des Schlachtbaums. */
-function researchedTroopPower(troops: Partial<TroopCounts>, factors: Record<keyof TroopCounts, number>): number {
+/**
+ * Durchschnittlicher Kraftfaktor der Soldatenstufen dieser Art, von 1 (Stufe 1) bis 5,6 (Stufe 8).
+ * Der Spieler schickt Soldatenarten und keine Stufen los, deshalb zählt der Durchschnitt aller Soldaten im Dorf.
+ */
+export function averageTierMult(tiers: TierCounts | undefined, type: TroopType): number {
+  let count = 0;
   let sum = 0;
-  for (const t of TROOP_TYPES) sum += Math.max(0, Math.floor(troops[t] || 0)) * TROOP_RULES[t].powerPerUnit * factors[t];
+  for (const [tier, raw] of Object.entries(tiers?.[type] ?? {})) {
+    const n = Math.max(0, Math.floor(Number(raw) || 0));
+    count += n;
+    sum += n * (TROOP_TIER_RULES[Number(tier)]?.powerMult ?? 1);
+  }
+  return count > 0 ? sum / count : 1;
+}
+
+/** Truppenkraft mit den Soldatenstufen und den Boni des Schlachtbaums. */
+function researchedTroopPower(troops: Partial<TroopCounts>, factors: Record<keyof TroopCounts, number>, tiers: TierCounts | undefined): number {
+  let sum = 0;
+  for (const t of TROOP_TYPES) sum += Math.max(0, Math.floor(troops[t] || 0)) * TROOP_RULES[t].powerPerUnit * averageTierMult(tiers, t) * factors[t];
   return Math.round(sum);
 }
 
-/** Die Bestandteile der Vulkan-Kampfkraft: Grundkraft und Fähigkeiten getrennt. */
+/** Die Bestandteile der Vulkan-Kampfkraft: Grundkraft und Fähigkeiten getrennt. `tiers`: die Soldatenstufen im Dorf. */
 export function volcanoSquadParts(
   heroIds: string[],
   troops: Partial<TroopCounts>,
   heroes: Record<string, HeroStateDTO>,
   gear: Record<string, GearItemDTO> | undefined,
-  completed: readonly string[] = []
+  completed: readonly string[] = [],
+  tiers?: TierCounts
 ): { heroBase: number; troopBase: number; pvpPct: number; leadSkillPct: number; leadHeroPower: number } {
   const skillPct = (lv: number) => Math.max(0, lv - 1) * 2.5;
   let heroBase = 0;
@@ -91,9 +108,10 @@ export function volcanoSquadParts(
   });
   const f = combatFactors(completed);
   const aura = auraPctOf(heroIds, heroes);
-  return { heroBase: Math.round(heroBase * f.hero * (1 + aura / 100)), troopBase: researchedTroopPower(troops, f), pvpPct, leadSkillPct, leadHeroPower };
+  return { heroBase: Math.round(heroBase * f.hero * (1 + aura / 100)), troopBase: researchedTroopPower(troops, f, tiers), pvpPct, leadSkillPct, leadHeroPower };
 }
 
+/** Vulkan-Trupp (PvP-Fähigkeiten, +15 % für den Herrscher). Entspricht calcGatherSquadPower. */
 export function volcanoSquadPower(
   heroIds: string[],
   troops: Partial<TroopCounts>,
@@ -101,13 +119,14 @@ export function volcanoSquadPower(
   gear: Record<string, GearItemDTO> | undefined,
   vipPowerPct: number,
   isRuler: boolean,
-  completed: readonly string[] = []
+  completed: readonly string[] = [],
+  tiers?: TierCounts
 ): number {
-  const p = volcanoSquadParts(heroIds, troops, heroes, gear, completed);
+  const p = volcanoSquadParts(heroIds, troops, heroes, gear, completed, tiers);
   return Math.round((p.heroBase + p.troopBase) * ((1 + (p.pvpPct + vipPowerPct) / 100) * (isRuler ? 1.15 : 1)));
 }
 
-/** Jagd-/Erkundungs-Trupp (PvE). Entspricht calcHuntSquadPower. */
+/** Jagd-/Erkundungs-Trupp (PvE). Entspricht calcHuntSquadPower. `tiers`: die Soldatenstufen im Dorf. */
 export function huntSquadPower(
   heroIds: string[],
   troops: Partial<TroopCounts>,
@@ -115,7 +134,8 @@ export function huntSquadPower(
   heroes: Record<string, HeroStateDTO>,
   gear: Record<string, GearItemDTO> | undefined,
   vipPowerPct: number,
-  completed: readonly string[] = []
+  completed: readonly string[] = [],
+  tiers?: TierCounts
 ): SquadPower {
   let heroBase = 0;
   let pveBonusPct = 0;
@@ -133,7 +153,7 @@ export function huntSquadPower(
   if (species && species.id === 'tyrannosaurus' && roles.size === 3) counterBonusPct = 6;
   const f = combatFactors(completed);
   heroBase = Math.round(heroBase * f.hero);
-  const troopBase = researchedTroopPower(troops, f);
+  const troopBase = researchedTroopPower(troops, f, tiers);
   const mult = 1 + (pveBonusPct + counterBonusPct + vipPowerPct) / 100;
   return { total: Math.round((heroBase + troopBase) * mult), heroBase, troopBase, pveBonusPct, counterBonusPct, vipPowerPct };
 }

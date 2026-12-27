@@ -3,12 +3,12 @@
  * damit das Fenster dieselbe Zahl zeigt, mit der gekämpft wird. Die ganze Rallye: `rallyCombatPower` in rallyHeroes.ts.
  */
 import type { TroopTiersDTO } from './apiTypes.ts';
-import { volcanoSquadParts } from './combatPower.ts';
+import { averageTierMult, volcanoSquadParts, type TierCounts } from './combatPower.ts';
 import { computeRallyTroopPower, type RallyTargetDTO, type RallyTroopsDTO } from './rallyEngine.ts';
 import { combatFactors } from './researchTree.ts';
 import { TROOP_RULES, TROOP_TIER_RULES, type TroopType } from './troopRules.ts';
 
-/** Vulkan, Dinonest und Dino-Höhle: eigene Kampfrechnung mit PvP-Fähigkeiten, die Soldatenstufe zählt dort nicht. */
+/** Vulkan, Dinonest und Dino-Höhle: eigene Kampfrechnung mit PvP-Fähigkeiten, ohne Vorteil gegen eine Dinoart. */
 export const isFortress = (target: Pick<RallyTargetDTO, 'type'>): boolean => target.type === 'volcano';
 
 const perKey = (of: (type: TroopType) => number): RallyTroopsDTO => ({ slinger: of('slinger'), rider: of('dinorider'), clubber: of('clubman') });
@@ -28,21 +28,21 @@ export function averageUnitPower(tiers: Partial<TroopTiersDTO> | undefined, comp
   });
 }
 
-/** Kraft je Soldat an Vulkan, Nest und Höhle, mit Forschung, ohne VIP. */
-export function fortressUnitPower(completed: readonly string[] | undefined): RallyTroopsDTO {
+/** Kraft je Soldat an Vulkan, Nest und Höhle: Durchschnitt der Stufen im Dorf, mit Forschung, ohne VIP. */
+export function fortressUnitPower(completed: readonly string[] | undefined, tiers: TierCounts | undefined): RallyTroopsDTO {
   const factors = combatFactors(completed);
-  return perKey((type) => TROOP_RULES[type].powerPerUnit * factors[type]);
+  return perKey((type) => TROOP_RULES[type].powerPerUnit * averageTierMult(tiers, type) * factors[type]);
 }
 
 /** Kraft eines Trupps mit Helden und VIP, ohne die Fähigkeiten der Helden. */
 export function rallySquadPower(
   target: RallyTargetDTO,
   troops: RallyTroopsDTO,
-  squad: { unitPower: RallyTroopsDTO; heroBase: number; vipPct: number; completed: readonly string[] },
+  squad: { unitPower: RallyTroopsDTO; heroBase: number; vipPct: number; completed: readonly string[]; tiers: TierCounts | undefined },
 ): number {
   const vip = 1 + squad.vipPct / 100;
   const troopPower = isFortress(target)
-    ? Math.round(volcanoSquadParts([], { slinger: troops.slinger, clubman: troops.clubber, dinorider: troops.rider }, {}, undefined, squad.completed).troopBase * vip)
+    ? Math.round(volcanoSquadParts([], { slinger: troops.slinger, clubman: troops.clubber, dinorider: troops.rider }, {}, undefined, squad.completed, squad.tiers).troopBase * vip)
     : computeRallyTroopPower(troops, { unitPower: squad.unitPower, bonusPct: squad.vipPct, target });
   return troopPower + Math.round(squad.heroBase * vip);
 }

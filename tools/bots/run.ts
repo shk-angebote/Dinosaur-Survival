@@ -385,10 +385,10 @@ class Bot {
     const taken = new Set([...this.map.taken, ...mine, ...lockedNow]);
     const personality = this.personality;
     // Erst schauen, ob eine Jagd mit allen freien Soldaten lohnt, dann teilen
-    const huntProbe = canStartMarch(out, this.world.stamina, true) ? chooseHuntTarget(this.map.dinos, this.village, free, personality) : null;
+    const huntProbe = canStartMarch(out, this.world.stamina, true) ? chooseHuntTarget(this.map.dinos, this.village, free, personality, this.tiers) : null;
     const gatherProbe = canStartMarch(out, this.world.stamina, false) ? chooseGatherTarget(this.map.nodes, this.village, this.resources, taken, personality) : null;
     const { hunt, gather } = splitSquads(free, personality, Boolean(huntProbe), Boolean(gatherProbe));
-    const huntTarget = huntProbe && totalSoldiers(hunt) > 0 ? chooseHuntTarget(this.map.dinos, this.village, hunt, personality) : null;
+    const huntTarget = huntProbe && totalSoldiers(hunt) > 0 ? chooseHuntTarget(this.map.dinos, this.village, hunt, personality, this.tiers) : null;
     if (gatherProbe && totalSoldiers(gather) > 0) {
       const id = `bot${this.index}_${Date.now().toString(36)}${this.marchSeq++}`;
       const r = await this.command('gather_start', { expeditionId: id, targetId: gatherProbe.id, itemIds: this.freeHeroIds(1), huntTroops: gather, travelSec: 20 });

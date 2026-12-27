@@ -7,18 +7,18 @@ import { rallyCombatPower, rallyHeroInfo, rallySkillPct } from '../shared/rallyH
 import { isLateJoiner, onTimeParticipants, settledAtBattle } from '../shared/rallyJoin.ts';
 import { fortressUnitPower, isFortress, rallySquadPower } from '../shared/rallyPower.ts';
 
-type SquadSnapshot = Pick<RallyTroopSnapshot, 'unitPower' | 'vipPowerPct' | 'heroes' | 'heroState' | 'completedTechs'>;
+type SquadSnapshot = Pick<RallyTroopSnapshot, 'unitPower' | 'troopTiers' | 'vipPowerPct' | 'heroes' | 'heroState' | 'completedTechs'>;
 const ME = 'ich';
 
 /** Kraft je Soldat gegen dieses Ziel. */
 export const squadUnitPower = (target: RallyTargetDTO, snap: SquadSnapshot): RallyTroopsDTO =>
-  isFortress(target) ? fortressUnitPower(snap.completedTechs) : snap.unitPower;
+  isFortress(target) ? fortressUnitPower(snap.completedTechs, snap.troopTiers) : snap.unitPower;
 
 /** Der eigene Trupp, so wie ihn der Server nach dem Losschicken in die Rallye schreibt. */
 export function previewSquad(target: RallyTargetDTO, troops: RallyTroopsDTO, heroIds: string[], snap: SquadSnapshot): RallyParticipantDTO {
   const info = rallyHeroInfo(heroIds, snap.heroState, undefined, snap.completedTechs, isFortress(target) ? 'pvp' : 'pve',
     (id) => snap.heroes.find((h) => h.id === id)?.power ?? 0);
-  const power = rallySquadPower(target, troops, { unitPower: snap.unitPower, heroBase: info.heroBase, vipPct: snap.vipPowerPct, completed: snap.completedTechs });
+  const power = rallySquadPower(target, troops, { unitPower: snap.unitPower, heroBase: info.heroBase, vipPct: snap.vipPowerPct, completed: snap.completedTechs, tiers: snap.troopTiers });
   return { playerId: ME, name: '', troops, totalTroops: sumRallyTroops(troops), power, joinedAt: 0, claimed: false, vipPct: snap.vipPowerPct, ...info };
 }
 

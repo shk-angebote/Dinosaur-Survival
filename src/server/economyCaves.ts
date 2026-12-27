@@ -73,7 +73,7 @@ export function startDelve(
   const cut = lossFactor(completed);
   const steps = planDelve({
     from, to, troops, easy, lossFactor: cut,
-    powerOf: (left, species) => huntSquadPower(heroIds, left, species, ledger.heroes!, ledger.gear, troopBonusPct(ledger), completed).total,
+    powerOf: (left, species) => huntSquadPower(heroIds, left, species, ledger.heroes!, ledger.gear, troopBonusPct(ledger), completed, ledger.troops?.tiers).total,
   });
   const lost = steps.findIndex((s) => rand() >= s.chance);
   const victory = lost < 0;

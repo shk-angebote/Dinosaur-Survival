@@ -141,8 +141,7 @@ import { importMode } from './src/server/economyImport.ts';
 import { bookVolcanoLoot, evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { takeHold, volcanoSide } from './src/shared/volcanoControl.ts';
 import { applyGarrisonLosses, garrisonContributions, garrisonTroopsOf, mergeContribution, type VolcanoContribution } from './src/shared/volcanoGarrison.ts';
-import { garrisonContribution, troopBonusPct } from './src/server/economyCombat.ts';
-import { volcanoSquadParts } from './src/shared/combatPower.ts';
+import { garrisonContribution } from './src/server/economyCombat.ts';
 import { computeVolcanoAllianceBuffs } from './src/shared/volcanoBuffs.ts';
 import { chooseLord, setLordSkin } from './src/shared/volcanoLord.ts';
 import { applyGarrison } from './src/server/volcanoApply.ts';
@@ -2182,16 +2181,11 @@ async function startServer() {
 
     const attackerLedger = ECONOMY_AUTHORITY ? worldStore.getEconomyLedger(identity.uid) : undefined;
     const attackerAlliance = worldStore.getAllianceByUid(identity.uid);
-    const mine: VolcanoContribution = {
-      uid: identity.uid,
-      name: tribeName,
-      heroIds,
-      heroNames: heroIds.map((id, i) => heroNames[i] || id),
-      troops,
-      ...(attackerLedger?.heroes
-        ? { ...volcanoSquadParts(heroIds, troops, attackerLedger.heroes, attackerLedger.gear, attackerLedger.inputs?.completedTechs), vipPct: troopBonusPct(attackerLedger) }
-        : { heroBase: squadPower, troopBase: 0, pvpPct: 0, leadSkillPct: 0, leadHeroPower: 0, vipPct: 0 }),
-    };
+    const mine: VolcanoContribution = garrisonContribution(
+      attackerLedger,
+      { uid: identity.uid, name: tribeName, heroIds, heroNames: heroIds.map((id, i) => heroNames[i] || id), troops },
+      squadPower
+    );
     const garrison = garrisonContributions(v);
     const mySide = volcanoSide(identity.uid, tribeName, attackerAlliance);
     const holderSide = v.holderSide ?? (v.holderUid ? `u:${v.holderUid}` : null);

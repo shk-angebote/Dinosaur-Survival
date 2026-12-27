@@ -194,7 +194,7 @@ export const botTribeName = (index: number): string =>
 // ------------------------------------------------------------ Jagd und Sammeln (Etappe 2b)
 
 import { DINO_SPECIES, getDinoCombatPower } from '../../src/shared/dinoRules.ts';
-import { huntSquadPower } from '../../src/shared/combatPower.ts';
+import { huntSquadPower, type TierCounts } from '../../src/shared/combatPower.ts';
 import { DINO_HUNT_STAMINA_COST, MAX_HUNT_MARCHES } from '../../src/shared/huntRules.ts';
 import { MARCH_BASE } from '../../src/shared/marchSize.ts';
 
@@ -241,14 +241,14 @@ export function splitSquads(free: TroopCounts, p: Personality, canHunt: boolean,
 }
 
 /** Der nächste Dino, den der Trupp sicher besiegt (oder null). */
-export function chooseHuntTarget(dinos: MapDino[], village: { xPct: number; yPct: number }, squad: TroopCounts, p: Personality): MapDino | null {
+export function chooseHuntTarget(dinos: MapDino[], village: { xPct: number; yPct: number }, squad: TroopCounts, p: Personality, tiers?: TierCounts): MapDino | null {
   if (totalSoldiers(squad) === 0) return null;
   let best: { d: MapDino; dist: number } | null = null;
   for (const d of dinos) {
     if (d.busy) continue;
     const species = DINO_SPECIES.find((s) => s.id === d.speciesId);
     if (!species) continue;
-    const power = huntSquadPower([], squad, { id: species.id, counterRole: species.counterRole }, {}, undefined, 0, []).total;
+    const power = huntSquadPower([], squad, { id: species.id, counterRole: species.counterRole }, {}, undefined, 0, [], tiers).total;
     if (power / Math.max(1, getDinoCombatPower(species, d.level)) < HUNT_MIN_RATIO[p.id]) continue;
     const dd = dist(d, village);
     if (!best || dd < best.dist) best = { d, dist: dd };

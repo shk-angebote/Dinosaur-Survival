@@ -108,7 +108,7 @@ function play(over: { caves?: CavesDTO; access?: string[] } = {}) {
     getConstructionBound: () => ({ heroIds: [], troops: {} }), calcAvailableTroopCount: (Squads as any).calcAvailableTroopCount, calcDeployedHeroIds: (Squads as any).calcDeployedHeroIds,
     HEROES_LIST: [{ id: 'rexar', name: 'Rexar', role: 'Nahkampf' }, { id: 'brak', name: 'Brak', role: 'Tank' }, { id: 'zara', name: 'Zara', role: 'Fernkampf' }],
     TROOP_DEFS: Object.fromEntries(['slinger', 'clubman', 'dinorider'].map((id) => [id, { id, name: id, role: '', powerPerUnit: 1 }])),
-    getHeroPower: (_: unknown, h: any) => h.level, computeHuntSquadPower: (heroes: string[], t: any) => ({ total: 100_000 * heroes.length + 100 * (t.slinger + t.clubman + t.dinorider) }),
+    getTroopAveragePower: () => 1, getHeroPower: (_: unknown, h: any) => h.level, computeHuntSquadPower: (heroes: string[], t: any) => ({ total: 100_000 * heroes.length + 100 * (t.slinger + t.clubman + t.dinorider) }),
     WORLD_NODES: [], WORLD_DINOS: [], WORLD_GRID_COLS: 1200, WORLD_GRID_ROWS: 1200, soldierCount: (t: any) => t.slinger + t.clubman + t.dinorider,
   };
   const game: any = new Function(...Object.keys(env), CODE)(...Object.values(env));

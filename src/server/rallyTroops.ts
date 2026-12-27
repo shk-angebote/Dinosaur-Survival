@@ -64,7 +64,7 @@ export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown,
   const completed = ledger.inputs?.completedTechs ?? [];
   const info = rallyHeroInfo(heroIds, ledger.heroes ?? {}, ledger.gear, completed, isFortress(target) ? 'pvp' : 'pve');
   const vipPct = troopBonusPct(ledger);
-  const power = rallySquadPower(target, troops, { unitPower: averageUnitPower(ledger.troops.tiers, completed), heroBase: info.heroBase, vipPct, completed });
+  const power = rallySquadPower(target, troops, { unitPower: averageUnitPower(ledger.troops.tiers, completed), heroBase: info.heroBase, vipPct, completed, tiers: ledger.troops.tiers });
   return { ok: true, troops, power, heroIds, vipPct, ...info };
 }
 

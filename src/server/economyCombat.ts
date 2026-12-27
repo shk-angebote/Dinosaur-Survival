@@ -30,7 +30,7 @@ export function garrisonContribution(
   return {
     ...squad,
     ...(ledger?.heroes
-      ? { ...volcanoSquadParts(squad.heroIds, squad.troops, ledger.heroes, ledger.gear, ledger.inputs?.completedTechs), vipPct: troopBonusPct(ledger) }
+      ? { ...volcanoSquadParts(squad.heroIds, squad.troops, ledger.heroes, ledger.gear, ledger.inputs?.completedTechs, ledger.troops?.tiers), vipPct: troopBonusPct(ledger) }
       : { heroBase: fallbackPower, troopBase: 0, pvpPct: 0, leadSkillPct: 0, leadHeroPower: 0, vipPct: 0 }),
   };
 }
@@ -67,7 +67,7 @@ export function evaluateHuntSquad(
     if (n < 0 || n > home[t]) return { ok: false, code: 'invalid_troops', error: 'Mehr Soldaten als im Dorf.' };
     troops[t] = n;
   }
-  const power = huntSquadPower(ids, troops, species, ledger.heroes, ledger.gear, troopBonusPct(ledger), ledger.inputs?.completedTechs);
+  const power = huntSquadPower(ids, troops, species, ledger.heroes, ledger.gear, troopBonusPct(ledger), ledger.inputs?.completedTechs, ledger.troops.tiers);
   return { ok: true, heroIds: ids, troops, power };
 }
 
@@ -76,6 +76,6 @@ export function buildExplorationSquad(ledger: EconomyLedgerDTO, species: { id: s
   if (!ledger.heroes || !ledger.troops) return null;
   const heroIds = bestSquadHeroIds(ledger.heroes, ledger.gear);
   const troops = homeTroops(ledger);
-  const power = huntSquadPower(heroIds, troops, species, ledger.heroes, ledger.gear, troopBonusPct(ledger), ledger.inputs?.completedTechs);
+  const power = huntSquadPower(heroIds, troops, species, ledger.heroes, ledger.gear, troopBonusPct(ledger), ledger.inputs?.completedTechs, ledger.troops.tiers);
   return { heroIds, troops, power };
 }
