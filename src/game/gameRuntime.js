@@ -23189,7 +23189,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 const summaryText = `+${rw.sapphires} Saphire & ${names.join(', ')}`;
                 SoundFX.play('complete');
                 renderHUD();
-                if (activeTab === 'inventory') renderInventory();
+                if (activeTab === 'inventory') renderInventoryTab();
                 pushVillageNotice('build', `Tagesbelohnung Tag ${rw.day}`, summaryText);
                 showToast(`Tag ${rw.day} abgeholt: ${summaryText}!`, 'ok');
                 openDailyLoginModal({ keepCallback: true, justClaimedDay: rw.day });
@@ -23217,7 +23217,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           SoundFX.play('complete');
           saveState();
           renderHUD();
-          if (activeTab === 'inventory') renderInventory();
+          if (activeTab === 'inventory') renderInventoryTab();
 
           const summaryText = `+${reward.sapphires} Saphire & ${pkgNames.join(', ')}`;
           pushVillageNotice('build', `Tagesbelohnung Tag ${reward.day}`, summaryText);
