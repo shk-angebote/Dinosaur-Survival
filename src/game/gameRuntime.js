@@ -60,6 +60,7 @@ import { RESEARCH_RULES, calcResearchDuration } from '../shared/researchRules';
 import * as TroopRules from '../shared/troopRules';
 import { EXPEDITION_RULES, calcExpeditionRisk, rollExpeditionInjured, EXPEDITION_RECOVERY_MS } from '../shared/expeditionRules';
 import * as HealRules from '../shared/healRules';
+import { HUNT_SAFE_RATIO } from '../shared/huntRules';
 import { FREE_BONE_COOLDOWN_MS as CAVE_FREE_BONE_COOLDOWN_MS, calcFreeBoneCooldownMs } from '../shared/heroCaveRules';
 import { TROOP_RULES, TROOP_TIER_RULES } from '../shared/troopRules';
 import {
@@ -3423,8 +3424,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           ensureTroopTiers();
           let injured = 0;
           let fallen = 0;
-          // PvP-Angriffe und Dino-Höhlen
-          const isBattle = (ev) => /^(pvp_|delve:)/.test(String(ev.id));
+          // PvP-Angriffe, Dino-Höhlen und Jagden
+          const isBattle = (ev) => /^(pvp_|delve:|hunt:)/.test(String(ev.id));
           for (const ev of events) {
             for (const tk of Object.keys(TROOP_DEFS)) {
               let lost = 0;
@@ -7369,7 +7370,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   victory: job.victory,
                   dinoPower: job.dinoPower,
                   squadPower: job.squadPower,
-                  troopsLost: { ...job.troopsLost },
+                  losses: { ...job.losses },
                   resources: { ...job.resources },
                   items: { ...job.items },
                   xp: job.xp
@@ -7410,8 +7411,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
         // Beute der Server-Jagden: erst die Serverbuchung, dann die Anzeige. Offene Abholungen bleiben im Spielstand, bis der Server sie bestätigt.
         let huntCollectBusy = false;
+        let huntCollectRetryAt = 0;
         function pumpHuntCollects() {
-          if (!isServerManaged() || huntCollectBusy) return;
+          if (!isServerManaged() || huntCollectBusy || gameNow() < huntCollectRetryAt) return;
           const queue = Array.isArray(state.pendingHuntCollects) ? state.pendingHuntCollects : null;
           if (!queue || queue.length === 0) return;
           const entry = queue[0];
@@ -7439,9 +7441,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 else showToast(`Jagd gegen ${spName} St. ${entry.dinoLevel} fehlgeschlagen.`, 'warn');
                 saveState();
                 renderAll();
+                window.DinoMultiplayer?.requestEconomySync(); // Verluste gleich in Krankenzelt und Friedhof
               } else if (resp && resp.code === 'no_hunt') {
                 state.pendingHuntCollects = state.pendingHuntCollects.filter((e) => e.id !== entry.id);
                 saveState();
+              } else {
+                huntCollectRetryAt = gameNow() + 5000;
               }
             })
             .finally(() => {
@@ -7549,7 +7554,13 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             }
           };
 
-          if (srv && srv.troopsLost) {
+          if (srv && srv.losses) {
+            // Der Server bucht sie bei der Heimkehr (applyServerCasualties). Bis dahin zählt der ganze Trupp als unterwegs.
+            for (const key of Object.keys(TROOP_DEFS)) {
+              troopsLost[key] = srv.losses[key] || 0;
+              lostTotal += troopsLost[key];
+            }
+          } else if (srv && srv.troopsLost) {
             for (const key of Object.keys(TROOP_DEFS)) {
               const sent = (march.troops && march.troops[key]) || 0;
               const lost = Math.min(sent, Math.max(0, Math.floor(srv.troopsLost[key] || 0)));
@@ -7600,15 +7611,17 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               }
               xp = march.dinoLevel * 35;
             }
-            // Dinojagd-Belohnung: Amethysten für das Ausrüstungs-Stufensystem
-            const smallAmethystDrop = Math.max(1, Math.min(6, Math.round(march.dinoLevel / 3) + 1));
-            items.amethystSmall = (items.amethystSmall || 0) + smallAmethystDrop;
-            if (march.dinoLevel >= 6 || Math.random() < 0.45) {
-              items.amethystLarge = (items.amethystLarge || 0) + 1;
+            // Mit Server-Jagd stehen die Amethysten schon in der Beute, und der Server setzt den Dino neu (gemeinsame Welt)
+            if (!march.serverHunt) {
+              // Dinojagd-Belohnung: Amethysten für das Ausrüstungs-Stufensystem
+              const smallAmethystDrop = Math.max(1, Math.min(6, Math.round(march.dinoLevel / 3) + 1));
+              items.amethystSmall = (items.amethystSmall || 0) + smallAmethystDrop;
+              if (march.dinoLevel >= 6 || Math.random() < 0.45) {
+                items.amethystLarge = (items.amethystLarge || 0) + 1;
+              }
+              // Erlegter Dino verschwindet sofort und spawnt an einer neuen freien Position auf der 1200×1200-Karte
+              relocateWorldDino(march.dinoId, true);
             }
-            // Erlegter Dino verschwindet sofort und spawnt an einer neuen freien Position auf der 1200×1200-Karte
-            // Mit Server-Jagd setzt der Server den Dino neu (gemeinsame Welt), nicht der Browser
-            if (!march.serverHunt) relocateWorldDino(march.dinoId, true);
           }
 
           const battleLog = buildDinoBattleLog({
@@ -9300,6 +9313,76 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
         }
 
+        /** Der Jagdtrupp kehrt ohne Kampf um, wo er gerade ist, und ist um `returnAt` daheim. */
+        function turnHuntAround(march, now, returnAt) {
+          const curDinoPos = getDinoPos(march.dinoId);
+          const frozenWx =
+            typeof march.targetWx === 'number' && Number.isFinite(march.targetWx)
+              ? march.targetWx
+              : typeof march.targetX === 'number'
+              ? (march.targetX / 100) * WORLD_GRID_COLS
+              : curDinoPos && typeof curDinoPos.wx === 'number'
+              ? curDinoPos.wx
+              : null;
+          const frozenWy =
+            typeof march.targetWy === 'number' && Number.isFinite(march.targetWy)
+              ? march.targetWy
+              : typeof march.targetY === 'number'
+              ? (march.targetY / 100) * WORLD_GRID_ROWS
+              : curDinoPos && typeof curDinoPos.wy === 'number'
+              ? curDinoPos.wy
+              : null;
+          if (frozenWx !== null && frozenWy !== null) {
+            const home = getHomePos();
+            const done = Math.min(1, Math.max(0, (now - march.startedAt) / Math.max(1000, march.phaseEndsAt - march.startedAt)));
+            march.targetWx = frozenWx;
+            march.targetWy = frozenWy;
+            march.returnFromWx = home.wx + (frozenWx - home.wx) * done;
+            march.returnFromWy = home.wy + (frozenWy - home.wy) * done;
+            march.targetX = (frozenWx / WORLD_GRID_COLS) * 100;
+            march.targetY = (frozenWy / WORLD_GRID_ROWS) * 100;
+            march.targetCoordsLocked = true;
+          }
+          march.phase = 'marching_back';
+          march.startedAt = now;
+          march.phaseEndsAt = returnAt;
+          march.returnAt = returnAt;
+          march.outcome = null;
+          SoundFX.play('tap');
+          showToast('Jagdtrupp kehrt zur Siedlung zurück.', 'info');
+          saveState();
+          renderAll();
+        }
+
+        // Bis der Server geantwortet hat, kämpft dieser Trupp nicht: Sonst stünde ein Kampf im Bericht, den es nie gab
+        let recallingHuntId = null;
+        function recallServerHunt(marchId) {
+          if (buildCommandBusy) return;
+          buildCommandBusy = true;
+          recallingHuntId = marchId;
+          let turned = false;
+          runServerCommand({ type: 'hunt_recall', expeditionId: marchId }, (resp) => {
+            const job = ((resp.world && resp.world.hunts) || []).find((j) => j.id === marchId);
+            const march = (state.worldMarches || []).find((m) => m.id === marchId);
+            // Auch bei „zu spät“ kann er schon umgekehrt sein: Dann ging nur die Antwort auf den ersten Versuch verloren
+            turned = Boolean(job && march && job.returnAt !== march.returnAt);
+            if (turned) turnHuntAround(march, job.arriveAt, job.returnAt);
+            if (resp.ok) applyServerEconomy(resp);
+          })
+            .then((resp) => {
+              if (turned) {
+                window.DinoMultiplayer?.completeMarch(marchId); // Andere sehen nur den Hinweg
+                return;
+              }
+              SoundFX.play('error');
+              showToast(describeCommandError(resp), 'err');
+            })
+            .finally(() => {
+              buildCommandBusy = false;
+              recallingHuntId = null;
+            });
+        }
+
         function recallWorldMarch(marchId) {
           const march = state.worldMarches.find((m) => m.id === marchId);
           if (!march || march.phase === 'marching_back' || march.kind === 'pvp') return;
@@ -9320,42 +9403,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
 
           if (march.kind === 'hunt') {
-            const curDinoPos = getDinoPos(march.dinoId);
-            const frozenWx =
-              typeof march.targetWx === 'number' && Number.isFinite(march.targetWx)
-                ? march.targetWx
-                : typeof march.targetX === 'number'
-                ? (march.targetX / 100) * WORLD_GRID_COLS
-                : curDinoPos && typeof curDinoPos.wx === 'number'
-                ? curDinoPos.wx
-                : null;
-            const frozenWy =
-              typeof march.targetWy === 'number' && Number.isFinite(march.targetWy)
-                ? march.targetWy
-                : typeof march.targetY === 'number'
-                ? (march.targetY / 100) * WORLD_GRID_ROWS
-                : curDinoPos && typeof curDinoPos.wy === 'number'
-                ? curDinoPos.wy
-                : null;
-            if (frozenWx !== null && frozenWy !== null) {
-              march.targetWx = frozenWx;
-              march.targetWy = frozenWy;
-              march.returnFromWx = frozenWx;
-              march.returnFromWy = frozenWy;
-              march.targetX = (frozenWx / WORLD_GRID_COLS) * 100;
-              march.targetY = (frozenWy / WORLD_GRID_ROWS) * 100;
-              march.targetCoordsLocked = true;
-            }
-            const elapsedMs = Math.max(1500, now - march.startedAt);
-            const returnMs = Math.min(march.travelSec * 1000, elapsedMs);
-            march.phase = 'marching_back';
-            march.startedAt = now;
-            march.phaseEndsAt = now + returnMs;
-            march.outcome = null;
-            SoundFX.play('tap');
-            showToast('Jagdtrupp kehrt zur Siedlung zurück.', 'info');
-            saveState();
-            renderAll();
+            if (march.serverHunt) recallServerHunt(marchId);
+            else turnHuntAround(march, now, now + Math.min(march.travelSec * 1000, Math.max(1500, now - march.startedAt)));
             return;
           }
 
@@ -9502,7 +9551,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               const species = getDinoSpecies(march.speciesId);
               let guard = 0;
               let completed = false;
-              while (now >= march.phaseEndsAt && guard < 4) {
+              while (now >= march.phaseEndsAt && guard < 4 && march.id !== recallingHuntId) {
                 guard++;
                 if (march.phase === 'marching_out') {
                   const startT = march.phaseEndsAt;
@@ -21056,7 +21105,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const verdict =
             totalSelectedSoldiers <= 0
               ? { label: 'Soldaten wählen', color: '#f87171' }
-              : ratio >= 1.3
+              : ratio >= HUNT_SAFE_RATIO
               ? { label: 'Sicherer Sieg (0 Verluste)', color: '#4ade80' }
               : ratio >= 1.0
               ? { label: 'Hohe Siegchance', color: '#86efac' }

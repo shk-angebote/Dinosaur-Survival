@@ -285,6 +285,7 @@ Ein Held ist bereits unterwegs.
 Wähle mindestens 1 Soldaten.
 Jagden sind noch nicht abgeglichen.
 Jagd nicht gefunden.
+Dieser Jagdtrupp lässt sich nicht mehr zurückrufen.
 Der Jagdtrupp ist noch unterwegs.
 Zu viele Rohstoffe (5) für einen neuen Spielstand.
 Zu viele Saphire für einen neuen Spielstand.

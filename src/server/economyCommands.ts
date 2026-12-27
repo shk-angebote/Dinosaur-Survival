@@ -65,13 +65,13 @@ import { FREE_BONE_COOLDOWN_MS, MAX_SUMMON_COUNT, calcFreeBoneCooldownMs, rollSu
 import { sanitizeExplorationState } from './economyExploration.ts';
 import { applySummonHit, isEquippedAnywhere } from './economyHeroes.ts';
 import { buildExplorationSquad } from './economyCombat.ts';
-import { collectHunt, marketLevel, sanitizeWorld, startHunt, tickWorld } from './economyHunt.ts';
+import { collectHunt, marketLevel, recallHunt, sanitizeWorld, startHunt, tickWorld } from './economyHunt.ts';
 import { collectGather, startGather, type Reservation } from './economyGather.ts';
 import { startFireChunk, type FireRainState } from './fireRain.ts';
 import { collectDelve, startDelve, type CaveAccess } from './economyCaves.ts';
 import { isFireChunkId } from '../shared/fireRain.ts';
 import type { NodeWorld } from './nodeWorld.ts';
-import type { DinoWorld } from './dinoWorld.ts';
+import { releaseDino, type DinoWorld } from './dinoWorld.ts';
 import { claimMarketStamina } from '../shared/huntRules.ts';
 import { heroRoleLabel } from '../shared/combatPower.ts';
 import { HERO_ROLE, heroResearchBonus } from '../shared/heroRules.ts';
@@ -1258,6 +1258,13 @@ function runEconomyCommand(
     );
     if (!r.ok) return reject(ledger, completed, nowMs, r.code, r.error);
     if (globalDino) globalDino.engagedBy = { uid, marchId: r.job.id, arriveAt: r.job.arriveAt, victory: r.job.victory };
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
+  if (command.type === 'hunt_recall') {
+    const r = recallHunt(ledger, command.expeditionId, nowMs);
+    if (!r.ok) return reject(ledger, completed, nowMs, r.code, r.error);
+    if (dinos) releaseDino(dinos, r.job.dinoId, r.job.id);
     return { ledger, response: snapshot(ledger, completed, nowMs) };
   }
 

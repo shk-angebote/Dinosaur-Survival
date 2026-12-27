@@ -54,7 +54,7 @@ export interface BuildStateDTO {
 }
 
 /** Wirtschaftsbuch eines Spielers auf dem Server (M2b): der maßgebliche Bestand an Rohstoffen. */
-/** Eine vom Server entschiedene Dinojagd. Beute wird erst bei `hunt_collect` gutgeschrieben. */
+/** Eine vom Server entschiedene Dinojagd. Beute und Verluste bucht erst `hunt_collect`. */
 export interface HuntJobDTO {
   id: string;
   dinoId: string;
@@ -65,14 +65,15 @@ export interface HuntJobDTO {
   squadPower: number;
   dinoPower: number;
   victory: boolean;
-  troopsLost: Record<TroopKey, number>;
+  /** Verletzte und Gefallene. Nicht `troopsLost`: So hießen sie bis 0.12.2, und Spielseiten von damals ziehen sie unter diesem Namen selbst ab. */
+  losses: Record<TroopKey, number>;
   resources: Partial<Record<ResourceKey, number>>;
   items: Record<string, number>;
   xp: number;
   startedAt: number;
-  /** Marsch hin: Ankunft beim Dino (Serverzeit). */
+  /** Marsch hin: Ankunft beim Dino (Serverzeit), nach einem Rückruf der Zeitpunkt der Umkehr. */
   arriveAt: number;
-  /** Rückkehr: ab hier darf die Beute abgeholt werden. */
+  /** Rückkehr: ab hier darf `hunt_collect` kommen. */
   returnAt: number;
 }
 
@@ -454,6 +455,7 @@ export type EconomyCommandType =
   | 'exploration_fight'
   | 'exploration_claim_idle'
   | 'hunt_start'
+  | 'hunt_recall'
   | 'hunt_collect'
   | 'stamina_claim'
   | 'weekly_claim'

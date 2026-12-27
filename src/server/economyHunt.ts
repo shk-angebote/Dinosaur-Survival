@@ -4,7 +4,8 @@
  * - Ausdauer gehört dem Server: Erholung, Marktplatz-Lieferung und Jagd-Kosten rechnet er selbst.
  *   Der Browser meldet den Stand nur einmal beim ersten Abgleich (Startübernahme, auf 900 begrenzt).
  * - Eine Jagd wird beim Start vom Server entschieden (Kampfkraft aus dem Buch, Verluste, Beute, XP) und als Auftrag
- *   gespeichert. Die Beute wird erst bei `hunt_collect` gutgeschrieben, frühestens bei der Rückkehr, genau einmal.
+ *   gespeichert. Beute und Verluste bucht erst `hunt_collect`, frühestens bei der Rückkehr, genau einmal.
+ * - Bis zur Ankunft lässt sich der Trupp mit `hunt_recall` zurückrufen: kein Kampf, keine Beute, keine Verluste.
  */
 import { researchBonus, lossFactor } from '../shared/researchTree.ts';
 import type { EconomyLedgerDTO, HuntJobDTO, WorldStateDTO } from '../shared/apiTypes.ts';
@@ -15,6 +16,7 @@ import {
 } from '../shared/huntRules.ts';
 import { cleanCounts, cleanGathers, isMarching, marchCount, prepareHuntSquad, type Reservation } from './economyGather.ts';
 import { cleanCaveState } from './economyCaves.ts';
+import { queueCasualties } from './economyTroops.ts';
 
 const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 
@@ -44,7 +46,7 @@ function cleanJob(raw: unknown): HuntJobDTO | null {
     squadPower: Math.max(0, Math.floor(num(r.squadPower))),
     dinoPower: Math.max(0, Math.floor(num(r.dinoPower))),
     victory: r.victory === true,
-    troopsLost: cleanCounts(r.troopsLost),
+    losses: cleanCounts(r.losses),
     resources,
     items,
     xp: Math.max(0, Math.min(1_000_000, Math.floor(num(r.xp)))),
@@ -123,16 +125,31 @@ export function startHunt(
     id: marchId, dinoId, speciesId: species.id, dinoLevel: level,
     heroIds: squad.heroIds, troops: squad.troops,
     squadPower: squad.power.total, dinoPower: out.dinoPower, victory: out.victory,
-    troopsLost: out.troopsLost, resources: out.resources, items: out.items, xp: out.xp,
+    losses: out.troopsLost, resources: out.resources, items: out.items, xp: out.xp,
     startedAt: nowMs, arriveAt: nowMs + travelSec * 1000, returnAt: nowMs + travelSec * 2000,
   };
   w.hunts.push(job);
   return { ok: true, job };
 }
 
+/** Rückruf auf dem Hinweg. Zurück dauert es so lange, wie der Trupp schon unterwegs war. */
+export function recallHunt(ledger: EconomyLedgerDTO, marchId: string | undefined, nowMs: number): StartHuntResult {
+  const job = ledger.world?.hunts.find((h) => h.id === marchId);
+  if (!job) return { ok: false, code: 'no_hunt', error: 'Jagd nicht gefunden.' };
+  if (nowMs >= job.arriveAt) return { ok: false, code: 'too_late', error: 'Dieser Jagdtrupp lässt sich nicht mehr zurückrufen.' };
+  job.victory = false;
+  job.losses = { slinger: 0, clubman: 0, dinorider: 0 };
+  job.resources = {};
+  job.items = {};
+  job.xp = 0;
+  job.arriveAt = nowMs;
+  job.returnAt = nowMs + Math.max(1500, nowMs - job.startedAt);
+  return { ok: true, job };
+}
+
 export type CollectHuntResult = { ok: true; job: HuntJobDTO } | { ok: false; code: string; error: string };
 
-/** Beute abholen: frühestens bei der Rückkehr, genau einmal. */
+/** Der Trupp ist zurück: Beute und Verluste, genau einmal. */
 export function collectHunt(ledger: EconomyLedgerDTO, marchId: string | undefined, nowMs: number): CollectHuntResult {
   const w = ledger.world;
   if (!w) return { ok: false, code: 'no_world', error: 'Jagden sind noch nicht abgeglichen.' };
@@ -145,6 +162,8 @@ export function collectHunt(ledger: EconomyLedgerDTO, marchId: string | undefine
     for (const [id, q] of Object.entries(job.items)) ledger.inventory[id] = (ledger.inventory[id] || 0) + q;
     if (job.xp > 0) ledger.inventory.heroXp = (ledger.inventory.heroXp || 0) + job.xp;
   }
+  // Nicht die Marsch-Kennung: Die wählt der Browser, und mit einer schon benutzten gäbe es keine Verluste
+  queueCasualties(ledger, { id: `hunt:${job.startedAt}:${job.dinoId}`, mode: 'capacity', troops: job.losses });
   w.hunts.splice(idx, 1);
   return { ok: true, job };
 }

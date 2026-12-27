@@ -1,0 +1,13 @@
+{
+  "version": "0.12.3",
+  "kind": "hotfix",
+  "date": "2026-12-27",
+  "title": "Hotfix: Rückruf und Verluste bei der Dino-Jagd",
+  "points": [
+    "Behoben: Ein zurückgerufener Jagdtrupp brachte trotzdem Beute mit, ganz ohne Kampf. Jetzt kehrt er wirklich um und kommt mit leeren Händen, aber mit allen Soldaten nach Hause.",
+    "Neu: Der Trupp dreht dort um, wo er gerade ist, und der Dino ist sofort wieder für alle frei. Die 25 Ausdauer bleiben verbraucht.",
+    "Behoben: Die Verluste einer Jagd rechnet jetzt der Server ab, sobald der Trupp wieder daheim ist. Wie viele Soldaten ins Krankenzelt kommen oder fallen, bleibt gleich.",
+    "Behoben: Der Kampfbericht einer Jagd zeigte mehr Amethyste an, als du bekommen hast.",
+    "Behoben: „Sicherer Sieg (0 Verluste)“ steht im Jagdfenster erst dann, wenn wirklich kein Soldat verloren geht."
+  ]
+}

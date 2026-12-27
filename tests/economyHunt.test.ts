@@ -125,10 +125,108 @@ test('Gefecht: Sieg bei Übermacht, Niederlage mit Verlusten bei Unterlegenheit'
   assert.equal(lose.xp, 0);
 });
 
+const NONE = { slinger: 0, clubman: 0, dinorider: 0 };
+const collect = (l: EconomyLedgerDTO, now: number) => cmd(l, { type: 'hunt_collect', expeditionId: 'h1' }, now);
+const recall = (l: EconomyLedgerDTO, now: number, id = 'h1') => cmd(l, { type: 'hunt_recall', expeditionId: id }, now);
+/** Abgleich, bei dem der Browser `dinorider` Dinoreiter der Stufe 1 meldet. */
+const report = (l: EconomyLedgerDTO, dinorider: number, now: number) =>
+  reconcileEconomy(l, blob({ troopTiers: { slinger: { 1: 400 }, clubman: {}, dinorider: { 1: dinorider } } }), [], UID, now, { authoritative: true }) as any;
+
+test('Verluste bucht der Server, sobald der Trupp zurück ist, genau einmal und auch gegen den Browser', () => {
+  // 450 Dinoreiter sind nur wenig stärker als der Dino: Sieg mit Verlusten
+  const a = cmd(first(), hunt());
+  const job = a.ledger.world.hunts[0];
+  const lost = job.losses.dinorider;
+  assert.equal(job.victory, true);
+  assert.ok(lost > 0 && lost < 450, String(lost));
+
+  // Unterwegs fehlt noch niemand
+  const marching = report(a.ledger, 450, job.arriveAt + 1000);
+  assert.equal(marching.response.casualties, undefined);
+  assert.equal(marching.ledger.troops.tiers.dinorider[1], 450);
+
+  const home = collect(marching.ledger, job.returnAt);
+  assert.equal(home.response.huntCollected.victory, true);
+  const booked = report(home.ledger, 450, job.returnAt + 1000);
+  assert.deepEqual(booked.response.casualties.map(({ mode, troops, fallen }: any) => ({ mode, troops, fallen })), [
+    { mode: 'capacity', troops: { ...NONE, dinorider: lost }, fallen: undefined },
+  ]);
+  assert.equal(booked.ledger.troops.tiers.dinorider[1], 450 - lost);
+
+  // Ein Browser, der die Verluste nicht abzieht, wird berichtigt; der ehrliche nicht
+  const cheat = report(booked.ledger, 450, job.returnAt + 2000);
+  assert.deepEqual(cheat.response.troopCorrections, { dinorider: { 1: -lost } });
+  assert.equal(cheat.ledger.troops.tiers.dinorider[1], 450 - lost);
+  const honest = report(booked.ledger, 450 - lost, job.returnAt + 2000);
+  assert.deepEqual([honest.response.casualties, honest.response.troopCorrections ?? {}], [undefined, {}]);
+});
+
+test('Zwei Jagden mit derselben Marsch-Kennung ohne Abgleich dazwischen: Beide Verluste zählen', () => {
+  const a = cmd(first(), hunt());
+  const one = a.ledger.world.hunts[0];
+  const b = cmd(collect(a.ledger, one.returnAt).ledger, hunt({ huntTroops: { dinorider: 450 - one.losses.dinorider } }), one.returnAt);
+  const two = b.ledger.world.hunts[0];
+  assert.ok(two.losses.dinorider > 0);
+  const after = report(collect(b.ledger, two.returnAt).ledger, 450, two.returnAt + 1000);
+  assert.equal(after.ledger.troops.tiers.dinorider[1], 450 - one.losses.dinorider - two.losses.dinorider);
+});
+
+test('Zurückgerufen: kein Kampf, keine Beute, keine Verluste, kein Wochenziel; die Ausdauer bleibt weg', () => {
+  const a = cmd(first(), hunt({ itemIds: ['zara'] }));
+  const { startedAt, arriveAt } = a.ledger.world.hunts[0];
+  const turn = startedAt + 20_000;
+  const r = recall(a.ledger, turn);
+  assert.equal(r.response.ok, true, JSON.stringify(r.response));
+  const job = r.response.world.hunts[0];
+  assert.deepEqual([job.victory, job.losses, job.resources, job.items, job.xp], [false, NONE, {}, {}, 0]);
+  assert.deepEqual([job.arriveAt, job.returnAt], [turn, turn + 20_000], 'zurück dauert so lange wie bisher hin');
+
+  // Bis zur Heimkehr sind Held und Soldaten noch unterwegs
+  assert.equal(cmd(r.ledger, hunt({ expeditionId: 'h2', targetId: 'dino_2', huntTroops: { slinger: 1 }, itemIds: ['zara'] }), turn + 1000).response.code, 'invalid_heroes');
+  assert.equal(collect(r.ledger, turn + 19_999).response.code, 'not_ready');
+
+  const home = collect(r.ledger, turn + 20_000);
+  assert.ok(turn + 20_000 < arriveAt, 'früher daheim, als der Kampf gewesen wäre');
+  assert.deepEqual(home.response.huntCollected, { id: 'h1', victory: false, resources: {}, items: {}, xp: 0 });
+  assert.equal(home.ledger.weekly?.counts.hunts, undefined);
+  assert.equal(home.ledger.world.stamina, 75);
+  const after = report(home.ledger, 450, turn + 21_000);
+  assert.equal(after.response.casualties, undefined);
+  assert.equal(after.ledger.troops.tiers.dinorider[1], 450);
+  assert.equal(cmd(after.ledger, hunt({ expeditionId: 'h2', huntTroops: { dinorider: 450 }, itemIds: ['zara'] }), turn + 22_000).response.ok, true);
+});
+
+test('Zurückrufen geht nur auf dem Hinweg; der Heimweg dauert mindestens 1,5 Sekunden', () => {
+  const a = cmd(first(), hunt());
+  const { startedAt, arriveAt } = a.ledger.world.hunts[0];
+  const late = recall(a.ledger, arriveAt);
+  assert.equal(late.response.code, 'too_late');
+  assert.deepEqual(late.ledger.world.hunts[0], a.ledger.world.hunts[0], 'die Jagd läuft unverändert weiter');
+  assert.equal(recall(a.ledger, startedAt + 1000, 'h9').response.code, 'no_hunt');
+  const quick = recall(a.ledger, startedAt + 200);
+  assert.equal(quick.ledger.world.hunts[0].returnAt, startedAt + 200 + 1500);
+  // Zweimal gedrückt: Der Heimweg wird dadurch nicht kürzer oder länger
+  const again = recall(quick.ledger, startedAt + 900);
+  assert.equal(again.response.code, 'too_late');
+  assert.equal(again.ledger.world.hunts[0].returnAt, startedAt + 200 + 1500);
+});
+
+test('Jagden von vor der Umstellung: Ihre Verluste hat der Browser schon abgezogen, der Server bucht sie nicht noch einmal', () => {
+  const a = cmd(first(), hunt());
+  const { losses, ...old } = a.ledger.world.hunts[0];
+  const saved = { ...a.ledger, world: { ...a.ledger.world, hunts: [{ ...old, troopsLost: { slinger: 0, clubman: 0, dinorider: 90 } }] } };
+  const back = sanitizeLedger(JSON.parse(JSON.stringify(saved)))!;
+  const home = collect(back, old.returnAt);
+  assert.equal(home.response.ok, true);
+  const after = report(home.ledger, 360, old.returnAt + 1000);
+  assert.equal(after.response.casualties, undefined);
+  assert.equal(after.ledger.troops.tiers.dinorider[1], 360);
+});
+
 test('Speichern/Laden übersteht', () => {
   const a = cmd(first(), hunt());
   const back = sanitizeLedger(JSON.parse(JSON.stringify(a.ledger)));
-  assert.equal(back!.world!.hunts.length, 1);
+  assert.deepEqual(back!.world!.hunts, a.ledger.world.hunts);
   assert.equal(back!.world!.stamina, 75);
   assert.equal(sanitizeWorld(null, T0).stamina, 120);
 });

@@ -68,6 +68,9 @@ export interface HuntOutcome {
   xp: number;
 }
 
+/** Ab dieser Überlegenheit (Trupp geteilt durch Dino) kostet ein Sieg keine Soldaten. */
+export const HUNT_SAFE_RATIO = 1.35;
+
 /**
  * Gefecht, Verluste und Beute einer Dinojagd (wie bisher im Browser).
  * `rand` liefert Zahlen in [0, 1).
@@ -87,7 +90,7 @@ export function resolveHunt(
   const ratio = squadPower / Math.max(1, dinoPower);
   const winChance = ratio >= 1.0 ? 1.0 : ratio >= 0.72 ? (ratio - 0.65) / 0.35 : 0.08;
   const victory = rand() <= winChance;
-  const lossRate = victory ? (ratio >= 1.35 ? 0 : Math.min(0.22, (1.35 - ratio) * 0.32)) : 0.25;
+  const lossRate = victory ? (ratio >= HUNT_SAFE_RATIO ? 0 : Math.min(0.22, (HUNT_SAFE_RATIO - ratio) * 0.32)) : 0.25;
   const troopsLost: Record<TroopType, number> = { slinger: 0, clubman: 0, dinorider: 0 };
   for (const k of Object.keys(troopsLost) as TroopType[]) {
     const sent = Math.max(0, Math.floor(troops[k] || 0));

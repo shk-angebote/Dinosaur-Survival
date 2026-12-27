@@ -1082,6 +1082,7 @@ async function startServer() {
         'exploration_fight',
         'exploration_claim_idle',
         'hunt_start',
+        'hunt_recall',
         'hunt_collect',
         'stamina_claim',
         'weekly_claim',
@@ -1194,8 +1195,9 @@ async function startServer() {
         res.json({ ...result.response, settlement });
         return;
       }
-      if (type === 'hunt_start' && result.response.ok && typeof body.targetId === 'string') {
-        const d = worldStore.dinoWorld[body.targetId.slice(0, 40)];
+      const huntedDino = type === 'hunt_start' ? body.targetId : type === 'hunt_recall' ? result.ledger.world?.hunts.find((h) => h.id === body.expeditionId)?.dinoId : undefined;
+      if (result.response.ok && typeof huntedDino === 'string') {
+        const d = worldStore.dinoWorld[huntedDino.slice(0, 40)];
         if (d) {
           worldStore.schedulePersist();
           broadcast({ type: 'world:spawn_update', payload: dinoToSpawn(d) });

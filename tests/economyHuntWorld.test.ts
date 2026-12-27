@@ -28,6 +28,7 @@ const player = (uid: string): EconomyLedgerDTO => {
   return r.ledger;
 };
 const hunt = (o: any = {}) => ({ type: 'hunt_start', expeditionId: 'h1', targetId: 'dino_3', speciesId: 'compsognathus', dinoLevel: 1, huntTroops: { dinorider: 450 }, itemIds: [], travelSec: 60, ...o });
+const hunterOf = (w: ReturnType<typeof sanitizeDinoWorld>, dinoId: string) => w[dinoId].engagedBy?.uid;
 const run = (l: EconomyLedgerDTO, uid: string, c: any, w: any, now = T0 + 1000) => executeEconomyCommand(l, uid, c, {}, now, w) as any;
 
 test('Art und Stufe kommen aus der Server-Welt, nicht aus der Anfrage', () => {
@@ -70,6 +71,32 @@ test('Nach der Ankunft: Sieg setzt den Dino für alle neu, danach wieder jagbar'
   assert.equal(w.dino_1.spawnVersion, before.v + 1);
   assert.ok(w.dino_1.xPct !== before.x || w.dino_1.yPct !== before.y);
   assert.equal(run(player('b'), 'b', hunt({ expeditionId: 'h2', targetId: 'dino_1' }), w, T0 + 70_000).response.ok, true);
+});
+
+test('Zurückgerufen: Der Dino bleibt, wo er ist, und ist sofort wieder für alle frei', () => {
+  const w = sanitizeDinoWorld(undefined, T0);
+  const a = run(player('a'), 'a', hunt({ targetId: 'dino_1' }), w);
+  assert.equal(a.ledger.world.hunts[0].victory, true);
+  const before = structuredClone({ ...w.dino_1, engagedBy: undefined });
+  const home = run(a.ledger, 'a', { type: 'hunt_recall', expeditionId: 'h1' }, w, T0 + 11_000);
+  assert.equal(home.response.ok, true, JSON.stringify(home.response));
+  assert.equal(hunterOf(w, 'dino_1'), undefined);
+  // Auch zur geplanten Ankunftszeit gilt er nicht als besiegt
+  assert.deepEqual(settleDinos(w, T0 + 1000 + 60_000, [], Math.random).filter((d) => d.id === 'dino_1'), []);
+  assert.deepEqual({ ...w.dino_1, engagedBy: undefined }, before);
+
+  // Der Nächste jagt ihn; ein zweiter Rückruf des Ersten nimmt ihm den Dino nicht weg, auch nicht mit gleicher Marsch-Kennung
+  const b = run(player('b'), 'b', hunt({ targetId: 'dino_1' }), w, T0 + 12_000);
+  assert.equal(b.response.ok, true);
+  assert.equal(run(home.ledger, 'a', { type: 'hunt_recall', expeditionId: 'h1' }, w, T0 + 13_000).response.code, 'too_late');
+  assert.equal(hunterOf(w, 'dino_1'), 'b');
+});
+
+test('Zu spät zurückgerufen: Der Dino bleibt im Visier', () => {
+  const w = sanitizeDinoWorld(undefined, T0);
+  const a = run(player('a'), 'a', hunt({ targetId: 'dino_1' }), w);
+  assert.equal(run(a.ledger, 'a', { type: 'hunt_recall', expeditionId: 'h1' }, w, T0 + 1000 + 60_000).response.code, 'too_late');
+  assert.equal(hunterOf(w, 'dino_1'), 'a');
 });
 
 test('Ohne Dino-Welt (Altverhalten) bleibt der Befehl benutzbar', () => {

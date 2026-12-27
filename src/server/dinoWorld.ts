@@ -118,7 +118,7 @@ export function engageDino(dinos: DinoWorld, dinoId: string, claim: DinoEngageme
   return { ok: true, dino: d };
 }
 
-/** Reservierung zurücknehmen (zum Beispiel wenn der Jagdstart danach doch scheitert). */
+/** Reservierung zurücknehmen, wenn der Trupp zurückgerufen wurde. */
 export function releaseDino(dinos: DinoWorld, dinoId: string, marchId: string): void {
   const d = dinos[dinoId];
   if (d?.engagedBy?.marchId === marchId) delete d.engagedBy;

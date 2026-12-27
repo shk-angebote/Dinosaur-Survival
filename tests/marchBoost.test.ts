@@ -106,6 +106,12 @@ test('Befehl: verbraucht genau ein Item, sonst nichts; Dino und Sammelstelle zie
   assert.equal(r.ledger.inventory.march_boost_50, 0);
   assert.equal(run(r.ledger, { type: 'march_boost', itemId: 'march_boost_50', expeditionId: 'h1' }).response.code, 'no_item');
 
+  // Zurückgerufen nach 20 s: Das Item verkürzt den Heimweg, der freie Dino bleibt außen vor
+  l = run(ledger({ march_boost_50: 1 }), { type: 'hunt_start', expeditionId: 'h2', targetId: 'dino_2', huntTroops: { slinger: 50 }, itemIds: [], travelSec: 100 }).ledger;
+  l = run(l, { type: 'hunt_recall', expeditionId: 'h2' }, {}, T1 + 20_000).ledger;
+  r = run(l, { type: 'march_boost', itemId: 'march_boost_50', expeditionId: 'h2' }, {}, T1 + 20_000);
+  assert.deepEqual([r.response.ok, r.ledger.world.hunts[0].returnAt, dinos.dino_2.engagedBy], [true, T1 + 30_000, undefined]);
+
   const cave = { ok: true as const, caveId: 'cave_west', fight: T1 - 1, easy: true };
   let c = ledger({ march_boost_50: 2 });
   c = run(c, { type: 'delve_start', expeditionId: 'd1', depth: 1, huntTroops: { slinger: 50 }, itemIds: [], travelSec: 100 }, { cave }).ledger;
