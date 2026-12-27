@@ -2,9 +2,10 @@
   "version": "0.12.5",
   "kind": "hotfix",
   "date": "2026-12-27",
-  "title": "Hotfix: Das Startgebiet behält seine Sammelstellen",
+  "title": "Hotfix: Sammelstellen bleiben im Startgebiet und gut gemischt",
   "points": [
     "Behoben: Leere Sammelstellen kommen jetzt zuerst im Startgebiet wieder, bis dort genug stehen. Sonst wäre das Startgebiet nach der Öffnung des 2. Gebiets mit der Zeit leer geworden.",
+    "Balance: Eine leere Sammelstelle kommt jetzt als der Rohstoff wieder, von dem es in ihrem Gebiet am wenigsten gibt. So gibt es mit der Zeit wieder gleich viele Stellen mit Holz, Fleisch, Stein und Fell.",
     "Behoben: Neue Sammelstellen landen nicht mehr knapp hinter der Nebelgrenze, wo sie niemand erreicht."
   ]
 }

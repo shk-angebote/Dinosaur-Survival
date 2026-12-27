@@ -241,7 +241,7 @@ export type DinoOnMap = Pick<WorldDinoDTO, 'speciesId' | 'level' | 'xPct' | 'yPc
 interface MissingLevel { area: MapArea; speciesId: string; level: number; missing: number }
 
 /** Der Eintrag, von dem am meisten fehlt, bei Gleichstand ein zufälliger davon. */
-function pickMostMissing<T extends { missing: number }>(list: T[], rand: () => number): T {
+export function pickMostMissing<T extends { missing: number }>(list: T[], rand: () => number): T {
   const top = Math.max(...list.map((x) => x.missing));
   const best = list.filter((x) => x.missing === top);
   return best[Math.min(best.length - 1, Math.floor(rand() * best.length))];

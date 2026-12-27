@@ -3,7 +3,7 @@
  * Übernommen aus worldHuntAndCombat.js (WORLD_NODES, buildNodeMetadataForSpot, Neusetzen einer erschöpften Stelle).
  * Der Server hält den Zustand (`WorldNodeDTO`), der Browser zeigt ihn nur an.
  */
-import { BASE_NODE_POINTS, generateDenseSpawns, pickFreeSpotIn, spawnAnywhere, splitByArea, startAreaShare, WORLD_GRID_COLS, WORLD_GRID_ROWS, type ExclusionPoint, type SpawnAllowed } from './worldDinos.ts';
+import { BASE_NODE_POINTS, generateDenseSpawns, pickFreeSpotIn, pickMostMissing, spawnAnywhere, splitByArea, startAreaShare, WORLD_GRID_COLS, WORLD_GRID_ROWS, type ExclusionPoint, type SpawnAllowed } from './worldDinos.ts';
 
 export type NodeResource = 'wood' | 'meat' | 'stone' | 'fur';
 export const NODE_RESOURCES: NodeResource[] = ['wood', 'meat', 'stone', 'fur'];
@@ -80,19 +80,21 @@ export function createInitialNodeWorld(): Record<string, WorldNodeDTO> {
 /**
  * Neuer Rohstoff, neue Stufe und Lage für eine erschöpfte oder zusätzliche Stelle. `others` = Lage aller anderen Dinge auf der Karte
  * (Dörfer, Stellen, Dinos), `onMap` = alle anderen Stellen. Zuerst wird das Startgebiet aufgefüllt (nach seinem Anteil an der offenen
- * Fläche, wie bei den Dinos), der Rest geht in die inneren Gebiete. Beim reinen Auslosen lief das Startgebiet leer.
+ * Fläche, wie bei den Dinos), der Rest geht in die inneren Gebiete. Der Rohstoff ist der, von dem es in diesem Gebiet gerade am
+ * wenigsten gibt. Beim reinen Auslosen lief das Startgebiet leer, und was niemand holte, blieb liegen, bis fast nur noch das da war.
  */
 export function pickNodeRelocation(
   others: ExclusionPoint[],
-  onMap: Array<Pick<WorldNodeDTO, 'xPct' | 'yPct'>>,
+  onMap: Array<Pick<WorldNodeDTO, 'xPct' | 'yPct' | 'resource'>>,
   rand: () => number,
   allowed: SpawnAllowed = spawnAnywhere
 ): { xPct: number; yPct: number; resource: NodeResource; level: number; capacity: number } {
-  const { start, inner } = splitByArea(onMap, allowed);
-  const missingInStart = start.length < startAreaShare(allowed) * (start.length + inner.length + 1);
-  const spot = pickFreeSpotIn(missingInStart ? 'start' : 'inner', others, rand, allowed);
+  const here = splitByArea(onMap, allowed);
+  const missingInStart = here.start.length < startAreaShare(allowed) * (here.start.length + here.inner.length + 1);
+  const area = missingInStart ? 'start' : 'inner';
+  const spot = pickFreeSpotIn(area, others, rand, allowed);
   const normCenter = Math.max(0, Math.min(1, 1 - (Math.hypot(spot.gx - 600, spot.gy - 600) - 155) / 480));
-  const resource = NODE_RESOURCES[Math.floor(rand() * NODE_RESOURCES.length)];
+  const { resource } = pickMostMissing(NODE_RESOURCES.map((r) => ({ resource: r, missing: -here[area].filter((x) => x.resource === r).length })), rand);
   const level = Math.max(1, Math.min(8, Math.round(1 + normCenter * 6 + (rand() - 0.5) * 2)));
   return { xPct: spot.xPct, yPct: spot.yPct, resource, level, capacity: nodeStatsFor(resource, level).capacity };
 }

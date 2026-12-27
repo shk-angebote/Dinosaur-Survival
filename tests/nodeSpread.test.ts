@@ -1,8 +1,8 @@
-/** Wo geleerte Sammelstellen wiederkommen: Jedes offene Gebiet behält seinen Anteil, egal wo die Spieler sammeln. */
+/** Wo und als welcher Rohstoff geleerte Sammelstellen wiederkommen: Jedes offene Gebiet behält seinen Anteil und seine Mischung. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { growNodeWorld, sanitizeNodeWorld, settleNodes, takeFromNode, type NodeWorld } from '../src/server/nodeWorld.ts';
-import type { WorldNodeDTO } from '../src/shared/worldNodes.ts';
+import { NODE_RESOURCES, type WorldNodeDTO } from '../src/shared/worldNodes.ts';
 import { isPointOpen, zoneAt, type WorldPhase } from '../src/shared/worldZones.ts';
 
 const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
@@ -28,9 +28,12 @@ function world(seed: number) {
   const nodes = sanitizeNodeWorld(undefined);
   growNodeWorld(nodes, 4, T0, [], rand, [], openIn(1));
   return {
+    nodes,
     /** Weitere Gebiete öffnen sich. */
     open: (next: WorldPhase) => { phase = next; },
     inStart: () => Object.values(nodes).filter(inStart).length,
+    /** Stellen im Startgebiet je Rohstoff, in der Reihenfolge von NODE_RESOURCES (Holz, Fleisch, Stein, Fell). */
+    mixInStart: () => NODE_RESOURCES.map((r) => Object.values(nodes).filter((x) => inStart(x) && x.resource === r).length),
     reachable: () => Object.values(nodes).filter((x) => openIn(phase)(x.xPct * 12, x.yPct * 12)).length,
     empty: (count: number, wanted: (x: WorldNodeDTO) => boolean) => {
       for (let i = 0; i < count; i++) {
@@ -105,4 +108,40 @@ test('Die geleerte Stelle zählt selbst nicht mit: Eine von zwei im Startgebiet 
   settleNodes(nodes, T0, [], seeded(9), [], openIn(2));
   assert.equal(emptied.spawnVersion, 1);
   assert.ok(inStart(emptied));
+});
+
+test('Im Startgebiet geht kein Rohstoff aus, auch wenn niemand Holz holt', () => {
+  for (const phase of [1, 2, 3] as const) {
+    const w = world(11);
+    w.open(phase);
+    w.empty(500, (x) => x.resource !== 'wood');
+    assert.ok(Math.min(...w.mixInStart()) >= 5, `Phase ${phase}: ${w.mixInStart()}`);
+  }
+});
+
+test('Eine schiefe Mischung gleicht sich aus: Aus 27 Holz, 0 Fleisch, 4 Stein und 1 Fell werden je 8', () => {
+  const w = world(12);
+  Object.values(w.nodes).filter(inStart).forEach((x, i) => { x.resource = i < 27 ? 'wood' : i < 31 ? 'stone' : 'fur'; });
+  assert.deepEqual(w.mixInStart(), [27, 0, 4, 1]);
+  w.empty(300, () => true);
+  assert.deepEqual(w.mixInStart(), [8, 8, 8, 8]);
+});
+
+test('Es zählt die Mischung im Gebiet der neuen Stelle, nicht die der ganzen Karte und nicht die im Nebel', () => {
+  type Mix = Array<WorldNodeDTO['resource']>;
+  const next = (start: Mix, second: Mix, battle: Mix = []) => {
+    const nodes = map(start.length, second.length, battle.length);
+    [...start, ...second, ...battle].forEach((resource, i) => { Object.values(nodes)[i].resource = resource; });
+    const [x] = growNodeWorld(nodes, 1, T0, [], seeded(13), [], openIn(2));
+    return [inStart(x) ? 'start' : 'innen', x.resource];
+  };
+  const furs: Mix = ['fur', 'fur', 'fur', 'fur', 'fur'];
+  assert.deepEqual(next(['wood', 'meat', 'stone'], furs), ['start', 'fur']);
+  assert.deepEqual(next(furs, ['wood', 'meat', 'stone']), ['innen', 'fur']);
+  assert.deepEqual(next(furs, ['wood', 'meat', 'stone'], furs), ['innen', 'fur'], 'fünf Fell im Nebel ändern nichts');
+});
+
+test('Gibt es von allen vier Rohstoffen gleich viele, entscheidet der Zufall', () => {
+  const seen = new Set(Array.from({ length: 30 }, (_, seed) => growNodeWorld({}, 1, T0, [], seeded(seed), [], openIn(1))[0].resource));
+  assert.equal(seen.size, 4);
 });

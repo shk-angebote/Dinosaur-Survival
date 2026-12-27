@@ -4,7 +4,7 @@
  * - Alle Spieler sehen dieselben Stellen mit demselben Vorrat. Nur der Server verändert Vorrat, Ort, Rohstoff und Stufe.
  * - Ein Trupp reserviert seine Menge beim Start (`takeFromNode`), damit zwei Spieler nie mehr mitnehmen als da ist.
  * - Ist der Vorrat leer, wird die Stelle zum Ende der Sammelzeit des letzten Trupps neu gesetzt (`settleNodes`),
- *   zuerst im Startgebiet, bis es seinen Anteil hat (`pickNodeRelocation`).
+ *   zuerst im Startgebiet, bis es seinen Anteil hat, und als der Rohstoff, der im Gebiet am seltensten ist (`pickNodeRelocation`).
  */
 import type { SpawnAllowed } from '../shared/worldDinos.ts';
 import { exclusionFrom, getAllBaseDinos, isNoSpawnSpot, type ExclusionPoint } from '../shared/worldDinos.ts';
