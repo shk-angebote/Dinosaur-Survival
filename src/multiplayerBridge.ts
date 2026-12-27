@@ -63,6 +63,7 @@ import {
   subscribeAuth,
 } from './services/firebaseClient';
 import { decideSaveSync } from './shared/saveSync';
+import { volcanoGuardianPower } from './shared/volcanoGuardians';
 import {
   fetchAlliances,
   fetchMyAlliance,
@@ -1572,8 +1573,8 @@ class DinoMultiplayerBridge {
         holderSince: null,
         garrisonHeroIds: [],
         garrisonHeroNames: ['Vulkan-Wächter'],
-        garrisonTroops: { slinger: 20, clubman: 24, dinorider: 10 },
-        garrisonPower: 380,
+        garrisonTroops: { slinger: 0, clubman: 0, dinorider: 0 },
+        garrisonPower: volcanoGuardianPower('volcano'),
       };
     }
 

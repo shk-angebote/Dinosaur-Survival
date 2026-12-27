@@ -27,7 +27,7 @@ import { ensureBosses, sanitizeBossWorld, settleBosses, type BossWorld } from '.
 import { buildNodeExclusions, growNodeWorld, sanitizeNodeWorld, type NodeWorld } from './nodeWorld.ts';
 import { placeFireChunks, sanitizeFireRain, settleFireRain, type FireRainState } from './fireRain.ts';
 import { fireChunkCount, fireRainWindow, testFireRainWindow, type FireRainWindow } from '../shared/fireRain.ts';
-import { createNests, resetNests, type Nests } from './nests.ts';
+import { createNests, currentGuardianPower, resetNests, type Nests } from './nests.ts';
 import { caveGuardianPower, caveWindow, testCaveWindow, type CaveWindow } from '../shared/caveBattle.ts';
 import { isCaveId } from '../shared/caveSpots.ts';
 import {
@@ -87,7 +87,6 @@ import { createEmptyEconomyState } from './economy.ts';
 import { sanitizeLedger } from './economyAuthority.ts';
 
 export { VOLCANO_CYCLE_INTERVAL_MS, VOLCANO_BATTLE_DURATION_MS };
-export const VOLCANO_GUARDIAN_POWER = 380;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -219,10 +218,10 @@ function createInitialVolcanoState(nowMs: number): WorldVolcanoStateDTO {
     holderUid: null,
     holderTribeName: null,
     holderSince: null,
-    garrisonPower: VOLCANO_GUARDIAN_POWER,
+    garrisonPower: currentGuardianPower('volcano'),
     garrisonHeroIds: [],
     garrisonHeroNames: ['Vulkan-Wächter'],
-    garrisonTroops: { slinger: 20, clubman: 24, dinorider: 10 },
+    garrisonTroops: { slinger: 0, clubman: 0, dinorider: 0 },
     reignCount: 0,
     recentBattles: [],
     updatedAt: nowMs,
@@ -417,6 +416,11 @@ export class PersistentWorldStore {
           battleDurationMs: VOLCANO_BATTLE_DURATION_MS,
           recentBattles: Array.isArray(vs.recentBattles) ? vs.recentBattles.slice(0, 24) : [],
         };
+        // Ohne Herrscher gilt die heutige Stärke der Wächter, in alten Spielständen stehen dort 380
+        if (!vs.holderUid) {
+          const { garrisonPower, garrisonTroops } = createInitialVolcanoState(nowMs);
+          Object.assign(this.volcanoState, { garrisonPower, garrisonTroops });
+        }
       } else {
         this.volcanoState = createInitialVolcanoState(nowMs);
       }

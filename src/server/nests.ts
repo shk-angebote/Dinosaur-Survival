@@ -4,10 +4,13 @@
 import type { NestDTO } from '../shared/apiTypes.ts';
 import { NEST_SPOTS } from '../shared/nestSpots.ts';
 import { garrisonPowerOf, garrisonTroopsOf, type VolcanoContribution } from '../shared/volcanoGarrison.ts';
+import { volcanoGuardianPower } from '../shared/volcanoGuardians.ts';
 import type { Reservation } from './economyGather.ts';
 import { assaultVolcano, refillVolcano, type AssaultOptions } from './volcanoAssault.ts';
 
-export const NEST_GUARDIAN_POWER = 250;
+/** Stärke der Wächter. VOLCANO_EASY=true ist nur zum Testen und wirkt nicht im Live-Betrieb. */
+export const currentGuardianPower = (place: 'nest' | 'volcano'): number =>
+  volcanoGuardianPower(place, process.env.NODE_ENV !== 'production' && process.env.VOLCANO_EASY === 'true');
 
 export type Nests = Record<string, NestDTO>;
 
@@ -25,13 +28,18 @@ export const guardians = (power: number) => ({
 
 export function createNests(saved?: Partial<Nests>): Nests {
   const out: Nests = {};
-  for (const s of NEST_SPOTS) out[s.id] = { ...guardians(NEST_GUARDIAN_POWER), updatedAt: 0, ...saved?.[s.id], id: s.id, name: s.name, x: s.x, y: s.y };
+  const power = currentGuardianPower('nest');
+  for (const s of NEST_SPOTS) {
+    out[s.id] = { ...guardians(power), updatedAt: 0, ...saved?.[s.id], id: s.id, name: s.name, x: s.x, y: s.y };
+    // Ohne Besatzung gilt die heutige Stärke, in alten Spielständen stehen dort 250
+    if (!out[s.id].holderUid) out[s.id].garrisonPower = power;
+  }
   return out;
 }
 
 /** Neue oder beendete Schlacht: die Wächter übernehmen, alle Truppen gehen heim. */
 export function resetNests(nests: Nests, nowMs: number): void {
-  for (const n of Object.values(nests)) Object.assign(n, guardians(NEST_GUARDIAN_POWER), { updatedAt: nowMs });
+  for (const n of Object.values(nests)) Object.assign(n, guardians(currentGuardianPower('nest')), { updatedAt: nowMs });
 }
 
 export function applyNest(n: NestDTO, list: VolcanoContribution[]): void {

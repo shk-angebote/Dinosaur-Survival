@@ -145,7 +145,7 @@ function setGarrison(world: CaveWorld, c: Cave, list: VolcanoContribution[], now
 }
 
 export function assaultCave(world: CaveWorld, c: Cave, attackers: VolcanoContribution[], o: AssaultOptions): AssaultResult {
-  const result = assaultVolcano(c, attackers, { ...o, powerCap: Infinity, guardianName: CAVE_BATTLE.guardian.name }, { apply: applyNest, capture: takeHold });
+  const result = assaultVolcano(c, attackers, { ...o, guardianName: CAVE_BATTLE.guardian.name }, { apply: applyNest, capture: takeHold });
   setGarrison(world, c, c.contributions, o.nowMs);
   return result;
 }

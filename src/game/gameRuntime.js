@@ -1,5 +1,6 @@
 /* eslint-disable */
 import { countedJoiners, garrisonContributions, garrisonTroopsOf } from '../shared/volcanoGarrison';
+import { volcanoGuardianPower } from '../shared/volcanoGuardians';
 import { holdStandings } from '../shared/volcanoControl';
 import { FIRE_LORD_SKIN_LETHALITY_PCT, fireLordMarchSkin, fireLordSettlementSkin, isFireLordSkinActive } from '../shared/volcanoLord';
 import { ASH_ITEM, ASH_EXPEDITION_DAILY_CAP, expeditionAshHint } from '../shared/volcanicAsh';
@@ -8400,7 +8401,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             nextBattleStartAt: now + VOLCANO_CYCLE_INTERVAL_MS,
             holderUid: null,
             holderTribeName: null,
-            garrisonPower: 380,
+            garrisonPower: volcanoGuardianPower('volcano'),
             garrisonHeroNames: ['Vulkan-Wächter'],
             garrisonTroops: { slinger: 0, clubman: 0, dinorider: 0 },
             holderSince: null,
@@ -20443,7 +20444,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const totalSelectedSoldiers = Object.keys(TROOP_DEFS).reduce((s, k) => s + (volcanoDraft.troops[k] || 0), 0);
           const selectedHeroCount = volcanoDraft.heroIds.length;
           const squadInfo = computeGatherSquadPower(volcanoDraft.heroIds, volcanoDraft.troops, 0);
-          const garrisonPower = Math.max(1, Number(v.garrisonPower) || 380);
+          const garrisonPower = Math.max(1, Number(v.garrisonPower) || volcanoGuardianPower('volcano'));
           const countdownText = isBattle
             ? fmtVolcanoCountdown(v.battleEndsAt - now)
             : fmtVolcanoCountdown(v.nextBattleAt - now);

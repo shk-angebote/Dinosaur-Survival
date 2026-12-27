@@ -11,6 +11,17 @@ Stand: mit dem Auftraggeber abgestimmt. **Etappe 1 bis 4 sind gebaut** (Besetzun
   Die meiste Zeit gewinnt, bei Gleichstand die Seite, die am Ende drin sitzt.
   Hat niemand den Vulkan besetzt, gibt es keinen Feuerfürsten.
 
+## Wächter
+
+- Zu Beginn jeder Schlacht halten neutrale Wächter den Vulkan und die vier Nester.
+  Sie sind so stark wie ein Dino der Karte: das Nest wie ein Stegosaurus Stufe 9 (345.215),
+  der Vulkan wie ein Ankylosaurus Stufe 15 (1.039.528). Zahlen in `src/shared/volcanoGuardians.ts`.
+- Zum Vergleich: Ein voller Trupp schafft um Signalfeuer 10 etwa 163.000, um Signalfeuer 15 etwa 619.000.
+  Ein Nest fällt also einem guten Einzeltrupp, der Vulkan in der Regel einer Rallye.
+- Angriffskraft zählt voll. Die alten Grenzen (250.000 allein, 2,5 Millionen als Rallye) sind seit dem 28.12.2026 weg,
+  weil der Server die Kraft selbst rechnet.
+- Zum Testen allein: `VOLCANO_EASY=true` macht die Wächter hundertmal schwächer (nicht im Live-Betrieb), dazu `VOLCANO_BATTLE_NOW=true`.
+
 ## Feuerfürst
 
 - Ohne Allianz: der Spieler selbst.

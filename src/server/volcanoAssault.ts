@@ -20,8 +20,6 @@ export interface AssaultOptions {
   lossFactorOf: (uid: string) => number;
   rand: () => number;
   nowMs: number;
-  /** Mehr Angriffsstärke zählt nicht. */
-  powerCap?: number;
   guardianName?: string;
 }
 
@@ -65,7 +63,7 @@ export function assaultVolcano<T extends Fortress = WorldVolcanoStateDTO>(
   const defenderUid = v.holderUid || null;
   const defenderName = v.holderTribeName || o.guardianName || 'Vulkan-Wächter';
   const defenderPower = Math.max(80, v.garrisonPower || 0);
-  const attackerPower = Math.max(10, Math.min(o.powerCap ?? 2_500_000, garrisonPowerOf(attackers, o.leaderUid, v.lordUid ?? null)));
+  const attackerPower = Math.max(10, garrisonPowerOf(attackers, o.leaderUid, v.lordUid ?? null));
 
   // ±10% Schlachtglück
   const won = attackerPower * (0.9 + o.rand() * 0.2) >= defenderPower * (0.9 + o.rand() * 0.2);

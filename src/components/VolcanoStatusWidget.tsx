@@ -20,6 +20,7 @@ import { buildCalendar, formatCountdown } from '../shared/eventCalendar';
 import { dodoPhase } from '../shared/dodoEvent';
 import { weekEndsAt, weekIndex, type WeeklyView } from '../shared/weeklyRules';
 import { getNextMarketResetTimestamp } from '../game/staminaAndResources';
+import { volcanoGuardianPower } from '../shared/volcanoGuardians';
 import { tm } from '../shared/mailI18n';
 import { getUnitDisplayMeta, t as translate, useI18n } from '../shared/i18n';
 
@@ -215,9 +216,9 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
       holderUid: null,
       holderTribeName: null,
       holderSince: null,
-      garrisonPower: 380,
+      garrisonPower: volcanoGuardianPower('volcano'),
       garrisonHeroNames: ['Vulkan-Wächter'],
-      garrisonTroops: { slinger: 20, clubman: 24, dinorider: 10 },
+      garrisonTroops: { slinger: 0, clubman: 0, dinorider: 0 },
       reignCount: 0,
       recentBattles: [],
       updatedAt: nowMs,
@@ -300,7 +301,10 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
       : effectiveForBuffs.holderTribeName
     : t('ev.volcanoGuardians');
 
-  const troops = effectiveForBuffs.garrisonTroops || { slinger: 0, clubman: 0, dinorider: 0 };
+  // Solange die Wächter den Vulkan halten, zeigt die Übersicht der Boni die eigene Auswahl
+  const troops = (hasRuler ? effectiveForBuffs.garrisonTroops : mob.assignedTroops) || { slinger: 0, clubman: 0, dinorider: 0 };
+  const shownHeroIds = hasRuler ? effectiveForBuffs.garrisonHeroIds : undefined;
+  const shownHeroNames = hasRuler ? effectiveForBuffs.garrisonHeroNames : mob.assignedHeroNames;
   const totalGarrisonTroops =
     (troops.slinger || 0) + (troops.clubman || 0) + (troops.dinorider || 0);
   const recentBattles = Array.isArray(effective.recentBattles) ? effective.recentBattles : [];
@@ -308,15 +312,11 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
   const stationedPreview = useMemo(
     () =>
       previewVolcanoSquadBuffs(
-        Array.isArray(effectiveForBuffs.garrisonHeroIds)
-          ? effectiveForBuffs.garrisonHeroIds
-          : [],
-        Array.isArray(effectiveForBuffs.garrisonHeroNames)
-          ? effectiveForBuffs.garrisonHeroNames
-          : [],
+        Array.isArray(shownHeroIds) ? shownHeroIds : [],
+        Array.isArray(shownHeroNames) ? shownHeroNames : [],
         troops
       ),
-    [effectiveForBuffs.garrisonHeroIds, effectiveForBuffs.garrisonHeroNames, troops, lang]
+    [shownHeroIds, shownHeroNames, troops, lang]
   );
 
   const unitBonusBreakdown = useMemo(() => {
@@ -356,8 +356,8 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
     ? t('ev.mob.ready')
     : t('ev.mob.notAssigned');
   const targetPower = isOwnRuler
-    ? Math.max(380, Math.round(Math.max(effective.garrisonPower || 380, stationedGarrison?.squadPower || 0) * 1.15))
-    : Math.max(80, Math.round(effective.garrisonPower || 380));
+    ? Math.round(Math.max(effective.garrisonPower || 0, stationedGarrison?.squadPower || 0) * 1.15)
+    : Math.round(effective.garrisonPower || volcanoGuardianPower('volcano'));
   const stationedPower = isOwnRuler
     ? Math.max(effective.garrisonPower || 0, stationedGarrison?.squadPower || 0)
     : 0;
@@ -976,17 +976,19 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                         : t('ev.calderaGuard')}
                     </dd>
                   </div>
-                  <div className="volc-detail-row">
-                    <dt>{t('ev.control.garrisonTroops')}</dt>
-                    <dd className="mono">
-                      {t('ev.control.totalTroopsBreakdown', {
-                        total: formatNumberDe(totalGarrisonTroops),
-                        s: troops.slinger || 0,
-                        k: troops.clubman || 0,
-                        r: troops.dinorider || 0,
-                      })}
-                    </dd>
-                  </div>
+                  {hasRuler && (
+                    <div className="volc-detail-row">
+                      <dt>{t('ev.control.garrisonTroops')}</dt>
+                      <dd className="mono">
+                        {t('ev.control.totalTroopsBreakdown', {
+                          total: formatNumberDe(totalGarrisonTroops),
+                          s: troops.slinger || 0,
+                          k: troops.clubman || 0,
+                          r: troops.dinorider || 0,
+                        })}
+                      </dd>
+                    </div>
+                  )}
                 </dl>
               </section>
 

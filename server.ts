@@ -132,7 +132,7 @@ import {
   verifyBearerHeader as verifyAccountHeader,
   verifyGuestSessionToken,
 } from './src/server/firebaseTokenVerifier.ts';
-import { PersistentWorldStore, VOLCANO_GUARDIAN_POWER } from './src/server/worldStore.ts';
+import { PersistentWorldStore } from './src/server/worldStore.ts';
 import { parseCharacterSlot, characterUid, type CharacterSlot } from './src/shared/characterRules.ts';
 import { createCharacter, listCharacters, resolveCharacterIdentity } from './src/server/characters.ts';
 import type { WorldDinoDTO } from './src/shared/worldDinos.ts';
@@ -169,7 +169,7 @@ import { checkTeleportTarget, relocateFromFog, settlementPosition } from './src/
 import { bossRallyTarget, cancelLoneRallies, resolveBossRallies, visibleBosses } from './src/server/bossWorld.ts';
 import { fireRainStartMessage, fireRainView } from './src/server/fireRain.ts';
 import { onTimeParticipants } from './src/shared/rallyJoin.ts';
-import { assaultNest, nestReservation, refillNest } from './src/server/nests.ts';
+import { assaultNest, currentGuardianPower, nestReservation, refillNest } from './src/server/nests.ts';
 import { SWARM_INTERVAL_MS, swarmStrike, tickSwarms } from './src/server/swarms.ts';
 import { queueSwarmCasualties } from './src/server/economyTroops.ts';
 import { WORLD_GRID_COLS, WORLD_GRID_ROWS } from './src/shared/gameConfig.ts';
@@ -2132,7 +2132,8 @@ async function startServer() {
       res.status(400).json({ ok: false, error: 'Mindestens ein gültiger Kampftrupp erforderlich.' });
       return;
     }
-    const squadPower = Math.max(10, Math.min(250000, rawPower));
+    // Aus dem Buch gerechnet zählt die Kraft voll, begrenzt ist nur eine vom Browser gemeldete (ECONOMY_AUTHORITY=false)
+    const squadPower = checked ? checked.power : Math.max(10, Math.min(250000, rawPower));
     const heroIds = checked
       ? checked.heroIds
       : Array.isArray(body.heroIds)
@@ -2265,7 +2266,7 @@ async function startServer() {
     dropShieldOf(identity.uid);
     const defenderUid = v.holderUid || null;
     const defenderName = v.holderTribeName || 'Vulkan-Wächter';
-    const defenderPower = Math.max(80, v.garrisonPower || VOLCANO_GUARDIAN_POWER);
+    const defenderPower = Math.max(80, v.garrisonPower || currentGuardianPower('volcano'));
     const prevGarrisonTroops = {
       slinger: Math.max(0, Math.floor(Number(v.garrisonTroops?.slinger || 0))),
       clubman: Math.max(0, Math.floor(Number(v.garrisonTroops?.clubman || 0))),

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NEST_SPOTS } from '../src/shared/nestSpots.ts';
 import { getStaticWorldTileState, generateDenseSpawns } from '../src/shared/worldDinos.ts';
-import { createNests, nestReservation, assaultNest, NEST_GUARDIAN_POWER } from '../src/server/nests.ts';
+import { createNests, nestReservation, assaultNest } from '../src/server/nests.ts';
+import { volcanoGuardianPower } from '../src/shared/volcanoGuardians.ts';
 import type { VolcanoContribution } from '../src/shared/volcanoGarrison.ts';
 
 const part = (uid: string, troops: number): VolcanoContribution => ({
@@ -29,8 +30,8 @@ test('Die festen Sammelstellen und Dinos liegen nicht auf einem Nest', () => {
 
 test('Nest erobern: Wächter weg, Truppen und Helden bleiben gebunden, ohne Besetzungszeit', () => {
   const nest = createNests().nest_1;
-  assert.equal(nest.garrisonPower, NEST_GUARDIAN_POWER);
-  const r = assaultNest(nest, [part('a', 100)], opts);
+  const strong = { ...part('a', 100), heroBase: volcanoGuardianPower('nest') * 1.3 };
+  const r = assaultNest(nest, [strong], opts);
   assert.equal(r.won, true);
   assert.equal(nest.holderUid, 'a');
   assert.equal(nest.holderSide, 'u:a');

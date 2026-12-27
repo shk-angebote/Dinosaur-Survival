@@ -45,7 +45,7 @@ export const VolcanoStrengthChart: React.FC<VolcanoStrengthChartProps> = ({
   const [containerWidth, setContainerWidth] = useState<number>(324);
   const [hoveredId, setHoveredId] = useState<'own' | 'target' | null>(null);
 
-  const safeTarget = Math.max(80, Math.round(targetPower || 380));
+  const safeTarget = Math.max(80, Math.round(targetPower || 0));
   const safeMobilized = Math.max(0, Math.round(mobilizedPower || 0));
   const safeStationed = Math.max(0, Math.round(stationedPower || 0));
 

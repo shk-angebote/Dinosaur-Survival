@@ -4,6 +4,8 @@
   "date": "2026-12-28",
   "title": "Patch: Großes Aufräumen im Kampf, beim Sammeln und in den Fenstern",
   "points": [
-    "Fix: Die Stufe deiner Soldaten zählt jetzt in jedem Kampf, auch bei Jagd, Vulkan, Dinonestern, Dino-Höhlen, Sammelstellen und Erkundung. Bisher wirkte sie nur bei Angriffen auf Siedlungen und gegen Bosse. Es zählt der Durchschnitt aller Soldaten einer Art im Dorf."
+    "Fix: Die Stufe deiner Soldaten zählt jetzt in jedem Kampf, auch bei Jagd, Vulkan, Dinonestern, Dino-Höhlen, Sammelstellen und Erkundung. Bisher wirkte sie nur bei Angriffen auf Siedlungen und gegen Bosse. Es zählt der Durchschnitt aller Soldaten einer Art im Dorf.",
+    "Balance: Die Wächter am Vulkan und an den vier Dinonestern sind jetzt so stark wie die Dinos der Karte: ein Nest wie ein Stegosaurus Stufe 9, der Vulkan wie ein Ankylosaurus Stufe 15. Bisher reichte dafür eine Handvoll Soldaten.",
+    "Fix: Am Vulkan zählt die Kraft der Angreifer jetzt voll. Bisher war sie allein auf 250.000 und als Rallye auf 2,5 Millionen begrenzt, eine starke Besatzung war dadurch nicht zu besiegen."
   ]
 }
