@@ -6,6 +6,8 @@
 export interface DinoLootEntryRule { label: string; resKey?: 'meat' | 'wood' | 'stone' | 'fur'; itemKey?: string; chancePct: number; min: number; max: number }
 export interface DinoSpeciesRule {
   id: string; name: string; tier: string; levelRange: [number, number]; accent: string; powerFactor: number;
+  /** Feste Stärke je Stufe, beginnend bei der untersten. Was hier fehlt, rechnet die Formel in `getDinoCombatPower`. */
+  powerByLevel?: number[];
   counterRole: 'Nahkampf' | 'Tank' | 'Fernkampf'; habitat: string; desc: string; strengths: string[]; weaknessTip: string;
   lootTable: DinoLootEntryRule[];
 }
@@ -18,6 +20,8 @@ export const DINO_SPECIES: DinoSpeciesRule[] = [
     levelRange: [1, 3],
     accent: '#4ade80',
     powerFactor: 0.85,
+    // Beute für Einsteiger (Entscheidung des Auftraggebers, 27.12.2026): sicherer Sieg ab 8, 96 und 429 Dinoreitern
+    powerByLevel: [300, 4000, 18000],
     counterRole: 'Nahkampf',
     habitat: 'Bernstein-Flussbett & Südwest-Aschefeld',
     desc: 'Flinke Kleinsaurier, die in Schwärmen durch die warmen Ascheebenen streifen und unachtsame Vorräte plündern.',
@@ -189,7 +193,7 @@ export const DINO_SPECIES: DinoSpeciesRule[] = [
 export const DINO_STRENGTH_MULTIPLIER = 16;
 
 /** Stärke eines Dinos der Art auf der Stufe. */
-export function getDinoCombatPower(species: Pick<DinoSpeciesRule, 'powerFactor'> | null | undefined, level: number): number {
+export function getDinoCombatPower(species: Pick<DinoSpeciesRule, 'powerFactor' | 'levelRange' | 'powerByLevel'> | null | undefined, level: number): number {
   if (!species) return 500;
-  return Math.round((480 + level * 310 + Math.pow(level, 2.15) * 85) * (species.powerFactor * 1.5) * DINO_STRENGTH_MULTIPLIER);
+  return species.powerByLevel?.[level - species.levelRange[0]] ?? Math.round((480 + level * 310 + Math.pow(level, 2.15) * 85) * (species.powerFactor * 1.5) * DINO_STRENGTH_MULTIPLIER);
 }

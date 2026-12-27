@@ -179,39 +179,94 @@ export function pickFreeSpawnSpot(occupied: ExclusionPoint[], rand: () => number
 
 /**
  * Welche Arten wo erscheinen (Entscheidung des Auftraggebers, 18.12.2026): Im Startgebiet nur die ersten 4 Arten
- * (Compsognathus, Raptor, Dilophosaurus, Stegosaurus), in allen inneren Gebieten alle 8. Die Zahl je Art ist die Gewichtung beim Auslosen.
+ * (Compsognathus, Raptor, Dilophosaurus, Stegosaurus), in allen inneren Gebieten alle 8. Die Zahl je Art ist ihr Anteil an der Mischung.
  */
 export const DINO_SPECIES_WEIGHTS_BY_ZONE: Record<'start' | 'inner', number[]> = {
   start: [4, 4, 3, 2],
   inner: [1, 1, 2, 3, 3, 3, 3, 2],
 };
-const weightsFor = (zone: ReturnType<typeof zoneAt>): number[] => (zone === 'start' ? DINO_SPECIES_WEIGHTS_BY_ZONE.start : DINO_SPECIES_WEIGHTS_BY_ZONE.inner);
+type DinoArea = keyof typeof DINO_SPECIES_WEIGHTS_BY_ZONE;
+const areaAt = (gx: number, gy: number): DinoArea => (zoneAt(gx, gy) === 'start' ? 'start' : 'inner');
 
 /** Ob die Art an dieser Stelle (Kartenfelder) erscheinen darf. */
 export function isSpeciesAllowedAt(speciesId: string, gx: number, gy: number): boolean {
   const index = DINO_SPECIES.findIndex((s) => s.id === speciesId);
-  return index >= 0 && index < weightsFor(zoneAt(gx, gy)).length;
+  return index >= 0 && index < DINO_SPECIES_WEIGHTS_BY_ZONE[areaAt(gx, gy)].length;
 }
 
-/** Art für eine Stelle auslosen (gewichtet nach Gebiet). */
-export function pickSpeciesAt(gx: number, gy: number, rand: () => number): typeof DINO_SPECIES[number] {
-  const weights = weightsFor(zoneAt(gx, gy));
-  const total = weights.reduce((a, b) => a + b, 0);
-  let roll = rand() * total;
-  for (let i = 0; i < weights.length; i++) {
-    roll -= weights[i];
-    if (roll < 0) return DINO_SPECIES[i];
+export type DinoOnMap = Pick<WorldDinoDTO, 'speciesId' | 'level' | 'xPct' | 'yPct'>;
+
+/** Anteil des Startgebiets an der Fläche, auf der gerade Dinos erscheinen dürfen (geschätzt an jedem 20. Feld). */
+function startAreaShare(allowed: SpawnAllowed): number {
+  let start = 0;
+  let all = 0;
+  for (let gx = 65; gx < WORLD_GRID_COLS - 65; gx += 20) {
+    for (let gy = 65; gy < WORLD_GRID_ROWS - 65; gy += 20) {
+      if (!allowed(gx, gy) || isNoSpawnSpot(gx, gy)) continue;
+      all += 1;
+      if (areaAt(gx, gy) === 'start') start += 1;
+    }
   }
-  return DINO_SPECIES[weights.length - 1];
+  return all > 0 ? start / all : 1;
 }
 
-/** Neue Art, Stufe und Lage für einen besiegten Dino. `others` = Lage aller anderen Dinge auf der Karte (Dörfer, Sammelstellen, Dinos). */
-export function pickDinoRelocation(others: ExclusionPoint[], rand: () => number, allowed?: SpawnAllowed): { xPct: number; yPct: number; speciesId: string; level: number } {
-  const spot = pickFreeSpawnSpot(others, rand, allowed);
-  const sp = pickSpeciesAt(spot.gx, spot.gy, rand);
-  const [minL, maxL] = sp.levelRange;
-  const level = minL + Math.floor(rand() * (maxL - minL + 1));
-  return { xPct: spot.xPct, yPct: spot.yPct, speciesId: sp.id, level };
+interface MissingLevel { area: DinoArea; speciesId: string; level: number; missing: number }
+
+/** Der Eintrag, von dem am meisten fehlt, bei Gleichstand ein zufälliger davon. */
+function pickMostMissing<T extends { missing: number }>(list: T[], rand: () => number): T {
+  const top = Math.max(...list.map((x) => x.missing));
+  const best = list.filter((x) => x.missing === top);
+  return best[Math.min(best.length - 1, Math.floor(rand() * best.length))];
+}
+
+/**
+ * Welcher Dino gerade am meisten fehlt. Beim reinen Auslosen verschwanden genau die Dinos, die gejagt werden, zuerst die schwachen.
+ * - Zuerst wird das Startgebiet aufgefüllt (nach seinem Anteil an der offenen Fläche), der Rest geht in die inneren Gebiete.
+ * - Fehlt dort von einer Stufe ein ganzer Dino, kommt sie zuerst, auch wenn es von der Art insgesamt genug gibt.
+ * - Sonst kommt die Art, von der am meisten fehlt (nach ihrem Anteil oben), mit ihrer seltensten Stufe.
+ */
+function pickMissingDino(onMap: DinoOnMap[], rand: () => number, allowed: SpawnAllowed): MissingLevel {
+  const here: Record<DinoArea, DinoOnMap[]> = { start: [], inner: [] };
+  for (const d of onMap) {
+    const gx = (d.xPct / 100) * WORLD_GRID_COLS;
+    const gy = (d.yPct / 100) * WORLD_GRID_ROWS;
+    if (allowed(gx, gy)) here[areaAt(gx, gy)].push(d);
+  }
+  /** Was dem Gebiet zu `size` Dinos in der gewünschten Mischung fehlt. */
+  const missingIn = (area: DinoArea, size: number) => {
+    const weights = DINO_SPECIES_WEIGHTS_BY_ZONE[area];
+    const total = weights.reduce((a, b) => a + b, 0);
+    return weights.map((weight, i) => {
+      const { id: speciesId, levelRange: [low, high] } = DINO_SPECIES[i];
+      const same = here[area].filter((d) => d.speciesId === speciesId);
+      const want = (size * weight) / total;
+      const levels: MissingLevel[] = [];
+      for (let level = low; level <= high; level++) {
+        levels.push({ area, speciesId, level, missing: want / (high - low + 1) - same.filter((d) => d.level === level).length });
+      }
+      return { missing: want - same.length, levels };
+    });
+  };
+  const start = missingIn('start', startAreaShare(allowed) * (here.start.length + here.inner.length + 1));
+  const species = start.some((s) => s.missing > 0 || s.levels.some((l) => l.missing >= 1)) ? start : missingIn('inner', here.inner.length + 1);
+  // Bei Gleichstand die schwächste Stufe: Einsteiger brauchen sie am dringendsten
+  const [gone] = species.flatMap((s) => s.levels).filter((l) => l.missing >= 1).sort((a, b) => b.missing - a.missing);
+  return gone ?? pickMostMissing(pickMostMissing(species, rand).levels, rand);
+}
+
+/**
+ * Neue Art, Stufe und Lage für einen besiegten oder zusätzlichen Dino. `others` = Lage aller anderen Dinge auf der Karte
+ * (Dörfer, Sammelstellen, Dinos), `onMap` = alle anderen Dinos.
+ */
+export function pickDinoRelocation(
+  others: ExclusionPoint[],
+  onMap: DinoOnMap[],
+  rand: () => number,
+  allowed: SpawnAllowed = spawnAnywhere
+): { xPct: number; yPct: number; speciesId: string; level: number } {
+  const { area, speciesId, level } = pickMissingDino(onMap, rand, allowed);
+  const spot = pickFreeSpawnSpot(others, rand, (gx, gy) => allowed(gx, gy) && areaAt(gx, gy) === area);
+  return { xPct: spot.xPct, yPct: spot.yPct, speciesId, level };
 }
 
 /** Ausschlusszonen aus Lage-Listen (in Prozent) bauen. */

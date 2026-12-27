@@ -99,7 +99,7 @@ export function growDinoWorld(
   const added: WorldDinoDTO[] = [];
   for (let i = 0; i < Math.min(GROW_BATCH, Math.max(0, Math.floor(count))); i++) {
     const id = nextExtraId(dinos, 'dino');
-    const next = pickDinoRelocation(buildExclusions(dinos, id, settlements, nodePoints), rand, allowed);
+    const next = pickDinoRelocation(buildExclusions(dinos, id, settlements, nodePoints), Object.values(dinos), rand, allowed);
     const d: WorldDinoDTO = { id, xPct: next.xPct, yPct: next.yPct, speciesId: next.speciesId, level: next.level, spawnVersion: 0, updatedAt: nowMs };
     dinos[id] = d;
     added.push(d);
@@ -138,7 +138,7 @@ export function settleDinos(
 ): WorldDinoDTO[] {
   const changed: WorldDinoDTO[] = [];
   const relocate = (d: WorldDinoDTO) => {
-    const next = pickDinoRelocation(buildExclusions(dinos, d.id, settlements, nodePoints), rand, allowed);
+    const next = pickDinoRelocation(buildExclusions(dinos, d.id, settlements, nodePoints), Object.values(dinos).filter((o) => o !== d), rand, allowed);
     d.xPct = next.xPct;
     d.yPct = next.yPct;
     d.speciesId = next.speciesId;

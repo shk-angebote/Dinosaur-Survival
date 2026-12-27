@@ -28,10 +28,11 @@ const CODE = `
   ${FUNCTIONS.map(fn).join('')}
   return { ${FUNCTIONS.join(', ')} };`;
 
-/** Ein Spieler mit 450 Dinoreitern vor einem Compsognathus der Stufe 1: ein knapper Sieg mit Verlusten. */
+/** Ein Spieler mit 450 Dinoreitern vor einem Compsognathus der Stufe 3: ein knapper Sieg mit Verlusten. */
 function play({ beds = 1000 } = {}) {
   const clock = { now: T0 };
   const dinos = sanitizeDinoWorld(undefined, T0);
+  dinos.dino_1.level = 3;
   const sent: string[] = [];
   const ended: string[] = [];
   const waiting: (() => void)[] = [];

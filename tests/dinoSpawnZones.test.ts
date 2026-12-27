@@ -9,13 +9,18 @@ function seededRand(seed: number) {
   let s = seed >>> 0;
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 }
+/** Setzt nacheinander `count` Dinos; jeder sieht die vorigen auf der Karte. */
+function placeMany(count: number, rand: () => number, allowed?: (gx: number, gy: number) => boolean) {
+  const placed: ReturnType<typeof pickDinoRelocation>[] = [];
+  for (let i = 0; i < count; i++) placed.push(pickDinoRelocation([], placed, rand, allowed));
+  return placed;
+}
 const inFour = (id: string) => DINO_SPECIES.findIndex((s) => s.id === id) < 4;
 
 test('Startgebiet: nur die ersten 4 Arten, innere Gebiete: alle 8', () => {
   const rand = seededRand(5);
   const seen = { start: new Set<string>(), inner: new Set<string>() };
-  for (let i = 0; i < 4000; i++) {
-    const r = pickDinoRelocation([], rand);
+  for (const r of placeMany(400, rand)) {
     const gx = r.xPct * 12;
     const gy = r.yPct * 12;
     assert.equal(isSpeciesAllowedAt(r.speciesId, gx, gy), true);
@@ -28,8 +33,7 @@ test('Startgebiet: nur die ersten 4 Arten, innere Gebiete: alle 8', () => {
 test('Phase 1: neue Dinos stehen nur im offenen Startgebiet, mit den ersten 4 Arten', () => {
   const phase1: WorldPhase = 1;
   const rand = seededRand(11);
-  for (let i = 0; i < 500; i++) {
-    const r = pickDinoRelocation([], rand, (gx, gy) => isPointOpen(gx, gy, phase1));
+  for (const r of placeMany(400, rand, (gx, gy) => isPointOpen(gx, gy, phase1))) {
     assert.equal(zoneAt(r.xPct * 12, r.yPct * 12), 'start');
     assert.ok(inFour(r.speciesId));
   }
@@ -39,8 +43,7 @@ test('Phase 2: im zweiten Gebiet erscheinen auch starke Arten', () => {
   const phase2: WorldPhase = 2;
   const rand = seededRand(3);
   let strong = 0;
-  for (let i = 0; i < 1000; i++) {
-    const r = pickDinoRelocation([], rand, (gx, gy) => isPointOpen(gx, gy, phase2));
+  for (const r of placeMany(400, rand, (gx, gy) => isPointOpen(gx, gy, phase2))) {
     if (zoneAt(r.xPct * 12, r.yPct * 12) === 'second' && !inFour(r.speciesId)) strong++;
   }
   assert.ok(strong > 100, String(strong));

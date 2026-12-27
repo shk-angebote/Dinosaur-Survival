@@ -6,7 +6,6 @@ import { EXPEDITION_RULES, rollExpeditionOutcome } from '../src/shared/expeditio
 
 test('Jagd-Dinos: Faktor 16, Raptor Stufe 6 liegt bei etwa 150.000 (Spieler mit Signalfeuer 6)', () => {
   const by = (id: string) => DINO_SPECIES.find((s) => s.id === id)!;
-  assert.equal(getDinoCombatPower(by('compsognathus'), 1), 17850);
   assert.equal(getDinoCombatPower(by('velociraptor'), 3), 54379);
   const p = getDinoCombatPower(by('velociraptor'), 6);
   assert.ok(p > 145_000 && p < 155_000, String(p));

@@ -33,7 +33,7 @@ function first(over: Record<string, unknown> = {}): EconomyLedgerDTO {
   return r.ledger;
 }
 const cmd = (l: EconomyLedgerDTO, c: any, now = T0 + 1000) => executeEconomyCommand(l, UID, c, {}, now) as any;
-const hunt = (o: any = {}) => ({ type: 'hunt_start', expeditionId: 'h1', targetId: 'dino_1', speciesId: 'compsognathus', dinoLevel: 1, huntTroops: { dinorider: 450 }, itemIds: [], travelSec: 60, ...o });
+const hunt = (o: any = {}) => ({ type: 'hunt_start', expeditionId: 'h1', targetId: 'dino_1', speciesId: 'compsognathus', dinoLevel: 3, huntTroops: { dinorider: 450 }, itemIds: [], travelSec: 60, ...o });
 
 test('Ausdauer: Startübernahme (auf 900 begrenzt) und Erholung nach Serverzeit', () => {
   assert.equal(first({ stamina: 5000 }).world!.stamina, STAMINA_HARD_CAP);
