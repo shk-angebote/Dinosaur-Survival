@@ -13,16 +13,16 @@ withdraw|Zurückziehen|Withdraw|Geri çek|Retirer|Wycofaj|Intrekken|신청 취�
 rejected|Abgelehnt, neue Anfrage in {hours} Std.|Declined, new request in {hours} h|Reddedildi, {hours} sa. sonra yeni istek|Refusée, nouvelle demande dans {hours} h|Odrzucono, nowa prośba za {hours} godz.|Afgewezen, nieuw verzoek over {hours} u|거절됨, {hours}시간 후 재신청 가능|已被拒绝，{hours}小时后可再申请
 limit|Schon {count} Anfragen offen|Already {count} open requests|Zaten {count} açık istek|Déjà {count} demandes en attente|Masz już otwarte prośby: {count}|Al {count} verzoeken open|이미 {count}건 신청 중|已有{count}个待处理申请
 locked|Voraussetzung fehlt|Requirement not met|Şart karşılanmıyor|Condition non remplie|Brak wymagań|Niet aan eis voldaan|조건 미달|未满足要求
-reqBonfire|Ab Signalfeuer {level}|Signal fire {level}+|İşaret ateşi {level}+|Feu de signal {level}+|Ognisko {level}+|Vanaf signaalvuur {level}|봉화 {level} 이상|烽火{level}级以上
+reqBonfire|Ab Signalfeuer {level}|Signal fire {level}+|İşaret ateşi {level}+|Feu de signal {level}+|Ognisko {level}+|Vanaf signaalvuur {level}|봉화대 {level} 이상|烽火台{level}级以上
 reqPower|Ab {power} Kampfkraft|{power}+ power|{power}+ savaş gücü|Puissance {power}+|Siła bojowa {power}+|Vanaf {power} gevechtskracht|전투력 {power} 이상|战力{power}以上
 title|Beitrittsanfragen ({count})|Join requests ({count})|Katılma istekleri ({count})|Demandes d’adhésion ({count})|Prośby o przyjęcie ({count})|Lidmaatschapsverzoeken ({count})|가입 신청 ({count})|入盟申请（{count}）
-statBonfire|Signalfeuer {level}|Signal fire {level}|İşaret ateşi {level}|Feu de signal {level}|Ognisko {level}|Signaalvuur {level}|봉화 {level}|烽火{level}级
+statBonfire|Signalfeuer {level}|Signal fire {level}|İşaret ateşi {level}|Feu de signal {level}|Ognisko {level}|Signaalvuur {level}|봉화대 {level}|烽火台{level}级
 statPower|Kampfkraft {power}|Power {power}|Savaş gücü {power}|Puissance {power}|Siła bojowa {power}|Gevechtskracht {power}|전투력 {power}|战力 {power}
 below|Unter euren Voraussetzungen|Below your requirements|Şartlarınızın altında|Sous vos conditions|Poniżej waszych wymagań|Onder jullie eisen|가입 조건 미달|低于你们的要求
 accept|Annehmen|Accept|Kabul et|Accepter|Przyjmij|Accepteren|수락|接受
 decline|Ablehnen|Decline|Reddet|Refuser|Odrzuć|Afwijzen|거절|拒绝
 full|Eure Allianz ist voll. Annehmen geht wieder, sobald ein Platz frei ist.|Your alliance is full. You can accept again once a place is free.|İttifakınız dolu. Bir yer açılınca yeniden kabul edebilirsiniz.|Votre alliance est complète. Vous pourrez accepter dès qu’une place se libère.|Wasz sojusz jest pełny. Przyjmiecie kogoś, gdy zwolni się miejsce.|Jullie alliantie is vol. Accepteren kan weer zodra er plek is.|연맹이 가득 찼습니다. 자리가 나면 다시 수락할 수 있습니다.|你们的联盟已满，有空位后才能接受申请。
-minBonfire|Signalfeuer mindestens Stufe|Minimum Signal fire level|En az işaret ateşi seviyesi|Niveau minimum du feu de signal|Minimalny poziom ogniska|Signaalvuur minimaal niveau|최소 봉화 레벨|烽火最低等级
+minBonfire|Signalfeuer mindestens Stufe|Minimum Signal fire level|En az işaret ateşi seviyesi|Niveau minimum du feu de signal|Minimalny poziom ogniska|Signaalvuur minimaal niveau|최소 봉화대 레벨|烽火台最低等级
 minPower|Kampfkraft mindestens|Minimum power|En az savaş gücü|Puissance minimum|Minimalna siła bojowa|Gevechtskracht minimaal|최소 전투력|最低战力
 none|Keine|None|Yok|Aucune|Brak|Geen|없음|无
 hint|Leer lassen heißt: keine Voraussetzung. Wer sie nicht erfüllt, kann weder beitreten noch anfragen.|Leave empty for no requirement. Players who do not meet them can neither join nor send a request.|Boş bırakılırsa şart yoktur. Şartı karşılamayan ne katılabilir ne de istek gönderebilir.|Laisser vide : aucune condition. Qui ne les remplit pas ne peut ni rejoindre ni faire de demande.|Puste pole oznacza brak wymagań. Kto ich nie spełnia, nie może dołączyć ani wysłać prośby.|Leeg laten betekent: geen eis. Wie er niet aan voldoet, kan geen lid worden en geen verzoek sturen.|비워 두면 조건이 없습니다. 조건을 충족하지 못하면 가입도 신청도 할 수 없습니다.|留空表示没有要求。未满足要求的玩家既不能加入，也不能申请。

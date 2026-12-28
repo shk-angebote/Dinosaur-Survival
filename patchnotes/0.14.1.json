@@ -1,0 +1,11 @@
+{
+  "version": "0.14.1",
+  "kind": "hotfix",
+  "date": "2026-12-29",
+  "title": "Schieberegler am Vulkan und ein Name für das Signalfeuer",
+  "points": [
+    "Vulkan: Soldaten für den Sturmtrupp wählst du jetzt mit einem Schieberegler, im Events-Fenster und auf der Karte. Er geht genau so weit, wie noch Platz im Trupp ist.",
+    "Google-Anmeldung: Dein Vorname wird nicht mehr automatisch zum Namen deines Stammes. Wer keinen Namen wählt, behält den neutralen Namen. Bestehende Namen bleiben, wie sie sind.",
+    "Übersetzungen: Das Signalfeuer heißt jetzt in Englisch, Türkisch, Französisch, Niederländisch, Koreanisch und Chinesisch überall gleich."
+  ]
+}

@@ -1530,11 +1530,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
   ko: {
     'app.title': 'Ashvale Tribes',
     'title.tagline': '화산재가 내리는 밤의 그늘 속에서 살아남는 원시 부족 정착지',
-    'title.save.new': '대형 봉화대에서 새로운 부족 출발 준비 완료',
+    'title.save.new': '거대 봉화대에서 새로운 부족 출발 준비 완료',
     'title.save.existing': '저장된 야영지 · 봉화대 Lv.{level} · 주민 {pop}명',
     'title.start.new': '정착지 입장',
     'title.start.continue': '야영지 이어하기',
-    'title.hint': '건물 터치 · 일꾼 배치 · 봉화 불씨 유지',
+    'title.hint': '건물 터치 · 일꾼 배치 · 봉화대 불씨 유지',
 
     'hud.sapphires': '사파이어',
     'hud.morale': '사기 {pct}%',
@@ -1542,7 +1542,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'hud.events': '이벤트',
     'hud.offers': '패키지',
     'hud.mailbox': '우편함',
-    'hud.center.fire': '봉화',
+    'hud.center.fire': '봉화대',
     'hud.build.running': '건설 중',
     'hud.build.freeFinish': '무료 완료',
     'hud.new': '신규',
@@ -1655,7 +1655,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'drawer.marchQueue': '행군 대기열',
     'drawer.activeCount': '{cur}/{max} 행군 중',
     'drawer.nextMarchQueue': '다음 행군 슬롯',
-    'drawer.nextMarchFromFire': '봉화 Lv.{lvl} 해금',
+    'drawer.nextMarchFromFire': '봉화대 Lv.{lvl} 해금',
     'drawer.marchSlot': '행군 대기열 {num}',
     'drawer.dailyTitle': '일일 임무 및 진행도',
     'troop.clubman': '곤봉 전사',
@@ -1784,7 +1784,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'hud.events': '活动',
     'hud.offers': '特惠',
     'hud.mailbox': '邮件',
-    'hud.center.fire': '烽火',
+    'hud.center.fire': '烽火台',
     'hud.build.running': '建造中',
     'hud.build.freeFinish': '免费完成',
     'hud.new': '新',
@@ -1897,7 +1897,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'drawer.marchQueue': '行军队列',
     'drawer.activeCount': '{cur}/{max} 行军中',
     'drawer.nextMarchQueue': '下一行军队列',
-    'drawer.nextMarchFromFire': '烽火 {lvl}级解锁',
+    'drawer.nextMarchFromFire': '烽火台 {lvl}级解锁',
     'drawer.marchSlot': '行军队列 {num}',
     'drawer.dailyTitle': '每日任务与进度',
     'troop.clubman': '巨棒勇士',
@@ -2848,7 +2848,7 @@ const HERO_LOCALIZATION: LangMap<Record<string, HeroLocalizedEntry>> = {
       short: '아우렐리아',
       lore: '가장 오래된 흑요석 룬을 수호하며 폭풍 속의 불길을 다스립니다.',
       relicName: '흑요석 코덱스',
-      relicShort: '봉화 & 연구',
+      relicShort: '봉화대 & 연구',
     },
     valkor: {
       name: '매머드 파괴자 발코르',
@@ -2920,7 +2920,7 @@ const HERO_LOCALIZATION: LangMap<Record<string, HeroLocalizedEntry>> = {
       short: '奥蕾莉亚',
       lore: '守护最古老的黑曜石符文，在风暴中驾驭烈焰。',
       relicName: '黑曜石法典',
-      relicShort: '烽火与学识',
+      relicShort: '烽火台与学识',
     },
     valkor: {
       name: '猛犸粉碎者·瓦尔科',
@@ -2986,7 +2986,7 @@ const HERO_BONUS_TEMPLATES: LangMap<Record<string, (pct: number) => string>> = {
   },
   en: {
     wood_stone: (pct) => `+${pct}% Wood & Stone yield in the settlement`,
-    fire_research: (pct) => `-${Math.round(pct * 0.7)}% Bonfire Wood & +${pct}% Research Speed`,
+    fire_research: (pct) => `-${Math.round(pct * 0.7)}% Signal Fire Wood & +${pct}% Research Speed`,
     stone: (pct) => `+${pct}% Quarry yield`,
     meat_fur: (pct) => `+${pct}% Meat & Fur yield`,
     wood: (pct) => `+${pct}% Lumberjack yield`,
@@ -3852,7 +3852,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     gearChest: {
       name: '장비 상자',
       short: '상자',
-      desc: '근접·탱커·원거리 영웅용 무작위 장비 1개(무기, 투구, 갑옷, 부적; 일반~신화)가 들어 있으며 공격력, 체력 및 전투력을 높여줍니다. 신호화 레벨 10부터 개봉 가능합니다. 획득처: 야생 & 영웅 동굴.',
+      desc: '근접·탱커·원거리 영웅용 무작위 장비 1개(무기, 투구, 갑옷, 부적; 일반~신화)가 들어 있으며 공격력, 체력 및 전투력을 높여줍니다. 봉화대 레벨 10부터 개봉 가능합니다. 획득처: 야생 & 영웅 동굴.',
     },
     pvpPaint: {
       name: 'PvP 전쟁 문양',
@@ -3984,7 +3984,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     gearChest: {
       name: '装备宝箱',
       short: '宝箱',
-      desc: '内含1件随机职业装备（武器、头盔、护甲或护符；普通至神话），可提升近战、坦克或远程英雄的攻击、生命与战力。需信号火达到10级后方可开启。来源：野外与英雄洞穴。',
+      desc: '内含1件随机职业装备（武器、头盔、护甲或护符；普通至神话），可提升近战、坦克或远程英雄的攻击、生命与战力。需烽火台达到10级后方可开启。来源：野外与英雄洞穴。',
     },
     pvpPaint: {
       name: 'PvP战争彩绘',

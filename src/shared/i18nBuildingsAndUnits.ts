@@ -155,18 +155,18 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
   },
   en: {
     bonfire: {
-      name: 'Great Signal Bonfire',
-      shortName: 'Bonfire',
+      name: 'Great Signal Fire',
+      shortName: 'Signal Fire',
       role: 'Tribal Heart & Heat Source',
       desc: 'The beating heart of the tribe. Burns wood for warmth & morale and determines the maximum level of all other buildings.',
       workerLabel: 'Firekeepers',
-      workerDesc: 'Each Firekeeper reduces the Bonfire wood consumption by 12%.',
+      workerDesc: 'Each Firekeeper reduces the Signal Fire wood consumption by 12%.',
     },
     lumber: {
       name: 'Lumberjack Camp',
       shortName: 'Lumber Camp',
       role: 'Wood Production',
-      desc: 'Fells gnarled primeval trunks at the edge of the ash forest. Essential for the Signal Bonfire and all structures.',
+      desc: 'Fells gnarled primeval trunks at the edge of the ash forest. Essential for the Signal Fire and all structures.',
       workerLabel: 'Lumberjacks',
       workerDesc: 'Each assigned tribe member increases wood yield.',
     },

@@ -13,7 +13,7 @@ Das eigene Angebot kannst du nicht annehmen.|You cannot accept your own offer.|K
 Zwischen deinen eigenen Charakteren kannst du nicht handeln.|You cannot trade between your own characters.|Kendi karakterlerin arasında ticaret yapamazsın.|Tu ne peux pas commercer entre tes propres personnages.|Nie możesz handlować między własnymi postaciami.|Je kunt niet handelen tussen je eigen personages.|자신의 캐릭터끼리는 거래할 수 없습니다.|你不能在自己的角色之间交易。
 Dein anderer Charakter|Your other character|Diğer karakterin|Ton autre personnage|Twoja druga postać|Je andere personage|내 다른 캐릭터|你的另一个角色
 Nur der Ersteller kann das Angebot zurückziehen.|Only the creator can withdraw the offer.|Teklifi yalnızca oluşturan geri çekebilir.|Seul le créateur peut retirer l’offre.|Tylko twórca może wycofać ofertę.|Alleen de maker kan het aanbod intrekken.|제안은 작성자만 철회할 수 있습니다.|只有创建者可以撤回报价。
-Der Handel wird mit Signalfeuer Stufe {num} freigeschaltet.|Trade unlocks at Signal Fire level {num}.|Ticaret Sinyal Ateşi seviye {num} ile açılır.|Le commerce se débloque au Feu de signal niveau {num}.|Handel odblokowuje się na poziomie Ogniska {num}.|Handel wordt ontgrendeld bij Signaalvuur niveau {num}.|거래는 신호 불 {num}레벨에서 열립니다.|交易在信号火 {num} 级解锁。
+Der Handel wird mit Signalfeuer Stufe {num} freigeschaltet.|Trade unlocks at Signal Fire level {num}.|Ticaret İşaret Ateşi seviye {num} ile açılır.|Le commerce se débloque au Feu de signal niveau {num}.|Handel odblokowuje się na poziomie Ogniska {num}.|Handel wordt ontgrendeld bij Signaalvuur niveau {num}.|거래는 봉화대 {num}레벨에서 열립니다.|交易在烽火台 {num} 级解锁。
 Allianz-Chronik|Alliance chronicle|İttifak günlüğü|Chronique de l’alliance|Kronika sojuszu|Alliantiekroniek|연맹 연대기|联盟编年史
 Server Ereignisse|Server events|Sunucu olayları|Événements du serveur|Zdarzenia serwera|Serverevents|서버 이벤트|服务器事件
 Zu viele Nachrichten|Too many messages|Çok fazla mesaj|Trop de messages|Za dużo wiadomości|Te veel berichten|메시지가 너무 많습니다|消息过多
@@ -276,7 +276,7 @@ Allianzbericht|Alliance report|İttifak raporu|Rapport d’alliance|Raport sojus
 Eventbelohnung|Event reward|Etkinlik ödülü|Récompense d’événement|Nagroda za wydarzenie|Evenementbeloning|이벤트 보상|活动奖励
 Caldera-Chronik|Caldera Chronicle|Kaldera Günlüğü|Chronique de la caldeira|Kronika kaldery|Caldera-kroniek|칼데라 연대기|火山口编年史
 Systembrief|System letter|Sistem iletisi|Message système|Wiadomość systemowa|Systeembericht|시스템 편지|系统信件
-Errichte zuerst das Große Signalfeuer auf Stufe {num}.|Build the Great Signal Bonfire to level {num} first.|Önce Büyük İşaret Ateşi’ni {num}. seviyeye getir.|Construis d’abord le Grand Feu de signal de niveau {num}.|Najpierw zbuduj Wielkie Ognisko Sygnałowe na poziomie {num}.|Bouw eerst het Groot Signaalvuur op niveau {num}.|먼저 거대 봉화대를 {num}레벨로 지으세요.|请先将巨型烽火台建至{num}级。
+Errichte zuerst das Große Signalfeuer auf Stufe {num}.|Build the Great Signal Fire to level {num} first.|Önce Büyük İşaret Ateşi’ni {num}. seviyeye getir.|Construis d’abord le Grand Feu de signal de niveau {num}.|Najpierw zbuduj Wielkie Ognisko Sygnałowe na poziomie {num}.|Bouw eerst het Groot Signaalvuur op niveau {num}.|먼저 거대 봉화대를 {num}레벨로 지으세요.|请先将巨型烽火台建至{num}级。
 Unbekannter Soldatentyp.|Unknown soldier type.|Bilinmeyen asker türü.|Type de soldat inconnu.|Nieznany typ żołnierza.|Onbekend soldaattype.|알 수 없는 병종입니다.|未知的兵种。
 Aufwertung abgeschlossen.|Promotion complete.|Yükseltme tamamlandı.|Promotion terminée.|Awans zakończony.|Opwaardering voltooid.|승급이 완료되었습니다.|晋升完成。
 Unbekannter Stamm|Unknown tribe|Bilinmeyen kabile|Tribu inconnue|Nieznane plemię|Onbekende stam|알 수 없는 부족|未知部落
