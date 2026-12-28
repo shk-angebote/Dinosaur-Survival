@@ -1677,7 +1677,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           submitting: false
         };
 
-        // Allianz-Boni (Forschung + Level, höchstens 25 %) – dieselbe Regel wie auf dem Server
+        // Allianz-Boni (Forschung + Level) – dieselbe Regel wie auf dem Server
         function getAllianceEconomyBonus() {
           return allianceEconomyBonusFor(getMyAllianceLive());
         }
@@ -5467,7 +5467,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         /* --- KRANKENZELT, FRIEDHOF, MARKTPLATZ & LAGERHAUS LOGIK --- */
         function getInfirmaryCapacity(lvl) {
           const level = typeof lvl === 'number' ? lvl : (state.buildings.infirmary ? state.buildings.infirmary.level : 0);
-          return calcInfirmaryCapacity(level, state.completedTechs);
+          return calcInfirmaryCapacity(level, state.completedTechs, getAllianceEconomyBonus().bedsPct);
         }
 
         function getTotalInjuredTroops() {
@@ -5499,7 +5499,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const inj = state.injuredTroops || { slinger: 0, clubman: 0, dinorider: 0 };
           const total = getTotalInjuredTroops();
           const bState = state.buildings.infirmary || { level: 0, workers: 0 };
-          const calc = HealRules.calcHealing(total, bState.level, bState.workers || 0, state.completedTechs, getAllianceEconomyBonus().healingPct);
+          const { healingPct, bedsPct } = getAllianceEconomyBonus();
+          const calc = HealRules.calcHealing(total, bState.level, bState.workers || 0, state.completedTechs, healingPct, bedsPct);
           return { total, troops: { slinger: inj.slinger || 0, clubman: inj.clubman || 0, dinorider: inj.dinorider || 0 }, cost: calc.cost, durationSec: calc.durationSec };
         }
 
@@ -5533,7 +5534,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               if (!resp.ok) return;
               const healed = (resp.troops && resp.troops.heal && resp.troops.heal.troops) || plan.troops;
               const total = (resp.troops && resp.troops.heal && resp.troops.heal.total) || plan.total;
-              payCost(HealRules.calcHealing(total, infLvl, state.buildings.infirmary.workers || 0, state.completedTechs, getAllianceEconomyBonus().healingPct).cost);
+              payCost(HealRules.calcHealing(total, infLvl, state.buildings.infirmary.workers || 0, state.completedTechs).cost);
               const vinj = state.volcanoInjuredTroops || { slinger: 0, clubman: 0, dinorider: 0 };
               const volcanoTroops = { slinger: 0, clubman: 0, dinorider: 0 };
               state.injuredTroops = state.injuredTroops || { slinger: 0, clubman: 0, dinorider: 0 };
@@ -7532,7 +7533,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return { victory, resources, items, xp, lostTotal, injuredTotal, fallenTotal, newlyDiscovered, battleId: battleLog.id };
         }
 
-        /** Kampfkraft gegen Spieler. Der Herrscher kämpft nur am Vulkan (`atVolcano`) stärker. */
+        /** Kampfkraft gegen Spieler. Am Vulkan (`atVolcano`) zählen dazu der Herrscher-Bonus und der Kriegsrat der Allianz. */
         function computeGatherSquadPower(heroIds, troops, fallbackWorkers = 0, atVolcano = false) {
           return calcGatherSquadPower({
             heroIds,
@@ -7542,7 +7543,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             heroesList: HEROES_LIST,
             getHeroPower,
             isVolcanoRuler: atVolcano && isOwnTribeVolcanoRuler(),
-            vipPowerPct: getTroopBonusPct()
+            vipPowerPct: atVolcano ? getVolcanoBonusPct() : getTroopBonusPct()
           });
         }
 
@@ -8279,9 +8280,14 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
         const isOwnFireLordSkinActive = () => isFireLordSkinActive(mpWorld.volcano, mpWorld.session ? mpWorld.session.uid : null);
 
-        /** VIP-Truppenkraft plus Tödlichkeit des ausgewählten Feuerfürst-Skins (wie auf dem Server). */
+        /** VIP-Truppenkraft, Tödlichkeit des ausgewählten Feuerfürst-Skins und Drillplatz der Allianz (wie auf dem Server). */
         function getTroopBonusPct() {
-          return Number(getVipBonuses().troopPowerPct || 0) + (isOwnFireLordSkinActive() ? FIRE_LORD_SKIN_LETHALITY_PCT : 0);
+          return Number(getVipBonuses().troopPowerPct || 0) + (isOwnFireLordSkinActive() ? FIRE_LORD_SKIN_LETHALITY_PCT : 0) + getAllianceEconomyBonus().powerPct;
+        }
+
+        /** An Zitadelle und Dinonestern kommt der Kriegsrat der Allianz dazu. */
+        function getVolcanoBonusPct() {
+          return getTroopBonusPct() + getAllianceEconomyBonus().volcanoPct;
         }
 
         /** Gewählter Marschskin; der Feuerfürst-Skin liegt auf dem Server, danach gilt wieder die alte Wahl. */
@@ -21033,7 +21039,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const bonusNotes = [];
           if (squadInfo.pveBonusPct > 0) bonusNotes.push(`PvE-Skills +${squadInfo.pveBonusPct}%`);
           if (squadInfo.counterBonusPct > 0) bonusNotes.push(`Klassen-Konter +${squadInfo.counterBonusPct}%`);
-          if (squadInfo.vipPowerPct > 0) bonusNotes.push(`VIP-Kampfkraft +${squadInfo.vipPowerPct}%`);
+          if (squadInfo.vipPowerPct > 0) bonusNotes.push(`Kampfkraft-Bonus +${squadInfo.vipPowerPct}%`);
           const vipMarchPct = getVipBonuses().marchSpeedPct || 0;
 
           html += `
@@ -28829,14 +28835,14 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         inClubman += Math.max(0, Math.floor(Number(entry.clubman || 0)));
         inRider += Math.max(0, Math.floor(Number(entry.dinorider || 0)));
       }
-      const vipPowerPct = typeof getVipBonuses === "function" ? getTroopBonusPct() : 0;
       const troopTiers = state?.troops ? ensureTroopTiers() : undefined;
       return {
         available: { slinger: availSlinger, rider: availRider, clubber: availClubman },
         inRally: { slinger: inSlinger, rider: inRider, clubber: inClubman },
         unitPower: averageUnitPower(troopTiers, state?.completedTechs),
         troopTiers,
-        vipPowerPct,
+        vipPowerPct: getTroopBonusPct(),
+        volcanoPowerPct: getVolcanoBonusPct(),
         // Grenzen für Rallyes (Forschung Siedlung); der Server prüft sie erneut
         // Für die Heldenauswahl: freie Helden (stärkste zuerst); die Marschgröße ergibt sich aus der Wahl
         heroes: HEROES_LIST.filter((h) => state?.heroes?.[h.id]?.unlocked && !getDeployedHeroIds().has(h.id))

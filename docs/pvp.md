@@ -75,7 +75,7 @@ Entschieden am 19.12.2026. **Stand: Etappe 1 (Regeln), 2 (Server) und 3 (Oberfl�
 |---|---|
 | Wer darf angreifen | Jeder Spieler mit Allianz ab Signalfeuer 6, einzeln oder später auch per Rallye. Die eigene Allianz ist tabu. |
 | Angrenzen | Mindestens ein eigenes Allianzfeld (HQ, 2. HQ oder Totem) muss das Zielfeld berühren oder überlappen (`isAdjacentToAlliance`). |
-| Verteidigung | Die Besatzung des Bauwerks: Summe ihrer Kampfkraft, keine Barrikade, kein Feuerring. Leere Besatzung = Angreifer gewinnt. |
+| Verteidigung | Die Besatzung des Bauwerks: Summe ihrer Kampfkraft, dazu +15 % je Stufe Basalt-Zitadelle und +1 % je Allianz-Level ab 2. Keine Barrikade, kein Feuerring. Leere Besatzung = Angreifer gewinnt. |
 | Kampf | Wie bei Siedlungen (±10 % Glück, Verluste über `lossRates`). Verteidiger-Verluste sind nur verwundet. Der Angreifer verliert wie bei Siedlungen einen Teil seiner Verluste endgültig. |
 | Schaden | Bei Sieg `10 %` der Kampfkraft der überlebenden Angreifer als HP-Abzug (`SIEGE_DAMAGE_PER_POWER`), höchstens die vorhandene HP. Bei Niederlage kein Schaden. Bei 0 HP ist das Bauwerk zerstört. |
 | Reparatur | Besatzungs-Soldaten stellen 1 HP je 1.000 Soldaten-Sekunden wieder her (wie beim Bau). Ein zerstörtes Bauwerk ist weg. |

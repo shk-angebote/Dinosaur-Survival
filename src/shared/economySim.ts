@@ -36,8 +36,8 @@ export interface EconomyRateInputs {
   getActiveVolcanoAllianceBuffs: () => { active: boolean; resourceProdPct: number };
   getVipBonuses: () => { resProdPct?: number };
   isOwnTribeVolcanoRuler: () => boolean;
-  /** Allianz-Boni (Etappe 5, höchstens 25 %). Fehlt der Eingang, gibt es keinen Bonus. */
-  getAllianceBonuses?: () => { woodStonePct: number; meatFurPct: number };
+  /** Allianz-Boni (allianceEconomy.ts, dort begrenzt). Fehlt der Eingang, gibt es keinen Bonus. */
+  getAllianceBonuses?: () => { woodStonePct?: number; meatFurPct?: number; firewoodPct?: number };
 }
 
 /** Maximale Bewohnerzahl (Hütten-Ausbau). */
@@ -88,10 +88,11 @@ export function calculateEconomyRates({
     (isOwnTribeVolcanoRuler() ? 1.2 : 1.0) + volcanoProdBonus + vipProdBonus;
   const prodMult = (0.5 + (targetMorale / 100) * 0.5) * sovereignProdMult; // 65%..100% + Vulkan-Allianz- & VIP-Buffs
 
-  // Allianz-Boni (Forschung und Level): Holz/Stein und Fleisch/Fell
+  // Allianz-Boni (Forschung und Level): Holz/Stein, Fleisch/Fell und weniger Feuerholz
   const allianceBonus = getAllianceBonuses ? getAllianceBonuses() : null;
   const woodStoneMult = 1 + Math.max(0, Number(allianceBonus?.woodStonePct) || 0) / 100;
   const meatFurMult = 1 + Math.max(0, Number(allianceBonus?.meatFurPct) || 0) / 100;
+  const firewoodMult = 1 - Math.max(0, Number(allianceBonus?.firewoodPct) || 0) / 100;
 
   // Boni aus dem Wirtschaftsbaum (Stufenforschungen und "Reiche Ernte")
   const research = researchBonus(hasTech);
@@ -153,7 +154,7 @@ export function calculateEconomyRates({
   const woodBurn =
     bfLvl <= 0
       ? 0
-      : (3.4 + (bfLvl - 1) * 1.45) * keeperReduction * weatherWoodMult * heatMult;
+      : (3.4 + (bfLvl - 1) * 1.45) * keeperReduction * weatherWoodMult * heatMult * firewoodMult;
 
   // Steinbruch (+25% mit Schlägel & Keile + Helden-Boni)
   const qLvl = state.buildings.quarry.level;

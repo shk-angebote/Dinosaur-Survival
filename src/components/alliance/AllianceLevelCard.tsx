@@ -14,7 +14,7 @@ function bonusLines(b: AllianceLevelBonuses, t: (key: string, params?: Record<st
   if (b.memberSlots > 0) lines.push(t('ali.lvl.bMembers', { n: b.memberSlots }));
   if (b.warehouseCapacityPct > 0) lines.push(t('ali.lvl.bWarehouse', { n: b.warehouseCapacityPct }));
   if (b.extraTotems > 0) lines.push(t('ali.lvl.bTotems', { n: b.extraTotems }));
-  if (b.territoryRadius > 0) lines.push(t('ali.lvl.bTerritory', { n: b.territoryRadius }));
+  if (b.defensePct > 0) lines.push(t('ali.lvl.bDefense', { n: b.defensePct }));
   if (b.memberBonusPct > 0) lines.push(t('ali.lvl.bProd', { n: b.memberBonusPct }));
   return lines;
 }
@@ -27,7 +27,7 @@ function nextStepBonuses(level: number): AllianceLevelBonuses {
     memberSlots: next.memberSlots - cur.memberSlots,
     warehouseCapacityPct: next.warehouseCapacityPct - cur.warehouseCapacityPct,
     extraTotems: next.extraTotems - cur.extraTotems,
-    territoryRadius: next.territoryRadius - cur.territoryRadius,
+    defensePct: next.defensePct - cur.defensePct,
     memberBonusPct: next.memberBonusPct - cur.memberBonusPct,
   };
 }

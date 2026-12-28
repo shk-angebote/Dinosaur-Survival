@@ -5,21 +5,25 @@ import { t } from '../shared/i18n.ts';
 import { sumRallyTroops, type RallyDTO, type RallyParticipantDTO, type RallyTargetDTO, type RallyTroopsDTO } from '../shared/rallyEngine.ts';
 import { rallyCombatPower, rallyHeroInfo, rallySkillPct } from '../shared/rallyHeroes.ts';
 import { isLateJoiner, onTimeParticipants, settledAtBattle } from '../shared/rallyJoin.ts';
-import { fortressUnitPower, isFortress, rallySquadPower } from '../shared/rallyPower.ts';
+import { fortressUnitPower, isFortress, isVolcanoGoal, rallySquadPower } from '../shared/rallyPower.ts';
 
-type SquadSnapshot = Pick<RallyTroopSnapshot, 'unitPower' | 'troopTiers' | 'vipPowerPct' | 'heroes' | 'heroState' | 'completedTechs'>;
+type SquadSnapshot = Pick<RallyTroopSnapshot, 'unitPower' | 'troopTiers' | 'vipPowerPct' | 'volcanoPowerPct' | 'heroes' | 'heroState' | 'completedTechs'>;
 const ME = 'ich';
 
 /** Kraft je Soldat gegen dieses Ziel. */
 export const squadUnitPower = (target: RallyTargetDTO, snap: SquadSnapshot): RallyTroopsDTO =>
   isFortress(target) ? fortressUnitPower(snap.completedTechs, snap.troopTiers) : snap.unitPower;
 
+/** Prozent auf die Kampfkraft gegen dieses Ziel (VIP, Skin, Allianz). */
+export const squadBonusPct = (target: RallyTargetDTO, snap: SquadSnapshot): number => (isVolcanoGoal(target) ? snap.volcanoPowerPct : snap.vipPowerPct);
+
 /** Der eigene Trupp, so wie ihn der Server nach dem Losschicken in die Rallye schreibt. */
 export function previewSquad(target: RallyTargetDTO, troops: RallyTroopsDTO, heroIds: string[], snap: SquadSnapshot): RallyParticipantDTO {
   const info = rallyHeroInfo(heroIds, snap.heroState, undefined, snap.completedTechs, isFortress(target) ? 'pvp' : 'pve',
     (id) => snap.heroes.find((h) => h.id === id)?.power ?? 0, target.icon);
-  const power = rallySquadPower(target, troops, { unitPower: snap.unitPower, heroBase: info.heroBase, vipPct: snap.vipPowerPct, completed: snap.completedTechs, tiers: snap.troopTiers, heroIds, heroes: snap.heroState });
-  return { playerId: ME, name: '', troops, totalTroops: sumRallyTroops(troops), power, joinedAt: 0, claimed: false, vipPct: snap.vipPowerPct, ...info };
+  const vipPct = squadBonusPct(target, snap);
+  const power = rallySquadPower(target, troops, { unitPower: snap.unitPower, heroBase: info.heroBase, vipPct, completed: snap.completedTechs, tiers: snap.troopTiers, heroIds, heroes: snap.heroState });
+  return { playerId: ME, name: '', troops, totalTroops: sumRallyTroops(troops), power, joinedAt: 0, claimed: false, vipPct, ...info };
 }
 
 /** Kampfkraft und Fähigkeiten-Bonus, wenn der eigene Trupp mitzieht; ohne `rally` ist er der Starter. */

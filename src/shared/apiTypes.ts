@@ -3,6 +3,7 @@ import type { VolcanoContribution } from './volcanoGarrison.ts';
 import type { FireChunkDTO, FireRainDTO, FireRainTally } from './fireRain.ts';
 import type { HeroStateDTO } from "./heroRules.ts";
 import type { GearItemDTO } from "./gearRules.ts";
+import type { AllianceEconomyBonus } from './allianceEconomy.ts';
 /**
  * Einheitliche API-Verträge (v1) für Web-Client (React + Three.js),
  * Node.js-Spielserver (Cloud Run) und alle Clients (Web, Android, iOS, Steam).
@@ -161,8 +162,8 @@ export interface EconomyLedgerDTO {
     vipResProdPct: number;
     volcano: { active: boolean; resourceProdPct: number };
     isVolcanoRuler: boolean;
-    /** Allianz-Boni (Etappe 5), vom Server aus der Allianz bestimmt, höchstens 25 % je Wert. */
-    alliance?: { woodStonePct: number; meatFurPct: number; trainingPct: number; healingPct: number };
+    /** Allianz-Boni, vom Server aus der Allianz bestimmt und begrenzt. In älteren Büchern fehlen einzelne Werte. */
+    alliance?: Partial<AllianceEconomyBonus>;
   };
   /** Verbrauchte Gutschrift-Kontingente pro Grund-Code im aktuellen Ein-Stunden-Fenster. */
   usage: Record<string, { windowStartMs: number; used: Record<ResourceKey, number>; items?: Record<string, number>; sapphires?: number }>;

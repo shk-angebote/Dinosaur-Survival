@@ -8,6 +8,7 @@ import { GEAR_SLOT_KEYS } from './gearRules.ts';
 import { HERO_ROSTER } from './heroRules.ts';
 import { TROOP_RULES, TROOP_TIER_RULES, TROOP_TYPES } from './troopRules.ts';
 import { getVipRule } from './vipRules.ts';
+import { FIRE_LORD_SKIN_LETHALITY_PCT } from './volcanoLord.ts';
 
 export interface PlayerPower {
   buildings: number;
@@ -17,6 +18,13 @@ export interface PlayerPower {
   research: number;
   total: number;
 }
+
+/** Prozent auf die Kampfkraft in jedem Kampf: VIP, Feuerfürst-Skin und Drillplatz der Allianz. */
+export const troopBonusPct = (ledger: EconomyLedgerDTO): number =>
+  getVipRule(ledger.vip?.points ?? 0).troopPowerPct + (ledger.fireLordSkin ? FIRE_LORD_SKIN_LETHALITY_PCT : 0) + (ledger.inputs?.alliance?.powerPct ?? 0);
+
+/** An Zitadelle und Dinonestern kommt der Kriegsrat der Allianz dazu. */
+export const volcanoBonusPct = (ledger: EconomyLedgerDTO): number => troopBonusPct(ledger) + (ledger.inputs?.alliance?.volcanoPct ?? 0);
 
 /** Verteidigungswert der Barrikade (auch in villageBuildings.js benutzt). */
 export const barricadeDefensePower = (level: number): number => (level > 0 ? 120 + (level - 1) * 95 : 0);
@@ -48,7 +56,7 @@ export function playerPower(ledger: EconomyLedgerDTO): PlayerPower {
     heroes += Math.max(0, heroPower(id, h, ledger.gear) - gear);
   }
 
-  const vipMult = 1 + (getVipRule(ledger.vip?.points ?? 0).troopPowerPct || 0) / 100;
+  const bonusMult = 1 + troopBonusPct(ledger) / 100;
   let troops = 0;
   for (const type of TROOP_TYPES) {
     let sum = 0;
@@ -56,7 +64,7 @@ export function playerPower(ledger: EconomyLedgerDTO): PlayerPower {
       const count = Math.max(0, Math.floor(Number(ledger.troops?.tiers?.[type]?.[tier]) || 0));
       sum += count * Math.max(1, Math.round(TROOP_RULES[type].powerPerUnit * TROOP_TIER_RULES[tier].powerMult));
     }
-    troops += Math.round(sum * vipMult);
+    troops += Math.round(sum * bonusMult);
   }
 
   const research = (ledger.research?.completed?.length ?? ledger.inputs?.completedTechs?.length ?? 0) * 140;

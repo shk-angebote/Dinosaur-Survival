@@ -17,7 +17,6 @@ import { useI18n } from '../../shared/i18n';
 export interface AllianceMembersTabProps {
   myAlliance: AllianceDTO;
   myAllianceVolcanoBuffs: VolcanoAllianceBuffsDTO | null;
-  territoryRadius: number;
   sessionUid: string;
   myRank: AllianceRank;
   canManageSettings: boolean;
@@ -56,7 +55,6 @@ export interface AllianceMembersTabProps {
 export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
   myAlliance,
   myAllianceVolcanoBuffs,
-  territoryRadius,
   sessionUid,
   myRank,
   canManageSettings,
@@ -138,8 +136,7 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
           <div className="ali-stat-cell">
             <span className="ali-stat-label">{t('ali.members.territoryLabel')}</span>
             <strong className="ali-stat-val mono">
-              X:{myAlliance.territoryCenter.tileX} · Y:{myAlliance.territoryCenter.tileY} · R
-              {territoryRadius}
+              X:{myAlliance.territoryCenter.tileX} · Y:{myAlliance.territoryCenter.tileY}
             </strong>
           </div>
           <div className="ali-stat-cell ali-stat-cell-action">

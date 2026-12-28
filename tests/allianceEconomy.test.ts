@@ -24,12 +24,12 @@ test('Allianz-Bonus: jeder Wert ist auf 25 % begrenzt', () => {
     ep: 10_000_000,
   });
   assert.equal(ALLIANCE_ECONOMY_BONUS_CAP_PCT, 25);
-  assert.deepEqual(b, { woodStonePct: 25, meatFurPct: 25, trainingPct: 25, healingPct: 25 });
+  assert.deepEqual([b.woodStonePct, b.meatFurPct, b.trainingPct, b.healingPct], [25, 25, 25, 25]);
 });
 
 test('Allianz-Bonus: Meldungen des Browsers werden bereinigt und begrenzt', () => {
   assert.deepEqual(sanitizeAllianceBonus({ woodStonePct: 9999, meatFurPct: -5, trainingPct: 'x', healingPct: 12.5 }),
-    { woodStonePct: 25, meatFurPct: 0, trainingPct: 0, healingPct: 12.5 });
+    { ...NO_ALLIANCE_BONUS, woodStonePct: 25, healingPct: 12.5 });
   for (const bad of [null, undefined, 5, 'x', []]) assert.deepEqual(sanitizeAllianceBonus(bad), NO_ALLIANCE_BONUS);
 });
 

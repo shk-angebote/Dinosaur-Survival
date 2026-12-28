@@ -31,7 +31,7 @@ export interface ShadowInputs {
   volcano: { active: boolean; resourceProdPct: number };
   isVolcanoRuler: boolean;
   /** Allianz-Boni (Etappe 5). Der Server setzt sie aus der Allianz des Spielers. */
-  alliance?: AllianceEconomyBonus;
+  alliance?: Partial<AllianceEconomyBonus>;
 }
 
 export interface ShadowState {

@@ -2,9 +2,8 @@
  * Kampfkraft aus dem Server-Buch (Aufgabe 10, Etappe A). Reine Funktionen.
  * Der Server rechnet Helden- und Truppenstärke selbst und übernimmt keine Kampfkraft aus Anfragen.
  */
-import { FIRE_LORD_SKIN_LETHALITY_PCT } from '../shared/volcanoLord.ts';
 import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
-import { getVipRule } from '../shared/vipRules.ts';
+import { troopBonusPct, volcanoBonusPct } from '../shared/powerRules.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { MAX_SQUAD_HEROES, bestSquadHeroIds, heroRoleLabel, huntSquadPower, volcanoSquadParts, type SquadPower, type TroopCounts } from '../shared/combatPower.ts';
 import type { VolcanoContribution } from '../shared/volcanoGarrison.ts';
@@ -20,23 +19,26 @@ export function homeTroops(ledger: EconomyLedgerDTO): TroopCounts {
   return out;
 }
 
-export const troopBonusPct = (ledger: EconomyLedgerDTO): number =>
-  getVipRule(ledger.vip?.points ?? 0).troopPowerPct + (ledger.fireLordSkin ? FIRE_LORD_SKIN_LETHALITY_PCT : 0);
+export { troopBonusPct, volcanoBonusPct };
 
 /** Anteil der Verluste, der nach Forschung und Helden im Trupp übrig bleibt (0.7 = 30 % weniger). */
 export const squadLossFactor = (ledger: EconomyLedgerDTO | undefined, heroIds: readonly string[], branch: SkillBranch): number =>
   lossFactor(ledger?.inputs?.completedTechs) * skillLossFactor(heroIds, ledger?.heroes, branch);
 
-/** Beitrag eines Spielers zu einer Besatzung (Vulkan, Nest, Höhle); Kraft und Fähigkeiten kommen aus seinem Buch. */
+/**
+ * Beitrag eines Spielers zu einer Besatzung (Vulkan, Nest, Höhle); Kraft und Fähigkeiten kommen aus seinem Buch.
+ * `atVolcano`: an Zitadelle und Dinonestern zählt der Kriegsrat seiner Allianz mit.
+ */
 export function garrisonContribution(
   ledger: EconomyLedgerDTO | undefined,
   squad: Pick<VolcanoContribution, 'uid' | 'name' | 'heroIds' | 'heroNames' | 'troops'>,
-  fallbackPower: number
+  fallbackPower: number,
+  atVolcano = false
 ): VolcanoContribution {
   return {
     ...squad,
     ...(ledger?.heroes
-      ? { ...volcanoSquadParts(squad.heroIds, squad.troops, ledger.heroes, ledger.gear, ledger.inputs?.completedTechs, ledger.troops?.tiers), vipPct: troopBonusPct(ledger) }
+      ? { ...volcanoSquadParts(squad.heroIds, squad.troops, ledger.heroes, ledger.gear, ledger.inputs?.completedTechs, ledger.troops?.tiers), vipPct: atVolcano ? volcanoBonusPct(ledger) : troopBonusPct(ledger) }
       : { heroBase: fallbackPower, troopBase: 0, pvpPct: 0, leadSkillPct: 0, leadHeroPower: 0, vipPct: 0 }),
   };
 }

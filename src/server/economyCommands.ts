@@ -832,7 +832,8 @@ function runEconomyCommand(
         total += plan[tk];
       }
       if (total <= 0) return reject(ledger, completed, nowMs, 'no_wounded', 'Keine Verwundeten zum Heilen.');
-      const calc = calcHealing(total, infirmary.level, infirmary.workers, ledger.inputs.completedTechs, sanitizeAllianceBonus(ctx.allianceBonus).healingPct);
+      const { healingPct, bedsPct } = sanitizeAllianceBonus(ctx.allianceBonus);
+      const calc = calcHealing(total, infirmary.level, infirmary.workers, ledger.inputs.completedTechs, healingPct, bedsPct);
       for (const [res, amt] of Object.entries(calc.cost)) {
         if ((ledger.resources[res as ResourceKey] ?? 0) + COST_TOLERANCE < amt) {
           return reject(ledger, completed, nowMs, 'cost', 'Nicht genügend Ressourcen.');

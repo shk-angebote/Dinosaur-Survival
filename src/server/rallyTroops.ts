@@ -5,13 +5,13 @@
 import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
 import { sanitizeRallyTroops, type RallyDTO, type RallyParticipantDTO, type RallyParticipantOutcomeDTO, type RallyTargetDTO, type RallyTroopsDTO } from '../shared/rallyEngine.ts';
 import { TROOP_TYPES, type TroopType } from '../shared/troopRules.ts';
-import { homeTroops, squadLossFactor, troopBonusPct } from './economyCombat.ts';
+import { homeTroops, squadLossFactor, troopBonusPct, volcanoBonusPct } from './economyCombat.ts';
 import { awayHeroes, awayTroops, type Reservation } from './economyGather.ts';
 import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
 import { MAX_SQUAD_HEROES } from '../shared/combatPower.ts';
 import { settledAtBattle } from '../shared/rallyJoin.ts';
 import { rallyHeroInfo, type RallyHeroInfo } from '../shared/rallyHeroes.ts';
-import { averageUnitPower, isFortress, rallySquadPower } from '../shared/rallyPower.ts';
+import { averageUnitPower, isFortress, isVolcanoGoal, rallySquadPower } from '../shared/rallyPower.ts';
 import { splitFallen } from './caveReports.ts';
 import { queueCasualties } from './economyTroops.ts';
 
@@ -65,7 +65,7 @@ export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown,
   const heroes = ledger.heroes ?? {};
   const kind = isFortress(target) ? 'pvp' : 'pve';
   const info = rallyHeroInfo(heroIds, heroes, ledger.gear, completed, kind, undefined, target.icon);
-  const vipPct = troopBonusPct(ledger);
+  const vipPct = isVolcanoGoal(target) ? volcanoBonusPct(ledger) : troopBonusPct(ledger);
   const power = rallySquadPower(target, troops, { unitPower: averageUnitPower(ledger.troops.tiers, completed), heroBase: info.heroBase, vipPct, completed, tiers: ledger.troops.tiers, heroIds, heroes });
   return { ok: true, troops, power, heroIds, vipPct, lossFactor: squadLossFactor(ledger, heroIds, kind), ...info };
 }

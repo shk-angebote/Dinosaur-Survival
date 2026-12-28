@@ -93,10 +93,10 @@ test('Wirtschaftsbuch: der Server bestimmt den Allianz-Bonus, nicht die Meldung 
   const opts = { authoritative: true, claimsClosed: true };
   const noAli: any = reconcileEconomy(undefined, blob, [], 'u', T, { ...opts, allianceBonus: NO_ALLIANCE_BONUS });
   assert.deepEqual(noAli.ledger.inputs.alliance, NO_ALLIANCE_BONUS);
-  const withAli: any = reconcileEconomy(undefined, blob, [], 'u', T, { ...opts, allianceBonus: { woodStonePct: 9999, meatFurPct: 5, trainingPct: 0, healingPct: 0 } });
-  assert.deepEqual(withAli.ledger.inputs.alliance, { woodStonePct: 25, meatFurPct: 5, trainingPct: 0, healingPct: 0 });
+  const withAli: any = reconcileEconomy(undefined, blob, [], 'u', T, { ...opts, allianceBonus: { ...NO_ALLIANCE_BONUS, woodStonePct: 9999, meatFurPct: 5 } });
+  assert.deepEqual(withAli.ledger.inputs.alliance, { ...NO_ALLIANCE_BONUS, woodStonePct: 25, meatFurPct: 5 });
   // Zweiter Abgleich: der Wert wird auch dort vom Server gesetzt
-  const second: any = reconcileEconomy(noAli.ledger, blob, [], 'u', T + 10_000, { ...opts, allianceBonus: { woodStonePct: 7, meatFurPct: 0, trainingPct: 0, healingPct: 0 } });
+  const second: any = reconcileEconomy(noAli.ledger, blob, [], 'u', T + 10_000, { ...opts, allianceBonus: { ...NO_ALLIANCE_BONUS, woodStonePct: 7 } });
   assert.equal(second.ledger.inputs.alliance.woodStonePct, 7);
 });
 

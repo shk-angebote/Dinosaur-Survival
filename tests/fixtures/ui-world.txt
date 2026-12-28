@@ -114,7 +114,7 @@ Knappes Gefecht
 Sehr riskant
 PvE-Skills +5%
 Klassen-Konter +5%
-VIP-Kampfkraft +5%
+Kampfkraft-Bonus +5%
 Trupp-Kampfkraft vs. Dino
 Jagd-Ausdauer (5 / 5 benötigt)
 Marschwarteschlange frei (5/5 · Marsch 55)

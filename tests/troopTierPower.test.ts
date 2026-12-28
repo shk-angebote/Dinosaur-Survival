@@ -96,7 +96,7 @@ test('Browser und Server zeigen dieselbe Kraft, auch mit gemischten Stufen und F
 
 test('Rallye-Fenster für Vulkan, Nest und Höhle: dieselbe Zahl wie der Server, auch je Soldat', () => {
   const l = ledger({ slinger: { 1: 300, 5: 100 }, clubman: { 2: 200 }, dinorider: { 1: 50, 4: 150 } });
-  const snap: any = { unitPower: averageUnitPower(l.troops.tiers, []), vipPowerPct: 0, heroes: [], heroState: {}, completedTechs: [], troopTiers: l.troops.tiers };
+  const snap: any = { unitPower: averageUnitPower(l.troops.tiers, []), vipPowerPct: 0, volcanoPowerPct: 0, heroes: [], heroState: {}, completedTechs: [], troopTiers: l.troops.tiers };
   const troops = { slinger: 120, clubber: 100, rider: 80 };
   for (const target of [volcanoTarget(5000), nestTarget({ id: 'nest_nw', name: 'Nest', x: 1, y: 1, garrisonPower: 5000 }), caveTarget({ id: 'cave_west', name: 'Höhle', x: 1, y: 1, garrisonPower: 5000 })]) {
     const server = ok(evaluateRallySquad(l, troops, NONE, target)).power;

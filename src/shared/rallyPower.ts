@@ -3,6 +3,7 @@
  * damit das Fenster dieselbe Zahl zeigt, mit der gekämpft wird. Die ganze Rallye: `rallyCombatPower` in rallyHeroes.ts.
  */
 import type { TroopTiersDTO } from './apiTypes.ts';
+import { isCaveId } from './caveSpots.ts';
 import { averageTierMult, volcanoSquadParts, type TierCounts } from './combatPower.ts';
 import { computeRallyTroopPower, type RallyTargetDTO, type RallyTroopsDTO } from './rallyEngine.ts';
 import type { HeroStateDTO } from './heroRules.ts';
@@ -11,6 +12,9 @@ import { TROOP_RULES, TROOP_TIER_RULES, type TroopType } from './troopRules.ts';
 
 /** Vulkan, Dinonest und Dino-Höhle: eigene Kampfrechnung mit PvP-Fähigkeiten, ohne Vorteil gegen eine Dinoart. */
 export const isFortress = (target: Pick<RallyTargetDTO, 'type'>): boolean => target.type === 'volcano';
+
+/** Zitadelle und Dinonester: Nur hier zählt der Kriegsrat der Allianz, in den Dino-Höhlen nicht. */
+export const isVolcanoGoal = (target: Pick<RallyTargetDTO, 'type' | 'targetId'>): boolean => isFortress(target) && !isCaveId(target.targetId);
 
 const perKey = (of: (type: TroopType) => number): RallyTroopsDTO => ({ slinger: of('slinger'), rider: of('dinorider'), clubber: of('clubman') });
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
-import { previewSquad, projectedRally, squadUnitPower } from '../game/rallyView';
+import { previewSquad, projectedRally, squadBonusPct, squadUnitPower } from '../game/rallyView';
 import bridge from '../multiplayerBridge';
 import { bossMarchMs } from '../shared/bossRules';
 import { isCaveId } from '../shared/caveSpots';
@@ -116,7 +116,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
     if (!target) return null;
     return computeRallyTargetMatchup(target, troops, {
       unitPower: squadUnitPower(target, troopSnapshot),
-      bonusPct: troopSnapshot.vipPowerPct,
+      bonusPct: squadBonusPct(target, troopSnapshot),
     });
   }, [target, troops, troopSnapshot]);
 

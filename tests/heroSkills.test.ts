@@ -231,7 +231,7 @@ test('Browser: Jagd, Vulkan und Rallye zeigen mit Helden dieselbe Kraft wie der 
   assert.equal(calcGatherSquadPower(args).total, ok(evaluateVolcanoSquad(l, heroIds, troops, NONE, false)).power);
   assert.equal(calcGatherSquadPower({ ...args, side: 'attack' }).total, Math.round(powerOf(pvpForce(l, troops, heroIds, 'attack'))));
 
-  const snap: any = { unitPower: averageUnitPower(l.troops.tiers, ['war_rider_1']), vipPowerPct: 0, heroState: l.heroes, completedTechs: ['war_rider_1'], troopTiers: l.troops.tiers, heroes: heroIds.map((id) => ({ id, power: base(id, l) })) };
+  const snap: any = { unitPower: averageUnitPower(l.troops.tiers, ['war_rider_1']), vipPowerPct: 0, volcanoPowerPct: 0, heroState: l.heroes, completedTechs: ['war_rider_1'], troopTiers: l.troops.tiers, heroes: heroIds.map((id) => ({ id, power: base(id, l) })) };
   const boss: any = { ...volcanoTarget(5000), type: 'dino_boss', targetId: 'boss_obsidian_stego_1', icon: 'stegosaurus' };
   for (const target of [volcanoTarget(5000), boss]) {
     const sent = { slinger: 60, clubber: 40, rider: 80 };

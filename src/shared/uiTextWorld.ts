@@ -119,7 +119,7 @@ Sehr riskant|Very risky|Çok riskli|Très risqué|Bardzo ryzykowne|Zeer riskant|
 Kein Sieg möglich|No chance to win|Zafer mümkün değil|Victoire impossible|Zwycięstwo niemożliwe|Winnen onmogelijk|승리 불가능|无法获胜
 PvE-Skills +{num}%|PvE skills +{num}%|PvE yetenekleri +%{num}|Compétences PvE +{num} %|Umiejętności PvE +{num}%|PvE-skills +{num}%|PvE 스킬 +{num}%|PvE技能+{num}%
 Klassen-Konter +{num}%|Class counter +{num}%|Sınıf karşıtlığı +%{num}|Contre de classe +{num} %|Kontra klas +{num}%|Klassencounter +{num}%|상성 +{num}%|兵种克制+{num}%
-VIP-Kampfkraft +{num}%|VIP power +{num}%|VIP gücü +%{num}|Puissance VIP +{num} %|Moc VIP +{num}%|VIP-kracht +{num}%|VIP 전투력 +{num}%|VIP战力+{num}%
+Kampfkraft-Bonus +{num}%|Power bonus +{num}%|Güç bonusu +%{num}|Bonus de puissance +{num} %|Premia do mocy +{num}%|Krachtbonus +{num}%|전투력 보너스 +{num}%|战力加成+{num}%
 Dieser Dino ist {num}-mal so stark wie dein Trupp.|This dino is {num} times as strong as your squad.|Bu dinozor ekibinden {num} kat güçlü.|Ce dino est {num} fois plus fort que ta troupe.|Ten dinozaur jest {num} razy silniejszy od twojego oddziału.|Deze dino is {num} keer zo sterk als je groep.|이 공룡은 내 부대보다 {num}배 강합니다.|这只恐龙的战力是你部队的{num}倍。
 Dieser Dino ist stärker als dein Trupp.|This dino is stronger than your squad.|Bu dinozor ekibinden daha güçlü.|Ce dino est plus fort que ta troupe.|Ten dinozaur jest silniejszy od twojego oddziału.|Deze dino is sterker dan je groep.|이 공룡은 내 부대보다 강합니다.|这只恐龙比你的部队更强。
 Dir fehlen {num} Kampfkraft.|You need {num} more power.|{num} güç daha gerekli.|Il te manque {num} de puissance.|Brakuje ci {num} mocy.|Je komt {num} kracht tekort.|전투력이 {num} 부족합니다.|还差{num}战力。

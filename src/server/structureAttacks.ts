@@ -30,6 +30,8 @@ export interface StructureView {
   totemId?: string;
   tileX: number;
   tileY: number;
+  /** Stärkere Besatzung durch Basalt-Zitadelle und Allianz-Level, in Prozent. */
+  defensePct?: number;
   owner: GarrisonOwner & { hp?: number; hpAt?: number };
 }
 
@@ -140,7 +142,7 @@ export function structureArrives(ctx: PvpContext, sc: StructureContext, a: PvpAt
 
   const result: SiegeResult = resolveSiege({
     attacker: a.force,
-    defenderPower: inside.reduce((sum, s) => sum + s.power, 0),
+    defenderPower: inside.reduce((sum, s) => sum + s.power, 0) * (1 + (view.defensePct ?? 0) / 100),
     defenderTroops,
     hp: hpBefore,
     rand: () => ctx.rand(),

@@ -20,6 +20,8 @@ Stand: mit dem Auftraggeber abgestimmt. **Etappe 1 bis 4 sind gebaut** (Besetzun
   Ein Nest fällt also einem guten Einzeltrupp, der Vulkan in der Regel einer Rallye.
 - Angriffskraft zählt voll. Die alten Grenzen (250.000 allein, 2,5 Millionen als Rallye) sind seit dem 28.12.2026 weg,
   weil der Server die Kraft selbst rechnet.
+- Der Caldera-Kriegsrat (Allianz-Forschung) gibt an der Zitadelle und an den vier Nestern +10 % Kampfkraft je Stufe,
+  der Gemeinsame Drillplatz +4 % je Stufe in jedem Kampf.
 - Zum Testen allein: `VOLCANO_EASY=true` macht die Wächter hundertmal schwächer (nicht im Live-Betrieb), dazu `VOLCANO_BATTLE_NOW=true`.
 
 ## Feuerfürst

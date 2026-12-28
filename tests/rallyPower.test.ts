@@ -43,6 +43,7 @@ const snapshot = (who: Who): any => {
     unitPower: averageUnitPower(l.troops.tiers, l.inputs.completedTechs),
     troopTiers: l.troops.tiers,
     vipPowerPct: getVipRule(l.vip.points).troopPowerPct,
+    volcanoPowerPct: getVipRule(l.vip.points).troopPowerPct,
     heroes: Object.keys(l.heroes).map((id) => ({ id, name: id, power: heroPower(id, l.heroes[id], l.gear) })),
     heroState: l.heroes,
     completedTechs: l.inputs.completedTechs,

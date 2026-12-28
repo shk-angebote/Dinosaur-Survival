@@ -233,7 +233,10 @@ export interface RallyTroopSnapshot {
   inRally: RallyTroopsDTO;
   unitPower: RallyTroopsDTO;
   troopTiers: TroopTiersDTO | undefined;
+  /** Prozent auf die Kampfkraft: VIP, Feuerfürst-Skin und Drillplatz der Allianz. */
   vipPowerPct: number;
+  /** Dasselbe an Zitadelle und Dinonestern, dort zählt der Kriegsrat der Allianz mit. */
+  volcanoPowerPct: number;
   heroes: { id: string; name: string; power: number }[];
   heroState: Record<string, HeroStateDTO>;
   completedTechs: string[];

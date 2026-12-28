@@ -1415,7 +1415,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
             </h2>
             <p className="ali-subtitle">
               {myAlliance
-                ? `${t('ali.lvl.level', { level: myAlliance.allianceLevel ?? 1 })} · ${myRankMeta.code} ${myRankMeta.name} · ${myAlliance.memberCount}/${myAlliance.memberLimit} · R${territoryStats.territoryRadius} · ${myAlliance.totalSkillLevels}`
+                ? `${t('ali.lvl.level', { level: myAlliance.allianceLevel ?? 1 })} · ${myRankMeta.code} ${myRankMeta.name} · ${myAlliance.memberCount}/${myAlliance.memberLimit} · ${myAlliance.totalSkillLevels}`
                 : t('alliance.subtitleNoAlliance')}
             </p>
           </div>
@@ -1459,7 +1459,6 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                 <AllianceMembersTab
                   myAlliance={myAlliance}
                   myAllianceVolcanoBuffs={myAllianceVolcanoBuffs}
-                  territoryRadius={territoryStats.territoryRadius}
                   sessionUid={session.uid}
                   myRank={myRank}
                   canManageSettings={canManageSettings}
@@ -1659,7 +1658,6 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                       count: a.memberCount,
                                       limit: a.memberLimit,
                                       power: a.totalPower.toLocaleString(),
-                                      radius: a.territoryRadius,
                                       skills: a.totalSkillLevels,
                                     })}
                                   </div>

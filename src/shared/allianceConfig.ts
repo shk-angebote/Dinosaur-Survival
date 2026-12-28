@@ -411,90 +411,85 @@ for (const br of ALLIANCE_SKILL_BRANCHES) {
   });
 }
 
-export const ALLIANCE_SKILLS: AllianceSkillDefinition[] = [
+type AllianceSkillRule = Omit<AllianceSkillDefinition, 'name' | 'shortEffect' | 'description' | 'valueUnit'>;
+
+/** Namen und Texte stehen nur in i18nAlliance.ts: `ali.skill.<id>.name|short|desc|unit`. */
+const withTexts = (rule: AllianceSkillRule): AllianceSkillDefinition => ({
+  ...rule,
+  get name() {
+    return t(`ali.skill.${rule.id}.name`);
+  },
+  get shortEffect() {
+    return t(`ali.skill.${rule.id}.short`);
+  },
+  get description() {
+    return t(`ali.skill.${rule.id}.desc`);
+  },
+  get valueUnit() {
+    return t(`ali.skill.${rule.id}.unit`);
+  },
+});
+
+const SKILL_RULES: AllianceSkillRule[] = [
   // Branch 1: Gebiet & Bauwerke
   {
     id: 'territory_capacity',
     branch: 'territory',
     tier: 1,
-    name: 'Stammes-Versammlung',
-    shortEffect: '+5 Mitglieder-Plätze / St.',
-    description: 'Vergrößert das Versammlungslager, damit genügend Stämme für den Hauptstützpunkt (ab 10 Mitgliedern) beitreten können.',
     maxLevel: 5,
     baseXpRequired: 120,
     xpStepMultiplier: 1.5,
     perLevelValue: 5,
-    valueUnit: 'Mitglieder-Plätze',
   },
   {
     id: 'territory_hq',
     branch: 'territory',
     tier: 2,
-    name: 'Allianz-Hauptstützpunkt',
-    shortEffect: 'Schaltet HQ-Bau auf der Karte frei (ab 10 Mitgliedern)',
-    description: 'Erlaubt Anführer (R5) & Vize-Anführer (R4), den Allianz-Hauptstützpunkt auf der Weltkarte zu errichten. Voraussetzung für den Bau: mindestens 10 Allianz-Mitglieder.',
     maxLevel: 1,
     baseXpRequired: 260,
     xpStepMultiplier: 1.5,
     prerequisite: { skillId: 'territory_capacity', minLevel: 1 },
     perLevelValue: 1,
-    valueUnit: 'Hauptstützpunkt',
   },
   {
     id: 'territory_totems',
     branch: 'territory',
     tier: 3,
-    name: 'Allianz-Totempfähle',
-    shortEffect: '+3 Totempfähle (je 25×25 Feld) / St.',
-    description: 'Schaltet baubare Allianz-Totempfähle frei, die vom Hauptstützpunkt aus errichtet werden und jeweils ein 25×25 Allianz-Gebietsfeld erzeugen. Umschlossene Allianz-Sammelstellen sammeln automatisch fürs Allianz-Lager.',
     maxLevel: 5,
     baseXpRequired: 320,
     xpStepMultiplier: 1.65,
     prerequisite: { skillId: 'territory_hq', minLevel: 1 },
     perLevelValue: ALLIANCE_TOTEMS_PER_SKILL_LEVEL,
-    valueUnit: 'Totempfähle (25×25)',
   },
   {
     id: 'territory_deadland',
     branch: 'territory',
     tier: 3,
-    name: 'Totes Land',
-    shortEffect: 'Allianzgebäude im 2. Gebiet (St. 1) und Kampfbereich (St. 2)',
-    description: 'Erforscht, wie sich auf der verbrannten Erde der inneren Gebiete bauen lässt. Stufe 1 erlaubt Hauptstützpunkt und Totempfähle im zweiten Gebiet, Stufe 2 auch im Kampfbereich. Im Vulkan-Bereich bleibt es verboten.',
     maxLevel: 2,
     baseXpRequired: 600,
     xpStepMultiplier: 2,
     prerequisite: { skillId: 'territory_hq', minLevel: 1 },
     perLevelValue: 1,
-    valueUnit: 'Gebietsstufe',
   },
   {
     id: 'territory_ancestors',
     branch: 'territory',
     tier: 4,
-    name: 'Ahnen-Totems',
-    shortEffect: '+2 Totempfähle / St.',
-    description: 'Die Ahnen weisen weitere Plätze für Totempfähle. Jede Stufe erlaubt zwei zusätzliche 25×25-Gebietsfelder.',
     maxLevel: 5,
     baseXpRequired: 420,
     xpStepMultiplier: 1.7,
     prerequisite: { skillId: 'territory_totems', minLevel: 5 },
     perLevelValue: 2,
-    valueUnit: 'Totempfähle (25×25)',
   },
   {
     id: 'territory_fortress',
     branch: 'territory',
     tier: 4,
-    name: 'Basalt-Zitadelle',
-    shortEffect: '+15 % Gebiets-Verteidigung / St.',
-    description: 'Verstärkt den Hauptstützpunkt und alle Totempfahl-Zonen mit einem Basaltwall für alle verbündeten Garnisonen.',
     maxLevel: 3,
     baseXpRequired: 480,
     xpStepMultiplier: 1.75,
     prerequisite: { skillId: 'territory_totems', minLevel: 1 },
     perLevelValue: 15,
-    valueUnit: '% Verteidigung',
   },
 
   // Branch 2: Lager & Wirtschaft
@@ -502,56 +497,40 @@ export const ALLIANCE_SKILLS: AllianceSkillDefinition[] = [
     id: 'territory_warehouse',
     branch: 'economy',
     tier: 1,
-    name: 'Allianz-Lagerhaus',
-    shortEffect: '+20 % Sammelstellen-Ertrag & +3.500 Lager / St.',
-    description: 'Erweitert das gemeinsame Allianz-Lager und erhöht die automatische Sammelgeschwindigkeit aller angeschlossenen Allianz-Sammelstellen.',
     maxLevel: 5,
     baseXpRequired: 120,
     xpStepMultiplier: 1.55,
     perLevelValue: 20,
-    valueUnit: '% Lager-Sammelrate',
   },
   {
     id: 'territory_quarries',
     branch: 'economy',
     tier: 2,
-    name: 'Vulkan-Steinbrüche',
-    shortEffect: '+6 % Holz & Stein / St.',
-    description: 'Erschließt ergiebige Basalt- und Waldflächen im Allianzgebiet für alle Mitglieder.',
     maxLevel: 5,
     baseXpRequired: 180,
     xpStepMultiplier: 1.55,
     prerequisite: { skillId: 'territory_warehouse', minLevel: 1 },
     perLevelValue: 6,
-    valueUnit: '% Holz & Stein',
   },
   {
     id: 'territory_hunting',
     branch: 'economy',
     tier: 3,
-    name: 'Fruchtbare Jagdgründe',
-    shortEffect: '+8 % Fleisch & Fell / St.',
-    description: 'Koordinierte Jagdrouten im Allianzgebiet erhöhen Fleisch- und Fell-Erträge deutlich.',
     maxLevel: 5,
     baseXpRequired: 280,
     xpStepMultiplier: 1.65,
     prerequisite: { skillId: 'territory_quarries', minLevel: 1 },
     perLevelValue: 8,
-    valueUnit: '% Fleisch & Fell',
   },
   {
     id: 'territory_beacon',
     branch: 'economy',
     tier: 4,
-    name: 'Allianz-Signalfeuer',
-    shortEffect: '−10 % Feuerholz-Verbrauch / St.',
-    description: 'Schaltet das gemeinsame Glutfeld im Allianzgebiet frei und senkt den Brennholzbedarf im Sturm.',
     maxLevel: 3,
     baseXpRequired: 440,
     xpStepMultiplier: 1.75,
     prerequisite: { skillId: 'territory_hunting', minLevel: 2 },
     perLevelValue: 10,
-    valueUnit: '% weniger Feuerholz',
   },
 
   // Branch 3: Krieg & Lazarett
@@ -559,91 +538,40 @@ export const ALLIANCE_SKILLS: AllianceSkillDefinition[] = [
     id: 'territory_barracks',
     branch: 'warfare',
     tier: 1,
-    name: 'Gemeinsamer Drillplatz',
-    shortEffect: '+6 % Ausbildung & +4 % Kraft / St.',
-    description: 'Spezialisierte Übungsplätze im Allianzgebiet beschleunigen die Truppenausbildung aller Mitglieder.',
     maxLevel: 5,
     baseXpRequired: 130,
     xpStepMultiplier: 1.55,
     perLevelValue: 6,
-    valueUnit: '% Ausbildungsbonus',
   },
   {
     id: 'territory_infirmary',
     branch: 'warfare',
     tier: 2,
-    name: 'Allianz-Feldlazarett',
-    shortEffect: '+10 % Heiltempo & Kapazität / St.',
-    description: 'Schaltet gemeinsame Kräuterlager im Allianzgebiet frei für schnellere Genesung nach Gefechten.',
     maxLevel: 5,
     baseXpRequired: 240,
     xpStepMultiplier: 1.65,
     prerequisite: { skillId: 'territory_barracks', minLevel: 1 },
     perLevelValue: 10,
-    valueUnit: '% Lazarett-Bonus',
   },
   {
     id: 'territory_volcano',
     branch: 'warfare',
     tier: 3,
-    name: 'Caldera-Kriegsrat',
-    shortEffect: '+10 % Vulkan-Kampfkraft / St.',
-    description: 'Schaltet gemeinsame Belagerungsstrategien für den 4-Wochen-Kampf um die Vulkan-Zitadelle frei.',
     maxLevel: 3,
     baseXpRequired: 460,
     xpStepMultiplier: 1.8,
     prerequisite: { skillId: 'territory_infirmary', minLevel: 2 },
     perLevelValue: 10,
-    valueUnit: '% Vulkan-Kraft',
   },
 ];
+
+export const ALLIANCE_SKILLS: AllianceSkillDefinition[] = SKILL_RULES.map(withTexts);
 
 /** Ohne geerbte Namen: Sonst würde eine Kennung wie "constructor" aus einer Anfrage auch hier etwas finden. */
 export const ALLIANCE_SKILL_MAP: Record<string, AllianceSkillDefinition> = Object.assign(
   Object.create(null),
   Object.fromEntries(ALLIANCE_SKILLS.map((s) => [s.id, s]))
 );
-
-for (const sk of ALLIANCE_SKILLS) {
-  const fallbackName = sk.name;
-  const fallbackShort = sk.shortEffect;
-  const fallbackDesc = sk.description;
-  const fallbackUnit = sk.valueUnit;
-  Object.defineProperties(sk, {
-    name: {
-      enumerable: true,
-      configurable: true,
-      get() {
-        const tr = t(`ali.skill.${sk.id}.name`);
-        return tr && tr !== `ali.skill.${sk.id}.name` ? tr : fallbackName;
-      },
-    },
-    shortEffect: {
-      enumerable: true,
-      configurable: true,
-      get() {
-        const tr = t(`ali.skill.${sk.id}.short`);
-        return tr && tr !== `ali.skill.${sk.id}.short` ? tr : fallbackShort;
-      },
-    },
-    description: {
-      enumerable: true,
-      configurable: true,
-      get() {
-        const tr = t(`ali.skill.${sk.id}.desc`);
-        return tr && tr !== `ali.skill.${sk.id}.desc` ? tr : fallbackDesc;
-      },
-    },
-    valueUnit: {
-      enumerable: true,
-      configurable: true,
-      get() {
-        const tr = t(`ali.skill.${sk.id}.unit`);
-        return tr && tr !== `ali.skill.${sk.id}.unit` ? tr : fallbackUnit;
-      },
-    },
-  });
-}
 
 export const ALLIANCE_BASE_MEMBER_LIMIT = 20;
 export const ALLIANCE_BASE_TERRITORY_RADIUS = 15;
@@ -717,12 +645,18 @@ export interface AllianceTerritoryStats {
   maxTotems: number;
   warehouseCapacity: number;
   allianceNodeYieldBonusPct: number;
+  /** Stärkere Besatzungen in allen Allianz-Bauwerken (Basalt-Zitadelle und Level). */
   defenseBonusPct: number;
   woodStoneBonusPct: number;
   meatFurBonusPct: number;
   firewoodSavePct: number;
   trainingBonusPct: number;
+  /** Mehr Kampfkraft in jedem Kampf (Drillplatz). */
+  troopPowerBonusPct: number;
   healingBonusPct: number;
+  /** Mehr Betten im Krankenzelt (Feldlazarett). */
+  infirmaryBedsBonusPct: number;
+  /** Mehr Kampfkraft an Zitadelle und Dinonestern (Kriegsrat). */
   volcanoPowerBonusPct: number;
 }
 
@@ -756,7 +690,9 @@ export function computeAllianceTerritoryStats(
     meatFurBonusPct: lvl('territory_hunting') * 8,
     firewoodSavePct: lvl('territory_beacon') * 10,
     trainingBonusPct: lvl('territory_barracks') * 6,
+    troopPowerBonusPct: lvl('territory_barracks') * 4,
     healingBonusPct: lvl('territory_infirmary') * 10,
+    infirmaryBedsBonusPct: lvl('territory_infirmary') * 10,
     volcanoPowerBonusPct: lvl('territory_volcano') * 10,
   };
 }

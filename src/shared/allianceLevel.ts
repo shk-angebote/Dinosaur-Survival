@@ -90,8 +90,8 @@ export interface AllianceLevelBonuses {
   warehouseCapacityPct: number;
   /** Zusätzliche Totems (zu den erforschten). */
   extraTotems: number;
-  /** Zusätzliche Gebietsgröße in Feldern. */
-  territoryRadius: number;
+  /** Stärkere Besatzungen in den Allianz-Bauwerken in Prozent. */
+  defensePct: number;
   /** Kleine Boni für alle Mitglieder in Prozent (Holz/Stein, Fleisch/Fell, Truppenausbildung, Heilung). */
   memberBonusPct: number;
 }
@@ -104,7 +104,7 @@ export function allianceLevelBonuses(level: unknown): AllianceLevelBonuses {
     memberSlots: steps * 2, // Level 10: +18
     warehouseCapacityPct: steps * 5, // Level 10: +45 %
     extraTotems: Math.floor(steps / 3), // Level 4: +1, Level 7: +2, Level 10: +3
-    territoryRadius: steps, // Level 10: +9 Felder
+    defensePct: steps, // Level 10: +9 %
     memberBonusPct: steps, // Level 10: +9 %
   };
 }
@@ -117,7 +117,7 @@ export function applyAllianceLevel(stats: AllianceTerritoryStats, level: unknown
     memberLimit: stats.memberLimit + b.memberSlots,
     warehouseCapacity: stats.warehouseCapacity + Math.floor((warehouseBaseCapacity * b.warehouseCapacityPct) / 100),
     maxTotems: stats.totemUnlocked ? stats.maxTotems + b.extraTotems : stats.maxTotems,
-    territoryRadius: stats.territoryRadius + b.territoryRadius,
+    defenseBonusPct: stats.defenseBonusPct + b.defensePct,
     woodStoneBonusPct: stats.woodStoneBonusPct + b.memberBonusPct,
     meatFurBonusPct: stats.meatFurBonusPct + b.memberBonusPct,
     trainingBonusPct: stats.trainingBonusPct + b.memberBonusPct,

@@ -1,5 +1,6 @@
 import { participantReturnAt, settledAtBattle } from '../shared/rallyJoin';
 import { gameNow } from '../game/gameClock';
+import { squadBonusPct } from '../game/rallyView';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import bridge from '../multiplayerBridge';
 import type { RallyReservationResult, RallyTroopSnapshot } from '../game/gameRuntime';
@@ -217,7 +218,7 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
 
       const power = computeRallyTroopPower(params.troops, {
         unitPower: snap.unitPower,
-        bonusPct: snap.vipPowerPct,
+        bonusPct: squadBonusPct(params.target, snap),
         target: params.target,
       });
 
@@ -291,7 +292,7 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
 
       const power = computeRallyTroopPower(params.troops, {
         unitPower: snap.unitPower,
-        bonusPct: snap.vipPowerPct,
+        bonusPct: squadBonusPct(params.rally.target, snap),
         target: params.rally.target,
       });
 

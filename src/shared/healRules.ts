@@ -5,22 +5,22 @@
 import { MAX_LEVEL } from './buildingRules.ts';
 import { researchBonus } from './researchTree.ts';
 
-/** Betten-Kapazität des Krankenzeltes. */
-export function calcInfirmaryCapacity(level: number, completed: readonly string[] = []): number {
+/** Betten-Kapazität des Krankenzeltes. `allianceBedsPct`: Allianz-Bonus in Prozent (höchstens 50). */
+export function calcInfirmaryCapacity(level: number, completed: readonly string[] = [], allianceBedsPct = 0): number {
   const lvl = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Number(level) || 0)));
   if (lvl <= 0) return 0;
   const base = Math.round(300 + (lvl - 1) * 220 + Math.pow(lvl, 1.75) * 55);
-  return Math.round(base * (1 + researchBonus((id) => completed.includes(id)).beds));
+  return Math.round(base * (1 + researchBonus((id) => completed.includes(id)).beds + Math.max(0, Math.min(50, Number(allianceBedsPct) || 0)) / 100));
 }
 
 export const HEAL_COST_PER_UNIT = { meat: 4, wood: 2 } as const;
 
-/** `allianceHealPct`: Allianz-Bonus auf das Heiltempo in Prozent (höchstens 25). */
-export function calcHealing(total: number, infirmaryLevel: number, workers: number, completed: readonly string[] = [], allianceHealPct = 0) {
+/** `allianceHealPct`: Allianz-Bonus auf das Heiltempo in Prozent (höchstens 25). `allianceBedsPct`: auf die Betten. */
+export function calcHealing(total: number, infirmaryLevel: number, workers: number, completed: readonly string[] = [], allianceHealPct = 0, allianceBedsPct = 0) {
   const t = Math.max(0, Math.floor(total));
   const speedMult = 1 + Math.max(0, infirmaryLevel - 1) * 0.1 + Math.max(0, workers || 0) * 0.15 + researchBonus((id) => completed.includes(id)).healSpeed + Math.max(0, Math.min(25, Number(allianceHealPct) || 0)) / 100;
   const cost = { meat: Math.max(0, t * HEAL_COST_PER_UNIT.meat), wood: Math.max(0, t * HEAL_COST_PER_UNIT.wood) };
-  const cap = calcInfirmaryCapacity(infirmaryLevel, completed);
+  const cap = calcInfirmaryCapacity(infirmaryLevel, completed, allianceBedsPct);
   const utilization = cap > 0 ? Math.min(2.5, t / cap) : 1.0;
   const baseSec = t * 35;
   const durationSec = t <= 0 ? 0 : Math.max(65, Math.round((baseSec * (1 + utilization * 1.25)) / speedMult));

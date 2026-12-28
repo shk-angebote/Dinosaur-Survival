@@ -1905,7 +1905,7 @@ async function startServer() {
 
   /** Beitrag eines Spielers zur Besatzung; Kraft und Fähigkeiten kommen aus seinem Buch. */
   function contributionOf(uid: string, name: string, heroIds: string[], heroNames: string[], troops: Squad, fallbackPower: number): VolcanoContribution {
-    return garrisonContribution(worldStore.getEconomyLedger(uid), { uid, name, heroIds, heroNames, troops }, fallbackPower);
+    return garrisonContribution(worldStore.getEconomyLedger(uid), { uid, name, heroIds, heroNames, troops }, fallbackPower, true);
   }
 
   /**
@@ -2191,7 +2191,8 @@ async function startServer() {
     const mine: VolcanoContribution = garrisonContribution(
       attackerLedger,
       { uid: identity.uid, name: tribeName, heroIds, heroNames: heroIds.map((id, i) => heroNames[i] || id), troops },
-      squadPower
+      squadPower,
+      true
     );
     const garrison = garrisonContributions(v);
     const mySide = volcanoSide(identity.uid, tribeName, attackerAlliance);
@@ -4774,7 +4775,7 @@ async function startServer() {
     find: (allianceId, ref) => {
       const al = worldStore.alliances.get(allianceId);
       if (!al) return undefined;
-      const base = { allianceId, allianceName: al.name };
+      const base = { allianceId, allianceName: al.name, defensePct: computeAllianceStatsWithLevel(al.skills, al.ep).defenseBonusPct };
       if (ref.kind === 'totem') {
         const t = al.totems.find((x) => x.totemId === ref.totemId);
         return t ? { ...base, kind: 'totem' as const, totemId: t.totemId, tileX: t.tileX, tileY: t.tileY, owner: t } : undefined;

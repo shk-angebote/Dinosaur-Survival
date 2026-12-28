@@ -237,6 +237,14 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
           <strong className="mono">+{Math.min(ALLIANCE_ECONOMY_BONUS_CAP_PCT, territoryStats.healingBonusPct)} %{territoryStats.healingBonusPct > ALLIANCE_ECONOMY_BONUS_CAP_PCT ? ` (${t('ali.tree.capped')})` : ''}</strong>
         </div>
         <div className="ali-bonus-item">
+          <span>{t('ali.tree.bonusBeds')}</span>
+          <strong className="mono">+{territoryStats.infirmaryBedsBonusPct} %</strong>
+        </div>
+        <div className="ali-bonus-item">
+          <span>{t('ali.tree.bonusPower')}</span>
+          <strong className="mono">+{territoryStats.troopPowerBonusPct} %</strong>
+        </div>
+        <div className="ali-bonus-item">
           <span>{t('ali.tree.bonusDefense')}</span>
           <strong className="mono">+{territoryStats.defenseBonusPct} %</strong>
         </div>

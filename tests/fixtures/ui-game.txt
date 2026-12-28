@@ -121,7 +121,7 @@ Drillplätze, Feldlazarett & Vulkan-Belagerungsboni im Gebiet
 Schaltet HQ-Bau auf der Karte frei (ab 10 Mitgliedern)
 +3 Totempfähle (je 25×25 Feld) / St.
 Totempfähle (25×25)
-+10 % Heiltempo & Kapazität / St.
++10 % Heiltempo & Betten / St.
 Spiel-Runtime noch nicht bereit.
 Ein unerwarteter Fehler ist aufgetreten.
 In der Oberfläche ist ein Fehler aufgetreten. Dein Spielstand bleibt gespeichert.

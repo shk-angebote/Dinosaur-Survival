@@ -65,8 +65,8 @@ test('Allianz-EP: Gutschrift addiert, geht nie unter 0 und nie über die Obergre
 });
 
 test('Level-Boni: Level 1 gibt nichts, Level 10 gibt die Höchstwerte', () => {
-  assert.deepEqual(allianceLevelBonuses(1), { memberSlots: 0, warehouseCapacityPct: 0, extraTotems: 0, territoryRadius: 0, memberBonusPct: 0 });
-  assert.deepEqual(allianceLevelBonuses(10), { memberSlots: 18, warehouseCapacityPct: 45, extraTotems: 3, territoryRadius: 9, memberBonusPct: 9 });
+  assert.deepEqual(allianceLevelBonuses(1), { memberSlots: 0, warehouseCapacityPct: 0, extraTotems: 0, defensePct: 0, memberBonusPct: 0 });
+  assert.deepEqual(allianceLevelBonuses(10), { memberSlots: 18, warehouseCapacityPct: 45, extraTotems: 3, defensePct: 9, memberBonusPct: 9 });
   assert.deepEqual(allianceLevelBonuses(99), allianceLevelBonuses(10));
   assert.deepEqual(allianceLevelBonuses(-3), allianceLevelBonuses(1));
 });
@@ -84,10 +84,10 @@ test('Level auf Forschungswerte legen: addiert, ohne die Eingabe zu verändern',
   assert.equal(out.memberLimit, base.memberLimit + 6);
   assert.equal(out.warehouseCapacity, base.warehouseCapacity + 1_500); // +15 % von 10.000
   assert.equal(out.maxTotems, base.maxTotems + 1);
-  assert.equal(out.territoryRadius, base.territoryRadius + 3);
+  assert.equal(out.defenseBonusPct, base.defenseBonusPct + 3);
   assert.equal(out.woodStoneBonusPct, base.woodStoneBonusPct + 3);
   assert.equal(out.healingBonusPct, base.healingBonusPct + 3);
-  assert.equal(out.defenseBonusPct, base.defenseBonusPct); // andere Werte bleiben gleich
+  assert.equal(out.firewoodSavePct, base.firewoodSavePct); // andere Werte bleiben gleich
 });
 
 test('Level auf Forschungswerte legen: ohne freigeschaltete Totems gibt es auch keine Zusatz-Totems', () => {
