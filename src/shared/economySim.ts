@@ -252,6 +252,16 @@ export function applyOnlineEconomyTick(
   return result;
 }
 
+/** Die Raten, die bei längerer Abwesenheit gebraucht werden. */
+export type OfflineRates = Pick<EconomyRates, 'meatNet' | 'woodNet' | 'stoneNet' | 'furNet' | 'emberDeltaPerMin'>;
+
+/** Mittelwert mehrerer Raten, gewichtet nach der Zeit, die jede gilt. */
+export function blendRates(parts: { rates: OfflineRates; ms: number }[]): OfflineRates {
+  const total = parts.reduce((sum, p) => sum + p.ms, 0);
+  const mean = (key: keyof OfflineRates) => parts.reduce((sum, p) => sum + p.rates[key] * p.ms, 0) / total;
+  return { meatNet: mean('meatNet'), woodNet: mean('woodNet'), stoneNet: mean('stoneNet'), furNet: mean('furNet'), emberDeltaPerMin: mean('emberDeltaPerMin') };
+}
+
 export interface OfflineGained {
   meat: number;
   wood: number;
@@ -263,7 +273,7 @@ export interface OfflineGained {
  * Offline-Nachlauf, Teil 1: Ressourcen über die verstrichene Zeit (mit gleichbleibenden Raten).
  * Gibt die gerundeten Zugewinne zurück.
  */
-export function applyOfflineResources(state: any, rates: EconomyRates, elapsedSec: number): OfflineGained {
+export function applyOfflineResources(state: any, rates: OfflineRates, elapsedSec: number): OfflineGained {
   const mins = elapsedSec / 60;
   const before = { ...state.resources };
 
@@ -285,7 +295,7 @@ export function applyOfflineResources(state: any, rates: EconomyRates, elapsedSe
  */
 export function applyOfflineEmberAndPopulation(
   state: any,
-  rates: EconomyRates,
+  rates: OfflineRates,
   elapsedSec: number,
   popMax: number
 ): number {

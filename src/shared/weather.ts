@@ -44,6 +44,18 @@ function mix(a: number, b: number): number {
   return (x ^ (x >>> 16)) >>> 0;
 }
 
+/** Wie lange (ms) Kälte- und Aschestürme im Zeitraum geherrscht haben. Der Rest war Ruhe oder Vorwarnung, beides ohne Wirkung. */
+export function stormTimeBetween(seedId: string, fromMs: number, toMs: number): Record<WeatherType, number> {
+  const storm: Record<WeatherType, number> = { cold: 0, ash: 0 };
+  for (let t = fromMs; t < toMs; ) {
+    const w = getWeatherAt(seedId, t);
+    const end = Math.min(toMs, w.phaseEndsAt);
+    if (w.phase === 'storm') storm[w.type] += end - t;
+    t = end;
+  }
+  return storm;
+}
+
 export function getWeatherAt(seedId: string, serverTimeMs: number): WeatherAt {
   const seed = hashText(String(seedId));
   const t = Math.floor(serverTimeMs) + (seed % WEATHER_CYCLE_MS);

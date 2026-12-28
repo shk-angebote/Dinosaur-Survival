@@ -10,13 +10,14 @@ import {
   applyOfflineEmberAndPopulation,
   applyOfflineResources,
   applyOnlineEconomyTick,
+  blendRates,
   calcPopMax,
   type EconomyRates,
   type OfflineGained,
 } from './economySim.ts';
-import { getWeatherAt } from './weather.ts';
+import { getWeatherAt, stormTimeBetween, type WeatherPhase, type WeatherType } from './weather.ts';
 
-/** Kurze Zeiträume werden Sekunde für Sekunde gerechnet, längere in einem Schritt mit gleichbleibenden Raten. */
+/** Kurze Zeiträume werden Sekunde für Sekunde gerechnet, längere in einem Schritt mit den mittleren Raten aus Ruhe und Stürmen. */
 export const ONLINE_STEP_SEC = 1;
 export const ONLINE_MAX_GAP_MS = 120_000;
 /** Mehr als 7 Tage Abwesenheit bringen nicht mehr Ertrag. */
@@ -59,8 +60,18 @@ export function advanceEconomy(
     return { mode: 'online', intervalMs: gapMs };
   }
 
+  // Jedes Wetter zählt so lange, wie es in der Zwischenzeit geherrscht hat (nicht das Wetter bei der Rückkehr)
+  const storm = stormTimeBetween(uid, toMs - gapMs, toMs);
+  const during = (phase: WeatherPhase, type: WeatherType, ms: number) => {
+    state.weather = { phase, type, phaseEndsAt: toMs };
+    return { rates: ratesFor(state), ms };
+  };
+  const rates = blendRates([
+    during('calm', 'cold', gapMs - storm.cold - storm.ash),
+    during('storm', 'cold', storm.cold),
+    during('storm', 'ash', storm.ash),
+  ]);
   setWeather(toMs);
-  const rates = ratesFor(state);
   const elapsedSec = gapMs / 1000;
   applyOfflineResources(state, rates, elapsedSec);
   applyOfflineEmberAndPopulation(state, rates, elapsedSec, popMax);

@@ -6,6 +6,7 @@ import {
   WEATHER_STORM_MS,
   WEATHER_WARNING_MS,
   getWeatherAt,
+  stormTimeBetween,
 } from '../src/shared/weather.ts';
 
 const T0 = 1_800_000_000_000;
@@ -96,4 +97,33 @@ test('Wetter: funktioniert auch für sehr alte und sehr neue Zeiten', () => {
     assert.ok(['calm', 'warning', 'storm'].includes(w.phase));
     assert.ok(['cold', 'ash'].includes(w.type));
   }
+});
+
+test('Sturmzeit: zählt je Sturmart, wie lange sie im Zeitraum geherrscht hat', () => {
+  const id = 'guest_sturm';
+  for (const [from, length] of [[T0, 100_000], [T0 + 77_123, 350_000], [T0 + 5.5, 3 * 3_600_000], [T0 + 250_000, WEATHER_CYCLE_MS]]) {
+    const counted = { cold: 0, ash: 0 };
+    for (let t = from; t < from + length; t += 100) {
+      const w = getWeatherAt(id, t);
+      if (w.phase === 'storm') counted[w.type] += 100;
+    }
+    const storm = stormTimeBetween(id, from, from + length);
+    const changes = Math.ceil(length / WEATHER_CYCLE_MS) * 2 + 2;
+    for (const type of ['cold', 'ash'] as const) assert.ok(Math.abs(storm[type] - counted[type]) <= changes * 100, `${type}: ${storm[type]} statt ${counted[type]}`);
+  }
+});
+
+test('Sturmzeit: ein voller Zyklus hat genau einen Sturm, zwei Hälften ergeben das Ganze', () => {
+  const id = 'guest_sturm2';
+  for (let i = 0; i < 40; i++) {
+    const from = T0 + i * 41_000;
+    const whole = stormTimeBetween(id, from, from + WEATHER_CYCLE_MS);
+    assert.equal(Math.round(whole.cold + whole.ash), WEATHER_STORM_MS);
+    const a = stormTimeBetween(id, from, from + 123_456);
+    const b = stormTimeBetween(id, from + 123_456, from + WEATHER_CYCLE_MS);
+    assert.equal(a.cold + b.cold, whole.cold);
+    assert.equal(a.ash + b.ash, whole.ash);
+  }
+  assert.deepEqual(stormTimeBetween(id, T0, T0), { cold: 0, ash: 0 });
+  assert.deepEqual(stormTimeBetween(id, T0, T0 - 5000), { cold: 0, ash: 0 });
 });

@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import { BUILDING_RULES } from '../src/shared/buildingRules.ts';
 import { calculateEconomyRates } from '../src/shared/economySim.ts';
 import { CATCH_UP_MIN_GAP_MS, OFFLINE_CAP_MS, ONLINE_MAX_GAP_MS, catchUpEconomy } from '../src/shared/economyCatchUp.ts';
-import { getWeatherAt } from '../src/shared/weather.ts';
+import { WEATHER_CYCLE_MS, getWeatherAt } from '../src/shared/weather.ts';
 import { reconcileEconomy } from '../src/server/economyAuthority.ts';
 import { NEUTRAL_INPUTS, projectEconomy } from '../src/server/economyShadow.ts';
 
@@ -92,6 +92,52 @@ test('Pause: das Wetter vom Pausenbeginn verfälscht die Rechnung nicht', () => 
   catchUp(s, T0 + 120 * MIN);
   catchUp(calm, T0 + 120 * MIN);
   assert.deepEqual(s.resources, calm.resources);
+});
+
+/** Rechnet die Pause Sekunde für Sekunde mit dem echten Wetter, der Rest des Dorfs bleibt wie beim Weggehen. */
+function bySeconds(s: any, fromMs: number, toMs: number) {
+  const sum = { meat: 0, wood: 0, stone: 0, fur: 0 };
+  for (let t = fromMs; t < toMs; t += 1000) {
+    const r = ratesFor({ ...s, weather: getWeatherAt(UID, t) });
+    for (const k of KEYS) sum[k] += r[`${k}Net` as 'meatNet'] / 60;
+  }
+  return sum;
+}
+
+test('Lange Pause: Jedes Wetter zählt so lange, wie es geherrscht hat, egal bei welchem Wetter man zurückkommt', () => {
+  const calm = { ...browserState(8, 5, 500_000), ember: 60 };
+  const seen = new Set<string>();
+  for (let i = 0; i < 24; i++) {
+    const from = T0 + i * 61_000;
+    for (const gap of [ONLINE_MAX_GAP_MS + 30_000, 7 * MIN, 90 * MIN, 480 * MIN]) {
+      const s = { ...structuredClone(calm), lastTick: from };
+      const expected = bySeconds(s, from, from + gap);
+      catchUp(s, from + gap);
+      const back = getWeatherAt(UID, from + gap);
+      seen.add(back.phase === 'storm' ? back.type : 'ruhig');
+      for (const k of KEYS) {
+        const got = s.resources[k] - 500_000;
+        // Der Vergleich zählt in ganzen Sekunden, ein Wetterwechsel liegt dazwischen: höchstens zwei Sekunden je Wechsel
+        const slack = 0.5 + Math.abs(expected[k]) * 0.004;
+        assert.ok(Math.abs(got - expected[k]) < slack, `${gap / MIN} min ${k}: ${got} statt ${expected[k]}`);
+      }
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['ash', 'cold', 'ruhig'], 'alle Fälle sind vorgekommen');
+});
+
+test('Lange Pause: Wer im Sturm zurückkommt, hat nicht weniger Glut als jemand, der bei Ruhe zurückkommt', () => {
+  let storm = T0;
+  while (getWeatherAt(UID, storm).phase !== 'storm') storm += 1000;
+  const calm = getWeatherAt(UID, storm).phaseEndsAt + 1000;
+  assert.equal(getWeatherAt(UID, calm).phase, 'calm');
+  const back = (at: number) => {
+    const s = { ...browserState(8, 5, 500_000), ember: 60, lastTick: at - 20 * WEATHER_CYCLE_MS };
+    catchUp(s, at);
+    return s;
+  };
+  assert.equal(back(storm).ember, 100);
+  assert.equal(back(calm).ember, 100);
 });
 
 test('Pause: Ein Ausbau, der dabei fertig wird, zählt ab seinem Ende mit, die Stufe liefert weiter der Server', () => {

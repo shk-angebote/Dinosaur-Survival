@@ -2,13 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BUILDING_RULES } from '../src/shared/buildingRules.ts';
 import {
-  applyOfflineEmberAndPopulation,
-  applyOfflineResources,
   applyOnlineEconomyTick,
   calcPopMax,
   calculateEconomyRates,
 } from '../src/shared/economySim.ts';
-import { getWeatherAt } from '../src/shared/weather.ts';
+import { getWeatherAt, stormTimeBetween } from '../src/shared/weather.ts';
 import {
   NEUTRAL_INPUTS,
   SHADOW_OFFLINE_CAP_MS,
@@ -103,16 +101,19 @@ test('Vergleich: kleine Rundungsunterschiede lösen keinen Alarm aus', () => {
   assert.deepEqual(compareShadow(projection, reported).flags, []);
 });
 
-test('Offline-Vorausrechnung (2 Stunden) entspricht den gemeinsamen Offline-Funktionen', () => {
+test('Offline-Vorausrechnung (2 Stunden): Ruhe, Kälte- und Aschesturm zählen nach ihrer Dauer', () => {
   const to = T0 + 2 * 3600 * 1000;
-  const projection = projectEconomy(base(), NEUTRAL_INPUTS, UID, T0, to);
+  // Wenig Glut und niemand am Feuer: Die Glut darf im Test nicht an der Obergrenze landen
+  const start = (): ShadowState => ({ ...base(), ember: 28, buildings: { ...base().buildings, bonfire: { level: 2, workers: 0 } } });
+  const projection = projectEconomy(start(), NEUTRAL_INPUTS, UID, T0, to);
   assert.equal(projection.mode, 'offline');
 
-  const s: any = structuredClone(base());
-  const w = getWeatherAt(UID, to);
-  s.weather = { phase: w.phase, type: w.type, phaseEndsAt: w.phaseEndsAt };
-  const rates = calculateEconomyRates({
-    state: s,
+  // Handgerechnete Kontrolle: Ertrag je Wetter mal Dauer, Glut mit dem Mittelwert über höchstens 12 Minuten
+  const storm = stormTimeBetween(UID, T0, to);
+  assert.ok(storm.cold > 0 && storm.ash > 0);
+  const minutes = { calm: (to - T0 - storm.cold - storm.ash) / 60_000, cold: storm.cold / 60_000, ash: storm.ash / 60_000 };
+  const ratesIn = (weather: 'calm' | 'cold' | 'ash') => calculateEconomyRates({
+    state: { ...start(), weather: { phase: weather === 'calm' ? 'calm' : 'storm', type: weather === 'ash' ? 'ash' : 'cold', phaseEndsAt: 0 } },
     buildingsConfig: BUILDING_RULES,
     hasTech: () => false,
     isOverheatMode: () => false,
@@ -121,10 +122,18 @@ test('Offline-Vorausrechnung (2 Stunden) entspricht den gemeinsamen Offline-Funk
     getVipBonuses: () => ({ resProdPct: 0 }),
     isOwnTribeVolcanoRuler: () => false,
   });
-  applyOfflineResources(s, rates, 7200);
-  applyOfflineEmberAndPopulation(s, rates, 7200, calcPopMax(s));
-  delete s.weather;
-  assert.deepEqual(projection.state, s);
+  const total = (pick: (r: ReturnType<typeof ratesIn>) => number) =>
+    (['calm', 'cold', 'ash'] as const).reduce((sum, w) => sum + pick(ratesIn(w)) * minutes[w], 0);
+  const s = start();
+  const got = projection.state;
+  const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 1e-9 * Math.max(1, Math.abs(b)), `${what}: ${a} statt ${b}`);
+  near(got.resources.meat, Math.max(0, s.resources.meat + total((r) => r.meatNet)), 'Fleisch');
+  near(got.resources.wood, Math.max(0, s.resources.wood + total((r) => r.woodNet)), 'Holz');
+  near(got.resources.stone, s.resources.stone + total((r) => r.stoneNet), 'Stein');
+  near(got.resources.fur, s.resources.fur + total((r) => r.furNet), 'Fell');
+  assert.ok(got.ember > 40 && got.ember < 99, String(got.ember));
+  near(got.ember, Math.min(100, Math.max(28, s.ember + (total((r) => r.emberDeltaPerMin) / 120) * 12)), 'Glut');
+  assert.equal(got.pop.total, Math.min(calcPopMax(s), s.pop.total + Math.floor(7200 / 95)));
 });
 
 test('Offline-Vorausrechnung ist auf 7 Tage begrenzt', () => {
