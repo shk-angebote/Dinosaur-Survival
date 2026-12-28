@@ -10,6 +10,7 @@
     "Balance: Ein Jagdtrupp mit weniger als der halben Kraft des Dinos gewinnt nicht mehr. Bisher siegte selbst ein einzelner Soldat in 8 von 100 Jagden gegen den stärksten Dino und kam immer heil zurück. Das Jagdfenster zeigt dann „Kein Sieg möglich“.",
     "Behoben: Alle 60 Helden-Fähigkeiten tun jetzt, was ihr Text sagt. Sie stärken Helden oder Soldaten, senken Verluste, bringen mehr Beute und Sammelertrag oder verkürzen den Marsch. Bisher gaben sie nur allgemein etwas Kampfkraft.",
     "Behoben: Alle Allianz-Forschungen wirken jetzt wie beschrieben. Basalt-Zitadelle (Bauwerke), Signalfeuer (Feuerholz), Kriegsrat (Vulkan und Nester), Drillplatz (Kampfkraft) und Feldlazarett (Betten) hatten zum Teil keine Wirkung.",
-    "Balance: Der Level-Bonus der Allianz „Felder Gebiet“ ist jetzt ein echter Bonus: +1 % Verteidigung der Allianz-Bauwerke je Level."
+    "Balance: Der Level-Bonus der Allianz „Felder Gebiet“ ist jetzt ein echter Bonus: +1 % Verteidigung der Allianz-Bauwerke je Level.",
+    "Behoben: Sammeltrupps lassen sich wieder zurückrufen. Auf dem Hinweg drehen sie um, wo sie sind, beim Sammeln bringen sie mit, was sie schon haben. Der Rest bleibt in der Sammelstelle, und sie ist sofort frei."
   ]
 }

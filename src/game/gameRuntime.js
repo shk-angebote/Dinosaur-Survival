@@ -8025,6 +8025,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             handleServerGatherContest(march, job);
           }
           march.targetAmount = job.amount;
+          // Auf dem Hinweg umgekehrt: Er läuft von dort heim, wo er war, nicht von der Stelle
+          if (march.phase === 'marching_out' && job.recalled && job.arriveAt < march.phaseEndsAt) turnMarchAround(march, job.arriveAt, getNodePos(march.nodeId));
           if (now < job.arriveAt) {
             march.phase = 'marching_out';
             march.startedAt = job.startedAt;
@@ -9199,36 +9201,39 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
         }
 
-        /** Der Jagdtrupp kehrt ohne Kampf um, wo er gerade ist, und ist um `returnAt` daheim. */
-        function turnHuntAround(march, now, returnAt) {
-          const curDinoPos = getDinoPos(march.dinoId);
+        /** Merkt sich, wo der Trupp auf dem Hinweg gerade umdreht: Von dort läuft er heim. `pos` ist die Lage des Ziels, falls der Marsch sie nicht selbst kennt. */
+        function turnMarchAround(march, now, pos) {
           const frozenWx =
             typeof march.targetWx === 'number' && Number.isFinite(march.targetWx)
               ? march.targetWx
               : typeof march.targetX === 'number'
               ? (march.targetX / 100) * WORLD_GRID_COLS
-              : curDinoPos && typeof curDinoPos.wx === 'number'
-              ? curDinoPos.wx
+              : pos && typeof pos.wx === 'number'
+              ? pos.wx
               : null;
           const frozenWy =
             typeof march.targetWy === 'number' && Number.isFinite(march.targetWy)
               ? march.targetWy
               : typeof march.targetY === 'number'
               ? (march.targetY / 100) * WORLD_GRID_ROWS
-              : curDinoPos && typeof curDinoPos.wy === 'number'
-              ? curDinoPos.wy
+              : pos && typeof pos.wy === 'number'
+              ? pos.wy
               : null;
-          if (frozenWx !== null && frozenWy !== null) {
-            const home = getHomePos();
-            const done = Math.min(1, Math.max(0, (now - march.startedAt) / Math.max(1000, march.phaseEndsAt - march.startedAt)));
-            march.targetWx = frozenWx;
-            march.targetWy = frozenWy;
-            march.returnFromWx = home.wx + (frozenWx - home.wx) * done;
-            march.returnFromWy = home.wy + (frozenWy - home.wy) * done;
-            march.targetX = (frozenWx / WORLD_GRID_COLS) * 100;
-            march.targetY = (frozenWy / WORLD_GRID_ROWS) * 100;
-            march.targetCoordsLocked = true;
-          }
+          if (frozenWx === null || frozenWy === null) return;
+          const home = getHomePos();
+          const done = Math.min(1, Math.max(0, (now - march.startedAt) / Math.max(1000, march.phaseEndsAt - march.startedAt)));
+          march.targetWx = frozenWx;
+          march.targetWy = frozenWy;
+          march.returnFromWx = home.wx + (frozenWx - home.wx) * done;
+          march.returnFromWy = home.wy + (frozenWy - home.wy) * done;
+          march.targetX = (frozenWx / WORLD_GRID_COLS) * 100;
+          march.targetY = (frozenWy / WORLD_GRID_ROWS) * 100;
+          march.targetCoordsLocked = true;
+        }
+
+        /** Der Jagdtrupp kehrt ohne Kampf um, wo er gerade ist, und ist um `returnAt` daheim. */
+        function turnHuntAround(march, now, returnAt) {
+          turnMarchAround(march, now, getDinoPos(march.dinoId));
           march.phase = 'marching_back';
           march.startedAt = now;
           march.phaseEndsAt = returnAt;
@@ -9266,6 +9271,32 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             .finally(() => {
               buildCommandBusy = false;
               recallingHuntId = null;
+            });
+        }
+
+        /** Der Server dreht den Sammeltrupp um. Phase, Menge und Rückkehr folgen danach aus seinem Auftrag (`syncServerGatherMarch`). */
+        function recallServerGather(marchId) {
+          if (buildCommandBusy) return;
+          buildCommandBusy = true;
+          runServerCommand({ type: 'gather_recall', expeditionId: marchId }, (resp) => {
+            if (resp.ok) applyServerEconomy(resp);
+          })
+            .then((resp) => {
+              if (!resp.ok) {
+                SoundFX.play('error');
+                showToast(describeCommandError(resp), 'err');
+                return;
+              }
+              const march = (state.worldMarches || []).find((m) => m.id === marchId);
+              if (march) syncServerGatherMarch(march, gameNow());
+              window.DinoMultiplayer?.completeMarch(marchId); // Andere sehen den ganzen Zug als einen Marsch
+              SoundFX.play('tap');
+              showToast('Sammeltrupp zurückgerufen.', 'info');
+              saveState();
+              renderAll();
+            })
+            .finally(() => {
+              buildCommandBusy = false;
             });
         }
 
@@ -9313,6 +9344,11 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             saveState();
             renderAll();
             if (typeof emitSnapshot === 'function') emitSnapshot();
+            return;
+          }
+
+          if (march.serverGather) {
+            recallServerGather(marchId);
             return;
           }
 

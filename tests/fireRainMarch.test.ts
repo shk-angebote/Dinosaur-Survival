@@ -240,3 +240,15 @@ test('Speichern und Abgleich: Auftrag und Zähler bleiben erhalten, kaputte Zäh
   assert.equal(w.send('a', 'g2', 'm_2').ok, true);
   assert.equal(w.tally('a'), 1);
 });
+
+test('Zurückrufen geht beim Glutbrocken nicht: Seine Beute steht seit dem Losschicken fest, der Brocken bleibt vergeben', () => {
+  const w = world('a');
+  w.send('a', 'g1', 'm_1');
+  const job = structuredClone(w.job('a', 'g1'));
+  for (const now of [T + 10 * SEC, job.arriveAt + 10 * SEC]) {
+    const r = w.cmd('a', { type: 'gather_recall', expeditionId: 'g1' }, now);
+    assert.deepEqual([r.ok, r.code], [false, 'no_recall']);
+  }
+  assert.deepEqual(w.job('a', 'g1'), job);
+  assert.equal(w.rain.chunks[0].takenUntil, job.gatherEndsAt);
+});

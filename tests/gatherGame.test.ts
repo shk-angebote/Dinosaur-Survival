@@ -1,0 +1,172 @@
+/** Sammeln im Spiel: Losschicken, Zurückrufen und Heimkehr. Die Funktionen aus src/game/gameRuntime.js sprechen hier mit dem echten Server-Buch. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { sanitizeDinoWorld } from '../src/server/dinoWorld.ts';
+import { reconcileEconomy } from '../src/server/economyAuthority.ts';
+import { executeEconomyCommand } from '../src/server/economyCommands.ts';
+import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
+import { resolveNodeArrivals } from '../src/server/nodeArrivals.ts';
+import { sanitizeNodeWorld } from '../src/server/nodeWorld.ts';
+import type { EconomyLedgerDTO, GatherJobDTO } from '../src/shared/apiTypes.ts';
+import { isFireChunkId } from '../src/shared/fireRain.ts';
+import { fn, line } from './fixtures/gameRuntime.ts';
+
+const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
+const UID = 'guest_gather1';
+const SEC = 1000;
+const TRAVEL = 60 * SEC;
+const NODE = 'stone_se';
+
+const FUNCTIONS = [
+  'launchWorldGatherManaged', 'recallWorldMarch', 'turnMarchAround', 'recallServerGather', 'syncServerGatherMarch', 'collectServerGather', 'mirrorWorld', 'processWorldMapTick',
+];
+const CODE = `
+  let buildCommandBusy = false;
+  let recallingHuntId = null;
+  ${line('let gatherCollectBusy = ')}
+  ${FUNCTIONS.map(fn).join('')}
+  return { ${FUNCTIONS.join(', ')} };`;
+
+/** Ein Spieler mit 60 Schleuderern, Dorf bei [600, 600], und eine Steinstelle mit 340 Vorrat. */
+function play() {
+  const clock = { now: T0 };
+  const nodes = sanitizeNodeWorld(undefined);
+  const sent: string[] = [];
+  const ended: string[] = [];
+  const waiting: (() => void)[] = [];
+  const net = { slow: false, lost: false };
+  const state: any = {
+    resources: { meat: 1000, wood: 1000, stone: 1000, fur: 1000 }, ember: 80, morale: 100,
+    pop: { total: 10, growthProgress: 0, injured: 0, injuryHealsAt: 0 },
+    buildings: { bonfire: { level: 5, workers: 0 } }, economyInputs: structuredClone(NEUTRAL_INPUTS),
+    sapphires: 10, inventory: {}, vipPoints: 0, heroes: {},
+    troopTiers: { slinger: { 1: 60 }, clubman: {}, dinorider: {} },
+    stamina: 100, staminaRegenAt: T0, marketClaimAt: 0, worldMarches: [],
+  };
+  let ledger: EconomyLedgerDTO | undefined;
+  const settle = () => resolveNodeArrivals(nodes, clock.now, [], () => 0.5, { get: () => ledger, put: (_uid, next) => { ledger = next; } });
+  const sync = () => {
+    const r: any = reconcileEconomy(ledger, structuredClone(state), [], UID, clock.now, { authoritative: true });
+    assert.ok(r.ok);
+    ledger = r.ledger;
+    settle();
+    game.mirrorWorld({ world: structuredClone(ledger!.world) });
+  };
+  const nothing = () => {};
+  const info = { id: NODE, name: 'Steinbruch', resource: 'stone', level: 1, capacity: 340 };
+  const env: Record<string, unknown> = {
+    state, gameNow: () => clock.now, isServerManaged: () => true, isFireChunkId,
+    // Der Server entscheidet sofort; bei langsamer Leitung kommt nur die Antwort später an
+    runServerCommand: (command: any, onResponse: (resp: any) => void) => new Promise((resolve) => {
+      sent.push(command.type);
+      settle();
+      const r = executeEconomyCommand(ledger!, UID, command.type === 'gather_start' ? { ...command, travelSec: TRAVEL / SEC } : command, {}, clock.now, sanitizeDinoWorld(undefined, T0), nodes);
+      ledger = r.ledger;
+      const reply: any = net.lost ? { ok: false, backendUnavailable: true } : structuredClone(r.response);
+      const answer = () => { onResponse?.(reply); resolve(reply); };
+      if (net.slow) waiting.push(answer);
+      else answer();
+    }),
+    window: { DinoMultiplayer: { broadcastMarch: nothing, completeMarch: (id: string) => void ended.push(id) } },
+    requestServerSyncSoon: () => sync(), applyServerEconomy: (resp: any) => game.mirrorWorld(resp), syncDelveMarches: (marches: unknown) => marches,
+    addInventoryItem: (id: string, n: number, reason: unknown) => {
+      assert.equal(reason, false, 'gebucht hat schon der Server');
+      state.inventory[id] = (state.inventory[id] ?? 0) + n;
+    },
+    getNodePos: (id: string) => ({ xPct: nodes[id].xPct, yPct: nodes[id].yPct, wx: nodes[id].xPct * 12, wy: nodes[id].yPct * 12 }),
+    getWorldNodeInfo: () => info, getWorldNodeState: () => nodes[NODE], getHomePos: () => ({ xPct: 50, yPct: 50, wx: 600, wy: 600 }),
+    relocateWorldNode: () => assert.fail('das macht der Server'), creditResources: () => assert.fail('das macht der Server'),
+    handleServerGatherContest: () => assert.fail('hier kämpft niemand'), pumpHuntCollects: nothing,
+    saveState: nothing, renderAll: nothing, closeSheet: nothing, showToast: nothing, showFogNotice: nothing, SoundFX: { play: nothing },
+    describeCommandError: () => '', fireLootList: () => [], getInventoryItemDisplayName: String, pendingNotices: [],
+    RESOURCE_LABELS: {}, WORLD_NODES: [], WORLD_DINOS: [], WORLD_GRID_COLS: 1200, WORLD_GRID_ROWS: 1200,
+  };
+  const game: any = new Function(...Object.keys(env), CODE)(...Object.values(env));
+  const settled = () => new Promise((done) => setImmediate(done));
+  sync();
+  return {
+    state, sent, ended, net, clock, sync, node: nodes[NODE],
+    march: () => state.worldMarches[0],
+    job: () => ledger!.world!.gathers![0] as GatherJobDTO | undefined,
+    launch: async () => {
+      game.launchWorldGatherManaged(info, { xPct: nodes[NODE].xPct, yPct: nodes[NODE].yPct }, TRAVEL / SEC, 100, [], { slinger: 60, clubman: 0, dinorider: 0 }, 60, null);
+      await settled();
+      assert.equal(state.worldMarches.length, 1);
+    },
+    recall: async (nowMs: number) => { clock.now = nowMs; game.recallWorldMarch(state.worldMarches[0].id); await settled(); },
+    tick: async (nowMs: number) => { clock.now = nowMs; game.processWorldMapTick(nowMs); await settled(); },
+    answer: async () => { waiting.splice(0).forEach((f) => f()); await settled(); },
+  };
+}
+
+test('Auf dem Hinweg zurückgerufen: Der Trupp dreht um, wo er ist, und läuft wirklich nach Hause', async () => {
+  const p = play();
+  await p.launch();
+  await p.recall(T0 + 15 * SEC);
+  const { id, phase, startedAt, phaseEndsAt, carriedAmount, returnFromWx, returnFromWy } = p.march();
+  assert.deepEqual([phase, startedAt, phaseEndsAt, carriedAmount], ['marching_back', T0 + 15 * SEC, T0 + 30 * SEC, 0]);
+  const quarter = (to: number) => 600 + (to * 12 - 600) / 4;
+  assert.deepEqual([returnFromWx, returnFromWy], [quarter(p.node.xPct), quarter(p.node.yPct)], 'nach einem Viertel des Wegs');
+  assert.deepEqual([p.ended, p.node.pending], [[id], undefined], 'für andere ist der Marsch weg');
+  // Früher lief er nach einer Sekunde wieder zur Stelle
+  await p.tick(T0 + 16 * SEC);
+  p.sync();
+  await p.tick(T0 + 30 * SEC - 1);
+  assert.deepEqual([p.march().phase, p.march().phaseEndsAt, p.march().returnFromWx], ['marching_back', T0 + 30 * SEC, returnFromWx]);
+  await p.tick(T0 + 30 * SEC);
+  assert.deepEqual([p.state.worldMarches, p.job(), p.state.inventory], [[], undefined, {}]);
+  assert.equal(p.state.resources.stone, 1000);
+  assert.deepEqual(p.sent, ['gather_start', 'gather_recall', 'gather_collect']);
+});
+
+test('Beim Sammeln zurückgerufen: Er kommt von der Stelle mit dem zurück, was er schon hat', async () => {
+  const p = play();
+  await p.launch();
+  await p.tick(T0 + TRAVEL);
+  await p.tick(T0 + TRAVEL + SEC);
+  assert.deepEqual([p.march().phase, p.march().targetAmount], ['gathering', 340]);
+  const half = p.march().startedAt + (p.march().phaseEndsAt - p.march().startedAt) / 2;
+  await p.recall(half);
+  const { phase, startedAt, phaseEndsAt, carriedAmount, returnFromWx } = p.march();
+  assert.deepEqual([phase, startedAt, phaseEndsAt, carriedAmount, returnFromWx], ['marching_back', half, half + TRAVEL, 170, undefined]);
+  assert.deepEqual([p.node.remaining, p.node.holder], [170, undefined]);
+  await p.tick(half + TRAVEL);
+  assert.deepEqual([p.state.worldMarches, p.state.resources.stone], [[], 1170]);
+});
+
+test('Langsame Leitung: Ein zweiter Tipp schickt keinen zweiten Befehl, und bis zur Antwort läuft der Marsch weiter', async () => {
+  const p = play();
+  await p.launch();
+  p.net.slow = true;
+  await p.recall(T0 + 10 * SEC);
+  await p.recall(T0 + 11 * SEC);
+  await p.tick(T0 + 12 * SEC);
+  assert.deepEqual([p.sent, p.march().phase], [['gather_start', 'gather_recall'], 'marching_out']);
+  await p.answer();
+  assert.deepEqual([p.march().phase, p.march().phaseEndsAt], ['marching_back', T0 + 20 * SEC]);
+});
+
+test('Antwort verloren: Beim nächsten Abgleich kehrt der Trupp auch im Browser um', async () => {
+  const p = play();
+  await p.launch();
+  p.net.lost = true;
+  await p.recall(T0 + 15 * SEC);
+  assert.equal(p.march().phase, 'marching_out');
+  p.clock.now = T0 + 20 * SEC;
+  p.sync();
+  await p.tick(T0 + 20 * SEC);
+  assert.deepEqual([p.march().phase, p.march().phaseEndsAt], ['marching_back', T0 + 30 * SEC]);
+  assert.equal(p.march().returnFromWx, 600 + (p.node.xPct * 12 - 600) / 4);
+});
+
+test('Nicht zurückgerufen: Der Trupp kommt an, sammelt alles und läuft von der Stelle heim', async () => {
+  const p = play();
+  await p.launch();
+  await p.tick(T0 + TRAVEL);
+  await p.tick(T0 + TRAVEL + SEC);
+  const end = p.march().phaseEndsAt;
+  await p.tick(end);
+  assert.deepEqual([p.march().phase, p.march().carriedAmount, p.march().returnFromWx, p.march().phaseEndsAt], ['marching_back', 340, undefined, end + TRAVEL]);
+  await p.tick(end + TRAVEL);
+  assert.deepEqual([p.state.worldMarches, p.state.resources.stone, p.sent], [[], 1340, ['gather_start', 'gather_collect']]);
+});

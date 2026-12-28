@@ -70,6 +70,7 @@ import { collectGather, startGather, type Reservation } from './economyGather.ts
 import { startFireChunk, type FireRainState } from './fireRain.ts';
 import { collectDelve, startDelve, type CaveAccess } from './economyCaves.ts';
 import { isFireChunkId } from '../shared/fireRain.ts';
+import { recallGather } from './nodeArrivals.ts';
 import type { NodeWorld } from './nodeWorld.ts';
 import { releaseDino, type DinoWorld } from './dinoWorld.ts';
 import { claimMarketStamina } from '../shared/huntRules.ts';
@@ -404,7 +405,7 @@ function countWeekly(result: CommandResult, command: EconomyCommandRequest, nowM
   let amount = 1;
   if (command.type === 'build_start') goal = 'builds';
   else if (command.type === 'hunt_collect' && response.huntCollected?.victory) goal = 'hunts';
-  else if (command.type === 'gather_collect') goal = 'gathers';
+  else if (command.type === 'gather_collect' && !response.gatherCollected?.recalled) goal = 'gathers';
   else if (command.type === 'expedition_collect') goal = 'expeditions';
   else if (command.type === 'troop_train') {
     goal = 'troops';
@@ -1292,6 +1293,12 @@ function runEconomyCommand(
     return { ledger, response: snapshot(ledger, completed, nowMs) };
   }
 
+  if (command.type === 'gather_recall') {
+    const r = recallGather(ledger, nodes, uid, command.expeditionId, nowMs);
+    if (!r.ok) return reject(ledger, completed, nowMs, r.code, r.error);
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
   if (command.type === 'gather_collect') {
     const r = collectGather(ledger, command.expeditionId, nowMs);
     if (!r.ok) return reject(ledger, completed, nowMs, r.code, r.error);
@@ -1299,7 +1306,7 @@ function runEconomyCommand(
       ledger,
       response: {
         ...snapshot(ledger, completed, nowMs),
-        gatherCollected: { id: r.job.id, resource: r.job.resource, amount: r.job.amount, items: { ...r.job.items }, xp: r.job.xp },
+        gatherCollected: { id: r.job.id, resource: r.job.resource, amount: r.job.amount, items: { ...r.job.items }, xp: r.job.xp, ...(r.job.recalled ? { recalled: true } : {}) },
       },
     };
   }

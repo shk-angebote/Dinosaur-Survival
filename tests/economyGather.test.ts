@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { executeEconomyCommand } from '../src/server/economyCommands.ts';
-import { reconcileEconomy } from '../src/server/economyAuthority.ts';
+import { reconcileEconomy, sanitizeLedger } from '../src/server/economyAuthority.ts';
 import { sanitizeNodeWorld, settleNodes } from '../src/server/nodeWorld.ts';
 import { resolveNodeArrivals } from '../src/server/nodeArrivals.ts';
 import { sanitizeDinoWorld } from '../src/server/dinoWorld.ts';
@@ -340,4 +341,92 @@ test('Feuerring: Kommt es erst bei der Ankunft zum Kampf, erlischt der Ring des 
   assert.equal(w.books.get('b')!.shieldUntil, 0);
   assert.equal(w.books.get('b')!.shieldLockUntil, T0 + 1000 + 120_000 + 30 * 60_000);
   assert.equal(w.books.get('a')!.shieldLockUntil, undefined, 'der Verteidiger verliert nichts');
+});
+
+// ---- Rückruf (Befehl gather_recall) ----
+const recall = (id = 'g1') => ({ type: 'gather_recall', expeditionId: id });
+const collect = (id = 'g1') => ({ type: 'gather_collect', expeditionId: id });
+
+test('Rückruf auf dem Hinweg: Der Trupp dreht um, wo er ist, und an der Stelle ändert sich nichts', () => {
+  const w = world('a');
+  w.cmd('a', start({ itemIds: ['zara'], huntTroops: { slinger: 100 } }));
+  const t = T0 + 1000 + 20_000;
+  assert.equal(w.cmd('a', recall(), t).ok, true);
+  const { arriveAt, gatherEndsAt, returnAt, resolved, amount, items, xp } = w.job('a', 'g1');
+  assert.deepEqual([arriveAt, gatherEndsAt, returnAt, resolved, amount, items, xp], [t, t, t + 20_000, true, 0, {}, 0]);
+  assert.deepEqual([w.nodes.wood_south.pending, w.nodes.wood_south.holder, w.nodes.wood_south.remaining], [undefined, undefined, 75]);
+  assert.deepEqual(w.settle(T0 + 1000 + 60_000), [], 'auch zur geplanten Ankunft passiert dort nichts');
+  assert.equal(w.cmd('a', collect(), t + 19_999).code, 'not_ready');
+  const back = w.cmd('a', collect(), t + 20_000);
+  assert.deepEqual([back.ok, back.gatherCollected.amount, back.gatherCollected.items, back.gatherCollected.xp], [true, 0, {}, 0]);
+  assert.equal(w.books.get('a')!.weekly, undefined, 'zählt nicht als Sammelauftrag der Woche');
+  assert.equal(w.cmd('a', start({ expeditionId: 'g2', itemIds: ['zara'], huntTroops: { slinger: 100 } }), t + 20_000).ok, true, 'alle sind gleich wieder einsatzbereit');
+});
+
+test('Rückruf gleich nach dem Losschicken: Der Heimweg dauert mindestens anderthalb Sekunden', () => {
+  const w = world('a');
+  w.cmd('a', start());
+  w.cmd('a', recall(), T0 + 1100);
+  assert.equal(w.job('a', 'g1').returnAt, T0 + 1100 + 1500);
+});
+
+test('Rückruf beim Sammeln: Er bringt mit, was er schon hat, der Rest gehört wieder der Stelle, und sie ist frei', () => {
+  const w = world('a', 'b');
+  w.books.get('a')!.heroes!.krag = { unlocked: true, level: 1, stars: 1, skills: { pvp: [1, 1, 1], pve: [1, 1, 6] } } as never;
+  w.cmd('a', start({ targetId: 'stone_se', itemIds: ['krag'], huntTroops: { slinger: 60 } }));
+  w.settle(T0 + 1000 + 60_000);
+  const before = { ...w.job('a', 'g1') };
+  assert.deepEqual([before.amount, w.nodes.stone_se.remaining], [449, 0], '340 aus der Stelle, dazu 32 % von Krag');
+  const half = before.arriveAt + (before.gatherEndsAt - before.arriveAt) / 2;
+  assert.equal(w.cmd('a', recall(), half).ok, true);
+  const job = w.job('a', 'g1');
+  assert.deepEqual([job.amount, job.gatherEndsAt, job.returnAt], [Math.round(170 * 1.32), half, half + 60_000]);
+  assert.deepEqual([job.items, job.xp], [{}, Math.floor(before.xp / 2)], 'Knochen gibt es nur für einen vollen Sammelzug');
+  assert.deepEqual([w.nodes.stone_se.remaining, w.nodes.stone_se.holder, w.nodes.stone_se.relocateAt], [170, undefined, undefined]);
+  // Die Stelle bleibt, wo sie ist, und der nächste Trupp findet sie frei
+  w.settle(before.gatherEndsAt + 1);
+  assert.equal(w.nodes.stone_se.spawnVersion, 0);
+  w.cmd('b', start({ expeditionId: 'gb', targetId: 'stone_se', huntTroops: { slinger: 5 } }), half + 1000);
+  w.settle(half + 61_000);
+  assert.deepEqual([w.job('b', 'gb').contest, w.job('b', 'gb').amount], [undefined, 60]);
+  const stone = w.books.get('a')!.resources.stone;
+  const back = w.cmd('a', collect(), job.returnAt);
+  assert.equal(back.gatherCollected.amount, 224);
+  assert.ok(Math.abs(w.books.get('a')!.resources.stone - stone - 224) < 1);
+  assert.equal(w.books.get('a')!.weekly, undefined, 'ein abgebrochener Sammelzug zählt nicht für die Woche');
+});
+
+test('Rückruf: nach dem Sammeln, beim zweiten Mal und bei fremden Trupps geht es nicht mehr', () => {
+  const w = world('a', 'b');
+  w.cmd('a', start({ targetId: 'stone_se' }));
+  w.settle(T0 + 1000 + 60_000);
+  const job = structuredClone(w.job('a', 'g1'));
+  assert.equal(w.cmd('b', recall(), job.arriveAt + 1000).code, 'no_gather', 'ein fremder Trupp');
+  assert.equal(w.cmd('a', recall('gibt_es_nicht'), job.arriveAt + 1000).code, 'no_gather');
+  assert.equal(w.cmd('a', recall(), job.gatherEndsAt).code, 'too_late');
+  assert.deepEqual(w.job('a', 'g1'), job, 'der Sammelzug läuft unverändert weiter');
+  w.cmd('a', start({ expeditionId: 'g2' }), job.gatherEndsAt);
+  w.cmd('a', recall('g2'), job.gatherEndsAt + 5000);
+  const turned = structuredClone(w.job('a', 'g2'));
+  assert.equal(w.cmd('a', recall('g2'), job.gatherEndsAt + 6000).code, 'too_late');
+  assert.deepEqual(w.job('a', 'g2'), turned);
+});
+
+test('Rückruf: Der Stand übersteht das Speichern, und ein voller Sammelzug zählt weiter für die Woche', () => {
+  const w = world('a');
+  w.cmd('a', start());
+  w.cmd('a', recall(), T0 + 5000);
+  const saved = sanitizeLedger(JSON.parse(JSON.stringify(w.books.get('a'))))!;
+  assert.deepEqual(saved.world!.gathers, w.books.get('a')!.world!.gathers);
+  const v = world('a');
+  v.cmd('a', start());
+  v.settle(T0 + 1000 + 60_000);
+  v.cmd('a', collect(), v.job('a', 'g1').returnAt);
+  assert.equal(v.books.get('a')!.weekly!.counts.gathers, 1);
+});
+
+test('server.ts: Der Rückruf ist als Befehl freigeschaltet, und alle erfahren, dass die Stelle wieder frei ist', () => {
+  const server = readFileSync(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(server, /const COMMAND_TYPES = \[[^\]]*'gather_recall',/);
+  assert.match(server, /type === 'gather_recall' \? result\.ledger\.world\?\.gathers[\s\S]{0,420}?nodeToSpawn\(x\) \}\);\s+syncNodeOccupant\(x, Date\.now\(\)\);/);
 });

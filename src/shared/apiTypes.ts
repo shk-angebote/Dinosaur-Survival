@@ -105,6 +105,8 @@ export interface GatherJobDTO {
   nodeVersion: number;
   /** false, solange der Trupp noch unterwegs zur Stelle ist: Menge und Zeiten stehen erst nach der Ankunft fest. */
   resolved: boolean;
+  /** Vom Spieler zurückgerufen: Der Zug zählt nicht für das Wochenziel „Sammeln“. */
+  recalled?: boolean;
   /** Kampf um die Stelle (als Angreifer oder vertriebener Besetzer), vom Server entschieden. */
   contest?: { role: 'attacker' | 'defender'; won: boolean; ownPower: number; otherPower: number; ownLossRate: number; otherUid: string; at: number };
 }
@@ -461,6 +463,7 @@ export type EconomyCommandType =
   | 'stamina_claim'
   | 'weekly_claim'
   | 'gather_start'
+  | 'gather_recall'
   | 'gather_collect'
   | 'cave_free_bone'
   | 'cave_summon'
@@ -608,7 +611,7 @@ export interface EconomyCommandResponse {
   /** gather_collect: gutgeschriebener Ertrag. */
   /** Nur weekly_claim: abgeholte Wochen-Belohnung. */
   weeklyClaimed?: { tier: number; reward: { resources: Record<ResourceKey, number>; sapphires: number; items: Record<string, number> } };
-  gatherCollected?: { id: string; resource: ResourceKey; amount: number; items: Record<string, number>; xp: number };
+  gatherCollected?: { id: string; resource: ResourceKey; amount: number; items: Record<string, number>; xp: number; recalled?: boolean };
   /** delve_collect: der heimgekehrte Zug mit der gutgeschriebenen Beute. */
   delveCollected?: DelveJobDTO & { items: Record<string, number> };
   /** stamina_claim: gewonnene Ausdauer. */

@@ -1,5 +1,5 @@
 /**
- * Ankunft von Sammeltrupps an der Stelle (Aufgabe 10, Etappe D3). Läuft auf dem Server, sobald die Ankunftszeit erreicht ist.
+ * Ankunft und Rückruf von Sammeltrupps (Aufgabe 10, Etappe D3). Die Ankunft läuft auf dem Server, sobald ihre Zeit erreicht ist.
  *
  * - Ein Trupp pro Stelle: Wer zuerst ankommt und eine freie Stelle vorfindet, besetzt sie und reserviert seine Menge.
  * - Kommt ein Trupp bei einer besetzten Stelle an, kämpft er. Kampfkraft aus dem Buch (zum Start berechnet), Glücksfaktor ±12 %.
@@ -8,6 +8,7 @@
  */
 import type { SpawnAllowed } from '../shared/worldDinos.ts';
 import { homeTravelSec, skillResourceBonus } from '../shared/heroSkills.ts';
+import { isFireChunkId } from '../shared/fireRain.ts';
 import { dropShieldForAttack } from '../shared/shieldRules.ts';
 import type { EconomyLedgerDTO, GatherJobDTO } from '../shared/apiTypes.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
@@ -56,6 +57,25 @@ function occupy(node: WorldNodeDTO, nodes: NodeWorld, ledger: EconomyLedgerDTO, 
   node.holder = { uid: '', marchId: job.id, arriveAt: atMs, gatherEndsAt };
 }
 
+/**
+ * Das Sammeln endet vorzeitig: Der Trupp behält, was er schon hat, der Rest gehört wieder der Stelle, und sie ist frei.
+ * Gibt zurück, welcher Anteil der Arbeit geschafft war.
+ */
+function breakOff(node: WorldNodeDTO | undefined, nodes: NodeWorld | undefined, ledger: EconomyLedgerDTO, job: GatherJobDTO, atMs: number, maxShare = 1): number {
+  const share = Math.max(0, Math.min(maxShare, (atMs - job.arriveAt) / Math.max(1000, job.gatherEndsAt - job.arriveAt)));
+  const factor = yieldFactor(ledger, job);
+  const reserved = Math.round(job.amount / factor);
+  const collected = Math.floor(reserved * share);
+  if (node && nodes) {
+    giveBackToNode(nodes, node.id, reserved - collected);
+    delete node.holder;
+  }
+  job.amount = Math.round(collected * factor);
+  job.gatherEndsAt = atMs;
+  job.returnAt = atMs + homeMs(ledger, job);
+  return share;
+}
+
 /** Kampf um die Stelle. Gibt zurück, ob der Angreifer gewonnen hat. */
 function contest(
   node: WorldNodeDTO, nodes: NodeWorld, atMs: number, rand: () => number,
@@ -78,19 +98,40 @@ function contest(
     sendHomeEmpty(atk.ledger, atk.job, atMs);
     return false;
   }
-  // Besetzer vertrieben: behält den Fortschritt, der Rest geht zurück in den Vorrat
-  const span = Math.max(1000, def.job.gatherEndsAt - def.job.arriveAt);
-  const progress = Math.max(0, Math.min(0.95, (atMs - def.job.arriveAt) / span));
-  const factor = yieldFactor(def.ledger, def.job);
-  const reserved = Math.round(def.job.amount / factor);
-  const collected = Math.floor(reserved * progress);
-  giveBackToNode(nodes, node.id, reserved - collected);
-  def.job.amount = Math.round(collected * factor);
-  if (collected <= 0) { def.job.items = {}; def.job.xp = 0; }
-  def.job.gatherEndsAt = atMs;
-  def.job.returnAt = atMs + homeMs(def.ledger, def.job);
-  delete node.holder;
+  breakOff(node, nodes, def.ledger, def.job, atMs, 0.95);
+  if (def.job.amount <= 0) { def.job.items = {}; def.job.xp = 0; }
   return true;
+}
+
+/**
+ * Rückruf durch den Spieler. Auf dem Hinweg dreht der Trupp um, wo er ist. Beim Sammeln bringt er mit, was er schon hat.
+ * Knochen gibt es nur für einen vollen Sammelzug: Sonst ließen sie sich mit lauter kurzen Zügen holen.
+ */
+export function recallGather(
+  ledger: EconomyLedgerDTO, nodes: NodeWorld | undefined, uid: string, marchId: string | undefined, nowMs: number
+): { ok: true; job: GatherJobDTO } | { ok: false; code: string; error: string } {
+  const job = marchId ? findJob(ledger, marchId) : undefined;
+  if (!job) return { ok: false, code: 'no_gather', error: 'Sammeltrupp nicht gefunden.' };
+  if (isFireChunkId(job.nodeId)) return { ok: false, code: 'no_recall', error: 'Von einem Glutbrocken lässt sich kein Trupp zurückrufen.' };
+  const node = nodes?.[job.nodeId];
+  if (!job.resolved) {
+    if (node?.pending) {
+      node.pending = node.pending.filter((c) => !(c.uid === uid && c.marchId === job.id));
+      if (node.pending.length === 0) delete node.pending;
+    }
+    job.xp = 0;
+    job.arriveAt = nowMs;
+    job.gatherEndsAt = nowMs;
+    job.returnAt = nowMs + Math.max(1500, nowMs - job.startedAt);
+    job.resolved = true;
+  } else {
+    if (nowMs >= job.gatherEndsAt) return { ok: false, code: 'too_late', error: 'Dieser Sammeltrupp lässt sich nicht mehr zurückrufen.' };
+    const mine = node?.spawnVersion === job.nodeVersion && node.holder?.uid === uid && node.holder.marchId === job.id;
+    job.xp = Math.floor(job.xp * breakOff(mine ? node : undefined, nodes, ledger, job, nowMs));
+  }
+  job.items = {};
+  job.recalled = true;
+  return { ok: true, job };
 }
 
 /**

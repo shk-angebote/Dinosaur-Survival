@@ -19,7 +19,7 @@ const TROOPS = ['slinger', 'clubman', 'dinorider'] as const;
 const each = (value: (tk: string) => unknown) => Object.fromEntries(TROOPS.map((tk) => [tk, value(tk)]));
 
 const FUNCTIONS = [
-  'launchDinoHuntManaged', 'recallWorldMarch', 'turnHuntAround', 'recallServerHunt', 'processWorldMapTick', 'resolveDinoHuntCombat',
+  'launchDinoHuntManaged', 'recallWorldMarch', 'turnMarchAround', 'turnHuntAround', 'recallServerHunt', 'processWorldMapTick', 'resolveDinoHuntCombat',
   'buildDinoBattleLog', 'getBattleLogById', 'pumpHuntCollects', 'ensureTroopTiers', 'applyTroopCorrections', 'applyServerCasualties',
 ];
 const CODE = `

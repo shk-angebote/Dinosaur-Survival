@@ -1087,6 +1087,7 @@ async function startServer() {
         'stamina_claim',
         'weekly_claim',
         'gather_start',
+        'gather_recall',
         'gather_collect',
         'delve_start',
         'delve_collect',
@@ -1205,11 +1206,13 @@ async function startServer() {
           broadcast({ type: 'world:spawn_update', payload: dinoToSpawn(d) });
         }
       }
-      if (type === 'gather_start' && result.response.ok && typeof body.targetId === 'string') {
-        const x = worldStore.nodeWorld[body.targetId.slice(0, 40)];
+      const gatheredNode = type === 'gather_start' ? body.targetId : type === 'gather_recall' ? result.ledger.world?.gathers?.find((g) => g.id === body.expeditionId)?.nodeId : undefined;
+      if (result.response.ok && typeof gatheredNode === 'string') {
+        const x = worldStore.nodeWorld[gatheredNode.slice(0, 40)];
         if (x) {
           worldStore.schedulePersist();
           broadcast({ type: 'world:spawn_update', payload: nodeToSpawn(x) });
+          syncNodeOccupant(x, Date.now());
         }
       }
       // Glutbrocken: Alle sehen, dass er vergeben ist und wie lange noch
