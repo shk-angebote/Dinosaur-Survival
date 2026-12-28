@@ -9,7 +9,11 @@ import { resolveNodeArrivals } from '../src/server/nodeArrivals.ts';
 import { sanitizeNodeWorld } from '../src/server/nodeWorld.ts';
 import type { EconomyLedgerDTO, GatherJobDTO } from '../src/shared/apiTypes.ts';
 import { isFireChunkId } from '../src/shared/fireRain.ts';
-import { fn, line } from './fixtures/gameRuntime.ts';
+import { gatherYieldBonus } from '../src/shared/gatherRules.ts';
+import * as BattleModule from '../src/game/worldHuntAndCombat.js';
+import { fn, line, source } from './fixtures/gameRuntime.ts';
+
+const Battle = BattleModule as any;
 
 const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
 const UID = 'guest_gather1';
@@ -169,4 +173,35 @@ test('Nicht zurückgerufen: Der Trupp kommt an, sammelt alles und läuft von der
   assert.deepEqual([p.march().phase, p.march().carriedAmount, p.march().returnFromWx, p.march().phaseEndsAt], ['marching_back', 340, undefined, end + TRAVEL]);
   await p.tick(end + TRAVEL);
   assert.deepEqual([p.state.worldMarches, p.state.resources.stone, p.sent], [[], 1340, ['gather_start', 'gather_collect']]);
+});
+
+test('Fenster der Sammelstelle: Der angezeigte Zuschlag ist genau der, den der Server gutschreibt', () => {
+  const heroes = { krag: { unlocked: true, level: 1, stars: 1, skills: { pvp: [1, 1, 1], pve: [1, 1, 1] } }, zara: { unlocked: true, level: 1, stars: 1 } };
+  const tiers = { slinger: { 1: 60, 7: 40 }, clubman: {}, dinorider: {} };
+  const info = { id: NODE, name: 'Steinbruch', resource: 'stone', level: 7, capacity: 340, xPct: 40, yPct: 40, workersNeeded: 3 };
+  const free: any = { slinger: 60, clubman: 0, dinorider: 0 };
+  const env: Record<string, unknown> = {
+    state: { heroes, completedTechs: [], buildings: {} }, HEROES_LIST: [{ id: 'krag' }, { id: 'zara' }], gatherYieldBonus, computeGatherCarryCapacity: Battle.computeGatherCarryCapacity,
+    getWorldNodeInfo: () => info, getWorldNodeState: () => ({ remaining: 340 }), getNodePos: () => ({ coordX: 480, coordY: 480 }), getActiveMarchForNode: () => null,
+    getEnemyNodeOccupant: () => null, TROOP_TIER_MAP: {}, TROOP_TIER_DEFS: [{}], ensureTroopTiers: () => tiers, getMaxUnlockedTroopTier: () => 1,
+    getAvailableTroopCount: (tk: string) => free[tk], getDeployedHeroIds: () => new Set(), getHeroPower: () => 1, getWorldMarchTravelSec: () => 60, getWorldGatherDurationSec: () => 100,
+    computeGatherSquadPower: () => ({ total: 1 }), WORLD_GRID_COLS: 1200, WORLD_GRID_ROWS: 1200,
+  };
+  const summary = new Function(...Object.keys(env), `${fn('getGatherYieldBonus')}${fn('getWorldNodeUnitAndResourceSummary')} return getWorldNodeUnitAndResourceSummary('${NODE}');`)(...Object.values(env));
+  // 40 von 100 Schleuderern passen zur Stufe 7: 0,4 × 29 %, dazu 12 % von Krag
+  assert.deepEqual([summary.expectedYield, summary.yieldBonusPct, summary.bonusYield], [340, 24, Math.round(340 * (0.4 * 0.29 + 0.12))]);
+
+  const nodes = sanitizeNodeWorld(undefined);
+  const r: any = reconcileEconomy(undefined, {
+    resources: { meat: 1000, wood: 1000, stone: 1000, fur: 1000 }, ember: 80, morale: 100, pop: { total: 10, growthProgress: 0, injured: 0, injuryHealsAt: 0 },
+    buildings: { bonfire: { level: 5, workers: 0 } }, economyInputs: structuredClone(NEUTRAL_INPUTS), sapphires: 0, inventory: {}, vipPoints: 0,
+    heroes, troopTiers: tiers, stamina: 100, staminaRegenAt: T0, marketClaimAt: 0,
+  } as never, [], UID, T0, { authoritative: true });
+  const command = { type: 'gather_start', expeditionId: 'g1', targetId: NODE, huntTroops: free, itemIds: ['krag', 'zara'], travelSec: 60 };
+  const started = executeEconomyCommand(r.ledger, UID, command as never, {}, T0, sanitizeDinoWorld(undefined, T0), nodes);
+  resolveNodeArrivals(nodes, T0 + 60 * SEC, [], () => 0.5, { get: () => started.ledger, put: () => {} });
+  assert.equal(started.ledger.world!.gathers![0].amount, summary.expectedYield + summary.bonusYield);
+  // Das große Fenster mit der Truppwahl rechnet mit demselben Zuschlag, für den gewählten Trupp
+  assert.match(fn('renderWorldNodeSheet'), /const yieldBonus = getGatherYieldBonus\(info, gatherDraft\.heroIds, gatherDraft\.troops\);/);
+  assert.doesNotMatch(source, /tierBonusPct/, 'die alte Rechnung ohne Gutschrift ist weg');
 });

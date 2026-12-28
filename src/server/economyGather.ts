@@ -61,6 +61,7 @@ export function cleanGather(raw: unknown): GatherJobDTO | null {
     travelSec: Math.max(MIN_GATHER_TRAVEL_SEC, Math.min(MAX_GATHER_TRAVEL_SEC, Math.floor(num(r.travelSec, MIN_GATHER_TRAVEL_SEC)))),
     nodeVersion: Math.max(0, Math.floor(num(r.nodeVersion))),
     resolved: r.resolved !== false,
+    ...(num(r.yieldMult) > 1 ? { yieldMult: Math.min(5, num(r.yieldMult)) } : {}),
     ...(r.recalled === true ? { recalled: true } : {}),
     ...(cleanContest(r.contest) ? { contest: cleanContest(r.contest)! } : {}),
   };

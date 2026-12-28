@@ -91,6 +91,8 @@ export interface GatherJobDTO {
   squadPower: number;
   /** Menge, die der Server beim Start für diesen Trupp aus der Stelle reserviert hat. */
   amount: number;
+  /** So viel wird aus einer Einheit der Stelle (1.12 = 12 % mehr: Helden und passende Soldatenstufe). Steht seit der Ankunft fest, fehlt ohne Zuschlag. */
+  yieldMult?: number;
   items: Record<string, number>;
   xp: number;
   startedAt: number;

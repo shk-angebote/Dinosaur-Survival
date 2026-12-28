@@ -13,7 +13,7 @@ import { dropShieldForAttack } from '../shared/shieldRules.ts';
 import type { EconomyLedgerDTO, GatherJobDTO } from '../shared/apiTypes.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { getVipRule } from '../shared/vipRules.ts';
-import { gatherCarryCapacity, gatherDurationSec, gatherSpeedMult } from '../shared/gatherRules.ts';
+import { gatherCarryCapacity, gatherDurationSec, gatherSpeedMult, gatherYieldBonus } from '../shared/gatherRules.ts';
 import { nodeStatsFor, type WorldNodeDTO } from '../shared/worldNodes.ts';
 import { squadLossFactor } from './economyCombat.ts';
 import { giveBackToNode, settleNodes, takeFromNode, type NodeWorld } from './nodeWorld.ts';
@@ -26,8 +26,6 @@ export interface LedgerAccess {
 const findJob = (l: EconomyLedgerDTO | undefined, marchId: string): GatherJobDTO | undefined => l?.world?.gathers?.find((g) => g.id === marchId);
 
 const homeMs = (ledger: EconomyLedgerDTO, job: GatherJobDTO) => homeTravelSec(job.travelSec, job.heroIds, ledger.heroes) * 1000;
-/** Aus einer Einheit der Stelle werden mit den Helden im Trupp so viele (1.12 = 12 % mehr). */
-const yieldFactor = (ledger: EconomyLedgerDTO, job: GatherJobDTO) => 1 + skillResourceBonus(job.heroIds, ledger.heroes, 'gather', job.resource);
 
 /** Trupp kehrt ohne Beute zurück. */
 function sendHomeEmpty(ledger: EconomyLedgerDTO, job: GatherJobDTO, atMs: number): void {
@@ -50,7 +48,9 @@ function occupy(node: WorldNodeDTO, nodes: NodeWorld, ledger: EconomyLedgerDTO, 
   const gatherEndsAt = atMs + gatherSec * 1000;
   const taken = takeFromNode(nodes, node.id, want, gatherEndsAt);
   if (!taken.ok) return sendHomeEmpty(ledger, job, atMs);
-  job.amount = Math.round(taken.taken * yieldFactor(ledger, job));
+  const yieldMult = 1 + gatherYieldBonus(job, job.heroIds, job.troops, ledger.heroes, ledger.troops?.tiers);
+  if (yieldMult > 1) job.yieldMult = yieldMult;
+  job.amount = Math.round(taken.taken * yieldMult);
   job.gatherEndsAt = gatherEndsAt;
   job.returnAt = gatherEndsAt + homeMs(ledger, job);
   job.resolved = true;
@@ -63,7 +63,7 @@ function occupy(node: WorldNodeDTO, nodes: NodeWorld, ledger: EconomyLedgerDTO, 
  */
 function breakOff(node: WorldNodeDTO | undefined, nodes: NodeWorld | undefined, ledger: EconomyLedgerDTO, job: GatherJobDTO, atMs: number, maxShare = 1): number {
   const share = Math.max(0, Math.min(maxShare, (atMs - job.arriveAt) / Math.max(1000, job.gatherEndsAt - job.arriveAt)));
-  const factor = yieldFactor(ledger, job);
+  const factor = job.yieldMult ?? 1;
   const reserved = Math.round(job.amount / factor);
   const collected = Math.floor(reserved * share);
   if (node && nodes) {

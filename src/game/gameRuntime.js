@@ -63,6 +63,7 @@ import * as TroopRules from '../shared/troopRules';
 import { EXPEDITION_RULES, calcExpeditionRisk, rollExpeditionInjured, EXPEDITION_RECOVERY_MS } from '../shared/expeditionRules';
 import * as HealRules from '../shared/healRules';
 import { HUNT_HOPELESS_RATIO, HUNT_SAFE_RATIO, huntWinChance, pickHuntTarget } from '../shared/huntRules';
+import { gatherTierBonusPct, gatherYieldBonus } from '../shared/gatherRules';
 import { FREE_BONE_COOLDOWN_MS as CAVE_FREE_BONE_COOLDOWN_MS, calcFreeBoneCooldownMs } from '../shared/heroCaveRules';
 import { TROOP_RULES, TROOP_TIER_RULES } from '../shared/troopRules';
 import {
@@ -6598,6 +6599,11 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             completedTechs: state.completedTechs,
             heroes: state.heroes
           });
+        }
+
+        /** Zuschlag auf die Beute (0.32 = 32 % mehr) durch Helden-Fähigkeiten und Soldaten, deren Stufe zur Stelle passt. Der Server rechnet mit derselben Regel. */
+        function getGatherYieldBonus(info, heroIds, troops) {
+          return gatherYieldBonus(info, heroIds, troops, state.heroes, ensureTroopTiers());
         }
 
         function getActiveMarchForNode(nodeId) {
@@ -17187,8 +17193,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const carryCap = computeGatherCarryCapacity(info, previewHeroes, previewTroops, state.completedTechs);
           const remaining = Math.max(0, Number(nState.remaining || 0));
           const expectedYield = Math.min(remaining, carryCap);
-          const tierBonusPct = highestOwnedTier >= reqUnitTier ? Math.min(35, 8 + reqUnitTier * 3) : 0;
-          const bonusYield = tierBonusPct > 0 ? Math.round(expectedYield * (tierBonusPct / 100)) : 0;
+          const yieldBonus = getGatherYieldBonus(info, previewHeroes, previewTroops);
+          const yieldBonusPct = Math.round(yieldBonus * 100);
+          const bonusYield = Math.round(expectedYield * yieldBonus);
           const travelSec = getWorldMarchTravelSec(pos || info, previewHeroes, 'gather');
           const gatherSec = getWorldGatherDurationSec(
             info,
@@ -17227,7 +17234,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             remaining,
             capacity: info.capacity,
             expectedYield,
-            tierBonusPct,
+            yieldBonusPct,
             bonusYield,
             travelSec,
             gatherSec,
@@ -17301,7 +17308,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             remaining,
             capacity,
             expectedYield,
-            tierBonusPct,
+            yieldBonusPct,
             bonusYield,
             travelSec,
             gatherSec,
@@ -17358,7 +17365,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     </span>
                     ${
                       bonusYield > 0
-                        ? `<span class="wm-nip-res-bonus mono" title="Stufen-Effizienzbonus durch Einheiten ab Stufe ${reqUnitTier}">+${fmtNum(bonusYield)} Bonus (+${tierBonusPct}%)</span>`
+                        ? `<span class="wm-nip-res-bonus mono" title="Zuschlag durch Soldaten ab Stufe ${reqUnitTier} und Helden-Fähigkeiten">+${fmtNum(bonusYield)} Bonus (+${yieldBonusPct}%)</span>`
                         : `<span class="wm-nip-res-cap mono">Traglast max. ${fmtNum(carryCap)}</span>`
                     }
                   </div>
@@ -21329,8 +21336,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const isTierMet = nodePreviewReq ? nodePreviewReq.isTierMet : true;
           const reqUnitCount = nodePreviewReq ? nodePreviewReq.reqUnitCount : Math.max(2, reqUnitTier * 3);
           const reqCombatPower = nodePreviewReq ? nodePreviewReq.reqCombatPower : Math.max(30, reqUnitTier * 45);
-          const tierBonusPct = nodePreviewReq ? nodePreviewReq.tierBonusPct : 0;
-          const bonusYield = tierBonusPct > 0 ? Math.round(plannedAmount * (tierBonusPct / 100)) : 0;
+          const yieldBonus = getGatherYieldBonus(info, gatherDraft.heroIds, gatherDraft.troops);
+          const bonusYield = Math.round(plannedAmount * yieldBonus);
 
           html += `
             <div class="wm-sheet-scout-box ${isTierMet ? 'is-met' : 'is-warn'}">
@@ -21358,6 +21365,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <span class="mono" style="font-size:10.5px; color:var(--text-secondary);">
                     Empf.: ab ${reqUnitCount} Einheiten (KK ${fmtNum(reqCombatPower)}) · Dein Stand: St. ${highestOwnedTier} (Kat. ${playerTierDef.roman}, ${qualifiedUnitsOwned}× St.${reqUnitTier}+)
                   </span>
+                  <span style="font-size:10.5px; color:var(--text-secondary);">Soldaten ab Stufe ${reqUnitTier} bringen bis zu +${gatherTierBonusPct(reqUnitTier)} % mehr heim.</span>
                 </div>
               </div>
             </div>
@@ -21452,7 +21460,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       : 'Helden oder Soldaten wählen'
                     : enemyOcc
                     ? `⚔ Sammelstelle angreifen & erobern (KK ${fmtNum(squadInfo.total)})`
-                    : `Sammeltrupp entsenden (${plannedAmount} ${RESOURCE_LABELS[info.resource]})`
+                    : `Sammeltrupp entsenden (${plannedAmount + bonusYield} ${RESOURCE_LABELS[info.resource]})`
                 }
               </button>
             `;

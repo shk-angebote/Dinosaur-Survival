@@ -7,7 +7,7 @@ import { sanitizeNodeWorld, settleNodes } from '../src/server/nodeWorld.ts';
 import { resolveNodeArrivals } from '../src/server/nodeArrivals.ts';
 import { sanitizeDinoWorld } from '../src/server/dinoWorld.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
-import { gatherCarryCapacity, gatherDurationSec, gatherSpeedMult, rollGatherBonus } from '../src/shared/gatherRules.ts';
+import { gatherCarryCapacity, gatherDurationSec, gatherSpeedMult, gatherTierBonus, gatherTierBonusPct, rollGatherBonus } from '../src/shared/gatherRules.ts';
 import { getVipRule } from '../src/shared/vipRules.ts';
 import * as BrowserModule from '../src/game/worldHuntAndCombat.js';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
@@ -98,7 +98,7 @@ test('Ankunft an freier Stelle: besetzen, Menge und Zeit vom Server', () => {
   w.settle(T0 + 1000 + 60_000);
   const j = w.job('a', 'g1');
   assert.equal(j.resolved, true);
-  assert.equal(j.amount, 75, '20 Schleuderer tragen 160, die Stelle hat nur 75');
+  assert.equal(j.amount, 83, '20 Schleuderer tragen 160, die Stelle hat nur 75, dazu 11 % für die passende Stufe');
   assert.equal(w.nodes.wood_south.remaining, 0);
   assert.equal((j.gatherEndsAt - j.arriveAt) / 1000, gatherDurationSec(75, 62, 75, gatherSpeedMult('wood', 0, 20, getVipRule(0).resProdPct, [])));
   assert.equal(j.returnAt, j.gatherEndsAt + 60_000);
@@ -429,4 +429,43 @@ test('server.ts: Der Rückruf ist als Befehl freigeschaltet, und alle erfahren, 
   const server = readFileSync(new URL('../server.ts', import.meta.url), 'utf8');
   assert.match(server, /const COMMAND_TYPES = \[[^\]]*'gather_recall',/);
   assert.match(server, /type === 'gather_recall' \? result\.ledger\.world\?\.gathers[\s\S]{0,420}?nodeToSpawn\(x\) \}\);\s+syncNodeOccupant\(x, Date\.now\(\)\);/);
+});
+
+// ---- Zuschlag für Soldaten, deren Stufe zur Stelle passt ----
+test('Passende Soldatenstufe: Soldaten ab der Stufe der Stelle bringen mehr heim, im Trupp zählt ihr Anteil', () => {
+  assert.deepEqual([1, 4, 7, 8].map(gatherTierBonusPct), [11, 20, 29, 32]);
+  // Losgeschickt wird nach Art, nicht nach Stufe: Es zählt, wie viele Soldaten dieser Art im Dorf die Stufe haben
+  const tiers = { slinger: { 1: 50, 4: 30, 6: 20 }, clubman: { 4: 10 }, dinorider: { 3: 10 } };
+  const bonus = (troops: object, level = 4) => Number(gatherTierBonus(level, troops, tiers).toFixed(4));
+  assert.equal(bonus({ clubman: 10 }), 0.2);
+  assert.equal(bonus({ slinger: 10 }), 0.1, 'jeder zweite Schleuderer hat Stufe 4');
+  assert.equal(bonus({ dinorider: 5 }), 0);
+  assert.equal(bonus({ clubman: 5, dinorider: 15 }), 0.05);
+  assert.equal(bonus({ dinorider: 5 }, 1), 0.11, 'an einer Stelle der Stufe 1 passt jeder');
+  assert.equal(bonus({}), 0, 'nur Helden');
+  assert.equal(gatherTierBonus(4, { slinger: 10 }, undefined), 0);
+  assert.equal(gatherTierBonus(4, { slinger: 10 }, { slinger: {} }), 0);
+});
+
+test('Zuschlag auf dem Server: Die Stelle verliert gleich viel, der Trupp bringt mehr heim, zusammen mit den Helden', () => {
+  const w = world('a');
+  Object.assign(w.books.get('a')!.troops!.tiers, { slinger: { 1: 50, 8: 50 } });
+  w.books.get('a')!.heroes!.krag = { unlocked: true, level: 1, stars: 1, skills: { pvp: [1, 1, 1], pve: [1, 1, 6] } } as never;
+  w.cmd('a', start({ targetId: 'stone_se', huntTroops: { slinger: 60 } }));
+  w.settle(T0 + 1000 + 60_000);
+  const job = w.job('a', 'g1');
+  assert.deepEqual([job.amount, w.nodes.stone_se.remaining], [Math.round(340 * 1.145), 0], 'halber Trupp über Stufe 7: +14,5 %');
+  // Neue Soldaten während des Sammelns ändern nichts mehr: Der Rest für die Stelle stimmt auf die Einheit
+  Object.assign(w.books.get('a')!.troops!.tiers, { slinger: { 1: 5000 } });
+  const half = job.arriveAt + (job.gatherEndsAt - job.arriveAt) / 2;
+  w.cmd('a', recall(), half);
+  assert.deepEqual([w.job('a', 'g1').amount, w.nodes.stone_se.remaining], [Math.round(170 * 1.145), 170]);
+
+  const both = world('a');
+  Object.assign(both.books.get('a')!.troops!.tiers, { slinger: { 7: 100 } });
+  both.books.get('a')!.heroes!.krag = { unlocked: true, level: 1, stars: 1, skills: { pvp: [1, 1, 1], pve: [1, 1, 6] } } as never;
+  both.cmd('a', start({ targetId: 'stone_se', itemIds: ['krag'], huntTroops: { slinger: 60 } }));
+  both.settle(T0 + 1000 + 60_000);
+  assert.equal(both.job('a', 'g1').amount, Math.round(340 * 1.61), '29 % für die Stufe und 32 % von Krag');
+  assert.deepEqual(sanitizeLedger(JSON.parse(JSON.stringify(both.books.get('a'))))!.world!.gathers, both.books.get('a')!.world!.gathers, 'übersteht das Speichern');
 });

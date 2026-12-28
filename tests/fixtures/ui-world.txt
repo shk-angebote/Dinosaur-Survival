@@ -19,7 +19,8 @@ Deine Einheiten:
 bis St. 5 (Kat. 5)
 Infofenster schließen
 +5 Bonus (+5%)
-Stufen-Effizienzbonus durch Einheiten ab Stufe 5
+Zuschlag durch Soldaten ab Stufe 5 und Helden-Fähigkeiten
+Soldaten ab Stufe 5 bringen bis zu +23 % mehr heim.
 Traglast max. 5
 ✓ Erfüllt
 Trupp-Status & Rückruf öffnen
