@@ -250,8 +250,10 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
     }
     ledger.weekly = weekly;
   }
+  // Alle eingelösten Codes behalten: Ein vergessener Code ließe sich ein zweites Mal einlösen. Die Liste kann nicht
+  // beliebig wachsen, denn hinein kommen nur Codes, die es wirklich gibt.
   if (Array.isArray(r.giftCodes)) {
-    ledger.giftCodes = r.giftCodes.filter((c: unknown): c is string => typeof c === 'string' && c.length > 0 && c.length <= 60).slice(-200);
+    ledger.giftCodes = r.giftCodes.filter((c: unknown): c is string => typeof c === 'string' && c.length > 0 && c.length <= 60);
   }
   if (Array.isArray(r.pendingGifts)) {
     const pg = sanitizePendingGifts(r.pendingGifts);
@@ -709,7 +711,7 @@ export function reconcileEconomy(
         finalInv = { ...finalInv };
         for (const it of g.rewards.items) if (it.quantity > 0) finalInv[it.id] = (finalInv[it.id] || 0) + it.quantity;
       }
-      giftCodesNow = [...giftCodesNow, g.code].slice(-200);
+      giftCodesNow = [...giftCodesNow, g.code];
       const { grantedAt: _grantedAt, ...delivered } = g;
       giftsDelivered.push(delivered);
     }

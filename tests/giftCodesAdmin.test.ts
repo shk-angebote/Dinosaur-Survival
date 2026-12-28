@@ -403,3 +403,56 @@ test('Schnittstelle: Warteschlange wird auf 10 begrenzt', async () => {
     assert.equal(pending[9].code, 'TEST1011');
   });
 });
+
+// ---------- Jeder Code gilt für immer als eingelöst (28.12.2026) ----------
+
+/** Ein Spieler, der 230 verschiedene Codes eingelöst hat (früher vergaß der Server alles vor den letzten 200). */
+function afterManyCodes() {
+  const reg = new GiftCodeRegistry(null);
+  const code = (i: number) => `SAMMLER-${String(i).padStart(3, '0')}`;
+  for (let i = 0; i < 230; i++) assert.equal(reg.add({ ...GOOD, code: code(i) }, T0 + i).ok, true);
+  const ctx: any = { lookupGiftCode: (c: string) => reg.get(c) };
+  const redeem = (l: EconomyLedgerDTO, i: number): any =>
+    executeEconomyCommand(l, 'guest_a1', { type: 'gift_redeem', code: code(i) } as any, ctx, T0 + 1000);
+  let ledger = ledgerFor('guest_a1');
+  for (let i = 0; i < 230; i++) {
+    const r = redeem(ledger, i);
+    assert.equal(r.response.ok, true, code(i));
+    ledger = r.ledger;
+  }
+  return { ledger, redeem, code };
+}
+
+test('Geschenkcodes: auch nach 230 Codes geht der allererste kein zweites Mal', () => {
+  const { ledger, redeem } = afterManyCodes();
+  assert.equal(ledger.giftCodes!.length, 230);
+  const again = redeem(ledger, 0);
+  assert.equal(again.response.code, 'already_redeemed');
+  assert.equal(again.ledger.sapphires, ledger.sapphires, 'keine zweite Gutschrift');
+});
+
+test('Geschenkcodes: alle eingelösten Codes überstehen Speichern, Laden und Abgleich', () => {
+  const { ledger, redeem } = afterManyCodes();
+  const loaded = sanitizeLedger(JSON.parse(JSON.stringify(ledger)))!;
+  assert.equal(redeem(loaded, 0).response.code, 'already_redeemed', 'nach dem Laden');
+  const synced: any = reconcileEconomy(
+    loaded, blob({ resources: ledger.resources, sapphires: ledger.sapphires, inventory: ledger.inventory }), [], 'guest_a1', T0 + 5000, { authoritative: true }
+  );
+  assert.ok(synced.ok);
+  assert.equal(redeem(synced.ledger, 0).response.code, 'already_redeemed', 'nach dem Abgleich');
+});
+
+test('Geschenkcodes: ein vom Bot geschicktes Geschenk verdrängt keinen alten Code', () => {
+  const { ledger, redeem, code } = afterManyCodes();
+  ledger.pendingGifts = [{
+    code: 'VOM-BOT', title: 'T', summary: 'S', body: 'B', sender: 'Bot',
+    rewards: { resources: { wood: 10 }, sapphires: 0, items: [] }, grantedAt: T0,
+  }];
+  const synced: any = reconcileEconomy(
+    ledger, blob({ resources: ledger.resources, sapphires: ledger.sapphires, inventory: ledger.inventory }), [], 'guest_a1', T0 + 5000, { authoritative: true }
+  );
+  assert.ok(synced.ok);
+  assert.ok(synced.ledger.giftCodes.includes('VOM-BOT'), 'das Geschenk ist angekommen');
+  assert.ok(synced.ledger.giftCodes.includes(code(0)), 'der erste Code ist noch gemerkt');
+  assert.equal(redeem(synced.ledger, 0).response.code, 'already_redeemed');
+});

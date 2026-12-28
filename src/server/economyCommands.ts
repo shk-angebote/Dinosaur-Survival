@@ -1405,7 +1405,7 @@ function runEconomyCommand(
     if (ledger.inventory) {
       for (const it of items) if (it.quantity > 0) ledger.inventory[it.id] = (ledger.inventory[it.id] || 0) + it.quantity;
     }
-    ledger.giftCodes = [...used, code].slice(-200);
+    ledger.giftCodes = [...used, code]; // nie kürzen: ein vergessener Code ginge noch einmal
     // Hatte der Bot dieses Geschenk schon reserviert, wird es jetzt eingelöst und darf nicht ein zweites Mal ankommen
     if (ledger.pendingGifts?.some((g) => g.code === code)) {
       const left = ledger.pendingGifts.filter((g) => g.code !== code);
