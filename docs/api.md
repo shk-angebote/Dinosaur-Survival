@@ -440,6 +440,17 @@ Befehl `march_boost` (`itemId`: `march_boost_25` oder `march_boost_50`, `expedit
 
 Befehl `shop_buy` (`targetId`: Angebots-Kennung aus `src/shared/offersCatalog.ts`). Der Server kennt Inhalt und Kaufgrenze selbst, schreibt Saphire, Rohstoffe und Gegenstände gut und zählt die Käufe je Spieler (`shopPurchases`). Es gibt noch keine Bezahlung. Solange `SHOP_FREE` in `offersCatalog.ts` auf `true` steht, ist alles gratis, auch auf den Live-Welten (Entscheidung vom 17.12.2026). Steht es auf `false`, geht der Kauf nur noch im Testbetrieb (nicht produktiv oder `ENABLE_TEST_SHOP=true`), sonst antwortet der Server mit `shop_unavailable` (Regel `isShopOpen`). Was vor echten Zahlungen zu tun ist: `docs/shop-bezahlung.md`. `build_activate_permanent_queue` vergibt nichts mehr; die dauerhafte zweite Bauschleife kommt nur noch über den Kauf. Das Shop-Fenster benutzt diesen Befehl, sobald der Server das Konto führt; der Abgleich liefert dafür `shopPurchases` und `shopEnabled`. Die früher im Browser gezählten Käufe gelten auf dem Server nicht.
 
+### Beitrittsanfragen und Mindestvoraussetzungen
+
+Zahlen in `src/shared/joinRules.ts`, Logik in `src/server/joinRequests.ts`. Die Anfragen liegen in der Weltdatei neben den Allianzen (`joinRequests`), weil die Allianzdaten an alle Mitglieder gehen.
+
+- **Voraussetzungen:** `minBonfire` (2–25) und `minPower`, je 0 = keine. Einstellbar mit `alliances/create` und `alliances/settings` (R4/R5), stehen in jeder Allianz-Übersicht. Stufe und Kampfkraft nimmt der Server aus seinem Buch. `alliances/join` und `requests/send` antworten sonst mit `403` und Code `requirements`.
+- `POST /api/v1/alliances/requests/send` (Token) `{ allianceId }`: nur an geschlossene Allianzen. Codes bei `409`: `open_join`, `rejected` (24 Stunden nach einer Ablehnung), `too_many` (3 je Spieler), `alliance_full_requests` (30 je Allianz). Eine Anfrage verfällt nach 7 Tagen.
+- `POST /api/v1/alliances/requests/withdraw` (Token) `{ allianceId }`: eigene Anfrage zurückziehen.
+- `POST /api/v1/alliances/requests/decide` (Token, R4/R5) `{ uid, accept }`: Annehmen macht den Spieler sofort zum Mitglied (R1) und löscht seine übrigen Anfragen. Ist die Allianz voll, bleibt die Anfrage stehen (`409`). Der Spieler bekommt in beiden Fällen einen Brief. Die Voraussetzungen prüft der Server hier nicht noch einmal, die Leitung darf Ausnahmen machen.
+- Alle drei Antworten, `GET alliances/mine` und die Live-Nachricht `alliance:requests` enthalten die Sicht des Spielers: `{ mine, blocked, incoming }`. `incoming` ist nur für R4/R5 gefüllt.
+- Höchstens 30 Anfragen pro Minute je Spieler.
+
 ### Spenden und Handelsforum
 
 Alle Allianz-Abzüge bucht der Server (`src/server/allianceEconomy.ts`). Die Antwort enthält `charged`; der Browser zieht genau diesen Betrag ab.

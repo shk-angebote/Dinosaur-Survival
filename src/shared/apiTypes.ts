@@ -1211,6 +1211,9 @@ export interface AllianceSummaryDTO {
   /** Wappen-Symbol (ALLIANCE_EMBLEM_SYMBOLS), fehlt bei alten Allianzen. */
   emblemSymbol?: string;
   openJoin: boolean;
+  /** Mindest-Stufe des Signalfeuers und Mindest-Kampfkraft für den Beitritt (0 = keine Voraussetzung). */
+  minBonfire?: number;
+  minPower?: number;
   leaderUid: string;
   leaderTribeName: string;
   memberCount: number;
@@ -1244,6 +1247,26 @@ export interface AllianceSummaryDTO {
   capturedNodeCount: number;
   createdAt: number;
   updatedAt: number;
+}
+
+/** Ein Spieler, der in die Allianz möchte. Stufe und Kampfkraft rechnet der Server. */
+export interface JoinApplicantDTO {
+  uid: string;
+  tribeName: string;
+  bonfireLevel: number;
+  power: number;
+  createdAt: number;
+  expiresAt: number;
+}
+
+/** Beitrittsanfragen aus Sicht eines Spielers. */
+export interface JoinRequestViewDTO {
+  /** Eigene offene Anfragen */
+  mine: Array<{ allianceId: string; expiresAt: number }>;
+  /** Allianzen, die abgelehnt haben: bis dahin ist keine neue Anfrage möglich */
+  blocked: Array<{ allianceId: string; until: number }>;
+  /** Anfragen an die eigene Allianz, nur für R4 und R5 gefüllt */
+  incoming: JoinApplicantDTO[];
 }
 
 export type AllianceActivityCategory = 'donation' | 'member' | 'project' | 'territory';
@@ -1408,6 +1431,8 @@ export type RealtimeEvent =
   | { type: 'alliance:summary'; payload: AllianceSummaryDTO }
   | { type: 'alliance:removed'; payload: { allianceId: string } }
   | { type: 'alliance:detail'; payload: AllianceDTO }
+  /** Nur an den Spieler selbst */
+  | { type: 'alliance:requests'; payload: JoinRequestViewDTO }
   | { type: 'alliance:chat'; payload: AllianceChatMessageDTO }
   | { type: 'rally:update'; payload: RallyDTO }
   | { type: 'chat:message'; payload: WorldChatMessageDTO }

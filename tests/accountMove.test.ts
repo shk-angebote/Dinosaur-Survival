@@ -87,6 +87,7 @@ test('Umzug mitten im Spiel: Nirgends in der Welt bleibt die alte Gast-Kennung z
   store.allianceChats.set('AAA', [{ messageId: 'm1', uid: GUEST } as never]);
   store.chatHistory.push({ messageId: 'm2', uid: GUEST, tribeName: 'Gast', bonfireLevel: 9, text: 'Hallo', channel: 'world', isSystem: false, createdAt: T0 });
   store.trades.set('t1', { tradeId: 't1', fromUid: GUEST, toUid: 'x', status: 'pending', updatedAt: T0 } as never);
+  store.joinRequests.open.push({ allianceId: 'BBB', uid: GUEST, createdAt: T0 });
   store.marketPosts.push({ postId: 'o1', creatorUid: GUEST, acceptedByUid: GUEST } as never);
   store.pvpAttacks.set('a1', { attackId: 'a1', attackerUid: GUEST, defenderUid: 'x', arrivesAt: T0 } as never);
   store.rallies.set('r1', { id: 'r1', leaderId: GUEST, participants: [{ playerId: GUEST }], battleResult: { participantOutcomes: { [GUEST]: { loot: { meat: 5 } } } } } as never);
@@ -113,7 +114,7 @@ test('Umzug mitten im Spiel: Nirgends in der Welt bleibt die alte Gast-Kennung z
   // Kommt ein neuer Bestand in die Weltdatei, gehört er auch in migrateOneUid (und in diesen Test)
   assert.deepEqual(Object.keys(JSON.parse(saved)).sort(), [
     'allianceChats', 'allianceNodes', 'alliances', 'avatars', 'bossWorld', 'caves', 'characters', 'chatHistory', 'dinoWorld', 'dynamicSpawns', 'economyLedgers', 'fireRain',
-    'marketPosts', 'nests', 'nodeWorld', 'playerSaves', 'pvpAttacks', 'rallies', 'resetVersion', 'savedAt', 'settlements', 'trades', 'version', 'volcanoState',
+    'joinRequests', 'marketPosts', 'nests', 'nodeWorld', 'playerSaves', 'pvpAttacks', 'rallies', 'resetVersion', 'savedAt', 'settlements', 'trades', 'version', 'volcanoState',
   ]);
   assert.ok(saved.includes(`"${GOOGLE}"`));
   assert.equal(saved.includes(GUEST), false, `noch da: …${saved.slice(Math.max(0, saved.indexOf(GUEST) - 120), saved.indexOf(GUEST) + 40)}`);

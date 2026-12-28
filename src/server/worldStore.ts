@@ -17,6 +17,8 @@ import { buildExclusions, growDinoWorld, sanitizeDinoWorld, settleDinos, type Di
 import { testPhaseFrom, zoneAt, zoneStatus } from '../shared/worldZones.ts';
 import { countActivePlayers, missingCounts } from '../shared/worldDensity.ts';
 import { loadMarketPosts } from './marketPosts.ts';
+import { dropAllianceRequests, dropPlayerRequests, emptyJoinRequests, loadJoinRequests, type JoinRequestState } from './joinRequests.ts';
+import { sanitizeMinBonfire, sanitizeMinPower } from '../shared/joinRules.ts';
 import { renameUid } from './renameUid.ts';
 import { decideAccountMove, PLAYED_FROM_BONFIRE, type AccountMove, type AccountSize } from './accountMove.ts';
 import { hasCharacter, loadCharacterBook, renameCharacterAccount, serializeCharacterBook, type CharacterBook, type CharacterRecord } from './characters.ts';
@@ -146,6 +148,7 @@ interface PersistedWorldSnapshot {
   fireRain?: unknown;
   rallies?: RallyDTO[];
   marketPosts?: MarketPostDTO[];
+  joinRequests?: JoinRequestState;
   characters?: Record<string, CharacterRecord[]>;
   pvpAttacks?: PvpAttackDTO[];
   volcanoState?: WorldVolcanoStateDTO;
@@ -260,6 +263,8 @@ export class PersistentWorldStore {
   rallies = new Map<string, RallyDTO>();
   /** Handelsposten: Angebote aller Spieler, mit der Weltdatei gespeichert. */
   marketPosts: MarketPostDTO[] = [];
+  /** Beitrittsanfragen an Allianzen (nicht in den Allianzdaten, denn die sehen alle Mitglieder). */
+  joinRequests: JoinRequestState = emptyJoinRequests();
   /** Angelegte Zusatz-Charaktere je Konto (Charakter 2). Charakter 1 ist immer da. */
   characters: CharacterBook = new Map();
   /** Laufende Angriffe auf Siedlungen (docs/pvp.md). */
@@ -403,6 +408,7 @@ export class PersistentWorldStore {
       if (isCurrentResetSnapshot) this.caves = createCaves(parsed.caves);
       if (isCurrentResetSnapshot) this.rallies = loadRallies(parsed.rallies);
       if (isCurrentResetSnapshot) this.marketPosts = loadMarketPosts(parsed.marketPosts);
+      if (isCurrentResetSnapshot) this.joinRequests = loadJoinRequests(parsed.joinRequests);
       if (isCurrentResetSnapshot) this.characters = loadCharacterBook(parsed.characters);
       if (isCurrentResetSnapshot) this.pvpAttacks = loadPvpAttacks(parsed.pvpAttacks);
       if (Array.isArray(parsed.dynamicSpawns)) {
@@ -576,6 +582,7 @@ export class PersistentWorldStore {
         caves: this.caves,
         rallies: Array.from(this.rallies.values()),
         marketPosts: this.marketPosts,
+        joinRequests: this.joinRequests,
         characters: serializeCharacterBook(this.characters),
         pvpAttacks: Array.from(this.pvpAttacks.values()),
         volcanoState: this.volcanoState,
@@ -1073,7 +1080,7 @@ export class PersistentWorldStore {
     }
     // Alles außer den Spielständen (groß, und fremde nennen keine anderen Spieler)
     const world = [
-      this.settlements, this.economyLedgers, this.avatars, this.alliances, this.allianceChats, this.allianceNodes, this.chatHistory, this.trades, this.marketPosts,
+      this.settlements, this.economyLedgers, this.avatars, this.alliances, this.allianceChats, this.allianceNodes, this.chatHistory, this.trades, this.marketPosts, this.joinRequests,
       this.rallies, this.pvpAttacks, this.volcanoState, this.nests, this.caves, this.dinoWorld, this.nodeWorld, this.bossWorld, this.fireRain,
       this.nodeOccupants, this.activeMarches, this.dynamicSpawns,
     ];
@@ -1295,6 +1302,8 @@ export class PersistentWorldStore {
     return {
       ...alliance,
       serverId: normalizeAllianceServerId(alliance.serverId),
+      minBonfire: sanitizeMinBonfire(alliance.minBonfire),
+      minPower: sanitizeMinPower(alliance.minPower),
       leaderUid: leader ? leader.uid : alliance.leaderUid,
       leaderTribeName: leader ? leader.tribeName : alliance.leaderTribeName,
       memberCount: members.length,
@@ -1339,6 +1348,8 @@ export class PersistentWorldStore {
       emblemColor: norm.emblemColor,
       emblemSymbol: sanitizeEmblemSymbol(norm.emblemSymbol),
       openJoin: norm.openJoin,
+      minBonfire: norm.minBonfire,
+      minPower: norm.minPower,
       leaderUid: norm.leaderUid,
       leaderTribeName: norm.leaderTribeName,
       memberCount: norm.memberCount,
@@ -1610,6 +1621,8 @@ export class PersistentWorldStore {
       }
     }
     evictFromCaves(this.caves, (uid) => uids.has(uid), nowMs);
+    for (const uid of uids) dropPlayerRequests(this.joinRequests, uid);
+    this.joinRequests.rejected = this.joinRequests.rejected.filter((r) => !uids.has(r.uid));
     for (const [id, a] of this.pvpAttacks) if (uids.has(a.attackerUid) || uids.has(a.defenderUid)) this.pvpAttacks.delete(id);
     for (const [id, r] of this.rallies) if (uids.has(r.leaderId)) this.rallies.delete(id);
     this.marketPosts = this.marketPosts.filter((p) => !(uids.has(p.creatorUid) && (!p.acceptedByUid || uids.has(p.acceptedByUid))));
@@ -1632,6 +1645,7 @@ export class PersistentWorldStore {
       if (remaining.length === 0) {
         this.alliances.delete(ali.allianceId);
         this.allianceChats.delete(ali.allianceId);
+        dropAllianceRequests(this.joinRequests, ali.allianceId);
         removedAllianceIds.push(ali.allianceId);
         continue;
       }
@@ -1652,6 +1666,7 @@ export class PersistentWorldStore {
   deleteAlliance(allianceId: string): void {
     this.alliances.delete(allianceId);
     this.allianceChats.delete(allianceId);
+    dropAllianceRequests(this.joinRequests, allianceId);
     this.recomputeAllianceNodeOwnership(Date.now());
     this.schedulePersist();
   }

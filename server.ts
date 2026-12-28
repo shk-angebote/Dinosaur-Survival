@@ -35,6 +35,7 @@ import {
   CLEAN_START_RESET_VERSION,
   type AllianceChatMessageDTO,
   type AllianceDTO,
+  type JoinRequestViewDTO,
   type AllianceMemberDTO,
   type AllianceRank,
   type AllianceTotemDTO,
@@ -139,6 +140,9 @@ import { overlayLedgerOnState, saveForClient } from './src/server/saveOverlay.ts
 import { checkFreshImport, importMode } from './src/server/economyImport.ts';
 import { OTHER_PLACE_CODE, isPlayedElsewhere, pageIdOf } from './src/server/onePlace.ts';
 import { guestKeptMail } from './src/server/accountMails.ts';
+import { joinAcceptedMail, joinRejectedMail } from './src/server/allianceMails.ts';
+import { REQUIREMENTS_ERROR, dropPlayerRequests, isOpen, joinViewFor, pruneJoinRequests, rejectJoinRequest, sendJoinRequest, withdrawJoinRequest } from './src/server/joinRequests.ts';
+import { JOIN_RULES, sanitizeMinBonfire, sanitizeMinPower, unmetRequirements } from './src/shared/joinRules.ts';
 import { ledgerVillage, reportedVillage } from './src/server/villageValues.ts';
 import { bookVolcanoLoot, evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { takeHold, volcanoSide } from './src/shared/volcanoControl.ts';
@@ -363,6 +367,7 @@ async function startServer() {
   app.use('/api/v1/mailbox', createRateLimiter({ windowMs: 60_000, max: 60, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/rankings', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/alliances/chat', chatLimiter);
+  app.use('/api/v1/alliances/requests', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/characters', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/market', createRateLimiter({ windowMs: 60_000, max: 60, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   // Trupps an Bauwerken (entsenden, zurückrufen, ausweisen, abbrechen): höchstens 20 Anfragen pro Minute je Spieler
@@ -466,6 +471,38 @@ async function startServer() {
     broadcast({ type: 'alliance:summary', payload: worldStore.toAllianceSummary(alliance) });
     sendToAllianceMembers(alliance.allianceId, { type: 'alliance:detail', payload: alliance });
   }
+
+  /** Beitrittsanfragen aus Sicht eines Spielers. Fremde Anfragen sehen nur R4 und R5 der betroffenen Allianz. */
+  function joinRequestView(uid: string, nowMs = Date.now()): JoinRequestViewDTO {
+    const alliance = worldStore.getAllianceByUid(uid);
+    const rank = alliance?.members.find((m) => m.uid === uid)?.rank ?? 1;
+    const incoming = !alliance || !canEditAllianceSettings(rank) ? [] : worldStore.joinRequests.open
+      .filter((r) => r.allianceId === alliance.allianceId && isOpen(r, nowMs))
+      .map((r) => {
+        const settlement = worldStore.settlements.get(r.uid);
+        return {
+          uid: r.uid,
+          tribeName: settlement?.tribeName || 'Glutstamm',
+          ...villageOf(r.uid, settlement ?? {}),
+          createdAt: r.createdAt,
+          expiresAt: r.createdAt + JOIN_RULES.lifetimeMs,
+        };
+      });
+    return { ...joinViewFor(worldStore.joinRequests, uid, nowMs), incoming };
+  }
+
+  const publishJoinRequests = (uids: Iterable<string>) => {
+    for (const uid of new Set(uids)) sendToUid(uid, { type: 'alliance:requests', payload: joinRequestView(uid) });
+  };
+  const allianceLeaderUids = (allianceId: string): string[] =>
+    (worldStore.alliances.get(allianceId)?.members ?? []).filter((m) => canEditAllianceSettings(m.rank)).map((m) => m.uid);
+
+  setInterval(() => {
+    const expired = pruneJoinRequests(worldStore.joinRequests, Date.now());
+    if (!expired.length) return;
+    worldStore.schedulePersist();
+    publishJoinRequests(expired.flatMap((r) => [r.uid, ...allianceLeaderUids(r.allianceId)]));
+  }, 5 * 60_000).unref?.();
 
   function appendAllianceSystemNotice(allianceId: string, text: string, nowMs: number) {
     const msg: AllianceChatMessageDTO = {
@@ -774,6 +811,7 @@ async function startServer() {
             if (myAlliance) {
               ws.send(JSON.stringify({ type: 'alliance:detail', payload: myAlliance } satisfies RealtimeEvent));
             }
+            ws.send(JSON.stringify({ type: 'alliance:requests', payload: joinRequestView(identity.uid) } satisfies RealtimeEvent));
           }
         }
       } catch {
@@ -2546,6 +2584,7 @@ async function startServer() {
       ok: true,
       alliance,
       chat,
+      requests: joinRequestView(identity.uid),
       serverTimeMs: Date.now(),
     });
   });
@@ -2566,6 +2605,8 @@ async function startServer() {
       emblemSymbol?: string;
       emblemColor?: string;
       openJoin?: boolean;
+      minBonfire?: unknown;
+      minPower?: unknown;
       tribeName?: string;
       bonfireLevel?: number;
       power?: number;
@@ -2649,6 +2690,8 @@ async function startServer() {
       emblemColor,
       emblemSymbol: sanitizeEmblemSymbol(body.emblemSymbol),
       openJoin,
+      minBonfire: sanitizeMinBonfire(body.minBonfire),
+      minPower: sanitizeMinPower(body.minPower),
       leaderUid: identity.uid,
       leaderTribeName: tribeName,
       memberCount: 1,
@@ -2697,6 +2740,8 @@ async function startServer() {
       nowMs
     );
     publishAllianceUpdate(created);
+    const askedBefore = dropPlayerRequests(worldStore.joinRequests, identity.uid);
+    publishJoinRequests([identity.uid, ...askedBefore.flatMap(allianceLeaderUids)]);
     if (worldStore.volcanoState.holderUid === identity.uid) {
       worldStore.enrichVolcanoState(worldStore.volcanoState);
       broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
@@ -2711,6 +2756,32 @@ async function startServer() {
   });
 
   // 17d. Offener Allianz beitreten (Beitritt als Rang 1: Rekrut)
+  /** Nimmt einen Spieler als Rekrut auf (freier Beitritt oder angenommene Anfrage). Geprüft hat der Aufrufer. */
+  function addAllianceMember(alliance: AllianceDTO, uid: string, tribeName: string, village: { bonfireLevel: number; power: number }, nowMs: number): AllianceDTO {
+    if (!alliance.members.some((m) => m.uid === uid)) {
+      alliance.members.push({ uid, tribeName, rank: 1, ...village, contributionXp: 0, joinedAt: nowMs });
+    }
+    const updated =
+      worldStore.appendAllianceActivity(worldStore.upsertAlliance(alliance).allianceId, {
+        category: 'member',
+        actorUid: uid,
+        actorName: tribeName,
+        title: 'Neues Mitglied beigetreten',
+        detail: `${tribeName} ist der Allianz als Rekrut (R1) beigetreten.`,
+        createdAt: nowMs,
+      }) || worldStore.upsertAlliance(alliance);
+    appendAllianceSystemNotice(updated.allianceId, `${tribeName} ist der Allianz als Rekrut (R1) beigetreten.`, nowMs);
+    publishAllianceUpdate(updated);
+    // Wer eine Allianz hat, braucht seine übrigen Anfragen nicht mehr
+    const asked = dropPlayerRequests(worldStore.joinRequests, uid);
+    publishJoinRequests([uid, ...asked.flatMap(allianceLeaderUids)]);
+    if (worldStore.volcanoState.holderUid === uid) {
+      worldStore.enrichVolcanoState(worldStore.volcanoState);
+      broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
+    }
+    return updated;
+  }
+
   app.post('/api/v1/alliances/join', async (req, res) => {
     const identity = await verifyBearerHeader(req.headers.authorization);
     if (!identity) {
@@ -2762,6 +2833,11 @@ async function startServer() {
       res.status(403).json({ ok: false, error: 'Diese Allianz nimmt aktuell keine freien Beitritte an.' });
       return;
     }
+    const village = villageOf(identity.uid, body);
+    if (unmetRequirements(normalized, village).length) {
+      res.status(403).json({ ok: false, code: 'requirements', error: REQUIREMENTS_ERROR });
+      return;
+    }
     if (normalized.members.length >= normalized.memberLimit) {
       res.status(409).json({ ok: false, error: 'Allianz ist voll. Erweitert zuerst „Stammes-Versammlung“.' });
       return;
@@ -2771,39 +2847,7 @@ async function startServer() {
     const settlement = worldStore.settlements.get(identity.uid);
     const tribeName =
       sanitizeText(settlement?.tribeName || body.tribeName || 'Glutstamm', 28) || 'Glutstamm';
-    const { bonfireLevel, power } = villageOf(identity.uid, body);
-
-    if (!normalized.members.some((m) => m.uid === identity.uid)) {
-      normalized.members.push({
-        uid: identity.uid,
-        tribeName,
-        rank: 1,
-        bonfireLevel,
-        power,
-        contributionXp: 0,
-        joinedAt: nowMs,
-      });
-    }
-
-    const updated =
-      worldStore.appendAllianceActivity(worldStore.upsertAlliance(normalized).allianceId, {
-        category: 'member',
-        actorUid: identity.uid,
-        actorName: tribeName,
-        title: 'Neues Mitglied beigetreten',
-        detail: `${tribeName} ist der Allianz als Rekrut (R1) beigetreten.`,
-        createdAt: nowMs,
-      }) || worldStore.upsertAlliance(normalized);
-    appendAllianceSystemNotice(
-      updated.allianceId,
-      `${tribeName} ist der Allianz als Rekrut (R1) beigetreten.`,
-      nowMs
-    );
-    publishAllianceUpdate(updated);
-    if (worldStore.volcanoState.holderUid === identity.uid) {
-      worldStore.enrichVolcanoState(worldStore.volcanoState);
-      broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
-    }
+    const updated = addAllianceMember(normalized, identity.uid, tribeName, village, nowMs);
 
     res.json({
       ok: true,
@@ -2811,6 +2855,103 @@ async function startServer() {
       chat: worldStore.getAllianceChat(updated.allianceId),
       serverTimeMs: nowMs,
     });
+  });
+
+  // 17d-2. Beitrittsanfragen an geschlossene Allianzen (Regeln: src/shared/joinRules.ts, Logik: src/server/joinRequests.ts)
+  app.post('/api/v1/alliances/requests/send', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const body = (req.body || {}) as { allianceId?: unknown; bonfireLevel?: unknown; power?: unknown };
+    if (worldStore.getAllianceByUid(identity.uid)) {
+      res.status(409).json({ ok: false, error: 'Du bist bereits Mitglied einer Allianz.' });
+      return;
+    }
+    const target = isValidId(body.allianceId) ? worldStore.alliances.get(body.allianceId) : undefined;
+    if (!target) {
+      res.status(404).json({ ok: false, error: 'Allianz nicht gefunden oder bereits aufgelöst.' });
+      return;
+    }
+    const nowMs = Date.now();
+    const result = sendJoinRequest(worldStore.joinRequests, target, identity.uid, villageOf(identity.uid, body), nowMs);
+    if (result.ok === false) {
+      res.status(result.status).json({ ok: false, code: result.code, error: result.error, requests: joinRequestView(identity.uid, nowMs) });
+      return;
+    }
+    worldStore.schedulePersist();
+    publishJoinRequests([identity.uid, ...allianceLeaderUids(target.allianceId)]);
+    res.json({ ok: true, requests: joinRequestView(identity.uid, nowMs), serverTimeMs: nowMs });
+  });
+
+  app.post('/api/v1/alliances/requests/withdraw', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const allianceId = (req.body as { allianceId?: unknown } | undefined)?.allianceId;
+    if (isValidId(allianceId) && withdrawJoinRequest(worldStore.joinRequests, allianceId, identity.uid)) {
+      worldStore.schedulePersist();
+      publishJoinRequests([identity.uid, ...allianceLeaderUids(allianceId)]);
+    }
+    res.json({ ok: true, requests: joinRequestView(identity.uid), serverTimeMs: Date.now() });
+  });
+
+  app.post('/api/v1/alliances/requests/decide', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const body = (req.body || {}) as { uid?: unknown; accept?: unknown };
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    const actor = alliance?.members.find((m) => m.uid === identity.uid);
+    if (!alliance || !actor) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+    if (!canEditAllianceSettings(actor.rank)) {
+      res.status(403).json({ ok: false, error: 'Nur Anführer (R5) und Vize-Anführer (R4) können Anfragen beantworten.' });
+      return;
+    }
+    if (!isValidId(body.uid) || typeof body.accept !== 'boolean') {
+      res.status(400).json({ ok: false, error: 'Ungültige Ziel-ID.' });
+      return;
+    }
+    const uid = body.uid;
+    const nowMs = Date.now();
+    const refuse = (status: number, error: string) => {
+      res.status(status).json({ ok: false, error, requests: joinRequestView(identity.uid, nowMs) });
+    };
+    if (!worldStore.joinRequests.open.some((r) => r.uid === uid && r.allianceId === alliance.allianceId && isOpen(r, nowMs))) {
+      refuse(404, 'Diese Anfrage gibt es nicht mehr.');
+      return;
+    }
+    if (!body.accept) {
+      rejectJoinRequest(worldStore.joinRequests, alliance.allianceId, uid, nowMs);
+      worldStore.schedulePersist();
+      mailboxes.deliverOnce(uid, joinRejectedMail(alliance, nowMs));
+      publishJoinRequests([uid, ...allianceLeaderUids(alliance.allianceId)]);
+      res.json({ ok: true, alliance, requests: joinRequestView(identity.uid, nowMs), serverTimeMs: nowMs });
+      return;
+    }
+    if (worldStore.getAllianceByUid(uid)) {
+      dropPlayerRequests(worldStore.joinRequests, uid);
+      worldStore.schedulePersist();
+      refuse(409, 'Der Spieler ist inzwischen in einer anderen Allianz.');
+      return;
+    }
+    if (alliance.members.length >= alliance.memberLimit) {
+      refuse(409, 'Allianz ist voll. Erweitert zuerst „Stammes-Versammlung“.');
+      return;
+    }
+    const settlement = worldStore.settlements.get(uid);
+    const tribeName = sanitizeText(settlement?.tribeName || 'Glutstamm', 28) || 'Glutstamm';
+    const updated = addAllianceMember(alliance, uid, tribeName, villageOf(uid, settlement ?? {}), nowMs);
+    mailboxes.deliverOnce(uid, joinAcceptedMail(updated, nowMs));
+    res.json({ ok: true, alliance: updated, requests: joinRequestView(identity.uid, nowMs), serverTimeMs: nowMs });
   });
 
   // 17e. Allianz verlassen (bei R5-Austritt rückt höchster Rang nach; bei 0 Mitgliedern Auflösung)
@@ -2833,7 +2974,9 @@ async function startServer() {
     refundTradePosts(current, identity.uid);
     releaseMemberSquads(current, identity.uid, nowMs);
     if (remaining.length === 0) {
+      const applicants = worldStore.joinRequests.open.filter((r) => r.allianceId === current.allianceId).map((r) => r.uid);
       worldStore.deleteAlliance(current.allianceId);
+      publishJoinRequests(applicants);
       broadcast({ type: 'alliance:removed', payload: { allianceId: current.allianceId } });
       broadcast({ type: 'world:alliance_nodes', payload: worldStore.getAllianceNodes() });
       if (worldStore.volcanoState.holderAllianceId === current.allianceId) {
@@ -2866,6 +3009,7 @@ async function startServer() {
       }) || worldStore.upsertAlliance(current);
     appendAllianceSystemNotice(updated.allianceId, leaveNotice, nowMs);
     publishAllianceUpdate(updated);
+    publishJoinRequests([identity.uid, ...allianceLeaderUids(updated.allianceId)]);
     if (worldStore.volcanoState.holderUid === identity.uid) {
       worldStore.enrichVolcanoState(worldStore.volcanoState);
       broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
@@ -2926,6 +3070,7 @@ async function startServer() {
       }) || worldStore.upsertAlliance(alliance);
     appendAllianceSystemNotice(updated.allianceId, noticeText, nowMs);
     publishAllianceUpdate(updated);
+    publishJoinRequests([actor.uid, target.uid]);
     res.json({ ok: true, alliance: updated, serverTimeMs: nowMs });
   });
 
@@ -2976,6 +3121,7 @@ async function startServer() {
     publishAllianceUpdate(updated);
     // Informiere den entfernten Client, damit dessen Allianz-Ansicht sofort geleert wird
     sendToUid(kickedUid, { type: 'alliance:detail', payload: updated });
+    publishJoinRequests([kickedUid]);
     if (worldStore.volcanoState.holderUid === kickedUid) {
       worldStore.enrichVolcanoState(worldStore.volcanoState);
       broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
@@ -3006,6 +3152,8 @@ async function startServer() {
       description?: string;
       notice?: string;
       openJoin?: boolean;
+      minBonfire?: unknown;
+      minPower?: unknown;
       emblemColor?: string;
       emblemSymbol?: string;
       prioritySkillId?: string | null;
@@ -3015,6 +3163,8 @@ async function startServer() {
       body.description !== undefined ||
       body.notice !== undefined ||
       body.openJoin !== undefined ||
+      body.minBonfire !== undefined ||
+      body.minPower !== undefined ||
       body.emblemColor !== undefined ||
       body.emblemSymbol !== undefined;
 
@@ -3036,6 +3186,8 @@ async function startServer() {
     if (typeof body.openJoin === 'boolean') {
       alliance.openJoin = body.openJoin;
     }
+    if (body.minBonfire !== undefined) alliance.minBonfire = sanitizeMinBonfire(body.minBonfire);
+    if (body.minPower !== undefined) alliance.minPower = sanitizeMinPower(body.minPower);
     if (typeof body.emblemSymbol === 'string') {
       alliance.emblemSymbol = sanitizeEmblemSymbol(body.emblemSymbol);
     }
