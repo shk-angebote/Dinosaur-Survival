@@ -1,52 +1,35 @@
 /* eslint-disable */
 import { gameNow } from './gameClock';
 import { t, getResourceDisplayLabel } from '../shared/i18n';
+import { MARKET_RESET_MS, getNextMarketResetTimestamp } from '../shared/huntRules.ts';
 
 /**
  * Ausgelagertes Modul für Ausdauer (Stamina) sowie Ressourcen-Berechnungen & -Verwaltung.
  * Alle Spielregeln, Formeln, Grenzwerte und Rückgabestrukturen entsprechen 1:1 der bestehenden Logik.
  */
 
-export const MARKET_STAMINA_COOLDOWN_MS = 12 * 60 * 60 * 1000; // Feste Reset-Fenster um 00:00 & 12:00 Uhr
 export const MARKET_STAMINA_REWARD = 300;
 export const DINO_HUNT_STAMINA_COST = 25;
 export const STAMINA_REGEN_CAP = 300;
 export const STAMINA_HARD_CAP = 900;
 export const STAMINA_REGEN_BASE_MS = 120000; // +1 Ausdauer alle 2 Min. passiv bis 300
 
-/**
- * Liefert den nächsten festen Marktplatz-Reset-Zeitpunkt (exakt 12:00 Uhr mittags oder 00:00 Uhr Mitternacht).
- */
-export function getNextMarketResetTimestamp(now = gameNow()) {
-  const d = new Date(now);
-  const isMorningWindow = d.getHours() < 12;
-  return new Date(
-    d.getFullYear(),
-    d.getMonth(),
-    d.getDate(),
-    isMorningWindow ? 12 : 24,
-    0,
-    0,
-    0
-  ).getTime();
+export { getNextMarketResetTimestamp };
+
+/** Uhrzeit in der Ortszeit des Spielers, zum Beispiel "13:00". */
+function localClock(ms) {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+/** Nächste Lieferung und beide Lieferzeiten des Tages, angezeigt in der Ortszeit des Spielers. */
 export function getNextMarketResetInfo(now = gameNow()) {
-  const d = new Date(now);
-  const isMorningWindow = d.getHours() < 12;
-  const nextResetAt = new Date(
-    d.getFullYear(),
-    d.getMonth(),
-    d.getDate(),
-    isMorningWindow ? 12 : 24,
-    0,
-    0,
-    0
-  ).getTime();
+  const nextResetAt = getNextMarketResetTimestamp(now);
   const remainingMs = Math.max(0, nextResetAt - now);
   return {
     nextResetAt,
-    nextResetLabel: isMorningWindow ? '12:00 Uhr' : '00:00 Uhr',
+    nextResetLabel: `${localClock(nextResetAt)} Uhr`,
+    resetTimes: [localClock(nextResetAt), localClock(nextResetAt + MARKET_RESET_MS)].sort(),
     remainingMs,
     remainingSec: Math.max(0, Math.ceil(remainingMs / 1000)),
   };
@@ -58,7 +41,7 @@ export function isMarketStaminaClaimReady(state, now = gameNow()) {
   const claimAt = Number(state?.marketClaimAt || 0);
   if (claimAt <= now) return true;
   // Schutz für ältere Spielstände mit gleitendem 12h-Timer:
-  // Falls der gespeicherte Wert hinter dem nächsten festen 00:00/12:00-Reset liegt, normalisieren.
+  // Falls der gespeicherte Wert hinter der nächsten festen Lieferung liegt, normalisieren.
   const nextResetAt = getNextMarketResetTimestamp(now);
   if (claimAt > nextResetAt) {
     state.marketClaimAt = nextResetAt;

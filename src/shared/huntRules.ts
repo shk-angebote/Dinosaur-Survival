@@ -39,11 +39,11 @@ export function regenStamina(w: WorldStaminaState, marketplaceLevel: number, now
   }
 }
 
-/** Nächster fester Marktplatz-Reset (00:00 oder 12:00 nach der Ortszeit des Rechners, auf dem die Regel läuft). */
+/** Abstand der Marktplatz-Lieferungen: um 0 und um 12 Uhr Weltzeit (UTC). */
+export const MARKET_RESET_MS = 12 * 3_600_000;
+/** Nächste Marktplatz-Lieferung. Weltzeit wie bei allen festen Zeiten im Spiel, damit Server und Browser in jeder Zeitzone dasselbe rechnen. */
 export function getNextMarketResetTimestamp(now: number): number {
-  const d = new Date(now);
-  const morning = d.getHours() < 12;
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), morning ? 12 : 24, 0, 0, 0).getTime();
+  return (Math.floor(now / MARKET_RESET_MS) + 1) * MARKET_RESET_MS;
 }
 
 /** Marktplatz-Lieferung: einmal je Fenster, braucht den Marktplatz. */

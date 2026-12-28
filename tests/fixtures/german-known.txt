@@ -423,7 +423,7 @@ Temporärer Allianz-Segen aus stationierten Helden &amp; 5 Einheiten im Vulkan$
 Tippen zum Springen (1200×1200)\
 Torv Stammhüter
 Trainiert zähe Nahkampf-Keulenschwinger für die Verteidigung des Lagers und Raubzüge.
-Treffpunkt für Urzeit-Händler: Hole hier täglich um 00:00 Uhr und 12:00 Uhr kostenlos 300 Ausdauer für die Dinojagd auf der Weltkarte ab.
+Treffpunkt für Urzeit-Händler: Hole hier zweimal am Tag kostenlos 300 Ausdauer für die Dinojagd auf der Weltkarte ab.
 Treibholz, glatte Flusssteine und verstreute Beute am Rand des Vulkantals.
 Tritt zuerst einer Allianz bei.
 Trupp von „5“ kehrt ohne Beute zurück.
@@ -460,7 +460,7 @@ Warte auf Backend-Check
 Wechsle oben auf „Gebäude &amp; Ausbau“, um das Krankenzelt zu errichten und verletzte Einheiten vor dem Tod zu bewahren.
 Wechsle oben auf „Gebäude &amp; Ausbau“, um das Lagerhaus zu errichten und deine Vorräte vor Plünderungen zu schützen.
 Wechsle oben auf „Gebäude &amp; Ausbau“, um den Friedhof zu errichten und gefallene Krieger mit einem Schamanen-Totem wiederzuerwecken.
-Wechsle oben auf „Gebäude &amp; Ausbau“, um den Marktplatz zu errichten und zweimal täglich um 00:00 Uhr sowie 12:00 Uhr kostenlos 300 Ausdauer abzuholen.
+Wechsle oben auf „Gebäude &amp; Ausbau“, um den Marktplatz zu errichten und zweimal täglich um 5 Uhr sowie 5 Uhr kostenlos 5 Ausdauer abzuholen.
 Wechsle oben auf „Gebäude &amp; Ausbau“, um die Barrikade zu errichten und deine Siedlung mit einem befestigten Basalt- und Palisadenwall zu schützen.
 Wechsle oben auf „Gebäude &amp; Ausbau“, um die Heldenhöhle zuerst zu errichten.
 Wechsle oben auf „Gebäude &amp; Ausbau“, um die Werkstatt / das Schamanen-Zelt zu errichten (erfordert Großes Signalfeuer Stufe 2).

@@ -94,15 +94,13 @@ test('Ausdauer-Regeneration: stoppt bei der Regenerationsgrenze', () => {
   assert.equal(state.staminaRegenAt, later);
 });
 
-test('Marktplatz-Ausdauer: nächster Reset ist 12:00 oder Mitternacht (Ortszeit)', () => {
-  const morning = new Date(2026, 11, 6, 9, 30).getTime();
-  const afternoon = new Date(2026, 11, 6, 15, 0).getTime();
-  assert.equal(getNextMarketResetTimestamp(morning), new Date(2026, 11, 6, 12, 0).getTime());
-  assert.equal(getNextMarketResetTimestamp(afternoon), new Date(2026, 11, 7, 0, 0).getTime());
+test('Marktplatz-Ausdauer: nächster Reset ist 12:00 oder Mitternacht (Weltzeit)', () => {
+  assert.equal(getNextMarketResetTimestamp(Date.UTC(2026, 11, 6, 9, 30)), Date.UTC(2026, 11, 6, 12, 0));
+  assert.equal(getNextMarketResetTimestamp(Date.UTC(2026, 11, 6, 15, 0)), Date.UTC(2026, 11, 7, 0, 0));
 });
 
 test('Marktplatz-Ausdauer abholen: Bedingungen, Menge und Obergrenze', () => {
-  const now = new Date(2026, 11, 6, 9, 30).getTime();
+  const now = Date.UTC(2026, 11, 6, 9, 30);
   const noMarket: any = { stamina: 100, buildings: { marketplace: { level: 0 } } };
   assert.equal(executeMarketStaminaClaim(noMarket, now).reason, 'no_marketplace');
 
@@ -111,7 +109,7 @@ test('Marktplatz-Ausdauer abholen: Bedingungen, Menge und Obergrenze', () => {
   assert.equal(first.ok, true);
   assert.equal(first.gained, 300);
   assert.equal(state.stamina, 400);
-  assert.equal(state.marketClaimAt, new Date(2026, 11, 6, 12, 0).getTime());
+  assert.equal(state.marketClaimAt, Date.UTC(2026, 11, 6, 12, 0));
   assert.equal(executeMarketStaminaClaim(state, now).reason, 'cooldown');
 
   const high: any = { stamina: 800, marketClaimAt: 0, buildings: { marketplace: { level: 1 } } };

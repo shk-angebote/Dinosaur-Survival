@@ -77,7 +77,6 @@ import {
   previewVolcanoSquadBuffs,
 } from '../shared/volcanoBuffs';
 import {
-  MARKET_STAMINA_COOLDOWN_MS,
   MARKET_STAMINA_REWARD,
   DINO_HUNT_STAMINA_COST,
   STAMINA_REGEN_CAP,
@@ -15703,24 +15702,25 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         function buildMarketplaceHTML() {
           const bState = state.buildings.marketplace;
           const lvl = bState ? bState.level : 0;
+          const now = gameNow();
+          const resetInfo = getNextMarketResetInfo(now);
+          const [time1, time2] = resetInfo.resetTimes;
           if (lvl <= 0) {
             return `
               <div class="gate-notice" style="margin-bottom:0;">
                 <p class="gate-notice-title">Marktplatz noch nicht errichtet</p>
-                <p class="gate-notice-desc">Wechsle oben auf „Gebäude &amp; Ausbau“, um den Marktplatz zu errichten und zweimal täglich um 00:00 Uhr sowie 12:00 Uhr kostenlos 300 Ausdauer abzuholen.</p>
+                <p class="gate-notice-desc">Wechsle oben auf „Gebäude &amp; Ausbau“, um den Marktplatz zu errichten und zweimal täglich um ${time1} Uhr sowie ${time2} Uhr kostenlos ${MARKET_STAMINA_REWARD} Ausdauer abzuholen.</p>
               </div>
             `;
           }
-          const now = gameNow();
           tickStaminaRegen(now);
           const claimReady = isMarketStaminaClaimReady(state, now);
-          const resetInfo = getNextMarketResetInfo(now);
           const remSec = resetInfo.remainingSec;
           const curStamina = Math.floor(state.stamina || 0);
           const regenSec = Math.round(getStaminaRegenIntervalMs() / 1000);
 
           return `
-            <p class="info-line">Die Stammes-Händler versorgen deine Jäger zu festen Reset-Zeiten um <strong>00:00 Uhr</strong> und <strong>12:00 Uhr</strong> mit <strong>${MARKET_STAMINA_REWARD} kostenloser Ausdauer</strong> für Weltkarten-Dinojagden (${DINO_HUNT_STAMINA_COST} Ausdauer pro Jagd).</p>
+            <p class="info-line">Die Stammes-Händler versorgen deine Jäger zu festen Reset-Zeiten um <strong>${time1} Uhr</strong> und <strong>${time2} Uhr</strong> mit <strong>${MARKET_STAMINA_REWARD} kostenloser Ausdauer</strong> für Weltkarten-Dinojagden (${DINO_HUNT_STAMINA_COST} Ausdauer pro Jagd).</p>
             <div class="stat-grid">
               <div class="stat-box">
                 <div class="stat-label">Aktuelle Jagd-Ausdauer</div>
@@ -15734,12 +15734,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             <div class="summon-banner" style="--banner-accent:rgba(245, 158, 11, 0.55);">
               <div class="summon-head">
                 <span class="summon-title" style="color:#fde68a;">
-                  <span>⚡ Gratis-Ausdauer-Lieferung (00:00 &amp; 12:00 Uhr)</span>
+                  <span>⚡ Gratis-Ausdauer-Lieferung (${time1} &amp; ${time2} Uhr)</span>
                 </span>
                 <span class="summon-stock" style="color:${claimReady ? '#4ade80' : '#fbbf24'};">${claimReady ? 'Bereit!' : `Reset ${resetInfo.nextResetLabel}`}</span>
               </div>
               <div class="summon-odds">
-                Gewährt bei jedem festen Reset um <strong>00:00 Uhr</strong> und <strong>12:00 Uhr</strong> kostenlos <strong>+${MARKET_STAMINA_REWARD} Ausdauer</strong> (${Math.floor(MARKET_STAMINA_REWARD / DINO_HUNT_STAMINA_COST)} Dinojagden). Passive Regeneration: +1 alle ${fmtDuration(regenSec)}.
+                Gewährt bei jedem festen Reset um <strong>${time1} Uhr</strong> und <strong>${time2} Uhr</strong> kostenlos <strong>+${MARKET_STAMINA_REWARD} Ausdauer</strong> (${Math.floor(MARKET_STAMINA_REWARD / DINO_HUNT_STAMINA_COST)} Dinojagden). Passive Regeneration: +1 alle ${fmtDuration(regenSec)}.
               </div>
               <button class="btn-primary" style="margin-top:8px;" data-claim-market-stamina="1" ${claimReady ? '' : 'disabled'}>
                 ${claimReady ? `Kostenlos +${MARKET_STAMINA_REWARD} Ausdauer abholen` : `Nächster Reset (${resetInfo.nextResetLabel}) in ${fmtClock(remSec)}`}
@@ -21717,10 +21717,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             } else if (buildingId === 'marketplace') {
               const marketReady = isMarketStaminaClaimReady(state, now);
               const resetInfo = getNextMarketResetInfo(now);
-              stat1Label = 'Gratis-Ausdauer (00:00 / 12:00)';
+              stat1Label = `Gratis-Ausdauer (${resetInfo.resetTimes.join(' / ')})`;
               stat1Val = marketReady
                 ? `+${MARKET_STAMINA_REWARD} abholbereit!`
-                : `${resetInfo.nextResetLabel} (${fmtClock(resetInfo.remainingSec)})`;
+                : `${resetInfo.nextResetLabel} · ${fmtClock(resetInfo.remainingSec)}`;
               stat2Label = 'Ausdauer-Regen-Bonus';
               stat2Val = `+${bState.level * 5} % Tempo`;
             } else if (buildingId === 'warehouse') {

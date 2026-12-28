@@ -206,7 +206,7 @@ const BUILDING_UI = {
     name: 'Marktplatz',
     shortName: 'Marktplatz',
     role: 'Handel & Jagd-Ausdauer',
-    desc: 'Treffpunkt für Urzeit-Händler: Hole hier täglich um 00:00 Uhr und 12:00 Uhr kostenlos 300 Ausdauer für die Dinojagd auf der Weltkarte ab.',
+    desc: 'Treffpunkt für Urzeit-Händler: Hole hier zweimal am Tag kostenlos 300 Ausdauer für die Dinojagd auf der Weltkarte ab.',
     pos: { x: 86.0, y: 28.0 },
   },
   warehouse: {
