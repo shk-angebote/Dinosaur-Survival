@@ -283,7 +283,7 @@ Neues Feld im Buch: `world` = `{ stamina, staminaRegenAt, marketClaimAt, hunts[]
 - `hunt_recall` (`expeditionId`): Der Trupp kehrt auf dem Hinweg um. Kein Kampf, keine Beute, keine Verluste, der Dino ist sofort wieder frei, die Ausdauer bleibt verbraucht. Der Rückweg dauert so lange, wie der Trupp schon unterwegs war (`returnAt` = jetzt + bisherige Marschzeit, mindestens 1,5 s), `arriveAt` ist danach der Zeitpunkt der Umkehr. Auch danach schließt `hunt_collect` die Jagd ab. Ablehnungscodes: `no_hunt`, `too_late` (ab der Ankunft beim Dino). Geht die Antwort verloren, erkennt der Browser am geänderten `returnAt`, dass der Trupp schon umgekehrt ist.
 - `hunt_collect` (`expeditionId`): frühestens zur Rückkehr (`returnAt` = Start + 2 × Marschzeit, nach Serverzeit), genau einmal. Bucht Rohstoffe, Gegenstände (Amethysten, Knochen …) und Helden-XP gut (`huntCollected` in der Antwort) und die Verluste (`losses` im Auftrag) ab: verletzt, solange Betten frei sind, sonst gefallen. Die Verluste kommen wie bei allen Kämpfen mit dem nächsten Abgleich als `casualties` beim Browser an, bis dahin zählt der ganze Trupp als unterwegs. Bis Patch 0.12.2 hieß das Feld `troopsLost`, und der Browser zog sie selbst ab; der alte Name darf nicht wiederkommen, sonst ziehen alte, noch offene Spielseiten doppelt ab. Der Browser merkt sich offene Abholungen (`pendingHuntCollects`) im Spielstand, bis der Server sie bestätigt.
 - `stamina_claim`: Marktplatz-Lieferung. Ablehnung `no_marketplace` / `cooldown`.
-- Offen: Die Verluste nach einem Kampf um eine Sammelstelle meldet der Browser noch selbst (Spend-Regel im Truppen-Abgleich). Die Reset-Zeiten der Marktplatz-Lieferung nutzen die Ortszeit des Rechners, auf dem der Server läuft (offene Entscheidung: fester Zeitzonen-Bezug). Der alte Endpunkt `/api/v1/combat/dino-hunt` bleibt nur für den Offline-Entwicklungsmodus.
+- Offen: Die Reset-Zeiten der Marktplatz-Lieferung nutzen die Ortszeit des Rechners, auf dem der Server läuft (offene Entscheidung: fester Zeitzonen-Bezug). Der alte Endpunkt `/api/v1/combat/dino-hunt` bleibt nur für den Offline-Entwicklungsmodus.
 
 ## Gemeinsame Dino-Welt (Aufgabe 10, Etappe C1: Grundlage)
 
@@ -327,7 +327,8 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
   - Freie Stelle: der Trupp besetzt sie, reserviert `min(Vorrat, Tragekraft)` und legt die Sammelzeit fest.
   - Besetzte Stelle: Kampf. Kampfkraft aus dem Buch (beim Start berechnet), Glücksfaktor ±12 %, Gleichstand geht an den Angreifer, Verlustraten wie bisher. Verliert der Angreifer, kehrt er ohne Beute heim. Gewinnt er, behält der Besetzer nur seinen Fortschritt (Rest zurück in den Vorrat) und der Angreifer sammelt den Rest.
   - Stelle inzwischen neu gesetzt (`nodeVersion` stimmt nicht mehr): der Trupp kehrt mit leeren Händen heim.
-- Das Ergebnis steht in `job.contest` (Rolle, Sieg, beide Kampfkräfte, Verlustrate, Gegner), für beide Seiten. Verluste und Verletzte meldet der Browser weiterhin selbst.
+- Das Ergebnis steht in `job.contest` (Rolle, Sieg, beide Kampfkräfte vor dem Kampf, eigene Verwundete `lost`, Gegner), für beide Seiten. Seit 0.13.0 bucht der Server die Verwundeten beider Seiten: Sie sind vom Trupp (`job.troops`) abgezogen und kommen mit dem nächsten Abgleich als `casualties` (`gather:<Zeit>:<Marsch>`, immer Krankenzelt, niemand fällt). `job.squadPower` sinkt im selben Verhältnis: Im nächsten Kampf und beim Tragen zählen nur die übrigen Soldaten.
+- Beide Seiten bekommen einen Bericht ins Postfach (`src/server/gatherReports.ts`, Kennung `srv_gather_<Zeit>_<Marsch des Angreifers>_attacker|_defender`) mit denselben Zahlen aus dem Buch: Kampfkraft, Helden, Soldaten, Verwundete. Geschätzt wird nichts.
 - `gather_collect` ist erst nach der Auswertung und Rückkehr möglich.
 
 ### Etappe D4: Browser benutzt die Server-Sammelstellen
@@ -335,7 +336,8 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 - Der Browser startet Sammelzüge nur noch mit `gather_start` und holt sie mit `gather_collect` ab. Phasen (Marsch, Besetzen, Sammeln, Rückmarsch) leitet er aus dem Server-Auftrag ab (`world.gathers`), er rechnet keine Menge und keine Zeit selbst.
 - Sammeln braucht mindestens einen Helden oder Soldaten (Dorfbewohner-Sammeln entfällt, Entscheidung des Auftraggebers).
 - Stellen (Ort, Rohstoff, Stufe, Vorrat) kommen aus `dynamicSpawns` (`kind: 'node'`) und gelten mit Serververbindung immer. Besetzer meldet der Server als `world:node_occupant`, abgeleitet aus dem laufenden Sammelzug.
-- Kampfberichte (Postfach, Hinweis, Verletzte) entstehen im Browser aus `job.contest`.
+- Nach einem Kampf übernimmt der Browser Soldaten und Kampfkraft aus dem Auftrag und holt den Bericht aus dem Server-Postfach. Er rechnet keine Verluste und schreibt keinen eigenen Bericht mehr.
+- Die Namen der Stellen (`NODE_NAMES` in `src/shared/worldNodes.ts`, Übersetzungen in `i18nWorldAndCombat.ts`) hängen nur an Rohstoff und Stufe und sind auf der Karte und im Bericht dieselben.
 - Gesperrt (403 `server_managed`): `POST /api/v1/world/node/occupy` und `POST /api/v1/world/spawn/relocate` (Dinos und Sammelstellen).
 - Ein neuer Trupp zur selben Stelle ist erst möglich, wenn der eigene dort fertig gesammelt hat (er muss nicht abgeholt sein).
 

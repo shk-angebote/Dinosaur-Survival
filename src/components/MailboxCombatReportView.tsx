@@ -204,7 +204,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
           </div>
         </div>
 
-        {/* 5-Zeilen-Truppenbilanz: Schwadron, Verluste, Verletzt, Leicht verletzt, Überlebende */}
+        {/* Truppenbilanz: Schwadron, Verluste, Verletzt, Überlebende („Leicht verletzt“ gibt es nur in alten Berichten) */}
         <div className="divide-y divide-stone-800/80 text-xs">
           {[
             {
@@ -225,12 +225,9 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
               right: def.injured,
               tone: 'text-amber-400',
             },
-            {
-              label: tm('Leicht verletzt'),
-              left: atk.lightlyInjured,
-              right: def.lightlyInjured,
-              tone: 'text-stone-300',
-            },
+            ...(atk.lightlyInjured + def.lightlyInjured > 0
+              ? [{ label: tm('Leicht verletzt'), left: atk.lightlyInjured, right: def.lightlyInjured, tone: 'text-stone-300' }]
+              : []),
             {
               label: t('report.survivedCount', undefined, 'Überlebende'),
               left: atk.survivors,
@@ -350,8 +347,8 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
         <div className="space-y-3 p-3.5">
           {/* 3 Vergleichsbalken */}
           {troopComparisons.map((tc) => {
-            const total = Math.max(1, tc.atkCount + tc.defCount);
-            const atkPct = Math.max(8, Math.min(92, Math.round((tc.atkCount / total) * 100)));
+            const total = tc.atkCount + tc.defCount;
+            const atkPct = total > 0 ? Math.max(8, Math.min(92, Math.round((tc.atkCount / total) * 100))) : 50;
             return (
               <div key={tc.key} className="flex items-center gap-2.5">
                 <div className="flex w-32 shrink-0 items-center gap-1.5 text-xs">
@@ -362,9 +359,9 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
                   </div>
                 </div>
 
-                <div className="relative flex h-4 flex-1 overflow-hidden rounded-full border border-stone-700 bg-red-600/85">
+                <div className="relative flex h-4 flex-1 overflow-hidden rounded-full border border-stone-700 bg-sky-500">
                   <div
-                    className="h-full bg-sky-500 transition-all"
+                    className="h-full bg-red-600/85 transition-all"
                     style={{ width: `${atkPct}%` }}
                   />
                   <div
@@ -425,7 +422,8 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
         </div>
       </div>
 
-      {/* Block 4: Stat-Boni Vergleich */}
+      {/* Block 4: Stat-Boni Vergleich (nur alte Berichte, der Server schreibt keine) */}
+      {atk.statBonuses.length > 0 && (
       <div className="overflow-hidden rounded-xl border border-stone-700/80 bg-[#1a130e]">
         <div className="border-b border-stone-800 bg-gradient-to-r from-[#2c1f16] via-[#241912] to-[#2c1f16] px-4 py-2 text-center text-xs font-extrabold uppercase tracking-wider text-amber-100">
           {tm('Stat-Boni')}
@@ -464,6 +462,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
           })}
         </div>
       </div>
+      )}
 
       {/* Untere Buttons: Schlachtdetails & Weltkarten-Sprung */}
       <div className="grid grid-cols-2 gap-3 pt-1">

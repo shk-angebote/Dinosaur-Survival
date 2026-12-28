@@ -176,33 +176,6 @@ export { DINO_SPECIES, getDinoCombatPower };
 // 10 wilde Saurier-Standorte verschiedener Level (St. 1 bis 25) auf der Weltkarte
 export const WORLD_DINOS = BASE_DINOS.map((d) => ({ ...d }));
 
-export const WORLD_NODE_TEMPLATES = {
-  wood: [
-    { name: 'Holzfäller-Lichtung', desc: 'Trockene Urzeit-Stämme und angeschwemmtes Brennholz.' },
-    { name: 'Vulkan-Holzschlag', desc: 'Dichtes Holzdepot mit kräftigem Bau- und Brennholz.' },
-    { name: 'Aschewald-Forst', desc: 'Hohe Urzeit-Kiefern mit reichem Harz und Bauholz.' },
-    { name: 'Nord-Kraterlager', desc: 'Hochgelegenes Aschewald-Lager mit großen Holzreserven.' }
-  ],
-  stone: [
-    { name: 'Basalt-Steinbruch', desc: 'Lava-erleuchteter Geröllbruch mit hochwertigen Basaltblöcken.' },
-    { name: 'Asche-Steinbruch', desc: 'Ergiebige Vulkanstein-Ader an den Hängen der Caldera.' },
-    { name: 'Granit-Geröllfeld', desc: 'Massives Felsfeld für starke Siedlungsmauern.' },
-    { name: 'Obsidian-Kristallader', desc: 'Seltene Kristall- und Obsidianformation für den späten Ausbau.' }
-  ],
-  meat: [
-    { name: 'Urzeit-Jagdgrund', desc: 'Rauchendes Jägerlager neben weidenden Pflanzenfressern.' },
-    { name: 'Mammut-Jagdlager', desc: 'Hochland-Lager nahe gewaltiger Herden mit reichen Fleischvorräten.' },
-    { name: 'Weide-Senke', desc: 'Fruchtbare Ebene mit zahlreichen Urzeit-Herden.' },
-    { name: 'Saurier-Tränke', desc: 'Lebendige Wasserstelle mit reichlich frischer Jagdbeute.' }
-  ],
-  fur: [
-    { name: 'Bernstein-Lager', desc: 'Glühende Bernsteinfelsen — reich an dichten Fellen und Häuten.' },
-    { name: 'Süd-Knochenfeld', desc: 'Uralte Lagerstätte mit robusten Winterfellen.' },
-    { name: 'Pelzjäger-Versteck', desc: 'Geschütztes Tal mit warmen Fellen gegen die Eiszeit.' },
-    { name: 'Frostgrat-Lager', desc: 'Windumtoste Felsen voller dichter Mammut- und Bärenfelle.' }
-  ]
-};
-
 export function getDinoIconSVG(speciesId, size = 20, color = '#fca5a5') {
   switch (speciesId) {
     case 'compsognathus':
@@ -225,15 +198,12 @@ export function getDinoIconSVG(speciesId, size = 20, color = '#fca5a5') {
 }
 
 export function buildNodeMetadataForSpot(resource, level) {
-  const pool = WORLD_NODE_TEMPLATES[resource] || WORLD_NODE_TEMPLATES.wood;
-  const tpl = pool[Math.min(pool.length - 1, Math.floor(((level - 1) / 8) * pool.length))] || pool[0];
   const baseCap = resource === 'fur' ? 55 : resource === 'stone' ? 75 : 80;
   const capacity = Math.round(baseCap + level * 36 + Math.pow(level, 1.35) * 14);
   const workersNeeded = level >= 6 ? 3 : level >= 3 ? 2 : 1;
   const baseGatherSec = Math.round(40 + level * 22);
   return {
-    name: tpl.name,
-    desc: tpl.desc,
+    ...getWorldNodeDisplayMeta({ resource, level }),
     resource,
     level,
     capacity,

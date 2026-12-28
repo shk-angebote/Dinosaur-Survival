@@ -110,7 +110,17 @@ export interface GatherJobDTO {
   /** Vom Spieler zurückgerufen: Der Zug zählt nicht für das Wochenziel „Sammeln“. */
   recalled?: boolean;
   /** Kampf um die Stelle (als Angreifer oder vertriebener Besetzer), vom Server entschieden. */
-  contest?: { role: 'attacker' | 'defender'; won: boolean; ownPower: number; otherPower: number; ownLossRate: number; otherUid: string; at: number };
+  contest?: {
+    role: 'attacker' | 'defender';
+    won: boolean;
+    /** Kampfkraft beider Trupps vor dem Kampf. */
+    ownPower: number;
+    otherPower: number;
+    otherUid: string;
+    at: number;
+    /** Eigene Verwundete. Vom Trupp sind sie schon abgezogen, fürs Krankenzelt sind sie vorgemerkt. */
+    lost: Record<TroopKey, number>;
+  };
 }
 
 /** Ein Zug durch die Kammern einer Dino-Höhle. Er ist beim Losschicken entschieden; Beute, Fortschritt und Verwundete bucht erst `delve_collect`. */

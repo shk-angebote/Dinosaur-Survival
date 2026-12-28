@@ -4,7 +4,11 @@ import { readFileSync } from 'node:fs';
 import { executeEconomyCommand } from '../src/server/economyCommands.ts';
 import { reconcileEconomy, sanitizeLedger } from '../src/server/economyAuthority.ts';
 import { sanitizeNodeWorld, settleNodes } from '../src/server/nodeWorld.ts';
-import { resolveNodeArrivals } from '../src/server/nodeArrivals.ts';
+import { resolveNodeArrivals, type NodeFight } from '../src/server/nodeArrivals.ts';
+import { awayTroops } from '../src/server/economyGather.ts';
+import { gatherFightMails } from '../src/server/gatherReports.ts';
+import { localizeMail } from '../src/shared/mailI18n.ts';
+import { sanitizeMail } from '../src/shared/mailSync.ts';
 import { sanitizeDinoWorld } from '../src/server/dinoWorld.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import { gatherCarryCapacity, gatherDurationSec, gatherSpeedMult, gatherTierBonus, gatherTierBonusPct, rollGatherBonus } from '../src/shared/gatherRules.ts';
@@ -47,7 +51,7 @@ function world(...uids: string[]) {
     books.set(uid, r.ledger);
     return r.response;
   };
-  const settle = (now: number, rand: () => number = Math.random) => resolveNodeArrivals(nodes, now, [], rand, access);
+  const settle = (now: number, rand: () => number = Math.random, onFight?: (fight: NodeFight) => void) => resolveNodeArrivals(nodes, now, [], rand, access, undefined, undefined, onFight);
   const job = (uid: string, id: string) => books.get(uid)!.world!.gathers!.find((g) => g.id === id)!;
   return { nodes, books, cmd, settle, job };
 }
@@ -468,4 +472,110 @@ test('Zuschlag auf dem Server: Die Stelle verliert gleich viel, der Trupp bringt
   both.settle(T0 + 1000 + 60_000);
   assert.equal(both.job('a', 'g1').amount, Math.round(340 * 1.61), '29 % für die Stufe und 32 % von Krag');
   assert.deepEqual(sanitizeLedger(JSON.parse(JSON.stringify(both.books.get('a'))))!.world!.gathers, both.books.get('a')!.world!.gathers, 'übersteht das Speichern');
+});
+
+// ---- Verluste und Bericht nach einem Kampf um die Stelle ----
+const NOBODY = { slinger: 0, clubman: 0, dinorider: 0 };
+/** a sammelt mit 40 Schleuderern an stone_se, b kommt 20 s später mit 90 an. */
+function fought(rand = lowRoll, over: any = {}) {
+  const w = world('a', 'b', 'c');
+  const fights: any[] = [];
+  w.cmd('a', start({ targetId: 'stone_se', huntTroops: { slinger: 40 }, travelSec: 20, ...over.a }));
+  w.cmd('b', start({ expeditionId: 'gb', targetId: 'stone_se', huntTroops: { slinger: 90 }, travelSec: 40, ...over.b }));
+  w.settle(T0 + 21_000, rand);
+  const before = structuredClone({ a: w.job('a', 'g1'), b: w.job('b', 'gb') });
+  w.settle(T0 + 41_000, rand, (x) => fights.push(structuredClone({ ...x, attacker: x.attacker, defender: x.defender })));
+  return { w, fights, before, at: T0 + 41_000 };
+}
+
+test('Kampf um eine Stelle: Der Server rechnet die Verwundeten beider Seiten und bucht sie, der Browser meldet nichts mehr', () => {
+  const { w, before, at } = fought();
+  const [a, b] = [w.job('a', 'g1'), w.job('b', 'gb')];
+  // 90 gegen 40 Schleuderer: 2,25-fache Kraft, also 7 % beim Sieger und 34,5 % beim Verlierer
+  assert.deepEqual(a.contest, { role: 'defender', won: false, ownPower: before.a.squadPower, otherPower: before.b.squadPower, otherUid: 'b', at, lost: { ...NOBODY, slinger: 14 } });
+  assert.deepEqual(b.contest, { role: 'attacker', won: true, ownPower: before.b.squadPower, otherPower: before.a.squadPower, otherUid: 'a', at, lost: { ...NOBODY, slinger: 6 } });
+  assert.deepEqual([a.troops.slinger, b.troops.slinger], [26, 84], 'die Verwundeten gehören nicht mehr zum Trupp');
+  assert.deepEqual(w.books.get('a')!.troops!.pending, [{ id: `gather:${at}:g1`, mode: 'infirmary', troops: { ...NOBODY, slinger: 14 } }]);
+  assert.deepEqual(w.books.get('b')!.troops!.pending, [{ id: `gather:${at}:gb`, mode: 'infirmary', troops: { ...NOBODY, slinger: 6 } }]);
+  // Bis zum Abgleich fehlt niemand doppelt: 26 im Trupp und 14 Verwundete
+  assert.equal(awayTroops(w.books.get('a')!).slinger, 40);
+  assert.equal(b.amount, Math.min(340 - a.amount, 84 * 8), 'getragen wird nur, was die übrigen tragen');
+
+  // Beim nächsten Abgleich zieht der Server sie ab und meldet sie genau einmal
+  const synced: any = reconcileEconomy(w.books.get('a'), blob(), [], 'a', at + 5000, { authoritative: true });
+  assert.deepEqual(synced.response.casualties.map((c: any) => [c.id, c.mode, c.troops]), [[`gather:${at}:g1`, 'infirmary', { ...NOBODY, slinger: 14 }]]);
+  assert.equal(synced.ledger.troops.tiers.slinger[1], 86);
+  assert.equal(awayTroops(synced.ledger).slinger, 26);
+  assert.deepEqual(synced.ledger.world.gathers, w.books.get('a')!.world!.gathers, 'Kampf und Trupp überstehen den Abgleich');
+});
+
+test('Kampf um eine Stelle: Wer gewonnen hat, tritt im nächsten Kampf mit den übrigen Soldaten an', () => {
+  const { w, before } = fought();
+  const left = w.job('b', 'gb').squadPower;
+  assert.ok(left < before.b.squadPower && left > before.b.squadPower * 0.9, `${left} statt ${before.b.squadPower}`);
+  w.cmd('c', start({ expeditionId: 'gc', targetId: 'stone_se', huntTroops: { slinger: 88 }, travelSec: 20 }), T0 + 42_000);
+  w.settle(T0 + 62_000, lowRoll);
+  assert.equal(w.job('b', 'gb').contest!.ownPower, left);
+  assert.equal(w.job('c', 'gc').contest!.won, true, '88 frische schlagen die 84, die nach dem ersten Kampf übrig sind');
+});
+
+test('Kampf um eine Stelle: Schon zwei Soldaten einer Art haben einen Verwundeten, ein Trupp nur mit Helden keinen', () => {
+  // 2 gegen 2: 17 % und 22 % wären gerundet niemand
+  const lostOf = (n: number) => {
+    const { w } = fought(lowRoll, { a: { huntTroops: { slinger: n } }, b: { huntTroops: { slinger: n } } });
+    return [w.job('a', 'g1').contest!.lost.slinger, w.job('b', 'gb').contest!.lost.slinger];
+  };
+  assert.deepEqual([lostOf(1), lostOf(2)], [[0, 0], [1, 1]]);
+  const heroOnly = fought(lowRoll, { a: { huntTroops: {}, itemIds: ['zara'] } });
+  assert.deepEqual(heroOnly.w.job('a', 'g1').contest!.lost, NOBODY);
+  assert.equal(heroOnly.w.books.get('a')!.troops!.pending, undefined);
+});
+
+test('Bericht: Beide Seiten bekommen dieselben Zahlen aus dem Server-Buch, nichts ist geschätzt', () => {
+  const { w, fights, before, at } = fought(lowRoll, { a: { itemIds: ['zara'] } });
+  assert.equal(fights.length, 1);
+  const who = (uid: string) => ({ name: uid === 'a' ? 'Alpha' : 'Beta', tag: uid === 'a' ? 'AAA' : undefined, tile: uid === 'a' ? { x: 100, y: 200 } : { x: 300, y: 400 } });
+  const mails = gatherFightMails(fights[0], who);
+  assert.deepEqual(mails.map((m) => m.uid), ['b', 'a']);
+  const [atk, def] = mails.map((m) => m.mail);
+  const place = 'Magmakern-Basaltklippe';
+  assert.deepEqual([atk.id, atk.title, atk.outcome, atk.combatRole, atk.summary, atk.createdAt], [`srv_gather_${at}_gb_attacker`, 'Angreifer Sieg', 'victory', 'attacker', 'Du hast Alpha besiegt!', at]);
+  assert.deepEqual([def.id, def.title, def.outcome, def.combatRole, def.summary], [`srv_gather_${at}_gb_defender`, 'Defensive Niederlage', 'defeat', 'defender', `Beta hat deine Schwadron bei ${place} besiegt!`]);
+  const [da, dd] = [atk.combatDetail!, def.combatDetail!];
+  assert.deepEqual(da.attacker, dd.attacker, 'dieselben Zahlen für beide');
+  assert.deepEqual(da.defender, dd.defender);
+  const [a, b] = [w.job('a', 'g1'), w.job('b', 'gb')];
+  assert.deepEqual(da.attacker, {
+    name: 'Beta', allianceTag: null, coordinates: { x: 300, y: 400 }, power: before.b.squadPower, powerLost: before.b.squadPower - b.squadPower,
+    squadTotal: 90, fallen: 0, injured: b.contest!.lost.slinger, lightlyInjured: 0, survivors: 90 - b.contest!.lost.slinger,
+    heroes: [], troops: { ...NOBODY, slinger: 90, tier: 1 }, statBonuses: [],
+  });
+  assert.deepEqual([dd.defender.name, dd.defender.allianceTag, dd.defender.squadTotal, dd.defender.injured], ['Alpha', 'AAA', 40, a.contest!.lost.slinger]);
+  assert.deepEqual(dd.defender.heroes.map((h) => [h.id, h.level]), [['zara', 1]]);
+  const node = w.nodes.stone_se;
+  assert.deepEqual(da.coordinates, { x: Math.round(node.xPct * 12), y: Math.round(node.yPct * 12), label: place });
+  // Was der Vertriebene schon hatte, bringt er mit; der Sieger sammelt den Rest
+  assert.deepEqual(dd.lootResources, { stone: a.amount });
+  assert.equal(da.lootResources, undefined);
+  assert.match(atk.body, new RegExp(`Sammelstelle „${place}“ erobert \\(Trupp sammelt ${b.amount} Stein\\)`));
+  for (const m of [atk, def]) assert.deepEqual(sanitizeMail(m), m, 'das Postfach nimmt ihn an');
+});
+
+test('Bericht: abgewehrter Angriff, und alles lässt sich übersetzen', () => {
+  const { fights } = fought(lowRoll, { b: { huntTroops: { slinger: 10 } } });
+  const mails = gatherFightMails(fights[0], (uid) => ({ name: uid, tile: { x: 1, y: 2 } })).map((m) => m.mail);
+  assert.deepEqual(mails.map((m) => [m.title, m.outcome, m.combatDetail!.lootResources]), [['Angreifer Niederlage', 'defeat', undefined], ['Defensive Sieg', 'victory', undefined]]);
+  assert.equal(mails[1].summary, 'Du hast den Angriff von b abgewehrt!');
+  for (const m of [...mails, ...gatherFightMails(fought().fights[0], (uid) => ({ name: uid, tile: { x: 1, y: 2 } })).map((x) => x.mail)]) {
+    const en = localizeMail(m, 'en');
+    for (const text of [en.title, en.sender, en.summary, ...en.body.split('\n'), en.combatDetail!.ruleSummary, ...en.combatDetail!.roundLogs, en.combatDetail!.coordinates.label!]) {
+      assert.doesNotMatch(text, /[äöüß„]|Sammelstelle|Angreifer|Verteidiger|Stein\b|Basaltklippe|Kampf|Gefecht/, text);
+    }
+  }
+});
+
+test('Anbindung: Jeder Kampf um eine Stelle landet als Bericht in beiden Postfächern, und die Karte zeigt die neue Kraft des Besetzers', () => {
+  const server = readFileSync(new URL('../server.ts', import.meta.url), 'utf8');
+  assert.match(server, /worldStore\.settleNodeWorld\(nowMs, Math\.random, \(fight\) => \{\s+for \(const \{ uid, mail \} of gatherFightMails\(fight, fightParty\)\) mailboxes\.deliver\(uid, mail\);/);
+  assert.match(server, /if \(prev && prev\.marchId === h\.marchId && prev\.squadPower === job\.squadPower\) return;/);
 });

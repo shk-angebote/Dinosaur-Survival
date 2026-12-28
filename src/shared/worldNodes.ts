@@ -8,6 +8,15 @@ import { BASE_NODE_POINTS, generateDenseSpawns, pickFreeSpotIn, pickMostMissing,
 export type NodeResource = 'wood' | 'meat' | 'stone' | 'fur';
 export const NODE_RESOURCES: NodeResource[] = ['wood', 'meat', 'stone', 'fur'];
 
+/** Deutsche Namen der Stellen nach Rohstoff und Stufe (ab Stufe 5 der letzte). Die anderen Sprachen stehen in i18nWorldAndCombat.ts. */
+export const NODE_NAMES: Record<NodeResource, string[]> = {
+  wood: ['Aschekiefer-Hain', 'Verkohlter Mammutbaum-Hain', 'Dornenholz-Dickicht', 'Versteinerter Urwald', 'Glutkern-Wurzelwald'],
+  stone: ['Basalt-Findlinge', 'Basalt-Bruchkante', 'Graufels-Steinbruch', 'Obsidian-Ader', 'Magmakern-Basaltklippe'],
+  meat: ['Flussufer-Jagdgrund', 'Stegosaurier-Weidegrund', 'Riesenhirsch-Furt', 'Raptoren-Jagdrevier', 'Urzeit-Mammuttränke'],
+  fur: ['Hochland-Pelzpfad', 'Nebel-Mammutpfad', 'Säbelzahn-Höhlenrand', 'Altwinter-Felllager', 'Königsmammut-Rastplatz'],
+};
+export const nodeNameDe = (resource: NodeResource, level: number): string => NODE_NAMES[resource][Math.max(0, Math.min(4, Math.floor(level) - 1))];
+
 export interface NodeStats {
   capacity: number;
   workersNeeded: number;

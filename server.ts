@@ -201,6 +201,7 @@ import { hourlyProduction } from './src/server/economyShadow.ts';
 import { sanitizeAvatar } from './src/shared/avatarRules.ts';
 import { chatAvatars, chatVipLevels } from './src/server/chatAuthors.ts';
 import { volcanoDefenseMail } from './src/server/serverReports.ts';
+import { gatherFightMails, type FightParty } from './src/server/gatherReports.ts';
 import { MailboxFiles } from './src/server/mailboxFiles.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
 import { buildRankings, rankingAvatars, type RankingPlayer } from './src/server/rankings.ts';
@@ -561,7 +562,9 @@ async function startServer() {
       publishServerEvent(fireRainStartMessage(newRain), 'world', nowMs);
     }
     for (const d of worldStore.settleDinoWorld(nowMs)) broadcast({ type: 'world:spawn_update', payload: dinoToSpawn(d) });
-    const nodes = worldStore.settleNodeWorld(nowMs);
+    const nodes = worldStore.settleNodeWorld(nowMs, Math.random, (fight) => {
+      for (const { uid, mail } of gatherFightMails(fight, fightParty)) mailboxes.deliver(uid, mail);
+    });
     for (const x of nodes) {
       broadcast({ type: 'world:spawn_update', payload: nodeToSpawn(x) });
       syncNodeOccupant(x, nowMs);
@@ -572,6 +575,11 @@ async function startServer() {
     const grown = worldStore.growWorld(nowMs);
     for (const d of grown.dinos) broadcast({ type: 'world:spawn_update', payload: dinoToSpawn(d) });
     for (const x of grown.nodes) broadcast({ type: 'world:spawn_update', payload: nodeToSpawn(x) });
+  }
+  /** Name, Allianz und Dorf eines Spielers für einen Kampfbericht. */
+  function fightParty(uid: string): FightParty {
+    const s = worldStore.settlements.get(uid);
+    return { name: s?.tribeName || 'Fremdstamm', tag: worldStore.getAllianceByUid(uid)?.tag, tile: { x: s?.tileX ?? INITIAL_SETTLEMENT_TILE_X, y: s?.tileY ?? INITIAL_SETTLEMENT_TILE_Y } };
   }
   // Besetzer der Sammelstellen kommen aus der Server-Rechnung (nicht mehr aus Browser-Meldungen)
   function syncNodeOccupant(x: WorldNodeDTO, nowMs: number) {
@@ -585,7 +593,8 @@ async function startServer() {
       }
       return;
     }
-    if (prev && prev.marchId === h.marchId) return;
+    // Nach einem abgewehrten Angriff ist es derselbe Trupp, aber mit weniger Soldaten
+    if (prev && prev.marchId === h.marchId && prev.squadPower === job.squadPower) return;
     const occ: WorldNodeOccupantDTO = {
       nodeId: x.id, uid: h.uid, tribeName: worldStore.settlements.get(h.uid)?.tribeName || 'Urzeit-Stamm', marchId: h.marchId,
       squadPower: job.squadPower, heroIds: [...job.heroIds], heroNames: [], troops: { ...job.troops },

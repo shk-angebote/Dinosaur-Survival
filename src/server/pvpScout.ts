@@ -3,13 +3,11 @@
  * oder erfunden. Reine Funktionen (docs/pvp.md, Etappe 4).
  */
 import type { EconomyLedgerDTO, PvpAttackDTO } from '../shared/apiTypes.ts';
-import { heroRoleLabel } from '../shared/combatPower.ts';
-import { HERO_NAMES, HERO_ROSTER } from '../shared/heroRules.ts';
 import type { MailEntry, ScoutReportDetail } from '../shared/mailboxStore.ts';
 import { pvpLoot, type PvpResources } from '../shared/pvpRules.ts';
-import { TROOP_TYPES } from '../shared/troopRules.ts';
 import type { Reservation } from './economyGather.ts';
 import { pvpDefencePower, pvpDefender } from './pvpCombat.ts';
+import { mailHeroes, mailTroops } from './reportParts.ts';
 
 export function pvpScoutDetail(
   target: EconomyLedgerDTO,
@@ -17,8 +15,6 @@ export function pvpScoutDetail(
 ): ScoutReportDetail {
   const defender = pvpDefender(target, o.reserved);
   const barricadeLevel = target.buildings.barricade?.level ?? 0;
-  let tier = 1;
-  for (const t of TROOP_TYPES) for (let i = 2; i <= 8; i++) if (defender.troops[t] > 0 && (target.troops?.tiers[t]?.[i] || 0) > 0) tier = Math.max(tier, i);
   return {
     targetName: o.name,
     allianceTag: o.allianceTag ?? null,
@@ -32,14 +28,8 @@ export function pvpScoutDetail(
     // Was bei einem Sieg höchstens zu holen ist (ohne Grenze durch die Tragkraft)
     plunderable: pvpLoot(o.resources, target.buildings.warehouse?.level ?? 0, Number.MAX_SAFE_INTEGER),
     totalTroops: defender.troops.slinger + defender.troops.clubman + defender.troops.dinorider,
-    troops: { ...defender.troops, tier },
-    heroes: defender.heroIds.map((id) => ({
-      id,
-      name: HERO_NAMES[id] ?? id,
-      role: heroRoleLabel(id) ?? '',
-      level: target.heroes?.[id]?.level ?? 1,
-      rarity: HERO_ROSTER[id],
-    })),
+    troops: mailTroops(target, defender.troops),
+    heroes: mailHeroes(target, defender.heroIds),
     statBonuses: [],
   };
 }

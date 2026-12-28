@@ -71,7 +71,7 @@ function cleanContest(raw: unknown): GatherJobDTO['contest'] | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const c = raw as Record<string, unknown>;
   if (c.role !== 'attacker' && c.role !== 'defender') return undefined;
-  return { role: c.role, won: c.won === true, ownPower: Math.max(0, num(c.ownPower)), otherPower: Math.max(0, num(c.otherPower)), ownLossRate: Math.max(0, Math.min(1, num(c.ownLossRate))), otherUid: typeof c.otherUid === 'string' ? c.otherUid.slice(0, 80) : '', at: num(c.at) };
+  return { role: c.role, won: c.won === true, ownPower: Math.max(0, num(c.ownPower)), otherPower: Math.max(0, num(c.otherPower)), otherUid: typeof c.otherUid === 'string' ? c.otherUid.slice(0, 80) : '', at: num(c.at), lost: cleanCounts(c.lost) };
 }
 
 export function cleanGathers(raw: unknown): GatherJobDTO[] {
@@ -145,6 +145,10 @@ export interface StartGatherRequest {
 export type StartGatherResult = { ok: true; job: GatherJobDTO } | { ok: false; code: string; error: string };
 type Squad = Pick<GatherJobDTO, 'heroIds' | 'troops' | 'squadPower' | 'startedAt' | 'arriveAt' | 'travelSec'>;
 
+/** Kampfkraft eines Sammeltrupps. An einer umkämpften Stelle stehen sich Spieler gegenüber. */
+export const gatherSquadPower = (ledger: EconomyLedgerDTO, heroIds: string[], troops: TroopCounts): number =>
+  volcanoSquadPower(heroIds, troops, ledger.heroes ?? {}, ledger.gear, troopBonusPct(ledger), false, ledger.inputs.completedTechs, ledger.troops?.tiers);
+
 /** Prüft Helden und Soldaten im Buch und rechnet Kampfkraft und Ankunft. Für Sammelstellen und Glutbrocken gleich. */
 export function prepareSquad(
   ledger: EconomyLedgerDTO,
@@ -174,9 +178,7 @@ export function prepareSquad(
   if (soldiers > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
 
   const travelSec = Math.max(MIN_GATHER_TRAVEL_SEC, Math.min(MAX_GATHER_TRAVEL_SEC, Math.floor(num(req.travelSec, MIN_GATHER_TRAVEL_SEC))));
-  // An einer umkämpften Stelle stehen sich Spieler gegenüber
-  const squadPower = volcanoSquadPower(ids, wanted, heroes, ledger.gear, troopBonusPct(ledger), false, ledger.inputs.completedTechs, ledger.troops?.tiers);
-  return { ok: true, squad: { heroIds: ids, troops: wanted, squadPower, startedAt: nowMs, arriveAt: nowMs + travelSec * 1000, travelSec } };
+  return { ok: true, squad: { heroIds: ids, troops: wanted, squadPower: gatherSquadPower(ledger, ids, wanted), startedAt: nowMs, arriveAt: nowMs + travelSec * 1000, travelSec } };
 }
 
 export function startGather(

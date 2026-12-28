@@ -10,6 +10,8 @@ import { sanitizeNodeWorld } from '../src/server/nodeWorld.ts';
 import type { EconomyLedgerDTO, GatherJobDTO } from '../src/shared/apiTypes.ts';
 import { isFireChunkId } from '../src/shared/fireRain.ts';
 import { gatherYieldBonus } from '../src/shared/gatherRules.ts';
+import { setLanguage } from '../src/shared/i18n.ts';
+import { nodeNameDe } from '../src/shared/worldNodes.ts';
 import * as BattleModule from '../src/game/worldHuntAndCombat.js';
 import { fn, line, source } from './fixtures/gameRuntime.ts';
 
@@ -20,9 +22,11 @@ const UID = 'guest_gather1';
 const SEC = 1000;
 const TRAVEL = 60 * SEC;
 const NODE = 'stone_se';
+const RIVAL = 'guest_rival1';
 
 const FUNCTIONS = [
   'launchWorldGatherManaged', 'recallWorldMarch', 'turnMarchAround', 'recallServerGather', 'syncServerGatherMarch', 'collectServerGather', 'mirrorWorld', 'processWorldMapTick',
+  'handleServerGatherContest', 'ensureCombatStats', 'ensureTroopTiers', 'applyServerCasualties',
 ];
 const CODE = `
   let buildCommandBusy = false;
@@ -44,15 +48,21 @@ function play() {
     pop: { total: 10, growthProgress: 0, injured: 0, injuryHealsAt: 0 },
     buildings: { bonfire: { level: 5, workers: 0 } }, economyInputs: structuredClone(NEUTRAL_INPUTS),
     sapphires: 10, inventory: {}, vipPoints: 0, heroes: {},
-    troopTiers: { slinger: { 1: 60 }, clubman: {}, dinorider: {} },
+    troops: { slinger: 60, clubman: 0, dinorider: 0 }, troopTiers: { slinger: { 1: 60 }, clubman: {}, dinorider: {} },
     stamina: 100, staminaRegenAt: T0, marketClaimAt: 0, worldMarches: [],
   };
   let ledger: EconomyLedgerDTO | undefined;
-  const settle = () => resolveNodeArrivals(nodes, clock.now, [], () => 0.5, { get: () => ledger, put: (_uid, next) => { ledger = next; } });
+  let rival: EconomyLedgerDTO | undefined;
+  const mailbox = { fetched: 0 };
+  const settle = () => resolveNodeArrivals(nodes, clock.now, [], () => 0.5, {
+    get: (uid) => (uid === RIVAL ? rival : ledger),
+    put: (uid, next) => { if (uid === RIVAL) rival = next; else ledger = next; },
+  });
   const sync = () => {
     const r: any = reconcileEconomy(ledger, structuredClone(state), [], UID, clock.now, { authoritative: true });
     assert.ok(r.ok);
     ledger = r.ledger;
+    game.applyServerCasualties(r.response.casualties);
     settle();
     game.mirrorWorld({ world: structuredClone(ledger!.world) });
   };
@@ -71,7 +81,7 @@ function play() {
       if (net.slow) waiting.push(answer);
       else answer();
     }),
-    window: { DinoMultiplayer: { broadcastMarch: nothing, completeMarch: (id: string) => void ended.push(id) } },
+    window: { DinoMultiplayer: { broadcastMarch: nothing, completeMarch: (id: string) => void ended.push(id), syncMailbox: () => void mailbox.fetched++ } },
     requestServerSyncSoon: () => sync(), applyServerEconomy: (resp: any) => game.mirrorWorld(resp), syncDelveMarches: (marches: unknown) => marches,
     addInventoryItem: (id: string, n: number, reason: unknown) => {
       assert.equal(reason, false, 'gebucht hat schon der Server');
@@ -80,7 +90,9 @@ function play() {
     getNodePos: (id: string) => ({ xPct: nodes[id].xPct, yPct: nodes[id].yPct, wx: nodes[id].xPct * 12, wy: nodes[id].yPct * 12 }),
     getWorldNodeInfo: () => info, getWorldNodeState: () => nodes[NODE], getHomePos: () => ({ xPct: 50, yPct: 50, wx: 600, wy: 600 }),
     relocateWorldNode: () => assert.fail('das macht der Server'), creditResources: () => assert.fail('das macht der Server'),
-    handleServerGatherContest: () => assert.fail('hier kämpft niemand'), pumpHuntCollects: nothing,
+    // Verluste und Bericht kommen vom Server
+    applyPvpCasualtiesToMarch: () => assert.fail('das macht der Server'), addPvpCombatReportToMailbox: () => assert.fail('das macht der Server'),
+    TROOP_DEFS: { slinger: {}, clubman: {}, dinorider: {} }, getInfirmaryFreeBeds: () => 0, getMaxUnlockedTroopTier: () => 1, fmtNum: String, pumpHuntCollects: nothing,
     saveState: nothing, renderAll: nothing, closeSheet: nothing, showToast: nothing, showFogNotice: nothing, SoundFX: { play: nothing },
     describeCommandError: () => '', fireLootList: () => [], getInventoryItemDisplayName: String, pendingNotices: [],
     RESOURCE_LABELS: {}, WORLD_NODES: [], WORLD_DINOS: [], WORLD_GRID_COLS: 1200, WORLD_GRID_ROWS: 1200,
@@ -89,7 +101,16 @@ function play() {
   const settled = () => new Promise((done) => setImmediate(done));
   sync();
   return {
-    state, sent, ended, net, clock, sync, node: nodes[NODE],
+    state, sent, ended, net, clock, sync, node: nodes[NODE], mailbox,
+    /** Ein anderer Spieler schickt Schleuderer, die in 20 Sekunden an derselben Stelle ankommen. */
+    attack: (slinger: number) => {
+      const own = { ...structuredClone(state), troops: undefined, worldMarches: [], troopTiers: { slinger: { 1: slinger }, clubman: {}, dinorider: {} } };
+      const r: any = reconcileEconomy(undefined, own, [], RIVAL, clock.now, { authoritative: true });
+      const command = { type: 'gather_start', expeditionId: 'r1', targetId: NODE, huntTroops: { slinger }, itemIds: [], travelSec: 20, acceptShieldLoss: true };
+      const started = executeEconomyCommand(r.ledger, RIVAL, command as never, {}, clock.now, sanitizeDinoWorld(undefined, T0), nodes);
+      assert.ok((started.response as any).ok, JSON.stringify(started.response));
+      rival = started.ledger;
+    },
     march: () => state.worldMarches[0],
     job: () => ledger!.world!.gathers![0] as GatherJobDTO | undefined,
     launch: async () => {
@@ -204,4 +225,52 @@ test('Fenster der Sammelstelle: Der angezeigte Zuschlag ist genau der, den der S
   // Das große Fenster mit der Truppwahl rechnet mit demselben Zuschlag, für den gewählten Trupp
   assert.match(fn('renderWorldNodeSheet'), /const yieldBonus = getGatherYieldBonus\(info, gatherDraft\.heroIds, gatherDraft\.troops\);/);
   assert.doesNotMatch(source, /tierBonusPct/, 'die alte Rechnung ohne Gutschrift ist weg');
+});
+
+test('Angegriffen an der Stelle: Verwundete, Trupp und Bericht kommen vom Server, der Browser rechnet nichts mehr dazu', async () => {
+  for (const [rivals, won, lost] of [[250, false, 22], [40, true, 8]] as const) {
+    const p = play();
+    await p.launch();
+    await p.tick(T0 + TRAVEL);
+    await p.tick(T0 + TRAVEL + SEC);
+    const before = p.march().squadPower;
+    p.attack(rivals);
+    const at = T0 + TRAVEL + 21 * SEC;
+    p.clock.now = at;
+    p.sync();
+    await p.tick(at);
+    assert.equal(p.job()!.contest!.won, won);
+    assert.equal(p.job()!.contest!.lost.slinger, lost);
+    // Der Marsch zeigt sofort, wer noch dabei ist, abgezogen wird beim nächsten Abgleich
+    assert.deepEqual([p.march().troops, p.march().squadPower], [{ slinger: 60 - lost, clubman: 0, dinorider: 0 }, p.job()!.squadPower]);
+    assert.ok(p.march().squadPower < before);
+    assert.equal(p.march().phase, won ? 'gathering' : 'marching_back');
+    p.clock.now = at + 5 * SEC;
+    p.sync();
+    await p.tick(at + 5 * SEC);
+    assert.deepEqual([p.state.troops.slinger, p.state.troopTiers.slinger[1], p.state.injuredTroops.slinger], [60 - lost, 60 - lost, lost]);
+    // Auch ohne freies Bett stirbt hier niemand, und mit dem Vulkan hat das nichts zu tun
+    assert.deepEqual([p.state.fallenTroops?.slinger ?? 0, p.state.volcanoInjuredTroops?.slinger ?? 0], [0, 0]);
+    assert.deepEqual([p.state.combatStats.battlesWon, p.state.combatStats.battlesLost], won ? [1, 0] : [0, 1]);
+    assert.equal(p.mailbox.fetched, 1, 'der Bericht liegt schon im Postfach');
+    p.sync();
+    await p.tick(at + 6 * SEC);
+    assert.deepEqual([p.state.troops.slinger, p.mailbox.fetched], [60 - lost, 1], 'nur einmal');
+  }
+});
+
+test('Sammelstelle: Name und Beschreibung stehen in der Sprache des Spielers und heißen wie im Bericht des Servers', () => {
+  const state = { resource: 'stone', level: 7, name: 'Alter deutscher Name', xPct: 10, yPct: 20, capacity: 300 };
+  const info = new Function('getWorldNodeDef', 'getWorldNodeState', 'buildNodeMetadataForSpot', `${fn('getWorldNodeInfo')} return getWorldNodeInfo;`)(
+    () => ({ id: 'node_7', name: 'Alt', desc: 'Alt', resource: 'wood', level: 1 }), () => state, Battle.buildNodeMetadataForSpot,
+  );
+  try {
+    setLanguage('en');
+    assert.deepEqual([info('node_7').name, info('node_7').desc], ['Magmacore Basalt Cliff', 'Solid basalt and razor-sharp volcanic stone.']);
+    setLanguage('de');
+    assert.equal(info('node_7').name, nodeNameDe('stone', 7));
+    assert.deepEqual([info('node_7').resource, info('node_7').level, info('node_7').capacity], ['stone', 7, 300]);
+  } finally {
+    setLanguage('de');
+  }
 });

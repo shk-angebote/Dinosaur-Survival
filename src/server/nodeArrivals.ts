@@ -4,6 +4,7 @@
  * - Ein Trupp pro Stelle: Wer zuerst ankommt und eine freie Stelle vorfindet, besetzt sie und reserviert seine Menge.
  * - Kommt ein Trupp bei einer besetzten Stelle an, kämpft er. Kampfkraft aus dem Buch (zum Start berechnet), Glücksfaktor ±12 %.
  *   Verliert der Angreifer: er kehrt ohne Beute zurück. Gewinnt er: der Besetzer behält nur den Fortschritt, den Rest bekommt der Angreifer.
+ *   Beide Seiten haben Verwundete, niemand fällt. Der Server zieht sie vom Trupp ab und bucht sie; `onFight` meldet den Kampf für die Berichte.
  * - Wurde die Stelle inzwischen neu gesetzt, kommt der Trupp mit leeren Händen zurück.
  */
 import type { SpawnAllowed } from '../shared/worldDinos.ts';
@@ -16,6 +17,8 @@ import { getVipRule } from '../shared/vipRules.ts';
 import { gatherCarryCapacity, gatherDurationSec, gatherSpeedMult, gatherYieldBonus } from '../shared/gatherRules.ts';
 import { nodeStatsFor, type WorldNodeDTO } from '../shared/worldNodes.ts';
 import { squadLossFactor } from './economyCombat.ts';
+import { gatherSquadPower } from './economyGather.ts';
+import { queueCasualties } from './economyTroops.ts';
 import { giveBackToNode, settleNodes, takeFromNode, type NodeWorld } from './nodeWorld.ts';
 
 export interface LedgerAccess {
@@ -76,12 +79,36 @@ function breakOff(node: WorldNodeDTO | undefined, nodes: NodeWorld | undefined, 
   return share;
 }
 
+export interface NodeFightSide {
+  uid: string;
+  ledger: EconomyLedgerDTO;
+  job: GatherJobDTO;
+}
+/** Ein entschiedener Kampf um eine Stelle. Kampfkraft, Ausgang und Verwundete stehen in `job.contest` beider Trupps. */
+export interface NodeFight {
+  node: WorldNodeDTO;
+  atMs: number;
+  attacker: NodeFightSide;
+  defender: NodeFightSide;
+}
+
+/** Zieht die Verwundeten vom Trupp ab und merkt sie fürs Krankenzelt vor. Im nächsten Kampf und beim Tragen zählt nur, wer übrig ist. */
+function wound({ ledger, job }: NodeFightSide, rate: number, atMs: number): GatherJobDTO['troops'] {
+  const lost = { slinger: 0, clubman: 0, dinorider: 0 };
+  const left = { ...job.troops };
+  for (const t of TROOP_TYPES) {
+    lost[t] = Math.min(left[t], Math.round(left[t] * rate)) || (rate >= 0.08 && left[t] >= 2 ? 1 : 0);
+    left[t] -= lost[t];
+  }
+  const before = gatherSquadPower(ledger, job.heroIds, job.troops);
+  if (before > 0) job.squadPower = Math.round((job.squadPower * gatherSquadPower(ledger, job.heroIds, left)) / before);
+  job.troops = left;
+  if (TROOP_TYPES.some((t) => lost[t] > 0)) queueCasualties(ledger, { id: `gather:${atMs}:${job.id}`, mode: 'infirmary', troops: lost });
+  return lost;
+}
+
 /** Kampf um die Stelle. Gibt zurück, ob der Angreifer gewonnen hat. */
-function contest(
-  node: WorldNodeDTO, nodes: NodeWorld, atMs: number, rand: () => number,
-  atk: { uid: string; ledger: EconomyLedgerDTO; job: GatherJobDTO },
-  def: { uid: string; ledger: EconomyLedgerDTO; job: GatherJobDTO }
-): boolean {
+function contest(node: WorldNodeDTO, nodes: NodeWorld, atMs: number, rand: () => number, atk: NodeFightSide, def: NodeFightSide): boolean {
   // Auch wer erst bei der Ankunft auf einen Besetzer trifft, greift an
   dropShieldForAttack(atk.ledger, atMs);
   const atkPower = Math.max(10, atk.job.squadPower);
@@ -92,8 +119,8 @@ function contest(
   const loserLoss = Math.max(0.16, Math.min(0.36, 0.22 + (ratio - 1) * 0.1));
   const atkLoss = (attackerWon ? winnerLoss : loserLoss) * squadLossFactor(atk.ledger, atk.job.heroIds, 'pvp');
   const defLoss = (attackerWon ? loserLoss : winnerLoss) * squadLossFactor(def.ledger, def.job.heroIds, 'pvp');
-  atk.job.contest = { role: 'attacker', won: attackerWon, ownPower: atkPower, otherPower: defPower, ownLossRate: Number(atkLoss.toFixed(3)), otherUid: def.uid, at: atMs };
-  def.job.contest = { role: 'defender', won: !attackerWon, ownPower: defPower, otherPower: atkPower, ownLossRate: Number(defLoss.toFixed(3)), otherUid: atk.uid, at: atMs };
+  atk.job.contest = { role: 'attacker', won: attackerWon, ownPower: atkPower, otherPower: defPower, otherUid: def.uid, at: atMs, lost: wound(atk, atkLoss, atMs) };
+  def.job.contest = { role: 'defender', won: !attackerWon, ownPower: defPower, otherPower: atkPower, otherUid: atk.uid, at: atMs, lost: wound(def, defLoss, atMs) };
   if (!attackerWon) {
     sendHomeEmpty(atk.ledger, atk.job, atMs);
     return false;
@@ -145,7 +172,8 @@ export function resolveNodeArrivals(
   rand: () => number,
   ledgers: LedgerAccess,
   dinoPoints?: Array<{ xPct: number; yPct: number }>,
-  allowed?: SpawnAllowed
+  allowed?: SpawnAllowed,
+  onFight?: (fight: NodeFight) => void
 ): WorldNodeDTO[] {
   const touched = new Map<string, WorldNodeDTO>();
   const due: Array<{ node: WorldNodeDTO; uid: string; marchId: string; arriveAt: number }> = [];
@@ -170,12 +198,15 @@ export function resolveNodeArrivals(
       const defLedger = holderActive ? ledgers.get(h!.uid) : undefined;
       const defJob = holderActive ? findJob(defLedger, h!.marchId) : undefined;
       if (holderActive && defLedger && defJob && defJob.resolved) {
-        const won = contest(node, nodes, d.arriveAt, rand, { uid: d.uid, ledger, job }, { uid: h!.uid, ledger: defLedger, job: defJob });
-        ledgers.put(h!.uid, defLedger);
+        const attacker = { uid: d.uid, ledger, job };
+        const defender = { uid: h!.uid, ledger: defLedger, job: defJob };
+        const won = contest(node, nodes, d.arriveAt, rand, attacker, defender);
+        ledgers.put(defender.uid, defLedger);
         if (won) {
           occupy(node, nodes, ledger, job, d.arriveAt);
           if (node.holder) node.holder.uid = d.uid;
         }
+        onFight?.({ node, atMs: d.arriveAt, attacker, defender });
       } else {
         occupy(node, nodes, ledger, job, d.arriveAt);
         if (node.holder) node.holder.uid = d.uid;

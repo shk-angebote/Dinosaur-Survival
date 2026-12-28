@@ -1,4 +1,5 @@
 import { type LanguageCode, getLanguage } from './i18n';
+import { NODE_NAMES, NODE_RESOURCES } from './worldNodes';
 
 type LangMap<T> = Record<LanguageCode, T>;
 
@@ -628,19 +629,19 @@ export const WORLD_NODES_FIXED_I18N: LangMap<Record<string, { name: string; desc
 export const WORLD_NODE_TEMPLATES_I18N: LangMap<Record<string, { names: string[]; desc: string }>> = {
   de: {
     wood: {
-      names: ['Aschekiefer-Hain', 'Verkohlter Mammutbaum-Hain', 'Dornenholz-Dickicht', 'Versteinerter Urwald', 'Glutkern-Wurzelwald'],
+      names: NODE_NAMES.wood,
       desc: 'Harzreiches Urzeitholz am Rand der Vulkanschlucht.',
     },
     stone: {
-      names: ['Basalt-Findlinge', 'Basalt-Bruchkante', 'Graufels-Steinbruch', 'Obsidian-Ader', 'Magmakern-Basaltklippe'],
+      names: NODE_NAMES.stone,
       desc: 'Massiver Basalt und scharfkantiges Vulkangestein.',
     },
     meat: {
-      names: ['Flussufer-Jagdgrund', 'Stegosaurier-Weidegrund', 'Riesenhirsch-Furt', 'Raptoren-Jagdrevier', 'Urzeit-Mammuttränke'],
+      names: NODE_NAMES.meat,
       desc: 'Wildreiche Jagdgründe in der Urzeit-Wildnis.',
     },
     fur: {
-      names: ['Hochland-Pelzpfad', 'Nebel-Mammutpfad', 'Säbelzahn-Höhlenrand', 'Altwinter-Felllager', 'Königsmammut-Rastplatz'],
+      names: NODE_NAMES.fur,
       desc: 'Wärmende Urzeitfelle aus den kühlen Höhenlagen.',
     },
   },
@@ -771,6 +772,11 @@ export const WORLD_NODE_TEMPLATES_I18N: LangMap<Record<string, { names: string[]
     },
   },
 };
+
+/** Die Namen der Sammelstellen, je Zeile in allen acht Sprachen (Reihenfolge wie in mailI18n.ts): Der Server schreibt sie deutsch in seine Berichte. */
+export const WORLD_NODE_NAME_ROWS: string[][] = NODE_RESOURCES.flatMap((res) =>
+  NODE_NAMES[res].map((_, i) => (['de', 'en', 'tr', 'fr', 'pl', 'nl', 'ko', 'zh'] as const).map((lang) => WORLD_NODE_TEMPLATES_I18N[lang][res].names[i]))
+);
 
 export function getDinoSpeciesDisplayMeta(
   speciesId?: string,

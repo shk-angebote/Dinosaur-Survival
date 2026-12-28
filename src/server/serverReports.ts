@@ -1,6 +1,6 @@
 /**
  * Berichte, die der Server selbst ins Postfach legt, weil der Betroffene dabei nicht zusehen muss.
- * Sammelstellen und Rallyes berichtet der Browser bei der Rückkehr selbst.
+ * Kämpfe um Sammelstellen: gatherReports.ts. Rallyes berichtet der Browser bei der Rückkehr noch selbst.
  */
 import type { WorldVolcanoBattleLogDTO } from '../shared/apiTypes.ts';
 import type { MailEntry } from '../shared/mailboxStore.ts';

@@ -37,7 +37,7 @@ import { loadRallies, putRally, renameRallyPlayer } from './rallyStore.ts';
 import type { RallyDTO } from '../shared/rallyEngine.ts';
 import { loadPvpAttacks, renamePvpPlayer } from './pvpAttacks.ts';
 import type { PvpAttackDTO, MarketPostDTO } from '../shared/apiTypes.ts';
-import { resolveNodeArrivals } from './nodeArrivals.ts';
+import { resolveNodeArrivals, type NodeFight } from './nodeArrivals.ts';
 import type { WorldNodeDTO } from '../shared/worldNodes.ts';
 import type { WorldDinoDTO } from '../shared/worldDinos.ts';
 import {
@@ -673,13 +673,13 @@ export class PersistentWorldStore {
     return { ...rally, epBooked: true };
   }
 
-  /** Leere Sammelstellen, deren Zeit abgelaufen ist, neu setzen. Gibt die geänderten Stellen zurück. */
-  settleNodeWorld(nowMs: number, rand: () => number = Math.random): WorldNodeDTO[] {
+  /** Ankünfte an Sammelstellen auswerten und leere Stellen neu setzen. Gibt die geänderten Stellen zurück, `onFight` meldet jeden Kampf. */
+  settleNodeWorld(nowMs: number, rand: () => number = Math.random, onFight?: (fight: NodeFight) => void): WorldNodeDTO[] {
     const settlements = Array.from(this.settlements.values()).map((s) => ({ tileX: Number(s.tileX) || 0, tileY: Number(s.tileY) || 0 }));
     const changed = resolveNodeArrivals(this.nodeWorld, nowMs, settlements, rand, {
       get: (uid) => this.getEconomyLedger(uid),
       put: (uid, ledger) => this.setEconomyLedger(uid, ledger),
-    }, [...Object.values(this.dinoWorld), ...this.fireRain.chunks], this.spawnAllowed);
+    }, [...Object.values(this.dinoWorld), ...this.fireRain.chunks], this.spawnAllowed, onFight);
     if (changed.length > 0) this.schedulePersist();
     return changed;
   }

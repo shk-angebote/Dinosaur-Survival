@@ -201,7 +201,6 @@ import {
   WORLD_NODES,
   DINO_SPECIES,
   WORLD_DINOS,
-  WORLD_NODE_TEMPLATES,
   getDinoIconSVG,
   buildNodeMetadataForSpot,
   createInitialWorldNodes,
@@ -3299,8 +3298,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           ensureTroopTiers();
           let injured = 0;
           let fallen = 0;
-          // PvP-Angriffe, Dino-Höhlen und Jagden
-          const isBattle = (ev) => /^(pvp_|delve:|hunt:)/.test(String(ev.id));
+          // PvP-Angriffe, Dino-Höhlen, Jagden und Kämpfe um Sammelstellen
+          const isBattle = (ev) => /^(pvp_|delve:|hunt:|gather:)/.test(String(ev.id));
           for (const ev of events) {
             for (const tk of Object.keys(TROOP_DEFS)) {
               let lost = 0;
@@ -6535,7 +6534,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             ...def,
             ...meta,
             id: def.id,
-            name: nState.name || meta.name || def.name,
             resource: nState.resource || def.resource,
             level: nState.level || def.level,
             capacity: nState.capacity || def.capacity,
@@ -7944,78 +7942,14 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           document.getElementById('wmFireRainFuse').style.width = `${(view.leftSec / (FIRE_RAIN.durationMs / 1000)) * 100}%`;
         }
 
-        function handleServerGatherContest(march, job) {
-          const c = job.contest;
-          const nodeName = march.targetName || 'Sammelstelle';
-          const opp = (mpWorld.settlements || []).find((s) => s && s.uid === c.otherUid);
-          const oppName = (opp && opp.tribeName) || 'Fremdstamm';
-          const ownName = (mpWorld && mpWorld.session && mpWorld.session.tribeName) || 'Dein Stamm';
-          const nodePos = getNodePos(march.nodeId) || { xPct: march.targetX || 50, yPct: march.targetY || 50 };
-          const tileX = typeof nodePos.tileX === 'number' ? nodePos.tileX : Math.round(((nodePos.xPct || 50) / 100) * WORLD_GRID_COLS);
-          const tileY = typeof nodePos.tileY === 'number' ? nodePos.tileY : Math.round(((nodePos.yPct || 50) / 100) * WORLD_GRID_ROWS);
-          const initialTroops = { slinger: Number(march.troops?.slinger || 0), clubman: Number(march.troops?.clubman || 0), dinorider: Number(march.troops?.dinorider || 0) };
-          // Sammelstellen-Regel: Ausschließlich Verletzte, KEINE Verluste
-          const cas = applyPvpCasualtiesToMarch(march, c.ownLossRate || 0, false, 'resource_node');
-          const casNote = formatCasualtyNote(cas);
-          const csNode = ensureCombatStats();
-          if (c.won) csNode.battlesWon = (csNode.battlesWon || 0) + 1;
-          else csNode.battlesLost = (csNode.battlesLost || 0) + 1;
-          const ownCoords = { x: Number(state.homeTile?.x ?? DEFAULT_HOME_TILE.x), y: Number(state.homeTile?.y ?? DEFAULT_HOME_TILE.y) };
-          const bonfireLvl = Math.max(1, Number(state.buildings?.bonfire?.level || 1));
-          const common = {
-            battleType: 'resource_node',
-            coordinates: { x: tileX, y: tileY, label: nodeName },
-            createdAt: c.at || gameNow()
-          };
-          if (c.role === 'attacker') {
-            addPvpCombatReportToMailbox({
-              ...common,
-              role: 'attacker',
-              victory: c.won,
-              attackerName: ownName,
-              defenderName: oppName,
-              attackerCoords: ownCoords,
-              defenderCoords: { x: tileX, y: tileY },
-              attackerLevel: bonfireLvl,
-              attackerPower: c.ownPower,
-              defenderPower: c.otherPower,
-              attackerTroops: initialTroops,
-              attackerHeroes: [],
-              attackerInjured: cas.injuredTotal,
-              attackerFallen: 0,
-              defenderInjured: 0,
-              defenderFallen: 0,
-              resultNote: c.won ? `Sammelstelle „${nodeName}“ erobert` : `Angriff auf „${nodeName}“ abgewehrt`
-            });
-            SoundFX.play(c.won ? 'upgrade' : 'error');
-            showToast(
-              c.won ? `⚔ Sieg bei „${nodeName}“! ${oppName} vertrieben — dein Trupp sammelt jetzt!${casNote}` : `⚔ Angriff auf „${nodeName}“ abgewehrt! ${oppName} war stärker.${casNote}`,
-              c.won ? 'ok' : 'warn'
-            );
-          } else {
-            addPvpCombatReportToMailbox({
-              ...common,
-              role: 'defender',
-              victory: c.won,
-              attackerName: oppName,
-              defenderName: ownName,
-              defenderCoords: { x: tileX, y: tileY },
-              defenderLevel: bonfireLvl,
-              attackerPower: c.otherPower,
-              defenderPower: c.ownPower,
-              defenderTroops: initialTroops,
-              attackerInjured: 0,
-              attackerFallen: 0,
-              defenderInjured: cas.injuredTotal,
-              defenderFallen: 0,
-              resultNote: c.won ? `Sammelstelle „${nodeName}“ erfolgreich verteidigt` : `Von Sammelstelle „${nodeName}“ vertrieben`
-            });
-            SoundFX.play(c.won ? 'complete' : 'error');
-            showToast(
-              c.won ? `🛡 Sammelstelle „${nodeName}“ gegen ${oppName} erfolgreich verteidigt!${casNote}` : `⚔ Überfall auf „${nodeName}“! ${oppName} hat deinen Trupp vertrieben.${casNote}`,
-              c.won ? 'ok' : 'err'
-            );
-          }
+        /** Kampf um eine Sammelstelle: Verwundete, Bericht und Kampfkraft kommen vom Server, hier nur Zähler, Ton und Postfach. */
+        function handleServerGatherContest(job) {
+          const { role, won } = job.contest;
+          const stats = ensureCombatStats();
+          if (won) stats.battlesWon = (stats.battlesWon || 0) + 1;
+          else stats.battlesLost = (stats.battlesLost || 0) + 1;
+          SoundFX.play(!won ? 'error' : role === 'attacker' ? 'upgrade' : 'complete');
+          window.DinoMultiplayer?.syncMailbox?.();
         }
 
         // Leitet Phase und Zeiten eines Server-Sammelzugs aus dem Auftrag des Servers ab. Gibt false zurück, wenn der Marsch gelöscht werden soll.
@@ -8028,9 +7962,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
           if (job.contest && march.contestSeen !== job.contest.at) {
             march.contestSeen = job.contest.at;
-            handleServerGatherContest(march, job);
+            handleServerGatherContest(job);
           }
           march.targetAmount = job.amount;
+          // Nach einem Kampf fehlen die Verwundeten
+          march.troops = { ...job.troops };
+          march.squadPower = job.squadPower;
           // Auf dem Hinweg umgekehrt: Er läuft von dort heim, wo er war, nicht von der Stelle
           if (march.phase === 'marching_out' && job.recalled && job.arriveAt < march.phaseEndsAt) turnMarchAround(march, job.arriveAt, getNodePos(march.nodeId));
           if (now < job.arriveAt) {
