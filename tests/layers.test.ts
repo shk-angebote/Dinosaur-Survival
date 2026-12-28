@@ -88,6 +88,9 @@ test('Lange Beschriftungen brechen um, statt aus ihrem Knopf oder Fenster zu rag
   // Im Angebot muss lesbar sein, was drin ist: "Bau-Beschleuniger (1 Std.)" statt "Bau-Beschleuniger…"
   assert.match(rule('.offers-reward-name'), /hyphens:\s*auto/);
   assert.doesNotMatch(rule('.offers-reward-name'), /nowrap|ellipsis/);
+  // Ein langer Wert („Permanently active“) rutscht in die nächste Zeile, statt den Namen auf Buchstabenbreite zu drücken
+  assert.match(rule('.offers-reward-chip'), /flex-wrap:\s*wrap/);
+  assert.match(rule('.offers-reward-name'), /flex:\s*1 1 50%/);
   // Die Helden des Vulkantrupps stehen in einer eigenen Zeile und werden alle genannt
   assert.match(rule('.volc-mob-heroes'), /flex:\s*1 1 100%/);
   assert.doesNotMatch(rule('.volc-mob-heroes'), /nowrap|ellipsis/);

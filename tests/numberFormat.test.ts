@@ -124,3 +124,10 @@ test('Eventkalender: Wochentag in der Sprache des Spiels, Datum und Uhrzeit übe
     setLanguage(before);
   }
 });
+
+test('Texttabellen: Nachkommastellen stehen in jeder Sprache mit Komma (der Punkt trennt überall Tausender)', () => {
+  const wrong = readdirSync('src/shared').filter((name) => /^(i18n|uiText|mailI18n)/.test(name)).flatMap((name) =>
+    readFileSync(`src/shared/${name}`, 'utf8').split('\n').flatMap((line, i) =>
+      /^\s*(\/\/|\*|\/\*)/.test(line) ? [] : [...line.replace(/\$\{[^}]*\}/g, '').matchAll(/(?<![\d.])\d+\.\d{1,2}(?![\d.])/g)].map((m) => `${name}:${i + 1}: ${m[0]}`)));
+  assert.deepEqual(wrong, []);
+});
