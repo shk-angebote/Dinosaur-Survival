@@ -7,7 +7,7 @@ import { ASH_ITEM, ASH_EXPEDITION_DAILY_CAP, expeditionAshHint } from '../shared
 import { SECOND_BUILD_QUEUE_DURATION_MS, SECOND_BUILD_QUEUE_SAPPHIRE_COST } from '../shared/buildingRules';
 import { caveTarget, nestTarget, volcanoTarget } from '../shared/volcanoRallyTarget';
 import { GEAR_MILESTONES, gearPower } from '../shared/gearRules';
-import { fitTroops, heroMarchCapacity, marchCapacity, maxMarchCapacity, rallyCapacity } from '../shared/marchSize';
+import { fitTroops, heroMarchCapacity, marchCapacity, maxMarchCapacity, rallyCapacity, troopSliderMax } from '../shared/marchSize';
 import { marchSpeedPct } from '../shared/marchRules';
 import { pvpBarricade } from '../shared/pvpRules';
 import { barricadeDefensePower } from '../shared/powerRules';
@@ -8857,6 +8857,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             volcanoDraft.heroIds = getAutoPickedVolcanoHeroes();
           }
         }
+
+        /** Bis dahin zieht der Spieler gerade am Schieberegler im Vulkan-Fenster. */
+        let volcanoSlidingUntil = 0;
 
         function adjustVolcanoDraftTroop(troopType, delta) {
           if (!TROOP_DEFS[troopType]) return;
@@ -20402,6 +20405,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     .map(([tk, td]) => {
                       const avail = getAvailableTroopCount(tk);
                       const chosen = volcanoDraft.troops[tk] || 0;
+                      const sliderMax = troopSliderMax(avail, chosen, totalSelectedSoldiers, getVolcanoDraftLimit(v, volcanoDraft.heroIds));
                       const unitHint =
                         tk === 'dinorider'
                           ? 'Tempo-Fokus'
@@ -20409,10 +20413,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                           ? 'Prod.-Fokus'
                           : 'Mix-Buff';
                       return `
-                        <div class="hunt-troop-row">
+                        <div class="hunt-troop-row volc-slider-row">
                           <div>
                             <div style="font-size:12px; font-weight:700; color:var(--text-primary);">${td.name} <span style="font-size:9.5px; font-weight:600; color:#fbbf24;">(${unitHint})</span></div>
-                            <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">Gewählt: ${fmtInt(chosen)} / ${fmtInt(avail)} frei</div>
+                            <div class="mono" data-volcano-troop-shown="${tk}" style="font-size:10.5px; color:var(--text-secondary);">Gewählt: ${fmtInt(chosen)} / ${fmtInt(avail)} frei</div>
                           </div>
                           <div class="hunt-troop-controls">
                             <button class="hunt-mini-btn" data-volcano-troop-delta="${tk}|-10" ${chosen <= 0 ? 'disabled' : ''}>-10</button>
@@ -20420,6 +20424,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                             <button class="hunt-mini-btn" data-volcano-troop-delta="${tk}|1" ${chosen >= avail ? 'disabled' : ''}>+</button>
                             <button class="hunt-mini-btn" data-volcano-troop-max="${tk}" ${chosen >= avail ? 'disabled' : ''}>Max</button>
                           </div>
+                          <input type="range" class="barracks-qty-slider volc-troop-slider" min="0" max="${Math.max(1, sliderMax)}" step="1" value="${chosen}" data-volcano-troop-range="${tk}" aria-label="${td.name}" ${sliderMax <= 0 ? 'disabled' : ''} />
                         </div>
                       `;
                     })
@@ -26652,6 +26657,14 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           // Live-Updates für Ausbildungs- & Aufwertungs-Schieberegler im Detail-Sheet
           document.getElementById('detailBackdrop').addEventListener('input', (e) => {
             if (e.target.closest('[data-trade-in]') && getMarketTrade().onInput(e.target)) return;
+            const volRange = e.target.closest('[data-volcano-troop-range]');
+            if (volRange) {
+              // Nur die Zahl mitlaufen lassen; übernommen wird beim Loslassen (change)
+              volcanoSlidingUntil = gameNow() + 1500;
+              const shown = document.querySelector(`[data-volcano-troop-shown="${volRange.dataset.volcanoTroopRange}"]`);
+              if (shown) shown.textContent = `Gewählt: ${fmtInt(Number(volRange.value))} / ${fmtInt(getAvailableTroopCount(volRange.dataset.volcanoTroopRange))} frei`;
+              return;
+            }
             const rangeEl = e.target.closest('[data-train-range]');
             if (rangeEl) {
               const tk = rangeEl.dataset.trainRange;
@@ -26688,6 +26701,13 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           });
 
           document.getElementById('detailBackdrop').addEventListener('change', (e) => {
+            const volRange = e.target.closest('[data-volcano-troop-range]');
+            if (volRange) {
+              volcanoSlidingUntil = 0;
+              const tk = volRange.dataset.volcanoTroopRange;
+              adjustVolcanoDraftTroop(tk, Number(volRange.value) - (volcanoDraft.troops[tk] || 0));
+              return;
+            }
             const inputEl = e.target.closest('[data-train-input]');
             if (inputEl) {
               const tk = inputEl.dataset.trainInput;
@@ -27144,7 +27164,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               if (openSheet && openSheet.type === 'worldNode') {
                 renderWorldNodeSheet(openSheet.id);
               } else if (openSheet && openSheet.type === 'volcano') {
-                renderVolcanoSheet();
+                // Nicht unter dem Finger neu zeichnen, sonst springt der Schieberegler zurück
+                if (gameNow() >= volcanoSlidingUntil) renderVolcanoSheet();
               } else if (openSheet && openSheet.type === 'nest') {
                 renderNestSheet(openSheet.id);
               } else if (openSheet && openSheet.type === 'cave') {

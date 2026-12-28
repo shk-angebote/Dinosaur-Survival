@@ -47,6 +47,11 @@ export function rallyCapacity(hasTech: HasTech): number {
 /** Meldung, wenn ein Trupp zu groß ist (Server und Browser). */
 export const marchSizeError = (limit: number): string => `Zu viele Soldaten für diesen Trupp (höchstens ${limit}).`;
 
+/** Wie weit der Schieberegler einer Truppenart geht: die eigene Auswahl plus die freien Plätze im Trupp. */
+export function troopSliderMax(available: number, chosen: number, total: number, limit: number): number {
+  return Math.max(0, Math.min(available, chosen + Math.max(0, limit - total)));
+}
+
 export type MarchTroops = { slinger: number; clubman: number; dinorider: number };
 
 /** Kürzt eine Auswahl auf die Marschgröße; die stärksten Truppen werden zuerst mitgenommen. */

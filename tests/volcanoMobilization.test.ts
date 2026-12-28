@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fitTroops } from '../src/shared/marchSize.ts';
+import { readFileSync } from 'node:fs';
+import { fitTroops, troopSliderMax } from '../src/shared/marchSize.ts';
 import { fn } from './fixtures/gameRuntime.ts';
 
 /** Mobilmachung zum Vulkan (28.12.2026): Das Fenster zeigte alle Soldaten im Dorf, los ging nur ein Bruchteil davon. */
@@ -76,4 +77,24 @@ test('Ein kleiner Trupp bleibt, wie er gewählt ist', () => {
   v.fill();
   assert.deepEqual(v.snapshot().assignedTroops, { slinger: 40, clubman: 30, dinorider: 20 });
   assert.equal(v.snapshot().assignableTotal, 90);
+});
+
+test('Schieberegler: geht bis zu dem, was noch in den Trupp passt', () => {
+  assert.equal(troopSliderMax(5000, 0, 0, 4165), 4165);
+  assert.equal(troopSliderMax(5000, 1000, 4000, 4165), 1165, 'eigene Auswahl plus die 165 freien Plätze');
+  assert.equal(troopSliderMax(5000, 4165, 4165, 4165), 4165);
+  assert.equal(troopSliderMax(40, 10, 4165, 4165), 10, 'voller Trupp: nur noch weniger');
+  assert.equal(troopSliderMax(40, 10, 20, 4165), 40);
+  assert.equal(troopSliderMax(0, 0, 0, 4165), 0);
+  const v = village({ troops: many });
+  v.adjust('slinger', troopSliderMax(many.slinger, 0, 0, 4165));
+  assert.deepEqual(v.snapshot().assignedTroops, { slinger: 4165, clubman: 0, dinorider: 0 }, 'in einem Zug statt 4165-mal tippen');
+});
+
+test('Beide Vulkan-Fenster haben den Schieberegler', () => {
+  const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  assert.match(read('src/components/VolcanoStatusWidget.tsx'), /<VolcanoTroopSlider/);
+  const runtime = read('src/game/gameRuntime.js');
+  assert.match(runtime, /type="range"[^>]*data-volcano-troop-range=/);
+  assert.equal(runtime.split("closest('[data-volcano-troop-range]')").length - 1, 2, 'beim Ziehen und beim Loslassen');
 });

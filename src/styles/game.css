@@ -7075,6 +7075,22 @@
   border-bottom: 1px solid rgba(245, 239, 230, 0.06);
 }
 
+.volc-mob-unit-row,
+.hunt-troop-row.volc-slider-row {
+  flex-wrap: wrap;
+}
+
+.barracks-qty-slider.volc-troop-slider {
+  flex: 1 1 100%;
+  margin: 8px 0 6px;
+  touch-action: pan-y;
+}
+
+.barracks-qty-slider.volc-troop-slider:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .volc-mob-unit-row:last-child {
   border-bottom: none;
   padding-bottom: 0;

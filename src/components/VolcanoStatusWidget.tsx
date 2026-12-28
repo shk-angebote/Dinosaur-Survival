@@ -14,6 +14,8 @@ import {
 } from '../shared/volcanoBuffs';
 import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
 import { VolcanoStrengthChart } from './VolcanoStrengthChart';
+import { VolcanoTroopSlider } from './VolcanoTroopSlider';
+import { troopSliderMax } from '../shared/marchSize';
 import { emptySquadNoteKey } from './volcanoSquadNote';
 import { useTabSwipe } from '../hooks/useTabSwipe';
 import { EventCalendarView } from './EventCalendarView';
@@ -362,6 +364,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
     ? Math.max(effective.garrisonPower || 0, stationedGarrison?.squadPower || 0)
     : 0;
   const emptyNoteKey = emptySquadNoteKey(mob);
+  const [troopPreview, setTroopPreview] = useState<{ unit: TroopKey; value: number } | null>(null);
   const canFillAll = !isMobilizationMarching && mob.assignedTotal < mob.assignableTotal;
   const canClearAll = !isMobilizationMarching && mob.assignedTotal > 0;
 
@@ -1374,6 +1377,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                         const available = mob.availableTroops[uKey] || 0;
                         const canDec = !isMobilizationMarching && assigned > 0;
                         const canInc = canFillAll && assigned < available;
+                        const shown = troopPreview?.unit === uKey ? troopPreview.value : assigned;
                         return (
                           <li key={uKey} className="volc-mob-unit-row">
                             <span className="volc-mob-unit-name">{unitLabel}</span>
@@ -1381,7 +1385,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                               <span className="volc-mob-unit-count mono">
                                 {isMobilizationMarching
                                   ? formatNumberDe(assigned)
-                                  : `${formatNumberDe(assigned)} / ${formatNumberDe(available)}`}
+                                  : `${formatNumberDe(shown)} / ${formatNumberDe(available)}`}
                               </span>
                               {!isMobilizationMarching ? (
                                 <div className="volc-mob-stepper">
@@ -1406,6 +1410,15 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                                 </div>
                               ) : null}
                             </div>
+                            {!isMobilizationMarching ? (
+                              <VolcanoTroopSlider
+                                value={assigned}
+                                max={troopSliderMax(available, assigned, mob.assignedTotal, mob.assignableTotal)}
+                                label={unitLabel}
+                                onPreview={(n) => setTroopPreview(n === null ? null : { unit: uKey, value: n })}
+                                onCommit={(n) => onAdjustTroop(uKey, n - assigned)}
+                              />
+                            ) : null}
                           </li>
                         );
                       })}
