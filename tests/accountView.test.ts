@@ -100,3 +100,10 @@ test('Startbild: „Lager fortsetzen“ steht dort erst, wenn das Dorf betreten 
   assert.deepEqual(text(false), ['title.start.new', 'title.save.new']);
   assert.deepEqual(text(true), ['title.start.continue', 'title.save.existing']);
 });
+
+test('Google-Anmeldung: Der echte Vorname wird nicht zum öffentlichen Stammesnamen', () => {
+  // Bis 29.12.2026 hieß ein unbenannter Stamm nach der Anmeldung „<Vorname>s Stamm“, sichtbar für alle auf der Weltkarte
+  assert.doesNotMatch(bridge, /s Stamm`/);
+  for (const line of bridge.split('\n').filter((l) => /displayName/.test(l))) assert.doesNotMatch(line, /tribeName|split\(/, line.trim());
+  assert.match(bridge, /const fallback = `Glutstamm \$\{num\}`/, 'wer keinen Namen wählt, behält den neutralen');
+});

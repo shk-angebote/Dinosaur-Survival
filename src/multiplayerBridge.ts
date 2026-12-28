@@ -1321,16 +1321,6 @@ class DinoMultiplayerBridge {
       `uid=${user.uid} · verified=${String(user.emailVerified)}`
     );
 
-    if (user.displayName && this.tribeName.startsWith('Glutstamm ')) {
-      const first = user.displayName.split(' ')[0] || 'Stamm';
-      this.tribeName = sanitizeTribeName(`${first}s Stamm`, this.tribeName);
-      try {
-        localStorage.setItem(TRIBE_NAME_KEY, this.tribeName);
-      } catch {
-        // ignore
-      }
-    }
-
     // Erst den laufenden Server-Start abwarten, sonst wird die Gast-Übertragung übersprungen
     await this.ensureBootstrapped();
 
