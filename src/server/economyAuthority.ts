@@ -780,6 +780,7 @@ export function reconcileEconomy(
     ...(weekly ? { weekly: { week: weekly.week, counts: { ...weekly.counts }, ...(weekly.claimed?.length ? { claimed: [...weekly.claimed] } : {}) } } : {}),
     ...(finalExp ? { expeditions: structuredClone(finalExp) } : {}),
     ...(finalExpl ? { exploration: { ...finalExpl } } : {}),
+    ...(prev.ashDaily ? { ashDaily: { ...prev.ashDaily } } : {}),
     ...(finalCave ? { heroCave: { ...finalCave } } : {}),
     ...(finalWorld ? { world: structuredClone(finalWorld) } : {}),
     ...(finalHeroes ? { heroes: structuredClone(finalHeroes) } : {}),

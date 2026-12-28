@@ -81,3 +81,25 @@ test('Server: Idle-Bruchteil und Tageszähler überstehen Speichern und Laden', 
   assert.ok(loaded.exploration!.ashCarry! > 0.6);
   assert.deepEqual(loaded.ashDaily, { day: 1, count: 3 });
 });
+
+test('Das Tageslimit gilt auch, wenn der Browser zwischendurch abgleicht', () => {
+  const browser = (l: any) => ({
+    resources: { ...l.resources }, ember: 80, morale: 100, pop: { ...l.pop }, buildings: l.buildings, economyInputs: structuredClone(NEUTRAL_INPUTS),
+    sapphires: l.sapphires, inventory: { ...l.inventory }, vipPoints: 0, completedTechs: ['axes', 'eco_wood_1'], activeExpeditions: [],
+  });
+  let l = ledger({ [ASH_ITEM]: 0 });
+  /** Eine fertige Expedition in den Obsidian-Krater (2 Asche) abholen, danach gleicht der Browser ab. */
+  const trip = (i: number, now: number) => {
+    const none = { meat: 0, wood: 0, stone: 0, fur: 0 };
+    l.expeditions = { active: [{ id: `exp_${i}`, targetId: 'obsidian_crater', scouts: 0, startedAt: now - 1000, endsAt: now - 1, completed: true, loot: none, injured: 0, items: { [ASH_ITEM]: 2 } }] };
+    const r = cmd(l, { type: 'expedition_collect', expeditionId: `exp_${i}` }, now);
+    assert.equal(r.response.ok, true, JSON.stringify(r.response));
+    const synced: any = reconcileEconomy(r.ledger, browser(r.ledger), [], UID, now + 500, { authoritative: true, claimsClosed: true });
+    assert.ok(synced.ok);
+    l = synced.ledger;
+  };
+  for (let i = 0; i < 12; i++) trip(i, T0 + i * 10_000);
+  assert.equal(l.inventory[ASH_ITEM], ASH_EXPEDITION_DAILY_CAP);
+  trip(12, T0 + 24 * HOUR);
+  assert.equal(l.inventory[ASH_ITEM], ASH_EXPEDITION_DAILY_CAP + 2, 'am nächsten Tag geht es weiter');
+});
