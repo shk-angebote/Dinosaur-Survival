@@ -84,7 +84,7 @@ function play({ beds = 1000 } = {}) {
     createInitialTroopTiers: () => assert.fail(), getMaxUnlockedTroopTier: () => 1, recordBestiaryHunt: () => false, recordBestiaryDiscovery: () => false,
     relocateWorldDino: () => assert.fail('das macht der Server'), creditResources: () => assert.fail('das macht der Server'),
     applyServerEconomy: nothing, saveState: nothing, renderAll: nothing, closeSheet: nothing, emitSnapshot: nothing, showToast: nothing, SoundFX: { play: nothing },
-    handleLiveDinoBattleTriggered: nothing, describeCommandError: () => '', getInventoryItemDisplayName: String, fmtNum: String,
+    handleLiveDinoBattleTriggered: nothing, describeCommandError: () => '', getInventoryItemDisplayName: String, fmtNum: String, fmtInt: String,
     RESOURCE_LABELS: {}, INVENTORY_ITEMS: [], WORLD_NODES: [], WORLD_DINOS: [], WORLD_GRID_COLS: 1200, WORLD_GRID_ROWS: 1200,
     openSheet: null, activeTab: 'worldmap', tickStaminaRegen: nothing,
   };

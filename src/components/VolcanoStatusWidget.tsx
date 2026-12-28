@@ -49,6 +49,7 @@ const DEFAULT_MOBILIZATION: VolcanoMobilizationSnapshot = {
   totalTroops: { slinger: 0, clubman: 0, dinorider: 0 },
   assignedTotal: 0,
   availableTotal: 0,
+  assignableTotal: 0,
   assignedHeroes: 0,
   assignedHeroNames: [],
   maxHeroes: 3,
@@ -361,7 +362,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
     ? Math.max(effective.garrisonPower || 0, stationedGarrison?.squadPower || 0)
     : 0;
   const emptyNoteKey = emptySquadNoteKey(mob);
-  const canFillAll = !isMobilizationMarching && mob.availableTotal > 0 && mob.assignedTotal < mob.availableTotal;
+  const canFillAll = !isMobilizationMarching && mob.assignedTotal < mob.assignableTotal;
   const canClearAll = !isMobilizationMarching && mob.assignedTotal > 0;
 
   const handleManualRefresh = async () => {
@@ -617,6 +618,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
             />
 
             <div
+              key={activeEventTab}
               className={`events-swipe-pane${eventSwipe.isSwiping ? ' is-swiping' : ''}`}
               {...eventSwipe.bind()}
               style={
@@ -1271,12 +1273,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                           .join(' · ')}
                       </span>
                       {stationedGarrison.heroNames.length > 0 ? (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="volc-mob-heroes">
-                            {stationedGarrison.heroNames.join(', ')}
-                          </span>
-                        </>
+                        <span className="volc-mob-heroes">{stationedGarrison.heroNames.join(', ')}</span>
                       ) : null}
                     </div>
                     <div className="volc-garrison-buff-strip mono">
@@ -1306,11 +1303,11 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                         : isOwnRuler
                         ? t('ev.mob.reinforcementReady', {
                             assigned: formatNumberDe(mob.assignedTotal),
-                            avail: formatNumberDe(mob.availableTotal),
+                            avail: formatNumberDe(mob.assignableTotal),
                           })
                         : t('ev.mob.unitsAssigned', {
                             cur: formatNumberDe(mob.assignedTotal),
-                            avail: formatNumberDe(mob.availableTotal),
+                            avail: formatNumberDe(mob.assignableTotal),
                           })}
                     </span>
                     <span className="volc-mob-meta">
@@ -1334,12 +1331,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                             })}
                           </span>
                           {mob.assignedHeroNames.length > 0 ? (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="volc-mob-heroes">
-                                {mob.assignedHeroNames.join(', ')}
-                              </span>
-                            </>
+                            <span className="volc-mob-heroes">{mob.assignedHeroNames.join(', ')}</span>
                           ) : null}
                         </>
                       )}
@@ -1381,7 +1373,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                         const assigned = mob.assignedTroops[uKey] || 0;
                         const available = mob.availableTroops[uKey] || 0;
                         const canDec = !isMobilizationMarching && assigned > 0;
-                        const canInc = !isMobilizationMarching && assigned < available;
+                        const canInc = canFillAll && assigned < available;
                         return (
                           <li key={uKey} className="volc-mob-unit-row">
                             <span className="volc-mob-unit-name">{unitLabel}</span>

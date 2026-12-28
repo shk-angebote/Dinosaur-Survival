@@ -92,7 +92,7 @@ function play() {
     relocateWorldNode: () => assert.fail('das macht der Server'), creditResources: () => assert.fail('das macht der Server'),
     // Verluste und Bericht kommen vom Server
     applyPvpCasualtiesToMarch: () => assert.fail('das macht der Server'), addPvpCombatReportToMailbox: () => assert.fail('das macht der Server'),
-    TROOP_DEFS: { slinger: {}, clubman: {}, dinorider: {} }, getInfirmaryFreeBeds: () => 0, getMaxUnlockedTroopTier: () => 1, fmtNum: String, pumpHuntCollects: nothing,
+    TROOP_DEFS: { slinger: {}, clubman: {}, dinorider: {} }, getInfirmaryFreeBeds: () => 0, getMaxUnlockedTroopTier: () => 1, fmtNum: String, fmtInt: String, pumpHuntCollects: nothing,
     saveState: nothing, renderAll: nothing, closeSheet: nothing, showToast: nothing, showFogNotice: nothing, SoundFX: { play: nothing },
     describeCommandError: () => '', fireLootList: () => [], getInventoryItemDisplayName: String, pendingNotices: [],
     RESOURCE_LABELS: {}, WORLD_NODES: [], WORLD_DINOS: [], WORLD_GRID_COLS: 1200, WORLD_GRID_ROWS: 1200,

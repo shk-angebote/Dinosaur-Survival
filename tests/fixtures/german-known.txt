@@ -75,7 +75,7 @@ Apex-Räuber
 Aschebedecktes Knochenfeld voller dichter Felle, Stoßzähne und gewaltiger Vorräte.
 Auf Level 5 aufgewertet (5)!
 Auf Lv. 1 zurückgesetzt! 50% Rückerstattung gutgeschrieben.
-Auf Lv. 1 zurückgesetzt! 50% Rückerstattung: +5 Urzeit-Amethyst, +5 Splitter-Amethyst & +5 Dodoeier!
+Auf Lv. 1 zurückgesetzt! 50% Rückerstattung: +5 Urzeit-Amethyst, +5 Splitter-Amethyst & +5 Dodo-Runen!
 Auf Signalfeuer zentrieren\
 Auf T5 aufwerten
 Auf meine Siedlung zentrieren\
@@ -91,7 +91,7 @@ Befestigter Schutzwall aus Basaltblöcken, Hartholz-Palisaden und angespitzten K
 Beide Bauschleifen sind bereits belegt. Warte bis zum Abschluss.
 Benötigt 10 eigene Helden-Splitter zum Freischalten (5/10).
 Benötigt 5 5 (Quelle: Heldenhöhle & Wildnis).
-Benötigt 5 Dodoeier (5/5) aus dem Event „Riesen-Dodo-Jagd“.
+Benötigt 5 Dodo-Runen (5/5) aus dem Allianz-Event „Dodo-Jagd“.
 Benötigt 5 Splitter für 5 (5/5).
 Benötigt 5× goldene (Mythische) Ausrüstung im Rucksack zum Opfern (5/5 verfügbar).
 Bereits optimal ausgerüstet für 5.
@@ -381,7 +381,7 @@ Schädelhaube
 Sein glühendes Rückensegel strahlt gewaltige Hitze aus. Mit rasiermesserscharfem Kiefer zerreißt er selbst Dinoreiter.
 Seine Basaltkeule spaltet Felsen so mühelos wie Knochen.
 Seine vulkanharten Rückenplatten leiten Hitze ab, während sein Stachelschwanz ganze Formationen zerschmettert.
-Seltener Runenkristall für das Meister-Schmieden (Erhöht das Meisterschafts-Level Lv. deiner Ausrüstung). Quelle: Event „Riesen-Dodo-Jagd“.
+Seltener Runenkristall für das Meister-Schmieden: Er erhöht die Meisterschafts-Stufe deiner Ausrüstung. Quelle: Allianz-Event „Dodo-Jagd“.
 Senkt den gegnerischen Angriffswert für 3s um 5%.
 Senkt den gegnerischen Verteidigungswert für 3s um 5%.
 Senkt die Treffsicherheit gegnerischer Fernkämpfer um 5%.
@@ -445,7 +445,7 @@ Verkürzt laufenden Bau, Forschung, Truppen-Ausbildung oder Heilung um 15 Minute
 Verkürzt laufenden Bau, Forschung, Truppen-Ausbildung oder Heilung um 5 Minuten.
 Verlangsamt gegnerische Einheiten für 3s und verursacht 5% Schaden.
 Verletzte Späher sind wieder einsatzbereit.
-Versetzt deine 2×2-Siedlung per Ghost-Vorschau auf ein freies Quadrat-Rasterfeld der Weltkarte.
+Versetzt deine Siedlung auf einen freien Platz der Weltkarte. Eine Vorschau zeigt dir vorher, ob der Platz passt.
 Versorgt den Stamm mit Fleisch und liefert warmes Fell für Hütten und Kälteschutz.
 Versorgt die gesamte Allianz mit beschleunigtem Nachschub.
 Versorgt im Kampf verletzte Einheiten, damit sie nicht verloren gehen. Höhere Stufen erhöhen die Betten-Kapazität und Heiler beschleunigen die Genesung.

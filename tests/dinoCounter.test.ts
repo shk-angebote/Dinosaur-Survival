@@ -106,7 +106,7 @@ test('Die Erkundung zeigt denselben Tipp wie das Jagdfenster', (t) => {
 test('Der Kampfbericht nennt den Konter-Bonus, mit dem gerechnet wurde, auch bei älteren Berichten', () => {
   const env: Record<string, unknown> = {
     getDinoSpecies: (id: string) => DINO_SPECIES.find((s) => s.id === id) ?? null, huntCounterPct,
-    formatBattleLootSummary: () => [], t: (_k: string, _p: unknown, fallback: string) => fallback,
+    formatBattleLootSummary: () => [], fmtInt: String, t: (_k: string, _p: unknown, fallback: string) => fallback,
   };
   const game: any = new Function(...Object.keys(env), `${fn('battleCounterPct')}${fn('battleFormationLabel')}${fn('buildBattleOutcomeHTML')}
     return { battleFormationLabel, buildBattleOutcomeHTML };`)(...Object.values(env));

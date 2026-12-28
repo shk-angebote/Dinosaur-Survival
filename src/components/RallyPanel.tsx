@@ -118,11 +118,11 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
           <div className="flex flex-wrap items-center gap-4 text-xs text-stone-400">
             <span className="font-mono tabular-nums">
               {t('ali.rally.freeTroops')}{' '}
-              <strong className="text-stone-100">{totalAvailable.toLocaleString()}</strong>
+              <strong className="text-stone-100">{totalAvailable.toLocaleString('de-DE')}</strong>
             </span>
             <span className="font-mono tabular-nums">
               {t('ali.rally.inRallyTroops')}{' '}
-              <strong className="text-amber-300">{totalInRally.toLocaleString()}</strong>
+              <strong className="text-amber-300">{totalInRally.toLocaleString('de-DE')}</strong>
             </span>
             <span className="font-mono tabular-nums">
               {t('ali.rally.activeCount')}{' '}
@@ -152,7 +152,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
           <button
             type="button"
             onClick={onClearFeedback}
-            className="text-[11px] font-bold uppercase tracking-wide opacity-75 hover:opacity-100"
+            className="shrink-0 rounded-lg border border-current px-3 py-1 text-[11px] font-bold uppercase tracking-wide opacity-90 hover:opacity-100"
           >
             OK
           </button>
@@ -268,8 +268,8 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                             X:{rally.target.x} | Y:{rally.target.y}
                           </button>
                           <span className="font-mono tabular-nums">
-                            {t('hud.power.short')} {totalPower.toLocaleString()} /{' '}
-                            {rally.target.power.toLocaleString()}
+                            {t('hud.power.short')} {totalPower.toLocaleString('de-DE')} /{' '}
+                            {rally.target.power.toLocaleString('de-DE')}
                           </span>
                         </div>
                       </div>
@@ -291,8 +291,8 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                         {t('ali.rally.fillStatus', { count: rally.participants.length })}
                       </span>
                       <span className="font-mono font-semibold text-stone-200 tabular-nums">
-                        {rally.currentTroopCount.toLocaleString()} /{' '}
-                        {rally.maxTroopCapacity.toLocaleString()} ({fillPct}%)
+                        {rally.currentTroopCount.toLocaleString('de-DE')} /{' '}
+                        {rally.maxTroopCapacity.toLocaleString('de-DE')} ({fillPct}%)
                       </span>
                     </div>
                     <div className="h-2.5 w-full overflow-hidden rounded-full bg-stone-800">
@@ -312,7 +312,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                       {rally.participants.slice(0, 5).map((p) => (
                         <span key={p.playerId} className="font-mono tabular-nums">
                           <span className="font-sans font-semibold text-stone-200" data-no-i18n>{p.name}</span> (
-                          {p.totalTroops.toLocaleString()})
+                          {p.totalTroops.toLocaleString('de-DE')})
                           {isLateJoiner(rally, p) ? (
                             <span className="ml-1 font-sans text-rose-300">{t('boss.lateShort')}</span>
                           ) : nowMs < joinerArrivesAt(p) ? (

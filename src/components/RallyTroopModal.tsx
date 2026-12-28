@@ -222,7 +222,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                 {matchup.targetTypeLabel}
               </span>}
             </div>
-            <h3 className="mt-0.5 truncate text-lg font-bold text-stone-100">
+            <h3 className="mt-0.5 text-lg font-bold text-stone-100">
               {target.targetName}{' '}
               {!isCave && <span className="font-mono text-sm font-semibold text-amber-300">
                 {`St. ${target.level}`}
@@ -230,7 +230,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
             </h3>
             <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-stone-400">
               <span className="font-mono tabular-nums text-stone-300">
-                {tm(`Marschgröße: ${totalSelected} von ${remainingCapacity} Soldaten`, lang)}
+                {tm(`Marschgröße: ${totalSelected.toLocaleString('de-DE')} von ${remainingCapacity.toLocaleString('de-DE')} Soldaten`, lang)}
               </span>
               <span className="font-mono tabular-nums">
                 X:{target.x} | Y:{target.y}
@@ -279,7 +279,6 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                       onClick={() => setGatherDurationMs(preset.durationMs)}
                       className="text-left"
                     >
-                      {/* Rahmen und Farbe innen: am Knopf selbst überdeckt sie die Grundregel in game.css */}
                       <div
                         className={`h-full rounded-xl border px-3 py-2 transition ${
                           selected
@@ -335,7 +334,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                           : 'border-stone-800 bg-stone-900/80 text-stone-300 hover:border-stone-600'
                       }`}
                     >
-                      <div className="truncate text-sm font-bold">
+                      <div className="text-sm font-bold">
                         {index === 0 ? '★ ' : index > 0 ? '✓ ' : ''}
                         {h.name}
                       </div>
@@ -427,9 +426,9 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                         </span>}
                       </div>
                       <div className="mt-0.5 font-mono text-[11px] text-stone-400 tabular-nums">
-                        {mEntry.unitBasePower} →{' '}
+                        {mEntry.unitBasePower.toLocaleString('de-DE')} →{' '}
                         <span className="font-semibold text-amber-200">
-                          {mEntry.effectiveUnitPower} KK/Einh.
+                          {mEntry.effectiveUnitPower.toLocaleString('de-DE')} KK/Einh.
                         </span>{' '}
                         · {avail.toLocaleString('de-DE')} verfügbar
                       </div>

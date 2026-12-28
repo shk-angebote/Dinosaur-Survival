@@ -1107,7 +1107,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     if (!myAlliance) return;
     const stock = Math.floor(Number(resources[resource] || 0));
     if (stock < amount) {
-      setFeedback({ kind: 'err', text: `Nicht genug Rohstoffe (${stock}/${amount}).` });
+      setFeedback({ kind: 'err', text: `Nicht genug Rohstoffe (${Math.floor(stock).toLocaleString('de-DE')}/${amount.toLocaleString('de-DE')}).` });
       return;
     }
     // Abgebucht wird erst, wenn der Server die Spende annimmt (multiplayerBridge)
@@ -1297,7 +1297,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     if (haveInStorage < offerAmount) {
       setFeedback({
         kind: 'err',
-        text: `Nicht genug ${ALLIANCE_RESOURCE_LABELS[tradeOfferResource]} in deinem Dorf-Lagerraum (${haveInStorage}/${offerAmount}).`,
+        text: `Nicht genug ${ALLIANCE_RESOURCE_LABELS[tradeOfferResource]} in deinem Dorf-Lagerraum (${haveInStorage.toLocaleString('de-DE')}/${offerAmount.toLocaleString('de-DE')}).`,
       });
       return;
     }
@@ -1316,7 +1316,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       setTradeNoteInput('');
       setFeedback({
         kind: 'ok',
-        text: `Anfrage gepostet: „Suche ${reqAmount} ${ALLIANCE_RESOURCE_LABELS[tradeReqResource]}, biete ${offerAmount} ${ALLIANCE_RESOURCE_LABELS[tradeOfferResource]}“ (${offerAmount} ${ALLIANCE_RESOURCE_LABELS[tradeOfferResource]} im Handelsforum hinterlegt).`,
+        text: `Anfrage gepostet: „Suche ${reqAmount.toLocaleString('de-DE')} ${ALLIANCE_RESOURCE_LABELS[tradeReqResource]}, biete ${offerAmount.toLocaleString('de-DE')} ${ALLIANCE_RESOURCE_LABELS[tradeOfferResource]}“ (${offerAmount.toLocaleString('de-DE')} ${ALLIANCE_RESOURCE_LABELS[tradeOfferResource]} im Handelsforum hinterlegt).`,
       });
     } else {
       setFeedback({ kind: 'err', text: res.error || 'Handelsanfrage konnte nicht veröffentlicht werden.' });
@@ -1416,7 +1416,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
             </h2>
             <p className="ali-subtitle">
               {myAlliance
-                ? `${t('ali.lvl.level', { level: myAlliance.allianceLevel ?? 1 })} · ${myRankMeta.code} ${myRankMeta.name} · ${myAlliance.memberCount}/${myAlliance.memberLimit} · ${myAlliance.totalSkillLevels}`
+                ? `${t('ali.lvl.level', { level: myAlliance.allianceLevel ?? 1 })} · ${myRankMeta.code} ${myRankMeta.name} · ${t('alliance.tab.members')} ${myAlliance.memberCount}/${myAlliance.memberLimit} · ${t('alliance.tab.skilltree')} ${myAlliance.totalSkillLevels}`
                 : t('alliance.subtitleNoAlliance')}
             </p>
           </div>
@@ -1447,6 +1447,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
             )}
 
             <div
+              key={activeTab}
               className={`ali-body ali-swipe-pane${dashboardSwipe.isSwiping ? ' is-swiping' : ''}`}
               {...dashboardSwipe.bind()}
               style={
@@ -1658,7 +1659,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                       leader: a.leaderTribeName,
                                       count: a.memberCount,
                                       limit: a.memberLimit,
-                                      power: a.totalPower.toLocaleString(),
+                                      power: a.totalPower.toLocaleString('de-DE'),
                                       skills: a.totalSkillLevels,
                                     })}
                                   </div>
@@ -1860,7 +1861,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                               {ALLIANCE_RESOURCE_LABELS[rk]}
                             </span>
                             <strong className="ali-tradeforum-storage-val mono">
-                              {stock.toLocaleString()}
+                              {stock.toLocaleString('de-DE')}
                             </strong>
                             <span className="ali-tradeforum-storage-sub">
                               {t('ali.trade.inStorage')}
@@ -1951,7 +1952,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                   className="ali-btn-subtle ali-btn-xs mono"
                                   onClick={() => setTradeReqAmountInput(String(amt))}
                                 >
-                                  {amt}
+                                  {amt.toLocaleString('de-DE')}
                                 </button>
                               ))}
                             </div>
@@ -1972,7 +1973,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                               {t('ali.trade.available', {
                                 amount: Math.floor(
                                   Number(resources[tradeOfferResource] || 0)
-                                ).toLocaleString(),
+                                ).toLocaleString('de-DE'),
                               })}
                             </span>
                           </div>
@@ -2015,7 +2016,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                   className="ali-btn-subtle ali-btn-xs mono"
                                   onClick={() => setTradeOfferAmountInput(String(amt))}
                                 >
-                                  {amt}
+                                  {amt.toLocaleString('de-DE')}
                                 </button>
                               ))}
                             </div>
@@ -2128,9 +2129,9 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                           // Eigene Anfrage oder die des eigenen anderen Charakters: nicht annehmbar, also kein Knopf
                           const isOwnAccount = isSameAccount(post.creatorUid, session.uid);
                           const headline = t('ali.trade.headlineTpl', {
-                            reqAmt: post.requestAmount.toLocaleString(),
+                            reqAmt: post.requestAmount.toLocaleString('de-DE'),
                             reqRes: ALLIANCE_RESOURCE_LABELS[post.requestResource],
-                            offAmt: post.offerAmount.toLocaleString(),
+                            offAmt: post.offerAmount.toLocaleString('de-DE'),
                             offRes: ALLIANCE_RESOURCE_LABELS[post.offerResource],
                           });
 
@@ -2178,7 +2179,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                     {t('ali.trade.youGiveLabel')}
                                   </span>
                                   <strong className="ali-tradeforum-box-val mono">
-                                    −{post.requestAmount.toLocaleString()}{' '}
+                                    −{post.requestAmount.toLocaleString('de-DE')}{' '}
                                     {ALLIANCE_RESOURCE_LABELS[post.requestResource]}
                                   </strong>
                                   <span
@@ -2187,7 +2188,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                     }`}
                                   >
                                     {t('ali.trade.inYourStorage', {
-                                      amount: myStockForRequest.toLocaleString(),
+                                      amount: myStockForRequest.toLocaleString('de-DE'),
                                       res: ALLIANCE_RESOURCE_LABELS[post.requestResource],
                                     })}
                                   </span>
@@ -2202,7 +2203,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                     {t('ali.trade.youGetLabel')}
                                   </span>
                                   <strong className="ali-tradeforum-box-val mono">
-                                    +{post.offerAmount.toLocaleString()}{' '}
+                                    +{post.offerAmount.toLocaleString('de-DE')}{' '}
                                     {ALLIANCE_RESOURCE_LABELS[post.offerResource]}
                                   </strong>
                                   <span className="ali-tradeforum-box-stock mono">
@@ -2272,9 +2273,9 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                               {t('ali.trade.fulfilledText')}{' '}
                               <strong data-no-i18n>{post.creatorTribeName}</strong>:{' '}
                               <span className="mono">
-                                {post.requestAmount.toLocaleString()}{' '}
+                                {post.requestAmount.toLocaleString('de-DE')}{' '}
                                 {ALLIANCE_RESOURCE_LABELS[post.requestResource]} ⇄{' '}
-                                {post.offerAmount.toLocaleString()}{' '}
+                                {post.offerAmount.toLocaleString('de-DE')}{' '}
                                 {ALLIANCE_RESOURCE_LABELS[post.offerResource]}
                               </span>
                             </div>

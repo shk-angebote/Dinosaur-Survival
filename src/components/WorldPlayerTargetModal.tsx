@@ -427,7 +427,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
     }
     if (marchComposer === 'attack') {
       if (selectedTotal > marchLimit) {
-        setFeedback({ kind: 'warn', text: tm(`Höchstens ${marchLimit} Soldaten mit diesen Helden.`, lang) });
+        setFeedback({ kind: 'warn', text: tm(`Höchstens ${marchLimit.toLocaleString('de-DE')} Soldaten mit diesen Helden.`, lang) });
         return;
       }
       setSending(true);
@@ -672,7 +672,8 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setMarchComposer(null)}
-                  className="text-xs font-semibold text-stone-400 hover:text-stone-200"
+                  aria-label={tm('Zurück', lang)}
+                  className="shrink-0 rounded-lg border border-stone-600 bg-stone-800/90 px-3 py-1 text-sm font-semibold text-stone-200 hover:border-amber-400/60"
                 >
                   ←
                 </button>
@@ -748,7 +749,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
               {marchComposer === 'attack' && (
                 <div className="space-y-1 text-[11px] text-stone-400">
                   <div className={selectedTotal > marchLimit ? 'font-semibold text-rose-400' : ''}>
-                    {tm(`Höchstens ${marchLimit} Soldaten mit diesen Helden.`, lang)}
+                    {tm(`Höchstens ${marchLimit.toLocaleString('de-DE')} Soldaten mit diesen Helden.`, lang)}
                   </div>
                   <div>{tm('Ein Teil deiner Verluste fällt, je überlegener du bist, desto weniger. Der Rest kommt ins Krankenzelt, bei voller Belegung auf den Friedhof. Dein Feuerring erlischt beim Angriff.', lang)}</div>
                 </div>

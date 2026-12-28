@@ -25,7 +25,14 @@ import type {
   TroopJobDTO,
   HealJobDTO,
 } from '../shared/apiTypes.ts';
-import { BUILDING_RULES, FREE_FINISH_SEC, calcBuildingCost, calcBuildingDuration } from '../shared/buildingRules.ts';
+import {
+  BUILDING_RULES,
+  FREE_FINISH_SEC,
+  SECOND_BUILD_QUEUE_DURATION_MS,
+  SECOND_BUILD_QUEUE_SAPPHIRE_COST,
+  calcBuildingCost,
+  calcBuildingDuration,
+} from '../shared/buildingRules.ts';
 import { evaluateBuildingRequirements } from '../shared/buildingRequirements.ts';
 import {
   DAILY_LOGIN_REWARD_RULES,
@@ -107,8 +114,6 @@ export const SPEEDUP_ITEMS: Record<string, { seconds: number; target: string }> 
 };
 /** 1 Saphir pro angefangene 30 Sekunden Restzeit (wie getSapphireInstantCost im Browser). */
 export const SAPPHIRE_SECONDS_PER_UNIT = 30;
-export const SECOND_BUILD_QUEUE_SAPPHIRE_COST = 1500;
-export const SECOND_BUILD_QUEUE_DURATION_MS = 72 * 60 * 60 * 1000;
 
 export interface CommandContext {
   /** Allianz-Boni auf Ausbildung und Heilung. Wird vom Server aus der Allianz bestimmt, nie vom Browser. */
@@ -1019,7 +1024,7 @@ function runEconomyCommand(
     if (command.type === 'gear_mastery') {
       const reqGold = gearMasteryGoldRequired(level);
       const reqDodo = gearMasteryDodoRequired(level);
-      if ((inv.dodoEssence || 0) < reqDodo) return reject(ledger, completed, nowMs, 'no_item', `Benötigt ${reqDodo} Dodoeier.`);
+      if ((inv.dodoEssence || 0) < reqDodo) return reject(ledger, completed, nowMs, 'no_item', `Benötigt ${reqDodo} Dodo-Runen.`);
       if (sacrifices.length !== reqGold || sacrifices.some((s) => s.rarity !== 'gold')) return reject(ledger, completed, nowMs, 'invalid_fodder', `Benötigt genau ${reqGold} Mythische Teile zum Opfern.`);
       inv.dodoEssence -= reqDodo;
       for (const s of sacrifices) delete ledger.gear[s.id];

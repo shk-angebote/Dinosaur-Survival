@@ -119,7 +119,7 @@ export const RankingWidget: React.FC<{ visible: boolean }> = ({ visible }) => {
               variant="events"
             />
 
-            <div className={`events-swipe-pane rank-pane${swipe.isSwiping ? ' is-swiping' : ''}`} {...swipe.bind()}>
+            <div key={tab} className={`events-swipe-pane rank-pane${swipe.isSwiping ? ' is-swiping' : ''}`} {...swipe.bind()}>
             <ol className="rank-list">
               {failed ? (
                 <li className="rank-state">

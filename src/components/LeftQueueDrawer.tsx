@@ -218,7 +218,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
 
   return (
     <div
-      className="fixed top-1/2 -translate-y-1/2 z-[85] select-none pointer-events-none"
+      className="queue-drawer fixed top-1/2 -translate-y-1/2 z-[45] select-none pointer-events-none"
       style={{ left: `${containerLeftPx}px` }}
       aria-label="Siedlungs- und Wildnis-Übersicht"
     >
@@ -374,7 +374,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                       </svg>
                     </div>
                     <div className="min-w-0 flex-1 text-center">
-                      <div className="truncate text-[11.5px] font-extrabold text-stone-100">
+                      <div className="text-[11.5px] font-extrabold text-stone-100">
                         {activeBuild
                           ? `${activeBuild.buildingName} ${t('hud.levelShort')} ${activeBuild.targetLevel}`
                           : t('drawer.buildSlot1')}
@@ -478,7 +478,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                     </div>
 
                     <div className="min-w-0 flex-1 text-center">
-                      <div className="truncate text-[11.5px] font-extrabold text-stone-100">
+                      <div className="text-[11.5px] font-extrabold text-stone-100">
                         {activeBuild2
                           ? `${activeBuild2.buildingName} ${t('hud.levelShort')} ${activeBuild2.targetLevel}`
                           : t('drawer.buildSlot2')}
@@ -653,8 +653,8 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                           )}
                         </div>
                         <div className="min-w-0 flex-1 text-center">
-                          <div className="truncate text-[11.5px] font-extrabold text-stone-100">
-                            {job ? `${troopLabel} (${job.count}×)` : troopLabel}
+                          <div className="text-[11.5px] font-extrabold text-stone-100">
+                            {job ? `${troopLabel} (${job.count.toLocaleString('de-DE')}×)` : troopLabel}
                           </div>
                           {job ? (
                             <>
@@ -741,7 +741,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                       </svg>
                     </div>
                     <div className="min-w-0 flex-1 text-center">
-                      <div className="truncate text-[11.5px] font-extrabold text-stone-100">
+                      <div className="text-[11.5px] font-extrabold text-stone-100">
                         {activeResearch ? activeResearch.techName : t('drawer.researchTent')}
                       </div>
                       {activeResearch ? (
@@ -858,7 +858,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                         </div>
 
                         <div className="min-w-0 flex-1 text-center">
-                          <div className="truncate text-[11.5px] font-extrabold text-stone-100">
+                          <div className="text-[11.5px] font-extrabold text-stone-100">
                             {march
                               ? `${slotLabel} · ${march.targetName}`
                               : slotLabel}
@@ -963,14 +963,14 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="truncate text-[11.5px] font-extrabold text-stone-100">
+                          <span className="text-[11.5px] font-extrabold text-stone-100">
                             {task.title}
                           </span>
                           <span className="shrink-0 font-mono text-[10px] font-bold text-amber-300">
                             {task.current}/{task.target}
                           </span>
                         </div>
-                        <div className="truncate text-[10px] text-stone-400">
+                        <div className="text-[10px] text-stone-400">
                           {task.subtitle}
                         </div>
                         <div className="mt-1 h-2 w-full overflow-hidden rounded-full border border-stone-700/80 bg-stone-950">

@@ -75,6 +75,7 @@ Frei|Free|Boş|Libre|Wolne|Vrij|비어 있음|空闲
 +{num} {name}/Min|+{num} {name}/min|+{num} {name}/dk|+{num} {name}/min|+{num} {name}/min|+{num} {name}/min|+{num} {name}/분|+{num}{name}/分
 Allianz-Sammelstelle {name}|Alliance gathering spot {name}|İttifak toplama noktası {name}|Point de récolte d’alliance {name}|Złoże sojuszu {name}|Alliantie-verzamelplek {name}|연맹 채집지 {name}|联盟采集点{name}
 {name} ({num} Helden · {num2} Soldaten)|{name} ({num} heroes · {num2} soldiers)|{name} ({num} kahraman · {num2} asker)|{name} ({num} héros · {num2} soldats)|{name} (bohaterowie: {num} · żołnierze: {num2})|{name} ({num} helden · {num2} soldaten)|{name} (영웅 {num} · 병사 {num2})|{name}（英雄{num} · 士兵{num2}）
+Sturmangriff|Assault|Hücum|Assaut|Szturm|Bestorming|돌격|突击
 Verstärkung|Reinforcement|Takviye|Renfort|Posiłki|Versterking|지원|增援
 Gefecht um die Vulkan-Zitadelle...|Battle for the volcano citadel...|Yanardağ kalesi savaşı...|Bataille pour la citadelle...|Walka o cytadelę...|Strijd om de vulkaancitadel...|화산 요새 전투 중...|火山要塞争夺战...
 Rückmarsch ({num} Helden · {num2} Soldaten)|Return march ({num} heroes · {num2} soldiers)|Dönüş ({num} kahraman · {num2} asker)|Retour ({num} héros · {num2} soldats)|Powrót (bohaterowie: {num} · żołnierze: {num2})|Terugmars ({num} helden · {num2} soldaten)|귀환 (영웅 {num} · 병사 {num2})|返程（英雄{num} · 士兵{num2}）

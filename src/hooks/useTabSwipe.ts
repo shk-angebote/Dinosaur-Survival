@@ -147,8 +147,9 @@ export function useTabSwipe<T extends string>({
       }
     },
     {
+      // Ohne "filterTaps": Damit verwirft die Bibliothek jeden Klick, den sie nicht selbst als Fingertipp gesehen hat
+      // (Maus am Touch-Laptop, Finger mit mehr als 3 Pixeln Wackeln). Die Schwelle reicht, um Tippen und Wischen zu trennen.
       axis: 'lock',
-      filterTaps: true,
       threshold: 10,
       pointer: { touch: true },
     }

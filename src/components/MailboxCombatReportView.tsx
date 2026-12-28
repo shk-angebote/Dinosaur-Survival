@@ -296,7 +296,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
                     className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/25 bg-[#130e0b] px-2.5 py-2"
                   >
                     <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-amber-100">{hMeta.name}</div>
+                      <div className="text-xs font-bold text-amber-100">{hMeta.name}</div>
                       <div className="text-[10px] text-stone-400">{hMeta.role}</div>
                     </div>
                     <span className="mono shrink-0 rounded border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300">
@@ -327,7 +327,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
                       Lv. {h.level}
                     </span>
                     <div className="min-w-0 text-right">
-                      <div className="truncate text-xs font-bold text-amber-100">{hMeta.name}</div>
+                      <div className="text-xs font-bold text-amber-100">{hMeta.name}</div>
                       <div className="text-[10px] text-stone-400">{hMeta.role}</div>
                     </div>
                   </div>
@@ -354,7 +354,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
                 <div className="flex w-32 shrink-0 items-center gap-1.5 text-xs">
                   <span>{tc.icon}</span>
                   <div className="min-w-0">
-                    <div className="truncate font-bold text-stone-200">{tc.label}</div>
+                    <div className="font-bold text-stone-200">{tc.label}</div>
                     <div className="text-[10px] text-stone-400">{tc.sub}</div>
                   </div>
                 </div>

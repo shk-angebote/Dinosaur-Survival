@@ -95,7 +95,7 @@ const ROWS: Record<string, Row> = {
   // Chat
   'chat.allianceChat': ['Allianz-Chat', 'Alliance chat', 'İttifak sohbeti', 'Chat d’alliance', 'Czat sojuszu', 'Alliantiechat', '동맹 채팅', '联盟聊天'],
   'chat.worldChat': ['Welt-Chat', 'World chat', 'Dünya sohbeti', 'Chat mondial', 'Czat świata', 'Wereldchat', '월드 채팅', '世界聊天'],
-  'chat.tribesActive': ['{count} Stämme aktiv', '{count} tribes active', '{count} kabile etkin', '{count} tribus actives', 'Aktywne plemiona: {count}', '{count} stammen actief', '활동 중인 부족 {count}', '{count} 个部落在线'],
+  'chat.tribesActive': ['Aktive Stämme: {count}', 'Active tribes: {count}', 'Etkin kabile: {count}', 'Tribus actives : {count}', 'Aktywne plemiona: {count}', 'Actieve stammen: {count}', '활동 중인 부족: {count}', '在线部落：{count}'],
   'chat.tapToWrite': ['Tippen zum Schreiben …', 'Tap to write …', 'Yazmak için dokun …', 'Touche pour écrire …', 'Dotknij, aby pisać …', 'Tik om te schrijven …', '눌러서 작성 …', '点击输入 …'],
   'chat.readonlyFeed': ['Hier kann nur gelesen werden.', 'This feed is read-only.', 'Bu akış yalnızca okunabilir.', 'Ce fil est en lecture seule.', 'Ten kanał jest tylko do odczytu.', 'Deze feed is alleen-lezen.', '읽기 전용입니다.', '此频道仅供阅读。'],
   'chat.placeholderAlliance': ['Nachricht an die Allianz', 'Message to the alliance', 'İttifaka mesaj', 'Message à l’alliance', 'Wiadomość do sojuszu', 'Bericht aan de alliantie', '동맹에게 메시지', '发送给联盟'],

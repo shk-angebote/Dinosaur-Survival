@@ -284,6 +284,7 @@
   font-size: 9px;
   letter-spacing: -0.25px;
   overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 .rs-node.is-locked .rs-circle,

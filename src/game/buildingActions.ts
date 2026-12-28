@@ -40,6 +40,17 @@ export function buildingActions(b: {
 }
 
 /**
+ * Höhe eines Namensschilds im Dorfbild (Punkt `sy`, 35 % darüber, 65 % darunter). Läge es zum Teil hinter der
+ * Chatleiste (ab `floor`), rückt es bis an deren Oberkante hoch, höchstens um seine eigene Höhe.
+ * `null` = Das Schild läge ganz dahinter, es wird nicht gezeigt.
+ */
+export function placeLabel(p: { sy: number; labelH: number; floor: number }): number | null {
+  const covered = p.sy + p.labelH * 0.65 - p.floor;
+  if (covered <= 0) return p.sy;
+  return covered <= p.labelH ? p.sy - covered : null;
+}
+
+/**
  * Wo die Knopfleiste steht: mittig unter dem Namensschild des Gebäudes (Punkt `sx`/`sy` im Dorfbild,
  * das Schild liegt mit 35 % darüber und 65 % darunter). Unten ist `reserveBottom` belegt (Chat, Bauleiste).
  * `null` = Gebäude ist aus dem Bild geschoben.

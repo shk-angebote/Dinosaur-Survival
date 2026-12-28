@@ -2055,6 +2055,10 @@ export function subscribeLanguage(listener: (lang: LanguageCode) => void): () =>
   };
 }
 
+/** Zahlen sehen in jeder Sprache gleich aus: Punkt bei Tausendern, Komma bei Nachkommastellen. */
+const paramText = (v: string | number): string =>
+  typeof v === 'number' ? v.toLocaleString('de-DE', { maximumFractionDigits: 2 }) : String(v);
+
 export function t(
   key: string,
   params?: Record<string, string | number>,
@@ -2070,7 +2074,6 @@ export function t(
   else if (key === 'vip.upgradeVipPointsBtn') lookupKey = 'vip.openUpgradeTitle';
   else if (key === 'vip.upgradeVipPointsSub') lookupKey = 'vip.openUpgradeSub';
   else if (key === 'vip.pointsLabel') lookupKey = 'vip.pointsUnit';
-  else if (key === 'vip.pointsNeededNext') lookupKey = 'vip.neededForNext';
   else if (key === 'vip.maxLevelReachedChip') lookupKey = 'vip.maxReachedChip';
   else if (key === 'vip.maxLevelReachedText') lookupKey = 'vip.maxReachedFoot';
   else if (key === 'vip.allPrivilegesUnlocked') lookupKey = 'vip.allPerksUnlocked';
@@ -2104,9 +2107,9 @@ export function t(
     key;
   if (params) {
     for (const [k, v] of Object.entries(params)) {
-      template = template.replace(new RegExp(`\\{${k}\\}`, 'gi'), String(v));
-      template = template.replace(new RegExp(`\\{${k.toUpperCase()}\\}`, 'g'), String(v));
-      template = template.replace(new RegExp(`\\{${k.toLowerCase()}\\}`, 'g'), String(v));
+      const text = paramText(v);
+      // Als Funktion: Sonst würde ein „$&“ in einem Spielernamen als Befehl verstanden
+      template = template.replace(new RegExp(`\\{${k}\\}`, 'gi'), () => text);
     }
   }
   return template;
@@ -3132,7 +3135,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     teleportItem: {
       name: 'Siedlungs-Teleport',
       short: 'Teleport',
-      desc: 'Versetzt deine 2×2-Siedlung per Ghost-Vorschau auf ein freies Quadrat-Rasterfeld der Weltkarte.',
+      desc: 'Versetzt deine Siedlung auf einen freien Platz der Weltkarte. Eine Vorschau zeigt dir vorher, ob der Platz passt.',
     },
     shamanTotem: {
       name: 'Schamanen-Totem',
@@ -3152,7 +3155,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     dodoEssence: {
       name: 'Riesen-Dodo-Runenstein',
       short: 'Dodo-Rune',
-      desc: 'Seltener Runenkristall für das Meister-Schmieden (Erhöht das Meisterschafts-Level Lv. deiner Ausrüstung). Quelle: Event „Riesen-Dodo-Jagd“.',
+      desc: 'Seltener Runenkristall für das Meister-Schmieden: Er erhöht die Meisterschafts-Stufe deiner Ausrüstung. Quelle: Allianz-Event „Dodo-Jagd“.',
     },
     vipToken100: {
       name: 'VIP-Punkte-Token (100)',
@@ -3264,7 +3267,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     teleportItem: {
       name: 'Settlement Teleport',
       short: 'Teleport',
-      desc: 'Relocates your 2×2 settlement via ghost preview onto any free square grid tile on the World Map.',
+      desc: 'Moves your settlement to a free spot on the World Map. A preview shows you beforehand whether the spot fits.',
     },
     shamanTotem: {
       name: 'Shaman Totem',
@@ -3284,7 +3287,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     dodoEssence: {
       name: 'Giant Dodo Runestone',
       short: 'Dodo Rune',
-      desc: 'Rare rune crystal for Master Forging (raises the Mastery Level Lv. of your equipment). Source: Giant Dodo Hunt event.',
+      desc: 'Rare rune crystal for Master Forging: it raises the mastery level of your equipment. Source: alliance event “Dodo hunt”.',
     },
     vipToken100: {
       name: 'VIP Points Token (100)',
@@ -3396,7 +3399,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     teleportItem: {
       name: 'Yerleşim Işınlayıcı',
       short: 'Işınlanma',
-      desc: '2×2 yerleşimini Dünya Haritasındaki boş bir kareye taşır.',
+      desc: 'Yerleşimini Dünya Haritasında boş bir yere taşır. Önizleme, yerin uygun olup olmadığını önceden gösterir.',
     },
     shamanTotem: {
       name: 'Şaman Totemi',
@@ -3416,7 +3419,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     dodoEssence: {
       name: 'Dev Dodo Rün Taşı',
       short: 'Dodo Rünü',
-      desc: 'Usta Dövme için nadir rün kristali (ekipmanın Ustalık Seviyesini Lv. artırır). Kaynak: Dev Dodo Avı etkinliği.',
+      desc: 'Usta Dövme için nadir rün kristali: ekipmanının ustalık seviyesini artırır. Kaynak: “Dodo avı” ittifak etkinliği.',
     },
     vipToken100: {
       name: 'VIP Puan Jetonu (100)',
@@ -3528,7 +3531,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     teleportItem: {
       name: 'Téléportation de Village',
       short: 'Téléport.',
-      desc: 'Déplace votre village 2×2 sur une case libre de la Carte du Monde.',
+      desc: 'Déplace votre village vers un endroit libre de la Carte du Monde. Un aperçu montre d’abord si l’endroit convient.',
     },
     shamanTotem: {
       name: 'Totem Chamanique',
@@ -3548,7 +3551,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     dodoEssence: {
       name: 'Pierre Runique de Dodo Géant',
       short: 'Rune Dodo',
-      desc: 'Cristal runique rare pour la Forge de Maître (augmente le niveau de maîtrise Lv. de l’équipement). Source : Chasse au Dodo Géant.',
+      desc: 'Cristal runique rare pour la Forge de Maître : il augmente le niveau de maîtrise de votre équipement. Source : événement d’alliance « Chasse aux dodos ».',
     },
     vipToken100: {
       name: 'Jeton VIP (100)',
@@ -3660,7 +3663,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     teleportItem: {
       name: 'Teleport Osady',
       short: 'Teleport',
-      desc: 'Przenosi twoją osadę 2×2 na wolne pole siatki na Mapie Świata.',
+      desc: 'Przenosi twoją osadę w wolne miejsce na Mapie Świata. Podgląd pokazuje wcześniej, czy miejsce pasuje.',
     },
     shamanTotem: {
       name: 'Totem Szamana',
@@ -3680,7 +3683,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     dodoEssence: {
       name: 'Kamień Runiczny Wielkiego Dodo',
       short: 'Runa Dodo',
-      desc: 'Rzadki kryształ runiczny do Mistrzowskiego Kucia (podnosi Poziom Mistrzostwa Lv. ekwipunku). Źródło: Polowanie na Wielkiego Dodo.',
+      desc: 'Rzadki kryształ runiczny do Mistrzowskiego Kucia: podnosi poziom mistrzostwa twojego ekwipunku. Źródło: wydarzenie sojuszu „Polowanie na dodo”.',
     },
     vipToken100: {
       name: 'Żeton Punktów VIP (100)',
@@ -3792,7 +3795,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     teleportItem: {
       name: 'Nederzettingsteleport',
       short: 'Teleport',
-      desc: 'Verplaatst je 2×2-nederzetting via ghost-voorbeeld naar een vrij rasterveld op de Wereldkaart.',
+      desc: 'Verplaatst je nederzetting naar een vrije plek op de Wereldkaart. Een voorbeeld laat vooraf zien of de plek past.',
     },
     shamanTotem: {
       name: 'Sjamanentotem',
@@ -3812,7 +3815,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     dodoEssence: {
       name: 'Reuzendodo-Runensteen',
       short: 'Dodo-Rune',
-      desc: 'Zeldzaam runenkristal voor Meestersmeden (verhoogt het Meesterschapslevel Lv. van je uitrusting). Bron: Reuzendodo-jacht.',
+      desc: 'Zeldzaam runenkristal voor Meestersmeden: het verhoogt het meesterschapsniveau van je uitrusting. Bron: alliantie-evenement ‘Dodojacht’.',
     },
     vipToken100: {
       name: 'VIP-Puntentoken (100)',
@@ -3924,7 +3927,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     teleportItem: {
       name: '정착지 순간이동',
       short: '순간이동',
-      desc: '월드맵의 빈 2×2 격자 타일로 정착지를 즉시 이전합니다.',
+      desc: '정착지를 월드맵의 빈 자리로 옮깁니다. 자리가 맞는지 미리보기로 먼저 확인할 수 있습니다.',
     },
     shamanTotem: {
       name: '주술사 토템',
@@ -3944,7 +3947,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     dodoEssence: {
       name: '거대 도도 룬석',
       short: '도도 룬석',
-      desc: '장인 단조(장비 숙련도 레벨 Lv. 상승)에 필요한 희귀 룬 결정입니다. 획득처: 거대 도도 사냥 이벤트.',
+      desc: '장인 단조에 필요한 희귀 룬 결정으로, 장비의 숙련도 레벨을 올립니다. 획득처: 연맹 이벤트 “도도 사냥”.',
     },
     vipToken100: {
       name: 'VIP 포인트 토큰 (100)',
@@ -4056,7 +4059,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     teleportItem: {
       name: '部落迁城令',
       short: '迁城',
-      desc: '通过虚影预览将你的 2×2 部落迁移至世界地图上的任意空闲方格。',
+      desc: '将你的部落迁移到世界地图上的空闲位置。预览会提前显示该位置是否合适。',
     },
     shamanTotem: {
       name: '萨满图腾',
@@ -4076,7 +4079,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     dodoEssence: {
       name: '巨型渡渡鸟符石',
       short: '渡渡符石',
-      desc: '用于大师锻造（提升装备专精等级 Lv.）的稀有符文水晶。来源：“巨型渡渡鸟狩猎”活动。',
+      desc: '用于大师锻造的稀有符文水晶，可提升装备的专精等级。来源：联盟活动“渡渡鸟狩猎”。',
     },
     vipToken100: {
       name: 'VIP点数令牌 (100)',
@@ -4303,7 +4306,7 @@ const EXTENDED_UI_STRINGS: LangMap<Record<string, string>> = {
     'gm.sec.masteryAndEmp': 'Truppen-Meisterschaft & Verstärkungs-Boni',
     'gm.mastery.allStatsDesc': 'Truppen-Meisterschaft: Alle Ausrüstungs-Werte',
     'gm.mastery.boxText': 'Lv. {lv}: +{pct}% Ausrüstungs-Werte',
-    'gm.mastery.dodoCaption': 'Dodoeier (Riesen-Dodo-Jagd)',
+    'gm.mastery.dodoCaption': 'Dodo-Runen (Dodo-Jagd)',
     'gm.mastery.goldCaption': 'Gold-Ausrüstung',
     'gm.mastery.pickGoldHead': 'Goldene Ausrüstung zum Opfern wählen ({cur}/{req})',
     'gm.mastery.pickGoldEmpty': 'Keine unangelegte goldene (Mythische) Ausrüstung im Rucksack. Öffne Ausrüstungskisten oder lege ein goldenes Teil ab!',
@@ -4329,7 +4332,7 @@ const EXTENDED_UI_STRINGS: LangMap<Record<string, string>> = {
     'inv.heroShardDesc': 'Wird zum Freischalten und für den 5-teiligen Stern-Aufstieg von {short} benötigt.',
     'inv.summaryChests': 'Kisten:',
     'inv.summaryAmethysts': 'Amethysten:',
-    'inv.summaryDodo': 'Dodoeier:',
+    'inv.summaryDodo': 'Dodo-Runen:',
     'inv.summaryCrates': 'Pakete:',
     'inv.openChest': 'Kiste öffnen',
     'hl.huntVictory': 'Sieg: {name} St. {lvl}',
@@ -4420,7 +4423,7 @@ const EXTENDED_UI_STRINGS: LangMap<Record<string, string>> = {
     'gm.sec.masteryAndEmp': 'Troop Mastery & Empowerment Bonuses',
     'gm.mastery.allStatsDesc': 'Troop Mastery: All Equipment Stats',
     'gm.mastery.boxText': 'Lv. {lv}: +{pct}% Equipment Stats',
-    'gm.mastery.dodoCaption': 'Dodo Runes (Giant Dodo Hunt)',
+    'gm.mastery.dodoCaption': 'Dodo Runes (Dodo hunt)',
     'gm.mastery.goldCaption': 'Mythic Gear',
     'gm.mastery.pickGoldHead': 'Select Mythic (Gold) Gear to sacrifice ({cur}/{req})',
     'gm.mastery.pickGoldEmpty': 'No unequipped Mythic (Gold) equipment in backpack. Open Equipment Chests or unequip a Mythic item!',
@@ -4537,7 +4540,7 @@ const EXTENDED_UI_STRINGS: LangMap<Record<string, string>> = {
     'gm.sec.masteryAndEmp': 'Birlik Ustalığı ve Güçlendirme Bonusları',
     'gm.mastery.allStatsDesc': 'Birlik Ustalığı: Tüm Ekipman Nitelikleri',
     'gm.mastery.boxText': 'Lv. {lv}: +% {pct} Ekipman Nitelikleri',
-    'gm.mastery.dodoCaption': 'Dodo Rünleri (Dev Dodo Avı)',
+    'gm.mastery.dodoCaption': 'Dodo Rünleri (Dodo avı)',
     'gm.mastery.goldCaption': 'Mitik Ekipman',
     'gm.mastery.pickGoldHead': 'Feda edilecek Mitik (Altın) Ekipmanı seç ({cur}/{req})',
     'gm.mastery.pickGoldEmpty': 'Çantada kuşanılmamış Mitik (Altın) ekipman yok. Ekipman Sandığı aç veya bir Mitik eşyayı çıkar!',
@@ -4654,7 +4657,7 @@ const EXTENDED_UI_STRINGS: LangMap<Record<string, string>> = {
     'gm.sec.masteryAndEmp': 'Maîtrise des troupes & Bonus de renforcement',
     'gm.mastery.allStatsDesc': 'Maîtrise des troupes : Toutes les stats d’équipement',
     'gm.mastery.boxText': 'Lv. {lv} : +{pct} % stats d’équipement',
-    'gm.mastery.dodoCaption': 'Runes Dodo (Chasse au Dodo Géant)',
+    'gm.mastery.dodoCaption': 'Runes Dodo (Chasse aux dodos)',
     'gm.mastery.goldCaption': 'Équipement Or',
     'gm.mastery.pickGoldHead': 'Choisir l’équipement Or (Mythique) à sacrifier ({cur}/{req})',
     'gm.mastery.pickGoldEmpty': 'Aucun équipement Or (Mythique) non équipé dans le sac. Ouvrez des coffres ou retirez une pièce Or !',
@@ -4771,7 +4774,7 @@ const EXTENDED_UI_STRINGS: LangMap<Record<string, string>> = {
     'gm.sec.masteryAndEmp': 'Mistrzostwo wojsk i Bonusy wzmocnienia',
     'gm.mastery.allStatsDesc': 'Mistrzostwo wojsk: Wszystkie statystyki ekwipunku',
     'gm.mastery.boxText': 'Lv. {lv}: +{pct}% statystyk ekwipunku',
-    'gm.mastery.dodoCaption': 'Runy Dodo (Polowanie na Dodo)',
+    'gm.mastery.dodoCaption': 'Runy Dodo (Polowanie na dodo)',
     'gm.mastery.goldCaption': 'Złoty ekwipunek',
     'gm.mastery.pickGoldHead': 'Wybierz złoty (Mityczny) ekwipunek do poświęcenia ({cur}/{req})',
     'gm.mastery.pickGoldEmpty': 'Brak niezałożonego złotego (Mitycznego) ekwipunku w plecaku. Otwórz skrzynie lub zdejmij złoty przedmiot!',
@@ -4888,7 +4891,7 @@ const EXTENDED_UI_STRINGS: LangMap<Record<string, string>> = {
     'gm.sec.masteryAndEmp': 'Troepenmeesterschap & Versterkingsbonussen',
     'gm.mastery.allStatsDesc': 'Troepenmeesterschap: Alle uitrustingswaarden',
     'gm.mastery.boxText': 'Lv. {lv}: +{pct}% uitrustingswaarden',
-    'gm.mastery.dodoCaption': 'Dodo-runen (Reuzendodo-jacht)',
+    'gm.mastery.dodoCaption': 'Dodo-runen (Dodojacht)',
     'gm.mastery.goldCaption': 'Gouden uitrusting',
     'gm.mastery.pickGoldHead': 'Kies gouden (Mythische) uitrusting om te offeren ({cur}/{req})',
     'gm.mastery.pickGoldEmpty': 'Geen ongedragen gouden (Mythische) uitrusting in de rugzak. Open uitrustingskisten of doe een gouden stuk af!',
@@ -5005,7 +5008,7 @@ const EXTENDED_UI_STRINGS: LangMap<Record<string, string>> = {
     'gm.sec.masteryAndEmp': '부대 숙련도 & 강화 달성 보너스',
     'gm.mastery.allStatsDesc': '부대 숙련도: 모든 장비 능력치',
     'gm.mastery.boxText': 'Lv. {lv}: 모든 장비 능력치 +{pct}%',
-    'gm.mastery.dodoCaption': '도도 룬석 (거대 도도 사냥)',
+    'gm.mastery.dodoCaption': '도도 룬석 (도도 사냥)',
     'gm.mastery.goldCaption': '신화 장비',
     'gm.mastery.pickGoldHead': '재료로 사용할 신화(황금) 장비 선택 ({cur}/{req})',
     'gm.mastery.pickGoldEmpty': '가방에 미장착 신화(황금) 장비가 없습니다. 장비 상자를 열거나 장착 중인 신화 장비를 해제하세요!',
@@ -5122,7 +5125,7 @@ const EXTENDED_UI_STRINGS: LangMap<Record<string, string>> = {
     'gm.sec.masteryAndEmp': '部队专精 & 强化共鸣加成',
     'gm.mastery.allStatsDesc': '部队专精：所有装备属性',
     'gm.mastery.boxText': 'Lv. {lv}：+{pct}% 装备属性',
-    'gm.mastery.dodoCaption': '渡渡符石 (巨型渡渡鸟狩猎)',
+    'gm.mastery.dodoCaption': '渡渡符石 (渡渡鸟狩猎)',
     'gm.mastery.goldCaption': '神话装备',
     'gm.mastery.pickGoldHead': '选择要消耗的神话(金色)装备 ({cur}/{req})',
     'gm.mastery.pickGoldEmpty': '背包中没有未穿戴的神话(金色)装备。请开启装备宝箱或先卸下一件金色装备！',

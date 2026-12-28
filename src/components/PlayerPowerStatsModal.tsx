@@ -208,37 +208,37 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 p-2.5">
-                <div className="text-[11px] text-stone-400">{t('power.stat.totalTroops')}</div>
+                <div className="hyphens-auto break-words text-[11px] text-stone-400">{t('power.stat.totalTroops')}</div>
                 <div className="font-mono text-base font-extrabold text-amber-200 mt-0.5">
                   {troopsAndHealing.totalTroops.toLocaleString('de-DE')}
                 </div>
                 <div className="text-[10px] text-stone-400 mt-1">
-                  {troopsAndHealing.troopsByType.slinger} {t('power.stat.slingerAbbr')} ·{' '}
-                  {troopsAndHealing.troopsByType.clubman} {t('power.stat.clubmanAbbr')} ·{' '}
-                  {troopsAndHealing.troopsByType.dinorider} {t('power.stat.riderAbbr')}
+                  {troopsAndHealing.troopsByType.slinger.toLocaleString('de-DE')} {t('power.stat.slingerAbbr')} ·{' '}
+                  {troopsAndHealing.troopsByType.clubman.toLocaleString('de-DE')} {t('power.stat.clubmanAbbr')} ·{' '}
+                  {troopsAndHealing.troopsByType.dinorider.toLocaleString('de-DE')} {t('power.stat.riderAbbr')}
                 </div>
               </div>
 
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 p-2.5">
-                <div className="text-[11px] text-stone-400">{t('power.stat.totalLosses')}</div>
+                <div className="hyphens-auto break-words text-[11px] text-stone-400">{t('power.stat.totalLosses')}</div>
                 <div className="font-mono text-base font-extrabold text-rose-400 mt-0.5">
                   {troopsAndHealing.totalLosses.toLocaleString('de-DE')}
                 </div>
                 <div className="text-[10px] text-stone-400 mt-1">
-                  {troopsAndHealing.fallenTroops} {t('power.stat.fallen')} ·{' '}
-                  {troopsAndHealing.injuredTroops} {t('power.stat.injured')}
+                  {troopsAndHealing.fallenTroops.toLocaleString('de-DE')} {t('power.stat.fallen')} ·{' '}
+                  {troopsAndHealing.injuredTroops.toLocaleString('de-DE')} {t('power.stat.injured')}
                 </div>
               </div>
 
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 p-2.5">
-                <div className="text-[11px] text-stone-400">{t('power.stat.healingSpeed')}</div>
+                <div className="hyphens-auto break-words text-[11px] text-stone-400">{t('power.stat.healingSpeed')}</div>
                 <div className="font-mono text-base font-extrabold text-emerald-400 mt-0.5">
                   {troopsAndHealing.healingSpeedPct} %
                 </div>
                 <div className="text-[10px] text-stone-400 mt-1">
                   {t('power.stat.infirmaryInfo', {
                     lvl: troopsAndHealing.infirmaryLevel,
-                    cap: troopsAndHealing.infirmaryCapacity,
+                    cap: troopsAndHealing.infirmaryCapacity.toLocaleString('de-DE'),
                   })}
                 </div>
               </div>

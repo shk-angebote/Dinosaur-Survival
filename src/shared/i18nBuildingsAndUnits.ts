@@ -1404,7 +1404,7 @@ export const EXPEDITION_RISK_I18N: LangMap<Record<string, string>> = {
 export const EXPEDITIONS_I18N: LangMap<Record<string, { name: string; desc: string }>> = {
   de: {
     amber_river: { name: 'Bernstein-Flussufer', desc: 'Flaches Ufer voller Treibholz und grasender Stegosaurier. Ideal für schnelle Sammeltrupps.' },
-    raptor_nest: { name: 'Raptoren-Brutgebiet', desc: 'Dichtes FarnDickicht. Ein Rudel flinker Velociraptoren bewacht reiche Jagdgründe.' },
+    raptor_nest: { name: 'Raptoren-Brutgebiet', desc: 'Dichtes Farndickicht. Ein Rudel flinker Velociraptoren bewacht reiche Jagdgründe.' },
     mammoth_grave: { name: 'Mammut-Friedhof', desc: 'Neblige Schlucht voller gigantischer Stoßzähne, Felllager und massiver Basaltbrocken.' },
     obsidian_crater: { name: 'Obsidian-Kraterrand', desc: 'Ein ausgewachsener Tyrannosaurus Rex streift durch die glühenden Schwefelquellen. Höchste Gefahr!' },
   },

@@ -10,6 +10,10 @@
 export const MAX_LEVEL = 25;
 export const FREE_FINISH_SEC = 30;
 
+/** Zweiter Bauslot auf Zeit: Preis und Dauer. Server, Browser und Fenster lesen beides hier. */
+export const SECOND_BUILD_QUEUE_SAPPHIRE_COST = 1500;
+export const SECOND_BUILD_QUEUE_DURATION_MS = 72 * 60 * 60 * 1000;
+
 // Klassisches 4X-Tempo: erst Sekunden -> Minuten -> Stunden -> Tage (Stufe 1..25)
 export const BASE_BUILD_SECONDS: readonly number[] = [
   0,

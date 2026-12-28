@@ -21,6 +21,12 @@ import { ALLIANCE_ECONOMY_BONUS_CAP_PCT } from '../../shared/allianceEconomy';
 const RESOURCE_KEYS: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 const PACK_MULTIPLIERS = [1, 10, 50];
 
+/** „Fleisch 83.490“ je Rohstoff. Name und Zahl bleiben beim Umbrechen zusammen. */
+const stockItems = (stock: Record<ResourceKey, number>) =>
+  RESOURCE_KEYS.map((key) => (
+    <span key={key} className="whitespace-nowrap">{`${ALLIANCE_RESOURCE_LABELS[key]} ${Math.floor(stock[key]).toLocaleString('de-DE')}`}</span>
+  ));
+
 /** Uhr für laufende Forschung: 1d 04:12:09 */
 function fmtClock(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -339,20 +345,7 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
           <strong className="alidash-tree-heading">{t('ali.tree.heading')}</strong>
           <p className="alidash-tree-sub">{t('ali.tree.sub')}</p>
         </div>
-        <div className="ali-stock-strip mono">
-          <span>
-            {ALLIANCE_RESOURCE_LABELS.meat} {Math.floor(resources.meat)}
-          </span>
-          <span>
-            · {ALLIANCE_RESOURCE_LABELS.wood} {Math.floor(resources.wood)}
-          </span>
-          <span>
-            · {ALLIANCE_RESOURCE_LABELS.stone} {Math.floor(resources.stone)}
-          </span>
-          <span>
-            · {ALLIANCE_RESOURCE_LABELS.fur} {Math.floor(resources.fur)}
-          </span>
-        </div>
+        <div className="ali-stock-strip mono">{stockItems(resources)}</div>
       </div>
 
       <div className="ali-rs-stats">
@@ -540,7 +533,7 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
                     <div className="ali-xp-fill" style={{ width: `${selectedSkillPct}%` }} />
                   </div>
                   <span className="ali-xp-text mono">
-                    {selectedSkillState.xp.toLocaleString()} / {selectedSkillReqXp.toLocaleString()} XP (
+                    {selectedSkillState.xp.toLocaleString('de-DE')} / {selectedSkillReqXp.toLocaleString('de-DE')} XP (
                     {selectedSkillPct}%)
                   </span>
                 </div>
@@ -597,7 +590,7 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
                               }
                             >
                               <span className="ali-donate-res">
-                                {amount} {pack.label}
+                                {amount.toLocaleString('de-DE')} {pack.label}
                               </span>
                               <span className="ali-donate-xp mono">
                                 +{pack.xpGain * packMult} XP
@@ -616,20 +609,7 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
                           {t('ali.tree.openWarehouseLink')}
                         </button>
                       </div>
-                      <div className="alidash-wh-ministock mono">
-                        <span>
-                          {ALLIANCE_RESOURCE_LABELS.meat} {Math.floor(warehouse.meat)}
-                        </span>
-                        <span>
-                          · {ALLIANCE_RESOURCE_LABELS.wood} {Math.floor(warehouse.wood)}
-                        </span>
-                        <span>
-                          · {ALLIANCE_RESOURCE_LABELS.stone} {Math.floor(warehouse.stone)}
-                        </span>
-                        <span>
-                          · {ALLIANCE_RESOURCE_LABELS.fur} {Math.floor(warehouse.fur)}
-                        </span>
-                      </div>
+                      <div className="alidash-wh-ministock mono">{stockItems(warehouse)}</div>
                       {canSpendWarehouse ? (
                         <>
                           <button

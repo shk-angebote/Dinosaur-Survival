@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
+import { finishWelcome, isWelcomeDue } from '../game/welcome';
 import { tm } from '../shared/mailI18n';
 
 interface WelcomeCardsProps {
-  /** Spiel ist gestartet und der Spieler hat das Signalfeuer noch nicht gebaut (neuer Stamm). */
-  visible: boolean;
+  /** Die Siedlung ist betreten, der Startbildschirm ist weg. */
+  started: boolean;
+  /** Stufe des Signalfeuers, sobald der Spielstand da ist. */
+  bonfireLevel: number | undefined;
 }
-
-const SEEN_KEY = 'ashvale_welcome_seen_v1';
 
 const CARDS: ReadonlyArray<{ title: string; body: string }> = [
   {
@@ -23,27 +24,15 @@ const CARDS: ReadonlyArray<{ title: string; body: string }> = [
   },
 ];
 
-const wasSeen = (): boolean => {
-  try {
-    return localStorage.getItem(SEEN_KEY) === '1';
-  } catch {
-    return false;
-  }
-};
-
 /** Drei kurze Erklär-Karten beim allerersten Start eines neuen Stammes. Erscheint nur einmal pro Gerät. */
-export const WelcomeCards: React.FC<WelcomeCardsProps> = ({ visible }) => {
+export const WelcomeCards: React.FC<WelcomeCardsProps> = ({ started, bonfireLevel }) => {
   const [step, setStep] = useState(0);
-  const [seen, setSeen] = useState<boolean>(wasSeen);
-  if (!visible || seen) return null;
+  const [closed, setClosed] = useState(false);
+  if (closed || !started || bonfireLevel === undefined || !isWelcomeDue(bonfireLevel)) return null;
 
   const finish = () => {
-    try {
-      localStorage.setItem(SEEN_KEY, '1');
-    } catch {
-      /* ignorieren */
-    }
-    setSeen(true);
+    finishWelcome();
+    setClosed(true);
   };
   const card = CARDS[step];
   const last = step === CARDS.length - 1;
@@ -55,7 +44,7 @@ export const WelcomeCards: React.FC<WelcomeCardsProps> = ({ visible }) => {
         <h2 className="mt-1 text-lg font-extrabold text-amber-100">{tm(card.title)}</h2>
         <p className="mt-2 text-sm leading-relaxed text-amber-50/90">{tm(card.body)}</p>
         <div className="mt-4 flex items-center justify-between gap-3">
-          <button type="button" onClick={finish} className="text-xs text-amber-300/70 hover:text-amber-200">
+          <button type="button" onClick={finish} className="rounded-lg border border-amber-500/35 px-3.5 py-2 text-xs font-semibold text-amber-200/85 hover:text-amber-100">
             {tm('Überspringen')}
           </button>
           <button

@@ -103,7 +103,7 @@ export const RallyBattleReportCard: React.FC<RallyBattleReportCardProps> = ({
                 Ziel-KK: <strong>{br.targetPower.toLocaleString('de-DE')}</strong>
               </span>
               <span className="font-mono tabular-nums">
-                Verluste: <strong>{(br.lossRate * 100).toFixed(1)}%</strong>
+                Verluste: <strong>{(br.lossRate * 100).toFixed(1).replace('.', ',')}%</strong>
               </span>
             </div>
           </div>

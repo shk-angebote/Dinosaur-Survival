@@ -1,4 +1,5 @@
-import { placeActionBar } from './game/buildingActions';
+import { placeActionBar, placeLabel } from './game/buildingActions';
+import { isDrag } from './game/tapGuard';
 import * as THREE from 'three';
 import { buildGrassTufts, createGroundTexture, type GroundSpot } from './villageGround';
 import { createFireEffects } from './villageFire';
@@ -3912,7 +3913,7 @@ class Village3DController implements Village3DAPI {
       if (this.dragging && e.pointerId === this.dragPointerId) {
         const dx = e.clientX - this.dragStartX;
         const dy = e.clientY - this.dragStartY;
-        if (!this.dragMoved && Math.hypot(dx, dy) > 6) {
+        if (!this.dragMoved && isDrag(dx, dy, e.pointerType)) {
           this.dragMoved = true;
           this.mountEl?.classList.add('is-dragging');
           try {
@@ -4040,24 +4041,30 @@ class Village3DController implements Village3DAPI {
     this.updateLabelPositions();
   }
 
+  /** Platz, den Bauleiste und Chat unten im Dorfbild belegen. */
+  private bottomReserve(): number {
+    const stage = this.mountEl!.getBoundingClientRect();
+    let reserve = 8;
+    for (const el of [document.querySelector('#villageQueueBar.visible'), document.querySelector('.mp-chat-preview-lines')]) {
+      const r = el?.getBoundingClientRect();
+      if (r && r.height > 0 && r.top < stage.bottom) reserve = Math.max(reserve, stage.bottom - r.top + 8);
+    }
+    return reserve;
+  }
+
   /** Heftet die Knopfleiste an das angetippte Gebäude. */
-  private updateActionBar(width: number, height: number): void {
+  private updateActionBar(width: number, height: number, reserveBottom: number): void {
     const id = this.selectedId;
     const rig = id ? this.rigs.get(id) : null;
     const bar = id ? document.getElementById('bldgActions') : null;
-    if (!id || !rig || !bar || !this.camera || !this.mountEl) return;
+    if (!id || !rig || !bar || !this.camera) return;
     _vec3.copy(rig.labelAnchor).project(this.camera);
-    const stage = this.mountEl.getBoundingClientRect();
-    // Platz, den Bauleiste und Chat unten belegen
-    let reserveBottom = 8;
-    for (const el of document.querySelectorAll('.village-queue-bar.visible, .mp-chat-preview-lines')) {
-      const r = el.getBoundingClientRect();
-      if (r.height > 0 && r.top < stage.bottom) reserveBottom = Math.max(reserveBottom, stage.bottom - r.top + 8);
-    }
+    const labelH = this.labelEls.get(id)?.offsetHeight ?? 0;
+    const sy = (-_vec3.y * 0.5 + 0.5) * height;
     const pos = placeActionBar({
       sx: (_vec3.x * 0.5 + 0.5) * width,
-      sy: (-_vec3.y * 0.5 + 0.5) * height,
-      labelH: this.labelEls.get(id)?.offsetHeight ?? 0,
+      sy: placeLabel({ sy, labelH, floor: height - reserveBottom }) ?? sy,
+      labelH,
       barW: bar.offsetWidth,
       barH: bar.offsetHeight,
       stageW: width,
@@ -4075,6 +4082,7 @@ class Village3DController implements Village3DAPI {
     if (width <= 0 || height <= 0) return;
 
     this.camera.updateMatrixWorld();
+    const reserveBottom = this.bottomReserve();
 
     for (const [id, rig] of this.rigs) {
       const btn = this.labelEls.get(id);
@@ -4090,10 +4098,13 @@ class Village3DController implements Village3DAPI {
 
       _vec3.copy(rig.labelAnchor).project(this.camera);
       const sx = (_vec3.x * 0.5 + 0.5) * width;
-      const sy = (-_vec3.y * 0.5 + 0.5) * height;
-      const onScreen = _vec3.z < 1 && sx > -70 && sx < width + 70 && sy > 36 && sy < height + 30;
+      const anchorY = (-_vec3.y * 0.5 + 0.5) * height;
+      const onScreen = _vec3.z < 1 && sx > -70 && sx < width + 70 && anchorY > 36 && anchorY < height + 30;
+      const floor = height - reserveBottom;
+      // Weit über der Leiste muss kein Schild gemessen werden (läuft in jedem Bild)
+      const sy = !onScreen ? null : anchorY < floor - 100 ? anchorY : placeLabel({ sy: anchorY, labelH: btn.offsetHeight, floor });
 
-      if (!onScreen) {
+      if (sy === null) {
         btn.style.opacity = '0';
         btn.style.pointerEvents = 'none';
       } else {
@@ -4103,7 +4114,7 @@ class Village3DController implements Village3DAPI {
         btn.style.zIndex = String(Math.round(sy));
       }
     }
-    this.updateActionBar(width, height);
+    this.updateActionBar(width, height, reserveBottom);
   }
 
   private scheduleNextFrame(): void {

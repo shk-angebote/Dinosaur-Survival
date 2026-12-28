@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildingActions, placeActionBar } from '../src/game/buildingActions.ts';
+import { buildingActions, placeActionBar, placeLabel } from '../src/game/buildingActions.ts';
 import { HUD_ICONS } from '../src/game/hudIcons.ts';
 
 const keys = (b: Parameters<typeof buildingActions>[0]) => buildingActions(b).map((a) => a.view);
@@ -55,4 +55,17 @@ test('Knopfleiste verschwindet, wenn das Gebäude aus dem Bild geschoben ist', (
   for (const [sx, sy] of [[-90, 300], [490, 300], [200, -20], [200, 760]]) {
     assert.equal(placeActionBar({ ...view, sx, sy }), null, `${sx}/${sy}`);
   }
+});
+
+test('Ein Namensschild hinter der Chatleiste rückt bis an deren Oberkante hoch', () => {
+  // Schild 60 hoch: 35 % über dem Punkt, 65 % darunter. Ab 700 beginnt die Leiste.
+  const label = { labelH: 60, floor: 700 };
+  assert.equal(placeLabel({ ...label, sy: 400 }), 400, 'frei: bleibt am Gebäude');
+  assert.equal(placeLabel({ ...label, sy: 661 }), 661, 'schließt genau ab');
+  assert.equal(placeLabel({ ...label, sy: 690 }), 661, 'halb verdeckt: rückt hoch');
+  assert.equal(placeLabel({ ...label, sy: 721 }), 661, 'eine Schildhöhe zu tief: gerade noch sichtbar');
+});
+
+test('Ein Schild, das ganz hinter der Chatleiste läge, wird ausgeblendet', () => {
+  assert.equal(placeLabel({ labelH: 60, floor: 700, sy: 722 }), null);
 });

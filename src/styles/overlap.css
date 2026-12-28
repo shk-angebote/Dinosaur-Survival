@@ -19,6 +19,16 @@ body:has(.wm-node-info-popup.visible, .wm-teleport-bar.visible, .wm-empty-tile-b
   display: none;
 }
 
+/* Rucksack (Beschreibung des gewählten Gegenstands) und einzelner Held („Level +1“, eigene Reiter): unten liegt kein Knopf davor */
+body:has(#tab-inventory.active, #tab-heroes.active .hd-scroll-body) .mp-hub-fab {
+  display: none;
+}
+
+/* Das Infofenster einer Sammelstelle reicht bis zum linken Rand: kein Griff davor */
+body:has(.wm-node-info-popup.visible) .queue-drawer {
+  display: none;
+}
+
 /* Listen (Helden, Inventar, Wildnis): ganz unten bleibt Platz für den Online-Knopf */
 body:has(.mp-hub-fab) :is(.tab-scroll, .hl-scroll-body) {
   padding-bottom: 60px;

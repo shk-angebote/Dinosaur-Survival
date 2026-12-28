@@ -25,7 +25,7 @@ Anmeldung fehlgeschlagen: {name}|Sign-in failed: {name}|Giriş başarısız: {na
 Abgebrochen oder Popup blockiert.|Cancelled or popup blocked.|İptal edildi ya da pencere engellendi.|Annulé ou fenêtre bloquée.|Anulowano lub zablokowano okno.|Geannuleerd of pop-up geblokkeerd.|취소되었거나 팝업이 차단되었습니다.|已取消或弹窗被拦截。
 Abgemeldet. Du spielst als Gast weiter.|Signed out. You continue as a guest.|Çıkış yapıldı. Misafir olarak devam ediyorsun.|Déconnecté. Tu continues en invité.|Wylogowano. Grasz dalej jako gość.|Uitgelogd. Je speelt verder als gast.|로그아웃했습니다. 게스트로 계속합니다.|已退出。你将以游客身份继续。
 Spielstand auf dem Spielserver gesichert.|Progress saved on the game server.|İlerleme sunucuya kaydedildi.|Partie sauvegardée sur le serveur.|Stan gry zapisano na serwerze.|Voortgang op de server opgeslagen.|게임 서버에 저장했습니다.|进度已保存到游戏服务器。
-Synchronisiert ({num} Stämme aktiv).|Synced ({num} tribes active).|Eşitlendi ({num} kabile aktif).|Synchronisé ({num} tribus actives).|Zsynchronizowano (aktywne plemiona: {num}).|Gesynchroniseerd ({num} stammen actief).|동기화 완료 (활동 부족 {num}).|已同步（{num}个部落活跃）。
+Synchronisiert (aktive Stämme: {num}).|Synced (active tribes: {num}).|Eşitlendi (etkin kabile: {num}).|Synchronisé (tribus actives : {num}).|Zsynchronizowano (aktywne plemiona: {num}).|Gesynchroniseerd (actieve stammen: {num}).|동기화 완료 (활동 중인 부족: {num}).|已同步（在线部落：{num}）。
 Diagnose: {name}|Diagnosis: {name}|Tanı: {name}|Diagnostic : {name}|Diagnoza: {name}|Diagnose: {name}|진단: {name}|诊断：{name}
 --- Log ({num}) ---|--- Log ({num}) ---|--- Kayıt ({num}) ---|--- Journal ({num}) ---|--- Dziennik ({num}) ---|--- Logboek ({num}) ---|--- 기록 ({num}) ---|--- 日志（{num}） ---
 Kopiert|Copied|Kopyalandı|Copié|Skopiowano|Gekopieerd|복사됨|已复制

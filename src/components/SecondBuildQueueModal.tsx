@@ -1,9 +1,10 @@
-import { SHOP_FREE } from '../shared/offersCatalog';
+import { OFFER_PACKAGES, SECOND_BUILD_QUEUE_OFFER_ID, SHOP_FREE } from '../shared/offersCatalog';
+import { SECOND_BUILD_QUEUE_DURATION_MS, SECOND_BUILD_QUEUE_SAPPHIRE_COST } from '../shared/buildingRules';
 import { gameNow } from '../game/gameClock';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { LeftDrawerSecondBuildQueueSnapshot } from '../game/gameRuntime';
-import { useI18n } from '../shared/i18n';
+import { getInventoryItemDisplay, useI18n } from '../shared/i18n';
 
 interface SecondBuildQueueModalProps {
   open: boolean;
@@ -14,7 +15,10 @@ interface SecondBuildQueueModalProps {
   onOpenPermanentOffer: () => void;
 }
 
-const SAPPHIRE_COST = 1500;
+const HOURS = SECOND_BUILD_QUEUE_DURATION_MS / 3_600_000;
+const COST = SECOND_BUILD_QUEUE_SAPPHIRE_COST.toLocaleString('de-DE');
+const PERMANENT_OFFER = OFFER_PACKAGES.find((p) => p.id === SECOND_BUILD_QUEUE_OFFER_ID)!;
+const PERMANENT_BONUS = PERMANENT_OFFER.items![0];
 
 function formatCountdownLong(remainingMs: number): string {
   const totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
@@ -70,7 +74,7 @@ export const SecondBuildQueueModal: React.FC<SecondBuildQueueModalProps> = ({
   const unlockedUntil = status?.unlockedUntil ?? null;
   const isTimedActive = !isPermanent && Boolean(unlockedUntil && unlockedUntil > nowMs);
   const remainingMs = isTimedActive && unlockedUntil ? Math.max(0, unlockedUntil - nowMs) : 0;
-  const canAffordSapphires = Math.floor(sapphires) >= SAPPHIRE_COST;
+  const canAffordSapphires = Math.floor(sapphires) >= SECOND_BUILD_QUEUE_SAPPHIRE_COST;
 
   const handleTimedUnlock = () => {
     const res = onUnlockWithSapphires();
@@ -129,11 +133,8 @@ export const SecondBuildQueueModal: React.FC<SecondBuildQueueModalProps> = ({
           )}
 
           {isTimedActive && (
-            <div className="flex items-center justify-between rounded-xl border border-amber-400/45 bg-amber-950/35 px-3 py-2 text-xs">
-              <span className="font-bold text-amber-200">{t('queue2.rent2dTitle', undefined, 'Zeitlich aktiv')}</span>
-              <span className="font-mono font-extrabold text-amber-100">
-                {t('queue2.activeUntil', { time: formatCountdownLong(remainingMs) }, `Restzeit: ${formatCountdownLong(remainingMs)}`)}
-              </span>
+            <div className="rounded-xl border border-amber-400/45 bg-amber-950/35 px-3 py-2 text-xs font-bold text-amber-100">
+              {t('queue2.activeUntil', { time: formatCountdownLong(remainingMs) })}
             </div>
           )}
 
@@ -150,30 +151,20 @@ export const SecondBuildQueueModal: React.FC<SecondBuildQueueModalProps> = ({
             </div>
           )}
 
-          {/* Option 1: Zeitliche Aktivierung (1.500 Saphire / 3 Tage) */}
+          {/* Option 1: auf Zeit, gegen Saphire */}
           {!isPermanent && (
             <div className="rounded-xl border border-sky-400/35 bg-gradient-to-b from-[#1d2229]/90 to-[#14171c]/95 p-3.5 shadow-inner">
               <div className="flex items-center justify-between gap-2">
-                <div>
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-sky-300">
-                    {t('queue2.rent2dTitle', undefined, 'Zeitliche Aktivierung')}
-                  </span>
-                  <h3 className="text-sm font-black text-stone-100">
-                    72h
-                  </h3>
-                </div>
-                <div className="rounded-lg border border-sky-400/45 bg-sky-950/60 px-2.5 py-1 font-mono text-xs font-black text-sky-200">
-                  💎 1.500
+                <h3 className="text-sm font-black text-sky-200">{t('queue2.rent2dTitle', { days: HOURS / 24 })}</h3>
+                <div className="shrink-0 whitespace-nowrap rounded-lg border border-sky-400/45 bg-sky-950/60 px-2.5 py-1 font-mono text-xs font-black text-sky-200">
+                  💎 {COST}
                 </div>
               </div>
               <p className="mt-1.5 text-[11.5px] leading-relaxed text-stone-300">
-                {t('queue2.rent2dDesc', undefined, 'Schaltet Bauschleife 2 sofort frei.')}
+                {t('queue2.rent2dDesc', { hours: HOURS })}
               </p>
-              <div className="mt-2 flex items-center justify-between text-[11px] text-stone-400">
-                <span>💎:</span>
-                <span className={`font-mono font-bold ${canAffordSapphires ? 'text-sky-300' : 'text-red-400'}`}>
-                  {Math.max(0, Math.floor(sapphires)).toLocaleString('de-DE')} / 1.500
-                </span>
+              <div className={`mt-2 font-mono text-[11px] font-bold ${canAffordSapphires ? 'text-sky-300' : 'text-red-400'}`}>
+                💎 {t('profile.rename.owned', { count: Math.max(0, Math.floor(sapphires)).toLocaleString('de-DE') })}
               </div>
               <button
                 type="button"
@@ -185,36 +176,29 @@ export const SecondBuildQueueModal: React.FC<SecondBuildQueueModalProps> = ({
                     : 'cursor-not-allowed border-stone-700/80 bg-stone-900/70 text-stone-500'
                 }`}
               >
-                {t('queue2.rentBtn', { cost: '1.500' }, 'Für 1.500 Saphire aktivieren (72 Std.)')}
+                {t('queue2.rentBtn', { cost: COST })}
               </button>
             </div>
           )}
 
-          {/* Option 2: Dauerhafte Freischaltung (3,49 € über Angebote) */}
+          {/* Option 2: für immer, über die Angebote */}
           {!isPermanent && (
             <div className="rounded-xl border border-amber-400/50 bg-gradient-to-b from-[#2e1e12]/95 via-[#22160e]/95 to-[#18100a]/95 p-3.5 shadow-[inset_0_1px_0_rgba(254,243,199,0.16)]">
               <div className="flex items-center justify-between gap-2">
-                <div>
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
-                    {t('queue2.permTitle', undefined, 'Dauerhafte Freischaltung')}
-                  </span>
-                  <h3 className="text-sm font-black text-amber-50">
-                    Permanent
-                  </h3>
-                </div>
-                <div className="rounded-lg border border-amber-400/60 bg-amber-950/70 px-2.5 py-1 font-mono text-xs font-black text-amber-200">
-                  {SHOP_FREE ? t('offers.freeTag') : '3,49 €'}
+                <h3 className="text-sm font-black text-amber-100">{t('queue2.permTitle')}</h3>
+                <div className="shrink-0 whitespace-nowrap rounded-lg border border-amber-400/60 bg-amber-950/70 px-2.5 py-1 font-mono text-xs font-black text-amber-200">
+                  {SHOP_FREE ? t('offers.freeTag') : PERMANENT_OFFER.priceLabel}
                 </div>
               </div>
               <p className="mt-1.5 text-[11.5px] leading-relaxed text-stone-300">
-                {t('queue2.permDesc', undefined, 'Bauschleife 2 bleibt dauerhaft aktiv — inklusive 2× 1h Bau-Beschleuniger.')}
+                {t('queue2.permDesc', { count: PERMANENT_BONUS.quantity, item: getInventoryItemDisplay(PERMANENT_BONUS).name })}
               </p>
               <button
                 type="button"
                 onClick={onOpenPermanentOffer}
                 className="mt-2.5 w-full rounded-xl border border-amber-300/75 bg-gradient-to-b from-amber-500 via-orange-600 to-amber-800 px-3 py-2.5 text-xs font-black tracking-wide text-amber-50 shadow-[inset_0_1px_0_rgba(254,243,199,0.4),0_6px_18px_rgba(234,88,12,0.35)] hover:from-amber-400 hover:to-orange-700 active:scale-[0.98] transition"
               >
-                {t('queue2.permTitle', undefined, 'Dauerhaft freischalten')} · {SHOP_FREE ? t('offers.freeTag') : '3,49 €'}
+                {t('queue2.permTitle')} · {SHOP_FREE ? t('offers.freeTag') : PERMANENT_OFFER.priceLabel}
               </button>
             </div>
           )}

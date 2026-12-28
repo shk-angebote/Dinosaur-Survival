@@ -113,7 +113,7 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
             <div className="ali-volc-buff-sub">
               {t('ali.members.stationedBy', {
                 name: myAllianceVolcanoBuffs.holderTribeName || t('alliance.title'),
-                count: myAllianceVolcanoBuffs.stationedTroopsTotal.toLocaleString(),
+                count: myAllianceVolcanoBuffs.stationedTroopsTotal.toLocaleString('de-DE'),
               })}
             </div>
           </div>
@@ -124,7 +124,7 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
           <div className="ali-stat-cell">
             <span className="ali-stat-label">{t('ali.members.powerLabel')}</span>
             <strong className="ali-stat-val mono">
-              {myAlliance.totalPower.toLocaleString()}
+              {myAlliance.totalPower.toLocaleString('de-DE')}
             </strong>
           </div>
           <div className="ali-stat-cell">
@@ -320,8 +320,8 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
                       <div className="ali-member-meta mono">
                         {t('ali.members.memberMeta', {
                           bonfire: m.bonfireLevel,
-                          power: m.power.toLocaleString(),
-                          xp: m.contributionXp.toLocaleString(),
+                          power: m.power.toLocaleString('de-DE'),
+                          xp: m.contributionXp.toLocaleString('de-DE'),
                         })}
                       </div>
                     </div>

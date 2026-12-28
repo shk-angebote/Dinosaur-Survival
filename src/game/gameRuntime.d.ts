@@ -73,6 +73,8 @@ export interface VolcanoMobilizationSnapshot {
   totalTroops: TroopCounts;
   assignedTotal: number;
   availableTotal: number;
+  /** So viele könnten mit: alle freien Soldaten, höchstens die Marschgröße der gewählten Helden */
+  assignableTotal: number;
   assignedHeroes: number;
   assignedHeroNames: string[];
   maxHeroes: number;

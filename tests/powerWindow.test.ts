@@ -13,7 +13,7 @@ import { NO_ALLIANCE_BONUS } from '../src/shared/allianceEconomy.ts';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
 import * as HealRules from '../src/shared/healRules.ts';
 import { createInitialHeroState, HERO_ROSTER } from '../src/shared/heroRules.ts';
-import { SUPPORTED_LANGUAGES, setLanguage } from '../src/shared/i18n.ts';
+import { SUPPORTED_LANGUAGES, setLanguage, t as translate } from '../src/shared/i18n.ts';
 import { heroMarchPct, marchSpeedPct } from '../src/shared/marchRules.ts';
 import { marchCapacity, maxMarchCapacity, rallyCapacity } from '../src/shared/marchSize.ts';
 import { troopBonusPct } from '../src/shared/powerRules.ts';
@@ -137,6 +137,17 @@ test('Das Fenster zeigt sie, ohne erfundene Werte und in allen Sprachen', (t) =>
     seen.add(text);
   }
   assert.equal(seen.size, 8);
+});
+
+test('Die drei schmalen Kästen unten haben kurze Überschriften, die nicht mitten im Wort abbrechen', (t) => {
+  t.after(() => setLanguage('de'));
+  for (const { code } of SUPPORTED_LANGUAGES) {
+    setLanguage(code);
+    for (const key of ['power.stat.totalTroops', 'power.stat.totalLosses', 'power.stat.healingSpeed']) {
+      const longest = Math.max(...translate(key).split(/[\s-]/).map((word) => word.length));
+      assert.ok(longest <= 14, `${code} ${key}: ${translate(key)}`);
+    }
+  }
 });
 
 test('Ohne Forschung, Allianz und Barrikade stehen dort Nullen statt Fantasiewerte', () => {

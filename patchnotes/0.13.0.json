@@ -25,6 +25,8 @@
     "Behoben: In der Erkundung zählen jetzt auch die Schadens-Fähigkeiten deiner Helden gegen Dinos und der Bonus für einen Trupp aus allen drei Heldenrollen gegen den T-Rex.",
     "Behoben: Ist dein Trupp auf dem Heimweg, kannst du die Sammelstelle oder den nächsten Dino dort sofort wieder ansteuern. Bisher war beides gesperrt, bis der Trupp daheim war, und das offene Dino-Fenster zeigte nach dem Sieg plötzlich einen anderen Dino.",
     "Behoben: Im Kampfkraft-Fenster standen Werte, die es im Spiel gar nicht gibt. Jetzt siehst du dort deinen echten Kampfkraft-Bonus, Verluste, Dorfverteidigung, Marschtempo, Marsch- und Rallygröße. Im Vulkan-Fenster sieht der Herrscher seine echte Besatzung.",
-    "Balance: Die Barrikade hält jetzt, was ihr Fenster verspricht: Wird dein Dorf geplündert, verlierst du je nach Stufe 5 bis 41 % weniger Vorräte, und 5 bis 29 % weniger deiner Soldaten werden verwundet."
+    "Balance: Die Barrikade hält jetzt, was ihr Fenster verspricht: Wird dein Dorf geplündert, verlierst du je nach Stufe 5 bis 41 % weniger Vorräte, und 5 bis 29 % weniger deiner Soldaten werden verwundet.",
+    "Behoben: Tipper auf Karte und Knöpfe gehen nicht mehr verloren. Alle Fenster passen auf kleine Handys und lassen sich bis zum Ende rollen, Texte stehen ganz da statt mit „…“, Zahlen haben überall Tausenderpunkte. Der zweite Bauslot für 1.500 Saphire gilt 3 Tage, das steht jetzt auch so im Fenster.",
+    "Fix: Expeditionen bringen höchstens 15 Vulkanasche am Tag. Bei längerer Abwesenheit zählt jedes Wetter so lange, wie es herrschte. Der Markt liefert für alle zur selben Zeit, jeder Geschenkcode gilt nur einmal, und zwischen den eigenen zwei Charakteren gibt es keinen Handel mehr."
   ]
 }

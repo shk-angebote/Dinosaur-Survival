@@ -113,7 +113,7 @@ export const ChatSharedReportCard: React.FC<ChatSharedReportCardProps> = ({
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t border-sky-400/20 pt-1.5 text-[11px]">
-          <span className="mono truncate text-[10px] text-stone-400">
+          <span className="mono text-[10px] text-stone-400">
             {tm('Plünderbar')}: {formatNumDe(totalPlunder)} · {formatFullMailDateTime(report.createdAt)}
           </span>
           <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-sky-400/50 bg-sky-500/20 px-2 py-0.5 text-[11px] font-extrabold text-sky-100 group-hover:bg-sky-500/35 group-hover:text-white">
@@ -233,13 +233,13 @@ export const ChatSharedReportCard: React.FC<ChatSharedReportCardProps> = ({
               </span>
             </div>
           ) : (
-            <div className="mt-0.5 truncate text-[11px] text-stone-300">{report.summary}</div>
+            <div className="mt-0.5 text-[11px] text-stone-300">{report.summary}</div>
           )}
         </div>
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-amber-500/20 pt-1.5 text-[11px]">
-        <span className="mono truncate text-[10px] text-stone-400">
+        <span className="mono text-[10px] text-stone-400">
           {formatFullMailDateTime(report.createdAt)}
         </span>
         <span

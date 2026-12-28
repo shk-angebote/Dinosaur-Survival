@@ -250,7 +250,7 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
       );
     } else {
       const world = bridge.getWorldData();
-      setFeedback(`Synchronisiert (${world.settlements.length} Stämme aktiv).`);
+      setFeedback(`Synchronisiert (aktive Stämme: ${world.settlements.length}).`);
     }
   };
 
@@ -391,7 +391,7 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
     if (offerStock < offerAmount) {
       setNearbyNotice({
         ok: false,
-        text: `Zu wenig ${resourceLabel(offerResource)} (${offerStock}/${offerAmount}).`,
+        text: `Zu wenig ${resourceLabel(offerResource)} (${Math.floor(offerStock).toLocaleString('de-DE')}/${offerAmount.toLocaleString('de-DE')}).`,
       });
       return;
     }
@@ -428,7 +428,7 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
     if (myStock < myGiveAmt) {
       setNearbyNotice({
         ok: false,
-        text: `Zu wenig ${resourceLabel(myGiveRes)} zur Bestätigung (${myStock}/${myGiveAmt}).`,
+        text: `Zu wenig ${resourceLabel(myGiveRes)} zur Bestätigung (${Math.floor(myStock).toLocaleString('de-DE')}/${myGiveAmt.toLocaleString('de-DE')}).`,
       });
       return;
     }
@@ -871,11 +871,11 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
 
                       <div className="mp-trade-exchange mono">
                         <span className="is-give">
-                          −{myGiveAmt} {resourceLabel(myGiveRes)}
+                          −{myGiveAmt.toLocaleString('de-DE')} {resourceLabel(myGiveRes)}
                         </span>
                         <span className="mp-trade-arrow">⇄</span>
                         <span className="is-get">
-                          +{myGetAmt} {resourceLabel(myGetRes)}
+                          +{myGetAmt.toLocaleString('de-DE')} {resourceLabel(myGetRes)}
                         </span>
                       </div>
 
@@ -903,7 +903,7 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
                               : myConfirmed
                               ? `✓ Bestätigt · Warte auf ${partnerName}`
                               : !hasEnoughStock
-                              ? `Zu wenig ${resourceLabel(myGiveRes)} (${myStock}/${myGiveAmt})`
+                              ? `Zu wenig ${resourceLabel(myGiveRes)} (${Math.floor(myStock).toLocaleString('de-DE')}/${myGiveAmt.toLocaleString('de-DE')})`
                               : 'Tausch bestätigen'}
                           </button>
                           <button
@@ -999,13 +999,9 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
                               {status.label}
                             </span>
                           </div>
-                          <div className="mp-nearby-meta mono">
-                            <span>{`${tier} (St. ${s.bonfireLevel})`}</span>
-                            <span>·</span>
-                            <span>Macht {s.power}</span>
-                          </div>
+                          <div className="mp-nearby-meta mono">{`${tier} (St. ${s.bonfireLevel}) · ${s.power.toLocaleString('de-DE')} KK`}</div>
                           <div className="mp-nearby-dist mono">
-                            {`${distance < 1 ? '< 1 Feld' : `${distance.toFixed(1)} Felder`}${isClose ? ' · Nachbar' : ''} · [${s.tileX}, ${s.tileY}]`}
+                            {`${distance < 1 ? '< 1 Feld' : `${Math.round(distance).toLocaleString('de-DE')} Felder`}${isClose ? ' · Nachbar' : ''} · [${s.tileX}, ${s.tileY}]`}
                           </div>
                         </div>
                         <button
@@ -1047,7 +1043,7 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
                         <div className="mp-trade-panel">
                           <div className="mp-trade-row">
                             <label className="mp-trade-field">
-                              <span>Geben (Bestand: {offerStock})</span>
+                              <span>Geben (Bestand: {Math.floor(offerStock).toLocaleString('de-DE')})</span>
                               <select
                                 className="mp-trade-select"
                                 value={offerResource}
@@ -1089,11 +1085,11 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
                                 className={`mp-diag-btn${offerAmount === amt ? ' is-active' : ''}`}
                                 onClick={() => setOfferAmount(amt)}
                               >
-                                {amt}
+                                {amt.toLocaleString('de-DE')}
                               </button>
                             ))}
                             <span className="mp-trade-rate mono">
-                              {offerAmount} {offerLabel} → {receiveAmount} {requestLabel}
+                              {offerAmount.toLocaleString('de-DE')} {offerLabel} → {receiveAmount.toLocaleString('de-DE')} {requestLabel}
                               {isClose ? ' (1:1)' : ' (5:4)'}
                             </span>
                           </div>
@@ -1163,7 +1159,7 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
                           <span data-no-i18n>{s.tribeName}</span> {isOwn && <span style={{ color: '#86efac' }}>(Du)</span>}
                         </div>
                         <div className="mp-world-row-sub mono">
-                          Feuer St.{s.bonfireLevel} · Macht {s.power} · Grid [{s.tileX},{s.tileY}]
+                          {`Signalfeuer St. ${s.bonfireLevel} · ${s.power.toLocaleString('de-DE')} KK · [${s.tileX}, ${s.tileY}]`}
                         </div>
                       </div>
                       <span className="mp-world-jump">Karte →</span>

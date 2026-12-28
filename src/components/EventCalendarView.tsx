@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getLanguage } from '../shared/i18n';
 import { tm } from '../shared/mailI18n';
 import { formatCountdown, type CalendarEntry } from '../shared/eventCalendar';
 import type { WeeklyView } from '../shared/weeklyRules';
@@ -14,8 +15,11 @@ interface EventCalendarViewProps {
 
 const ICON: Record<CalendarEntry['kind'], string> = { volcano: '🌋', boss: '🦖', market: '🛒', dodo: '🥚', week: '📅', fire_rain: '☄️', caves: '🦴' };
 
-const whenLabel = (ts: number): string =>
-  new Date(ts).toLocaleString(undefined, { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+/** Wochentag in der Sprache des Spiels, Datum und Uhrzeit wie in allen anderen Fenstern. */
+const whenLabel = (ts: number): string => {
+  const at = new Date(ts);
+  return `${at.toLocaleDateString(getLanguage(), { weekday: 'short' })}, ${at.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`;
+};
 
 /** Liste der nächsten Termine mit Restzeit. Die Rechnung steckt in src/shared/eventCalendar.ts. */
 export const EventCalendarView: React.FC<EventCalendarViewProps> = ({ entries, nowMs, weekly, onClaim }) => {
@@ -65,11 +69,11 @@ export const EventCalendarView: React.FC<EventCalendarViewProps> = ({ entries, n
           {weekly.tiers.map((t) => {
             const r = t.reward;
             const parts = [
-              `${r.resources.meat} ${tm('Fleisch')}`,
-              `${r.resources.wood} ${tm('Holz')}`,
-              `${r.resources.stone} ${tm('Stein')}`,
-              `${r.resources.fur} ${tm('Fell')}`,
-              ...(r.sapphires ? [`${r.sapphires} ${tm('Saphire')}`] : []),
+              `${r.resources.meat.toLocaleString('de-DE')} ${tm('Fleisch')}`,
+              `${r.resources.wood.toLocaleString('de-DE')} ${tm('Holz')}`,
+              `${r.resources.stone.toLocaleString('de-DE')} ${tm('Stein')}`,
+              `${r.resources.fur.toLocaleString('de-DE')} ${tm('Fell')}`,
+              ...(r.sapphires ? [`${r.sapphires.toLocaleString('de-DE')} ${tm('Saphire')}`] : []),
               ...(r.items.goldenBones ? [`${r.items.goldenBones} ${tm('Goldene Knochen')}`] : []),
             ];
             return (

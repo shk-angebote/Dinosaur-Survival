@@ -26,7 +26,7 @@ export const RallyBonusModal: React.FC<{ rally: RallyDTO | null; onClose: () => 
         <div className="flex items-start justify-between gap-3 border-b border-stone-800 bg-stone-950/70 px-5 py-4">
           <div className="min-w-0">
             <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">{tm('Rally-Bonus', lang)}</span>
-            <h3 className="mt-0.5 truncate text-lg font-bold">{tm(rally.target.targetName, lang)}</h3>
+            <h3 className="mt-0.5 text-lg font-bold">{tm(rally.target.targetName, lang)}</h3>
             <div className="mt-0.5 font-mono text-xs tabular-nums text-stone-400">
               {rally.currentTroopCount.toLocaleString('de-DE')} / {rally.maxTroopCapacity.toLocaleString('de-DE')}
             </div>

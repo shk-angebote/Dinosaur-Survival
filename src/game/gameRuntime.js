@@ -4,6 +4,7 @@ import { volcanoGuardianPower } from '../shared/volcanoGuardians';
 import { holdStandings } from '../shared/volcanoControl';
 import { FIRE_LORD_SKIN_LETHALITY_PCT, fireLordMarchSkin, fireLordSettlementSkin, isFireLordSkinActive } from '../shared/volcanoLord';
 import { ASH_ITEM, ASH_EXPEDITION_DAILY_CAP, expeditionAshHint } from '../shared/volcanicAsh';
+import { SECOND_BUILD_QUEUE_DURATION_MS, SECOND_BUILD_QUEUE_SAPPHIRE_COST } from '../shared/buildingRules';
 import { caveTarget, nestTarget, volcanoTarget } from '../shared/volcanoRallyTarget';
 import { fitTroops, marchCapacity, maxMarchCapacity, rallyCapacity } from '../shared/marchSize';
 import { marchSpeedPct } from '../shared/marchRules';
@@ -49,6 +50,8 @@ import { caveOwnersKey, chamberBoard, delveNotice, delvePreview, delveProblem } 
 import { chamberActionsHtml, chamberBoardHtml, delveDepthHtml, delveMarchHtml, delvePlanHtml, delveSendHtml } from './chamberMarkup';
 import { advanceDelveMarch, syncDelveMarches } from './delveMarches';
 import { escapeHtml as escapeHtmlMp } from './escapeHtml';
+import { createTapGuard, isDrag } from './tapGuard';
+import { isWelcomeDue } from './welcome';
 import { catchUpEconomy } from '../shared/economyCatchUp';
 import { applyOnlineEconomyTick } from '../shared/economySim';
 import { allianceEconomyBonusFor } from '../shared/allianceEconomy';
@@ -706,7 +709,7 @@ export function initGameRuntime(hooks = {}) {
             name: 'Siedlungs-Teleport',
             category: 'boosts',
             accent: '#38bdf8',
-            desc: 'Versetzt deine 2×2-Siedlung per Ghost-Vorschau auf ein freies Quadrat-Rasterfeld der Weltkarte.',
+            desc: 'Versetzt deine Siedlung auf einen freien Platz der Weltkarte. Eine Vorschau zeigt dir vorher, ob der Platz passt.',
             actionType: 'teleport'
           },
           {
@@ -763,7 +766,7 @@ export function initGameRuntime(hooks = {}) {
             name: 'Riesen-Dodo-Runenstein',
             category: 'other',
             accent: '#a855f7',
-            desc: 'Seltener Runenkristall für das Meister-Schmieden (Erhöht das Meisterschafts-Level Lv. deiner Ausrüstung). Quelle: Event „Riesen-Dodo-Jagd“.',
+            desc: 'Seltener Runenkristall für das Meister-Schmieden: Er erhöht die Meisterschafts-Stufe deiner Ausrüstung. Quelle: Allianz-Event „Dodo-Jagd“.',
             actionType: 'goto_gear_mastery'
           },
           {
@@ -1567,6 +1570,8 @@ export function initGameRuntime(hooks = {}) {
 
         let state = createInitialState();
         let pvpMinBonfire; // Anfängerschutz-Grenze laut Server (PvP)
+        /** Solange ein Finger drauf ist, wird nicht neu gezeichnet: Sonst verschwindet der Knopf unter dem Finger. */
+        const tapGuard = createTapGuard(document);
         let activeTab = 'village';
         let openSheet = null; // { type: 'building' | 'research' | 'worldNode' | 'ownSettlement', id: string, subTab?: string }
         let lastWoodEmptyWarned = false;
@@ -3256,7 +3261,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               }
             }
             SoundFX.play('complete');
-            showToast(`Krankenzelt: ${ev.total} Einheiten vollständig genesen!`, 'ok');
+            showToast(`Krankenzelt: ${fmtInt(ev.total)} Einheiten vollständig genesen!`, 'ok');
             changed = true;
           }
           for (const ev of Array.isArray(resp.completedTraining) ? resp.completedTraining : []) {
@@ -3510,12 +3515,16 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (typeof emitSnapshot === 'function') emitSnapshot();
         }
 
+        /** Der Startbildschirm mit „Siedlung betreten“ ist noch zu sehen. */
+        function isOnTitleScreen() {
+          const title = document.getElementById('titleScreen');
+          return Boolean(title && !title.classList.contains('hidden'));
+        }
+
         // Sperrbildschirm: ohne erreichbaren Spielserver ist das Spiel nicht spielbar (Anti-Cheat).
         function updateServerLockOverlay() {
           const dm = window.DinoMultiplayer;
-          const titleEl = document.getElementById('titleScreen');
-          const onTitleScreen = Boolean(titleEl && !titleEl.classList.contains('hidden'));
-          const need = Boolean(dm && !dm.allowOffline && state && state.started && !onTitleScreen && serverLinkState !== 'ok');
+          const need = Boolean(dm && !dm.allowOffline && state && state.started && !isOnTitleScreen() && serverLinkState !== 'ok');
           if (!need) {
             if (serverLockEl) serverLockEl.style.display = 'none';
             return;
@@ -3756,7 +3765,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             hState.starTier = curTier + 1;
             SoundFX.play('complete');
             showToast(
-              `${def.name}: Stern-Teil ${hState.starTier}/5 aufgewertet (★${getHeroEffectiveStars(hState).toFixed(1)})!${genSuffix}`,
+              `${def.name}: Stern-Teil ${hState.starTier}/5 aufgewertet (★${getHeroEffectiveStars(hState).toFixed(1).replace('.', ',')})!${genSuffix}`,
               'ok'
             );
           } else {
@@ -4675,9 +4684,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
         }
 
-        const SECOND_BUILD_QUEUE_SAPPHIRE_COST = 1500;
-        const SECOND_BUILD_QUEUE_DURATION_MS = 72 * 60 * 60 * 1000;
-
         function isSecondBuildQueuePermanentUnlocked() {
           if (state?.isSecondBuildQueuePermanent) return true;
           // Mit Server zählt nur, was der Server freigeschaltet hat
@@ -5030,16 +5036,16 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               if (hl) {
                 SoundFX.play('complete');
                 const toastMsg = refundSummary
-                  ? `Krankenzelt: ${hl.totalCount} Einheiten geheilt! Überschuss erstattet: ${refundSummary}`
-                  : `Krankenzelt: ${hl.totalCount} Einheiten vollständig genesen!`;
+                  ? `Krankenzelt: ${fmtInt(hl.totalCount)} Einheiten geheilt! Überschuss erstattet: ${refundSummary}`
+                  : `Krankenzelt: ${fmtInt(hl.totalCount)} Einheiten vollständig genesen!`;
                 showToast(toastMsg, 'ok');
                 pushVillageNotice({
                   key: `heal-done`,
                   kind: 'build',
                   title: 'Heilung abgeschlossen',
                   detail: refundSummary
-                    ? `${hl.totalCount} Einheiten genesen · Rückerstattung: ${refundSummary}`
-                    : `${hl.totalCount} Einheiten vollständig genesen!`,
+                    ? `${fmtInt(hl.totalCount)} Einheiten genesen · Rückerstattung: ${refundSummary}`
+                    : `${fmtInt(hl.totalCount)} Einheiten vollständig genesen!`,
                   pct: 100,
                   done: true
                 });
@@ -5637,7 +5643,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           SoundFX.play('build');
           showToast(
             volcanoCount > 0
-              ? `Heilung für ${plan.total} Einheiten (davon ${volcanoCount} aus dem Vulkan-Kampf) gestartet (${fmtDuration(plan.durationSec)})!`
+              ? `Heilung für ${fmtInt(plan.total)} Einheiten (davon ${fmtInt(volcanoCount)} aus dem Vulkan-Kampf) gestartet (${fmtDuration(plan.durationSec)})!`
               : `Heilung für ${plan.total} verletzte Einheiten gestartet (${fmtDuration(plan.durationSec)})!`,
             'ok'
           );
@@ -5714,7 +5720,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const doneNow = finishActiveHealing();
             if (doneNow) {
               SoundFX.play('complete');
-              showToast(`${doneNow.totalCount} Einheiten sind vollständig genesen!`, 'ok');
+              showToast(`${fmtInt(doneNow.totalCount)} Einheiten sind vollständig genesen!`, 'ok');
               saveState();
               renderAll();
               if (openSheet) renderSheet();
@@ -5789,7 +5795,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             SoundFX.play('complete');
             if (done) {
               showToast(
-                `Kräutermedizin (${fmtNum(opt.cost)} ${opt.unitLabel}) angewendet: Alle ${done.totalCount} Soldaten sind sofort genesen!`,
+                `Kräutermedizin (${fmtNum(opt.cost)} ${opt.unitLabel}) angewendet: Alle ${fmtInt(done.totalCount)} Soldaten sind sofort genesen!`,
                 'ok'
               );
             }
@@ -5855,7 +5861,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const done = finishActiveHealing();
           if (done) {
             SoundFX.play('complete');
-            showToast(`${done.totalCount} Einheiten wurden sofort geheilt und sind wieder einsatzbereit!`, 'ok');
+            showToast(`${fmtInt(done.totalCount)} Einheiten wurden sofort geheilt und sind wieder einsatzbereit!`, 'ok');
             saveState();
             renderAll();
             if (openSheet) renderSheet();
@@ -6198,13 +6204,18 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const v = Math.floor(n);
           if (v >= 1000000) return (v / 1000000).toFixed(1).replace('.', ',') + 'M';
           if (v >= 10000) return (v / 1000).toFixed(1).replace('.', ',') + 'k';
-          return String(v);
+          return v.toLocaleString('de-DE');
+        }
+
+        /** Ganze Zahl mit Tausenderpunkt, ungekürzt: „4.071 Soldaten“. */
+        function fmtInt(n) {
+          return Math.floor(Number(n) || 0).toLocaleString('de-DE');
         }
 
         function fmtRate(perMin) {
           const rounded = Math.round(perMin);
           if (rounded === 0) return '0/m';
-          return (rounded > 0 ? '+' : '') + rounded + '/m';
+          return (rounded > 0 ? '+' : '') + rounded.toLocaleString('de-DE') + '/m';
         }
 
         function fmtDuration(totalSec) {
@@ -6399,7 +6410,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 key: `build-done-${done.name}`,
                 kind: 'sapphire',
                 title: 'Ausbau abgeschlossen',
-                detail: `${done.name} erreicht Stufe ${done.level} (−${cost} Saphire)`,
+                detail: `${done.name} erreicht Stufe ${done.level} (−${fmtInt(cost)} Saphire)`,
                 pct: 100,
                 done: true
               });
@@ -6416,7 +6427,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 key: `research-done-${name}`,
                 kind: 'sapphire',
                 title: 'Forschung abgeschlossen',
-                detail: `${name} sofort beendet (−${cost} Saphire)`,
+                detail: `${name} sofort beendet (−${fmtInt(cost)} Saphire)`,
                 pct: 100,
                 done: true
               });
@@ -6425,12 +6436,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const tr = finishActiveTraining(targetId);
             if (tr) {
               SoundFX.play('horn');
-              showToast(`Ausbildung sofort fertig: +${tr.count} ${tr.name} (−${cost} Saphire)!`, 'ok');
+              showToast(`Ausbildung sofort fertig: +${tr.count} ${tr.name} (−${fmtInt(cost)} Saphire)!`, 'ok');
               pushVillageNotice({
                 key: `train-${tr.troopType}`,
                 kind: 'train',
                 title: 'Ausbildung abgeschlossen',
-                detail: `+${fmtNum(tr.count)} ${tr.name} einsatzbereit (−${cost} Saphire)`,
+                detail: `+${fmtNum(tr.count)} ${tr.name} einsatzbereit (−${fmtInt(cost)} Saphire)`,
                 pct: 100,
                 done: true
               });
@@ -6439,12 +6450,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const hl = finishActiveHealing();
             if (hl) {
               SoundFX.play('complete');
-              showToast(`Krankenzelt: ${hl.totalCount} Einheiten mit ${cost} Saphiren sofort geheilt!`, 'ok');
+              showToast(`Krankenzelt: ${fmtInt(hl.totalCount)} Einheiten mit ${cost} Saphiren sofort geheilt!`, 'ok');
               pushVillageNotice({
                 key: 'heal-done',
                 kind: 'sapphire',
                 title: 'Heilung abgeschlossen',
-                detail: `${hl.totalCount} Einheiten genesen (−${cost} Saphire)`,
+                detail: `${fmtInt(hl.totalCount)} Einheiten genesen (−${fmtInt(cost)} Saphire)`,
                 pct: 100,
                 done: true
               });
@@ -7242,7 +7253,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
 
           SoundFX.play('horn');
-          showToast(`Jagdtrupp (${validHeroes.length} Helden, ${totalSoldiers} Soldaten) marschiert gegen ${species.name} St. ${dState.level}!`, 'ok');
+          showToast(`Jagdtrupp (${validHeroes.length} Helden, ${fmtInt(totalSoldiers)} Soldaten) marschiert gegen ${species.name} St. ${dState.level}!`, 'ok');
           saveState();
           closeSheet();
           renderAll();
@@ -7330,7 +7341,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 });
               }
               SoundFX.play('horn');
-              showToast(`Jagdtrupp (${validHeroes.length} Helden, ${totalSoldiers} Soldaten) marschiert gegen ${species.name} St. ${dState.level}!`, 'ok');
+              showToast(`Jagdtrupp (${validHeroes.length} Helden, ${fmtInt(totalSoldiers)} Soldaten) marschiert gegen ${species.name} St. ${dState.level}!`, 'ok');
               saveState();
               closeSheet();
               renderAll();
@@ -7811,12 +7822,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           SoundFX.play('horn');
           if (enemyOcc) {
             showToast(
-              `⚔ Kampftrupp (${validHeroes.length} Helden · ${totalSoldiers} Soldaten · ${fmtNum(powerInfo.total)} KK) greift ${enemyOcc.tribeName} bei „${info.name}“ an!`,
+              `⚔ Kampftrupp (${validHeroes.length} Helden · ${fmtInt(totalSoldiers)} Soldaten · ${fmtNum(powerInfo.total)} KK) greift ${enemyOcc.tribeName} bei „${info.name}“ an!`,
               'warn'
             );
           } else if (usingCombatSquad) {
             showToast(
-              `Sammeltrupp (${validHeroes.length} Helden · ${totalSoldiers} Soldaten) marschiert zu „${info.name}“!`,
+              `Sammeltrupp (${validHeroes.length} Helden · ${fmtInt(totalSoldiers)} Soldaten) marschiert zu „${info.name}“!`,
               'ok'
             );
           } else {
@@ -7889,8 +7900,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               SoundFX.play('horn');
               showToast(
                 enemyOcc
-                  ? `⚔ Kampftrupp (${heroes.length} Helden · ${totalSoldiers} Soldaten) greift ${enemyOcc.tribeName} bei „${info.name}“ an!`
-                  : `Sammeltrupp (${heroes.length} Helden · ${totalSoldiers} Soldaten) marschiert zu „${info.name}“!`,
+                  ? `⚔ Kampftrupp (${heroes.length} Helden · ${fmtInt(totalSoldiers)} Soldaten) greift ${enemyOcc.tribeName} bei „${info.name}“ an!`
+                  : `Sammeltrupp (${heroes.length} Helden · ${fmtInt(totalSoldiers)} Soldaten) marschiert zu „${info.name}“!`,
                 enemyOcc ? 'warn' : 'ok'
               );
               saveState();
@@ -8466,6 +8477,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const mob = ensureVolcanoMobilizationState();
           mob.configured = true;
           mob.heroIds = Array.isArray(volcanoDraft.heroIds) ? volcanoDraft.heroIds.slice(0, 3) : [];
+          // Nie mehr, als die gewählten Helden führen: Mehr geht auch nicht los
+          Object.assign(volcanoDraft.troops, fitTroops(volcanoDraft.troops, getVolcanoDraftLimit(getVolcanoState(), mob.heroIds)));
           mob.troops = {
             slinger: Math.max(0, Math.floor(Number(volcanoDraft.troops?.slinger || 0))),
             clubman: Math.max(0, Math.floor(Number(volcanoDraft.troops?.clubman || 0))),
@@ -8656,7 +8669,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               SoundFX.play('complete');
               showToast(
                 cas.injuredTotal > 0
-                  ? `🛡 Angriff von „${b.attackerTribeName || 'Fremder Stamm'}“ auf deine Vulkan-Zitadelle abgewehrt! ${cas.injuredTotal} Soldaten wurden verletzt und ins Krankenzelt gebracht.`
+                  ? `🛡 Angriff von „${b.attackerTribeName || 'Fremder Stamm'}“ auf deine Vulkan-Zitadelle abgewehrt! ${fmtInt(cas.injuredTotal)} Soldaten wurden verletzt und ins Krankenzelt gebracht.`
                   : `🛡 Angriff von „${b.attackerTribeName || 'Fremder Stamm'}“ auf deine Vulkan-Zitadelle erfolgreich abgewehrt!`,
                 'ok'
               );
@@ -8761,6 +8774,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               totalTroops,
               assignedTotal: mTotal,
               availableTotal: availableTotal + mTotal,
+              assignableTotal: mTotal,
               assignedHeroes: mHeroNames.length,
               assignedHeroNames: mHeroNames,
               maxHeroes: 3,
@@ -8772,14 +8786,16 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
           const mob = ensureVolcanoMobilizationState();
           const busyHeroes = getDeployedHeroIds();
+          const volcano = getVolcanoState();
           const validHeroes = (mob.heroIds || [])
             .filter((hId) => !busyHeroes.has(hId) && state.heroes && state.heroes[hId] && state.heroes[hId].unlocked)
-            .slice(0, 3);
-          const assignedTroops = {
+            .slice(0, getVolcanoHeroSlots(volcano));
+          const limit = getVolcanoDraftLimit(volcano, validHeroes);
+          const assignedTroops = fitTroops({
             slinger: Math.min(availableTroops.slinger, Math.max(0, mob.troops.slinger || 0)),
             clubman: Math.min(availableTroops.clubman, Math.max(0, mob.troops.clubman || 0)),
             dinorider: Math.min(availableTroops.dinorider, Math.max(0, mob.troops.dinorider || 0))
-          };
+          }, limit);
           const assignedTotal = assignedTroops.slinger + assignedTroops.clubman + assignedTroops.dinorider;
           const assignedHeroNames = validHeroes
             .map((hId) => HEROES_LIST.find((h) => h.id === hId)?.name || hId)
@@ -8797,6 +8813,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             totalTroops,
             assignedTotal,
             availableTotal,
+            assignableTotal: Math.min(availableTotal, limit),
             assignedHeroes: validHeroes.length,
             assignedHeroNames,
             maxHeroes: 3,
@@ -9022,8 +9039,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           SoundFX.play('horn');
           showToast(
             isReinforce
-              ? `🛡 Verstärkung (${validHeroes.length} Helden · ${totalSoldiers} Soldaten · ${fmtNum(powerInfo.total)} KK) marschiert zur Vulkan-Zitadelle!`
-              : `🌋 Sturmtrupp (${validHeroes.length} Helden · ${totalSoldiers} Soldaten · ${fmtNum(powerInfo.total)} KK) greift die Vulkan-Zitadelle an!`,
+              ? `🛡 Verstärkung (${validHeroes.length} Helden · ${fmtInt(totalSoldiers)} Soldaten · ${fmtNum(powerInfo.total)} KK) marschiert zur Vulkan-Zitadelle!`
+              : `🌋 Sturmtrupp (${validHeroes.length} Helden · ${fmtInt(totalSoldiers)} Soldaten · ${fmtNum(powerInfo.total)} KK) greift die Vulkan-Zitadelle an!`,
             'warn'
           );
           saveState();
@@ -9987,7 +10004,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const hl = finishActiveHealing();
             if (hl) {
               SoundFX.play('complete');
-              showToast(`Krankenzelt: ${hl.totalCount} Einheiten vollständig genesen!`, 'ok');
+              showToast(`Krankenzelt: ${fmtInt(hl.totalCount)} Einheiten vollständig genesen!`, 'ok');
               if (openSheet && openSheet.type === 'building') renderSheet();
             }
           }
@@ -11260,10 +11277,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               }
             } else if (id === 'infirmary') {
               const cap = getInfirmaryCapacity(bState.level);
-              metaText = injuredCountTotal > 0 ? `St. ${bState.level} · ${injuredCountTotal}/${cap} verl.` : `St. ${bState.level} · 0/${cap}`;
+              metaText = `St. ${bState.level} · ${injuredCountTotal.toLocaleString('de-DE')}/${cap.toLocaleString('de-DE')}${injuredCountTotal > 0 ? ' verl.' : ''}`;
               metaClass = injuredCountTotal > 0 ? 'is-gold' : canUpgradeNow ? 'can-up' : '';
             } else if (id === 'graveyard') {
-              metaText = fallenCountTotal > 0 ? `St. ${bState.level} · ${fallenCountTotal} Gef.` : `St. ${bState.level} · Ruhig`;
+              metaText = fallenCountTotal > 0 ? `St. ${bState.level} · ${fallenCountTotal.toLocaleString('de-DE')} Gef.` : `St. ${bState.level} · Ruhig`;
               metaClass = fallenCountTotal > 0 ? 'is-gold' : canUpgradeNow ? 'can-up' : '';
             } else if (id === 'marketplace') {
               if (marketClaimReady) {
@@ -11282,7 +11299,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               if (canUpgradeNow) metaClass = 'can-up';
             } else if (def.troopType) {
               const cnt = (state.troops && state.troops[def.troopType]) || 0;
-              metaText = `St. ${bState.level} · ${def.role} (${cnt})`;
+              metaText = `St. ${bState.level} · ${cnt.toLocaleString('de-DE')} Soldaten`;
               if (canUpgradeNow) metaClass = 'can-up';
             } else if (id === 'hut') {
               metaText = `St. ${bState.level} · ${state.pop.total}/${getPopMax()}`;
@@ -12206,7 +12223,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       <div class="hd-star-parts-strip">
                         <div class="hd-star-parts-head">
                           <span>${t('hd.starProgress', { star: (activeState.stars || 1) + 1, part: activeStarTier })}</span>
-                          <span class="mono">★ ${activeEffStars.toFixed(1)}</span>
+                          <span class="mono">★ ${activeEffStars.toFixed(1).replace('.', ',')}</span>
                         </div>
                         <div class="hd-star-parts-track">
                           ${costs
@@ -12227,7 +12244,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     `;
                   })()
                 : activeState.unlocked && isMaxStar
-                  ? `<div class="hd-star-parts-strip is-maxed"><div class="hd-star-parts-head"><span>${t('hd.allStarsMax')}</span><span class="mono">★ 5.0 MAX</span></div></div>`
+                  ? `<div class="hd-star-parts-strip is-maxed"><div class="hd-star-parts-head"><span>${t('hd.allStarsMax')}</span><span class="mono">★ 5,0 MAX</span></div></div>`
                   : '';
 
             let html = `
@@ -12484,7 +12501,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
                 <div class="hd-scroll-body">
                   <div class="hd-gear-rating-line">
-                    <span class="hd-gear-star-score">${t('hd.starsCount', { stars: activeState.unlocked ? activeEffStars.toFixed(1) : '0.0' })}</span>
+                    <span class="hd-gear-star-score">${t('hd.starsCount', { stars: activeState.unlocked ? activeEffStars.toFixed(1).replace('.', ',') : '0,0' })}</span>
                     <span class="hd-gear-power-sub mono">${t('hd.gearPowerSub', { power: fmtNum(heroGearBonus) })}</span>
                   </div>
 
@@ -13226,7 +13243,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
           if (haveDodo < reqDodo) {
             SoundFX.play('error');
-            showToast(`Benötigt ${reqDodo} Dodoeier (${haveDodo}/${reqDodo}) aus dem Event „Riesen-Dodo-Jagd“.`, 'err');
+            showToast(`Benötigt ${reqDodo} Dodo-Runen (${haveDodo}/${reqDodo}) aus dem Allianz-Event „Dodo-Jagd“.`, 'err');
             return;
           }
 
@@ -13378,7 +13395,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
           SoundFX.play('stoke');
           showToast(
-            `Auf Lv. 1 zurückgesetzt! 50% Rückerstattung: +${refund.refundLarge} Urzeit-Amethyst, +${refund.refundSmall} Splitter-Amethyst & +${refund.refundDodo} Dodoeier!`,
+            `Auf Lv. 1 zurückgesetzt! 50% Rückerstattung: +${refund.refundLarge} Urzeit-Amethyst, +${refund.refundSmall} Splitter-Amethyst & +${refund.refundDodo} Dodo-Runen!`,
             'ok'
           );
           saveState();
@@ -15105,7 +15122,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 <span class="bk-tier-roman">${tDef.roman}</span>
                 <span class="bk-tier-main">
                   <strong>${tDef.title}</strong>
-                  <span>${getTroopTierUnitPower(troopType, tDef.tier)} Kampfkraft${status ? ` · ${status}` : ''}</span>
+                  <span>${fmtInt(getTroopTierUnitPower(troopType, tDef.tier))} Kampfkraft${status ? ` · ${status}` : ''}</span>
                 </span>
                 <strong class="bk-tier-count mono">${fmtNum(count)}×</strong>
               </div>
@@ -15535,7 +15552,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 <div class="inf-volcano-triage-copy">
                   <div class="inf-volcano-triage-title">Verletzte aus dem Vulkan-Kampf</div>
                   <div class="inf-volcano-triage-desc">
-                    ${volcanoWaiting === 1 ? '1 Soldat wurde beim Gefecht an der Vulkan-Zitadelle verletzt und wartet auf Behandlung.' : `${volcanoWaiting} Soldaten wurden beim Gefecht an der Vulkan-Zitadelle verletzt und warten auf Behandlung.`}
+                    ${volcanoWaiting === 1 ? '1 Soldat wurde beim Gefecht an der Vulkan-Zitadelle verletzt und wartet auf Behandlung.' : `${fmtInt(volcanoWaiting)} Soldaten wurden beim Gefecht an der Vulkan-Zitadelle verletzt und warten auf Behandlung.`}
                   </div>
                 </div>
               </div>
@@ -15585,7 +15602,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   </div>
                 </div>
                 <button class="btn-primary" data-start-heal="1" ${canAfford(plan.cost) ? '' : 'disabled'}>
-                  ${canAfford(plan.cost) ? `Alle ${plan.total} Einheiten heilen (${fmtDuration(plan.durationSec)})` : 'Ressourcen fehlen'}
+                  ${canAfford(plan.cost) ? `Alle ${fmtInt(plan.total)} Einheiten heilen (${fmtDuration(plan.durationSec)})` : 'Ressourcen fehlen'}
                 </button>
                 <p class="info-line" style="font-size:11.5px; color:var(--text-muted); margin-top:6px;">
                   Tipp: Während die Heilung läuft, verkürzt Kräutermedizin (Fleisch, Fell oder Urzeit-Knochen) den Heilungsprozess sofort um 25 %.
@@ -15622,7 +15639,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             <div class="stat-grid">
               <div class="stat-box">
                 <div class="stat-label">Gefallene Krieger</div>
-                <div class="stat-value mono" style="color:${totalFallen > 0 ? '#f87171' : '#4ade80'};">${totalFallen} Einheiten</div>
+                <div class="stat-value mono" style="color:${totalFallen > 0 ? '#f87171' : '#4ade80'};">${fmtInt(totalFallen)} Einheiten</div>
               </div>
               <div class="stat-box">
                 <div class="stat-label">Schamanen-Totems</div>
@@ -16187,9 +16204,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               <button class="jump-btn" data-goto-worldmap="1">Auf Weltkarte jagen</button>
             </div>
             <div class="filter-row">
-              <button class="filter-chip ${bestiaryFilter === 'all' ? 'active' : ''}" data-bestiary-filter="all">Alle (${DINO_SPECIES.length})</button>
-              <button class="filter-chip ${bestiaryFilter === 'discovered' ? 'active' : ''}" data-bestiary-filter="discovered">Entdeckt (${discoveredCount})</button>
-              <button class="filter-chip ${bestiaryFilter === 'hunted' ? 'active' : ''}" data-bestiary-filter="hunted">Erjagt (${huntedSpeciesCount})</button>
+              <button class="filter-btn ${bestiaryFilter === 'all' ? 'active' : ''}" data-bestiary-filter="all">Alle (${DINO_SPECIES.length})</button>
+              <button class="filter-btn ${bestiaryFilter === 'discovered' ? 'active' : ''}" data-bestiary-filter="discovered">Entdeckt (${discoveredCount})</button>
+              <button class="filter-btn ${bestiaryFilter === 'hunted' ? 'active' : ''}" data-bestiary-filter="hunted">Erjagt (${huntedSpeciesCount})</button>
             </div>
             <div class="card-list">
           `;
@@ -16288,7 +16305,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       .map(
                         (lt) => `
                         <div class="bestiary-loot-row">
-                          <span style="color:var(--text-primary); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${lt.label} (${lt.min === lt.max ? lt.min : `${lt.min}–${lt.max}`})</span>
+                          <span style="color:var(--text-primary); font-weight:600;">${lt.label} (${lt.min === lt.max ? lt.min : `${lt.min}–${lt.max}`})</span>
                           <span class="mono" style="color:${lt.chancePct >= 80 ? '#4ade80' : lt.chancePct >= 40 ? '#fbbf24' : '#f472b6'}; font-weight:700;">${lt.chancePct}%</span>
                         </div>
                       `
@@ -17353,7 +17370,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       Stufe ${reqUnitTier} · Kat. ${reqTierDef.roman} (${reqTierDef.title})
                     </strong>
                     <span class="mono wm-nip-power-req">
-                      Empf. ab ${reqUnitCount} Einheiten · KK ${fmtNum(reqCombatPower)}
+                      Empf. ab ${fmtInt(reqUnitCount)} Einheiten · KK ${fmtNum(reqCombatPower)}
                     </span>
                   </div>
                   <div class="wm-nip-player-tier mono">
@@ -17891,7 +17908,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               <div id="wmPreviewAvatar" style="width:64px;height:64px;border-radius:12px;overflow:hidden;background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.5);display:grid;place-items:center;font-size:28px;font-weight:800;color:#fde68a;flex:none;">${escapeHtmlMp(name.slice(0, 1).toUpperCase())}</div>
               <div><h3 style="margin:0 0 2px;">${escapeHtmlMp(name)}</h3><div style="font-size:12px;color:var(--text-secondary);">${t('char.world.cardLevel', { lvl: Number(pl.bonfireLevel) || 1 })}</div></div>
             </div>
-            <div class="stat-box"><div class="stat-label">${t('char.world.cardPower')}</div><div class="mono" style="font-size:16px;color:var(--text-primary);">${Math.max(0, Math.floor(Number(pl.power) || 0)).toLocaleString()}</div></div>
+            <div class="stat-box"><div class="stat-label">${t('char.world.cardPower')}</div><div class="mono" style="font-size:16px;color:var(--text-primary);">${Math.max(0, Math.floor(Number(pl.power) || 0)).toLocaleString('de-DE')}</div></div>
             <div class="stat-box"><div class="stat-label">${t('char.world.cardAlliance')}</div><div style="font-size:14px;color:var(--text-primary);">${aliLine}</div></div>
             <button class="btn-primary" id="btnCloseCenterModal">${t('char.world.back')}</button>`
           );
@@ -18294,6 +18311,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         function renderWorldMap() {
+          if (tapGuard.hold('worldmap', renderWorldMap)) return;
           const now = gameNow();
           const { vp, vw, vh } = getWorldViewportSize();
           if (!vp) return;
@@ -18822,7 +18840,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                           <span style="color:#fecaca;">${m.scout ? '🔍 Spähtrupp' : '⚔ Angriff'}: ${escapeHtmlMp(m.targetName || 'Siedlung')} [${m.targetTileX}, ${m.targetTileY}]</span>
                           <span class="mono">${fmtClock(rem)}</span>
                         </div>
-                        <div class="wm-march-phase">${m.phase !== 'marching_out' ? 'Rückmarsch zur Siedlung' : m.scout ? 'Hinmarsch' : `Hinmarsch (${soldiers} Soldaten)`}</div>
+                        <div class="wm-march-phase">${m.phase !== 'marching_out' ? 'Rückmarsch zur Siedlung' : m.scout ? 'Hinmarsch' : `Hinmarsch (${fmtInt(soldiers)} Soldaten)`}</div>
                       </div>
                     </div>`;
                 }
@@ -18841,10 +18859,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   const hCnt = (m.heroes || []).length;
                   const phaseText =
                     m.phase === 'marching_out'
-                      ? `${m.isReinforce ? 'Verstärkung' : 'Sturmangriff'} (${hCnt} Helden · ${soldCnt} Soldaten)`
+                      ? `${m.isReinforce ? 'Verstärkung' : 'Sturmangriff'} (${hCnt} Helden · ${fmtInt(soldCnt)} Soldaten)`
                       : m.phase === 'attacking'
                       ? 'Gefecht um die Vulkan-Zitadelle...'
-                      : `Rückmarsch (${hCnt} Helden · ${soldCnt} Soldaten)`;
+                      : `Rückmarsch (${hCnt} Helden · ${fmtInt(soldCnt)} Soldaten)`;
                   return `
                     <div class="wm-march-card is-volcano" data-wm-focus-volcano="1">
                       <div class="wm-march-meta">
@@ -18871,12 +18889,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   const boosts = m.serverHunt && (m.phase === 'marching_out' || m.phase === 'marching_back') ? renderBoostButtons(m.id) : '';
                   const phaseText =
                     m.phase === 'marching_out'
-                      ? `Jagd-Hinmarsch (${hCnt} Helden · ${soldCnt} Soldaten)`
+                      ? `Jagd-Hinmarsch (${hCnt} Helden · ${fmtInt(soldCnt)} Soldaten)`
                       : m.outcome && m.outcome.victory
                       ? `Rückmarsch mit Beute (Sieg!)`
                       : m.outcome
                       ? `Rückzug zur Siedlung`
-                      : `Rückmarsch (${hCnt} Helden · ${soldCnt} Soldaten)`;
+                      : `Rückmarsch (${hCnt} Helden · ${fmtInt(soldCnt)} Soldaten)`;
                   const focusAttr =
                     m.phase === 'marching_back' || m.targetCoordsLocked
                       ? `data-wm-focus-coords="${m.targetX}|${m.targetY}"`
@@ -18911,7 +18929,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     m.phase === 'marching_out'
                       ? m.action === 'scout'
                         ? 'Späher auf dem Hinweg'
-                        : `Hinmarsch (${soldCnt} Soldaten · KK ${fmtNum(m.squadPower || 0)})`
+                        : `Hinmarsch (${fmtInt(soldCnt)} Soldaten · KK ${fmtNum(m.squadPower || 0)})`
                       : m.outcome && m.outcome.victory && m.action === 'attack'
                       ? `Rückmarsch mit Beute (Sieg!)`
                       : `Rückmarsch zur Siedlung`;
@@ -18960,7 +18978,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 const soldCnt = (m.troops?.slinger || 0) + (m.troops?.clubman || 0) + (m.troops?.dinorider || 0);
                 const squadLabel =
                   hCnt > 0 || soldCnt > 0
-                    ? `${hCnt} Helden · ${soldCnt} Soldaten`
+                    ? `${hCnt} Helden · ${fmtInt(soldCnt)} Soldaten`
                     : `${m.workers || 1} Sammler`;
                 const phaseText =
                   m.phase === 'marching_out'
@@ -19501,7 +19519,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <span>🏗️ ${escapeHtmlMp(c.label)}</span>
                   ${clock}
                 </div>
-                <div class="wm-march-phase">${phaseText} (${hCnt} Helden · ${soldiers} Soldaten)</div>
+                <div class="wm-march-phase">${phaseText} (${hCnt} Helden · ${fmtInt(soldiers)} Soldaten)</div>
               </div>
               ${c.target ? `<button class="wm-recall-btn" data-con-recall="${escapeHtmlMp(c.target)}">Zurück</button>` : `<span class="mono" style="font-size:11px; color:var(--state-ok); font-weight:700;">Heimweg</span>`}
             </div>`;
@@ -19742,8 +19760,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             <div class="stat-box" style="display:flex; flex-direction:column; gap:4px;">
               <span>Besatzer: <strong data-no-i18n>${nest.holderTribeName ? escapeHtmlMp(nest.holderTribeName) : '-'}</strong></span>
               <span>Kampfkraft der Besatzung: ${fmtNum(nest.garrisonPower)}</span>
-              ${nest.holderUid ? `<span>Besatzung: ${soldiers} von ${nest.garrisonCapacity} Soldaten</span>` : '<span>Neutrale Wächter</span>'}
-              ${own ? `<span>Deine Besatzung: ${(own.troops.slinger || 0) + (own.troops.clubman || 0) + (own.troops.dinorider || 0)} Soldaten</span>` : ''}
+              ${nest.holderUid ? `<span>Besatzung: ${fmtInt(soldiers)} von ${fmtInt(nest.garrisonCapacity)} Soldaten</span>` : '<span>Neutrale Wächter</span>'}
+              ${own ? `<span>Deine Besatzung: ${fmtInt((own.troops.slinger || 0) + (own.troops.clubman || 0) + (own.troops.dinorider || 0))} Soldaten</span>` : ''}
             </div>
             <p style="font-size:11.5px; color:var(--text-secondary); margin:8px 0;">Ein Nest in fremder Hand schickt alle 30 Sekunden einen Dinoschwarm auf den Vulkan.</p>
             ${
@@ -20523,7 +20541,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               <div>
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
                   <p class="sheet-section-title" style="margin:0;">Soldaten für den Sturmangriff</p>
-                  <span class="march-limit mono" style="font-size:11px;">Marschgröße: ${totalSelectedSoldiers} von ${getVolcanoDraftLimit(v, volcanoDraft.heroIds)} Soldaten</span>
+                  <span class="march-limit mono" style="font-size:11px;">Marschgröße: ${fmtInt(totalSelectedSoldiers)} von ${fmtInt(getVolcanoDraftLimit(v, volcanoDraft.heroIds))} Soldaten</span>
                   <div style="display:inline-flex; gap:5px;">
                     <button class="hunt-mini-btn" data-volcano-fill-all="1">Alle</button>
                     <button class="hunt-mini-btn" data-volcano-clear="1">0</button>
@@ -20544,7 +20562,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                         <div class="hunt-troop-row">
                           <div>
                             <div style="font-size:12px; font-weight:700; color:var(--text-primary);">${td.name} <span style="font-size:9.5px; font-weight:600; color:#fbbf24;">(${unitHint})</span></div>
-                            <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">Gewählt: ${chosen} / ${avail} frei</div>
+                            <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">Gewählt: ${fmtInt(chosen)} / ${fmtInt(avail)} frei</div>
                           </div>
                           <div class="hunt-troop-controls">
                             <button class="hunt-mini-btn" data-volcano-troop-delta="${tk}|-10" ${chosen <= 0 ? 'disabled' : ''}>-10</button>
@@ -20723,7 +20741,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               <div class="hunt-troop-row">
                 <div>
                   <div style="font-size:12px; font-weight:700; color:var(--text-primary);">${td.name} <span style="font-size:10.5px; color:var(--text-muted);">(${td.role})</span></div>
-                  <div class="mono" style="font-size:10.5px; color:${avail > 0 ? '#fca5a5' : 'var(--text-muted)'};">Gewählt: ${chosen} / ${avail} gefallen</div>
+                  <div class="mono" style="font-size:10.5px; color:${avail > 0 ? '#fca5a5' : 'var(--text-muted)'};">Gewählt: ${fmtInt(chosen)} / ${fmtInt(avail)} gefallen</div>
                 </div>
                 <div class="hunt-troop-controls">
                   <button class="hunt-mini-btn" data-totem-delta="${key}|-5" ${chosen <= 0 ? 'disabled' : ''}>-5</button>
@@ -20743,7 +20761,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               </div>
               <div class="stat-box">
                 <div class="stat-label">Gefallene (Friedhof St. ${status.graveyardLevel})</div>
-                <div class="stat-value mono" style="color:${status.totalFallen > 0 ? '#f87171' : '#4ade80'};">${status.totalFallen} Einheiten</div>
+                <div class="stat-value mono" style="color:${status.totalFallen > 0 ? '#f87171' : '#4ade80'};">${fmtInt(status.totalFallen)} Einheiten</div>
               </div>
             </div>
             <div>
@@ -20796,6 +20814,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         function renderSheet() {
+          if (tapGuard.hold('sheet', renderSheet)) return;
           if (!openSheet || !document.getElementById('sheetTitle') || !document.getElementById('sheetBody')) return;
           if (openSheet.type === 'building') {
             renderBuildingSheet(openSheet.id, openSheet.subTab || 'building');
@@ -20885,13 +20904,13 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             </div>
             <div>
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
-                <p class="sheet-section-title" style="margin:0;">Ausgebildete Soldaten (${totalSelectedSoldiers} gewählt)</p>
+                <p class="sheet-section-title" style="margin:0;">Ausgebildete Soldaten (${fmtInt(totalSelectedSoldiers)} gewählt)</p>
                 <div style="display:inline-flex; gap:5px;">
                   <button class="hunt-mini-btn" data-hunt-fill-all="1" ${totalAvailSoldiers <= 0 ? 'disabled' : ''}>Alle</button>
                   <button class="hunt-mini-btn" data-hunt-clear="1" ${totalSelectedSoldiers <= 0 ? 'disabled' : ''}>0</button>
                 </div>
               </div>
-              <p class="sheet-desc march-limit" style="margin:0 0 6px;">Marschgröße: ${totalSelectedSoldiers} von ${getDraftMarchLimit(huntDraft.heroIds)} Soldaten</p>
+              <p class="sheet-desc march-limit" style="margin:0 0 6px;">Marschgröße: ${fmtInt(totalSelectedSoldiers)} von ${fmtInt(getDraftMarchLimit(huntDraft.heroIds))} Soldaten</p>
               <div class="hunt-troop-list">
                 ${Object.values(TROOP_DEFS)
                   .map((td) => {
@@ -20901,7 +20920,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       <div class="hunt-troop-row">
                         <div>
                           <div style="font-size:12px; font-weight:700; color:var(--text-primary);">${td.name} <span style="font-size:10.5px; color:var(--text-muted);">(${td.role})</span></div>
-                          <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">Gewählt: ${chosen} / ${avail} frei · ${getTroopAveragePower(td.id)} KK</div>
+                          <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">Gewählt: ${fmtInt(chosen)} / ${fmtInt(avail)} frei · ${fmtInt(getTroopAveragePower(td.id))} KK</div>
                         </div>
                         <div class="hunt-troop-controls">
                           <button class="hunt-mini-btn" data-hunt-troop-delta="${td.id}|-5" ${chosen <= 0 ? 'disabled' : ''}>-5</button>
@@ -21183,7 +21202,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <button class="hunt-mini-btn" data-gather-clear="1" ${totalSelectedSoldiers <= 0 ? 'disabled' : ''}>0</button>
                 </div>
               </div>
-              <p class="sheet-desc march-limit" style="margin:0 0 6px;">Marschgröße: ${totalSelectedSoldiers} von ${getDraftMarchLimit(gatherDraft.heroIds)} Soldaten</p>
+              <p class="sheet-desc march-limit" style="margin:0 0 6px;">Marschgröße: ${fmtInt(totalSelectedSoldiers)} von ${fmtInt(getDraftMarchLimit(gatherDraft.heroIds))} Soldaten</p>
             <div class="hunt-troop-list">
                 ${Object.values(TROOP_DEFS)
                   .map((td) => {
@@ -21193,7 +21212,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       <div class="hunt-troop-row">
                         <div>
                           <div style="font-size:12px; font-weight:700; color:var(--text-primary);">${td.name} <span style="font-size:10.5px; color:var(--text-muted);">(${td.role})</span></div>
-                          <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">Gewählt: ${chosen} / ${avail} frei · ${getTroopAveragePower(td.id)} KK</div>
+                          <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">Gewählt: ${fmtInt(chosen)} / ${fmtInt(avail)} frei · ${fmtInt(getTroopAveragePower(td.id))} KK</div>
                         </div>
                         <div class="hunt-troop-controls">
                           <button class="hunt-mini-btn" data-gather-troop-delta="${td.id}|-5" ${chosen <= 0 ? 'disabled' : ''}>-5</button>
@@ -21275,7 +21294,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <span class="mono">KK ${fmtNum(enemyOcc.squadPower || 50)}</span>
                 </div>
                 <div class="gather-pvp-banner-sub">
-                  Trupp vor Ort: <strong>${enemyHeroes} Helden · ${enemySoldiers} Soldaten</strong> · Sammelt noch <span class="mono">${fmtClock(remOccSec)}</span>.<br/>
+                  Trupp vor Ort: <strong>${enemyHeroes} Helden · ${fmtInt(enemySoldiers)} Soldaten</strong> · Sammelt noch <span class="mono">${fmtClock(remOccSec)}</span>.<br/>
                   Schicke bis zu 3 Helden + Soldaten hinein, um den Spieler anzugreifen — bist du stärker (mit etwas Kampfglück), vertreibst du ihn und übernimmst die Sammelstelle!
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; margin-top:2px;">
@@ -21322,7 +21341,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     Stufe ${reqUnitTier} · Kat. ${reqTierDef.roman} (${reqTierDef.title})
                   </strong>
                   <span class="mono" style="font-size:10.5px; color:var(--text-secondary);">
-                    Empf.: ab ${reqUnitCount} Einheiten (KK ${fmtNum(reqCombatPower)}) · Dein Stand: St. ${highestOwnedTier} (Kat. ${playerTierDef.roman}, ${qualifiedUnitsOwned}× St.${reqUnitTier}+)
+                    Empf.: ab ${fmtInt(reqUnitCount)} Einheiten (KK ${fmtNum(reqCombatPower)}) · Dein Stand: St. ${highestOwnedTier} (Kat. ${playerTierDef.roman}, ${qualifiedUnitsOwned}× St.${reqUnitTier}+)
                   </span>
                   <span style="font-size:10.5px; color:var(--text-secondary);">Soldaten ab Stufe ${reqUnitTier} bringen bis zu +${gatherTierBonusPct(reqUnitTier)} % mehr heim.</span>
                 </div>
@@ -21370,7 +21389,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 <div class="queue-title"><span>${phaseLabel}</span><span class="mono">${fmtClock(rem)}</span></div>
                 <div class="prog-bar"><div class="prog-fill" style="width:${pct.toFixed(1)}%"></div></div>
                 <div style="margin-top:6px; font-size:11px; color:var(--text-secondary);">
-                  Trupp: ${mHeroNames.length ? mHeroNames.join(', ') : `${march.workers || 0} Dorfbewohner`} · ${mSoldCnt} Soldaten · <strong class="mono">KK ${fmtNum(march.squadPower || 0)}</strong>
+                  Trupp: ${mHeroNames.length ? mHeroNames.join(', ') : `${march.workers || 0} Dorfbewohner`} · ${fmtInt(mSoldCnt)} Soldaten · <strong class="mono">KK ${fmtNum(march.squadPower || 0)}</strong>
                 </div>
               </div>
             `;
@@ -21389,7 +21408,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <div class="mono" style="font-size:13px; font-weight:700; color:var(--text-primary);">KK ${fmtNum(squadInfo.total)}${squadInfo.pvpBonusPct > 0 ? ` <span style="font-size:10px; color:#86efac;">(PvP-Skills +${squadInfo.pvpBonusPct}%)</span>` : ''}</div>
                 </div>
                 <span style="font-size:11px; font-weight:700; color:${usingCombatSquad ? '#4ade80' : '#fbbf24'}; text-align:right;">
-                  ${usingCombatSquad ? `${selectedHeroCount} Helden · ${totalSelectedSoldiers} Soldaten` : 'Kein Trupp gewählt'}
+                  ${usingCombatSquad ? `${selectedHeroCount} Helden · ${fmtInt(totalSelectedSoldiers)} Soldaten` : 'Kein Trupp gewählt'}
                 </span>
               </div>
               <div class="req-list">
@@ -21718,7 +21737,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               stat1Label = 'Gefallene Einheiten';
               stat1Val = `${getTotalFallenTroops()} auf dem Friedhof`;
               stat2Label = 'Wiedererweckung / Totem';
-              stat2Val = `Bis zu ${getGraveyardRevivePerTotem(bState.level)} Einheiten`;
+              stat2Val = `Bis zu ${fmtInt(getGraveyardRevivePerTotem(bState.level))} Einheiten`;
             } else if (buildingId === 'marketplace') {
               const marketReady = isMarketStaminaClaimReady(state, now);
               const resetInfo = getNextMarketResetInfo(now);
@@ -22032,6 +22051,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         function renderAll() {
+          if (tapGuard.hold('all', renderAll)) return;
           if (!isShellMounted()) return;
           // Fenster und Dorfansicht beim Anzeigen in die Spielsprache übersetzen.
           watchTranslation();
@@ -22190,7 +22210,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (!opts || !opts.keepSpeedupModal) {
             activeSpeedupModal = null;
           }
+          const before = content.querySelector('h3')?.textContent;
           content.innerHTML = html;
+          // Ein neues Fenster beginnt oben; dasselbe Fenster behält beim Neuzeichnen seinen Rollstand
+          if (!backdrop.classList.contains('open') || content.querySelector('h3')?.textContent !== before) content.scrollTop = 0;
           backdrop.classList.add('open');
         }
 
@@ -22428,7 +22451,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   </div>
                   <div class="battle-log-squad-line">
                     <span>Helden: ${heroNames || 'Keine'}</span>
-                    <span class="mono">${soldCnt} Soldaten · Macht ${fmtNum(m.squadPower || 0)}</span>
+                    <span class="mono">${fmtInt(soldCnt)} Soldaten · Macht ${fmtNum(m.squadPower || 0)}</span>
                   </div>
                 </div>
               `;
@@ -22490,7 +22513,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 </div>
                 <div class="battle-log-squad-line">
                   <span>Helden: ${heroNames}</span>
-                  <span class="mono">${b.totalSent} Soldaten${b.lostTotal > 0 ? ` (−${b.lostTotal})` : ' (0 Verluste)'}</span>
+                  <span class="mono">${fmtInt(b.totalSent)} Soldaten${b.lostTotal > 0 ? ` (−${fmtInt(b.lostTotal)})` : ' (0 Verluste)'}</span>
                 </div>
                 <div class="battle-log-loot-line">
                   ${
@@ -22614,8 +22637,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const lootParts = formatBattleLootSummary(battle);
           const lossText =
             battle.lostTotal > 0
-              ? `${t('battle.casualtiesTitle', undefined, 'Truppenverluste')}: ${battle.lostTotal} / ${battle.totalSent}`
-              : t('battle.casualtyAllSafe', { total: battle.totalSent }, `Verlustfrei (${battle.totalSent}/${battle.totalSent} Soldaten unverletzt)`);
+              ? `${t('battle.casualtiesTitle', undefined, 'Truppenverluste')}: ${fmtInt(battle.lostTotal)} / ${fmtInt(battle.totalSent)}`
+              : t('battle.casualtyAllSafe', { total: fmtInt(battle.totalSent) }, `Verlustfrei (${fmtInt(battle.totalSent)}/${fmtInt(battle.totalSent)} Soldaten unverletzt)`);
           return `
             <div class="battle-result-card ${battle.victory ? 'victory' : 'defeat'}">
               <div class="battle-result-title">
@@ -22832,7 +22855,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 <div class="battle-hero-token" data-battle-hero-id="squad">
                   <div class="battle-hero-label">
                     <div class="battle-hero-name">Stammes-Trupp</div>
-                    <div class="battle-hero-role">${battle.totalSent} Soldaten</div>
+                    <div class="battle-hero-role">${fmtInt(battle.totalSent)} Soldaten</div>
                   </div>
                 </div>
               `;
@@ -22867,7 +22890,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 <div class="battle-stage-grid">
                   <div class="battle-side">
                     <div class="battle-hero-stack">${heroTokensHtml}</div>
-                    <div class="battle-troop-footnote">${troopsNote.join(' · ') || `${battle.totalSent} Soldaten`}</div>
+                    <div class="battle-troop-footnote">${troopsNote.join(' · ') || `${fmtInt(battle.totalSent)} Soldaten`}</div>
                   </div>
                   <div class="battle-vs-center">
                     <span class="battle-vs-mark">VS</span>
@@ -23116,7 +23139,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 }
                 const rw = DAILY_LOGIN_REWARDS.find((r) => r.day === resp.dailyReward.day) || DAILY_LOGIN_REWARDS[0];
                 const names = rw.packages.map((pkg) => pkg.shortLabel);
-                const summaryText = `+${rw.sapphires} Saphire & ${names.join(', ')}`;
+                const summaryText = `+${fmtInt(rw.sapphires)} Saphire & ${names.join(', ')}`;
                 SoundFX.play('complete');
                 renderHUD();
                 if (activeTab === 'inventory') renderInventoryTab();
@@ -23149,7 +23172,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           renderHUD();
           if (activeTab === 'inventory') renderInventoryTab();
 
-          const summaryText = `+${reward.sapphires} Saphire & ${pkgNames.join(', ')}`;
+          const summaryText = `+${fmtInt(reward.sapphires)} Saphire & ${pkgNames.join(', ')}`;
           pushVillageNotice('build', `Tagesbelohnung Tag ${reward.day}`, summaryText);
           showToast(`Tag ${reward.day} abgeholt: ${summaryText}!`, 'ok');
 
@@ -23165,6 +23188,19 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               <polyline points="3,9 21,9" stroke="#e0f2fe" stroke-width="1.3"/>
             </svg>
           `;
+        }
+
+        /** Fenster beim Betreten der Siedlung, eins nach dem anderen: Willkommenskarten, Tagesbelohnung, Bericht der Abwesenheit. */
+        function openStartWindows(report) {
+          if (isWelcomeDue(state.buildings.bonfire.level)) {
+            setTimeout(() => openStartWindows(report), 400);
+            return;
+          }
+          if (canClaimDailyLogin()) {
+            openDailyLoginModal({ onAfterClose: report ? () => showOfflineReport(report) : null });
+          } else if (report) {
+            showOfflineReport(report);
+          }
         }
 
         function openDailyLoginModal(options = {}) {
@@ -23231,7 +23267,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 </div>
                 <div class="dl-sapphire-pill mono">
                   ${renderSapphireSvg(15)}
-                  <span>+${r.sapphires} Saphire</span>
+                  <span>+${fmtInt(r.sapphires)} Saphire</span>
                 </div>
                 <div class="dl-pkg-list">
                   ${pkgsHtml}
@@ -23267,7 +23303,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 </div>
                 <div class="dl-balance-pill mono">
                   ${renderSapphireSvg(14)}
-                  <span>${Math.floor(state.sapphires || 0)} Saphire</span>
+                  <span>${fmtInt(Math.floor(state.sapphires || 0))} Saphire</span>
                 </div>
               </div>
 
@@ -23281,7 +23317,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <span class="mono">${claimable ? 'Bereit zum Abholen' : 'Heute bereits abgeholt ✓'}</span>
                 </div>
                 <div class="dl-today-desc">
-                  <strong>+${todayReward.sapphires} Saphire</strong> sowie <span>${escapeHtmlMp(todayPackagesDetail)}</span> (im Rucksack einlösbar).
+                  <strong>+${fmtInt(todayReward.sapphires)} Saphire</strong> sowie <span>${escapeHtmlMp(todayPackagesDetail)}</span> (im Rucksack einlösbar).
                 </div>
               </div>
 
@@ -23290,7 +23326,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   claimable
                     ? `<button class="btn-primary dl-claim-btn" id="btnClaimDailyLogin">
                         ${renderSapphireSvg(16)}
-                        <span>Belohnung abholen (+${todayReward.sapphires} Saphire &amp; Pakete)</span>
+                        <span>Belohnung abholen (+${fmtInt(todayReward.sapphires)} Saphire &amp; Pakete)</span>
                       </button>`
                     : `<div class="btn-row">
                         <button class="btn-secondary" id="btnDailyLoginToBag">Rucksack öffnen</button>
@@ -23540,7 +23576,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     ${renderSapphireSvg(14)}
                     <span>${curSapphires.toLocaleString('de-DE')}</span>
                   </div>
-                  <button class="sheet-close" id="btnCloseCenterModal" aria-label="${escapeHtmlMp(t('common.close'))}">✕</button>
+                  <button type="button" class="close-btn" id="btnCloseCenterModal" aria-label="${escapeHtmlMp(t('common.close'))}">✕</button>
                 </div>
               </div>
 
@@ -23863,7 +23899,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     ${renderSapphireSvg(14)}
                     <span>${curSapphires.toLocaleString('de-DE')}</span>
                   </div>
-                  <button class="sheet-close" id="btnCloseCenterModal" aria-label="${escapeHtmlMp(t('common.close'))}">✕</button>
+                  <button type="button" class="close-btn" id="btnCloseCenterModal" aria-label="${escapeHtmlMp(t('common.close'))}">✕</button>
                 </div>
               </div>
 
@@ -25108,7 +25144,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             if (!worldCam.dragging || e.pointerId !== worldCam.pointerId) return;
             const dx = e.clientX - worldCam.startX;
             const dy = e.clientY - worldCam.startY;
-            if (!worldCam.moved && Math.hypot(dx, dy) > 6) {
+            if (!worldCam.moved && isDrag(dx, dy, e.pointerType)) {
               worldCam.moved = true;
               wmViewport.classList.add('dragging');
               try {
@@ -25212,6 +25248,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               !e.target.closest('.wm-ali-build-bar')
             ) {
               // Direktes Antippen auf ein 3D-Modell (Siedlung, Sammelstelle, Dino oder Allianz-Struktur) per Raycast
+              tapGuard.done();
               const rect = wmViewport.getBoundingClientRect();
               const pick = isWorldMap3DReady()
                 ? window.WorldMap3D.pickEntityAt(e.clientX - rect.left, e.clientY - rect.top)
@@ -27625,6 +27662,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (!mount || !nodes || !window.Village3D) return;
           window.Village3D.init(mount, nodes, {
             onSelectBuilding: (id) => {
+              tapGuard.done();
               SoundFX.play('tap');
               selectBuilding(id);
             }
@@ -27713,17 +27751,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
           // Beim ersten Spielstart des Tages automatisch das tägliche Login-Belohnungsfenster öffnen
           document.getElementById('btnStartGame')?.addEventListener('click', () => {
-            setTimeout(() => {
-              const pendingReport = offlineReport;
-              offlineReport = null;
-              if (canClaimDailyLogin()) {
-                openDailyLoginModal({
-                  onAfterClose: pendingReport ? () => showOfflineReport(pendingReport) : null
-                });
-              } else if (pendingReport) {
-                showOfflineReport(pendingReport);
-              }
-            }, 220);
+            const pendingReport = offlineReport;
+            offlineReport = null;
+            setTimeout(() => openStartWindows(pendingReport), 220);
           });
         }
 
@@ -28049,7 +28079,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
       bonfireLevel: Math.max(0, Math.floor(Number(state?.buildings?.bonfire?.level ?? 0))),
       power: typeof computeVillagePowerMp === "function" ? computeVillagePowerMp() : 100,
       activeTab: typeof activeTab === "string" ? activeTab : "village",
-      started: Boolean(state?.started),
+      started: Boolean(state?.started) && !isOnTitleScreen(),
       ember: Math.round(Number(state?.ember || 0)),
       sapphires: getSapphireBalance(),
       resources: {

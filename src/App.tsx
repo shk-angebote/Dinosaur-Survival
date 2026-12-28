@@ -96,6 +96,7 @@ function isSameMobilization(
     a.marchPhase === b.marchPhase &&
     a.assignedTotal === b.assignedTotal &&
     a.availableTotal === b.availableTotal &&
+    a.assignableTotal === b.assignableTotal &&
     a.assignedHeroes === b.assignedHeroes &&
     a.maxHeroes === b.maxHeroes &&
     a.squadPower === b.squadPower &&
@@ -546,7 +547,7 @@ export default function App() {
         onOpenSpeedup={handleOpenSpeedupModal}
         onOpenSecondQueueUnlock={handleOpenSecondQueueModal}
       />
-      <WelcomeCards visible={started && (leftDrawerQueues?.bonfireLevel ?? 0) === 0 && leftDrawerQueues?.mission?.id === 'bonfire_1'} />
+      <WelcomeCards started={started} bonfireLevel={leftDrawerQueues?.bonfireLevel} />
       <MissionBar
         visible={started && activeTab === 'village'}
         mission={leftDrawerQueues?.mission}

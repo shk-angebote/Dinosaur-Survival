@@ -38,7 +38,7 @@ export function AllianceLevelCard({ ep }: { ep: number | undefined }) {
   const p = allianceLevelProgress(total);
   const now = bonusLines(allianceLevelBonuses(p.level), t);
   const next = p.level < ALLIANCE_MAX_LEVEL ? bonusLines(nextStepBonuses(p.level), t) : [];
-  const num = (n: number) => n.toLocaleString();
+  const num = (n: number) => n.toLocaleString('de-DE');
   const pct = Math.round(p.ratio * 100);
 
   return (

@@ -725,7 +725,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                           : 'border-stone-800 bg-[#130e0b] text-stone-400 hover:bg-[#1d1510] hover:text-stone-200'
                       }`}
                     >
-                      <span className="truncate">{tab.label}</span>
+                      <span>{tab.label}</span>
                       {tab.badge > 0 && (
                         <span className="mono absolute -right-1 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full border border-[#140f0c] bg-red-600 px-1 text-[10px] font-black leading-none text-white shadow tabular-nums">
                           {tab.badge > 99 ? '99+' : tab.badge}
@@ -1028,7 +1028,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                                     key={item.id}
                                     className="flex items-center justify-between gap-2 rounded-lg bg-[#120d0a] px-3 py-2 text-xs"
                                   >
-                                    <span className="truncate text-stone-300">{tm(item.label)}</span>
+                                    <span className="text-stone-300">{tm(item.label)}</span>
                                     <span className="mono shrink-0 font-bold text-emerald-300 tabular-nums">
                                       ×{formatDeNum(item.quantity)}
                                     </span>

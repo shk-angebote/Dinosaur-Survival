@@ -72,7 +72,7 @@ Anmeldung fehlgeschlagen: 5
 Abgebrochen oder Popup blockiert.
 Abgemeldet. Du spielst als Gast weiter.
 Spielstand auf dem Spielserver gesichert.
-Synchronisiert (5 Stämme aktiv).
+Synchronisiert (aktive Stämme: 5).
 Diagnose: 5
 --- Log (5) ---
 Kopiert

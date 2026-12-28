@@ -221,7 +221,7 @@ export const MailboxScoutReportView: React.FC<MailboxScoutReportViewProps> = ({
                           className="flex items-center justify-between rounded-lg border border-amber-500/25 bg-[#140f0c] px-2.5 py-2 text-xs"
                         >
                           <div className="min-w-0">
-                            <div className="truncate font-bold text-amber-100">{hMeta.name}</div>
+                            <div className="font-bold text-amber-100">{hMeta.name}</div>
                             <div className="text-[11px] text-stone-400">{hMeta.role}</div>
                           </div>
                           <span className="mono shrink-0 rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-bold text-amber-300">

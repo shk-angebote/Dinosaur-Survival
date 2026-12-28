@@ -81,8 +81,8 @@ export const ConstructionCard: React.FC<Props> = ({ myAlliance, canCancel, getTr
           <div style={{ width: `${progressPct(view)}%`, height: '100%', background: '#4ade80' }} />
         </div>
         <p className="alidash-struct-desc">
-          {progressPct(view)} % · {tm('noch')} {fmtTime(remainingMs(view, now, c.speed || 1))} · {tm('Soldaten vor Ort')}: {soldierCount(inside).toLocaleString()} / {soldierCount(all).toLocaleString()}
-          {c.capacity != null ? ` (${tm('Höchstzahl')} ${c.capacity.toLocaleString()})` : ''}
+          {progressPct(view)} % · {tm('noch')} {fmtTime(remainingMs(view, now, c.speed || 1))} · {tm('Soldaten vor Ort')}: {soldierCount(inside).toLocaleString('de-DE')} / {soldierCount(all).toLocaleString('de-DE')}
+          {c.capacity != null ? ` (${tm('Höchstzahl')} ${c.capacity.toLocaleString('de-DE')})` : ''}
         </p>
         {c.builders.length > 0 && (
           <div className="alidash-totem-list">
@@ -91,7 +91,7 @@ export const ConstructionCard: React.FC<Props> = ({ myAlliance, canCancel, getTr
                 <div className="alidash-totem-info">
                   <strong>{b.name}</strong>
                   <span className="mono">
-                    {soldierCount(b.troops).toLocaleString()} · {b.arriveAt <= now ? tm('arbeitet') : `${tm('unterwegs')} ${fmtTime(b.arriveAt - now)}`}
+                    {soldierCount(b.troops).toLocaleString('de-DE')} · {b.arriveAt <= now ? tm('arbeitet') : `${tm('unterwegs')} ${fmtTime(b.arriveAt - now)}`}
                   </span>
                 </div>
               </div>
@@ -102,7 +102,7 @@ export const ConstructionCard: React.FC<Props> = ({ myAlliance, canCancel, getTr
           <div className="alidash-donate-row" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end' }}>
             {UNITS.map((u) => (
               <label key={u.key} style={{ display: 'flex', flexDirection: 'column', fontSize: 12 }}>
-                {tm(u.label)} ({(available[u.key] || 0).toLocaleString()})
+                {tm(u.label)} ({(available[u.key] || 0).toLocaleString('de-DE')})
                 <input
                   type="number"
                   min={0}

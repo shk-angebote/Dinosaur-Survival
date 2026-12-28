@@ -41,7 +41,7 @@ const html = renderToStaticMarkup;
 
 test('Kampfbericht: deutsche Wörter, und feste 70 und 30 Prozent nur bei Bossen', () => {
   const boss = html(report(rally(BOSS)));
-  assert.match(boss, /Verluste: <strong>12\.3%/);
+  assert.match(boss, /Verluste: <strong>12,3%/);
   assert.match(boss, />Einheit</);
   assert.doesNotMatch(boss, /Loss|>Unit</);
   assert.match(boss, /St\. 21/);
@@ -76,7 +76,7 @@ test('Wer wieder da ist, ist zu Hause: der Server holt die Trupps selbst heim', 
 
 test('Liste der fertigen Rallyes: passt auch, wenn nur einer dabei war', () => {
   const view = html(resolved(rally(BOSS)));
-  assert.match(view, /Verlustrate 12\.3% · Teilnehmer: 1/);
+  assert.match(view, /Verlustrate 12,3% · Teilnehmer: 1/);
   assert.doesNotMatch(view, /Stämme/);
 });
 

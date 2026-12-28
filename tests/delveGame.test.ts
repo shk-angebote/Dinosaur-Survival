@@ -104,7 +104,7 @@ function play(over: { caves?: CavesDTO; access?: string[] } = {}) {
     refreshPvpSoon: () => void log.push('Zugang neu fragen'), caveSquadKey: () => '', pvpBattleJustEnded: () => false,
     syncPvpMarches: (list: any[]) => list, pvpReported: new Set(), pvpWarned: new Set(),
     showFogNotice: (text: string) => void shown.push(text), isInFog: () => false, getMyAllianceLive: () => ({ allianceId: 'A' }),
-    fmtDuration: (sec: number) => `${sec} s`, fmtClock: (sec: number) => `Uhr ${Math.ceil(sec)}`, fmtNum: String,
+    fmtDuration: (sec: number) => `${sec} s`, fmtClock: (sec: number) => `Uhr ${Math.ceil(sec)}`, fmtNum: String, fmtInt: String, tapGuard: { hold: () => false },
     getHomePos: () => ({ xPct: 10, yPct: 20 }), getWorldMarchTravelSec: (to: any) => (to.xPct === cavePoint('cave_west')!.xPct ? 60 : -1),
     getMaxWorldMarches: () => 3, getInfirmaryFreeBeds: () => 900, getDraftMarchLimit: () => 5000, fitTroops: (troops: any) => troops,
     getConstructionBound: () => ({ heroIds: [], troops: {} }), calcAvailableTroopCount: (Squads as any).calcAvailableTroopCount, calcDeployedHeroIds: (Squads as any).calcDeployedHeroIds,

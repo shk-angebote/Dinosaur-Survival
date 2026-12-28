@@ -120,7 +120,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
         <div className="ali-section-head">
           <h3 className="ali-section-title">{t('ali.ov.whTitle')}</h3>
           <span className="ali-inline-meta mono">
-            {t('ali.ov.whCap', { cap: territoryStats.warehouseCapacity.toLocaleString() })}
+            {t('ali.ov.whCap', { cap: territoryStats.warehouseCapacity.toLocaleString('de-DE') })}
           </span>
         </div>
         <div className="alidash-wh-grid">
@@ -141,7 +141,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                     </span>
                   )}
                 </div>
-                <strong className="alidash-wh-val mono">{qty.toLocaleString()}</strong>
+                <strong className="alidash-wh-val mono">{qty.toLocaleString('de-DE')}</strong>
                 <div className="alidash-wh-bar" aria-hidden="true">
                   <div className="alidash-wh-bar-fill" style={{ width: `${pct}%` }} />
                 </div>
@@ -166,7 +166,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                   className={`ali-sort-btn${donateResource === rk ? ' active' : ''}`}
                   onClick={() => onDonateResourceChange(rk)}
                 >
-                  {ALLIANCE_RESOURCE_LABELS[rk]} ({have.toLocaleString()})
+                  {ALLIANCE_RESOURCE_LABELS[rk]} ({have.toLocaleString('de-DE')})
                 </button>
               );
             })}
@@ -184,7 +184,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                   }
                   onClick={() => void onDonateToWarehouse(donateResource, amt)}
                 >
-                  +{amt}
+                  +{amt.toLocaleString('de-DE')}
                 </button>
               ))}
               <button
@@ -630,7 +630,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                     <span className="mono">
                       +{effRate} {ALLIANCE_RESOURCE_LABELS[n.resource]}/m ·{' '}
                       {t('ali.ov.harvested', {
-                        amount: Math.floor(n.totalHarvested).toLocaleString(),
+                        amount: Math.floor(n.totalHarvested).toLocaleString('de-DE'),
                       })}{' '}
                       · [{n.tileX}, {n.tileY}]
                     </span>

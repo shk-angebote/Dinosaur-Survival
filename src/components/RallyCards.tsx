@@ -62,7 +62,7 @@ export const RallyTargetCard: React.FC<{ target: RallyTargetDTO; marchMs: number
           <div className="break-words text-sm font-bold text-stone-100">{target.targetName}</div>
           <div className="font-mono text-[11px] text-stone-400 tabular-nums">
             {t('ali.tree.levelPrefix')} {target.level} · {t('hud.power.short')}{' '}
-            {target.power.toLocaleString()} · X:{target.x} | Y:{target.y}
+            {target.power.toLocaleString('de-DE')} · X:{target.x} | Y:{target.y}
           </div>
           <div className="font-mono text-[11px] text-sky-300/90 tabular-nums">
             {t('boss.march')}: {formatRallyCountdown(marchMs)}
@@ -115,9 +115,9 @@ export const ResolvedRallyCard: React.FC<ResolvedRallyCardProps> = ({ rally, pla
             <span className="min-w-0 break-words text-stone-100">{rally.target.targetName}</span>
           </div>
           <div className="font-mono text-[11px] text-stone-400 tabular-nums">
-            {t('hud.power.short')} {br.totalRallyPower.toLocaleString()} vs.{' '}
-            {br.targetPower.toLocaleString()} ·{' '}
-            {t('ali.rally.lossRate', { loss: (br.lossRate * 100).toFixed(1), count: rally.participants.length })}
+            {t('hud.power.short')} {br.totalRallyPower.toLocaleString('de-DE')} vs.{' '}
+            {br.targetPower.toLocaleString('de-DE')} ·{' '}
+            {t('ali.rally.lossRate', { loss: (br.lossRate * 100).toFixed(1).replace('.', ','), count: rally.participants.length })}
           </div>
         </div>
       </div>

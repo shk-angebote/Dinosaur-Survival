@@ -64,7 +64,7 @@ test('Keine englischen Bedien-Beschriftungen im deutschen Spiel', () => {
 
 test('VIP-Fenster: der Satz bis zur nächsten Stufe nennt die VIP-Punkte nur einmal', () => {
   setLanguage('de');
-  assert.equal(t('vip.pointsNeededNext', { pts: '1.234', lv: 7 }), 'Noch <strong class="mono">1.234 VIP-Punkte</strong> bis VIP 7');
+  assert.equal(t('vip.pointsNeededNext', { pts: '1.234', next: 7 }), 'Noch <strong class="mono">1.234 VIP-Punkte</strong> bis VIP 7');
   const calls = fs.readFileSync('src/game/gameRuntime.js', 'utf8').split("t('vip.pointsNeededNext', {").slice(1);
   assert.equal(calls.length, 2);
   for (const c of calls) assert.match(c.trimStart(), /^pts: vip\.pointsNeededForNext\.toLocaleString\('de-DE'\),/);

@@ -356,6 +356,7 @@ export const OffersShopWidget: React.FC<OffersShopWidgetProps> = ({
             )}
 
             <div
+              key={activeTab}
               className={`events-swipe-pane${tabSwipe.isSwiping ? ' is-swiping' : ''}`}
               {...tabSwipe.bind()}
               style={

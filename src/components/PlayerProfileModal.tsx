@@ -509,7 +509,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                     <div className="text-xs font-bold text-amber-100">
                       {t('settings.title')}
                     </div>
-                    <div className="truncate text-[11px] text-stone-400">
+                    <div className="text-[11px] text-stone-400">
                       {t('settings.subtitle')}
                     </div>
                   </div>

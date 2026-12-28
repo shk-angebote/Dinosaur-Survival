@@ -30,6 +30,12 @@
         -webkit-tap-highlight-color: transparent;
       }
 
+      /* Rollbalken wie die Fenster: dunkel mit Bernstein. Am PC waren sie sonst weiß. */
+      html {
+        color-scheme: dark;
+        scrollbar-color: rgba(245, 170, 60, 0.45) transparent;
+      }
+
       html, body {
         margin: 0;
         padding: 0;
@@ -45,14 +51,22 @@
         letter-spacing: 0.01em;
       }
 
-      button {
-        font-family: inherit;
-        color: inherit;
-        background: none;
-        border: none;
-        padding: 0;
-        cursor: pointer;
-        user-select: none;
+      /* In der Basis-Ebene, damit jede Klasse gewinnt. Vorher schlug diese Regel die Gestaltung der React-Fenster
+         (Farbe, Rahmen, Innenabstand), und Knöpfe sahen aus wie Text. */
+      @layer base {
+        * {
+          scrollbar-width: thin;
+        }
+
+        button {
+          font-family: inherit;
+          color: inherit;
+          background: none;
+          border: none;
+          padding: 0;
+          cursor: pointer;
+          user-select: none;
+        }
       }
 
       button:focus-visible {
@@ -79,15 +93,19 @@
         padding: 0;
       }
 
+      /* Die Spielfläche ist nie breiter als 440 Pixel, auch am PC. Eine Regel wie "@media (max-width: 600px)" fragt aber
+         das ganze Browserfenster ab und wäre am PC aus. Darum gelten Breitenregeln hier nur unter 440 Pixeln. */
       .phone-shell {
         position: relative;
         width: 100%;
         height: 100dvh;
         max-width: 440px;
+        min-width: 0;
         background: var(--bg-obsidian);
         display: flex;
         flex-direction: column;
         overflow: hidden;
+        overflow: clip; /* "hidden" allein verschiebt der Browser beim Tippen in Textfelder */
       }
 
       @media (min-width: 500px) and (min-height: 700px) {
@@ -263,11 +281,18 @@
       }
 
       /* Total Combat Power Bar positioned directly underneath Meat & Wood */
-      .hud-power-bar {
-        grid-column: 2 / 4;
+      /* Zweite Zeile: Kampfkraft und VIP so breit wie ihr Inhalt, der Name bekommt den Rest */
+      .hud-line {
+        grid-column: 2 / 8;
         grid-row: 2;
-        height: 19px;
         min-width: 0;
+        display: flex;
+        gap: 3px;
+      }
+
+      .hud-power-bar {
+        flex: 0 0 auto;
+        height: 19px;
         padding: 0 5px;
         border-radius: 5px;
         background: linear-gradient(180deg, rgba(56, 36, 19, 0.85) 0%, rgba(28, 19, 13, 0.94) 100%);
@@ -313,11 +338,9 @@
 
       /* VIP Bar positioned directly next to Combat Power */
       .hud-vip-bar {
-        grid-column: 4 / 6;
-        grid-row: 2;
+        flex: 0 0 auto;
         position: relative;
         height: 19px;
-        min-width: 0;
         padding: 0 6px;
         border-radius: 5px;
         display: flex;
@@ -333,9 +356,16 @@
         font-size: 8px;
       }
 
+      .hud-vip-bar span {
+        white-space: nowrap;
+      }
+
+      .hud-vip-bar:has(.hud-vip-dot.visible) {
+        padding-right: 11px;
+      }
+
       .hud-profile-meta {
-        grid-column: 6 / 8;
-        grid-row: 2;
+        flex: 1 1 0;
         height: 19px;
         min-width: 0;
         padding: 0 5px;
@@ -653,7 +683,8 @@
       /* Segmented Switch inside Building Sheet (e.g. Forschungszelt, Heldenhöhle, Kasernen) */
       .sheet-tabs {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
         gap: 4px;
         padding: 4px;
         border-radius: 11px;
@@ -663,6 +694,8 @@
 
       .sheet-tab-btn {
         min-height: 38px;
+        padding: 4px 6px;
+        line-height: 1.2;
         border-radius: 8px;
         font-size: 12.5px;
         font-weight: 600;
@@ -723,9 +756,9 @@
         font-weight: 600;
         color: var(--text-primary);
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
-        gap: 8px;
-        white-space: nowrap;
+        gap: 2px 8px;
       }
 
       .queue-track {
@@ -2748,7 +2781,7 @@
 
       .bestiary-loot-grid {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 5px;
       }
 
@@ -2989,15 +3022,9 @@
       /* ==================== HEROES, INVENTORY & HERO CAVE SUMMONING ==================== */
       .filter-row {
         display: flex;
+        flex-wrap: wrap;
         gap: 6px;
-        overflow-x: auto;
-        padding-bottom: 4px;
-        margin-bottom: 12px;
-        scrollbar-width: none;
-      }
-
-      .filter-row::-webkit-scrollbar {
-        display: none;
+        margin: 12px 0;
       }
 
       .filter-btn {
@@ -4504,6 +4531,12 @@
         flex: 1;
       }
 
+      /* Nebeneinander ist wenig Platz: lange Beschriftungen brechen um, statt aus dem Fenster zu ragen */
+      .btn-row > button {
+        padding-inline: 10px;
+        white-space: normal;
+      }
+
       /* ==================== TITLE SCREEN OVERLAY (GAME SHELL) ==================== */
       .title-screen {
         position: absolute;
@@ -4651,6 +4684,21 @@
         display: flex;
         flex-direction: column;
         gap: 14px;
+        /* Höher als der Bildschirm (Einstellungen, VIP): Das Fenster rollt, statt oben und unten herauszuragen */
+        max-height: 100%;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      .center-modal > * {
+        flex-shrink: 0;
+      }
+
+      /* „Zurück ins Lager“ bleibt beim Rollen immer sichtbar */
+      .center-modal > #btnCloseCenterModal {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
       }
 
       .center-modal h3 {
@@ -4714,17 +4762,13 @@
         font-size: 12px;
         font-weight: 800;
         color: #fef3c7;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        overflow-wrap: anywhere;
       }
 
       .battle-alert-sub {
         font-size: 10.5px;
         color: var(--text-secondary);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        overflow-wrap: anywhere;
       }
 
       .battle-alert-actions {
@@ -4839,9 +4883,7 @@
         font-size: 13px;
         font-weight: 700;
         color: var(--text-primary);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        overflow-wrap: anywhere;
       }
 
       .battle-log-meta-line {
@@ -5841,9 +5883,7 @@
   color: #a8a29e;
   font-size: 10px;
   text-align: right;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
   min-width: 0;
 }
 .mp-diag-listeners {
@@ -6295,9 +6335,6 @@
   letter-spacing: 0.01em;
 }
 .mp-nearby-meta {
-  display: flex;
-  align-items: center;
-  gap: 5px;
   font-size: 10.5px;
   color: #d6cfc2;
 }
@@ -6485,23 +6522,6 @@
 .volc-hud-panel.open {
   display: flex;
   animation: fadeIn 160ms var(--ease-out);
-}
-
-@media (max-width: 767px) {
-  .volc-hud-trigger {
-    top: auto;
-    right: 12px;
-    bottom: calc(var(--nav-h, 58px) + 56px + env(safe-area-inset-bottom, 0px));
-    min-height: 40px;
-    padding: 0 12px;
-  }
-
-  .volc-hud-panel {
-    top: auto;
-    right: 12px;
-    bottom: calc(var(--nav-h, 58px) + 104px + env(safe-area-inset-bottom, 0px));
-    max-height: min(520px, calc(100dvh - 180px));
-  }
 }
 
 .volc-hud-header {
@@ -6704,10 +6724,9 @@
   font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   transition: color 150ms var(--ease-out), background 150ms var(--ease-out);
+  overflow-wrap: anywhere;
+  line-height: 1.15;
 }
 
 .volc-tab-btn.active {
@@ -6764,9 +6783,7 @@
   font-size: 15px;
   font-weight: 700;
   color: #fde68a;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .volc-ruler-name.is-own {
@@ -7035,11 +7052,8 @@
 }
 
 .volc-mob-heroes {
+  flex: 1 1 100%;
   color: var(--text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 170px;
 }
 
 .volc-mob-power {
@@ -7803,10 +7817,8 @@
 .barracks-parallel-name {
   font-size: 11px;
   font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .barracks-parallel-status {
@@ -7930,9 +7942,8 @@
   font-size: 10.5px;
   font-weight: 700;
   cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
 }
 
 .barracks-preset-btn:hover:not(:disabled) {
@@ -8403,7 +8414,7 @@
 
 .vtr-cost-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 6px 12px;
 }
 
@@ -8485,16 +8496,6 @@
   border-color: rgba(245, 239, 230, 0.14);
   color: var(--text-muted);
   cursor: not-allowed;
-}
-
-@media (max-width: 480px) {
-  .vtr-panel {
-    left: 8px;
-    width: calc(100vw - 16px);
-  }
-  .vtr-cost-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -8607,9 +8608,7 @@
   font-size: 11.5px;
   font-weight: 700;
   color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .inf-herbal-btn-tier {
@@ -8679,10 +8678,9 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   transition: background 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+  overflow-wrap: anywhere;
+  line-height: 1.15;
 }
 
 .mp-chat-chan-btn.active {
@@ -8810,16 +8808,6 @@
   font-size: 11px;
   font-weight: 800;
   flex-shrink: 0;
-}
-
-@media (max-width: 767px) {
-  .ali-hud-trigger {
-    top: 64px;
-    right: 12px;
-    max-width: 176px;
-    padding: 5px 10px 5px 7px;
-    font-size: 12px;
-  }
 }
 
 .ali-modal-backdrop {
@@ -8997,7 +8985,7 @@
 
 .ali-stats-bar {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding: 10px 12px;
   border-radius: 12px;
@@ -9093,7 +9081,7 @@
 
 .ali-bonus-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -9168,7 +9156,7 @@
 
 .ali-member-main {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 100%;
 }
 
 .ali-member-top {
@@ -9197,6 +9185,7 @@
 }
 
 .ali-member-controls {
+  flex: 1 1 100%;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -9204,6 +9193,8 @@
 }
 
 .ali-rank-select {
+  flex: 1 1 0;
+  min-width: 140px;
   min-height: 36px;
   padding: 0 8px;
   border-radius: 8px;
@@ -9319,7 +9310,7 @@
 
 .ali-form-grid {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: 1fr;
   gap: 10px;
 }
 
@@ -9453,7 +9444,7 @@
 .ali-stock-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 12px;
   font-size: 11.5px;
   color: #fde68a;
   font-variant-numeric: tabular-nums;
@@ -9651,7 +9642,7 @@
 
 .ali-donate-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -9836,7 +9827,8 @@
   background: rgba(18, 14, 12, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   justify-content: space-between;
   gap: 12px;
 }
@@ -9890,6 +9882,7 @@
 .ali-dir-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
   flex-shrink: 0;
 }
@@ -9908,24 +9901,6 @@
   border-radius: 11px;
   background: rgba(14, 11, 10, 0.72);
   border: 1px dashed rgba(255, 255, 255, 0.12);
-}
-
-@media (max-width: 600px) {
-  .ali-stats-bar,
-  .ali-bonus-grid,
-  .ali-donate-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .ali-form-grid {
-    grid-template-columns: 1fr;
-  }
-  .ali-dir-card {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .ali-dir-actions {
-    justify-content: flex-end;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -10623,7 +10598,7 @@
 /* Allianz-Lager & Gebiet Tab im AllianceDashboard */
 .alidash-wh-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -10793,7 +10768,7 @@
 
 .alidash-struct-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 10px;
 }
 
@@ -10921,7 +10896,7 @@
 .alidash-wh-ministock {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 12px;
   font-size: 11px;
   color: #fde68a;
 }
@@ -10931,15 +10906,6 @@
   font-size: 11.5px;
   line-height: 1.4;
   color: var(--text-secondary);
-}
-
-@media (max-width: 720px) {
-  .alidash-wh-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .alidash-struct-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -11521,9 +11487,9 @@
 .offers-reward-name {
   font-size: 10.5px;
   color: #e7dfd5;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  hyphens: auto;
   flex: 1;
   min-width: 0;
 }
@@ -11881,6 +11847,7 @@
 }
 
 .swipe-tabs-track {
+  position: relative; /* Bezugspunkt zum Zentrieren des aktiven Reiters */
   flex: 1;
   min-width: 0;
   display: flex;
@@ -11985,7 +11952,8 @@
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  overflow-wrap: break-word;
+  hyphens: auto;
   color: var(--text-muted);
 }
 
@@ -12347,9 +12315,7 @@
   font-weight: 800;
   color: #fef3c7;
   line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .village-notice-card.is-train .village-notice-title {
@@ -12364,9 +12330,7 @@
   font-size: 10.5px;
   color: var(--text-secondary);
   line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .village-notice-track {
@@ -12581,9 +12545,7 @@
 .wm-empty-tile-sub {
   font-size: 10.5px;
   color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .wm-empty-tile-actions {
@@ -13017,7 +12979,7 @@
 
 .ali-tradeforum-storage-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -13109,18 +13071,9 @@
 
 .ali-tradeforum-form-grid {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 1fr;
   gap: 10px;
   align-items: stretch;
-}
-
-@media (max-width: 640px) {
-  .ali-tradeforum-storage-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .ali-tradeforum-form-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 .ali-tradeforum-side {
@@ -13163,9 +13116,8 @@
   font-weight: 600;
   cursor: pointer;
   text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
 }
 
 .ali-tradeforum-res-pill.active {
@@ -13528,14 +13480,8 @@
 
 .barracks-tiers-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
-}
-
-@media (max-width: 520px) {
-  .barracks-tiers-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 .barracks-tier-card {
@@ -14019,14 +13965,8 @@
 
 .wm-nip-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 8px;
-}
-
-@media (max-width: 480px) {
-  .wm-nip-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 .wm-nip-section {
@@ -14278,14 +14218,8 @@
 
 .wm-sheet-scout-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 8px;
-}
-
-@media (max-width: 480px) {
-  .wm-sheet-scout-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 .wm-sheet-scout-col {
@@ -14546,9 +14480,7 @@
   font-size: 12px;
   font-weight: 800;
   color: #f5efe6;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .hl-alert-sub {
@@ -15932,9 +15864,7 @@
   font-size: 12px;
   font-weight: 800;
   color: #f5efe6;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .hd-bag-item-sub {
@@ -16674,29 +16604,25 @@
 .rk-dock {
   flex-shrink: 0;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 11px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 11px 10px;
   background: linear-gradient(180deg, rgba(31, 25, 20, 0.98), rgba(18, 14, 12, 0.99));
   border-top: 1px solid rgba(217, 119, 6, 0.42);
 }
 
 .rk-dock-info {
   min-width: 0;
-  flex: 1;
 }
 
 .rk-dock-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 2px 6px;
   font-size: 12.5px;
   font-weight: 800;
   color: #f5efe6;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .rk-dock-badge {
@@ -16715,10 +16641,6 @@
   color: #c9bfb2;
   line-height: 1.3;
   margin-top: 2px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .rk-dock-actions {
@@ -16729,8 +16651,9 @@
 }
 
 .rk-dock-btn {
-  height: 34px;
-  padding: 0 12px;
+  flex: 1;
+  min-height: 34px;
+  padding: 4px 12px;
   border-radius: 8px;
   font-family: var(--font-display);
   font-size: 11.5px;
@@ -16738,7 +16661,6 @@
   cursor: pointer;
   border: 1px solid rgba(217, 119, 6, 0.42);
   color: #fffbeb;
-  white-space: nowrap;
   transition: filter 120ms ease, transform 100ms ease;
 }
 
@@ -17236,9 +17158,7 @@
 .gm-emp-desc {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .gm-emp-val {
@@ -18762,19 +18682,11 @@
   justify-content: space-between;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: 11px;
-  background: linear-gradient(180deg, #eab308 0%, #ca8a04 100%);
-  border: 1px solid #fef08a;
-  color: #1c1917;
-  box-shadow: 0 4px 14px rgba(234, 179, 8, 0.32);
-  cursor: pointer;
-}
-
-.vip-open-upgrade-btn:hover {
-  filter: brightness(1.06);
 }
 
 .vip-open-upgrade-left {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -18791,26 +18703,26 @@
   justify-content: center;
   font-size: 17px;
   font-weight: 900;
-  color: #1c1917;
   flex-shrink: 0;
 }
 
 .vip-open-upgrade-texts {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 1px;
+  white-space: normal;
 }
 
 .vip-open-upgrade-texts strong {
   font-size: 12.5px;
   font-weight: 900;
-  color: #1c1917;
 }
 
 .vip-open-upgrade-texts span {
   font-size: 10px;
   font-weight: 700;
-  color: rgba(28, 25, 23, 0.78);
+  opacity: 0.9;
 }
 
 .vip-open-upgrade-badge {
@@ -19262,9 +19174,7 @@
   font-size: 12.5px;
   font-weight: 700;
   color: #f5efe6;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .speedup-item-meta {
