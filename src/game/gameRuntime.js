@@ -54,6 +54,7 @@ import { escapeHtml as escapeHtmlMp } from './escapeHtml';
 import { createTapGuard, isDrag } from './tapGuard';
 import { isWelcomeDue } from './welcome';
 import { serverLockView } from './serverLockView';
+import { watchPortraits } from './portraitFallback';
 import { catchUpEconomy } from '../shared/economyCatchUp';
 import { applyOnlineEconomyTick } from '../shared/economySim';
 import { allianceEconomyBonusFor } from '../shared/allianceEconomy';
@@ -11649,6 +11650,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           `;
         }
 
+        watchPortraits(document);
+
         function renderHeroPortraitHTML(heroDef, mode = 'card') {
           const imgSrc = HERO_PORTRAIT_IMAGES[heroDef.id];
           if (imgSrc) {
@@ -11659,7 +11662,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 alt="${heroDef.name}"
                 referrerPolicy="no-referrer"
                 loading="lazy"
-                onerror="this.style.display='none';if(this.nextElementSibling){this.nextElementSibling.style.display='flex';}"
               />
               <div class="hl-portrait-fallback" style="display:none;">${renderFallbackHeroSVG(heroDef)}</div>
             `;
@@ -24451,7 +24453,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <input class="mp-tribe-input" id="mpTribeNameInput" type="text" maxlength="28" value="${safeTribe}" placeholder="${t('settings.account.tribePlaceholder')}" />
                   <button class="btn-secondary" id="btnMpSaveTribeName" style="min-height:36px;padding:0 12px;">${t('settings.account.saveName')}</button>
                 </div>
-                <button class="btn-primary" id="btnMpGoogleSignIn" style="min-height:40px;">${t('settings.account.googleSignIn')}</button>
+                <button class="btn-primary" id="btnMpGoogleSignIn" style="height:auto;min-height:44px;padding:8px 12px;white-space:normal;line-height:1.25;">${t('settings.account.googleSignIn')}</button>
                 ${accountNoteHtml}
               </div>
             `
