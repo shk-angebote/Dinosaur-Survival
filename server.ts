@@ -134,7 +134,7 @@ import {
   verifyGuestSessionToken,
 } from './src/server/firebaseTokenVerifier.ts';
 import { PersistentWorldStore } from './src/server/worldStore.ts';
-import { parseCharacterSlot, characterUid, type CharacterSlot } from './src/shared/characterRules.ts';
+import { OWN_CHARACTER_TRADE, parseCharacterSlot, characterUid, isSameAccount, type CharacterSlot } from './src/shared/characterRules.ts';
 import { createCharacter, listCharacters, resolveCharacterIdentity } from './src/server/characters.ts';
 import type { WorldDinoDTO } from './src/shared/worldDinos.ts';
 import { overlayLedgerOnState } from './src/server/saveOverlay.ts';
@@ -1634,6 +1634,10 @@ async function startServer() {
       res.status(400).json({ ok: false, error: 'Ungültiger Handelspartner.' });
       return;
     }
+    if (isSameAccount(toUid, identity.uid)) {
+      res.status(409).json({ ok: false, code: 'own_character', error: OWN_CHARACTER_TRADE });
+      return;
+    }
     if (
       typeof body.offerResource !== 'string' ||
       typeof body.requestResource !== 'string' ||
@@ -1744,6 +1748,14 @@ async function startServer() {
 
     const nowMs = Date.now();
     let updated: WorldTradeDTO;
+    // Angebot zwischen den eigenen zwei Charakteren (aus der Zeit vor der Sperre): Bestätigen schließt es, ohne umzubuchen
+    if (body.action === 'confirm' && isSameAccount(existing.fromUid, existing.toUid)) {
+      const closed: WorldTradeDTO = { ...existing, status: 'cancelled', updatedAt: nowMs };
+      worldStore.upsertTrade(closed);
+      broadcast({ type: 'world:trade', payload: closed });
+      res.status(409).json({ ok: false, code: 'own_character', error: OWN_CHARACTER_TRADE, trade: closed });
+      return;
+    }
     if (body.action === 'cancel') {
       updated = {
         ...existing,
@@ -4522,6 +4534,10 @@ async function startServer() {
 
     if (target.creatorUid === actor.uid) {
       res.status(409).json({ ok: false, error: 'Die eigene Anfrage kannst du nicht annehmen.' });
+      return;
+    }
+    if (isSameAccount(target.creatorUid, actor.uid)) {
+      res.status(409).json({ ok: false, code: 'own_character', error: OWN_CHARACTER_TRADE });
       return;
     }
     const charged: ResourceAmounts = { [target.requestResource]: target.requestAmount };

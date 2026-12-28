@@ -31,3 +31,11 @@ export function isSecondCharacterUid(uid: string): boolean {
 export function accountUidOf(uid: string): string {
   return isSecondCharacterUid(uid) ? uid.slice(0, -SECOND_SUFFIX.length) : uid;
 }
+
+/** Gehören zwei Charaktere demselben Konto? Zwischen ihnen wandert keine Ware (Tausch, Handelsforum, Handelsposten). */
+export function isSameAccount(a: string, b: string): boolean {
+  return a !== '' && accountUidOf(a) === accountUidOf(b);
+}
+
+/** Meldung, wenn jemand mit seinem eigenen anderen Charakter handeln will. */
+export const OWN_CHARACTER_TRADE = 'Zwischen deinen eigenen Charakteren kannst du nicht handeln.';

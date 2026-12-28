@@ -3,6 +3,7 @@
  * Die Oberfläche steht in marketTrade.js, die Regeln prüft der Server.
  */
 import type { ResourceKey, WorldSettlementDTO, WorldTradeDTO } from '../shared/apiTypes';
+import { isSameAccount } from '../shared/characterRules';
 
 import { MARKET_POST_RULES, TRADE_MIN_BONFIRE, isFairRatio } from '../shared/marketRules';
 
@@ -16,7 +17,7 @@ export const MAX_SEARCH_RESULTS = 8;
 
 export interface PlayerHit { uid: string; tribeName: string; bonfireLevel: number; power: number; distance: number }
 
-/** Spieler nach Namen suchen (ohne dich selbst), nächste zuerst. Leere Suche liefert die nächsten Spieler. */
+/** Spieler nach Namen suchen (ohne dich und deinen anderen Charakter), nächste zuerst. Leere Suche liefert die nächsten Spieler. */
 export function searchPlayers(
   settlements: readonly Pick<WorldSettlementDTO, 'uid' | 'tribeName' | 'bonfireLevel' | 'power' | 'tileX' | 'tileY'>[],
   query: string,
@@ -26,7 +27,7 @@ export function searchPlayers(
 ): PlayerHit[] {
   const q = String(query || '').trim().toLocaleLowerCase('de');
   return settlements
-    .filter((s) => s.uid && s.uid !== myUid && (q === '' || String(s.tribeName || '').toLocaleLowerCase('de').includes(q)))
+    .filter((s) => s.uid && !isSameAccount(s.uid, myUid) && (q === '' || String(s.tribeName || '').toLocaleLowerCase('de').includes(q)))
     .map((s) => ({
       uid: s.uid, tribeName: s.tribeName, bonfireLevel: s.bonfireLevel, power: s.power,
       distance: Math.round(Math.hypot(s.tileX - home.x, s.tileY - home.y)),

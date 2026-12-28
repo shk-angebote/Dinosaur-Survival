@@ -1,7 +1,7 @@
 import { normalizeWorldPath, rememberWorld } from './services/lastWorld';
 import { ALLIANCE_CONTRIBUTION_PACKS } from './shared/allianceConfig';
 import { gameNow } from './game/gameClock';
-import { characterUid } from './shared/characterRules';
+import { OWN_CHARACTER_TRADE, characterUid, isSameAccount } from './shared/characterRules';
 import { getActiveSlot, switchToSlot } from './services/characterSlot';
 import { runMailboxSync } from './services/mailboxSync';
 import { getMailboxEntries, replaceMailboxEntries } from './shared/mailboxStore';
@@ -1860,6 +1860,7 @@ class DinoMultiplayerBridge {
     if (!req.toUid || req.toUid === session.uid) {
       return { ok: false, error: 'Ungültiger Handelspartner.' };
     }
+    if (isSameAccount(req.toUid, session.uid)) return { ok: false, error: OWN_CHARACTER_TRADE };
     if (req.offerResource === req.requestResource) {
       return { ok: false, error: 'Bitte zwei unterschiedliche Ressourcen wählen.' };
     }

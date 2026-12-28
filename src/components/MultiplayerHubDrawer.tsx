@@ -8,6 +8,7 @@ import type {
   VisitSettlementTarget,
 } from '../game/gameRuntime';
 import type { WorldMarchDTO, WorldSettlementDTO, WorldTradeDTO } from '../shared/apiTypes';
+import { isSameAccount } from '../shared/characterRules';
 import bridge, {
   type ChannelHealth,
   type DiagnosticLogLevel,
@@ -1018,14 +1019,17 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
                       </div>
 
                       <div className="mp-nearby-actions">
-                        <button
-                          type="button"
-                          className={`mp-action-btn is-trade${isTradeOpen ? ' is-active' : ''}`}
-                          aria-expanded={isTradeOpen}
-                          onClick={() => handleToggleTrade(s.uid)}
-                        >
-                          Ressourcen-Handel
-                        </button>
+                        {/* Mit dem eigenen anderen Charakter lässt der Server keinen Handel zu */}
+                        {!isSameAccount(s.uid, session.uid) && (
+                          <button
+                            type="button"
+                            className={`mp-action-btn is-trade${isTradeOpen ? ' is-active' : ''}`}
+                            aria-expanded={isTradeOpen}
+                            onClick={() => handleToggleTrade(s.uid)}
+                          >
+                            Ressourcen-Handel
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="mp-action-btn is-fire"

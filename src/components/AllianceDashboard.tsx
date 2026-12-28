@@ -10,6 +10,7 @@ import type {
   AllianceTradePostDTO,
   ResourceKey,
 } from '../shared/apiTypes';
+import { isSameAccount } from '../shared/characterRules';
 import { extractSharedReportFromChatMessage } from '../shared/mailboxStore';
 import { ChatSharedReportCard } from './ChatSharedReportCard';
 import {
@@ -2124,6 +2125,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                           );
                           const canAffordSwap = myStockForRequest >= post.requestAmount;
                           const isMine = post.creatorUid === session.uid;
+                          // Eigene Anfrage oder die des eigenen anderen Charakters: nicht annehmbar, also kein Knopf
+                          const isOwnAccount = isSameAccount(post.creatorUid, session.uid);
                           const headline = t('ali.trade.headlineTpl', {
                             reqAmt: post.requestAmount.toLocaleString(),
                             reqRes: ALLIANCE_RESOURCE_LABELS[post.requestResource],
@@ -2154,6 +2157,9 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                     <span className="ali-tradeforum-mine-tag">
                                       {t('ali.trade.yourRequestTag')}
                                     </span>
+                                  )}
+                                  {isOwnAccount && !isMine && (
+                                    <span className="ali-tradeforum-mine-tag">Dein anderer Charakter</span>
                                   )}
                                 </div>
                                 <span className="ali-activity-time mono">
@@ -2206,6 +2212,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                               </div>
 
                               <div className="ali-tradeforum-actions">
+                                {!isOwnAccount && (
                                 <button
                                   type="button"
                                   className="ali-btn-primary ali-tradeforum-swap-btn"
@@ -2227,6 +2234,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                         need: post.requestAmount,
                                       })}
                                 </button>
+                                )}
 
                                 {(isMine || myRank >= 4) && (
                                   <button

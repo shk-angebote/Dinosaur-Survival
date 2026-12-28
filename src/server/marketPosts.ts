@@ -5,6 +5,7 @@
  */
 import type { MarketPostDTO, ResourceKey } from '../shared/apiTypes.ts';
 import { MARKET_POST_RULES as R, isFairRatio } from '../shared/marketRules.ts';
+import { OWN_CHARACTER_TRADE, isSameAccount } from '../shared/characterRules.ts';
 
 export type ResourceAmounts = Partial<Record<ResourceKey, number>>;
 export type MarketFail = { ok: false; status: number; code: string; error: string };
@@ -59,6 +60,7 @@ export function peekAccept(posts: MarketPostDTO[], postId: string, acceptorUid: 
   if (!post) return fail(404, 'not_found', 'Angebot nicht gefunden.');
   if (post.status !== 'open' || post.expiresAt <= nowMs) return fail(409, 'closed', 'Dieses Angebot ist nicht mehr offen.');
   if (post.creatorUid === acceptorUid) return fail(409, 'own_post', 'Das eigene Angebot kannst du nicht annehmen.');
+  if (isSameAccount(post.creatorUid, acceptorUid)) return fail(409, 'own_character', OWN_CHARACTER_TRADE);
   return {
     ok: true, post,
     charge: { [post.requestResource]: post.requestAmount },

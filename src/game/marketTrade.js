@@ -2,6 +2,7 @@
  * Handel im Marktplatz (18.12.2026): Reiter „Allianz“ (Handelsforum der Allianz) und „Spieler suchen“ (direkter Tausch).
  * Zahlen und Regeln prüft der Server. Hier steht nur die Oberfläche; Hilfsfunktionen in tradeView.ts.
  */
+import { isSameAccount } from '../shared/characterRules';
 import { checkOffer, isTradeUnlocked, marketListFor, openTradesFor, searchPlayers, timeLeft, DIRECT_AMOUNT, FORUM_AMOUNT, MARKET_POST_RULES, TRADE_MIN_BONFIRE } from './tradeView';
 
 const RES = ['meat', 'wood', 'stone', 'fur'];
@@ -19,6 +20,7 @@ export function createMarketTrade(env) {
     postsError: '',
     postsAt: 0,
     loading: false,
+    note: null, // letzte Meldung ({ text, tone }), steht oben im Fenster
   };
   const mp = () => (typeof window !== 'undefined' ? window.DinoMultiplayer : null);
   const world = () => {
@@ -33,7 +35,14 @@ export function createMarketTrade(env) {
   const name = (res) => env.labels[res] || res;
   const num = (n) => env.fmtNum(n);
   const T = (text) => env.tm(text);
-  const say = (text, tone) => env.showToast(T(text), tone);
+  /** Ergebnis oder Grund einer Ablehnung oben im Fenster zeigen. */
+  const say = (text, tone) => {
+    ui.note = { text, tone };
+    env.showToast(T(text), tone);
+    env.rerender();
+  };
+  /** Ware des eigenen anderen Charakters: Der Server lässt den Tausch nicht zu, also gibt es auch keinen Knopf. */
+  const twinHint = () => `<span class="mt-state">${T('Dein anderer Charakter')}</span>`;
 
   function resSelect(form, field) {
     return `<select class="mt-input" data-trade-in="${field}" data-trade-form="${form}">${RES.map(
@@ -73,6 +82,7 @@ export function createMarketTrade(env) {
               </div>
               ${own
                 ? `<button type="button" class="mt-btn" data-trade-do="forum-cancel" data-id="${env.esc(p.postId)}" ${ui.busy ? 'disabled' : ''}>${T('Zurückziehen')}</button>`
+                : isSameAccount(p.creatorUid, me) ? twinHint()
                 : `<button type="button" class="mt-btn mt-btn-go" data-trade-do="forum-accept" data-id="${env.esc(p.postId)}" ${can && !ui.busy ? '' : 'disabled'}>${T(can ? 'Annehmen' : 'Zu wenig')}</button>`}
             </div>`;
         }).join('');
@@ -161,6 +171,7 @@ export function createMarketTrade(env) {
           </div>
           ${own
             ? `<button type="button" class="mt-btn" data-trade-do="market-cancel" data-id="${env.esc(p.postId)}" ${ui.busy ? 'disabled' : ''}>${T('Zurückziehen')}</button>`
+            : isSameAccount(p.creatorUid, me) ? twinHint()
             : `<button type="button" class="mt-btn mt-btn-go" data-trade-do="market-accept" data-id="${env.esc(p.postId)}" ${can && !ui.busy ? '' : 'disabled'}>${T(can ? 'Annehmen' : 'Zu wenig')}</button>`}
         </div>`;
     };
@@ -194,6 +205,7 @@ export function createMarketTrade(env) {
     return `
       <div class="mt-root">
         <div class="mt-tabs" role="tablist">${tabs.map(([id, label]) => `<button type="button" role="tab" class="mt-tab ${ui.tab === id ? 'active' : ''}" data-trade-tab="${id}">${label}</button>`).join('')}</div>
+        ${ui.note ? `<p class="mt-note is-${ui.note.tone}" role="status">${env.esc(T(ui.note.text))}</p>` : ''}
         ${ui.tab === 'players' ? playersHTML() : ui.tab === 'market' ? marketHTML() : allianceHTML()}
       </div>`;
   }
@@ -201,6 +213,7 @@ export function createMarketTrade(env) {
   async function run(fn, okText) {
     if (ui.busy) return;
     ui.busy = true;
+    ui.note = null;
     env.rerender();
     try {
       const res = await fn();
@@ -221,6 +234,7 @@ export function createMarketTrade(env) {
     const tab = target.closest('[data-trade-tab]');
     if (tab) {
       ui.tab = tab.dataset.tradeTab;
+      ui.note = null;
       env.rerender();
       if (ui.tab === 'market') loadPosts();
       return true;
