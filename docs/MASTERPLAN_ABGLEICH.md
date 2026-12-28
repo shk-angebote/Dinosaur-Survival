@@ -18,7 +18,7 @@ Ehrlich getrennt: **Fertig** · **Teilweise** · **Nicht vorhanden** · *nicht g
 | PvP (8.2) | Weitgehend fertig | Angriffe auf Siedlungen und Allianz-Bauwerke, Spähen, Berichte, Warnung am Bildschirmrand. Offen: Verstärkung und Rallye gegen Siedlungen (gesperrt), Rückruf eines Angriffs, PvP-Rangliste. Siehe `docs/pvp.md`. |
 | Rallyes (8.3) | Fertig, mit Einschränkung | Boss-Dinos, Dodo, Vulkan, Dinonester und Dino-Höhlen. Gegen Siedlungen gesperrt. |
 | Dinos und Boss-Dinos (9, 9.2) | Fertig | Gemeinsame Dino-Welt mit acht Arten, Boss-Dinos nur per Rallye. Es fehlt der Weltboss mit Schadensrangliste (9.1). |
-| Allianzen (10) | Weit über den Plan | Ränge, Chat, Forschung mit Timer, Lager, Bauwerke, Dodonest, Handelsforum, Wappen. Offen: Einladungen und Bewerbungen. Eine geschlossene Allianz kann zurzeit niemand betreten. |
+| Allianzen (10) | Weit über den Plan | Ränge, Chat, Forschung mit Timer, Lager, Bauwerke, Dodonest, Handelsforum, Wappen. Beitrittsanfragen an geschlossene Allianzen und Mindestvoraussetzungen (Signalfeuer, Kampfkraft) seit Patch 0.14.0. Offen: Einladungen durch die Allianz. |
 | Dodo-Jagd (11.1) | Fertig | Alle 47 Stunden, Schaden und Belohnung vom Server. |
 | Kampf um den Vulkan (11.2) | Umgesetzt | Zeitplan, Besatzung, Rangliste der Besetzungszeit, Dinonester. Erster Kampf auf beiden Live-Welten am 13.02.2027, also dort noch nicht erlebt. |
 | Eventkalender (11.5) | Fertig | Reiter „Kalender“ im Events-Fenster (`eventCalendar.ts`). |
@@ -51,7 +51,7 @@ Ehrlich getrennt: **Fertig** · **Teilweise** · **Nicht vorhanden** · *nicht g
 ## 4. Empfohlene Reihenfolge (Empfehlung, nicht beschlossen)
 
 1. Version 0.13.0 einspielen, danach die ersten echten Termine beobachten: 2. Gebiet und Boss-Dinos (Welt 1 am 30.12.2026, Welt 2 am 02.01.2027), Höhlenkampf (01.01. und 08.01.2027).
-2. Allianz-Einladungen und Bewerbungen, damit geschlossene Allianzen Mitglieder aufnehmen können.
+2. Allianz-Einladungen (Beitrittsanfragen gibt es seit Patch 0.14.0).
 3. Weltboss samt Rangliste, dazu eine PvP-Rangliste.
 4. Eigenes Firebase-Projekt für die Anmeldung vom iPhone-Startbildschirm und später für die Apps.
 5. Sparsame Grafikstufe und Messung auf einem günstigen Android-Handy, danach Android.

@@ -1,0 +1,13 @@
+{
+  "version": "0.14.0",
+  "kind": "patch",
+  "date": "2026-12-28",
+  "title": "Patch: Beitrittsanfragen und Voraussetzungen für Allianzen",
+  "points": [
+    "Neu: An geschlossene Allianzen kannst du jetzt eine Beitrittsanfrage senden und sie wieder zurückziehen. Die Antwort kommt als Brief ins Postfach, bei einer Zusage bist du sofort Mitglied.",
+    "Neu: Anführer und Vize sehen offene Anfragen oben im Reiter „Mitglieder“, mit Signalfeuer-Stufe und Kampfkraft, und nehmen sie dort an oder lehnen ab. Eine rote Zahl zeigt, wie viele offen sind.",
+    "Neu: Allianzen können Voraussetzungen für den Beitritt festlegen: eine Mindeststufe des Signalfeuers und eine Mindest-Kampfkraft, beim Gründen oder später in den Einstellungen. Wer schon Mitglied ist, bleibt es.",
+    "Gut zu wissen: Du kannst drei Anfragen gleichzeitig offen haben. Jede gilt 7 Tage. Nach einer Absage kannst du bei dieser Allianz nach 24 Stunden wieder anfragen.",
+    "Behoben: Der Punkt am Allianz-Knopf erscheint jetzt wirklich und zählt neue Chatnachrichten und offene Anfragen. Auch die Zahlen an den Reitern „Rallies“ und „Chat“ sind jetzt gut zu sehen."
+  ]
+}

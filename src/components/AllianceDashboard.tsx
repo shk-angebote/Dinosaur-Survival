@@ -7,6 +7,7 @@ import type {
   AllianceActivityCategory,
   AllianceRank,
   AllianceSummaryDTO,
+  JoinApplicantDTO,
   AllianceTradePostDTO,
   ResourceKey,
 } from '../shared/apiTypes';
@@ -54,6 +55,8 @@ import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
 import { useTabSwipe } from '../hooks/useTabSwipe';
 import { RallyPanel } from './RallyPanel';
 import { DodoEventCard } from './alliance/DodoEventCard';
+import { EMPTY_REQUIREMENTS, RequirementFields, RequirementLine, requirementDraft } from './alliance/AllianceJoinParts';
+import { JOIN_RULES, directoryAction, freshest } from '../shared/joinRules';
 import { AllianceEmblem, EmblemPicker } from './alliance/AllianceEmblem';
 import { PlayerAvatar, VipBadge, useChatAvatars } from './PlayerAvatar';
 import { AllianceMembersTab } from './alliance/AllianceMembersTab';
@@ -358,7 +361,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   onJoinRally,
   onClaimRally,
 }) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const {
     session,
     volcano,
@@ -370,6 +373,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     searchAlliances,
     createAlliance,
     joinAlliance,
+    joinRequest,
+    joinRequests,
     leaveAlliance,
     setAllianceMemberRank,
     kickAllianceMember,
@@ -436,12 +441,14 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   const [colorDraft, setColorDraft] = useState(ALLIANCE_EMBLEM_COLORS[0].hex);
   const [symbolDraft, setSymbolDraft] = useState(DEFAULT_EMBLEM_SYMBOL);
   const [createOpenJoin, setCreateOpenJoin] = useState(true);
+  const [createRequirements, setCreateRequirements] = useState(EMPTY_REQUIREMENTS);
 
   // Settings edit state (R5 / R4)
   const [editingSettings, setEditingSettings] = useState(false);
   const [noticeDraft, setNoticeDraft] = useState('');
   const [descDraft, setDescDraft] = useState('');
   const [openJoinDraft, setOpenJoinDraft] = useState(true);
+  const [requirementsDraft, setRequirementsDraft] = useState(EMPTY_REQUIREMENTS);
 
   // Private Alliance Chat state
   const [chatDraft, setChatDraft] = useState('');
@@ -452,7 +459,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
 
   // Action feedback & inline confirmations
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string; about?: 'request' } | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [confirmKickUid, setConfirmKickUid] = useState<string | null>(null);
   const [confirmTransferUid, setConfirmTransferUid] = useState<string | null>(null);
@@ -536,6 +543,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       setEditingSettings(false);
     } else if (activeTab === 'discover' || activeTab === 'create') {
       setActiveTab('members');
+      // Aufgenommen, während das Fenster offen war: „Anfrage gesendet“ ist damit erledigt
+      setFeedback((f) => (f?.about === 'request' ? null : f));
     }
   }, [myAlliance, activeTab]);
 
@@ -574,9 +583,11 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   useEffect(() => {
     const dot = document.getElementById('navAllianceHint');
     if (dot) {
-      dot.classList.toggle('show', !isTabActive && unreadChat > 0);
+      const news = unreadChat + joinRequests.incoming.length;
+      dot.textContent = news > 99 ? '99+' : String(news);
+      dot.classList.toggle('visible', !isTabActive && news > 0);
     }
-  }, [isTabActive, unreadChat]);
+  }, [isTabActive, unreadChat, joinRequests.incoming.length]);
 
   const runSearch = async (
     q: string,
@@ -616,7 +627,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   }, [open]);
 
   const visibleAlliances = useMemo(() => {
-    const base = searchResults ?? alliances;
+    const base = searchResults ? freshest(searchResults, alliances) : alliances;
     const q = searchQuery.trim().toLowerCase();
     let list = [...base];
     if (onlyOpen) {
@@ -802,13 +813,14 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
             {myAlliance.memberCount}/{myAlliance.memberLimit}
           </span>
         ),
+        badge: joinRequests.incoming.length > 0 ? <span className="ali-tab-badge">{joinRequests.incoming.length}</span> : undefined,
       },
       {
         id: 'rallies',
         label: t('alliance.tab.rallies'),
         badge:
           activeRallyCount > 0 ? (
-            <span className="mp-chat-badge">{activeRallyCount}</span>
+            <span className="ali-tab-badge">{activeRallyCount}</span>
           ) : undefined,
       },
       {
@@ -845,7 +857,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
         label: t('alliance.tab.chat'),
         badge:
           unreadChat > 0 && activeTab !== 'chat' ? (
-            <span className="mp-chat-badge">{unreadChat}</span>
+            <span className="ali-tab-badge">{unreadChat}</span>
           ) : undefined,
       },
     ];
@@ -856,8 +868,10 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     openTradePostsTotalCount,
     activityLog.length,
     unreadChat,
+    joinRequests.incoming.length,
     activeTab,
     t,
+    lang,
   ]);
 
   const validateCreateName = (rawName: string): string | null => {
@@ -950,6 +964,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       emblemColor: createColor,
       emblemSymbol: createSymbol,
       openJoin: createOpenJoin,
+      minBonfire: Number(createRequirements.minBonfire),
+      minPower: Number(createRequirements.minPower),
       bonfireLevel,
       power,
       tileX: homeTile.x,
@@ -962,6 +978,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       setCreateNameError(null);
       setCreateTagError(null);
       setCreateDesc('');
+      setCreateRequirements(EMPTY_REQUIREMENTS);
       setActiveTab('members');
       setFeedback({
         kind: 'ok',
@@ -994,6 +1011,27 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       setFeedback({ kind: 'err', text: res.error || 'Beitritt fehlgeschlagen.' });
       void runSearch(searchQuery, onlyOpen, sortBy);
     }
+  };
+
+  const handleJoinRequest = async (alliance: AllianceSummaryDTO, action: 'send' | 'withdraw') => {
+    setFeedback(null);
+    setBusyKey(`join:${alliance.allianceId}`);
+    const res = await joinRequest(action, { allianceId: alliance.allianceId });
+    setBusyKey(null);
+    if (res.ok) {
+      setFeedback({ kind: 'ok', about: 'request', text: action === 'send' ? t('ali.join.sentOk', { name: `[${alliance.tag}] ${alliance.name}` }) : t('ali.join.withdrawnOk') });
+    } else {
+      setFeedback({ kind: 'err', text: res.error || '' });
+      void runSearch(searchQuery, onlyOpen, sortBy);
+    }
+  };
+
+  const handleDecideRequest = async (applicant: JoinApplicantDTO, accept: boolean) => {
+    setFeedback(null);
+    setBusyKey(`decide:${applicant.uid}`);
+    const res = await joinRequest('decide', { uid: applicant.uid, accept });
+    setBusyKey(null);
+    setFeedback(res.ok ? { kind: 'ok', text: t(accept ? 'ali.join.acceptedOk' : 'ali.join.declinedOk', { name: applicant.tribeName }) } : { kind: 'err', text: res.error || '' });
   };
 
   const handleLeave = async () => {
@@ -1063,6 +1101,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
     setSymbolDraft(sanitizeEmblemSymbol(myAlliance.emblemSymbol));
     setDescDraft(myAlliance.description || '');
     setOpenJoinDraft(myAlliance.openJoin);
+    setRequirementsDraft(requirementDraft(myAlliance));
     setEditingSettings(true);
   };
 
@@ -1073,6 +1112,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
       notice: noticeDraft.trim(),
       description: descDraft.trim(),
       openJoin: openJoinDraft,
+      minBonfire: Number(requirementsDraft.minBonfire),
+      minPower: Number(requirementsDraft.minPower),
       emblemColor: colorDraft,
       emblemSymbol: symbolDraft,
     });
@@ -1468,6 +1509,10 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                   noticeDraft={noticeDraft}
                   descDraft={descDraft}
                   openJoinDraft={openJoinDraft}
+                  requirementsDraft={requirementsDraft}
+                  onRequirementsDraftChange={setRequirementsDraft}
+                  applicants={joinRequests.incoming}
+                  onDecideRequest={handleDecideRequest}
                   busyKey={busyKey}
                   filteredMembers={filteredMembers}
                   showRankGuide={showRankGuide}
@@ -1636,8 +1681,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                       ) : (
                         <div className="ali-directory-list">
                           {visibleAlliances.map((a) => {
-                            const isFull = a.memberCount >= a.memberLimit;
-                            const canJoinNow = a.openJoin && !isFull;
+                            const action = directoryAction(a, { bonfireLevel, power }, joinRequests, gameNow());
                             const isJoiningThis = busyKey === `join:${a.allianceId}`;
 
                             return (
@@ -1663,9 +1707,10 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                       skills: a.totalSkillLevels,
                                     })}
                                   </div>
+                                  <RequirementLine requirements={a} village={{ bonfireLevel, power }} />
                                 </div>
                                 <div className="ali-dir-actions">
-                                  {canJoinNow ? (
+                                  {action.kind === 'join' ? (
                                     <button
                                       type="button"
                                       className="ali-btn-primary ali-btn-compact"
@@ -1674,10 +1719,39 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                                     >
                                       {isJoiningThis ? t('ali.dash.joiningBtn') : t('ali.dash.joinBtn')}
                                     </button>
+                                  ) : action.kind === 'request' ? (
+                                    <button
+                                      type="button"
+                                      className="ali-btn-primary ali-btn-compact"
+                                      disabled={busyKey !== null}
+                                      onClick={() => void handleJoinRequest(a, 'send')}
+                                    >
+                                      {t('ali.join.request')}
+                                    </button>
+                                  ) : action.kind === 'locked' ? (
+                                    <button type="button" className="ali-btn-primary ali-btn-compact" disabled>
+                                      {t('ali.join.locked')}
+                                    </button>
                                   ) : (
                                     <span className="ali-dir-status">
-                                      {isFull ? t('ali.dash.fullStatus') : t('ali.dash.closedStatus')}
+                                      {action.kind === 'full'
+                                        ? t('ali.dash.fullStatus')
+                                        : action.kind === 'asked'
+                                          ? t('ali.join.asked')
+                                          : action.kind === 'rejected'
+                                            ? t('ali.join.rejected', { hours: action.hours })
+                                            : t('ali.join.limit', { count: JOIN_RULES.maxPerPlayer })}
                                     </span>
+                                  )}
+                                  {action.kind === 'asked' && (
+                                    <button
+                                      type="button"
+                                      className="ali-btn-subtle ali-btn-compact"
+                                      disabled={busyKey !== null}
+                                      onClick={() => void handleJoinRequest(a, 'withdraw')}
+                                    >
+                                      {t('ali.join.withdraw')}
+                                    </button>
                                   )}
                                   <button
                                     type="button"
@@ -1781,6 +1855,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                         />
                         <span>{t('ali.dash.openJoinCheck')}</span>
                       </label>
+                      <RequirementFields value={createRequirements} onChange={setCreateRequirements} />
 
                       <div className="ali-rank-preview">
                         <span className="ali-rank-preview-title">{t('ali.dash.ranksPreviewTitle')}</span>

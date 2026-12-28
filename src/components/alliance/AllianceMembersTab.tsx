@@ -1,9 +1,11 @@
 import React from 'react';
 import { EmblemPicker } from './AllianceEmblem';
+import { JoinRequestsPanel, RequirementFields, RequirementLine, type RequirementDraft } from './AllianceJoinParts';
 import type {
   AllianceDTO,
   AllianceMemberDTO,
   AllianceRank,
+  JoinApplicantDTO,
   VolcanoAllianceBuffsDTO,
 } from '../../shared/apiTypes';
 import {
@@ -24,6 +26,10 @@ export interface AllianceMembersTabProps {
   noticeDraft: string;
   descDraft: string;
   openJoinDraft: boolean;
+  requirementsDraft: RequirementDraft;
+  onRequirementsDraftChange: (next: RequirementDraft) => void;
+  applicants: JoinApplicantDTO[];
+  onDecideRequest: (applicant: JoinApplicantDTO, accept: boolean) => void | Promise<void>;
   busyKey: string | null;
   filteredMembers: AllianceMemberDTO[];
   showRankGuide: boolean;
@@ -62,6 +68,10 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
   noticeDraft,
   descDraft,
   openJoinDraft,
+  requirementsDraft,
+  onRequirementsDraftChange,
+  applicants,
+  onDecideRequest,
   busyKey,
   filteredMembers,
   showRankGuide,
@@ -195,6 +205,7 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
                 />
                 <span>{t('ali.members.openJoinCheck')}</span>
               </label>
+              <RequirementFields value={requirementsDraft} onChange={onRequirementsDraftChange} />
               <div className="ali-btn-group">
                 <button
                   type="submit"
@@ -220,9 +231,12 @@ export const AllianceMembersTab: React.FC<AllianceMembersTabProps> = ({
               {myAlliance.description && (
                 <p className="ali-desc-text">{myAlliance.description}</p>
               )}
+              <RequirementLine requirements={myAlliance} />
             </>
           )}
         </div>
+
+        <JoinRequestsPanel alliance={myAlliance} applicants={applicants} busyKey={busyKey} onDecide={onDecideRequest} />
 
         {/* Mitgliederliste mit 5-Ränge-Filter */}
         <div className="ali-section">

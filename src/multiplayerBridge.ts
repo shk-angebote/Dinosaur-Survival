@@ -19,6 +19,7 @@ import {
   type AvatarDTO,
   type AllianceChatMessageDTO,
   type AllianceDTO,
+  type JoinRequestViewDTO,
   type AllianceRank,
   type AllianceSummaryDTO,
   type AllianceTradePostDTO,
@@ -116,6 +117,7 @@ import {
   postDinoHuntCombat,
   postExplorationBattle,
   postJoinAlliance,
+  postJoinRequest,
   postLeaveAlliance,
   postMarch,
   postMigrateGuest,
@@ -170,6 +172,7 @@ import {
   normalizeAllianceServerId,
 } from './shared/allianceConfig';
 
+const NO_JOIN_REQUESTS: JoinRequestViewDTO = { mine: [], blocked: [], incoming: [] };
 const GUEST_UID_KEY = 'glut_basalt_guest_uid_v1';
 const GUEST_RECOVERY_KEY = 'glut_basalt_guest_recovery_v1';
 const TRIBE_NAME_KEY = 'glut_basalt_tribe_name_v1';
@@ -405,6 +408,7 @@ class DinoMultiplayerBridge {
   private alliancesMap = new Map<string, AllianceSummaryDTO>();
   private allianceNodesMap = new Map<string, WorldAllianceNodeDTO>();
   private myAlliance: AllianceDTO | null = null;
+  private joinRequests: JoinRequestViewDTO = NO_JOIN_REQUESTS;
   private activeServerId: string = ALLIANCE_DEFAULT_SERVER_ID;
   private mailboxRun: Promise<void> | null = null;
   private allianceChatMap = new Map<string, AllianceChatMessageDTO>();
@@ -681,6 +685,7 @@ class DinoMultiplayerBridge {
     alliances: AllianceSummaryDTO[];
     allianceNodes: WorldAllianceNodeDTO[];
     myAlliance: AllianceDTO | null;
+    joinRequests: JoinRequestViewDTO;
     allianceChat: AllianceChatMessageDTO[];
     chat: WorldChatMessageDTO[];
     trades: WorldTradeDTO[];
@@ -732,6 +737,7 @@ class DinoMultiplayerBridge {
       alliances,
       allianceNodes,
       myAlliance: this.myAlliance,
+      joinRequests: this.joinRequests,
       allianceChat,
       chat,
       trades,
@@ -1242,7 +1248,10 @@ class DinoMultiplayerBridge {
       const myUid = this.getSession().uid;
       const isStillMember = ev.payload.members.some((m) => m.uid === myUid);
       if (isStillMember) {
+        // Gerade aufgenommen (Anfrage angenommen): Den Allianz-Chat gibt es nur auf Nachfrage
+        const isNew = this.myAlliance?.allianceId !== ev.payload.allianceId;
         this.applyMyAllianceResponse(ev.payload);
+        if (isNew) void this.refreshMyAlliance();
       } else {
         const existingSummary = this.alliancesMap.get(ev.payload.allianceId);
         if (existingSummary) {
@@ -1258,6 +1267,9 @@ class DinoMultiplayerBridge {
           this.notifyListeners();
         }
       }
+    } else if (ev.type === 'alliance:requests') {
+      this.joinRequests = ev.payload;
+      this.notifyListeners();
     } else if (ev.type === 'alliance:chat') {
       if (this.myAlliance && ev.payload.allianceId === this.myAlliance.allianceId) {
         this.allianceChatMap.set(ev.payload.messageId, ev.payload);
@@ -2534,6 +2546,8 @@ class DinoMultiplayerBridge {
         emblemColor: alliance.emblemColor,
         emblemSymbol: alliance.emblemSymbol,
         openJoin: alliance.openJoin,
+        minBonfire: alliance.minBonfire,
+        minPower: alliance.minPower,
         leaderUid: alliance.leaderUid,
         leaderTribeName: alliance.leaderTribeName,
         memberCount: alliance.memberCount,
@@ -2613,6 +2627,7 @@ class DinoMultiplayerBridge {
         return this.myAlliance;
       }
       if (resp.ok) {
+        if (resp.requests) this.joinRequests = resp.requests;
         this.applyMyAllianceResponse(resp.alliance ?? null, resp.chat);
         return resp.alliance ?? null;
       }
@@ -2686,6 +2701,8 @@ class DinoMultiplayerBridge {
     emblemSymbol?: string;
     emblemColor: string;
     openJoin: boolean;
+    minBonfire?: number;
+    minPower?: number;
     bonfireLevel?: number;
     power?: number;
     tileX?: number;
@@ -2701,6 +2718,8 @@ class DinoMultiplayerBridge {
       emblemColor: payload.emblemColor,
       emblemSymbol: payload.emblemSymbol,
       openJoin: payload.openJoin,
+      minBonfire: payload.minBonfire,
+      minPower: payload.minPower,
       tribeName: this.tribeName,
       bonfireLevel: payload.bonfireLevel ?? meta?.bonfireLevel ?? 1,
       power: payload.power ?? meta?.power ?? 120,
@@ -2739,6 +2758,29 @@ class DinoMultiplayerBridge {
         await this.refreshMyAlliance();
       }
       return { ok: false, error: resp.error || 'Allianz konnte nicht erstellt werden.' };
+    } catch (err) {
+      return { ok: false, error: this.formatErrorDetail(err) };
+    }
+  }
+
+  /** Beitrittsanfrage senden, zurückziehen oder beantworten. Der Server prüft und schickt den neuen Stand. */
+  async joinRequest(
+    action: 'send' | 'withdraw' | 'decide',
+    payload: { allianceId: string } | { uid: string; accept: boolean }
+  ): Promise<{ ok: boolean; error?: string }> {
+    await this.ensureBootstrapped();
+    try {
+      const token = await this.getActiveBearerToken();
+      if (!token) return { ok: false, error: 'Der Spielserver ist gerade nicht erreichbar.' };
+      let resp = await postJoinRequest(action, payload, token);
+      if (resp.status === 401) {
+        const refreshed = await this.getFreshTokenAfter401();
+        if (refreshed) resp = await postJoinRequest(action, payload, refreshed);
+      }
+      if (resp.requests) this.joinRequests = resp.requests;
+      if (resp.ok && resp.alliance) this.applyMyAllianceResponse(resp.alliance);
+      else this.notifyListeners();
+      return { ok: resp.ok, error: resp.ok ? undefined : resp.error || 'Der Spielserver ist gerade nicht erreichbar.' };
     } catch (err) {
       return { ok: false, error: this.formatErrorDetail(err) };
     }
@@ -2924,6 +2966,8 @@ class DinoMultiplayerBridge {
     description?: string;
     notice?: string;
     openJoin?: boolean;
+    minBonfire?: number;
+    minPower?: number;
     emblemSymbol?: string;
     emblemColor?: string;
     prioritySkillId?: string | null;

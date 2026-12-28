@@ -4,7 +4,7 @@ import type { MailEntry } from '../shared/mailboxStore.ts';
 interface AllianceName { allianceId: string; tag: string; name: string }
 
 const letter = (id: string, title: string, summary: string, more: string, atMs: number): MailEntry => ({
-  id, category: 'system', title, sender: 'Spielserver', summary, body: [summary, more].join('\n\n'), createdAt: atMs, read: false, starred: false, outcome: 'info',
+  id, category: 'alliance', title, sender: 'Spielserver', summary, body: [summary, more].join('\n\n'), createdAt: atMs, read: false, starred: false, outcome: 'info',
 });
 
 export const joinAcceptedMail = (a: AllianceName, atMs: number): MailEntry => letter(

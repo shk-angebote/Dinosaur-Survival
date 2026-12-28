@@ -8,6 +8,7 @@ import type {
   AvatarDTO,
   AllianceChatMessageDTO,
   AllianceDTO,
+  JoinRequestViewDTO,
   AllianceRank,
   AllianceSummaryDTO,
   AllianceTradePostDTO,
@@ -607,6 +608,7 @@ export async function fetchMyAlliance(
   ApiStructuredResult & {
     alliance?: AllianceDTO | null;
     chat?: AllianceChatMessageDTO[];
+    requests?: JoinRequestViewDTO;
     serverTimeMs?: number;
   }
 > {
@@ -627,6 +629,8 @@ export async function postCreateAlliance(
     emblemSymbol?: string;
     emblemColor: string;
     openJoin: boolean;
+    minBonfire?: number;
+    minPower?: number;
     tribeName: string;
     bonfireLevel: number;
     power: number;
@@ -671,6 +675,15 @@ export async function postJoinAlliance(
   );
 }
 
+/** Beitrittsanfrage senden, zurückziehen oder (R4/R5) beantworten. */
+export async function postJoinRequest(
+  action: 'send' | 'withdraw' | 'decide',
+  payload: { allianceId: string } | { uid: string; accept: boolean },
+  bearerToken: string
+): Promise<ApiStructuredResult & { alliance?: AllianceDTO; requests?: JoinRequestViewDTO }> {
+  return fetchStructuredJson(`/api/v1/alliances/requests/${action}`, { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
+}
+
 export async function postLeaveAlliance(
   bearerToken: string
 ): Promise<ApiStructuredResult & { dissolved?: boolean; serverTimeMs?: number }> {
@@ -704,6 +717,8 @@ export async function postAllianceSettings(
     description?: string;
     notice?: string;
     openJoin?: boolean;
+    minBonfire?: number;
+    minPower?: number;
     emblemSymbol?: string;
     emblemColor?: string;
     prioritySkillId?: string | null;

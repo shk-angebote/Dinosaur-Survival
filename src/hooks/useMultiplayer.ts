@@ -7,6 +7,7 @@ import bridge, {
 import type {
   AllianceChatMessageDTO,
   AllianceDTO,
+  JoinRequestViewDTO,
   AllianceRank,
   AllianceSummaryDTO,
   CavesDTO,
@@ -30,6 +31,7 @@ export interface MultiplayerSnapshot {
   alliances: AllianceSummaryDTO[];
   allianceNodes: WorldAllianceNodeDTO[];
   myAlliance: AllianceDTO | null;
+  joinRequests: JoinRequestViewDTO;
   allianceChat: AllianceChatMessageDTO[];
   onlinePlayers: number;
   /** Zeitpunkt, an dem neue Boss-Dinos erscheinen (null = keine mehr). */
@@ -55,6 +57,7 @@ function readSnapshot(): MultiplayerSnapshot {
     alliances: world.alliances,
     allianceNodes: world.allianceNodes,
     myAlliance: world.myAlliance,
+    joinRequests: world.joinRequests,
     allianceChat: world.allianceChat,
     onlinePlayers: world.onlinePlayers,
     nextBossUnlockAt: world.nextBossUnlockAt ?? null,
@@ -150,6 +153,8 @@ export function useMultiplayer() {
       emblemSymbol?: string;
       emblemColor: string;
       openJoin: boolean;
+      minBonfire?: number;
+      minPower?: number;
       bonfireLevel?: number;
       power?: number;
       tileX?: number;
@@ -164,6 +169,8 @@ export function useMultiplayer() {
     },
     []
   );
+
+  const joinRequest = useCallback(async (...args: Parameters<typeof bridge.joinRequest>) => bridge.joinRequest(...args), []);
 
   const leaveAlliance = useCallback(async () => {
     return bridge.leaveAlliance();
@@ -182,6 +189,8 @@ export function useMultiplayer() {
       description?: string;
       notice?: string;
       openJoin?: boolean;
+      minBonfire?: number;
+      minPower?: number;
       emblemSymbol?: string;
       emblemColor?: string;
       prioritySkillId?: string | null;
@@ -275,6 +284,7 @@ export function useMultiplayer() {
     searchAlliances,
     createAlliance,
     joinAlliance,
+    joinRequest,
     leaveAlliance,
     setAllianceMemberRank,
     kickAllianceMember,

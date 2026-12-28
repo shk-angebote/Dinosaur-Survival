@@ -1,4 +1,6 @@
 /** Regeln für Beitrittsanfragen und Mindestvoraussetzungen einer Allianz (Server und Browser). */
+import type { JoinRequestViewDTO } from './apiTypes.ts';
+
 const HOUR_MS = 3_600_000;
 
 export const JOIN_RULES = {
@@ -34,4 +36,34 @@ export function unmetRequirements(req: JoinRequirements, village: { bonfireLevel
   if (village.bonfireLevel < (req.minBonfire || 0)) unmet.push('bonfire');
   if (village.power < (req.minPower || 0)) unmet.push('power');
   return unmet;
+}
+
+export type DirectoryAction =
+  | { kind: 'join' | 'full' | 'locked' | 'request' | 'asked' | 'limit' }
+  /** Abgelehnt: in so vielen Stunden ist eine neue Anfrage möglich */
+  | { kind: 'rejected'; hours: number };
+
+/** Welcher Knopf in der Allianz-Liste steht. Entscheiden tut immer der Server. */
+export function directoryAction(
+  alliance: JoinRequirements & { allianceId: string; openJoin: boolean; memberCount: number; memberLimit: number },
+  village: { bonfireLevel: number; power: number },
+  view: Pick<JoinRequestViewDTO, 'mine' | 'blocked'>,
+  nowMs: number
+): DirectoryAction {
+  const open = view.mine.filter((r) => r.expiresAt > nowMs);
+  if (!alliance.openJoin && open.some((r) => r.allianceId === alliance.allianceId)) return { kind: 'asked' };
+  if (unmetRequirements(alliance, village).length) return { kind: 'locked' };
+  if (alliance.openJoin) return { kind: alliance.memberCount < alliance.memberLimit ? 'join' : 'full' };
+  const rejected = view.blocked.find((r) => r.allianceId === alliance.allianceId && r.until > nowMs);
+  if (rejected) return { kind: 'rejected', hours: Math.ceil((rejected.until - nowMs) / HOUR_MS) };
+  return { kind: open.length < JOIN_RULES.maxPerPlayer ? 'request' : 'limit' };
+}
+
+/** Suchergebnisse sind eine Momentaufnahme. Kam inzwischen live etwas Neueres, gilt das. */
+export function freshest<T extends { allianceId: string; updatedAt: number }>(found: T[], live: T[]): T[] {
+  const byId = new Map(live.map((a) => [a.allianceId, a]));
+  return found.map((a) => {
+    const now = byId.get(a.allianceId);
+    return now && now.updatedAt > a.updatedAt ? now : a;
+  });
 }

@@ -1,7 +1,7 @@
 /** Beitrittsanfragen und Mindestvoraussetzungen einer Allianz. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { JOIN_RULES as R, sanitizeMinBonfire, sanitizeMinPower, unmetRequirements } from '../src/shared/joinRules.ts';
+import { JOIN_RULES as R, directoryAction, freshest, sanitizeMinBonfire, sanitizeMinPower, unmetRequirements } from '../src/shared/joinRules.ts';
 import {
   dropAllianceRequests, dropPlayerRequests, emptyJoinRequests, joinViewFor, loadJoinRequests, pruneJoinRequests, rejectJoinRequest, sendJoinRequest, withdrawJoinRequest,
 } from '../src/server/joinRequests.ts';
@@ -166,4 +166,53 @@ test('Server: Voraussetzungen, Rang und Stufen kommen vom Server, Anfragen haben
   assert.match(route('requests/send'), /villageOf\(identity\.uid, body\)/);
   assert.match(route('create'), /dropPlayerRequests\(worldStore\.joinRequests, identity\.uid\)/);
   assert.match(server.split('function addAllianceMember(')[1].split('\n  }\n')[0], /dropPlayerRequests\(worldStore\.joinRequests, uid\)/);
+});
+
+test('Knopf in der Allianz-Liste: beitreten, anfragen, warten oder gesperrt', () => {
+  const none = { mine: [], blocked: [], incoming: [] };
+  const a = (extra: object = {}) => ({ allianceId: 'A', openJoin: false, memberCount: 3, memberLimit: 10, ...extra });
+  const mine = (...ids: string[]) => ({ ...none, mine: ids.map((allianceId) => ({ allianceId, expiresAt: T0 + DAY })) });
+  const kind = (al: ReturnType<typeof a>, view = none as Parameters<typeof directoryAction>[2]) => directoryAction(al, VILLAGE, view, T0).kind;
+  assert.equal(kind(a({ openJoin: true })), 'join');
+  assert.equal(kind(a({ openJoin: true, memberCount: 10 })), 'full');
+  assert.equal(kind(a()), 'request');
+  assert.equal(kind(a({ memberCount: 10 })), 'request');
+  assert.equal(kind(a({ minBonfire: 10 })), 'locked');
+  assert.equal(kind(a({ openJoin: true, minPower: 9000 })), 'locked');
+  assert.equal(kind(a({ minBonfire: 10 }), mine('A')), 'asked');
+  assert.equal(kind(a({ openJoin: true }), mine('A')), 'join');
+  assert.equal(kind(a(), mine('B', 'C')), 'request');
+  assert.equal(kind(a(), mine('B', 'C', 'D')), 'limit');
+  assert.equal(kind(a({ openJoin: true }), mine('B', 'C', 'D')), 'join');
+  const blocked = { ...none, blocked: [{ allianceId: 'A', until: T0 + HOUR + 1 }] };
+  assert.deepEqual(directoryAction(a(), VILLAGE, blocked, T0), { kind: 'rejected', hours: 2 });
+  assert.equal(directoryAction(a(), VILLAGE, blocked, T0 + 2 * HOUR).kind, 'request');
+});
+
+test('Allianz-Liste: Suchergebnisse zeigen den neuesten bekannten Stand', () => {
+  const alt = [{ allianceId: 'A', updatedAt: 1, minPower: 5 }, { allianceId: 'B', updatedAt: 9, minPower: 5 }, { allianceId: 'C', updatedAt: 1, minPower: 5 }];
+  const live = [{ allianceId: 'A', updatedAt: 2, minPower: 7 }, { allianceId: 'B', updatedAt: 3, minPower: 7 }, { allianceId: 'D', updatedAt: 3, minPower: 7 }];
+  assert.deepEqual(freshest(alt, live).map((a) => a.allianceId + a.minPower), ['A7', 'B5', 'C5']);
+});
+
+test('Allianz-Fenster: Die Zahl am Reiter hat einen eigenen Stil', () => {
+  assert.match(readFileSync('src/components/AllianceDashboard.tsx', 'utf8'), /ali-tab-badge">\{joinRequests\.incoming\.length\}/);
+  assert.match(readFileSync('src/styles/game.css', 'utf8'), /^\.ali-tab-badge \{/m);
+});
+
+test('Punkt am Allianz-Knopf: benutzt die Klasse, die im Stil wirklich sichtbar macht', () => {
+  assert.match(readFileSync('src/styles/game.css', 'utf8'), /\.tab-dot\.visible \{/);
+  assert.match(readFileSync('src/components/AllianceDashboard.tsx', 'utf8'), /news = unreadChat \+ joinRequests\.incoming\.length;[^}]*classList\.toggle\('visible', !isTabActive && news > 0\)/);
+});
+
+test('Reiter der Allianz: Zahl und Sprache loesen ein Neuzeichnen aus', () => {
+  const src = readFileSync('src/components/AllianceDashboard.tsx', 'utf8');
+  const deps = src.slice(src.indexOf('const dashboardTabs:')).match(/\n  \}, \[([^\]]*)\]\);/)![1];
+  assert.match(deps, /joinRequests\.incoming\.length/);
+  assert.match(deps, /\blang\b/);
+});
+
+test('Briefe zur Anfrage liegen im Postfach unter „Allianz“', () => {
+  const a = { allianceId: 'A', tag: 'AAA', name: 'Alpha' };
+  assert.deepEqual([joinAcceptedMail(a, 1).category, joinRejectedMail(a, 1).category], ['alliance', 'alliance']);
 });

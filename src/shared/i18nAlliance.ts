@@ -1,5 +1,6 @@
 import { type LanguageCode } from './i18n';
 import { ALLIANCE_MORE_I18N } from './i18nAllianceMore';
+import { JOIN_I18N } from './i18nJoin';
 
 export const ALLIANCE_PANEL_I18N: Record<LanguageCode, Record<string, string>> = {
   de: {
@@ -2946,7 +2947,7 @@ export const ALLIANCE_DASHBOARD_EXTRA_I18N: Record<LanguageCode, Record<string, 
 };
 
 for (const lang of Object.keys(ALLIANCE_PANEL_I18N) as LanguageCode[]) {
-  Object.assign(ALLIANCE_DASHBOARD_EXTRA_I18N[lang], ALLIANCE_MORE_I18N[lang]);
+  Object.assign(ALLIANCE_DASHBOARD_EXTRA_I18N[lang], ALLIANCE_MORE_I18N[lang], JOIN_I18N[lang]);
   Object.assign(ALLIANCE_PANEL_I18N[lang], ALLIANCE_DASHBOARD_EXTRA_I18N.en, ALLIANCE_DASHBOARD_EXTRA_I18N[lang]);
 }
 

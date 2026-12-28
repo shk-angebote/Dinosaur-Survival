@@ -9888,6 +9888,81 @@
   color: var(--text-muted);
 }
 
+.ali-tab-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Beitrittsanfragen und Voraussetzungen */
+.ali-join-reqs {
+  margin-top: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ali-join-reqs .is-unmet,
+.ali-join-below {
+  color: #f87171;
+}
+
+.ali-join-below {
+  margin-top: 3px;
+  font-size: 11px;
+}
+
+.ali-join-section {
+  border-color: rgba(251, 191, 36, 0.4);
+}
+
+.ali-join-who {
+  min-width: 0;
+  flex: 1 1 150px;
+}
+
+.ali-join-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ali-join-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ali-join-field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  gap: 10px;
+}
+
+.ali-join-hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.ali-join-hint.is-warn {
+  margin-bottom: 8px;
+  color: #fbbf24;
+}
+
 .ali-empty-state {
   padding: 28px 16px;
   text-align: center;
