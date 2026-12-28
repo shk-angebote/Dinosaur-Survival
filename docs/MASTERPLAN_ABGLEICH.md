@@ -35,7 +35,7 @@ Ehrlich getrennt: **Fertig** · **Teilweise** · **Nicht vorhanden** · *nicht g
 - **Chat (13):** Weltchat und Allianzchat vorhanden, Chat-Übersetzung und private Nachrichten fehlen.
 - **Leistung (19):** auf einem iPhone 13 gemessen, 57 Bilder pro Sekunde im Dorf (`docs/handy-leistung.md`). Ältere und günstige Handys sind *nicht geprüft*, eine sparsame Grafikstufe fehlt.
 - **Siedlungsskins (7.1):** zwei gemalte Skins vorhanden (einer für den Feuerfürsten), Kauf und Bonus sind nicht festgelegt.
-- **Schutz im Browser (19, Sicherheit):** Die Regel gegen eingeschleusten Code (Content-Security-Policy) läuft auf dem Live-Server im Testmodus und blockiert noch nichts.
+- **Schutz im Browser (19, Sicherheit):** Die Regel gegen eingeschleusten Code (Content-Security-Policy) blockiert seit dem 29.12.2026 auf dem Live-Server fremden Code (vorher Testmodus).
 - **Ton (4.1):** kurze, im Browser erzeugte Töne für Tippen, Bauen, Treffer, Sieg, Niederlage, Horn und Ähnliches (abschaltbar). Musik und Umgebungsgeräusche fehlen.
 
 ## 3. Nicht vorhanden
