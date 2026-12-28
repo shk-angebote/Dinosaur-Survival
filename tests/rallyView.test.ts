@@ -28,10 +28,9 @@ test('Wo der Trupp nach dem Kampf geblieben ist', () => {
   const late = { joinedAt: 0, travelMs: 1500 } as any;
   assert.equal(squadFate(rally(), p), 'Als Besatzung eingezogen');
   assert.equal(squadFate(rally({}, false), p), 'Wieder zu Hause');
-  assert.equal(squadFate(rally(), late), null, 'wer zu spät kam, war nicht dabei');
-  assert.equal(squadFate(rally({ battleResult: null }), p), null, 'der Kampf steht noch aus');
-  assert.equal(squadFate(rally({ volcanoBooked: undefined }), p), null, 'Bosse: Der Trupp läuft erst heim');
-  for (const victory of [true, false]) assertTranslated(squadFate(rally({}, victory), p)!);
+  assert.equal(squadFate(rally(), late), 'Wieder zu Hause', 'wer zu spät kam, war nicht dabei');
+  assert.equal(squadFate(rally({ volcanoBooked: undefined }), p), 'Wieder zu Hause', 'Bosse haben keine Besatzung');
+  for (const victory of [true, false]) assertTranslated(squadFate(rally({}, victory), p));
 });
 
 test('Bericht: Die Anteile ergeben zusammen 100 %, auch wenn Fähigkeiten die Rallye stärker machen', () => {

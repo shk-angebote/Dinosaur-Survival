@@ -13,6 +13,7 @@ import {
   ALLIANCE_HQ2_MIN_MEMBERS,
   hasWarehouseResources,
   ALLIANCE_RESOURCE_LABELS,
+  resourceListText,
   ALLIANCE_TERRITORY_FIELD_SIZE,
   ALLIANCE_TOTEM_BUILD_COST,
   ALLIANCE_WAREHOUSE_DONATE_PRESETS,
@@ -332,10 +333,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                     {hqCostOk ? '✓' : '✕'} {t('ali.ov.reqBuildCost')}
                   </span>
                   <span className="mono">
-                    {ALLIANCE_HQ_BUILD_COST.meat} {ALLIANCE_RESOURCE_LABELS.meat.slice(0, 2)} ·{' '}
-                    {ALLIANCE_HQ_BUILD_COST.wood} {ALLIANCE_RESOURCE_LABELS.wood.slice(0, 2)} ·{' '}
-                    {ALLIANCE_HQ_BUILD_COST.stone} {ALLIANCE_RESOURCE_LABELS.stone.slice(0, 2)} ·{' '}
-                    {ALLIANCE_HQ_BUILD_COST.fur} {ALLIANCE_RESOURCE_LABELS.fur.slice(0, 2)}
+                    {resourceListText(ALLIANCE_HQ_BUILD_COST)}
                   </span>
                 </li>
               </ul>
@@ -407,10 +405,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                   <li className={hq2CostOk ? 'is-met' : 'is-missing'}>
                     <span>{hq2CostOk ? '✓' : '✕'} {t('ali.ov.reqBuildCost')}</span>
                     <span className="mono">
-                      {ALLIANCE_HQ2_BUILD_COST.meat} {ALLIANCE_RESOURCE_LABELS.meat.slice(0, 2)} ·{' '}
-                      {ALLIANCE_HQ2_BUILD_COST.wood} {ALLIANCE_RESOURCE_LABELS.wood.slice(0, 2)} ·{' '}
-                      {ALLIANCE_HQ2_BUILD_COST.stone} {ALLIANCE_RESOURCE_LABELS.stone.slice(0, 2)} ·{' '}
-                      {ALLIANCE_HQ2_BUILD_COST.fur} {ALLIANCE_RESOURCE_LABELS.fur.slice(0, 2)}
+                      {resourceListText(ALLIANCE_HQ2_BUILD_COST)}
                     </span>
                   </li>
                 </ul>
@@ -469,10 +464,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                   {totemCostOk ? '✓' : '✕'} {t('ali.ov.reqBuildCost')}
                 </span>
                 <span className="mono">
-                  {ALLIANCE_TOTEM_BUILD_COST.meat} {ALLIANCE_RESOURCE_LABELS.meat.slice(0, 2)} ·{' '}
-                  {ALLIANCE_TOTEM_BUILD_COST.wood} {ALLIANCE_RESOURCE_LABELS.wood.slice(0, 2)} ·{' '}
-                  {ALLIANCE_TOTEM_BUILD_COST.stone} {ALLIANCE_RESOURCE_LABELS.stone.slice(0, 2)} ·{' '}
-                  {ALLIANCE_TOTEM_BUILD_COST.fur} {ALLIANCE_RESOURCE_LABELS.fur.slice(0, 2)}
+                  {resourceListText(ALLIANCE_TOTEM_BUILD_COST)}
                 </span>
               </li>
             </ul>
@@ -548,8 +540,6 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
         const upCost = nest ? dodoNestUpgradeCost(nest.level) : null;
         const upOk = upCost ? hasWarehouseResources(warehouse, upCost) : false;
         const hasHq = Boolean(myAlliance.hq || myAlliance.hq2);
-        const costText = (c: Record<ResourceKey, number>) =>
-          RESOURCE_KEYS.map((k) => `${c[k]} ${ALLIANCE_RESOURCE_LABELS[k].slice(0, 2)}`).join(' · ');
         const building = myAlliance.construction?.kind === 'nest';
         return (
           <div className="ali-section alidash-struct-card">
@@ -579,7 +569,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                       </button>
                     )}
                   </div>
-                  {upCost ? <p className="mono">{tm('Ausbau')}: {costText(upCost)}</p> : <p className="mono">{tm('Höchste Stufe erreicht')}</p>}
+                  {upCost ? <p className="mono">{tm('Ausbau')}: {resourceListText(upCost)}</p> : <p className="mono">{tm('Höchste Stufe erreicht')}</p>}
                 </>
               ) : (
                 <>
@@ -589,7 +579,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
                     </li>
                     <li className={buildOk ? 'is-met' : 'is-missing'}>
                       <span>{buildOk ? '✓' : '✕'} {t('ali.ov.reqBuildCost')}</span>
-                      <span className="mono">{costText(DODO_NEST_BUILD_COST)}</span>
+                      <span className="mono">{resourceListText(DODO_NEST_BUILD_COST)}</span>
                     </li>
                   </ul>
                   <button

@@ -618,16 +618,16 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
                       </div>
                       <div className="alidash-wh-ministock mono">
                         <span>
-                          {ALLIANCE_RESOURCE_LABELS.meat.slice(0, 2)} {Math.floor(warehouse.meat)}
+                          {ALLIANCE_RESOURCE_LABELS.meat} {Math.floor(warehouse.meat)}
                         </span>
                         <span>
-                          · {ALLIANCE_RESOURCE_LABELS.wood.slice(0, 2)} {Math.floor(warehouse.wood)}
+                          · {ALLIANCE_RESOURCE_LABELS.wood} {Math.floor(warehouse.wood)}
                         </span>
                         <span>
-                          · {ALLIANCE_RESOURCE_LABELS.stone.slice(0, 2)} {Math.floor(warehouse.stone)}
+                          · {ALLIANCE_RESOURCE_LABELS.stone} {Math.floor(warehouse.stone)}
                         </span>
                         <span>
-                          · {ALLIANCE_RESOURCE_LABELS.fur.slice(0, 2)} {Math.floor(warehouse.fur)}
+                          · {ALLIANCE_RESOURCE_LABELS.fur} {Math.floor(warehouse.fur)}
                         </span>
                       </div>
                       {canSpendWarehouse ? (

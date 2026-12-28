@@ -7,7 +7,7 @@ import { sumRallyTroops, type RallyDTO, type RallyParticipantDTO, type RallyPart
 import { participantReturnAt, powerSharePct, settledAtBattle } from './rallyJoin.ts';
 
 const num = (n: number) => Math.round(n).toLocaleString('de-DE');
-const LOOT_LABELS: [string, string][] = [
+export const LOOT_LABELS: [string, string][] = [
   ['meat', 'Fleisch'], ['wood', 'Holz'], ['stone', 'Stein'], ['fur', 'Fell'], ['goldenBones', 'Goldene Knochen'], ['heroXp', 'Helden-Erfahrung'],
 ];
 const HOME = 'Deine Truppen sind wieder zu Hause.';

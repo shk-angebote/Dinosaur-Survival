@@ -1,4 +1,5 @@
 import { type LanguageCode } from './i18n';
+import { ALLIANCE_MORE_I18N } from './i18nAllianceMore';
 
 export const ALLIANCE_PANEL_I18N: Record<LanguageCode, Record<string, string>> = {
   de: {
@@ -1447,7 +1448,7 @@ export const ALLIANCE_DASHBOARD_EXTRA_I18N: Record<LanguageCode, Record<string, 
     'ali.dash.joinBtn': 'Beitreten',
     'ali.dash.fullStatus': 'Voll',
     'ali.dash.closedStatus': 'Geschlossen',
-    'ali.dash.createNote': 'Als Gründer erhältst du automatisch Rang 5: Anführer. Dein Dorf bei X:{x} · Y:{y} bildet das Zentrum eures neuen Allianzgebiets.',
+    'ali.dash.createNote': 'Als Gründer erhältst du automatisch Rang 5: Anführer. Euer Allianzgebiet entsteht, sobald ihr den Hauptstützpunkt errichtet.',
     'ali.dash.nameLabel': 'Allianzname (3–32 Zeichen)',
     'ali.dash.namePlaceholder': 'z. B. Caldera-Wächter',
     'ali.dash.tagLabel': 'Kürzel [TAG] (3 Großbuchstaben A-Z)',
@@ -1533,10 +1534,9 @@ export const ALLIANCE_DASHBOARD_EXTRA_I18N: Record<LanguageCode, Record<string, 
     'ali.rally.resolvedSectionTitle': 'Abgeschlossene Rallies & Kampfberichte ({count})',
     'ali.rally.victory': 'Sieg',
     'ali.rally.defeat': 'Niederlage',
-    'ali.rally.lossRateAndTribes': 'Verlustrate {loss}% · {tribes} Stämme',
+    'ali.rally.lossRate': 'Verlustrate {loss}% · Teilnehmer: {count}',
     'ali.rally.claimingBtn': 'Buche ein...',
     'ali.rally.claimTroopsBtn': 'Truppen abholen',
-    'ali.rally.claimedBadge': 'Abgeholt',
   },
   en: {
     'ali.rank.5.name': 'Leader',
@@ -1797,7 +1797,7 @@ export const ALLIANCE_DASHBOARD_EXTRA_I18N: Record<LanguageCode, Record<string, 
     'ali.dash.joinBtn': 'Join',
     'ali.dash.fullStatus': 'Full',
     'ali.dash.closedStatus': 'Closed',
-    'ali.dash.createNote': 'As founder you automatically receive Rank 5: Leader. Your village at X:{x} · Y:{y} forms the center of your new alliance territory.',
+    'ali.dash.createNote': 'As founder you automatically receive Rank 5: Leader. Your alliance territory appears once you build the headquarters.',
     'ali.dash.nameLabel': 'Alliance Name (3–32 characters)',
     'ali.dash.namePlaceholder': 'e.g. Caldera Guardians',
     'ali.dash.tagLabel': 'Tag [TAG] (3 uppercase letters A-Z)',
@@ -1883,10 +1883,9 @@ export const ALLIANCE_DASHBOARD_EXTRA_I18N: Record<LanguageCode, Record<string, 
     'ali.rally.resolvedSectionTitle': 'Completed Rallies & Battle Reports ({count})',
     'ali.rally.victory': 'Victory',
     'ali.rally.defeat': 'Defeat',
-    'ali.rally.lossRateAndTribes': 'Loss rate {loss}% · {tribes} Tribes',
+    'ali.rally.lossRate': 'Loss rate {loss}% · Participants: {count}',
     'ali.rally.claimingBtn': 'Claiming...',
     'ali.rally.claimTroopsBtn': 'Claim Troops',
-    'ali.rally.claimedBadge': 'Claimed',
   },
   tr: {
     'ali.rank.5.name': 'Lider',
@@ -2947,10 +2946,7 @@ export const ALLIANCE_DASHBOARD_EXTRA_I18N: Record<LanguageCode, Record<string, 
 };
 
 for (const lang of Object.keys(ALLIANCE_PANEL_I18N) as LanguageCode[]) {
-  Object.assign(
-    ALLIANCE_PANEL_I18N[lang],
-    ALLIANCE_DASHBOARD_EXTRA_I18N.en,
-    ALLIANCE_DASHBOARD_EXTRA_I18N[lang] || {}
-  );
+  Object.assign(ALLIANCE_DASHBOARD_EXTRA_I18N[lang], ALLIANCE_MORE_I18N[lang]);
+  Object.assign(ALLIANCE_PANEL_I18N[lang], ALLIANCE_DASHBOARD_EXTRA_I18N.en, ALLIANCE_DASHBOARD_EXTRA_I18N[lang]);
 }
 

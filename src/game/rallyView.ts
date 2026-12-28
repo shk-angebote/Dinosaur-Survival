@@ -54,8 +54,15 @@ export function staleRallies(bound: Record<string, { kept?: boolean; at?: number
   return Object.entries(bound ?? {}).filter(([id, e]) => e.kept && !serverRallies.includes(id) && nowMs - (e.at ?? 0) > NEW_BINDING_MS).map(([id]) => id);
 }
 
-/** Wo der Trupp nach dem Kampf um Vulkan, Nest oder Höhle geblieben ist. Sonst null, dann läuft er heim und wird abgeholt. */
-export function squadFate(rally: RallyDTO, p: RallyParticipantDTO): string | null {
-  if (!rally.battleResult || !settledAtBattle(rally, p)) return null;
-  return rally.battleResult.victory ? 'Als Besatzung eingezogen' : 'Wieder zu Hause';
+/** Wo ein abgerechneter Trupp geblieben ist: in Vulkan, Nest oder Höhle oder wieder im Dorf. */
+export const squadFate = (rally: RallyDTO, p: RallyParticipantDTO): string =>
+  rally.battleResult?.victory && settledAtBattle(rally, p) ? 'Als Besatzung eingezogen' : 'Wieder zu Hause';
+
+/** Ausgang, der weder Sieg noch Niederlage ist. */
+export function specialResult(rally: RallyDTO): string | null {
+  const fight = rally.battleResult;
+  if (fight?.cancelled) return t('boss.cancelled');
+  if (fight?.missed) return noFightText(rally.target);
+  if (fight?.reinforced) return 'Besatzung verstärkt';
+  return rally.target.type === 'dodo' ? 'Dodo-Rallye beendet' : null;
 }

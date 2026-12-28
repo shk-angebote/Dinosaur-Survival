@@ -1702,7 +1702,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                 <div className="ali-stack">
                     <form className="ali-form ali-stack" onSubmit={handleCreateSubmit}>
                       <div className="ali-create-note">
-                        {t('ali.dash.createNote', { x: homeTile.x, y: homeTile.y })}
+                        {t('ali.dash.createNote')}
                       </div>
 
                       <div className="ali-form-grid">
@@ -2260,9 +2260,9 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                         {completedTradePosts.map((post) => (
                           <div key={post.postId} className="ali-tradeforum-history-row">
                             <div className="ali-tradeforum-history-main">
-                              <strong>{post.acceptedByTribeName || t('alliance.tab.members')}</strong>{' '}
+                              <strong data-no-i18n>{post.acceptedByTribeName || t('alliance.tab.members')}</strong>{' '}
                               {t('ali.trade.fulfilledText')}{' '}
-                              <strong>{post.creatorTribeName}</strong>:{' '}
+                              <strong data-no-i18n>{post.creatorTribeName}</strong>:{' '}
                               <span className="mono">
                                 {post.requestAmount.toLocaleString()}{' '}
                                 {ALLIANCE_RESOURCE_LABELS[post.requestResource]} ⇄{' '}

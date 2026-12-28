@@ -17,6 +17,8 @@
     "Behoben: Die Namen der Sammelstellen stehen jetzt auch nach dem Neuerscheinen in deiner Sprache auf der Karte.",
     "Behoben: Beim Aufwerten und in der Erkundung zählen nur noch Soldaten, die im Dorf sind. Wer auf einem Marsch, in einer Rallye oder in einer Besatzung ist, konnte bisher gleichzeitig aufgewertet werden und in der Erkundung mitkämpfen.",
     "Behoben: Nach einer Rallye kommen Soldaten und Beute von allein nach Hause, auch wenn du nicht im Spiel bist. Bisher musste dafür die Weltkarte oder das Allianz-Fenster offen sein. Der Bericht im Postfach nennt jetzt die echten Zahlen statt geschätzter.",
-    "Behoben: Füllt eine Rallye nur die eigene Besatzung am Vulkan oder an einem Dinonest auf, bringt das keine 1.000 Allianz-EP mehr, die gibt es für eine Eroberung. Truppen und Stärke einer Rallye sieht nur noch die eigene Allianz."
+    "Behoben: Füllt eine Rallye nur die eigene Besatzung am Vulkan oder an einem Dinonest auf, bringt das keine 1.000 Allianz-EP mehr, die gibt es für eine Eroberung. Truppen und Stärke einer Rallye sieht nur noch die eigene Allianz.",
+    "Behoben: Das Allianz-Fenster ist jetzt in allen acht Sprachen vollständig übersetzt. Bisher standen dort 163 Texte nur auf Deutsch oder Englisch.",
+    "Behoben: Die Rallye-Fenster zeigen Namen und Beute ganz statt abgeschnitten, nennen eine reine Verstärkung nicht mehr Sieg und zeigen auch Goldene Knochen und Helden-Erfahrung."
   ]
 }

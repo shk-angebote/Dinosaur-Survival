@@ -3,10 +3,9 @@ import bridge from '../multiplayerBridge';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
 import { isLateJoiner, joinerArrivesAt, onTimeParticipants } from '../shared/rallyJoin';
 import { gameNow } from '../game/gameClock';
-import { noFightText, rallyPowerNow, squadFate } from '../game/rallyView';
+import { rallyPowerNow, specialResult } from '../game/rallyView';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
 import {
-  canPlayerClaimRally,
   formatRallyCountdown,
   getRallyVisualPhase,
   type RallyDTO,
@@ -14,12 +13,12 @@ import {
   type RallyTroopsDTO,
 } from '../shared/rallyEngine';
 import { RallyBattleReportModal } from './RallyBattleReportModal';
+import { renderTargetIcon, RallyTargetCard, ResolvedRallyCard } from './RallyCards';
 import { RallyTroopModal } from './RallyTroopModal';
 import { RallyBonusModal } from './RallyBonusModal';
 import { useI18n as useLang } from '../shared/i18n';
 import { tm } from '../shared/mailI18n';
 import { useI18n } from '../shared/i18n';
-import { ALLIANCE_RESOURCE_LABELS } from '../shared/allianceConfig';
 
 export interface RallyPanelProps {
   rallies: RallyDTO[];
@@ -44,50 +43,6 @@ export interface RallyPanelProps {
     heroNames?: string[];
   }) => Promise<{ ok: boolean; error?: string }>;
   onClaimRally: (rally: RallyDTO) => Promise<boolean>;
-}
-
-function renderTargetIcon(icon: string, isTitan: boolean): React.ReactNode {
-  if (['🌋', '🥚', '🦴'].includes(icon)) return <span aria-hidden="true" className="text-xl">{icon}</span>;
-  const stroke = isTitan ? '#f97316' : '#fbbf24';
-  switch (icon) {
-    case 'velociraptor':
-      return (
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M2 15c4-1 7-4 10-4l4-5 5 1-2 3-3 1 1 4-4 1-2 4" />
-          <path d="M10 14l-1 5M14 14l2 5" />
-        </svg>
-      );
-    case 'stegosaurus':
-      return (
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M3 16c2-4 5-6 9-6s7 2 9 6H3Z" />
-          <path d="M6 12 7 8l2 3 2-4 2 3 2-3 2 4" />
-          <path d="M6 16v4M11 16v4M16 16v4" />
-        </svg>
-      );
-    case 'ankylosaurus':
-      return (
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M6 15c1-4 4-6 8-6s6 2 7 6H6Z" />
-          <circle cx="3.5" cy="14.5" r="2" />
-          <path d="M8 15v4M13 15v4M18 15v4" />
-        </svg>
-      );
-    case 'spinosaurus':
-      return (
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M2 16c3-1 5-3 7-3 1-5 5-7 7-3l4-1 2 2-3 3-4 1-2 4" />
-          <path d="M9 13V8M12 12V6M15 11V8" />
-        </svg>
-      );
-    default:
-      return (
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M2 17c4-1 6-5 9-5l3-6h6l1 3-3 1 2 2-4 1-1 4-3 1" />
-          <path d="M10 15v5M14 15l2 5" />
-        </svg>
-      );
-  }
 }
 
 export const RallyPanel: React.FC<RallyPanelProps> = ({
@@ -222,48 +177,14 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
             </div>
           )}
           <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-            {bosses.map(({ boss, target }) => {
-              const isTitan = target.type === 'titan';
-              return (
-                <div
-                  key={target.targetId}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-stone-800 bg-stone-900/75 p-3 transition hover:border-amber-500/45"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-500/25 bg-stone-950">
-                      {renderTargetIcon(target.icon, isTitan)}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-bold text-stone-100">
-                        {target.targetName}
-                      </div>
-                      <div className="font-mono text-[11px] text-stone-400 tabular-nums">
-                        {t('ali.tree.levelPrefix')} {target.level} · {t('hud.power.short')}{' '}
-                        {target.power.toLocaleString()} · X:{target.x} | Y:{target.y}
-                      </div>
-                      <div className="font-mono text-[11px] text-sky-300/90 tabular-nums">
-                        {t('boss.march')}: {formatRallyCountdown(Math.round(bossMarchMs(myVillage, target) / troopSnap.marchSpeed))}
-                      </div>
-                      <div className="mt-0.5 font-mono text-[11px] text-amber-300/90 tabular-nums">
-                        {t('ali.rally.lootLabel')} {target.rewardResources.meat.toLocaleString()}{' '}
-                        {ALLIANCE_RESOURCE_LABELS.meat.slice(0, 2)} ·{' '}
-                        {target.rewardResources.wood.toLocaleString()}{' '}
-                        {ALLIANCE_RESOURCE_LABELS.wood.slice(0, 2)} ·{' '}
-                        {target.rewardResources.stone.toLocaleString()}{' '}
-                        {ALLIANCE_RESOURCE_LABELS.stone.slice(0, 2)}
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setStartTarget(target)}
-                    className="shrink-0 whitespace-nowrap rounded-lg border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25"
-                  >
-                    {t('ali.rally.rallyBtn')}
-                  </button>
-                </div>
-              );
-            })}
+            {bosses.map(({ target }) => (
+              <RallyTargetCard
+                key={target.targetId}
+                target={target}
+                marchMs={Math.round(bossMarchMs(myVillage, target) / troopSnap.marchSpeed)}
+                onPick={setStartTarget}
+              />
+            ))}
           </div>
         </div>
       )}
@@ -309,13 +230,8 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                 countdownText = '00:00';
                 phaseColor = 'text-sky-300';
               } else if (phase === 'returning' && rally.battleResult) {
-                phaseText = rally.battleResult.cancelled
-                  ? t('boss.cancelled')
-                  : rally.battleResult.missed
-                  ? noFightText(rally.target)
-                  : rally.battleResult.victory
-                  ? t('ali.rally.phaseReturningWin')
-                  : t('ali.rally.phaseReturningLoss');
+                phaseText = specialResult(rally)
+                  ?? (rally.battleResult.victory ? t('ali.rally.phaseReturningWin') : t('ali.rally.phaseReturningLoss'));
                 countdownText = formatRallyCountdown(rally.battleResult.returnEndsAt - nowMs);
                 phaseColor = rally.battleResult.victory ? 'text-emerald-400' : 'text-rose-400';
               }
@@ -333,7 +249,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-sm font-extrabold text-stone-100">
+                          <span className="min-w-0 break-words text-sm font-extrabold text-stone-100">
                             {rally.target.targetName}
                           </span>
                           {rally.target.type !== 'volcano' && (
@@ -464,79 +380,18 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
             {t('ali.rally.resolvedSectionTitle', { count: resolvedRallies.length })}
           </div>
           <div className="space-y-2">
-            {resolvedRallies.slice(0, 12).map((rally) => {
-              const br = rally.battleResult!;
-              const claimable = canPlayerClaimRally(rally, playerId, nowMs);
-              const myPart = rally.participants.find((p) => p.playerId === playerId);
-              return (
-                <div
-                  key={rally.rallyId}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-800 bg-stone-950/70 px-4 py-3"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
-                        br.victory
-                          ? 'border-emerald-500/35 bg-emerald-950/40'
-                          : 'border-rose-500/35 bg-rose-950/40'
-                      }`}
-                    >
-                      {renderTargetIcon(rally.target.icon, rally.target.type === 'titan')}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-sm font-bold">
-                        <span className={br.victory ? 'text-emerald-400' : 'text-rose-400'}>
-                          {br.cancelled ? t('boss.cancelled') : br.missed ? noFightText(rally.target) : br.victory ? t('ali.rally.victory') : t('ali.rally.defeat')}
-                        </span>
-                        <span className="truncate text-stone-100">{rally.target.targetName}</span>
-                      </div>
-                      <div className="font-mono text-[11px] text-stone-400 tabular-nums">
-                        {t('hud.power.short')} {br.totalRallyPower.toLocaleString()} vs.{' '}
-                        {br.targetPower.toLocaleString()} ·{' '}
-                        {t('ali.rally.lossRateAndTribes', {
-                          loss: (br.lossRate * 100).toFixed(1),
-                          tribes: rally.participants.length,
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {claimable && (
-                      <button
-                        type="button"
-                        disabled={busyId === `claim:${rally.rallyId}`}
-                        onClick={() => void onClaimRally(rally)}
-                        className="whitespace-nowrap rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-stone-950 transition hover:brightness-110 disabled:opacity-45"
-                      >
-                        {busyId === `claim:${rally.rallyId}`
-                          ? t('ali.rally.claimingBtn')
-                          : t('ali.rally.claimTroopsBtn')}
-                      </button>
-                    )}
-                    {myPart?.claimed && (
-                      <span className="text-[11px] font-semibold text-emerald-400">
-                        {squadFate(rally, myPart) ?? t('ali.rally.claimedBadge')}
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      data-rally-bonus={rally.rallyId}
-                      onClick={() => setBonusRallyId(rally.rallyId)}
-                      className="whitespace-nowrap rounded-lg border border-emerald-500/40 bg-emerald-950/50 px-3 py-1.5 text-xs font-bold text-emerald-300 transition hover:border-emerald-400"
-                    >
-                      {tm('Rally-Bonus', lang)}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setReportRallyId(rally.rallyId)}
-                      className="whitespace-nowrap rounded-lg border border-stone-700 bg-stone-900 px-3 py-1.5 text-xs font-semibold text-stone-200 transition hover:border-amber-400/60 hover:text-amber-200"
-                    >
-                      {t('ali.rally.battleReportBtn')}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+            {resolvedRallies.slice(0, 12).map((rally) => (
+              <ResolvedRallyCard
+                key={rally.rallyId}
+                rally={rally}
+                playerId={playerId}
+                nowMs={nowMs}
+                busyId={busyId}
+                onClaim={(r) => void onClaimRally(r)}
+                onReport={setReportRallyId}
+                onBonus={setBonusRallyId}
+              />
+            ))}
           </div>
         </div>
       )}

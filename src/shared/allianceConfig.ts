@@ -234,6 +234,11 @@ for (const rk of ['meat', 'wood', 'stone', 'fur'] as ResourceKey[]) {
   });
 }
 
+/** „7.400 Fleisch · 900 Fell“: ausgeschrieben, ohne das, was es nicht gibt. */
+export const resourceListText = (amounts: Record<ResourceKey, number>): string =>
+  (Object.keys(ALLIANCE_RESOURCE_LABELS) as ResourceKey[]).filter((key) => amounts[key] > 0)
+    .map((key) => `${amounts[key].toLocaleString('de-DE')} ${ALLIANCE_RESOURCE_LABELS[key]}`).join(' · ');
+
 export const ALLIANCE_WAREHOUSE_DONATE_PRESETS: number[] = [50, 200, 500];
 
 export function createEmptyWarehouse(): Record<ResourceKey, number> {
