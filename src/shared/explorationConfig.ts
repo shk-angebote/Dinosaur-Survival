@@ -42,26 +42,26 @@ const AREA_NAMES: readonly string[] = [
 
 /** Welche Saurierart in welchem Gebiet (je 10 Stufen) auftritt. */
 const AREA_SPECIES_IDS: readonly string[] = [
-  'compys',
-  'raptor',
-  'raptor',
-  'dilopho',
-  'stego',
-  'tricera',
-  'ankylo',
-  'spino',
-  'spino',
-  'trex',
-  'trex',
-  'trex',
-  'ankylo',
-  'spino',
-  'spino',
-  'trex',
-  'trex',
-  'trex',
-  'trex',
-  'trex'
+  'compsognathus',
+  'velociraptor',
+  'velociraptor',
+  'dilophosaurus',
+  'stegosaurus',
+  'triceratops',
+  'ankylosaurus',
+  'spinosaurus',
+  'spinosaurus',
+  'tyrannosaurus',
+  'tyrannosaurus',
+  'tyrannosaurus',
+  'ankylosaurus',
+  'spinosaurus',
+  'spinosaurus',
+  'tyrannosaurus',
+  'tyrannosaurus',
+  'tyrannosaurus',
+  'tyrannosaurus',
+  'tyrannosaurus'
 ];
 
 export interface ExplorationRewards {
@@ -83,7 +83,6 @@ export interface ExplorationStageInfo {
   accent: string;
   enemyName: string;
   enemyPower: number;
-  weaknessTip: string;
   /** Einmalige Belohnung für den ersten Sieg auf dieser Stufe. */
   rewards: ExplorationRewards;
 }
@@ -109,7 +108,7 @@ export function getExplorationStage(stageInput: number): ExplorationStageInfo {
   const area = Math.ceil(stage / EXPLORATION_STAGES_PER_AREA);
   const stageInArea = ((stage - 1) % EXPLORATION_STAGES_PER_AREA) + 1;
   const isBoss = stageInArea === EXPLORATION_STAGES_PER_AREA;
-  const speciesId = AREA_SPECIES_IDS[Math.min(AREA_SPECIES_IDS.length, area) - 1] || 'compys';
+  const speciesId = AREA_SPECIES_IDS[Math.min(AREA_SPECIES_IDS.length, area) - 1] || 'compsognathus';
   const species = DINO_SPECIES_CONFIG.find((s) => s.id === speciesId) || DINO_SPECIES_CONFIG[0];
   const bossMult = isBoss ? 3 : 1;
 
@@ -144,7 +143,6 @@ export function getExplorationStage(stageInput: number): ExplorationStageInfo {
     accent: species.accent,
     enemyName: isBoss ? `Alpha ${species.name}` : species.name,
     enemyPower: getExplorationEnemyPower(stage),
-    weaknessTip: species.weaknessTip,
     rewards: { resources, items }
   };
 }

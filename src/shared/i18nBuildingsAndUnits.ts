@@ -725,8 +725,8 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
     clubman: {
       name: 'Knuppelvechters-Arena',
       shortName: 'Arena',
-      role: 'Nahgevechtstraining (T1–T8)',
-      desc: 'Hier harden zware nahgevechtsstrijders zich van Rang I tot VIII. Hogere arenaniveaus ontgrendelen nieuwe rangen en promoties.',
+      role: 'Nabijgevechtstraining (T1–T8)',
+      desc: 'Hier harden zware nabijgevechtsstrijders zich van Rang I tot VIII. Hogere arenaniveaus ontgrendelen nieuwe rangen en promoties.',
       workerLabel: 'Drilmeesters',
       workerDesc: 'Versnelt de training van Knuppelvechters met 15% per drilmeester.',
     },
@@ -1217,7 +1217,7 @@ export const TROOPS_I18N: LangMap<Record<string, { name: string; role: string }>
   },
   nl: {
     slinger: { name: 'Steenslingeraars', role: 'Afstand · Hoge schade, licht gepantserd' },
-    clubman: { name: 'Knuppelvechters', role: 'Nahgevecht · Solide frontlinie, hoge draaglast' },
+    clubman: { name: 'Knuppelvechters', role: 'Nabijgevecht · Solide frontlinie, hoge draaglast' },
     dinorider: { name: 'Dinoruiters', role: 'Zware Cavalerie · Doorbreekt vijandelijke linies' },
   },
   ko: {

@@ -9,6 +9,7 @@ export interface DinoSpeciesLocalizedEntry {
   habitat: string;
   desc: string;
   strengths: string[];
+  /** Nennt die Heldenrolle, die gegen diese Art wirklich zählt (`counterRole` in dinoRules.ts), geprüft in tests/dinoCounter.test.ts. */
   weaknessTip: string;
 }
 
@@ -20,7 +21,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Ufergebüsch & Aschefarn',
       desc: 'Winzige, blitzschnelle Aasfresser, die in großen Rudeln über Vorräte und unachtsame Sammler herfallen.',
       strengths: ['Hohe Ausweichrate im Unterholz', 'Greift in Überzahl an'],
-      weaknessTip: 'Breite Salven der Steinschleuderer zerstreuen den Schwarm sofort.',
+      weaknessTip: 'Nahkampf-Helden sind im Vorteil: Sie zerschlagen den Schwarm, bevor er euch umzingelt.',
     },
     velociraptor: {
       name: 'Velociraptor-Rudel',
@@ -28,7 +29,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Farn-Dickicht & Felsschluchten',
       desc: 'Hochintelligente Sichelklauen-Jäger. Sie umzingeln ihre Beute koordiniert und schlagen aus dem Hinterhalt zu.',
       strengths: ['Tödliche Krit-Treffer mit Sichelklauen', 'Umgeht ungeschützte Flanken'],
-      weaknessTip: 'Ein stabiler Schildwall aus Keulenschwingern blockt ihren ersten Sprungangriff.',
+      weaknessTip: 'Tank-Helden sind im Vorteil: Sie fangen den ersten Sprungangriff ab.',
     },
     dilophosaurus: {
       name: 'Dilophosaurus',
@@ -36,7 +37,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Schwefelsümpfe & Flussdelta',
       desc: 'Spreizt seinen leuchtenden Halskragen und speit ätzendes Schwarzeis-Gift, das Rüstungen und Augen lähmt.',
       strengths: ['Fernkampf-Giftsäure über mittlere Distanz', 'Schwächt Verteidigung der Frontlinie'],
-      weaknessTip: 'Schnelle Dinoreiter unterlaufen seine Spuckdistanz und schalten ihn im Nahkampf aus.',
+      weaknessTip: 'Fernkampf-Helden sind im Vorteil: Sie treffen ihn, bevor sein Gift sie erreicht.',
     },
     stegosaurus: {
       name: 'Stegosaurus-Koloss',
@@ -44,7 +45,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Bernstein-Flussufer & Mammutsteppe',
       desc: 'Friedfertig, solange man ihm nicht zu nahe kommt. Sein mit vier Knochendornen bewehrter Thagomizer-Schwanz zertrümmert Felsen.',
       strengths: ['Massive Knochenplatten-Rüstung', 'Verheerender Rundum-Schwanzhieb'],
-      weaknessTip: 'Aus sicherer Distanz mit Steinschleuderern und Feuer-Runen zermürben.',
+      weaknessTip: 'Fernkampf-Helden sind im Vorteil: Sie bleiben außer Reichweite seines Stachelschwanzes.',
     },
     triceratops: {
       name: 'Triceratops-Leitbulle',
@@ -52,7 +53,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Basalt-Hochebene',
       desc: 'Ein gepanzerter Dreihorn-Koloss. Wenn er den Kopf senkt und losstürmt, hält keine einfache Holzpalisade stand.',
       strengths: ['Unaufhaltsamer Frontal-Ansturm', 'Nackenschild blockt frontale Geschosse'],
-      weaknessTip: 'Mit Tank-Helden ablenken und von den Flanken mit Keulenschwingern angreifen.',
+      weaknessTip: 'Nahkampf-Helden sind im Vorteil: Sie greifen von der Seite an, vorbei am Nackenschild.',
     },
     ankylosaurus: {
       name: 'Ankylosaurus-Panzerbestie',
@@ -60,7 +61,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Obsidian-Geröllfelder',
       desc: 'Von Kopf bis Schwanzkeule in verschmolzene Basalt-Osteoderme gehüllt. Fast immun gegen gewöhnliche Pfeile und Schleudersteine.',
       strengths: ['Extrem hohe physische Schadensreduktion', 'Knochenbrecher-Schwanzkeule'],
-      weaknessTip: 'Schamanen-Fähigkeiten und schwere Obsidian-Streitkeulen knacken den Panzer.',
+      weaknessTip: 'Fernkampf-Helden sind im Vorteil: Sie zielen auf die Lücken im Panzer.',
     },
     spinosaurus: {
       name: 'Spinosaurus-Flusstyrann',
@@ -68,7 +69,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Heißes Krater-Flussdelta',
       desc: 'Überragt selbst den T-Rex an Länge. Sein glühend gezeichnetes Rückensegel durchschneidet den Dampf der heißen Quellen.',
       strengths: ['Doppelangriff mit Kiefer & Riesenklauen', 'Erhöhter Schaden im Wasser & Nebel'],
-      weaknessTip: 'Kombiniere Schlingen-Forschung mit hochstufigen Fernkämpfern und Heilung.',
+      weaknessTip: 'Tank-Helden sind im Vorteil: Sie halten seinem Doppelangriff stand.',
     },
     tyrannosaurus: {
       name: 'Tyrannosaurus Rex (Caldera-Alpha)',
@@ -76,7 +77,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Zentraler Obsidian-Kraterrand',
       desc: 'Der unangefochtene Herrscher aus Glut & Basalt. Sein Gebrüll lässt die Erde beben, während seine Kiefer selbst härtesten Obsidian zermalmen.',
       strengths: ['Brüll-Schockwelle senkt Truppenmoral', 'Tödlicher Rüstungsdurchschlag'],
-      weaknessTip: 'Nur mit vereinter Heldenkraft, Dino-Fangnetzen und voller Truppenstärke bezwingbar.',
+      weaknessTip: 'Tank-Helden sind im Vorteil. Noch besser ist ein Trupp aus Nahkampf, Tank und Fernkampf.',
     },
   },
   en: {
@@ -86,7 +87,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Riverbank Brush & Ash Ferns',
       desc: 'Tiny, lightning-fast scavengers that descend in large packs upon supplies and unwary gatherers.',
       strengths: ['High evasion in undergrowth', 'Attacks in overwhelming numbers'],
-      weaknessTip: 'Wide volleys from Slingers disperse the swarm immediately.',
+      weaknessTip: 'Melee heroes have the edge: they break up the swarm before it surrounds you.',
     },
     velociraptor: {
       name: 'Velociraptor Pack',
@@ -94,7 +95,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Fern Thickets & Rock Gorges',
       desc: 'Highly intelligent sickle-claw hunters. They surround their prey in coordination and strike from ambush.',
       strengths: ['Lethal critical strikes with sickle claws', 'Flanks unprotected backlines'],
-      weaknessTip: 'A sturdy shield wall of Clubmen blocks their initial pounce.',
+      weaknessTip: 'Tank heroes have the edge: they absorb the first pounce.',
     },
     dilophosaurus: {
       name: 'Dilophosaurus',
@@ -102,7 +103,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Sulfur Swamps & River Delta',
       desc: 'Flaring its bright neck frill, it spits corrosive black-ash venom that blinds eyes and weakens armor.',
       strengths: ['Mid-range acidic venom spit', 'Weakens frontline defense'],
-      weaknessTip: 'Fast Dino Riders close inside its spitting range and take it down in melee.',
+      weaknessTip: 'Ranged heroes have the edge: they hit it before its venom reaches them.',
     },
     stegosaurus: {
       name: 'Stegosaurus Colossus',
@@ -110,7 +111,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Amber Riverbank & Mammoth Steppe',
       desc: 'Peaceful unless provoked. Its four-spiked thagomizer tail shatters solid rock.',
       strengths: ['Massive bone-plate armor', 'Devastating sweeping tail strike'],
-      weaknessTip: 'Wear it down from a safe distance with Slingers and fire runes.',
+      weaknessTip: 'Ranged heroes have the edge: they stay out of reach of its spiked tail.',
     },
     triceratops: {
       name: 'Triceratops Alpha Bull',
@@ -118,7 +119,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Basalt Plateau',
       desc: 'An armored three-horned behemoth. When it lowers its head and charges, no simple wooden palisade can hold.',
       strengths: ['Unstoppable frontal charge', 'Neck frill blocks frontal projectiles'],
-      weaknessTip: 'Divert with Tank heroes and strike its flanks with Clubmen.',
+      weaknessTip: 'Melee heroes have the edge: they strike from the side, past the neck frill.',
     },
     ankylosaurus: {
       name: 'Ankylosaurus Armored Beast',
@@ -126,7 +127,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Obsidian Boulder Fields',
       desc: 'Clad from head to tail-club in fused basalt osteoderms. Nearly impervious to ordinary sling stones.',
       strengths: ['Extremely high physical damage reduction', 'Bone-shattering tail club'],
-      weaknessTip: 'Shaman skills and heavy obsidian warclubs crack its armor shell.',
+      weaknessTip: 'Ranged heroes have the edge: they aim for the gaps in its armor.',
     },
     spinosaurus: {
       name: 'Spinosaurus River Tyrant',
@@ -134,7 +135,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Steaming Crater River Delta',
       desc: 'Exceeds even the T-Rex in length. Its ember-marked dorsal sail cuts through the steam of hot springs.',
       strengths: ['Dual assault with jaws & giant claws', 'Increased damage in water & mist'],
-      weaknessTip: 'Combine Snare research with high-tier ranged units and healing.',
+      weaknessTip: 'Tank heroes have the edge: they withstand its double attack.',
     },
     tyrannosaurus: {
       name: 'Tyrannosaurus Rex (Caldera Alpha)',
@@ -142,7 +143,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Central Obsidian Crater Rim',
       desc: 'The undisputed ruler of Ember & Basalt. Its roar shakes the earth while its jaws crush even the hardest obsidian.',
       strengths: ['Roar shockwave lowers troop morale', 'Lethal armor penetration'],
-      weaknessTip: 'Can only be conquered with combined hero power, Dino Capture Nets, and a full army.',
+      weaknessTip: 'Tank heroes have the edge. Even better is a squad of melee, tank and ranged.',
     },
   },
   tr: {
@@ -152,7 +153,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Nehir Kıyısı Çalılıkları ve Kül Eğreltileri',
       desc: 'Büyük sürüler halinde erzaklara ve dikkatsiz toplayıcılara saldıran minik, şimşek hızında leşçiller.',
       strengths: ['Çalılıklarda yüksek kaçınma', 'Sayıca üstün saldırı'],
-      weaknessTip: 'Sapancıların geniş yaylım ateşi sürüyü anında dağıtır.',
+      weaknessTip: 'Yakın dövüş kahramanları avantajlı: Sürü sizi kuşatmadan onu dağıtırlar.',
     },
     velociraptor: {
       name: 'Velociraptor Sürüsü',
@@ -160,7 +161,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Eğrelti Çalılıkları ve Kaya Kanyonları',
       desc: 'Yüksek zekâlı orak pençeli avcılar. Avlarını koordineli şekilde kuşatır ve pusudan saldırırlar.',
       strengths: ['Orak pençelerle ölümcül kritik vuruşlar', 'Korunmasız kanatları kuşatır'],
-      weaknessTip: 'Topuzculardan oluşan sağlam bir kalkan duvarı ilk sıçrama saldırısını engeller.',
+      weaknessTip: 'Tank kahramanlar avantajlı: İlk sıçramayı karşılarlar.',
     },
     dilophosaurus: {
       name: 'Dilophosaurus',
@@ -168,7 +169,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Kükürt Bataklıkları ve Nehir Deltası',
       desc: 'Parlak boyun yakasını açar ve zırhları eriten yakıcı kara kül zehri tükürür.',
       strengths: ['Orta menzilli asitli zehir', 'Ön cephe savunmasını zayıflatır'],
-      weaknessTip: 'Hızlı Dino Binicileri tükürme menzilinin altına girip yakın dövüşte etkisiz hale getirir.',
+      weaknessTip: 'Menzilli kahramanlar avantajlı: Zehri onlara ulaşmadan vururlar.',
     },
     stegosaurus: {
       name: 'Stegosaurus Devi',
@@ -176,7 +177,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Kehribar Nehir Kıyısı ve Mamut Bozkırı',
       desc: 'Fazla yaklaşılmadıkça sakindir. Dört kemik dikenli kuyruğu kayaları bile parçalar.',
       strengths: ['Devasa kemik plaka zırhı', 'Yıkıcı dairesel kuyruk darbesi'],
-      weaknessTip: 'Güvenli mesafeden Sapancılar ve ateş rünleriyle yıpratın.',
+      weaknessTip: 'Menzilli kahramanlar avantajlı: Dikenli kuyruğunun erişemeyeceği mesafede kalırlar.',
     },
     triceratops: {
       name: 'Triceratops Alfa Boğası',
@@ -184,7 +185,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Bazalt Yaylası',
       desc: 'Zırhlı üç boynuzlu dev. Başını eğip hücuma geçtiğinde hiçbir ahşap çit dayanamaz.',
       strengths: ['Durdurulamaz cephe hücumu', 'Boyun kalkanı önden gelen mermileri engeller'],
-      weaknessTip: 'Tank kahramanlarla dikkatini dağıtın ve kanatlardan Topuzcularla saldırın.',
+      weaknessTip: 'Yakın dövüş kahramanları avantajlı: Boyun kalkanını aşıp yandan saldırırlar.',
     },
     ankylosaurus: {
       name: 'Ankylosaurus Zırhlı Canavarı',
@@ -192,7 +193,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Obsidyen Taşlık Alanları',
       desc: 'Baştan kuyruk topuzuna kadar kaynaşmış bazalt plakalarla kaplıdır. Sıradan sapan taşlarına neredeyse bağışıklıdır.',
       strengths: ['Son derece yüksek fiziksel hasar azaltma', 'Kemik kıran kuyruk topuzu'],
-      weaknessTip: 'Şaman yetenekleri ve ağır obsidyen topuzlar zırhını çatlatır.',
+      weaknessTip: 'Menzilli kahramanlar avantajlı: Zırhındaki boşluklara nişan alırlar.',
     },
     spinosaurus: {
       name: 'Spinosaurus Nehir Tiranı',
@@ -200,7 +201,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Buharlı Krater Nehir Deltası',
       desc: 'Uzunlukta T-Rex’i bile aşar. Kor desenli sırt yelkeni sıcak kaynakların buharını yarar.',
       strengths: ['Çene ve dev pençelerle çifte saldırı', 'Su ve siste artırılmış hasar'],
-      weaknessTip: 'Tuzak araştırmasını yüksek seviyeli menzilli birlikler ve iyileştirmeyle birleştirin.',
+      weaknessTip: 'Tank kahramanlar avantajlı: Çifte saldırısına dayanırlar.',
     },
     tyrannosaurus: {
       name: 'Tyrannosaurus Rex (Kaldera Alfası)',
@@ -208,7 +209,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Merkez Obsidyen Krater Kıyısı',
       desc: 'Kor ve Bazalt’ın tartışmasız hükümdarı. Kükremesi yeri sarsar, çenesi en sert obsidyeni bile ezer.',
       strengths: ['Kükreme şok dalgası morali düşürür', 'Ölümcül zırh delme'],
-      weaknessTip: 'Yalnızca birleşik kahraman gücü, Dinozor Ağları ve tam ordu gücüyle alt edilebilir.',
+      weaknessTip: 'Tank kahramanlar avantajlı. Daha da iyisi: yakın dövüş, tank ve menzilli kahramandan oluşan bir ekip.',
     },
   },
   fr: {
@@ -218,7 +219,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Buissons de Rive & Fougères de Cendres',
       desc: 'Minuscules charognards ultra-rapides qui fondent en nombre sur les provisions et les récolteurs imprudents.',
       strengths: ['Forte esquive dans les fourrés', 'Attaque en surnombre'],
-      weaknessTip: 'De larges salves de Frondeurs dispersent immédiatement l’essaim.',
+      weaknessTip: 'Les héros de mêlée ont l’avantage : ils dispersent l’essaim avant qu’il ne vous encercle.',
     },
     velociraptor: {
       name: 'Meute de Vélociraptors',
@@ -226,7 +227,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Fourrés de Fougères & Gorges Rocheuses',
       desc: 'Chasseurs très intelligents aux griffes en faucille. Ils encerclent leur proie et frappent en embuscade.',
       strengths: ['Coups critiques mortels', 'Contourne les flancs non protégés'],
-      weaknessTip: 'Un mur de Porteurs de massue bloque leur premier bond.',
+      weaknessTip: 'Les héros Tank ont l’avantage : ils encaissent le premier bond.',
     },
     dilophosaurus: {
       name: 'Dilophosaure',
@@ -234,7 +235,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Marais de Soufre & Delta',
       desc: 'Déploie sa collerette colorée et crache un venin corrosif qui aveugle et affaiblit les armures.',
       strengths: ['Jet de venin acide à moyenne portée', 'Affaiblit la défense de front'],
-      weaknessTip: 'Les Chevaucheurs de dino rapides passent sous sa portée de tir et l’abattent en mêlée.',
+      weaknessTip: 'Les héros à distance ont l’avantage : ils le touchent avant que son venin ne les atteigne.',
     },
     stegosaurus: {
       name: 'Colosse Stégosaure',
@@ -242,7 +243,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Rive d’Ambre & Steppe des Mammouths',
       desc: 'Pacifique tant qu’on garde ses distances. Sa queue armée de quatre pointes osseuses brise la roche.',
       strengths: ['Armure massive de plaques osseuses', 'Coup de queue circulaire dévastateur'],
-      weaknessTip: 'Harcelez-le à distance sûre avec des Frondeurs et des runes de feu.',
+      weaknessTip: 'Les héros à distance ont l’avantage : ils restent hors de portée de sa queue à pointes.',
     },
     triceratops: {
       name: 'Tricératops Alpha',
@@ -250,7 +251,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Plateau de Basalte',
       desc: 'Colosse cuirassé à trois cornes. Lorsqu’il baisse la tête et charge, aucune palissade en bois ne résiste.',
       strengths: ['Charge frontale imparable', 'Collerette osseuse bloquant les projectiles'],
-      weaknessTip: 'Distrayez-le avec un héros Tank et frappez ses flancs avec des Porteurs de massue.',
+      weaknessTip: 'Les héros de mêlée ont l’avantage : ils frappent par le flanc, à côté de la collerette.',
     },
     ankylosaurus: {
       name: 'Ankylosaure Cuirassé',
@@ -258,7 +259,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Champs d’Éboulis d’Obsidienne',
       desc: 'Recouvert de plaques d’os et de basalte de la tête à la massue caudale. Presque insensible aux pierres de fronde.',
       strengths: ['Réduction extrême des dégâts physiques', 'Queue-massue briseuse d’os'],
-      weaknessTip: 'Les compétences chamanes et les lourdes massues d’obsidienne fissurent sa carapace.',
+      weaknessTip: 'Les héros à distance ont l’avantage : ils visent les failles de sa carapace.',
     },
     spinosaurus: {
       name: 'Spinosaure Tyran des Rivières',
@@ -266,7 +267,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Delta Fumant du Cratère',
       desc: 'Dépasse même le T-Rex en longueur. Sa voile dorsale marquée de braise fend la vapeur des sources chaudes.',
       strengths: ['Double attaque mâchoires & griffes géantes', 'Dégâts accrus dans l’eau et la brume'],
-      weaknessTip: 'Combinez la recherche de Collets avec des tireurs de haut rang et des soins.',
+      weaknessTip: 'Les héros Tank ont l’avantage : ils résistent à sa double attaque.',
     },
     tyrannosaurus: {
       name: 'Tyrannosaurus Rex (Alpha de la Caldeira)',
@@ -274,7 +275,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Bord du Cratère d’Obsidienne Central',
       desc: 'Le souverain incontesté de Braise & Basalte. Son rugissement fait trembler la terre et ses mâchoires broient l’obsidienne.',
       strengths: ['Onde de choc réduisant le moral', 'Pénétration d’armure mortelle'],
-      weaknessTip: 'Ne peut être vaincu qu’avec vos meilleurs héros, des Filets à Dinos et une armée complète.',
+      weaknessTip: 'Les héros Tank ont l’avantage. Mieux encore : une escouade mêlée, Tank et distance.',
     },
   },
   pl: {
@@ -284,7 +285,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Zarośla Nadrzeczne i Popielne Paprocie',
       desc: 'Maleńkie, błyskawiczne padlinożerce, które wielkimi stadami napadają na zapasy i nieostrożnych zbieraczy.',
       strengths: ['Wysoki unik w zaroślach', 'Atakuje w przewadze liczebnej'],
-      weaknessTip: 'Szerokie salwy Procarzy natychmiast rozpraszają rój.',
+      weaknessTip: 'Przewagę mają bohaterowie walczący w zwarciu: rozbijają rój, zanim was otoczy.',
     },
     velociraptor: {
       name: 'Wataha Welociraptorów',
@@ -292,7 +293,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Gęstwiny Paproci i Skalne Wąwozy',
       desc: 'Wyjątkowo inteligentni łowcy ze szponami. Otaczają ofiarę i uderzają z zasadzki.',
       strengths: ['Śmiercionośne trafienia krytyczne', 'Okrąża niechronione flanki'],
-      weaknessTip: 'Solidny mur z Maczugarzy blokuje ich pierwszy skok.',
+      weaknessTip: 'Przewagę mają bohaterowie typu Tank: przyjmują na siebie pierwszy skok.',
     },
     dilophosaurus: {
       name: 'Dilofozaur',
@@ -300,7 +301,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Siarkowe Bagna i Delta Rzeki',
       desc: 'Rozkłada jaskrawy kołnierz i pluje żrącym jadem, który oślepia i osłabia pancerze.',
       strengths: ['Kwasowy jad na średni dystans', 'Osłabia obronę pierwszej linii'],
-      weaknessTip: 'Szybcy Jeźdźcy Dinozaurów skracają dystans i pokonują go w zwarciu.',
+      weaknessTip: 'Przewagę mają bohaterowie dystansowi: trafiają go, zanim dosięgnie ich jad.',
     },
     stegosaurus: {
       name: 'Kolos Stegozaur',
@@ -308,7 +309,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Brzeg Bursztynowej Rzeki i Step Mamutów',
       desc: 'Spokojny, dopóki nie podejdzie się zbyt blisko. Jego ogon z czterema kolcami kruszy skały.',
       strengths: ['Potężny pancerz z płyt kostnych', 'Niszczycielskie uderzenie ogonem'],
-      weaknessTip: 'Nękaj go z bezpiecznej odległości Procarzami i runami ognia.',
+      weaknessTip: 'Przewagę mają bohaterowie dystansowi: pozostają poza zasięgiem kolczastego ogona.',
     },
     triceratops: {
       name: 'Triceratops Alfa',
@@ -316,7 +317,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Bazaltowy Płaskowyż',
       desc: 'Opancerzony trójrożny kolos. Gdy pochyli głowę i ruszy do szarży, żadna drewniana palisada nie wytrzyma.',
       strengths: ['Niepowstrzymana szarża czołowa', 'Kryza chroni przed pociskami z przodu'],
-      weaknessTip: 'Odwróć jego uwagę bohaterem typu Tank i uderz z flanki Maczugarzami.',
+      weaknessTip: 'Przewagę mają bohaterowie walczący w zwarciu: atakują z boku, omijając kryzę.',
     },
     ankylosaurus: {
       name: 'Opancerzony Ankylozaur',
@@ -324,7 +325,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Obsydianowe Rumowiska',
       desc: 'Od głowy po maczugę ogonową pokryty zrośniętymi płytami. Niemal niewrażliwy na zwykłe kamienie z procy.',
       strengths: ['Ekstremalna redukcja obrażeń fizycznych', 'Łamiąca kości maczuga ogonowa'],
-      weaknessTip: 'Umiejętności szamańskie i ciężkie obsydianowe maczugi kruszą jego pancerz.',
+      weaknessTip: 'Przewagę mają bohaterowie dystansowi: celują w szczeliny pancerza.',
     },
     spinosaurus: {
       name: 'Spinozaur Rzeczny Tyran',
@@ -332,7 +333,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Parująca Delta Krateru',
       desc: 'Przewyższa długością nawet T-Rexa. Jego żarzący się żagiel grzbietowy przecina opary gorących źródeł.',
       strengths: ['Podwójny atak szczękami i szponami', 'Większe obrażenia w wodzie i mgle'],
-      weaknessTip: 'Połącz badania nad Sidłami z jednostkami dystansowymi wysokiej rangi.',
+      weaknessTip: 'Przewagę mają bohaterowie typu Tank: wytrzymują jego podwójny atak.',
     },
     tyrannosaurus: {
       name: 'Tyrannosaurus Rex (Alfa Kaldery)',
@@ -340,7 +341,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Krawędź Centralnego Krateru Obsydianu',
       desc: 'Niekwestionowany władca Żaru i Bazaltu. Jego ryk wstrząsa ziemią, a szczęki kruszą najtwardszy obsydian.',
       strengths: ['Ryk obniża morale wojsk', 'Śmiercionośne przebicie pancerza'],
-      weaknessTip: 'Do pokonania tylko połączoną siłą bohaterów, Sieciami na Dinozaury i pełną armią.',
+      weaknessTip: 'Przewagę mają bohaterowie typu Tank. Jeszcze lepszy jest oddział: zwarcie, Tank i dystans.',
     },
   },
   nl: {
@@ -350,7 +351,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Oeverstruiken & Asvarens',
       desc: 'Piepkleine, bliksemsnelle aaseters die in grote roedels op voorraden en onoplettende verzamelaars duiken.',
       strengths: ['Hoge ontwijkkans in kreupelhout', 'Valt in overmacht aan'],
-      weaknessTip: 'Brede salvo’s van Steenslingeraars verjagen de zwerm direct.',
+      weaknessTip: 'Helden voor nabijgevecht zijn in het voordeel: ze slaan de zwerm uiteen voordat hij jullie omsingelt.',
     },
     velociraptor: {
       name: 'Velociraptor-Roedel',
@@ -358,7 +359,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Varenstruikgewas & Rotskloven',
       desc: 'Hoogintelligente sikkelklauw-jagers. Ze omsingelen hun prooi gecoördineerd en slaan vanuit een hinderlaag toe.',
       strengths: ['Dodelijke kritieke treffers met sikkelklauwen', 'Omzeilt onbeschermde flanken'],
-      weaknessTip: 'Een stabiele schildmuur van Knuppelvechters blokkeert hun eerste sprongaanval.',
+      weaknessTip: 'Tank-helden zijn in het voordeel: ze vangen de eerste sprong op.',
     },
     dilophosaurus: {
       name: 'Dilophosaurus',
@@ -366,7 +367,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Zwavelmoerassen & Rivierdelta',
       desc: 'Spreidt zijn felgekleurde halskraag en spuwt bijtend gif dat pantsers aantast en ogen verblindt.',
       strengths: ['Afstandsgifzuur op middellange afstand', 'Verzwakt verdediging van de frontlinie'],
-      weaknessTip: 'Snelle Dinoruiters duiken onder zijn spuwbereik en schakelen hem in nahgevecht uit.',
+      weaknessTip: 'Afstandshelden zijn in het voordeel: ze raken hem voordat zijn gif hen bereikt.',
     },
     stegosaurus: {
       name: 'Stegosaurus-Kolos',
@@ -374,7 +375,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Barnsteen-Rivieroever & Mammoetsteppe',
       desc: 'Vreedzaam zolang je afstand houdt. Zijn met vier bottendoorns bewapende staart verbrijzelt rotsen.',
       strengths: ['Massief bottenplaatpantser', 'Verwoestende staartslag rondom'],
-      weaknessTip: 'Vanaf veilige afstand met Steenslingeraars en vuurrunen uitputten.',
+      weaknessTip: 'Afstandshelden zijn in het voordeel: ze blijven buiten bereik van zijn stekelstaart.',
     },
     triceratops: {
       name: 'Triceratops-Alfabul',
@@ -382,7 +383,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Basalt-Hoogvlakte',
       desc: 'Een gepantserde driehoornkolos. Wanneer hij zijn kop laat zakken en stormt, houdt geen enkele houten palissade stand.',
       strengths: ['Onstuitbare frontale stormloop', 'Nekschild blokkeert frontale projectielen'],
-      weaknessTip: 'Afleiden met Tank-helden en vanaf de flanken met Knuppelvechters aanvallen.',
+      weaknessTip: 'Helden voor nabijgevecht zijn in het voordeel: ze vallen van opzij aan, langs het nekschild.',
     },
     ankylosaurus: {
       name: 'Ankylosaurus-Pantserbeest',
@@ -390,7 +391,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Obsidiaan-Puinvelden',
       desc: 'Van kop tot staartknuppel gehuld in versmolten basaltplaten. Bijna immuun voor gewone slingerstenen.',
       strengths: ['Extreem hoge fysieke schadereductie', 'Bottenbrekende staartknuppel'],
-      weaknessTip: 'Sjamanenvaardigheden en zware obsidiaan-strijdknuppels kraken het pantser.',
+      weaknessTip: 'Afstandshelden zijn in het voordeel: ze mikken op de gaten in zijn pantser.',
     },
     spinosaurus: {
       name: 'Spinosaurus-Riviertiran',
@@ -398,7 +399,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Stomende Krater-Rivierdelta',
       desc: 'Overtreft zelfs de T-Rex in lengte. Zijn gloeiend getekende rugzeil snijdt door de stoom van de warmwaterbronnen.',
       strengths: ['Dubbele aanval met kaken & reuzenklauwen', 'Verhoogde schade in water & mist'],
-      weaknessTip: 'Combineer Strikken-onderzoek met hoogwaardige afstandseenheden en genezing.',
+      weaknessTip: 'Tank-helden zijn in het voordeel: ze houden stand tegen zijn dubbele aanval.',
     },
     tyrannosaurus: {
       name: 'Tyrannosaurus Rex (Caldera-Alfa)',
@@ -406,7 +407,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: 'Centrale Obsidiaan-Kraterrand',
       desc: 'De onbetwiste heerser van Gloed & Basalt. Zijn gebrul doet de aarde beven terwijl zijn kaken zelfs het hardste obsidiaan vermorzelen.',
       strengths: ['Brul-schokgolf verlaagt troepenmoraal', 'Dodelijke pantserdoorboring'],
-      weaknessTip: 'Alleen met vereende heldenkracht, Dino-Vangnetten en volledige troepensterkte te bedwingen.',
+      weaknessTip: 'Tank-helden zijn in het voordeel. Nog beter is een ploeg met nabijgevecht, Tank en afstand.',
     },
   },
   ko: {
@@ -416,7 +417,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: '강변 수풀 & 화산재 양치류',
       desc: '거대한 무리를 지어 보급품과 방심한 채집꾼을 덮치는 작고 번개처럼 빠른 청소부 공룡입니다.',
       strengths: ['수풀 속에서 높은 회피율', '수적 우세로 공격'],
-      weaknessTip: '투석병의 넓은 일제 사격으로 무리를 즉시 흩어놓을 수 있습니다.',
+      weaknessTip: '근접 영웅이 유리합니다. 무리가 포위하기 전에 흩어 놓습니다.',
     },
     velociraptor: {
       name: '벨로시랩터 무리',
@@ -424,7 +425,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: '양치류 덤불 & 바위 협곡',
       desc: '지능이 매우 높은 갈고리 발톱 사냥꾼입니다. 먹잇감을 조직적으로 포위하고 매복 공격을 가합니다.',
       strengths: ['갈고리 발톱을 이용한 치명타 공격', '방어가 취약한 측면 우회'],
-      weaknessTip: '곤봉병의 견고한 방패벽으로 첫 도약 공격을 막아내세요.',
+      weaknessTip: '탱커 영웅이 유리합니다. 첫 도약 공격을 막아냅니다.',
     },
     dilophosaurus: {
       name: '딜로포사우루스',
@@ -432,7 +433,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: '유황 늪지대 & 강 삼각주',
       desc: '화려한 목 주름을 펼치고 갑옷을 부식시키며 시야를 마비시키는 강산성 독액을 뿜어냅니다.',
       strengths: ['중거리 산성 독액 공격', '전열의 방어력 약화'],
-      weaknessTip: '빠른 공룡 기수로 독액 사거리 안으로 파고들어 근접전으로 제압하세요.',
+      weaknessTip: '원거리 영웅이 유리합니다. 독이 닿기 전에 먼저 맞힙니다.',
     },
     stegosaurus: {
       name: '스테고사우루스 거수',
@@ -440,7 +441,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: '호박석 강가 & 매머드 초원',
       desc: '가까이 다가가지 않으면 온순합니다. 네 개의 골침이 달린 꼬리를 휘두르면 바위도 박살 납니다.',
       strengths: ['거대한 골판 갑옷', '파괴적인 회전 꼬리 치기'],
-      weaknessTip: '안전한 거리에서 투석병과 화염 룬으로 체력을 깎으세요.',
+      weaknessTip: '원거리 영웅이 유리합니다. 가시 꼬리가 닿지 않는 거리를 유지합니다.',
     },
     triceratops: {
       name: '트리케라톱스 우두머리',
@@ -448,7 +449,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: '현무암 고원',
       desc: '세 개의 뿔을 지닌 중장갑 거수입니다. 머리를 숙이고 돌진하면 평범한 나무 방벽은 버틸 수 없습니다.',
       strengths: ['막을 수 없는 정면 돌진', '목 방패로 정면 투사체 방어'],
-      weaknessTip: '탱커 영웅으로 시선을 끌고 측면에서 곤봉병으로 타격하세요.',
+      weaknessTip: '근접 영웅이 유리합니다. 목 방패를 피해 측면에서 공격합니다.',
     },
     ankylosaurus: {
       name: '안킬로사우루스 철갑야수',
@@ -456,7 +457,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: '흑요석 자갈 지대',
       desc: '머리부터 꼬리 곤봉까지 융합된 현무암 골판으로 덮여 있습니다. 일반 투석 공격에는 거의 피해를 입지 않습니다.',
       strengths: ['극도로 높은 물리 피해 감소', '뼈를 부수는 꼬리 곤봉'],
-      weaknessTip: '주술사 스킬과 무거운 흑요석 전투곤봉으로 장갑을 깨뜨려야 합니다.',
+      weaknessTip: '원거리 영웅이 유리합니다. 갑옷의 틈을 노립니다.',
     },
     spinosaurus: {
       name: '스피노사우루스 강의 폭군',
@@ -464,7 +465,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: '증기 피어오르는 분화구 삼각주',
       desc: '몸길이에서 티라노사우루스조차 능가합니다. 잉걸불 무늬 등돛이 온천의 수증기를 가릅니다.',
       strengths: ['턱과 거대한 발톱의 이중 공격', '물가와 안개 속에서 피해량 증가'],
-      weaknessTip: '올가미 연구와 고티어 원거리 부대, 치유를 조합하세요.',
+      weaknessTip: '탱커 영웅이 유리합니다. 이중 공격을 버텨 냅니다.',
     },
     tyrannosaurus: {
       name: '티라노사우루스 렉스 (칼데라 알파)',
@@ -472,7 +473,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: '중앙 흑요석 분화구 가장자리',
       desc: '잉걸불과 현무암의 절대 군주입니다. 포효만으로 대지를 뒤흔들며 턱으로 가장 단단한 흑요석마저 부숴버립니다.',
       strengths: ['포효 충격파로 부대 사기 저하', '치명적인 방어구 관통'],
-      weaknessTip: '영웅들의 합동 전력, 공룡 포획망, 최대 병력을 모두 동원해야만 정복할 수 있습니다.',
+      weaknessTip: '탱커 영웅이 유리합니다. 근접, 탱커, 원거리가 모두 있는 부대라면 더 좋습니다.',
     },
   },
   zh: {
@@ -482,7 +483,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: '河岸灌木与灰烬蕨丛',
       desc: '体型微小却快如闪电的食腐恐龙，常成群结队扑向物资与疏忽的采集者。',
       strengths: ['在灌木丛中闪避率极高', '以数量优势围攻'],
-      weaknessTip: '投石兵的宽幅齐射能立即驱散龙群。',
+      weaknessTip: '近战英雄占优势：能在龙群包围你们之前将其击散。',
     },
     velociraptor: {
       name: '迅猛龙群',
@@ -490,7 +491,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: '蕨类密林与岩石峡谷',
       desc: '智力极高的镰刀爪猎手。它们会协同包围猎物，并从伏击中发动致命突袭。',
       strengths: ['镰刀利爪造成致命暴击', '绕击未受保护的侧翼'],
-      weaknessTip: '由巨棍兵组成的稳固盾墙可以挡住它们的第一波扑击。',
+      weaknessTip: '坦克英雄占优势：能挡下第一次扑击。',
     },
     dilophosaurus: {
       name: '双脊龙',
@@ -498,7 +499,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: '硫磺沼泽与河口三角洲',
       desc: '展开鲜艳的颈褶，喷射腐蚀性的黑灰毒液，麻痹双目并腐蚀护甲。',
       strengths: ['中距离酸性毒液喷射', '削弱前排防御力'],
-      weaknessTip: '高速恐龙骑兵可突入其喷毒射程内，在近战中将其击败。',
+      weaknessTip: '远程英雄占优势：能在毒液喷到之前先命中它。',
     },
     stegosaurus: {
       name: '剑龙巨兽',
@@ -506,7 +507,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: '琥珀河畔与猛犸荒原',
       desc: '只要不靠得太近便十分温顺。它那长着四根骨刺的钉尾一击便可击碎岩石。',
       strengths: ['厚重的骨板护甲', '毁灭性的横扫尾击'],
-      weaknessTip: '在安全距离外用投石兵与火焰符文逐步消耗它。',
+      weaknessTip: '远程英雄占优势：能待在它带刺尾巴的攻击范围之外。',
     },
     triceratops: {
       name: '三角龙首领',
@@ -514,7 +515,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: '玄武岩高原',
       desc: '披甲三脚巨兽。当它低下头颅发起冲锋时，普通的木制栅栏根本无法阻挡。',
       strengths: ['势不可挡的正面冲锋', '颈盾可格挡正面飞弹'],
-      weaknessTip: '用坦克英雄吸引注意，再派巨棍兵从侧翼夹击。',
+      weaknessTip: '近战英雄占优势：能绕开颈盾从侧面攻击。',
     },
     ankylosaurus: {
       name: '甲龙重甲巨兽',
@@ -522,7 +523,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: '黑曜石碎石滩',
       desc: '从头到尾锤都包裹在熔合的玄武岩骨板中，几乎免疫普通的投石攻击。',
       strengths: ['极高的物理伤害减免', '碎骨尾锤重击'],
-      weaknessTip: '萨满技能与沉重的黑曜石战棍能敲碎它的甲壳。',
+      weaknessTip: '远程英雄占优势：能瞄准护甲的缝隙。',
     },
     spinosaurus: {
       name: '棘龙河谷暴君',
@@ -530,7 +531,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: '蒸汽弥漫的火山口三角洲',
       desc: '体长甚至超过霸王龙。它那带有余烬纹路的背帆划破温泉的水雾。',
       strengths: ['巨颚与利爪双重猛击', '在水域与迷雾中伤害提升'],
-      weaknessTip: '将绳套科技与高阶远程部队及治疗结合起来应对。',
+      weaknessTip: '坦克英雄占优势：能扛住它的双重攻击。',
     },
     tyrannosaurus: {
       name: '霸王龙（火山口阿尔法）',
@@ -538,7 +539,7 @@ export const DINO_SPECIES_I18N: LangMap<Record<string, DinoSpeciesLocalizedEntry
       habitat: '中央黑曜石火山口边缘',
       desc: '余烬与玄武岩之地无可争议的霸主。它的咆哮令大地颤抖，巨颚甚至能咬碎最坚硬的黑曜石。',
       strengths: ['咆哮冲击波降低部队士气', '致命的护甲穿透'],
-      weaknessTip: '唯有集结英雄合力、恐龙捕网与满编大军方能将其征服。',
+      weaknessTip: '坦克英雄占优势。近战、坦克、远程齐全的队伍更好。',
     },
   },
 };

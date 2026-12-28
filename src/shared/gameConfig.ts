@@ -53,22 +53,21 @@ export interface DinoSpeciesConfig {
   powerPerLevel: number;
   counterRole: HeroRole;
   strengths: string[];
-  weaknessTip: string;
   accent: string;
   lootTable: DinoLootEntry[];
 }
 
+/** Gegner der Erkundung. Kennungen und Gegen-Rollen sind dieselben wie bei den Dinos der Weltkarte (dinoRules.ts). */
 export const DINO_SPECIES_CONFIG: readonly DinoSpeciesConfig[] = [
   {
-    id: 'compys',
+    id: 'compsognathus',
     name: 'Asche-Compsognathus',
     tier: 'Beutejäger',
     levelRange: [1, 3],
     basePower: 420,
     powerPerLevel: 140,
-    counterRole: 'Fernkampf',
+    counterRole: 'Nahkampf',
     strengths: ['Flinkes Rudel', 'Schneller Flankenangriff'],
-    weaknessTip: 'Fernkampf-Helden und Steinschleuderer dezimieren das Rudel aus sicherer Distanz.',
     accent: '#86efac',
     lootTable: [
       { resKey: 'meat', min: 55, max: 95, chancePct: 100 },
@@ -78,7 +77,7 @@ export const DINO_SPECIES_CONFIG: readonly DinoSpeciesConfig[] = [
     ]
   },
   {
-    id: 'raptor',
+    id: 'velociraptor',
     name: 'Glutklauen-Raptor',
     tier: 'Raubsaurier',
     levelRange: [2, 6],
@@ -86,7 +85,6 @@ export const DINO_SPECIES_CONFIG: readonly DinoSpeciesConfig[] = [
     powerPerLevel: 210,
     counterRole: 'Tank',
     strengths: ['Scharfe Sprungklauen', 'Hohe Krit-Treffer'],
-    weaknessTip: 'Ein Tank-Held mit Dinoreitern fängt den tödlichen Sprungangriff ab.',
     accent: '#fb923c',
     lootTable: [
       { resKey: 'meat', min: 95, max: 160, chancePct: 100 },
@@ -97,15 +95,14 @@ export const DINO_SPECIES_CONFIG: readonly DinoSpeciesConfig[] = [
     ]
   },
   {
-    id: 'dilopho',
+    id: 'dilophosaurus',
     name: 'Schwefel-Dilophosaurus',
     tier: 'Spucker',
     levelRange: [4, 9],
     basePower: 1350,
     powerPerLevel: 290,
-    counterRole: 'Nahkampf',
+    counterRole: 'Fernkampf',
     strengths: ['Ätzender Schwefel-Speichel', 'Fernkampf-Störung'],
-    weaknessTip: 'Schnelle Nahkampf-Helden und Keulenschwinger unterbrechen seine Angriffe.',
     accent: '#a3e635',
     lootTable: [
       { resKey: 'meat', min: 140, max: 220, chancePct: 100 },
@@ -117,7 +114,7 @@ export const DINO_SPECIES_CONFIG: readonly DinoSpeciesConfig[] = [
     ]
   },
   {
-    id: 'stego',
+    id: 'stegosaurus',
     name: 'Basalt-Stegosaurus',
     tier: 'Gepanzert',
     levelRange: [6, 12],
@@ -125,7 +122,6 @@ export const DINO_SPECIES_CONFIG: readonly DinoSpeciesConfig[] = [
     powerPerLevel: 410,
     counterRole: 'Fernkampf',
     strengths: ['Obsidian-Rückenplatten', 'Schwerer Stachelschwanz'],
-    weaknessTip: 'Fernkämpfer umgehen die tödliche Reichweite seines Stachelschwanzes.',
     accent: '#fbbf24',
     lootTable: [
       { resKey: 'meat', min: 210, max: 320, chancePct: 100 },
@@ -137,7 +133,7 @@ export const DINO_SPECIES_CONFIG: readonly DinoSpeciesConfig[] = [
     ]
   },
   {
-    id: 'tricera',
+    id: 'triceratops',
     name: 'Obsidian-Triceratops',
     tier: 'Bollwerk',
     levelRange: [9, 15],
@@ -145,7 +141,6 @@ export const DINO_SPECIES_CONFIG: readonly DinoSpeciesConfig[] = [
     powerPerLevel: 540,
     counterRole: 'Nahkampf',
     strengths: ['Dreifach-Hornsturm', 'Massiver Nackenschild'],
-    weaknessTip: 'Nahkampf-Flankenangriffe durchbrechen den schweren Frontschild.',
     accent: '#60a5fa',
     lootTable: [
       { resKey: 'meat', min: 300, max: 460, chancePct: 100 },
@@ -158,7 +153,7 @@ export const DINO_SPECIES_CONFIG: readonly DinoSpeciesConfig[] = [
     ]
   },
   {
-    id: 'ankylo',
+    id: 'ankylosaurus',
     name: 'Magma-Ankylosaurus',
     tier: 'Festung',
     levelRange: [12, 18],
@@ -166,7 +161,6 @@ export const DINO_SPECIES_CONFIG: readonly DinoSpeciesConfig[] = [
     powerPerLevel: 680,
     counterRole: 'Fernkampf',
     strengths: ['Vulkangestein-Panzer', 'Erdbeben-Keulenschwanz'],
-    weaknessTip: 'Präzise Fernkampf-Salven treffen die ungeschützten Gelenke.',
     accent: '#f59e0b',
     lootTable: [
       { resKey: 'stone', min: 260, max: 410, chancePct: 100 },
@@ -178,7 +172,7 @@ export const DINO_SPECIES_CONFIG: readonly DinoSpeciesConfig[] = [
     ]
   },
   {
-    id: 'spino',
+    id: 'spinosaurus',
     name: 'Lavastrom-Spinosaurus',
     tier: 'Apex-Jäger',
     levelRange: [16, 22],
@@ -186,7 +180,6 @@ export const DINO_SPECIES_CONFIG: readonly DinoSpeciesConfig[] = [
     powerPerLevel: 880,
     counterRole: 'Tank',
     strengths: ['Glühendes Rückensegel', 'Reißende Kiefer-Kombo'],
-    weaknessTip: 'Ein starker Tank mit vollem 3-Helden-Trupp hält seinem Dauerangriff stand.',
     accent: '#f87171',
     lootTable: [
       { resKey: 'meat', min: 520, max: 780, chancePct: 100 },
@@ -198,7 +191,7 @@ export const DINO_SPECIES_CONFIG: readonly DinoSpeciesConfig[] = [
     ]
   },
   {
-    id: 'trex',
+    id: 'tyrannosaurus',
     name: 'Caldera-Tyrannosaurus',
     tier: 'Urzeit-König',
     levelRange: [20, 25],
@@ -206,7 +199,6 @@ export const DINO_SPECIES_CONFIG: readonly DinoSpeciesConfig[] = [
     powerPerLevel: 1200,
     counterRole: 'Tank',
     strengths: ['Königs-Brüllen', 'Knochenbrecher-Biss', 'Unbändige Ausdauer'],
-    weaknessTip: 'Nur ein komplett gerüsteter 3-Klassen-Trupp (Tank + Nahkampf + Fernkampf) bezwingt den Urzeit-König.',
     accent: '#ef4444',
     lootTable: [
       { resKey: 'meat', min: 850, max: 1300, chancePct: 100 },

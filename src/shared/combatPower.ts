@@ -131,6 +131,14 @@ export function volcanoSquadPower(
   return Math.round((p.heroBase + p.troopBase) * ((1 + (p.pvpPct + vipPowerPct) / 100) * (isRuler ? 1.15 : 1)));
 }
 
+/** Zusatz in Prozent, wenn ein Held die Gegen-Rolle der Dinoart hat. Gegen den T-Rex zählt ein Trupp aus allen drei Rollen am meisten. */
+export function huntCounterPct(roles: Iterable<string>, species: { id: string; counterRole: string } | null): number {
+  if (!species) return 0;
+  const present = new Set(roles);
+  if (species.id === 'tyrannosaurus' && present.size === 3) return 6;
+  return present.has(species.counterRole) ? 4 : 0;
+}
+
 /** Jagd-/Erkundungs-Trupp (PvE). `tiers`: die Soldatenstufen im Dorf. */
 export function huntSquadPower(
   heroIds: string[],
@@ -145,7 +153,6 @@ export function huntSquadPower(
 ): SquadPower {
   let heroBase = 0;
   let pveBonusPct = 0;
-  let counterBonusPct = 0;
   const roles = new Set<string>();
   for (const id of heroIds) {
     const h = heroes[id];
@@ -154,9 +161,8 @@ export function huntSquadPower(
     heroBase += powerOf(id) * strikeFactor(id, heroes, 'pve', species?.id);
     roles.add(role);
     for (const lv of h.skills?.pve ?? []) pveBonusPct += Math.max(0, lv - 1) * 2;
-    if (species && role === species.counterRole) counterBonusPct = 4;
   }
-  if (species && species.id === 'tyrannosaurus' && roles.size === 3) counterBonusPct = 6;
+  const counterBonusPct = huntCounterPct(roles, species);
   const f = combatFactors(completed);
   heroBase = Math.round(heroBase * f.hero);
   const troopBase = researchedTroopPower(troops, f, tiers);

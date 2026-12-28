@@ -2146,7 +2146,7 @@ const ROLE_LABELS: LangMap<Record<'tank' | 'ranged' | 'melee', string>> = {
   tr: { tank: 'Tank', ranged: 'Menzilli', melee: 'Yakın Dövüş' },
   fr: { tank: 'Tank', ranged: 'Distance', melee: 'Mêlée' },
   pl: { tank: 'Tank', ranged: 'Dystans', melee: 'Zwarcie' },
-  nl: { tank: 'Tank', ranged: 'Afstand', melee: 'Nahgevecht' },
+  nl: { tank: 'Tank', ranged: 'Afstand', melee: 'Nabijgevecht' },
   ko: { tank: '탱커', ranged: '원거리', melee: '근접' },
   zh: { tank: '坦克', ranged: '远程', melee: '近战' },
 };
@@ -3717,7 +3717,7 @@ const INVENTORY_ITEMS_I18N: LangMap<Record<string, InventoryItemLocalizedText>> 
     gearChest: {
       name: 'Uitrustingskist',
       short: 'Kist',
-      desc: 'Bevat 1 willekeurig uitrustingsstuk (Wapen, Helm, Pantser of Amulet; Gewoon tot Mythisch) voor Nahgevecht-, Tank- of Afstandshelden en verhoogt Aanval, LP en gevechtskracht. Pas te openen vanaf Signaalvuur level 10. Vindplaats: Wildernis & Heldengrot.',
+      desc: 'Bevat 1 willekeurig uitrustingsstuk (Wapen, Helm, Pantser of Amulet; Gewoon tot Mythisch) voor Nabijgevecht-, Tank- of Afstandshelden en verhoogt Aanval, LP en gevechtskracht. Pas te openen vanaf Signaalvuur level 10. Vindplaats: Wildernis & Heldengrot.',
     },
     pvpPaint: {
       name: 'PvP-Oorlogsverf',
@@ -4866,7 +4866,7 @@ const EXTENDED_UI_STRINGS: LangMap<Record<string, string>> = {
     'hd.upgrade': 'Upgraden',
     'gm.lethality.ranged': 'Afstand-dodelikheid',
     'gm.lethality.tank': 'Tank-weerstand',
-    'gm.lethality.melee': 'Nahgevecht-penetratie',
+    'gm.lethality.melee': 'Nabijgevecht-penetratie',
     'gm.emp.m20': '(Expeditie) {role}-Verdediging',
     'gm.emp.m40': '(Wildernis) Helden-LP',
     'gm.emp.m60': '(Expeditie) {role}-Aanval',

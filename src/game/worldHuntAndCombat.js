@@ -2,6 +2,7 @@
 import { huntSquadPower, volcanoSquadParts } from '../shared/combatPower';
 import { gatherCarryCapacity, gatherDurationSec, gatherSpeedMult } from '../shared/gatherRules';
 import { skillResourceBonus, skillSidePct } from '../shared/heroSkills';
+import { buildHuntRounds } from '../shared/huntRounds';
 import {
   t,
   getDinoSpeciesDisplayMeta,
@@ -575,110 +576,10 @@ export function generateDinoBattleLog({
 
   const counterMatched = heroEntries.some((h) => h.role === species.counterRole);
   const totalSent = (troopsSent.slinger || 0) + (troopsSent.clubman || 0) + (troopsSent.dinorider || 0);
-  const squadHpMax = Math.max(400, Math.round(march.squadPower * 1.15));
-  const dinoHpMax = Math.max(360, Math.round(dinoPower * 1.2));
-
-  // End-HP realistisch anhand Ausgang und Verhältnis berechnen
-  const targetSquadEndPct = victory
-    ? Math.max(24, Math.min(96, Math.round(92 - Math.min(0.68, Math.max(0, 1.45 - ratio) * 0.72) * 100 - lostTotal * 2)))
-    : Math.max(8, Math.min(20, 16 - Math.min(8, lostTotal)));
-  const targetDinoEndPct = victory ? 0 : Math.max(18, Math.min(62, Math.round((1 - Math.min(0.82, ratio * 0.85)) * 100)));
-
-  const totalRounds = victory ? (ratio >= 1.45 ? 4 : 5) : 5;
-  const squadAttackCount = Math.ceil(totalRounds / 2);
-  const dinoAttackCount = Math.floor(totalRounds / 2);
-
-  const totalDinoDmg = Math.round(((100 - targetDinoEndPct) / 100) * dinoHpMax);
-  const totalSquadDmg = Math.round(((100 - targetSquadEndPct) / 100) * squadHpMax);
-
-  const rounds = [];
-  let curSquadHp = squadHpMax;
-  let curDinoHp = dinoHpMax;
-  let squadHitsDone = 0;
-  let dinoHitsDone = 0;
-  const dinoStrengths = Array.isArray(species.strengths) && species.strengths.length ? species.strengths : ['Prankenhieb', 'Urzeit-Brüllen'];
-  const tankHero = heroEntries.find((h) => h.role === 'Tank');
-
-  for (let r = 1; r <= totalRounds; r++) {
-    const isSquadTurn = r % 2 === 1 || (victory && r === totalRounds);
-    if (isSquadTurn) {
-      squadHitsDone++;
-      const isLastSquadHit = squadHitsDone >= squadAttackCount || (victory && r === totalRounds);
-      const hero = heroEntries.length ? heroEntries[(squadHitsDone - 1) % heroEntries.length] : null;
-      const share = isLastSquadHit
-        ? Math.max(40, curDinoHp - Math.round((targetDinoEndPct / 100) * dinoHpMax))
-        : Math.max(45, Math.round((totalDinoDmg / Math.max(1, squadAttackCount)) * (0.85 + Math.random() * 0.35)));
-      const dmg = Math.min(curDinoHp, share);
-      curDinoHp = Math.max(0, curDinoHp - dmg);
-      if (victory && r === totalRounds) curDinoHp = 0;
-
-      const isCrit = Boolean(
-        (hero && hero.role === species.counterRole) ||
-          (isLastSquadHit && victory) ||
-          Math.random() < 0.34
-      );
-      const actorName = hero ? hero.name : 'Jagdtrupp';
-      const actorRole = hero ? hero.role : 'Truppe';
-      const actionName = hero
-        ? squadHitsDone === 1 || isCrit
-          ? hero.skillName
-          : `${hero.role}-Vorstoß`
-        : 'Soldaten-Salve';
-      const counterNote = hero && hero.role === species.counterRole ? ' (Konter-Bonus!)' : '';
-      const logText =
-        victory && r === totalRounds
-          ? `${actorName} setzt „${actionName}“ ein und bezwingt ${species.name} mit ${fmtNum(dmg)} Schaden!${counterNote}`
-          : `${actorName} trifft mit „${actionName}“ für ${fmtNum(dmg)} Schaden${isCrit ? ' — Kritischer Treffer!' : '.'}${counterNote}`;
-
-      rounds.push({
-        round: r,
-        actorSide: 'squad',
-        heroId: hero ? hero.id : null,
-        actorName,
-        actorRole,
-        actionName,
-        damage: dmg,
-        isCrit,
-        isShield: false,
-        squadHp: curSquadHp,
-        dinoHp: curDinoHp,
-        squadHpPct: Math.max(0, Math.round((curSquadHp / squadHpMax) * 100)),
-        dinoHpPct: Math.max(0, Math.round((curDinoHp / dinoHpMax) * 100)),
-        logText
-      });
-    } else {
-      dinoHitsDone++;
-      const isLastDinoHit = dinoHitsDone >= dinoAttackCount;
-      const targetFloorHp = Math.round((targetSquadEndPct / 100) * squadHpMax);
-      const rawShare = isLastDinoHit
-        ? Math.max(25, curSquadHp - targetFloorHp)
-        : Math.max(30, Math.round((totalSquadDmg / Math.max(1, dinoAttackCount)) * (0.82 + Math.random() * 0.34)));
-      const isShield = Boolean(tankHero && (dinoHitsDone === 1 || Math.random() < 0.55));
-      const dmg = Math.min(Math.max(15, curSquadHp - targetFloorHp), isShield ? Math.round(rawShare * 0.82) : rawShare);
-      curSquadHp = Math.max(targetFloorHp, curSquadHp - Math.max(0, dmg));
-
-      const dinoMove = dinoStrengths[(dinoHitsDone - 1) % dinoStrengths.length];
-      const shieldText = isShield && tankHero ? ` ${tankHero.shortName} fängt den Stoß ab!` : '';
-      const logText = `${species.name} greift mit „${dinoMove}“ an (${fmtNum(Math.max(0, dmg))} Schaden).${shieldText}`;
-
-      rounds.push({
-        round: r,
-        actorSide: 'dino',
-        heroId: isShield && tankHero ? tankHero.id : null,
-        actorName: species.name,
-        actorRole: 'Dino',
-        actionName: dinoMove,
-        damage: Math.max(0, dmg),
-        isCrit: !isShield && !victory,
-        isShield,
-        squadHp: curSquadHp,
-        dinoHp: curDinoHp,
-        squadHpPct: Math.max(0, Math.round((curSquadHp / squadHpMax) * 100)),
-        dinoHpPct: Math.max(0, Math.round((curDinoHp / dinoHpMax) * 100)),
-        logText
-      });
-    }
-  }
+  const { rounds, squadHpMax, dinoHpMax } = buildHuntRounds({
+    victory, ratio, squadPower: march.squadPower, dinoPower, lostTotal, heroes: heroEntries,
+    counterRole: species.counterRole, dinoName: species.name, strengths: species.strengths, fmt: fmtNum
+  });
 
   return {
     id: `battle_${arriveTs}_${Math.floor(Math.random() * 9999)}`,
@@ -1040,7 +941,6 @@ for (const sp of DINO_SPECIES) {
     habitat: sp.habitat,
     desc: sp.desc,
     strengths: sp.strengths,
-    weaknessTip: sp.weaknessTip,
   };
   Object.defineProperties(sp, {
     name: { get: () => getDinoSpeciesDisplayMeta(spId, fb).name, enumerable: true, configurable: true },

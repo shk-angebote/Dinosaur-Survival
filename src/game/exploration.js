@@ -8,6 +8,7 @@
  * gutschreiben, Speichern) läuft in gameRuntime.js.
  */
 import { idleAshPerHour } from '../shared/volcanicAsh';
+import { getDinoSpeciesDisplayMeta } from '../shared/i18nWorldAndCombat';
 import { gameNow } from './gameClock';
 import {
   EXPLORATION_IDLE_CAP_HOURS,
@@ -184,7 +185,7 @@ export function buildExplorationTabHTML({ state, now, squad, busy, lastResult, r
           <div class="queue-title"><span>Gegner (empfohlen)</span><span class="mono">${fmtNum(cur.enemyPower)}</span></div>
           <div class="prog-bar"><div class="prog-fill ${canWin ? 'done' : ''}" style="width:${Math.min(100, ratio * 100).toFixed(1)}%"></div></div>
         </div>
-        <div class="bestiary-counter-box">${esc(cur.weaknessTip)}</div>
+        <div class="bestiary-counter-box">${esc(getDinoSpeciesDisplayMeta(cur.speciesId).weaknessTip)}</div>
         <p class="card-effect" style="margin-top:8px;">Erstbelohnung:</p>
         <div class="bestiary-strength-list">${lootChips(cur.rewards, helpers)}</div>
         <div style="margin-top:11px;">

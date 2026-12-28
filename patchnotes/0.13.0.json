@@ -20,6 +20,8 @@
     "Behoben: Füllt eine Rallye nur die eigene Besatzung am Vulkan oder an einem Dinonest auf, bringt das keine 1.000 Allianz-EP mehr, die gibt es für eine Eroberung. Truppen und Stärke einer Rallye sieht nur noch die eigene Allianz.",
     "Behoben: Das Allianz-Fenster ist jetzt in allen acht Sprachen vollständig übersetzt. Bisher standen dort 163 Texte nur auf Deutsch oder Englisch.",
     "Behoben: Die Rallye-Fenster zeigen Namen und Beute ganz statt abgeschnitten, nennen eine reine Verstärkung nicht mehr Sieg und zeigen auch Goldene Knochen und Helden-Erfahrung.",
-    "Behoben: Wer nicht auf Deutsch spielt, sieht kaum noch deutsche Reste: Shop-Pakete, Handelsposten, Dinonester, Erkundungsgebiete, Kampfberichte, Weltkarten-Fenster und Schilder im Dorf sind jetzt in allen acht Sprachen übersetzt, auch Heldennamen stimmen überall."
+    "Behoben: Wer nicht auf Deutsch spielt, sieht kaum noch deutsche Reste: Shop-Pakete, Handelsposten, Dinonester, Erkundungsgebiete, Kampfberichte, Weltkarten-Fenster und Schilder im Dorf sind jetzt in allen acht Sprachen übersetzt, auch Heldennamen stimmen überall.",
+    "Behoben: Die Tipps zu jeder Dinoart nennen jetzt überall die Heldenrolle, die wirklich hilft. Der Kampfbericht zeigt den echten Konter-Bonus von 4 % (gegen den T-Rex bis 6 %) statt 15 %, und der letzte Schlag macht nicht mehr 0 Schaden.",
+    "Behoben: In der Erkundung zählen jetzt auch die Schadens-Fähigkeiten deiner Helden gegen Dinos und der Bonus für einen Trupp aus allen drei Heldenrollen gegen den T-Rex."
   ]
 }

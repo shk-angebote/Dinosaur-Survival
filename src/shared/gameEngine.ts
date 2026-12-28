@@ -7,7 +7,6 @@
 import type {
   BuildValidationRequest,
   BuildValidationResponse,
-  DinoCombatRoundDTO,
   DinoHuntCombatRequest,
   DinoHuntCombatResponse,
   ExplorationBattleRequest,
@@ -18,6 +17,7 @@ import type {
 import { clampExplorationStage, getExplorationStage } from './explorationConfig.ts';
 import { isNestTile } from './nestSpots.ts';
 import { isCaveTile } from './caveSpots.ts';
+import { buildHuntRounds } from './huntRounds.ts';
 import { huntWinChance } from './huntRules.ts';
 import { BUILDING_RULES, calcBuildingCost, calcBuildingDuration } from './buildingRules.ts';
 import {
@@ -274,98 +274,10 @@ export function resolveAuthoritativeDinoHunt(req: DinoHuntCombatRequest, serverT
 
   const heroEntries = Array.isArray(req.heroes) ? req.heroes.slice(0, 3) : [];
   const counterMatched = heroEntries.some((h) => h.role === species.counterRole);
-  const squadHpMax = Math.max(400, Math.round(squadPower * 1.15));
-  const dinoHpMax = Math.max(360, Math.round(dinoPower * 1.2));
-
-  const targetSquadEndPct = victory
-    ? Math.max(24, Math.min(96, Math.round(92 - Math.min(0.68, Math.max(0, 1.45 - ratio) * 0.72) * 100 - lostTotal * 2)))
-    : Math.max(8, Math.min(20, 16 - Math.min(8, lostTotal)));
-  const targetDinoEndPct = victory ? 0 : Math.max(18, Math.min(62, Math.round((1 - Math.min(0.82, ratio * 0.85)) * 100)));
-
-  const totalRounds = victory ? (ratio >= 1.45 ? 4 : 5) : 5;
-  const squadAttackCount = Math.ceil(totalRounds / 2);
-  const dinoAttackCount = Math.floor(totalRounds / 2);
-  const totalDinoDmg = Math.round(((100 - targetDinoEndPct) / 100) * dinoHpMax);
-  const totalSquadDmg = Math.round(((100 - targetSquadEndPct) / 100) * squadHpMax);
-
-  const rounds: DinoCombatRoundDTO[] = [];
-  let curSquadHp = squadHpMax;
-  let curDinoHp = dinoHpMax;
-  let squadHitsDone = 0;
-  let dinoHitsDone = 0;
-  const tankHero = heroEntries.find((h) => h.role === 'Tank');
-
-  for (let r = 1; r <= totalRounds; r++) {
-    const isSquadTurn = r % 2 === 1 || (victory && r === totalRounds);
-    if (isSquadTurn) {
-      squadHitsDone++;
-      const isLastSquadHit = squadHitsDone >= squadAttackCount || (victory && r === totalRounds);
-      const hero = heroEntries.length ? heroEntries[(squadHitsDone - 1) % heroEntries.length] : null;
-      const share = isLastSquadHit
-        ? Math.max(40, curDinoHp - Math.round((targetDinoEndPct / 100) * dinoHpMax))
-        : Math.max(45, Math.round((totalDinoDmg / Math.max(1, squadAttackCount)) * (0.85 + Math.random() * 0.35)));
-      const dmg = Math.min(curDinoHp, share);
-      curDinoHp = Math.max(0, curDinoHp - dmg);
-      if (victory && r === totalRounds) curDinoHp = 0;
-
-      const isCrit = Boolean((hero && hero.role === species.counterRole) || (isLastSquadHit && victory) || Math.random() < 0.34);
-      const actorName = hero ? hero.name : 'Jagdtrupp';
-      const actionName = hero ? (squadHitsDone === 1 || isCrit ? hero.skillName : `${hero.role}-Vorstoß`) : 'Soldaten-Salve';
-      const counterNote = hero && hero.role === species.counterRole ? ' (Konter-Bonus!)' : '';
-      const logText =
-        victory && r === totalRounds
-          ? `${actorName} setzt „${actionName}“ ein und bezwingt ${dinoName} mit ${dmg.toLocaleString('de-DE')} Schaden!${counterNote}`
-          : `${actorName} trifft mit „${actionName}“ für ${dmg.toLocaleString('de-DE')} Schaden${isCrit ? ' — Kritischer Treffer!' : '.'}${counterNote}`;
-
-      rounds.push({
-        round: r,
-        actorSide: 'squad',
-        heroId: hero ? hero.id : null,
-        actorName,
-        actorRole: hero ? hero.role : 'Truppe',
-        actionName,
-        damage: dmg,
-        isCrit,
-        isShield: false,
-        squadHp: curSquadHp,
-        dinoHp: curDinoHp,
-        squadHpPct: Math.max(0, Math.round((curSquadHp / squadHpMax) * 100)),
-        dinoHpPct: Math.max(0, Math.round((curDinoHp / dinoHpMax) * 100)),
-        logText
-      });
-    } else {
-      dinoHitsDone++;
-      const isLastDinoHit = dinoHitsDone >= dinoAttackCount;
-      const targetFloorHp = Math.round((targetSquadEndPct / 100) * squadHpMax);
-      const rawShare = isLastDinoHit
-        ? Math.max(25, curSquadHp - targetFloorHp)
-        : Math.max(30, Math.round((totalSquadDmg / Math.max(1, dinoAttackCount)) * (0.82 + Math.random() * 0.34)));
-      const isShield = Boolean(tankHero && (dinoHitsDone === 1 || Math.random() < 0.55));
-      const dmg = Math.min(Math.max(15, curSquadHp - targetFloorHp), isShield ? Math.round(rawShare * 0.82) : rawShare);
-      curSquadHp = Math.max(targetFloorHp, curSquadHp - Math.max(0, dmg));
-
-      const dinoMove = species.strengths[(dinoHitsDone - 1) % species.strengths.length] || 'Prankenhieb';
-      const shieldText = isShield && tankHero ? ` ${tankHero.shortName} fängt den Stoß ab!` : '';
-      const logText = `${dinoName} greift mit „${dinoMove}“ an (${Math.max(0, dmg).toLocaleString('de-DE')} Schaden).${shieldText}`;
-
-      rounds.push({
-        round: r,
-        actorSide: 'dino',
-        heroId: isShield && tankHero ? tankHero.id : null,
-        actorName: dinoName,
-        actorRole: 'Dino',
-        actionName: dinoMove,
-        damage: Math.max(0, dmg),
-        isCrit: !isShield && !victory,
-        isShield,
-        squadHp: curSquadHp,
-        dinoHp: curDinoHp,
-        squadHpPct: Math.max(0, Math.round((curSquadHp / squadHpMax) * 100)),
-        dinoHpPct: Math.max(0, Math.round((curDinoHp / dinoHpMax) * 100)),
-        logText
-      });
-    }
-  }
+  const { rounds, squadHpMax, dinoHpMax } = buildHuntRounds({
+    victory, ratio, squadPower, dinoPower, lostTotal, heroes: heroEntries,
+    counterRole: species.counterRole, dinoName, strengths: species.strengths, fmt: (n) => n.toLocaleString('de-DE')
+  });
 
   const [minL, maxL] = species.levelRange;
   const nextDinoLevel = minL + Math.floor(Math.random() * (maxL - minL + 1));

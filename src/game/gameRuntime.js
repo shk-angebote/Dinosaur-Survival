@@ -122,6 +122,7 @@ import {
   getMatchingSpeedupDefinitions,
   computeSpeedupExcessRefund,
 } from './villageBuildings';
+import { huntCounterPct } from '../shared/combatPower';
 import { resolveExplorationBattle } from '../shared/gameEngine';
 import {
   EXPLORATION_IDLE_HINT_HOURS,
@@ -22598,7 +22599,18 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           `;
         }
 
+        /** Konter-Bonus eines Kampfberichts, aus Heldenrollen und Dinoart, damit auch ältere Berichte den echten Wert zeigen. */
+        function battleCounterPct(battle) {
+          return huntCounterPct((battle.heroes || []).map((h) => h.role), getDinoSpecies(battle.speciesId) || null);
+        }
+
+        function battleFormationLabel(battle) {
+          const pct = battleCounterPct(battle);
+          return pct > 0 ? `Konter +${pct}%` : 'Standard-Formation';
+        }
+
         function buildBattleOutcomeHTML(battle) {
+          const counterPct = battleCounterPct(battle);
           const lootParts = formatBattleLootSummary(battle);
           const lossText =
             battle.lostTotal > 0
@@ -22611,7 +22623,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 <span class="mono" style="font-size:11px;">${battle.rounds.length} R</span>
               </div>
               <div style="font-size:11px;color:var(--text-secondary);">
-                ${lossText}${battle.counterMatched ? ' · +15%' : ''}
+                ${lossText}${counterPct > 0 ? ` · Klassen-Konter +${counterPct}%` : ''}
               </div>
               ${
                 battle.victory
@@ -22850,7 +22862,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <span class="battle-round-indicator" id="battleRoundIndicator">
                     ${shouldAnimate ? 'Gefecht beginnt...' : battle.victory ? 'GEFECHT BEENDET · SIEG' : 'GEFECHT BEENDET · RÜCKZUG'}
                   </span>
-                  <span>${battle.counterMatched ? 'Konter +15%' : 'Standard-Formation'}</span>
+                  <span>${battleFormationLabel(battle)}</span>
                 </div>
                 <div class="battle-stage-grid">
                   <div class="battle-side">

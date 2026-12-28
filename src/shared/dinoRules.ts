@@ -1,14 +1,14 @@
 /**
  * Dino-Arten (Aufgabe 10, Etappe A): die echten Spielwerte (Stärke-Faktor, Gegen-Rolle, Beute) für Browser und Server.
  * Vorher nur im Browser (worldHuntAndCombat.js); gameConfig.ts hatte abweichende Kennungen und Zahlen.
- * Anzeigetexte stehen hier nur, damit der Browser dieselbe Liste benutzen kann.
+ * Anzeigetexte stehen hier nur, damit der Browser dieselbe Liste benutzen kann. Die Tipps gegen jede Art stehen in i18nWorldAndCombat.ts.
  */
 export interface DinoLootEntryRule { label: string; resKey?: 'meat' | 'wood' | 'stone' | 'fur'; itemKey?: string; chancePct: number; min: number; max: number }
 export interface DinoSpeciesRule {
   id: string; name: string; tier: string; levelRange: [number, number]; accent: string; powerFactor: number;
   /** Feste Stärke je Stufe, beginnend bei der untersten. Was hier fehlt, rechnet die Formel in `getDinoCombatPower`. */
   powerByLevel?: number[];
-  counterRole: 'Nahkampf' | 'Tank' | 'Fernkampf'; habitat: string; desc: string; strengths: string[]; weaknessTip: string;
+  counterRole: 'Nahkampf' | 'Tank' | 'Fernkampf'; habitat: string; desc: string; strengths: string[];
   lootTable: DinoLootEntryRule[];
 }
 
@@ -26,7 +26,6 @@ export const DINO_SPECIES: DinoSpeciesRule[] = [
     habitat: 'Bernstein-Flussbett & Südwest-Aschefeld',
     desc: 'Flinke Kleinsaurier, die in Schwärmen durch die warmen Ascheebenen streifen und unachtsame Vorräte plündern.',
     strengths: ['Hohe Schwarm-Beweglichkeit', 'Weicht einzelnen Fernangriffen aus'],
-    weaknessTip: 'Effektiv dagegen: Nahkampf-Helden & Keulenschwinger (+8 % Bonus)',
     lootTable: [
       { label: 'Fleisch', resKey: 'meat', chancePct: 100, min: 30, max: 55 },
       { label: 'Fell', resKey: 'fur', chancePct: 85, min: 14, max: 28 },
@@ -46,7 +45,6 @@ export const DINO_SPECIES: DinoSpeciesRule[] = [
     habitat: 'Raptor-Gelege & Lavagrat',
     desc: 'Intelligente Jäger mit sichelförmigen Krallen, die Beutetrupps gezielt einkreisen und flankieren.',
     strengths: ['Hoher kritischer Klauenschaden', '+15 % Schaden gegen ungeschützte Fernkämpfer'],
-    weaknessTip: 'Effektiv dagegen: Tank-Helden & Dinoreiter brechen Flanken (+8 % Bonus)',
     lootTable: [
       { label: 'Fleisch', resKey: 'meat', chancePct: 100, min: 55, max: 95 },
       { label: 'Fell', resKey: 'fur', chancePct: 90, min: 28, max: 50 },
@@ -66,7 +64,6 @@ export const DINO_SPECIES: DinoSpeciesRule[] = [
     habitat: 'Schwefel-Quellen & Nordwest-Kliff',
     desc: 'Speit brennenden Schwefelschleim aus der Deckung heraus und blendet vorrückende Krieger.',
     strengths: ['Ätzender Distanz-Giftspuck', 'Schwächt feindliche Frontreihen'],
-    weaknessTip: 'Effektiv dagegen: Fernkampf-Helden & Steinschleuderer (+8 % Bonus)',
     lootTable: [
       { label: 'Fleisch', resKey: 'meat', chancePct: 100, min: 80, max: 135 },
       { label: 'Stein', resKey: 'stone', chancePct: 80, min: 45, max: 80 },
@@ -88,7 +85,6 @@ export const DINO_SPECIES: DinoSpeciesRule[] = [
     habitat: 'Süd-Knochenfeld & Mammut-Friedhof',
     desc: 'Seine vulkanharten Rückenplatten leiten Hitze ab, während sein Stachelschwanz ganze Formationen zerschmettert.',
     strengths: ['Dicke Rückenplatten-Rüstung', 'Wuchtiger Schwanz-Konter im Nahkampf'],
-    weaknessTip: 'Effektiv dagegen: Fernkampf-Helden & Steinschleuderer (+8 % Bonus)',
     lootTable: [
       { label: 'Fleisch', resKey: 'meat', chancePct: 100, min: 120, max: 190 },
       { label: 'Fell', resKey: 'fur', chancePct: 95, min: 70, max: 115 },
@@ -110,7 +106,6 @@ export const DINO_SPECIES: DinoSpeciesRule[] = [
     habitat: 'Ost-Hochland & Mammut-Friedhof',
     desc: 'Ein gewaltiger Dreihorn-Koloss mit massivem Nackenschild, der feindliche Linien im vollen Ansturm durchbricht.',
     strengths: ['Unaufhaltsamer Horn-Ansturm', 'Blockt frontale Fernangriffe ab'],
-    weaknessTip: 'Effektiv dagegen: Nahkampf-Helden durchbrechen die Flanke (+8 % Bonus)',
     lootTable: [
       { label: 'Fleisch', resKey: 'meat', chancePct: 100, min: 165, max: 260 },
       { label: 'Stein', resKey: 'stone', chancePct: 90, min: 100, max: 160 },
@@ -132,7 +127,6 @@ export const DINO_SPECIES: DinoSpeciesRule[] = [
     habitat: 'Obsidian-Krater & Nordost-Basaltgrat',
     desc: 'Von geschmolzenem Basalt verkrustete Panzerplatten machen ihn nahezu unverwundbar gegen stumpfe Keulen.',
     strengths: ['Extreme Panzerung (+30 % Schadensminderung)', 'Schockwellen-Schwanzkeule'],
-    weaknessTip: 'Effektiv dagegen: Fernkampf-Helden zielen auf Gelenklücken (+8 % Bonus)',
     lootTable: [
       { label: 'Stein', resKey: 'stone', chancePct: 100, min: 160, max: 260 },
       { label: 'Fleisch', resKey: 'meat', chancePct: 95, min: 180, max: 290 },
@@ -154,7 +148,6 @@ export const DINO_SPECIES: DinoSpeciesRule[] = [
     habitat: 'Nord-Caldera-Fluss & Obsidian-Krater',
     desc: 'Sein glühendes Rückensegel strahlt gewaltige Hitze aus. Mit rasiermesserscharfem Kiefer zerreißt er selbst Dinoreiter.',
     strengths: ['Hitzewellen-Brüllen', 'Reißender Doppelangriff auf Front & Mitte'],
-    weaknessTip: 'Effektiv dagegen: Tank-Helden + starke PvE-Fähigkeiten (+8 % Bonus)',
     lootTable: [
       { label: 'Fleisch', resKey: 'meat', chancePct: 100, min: 250, max: 390 },
       { label: 'Fell', resKey: 'fur', chancePct: 100, min: 160, max: 250 },
@@ -176,7 +169,6 @@ export const DINO_SPECIES: DinoSpeciesRule[] = [
     habitat: 'Zentralcaldera-Rand (Endgame-Boss)',
     desc: 'Der unangefochtene Herrscher des Vulkantals. Nur voll ausgerüstete Helden aller drei Klassen mit einer starken Armee bezwingen ihn.',
     strengths: ['Zermalmender Kieferbiss', 'Vulkan-Wut (+25 % Angriff)', 'Angst-Brüllen'],
-    weaknessTip: 'Empfohlen: Alle 3 Klassen (Nahkampf + Tank + Fernkampf) vereint (+8 % Bonus)',
     lootTable: [
       { label: 'Fleisch', resKey: 'meat', chancePct: 100, min: 360, max: 540 },
       { label: 'Urzeit-Knochen', itemKey: 'bones', chancePct: 100, min: 4, max: 6 },
