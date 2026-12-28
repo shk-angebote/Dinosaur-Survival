@@ -248,6 +248,7 @@ Tank / Reiter|Tank / rider|Tank / binici|Tank / cavalier|Tank / jeździec|Tank /
 Bericht kopieren|Copy report|Raporu kopyala|Copier le rapport|Kopiuj raport|Bericht kopiëren|보고서 복사|复制报告
 {num} gelesene Nachricht gelöscht.|{num} read message deleted.|{num} okunmuş ileti silindi.|{num} message lu supprimé.|Usunięto przeczytaną wiadomość: {num}.|{num} gelezen bericht verwijderd.|읽은 메시지 {num}개를 삭제했습니다.|已删除{num}封已读邮件。
 {num} gelesene Nachrichten gelöscht.|{num} read messages deleted.|{num} okunmuş ileti silindi.|{num} messages lus supprimés.|Usunięto przeczytane wiadomości: {num}.|{num} gelezen berichten verwijderd.|읽은 메시지 {num}개를 삭제했습니다.|已删除{num}封已读邮件。
+Server|Server|Sunucu|Serveur|Serwer|Server|서버|服务器
 `;
 
 export const ONLINE_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

@@ -464,7 +464,7 @@ export const AllianceSkillTreeTab: React.FC<AllianceSkillTreeTabProps> = ({
               <span className="alidash-inspector-icon">{renderSkillGlyph(selectedSkillDef.id)}</span>
               <div className="alidash-inspector-titles">
                 <div className="ali-skill-title-row">
-                  <span className="ali-skill-tier mono">Tier {selectedSkillDef.tier}</span>
+                  <span className="ali-skill-tier mono">{`Tier ${selectedSkillDef.tier}`}</span>
                   <h3 className="ali-skill-name">{selectedSkillDef.name}</h3>
                 </div>
                 <p className="ali-skill-effect">{selectedSkillDef.shortEffect}</p>

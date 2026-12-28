@@ -252,6 +252,12 @@ Urzeit-Angriff|Primal attack|İlkel saldırı|Attaque primitive|Pradawny atak|Oe
 {name} trifft mit „{name2}“ für {num} Schaden. (Konter-Bonus!)|{name} hits with “{name2}” for {num} damage. (counter bonus!)|{name} “{name2}” ile {num} hasar verdi. (karşı bonusu!)|{name} touche avec « {name2} » : {num} dégâts. (bonus de contre !)|{name} trafia „{name2}” za {num} obrażeń. (premia kontry!)|{name} raakt met “{name2}” voor {num} schade. (counterbonus!)|{name}의 “{name2}” 공격, 피해 {num}. (상성 보너스!)|{name}以“{name2}”造成{num}伤害。（克制加成！）
 {name} trifft mit „{name2}“ für {num} Schaden — Kritischer Treffer! (Konter-Bonus!)|{name} hits with “{name2}” for {num} damage — critical hit! (counter bonus!)|{name} “{name2}” ile {num} hasar verdi — kritik vuruş! (karşı bonusu!)|{name} touche avec « {name2} » : {num} dégâts — coup critique ! (bonus de contre !)|{name} trafia „{name2}” za {num} obrażeń — trafienie krytyczne! (premia kontry!)|{name} raakt met “{name2}” voor {num} schade — voltreffer! (counterbonus!)|{name}의 “{name2}” 공격, 피해 {num} — 치명타! (상성 보너스!)|{name}以“{name2}”造成{num}伤害——暴击！（克制加成！）
 {name} setzt „{name2}“ ein und bezwingt {name3} mit {num} Schaden! (Konter-Bonus!)|{name} uses “{name2}” and brings down {name3} with {num} damage! (counter bonus!)|{name} “{name2}” kullanıp {name3} hedefini {num} hasarla yendi! (karşı bonusu!)|{name} utilise « {name2} » et terrasse {name3} avec {num} dégâts ! (bonus de contre !)|{name} używa „{name2}” i powala: {name3} za {num} obrażeń! (premia kontry!)|{name} gebruikt “{name2}” en velt {name3} met {num} schade! (counterbonus!)|{name}이(가) “{name2}”(으)로 피해 {num}을 입혀 {name3}을(를) 쓰러뜨림! (상성 보너스!)|{name}使用“{name2}”，以{num}伤害击败{name3}！（克制加成！）
+{name} (Fernkampf)|{name} (Ranged)|{name} (Uzak dövüş)|{name} (Distance)|{name} (Dystans)|{name} (Afstand)|{name} (원거리)|{name}（远程）
+{name} (Nahkampf)|{name} (Melee)|{name} (Yakın dövüş)|{name} (Mêlée)|{name} (Walka wręcz)|{name} (Nabij)|{name} (근접)|{name}（近战）
+{name} (Tank)|{name} (Tank)|{name} (Tank)|{name} (Tank)|{name} (Tank)|{name} (Tank)|{name} (탱커)|{name}（坦克）
++{num} ATK|+{num} ATK|+{num} SAL|+{num} ATQ|+{num} ATK|+{num} AANV|공격 +{num}|攻击+{num}
++{num} DEF/LP|+{num} DEF/HP|+{num} SAV/CAN|+{num} DÉF/PV|+{num} OBR/PŻ|+{num} VER/LP|방어/체력 +{num}|防御/生命+{num}
+{name} (Lv.{num} · {name2})|{name} (Lv.{num} · {name2})|{name} (Sv.{num} · {name2})|{name} (niv. {num} · {name2})|{name} (poz. {num} · {name2})|{name} (nv.{num} · {name2})|{name} (Lv.{num} · {name2})|{name}（{num}级 · {name2}）
 `;
 
 export const WILD_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

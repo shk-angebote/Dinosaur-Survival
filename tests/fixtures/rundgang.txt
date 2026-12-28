@@ -264,3 +264,12 @@ Kampfausgang: Angreifer Sieg · Ergebnis/Beute: +120 Fleisch, +300 Holz.
 Kampfausgang: Defensive Sieg · Ergebnis/Beute: Ziel gesichert.
 Gefecht im offenen Gelände um „1“.
 Siedlungs-Barrikade St. 5 gewährt dem Verteidiger +12 % Verteidigungsbonus und Plünderungsschutz.
+1 (Fernkampf)
+1 (Nahkampf)
+1 (Tank)
++100 DEF/LP
++100 ATK
+1 (Lv.1 · +100 DEF/LP)
+1 (2) (Lv.1 · +100 ATK)
+Tier 3
+Server
