@@ -71,6 +71,23 @@ export function rollGearItem(id: string, rnd: () => number): GearItemDTO {
 // Verstärken, Meisterschaft, Neu-Schmieden (M5 Teil 3c-3)
 // ---------------------------------------------------------------------------
 export const GEAR_MAX_LEVEL = 100;
+
+/** Meilensteine: Ab dieser Stufe ist das Teil so viel Prozent stärker. Die Werte zählen zusammen (ab Stufe 80: +72,5 %). HIER ANPASSEN. */
+export const GEAR_MILESTONES: readonly { level: number; pct: number }[] = [
+  { level: 20, pct: 20 },
+  { level: 40, pct: 7.5 },
+  { level: 60, pct: 30 },
+  { level: 80, pct: 15 },
+];
+
+/** Kampfkraft eines Teils und woraus sie besteht: Grundwert der Seltenheit, +12 % je Stufe, dazu die Meilensteine. */
+export function gearPower(rarity: string, level?: number): { level: number; base: number; levelPct: number; milestonePct: number; power: number } {
+  const lv = Math.max(1, Math.min(GEAR_MAX_LEVEL, Math.floor(level ?? 1)));
+  const base = GEAR_RARITY_TABLE.find((r) => r.key === rarity)?.bonus ?? 100;
+  const levelPct = (lv - 1) * 12;
+  const milestonePct = GEAR_MILESTONES.reduce((sum, m) => sum + (lv >= m.level ? m.pct : 0), 0);
+  return { level: lv, base, levelPct, milestonePct, power: Math.round(base * (1 + levelPct / 100) * (1 + milestonePct / 100)) };
+}
 export const AMETHYST_SMALL_XP = 10;
 export const AMETHYST_LARGE_XP = 100;
 export const MAX_FODDER_PER_ACTION = 60;

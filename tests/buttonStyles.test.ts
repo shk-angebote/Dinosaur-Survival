@@ -35,12 +35,52 @@ test('Nicht gelistete Knöpfe werden beim Antippen nicht verschoben', () => {
   }
 });
 
+/** Teilt eine Auswahl an den Kommas, die nicht in Klammern stehen. */
+function splitSelectors(text: string): string[] {
+  const parts = [''];
+  let depth = 0;
+  for (const c of text) {
+    if (c === '(') depth++;
+    if (c === ')') depth--;
+    if (c === ',' && !depth) parts.push('');
+    else parts[parts.length - 1] += c;
+  }
+  return parts.map((p) => p.trim()).filter(Boolean);
+}
+
+/** Alle Regeln mit Fläche oder Rahmen: jeweils die Klassen, die ein Element dafür selbst tragen muss (ohne Antippen, Überfahren, Gesperrt). */
+function lookRules(styles: string): string[][] {
+  const classes = (s: string) => [...s.matchAll(/\.([\w-]+)/g)].map((m) => m[1]);
+  const rules: string[][] = [];
+  for (const [, selectors, body] of styles.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!/(^|[;\s])(background(-color|-image)?|border(-color)?|box-shadow)\s*:\s*(?!none|transparent|0\b)/.test(body)) continue;
+    for (const selector of splitSelectors(selectors)) {
+      let depth = 0;
+      let last = '';
+      for (const c of selector) {
+        if (c === '(') depth++;
+        if (c === ')') depth--;
+        if (!depth && /[\s>+~]/.test(c)) last = '';
+        else last += c;
+      }
+      if (/::|:(hover|active|focus|focus-visible|disabled|checked)/.test(last.replace(/:not\([^)]*\)/g, ''))) continue;
+      const own = classes(last.replace(/:(is|not|has|where)\([^)]*\)/g, ''));
+      const either = last.match(/:is\(([^)]*)\)/);
+      for (const alt of either ? splitSelectors(either[1]) : ['']) rules.push([...own, ...classes(alt)]);
+    }
+  }
+  return rules.filter((r) => r.length);
+}
+
 test('Jeder Knopf hat eine Fläche oder einen Rahmen und sieht nicht aus wie normaler Text', () => {
   const styles = readdirSync('src/styles').map((f) => readFileSync(`src/styles/${f}`, 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
-  const look = new Set<string>();
-  for (const m of styles.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (/background|border(-color)?:/.test(m[2])) for (const c of m[1].matchAll(/\.([\w-]+)/g)) look.add(c[1]);
-  // Bewusst ohne Fläche: Rückweg mit Pfeil, die ganze Karte „Nächstes Ziel“ samt ihrem ×, Rahmen liegt innen
-  const allowed = /back-inline-btn|flex-1 min-w-0 text-left|text-base leading-none|^text-left$/;
+  const looks = lookRules(styles);
+  // Bewusst ohne Fläche: Rückweg mit Pfeil, die ganze Karte „Nächstes Ziel“ samt ihrem ×, Rahmen liegt innen (Heldenwahl, Kopf mit Namen)
+  const allowed = [/back-inline-btn|flex-1 min-w-0 text-left|text-base leading-none|^text-left$|hud-profile-meta/,
+    // Reiter in einer gemeinsamen Leiste, der gewählte ist hervorgehoben
+    /^(sheet-tab-btn|mode-lg-btn|volc-tab-btn|tab-btn)$/,
+    // Die Fläche kommt immer dazu: Farbe der Seltenheit, PvP oder Dino, bereit oder abgeholt
+    /^(rk-gear-tile( gm-bottom-slot)? is-|skill-up-btn|vip-daily-claim-btn)$/];
   const files = ['src/game/gameRuntime.js', 'src/game/gameShellMarkup.ts', ...readdirSync('src/components', { recursive: true }).map(String).filter((f) => f.endsWith('.tsx')).map((f) => `src/components/${f}`)];
   let checked = 0;
   const bare: string[] = [];
@@ -51,7 +91,9 @@ test('Jeder Knopf hat eine Fläche oder einen Rahmen und sieht nicht aus wie nor
       const names = raw?.replace(/\$\{[^}]*\}/g, ' ').trim();
       if (!names) continue; // Klasse wird erst im Spiel zusammengesetzt
       checked += 1;
-      const ok = names.split(/\s+/).some((n) => look.has(n)) || /(^|[\s'"`:])(bg-|border|underline)/.test(raw!) || allowed.test(names) || /style=[\s\S]*(background|border)/.test(m[1]);
+      const own = new Set(names.split(/\s+/));
+      const ok = looks.some((need) => need.every((n) => own.has(n))) || /(^|[\s'"`:])(bg-|border|underline)/.test(raw!)
+        || allowed.some((a) => a.test([...own].join(' '))) || /style=[\s\S]*(background|border)/.test(m[1]);
       if (!ok) bare.push(`${file}: ${names.slice(0, 80)}`);
     }
   }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { fn } from './fixtures/gameRuntime';
+import { cut, fn, source } from './fixtures/gameRuntime';
 
 const read = (p: string) => readFileSync(p, 'utf8');
 const css = () => read('src/styles/overlap.css').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
@@ -101,4 +101,38 @@ test('Kopfzeilen mit zwei Texten brechen um, statt aus dem Kasten zu ragen; drei
   const tabs = css.match(/\.sheet-tabs \{([^}]*)\}/)![1];
   assert.match(tabs, /grid-auto-flow: column/);
   assert.match(tabs, /grid-auto-columns: minmax\(0, 1fr\)/);
+});
+
+test('Ausrüstungsfenster: Die Pfeile zum nächsten Teil verdecken keinen Text', () => {
+  const game = read('src/styles/game.css').replace(/\r/g, '');
+  const rule = (sel: string) => game.match(new RegExp(`(?:^|\\n)${sel.replace(/\./g, '\\.')}(?:,[^{]*)? \\{([^}]*)\\}`))![1];
+  const px = (sel: string, prop: RegExp) => Number(rule(sel).match(new RegExp(`(?:^|\\s)${prop.source}`))![1]);
+  // Beide stehen am Rand des Fensters: So weit reichen sie hinein …
+  const reach = px('.gm-side-nav', /width: (\d+)px/) + px('.gm-side-nav.left', /left: (-?\d+)px/);
+  assert.equal(px('.gm-side-nav.left', /left: (-?\d+)px/), px('.gm-side-nav.right', /right: (-?\d+)px/));
+  // … und so weit innen beginnt der Text in jedem Teil des Fensters
+  const body = px('.gm-white-dialog', /border: (\d+)px/) + px('.gm-dialog-body', /padding: \d+px (\d+)px/);
+  for (const [sel, inset] of [['.gm-sec-title', /padding: 0 (\d+)px/], ['.gm-stats-box', /padding: \d+px (\d+)px/], ['.gm-enhance-stat-card', /padding: \d+px (\d+)px/]] as const) {
+    assert.ok(body + px(sel, inset) >= reach, `${sel}: ${body + px(sel, inset)} < ${reach}`);
+  }
+});
+
+test('Schmiede: Die Beschriftungen unter den zwei Feldern laufen nicht ineinander', () => {
+  const caption = read('src/styles/game.css').match(/\.gm-req-caption \{([^}]*)\}/)![1];
+  assert.doesNotMatch(caption, /nowrap/);
+  assert.match(caption, /width: \d+px/);
+});
+
+test('Nach dem Öffnen mehrerer Kisten ist jedes Teil zu sehen', () => {
+  const drops = Array.from({ length: 10 }, (_, i) => ({ rarity: 'blue', stat: `+${i} KK` }));
+  const html = new Function('lastGearDrops', 't', 'getGearItemDisplayName', `${cut("    let dropsHtml = '';", '\n            }\n')} return dropsHtml;`)(drops, String, () => 'Teil') as string;
+  assert.equal(html.match(/hd-drop-chip/g)?.length, 10);
+});
+
+test('Der rote Punkt sitzt an seinem Knopf und nicht am Rand des Fensters', () => {
+  const css = read('src/styles/game.css').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+  const buttons = [...source.matchAll(/<button\b[^>]*?class="([^"]+)"(?:(?!<button)[\s\S])*?<span class="hl-dot-badge">/g)].map((m) => m[1].replace(/\$\{[^}]*\}/g, ' ').trim().split(/\s+/));
+  assert.ok(buttons.length >= 5, String(buttons.length));
+  const loose = buttons.filter((names) => !names.some((n) => new RegExp(`\\.${n}(?:, [^{]*)? \\{[^}]*position: relative`).test(css)));
+  assert.deepEqual(loose, []);
 });

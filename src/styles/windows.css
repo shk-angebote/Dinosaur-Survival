@@ -30,7 +30,7 @@
 }
 
 /* Schließen-Knopf */
-:is(.close-btn, .vtr-close-btn, .gm-dialog-close, .gm-close-btn, .wm-nip-close, .ui-close) {
+:is(.close-btn, .vtr-close-btn, .gm-dialog-close, .gm-close-btn, .volc-hud-icon-btn, .wm-nip-close, .ui-close) {
   background: linear-gradient(180deg, #3d3129 0%, #241c17 100%);
   border: 1px solid rgba(245, 170, 60, 0.55);
   border-radius: 10px;

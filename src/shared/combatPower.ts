@@ -4,7 +4,7 @@
  */
 import { combatFactors } from './researchTree.ts';
 import { HERO_ROLE, HERO_ROSTER, type HeroRarity, type HeroStateDTO } from './heroRules.ts';
-import { GEAR_MAX_LEVEL, GEAR_RARITY_TABLE, GEAR_SLOT_KEYS, type GearItemDTO } from './gearRules.ts';
+import { GEAR_SLOT_KEYS, gearPower, type GearItemDTO } from './gearRules.ts';
 import { TROOP_RULES, TROOP_TIER_RULES, TROOP_TYPES, type TroopType } from './troopRules.ts';
 import { auraPctOf } from './heroAura.ts';
 import { strikeFactor, troopSkillFactor } from './heroSkills.ts';
@@ -24,13 +24,8 @@ export const heroRoleLabel = (heroId: string): HeroRoleLabel | null => {
   return r ? HERO_ROLE_LABEL[r] : null;
 };
 
-/** Beitrag eines Ausrüstungsteils: Basiswert der Seltenheit × (1 + (Stufe − 1) × 0,12). */
-export function gearItemPower(item: GearItemDTO | undefined): number {
-  if (!item) return 0;
-  const base = GEAR_RARITY_TABLE.find((r) => r.key === item.rarity)?.bonus ?? 100;
-  const lv = Math.max(1, Math.min(GEAR_MAX_LEVEL, Math.floor(item.level ?? 1)));
-  return Math.round(base * (1 + (lv - 1) * 0.12));
-}
+/** Beitrag eines Ausrüstungsteils zur Kampfkraft seines Helden. */
+export const gearItemPower = (item: GearItemDTO | undefined): number => (item ? gearPower(item.rarity, item.level).power : 0);
 
 export function heroEffectiveStars(h: Pick<HeroStateDTO, 'unlocked' | 'stars' | 'starTier'>): number {
   if (!h.unlocked) return 0;
@@ -44,10 +39,10 @@ export function heroPower(heroId: string, h: HeroStateDTO | undefined, gear: Rec
   if (!rarity || !h || !h.unlocked) return 0;
   const eff = Math.max(1, heroEffectiveStars(h));
   const base = Math.round(HERO_BASE_POWER[rarity] * (1 + (h.level - 1) * 0.14) * (1 + (eff - 1) * 0.35));
-  let gearPower = 0;
-  if (h.equipped) for (const s of GEAR_SLOT_KEYS) { const id = h.equipped[s]; if (id) gearPower += gearItemPower(gear?.[id]); }
+  let worn = 0;
+  if (h.equipped) for (const s of GEAR_SLOT_KEYS) { const id = h.equipped[s]; if (id) worn += gearItemPower(gear?.[id]); }
   const total = [...h.skills.pvp, ...h.skills.pve].reduce((a, l) => a + (Number(l) || 1), 0);
-  return base + gearPower + Math.max(0, total - 6) * SKILL_POWER_PER_EXTRA_LEVEL;
+  return base + worn + Math.max(0, total - 6) * SKILL_POWER_PER_EXTRA_LEVEL;
 }
 
 /** Kraft eines Helden. Die Vorschau gibt ihre eigene mit, weil der Browser die Ausrüstung anders speichert. */

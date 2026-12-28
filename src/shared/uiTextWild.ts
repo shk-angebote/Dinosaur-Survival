@@ -247,8 +247,6 @@ Urzeit-Angriff|Primal attack|İlkel saldırı|Attaque primitive|Pradawny atak|Oe
 {name} (Fernkampf)|{name} (Ranged)|{name} (Uzak dövüş)|{name} (Distance)|{name} (Dystans)|{name} (Afstand)|{name} (원거리)|{name}（远程）
 {name} (Nahkampf)|{name} (Melee)|{name} (Yakın dövüş)|{name} (Mêlée)|{name} (Walka wręcz)|{name} (Nabij)|{name} (근접)|{name}（近战）
 {name} (Tank)|{name} (Tank)|{name} (Tank)|{name} (Tank)|{name} (Tank)|{name} (Tank)|{name} (탱커)|{name}（坦克）
-+{num} ATK|+{num} ATK|+{num} SAL|+{num} ATQ|+{num} ATK|+{num} AANV|공격 +{num}|攻击+{num}
-+{num} DEF/LP|+{num} DEF/HP|+{num} SAV/CAN|+{num} DÉF/PV|+{num} OBR/PŻ|+{num} VER/LP|방어/체력 +{num}|防御/生命+{num}
 {name} (Lv.{num} · {name2})|{name} (Lv.{num} · {name2})|{name} (Sv.{num} · {name2})|{name} (niv. {num} · {name2})|{name} (poz. {num} · {name2})|{name} (nv.{num} · {name2})|{name} (Lv.{num} · {name2})|{name}（{num}级 · {name2}）
 `;
 

@@ -6,7 +6,8 @@ import { FIRE_LORD_SKIN_LETHALITY_PCT, fireLordMarchSkin, fireLordSettlementSkin
 import { ASH_ITEM, ASH_EXPEDITION_DAILY_CAP, expeditionAshHint } from '../shared/volcanicAsh';
 import { SECOND_BUILD_QUEUE_DURATION_MS, SECOND_BUILD_QUEUE_SAPPHIRE_COST } from '../shared/buildingRules';
 import { caveTarget, nestTarget, volcanoTarget } from '../shared/volcanoRallyTarget';
-import { fitTroops, marchCapacity, maxMarchCapacity, rallyCapacity } from '../shared/marchSize';
+import { GEAR_MILESTONES, gearPower } from '../shared/gearRules';
+import { fitTroops, heroMarchCapacity, marchCapacity, maxMarchCapacity, rallyCapacity } from '../shared/marchSize';
 import { marchSpeedPct } from '../shared/marchRules';
 import { pvpBarricade } from '../shared/pvpRules';
 import { barricadeDefensePower } from '../shared/powerRules';
@@ -2406,71 +2407,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return tier * 10;
         }
 
+        /** Kampfkraft eines Teils und woraus sie besteht (gearRules.ts, der Server rechnet genauso). */
         function computeGearDetailedStats(item, overrideLevel = null) {
-          if (!item) {
-            return {
-              level: 1,
-              enhanceLevel: 0,
-              masteryLevel: 1,
-              levelBonusPct: 0,
-              masteryPct: 0,
-              totalBonus: 0,
-              heroAtk: 0,
-              heroHp: 0,
-              escortAtk: 0,
-              escortHp: 0,
-              lethalityPct: '0.00',
-              lethalityLabel: t('gm.lethality.melee')
-            };
-          }
-          const rDef = GEAR_RARITY_MAP[item.rarity] || GEAR_RARITIES[0];
-          const baseBonus = Number(rDef.bonus || 100);
-          const itemLevel =
-            overrideLevel !== null
-              ? Math.max(1, Math.min(GEAR_MAX_LEVEL, Math.floor(Number(overrideLevel) || 1)))
-              : getGearItemLevel(item);
-
-          // Strikte Skalierung rein nach Basiswert (Rarität) × Item-Level (Stufe) — kein separater "+XX"-Aufschlag
-          const levelMultiplier = 1 + (itemLevel - 1) * 0.12;
-          const totalBonus = Math.round(baseBonus * levelMultiplier);
-          const levelBonusPct = Math.round((levelMultiplier - 1) * 100);
-
-          const slotWeights =
-            item.slot === 'waffe'
-              ? { atk: 0.92, hp: 1.85, escAtk: 0.32, escHp: 0.72, leth: 1.22 }
-              : item.slot === 'helm'
-                ? { atk: 0.68, hp: 2.35, escAtk: 0.24, escHp: 0.88, leth: 1.05 }
-                : item.slot === 'ruestung'
-                  ? { atk: 0.56, hp: 2.85, escAtk: 0.21, escHp: 1.04, leth: 0.96 }
-                  : { atk: 0.82, hp: 2.15, escAtk: 0.28, escHp: 0.82, leth: 1.15 };
-
-          const heroAtk = Math.max(8, Math.round(totalBonus * slotWeights.atk));
-          const heroHp = Math.max(24, Math.round(totalBonus * slotWeights.hp));
-          const escortAtk = Math.max(4, Math.round(totalBonus * slotWeights.escAtk));
-          const escortHp = Math.max(12, Math.round(totalBonus * slotWeights.escHp));
-          const lethalityNum = Math.max(1.2, (totalBonus / 24) * slotWeights.leth);
-
-          const lethalityLabel =
-            item.role === 'ranged'
-              ? t('gm.lethality.ranged')
-              : item.role === 'tank'
-                ? t('gm.lethality.tank')
-                : t('gm.lethality.melee');
-
-          return {
-            level: itemLevel,
-            enhanceLevel: 0,
-            masteryLevel: itemLevel,
-            levelBonusPct,
-            masteryPct: levelBonusPct,
-            totalBonus,
-            heroAtk,
-            heroHp,
-            escortAtk,
-            escortHp,
-            lethalityPct: lethalityNum.toFixed(2),
-            lethalityLabel
-          };
+          return gearPower(item?.rarity, overrideLevel ?? getGearItemLevel(item));
         }
 
         function syncGearItemComputedStats(item) {
@@ -2480,10 +2419,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           item.enhanceLevel = 0;
           item.masteryLevel = 0;
           if (typeof item.enhanceXp !== 'number') item.enhanceXp = 0;
-          const st = computeGearDetailedStats(item, resolvedLv);
-          item.bonus = st.totalBonus;
-          const statKind = item.slot === 'ruestung' || item.slot === 'helm' ? 'DEF/LP' : 'ATK';
-          item.stat = `+${st.totalBonus} ${statKind}`;
+          item.bonus = computeGearDetailedStats(item, resolvedLv).power;
+          item.stat = `+${fmtInt(item.bonus)} ${t('hud.power.short')}`;
           return item;
         }
 
@@ -4046,7 +3983,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             }
           }
 
-          const statType = pickedSlot === 'ruestung' || pickedSlot === 'helm' ? 'DEF/LP' : 'ATK';
           return syncGearItemComputedStats({
             id: `gear_${gameNow()}_${Math.floor(Math.random() * 100000)}`,
             slot: pickedSlot,
@@ -4056,9 +3992,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             level: 1,
             enhanceLevel: 0,
             enhanceXp: 0,
-            masteryLevel: 0,
-            bonus: pickedRarity.bonus,
-            stat: `+${pickedRarity.bonus} ${statType}`
+            masteryLevel: 0
           });
         }
 
@@ -11455,27 +11389,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return 'R';
         }
 
+        /** So viele Soldaten führt dieser Held auf einem Marsch (marchSize.ts). Noch nicht rekrutiert: das, was er am Anfang führt. */
         function computeHeroTroopCap(heroDef, hState) {
-          const baseByRarity = heroDef.rarity === 'legendary' ? 1600 : heroDef.rarity === 'epic' ? 1150 : 800;
-          const lvl = hState && hState.unlocked ? Math.max(1, hState.level || 1) : 1;
-          const effStars = hState && hState.unlocked ? Math.max(1, getHeroEffectiveStars(hState)) : 1;
-          const gearBonus = hState && hState.unlocked ? Math.round(getHeroGearPower(hState) * 0.45) : 0;
-          return Math.round(baseByRarity + (lvl - 1) * 145 + (effStars - 1) * 620 + gearBonus);
-        }
-
-        function getHeroCombatStats(heroDef, hState) {
-          const power = Math.max(RARITY_META[heroDef.rarity].basePower, getHeroPower(heroDef, hState));
-          const roleWeights =
-            heroDef.role === 'Tank'
-              ? { atk: 0.72, def: 1.32, hp: 1.45 }
-              : heroDef.role === 'Fernkampf'
-                ? { atk: 1.38, def: 0.76, hp: 0.92 }
-                : { atk: 1.15, def: 1.05, hp: 1.12 };
-          return {
-            atk: Math.round(power * 0.34 * roleWeights.atk),
-            def: Math.round(power * 0.28 * roleWeights.def),
-            hp: Math.round(power * 2.15 * roleWeights.hp)
-          };
+          const led = heroMarchCapacity(heroDef.id, hState?.unlocked ? hState : { unlocked: true });
+          return Math.round(led * (1 + researchBonus(hasTech).march));
         }
 
         function getSortedHeroesList() {
@@ -12159,7 +12076,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const bonusPct = getHeroEffectiveBonusPct(activeHero, activeState);
           const heroBonusText = getHeroBonusText(activeHero, bonusPct);
           const troopCap = computeHeroTroopCap(activeHero, activeState);
-          const combatStats = getHeroCombatStats(activeHero, activeState);
           const lvlCost = getHeroLevelCost(activeState.level || 1);
           const activeStarTier = getHeroStarTier(activeState);
           const activeEffStars = getHeroEffectiveStars(activeState);
@@ -12328,9 +12244,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   </div>
 
                   <div class="hd-combat-strip">
-                    <div class="hd-mini-stat"><span>${t('hd.attack')}</span><strong class="mono">${fmtNum(combatStats.atk)}</strong></div>
-                    <div class="hd-mini-stat"><span>${t('hd.defense')}</span><strong class="mono">${fmtNum(combatStats.def)}</strong></div>
-                    <div class="hd-mini-stat"><span>${t('hd.hp')}</span><strong class="mono">${fmtNum(combatStats.hp)}</strong></div>
+                    <div class="hd-mini-stat"><span>${t('hd.levelStars')}</span><strong class="mono">${fmtInt(heroTotalPower - heroGearBonus - heroSkillBonus)}</strong></div>
+                    <div class="hd-mini-stat"><span>${t('hd.tab.gear')}</span><strong class="mono">+${fmtInt(heroGearBonus)}</strong></div>
+                    <div class="hd-mini-stat"><span>${t('hd.tab.skills')}</span><strong class="mono">+${fmtInt(heroSkillBonus)}</strong></div>
                   </div>
 
                   <div class="hd-upgrade-box">
@@ -12465,7 +12381,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   </div>
                   <div class="hd-gear-drops-list">
                     ${lastGearDrops
-                      .slice(0, 4)
                       .map((d) => `<span class="hd-drop-chip gear-rarity-${d.rarity}">${getGearItemDisplayName(d, false)} ${d.stat}</span>`)
                       .join('')}
                   </div>
@@ -13402,27 +13317,27 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           renderAll();
         }
 
-        function renderEmpowermentMilestonesHTML(roleLabel, currentItemLv, highlightNext = false) {
-          const locRole = getRoleDisplayLabel(roleLabel);
-          const milestones = [
-            { req: 20, badgeCls: 'm20', text: t('gm.emp.m20', { role: locRole }), val: '+20.0%' },
-            { req: 40, badgeCls: 'm40', text: t('gm.emp.m40'), val: '+7.5%' },
-            { req: 60, badgeCls: 'm60', text: t('gm.emp.m60', { role: locRole }), val: '+30.0%' },
-            { req: 80, badgeCls: 'm80', text: t('gm.emp.m80'), val: '+15.0%' }
+        /** Zeilen [Beschriftung, jetzt, danach]: die Kampfkraft eines Teils und woraus sie besteht. */
+        function gearStatRows(item, stats, next = stats) {
+          const pct = (n) => `+${n.toLocaleString('de-DE')}%`;
+          return [
+            [t('gm.stat.power'), fmtInt(stats.power), fmtInt(next.power)],
+            [t('gm.stat.base', { rarity: getRarityDisplayLabel(item.rarity) }), fmtInt(stats.base), fmtInt(next.base)],
+            [t('gm.stat.level'), pct(stats.levelPct), pct(next.levelPct)],
+            [t('gm.sec.empowerment'), pct(stats.milestonePct), pct(next.milestonePct)]
           ];
-          return milestones
-            .map((m) => {
-              const unlocked = currentItemLv >= m.req;
-              const isHighlighted = highlightNext && (unlocked || m.req === 60);
-              return `
-                <div class="gm-emp-row ${unlocked ? 'is-unlocked' : ''} ${isHighlighted ? 'is-highlight' : ''}">
-                  <span class="gm-emp-badge ${m.badgeCls} mono">Lv.${m.req}</span>
-                  <span class="gm-emp-desc">${m.text}</span>
-                  <strong class="gm-emp-val mono">${m.val}</strong>
+        }
+
+        function renderEmpowermentMilestonesHTML(level) {
+          return GEAR_MILESTONES.map(
+            (m) => `
+                <div class="gm-emp-row ${level >= m.level ? 'is-unlocked' : ''}">
+                  <span class="gm-emp-badge m${m.level} mono">Lv.${m.level}</span>
+                  <span class="gm-emp-desc">${t('gm.emp.desc')}</span>
+                  <strong class="gm-emp-val mono">+${m.pct.toLocaleString('de-DE')}%</strong>
                 </div>
-              `;
-            })
-            .join('');
+              `
+          ).join('');
         }
 
         function buildGearSystemModalHTML() {
@@ -13541,64 +13456,23 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     </div>
 
                     <div class="gm-cmp-rows">
+                      ${gearStatRows(item, stats, nextStats)
+                        .map(
+                          ([label, now, after]) => `
                       <div class="gm-cmp-row">
-                        <span class="gm-stat-label">${t('gm.stat.power')}</span>
+                        <span class="gm-stat-label">${label}</span>
                         <span class="gm-cmp-vals mono">
-                          <strong>${fmtNum(stats.totalBonus)}</strong>
-                          <span class="gm-green-arr">➜</span>
-                          <strong class="is-up">${fmtNum(nextStats.totalBonus)}</strong>
+                          <strong>${now}</strong>
+                          ${after !== now ? `<span class="gm-green-arr">➜</span><strong class="is-up">${after}</strong>` : ''}
                         </span>
-                      </div>
-                      <div class="gm-cmp-row">
-                        <span class="gm-stat-label">${t('gm.stat.heroAtk')}</span>
-                        <span class="gm-cmp-vals mono">
-                          <strong>${fmtNum(stats.heroAtk)}</strong>
-                          <span class="gm-green-arr">➜</span>
-                          <strong class="is-up">${fmtNum(nextStats.heroAtk)}</strong>
-                        </span>
-                      </div>
-                      <div class="gm-cmp-row">
-                        <span class="gm-stat-label">${t('gm.stat.heroHp')}</span>
-                        <span class="gm-cmp-vals mono">
-                          <strong>${fmtNum(stats.heroHp)}</strong>
-                          <span class="gm-green-arr">➜</span>
-                          <strong class="is-up">${fmtNum(nextStats.heroHp)}</strong>
-                        </span>
-                      </div>
-                      <div class="gm-cmp-row">
-                        <span class="gm-stat-label">${t('gm.stat.escortAtk')}</span>
-                        <span class="gm-cmp-vals mono">
-                          <strong>${fmtNum(stats.escortAtk)}</strong>
-                          <span class="gm-green-arr">➜</span>
-                          <strong class="is-up">${fmtNum(nextStats.escortAtk)}</strong>
-                        </span>
-                      </div>
-                      <div class="gm-cmp-row">
-                        <span class="gm-stat-label">${t('gm.stat.escortHp')}</span>
-                        <span class="gm-cmp-vals mono">
-                          <strong>${fmtNum(stats.escortHp)}</strong>
-                          <span class="gm-green-arr">➜</span>
-                          <strong class="is-up">${fmtNum(nextStats.escortHp)}</strong>
-                        </span>
-                      </div>
-                      <div class="gm-cmp-row">
-                        <span class="gm-stat-label">🏹 ${stats.lethalityLabel}</span>
-                        <span class="gm-cmp-vals mono">
-                          <strong>+${stats.lethalityPct}%</strong>
-                          <span class="gm-green-arr">➜</span>
-                          <strong class="is-up">+${nextStats.lethalityPct}%</strong>
-                        </span>
-                      </div>
+                      </div>`
+                        )
+                        .join('')}
                     </div>
 
-                    <div class="gm-sub-banner">${t('gm.sec.masteryAndEmp')}</div>
+                    <div class="gm-sub-banner">${t('gm.sec.empowerment')}</div>
                     <div class="gm-emp-list">
-                      <div class="gm-emp-row is-highlight">
-                        <span class="gm-emp-badge m60 mono">Lv.${nextLv}</span>
-                        <span class="gm-emp-desc">${t('gm.mastery.allStatsDesc')}</span>
-                        <strong class="gm-emp-val mono">+${nextStats.levelBonusPct}%</strong>
-                      </div>
-                      ${renderEmpowermentMilestonesHTML(roleInfo.label, stats.level, false)}
+                      ${renderEmpowermentMilestonesHTML(stats.level)}
                     </div>
                   </div>
 
@@ -13679,48 +13553,18 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                             ${preview.simLevel > stats.level ? `<span class="gm-val-up"> ➜ ${t('gm.stagePrefix', { lv: preview.simLevel })}</span>` : ''}
                           </strong>
                         </div>
+                        ${gearStatRows(item, stats, previewStats)
+                          .map(
+                            ([label, now, after]) => `
                         <div class="gm-enh-row">
-                          <span>${t('gm.stat.power')}</span>
+                          <span>${label}</span>
                           <strong class="mono">
-                            ${fmtNum(stats.totalBonus)}
-                            ${previewStats.totalBonus > stats.totalBonus ? `<span class="gm-val-up"> ➜ ${fmtNum(previewStats.totalBonus)}</span>` : ''}
+                            ${now}
+                            ${after !== now ? `<span class="gm-val-up"> ➜ ${after}</span>` : ''}
                           </strong>
-                        </div>
-                        <div class="gm-enh-row">
-                          <span>${t('gm.stat.heroAtk')}</span>
-                          <strong class="mono">
-                            ${fmtNum(stats.heroAtk)}
-                            ${previewStats.heroAtk > stats.heroAtk ? `<span class="gm-val-up"> ➜ ${fmtNum(previewStats.heroAtk)}</span>` : ''}
-                          </strong>
-                        </div>
-                        <div class="gm-enh-row">
-                          <span>${t('gm.stat.heroHp')}</span>
-                          <strong class="mono">
-                            ${fmtNum(stats.heroHp)}
-                            ${previewStats.heroHp > stats.heroHp ? `<span class="gm-val-up"> ➜ ${fmtNum(previewStats.heroHp)}</span>` : ''}
-                          </strong>
-                        </div>
-                        <div class="gm-enh-row">
-                          <span>${t('gm.stat.escortAtk')}</span>
-                          <strong class="mono">
-                            ${fmtNum(stats.escortAtk)}
-                            ${previewStats.escortAtk > stats.escortAtk ? `<span class="gm-val-up"> ➜ ${fmtNum(previewStats.escortAtk)}</span>` : ''}
-                          </strong>
-                        </div>
-                        <div class="gm-enh-row">
-                          <span>${t('gm.stat.escortHp')}</span>
-                          <strong class="mono">
-                            ${fmtNum(stats.escortHp)}
-                            ${previewStats.escortHp > stats.escortHp ? `<span class="gm-val-up"> ➜ ${fmtNum(previewStats.escortHp)}</span>` : ''}
-                          </strong>
-                        </div>
-                        <div class="gm-enh-row">
-                          <span>🏹 ${stats.lethalityLabel}</span>
-                          <strong class="mono">
-                            +${stats.lethalityPct}%
-                            ${preview.simLevel > stats.level ? `<span class="gm-val-up"> ➜ +${previewStats.lethalityPct}%</span>` : ''}
-                          </strong>
-                        </div>
+                        </div>`
+                          )
+                          .join('')}
                       </div>
 
                       <div class="gm-xp-bar-row">
@@ -13927,7 +13771,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       <div class="gm-top-meta">
                         <div class="gm-item-title">${cleanName}</div>
                         <div class="gm-item-rarity is-${item.rarity}">${rLabel} · ${roleLabel}</div>
-                        <div class="gm-item-power mono">✊ ${fmtNum(stats.totalBonus)}</div>
+                        <div class="gm-item-power mono">✊ ${fmtInt(stats.power)}</div>
                         <div class="gm-item-wearer">
                           ${wearingHero ? t('gm.details.equippedOn', { hero: getHeroShortName(wearingHero) }) : t('gm.details.inBag')}
                         </div>
@@ -13947,36 +13791,14 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
                     <div class="gm-sec-title">${t('gm.sec.gearStats')}</div>
                     <div class="gm-stats-box">
-                      <div class="gm-stat-line">
-                        <span>${t('gm.stat.heroAtk')}</span>
-                        <strong class="mono">${fmtNum(stats.heroAtk)}</strong>
-                      </div>
-                      <div class="gm-stat-line">
-                        <span>${t('gm.stat.heroHp')}</span>
-                        <strong class="mono">${fmtNum(stats.heroHp)}</strong>
-                      </div>
-                      <div class="gm-stat-line">
-                        <span>${t('gm.stat.escortAtk')}</span>
-                        <strong class="mono">${fmtNum(stats.escortAtk)}</strong>
-                      </div>
-                      <div class="gm-stat-line">
-                        <span>${t('gm.stat.escortHp')}</span>
-                        <strong class="mono">${fmtNum(stats.escortHp)}</strong>
-                      </div>
-                      <div class="gm-stat-line">
-                        <span>🏹 ${stats.lethalityLabel}</span>
-                        <strong class="mono">+${stats.lethalityPct}%</strong>
-                      </div>
-                    </div>
-
-                    <div class="gm-sec-title">${t('gm.sec.troopMastery')}</div>
-                    <div class="gm-mastery-box mono">
-                      ${t('gm.mastery.boxText', { lv: stats.level, pct: stats.levelBonusPct })}
+                      ${gearStatRows(item, stats)
+                        .map(([label, value]) => `<div class="gm-stat-line"><span>${label}</span><strong class="mono">${value}</strong></div>`)
+                        .join('')}
                     </div>
 
                     <div class="gm-sec-title">${t('gm.sec.empowerment')}</div>
                     <div class="gm-emp-box">
-                      ${renderEmpowermentMilestonesHTML(roleInfo.label, stats.level, false)}
+                      ${renderEmpowermentMilestonesHTML(stats.level)}
                     </div>
 
                     <div class="gm-bottom-cta-pair">

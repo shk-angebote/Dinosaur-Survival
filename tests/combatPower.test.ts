@@ -6,6 +6,7 @@ import { executeEconomyCommand } from '../src/server/economyCommands.ts';
 import { reconcileEconomy } from '../src/server/economyAuthority.ts';
 import { evaluateHuntSquad, homeTroops, buildExplorationSquad } from '../src/server/economyCombat.ts';
 import { gearItemPower, heroPower, huntSquadPower, bestSquadHeroIds } from '../src/shared/combatPower.ts';
+import { gearPower } from '../src/shared/gearRules.ts';
 import { createInitialHeroState } from '../src/shared/heroRules.ts';
 import { TROOP_RULES } from '../src/shared/troopRules.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
@@ -70,13 +71,13 @@ test('Dino-Höhlen: Die Vorschau im Browser rechnet für jede Kammer dieselbe Ka
     line('const HERO_STAR_PARTS = '), line('const GEAR_MAX_LEVEL = '), block('const RARITY_META = {'), block('const HEROES_LIST = ['),
     block('const GEAR_SLOTS = ['), block('const GEAR_RARITIES = ['), line('const GEAR_RARITY_MAP = '),
     block('const TROOP_DEFS = {'), 'for (const k of Object.keys(TROOP_DEFS)) Object.assign(TROOP_DEFS[k], TROOP_RULES[k]);',
-    ...['getHeroStarTier', 'getHeroEffectiveStars', 'getGearItemLevel', 'computeGearDetailedStats', 'syncGearItemComputedStats', 'getHeroGearPower',
+    ...['fmtInt', 'getHeroStarTier', 'getHeroEffectiveStars', 'getGearItemLevel', 'computeGearDetailedStats', 'syncGearItemComputedStats', 'getHeroGearPower',
       'getHeroSkillTotalLevels', 'getHeroSkillPower', 'getHeroPower', 'computeHuntSquadPower'].map(fn),
   ].join('\n');
-  const build = new Function('state', 'calcHuntSquadPower', 'TROOP_RULES', 't', 'getTroopBonusPct', `${code}; return computeHuntSquadPower;`);
+  const build = new Function('state', 'calcHuntSquadPower', 'TROOP_RULES', 't', 'getTroopBonusPct', 'gearPower', `${code}; return computeHuntSquadPower;`);
 
   const gear = {
-    g1: { id: 'g1', slot: 'waffe', role: 'tank', rarity: 'gold', name: '', level: 11 },
+    g1: { id: 'g1', slot: 'waffe', role: 'tank', rarity: 'gold', name: '', level: 41 },
     g2: { id: 'g2', slot: 'helm', role: 'ranged', rarity: 'blue', name: '', level: 4 },
   } as const;
   const heroes: any = {
@@ -87,7 +88,7 @@ test('Dino-Höhlen: Die Vorschau im Browser rechnet für jede Kammer dieselbe Ka
   const inBrowser = structuredClone(heroes);
   for (const h of Object.values<any>(inBrowser)) for (const slot of Object.keys(h.equipped ?? {})) h.equipped[slot] = h.equipped[slot] ? { ...(gear as any)[h.equipped[slot]] } : null;
   const completed = ['war_slinger_1', 'war_slinger_2', 'war_rider_1', 'war_heroes_1'];
-  const power = build({ heroes: inBrowser, completedTechs: completed }, (BrowserPower as any).calcHuntSquadPower, TROOP_RULES, String, () => 6);
+  const power = build({ heroes: inBrowser, completedTechs: completed }, (BrowserPower as any).calcHuntSquadPower, TROOP_RULES, String, () => 6, gearPower);
   const troops = { slinger: 1234, clubman: 567, dinorider: 89 };
   const totals = new Set<number>();
   for (let n = 1; n <= CHAMBER_COUNT; n++) {
