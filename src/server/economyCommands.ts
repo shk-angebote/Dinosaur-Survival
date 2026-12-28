@@ -1253,6 +1253,9 @@ function runEconomyCommand(
     if (dinos) {
       if (!globalDino) return reject(ledger, completed, nowMs, 'no_dino', 'Unbekannter Saurier.');
       if (globalDino.engagedBy) return reject(ledger, completed, nowMs, 'dino_busy', 'Auf diesen Saurier marschiert bereits ein Jagdtrupp.');
+      // Der Spieler sah noch den alten: Gegen einen anderen als den gewählten Dino zieht niemand los
+      const seen = command.speciesId === undefined || (command.speciesId === globalDino.speciesId && command.dinoLevel === globalDino.level);
+      if (!seen) return reject(ledger, completed, nowMs, 'dino_gone', 'Dieser Saurier ist nicht mehr hier.');
     }
     const r = startHunt(
       ledger,

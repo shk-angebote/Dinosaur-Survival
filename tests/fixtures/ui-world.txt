@@ -53,6 +53,7 @@ Hinmarsch
 Gefecht...
 Sammelt...
 Rückmarsch
+Erlegt
 5 Stufe 55
 · Besetzt von 5
 ⚔ Angriff
@@ -101,7 +102,6 @@ Im Bestiarium entdeckt
 Unentdeckte Art — Jagd schaltet Bestiarium frei!
 Jagdtrupp auf dem Hinmarsch
 Sieg! Trupp kehrt mit Beute zurück
-Trupp kehrt zur Siedlung zurück
 Jagdtrupp zurückrufen
 Ein anderer Jagdtrupp kämpft gerade gegen diesen Saurier.
 Saurier wurde erlegt · Neuer Saurier erscheint in
@@ -164,7 +164,6 @@ Einheiten-Stufe 5 empfohlen
 Trupp auf dem Hinmarsch
 Sichert Sammelstelle (PvP)...
 Sammelt 5 (wird gegen Angriffe verteidigt)
-Auf dem Rückweg mit +5 5
 Trupp: 5 · 5 Soldaten ·
 5 Dorfbewohner
 (bisherige Beute behalten)

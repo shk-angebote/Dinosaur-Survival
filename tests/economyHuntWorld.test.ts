@@ -27,13 +27,15 @@ const player = (uid: string): EconomyLedgerDTO => {
   assert.ok(r.ok);
   return r.ledger;
 };
-const hunt = (o: any = {}) => ({ type: 'hunt_start', expeditionId: 'h1', targetId: 'dino_3', speciesId: 'compsognathus', dinoLevel: 1, huntTroops: { dinorider: 450 }, itemIds: [], travelSec: 60, ...o });
+const hunt = (o: any = {}) => ({ type: 'hunt_start', expeditionId: 'h1', targetId: 'dino_3', huntTroops: { dinorider: 450 }, itemIds: [], travelSec: 60, ...o });
 const hunterOf = (w: ReturnType<typeof sanitizeDinoWorld>, dinoId: string) => w[dinoId].engagedBy?.uid;
 const run = (l: EconomyLedgerDTO, uid: string, c: any, w: any, now = T0 + 1000) => executeEconomyCommand(l, uid, c, {}, now, w) as any;
 
 test('Art und Stufe kommen aus der Server-Welt, nicht aus der Anfrage', () => {
   const w = sanitizeDinoWorld(undefined, T0);
-  const r = run(player('a'), 'a', hunt({ speciesId: 'tyrannosaurus', dinoLevel: 25 }), w);
+  const forged = run(player('a'), 'a', hunt({ speciesId: 'compsognathus', dinoLevel: 1 }), w);
+  assert.equal(forged.response.code, 'dino_gone', 'schwächer gemeldet als er ist');
+  const r = run(player('a'), 'a', hunt(), w);
   assert.equal(r.response.ok, true, JSON.stringify(r.response));
   const job = r.ledger.world.hunts[0];
   assert.equal(job.speciesId, 'velociraptor', 'dino_3 ist ein Raptor');
@@ -100,6 +102,29 @@ test('Zu spät zurückgerufen: Der Dino bleibt im Visier', () => {
 });
 
 test('Ohne Dino-Welt (Altverhalten) bleibt der Befehl benutzbar', () => {
-  const r = run(player('a'), 'a', hunt(), undefined);
+  const r = run(player('a'), 'a', hunt({ speciesId: 'compsognathus', dinoLevel: 1 }), undefined);
   assert.equal(r.response.ok, true);
+});
+
+test('Nach dem Sieg ist der nächste Dino derselben Kennung auch für den Sieger gleich jagbar', () => {
+  const w = sanitizeDinoWorld(undefined, T0);
+  const a = run(player('a'), 'a', hunt({ targetId: 'dino_1', huntTroops: { dinorider: 100 } }), w);
+  assert.equal(a.ledger.world.hunts[0].victory, true);
+  const arrive = T0 + 1000 + 60_000;
+  assert.equal(run(a.ledger, 'a', hunt({ expeditionId: 'h2', targetId: 'dino_1', huntTroops: { dinorider: 100 } }), w, arrive - 1).response.code, 'dino_busy', 'der eigene Trupp ist noch auf dem Hinweg');
+  settleDinos(w, arrive, [], Math.random);
+  const next = run(a.ledger, 'a', hunt({ expeditionId: 'h2', targetId: 'dino_1', speciesId: w.dino_1.speciesId, dinoLevel: w.dino_1.level, huntTroops: { dinorider: 100 } }), w, arrive);
+  assert.equal(next.response.ok, true, JSON.stringify(next.response));
+  assert.deepEqual(next.ledger.world.hunts.map((h: any) => h.id), ['h1', 'h2'], 'der erste Trupp läuft noch heim');
+});
+
+test('Steht dort inzwischen ein anderer Dino, zieht der Trupp nicht los', () => {
+  const w = sanitizeDinoWorld(undefined, T0);
+  for (const seen of [{ speciesId: 'compsognathus', dinoLevel: 4 }, { speciesId: 'velociraptor', dinoLevel: 3 }]) {
+    const r = run(player('a'), 'a', hunt(seen), w);
+    assert.equal(r.response.code, 'dino_gone', 'dino_3 ist ein Raptor Stufe 4');
+    assert.equal(r.ledger.world.stamina, 100, 'keine Ausdauer abgezogen');
+    assert.equal(w.dino_3.engagedBy, undefined);
+  }
+  assert.equal(run(player('a'), 'a', hunt({ speciesId: 'velociraptor', dinoLevel: 4 }), w).response.ok, true);
 });

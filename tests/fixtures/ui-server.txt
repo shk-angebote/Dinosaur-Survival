@@ -156,6 +156,7 @@ Die Sammelphase ist bereits beendet.
 Du bist dieser Rally bereits beigetreten.
 Diesen Boss gibt es gerade nicht.
 Unbekannter Saurier.
+Dieser Saurier ist nicht mehr hier.
 Auf diesen Saurier marschiert bereits ein Jagdtrupp.
 Ungültige Wirtschaftsdaten.
 Helden/Truppen sind noch nicht abgeglichen.

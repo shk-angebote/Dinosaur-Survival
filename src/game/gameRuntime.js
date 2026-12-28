@@ -6640,8 +6640,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return gatherYieldBonus(info, heroIds, troops, state.heroes, ensureTroopTiers());
         }
 
+        /** Eigener Trupp auf dem Weg zu dieser Sammelstelle oder dort. Auf dem Heimweg ist sie wieder frei, vielleicht steht unter ihrer Kennung schon eine neue. */
         function getActiveMarchForNode(nodeId) {
-          return (state.worldMarches || []).find((m) => (m.kind || 'gather') === 'gather' && m.nodeId === nodeId) || null;
+          return (state.worldMarches || []).find((m) => (m.kind || 'gather') === 'gather' && m.nodeId === nodeId && m.phase !== 'marching_back') || null;
         }
 
         function getEnemyNodeOccupant(nodeId) {
@@ -6960,8 +6961,11 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return Math.max(0, calcAvailableTroopCount(state, troopType) - (getConstructionBound().troops[troopType] || 0));
         }
 
+        /** Eigener Jagdtrupp auf dem Weg zu diesem Dino. Nach einem Sieg auch noch, bis der Server unter derselben Kennung woanders einen neuen setzt. */
         function getActiveMarchForDino(dinoId) {
-          return (state.worldMarches || []).find((m) => m.kind === 'hunt' && m.dinoId === dinoId) || null;
+          const dino = getWorldDinoState(dinoId);
+          const slain = (m) => m.outcome?.victory && Math.hypot(m.targetX - dino.xPct, m.targetY - dino.yPct) < 0.01;
+          return (state.worldMarches || []).find((m) => m.kind === 'hunt' && m.dinoId === dinoId && (m.phase !== 'marching_back' || slain(m))) || null;
         }
 
         /** Kraft je Soldat im Schnitt aller Stufen im Dorf, mit Forschung. Dieselbe Zahl wie im Rallye-Fenster. */
@@ -18411,9 +18415,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 ? 'Hinmarsch'
                 : march.phase === 'occupying'
                 ? 'Gefecht...'
-                : march.phase === 'gathering'
-                ? 'Sammelt...'
-                : 'Rückmarsch'
+                : 'Sammelt...'
               : enemyOcc
               ? `⚔ ${escapeHtmlMp(enemyOcc.tribeName || 'Feind')}`
               : `${nState.remaining} ${RESOURCE_LABELS[info.resource]}`;
@@ -18483,7 +18485,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               : march
               ? march.phase === 'marching_out'
                 ? 'Jagd...'
-                : 'Rückmarsch'
+                : 'Erlegt'
               : shortDino;
 
             const trexSpriteFallbackHtml =
@@ -20970,11 +20972,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const rem = Math.max(0, (march.phaseEndsAt - now) / 1000);
             const pct = Math.min(100, Math.max(0, ((now - march.startedAt) / total) * 100));
             const phaseLabel =
-              march.phase === 'marching_out'
-                ? 'Jagdtrupp auf dem Hinmarsch'
-                : march.outcome && march.outcome.victory
-                ? 'Sieg! Trupp kehrt mit Beute zurück'
-                : 'Trupp kehrt zur Siedlung zurück';
+              march.phase === 'marching_out' ? 'Jagdtrupp auf dem Hinmarsch' : 'Sieg! Trupp kehrt mit Beute zurück';
             html += `
               <div class="stat-box">
                 <div class="queue-title"><span>${phaseLabel}</span><span class="mono">${fmtClock(rem)}</span></div>
@@ -21359,22 +21357,18 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 ? 'Trupp auf dem Hinmarsch'
                 : march.phase === 'occupying'
                 ? 'Sichert Sammelstelle (PvP)...'
-                : march.phase === 'gathering'
-                ? `Sammelt ${RESOURCE_LABELS[mRes]} (wird gegen Angriffe verteidigt)`
-                : `Auf dem Rückweg mit +${march.carriedAmount} ${RESOURCE_LABELS[mRes]}`;
+                : `Sammelt ${RESOURCE_LABELS[mRes]} (wird gegen Angriffe verteidigt)`;
 
             html += `
               <div class="stat-box">
                 <div class="queue-title"><span>${phaseLabel}</span><span class="mono">${fmtClock(rem)}</span></div>
-                <div class="prog-bar"><div class="prog-fill ${march.phase === 'marching_back' ? 'done' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
+                <div class="prog-bar"><div class="prog-fill" style="width:${pct.toFixed(1)}%"></div></div>
                 <div style="margin-top:6px; font-size:11px; color:var(--text-secondary);">
                   Trupp: ${mHeroNames.length ? mHeroNames.join(', ') : `${march.workers || 0} Dorfbewohner`} · ${mSoldCnt} Soldaten · <strong class="mono">KK ${fmtNum(march.squadPower || 0)}</strong>
                 </div>
               </div>
             `;
-            if (march.phase !== 'marching_back') {
-              html += `<button class="btn-secondary" data-wm-recall="${march.id}">Trupp zurückrufen${march.phase === 'gathering' ? ' (bisherige Beute behalten)' : ''}</button>`;
-            }
+            html += `<button class="btn-secondary" data-wm-recall="${march.id}">Trupp zurückrufen${march.phase === 'gathering' ? ' (bisherige Beute behalten)' : ''}</button>`;
           } else {
             html += gatherPickerHtml(`Helden für Sammelstelle wählen (${selectedHeroCount} / 3)`);
 

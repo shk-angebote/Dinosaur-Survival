@@ -77,6 +77,7 @@ Allianz-Sammelstelle {name}|Alliance gathering spot {name}|İttifak toplama nokt
 Verstärkung|Reinforcement|Takviye|Renfort|Posiłki|Versterking|지원|增援
 Gefecht um die Vulkan-Zitadelle...|Battle for the volcano citadel...|Yanardağ kalesi savaşı...|Bataille pour la citadelle...|Walka o cytadelę...|Strijd om de vulkaancitadel...|화산 요새 전투 중...|火山要塞争夺战...
 Rückmarsch ({num} Helden · {num2} Soldaten)|Return march ({num} heroes · {num2} soldiers)|Dönüş ({num} kahraman · {num2} asker)|Retour ({num} héros · {num2} soldats)|Powrót (bohaterowie: {num} · żołnierze: {num2})|Terugmars ({num} helden · {num2} soldaten)|귀환 (영웅 {num} · 병사 {num2})|返程（英雄{num} · 士兵{num2}）
+Erlegt|Slain|Avlandı|Abattu|Upolowany|Geveld|처치됨|已猎杀
 🌋 Vulkan-Zitadelle [600, 600]|🌋 Volcano citadel [600, 600]|🌋 Yanardağ kalesi [600, 600]|🌋 Citadelle du volcan [600, 600]|🌋 Cytadela wulkanu [600, 600]|🌋 Vulkaancitadel [600, 600]|🌋 화산 요새 [600, 600]|🌋 火山要塞[600, 600]
 Zurück|Back|Geri|Retour|Wstecz|Terug|뒤로|返回
 Kampf|Battle|Savaş|Combat|Walka|Gevecht|전투|战斗
@@ -105,7 +106,6 @@ Im Bestiarium entdeckt|Discovered in the bestiary|Canavar kitabında keşfedildi
 Unentdeckte Art — Jagd schaltet Bestiarium frei!|Undiscovered species — hunting unlocks the bestiary!|Keşfedilmemiş tür — avlayınca kitaba eklenir!|Espèce inconnue — la chasse débloque le bestiaire !|Nieznany gatunek — polowanie odblokuje bestiariusz!|Onontdekte soort — jagen ontgrendelt het bestiarium!|미발견 종 — 사냥하면 도감 해제!|未发现物种——狩猎即可解锁图鉴！
 Jagdtrupp auf dem Hinmarsch|Hunting squad marching out|Av ekibi yolda|Chasseurs en route|Oddział łowiecki w drodze|Jachtgroep onderweg|사냥대 출정 중|狩猎队出征中
 Sieg! Trupp kehrt mit Beute zurück|Victory! Squad returns with loot|Zafer! Ekip ganimetle dönüyor|Victoire ! La troupe rentre avec le butin|Zwycięstwo! Oddział wraca z łupem|Overwinning! Groep keert terug met buit|승리! 전리품을 들고 귀환|胜利！部队携战利品返回
-Trupp kehrt zur Siedlung zurück|Squad returning to the settlement|Ekip yerleşime dönüyor|La troupe rentre au village|Oddział wraca do osady|Groep keert terug naar het dorp|부대가 거점으로 귀환|部队返回据点
 Jagdtrupp zurückrufen|Recall hunting squad|Av ekibini geri çağır|Rappeler les chasseurs|Odwołaj łowców|Jachtgroep terugroepen|사냥대 복귀|召回狩猎队
 Ein anderer Jagdtrupp kämpft gerade gegen diesen Saurier.|Another squad is fighting this dinosaur right now.|Şu anda başka bir ekip bu dinozorla savaşıyor.|Une autre troupe combat ce dinosaure.|Inny oddział walczy teraz z tym dinozaurem.|Een andere groep vecht nu tegen deze dino.|다른 사냥대가 이 공룡과 싸우는 중입니다.|另一支队伍正在与这头恐龙交战。
 Saurier wurde erlegt · Neuer Saurier erscheint in|Dinosaur slain · a new one appears in|Dinozor avlandı · yenisi şu süre sonra:|Dinosaure abattu · un nouveau dans|Dinozaur upolowany · nowy za|Dino geveld · nieuwe verschijnt over|공룡 처치 · 새 공룡까지|恐龙已猎杀 · 新恐龙出现倒计时
@@ -173,7 +173,6 @@ Einheiten-Stufe {num} empfohlen|Unit level {num} recommended|Birlik seviyesi {nu
 Trupp auf dem Hinmarsch|Squad marching out|Ekip yolda|Troupe en route|Oddział w drodze|Groep onderweg|부대 출정 중|部队出征中
 Sichert Sammelstelle (PvP)...|Securing the spot (PvP)...|Nokta ele geçiriliyor (PvP)...|Prise du point (PvP)...|Zajmuje złoże (PvP)...|Stelt de plek veilig (PvP)...|채집지 확보 중 (PvP)...|夺取采集点中（PvP）...
 Sammelt {name} (wird gegen Angriffe verteidigt)|Gathering {name} (defended against attacks)|{name} topluyor (saldırılara karşı savunuluyor)|Récolte : {name} (défendue)|Zbiera: {name} (broniony przed atakami)|Verzamelt {name} (wordt verdedigd)|{name} 채집 중 (공격 방어)|采集{name}中（防御进攻）
-Auf dem Rückweg mit +{num} {name}|Heading back with +{num} {name}|+{num} {name} ile dönüyor|Retour avec +{num} {name}|Wraca z +{num} {name}|Op de terugweg met +{num} {name}|+{num} {name} 들고 귀환 중|携+{num}{name}返回
 Trupp: {name} · {num} Soldaten ·|Squad: {name} · {num} soldiers ·|Ekip: {name} · {num} asker ·|Troupe : {name} · {num} soldats ·|Oddział: {name} · żołnierze: {num} ·|Groep: {name} · {num} soldaten ·|부대: {name} · 병사 {num} ·|部队：{name} · 士兵{num} ·
 {num} Dorfbewohner|{num} villagers|{num} köylü|{num} villageois|mieszkańcy: {num}|{num} dorpelingen|주민 {num}명|{num}村民
 Trupp zurückrufen (bisherige Beute behalten)|Recall squad (keep loot so far)|Ekibi geri çağır (ganimet sende kalır)|Rappeler la troupe (butin conservé)|Odwołaj oddział (łup zostaje)|Groep terugroepen (buit behouden)|부대 복귀 (지금까지 전리품 유지)|召回部队（保留已获战利品）

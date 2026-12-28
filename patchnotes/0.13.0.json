@@ -22,6 +22,7 @@
     "Behoben: Die Rallye-Fenster zeigen Namen und Beute ganz statt abgeschnitten, nennen eine reine Verstärkung nicht mehr Sieg und zeigen auch Goldene Knochen und Helden-Erfahrung.",
     "Behoben: Wer nicht auf Deutsch spielt, sieht kaum noch deutsche Reste: Shop-Pakete, Handelsposten, Dinonester, Erkundungsgebiete, Kampfberichte, Weltkarten-Fenster und Schilder im Dorf sind jetzt in allen acht Sprachen übersetzt, auch Heldennamen stimmen überall.",
     "Behoben: Die Tipps zu jeder Dinoart nennen jetzt überall die Heldenrolle, die wirklich hilft. Der Kampfbericht zeigt den echten Konter-Bonus von 4 % (gegen den T-Rex bis 6 %) statt 15 %, und der letzte Schlag macht nicht mehr 0 Schaden.",
-    "Behoben: In der Erkundung zählen jetzt auch die Schadens-Fähigkeiten deiner Helden gegen Dinos und der Bonus für einen Trupp aus allen drei Heldenrollen gegen den T-Rex."
+    "Behoben: In der Erkundung zählen jetzt auch die Schadens-Fähigkeiten deiner Helden gegen Dinos und der Bonus für einen Trupp aus allen drei Heldenrollen gegen den T-Rex.",
+    "Behoben: Ist dein Trupp auf dem Heimweg, kannst du die Sammelstelle oder den nächsten Dino dort sofort wieder ansteuern. Bisher war beides gesperrt, bis der Trupp daheim war, und das offene Dino-Fenster zeigte nach dem Sieg plötzlich einen anderen Dino."
   ]
 }
