@@ -8,7 +8,7 @@ interface VolcanoStrengthChartProps {
   mobilizedPower: number;
   /** Stationed garrison power when the player currently holds the Volcano */
   stationedPower: number;
-  /** Target strength benchmark (current Volcano garrison power, or recommended defense target) */
+  /** Garrison power an attacker has to beat; not shown while the player rules the Volcano */
   targetPower: number;
   /** Whether the player's own tribe currently rules the Volcano */
   isOwnRuler: boolean;
@@ -53,56 +53,54 @@ export const VolcanoStrengthChart: React.FC<VolcanoStrengthChartProps> = ({
   const ownSecondary = isOwnRuler ? safeMobilized : 0;
   const ownTotal = ownPrimary + ownSecondary;
   const diff = ownTotal - safeTarget;
+  const chartHeight = isOwnRuler ? 74 : 104;
   const ratioPct = safeTarget > 0 ? Math.round((ownTotal / safeTarget) * 100) : 0;
 
   const readinessTone: 'strong' | 'close' | 'weak' =
-    ownTotal >= safeTarget ? 'strong' : ownTotal >= safeTarget * 0.85 ? 'close' : 'weak';
+    isOwnRuler || ownTotal >= safeTarget ? 'strong' : ownTotal >= safeTarget * 0.85 ? 'close' : 'weak';
 
   const readinessLabel = isOwnRuler
     ? ownSecondary > 0
       ? t('ev.chart.garrisonReinforceReady', { power: formatKk(ownSecondary) })
-      : ownTotal >= safeTarget
-      ? t('ev.chart.defenseAboveBenchmark')
-      : t('ev.chart.neededForBenchmark', { power: formatKk(safeTarget - ownTotal) })
+      : t('ev.chart.detailStationedGarrison', { garrison: formatKk(ownPrimary) })
     : ownTotal === 0
     ? t('ev.chart.noTroopsAssigned')
     : diff >= 0
     ? t('ev.chart.aboveTarget', { diff: formatKk(diff), pct: ratioPct })
     : t('ev.chart.neededForTarget', { power: formatKk(Math.abs(diff)), pct: ratioPct });
 
-  const bars: BarDatum[] = useMemo(
-    () => [
-      {
-        id: 'own',
-        label: isOwnRuler ? t('ev.chart.ownTribe') : t('ev.chart.ownSquad'),
-        primaryValue: ownPrimary,
-        secondaryValue: ownSecondary,
-        totalValue: ownTotal,
-        detail: isOwnRuler
-          ? ownSecondary > 0
-            ? t('ev.chart.detailGarrisonAndReinforce', {
-                garrison: formatKk(ownPrimary),
-                reinforce: formatKk(ownSecondary),
-              })
-            : t('ev.chart.detailStationedGarrison', { garrison: formatKk(ownPrimary) })
-          : t('ev.chart.detailMobilizedStrength', {
-              power: formatKk(ownTotal),
-              pct: ratioPct,
-            }),
-      },
+  const bars: BarDatum[] = useMemo(() => {
+    const own: BarDatum = {
+      id: 'own',
+      label: isOwnRuler ? t('ev.chart.ownTribe') : t('ev.chart.ownSquad'),
+      primaryValue: ownPrimary,
+      secondaryValue: ownSecondary,
+      totalValue: ownTotal,
+      detail: isOwnRuler
+        ? ownSecondary > 0
+          ? t('ev.chart.detailGarrisonAndReinforce', {
+              garrison: formatKk(ownPrimary),
+              reinforce: formatKk(ownSecondary),
+            })
+          : t('ev.chart.detailStationedGarrison', { garrison: formatKk(ownPrimary) })
+        : t('ev.chart.detailMobilizedStrength', {
+            power: formatKk(ownTotal),
+            pct: ratioPct,
+          }),
+    };
+    if (isOwnRuler) return [own];
+    return [
+      own,
       {
         id: 'target',
-        label: isOwnRuler ? t('ev.chart.benchmark') : t('ev.chart.targetValue'),
+        label: t('ev.chart.targetValue'),
         primaryValue: safeTarget,
         secondaryValue: 0,
         totalValue: safeTarget,
-        detail: isOwnRuler
-          ? t('ev.chart.detailRecommendedDefense', { target: formatKk(safeTarget) })
-          : t('ev.chart.detailRequiredStrength', { target: formatKk(safeTarget) }),
+        detail: t('ev.chart.detailRequiredStrength', { target: formatKk(safeTarget) }),
       },
-    ],
-    [isOwnRuler, ownPrimary, ownSecondary, ownTotal, ratioPct, safeTarget, lang, t]
-  );
+    ];
+  }, [isOwnRuler, ownPrimary, ownSecondary, ownTotal, ratioPct, safeTarget, lang, t]);
 
   // Responsive width observer so D3 scales cleanly to any panel or viewport width
   useEffect(() => {
@@ -129,16 +127,16 @@ export const VolcanoStrengthChart: React.FC<VolcanoStrengthChartProps> = ({
     if (!svgEl) return;
 
     const width = Math.max(220, containerWidth);
-    const height = 104;
+    const height = chartHeight;
     const margin = { top: 18, right: 54, bottom: 22, left: 92 };
     const innerWidth = Math.max(80, width - margin.left - margin.right);
-    const innerHeight = Math.max(44, height - margin.top - margin.bottom);
+    const innerHeight = height - margin.top - margin.bottom;
 
-    const maxVal = Math.max(safeTarget, ownTotal, 100) * 1.12;
+    const maxVal = Math.max(isOwnRuler ? 0 : safeTarget, ownTotal, 100) * 1.12;
     const xScale = d3.scaleLinear().domain([0, maxVal]).nice(4).range([0, innerWidth]);
     const yScale = d3
       .scaleBand<'own' | 'target'>()
-      .domain(['own', 'target'])
+      .domain(bars.map((b) => b.id))
       .range([0, innerHeight])
       .padding(0.32);
 
@@ -244,25 +242,27 @@ export const VolcanoStrengthChart: React.FC<VolcanoStrengthChartProps> = ({
       }
     }
 
-    // Target threshold vertical dashed reference line
-    const targetX = xScale(safeTarget);
-    g.append('line')
-      .attr('x1', targetX)
-      .attr('x2', targetX)
-      .attr('y1', -5)
-      .attr('y2', innerHeight + 2)
-      .attr('stroke', '#fb923c')
-      .attr('stroke-width', 1.5)
-      .attr('stroke-dasharray', '3 3');
+    // Target threshold vertical dashed reference line (attackers only)
+    if (!isOwnRuler) {
+      const targetX = xScale(safeTarget);
+      g.append('line')
+        .attr('x1', targetX)
+        .attr('x2', targetX)
+        .attr('y1', -5)
+        .attr('y2', innerHeight + 2)
+        .attr('stroke', '#fb923c')
+        .attr('stroke-width', 1.5)
+        .attr('stroke-dasharray', '3 3');
 
-    g.append('text')
-      .attr('x', Math.min(innerWidth - 2, Math.max(18, targetX)))
-      .attr('y', -7)
-      .attr('text-anchor', targetX > innerWidth - 28 ? 'end' : 'middle')
-      .attr('fill', '#fb923c')
-      .attr('font-size', '10px')
-      .attr('font-weight', '700')
-      .text(isOwnRuler ? t('ev.chart.benchmark') : t('ev.chart.targetValue'));
+      g.append('text')
+        .attr('x', Math.min(innerWidth - 2, Math.max(18, targetX)))
+        .attr('y', -7)
+        .attr('text-anchor', targetX > innerWidth - 28 ? 'end' : 'middle')
+        .attr('fill', '#fb923c')
+        .attr('font-size', '10px')
+        .attr('font-weight', '700')
+        .text(t('ev.chart.targetValue'));
+    }
 
     // Left category labels
     g.selectAll('text.volc-d3-label')
@@ -312,7 +312,7 @@ export const VolcanoStrengthChart: React.FC<VolcanoStrengthChartProps> = ({
       .attr('fill', '#8e857a')
       .attr('font-size', '10px')
       .attr('class', 'mono');
-  }, [bars, containerWidth, hoveredId, isOwnRuler, ownTotal, readinessTone, safeTarget, lang, t]);
+  }, [bars, chartHeight, containerWidth, hoveredId, isOwnRuler, ownTotal, readinessTone, safeTarget, lang, t]);
 
   const activeDetail = hoveredId ? bars.find((b) => b.id === hoveredId)?.detail : null;
 
@@ -321,14 +321,15 @@ export const VolcanoStrengthChart: React.FC<VolcanoStrengthChartProps> = ({
       <div className="volc-d3-head">
         <span className="volc-d3-title">{t('ev.chart.title')}</span>
         <span className={`volc-d3-delta mono is-${readinessTone}`}>
-          {diff >= 0 ? `+${formatKk(diff)} ${t('ev.powerAbbr')}` : `−${formatKk(Math.abs(diff))} ${t('ev.powerAbbr')}`}
+          {`${isOwnRuler ? formatKk(ownTotal) : `${diff >= 0 ? '+' : '−'}${formatKk(Math.abs(diff))}`} ${t('ev.powerAbbr')}`}
         </span>
       </div>
       <svg
         ref={svgRef}
         className="volc-d3-svg"
+        style={{ height: chartHeight }}
         role="img"
-        aria-label={t('ev.chart.ariaLabel', {
+        aria-label={isOwnRuler ? bars[0].detail : t('ev.chart.ariaLabel', {
           own: formatKk(ownTotal),
           target: formatKk(safeTarget),
         })}

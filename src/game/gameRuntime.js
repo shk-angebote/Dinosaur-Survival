@@ -23567,7 +23567,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     vip.next
                       ? t('vip.pointsNeededNext', {
                           pts: vip.pointsNeededForNext.toLocaleString('de-DE'),
-                          lv: vip.next.level,
+                          next: vip.next.level,
                         })
                       : escapeHtmlMp(t('vip.maxLevelReachedText'))
                   }</span>
@@ -23890,7 +23890,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     vip.next
                       ? t('vip.pointsNeededNext', {
                           pts: vip.pointsNeededForNext.toLocaleString('de-DE'),
-                          lv: vip.next.level,
+                          next: vip.next.level,
                         })
                       : escapeHtmlMp(t('vip.allPrivilegesUnlocked'))
                   }</span>

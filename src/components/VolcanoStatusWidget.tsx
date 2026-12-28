@@ -14,6 +14,7 @@ import {
 } from '../shared/volcanoBuffs';
 import { SwipeableTabStrip, type SwipeableTabItem } from './SwipeableTabStrip';
 import { VolcanoStrengthChart } from './VolcanoStrengthChart';
+import { emptySquadNoteKey } from './volcanoSquadNote';
 import { useTabSwipe } from '../hooks/useTabSwipe';
 import { EventCalendarView } from './EventCalendarView';
 import { buildCalendar, formatCountdown } from '../shared/eventCalendar';
@@ -355,12 +356,11 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
     : isMobilizationReady
     ? t('ev.mob.ready')
     : t('ev.mob.notAssigned');
-  const targetPower = isOwnRuler
-    ? Math.round(Math.max(effective.garrisonPower || 0, stationedGarrison?.squadPower || 0) * 1.15)
-    : Math.round(effective.garrisonPower || volcanoGuardianPower('volcano'));
+  const targetPower = Math.round(effective.garrisonPower || volcanoGuardianPower('volcano'));
   const stationedPower = isOwnRuler
     ? Math.max(effective.garrisonPower || 0, stationedGarrison?.squadPower || 0)
     : 0;
+  const emptyNoteKey = emptySquadNoteKey(mob);
   const canFillAll = !isMobilizationMarching && mob.availableTotal > 0 && mob.assignedTotal < mob.availableTotal;
   const canClearAll = !isMobilizationMarching && mob.assignedTotal > 0;
 
@@ -1266,8 +1266,9 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                     </div>
                     <div className="volc-garrison-meta mono">
                       <span>
-                        {stationedGarrison.troops.slinger} S · {stationedGarrison.troops.clubman} K ·{' '}
-                        {stationedGarrison.troops.dinorider} R
+                        {UNIT_KEYS.filter((uKey) => stationedGarrison.troops[uKey] > 0)
+                          .map((uKey) => `${formatNumberDe(stationedGarrison.troops[uKey])} ${getUnitDisplayMeta(uKey).name}`)
+                          .join(' · ')}
                       </span>
                       {stationedGarrison.heroNames.length > 0 ? (
                         <>
@@ -1328,7 +1329,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                         <>
                           <span className="mono">
                             {t('ev.mob.heroesCount', {
-                              assigned: mob.assignedHeroes,
+                              cur: mob.assignedHeroes,
                               max: mob.maxHeroes,
                             })}
                           </span>
@@ -1370,8 +1371,8 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
                   </div>
                 )}
 
-                {mob.availableTotal === 0 && mob.assignedTotal === 0 ? (
-                  <p className="volc-empty-note">{t('ev.mob.noSoldiersNote')}</p>
+                {emptyNoteKey ? (
+                  <p className="volc-empty-note">{t(emptyNoteKey)}</p>
                 ) : (
                   <>
                     <ul className="volc-mob-unit-list">
