@@ -6,6 +6,7 @@ const ROWS = `
 Gebiet der Allianz „{name}“ (nur Mitglieder)|Territory of alliance “{name}” (members only)|“{name}” ittifakının bölgesi (yalnız üyeler)|Territoire de l’alliance « {name} » (membres)|Teren sojuszu „{name}” (tylko członkowie)|Gebied van alliantie “{name}” (alleen leden)|“{name}” 연맹 영토 (연맹원만)|联盟“{name}”领地（仅成员）
 Außerhalb der Weltkarte|Outside the world map|Harita dışında|Hors de la carte|Poza mapą|Buiten de wereldkaart|지도 밖|超出世界地图
 Belegt durch {name}|Occupied by {name}|{name} tarafından dolu|Occupé par {name}|Zajęte przez: {name}|Bezet door {name}|{name} 점유|被{name}占用
+Hier fließt ein Bach|A stream runs here|Burada bir dere akıyor|Un ruisseau coule ici|Tu płynie strumień|Hier stroomt een beek|여기에 개울이 흐릅니다|这里有溪流
 Hindernis (Vulkan / Höhle / Klippe)|Obstacle (volcano / cave / cliff)|Engel (yanardağ / mağara / uçurum)|Obstacle (volcan / grotte / falaise)|Przeszkoda (wulkan / jaskinia / klif)|Obstakel (vulkaan / grot / klif)|장애물 (화산 / 동굴 / 절벽)|障碍（火山/洞穴/悬崖）
 Belegt (Sammelstelle / Fremdlager)|Occupied (gathering spot / foreign camp)|Dolu (toplama noktası / yabancı kamp)|Occupé (point de récolte / camp)|Zajęte (złoże / obcy obóz)|Bezet (verzamelplek / vreemd kamp)|점유됨 (채집지 / 다른 거점)|已占用（采集点/他人营地）
 ⏳ Eigener Trupp im Einsatz|⏳ Your squad is busy here|⏳ Ekibin görevde|⏳ Ta troupe est en action|⏳ Twój oddział działa|⏳ Eigen groep bezig|⏳ 내 부대 작전 중|⏳ 己方部队行动中

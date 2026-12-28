@@ -9,7 +9,7 @@ test('Seen liegen ganz auf gesperrten Feldern, dort steht also nie ein Dorf oder
   for (const lake of LAKES) {
     for (let x = lake.x - 70; x <= lake.x + 70; x++) {
       for (let y = lake.y - 50; y <= lake.y + 50; y++) {
-        if (isWater(x, y, false)) assert.notEqual(getStaticWorldTileState(x, y), TILE_FREE, `${x}/${y}`);
+        if (isWater(x, y)) assert.notEqual(getStaticWorldTileState(x, y), TILE_FREE, `${x}/${y}`);
       }
     }
     assert.ok(isWater(lake.x, lake.y));

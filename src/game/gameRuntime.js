@@ -22,6 +22,7 @@ import { clampMapCenter } from '../worldCameraBounds';
 import { tm } from '../shared/mailI18n';
 import { watchTranslation } from '../shared/domI18n';
 import { isSettlementActionAvailable } from '../shared/settlementActions';
+import { isStreamTile } from '../shared/worldWater';
 import { advancePvpMarch, pvpBattleJustEnded, syncPvpMarches } from '../shared/pvpMarches.ts';
 import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules';
 import { rallyTroopDelta } from '../shared/rallyReturn';
@@ -1550,6 +1551,8 @@ export function initGameRuntime(hooks = {}) {
                     ? 'Außerhalb der Weltkarte'
                     : otherOwner
                     ? `Belegt durch ${otherOwner}`
+                    : isStreamTile(tx, ty)
+                    ? 'Hier fließt ein Bach'
                     : st === TILE_BLOCKED
                     ? 'Hindernis (Vulkan / Höhle / Klippe)'
                     : 'Belegt (Sammelstelle / Fremdlager)';
@@ -1718,7 +1721,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             if (tileSt !== TILE_FREE) {
               valid = false;
               reason =
-                tileSt === TILE_BLOCKED
+                isStreamTile(tx, ty)
+                  ? 'Hier fließt ein Bach'
+                  : tileSt === TILE_BLOCKED
                   ? 'Hindernis (Vulkan / Höhle / Klippe)'
                   : 'Kachel durch Sammelstelle oder Lager belegt';
             }

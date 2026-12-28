@@ -7,6 +7,7 @@ import { isCaveTile } from './caveSpots.ts';
 import { zoneAt } from './worldZones.ts';
 import { isNestTile } from './nestSpots.ts';
 import { DINO_SPECIES } from './dinoRules.ts';
+import { isStreamTile } from './worldWater.ts';
 
 export const WORLD_GRID_COLS = 1200;
 export const WORLD_GRID_ROWS = 1200;
@@ -39,7 +40,8 @@ export const BASE_DINOS: WorldDinoBase[] = [
   { id: 'dino_10', speciesId: 'tyrannosaurus', defaultLevel: 25, xPct: 50.0, yPct: 31.0, respawnSec: 240 },
 ];
 
-export function getStaticWorldTileState(gx: number, gy: number): number {
+/** Gesperrte Felder an Land: Vulkan, Nester, Höhlen, Klippen und Fremdlager. */
+function landTileState(gx: number, gy: number): number {
   if (gx < 0 || gy < 0 || gx >= WORLD_GRID_COLS || gy >= WORLD_GRID_ROWS) return TILE_BLOCKED;
   const dx = (gx + 0.5 - 600) / 145;
   const dy = (gy + 0.5 - 600) / 145;
@@ -56,11 +58,17 @@ export function getStaticWorldTileState(gx: number, gy: number): number {
   return TILE_FREE;
 }
 
+/** Alle gesperrten Felder der Karte, auch die Bäche. Die einzige Quelle für Server und Browser. */
+export function getStaticWorldTileState(gx: number, gy: number): number {
+  const land = landTileState(gx, gy);
+  return land === TILE_FREE && isStreamTile(gx, gy) ? TILE_BLOCKED : land;
+}
+
 const pct = (g: number, size: number) => Number(((g / size) * 100).toFixed(2));
 
-/** Feste Verteilung der 38 weiteren Sammelstellen und 30 weiteren Dinos (gleicher Zufallsstart wie bisher im Browser). */
-export function generateDenseSpawns(): { nodes: Array<{ id: string; xPct: number; yPct: number; resource: string; level: number }>; dinos: WorldDinoBase[] } {
-  let seed = 20261127;
+/** Feste Verteilung der 38 weiteren Sammelstellen und 30 weiteren Dinos: derselbe Zufallsstart für Server und Browser. */
+export function generateDenseSpawns(startSeed = 20261127): { nodes: Array<{ id: string; xPct: number; yPct: number; resource: string; level: number }>; dinos: WorldDinoBase[] } {
+  let seed = startSeed;
   const nextRand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
@@ -73,11 +81,11 @@ export function generateDenseSpawns(): { nodes: Array<{ id: string; xPct: number
     for (let attempt = 0; attempt < 220; attempt++) {
       const gx = 62 + Math.floor(nextRand() * (WORLD_GRID_COLS - 124));
       const gy = 62 + Math.floor(nextRand() * (WORLD_GRID_ROWS - 124));
-      if (isNoSpawnSpot(gx, gy)) continue;
+      if (zoneAt(gx, gy) === 'volcano' || landTileState(gx, gy) !== TILE_FREE) continue;
       if (Math.hypot(gx - DEFAULT_HOME_TILE.x, gy - DEFAULT_HOME_TILE.y) < 34) continue;
       if (placed.some((p) => Math.hypot(gx - p.gx, gy - p.gy) < minSpacing)) continue;
       placed.push({ gx, gy });
-      return { gx, gy, xPct: pct(gx, WORLD_GRID_COLS), yPct: pct(gy, WORLD_GRID_ROWS) };
+      return onDryLand(gx, gy); // erst jetzt ans Ufer rücken: So bleiben alle anderen Startplätze, wo sie immer waren
     }
     return null;
   };
@@ -97,7 +105,9 @@ export function generateDenseSpawns(): { nodes: Array<{ id: string; xPct: number
     const spot = pick(42);
     if (!spot) break;
     const normCenter = Math.max(0, Math.min(1, 1 - (Math.hypot(spot.gx - 600, spot.gy - 600) - 155) / 480));
-    const spIndex = Math.max(0, Math.min(DINO_SPECIES.length - 1, Math.floor(normCenter * DINO_SPECIES.length * 0.92 + nextRand() * 1.4)));
+    // Nur Arten, die in diesem Gebiet vorkommen: Früher stand ein Triceratops im Startgebiet
+    const speciesHere = DINO_SPECIES_WEIGHTS_BY_ZONE[areaAt(spot.gx, spot.gy)].length;
+    const spIndex = Math.max(0, Math.min(speciesHere - 1, Math.floor(normCenter * DINO_SPECIES.length * 0.92 + nextRand() * 1.4)));
     const sp = DINO_SPECIES[spIndex];
     const [minL, maxL] = sp.levelRange;
     const defaultLevel = minL + Math.floor(nextRand() * (maxL - minL + 1));
@@ -151,9 +161,9 @@ export interface ExclusionPoint { gx: number; gy: number; minDist: number }
 export type SpawnAllowed = (gx: number, gy: number) => boolean;
 export const spawnAnywhere: SpawnAllowed = () => true;
 
-/** Hier entsteht nie ein Dino, eine Sammelstelle oder ein Boss: roter Vulkanbereich und gesperrte Felder. */
+/** Hier entsteht nie ein Dino, eine Sammelstelle oder ein Boss: roter Vulkanbereich, Wasser und gesperrte Felder. */
 export const isNoSpawnSpot = (gx: number, gy: number): boolean =>
-  zoneAt(gx, gy) === 'volcano' || getStaticWorldTileState(Math.floor(gx), Math.floor(gy)) !== TILE_FREE;
+  zoneAt(gx, gy) === 'volcano' || isStreamTile(gx, gy) || getStaticWorldTileState(Math.floor(gx), Math.floor(gy)) !== TILE_FREE;
 
 /** Ein Feld samt der Lage, wie sie gespeichert wird (Prozent mit zwei Stellen). */
 const spotAt = (gx: number, gy: number) => ({ gx, gy, xPct: pct(gx, WORLD_GRID_COLS), yPct: pct(gy, WORLD_GRID_ROWS) });
@@ -164,6 +174,22 @@ const spotAt = (gx: number, gy: number) => ({ gx, gy, xPct: pct(gx, WORLD_GRID_C
  */
 const isOpenSpot = (spot: ReturnType<typeof spotAt>, allowed: SpawnAllowed): boolean =>
   [[spot.gx, spot.gy], [spot.xPct * 12, spot.yPct * 12]].every(([x, y]) => allowed(x, y) && !isNoSpawnSpot(x, y));
+
+/** Der Platz selbst oder, wenn er in einem Bach liegt, das nächste Feld am Ufer. */
+function onDryLand(gx: number, gy: number): ReturnType<typeof spotAt> {
+  let best = spotAt(gx, gy);
+  if (isOpenSpot(best, spawnAnywhere)) return best;
+  let nearest = Infinity;
+  for (let dx = -20; dx <= 20; dx++) {
+    for (let dy = -20; dy <= 20; dy++) {
+      const spot = spotAt(gx + dx, gy + dy);
+      if (Math.hypot(dx, dy) >= nearest || !isOpenSpot(spot, spawnAnywhere)) continue;
+      nearest = Math.hypot(dx, dy);
+      best = spot;
+    }
+  }
+  return best;
+}
 
 /** Freier Platz für ein neu gesetztes Ding (wie pickFreeWorldSpawnSpot im Browser). `occupied` enthält Dörfer, Sammelstellen und andere Dinos. */
 export function pickFreeSpawnSpot(occupied: ExclusionPoint[], rand: () => number, allowed: SpawnAllowed = spawnAnywhere): { gx: number; gy: number; xPct: number; yPct: number } {

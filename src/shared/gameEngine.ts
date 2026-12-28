@@ -15,8 +15,7 @@ import type {
   WorldSettlementDTO
 } from './apiTypes.ts';
 import { clampExplorationStage, getExplorationStage } from './explorationConfig.ts';
-import { isNestTile } from './nestSpots.ts';
-import { isCaveTile } from './caveSpots.ts';
+import { TILE_BLOCKED, TILE_FREE, TILE_OCCUPIED, getStaticWorldTileState } from './worldDinos.ts';
 import { buildHuntRounds } from './huntRounds.ts';
 import { huntWinChance } from './huntRules.ts';
 import { BUILDING_RULES, calcBuildingCost, calcBuildingDuration } from './buildingRules.ts';
@@ -31,9 +30,8 @@ import {
   WORLD_GRID_ROWS
 } from './gameConfig.ts';
 
-export const TILE_FREE = 0;
-export const TILE_BLOCKED = 1;
-export const TILE_OCCUPIED = 2;
+/** Gesperrte Felder: dieselbe Regel wie für Dinos und Sammelstellen. */
+export { TILE_BLOCKED, TILE_FREE, TILE_OCCUPIED, getStaticWorldTileState };
 
 export function getMaxMarchQueuesForBonfire(bonfireLevel: number): number {
   let count = 1;
@@ -107,40 +105,6 @@ export function validateBuildingUpgrade(req: BuildValidationRequest, serverNowMs
     serverNowMs,
     endsAtMs: serverNowMs + durationSec * 1000
   };
-}
-
-/**
- * O(1)-Terrain-Prüfung für das statische 1200×1200-Hindernisraster der Caldera-Weltkarte
- * (0 Byte Speicher, identisch auf Server & Client).
- */
-export function getStaticWorldTileState(gx: number, gy: number): number {
-  if (gx < 0 || gy < 0 || gx >= WORLD_GRID_COLS || gy >= WORLD_GRID_ROWS) {
-    return TILE_BLOCKED;
-  }
-
-  // Zentrale Vulkan-Caldera (Ellipse um 600, 600)
-  const dx = (gx + 0.5 - 600) / 145;
-  const dy = (gy + 0.5 - 600) / 145;
-  if (dx * dx + dy * dy <= 1.0) return TILE_BLOCKED;
-
-  // Dinonester: gleiche Sperre wie für Dinos und Sammelstellen (worldDinos.ts)
-  if (isNestTile(gx, gy)) return TILE_BLOCKED;
-
-  // 4 große Urzeit-Dino-Höhlen (Nord, Süd, West, Ost)
-  if (isCaveTile(gx, gy)) return TILE_BLOCKED;
-
-  // Lava-Klippen an den 4 Kartenecken
-  if (gx <= 95 && gy <= 95) return TILE_BLOCKED;
-  if (gx >= 1104 && gy <= 95) return TILE_BLOCKED;
-  if (gx <= 95 && gy >= 1104) return TILE_BLOCKED;
-  if (gx >= 1104 && gy >= 1104) return TILE_BLOCKED;
-
-  // 3 befestigte NPC-Stammeslager
-  if (gx >= 230 && gx <= 275 && gy >= 210 && gy <= 255) return TILE_OCCUPIED;
-  if (gx >= 925 && gx <= 970 && gy >= 210 && gy <= 255) return TILE_OCCUPIED;
-  if (gx >= 925 && gx <= 970 && gy >= 945 && gy <= 990) return TILE_OCCUPIED;
-
-  return TILE_FREE;
 }
 
 /**

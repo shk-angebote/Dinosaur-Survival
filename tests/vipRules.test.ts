@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { DAILY_LOGIN_REWARD_RULES, VIP_LEVEL_RULES, VIP_SAPPHIRE_PACKAGES, VIP_TOKEN_POINTS, getVipRule } from '../src/shared/vipRules.ts';
 import { CRATE_DEFS } from '../src/server/economyCommands.ts';
 
-const src = readFileSync(new URL('../src/game/gameRuntime.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../src/game/gameRuntime.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
 function block(start: string, end: string): string {
   const a = src.indexOf(start);

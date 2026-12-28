@@ -113,8 +113,8 @@ test('Speichern/Laden: übersteht, kaputte Einträge fallen auf den Startstand z
   assert.equal(WORLD_GRID_ROWS, 1200);
 });
 
-test('Festpunkt: Prüfsumme der Startwelt (Stand nach Höhlen-Umzug und freiem rotem Bereich)', () => {
+test('Festpunkt: Prüfsumme der Startwelt (Stand 28.12.2026: dino_11 und node_15 stehen am Ufer statt im Bach, sonst unverändert)', () => {
   const h = (o: unknown) => createHash('sha1').update(JSON.stringify(o)).digest('hex');
-  assert.equal(h(getAllBaseDinos()), '1d09a8f0308b79db95fa12fe5a0da7d4eea5ae88');
-  assert.equal(h(getAllBaseNodePoints()), 'e5b973a25d89e55b1b1cdce02138a5a508991288');
+  assert.equal(h(getAllBaseDinos()), '3638e0b5eff65d73dbf46c215d52867451618b6f');
+  assert.equal(h(getAllBaseNodePoints()), '9799667a0c0ca83e5beed055155e75f035911a20');
 });
