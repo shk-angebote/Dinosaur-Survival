@@ -14,6 +14,7 @@ import {
   getTroopMaxBatchSize,
 } from '../src/shared/troopRules.ts';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
+import { withHunt } from './fixtures/ledger.ts';
 
 const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
 const UID = 'guest_truppen1';
@@ -177,6 +178,34 @@ test('troop_upgrade: Soldaten werden sofort abgezogen, kommen in Höchststufe, P
   assert.equal(maxOut.ledger.troops.tiers.slinger[1], 0, 'nur vorhandene Soldaten');
   const lvl1 = first({}, 1);
   assert.equal(cmd(lvl1, { type: 'troop_upgrade', troopType: 'slinger', fromTier: 1, count: 1 }).response.code, 'no_upgrade');
+});
+
+test('troop_upgrade: Wer auf einem Marsch oder in einer Rallye ist, lässt sich nicht aufwerten', () => {
+  const away = (n: number) => withHunt(first(), T0, { slinger: n });
+  const upgrade = (l: EconomyLedgerDTO, ctx: any = {}, troopType = 'slinger') =>
+    executeEconomyCommand(l, UID, { type: 'troop_upgrade', troopType, fromTier: 1, count: 500 } as any, ctx, T0 + 1000) as any;
+  // 20 Schleuderer, 12 auf der Jagd: nur die übrigen 8, bezahlt werden auch nur 8
+  const part = upgrade(away(12));
+  assert.equal(part.response.trainedCount, 8);
+  assert.equal(part.ledger.troops.tiers.slinger[1], 12, 'der Jagdtrupp behält seine Stufe');
+  assert.ok(Math.abs(50000 - part.ledger.resources.meat - getTroopUpgradeCost('slinger', 1, 3, 8, []).meat) < 100, String(part.ledger.resources.meat));
+  // Rallye, Besatzung, Angriff: vom Server gebundene Soldaten zählen genauso
+  const reserved = { heroIds: [], troops: { slinger: 5, clubman: 0, dinorider: 0 } };
+  assert.equal(upgrade(away(12), { reserved }).response.trainedCount, 3);
+  // Sind alle weg, sagt der Server das und nimmt nichts
+  const none = upgrade(away(20));
+  assert.equal(none.response.code, 'troops_away');
+  assert.equal(none.ledger.troops.jobs.slinger, null);
+  assert.equal(none.ledger.troops.tiers.slinger[1], 20);
+  // Andere Arten stört das nicht
+  assert.equal(upgrade(away(20), {}, 'clubman').response.trainedCount, 10);
+});
+
+test('troop_upgrade: Von mehreren Stufen gehen so viele, wie Soldaten dieser Art im Dorf sind', () => {
+  const l = first({ troopTiers: { slinger: tiers({ 1: 20, 2: 30 }), clubman: tiers(), dinorider: tiers() } });
+  const trained = (away: number) => cmd(withHunt(l, T0, { slinger: away }), { type: 'troop_upgrade', troopType: 'slinger', fromTier: 1, count: 500 }).response.trainedCount;
+  assert.equal(trained(35), 15);
+  assert.equal(trained(10), 20, 'nicht mehr, als auf der Stufe stehen');
 });
 
 test('Beschleuniger-Gegenstand und Saphire für Ausbildung', () => {

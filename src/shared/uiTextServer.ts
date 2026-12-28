@@ -83,6 +83,7 @@ Kaserne noch nicht errichtet.|Barracks not built yet.|Kışla henüz kurulmadı.
 In dieser Kaserne läuft bereits ein Auftrag.|These barracks are already busy.|Bu kışla zaten meşgul.|Cette caserne est déjà occupée.|Te koszary są już zajęte.|Deze kazerne is al bezig.|이 병영은 이미 작업 중입니다.|该兵营已有任务。
 Ungültige Menge.|Invalid amount.|Geçersiz miktar.|Quantité invalide.|Nieprawidłowa ilość.|Ongeldig aantal.|잘못된 수량입니다.|数量无效。
 Ungültige Ausgangsstufe.|Invalid starting tier.|Geçersiz başlangıç kademesi.|Niveau de départ invalide.|Nieprawidłowy poziom wyjściowy.|Ongeldig beginniveau.|잘못된 시작 등급입니다.|起始阶级无效。
+Diese Soldaten sind gerade unterwegs.|These soldiers are away right now.|Bu askerler şu anda yolda.|Ces soldats sont en route en ce moment.|Ci żołnierze są teraz w drodze.|Deze soldaten zijn nu onderweg.|이 병사들은 지금 출정 중입니다.|这些士兵正在外出。
 Keine Soldaten auf dieser Stufe.|No soldiers of this tier.|Bu kademede asker yok.|Aucun soldat de ce niveau.|Brak żołnierzy tego poziomu.|Geen soldaten van dit niveau.|이 등급의 병사가 없습니다.|该阶级没有士兵。
 Kein laufender Auftrag.|No task in progress.|Devam eden iş yok.|Aucune tâche en cours.|Brak trwającego zlecenia.|Geen lopende taak.|진행 중인 작업이 없습니다.|没有进行中的任务。
 Beschleuniger passt nicht zu einer Ausbildung.|This speed-up does not fit training.|Bu hızlandırıcı eğitime uymuyor.|Cet accélérateur ne convient pas à un entraînement.|To przyspieszenie nie pasuje do szkolenia.|Deze versneller past niet bij training.|훈련에 쓸 수 없는 가속 아이템입니다.|该加速道具不能用于训练。

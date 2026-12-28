@@ -5157,11 +5157,31 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return 1;
         }
 
+        /** Soldaten dieser Stufe, die im Dorf sind. Wer unterwegs ist, lässt sich nicht aufwerten (Regel wie auf dem Server). */
+        function getUpgradeableCount(troopType, fromTier) {
+          const inTier = Math.max(0, Math.floor(Number((ensureTroopTiers()[troopType] || {})[fromTier] || 0)));
+          return Math.min(inTier, getAvailableTroopCount(troopType));
+        }
+
+        function getUpgradeHint(troopType, fromTier, bLvl) {
+          const atHome = getUpgradeableCount(troopType, fromTier);
+          return atHome > 0
+            ? `Im Dorf: ${fmtNum(atHome)}× St. ${fromTier} · Max. pro Schub: ${fmtNum(getMaxUpgradeSliderCount(troopType, fromTier, bLvl))}×`
+            : 'Diese Soldaten sind gerade unterwegs';
+        }
+
+        function getUpgradeButtonLabel(troopType, fromTier, bLvl) {
+          const maxTier = getMaxUnlockedTroopTier(bLvl);
+          const count = getSelectedUpgradeCount(troopType, fromTier, bLvl);
+          if (getUpgradeableCount(troopType, fromTier) <= 0) return 'Diese Soldaten sind gerade unterwegs';
+          if (!canAfford(getTroopUpgradeCost(troopType, fromTier, maxTier, count, bLvl))) return 'Ressourcen für Aufwertung fehlen';
+          return `${fmtNum(count)}× St. ${fromTier} → St. ${maxTier} aufwerten (${fmtDuration(getTroopUpgradeDurationSec(troopType, fromTier, maxTier, count, bLvl))})`;
+        }
+
         function getMaxUpgradeSliderCount(troopType, fromTier, bLvl) {
           const maxTier = getMaxUnlockedTroopTier(bLvl);
           if (maxTier <= 1 || fromTier >= maxTier) return 0;
-          const tiers = ensureTroopTiers()[troopType] || {};
-          const avail = Math.max(0, Math.floor(Number(tiers[fromTier] || 0)));
+          const avail = getUpgradeableCount(troopType, fromTier);
           if (avail <= 0) return 0;
           const batchLimit = getTroopUpgradeBatchLimit(troopType, bLvl);
           return Math.max(1, Math.min(batchLimit, avail));
@@ -5345,10 +5365,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               ? Math.floor(customFromTier)
               : getSelectedUpgradeFromTier(troopType, bLvl);
           const tiers = ensureTroopTiers()[troopType];
-          const avail = Math.max(0, Math.floor(Number(tiers[fromTier] || 0)));
-          if (avail <= 0) {
+          if (getUpgradeableCount(troopType, fromTier) <= 0) {
             SoundFX.play('error');
-            const msg = `Keine Soldaten auf Stufe ${fromTier} zum Aufwerten vorhanden.`;
+            const msg = 'Diese Soldaten sind gerade unterwegs.';
             showToast(msg, 'warn');
             return { ok: false, message: msg };
           }
@@ -5396,7 +5415,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
           payCost(cost);
           // Ziehe die Soldaten für die Dauer der Aufwertung aus der niedrigeren Stufe ab
-          tiers[fromTier] = Math.max(0, avail - count);
+          tiers[fromTier] = Math.max(0, tiers[fromTier] - count);
           state.troops[troopType] = Math.max(0, (state.troops[troopType] || 0) - count);
 
           const dur = getTroopUpgradeDurationSec(troopType, fromTier, maxTier, count, bLvl);
@@ -14711,7 +14730,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               return `${tk}:${lvl > 0 ? 1 : 0}:${job ? `${job.mode || 'train'}-${job.count}` : 0}`;
             })
             .join('|');
-          return `${barracksTab}:${troopType}:${bLvl}:${activeJob ? `${activeJob.mode || 'train'}-${activeJob.count}` : 'idle'}:${fromTier}:${tierSig}:${slotSig}`;
+          return `${barracksTab}:${troopType}:${bLvl}:${activeJob ? `${activeJob.mode || 'train'}-${activeJob.count}` : 'idle'}:${fromTier}:${getUpgradeableCount(troopType, fromTier)}:${tierSig}:${slotSig}`;
         }
 
         function updateBarracksTrainDOM(bodyEl, troopType, syncSource) {
@@ -14835,14 +14854,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           // 2) Aufwerten-Schieberegler aktualisieren (Stufe X -> Max. Stufe Y)
           if (maxTier >= 2) {
             const fromTier = getSelectedUpgradeFromTier(troopType, bLvl);
-            const tiers = ensureTroopTiers()[troopType] || {};
-            const availFrom = Math.max(0, Math.floor(Number(tiers[fromTier] || 0)));
             const maxUpgSlider = getMaxUpgradeSliderCount(troopType, fromTier, bLvl);
             const selectedUpg = getSelectedUpgradeCount(troopType, fromTier, bLvl);
             const maxAffUpg = getMaxAffordableUpgradeCount(troopType, fromTier, bLvl);
             const upgCost = getTroopUpgradeCost(troopType, fromTier, maxTier, selectedUpg, bLvl);
             const upgDur = getTroopUpgradeDurationSec(troopType, fromTier, maxTier, selectedUpg, bLvl);
-            const upgAffordable = availFrom > 0 && maxUpgSlider > 0 && canAfford(upgCost);
+            const upgAffordable = maxUpgSlider > 0 && canAfford(upgCost);
             const powerGainPerUnit = Math.max(
               1,
               getTroopTierUnitPower(troopType, maxTier) - getTroopTierUnitPower(troopType, fromTier)
@@ -14866,12 +14883,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             }
 
             const upgHintEl = bodyEl.querySelector('[data-upgrade-limit-hint]');
-            if (upgHintEl) {
-              upgHintEl.textContent =
-                availFrom > 0
-                  ? `Vorhanden: ${fmtNum(availFrom)}× St. ${fromTier} · Max. pro Schub: ${fmtNum(maxUpgSlider)}×`
-                  : `Keine Soldaten auf St. ${fromTier} vorhanden`;
-            }
+            if (upgHintEl) upgHintEl.textContent = getUpgradeHint(troopType, fromTier, bLvl);
 
             const upgSummaryEl = bodyEl.querySelector('[data-upgrade-summary]');
             if (upgSummaryEl) {
@@ -14902,12 +14914,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const upgCtaBtn = bodyEl.querySelector(`[data-upgrade-troop="${troopType}"]`);
             if (upgCtaBtn) {
               upgCtaBtn.disabled = !upgAffordable;
-              upgCtaBtn.textContent =
-                availFrom <= 0
-                  ? `Keine St. ${fromTier} ${def.name} zum Aufwerten`
-                  : !canAfford(upgCost)
-                  ? 'Ressourcen für Aufwertung fehlen'
-                  : `${fmtNum(selectedUpg)}× St. ${fromTier} → St. ${maxTier} aufwerten (${fmtDuration(upgDur)})`;
+              upgCtaBtn.textContent = getUpgradeButtonLabel(troopType, fromTier, bLvl);
             }
           }
         }
@@ -15017,7 +15024,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
 
           const fromTier = getSelectedUpgradeFromTier(troopType, bLvl);
-          const availFrom = Math.max(0, Math.floor(Number(tiers[fromTier] || 0)));
           const maxUpgSlider = getMaxUpgradeSliderCount(troopType, fromTier, bLvl);
           const selectedUpg = getSelectedUpgradeCount(troopType, fromTier, bLvl);
           const maxAffUpg = getMaxAffordableUpgradeCount(troopType, fromTier, bLvl);
@@ -15026,10 +15032,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const gain = Math.max(1, getTroopTierUnitPower(troopType, maxTier) - getTroopTierUnitPower(troopType, fromTier));
           const halfUpg = Math.max(1, Math.ceil(maxUpgSlider * 0.5));
           const off = maxUpgSlider <= 0 ? 'disabled' : '';
-          const upgAffordable = availFrom > 0 && maxUpgSlider > 0 && canAfford(upgCost);
-          const upgBtnLabel = !canAfford(upgCost)
-            ? 'Ressourcen für Aufwertung fehlen'
-            : `${fmtNum(selectedUpg)}× St. ${fromTier} → St. ${maxTier} aufwerten (${fmtDuration(upgDur)})`;
+          const upgAffordable = maxUpgSlider > 0 && canAfford(upgCost);
           const pills = sources
             .map(
               (s) => `
@@ -15049,7 +15052,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               <div class="bk-amount">
                 <input type="number" class="barracks-qty-input bk-amount-input mono" data-upgrade-input="${troopType}"
                   min="1" max="${Math.max(1, maxUpgSlider)}" step="1" inputmode="numeric" value="${selectedUpg}" aria-label="Menge ${def.name} zum Aufwerten eingeben" ${off} />
-                <span class="bk-amount-hint" data-upgrade-limit-hint>Vorhanden: ${fmtNum(availFrom)}× St. ${fromTier} · Max. pro Schub: ${fmtNum(maxUpgSlider)}×</span>
+                <span class="bk-amount-hint" data-upgrade-limit-hint>${getUpgradeHint(troopType, fromTier, bLvl)}</span>
               </div>
               <input type="range" class="barracks-qty-slider" data-upgrade-range="${troopType}"
                 min="1" max="${Math.max(1, maxUpgSlider)}" step="1" value="${selectedUpg}" aria-label="Anzahl ${def.name} zum Aufwerten" ${off} />
@@ -15062,7 +15065,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               <div class="barracks-qty-summary" data-upgrade-summary>St. ${fromTier} → Max. St. ${maxTier} · +${fmtNum(selectedUpg * gain)} Kampfkraft (+${gain}/Einh.) · Dauer: ${fmtDuration(upgDur)}</div>
             </div>
             ${renderBarracksCostRow(upgCost, 'upgrade')}
-            <div class="bk-cta"><button class="btn-primary" data-upgrade-troop="${troopType}" ${upgAffordable ? '' : 'disabled'}>${upgBtnLabel}</button></div>
+            <div class="bk-cta"><button class="btn-primary" data-upgrade-troop="${troopType}" ${upgAffordable ? '' : 'disabled'}>${getUpgradeButtonLabel(troopType, fromTier, bLvl)}</button></div>
           `;
         }
 
@@ -27823,7 +27826,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
       totalPower += typePower;
 
       const upgradeFromTier = getSelectedUpgradeFromTier(tk, Math.max(1, bLvl));
-      const upgradeAvailable = maxTier >= 2 ? Math.max(0, Math.floor(Number(tkTiers[upgradeFromTier] || 0))) : 0;
+      const upgradeAvailable = maxTier >= 2 ? getUpgradeableCount(tk, upgradeFromTier) : 0;
       const upgradeMaxSlider = maxTier >= 2 ? getMaxUpgradeSliderCount(tk, upgradeFromTier, bLvl) : 0;
       const upgradeBatchLimit = getTroopUpgradeBatchLimit(tk, Math.max(1, bLvl));
 

@@ -101,6 +101,13 @@ export function awayTroops(ledger: EconomyLedgerDTO, reserved?: Reservation): Re
   for (const j of marches(ledger)) for (const t of TROOP_TYPES) out[t] += j.troops[t];
   return out;
 }
+/** Soldaten, die im Dorf sind: alle im Buch ohne die, die unterwegs oder gebunden sind. */
+export function freeTroops(ledger: EconomyLedgerDTO, reserved?: Reservation): TroopCounts {
+  const free = homeTroops(ledger);
+  const away = awayTroops(ledger, reserved);
+  for (const t of TROOP_TYPES) free[t] = Math.max(0, free[t] - away[t]);
+  return free;
+}
 export const marchCount = (ledger: EconomyLedgerDTO) => marches(ledger).length;
 export const isMarching = (ledger: EconomyLedgerDTO, marchId: string) => marches(ledger).some((j) => j.id === marchId);
 

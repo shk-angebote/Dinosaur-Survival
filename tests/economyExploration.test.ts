@@ -4,8 +4,10 @@ import { executeEconomyCommand } from '../src/server/economyCommands.ts';
 import { reconcileEconomy, sanitizeLedger } from '../src/server/economyAuthority.ts';
 import { sanitizeExplorationState } from '../src/server/economyExploration.ts';
 import { calcExplorationIdle, getExplorationStage } from '../src/shared/explorationConfig.ts';
+import { huntSquadPower } from '../src/shared/combatPower.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
+import { withHunt } from './fixtures/ledger.ts';
 
 const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
 const UID = 'guest_expl1';
@@ -42,6 +44,23 @@ test('Übernahme: Stand wird einmalig übernommen und begrenzt, Browser kann dan
   const r: any = reconcileEconomy(l, blob({ resources: l.resources, exploration: { highestCleared: 1, idleSince: 1, battles: 0, wins: 0 } }), [], UID, T0 + 10_000, { authoritative: true });
   assert.equal(r.ledger.exploration.highestCleared, 200);
   assert.equal(r.response.exploration.highestCleared, 200);
+});
+
+test('Kampf: nur Helden und Soldaten, die im Dorf sind, wie im Fenster angezeigt', () => {
+  const heroes = { zara: { unlocked: true, level: 10 }, mira: { unlocked: true, level: 1 }, brak: { unlocked: true, level: 1 } };
+  const l = first({ troopTiers: { slinger: { 1: 100 }, clubman: { 1: 50 }, dinorider: {} }, heroes });
+  const fight = (ledger: EconomyLedgerDTO, reserved?: unknown) =>
+    (executeEconomyCommand(structuredClone(ledger), UID, { type: 'exploration_fight', squadPower: 1, heroes: [] } as any, { reserved } as any, T0 + 1000) as any).response;
+  const power = (heroIds: string[], troops: Record<string, number>) =>
+    huntSquadPower(heroIds, troops as any, { id: getExplorationStage(1).speciesId, counterRole: getExplorationStage(1).counterRole }, l.heroes!, l.gear, 0, [], l.troops!.tiers).total;
+  assert.equal(fight(l).explorationResult.squadPower, power(['zara', 'brak'], { slinger: 100, clubman: 50, dinorider: 0 }));
+  // Zara ist mit 80 Schleuderern auf der Jagd: Mira rückt nach, 20 Schleuderer bleiben
+  const hunting = withHunt(l, T0, { slinger: 80 }, ['zara']);
+  assert.equal(fight(hunting).explorationResult.squadPower, power(['mira', 'brak'], { slinger: 20, clubman: 50, dinorider: 0 }));
+  // Dazu Brak mit allen Keulen in einer Rallye
+  const reserved = { heroIds: ['brak'], troops: { slinger: 0, clubman: 50, dinorider: 0 } };
+  assert.equal(fight(hunting, reserved).explorationResult.squadPower, power(['mira'], { slinger: 20, clubman: 0, dinorider: 0 }));
+  assert.equal(fight(hunting, { heroIds: ['brak', 'mira'], troops: { slinger: 20, clubman: 50, dinorider: 0 } }).code, 'no_squad', 'niemand mehr da');
 });
 
 test('Kampf: Sieg schaltet die nächste Stufe frei und schreibt Erstbelohnung gut', () => {

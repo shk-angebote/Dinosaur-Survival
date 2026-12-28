@@ -79,11 +79,15 @@ export function evaluateHuntSquad(
   return { ok: true, heroIds: ids, troops, power };
 }
 
-/** Erkundungs-Trupp wie im Browser: beste Helden, alle Truppen im Dorf. */
-export function buildExplorationSquad(ledger: EconomyLedgerDTO, species: { id: string; counterRole: string } | null) {
+/** Erkundungs-Trupp wie im Browser: die besten Helden und alle Soldaten, die im Dorf sind (`troops`, ohne `awayHeroIds`). */
+export function buildExplorationSquad(
+  ledger: EconomyLedgerDTO,
+  species: { id: string; counterRole: string } | null,
+  troops: TroopCounts = homeTroops(ledger),
+  awayHeroIds?: Set<string>
+) {
   if (!ledger.heroes || !ledger.troops) return null;
-  const heroIds = bestSquadHeroIds(ledger.heroes, ledger.gear);
-  const troops = homeTroops(ledger);
+  const heroIds = bestSquadHeroIds(ledger.heroes, ledger.gear, awayHeroIds);
   const power = huntSquadPower(heroIds, troops, species, ledger.heroes, ledger.gear, troopBonusPct(ledger), ledger.inputs?.completedTechs, ledger.troops.tiers);
   return { heroIds, troops, power };
 }

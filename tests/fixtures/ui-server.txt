@@ -187,6 +187,7 @@ Kaserne noch nicht errichtet.
 In dieser Kaserne läuft bereits ein Auftrag.
 Ungültige Menge.
 Ungültige Ausgangsstufe.
+Diese Soldaten sind gerade unterwegs.
 Keine Soldaten auf dieser Stufe.
 Kein laufender Auftrag.
 Beschleuniger passt nicht zu einer Ausbildung.

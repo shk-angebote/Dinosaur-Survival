@@ -25,7 +25,6 @@ Bitte einen Moment warten …
 Aki (St. 4) fertiggestellt! Überschuss erstattet: 20 Holz
 Baue Kaserne auf Stufe 2+ aus, um Soldaten aufzuwerten.
 In der Arena-Kaserne läuft bereits ein Auftrag.
-Keine Soldaten auf Stufe 2 zum Aufwerten vorhanden.
 Nicht genügend Ressourcen für diese Soldaten-Aufwertung.
 5× Keulenschwinger werden von St. 1 auf Max. St. 3 aufgewertet!
 Heilung für 7 Einheiten (davon 2 aus dem Vulkan-Kampf) gestartet (30 Sek.)!

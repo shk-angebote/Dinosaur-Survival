@@ -66,7 +66,7 @@ import { sanitizeExplorationState } from './economyExploration.ts';
 import { applySummonHit, isEquippedAnywhere } from './economyHeroes.ts';
 import { buildExplorationSquad } from './economyCombat.ts';
 import { collectHunt, marketLevel, recallHunt, sanitizeWorld, startHunt, tickWorld } from './economyHunt.ts';
-import { collectGather, startGather, type Reservation } from './economyGather.ts';
+import { awayHeroes, collectGather, freeTroops, startGather, type Reservation } from './economyGather.ts';
 import { startFireChunk, type FireRainState } from './fireRain.ts';
 import { collectDelve, startDelve, type CaveAccess } from './economyCaves.ts';
 import { isFireChunkId } from '../shared/fireRain.ts';
@@ -721,9 +721,12 @@ function runEconomyCommand(
         if (maxTier <= 1) return reject(ledger, completed, nowMs, 'no_upgrade', `Aufwerten erst ab Kaserne Stufe ${TROOP_TIER_LEVELS[1]}.`);
         fromTier = Math.floor(Number(command.fromTier));
         if (!(fromTier >= 1 && fromTier < maxTier)) return reject(ledger, completed, nowMs, 'invalid_tier', 'Ungültige Ausgangsstufe.');
-        const avail = troops.tiers[type][fromTier] || 0;
-        if (avail <= 0) return reject(ledger, completed, nowMs, 'no_troops_in_tier', 'Keine Soldaten auf dieser Stufe.');
-        count = Math.min(wanted, avail, getTroopUpgradeBatchLimit(type, bLvl, techs));
+        const inTier = troops.tiers[type][fromTier] || 0;
+        if (inTier <= 0) return reject(ledger, completed, nowMs, 'no_troops_in_tier', 'Keine Soldaten auf dieser Stufe.');
+        // Aufwerten geht nur im Dorf. Losgeschickt wird nach Art, nicht nach Stufe, deshalb zählen alle freien dieser Art.
+        const atHome = freeTroops(ledger, ctx.reserved)[type];
+        if (atHome <= 0) return reject(ledger, completed, nowMs, 'troops_away', 'Diese Soldaten sind gerade unterwegs.');
+        count = Math.min(wanted, inTier, atHome, getTroopUpgradeBatchLimit(type, bLvl, techs));
         cost = getTroopUpgradeCost(type, fromTier, maxTier, count, techs);
         const dur = getTroopUpgradeDurationSec(type, fromTier, maxTier, count, bLvl, techs, allianceBonus.trainingPct);
         job = { troopType: type, count, mode: 'upgrade', fromTier, toTier: maxTier, startedAt: nowMs, endsAt: nowMs + dur * 1000 };
@@ -1173,7 +1176,7 @@ function runEconomyCommand(
     const stage = ex.highestCleared + 1;
     // Aufgabe 10 A: Der Trupp und seine Kraft kommen aus dem Buch, nicht aus der Anfrage.
     const stageInfo = getExplorationStage(stage);
-    const squad = buildExplorationSquad(ledger, { id: stageInfo.speciesId, counterRole: stageInfo.counterRole });
+    const squad = buildExplorationSquad(ledger, { id: stageInfo.speciesId, counterRole: stageInfo.counterRole }, freeTroops(ledger, ctx.reserved), awayHeroes(ledger, ctx.reserved));
     if (!squad || squad.power.total < 1) return reject(ledger, completed, nowMs, 'no_squad', 'Kein Trupp verfügbar.');
     const clientHeroes = Array.isArray(command.heroes) ? command.heroes : [];
     const heroInputs = squad.heroIds.map((hid) => {
