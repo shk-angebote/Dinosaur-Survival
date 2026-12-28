@@ -29,8 +29,16 @@ export interface OfferTabDefinition {
   accentColor: string;
 }
 
-/** Vorerst sind alle Angebote gratis (Entscheidung 17.12.2026). Auf `false` stellen, sobald es eine Bezahlung gibt. */
+/** Vorerst sind alle Angebote gratis (Entscheidung 17.12.2026). Vor echten Zahlungen auf `false` stellen, siehe docs/shop-bezahlung.md. */
 export const SHOP_FREE: boolean = true;
+
+/**
+ * Darf ein Angebot ohne Bezahlung gebucht werden? Im Livebetrieb nur, solange alles gratis ist.
+ * Steht SHOP_FREE auf `false`, macht der Live-Shop von selbst zu: Der Server lehnt ab, der Knopf im Spiel ist aus.
+ */
+export function isShopOpen(free: boolean, production: boolean, testShop: boolean): boolean {
+  return free || !production || testShop;
+}
 
 export interface OfferPackageDefinition {
   id: string;

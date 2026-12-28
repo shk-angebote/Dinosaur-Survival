@@ -423,7 +423,7 @@ Befehl `march_boost` (`itemId`: `march_boost_25` oder `march_boost_50`, `expedit
 
 ### Shop-Angebote
 
-Befehl `shop_buy` (`targetId`: Angebots-Kennung aus `src/shared/offersCatalog.ts`). Der Server kennt Inhalt und Kaufgrenze selbst, schreibt Saphire, Rohstoffe und Gegenstände gut und zählt die Käufe je Spieler (`shopPurchases`). Es gibt keine Bezahlung, deshalb nur im Testbetrieb (nicht produktiv oder `ENABLE_TEST_SHOP=true`), sonst `shop_unavailable`. `build_activate_permanent_queue` vergibt nichts mehr; die dauerhafte zweite Bauschleife kommt nur noch über den Kauf. Das Shop-Fenster benutzt diesen Befehl, sobald der Server das Konto führt; der Abgleich liefert dafür `shopPurchases` und `shopEnabled`. Die früher im Browser gezählten Käufe gelten auf dem Server nicht.
+Befehl `shop_buy` (`targetId`: Angebots-Kennung aus `src/shared/offersCatalog.ts`). Der Server kennt Inhalt und Kaufgrenze selbst, schreibt Saphire, Rohstoffe und Gegenstände gut und zählt die Käufe je Spieler (`shopPurchases`). Es gibt noch keine Bezahlung. Solange `SHOP_FREE` in `offersCatalog.ts` auf `true` steht, ist alles gratis, auch auf den Live-Welten (Entscheidung vom 17.12.2026). Steht es auf `false`, geht der Kauf nur noch im Testbetrieb (nicht produktiv oder `ENABLE_TEST_SHOP=true`), sonst antwortet der Server mit `shop_unavailable` (Regel `isShopOpen`). Was vor echten Zahlungen zu tun ist: `docs/shop-bezahlung.md`. `build_activate_permanent_queue` vergibt nichts mehr; die dauerhafte zweite Bauschleife kommt nur noch über den Kauf. Das Shop-Fenster benutzt diesen Befehl, sobald der Server das Konto führt; der Abgleich liefert dafür `shopPurchases` und `shopEnabled`. Die früher im Browser gezählten Käufe gelten auf dem Server nicht.
 
 ### Spenden und Handelsforum
 

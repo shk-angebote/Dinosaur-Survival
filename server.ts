@@ -5,7 +5,7 @@
  * dauerhafte Welt-Speicherung und Echtzeit-WebSockets auf Port 3000.
  */
 
-import { SHOP_FREE } from './src/shared/offersCatalog';
+import { SHOP_FREE, isShopOpen } from './src/shared/offersCatalog';
 import { skillMarchCut } from './src/shared/heroSkills.ts';
 import { researchBonus } from './src/shared/researchTree.ts';
 import { weeklyBump, weeklyView } from './src/shared/weeklyRules.ts';
@@ -4787,7 +4787,8 @@ async function startServer() {
     alliance.tradePosts = closed.posts;
     creditPlayer(uid, closed.refund);
   };
-  const testShopAllowed = () => SHOP_FREE || process.env.NODE_ENV !== 'production' || process.env.ENABLE_TEST_SHOP === 'true';
+  const testShopAllowed = () => isShopOpen(SHOP_FREE, isProd, process.env.ENABLE_TEST_SHOP === 'true');
+  if (isProd && SHOP_FREE) console.warn('[shop] All offers are free of charge (SHOP_FREE). Switch this off before taking real payments.');
   const villageTile = (uid: string) => {
     const s = worldStore.settlements.get(uid);
     return { tileX: s?.tileX ?? INITIAL_SETTLEMENT_TILE_X, tileY: s?.tileY ?? INITIAL_SETTLEMENT_TILE_Y };

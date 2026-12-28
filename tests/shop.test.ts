@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { executeEconomyCommand } from '../src/server/economyCommands.ts';
 import { reconcileEconomy, sanitizeLedger } from '../src/server/economyAuthority.ts';
-import { OFFER_PACKAGES, SECOND_BUILD_QUEUE_OFFER_ID } from '../src/shared/offersCatalog.ts';
+import { OFFER_PACKAGES, SECOND_BUILD_QUEUE_OFFER_ID, isShopOpen } from '../src/shared/offersCatalog.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
 
@@ -59,6 +60,19 @@ test('Nur im Testbetrieb, nur bekannte Angebote, nichts bei Ablehnung', () => {
   const bare = ledger();
   delete bare.inventory;
   assert.equal(buy(bare, 'starter_ember_spark').response.code, 'not_synced');
+});
+
+test('Im Livebetrieb ist der Shop nur offen, solange alles gratis ist', () => {
+  // Angaben: gratis, Livebetrieb, Testschalter
+  assert.equal(isShopOpen(true, true, false), true, 'heute: alles gratis, auch live');
+  assert.equal(isShopOpen(false, true, false), false, 'mit Preisen, aber ohne Bezahlung muss der Live-Shop zu sein');
+  assert.equal(isShopOpen(false, true, true), true, 'Testschalter ENABLE_TEST_SHOP');
+  assert.equal(isShopOpen(false, false, false), true, 'eigener Testserver');
+  // Genau diese Regel benutzt der Server für den Kauf und für die Anzeige im Browser
+  const server = fs.readFileSync('server.ts', 'utf8');
+  assert.match(server, /const testShopAllowed = \(\) => isShopOpen\(SHOP_FREE, isProd, process\.env\.ENABLE_TEST_SHOP === 'true'\);/);
+  assert.match(server, /allowTestShop: testShopAllowed\(\)/);
+  assert.match(server, /shopEnabled: testShopAllowed\(\)/);
 });
 
 test('Zweite Bauschleife dauerhaft: nur durch den Kauf', () => {
