@@ -637,7 +637,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
               </span>
             </div>
             <div className="flex items-center justify-between py-2.5">
-              <span className="text-stone-400">Coords</span>
+              <span className="text-stone-400">Koordinaten</span>
               <span className="mono font-medium text-stone-200 tabular-nums">
                 [X:{target.tileX} Y:{target.tileY}]
               </span>

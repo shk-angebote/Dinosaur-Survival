@@ -502,7 +502,7 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
 
       {/* Mail-ID Zeile */}
       <div className="flex items-center justify-center gap-2 pt-1 text-xs text-stone-500">
-        <span className="mono">Mail-ID: {mail.id}</span>
+        <span className="mono">{`Mail-ID: ${mail.id}`}</span>
         <button
           type="button"
           onClick={handleCopyMailId}

@@ -30,6 +30,21 @@ Obsidian-Stegosaurus|Obsidian stegosaurus|Obsidyen stegosaurus|Stégosaure d’o
 Magma-Ankylosaurus|Magma ankylosaurus|Magma ankylosaurusu|Ankylosaure de magma|Magmowy ankylozaur|Magma-ankylosaurus|마그마 안킬로사우루스|熔岩甲龙
 Caldera-Spinosaurus|Caldera spinosaurus|Kaldera spinosaurusu|Spinosaure de la caldeira|Spinozaur z kaldery|Caldera-spinosaurus|칼데라 스피노사우루스|火山口棘龙
 Urzeit-Titan Tyrannosaurus|Primeval titan tyrannosaurus|İlkel titan tyrannosaurus|Titan primitif tyrannosaure|Pradawny tytan tyranozaur|Oertitaan tyrannosaurus|태고의 타이탄 티라노사우루스|远古泰坦霸王龙
+Dino-Boss (Einzelkoloss)|Dino boss (lone giant)|Dino patronu (tek dev)|Boss dinosaure (colosse solitaire)|Boss dinozaur (samotny kolos)|Dinobaas (enkele kolos)|공룡 보스 (단독 거수)|恐龙首领（单体巨兽）
+Urzeit-Titan (Endgame-Apex)|Primeval titan (apex predator)|İlkel titan (zirve avcısı)|Titan primitif (superprédateur)|Pradawny tytan (drapieżnik szczytowy)|Oertitaan (toproofdier)|태고의 타이탄 (최상위 포식자)|远古泰坦（顶级掠食者）
+Saurier-Brutnest (Schwarmziel)|Dinosaur brood nest (swarm target)|Dinozor kuluçka yuvası (sürü hedefi)|Nid de dinosaures (cible en meute)|Lęgowisko dinozaurów (cel: stado)|Dinobroednest (zwermdoel)|공룡 둥지 (무리 목표)|恐龙孵化巢（群体目标）
+Optimaler Konter|Best counter|En iyi karşılık|Contre idéal|Najlepsza kontra|Beste counter|최적 상성|最佳克制
+Stark geeignet|Well suited|Çok uygun|Très adapté|Bardzo dobre|Zeer geschikt|매우 적합|非常合适
+Unterstützung|Support|Destek|Soutien|Wsparcie|Ondersteuning|지원|支援
+Solider Kampfeinsatz|Solid in battle|Savaşta sağlam|Solide au combat|Solidne w walce|Degelijk in het gevecht|무난한 전투력|作战稳健
+Spezifischer Klassen-Konter gegen dieses Weltkarten-Ziel (+{num}% Konter)|Class counter against this map target (+{num}% counter)|Bu harita hedefine karşı sınıf avantajı (+%{num} karşı)|Contre de classe face à cette cible de la carte (+{num} % contre)|Kontra klasowa przeciw temu celowi na mapie (+{num}% kontry)|Klassencounter tegen dit doel op de kaart (+{num}% counter)|이 월드맵 목표에 맞는 병종 상성 (상성 +{num}%)|针对此地图目标的兵种克制（克制+{num}%）
+Steinschleuderer durchschlagen Magma-Gelenke statt am Panzer abzuprallen (+{num}% Konter)|Slingers smash the magma joints instead of bouncing off the armour (+{num}% counter)|Sapancılar zırhtan sekmek yerine magma eklemlerini deler (+%{num} karşı)|Les frondeurs percent les jointures de magma au lieu de ricocher sur la carapace (+{num} % contre)|Procarze przebijają magmowe stawy, zamiast odbijać się od pancerza (+{num}% kontry)|Slingeraars doorboren de magmagewrichten in plaats van af te ketsen op het pantser (+{num}% counter)|투석병은 갑옷에 튕기지 않고 마그마 관절을 꿰뚫습니다 (상성 +{num}%)|投石兵直击岩浆关节，不会被甲壳弹开（克制+{num}%）
+Unverzichtbarer Schildwall gegen Zermalmungs-Angriffe|Vital shield wall against crushing attacks|Ezici saldırılara karşı vazgeçilmez kalkan duvarı|Mur de boucliers indispensable contre les attaques écrasantes|Niezbędny mur tarcz przeciw miażdżącym atakom|Onmisbare schildmuur tegen verpletterende aanvallen|짓밟는 공격을 막는 필수 방패벽|抵御碾压攻击不可或缺的盾墙
+KK|power|güç|PC|moc|kracht|전투력|战力
+KK: {num}|Power: {num}|Güç: {num}|PC : {num}|Moc: {num}|Kracht: {num}|전투력: {num}|战力：{num}
+Allianz-Rally gegen {name} gestartet ({num} Truppen).|Alliance rally against {name} started ({num} troops).|{name} için ittifak seferi başladı ({num} asker).|Ralliement contre {name} lancé ({num} soldats).|Rozpoczęto rajd na {name} (żołnierze: {num}).|Alliantierally tegen {name} gestart ({num} troepen).|{name} 집결 공격을 시작했습니다 (병력 {num}).|对{name}的集结已发起（{num}名士兵）。
+Truppen & Beute aus „{name}“ sind eingebucht.|Troops & loot from “{name}” have been added.|“{name}” seferindeki askerler ve ganimet eklendi.|Troupes et butin de « {name} » enregistrés.|Wojska i łup z „{name}” zostały doliczone.|Troepen & buit uit “{name}” zijn bijgeschreven.|“{name}”의 병력과 전리품이 반영되었습니다.|“{name}”的部队与战利品已入账。
+Truppenbindung fehlgeschlagen.|The troops could not be assigned.|Askerler atanamadı.|Impossible d’engager les troupes.|Nie udało się przydzielić wojsk.|Troepen konden niet worden ingezet.|병력을 배정하지 못했습니다.|部队派遣失败。
 `;
 
 export const RALLY_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

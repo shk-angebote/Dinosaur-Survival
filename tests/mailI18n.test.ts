@@ -89,3 +89,23 @@ test('jede Beschriftung im Postfach steht in der Tabelle', () => {
   assert.ok(count > 40, String(count));
   assert.deepEqual(missing, []);
 });
+
+test('Ein Symbol vor dem Text stört die Übersetzung nicht', () => {
+  assert.equal(tm('🥚 Dinonest Nordwest', 'en'), '🥚 Northwest dino nest');
+  assert.equal(tm('⚔️ → Dinonest Südost', 'en'), '⚔️ → ' + tm('Dinonest Südost', 'en'), 'auch mehrere Zeichen');
+  assert.equal(tm('🥚 Stamm „Lea“ hat das Dinonest Nordwest eingenommen!', 'en'), '🥚 Tribe “Lea” has taken the Northwest dino nest!', 'eigene Zeilen mit Symbol gehen vor');
+  assert.equal(tm('🥚 Unbekanntes', 'en'), '🥚 Unbekanntes');
+});
+
+test('Beschriftungen mit „ · “: jeder Teil wird für sich übersetzt, eigene Zeilen gehen vor', () => {
+  assert.equal(tm('St. 5 · 5/5', 'zh'), '5级 · 5/5', 'die Stufe gilt nur für ihren Teil');
+  assert.equal(tm('Barrikade · Ruhig · Unbekanntes', 'en'), 'Barricade · Quiet · Unbekanntes');
+  assert.equal(tm('20 Kn · 5 Gold', 'en'), '20 bones · 5 gold');
+});
+
+test('Eine Zahl am Satzende nimmt den Punkt nicht mit', () => {
+  assert.equal(tm('Erfordert Späher-Posten Stufe 3.', 'ko'), '정찰 초소 3레벨이 필요합니다.');
+  assert.equal(tm('Unbekanntes Gebäude Stufe 3.', 'ko'), 'Unbekanntes Gebäude Stufe 3.', 'lieber ganz deutsch als halb übersetzt');
+  assert.equal(tm('St. 5', 'en'), 'Lv. 5');
+  assert.equal(tm('Kampfkraft 1.234,5k', 'en'), 'Power 1.234,5k');
+});

@@ -4203,7 +4203,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               if (ok) okCount++;
             }
           }
-          if (okCount > 0) showToast(`${okCount}× stärkere Ausrüstung an ${heroDef.name.split(' ')[0]} angelegt!`, 'ok');
+          if (okCount > 0) showToast(`${okCount}× stärkere Ausrüstung an ${getHeroShortName(heroDef)} angelegt!`, 'ok');
         }
         function equipGearItemLocal(heroId, itemId) {
           const heroDef = HEROES_LIST.find((h) => h.id === heroId);
@@ -4271,11 +4271,11 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
           if (removedCount === 0) {
             SoundFX.play('tap');
-            showToast(`${heroDef.name.split(' ')[0]} trägt keine Ausrüstung.`, 'info');
+            showToast(`${getHeroShortName(heroDef)} trägt keine Ausrüstung.`, 'info');
             return;
           }
           SoundFX.play('tap');
-          showToast(`${removedCount} Ausrüstungsteile von ${heroDef.name.split(' ')[0]} abgelegt.`, 'info');
+          showToast(`${removedCount} Ausrüstungsteile von ${getHeroShortName(heroDef)} abgelegt.`, 'info');
           saveState();
           renderAll();
         }
@@ -4328,7 +4328,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
 
           SoundFX.play('complete');
-          showToast(`${changedCount}× stärkere Ausrüstung an ${heroDef.name.split(' ')[0]} angelegt!`, 'ok');
+          showToast(`${changedCount}× stärkere Ausrüstung an ${getHeroShortName(heroDef)} angelegt!`, 'ok');
           saveState();
           renderAll();
         }
@@ -7201,7 +7201,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 return {
                   id: hDef.id,
                   name: hDef.name,
-                  shortName: hDef.shortName || hDef.name.split(' ')[0],
+                  shortName: getHeroShortName(hDef),
                   role: hDef.role,
                   rarity: hDef.rarity,
                   color: hDef.color || '#f59e0b',
@@ -8346,9 +8346,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const hours = Math.floor((totalSec % 86400) / 3600);
           const mins = Math.floor((totalSec % 3600) / 60);
           const secs = totalSec % 60;
-          if (days > 0) {
-            return `${days}T ${String(hours).padStart(2, '0')}Std ${String(mins).padStart(2, '0')}Min`;
-          }
+          if (days > 0) return fmtDuration(totalSec);
           return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
         }
 
@@ -10527,7 +10525,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             return {
               id: hDef.id,
               name: hDef.name,
-              shortName: hDef.shortName || hDef.name.split(' ')[0],
+              shortName: getHeroShortName(hDef),
               role: hDef.role,
               rarity: hDef.rarity,
               color: hDef.color || '#f59e0b',
@@ -11835,7 +11833,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 <span class="rk-filter-count mono">${filteredCount}/${totalCount}</span>
                 ${
                   hasActiveFilter
-                    ? `<button type="button" class="rk-filter-reset" data-gear-filter-reset="1" title="Reset">✕ Reset</button>`
+                    ? `<button type="button" class="rk-filter-reset" data-gear-filter-reset="1" title="Filter zurücksetzen">✕ Zurücksetzen</button>`
                     : ''
                 }
               </div>
@@ -12252,7 +12250,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
                   <div class="hd-stage">
                     <div class="hd-rarity-stamp is-${activeHero.rarity}">${rarityCode}</div>
-                    <button type="button" class="hd-nav-arrow left" data-hero-nav="-1" aria-label="Prev">
+                    <button type="button" class="hd-nav-arrow left" data-hero-nav="-1" aria-label="Vorheriger Held">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
                     </button>
                     <div class="hd-hero-figure ${activeState.unlocked ? '' : 'is-locked'}">
@@ -12262,7 +12260,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       </div>
                       <div class="hd-ground-shadow"></div>
                     </div>
-                    <button type="button" class="hd-nav-arrow right" data-hero-nav="1" aria-label="Next">
+                    <button type="button" class="hd-nav-arrow right" data-hero-nav="1" aria-label="Nächster Held">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
                     </button>
 
@@ -12407,7 +12405,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   title="${eq ? `${eqName} (Lv.${itemLv} · ${eq.stat})` : `${slotTitle} (${t('hd.empty')})`}"
                 >
                   <span class="hd-gear-slot-role">${renderHeroClassCrestSVG(activeHero.role, 14)}</span>
-                  ${hasBetter ? `<span class="hd-gear-slot-up" aria-label="Upgrade">▲</span>` : ''}
+                  ${hasBetter ? `<span class="hd-gear-slot-up" aria-label="Bessere Ausrüstung vorhanden">▲</span>` : ''}
                   <div class="hd-gear-slot-icon">${eq ? renderRucksackGearArtSVG(slotKey, eq.rarity) : renderGearSlotIconSVG(slotKey, rInfo ? rInfo.color : '#93c5fd')}</div>
                   <span class="hd-gear-slot-label">${eq ? `Lv.${itemLv}` : slotTitle}</span>
                 </button>
@@ -12498,10 +12496,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       ${rightSlots.map(renderGearSquareSlot).join('')}
                     </div>
 
-                    <button type="button" class="hd-nav-arrow left is-low" data-hero-nav="-1" aria-label="Prev">
+                    <button type="button" class="hd-nav-arrow left is-low" data-hero-nav="-1" aria-label="Vorheriger Held">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
                     </button>
-                    <button type="button" class="hd-nav-arrow right is-low" data-hero-nav="1" aria-label="Next">
+                    <button type="button" class="hd-nav-arrow right is-low" data-hero-nav="1" aria-label="Nächster Held">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
                     </button>
                   </div>
@@ -12708,8 +12706,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   </div>
                 </div>
                 <div class="hd-skills-nav-pair">
-                  <button type="button" class="hd-mini-nav" data-hero-nav="-1" aria-label="Prev">‹</button>
-                  <button type="button" class="hd-mini-nav" data-hero-nav="1" aria-label="Next">›</button>
+                  <button type="button" class="hd-mini-nav" data-hero-nav="-1" aria-label="Vorheriger Held">‹</button>
+                  <button type="button" class="hd-mini-nav" data-hero-nav="1" aria-label="Nächster Held">›</button>
                 </div>
               </header>
 
@@ -13638,8 +13636,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       <button type="button" class="gm-dialog-close" data-gm-close="1" aria-label="${t('gm.details.close')}">✕</button>
                     </header>
 
-                    <button type="button" class="gm-side-nav left" data-gm-nav="-1" aria-label="Prev">‹</button>
-                    <button type="button" class="gm-side-nav right" data-gm-nav="1" aria-label="Next">›</button>
+                    <button type="button" class="gm-side-nav left" data-gm-nav="-1" aria-label="Vorheriges Teil">‹</button>
+                    <button type="button" class="gm-side-nav right" data-gm-nav="1" aria-label="Nächstes Teil">›</button>
 
                     <div class="gm-dialog-body">
                       <div class="gm-enhance-top-tile">
@@ -13890,8 +13888,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   ${
                     entries.length > 1
                       ? `
-                        <button type="button" class="gm-side-nav left" data-gm-nav="-1" aria-label="Prev">‹</button>
-                        <button type="button" class="gm-side-nav right" data-gm-nav="1" aria-label="Next">›</button>
+                        <button type="button" class="gm-side-nav left" data-gm-nav="-1" aria-label="Vorheriges Teil">‹</button>
+                        <button type="button" class="gm-side-nav right" data-gm-nav="1" aria-label="Nächstes Teil">›</button>
                       `
                       : ''
                   }
@@ -15527,7 +15525,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 <div class="inf-volcano-triage-copy">
                   <div class="inf-volcano-triage-title">Verletzte aus dem Vulkan-Kampf</div>
                   <div class="inf-volcano-triage-desc">
-                    <strong class="mono">${volcanoWaiting}</strong> ${volcanoWaiting === 1 ? 'Soldat wurde' : 'Soldaten wurden'} beim Gefecht an der Vulkan-Zitadelle verletzt und ${volcanoWaiting === 1 ? 'wartet' : 'warten'} auf Behandlung.
+                    ${volcanoWaiting === 1 ? '1 Soldat wurde beim Gefecht an der Vulkan-Zitadelle verletzt und wartet auf Behandlung.' : `${volcanoWaiting} Soldaten wurden beim Gefecht an der Vulkan-Zitadelle verletzt und warten auf Behandlung.`}
                   </div>
                 </div>
               </div>
@@ -18334,7 +18332,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <span class="wm-cap-lvl">${vIsBattle ? '⚔ KAMPF' : '🛡 SCHILD'}</span>
                   <span class="wm-cap-name">Vulkan-Zitadelle</span>
                 </div>
-                <span class="wm-cap-meta">${vRulerLabel} · ${vIsBattle ? `Endet ${vCountdown}` : `In ${vCountdown}`}</span>
+                <span class="wm-cap-meta">${vRulerLabel} · ${vIsBattle ? `Endet ${vCountdown}` : `Kampf in ${vCountdown}`}</span>
               </div>
             </button>
             <button
@@ -18552,7 +18550,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 data-wy="${b.wy.toFixed(2)}"
                 data-y-off="14"
                 style="--node-accent:#ef4444;"
-                aria-label="Boss ${b.target.targetName} ${b.target.level}"
+                aria-label="${b.target.targetName} (St. ${b.target.level})"
               >
                 <div class="wm-caption">
                   <div class="wm-cap-row">
@@ -19344,7 +19342,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         function heroNamesOf(ids) {
-          return (ids || []).map((id) => (HEROES_LIST.find((h) => h.id === id) || { name: id }).name.split(' ')[0]).join(', ');
+          return (ids || []).map((id) => getHeroShortName({ id })).join(', ');
         }
 
         /** Liste der Trupps eines Bauwerks mit Zurückrufen (eigener) und Ausweisen (R4/R5). */
@@ -19399,7 +19397,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               return `
                 <button class="hunt-hero-btn ${sel ? 'selected' : ''}" data-con-hero="${h.id}" ${isBusy ? 'disabled' : ''}>
                   <div style="display:flex; width:100%; justify-content:space-between; align-items:center; gap:4px;">
-                    <span style="font-size:11.5px; font-weight:700; color:var(--text-primary);">${h.name.split(' ')[0]}</span>
+                    <span style="font-size:11.5px; font-weight:700; color:var(--text-primary);">${getHeroShortName(h)}</span>
                     <span class="mono" style="font-size:10px; color:${isBusy ? '#f87171' : sel ? '#fbbf24' : 'var(--text-muted)'};">${isBusy ? 'Im Einsatz' : `KK ${fmtNum(getHeroPower(h, hSt))}`}</span>
                   </div>
                   <span style="font-size:10px; color:var(--text-secondary);">${h.role} · St. ${hSt.level}</span>
@@ -20502,7 +20500,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       return `
                         <button class="hunt-hero-btn ${sel ? 'selected' : ''}" data-volcano-toggle-hero="${h.id}" ${busy ? 'disabled' : ''}>
                           <div style="display:flex; width:100%; justify-content:space-between; align-items:center; gap:4px;">
-                            <span style="font-size:11.5px; font-weight:700; color:var(--text-primary);">${h.name.split(' ')[0]}</span>
+                            <span style="font-size:11.5px; font-weight:700; color:var(--text-primary);">${getHeroShortName(h)}</span>
                             <span class="mono" style="font-size:10px; color:${inVolcano ? '#4ade80' : busy ? '#f87171' : sel ? '#fbbf24' : 'var(--text-muted)'};">${inVolcano ? 'Im Vulkan' : busy ? 'Im Einsatz' : `KK ${fmtNum(pwr)}`}</span>
                           </div>
                           <span style="font-size:10px; color:var(--text-secondary);">St. ${hSt.level} · ${h.role}</span>
@@ -20554,7 +20552,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               ${(() => {
                 const draftHeroNames = volcanoDraft.heroIds.map((id) => {
                   const hd = HEROES_LIST.find((h) => h.id === id);
-                  return hd ? hd.name.split(' ')[0] : id;
+                  return hd ? getHeroShortName(hd) : id;
                 });
                 const combinedHeroIds =
                   isOwnSideInVolcano(v) && Array.isArray(v.garrisonHeroIds)
@@ -20843,7 +20841,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             return `
               <div class="hunt-slot-box ${hd ? 'filled' : ''}">
                 <div class="hunt-slot-role">${role}</div>
-                <div class="hunt-slot-name">${hd ? hd.name.split(' ')[0] : 'Leer'}</div>
+                <div class="hunt-slot-name">${hd ? getHeroShortName(hd) : 'Leer'}</div>
               </div>
             `;
           });
@@ -20866,7 +20864,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     return `
                       <button class="hunt-hero-btn ${sel ? 'selected' : ''}" data-hunt-toggle-hero="${h.id}" ${busy ? 'disabled' : ''}>
                         <div style="display:flex; width:100%; justify-content:space-between; align-items:center; gap:4px;">
-                          <span style="font-size:11.5px; font-weight:700; color:var(--text-primary);">${h.name.split(' ')[0]}</span>
+                          <span style="font-size:11.5px; font-weight:700; color:var(--text-primary);">${getHeroShortName(h)}</span>
                           <span class="mono" style="font-size:10px; color:${busy ? '#f87171' : sel ? '#fbbf24' : 'var(--text-muted)'};">${busy ? 'Im Einsatz' : `KK ${fmtNum(pwr)}`}</span>
                         </div>
                         <span style="font-size:10px; color:var(--text-secondary);">${h.role} · St. ${hSt.level}</span>
@@ -21162,7 +21160,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     return `
                       <button class="hunt-hero-btn ${sel ? 'selected' : ''}" data-gather-toggle-hero="${h.id}" ${busy ? 'disabled' : ''}>
                         <div style="display:flex; width:100%; justify-content:space-between; align-items:center; gap:4px;">
-                          <span style="font-size:11.5px; font-weight:700; color:var(--text-primary);">${h.name.split(' ')[0]}</span>
+                          <span style="font-size:11.5px; font-weight:700; color:var(--text-primary);">${getHeroShortName(h)}</span>
                           <span class="mono" style="font-size:10px; color:${busy ? '#f87171' : sel ? '#fbbf24' : 'var(--text-muted)'};">${busy ? 'Im Einsatz' : `KK ${fmtNum(pwr)}`}</span>
                         </div>
                         <span style="font-size:10px; color:var(--text-secondary);">${h.role} · St. ${hSt.level}</span>
@@ -21351,8 +21349,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const pct = Math.min(100, Math.max(0, ((now - march.startedAt) / total) * 100));
             const mRes = march.targetResource || info.resource;
             const mHeroNames = (march.heroes || [])
-              .map((hId) => HEROES_LIST.find((h) => h.id === hId)?.name.split(' ')[0])
-              .filter(Boolean);
+              .map((hId) => HEROES_LIST.find((h) => h.id === hId))
+              .filter(Boolean)
+              .map(getHeroShortName);
             const mSoldCnt = (march.troops?.slinger || 0) + (march.troops?.clubman || 0) + (march.troops?.dinorider || 0);
             const phaseLabel =
               march.phase === 'marching_out'
@@ -22405,7 +22404,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               const heroNames = (m.heroes || [])
                 .map((id) => {
                   const hd = HEROES_LIST.find((x) => x.id === id);
-                  return hd ? hd.name.split(' ')[0] : id;
+                  return hd ? getHeroShortName(hd) : id;
                 })
                 .join(', ');
               html += `
@@ -22471,7 +22470,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           html += `<div class="card-list">`;
           for (const b of filtered) {
             const lootParts = formatBattleLootSummary(b);
-            const heroNames = b.heroes.length ? b.heroes.map((h) => h.shortName).join(', ') : 'Nur Soldaten';
+            const heroNames = b.heroes.length ? b.heroes.map(getHeroShortName).join(', ') : 'Nur Soldaten';
             html += `
               <div class="battle-log-card ${b.read ? '' : 'is-unread'}">
                 <div class="battle-log-head">
@@ -22536,7 +22535,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   ${battle.victory ? t('battle.alertVictory', { target: `${battle.speciesName} St. ${battle.dinoLevel}` }, `Sieg gegen ${battle.speciesName}!`) : t('battle.alertDefeat', { target: `${battle.speciesName} St. ${battle.dinoLevel}` }, `Niederlage gegen ${battle.speciesName}`)}
                 </div>
                 <div class="battle-alert-sub">
-                  ${battle.heroes.map((h) => h.shortName).join(', ') || 'Jagdtrupp'} · ${battle.rounds.length} Runden
+                  ${battle.heroes.map(getHeroShortName).join(', ') || 'Jagdtrupp'} · ${battle.rounds.length} Runden
                 </div>
               </div>
             </div>
@@ -22623,7 +22622,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                           ? lootParts.map((p) => `<span class="battle-loot-entry">${p}</span>`).join('')
                           : `<span class="battle-loot-entry">${t('battle.lootTitle', undefined, 'Beute & Trophäen')}</span>`
                       }
-                      ${battle.newlyDiscovered ? `<span class="battle-loot-entry" style="border-color:rgba(251,191,36,0.55);color:#fde047;">★ Bestiary!</span>` : ''}
+                      ${battle.newlyDiscovered ? `<span class="battle-loot-entry" style="border-color:rgba(251,191,36,0.55);color:#fde047;">★ Neu im Bestiarium!</span>` : ''}
                     </div>
                   `
                   : `
@@ -22810,7 +22809,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     <div class="battle-hero-token" data-battle-hero-id="${h.id}" style="--hero-col:${h.color};">
                       <div class="battle-hero-icon">${getHeroRoleIconSVG(h.role, h.color)}</div>
                       <div class="battle-hero-label">
-                        <div class="battle-hero-name">${h.shortName}</div>
+                        <div class="battle-hero-name">${getHeroShortName(h)}</div>
                         <div class="battle-hero-role">${h.role} · Lv.${h.level}</div>
                       </div>
                     </div>
@@ -23555,7 +23554,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <span>${
                     vip.next
                       ? t('vip.pointsNeededNext', {
-                          pts: `<strong class="mono">${vip.pointsNeededForNext.toLocaleString('de-DE')} ${escapeHtmlMp(t('vip.pointsLabel'))}</strong>`,
+                          pts: vip.pointsNeededForNext.toLocaleString('de-DE'),
                           lv: vip.next.level,
                         })
                       : escapeHtmlMp(t('vip.maxLevelReachedText'))
@@ -23878,7 +23877,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <span>${
                     vip.next
                       ? t('vip.pointsNeededNext', {
-                          pts: `<strong class="mono">${vip.pointsNeededForNext.toLocaleString('de-DE')} ${escapeHtmlMp(t('vip.pointsLabel'))}</strong>`,
+                          pts: vip.pointsNeededForNext.toLocaleString('de-DE'),
                           lv: vip.next.level,
                         })
                       : escapeHtmlMp(t('vip.allPrivilegesUnlocked'))

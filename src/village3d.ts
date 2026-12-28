@@ -20,6 +20,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { getSettlementSkinById, normalizeSettlementSkinId } from './shared/settlementSkins';
 import { createPaintedEffects, showPaintedColors, skinEffects } from './paintedEffects';
 import { registerPerfRenderer } from './perfOverlay';
+import { getBuildingEpicTierDisplayMeta } from './shared/i18nBuildingsAndUnits';
 
 export type BuildingId =
   | 'bonfire'
@@ -3417,14 +3418,6 @@ class Village3DController implements Village3DAPI {
     }
 
     const EPIC_ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
-    const EPIC_TITLES = [
-      'Urzeit-Bau',
-      'Bronze-Ausbau',
-      'Obsidian-Bastion',
-      'Glutrunen-Heiligtum',
-      'Ahnen-Monument',
-      'Titanen-Zitadelle'
-    ];
 
     // Visual Evolution Logic: Check building level and swap the 3D model for a more epic variant at multiples of 5 (Lv 5, 10, 15, 20, 25)
     for (const b of snapshot.buildings) {
@@ -3520,7 +3513,7 @@ class Village3DController implements Village3DAPI {
       }
       btn.setAttribute(
         'aria-label',
-        unlockHint ? `${b.name} (${unlockHint})` : `${b.name}, Stufe ${b.level} (${EPIC_TITLES[epicTier]})`
+        unlockHint ? `${b.name} (${unlockHint})` : `${b.name}, Stufe ${b.level} (${getBuildingEpicTierDisplayMeta(epicTier).title})`
       );
 
       const lockBadge = b.isLocked
@@ -3529,7 +3522,7 @@ class Village3DController implements Village3DAPI {
 
       const epicBadge =
         epicTier > 0
-          ? `<span class="b-epic-badge tier-${epicTier}" title="${EPIC_TITLES[epicTier]} (ab Stufe ${epicTier * 5})">★${EPIC_ROMAN[epicTier]}</span>`
+          ? `<span class="b-epic-badge tier-${epicTier}" title="${getBuildingEpicTierDisplayMeta(epicTier).title} (ab Stufe ${epicTier * 5})">★${EPIC_ROMAN[epicTier]}</span>`
           : '';
 
       const progBar =

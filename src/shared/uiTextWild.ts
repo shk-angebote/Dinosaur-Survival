@@ -218,6 +218,40 @@ Ausrüstungskiste|Gear chest|Ekipman sandığı|Coffre d’équipement|Skrzynia 
 Level {num} · {name}|Level {num} · {name}|Seviye {num} · {name}|Niveau {num} · {name}|Poziom {num} · {name}|Niveau {num} · {name}|{num}레벨 · {name}|{num}级 · {name}
 St.{num}|Lv.{num}|Sv.{num}|Niv.{num}|Poz.{num}|Nv.{num}|Lv.{num}|{num}级
 Mit einem {name}-Helden im Trupp gibt es einen Konter-Bonus. Soldaten gehen in der Erkundung nicht verloren. Helden und Soldaten auf Märschen sind nicht verfügbar.|A {name} hero in the squad gives a counter bonus. Soldiers are not lost while exploring. Heroes and soldiers on marches are unavailable.|Ekipte {name} kahramanı karşı bonusu verir. Askerler keşifte kaybolmaz. Yürüyüştekiler kullanılamaz.|Un héros {name} donne un bonus de contre. Les soldats ne sont pas perdus en exploration. Les unités en marche sont indisponibles.|Bohater typu {name} daje premię kontry. Żołnierze nie giną w zwiadzie. Oddziały w marszu są niedostępne.|Een {name}-held geeft een counterbonus. Soldaten gaan niet verloren bij verkennen. Wie op mars is, is niet beschikbaar.|{name} 영웅이 있으면 상성 보너스를 받습니다. 병사는 탐험에서 잃지 않습니다. 행군 중인 영웅·병사는 쓸 수 없습니다.|队伍中有{name}英雄可获得克制加成。士兵在探索中不会损失。行军中的英雄和士兵不可用。
+Aschetal|Ash Valley|Kül Vadisi|Vallée de Cendres|Dolina Popiołu|Asvallei|재의 골짜기|灰烬谷
+Basaltpfad|Basalt Path|Bazalt Yolu|Sentier de Basalte|Bazaltowa Ścieżka|Basaltpad|현무암 길|玄武岩小径
+Schwefelsumpf|Sulphur Marsh|Kükürt Bataklığı|Marais de Soufre|Siarkowe Bagno|Zwavelmoeras|유황 늪|硫磺沼泽
+Knochenfeld|Bone Field|Kemik Sahası|Champ d’Os|Pole Kości|Bottenveld|뼈 벌판|骨场
+Obsidianklippen|Obsidian Cliffs|Obsidyen Kayalıkları|Falaises d’Obsidienne|Obsydianowe Klify|Obsidiaankliffen|흑요석 절벽|黑曜石悬崖
+Geysir-Ebene|Geyser Plain|Gayzer Ovası|Plaine des Geysers|Równina Gejzerów|Geiservlakte|간헐천 평원|间歇泉平原
+Lavadelta|Lava Delta|Lav Deltası|Delta de Lave|Delta Lawy|Lavadelta|용암 삼각주|熔岩三角洲
+Nebelwald|Mist Forest|Sis Ormanı|Forêt de Brume|Mglisty Las|Nevelwoud|안개 숲|迷雾森林
+Magma-Schlucht|Magma Gorge|Magma Geçidi|Gorge de Magma|Wąwóz Magmy|Magmakloof|마그마 협곡|岩浆峡谷
+Klauengrat|Claw Ridge|Pençe Sırtı|Crête des Griffes|Grzbiet Pazurów|Klauwkam|발톱 능선|利爪山脊
+Donnerhochland|Thunder Highlands|Gök Gürültüsü Yaylası|Hautes Terres du Tonnerre|Grzmiące Wyżyny|Donderhoogland|천둥 고원|雷鸣高地
+Calderarand|Caldera Rim|Kaldera Kenarı|Bord de la Caldeira|Krawędź Kaldery|Calderarand|칼데라 가장자리|火山口边缘
+Zu schwach|Too weak|Çok zayıf|Trop faible|Za słabo|Te zwak|너무 약함|太弱
+Konter-Bonus +{num}% – ein Held passt zum Gegner. Soldaten gehen in der Erkundung nicht verloren. Helden und Soldaten auf Märschen sind nicht verfügbar.|Counter bonus +{num}% – one hero matches the enemy. Soldiers are not lost while exploring. Heroes and soldiers on marches are unavailable.|Karşı bonusu +%{num} – bir kahraman düşmana uygun. Keşifte asker kaybedilmez. Yürüyüşteki kahraman ve askerler kullanılamaz.|Bonus de contre +{num} % – un héros est adapté. Aucun soldat n’est perdu en exploration. Les héros et soldats en marche ne sont pas disponibles.|Premia kontry +{num}% – bohater pasuje do wroga. W eksploracji nie traci się żołnierzy. Bohaterowie i żołnierze w marszu są niedostępni.|Counterbonus +{num}% – een held past bij de vijand. Bij verkenning verlies je geen soldaten. Helden en soldaten op mars zijn niet beschikbaar.|상성 보너스 +{num}% – 영웅 한 명이 적에게 유리합니다. 탐험에서는 병사를 잃지 않습니다. 행군 중인 영웅과 병사는 사용할 수 없습니다.|克制加成+{num}%——有一名英雄克制敌人。探索中不会损失士兵。行军中的英雄和士兵不可用。
+St. {num}–{num2}|Lv. {num}–{num2}|Sv. {num}–{num2}|Niv. {num}–{num2}|Poz. {num}–{num2}|Nv. {num}–{num2}|Lv.{num}–{num2}|{num}–{num2}级
+KK {num}–{num2}|CP {num}–{num2}|SG {num}–{num2}|PC {num}–{num2}|SB {num}–{num2}|GK {num}–{num2}|전투력 {num}–{num2}|战力 {num}–{num2}
+vor {num}s|{num}s ago|{num} sn önce|il y a {num} s|{num} s temu|{num} s geleden|{num}초 전|{num}秒前
+vor {num}m|{num} min ago|{num} dk önce|il y a {num} min|{num} min temu|{num} min geleden|{num}분 전|{num}分钟前
+vor {num} Std.|{num} h ago|{num} sa önce|il y a {num} h|{num} godz. temu|{num} u geleden|{num}시간 전|{num}小时前
+vor {num} Tg.|{num} d ago|{num} gün önce|il y a {num} j|{num} dni temu|{num} d geleden|{num}일 전|{num}天前
+{num} Soldaten (0 Verluste)|{num} soldiers (0 losses)|{num} asker (0 kayıp)|{num} soldats (0 perte)|żołnierze: {num} (0 strat)|{num} soldaten (0 verliezen)|병사 {num} (손실 0)|士兵{num}（损失0）
+{num} Soldaten (−{num2})|{num} soldiers (−{num2})|{num} asker (−{num2})|{num} soldats (−{num2})|żołnierze: {num} (−{num2})|{num} soldaten (−{num2})|병사 {num} (−{num2})|士兵{num}（−{num2}）
++{num} {name}|+{num} {name}|+{num} {name}|+{num} {name}|+{num} {name}|+{num} {name}|+{num} {name}|+{num} {name}
+Macht {num} vs {num2}|Power {num} vs {num2}|Güç {num} - {num2}|Puissance {num} vs {num2}|Moc {num} vs {num2}|Kracht {num} vs {num2}|전투력 {num} vs {num2}|战力{num}对{num2}
+−{num} GEBLOCKT|−{num} BLOCKED|−{num} ENGELLENDİ|−{num} BLOQUÉ|−{num} ZABLOKOWANE|−{num} GEBLOKT|−{num} 방어|−{num} 格挡
+−{num} KRIT!|−{num} CRIT!|−{num} KRİTİK!|−{num} CRITIQUE !|−{num} KRYTYK!|−{num} KRITIEK!|−{num} 치명타!|−{num} 暴击！
+BLOCK −{num}|BLOCK −{num}|ENGEL −{num}|BLOCAGE −{num}|BLOK −{num}|BLOK −{num}|방어 −{num}|格挡−{num}
+Runde {num} / {num2}|Round {num} / {num2}|Tur {num} / {num2}|Tour {num} / {num2}|Runda {num} / {num2}|Ronde {num} / {num2}|{num} / {num2} 라운드|第{num} / {num2}回合
+R{num} · {name} ({skill})|R{num} · {name} ({skill})|T{num} · {name} ({skill})|T{num} · {name} ({skill})|R{num} · {name} ({skill})|R{num} · {name} ({skill})|{num}R · {name} ({skill})|R{num} · {name}（{skill}）
+Urzeit-Angriff|Primal attack|İlkel saldırı|Attaque primitive|Pradawny atak|Oeraanval|원시의 공격|远古攻击
+{name} greift mit „{name2}“ an ({num} Schaden). {name3} fängt den Stoß ab!|{name} attacks with “{name2}” ({num} damage). {name3} blocks the blow!|{name} “{name2}” ile saldırıyor ({num} hasar). {name3} darbeyi karşıladı!|{name} attaque avec « {name2} » ({num} dégâts). {name3} encaisse le coup !|{name} atakuje „{name2}” ({num} obrażeń). {name3} przyjmuje cios!|{name} valt aan met “{name2}” ({num} schade). {name3} vangt de klap op!|{name}의 “{name2}” 공격 (피해 {num}). {name3}이(가) 공격을 막아냄!|{name}使用“{name2}”攻击（{num}伤害）。{name3}挡下了攻击！
+{name} trifft mit „{name2}“ für {num} Schaden. (Konter-Bonus!)|{name} hits with “{name2}” for {num} damage. (counter bonus!)|{name} “{name2}” ile {num} hasar verdi. (karşı bonusu!)|{name} touche avec « {name2} » : {num} dégâts. (bonus de contre !)|{name} trafia „{name2}” za {num} obrażeń. (premia kontry!)|{name} raakt met “{name2}” voor {num} schade. (counterbonus!)|{name}의 “{name2}” 공격, 피해 {num}. (상성 보너스!)|{name}以“{name2}”造成{num}伤害。（克制加成！）
+{name} trifft mit „{name2}“ für {num} Schaden — Kritischer Treffer! (Konter-Bonus!)|{name} hits with “{name2}” for {num} damage — critical hit! (counter bonus!)|{name} “{name2}” ile {num} hasar verdi — kritik vuruş! (karşı bonusu!)|{name} touche avec « {name2} » : {num} dégâts — coup critique ! (bonus de contre !)|{name} trafia „{name2}” za {num} obrażeń — trafienie krytyczne! (premia kontry!)|{name} raakt met “{name2}” voor {num} schade — voltreffer! (counterbonus!)|{name}의 “{name2}” 공격, 피해 {num} — 치명타! (상성 보너스!)|{name}以“{name2}”造成{num}伤害——暴击！（克制加成！）
+{name} setzt „{name2}“ ein und bezwingt {name3} mit {num} Schaden! (Konter-Bonus!)|{name} uses “{name2}” and brings down {name3} with {num} damage! (counter bonus!)|{name} “{name2}” kullanıp {name3} hedefini {num} hasarla yendi! (karşı bonusu!)|{name} utilise « {name2} » et terrasse {name3} avec {num} dégâts ! (bonus de contre !)|{name} używa „{name2}” i powala: {name3} za {num} obrażeń! (premia kontry!)|{name} gebruikt “{name2}” en velt {name3} met {num} schade! (counterbonus!)|{name}이(가) “{name2}”(으)로 피해 {num}을 입혀 {name3}을(를) 쓰러뜨림! (상성 보너스!)|{name}使用“{name2}”，以{num}伤害击败{name3}！（克制加成！）
 `;
 
 export const WILD_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

@@ -21,7 +21,7 @@ Sammelzeit: ~{time}|Gathering time: ~{time}|Toplama süresi: ~{time}|Récolte : 
 Empfohlene Stufe der Einheiten|Recommended unit level|Önerilen birlik seviyesi|Niveau d’unités conseillé|Zalecany poziom jednostek|Aanbevolen eenheidsniveau|권장 병사 등급|建议单位等级
 Empf. ab {num} Einheiten · KK {num2}|Rec. {num}+ units · power {num2}|Öneri: {num}+ birlik · güç {num2}|Conseillé : {num}+ unités · PC {num2}|Zalecane: {num}+ jedn. · moc {num2}|Advies: {num}+ eenheden · kracht {num2}|권장 {num}명 이상 · 전투력 {num2}|建议{num}单位以上 · 战力{num2}
 Deine Einheiten:|Your units:|Birliklerin:|Tes unités :|Twoje jednostki:|Jouw eenheden:|보유 병사:|你的单位：
-bis St. {num} (Kat. {num2})|up to Lv. {num} (cat. {num2})|Sv. {num}’e kadar (kat. {num2})|jusqu’au niv. {num} (cat. {num2})|do poz. {num} (kat. {num2})|tot nv. {num} (cat. {num2})|Lv.{num}까지 (등급 {num2})|至{num}级（{num2}阶）
+bis St. {num} (Kat. {roman})|up to Lv. {num} (cat. {roman})|Sv. {num}’e kadar (kat. {roman})|jusqu’au niv. {num} (cat. {roman})|do poz. {num} (kat. {roman})|tot nv. {num} (cat. {roman})|Lv.{num}까지 (등급 {roman})|至{num}级（{roman}阶）
 Infofenster schließen|Close info window|Bilgi penceresini kapat|Fermer la fenêtre|Zamknij okno|Infovenster sluiten|정보 창 닫기|关闭信息窗
 +{num} Bonus (+{num2}%)|+{num} bonus (+{num2}%)|+{num} bonus (+%{num2})|+{num} de bonus (+{num2} %)|+{num} premii (+{num2}%)|+{num} bonus (+{num2}%)|+{num} 보너스 (+{num2}%)|+{num}加成（+{num2}%）
 Zuschlag durch Soldaten ab Stufe {num} und Helden-Fähigkeiten|Bonus from level {num}+ soldiers and hero skills|Seviye {num}+ askerler ve kahraman yetenekleri bonusu|Bonus : soldats niveau {num}+ et compétences de héros|Premia za żołnierzy od poziomu {num} i umiejętności bohaterów|Bonus door soldaten vanaf niveau {num} en heldenvaardigheden|{num}등급 이상 병사 및 영웅 기술 보너스|{num}级以上士兵与英雄技能加成
@@ -161,7 +161,7 @@ Schicke bis zu {num} Helden + Soldaten hinein, um den Spieler anzugreifen — bi
 Deine PvP-KK:|Your PvP power:|PvP gücün:|Ta puissance PvP :|Twoja moc PvP:|Jouw PvP-kracht:|내 PvP 전투력:|你的PvP战力：
 Wildnis-Aufklärung vor Angriff|Wilderness scouting before attack|Saldırı öncesi keşif|Repérage avant l’attaque|Rozpoznanie przed atakiem|Verkenning voor de aanval|공격 전 정찰|进攻前野外侦察
 Vorrat: {num} / {num2} {name} · Max. Traglast {num3}|Supply: {num} / {num2} {name} · max carry {num3}|Stok: {num} / {num2} {name} · azami yük {num3}|Réserve : {num} / {num2} {name} · charge max {num3}|Zapas: {num} / {num2} {name} · maks. udźwig {num3}|Voorraad: {num} / {num2} {name} · max. draaglast {num3}|매장량: {num} / {num2} {name} · 최대 적재 {num3}|储量：{num} / {num2} {name} · 最大负重{num3}
-Empf.: ab {num} Einheiten (KK {num2}) · Dein Stand: St. {num3} (Kat. {num4}, {num5}× St.{num6}+)|Rec.: {num}+ units (power {num2}) · yours: Lv. {num3} (cat. {num4}, {num5}× Lv.{num6}+)|Öneri: {num}+ birlik (güç {num2}) · sende: Sv. {num3} (kat. {num4}, {num5}× Sv.{num6}+)|Conseillé : {num}+ unités (PC {num2}) · toi : niv. {num3} (cat. {num4}, {num5}× niv.{num6}+)|Zalecane: {num}+ jedn. (moc {num2}) · masz: poz. {num3} (kat. {num4}, {num5}× poz.{num6}+)|Advies: {num}+ eenheden (kracht {num2}) · jij: nv. {num3} (cat. {num4}, {num5}× nv.{num6}+)|권장: {num}명 이상 (전투력 {num2}) · 현재: Lv.{num3} (등급 {num4}, Lv.{num6}+ {num5}명)|建议：{num}单位以上（战力{num2}）· 你：{num3}级（{num4}阶，{num6}级以上{num5}名）
+Empf.: ab {num} Einheiten (KK {num2}) · Dein Stand: St. {num3} (Kat. {roman}, {num5}× St.{num6}+)|Rec.: {num}+ units (power {num2}) · yours: Lv. {num3} (cat. {roman}, {num5}× Lv.{num6}+)|Öneri: {num}+ birlik (güç {num2}) · sende: Sv. {num3} (kat. {roman}, {num5}× Sv.{num6}+)|Conseillé : {num}+ unités (PC {num2}) · toi : niv. {num3} (cat. {roman}, {num5}× niv.{num6}+)|Zalecane: {num}+ jedn. (moc {num2}) · masz: poz. {num3} (kat. {roman}, {num5}× poz.{num6}+)|Advies: {num}+ eenheden (kracht {num2}) · jij: nv. {num3} (cat. {roman}, {num5}× nv.{num6}+)|권장: {num}명 이상 (전투력 {num2}) · 현재: Lv.{num3} (등급 {roman}, Lv.{num6}+ {num5}명)|建议：{num}单位以上（战力{num2}）· 你：{num3}级（{roman}阶，{num6}级以上{num5}名）
 Verbleibender Vorrat|Remaining supply|Kalan stok|Réserve restante|Pozostały zapas|Resterende voorraad|남은 매장량|剩余储量
 Traglast / Beute|Carry / loot|Yük / ganimet|Charge / butin|Udźwig / łup|Draaglast / buit|적재 / 전리품|负重/战利品
 {num} {name} (Max {num2})|{num} {name} (max {num2})|{num} {name} (en çok {num2})|{num} {name} (max {num2})|{num} {name} (maks. {num2})|{num} {name} (max {num2})|{num} {name} (최대 {num2})|{num}{name}（上限{num2}）
@@ -236,6 +236,31 @@ Trupp vom Glutbrocken zurück|Squad back from the ember rock|Ekip kor kayasında
 (Nahkampf)|(Melee)|(Yakın dövüş)|(Mêlée)|(Walka wręcz)|(Nabij)|(근접)|（近战）
 (Fernkampf)|(Ranged)|(Uzak dövüş)|(Distance)|(Dystans)|(Afstand)|(원거리)|（远程）
 (Tank)|(Tank)|(Tank)|(Tank)|(Tank)|(Tank)|(탱커)|（坦克）
+KAMPF|BATTLE|SAVAŞ|COMBAT|WALKA|STRIJD|전투|交战
+SCHILD|SHIELD|KALKAN|BOUCLIER|TARCZA|SCHILD|보호막|护盾
+Kampf in {time}|Battle in {time}|Savaşa {time}|Combat dans {time}|Walka za {time}|Gevecht over {time}|{time} 후 전투|{time}后开战
+Unbesetzt – keine Boni|Unclaimed – no bonuses|Boş – bonus yok|Inoccupé – aucun bonus|Niezajęte – brak premii|Onbezet – geen bonussen|미점령 – 보너스 없음|无人占领——无加成
+Koordinaten|Coordinates|Koordinatlar|Coordonnées|Współrzędne|Coördinaten|좌표|坐标
+Status|Status|Durum|État|Stan|Status|상태|状态
+St. {num} empfohlen|Lv. {num} recommended|Sv. {num} önerilir|Niv. {num} conseillé|Zalecany poz. {num}|Nv. {num} aanbevolen|Lv.{num} 권장|建议{num}级
+{name} (St. {num})|{name} (Lv. {num})|{name} (Sv. {num})|{name} (niv. {num})|{name} (poz. {num})|{name} (nv. {num})|{name} (Lv.{num})|{name}（{num}级）
+Sammelt {name} ({squad})|Gathering {name} ({squad})|{name} topluyor ({squad})|Récolte : {name} ({squad})|Zbiera: {name} ({squad})|Verzamelt {name} ({squad})|{name} 채집 중 ({squad})|采集{name}中（{squad}）
+Angriff: {name} [{num}, {num2}]|Attack: {name} [{num}, {num2}]|Saldırı: {name} [{num}, {num2}]|Attaque : {name} [{num}, {num2}]|Atak: {name} [{num}, {num2}]|Aanval: {name} [{num}, {num2}]|공격: {name} [{num}, {num2}]|进攻：{name} [{num}, {num2}]
+Spähtrupp: {name} [{num}, {num2}]|Scouts: {name} [{num}, {num2}]|Gözcüler: {name} [{num}, {num2}]|Éclaireurs : {name} [{num}, {num2}]|Zwiadowcy: {name} [{num}, {num2}]|Verkenners: {name} [{num}, {num2}]|정찰대: {name} [{num}, {num2}]|侦察队：{name} [{num}, {num2}]
+NEST|NEST|YUVA|NID|GNIAZDO|NEST|둥지|巢穴
+TOTEM|TOTEM|TOTEM|TOTEM|TOTEM|TOTEM|토템|图腾
+Bau fehlgeschlagen.|Building failed.|İnşaat başarısız.|Échec de la construction.|Budowa nieudana.|Bouwen mislukt.|건설에 실패했습니다.|建造失败。
+{num}×{num2} Kern|{num}×{num2} core|{num}×{num2} çekirdek|cœur {num}×{num2}|rdzeń {num}×{num2}|kern {num}×{num2}|{num}×{num2} 중심부|{num}×{num2}核心区
+Allianz-Bauwerk|Alliance structure|İttifak yapısı|Construction d’alliance|Budowla sojuszu|Alliantiebouwwerk|연맹 건축물|联盟建筑
+{num}×{num2} Gebietsfeld|{num}×{num2} territory|{num}×{num2} bölge|territoire {num}×{num2}|teren {num}×{num2}|gebied {num}×{num2}|{num}×{num2} 영토|{num}×{num2}领地
+Bauwerk|Structure|Yapı|Construction|Budowla|Bouwwerk|건축물|建筑
+Soldaten|Soldiers|Askerler|Soldats|Żołnierze|Soldaten|병사|士兵
+Keine Helden freigeschaltet.|No heroes unlocked.|Açılmış kahraman yok.|Aucun héros débloqué.|Brak odblokowanych bohaterów.|Geen helden ontgrendeld.|해금한 영웅이 없습니다.|尚未解锁英雄。
+VIP +{num}% Tempo|VIP +{num}% speed|VIP +%{num} hız|VIP +{num} % de vitesse|VIP +{num}% tempa|VIP +{num}% tempo|VIP 속도 +{num}%|VIP速度+{num}%
+PvE-Malerei|PvE hunt paint|PvE av boyası|Peinture de chasse JcE|Barwy łowieckie PvE|PvE-jachtverf|PvE 사냥 문양|PvE狩猎彩绘
+PvP-Malerei|PvP war paint|PvP savaş boyası|Peinture de guerre JcJ|Barwy wojenne PvP|PvP-oorlogsverf|PvP 전쟁 문양|PvP战争彩绘
++{num} {name} (+{num2} Bonus)|+{num} {name} (+{num2} bonus)|+{num} {name} (+{num2} bonus)|+{num} {name} (+{num2} de bonus)|+{num} {name} (+{num2} premii)|+{num} {name} (+{num2} bonus)|+{num} {name} (보너스 +{num2})|+{num} {name}（加成+{num2}）
+Sammelt {name}|Gathering {name}|{name} topluyor|Récolte : {name}|Zbiera: {name}|Verzamelt {name}|{name} 채집 중|采集{name}中
 `;
 
 export const WORLD_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

@@ -221,6 +221,21 @@ Die Säbelzahnreiterin schließt sich dir an: 10 eigene Splitter schalten sie fr
 Eigene Splitter für Kayas Sterne|Her own shards for Kaya's stars|Kaya'nın yıldızları için kendi parçaları|Éclats propres pour les étoiles de Kaya|Własne odłamki na gwiazdki Kai|Eigen scherven voor Kaya's sterren|카야의 별을 위한 전용 조각|用于提升卡娅星级的专属碎片
 Kayas Splitter (groß)|Kaya's shards (large)|Kaya'nın parçaları (büyük)|Éclats de Kaya (grand)|Odłamki Kai (duże)|Kaya's scherven (groot)|카야의 조각 (대)|卡娅的碎片（大）
 Nur im Shop|Shop only|Yalnızca mağaza|Boutique uniquement|Tylko w sklepie|Alleen in de winkel|상점 전용|仅限商店
+Vorheriger Reiter|Previous tab|Önceki sekme|Onglet précédent|Poprzednia zakładka|Vorige tab|이전 탭|上一页签
+Vorheriger Held|Previous hero|Önceki kahraman|Héros précédent|Poprzedni bohater|Vorige held|이전 영웅|上一位英雄
+Nächster Held|Next hero|Sonraki kahraman|Héros suivant|Następny bohater|Volgende held|다음 영웅|下一位英雄
+Vorheriges Teil|Previous item|Önceki parça|Pièce précédente|Poprzedni element|Vorige stuk|이전 장비|上一件装备
+Nächstes Teil|Next item|Sonraki parça|Pièce suivante|Następny element|Volgende stuk|다음 장비|下一件装备
+Bessere Ausrüstung vorhanden|Better gear available|Daha iyi ekipman var|Meilleur équipement disponible|Dostępny lepszy ekwipunek|Betere uitrusting beschikbaar|더 좋은 장비가 있음|有更好的装备
+Filter zurücksetzen|Reset filters|Filtreleri sıfırla|Réinitialiser les filtres|Wyczyść filtry|Filters wissen|필터 초기화|重置筛选
+Zurücksetzen|Reset|Sıfırla|Réinitialiser|Wyczyść|Wissen|초기화|重置
+Feuerringe|Fire Rings|Ateş Halkaları|Anneaux de feu|Pierścienie ognia|Vuurringen|불꽃 고리|火环
+Profil-Bereiche|Profile sections|Profil bölümleri|Sections du profil|Sekcje profilu|Profielonderdelen|프로필 항목|个人资料分区
+Skin-Kategorien|Skin categories|Görünüm kategorileri|Catégories d’apparences|Kategorie wyglądów|Skincategorieën|외형 분류|外观分类
+Zu {name} springen|Go to {name}|Şuraya git: {name}|Aller à : {name}|Przejdź do: {name}|Ga naar {name}|{name}(으)로 이동|前往{name}
+Neu laden|Reload|Yeniden yükle|Recharger|Wczytaj ponownie|Opnieuw laden|새로 고침|重新加载
+Lager-Ansicht neu laden|Reload the camp view|Kamp görünümünü yeniden yükle|Recharger la vue du camp|Wczytaj ponownie widok obozu|Kampweergave opnieuw laden|거점 화면 새로 고침|重新加载营地画面
+Reset {time}|Reset {time}|Sıfırlama {time}|Réinit. {time}|Reset {time}|Reset {time}|초기화 {time}|重置 {time}
 `;
 
 export const MISC_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

@@ -254,6 +254,31 @@ Aufwerten erst ab Kaserne Stufe {num}.|Promoting needs barracks level {num}.|Yü
 Dieser Name ist reserviert.|This name is reserved.|Bu ad ayrılmıştır.|Ce nom est réservé.|Ta nazwa jest zarezerwowana.|Deze naam is gereserveerd.|이 이름은 예약되어 있습니다.|此名称已被保留。
 Die Obergrenze für Test-Bots ist erreicht.|The limit for test bots has been reached.|Test botları için üst sınıra ulaşıldı.|La limite de bots de test est atteinte.|Osiągnięto limit botów testowych.|De limiet voor testbots is bereikt.|테스트 봇의 상한에 도달했습니다.|测试机器人数量已达上限。
 ☄️ Glutregen! {num} Glutbrocken liegen {num2} Minuten lang auf der Weltkarte. Jeder darf bis zu {n} holen.|☄️ Ember rain! {num} ember rocks lie on the world map for {num2} minutes. Everyone may claim up to {n}.|☄️ Kor yağmuru! {num} kor kayası {num2} dakika boyunca dünya haritasında. Herkes en fazla {n} tane alabilir.|☄️ Pluie de braises ! {num} blocs de braise restent {num2} minutes sur la carte du monde. Chacun peut en prendre jusqu’à {n}.|☄️ Deszcz żaru! Bryły żaru ({num}) leżą przez {num2} minut na mapie świata. Każdy może zdobyć do {n}.|☄️ Gloedregen! {num} gloedblokken liggen {num2} minuten lang op de wereldkaart. Iedereen mag er tot {n} halen.|☄️ 불씨 비! 불씨 바위 {num}개가 {num2}분 동안 월드맵에 있습니다. 한 사람당 최대 {n}개까지 가져올 수 있습니다.|☄️ 余烬雨！{num}块余烬巨石将在世界地图上停留{num2}分钟。每人最多可领取{n}块。
+Bereits auf Stufe {num}.|Already at level {num}.|Zaten {num}. seviyede.|Déjà au niveau {num}.|Już na poziomie {num}.|Al op niveau {num}.|이미 {num}레벨입니다.|已经是{num}级。
+Erfordert Späher-Posten Stufe {num}.|Requires Scout Post level {num}.|Gözcü Karakolu seviye {num} gerekli.|Nécessite le poste d’éclaireurs de niveau {num}.|Wymaga posterunku zwiadu na poziomie {num}.|Vereist verkennerspost niveau {num}.|정찰 초소 {num}레벨이 필요합니다.|需要{num}级侦察哨。
+Öffnen erst ab Signalfeuer Stufe {num}.|Can only be opened from signal fire level {num}.|Ancak işaret ateşi {num}. seviyeden itibaren açılır.|Ouverture possible à partir du feu de signal de niveau {num}.|Otwarcie możliwe od {num}. poziomu ogniska.|Openen kan pas vanaf signaalvuur niveau {num}.|봉화대 {num}레벨부터 열 수 있습니다.|烽火台达到{num}级后才能打开。
+Maximale Stufe ({num}) bereits erreicht.|Maximum level ({num}) already reached.|En yüksek seviyeye ({num}) zaten ulaşıldı.|Niveau maximal ({num}) déjà atteint.|Maksymalny poziom ({num}) już osiągnięty.|Maximaal niveau ({num}) al bereikt.|이미 최대 레벨({num})입니다.|已达最高等级（{num}）。
+Signalfeuer muss mindestens Stufe {num} erreichen.|The signal fire must be at least level {num}.|İşaret ateşi en az {num}. seviyede olmalı.|Le feu de signal doit être au moins au niveau {num}.|Ognisko musi mieć co najmniej poziom {num}.|Het signaalvuur moet minstens niveau {num} zijn.|봉화대가 {num}레벨 이상이어야 합니다.|烽火台至少需要{num}级。
+Bereits erforscht.|Already researched.|Zaten araştırıldı.|Déjà recherché.|Już zbadano.|Al onderzocht.|이미 연구했습니다.|已研究完成。
+Werkstatt-Stufe zu niedrig.|Workshop level too low.|Atölye seviyesi çok düşük.|Niveau de l’atelier trop bas.|Zbyt niski poziom warsztatu.|Niveau van de werkplaats te laag.|작업장 레벨이 너무 낮습니다.|工坊等级过低。
+Zu nah an einem eigenen Bauwerk (mind. {num} Kacheln Abstand).|Too close to one of your own structures (at least {num} tiles apart).|Kendi yapılarınızdan birine çok yakın (en az {num} karo).|Trop proche d’une de vos constructions (au moins {num} cases d’écart).|Zbyt blisko własnej budowli (co najmniej {num} pola odstępu).|Te dicht bij een eigen bouwwerk (minstens {num} tegels afstand).|우리 건축물과 너무 가깝습니다 (최소 {num}칸 거리).|离自己的建筑太近（至少相隔{num}格）。
+Sammelphase abgelaufen.|The gathering phase is over.|Toplanma süresi doldu.|La phase de rassemblement est terminée.|Faza zbiórki się skończyła.|De verzamelfase is voorbij.|집결 시간이 끝났습니다.|集结阶段已结束。
+Rally abgelehnt.|Rally rejected.|Akın reddedildi.|Ralliement refusé.|Zbiórka odrzucona.|Rally geweigerd.|랠리가 거부되었습니다.|集结被拒绝。
+Stammes-Garde|Tribal guard|Kabile muhafızları|Garde de la tribu|Straż plemienna|Stamgarde|부족 근위대|部落卫队
+Stammesmitglied|Tribe member|Kabile üyesi|Membre de la tribu|Członek plemienia|Stamlid|부족원|部落成员
+Urzeit-Stamm|Primal tribe|İlkel kabile|Tribu primitive|Pradawne plemię|Oerstam|원시 부족|远古部落
+Sammelbericht|Gathering report|Toplama raporu|Rapport de récolte|Raport ze zbierania|Verzamelrapport|채집 보고서|采集报告
+Sammeltrupp|Gathering squad|Toplama ekibi|Troupe de récolte|Oddział zbieraczy|Verzamelgroep|채집대|采集队
+Allianzbericht|Alliance report|İttifak raporu|Rapport d’alliance|Raport sojuszu|Alliantierapport|연맹 보고서|联盟报告
+Eventbelohnung|Event reward|Etkinlik ödülü|Récompense d’événement|Nagroda za wydarzenie|Evenementbeloning|이벤트 보상|活动奖励
+Caldera-Chronik|Caldera Chronicle|Kaldera Günlüğü|Chronique de la caldeira|Kronika kaldery|Caldera-kroniek|칼데라 연대기|火山口编年史
+Systembrief|System letter|Sistem iletisi|Message système|Wiadomość systemowa|Systeembericht|시스템 편지|系统信件
+Errichte zuerst das Große Signalfeuer auf Stufe {num}.|Build the Great Signal Bonfire to level {num} first.|Önce Büyük İşaret Ateşi’ni {num}. seviyeye getir.|Construis d’abord le Grand Feu de signal de niveau {num}.|Najpierw zbuduj Wielkie Ognisko Sygnałowe na poziomie {num}.|Bouw eerst het Groot Signaalvuur op niveau {num}.|먼저 거대 봉화대를 {num}레벨로 지으세요.|请先将巨型烽火台建至{num}级。
+Unbekannter Soldatentyp.|Unknown soldier type.|Bilinmeyen asker türü.|Type de soldat inconnu.|Nieznany typ żołnierza.|Onbekend soldaattype.|알 수 없는 병종입니다.|未知的兵种。
+Aufwertung abgeschlossen.|Promotion complete.|Yükseltme tamamlandı.|Promotion terminée.|Awans zakończony.|Opwaardering voltooid.|승급이 완료되었습니다.|晋升完成。
+Unbekannter Stamm|Unknown tribe|Bilinmeyen kabile|Tribu inconnue|Nieznane plemię|Onbekende stam|알 수 없는 부족|未知部落
+Verifiziertes Firebase-Konto erforderlich.|A verified account is required.|Doğrulanmış bir hesap gerekli.|Un compte vérifié est nécessaire.|Wymagane jest zweryfikowane konto.|Een geverifieerd account is vereist.|인증된 계정이 필요합니다.|需要已验证的账号。
+Dieser Slot ist aktuell leer.|This slot is empty right now.|Bu yuva şu anda boş.|Cet emplacement est vide pour le moment.|To miejsce jest teraz puste.|Dit vak is nu leeg.|지금은 비어 있는 칸입니다.|该栏位目前为空。
 `;
 
 export const SERVER_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

@@ -10,6 +10,7 @@ import * as Squads from '../src/game/worldHuntAndCombat.js';
 import type { CavesDTO, DelveJobDTO } from '../src/shared/apiTypes.ts';
 import { CAVE_SPOTS, cavePoint } from '../src/shared/caveSpots.ts';
 import { CAVE_ENTRY, DELVE, clearedChambers, planDelve } from '../src/shared/dinoCaves.ts';
+import { getHeroDisplayShortName } from '../src/shared/i18n.ts';
 import { lossFactor } from '../src/shared/researchTree.ts';
 import { skillLossFactor, skillMarchCut } from '../src/shared/heroSkills.ts';
 import { fn, line, source } from './fixtures/gameRuntime.ts';
@@ -54,7 +55,7 @@ class Box {
 const FUNCTIONS = [
   'mirrorWorld', 'processWorldMapTick', 'collectDelve', 'launchDelve', 'handleDelveClick', 'describeCommandError',
   'updateCaves', 'refreshPvp', 'getOpenCaves', 'getCaveView', 'openCaveSheet', 'renderCaveSheet', 'openDelveSheet', 'renderDelveSheet',
-  'renderSheet', 'closeSheet', 'setHtmlIfChanged', 'initHuntDraft', 'cleanHuntDraft', 'huntPickerHtml', 'getDraftTroopRoom',
+  'renderSheet', 'closeSheet', 'setHtmlIfChanged', 'initHuntDraft', 'cleanHuntDraft', 'getHeroShortName', 'huntPickerHtml', 'getDraftTroopRoom',
   'getDeployedHeroIds', 'getAvailableTroopCount', 'resolveMarchTargetWorldCoords',
 ];
 const CODE = `
@@ -107,6 +108,7 @@ function play(over: { caves?: CavesDTO; access?: string[] } = {}) {
     getHomePos: () => ({ xPct: 10, yPct: 20 }), getWorldMarchTravelSec: (to: any) => (to.xPct === cavePoint('cave_west')!.xPct ? 60 : -1),
     getMaxWorldMarches: () => 3, getInfirmaryFreeBeds: () => 900, getDraftMarchLimit: () => 5000, fitTroops: (troops: any) => troops,
     getConstructionBound: () => ({ heroIds: [], troops: {} }), calcAvailableTroopCount: (Squads as any).calcAvailableTroopCount, calcDeployedHeroIds: (Squads as any).calcDeployedHeroIds,
+    getHeroDisplayShortName,
     HEROES_LIST: [{ id: 'rexar', name: 'Rexar', role: 'Nahkampf' }, { id: 'brak', name: 'Brak', role: 'Tank' }, { id: 'zara', name: 'Zara', role: 'Fernkampf' }],
     TROOP_DEFS: Object.fromEntries(['slinger', 'clubman', 'dinorider'].map((id) => [id, { id, name: id, role: '', powerPerUnit: 1 }])),
     getTroopAveragePower: () => 1, getHeroPower: (_: unknown, h: any) => h.level, computeHuntSquadPower: (heroes: string[], t: any) => ({ total: 100_000 * heroes.length + 100 * (t.slinger + t.clubman + t.dinorider) }),

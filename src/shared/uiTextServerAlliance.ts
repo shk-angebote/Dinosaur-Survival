@@ -219,6 +219,9 @@ Die Allianz bekommt eine Belohnung. Nächste Dodo-Stufe: {num}.|The alliance rec
 Die Mindest-Schadenssumme wurde nicht erreicht.|The minimum total damage was not reached.|Asgari toplam hasar sağlanamadı.|Le total minimal de dégâts n’a pas été atteint.|Nie osiągnięto minimalnej sumy obrażeń.|De minimale totale schade is niet gehaald.|최소 총 피해량에 도달하지 못했습니다.|未达到最低总伤害。
 Nur Anführer (R5) und Vize-Anführer (R4) können das Dodonest ausbauen.|Only the leader (R5) and co-leader (R4) can upgrade the dodo nest.|Dodo yuvasını yalnız lider (R5) ve yardımcı (R4) geliştirebilir.|Seuls le chef (R5) et le sous-chef (R4) peuvent améliorer le nid de dodos.|Tylko lider (R5) i zastępca (R4) mogą ulepszyć gniazdo dodo.|Alleen de leider (R5) en de vice-leider (R4) kunnen het dodonest upgraden.|리더(R5)와 부리더(R4)만 도도 둥지를 강화할 수 있습니다.|只有首领（R5）和副首领（R4）可以升级渡渡鸟巢。
 {name} hat das Dodonest auf Stufe {num} ausgebaut.|{name} upgraded the dodo nest to level {num}.|{name}, dodo yuvasını {num}. seviyeye yükseltti.|{name} a amélioré le nid de dodos au niveau {num}.|{name} ulepsza gniazdo dodo do poziomu {num}.|{name} heeft het dodonest geüpgraded naar niveau {num}.|{name}님이 도도 둥지를 {num}단계로 강화했습니다.|{name} 将渡渡鸟巢升级到 {num} 级。
+[{name}] Dodonest · Stufe {num}|[{name}] Dodo nest · level {num}|[{name}] Dodo yuvası · seviye {num}|[{name}] Nid de dodos · niveau {num}|[{name}] Gniazdo dodo · poziom {num}|[{name}] Dodonest · niveau {num}|[{name}] 도도 둥지 · {num}레벨|[{name}] 渡渡鸟巢 · {num}级
+Dodonest errichtet|Dodo nest built|Dodo yuvası kuruldu|Nid de dodos construit|Zbudowano gniazdo dodo|Dodonest gebouwd|도도 둥지 건설 완료|渡渡鸟巢已建成
+Zweites Hauptquartier [{tag}] {name}|Second headquarters [{tag}] {name}|İkinci karargâh [{tag}] {name}|Second QG [{tag}] {name}|Druga kwatera [{tag}] {name}|Tweede HK [{tag}] {name}|두 번째 본부 [{tag}] {name}|第二总部[{tag}] {name}
 `;
 
 export const SERVER_ALLIANCE_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

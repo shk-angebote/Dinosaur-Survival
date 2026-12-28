@@ -561,7 +561,7 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
           <div>
             <span className="mp-chat-title">Welt &amp; Cloud-Speicher</span>
             <span className="mp-chat-online">
-              {Math.max(1, onlinePlayers)} online · {settlements.length} Stämme
+              {`${Math.max(1, onlinePlayers)} online · ${settlements.length} Stämme`}
             </span>
           </div>
           <button
@@ -999,13 +999,12 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
                             </span>
                           </div>
                           <div className="mp-nearby-meta mono">
-                            <span>{tier} (St.{s.bonfireLevel})</span>
+                            <span>{`${tier} (St. ${s.bonfireLevel})`}</span>
                             <span>·</span>
                             <span>Macht {s.power}</span>
                           </div>
                           <div className="mp-nearby-dist mono">
-                            {distance < 1 ? '< 1 Feld' : `${distance.toFixed(1)} Felder`}
-                            {isClose ? ' · Nachbar' : ''} · Grid [{s.tileX},{s.tileY}]
+                            {`${distance < 1 ? '< 1 Feld' : `${distance.toFixed(1)} Felder`}${isClose ? ' · Nachbar' : ''} · [${s.tileX}, ${s.tileY}]`}
                           </div>
                         </div>
                         <button

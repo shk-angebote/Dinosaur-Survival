@@ -5,6 +5,7 @@ import { skillResourceBonus, skillSidePct } from '../shared/heroSkills';
 import {
   t,
   getDinoSpeciesDisplayMeta,
+  getHeroDisplayShortName,
   getWorldNodeDisplayMeta,
 } from '../shared/i18n';
 import { calcMarchSec } from '../shared/marchRules';
@@ -562,7 +563,7 @@ export function generateDinoBattleLog({
       return {
         id: def.id,
         name: def.name,
-        shortName: def.name.split(' ')[0],
+        shortName: getHeroDisplayShortName(def),
         role: def.role,
         rarity: def.rarity,
         color: rMeta.color,

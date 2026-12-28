@@ -18,6 +18,7 @@ import {
   getResourceDisplayLabel,
   t,
 } from './i18n';
+import { tm } from './mailI18n';
 
 export type OfferTabId = 'starter' | 'growth' | 'special';
 
@@ -390,32 +391,38 @@ export const OFFER_PACKAGES: OfferPackageDefinition[] = [
 ];
 
 for (const pkg of OFFER_PACKAGES) {
-  const fallback = {
+  const german = {
     title: pkg.title,
     subtitle: pkg.subtitle,
-    highlight: pkg.highlight,
-    valueBadge: pkg.valueBadge,
+    highlight: pkg.highlight || '',
+    valueBadge: pkg.valueBadge || '',
     limitLabel: pkg.limitLabel,
+  };
+  // Ohne eigenen Textschlüssel gelten die Zeilen aus uiTextShop.ts
+  const display = () => {
+    const fallback = { ...german };
+    for (const key of Object.keys(german) as (keyof typeof german)[]) fallback[key] = tm(german[key]);
+    return getOfferPackageDisplayMeta(pkg.id, fallback);
   };
   Object.defineProperties(pkg, {
     title: {
-      get: () => getOfferPackageDisplayMeta(pkg.id, fallback).title,
+      get: () => display().title,
       enumerable: true,
     },
     subtitle: {
-      get: () => getOfferPackageDisplayMeta(pkg.id, fallback).subtitle,
+      get: () => display().subtitle,
       enumerable: true,
     },
     highlight: {
-      get: () => getOfferPackageDisplayMeta(pkg.id, fallback).highlight,
+      get: () => display().highlight,
       enumerable: true,
     },
     valueBadge: {
-      get: () => getOfferPackageDisplayMeta(pkg.id, fallback).valueBadge,
+      get: () => display().valueBadge,
       enumerable: true,
     },
     limitLabel: {
-      get: () => getOfferPackageDisplayMeta(pkg.id, fallback).limitLabel,
+      get: () => display().limitLabel,
       enumerable: true,
     },
   });

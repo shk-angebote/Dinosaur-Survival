@@ -225,7 +225,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
             <h3 className="mt-0.5 truncate text-lg font-bold text-stone-100">
               {target.targetName}{' '}
               {!isCave && <span className="font-mono text-sm font-semibold text-amber-300">
-                St. {target.level}
+                {`St. ${target.level}`}
               </span>}
             </h3>
             <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-stone-400">
@@ -236,7 +236,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                 X:{target.x} | Y:{target.y}
               </span>
               <span className="font-mono tabular-nums text-amber-200">
-                KK: {target.power.toLocaleString('de-DE')}
+                {`KK: ${target.power.toLocaleString('de-DE')}`}
               </span>
               {mode === 'join' && rally && (
                 <span className="font-mono tabular-nums text-sky-300">
@@ -340,7 +340,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
                         {h.name}
                       </div>
                       <div className="font-mono text-[11px] tabular-nums text-stone-400">
-                        KK {h.power.toLocaleString('de-DE')}
+                        {`KK ${h.power.toLocaleString('de-DE')}`}
                       </div>
                     </button>
                   );

@@ -233,6 +233,21 @@ Warte auf Firebase Auth...|Waiting for sign-in...|Giriş bekleniyor...|En attent
 Google-Anmeldung fehlgeschlagen|Google sign-in failed|Google girişi başarısız|Échec de connexion Google|Logowanie Google nieudane|Google-aanmelding mislukt|Google 로그인 실패|Google登录失败
 Gast-Modus (nicht mit Google angemeldet)|Guest mode (not signed in with Google)|Misafir modu (Google ile oturum açılmadı)|Mode invité (non connecté à Google)|Tryb gościa (bez logowania Google)|Gastmodus (niet met Google ingelogd)|게스트 모드 (Google 미로그인)|游客模式（未用Google登录）
 (Du)|(You)|(Sen)|(Toi)|(Ty)|(Jij)|(나)|（你）
+{num} online|{num} online|{num} çevrimiçi|{num} en ligne|{num} online|{num} online|접속 {num}명|{num}人在线
+{num} Stämme|{num} tribes|{num} kabile|{num} tribus|plemiona: {num}|{num} stammen|부족 {num}개|{num}个部落
+{num} Feld|{num} tile|{num} karo|{num} case|pole: {num}|{num} tegel|{num}칸|{num}格
+≤{num} Felder ({num2})|≤{num} tiles ({num2})|≤{num} karo ({num2})|≤{num} cases ({num2})|≤{num} pól ({num2})|≤{num} tegels ({num2})|≤{num}칸 ({num2})|≤{num}格（{num2}）
+Sync|Sync|Eşitle|Synchroniser|Synchronizuj|Synchroniseren|동기화|同步
+Du|You|Sen|Toi|Ty|Jij|나|你
+Zu wenig {name}|Not enough {name}|{name} yetersiz|Pas assez : {name}|Za mało: {name}|Te weinig {name}|{name} 부족|{name}不足
+Zu wenig {name} ({num}/{num2})|Not enough {name} ({num}/{num2})|{name} yetersiz ({num}/{num2})|Pas assez : {name} ({num}/{num2})|Za mało: {name} ({num}/{num2})|Te weinig {name} ({num}/{num2})|{name} 부족 ({num}/{num2})|{name}不足（{num}/{num2}）
+Zu wenig {name} ({num}/{num2}).|Not enough {name} ({num}/{num2}).|{name} yetersiz ({num}/{num2}).|Pas assez : {name} ({num}/{num2}).|Za mało: {name} ({num}/{num2}).|Te weinig {name} ({num}/{num2}).|{name}이(가) 부족합니다 ({num}/{num2}).|{name}不足（{num}/{num2}）。
+Mail-ID: {id}|Mail ID: {id}|Posta no: {id}|ID du message : {id}|ID wiadomości: {id}|Bericht-ID: {id}|우편 ID: {id}|邮件编号：{id}
+Rundenprotokoll & Verlustregeln|Round log & loss rules|Tur kaydı ve kayıp kuralları|Journal des tours & règles de pertes|Dziennik rund i zasady strat|Rondeverslag & verliesregels|라운드 기록 및 손실 규칙|回合记录与损失规则
+Tank / Reiter|Tank / rider|Tank / binici|Tank / cavalier|Tank / jeździec|Tank / ruiter|탱커 / 기수|坦克 / 骑兵
+Bericht kopieren|Copy report|Raporu kopyala|Copier le rapport|Kopiuj raport|Bericht kopiëren|보고서 복사|复制报告
+{num} gelesene Nachricht gelöscht.|{num} read message deleted.|{num} okunmuş ileti silindi.|{num} message lu supprimé.|Usunięto przeczytaną wiadomość: {num}.|{num} gelezen bericht verwijderd.|읽은 메시지 {num}개를 삭제했습니다.|已删除{num}封已读邮件。
+{num} gelesene Nachrichten gelöscht.|{num} read messages deleted.|{num} okunmuş ileti silindi.|{num} messages lus supprimés.|Usunięto przeczytane wiadomości: {num}.|{num} gelezen berichten verwijderd.|읽은 메시지 {num}개를 삭제했습니다.|已删除{num}封已读邮件。
 `;
 
 export const ONLINE_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

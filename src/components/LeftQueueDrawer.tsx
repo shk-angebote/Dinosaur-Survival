@@ -228,7 +228,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
           <button
             type="button"
             onClick={() => setExpanded(true)}
-            title="Seiten-Drawer ausklappen (Siedlung, Wildnis, Täglich)"
+            title="Seiten-Drawer ausklappen"
             aria-label="Seiten-Drawer ausklappen"
             className="pointer-events-auto group relative flex h-14 w-7 items-center justify-center rounded-r-xl border border-l-0 border-amber-500/55 bg-gradient-to-b from-[#261c16]/95 via-[#1a130f]/95 to-[#120d0a]/95 text-amber-200 shadow-[4px_4px_18px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(254,243,199,0.2)] hover:w-8 hover:border-amber-400 hover:text-amber-100 active:scale-95 transition-all"
           >

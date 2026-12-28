@@ -17,6 +17,7 @@ import { SERVER_TEXT_ROWS } from './uiTextServer.ts';
 import { SERVER_ALLIANCE_TEXT_ROWS } from './uiTextServerAlliance.ts';
 import { CAVE_TEXT_ROWS } from './uiTextCaves.ts';
 import { RALLY_TEXT_ROWS } from './uiTextRally.ts';
+import { SHOP_TEXT_ROWS } from './uiTextShop.ts';
 import { WORLD_NODE_NAME_ROWS } from './i18nWorldAndCombat.ts';
 
 const ORDER: LanguageCode[] = ['de', 'en', 'tr', 'fr', 'pl', 'nl', 'ko', 'zh'];
@@ -204,7 +205,7 @@ export const MAIL_TEXT_ROWS: string[][] = [
   ['Ziel', 'Target', 'Hedef', 'Cible', 'Cel', 'Doel', '목표', '目标'],
   ['Macht', 'Power', 'Güç', 'Puissance', 'Moc', 'Kracht', '전투력', '战力'],
   ['Barrikade', 'Barricade', 'Barikat', 'Barricade', 'Barykada', 'Barricade', '바리케이드', '路障'],
-  ['St. {l}', 'Lv. {l}', 'Sv. {l}', 'Niv. {l}', 'Poz. {l}', 'Nv. {l}', 'Lv.{l}', '{l}级'],
+  ['St. {num}', 'Lv. {num}', 'Sv. {num}', 'Niv. {num}', 'Poz. {num}', 'Nv. {num}', 'Lv.{num}', '{num}级'],
   ['Truppen', 'Troops', 'Birlikler', 'Troupes', 'Wojska', 'Troepen', '병력', '部队'],
   ['Plünderbar', 'Lootable', 'Yağmalanabilir', 'Pillable', 'Do złupienia', 'Te plunderen', '약탈 가능', '可掠夺'],
   ['Schwadron', 'Squad', 'Birlik', 'Escouade', 'Oddział', 'Eskader', '부대', '小队'],
@@ -259,14 +260,14 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const exact = new Map<string, string[]>();
 const patterns: { regex: RegExp; names: string[]; row: string[]; weight: number }[] = [];
-for (const row of [...WORLD_NODE_NAME_ROWS, ...BUILDING_TEXT_ROWS, ...CAVE_TEXT_ROWS, ...RALLY_TEXT_ROWS, ...WORLD_TEXT_ROWS, ...WILD_TEXT_ROWS, ...MISC_TEXT_ROWS, ...ALLIANCE_TEXT_ROWS, ...BATTLE_TEXT_ROWS, ...ONLINE_TEXT_ROWS, ...SERVER_TEXT_ROWS, ...SERVER_ALLIANCE_TEXT_ROWS, ...GAME_TEXT_ROWS, ...GAME_ALLIANCE_TEXT_ROWS, ...MAIL_TEXT_ROWS]) {
+for (const row of [...SHOP_TEXT_ROWS, ...WORLD_NODE_NAME_ROWS, ...BUILDING_TEXT_ROWS, ...CAVE_TEXT_ROWS, ...RALLY_TEXT_ROWS, ...WORLD_TEXT_ROWS, ...WILD_TEXT_ROWS, ...MISC_TEXT_ROWS, ...ALLIANCE_TEXT_ROWS, ...BATTLE_TEXT_ROWS, ...ONLINE_TEXT_ROWS, ...SERVER_TEXT_ROWS, ...SERVER_ALLIANCE_TEXT_ROWS, ...GAME_TEXT_ROWS, ...GAME_ALLIANCE_TEXT_ROWS, ...MAIL_TEXT_ROWS]) {
   const parts = row[0].split(/\{(\w+)\}/);
   if (parts.length === 1) {
     exact.set(row[0], row);
     continue;
   }
   const names = parts.filter((_, i) => i % 2);
-  const regex = new RegExp(`^${parts.map((p, i) => (i % 2 ? (p === 'n' || p.startsWith('num') ? '([0-9.,]+[kKmM]?)' : '(.+?)') : escape(p))).join('')}$`);
+  const regex = new RegExp(`^${parts.map((p, i) => (i % 2 ? (p === 'n' || p.startsWith('num') ? '((?:[0-9][0-9.,]*)?[0-9][kKmM]?)' : '(.+?)') : escape(p))).join('')}$`);
   patterns.push({ regex, names, row, weight: parts.filter((_, i) => i % 2 === 0).join('').length });
 }
 // Die genauesten Muster zuerst (z. B. „Sammelstelle … erobert (Trupp sammelt …)“ vor „Sammelstelle … erobert“).
@@ -283,6 +284,11 @@ function line(text: string, col: number): string {
     p.names.forEach((name, i) => (out = out.split(`{${name}}`).join(line(m[i + 1], col))));
     return out;
   }
+  // „🥚 Dinonest Nordwest“: Das Symbol bleibt, der Text dahinter wird übersetzt
+  const [, sign, rest] = /^([^\p{L}\p{N}]*\s)(.+)$/u.exec(text) ?? [];
+  if (sign) return sign + line(rest, col);
+  // „St. 6 · Ruhig“: Jeder Teil einer Beschriftung wird für sich übersetzt
+  if (text.includes(' · ')) return text.split(' · ').map((part) => line(part, col)).join(' · ');
   if (text.includes(', ')) return text.split(', ').map((part) => line(part, col)).join(', ');
   return text;
 }
