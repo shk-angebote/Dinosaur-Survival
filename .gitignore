@@ -15,6 +15,9 @@ coverage/
 # project data (local world, session secret)
 data/
 
+# delivery packages from the chat days (content is in the project)
+/*.zip
+
 # AI Studio artifacts (not part of the project)
 .aistudio/
 Neuer Ordner/

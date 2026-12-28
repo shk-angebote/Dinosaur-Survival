@@ -1,6 +1,6 @@
 # MASTERPLAN_ABGLEICH.md – Stand gegen den Masterplan
 
-Stand: 18.12.2026, Branch `alpha-0.1` (Commit `b53a7a2`). Verglichen wurden die Abschnitte 2 bis 20 von `docs/MASTERPLAN.md` mit Code, Dateien und Commits. Das Spiel wurde dafür nicht neu durchgespielt.
+Stand: 28.12.2026, Branch `alpha-0.1`. Verglichen wurden die Abschnitte 2 bis 20 von `docs/MASTERPLAN.md` mit Code, Tests und Dokumenten. Der letzte Abgleich war vom 18.12.2026. Auf den Live-Welten läuft Version 0.12.5, alles aus Version 0.13.0 ist erst nach dem nächsten Einspielen live.
 
 Ehrlich getrennt: **Fertig** · **Teilweise** · **Nicht vorhanden** · *nicht geprüft* = nur vermutet.
 
@@ -8,47 +8,58 @@ Ehrlich getrennt: **Fertig** · **Teilweise** · **Nicht vorhanden** · *nicht g
 
 | Masterplan | Stand | Anmerkung |
 |---|---|---|
-| Server als maßgebliche Instanz (4.2) | Fertig, mit Lücken | Ressourcen, Bauen, Forschung, Truppen, Jagd, Sammeln, Expeditionen, Helden, Ausrüstung, Handel, Shop-Käufe, Rallyes, Vulkan und Boss-Dinos rechnet der Server. Offen: Verwundete/Gefallene teils noch im Browser, Postfach nur im Browser. |
-| Datenhaltung (4.3) | Teilweise | Welt in SQLite mit Backups (`sqlitePersistence.ts`). Firebase nur noch für die Anmeldung, Firestore gesperrt. Offen: Datenbank für viele Server und Welten. |
-| Hosting (4.5) | Läuft | `play.dinosurvival.dpdns.org`, Datensicherung bei jedem Update. Offen: Monitoring, Ausfallplan, Kosten pro Spieler. |
-| Weltkarte (12) | Weitgehend fertig | Vier Gebiete mit Nebel und Phasen, Dinos, Boss-Dinos, Sammelstellen, Allianzgebiete, Märsche. |
+| Server als maßgebliche Instanz (4.2) | Fertig | Ressourcen, Bauen, Forschung, Truppen, Heilung, Jagd, Sammeln, Expeditionen, Höhlen, Helden, Ausrüstung, Handel, Shop-Käufe, Rallyes, Vulkan, PvP und Postfach rechnet oder speichert der Server. Auch Verwundete und Gefallene bucht er selbst. |
+| Datenhaltung (4.3) | Weitgehend fertig | Welt in SQLite mit Backups (`sqlitePersistence.ts`), Postfach als Datei je Spieler. Firebase nur noch für die Anmeldung, Firestore gesperrt. Offen: eine gemeinsame Datenbank für mehrere Server. |
+| Multiplayer (4.4) | Fertig | Eine gemeinsame Welt für alle, Live-Meldungen über WebSocket mit Wiederverbindung, Anfragelimits, Herkunftsprüfung. |
+| Hosting (4.5) | Läuft | `play.dinosurvival.dpdns.org`, zwei Welten auf einem Server, Datensicherung bei jedem Update. Offen: automatische Überwachung, Ausfallplan, Kosten pro Spieler. |
+| Charaktere und Server (6) | Weitgehend fertig | Gast und Google, Gast-Konto übertragbar, zwei Charaktere je Welt, Welten-Liste mit Zahl der eigenen Charaktere, Ansehen-Modus. Offen: Auswahl gleich beim Start, Google-Anmeldung vom iPhone-Startbildschirm (braucht ein eigenes Firebase-Projekt, siehe `docs/hosting.md`). |
+| Siedlung, Wirtschaft, Wetter (7) | Fertig | Alle Gebäude mit echter Wirkung, serverseitig abgesichert. |
+| Truppen und Krankenzelt (8, 8.1) | Fertig | Drei Truppentypen mit Stufen, Verwundete, Betten, Heilung. |
+| PvP (8.2) | Weitgehend fertig | Angriffe auf Siedlungen und Allianz-Bauwerke, Spähen, Berichte, Warnung am Bildschirmrand. Offen: Verstärkung und Rallye gegen Siedlungen (gesperrt), Rückruf eines Angriffs, PvP-Rangliste. Siehe `docs/pvp.md`. |
+| Rallyes (8.3) | Fertig, mit Einschränkung | Boss-Dinos, Dodo, Vulkan, Dinonester und Dino-Höhlen. Gegen Siedlungen gesperrt. |
+| Dinos und Boss-Dinos (9, 9.2) | Fertig | Gemeinsame Dino-Welt mit acht Arten, Boss-Dinos nur per Rallye. Es fehlt der Weltboss mit Schadensrangliste (9.1). |
+| Allianzen (10) | Weit über den Plan | Ränge, Chat, Forschung mit Timer, Lager, Bauwerke, Dodonest, Handelsforum, Wappen. Offen: Einladungen und Bewerbungen. Eine geschlossene Allianz kann zurzeit niemand betreten. |
+| Dodo-Jagd (11.1) | Fertig | Alle 47 Stunden, Schaden und Belohnung vom Server. |
+| Kampf um den Vulkan (11.2) | Umgesetzt | Zeitplan, Besatzung, Rangliste der Besetzungszeit, Dinonester. Erster Kampf auf beiden Live-Welten am 13.02.2027, also dort noch nicht erlebt. |
+| Eventkalender (11.5) | Fertig | Reiter „Kalender“ im Events-Fenster (`eventCalendar.ts`). |
+| Weltkarte (12) | Fertig | Vier Gebiete mit Nebel und Phasen, Dinos, Bosse, Sammelstellen, Allianzgebiete, Märsche, Glutregen, vier Dino-Höhlen. Die Weltdichte wächst mit den Spielern. |
 | Feuerring (12.2) | Fertig | |
-| PvP (8.2) | Teilweise | Siedlungs-Angriffe, Spähen, Berichte, Verwundete auf dem Server. Neu: Angriffe auf Allianz-Bauwerke (`docs/pvp.md`). Offen: Zweispieler-Test, Rallye und Verstärkung gegen Siedlungen (gesperrt), PvP-Rangliste. |
-| Rallyes (8.3) | Fertig, mit Einschränkung | Server-Ergebnis für Boss-Dinos, Vulkan, Nester. Gegen Siedlungen gesperrt. |
-| Dinos und Boss-Dinos (9, 9.2) | Fertig | Gemeinsame Dino-Welt, Boss-Dinos nur per Rallye. Es fehlt der Weltboss mit Schadensrangliste (9.1). |
-| Allianzen (10) | Weit über den Plan | Ränge, Chat, Forschung mit Timer, Lager, Bauwerke, Handelsforum, Wappen. |
-| Kampf um den Vulkan (11.2) | Umgesetzt | Zeitplan, Besatzung, Rangliste der Besetzungszeit, Nester. |
-| Ranglisten (14) | Teilweise | Sechs Listen auf dem Server: Kampfkraft, Allianz, Held, Held gesamt, Erkundung, Signalfeuer. Es fehlen PvP, PvE, Weltboss, Event. |
-| Shop (15) | Teilweise | Saphir-Shop und Angebote über den Server, aber ohne echte Bezahlung (`SHOP_FREE`). Eventpunkte-Shop nicht gefunden. |
-| Sprachen und Chat (13) | Teilweise | Oberfläche in 8 Sprachen mit Prüftest, Weltchat und Allianzchat. Es fehlen Chat-Übersetzung und private Nachrichten. |
-| Siedlung, Wirtschaft, Wetter (7) | Fertig | Serverseitig abgesichert. |
+| Sprachen (13) | Fertig | Oberfläche, Berichte und Server-Meldungen in 8 Sprachen, mit Prüftests. |
+| Aufgaben und Einstieg (18) | Weitgehend fertig | „Nächstes Ziel“ mit 18 Schritten, drei Karten beim ersten Start, Tagesaufgaben, Wochenziele mit Belohnung, Freischaltung nach Signalfeuer-Stufe. |
 
 ## 2. Teilweise oder nur Ansätze
 
-- **3D-Gebäude (5.2):** etwa 12 Modelle (Signalfeuer, Hütte, Jäger, Holz, Stein, Friedhof, Marktplatz, Lager, Späher, Heldenhöhle) plus Dinos und Nest. Ob jedes Gebäude ein Modell hat, ist *nicht geprüft*. Handy-Leistung nicht gemessen (Aufgabe 14, `docs/GRAPHICS_AUDIT.md`).
-- **Siedlungsskins (7.1):** gemalte Skins vorhanden; Balance und Kauf nicht geklärt.
-- **Aufgaben (18):** tägliche Aufgaben (`dailyTasks`) vorhanden.
+- **3D-Gebäude (5.2):** 11 von 16 Gebäuden haben ein eigenes Modell. Barrikade, Werkstatt und die drei Kasernen (Schleuderer, Keulenkrieger, Dinoreiter) bestehen noch aus einfachen Formen im Code. Heldenhöhle, Marktplatz, Lager und Spähposten haben ein Modell für alle Ausbaustufen.
+- **Ranglisten (14):** sechs Listen auf dem Server (Kampfkraft, Allianz, Held, Held gesamt, Erkundung, Signalfeuer), dazu Schadensliste der Dodo-Jagd und Besetzungszeit am Vulkan. Es fehlen PvP, PvE und Weltboss.
+- **Shop (15):** Saphir-Shop und Angebote laufen über den Server, aber ohne echte Bezahlung: Alles ist kostenlos (`SHOP_FREE`, für den Test gewollt). Einen Shop für Eventpunkte gibt es nicht.
+- **Chat (13):** Weltchat und Allianzchat vorhanden, Chat-Übersetzung und private Nachrichten fehlen.
+- **Leistung (19):** auf einem iPhone 13 gemessen, 57 Bilder pro Sekunde im Dorf (`docs/handy-leistung.md`). Ältere und günstige Handys sind *nicht geprüft*, eine sparsame Grafikstufe fehlt.
+- **Siedlungsskins (7.1):** zwei gemalte Skins vorhanden (einer für den Feuerfürsten), Kauf und Bonus sind nicht festgelegt.
+- **Schutz im Browser (19, Sicherheit):** Die Regel gegen eingeschleusten Code (Content-Security-Policy) läuft auf dem Live-Server im Testmodus und blockiert noch nichts.
+- **Ton (4.1):** kurze, im Browser erzeugte Töne für Tippen, Bauen, Treffer, Sieg, Niederlage, Horn und Ähnliches (abschaltbar). Musik und Umgebungsgeräusche fehlen.
 
 ## 3. Nicht vorhanden
 
-- Mehrere Charaktere pro Account, Serverauswahl (Abschnitt 6, Aufgabe 13).
-- Tutorial, schrittweise Freischaltung, Missionen (18).
-- Dodo-Jagd, Weltboss-Event, PvP-Event, Eventkalender (11.1, 11.3 bis 11.5).
-- Chat-Übersetzung, private Nachrichten (13).
-- Admin-Webseite (17): nur die interne Bot-Schnittstelle für Geschenkcodes.
+- Weltboss-Event mit Schadensrangliste (9.1, 11.3) und PvP-Event (11.4).
+- Chat-Übersetzung und private Nachrichten (13).
+- Admin-Webseite (17): Es gibt nur die interne Bot-Schnittstelle für Geschenkcodes und Patchnotes. Spieler sperren, Events steuern und Welten zurücksetzen geht nur von Hand auf dem Server.
 - Introsequenz (16).
-- Android, iOS, Steam (3): kein Capacitor/Electron/Tauri, nur Browser.
-- Skalierung auf mehrere Server und Welten (4.4, 4.5).
+- Android, iOS, Steam (3): nur Browser.
+- Echte Bezahlung (15).
+- Mehr als ein Server-Rechner: Beide Welten laufen auf derselben Maschine (4.4, 4.5).
 
 ## 4. Empfohlene Reihenfolge (Empfehlung, nicht beschlossen)
 
-1. Zweispieler-Test der Bauwerk-Angriffe, Zahlen feinjustieren (Etappe 4 in `docs/pvp.md`).
-2. Charakter- und Serverauswahl (Aufgabe 13), Voraussetzung für Crossplay.
-3. Weltboss samt Eventsystem und Eventkalender (Phase 5).
-4. Tutorial und Onboarding.
-5. Admin-Webseite.
-6. Mobile Leistung messen (Aufgabe 14), danach Android.
+1. Version 0.13.0 einspielen, danach die ersten echten Termine beobachten: 2. Gebiet und Boss-Dinos (Welt 1 am 30.12.2026, Welt 2 am 02.01.2027), Höhlenkampf (01.01. und 08.01.2027).
+2. Allianz-Einladungen und Bewerbungen, damit geschlossene Allianzen Mitglieder aufnehmen können.
+3. Weltboss samt Rangliste, dazu eine PvP-Rangliste.
+4. Eigenes Firebase-Projekt für die Anmeldung vom iPhone-Startbildschirm und später für die Apps.
+5. Sparsame Grafikstufe und Messung auf einem günstigen Android-Handy, danach Android.
+6. Admin-Webseite.
+7. Fünf fehlende Gebäudemodelle, Musik und Geräusche, Introsequenz.
 
 ## 5. Abweichungen vom Plan
 
-Vulkan-Besatzung, Nester, Boss-Dinos per Rallye und Allianz-Bauwerke gehen weiter als der Masterplan. Der Plan setzt Charaktere, Events und Plattformen früher an als die bisherige Arbeit.
+- Vulkan-Besatzung, Dinonester, Dino-Höhlen, Glutregen, Boss-Dinos per Rallye und Allianz-Bauwerke gehen weiter als der Masterplan.
+- Der Plan setzt die Plattformen (Android, iOS, Steam) und den Weltboss früher an als die bisherige Arbeit.
+- Neue Spieler starten ohne Introsequenz, dafür mit Einsteiger-Karten und Ziel-Leiste.
