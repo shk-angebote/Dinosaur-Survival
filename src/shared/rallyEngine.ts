@@ -82,18 +82,20 @@ export interface RallyParticipantOutcomeDTO {
   cancelled?: boolean;
   /** Zu spät beim Starter: nicht dabei gewesen. */
   late?: boolean;
-  /** Der Server hat den Kampfbericht schon ins Postfach gelegt (Dino-Höhlen). */
+  /** Der Server hat den Bericht schon ins Postfach gelegt. */
   reported?: boolean;
   surviving: RallyTroopsDTO;
   wounded: RallyTroopsDTO;
   dead: RallyTroopsDTO;
   loot: Record<ResourceKey, number>;
+  /** Beute für den Rucksack (Vulkan-Zitadelle). */
+  items?: Record<string, number>;
 }
 
-/** Meldung nach der Rückkehr: Beute nur nennen, wenn es welche gab. `stayed`: gewonnen und als Besatzung eingezogen. */
+/** Meldung nach der Rückkehr: Beute nur nennen, wenn es welche gab. `stayed`: gewonnen und als Besatzung eingezogen, zurück ist dann niemand. */
 export function rallyReturnMessage(loot: Partial<Record<ResourceKey, number>> | undefined, targetName: string, stayed = false): string {
   const hasLoot = Object.values(loot ?? {}).some((n) => Number(n) > 0);
-  if (stayed && !hasLoot) return `Deine Truppen haben „${targetName}“ besetzt.`;
+  if (stayed) return `Deine Truppen haben „${targetName}“ besetzt.`;
   return hasLoot ? `Truppen & Beute aus „${targetName}“ sind eingebucht.` : `Deine Truppen aus „${targetName}“ sind zurück.`;
 }
 
@@ -103,6 +105,8 @@ export interface RallyBattleResultDTO {
   missed?: boolean;
   /** Nur der Starter nach der Sammelzeit: storniert. */
   cancelled?: boolean;
+  /** Das Ziel gehörte schon der eigenen Seite: kein Kampf, die Trupps füllen die Besatzung auf. */
+  reinforced?: boolean;
   totalRallyPower: number;
   targetPower: number;
   lossRate: number;

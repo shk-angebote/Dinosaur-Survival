@@ -1,6 +1,6 @@
 /**
  * Rallye-Truppen: Der Server prüft sie gegen sein Buch und rechnet die Kampfstärke selbst. Reine Funktionen.
- * Die Soldaten bleiben im Dorf-Bestand und sind bis zur Abholung gebunden (wie bei Jagd und Vulkan).
+ * Die Soldaten bleiben im Dorf-Bestand und sind bis zur Rückkehr gebunden (wie bei Jagd und Vulkan).
  */
 import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
 import { sanitizeRallyTroops, type RallyDTO, type RallyParticipantDTO, type RallyParticipantOutcomeDTO, type RallyTargetDTO, type RallyTroopsDTO } from '../shared/rallyEngine.ts';
@@ -18,14 +18,20 @@ import { queueCasualties } from './economyTroops.ts';
 /** Die Rallye benennt Truppenarten anders als das Dorf. */
 const RALLY_KEY: Record<TroopType, keyof RallyTroopsDTO> = { slinger: 'slinger', clubman: 'clubber', dinorider: 'rider' };
 
+/** Am Vulkan sind die Truppen nach dem Kampf in der Besatzung oder schon zu Hause. */
+const isBound = (rally: RallyDTO, p: RallyParticipantDTO, uid: string) => p.playerId === uid && p.reserved === true && !p.claimed && !settledAtBattle(rally, p);
+
+/** Rallyes, in denen gerade Soldaten dieses Spielers unterwegs sind. */
+export function boundRallies(rallies: Iterable<RallyDTO>, uid: string): string[] {
+  return [...rallies].filter((r) => r.participants.some((p) => isBound(r, p, uid))).map((r) => r.rallyId);
+}
+
 export function rallyReservation(rallies: Iterable<RallyDTO>, uid: string): Reservation {
   const troops: Record<TroopType, number> = { slinger: 0, clubman: 0, dinorider: 0 };
   const heroIds: string[] = [];
   for (const rally of rallies) {
     for (const p of rally.participants) {
-      if (p.playerId !== uid || !p.reserved || p.claimed) continue;
-      // Am Vulkan sind die Truppen danach in der Besatzung oder schon zu Hause
-      if (settledAtBattle(rally, p)) continue;
+      if (!isBound(rally, p, uid)) continue;
       heroIds.push(...(p.heroIds ?? []));
       const own = sanitizeRallyTroops(p.troops);
       for (const t of TROOP_TYPES) troops[t] += own[RALLY_KEY[t]];

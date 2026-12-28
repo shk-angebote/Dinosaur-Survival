@@ -359,7 +359,7 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 - Rallies liegen jetzt im `worldStore` (`src/server/rallyStore.ts`) und werden mit der Weltdatei gespeichert (höchstens 120, die ältesten fallen weg). Ein Server-Neustart verliert keine laufenden Angriffe mehr.
 - `GET /api/v1/rallies` braucht jetzt eine Anmeldung (Bearer), ohne Token `401`. Seit dem Sicherheitsfund M4 liefert der Server nur die Rallyes der eigenen Allianz (laut Konto); ein `allianceId`-Parameter wird ignoriert. `/rallies/start` und `/rallies/join` verlangen Mitgliedschaft in der Allianz der Rally (403), die Allianz kommt nie aus der Anfrage (`server/rallyAccess.ts`).
 - Wird ein Gast-Konto zu einem angemeldeten Konto, ziehen Anführerschaft, Teilnahme und Beute mit.
-- Noch offen: Die gemeldeten Truppen einer Rally werden nicht gegen das Server-Buch geprüft.
+- `/rallies/resolve` und `/rallies/claim` gehen für Mitglieder der Allianz und für Teilnehmer, die sie inzwischen verlassen haben (sonst 403). `rally:update` bekommt nur die Allianz der Rally. Für alle sichtbar sind allein die Märsche auf der Karte.
 
 ### Aufgabe 12b: nur noch ein Datenweg
 
@@ -389,12 +389,17 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
 ### Rally-Ziele vom Server
 
 `POST /api/v1/rallies/start`: Aus der Anfrage zählt beim Ziel nur `target.targetId`. Stärke, Lebenspunkte und Belohnung kommen aus der Boss-Liste (`WORLD_RALLY_TARGETS`) oder, bei `map_<Dino>_lv<Stufe>`, aus dem Dino der gemeinsamen Welt (`server/rallyTargets.ts`). Marsch- und Rückzeit (je 60 s) und Kapazität setzt der Server (Kapazität aus der Forschung „Stammesruf“ des Anführers: 20.000 bis 150.000). Unbekannte Ziele: 409.
-Offen: Truppen und Kampfstärke der Teilnehmer meldet noch der Browser; Beute und Verluste bucht er ebenfalls selbst.
 
 ### Rally-Truppen
 
-`POST /api/v1/rallies/start` und `/join`: Der Server prüft die Truppen gegen das Buch (frei = Dorf minus Jagd, Sammeln, Vulkan, andere Rallyes) und rechnet die Stärke selbst (Truppenstufen, VIP, Konter des Ziels, Helden mit Ausrüstung; `server/rallyTroops.ts`). Die Rechnung steht in `shared/rallyPower.ts` (ein Trupp) und `shared/rallyHeroes.ts` (`rallyCombatPower`: ganze Rallye mit Helden-Fähigkeiten). Das Rallye-Fenster rechnet mit denselben Funktionen (`game/rallyView.ts`), damit die angezeigte Stärke dem Kampf entspricht. An Vulkan, Nest und Höhle zählen wie bei der Besatzung keine Soldatenstufen; den Zuschlag des Vulkanherrschers kennt die Anzeige nicht. `participant.vipPct` ist der VIP-Bonus des Teilnehmers. Zu wenig Soldaten: 409 `invalid_troops`. Die Soldaten bleiben im Dorf-Bestand und sind bis zur Abholung gebunden (`participant.reserved`). `/claim` liefert `outcome.troopsStayed`; dann zieht der Browser nur Verwundete und Gefallene ab (`shared/rallyReturn.ts`).
-`/claim` bucht Verluste (wie beim Vulkan, `mode: 'rally'` mit genauer Zahl Gefallener) und Beute (`pendingCredits`, ohne Stundenlimit) ins Buch und liefert `outcome.serverBooked`; beides kommt mit dem nächsten `/economy/sync` an. Offen: keine Wartezeit je Boss.
+`POST /api/v1/rallies/start` und `/join`: Der Server prüft die Truppen gegen das Buch (frei = Dorf minus Jagd, Sammeln, Vulkan, andere Rallyes) und rechnet die Stärke selbst (Truppenstufen, VIP, Konter des Ziels, Helden mit Ausrüstung; `server/rallyTroops.ts`). Die Rechnung steht in `shared/rallyPower.ts` (ein Trupp) und `shared/rallyHeroes.ts` (`rallyCombatPower`: ganze Rallye mit Helden-Fähigkeiten). Das Rallye-Fenster rechnet mit denselben Funktionen (`game/rallyView.ts`), damit die angezeigte Stärke dem Kampf entspricht. An Vulkan, Nest und Höhle zählen wie bei der Besatzung keine Soldatenstufen; den Zuschlag des Vulkanherrschers kennt die Anzeige nicht. `participant.vipPct` ist der VIP-Bonus des Teilnehmers. Zu wenig Soldaten: 409 `invalid_troops`. Die Soldaten bleiben im Dorf-Bestand und sind bis zur Rückkehr gebunden (`participant.reserved`). Offen: keine Wartezeit je Boss.
+
+### Rückkehr aus der Rallye
+
+Ist ein Trupp zu Hause, bucht der Server Verluste (`mode: 'rally'` mit genauer Zahl Gefallener) und Beute (`pendingCredits`, ohne Stundenlimit) selbst ins Buch und legt den Bericht ins Postfach (`server/rallyReturns.ts`, Prüfung alle drei Sekunden). Der Spieler muss dafür nicht online sein und darf die Allianz verlassen haben. Den Text mit den echten Zahlen baut `shared/rallyReport.ts`.
+Verluste und Beute kommen mit dem nächsten `/economy/sync` an. Dort nennt `rallies` die Rallyes, in denen noch eigene Soldaten unterwegs sind; alle anderen Bindungen löst der Browser.
+`/claim` stößt dieselbe Buchung sofort an und antwortet mit `outcome.reported`. Ohne Server-Wirtschaft (`ECONOMY_AUTHORITY=false`) fehlt die Angabe, dann bucht und berichtet der Browser (`shared/rallyReturn.ts`).
+`battleResult.reinforced`: Am Vulkan oder Nest saß schon die eigene Seite, die Rallye hat nur die Besatzung aufgefüllt. Dafür gibt es keine Allianz-EP.
 
 ### Boss-Dinos
 

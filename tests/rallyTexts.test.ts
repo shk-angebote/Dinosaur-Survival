@@ -16,7 +16,7 @@ test('Rückkehr mit Beute nennt Truppen und Beute', () => {
 test('Wer nach dem Sieg als Besatzung bleibt, ist nicht zurück', () => {
   const none = { meat: 0, wood: 0, stone: 0, fur: 0 };
   assert.equal(rallyReturnMessage(none, 'Dino-Höhle West', true), 'Deine Truppen haben „Dino-Höhle West“ besetzt.');
-  assert.equal(rallyReturnMessage({ ...none, wood: 5 }, 'Alpha', true), 'Truppen & Beute aus „Alpha“ sind eingebucht.');
+  assert.equal(rallyReturnMessage({ ...none, wood: 350 }, 'Vulkan-Zitadelle', true), 'Deine Truppen haben „Vulkan-Zitadelle“ besetzt.', 'die Beute steht im Bericht, zurück ist niemand');
   assertTranslated(rallyReturnMessage(none, 'Dino-Höhle West', true));
 });
 

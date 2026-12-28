@@ -4,7 +4,7 @@ import { isCaveId } from '../shared/caveSpots.ts';
 import { t } from '../shared/i18n.ts';
 import { sumRallyTroops, type RallyDTO, type RallyParticipantDTO, type RallyTargetDTO, type RallyTroopsDTO } from '../shared/rallyEngine.ts';
 import { rallyCombatPower, rallyHeroInfo, rallySkillPct } from '../shared/rallyHeroes.ts';
-import { isLateJoiner, onTimeParticipants, settledAtBattle } from '../shared/rallyJoin.ts';
+import { isLateJoiner, onTimeParticipants, powerSharePct, settledAtBattle } from '../shared/rallyJoin.ts';
 import { fortressUnitPower, isFortress, isVolcanoGoal, rallySquadPower } from '../shared/rallyPower.ts';
 
 type SquadSnapshot = Pick<RallyTroopSnapshot, 'unitPower' | 'troopTiers' | 'vipPowerPct' | 'volcanoPowerPct' | 'heroes' | 'heroState' | 'completedTechs'>;
@@ -42,11 +42,16 @@ export function noFightText(target: Pick<RallyTargetDTO, 'targetId' | 'type'>): 
   return target.type === 'volcano' ? 'Zu spät: Der Kampf war schon vorbei.' : t('boss.missed');
 }
 
-/** Anteil eines Teilnehmers an der Kampfkraft der Rallye. Wer zu spät kam, zählt in der Summe nicht mit. */
-export function powerShare(rally: RallyDTO, p: RallyParticipantDTO): string {
-  if (isLateJoiner(rally, p)) return t('boss.lateShort');
-  const total = rally.battleResult?.totalRallyPower ?? 0;
-  return `${total > 0 ? Math.round((p.power / total) * 100) : 0}%`;
+/** Anteil eines Teilnehmers an der Kampfkraft der Rallye. */
+export const powerShare = (rally: RallyDTO, p: RallyParticipantDTO): string => (isLateJoiner(rally, p) ? t('boss.lateShort') : `${powerSharePct(rally, p)}%`);
+
+/** So lange bleibt eine neue Bindung stehen: Eine Antwort des Servers kann noch vor dem Losschicken entstanden sein. */
+const NEW_BINDING_MS = 30_000;
+
+/** Bindungen im Dorf, die der Server nicht mehr kennt: Die Rallye ist abgerechnet, auch wenn man die Allianz verlassen hat. */
+export function staleRallies(bound: Record<string, { kept?: boolean; at?: number }> | undefined, serverRallies: string[] | undefined, nowMs: number): string[] {
+  if (!serverRallies) return [];
+  return Object.entries(bound ?? {}).filter(([id, e]) => e.kept && !serverRallies.includes(id) && nowMs - (e.at ?? 0) > NEW_BINDING_MS).map(([id]) => id);
 }
 
 /** Wo der Trupp nach dem Kampf um Vulkan, Nest oder Höhle geblieben ist. Sonst null, dann läuft er heim und wird abgeholt. */

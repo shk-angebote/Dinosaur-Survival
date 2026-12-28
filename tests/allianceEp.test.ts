@@ -101,6 +101,7 @@ test('Allianz-EP: Niederlage, verpasster Boss, abgebrochene Rallye und laufende 
   s.saveRally(rally({ rallyId: 'x3' }, { cancelled: true }));
   s.saveRally(rally({ rallyId: 'x4', status: 'evaluating' }));
   s.saveRally(rally({ rallyId: 'x5', battleResult: null }));
+  s.saveRally(rally({ rallyId: 'x6', target: { ...rally().target, type: 'volcano' } }, { reinforced: true })); // eigene Besatzung nur aufgefüllt
   assert.equal(epOf(s), 1_000);
 });
 

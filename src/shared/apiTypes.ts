@@ -698,6 +698,8 @@ export interface EconomySyncResponse {
   completedHealing?: CompletedHealingDTO[];
   /** Gerade abgebuchte Verluste aus Server-Schlachten (einmalig). */
   casualties?: TroopCasualtyDTO[];
+  /** Rallyes, in denen noch eigene Soldaten unterwegs sind. Alle anderen Bindungen gibt der Browser frei. */
+  rallies?: string[];
   /** Expeditionen (laufend/fertig, M5 Etappe 2a). */
   expeditions?: ExpeditionJobDTO[];
   exploration?: ExplorationStateDTO;

@@ -1,6 +1,6 @@
 /**
  * Allianz-Rally-Service: spricht mit dem Spielserver, mit lokalem Ersatzspeicher, wenn dieser nicht antwortet.
- * Countdowns rechnet jeder Browser aus den Zeitstempeln der Rally. Jeder Teilnehmer holt seine Rückkehr selbst einmal ab.
+ * Countdowns rechnet jeder Browser aus den Zeitstempeln der Rally. Die Rückkehr bucht der Server von allein.
  */
 
 import { gameNow } from '../game/gameClock';
@@ -128,6 +128,7 @@ function parseBattleResult(raw: unknown): RallyBattleResultDTO | null {
     victory: Boolean(br.victory),
     ...(br.missed === true ? { missed: true } : {}),
     ...(br.cancelled === true ? { cancelled: true } : {}),
+    ...(br.reinforced === true ? { reinforced: true } : {}),
     totalRallyPower: Math.max(0, Math.round(Number(br.totalRallyPower || 0))),
     targetPower: Math.max(1, Math.round(Number(br.targetPower || 1))),
     lossRate: Math.min(1, Math.max(0, Number(br.lossRate || 0))),
@@ -584,10 +585,9 @@ export async function evaluateAndResolveRallyIfDue(
 }
 
 /**
- * Phase C — Lazy Truppenrückkehr (Lazy Return / Claim):
- * Wird niemals für fremde Spieler ausgeführt!
- * Der Server prüft, ob gameNow() >= returnEndsAt und noch nicht abgeholt, markiert participants[i].claimed = true
- * und liefert das eigene Ergebnis zurück, damit der Caller genau 1 Update am eigenen Spielstand ausführt.
+ * Phase C — Truppenrückkehr des eigenen Spielers:
+ * Der Server bucht sie von allein, sobald der Trupp zu Hause ist. Die Nachfrage beschleunigt das nur und liefert das
+ * eigene Ergebnis. Steht darin `reported`, hat der Server schon gebucht und berichtet, sonst rechnet der Browser ab.
  */
 export async function claimOwnRallyReturn(params: {
   rally: RallyDTO;

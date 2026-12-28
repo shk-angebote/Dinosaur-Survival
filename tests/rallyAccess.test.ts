@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canJoinRally, rallyStartAllianceId, ralliesForAlliance } from '../src/server/rallyAccess.ts';
+import { canJoinRally, canSeeRally, rallyStartAllianceId, ralliesForAlliance } from '../src/server/rallyAccess.ts';
 
 const mk = (id: string, allianceId: string, createdAt: number, serverId = 's1'): any => ({ rallyId: id, allianceId, createdAt, serverId });
 
@@ -32,4 +32,13 @@ test('Rally beitreten: nur Mitglieder der Allianz der Rally', () => {
   assert.equal(canJoinRally({ allianceId: 'A1' }, 'A2'), false);
   assert.equal(canJoinRally({ allianceId: 'A1' }, undefined), false);
   assert.equal(canJoinRally({ allianceId: '' }, undefined), false, 'keine Allianz passt nie');
+});
+
+test('Rally ansehen, auswerten, abholen: Mitglieder der Allianz und wer selbst mitgezogen ist', () => {
+  const rally: any = { allianceId: 'A1', participants: [{ playerId: 'lea' }, { playerId: 'max' }] };
+  assert.equal(canSeeRally(rally, 'nora', 'A1'), true);
+  assert.equal(canSeeRally(rally, 'max', 'A2'), true, 'hat die Allianz inzwischen gewechselt');
+  assert.equal(canSeeRally(rally, 'max', undefined), true, 'hat die Allianz verlassen');
+  assert.equal(canSeeRally(rally, 'nora', 'A2'), false);
+  assert.equal(canSeeRally(rally, 'nora', undefined), false);
 });

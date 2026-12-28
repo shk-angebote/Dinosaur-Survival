@@ -157,13 +157,13 @@ import { homeTroops } from './src/server/economyCombat.ts';
 import { checkAllianceField, isPointOpen, testPhaseFrom, zoneStatus } from './src/shared/worldZones.ts';
 import { heroMarchPct } from './src/shared/marchRules.ts';
 import { boostRallyMarch, MARCH_BOOSTS } from './src/server/marchBoost.ts';
-import { canJoinRally, rallyStartAllianceId, ralliesForAlliance } from './src/server/rallyAccess.ts';
+import { canJoinRally, canSeeRally, rallyStartAllianceId, ralliesForAlliance } from './src/server/rallyAccess.ts';
+import { returnOutcome, settleReturns } from './src/server/rallyReturns.ts';
 import { canAddMarch,
   canProposeTrade, clampMarchTimes, createHitLimiter, createTtlMemo, limitSharedReport } from './src/server/abuseLimits.ts';
 import { serverMarchSec, volcanoSpeedPct } from './src/server/marchTime.ts';
-import { isLateJoiner, rallyMarches } from './src/shared/rallyJoin.ts';
+import { rallyMarches } from './src/shared/rallyJoin.ts';
 import { INITIAL_SETTLEMENT_TILE_X, INITIAL_SETTLEMENT_TILE_Y } from './src/shared/apiTypes.ts';
-import { emptyRallyTroops } from './src/shared/rallyEngine.ts';
 import { canSettleDodo, settleDodo, canStartDodo, dodoActive, dodoJoinCheck, dodoTarget, injuriesOnly, recordDodoDamage, registerDodoRally, startDodo } from './src/shared/dodoEvent.ts';
 import { getMaxMarchQueuesForBonfire } from './src/shared/gameEngine.ts';
 import { checkTeleportTarget, relocateFromFog, settlementPosition } from './src/server/settlementPlacement.ts';
@@ -180,7 +180,7 @@ import { volcanoRallyTarget } from './src/server/volcanoRally.ts';
 import { assaultVolcano, refillVolcano } from './src/server/volcanoAssault.ts';
 import { nextBossUnlockAt } from './src/shared/bossRules.ts';
 import type { RallyTargetDTO } from './src/shared/rallyEngine.ts';
-import { bookRallyReturn, evaluateRallySquad, fortressOutcomes, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
+import { boundRallies, evaluateRallySquad, fortressOutcomes, mergeReservations, rallyReservation } from './src/server/rallyTroops.ts';
 import { newRallyId } from './src/server/rallyStore.ts';
 import { cavePoint, isCaveId } from './src/shared/caveSpots.ts';
 import { caveGarrisonsOf, caveSwitches } from './src/server/caves.ts';
@@ -488,14 +488,28 @@ async function startServer() {
     key: `node:${x.id}`, kind: 'node', id: x.id, xPct: x.xPct, yPct: x.yPct, resource: x.resource, level: x.level,
     capacity: x.capacity, remaining: x.remaining, spawnVersion: x.spawnVersion, updatedAt: x.updatedAt,
   });
+  /** Rallye speichern und melden. Truppen und Stärke der Teilnehmer gehen nur die eigene Allianz etwas an. */
+  function publishRally(rally: RallyDTO) {
+    worldStore.saveRally(rally);
+    sendToAllianceMembers(rally.allianceId, { type: 'rally:update', payload: rally });
+  }
+
+  /** Trupps, die zu Hause sind: Der Server bucht und berichtet selbst, auch wenn der Spieler gerade nicht da ist. */
+  function settleRallyReturns(rally: RallyDTO, nowMs: number): RallyDTO {
+    const settled = ECONOMY_AUTHORITY ? settleReturns(rally, nowMs, (uid) => worldStore.getEconomyLedger(uid), (uid, ledger) => worldStore.setEconomyLedger(uid, ledger)) : null;
+    if (!settled) return rally;
+    publishRally(settled.rally);
+    for (const { uid, mail } of settled.mails) mailboxes.deliver(uid, mail);
+    return settled.rally;
+  }
+
   // Atomar im Node-Event-Loop: erst evaluating, dann resolved
   function resolveRally(rally: RallyDTO, nowMs: number): RallyDTO {
     const evaluating: RallyDTO = { ...rally, status: 'evaluating' };
     worldStore.saveRally(evaluating);
     const { battleResult, updatedTarget } = evaluateRallyCombat(evaluating, nowMs);
     const resolved: RallyDTO = { ...evaluating, status: 'resolved', battleResult, target: updatedTarget };
-    worldStore.saveRally(resolved);
-    broadcast({ type: 'rally:update', payload: resolved });
+    publishRally(resolved);
     return resolved;
   }
 
@@ -538,21 +552,16 @@ async function startServer() {
   function updateBossesAndBroadcast(nowMs: number) {
     syncRallyMarches(nowMs);
     const cancelled = RALLY_ALLOW_SOLO ? [] : cancelLoneRallies(worldStore.rallies.values(), nowMs);
-    for (const rally of cancelled) {
-      worldStore.saveRally(rally);
-      broadcast({ type: 'rally:update', payload: rally });
-    }
+    for (const rally of cancelled) publishRally(rally);
     for (const rally of [...worldStore.rallies.values()]) {
       if (rally.target.type === 'volcano' && !isCaveId(rally.target.targetId) && isRallyDueForResolution(rally, nowMs)) resolveVolcanoRally(rally, nowMs);
       if (rally.target.type === 'dodo' && isRallyDueForResolution(rally, nowMs)) resolveDodoRally(rally, nowMs);
     }
     // Boss-Rallyes nur hier auswerten, damit die Reihenfolge der Ankunft gilt
     const fought = resolveBossRallies(worldStore.bossWorld, worldStore.rallies.values(), nowMs, evaluateRallyCombat);
-    for (const rally of fought) {
-      worldStore.saveRally(rally);
-      broadcast({ type: 'rally:update', payload: rally });
-    }
+    for (const rally of fought) publishRally(rally);
     if (worldStore.updateBossWorld(nowMs, BOSS_UNLOCK_ALL) || fought.length > 0) broadcast({ type: 'world:bosses', payload: bossPayload(nowMs) });
+    for (const rally of [...worldStore.rallies.values()]) settleRallyReturns(rally, nowMs);
   }
 
   function settleDinosAndBroadcast(nowMs: number) {
@@ -1032,7 +1041,7 @@ async function startServer() {
         );
       }
       // Sagt dem Shop-Fenster, ob Kaufen (ohne Bezahlung, nur Testbetrieb) erlaubt ist
-      res.json({ ...result.response, shopEnabled: testShopAllowed() });
+      res.json({ ...result.response, rallies: boundRallies(worldStore.rallies.values(), identity.uid), shopEnabled: testShopAllowed() });
     } catch (err) {
       console.error('[economy/sync] Fehler:', err);
       res.status(500).json({ ok: false, error: 'Wirtschafts-Abgleich fehlgeschlagen.' });
@@ -1178,8 +1187,7 @@ async function startServer() {
             for (const rally of worldStore.rallies.values()) {
               const next = boostRallyMarch(rally, identity.uid, marchId, Date.now(), pct);
               if (!next) continue;
-              worldStore.saveRally(next);
-              broadcast({ type: 'rally:update', payload: next });
+              publishRally(next);
               return true;
             }
             return false;
@@ -2035,12 +2043,14 @@ async function startServer() {
     const fight = settled?.fight ?? null;
 
     // Jeder Mitkämpfer bekommt bei einem Sieg am Vulkan die Beute
+    const outcomes = fortressOutcomes(onTime, fight);
     if (!nest && fight?.won && ECONOMY_AUTHORITY) {
       for (const p of onTime) {
         const ledger = worldStore.getEconomyLedger(p.playerId);
         if (!ledger) continue;
-        bookVolcanoLoot(ledger);
+        const loot = bookVolcanoLoot(ledger);
         worldStore.setEconomyLedger(p.playerId, ledger);
+        outcomes[p.playerId] = { ...outcomes[p.playerId], loot: { ...loot.resources, fur: 0 }, items: loot.items };
       }
     }
 
@@ -2051,16 +2061,16 @@ async function startServer() {
       battleResult: {
         victory: Boolean(settled?.reinforce || fight?.won),
         ...(open ? {} : { missed: true }),
+        ...(settled?.reinforce ? { reinforced: true } : {}),
         totalRallyPower: fight?.attackerPower ?? onTime.reduce((a, p) => a + p.power, 0),
         targetPower: fight?.defenderPower ?? rally.target.power,
         lossRate: fight?.attackerLossRate ?? 0,
         battleTimestamp: nowMs,
         returnEndsAt: nowMs,
-        participantOutcomes: fortressOutcomes(onTime, fight),
+        participantOutcomes: outcomes,
       },
     };
-    worldStore.saveRally(resolved);
-    broadcast({ type: 'rally:update', payload: resolved });
+    publishRally(resolved);
   }
 
   // Einzelangriff auf ein Dinonest (oder Nachfüllen der eigenen Besatzung)
@@ -4891,10 +4901,7 @@ async function startServer() {
   /** Erst die fälligen Ankünfte, dann Auswertung, Ankündigung und Beginn. Neuer Stand, Märsche und Meldungen gehen an alle. */
   function settleCavesAndBroadcast(nowMs: number) {
     const arrived = caveArrivals(caveContext, nowMs, worldStore.rallies.values());
-    for (const rally of arrived.rallies) {
-      worldStore.saveRally(rally);
-      broadcast({ type: 'rally:update', payload: rally });
-    }
+    for (const rally of arrived.rallies) publishRally(rally);
     for (const a of arrived.back) if (a.returnsAt > nowMs) publishPvpMarch(a, true);
     if (arrived.changed) worldStore.schedulePersist();
     const plan = worldStore.settleCaveWorld(nowMs);
@@ -5075,8 +5082,7 @@ async function startServer() {
     const outcomes: typeof battleResult.participantOutcomes = {};
     for (const p of onTime) if (battleResult.participantOutcomes[p.playerId]) outcomes[p.playerId] = injuriesOnly(battleResult.participantOutcomes[p.playerId]);
     const resolved: RallyDTO = { ...rally, status: 'resolved', battleResult: { ...battleResult, victory: true, participantOutcomes: outcomes } };
-    worldStore.saveRally(resolved);
-    broadcast({ type: 'rally:update', payload: resolved });
+    publishRally(resolved);
     // Schaden zählt nur, wenn die Rallye zum aktuellen Event gehört
     const alliance = worldStore.alliances.get(rally.allianceId);
     if (alliance?.dodo && alliance.dodo.rallies[rally.leaderId] === rally.rallyId) {
@@ -5295,13 +5301,12 @@ async function startServer() {
       participants: [leaderParticipant],
       battleResult: null,
     };
-    worldStore.saveRally(rally);
+    publishRally(rally);
     bumpWeeklyRally(identity.uid, nowMs);
     if (target.type === 'dodo' && alliance?.dodo) {
       alliance.dodo = registerDodoRally(alliance.dodo, identity.uid, rallyId);
       publishAllianceUpdate(worldStore.upsertAlliance(alliance));
     }
-    broadcast({ type: 'rally:update', payload: rally });
     res.json({ ok: true, rally, serverTimeMs: nowMs });
   });
 
@@ -5392,9 +5397,8 @@ async function startServer() {
       currentTroopCount: rally.currentTroopCount + joinCount,
       participants: [...rally.participants, nextParticipant],
     };
-    worldStore.saveRally(updated);
+    publishRally(updated);
     bumpWeeklyRally(identity.uid, nowMs);
-    broadcast({ type: 'rally:update', payload: updated });
     syncRallyMarches(nowMs);
     res.json({ ok: true, rally: updated, serverTimeMs: nowMs });
   });
@@ -5409,6 +5413,10 @@ async function startServer() {
     const rally = typeof body.rallyId === 'string' ? worldStore.rallies.get(body.rallyId) : undefined;
     if (!rally) {
       res.status(404).json({ ok: false, error: 'Rally nicht gefunden.' });
+      return;
+    }
+    if (!canSeeRally(rally, identity.uid, worldStore.getAllianceByUid(identity.uid)?.allianceId)) {
+      res.status(403).json({ ok: false, error: 'Diese Rally gehört zu einer anderen Allianz.' });
       return;
     }
     const nowMs = Date.now();
@@ -5439,32 +5447,25 @@ async function startServer() {
       res.status(404).json({ ok: false, error: 'Rally nicht gefunden.' });
       return;
     }
+    if (!canSeeRally(rally, identity.uid, worldStore.getAllianceByUid(identity.uid)?.allianceId)) {
+      res.status(403).json({ ok: false, error: 'Diese Rally gehört zu einer anderen Allianz.' });
+      return;
+    }
     const nowMs = Date.now();
     if (!canPlayerClaimRally(rally, identity.uid, nowMs)) {
       res.json({ ok: true, rally, alreadyHandled: true, serverTimeMs: nowMs });
       return;
     }
     const mine = rally.participants.find((p) => p.playerId === identity.uid)!;
-    const reserved = mine.reserved === true;
-    const late = isLateJoiner(rally, mine);
-    // Wer zu spät kam, bekommt nur seine Truppen zurück
-    const result = late
-      ? { surviving: sanitizeRallyTroops(mine.troops), wounded: emptyRallyTroops(), dead: emptyRallyTroops(), loot: { meat: 0, wood: 0, stone: 0, fur: 0 } }
-      : rally.battleResult!.participantOutcomes[identity.uid];
-    // Verluste und Beute bucht der Server; ältere Rallyes (Soldaten schon abgezogen) rechnet weiter der Browser ab
-    const atVolcano = rally.volcanoBooked === true && !late;
-    const ledger = ECONOMY_AUTHORITY && reserved && !atVolcano ? worldStore.getEconomyLedger(identity.uid) : undefined;
-    if (ledger) {
-      bookRallyReturn(ledger, rally.rallyId, identity.uid, result);
-      worldStore.setEconomyLedger(identity.uid, ledger);
+    const outcome = returnOutcome(rally, mine);
+    // Normalfall: Der Server bucht und schreibt den Bericht, derselbe Weg wie beim Zeitgeber
+    if (ECONOMY_AUTHORITY && mine.reserved) {
+      res.json({ ok: true, rally: settleRallyReturns(rally, nowMs), outcome: { ...outcome, serverBooked: true, reported: true }, serverTimeMs: nowMs });
+      return;
     }
-    const outcome = { ...result, troopsStayed: reserved, serverBooked: Boolean(ledger) || (atVolcano && ECONOMY_AUTHORITY), late, missed: !late && rally.battleResult!.missed === true, cancelled: !late && rally.battleResult!.cancelled === true };
-    const updatedParticipants = rally.participants.map((p) =>
-      p.playerId === identity.uid ? { ...p, claimed: true } : p
-    );
-    const updated: RallyDTO = { ...rally, participants: updatedParticipants };
-    worldStore.saveRally(updated);
-    broadcast({ type: 'rally:update', payload: updated });
+    // Notschalter oder ganz alte Rallye (Soldaten schon abgezogen): Der Browser rechnet ab
+    const updated: RallyDTO = { ...rally, participants: rally.participants.map((p) => (p === mine ? { ...p, claimed: true } : p)) };
+    publishRally(updated);
     res.json({ ok: true, rally: updated, outcome, serverTimeMs: nowMs });
   });
 

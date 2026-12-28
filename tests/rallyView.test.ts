@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { noFightText, powerShare, squadFate } from '../src/game/rallyView.ts';
+import { noFightText, powerShare, squadFate, staleRallies } from '../src/game/rallyView.ts';
 import { setLanguage } from '../src/shared/i18n.ts';
 import { bossTarget } from '../src/shared/bossRules.ts';
 import { ensureBosses, sanitizeBossWorld } from '../src/server/bossWorld.ts';
@@ -34,12 +34,20 @@ test('Wo der Trupp nach dem Kampf geblieben ist', () => {
   for (const victory of [true, false]) assertTranslated(squadFate(rally({}, victory), p)!);
 });
 
-test('Bericht: Wer zu spät kam, hat keinen Anteil an der Kampfkraft', () => {
+test('Bericht: Die Anteile ergeben zusammen 100 %, auch wenn Fähigkeiten die Rallye stärker machen', () => {
   setLanguage('de');
-  const rally = { gatherEndsAt: 1000, battleResult: { totalRallyPower: 4660 } } as any;
-  const share = (power: number, travelMs: number) => powerShare(rally, { joinedAt: 0, travelMs, power } as any);
-  assert.equal(share(4660, 500), '100%');
-  assert.equal(share(1165, 500), '25%');
-  assert.equal(share(5860, 1500), 'zu spät', 'seine Truppen zählen in der Summe nicht mit, sonst stünden hier 126 %');
-  assert.equal(powerShare({ gatherEndsAt: 1000, battleResult: { totalRallyPower: 0 } } as any, { joinedAt: 0, travelMs: 0, power: 0 } as any), '0%');
+  const p = (power: number, travelMs = 0) => ({ joinedAt: 0, travelMs, power }) as any;
+  const participants = [p(3000), p(1000, 500), p(5860, 1500)];
+  // 4.000 aus den Trupps, 6.000 mit dem Bonus aller Helden
+  const rally = { gatherEndsAt: 1000, participants, battleResult: { totalRallyPower: 6000 } } as any;
+  assert.deepEqual(participants.map((x) => powerShare(rally, x)), ['75%', '25%', 'zu spät'], 'wer zu spät kam, zählt in der Summe nicht mit');
+  assert.equal(powerShare({ ...rally, participants: [p(0)] }, p(0)), '0%');
+});
+
+test('Gebundene Soldaten: Was der Server nicht mehr kennt, wird frei', () => {
+  const bound = { alt: { kept: true }, offen: { kept: true, at: 0 }, neu: { kept: true, at: 70_001 }, frueher: { at: 0 } };
+  assert.deepEqual(staleRallies(bound, ['offen'], 100_000), ['alt'], '„neu“ ist keine 30 Sekunden alt, „frueher“ ist vom Bestand abgezogen und kommt nur mit der Abrechnung zurück');
+  assert.deepEqual(staleRallies(bound, ['offen'], 100_002), ['alt', 'neu']);
+  assert.deepEqual(staleRallies(bound, undefined, 100_002), [], 'der Server hat nichts dazu gesagt');
+  assert.deepEqual(staleRallies(undefined, [], 100_002), []);
 });

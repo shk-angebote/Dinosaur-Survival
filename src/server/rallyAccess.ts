@@ -23,3 +23,8 @@ export function rallyStartAllianceId(myAllianceId: string | undefined): string |
 export function canJoinRally(rally: Pick<RallyDTO, 'allianceId'>, myAllianceId: string | undefined): boolean {
   return Boolean(myAllianceId) && rally.allianceId === myAllianceId;
 }
+
+/** Auswerten und Abholen: Mitglieder der Allianz, dazu jeder Teilnehmer, auch wenn er sie inzwischen verlassen hat. */
+export function canSeeRally(rally: Pick<RallyDTO, 'allianceId' | 'participants'>, uid: string, myAllianceId: string | undefined): boolean {
+  return canJoinRally(rally, myAllianceId) || rally.participants.some((p) => p.playerId === uid);
+}

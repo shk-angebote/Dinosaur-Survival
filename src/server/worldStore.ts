@@ -664,7 +664,7 @@ export class PersistentWorldStore {
     const stored = this.rallies.get(rally.rallyId);
     if (stored?.epBooked && !rally.epBooked) rally = { ...rally, epBooked: true };
     const r = rally.battleResult;
-    if (rally.epBooked || rally.status !== 'resolved' || !r?.victory || r.missed || r.cancelled || isCaveId(rally.target?.targetId)) return rally;
+    if (rally.epBooked || rally.status !== 'resolved' || !r?.victory || r.missed || r.cancelled || r.reinforced || isCaveId(rally.target?.targetId)) return rally;
     const type = rally.target?.type;
     const source: AllianceEpSource | null = type === 'dino_boss' || type === 'titan' ? 'boss' : type === 'volcano' || type === 'nest' ? 'volcano' : null;
     const alliance = source ? this.alliances.get(rally.allianceId) : undefined;

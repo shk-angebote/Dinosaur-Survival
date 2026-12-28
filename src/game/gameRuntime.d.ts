@@ -222,6 +222,8 @@ export interface GameRuntimeSnapshot {
 }
 
 import type {
+  RallyDTO,
+  RallyParticipantDTO,
   RallyParticipantOutcomeDTO,
   RallyTargetDTO,
   RallyTroopsDTO,
@@ -379,7 +381,8 @@ export interface GameRuntimeHandle {
   launchCaveAttack: (caveId: string, heroIds: string[], troops: RallyTroopsDTO) => Promise<RallyReservationResult>;
   launchPvpScout: (targetUid: string) => Promise<RallyReservationResult>;
   launchPvpAttack: (targetUid: string, heroIds: string[], troops: RallyTroopsDTO) => Promise<RallyReservationResult>;
-  applyRallyReturn: (rallyId: string, outcome: RallyParticipantOutcomeDTO, targetName?: string) => boolean;
+  releaseRally: (rallyId: string) => boolean;
+  applyRallyReturn: (rally: RallyDTO, me: RallyParticipantDTO, outcome: RallyParticipantOutcomeDTO) => void;
   dispatchSettlementAction: (
     action: 'scout' | 'reinforce' | 'attack',
     target: WorldPlayerTarget,

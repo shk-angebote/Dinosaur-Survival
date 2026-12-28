@@ -11,6 +11,7 @@ import { rallyReturnMessage,
   isRallyDueForResolution,
   sumRallyTroops,
   type RallyDTO,
+  type RallyParticipantDTO,
   type RallyParticipantOutcomeDTO,
   type RallyTargetDTO,
   type RallyTroopsDTO,
@@ -28,11 +29,13 @@ export interface UseAllianceRalliesOptions {
   allianceId: string | null;
   playerId: string;
   playerName: string;
-  autoClaimEnabled: boolean; // true wenn Weltkarte oder Rally-Fenster offen ist (Phase C)
+  autoClaimEnabled: boolean; // true, sobald das Spiel läuft. Ein bestimmtes Fenster muss dafür nicht offen sein
   getTroopSnapshot: () => RallyTroopSnapshot;
   reserveTroops: (rallyId: string, troops: RallyTroopsDTO, heroIds?: string[]) => RallyReservationResult;
   rollbackReservation: (rallyId: string) => void;
-  applyReturnOutcome: (rallyId: string, outcome: RallyParticipantOutcomeDTO, targetName?: string) => boolean;
+  /** Soldaten freigeben, die der Server schon heimgeholt hat. `false`: Es war nichts mehr gebunden. */
+  releaseReturned: (rallyId: string) => boolean;
+  applyReturnOutcome: (rally: RallyDTO, me: RallyParticipantDTO, outcome: RallyParticipantOutcomeDTO) => void;
 }
 
 export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
@@ -45,6 +48,7 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
     getTroopSnapshot,
     reserveTroops,
     rollbackReservation,
+    releaseReturned,
     applyReturnOutcome,
   } = opts;
 
@@ -134,7 +138,12 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
     })();
   }, [rallies, nowMs, allianceId]);
 
-  // 4. Phase C: Lazy Truppenrückkehr (nur für den eigenen Spieler, sobald Weltkarte oder Rally-Fenster offen & returnEndsAt erreicht)
+  const noteReturn = useCallback((rally: RallyDTO, me: RallyParticipantDTO, loot: RallyParticipantOutcomeDTO['loot'] | undefined) => {
+    const stayed = rally.battleResult?.victory === true && settledAtBattle(rally, me);
+    setFeedback({ kind: 'ok', text: rallyReturnMessage(loot, rally.target.targetName, stayed) });
+  }, []);
+
+  // 4. Phase C: Truppenrückkehr des eigenen Spielers. Der Server bucht sie selbst, spätestens nach drei Sekunden, das Nachfragen beschleunigt es nur
   const claimRally = useCallback(
     async (rally: RallyDTO): Promise<boolean> => {
       if (!canPlayerClaimRally(rally, playerId, gameNow())) return false;
@@ -147,20 +156,17 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
           authToken: token,
         });
         if (res.ok && res.outcome) {
-          applyReturnRef.current(rally.rallyId, res.outcome, rally.target.targetName);
-          // Server-Buchung sofort abholen
-          if (res.outcome.serverBooked) void bridge.requestEconomySync();
+          // Ohne Server-Wirtschaft rechnet das Spiel selbst ab, sonst gibt es unten nur noch die Soldaten frei
+          if (!res.outcome.reported) {
+            const me = rally.participants.find((p) => p.playerId === playerId)!;
+            applyReturnRef.current(rally, me, res.outcome);
+            noteReturn(rally, me, res.outcome.loot);
+          }
           if (res.rally) {
             setRallies((prev) =>
               prev.map((item) => (item.rallyId === res.rally!.rallyId ? res.rally! : item))
             );
           }
-          const me = rally.participants.find((p) => p.playerId === playerId)!;
-          const stayed = rally.battleResult?.victory === true && settledAtBattle(rally, me);
-          setFeedback({
-            kind: 'ok',
-            text: rallyReturnMessage(res.outcome.loot, rally.target.targetName, stayed),
-          });
           return true;
         }
         if (res.error) {
@@ -171,7 +177,7 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
         setBusyId((cur) => (cur === `claim:${rally.rallyId}` ? null : cur));
       }
     },
-    [playerId]
+    [playerId, noteReturn]
   );
 
   useEffect(() => {
@@ -186,12 +192,15 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
     })();
   }, [autoClaimEnabled, allianceId, playerId, rallies, nowMs, claimRally]);
 
-  // Schon abgeholte Rallyes (z. B. Antwort ging verloren): Bindung der Soldaten lösen
+  // Der Server hat den Trupp heimgeholt: Soldaten freigeben, Verluste und Beute gleich abgleichen
   useEffect(() => {
     for (const r of rallies) {
-      if (r.participants.some((p) => p.playerId === playerId && p.reserved && p.claimed)) rollbackReservation(r.rallyId);
+      const me = r.participants.find((p) => p.playerId === playerId);
+      if (!me?.reserved || !me.claimed || !releaseReturned(r.rallyId)) continue;
+      void bridge.requestEconomySync();
+      noteReturn(r, me, r.battleResult?.participantOutcomes[playerId]?.loot);
     }
-  }, [rallies, playerId, rollbackReservation]);
+  }, [rallies, playerId, releaseReturned, noteReturn]);
 
   // 5. Phase A: Rally starten (1 Write Rally-Doc + 1 Write Spieler-Truppenbindung)
   const startRally = useCallback(

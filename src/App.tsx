@@ -45,6 +45,8 @@ import type {
 } from './game/gameRuntime';
 import {
   DEFAULT_ACTIVE_SERVER_ID,
+  type RallyDTO,
+  type RallyParticipantDTO,
   type RallyParticipantOutcomeDTO,
   type RallyTargetDTO,
   type RallyTroopsDTO,
@@ -469,13 +471,11 @@ export default function App() {
     runtimeRef.current?.rollbackRallyReservation(rallyId);
   }, []);
 
-  const handleApplyRallyReturn = useCallback(
-    (rallyId: string, outcome: RallyParticipantOutcomeDTO, targetName?: string): boolean => {
-      if (!runtimeRef.current) return false;
-      return runtimeRef.current.applyRallyReturn(rallyId, outcome, targetName);
-    },
-    []
-  );
+  const handleReleaseRally = useCallback((rallyId: string) => runtimeRef.current?.releaseRally(rallyId) ?? false, []);
+
+  const handleApplyRallyReturn = useCallback((rally: RallyDTO, me: RallyParticipantDTO, outcome: RallyParticipantOutcomeDTO) => {
+    runtimeRef.current?.applyRallyReturn(rally, me, outcome);
+  }, []);
 
   const handleRequestStartRallyFromMap = useCallback((target: RallyTargetDTO) => {
     setMapRallyTarget(target);
@@ -489,10 +489,11 @@ export default function App() {
     allianceId: myAlliance?.allianceId || null,
     playerId: session.uid,
     playerName: session.tribeName,
-    autoClaimEnabled: started && (activeTab === 'worldmap' || activeTab === 'alliance'),
+    autoClaimEnabled: started,
     getTroopSnapshot: handleGetRallyTroopSnapshot,
     reserveTroops: handleReserveTroopsForRally,
     rollbackReservation: handleRollbackRallyReservation,
+    releaseReturned: handleReleaseRally,
     applyReturnOutcome: handleApplyRallyReturn,
   });
 

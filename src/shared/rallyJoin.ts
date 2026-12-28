@@ -21,6 +21,12 @@ export function onTimeParticipants(rally: Pick<RallyDTO, 'gatherEndsAt' | 'parti
   return rally.participants.filter((p) => !isLateJoiner(rally, p));
 }
 
+/** Anteil an der Kampfkraft in Prozent, bezogen auf die Summe der Trupps: Den Bonus aus Fähigkeiten hat die Rallye als Ganzes. */
+export function powerSharePct(rally: Pick<RallyDTO, 'gatherEndsAt' | 'participants'>, p: RallyParticipantDTO): number {
+  const total = onTimeParticipants(rally).reduce((sum, x) => sum + x.power, 0);
+  return total > 0 && !isLateJoiner(rally, p) ? Math.round((p.power / total) * 100) : 0;
+}
+
 /** Vulkan, Nest, Dino-Höhle: Nach dem Kampf sitzt er in der Besatzung oder ist gleich zu Hause, einen Heimweg gibt es nicht. */
 export function settledAtBattle(rally: Pick<RallyDTO, 'gatherEndsAt' | 'volcanoBooked'>, p: RallyParticipantDTO): boolean {
   return rally.volcanoBooked === true && !isLateJoiner(rally, p);

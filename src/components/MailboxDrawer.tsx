@@ -940,7 +940,7 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                                     key={`${st.label}-${idx}`}
                                     className="flex items-center justify-between gap-3 py-2"
                                   >
-                                    <span className="text-stone-400">{st.label}</span>
+                                    <span className="text-stone-400">{tm(st.label)}</span>
                                     <span
                                       className={`mono font-bold tabular-nums ${
                                         st.tone === 'good'

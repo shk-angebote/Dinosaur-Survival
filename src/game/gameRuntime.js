@@ -22,6 +22,8 @@ import { isSettlementActionAvailable } from '../shared/settlementActions';
 import { advancePvpMarch, pvpBattleJustEnded, syncPvpMarches } from '../shared/pvpMarches.ts';
 import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules';
 import { rallyTroopDelta } from '../shared/rallyReturn';
+import { rallyReturnMail } from '../shared/rallyReport.ts';
+import { staleRallies } from './rallyView.ts';
 import { averageUnitPower } from '../shared/rallyPower';
 import { emblemSvgMarkup, foreignTerritory } from '../shared/allianceConfig.ts';
 import { DODO_NEST_MAX_LEVEL, checkDodoNestPlacement } from '../shared/dodoNest.ts';
@@ -3293,6 +3295,20 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         // Verluste, die der Server gebucht hat: aus dem Dorf abziehen und in Krankenzelt oder Friedhof einsortieren.
+        /** Der Server hat diese Rallyes abgerechnet: Soldaten freigeben und den Bericht gleich holen. */
+        function releaseRallies(ids) {
+          const home = ids.filter((id) => state?.inRallyTroops?.[id]);
+          if (home.length === 0) return false;
+          for (const id of home) delete state.inRallyTroops[id];
+          SoundFX.play('complete');
+          saveState();
+          renderAll();
+          emitSnapshot();
+          refreshPvpSoon();
+          window.DinoMultiplayer?.syncMailbox?.();
+          return true;
+        }
+
         function applyServerCasualties(events) {
           if (!Array.isArray(events) || events.length === 0) return false;
           ensureTroopTiers();
@@ -27644,6 +27660,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   saveState();
                   renderAll();
                 }
+                releaseRallies(staleRallies(state.inRallyTroops, response.rallies, gameNow()));
                 // M5: Gutschrift aus Spieler-Handel (einmalig, die Abbuchung kam als Korrektur)
                 const credits = response.tradeCredits;
                 if (credits && typeof credits === 'object') {
@@ -28873,7 +28890,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           dinorider: reqRider,
           clubman: reqClubber,
           heroes: [...heroIds],
-          kept: true // Soldaten bleiben im Bestand, gelten aber als unterwegs
+          kept: true, // Soldaten bleiben im Bestand, gelten aber als unterwegs
+          at: gameNow()
         };
         if (typeof saveState === "function") saveState();
         if (window.DinoMultiplayer) {
@@ -28905,141 +28923,27 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         // ignore rollback failure
       }
     },
-    applyRallyReturn(rallyId, outcome, targetName) {
-      try {
-        if (!rallyId || !outcome) return false;
-        if (!state.troops) state.troops = { slinger: 0, clubman: 0, dinorider: 0 };
-        if (!state.injuredTroops) state.injuredTroops = { slinger: 0, clubman: 0, dinorider: 0 };
-        if (!state.fallenTroops) state.fallenTroops = { slinger: 0, clubman: 0, dinorider: 0 };
-        if (!state.resources) state.resources = { meat: 0, wood: 0, stone: 0, fur: 0 };
-
-        const surv = outcome.surviving || {};
-        const wound = outcome.wounded || {};
-        const dead = outcome.dead || {};
-        const loot = outcome.loot || {};
-
-        // 1. Bestand: gebundene Soldaten verlieren nur ihre Verluste, ältere Rallyes bringen Überlebende zurück
-        const stayed = Boolean(outcome.troopsStayed ?? state.inRallyTroops?.[rallyId]?.kept);
-        const delta = rallyTroopDelta(outcome, stayed);
-        const sSurv = Math.max(0, Math.floor(Number(surv.slinger || 0)));
-        const rSurv = Math.max(0, Math.floor(Number(surv.rider || 0)));
-        const cSurv = Math.max(0, Math.floor(Number(surv.clubber || 0)));
-        for (const tk of ["slinger", "clubman", "dinorider"]) {
-          state.troops[tk] = Math.max(0, Number(state.troops[tk] || 0) + delta[tk]);
+    /** Der Server hat den Trupp schon heimgeholt. `false`: Es war nichts mehr gebunden. */
+    releaseRally: (rallyId) => releaseRallies([rallyId]),
+    /** Nur ohne Server-Wirtschaft (Notschalter, Offline-Fassung): Verluste und Beute selbst buchen, den Bericht selbst schreiben. */
+    applyRallyReturn(rally, me, outcome) {
+      const delta = rallyTroopDelta(outcome, Boolean(outcome.troopsStayed ?? me.reserved));
+      for (const [tk, key] of [["slinger", "slinger"], ["clubman", "clubber"], ["dinorider", "rider"]]) {
+        state.troops[tk] = Math.max(0, Number(state.troops[tk] || 0) + delta[tk]);
+        for (const [bucket, part] of [["injuredTroops", "wounded"], ["fallenTroops", "dead"]]) {
+          if (!state[bucket]) state[bucket] = { slinger: 0, clubman: 0, dinorider: 0 };
+          state[bucket][tk] = Number(state[bucket][tk] || 0) + Math.max(0, Math.floor(Number(outcome[part]?.[key] || 0)));
         }
-
-        const booked = Boolean(outcome.serverBooked); // dann kommen Verluste und Beute mit dem Abgleich
-        if (outcome.reported) {
-          // Dino-Höhle: Der Server hat gebucht und den Bericht geschrieben. Wer drin sitzt, steht in der Abfrage.
-          delete state.inRallyTroops?.[rallyId];
-          saveState();
-          renderAll();
-          emitSnapshot();
-          void refreshPvp();
-          window.DinoMultiplayer?.syncMailbox?.();
-          return true;
-        }
-        if (outcome.missed || outcome.cancelled || outcome.late) {
-          // Kein Kampf (Boss schon weg oder Rallye storniert): nur die Soldaten freigeben
-          if (state.inRallyTroops) delete state.inRallyTroops[rallyId];
-          saveState();
-          showToast(t(outcome.late ? 'boss.lateHome' : outcome.cancelled ? 'boss.cancelled' : 'boss.missed'), 'warn');
-          renderAll();
-          emitSnapshot();
-          return true;
-        }
-
-        // 2. Verwundete (70%) direkt ins Krankenzelt
-        const sWound = Math.max(0, Math.floor(Number(wound.slinger || 0)));
-        const rWound = Math.max(0, Math.floor(Number(wound.rider || 0)));
-        const cWound = Math.max(0, Math.floor(Number(wound.clubber || 0)));
-        if (!booked) {
-          state.injuredTroops.slinger = Number(state.injuredTroops.slinger || 0) + sWound;
-          state.injuredTroops.dinorider = Number(state.injuredTroops.dinorider || 0) + rWound;
-          state.injuredTroops.clubman = Number(state.injuredTroops.clubman || 0) + cWound;
-        }
-
-        // 3. Gefallene (30%) direkt in die Friedhof-Statistik
-        const sDead = Math.max(0, Math.floor(Number(dead.slinger || 0)));
-        const rDead = Math.max(0, Math.floor(Number(dead.rider || 0)));
-        const cDead = Math.max(0, Math.floor(Number(dead.clubber || 0)));
-        if (!booked) {
-          state.fallenTroops.slinger = Number(state.fallenTroops.slinger || 0) + sDead;
-          state.fallenTroops.dinorider = Number(state.fallenTroops.dinorider || 0) + rDead;
-          state.fallenTroops.clubman = Number(state.fallenTroops.clubman || 0) + cDead;
-        }
-
-        // 4. Beute aufs Ressourcenkonto buchen
-        let totalLoot = 0;
-        for (const rk of ["meat", "wood", "stone", "fur"]) {
-          const amt = Math.max(0, Math.floor(Number(loot[rk] || 0)));
-          if (amt > 0) {
-            if (!booked) creditResources({ [rk]: amt }, 'world_loot');
-            totalLoot += amt;
-          }
-        }
-
-        // 5. Rally-Bindung freigeben & genau 1x speichern (lokal + Cloud)
-        if (state.inRallyTroops && typeof state.inRallyTroops === "object") {
-          delete state.inRallyTroops[rallyId];
-        }
-        if (typeof ensureTroopTiers === "function") ensureTroopTiers();
-        if (typeof saveState === "function") saveState();
-        if (window.DinoMultiplayer) {
-          window.DinoMultiplayer.saveToCloud(state, true);
-        }
-        const totalWound = sWound + rWound + cWound;
-        const totalSurv = sSurv + rSurv + cSurv;
-        const totalDead = sDead + rDead + cDead;
-        const rallySentTroops = {
-          slinger: sSurv + sWound + sDead,
-          clubman: cSurv + cWound + cDead,
-          dinorider: rSurv + rWound + rDead,
-        };
-        const ownTribeName = (mpWorld && mpWorld.session && mpWorld.session.tribeName) || "Dein Stamm";
-        const ownHomeCoords = {
-          x: Number(state.homeTile?.x ?? DEFAULT_HOME_TILE.x),
-          y: Number(state.homeTile?.y ?? DEFAULT_HOME_TILE.y),
-        };
-        addPvpCombatReportToMailbox({
-          battleType: "settlement",
-          role: "attacker",
-          victory: totalLoot > 0 || totalSurv >= totalWound + totalDead,
-          attackerName: `${ownTribeName} (Allianz-Rally)`,
-          defenderName: targetName || "Rally-Ziel",
-          attackerCoords: ownHomeCoords,
-          attackerLevel: Math.max(1, Number(state.buildings?.bonfire?.level || 1)),
-          attackerPower: Math.max(120, (rallySentTroops.slinger * 12) + (rallySentTroops.clubman * 16) + (rallySentTroops.dinorider * 35)),
-          defenderPower: Math.max(150, Math.round(((rallySentTroops.slinger * 12) + (rallySentTroops.clubman * 16) + (rallySentTroops.dinorider * 35)) * 0.85)),
-          coordinates: {
-            x: Number(outcome.targetX ?? ownHomeCoords.x + 4),
-            y: Number(outcome.targetY ?? ownHomeCoords.y + 4),
-            label: targetName || "Rally-Ziel",
-          },
-          attackerTroops: rallySentTroops,
-          attackerInjured: totalWound,
-          attackerFallen: totalDead,
-          defenderInjured: Math.max(2, Math.round((totalWound + totalDead) * 1.15)),
-          defenderFallen: Math.max(0, Math.round(totalDead * 0.6)),
-          lootResources: loot,
-          resultNote: `Allianz-Rally gegen „${targetName || "Ziel"}“ abgeschlossen`,
-        });
-
-        if (typeof SoundFX !== "undefined" && typeof SoundFX.play === "function") {
-          SoundFX.play(totalLoot > 0 ? "complete" : "tap");
-        }
-        if (typeof showToast === "function") {
-          showToast(
-            `Rally-Rückkehr (${targetName || "Ziel"}): ${totalSurv} zurück, ${totalWound} im Krankenzelt${totalLoot > 0 ? `, +${totalLoot} Beute` : ""} · Kampfbericht im Postfach!`,
-            "ok"
-          );
-        }
-        if (typeof renderAll === "function") renderAll();
-        emitSnapshot();
-        return true;
-      } catch {
-        return false;
       }
+      creditResources(outcome.loot, "world_loot");
+      delete state.inRallyTroops?.[rally.rallyId];
+      ensureTroopTiers();
+      addMailEntry(rallyReturnMail(rally, me, outcome));
+      SoundFX.play("complete");
+      saveState();
+      window.DinoMultiplayer?.saveToCloud(state, true);
+      renderAll();
+      emitSnapshot();
     },
     dispatchSettlementAction(action, target, troops) {
       try {
