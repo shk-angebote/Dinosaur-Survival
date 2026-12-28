@@ -26,7 +26,7 @@ export const troopBonusPct = (ledger: EconomyLedgerDTO): number =>
 /** An Zitadelle und Dinonestern kommt der Kriegsrat der Allianz dazu. */
 export const volcanoBonusPct = (ledger: EconomyLedgerDTO): number => troopBonusPct(ledger) + (ledger.inputs?.alliance?.volcanoPct ?? 0);
 
-/** Verteidigungswert der Barrikade (auch in villageBuildings.js benutzt). */
+/** Was die Barrikade zur angezeigten Kampfkraft beiträgt. Im Kampf ums Dorf zählt pvpBarricade (pvpRules.ts). */
 export const barricadeDefensePower = (level: number): number => (level > 0 ? 120 + (level - 1) * 95 : 0);
 
 const BUILDING_POWER_IDS = [

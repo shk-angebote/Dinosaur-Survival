@@ -297,11 +297,10 @@ export interface PlayerCombatAndScoutStats {
 }
 
 export interface PlayerPercentagesAndLimits {
-  troopHealthPct: number;
-  critChancePct: number;
-  lethalityPct: number;
-  defensePct: number;
-  blockChancePct: number;
+  powerBonusPct: number;
+  lossCutPct: number;
+  villageDefensePct: number;
+  marchSpeedPct: number;
   maxRallySize: number;
   maxMarchSize: number;
   maxMarchCount: number;
@@ -318,7 +317,6 @@ export interface PlayerTroopsAndHealingStats {
   infirmaryLevel: number;
   infirmaryWorkers: number;
   healingSpeedPct: number;
-  healingSpeedMultiplier: number;
 }
 
 export interface PlayerPowerStatsSnapshot {

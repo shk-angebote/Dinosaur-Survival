@@ -82,14 +82,15 @@ export function resolvePvp(o: {
   const attackerLost = losses(o.attacker.troops, rates.attacker * o.attacker.lossFactor);
   // Ein schwacher Angreifer kann dem Verteidiger kaum schaden: Verluste wachsen mit dem Kräfteverhältnis (gegen Dauer-Nadelstiche)
   const impact = Math.min(1, attackerPower / Math.max(1, defenderPower));
-  const defenderLost = losses(o.defender.troops, rates.defender * o.defender.lossFactor * impact);
+  const sheltered = 1 - pvpBarricade(o.barricadeLevel).lossCutPct / 100;
+  const defenderLost = losses(o.defender.troops, rates.defender * o.defender.lossFactor * impact * sheltered);
   const deadShare = pvpDeadShare(attackerPower, defenderPower);
   const attackerFallen: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
   for (const t of TROOP_TYPES) attackerFallen[t] = Math.ceil(attackerLost[t] * deadShare);
   const survivors: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
   for (const t of TROOP_TYPES) survivors[t] = o.attacker.troops[t] - attackerLost[t];
   const loot = won
-    ? pvpLoot(o.resources, o.warehouseLevel, pvpCarry(survivors, o.attacker.heroIds.length))
+    ? pvpLoot(o.resources, o.warehouseLevel, pvpCarry(survivors, o.attacker.heroIds.length), o.barricadeLevel)
     : { meat: 0, wood: 0, stone: 0, fur: 0 };
   return {
     won,

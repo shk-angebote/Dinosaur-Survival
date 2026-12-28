@@ -10,8 +10,8 @@ Freigegeben am 14.12.2026. Alles entscheidet der Server, der Browser zeigt nur a
 | Tabu | Die eigene Allianz und Lager mit Feuerwall |
 | Verteidigung | Alle Truppen zu Hause, die 3 besten freien Helden und die Barrikade, auch wenn der Spieler offline ist |
 | Verluste Angreifer | Als Strafe fällt immer ein Teil: bis gleich stark die Hälfte der Verluste, danach weniger, ab fünffacher Überlegenheit niemand. Der Rest ins Krankenzelt, bei voller Belegung Tote |
-| Verluste Verteidiger | Nur Verwundete, keine Toten |
-| Beute | Bei Sieg ein Viertel von dem, was der Tresor nicht schützt, begrenzt durch die Tragkraft der überlebenden Truppen |
+| Verluste Verteidiger | Nur Verwundete, keine Toten. Die Barrikade senkt sie um 4 % plus 1 % je Stufe (Stufe 25: 29 %) |
+| Beute | Bei Sieg ein Viertel von dem, was der Tresor nicht schützt, begrenzt durch die Tragkraft der überlebenden Truppen. Die Barrikade senkt die Beute um 5 % (Stufe 1) bis 41 % (Stufe 25) |
 | Nach einer Niederlage | Der Verteidiger erhält 10 Minuten kostenlosen Feuerwall |
 | Schild des Angreifers | Erlischt, sobald er angreift |
 | Schild während eines Anmarschs | Die Angreifer kehren ohne Kampf um |

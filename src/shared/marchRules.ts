@@ -9,12 +9,17 @@ export interface MapPoint { xPct: number; yPct: number }
 /** Boni als Anteil (0.1 = 10 % schneller). */
 export interface MarchBonuses { hero?: number; volcano?: number; vip?: number; nets?: boolean; research?: number }
 
+const NETS_TIME = 0.8;
+const speedOf = (bonus: MarchBonuses): number => 1 + (bonus.hero || 0) + (bonus.volcano || 0) + (bonus.vip || 0) + (bonus.research || 0);
+
 export function calcMarchSec(home: MapPoint, target: MapPoint, bonus: MarchBonuses): number {
   const dist = Math.hypot((target.xPct - home.xPct) * 1.6, target.yPct - home.yPct);
-  const speed = 1 + (bonus.hero || 0) + (bonus.volcano || 0) + (bonus.vip || 0) + (bonus.research || 0);
-  const sec = Math.max(16, Math.round((14 + dist * 1.15) / speed));
-  return bonus.nets ? Math.max(12, Math.round(sec * 0.8)) : sec;
+  const sec = Math.max(16, Math.round((14 + dist * 1.15) / speedOf(bonus)));
+  return bonus.nets ? Math.max(12, Math.round(sec * NETS_TIME)) : sec;
 }
+
+/** Wie viel schneller ein Trupp mit diesen Boni läuft, in Prozent. */
+export const marchSpeedPct = (bonus: MarchBonuses): number => Math.round((speedOf(bonus) / (bonus.nets ? NETS_TIME : 1) - 1) * 100);
 
 /** Mira ist der einzige Held mit Marsch-Bonus. */
 const MARCH_HERO = { id: 'mira', baseBonusPct: 10 };

@@ -33,6 +33,12 @@ export function marchCapacity(heroIds: readonly string[], heroes: MarchHeroes, h
   return Math.round(sum * (1 + researchBonus(hasTech).march));
 }
 
+/** Der größte Trupp, den man losschicken kann: mit den drei Helden, die am meisten Soldaten führen. */
+export function maxMarchCapacity(heroes: MarchHeroes, hasTech: HasTech): number {
+  const led = (id: string) => heroMarchCapacity(id, heroes[id]);
+  return marchCapacity(Object.keys(HERO_ROSTER).sort((a, b) => led(b) - led(a)), heroes, hasTech);
+}
+
 /** Gesamtgröße einer selbst gestarteten Rallye. */
 export function rallyCapacity(hasTech: HasTech): number {
   return RALLY_BASE + researchBonus(hasTech).rally;

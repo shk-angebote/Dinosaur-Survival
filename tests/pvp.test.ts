@@ -48,9 +48,16 @@ test('Beute: ein Viertel vom Ungeschützten, begrenzt durch die Tragkraft', () =
 });
 
 test('Barrikade: die bekannten Werte, ohne Barrikade nichts', () => {
-  assert.deepEqual(pvpBarricade(0), { flat: 0, pct: 0 });
-  assert.deepEqual(pvpBarricade(1), { flat: 42, pct: 4 });
-  assert.deepEqual(pvpBarricade(5), { flat: 175, pct: 12 });
+  assert.deepEqual(pvpBarricade(0), { flat: 0, pct: 0, lootCutPct: 0, lossCutPct: 0 });
+  assert.deepEqual(pvpBarricade(1), { flat: 42, pct: 4, lootCutPct: 5, lossCutPct: 5 });
+  assert.deepEqual(pvpBarricade(5), { flat: 175, pct: 12, lootCutPct: 11, lossCutPct: 9 });
+  assert.deepEqual(pvpBarricade(25), { flat: 840, pct: 52, lootCutPct: 41, lossCutPct: 29 });
+});
+
+test('Beute mit Barrikade: erst der Schutz, dann die Tragkraft', () => {
+  const res = { meat: 1000, wood: 0, stone: 0, fur: 0 };
+  assert.equal(pvpLoot(res, 0, 10_000, 5).meat, Math.floor(250 * 0.89));
+  assert.equal(pvpLoot(res, 0, 100, 5).meat, 100, 'wer weniger tragen kann, als da ist, bringt trotzdem volle Taschen heim');
 });
 
 test('Verteidiger: nur freie Truppen, noch nicht gebuchte Verluste zählen nicht mit', () => {
@@ -92,6 +99,16 @@ test('Niederlage: keine Beute; die Barrikade kann den Ausschlag geben', () => {
   assert.deepEqual(fight(50, 300).loot, { meat: 0, wood: 0, stone: 0, fur: 0 });
   assert.equal(fight(110, 100).won, true);
   assert.equal(fight(110, 100, { barricadeLevel: 5 }).won, false);
+});
+
+test('Barrikade: Auch ein klarer Sieger nimmt weniger mit und verwundet weniger', () => {
+  const open = fight(40_000, 1000);
+  const walled = fight(40_000, 1000, { barricadeLevel: 12 });
+  assert.equal(walled.won, true);
+  assert.deepEqual([open.loot.meat, walled.loot.meat], [250, Math.floor(250 * 0.79)]);
+  assert.equal(walled.defenderLossRate, open.defenderLossRate, 'gleiches Kräfteverhältnis, nur die Barrikade unterscheidet sich');
+  assert.deepEqual([open.defenderLost.slinger, walled.defenderLost.slinger], [320, Math.round(320 * 0.84)]);
+  assert.equal(walled.attackerLost.slinger, open.attackerLost.slinger);
 });
 
 test('Gefallene des Angreifers: immer ein Teil, bei klarer Überlegenheit bis 0', () => {

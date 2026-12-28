@@ -15,10 +15,14 @@ export function calcInfirmaryCapacity(level: number, completed: readonly string[
 
 export const HEAL_COST_PER_UNIT = { meat: 4, wood: 2 } as const;
 
-/** `allianceHealPct`: Allianz-Bonus auf das Heiltempo in Prozent (höchstens 25). `allianceBedsPct`: auf die Betten. */
+/** Heiltempo als Faktor (1.5 = anderthalbmal so schnell). `allianceHealPct`: Allianz-Bonus in Prozent (höchstens 25). */
+export const healSpeedMult = (infirmaryLevel: number, workers: number, completed: readonly string[] = [], allianceHealPct = 0): number =>
+  1 + Math.max(0, infirmaryLevel - 1) * 0.1 + Math.max(0, workers || 0) * 0.15 + researchBonus((id) => completed.includes(id)).healSpeed + Math.max(0, Math.min(25, Number(allianceHealPct) || 0)) / 100;
+
+/** `allianceBedsPct`: Allianz-Bonus auf die Betten in Prozent. */
 export function calcHealing(total: number, infirmaryLevel: number, workers: number, completed: readonly string[] = [], allianceHealPct = 0, allianceBedsPct = 0) {
   const t = Math.max(0, Math.floor(total));
-  const speedMult = 1 + Math.max(0, infirmaryLevel - 1) * 0.1 + Math.max(0, workers || 0) * 0.15 + researchBonus((id) => completed.includes(id)).healSpeed + Math.max(0, Math.min(25, Number(allianceHealPct) || 0)) / 100;
+  const speedMult = healSpeedMult(infirmaryLevel, workers, completed, allianceHealPct);
   const cost = { meat: Math.max(0, t * HEAL_COST_PER_UNIT.meat), wood: Math.max(0, t * HEAL_COST_PER_UNIT.wood) };
   const cap = calcInfirmaryCapacity(infirmaryLevel, completed, allianceBedsPct);
   const utilization = cap > 0 ? Math.min(2.5, t / cap) : 1.0;

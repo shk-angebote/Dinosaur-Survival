@@ -59,6 +59,19 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
     },
   ];
 
+  const num = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+  const pct = (sign: string, n: number) => `${n > 0 ? sign : ''}${num(n)} %`;
+  const limits: [string, string, string][] = [
+    ['power.stat.powerBonus', pct('+', percentagesAndLimits.powerBonusPct), 'text-orange-300'],
+    ['power.stat.lossCut', pct('−', percentagesAndLimits.lossCutPct), 'text-emerald-300'],
+    ['power.stat.villageDefense', pct('+', percentagesAndLimits.villageDefensePct), 'text-sky-300'],
+    ['power.stat.marchSpeed', pct('+', percentagesAndLimits.marchSpeedPct), 'text-teal-300'],
+    ['power.stat.maxRallySize', num(percentagesAndLimits.maxRallySize), 'text-amber-200'],
+    ['power.stat.maxMarchSize', num(percentagesAndLimits.maxMarchSize), 'text-amber-200'],
+    ['power.stat.maxMarchCount', num(percentagesAndLimits.maxMarchCount), 'text-amber-200'],
+    ['power.stat.maxBuildQueues', num(percentagesAndLimits.maxBuildQueues), 'text-amber-200'],
+  ];
+
   return (
     <div
       className="fixed inset-0 z-[1350] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3"
@@ -179,60 +192,12 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
               {t('power.playerLimits')}
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">{t('power.stat.troopHealth')}</span>
-                <span className="font-mono text-xs font-bold text-emerald-300">
-                  {percentagesAndLimits.troopHealthPct.toFixed(1).replace('.', ',')}%
-                </span>
-              </div>
-              <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">{t('power.stat.critChance')}</span>
-                <span className="font-mono text-xs font-bold text-amber-300">
-                  {percentagesAndLimits.critChancePct.toFixed(1).replace('.', ',')}%
-                </span>
-              </div>
-              <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">{t('power.stat.lethality')}</span>
-                <span className="font-mono text-xs font-bold text-orange-300">
-                  {percentagesAndLimits.lethalityPct.toFixed(1).replace('.', ',')}%
-                </span>
-              </div>
-              <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">{t('power.stat.defense')}</span>
-                <span className="font-mono text-xs font-bold text-sky-300">
-                  {percentagesAndLimits.defensePct.toFixed(1).replace('.', ',')}%
-                </span>
-              </div>
-              <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">{t('power.stat.blockChance')}</span>
-                <span className="font-mono text-xs font-bold text-teal-300">
-                  {percentagesAndLimits.blockChancePct.toFixed(1).replace('.', ',')}%
-                </span>
-              </div>
-              <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">{t('power.stat.maxRallySize')}</span>
-                <span className="font-mono text-xs font-bold text-amber-200">
-                  {percentagesAndLimits.maxRallySize.toLocaleString('de-DE')}
-                </span>
-              </div>
-              <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">{t('power.stat.maxMarchSize')}</span>
-                <span className="font-mono text-xs font-bold text-amber-200">
-                  {percentagesAndLimits.maxMarchSize.toLocaleString('de-DE')}
-                </span>
-              </div>
-              <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">{t('power.stat.maxMarchCount')}</span>
-                <span className="font-mono text-xs font-bold text-amber-200">
-                  {percentagesAndLimits.maxMarchCount}
-                </span>
-              </div>
-              <div className="col-span-2 rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between">
-                <span className="text-xs text-stone-300">{t('power.stat.maxBuildQueues')}</span>
-                <span className="font-mono text-xs font-bold text-amber-200">
-                  {percentagesAndLimits.maxBuildQueues}
-                </span>
-              </div>
+              {limits.map(([key, value, color]) => (
+                <div key={key} className="rounded-lg border border-stone-800/90 bg-stone-950/75 px-3 py-2 flex items-center justify-between gap-2">
+                  <span className="text-xs text-stone-300">{t(key)}</span>
+                  <span className={`font-mono text-xs font-bold whitespace-nowrap ${color}`}>{value}</span>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -268,7 +233,7 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
               <div className="rounded-lg border border-stone-800/90 bg-stone-950/75 p-2.5">
                 <div className="text-[11px] text-stone-400">{t('power.stat.healingSpeed')}</div>
                 <div className="font-mono text-base font-extrabold text-emerald-400 mt-0.5">
-                  {troopsAndHealing.healingSpeedPct}%
+                  {troopsAndHealing.healingSpeedPct} %
                 </div>
                 <div className="text-[10px] text-stone-400 mt-1">
                   {t('power.stat.infirmaryInfo', {

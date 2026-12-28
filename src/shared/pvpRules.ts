@@ -55,18 +55,22 @@ export function pvpCarry(troops: { slinger: number; clubman: number; dinorider: 
   return heroes * CARRY.hero + troops.slinger * CARRY.slinger + troops.clubman * CARRY.clubman + troops.dinorider * CARRY.dinorider;
 }
 
-/** Verteidigungswerte der Barrikade (wie bisher im Browser: ein Teil der festen Kraft plus Prozent). */
-export function pvpBarricade(level: number): { flat: number; pct: number } {
+/**
+ * Was die Barrikade bei einem Angriff auf das Dorf bewirkt: feste Kraft und Prozent auf die Verteidigung,
+ * weniger Beute für den Sieger und weniger Verwundete.
+ */
+export function pvpBarricade(level: number): { flat: number; pct: number; lootCutPct: number; lossCutPct: number } {
   const l = Math.max(0, Math.min(25, Math.floor(Number(level) || 0)));
-  if (l === 0) return { flat: 0, pct: 0 };
-  return { flat: Math.round((120 + (l - 1) * 95) * 0.35), pct: 4 + (l - 1) * 2 };
+  if (l === 0) return { flat: 0, pct: 0, lootCutPct: 0, lossCutPct: 0 };
+  return { flat: Math.round((120 + (l - 1) * 95) * 0.35), pct: 4 + (l - 1) * 2, lootCutPct: 5 + Math.floor((l - 1) * 1.5), lossCutPct: 4 + l };
 }
 
-/** Beute je Rohstoff: Anteil von dem, was der Tresor nicht schützt; bei zu wenig Tragkraft anteilig gekürzt. */
-export function pvpLoot(resources: PvpResources, warehouseLevel: number, carry: number): PvpResources {
+/** Beute je Rohstoff: Anteil von dem, was Tresor und Barrikade nicht schützen; bei zu wenig Tragkraft anteilig gekürzt. */
+export function pvpLoot(resources: PvpResources, warehouseLevel: number, carry: number, barricadeLevel = 0): PvpResources {
   const safe = calcWarehouseSafeCaps(warehouseLevel);
+  const share = PVP_LOOT_SHARE * (1 - pvpBarricade(barricadeLevel).lootCutPct / 100);
   const loot = { meat: 0, wood: 0, stone: 0, fur: 0 };
-  for (const k of KEYS) loot[k] = Math.floor(Math.max(0, (Number(resources[k]) || 0) - safe[k]) * PVP_LOOT_SHARE);
+  for (const k of KEYS) loot[k] = Math.floor(Math.max(0, (Number(resources[k]) || 0) - safe[k]) * share);
   const total = KEYS.reduce((a, k) => a + loot[k], 0);
   if (total > carry) for (const k of KEYS) loot[k] = Math.floor((loot[k] * Math.max(0, carry)) / total);
   return loot;

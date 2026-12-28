@@ -26,7 +26,7 @@ export function pvpScoutDetail(
     // Barrikaden haben keine Haltbarkeit; die Anzeige blendet den Wert bei 0 aus
     barricadeDurability: { current: 0, max: 0 },
     // Was bei einem Sieg höchstens zu holen ist (ohne Grenze durch die Tragkraft)
-    plunderable: pvpLoot(o.resources, target.buildings.warehouse?.level ?? 0, Number.MAX_SAFE_INTEGER),
+    plunderable: pvpLoot(o.resources, target.buildings.warehouse?.level ?? 0, Number.MAX_SAFE_INTEGER, barricadeLevel),
     totalTroops: defender.troops.slinger + defender.troops.clubman + defender.troops.dinorider,
     troops: mailTroops(target, defender.troops),
     heroes: mailHeroes(target, defender.heroIds),

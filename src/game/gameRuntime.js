@@ -5,7 +5,10 @@ import { holdStandings } from '../shared/volcanoControl';
 import { FIRE_LORD_SKIN_LETHALITY_PCT, fireLordMarchSkin, fireLordSettlementSkin, isFireLordSkinActive } from '../shared/volcanoLord';
 import { ASH_ITEM, ASH_EXPEDITION_DAILY_CAP, expeditionAshHint } from '../shared/volcanicAsh';
 import { caveTarget, nestTarget, volcanoTarget } from '../shared/volcanoRallyTarget';
-import { fitTroops, marchCapacity, rallyCapacity } from '../shared/marchSize';
+import { fitTroops, marchCapacity, maxMarchCapacity, rallyCapacity } from '../shared/marchSize';
+import { marchSpeedPct } from '../shared/marchRules';
+import { pvpBarricade } from '../shared/pvpRules';
+import { barricadeDefensePower } from '../shared/powerRules';
 import { HUD_ICONS, gameIcon } from './hudIcons';
 import { buildingActions } from './buildingActions';
 import { barracksTabs, upgradeSources } from './barracksView';
@@ -116,7 +119,6 @@ import {
   calcBuildingDuration,
   evaluateVillageBuildingRequirements,
   completeActiveBuild,
-  calcBarricadeStats,
   calcInfirmaryCapacity,
   SPEEDUP_QUEUE_META,
   getMatchingSpeedupDefinitions,
@@ -11272,8 +11274,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               metaText = `St. ${bState.level} · Safe ${fmtNum(caps.wood)}`;
               if (canUpgradeNow) metaClass = 'can-up';
             } else if (id === 'barricade') {
-              const bStats = calcBarricadeStats(bState.level);
-              metaText = `St. ${bState.level} · +${bStats.defenseBonusPct}% Schutz`;
+              metaText = `St. ${bState.level} · +${pvpBarricade(bState.level).pct}% Schutz`;
               if (canUpgradeNow) metaClass = 'can-up';
             } else if (def.troopType) {
               const cnt = (state.troops && state.troops[def.troopType]) || 0;
@@ -15805,8 +15806,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               </div>
             `;
           }
-          const curStats = calcBarricadeStats(lvl);
-          const nextStats = lvl < MAX_LEVEL ? calcBarricadeStats(lvl + 1) : null;
+          const curStats = pvpBarricade(lvl);
+          const nextStats = lvl < MAX_LEVEL ? pvpBarricade(lvl + 1) : null;
           const infCap = getInfirmaryCapacity();
           const injTotal = getTotalInjuredTroops();
 
@@ -15815,36 +15816,36 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             <div class="stat-grid">
               <div class="stat-box">
                 <div class="stat-label">Verteidigungs-Kampfkraft</div>
-                <div class="stat-value mono" style="color:#fbbf24;">+${fmtNum(curStats.defensePowerBonus)} KK${
-            nextStats ? ` <span style="font-size:10px; color:var(--text-muted);">→ +${fmtNum(nextStats.defensePowerBonus)}</span>` : ''
+                <div class="stat-value mono" style="color:#fbbf24;">+${fmtNum(curStats.flat)} KK${
+            nextStats ? ` <span style="font-size:10px; color:var(--text-muted);">→ +${fmtNum(nextStats.flat)}</span>` : ''
           }</div>
               </div>
               <div class="stat-box">
                 <div class="stat-label">Garnisons-Verteidigungsbonus</div>
-                <div class="stat-value mono" style="color:#4ade80;">+${curStats.defenseBonusPct} %${
-            nextStats ? ` <span style="font-size:10px; color:var(--text-muted);">→ +${nextStats.defenseBonusPct} %</span>` : ''
+                <div class="stat-value mono" style="color:#4ade80;">+${curStats.pct} %${
+            nextStats ? ` <span style="font-size:10px; color:var(--text-muted);">→ +${nextStats.pct} %</span>` : ''
           }</div>
               </div>
               <div class="stat-box">
-                <div class="stat-label">Wall-Haltbarkeit (Siedlungsschutz)</div>
-                <div class="stat-value mono" style="color:#38bdf8;">${fmtNum(curStats.durabilityMax)} SP${
-            nextStats ? ` <span style="font-size:10px; color:var(--text-muted);">→ ${fmtNum(nextStats.durabilityMax)}</span>` : ''
+                <div class="stat-label">Weniger Verwundete</div>
+                <div class="stat-value mono" style="color:#38bdf8;">−${curStats.lossCutPct} %${
+            nextStats ? ` <span style="font-size:10px; color:var(--text-muted);">→ −${nextStats.lossCutPct} %</span>` : ''
           }</div>
               </div>
               <div class="stat-box">
                 <div class="stat-label">Zusätzl. Plünderungsschutz</div>
-                <div class="stat-value mono" style="color:#f97316;">−${curStats.lootProtectionPct} % Beute${
-            nextStats ? ` <span style="font-size:10px; color:var(--text-muted);">→ −${nextStats.lootProtectionPct} %</span>` : ''
+                <div class="stat-value mono" style="color:#f97316;">−${curStats.lootCutPct} % Beute${
+            nextStats ? ` <span style="font-size:10px; color:var(--text-muted);">→ −${nextStats.lootCutPct} %</span>` : ''
           }</div>
               </div>
             </div>
             <div class="summon-banner" style="--banner-accent:rgba(249, 115, 22, 0.5); margin-top:10px;">
               <div class="summon-head">
                 <span class="summon-title" style="color:#fde68a;">🛡 Siedlungs-Verteidigungsregel &amp; Krankenzelt-Schutz</span>
-                <span class="summon-stock" style="color:#4ade80;">−${curStats.defenderInjuryShieldPct} % Ausfälle</span>
+                <span class="summon-stock" style="color:#4ade80;">${injTotal} / ${infCap} Betten</span>
               </div>
               <div class="summon-odds">
-                Bei einer Siedlungsverteidigung erhält deine Garnison <strong>zuerst ausschließlich Verletzte</strong> für das Krankenzelt (aktuell <strong>${injTotal} / ${infCap} Betten</strong> belegt). Erst wenn die Kapazität des Krankenzelts komplett voll ist, werden weitere Ausfälle zu Verlusten.
+                Greift jemand dein Dorf an, werden deine Soldaten nur verwundet, es fällt niemand. Die Verwundeten kommen ins Krankenzelt.
               </div>
             </div>
           `;
@@ -21729,11 +21730,11 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               stat2Label = 'Safe-Schutz (Stein/Fell)';
               stat2Val = `${fmtNum(caps.stone)} / ${fmtNum(caps.fur)}`;
             } else if (buildingId === 'barricade') {
-              const bStats = calcBarricadeStats(bState.level);
-              stat1Label = 'Verteidigung & Wall';
-              stat1Val = `+${bStats.defenseBonusPct} % · ${fmtNum(bStats.durabilityMax)} SP`;
+              const bStats = pvpBarricade(bState.level);
+              stat1Label = 'Garnisons-Verteidigungsbonus';
+              stat1Val = `+${bStats.pct} % · +${fmtNum(bStats.flat)} KK`;
               stat2Label = 'Plünderungsschutz';
-              stat2Val = `−${bStats.lootProtectionPct} % Beute · +${fmtNum(bStats.defensePowerBonus)} KK`;
+              stat2Val = `−${bStats.lootCutPct} % Beute`;
             } else if (def.troopType) {
               const tDef = TROOP_DEFS[def.troopType];
               const cnt = (state.troops && state.troops[def.troopType]) || 0;
@@ -24037,7 +24038,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const b = state.buildings && state.buildings[id];
             if (b && b.level > 0) {
               if (id === 'barricade') {
-                buildings += calcBarricadeStats(b.level).defensePowerBonus;
+                buildings += barricadeDefensePower(b.level);
               } else {
                 buildings += b.level * (id === 'bonfire' ? 180 : 65);
               }
@@ -24260,6 +24261,31 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           };
         }
 
+        /** Boni und Grenzen fürs Kampfkraft-Fenster, alle aus den Regeln, mit denen auch der Server rechnet. */
+        function getPlayerLimits() {
+          const buildings = state.buildings || {};
+          const heroes = state.heroes || {};
+          const volcano = getActiveVolcanoAllianceBuffs();
+          const infirmary = buildings.infirmary || { level: 0, workers: 0 };
+          return {
+            powerBonusPct: getTroopBonusPct(),
+            lossCutPct: Math.round((1 - lossFactor(state.completedTechs)) * 100),
+            villageDefensePct: pvpBarricade(buildings.barricade?.level).pct,
+            marchSpeedPct: marchSpeedPct({
+              hero: getHeroBonuses().march,
+              volcano: volcano.active ? volcano.troopSpeedPct / 100 : 0,
+              vip: (getVipBonuses().marchSpeedPct || 0) / 100,
+              nets: hasTech('nets'),
+              research: researchBonus(hasTech).marchSpeed
+            }),
+            maxRallySize: rallyCapacity(hasTech),
+            maxMarchSize: maxMarchCapacity(heroes, hasTech),
+            maxMarchCount: getMaxWorldMarches(),
+            maxBuildQueues: isSecondBuildQueueActive() ? 2 : 1,
+            healingSpeedPct: Math.round(100 * HealRules.healSpeedMult(infirmary.level, infirmary.workers, state.completedTechs, getAllianceEconomyBonus().healingPct))
+          };
+        }
+
         function buildPlayerProfileAndPowerSnapshot() {
           const breakdown = getPlayerCombatPowerBreakdown();
           const sess = (mpWorld && mpWorld.session) || {};
@@ -24286,106 +24312,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             portraitUrl: HERO_PORTRAIT_IMAGES[hero.id] || ''
           })).filter((h) => Boolean(h.portraitUrl));
 
-          // Berechne Spieler-% & Limits aus aktiven Helden, Ausrüstung, Gebäuden, VIP & Forschung
-          const bonfireLvl = Math.max(1, Number(state.buildings?.bonfire?.level || 1));
-          const barricadeLvl = Math.max(0, Number(state.buildings?.barricade?.level || 0));
-          const barStats = calcBarricadeStats(barricadeLvl);
-          const vipBonuses = getVipBonuses();
-          const vipPowerPct = Number(vipBonuses.troopPowerPct || 0);
-
-          let unlockedHeroesCount = 0;
-          let tankHeroLevels = 0;
-          let rangedHeroLevels = 0;
-          let meleeHeroLevels = 0;
-          let totalGearAtk = 0;
-          let totalGearHp = 0;
-          let totalGearLethality = 0;
-          let totalSkillBonusLv = 0;
-
-          for (const def of HEROES_LIST) {
-            const hs = state.heroes && state.heroes[def.id];
-            if (!hs || !hs.unlocked) continue;
-            unlockedHeroesCount += 1;
-            const lv = Math.max(1, Number(hs.level || 1));
-            if (def.role === 'Tank') tankHeroLevels += lv;
-            else if (def.role === 'Fernkampf') rangedHeroLevels += lv;
-            else meleeHeroLevels += lv;
-            totalSkillBonusLv += Math.max(0, getHeroSkillTotalLevels(hs) - 6);
-            if (hs.equipped) {
-              for (const slot of GEAR_SLOTS) {
-                const it = hs.equipped[slot.key];
-                if (it) {
-                  const st = computeGearDetailedStats(it);
-                  totalGearAtk += Number(st.escortAtk || 0);
-                  totalGearHp += Number(st.escortHp || 0);
-                  totalGearLethality += Number(st.lethalityPct || 0);
-                }
-              }
-            }
-          }
-
-          const techCount = Array.isArray(state.completedTechs) ? state.completedTechs.length : 0;
-          const troopHealthPct = Number(
-            (
-              100 +
-              unlockedHeroesCount * 4.5 +
-              tankHeroLevels * 0.8 +
-              totalGearHp * 0.18 +
-              vipPowerPct * 0.6 +
-              techCount * 2.5
-            ).toFixed(1)
-          );
-          const critChancePct = Number(
-            Math.min(
-              75,
-              5 +
-                rangedHeroLevels * 0.45 +
-                meleeHeroLevels * 0.35 +
-                totalSkillBonusLv * 0.6 +
-                totalGearLethality * 0.12
-            ).toFixed(1)
-          );
-          const lethalityPct = Number(
-            (
-              100 +
-              meleeHeroLevels * 1.1 +
-              rangedHeroLevels * 1.25 +
-              totalGearAtk * 0.25 +
-              totalGearLethality * 1.4 +
-              vipPowerPct * 0.8 +
-              (isOwnFireLordSkinActive() ? FIRE_LORD_SKIN_LETHALITY_PCT : 0)
-            ).toFixed(1)
-          );
-          const defensePct = Number(
-            (
-              100 +
-              Number(barStats.defenseBonusPct || 0) +
-              tankHeroLevels * 1.15 +
-              totalGearHp * 0.15 +
-              techCount * 3.0 +
-              vipPowerPct * 0.5
-            ).toFixed(1)
-          );
-          const blockChancePct = Number(
-            Math.min(
-              65,
-              4 +
-                barricadeLvl * 1.1 +
-                tankHeroLevels * 0.5 +
-                (hasTech('palisade') ? 4.5 : 0) +
-                totalSkillBonusLv * 0.4
-            ).toFixed(1)
-          );
-
-          const slingerLvl = Math.max(0, Number(state.buildings?.slinger?.level || 0));
-          const clubmanLvl = Math.max(0, Number(state.buildings?.clubman?.level || 0));
-          const riderLvl = Math.max(0, Number(state.buildings?.dinorider?.level || 0));
-          const barracksBonus = (slingerLvl + clubmanLvl + riderLvl) * 45;
-          const maxMarchSize = Math.round(150 + bonfireLvl * 120 + unlockedHeroesCount * 85 + barracksBonus);
-          const maxRallySize = Math.round(maxMarchSize * 5 + bonfireLvl * 450);
-          const maxMarchCount = getMaxWorldMarches();
-          const maxBuildQueues = isSecondBuildQueueActive() ? 2 : 1;
-
           // Truppen & Heilung
           let rallySlinger = 0;
           let rallyClubman = 0;
@@ -24411,10 +24337,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const infirmaryLevel = Math.max(0, Math.floor(Number(infState.level || 0)));
           const infirmaryWorkers = Math.max(0, Math.floor(Number(infState.workers || 0)));
           const infirmaryCapacity = getInfirmaryCapacity(infirmaryLevel);
-          const healingSpeedMultiplier = Number(
-            (1 + Math.max(0, infirmaryLevel - 1) * 0.1 + infirmaryWorkers * 0.15).toFixed(2)
-          );
-          const healingSpeedPct = Math.round(100 * healingSpeedMultiplier);
+          const { healingSpeedPct, ...percentagesAndLimits } = getPlayerLimits();
 
           if (!state.inventory) state.inventory = createInitialInventory();
           if (typeof state.inventory.nameToken !== 'number') {
@@ -24441,17 +24364,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             powerStats: {
               powerBreakdown: breakdown,
               combatStats: getEffectiveCombatAndScoutStats(),
-              percentagesAndLimits: {
-                troopHealthPct,
-                critChancePct,
-                lethalityPct,
-                defensePct,
-                blockChancePct,
-                maxRallySize,
-                maxMarchSize,
-                maxMarchCount,
-                maxBuildQueues
-              },
+              percentagesAndLimits,
               troopsAndHealing: {
                 totalTroops,
                 troopsByType: {
@@ -24465,8 +24378,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 infirmaryCapacity,
                 infirmaryLevel,
                 infirmaryWorkers,
-                healingSpeedPct,
-                healingSpeedMultiplier
+                healingSpeedPct
               }
             }
           };

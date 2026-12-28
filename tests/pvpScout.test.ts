@@ -75,6 +75,19 @@ test('Spähen: kostet 20 Fleisch, der Bericht zeigt die echten Werte des Ziels',
   assert.equal(mails.length, 1);
 });
 
+test('Spähen: Was die Barrikade schützt, steht nicht als Beute im Bericht', () => {
+  const reportOf = (barricade: number) => {
+    const { ctx, ledgers, mails } = world();
+    ledgers.get('b').buildings.barricade = { level: barricade, workers: 0 };
+    ledgers.get('a').shieldUntil = 0;
+    assert.ok(startPvpScout(ctx, { attackerUid: 'a', targetUid: 'b' }, T0).ok);
+    tickPvp(ctx, T0 + 55_000);
+    return mails[0][1].scoutDetail;
+  };
+  const open = reportOf(0).plunderable.meat;
+  assert.ok(Math.abs(reportOf(12).plunderable.meat - open * 0.79) <= 1, 'Stufe 12: 21 % weniger');
+});
+
 test('Spähen: Feuerwall, fehlendes Fleisch und unbekannte Ziele werden abgelehnt', () => {
   const code = (change: (w: ReturnType<typeof world>) => void, targetUid = 'b') => {
     const w = world();

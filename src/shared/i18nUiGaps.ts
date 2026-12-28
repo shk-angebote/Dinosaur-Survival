@@ -66,13 +66,16 @@ const ROWS: Record<string, Row> = {
   'mail.share': ['Teilen', 'Share', 'Paylaş', 'Partager', 'Udostępnij', 'Delen', '공유', '分享'],
 
   // Kampfkraft-Fenster
-  'power.stat.defense': ['Verteidigung', 'Defense', 'Savunma', 'Défense', 'Obrona', 'Verdediging', '방어력', '防御'],
+  'power.stat.powerBonus': ['Kampfkraft-Bonus', 'Power bonus', 'Güç bonusu', 'Bonus de puissance', 'Premia do mocy', 'Krachtbonus', '전투력 보너스', '战力加成'],
+  'power.stat.lossCut': ['Verluste im Kampf', 'Battle losses', 'Savaş kaybı', 'Pertes au combat', 'Straty w walce', 'Verliezen in gevechten', '전투 손실', '战斗损失'],
+  'power.stat.villageDefense': ['Verteidigung im Dorf', 'Village defence', 'Köy savunması', 'Défense du village', 'Obrona osady', 'Dorpsverdediging', '마을 방어', '村庄防御'],
+  'power.stat.marchSpeed': ['Marschtempo', 'March speed', 'Yürüyüş hızı', 'Vitesse de marche', 'Tempo marszu', 'Marssnelheid', '행군 속도', '行军速度'],
   'power.stat.slingerAbbr': ['Schleud.', 'Sling.', 'Sapan', 'Frond.', 'Proc.', 'Sling.', '투석', '投石'],
   'power.stat.clubmanAbbr': ['Keulen', 'Clubs', 'Topuz', 'Massue', 'Pałk.', 'Knots', '곤봉', '棍棒'],
   'power.stat.riderAbbr': ['Reiter', 'Riders', 'Süvari', 'Caval.', 'Jeźdź.', 'Ruiters', '기수', '骑兵'],
   'power.stat.fallen': ['gefallen', 'fallen', 'şehit', 'morts', 'poległych', 'gesneuveld', '전사', '阵亡'],
   'power.stat.injured': ['verletzt', 'injured', 'yaralı', 'blessés', 'rannych', 'gewond', '부상', '受伤'],
-  'power.stat.infirmaryInfo': ['Lazarett Stufe {lvl} · Platz {cap}', 'Infirmary level {lvl} · capacity {cap}', 'Revir seviye {lvl} · kapasite {cap}', 'Infirmerie niveau {lvl} · capacité {cap}', 'Lazaret poziom {lvl} · miejsca {cap}', 'Ziekenboeg niveau {lvl} · plaats {cap}', '치료소 레벨 {lvl} · 수용 {cap}', '医疗所等级 {lvl} · 容量 {cap}'],
+  'power.stat.infirmaryInfo': ['Krankenzelt Stufe {lvl} · {cap} Betten', 'Infirmary level {lvl} · capacity {cap}', 'Revir seviye {lvl} · kapasite {cap}', 'Infirmerie niveau {lvl} · capacité {cap}', 'Lazaret poziom {lvl} · miejsca {cap}', 'Ziekenboeg niveau {lvl} · plaats {cap}', '치료소 레벨 {lvl} · 수용 {cap}', '医疗所等级 {lvl} · 容量 {cap}'],
 
   // Profil
   'profile.err.invalidImage': ['Bitte wähle eine Bilddatei.', 'Please choose an image file.', 'Lütfen bir resim dosyası seç.', 'Choisis un fichier image.', 'Wybierz plik graficzny.', 'Kies een afbeeldingsbestand.', '이미지 파일을 선택하세요.', '请选择图片文件。'],
