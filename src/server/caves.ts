@@ -164,14 +164,6 @@ export function evictFromCaves(world: CaveWorld, isOut: (uid: string, allianceId
   return changed;
 }
 
-export function renameCavePlayer(world: CaveWorld, fromUid: string, toUid: string): void {
-  for (const c of Object.values(world.caves)) {
-    for (const p of c.contributions) if (p.uid === fromUid) p.uid = toUid;
-    if (c.holderUid === fromUid) c.holderUid = toUid;
-    if (c.owner) c.owner.members = c.owner.members.map((uid) => (uid === fromUid ? toUid : uid));
-  }
-}
-
 /** Eigene Trupps in den Höhlen. */
 export const caveGarrisonsOf = (world: CaveWorld, uid: string) =>
   Object.values(world.caves).flatMap((c) =>

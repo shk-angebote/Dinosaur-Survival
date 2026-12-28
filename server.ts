@@ -33,8 +33,6 @@ import {
 } from './src/server/requestGuards.ts';
 import {
   CLEAN_START_RESET_VERSION,
-  INITIAL_SETTLEMENT_BONFIRE_LEVEL,
-  INITIAL_SETTLEMENT_POWER,
   type AllianceChatMessageDTO,
   type AllianceDTO,
   type AllianceMemberDTO,
@@ -137,8 +135,11 @@ import { PersistentWorldStore } from './src/server/worldStore.ts';
 import { OWN_CHARACTER_TRADE, parseCharacterSlot, characterUid, isSameAccount, type CharacterSlot } from './src/shared/characterRules.ts';
 import { createCharacter, listCharacters, resolveCharacterIdentity } from './src/server/characters.ts';
 import type { WorldDinoDTO } from './src/shared/worldDinos.ts';
-import { overlayLedgerOnState } from './src/server/saveOverlay.ts';
-import { importMode } from './src/server/economyImport.ts';
+import { overlayLedgerOnState, saveForClient } from './src/server/saveOverlay.ts';
+import { checkFreshImport, importMode } from './src/server/economyImport.ts';
+import { OTHER_PLACE_CODE, isPlayedElsewhere, pageIdOf } from './src/server/onePlace.ts';
+import { guestKeptMail } from './src/server/accountMails.ts';
+import { ledgerVillage, reportedVillage } from './src/server/villageValues.ts';
 import { bookVolcanoLoot, evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { takeHold, volcanoSide } from './src/shared/volcanoControl.ts';
 import { applyGarrisonLosses, garrisonContributions, garrisonTroopsOf, mergeContribution, type VolcanoContribution } from './src/shared/volcanoGarrison.ts';
@@ -257,6 +258,9 @@ const giftRegistry = new GiftCodeRegistry(path.join(WORLD.dataDir, 'gift-codes.j
 const economyShadow = new EconomyShadowTracker({ log: economyLog });
 // Feuerschalter für die Server-Wirtschaft (M2b): auf "false" setzen, dann protokolliert der Server nur und überschreibt nichts.
 const ECONOMY_AUTHORITY = process.env.ECONOMY_AUTHORITY !== 'false';
+/** Stufe und Kampfkraft eines Dorfs, wie andere sie sehen: aus dem Server-Buch. Die Meldung des Browsers zählt nur ohne Buchführung. */
+const villageOf = (uid: string, body: { bonfireLevel?: unknown; power?: unknown }) =>
+  ECONOMY_AUTHORITY ? ledgerVillage(worldStore.getEconomyLedger(uid)) : reportedVillage(body);
 
 function sanitizeText(raw: unknown, maxLen: number): string {
   if (typeof raw !== 'string') return '';
@@ -895,7 +899,9 @@ async function startServer() {
     }
     const rawSave = worldStore.getPlayerSave(identity.uid);
     // M6a: Wirtschaftswerte im Spielstand kommen aus dem Server-Buch
-    const save = rawSave && ECONOMY_AUTHORITY ? { ...rawSave, state: overlayLedgerOnState(rawSave.state, worldStore.getEconomyLedger(identity.uid)) } : rawSave;
+    const save = ECONOMY_AUTHORITY
+      ? saveForClient(identity.uid, rawSave, worldStore.getEconomyLedger(identity.uid), worldStore.settlements.get(identity.uid))
+      : rawSave;
     res.json({
       ok: true,
       uid: identity.uid,
@@ -916,6 +922,8 @@ async function startServer() {
       tribeName?: string;
       state?: unknown;
       reset?: boolean;
+      page?: unknown;
+      takeOver?: unknown;
     };
     if (!body.state || typeof body.state !== 'object' || Array.isArray(body.state)) {
       res.status(400).json({ ok: false, error: 'Ungültiger Spielstand.' });
@@ -929,6 +937,19 @@ async function startServer() {
         serverTimeMs: Date.now(),
       });
       return;
+    }
+    // Eine Seite, die nicht mehr dran ist, überschreibt den Spielstand nicht mit ihrem alten
+    if (isPlayedElsewhere(worldStore.getEconomyLedger(identity.uid), pageIdOf(body.page), body.takeOver === true || body.reset === true)) {
+      res.status(409).json({ ok: false, code: OTHER_PLACE_CODE, error: 'Dein Dorf ist gerade woanders offen' });
+      return;
+    }
+    // Ohne Buch gilt dieselbe Grenze wie beim ersten Abgleich, sonst rutscht hier ein fremder oder erfundener Spielstand hinein
+    if (ECONOMY_AUTHORITY && importMode() === 'fresh' && (body.reset || !worldStore.getEconomyLedger(identity.uid))) {
+      const fresh = checkFreshImport(stateObj);
+      if (!fresh.ok) {
+        res.status(403).json({ ok: false, code: 'import_rejected', error: fresh.reason });
+        return;
+      }
     }
     const schemaVersion = Math.max(1, Math.min(50, Math.floor(Number(body.schemaVersion || 1))));
     const tribeName = sanitizeText(body.tribeName || 'Glutstamm', 28) || 'Glutstamm';
@@ -1010,7 +1031,7 @@ async function startServer() {
         res.status(401).json({ ok: false, error: 'Authentifizierung erforderlich.' });
         return;
       }
-      const body = (req.body || {}) as { state?: unknown; claims?: unknown };
+      const body = (req.body || {}) as { state?: unknown; claims?: unknown; page?: unknown; takeOver?: unknown };
       const nowMs = Date.now();
       const result = reconcileEconomy(
         worldStore.getEconomyLedger(identity.uid),
@@ -1018,10 +1039,10 @@ async function startServer() {
         body.claims,
         identity.uid,
         nowMs,
-        { authoritative: ECONOMY_AUTHORITY, importMode: importMode(), claimsClosed: true, allianceBonus: allianceEconomyBonusFor(worldStore.getAllianceByUid(identity.uid)) }
+        { authoritative: ECONOMY_AUTHORITY, importMode: importMode(), claimsClosed: true, allianceBonus: allianceEconomyBonusFor(worldStore.getAllianceByUid(identity.uid)), page: pageIdOf(body.page), takeOver: body.takeOver === true }
       );
       if (!result.ok) {
-        res.status(result.code === 'import_rejected' ? 403 : 400).json({ ok: false, error: result.error, code: result.code });
+        res.status(result.code === OTHER_PLACE_CODE ? 409 : result.code === 'import_rejected' ? 403 : 400).json({ ok: false, error: result.error, code: result.code });
         return;
       }
       worldStore.setEconomyLedger(identity.uid, result.ledger);
@@ -1295,9 +1316,16 @@ async function startServer() {
       return;
     }
 
+    const guestVillage = worldStore.settlements.get(guestIdentity.uid);
     const migrated = worldStore.migrateGuestToVerifiedUid(guestIdentity.uid, identity.uid);
-    mailboxes.move(guestIdentity.uid, identity.uid);
-    mailboxes.move(characterUid(guestIdentity.uid, 2), characterUid(identity.uid, 2));
+    if (migrated.move === 'keep') {
+      const { bonfireLevel } = villageOf(guestIdentity.uid, guestVillage ?? {});
+      mailboxes.deliverOnce(identity.uid, guestKeptMail(guestIdentity.uid, guestVillage?.tribeName ?? 'Urzeit-Stamm', bonfireLevel, Date.now()));
+    } else {
+      mailboxes.move(guestIdentity.uid, identity.uid);
+      mailboxes.move(characterUid(guestIdentity.uid, 2), characterUid(identity.uid, 2));
+    }
+    for (const nodeId of migrated.releasedNodeIds) broadcast({ type: 'world:node_occupant', payload: { nodeId, occupant: null } });
     if (migrated.removedGuestUid) {
       broadcast({ type: 'world:settlement_removed', payload: { uid: migrated.removedGuestUid } });
     }
@@ -1443,12 +1471,6 @@ async function startServer() {
       res.status(403).json({ ok: false, code: 'bot_limit', reason: 'Die Obergrenze für Test-Bots ist erreicht.', serverTimeMs: Date.now() });
       return;
     }
-    const bonfireLevel = isResetReq
-      ? INITIAL_SETTLEMENT_BONFIRE_LEVEL
-      : Math.max(1, Math.min(25, Math.floor(Number(body.bonfireLevel || 1))));
-    const power = isResetReq
-      ? Math.max(0, Math.min(100_000_000, Math.floor(Number(body.power || INITIAL_SETTLEMENT_POWER))))
-      : Math.max(0, Math.min(100_000_000, Math.floor(Number(body.power || 0))));
     // Die Position bestimmt der Server, die Zahlen des Browsers zählen nicht
     const { tileX, tileY } = settlementPosition({
       uid: verifiedUid,
@@ -1466,7 +1488,6 @@ async function startServer() {
         tribeName,
         tileX,
         tileY,
-        power,
       });
       for (const nodeId of resetRes.releasedNodeIds) {
         broadcast({ type: 'world:node_occupant', payload: { nodeId, occupant: null } });
@@ -1479,8 +1500,7 @@ async function startServer() {
     const dto: WorldSettlementDTO = {
       uid: verifiedUid,
       tribeName,
-      bonfireLevel,
-      power,
+      ...villageOf(verifiedUid, body),
       tileX,
       tileY,
       chunkKey: getChunkKey(tileX, tileY),
@@ -1605,7 +1625,7 @@ async function startServer() {
       uid: identity.uid,
       // Der Name kommt vom Server, damit niemand unter fremdem Namen schreiben kann.
       tribeName: worldStore.settlements.get(identity.uid)?.tribeName || sanitizeText(body.tribeName || 'Urzeit-Stamm', 28) || 'Urzeit-Stamm',
-      bonfireLevel: Math.max(1, Math.min(25, Math.floor(Number(body.bonfireLevel || 1)))),
+      bonfireLevel: villageOf(identity.uid, body).bonfireLevel,
       text,
       channel: 'world',
       isSystem: false,
@@ -2597,14 +2617,7 @@ async function startServer() {
     const settlement = worldStore.settlements.get(identity.uid);
     const tribeName =
       sanitizeText(settlement?.tribeName || body.tribeName || 'Glutstamm', 28) || 'Glutstamm';
-    const bonfireLevel = Math.max(
-      1,
-      Math.min(25, Math.floor(Number(settlement?.bonfireLevel ?? body.bonfireLevel ?? 1)))
-    );
-    const power = Math.max(
-      0,
-      Math.min(100_000_000, Math.floor(Number(settlement?.power ?? body.power ?? 120)))
-    );
+    const { bonfireLevel, power } = villageOf(identity.uid, body);
     const tileX = Math.max(
       10,
       Math.min(1190, Math.floor(Number(settlement?.tileX ?? body.tileX ?? 240)))
@@ -2758,14 +2771,7 @@ async function startServer() {
     const settlement = worldStore.settlements.get(identity.uid);
     const tribeName =
       sanitizeText(settlement?.tribeName || body.tribeName || 'Glutstamm', 28) || 'Glutstamm';
-    const bonfireLevel = Math.max(
-      1,
-      Math.min(25, Math.floor(Number(settlement?.bonfireLevel ?? body.bonfireLevel ?? 1)))
-    );
-    const power = Math.max(
-      0,
-      Math.min(100_000_000, Math.floor(Number(settlement?.power ?? body.power ?? 100)))
-    );
+    const { bonfireLevel, power } = villageOf(identity.uid, body);
 
     if (!normalized.members.some((m) => m.uid === identity.uid)) {
       normalized.members.push({

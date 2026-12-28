@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadRallies, newRallyId, putRally, renameRallyPlayer, MAX_RALLIES } from '../src/server/rallyStore.ts';
+import { loadRallies, newRallyId, putRally, MAX_RALLIES } from '../src/server/rallyStore.ts';
+import { renameUid } from '../src/server/renameUid.ts';
 
 function rally(id: string, createdAt = 1000, leader = 'a'): any {
   return {
@@ -63,7 +64,7 @@ test('Gast wird Konto: Anführer, Teilnahme und Beute ziehen mit', () => {
   r.battleResult = { participantOutcomes: { gast: { loot: { meat: 5 } }, b: { loot: { meat: 1 } } } };
   putRally(map, r);
   putRally(map, rally('r2', 2, 'c'));
-  assert.equal(renameRallyPlayer(map, 'gast', 'konto'), 1);
+  renameUid(map, 'gast', 'konto');
   const out = map.get('r1')!;
   assert.equal(out.leaderId, 'konto');
   assert.deepEqual(out.participants.map((p: any) => p.playerId), ['konto', 'b']);

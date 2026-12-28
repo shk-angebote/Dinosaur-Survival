@@ -4,9 +4,10 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  assaultCave, caveGarrisonsOf, caveSwitches, cavesView, createCaves, evictFromCaves, renameCavePlayer, settleCaves, stopCaves, type CaveWorld,
+  assaultCave, caveGarrisonsOf, caveSwitches, cavesView, createCaves, evictFromCaves, settleCaves, stopCaves, type CaveWorld,
 } from '../src/server/caves.ts';
 import { nestReservation, refillNest } from '../src/server/nests.ts';
+import { renameUid } from '../src/server/renameUid.ts';
 import { PersistentWorldStore } from '../src/server/worldStore.ts';
 import { SqliteWorldPersistence } from '../src/server/sqlitePersistence.ts';
 import { FileWorldPersistence } from '../src/server/worldPersistence.ts';
@@ -288,11 +289,11 @@ test('Nachfüllen: gleiche Regeln wie im Nest, der Anteil bleibt gebunden', () =
 test('Gast wird Konto: Besatzung, Eroberer und Anspruch ziehen mit', () => {
   const w = fighting();
   storm(w, 'cave_west', ['a1', 'a2'], START + MIN);
-  renameCavePlayer(w, 'a1', 'konto');
+  renameUid(w, 'a1', 'konto');
   assert.equal(w.caves.cave_west.holderUid, 'konto');
   assert.deepEqual(w.caves.cave_west.contributions.map((c) => c.uid), ['konto', 'a2']);
   settle(w, END);
-  renameCavePlayer(w, 'a2', 'konto2');
+  renameUid(w, 'a2', 'konto2');
   assert.deepEqual(w.caves.cave_west.owner?.members, ['a1', 'konto2', 'a3']);
 });
 

@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { caveAccess, collectDelve, openCaves, startDelve, type CaveAccess } from '../src/server/economyCaves.ts';
-import { renameCavePlayer, settleCaves } from '../src/server/caves.ts';
+import { settleCaves } from '../src/server/caves.ts';
+import { renameUid } from '../src/server/renameUid.ts';
 import { sanitizeDinoWorld } from '../src/server/dinoWorld.ts';
 import { sanitizeLedger } from '../src/server/economyAuthority.ts';
 import { executeEconomyCommand, type CommandContext } from '../src/server/economyCommands.ts';
@@ -77,7 +78,7 @@ test('Zugang: zu während des Kampfs, im Nebel und abgeschaltet; danach gilt der
 
 test('Zugang: Ein Gast, der sein Konto sichert, behält ihn', () => {
   const { caves, team, code } = afterFight();
-  renameCavePlayer(caves, 'a2', 'konto');
+  renameUid(caves, 'a2', 'konto');
   team.set('konto', 'A');
   assert.equal(code('konto'), 'ok');
 });

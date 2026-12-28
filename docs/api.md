@@ -352,7 +352,22 @@ Alle Spieler sollen dieselben wilden Dinos sehen; nur der Server verändert sie.
   - `open`: alles wird übernommen (Standard lokal und in der Entwicklung, vorhandene Spielstände laufen weiter).
   - `fresh`: nur ein frischer Startstand wird übernommen (Standard bei `NODE_ENV=production`). Obergrenzen in `FRESH_LIMITS` (`src/server/economyImport.ts`): Rohstoffe Start+1500, 50 Saphire, 100 VIP-Punkte, 20 Truppen, 1 Held bis Stufe 5, Gebäudestufen höchstens 2 (Summe 6), Gegenstände je 20 (Summe 200), 12 Bewohner, Ausdauer 300, 10 Ausrüstungsteile.
   - Wird abgelehnt, antwortet der Server `403 { code: 'import_rejected', error }`. Folgeabgleiche prüfen nicht neu (dort gelten die Obergrenzen für Gutschriften).
-- Offen: Der Browser zeigt bei dieser Ablehnung noch den Sperrbildschirm „Server nicht erreichbar“ statt einer eigenen Meldung.
+- Der Browser fragt dann, welches Dorf gespielt werden soll (Google-Anmeldung oder neues Dorf), statt „Server nicht erreichbar“ zu zeigen (`src/game/serverLockView.ts`). Dieselbe Grenze gilt für `player/save`, solange es kein Buch gibt (403 `import_rejected`).
+
+### Ein Dorf, eine Stelle (zwei Tabs oder Geräte)
+
+- Jede geöffnete Spielseite schickt bei `economy/sync` und `player/save` ihre Kennung mit (`page`), beim ersten Mal zusätzlich `takeOver: true`. Das Buch merkt sich die Seite, die dran ist (`src/server/onePlace.ts`).
+- Bei der Übernahme gilt das Buch: Weniger gemeldete Rohstoffe, Saphire, Gegenstände oder Truppen zählen nicht als Ausgabe, die Korrekturen heben den Browser auf den Buchstand.
+- Meldet danach eine andere Seite, antwortet der Server `409 { code: 'other_place' }` und ändert nichts. Der Browser zeigt „Dein Dorf ist gerade woanders offen“ mit „Hier weiterspielen“.
+- Anfragen ohne `page` (Bots, Seiten von vor dem Update) laufen wie bisher.
+- Beim Öffnen gilt der Server-Spielstand, außer dieser Browser hat ihn selbst zuletzt gespeichert (`src/shared/saveSync.ts`).
+
+### Konto: Gast wird Google-Konto
+
+- `migrate-guest` entscheidet nach `src/server/accountMove.ts`: Google-Konto ohne Dorf = das Gast-Dorf zieht mit allem um. Zwei richtige Dörfer = beide bleiben getrennt, das Google-Konto bekommt einen Brief. Ein eben erst angefangenes Dorf (unter Signalfeuer 3, ohne Einkäufe, Allianz und zweiten Charakter) macht dem anderen Platz.
+- Stufe und Kampfkraft auf Karte, in Allianz und Chat kommen aus dem Buch (`src/server/villageValues.ts`), nicht aus der Anfrage.
+- Fehlt der Spielstand, baut `GET /player/save` ihn aus dem Buch.
+- Ein Dorf entsteht erst mit „Siedlung betreten“, nicht schon beim Ansehen der Seite.
 
 ### Aufgabe 12a: Gruppenangriffe (Rallies) dauerhaft
 

@@ -53,6 +53,7 @@ import { advanceDelveMarch, syncDelveMarches } from './delveMarches';
 import { escapeHtml as escapeHtmlMp } from './escapeHtml';
 import { createTapGuard, isDrag } from './tapGuard';
 import { isWelcomeDue } from './welcome';
+import { serverLockView } from './serverLockView';
 import { catchUpEconomy } from '../shared/economyCatchUp';
 import { applyOnlineEconomyTick } from '../shared/economySim';
 import { allianceEconomyBonusFor } from '../shared/allianceEconomy';
@@ -1876,6 +1877,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         function saveState(options = null) {
+          // Das Dorf läuft an einer anderen Stelle: den Speicher, den ein anderer Tab benutzt, nicht mit dem alten Stand überschreiben
+          if (serverLinkState === 'elsewhere') return;
           const economyInputs = buildEconomyInputsSnapshot();
           if (economyInputs) state.economyInputs = economyInputs;
           try {
@@ -3458,11 +3461,30 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return Boolean(title && !title.classList.contains('hidden'));
         }
 
+        async function runLockAction(action, btn) {
+          const dm = window.DinoMultiplayer;
+          if (!dm) return;
+          SoundFX.play('tap');
+          if (action === 'signIn') {
+            btn.disabled = true;
+            const res = await dm.signInWithGoogle();
+            btn.disabled = false;
+            serverLockEl.querySelector('#serverLockNote').textContent = res.ok ? '' : res.error;
+          } else if (action === 'newVillage') {
+            foundNewTribe();
+          } else if (action === 'playHere') {
+            dm.playHere();
+          } else {
+            serverLockRetryAt = Date.now();
+            void dm.requestEconomySync();
+          }
+        }
+
         // Sperrbildschirm: ohne erreichbaren Spielserver ist das Spiel nicht spielbar (Anti-Cheat).
         function updateServerLockOverlay() {
           const dm = window.DinoMultiplayer;
-          const need = Boolean(dm && !dm.allowOffline && state && state.started && !isOnTitleScreen() && serverLinkState !== 'ok');
-          if (!need) {
+          const view = dm && state && state.started && !isOnTitleScreen() ? serverLockView(serverLinkState, Boolean(dm.allowOffline)) : null;
+          if (!view) {
             if (serverLockEl) serverLockEl.style.display = 'none';
             return;
           }
@@ -3474,24 +3496,28 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             serverLockEl.innerHTML =
               '<div style="max-width:420px"><h2 id="serverLockTitle" style="margin:0 0 12px;font-size:22px"></h2>' +
               '<p id="serverLockText" style="margin:0 0 18px;line-height:1.5"></p>' +
-              '<button id="serverLockRetry" type="button" style="padding:10px 22px;font-size:16px;border-radius:10px;border:0;background:#f59e0b;color:#1c1208;cursor:pointer">Erneut versuchen</button></div>';
+              '<div id="serverLockButtons" style="display:flex;flex-direction:column;align-items:center;gap:10px"></div>' +
+              '<p id="serverLockNote" role="status" style="margin:14px 0 0;line-height:1.45;font-size:14px;color:#fcd34d"></p></div>';
             document.body.appendChild(serverLockEl);
             watchTranslation();
-            serverLockEl.querySelector('#serverLockRetry').addEventListener('click', () => {
-              serverLockRetryAt = Date.now();
-              if (window.DinoMultiplayer) void window.DinoMultiplayer.requestEconomySync();
+            serverLockEl.addEventListener('click', (e) => {
+              const btn = e.target.closest('[data-lock-action]');
+              if (btn) void runLockAction(btn.dataset.lockAction, btn);
             });
           }
-          const lost = serverLinkState === 'lost';
-          serverLockEl.querySelector('#serverLockTitle').textContent = lost
-            ? 'Spielserver nicht erreichbar'
-            : 'Verbindung wird hergestellt …';
-          serverLockEl.querySelector('#serverLockText').textContent = lost
-            ? 'Das Spiel ist pausiert, bis die Verbindung wieder steht. Dein Fortschritt läuft auf dem Server weiter und geht nicht verloren.'
-            : 'Einen Moment bitte, das Spiel verbindet sich mit dem Spielserver.';
+          // Nur bei einem Wechsel neu aufbauen, sonst übersetzt die Seite jede Sekunde von vorn
+          if (serverLockEl.dataset.view !== view.title) {
+            serverLockEl.dataset.view = view.title;
+            serverLockEl.querySelector('#serverLockTitle').textContent = view.title;
+            serverLockEl.querySelector('#serverLockText').textContent = view.text;
+            serverLockEl.querySelector('#serverLockNote').textContent = '';
+            serverLockEl.querySelector('#serverLockButtons').innerHTML = view.buttons
+              .map(({ action, label }, i) => `<button type="button" data-lock-action="${action}" style="min-height:44px;padding:10px 22px;font-size:16px;border-radius:10px;cursor:pointer;${i === 0 ? 'border:0;background:#f59e0b;color:#1c1208' : 'border:1px solid #a8733a;background:#3a2716;color:#f5e9d4'}">${label}</button>`)
+              .join('');
+          }
           serverLockEl.style.display = 'flex';
           const t = Date.now();
-          if (t - serverLockRetryAt > 3000) {
+          if (view.poll && t - serverLockRetryAt > 3000) {
             serverLockRetryAt = t;
             if (dm) void dm.requestEconomySync();
           }
@@ -21849,13 +21875,13 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const titleHint = document.querySelector('#titleScreen .title-hint');
           if (titleHint) titleHint.textContent = t('title.hint');
           const startBtn = document.getElementById('btnStartGame');
+          // Ein Spielstand entsteht schon beim Ansehen der Seite, ein Dorf erst mit dem Betreten
+          const hasSaved = Boolean(state && state.started);
           if (startBtn) {
-            const hasSaved = Boolean(localStorage.getItem(STORAGE_KEY));
             startBtn.textContent = hasSaved ? t('title.start.continue') : t('title.start.new');
           }
           const note = document.getElementById('titleSaveNote');
           if (note) {
-            const hasSaved = Boolean(localStorage.getItem(STORAGE_KEY));
             note.textContent = hasSaved
               ? t('title.save.existing', { level: state.buildings.bonfire.level, pop: state.pop.total })
               : t('title.save.new');
@@ -23877,7 +23903,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           } catch (_) {
             showToast('Profilbild konnte lokal nicht gespeichert werden (Speicher voll).', 'err');
           }
-          if (window.DinoMultiplayer) void window.DinoMultiplayer.syncAvatar(!avatarObj);
+          if (window.DinoMultiplayer) void window.DinoMultiplayer.syncAvatar(true);
         }
 
         function resolveActiveProfileAvatarUrl() {
@@ -24035,22 +24061,25 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         const IMMUTABLE_PLAYER_ID_STORAGE_KEY = 'glut_und_basalt_immutable_player_id_v1';
 
         function getImmutablePlayerId() {
+          let stored = '';
           try {
-            const stored = localStorage.getItem(IMMUTABLE_PLAYER_ID_STORAGE_KEY);
-            if (stored && typeof stored === 'string' && stored.trim().length >= 6) {
-              if (state && !state.playerId) state.playerId = stored.trim();
-              return stored.trim();
-            }
+            stored = (localStorage.getItem(IMMUTABLE_PLAYER_ID_STORAGE_KEY) || '').trim();
           } catch (_) {
             // ignore storage errors
           }
-          if (state && typeof state.playerId === 'string' && state.playerId.trim().length >= 6) {
-            try {
-              localStorage.setItem(IMMUTABLE_PLAYER_ID_STORAGE_KEY, state.playerId.trim());
-            } catch (_) {
-              // ignore
+          // Die ID gehört zum Dorf, nicht zum Gerät: Die im Spielstand gilt
+          const own = state && typeof state.playerId === 'string' ? state.playerId.trim() : '';
+          const known = own.length >= 6 ? own : stored;
+          if (known.length >= 6) {
+            if (state) state.playerId = known;
+            if (known !== stored) {
+              try {
+                localStorage.setItem(IMMUTABLE_PLAYER_ID_STORAGE_KEY, known);
+              } catch (_) {
+                // ignore
+              }
             }
-            return state.playerId.trim();
+            return known;
           }
           // Erzeuge eindeutige, unveränderliche PlayerID (bleibt bei Namensänderungen dauerhaft erhalten)
           const rawUid = (mpWorld && mpWorld.session && mpWorld.session.uid) || '';
@@ -24361,9 +24390,40 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           };
         }
 
+        function showAccountNote(text) {
+          const el = document.getElementById('mpAccountNote');
+          if (el) el.textContent = text || '';
+        }
+
+        /** Fängt mit einem leeren Dorf neu an, im Browser und auf dem Server. */
+        function foundNewTribe() {
+          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem('glut_basalt_local_rallies_v1');
+          state = createInitialState();
+          state.started = true;
+          worldCam.initialized = false;
+          saveState({ localOnly: true });
+          if (window.DinoMultiplayer && typeof window.DinoMultiplayer.resetServerAndCloudState === 'function') {
+            window.DinoMultiplayer.resetServerAndCloudState(state, {
+              bonfireLevel: state.buildings.bonfire.level,
+              power: computeVillagePowerMp(),
+              tileX: state.homeTile.x,
+              tileY: state.homeTile.y
+            });
+          } else {
+            saveState();
+          }
+          closeCenterModal();
+          closeBattleModal();
+          closeSheet();
+          switchTab('village');
+          showToast('Neuer Stamm am Großen Signalfeuer gegründet.', 'ok');
+        }
+
         let currentSettingsModalTab = 'general';
 
-        function openSettingsModal(tab = 'general', giftFeedback = null) {
+        function openSettingsModal(tab = 'general', giftFeedback = null, accountNote = '') {
+          const accountNoteHtml = `<div id="mpAccountNote" role="status" style="font-size:12px;line-height:1.45;color:#fcd34d;">${escapeHtmlMp(accountNote)}</div>`;
           currentSettingsModalTab = tab === 'giftcodes' ? 'giftcodes' : 'general';
           const activeLang = getLanguage();
           const nextRot = getBonfireSecondReq(state.buildings.bonfire.level);
@@ -24392,6 +24452,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <button class="btn-secondary" id="btnMpSaveTribeName" style="min-height:36px;padding:0 12px;">${t('settings.account.saveName')}</button>
                 </div>
                 <button class="btn-primary" id="btnMpGoogleSignIn" style="min-height:40px;">${t('settings.account.googleSignIn')}</button>
+                ${accountNoteHtml}
               </div>
             `
             : `
@@ -24411,6 +24472,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <button class="btn-secondary" id="btnMpForceCloudSave">${t('settings.account.saveNow')}</button>
                   <button class="btn-secondary" id="btnMpSignOut">${t('settings.account.signOut')}</button>
                 </div>
+                ${accountNoteHtml}
               </div>
             `;
 
@@ -24704,6 +24766,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             SoundFX.play('horn');
             document.getElementById('titleScreen')?.classList.add('hidden');
             saveState();
+            window.DinoMultiplayer?.enterVillage?.();
             renderAll();
             if (typeof emitSnapshot === 'function') emitSnapshot();
           });
@@ -26846,7 +26909,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               if (inp && window.DinoMultiplayer) {
                 const updated = window.DinoMultiplayer.setTribeName(inp.value);
                 SoundFX.play('tap');
-                showToast(`Stammesname geändert zu „${updated}“.`, 'ok');
+                inp.value = updated;
+                showAccountNote('Name gespeichert');
                 renderWorldMap();
               }
               return;
@@ -26856,27 +26920,25 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               SoundFX.play('tap');
               const res = await window.DinoMultiplayer.signInWithGoogle();
               if (res.ok) {
-                showToast('Google-Konto verknüpft! Spielstand wird auf dem Spielserver gesichert.', 'ok');
                 openSettingsModal();
               } else {
-                showToast('Anmeldung abgebrochen oder fehlgeschlagen.', 'warn');
+                showAccountNote(res.error);
               }
               return;
             }
             if (e.target.id === 'btnMpForceCloudSave') {
               if (window.DinoMultiplayer) {
-                window.DinoMultiplayer.saveToCloud(state, true);
                 SoundFX.play('tap');
-                showToast('Spielstand wurde auf dem Spielserver gesichert.', 'ok');
+                const saved = await window.DinoMultiplayer.saveNow(state);
+                showAccountNote(saved ? 'Gesichert' : 'Der Spielserver ist gerade nicht erreichbar.');
               }
               return;
             }
             if (e.target.id === 'btnMpSignOut') {
               if (window.DinoMultiplayer) {
-                await window.DinoMultiplayer.signOut();
                 SoundFX.play('tap');
-                showToast('Abgemeldet. Du spielst im Gast-Modus weiter.', 'info');
-                openSettingsModal();
+                await window.DinoMultiplayer.signOut();
+                closeCenterModal();
               }
               return;
             }
@@ -26933,32 +26995,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               openResetConfirmModal();
               return;
             }
-            if (e.target.id === 'btnExecuteReset') {
-              localStorage.removeItem(STORAGE_KEY);
-              localStorage.removeItem('glut_basalt_local_rallies_v1');
-              state = createInitialState();
-              state.started = true;
-              worldCam.initialized = false;
-              saveState({ localOnly: true });
-              if (
-                window.DinoMultiplayer &&
-                typeof window.DinoMultiplayer.resetServerAndCloudState === 'function'
-              ) {
-                window.DinoMultiplayer.resetServerAndCloudState(state, {
-                  bonfireLevel: state.buildings.bonfire.level,
-                  power: computeVillagePowerMp(),
-                  tileX: state.homeTile.x,
-                  tileY: state.homeTile.y
-                });
-              } else {
-                saveState();
-              }
-              closeCenterModal();
-              closeBattleModal();
-              closeSheet();
-              switchTab('village');
-              showToast('Neuer Stamm am Großen Signalfeuer gegründet.', 'ok');
-            }
+            if (e.target.id === 'btnExecuteReset') foundNewTribe();
           });
 
           document.getElementById('centerModalBackdrop').addEventListener('keydown', (e) => {
@@ -27292,6 +27329,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   const merged = loadState();
                   if (merged) {
                     state = merged;
+                    getImmutablePlayerId();
+                    applyStaticTranslations();
                     renderAll();
                     showToast(`Server-Spielstand für „${tribeName}“ geladen!`, 'ok');
                     return true;
@@ -27303,6 +27342,24 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               return false;
             },
             getCurrentLocalState: () => state,
+            onAccountChanged: () => {
+              if (state) state.playerId = null;
+              cachedProfileAvatar = null;
+              profileAvatarLoaded = true;
+              renderProfileHud();
+            },
+            onAvatarLoaded: (avatar) => {
+              try {
+                if (avatar) localStorage.setItem(PROFILE_AVATAR_STORAGE_KEY, JSON.stringify(avatar));
+                else localStorage.removeItem(PROFILE_AVATAR_STORAGE_KEY);
+              } catch (_) {
+                // Speicher voll: das Bild bleibt bis zum Neuladen
+              }
+              cachedProfileAvatar = avatar || null;
+              profileAvatarLoaded = true;
+              renderProfileHud();
+              emitSnapshot();
+            },
             onOwnSettlement: ({ tileX, tileY }) => {
               if (!state || (state.homeTile?.x === tileX && state.homeTile?.y === tileY)) return;
               state.homeTile = { x: tileX, y: tileY };
@@ -27525,10 +27582,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           let offlineReport = null;
           if (loaded) {
             offlineReport = runOfflineSimulation(loaded);
-            const note = document.getElementById('titleSaveNote');
-            if (note) note.textContent = t('title.save.existing', { level: state.buildings.bonfire.level, pop: state.pop.total });
-            const startBtn = document.getElementById('btnStartGame');
-            if (startBtn) startBtn.textContent = t('title.start.continue');
+            applyStaticTranslations();
           }
 
           bindEvents();

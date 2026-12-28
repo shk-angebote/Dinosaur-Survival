@@ -25,7 +25,8 @@ import type {
 } from '../shared/apiTypes.ts';
 import { SHADOW_ONLINE_MAX_GAP_MS, projectEconomy, tolerance, type ShadowInputs, type ShadowState } from './economyShadow.ts';
 import { extractShadowSnapshot } from './economyShadowTracker.ts';
-import { applyPendingCasualties, compareTroops, extractTroopReport, sanitizeTroopState, seedAway } from './economyTroops.ts';
+import { applyPendingCasualties, compareTroops, extractTroopReport, sanitizeTroopState, seedAway, tierDifference } from './economyTroops.ts';
+import { OTHER_PLACE_CODE, isPlayedElsewhere, pageIdOf } from './onePlace.ts';
 import { extractExplorationReport, sanitizeExplorationState } from './economyExploration.ts';
 import { extractHeroCaveReport, sanitizeHeroCave } from './economyHeroCave.ts';
 import { extractWorldReport, sanitizeWorld, tickWorld, worldFromReport } from './economyHunt.ts';
@@ -215,6 +216,8 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   if (inv) ledger.inventory = inv;
   if (Number.isFinite(Number(r.shieldUntil)) && Number(r.shieldUntil) > 0) ledger.shieldUntil = Number(r.shieldUntil);
   if (Number.isFinite(Number(r.shieldLockUntil)) && Number(r.shieldLockUntil) > 0) ledger.shieldLockUntil = Number(r.shieldLockUntil);
+  const page = pageIdOf(r.page);
+  if (page) ledger.page = page;
   const vipS = sanitizeVip(r.vip);
   if (vipS) ledger.vip = vipS;
   const dailyS = sanitizeDaily(r.daily);
@@ -399,14 +402,21 @@ export function reconcileEconomy(
   rawClaims: unknown,
   uid: string,
   nowMs: number,
-  /** claimsClosed: Der Server bucht alle Belohnungen selbst, Meldungen des Browsers werden abgelehnt. */
-  options: { authoritative: boolean; importMode?: 'open' | 'fresh'; claimsClosed?: boolean; allianceBonus?: AllianceEconomyBonus }
+  /**
+   * claimsClosed: Der Server bucht alle Belohnungen selbst, Meldungen des Browsers werden abgelehnt.
+   * page/takeOver: Welche Spielseite meldet, und ob sie das Dorf gerade übernimmt. Dann hat sie noch nichts ausgegeben: Es gilt das Buch.
+   */
+  options: { authoritative: boolean; importMode?: 'open' | 'fresh'; claimsClosed?: boolean; allianceBonus?: AllianceEconomyBonus; page?: string; takeOver?: boolean }
 ): ReconcileResult {
   const snap = extractShadowSnapshot(stateBlob);
   if (!snap) return { ok: false, error: 'Ungültige Wirtschaftsdaten.' };
   const claims = sanitizeClaims(rawClaims);
   const reported = snap.state.resources;
   const report = extractBuildReport(stateBlob);
+  const bookWins = options.authoritative && options.takeOver === true;
+  if (options.authoritative && isPlayedElsewhere(prev, options.page, bookWins)) {
+    return { ok: false, error: 'Dein Dorf ist gerade woanders offen', code: OTHER_PLACE_CODE };
+  }
 
   // Erster Abgleich: Der gemeldete Stand wird einmalig übernommen, angemeldete Gutschriften sind darin enthalten.
   if (!prev) {
@@ -440,6 +450,7 @@ export function reconcileEconomy(
       applyResearchInput(ledger);
     }
     applyAllianceInput(ledger, options.allianceBonus);
+    if (options.page) ledger.page = options.page;
     for (const c of claims) ledger.seenClaimIds.push(c.id);
     ledger.seenClaimIds = ledger.seenClaimIds.slice(-MAX_SEEN_CLAIM_IDS);
     return {
@@ -584,6 +595,8 @@ export function reconcileEconomy(
     const tol = tolerance(expected[key]);
     if (!options.authoritative) {
       finalRes[key] = reported[key];
+    } else if (bookWins) {
+      finalRes[key] = expected[key];
     } else if (reported[key] < expected[key] - tol) {
       finalRes[key] = Math.max(0, reported[key]);
       spends[key] = expected[key] - reported[key];
@@ -602,7 +615,7 @@ export function reconcileEconomy(
     finalInv = {};
     for (const id of new Set([...Object.keys(baseInv), ...Object.keys(invReport)])) {
       const rep = invReport[id] || 0;
-      const fin = Math.min(rep, baseInv[id] || 0);
+      const fin = bookWins ? baseInv[id] || 0 : Math.min(rep, baseInv[id] || 0);
       if (fin !== rep) invCorrections[id] = fin - rep;
       if (fin > 0) finalInv[id] = fin;
     }
@@ -622,7 +635,7 @@ export function reconcileEconomy(
   let finalSap: number | undefined;
   let sapphireCorrection = 0;
   if (baseSap !== null && sapReport !== undefined) {
-    const fin = Math.min(sapReport, baseSap);
+    const fin = bookWins ? baseSap : Math.min(sapReport, baseSap);
     sapphireCorrection = fin - sapReport;
     finalSap =
       fin +
@@ -646,8 +659,8 @@ export function reconcileEconomy(
   const baseTroopsState = prev.troops ? sanitizeTroopState(prev.troops) : undefined;
   if (trackTroops && baseTroopsState) {
     if (report.troops!.awaySeed) seedAway(baseTroopsState, report.troops!.awaySeed);
-    const cmp = compareTroops(baseTroopsState, report.troops!.tiers);
-    troopCorrections = cmp.corrections as Record<string, Record<number, number>>;
+    const cmp = compareTroops(baseTroopsState, bookWins ? baseTroopsState.tiers : report.troops!.tiers);
+    troopCorrections = (bookWins ? tierDifference(baseTroopsState.tiers, report.troops!.tiers) : cmp.corrections) as Record<string, Record<number, number>>;
     const advTroops = adv?.ledger.troops ?? baseTroopsState;
     finalTroops = {
       tiers: cmp.tiers,
@@ -791,6 +804,7 @@ export function reconcileEconomy(
     ...(debitsKept ? { pendingDebits: { ...debitsKept } } : {}),
     ...(prev.shieldUntil ? { shieldUntil: prev.shieldUntil } : {}),
     ...(prev.shieldLockUntil ? { shieldLockUntil: prev.shieldLockUntil } : {}),
+    ...(options.page || prev.page ? { page: options.page ?? prev.page } : {}),
   };
 
   applyVipInput(ledger);

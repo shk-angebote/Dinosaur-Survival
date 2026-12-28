@@ -217,14 +217,6 @@ export function loadPvpAttacks(raw: unknown): Map<string, PvpAttackDTO> {
   return out;
 }
 
-/** Gast-Konto wird zu einem angemeldeten Konto: laufende Angriffe mitnehmen. */
-export function renamePvpPlayer(attacks: Map<string, PvpAttackDTO>, fromUid: string, toUid: string): void {
-  for (const a of attacks.values()) {
-    if (a.attackerUid === fromUid) a.attackerUid = toUid;
-    if (a.defenderUid === fromUid) a.defenderUid = toUid;
-  }
-}
-
 /** Ankunft. Gibt zurück, ob der Verteidiger einen Feuerwall bekommen hat. */
 /** Spähtrupp angekommen: Bericht mit dem Stand von jetzt; das Ziel merkt nichts und verliert nichts. */
 function scoutArrives(ctx: PvpContext, a: PvpAttackDTO, moved: boolean): void {

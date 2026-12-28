@@ -16,8 +16,10 @@ import { sanitizeSquads } from '../shared/allianceConstruction.ts';
 import { buildExclusions, growDinoWorld, sanitizeDinoWorld, settleDinos, type DinoWorld } from './dinoWorld.ts';
 import { testPhaseFrom, zoneAt, zoneStatus } from '../shared/worldZones.ts';
 import { countActivePlayers, missingCounts } from '../shared/worldDensity.ts';
-import { loadMarketPosts, renameMarketPlayer } from './marketPosts.ts';
-import { loadCharacterBook, renameCharacterAccount, serializeCharacterBook, type CharacterBook, type CharacterRecord } from './characters.ts';
+import { loadMarketPosts } from './marketPosts.ts';
+import { renameUid } from './renameUid.ts';
+import { decideAccountMove, PLAYED_FROM_BONFIRE, type AccountMove, type AccountSize } from './accountMove.ts';
+import { hasCharacter, loadCharacterBook, renameCharacterAccount, serializeCharacterBook, type CharacterBook, type CharacterRecord } from './characters.ts';
 import { characterUid } from '../shared/characterRules.ts';
 import { readWorldConfig } from './worldConfig.ts';
 import { VOLCANO_BATTLE_DURATION_MS, VOLCANO_CYCLE_INTERVAL_MS, testVolcanoWindow, volcanoWindow } from '../shared/volcanoSchedule.ts';
@@ -31,11 +33,11 @@ import { createNests, currentGuardianPower, resetNests, type Nests } from './nes
 import { caveGuardianPower, caveWindow, testCaveWindow, type CaveWindow } from '../shared/caveBattle.ts';
 import { isCaveId } from '../shared/caveSpots.ts';
 import {
-  caveSwitches, cavesView, createCaves, evictFromCaves, renameCavePlayer, settleCaves, stopCaves, type CaveEvent, type CaveWorld,
+  caveSwitches, cavesView, createCaves, evictFromCaves, settleCaves, stopCaves, type CaveEvent, type CaveWorld,
 } from './caves.ts';
-import { loadRallies, putRally, renameRallyPlayer } from './rallyStore.ts';
+import { loadRallies, putRally } from './rallyStore.ts';
 import type { RallyDTO } from '../shared/rallyEngine.ts';
-import { loadPvpAttacks, renamePvpPlayer } from './pvpAttacks.ts';
+import { loadPvpAttacks } from './pvpAttacks.ts';
 import type { PvpAttackDTO, MarketPostDTO } from '../shared/apiTypes.ts';
 import { resolveNodeArrivals, type NodeFight } from './nodeArrivals.ts';
 import type { WorldNodeDTO } from '../shared/worldNodes.ts';
@@ -107,6 +109,15 @@ function createDefaultPersistence(): WorldPersistence {
 const MAX_PERSISTED_PLAYER_SAVES = 500;
 const MAX_PERSISTED_ECONOMY_LEDGERS = 5000;
 const CAP_WARNING_INTERVAL_MS = 10 * 60 * 1000;
+
+/** Ergebnis der Google-Anmeldung eines Gasts. */
+export interface GuestMoveResult {
+  move: AccountMove;
+  removedGuestUid: string | null;
+  migratedSettlement: WorldSettlementDTO | null;
+  /** Sammelstellen, die durch ein weggefallenes Dorf frei geworden sind. */
+  releasedNodeIds: string[];
+}
 
 export interface PersistedPlayerSave {
   uid: string;
@@ -928,7 +939,7 @@ export class PersistentWorldStore {
    */
   resetPlayerWorldState(
     uid: string,
-    opts?: { tribeName?: string; tileX?: number; tileY?: number; power?: number }
+    opts?: { tribeName?: string; tileX?: number; tileY?: number }
   ): {
     settlement: WorldSettlementDTO | null;
     volcanoChanged: boolean;
@@ -977,7 +988,6 @@ export class PersistentWorldStore {
     const tileX = opts?.tileX ?? existingSettlement?.tileX ?? INITIAL_SETTLEMENT_TILE_X;
     const tileY = opts?.tileY ?? existingSettlement?.tileY ?? INITIAL_SETTLEMENT_TILE_Y;
     const tribeName = opts?.tribeName || existingSettlement?.tribeName || 'Urzeit-Stamm';
-    const power = opts?.power ?? INITIAL_SETTLEMENT_POWER;
 
     let settlement: WorldSettlementDTO | null = null;
     // Ohne bekannte Position entsteht hier kein Dorf: Den Platz wählt der Server beim Anmelden (zufällig)
@@ -986,7 +996,7 @@ export class PersistentWorldStore {
         uid,
         tribeName,
         bonfireLevel: INITIAL_SETTLEMENT_BONFIRE_LEVEL,
-        power,
+        power: INITIAL_SETTLEMENT_POWER,
         tileX,
         tileY,
         chunkKey: getChunkKey(tileX, tileY),
@@ -1002,7 +1012,7 @@ export class PersistentWorldStore {
       for (const m of ali.members) {
         if (m.uid === uid) {
           m.bonfireLevel = INITIAL_SETTLEMENT_BONFIRE_LEVEL;
-          m.power = power;
+          m.power = INITIAL_SETTLEMENT_POWER;
           m.tribeName = tribeName;
         }
       }
@@ -1019,119 +1029,62 @@ export class PersistentWorldStore {
     };
   }
 
+  /** Wie viel an diesem Konto (Gast oder Google) hängt, siehe accountMove.ts. */
+  private accountSize(accountUid: string): AccountSize {
+    if (hasCharacter(this.characters, accountUid, 2) || this.getAllianceByUid(accountUid)) return 'played';
+    const ledger = this.economyLedgers.get(accountUid);
+    if (!ledger) return this.settlements.has(accountUid) || this.playerSaves.has(accountUid) ? 'started' : 'none';
+    const bought = Object.keys(ledger.shopPurchases ?? {}).length > 0;
+    return bought || (ledger.buildings?.bonfire?.level ?? 0) >= PLAYED_FROM_BONFIRE ? 'played' : 'started';
+  }
+
   /**
-   * Überführt eine bestehende Gast-Siedlung und einen Gast-Spielstand atomar auf die
-   * dauerhafte Firebase-UID, sobald der Spieler sein Google-Konto verknüpft.
+   * Der Gast hat sich mit Google angemeldet. Sein Dorf zieht ins Google-Konto um. Hat das Konto schon ein richtiges Dorf,
+   * bleiben beide getrennt (`move: 'keep'`), dann wird hier nichts verändert.
    */
-  migrateGuestToVerifiedUid(
-    guestUid: string,
-    verifiedUid: string
-  ): { removedGuestUid: string | null; migratedSettlement: WorldSettlementDTO | null } {
+  migrateGuestToVerifiedUid(guestUid: string, verifiedUid: string): GuestMoveResult {
+    const move = decideAccountMove(this.accountSize(guestUid), this.accountSize(verifiedUid));
+    if (move === 'keep') return { move, removedGuestUid: null, migratedSettlement: null, releasedNodeIds: [] };
+    if (move === 'remove') {
+      const hadSettlement = this.settlements.has(guestUid);
+      const { releasedNodeIds } = this.removePlayers(new Set([guestUid]));
+      return { move, removedGuestUid: hadSettlement ? guestUid : null, migratedSettlement: null, releasedNodeIds };
+    }
+    const releasedNodeIds = move === 'replace' ? this.removePlayers(new Set([verifiedUid])).releasedNodeIds : [];
     // Hatte der Gast einen zweiten Charakter, zieht er mit (eigene Siedlung, eigenes Buch, eigene Allianz).
-    const hadSecond = (this.characters.get(guestUid) ?? []).some((r) => r.slot === 2);
+    const hadSecond = hasCharacter(this.characters, guestUid, 2);
     const result = this.migrateOneUid(guestUid, verifiedUid);
     if (hadSecond) {
       this.migrateOneUid(characterUid(guestUid, 2), characterUid(verifiedUid, 2));
       renameCharacterAccount(this.characters, guestUid, verifiedUid);
       this.schedulePersist();
     }
-    return result;
+    return { move, ...result, releasedNodeIds };
   }
 
-  private migrateOneUid(
-    guestUid: string,
-    verifiedUid: string
-  ): { removedGuestUid: string | null; migratedSettlement: WorldSettlementDTO | null } {
-    let removedGuestUid: string | null = null;
-    let migratedSettlement: WorldSettlementDTO | null = null;
-
-    const guestSettlement = this.settlements.get(guestUid);
-    if (guestSettlement) {
-      this.settlements.delete(guestUid);
-      removedGuestUid = guestUid;
-      if (!this.settlements.has(verifiedUid)) {
-        migratedSettlement = {
-          ...guestSettlement,
-          uid: verifiedUid,
-          updatedAt: Date.now(),
-        };
-        this.settlements.set(verifiedUid, migratedSettlement);
-      }
-    }
-
-    const guestAvatar = this.avatars.get(guestUid);
-    if (guestAvatar) {
-      if (!this.avatars.has(verifiedUid)) this.avatars.set(verifiedUid, guestAvatar);
-      this.avatars.delete(guestUid);
-    }
-    const guestLedger = this.economyLedgers.get(guestUid);
-    if (guestLedger) {
-      if (!this.economyLedgers.has(verifiedUid)) this.economyLedgers.set(verifiedUid, guestLedger);
-      this.economyLedgers.delete(guestUid);
-    }
-
-    const guestSave = this.playerSaves.get(guestUid);
-    if (guestSave) {
-      if (!this.playerSaves.has(verifiedUid)) {
-        this.playerSaves.set(verifiedUid, {
-          ...guestSave,
-          uid: verifiedUid,
-          updatedAt: Date.now(),
-        });
-      }
+  private migrateOneUid(guestUid: string, verifiedUid: string): { removedGuestUid: string | null; migratedSettlement: WorldSettlementDTO | null } {
+    const nowMs = Date.now();
+    const hadSettlement = this.settlements.has(guestUid);
+    const ruledVolcano = this.volcanoState.holderUid === guestUid;
+    const save = this.playerSaves.get(guestUid);
+    if (save) {
       this.playerSaves.delete(guestUid);
+      this.playerSaves.set(verifiedUid, { ...save, uid: verifiedUid, updatedAt: nowMs });
     }
-
-    renameRallyPlayer(this.rallies, guestUid, verifiedUid);
-    renameMarketPlayer(this.marketPosts, guestUid, verifiedUid);
-    renamePvpPlayer(this.pvpAttacks, guestUid, verifiedUid);
-    for (const n of Object.values(this.nests)) {
-      for (const c of n.contributions) if (c.uid === guestUid) c.uid = verifiedUid;
-      if (n.holderUid === guestUid) n.holderUid = verifiedUid;
-    }
-    renameCavePlayer(this.caves, guestUid, verifiedUid);
-
-    let migratedVolcano = false;
-    for (const c of this.volcanoState.contributions ?? []) if (c.uid === guestUid) c.uid = verifiedUid;
-    if (this.volcanoState.lordUid === guestUid) this.volcanoState.lordUid = verifiedUid;
-    if (this.volcanoState.holderUid === guestUid) {
-      this.volcanoState.holderUid = verifiedUid;
-      this.volcanoState.updatedAt = Date.now();
-      migratedVolcano = true;
-    }
-
-    let migratedAlliance = false;
-    const guestAlliance = this.getAllianceByUid(guestUid);
-    if (guestAlliance) {
-      const existingVerified = guestAlliance.members.find((m) => m.uid === verifiedUid);
-      const guestMember = guestAlliance.members.find((m) => m.uid === guestUid);
-      if (guestMember) {
-        if (existingVerified) {
-          if (guestMember.rank > existingVerified.rank) {
-            existingVerified.rank = guestMember.rank;
-          }
-          existingVerified.contributionXp += guestMember.contributionXp;
-          guestAlliance.members = guestAlliance.members.filter((m) => m.uid !== guestUid);
-        } else {
-          guestMember.uid = verifiedUid;
-        }
-        if (guestAlliance.leaderUid === guestUid) {
-          guestAlliance.leaderUid = verifiedUid;
-        }
-        guestAlliance.tradePosts = (guestAlliance.tradePosts ?? []).map((p) => ({
-          ...p,
-          creatorUid: p.creatorUid === guestUid ? verifiedUid : p.creatorUid,
-          acceptedByUid: p.acceptedByUid === guestUid ? verifiedUid : p.acceptedByUid,
-        }));
-        this.upsertAlliance(guestAlliance);
-        migratedAlliance = true;
-      }
-    }
-
-    if (removedGuestUid || guestSave || migratedVolcano || migratedAlliance) {
-      this.schedulePersist();
-    }
-    return { removedGuestUid, migratedSettlement };
+    // Alles außer den Spielständen (groß, und fremde nennen keine anderen Spieler)
+    const world = [
+      this.settlements, this.economyLedgers, this.avatars, this.alliances, this.allianceChats, this.allianceNodes, this.chatHistory, this.trades, this.marketPosts,
+      this.rallies, this.pvpAttacks, this.volcanoState, this.nests, this.caves, this.dinoWorld, this.nodeWorld, this.bossWorld, this.fireRain,
+      this.nodeOccupants, this.activeMarches, this.dynamicSpawns,
+    ];
+    for (const part of world) renameUid(part, guestUid, verifiedUid);
+    if (ruledVolcano) this.volcanoState.updatedAt = nowMs;
+    const settlement = hadSettlement ? this.settlements.get(verifiedUid) ?? null : null;
+    if (settlement) settlement.updatedAt = nowMs;
+    const alliance = this.getAllianceByUid(verifiedUid);
+    if (alliance) this.upsertAlliance(alliance);
+    this.schedulePersist();
+    return { removedGuestUid: hadSettlement ? guestUid : null, migratedSettlement: settlement };
   }
 
   normalizeAlliance(alliance: AllianceDTO): AllianceDTO {

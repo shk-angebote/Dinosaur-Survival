@@ -34,6 +34,8 @@ export function storageSuffix(worldId: string, slot: CharacterSlot): string {
 export const PER_CHARACTER_KEYS: ReadonlySet<string> = new Set([
   'glut_und_basalt_save_v1',
   'glut_und_basalt_save_owner_uid',
+  'glut_und_basalt_save_server_at_v1',
+  'glut_basalt_avatar_changed_v1',
   'glut_und_basalt_immutable_player_id_v1',
   'glut_basalt_profile_avatar_v1',
   'glut_basalt_tribe_name_v1',

@@ -2,7 +2,7 @@
  * Gesamte Kampfkraft eines Spielers ("KK" oben im Spiel), gerechnet aus dem Server-Buch.
  * Dieselbe Formel wie getPlayerCombatPowerBreakdown in gameRuntime.js, damit beide Zahlen gleich sind.
  */
-import type { EconomyLedgerDTO } from './apiTypes.ts';
+import { INITIAL_SETTLEMENT_POWER, type EconomyLedgerDTO } from './apiTypes.ts';
 import { gearItemPower, heroPower } from './combatPower.ts';
 import { GEAR_SLOT_KEYS } from './gearRules.ts';
 import { HERO_ROSTER } from './heroRules.ts';
@@ -68,6 +68,6 @@ export function playerPower(ledger: EconomyLedgerDTO): PlayerPower {
   }
 
   const research = (ledger.research?.completed?.length ?? ledger.inputs?.completedTechs?.length ?? 0) * 140;
-  const total = Math.max(100, Math.round(buildings + heroes + heroGear + troops + research));
+  const total = Math.max(INITIAL_SETTLEMENT_POWER, Math.round(buildings + heroes + heroGear + troops + research));
   return { buildings, heroes, heroGear, troops, research, total };
 }

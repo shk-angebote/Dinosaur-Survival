@@ -96,6 +96,12 @@ export class MailboxFiles {
     return this.sync(uid, { upsert: [mail], remove: [] });
   }
 
+  /** Wie deliver. Ein Brief, den es schon gibt oder den der Spieler gelöscht hat, kommt aber nicht noch einmal. */
+  deliverOnce(uid: string, mail: MailEntry): Mailbox {
+    const box = this.load(uid);
+    return box.deleted.includes(mail.id) || box.entries.some((m) => m.id === mail.id) ? box : this.deliver(uid, mail);
+  }
+
   /** Gast-Konto wird zum angemeldeten Konto. */
   move(fromUid: string, toUid: string): void {
     const from = this.load(fromUid);

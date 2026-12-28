@@ -138,10 +138,3 @@ export function loadMarketPosts(raw: unknown): MarketPostDTO[] {
   return out;
 }
 
-/** Gast-Konto wurde ein verifiziertes Konto: Angebote und Käufe mitnehmen. */
-export function renameMarketPlayer(posts: MarketPostDTO[], from: string, to: string): void {
-  for (const p of posts) {
-    if (p.creatorUid === from) p.creatorUid = to;
-    if (p.acceptedByUid === from) p.acceptedByUid = to;
-  }
-}

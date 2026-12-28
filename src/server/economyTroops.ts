@@ -242,6 +242,17 @@ export interface TroopCompare {
   corrections: Partial<Record<TroopType, TierMap>>;
 }
 
+/** Stand im Buch minus Bericht je Stufe, nur Abweichungen. */
+export function tierDifference(book: Tiers, reported: Tiers): TroopCompare['corrections'] {
+  const out: TroopCompare['corrections'] = {};
+  for (const tk of TROOP_TYPES) {
+    const b = cleanTierMap(book[tk]);
+    const rep = cleanTierMap(reported[tk]);
+    for (let t = 1; t <= 8; t++) if (b[t] !== rep[t]) (out[tk] ??= {} as TierMap)[t] = b[t] - rep[t];
+  }
+  return out;
+}
+
 /**
  * Vergleicht den Bericht mit dem bekannten Stand (ohne neu fertige Aufträge).
  * Gleichzeitiger Verlust und Zugang in verschiedenen Stufen (Rückkehr landet im Browser in der Höchststufe)

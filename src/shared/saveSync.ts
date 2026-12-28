@@ -25,15 +25,23 @@ export interface SaveSyncInput {
   /** Konto, zu dem der Stand im Browser gehört; null = unbekannt (alter Stand oder neuer Browser). */
   localOwner: string | null;
   uid: string;
+  /**
+   * Zeitstempel des Server-Stands, den dieser Browser zuletzt selbst gespeichert oder geholt hat; null = unbekannt.
+   * Die Uhrzeit im Spielstand taugt nicht zum Vergleich: Schon das Öffnen setzt sie auf „jetzt“.
+   */
+  knownServerAt: number | null;
 }
 
-/** So viel neuer muss der Server-Stand sein, damit er beim selben Konto gewinnt. */
-export const SERVER_NEWER_MARGIN_MS = 5000;
-
-export function decideSaveSync({ server, local, localOwner, uid }: SaveSyncInput): 'take-server' | 'push-local' {
-  if (!server) return 'push-local';
-  if (localOwner !== null && localOwner !== uid) return 'take-server';
-  if (isUntouchedState(local) && !isUntouchedState(server.state)) return 'take-server';
-  const localTs = num(isObj(local) ? local.lastTick : 0);
-  return server.updatedAt > localTs + SERVER_NEWER_MARGIN_MS ? 'take-server' : 'push-local';
+/**
+ * 'foreign' = im Browser liegt das Dorf eines anderen Kontos, und dieses Konto hat selbst noch keins (z. B. nach dem Abmelden).
+ * Dann entscheidet der Spieler: wieder anmelden oder neu anfangen. Bis dahin wird nichts gespeichert und nichts gemeldet.
+ */
+export function decideSaveSync({ server, local, localOwner, uid, knownServerAt }: SaveSyncInput): 'take-server' | 'push-local' | 'foreign' {
+  const otherAccount = localOwner !== null && localOwner !== uid;
+  if (!server) return otherAccount && !isUntouchedState(local) ? 'foreign' : 'push-local';
+  if (otherAccount) return 'take-server';
+  if (isUntouchedState(server.state)) return 'push-local';
+  if (isUntouchedState(local)) return 'take-server';
+  // Hat seitdem ein anderes Gerät gespeichert, ist der Stand hier alt
+  return server.updatedAt === knownServerAt ? 'push-local' : 'take-server';
 }

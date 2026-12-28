@@ -46,24 +46,3 @@ export function loadRallies(raw: unknown): Map<string, RallyDTO> {
   return out;
 }
 
-/** Gast-Konto wird zu einem angemeldeten Konto: Rallies (Anführer, Teilnahme, Beute) mitnehmen. */
-export function renameRallyPlayer(map: Map<string, RallyDTO>, fromUid: string, toUid: string): number {
-  let changed = 0;
-  for (const [id, r] of map) {
-    if (r.leaderId !== fromUid && !r.participants.some((p) => p.playerId === fromUid)) continue;
-    const outcomes = r.battleResult?.participantOutcomes;
-    let battleResult = r.battleResult;
-    if (battleResult && outcomes && outcomes[fromUid]) {
-      const { [fromUid]: mine, ...rest } = outcomes;
-      battleResult = { ...battleResult, participantOutcomes: { ...rest, [toUid]: mine } };
-    }
-    map.set(id, {
-      ...r,
-      leaderId: r.leaderId === fromUid ? toUid : r.leaderId,
-      participants: r.participants.map((p) => (p.playerId === fromUid ? { ...p, playerId: toUid } : p)),
-      battleResult,
-    });
-    changed++;
-  }
-  return changed;
-}

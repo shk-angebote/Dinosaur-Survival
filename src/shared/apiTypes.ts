@@ -193,6 +193,8 @@ export interface EconomyLedgerDTO {
   shieldUntil?: number;
   /** Bis dahin lässt sich kein neuer Feuerring aktivieren (nach einem Angriff). */
   shieldLockUntil?: number;
+  /** Kennung der Spielseite, die gerade dran ist (src/server/onePlace.ts). */
+  page?: string;
   /** VIP-Konto (M3c). Fehlt bei alten Büchern, dann wird der Stand einmalig übernommen. */
   vip?: VipAccountDTO;
   /** Feuerfürst-Skin ausgewählt; setzt der Server bei jedem Zugriff aus dem Vulkan-Stand. */
@@ -661,6 +663,10 @@ export interface EconomySyncRequest {
   /** Teile des Spielstands, die die Wirtschaft betreffen (Ressourcen, Glut, Moral, Bevölkerung, Gebäude, economyInputs). */
   state: Record<string, unknown>;
   claims?: EconomyClaimDTO[];
+  /** Kennung dieser Spielseite, bei jedem Laden neu. */
+  page?: string;
+  /** Erster Abgleich nach dem Öffnen: Diese Seite übernimmt das Dorf, es gilt das Buch des Servers. */
+  takeOver?: boolean;
 }
 
 export type EconomyClaimStatus = 'approved' | 'partial' | 'duplicate' | 'rejected';
@@ -715,6 +721,8 @@ export interface EconomySyncResponse {
   troopCorrections?: Record<string, Record<number, number>>;
   completedTraining?: CompletedTrainingDTO[];
   error?: string;
+  /** Grund einer Ablehnung: import_rejected oder other_place. */
+  code?: string;
 }
 
 export type ResourceKey = 'meat' | 'wood' | 'stone' | 'fur';
@@ -723,7 +731,8 @@ export type HeroRole = 'Nahkampf' | 'Tank' | 'Fernkampf';
 
 export const CLEAN_START_RESET_VERSION = 'glut_basalt_clean_start_v4';
 export const INITIAL_SETTLEMENT_BONFIRE_LEVEL = 1;
-export const INITIAL_SETTLEMENT_POWER = 600;
+/** Kampfkraft eines Dorfs, das noch nichts hat. */
+export const INITIAL_SETTLEMENT_POWER = 100;
 export const INITIAL_SETTLEMENT_TILE_X = 240;
 export const INITIAL_SETTLEMENT_TILE_Y = 940;
 

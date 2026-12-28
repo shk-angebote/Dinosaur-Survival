@@ -12818,6 +12818,11 @@
 
 .dl-claim-btn {
   width: 100%;
+  height: auto;
+  min-height: 46px;
+  padding: 8px 12px;
+  white-space: normal;
+  line-height: 1.25;
   display: inline-flex;
   align-items: center;
   justify-content: center;

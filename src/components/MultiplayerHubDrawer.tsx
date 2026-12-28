@@ -9,6 +9,7 @@ import type {
 } from '../game/gameRuntime';
 import type { WorldMarchDTO, WorldSettlementDTO, WorldTradeDTO } from '../shared/apiTypes';
 import { isSameAccount } from '../shared/characterRules';
+import { SIGN_IN_PROBLEM_TEXT } from '../shared/signInProblem';
 import bridge, {
   type ChannelHealth,
   type DiagnosticLogLevel,
@@ -224,12 +225,8 @@ export const MultiplayerHubDrawer: React.FC<MultiplayerHubDrawerProps> = ({
     setBusyAuth(false);
     if (res.ok) {
       setFeedback('Google-Konto verknüpft! Dein Dorf läuft jetzt über dieses Konto auf dem Spielserver.');
-    } else if (res.error?.includes('auth/unauthorized-domain')) {
-      setFeedback(
-        `Domain "${window.location.hostname}" muss in der Firebase Console unter Authentication → Settings → Authorized domains freigegeben werden.`
-      );
     } else {
-      setFeedback(`Anmeldung fehlgeschlagen: ${res.error || 'Abgebrochen oder Popup blockiert.'}`);
+      setFeedback(res.error || SIGN_IN_PROBLEM_TEXT.failed);
     }
   };
 

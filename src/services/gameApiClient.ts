@@ -267,6 +267,11 @@ export async function fetchPlayerAvatarAt(worldPath: string, uid: string, bearer
   return fetchJson(`${worldsOrigin()}${worldPath}/api/v1/avatars/player?uid=${encodeURIComponent(uid)}`, { method: 'GET' }, bearerToken);
 }
 
+/** Eigenes Profilbild in dieser Welt. */
+export async function fetchOwnAvatar(uid: string, bearerToken: string): Promise<{ ok: boolean; avatar: AvatarDTO | null }> {
+  return fetchJson(`/api/v1/avatars/player?uid=${encodeURIComponent(uid)}`, { method: 'GET' }, bearerToken);
+}
+
 /** Charaktere des Kontos in einer bestimmten Welt. */
 export async function fetchCharactersAt(worldPath: string, bearerToken: string): Promise<{ ok: boolean; characters: CharacterSummaryDTO[] }> {
   return fetchJson(`${worldsOrigin()}${worldPath}/api/v1/characters`, { method: 'GET' }, bearerToken);
@@ -305,8 +310,10 @@ export async function postServerPlayerSave(
     tribeName: string;
     state: Record<string, unknown>;
     reset?: boolean;
+    page?: string;
+    takeOver?: boolean;
   }
-): Promise<{ ok: boolean; uid: string; updatedAt: number; serverTimeMs: number }> {
+): Promise<{ ok: boolean; uid: string; updatedAt: number; serverTimeMs: number; code?: string }> {
   return fetchJson(
     '/api/v1/player/save',
     {
@@ -320,8 +327,8 @@ export async function postServerPlayerSave(
 export async function postEconomySync(
   bearerToken: string,
   payload: EconomySyncRequest
-): Promise<EconomySyncResponse> {
-  return fetchJson(
+): Promise<EconomySyncResponse & ApiStructuredResult> {
+  return fetchStructuredJson(
     '/api/v1/economy/sync',
     {
       method: 'POST',

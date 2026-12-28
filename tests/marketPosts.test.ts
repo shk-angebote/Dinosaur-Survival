@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  cancelMarketPost, completeMarketPost, createMarketPost, expireMarketPosts, loadMarketPosts, peekAccept, pruneMarketPosts, renameMarketPlayer,
+  cancelMarketPost, completeMarketPost, createMarketPost, expireMarketPosts, loadMarketPosts, peekAccept, pruneMarketPosts,
 } from '../src/server/marketPosts.ts';
+import { renameUid } from '../src/server/renameUid.ts';
 import { MARKET_POST_RULES as R, TRADE_MIN_BONFIRE, isFairRatio } from '../src/shared/marketRules.ts';
 import type { MarketPostDTO } from '../src/shared/apiTypes.ts';
 
@@ -117,7 +118,7 @@ test('Speichern/Laden: kaputte Einträge fallen weg, Gast-Konto zieht um', () =>
   assert.deepEqual(back, posts);
   assert.deepEqual(loadMarketPosts([null, 5, { postId: 'x' }, { ...posts[0], offerResource: 'gold' }, { ...posts[0], status: 'kaputt' }]), []);
   assert.deepEqual(loadMarketPosts('nix'), []);
-  renameMarketPlayer(back, 'a', 'verified');
+  renameUid(back, 'a', 'verified');
   assert.equal(back[0].creatorUid, 'verified');
 });
 

@@ -5,9 +5,29 @@
  * gehören dem Server-Buch. Beim Speichern und Laden werden sie aus dem Buch überschrieben, sobald es eines gibt.
  * Ein gefälschter Spielstand ändert so nichts mehr, und ein zweites Gerät bekommt immer die echten Werte.
  */
-import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
+import { CLEAN_START_RESET_VERSION, type EconomyLedgerDTO, type PlayerSaveDTO, type WorldSettlementDTO } from '../shared/apiTypes.ts';
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * Spielstand, den ein Gerät vom Server bekommt. Fehlt er, obwohl es ein Buch gibt, entsteht er aus dem Buch:
+ * Sonst hielte das Gerät das Konto für leer und finge von vorn an.
+ */
+export function saveForClient(
+  uid: string,
+  save: PlayerSaveDTO | null,
+  ledger: EconomyLedgerDTO | undefined,
+  settlement: Pick<WorldSettlementDTO, 'tribeName' | 'tileX' | 'tileY'> | undefined
+): PlayerSaveDTO | null {
+  if (save) return { ...save, state: overlayLedgerOnState(save.state, ledger) };
+  if (!ledger) return null;
+  const state = {
+    resetVersion: CLEAN_START_RESET_VERSION,
+    started: true,
+    ...(settlement ? { homeTile: { x: settlement.tileX, y: settlement.tileY } } : {}),
+  };
+  return { uid, schemaVersion: 1, tribeName: settlement?.tribeName ?? '', state: overlayLedgerOnState(state, ledger), updatedAt: ledger.atMs };
+}
 
 /** Gibt eine Kopie des Spielstands zurück, bei der die Wirtschaftswerte aus dem Buch stammen. Ohne Buch bleibt alles wie es ist. */
 export function overlayLedgerOnState(state: Record<string, unknown>, ledger: EconomyLedgerDTO | undefined): Record<string, unknown> {
