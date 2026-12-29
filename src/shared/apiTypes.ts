@@ -1406,6 +1406,8 @@ export interface AllianceDTO extends AllianceSummaryDTO {
 
 export interface WorldStateResponse {
   serverTimeMs: number;
+  /** Beginn dieser Welt. Ändert er sich, wurde sie zurückgesetzt. */
+  worldStartedAt?: number;
   onlinePlayers: number;
   settlements: WorldSettlementDTO[];
   marches: WorldMarchDTO[];

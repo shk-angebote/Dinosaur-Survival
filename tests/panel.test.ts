@@ -88,6 +88,7 @@ test('Webseite: einrichten, anmelden, abmelden und Schutz', async () => {
   const sent: any[] = [];
   const ask = async (_w: number, route: string, body?: unknown): Promise<PanelAnswer> => {
     if (body !== undefined) sent.push({ route, body });
+    if (route === 'overview') return { ok: true, overview: { world: { name: 'Caldera Eins' } } };
     return route === 'players?q=u1' ? { ok: true, players: [{ uid: 'u1', name: 'Falken', playerId: 'GB-1111-2222' }] } : route.startsWith('players?') ? { ok: true, players: [] } : { ok: true };
   };
   const { app, setupCode } = createPanel({ dir, secure: true, trustProxyHops: 1, worlds, worldNames: ['Caldera 1'], ask, now: () => nowMs });
@@ -140,6 +141,18 @@ test('Webseite: einrichten, anmelden, abmelden und Schutz', async () => {
     assert.equal((await call('players/reset', wipe, { cookie, origin: 'https://boese.example' })).status, 403);
     assert.equal((await call('players/reset', wipe, { cookie })).status, 200);
     assert.deepEqual([sent.at(-1).route, sent.at(-1).body.confirm], ['players/reset', 'GB-1111-2222']);
+    // Welt zurücksetzen: Name der Welt (nicht der aus der Liste), Passwort und ein frischer Code
+    const world = { world: 0, confirm: 'Caldera Eins', password: 'nur-ein-testwort', reason: 'Neue Runde' };
+    assert.equal((await call('world/reset', world)).status, 401, 'nur mit Anmeldung');
+    nowMs += 30_000;
+    assert.equal((await call('world/reset', { ...world, world: 'all', code: code() }, { cookie })).status, 400, 'nie alle Welten');
+    assert.equal((await call('world/reset', { ...world, confirm: 'Caldera 1', code: code() }, { cookie })).status, 400);
+    assert.equal((await call('world/reset', { ...world, password: 'falsch-falsch', code: code() }, { cookie })).status, 400);
+    assert.equal((await call('world/reset', world, { cookie })).status, 400, 'ohne Code');
+    assert.equal(sent.at(-1).route, 'players/reset', 'bis hier ging nichts an die Welt');
+    assert.equal((await call('world/reset', { ...world, code: code() }, { cookie })).status, 200);
+    assert.deepEqual(sent.at(-1), { route: 'world/reset', body: { confirm: 'Caldera Eins' } });
+    assert.equal((await call('world/reset', { ...world, code: code() }, { cookie })).status, 400, 'jeder Code nur einmal');
     assert.equal((await call('logout', {}, { cookie })).status, 200);
     assert.equal((await call('overview', undefined, { cookie })).status, 401);
 
@@ -149,7 +162,7 @@ test('Webseite: einrichten, anmelden, abmelden und Schutz', async () => {
     const again = await call('login', { ...login, code: code() });
     assert.equal(again.status, 200);
     const entries = (await call('log', undefined, { cookie: again.cookie.split(';')[0] })).json.entries;
-    assert.deepEqual(entries.map((e: any) => e.action), ['Angemeldet', 'Anmeldung fehlgeschlagen', 'Abgemeldet', 'Dorf zurückgesetzt', 'Geschenkcode angelegt', 'Post verschickt', 'Gesperrt, 1 Tag', 'Verwaltung eingerichtet']);
+    assert.deepEqual(entries.map((e: any) => e.action), ['Angemeldet', 'Anmeldung fehlgeschlagen', 'Abgemeldet', 'Zurücksetzen der Welt fehlgeschlagen', 'Welt zurückgesetzt', 'Zurücksetzen der Welt fehlgeschlagen', 'Zurücksetzen der Welt fehlgeschlagen', 'Dorf zurückgesetzt', 'Geschenkcode angelegt', 'Post verschickt', 'Gesperrt, 1 Tag', 'Verwaltung eingerichtet']);
 
     nowMs += 120_000;
     const from = { 'x-forwarded-for': '203.0.113.9' };
@@ -211,7 +224,7 @@ test('Events: nur angemeldet, bekannte Aktionen, eine Welt, alles im Protokoll',
 const source = (dataDir: string): PanelWorldSource => ({
   world: { id: 'w1', name: 'Welt' }, dataDir, online: () => 0, villages: () => 3, alliances: () => 1,
   lastSeen: () => [T0 - 1000, T0 - 3 * 86_400_000, T0 - 30 * 86_400_000], phase: () => 1, startedAt: () => T0, events: () => [], version: () => '1.0.0',
-  playerName: (uid) => (uid === 'u1' ? 'Falken' : undefined), eventPlans: () => [], changeEvent: () => ({ ok: true }),
+  playerName: (uid) => (uid === 'u1' ? 'Falken' : undefined), eventPlans: () => [], changeEvent: () => ({ ok: true }), resetWorld: () => {}, restart: () => {},
 });
 
 const noPlayers: PanelPlayerSource = {

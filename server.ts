@@ -211,7 +211,7 @@ import { EconomyShadowTracker, createFileLogSink } from './src/server/economySha
 import { createClientReportSink, sanitizeClientReport } from './src/server/clientReports';
 import { createPanelApi, PANEL_API_DEFAULT_PORT, panelApiToken } from './src/server/panelApi.ts';
 import { BANNED_CODE, Moderation } from './src/server/moderation.ts';
-import { unseenReset, writeResetBackup } from './src/server/villageReset.ts';
+import { resetWholeWorld, unseenReset, writeResetBackup } from './src/server/villageReset.ts';
 import { RESET_CODE, RESET_HEADER } from './src/shared/villageReset.ts';
 import { loadPatchNotes } from './src/server/patchnotes.ts';
 import { buildCalendar } from './src/shared/eventCalendar.ts';
@@ -402,6 +402,12 @@ async function startServer() {
       if (ban) res.status(403).json(bannedReply(ban));
       else next();
     }, next);
+  });
+  // Nach dem Zurücksetzen der Welt endet dieser Prozess, bis dahin nimmt er nichts mehr an
+  let worldClosing = false;
+  app.use('/api', (_req, res, next) => {
+    if (worldClosing) res.status(503).json({ ok: false, code: 'restarting' });
+    else next();
   });
   // Von der Verwaltung zurückgesetzte Dörfer: Ein Gerät mit dem alten Stand darf nichts melden, sonst käme das alte Dorf zurück
   const RESET_FREE = ['/world/migrate-guest', '/client/report', '/characters'];
@@ -710,6 +716,7 @@ async function startServer() {
     const volcanoSync = worldStore.syncVolcanoCycle(nowMs);
     return {
       serverTimeMs: nowMs,
+      worldStartedAt: worldStore.bossWorld.startedAt,
       onlinePlayers: getOnlineCount(),
       settlements: Array.from(worldStore.settlements.values()),
       marches: Array.from(worldStore.activeMarches.values()),
@@ -5990,6 +5997,15 @@ export class ErrorOverlay extends HTMLElement {}
           }).map((e) => ({ id: e.id, title: e.title, live: e.status === 'live', at: e.at })),
         version: () => version,
         eventPlans: (nowMs) => EVENT_KINDS.map((k) => describeEvent(worldStore.eventPlan, k, worldStore.eventClock(), nowMs, worldStore.eventState(k))),
+        resetWorld: (nowMs) => {
+          resetWholeWorld({ dataDir: WORLD.dataDir, snapshot: worldStore.snapshotText(), writeFresh: () => worldStore.writeFreshWorld(nowMs), nowMs });
+          worldClosing = true;
+          mailboxes.closed = true;
+        },
+        restart: () => {
+          console.log('[PanelAPI] The world was reset. Stopping now, the next start loads the new world.');
+          process.exit(0);
+        },
         changeEvent: (kind, body, nowMs) => {
           // Fällige Ankünfte zuerst abwickeln, damit ein vorzeitiges Ende niemandem etwas wegnimmt
           const settle = () => {

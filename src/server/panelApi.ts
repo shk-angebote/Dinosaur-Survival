@@ -96,7 +96,23 @@ export interface PanelWorldSource {
   playerName: (uid: string) => string | undefined;
   /** Termine der Events, die sich steuern lassen. */
   eventPlans: (nowMs: number) => PanelEvent[];
+  /** Sichert die Welt und ersetzt sie durch eine leere. */
+  resetWorld: (nowMs: number) => void;
+  /** Beendet den Prozess, damit die neue Welt lädt. */
+  restart: () => void;
   changeEvent: (kind: PanelEventKind, body: Record<string, unknown>, nowMs: number) => { ok: true } | { ok: false; code: string };
+}
+
+/** Zurücksetzen der Welt: Name der Welt abgetippt, `resetWorld` wirft, wenn nichts passiert ist. */
+export function resetWorldChecked(s: Pick<PanelWorldSource, 'world' | 'resetWorld'>, body: Record<string, unknown>, nowMs: number): PanelResult {
+  if (typeof body.confirm !== 'string' || body.confirm.trim() !== s.world.name) return { ok: false, code: 'bad_confirm' };
+  try {
+    s.resetWorld(nowMs);
+  } catch (err) {
+    console.error('[PanelAPI] World reset failed, nothing changed:', (err as Error).message);
+    return { ok: false, code: 'backup_failed' };
+  }
+  return { ok: true };
 }
 
 export function panelOverview(s: PanelWorldSource, nowMs: number, process: { upMs: number; memoryMb: number }): PanelOverviewDTO {
@@ -146,9 +162,10 @@ export function createPanelApi(token: string, source: PanelWorldSource, players:
   app.get('/panel/v1/players', (req, res) => {
     res.json({ ok: true, ...searchPlayers(players, typeof req.query.q === 'string' ? req.query.q.slice(0, 160) : '', now()) });
   });
-  const post = (route: string, run: (src: PanelPlayerSource, body: Record<string, unknown>, nowMs: number) => PanelResult) =>
+  const post = (route: string, run: (src: PanelPlayerSource, body: Record<string, unknown>, nowMs: number) => PanelResult, after?: () => void) =>
     app.post(route, express.json({ limit: '20kb' }), (req, res) => {
       const result = run(players, (req.body ?? {}) as Record<string, unknown>, now());
+      if (result.ok && after) res.on('close', after);
       res.status(result.ok ? 200 : 400).json(result);
     });
   post('/panel/v1/players/action', penalize);
@@ -159,6 +176,7 @@ export function createPanelApi(token: string, source: PanelWorldSource, players:
   post('/panel/v1/codes', createCode);
   post('/panel/v1/codes/stop', stopCode);
   post('/panel/v1/announce', announce);
+  post('/panel/v1/world/reset', (_src, body, nowMs) => resetWorldChecked(source, body, nowMs), source.restart);
   app.get('/panel/v1/events', (_req, res) => void res.json({ ok: true, serverTimeMs: now(), events: source.eventPlans(now()) }));
   post('/panel/v1/events', (_src, body, nowMs) => {
     const kind = EVENT_KINDS.find((k) => k === body.kind);

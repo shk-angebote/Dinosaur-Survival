@@ -558,7 +558,66 @@ async function announcePage() {
   ];
 }
 
-const PAGES = { uebersicht: ['Übersicht', overviewPage], spieler: ['Spieler', playersPage, true], geschenke: ['Geschenke', giftPage, true], events: ['Events', eventsPage], ankuendigung: ['Ankündigung', announcePage, true], meldungen: ['Meldungen', reportsPage], protokoll: ['Protokoll', logPage] };
+// ---------- Welt zurücksetzen ----------
+async function resetPage() {
+  const { worlds } = await call('overview');
+  const status = h('p', { role: 'status' });
+  /** Nach dem Zurücksetzen: warten, bis die Welt mit einem neuen Beginn wieder da ist. */
+  const watch = async (i, name, before) => {
+    status.className = 'notice';
+    status.textContent = `${name} ist zurückgesetzt und startet neu. Lokal startest du die Welt selbst wieder, mit npm run dev.`;
+    while (status.isConnected) {
+      await new Promise((r) => setTimeout(r, 3000));
+      try {
+        const { worlds: now } = await call('overview', null, true);
+        const w = now[i];
+        if (!w.ok || w.overview.startedAt === before) continue;
+        status.className = 'good';
+        status.textContent = `${name} läuft wieder, mit einer neuen Welt.`;
+        list.replaceChildren(...now.map(box));
+        return;
+      } catch (err) {
+        if (err instanceof Expired) return showLogin(err.message);
+      }
+    }
+  };
+  const box = (w, i) => {
+    if (!w.ok) return h('li', {}, h('strong', {}, w.name), h('p', { class: 'bad' }, 'Antwortet nicht. Zurücksetzen geht nur, wenn die Welt läuft.'));
+    const o = w.overview;
+    return h('li', {},
+      h('div', { class: 'line' }, h('strong', {}, o.world.name), h('span', { class: 'quiet' }, `Weltstart ${new Date(o.startedAt).toLocaleDateString('de-DE')}`)),
+      h('p', { class: 'quiet' }, `${count(o.villages, 'Dorf', 'Dörfer')}, ${count(o.alliances, 'Allianz', 'Allianzen')}, ${count(o.activeDay, 'Spieler', 'Spieler')} in den letzten 24 Stunden`),
+      h('div', { class: 'acts' }, h('button', { class: 'small', onclick: () => worldResetDialog(i, o, () => watch(i, o.world.name, o.startedAt)) }, 'Welt zurücksetzen')));
+  };
+  const list = h('ul', { class: 'list' }, worlds.map(box));
+  return [
+    h('h1', {}, 'Welt zurücksetzen'),
+    h('p', { class: 'sub' }, 'Alle Spieler dieser Welt fangen neu an, und der Weltstart zählt ab sofort. Ein einzelnes Dorf setzt du auf der Seite „Spieler“ zurück.'),
+    status,
+    list,
+  ];
+}
+function worldResetDialog(i, o, done) {
+  const dialog = h('dialog', {}, h('h2', {}, `${o.world.name} zurücksetzen`),
+    h('p', { class: 'sub' }, `Weg sind ${count(o.villages, 'Dorf', 'Dörfer')}, alle Allianzen, Briefe, Chats, Ranglisten und geplanten Event-Änderungen. Es bleiben Anmeldungen, Sperren und Geschenkcodes. Davor wird die Welt gesichert, zurückholen geht aber nur von Hand.`),
+    form('Welt zurücksetzen', [
+      h('label', {}, `Zum Bestätigen abtippen: ${o.world.name}`, h('input', { name: 'confirm', required: true, maxlength: 80, autocomplete: 'off', spellcheck: 'false' })),
+      !skipCode && field('Dein Passwort', 'password', { type: 'password', autocomplete: 'current-password' }),
+      codeField(),
+      h('label', {}, 'Grund (freiwillig)', h('input', { name: 'reason', maxlength: 200 }), h('span', {}, 'Der Grund steht nur im Protokoll.')),
+    ].filter(Boolean), async (v, el) => {
+      if (el.elements.code) el.elements.code.value = '';
+      await call('world/reset', { ...v, world: i });
+      dialog.close();
+      done();
+    }),
+    h('button', { class: 'plain', onclick: () => dialog.close() }, 'Abbrechen'));
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+const PAGES = { uebersicht: ['Übersicht', overviewPage], spieler: ['Spieler', playersPage, true], geschenke: ['Geschenke', giftPage, true], events: ['Events', eventsPage], ankuendigung: ['Ankündigung', announcePage, true], meldungen: ['Meldungen', reportsPage], protokoll: ['Protokoll', logPage], zuruecksetzen: ['Zurücksetzen', resetPage, true] };
 
 const current = () => (PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'uebersicht');
 function shell(id) {

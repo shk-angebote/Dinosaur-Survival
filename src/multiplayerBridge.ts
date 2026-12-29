@@ -462,6 +462,7 @@ class DinoMultiplayerBridge {
   /** Ende und Grund der Sperre für den Sperrbildschirm. */
   banInfo: BanInfo | null = null;
   private resetInfo: ResetInfo | null = null;
+  private worldStartedAt = 0;
   /** „Hier weiterspielen“: Der Server-Stand gilt auf jeden Fall. */
   private preferServer = false;
   private guestMove: { uid: string; tries: number; done: boolean } | null = null;
@@ -954,6 +955,7 @@ class DinoMultiplayerBridge {
         fetchWorldState(),
         this.firebaseUser ? Promise.resolve(null) : this.ensureGuestToken(),
       ]);
+      if (this.leftOldWorld(world.worldStartedAt)) return;
       this.serverAvailable = true;
       this.serverBootstrapFailed = false;
       this.diagnostics.apiStatus = 'ok';
@@ -1160,9 +1162,19 @@ class DinoMultiplayerBridge {
     this.diagnostics.apiDetail = 'Kein Node-Backend erreichbar (statisches Hosting / 404)';
   }
 
+  /** Die Welt wurde zurückgesetzt, während die Seite offen war: Alles, was sie kennt, gibt es nicht mehr. true = Seite lädt neu. */
+  private leftOldWorld(startedAt: number | undefined): boolean {
+    const old = this.worldStartedAt;
+    if (startedAt) this.worldStartedAt = startedAt;
+    if (!old || !startedAt || old === startedAt) return false;
+    window.location.reload();
+    return true;
+  }
+
   private handleRealtimeEvent(ev: RealtimeEvent): void {
     if (ev.type === 'world:init') {
       const w = ev.payload;
+      if (this.leftOldWorld(w.worldStartedAt)) return;
       this.serverOffsetMs = w.serverTimeMs - gameNow();
       this.onlinePlayers = Math.max(1, w.onlinePlayers || 1);
       for (const s of w.settlements || []) {

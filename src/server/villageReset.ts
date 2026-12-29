@@ -39,3 +39,22 @@ export function writeResetBackup(dataDir: string, label: string, snapshot: strin
   if (written !== snapshot || !isValidSnapshotText(written)) throw new Error('Reset backup is not readable.');
   return name;
 }
+
+/**
+ * Setzt die ganze Welt zurück: erst sichern, dann die Briefe beiseitelegen, dann den leeren Weltstand schreiben.
+ * Wirft, wenn etwas nicht klappt; dann ist alles wie vorher.
+ */
+export function resetWholeWorld(o: { dataDir: string; snapshot: string; writeFresh: () => void; nowMs: number }): string {
+  const name = writeResetBackup(o.dataDir, 'welt', o.snapshot, o.nowMs);
+  const mail = path.join(o.dataDir, 'mail');
+  const kept = path.join(o.dataDir, RESET_BACKUP_DIR, name.replace(/\.json$/, '-mail'));
+  const hasMail = fs.existsSync(mail);
+  if (hasMail) fs.renameSync(mail, kept);
+  try {
+    o.writeFresh();
+  } catch (err) {
+    if (hasMail) fs.renameSync(kept, mail);
+    throw err;
+  }
+  return name;
+}

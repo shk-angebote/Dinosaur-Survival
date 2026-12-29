@@ -527,6 +527,9 @@ export class PersistentWorldStore {
     }
   }
 
+  /** Die Welt wurde zurückgesetzt, dieser Prozess hält nur noch den alten Stand. */
+  private closed = false;
+
   schedulePersist(): void {
     this.dirty = true;
     if (this.flushTimer) return;
@@ -537,7 +540,7 @@ export class PersistentWorldStore {
   }
 
   flushSync(): void {
-    if (!this.dirty) return;
+    if (!this.dirty || this.closed) return;
     this.dirty = false;
     try {
       const payload = this.buildSnapshot();
@@ -546,6 +549,30 @@ export class PersistentWorldStore {
     } catch (err) {
       console.error('[WorldStore] Speichern fehlgeschlagen:', err);
     }
+  }
+
+  /**
+   * Ersetzt den gespeicherten Weltstand durch eine leere Welt, die jetzt beginnt. Danach speichert dieser Prozess nichts mehr und muss
+   * neu starten. Es bleiben nur der Platz für Charakter 2 und die Kennungen, mit denen alte Spielstände abgewiesen werden.
+   */
+  writeFreshWorld(nowMs: number): void {
+    const mark = newResetMark();
+    const resetMarks = { ...this.resetMarks };
+    for (const uid of [...this.settlements.keys(), ...this.playerSaves.keys(), ...this.economyLedgers.keys()]) resetMarks[uid] = mark;
+    const fresh: PersistedWorldSnapshot = {
+      version: 4,
+      resetVersion: CLEAN_START_RESET_VERSION,
+      savedAt: nowMs,
+      settlements: [],
+      chatHistory: [],
+      playerSaves: {},
+      bossWorld: { startedAt: nowMs, bosses: {} },
+      characters: serializeCharacterBook(this.characters),
+      resetMarks,
+    };
+    if (this.persistence.saveSnapshot) this.persistence.saveSnapshot(fresh as unknown as Record<string, unknown>);
+    else this.persistence.save(JSON.stringify(fresh));
+    this.closed = true;
   }
 
   /** Der ganze Weltstand, wie er gespeichert wird. */

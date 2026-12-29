@@ -4,7 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { RESET_BACKUP_DIR, loadResetMarks, unseenReset, writeResetBackup } from '../src/server/villageReset.ts';
+import { MailboxFiles } from '../src/server/mailboxFiles.ts';
+import { resetWorldChecked } from '../src/server/panelApi.ts';
+import { SqliteWorldPersistence } from '../src/server/sqlitePersistence.ts';
+import { RESET_BACKUP_DIR, loadResetMarks, resetWholeWorld, unseenReset, writeResetBackup } from '../src/server/villageReset.ts';
 import { PersistentWorldStore } from '../src/server/worldStore.ts';
 import { CLEAN_START_RESET_VERSION } from '../src/shared/apiTypes.ts';
 import { addKnownReset, RESET_MARK } from '../src/shared/villageReset.ts';
@@ -91,4 +94,59 @@ test('Sicherung: eigene Datei mit der ganzen Welt, aus ihr lässt sich das Dorf 
   assert.deepEqual([old.settlements.get(ME)?.bonfireLevel, Boolean(old.getPlayerSave(ME)), JSON.parse(text).economyLedgers[ME].buildings.bonfire.level], [9, true, 9]);
   assert.throws(() => writeResetBackup(dir, 'dorf-GB-11/../22', store.snapshotText(), T0), 'überschreibt nie eine Sicherung');
   assert.throws(() => writeResetBackup(dir, 'leer', '', T0));
+});
+
+const mail = { id: 'm1', category: 'system', title: 'Hallo', summary: '', body: '', sender: 'Rat', createdAt: T0, read: false, starred: false };
+
+test('Ganze Welt: leer und neu begonnen, alte Stände abgewiesen, alles vorher gesichert', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'welt-'));
+  const db = new SqliteWorldPersistence(dir);
+  const store = new PersistentWorldStore(db);
+  for (const [uid, x] of [[ME, 200], [`${ME}_c2`, 240], ['x', 280]] as const) settle(store, uid, x);
+  store.characters.set(ME, [{ slot: 2, createdAt: T0 }]);
+  store.bossWorld.startedAt = 1000;
+  store.upsertAlliance({ allianceId: 'a1', name: 'Alte', tag: 'ALT', members: [{ uid: ME }], skills: {} } as never);
+  store.flushSync();
+  const boxes = new MailboxFiles(path.join(dir, 'mail'));
+  boxes.deliver(ME, mail as never);
+  fs.writeFileSync(path.join(dir, 'moderation.json'), '{}');
+
+  const name = resetWholeWorld({ dataDir: dir, snapshot: store.snapshotText(), writeFresh: () => store.writeFreshWorld(T0), nowMs: T0 });
+  // Der alte Prozess schreibt nichts mehr zurück
+  settle(store, 'nachzügler', 300);
+  store.flushSync();
+  db.close();
+
+  const db2 = new SqliteWorldPersistence(dir);
+  const next = new PersistentWorldStore(db2);
+  assert.deepEqual([next.settlements.size, next.playerSaves.size, next.economyLedgers.size, next.alliances.size, next.bossWorld.startedAt], [0, 0, 0, 0, T0]);
+  assert.equal(next.characters.get(ME)?.length, 1);
+  assert.deepEqual(Object.keys(next.resetMarks).sort(), [ME, `${ME}_c2`, 'x'].sort());
+  assert.equal(new Set(Object.values(next.resetMarks)).size, 1);
+  assert.equal(new MailboxFiles(path.join(dir, 'mail')).load(ME).entries.length, 0);
+  assert.ok(fs.existsSync(path.join(dir, 'moderation.json')));
+  db2.close();
+
+  const backup = path.join(dir, RESET_BACKUP_DIR);
+  const old = JSON.parse(fs.readFileSync(path.join(backup, name), 'utf8'));
+  assert.deepEqual([old.settlements.length, old.alliances.length, old.bossWorld.startedAt], [3, 1, 1000]);
+  assert.equal(new MailboxFiles(path.join(backup, name.replace('.json', '-mail'))).load(ME).entries.length, 1);
+});
+
+test('Ganze Welt: Klappt das Schreiben nicht, bleibt alles wie vorher', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'welt-'));
+  const boxes = new MailboxFiles(path.join(dir, 'mail'));
+  boxes.deliver(ME, mail as never);
+  let saves = 0;
+  const store = new PersistentWorldStore({ load: () => null, save: () => { if (++saves === 1) throw new Error('Platte voll'); }, snapshotNow: () => {} } as never);
+  settle(store, ME, 200);
+  const s = { world: { id: 'w', name: 'Caldera 1' }, resetWorld: (nowMs: number) => void resetWholeWorld({ dataDir: dir, snapshot: store.snapshotText(), writeFresh: () => store.writeFreshWorld(nowMs), nowMs }) };
+  assert.deepEqual(resetWorldChecked(s, { confirm: 'Caldera 2' }, T0), { ok: false, code: 'bad_confirm' });
+  assert.deepEqual(resetWorldChecked(s, {}, T0), { ok: false, code: 'bad_confirm' });
+  assert.equal(saves, 0);
+  assert.deepEqual(resetWorldChecked(s, { confirm: 'Caldera 1' }, T0), { ok: false, code: 'backup_failed' });
+  assert.deepEqual([boxes.load(ME).entries.length, has(store, ME), store.resetMarks], [1, [true, true, true], {}]);
+  store.schedulePersist();
+  store.flushSync();
+  assert.equal(saves, 2, 'die alte Welt speichert weiter');
 });

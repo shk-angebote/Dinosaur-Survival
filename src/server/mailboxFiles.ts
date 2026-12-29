@@ -29,6 +29,9 @@ const empty = (): Mailbox => ({ rev: 0, entries: [], deleted: [] });
 const trim = (entries: MailEntry[]) => entries.sort((a, b) => b.createdAt - a.createdAt).slice(0, MAIL_MAX);
 
 export class MailboxFiles {
+  /** Die Welt wurde zurückgesetzt: Der alte Prozess schreibt keine Briefe mehr. */
+  closed = false;
+
   constructor(private readonly dir: string) {}
 
   private file(uid: string): string {
@@ -51,6 +54,7 @@ export class MailboxFiles {
   }
 
   private save(uid: string, box: Mailbox): Mailbox {
+    if (this.closed) return box;
     fs.mkdirSync(this.dir, { recursive: true });
     const file = this.file(uid);
     fs.writeFileSync(`${file}.tmp`, JSON.stringify(box), 'utf8');

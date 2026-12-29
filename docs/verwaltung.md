@@ -1,7 +1,7 @@
 # Verwaltungs-Webseite (Stand 29.12.2026)
 
-Eigene Webseite für den Betreiber, getrennt vom Spiel (Masterplan, Abschnitt 17). **Fertig sind: anmelden, ansehen, Spieler verwalten, Geschenke und Briefe verschicken, Geschenkcodes, Ankündigungen, Events steuern und ein einzelnes Dorf zurücksetzen.**
-Eine ganze Welt zurücksetzen geht hier noch nicht. Live ist sie noch nicht eingerichtet.
+Eigene Webseite für den Betreiber, getrennt vom Spiel (Masterplan, Abschnitt 17). **Fertig sind: anmelden, ansehen, Spieler verwalten, Geschenke und Briefe verschicken, Geschenkcodes, Ankündigungen, Events steuern und ein einzelnes Dorf oder eine ganze Welt zurücksetzen.**
+Live ist sie noch nicht eingerichtet.
 
 ## Lokal starten (Windows)
 
@@ -24,6 +24,7 @@ Eine ganze Welt zurücksetzen geht hier noch nicht. Live ist sie noch nicht eing
 | Ankündigung | kurze Nachricht an alle, die gerade spielen |
 | Meldungen | Abstürze und lange Verbindungsabbrüche der Geräte (`client-reports.log`), höchstens 50 je Welt |
 | Protokoll | die letzten 100 Anmeldungen und Aktionen |
+| Zurücksetzen | eine ganze Welt neu beginnen lassen |
 
 „Verbundene Geräte“ zählt offene Verbindungen. Wer zwei Fenster offen hat, zählt zweimal.
 
@@ -44,14 +45,26 @@ Eine ganze Welt zurücksetzen geht hier noch nicht. Live ist sie noch nicht eing
 - Der Spieler sieht „Dein Dorf wurde zurückgesetzt“ und beginnt mit einem Knopf neu, an einem neuen Platz. Alte Spielstände auf anderen Geräten nimmt der Server nicht mehr an.
 - **Sicherung:** Vorher schreibt der Server die ganze Welt in `reset-sicherungen` im Datenordner. Klappt das nicht, wird nichts zurückgesetzt. Diese Dateien löscht niemand automatisch.
 
-**Zurückholen (nur von Hand, betrifft die ganze Welt):** Alle Spieler dieser Welt landen wieder auf dem Stand vor dem Zurücksetzen.
+## Welt zurücksetzen
+
+- Seite „Zurücksetzen“. Verlangt werden der Name der Welt, dein Passwort und ein neuer Handy-Code (beim Teststart nur der Name). Es geht immer nur eine Welt auf einmal.
+- **Weg sind:** alle Dörfer, Allianzen, Briefe, Chats, Tauschangebote, Ranglisten, Rallyes und die geänderten Event-Termine. Auch gekaufte oder verschenkte Saphire sind weg.
+- **Es bleiben:** Anmeldungen, Sperren, Geschenkcodes, Meldungen der Geräte, das Protokoll und der Platz für Charakter 2. Geschenkcodes kann danach jeder noch einmal einlösen.
+- Der **Weltstart** zählt neu: Das 2. Gebiet ist wieder 14 Tage zu, Bosse und Vulkankampf beginnen von vorn.
+- Danach beendet sich die Welt. Live startet sie von selbst wieder, lokal mit `npm run dev`. Offene Spiele laden neu, jeder Spieler sieht „Dein Dorf wurde zurückgesetzt“ und beginnt mit einem Knopf neu. Alte Spielstände auf den Geräten nimmt der Server nicht mehr an.
+- **Sicherung:** wie beim Dorf in `reset-sicherungen`, die Datei endet auf `-welt.json`. Die Briefe liegen daneben im Ordner mit der Endung `-welt-mail`. Klappt das Sichern nicht, wird nichts zurückgesetzt.
+
+## Zurückholen
+
+**Nur von Hand, betrifft die ganze Welt:** Alle Spieler dieser Welt landen wieder auf dem Stand vor dem Zurücksetzen.
 
 1. Welt anhalten und den Datenordner kopieren.
 2. Alle Dateien, die mit `world.db` beginnen, in einen anderen Ordner verschieben.
 3. Die gewünschte Datei aus `reset-sicherungen` in den Datenordner kopieren und in `world-state.json` umbenennen.
-4. Welt starten. Sie übernimmt den Stand in eine neue `world.db`.
+4. Nur nach dem Zurücksetzen einer ganzen Welt: den Ordner `mail` wegschieben, den Ordner mit der Endung `-welt-mail` in den Datenordner kopieren und in `mail` umbenennen.
+5. Welt starten. Sie übernimmt den Stand in eine neue `world.db`.
 
-Das Laden ist geprüft. Wie sich Geräte verhalten, auf denen schon das neue Dorf läuft, ist noch nicht geprobt.
+Das Laden des Weltstands ist geprüft, das Zurückholen der Briefe noch nicht. Wie sich Geräte verhalten, auf denen schon das neue Dorf läuft, ist noch nicht geprobt.
 
 ## Geschenke
 
