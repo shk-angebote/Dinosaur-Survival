@@ -7,6 +7,7 @@ import { runMailboxSync } from './services/mailboxSync';
 import { getMailboxEntries, replaceMailboxEntries } from './shared/mailboxStore';
 import { AVATAR_PIXELS } from './shared/avatarRules';
 import type { FireRainDTO } from './shared/fireRain';
+import type { PlannedEvents } from './shared/eventCalendar';
 import { mergeFireChunk } from './game/fireRainView';
 import type { User } from 'firebase/auth';
 import {
@@ -244,6 +245,7 @@ export interface BridgeCallbacks {
     nextBossUnlockAt: number | null;
     fireRain: FireRainDTO | null;
     caves: CavesDTO | null;
+    plannedEvents: PlannedEvents;
     volcano: WorldVolcanoStateDTO | null;
     alliances: AllianceSummaryDTO[];
     allianceNodes: WorldAllianceNodeDTO[];
@@ -411,6 +413,7 @@ class DinoMultiplayerBridge {
   private fireRain: FireRainDTO | null = null;
   /** Kampf um die Dino-Höhlen, null = auf dem Server abgeschaltet. */
   private caves: CavesDTO | null = null;
+  private plannedEvents: PlannedEvents = {};
   private volcanoState: WorldVolcanoStateDTO | null = null;
   private nestList: NestDTO[] = [];
   private alliancesMap = new Map<string, AllianceSummaryDTO>();
@@ -693,6 +696,7 @@ class DinoMultiplayerBridge {
     nextBossUnlockAt: number | null;
     fireRain: FireRainDTO | null;
     caves: CavesDTO | null;
+    plannedEvents: PlannedEvents;
     volcano: WorldVolcanoStateDTO | null;
     alliances: AllianceSummaryDTO[];
     allianceNodes: WorldAllianceNodeDTO[];
@@ -744,6 +748,7 @@ class DinoMultiplayerBridge {
       nextBossUnlockAt: this.nextBossUnlockAt,
       fireRain: this.fireRain,
       caves: this.caves,
+      plannedEvents: this.plannedEvents,
       volcano: this.volcanoState,
       nests: this.nestList,
       alliances,
@@ -979,6 +984,7 @@ class DinoMultiplayerBridge {
       }
       this.fireRain = world.fireRain ?? null;
       this.caves = world.caves ?? null;
+      this.plannedEvents = world.plannedEvents ?? {};
       for (const sp of world.dynamicSpawns || []) {
         this.dynamicSpawnsMap.set(sp.key, sp);
       }
@@ -1176,6 +1182,7 @@ class DinoMultiplayerBridge {
       }
       this.fireRain = w.fireRain ?? null;
       this.caves = w.caves ?? null;
+      this.plannedEvents = w.plannedEvents ?? {};
       for (const sp of w.dynamicSpawns || []) {
         this.dynamicSpawnsMap.set(sp.key, sp);
       }
@@ -1243,6 +1250,11 @@ class DinoMultiplayerBridge {
     } else if (ev.type === 'world:caves') {
       this.caves = ev.payload;
       this.emitWorld();
+    } else if (ev.type === 'world:planned_events') {
+      this.plannedEvents = ev.payload;
+      this.emitWorld();
+      // Zeiten des Weltboss holt sein eigenes Fenster
+      window.dispatchEvent(new CustomEvent('ashvale:worldboss-times'));
     } else if (ev.type === 'world:nests') {
       this.nestList = ev.payload;
       this.emitWorld();
@@ -3693,6 +3705,7 @@ class DinoMultiplayerBridge {
       nextBossUnlockAt: w.nextBossUnlockAt,
       fireRain: w.fireRain,
       caves: w.caves,
+      plannedEvents: w.plannedEvents,
       volcano: w.volcano,
       nests: w.nests,
       alliances: w.alliances,

@@ -1,5 +1,5 @@
 /**
- * Verwaltungs-Webseite von Ashvale Tribes: eigener Prozess, getrennt vom Spiel. Anmeldung, Übersicht, Spieler und Geschenke.
+ * Verwaltungs-Webseite von Ashvale Tribes: eigener Prozess, getrennt vom Spiel. Anmeldung, Übersicht, Spieler, Geschenke und Events.
  * Der Browser spricht nur mit diesem Server; die Welten fragt er selbst über ihre interne Schnittstelle (src/server/panelApi.ts).
  */
 import crypto from 'node:crypto';
@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { getClientIp } from '../src/server/requestGuards.ts';
-import type { PanelOverviewDTO } from '../src/shared/panelTypes.ts';
+import type { PanelEventKind, PanelOverviewDTO } from '../src/shared/panelTypes.ts';
 import { GIFT_ITEMS, GIFT_LIMITS } from '../src/shared/giftItems.ts';
 import { AccountStore, addressKey, base32, LoginGuard, matchTotp, PASSWORD_MIN, SESSION_MAX_MS, Sessions } from './auth.ts';
 
@@ -73,6 +73,13 @@ const PROBLEM: Record<string, string> = {
   code_exists: 'Diesen Code gibt es schon.',
   unknown_code: 'Dieser Code ist schon beendet.',
   bad_text: `Die Ankündigung braucht 1 bis ${GIFT_LIMITS.announcement} Zeichen.`,
+  event_off: 'Dieses Event ist auf dem Server abgeschaltet oder läuft im Testbetrieb. Ändern geht dann nicht.',
+  not_running: 'Dieses Event läuft gerade nicht.',
+  unknown_date: 'Diesen Termin gibt es so nicht mehr. Lade die Seite neu.',
+  overlap: 'Zu dieser Zeit ist schon ein Termin dieses Events. Dazwischen müssen mindestens 5 Minuten liegen.',
+  bad_time: 'Der Termin muss in der Zukunft liegen, höchstens 60 Tage voraus.',
+  zone_closed: 'Zu diesem Zeitpunkt liegt das Gebiet noch im Nebel. Dort kann dann niemand hin.',
+  too_many_changes: 'Für dieses Event sind schon zu viele Änderungen geplant.',
   unknown_player: 'Diesen Spieler gibt es auf dieser Welt nicht mehr.',
   bad_duration: 'Diese Dauer geht nicht.',
   bad_amount: 'Eine der Mengen ist zu groß oder ungültig.',
@@ -81,6 +88,9 @@ const PROBLEM: Record<string, string> = {
   not_synced: 'Dieser Spieler hat sein Dorf noch nicht betreten. Das Geschenk geht erst danach.',
   mailbox_full: 'Für diesen Spieler warten schon 10 Geschenke. Er muss sie erst im Spiel abholen.',
 };
+const EVENT_NAME: Record<PanelEventKind, string> = { fire_rain: 'Glutregen', caves: 'Höhlenkampf', volcano: 'Vulkankampf', worldboss: 'Weltboss' };
+const EVENT_ACTION: Record<string, string> = { start: 'gestartet', add: 'zusätzlich geplant', move: 'verschoben', cancel: 'abgesagt', restore: 'wieder angesetzt', end: 'beendet' };
+const logTime = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const ACTION_NAME: Record<string, string> = { ban: 'Gesperrt', unban: 'Sperre aufgehoben', kick: 'Rausgeworfen', mute: 'Stummgeschaltet', unmute: 'Stummschaltung aufgehoben' };
 const RESOURCE_NAME: Record<string, string> = { meat: 'Fleisch', wood: 'Holz', stone: 'Stein', fur: 'Fell' };
 const minutesText = (m: number): string => (m % 1440 === 0 ? m === 1440 ? '1 Tag' : `${m / 1440} Tage` : m % 60 === 0 ? `${m / 60} Std.` : `${m} Min.`);
@@ -322,6 +332,24 @@ export function createPanel(deps: PanelDeps): { app: express.Express; setupCode:
   app.post('/api/codes/stop', guarded(async (req, res) => {
     const code = str(req.body?.code, 40);
     await spread(req, res, 'codes/stop', { code }, 'Geschenkcode beendet', code, '');
+  }));
+  app.get('/api/events', guarded(async (_req, res) => {
+    const worlds = await Promise.all(deps.worldNames.map(async (name, i) => ({ name, ...(await deps.ask(i, 'events')) })));
+    res.json({ ok: true, worlds });
+  }));
+  app.post('/api/events', guarded(async (req, res) => {
+    const world = worldOf(req.body?.world, res);
+    if (world < 0) return;
+    const { kind, action, start, at, minutes } = req.body as Record<string, unknown>;
+    if (!Object.hasOwn(EVENT_NAME, String(kind)) || !Object.hasOwn(EVENT_ACTION, String(action))) return fail(res, 400, 'Unbekannte Aktion.');
+    const a = await deps.ask(world, 'events', { kind, action, start, at, minutes });
+    if (a.ok || a.code === 'unreachable') {
+      const time = (v: unknown) => (typeof v === 'number' && Math.abs(v) < 8e15 ? logTime.format(v) : '');
+      const note = [time(start) && `Termin ${time(start)}`, time(at) && `neu ${time(at)}`, typeof minutes === 'number' && `Dauer ${minutesText(minutes)}`].filter(Boolean).join(', ');
+      log.add({ at: now(), who: res.locals.name, action: `${EVENT_NAME[kind as PanelEventKind]} ${EVENT_ACTION[action as string]}${a.ok ? '' : ' (keine Antwort der Welt)'}`, target: deps.worldNames[world], note, ip: ipOf(req) });
+    }
+    if (!a.ok) return refuse(res, a);
+    res.json({ ok: true });
   }));
   app.post('/api/announce', guarded(async (req, res) => {
     const text = str(req.body?.text, 1000).trim();

@@ -24,15 +24,15 @@ import { decideAccountMove, PLAYED_FROM_BONFIRE, type AccountMove, type AccountS
 import { hasCharacter, loadCharacterBook, renameCharacterAccount, serializeCharacterBook, type CharacterBook, type CharacterRecord } from './characters.ts';
 import { characterUid } from '../shared/characterRules.ts';
 import { readWorldConfig } from './worldConfig.ts';
-import { VOLCANO_BATTLE_DURATION_MS, VOLCANO_CYCLE_INTERVAL_MS, testVolcanoWindow, volcanoWindow } from '../shared/volcanoSchedule.ts';
+import { VOLCANO_BATTLE_DURATION_MS, VOLCANO_CYCLE_INTERVAL_MS, testVolcanoWindow } from '../shared/volcanoSchedule.ts';
 import { creditHold, volcanoWinner } from '../shared/volcanoControl.ts';
 import { isFireLordSkinActive, crownWinner } from '../shared/volcanoLord.ts';
 import { ensureBosses, sanitizeBossWorld, settleBosses, type BossWorld } from './bossWorld.ts';
 import { buildNodeExclusions, growNodeWorld, sanitizeNodeWorld, type NodeWorld } from './nodeWorld.ts';
 import { placeFireChunks, sanitizeFireRain, settleFireRain, type FireRainState } from './fireRain.ts';
-import { fireChunkCount, fireRainWindow, testFireRainWindow, type FireRainWindow } from '../shared/fireRain.ts';
+import { fireChunkCount, testFireRainWindow, type FireRainWindow } from '../shared/fireRain.ts';
 import { createNests, currentGuardianPower, resetNests, type Nests } from './nests.ts';
-import { caveGuardianPower, caveWindow, testCaveWindow, type CaveWindow } from '../shared/caveBattle.ts';
+import { caveGuardianPower, testCaveWindow, type CaveWindow } from '../shared/caveBattle.ts';
 import { isCaveId } from '../shared/caveSpots.ts';
 import {
   caveSwitches, cavesView, createCaves, evictFromCaves, settleCaves, stopCaves, type CaveEvent, type CaveWorld,
@@ -40,6 +40,8 @@ import {
 import { loadRallies, putRally } from './rallyStore.ts';
 import type { RallyDTO } from '../shared/rallyEngine.ts';
 import { loadPvpAttacks } from './pvpAttacks.ts';
+import { changeEvent, emptyPlan, plannedCaves, plannedFireRain, plannedVolcano, sanitizeEventPlan, type EventClock, type EventPlan } from './eventPlan.ts';
+import type { PanelEvent, PanelEventKind } from '../shared/panelTypes.ts';
 import { loadWorldBoss, type WorldBossStore } from './worldBoss.ts';
 import { emptyPvpScores, loadPvpScores, renamePvpUid, type PvpScores } from '../shared/pvpRanking.ts';
 import type { PvpAttackDTO, MarketPostDTO } from '../shared/apiTypes.ts';
@@ -154,6 +156,7 @@ interface PersistedWorldSnapshot {
   characters?: Record<string, CharacterRecord[]>;
   pvpAttacks?: PvpAttackDTO[];
   pvpScores?: unknown;
+  eventPlan?: unknown;
   worldBoss?: unknown;
   volcanoState?: WorldVolcanoStateDTO;
   alliances?: AllianceDTO[];
@@ -274,6 +277,8 @@ export class PersistentWorldStore {
   /** Laufende Angriffe auf Siedlungen (docs/pvp.md). */
   pvpAttacks = new Map<string, PvpAttackDTO>();
   pvpScores: PvpScores = emptyPvpScores(Date.now());
+  /** Von der Verwaltung geänderte Event-Termine. */
+  eventPlan: EventPlan = emptyPlan();
   worldBoss: WorldBossStore = { attacks: {} };
   readonly chatHistory: WorldChatMessageDTO[] = [];
   readonly playerSaves = new Map<string, PersistedPlayerSave>();
@@ -417,6 +422,7 @@ export class PersistentWorldStore {
       if (isCurrentResetSnapshot) this.joinRequests = loadJoinRequests(parsed.joinRequests);
       if (isCurrentResetSnapshot) this.characters = loadCharacterBook(parsed.characters);
       if (isCurrentResetSnapshot) this.pvpAttacks = loadPvpAttacks(parsed.pvpAttacks);
+      if (isCurrentResetSnapshot) this.eventPlan = sanitizeEventPlan(parsed.eventPlan);
       if (isCurrentResetSnapshot) this.pvpScores = loadPvpScores(parsed.pvpScores, Date.now());
       if (isCurrentResetSnapshot) this.worldBoss = loadWorldBoss(parsed.worldBoss);
       if (Array.isArray(parsed.dynamicSpawns)) {
@@ -594,6 +600,7 @@ export class PersistentWorldStore {
         characters: serializeCharacterBook(this.characters),
         pvpAttacks: Array.from(this.pvpAttacks.values()),
         pvpScores: this.pvpScores,
+        eventPlan: this.eventPlan,
         worldBoss: this.worldBoss,
         volcanoState: this.volcanoState,
         alliances: Array.from(this.alliances.values()),
@@ -712,6 +719,38 @@ export class PersistentWorldStore {
     return changed;
   }
 
+  /** Woran sich die Zeitpläne der Events ausrichten. */
+  eventClock(): EventClock {
+    return { serverStartedAt: this.bossWorld.startedAt, testPhase: testPhaseFrom(process.env.WORLD_PHASE, process.env.NODE_ENV === 'production') };
+  }
+
+  /** Ein Schalter in der Umgebung geht vor: Dann lässt sich das Event nicht über die Verwaltung ändern. */
+  eventState(kind: PanelEventKind): PanelEvent['state'] {
+    const env = process.env;
+    const prod = env.NODE_ENV === 'production';
+    if (kind === 'fire_rain') return env.FIRE_RAIN === 'off' ? 'off' : !prod && env.FIRE_RAIN === 'now' ? 'test' : 'on';
+    if (kind === 'worldboss') return env.WORLD_BOSS === 'off' || env.ECONOMY_AUTHORITY === 'false' ? 'off' : !prod && /^now(:\d+)?$/.test(env.WORLD_BOSS ?? '') ? 'test' : 'on';
+    if (kind === 'volcano') return Number(env.VOLCANO_BATTLE_MINUTES) > 0 || env.VOLCANO_BATTLE_NOW === 'true' ? 'test' : 'on';
+    const { enabled, testFight } = caveSwitches(env);
+    return !enabled ? 'off' : testFight ? 'test' : 'on';
+  }
+
+  /** Ändert einen Termin. Endet ein laufendes Event, bekommt auch sein Stand das neue Ende, abgerechnet wird danach wie sonst. */
+  changeEvent(kind: PanelEventKind, body: Record<string, unknown>, nowMs: number): { ok: true } | { ok: false; code: string } {
+    if (this.eventState(kind) !== 'on') return { ok: false, code: 'event_off' };
+    const result = changeEvent(this.eventPlan, kind, body, this.eventClock(), nowMs);
+    if (!result.ok) return result;
+    this.eventPlan = result.plan;
+    if (result.ended && kind === 'volcano' && this.volcanoState.phase === 'battle') this.volcanoState.battleEndsAt = nowMs;
+    if (result.ended && kind === 'worldboss' && this.worldBoss.state && !this.worldBoss.state.settled) this.worldBoss.state.endsAt = nowMs;
+    if (result.ended && kind === 'caves' && this.caves.fighting) {
+      this.caves.endsAt = nowMs;
+      for (const c of Object.values(this.caves.caves)) c.battleEndsAt = nowMs;
+    }
+    this.schedulePersist();
+    return { ok: true };
+  }
+
   /**
    * Zeitplan des Glutregens. Schalter: FIRE_RAIN=off schaltet ihn ab (null), FIRE_RAIN=now lässt es zum Testen ab dem
    * Serverstart ohne Pause regnen (im Livebetrieb ohne Wirkung).
@@ -719,7 +758,7 @@ export class PersistentWorldStore {
   fireRainWindow(nowMs: number): FireRainWindow | null {
     if (process.env.FIRE_RAIN === 'off') return null;
     const testing = process.env.FIRE_RAIN === 'now' && process.env.NODE_ENV !== 'production';
-    return testing ? testFireRainWindow(this.testStartedAt, nowMs) : fireRainWindow(nowMs);
+    return testing ? testFireRainWindow(this.testStartedAt, nowMs) : plannedFireRain(this.eventPlan, this.eventClock(), nowMs);
   }
 
   /** Lässt zum Beginn eines Glutregens Brocken fallen und räumt abgelaufene weg. true = gerade hat ein neuer Regen begonnen. */
@@ -742,8 +781,7 @@ export class PersistentWorldStore {
   caveWindow(nowMs: number): CaveWindow | null {
     const { enabled, testFight } = caveSwitches(process.env);
     if (!enabled) return null;
-    const testPhase = testPhaseFrom(process.env.WORLD_PHASE, process.env.NODE_ENV === 'production');
-    return (testFight && testCaveWindow(this.testStartedAt, nowMs)) || caveWindow(nowMs, (t) => zoneStatus(this.bossWorld.startedAt, t, testPhase).phase >= 2);
+    return (testFight && testCaveWindow(this.testStartedAt, nowMs)) || plannedCaves(this.eventPlan, this.eventClock(), nowMs);
   }
 
   /** Wer nicht mehr in der Allianz ist, verlässt die Besatzung; danach Auswertung, Ankündigung und Beginn. */
@@ -799,7 +837,7 @@ export class PersistentWorldStore {
       ? testVolcanoWindow(this.testStartedAt, testMinutes, nowMs)
       : openNow
       ? { cycleNumber: 1, phase: 'battle' as const, cycleStartedAt: nowMs, battleEndsAt: nowMs + VOLCANO_BATTLE_DURATION_MS, nextBattleStartAt: nowMs + VOLCANO_CYCLE_INTERVAL_MS }
-      : volcanoWindow(this.bossWorld.startedAt, nowMs);
+      : plannedVolcano(this.eventPlan, this.eventClock(), nowMs);
     const opened = w.phase === 'battle' && (v.phase !== 'battle' || v.cycleNumber !== w.cycleNumber || (testMinutes > 0 && v.cycleStartedAt !== w.cycleStartedAt));
     const closed = w.phase === 'peace' && v.phase === 'battle' && w.cycleNumber > 0;
     const testRunning = openNow && testMinutes <= 0 && v.phase === 'battle' && nowMs < v.battleEndsAt;
@@ -819,7 +857,7 @@ export class PersistentWorldStore {
         if (v.lordUid) v.reignCount = (v.reignCount || 0) + 1;
         announcement = winner
           ? `🌋 Die Vulkanschlacht (Zyklus #${v.cycleNumber}) ist beendet! „${winner.name}“ hielt den Vulkan am längsten (${Math.round(winner.ms / 60_000)} Minuten) und gewinnt!`
-          : `🌋 Die Vulkanschlacht (Zyklus #${v.cycleNumber}) ist beendet. Die Vulkan-Wächter halten die Zitadelle bis in 4 Wochen.`;
+          : `🌋 Die Vulkanschlacht (Zyklus #${v.cycleNumber}) ist beendet. Die Vulkan-Wächter halten die Zitadelle bis zur nächsten Schlacht.`;
       } else if (opened) {
         v.holds = {};
         v.holderSide = null;

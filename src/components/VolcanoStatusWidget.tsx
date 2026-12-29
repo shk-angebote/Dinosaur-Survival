@@ -128,7 +128,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
   onFillAllTroops,
   onClearTroops,
 }) => {
-  const { session, volcano, alliances, allianceNodes, myAlliance, nextBossUnlockAt, fireRain, caves, fetchWeekly, refreshVolcanoState } =
+  const { session, volcano, alliances, allianceNodes, myAlliance, nextBossUnlockAt, fireRain, caves, plannedEvents, fetchWeekly, refreshVolcanoState } =
     useMultiplayer();
   const { lang, t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -414,11 +414,12 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
         nextWeekAt: weekEndsAt(weekIndex(nowMs)),
         fireRain,
         caves,
+        planned: plannedEvents,
         dodo: myAlliance ? dodoPhase(myAlliance, nowMs) : null,
         // Zeiten vom Server, solange noch keine da sind die eigene Rechnung
         worldBoss: window.AshvaleWorldBoss ? (window.AshvaleWorldBoss.enabled ? window.AshvaleWorldBoss : null) : worldBossWindow(nowMs),
       }),
-    [nowMs, effective, nextBossUnlockAt, fireRain, caves, myAlliance]
+    [nowMs, effective, nextBossUnlockAt, fireRain, caves, plannedEvents, myAlliance]
   );
   const calendarEntries = useMemo(() => buildCalendar(calendarInput), [calendarInput]);
   const nextCalendarEntry = calendarEntries.find((e) => e.status !== 'ready' && e.at != null) ?? null;

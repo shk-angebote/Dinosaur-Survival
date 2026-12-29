@@ -19,6 +19,7 @@ import type {
   WorldTradeDTO,
   WorldVolcanoStateDTO,
 } from '../shared/apiTypes';
+import type { PlannedEvents } from '../shared/eventCalendar';
 import type { FireRainDTO } from '../shared/fireRain';
 
 export interface MultiplayerSnapshot {
@@ -40,6 +41,8 @@ export interface MultiplayerSnapshot {
   fireRain: FireRainDTO | null;
   /** Kampf um die Dino-Höhlen (null = auf dem Server abgeschaltet). */
   caves: CavesDTO | null;
+  /** Von der Verwaltung geänderte Termine für den Kalender. */
+  plannedEvents: PlannedEvents;
   diagnostics: ConnectionDiagnostics;
   logs: DiagnosticLogEntry[];
 }
@@ -63,6 +66,7 @@ function readSnapshot(): MultiplayerSnapshot {
     nextBossUnlockAt: world.nextBossUnlockAt ?? null,
     fireRain: world.fireRain ?? null,
     caves: world.caves ?? null,
+    plannedEvents: world.plannedEvents ?? {},
     diagnostics: bridge.getDiagnostics(),
     logs: bridge.getLogs(),
   };

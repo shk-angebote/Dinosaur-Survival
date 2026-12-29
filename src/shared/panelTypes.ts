@@ -46,6 +46,19 @@ export interface PanelPlayer {
   mute: PanelPenalty | null;
 }
 
+export type PanelEventKind = 'fire_rain' | 'caves' | 'volcano' | 'worldboss';
+export interface PanelEvent {
+  kind: PanelEventKind;
+  /** off: per Schalter abgeschaltet. test: ein Testschalter gibt die Zeiten vor. In beiden Fällen lässt sich nichts ändern. */
+  state: 'on' | 'off' | 'test';
+  /** Das Gebiet liegt noch im Nebel. */
+  locked: boolean;
+  /** Dauer in Minuten. */
+  minutes: { usual: number; min: number; max: number };
+  running: { startsAt: number; endsAt: number } | null;
+  upcoming: { startsAt: number; endsAt: number; status: 'regular' | 'extra' | 'cancelled' }[];
+}
+
 export interface PanelGiftCode {
   code: string;
   createdAt: number;

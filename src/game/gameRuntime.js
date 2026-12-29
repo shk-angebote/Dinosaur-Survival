@@ -8030,7 +8030,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           document.getElementById('btnWmFireNext').hidden = view.next !== 'go';
           document.getElementById('wmFireRainHint').textContent =
             view.next === 'limit' ? 'Mehr gibt es im nächsten Glutregen' : view.next === 'none_free' ? 'Alle Brocken sind vergeben' : '';
-          document.getElementById('wmFireRainFuse').style.width = `${(view.leftSec / (FIRE_RAIN.durationMs / 1000)) * 100}%`;
+          document.getElementById('wmFireRainFuse').style.width = `${((view.leftSec * 1000) / (mpWorld.fireRain.endsAt - mpWorld.fireRain.startsAt)) * 100}%`;
         }
 
         /** Kampf um eine Sammelstelle: Verwundete, Bericht und Kampfkraft kommen vom Server, hier nur Zähler, Ton und Postfach. */

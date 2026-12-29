@@ -1,7 +1,7 @@
 # Verwaltungs-Webseite (Stand 29.12.2026)
 
-Eigene Webseite für den Betreiber, getrennt vom Spiel (Masterplan, Abschnitt 17). **Fertig sind: anmelden, ansehen, Spieler verwalten, Geschenke und Briefe verschicken, Geschenkcodes und Ankündigungen.**
-Events steuern und Zurücksetzen gibt es noch nicht. Live ist sie noch nicht eingerichtet.
+Eigene Webseite für den Betreiber, getrennt vom Spiel (Masterplan, Abschnitt 17). **Fertig sind: anmelden, ansehen, Spieler verwalten, Geschenke und Briefe verschicken, Geschenkcodes, Ankündigungen und Events steuern.**
+Zurücksetzen gibt es noch nicht. Live ist sie noch nicht eingerichtet.
 
 ## Lokal starten (Windows)
 
@@ -20,6 +20,7 @@ Events steuern und Zurücksetzen gibt es noch nicht. Live ist sie noch nicht ein
 | Übersicht | je Welt: läuft sie, verbundene Geräte, aktive Spieler, Sicherung, Abstürze, nächste Events |
 | Spieler | nach Name oder Spieler-ID suchen, stummschalten, rauswerfen, sperren und beides wieder aufheben |
 | Geschenke | an einen Spieler (Spieler-ID eintragen), an alle oder als Geschenkcode: Rohstoffe, Saphire und Gegenstände auswählen |
+| Events | Glutregen, Höhlenkampf, Vulkankampf und Weltboss je Welt starten, beenden, verschieben, absagen oder zusätzlich ansetzen |
 | Ankündigung | kurze Nachricht an alle, die gerade spielen |
 | Meldungen | Abstürze und lange Verbindungsabbrüche der Geräte (`client-reports.log`), höchstens 50 je Welt |
 | Protokoll | die letzten 100 Anmeldungen und Aktionen |
@@ -58,10 +59,22 @@ Events steuern und Zurücksetzen gibt es noch nicht. Live ist sie noch nicht ein
 - Höchstens 240 Zeichen, nicht übersetzt. Wer spielt, sieht sie 15 Sekunden als Karte im Dorf oder auf der Weltkarte. Ist gerade ein Fenster offen, erscheint sie danach.
 - Außerdem steht sie im Chat unter „Server Ereignisse“, bis neuere Einträge sie verdrängen. Wer sie sicher lesen soll, bekommt besser einen Brief.
 
+## Events
+
+- Gesteuert werden **Glutregen, Höhlenkampf, Vulkankampf und Weltboss**, immer für eine Welt. Zu sehen sind die nächsten vier Termine und die ausgefallenen dazwischen. Beim Vulkan reicht die Liste 100 Tage voraus.
+- **Starten** beginnt sofort mit wählbarer Dauer. **Beenden** hört sofort auf und wertet normal aus (Sieger, Belohnungen, Heimkehr der Trupps). Beides sehen die Spieler ohne Neuladen.
+- **Verschieben** und **Absagen** gelten nur für diesen einen Termin, danach gilt wieder der normale Zeitplan. Ein ausgefallener Termin lässt sich wieder ansetzen, solange er in der Zukunft liegt. Wurde er verschoben, bleibt der neue Termin dabei bestehen und muss einzeln abgesagt werden.
+- Zwischen zwei Terminen desselben Events müssen 5 Minuten liegen. Höchstens 60 Tage voraus, höchstens 10 geplante Änderungen je Event.
+- Höhlenkampf und Vulkankampf gehen erst, wenn ihr Gebiet offen ist (2. Gebiet und Kartenmitte). Die Verwaltung öffnet keine Gebiete.
+- **Vorsicht:** Mit einem neuen Höhlenkampf verlieren die Besitzer ihre Höhlen, mit einer neuen Vulkanschlacht der Feuerfürst sein Amt. Ein zusätzlicher Weltboss gibt auch zusätzliche Belohnungen.
+- Zum Verschieben und Absagen bekommen die Spieler keine Nachricht, dafür gibt es die Ankündigung. Der Kalender im Spiel zeigt die neuen Zeiten. Ausnahme: Zusätzliche Glutregen stehen dort erst, wenn sie die nächsten sind.
+- Schalter auf dem Server gehen vor: Bei `FIRE_RAIN=off`, `DINO_CAVES=off`, `WORLD_BOSS=off` und bei den Testschaltern lässt sich das Event hier nicht ändern.
+- Die Änderungen liegen im Weltstand (`eventPlan`), Rechenregeln in `src/server/eventPlan.ts`. Sie überstehen einen Neustart.
+
 ## Aufbau
 
 - `panel/`: eigener Prozess mit Anmeldung (`auth.ts`), Webserver (`server.ts`) und Oberfläche (`public/`). Lauscht nur auf `127.0.0.1`.
-- `src/server/panelApi.ts`: Zugang zu jeder Welt (Übersicht, Spieler, Geschenke, Codes, Ankündigungen, Logik in `panelPlayers.ts` und `moderation.ts`), eigener Port, nur `127.0.0.1`, nur mit Schlüssel. Der Bot-Schlüssel `ADMIN_API_TOKEN` gilt dort nicht.
+- `src/server/panelApi.ts`: Zugang zu jeder Welt (Übersicht, Spieler, Geschenke, Codes, Ankündigungen, Events, Logik in `panelPlayers.ts` und `moderation.ts`), eigener Port, nur `127.0.0.1`, nur mit Schlüssel. Der Bot-Schlüssel `ADMIN_API_TOKEN` gilt dort nicht.
 - Daten in `data/panel/` (nicht in Git): `konten.json` (Passwort nur als Prüfwert, aber der Schlüssel der Code-App im Klartext, deshalb nie weitergeben) und `protokoll.log`.
 
 ## Schutz

@@ -446,6 +446,77 @@ async function giftPage() {
   ];
 }
 
+// ---------- Events ----------
+const EVENTS = {
+  fire_rain: ['Glutregen', 'Die übrigen Glutbrocken verschwinden. Trupps, die schon einen Brocken sicher haben, bringen ihn heim.'],
+  caves: ['Höhlenkampf', 'Es wird sofort ausgewertet: Wer eine Höhle bis jetzt am längsten gehalten hat, bekommt sie.'],
+  volcano: ['Vulkankampf', 'Es wird sofort ausgewertet: Wer den Vulkan bis jetzt am längsten gehalten hat, gewinnt und stellt den Feuerfürsten.'],
+  worldboss: ['Weltboss', 'Es wird sofort ausgewertet und die Belohnungen gehen raus. Trupps, die noch auf dem Weg sind, treffen ihn nicht mehr.'],
+};
+const NEW_FIGHT = {
+  caves: ' Mit dem Beginn verlieren die jetzigen Besitzer ihre Höhlen.',
+  volcano: ' Mit dem Beginn verliert der jetzige Feuerfürst sein Amt.',
+};
+const reloadEvents = () => { if (current() === 'events') load('events', true); };
+/** Für das Eingabefeld: Ortszeit ohne Zeitzone. */
+const localInput = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+const lengthText = (minutes) => (minutes >= 120 ? `${(minutes / 60).toLocaleString('de-DE')} Stunden` : `${minutes} Minuten`);
+/** Dialog für Starten, zusätzlichen Termin und Verschieben. Lange Events fragen nach Stunden, kurze nach Minuten. */
+function eventDialog(world, e, action, w) {
+  const name = EVENTS[e.kind][0];
+  const unit = e.minutes.usual >= 120 ? 60 : 1;
+  const usual = w ? Math.round((w.endsAt - w.startsAt) / 60_000) : e.minutes.usual;
+  const [title, button, text] = {
+    start: [`${name} starten`, 'Jetzt starten', 'Das Event beginnt sofort für alle Spieler. Die geplanten Termine bleiben.'],
+    add: [`${name}: neuer Termin`, 'Termin eintragen', 'Dieser Termin kommt zu den geplanten dazu.'],
+    move: [`${name} verschieben`, 'Verschieben', w && `Bisher: ${when(w.startsAt)} Uhr. Alle anderen Termine bleiben, wie sie sind.`],
+  }[action];
+  const dialog = h('dialog', {}, h('h2', {}, title), h('p', { class: 'sub' }, text + (NEW_FIGHT[e.kind] ?? '')),
+    form(button, [
+      action !== 'start' && h('label', {}, 'Beginn', h('input', { type: 'datetime-local', name: 'at', required: true, value: w ? localInput(w.startsAt) : null }), h('span', {}, 'In der Uhrzeit deines Geräts.')),
+      h('label', {}, unit === 60 ? 'Dauer in Stunden' : 'Dauer in Minuten', h('input', { type: 'number', name: 'length', required: true, value: usual / unit, min: e.minutes.min / unit, max: e.minutes.max / unit, step: unit === 60 ? 0.5 : 1 }), h('span', {}, `Üblich: ${lengthText(e.minutes.usual)}`)),
+    ].filter(Boolean), async (v) => {
+      await call('events', { world, kind: e.kind, action, start: w?.startsAt, at: v.at ? new Date(v.at).getTime() : undefined, minutes: Math.round(Number(v.length) * unit) });
+      dialog.close();
+      reloadEvents();
+    }),
+    h('button', { class: 'plain', onclick: () => dialog.close() }, 'Abbrechen'));
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+function eventBox(world, e, now) {
+  const [name, endText] = EVENTS[e.kind];
+  const button = (label, onclick) => h('button', { class: 'small', type: 'button', onclick }, label);
+  const send = async (action, start) => { await call('events', { world, kind: e.kind, action, start }); reloadEvents(); };
+  const title = (status, cls) => h('div', { class: 'line' }, h('h3', {}, name), h('span', { class: cls }, status));
+  if (e.state === 'off') return h('li', {}, title('Abgeschaltet', 'quiet'), h('p', { class: 'quiet' }, 'Auf dem Server per Einstellung abgeschaltet.'));
+  if (e.state === 'test') return h('li', {}, title('Testbetrieb', 'quiet'), h('p', { class: 'quiet' }, 'Ein Testschalter gibt die Zeiten vor. Ändern geht erst ohne ihn.'));
+  return h('li', {},
+    title(e.running ? `Läuft noch ${span(e.running.endsAt - now)}` : e.locked ? 'Gebiet noch im Nebel' : 'Läuft nicht', e.running ? 'good' : 'quiet'),
+    h('ul', { class: 'events' }, e.upcoming.map((w) => h('li', {},
+      h('span', {}, h('time', { class: w.status === 'cancelled' ? 'gone' : '' }, when(w.startsAt)),
+        h('span', { class: 'quiet' }, w.status === 'cancelled' ? ' fällt aus' : ` ${lengthText(Math.round((w.endsAt - w.startsAt) / 60_000))}${w.status === 'extra' ? ', eigener Termin' : ''}`)),
+      h('span', { class: 'dates' }, w.status === 'cancelled'
+        ? button('Doch stattfinden lassen', () => confirmDialog(`${name} wieder ansetzen`, `Der Termin ${when(w.startsAt)} Uhr findet dann wieder statt.`, 'Wieder ansetzen', () => send('restore', w.startsAt)))
+        : [button('Verschieben', () => eventDialog(world, e, 'move', w)),
+          button('Absagen', () => confirmDialog(`${name} absagen`, `Der Termin ${when(w.startsAt)} Uhr fällt aus. Alle anderen bleiben. Die Spieler bekommen dazu keine Nachricht.`, 'Absagen', () => send('cancel', w.startsAt)))])))),
+    h('div', { class: 'acts' },
+      e.running
+        ? button('Jetzt beenden', () => confirmDialog(`${name} beenden`, `${endText} Das lässt sich nicht zurücknehmen.`, 'Jetzt beenden', () => send('end')))
+        : !e.locked && button('Jetzt starten', () => eventDialog(world, e, 'start')),
+      button('Termin hinzufügen', () => eventDialog(world, e, 'add'))));
+}
+async function eventsPage(auto) {
+  const { worlds } = await call('events', null, auto);
+  return [
+    h('h1', {}, 'Events'),
+    h('p', { class: 'sub' }, 'Starten, beenden, verschieben oder absagen. Danach geht es mit dem normalen Zeitplan weiter. Uhrzeiten sind die deines Geräts.'),
+    h('div', { class: 'worlds' }, worlds.map((w, i) => h('section', { class: 'world' }, h('h2', {}, w.name),
+      w.ok ? h('ul', { class: 'plan' }, w.events.map((e) => eventBox(i, e, w.serverTimeMs))) : h('p', { class: 'bad' }, 'Diese Welt antwortet nicht.')))),
+  ];
+}
+
 async function announcePage() {
   const { limits } = await call('items');
   const worlds = await worldsSelect();
@@ -469,7 +540,7 @@ async function announcePage() {
   ];
 }
 
-const PAGES = { uebersicht: ['Übersicht', overviewPage], spieler: ['Spieler', playersPage, true], geschenke: ['Geschenke', giftPage, true], ankuendigung: ['Ankündigung', announcePage, true], meldungen: ['Meldungen', reportsPage], protokoll: ['Protokoll', logPage] };
+const PAGES = { uebersicht: ['Übersicht', overviewPage], spieler: ['Spieler', playersPage, true], geschenke: ['Geschenke', giftPage, true], events: ['Events', eventsPage], ankuendigung: ['Ankündigung', announcePage, true], meldungen: ['Meldungen', reportsPage], protokoll: ['Protokoll', logPage] };
 
 const current = () => (PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'uebersicht');
 function shell(id) {

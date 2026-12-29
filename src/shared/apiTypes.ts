@@ -1,5 +1,6 @@
 import type { BuilderReturn, ConstructionBuilder, ConstructionDTO } from './allianceConstruction.ts';
 import type { VolcanoContribution } from './volcanoGarrison.ts';
+import type { PlannedEvents } from './eventCalendar.ts';
 import type { FireChunkDTO, FireRainDTO, FireRainTally } from './fireRain.ts';
 import type { HeroStateDTO } from "./heroRules.ts";
 import type { GearItemDTO } from "./gearRules.ts";
@@ -1423,6 +1424,8 @@ export interface WorldStateResponse {
   fireRain?: FireRainDTO;
   /** Kampf um die Dino-Höhlen. Fehlt, wenn er abgeschaltet ist. */
   caves?: CavesDTO;
+  /** Von der Verwaltung geänderte Termine für das Monatsblatt. */
+  plannedEvents?: PlannedEvents;
 }
 
 export interface TeleportRequest {
@@ -1487,6 +1490,7 @@ export type RealtimeEvent =
   | { type: 'world:volcano'; payload: WorldVolcanoStateDTO }
   | { type: 'world:nests'; payload: NestDTO[] }
   | { type: 'world:caves'; payload: CavesDTO }
+  | { type: 'world:planned_events'; payload: PlannedEvents }
   | { type: 'world:alliance_nodes'; payload: WorldAllianceNodeDTO[] }
   | { type: 'alliance:summary'; payload: AllianceSummaryDTO }
   | { type: 'alliance:removed'; payload: { allianceId: string } }

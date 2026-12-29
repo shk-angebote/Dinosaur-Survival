@@ -9,7 +9,8 @@ import path from 'node:path';
 import express from 'express';
 import { announce, createCode, listCodes, penalize, searchPlayers, sendGift, sendGiftToAll, stopCode, type PanelPlayerSource, type PanelResult } from './panelPlayers.ts';
 import { BACKUP_NAME } from './worldPersistence.ts';
-import type { PanelOverviewDTO, PanelReport } from '../shared/panelTypes.ts';
+import { EVENT_KINDS } from './eventPlan.ts';
+import type { PanelEvent, PanelEventKind, PanelOverviewDTO, PanelReport } from '../shared/panelTypes.ts';
 
 export const MIN_PANEL_TOKEN_LENGTH = 32;
 export const PANEL_API_DEFAULT_PORT = 3011;
@@ -93,6 +94,9 @@ export interface PanelWorldSource {
   events: (nowMs: number) => PanelOverviewDTO['events'];
   version: () => string;
   playerName: (uid: string) => string | undefined;
+  /** Termine der Events, die sich steuern lassen. */
+  eventPlans: (nowMs: number) => PanelEvent[];
+  changeEvent: (kind: PanelEventKind, body: Record<string, unknown>, nowMs: number) => { ok: true } | { ok: false; code: string };
 }
 
 export function panelOverview(s: PanelWorldSource, nowMs: number, process: { upMs: number; memoryMb: number }): PanelOverviewDTO {
@@ -154,6 +158,11 @@ export function createPanelApi(token: string, source: PanelWorldSource, players:
   post('/panel/v1/codes', createCode);
   post('/panel/v1/codes/stop', stopCode);
   post('/panel/v1/announce', announce);
+  app.get('/panel/v1/events', (_req, res) => void res.json({ ok: true, serverTimeMs: now(), events: source.eventPlans(now()) }));
+  post('/panel/v1/events', (_src, body, nowMs) => {
+    const kind = EVENT_KINDS.find((k) => k === body.kind);
+    return kind ? source.changeEvent(kind, body, nowMs) : { ok: false, code: 'bad_action' };
+  });
   app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     if (!err.status) console.error('[PanelAPI] Error:', err.message);
     res.status(err.status ?? 500).json({ ok: false, code: 'server_error' });

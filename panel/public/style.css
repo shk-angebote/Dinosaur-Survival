@@ -121,3 +121,14 @@ dialog > .plain { margin-top: 8px; padding: 0; }
 .list.tight { margin-top: 10px; }
 .acts .go { padding: 0 28px; }
 section > div > h3 { margin: 22px 0 8px; }
+
+/* Events */
+.plan > li { padding: 18px 0; }
+.plan > li + li { border-top: 1px solid var(--seam); }
+.plan > li:last-child { padding-bottom: 0; }
+.world .plan h3 { margin: 0; font-size: 1.12rem; }
+.plan .events { margin-top: 8px; }
+.plan .events li { flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.plan .events time { font-variant-numeric: tabular-nums; }
+.dates { display: flex; flex-wrap: wrap; gap: 8px; }
+.gone { text-decoration: line-through; color: var(--dust); }

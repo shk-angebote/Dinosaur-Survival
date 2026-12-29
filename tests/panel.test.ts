@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { AccountStore, addressKey, base32, IDLE_MS, LOCK_AFTER, LOCK_MS, LoginGuard, matchTotp, SESSION_MAX_MS, Sessions, totpCode } from '../panel/auth.ts';
-import { createPanel, parsePanelWorlds, type PanelAnswer, type WorldResult } from '../panel/server.ts';
+import { createPanel, PanelLog, parsePanelWorlds, type PanelAnswer, type WorldResult } from '../panel/server.ts';
 import { GiftCodeRegistry } from '../src/server/giftCodeRegistry.ts';
 import { Moderation } from '../src/server/moderation.ts';
 import type { PanelPlayerSource } from '../src/server/panelPlayers.ts';
@@ -172,10 +172,41 @@ test('Teststart ohne Handy-Code: nur lokal, Passwort bleibt Pflicht', async () =
   }
 });
 
+test('Events: nur angemeldet, bekannte Aktionen, eine Welt, alles im Protokoll', async () => {
+  const dir = tmp();
+  const asked: unknown[] = [];
+  let answer: { ok: boolean; code?: string } = { ok: true };
+  const { app, setupCode } = createPanel({ dir, secure: false, trustProxyHops: 0, skipCode: true, worlds: async () => [], worldNames: ['Eins', 'Zwei'], ask: async (w, route, body) => { asked.push([w, route, body]); return answer; } });
+  const { base, close } = await listen(app);
+  let cookie = '';
+  const post = async (p: string, body: unknown) => {
+    const r = await fetch(`${base}/api/${p}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: base, cookie }, body: JSON.stringify(body) });
+    cookie ||= r.headers.get('set-cookie')?.split(';')[0] ?? '';
+    return { status: r.status, body: (await r.json()) as { error?: string } };
+  };
+  try {
+    const move = { world: 1, kind: 'caves', action: 'move', start: T0, at: T0 + 3_600_000, minutes: 30 };
+    assert.equal((await post('events', move)).status, 401);
+    await post('setup', { setupCode, name: 'Test', password: 'nur-ein-testwort' });
+    assert.equal((await post('events', { ...move, kind: 'toString' })).status, 400);
+    assert.equal((await post('events', { ...move, action: 'constructor' })).status, 400);
+    assert.equal((await post('events', { ...move, world: 'all' })).status, 400);
+    assert.equal(asked.length, 0);
+    assert.equal((await post('events', move)).status, 200);
+    assert.deepEqual(asked, [[1, 'events', { kind: 'caves', action: 'move', start: T0, at: T0 + 3_600_000, minutes: 30 }]]);
+    answer = { ok: false, code: 'overlap' };
+    assert.match((await post('events', move)).body.error ?? '', /schon ein Termin/);
+    const lines = new PanelLog(dir).latest(9).filter((e) => e.action.startsWith('Höhlenkampf'));
+    assert.deepEqual(lines.map((e) => [e.action, e.target]), [['Höhlenkampf verschoben', 'Zwei']], 'abgelehnte Änderungen stehen nicht im Protokoll');
+  } finally {
+    close();
+  }
+});
+
 const source = (dataDir: string): PanelWorldSource => ({
   world: { id: 'w1', name: 'Welt' }, dataDir, online: () => 0, villages: () => 3, alliances: () => 1,
   lastSeen: () => [T0 - 1000, T0 - 3 * 86_400_000, T0 - 30 * 86_400_000], phase: () => 1, startedAt: () => T0, events: () => [], version: () => '1.0.0',
-  playerName: (uid) => (uid === 'u1' ? 'Falken' : undefined),
+  playerName: (uid) => (uid === 'u1' ? 'Falken' : undefined), eventPlans: () => [], changeEvent: () => ({ ok: true }),
 });
 
 const noPlayers: PanelPlayerSource = {

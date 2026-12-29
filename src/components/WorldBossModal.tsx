@@ -40,7 +40,12 @@ export const WorldBossModal: React.FC<{ started: boolean }> = ({ started }) => {
     if (!started) return;
     void load();
     const id = window.setInterval(() => void load(), open ? 5000 : 60_000);
-    return () => window.clearInterval(id);
+    const changed = () => void load();
+    window.addEventListener('ashvale:worldboss-times', changed);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('ashvale:worldboss-times', changed);
+    };
   }, [started, open, load]);
 
   useEffect(() => {

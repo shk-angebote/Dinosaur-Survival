@@ -309,7 +309,7 @@ Fläche ist belegt.
 Gebiet der Allianz „5“: Nur Mitglieder dürfen hierher teleportieren.
 Willkommen in der gemeinsamen Dinosaurierwelt! Alle globalen Ereignisse rund um Vulkan-Zyklen, Eroberungen und Allianzen erscheinen hier live.
 🌋 Die Vulkanschlacht (Zyklus #5) ist beendet! Stamm „5“ herrscht für die nächsten 4 Wochen über die Vulkan-Zitadelle!
-🌋 Die Vulkanschlacht (Zyklus #5) ist beendet. Die Vulkan-Wächter halten die Zitadelle bis in 4 Wochen.
+🌋 Die Vulkanschlacht (Zyklus #5) ist beendet. Die Vulkan-Wächter halten die Zitadelle bis zur nächsten Schlacht.
 🌋 ALARM IN DER KALDERA! Der 4-Wochen-Schild der Vulkan-Zitadelle (Zyklus #5) ist gefallen — alle Stämme können jetzt um die Herrschaft kämpfen!
 5 hat [5] 5 gegründet.
 5 errichtete den Allianz-Hauptstützpunkt bei (5 | 5).

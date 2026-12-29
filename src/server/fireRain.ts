@@ -74,6 +74,9 @@ export function settleFireRain(
     return { started: false, changed: before > 0 };
   }
   const started = window.active && window.startsAt !== state.startsAt;
+  // Von der Verwaltung vorzeitig beendet
+  const cut = window.startsAt === state.startsAt && window.endsAt < state.endsAt;
+  if (cut) state.endsAt = window.endsAt;
   const freeUntil = started ? 0 : state.endsAt;
   state.chunks = state.chunks.filter((c) => nowMs < (c.takenUntil ?? freeUntil));
   if (started) {
@@ -81,7 +84,7 @@ export function settleFireRain(
     state.endsAt = window.endsAt;
     state.chunks = [...state.chunks, ...place(window.startsAt)];
   }
-  return { started, changed: started || state.chunks.length !== before };
+  return { started, changed: started || cut || state.chunks.length !== before };
 }
 
 /** Was der Browser sieht. Fehlt ganz, wenn der Glutregen abgeschaltet ist. */
@@ -89,8 +92,8 @@ export const fireRainView = (state: FireRainState, window: FireRainWindow | null
   window ? { ...window, chunks: state.chunks } : undefined;
 
 /** Meldung für „Server Ereignisse“ zum Beginn eines Regens. */
-export const fireRainStartMessage = (rain: Pick<FireRainState, 'chunks'>): string =>
-  `☄️ Glutregen! ${rain.chunks.filter((c) => !c.takenUntil).length} Glutbrocken liegen ${FIRE_RAIN.durationMs / 60_000} Minuten lang auf der Weltkarte. Jeder darf bis zu ${FIRE_RAIN.chunksPerPlayerAndRain} holen.`;
+export const fireRainStartMessage = (rain: FireRainState): string =>
+  `☄️ Glutregen! ${rain.chunks.filter((c) => !c.takenUntil).length} Glutbrocken liegen ${Math.round((rain.endsAt - rain.startsAt) / 60_000)} Minuten lang auf der Weltkarte. Jeder darf bis zu ${FIRE_RAIN.chunksPerPlayerAndRain} holen.`;
 
 /**
  * Schickt einen Trupp zu einem Brocken. Wer zuerst losschickt, hat ihn sicher: Beute und alle Zeiten stehen sofort im Buch,

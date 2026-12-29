@@ -10,7 +10,11 @@ import { VOLCANO_CYCLE_INTERVAL_MS } from './volcanoSchedule.ts';
 
 export type CalendarKind = 'volcano' | 'boss' | 'market' | 'dodo' | 'week' | 'fire_rain' | 'caves' | 'worldboss';
 
+/** Von der Verwaltung geänderte Termine, je Event die ganze Liste. Fehlt ein Event, gilt sein normaler Zeitplan. */
+export type PlannedEvents = Partial<Record<'volcano' | 'caves' | 'worldboss', { startsAt: number; endsAt: number }[]>>;
+
 export interface CalendarInput {
+  planned?: PlannedEvents;
   /** Fenster des Weltboss (worldBossRules.ts), ohne Angabe wenn abgeschaltet. */
   worldBoss?: { open: boolean; startsAt: number; endsAt: number } | null;
   nowMs: number;
@@ -137,14 +141,21 @@ export function eventsBetween(input: CalendarInput, fromMs: number, toMs: number
   const v = input.volcano;
   if (v) {
     if (v.phase === 'battle' && nowMs < v.battleEndsAt) add(nowMs, 'volcano', 'Vulkan-Kampf');
-    if (v.nextBattleStartAt > nowMs) repeat(v.nextBattleStartAt, VOLCANO_CYCLE_INTERVAL_MS, 'volcano', 'Vulkan-Kampf');
+    if (input.planned?.volcano) for (const w of input.planned.volcano) add(w.startsAt, 'volcano', 'Vulkan-Kampf');
+    else if (v.nextBattleStartAt > nowMs) repeat(v.nextBattleStartAt, VOLCANO_CYCLE_INTERVAL_MS, 'volcano', 'Vulkan-Kampf');
   }
   const caves = input.caves;
   if (caves?.fight && nowMs < caves.fight.endsAt) add(nowMs, 'caves', 'Höhlenkampf');
-  if (caves?.nextStartsAt && caves.nextStartsAt > nowMs) repeat(caves.nextStartsAt, WEEK_MS, 'caves', 'Höhlenkampf');
+  if (caves && input.planned?.caves) for (const w of input.planned.caves) add(w.startsAt, 'caves', 'Höhlenkampf');
+  else if (caves?.nextStartsAt && caves.nextStartsAt > nowMs) repeat(caves.nextStartsAt, WEEK_MS, 'caves', 'Höhlenkampf');
 
   const wb = input.worldBoss;
-  if (wb) {
+  if (wb && input.planned?.worldboss) {
+    for (const w of input.planned.worldboss) {
+      add(w.startsAt, 'worldboss', 'Weltboss beginnt');
+      add(w.endsAt, 'worldboss', 'Weltboss endet');
+    }
+  } else if (wb) {
     repeat(wb.startsAt, WEEK_MS, 'worldboss', 'Weltboss beginnt');
     repeat(wb.endsAt, WEEK_MS, 'worldboss', 'Weltboss endet');
   }

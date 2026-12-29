@@ -63,14 +63,14 @@ export interface WorldBossContext {
 }
 
 /** Test- und Abschalter. `WORLD_BOSS=off` schaltet ab, `now` oder `now:5` (Minuten) startet außerhalb des Betriebs sofort. */
-export function worldBossSwitch(value: string | undefined, isProd: boolean, serverStartedAt: number) {
+export function worldBossSwitch(value: string | undefined, isProd: boolean, serverStartedAt: number, planned: (nowMs: number) => WorldBossWindow | null = worldBossWindow) {
   if (value === 'off') return { window: () => null, marchMs: WORLD_BOSS.marchMs, test: false };
   const test = !isProd && /^now(:\d+)?$/.test(value ?? '');
-  if (!test) return { window: (nowMs: number): WorldBossWindow | null => worldBossWindow(nowMs), marchMs: WORLD_BOSS.marchMs, test: false };
+  if (!test) return { window: planned, marchMs: WORLD_BOSS.marchMs, test: false };
   const minutes = Number(value!.split(':')[1]);
   const endsAt = serverStartedAt + (minutes > 0 ? minutes * 60_000 : WORLD_BOSS.lengthMs);
   return {
-    window: (nowMs: number): WorldBossWindow | null => (nowMs < endsAt ? { open: true, startsAt: serverStartedAt, endsAt } : worldBossWindow(nowMs)),
+    window: (nowMs: number): WorldBossWindow | null => (nowMs < endsAt ? { open: true, startsAt: serverStartedAt, endsAt } : planned(nowMs)),
     marchMs: 10_000,
     test: true,
   };

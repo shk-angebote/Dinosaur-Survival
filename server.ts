@@ -175,6 +175,7 @@ import { canSettleDodo, settleDodo, canStartDodo, dodoActive, dodoJoinCheck, dod
 import { getMaxMarchQueuesForBonfire } from './src/shared/gameEngine.ts';
 import { checkTeleportTarget, relocateFromFog, settlementPosition } from './src/server/settlementPlacement.ts';
 import { bossRallyTarget, cancelLoneRallies, resolveBossRallies, visibleBosses } from './src/server/bossWorld.ts';
+import { describeEvent, EVENT_KINDS, plannedForCalendar, plannedWorldBoss } from './src/server/eventPlan.ts';
 import { fireRainStartMessage, fireRainView } from './src/server/fireRain.ts';
 import { onTimeParticipants } from './src/shared/rallyJoin.ts';
 import { assaultNest, currentGuardianPower, nestReservation, refillNest } from './src/server/nests.ts';
@@ -709,6 +710,7 @@ async function startServer() {
       ...bossPayload(nowMs),
       fireRain: fireRainPayload(nowMs),
       caves: worldStore.cavesDTO(nowMs) ?? undefined,
+      plannedEvents: plannedForCalendar(worldStore.eventPlan, worldStore.eventClock(), nowMs),
     };
   }
 
@@ -786,8 +788,7 @@ async function startServer() {
   setInterval(() => runSwarms(Date.now()), 3000);
 
   // Automatische 4-Wochen-Zyklus-Überwachung (Vulkan) & Allianz-Sammelstellen-Ernte
-  setInterval(() => {
-    const nowMs = Date.now();
+  function syncVolcanoAndBroadcast(nowMs: number) {
     const synced = worldStore.syncVolcanoCycle(nowMs);
     if (synced.changed) {
       broadcast({ type: 'world:volcano', payload: synced.state });
@@ -796,6 +797,10 @@ async function startServer() {
         publishServerEvent(synced.announcement, 'volcano', nowMs);
       }
     }
+  }
+  setInterval(() => {
+    const nowMs = Date.now();
+    syncVolcanoAndBroadcast(nowMs);
 
     const harvested = worldStore.harvestAllianceNodes(nowMs);
     if (harvested.nodesUpdated) {
@@ -5156,7 +5161,7 @@ async function startServer() {
   }
 
   // Weltboss (docs/api.md): Regeln in worldBoss.ts, hier nur die Anbindung
-  const worldBoss = worldBossSwitch(process.env.WORLD_BOSS, isProd, Date.now());
+  const worldBoss = worldBossSwitch(process.env.WORLD_BOSS, isProd, Date.now(), (nowMs) => plannedWorldBoss(worldStore.eventPlan, worldStore.eventClock(), nowMs));
   if (worldBoss.test) console.warn('[worldboss] TEST MODE: the world boss is here now (WORLD_BOSS).');
   const worldBossContext: WorldBossContext = {
     get store() {
@@ -5188,6 +5193,11 @@ async function startServer() {
     marchMs: worldBoss.marchMs,
     rand: Math.random,
   };
+  function settleWorldBoss(nowMs: number) {
+    const tick = tickWorldBoss(worldBossContext, nowMs);
+    if (tick.changed) worldStore.schedulePersist();
+    for (const a of tick.arrived) if (a.returnsAt > nowMs) publishWorldBossMarch(a, true);
+  }
   /** Trupp auf der Karte: hin zum Weltboss oder zurück, für alle sichtbar. */
   const publishWorldBossMarch = (a: WorldBossAttack, back: boolean) => {
     const home = villagePoint(villageTile(a.uid));
@@ -5211,12 +5221,7 @@ async function startServer() {
     broadcast({ type: 'world:march', payload: march });
   };
   if (ECONOMY_AUTHORITY) {
-    setInterval(() => {
-      const now = Date.now();
-      const tick = tickWorldBoss(worldBossContext, now);
-      if (tick.changed) worldStore.schedulePersist();
-      for (const a of tick.arrived) if (a.returnsAt > now) publishWorldBossMarch(a, true);
-    }, 3000);
+    setInterval(() => settleWorldBoss(Date.now()), 3000);
   }
 
   app.get('/api/v1/world/boss', async (req, res) => {
@@ -5966,6 +5971,26 @@ export class ErrorOverlay extends HTMLElement {}
             dodo: null,
           }).map((e) => ({ id: e.id, title: e.title, live: e.status === 'live', at: e.at })),
         version: () => version,
+        eventPlans: (nowMs) => EVENT_KINDS.map((k) => describeEvent(worldStore.eventPlan, k, worldStore.eventClock(), nowMs, worldStore.eventState(k))),
+        changeEvent: (kind, body, nowMs) => {
+          // Fällige Ankünfte zuerst abwickeln, damit ein vorzeitiges Ende niemandem etwas wegnimmt
+          const settle = () => {
+            settleDinosAndBroadcast(nowMs);
+            settleCavesAndBroadcast(nowMs);
+            syncVolcanoAndBroadcast(nowMs);
+            if (ECONOMY_AUTHORITY) settleWorldBoss(nowMs);
+          };
+          settle();
+          const result = worldStore.changeEvent(kind, body, nowMs);
+          if (!result.ok) return result;
+          settle();
+          const rain = fireRainPayload(nowMs);
+          if (rain) broadcast({ type: 'world:fire_rain', payload: rain });
+          const caves = worldStore.cavesDTO(nowMs);
+          if (caves) broadcast({ type: 'world:caves', payload: caves });
+          broadcast({ type: 'world:planned_events', payload: plannedForCalendar(worldStore.eventPlan, worldStore.eventClock(), nowMs) });
+          return result;
+        },
         playerName: (uid) => worldStore.settlements.get(uid)?.tribeName,
       }, {
         saves: () => worldStore.playerSaves.values(),
