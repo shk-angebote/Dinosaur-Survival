@@ -205,6 +205,7 @@ import type { PvpAttackDTO } from './src/shared/apiTypes.ts';
 import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/settlementActions.ts';
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
+import { createClientReportSink, sanitizeClientReport } from './src/server/clientReports';
 import { hourlyProduction } from './src/server/economyShadow.ts';
 import { sanitizeAvatar } from './src/shared/avatarRules.ts';
 import { chatAvatars, chatVipLevels } from './src/server/chatAuthors.ts';
@@ -259,6 +260,7 @@ async function verifyBearerHeader(authHeader: string | undefined) {
 }
 // Schattenrechnung der Wirtschaft (nur Messen und Protokollieren, siehe src/server/economyShadow.ts)
 const economyLog = createFileLogSink(WORLD.dataDir);
+const clientReportLog = createClientReportSink(WORLD.dataDir);
 const mailboxes = new MailboxFiles(path.join(WORLD.dataDir, 'mail'));
 // Zur Laufzeit angelegte Geschenkcodes (z. B. vom Discord-Bot), getrennt von der Weltdatenbank
 const giftRegistry = new GiftCodeRegistry(path.join(WORLD.dataDir, 'gift-codes.json'));
@@ -372,6 +374,7 @@ async function startServer() {
   app.use('/api/v1/rankings', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/alliances/chat', chatLimiter);
   app.use('/api/v1/alliances/requests', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
+  app.use('/api/v1/client/report', createRateLimiter({ windowMs: 60_000, max: 10, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/characters', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/market', createRateLimiter({ windowMs: 60_000, max: 60, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   // Trupps an Bauwerken (entsenden, zurückrufen, ausweisen, abbrechen): höchstens 20 Anfragen pro Minute je Spieler
@@ -836,6 +839,27 @@ async function startServer() {
 
   // 1. Server-Status & autoritative Server-Uhr
   // Serverzeit: Alle Spieler richten ihre Spieluhr nach dieser Zeit (Aufgabe 7), nicht nach der Geräteuhr.
+  // Absturz- und Verbindungsmeldungen der Geräte (nur mit Anmeldung, landen in data/client-reports.log)
+  app.post('/api/v1/client/report', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Nicht angemeldet.' });
+      return;
+    }
+    const report = sanitizeClientReport(req.body);
+    if (!report) {
+      res.status(400).json({ ok: false, error: 'Ungültige Meldung.' });
+      return;
+    }
+    clientReportLog({
+      at: new Date().toISOString(),
+      uid: identity.uid,
+      agent: sanitizeText(req.headers['user-agent'], 200),
+      ...report,
+    });
+    res.json({ ok: true });
+  });
+
   app.get('/api/v1/time', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, serverTimeMs: Date.now() });

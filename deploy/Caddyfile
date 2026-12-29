@@ -2,6 +2,8 @@
 # Caddy holt das HTTPS-Zertifikat selbst und leitet auch den WebSocket (/ws) weiter.
 # Die Sicherheits-Kopfzeilen schützen vor dem Einbetten in fremde Seiten (Clickjacking) und vor falsch erkannten Dateitypen.
 spiel.example.org {
+	# Texte vor dem Versand verkleinern (Spielprogramm ca. 4,5 MB, spart auf Mobilfunk viel Ladezeit)
+	encode zstd gzip
 	header {
 		X-Content-Type-Options nosniff
 		X-Frame-Options SAMEORIGIN

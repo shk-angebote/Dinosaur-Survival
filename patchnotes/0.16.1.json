@@ -1,0 +1,12 @@
+{
+  "version": "0.16.1",
+  "kind": "hotfix",
+  "date": "2026-12-29",
+  "title": "Stabilere Verbindung",
+  "points": [
+    "Kurze Funklöcher sperren das Spiel nicht mehr: Der Sperrbildschirm kommt erst nach etwa 30 Sekunden ohne Server.",
+    "Wer ins Spiel zurückkehrt, wird sofort neu verbunden.",
+    "Das Spiel lädt schneller, weil der Server es verkleinert verschickt.",
+    "Stürzt die Seite ab, meldet sie beim nächsten Start die letzten Schritte, damit wir den Fehler finden."
+  ]
+}

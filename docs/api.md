@@ -667,3 +667,7 @@ je Angriff, niemand fällt). Die Belohnung kommt nach Fensterende als Post über
 
 Umgebungsschalter: `WORLD_BOSS=off` schaltet ab. Nur außerhalb des Produktivbetriebs: `WORLD_BOSS=now` (oder `now:5` für
 5 Minuten) holt den Boss sofort, mit 10 Sekunden Marschzeit.
+
+## Meldungen vom Gerät (`POST /api/v1/client/report`)
+
+Nur mit Anmeldung, höchstens 10 je Minute. Körper: `kind` (`crash` = die Seite ist abgestürzt, `lost` = der Server war länger als 30 Sekunden weg), `trail` (bis zu 40 letzte Schritte: angetippte Knöpfe ohne Beschriftung, Sichtbarkeit, Fehler), `note`, `durationMs`. Der Server kürzt alles und schreibt eine Zeile je Meldung in `data/client-reports.log` (ab 1 MB nach `.1` verschoben).

@@ -66,7 +66,8 @@ import {
   subscribeAuth,
 } from './services/firebaseClient';
 import { decideSaveSync } from './shared/saveSync';
-import type { ServerLink } from './shared/serverLink';
+import { isLinkLost, type ServerLink } from './shared/serverLink';
+import { diagStep, diagTrail, flushReports, queueReport } from './services/clientDiag';
 import { SIGN_IN_PROBLEM_TEXT, isHomeScreenApp, signInProblem } from './shared/signInProblem';
 import { volcanoGuardianPower } from './shared/volcanoGuardians';
 import {
@@ -129,6 +130,7 @@ import {
   postRespondTrade,
   postServerPlayerSave,
   postEconomySync,
+  postClientReport,
   postEconomyCommand,
   fetchServerHealth,
   postSettlement,
@@ -311,7 +313,6 @@ function getOrCreateTribeName(): string {
 
 const ECONOMY_SYNC_INTERVAL_MS = 10_000;
 /** Nach so vielen fehlgeschlagenen Abgleichen in Folge gilt die Verbindung als verloren. */
-const ECONOMY_FAILURES_BEFORE_LOST = 2;
 /** Ohne Server spielbar? Nur mit VITE_ALLOW_OFFLINE=true (Entwicklung, statische Seite). Sonst gilt: kein Server, kein Spiel. */
 export const ALLOW_OFFLINE_PLAY =
   typeof import.meta !== 'undefined' && String(import.meta.env?.VITE_ALLOW_OFFLINE || '') === 'true';
@@ -427,6 +428,8 @@ class DinoMultiplayerBridge {
   private economyTimer: number | null = null;
   private economyChain: Promise<unknown> = Promise.resolve();
   private economyFailures = 0;
+  private firstFailureAt = 0;
+  private lostAt = 0;
   private economyBootstrapping = false;
   /** Das erste Anbinden an den Spielserver ist fehlgeschlagen (Server war nicht da). */
   private serverBootstrapFailed = false;
@@ -855,6 +858,13 @@ class DinoMultiplayerBridge {
         this.pushLog('success', 'Netzwerk', 'Browser-Netzwerk wieder online');
         void this.runConnectionDiagnostics();
       });
+      // Zurück im Spiel: Fehlschläge aus dem Hintergrund zählen nicht, sofort neu verbinden und abgleichen
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        this.economyFailures = 0;
+        this.socket?.reconnectNow();
+        void this.requestEconomySync();
+      });
       window.addEventListener('offline', () => {
         this.diagnostics.browserOnline = false;
         this.pushLog('warn', 'Netzwerk', 'Browser meldet Offline-Status (navigator.onLine = false)');
@@ -869,10 +879,6 @@ class DinoMultiplayerBridge {
         this.syncState = connected || this.serverAvailable ? 'synced' : 'offline';
         this.emitSession();
         if (connected) {
-          if (!this.firebaseUser) {
-            // Nach Server-Neustart ggf. abgelaufenes Gast-Token frisch ausstellen lassen
-            this.guestBearerToken = null;
-          }
           void (async () => {
             await this.syncSocketAuth();
             await this.pushCurrentSettlement(true);
@@ -895,6 +901,7 @@ class DinoMultiplayerBridge {
           this.diagnostics.wsStatus = 'offline';
           this.diagnostics.wsCloseCode = dbg.code ?? null;
           this.diagnostics.wsDetail = `Geschlossen (Code ${dbg.code ?? '?'}${dbg.reason ? `: ${dbg.reason}` : ''})`;
+          diagStep(`ws close ${dbg.code ?? '?'}`);
           this.pushLog('warn', 'WebSocket', `Verbindung geschlossen (Code ${dbg.code ?? '?'})`, dbg.reason || dbg.url);
         } else if (dbg.phase === 'error') {
           this.diagnostics.wsStatus = 'error';
@@ -2245,14 +2252,28 @@ class DinoMultiplayerBridge {
 
   private setEconomyLink(link: ServerLink, managed: boolean): void {
     if (link === this.economyLink && managed === this.economyManaged) return;
+    if (link !== this.economyLink) {
+      diagStep(`link ${link}`);
+      if (link === 'lost') this.lostAt = this.firstFailureAt || performance.now();
+      if (link === 'ok' && this.lostAt) {
+        queueReport({
+          kind: 'lost',
+          durationMs: performance.now() - this.lostAt,
+          note: `ws ${this.diagnostics.wsCloseCode ?? '-'}`,
+          trail: diagTrail(),
+        });
+        this.lostAt = 0;
+      }
+    }
     this.economyLink = link;
     this.economyManaged = managed;
     this.economyAdapter?.setLink(link, managed);
   }
 
   private noteEconomyFailure(): void {
+    if (this.economyFailures === 0) this.firstFailureAt = performance.now();
     this.economyFailures += 1;
-    if (this.economyFailures >= ECONOMY_FAILURES_BEFORE_LOST) this.setEconomyLink('lost', this.economyManaged);
+    if (isLinkLost(this.economyFailures, this.firstFailureAt, performance.now())) this.setEconomyLink('lost', this.economyManaged);
   }
 
   private async runEconomySyncInner(): Promise<void> {
@@ -2309,7 +2330,12 @@ class DinoMultiplayerBridge {
         this.stopFor(res.code === 'other_place' ? 'elsewhere' : 'foreign');
         return;
       }
-      if (res.ok) this.takeOver = false;
+      // Anmeldung abgelaufen oder vom Server verworfen: beim nächsten Abgleich neu holen
+      if (res.status === 401 && !this.firebaseUser) this.guestBearerToken = null;
+      if (res.ok) {
+        this.takeOver = false;
+        void flushReports(async (report) => (await postClientReport(token, report)).ok === true);
+      }
       if (res && res.ok && res.authoritative) {
         this.economyFailures = 0;
         this.setEconomyLink('ok', Boolean(res.build));

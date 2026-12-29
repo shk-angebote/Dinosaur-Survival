@@ -4,3 +4,11 @@
  * In beiden Fällen wird nichts gespeichert und nichts gemeldet, bis der Spieler sich entscheidet.
  */
 export type ServerLink = 'connecting' | 'ok' | 'lost' | 'foreign' | 'elsewhere';
+
+/** So lange darf der Server schweigen, bevor das Spiel sperrt (kurze Funklöcher auf dem Handy). */
+export const LINK_LOST_AFTER_MS = 30_000;
+
+/** Verloren erst nach mindestens zwei Fehlschlägen UND der Wartezeit seit dem ersten. */
+export function isLinkLost(failures: number, firstFailureAtMs: number, nowMs: number): boolean {
+  return failures >= 2 && nowMs - firstFailureAtMs >= LINK_LOST_AFTER_MS;
+}

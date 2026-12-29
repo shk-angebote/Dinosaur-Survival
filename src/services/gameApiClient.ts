@@ -1,3 +1,4 @@
+import type { ClientReport } from '../shared/clientReport';
 import { getActiveSlot } from './characterSlot';
 import type { WorldZonesDTO } from '../shared/worldZones';
 import type { PvpOverviewDTO, WorldBossViewDTO } from '../shared/apiTypes.ts';
@@ -323,6 +324,10 @@ export async function postServerPlayerSave(
     },
     bearerToken
   );
+}
+
+export async function postClientReport(bearerToken: string, report: ClientReport): Promise<ApiStructuredResult> {
+  return fetchStructuredJson('/api/v1/client/report', { method: 'POST', body: JSON.stringify(report) }, bearerToken);
 }
 
 export async function postEconomySync(
@@ -1036,6 +1041,15 @@ export class GameRealtimeSocket {
       this.ws.close();
       this.ws = null;
     }
+  }
+
+  /** Sofort neu verbinden, statt die Wartezeit abzusitzen (nur wenn gerade auf einen neuen Versuch gewartet wird). */
+  reconnectNow(): void {
+    if (this.closedByClient || this.ws || this.reconnectTimer === null) return;
+    window.clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    this.attempt = 0;
+    this.openSocket();
   }
 
   private openSocket(): void {

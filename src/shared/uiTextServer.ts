@@ -28,6 +28,7 @@ Dieses Gebiet liegt noch im Nebel.|This area is still hidden in fog.|Bu bölge h
 Dein Dorf ist noch nicht auf der Karte.|Your village is not on the map yet.|Köyün henüz haritada değil.|Ton village n’est pas encore sur la carte.|Twojej wioski nie ma jeszcze na mapie.|Je dorp staat nog niet op de kaart.|마을이 아직 지도에 없습니다.|你的村庄还未出现在地图上。
 Befehl fehlgeschlagen.|Command failed.|Komut başarısız.|Échec de la commande.|Polecenie nieudane.|Commando mislukt.|명령에 실패했습니다.|指令执行失败。
 Ungültige Bauanfrage.|Invalid build request.|Geçersiz inşaat isteği.|Demande de construction invalide.|Nieprawidłowe żądanie budowy.|Ongeldige bouwaanvraag.|잘못된 건설 요청입니다.|无效的建造请求。
+Ungültige Meldung.|Invalid report.|Geçersiz bildirim.|Signalement invalide.|Nieprawidłowe zgłoszenie.|Ongeldige melding.|잘못된 보고입니다.|无效的报告。
 Ungültige Kampfanfrage.|Invalid battle request.|Geçersiz savaş isteği.|Demande de combat invalide.|Nieprawidłowe żądanie walki.|Ongeldig gevechtsverzoek.|잘못된 전투 요청입니다.|无效的战斗请求。
 Kein Trupp.|No squad.|Ekip yok.|Aucune troupe.|Brak oddziału.|Geen groep.|부대가 없습니다.|没有队伍。
 Sitzungstoken erforderlich.|Session token required.|Oturum anahtarı gerekli.|Jeton de session requis.|Wymagany token sesji.|Sessietoken vereist.|세션 토큰이 필요합니다.|需要会话令牌。
