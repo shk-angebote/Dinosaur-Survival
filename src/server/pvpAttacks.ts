@@ -80,7 +80,7 @@ function check(ctx: PvpContext, attackerUid: string, targetUid: string, nowMs: n
 
 /** Prüft Soldaten und Helden eines Angriffs gegen das Wirtschaftsbuch (gemeinsam für Siedlungen und Bauwerke). */
 export function pickSquad(
-  ctx: PvpContext,
+  ctx: Pick<PvpContext, 'reserved'>,
   attackerUid: string,
   ledger: EconomyLedgerDTO,
   req: { heroIds: unknown; troops: unknown }

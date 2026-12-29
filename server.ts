@@ -194,7 +194,9 @@ import { caveEventTexts } from './src/server/caveReports.ts';
 import { caveAccess, openCaves } from './src/server/economyCaves.ts';
 import { PVP_MIN_BONFIRE } from './src/shared/pvpRules.ts';
 import { dropShieldForAttack, effectiveShieldUntil } from './src/shared/shieldRules.ts';
+import { WORLD_BOSS } from './src/shared/worldBossRules.ts';
 import { recordPvpBattle, scoresOfSeason } from './src/shared/pvpRanking.ts';
+import { startWorldBossAttack, tickWorldBoss, worldBossReservation, worldBossSwitch, worldBossView, type WorldBossContext } from './src/server/worldBoss.ts';
 import { pvpOverview, pvpReservation, startPvpAttack, startPvpScout, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
 import { removeDestroyedStructure } from './src/shared/structureSiege.ts';
 import { startStructureAttack, structureArrives, type StructureContext } from './src/server/structureAttacks.ts';
@@ -366,6 +368,7 @@ async function startServer() {
   app.use('/api/v1/world/pvp', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/world/caves', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/mailbox', createRateLimiter({ windowMs: 60_000, max: 60, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
+  app.use('/api/v1/world/boss', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/rankings', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/alliances/chat', chatLimiter);
   app.use('/api/v1/alliances/requests', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
@@ -4965,6 +4968,7 @@ async function startServer() {
       nestReservation(worldStore.caves.caves, uid),
       rallyReservation(worldStore.rallies.values(), uid),
       pvpReservation(worldStore.pvpAttacks.values(), uid),
+      worldBossReservation(worldStore.worldBoss, uid),
       builderReservation(worldStore.alliances.values(), uid, Date.now()),
     ].reduce(mergeReservations);
 
@@ -5069,6 +5073,76 @@ async function startServer() {
       for (const a of tick.arrived) if (a.returnsAt > now) publishPvpMarch(a, true);
     }, 3000);
   }
+
+  // Weltboss (docs/api.md): Regeln in worldBoss.ts, hier nur die Anbindung
+  const worldBoss = worldBossSwitch(process.env.WORLD_BOSS, isProd, Date.now());
+  if (worldBoss.test) console.warn('[worldboss] TEST MODE: the world boss is here now (WORLD_BOSS).');
+  const worldBossContext: WorldBossContext = {
+    get store() {
+      return worldStore.worldBoss;
+    },
+    ledger: (uid) => worldStore.getEconomyLedger(uid),
+    putLedger: (uid, ledger) => worldStore.setEconomyLedger(uid, ledger),
+    reserved: troopReservation,
+    allianceId: allianceIdOf,
+    actives: (nowMs) =>
+      [...worldStore.playerSaves.values()]
+        .filter((s) => nowMs - s.updatedAt <= WORLD_BOSS.activeMs && !isReservedBotName(worldStore.settlements.get(s.uid)?.tribeName))
+        .map((s) => s.uid),
+    bedsPct: (uid) => {
+      const al = worldStore.getAllianceByUid(uid);
+      return al ? computeAllianceStatsWithLevel(al.skills, al.ep).infirmaryBedsBonusPct : 0;
+    },
+    hourly: (l) => hourlyProduction({ resources: l.resources, ember: l.ember, morale: l.morale, pop: l.pop, buildings: l.buildings }, l.inputs),
+    gift: (uid, gift) => {
+      const ledger = worldStore.getEconomyLedger(uid);
+      if (!ledger) return;
+      const next = structuredClone(ledger);
+      next.pendingGifts = trimPendingGifts([...(next.pendingGifts ?? []), gift], gift.grantedAt);
+      worldStore.setEconomyLedger(uid, next);
+    },
+    announce: (text, nowMs) => publishServerEvent(text, 'combat', nowMs),
+    name: (uid) => worldStore.settlements.get(uid)?.tribeName || 'Unbekannter Stamm',
+    window: worldBoss.window,
+    marchMs: worldBoss.marchMs,
+    rand: Math.random,
+  };
+  if (ECONOMY_AUTHORITY) {
+    setInterval(() => {
+      if (tickWorldBoss(worldBossContext, Date.now()).changed) worldStore.schedulePersist();
+    }, 3000);
+  }
+
+  app.get('/api/v1/world/boss', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const nowMs = Date.now();
+    res.json({ ok: true, ...worldBossView(worldBossContext, identity.uid, nowMs), serverTimeMs: nowMs });
+  });
+
+  app.post('/api/v1/world/boss/attack', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const nowMs = Date.now();
+    if (!ECONOMY_AUTHORITY) {
+      res.status(409).json({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.', serverTimeMs: nowMs });
+      return;
+    }
+    const body = (req.body || {}) as { heroIds?: unknown; troops?: unknown };
+    const result = startWorldBossAttack(worldBossContext, { uid: identity.uid, heroIds: body.heroIds, troops: body.troops }, nowMs);
+    if (!result.ok) {
+      res.status(409).json({ ok: false, code: result.code, error: result.error, serverTimeMs: nowMs });
+      return;
+    }
+    worldStore.schedulePersist();
+    res.json({ ok: true, ...worldBossView(worldBossContext, identity.uid, nowMs), serverTimeMs: nowMs });
+  });
 
   // Kampf um die Dino-Höhlen (docs/api.md): Regeln in caves.ts und caveAttacks.ts, hier die Anbindung
   const caveTest = caveSwitches(process.env);

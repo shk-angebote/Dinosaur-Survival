@@ -3267,8 +3267,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           ensureTroopTiers();
           let injured = 0;
           let fallen = 0;
-          // PvP-Angriffe, Dino-Höhlen, Jagden und Kämpfe um Sammelstellen
-          const isBattle = (ev) => /^(pvp_|delve:|hunt:|gather:)/.test(String(ev.id));
+          // PvP-Angriffe, Dino-Höhlen, Jagden, Kämpfe um Sammelstellen und der Weltboss
+          const isBattle = (ev) => /^(pvp_|delve:|hunt:|gather:|wb:)/.test(String(ev.id));
           for (const ev of events) {
             for (const tk of Object.keys(TROOP_DEFS)) {
               let lost = 0;

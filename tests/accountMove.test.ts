@@ -91,6 +91,7 @@ test('Umzug mitten im Spiel: Nirgends in der Welt bleibt die alte Gast-Kennung z
   store.marketPosts.push({ postId: 'o1', creatorUid: GUEST, acceptedByUid: GUEST } as never);
   store.pvpAttacks.set('a1', { attackId: 'a1', attackerUid: GUEST, defenderUid: 'x', arrivesAt: T0 } as never);
   store.rallies.set('r1', { id: 'r1', leaderId: GUEST, participants: [{ playerId: GUEST }], battleResult: { participantOutcomes: { [GUEST]: { loot: { meat: 5 } } } } } as never);
+  store.worldBoss = { state: { startsAt: T0, endsAt: T0 + 1, hp: 1000, cap: 100, actives: 1, total: 5, settled: false, fighters: { [GUEST]: { damage: 5, attacks: 1, strength: 5 } } }, attacks: { w1: { id: 'w1', uid: GUEST, boss: T0, heroIds: [], troops: { slinger: 1, clubman: 0, dinorider: 0 }, strength: 5, startedAt: T0, arrivesAt: T0, returnsAt: T0, status: 'outbound' } } };
   Object.assign(store.volcanoState, { holderUid: GUEST, lordUid: GUEST, contributions: [{ uid: GUEST }] });
   Object.assign(Object.values(store.nests)[0], { holderUid: GUEST, contributions: [{ uid: GUEST }] });
   Object.assign(store.caves.caves.cave_west, { holderUid: GUEST, contributions: [{ uid: GUEST }], owner: { allianceId: 'AAA', members: [GUEST, 'x'] } });
@@ -114,7 +115,7 @@ test('Umzug mitten im Spiel: Nirgends in der Welt bleibt die alte Gast-Kennung z
   // Kommt ein neuer Bestand in die Weltdatei, gehört er auch in migrateOneUid (und in diesen Test)
   assert.deepEqual(Object.keys(JSON.parse(saved)).sort(), [
     'allianceChats', 'allianceNodes', 'alliances', 'avatars', 'bossWorld', 'caves', 'characters', 'chatHistory', 'dinoWorld', 'dynamicSpawns', 'economyLedgers', 'fireRain',
-    'joinRequests', 'marketPosts', 'nests', 'nodeWorld', 'playerSaves', 'pvpAttacks', 'pvpScores', 'rallies', 'resetVersion', 'savedAt', 'settlements', 'trades', 'version', 'volcanoState',
+    'joinRequests', 'marketPosts', 'nests', 'nodeWorld', 'playerSaves', 'pvpAttacks', 'pvpScores', 'rallies', 'resetVersion', 'savedAt', 'settlements', 'trades', 'version', 'volcanoState', 'worldBoss',
   ]);
   assert.ok(saved.includes(`"${GOOGLE}"`));
   assert.equal(saved.includes(GUEST), false, `noch da: …${saved.slice(Math.max(0, saved.indexOf(GUEST) - 120), saved.indexOf(GUEST) + 40)}`);

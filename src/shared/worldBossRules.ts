@@ -106,14 +106,15 @@ export interface WorldBossFighter {
 export interface WorldBossState extends WorldBossSize {
   /** Beginn des Fensters, zu dem dieser Stand gehört. */
   startsAt: number;
+  endsAt: number;
   total: number;
   defeatedAt?: number;
   fighters: Record<string, WorldBossFighter>;
   settled: boolean;
 }
 
-export function newWorldBoss(startsAt: number, strengths: readonly number[]): WorldBossState {
-  return { ...worldBossSize(strengths), startsAt, total: 0, fighters: {}, settled: false };
+export function newWorldBoss(startsAt: number, strengths: readonly number[], endsAt = startsAt + WORLD_BOSS.lengthMs): WorldBossState {
+  return { ...worldBossSize(strengths), startsAt, endsAt, total: 0, fighters: {}, settled: false };
 }
 
 /** Schaden, den ein Konto (beide Charaktere zusammen) noch machen kann. */

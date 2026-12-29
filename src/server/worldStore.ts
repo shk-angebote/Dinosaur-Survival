@@ -40,6 +40,7 @@ import {
 import { loadRallies, putRally } from './rallyStore.ts';
 import type { RallyDTO } from '../shared/rallyEngine.ts';
 import { loadPvpAttacks } from './pvpAttacks.ts';
+import { loadWorldBoss, type WorldBossStore } from './worldBoss.ts';
 import { emptyPvpScores, loadPvpScores, renamePvpUid, type PvpScores } from '../shared/pvpRanking.ts';
 import type { PvpAttackDTO, MarketPostDTO } from '../shared/apiTypes.ts';
 import { resolveNodeArrivals, type NodeFight } from './nodeArrivals.ts';
@@ -153,6 +154,7 @@ interface PersistedWorldSnapshot {
   characters?: Record<string, CharacterRecord[]>;
   pvpAttacks?: PvpAttackDTO[];
   pvpScores?: unknown;
+  worldBoss?: unknown;
   volcanoState?: WorldVolcanoStateDTO;
   alliances?: AllianceDTO[];
   allianceChats?: Record<string, AllianceChatMessageDTO[]>;
@@ -272,6 +274,7 @@ export class PersistentWorldStore {
   /** Laufende Angriffe auf Siedlungen (docs/pvp.md). */
   pvpAttacks = new Map<string, PvpAttackDTO>();
   pvpScores: PvpScores = emptyPvpScores(Date.now());
+  worldBoss: WorldBossStore = { attacks: {} };
   readonly chatHistory: WorldChatMessageDTO[] = [];
   readonly playerSaves = new Map<string, PersistedPlayerSave>();
   /** Wirtschaftsbuch pro Spieler (M2b): maßgeblicher Rohstoffbestand. */
@@ -415,6 +418,7 @@ export class PersistentWorldStore {
       if (isCurrentResetSnapshot) this.characters = loadCharacterBook(parsed.characters);
       if (isCurrentResetSnapshot) this.pvpAttacks = loadPvpAttacks(parsed.pvpAttacks);
       if (isCurrentResetSnapshot) this.pvpScores = loadPvpScores(parsed.pvpScores, Date.now());
+      if (isCurrentResetSnapshot) this.worldBoss = loadWorldBoss(parsed.worldBoss);
       if (Array.isArray(parsed.dynamicSpawns)) {
         for (const sp of parsed.dynamicSpawns.slice(-200)) {
           if (sp && sp.kind !== 'dino' && sp.kind !== 'node' && typeof sp.key === 'string' && typeof sp.id === 'string' && typeof sp.xPct === 'number') {
@@ -590,6 +594,7 @@ export class PersistentWorldStore {
         characters: serializeCharacterBook(this.characters),
         pvpAttacks: Array.from(this.pvpAttacks.values()),
         pvpScores: this.pvpScores,
+        worldBoss: this.worldBoss,
         volcanoState: this.volcanoState,
         alliances: Array.from(this.alliances.values()),
         allianceChats: allianceChatsObj,
@@ -945,6 +950,12 @@ export class PersistentWorldStore {
     return true;
   }
 
+  /** Trupps und Schaden eines gelöschten Spielers am Weltboss entfernen. */
+  private dropFromWorldBoss(uids: ReadonlySet<string>): void {
+    for (const [id, a] of Object.entries(this.worldBoss.attacks)) if (uids.has(a.uid)) delete this.worldBoss.attacks[id];
+    for (const uid of uids) delete this.worldBoss.state?.fighters[uid];
+  }
+
   /**
    * Setzt den serverseitigen Welt-, Siedlungs- und Spielstand eines Spielers sauber
    * auf INITIAL_GAME_STATE zurück (Level 1, Anfangskampfkraft, keine alten Märsche/Garnisonen).
@@ -964,6 +975,7 @@ export class PersistentWorldStore {
     this.economyLedgers.delete(uid);
     this.avatars.delete(uid);
     delete this.pvpScores.scores[uid];
+    this.dropFromWorldBoss(new Set([uid]));
     for (const [id, a] of this.pvpAttacks) if (a.attackerUid === uid) this.pvpAttacks.delete(id);
 
     const completedMarchIds: string[] = [];
@@ -1087,7 +1099,7 @@ export class PersistentWorldStore {
     // Alles außer den Spielständen (groß, und fremde nennen keine anderen Spieler)
     const world = [
       this.settlements, this.economyLedgers, this.avatars, this.alliances, this.allianceChats, this.allianceNodes, this.chatHistory, this.trades, this.marketPosts, this.joinRequests,
-      this.rallies, this.pvpAttacks, this.volcanoState, this.nests, this.caves, this.dinoWorld, this.nodeWorld, this.bossWorld, this.fireRain,
+      this.rallies, this.pvpAttacks, this.worldBoss, this.volcanoState, this.nests, this.caves, this.dinoWorld, this.nodeWorld, this.bossWorld, this.fireRain,
       this.nodeOccupants, this.activeMarches, this.dynamicSpawns,
     ];
     for (const part of world) renameUid(part, guestUid, verifiedUid);
@@ -1631,6 +1643,7 @@ export class PersistentWorldStore {
     for (const uid of uids) dropPlayerRequests(this.joinRequests, uid);
     this.joinRequests.rejected = this.joinRequests.rejected.filter((r) => !uids.has(r.uid));
     for (const uid of uids) delete this.pvpScores.scores[uid];
+    this.dropFromWorldBoss(uids);
     for (const [id, a] of this.pvpAttacks) if (uids.has(a.attackerUid) || uids.has(a.defenderUid)) this.pvpAttacks.delete(id);
     for (const [id, r] of this.rallies) if (uids.has(r.leaderId)) this.rallies.delete(id);
     this.marketPosts = this.marketPosts.filter((p) => !(uids.has(p.creatorUid) && (!p.acceptedByUid || uids.has(p.acceptedByUid))));

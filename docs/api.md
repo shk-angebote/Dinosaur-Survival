@@ -650,3 +650,20 @@ Bewohner, Beute und Rechnung stehen in `src/shared/dinoCaves.ts` (`DELVE`, `CHAM
 - **Verwundete** kommen über den nächsten Abgleich ins Krankenzelt (`infirmary`, Kennung `delve:…`), auch bei vollen Betten. Niemand fällt.
 - **Woche:** Ein Kammerstand gilt nur, solange `fight` zu `caves.week` passt (`clearedChambers`). Mit dem nächsten Kampf beginnen alle wieder in Kammer 1. Wochenziele zählen Höhlenzüge nicht.
 - **Im Browser:** Alle Sätze und Zahlen (Leiste der Kammern, vorgeschlagene Tiefe, Aussicht, Beute, Verwundete, Rückkehr-Meldung) stehen als reine Funktionen in `src/game/chamberView.ts`, das HTML dazu in `src/game/chamberMarkup.ts`. Helden und Soldaten wählt man wie bei der Jagd (`huntPickerHtml`). `src/game/delveMarches.ts` macht aus `world.delves[]` Marschkarten und Linien, deshalb sind Trupps auch nach dem Neuladen und auf einem anderen Gerät zu sehen. Solange ein Trupp drin ist, zählt seine Uhr bis zum geplanten Ende: Ob er scheitert, zeigt erst die Umkehr. Heimgeholt wird von selbst, sobald `returnAt` erreicht ist, danach kommt die Meldung. `openCaves` fragt der Browser alle 10 Sekunden und gleich nach jedem Kampf ab. Bindend ist immer der Auftrag vom Server.
+
+## Weltboss
+
+Jedes Wochenende (Samstag 12:00 bis Sonntag 20:00 Weltzeit) kämpfen alle Spieler einer Welt gegen denselben T-Rex.
+Regeln und alle Zahlen: `src/shared/worldBossRules.ts`, Ablauf: `src/server/worldBoss.ts`. Braucht das Server-Wirtschaftsbuch.
+
+| Schnittstelle | Inhalt |
+|---|---|
+| `GET /api/v1/world/boss` | Fenster, Lebenspunkte, Schadensliste, eigene Trupps und übrige Angriffe |
+| `POST /api/v1/world/boss/attack` | `{ heroIds, troops }`; Server prüft Signalfeuer, Angriffszahl, freie Helden und Soldaten |
+
+Beide nur mit Anmeldung, höchstens 30 Anfragen je Minute. Die Lebenspunkte legt der Server bei Fensterbeginn aus den
+Truppstärken der in den letzten 7 Tagen aktiven Spieler fest. Verwundete gehen ins Krankenzelt (höchstens 10 % der Betten
+je Angriff, niemand fällt). Die Belohnung kommt nach Fensterende als Post über `pendingGifts`.
+
+Umgebungsschalter: `WORLD_BOSS=off` schaltet ab. Nur außerhalb des Produktivbetriebs: `WORLD_BOSS=now` (oder `now:5` für
+5 Minuten) holt den Boss sofort, mit 10 Sekunden Marschzeit.
