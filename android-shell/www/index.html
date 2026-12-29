@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ashvale Tribes</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0c0906;color:#f5e9d4;font-family:sans-serif;text-align:center;padding:24px}button{margin-top:18px;min-height:44px;padding:10px 22px;font-size:16px;border:0;border-radius:10px;background:#f59e0b;color:#1c1208}</style>
+</head>
+<body>
+<div>
+<h1 id="t">No connection</h1>
+<p id="p">The game needs the internet. Please check your connection.</p>
+<button id="b">Retry</button>
+</div>
+<script>
+var texts = {
+  de: ['Keine Verbindung', 'Das Spiel braucht Internet. Bitte prüfe deine Verbindung.', 'Erneut versuchen'],
+  tr: ['Bağlantı yok', 'Oyun için internet gerekli. Lütfen bağlantını kontrol et.', 'Tekrar dene'],
+  fr: ['Pas de connexion', 'Le jeu a besoin d’Internet. Vérifie ta connexion.', 'Réessayer'],
+  pl: ['Brak połączenia', 'Gra wymaga internetu. Sprawdź połączenie.', 'Spróbuj ponownie'],
+  nl: ['Geen verbinding', 'Het spel heeft internet nodig. Controleer je verbinding.', 'Opnieuw proberen'],
+  ko: ['연결 없음', '게임에는 인터넷이 필요합니다. 연결을 확인해 주세요.', '다시 시도'],
+  zh: ['无法连接', '游戏需要网络。请检查你的网络连接。', '重试']
+};
+var t = texts[(navigator.language || 'en').slice(0, 2)];
+if (t) { document.getElementById('t').textContent = t[0]; document.getElementById('p').textContent = t[1]; document.getElementById('b').textContent = t[2]; }
+// Zurück zur Spielseite: die Adresse hinterlegt Capacitor nicht für diese Ersatzseite, darum steht sie hier.
+document.getElementById('b').onclick = function () { location.replace('https://play.dinosurvival.dpdns.org'); };
+</script>
+</body>
+</html>

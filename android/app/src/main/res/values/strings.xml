@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ashvale Tribes</string>
+    <string name="title_activity_main">Ashvale Tribes</string>
+    <string name="package_name">com.ashvaletribes.game</string>
+    <string name="custom_url_scheme">com.ashvaletribes.game</string>
+</resources>

@@ -68,7 +68,7 @@ import {
 import { decideSaveSync } from './shared/saveSync';
 import { isLinkLost, type ServerLink } from './shared/serverLink';
 import { diagStep, diagTrail, flushReports, queueReport } from './services/clientDiag';
-import { SIGN_IN_PROBLEM_TEXT, isHomeScreenApp, signInProblem } from './shared/signInProblem';
+import { SIGN_IN_PROBLEM_TEXT, isHomeScreenApp, isNativeApp, signInProblem } from './shared/signInProblem';
 import { volcanoGuardianPower } from './shared/volcanoGuardians';
 import {
   fetchAlliances,
@@ -1549,6 +1549,7 @@ class DinoMultiplayerBridge {
 
   /** `error` ist ein fertiger Hinweis für den Spieler, die technische Meldung steht im Protokoll. */
   async signInWithGoogle(): Promise<{ ok: boolean; error?: string }> {
+    if (isNativeApp(window)) return { ok: false, error: SIGN_IN_PROBLEM_TEXT.app };
     if (isHomeScreenApp(navigator)) return { ok: false, error: SIGN_IN_PROBLEM_TEXT.homeScreen };
     this.pushLog('info', 'Auth', 'Starte Google-Popup-Anmeldung...', `Host: ${this.diagnostics.hostname}`);
     try {
