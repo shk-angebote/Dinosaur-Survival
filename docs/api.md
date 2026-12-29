@@ -668,6 +668,34 @@ je Angriff, niemand fällt). Die Belohnung kommt nach Fensterende als Post über
 Umgebungsschalter: `WORLD_BOSS=off` schaltet ab. Nur außerhalb des Produktivbetriebs: `WORLD_BOSS=now` (oder `now:5` für
 5 Minuten) holt den Boss sofort, mit 10 Sekunden Marschzeit.
 
+## Der Stall und seine Begleiter
+
+Gebäude ab Signalfeuer 15 (Stufen 1 bis 5 bei Signalfeuer 15/17/19/21/23). Regeln und alle Zahlen: `src/shared/companionRules.ts`,
+Befehle: `src/server/economyCompanions.ts`, Stand: `ledger.companions`. Entwurf: `docs/superpowers/specs/2026-12-29-stall-begleiter-design.md`.
+
+Alles läuft über `POST /api/v1/economy/command`. Der Server würfelt, zahlt aus dem Rucksack und prüft Stall-Stufe und Grenzen.
+
+| Befehl | Inhalt |
+|---|---|
+| `companion_ration` | Tagesration, einmal je Welttag (UTC) |
+| `companion_parcel` | Beute aus gewonnenen Boss-Rallyes abholen (liegt so lange in `companions.parcel`) |
+| `companion_exchange` | 10 allgemeine Fragmente gegen 2 Trainingsmaterial |
+| `companion_recruit` | 1 oder 10 Rekrutierungsscheine einlösen; Antwort nennt die Ergebnisse |
+| `companion_unlock` | mit Fragmenten freischalten |
+| `companion_train` | Stufen (Futter, ab Stufe 5 auch Trainingsmaterial), ab Stall-Stufe 2 höher |
+| `companion_star` | nächster Stern; Stern 4 und 5 ab Stall-Stufe 5 |
+| `companion_skin` | Fell: Aschefell ab 3, Glutfell ab 5 Sternen |
+| `companion_guard` | Dorfwache setzen oder abziehen |
+| `companion_gear_craft`, `companion_gear_improve`, `companion_gear_reroll` | Ausrüstung herstellen und aufwerten, verbessern, Zusatzwert neu würfeln |
+
+Einen Begleiter mitschicken: Felder `companionId` und `companionSkill` bei `hunt_start`, `gather_start`, `delve_start`,
+`POST /world/pvp/attack`, Angriffen auf Allianz-Bauwerke, `POST /rallies/start` und `/rallies/join` (nicht gegen Vulkan,
+Dinonest und Höhlen) sowie `POST /world/boss/attack`. Der Server legt den Bonus beim Losschicken fest (`CompanionMarchDTO`).
+Er lehnt ab, wenn der Begleiter schon unterwegs ist, das Dorf bewacht oder nicht freigeschaltet ist. Die Spezialfähigkeit
+ruht danach 8 Stunden. Die Dorfwache setzt ihre Fähigkeit nur ein, wenn der
+Angreifer mindestens die Hälfte der Verteidigungskraft mitbringt. Boss-Rallyes legen höchstens fünfmal am Tag (UTC) und nur ab 100
+eigenen Soldaten etwas ins Paket. `companionsAway` in den Antworten von `economy/command` und `economy/sync` nennt, wer unterwegs ist.
+
 ## Meldungen vom Gerät (`POST /api/v1/client/report`)
 
 Nur mit Anmeldung, höchstens 10 je Minute. Körper: `kind` (`crash` = die Seite ist abgestürzt, `lost` = der Server war länger als 30 Sekunden weg), `trail` (bis zu 40 letzte Schritte: angetippte Knöpfe ohne Beschriftung, Sichtbarkeit, Fehler), `note`, `durationMs`. Der Server kürzt alles und schreibt eine Zeile je Meldung in `data/client-reports.log` (ab 1 MB nach `.1` verschoben).

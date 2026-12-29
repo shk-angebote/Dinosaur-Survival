@@ -25,12 +25,12 @@ Damit die Auswahl nicht nervt, merkt sich das Spiel je Tätigkeit die letzte Wah
 - **Stufen** kosten Futter und ab Stufe 5 Trainingsmaterial, **Sterne** (0–5) Fragmente. Allgemeine Fragmente passen zu jedem.
 - **Drei passive Fähigkeiten:** ab Stufe 5, 10 und 20, stärker ab 15, 25 und 30.
 - **Spezialfähigkeit:** Der Spieler schaltet sie beim Losschicken ein. Sie wirkt für diesen Trupp, danach ruht sie 8 Stunden.
-  Bei der Dorfwache wirkt sie von selbst beim nächsten Angriff.
+  Bei der Dorfwache wirkt sie von selbst, wenn der Angreifer mindestens die Hälfte der Verteidigungskraft mitbringt.
 - **Ausrüstung:** 6 Plätze je Begleiter, fünf Farben, Verbesserungsstufen (4/8/12/16/20). Ab Stufe 10 und 20 ein Bonuswert, ab
   Violett ein zufälliger Zusatzwert, der sich neu auswürfeln lässt.
-- **Wirkung:** Angriff = Kampfkraft; Letalität = mehr Verluste beim Gegner, gegen Dinos zur Hälfte als Angriff; Verteidigung und
+- **Wirkung:** Angriff = Kampfkraft; Letalität = mehr Verluste beim Gegner, gegen Dinos zählen 30 % davon als Angriff; Verteidigung und
   Gesundheit = weniger eigene Verluste, bei der Wache stärkt Verteidigung die Verteidiger; dazu Marschgröße, Marschtempo,
-  Sammelertrag und Jagdbeute. Jeder Wert ist gedeckelt (15–30 %).
+  Sammelertrag und Jagdbeute. Jeder Wert ist gedeckelt (12–30 %).
 
 ## Technik
 - `src/shared/companionRules.ts`: reine Regeln. `src/server/economyCompanions.ts`: Befehle, Wahl für einen Trupp.
@@ -41,6 +41,12 @@ Damit die Auswahl nicht nervt, merkt sich das Spiel je Tätigkeit die letzte Wah
 
 ## Nachschub (nur mit Stall)
 Tägliche Ration im Stall, Jagd (Leder), Sammeln (Steine), Wochenziele, Glutregen, Dodo-Jagd, Weltboss, Boss-Rallye.
+Boss-Rallyes zählen höchstens fünfmal am Tag und nur mit mindestens 100 eigenen Soldaten (sie kosten keine Ausdauer).
+Hat ein Begleiter alle Sterne, werden Doppelte zu allgemeinen Fragmenten; 10 davon lassen sich gegen 2 Trainingsmaterial tauschen.
+
+## Prüfung vom 29.12.2026
+Wirtschafts-Designer und Code-Prüfung sind eingearbeitet. Offen, weil es Bestehendes betrifft: Die dritte Stufe der Wochenziele
+braucht alle 6 Ziele und damit eine Allianz. Offen ohne Eile: Tagesgrenze für Steine aus Sammelstellen, Hinweis „Höchstwert erreicht“.
 
 ## Modelle
 Säbelzahntiger und Raptor nutzen die vorhandenen 3D-Modelle. Wolf, Bär, Mammut und Wildschwein bekommen einfache, im Code

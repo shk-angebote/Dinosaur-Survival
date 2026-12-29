@@ -444,6 +444,30 @@ Neben dem globalen Weltboss sollen auch kleinere Serverbosse existieren.
 
 Spieler sollen diese allein oder gemeinsam über Rallyes bekämpfen können.
 
+9.3 Der Stall und das Begleitersystem
+
+(Nachtrag vom 29.12.2026, Konzept des Auftraggebers)
+
+Ab Signalfeuer 15 steht im Dorf der Stall mit einem Stallmeister. Hier werden Begleiter rekrutiert, trainiert, ausgerüstet und verwaltet. Begleiter verstärken Trupps und bewachen das Dorf.
+
+Der Stall hat fünf Stufen:
+
+* Stufe 1: Rekrutieren und Verwalten
+* Stufe 2: Training
+* Stufe 3: Ausrüstung
+* Stufe 4: Verbesserung der Ausrüstung
+* Stufe 5: höhere Weiterentwicklung
+
+Begleiter: Wolf, Bär, Säbelzahntiger, Mammut, Raptor und Wildschwein. Jeder hat Seltenheit, Grundwerte, passive Werte, eine Spezialfähigkeit, Stufen, Sterne und sechs Ausrüstungsplätze.
+
+Verbindlich:
+
+* Alle spielrelevanten Begleiter und Ausrüstungsverbesserungen müssen über normales Spielen erreichbar sein.
+* Rekrutierungsscheine werden nicht für echtes Geld verkauft. Die Chancen stehen im Spiel.
+* Der Server würfelt, zahlt und rechnet.
+
+Später: weitere Begleiter über zeitlich begrenzte Events, zusätzliche Felle, Fragmente in Shops gegen Eventpunkte.
+
 10. ALLIANZEN UND STÄMME
 
 Das Allianzsystem ist ein wesentlicher Bestandteil des Multiplayer-Erlebnisses.
