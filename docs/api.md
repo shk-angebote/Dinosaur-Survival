@@ -86,6 +86,9 @@ Antwort:
 
 ## 4. Dauerhafter Spielstand (Server & Cloud Firestore)
 
+### Zurückgesetztes Dorf (`village_reset`)
+Hat die Verwaltung ein Dorf zurückgesetzt, antwortet der Server auf jede angemeldete Anfrage dieses Dorfs mit `409 { code: 'village_reset', mark, started }`, bis das Gerät die Kennung `mark` im Kopf `X-Village-Reset` mitschickt (mehrere mit Komma, höchstens 10). `started: true` heißt: Das neue Dorf gibt es schon, das Gerät holt es, statt neu anzufangen. Ausgenommen sind `/world/migrate-guest`, `/client/report` und `/characters`. Regeln in `src/shared/villageReset.ts` und `src/server/villageReset.ts`.
+
 ### `GET /api/v1/player/save` *(Bearer erforderlich)*
 Lädt den dauerhaft auf dem Server gespeicherten Spielstand für die verifizierte UID.
 

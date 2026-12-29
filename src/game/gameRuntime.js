@@ -3532,6 +3532,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             serverLockEl.querySelector('#serverLockNote').textContent = res.ok ? '' : res.error;
           } else if (action === 'newVillage') {
             foundNewTribe();
+          } else if (action === 'startOver') {
+            btn.disabled = true;
+            const res = await dm.acceptVillageReset();
+            btn.disabled = false;
+            serverLockEl.querySelector('#serverLockNote').textContent = res === 'offline' ? 'Der Spielserver ist gerade nicht erreichbar.' : '';
+            if (res === 'fresh') foundNewTribe();
           } else if (action === 'playHere') {
             dm.playHere();
           } else {
@@ -24531,6 +24537,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           } else {
             saveState();
           }
+          getImmutablePlayerId(); // sonst steht die Spieler-ID erst im Spielstand, wenn sie jemand ansieht
           closeCenterModal();
           closeBattleModal();
           closeSheet();

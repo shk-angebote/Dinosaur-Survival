@@ -1,7 +1,7 @@
 # Verwaltungs-Webseite (Stand 29.12.2026)
 
-Eigene Webseite für den Betreiber, getrennt vom Spiel (Masterplan, Abschnitt 17). **Fertig sind: anmelden, ansehen, Spieler verwalten, Geschenke und Briefe verschicken, Geschenkcodes, Ankündigungen und Events steuern.**
-Zurücksetzen gibt es noch nicht. Live ist sie noch nicht eingerichtet.
+Eigene Webseite für den Betreiber, getrennt vom Spiel (Masterplan, Abschnitt 17). **Fertig sind: anmelden, ansehen, Spieler verwalten, Geschenke und Briefe verschicken, Geschenkcodes, Ankündigungen, Events steuern und ein einzelnes Dorf zurücksetzen.**
+Eine ganze Welt zurücksetzen geht hier noch nicht. Live ist sie noch nicht eingerichtet.
 
 ## Lokal starten (Windows)
 
@@ -18,7 +18,7 @@ Zurücksetzen gibt es noch nicht. Live ist sie noch nicht eingerichtet.
 | Seite | Inhalt |
 |---|---|
 | Übersicht | je Welt: läuft sie, verbundene Geräte, aktive Spieler, Sicherung, Abstürze, nächste Events |
-| Spieler | nach Name oder Spieler-ID suchen, stummschalten, rauswerfen, sperren und beides wieder aufheben |
+| Spieler | nach Name oder Spieler-ID suchen, stummschalten, rauswerfen, sperren und beides wieder aufheben, Dorf zurücksetzen |
 | Geschenke | an einen Spieler (Spieler-ID eintragen), an alle oder als Geschenkcode: Rohstoffe, Saphire und Gegenstände auswählen |
 | Events | Glutregen, Höhlenkampf, Vulkankampf und Weltboss je Welt starten, beenden, verschieben, absagen oder zusätzlich ansetzen |
 | Ankündigung | kurze Nachricht an alle, die gerade spielen |
@@ -34,6 +34,24 @@ Zurücksetzen gibt es noch nicht. Live ist sie noch nicht eingerichtet.
 - **Stummschalten** gilt für Welt- und Allianzchat. Der Spieler sieht beim Schreiben einen Hinweis, den Grund nicht.
 - **Grenze:** Wer als Gast gesperrt ist, kann ein neues Gast-Konto anfangen. Er beginnt dann mit einem neuen Dorf.
 - Gespeichert je Welt in `moderation.json` im Datenordner. Ist die Datei beschädigt, startet die Welt nicht, damit Sperren nicht unbemerkt verschwinden. Gesperrte bekommen auf jede Anfrage `403` mit `code: 'banned'`.
+
+## Dorf zurücksetzen
+
+- Knopf „Zurücksetzen“ auf der Seite „Spieler“. Zur Sicherheit muss die Spieler-ID abgetippt werden (hat das Dorf keine, der Name). Ein Grund ist freiwillig und steht nur im Protokoll.
+- **Weg sind:** Gebäude, Rohstoffe, Saphire, Truppen, Helden, Gegenstände, wartende Geschenke, Märsche und offene Tauschangebote. Der Spieler verlässt seine Allianz. War er Anführer, rückt das Mitglied mit dem höchsten Rang nach, war er allein, wird sie aufgelöst.
+- **Es bleiben:** Anmeldung, Name, Briefe, Sperren, der andere Charakter und die anderen Welten. Die Spieler-ID bleibt auf den Geräten, auf denen der Spieler schon war.
+- Geschenkcodes und begrenzte Angebote kann der Spieler danach wieder nutzen, weil auch das im Dorf gespeichert war.
+- Der Spieler sieht „Dein Dorf wurde zurückgesetzt“ und beginnt mit einem Knopf neu, an einem neuen Platz. Alte Spielstände auf anderen Geräten nimmt der Server nicht mehr an.
+- **Sicherung:** Vorher schreibt der Server die ganze Welt in `reset-sicherungen` im Datenordner. Klappt das nicht, wird nichts zurückgesetzt. Diese Dateien löscht niemand automatisch.
+
+**Zurückholen (nur von Hand, betrifft die ganze Welt):** Alle Spieler dieser Welt landen wieder auf dem Stand vor dem Zurücksetzen.
+
+1. Welt anhalten und den Datenordner kopieren.
+2. Alle Dateien, die mit `world.db` beginnen, in einen anderen Ordner verschieben.
+3. Die gewünschte Datei aus `reset-sicherungen` in den Datenordner kopieren und in `world-state.json` umbenennen.
+4. Welt starten. Sie übernimmt den Stand in eine neue `world.db`.
+
+Das Laden ist geprüft. Wie sich Geräte verhalten, auf denen schon das neue Dorf läuft, ist noch nicht geprobt.
 
 ## Geschenke
 

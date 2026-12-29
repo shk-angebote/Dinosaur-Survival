@@ -236,6 +236,23 @@ function askDialog(p, action, done) {
   document.body.append(dialog);
   dialog.showModal();
 }
+function resetDialog(p, done) {
+  const key = p.playerId || p.name;
+  const dialog = h('dialog', {}, h('h2', {}, `${nameOf(p)}: Dorf zurücksetzen`),
+    h('p', { class: 'sub' }, 'Dorf, Rohstoffe, Truppen, Helden und Gegenstände sind dann weg, und der Spieler verlässt seine Allianz. Er behält sein Konto und seine Briefe und beginnt neu. Davor wird die Welt gesichert, zurückholen geht aber nur von Hand.'),
+    form('Dorf zurücksetzen', [
+      h('label', {}, `Zum Bestätigen abtippen: ${key}`, h('input', { name: 'confirm', required: true, maxlength: 80, autocomplete: 'off', spellcheck: false })),
+      h('label', {}, 'Grund (freiwillig)', h('input', { name: 'reason', maxlength: 200 }), h('span', {}, 'Der Grund steht nur im Protokoll.')),
+    ], async (v) => {
+      await call('players/reset', { world, uid: p.uid, confirm: v.confirm, reason: v.reason });
+      dialog.close();
+      done();
+    }),
+    h('button', { class: 'plain', onclick: () => dialog.close() }, 'Abbrechen'));
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
 function playerRow(p, reload) {
   const note = h('p', { role: 'status' });
   const lift = (action, label) => h('button', { class: 'small', onclick: async () => {
@@ -251,7 +268,8 @@ function playerRow(p, reload) {
       p.playerId && h('button', { class: 'small', onclick: () => { giftFor = p.playerId; location.hash = 'geschenke'; } }, 'Geschenk schicken'),
       p.mute ? lift('unmute', 'Stummschaltung aufheben') : ask('mute', 'Stummschalten'),
       !p.ban && ask('kick', 'Rauswerfen'),
-      p.ban ? lift('unban', 'Sperre aufheben') : ask('ban', 'Sperren')),
+      p.ban ? lift('unban', 'Sperre aufheben') : ask('ban', 'Sperren'),
+      (p.playerId || p.name) && h('button', { class: 'small', onclick: () => resetDialog(p, reload) }, 'Zurücksetzen')),
     note);
 }
 async function playersPage() {

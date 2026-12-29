@@ -22,6 +22,9 @@ export interface PanelPlayerSource {
   disconnect: (accountUid: string) => void;
   ledger: (uid: string) => EconomyLedgerDTO | undefined;
   putLedger: (uid: string, ledger: EconomyLedgerDTO) => void;
+  /** Sicherung des ganzen Weltstands vor dem Zurücksetzen. Wirft, wenn sie nicht klappt. */
+  resetBackup: (label: string, nowMs: number) => string;
+  resetVillage: (uid: string, nowMs: number) => void;
   /** Brief ins Postfach; dieselbe Kennung kommt nie zweimal an. */
   mail: (uid: string, mail: MailEntry) => void;
   codes: GiftCodeRegistry;
@@ -81,6 +84,27 @@ export function penalize(src: PanelPlayerSource, body: Record<string, unknown>, 
     src.moderation.set(action === 'ban' ? 'bans' : 'mutes', uid, minutes === null ? null : Number(minutes) * 60_000, reason, nowMs);
     if (action === 'ban') src.disconnect(accountUidOf(uid));
   } else return no('bad_action');
+  return { ok: true };
+}
+
+/** Dorf zurücksetzen: nur mit abgetippter Spieler-ID (ohne ID der Name) und nur, wenn die Sicherung davor geklappt hat. */
+export function resetVillage(src: PanelPlayerSource, body: Record<string, unknown>, nowMs: number): PanelResult {
+  const { uid } = body;
+  if (!known(src, uid)) return no('unknown_player');
+  const save = [...src.saves()].find((s) => s.uid === uid)!;
+  const id = playerIdOf(save.state);
+  const idKey = digits(id);
+  const name = src.settlement(uid)?.tribeName ?? save.tribeName ?? '';
+  const typed = typeof body.confirm === 'string' ? body.confirm.trim() : '';
+  const same = idKey ? digits(typed.toUpperCase()) === idKey : typed !== '' && typed === name.trim();
+  if (!same) return no('bad_confirm');
+  try {
+    src.resetBackup(`dorf-${id || uid}`, nowMs);
+  } catch (err) {
+    console.error('[PanelAPI] Reset backup failed:', (err as Error).message);
+    return no('backup_failed');
+  }
+  src.resetVillage(uid, nowMs);
   return { ok: true };
 }
 

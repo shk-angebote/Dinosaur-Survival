@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { GiftCodeRegistry, sanitizePendingGifts } from '../src/server/giftCodeRegistry.ts';
 import { KICK_MS, Moderation } from '../src/server/moderation.ts';
-import { announce, createCode, listCodes, penalize, searchPlayers, sendGift, sendGiftToAll, stopCode, type PanelPlayerSource } from '../src/server/panelPlayers.ts';
+import { announce, createCode, listCodes, penalize, resetVillage, searchPlayers, sendGift, sendGiftToAll, stopCode, type PanelPlayerSource } from '../src/server/panelPlayers.ts';
 import { GIFT_ITEMS } from '../src/shared/giftItems.ts';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
 
@@ -22,14 +22,16 @@ function world() {
   const kicked: string[] = [];
   const mails: [string, string][] = [];
   const said: string[] = [];
+  const reset: string[] = [];
   const src: PanelPlayerSource = {
+    resetBackup: (label) => (reset.push(label), label), resetVillage: (uid) => reset.push(uid),
     saves: () => saves,
     settlement: (uid) => (uid === 'u1' ? { tribeName: 'Falken', bonfireLevel: 7, power: 900 } : undefined),
     allianceTag: () => undefined, isOnline: (a) => a === 'u1', moderation: new Moderation(null), disconnect: (a) => kicked.push(a),
     ledger: (uid) => ledgers.get(uid), putLedger: (uid, l) => ledgers.set(uid, l),
     mail: (uid, m) => mails.push([uid, m.body]), codes: new GiftCodeRegistry(null), announce: (t) => said.push(t),
   };
-  return { src, ledgers, kicked, mails, said };
+  return { src, ledgers, kicked, mails, said, reset };
 }
 
 test('Suche: Name, Spieler-ID mit und ohne Striche, Kennung, leer = zuletzt aktive', () => {
@@ -54,6 +56,20 @@ test('Sperre gilt für beide Charaktere, läuft ab und lässt sich aufheben', ()
   penalize(src, { uid: 'u1', action: 'kick' }, T0);
   assert.equal(m.ban('u1', T0)?.until, T0 + KICK_MS);
   assert.equal(m.mute('u1', T0), null);
+});
+
+test('Dorf zurücksetzen: nur mit abgetippter ID, immer erst sichern, ohne Sicherung passiert nichts', () => {
+  const { src, reset } = world();
+  const run = (body: Record<string, unknown>) => { const r = resetVillage(src, body, T0); return r.ok ? 'ok' : r.code; };
+  assert.deepEqual([run({ uid: 'fremd', confirm: 'x' }), run({ uid: 'u1' }), run({ uid: 'u1', confirm: 'Falken' }), run({ uid: 'u1', confirm: 'GB-3333-4444' }), run({ uid: 'u2', confirm: '' })],
+    ['unknown_player', 'bad_confirm', 'bad_confirm', 'bad_confirm', 'bad_confirm']);
+  assert.deepEqual(reset, []);
+  assert.equal(run({ uid: 'u1', confirm: ' gb-1111-2222 ' }), 'ok');
+  assert.equal(run({ uid: 'u2', confirm: 'Bären' }), 'ok', 'ohne Spieler-ID zählt der Name');
+  assert.deepEqual(reset, ['dorf-GB-1111-2222', 'u1', 'dorf-u2', 'u2']);
+  src.resetBackup = () => { throw new Error('Platte voll'); };
+  assert.equal(run({ uid: 'u1', confirm: 'GB-1111-2222' }), 'backup_failed');
+  assert.equal(reset.length, 4);
 });
 
 test('Falsche Angaben werden abgelehnt', () => {

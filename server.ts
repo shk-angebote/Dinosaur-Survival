@@ -211,6 +211,8 @@ import { EconomyShadowTracker, createFileLogSink } from './src/server/economySha
 import { createClientReportSink, sanitizeClientReport } from './src/server/clientReports';
 import { createPanelApi, PANEL_API_DEFAULT_PORT, panelApiToken } from './src/server/panelApi.ts';
 import { BANNED_CODE, Moderation } from './src/server/moderation.ts';
+import { unseenReset, writeResetBackup } from './src/server/villageReset.ts';
+import { RESET_CODE, RESET_HEADER } from './src/shared/villageReset.ts';
 import { loadPatchNotes } from './src/server/patchnotes.ts';
 import { buildCalendar } from './src/shared/eventCalendar.ts';
 import { hourlyProduction } from './src/server/economyShadow.ts';
@@ -399,6 +401,18 @@ async function startServer() {
       const ban = account && moderation.ban(account.uid, Date.now());
       if (ban) res.status(403).json(bannedReply(ban));
       else next();
+    }, next);
+  });
+  // Von der Verwaltung zurückgesetzte Dörfer: Ein Gerät mit dem alten Stand darf nichts melden, sonst käme das alte Dorf zurück
+  const RESET_FREE = ['/world/migrate-guest', '/client/report', '/characters'];
+  app.use('/api/v1', (req, res, next) => {
+    if (!req.headers.authorization || !Object.keys(worldStore.resetMarks).length || RESET_FREE.includes(req.path)) return next();
+    void verifyBearerHeader(req.headers.authorization).then((identity) => {
+      const mark = identity && unseenReset(worldStore.resetMarks, identity.uid, req.header(RESET_HEADER));
+      if (!mark) return next();
+      // started: Auf einem anderen Gerät hat der Spieler schon neu angefangen, dann gilt dieses Dorf
+      const started = Boolean(worldStore.getPlayerSave(identity.uid) || worldStore.getEconomyLedger(identity.uid));
+      res.status(409).json({ ok: false, code: RESET_CODE, error: 'Dein Dorf wurde zurückgesetzt', mark, started });
     }, next);
   });
   const MUTED = { ok: false, code: 'muted', error: 'Du bist im Chat stummgeschaltet.' };
@@ -3047,24 +3061,13 @@ async function startServer() {
   });
 
   // 17e. Allianz verlassen (bei R5-Austritt rückt höchster Rang nach; bei 0 Mitgliedern Auflösung)
-  app.post('/api/v1/alliances/leave', async (req, res) => {
-    const identity = await verifyBearerHeader(req.headers.authorization);
-    if (!identity) {
-      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
-      return;
-    }
-    const current = worldStore.getAllianceByUid(identity.uid);
-    if (!current) {
-      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
-      return;
-    }
+  /** Austritt mit allem, was dazugehört (Trupps heim, Handel zurück, Führungswechsel). true = die Allianz ist damit aufgelöst. */
+  function leaveAlliance(current: AllianceDTO, uid: string, nowMs: number): boolean {
+    const leavingMember = current.members.find((m) => m.uid === uid);
+    const remaining = current.members.filter((m) => m.uid !== uid);
 
-    const nowMs = Date.now();
-    const leavingMember = current.members.find((m) => m.uid === identity.uid);
-    const remaining = current.members.filter((m) => m.uid !== identity.uid);
-
-    refundTradePosts(current, identity.uid);
-    releaseMemberSquads(current, identity.uid, nowMs);
+    refundTradePosts(current, uid);
+    releaseMemberSquads(current, uid, nowMs);
     if (remaining.length === 0) {
       const applicants = worldStore.joinRequests.open.filter((r) => r.allianceId === current.allianceId).map((r) => r.uid);
       worldStore.deleteAlliance(current.allianceId);
@@ -3075,8 +3078,7 @@ async function startServer() {
         worldStore.enrichVolcanoState(worldStore.volcanoState);
         broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
       }
-      res.json({ ok: true, dissolved: true, serverTimeMs: nowMs });
-      return;
+      return true;
     }
 
     let promotedName: string | null = null;
@@ -3093,7 +3095,7 @@ async function startServer() {
     const updated =
       worldStore.appendAllianceActivity(worldStore.upsertAlliance(current).allianceId, {
         category: 'member',
-        actorUid: identity.uid,
+        actorUid: uid,
         actorName: leavingMember?.tribeName || 'Mitglied',
         title: promotedName ? 'Austritt & Führungswechsel' : 'Mitglied ausgetreten',
         detail: leaveNotice,
@@ -3101,13 +3103,29 @@ async function startServer() {
       }) || worldStore.upsertAlliance(current);
     appendAllianceSystemNotice(updated.allianceId, leaveNotice, nowMs);
     publishAllianceUpdate(updated);
-    publishJoinRequests([identity.uid, ...allianceLeaderUids(updated.allianceId)]);
-    if (worldStore.volcanoState.holderUid === identity.uid) {
+    publishJoinRequests([uid, ...allianceLeaderUids(updated.allianceId)]);
+    if (worldStore.volcanoState.holderUid === uid) {
       worldStore.enrichVolcanoState(worldStore.volcanoState);
       broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
     }
 
-    res.json({ ok: true, dissolved: false, serverTimeMs: nowMs });
+    return false;
+  }
+
+  app.post('/api/v1/alliances/leave', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const current = worldStore.getAllianceByUid(identity.uid);
+    if (!current) {
+      res.status(404).json({ ok: false, error: 'Du bist in keiner Allianz.' });
+      return;
+    }
+
+    const nowMs = Date.now();
+    res.json({ ok: true, dissolved: leaveAlliance(current, identity.uid, nowMs), serverTimeMs: nowMs });
   });
 
   // 17f. Mitgliederrang ändern (5 Ränge: R5 Anführer, R4 Vize-Anführer, R3 Kriegsherr, R2 Jäger, R1 Rekrut)
@@ -6004,6 +6022,26 @@ export class ErrorOverlay extends HTMLElement {}
         mail: (uid, mail) => {
           mailboxes.deliverOnce(uid, mail);
           sendToUid(uid, { type: 'mailbox:new', payload: {} });
+        },
+        resetBackup: (label, nowMs) => writeResetBackup(WORLD.dataDir, label, worldStore.snapshotText(), nowMs),
+        resetVillage: (uid, nowMs) => {
+          const alliance = worldStore.getAllianceByUid(uid);
+          if (alliance && !leaveAlliance(alliance, uid, nowMs)) {
+            const rest = worldStore.alliances.get(alliance.allianceId);
+            if (rest?.constructionReturns) worldStore.upsertAlliance({ ...rest, constructionReturns: rest.constructionReturns.filter((r) => r.uid !== uid) });
+          }
+          const r = worldStore.resetVillage(uid, nowMs);
+          worldStore.flushSync();
+          for (const nodeId of r.releasedNodeIds) broadcast({ type: 'world:node_occupant', payload: { nodeId, occupant: null } });
+          for (const trade of r.cancelledTrades) broadcast({ type: 'world:trade', payload: trade });
+          for (const id of r.changedRallies) publishRally(worldStore.rallies.get(id)!);
+          if (r.volcanoChanged) worldStore.enrichVolcanoState(worldStore.volcanoState);
+          broadcast({ type: 'world:volcano', payload: worldStore.volcanoState });
+          broadcast({ type: 'world:nests', payload: Object.values(worldStore.nests) });
+          const caves = worldStore.cavesDTO(nowMs);
+          if (caves) broadcast({ type: 'world:caves', payload: caves });
+          broadcast({ type: 'world:settlement_removed', payload: { uid } });
+          for (const c of socketsOf(accountUidOf(uid))) c.close(4003, RESET_CODE);
         },
         codes: giftRegistry,
         announce: (text, nowMs) => publishServerEvent(text, 'announcement', nowMs),

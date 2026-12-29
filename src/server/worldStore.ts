@@ -40,6 +40,7 @@ import {
 import { loadRallies, putRally } from './rallyStore.ts';
 import type { RallyDTO } from '../shared/rallyEngine.ts';
 import { loadPvpAttacks } from './pvpAttacks.ts';
+import { loadResetMarks, newResetMark, type ResetMarks } from './villageReset.ts';
 import { changeEvent, emptyPlan, plannedCaves, plannedFireRain, plannedVolcano, sanitizeEventPlan, type EventClock, type EventPlan } from './eventPlan.ts';
 import type { PanelEvent, PanelEventKind } from '../shared/panelTypes.ts';
 import { loadWorldBoss, type WorldBossStore } from './worldBoss.ts';
@@ -157,6 +158,7 @@ interface PersistedWorldSnapshot {
   pvpAttacks?: PvpAttackDTO[];
   pvpScores?: unknown;
   eventPlan?: unknown;
+  resetMarks?: unknown;
   worldBoss?: unknown;
   volcanoState?: WorldVolcanoStateDTO;
   alliances?: AllianceDTO[];
@@ -279,6 +281,8 @@ export class PersistentWorldStore {
   pvpScores: PvpScores = emptyPvpScores(Date.now());
   /** Von der Verwaltung geänderte Event-Termine. */
   eventPlan: EventPlan = emptyPlan();
+  /** Von der Verwaltung zurückgesetzte Dörfer, siehe villageReset.ts. */
+  resetMarks: ResetMarks = {};
   worldBoss: WorldBossStore = { attacks: {} };
   readonly chatHistory: WorldChatMessageDTO[] = [];
   readonly playerSaves = new Map<string, PersistedPlayerSave>();
@@ -423,6 +427,7 @@ export class PersistentWorldStore {
       if (isCurrentResetSnapshot) this.characters = loadCharacterBook(parsed.characters);
       if (isCurrentResetSnapshot) this.pvpAttacks = loadPvpAttacks(parsed.pvpAttacks);
       if (isCurrentResetSnapshot) this.eventPlan = sanitizeEventPlan(parsed.eventPlan);
+      if (isCurrentResetSnapshot) this.resetMarks = loadResetMarks(parsed.resetMarks);
       if (isCurrentResetSnapshot) this.pvpScores = loadPvpScores(parsed.pvpScores, Date.now());
       if (isCurrentResetSnapshot) this.worldBoss = loadWorldBoss(parsed.worldBoss);
       if (Array.isArray(parsed.dynamicSpawns)) {
@@ -535,85 +540,95 @@ export class PersistentWorldStore {
     if (!this.dirty) return;
     this.dirty = false;
     try {
-      const savesObj: Record<string, PersistedPlayerSave> = {};
-      // Nur der Datei-Speicher (Notausstieg) braucht Obergrenzen. Der Datenbank-Speicher (saveSnapshot) hat keine.
-      const capped = !this.persistence.saveSnapshot;
-      // Begrenze gespeicherte Spielerstände auf die aktivsten Einträge (Grenze sichtbar melden)
-      const allSaves = Array.from(this.playerSaves.entries());
-      const sortedSaves = capped
-        ? allSaves.sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0)).slice(0, MAX_PERSISTED_PLAYER_SAVES)
-        : allSaves;
-      const droppedSaves = this.playerSaves.size - sortedSaves.length;
-      if (droppedSaves > 0 && Date.now() - this.lastCapWarningMs > CAP_WARNING_INTERVAL_MS) {
-        this.lastCapWarningMs = Date.now();
-        console.warn(
-          `[WorldStore] ACHTUNG: ${droppedSaves} Spielerstände werden NICHT gespeichert (Grenze ${MAX_PERSISTED_PLAYER_SAVES}). ` +
-            'Sie gehen beim nächsten Neustart verloren. Vor dem Live-Betrieb muss der Speicher auf eine Datenbank umgestellt werden.'
-        );
-      }
-      for (const [uid, save] of sortedSaves) {
-        savesObj[uid] = save;
-      }
-
-      const recentTrades = Array.from(this.trades.values())
-        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-        .slice(0, 200);
-
-      const allianceChatsObj: Record<string, AllianceChatMessageDTO[]> = {};
-      for (const [aid, list] of this.allianceChats.entries()) {
-        if (this.alliances.has(aid)) {
-          allianceChatsObj[aid] = list.slice(-100);
-        }
-      }
-
-      const ledgersObj: Record<string, EconomyLedgerDTO> = {};
-      const allLedgers = Array.from(this.economyLedgers.entries());
-      const sortedLedgers = capped
-        ? allLedgers.sort((a, b) => (b[1].atMs || 0) - (a[1].atMs || 0)).slice(0, MAX_PERSISTED_ECONOMY_LEDGERS)
-        : allLedgers;
-      for (const [uid, ledger] of sortedLedgers) ledgersObj[uid] = ledger;
-      if (this.economyLedgers.size > sortedLedgers.length && Date.now() - this.lastCapWarningMs > CAP_WARNING_INTERVAL_MS) {
-        this.lastCapWarningMs = Date.now();
-        console.warn(
-          `[WorldStore] ACHTUNG: ${this.economyLedgers.size - sortedLedgers.length} Wirtschaftsbücher werden NICHT gespeichert (Grenze ${MAX_PERSISTED_ECONOMY_LEDGERS}).`
-        );
-      }
-
-      const payload: PersistedWorldSnapshot = {
-        version: 4,
-        resetVersion: CLEAN_START_RESET_VERSION,
-        savedAt: Date.now(),
-        settlements: Array.from(this.settlements.values()),
-        chatHistory: this.chatHistory.slice(-100),
-        playerSaves: savesObj,
-        trades: recentTrades,
-        dynamicSpawns: Array.from(this.dynamicSpawns.values()),
-        dinoWorld: this.dinoWorld as unknown as Record<string, unknown>,
-        nodeWorld: this.nodeWorld as unknown as Record<string, unknown>,
-        fireRain: this.fireRain,
-        bossWorld: this.bossWorld,
-        nests: this.nests,
-        caves: this.caves,
-        rallies: Array.from(this.rallies.values()),
-        marketPosts: this.marketPosts,
-        joinRequests: this.joinRequests,
-        characters: serializeCharacterBook(this.characters),
-        pvpAttacks: Array.from(this.pvpAttacks.values()),
-        pvpScores: this.pvpScores,
-        eventPlan: this.eventPlan,
-        worldBoss: this.worldBoss,
-        volcanoState: this.volcanoState,
-        alliances: Array.from(this.alliances.values()),
-        allianceChats: allianceChatsObj,
-        allianceNodes: Array.from(this.allianceNodes.values()),
-        economyLedgers: ledgersObj,
-        avatars: Object.fromEntries(this.avatars),
-      };
+      const payload = this.buildSnapshot();
       if (this.persistence.saveSnapshot) this.persistence.saveSnapshot(payload as unknown as Record<string, unknown>);
       else this.persistence.save(JSON.stringify(payload));
     } catch (err) {
       console.error('[WorldStore] Speichern fehlgeschlagen:', err);
     }
+  }
+
+  /** Der ganze Weltstand, wie er gespeichert wird. */
+  snapshotText(): string {
+    return JSON.stringify(this.buildSnapshot());
+  }
+
+  private buildSnapshot(): PersistedWorldSnapshot {
+    const savesObj: Record<string, PersistedPlayerSave> = {};
+    // Nur der Datei-Speicher (Notausstieg) braucht Obergrenzen. Der Datenbank-Speicher (saveSnapshot) hat keine.
+    const capped = !this.persistence.saveSnapshot;
+    // Begrenze gespeicherte Spielerstände auf die aktivsten Einträge (Grenze sichtbar melden)
+    const allSaves = Array.from(this.playerSaves.entries());
+    const sortedSaves = capped
+      ? allSaves.sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0)).slice(0, MAX_PERSISTED_PLAYER_SAVES)
+      : allSaves;
+    const droppedSaves = this.playerSaves.size - sortedSaves.length;
+    if (droppedSaves > 0 && Date.now() - this.lastCapWarningMs > CAP_WARNING_INTERVAL_MS) {
+      this.lastCapWarningMs = Date.now();
+      console.warn(
+        `[WorldStore] ACHTUNG: ${droppedSaves} Spielerstände werden NICHT gespeichert (Grenze ${MAX_PERSISTED_PLAYER_SAVES}). ` +
+          'Sie gehen beim nächsten Neustart verloren. Vor dem Live-Betrieb muss der Speicher auf eine Datenbank umgestellt werden.'
+      );
+    }
+    for (const [uid, save] of sortedSaves) {
+      savesObj[uid] = save;
+    }
+
+    const recentTrades = Array.from(this.trades.values())
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+      .slice(0, 200);
+
+    const allianceChatsObj: Record<string, AllianceChatMessageDTO[]> = {};
+    for (const [aid, list] of this.allianceChats.entries()) {
+      if (this.alliances.has(aid)) {
+        allianceChatsObj[aid] = list.slice(-100);
+      }
+    }
+
+    const ledgersObj: Record<string, EconomyLedgerDTO> = {};
+    const allLedgers = Array.from(this.economyLedgers.entries());
+    const sortedLedgers = capped
+      ? allLedgers.sort((a, b) => (b[1].atMs || 0) - (a[1].atMs || 0)).slice(0, MAX_PERSISTED_ECONOMY_LEDGERS)
+      : allLedgers;
+    for (const [uid, ledger] of sortedLedgers) ledgersObj[uid] = ledger;
+    if (this.economyLedgers.size > sortedLedgers.length && Date.now() - this.lastCapWarningMs > CAP_WARNING_INTERVAL_MS) {
+      this.lastCapWarningMs = Date.now();
+      console.warn(
+        `[WorldStore] ACHTUNG: ${this.economyLedgers.size - sortedLedgers.length} Wirtschaftsbücher werden NICHT gespeichert (Grenze ${MAX_PERSISTED_ECONOMY_LEDGERS}).`
+      );
+    }
+
+    return {
+      version: 4,
+      resetVersion: CLEAN_START_RESET_VERSION,
+      savedAt: Date.now(),
+      settlements: Array.from(this.settlements.values()),
+      chatHistory: this.chatHistory.slice(-100),
+      playerSaves: savesObj,
+      trades: recentTrades,
+      dynamicSpawns: Array.from(this.dynamicSpawns.values()),
+      dinoWorld: this.dinoWorld as unknown as Record<string, unknown>,
+      nodeWorld: this.nodeWorld as unknown as Record<string, unknown>,
+      fireRain: this.fireRain,
+      bossWorld: this.bossWorld,
+      nests: this.nests,
+      caves: this.caves,
+      rallies: Array.from(this.rallies.values()),
+      marketPosts: this.marketPosts,
+      joinRequests: this.joinRequests,
+      characters: serializeCharacterBook(this.characters),
+      pvpAttacks: Array.from(this.pvpAttacks.values()),
+      pvpScores: this.pvpScores,
+      eventPlan: this.eventPlan,
+      resetMarks: this.resetMarks,
+      worldBoss: this.worldBoss,
+      volcanoState: this.volcanoState,
+      alliances: Array.from(this.alliances.values()),
+      allianceChats: allianceChatsObj,
+      allianceNodes: Array.from(this.allianceNodes.values()),
+      economyLedgers: ledgersObj,
+      avatars: Object.fromEntries(this.avatars),
+    };
   }
 
   /** Gibt die gespeicherte Fassung zurück: Nur dort steht der wirksame Feuerring, auch wenn er erloschen ist (0). */
@@ -1136,7 +1151,7 @@ export class PersistentWorldStore {
     }
     // Alles außer den Spielständen (groß, und fremde nennen keine anderen Spieler)
     const world = [
-      this.settlements, this.economyLedgers, this.avatars, this.alliances, this.allianceChats, this.allianceNodes, this.chatHistory, this.trades, this.marketPosts, this.joinRequests,
+      this.settlements, this.economyLedgers, this.avatars, this.alliances, this.allianceChats, this.allianceNodes, this.chatHistory, this.trades, this.marketPosts, this.joinRequests, this.resetMarks,
       this.rallies, this.pvpAttacks, this.worldBoss, this.volcanoState, this.nests, this.caves, this.dinoWorld, this.nodeWorld, this.bossWorld, this.fireRain,
       this.nodeOccupants, this.activeMarches, this.dynamicSpawns,
     ];
@@ -1657,6 +1672,7 @@ export class PersistentWorldStore {
       this.economyLedgers.delete(uid);
       this.avatars.delete(uid);
       this.characters.delete(uid);
+      delete this.resetMarks[uid];
       if (known) removed.push(uid);
       for (const [marchId, march] of this.activeMarches.entries()) if (march.uid === uid) this.activeMarches.delete(marchId);
       for (const [nodeId, occ] of this.nodeOccupants.entries()) {
@@ -1720,6 +1736,36 @@ export class PersistentWorldStore {
     if (removedAllianceIds.length) this.recomputeAllianceNodeOwnership(nowMs);
     this.schedulePersist();
     return { removed, releasedNodeIds, volcanoChanged, affectedAlliances, removedAllianceIds };
+  }
+
+  /**
+   * Setzt ein Dorf für die Verwaltung zurück: Es verschwindet mit allem, was dazugehört. Der Spieler fängt mit demselben Konto neu an.
+   * Der andere Charakter des Kontos bleibt. Aus der Allianz ist der Aufrufer vorher ausgetreten.
+   */
+  resetVillage(uid: string, nowMs: number): ReturnType<PersistentWorldStore['removePlayers']> & { changedRallies: string[]; cancelledTrades: WorldTradeDTO[] } {
+    // Fremde Rallyes: Vor dem Kampf fällt der Trupp raus, danach gibt es für ihn nichts mehr abzurechnen
+    const changedRallies: string[] = [];
+    for (const [id, r] of this.rallies) {
+      const mine = r.participants.filter((p) => p.playerId === uid);
+      if (r.leaderId === uid || !mine.length) continue;
+      this.rallies.set(id, r.battleResult
+        ? { ...r, participants: r.participants.map((p) => (p.playerId === uid ? { ...p, claimed: true } : p)) }
+        : { ...r, participants: r.participants.filter((p) => p.playerId !== uid), currentTroopCount: Math.max(0, r.currentTroopCount - mine.reduce((sum, p) => sum + p.totalTroops, 0)) });
+      changedRallies.push(id);
+    }
+    const cancelledTrades: WorldTradeDTO[] = [];
+    for (const [id, t] of this.trades) {
+      if (t.status !== 'pending' || (t.fromUid !== uid && t.toUid !== uid)) continue;
+      const closed: WorldTradeDTO = { ...t, status: 'cancelled', updatedAt: nowMs };
+      this.trades.set(id, closed);
+      cancelledTrades.push(closed);
+    }
+    const second = this.characters.get(uid);
+    const result = this.removePlayers(new Set([uid]));
+    if (second) this.characters.set(uid, second);
+    this.resetMarks[uid] = newResetMark();
+    this.schedulePersist();
+    return { ...result, changedRallies, cancelledTrades };
   }
 
   deleteAlliance(allianceId: string): void {

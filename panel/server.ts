@@ -80,6 +80,8 @@ const PROBLEM: Record<string, string> = {
   bad_time: 'Der Termin muss in der Zukunft liegen, höchstens 60 Tage voraus.',
   zone_closed: 'Zu diesem Zeitpunkt liegt das Gebiet noch im Nebel. Dort kann dann niemand hin.',
   too_many_changes: 'Für dieses Event sind schon zu viele Änderungen geplant.',
+  bad_confirm: 'Das stimmt nicht überein. Das Dorf wurde nicht zurückgesetzt.',
+  backup_failed: 'Die Sicherung davor hat nicht geklappt. Das Dorf wurde nicht zurückgesetzt.',
   unknown_player: 'Diesen Spieler gibt es auf dieser Welt nicht mehr.',
   bad_duration: 'Diese Dauer geht nicht.',
   bad_amount: 'Eine der Mengen ist zu groß oder ungültig.',
@@ -282,6 +284,20 @@ export function createPanel(deps: PanelDeps): { app: express.Express; setupCode:
     if (a.ok || a.code === 'unreachable') {
       const length = action === 'ban' || action === 'mute' ? (minutes == null ? ', ohne Ende' : `, ${minutesText(Number(minutes))}`) : '';
       log.add({ at: now(), who: res.locals.name, action: `${ACTION_NAME[action]}${length}${a.ok ? '' : ' (keine Antwort der Welt)'}`, target: `${who.name} (${who.playerId}) auf ${deps.worldNames[world]}`, note: reason, ip: ipOf(req) });
+    }
+    if (!a.ok) return refuse(res, a);
+    res.json({ ok: true });
+  }));
+  app.post('/api/players/reset', guarded(async (req, res) => {
+    const world = worldOf(req.body?.world, res);
+    if (world < 0) return;
+    const uid = str(req.body?.uid, 160);
+    const reason = str(req.body?.reason, 200).trim();
+    const who = await target(world, uid);
+    if (!who.ok) return refuse(res, who);
+    const a = await deps.ask(world, 'players/reset', { uid, confirm: str(req.body?.confirm, 80) });
+    if (a.ok || a.code === 'unreachable') {
+      log.add({ at: now(), who: res.locals.name, action: `Dorf zurückgesetzt${a.ok ? '' : ' (keine Antwort der Welt)'}`, target: `${who.name} (${who.playerId}) auf ${deps.worldNames[world]}`, note: reason, ip: ipOf(req) });
     }
     if (!a.ok) return refuse(res, a);
     res.json({ ok: true });

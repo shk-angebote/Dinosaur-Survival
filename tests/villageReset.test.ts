@@ -1,0 +1,94 @@
+/** Zurücksetzen eines Dorfs durch die Verwaltung: Was verschwindet, was bleibt, und dass alte Geräte abgewiesen werden. */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { RESET_BACKUP_DIR, loadResetMarks, unseenReset, writeResetBackup } from '../src/server/villageReset.ts';
+import { PersistentWorldStore } from '../src/server/worldStore.ts';
+import { CLEAN_START_RESET_VERSION } from '../src/shared/apiTypes.ts';
+import { addKnownReset, RESET_MARK } from '../src/shared/villageReset.ts';
+
+const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
+const ME = 'konto1';
+const troops = { slinger: 5, clubman: 0, dinorider: 0 };
+
+function open(raw: string | null = null) {
+  const io = { saved: '' };
+  const store = new PersistentWorldStore({ load: () => (raw ? { raw, source: 'main' } : null), save: (s: string) => { io.saved = s; }, snapshotNow: () => {} } as never);
+  return { store, io };
+}
+function settle(store: PersistentWorldStore, uid: string, tileX: number) {
+  store.setEconomyLedger(uid, { buildings: { bonfire: { level: 9, workers: 0 } }, resources: {} } as never);
+  store.upsertSettlement({ uid, tribeName: uid, bonfireLevel: 9, power: 100, tileX, tileY: 300, chunkKey: '1_1', updatedAt: T0, resetVersion: CLEAN_START_RESET_VERSION });
+  store.upsertPlayerSave({ uid, schemaVersion: 1, tribeName: uid, state: { resetVersion: CLEAN_START_RESET_VERSION }, updatedAt: T0 });
+}
+const has = (store: PersistentWorldStore, uid: string) => [store.settlements.has(uid), Boolean(store.getEconomyLedger(uid)), Boolean(store.getPlayerSave(uid))];
+
+test('Das Dorf ist weg, der zweite Charakter und die anderen Spieler bleiben', () => {
+  const { store } = open();
+  for (const [uid, x] of [[ME, 200], [`${ME}_c2`, 240], ['x', 280]] as const) settle(store, uid, x);
+  store.characters.set(ME, [{ slot: 2, createdAt: T0 }]);
+  store.resetVillage(ME, T0);
+  assert.deepEqual([has(store, ME), has(store, `${ME}_c2`), has(store, 'x')], [[false, false, false], [true, true, true], [true, true, true]]);
+  assert.equal(store.characters.get(ME)?.length, 1, 'Charakter 2 ist weiter angelegt');
+  assert.match(store.resetMarks[ME], RESET_MARK);
+  // Umgekehrt: Charakter 2 zurücksetzen lässt Charakter 1 und den Platz in Ruhe
+  settle(store, ME, 200);
+  store.resetVillage(`${ME}_c2`, T0);
+  assert.deepEqual([has(store, ME)[0], has(store, `${ME}_c2`)[0], store.characters.get(ME)?.length], [true, false, 1]);
+});
+
+test('Rallyes und Handel der anderen laufen ohne den Spieler weiter', () => {
+  const { store } = open();
+  settle(store, ME, 200);
+  const p = (playerId: string) => ({ playerId, troops, totalTroops: 5, reserved: true });
+  store.rallies.set('eigene', { rallyId: 'eigene', leaderId: ME, participants: [p(ME)], currentTroopCount: 5 } as never);
+  store.rallies.set('sammelt', { rallyId: 'sammelt', leaderId: 'x', participants: [p('x'), p(ME)], currentTroopCount: 10, battleResult: null } as never);
+  store.rallies.set('gekämpft', { rallyId: 'gekämpft', leaderId: 'x', participants: [p('x'), p(ME)], currentTroopCount: 10, battleResult: {} } as never);
+  store.trades.set('offen', { tradeId: 'offen', fromUid: 'x', toUid: ME, status: 'pending', updatedAt: 1 } as never);
+  store.trades.set('fertig', { tradeId: 'fertig', fromUid: 'x', toUid: ME, status: 'completed', updatedAt: 1 } as never);
+  const r = store.resetVillage(ME, T0);
+  assert.equal(store.rallies.has('eigene'), false);
+  assert.deepEqual([store.rallies.get('sammelt')!.participants.map((x) => x.playerId), store.rallies.get('sammelt')!.currentTroopCount], [['x'], 5]);
+  assert.deepEqual(store.rallies.get('gekämpft')!.participants.map((x) => Boolean(x.claimed)), [false, true], 'keine Heimkehr ins neue Dorf');
+  assert.deepEqual([r.changedRallies, r.cancelledTrades.map((t) => t.tradeId)], [['sammelt', 'gekämpft'], ['offen']]);
+  assert.deepEqual([store.trades.get('offen')?.status, store.trades.get('fertig')?.status], ['cancelled', 'completed']);
+});
+
+test('Die Kennung übersteht einen Neustart und wandert mit ins Google-Konto', () => {
+  const { store, io } = open();
+  settle(store, 'guest_a', 200);
+  store.resetVillage('guest_a', T0);
+  const mark = store.resetMarks.guest_a;
+  store.flushSync();
+  const again = open(io.saved).store;
+  assert.equal(again.resetMarks.guest_a, mark);
+  again.migrateGuestToVerifiedUid('guest_a', 'google1');
+  assert.deepEqual(again.resetMarks, { google1: mark });
+});
+
+test('Abgewiesen wird nur, wer das Dorf hatte und die Kennung nicht nennt', () => {
+  const [a, b] = ['a'.repeat(24), 'b'.repeat(24)];
+  const marks = loadResetMarks({ u1: a, u2: 'kaputt', u3: 5 });
+  assert.deepEqual(marks, { u1: a });
+  assert.deepEqual([unseenReset(marks, 'u1', undefined), unseenReset(marks, 'u1', b), unseenReset(marks, 'u1', `${b},${a}`), unseenReset(marks, 'x', undefined), unseenReset(marks, 'constructor', undefined)], [a, a, null, null, null]);
+  assert.equal(addKnownReset(addKnownReset(`müll,${a}`, b), a), `${b},${a}`);
+  let list = '';
+  for (let i = 0; i < 30; i++) list = addKnownReset(list, i.toString(16).padStart(24, '0'));
+  assert.equal(list.split(',').length, 10);
+});
+
+test('Sicherung: eigene Datei mit der ganzen Welt, aus ihr lässt sich das Dorf wieder laden', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reset-'));
+  const { store } = open();
+  settle(store, ME, 200);
+  const name = writeResetBackup(dir, 'dorf-GB-11/../22', store.snapshotText(), T0);
+  assert.equal(name, '2027-01-10T12-00-00-000Z-dorf-GB-1122.json');
+  store.resetVillage(ME, T0);
+  const text = fs.readFileSync(path.join(dir, RESET_BACKUP_DIR, name), 'utf8');
+  const old = open(text).store;
+  assert.deepEqual([old.settlements.get(ME)?.bonfireLevel, Boolean(old.getPlayerSave(ME)), JSON.parse(text).economyLedgers[ME].buildings.bonfire.level], [9, true, 9]);
+  assert.throws(() => writeResetBackup(dir, 'dorf-GB-11/../22', store.snapshotText(), T0), 'überschreibt nie eine Sicherung');
+  assert.throws(() => writeResetBackup(dir, 'leer', '', T0));
+});

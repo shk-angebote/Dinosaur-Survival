@@ -3,6 +3,7 @@
  * Countdowns rechnet jeder Browser aus den Zeitstempeln der Rally. Die Rückkehr bucht der Server von allein.
  */
 
+import { resetHeaders } from './gameApiClient';
 import { gameNow } from '../game/gameClock';
 import { isFortress } from '../shared/rallyPower';
 import { clampInt, sanitizeId, sanitizeTribeName } from './firebaseClient';
@@ -224,6 +225,7 @@ async function apiJson<T>(
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (opts.token) {
     headers.Authorization = `Bearer ${opts.token}`;
+    Object.assign(headers, resetHeaders());
   }
   const resp = await fetch(path, {
     method: opts.method || 'GET',

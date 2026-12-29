@@ -67,6 +67,7 @@ import {
   subscribeAuth,
 } from './services/firebaseClient';
 import { decideSaveSync } from './shared/saveSync';
+import { addKnownReset, KNOWN_RESETS_KEY } from './shared/villageReset';
 import { isLinkLost, type ServerLink } from './shared/serverLink';
 import { diagStep, diagTrail, flushReports, queueReport } from './services/clientDiag';
 import { SIGN_IN_PROBLEM_TEXT, isHomeScreenApp, isNativeApp, signInProblem } from './shared/signInProblem';
@@ -150,7 +151,10 @@ import {
   postVolcanoLordSkin,
   ApiRateLimitError,
   setBanHandler,
+  setResetHandler,
+  VillageResetError,
   type BanInfo,
+  type ResetInfo,
   type SocketDebugEvent,
 } from './services/gameApiClient';
 import {
@@ -350,7 +354,7 @@ const VILLAGE_KEYS = [
 ];
 /** So oft wird der Umzug des Gast-Dorfs versucht, bevor es ohne ihn weitergeht. */
 const GUEST_MOVE_TRIES = 3;
-type SaveSyncResult = 'ready' | 'replaced' | 'wait' | 'failed' | 'foreign' | 'elsewhere' | 'banned';
+type SaveSyncResult = 'ready' | 'replaced' | 'wait' | 'failed' | 'foreign' | 'elsewhere' | 'banned' | 'reset';
 
 const readKey = (key: string): string | null => {
   try {
@@ -454,9 +458,10 @@ class DinoMultiplayerBridge {
   /** Der nächste Abgleich übernimmt das Dorf: Es gilt das Buch des Servers, nicht der Stand dieser Seite. */
   private takeOver = true;
   /** Für dieses Konto wird nichts gespeichert und nichts gemeldet, bis der Spieler sich entscheidet. */
-  private stopped: { reason: 'foreign' | 'elsewhere' | 'banned'; uid: string } | null = null;
+  private stopped: { reason: 'foreign' | 'elsewhere' | 'banned' | 'reset'; uid: string } | null = null;
   /** Ende und Grund der Sperre für den Sperrbildschirm. */
   banInfo: BanInfo | null = null;
+  private resetInfo: ResetInfo | null = null;
   /** „Hier weiterspielen“: Der Server-Stand gilt auf jeden Fall. */
   private preferServer = false;
   private guestMove: { uid: string; tries: number; done: boolean } | null = null;
@@ -926,6 +931,7 @@ class DinoMultiplayerBridge {
       this.banInfo = ban;
       this.stopFor('banned');
     });
+    setResetHandler((info) => this.noticeVillageReset(info));
     this.bootstrapPromise = this.bootstrapServerState();
 
     // 2. Firebase Authentication abonnieren (Google-Konto, nur zur Anmeldung)
@@ -1427,7 +1433,7 @@ class DinoMultiplayerBridge {
   }
 
   /** Nichts mehr speichern oder melden, bis der Spieler sich entscheidet. */
-  private stopFor(reason: 'foreign' | 'elsewhere' | 'banned'): void {
+  private stopFor(reason: 'foreign' | 'elsewhere' | 'banned' | 'reset'): void {
     this.stopped = { reason, uid: this.getSession().uid };
     this.saveSyncedUid = null;
     if (this.saveTimer !== null) {
@@ -1452,6 +1458,47 @@ class DinoMultiplayerBridge {
     this.preferServer = true;
     this.setEconomyLink('connecting', this.economyManaged);
     void this.requestEconomySync();
+  }
+
+  /** Der Server weist den alten Stand dieses Geräts ab. Gibt es das neue Dorf schon, holt es eine frisch geöffnete Seite. Eine Seite, die nur noch offen war, nimmt es dem anderen Gerät nicht weg. */
+  private noticeVillageReset(info: ResetInfo): void {
+    if ((readKey(KNOWN_RESETS_KEY) ?? '').split(',').includes(info.mark)) return; // Antwort auf eine ältere Anfrage
+    this.resetInfo = info;
+    if (!info.started) {
+      this.stopFor('reset');
+      return;
+    }
+    const wasOpen = this.stopped !== null || this.saveSyncedUid !== null;
+    this.forgetOldVillage(info.mark);
+    if (wasOpen) this.stopFor('elsewhere');
+    else this.playHere();
+  }
+
+  /** Erst mit der Kennung nimmt der Server wieder etwas von diesem Gerät an. */
+  private forgetOldVillage(mark: string): void {
+    for (const key of ['glut_basalt_offer_purchases_v1', 'glut_basalt_redeemed_gift_codes_v1']) writeKey(key, null);
+    writeKey(KNOWN_RESETS_KEY, addKnownReset(readKey(KNOWN_RESETS_KEY), mark));
+    this.resetInfo = null;
+  }
+
+  /**
+   * „Neues Dorf beginnen“ nach dem Zurücksetzen. Fragt vorher noch einmal nach: Hat der Spieler inzwischen auf einem anderen Gerät
+   * angefangen, würde ein zweiter Neuanfang dieses Dorf löschen. 'fresh' = jetzt neu anfangen, 'moved' = das neue Dorf wird geholt.
+   */
+  async acceptVillageReset(): Promise<'fresh' | 'moved' | 'offline'> {
+    try {
+      const token = await this.getActiveBearerToken();
+      if (!token) return 'offline';
+      await fetchServerPlayerSave(token);
+    } catch (err) {
+      if (!(err instanceof VillageResetError)) return 'offline';
+    }
+    if (!this.resetInfo) {
+      this.playHere();
+      return 'moved';
+    }
+    this.forgetOldVillage(this.resetInfo.mark);
+    return 'fresh';
   }
 
   /** Der Spieler hat das Dorf betreten: Erst jetzt gehört es auf die Karte. */
@@ -1516,6 +1563,8 @@ class DinoMultiplayerBridge {
       this.markSaveSynced(uid);
       return 'ready';
     } catch {
+      // Der Server hat gerade gesperrt oder zurückgesetzt
+      if (this.stopped?.uid === uid) return this.stopped.reason;
       if (getActiveSlot() === 2 && !(await this.hasSecondCharacter())) {
         switchToSlot(1);
         return 'wait';
@@ -1738,6 +1787,7 @@ class DinoMultiplayerBridge {
     meta?: { bonfireLevel?: number; power?: number; tileX?: number; tileY?: number }
   ): void {
     const newOwner = this.stopped?.reason === 'foreign';
+    const wasLocked = newOwner || this.stopped?.reason === 'reset';
     this.pendingServerReset = true;
     if (this.saveTimer !== null) {
       window.clearTimeout(this.saveTimer);
@@ -1785,7 +1835,7 @@ class DinoMultiplayerBridge {
     this.emitWorld();
 
     this.markSaveSynced(myUid);
-    if (newOwner) this.setEconomyLink('connecting', this.economyManaged);
+    if (wasLocked) this.setEconomyLink('connecting', this.economyManaged);
     void this.requestEconomySync();
   }
 
@@ -2337,7 +2387,7 @@ class DinoMultiplayerBridge {
       }
       // Erst muss feststehen, welcher Spielstand gilt: ein leerer Browser-Stand würde sonst als Ausgabe gebucht
       const synced = await this.ensureSaveSynced();
-      if (synced === 'wait' || synced === 'foreign' || synced === 'elsewhere' || synced === 'banned') return;
+      if (synced === 'wait' || synced === 'foreign' || synced === 'elsewhere' || synced === 'banned' || synced === 'reset') return;
       if (synced === 'failed') {
         this.noteEconomyFailure();
         return;

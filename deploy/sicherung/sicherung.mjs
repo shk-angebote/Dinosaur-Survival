@@ -71,7 +71,7 @@ export function packen({ welten, ziel, now = Date.now(), pause = 500 }) {
       const nach = path.join(arbeit, name);
       mkdirSync(nach);
       info.welten[name] = weltKopieren(ordner, nach, pause);
-      for (const teil of ['mail', 'gift-codes.json']) if (existsSync(path.join(ordner, teil))) cpSync(path.join(ordner, teil), path.join(nach, teil), { recursive: true });
+      for (const teil of ['mail', 'gift-codes.json', 'moderation.json', 'reset-sicherungen']) if (existsSync(path.join(ordner, teil))) cpSync(path.join(ordner, teil), path.join(nach, teil), { recursive: true });
     }
     for (const f of alleDateien(arbeit)) info.dateien[f] = summe(path.join(arbeit, f));
     writeFileSync(path.join(arbeit, 'inhalt.json'), JSON.stringify(info, null, 1));

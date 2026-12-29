@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import { announce, createCode, listCodes, penalize, searchPlayers, sendGift, sendGiftToAll, stopCode, type PanelPlayerSource, type PanelResult } from './panelPlayers.ts';
+import { announce, createCode, listCodes, penalize, resetVillage, searchPlayers, sendGift, sendGiftToAll, stopCode, type PanelPlayerSource, type PanelResult } from './panelPlayers.ts';
 import { BACKUP_NAME } from './worldPersistence.ts';
 import { EVENT_KINDS } from './eventPlan.ts';
 import type { PanelEvent, PanelEventKind, PanelOverviewDTO, PanelReport } from '../shared/panelTypes.ts';
@@ -152,6 +152,7 @@ export function createPanelApi(token: string, source: PanelWorldSource, players:
       res.status(result.ok ? 200 : 400).json(result);
     });
   post('/panel/v1/players/action', penalize);
+  post('/panel/v1/players/reset', resetVillage);
   post('/panel/v1/gift', sendGift);
   post('/panel/v1/gift-all', sendGiftToAll);
   app.get('/panel/v1/codes', (_req, res) => void res.json({ ok: true, codes: listCodes(players, now()) }));

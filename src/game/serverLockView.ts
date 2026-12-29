@@ -1,7 +1,7 @@
 /** Was der Sperrbildschirm zeigt. Übersetzt wird beim Anzeigen (uiTextServer.ts, uiTextAccount.ts). */
 import type { ServerLink } from '../shared/serverLink.ts';
 
-export type LockAction = 'retry' | 'signIn' | 'newVillage' | 'playHere';
+export type LockAction = 'retry' | 'signIn' | 'newVillage' | 'playHere' | 'startOver';
 export interface LockView {
   title: string;
   text: string;
@@ -35,6 +35,14 @@ export function serverLockView(link: ServerLink, offlineAllowed = false): LockVi
       title: 'Du kannst gerade nicht spielen',
       text: 'Die Spielleitung hat dein Konto gesperrt. Dein Dorf bleibt erhalten.',
       buttons: [{ action: 'playHere', label: 'Erneut versuchen' }],
+      poll: false,
+    };
+  }
+  if (link === 'reset') {
+    return {
+      title: 'Dein Dorf wurde zurückgesetzt',
+      text: 'Die Spielleitung hat dein Dorf zurückgesetzt. Du behältst dein Konto und beginnst mit einem neuen Dorf.',
+      buttons: [{ action: 'startOver', label: 'Neues Dorf beginnen' }],
       poll: false,
     };
   }

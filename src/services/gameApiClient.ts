@@ -1,4 +1,5 @@
 import type { ClientReport } from '../shared/clientReport';
+import { KNOWN_RESETS_KEY, RESET_CODE, RESET_HEADER, RESET_MARK } from '../shared/villageReset.ts';
 import { getActiveSlot } from './characterSlot';
 import type { WorldZonesDTO } from '../shared/worldZones';
 import type { PvpOverviewDTO, WorldBossViewDTO } from '../shared/apiTypes.ts';
@@ -106,6 +107,32 @@ function noticeBan(status: number, data: unknown): void {
   if (status === 403 && d?.code === 'banned') onBanned({ until: typeof d.until === 'number' ? d.until : null, reason: String(d.reason ?? '') });
 }
 
+/** Die Spielleitung hat dieses Dorf zurückgesetzt, und das Gerät weiß es noch nicht. started = woanders läuft schon das neue Dorf. */
+export interface ResetInfo { mark: string; started: boolean }
+let onReset: (info: ResetInfo) => void = () => {};
+export function setResetHandler(handler: (info: ResetInfo) => void): void {
+  onReset = handler;
+}
+/** true = der Server hat das Gerät deshalb abgewiesen, die Antwort enthält keine Daten. */
+function noticeReset(status: number, data: unknown): boolean {
+  const d = data as { code?: unknown; mark?: unknown; started?: unknown } | null;
+  if (status !== 409 || d?.code !== RESET_CODE || typeof d.mark !== 'string' || !RESET_MARK.test(d.mark)) return false;
+  onReset({ mark: d.mark, started: d.started === true });
+  return true;
+}
+/** Kopf für jede angemeldete Anfrage: welche Neuanfänge dieses Gerät kennt. */
+export function resetHeaders(): Record<string, string> {
+  try {
+    const known = localStorage.getItem(KNOWN_RESETS_KEY);
+    return known ? { [RESET_HEADER]: known } : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Das Dorf wurde zurückgesetzt. Als Fehler, damit niemand in der Absage nach Spieldaten sucht. */
+export class VillageResetError extends Error {}
+
 export class ApiRateLimitError extends Error {
   retryAfterSec: number;
   constructor(retryAfterSec: number) {
@@ -126,6 +153,7 @@ async function fetchJson<T>(url: string, init?: RequestInit, bearerToken?: strin
     };
     if (bearerToken) {
       headers.Authorization = `Bearer ${bearerToken}`;
+      Object.assign(headers, resetHeaders());
     }
     const res = await fetch(targetUrl, {
       ...init,
@@ -138,6 +166,7 @@ async function fetchJson<T>(url: string, init?: RequestInit, bearerToken?: strin
     }
     const data = (await res.json()) as T;
     noticeBan(res.status, data);
+    if (noticeReset(res.status, data)) throw new VillageResetError(RESET_CODE);
     if (res.status === 429) {
       const retry = Number((data as { retryAfterSec?: unknown } | null)?.retryAfterSec);
       throw new ApiRateLimitError(Number.isFinite(retry) && retry > 0 ? Math.ceil(retry) : 30);
@@ -166,6 +195,7 @@ async function fetchStructuredJson<T extends ApiStructuredResult>(
     };
     if (bearerToken) {
       headers.Authorization = `Bearer ${bearerToken}`;
+      Object.assign(headers, resetHeaders());
     }
     const res = await fetch(targetUrl, {
       ...init,
@@ -194,6 +224,7 @@ async function fetchStructuredJson<T extends ApiStructuredResult>(
       } as T;
     }
     noticeBan(res.status, data);
+    noticeReset(res.status, data);
     if (!res.ok && !data.error) {
       return {
         ...data,

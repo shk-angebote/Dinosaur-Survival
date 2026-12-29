@@ -18,7 +18,7 @@ test('Geräteweite Einstellungen bleiben gemeinsam (Sprache, Gast-Kennung, Platz
 test('Jede Speicherstelle der Liste kommt im Code wirklich vor (kein Tippfehler)', () => {
   const files = ['src/game/gameRuntime.js', 'src/multiplayerBridge.ts', 'src/shared/mailboxStore.ts', 'src/services/mailboxSync.ts',
     'src/shared/offersCatalog.ts', 'src/shared/giftCodeStore.ts', 'src/services/localAllianceStore.ts', 'src/services/rallyService.ts',
-    'src/components/WorldPlayerTargetModal.tsx'];
+    'src/components/WorldPlayerTargetModal.tsx', 'src/shared/villageReset.ts'];
   const all = files.map((f) => readFileSync(f, 'utf8')).join('\n');
   for (const k of PER_CHARACTER_KEYS) assert.ok(all.includes(`'${k}'`), `Speicherstelle nicht gefunden: ${k}`);
 });

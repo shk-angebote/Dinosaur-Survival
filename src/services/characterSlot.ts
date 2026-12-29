@@ -50,6 +50,7 @@ export const PER_CHARACTER_KEYS: ReadonlySet<string> = new Set([
   'glut_basalt_offer_purchases_v1',
   'glut_basalt_redeemed_gift_codes_v1',
   'glut_basalt_world_bookmarks_v1',
+  'glut_basalt_known_resets_v1',
 ]);
 
 export function slotStorageKey(key: string, slot: CharacterSlot, worldId: string = DEFAULT_WORLD_ID): string {
