@@ -10,6 +10,13 @@
 export const MAX_LEVEL = 25;
 export const FREE_FINISH_SEC = 30;
 
+/** Der Stall hat nur 5 Stufen. Jede braucht eine eigene Signalfeuer-Stufe und kostet so viel wie ein normales Gebäude dieser Stufe. */
+export const STABLE_BONFIRE: readonly number[] = [15, 17, 19, 21, 23];
+export const maxLevelOf = (buildingId: string): number => (buildingId === 'stable' ? STABLE_BONFIRE.length : MAX_LEVEL);
+/** Vergleichsstufe für Kosten und Bauzeit. */
+const costLevel = (buildingId: string, level: number): number =>
+  buildingId === 'stable' ? STABLE_BONFIRE[Math.max(0, Math.min(STABLE_BONFIRE.length, level) - 1)] : level;
+
 /** Zweiter Bauslot auf Zeit: Preis und Dauer. Server, Browser und Fenster lesen beides hier. */
 export const SECOND_BUILD_QUEUE_SAPPHIRE_COST = 1500;
 export const SECOND_BUILD_QUEUE_DURATION_MS = 72 * 60 * 60 * 1000;
@@ -159,10 +166,16 @@ export const BUILDING_RULES: Record<string, BuildingRule> = {
     baseCost: { meat: 16, wood: 40, stone: 36, fur: 14 },
     unlockReq: [{ buildingId: 'bonfire', minLevel: 3 }],
   },
+  stable: {
+    hasWorkers: false,
+    timeMult: 0.5,
+    baseCost: { meat: 30, wood: 48, stone: 30, fur: 24 },
+  },
 };
 
 /** Baukosten für den Ausbau auf die Zielstufe. Das erste Signalfeuer ist kostenlos. */
-export function calcBuildingCost(buildingId: string, targetLevel: number): Record<string, number> {
+export function calcBuildingCost(buildingId: string, level: number): Record<string, number> {
+  const targetLevel = costLevel(buildingId, level);
   if (buildingId === 'bonfire' && targetLevel === 1) {
     return {};
   }
@@ -203,7 +216,7 @@ export function calcBuildingCost(buildingId: string, targetLevel: number): Recor
 /** Bauzeit in Sekunden. vipBuildSpeedPct ist die Beschleunigung in Prozent (20 = 20 % schneller). */
 export function calcBuildingDuration(buildingId: string, targetLevel: number, vipBuildSpeedPct = 0): number {
   const def = BUILDING_RULES[buildingId];
-  const base = BASE_BUILD_SECONDS[Math.min(MAX_LEVEL, Math.max(1, targetLevel))] || 60;
+  const base = BASE_BUILD_SECONDS[Math.min(MAX_LEVEL, Math.max(1, costLevel(buildingId, targetLevel)))] || 60;
   const vipBuildMult = 1 + (Number(vipBuildSpeedPct) || 0) / 100;
   return Math.max(5, Math.round((base * (def.timeMult || 1)) / vipBuildMult));
 }

@@ -17,6 +17,7 @@ const FUNCTIONS: Record<string, BuildingAction> = {
   marketplace: { view: 'market', label: 'Ausdauer', icon: 'meat' },
   warehouse: { view: 'vault', label: 'Tresor', icon: 'bag' },
   barricade: { view: 'defense', label: 'Schutz', icon: 'shield' },
+  stable: { view: 'companions', label: 'Begleiter', icon: 'paw' },
 };
 
 export function buildingActions(b: {

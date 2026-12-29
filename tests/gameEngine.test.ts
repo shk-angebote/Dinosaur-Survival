@@ -28,7 +28,7 @@ test('Kartenbereich (Chunk): gleiche Kachel ergibt gleichen Schlüssel, Nachbarb
 
 test('Baukosten: unbekanntes Gebäude kostet nichts, Kosten steigen mit der Stufe', () => {
   assert.deepEqual(getBuildingUpgradeCost('gibt-es-nicht', 5), { meat: 0, wood: 0, stone: 0, fur: 0 });
-  for (const id of Object.keys(BUILDING_CONFIGS)) {
+  for (const id of Object.keys(BUILDING_CONFIGS).filter((x) => x !== 'stable')) { // der Stall endet bei Stufe 5
     const l1 = getBuildingUpgradeCost(id, 1);
     const l5 = getBuildingUpgradeCost(id, 5);
     const l20 = getBuildingUpgradeCost(id, 20);

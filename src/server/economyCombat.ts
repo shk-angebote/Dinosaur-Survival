@@ -55,7 +55,9 @@ export function evaluateHuntSquad(
   ledger: EconomyLedgerDTO,
   heroIdsRaw: unknown,
   troopsRaw: unknown,
-  species: { id: string; counterRole: string } | null
+  species: { id: string; counterRole: string } | null,
+  /** Zuschlag des Begleiters in Prozent. */
+  companionPct = 0
 ): SquadCheck {
   if (!ledger.heroes || !ledger.troops) return { ok: false, code: 'no_ledger_data', error: 'Helden/Truppen sind noch nicht abgeglichen.' };
   const ids = Array.isArray(heroIdsRaw) ? heroIdsRaw.filter((x): x is string => typeof x === 'string') : [];
@@ -75,7 +77,7 @@ export function evaluateHuntSquad(
     if (n < 0 || n > home[t]) return { ok: false, code: 'invalid_troops', error: 'Mehr Soldaten als im Dorf.' };
     troops[t] = n;
   }
-  const power = huntSquadPower(ids, troops, species, ledger.heroes, ledger.gear, troopBonusPct(ledger), ledger.inputs?.completedTechs, ledger.troops.tiers);
+  const power = huntSquadPower(ids, troops, species, ledger.heroes, ledger.gear, troopBonusPct(ledger) + companionPct, ledger.inputs?.completedTechs, ledger.troops.tiers);
   return { ok: true, heroIds: ids, troops, power };
 }
 

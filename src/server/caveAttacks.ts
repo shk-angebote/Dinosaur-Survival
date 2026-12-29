@@ -78,7 +78,7 @@ export function startCaveAttack(
   if (!goal.ok) return goal;
   const { cave, own } = goal;
   const ledger = cc.ledger(attackerUid)!;
-  const picked = pickSquad(cc, attackerUid, ledger, req);
+  const picked = pickSquad(cc, attackerUid, ledger, { heroIds: req.heroIds, troops: req.troops }, nowMs);
   if (!picked.ok) return picked;
   if (own) {
     const free = Math.max(0, cave.garrisonCapacity - soldiers(cave.garrisonTroops));

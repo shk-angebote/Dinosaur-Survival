@@ -144,6 +144,8 @@ import { joinAcceptedMail, joinRejectedMail } from './src/server/allianceMails.t
 import { REQUIREMENTS_ERROR, dropPlayerRequests, isOpen, joinViewFor, pruneJoinRequests, rejectJoinRequest, sendJoinRequest, withdrawJoinRequest } from './src/server/joinRequests.ts';
 import { JOIN_RULES, sanitizeMinBonfire, sanitizeMinPower, unmetRequirements } from './src/shared/joinRules.ts';
 import { ledgerVillage, reportedVillage } from './src/server/villageValues.ts';
+import { COMPANION_ITEM_NAMES, dodoSupply, type CompanionItem } from './src/shared/companionRules.ts';
+import { spendSkill, stableSupply, awayCompanions } from './src/server/economyCompanions.ts';
 import { bookVolcanoLoot, evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { takeHold, volcanoSide } from './src/shared/volcanoControl.ts';
 import { applyGarrisonLosses, garrisonContributions, garrisonTroopsOf, mergeContribution, type VolcanoContribution } from './src/shared/volcanoGarrison.ts';
@@ -1128,7 +1130,7 @@ async function startServer() {
         );
       }
       // Sagt dem Shop-Fenster, ob Kaufen (ohne Bezahlung, nur Testbetrieb) erlaubt ist
-      res.json({ ...result.response, rallies: boundRallies(worldStore.rallies.values(), identity.uid), shopEnabled: testShopAllowed() });
+      res.json({ ...result.response, rallies: boundRallies(worldStore.rallies.values(), identity.uid), companionsAway: [...awayCompanions(result.ledger, troopReservation(identity.uid))], shopEnabled: testShopAllowed() });
     } catch (err) {
       console.error('[economy/sync] Fehler:', err);
       res.status(500).json({ ok: false, error: 'Wirtschafts-Abgleich fehlgeschlagen.' });
@@ -1147,7 +1149,7 @@ async function startServer() {
         res.status(409).json({ ok: false, code: 'disabled', error: 'Server-Befehle sind abgeschaltet.' });
         return;
       }
-      const body = (req.body || {}) as { type?: unknown; tier?: unknown; buildingId?: unknown; itemId?: unknown; count?: unknown; points?: unknown; techId?: unknown; code?: unknown; targetId?: unknown; expeditionId?: unknown; squadPower?: unknown; heroes?: unknown; banner?: unknown; heroId?: unknown; smallAmethyst?: unknown; largeAmethyst?: unknown; itemIds?: unknown; slot?: unknown; branch?: unknown; idx?: unknown; generalShards?: unknown; injured?: unknown; revive?: unknown; paymentId?: unknown; troopType?: unknown; fromTier?: unknown; heroResearchPct?: unknown; vipBuildSpeedPct?: unknown; freeFinishSec?: unknown; speciesId?: unknown; dinoLevel?: unknown; huntTroops?: unknown; depth?: unknown };
+      const body = (req.body || {}) as { type?: unknown; tier?: unknown; buildingId?: unknown; itemId?: unknown; count?: unknown; points?: unknown; techId?: unknown; code?: unknown; targetId?: unknown; expeditionId?: unknown; squadPower?: unknown; heroes?: unknown; banner?: unknown; heroId?: unknown; smallAmethyst?: unknown; largeAmethyst?: unknown; itemIds?: unknown; slot?: unknown; branch?: unknown; idx?: unknown; generalShards?: unknown; injured?: unknown; revive?: unknown; paymentId?: unknown; troopType?: unknown; fromTier?: unknown; heroResearchPct?: unknown; vipBuildSpeedPct?: unknown; freeFinishSec?: unknown; speciesId?: unknown; dinoLevel?: unknown; huntTroops?: unknown; depth?: unknown; companionId?: unknown; companionSkill?: unknown };
       const COMMAND_TYPES = [
         'build_start',
         'build_finish_free',
@@ -1210,6 +1212,17 @@ async function startServer() {
         'gear_enhance',
         'gear_mastery',
         'gear_reforge',
+        'companion_ration',
+        'companion_parcel',
+        'companion_recruit',
+        'companion_unlock',
+        'companion_train',
+        'companion_star',
+        'companion_skin',
+        'companion_guard',
+        'companion_gear_craft',
+        'companion_gear_improve',
+        'companion_gear_reroll',
       ] as const;
       const type = COMMAND_TYPES.find((t) => t === body.type) ?? null;
       if (!type) {
@@ -1258,7 +1271,7 @@ async function startServer() {
       const result = executeEconomyCommand(
         ledger,
         identity.uid,
-        { type, buildingId, itemId, tier: Number.isInteger(body.tier) ? Number(body.tier) : undefined, depth: Number.isInteger(body.depth) ? Number(body.depth) : undefined, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 120) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec, acceptShieldLoss: (req.body as { acceptShieldLoss?: unknown }).acceptShieldLoss === true },
+        { type, buildingId, itemId, ...companionPick(body), tier: Number.isInteger(body.tier) ? Number(body.tier) : undefined, depth: Number.isInteger(body.depth) ? Number(body.depth) : undefined, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 120) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec, acceptShieldLoss: (req.body as { acceptShieldLoss?: unknown }).acceptShieldLoss === true },
         {
           vipBuildSpeedPct: Number(body.vipBuildSpeedPct) || 0,
           freeFinishSec: Number(body.freeFinishSec) || 0,
@@ -4985,6 +4998,11 @@ async function startServer() {
     const s = worldStore.settlements.get(uid);
     return { tileX: s?.tileX ?? INITIAL_SETTLEMENT_TILE_X, tileY: s?.tileY ?? INITIAL_SETTLEMENT_TILE_Y };
   };
+  /** Begleiter, den der Spieler einem Trupp mitgibt. Ob er ihn hat und ob er frei ist, prüft der Server beim Losschicken. */
+  const companionPick = (raw: { companionId?: unknown; companionSkill?: unknown } | null | undefined) => ({
+    companionId: typeof raw?.companionId === 'string' ? raw.companionId.slice(0, 20) : undefined,
+    companionSkill: raw?.companionSkill === true,
+  });
   const troopReservation = (uid: string) =>
     [
       volcanoReservation(worldStore.volcanoState, uid),
@@ -5184,7 +5202,7 @@ async function startServer() {
       return;
     }
     const body = (req.body || {}) as { heroIds?: unknown; troops?: unknown };
-    const result = startWorldBossAttack(worldBossContext, { uid: identity.uid, heroIds: body.heroIds, troops: body.troops }, nowMs);
+    const result = startWorldBossAttack(worldBossContext, { uid: identity.uid, heroIds: body.heroIds, troops: body.troops, ...companionPick(req.body) }, nowMs);
     if (result.ok) publishWorldBossMarch(result.attack, false);
     if (!result.ok) {
       res.status(409).json({ ok: false, code: result.code, error: result.error, serverTimeMs: nowMs });
@@ -5273,7 +5291,7 @@ async function startServer() {
     }
     const body = (req.body || {}) as { targetUid?: unknown; heroIds?: unknown; troops?: unknown; acceptShieldLoss?: unknown };
     const targetUid = String(body.targetUid ?? '').slice(0, 128);
-    const result = startPvpAttack(pvpContext, { attackerUid: identity.uid, targetUid, heroIds: body.heroIds, troops: body.troops, acceptShieldLoss: body.acceptShieldLoss === true }, nowMs);
+    const result = startPvpAttack(pvpContext, { attackerUid: identity.uid, targetUid, ...companionPick(req.body), heroIds: body.heroIds, troops: body.troops, acceptShieldLoss: body.acceptShieldLoss === true }, nowMs);
     if (!result.ok) {
       res.status(409).json({ ok: false, code: result.code, error: result.error, serverTimeMs: nowMs });
       return;
@@ -5312,6 +5330,7 @@ async function startServer() {
         heroIds: body.heroIds,
         troops: body.troops,
         acceptShieldLoss: body.acceptShieldLoss === true,
+        ...companionPick(req.body),
       },
       nowMs
     );
@@ -5373,6 +5392,7 @@ async function startServer() {
             leadAuraPct: s.leadAuraPct,
             vipPct: s.vipPct,
             lossFactor: s.lossFactor,
+            ...(s.companion ? { companion: s.companion } : {}),
           };
         })()
       : {};
@@ -5436,7 +5456,7 @@ async function startServer() {
             rewards: {
               resources: reward.resources,
               sapphires: 0,
-              items: Object.entries(reward.items).map(([id, quantity]) => ({ id, label: id === 'goldenBones' ? 'Goldene Knochen' : id === 'dodoEssence' ? 'Riesen-Dodo-Runenstein' : 'Helden-XP', quantity })),
+              items: Object.entries({ ...reward.items, ...stableSupply(ledger, dodoSupply(reward.tier) as Record<string, number>) }).map(([id, quantity]) => ({ id, label: COMPANION_ITEM_NAMES[id as CompanionItem] ?? (id === 'goldenBones' ? 'Goldene Knochen' : id === 'dodoEssence' ? 'Riesen-Dodo-Runenstein' : 'Helden-XP'), quantity })),
             },
             grantedAt: nowMs,
           };
@@ -5465,12 +5485,21 @@ async function startServer() {
   }
   setInterval(() => settleDodoEvents(Date.now()), 5000).unref?.();
 
-  const checkRallySquad = (uid: string, troops: unknown, target: RallyTargetDTO, heroIds?: unknown) => {
+  const checkRallySquad = (uid: string, troops: unknown, target: RallyTargetDTO, heroIds?: unknown, pick?: unknown) => {
     if (!ECONOMY_AUTHORITY) return null;
     const ledger = worldStore.getEconomyLedger(uid);
     return ledger
-      ? evaluateRallySquad(ledger, troops, troopReservation(uid), target, heroIds)
+      ? evaluateRallySquad(ledger, troops, troopReservation(uid), target, heroIds, companionPick(pick as { companionId?: unknown }))
       : ({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.' } as const);
+  };
+
+  /** Erst wenn die Rallye steht: Die eingesetzte Spezialfähigkeit ruht. */
+  const spendRallySkill = (p: RallyParticipantDTO, nowMs: number) => {
+    const ledger = p.companion?.skill ? worldStore.getEconomyLedger(p.playerId) : undefined;
+    if (!ledger) return;
+    const next = { ...ledger };
+    spendSkill(next, p.companion, nowMs);
+    worldStore.setEconomyLedger(p.playerId, next);
   };
 
   app.post('/api/v1/rallies/start', async (req, res) => {
@@ -5565,7 +5594,7 @@ async function startServer() {
       nowMs + 15000,
       Math.min(nowMs + 30 * 60 * 1000, Math.floor(Number(body.gatherEndsAt || nowMs + 180000)))
     );
-    const squad = checkRallySquad(identity.uid, cleanTroops, target, firstPart.heroIds);
+    const squad = checkRallySquad(identity.uid, cleanTroops, target, firstPart.heroIds, firstPart);
     if (squad && !squad.ok) {
       res.status(409).json({ ok: false, code: squad.code, error: squad.error });
       return;
@@ -5611,6 +5640,7 @@ async function startServer() {
       battleResult: null,
     };
     publishRally(rally);
+    spendRallySkill(leaderParticipant, nowMs);
     bumpWeeklyRally(identity.uid, nowMs);
     if (target.type === 'dodo' && alliance?.dodo) {
       alliance.dodo = registerDodoRally(alliance.dodo, identity.uid, rallyId);
@@ -5683,7 +5713,7 @@ async function startServer() {
       res.status(409).json({ ok: false, error: 'Maximale Rally-Kapazität überschritten.' });
       return;
     }
-    const squad = checkRallySquad(identity.uid, cleanTroops, rally.target, body.participant?.heroIds);
+    const squad = checkRallySquad(identity.uid, cleanTroops, rally.target, body.participant?.heroIds, body.participant);
     if (squad && !squad.ok) {
       res.status(409).json({ ok: false, code: squad.code, error: squad.error });
       return;
@@ -5707,6 +5737,7 @@ async function startServer() {
       participants: [...rally.participants, nextParticipant],
     };
     publishRally(updated);
+    spendRallySkill(nextParticipant, nowMs);
     bumpWeeklyRally(identity.uid, nowMs);
     syncRallyMarches(nowMs);
     res.json({ ok: true, rally: updated, serverTimeMs: nowMs });

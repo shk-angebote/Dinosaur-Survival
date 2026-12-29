@@ -1,0 +1,364 @@
+/**
+ * Stall und Begleiter: alle Regeln und Zahlen (docs/superpowers/specs/2026-12-29-stall-begleiter-design.md).
+ * Reine Funktionen, einzige Quelle für Server und Browser. HIER ANPASSEN.
+ * Alle Wirkungen sind Prozentwerte: 8 heißt 8 %.
+ */
+
+export const STABLE_ID = 'stable';
+export const STABLE_MAX_LEVEL = 5;
+/** Signalfeuer-Stufe, die der Stall für Stufe 1 bis 5 braucht. */
+export { STABLE_BONFIRE } from './buildingRules.ts';
+
+/** Gegenstände im Rucksack. */
+export const COMPANION_ITEMS = {
+  ticket: 'companionTicket',
+  food: 'companionFood',
+  kit: 'companionKit',
+  fragment: 'companionFragment',
+  leather: 'companionLeather',
+  stone: 'companionStone',
+  essence: 'companionEssence',
+} as const;
+/** Deutscher Name; die anderen Sprachen stehen in uiTextStable.ts. */
+export const COMPANION_ITEM_NAMES: Readonly<Record<CompanionItem, string>> = {
+  companionTicket: 'Rekrutierungsschein',
+  companionFood: 'Begleiterfutter',
+  companionKit: 'Trainingsmaterial',
+  companionFragment: 'Begleiterfragment',
+  companionLeather: 'Leder',
+  companionStone: 'Geschliffener Stein',
+  companionEssence: 'Begleiteressenz',
+};
+export type CompanionItem = (typeof COMPANION_ITEMS)[keyof typeof COMPANION_ITEMS];
+export const isCompanionItem = (id: string): id is CompanionItem => (Object.values(COMPANION_ITEMS) as string[]).includes(id);
+
+export type CompanionStat = 'attack' | 'lethality' | 'defense' | 'health' | 'capacity' | 'march' | 'gather' | 'loot';
+export const COMPANION_STATS: readonly CompanionStat[] = ['attack', 'lethality', 'defense', 'health', 'capacity', 'march', 'gather', 'loot'];
+export type CompanionBonus = Partial<Record<CompanionStat, number>>;
+/** Mehr bringt ein Begleiter nie. Ohne Spezialfähigkeit ist bei 80 % davon Schluss, damit sie immer etwas bringt. */
+export const COMPANION_CAP: Readonly<Record<CompanionStat, number>> = {
+  attack: 25, lethality: 30, defense: 25, health: 20, capacity: 15, march: 30, gather: 30, loot: 25,
+};
+
+export type CompanionRarity = 1 | 2 | 3 | 4;
+export type CompanionId = 'boar' | 'wolf' | 'raptor' | 'bear' | 'mammoth' | 'sabertooth';
+
+interface CompanionRule {
+  rarity: CompanionRarity;
+  /** Grundwerte bei voller Entwicklung (Stufe 30, 5 Sterne). */
+  base: CompanionBonus;
+  /** Drei passive Fähigkeiten: Wert auf Rang 1, auf Rang 2 doppelt. */
+  passives: readonly [CompanionStat, number][];
+  /** Spezialfähigkeit bei 0 Sternen; je Stern kommt ein Zehntel davon dazu. */
+  skill: CompanionBonus;
+}
+
+export const COMPANIONS: Readonly<Record<CompanionId, CompanionRule>> = {
+  boar: { rarity: 1, base: { gather: 12, health: 3 }, passives: [['gather', 1.5], ['capacity', 1], ['gather', 1.5]], skill: { gather: 5 } },
+  wolf: { rarity: 2, base: { attack: 9, lethality: 3 }, passives: [['attack', 1], ['march', 1.5], ['attack', 1.5]], skill: { attack: 5 } },
+  raptor: { rarity: 2, base: { march: 12, loot: 8 }, passives: [['march', 1.5], ['loot', 1.5], ['attack', 1]], skill: { march: 6, loot: 4 } },
+  bear: { rarity: 3, base: { defense: 11, health: 8 }, passives: [['defense', 1], ['health', 1], ['defense', 1.5]], skill: { defense: 5, health: 4 } },
+  mammoth: { rarity: 3, base: { capacity: 7, defense: 6 }, passives: [['capacity', 0.5], ['health', 1], ['capacity', 1]], skill: { capacity: 3, defense: 4 } },
+  sabertooth: { rarity: 4, base: { lethality: 14, attack: 8 }, passives: [['lethality', 1], ['attack', 1], ['lethality', 1.5]], skill: { lethality: 6, attack: 3 } },
+};
+export const COMPANION_IDS = Object.keys(COMPANIONS) as CompanionId[];
+export const isCompanionId = (id: unknown): id is CompanionId => typeof id === 'string' && Object.hasOwn(COMPANIONS, id);
+
+// ---------------------------------------------------------------- Rekrutieren
+
+/** Chance in Prozent je Seltenheit (Grün, Blau, Violett, Orange). Steht so im Rekrutier-Fenster. */
+export const RECRUIT_ODDS: Readonly<Record<CompanionRarity, number>> = { 1: 50, 2: 33, 3: 14, 4: 3 };
+/** Spätestens dieser Versuch seit dem letzten legendären ist legendär. */
+export const RECRUIT_PITY = 50;
+/** Fragmente, wenn man den Begleiter schon hat. */
+export const DUPLICATE_FRAGMENTS: Readonly<Record<CompanionRarity, number>> = { 1: 8, 2: 10, 3: 15, 4: 30 };
+/** Fragmente, mit denen man einen Begleiter ohne Glück freischaltet. */
+export const UNLOCK_FRAGMENTS: Readonly<Record<CompanionRarity, number>> = { 1: 30, 2: 45, 3: 70, 4: 120 };
+
+export function rollCompanion(pity: number, rand: () => number): CompanionId {
+  let rarity: CompanionRarity = 4;
+  if (pity + 1 < RECRUIT_PITY) {
+    let r = rand() * 100;
+    for (const k of [1, 2, 3, 4] as const) {
+      if (r < RECRUIT_ODDS[k]) {
+        rarity = k;
+        break;
+      }
+      r -= RECRUIT_ODDS[k];
+    }
+  }
+  const pool = COMPANION_IDS.filter((id) => COMPANIONS[id].rarity === rarity);
+  return pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))];
+}
+
+// ---------------------------------------------------------------- Stufen und Sterne
+
+export const COMPANION_MAX_LEVEL = 30;
+export const COMPANION_MAX_STARS = 5;
+/** Höchste Begleiter-Stufe je Stall-Stufe. */
+const LEVEL_CAP: readonly number[] = [0, 5, 10, 15, 20, 30];
+export const companionLevelCap = (stable: number): number => LEVEL_CAP[Math.max(0, Math.min(STABLE_MAX_LEVEL, Math.floor(stable)))];
+
+/** Kosten von `level` auf die nächste Stufe. */
+export const companionLevelCost = (level: number): { food: number; kit: number } => ({
+  food: Math.round(20 * Math.pow(1.12, level - 1)),
+  kit: Math.floor(level / 5),
+});
+/** Fragmente für den nächsten Stern. */
+export const STAR_FRAGMENTS: readonly number[] = [15, 25, 40, 60, 90];
+
+export const PASSIVE_UNLOCK: readonly number[] = [5, 10, 20];
+export const PASSIVE_IMPROVE: readonly number[] = [15, 25, 30];
+export const passiveRank = (index: number, level: number): 0 | 1 | 2 => (level >= PASSIVE_IMPROVE[index] ? 2 : level >= PASSIVE_UNLOCK[index] ? 1 : 0);
+
+// ---------------------------------------------------------------- Ausrüstung
+
+export type CompanionSlot = 'collar' | 'chest' | 'legs' | 'head' | 'arms' | 'relic';
+export const COMPANION_SLOTS: readonly CompanionSlot[] = ['collar', 'chest', 'legs', 'head', 'arms', 'relic'];
+export const isCompanionSlot = (v: unknown): v is CompanionSlot => (COMPANION_SLOTS as readonly unknown[]).includes(v);
+/** Farbe: 1 Grün, 2 Blau, 3 Violett, 4 Orange, 5 Rot. */
+export type GearTier = 1 | 2 | 3 | 4 | 5;
+export interface CompanionGear { tier: GearTier; level: number; /** Zusatzwert ab Violett. */ extra?: CompanionStat }
+
+/** Hauptwert und Bonuswert (Stufe 10 und 20) je Platz. Das Relikt stärkt, was der Begleiter am besten kann. */
+const SLOT_STATS: Readonly<Record<Exclude<CompanionSlot, 'relic'>, readonly [CompanionStat, CompanionStat]>> = {
+  collar: ['attack', 'lethality'],
+  chest: ['defense', 'health'],
+  legs: ['march', 'gather'],
+  head: ['health', 'defense'],
+  arms: ['lethality', 'attack'],
+};
+const TIER_VALUE: Readonly<Record<GearTier, number>> = { 1: 0.4, 2: 0.6, 3: 0.9, 4: 1.2, 5: 1.6 };
+const EXTRA_VALUE: Readonly<Record<GearTier, number>> = { 1: 0, 2: 0, 3: 0.6, 4: 1, 5: 1.5 };
+export const GEAR_LEVEL_CAP: Readonly<Record<GearTier, number>> = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20 };
+export const GEAR_BONUS_LEVELS: readonly number[] = [10, 20];
+const GEAR_BONUS_VALUE = 0.8;
+export const EXTRA_FROM_TIER = 3;
+
+/** Höchste Farbe je Stall-Stufe. Verbessern geht ab Stufe 4. */
+const TIER_CAP: readonly number[] = [0, 0, 0, 2, 4, 5];
+export const gearTierCap = (stable: number): number => TIER_CAP[Math.max(0, Math.min(STABLE_MAX_LEVEL, Math.floor(stable)))];
+export const GEAR_IMPROVE_STABLE = 4;
+
+type Materials = { leather: number; stone: number; essence: number };
+/** Herstellen (Grün) oder zur nächsten Farbe aufwerten. */
+export const GEAR_TIER_COST: Readonly<Record<GearTier, Materials>> = {
+  1: { leather: 10, stone: 10, essence: 0 },
+  2: { leather: 25, stone: 25, essence: 0 },
+  3: { leather: 50, stone: 50, essence: 5 },
+  4: { leather: 100, stone: 100, essence: 15 },
+  5: { leather: 200, stone: 200, essence: 40 },
+};
+export const gearLevelCost = (level: number): Materials => ({ leather: 4 + 2 * level, stone: 4 + 2 * level, essence: level >= 9 ? 2 : 0 });
+export const GEAR_REROLL_COST: Materials = { leather: 0, stone: 0, essence: 5 };
+
+export function gearStats(id: CompanionId, slot: CompanionSlot): readonly [CompanionStat, CompanionStat] {
+  if (slot !== 'relic') return SLOT_STATS[slot];
+  const [first, second] = Object.entries(COMPANIONS[id].base).sort((a, b) => b[1] - a[1]).map(([s]) => s as CompanionStat);
+  return [first, second];
+}
+
+export function gearBonus(id: CompanionId, slot: CompanionSlot, g: CompanionGear): CompanionBonus {
+  const [main, second] = gearStats(id, slot);
+  const out: CompanionBonus = { [main]: TIER_VALUE[g.tier] * (1 + g.level * 0.05) };
+  const bonus = GEAR_BONUS_LEVELS.filter((l) => g.level >= l).length * GEAR_BONUS_VALUE;
+  if (bonus) out[second] = (out[second] ?? 0) + bonus;
+  if (g.extra && g.tier >= EXTRA_FROM_TIER) out[g.extra] = (out[g.extra] ?? 0) + EXTRA_VALUE[g.tier];
+  return out;
+}
+
+/** Neuer Zusatzwert für einen Platz: keiner, den dieser Begleiter schon trägt. So lässt sich kein Wert sechsfach stapeln. */
+export function rollExtra(gear: CompanionStateDTO['gear'], rand: () => number): CompanionStat {
+  const worn = new Set(Object.values(gear).map((g) => g.extra));
+  const pool = COMPANION_STATS.filter((s) => !worn.has(s));
+  return pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))];
+}
+
+// ---------------------------------------------------------------- Aussehen
+
+/** Felle verändern nur das Aussehen. Sie werden mit Sternen freigeschaltet. */
+export const COMPANION_SKINS = { natural: { stars: 0 }, ash: { stars: 3 }, ember: { stars: 5 } } as const;
+export type CompanionSkin = keyof typeof COMPANION_SKINS;
+export const isCompanionSkin = (v: unknown): v is CompanionSkin => typeof v === 'string' && Object.hasOwn(COMPANION_SKINS, v);
+
+// ---------------------------------------------------------------- Stand im Server-Buch
+
+export interface CompanionStateDTO {
+  unlocked: boolean;
+  level: number;
+  stars: number;
+  fragments: number;
+  gear: Partial<Record<CompanionSlot, CompanionGear>>;
+  /** Spezialfähigkeit wieder bereit ab (Serverzeit). */
+  skillReadyAt: number;
+  skin: CompanionSkin;
+}
+export interface CompanionsDTO {
+  pets: Record<CompanionId, CompanionStateDTO>;
+  /** Versuche seit dem letzten legendären Begleiter. */
+  pity: number;
+  /** Dieser Begleiter bewacht das Dorf. */
+  guard?: CompanionId;
+  /** Tag (Weltzeit), an dem die Tagesration zuletzt geholt wurde. */
+  rationDay: number;
+  /** Beute aus Boss-Rallyes, die beim Stallmeister auf Abholung wartet. */
+  parcel?: Supply;
+}
+/** Begleiter eines laufenden Trupps. Der Bonus steht seit dem Losschicken fest. */
+export interface CompanionMarchDTO { id: CompanionId; skill: boolean; bonus: CompanionBonus }
+
+const int = (v: unknown, min: number, max: number, fallback = min): number => {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+};
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+
+export function sanitizeCompanions(raw: unknown): CompanionsDTO {
+  const r = obj(raw);
+  const pets = {} as Record<CompanionId, CompanionStateDTO>;
+  for (const id of COMPANION_IDS) {
+    const p = obj(obj(r.pets)[id]);
+    const unlocked = p.unlocked === true;
+    const stars = unlocked ? int(p.stars, 0, COMPANION_MAX_STARS) : 0;
+    const gear: CompanionStateDTO['gear'] = {};
+    for (const slot of COMPANION_SLOTS) {
+      const g = obj(obj(p.gear)[slot]);
+      if (!unlocked || !(Number(g.tier) >= 1)) continue;
+      const tier = int(g.tier, 1, 5) as GearTier;
+      const extra = COMPANION_STATS.find((s) => s === g.extra);
+      gear[slot] = { tier, level: int(g.level, 0, GEAR_LEVEL_CAP[tier]), ...(extra && tier >= EXTRA_FROM_TIER && !Object.values(gear).some((o) => o.extra === extra) ? { extra } : {}) };
+    }
+    pets[id] = {
+      unlocked,
+      level: unlocked ? int(p.level, 1, COMPANION_MAX_LEVEL) : 1,
+      stars,
+      fragments: int(p.fragments, 0, 1_000_000),
+      gear,
+      skillReadyAt: int(p.skillReadyAt, 0, Number.MAX_SAFE_INTEGER),
+      skin: isCompanionSkin(p.skin) && COMPANION_SKINS[p.skin].stars <= stars ? p.skin : 'natural',
+    };
+  }
+  const guard = isCompanionId(r.guard) && pets[r.guard].unlocked ? r.guard : undefined;
+  const parcel: Supply = {};
+  for (const item of Object.values(COMPANION_ITEMS)) {
+    const n = int(obj(r.parcel)[item], 0, 1_000_000);
+    if (n > 0) parcel[item] = n;
+  }
+  return { ...(Object.keys(parcel).length ? { parcel } : {}), pets, pity: int(r.pity, 0, RECRUIT_PITY - 1), rationDay: int(r.rationDay, 0, 1_000_000), ...(guard ? { guard } : {}) };
+}
+
+/** Begleiter eines Trupps aus einem gespeicherten Stand; kaputte Einträge fallen weg. */
+export function cleanCompanionMarch(raw: unknown): CompanionMarchDTO | undefined {
+  const r = obj(raw);
+  if (!isCompanionId(r.id)) return undefined;
+  return { id: r.id, skill: r.skill === true, bonus: capBonus(obj(r.bonus) as CompanionBonus) };
+}
+
+// ---------------------------------------------------------------- Wirkung
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+const PLAIN_SHARE = 0.8;
+
+function capBonus(sum: CompanionBonus, share = 1): CompanionBonus {
+  const out: CompanionBonus = {};
+  for (const s of COMPANION_STATS) {
+    const v = round1(Math.max(0, Math.min(COMPANION_CAP[s] * share, Number(sum[s]) || 0)));
+    if (v > 0) out[s] = v;
+  }
+  return out;
+}
+
+/** Anteil der Grundwerte (0 bis 1) bei dieser Stufe und diesen Sternen. */
+export const growth = (level: number, stars: number): number =>
+  0.2 + (0.5 * (level - 1)) / (COMPANION_MAX_LEVEL - 1) + (0.3 * stars) / COMPANION_MAX_STARS;
+
+export const skillBonus = (id: CompanionId, stars: number): CompanionBonus =>
+  Object.fromEntries(Object.entries(COMPANIONS[id].skill).map(([s, v]) => [s, round1(v * (1 + stars * 0.1))]));
+
+/** Wirkung eines Begleiters, mit oder ohne Spezialfähigkeit, schon gedeckelt. */
+export function companionBonus(id: CompanionId, p: CompanionStateDTO, skill = false): CompanionBonus {
+  const sum: CompanionBonus = {};
+  const add = (b: CompanionBonus, f = 1) => {
+    for (const [s, v] of Object.entries(b)) sum[s as CompanionStat] = (sum[s as CompanionStat] ?? 0) + v * f;
+  };
+  add(COMPANIONS[id].base, growth(p.level, p.stars));
+  COMPANIONS[id].passives.forEach(([stat, v], i) => add({ [stat]: v }, passiveRank(i, p.level)));
+  for (const slot of COMPANION_SLOTS) {
+    const g = p.gear[slot];
+    if (g) add(gearBonus(id, slot, g));
+  }
+  const plain = capBonus(sum, PLAIN_SHARE);
+  if (!skill) return plain;
+  for (const [s, v] of Object.entries(skillBonus(id, p.stars))) plain[s as CompanionStat] = (plain[s as CompanionStat] ?? 0) + v;
+  return capBonus(plain);
+}
+
+export const SKILL_COOLDOWN_MS = 8 * 60 * 60 * 1000;
+
+/** Zuschlag auf die Kampfkraft des Trupps in Prozent. Gegen Dinos zählt Letalität zur Hälfte mit. */
+export const companionAttackPct = (b: CompanionBonus | undefined, versus: 'players' | 'dinos'): number =>
+  (b?.attack ?? 0) + (versus === 'dinos' ? (b?.lethality ?? 0) / 2 : 0);
+/** Anteil der eigenen Verluste, der übrig bleibt. Zusammen verhindern Verteidigung und Gesundheit höchstens 30 %. */
+export const companionLossFactor = (b: CompanionBonus | undefined): number =>
+  Math.max(0.7, (1 - (b?.defense ?? 0) / 100) * (1 - (b?.health ?? 0) / 100));
+/** Faktor auf die Verluste des Gegners. */
+export const companionLethality = (b: CompanionBonus | undefined): number => 1 + (b?.lethality ?? 0) / 100;
+export const withCompanionCapacity = (limit: number, b: CompanionBonus | undefined): number => Math.round(limit * (1 + (b?.capacity ?? 0) / 100));
+export const withCompanionSpeed = (sec: number, b: CompanionBonus | undefined): number => Math.max(1, Math.round(sec / (1 + (b?.march ?? 0) / 100)));
+
+/** Wofür ein Trupp losgeht: bestimmt den Vorschlag im Fenster. */
+export type CompanionUse = 'hunt' | 'gather' | 'pvp' | 'rally' | 'boss' | 'guard';
+const USE_WEIGHT: Readonly<Record<CompanionUse, CompanionBonus>> = {
+  hunt: { attack: 1, lethality: 0.5, loot: 0.8, march: 0.4 },
+  gather: { gather: 1, march: 0.3 },
+  pvp: { attack: 1, lethality: 0.8, defense: 0.4, health: 0.4, march: 0.2, capacity: 0.6 },
+  rally: { attack: 1, lethality: 0.5, capacity: 0.6, defense: 0.3, health: 0.3 },
+  boss: { attack: 1, lethality: 0.5, capacity: 0.8 },
+  guard: { defense: 1, health: 0.7, lethality: 0.4 },
+};
+/** Der passendste der freien Begleiter. */
+export function suggestCompanion(use: CompanionUse, c: CompanionsDTO | undefined, free: readonly CompanionId[]): CompanionId | null {
+  let best: CompanionId | null = null;
+  let top = 0;
+  for (const id of free) {
+    const b = c && companionBonus(id, c.pets[id]);
+    const score = b ? COMPANION_STATS.reduce((a, s) => a + (b[s] ?? 0) * (USE_WEIGHT[use][s] ?? 0), 0) : 0;
+    if (score > top) [best, top] = [id, score];
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------- Nachschub (nur mit Stall)
+
+export const utcDay = (nowMs: number): number => Math.floor(nowMs / 86_400_000);
+export type Supply = Partial<Record<CompanionItem, number>>;
+
+/** Tägliche Ration des Stallmeisters. */
+export const dailyRation = (stable: number): Supply => ({
+  companionTicket: 1,
+  companionFood: 40 + 20 * stable,
+  ...(stable >= 2 ? { companionKit: stable >= 4 ? 2 : 1 } : {}),
+  ...(stable >= 3 ? { companionLeather: 10 * (stable - 1), companionStone: 10 * (stable - 1) } : {}),
+});
+/** Zusätzlich zu den Belohnungen der Wochenziele, je Stufe. */
+export const WEEKLY_SUPPLY: readonly Supply[] = [
+  { companionTicket: 1, companionFood: 150 },
+  { companionTicket: 2, companionKit: 5, companionEssence: 5 },
+  { companionTicket: 3, companionKit: 5, companionFragment: 15, companionEssence: 10 },
+];
+/** Gewonnene Jagd: kostet Ausdauer, ist also von selbst begrenzt. */
+export const huntSupply = (dinoLevel: number): Supply => ({ companionFood: 4 + Math.floor(dinoLevel / 5), companionLeather: 2 + Math.floor(dinoLevel / 8) });
+/** Geleerte Sammelstelle; wer nur einen Teil holt, bekommt anteilig weniger. */
+export const gatherSupply = (nodeLevel: number, share: number): Supply => {
+  const stones = Math.floor((1 + nodeLevel) * Math.max(0, Math.min(1, share)));
+  return stones > 0 ? { companionStone: stones } : {};
+};
+export const FIRE_CHUNK_SUPPLY: Supply = { companionEssence: 1 };
+/** Boss-Rallye gewonnen (Allianz). */
+export const RALLY_SUPPLY: Supply = { companionLeather: 10, companionStone: 10, companionEssence: 2 };
+/** Dodo-Jagd: je zwei Schadensstufen ein Fragment. */
+export const dodoSupply = (tier: number): Supply => (tier > 0 ? { companionFragment: Math.min(10, Math.ceil(tier / 2)), companionTicket: 1 } : {});
+/** Weltboss: Stufe der Belohnung (1 = Teilnahme). */
+export const worldBossSupply = (tier: number, defeated: boolean): Supply =>
+  tier > 0 ? { companionTicket: defeated ? 2 : 1, companionFragment: 3 * tier, companionEssence: 4 * tier } : {};

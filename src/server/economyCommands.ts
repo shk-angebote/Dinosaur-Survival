@@ -86,6 +86,8 @@ import { HERO_ROLE, heroResearchBonus } from '../shared/heroRules.ts';
 import { GEAR_MAX_LEVEL, AMETHYST_LARGE_XP, AMETHYST_SMALL_XP, MAX_FODDER_PER_ACTION, gearFodderXp, gearMasteryDodoRequired, gearMasteryGoldRequired, gearReforgeRefund, simulateEnhance, GEAR_SLOT_KEYS, isGearSlot, GEAR_CHEST_UNLOCK_BONFIRE_LEVEL, MAX_CHESTS_PER_OPEN, MAX_GEAR_ITEMS, gearDismantleXp, rollGearItem, type GearItemDTO } from '../shared/gearRules.ts';
 import { MAX_HERO_LEVEL, MAX_HERO_STARS, MAX_SKILL_LEVEL, applyAscend, generalShardItem, heroLevelCost, heroMaxSkillLevel, heroRequiredShards, planAscend, skillUpgradeCost, HERO_ROSTER, createInitialHeroState, isPaidOnlyHero } from '../shared/heroRules.ts';
 import { completeExpeditions, sanitizeExpeditionState, scoutsOut } from './economyExpeditions.ts';
+import { WEEKLY_SUPPLY } from '../shared/companionRules.ts';
+import { addItems, runCompanionCommand, stableSupply } from './economyCompanions.ts';
 import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
 import { calcHealing, calcHerbal, graveyardRevivePerTotem, type HerbalId } from '../shared/healRules.ts';
 import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
@@ -371,6 +373,7 @@ function snapshot(ledger: EconomyLedgerDTO, completed: CompletedBuildDTO[], nowM
     ...(ledger.world ? { world: structuredClone(ledger.world) } : {}),
     ...(ledger.heroes ? { heroes: structuredClone(ledger.heroes) } : {}),
     ...(ledger.gear ? { gear: structuredClone(ledger.gear) } : {}),
+    ...(ledger.companions ? { companions: structuredClone(ledger.companions) } : {}),
     ...(ledger.troops
       ? {
           troops: { tiers: structuredClone(ledger.troops.tiers), jobs: structuredClone(ledger.troops.jobs), heal: structuredClone(ledger.troops.heal ?? null) },
@@ -1252,6 +1255,12 @@ function runEconomyCommand(
     return { ledger, response: snapshot(ledger, completed, nowMs) };
   }
 
+  if (command.type.startsWith('companion_')) {
+    const { ok, ...r } = runCompanionCommand(ledger, command, nowMs, Math.random, ctx.reserved);
+    if (!ok) return reject(ledger, completed, nowMs, (r as { code: string }).code, (r as { error: string }).error);
+    return { ledger, response: { ...snapshot(ledger, completed, nowMs), ...r } };
+  }
+
   if (command.type === 'hunt_start') {
     // Gemeinsame Dino-Welt: Art und Stufe bestimmt der Server, nicht der Browser; ein Dino kann nur ein Trupp gleichzeitig jagen.
     const globalDino = dinos && typeof command.targetId === 'string' ? dinos[command.targetId] : undefined;
@@ -1264,7 +1273,7 @@ function runEconomyCommand(
     }
     const r = startHunt(
       ledger,
-      { marchId: command.expeditionId, dinoId: command.targetId, speciesId: globalDino ? globalDino.speciesId : command.speciesId, dinoLevel: globalDino ? globalDino.level : command.dinoLevel, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec },
+      { marchId: command.expeditionId, dinoId: command.targetId, speciesId: globalDino ? globalDino.speciesId : command.speciesId, dinoLevel: globalDino ? globalDino.level : command.dinoLevel, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec, companionId: command.companionId, companionSkill: command.companionSkill },
       nowMs,
       Math.random,
       ctx.reserved
@@ -1296,7 +1305,7 @@ function runEconomyCommand(
   if (command.type === 'gather_start') {
     // Sammelstellen sind eine gemeinsame Welt: Ohne sie (Tests/Altmodus) gibt es kein Sammeln über den Server.
     if (!nodes) return reject(ledger, completed, nowMs, 'no_node', 'Unbekannte Sammelstelle.');
-    const req = { marchId: command.expeditionId, nodeId: command.targetId, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec, acceptShieldLoss: command.acceptShieldLoss };
+    const req = { marchId: command.expeditionId, nodeId: command.targetId, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec, acceptShieldLoss: command.acceptShieldLoss, companionId: command.companionId, companionSkill: command.companionSkill };
     const r = isFireChunkId(command.targetId)
       ? startFireChunk(ledger, ctx.fireRain, req, nowMs, Math.random, ctx.reserved)
       : startGather(ledger, nodes, uid, req, nowMs, Math.random, ctx.reserved);
@@ -1323,7 +1332,7 @@ function runEconomyCommand(
   }
 
   if (command.type === 'delve_start') {
-    const req = { marchId: command.expeditionId, depth: command.depth, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec };
+    const req = { marchId: command.expeditionId, depth: command.depth, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec, companionId: command.companionId, companionSkill: command.companionSkill };
     const r = startDelve(ledger, ctx.cave, req, nowMs, Math.random, ctx.reserved);
     if (!r.ok) return reject(ledger, completed, nowMs, r.code, r.error);
     return { ledger, response: snapshot(ledger, completed, nowMs) };
@@ -1456,6 +1465,7 @@ function runEconomyCommand(
     const reward = weeklyReward(tier, hourly)!;
     for (const key of RESOURCE_KEYS) ledger.resources[key] += reward.resources[key];
     ledger.sapphires += reward.sapphires;
+    addItems(reward.items, stableSupply(ledger, WEEKLY_SUPPLY[tier] as Record<string, number>));
     for (const [id, n] of Object.entries(reward.items)) ledger.inventory[id] = (ledger.inventory[id] || 0) + n;
     ledger.weekly = claim.state;
     return { ledger, response: { ...snapshot(ledger, completed, nowMs), weeklyClaimed: { tier, reward } } };

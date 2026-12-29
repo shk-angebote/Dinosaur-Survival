@@ -2,6 +2,7 @@
  * Gesamte Kampfkraft eines Spielers ("KK" oben im Spiel), gerechnet aus dem Server-Buch.
  * Dieselbe Formel wie getPlayerCombatPowerBreakdown in gameRuntime.js, damit beide Zahlen gleich sind.
  */
+import { STABLE_BONFIRE } from './buildingRules.ts';
 import { INITIAL_SETTLEMENT_POWER, type EconomyLedgerDTO } from './apiTypes.ts';
 import { gearItemPower, heroPower } from './combatPower.ts';
 import { GEAR_SLOT_KEYS } from './gearRules.ts';
@@ -31,7 +32,7 @@ export const barricadeDefensePower = (level: number): number => (level > 0 ? 120
 
 const BUILDING_POWER_IDS = [
   'bonfire', 'lumber', 'quarry', 'hunter', 'hut', 'slinger', 'clubman', 'dinorider',
-  'hero_cave', 'workshop', 'scout', 'infirmary', 'graveyard', 'marketplace', 'warehouse', 'barricade',
+  'hero_cave', 'workshop', 'scout', 'infirmary', 'graveyard', 'marketplace', 'warehouse', 'barricade', 'stable',
 ];
 
 export function playerPower(ledger: EconomyLedgerDTO): PlayerPower {
@@ -39,7 +40,7 @@ export function playerPower(ledger: EconomyLedgerDTO): PlayerPower {
   for (const id of BUILDING_POWER_IDS) {
     const level = Math.max(0, Math.floor(Number(ledger.buildings?.[id]?.level) || 0));
     if (level <= 0) continue;
-    buildings += id === 'barricade' ? barricadeDefensePower(level) : level * (id === 'bonfire' ? 180 : 65);
+    buildings += id === 'barricade' ? barricadeDefensePower(level) : (id === 'stable' ? STABLE_BONFIRE[Math.min(STABLE_BONFIRE.length, level) - 1] : level) * (id === 'bonfire' ? 180 : 65);
   }
 
   let heroes = 0;

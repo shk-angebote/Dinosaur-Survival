@@ -9,6 +9,8 @@ import { pvpBarricade, pvpCarry, pvpDeadShare, pvpLoot, type PvpResources } from
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { homeTroops, squadLossFactor, troopBonusPct } from './economyCombat.ts';
 import { awayHeroes, awayTroops, type Reservation } from './economyGather.ts';
+import { companionAttackPct, companionLethality, companionLossFactor, type CompanionMarchDTO } from '../shared/companionRules.ts';
+import { guardCompanion } from './economyCompanions.ts';
 import { lossRates } from './volcanoAssault.ts';
 
 type Troops = { slinger: number; clubman: number; dinorider: number };
@@ -16,7 +18,7 @@ type Troops = { slinger: number; clubman: number; dinorider: number };
 export type PvpForce = PvpForceDTO;
 
 /** `side`: beim Kampf um Siedlungen und Allianz-Bauwerke, dort zählen die Angriffs- und Verteidigungs-Fähigkeiten der Helden. */
-export function pvpForce(ledger: EconomyLedgerDTO, troops: Troops, heroIds: string[], side?: 'attack' | 'defense'): PvpForce {
+export function pvpForce(ledger: EconomyLedgerDTO, troops: Troops, heroIds: string[], side?: 'attack' | 'defense', companion?: CompanionMarchDTO): PvpForce {
   const completed = ledger.inputs?.completedTechs ?? [];
   const parts = volcanoSquadParts(heroIds, troops, ledger.heroes ?? {}, ledger.gear, completed, ledger.troops?.tiers);
   return {
@@ -24,19 +26,20 @@ export function pvpForce(ledger: EconomyLedgerDTO, troops: Troops, heroIds: stri
     troops,
     heroBase: parts.heroBase,
     troopBase: parts.troopBase,
-    bonusPct: parts.pvpPct + troopBonusPct(ledger) + (side ? skillSidePct(heroIds, ledger.heroes, side) : 0),
-    lossFactor: squadLossFactor(ledger, heroIds, 'pvp'),
+    bonusPct: parts.pvpPct + troopBonusPct(ledger) + (side ? skillSidePct(heroIds, ledger.heroes, side) : 0) + (side === 'defense' ? companion?.bonus.defense ?? 0 : companionAttackPct(companion?.bonus, 'players')),
+    lossFactor: squadLossFactor(ledger, heroIds, 'pvp') * companionLossFactor(companion?.bonus),
+    ...(companion ? { companion } : {}),
   };
 }
 
-/** Wer zu Hause ist, verteidigt: freie Truppen und die 3 besten freien Helden, auch bei abwesendem Spieler. */
-export function pvpDefender(ledger: EconomyLedgerDTO, reserved: Reservation): PvpForce {
+/** Wer zu Hause ist, verteidigt: freie Truppen, die 3 besten freien Helden und die Dorfwache aus dem Stall, auch bei abwesendem Spieler. */
+export function pvpDefender(ledger: EconomyLedgerDTO, reserved: Reservation, nowMs = Date.now()): PvpForce {
   const home = homeTroops(ledger);
   const gone = awayTroops(ledger, reserved);
   const troops: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
   // awayTroops zählt auch vorgemerkte Verluste, die der Browser noch nicht abgeholt hat
   for (const t of TROOP_TYPES) troops[t] = Math.max(0, home[t] - gone[t]);
-  return pvpForce(ledger, troops, bestSquadHeroIds(ledger.heroes ?? {}, ledger.gear, awayHeroes(ledger, reserved)), 'defense');
+  return pvpForce(ledger, troops, bestSquadHeroIds(ledger.heroes ?? {}, ledger.gear, awayHeroes(ledger, reserved)), 'defense', guardCompanion(ledger, nowMs));
 }
 
 export interface PvpResult {
@@ -79,11 +82,11 @@ export function resolvePvp(o: {
   // ±10 % Schlachtglück, wie am Vulkan
   const won = attackerPower * (0.9 + o.rand() * 0.2) >= defenderPower * (0.9 + o.rand() * 0.2);
   const rates = lossRates(won, attackerPower, defenderPower);
-  const attackerLost = losses(o.attacker.troops, rates.attacker * o.attacker.lossFactor);
+  const attackerLost = losses(o.attacker.troops, rates.attacker * o.attacker.lossFactor * companionLethality(o.defender.companion?.bonus));
   // Ein schwacher Angreifer kann dem Verteidiger kaum schaden: Verluste wachsen mit dem Kräfteverhältnis (gegen Dauer-Nadelstiche)
   const impact = Math.min(1, attackerPower / Math.max(1, defenderPower));
   const sheltered = 1 - pvpBarricade(o.barricadeLevel).lossCutPct / 100;
-  const defenderLost = losses(o.defender.troops, rates.defender * o.defender.lossFactor * impact * sheltered);
+  const defenderLost = losses(o.defender.troops, rates.defender * o.defender.lossFactor * companionLethality(o.attacker.companion?.bonus) * impact * sheltered);
   const deadShare = pvpDeadShare(attackerPower, defenderPower);
   const attackerFallen: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
   for (const t of TROOP_TYPES) attackerFallen[t] = Math.ceil(attackerLost[t] * deadShare);

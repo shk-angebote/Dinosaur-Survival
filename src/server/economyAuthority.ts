@@ -34,6 +34,7 @@ import { ensureEquipped, adoptLateEquipment, extractHeroesReport, sanitizeHeroes
 import { adoptGearStats, extractGearReport, sanitizeGearRegistry } from './economyGear.ts';
 import { extractExpeditionReport, sanitizeExpeditionState } from './economyExpeditions.ts';
 import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
+import { sanitizeCompanions } from '../shared/companionRules.ts';
 import { WEEKLY_GOALS, WEEKLY_TIERS, type WeeklyState } from '../shared/weeklyRules.ts';
 import { advanceLedger, sanitizeBuildState, sanitizeResearchState, type AdvanceResult } from './economyCommands.ts';
 
@@ -231,6 +232,7 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   if (r.world && typeof r.world === 'object') ledger.world = sanitizeWorld(r.world, Date.now());
   if (r.heroes && typeof r.heroes === 'object') ledger.heroes = sanitizeHeroes(r.heroes);
   if (r.gear && typeof r.gear === 'object') ledger.gear = sanitizeGearRegistry(r.gear);
+  if (r.companions && typeof r.companions === 'object') ledger.companions = sanitizeCompanions(r.companions);
   if (r.shopPurchases && typeof r.shopPurchases === 'object') {
     ledger.shopPurchases = Object.fromEntries(
       Object.entries(r.shopPurchases as Record<string, unknown>)
@@ -800,6 +802,7 @@ export function reconcileEconomy(
     ...(finalWorld ? { world: structuredClone(finalWorld) } : {}),
     ...(finalHeroes ? { heroes: structuredClone(finalHeroes) } : {}),
     ...(finalGear ? { gear: structuredClone(finalGear) } : {}),
+    ...(prev.companions ? { companions: structuredClone(prev.companions) } : {}),
     ...(pendingKept ? { pendingCredits: { ...pendingKept } } : {}),
     ...(debitsKept ? { pendingDebits: { ...debitsKept } } : {}),
     ...(prev.shieldUntil ? { shieldUntil: prev.shieldUntil } : {}),
@@ -843,6 +846,7 @@ export function reconcileEconomy(
             ...(ledger.world ? { world: structuredClone(ledger.world) } : {}),
             ...(ledger.heroes ? { heroes: structuredClone(ledger.heroes) } : {}),
             ...(ledger.gear ? { gear: structuredClone(ledger.gear) } : {}),
+            ...(ledger.companions ? { companions: structuredClone(ledger.companions) } : {}),
             ...(ledger.vip ? { vip: { ...ledger.vip } } : {}),
             ...(ledger.daily ? { daily: { ...ledger.daily } } : {}),
             ...(ledger.research

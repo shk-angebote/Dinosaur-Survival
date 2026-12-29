@@ -5,6 +5,8 @@
  */
 import type { EconomyLedgerDTO, PvpAttackDTO } from '../shared/apiTypes.ts';
 import { dropShieldForAttack, SHIELD_WARNING, shieldRemainingMs } from '../shared/shieldRules.ts';
+import { companionLethality, withCompanionSpeed } from '../shared/companionRules.ts';
+import { spendSkill } from './economyCompanions.ts';
 import { garrisonInside, soldierCount, type ConstructionBuilder, type GarrisonOwner } from '../shared/allianceConstruction.ts';
 import { isAdjacentToAlliance, siegeCheck, splitLosses, structureHpNow, type StructureKind } from '../shared/structureSiege.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
@@ -78,7 +80,7 @@ function allowed(ctx: PvpContext, sc: StructureContext, attackerUid: string, vie
 export function startStructureAttack(
   ctx: PvpContext,
   sc: StructureContext,
-  req: { attackerUid: string; allianceId: string; ref: StructureRef; heroIds: unknown; troops: unknown; acceptShieldLoss?: boolean },
+  req: { attackerUid: string; allianceId: string; ref: StructureRef; heroIds: unknown; troops: unknown; acceptShieldLoss?: boolean; companionId?: unknown; companionSkill?: unknown },
   nowMs: number
 ): StartPvpResult {
   const no = (code: string, error: string): StartPvpResult => ({ ok: false, code, error });
@@ -87,12 +89,12 @@ export function startStructureAttack(
   const check = allowed(ctx, sc, req.attackerUid, view, nowMs);
   if (!check.ok) return check;
   const ledger = ctx.ledger(req.attackerUid)!;
-  const picked = pickSquad(ctx, req.attackerUid, ledger, req);
+  const picked = pickSquad(ctx, req.attackerUid, ledger, req, nowMs);
   if (!picked.ok) return picked;
   if (shieldRemainingMs(ledger.shieldUntil, nowMs) > 0 && !req.acceptShieldLoss) return no('shield_warning', SHIELD_WARNING);
 
   const targetTile = { tileX: view.tileX, tileY: view.tileY };
-  const travelMs = Math.max(1, ctx.travelSec(req.attackerUid, targetTile)) * 1000;
+  const travelMs = withCompanionSpeed(Math.max(1, ctx.travelSec(req.attackerUid, targetTile)), picked.companion?.bonus) * 1000;
   const attack: PvpAttackDTO = {
     attackId: `pvp_${nowMs}_${Math.floor(ctx.rand() * 1e9)}`,
     attackerUid: req.attackerUid,
@@ -100,7 +102,7 @@ export function startStructureAttack(
     attackerName: ctx.settlement(req.attackerUid)?.tribeName || 'Unbekannter Stamm',
     defenderName: `${structureLabel(view.kind)} (${view.allianceName})`,
     targetTile,
-    force: pvpForce(ledger, picked.troops, picked.heroIds, 'attack'),
+    force: pvpForce(ledger, picked.troops, picked.heroIds, 'attack', picked.companion),
     startedAt: nowMs,
     arrivesAt: nowMs + travelMs,
     returnsAt: nowMs + travelMs * 2,
@@ -109,6 +111,7 @@ export function startStructureAttack(
   };
   ctx.attacks.set(attack.attackId, attack);
   const paid = { ...ledger };
+  spendSkill(paid, picked.companion, nowMs);
   dropShieldForAttack(paid, nowMs);
   ctx.putLedger(req.attackerUid, paid);
   return { ok: true, attack };
@@ -155,7 +158,7 @@ export function structureArrives(ctx: PvpContext, sc: StructureContext, a: PvpAt
   const woundedByPlayer = new Map<string, Troops>();
   inside.forEach(({ squad, lossFactor }, i) => {
     const lost = perSquad[i];
-    for (const t of TROOP_TYPES) lost[t] = Math.round(lost[t] * lossFactor);
+    for (const t of TROOP_TYPES) lost[t] = Math.min(squad.troops[t], Math.round(lost[t] * lossFactor * companionLethality(a.force.companion?.bonus)));
     if (!TROOP_TYPES.some((t) => lost[t] > 0)) return;
     for (const t of TROOP_TYPES) squad.troops[t] -= lost[t];
     const sum = woundedByPlayer.get(squad.uid) ?? { slinger: 0, clubman: 0, dinorider: 0 };

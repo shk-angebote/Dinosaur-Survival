@@ -17,6 +17,8 @@ import {
 import { DINO_HUNT_STAMINA_COST, MAX_HUNT_MARCHES, MAX_HUNT_TRAVEL_SEC, MIN_HUNT_TRAVEL_SEC } from '../shared/huntRules.ts';
 import { type NodeResource } from '../shared/worldNodes.ts';
 import { evaluateHuntSquad, homeTroops, troopBonusPct } from './economyCombat.ts';
+import { cleanCompanionMarch, companionAttackPct, withCompanionCapacity, withCompanionSpeed, type CompanionId, type CompanionMarchDTO } from '../shared/companionRules.ts';
+import { chooseCompanion, spendSkill } from './economyCompanions.ts';
 import type { NodeWorld } from './nodeWorld.ts';
 
 const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -63,8 +65,15 @@ export function cleanGather(raw: unknown): GatherJobDTO | null {
     resolved: r.resolved !== false,
     ...(num(r.yieldMult) > 1 ? { yieldMult: Math.min(5, num(r.yieldMult)) } : {}),
     ...(r.recalled === true ? { recalled: true } : {}),
+    ...cleanCompanion(r.companion),
     ...(cleanContest(r.contest) ? { contest: cleanContest(r.contest)! } : {}),
   };
+}
+
+/** Begleiter eines gespeicherten Trupps. */
+export function cleanCompanion(raw: unknown): { companion?: CompanionMarchDTO } {
+  const companion = cleanCompanionMarch(raw);
+  return companion ? { companion } : {};
 }
 
 function cleanContest(raw: unknown): GatherJobDTO['contest'] | undefined {
@@ -84,6 +93,8 @@ export interface Reservation {
   troops: Record<TroopType, number>;
   /** Weitere laufende Märsche außerhalb des Buchs (Angriffe auf Siedlungen). */
   marches?: number;
+  /** Begleiter in diesen Märschen. */
+  companionIds?: CompanionId[];
 }
 
 /** Alle Trupps im Buch, die gerade unterwegs sind: Jagden, Sammelzüge und Züge durch die Dino-Höhlen. */
@@ -117,10 +128,11 @@ export const isMarching = (ledger: EconomyLedgerDTO, marchId: string) => marches
  */
 export function prepareHuntSquad(
   ledger: EconomyLedgerDTO,
-  req: { heroIds?: unknown; troops?: unknown; travelSec?: number },
+  req: { heroIds?: unknown; troops?: unknown; travelSec?: number; companionId?: unknown; companionSkill?: unknown },
   species: { id: string; counterRole: string } | null,
-  reserved?: Reservation
-): { ok: true; heroIds: string[]; troops: TroopCounts; power: SquadPower; travelSec: number } | { ok: false; code: string; error: string } {
+  reserved: Reservation | undefined,
+  nowMs: number
+): { ok: true; companion?: CompanionMarchDTO; heroIds: string[]; troops: TroopCounts; power: SquadPower; travelSec: number } | { ok: false; code: string; error: string } {
   const stamina = ledger.world?.stamina ?? 0;
   if (stamina < DINO_HUNT_STAMINA_COST) return { ok: false, code: 'stamina', error: `Zu wenig Ausdauer (${Math.floor(stamina)}/${DINO_HUNT_STAMINA_COST}).` };
   const heroIds = Array.isArray(req.heroIds) ? req.heroIds.filter((x): x is string => typeof x === 'string') : [];
@@ -133,12 +145,15 @@ export function prepareHuntSquad(
     if (wanted[t] > Math.max(0, home[t] - awayT[t])) return { ok: false, code: 'invalid_troops', error: 'Mehr Soldaten als verfügbar.' };
   }
   if (TROOP_TYPES.every((t) => wanted[t] === 0)) return { ok: false, code: 'no_troops', error: 'Wähle mindestens 1 Soldaten.' };
-  const limit = marchCapacity(heroIds, ledger.heroes ?? {}, (id) => ledger.inputs.completedTechs.includes(id));
+  const chosen = chooseCompanion(ledger, req, reserved, nowMs);
+  if (!chosen.ok) return chosen;
+  const { companion } = chosen;
+  const limit = withCompanionCapacity(marchCapacity(heroIds, ledger.heroes ?? {}, (id) => ledger.inputs.completedTechs.includes(id)), companion?.bonus);
   if (TROOP_TYPES.reduce((a, t) => a + wanted[t], 0) > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
-  const squad = evaluateHuntSquad(ledger, heroIds, wanted, species);
+  const squad = evaluateHuntSquad(ledger, heroIds, wanted, species, companionAttackPct(companion?.bonus, 'dinos'));
   if (!squad.ok) return squad;
-  const travelSec = Math.max(MIN_HUNT_TRAVEL_SEC, Math.min(MAX_HUNT_TRAVEL_SEC, Math.floor(num(req.travelSec, MIN_HUNT_TRAVEL_SEC))));
-  return { ok: true, heroIds: squad.heroIds, troops: wanted, power: squad.power, travelSec };
+  const travelSec = Math.max(MIN_HUNT_TRAVEL_SEC, withCompanionSpeed(Math.min(MAX_HUNT_TRAVEL_SEC, Math.floor(num(req.travelSec, MIN_HUNT_TRAVEL_SEC))), companion?.bonus));
+  return { ok: true, companion, heroIds: squad.heroIds, troops: wanted, power: squad.power, travelSec };
 }
 
 export interface StartGatherRequest {
@@ -148,13 +163,15 @@ export interface StartGatherRequest {
   troops?: unknown;
   travelSec?: number;
   acceptShieldLoss?: boolean;
+  companionId?: unknown;
+  companionSkill?: unknown;
 }
 export type StartGatherResult = { ok: true; job: GatherJobDTO } | { ok: false; code: string; error: string };
-type Squad = Pick<GatherJobDTO, 'heroIds' | 'troops' | 'squadPower' | 'startedAt' | 'arriveAt' | 'travelSec'>;
+type Squad = Pick<GatherJobDTO, 'heroIds' | 'troops' | 'squadPower' | 'startedAt' | 'arriveAt' | 'travelSec' | 'companion'>;
 
 /** Kampfkraft eines Sammeltrupps. An einer umkämpften Stelle stehen sich Spieler gegenüber. */
-export const gatherSquadPower = (ledger: EconomyLedgerDTO, heroIds: string[], troops: TroopCounts): number =>
-  volcanoSquadPower(heroIds, troops, ledger.heroes ?? {}, ledger.gear, troopBonusPct(ledger), false, ledger.inputs.completedTechs, ledger.troops?.tiers);
+export const gatherSquadPower = (ledger: EconomyLedgerDTO, heroIds: string[], troops: TroopCounts, companion?: CompanionMarchDTO): number =>
+  volcanoSquadPower(heroIds, troops, ledger.heroes ?? {}, ledger.gear, troopBonusPct(ledger) + companionAttackPct(companion?.bonus, 'players'), false, ledger.inputs.completedTechs, ledger.troops?.tiers);
 
 /** Prüft Helden und Soldaten im Buch und rechnet Kampfkraft und Ankunft. Für Sammelstellen und Glutbrocken gleich. */
 export function prepareSquad(
@@ -181,11 +198,14 @@ export function prepareSquad(
   }
   const soldiers = TROOP_TYPES.reduce((a, t) => a + wanted[t], 0);
   if (ids.length === 0 && soldiers === 0) return { ok: false, code: 'no_squad', error: 'Wähle mindestens einen Helden oder Soldaten.' };
-  const limit = marchCapacity(ids, heroes, (id) => ledger.inputs.completedTechs.includes(id));
+  const chosen = chooseCompanion(ledger, req, reserved, nowMs);
+  if (!chosen.ok) return chosen;
+  const { companion } = chosen;
+  const limit = withCompanionCapacity(marchCapacity(ids, heroes, (id) => ledger.inputs.completedTechs.includes(id)), companion?.bonus);
   if (soldiers > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
 
-  const travelSec = Math.max(MIN_GATHER_TRAVEL_SEC, Math.min(MAX_GATHER_TRAVEL_SEC, Math.floor(num(req.travelSec, MIN_GATHER_TRAVEL_SEC))));
-  return { ok: true, squad: { heroIds: ids, troops: wanted, squadPower: gatherSquadPower(ledger, ids, wanted), startedAt: nowMs, arriveAt: nowMs + travelSec * 1000, travelSec } };
+  const travelSec = Math.max(MIN_GATHER_TRAVEL_SEC, withCompanionSpeed(Math.min(MAX_GATHER_TRAVEL_SEC, Math.floor(num(req.travelSec, MIN_GATHER_TRAVEL_SEC))), companion?.bonus));
+  return { ok: true, squad: { heroIds: ids, troops: wanted, squadPower: gatherSquadPower(ledger, ids, wanted, companion), startedAt: nowMs, arriveAt: nowMs + travelSec * 1000, travelSec, ...(companion ? { companion } : {}) } };
 }
 
 export function startGather(
@@ -229,6 +249,7 @@ export function startGather(
     dropShieldForAttack(ledger, nowMs);
   }
   w.gathers.push(job);
+  spendSkill(ledger, job.companion, nowMs);
   (node.pending ??= []).push({ uid, marchId, arriveAt });
   return { ok: true, job };
 }

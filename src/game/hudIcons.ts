@@ -45,6 +45,8 @@ export const HUD_ICONS = {
   fire: `<path d="M12 2c3 4 6 6.500 6 10.500a6 6 0 0 1-12 0C6 10 8 8 9 6c.500 2 1.500 2.500 2 3 1-2 1.500-4.500 1-7Z" fill="#fb7a24" ${O}/><path d="M12 11c1.500 2 3 3 3 4.500a3 3 0 0 1-6 0c0-1.500 1.500-2.500 3-4.500Z" fill="#ffd35a"/><path d="m4 22 16-3M4 19l16 3" fill="none" stroke="#a86a34" stroke-width="2.2" stroke-linecap="round"/>`,
   // Dino-Höhle mit Augen im Dunkeln
   cave: `<path d="M1.500 21.500 4 11l4-6 5-2.500 5 3.500 3 6 1.500 9.500Z" fill="#9b948c" ${O}/><path d="m4 11 4-6 5-2.500-3 5.500Z" fill="#c9c2b8"/><path d="M6 21.500c0-7 2.500-11 6-11s6 4 6 11Z" fill="#2a1608"/><circle cx="9.900" cy="16" r="1.300" fill="#ffd35a"/><circle cx="14.100" cy="16" r="1.300" fill="#ffd35a"/>`,
+  // Pfotenabdruck: Begleiter aus dem Stall
+  paw: `<path d="M12 11.500c3.500 0 6 3 6 6 0 2.500-2 3.500-6 3.500s-6-1-6-3.500c0-3 2.500-6 6-6Z" fill="#c98d52" ${O}/><ellipse cx="4.500" cy="10.500" rx="2" ry="2.800" fill="#c98d52" ${O}/><ellipse cx="9" cy="6" rx="2.100" ry="3" fill="#c98d52" ${O}/><ellipse cx="15" cy="6" rx="2.100" ry="3" fill="#c98d52" ${O}/><ellipse cx="19.500" cy="10.500" rx="2" ry="2.800" fill="#c98d52" ${O}/>`,
   // Gebäudeleiste: Info, Ausbau, Heilung, Forschung, Schutz
   details: `<circle cx="12" cy="12" r="10" fill="#2f9fe0" ${O}/><circle cx="12" cy="7" r="1.700" fill="#eafaff"/><path d="M12 11v7" fill="none" stroke="#eafaff" stroke-width="2.800" stroke-linecap="round"/>`,
   upgrade: `<polygon points="12,2 22,12 16,12 16,21 8,21 8,12 2,12" fill="#3fbf5f" ${O}/><path d="m7 10 5-5 5 5" fill="none" stroke="#c9ffd6" stroke-width="1.600" stroke-linecap="round"/>`,

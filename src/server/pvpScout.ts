@@ -11,9 +11,9 @@ import { mailHeroes, mailTroops } from './reportParts.ts';
 
 export function pvpScoutDetail(
   target: EconomyLedgerDTO,
-  o: { reserved: Reservation; resources: PvpResources; name: string; allianceTag?: string; tile: { tileX: number; tileY: number } }
+  o: { reserved: Reservation; nowMs?: number; resources: PvpResources; name: string; allianceTag?: string; tile: { tileX: number; tileY: number } }
 ): ScoutReportDetail {
-  const defender = pvpDefender(target, o.reserved);
+  const defender = pvpDefender(target, o.reserved, o.nowMs);
   const barricadeLevel = target.buildings.barricade?.level ?? 0;
   return {
     targetName: o.name,

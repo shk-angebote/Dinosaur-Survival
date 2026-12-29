@@ -10,6 +10,8 @@ import { PVP_DEFEAT_SHIELD_MS, PVP_SCOUT_COST, pvpTargetCheck } from '../shared/
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import type { MailEntry } from '../shared/mailboxStore.ts';
 import { creditLedger } from './allianceEconomy.ts';
+import { withCompanionCapacity, withCompanionSpeed, type CompanionId, type CompanionMarchDTO } from '../shared/companionRules.ts';
+import { chooseCompanion, spendSkill } from './economyCompanions.ts';
 import { homeTroops } from './economyCombat.ts';
 import { advanceLedger } from './economyCommands.ts';
 import { awayHeroes, awayTroops, marchCount, type Reservation } from './economyGather.ts';
@@ -49,14 +51,16 @@ export interface PvpContext {
 export function pvpReservation(attacks: Iterable<PvpAttackDTO>, uid: string): Reservation {
   const troops: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
   const heroIds: string[] = [];
+  const companionIds: CompanionId[] = [];
   let marches = 0;
   for (const a of attacks) {
     if (a.attackerUid !== uid) continue;
     marches++;
     heroIds.push(...a.force.heroIds);
+    if (a.force.companion) companionIds.push(a.force.companion.id);
     for (const t of TROOP_TYPES) troops[t] += a.force.troops[t];
   }
-  return { heroIds, troops, marches };
+  return { heroIds, troops, marches, ...(companionIds.length ? { companionIds } : {}) };
 }
 
 const bonfire = (l: EconomyLedgerDTO) => l.buildings.bonfire?.level ?? 0;
@@ -83,8 +87,9 @@ export function pickSquad(
   ctx: Pick<PvpContext, 'reserved'>,
   attackerUid: string,
   ledger: EconomyLedgerDTO,
-  req: { heroIds: unknown; troops: unknown }
-): { ok: true; troops: Troops; heroIds: string[] } | { ok: false; code: string; error: string } {
+  req: { heroIds: unknown; troops: unknown; companionId?: unknown; companionSkill?: unknown },
+  nowMs: number
+): { ok: true; troops: Troops; heroIds: string[]; companion?: CompanionMarchDTO } | { ok: false; code: string; error: string } {
   const reserved = ctx.reserved(attackerUid);
   const no = (code: string, error: string) => ({ ok: false as const, code, error });
   const raw = (req.troops && typeof req.troops === 'object' ? req.troops : {}) as Partial<Troops>;
@@ -103,17 +108,20 @@ export function pickSquad(
   if (heroIds.length > MAX_SQUAD_HEROES || new Set(heroIds).size !== heroIds.length || heroIds.some((id) => !ledger.heroes?.[id]?.unlocked || away.has(id))) {
     return no('invalid_heroes', 'Ein Held ist nicht verfügbar.');
   }
-  const limit = marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id)));
+  const chosen = chooseCompanion(ledger, req, reserved, nowMs);
+  if (!chosen.ok) return chosen;
+  const { companion } = chosen;
+  const limit = withCompanionCapacity(marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id))), companion?.bonus);
   if (total > limit) return no('march_size', marchSizeError(limit));
   if (marchCount(ledger) + (reserved.marches ?? 0) >= MAX_HUNT_MARCHES) return no('busy', 'Zu viele Trupps unterwegs.');
-  return { ok: true, troops, heroIds };
+  return { ok: true, troops, heroIds, ...(companion ? { companion } : {}) };
 }
 
 export type StartPvpResult = { ok: true; attack: PvpAttackDTO } | { ok: false; code: string; error: string };
 
 export function startPvpAttack(
   ctx: PvpContext,
-  req: { attackerUid: string; targetUid: string; heroIds: unknown; troops: unknown; acceptShieldLoss?: boolean },
+  req: { attackerUid: string; targetUid: string; heroIds: unknown; troops: unknown; acceptShieldLoss?: boolean; companionId?: unknown; companionSkill?: unknown },
   nowMs: number
 ): StartPvpResult {
   const { attackerUid, targetUid } = req;
@@ -121,14 +129,14 @@ export function startPvpAttack(
   if (!allowed.ok) return allowed;
   const ledger = ctx.ledger(attackerUid)!;
   const no = (code: string, error: string): StartPvpResult => ({ ok: false, code, error });
-  const picked = pickSquad(ctx, attackerUid, ledger, req);
+  const picked = pickSquad(ctx, attackerUid, ledger, req, nowMs);
   if (!picked.ok) return picked;
-  const { troops, heroIds } = picked;
+  const { troops, heroIds, companion } = picked;
 
   if (shieldRemainingMs(ledger.shieldUntil, nowMs) > 0 && !req.acceptShieldLoss) return no('shield_warning', SHIELD_WARNING);
   const village = ctx.settlement(targetUid)!;
   const targetTile = { tileX: Number(village.tileX) || 0, tileY: Number(village.tileY) || 0 };
-  const travelMs = Math.max(1, ctx.travelSec(attackerUid, targetTile)) * 1000;
+  const travelMs = withCompanionSpeed(Math.max(1, ctx.travelSec(attackerUid, targetTile)), companion?.bonus) * 1000;
   const attack: PvpAttackDTO = {
     attackId: `pvp_${nowMs}_${Math.floor(ctx.rand() * 1e9)}`,
     attackerUid,
@@ -136,7 +144,7 @@ export function startPvpAttack(
     attackerName: ctx.settlement(attackerUid)?.tribeName || 'Unbekannter Stamm',
     defenderName: village.tribeName || 'Unbekannter Stamm',
     targetTile,
-    force: pvpForce(ledger, troops, heroIds, 'attack'),
+    force: pvpForce(ledger, troops, heroIds, 'attack', companion),
     startedAt: nowMs,
     arrivesAt: nowMs + travelMs,
     returnsAt: nowMs + travelMs * 2,
@@ -145,6 +153,7 @@ export function startPvpAttack(
   ctx.attacks.set(attack.attackId, attack);
   // Wer angreift, verliert seinen Feuerring
   const paid = { ...ledger };
+  spendSkill(paid, companion, nowMs);
   dropShieldForAttack(paid, nowMs);
   ctx.putLedger(attackerUid, paid);
   return { ok: true, attack };
@@ -237,6 +246,7 @@ function scoutArrives(ctx: PvpContext, a: PvpAttackDTO, moved: boolean): void {
   for (const k of KEYS) resources[k] = Math.max(0, (now[k] || 0) - (target.pendingDebits?.[k] || 0));
   const detail = pvpScoutDetail(copy, {
     reserved: ctx.reserved(a.defenderUid),
+    nowMs: at,
     resources,
     name: a.defenderName,
     allianceTag: ctx.allianceTag?.(a.defenderUid),
@@ -268,7 +278,8 @@ function arrive(ctx: PvpContext, a: PvpAttackDTO): boolean {
   const resources = { meat: 0, wood: 0, stone: 0, fur: 0 };
   for (const k of KEYS) resources[k] = Math.max(0, (now[k] || 0) - (open[k] || 0));
 
-  const defence = pvpDefender(def, ctx.reserved(a.defenderUid));
+  const defence = pvpDefender(def, ctx.reserved(a.defenderUid), at);
+  spendSkill(def, defence.companion, at);
   const result = resolvePvp({
     attacker: a.force,
     defender: defence,

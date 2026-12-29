@@ -8,6 +8,8 @@ import {
 import {
   BUILDING_RULES,
   MAX_LEVEL,
+  STABLE_BONFIRE,
+  maxLevelOf,
   FREE_FINISH_SEC,
   BASE_BUILD_SECONDS,
   calcBuildingCost,
@@ -17,7 +19,7 @@ import {
 // Regeln stehen jetzt in src/shared/buildingRules.ts (gemeinsam mit dem Server). Hier weiter verfügbar:
 import { calcPopMax } from '../shared/economySim';
 import { calcInfirmaryCapacity } from '../shared/healRules';
-export { MAX_LEVEL, FREE_FINISH_SEC, BASE_BUILD_SECONDS, calcBuildingCost, calcBuildingDuration, calcPopMax };
+export { MAX_LEVEL, maxLevelOf, FREE_FINISH_SEC, BASE_BUILD_SECONDS, calcBuildingCost, calcBuildingDuration, calcPopMax };
 
 /**
  * Ausgelagertes Modul für Siedlungs- und Gebäudelogik:
@@ -33,6 +35,7 @@ export { MAX_LEVEL, FREE_FINISH_SEC, BASE_BUILD_SECONDS, calcBuildingCost, calcB
 // SF 4: Dinoreiter-Gehege & Späher-Posten (+ Weltkarte & Wildnis)
 // SF 5: Steinschleuderer-Lager & Keulenschwinger-Arena
 // SF 6: Allianz-Fenster
+// SF 15: Stall (Begleiter)
 export const BUILDING_UNLOCK_BONFIRE_LEVEL = Object.freeze({
   bonfire: 0,
   lumber: 1,
@@ -50,6 +53,7 @@ export const BUILDING_UNLOCK_BONFIRE_LEVEL = Object.freeze({
   scout: 4,
   slinger: 5,
   clubman: 5,
+  stable: STABLE_BONFIRE[0],
 });
 
 export const FEATURE_UNLOCK_BONFIRE_LEVEL = Object.freeze({
@@ -225,6 +229,14 @@ const BUILDING_UI = {
     desc: 'Befestigter Schutzwall aus Basaltblöcken, Hartholz-Palisaden und angespitzten Knochenpfählen am südlichen Dorfrand. Erhöht die Verteidigungskraft deiner Siedlung, schützt die Garnison und reduziert feindliche Plünderungen.',
     pos: { x: 50.0, y: 97.5 },
   },
+  stable: {
+    id: 'stable',
+    name: 'Der Stall',
+    shortName: 'Stall',
+    role: 'Begleiter',
+    desc: 'Der Stallmeister wirbt hier Begleiter an, trainiert sie und rüstet sie aus. Ein Begleiter zieht mit einem Trupp los oder bewacht dein Dorf.',
+    pos: { x: 80.0, y: 14.0 },
+  },
 };
 
 function mergeBuildingDefs(ui) {
@@ -254,6 +266,7 @@ export const BUILDING_ORDER = [
   'marketplace',
   'warehouse',
   'barricade',
+  'stable',
 ];
 
 /**
@@ -476,10 +489,10 @@ export function evaluateVillageBuildingRequirements(state, buildingId, buildingR
   const targetLevel = curLevel + 1;
   const bonfireLvl = state.buildings.bonfire.level;
 
-  if (curLevel >= MAX_LEVEL) {
+  if (curLevel >= maxLevelOf(buildingId)) {
     return {
       isMax: true,
-      targetLevel: MAX_LEVEL,
+      targetLevel: maxLevelOf(buildingId),
       checks: [],
       allMet: false,
       nextHint: null,
@@ -524,6 +537,8 @@ export function evaluateVillageBuildingRequirements(state, buildingId, buildingR
         neededBonfireLvl = Math.floor(Number(req.minLevel));
       }
     }
+
+    if (buildingId === 'stable') neededBonfireLvl = STABLE_BONFIRE[curLevel];
 
     checks.push({
       label: t('bldg.reqBonfire', { lv: neededBonfireLvl, cur: bonfireLvl }, `${BUILDINGS.bonfire.name} Lv. ${neededBonfireLvl}`),

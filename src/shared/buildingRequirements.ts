@@ -3,7 +3,7 @@
  * (`evaluateVillageBuildingRequirements` in src/game/villageBuildings.js), aber ohne Texte und ohne Browser.
  * Der Server prüft damit mit seinen eigenen Gebäudestufen. Ein Test vergleicht beide Versionen.
  */
-import { MAX_LEVEL } from './buildingRules';
+import { STABLE_BONFIRE, maxLevelOf } from './buildingRules';
 
 /** Ab welcher Signalfeuer-Stufe ein Gebäude gebaut werden darf (Quelle: villageBuildings.js, der Test vergleicht beide). */
 export const BUILDING_UNLOCK_BONFIRE_LEVEL: Readonly<Record<string, number>> = Object.freeze({
@@ -23,6 +23,7 @@ export const BUILDING_UNLOCK_BONFIRE_LEVEL: Readonly<Record<string, number>> = O
   scout: 4,
   slinger: 5,
   clubman: 5,
+  stable: STABLE_BONFIRE[0],
 });
 
 /** Rotierendes zweites Pflichtgebäude für das Große Signalfeuer (Stufe X -> X+1). */
@@ -57,8 +58,8 @@ export function evaluateBuildingRequirements(
   const curLevel = lvl(buildingId);
   const targetLevel = curLevel + 1;
 
-  if (curLevel >= MAX_LEVEL) {
-    return { isMax: true, targetLevel: MAX_LEVEL, checks: [], allMet: false };
+  if (curLevel >= maxLevelOf(buildingId)) {
+    return { isMax: true, targetLevel: maxLevelOf(buildingId), checks: [], allMet: false };
   }
 
   const checks: BuildingRequirementCheck[] = [];
@@ -74,7 +75,7 @@ export function evaluateBuildingRequirements(
   } else {
     // Alle normalen Gebäude hängen nur von der Signalfeuer-Stufe ab.
     const reqBonfire = BUILDING_UNLOCK_BONFIRE_LEVEL[buildingId] || 0;
-    const neededBonfireLvl = Math.max(targetLevel, reqBonfire);
+    const neededBonfireLvl = buildingId === 'stable' ? STABLE_BONFIRE[curLevel] : Math.max(targetLevel, reqBonfire);
     add('bonfire', neededBonfireLvl);
   }
 

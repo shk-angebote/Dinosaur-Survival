@@ -9,6 +9,8 @@ import {
 } from '../shared/fireRain.ts';
 import { homeTravelSec } from '../shared/heroSkills.ts';
 import { MAX_HUNT_MARCHES } from '../shared/huntRules.ts';
+import { FIRE_CHUNK_SUPPLY } from '../shared/companionRules.ts';
+import { spendSkill, stableSupply } from './economyCompanions.ts';
 import { ASH_ITEM } from '../shared/volcanicAsh.ts';
 import { isNoSpawnSpot, pickFreeSpawnSpot, type ExclusionPoint, type SpawnAllowed } from '../shared/worldDinos.ts';
 import { isMarching, marchCount, prepareSquad, type Reservation, type StartGatherRequest, type StartGatherResult } from './economyGather.ts';
@@ -121,12 +123,14 @@ export function startFireChunk(
   const { arriveAt, travelSec } = prepared.squad;
   const gatherEndsAt = arriveAt + FIRE_RAIN.salvageMs;
   const loot = rollFireChunk(hourlyProduction(ledger, ledger.inputs).stone, FIRE_RAIN.ashPerDay - tally.ash, rand);
+  const items = { ...loot.items, ...stableSupply(ledger, FIRE_CHUNK_SUPPLY as Record<string, number>) };
   const job: GatherJobDTO = {
     id: marchId, nodeId: chunk.id, resource: 'stone', level: 1,
     ...prepared.squad,
-    amount: loot.stone, items: loot.items, xp: 0,
+    amount: loot.stone, items, xp: 0,
     gatherEndsAt, returnAt: gatherEndsAt + homeTravelSec(travelSec, prepared.squad.heroIds, ledger.heroes) * 1000, nodeVersion: 0, resolved: true,
   };
+  spendSkill(ledger, job.companion, nowMs);
   chunk.takenUntil = gatherEndsAt;
   w.fireRain = { ...tally, chunks: tally.chunks + 1, ash: tally.ash + (loot.items[ASH_ITEM] ?? 0) };
   (w.gathers ??= []).push(job);

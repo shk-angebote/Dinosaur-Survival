@@ -3,6 +3,7 @@ import type { VolcanoContribution } from './volcanoGarrison.ts';
 import type { FireChunkDTO, FireRainDTO, FireRainTally } from './fireRain.ts';
 import type { HeroStateDTO } from "./heroRules.ts";
 import type { GearItemDTO } from "./gearRules.ts";
+import type { CompanionId, CompanionMarchDTO, CompanionsDTO } from './companionRules.ts';
 import type { AllianceEconomyBonus } from './allianceEconomy.ts';
 /**
  * Einheitliche API-Verträge (v1) für Web-Client (React + Three.js),
@@ -63,6 +64,8 @@ export interface HuntJobDTO {
   dinoLevel: number;
   heroIds: string[];
   troops: Record<TroopKey, number>;
+  /** Mitziehender Begleiter aus dem Stall. */
+  companion?: CompanionMarchDTO;
   squadPower: number;
   dinoPower: number;
   victory: boolean;
@@ -88,6 +91,8 @@ export interface GatherJobDTO {
   level: number;
   heroIds: string[];
   troops: Record<TroopKey, number>;
+  /** Mitziehender Begleiter aus dem Stall. */
+  companion?: CompanionMarchDTO;
   squadPower: number;
   /** Menge, die der Server beim Start für diesen Trupp aus der Stelle reserviert hat. */
   amount: number;
@@ -138,6 +143,8 @@ export interface DelveJobDTO {
   heroIds: string[];
   troops: Record<TroopKey, number>;
   wounded: Record<TroopKey, number>;
+  /** Mitziehender Begleiter aus dem Stall. */
+  companion?: CompanionMarchDTO;
   startedAt: number;
   /** Ankunft an der Höhle (Serverzeit). */
   arriveAt: number;
@@ -227,6 +234,8 @@ export interface EconomyLedgerDTO {
   heroes?: Record<string, HeroStateDTO>;
   /** Ausrüstungs-Verzeichnis (M5 Teil 3c-1), nach Gegenstands-Kennung. */
   gear?: Record<string, GearItemDTO>;
+  /** Stall: Begleiter. Entsteht nur auf dem Server, eine Meldung des Browsers wird nie übernommen. */
+  companions?: CompanionsDTO;
   /** Gutschriften aus abgeschlossenem Spieler-Handel, die der Browser mit der nächsten Antwort einmalig bucht. */
   pendingCredits?: Partial<Record<ResourceKey, number>>;
   /** Geplünderte Rohstoffe: werden beim nächsten Abgleich abgezogen. */
@@ -243,6 +252,8 @@ export interface PvpForceDTO {
   bonusPct: number;
   /** Forschung „Schildwall“: eigene Verluste werden kleiner. */
   lossFactor: number;
+  /** Begleiter; Angriff und Schutz stecken schon in den Werten oben. */
+  companion?: CompanionMarchDTO;
 }
 
 /** Eigener laufender Angriff, wie ihn der Browser sieht. */
@@ -494,12 +505,27 @@ export type EconomyCommandType =
   | 'gear_mastery'
   | 'gear_reforge'
   | 'delve_start'
-  | 'delve_collect';
+  | 'delve_collect'
+  | 'companion_ration'
+  | 'companion_parcel'
+  | 'companion_recruit'
+  | 'companion_unlock'
+  | 'companion_train'
+  | 'companion_star'
+  | 'companion_skin'
+  | 'companion_guard'
+  | 'companion_gear_craft'
+  | 'companion_gear_improve'
+  | 'companion_gear_reroll';
 
 export interface EconomyCommandRequest {
   /** Bestätigung der Warnung: Der Angriff darf den Feuerring kosten. */
   acceptShieldLoss?: boolean;
   type: EconomyCommandType;
+  /** Begleiter: für die Befehle des Stalls, bei hunt_start, gather_start und delve_start der mitziehende. */
+  companionId?: string;
+  /** Spezialfähigkeit des mitziehenden Begleiters einsetzen. */
+  companionSkill?: boolean;
   /** Nur für teleport. */
   tileX?: number;
   tileY?: number;
@@ -567,7 +593,16 @@ export interface CompletedBuildDTO {
   rewards: BuildRewardDTO;
 }
 
+/** Ergebnis eines Rekrutier-Versuchs. `fragments` > 0: Den Begleiter gab es schon. */
+export interface RecruitResultDTO { id: CompanionId; fragments: number }
+
 export interface EconomyCommandResponse {
+  /** Stand des Stalls und welche Begleiter mit einem Trupp unterwegs sind. */
+  companions?: CompanionsDTO;
+  companionsAway?: CompanionId[];
+  /** Nur companion_recruit; companion_ration und companion_parcel. */
+  recruits?: RecruitResultDTO[];
+  ration?: Record<string, number>;
   shieldUntil?: number;
   /** Bis dahin lässt sich kein neuer Feuerring aktivieren (nach einem Angriff). */
   shieldLockUntil?: number;
@@ -672,6 +707,8 @@ export interface EconomySyncRequest {
 export type EconomyClaimStatus = 'approved' | 'partial' | 'duplicate' | 'rejected';
 
 export interface EconomySyncResponse {
+  companions?: CompanionsDTO;
+  companionsAway?: CompanionId[];
   shopPurchases?: Record<string, number>;
   ok: boolean;
   /** false = Server protokolliert nur und überschreibt nichts (Feuerschalter). */

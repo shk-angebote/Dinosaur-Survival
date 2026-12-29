@@ -59,6 +59,8 @@ export interface RallyParticipantDTO {
   leadAuraPct?: number;
   /** VIP-Bonus des Spielers, steckt schon in `power`. */
   vipPct?: number;
+  /** Mitziehender Begleiter aus dem Stall, vom Server geprüft. Steckt schon in `power` und `lossFactor`. */
+  companion?: import('./companionRules.ts').CompanionMarchDTO;
   /** Vom Server gesetzt: die Soldaten bleiben im Dorf-Bestand und sind bis zur Abholung gebunden. */
   reserved?: boolean;
   /** Vom Server gesetzt: Anteil der Verluste nach der Forschung „Schildwall“ (0.7 = 30 % weniger). */

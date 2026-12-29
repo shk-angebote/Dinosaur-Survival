@@ -14,6 +14,8 @@ import { marchCapacity } from '../shared/marchSize.ts';
 import { troopBonusPct } from '../shared/powerRules.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { queueCasualties } from './economyTroops.ts';
+import { COMPANION_ITEM_NAMES, companionAttackPct, companionLossFactor, worldBossSupply, type CompanionId, type CompanionItem, type CompanionMarchDTO } from '../shared/companionRules.ts';
+import { spendSkill, stableSupply } from './economyCompanions.ts';
 import { homeTroops } from './economyCombat.ts';
 import { awayHeroes, freeTroops } from './economyGather.ts';
 import { pickSquad, type PvpContext } from './pvpAttacks.ts';
@@ -25,6 +27,7 @@ export interface WorldBossAttack {
   boss: number;
   heroIds: string[];
   troops: TroopCounts;
+  companion?: CompanionMarchDTO;
   strength: number;
   startedAt: number;
   arrivesAt: number;
@@ -78,8 +81,8 @@ const trex = DINO_SPECIES.find((s) => s.id === WORLD_BOSS.speciesId)!;
 const zero = (): TroopCounts => ({ slinger: 0, clubman: 0, dinorider: 0 });
 const sum = (t: TroopCounts) => TROOP_TYPES.reduce((a, k) => a + t[k], 0);
 
-export function squadStrength(ledger: EconomyLedgerDTO, heroIds: string[], troops: TroopCounts): number {
-  return huntSquadPower(heroIds, troops, trex, ledger.heroes ?? {}, ledger.gear, troopBonusPct(ledger), ledger.inputs?.completedTechs, ledger.troops?.tiers).total;
+export function squadStrength(ledger: EconomyLedgerDTO, heroIds: string[], troops: TroopCounts, companion?: CompanionMarchDTO): number {
+  return huntSquadPower(heroIds, troops, trex, ledger.heroes ?? {}, ledger.gear, troopBonusPct(ledger) + companionAttackPct(companion?.bonus, 'dinos'), ledger.inputs?.completedTechs, ledger.troops?.tiers).total;
 }
 
 /** Stärke für die Lebenspunkte: beste 3 Helden und die stärksten eigenen Soldaten bis zur Marschgröße, auch unterwegs. */
@@ -112,15 +115,17 @@ export function autoSquad(ledger: EconomyLedgerDTO, reserved: ReturnType<PvpCont
 export function worldBossReservation(store: WorldBossStore, uid: string) {
   const troops = zero();
   const heroIds: string[] = [];
+  const companionIds: CompanionId[] = [];
   let marches = 0;
   for (const a of Object.values(store.attacks)) {
     if (a.uid !== uid) continue;
     marches++;
     heroIds.push(...a.heroIds);
+    if (a.companion) companionIds.push(a.companion.id);
     // Verwundete zählt nach der Ankunft schon das Buch mit
     for (const t of TROOP_TYPES) troops[t] += a.troops[t] - (a.wounded?.[t] ?? 0);
   }
-  return { heroIds, troops, marches };
+  return { heroIds, troops, marches, ...(companionIds.length ? { companionIds } : {}) };
 }
 
 function attacksUsed(store: WorldBossStore, uid: string, boss: number): number {
@@ -130,7 +135,7 @@ function attacksUsed(store: WorldBossStore, uid: string, boss: number): number {
 
 export type StartWorldBossResult = { ok: true; attack: WorldBossAttack } | { ok: false; code: string; error: string };
 
-export function startWorldBossAttack(ctx: WorldBossContext, req: { uid: string; heroIds?: unknown; troops?: unknown }, nowMs: number): StartWorldBossResult {
+export function startWorldBossAttack(ctx: WorldBossContext, req: { uid: string; heroIds?: unknown; troops?: unknown; companionId?: unknown; companionSkill?: unknown }, nowMs: number): StartWorldBossResult {
   const no = (code: string, error: string): StartWorldBossResult => ({ ok: false, code, error });
   tickWorldBoss(ctx, nowMs);
   const window = ctx.window(nowMs);
@@ -142,7 +147,7 @@ export function startWorldBossAttack(ctx: WorldBossContext, req: { uid: string; 
   if (attacksUsed(ctx.store, req.uid, state.startsAt) >= WORLD_BOSS.attacksPerPlayer) return no('no_attacks', 'Du hast alle deine Angriffe auf den Weltboss genutzt.');
   if (nowMs + ctx.marchMs > state.endsAt) return no('too_late', 'Zu spät: Dein Trupp käme erst nach dem Ende an.');
   const wanted = req.heroIds === undefined && req.troops === undefined ? autoSquad(ledger, ctx.reserved(req.uid)) : req;
-  const picked = pickSquad(ctx, req.uid, ledger, { heroIds: wanted.heroIds, troops: wanted.troops });
+  const picked = pickSquad(ctx, req.uid, ledger, { heroIds: wanted.heroIds, troops: wanted.troops, companionId: req.companionId, companionSkill: req.companionSkill }, nowMs);
   if (!picked.ok) return picked;
   let id = `wb_${nowMs}_${Math.floor(ctx.rand() * 1e9)}`;
   while (ctx.store.attacks[id]) id += 'x';
@@ -152,13 +157,19 @@ export function startWorldBossAttack(ctx: WorldBossContext, req: { uid: string; 
     boss: state.startsAt,
     heroIds: picked.heroIds,
     troops: picked.troops,
-    strength: squadStrength(ledger, picked.heroIds, picked.troops),
+    strength: squadStrength(ledger, picked.heroIds, picked.troops, picked.companion),
+    ...(picked.companion ? { companion: picked.companion } : {}),
     startedAt: nowMs,
     arrivesAt: nowMs + ctx.marchMs,
     returnsAt: nowMs + ctx.marchMs * 2,
     status: 'outbound',
   };
   ctx.store.attacks[attack.id] = attack;
+  if (attack.companion?.skill) {
+    const paid = { ...ledger };
+    spendSkill(paid, attack.companion, nowMs);
+    ctx.putLedger(req.uid, paid);
+  }
   return { ok: true, attack };
 }
 
@@ -168,7 +179,7 @@ function wound(ctx: WorldBossContext, attack: WorldBossAttack): void {
   const sent = sum(attack.troops);
   if (!ledger?.troops || sent <= 0) return;
   const beds = calcInfirmaryCapacity(ledger.buildings.infirmary?.level ?? 0, ledger.inputs?.completedTechs, ctx.bedsPct(attack.uid));
-  let rest = woundedCount(sent, beds, beds);
+  let rest = Math.round(woundedCount(sent, beds, beds) * companionLossFactor(attack.companion?.bonus));
   if (rest <= 0) return;
   const total = rest;
   const wounded = zero();
@@ -196,8 +207,9 @@ function arrive(ctx: WorldBossContext, attack: WorldBossAttack): void {
   if (!before && state.defeatedAt) ctx.announce('Der Weltboss ist besiegt! Der Kampf um die Schadensliste läuft weiter.', attack.arrivesAt);
 }
 
-const giftItems = (r: WorldBossReward) =>
+const giftItems = (r: WorldBossReward, supply: Record<string, number>) =>
   [
+    ...Object.entries(supply).map(([id, quantity]) => ({ id, label: COMPANION_ITEM_NAMES[id as CompanionItem], quantity })),
     { id: 'goldenBones', label: 'Goldene Knochen', quantity: r.goldenBones },
     { id: 'speedup_general_1h', label: 'Allgemein-Beschleuniger (1 Std.)', quantity: r.speedups },
   ].filter((it) => it.quantity > 0);
@@ -209,7 +221,7 @@ function settle(ctx: WorldBossContext, state: WorldBossState, nowMs: number): vo
     const ledger = ctx.ledger(uid);
     if (!ledger) continue;
     const resources = productionReward(ctx.hourly(ledger), r.minutes, r.minEach);
-    const items = giftItems(r);
+    const items = giftItems(r, stableSupply(ledger, worldBossSupply(r.tier, r.defeatBonus) as Record<string, number>));
     if (!r.minutes && !r.sapphires && !items.length) continue;
     ctx.gift(uid, {
       code: `WELTBOSS-${state.startsAt.toString(36)}`.toUpperCase(),

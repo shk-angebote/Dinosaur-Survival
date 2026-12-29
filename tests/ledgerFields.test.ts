@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { reconcileEconomy, sanitizeLedger } from '../src/server/economyAuthority.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
+import { sanitizeCompanions } from '../src/shared/companionRules.ts';
 import { createInitialHeroState } from '../src/shared/heroRules.ts';
 
 const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
@@ -20,7 +21,7 @@ const FIELDS: Record<keyof EconomyLedgerDTO, 'bleibt' | 'wird verbucht' | 'setzt
   atMs: 'bleibt', resources: 'bleibt', ember: 'bleibt', morale: 'bleibt', pop: 'bleibt', buildings: 'bleibt', inputs: 'bleibt',
   usage: 'bleibt', seenClaimIds: 'bleibt', build: 'bleibt', sapphires: 'bleibt', inventory: 'bleibt', shieldUntil: 'bleibt', shieldLockUntil: 'bleibt', page: 'bleibt',
   vip: 'bleibt', daily: 'bleibt', research: 'bleibt', troops: 'bleibt', giftCodes: 'bleibt', shopPurchases: 'bleibt', expeditions: 'bleibt',
-  exploration: 'bleibt', ashDaily: 'bleibt', weekly: 'bleibt', heroCave: 'bleibt', world: 'bleibt', heroes: 'bleibt', gear: 'bleibt',
+  exploration: 'bleibt', ashDaily: 'bleibt', weekly: 'bleibt', heroCave: 'bleibt', world: 'bleibt', heroes: 'bleibt', gear: 'bleibt', companions: 'bleibt',
   pendingGifts: 'wird verbucht', pendingCredits: 'wird verbucht', pendingDebits: 'wird verbucht',
   fireLordSkin: 'setzt der Server beim Zugriff',
 };
@@ -46,6 +47,7 @@ function fullLedger(): EconomyLedgerDTO {
     heroCave: r.ledger.heroCave ?? { freeAt: T0 },
     shieldUntil: T0 + 5_000_000, shieldLockUntil: T0 + 4_000_000, page: 'seite-im-test',
     giftCodes: ['ALT1'], shopPurchases: { starter: 1 }, ashDaily: { day: Math.floor(T0 / 86_400_000), count: 15 },
+    companions: sanitizeCompanions({ pity: 7, pets: { wolf: { unlocked: true, level: 4 } } }),
     weekly: { week: 1, counts: { hunt: 3 }, claimed: [0] },
   };
 }

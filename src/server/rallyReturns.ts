@@ -7,6 +7,8 @@ import type { MailEntry } from '../shared/mailboxStore.ts';
 import { canPlayerClaimRally, emptyRallyTroops, sanitizeRallyTroops, type RallyDTO, type RallyParticipantDTO, type RallyParticipantOutcomeDTO } from '../shared/rallyEngine.ts';
 import { isLateJoiner, settledAtBattle } from '../shared/rallyJoin.ts';
 import { rallyReturnMail } from '../shared/rallyReport.ts';
+import { RALLY_SUPPLY } from '../shared/companionRules.ts';
+import { addParcel } from './economyCompanions.ts';
 import { bookRallyReturn } from './rallyTroops.ts';
 
 /** Was aus dem Trupp geworden ist. Wer zu spät beim Starter war, bekommt alle Soldaten zurück. */
@@ -41,6 +43,7 @@ export function settleReturns(
       // Vulkan, Nest, Dino-Höhle: Verluste und Beute sind schon beim Kampf gebucht
       if (!settledAtBattle(rally, p)) {
         bookRallyReturn(ledger, rally.rallyId, p.playerId, outcome);
+        if (rally.target.type !== 'dodo' && rally.battleResult?.victory && !outcome.late && !outcome.missed) addParcel(ledger, RALLY_SUPPLY);
         putLedger(p.playerId, ledger);
       }
       if (!outcome.reported) mails.push({ uid: p.playerId, mail: rallyReturnMail(rally, p, outcome) });

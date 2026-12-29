@@ -88,6 +88,14 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       workerLabel: 'Bestienmeister',
       workerDesc: 'Zähmt Reitsaurier schneller (+15 % Ausbildungsgeschwindigkeit pro Meister).',
     },
+    stable: {
+      name: 'Der Stall',
+      shortName: 'Stall',
+      role: 'Begleiter',
+      desc: 'Der Stallmeister wirbt hier Begleiter an, trainiert sie und rüstet sie aus. Ein Begleiter zieht mit einem Trupp los oder bewacht dein Dorf.',
+      workerLabel: '',
+      workerDesc: '',
+    },
     hero_cave: {
       name: 'Heldenhöhle',
       shortName: 'Heldenhöhle',
@@ -217,6 +225,14 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       desc: 'Tames wild Raptors, Stegosaurs, and T-Rex beasts (Tier I–VIII). Enables training and promotion of Dino Riders.',
       workerLabel: 'Beastmasters',
       workerDesc: 'Tames mount dinosaurs faster (+15% training speed per master).',
+    },
+    stable: {
+      name: 'The Stable',
+      shortName: 'Stable',
+      role: 'Companions',
+      desc: 'The stable master recruits, trains and equips your companions here. A companion joins a squad or guards your village.',
+      workerLabel: '',
+      workerDesc: '',
     },
     hero_cave: {
       name: 'Hero Cave',
@@ -348,6 +364,14 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       workerLabel: 'Canavar Ustaları',
       workerDesc: 'Binek dinozorları daha hızlı evcilleştirir (usta başına +%15 eğitim hızı).',
     },
+    stable: {
+      name: 'Ahır',
+      shortName: 'Ahır',
+      role: 'Yoldaşlar',
+      desc: 'Ahır ustası burada yoldaşlar toplar, eğitir ve donatır. Bir yoldaş birliğe katılır ya da köyünü korur.',
+      workerLabel: '',
+      workerDesc: '',
+    },
     hero_cave: {
       name: 'Kahraman Mağarası',
       shortName: 'Kahraman Mağarası',
@@ -477,6 +501,14 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       desc: 'Dompte Raptors, Stégosaures et T-Rex sauvages (Rang I–VIII). Permet l’entraînement et la promotion des Chevaucheurs de dino.',
       workerLabel: 'Maîtres des Bêtes',
       workerDesc: 'Dompte les dinosaures plus vite (+15 % de vitesse d’entraînement par maître).',
+    },
+    stable: {
+      name: 'L’Étable',
+      shortName: 'Étable',
+      role: 'Compagnons',
+      desc: 'Le maître d’étable recrute, entraîne et équipe ici tes compagnons. Un compagnon part avec une escouade ou garde ton village.',
+      workerLabel: '',
+      workerDesc: '',
     },
     hero_cave: {
       name: 'Grotte des Héros',
@@ -608,6 +640,14 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       workerLabel: 'Poskramiacze Bestii',
       workerDesc: 'Szybciej oswaja wierzchowce (+15% szybkości szkolenia na mistrza).',
     },
+    stable: {
+      name: 'Stajnia',
+      shortName: 'Stajnia',
+      role: 'Towarzysze',
+      desc: 'Stajenny werbuje tu, szkoli i wyposaża towarzyszy. Towarzysz rusza z oddziałem albo pilnuje wioski.',
+      workerLabel: '',
+      workerDesc: '',
+    },
     hero_cave: {
       name: 'Jaskinia Bohaterów',
       shortName: 'Jaskinia Bohaterów',
@@ -737,6 +777,14 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       desc: 'Temt wilde Raptors, Stegosauriërs en T-Rex-beesten (Rang I–VIII). Maakt training en promotie van Dinoruiters mogelijk.',
       workerLabel: 'Beestenmeesters',
       workerDesc: 'Temt rijsauriërs sneller (+15% trainingssnelheid per meester).',
+    },
+    stable: {
+      name: 'De Stal',
+      shortName: 'Stal',
+      role: 'Metgezellen',
+      desc: 'De stalmeester werft, traint en rust hier je metgezellen uit. Een metgezel trekt mee met een groep of bewaakt je dorp.',
+      workerLabel: '',
+      workerDesc: '',
     },
     hero_cave: {
       name: 'Heldengrot',
@@ -868,6 +916,14 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       workerLabel: '조련사',
       workerDesc: '탑승 공룡을 더 빠르게 길들입니다 (조련사당 훈련 속도 +15%).',
     },
+    stable: {
+      name: '우리',
+      shortName: '우리',
+      role: '동료',
+      desc: '사육사가 이곳에서 동료를 모집하고 훈련하고 무장시킵니다. 동료는 부대와 함께 출정하거나 마을을 지킵니다.',
+      workerLabel: '',
+      workerDesc: '',
+    },
     hero_cave: {
       name: '영웅의 동굴',
       shortName: '영웅 동굴',
@@ -997,6 +1053,14 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       desc: '驯服野生迅猛龙、剑龙与霸王龙巨兽（一阶至八阶）。可训练并晋升恐龙骑兵。',
       workerLabel: '驯兽师',
       workerDesc: '更快驯服坐骑恐龙（每位驯兽师使训练速度 +15%）。',
+    },
+    stable: {
+      name: '兽栏',
+      shortName: '兽栏',
+      role: '伙伴',
+      desc: '兽栏主管在这里招募、训练并武装伙伴。伙伴可随队出征，也可守卫村庄。',
+      workerLabel: '',
+      workerDesc: '',
     },
     hero_cave: {
       name: '英雄洞窟',

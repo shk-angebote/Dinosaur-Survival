@@ -9,7 +9,9 @@ import { CAVE_ENTRY, CHAMBER_COUNT, DELVE, clearedChambers, delveLoot, delveWoun
 import { DINO_HUNT_STAMINA_COST, MAX_HUNT_MARCHES } from '../shared/huntRules.ts';
 import type { CaveContext } from './caveAttacks.ts';
 import { squadLossFactor, troopBonusPct } from './economyCombat.ts';
-import { cleanCounts, isMarching, marchCount, prepareHuntSquad, type Reservation } from './economyGather.ts';
+import { companionAttackPct, companionLossFactor } from '../shared/companionRules.ts';
+import { spendSkill } from './economyCompanions.ts';
+import { cleanCompanion, cleanCounts, isMarching, marchCount, prepareHuntSquad, type Reservation } from './economyGather.ts';
 import { queueCasualties } from './economyTroops.ts';
 
 type Refusal = { ok: false; code: string; error: string };
@@ -45,7 +47,7 @@ export const openCaves = (cc: AccessContext, uid: string): string[] =>
 export function startDelve(
   ledger: EconomyLedgerDTO,
   access: CaveAccess | undefined,
-  req: { marchId?: unknown; depth?: unknown; heroIds?: unknown; troops?: unknown; travelSec?: number },
+  req: { marchId?: unknown; depth?: unknown; heroIds?: unknown; troops?: unknown; travelSec?: number; companionId?: unknown; companionSkill?: unknown },
   nowMs: number,
   rand: () => number,
   reserved?: Reservation
@@ -64,15 +66,15 @@ export function startDelve(
   if (to < 1 || to > CHAMBER_COUNT) return no('invalid_depth', 'Diese Kammer gibt es nicht.');
   if (to < from) return no('invalid_depth', 'Diese Kammer hast du schon geräumt.');
   if (marchCount(ledger) + (reserved?.marches ?? 0) >= MAX_HUNT_MARCHES) return no('busy', 'Zu viele Trupps unterwegs.');
-  const squad = prepareHuntSquad(ledger, req, null, reserved);
+  const squad = prepareHuntSquad(ledger, req, null, reserved, nowMs);
   if (!squad.ok) return squad;
 
-  const { heroIds, troops, travelSec } = squad;
+  const { heroIds, troops, travelSec, companion } = squad;
   const completed = ledger.inputs.completedTechs;
-  const cut = squadLossFactor(ledger, heroIds, 'pve');
+  const cut = squadLossFactor(ledger, heroIds, 'pve') * companionLossFactor(companion?.bonus);
   const steps = planDelve({
     from, to, troops, easy, lossFactor: cut,
-    powerOf: (left, species) => huntSquadPower(heroIds, left, species, ledger.heroes!, ledger.gear, troopBonusPct(ledger), completed, ledger.troops?.tiers).total,
+    powerOf: (left, species) => huntSquadPower(heroIds, left, species, ledger.heroes!, ledger.gear, troopBonusPct(ledger) + companionAttackPct(companion?.bonus, 'dinos'), completed, ledger.troops?.tiers).total,
   });
   const lost = steps.findIndex((s) => rand() >= s.chance);
   const victory = lost < 0;
@@ -82,10 +84,12 @@ export function startDelve(
   const leavesAt = arriveAt + (reached - from + 1) * DELVE.chamberMs;
   const job: DelveJobDTO = {
     id: marchId, caveId, fight, from, to, reached, victory, heroIds, troops,
+    ...(companion ? { companion } : {}),
     wounded: delveWounded(troops, standing, victory, cut),
     startedAt: nowMs, arriveAt, leavesAt, returnAt: leavesAt + travelSec * 1000,
   };
   w.stamina -= DINO_HUNT_STAMINA_COST;
+  spendSkill(ledger, companion, nowMs);
   w.delves = [...(w.delves ?? []), job];
   return { ok: true, job };
 }
@@ -123,6 +127,7 @@ function cleanDelve(raw: unknown): DelveJobDTO | null {
     heroIds: Array.isArray(r.heroIds) ? r.heroIds.filter((x): x is string => typeof x === 'string').slice(0, MAX_SQUAD_HEROES).map((x) => x.slice(0, 20)) : [],
     troops: cleanCounts(r.troops),
     wounded: cleanCounts(r.wounded),
+    ...cleanCompanion(r.companion),
     startedAt: num(r.startedAt),
     arriveAt: num(r.arriveAt),
     leavesAt: num(r.leavesAt),

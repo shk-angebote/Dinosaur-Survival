@@ -17,12 +17,14 @@ const GOLDEN: any = {"ids":["bonfire","lumber","quarry","hunter","hut","slinger"
 ;
 
 test('Gebäudedefinitionen im Browser sind nach dem Umbau unverändert (Fingerabdruck)', () => {
-  assert.deepEqual(Object.keys(BUILDINGS), GOLDEN.ids);
-  assert.deepEqual(BUILDING_ORDER, GOLDEN.order);
+  // Der Stall kam nach dem Umbau dazu und hat eigene Tests (companionRules.test.ts)
+  assert.deepEqual(Object.keys(BUILDINGS).filter((id) => id !== 'stable'), GOLDEN.ids);
+  assert.deepEqual(BUILDING_ORDER.filter((id: string) => id !== 'stable'), GOLDEN.order);
   assert.equal(MAX_LEVEL, GOLDEN.max);
   assert.equal(FREE_FINISH_SEC, GOLDEN.free);
   assert.deepEqual(BASE_BUILD_SECONDS, GOLDEN.base);
   for (const [id, def] of Object.entries<any>(BUILDINGS)) {
+    if (id === 'stable') continue;
     const expected = GOLDEN.buildings[id];
     assert.deepEqual(Object.keys(def).sort(), expected.keys, `${id}: Felder`);
     for (const key of Object.keys(def).sort()) {

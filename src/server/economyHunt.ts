@@ -16,7 +16,9 @@ import {
   DINO_HUNT_STAMINA_COST, MAX_HUNT_MARCHES, STAMINA_HARD_CAP, STAMINA_START, regenStamina, resolveHunt,
 } from '../shared/huntRules.ts';
 import { squadLossFactor } from './economyCombat.ts';
-import { cleanCounts, cleanGathers, isMarching, marchCount, prepareHuntSquad, type Reservation } from './economyGather.ts';
+import { companionLossFactor, huntSupply } from '../shared/companionRules.ts';
+import { addItems, spendSkill, stableSupply } from './economyCompanions.ts';
+import { cleanCompanion, cleanCounts, cleanGathers, isMarching, marchCount, prepareHuntSquad, type Reservation } from './economyGather.ts';
 import { cleanCaveState } from './economyCaves.ts';
 import { queueCasualties } from './economyTroops.ts';
 
@@ -45,6 +47,7 @@ function cleanJob(raw: unknown): HuntJobDTO | null {
     dinoLevel: Math.max(1, Math.min(60, Math.floor(num(r.dinoLevel, 1)))),
     heroIds: Array.isArray(r.heroIds) ? r.heroIds.filter((x): x is string => typeof x === 'string').slice(0, 3).map((x) => x.slice(0, 20)) : [],
     troops: cleanCounts(r.troops),
+    ...cleanCompanion(r.companion),
     squadPower: Math.max(0, Math.floor(num(r.squadPower))),
     dinoPower: Math.max(0, Math.floor(num(r.dinoPower))),
     victory: r.victory === true,
@@ -101,7 +104,7 @@ export type StartHuntResult = { ok: true; job: HuntJobDTO } | { ok: false; code:
 
 export function startHunt(
   ledger: EconomyLedgerDTO,
-  req: { marchId?: string; dinoId?: string; speciesId?: string; dinoLevel?: number; heroIds?: unknown; troops?: unknown; travelSec?: number },
+  req: { marchId?: string; dinoId?: string; speciesId?: string; dinoLevel?: number; heroIds?: unknown; troops?: unknown; travelSec?: number; companionId?: unknown; companionSkill?: unknown },
   nowMs: number,
   rand: () => number,
   reserved?: Reservation
@@ -118,16 +121,18 @@ export function startHunt(
   if (marchCount(ledger) + (reserved?.marches ?? 0) >= MAX_HUNT_MARCHES) return { ok: false, code: 'busy', error: 'Zu viele Jagdtrupps unterwegs.' };
   const level = Math.floor(num(req.dinoLevel, species.levelRange[0]));
   if (level < species.levelRange[0] || level > species.levelRange[1]) return { ok: false, code: 'invalid_level', error: 'Ungültige Dino-Stufe.' };
-  const squad = prepareHuntSquad(ledger, req, { id: species.id, counterRole: species.counterRole }, reserved);
+  const squad = prepareHuntSquad(ledger, req, { id: species.id, counterRole: species.counterRole }, reserved, nowMs);
   if (!squad.ok) return squad;
-  const { heroIds, travelSec } = squad;
+  const { heroIds, travelSec, companion } = squad;
   const { dinoLoot } = researchBonus((id) => ledger.inputs.completedTechs.includes(id));
-  const out = resolveHunt(species, level, squad.power.total, squad.troops, rand, squadLossFactor(ledger, heroIds, 'pve'),
-    (resource) => dinoLoot + skillResourceBonus(heroIds, ledger.heroes, 'loot', resource));
+  const out = resolveHunt(species, level, squad.power.total, squad.troops, rand, squadLossFactor(ledger, heroIds, 'pve') * companionLossFactor(companion?.bonus),
+    (resource) => dinoLoot + (companion?.bonus.loot ?? 0) / 100 + skillResourceBonus(heroIds, ledger.heroes, 'loot', resource));
   w.stamina -= DINO_HUNT_STAMINA_COST;
+  spendSkill(ledger, companion, nowMs);
+  if (out.victory) addItems(out.items, stableSupply(ledger, huntSupply(level) as Record<string, number>));
   const job: HuntJobDTO = {
     id: marchId, dinoId, speciesId: species.id, dinoLevel: level,
-    heroIds, troops: squad.troops,
+    heroIds, troops: squad.troops, ...(companion ? { companion } : {}),
     squadPower: squad.power.total, dinoPower: out.dinoPower, victory: out.victory,
     losses: out.troopsLost, resources: out.resources, items: out.items, xp: out.xp,
     startedAt: nowMs, arriveAt: nowMs + travelSec * 1000,

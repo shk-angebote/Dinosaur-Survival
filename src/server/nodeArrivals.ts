@@ -12,6 +12,8 @@ import { homeTravelSec, skillResourceBonus } from '../shared/heroSkills.ts';
 import { isFireChunkId } from '../shared/fireRain.ts';
 import { dropShieldForAttack } from '../shared/shieldRules.ts';
 import type { EconomyLedgerDTO, GatherJobDTO } from '../shared/apiTypes.ts';
+import { COMPANION_ITEMS, companionLethality, companionLossFactor, gatherSupply } from '../shared/companionRules.ts';
+import { addItems, stableSupply } from './economyCompanions.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { getVipRule } from '../shared/vipRules.ts';
 import { gatherCarryCapacity, gatherDurationSec, gatherSpeedMult, gatherYieldBonus } from '../shared/gatherRules.ts';
@@ -51,9 +53,10 @@ function occupy(node: WorldNodeDTO, nodes: NodeWorld, ledger: EconomyLedgerDTO, 
   const gatherEndsAt = atMs + gatherSec * 1000;
   const taken = takeFromNode(nodes, node.id, want, gatherEndsAt);
   if (!taken.ok) return sendHomeEmpty(ledger, job, atMs);
-  const yieldMult = 1 + gatherYieldBonus(job, job.heroIds, job.troops, ledger.heroes, ledger.troops?.tiers);
+  const yieldMult = 1 + gatherYieldBonus(job, job.heroIds, job.troops, ledger.heroes, ledger.troops?.tiers) + (job.companion?.bonus.gather ?? 0) / 100;
   if (yieldMult > 1) job.yieldMult = yieldMult;
   job.amount = Math.round(taken.taken * yieldMult);
+  addItems(job.items, stableSupply(ledger, gatherSupply(node.level, taken.taken / node.capacity) as Record<string, number>));
   job.gatherEndsAt = gatherEndsAt;
   job.returnAt = gatherEndsAt + homeMs(ledger, job);
   job.resolved = true;
@@ -74,6 +77,9 @@ function breakOff(node: WorldNodeDTO | undefined, nodes: NodeWorld | undefined, 
     delete node.holder;
   }
   job.amount = Math.round(collected * factor);
+  // Geschliffene Steine gibt es nur anteilig, sonst lohnte sich ein sofortiger Rückruf
+  const stones = job.items[COMPANION_ITEMS.stone];
+  if (stones) job.items = { ...job.items, [COMPANION_ITEMS.stone]: Math.floor(stones * share) };
   job.gatherEndsAt = atMs;
   job.returnAt = atMs + homeMs(ledger, job);
   return share;
@@ -117,8 +123,8 @@ function contest(node: WorldNodeDTO, nodes: NodeWorld, atMs: number, rand: () =>
   const ratio = attackerWon ? atkPower / defPower : defPower / atkPower;
   const winnerLoss = Math.max(0.05, Math.min(0.18, 0.17 - (ratio - 1) * 0.08));
   const loserLoss = Math.max(0.16, Math.min(0.36, 0.22 + (ratio - 1) * 0.1));
-  const atkLoss = (attackerWon ? winnerLoss : loserLoss) * squadLossFactor(atk.ledger, atk.job.heroIds, 'pvp');
-  const defLoss = (attackerWon ? loserLoss : winnerLoss) * squadLossFactor(def.ledger, def.job.heroIds, 'pvp');
+  const atkLoss = (attackerWon ? winnerLoss : loserLoss) * squadLossFactor(atk.ledger, atk.job.heroIds, 'pvp') * companionLossFactor(atk.job.companion?.bonus) * companionLethality(def.job.companion?.bonus);
+  const defLoss = (attackerWon ? loserLoss : winnerLoss) * squadLossFactor(def.ledger, def.job.heroIds, 'pvp') * companionLossFactor(def.job.companion?.bonus) * companionLethality(atk.job.companion?.bonus);
   atk.job.contest = { role: 'attacker', won: attackerWon, ownPower: atkPower, otherPower: defPower, otherUid: def.uid, at: atMs, lost: wound(atk, atkLoss, atMs) };
   def.job.contest = { role: 'defender', won: !attackerWon, ownPower: defPower, otherPower: atkPower, otherUid: atk.uid, at: atMs, lost: wound(def, defLoss, atMs) };
   if (!attackerWon) {

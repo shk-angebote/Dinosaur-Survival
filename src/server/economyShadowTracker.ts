@@ -11,7 +11,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { BUILDING_RULES, MAX_LEVEL } from '../shared/buildingRules.ts';
+import { BUILDING_RULES, maxLevelOf } from '../shared/buildingRules.ts';
 import { sanitizeAllianceBonus } from '../shared/allianceEconomy.ts';
 import {
   NEUTRAL_INPUTS,
@@ -72,7 +72,7 @@ export function extractShadowSnapshot(stateBlob: unknown): { state: ShadowState;
   };
   for (const id of Object.keys(BUILDING_RULES)) {
     const b = buildings[id];
-    const level = isObject(b) ? Math.floor(num(b.level, 0, 0, MAX_LEVEL)) : 0;
+    const level = isObject(b) ? Math.floor(num(b.level, 0, 0, maxLevelOf(id))) : 0;
     const workers = isObject(b) ? Math.floor(num(b.workers, 0, 0, 1000)) : 0;
     state.buildings[id] = { level, workers };
   }
