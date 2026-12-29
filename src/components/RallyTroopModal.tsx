@@ -87,9 +87,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
   }, [open]);
   const toggleHero = (id: string) =>
     setHeroIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < MAX_SQUAD_HEROES ? [...prev, id] : prev));
-  // Begleiter ziehen gegen Bosse und den Dodo mit, nicht gegen Vulkan, Dinonest und Höhlen
-  const companionUse = target && mode !== 'attack' && !isFortress(target) ? 'rally' : null;
-  const companion = useCompanion(companionUse);
+  const companion = useCompanion();
   const marchLimit = withCompanionCapacity(marchCapacity(heroIds, troopSnapshot.heroState, (id) => troopSnapshot.completedTechs.includes(id)), companion?.bonus);
 
   const remainingCapacity = useMemo(() => {
@@ -313,7 +311,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
             </div>
           )}
 
-          {companionUse && <CompanionRow use={companionUse} />}
+          <CompanionRow use="squad" />
 
           {/* Helden: bestimmen die Marschgröße, ihre Fähigkeiten helfen der Rally */}
           <div className="space-y-2">

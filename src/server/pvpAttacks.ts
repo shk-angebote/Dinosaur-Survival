@@ -10,13 +10,12 @@ import { PVP_DEFEAT_SHIELD_MS, PVP_SCOUT_COST, pvpTargetCheck } from '../shared/
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import type { MailEntry } from '../shared/mailboxStore.ts';
 import { creditLedger } from './allianceEconomy.ts';
-import { GUARD_SKILL_MIN_SHARE, withCompanionCapacity, withCompanionSpeed, type CompanionId, type CompanionMarchDTO } from '../shared/companionRules.ts';
-import { chooseCompanion, spendSkill } from './economyCompanions.ts';
+import { activeCompanion, withCompanionCapacity, type CompanionMarchDTO } from '../shared/companionRules.ts';
 import { homeTroops } from './economyCombat.ts';
 import { advanceLedger } from './economyCommands.ts';
 import { awayHeroes, awayTroops, marchCount, type Reservation } from './economyGather.ts';
 import { queueCasualties } from './economyTroops.ts';
-import { powerOf, pvpDefencePower, pvpDefender, pvpForce, resolvePvp } from './pvpCombat.ts';
+import { pvpDefender, pvpForce, resolvePvp } from './pvpCombat.ts';
 import { SHIELD_WARNING, dropShieldForAttack, effectiveShieldUntil, shieldRemainingMs } from '../shared/shieldRules.ts';
 import { pvpScoutDetail, pvpScoutAbortMail, pvpScoutMail } from './pvpScout.ts';
 import type { PvpBattle } from '../shared/pvpRanking.ts';
@@ -51,16 +50,14 @@ export interface PvpContext {
 export function pvpReservation(attacks: Iterable<PvpAttackDTO>, uid: string): Reservation {
   const troops: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
   const heroIds: string[] = [];
-  const companionIds: CompanionId[] = [];
   let marches = 0;
   for (const a of attacks) {
     if (a.attackerUid !== uid) continue;
     marches++;
     heroIds.push(...a.force.heroIds);
-    if (a.force.companion) companionIds.push(a.force.companion.id);
     for (const t of TROOP_TYPES) troops[t] += a.force.troops[t];
   }
-  return { heroIds, troops, marches, ...(companionIds.length ? { companionIds } : {}) };
+  return { heroIds, troops, marches };
 }
 
 const bonfire = (l: EconomyLedgerDTO) => l.buildings.bonfire?.level ?? 0;
@@ -87,7 +84,7 @@ export function pickSquad(
   ctx: Pick<PvpContext, 'reserved'>,
   attackerUid: string,
   ledger: EconomyLedgerDTO,
-  req: { heroIds: unknown; troops: unknown; companionId?: unknown; companionSkill?: unknown },
+  req: { heroIds: unknown; troops: unknown },
   nowMs: number
 ): { ok: true; troops: Troops; heroIds: string[]; companion?: CompanionMarchDTO } | { ok: false; code: string; error: string } {
   const reserved = ctx.reserved(attackerUid);
@@ -108,9 +105,7 @@ export function pickSquad(
   if (heroIds.length > MAX_SQUAD_HEROES || new Set(heroIds).size !== heroIds.length || heroIds.some((id) => !ledger.heroes?.[id]?.unlocked || away.has(id))) {
     return no('invalid_heroes', 'Ein Held ist nicht verfügbar.');
   }
-  const chosen = chooseCompanion(ledger, req, reserved, nowMs);
-  if (!chosen.ok) return chosen;
-  const { companion } = chosen;
+  const companion = activeCompanion(ledger.companions, nowMs);
   const limit = withCompanionCapacity(marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id))), companion?.bonus);
   if (total > limit) return no('march_size', marchSizeError(limit));
   if (marchCount(ledger) + (reserved.marches ?? 0) >= MAX_HUNT_MARCHES) return no('busy', 'Zu viele Trupps unterwegs.');
@@ -121,7 +116,7 @@ export type StartPvpResult = { ok: true; attack: PvpAttackDTO } | { ok: false; c
 
 export function startPvpAttack(
   ctx: PvpContext,
-  req: { attackerUid: string; targetUid: string; heroIds: unknown; troops: unknown; acceptShieldLoss?: boolean; companionId?: unknown; companionSkill?: unknown },
+  req: { attackerUid: string; targetUid: string; heroIds: unknown; troops: unknown; acceptShieldLoss?: boolean },
   nowMs: number
 ): StartPvpResult {
   const { attackerUid, targetUid } = req;
@@ -136,7 +131,7 @@ export function startPvpAttack(
   if (shieldRemainingMs(ledger.shieldUntil, nowMs) > 0 && !req.acceptShieldLoss) return no('shield_warning', SHIELD_WARNING);
   const village = ctx.settlement(targetUid)!;
   const targetTile = { tileX: Number(village.tileX) || 0, tileY: Number(village.tileY) || 0 };
-  const travelMs = withCompanionSpeed(Math.max(1, ctx.travelSec(attackerUid, targetTile)), companion?.bonus) * 1000;
+  const travelMs = Math.max(1, ctx.travelSec(attackerUid, targetTile)) * 1000;
   const attack: PvpAttackDTO = {
     attackId: `pvp_${nowMs}_${Math.floor(ctx.rand() * 1e9)}`,
     attackerUid,
@@ -153,7 +148,6 @@ export function startPvpAttack(
   ctx.attacks.set(attack.attackId, attack);
   // Wer angreift, verliert seinen Feuerring
   const paid = { ...ledger };
-  spendSkill(paid, companion, nowMs);
   dropShieldForAttack(paid, nowMs);
   ctx.putLedger(attackerUid, paid);
   return { ok: true, attack };
@@ -278,11 +272,7 @@ function arrive(ctx: PvpContext, a: PvpAttackDTO): boolean {
   const resources = { meat: 0, wood: 0, stone: 0, fur: 0 };
   for (const k of KEYS) resources[k] = Math.max(0, (now[k] || 0) - (open[k] || 0));
 
-  // Ein Scheinangriff mit ein paar Soldaten verbraucht die Spezialfähigkeit der Dorfwache nicht
-  const plain = pvpDefender(def, ctx.reserved(a.defenderUid), at, false);
-  const serious = powerOf(a.force) >= pvpDefencePower(plain, def.buildings.barricade?.level ?? 0) * GUARD_SKILL_MIN_SHARE;
-  const defence = serious ? pvpDefender(def, ctx.reserved(a.defenderUid), at) : plain;
-  spendSkill(def, defence.companion, at);
+  const defence = pvpDefender(def, ctx.reserved(a.defenderUid), at);
   const result = resolvePvp({
     attacker: a.force,
     defender: defence,

@@ -260,7 +260,7 @@ import heroKragImg from '../assets/images/hero_krag_portrait_1795960814573.jpg';
 import { currentMission } from '../shared/missionRules';
 import { huntWarningHtml } from './huntWarning';
 import { COMPANION_ITEM_NAMES, FIRE_CHUNK_SUPPLY, companionAttackPct, companionLossFactor, withCompanionCapacity, withCompanionSpeed } from '../shared/companionRules';
-import { COMPANION_ITEM_DESC, COMPANION_ITEM_SHORT, COMPANION_NAMES, COMPANIONS_EVENT, OPEN_STABLE_EVENT, companionFields, companionRowHtml, companionSent, companionsChanged, companionView, connectCompanions, currentBonus, stableSupplyList } from './companionStore';
+import { COMPANION_ITEM_DESC, COMPANION_ITEM_SHORT, COMPANION_NAMES, COMPANIONS_EVENT, OPEN_STABLE_EVENT, companionRowHtml, companionsChanged, companionView, connectCompanions, currentBonus, stableSupplyList } from './companionStore';
 
 // Extrahierte Spiel-Engine aus dem ursprünglichen Monolithen — sauber eingebunden in die React/TypeScript-Struktur.
 let runtimeInitialized = false;
@@ -2725,11 +2725,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           } catch (e) {
             // neutrale Werte
           }
-          // Begleiter: Jagd und Kammern nehmen die Auswahl "Jagd", Sammeln und Glutbrocken "Sammeln"
-          const use = { hunt_start: 'hunt', delve_start: 'hunt', gather_start: 'gather' }[command.type];
-          const companion = use ? companionFields(use) : {};
-          return dm.sendEconomyCommand({ ...companion, ...command, vipBuildSpeedPct: vipPct, freeFinishSec: freeSec }, onResponse).then(async (resp) => {
-            if (use && resp && resp.ok) companionSent(use);
+          return dm.sendEconomyCommand({ ...command, vipBuildSpeedPct: vipPct, freeFinishSec: freeSec }, onResponse).then(async (resp) => {
             // Kurze Einblendungen sind abgeschaltet: die Absage wegen Nebel braucht einen eigenen Hinweis
             if (resp && resp.code === 'locked') showFogNotice(resp.error);
             // Angriff mit brennendem Feuerring: erst fragen, dann mit Bestätigung noch einmal senden
@@ -3140,11 +3136,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
         // Stall: Begleiter, Fragmente und Ausrüstung gehören dem Server; hier wird nur gespiegelt.
         function mirrorCompanions(resp) {
-          if (!resp || !state || (!resp.companions && !resp.companionsAway)) return;
-          const before = JSON.stringify([state.companions, state.companionsAway]);
-          if (resp.companions) state.companions = resp.companions;
-          if (resp.companionsAway) state.companionsAway = resp.companionsAway;
-          if (JSON.stringify([state.companions, state.companionsAway]) !== before) companionsChanged();
+          if (!resp || !state || !resp.companions) return;
+          const before = JSON.stringify(state.companions);
+          state.companions = resp.companions;
+          if (JSON.stringify(state.companions) !== before) companionsChanged();
         }
 
         /** Befehl aus dem Stall-Fenster. Der Server zahlt aus dem Rucksack, der Browser übernimmt den neuen Bestand. */
@@ -3169,14 +3164,13 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           () =>
             state && {
               companions: state.companions,
-              away: state.companionsAway,
               stableLevel: (state.buildings.stable && state.buildings.stable.level) || 0,
               inventory: state.inventory || {}
             },
           runStableCommand
         );
         window.addEventListener(COMPANIONS_EVENT, () => {
-          if (openSheet && ['worldDino', 'worldNode', 'fireChunk', 'allianceStructure', 'delve'].includes(openSheet.type)) renderSheet();
+          if (openSheet && ['worldDino', 'worldNode', 'fireChunk', 'allianceStructure', 'delve', 'volcano'].includes(openSheet.type)) renderSheet();
         });
 
         // Aufgabe 10 B: Ausdauer gehört dem Server (Erholung, Marktplatz-Lieferung, Jagd-Kosten).
@@ -6640,7 +6634,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         /** Marschzeit wie auf dem Server. Helden im Trupp kürzen den Weg zu Dinos (`hunt`) oder zu Sammelstellen und Höhlen (`gather`). */
-        function getWorldMarchTravelSec(targetPos, heroIds = [], way = 'gather', use = null) {
+        function getWorldMarchTravelSec(targetPos, heroIds = [], way = 'gather') {
           const homePos = getHomePos();
           const heroBonus = getHeroBonuses();
           const volcBuffs = getActiveVolcanoAllianceBuffs();
@@ -6655,7 +6649,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             hasNetsTech: hasTech('nets'),
             researchSpeedBonus: researchBonus(hasTech).marchSpeed
           });
-          return withCompanionSpeed(Math.round(sec * (1 - skillMarchCut(heroIds, state.heroes, way))), currentBonus(use));
+          return withCompanionSpeed(Math.round(sec * (1 - skillMarchCut(heroIds, state.heroes, way))), currentBonus());
         }
 
         function getGatherSquadSpeedMult(resource, heroIds = [], troops = null) {
@@ -6683,7 +6677,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
         /** Zuschlag auf die Beute (0.32 = 32 % mehr) durch Helden-Fähigkeiten und Soldaten, deren Stufe zur Stelle passt. Der Server rechnet mit derselben Regel. */
         function getGatherYieldBonus(info, heroIds, troops) {
-          return gatherYieldBonus(info, heroIds, troops, state.heroes, ensureTroopTiers()) + (currentBonus('gather')?.gather ?? 0) / 100;
+          return gatherYieldBonus(info, heroIds, troops, state.heroes, ensureTroopTiers()) + (currentBonus()?.gather ?? 0) / 100;
         }
 
         /** Eigener Trupp auf dem Weg zu dieser Sammelstelle oder dort. Auf dem Heimweg ist sie wieder frei, vielleicht steht unter ihrer Kennung schon eine neue. */
@@ -7028,7 +7022,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             state,
             heroesList: HEROES_LIST,
             getHeroPower,
-            vipPowerPct: getTroopBonusPct() + companionAttackPct(currentBonus('hunt'), 'dinos')
+            vipPowerPct: getTroopBonusPct() + companionAttackPct(currentBonus(), 'dinos')
           });
         }
 
@@ -7058,19 +7052,20 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         /* --- MARSCHGRÖSSE (Forschung Siedlung): Grundwert + Helden, der Server prüft dasselbe --- */
-        const getDraftMarchLimit = (heroIds, use = null) => withCompanionCapacity(marchCapacity(heroIds || [], state.heroes || {}, hasTech), currentBonus(use));
-        const draftUse = (draft) => (draft === huntDraft ? 'hunt' : draft === gatherDraft ? 'gather' : null);
+        /** Marschtempo einer Rallye (1.3 = 30 % schneller): Forschung und gewählter Begleiter, wie auf dem Server. */
+        const rallyMarchSpeed = () => (1 + researchBonus(hasTech).marchSpeed) * (1 + (currentBonus()?.march ?? 0) / 100);
+        const getDraftMarchLimit = (heroIds) => withCompanionCapacity(marchCapacity(heroIds || [], state.heroes || {}, hasTech), currentBonus());
 
         /** Wie viele dieser Art noch in den Entwurf passen (frei im Dorf und unter der Marschgröße). */
         function getDraftTroopRoom(draft, troopType) {
           const others = Object.keys(TROOP_DEFS).reduce((sum, k) => (k === troopType ? sum : sum + (draft.troops[k] || 0)), 0);
-          return Math.max(0, Math.min(getAvailableTroopCount(troopType), getDraftMarchLimit(draft.heroIds, draftUse(draft)) - others));
+          return Math.max(0, Math.min(getAvailableTroopCount(troopType), getDraftMarchLimit(draft.heroIds) - others));
         }
 
         function fillDraftTroops(draft) {
           const avail = {};
           for (const key of Object.keys(TROOP_DEFS)) avail[key] = getAvailableTroopCount(key);
-          Object.assign(draft.troops, fitTroops(avail, getDraftMarchLimit(draft.heroIds, draftUse(draft))));
+          Object.assign(draft.troops, fitTroops(avail, getDraftMarchLimit(draft.heroIds)));
         }
 
         function toggleHuntDraftHero(heroId) {
@@ -7182,7 +7177,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             clubman: Math.min(getAvailableTroopCount('clubman'), Math.max(0, Math.floor(huntDraft.troops.clubman || 0))),
             dinorider: Math.min(getAvailableTroopCount('dinorider'), Math.max(0, Math.floor(huntDraft.troops.dinorider || 0)))
           };
-          Object.assign(sendTroops, fitTroops(sendTroops, getDraftMarchLimit(validHeroes, 'hunt')));
+          Object.assign(sendTroops, fitTroops(sendTroops, getDraftMarchLimit(validHeroes)));
           const totalSoldiers = sendTroops.slinger + sendTroops.clubman + sendTroops.dinorider;
           if (totalSoldiers <= 0) {
             SoundFX.play('error');
@@ -7625,7 +7620,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         /** Kampfkraft gegen Spieler. Am Vulkan (`atVolcano`) zählen dazu der Herrscher-Bonus und der Kriegsrat der Allianz. */
-        function computeGatherSquadPower(heroIds, troops, fallbackWorkers = 0, atVolcano = false, use = null) {
+        function computeGatherSquadPower(heroIds, troops, fallbackWorkers = 0, atVolcano = false) {
           return calcGatherSquadPower({
             heroIds,
             troops,
@@ -7634,7 +7629,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             heroesList: HEROES_LIST,
             getHeroPower,
             isVolcanoRuler: atVolcano && isOwnTribeVolcanoRuler(),
-            vipPowerPct: atVolcano ? getVolcanoBonusPct() : getTroopBonusPct() + companionAttackPct(currentBonus(use), 'players')
+            vipPowerPct: (atVolcano ? getVolcanoBonusPct() : getTroopBonusPct()) + companionAttackPct(currentBonus(), atVolcano ? 'fortress' : 'players')
           });
         }
 
@@ -7780,7 +7775,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             clubman: Math.min(getAvailableTroopCount('clubman'), Math.max(0, Math.floor(gatherDraft.troops.clubman || 0))),
             dinorider: Math.min(getAvailableTroopCount('dinorider'), Math.max(0, Math.floor(gatherDraft.troops.dinorider || 0)))
           };
-          Object.assign(sendTroops, fitTroops(sendTroops, getDraftMarchLimit(validHeroes, 'gather')));
+          Object.assign(sendTroops, fitTroops(sendTroops, getDraftMarchLimit(validHeroes)));
           const totalSoldiers = sendTroops.slinger + sendTroops.clubman + sendTroops.dinorider;
           const usingCombatSquad = validHeroes.length > 0 || totalSoldiers > 0;
           const workersNeeded = usingCombatSquad ? 0 : info.workersNeeded;
@@ -7965,7 +7960,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             id: chunk.id,
             coords: `[X: ${Math.round((chunk.xPct / 100) * WORLD_GRID_COLS)}, Y: ${Math.round((chunk.yPct / 100) * WORLD_GRID_ROWS)}]`,
             loot: fireLoot(calm.stoneNet * 60, fireAshLeft(state.fireRainTally, now), getInventoryItemDisplayName, stableSupplyList(FIRE_CHUNK_SUPPLY)),
-            march: fmtDuration(getWorldMarchTravelSec(chunk, heroIds, 'gather', 'gather')),
+            march: fmtDuration(getWorldMarchTravelSec(chunk, heroIds, 'gather')),
             salvage: fmtDuration(FIRE_RAIN.salvageMs / 1000),
             left,
             own: Boolean(getActiveMarchForNode(chunk.id)),
@@ -19086,10 +19081,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           renderSheet();
         }
 
-        /** Dorfwache aus dem Stall, sie steht im Dorf neben dem Gebäude. */
+        /** Der gewählte Begleiter steht im Dorf neben dem Stall. */
         function villageGuard() {
           const c = state.companions;
-          const id = c && c.guard;
+          const id = c && c.active;
           return id && c.pets && c.pets[id] ? { id, skin: c.pets[id].skin } : null;
         }
 
@@ -19134,7 +19129,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const note = hasAlliance ? t('boss.onlyRally') : t('boss.needAlliance');
           document.getElementById('sheetTitle').textContent = `👑 ${b.target.targetName}`;
           const myUid = window.DinoMultiplayer?.getSession?.().uid;
-          const marchMs = Math.round(bossMarchMs(window.DinoMultiplayer?.getWorldData?.().settlements.find((s) => s.uid === myUid), b.target) / (1 + researchBonus(hasTech).marchSpeed));
+          const marchMs = Math.round(bossMarchMs(window.DinoMultiplayer?.getWorldData?.().settlements.find((s) => s.uid === myUid), b.target) / rallyMarchSpeed());
           const marchSec = Math.ceil(marchMs / 1000);
           const march = `${Math.floor(marchSec / 60)}:${String(marchSec % 60).padStart(2, '0')}`;
           document.getElementById('sheetSub').textContent = `${t('boss.title')} · St. ${b.target.level} · X:${b.target.x} | Y:${b.target.y}`;
@@ -19166,7 +19161,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             if (dino.busy || dino.respawnAt > gameNow() || isInFog(pos.wx, pos.wy)) return [];
             const species = getDinoSpecies(dino.speciesId);
             const squad = Math.max(1, computeHuntSquadPower(huntDraft.heroIds, huntDraft.troops, species).total);
-            return [{ id, ratio: squad / getDinoCombatPower(species, dino.level), travelSec: getWorldMarchTravelSec(pos, huntDraft.heroIds, 'hunt', 'hunt') }];
+            return [{ id, ratio: squad / getDinoCombatPower(species, dino.level), travelSec: getWorldMarchTravelSec(pos, huntDraft.heroIds, 'hunt') }];
           });
           return pickHuntTarget(dinos)?.id;
         }
@@ -19294,7 +19289,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         function conDraftLimit(capLeft) {
-          const base = getDraftMarchLimit(conDraft.heroIds, conDraft.attack ? 'pvp' : null);
+          const base = getDraftMarchLimit(conDraft.heroIds);
           return capLeft == null ? base : Math.max(0, Math.min(base, capLeft));
         }
 
@@ -19401,13 +19396,13 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const travelSec = getWorldMarchTravelSec({
             xPct: ((con.tileX + 0.5) / WORLD_GRID_COLS) * 100,
             yPct: ((con.tileY + 0.5) / WORLD_GRID_ROWS) * 100
-          }, [], 'gather', conDraft.attack ? 'pvp' : null);
+          });
           return `
             <div>
               <p class="sheet-section-title">Helden wählen (Max. 3)</p>
               <div class="hunt-hero-grid">${heroBtns || '<div class="stat-box" style="font-size:12px;">Keine Helden freigeschaltet.</div>'}</div>
             </div>
-            ${conDraft.attack ? companionRowHtml('pvp') : ''}
+            ${companionRowHtml('squad')}
             <div>
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
                 <p class="sheet-section-title" style="margin:0;">Soldaten</p>
@@ -19798,7 +19793,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             depth: openSheet.depth,
             troops,
             powerOf: (standing, species) => computeHuntSquadPower(heroIds, standing, species).total,
-            lossFactor: lossFactor(state.completedTechs) * skillLossFactor(heroIds, state.heroes, 'pve') * companionLossFactor(currentBonus('hunt')),
+            lossFactor: lossFactor(state.completedTechs) * skillLossFactor(heroIds, state.heroes, 'pve') * companionLossFactor(currentBonus()),
             easy: Boolean(mpWorld.caves.easy),
             nameOf: getInventoryItemDisplayName
           });
@@ -19809,7 +19804,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             freeSoldiers: Object.keys(TROOP_DEFS).reduce((sum, k) => sum + getAvailableTroopCount(k), 0),
             soldiers: soldierCount(troops)
           });
-          const seconds = 2 * getWorldMarchTravelSec(cavePoint(caveId), heroIds, 'gather', 'hunt') + (preview.rows.length * DELVE.chamberMs) / 1000;
+          const seconds = 2 * getWorldMarchTravelSec(cavePoint(caveId), heroIds, 'gather') + (preview.rows.length * DELVE.chamberMs) / 1000;
           const parts = [
             delveDepthHtml(preview),
             delvePlanHtml(preview, getInfirmaryFreeBeds(), fmtDuration(seconds)),
@@ -20007,8 +20002,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const payload = {
             targetUid,
             heroIds: [...heroIds],
-            troops: { slinger: troops.slinger || 0, clubman: troops.clubber || 0, dinorider: troops.rider || 0 },
-            ...companionFields('pvp')
+            troops: { slinger: troops.slinger || 0, clubman: troops.clubber || 0, dinorider: troops.rider || 0 }
           };
           let resp = await window.DinoMultiplayer?.attackPlayer?.(payload);
           if (resp && resp.code === 'shield_warning') {
@@ -20017,7 +20011,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
           if (!resp?.ok) return { ok: false, message: resp?.error || 'Der Server ist nicht erreichbar.' };
           state.shieldUntil = 0;
-          companionSent('pvp');
           SoundFX.play('horn');
           await refreshPvp();
           return { ok: true };
@@ -20028,7 +20021,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if ((state.worldMarches || []).length >= getMaxWorldMarches()) {
             return { ok: false, error: 'Alle Marschwarteschlangen sind belegt.' };
           }
-          const payload = { allianceId, target, ...(totemId ? { totemId } : {}), heroIds: [...heroIds], troops: { slinger: troops.slinger || 0, clubman: troops.clubman || 0, dinorider: troops.dinorider || 0 }, ...companionFields('pvp') };
+          const payload = { allianceId, target, ...(totemId ? { totemId } : {}), heroIds: [...heroIds], troops: { slinger: troops.slinger || 0, clubman: troops.clubman || 0, dinorider: troops.dinorider || 0 } };
           let resp = await window.DinoMultiplayer?.attackStructure?.(payload);
           if (resp && resp.code === 'shield_warning') {
             if (!(await confirmShieldLoss(true))) return { ok: false, error: '' };
@@ -20036,7 +20029,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
           if (!resp?.ok) return { ok: false, error: resp?.error || 'Der Server ist nicht erreichbar.' };
           state.shieldUntil = 0;
-          companionSent('pvp');
           SoundFX.play('horn');
           await refreshPvp();
           return { ok: true };
@@ -20490,6 +20482,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     .join('')}
                 </div>
               </div>
+              ${companionRowHtml('squad')}
               <div>
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
                   <p class="sheet-section-title" style="margin:0;">Soldaten für den Sturmangriff</p>
@@ -20808,7 +20801,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           for (const tk of Object.keys(TROOP_DEFS)) {
             huntDraft.troops[tk] = Math.min(getAvailableTroopCount(tk), Math.max(0, huntDraft.troops[tk] || 0));
           }
-          Object.assign(huntDraft.troops, fitTroops(huntDraft.troops, getDraftMarchLimit(huntDraft.heroIds, 'hunt')));
+          Object.assign(huntDraft.troops, fitTroops(huntDraft.troops, getDraftMarchLimit(huntDraft.heroIds)));
         }
 
         /** Auswahl der Helden (höchstens einer je Klasse) und Soldaten für Jagd und Dino-Höhlen, gelesen aus huntDraft. */
@@ -20856,7 +20849,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   .join('')}
               </div>
             </div>
-            ${companionRowHtml('hunt', loot)}
+            ${companionRowHtml(loot ? 'hunt' : 'delve')}
             <div>
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
                 <p class="sheet-section-title" style="margin:0;">Ausgebildete Soldaten (${fmtInt(totalSelectedSoldiers)} gewählt)</p>
@@ -20865,7 +20858,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <button class="hunt-mini-btn" data-hunt-clear="1" ${totalSelectedSoldiers <= 0 ? 'disabled' : ''}>0</button>
                 </div>
               </div>
-              <p class="sheet-desc march-limit" style="margin:0 0 6px;">Marschgröße: ${fmtInt(totalSelectedSoldiers)} von ${fmtInt(getDraftMarchLimit(huntDraft.heroIds, 'hunt'))} Soldaten</p>
+              <p class="sheet-desc march-limit" style="margin:0 0 6px;">Marschgröße: ${fmtInt(totalSelectedSoldiers)} von ${fmtInt(getDraftMarchLimit(huntDraft.heroIds))} Soldaten</p>
               <div class="hunt-troop-list">
                 ${Object.values(TROOP_DEFS)
                   .map((td) => {
@@ -20990,7 +20983,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           cleanHuntDraft();
           html += huntPickerHtml();
 
-          const travelSec = getWorldMarchTravelSec(dinoPos, huntDraft.heroIds, 'hunt', 'hunt');
+          const travelSec = getWorldMarchTravelSec(dinoPos, huntDraft.heroIds, 'hunt');
           const totalSelectedSoldiers = soldierCount(huntDraft.troops);
           const squadInfo = computeHuntSquadPower(huntDraft.heroIds, huntDraft.troops, sp);
           const ratio = squadInfo.total / Math.max(1, dinoPower);
@@ -21117,7 +21110,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           for (const tk of Object.keys(TROOP_DEFS)) {
             gatherDraft.troops[tk] = Math.min(getAvailableTroopCount(tk), Math.max(0, gatherDraft.troops[tk] || 0));
           }
-          Object.assign(gatherDraft.troops, fitTroops(gatherDraft.troops, getDraftMarchLimit(gatherDraft.heroIds, 'gather')));
+          Object.assign(gatherDraft.troops, fitTroops(gatherDraft.troops, getDraftMarchLimit(gatherDraft.heroIds)));
         }
 
         /** Auswahl der Helden und Soldaten für einen Sammeltrupp, gelesen aus gatherDraft. */
@@ -21158,7 +21151,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   <button class="hunt-mini-btn" data-gather-clear="1" ${totalSelectedSoldiers <= 0 ? 'disabled' : ''}>0</button>
                 </div>
               </div>
-              <p class="sheet-desc march-limit" style="margin:0 0 6px;">Marschgröße: ${fmtInt(totalSelectedSoldiers)} von ${fmtInt(getDraftMarchLimit(gatherDraft.heroIds, 'gather'))} Soldaten</p>
+              <p class="sheet-desc march-limit" style="margin:0 0 6px;">Marschgröße: ${fmtInt(totalSelectedSoldiers)} von ${fmtInt(getDraftMarchLimit(gatherDraft.heroIds))} Soldaten</p>
             <div class="hunt-troop-list">
                 ${Object.values(TROOP_DEFS)
                   .map((td) => {
@@ -21208,12 +21201,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const totalSelectedSoldiers = Object.keys(TROOP_DEFS).reduce((s, k) => s + (gatherDraft.troops[k] || 0), 0);
           const selectedHeroCount = gatherDraft.heroIds.length;
           const usingCombatSquad = selectedHeroCount > 0 || totalSelectedSoldiers > 0;
-          const travelSec = getWorldMarchTravelSec(pos || info, gatherDraft.heroIds, 'gather', 'gather');
+          const travelSec = getWorldMarchTravelSec(pos || info, gatherDraft.heroIds, 'gather');
           const carryCap = computeGatherCarryCapacity(info, gatherDraft.heroIds, gatherDraft.troops, state.completedTechs);
           const plannedAmount = Math.min(nState.remaining, carryCap);
           const gatherSec = getWorldGatherDurationSec(info, Math.max(1, plannedAmount), gatherDraft.heroIds, gatherDraft.troops);
           const speedMult = getGatherSquadSpeedMult(info.resource, gatherDraft.heroIds, gatherDraft.troops);
-          const squadInfo = computeGatherSquadPower(gatherDraft.heroIds, gatherDraft.troops, usingCombatSquad ? 0 : info.workersNeeded, false, 'gather');
+          const squadInfo = computeGatherSquadPower(gatherDraft.heroIds, gatherDraft.troops, usingCombatSquad ? 0 : info.workersNeeded, false);
 
           if (enemyOcc && !march) {
             const enemySoldiers =
@@ -21694,8 +21687,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               const owned = Object.values(v.companions.pets).filter((p) => p.unlocked).length;
               stat1Label = 'Begleiter';
               stat1Val = `${owned} / ${Object.keys(v.companions.pets).length}`;
-              stat2Label = 'Dorfwache';
-              stat2Val = v.companions.guard ? COMPANION_NAMES[v.companions.guard] : 'niemand';
+              stat2Label = 'Gewählt';
+              stat2Val = v.companions.active ? COMPANION_NAMES[v.companions.active] : 'niemand';
             } else if (buildingId === 'graveyard') {
               stat1Label = 'Gefallene Einheiten';
               stat1Val = `${getTotalFallenTroops()} auf dem Friedhof`;
@@ -28816,7 +28809,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         completedTechs: [...(state?.completedTechs || [])],
         rallyCapacity: rallyCapacity(hasTech),
         pvpMinBonfire,
-        marchSpeed: 1 + researchBonus(hasTech).marchSpeed,
+        marchSpeed: rallyMarchSpeed(),
         infirmaryLevel: Number(state?.buildings?.infirmary?.level || 0),
         graveyardLevel: Number(state?.buildings?.graveyard?.level || 0)
       };

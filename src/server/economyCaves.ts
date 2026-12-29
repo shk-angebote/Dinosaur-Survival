@@ -10,7 +10,6 @@ import { DINO_HUNT_STAMINA_COST, MAX_HUNT_MARCHES } from '../shared/huntRules.ts
 import type { CaveContext } from './caveAttacks.ts';
 import { squadLossFactor, troopBonusPct } from './economyCombat.ts';
 import { companionAttackPct, companionLossFactor } from '../shared/companionRules.ts';
-import { spendSkill } from './economyCompanions.ts';
 import { cleanCompanion, cleanCounts, isMarching, marchCount, prepareHuntSquad, type Reservation } from './economyGather.ts';
 import { queueCasualties } from './economyTroops.ts';
 
@@ -47,7 +46,7 @@ export const openCaves = (cc: AccessContext, uid: string): string[] =>
 export function startDelve(
   ledger: EconomyLedgerDTO,
   access: CaveAccess | undefined,
-  req: { marchId?: unknown; depth?: unknown; heroIds?: unknown; troops?: unknown; travelSec?: number; companionId?: unknown; companionSkill?: unknown },
+  req: { marchId?: unknown; depth?: unknown; heroIds?: unknown; troops?: unknown; travelSec?: number },
   nowMs: number,
   rand: () => number,
   reserved?: Reservation
@@ -89,7 +88,6 @@ export function startDelve(
     startedAt: nowMs, arriveAt, leavesAt, returnAt: leavesAt + travelSec * 1000,
   };
   w.stamina -= DINO_HUNT_STAMINA_COST;
-  spendSkill(ledger, companion, nowMs);
   w.delves = [...(w.delves ?? []), job];
   return { ok: true, job };
 }

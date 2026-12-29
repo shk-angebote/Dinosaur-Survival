@@ -9,6 +9,7 @@ import { MAX_SQUAD_HEROES, bestSquadHeroIds, heroRoleLabel, huntSquadPower, volc
 import type { VolcanoContribution } from '../shared/volcanoGarrison.ts';
 import { skillLossFactor, type SkillBranch } from '../shared/heroSkills.ts';
 import { lossFactor } from '../shared/researchTree.ts';
+import { activeCompanion, companionAttackPct, companionLossFactor } from '../shared/companionRules.ts';
 
 /** Truppen im Dorf je Typ (Summe aller Stufen). */
 export function homeTroops(ledger: EconomyLedgerDTO): TroopCounts {
@@ -22,6 +23,10 @@ export function homeTroops(ledger: EconomyLedgerDTO): TroopCounts {
 export { troopBonusPct, volcanoBonusPct };
 
 /** Anteil der Verluste, der nach Forschung und Helden im Trupp übrig bleibt (0.7 = 30 % weniger). */
+/** Wie `squadLossFactor`, dazu der gewählte Begleiter des Spielers: für Vulkan, Dinonest und Dino-Höhle, auch für die Besatzung. */
+export const fortressLossFactor = (ledger: EconomyLedgerDTO | undefined, heroIds: readonly string[], nowMs = Date.now()): number =>
+  squadLossFactor(ledger, heroIds, 'pvp') * companionLossFactor(activeCompanion(ledger?.companions, nowMs)?.bonus);
+
 export const squadLossFactor = (ledger: EconomyLedgerDTO | undefined, heroIds: readonly string[], branch: SkillBranch): number =>
   lossFactor(ledger?.inputs?.completedTechs) * skillLossFactor(heroIds, ledger?.heroes, branch);
 
@@ -33,12 +38,13 @@ export function garrisonContribution(
   ledger: EconomyLedgerDTO | undefined,
   squad: Pick<VolcanoContribution, 'uid' | 'name' | 'heroIds' | 'heroNames' | 'troops'>,
   fallbackPower: number,
-  atVolcano = false
+  atVolcano = false,
+  nowMs = Date.now()
 ): VolcanoContribution {
   return {
     ...squad,
     ...(ledger?.heroes
-      ? { ...volcanoSquadParts(squad.heroIds, squad.troops, ledger.heroes, ledger.gear, ledger.inputs?.completedTechs, ledger.troops?.tiers), vipPct: atVolcano ? volcanoBonusPct(ledger) : troopBonusPct(ledger) }
+      ? { ...volcanoSquadParts(squad.heroIds, squad.troops, ledger.heroes, ledger.gear, ledger.inputs?.completedTechs, ledger.troops?.tiers), vipPct: (atVolcano ? volcanoBonusPct(ledger) : troopBonusPct(ledger)) + companionAttackPct(activeCompanion(ledger.companions, nowMs)?.bonus, 'fortress') }
       : { heroBase: fallbackPower, troopBase: 0, pvpPct: 0, leadSkillPct: 0, leadHeroPower: 0, vipPct: 0 }),
   };
 }

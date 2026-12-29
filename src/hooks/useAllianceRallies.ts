@@ -1,5 +1,4 @@
 import { participantReturnAt, settledAtBattle } from '../shared/rallyJoin';
-import { companionSent } from '../game/companionStore';
 import { gameNow } from '../game/gameClock';
 import { squadBonusPct } from '../game/rallyView';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -268,7 +267,6 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
           return { ok: false, error: reserved.message };
         }
 
-        companionSent('rally');
         setRallies((prev) => {
           if (prev.some((item) => item.rallyId === res.rally!.rallyId)) return prev;
           return [res.rally!, ...prev];
@@ -338,7 +336,6 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
           return { ok: false, error: msg };
         }
 
-        companionSent('rally');
         setRallies((prev) =>
           prev.map((item) => (item.rallyId === res.rally!.rallyId ? res.rally! : item))
         );

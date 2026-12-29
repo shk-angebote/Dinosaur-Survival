@@ -234,7 +234,7 @@ const BUILDING_UI = {
     name: 'Der Stall',
     shortName: 'Stall',
     role: 'Begleiter',
-    desc: 'Der Stallmeister wirbt hier Begleiter an, trainiert sie und rüstet sie aus. Ein Begleiter zieht mit einem Trupp los oder bewacht dein Dorf.',
+    desc: 'Der Stallmeister wirbt hier Begleiter an, trainiert sie und rüstet sie aus. Der gewählte Begleiter wirkt auf alle deine Märsche und verteidigt dein Dorf mit.',
     pos: { x: 80.0, y: 14.0 },
   },
 };

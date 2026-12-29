@@ -1,16 +1,18 @@
-/** Stall und Begleiter auf dem Server: Befehle, Mitziehen, Dorfwache, Nachschub. Regeln: companionRules.test.ts. */
+/** Stall und Begleiter auf dem Server: Befehle, Wirkung auf Märsche und Verteidigung, Nachschub. Regeln: companionRules.test.ts. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reconcileEconomy, sanitizeLedger } from '../src/server/economyAuthority.ts';
 import { executeEconomyCommand } from '../src/server/economyCommands.ts';
-import { addRallyParcel, awayCompanions, chooseCompanion } from '../src/server/economyCompanions.ts';
+import { addRallyParcel } from '../src/server/economyCompanions.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import { pvpDefender, pvpForce, resolvePvp } from '../src/server/pvpCombat.ts';
+import { evaluateVolcanoSquad } from '../src/server/economyVolcano.ts';
+import { serverMarchSec } from '../src/server/marchTime.ts';
 import { evaluateRallySquad } from '../src/server/rallyTroops.ts';
 import { settleReturns } from '../src/server/rallyReturns.ts';
 import { evaluateBuildingRequirements } from '../src/shared/buildingRequirements.ts';
 import { calcBuildingCost, maxLevelOf } from '../src/shared/buildingRules.ts';
-import { COMPANION_IDS, RECRUIT_PITY, SKILL_COOLDOWN_MS, sanitizeCompanions, utcDay } from '../src/shared/companionRules.ts';
+import { COMPANION_IDS, RECRUIT_PITY, SKILL_ACTIVE_MS, SKILL_COOLDOWN_MS, activeCompanion, sanitizeCompanions, utcDay } from '../src/shared/companionRules.ts';
 import { WORLD_RALLY_TARGETS } from '../src/shared/rallyEngine.ts';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
 
@@ -37,6 +39,12 @@ function book(owned: string[] = COMPANION_IDS as string[], pet: object = {}, ove
   r.ledger.companions = sanitizeCompanions({ pets: Object.fromEntries(owned.map((id) => [id, { unlocked: true, level: 30, stars: 5, ...pet }])) });
   return r.ledger;
 }
+/** Dasselbe Buch mit diesem gewählten Begleiter. */
+const withPet = (id: string, over: Record<string, unknown> = {}) => {
+  const l = book(undefined, {}, over);
+  l.companions = sanitizeCompanions({ ...l.companions, active: id });
+  return l;
+};
 const cmd = (l: EconomyLedgerDTO, c: any, now = T0 + 1000) => executeEconomyCommand(l, UID, c, {}, now) as any;
 const ok = (l: EconomyLedgerDTO, c: any, now?: number) => {
   const r = cmd(l, c, now);
@@ -121,24 +129,43 @@ test('Tagesration: einmal am Tag, nach Weltzeit', () => {
   ok(r.ledger, { type: 'companion_ration' }, T0 + 86_400_000);
 });
 
-test('Jagd mit Begleiter: stärker, schneller, mehr Beute; er ist so lange weg, die Spezialfähigkeit ruht', () => {
+test('Der gewählte Begleiter wirkt auf jeden Marsch zugleich; Angaben des Browsers zählen nicht', () => {
   const plain = ok(book(), hunt()).ledger.world.hunts[0];
-  const r = ok(book(), hunt({ companionId: 'raptor', companionSkill: true }));
-  const job = r.ledger.world.hunts[0];
-  assert.ok(job.squadPower > plain.squadPower);
-  assert.ok(job.arriveAt < plain.arriveAt);
-  assert.equal(job.companion.id, 'raptor');
-  assert.equal(r.ledger.companions.pets.raptor.skillReadyAt, T0 + 1000 + SKILL_COOLDOWN_MS);
-  assert.deepEqual([...awayCompanions(r.ledger)], ['raptor']);
-  assert.equal(cmd(r.ledger, hunt({ expeditionId: 'h2', targetId: 'dino_2', huntTroops: { slinger: 50 }, companionId: 'raptor' })).response.code, 'companion_away');
-  assert.equal(cmd(r.ledger, { type: 'companion_guard', companionId: 'raptor' }).response.code, 'companion_away');
-  const home = ok(r.ledger, { type: 'hunt_collect', expeditionId: 'h1' }, job.returnAt + 1);
-  assert.equal(awayCompanions(home.ledger).size, 0);
-  assert.equal(cmd(home.ledger, hunt({ expeditionId: 'h3', huntTroops: { slinger: 50 }, companionId: 'raptor', companionSkill: true }), job.returnAt + 2).response.code, 'skill_resting');
-  // Der Begleiter übersteht Speichern und Laden, auch mitten im Marsch
-  const loaded = sanitizeLedger(JSON.parse(JSON.stringify(r.ledger)))!;
-  assert.deepEqual(loaded.companions, r.ledger.companions);
-  assert.deepEqual(loaded.world!.hunts[0].companion, job.companion);
+  assert.equal(ok(book(), hunt({ companionId: 'raptor', companionSkill: true })).ledger.world.hunts[0].companion, undefined);
+  const r = ok(withPet('raptor'), hunt({ huntTroops: { dinorider: 150 } }));
+  const full = ok(withPet('raptor'), hunt()).ledger.world.hunts[0];
+  assert.ok(full.squadPower > plain.squadPower);
+  assert.equal(full.companion.id, 'raptor');
+  const second = ok(r.ledger, hunt({ expeditionId: 'h2', targetId: 'dino_2', huntTroops: { slinger: 50 } }));
+  assert.deepEqual(second.ledger.world.hunts.map((h: any) => h.companion.id), ['raptor', 'raptor']);
+  // Der Bonus eines Trupps steht seit dem Losschicken fest, auch nach Wechsel, Speichern und Laden
+  const switched = ok(second.ledger, { type: 'companion_active', companionId: 'wolf' }).ledger;
+  assert.deepEqual(switched.world.hunts, second.ledger.world.hunts);
+  const loaded = sanitizeLedger(JSON.parse(JSON.stringify(switched)))!;
+  assert.deepEqual(loaded.companions, switched.companions);
+  assert.deepEqual(loaded.world!.hunts, switched.world.hunts);
+});
+
+test('Spezialfähigkeit: nur für den gewählten, wirkt eine Stunde, nach 8 Stunden wieder bereit', () => {
+  const at = T0 + 1000;
+  const l = withPet('raptor');
+  assert.equal(cmd(l, { type: 'companion_skill', companionId: 'wolf' }).response.code, 'not_active');
+  const on = ok(l, { type: 'companion_skill', companionId: 'raptor' }).ledger;
+  assert.equal(on.companions.pets.raptor.skillReadyAt, at + SKILL_COOLDOWN_MS);
+  assert.equal(cmd(on, { type: 'companion_skill', companionId: 'raptor' }, at + SKILL_COOLDOWN_MS - 1).response.code, 'skill_resting');
+  assert.equal(activeCompanion(on.companions, at + SKILL_ACTIVE_MS - 1)!.skill, true);
+  assert.equal(activeCompanion(on.companions, at + SKILL_ACTIVE_MS)!.skill, false);
+  assert.equal(ok(on, hunt(), at + 1000).ledger.world.hunts[0].companion.skill, true);
+  ok(on, { type: 'companion_skill', companionId: 'raptor' }, at + SKILL_COOLDOWN_MS);
+});
+
+test('Wählen: nur freigeschaltete; der erste freigeschaltete ist von selbst gewählt', () => {
+  assert.equal(cmd(book(['wolf']), { type: 'companion_active', companionId: 'bear' }).response.ok, false);
+  const l = book([]);
+  l.companions = sanitizeCompanions({ pets: { boar: { fragments: 500 }, wolf: { fragments: 500 } } });
+  const first = ok(l, { type: 'companion_unlock', companionId: 'boar' }).ledger;
+  assert.equal(first.companions.active, 'boar');
+  assert.equal(ok(first, { type: 'companion_unlock', companionId: 'wolf' }).ledger.companions.active, 'boar');
 });
 
 test('Jagdbeute für den Stall gibt es nur mit Stall', () => {
@@ -150,40 +177,46 @@ test('Jagdbeute für den Stall gibt es nur mit Stall', () => {
 test('Mammut: mehr Soldaten im Trupp als sonst erlaubt', () => {
   const troops = { dinorider: 300, slinger: 10 };
   assert.equal(cmd(book(), hunt({ huntTroops: troops })).response.code, 'march_size');
-  ok(book(), hunt({ huntTroops: troops, companionId: 'mammoth' }));
+  ok(withPet('mammoth'), hunt({ huntTroops: troops }));
 });
 
-test('Dorfwache: schützt das Dorf, zieht nicht mit, setzt ihre Fähigkeit von selbst ein', () => {
-  const r = ok(book(), { type: 'companion_guard', companionId: 'bear' });
-  assert.equal(cmd(r.ledger, hunt({ companionId: 'bear' })).response.code, 'companion_guard');
-  const open = pvpDefender(book(), NONE, T0);
+test('Verteidigung: Der gewählte Begleiter schützt das Dorf, auch während seine Trupps unterwegs sind', () => {
+  const r = ok(withPet('bear'), hunt({ huntTroops: { dinorider: 150 } }));
+  const open = pvpDefender(ok(book(), hunt({ huntTroops: { dinorider: 150 } })).ledger, NONE, T0);
   const guarded = pvpDefender(r.ledger, NONE, T0);
-  assert.equal(guarded.companion?.skill, true);
   assert.ok(guarded.bonusPct > open.bonusPct && guarded.lossFactor < open.lossFactor);
-  assert.equal(ok(r.ledger, { type: 'companion_guard' }).ledger.companions.guard, undefined);
+  const skill = pvpDefender(ok(r.ledger, { type: 'companion_skill', companionId: 'bear' }).ledger, NONE, T0 + 2000);
+  assert.ok(skill.bonusPct > guarded.bonusPct || skill.lossFactor < guarded.lossFactor);
 });
 
 test('Letalität: Der Gegner verliert mehr, die eigenen Verluste ändern sich nicht', () => {
   const l = book();
   const troops = { slinger: 400, clubman: 0, dinorider: 0 };
-  const pick: any = chooseCompanion(l, { companionId: 'sabertooth' }, undefined, T0);
-  const only = { ...pick.companion, bonus: { lethality: 30 } };
+  const only = { id: 'sabertooth', skill: false, bonus: { lethality: 30 } };
   const fight = (companion?: any) => resolvePvp({ attacker: pvpForce(l, troops, [], 'attack', companion), defender: pvpForce(l, troops, [], 'defense'), barricadeLevel: 0, warehouseLevel: 0, resources: { meat: 0, wood: 0, stone: 0, fur: 0 }, rand: () => 0.5 });
   const [a, b] = [fight(), fight(only)];
   assert.ok(b.defenderLost.slinger > a.defenderLost.slinger);
   assert.equal(b.attackerLost.slinger, a.attackerLost.slinger);
 });
 
-test('Rallye: zieht gegen Bosse mit, nicht gegen Festungen', () => {
-  const l = book();
+test('Rallye und Besatzung: Der Begleiter zählt gegen Bosse und am Vulkan', () => {
   const boss = WORLD_RALLY_TARGETS[0];
   const troops = { slinger: 100, rider: 0, clubber: 0 };
-  const plain: any = evaluateRallySquad(l, troops, NONE, boss);
-  const with_: any = evaluateRallySquad(l, troops, NONE, boss, [], { companionId: 'wolf' }, T0);
-  assert.ok(with_.power > plain.power);
-  assert.equal(with_.companion.id, 'wolf');
-  const volcano: any = evaluateRallySquad(l, troops, NONE, { ...boss, type: 'volcano', targetId: 'volcano' } as any, [], { companionId: 'wolf' }, T0);
-  assert.equal(volcano.companion, undefined);
+  const volcano: any = { ...boss, type: 'volcano', targetId: 'volcano' };
+  for (const target of [boss, volcano]) {
+    const plain: any = evaluateRallySquad(book(), troops, NONE, target, [], T0);
+    const with_: any = evaluateRallySquad(withPet('wolf'), troops, NONE, target, [], T0);
+    assert.ok(with_.power > plain.power, target.type);
+    assert.equal(with_.companion.id, 'wolf');
+  }
+  const men = { slinger: 100, clubman: 0, dinorider: 0 };
+  const [a, b]: any[] = [book(), withPet('wolf')].map((l) => evaluateVolcanoSquad(l, [], men, NONE, false, T0));
+  assert.ok(b.power > a.power, 'Vulkan');
+});
+
+test('Marschzeit: Der Server kürzt jeden Weg mit dem gewählten Begleiter', () => {
+  const way = (l: EconomyLedgerDTO) => serverMarchSec(l, { tileX: 100, tileY: 100 }, { xPct: 60, yPct: 60 }, 0, 0, T0);
+  assert.ok(way(withPet('raptor')) < way(book()));
 });
 
 test('Beute einer Boss-Rallye wartet beim Stallmeister und geht beim Abgleich nicht verloren', () => {

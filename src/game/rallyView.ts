@@ -22,8 +22,9 @@ export const squadBonusPct = (target: RallyTargetDTO, snap: SquadSnapshot): numb
 export function previewSquad(target: RallyTargetDTO, troops: RallyTroopsDTO, heroIds: string[], snap: SquadSnapshot, companion?: CompanionBonus): RallyParticipantDTO {
   const info = rallyHeroInfo(heroIds, snap.heroState, undefined, snap.completedTechs, isFortress(target) ? 'pvp' : 'pve',
     (id) => snap.heroes.find((h) => h.id === id)?.power ?? 0, target.icon);
-  const vipPct = squadBonusPct(target, snap);
-  const pct = vipPct + companionAttackPct(companion, 'dinos');
+  // Wie auf dem Server (rallyTroops.ts): An Vulkan, Nest und Höhle gehört der Begleiter zu den Zuschlägen
+  const pct = squadBonusPct(target, snap) + companionAttackPct(companion, isFortress(target) ? 'fortress' : 'dinos');
+  const vipPct = isFortress(target) ? pct : squadBonusPct(target, snap);
   const power = rallySquadPower(target, troops, { unitPower: snap.unitPower, heroBase: info.heroBase, vipPct: pct, completed: snap.completedTechs, tiers: snap.troopTiers, heroIds, heroes: snap.heroState });
   return { playerId: ME, name: '', troops, totalTroops: sumRallyTroops(troops), power, joinedAt: 0, claimed: false, vipPct, ...info };
 }

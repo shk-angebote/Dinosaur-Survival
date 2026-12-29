@@ -207,8 +207,8 @@ export interface CompanionsDTO {
   pets: Record<CompanionId, CompanionStateDTO>;
   /** Versuche seit dem letzten legendären Begleiter. */
   pity: number;
-  /** Dieser Begleiter bewacht das Dorf. */
-  guard?: CompanionId;
+  /** Der gewählte Begleiter: Er wirkt auf alle Märsche und auf die Verteidigung. */
+  active?: CompanionId;
   /** Tag (Weltzeit), an dem die Tagesration zuletzt geholt wurde. */
   rationDay: number;
   /** Boss-Rallyes mit Beute für den Stall: Tag (Weltzeit) und Anzahl. */
@@ -251,13 +251,13 @@ export function sanitizeCompanions(raw: unknown): CompanionsDTO {
       skin: isCompanionSkin(p.skin) && COMPANION_SKINS[p.skin].stars <= stars ? p.skin : 'natural',
     };
   }
-  const guard = isCompanionId(r.guard) && pets[r.guard].unlocked ? r.guard : undefined;
+  const active = isCompanionId(r.active) && pets[r.active].unlocked ? r.active : undefined;
   const parcel: Supply = {};
   for (const item of Object.values(COMPANION_ITEMS)) {
     const n = int(obj(r.parcel)[item], 0, 1_000_000);
     if (n > 0) parcel[item] = n;
   }
-  return { ...(Object.keys(parcel).length ? { parcel } : {}), pets, pity: int(r.pity, 0, RECRUIT_PITY - 1), rationDay: int(r.rationDay, 0, 1_000_000), ...(int(r.rallyDay, 0, 1_000_000) > 0 ? { rallyDay: int(r.rallyDay, 0, 1_000_000), rallyWins: int(r.rallyWins, 0, RALLY_SUPPLY_DAILY) } : {}), ...(guard ? { guard } : {}) };
+  return { ...(Object.keys(parcel).length ? { parcel } : {}), pets, pity: int(r.pity, 0, RECRUIT_PITY - 1), rationDay: int(r.rationDay, 0, 1_000_000), ...(int(r.rallyDay, 0, 1_000_000) > 0 ? { rallyDay: int(r.rallyDay, 0, 1_000_000), rallyWins: int(r.rallyWins, 0, RALLY_SUPPLY_DAILY) } : {}), ...(active ? { active } : {}) };
 }
 
 /** Begleiter eines Trupps aus einem gespeicherten Stand; kaputte Einträge fallen weg. */
@@ -307,15 +307,25 @@ export function companionBonus(id: CompanionId, p: CompanionStateDTO, skill = fa
   return capBonus(plain);
 }
 
-/** Die Dorfwache setzt ihre Fähigkeit erst ein, wenn der Angreifer mindestens diesen Anteil der Verteidigungskraft mitbringt. */
-export const GUARD_SKILL_MIN_SHARE = 0.5;
+/** Einmal eingesetzt wirkt die Spezialfähigkeit eine Stunde; nach 8 Stunden (ab dem Einsetzen) ist sie wieder bereit. */
+export const SKILL_ACTIVE_MS = 60 * 60 * 1000;
 export const SKILL_COOLDOWN_MS = 8 * 60 * 60 * 1000;
+/** Bis wann die Spezialfähigkeit wirkt; liegt in der Vergangenheit, wenn sie ruht oder bereit ist. */
+export const skillActiveUntil = (p: Pick<CompanionStateDTO, 'skillReadyAt'>): number => p.skillReadyAt - SKILL_COOLDOWN_MS + SKILL_ACTIVE_MS;
 
-/** So viel der Letalität zählt gegen Dinos als Angriff. */
+/** Der gewählte Begleiter mit seiner Wirkung in diesem Augenblick. Server und Browser rechnen beide hiermit. */
+export function activeCompanion(c: CompanionsDTO | undefined, nowMs: number): CompanionMarchDTO | undefined {
+  if (!c?.active) return undefined;
+  const pet = c.pets[c.active];
+  const skill = skillActiveUntil(pet) > nowMs;
+  return { id: c.active, skill, bonus: companionBonus(c.active, pet, skill) };
+}
+
+/** So viel der Letalität zählt als Angriff, wo sie keine Verluste verursacht: gegen Dinos und bei Vulkan, Dinonest und Dino-Höhle. */
 const DINO_LETHALITY = 0.3;
-/** Zuschlag auf die Kampfkraft des Trupps in Prozent. Gegen Dinos zählt ein Teil der Letalität mit. */
-export const companionAttackPct = (b: CompanionBonus | undefined, versus: 'players' | 'dinos'): number =>
-  (b?.attack ?? 0) + (versus === 'dinos' ? (b?.lethality ?? 0) * DINO_LETHALITY : 0);
+/** Zuschlag auf die Kampfkraft des Trupps in Prozent. Gegen Dinos und um Vulkan, Nest und Höhle zählt ein Teil der Letalität mit. */
+export const companionAttackPct = (b: CompanionBonus | undefined, versus: 'players' | 'dinos' | 'fortress'): number =>
+  (b?.attack ?? 0) + (versus !== 'players' ? (b?.lethality ?? 0) * DINO_LETHALITY : 0);
 /** Anteil der eigenen Verluste, der übrig bleibt. Zusammen verhindern Verteidigung und Gesundheit höchstens 30 %. */
 export const companionLossFactor = (b: CompanionBonus | undefined): number =>
   Math.max(0.7, (1 - (b?.defense ?? 0) / 100) * (1 - (b?.health ?? 0) / 100));
@@ -323,28 +333,6 @@ export const companionLossFactor = (b: CompanionBonus | undefined): number =>
 export const companionLethality = (b: CompanionBonus | undefined): number => 1 + (b?.lethality ?? 0) / 100;
 export const withCompanionCapacity = (limit: number, b: CompanionBonus | undefined): number => Math.round(limit * (1 + (b?.capacity ?? 0) / 100));
 export const withCompanionSpeed = (sec: number, b: CompanionBonus | undefined): number => Math.max(1, Math.round(sec / (1 + (b?.march ?? 0) / 100)));
-
-/** Wofür ein Trupp losgeht: bestimmt den Vorschlag im Fenster. */
-export type CompanionUse = 'hunt' | 'gather' | 'pvp' | 'rally' | 'boss' | 'guard';
-const USE_WEIGHT: Readonly<Record<CompanionUse, CompanionBonus>> = {
-  hunt: { attack: 1, lethality: DINO_LETHALITY, loot: 0.8, march: 0.4 },
-  gather: { gather: 1, march: 0.3 },
-  pvp: { attack: 1, lethality: 0.8, defense: 0.4, health: 0.4, march: 0.2, capacity: 1.7 },
-  rally: { attack: 1, lethality: DINO_LETHALITY, capacity: 1.5, defense: 0.3, health: 0.3 },
-  boss: { attack: 1, lethality: DINO_LETHALITY, capacity: 1.5 },
-  guard: { defense: 1, health: 0.7, lethality: 0.4 },
-};
-/** Der passendste der freien Begleiter. */
-export function suggestCompanion(use: CompanionUse, c: CompanionsDTO | undefined, free: readonly CompanionId[]): CompanionId | null {
-  let best: CompanionId | null = null;
-  let top = 0;
-  for (const id of free) {
-    const b = c && companionBonus(id, c.pets[id]);
-    const score = b ? COMPANION_STATS.reduce((a, s) => a + (b[s] ?? 0) * (USE_WEIGHT[use][s] ?? 0), 0) : 0;
-    if (score > top) [best, top] = [id, score];
-  }
-  return best;
-}
 
 // ---------------------------------------------------------------- Nachschub (nur mit Stall)
 

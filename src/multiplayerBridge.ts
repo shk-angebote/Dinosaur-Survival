@@ -2514,12 +2514,12 @@ class DinoMultiplayerBridge {
   }
 
   /** Trupp zum Weltboss: Der Server stellt ihn zusammen und rechnet den Schaden. */
-  async attackWorldBoss(companion: { companionId?: string; companionSkill?: boolean } = {}): Promise<{ ok: boolean; error?: string; code?: string }> {
+  async attackWorldBoss(): Promise<{ ok: boolean; error?: string; code?: string }> {
     await this.requestEconomySync();
     const token = await this.getActiveBearerToken();
     if (!token) return { ok: false };
     try {
-      return await postWorldBossAttack(token, companion);
+      return await postWorldBossAttack(token);
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : undefined };
     }

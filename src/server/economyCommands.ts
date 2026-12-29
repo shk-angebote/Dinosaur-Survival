@@ -1256,7 +1256,7 @@ function runEconomyCommand(
   }
 
   if (command.type.startsWith('companion_')) {
-    const { ok, ...r } = runCompanionCommand(ledger, command, nowMs, Math.random, ctx.reserved);
+    const { ok, ...r } = runCompanionCommand(ledger, command, nowMs, Math.random);
     if (!ok) return reject(ledger, completed, nowMs, (r as { code: string }).code, (r as { error: string }).error);
     return { ledger, response: { ...snapshot(ledger, completed, nowMs), ...r } };
   }
@@ -1273,7 +1273,7 @@ function runEconomyCommand(
     }
     const r = startHunt(
       ledger,
-      { marchId: command.expeditionId, dinoId: command.targetId, speciesId: globalDino ? globalDino.speciesId : command.speciesId, dinoLevel: globalDino ? globalDino.level : command.dinoLevel, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec, companionId: command.companionId, companionSkill: command.companionSkill },
+      { marchId: command.expeditionId, dinoId: command.targetId, speciesId: globalDino ? globalDino.speciesId : command.speciesId, dinoLevel: globalDino ? globalDino.level : command.dinoLevel, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec },
       nowMs,
       Math.random,
       ctx.reserved
@@ -1305,7 +1305,7 @@ function runEconomyCommand(
   if (command.type === 'gather_start') {
     // Sammelstellen sind eine gemeinsame Welt: Ohne sie (Tests/Altmodus) gibt es kein Sammeln über den Server.
     if (!nodes) return reject(ledger, completed, nowMs, 'no_node', 'Unbekannte Sammelstelle.');
-    const req = { marchId: command.expeditionId, nodeId: command.targetId, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec, acceptShieldLoss: command.acceptShieldLoss, companionId: command.companionId, companionSkill: command.companionSkill };
+    const req = { marchId: command.expeditionId, nodeId: command.targetId, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec, acceptShieldLoss: command.acceptShieldLoss };
     const r = isFireChunkId(command.targetId)
       ? startFireChunk(ledger, ctx.fireRain, req, nowMs, Math.random, ctx.reserved)
       : startGather(ledger, nodes, uid, req, nowMs, Math.random, ctx.reserved);
@@ -1332,7 +1332,7 @@ function runEconomyCommand(
   }
 
   if (command.type === 'delve_start') {
-    const req = { marchId: command.expeditionId, depth: command.depth, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec, companionId: command.companionId, companionSkill: command.companionSkill };
+    const req = { marchId: command.expeditionId, depth: command.depth, heroIds: command.itemIds, troops: command.huntTroops, travelSec: command.travelSec };
     const r = startDelve(ledger, ctx.cave, req, nowMs, Math.random, ctx.reserved);
     if (!r.ok) return reject(ledger, completed, nowMs, r.code, r.error);
     return { ledger, response: snapshot(ledger, completed, nowMs) };

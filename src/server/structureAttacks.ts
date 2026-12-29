@@ -5,8 +5,7 @@
  */
 import type { EconomyLedgerDTO, PvpAttackDTO } from '../shared/apiTypes.ts';
 import { dropShieldForAttack, SHIELD_WARNING, shieldRemainingMs } from '../shared/shieldRules.ts';
-import { companionLethality, withCompanionSpeed } from '../shared/companionRules.ts';
-import { spendSkill } from './economyCompanions.ts';
+import { activeCompanion, companionLethality } from '../shared/companionRules.ts';
 import { garrisonInside, soldierCount, type ConstructionBuilder, type GarrisonOwner } from '../shared/allianceConstruction.ts';
 import { isAdjacentToAlliance, siegeCheck, splitLosses, structureHpNow, type StructureKind } from '../shared/structureSiege.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
@@ -80,7 +79,7 @@ function allowed(ctx: PvpContext, sc: StructureContext, attackerUid: string, vie
 export function startStructureAttack(
   ctx: PvpContext,
   sc: StructureContext,
-  req: { attackerUid: string; allianceId: string; ref: StructureRef; heroIds: unknown; troops: unknown; acceptShieldLoss?: boolean; companionId?: unknown; companionSkill?: unknown },
+  req: { attackerUid: string; allianceId: string; ref: StructureRef; heroIds: unknown; troops: unknown; acceptShieldLoss?: boolean },
   nowMs: number
 ): StartPvpResult {
   const no = (code: string, error: string): StartPvpResult => ({ ok: false, code, error });
@@ -94,7 +93,7 @@ export function startStructureAttack(
   if (shieldRemainingMs(ledger.shieldUntil, nowMs) > 0 && !req.acceptShieldLoss) return no('shield_warning', SHIELD_WARNING);
 
   const targetTile = { tileX: view.tileX, tileY: view.tileY };
-  const travelMs = withCompanionSpeed(Math.max(1, ctx.travelSec(req.attackerUid, targetTile)), picked.companion?.bonus) * 1000;
+  const travelMs = Math.max(1, ctx.travelSec(req.attackerUid, targetTile)) * 1000;
   const attack: PvpAttackDTO = {
     attackId: `pvp_${nowMs}_${Math.floor(ctx.rand() * 1e9)}`,
     attackerUid: req.attackerUid,
@@ -111,7 +110,6 @@ export function startStructureAttack(
   };
   ctx.attacks.set(attack.attackId, attack);
   const paid = { ...ledger };
-  spendSkill(paid, picked.companion, nowMs);
   dropShieldForAttack(paid, nowMs);
   ctx.putLedger(req.attackerUid, paid);
   return { ok: true, attack };
@@ -123,7 +121,7 @@ function squadsInside(ctx: PvpContext, view: StructureView, at: number): { squad
     .filter((s) => s.arriveAt <= at)
     .map((squad) => {
       const ledger = ctx.ledger(squad.uid);
-      const force = ledger?.troops ? pvpForce(ledger, { ...squad.troops }, squad.heroIds ?? [], 'defense') : null;
+      const force = ledger?.troops ? pvpForce(ledger, { ...squad.troops }, squad.heroIds ?? [], 'defense', activeCompanion(ledger.companions, at)) : null;
       return { squad, power: force ? powerOf(force) : 0, lossFactor: force?.lossFactor ?? 1 };
     });
 }

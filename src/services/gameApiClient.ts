@@ -1158,8 +1158,8 @@ export async function fetchWorldBoss(bearerToken: string): Promise<WorldBossView
   return fetchJson('/api/v1/world/boss', { method: 'GET' }, bearerToken);
 }
 
-export async function postWorldBossAttack(bearerToken: string, companion: { companionId?: string; companionSkill?: boolean } = {}): Promise<WorldBossViewDTO & { error?: string; code?: string }> {
-  return fetchJson('/api/v1/world/boss/attack', { method: 'POST', body: JSON.stringify(companion) }, bearerToken);
+export async function postWorldBossAttack(bearerToken: string): Promise<WorldBossViewDTO & { error?: string; code?: string }> {
+  return fetchJson('/api/v1/world/boss/attack', { method: 'POST', body: '{}' }, bearerToken);
 }
 
 export async function postPvpScout(

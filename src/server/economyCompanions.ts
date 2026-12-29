@@ -2,14 +2,13 @@
  * Stall und Begleiter im Server-Buch. Zahlen und Formeln stehen in src/shared/companionRules.ts.
  * Der Server würfelt, zahlt und prüft selbst; aus dem Browser kommt nur, was der Spieler auswählt.
  */
-import type { Reservation } from './economyGather.ts';
 import type { EconomyCommandRequest, EconomyLedgerDTO, RecruitResultDTO } from '../shared/apiTypes.ts';
 import {
   COMPANIONS, COMPANION_ITEMS, COMPANION_MAX_LEVEL, COMPANION_MAX_STARS, COMPANION_SKINS, DUPLICATE_FRAGMENTS, EXTRA_FROM_TIER, FRAGMENT_EXCHANGE, GEAR_IMPROVE_STABLE,
   GEAR_LEVEL_CAP, GEAR_REROLL_COST, GEAR_TIER_COST, RALLY_SUPPLY, RALLY_SUPPLY_DAILY, RALLY_SUPPLY_MIN_TROOPS, RECRUIT_PITY, SKILL_COOLDOWN_MS, STABLE_ID, STAR_FRAGMENTS, SURPLUS_FRAGMENTS, UNLOCK_FRAGMENTS,
-  companionBonus, companionLevelCap, companionStarCap, companionLevelCost, dailyRation, gearLevelCost, gearTierCap, isCompanionId, isCompanionSkin, isCompanionSlot,
+  companionLevelCap, companionStarCap, companionLevelCost, dailyRation, gearLevelCost, gearTierCap, isCompanionId, isCompanionSkin, isCompanionSlot,
   rollCompanion, rollExtra, sanitizeCompanions, utcDay,
-  type CompanionId, type CompanionMarchDTO, type CompanionsDTO, type GearTier, type Supply,
+  type CompanionsDTO, type GearTier, type Supply,
 } from '../shared/companionRules.ts';
 
 type Refusal = { ok: false; code: string; error: string };
@@ -35,48 +34,6 @@ export function addParcel(ledger: EconomyLedgerDTO, supply: Supply): void {
   ledger.companions = { ...c, parcel };
 }
 
-/** Begleiter, die gerade mit einem Trupp unterwegs sind. */
-export function awayCompanions(ledger: EconomyLedgerDTO, reserved?: Partial<Reservation>): Set<CompanionId> {
-  const w = ledger.world;
-  const jobs = [...(w?.hunts ?? []), ...(w?.gathers ?? []), ...(w?.delves ?? [])];
-  return new Set([...(reserved?.companionIds ?? []), ...jobs.flatMap((j) => (j.companion ? [j.companion.id] : []))]);
-}
-
-/** Wahl für einen Trupp. Ohne `companionId` zieht keiner mit. Verbraucht wird die Spezialfähigkeit erst mit `spendSkill`. */
-export function chooseCompanion(
-  ledger: EconomyLedgerDTO,
-  req: { companionId?: unknown; companionSkill?: unknown },
-  reserved: Reservation | undefined,
-  nowMs: number
-): { ok: true; companion?: CompanionMarchDTO } | Refusal {
-  const id = req.companionId;
-  if (id === undefined || id === null || id === '') return { ok: true };
-  const c = ledger.companions;
-  if (!isCompanionId(id) || !c?.pets[id].unlocked) return no('invalid_companion', 'Diesen Begleiter hast du nicht.');
-  if (c.guard === id) return no('companion_guard', 'Dieser Begleiter bewacht gerade dein Dorf.');
-  if (awayCompanions(ledger, reserved).has(id)) return no('companion_away', 'Dieser Begleiter ist schon unterwegs.');
-  const skill = req.companionSkill === true;
-  if (skill && c.pets[id].skillReadyAt > nowMs) return no('skill_resting', 'Die Spezialfähigkeit ruht noch.');
-  return { ok: true, companion: { id, skill, bonus: companionBonus(id, c.pets[id], skill) } };
-}
-
-/** Der Trupp ist unterwegs: Die eingesetzte Spezialfähigkeit ruht. Ersetzt `companions`, statt es zu verändern (flache Kopien des Buchs bleiben sicher). */
-export function spendSkill(ledger: EconomyLedgerDTO, companion: CompanionMarchDTO | undefined, nowMs: number): void {
-  const c = ledger.companions;
-  if (!c || !companion?.skill) return;
-  const pet = { ...c.pets[companion.id], skillReadyAt: nowMs + SKILL_COOLDOWN_MS };
-  ledger.companions = { ...c, pets: { ...c.pets, [companion.id]: pet } };
-}
-
-/** Begleiter, der das Dorf bewacht. Seine Spezialfähigkeit setzt er von selbst ein, sobald sie bereit ist. */
-export function guardCompanion(ledger: EconomyLedgerDTO, nowMs: number, mayUseSkill = true): CompanionMarchDTO | undefined {
-  const c = ledger.companions;
-  if (!c?.guard) return undefined;
-  const pet = c.pets[c.guard];
-  const skill = mayUseSkill && pet.skillReadyAt <= nowMs;
-  return { id: c.guard, skill, bonus: companionBonus(c.guard, pet, skill) };
-}
-
 /** Beute einer gewonnenen Boss-Rallye: nur mit echtem Trupp und höchstens fünfmal am Tag. */
 export function addRallyParcel(ledger: EconomyLedgerDTO, soldiers: number, nowMs: number): void {
   if (!hasStable(ledger) || soldiers < RALLY_SUPPLY_MIN_TROOPS) return;
@@ -94,8 +51,7 @@ export function runCompanionCommand(
   ledger: EconomyLedgerDTO,
   cmd: EconomyCommandRequest,
   nowMs: number,
-  rand: () => number,
-  reserved?: Reservation
+  rand: () => number
 ): Done | Refusal {
   const stable = stableLevel(ledger);
   if (stable < 1) return no('no_stable', 'Baue zuerst den Stall.');
@@ -148,21 +104,10 @@ export function runCompanionCommand(
       if (common) inv[I.fragment] = have(I.fragment) + fragments;
       else pet.fragments += fragments;
       pet.unlocked = true;
+      c.active ??= id;
       recruits.push({ id, fragments, ...(common ? { common } : {}) });
     }
     return { ok: true, recruits };
-  }
-
-  if (cmd.type === 'companion_guard') {
-    if (!cmd.companionId) {
-      delete c.guard;
-      return { ok: true };
-    }
-    const id = cmd.companionId;
-    if (!isCompanionId(id) || !c.pets[id].unlocked) return no('invalid_companion', 'Diesen Begleiter hast du nicht.');
-    if (awayCompanions(ledger, reserved).has(id)) return no('companion_away', 'Dieser Begleiter ist schon unterwegs.');
-    c.guard = id;
-    return { ok: true };
   }
 
   const id = cmd.companionId;
@@ -180,9 +125,22 @@ export function runCompanionCommand(
     if (pet.unlocked) return no('already_unlocked', 'Diesen Begleiter hast du schon.');
     if (!payFragments(UNLOCK_FRAGMENTS[COMPANIONS[id].rarity])) return no('no_fragments', 'Nicht genug Begleiterfragmente.');
     pet.unlocked = true;
+    c.active ??= id;
     return { ok: true };
   }
   if (!pet.unlocked) return no('invalid_companion', 'Diesen Begleiter hast du nicht.');
+
+  if (cmd.type === 'companion_active') {
+    c.active = id;
+    return { ok: true };
+  }
+
+  if (cmd.type === 'companion_skill') {
+    if (c.active !== id) return no('not_active', 'Wähle diesen Begleiter zuerst aus.');
+    if (pet.skillReadyAt > nowMs) return no('skill_resting', 'Die Spezialfähigkeit ruht noch.');
+    pet.skillReadyAt = nowMs + SKILL_COOLDOWN_MS;
+    return { ok: true };
+  }
 
   if (cmd.type === 'companion_train') {
     const cap = companionLevelCap(stable);

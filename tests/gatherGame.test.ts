@@ -198,7 +198,7 @@ test('Nicht zurückgerufen: Der Trupp kommt an, sammelt alles und läuft von der
 });
 
 test('Fenster der Sammelstelle: Der angezeigte Zuschlag ist genau der, den der Server gutschreibt, auch mit Begleiter', () => {
-  const companions = sanitizeCompanions({ pets: { boar: { unlocked: true, level: 30, stars: 5 } } });
+  const companions = sanitizeCompanions({ active: 'boar', pets: { boar: { unlocked: true, level: 30, stars: 5 } } });
   const boar = companionBonus('boar', companions.pets.boar);
   const heroes = { krag: { unlocked: true, level: 1, stars: 1, skills: { pvp: [1, 1, 1], pve: [1, 1, 1] } }, zara: { unlocked: true, level: 1, stars: 1 } };
   const tiers = { slinger: { 1: 60, 7: 40 }, clubman: {}, dinorider: {} };
@@ -222,7 +222,7 @@ test('Fenster der Sammelstelle: Der angezeigte Zuschlag ist genau der, den der S
     buildings: { bonfire: { level: 5, workers: 0 } }, economyInputs: structuredClone(NEUTRAL_INPUTS), sapphires: 0, inventory: {}, vipPoints: 0,
     heroes, troopTiers: tiers, stamina: 100, staminaRegenAt: T0, marketClaimAt: 0,
   } as never, [], UID, T0, { authoritative: true });
-  const command = { type: 'gather_start', expeditionId: 'g1', targetId: NODE, huntTroops: free, itemIds: ['krag', 'zara'], travelSec: 60, companionId: 'boar' };
+  const command = { type: 'gather_start', expeditionId: 'g1', targetId: NODE, huntTroops: free, itemIds: ['krag', 'zara'], travelSec: 60 };
   r.ledger.companions = companions;
   const started = executeEconomyCommand(r.ledger, UID, command as never, {}, T0, sanitizeDinoWorld(undefined, T0), nodes);
   resolveNodeArrivals(nodes, T0 + 60 * SEC, [], () => 0.5, { get: () => started.ledger, put: () => {} });

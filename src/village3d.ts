@@ -79,7 +79,7 @@ export interface VillageSnapshot {
   weatherType: 'cold' | 'ash' | string;
   popTotal: number;
   activeSettlementSkin?: string;
-  /** Dorfwache aus dem Stall, steht neben dem Gebäude */
+  /** Der gewählte Begleiter steht in der Koppel des Stalls */
   guard?: { id: CompanionId; skin: CompanionSkin } | null;
   buildings: BuildingSnapshot[];
 }
@@ -1833,7 +1833,7 @@ function buildClubman(mats: SharedMaterials): {
 
 /**
  * Der Stall: offener Unterstand mit Koppel, Stallmeister davor. Jede Stufe bringt etwas Sichtbares dazu:
- * 2 Übungspfahl, 3 Werkbank, 4 Schleifstein, 5 goldenes Banner. Die Dorfwache steht in der Koppel.
+ * 2 Übungspfahl, 3 Werkbank, 4 Schleifstein, 5 goldenes Banner. Der gewählte Begleiter steht in der Koppel.
  */
 function buildStable(mats: SharedMaterials): {
   group: THREE.Group;
@@ -1925,7 +1925,7 @@ function buildStable(mats: SharedMaterials): {
     }
   });
 
-  // Dorfwache: wird erst geladen, wenn der Schnappschuss sie nennt
+  // Gewählter Begleiter: wird erst geladen, wenn der Schnappschuss sie nennt
   const spot = new THREE.Group();
   spot.position.set(0.35, 0.16, 0.75);
   spot.rotation.y = 0.25;

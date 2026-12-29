@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   COMPANIONS, COMPANION_CAP, COMPANION_IDS, COMPANION_MAX_LEVEL, COMPANION_SLOTS, COMPANION_STATS, GEAR_LEVEL_CAP, RECRUIT_ODDS, RECRUIT_PITY,
   cleanCompanionMarch, companionAttackPct, companionBonus, companionLevelCap, companionLossFactor, gatherSupply, gearTierCap, passiveRank,
-  boostSupply, rollCompanion, rollExtra, sanitizeCompanions, suggestCompanion, withCompanionCapacity, withCompanionSpeed, type CompanionStateDTO, type CompanionId,
+  boostSupply, rollCompanion, rollExtra, sanitizeCompanions, SKILL_ACTIVE_MS, SKILL_COOLDOWN_MS, activeCompanion, withCompanionCapacity, withCompanionSpeed, type CompanionStateDTO, type CompanionId,
 } from '../src/shared/companionRules.ts';
 
 const seeded = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -66,25 +66,31 @@ test('Wirkung im Kampf', () => {
 
 test('Kaputte Stände werden bereinigt', () => {
   const c = sanitizeCompanions({
-    pity: 999, guard: 'wolf',
+    pity: 999, active: 'wolf',
     pets: { wolf: { unlocked: true, level: 99, stars: 9, fragments: -5, skin: 'ember', gear: { collar: { tier: 1, level: 50, extra: 'attack' }, x: {} } }, bear: { level: 20, stars: 4, gear: { collar: { tier: 5 } } }, drache: {} },
   });
   assert.deepEqual(Object.keys(c.pets), COMPANION_IDS);
   assert.equal(c.pity, RECRUIT_PITY - 1);
-  assert.equal(c.guard, 'wolf');
+  assert.equal(c.active, 'wolf');
   assert.deepEqual(c.pets.wolf, { unlocked: true, level: 30, stars: 5, fragments: 0, gear: { collar: { tier: 1, level: GEAR_LEVEL_CAP[1] } }, skillReadyAt: 0, skin: 'ember' });
   assert.deepEqual(c.pets.bear, { unlocked: false, level: 1, stars: 0, fragments: 0, gear: {}, skillReadyAt: 0, skin: 'natural' });
-  assert.equal(sanitizeCompanions({ guard: 'bear' }).guard, undefined);
+  assert.equal(sanitizeCompanions({ active: 'bear' }).active, undefined);
   assert.deepEqual(sanitizeCompanions(sanitizeCompanions(c)), c);
   assert.equal(cleanCompanionMarch({ id: '__proto__' }), undefined);
   assert.deepEqual(cleanCompanionMarch({ id: 'wolf', bonus: { attack: 900, quatsch: 5 } }), { id: 'wolf', skill: false, bonus: { attack: COMPANION_CAP.attack } });
 });
 
-test('Vorschlag passt zur Tätigkeit, Zusatzwert wechselt immer', () => {
-  const c = sanitizeCompanions({ pets: Object.fromEntries(COMPANION_IDS.map((id) => [id, { unlocked: true, level: 10 }])) });
-  assert.equal(suggestCompanion('gather', c, COMPANION_IDS), 'boar');
-  assert.equal(suggestCompanion('guard', c, COMPANION_IDS), 'bear');
-  assert.equal(suggestCompanion('hunt', c, []), null);
+test('Nur der gewählte Begleiter wirkt, seine Fähigkeit genau eine Stunde', () => {
+  const now = 1_800_000_000_000;
+  const c = sanitizeCompanions({ active: 'wolf', pets: { wolf: { unlocked: true, level: 10, skillReadyAt: now + SKILL_COOLDOWN_MS }, bear: { unlocked: true } } });
+  const at = (ms: number) => activeCompanion(c, ms)!;
+  assert.deepEqual([at(now).id, at(now).skill, at(now + SKILL_ACTIVE_MS - 1).skill, at(now + SKILL_ACTIVE_MS).skill], ['wolf', true, true, false]);
+  assert.deepEqual(at(now).bonus, companionBonus('wolf', c.pets.wolf, true));
+  assert.equal(activeCompanion({ ...c, active: undefined }, now), undefined);
+  assert.equal(activeCompanion(undefined, now), undefined);
+});
+
+test('Zusatzwert wechselt immer', () => {
   for (let i = 0; i < 50; i++) assert.ok(!['attack', 'march'].includes(rollExtra({ collar: { tier: 3, level: 0, extra: 'attack' }, legs: { tier: 3, level: 0, extra: 'march' } }, Math.random)));
 });
 

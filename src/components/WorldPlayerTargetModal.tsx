@@ -286,7 +286,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, shareMenuOpen, onClose]);
 
-  const companion = useCompanion('pvp');
+  const companion = useCompanion();
   const companionPct = marchComposer === 'attack' ? companionAttackPct(companion?.bonus, 'players') : 0;
   const distanceTiles = useMemo(() => {
     if (!target) return 0;
@@ -750,7 +750,7 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
                 </span>
               </div>
 
-              {marchComposer === 'attack' && <CompanionRow use="pvp" />}
+              {marchComposer === 'attack' && <CompanionRow use="squad" />}
 
               {marchComposer === 'attack' && (
                 <div className="space-y-1 text-[11px] text-stone-400">

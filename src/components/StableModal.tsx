@@ -14,6 +14,7 @@ import {
   pct,
   RARITY_COLORS,
   SKILL_NAMES,
+  skillLeft,
   skillRest,
   stableCommand,
   STAT_NAMES,
@@ -54,6 +55,7 @@ import {
   PLACEHOLDER_COMPANIONS,
   RECRUIT_ODDS,
   RECRUIT_PITY,
+  skillActiveUntil,
   skillBonus,
   STAR_FRAGMENTS,
   UNLOCK_FRAGMENTS,
@@ -116,7 +118,7 @@ export const StableModal: React.FC<{ started: boolean }> = ({ started }) => {
   useEffect(() => {
     const show = () => {
       const v = companionView();
-      setId((prev) => prev ?? COMPANION_IDS.find((x) => v.companions.pets[x].unlocked) ?? null);
+      setId((prev) => prev ?? v.companions.active ?? COMPANION_IDS.find((x) => v.companions.pets[x].unlocked) ?? null);
       if (!COMPANION_IDS.some((x) => v.companions.pets[x].unlocked)) setTab('recruit');
       setNote(null);
       setFound(null);
@@ -218,8 +220,7 @@ const Pets: React.FC<{ v: CompanionView; id: CompanionId; slot: CompanionSlot | 
             <button key={x} type="button" className={`stall-face${x === id ? ' is-on' : ''}${p.unlocked ? '' : ' is-locked'}`} style={{ borderColor: RARITY_COLORS[COMPANIONS[x].rarity] }}
               aria-label={tm(COMPANION_NAMES[x])} aria-pressed={x === id} onClick={() => onPet(x)}>
               <img src={companionImage(x, p.skin)} alt="" width={52} height={52} />
-              {v.companions.guard === x && <i title={tm('Dorfwache')}>🛡</i>}
-              {v.away.has(x) && <i title={tm('Ist unterwegs')}>➤</i>}
+              {v.companions.active === x && <i title={tm('Gewählt')}>✓</i>}
             </button>
           );
         })}
@@ -265,15 +266,26 @@ const Training: React.FC<{ v: CompanionView; id: CompanionId; busy: boolean; fra
   const cost = companionLevelCost(pet.level);
   const canTrain = pet.level < cap && (v.inventory.companionFood || 0) >= cost.food && (v.inventory.companionKit || 0) >= cost.kit;
   const starCost = STAR_FRAGMENTS[pet.stars];
-  const guards = v.companions.guard === id;
+  const active = v.companions.active === id;
   const resting = pet.skillReadyAt > gameNow();
+  const live = skillActiveUntil(pet) > gameNow();
   return (
     <>
+      <div className={`stall-card${active ? ' is-active' : ''}`}>
+        <p>{tm(active ? 'Dieser Begleiter wirkt auf alle deine Märsche und auf die Verteidigung deines Dorfs.' : 'Nur der gewählte Begleiter wirkt: auf alle deine Märsche und auf die Verteidigung deines Dorfs.')}</p>
+        {active ? (
+          <button type="button" className="stall-btn" disabled={busy || resting} onClick={() => void run({ type: 'companion_skill', companionId: id })}>
+            {live ? `${tm(SKILL_NAMES[id])}: ${tm('wirkt noch')} ${skillLeft(pet.skillReadyAt)}` : resting ? `${tm(SKILL_NAMES[id])}: ${tm('ruht noch')} ${skillRest(pet.skillReadyAt)}` : tm('Spezialfähigkeit einsetzen')}
+          </button>
+        ) : (
+          <button type="button" className="btn-primary" disabled={busy} onClick={() => void run({ type: 'companion_active', companionId: id })}>{tm('Als Begleiter wählen')}</button>
+        )}
+      </div>
       <div className="stall-card">
         <h4>{tm('Wirkung')}</h4>
         <p className="stall-stats">{bonusParts(now).join(', ')}</p>
         <h4>{tm(SKILL_NAMES[id])}</h4>
-        <p>{bonusParts(skillBonus(id, pet.stars)).join(', ')}. {tm('Spezialfähigkeit für einen Zug, danach ruht sie 8 Stunden, auch wenn der Trupp umkehrt.')}{resting && ` ${tm('ruht noch')} ${skillRest(pet.skillReadyAt)}`}</p>
+        <p>{bonusParts(skillBonus(id, pet.stars)).join(', ')}. {tm('Spezialfähigkeit: wirkt 1 Stunde für die Verteidigung und alle Trupps, die du in dieser Zeit losschickst. 8 Stunden nach dem Einsetzen ist sie wieder bereit.')}</p>
         <ul className="stall-passives">
           {COMPANIONS[id].passives.map(([stat, value], i) => {
             const rank = passiveRank(i, pet.level);
@@ -309,13 +321,6 @@ const Training: React.FC<{ v: CompanionView; id: CompanionId; busy: boolean; fra
             <button type="button" className="btn-primary" disabled={busy || fragments < starCost} onClick={() => void run({ type: 'companion_star', companionId: id })}>{tm('Stern vergeben')}</button>
           </>
         )}
-      </div>
-      <div className="stall-card">
-        <h4>{tm('Dorfwache')}</h4>
-        <p>{tm(guards ? 'Dieser Begleiter bewacht dein Dorf und zieht nicht mit Trupps los.' : 'Ein Begleiter kann das Dorf bewachen. Er stärkt die Verteidigung und zieht dann nicht mit Trupps los.')}</p>
-        <button type="button" className="stall-btn" disabled={busy || (!guards && v.away.has(id))} onClick={() => void run(guards ? { type: 'companion_guard' } : { type: 'companion_guard', companionId: id })}>
-          {tm(guards ? 'Von der Wache abziehen' : v.away.has(id) ? 'Ist unterwegs' : 'Dorf bewachen lassen')}
-        </button>
       </div>
       <div className="stall-card">
         <h4>{tm('Fell')}</h4>

@@ -1,6 +1,7 @@
 /**
  * Vulkan-Angriff: Der Server prüft den Trupp gegen sein Buch und rechnet die Kampfkraft selbst. Reine Funktionen.
  */
+import { activeCompanion, companionAttackPct, withCompanionCapacity } from '../shared/companionRules.ts';
 import { marchCapacity, marchSizeError } from '../shared/marchSize.ts';
 import { garrisonContributions } from '../shared/volcanoGarrison.ts';
 import type { EconomyLedgerDTO } from '../shared/apiTypes.ts';
@@ -26,7 +27,8 @@ export function evaluateVolcanoSquad(
   heroIdsRaw: unknown,
   troopsRaw: unknown,
   reserved: Reservation,
-  isRuler: boolean
+  isRuler: boolean,
+  nowMs = Date.now()
 ): VolcanoSquadCheck {
   if (!ledger.heroes || !ledger.troops) return { ok: false, code: 'no_ledger_data', error: 'Helden/Truppen sind noch nicht abgeglichen.' };
   const ids = Array.isArray(heroIdsRaw) ? heroIdsRaw.filter((x): x is string => typeof x === 'string') : [];
@@ -46,9 +48,10 @@ export function evaluateVolcanoSquad(
   if (ids.length === 0 && TROOP_TYPES.every((t) => troops[t] === 0)) {
     return { ok: false, code: 'no_squad', error: 'Wähle mindestens einen Helden oder Soldaten.' };
   }
-  const limit = marchCapacity(ids, ledger.heroes, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id)));
+  const companion = activeCompanion(ledger.companions, nowMs)?.bonus;
+  const limit = withCompanionCapacity(marchCapacity(ids, ledger.heroes, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id))), companion);
   if (TROOP_TYPES.reduce((a, t) => a + troops[t], 0) > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
-  return { ok: true, heroIds: ids, troops, power: volcanoSquadPower(ids, troops, ledger.heroes, ledger.gear, volcanoBonusPct(ledger), isRuler, ledger.inputs?.completedTechs, ledger.troops.tiers) };
+  return { ok: true, heroIds: ids, troops, power: volcanoSquadPower(ids, troops, ledger.heroes, ledger.gear, volcanoBonusPct(ledger) + companionAttackPct(companion, 'fortress'), isRuler, ledger.inputs?.completedTechs, ledger.troops.tiers) };
 }
 
 /** Beute für einen Sieg an der Zitadelle. */

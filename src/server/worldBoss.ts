@@ -14,8 +14,8 @@ import { marchCapacity } from '../shared/marchSize.ts';
 import { troopBonusPct } from '../shared/powerRules.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { queueCasualties } from './economyTroops.ts';
-import { COMPANION_ITEM_NAMES, companionAttackPct, companionLossFactor, withCompanionCapacity, worldBossSupply, type CompanionBonus, type CompanionId, type CompanionItem, type CompanionMarchDTO } from '../shared/companionRules.ts';
-import { chooseCompanion, spendSkill, stableSupply } from './economyCompanions.ts';
+import { activeCompanion, COMPANION_ITEM_NAMES, companionAttackPct, companionLossFactor, withCompanionCapacity, worldBossSupply, type CompanionBonus, type CompanionItem, type CompanionMarchDTO } from '../shared/companionRules.ts';
+import { stableSupply } from './economyCompanions.ts';
 import { homeTroops } from './economyCombat.ts';
 import { awayHeroes, freeTroops } from './economyGather.ts';
 import { pickSquad, type PvpContext } from './pvpAttacks.ts';
@@ -115,17 +115,15 @@ export function autoSquad(ledger: EconomyLedgerDTO, reserved: ReturnType<PvpCont
 export function worldBossReservation(store: WorldBossStore, uid: string) {
   const troops = zero();
   const heroIds: string[] = [];
-  const companionIds: CompanionId[] = [];
   let marches = 0;
   for (const a of Object.values(store.attacks)) {
     if (a.uid !== uid) continue;
     marches++;
     heroIds.push(...a.heroIds);
-    if (a.companion) companionIds.push(a.companion.id);
     // Verwundete zählt nach der Ankunft schon das Buch mit
     for (const t of TROOP_TYPES) troops[t] += a.troops[t] - (a.wounded?.[t] ?? 0);
   }
-  return { heroIds, troops, marches, ...(companionIds.length ? { companionIds } : {}) };
+  return { heroIds, troops, marches };
 }
 
 function attacksUsed(store: WorldBossStore, uid: string, boss: number): number {
@@ -135,7 +133,7 @@ function attacksUsed(store: WorldBossStore, uid: string, boss: number): number {
 
 export type StartWorldBossResult = { ok: true; attack: WorldBossAttack } | { ok: false; code: string; error: string };
 
-export function startWorldBossAttack(ctx: WorldBossContext, req: { uid: string; heroIds?: unknown; troops?: unknown; companionId?: unknown; companionSkill?: unknown }, nowMs: number): StartWorldBossResult {
+export function startWorldBossAttack(ctx: WorldBossContext, req: { uid: string; heroIds?: unknown; troops?: unknown }, nowMs: number): StartWorldBossResult {
   const no = (code: string, error: string): StartWorldBossResult => ({ ok: false, code, error });
   tickWorldBoss(ctx, nowMs);
   const window = ctx.window(nowMs);
@@ -146,10 +144,8 @@ export function startWorldBossAttack(ctx: WorldBossContext, req: { uid: string; 
   if (bonfire(ledger) < WORLD_BOSS.minBonfire) return no('bonfire', `Dein Signalfeuer muss mindestens Stufe ${WORLD_BOSS.minBonfire} sein.`);
   if (attacksUsed(ctx.store, req.uid, state.startsAt) >= WORLD_BOSS.attacksPerPlayer) return no('no_attacks', 'Du hast alle deine Angriffe auf den Weltboss genutzt.');
   if (nowMs + ctx.marchMs > state.endsAt) return no('too_late', 'Zu spät: Dein Trupp käme erst nach dem Ende an.');
-  const chosen = chooseCompanion(ledger, req, ctx.reserved(req.uid), nowMs);
-  if (!chosen.ok) return chosen;
-  const wanted = req.heroIds === undefined && req.troops === undefined ? autoSquad(ledger, ctx.reserved(req.uid), chosen.companion?.bonus) : req;
-  const picked = pickSquad(ctx, req.uid, ledger, { heroIds: wanted.heroIds, troops: wanted.troops, companionId: req.companionId, companionSkill: req.companionSkill }, nowMs);
+  const wanted = req.heroIds === undefined && req.troops === undefined ? autoSquad(ledger, ctx.reserved(req.uid), activeCompanion(ledger.companions, nowMs)?.bonus) : req;
+  const picked = pickSquad(ctx, req.uid, ledger, { heroIds: wanted.heroIds, troops: wanted.troops }, nowMs);
   if (!picked.ok) return picked;
   let id = `wb_${nowMs}_${Math.floor(ctx.rand() * 1e9)}`;
   while (ctx.store.attacks[id]) id += 'x';
@@ -167,11 +163,6 @@ export function startWorldBossAttack(ctx: WorldBossContext, req: { uid: string; 
     status: 'outbound',
   };
   ctx.store.attacks[attack.id] = attack;
-  if (attack.companion?.skill) {
-    const paid = { ...ledger };
-    spendSkill(paid, attack.companion, nowMs);
-    ctx.putLedger(req.uid, paid);
-  }
   return { ok: true, attack };
 }
 
@@ -292,7 +283,7 @@ export function worldBossView(ctx: WorldBossContext, uid: string, nowMs: number)
     unlocked: Boolean(ledger && bonfire(ledger) >= WORLD_BOSS.minBonfire),
     attacksLeft: open ? Math.max(0, WORLD_BOSS.attacksPerPlayer - attacksUsed(ctx.store, uid, state!.startsAt)) : WORLD_BOSS.attacksPerPlayer,
     marchMs: ctx.marchMs,
-    squad: ledger ? autoSquad(ledger, ctx.reserved(uid)) : null,
+    squad: ledger ? autoSquad(ledger, ctx.reserved(uid), activeCompanion(ledger.companions, nowMs)?.bonus) : null,
     boss: state
       ? {
           startsAt: state.startsAt,

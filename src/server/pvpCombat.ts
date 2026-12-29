@@ -9,8 +9,7 @@ import { pvpBarricade, pvpCarry, pvpDeadShare, pvpLoot, type PvpResources } from
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { homeTroops, squadLossFactor, troopBonusPct } from './economyCombat.ts';
 import { awayHeroes, awayTroops, type Reservation } from './economyGather.ts';
-import { companionAttackPct, companionLethality, companionLossFactor, type CompanionMarchDTO } from '../shared/companionRules.ts';
-import { guardCompanion } from './economyCompanions.ts';
+import { activeCompanion, companionAttackPct, companionLethality, companionLossFactor, type CompanionMarchDTO } from '../shared/companionRules.ts';
 import { lossRates } from './volcanoAssault.ts';
 
 type Troops = { slinger: number; clubman: number; dinorider: number };
@@ -32,14 +31,14 @@ export function pvpForce(ledger: EconomyLedgerDTO, troops: Troops, heroIds: stri
   };
 }
 
-/** Wer zu Hause ist, verteidigt: freie Truppen, die 3 besten freien Helden und die Dorfwache aus dem Stall, auch bei abwesendem Spieler. */
-export function pvpDefender(ledger: EconomyLedgerDTO, reserved: Reservation, nowMs = Date.now(), guardSkill = true): PvpForce {
+/** Wer zu Hause ist, verteidigt: freie Truppen, die 3 besten freien Helden und der gewählte Begleiter aus dem Stall, auch bei abwesendem Spieler. */
+export function pvpDefender(ledger: EconomyLedgerDTO, reserved: Reservation, nowMs = Date.now()): PvpForce {
   const home = homeTroops(ledger);
   const gone = awayTroops(ledger, reserved);
   const troops: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
   // awayTroops zählt auch vorgemerkte Verluste, die der Browser noch nicht abgeholt hat
   for (const t of TROOP_TYPES) troops[t] = Math.max(0, home[t] - gone[t]);
-  return pvpForce(ledger, troops, bestSquadHeroIds(ledger.heroes ?? {}, ledger.gear, awayHeroes(ledger, reserved)), 'defense', guardCompanion(ledger, nowMs, guardSkill));
+  return pvpForce(ledger, troops, bestSquadHeroIds(ledger.heroes ?? {}, ledger.gear, awayHeroes(ledger, reserved)), 'defense', activeCompanion(ledger.companions, nowMs));
 }
 
 export interface PvpResult {

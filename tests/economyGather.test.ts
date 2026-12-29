@@ -586,9 +586,9 @@ test('Wildschwein: mehr Ertrag; beim Rückruf bleiben die Geschliffenen Steine a
   for (const uid of ['a', 'b']) {
     const l = w.books.get(uid)!;
     l.buildings.stable = { level: 1, workers: 0 } as never;
-    l.companions = sanitizeCompanions({ pets: { boar: { unlocked: true, level: 30, stars: 5 } } });
+    l.companions = sanitizeCompanions({ active: 'boar', pets: { boar: { unlocked: true, level: 30, stars: 5 } } });
   }
-  assert.equal(w.cmd('a', start({ companionId: 'boar' })).ok, true);
+  assert.equal(w.cmd('a', start()).ok, true);
   const arrive = w.job('a', 'g1').arriveAt;
   w.settle(arrive, () => 0.5);
   const job = w.job('a', 'g1');

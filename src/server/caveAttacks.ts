@@ -16,7 +16,7 @@ import { volcanoSide, type VolcanoSide } from '../shared/volcanoControl.ts';
 import type { VolcanoContribution } from '../shared/volcanoGarrison.ts';
 import { assaultCave, type Cave, type CaveWorld } from './caves.ts';
 import { caveAttackerMail, caveDefenderMail, caveRestMail, caveReturnMail } from './caveReports.ts';
-import { garrisonContribution, squadLossFactor } from './economyCombat.ts';
+import { fortressLossFactor, garrisonContribution } from './economyCombat.ts';
 import { queueCasualties } from './economyTroops.ts';
 import { refillNest } from './nests.ts';
 import { pickSquad, type PvpContext, type StartPvpResult } from './pvpAttacks.ts';
@@ -99,7 +99,7 @@ export function startCaveAttack(
     attackerName: tribeName(cc, attackerUid),
     defenderName: cave.name,
     targetTile,
-    force: pvpForce(ledger, picked.troops, picked.heroIds),
+    force: pvpForce(ledger, picked.troops, picked.heroIds, undefined, picked.companion),
     startedAt: nowMs,
     arrivesAt: nowMs + travelMs,
     returnsAt: nowMs + travelMs * 2,
@@ -173,7 +173,7 @@ export function enterCave(
     leaderUid,
     side,
     capacity: rallyCapacity((id) => leaderTechs.includes(id)),
-    lossFactorOf: (uid, heroIds) => squadLossFactor(cc.ledger(uid), heroIds, 'pvp'),
+    lossFactorOf: (uid, heroIds) => fortressLossFactor(cc.ledger(uid), heroIds, atMs),
     rand: () => cc.rand(),
     nowMs: atMs,
   });

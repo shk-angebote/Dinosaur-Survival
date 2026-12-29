@@ -514,7 +514,8 @@ export type EconomyCommandType =
   | 'companion_train'
   | 'companion_star'
   | 'companion_skin'
-  | 'companion_guard'
+  | 'companion_active'
+  | 'companion_skill'
   | 'companion_gear_craft'
   | 'companion_gear_improve'
   | 'companion_gear_reroll';
@@ -523,10 +524,8 @@ export interface EconomyCommandRequest {
   /** Bestätigung der Warnung: Der Angriff darf den Feuerring kosten. */
   acceptShieldLoss?: boolean;
   type: EconomyCommandType;
-  /** Begleiter: für die Befehle des Stalls, bei hunt_start, gather_start und delve_start der mitziehende. */
+  /** Begleiter für die Befehle des Stalls. */
   companionId?: string;
-  /** Spezialfähigkeit des mitziehenden Begleiters einsetzen. */
-  companionSkill?: boolean;
   /** Nur für teleport. */
   tileX?: number;
   tileY?: number;
@@ -598,9 +597,8 @@ export interface CompletedBuildDTO {
 export interface RecruitResultDTO { id: CompanionId; fragments: number; /** Er hat schon alle Sterne: Es gab allgemeine Fragmente. */ common?: boolean }
 
 export interface EconomyCommandResponse {
-  /** Stand des Stalls und welche Begleiter mit einem Trupp unterwegs sind. */
+  /** Stand des Stalls. */
   companions?: CompanionsDTO;
-  companionsAway?: CompanionId[];
   /** Nur companion_recruit; companion_ration und companion_parcel. */
   recruits?: RecruitResultDTO[];
   ration?: Record<string, number>;
@@ -709,7 +707,6 @@ export type EconomyClaimStatus = 'approved' | 'partial' | 'duplicate' | 'rejecte
 
 export interface EconomySyncResponse {
   companions?: CompanionsDTO;
-  companionsAway?: CompanionId[];
   shopPurchases?: Record<string, number>;
   ok: boolean;
   /** false = Server protokolliert nur und überschreibt nichts (Feuerschalter). */

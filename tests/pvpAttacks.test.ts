@@ -192,17 +192,14 @@ test('Ein unterwegs neu aktivierter Ring erlischt, wenn der Trupp zuschlägt', (
   assert.ok(tick.shielded.includes('a'), 'die Karte wird für den Angreifer aktualisiert');
 });
 
-test('Begleiter: im Angriff gebunden; ein Scheinangriff verbraucht die Fähigkeit der Dorfwache nicht, ein echter schon', () => {
+test('Begleiter: Derselbe zieht mit mehreren Angriffen mit; ein Angriff verbraucht keine Fähigkeit des Verteidigers', () => {
   const { ctx, ledgers } = world({ atk: 300, def: 300 });
   const pets = Object.fromEntries(COMPANION_IDS.map((id) => [id, { unlocked: true, level: 30, stars: 5 }]));
-  for (const uid of ['a', 'b']) ledgers.get(uid).companions = sanitizeCompanions({ pets, ...(uid === 'b' ? { guard: 'bear' } : {}) });
-  const go = (slinger: number, companionId: string, at = T0) =>
-    startPvpAttack(ctx, { attackerUid: 'a', targetUid: 'b', heroIds: [], troops: { slinger, clubman: 0, dinorider: 0 }, companionId }, at);
-  assert.equal(code(go(1, 'wolf')), 'ok');
-  assert.equal(code(go(1, 'wolf')), 'companion_away');
-  tickPvp(ctx, T0 + 60_000);
-  assert.equal(ledgers.get('b').companions.pets.bear.skillReadyAt, 0);
-  assert.equal(code(go(290, 'sabertooth', T0 + 61_000)), 'ok');
+  for (const [uid, active] of [['a', 'wolf'], ['b', 'bear']]) ledgers.get(uid).companions = sanitizeCompanions({ pets, active });
+  const go = (slinger: number, at = T0) => startPvpAttack(ctx, { attackerUid: 'a', targetUid: 'b', heroIds: [], troops: { slinger, clubman: 0, dinorider: 0 } }, at);
+  assert.equal(code(go(1)), 'ok');
+  assert.equal(code(go(200, T0 + 1)), 'ok');
+  assert.deepEqual([...ctx.attacks.values()].map((a: any) => a.force.companion?.id), ['wolf', 'wolf']);
   tickPvp(ctx, T0 + 200_000);
-  assert.ok(ledgers.get('b').companions.pets.bear.skillReadyAt > T0);
+  assert.equal(ledgers.get('b').companions.pets.bear.skillReadyAt, 0);
 });

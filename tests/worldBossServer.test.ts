@@ -153,14 +153,14 @@ test('Läuft schon ein neues Fenster, wird der alte Boss zuerst abgerechnet', ()
   assert.equal(ctx.store.state!.startsAt, SAT + 10 * MIN);
 });
 
-test('Begleiter: Mammut bringt mehr Soldaten mit, zieht nicht zweimal los, die Fähigkeit ruht', () => {
+test('Begleiter: Mammut bringt mehr Soldaten mit, auch zweimal nacheinander', () => {
   const w = world({ a: ledger(5000) });
   w.ledgers.get('a').companions = sanitizeCompanions({ pets: { mammoth: { unlocked: true, level: 30, stars: 5 } } });
+  const choose = () => (w.ledgers.get('a').companions.active = 'mammoth');
   tickWorldBoss(w.ctx, SAT);
-  const go = (o: object) => startWorldBossAttack(w.ctx, { uid: 'a', ...o }, SAT + 1000);
-  const plain: any = go({});
-  const with_: any = go({ companionId: 'mammoth', companionSkill: true });
+  const go = () => startWorldBossAttack(w.ctx, { uid: 'a' }, SAT + 1000);
+  const plain: any = go();
+  choose();
+  const with_: any = go();
   assert.ok(with_.ok && with_.attack.troops.slinger > plain.attack.troops.slinger);
-  assert.ok(w.ledgers.get('a').companions.pets.mammoth.skillReadyAt > SAT);
-  assert.equal(code(go({ companionId: 'mammoth' })), 'companion_away');
 });

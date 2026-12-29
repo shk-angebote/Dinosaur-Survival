@@ -116,7 +116,7 @@ import { GiftCodeRegistry, trimPendingGifts } from './src/server/giftCodeRegistr
 import { createAdminApp } from './src/server/adminApi.ts';
 import { injectWorldIntoHtml, parseWorldsRegistry, readWorldConfig } from './src/server/worldConfig.ts';
 import { DINO_SPECIES } from './src/shared/dinoRules.ts';
-import { evaluateHuntSquad, squadLossFactor } from './src/server/economyCombat.ts';
+import { evaluateHuntSquad } from './src/server/economyCombat.ts';
 import { heroRoleLabel } from './src/shared/combatPower.ts';
 import {
   createStaticWorldGrid,
@@ -144,12 +144,12 @@ import { joinAcceptedMail, joinRejectedMail } from './src/server/allianceMails.t
 import { REQUIREMENTS_ERROR, dropPlayerRequests, isOpen, joinViewFor, pruneJoinRequests, rejectJoinRequest, sendJoinRequest, withdrawJoinRequest } from './src/server/joinRequests.ts';
 import { JOIN_RULES, sanitizeMinBonfire, sanitizeMinPower, unmetRequirements } from './src/shared/joinRules.ts';
 import { ledgerVillage, reportedVillage } from './src/server/villageValues.ts';
-import { COMPANION_ITEM_NAMES, dodoSupply, type CompanionItem } from './src/shared/companionRules.ts';
-import { spendSkill, stableSupply, awayCompanions } from './src/server/economyCompanions.ts';
+import { COMPANION_ITEM_NAMES, activeCompanion, dodoSupply, withCompanionCapacity, type CompanionItem } from './src/shared/companionRules.ts';
+import { stableSupply } from './src/server/economyCompanions.ts';
 import { bookVolcanoLoot, evaluateVolcanoSquad, volcanoReservation } from './src/server/economyVolcano.ts';
 import { takeHold, volcanoSide } from './src/shared/volcanoControl.ts';
 import { applyGarrisonLosses, garrisonContributions, garrisonTroopsOf, mergeContribution, type VolcanoContribution } from './src/shared/volcanoGarrison.ts';
-import { garrisonContribution } from './src/server/economyCombat.ts';
+import { fortressLossFactor, garrisonContribution } from './src/server/economyCombat.ts';
 import { computeVolcanoAllianceBuffs } from './src/shared/volcanoBuffs.ts';
 import { chooseLord, setLordSkin } from './src/shared/volcanoLord.ts';
 import { applyGarrison } from './src/server/volcanoApply.ts';
@@ -203,7 +203,7 @@ import { pvpOverview, pvpReservation, startPvpAttack, startPvpScout, tickPvp, ty
 import { removeDestroyedStructure } from './src/shared/structureSiege.ts';
 import { startStructureAttack, structureArrives, type StructureContext } from './src/server/structureAttacks.ts';
 import { villagePoint } from './src/shared/marchRules.ts';
-import type { PvpAttackDTO } from './src/shared/apiTypes.ts';
+import type { EconomyLedgerDTO, PvpAttackDTO } from './src/shared/apiTypes.ts';
 import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/settlementActions.ts';
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
@@ -1130,7 +1130,7 @@ async function startServer() {
         );
       }
       // Sagt dem Shop-Fenster, ob Kaufen (ohne Bezahlung, nur Testbetrieb) erlaubt ist
-      res.json({ ...result.response, rallies: boundRallies(worldStore.rallies.values(), identity.uid), companionsAway: [...awayCompanions(result.ledger, troopReservation(identity.uid))], shopEnabled: testShopAllowed() });
+      res.json({ ...result.response, rallies: boundRallies(worldStore.rallies.values(), identity.uid), shopEnabled: testShopAllowed() });
     } catch (err) {
       console.error('[economy/sync] Fehler:', err);
       res.status(500).json({ ok: false, error: 'Wirtschafts-Abgleich fehlgeschlagen.' });
@@ -1220,7 +1220,8 @@ async function startServer() {
         'companion_train',
         'companion_star',
         'companion_skin',
-        'companion_guard',
+        'companion_active',
+        'companion_skill',
         'companion_gear_craft',
         'companion_gear_improve',
         'companion_gear_reroll',
@@ -1272,7 +1273,7 @@ async function startServer() {
       const result = executeEconomyCommand(
         ledger,
         identity.uid,
-        { type, buildingId, itemId, ...companionPick(body), tier: Number.isInteger(body.tier) ? Number(body.tier) : undefined, depth: Number.isInteger(body.depth) ? Number(body.depth) : undefined, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 120) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec, acceptShieldLoss: (req.body as { acceptShieldLoss?: unknown }).acceptShieldLoss === true },
+        { type, buildingId, itemId, companionId: typeof body.companionId === 'string' ? body.companionId.slice(0, 20) : undefined, tier: Number.isInteger(body.tier) ? Number(body.tier) : undefined, depth: Number.isInteger(body.depth) ? Number(body.depth) : undefined, count: Number(body.count) || undefined, points: Number(body.points) || undefined, techId: typeof body.techId === 'string' ? body.techId.slice(0, 40) : undefined, troopType: typeof body.troopType === 'string' ? body.troopType.slice(0, 20) : undefined, fromTier: Number(body.fromTier) || undefined, injured: body.injured && typeof body.injured === 'object' ? (body.injured as Record<string, number>) : undefined, revive: body.revive && typeof body.revive === 'object' ? (body.revive as Record<string, number>) : undefined, paymentId: typeof body.paymentId === 'string' ? body.paymentId.slice(0, 10) : undefined, code: typeof body.code === 'string' ? body.code.slice(0, 60) : undefined, targetId: typeof body.targetId === 'string' ? body.targetId.slice(0, 40) : undefined, expeditionId: typeof body.expeditionId === 'string' ? body.expeditionId.slice(0, 120) : undefined, squadPower: Number(body.squadPower) || undefined, heroes: Array.isArray(body.heroes) ? (body.heroes.slice(0, 3) as any) : undefined, banner: body.banner === 'golden' ? 'golden' : body.banner === 'normal' ? 'normal' : undefined, heroId: typeof body.heroId === 'string' ? body.heroId.slice(0, 20) : undefined, slot: typeof body.slot === 'string' ? body.slot.slice(0, 12) : undefined, smallAmethyst: Number(body.smallAmethyst) || undefined, largeAmethyst: Number(body.largeAmethyst) || undefined, itemIds, branch: body.branch === 'pvp' ? 'pvp' : body.branch === 'pve' ? 'pve' : undefined, idx: Number.isFinite(Number(body.idx)) ? Number(body.idx) : undefined, generalShards: body.generalShards === undefined ? undefined : Number(body.generalShards) || 0, speciesId: typeof body.speciesId === 'string' ? body.speciesId.slice(0, 32) : undefined, dinoLevel: Number(body.dinoLevel) || undefined, huntTroops: body.huntTroops && typeof body.huntTroops === 'object' ? (body.huntTroops as Record<string, number>) : undefined, travelSec, acceptShieldLoss: (req.body as { acceptShieldLoss?: unknown }).acceptShieldLoss === true },
         {
           vipBuildSpeedPct: Number(body.vipBuildSpeedPct) || 0,
           freeFinishSec: Number(body.freeFinishSec) || 0,
@@ -1338,8 +1339,7 @@ async function startServer() {
         const chunk = fireChunkById(result.ledger.world?.gathers?.find((g) => g.id === body.expeditionId)?.nodeId);
         if (chunk) broadcast({ type: 'world:fire_chunk', payload: chunk });
       }
-      const away = result.response.ok ? { companionsAway: [...awayCompanions(result.ledger, troopReservation(identity.uid))] } : {};
-      res.status(result.response.ok ? 200 : 422).json({ ...result.response, ...away });
+      res.status(result.response.ok ? 200 : 422).json(result.response);
     } catch (err) {
       console.error('[economy/command] Fehler:', err);
       res.status(500).json({ ok: false, error: 'Befehl fehlgeschlagen.' });
@@ -2065,7 +2065,7 @@ async function startServer() {
   }
 
   /** Verluste an Vulkan und Nest: Forschung „Schildwall“ und die Helden im Trupp. */
-  const fortressLossFactor = (uid: string, heroIds: readonly string[]) => squadLossFactor(worldStore.getEconomyLedger(uid), heroIds, 'pvp');
+  const lossFactorAt = (uid: string, heroIds: readonly string[]) => fortressLossFactor(worldStore.getEconomyLedger(uid), heroIds);
 
   function settleFortress(nest: NestDTO | null, attackers: VolcanoContribution[], leaderUid: string, leaderName: string, capacity: number, nowMs: number) {
     const v = worldStore.volcanoState;
@@ -2082,7 +2082,7 @@ async function startServer() {
         leaderUid,
         side,
         capacity,
-        lossFactorOf: fortressLossFactor,
+        lossFactorOf: lossFactorAt,
         rand: Math.random,
         nowMs,
       };
@@ -2131,10 +2131,12 @@ async function startServer() {
     return { reinforce, fight };
   }
 
+  /** Marschgröße mit dem gewählten Begleiter. */
+  const withCompanion = (ledger: EconomyLedgerDTO | undefined, limit: number) => withCompanionCapacity(limit, activeCompanion(ledger?.companions, Date.now())?.bonus);
   const squadCapacity = (leaderUid: string, heroIds: string[]) => {
     const ledger = worldStore.getEconomyLedger(leaderUid);
     const has = (id: string) => Boolean(ledger?.inputs?.completedTechs?.includes(id));
-    return worldStore.getAllianceByUid(leaderUid) ? rallyCapacity(has) : marchCapacity(heroIds, ledger?.heroes ?? {}, has);
+    return worldStore.getAllianceByUid(leaderUid) ? rallyCapacity(has) : withCompanion(ledger, marchCapacity(heroIds, ledger?.heroes ?? {}, has));
   };
 
   /** Allianz-Rally am Vulkan oder an einem Nest. Der Starter ist der Eroberer. */
@@ -2428,7 +2430,7 @@ async function startServer() {
     const defenderLossRate = attackerWon ? loserLossRate : winnerLossRate;
 
     // Jede Seite verliert nach ihren eigenen Forschungen und Helden weniger
-    const attackerLosses = computeUnitCasualties(troops, attackerLossRate * fortressLossFactor(identity.uid, heroIds), false);
+    const attackerLosses = computeUnitCasualties(troops, attackerLossRate * lossFactorAt(identity.uid, heroIds), false);
     const attackerSurvivingTroops = {
       slinger: Math.max(0, troops.slinger - attackerLosses.slinger),
       clubman: Math.max(0, troops.clubman - attackerLosses.clubman),
@@ -2438,7 +2440,7 @@ async function startServer() {
     // Verluste der Besatzung: bei Abwehr Krankenzelt, bei Eroberung kehrt der Rest heim
     const defence = applyGarrisonLosses(
       garrison,
-      (uid, ids) => (attackerWon ? defenderLossRate : Math.max(0.08, defenderLossRate * 0.85)) * fortressLossFactor(uid, ids),
+      (uid, ids) => (attackerWon ? defenderLossRate : Math.max(0.08, defenderLossRate * 0.85)) * lossFactorAt(uid, ids),
       true,
     );
     const defenderWounded = (defenderUid && defence.lost[defenderUid]) || { slinger: 0, clubman: 0, dinorider: 0 };
@@ -2485,7 +2487,7 @@ async function startServer() {
       const survivors = { ...mine, troops: attackerSurvivingTroops, troopBase: mine.troopBase * (1 - attackerLossRate * 0.45) };
       v.garrisonCapacity = attackerAlliance
         ? rallyCapacity((id) => Boolean(attackerLedger?.inputs?.completedTechs?.includes(id)))
-        : marchCapacity(heroIds, attackerLedger?.heroes ?? {}, (id) => Boolean(attackerLedger?.inputs?.completedTechs?.includes(id)));
+        : withCompanion(attackerLedger, marchCapacity(heroIds, attackerLedger?.heroes ?? {}, (id) => Boolean(attackerLedger?.inputs?.completedTechs?.includes(id))));
       applyGarrison(v, [survivors]);
     } else if (defenderUid) {
       applyGarrison(v, defence.next);
@@ -3968,7 +3970,7 @@ async function startServer() {
         return;
       }
     }
-    const squadLimit = marchCapacity(heroIds, ledger.heroes ?? {}, (id) => ledger.inputs.completedTechs.includes(id));
+    const squadLimit = withCompanion(ledger, marchCapacity(heroIds, ledger.heroes ?? {}, (id) => ledger.inputs.completedTechs.includes(id)));
     if (soldierCount(wanted) > squadLimit) {
       res.status(409).json({ ok: false, error: marchSizeError(squadLimit) });
       return;
@@ -5000,11 +5002,6 @@ async function startServer() {
     const s = worldStore.settlements.get(uid);
     return { tileX: s?.tileX ?? INITIAL_SETTLEMENT_TILE_X, tileY: s?.tileY ?? INITIAL_SETTLEMENT_TILE_Y };
   };
-  /** Begleiter, den der Spieler einem Trupp mitgibt. Ob er ihn hat und ob er frei ist, prüft der Server beim Losschicken. */
-  const companionPick = (raw: { companionId?: unknown; companionSkill?: unknown } | null | undefined) => ({
-    companionId: typeof raw?.companionId === 'string' ? raw.companionId.slice(0, 20) : undefined,
-    companionSkill: raw?.companionSkill === true,
-  });
   const troopReservation = (uid: string) =>
     [
       volcanoReservation(worldStore.volcanoState, uid),
@@ -5204,7 +5201,7 @@ async function startServer() {
       return;
     }
     const body = (req.body || {}) as { heroIds?: unknown; troops?: unknown };
-    const result = startWorldBossAttack(worldBossContext, { uid: identity.uid, heroIds: body.heroIds, troops: body.troops, ...companionPick(req.body) }, nowMs);
+    const result = startWorldBossAttack(worldBossContext, { uid: identity.uid, heroIds: body.heroIds, troops: body.troops }, nowMs);
     if (result.ok) publishWorldBossMarch(result.attack, false);
     if (!result.ok) {
       res.status(409).json({ ok: false, code: result.code, error: result.error, serverTimeMs: nowMs });
@@ -5293,7 +5290,7 @@ async function startServer() {
     }
     const body = (req.body || {}) as { targetUid?: unknown; heroIds?: unknown; troops?: unknown; acceptShieldLoss?: unknown };
     const targetUid = String(body.targetUid ?? '').slice(0, 128);
-    const result = startPvpAttack(pvpContext, { attackerUid: identity.uid, targetUid, ...companionPick(req.body), heroIds: body.heroIds, troops: body.troops, acceptShieldLoss: body.acceptShieldLoss === true }, nowMs);
+    const result = startPvpAttack(pvpContext, { attackerUid: identity.uid, targetUid, heroIds: body.heroIds, troops: body.troops, acceptShieldLoss: body.acceptShieldLoss === true }, nowMs);
     if (!result.ok) {
       res.status(409).json({ ok: false, code: result.code, error: result.error, serverTimeMs: nowMs });
       return;
@@ -5332,7 +5329,6 @@ async function startServer() {
         heroIds: body.heroIds,
         troops: body.troops,
         acceptShieldLoss: body.acceptShieldLoss === true,
-        ...companionPick(req.body),
       },
       nowMs
     );
@@ -5372,10 +5368,11 @@ async function startServer() {
   });
 
   /** null = Server-Wirtschaft abgeschaltet (dann zählen die Angaben des Browsers). */
-  /** Forschung „Eilmarsch“ (1.3 = 30 % schneller). */
+  /** Rallyes: Forschung „Eilmarsch“ und der gewählte Begleiter (1.3 = 30 % schneller). */
   const marchSpeedFactor = (uid: string) => {
-    const done = worldStore.getEconomyLedger(uid)?.inputs.completedTechs ?? [];
-    return 1 + researchBonus((id) => done.includes(id)).marchSpeed;
+    const ledger = worldStore.getEconomyLedger(uid);
+    const done = ledger?.inputs.completedTechs ?? [];
+    return (1 + researchBonus((id) => done.includes(id)).marchSpeed) * (1 + (activeCompanion(ledger?.companions, Date.now())?.bonus.march ?? 0) / 100);
   };
 
   /** Helden-Angaben eines Teilnehmers aus dem geprüften Trupp; Namen nur zur Anzeige. */
@@ -5487,21 +5484,12 @@ async function startServer() {
   }
   setInterval(() => settleDodoEvents(Date.now()), 5000).unref?.();
 
-  const checkRallySquad = (uid: string, troops: unknown, target: RallyTargetDTO, heroIds?: unknown, pick?: unknown) => {
+  const checkRallySquad = (uid: string, troops: unknown, target: RallyTargetDTO, heroIds?: unknown) => {
     if (!ECONOMY_AUTHORITY) return null;
     const ledger = worldStore.getEconomyLedger(uid);
     return ledger
-      ? evaluateRallySquad(ledger, troops, troopReservation(uid), target, heroIds, companionPick(pick as { companionId?: unknown }))
+      ? evaluateRallySquad(ledger, troops, troopReservation(uid), target, heroIds)
       : ({ ok: false, code: 'no_ledger', error: 'Wirtschaft noch nicht abgeglichen.' } as const);
-  };
-
-  /** Erst wenn die Rallye steht: Die eingesetzte Spezialfähigkeit ruht. */
-  const spendRallySkill = (p: RallyParticipantDTO, nowMs: number) => {
-    const ledger = p.companion?.skill ? worldStore.getEconomyLedger(p.playerId) : undefined;
-    if (!ledger) return;
-    const next = { ...ledger };
-    spendSkill(next, p.companion, nowMs);
-    worldStore.setEconomyLedger(p.playerId, next);
   };
 
   app.post('/api/v1/rallies/start', async (req, res) => {
@@ -5596,7 +5584,7 @@ async function startServer() {
       nowMs + 15000,
       Math.min(nowMs + 30 * 60 * 1000, Math.floor(Number(body.gatherEndsAt || nowMs + 180000)))
     );
-    const squad = checkRallySquad(identity.uid, cleanTroops, target, firstPart.heroIds, firstPart);
+    const squad = checkRallySquad(identity.uid, cleanTroops, target, firstPart.heroIds);
     if (squad && !squad.ok) {
       res.status(409).json({ ok: false, code: squad.code, error: squad.error });
       return;
@@ -5642,7 +5630,6 @@ async function startServer() {
       battleResult: null,
     };
     publishRally(rally);
-    spendRallySkill(leaderParticipant, nowMs);
     bumpWeeklyRally(identity.uid, nowMs);
     if (target.type === 'dodo' && alliance?.dodo) {
       alliance.dodo = registerDodoRally(alliance.dodo, identity.uid, rallyId);
@@ -5715,7 +5702,7 @@ async function startServer() {
       res.status(409).json({ ok: false, error: 'Maximale Rally-Kapazität überschritten.' });
       return;
     }
-    const squad = checkRallySquad(identity.uid, cleanTroops, rally.target, body.participant?.heroIds, body.participant);
+    const squad = checkRallySquad(identity.uid, cleanTroops, rally.target, body.participant?.heroIds);
     if (squad && !squad.ok) {
       res.status(409).json({ ok: false, code: squad.code, error: squad.error });
       return;
@@ -5739,7 +5726,6 @@ async function startServer() {
       participants: [...rally.participants, nextParticipant],
     };
     publishRally(updated);
-    spendRallySkill(nextParticipant, nowMs);
     bumpWeeklyRally(identity.uid, nowMs);
     syncRallyMarches(nowMs);
     res.json({ ok: true, rally: updated, serverTimeMs: nowMs });

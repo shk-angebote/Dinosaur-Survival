@@ -17,7 +17,7 @@ import {
 } from '../shared/huntRules.ts';
 import { squadLossFactor } from './economyCombat.ts';
 import { boostSupply, companionLossFactor, huntSupply } from '../shared/companionRules.ts';
-import { addItems, spendSkill, stableSupply } from './economyCompanions.ts';
+import { addItems, stableSupply } from './economyCompanions.ts';
 import { cleanCompanion, cleanCounts, cleanGathers, isMarching, marchCount, prepareHuntSquad, type Reservation } from './economyGather.ts';
 import { cleanCaveState } from './economyCaves.ts';
 import { queueCasualties } from './economyTroops.ts';
@@ -104,7 +104,7 @@ export type StartHuntResult = { ok: true; job: HuntJobDTO } | { ok: false; code:
 
 export function startHunt(
   ledger: EconomyLedgerDTO,
-  req: { marchId?: string; dinoId?: string; speciesId?: string; dinoLevel?: number; heroIds?: unknown; troops?: unknown; travelSec?: number; companionId?: unknown; companionSkill?: unknown },
+  req: { marchId?: string; dinoId?: string; speciesId?: string; dinoLevel?: number; heroIds?: unknown; troops?: unknown; travelSec?: number },
   nowMs: number,
   rand: () => number,
   reserved?: Reservation
@@ -128,7 +128,6 @@ export function startHunt(
   const out = resolveHunt(species, level, squad.power.total, squad.troops, rand, squadLossFactor(ledger, heroIds, 'pve') * companionLossFactor(companion?.bonus),
     (resource) => dinoLoot + (companion?.bonus.loot ?? 0) / 100 + skillResourceBonus(heroIds, ledger.heroes, 'loot', resource));
   w.stamina -= DINO_HUNT_STAMINA_COST;
-  spendSkill(ledger, companion, nowMs);
   if (out.victory) addItems(out.items, stableSupply(ledger, boostSupply(huntSupply(level), companion?.bonus.loot, rand) as Record<string, number>));
   const job: HuntJobDTO = {
     id: marchId, dinoId, speciesId: species.id, dinoLevel: level,

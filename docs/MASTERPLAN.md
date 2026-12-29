@@ -448,7 +448,7 @@ Spieler sollen diese allein oder gemeinsam über Rallyes bekämpfen können.
 
 (Nachtrag vom 29.12.2026, Konzept des Auftraggebers)
 
-Ab Signalfeuer 15 steht im Dorf der Stall mit einem Stallmeister. Hier werden Begleiter rekrutiert, trainiert, ausgerüstet und verwaltet. Begleiter verstärken Trupps und bewachen das Dorf.
+Ab Signalfeuer 15 steht im Dorf der Stall mit einem Stallmeister. Hier werden Begleiter rekrutiert, trainiert, ausgerüstet und verwaltet. Der Spieler wählt einen Begleiter; dieser verstärkt alle Märsche und die Verteidigung des Dorfs.
 
 Der Stall hat fünf Stufen:
 

@@ -685,16 +685,20 @@ Alles läuft über `POST /api/v1/economy/command`. Der Server würfelt, zahlt au
 | `companion_train` | Stufen (Futter, ab Stufe 5 auch Trainingsmaterial), ab Stall-Stufe 2 höher |
 | `companion_star` | nächster Stern; Stern 4 und 5 ab Stall-Stufe 5 |
 | `companion_skin` | Fell: Aschefell ab 3, Glutfell ab 5 Sternen |
-| `companion_guard` | Dorfwache setzen oder abziehen |
+| `companion_active` | Begleiter wählen; Wechseln kostet nichts. Der erste freigeschaltete ist von selbst gewählt |
+| `companion_skill` | Spezialfähigkeit des gewählten Begleiters einsetzen |
 | `companion_gear_craft`, `companion_gear_improve`, `companion_gear_reroll` | Ausrüstung herstellen und aufwerten, verbessern, Zusatzwert neu würfeln |
 
-Einen Begleiter mitschicken: Felder `companionId` und `companionSkill` bei `hunt_start`, `gather_start`, `delve_start`,
-`POST /world/pvp/attack`, Angriffen auf Allianz-Bauwerke, `POST /rallies/start` und `/rallies/join` (nicht gegen Vulkan,
-Dinonest und Höhlen) sowie `POST /world/boss/attack`. Der Server legt den Bonus beim Losschicken fest (`CompanionMarchDTO`).
-Er lehnt ab, wenn der Begleiter schon unterwegs ist, das Dorf bewacht oder nicht freigeschaltet ist. Die Spezialfähigkeit
-ruht danach 8 Stunden. Die Dorfwache setzt ihre Fähigkeit nur ein, wenn der
-Angreifer mindestens die Hälfte der Verteidigungskraft mitbringt. Boss-Rallyes legen höchstens fünfmal am Tag (UTC) und nur ab 100
-eigenen Soldaten etwas ins Paket. `companionsAway` in den Antworten von `economy/command` und `economy/sync` nennt, wer unterwegs ist.
+Der gewählte Begleiter (`companions.active`) wirkt auf alle Märsche des Spielers und auf die Verteidigung seines Dorfs. Der
+Server liest ihn aus dem Buch (`activeCompanion`); Angaben des Browsers beim Losschicken gibt es nicht. Er wirkt in mehreren
+Trupps zugleich. Bei einem Trupp steht der Bonus seit dem Losschicken fest (`CompanionMarchDTO`), bei der Verteidigung und bei
+Besatzungen in Vulkan, Dinonest, Dino-Höhle und Allianz-Bauwerken zählt der Begleiter, der beim Kampf gewählt ist (die
+Kampfkraft einer Besatzung an Vulkan, Nest und Höhle: beim Einrücken). Dort zählen 30 % der Letalität als Angriff, wie gegen Dinos.
+Das Marschtempo steckt in `serverMarchSec` und im Tempo der Rallyes; der Weg zum Weltboss ist fest. Die Expeditionen aus dem
+Späher-Posten sind keine Märsche und bekommen nichts.
+
+Die Spezialfähigkeit wirkt nach `companion_skill` eine Stunde und ist 8 Stunden nach dem Einsetzen wieder bereit
+(`skillReadyAt`). Boss-Rallyes legen höchstens fünfmal am Tag (UTC) und nur ab 100 eigenen Soldaten etwas ins Paket.
 
 ## Meldungen vom Gerät (`POST /api/v1/client/report`)
 

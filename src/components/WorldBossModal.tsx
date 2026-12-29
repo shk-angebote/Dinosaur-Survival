@@ -4,7 +4,6 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { companionFields, companionSent } from '../game/companionStore';
 import { gameNow } from '../game/gameClock';
 import type { WorldBossViewDTO } from '../shared/apiTypes';
 import { formatCountdown } from '../shared/eventCalendar';
@@ -57,8 +56,7 @@ export const WorldBossModal: React.FC<{ started: boolean }> = ({ started }) => {
   const attack = async () => {
     setBusy(true);
     setError(null);
-    const res = await window.DinoMultiplayer?.attackWorldBoss(companionFields('boss'));
-    if (res?.ok) companionSent('boss');
+    const res = await window.DinoMultiplayer?.attackWorldBoss();
     if (!res?.ok) setError(tm(res?.error ?? 'Angriff nicht möglich.'));
     await load();
     setBusy(false);

@@ -12,8 +12,7 @@ import { MAX_SQUAD_HEROES } from '../shared/combatPower.ts';
 import { settledAtBattle } from '../shared/rallyJoin.ts';
 import { rallyHeroInfo, type RallyHeroInfo } from '../shared/rallyHeroes.ts';
 import { averageUnitPower, isFortress, isVolcanoGoal, rallySquadPower } from '../shared/rallyPower.ts';
-import { companionAttackPct, companionLossFactor, withCompanionCapacity, type CompanionId, type CompanionMarchDTO } from '../shared/companionRules.ts';
-import { chooseCompanion } from './economyCompanions.ts';
+import { activeCompanion, companionAttackPct, companionLossFactor, withCompanionCapacity, type CompanionMarchDTO } from '../shared/companionRules.ts';
 import { splitFallen } from './caveReports.ts';
 import { queueCasualties } from './economyTroops.ts';
 
@@ -31,30 +30,27 @@ export function boundRallies(rallies: Iterable<RallyDTO>, uid: string): string[]
 export function rallyReservation(rallies: Iterable<RallyDTO>, uid: string): Reservation {
   const troops: Record<TroopType, number> = { slinger: 0, clubman: 0, dinorider: 0 };
   const heroIds: string[] = [];
-  const companionIds: CompanionId[] = [];
   for (const rally of rallies) {
     for (const p of rally.participants) {
       if (!isBound(rally, p, uid)) continue;
       heroIds.push(...(p.heroIds ?? []));
-      if (p.companion) companionIds.push(p.companion.id);
       const own = sanitizeRallyTroops(p.troops);
       for (const t of TROOP_TYPES) troops[t] += own[RALLY_KEY[t]];
     }
   }
-  return { heroIds, troops, ...(companionIds.length ? { companionIds } : {}) };
+  return { heroIds, troops };
 }
 
 export function mergeReservations(a: Reservation, b: Reservation): Reservation {
   const troops = { ...a.troops };
   for (const t of TROOP_TYPES) troops[t] += b.troops[t];
   const marches = (a.marches ?? 0) + (b.marches ?? 0);
-  const companionIds = [...(a.companionIds ?? []), ...(b.companionIds ?? [])];
-  return { heroIds: [...a.heroIds, ...b.heroIds], troops, ...(marches ? { marches } : {}), ...(companionIds.length ? { companionIds } : {}) };
+  return { heroIds: [...a.heroIds, ...b.heroIds], troops, ...(marches ? { marches } : {}) };
 }
 
 export type RallySquadCheck = ({ ok: true; companion?: CompanionMarchDTO; troops: RallyTroopsDTO; power: number; heroIds: string[]; vipPct: number; lossFactor: number } & RallyHeroInfo) | { ok: false; code: string; error: string };
 
-export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown, reserved: Reservation, target: RallyTargetDTO, heroIdsRaw: unknown = [], pick: { companionId?: unknown; companionSkill?: unknown } = {}, nowMs = Date.now()): RallySquadCheck {
+export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown, reserved: Reservation, target: RallyTargetDTO, heroIdsRaw: unknown = [], nowMs = Date.now()): RallySquadCheck {
   if (!ledger.troops) return { ok: false, code: 'no_ledger_data', error: 'Truppen sind noch nicht abgeglichen.' };
   const troops = sanitizeRallyTroops(troopsRaw as Partial<RallyTroopsDTO>);
   const home = homeTroops(ledger);
@@ -70,18 +66,18 @@ export function evaluateRallySquad(ledger: EconomyLedgerDTO, troopsRaw: unknown,
     return { ok: false, code: 'invalid_heroes', error: 'Ein Held ist nicht verfügbar.' };
   }
   // Die Marschgröße richtet sich nach den mitgeschickten Helden
-  // Gegen Vulkan, Nest und Höhle zieht kein Begleiter mit: Dort bleiben die Trupps als Besatzung
-  const chosen = isFortress(target) ? { ok: true as const, companion: undefined } : chooseCompanion(ledger, pick, reserved, nowMs);
-  if (!chosen.ok) return chosen;
-  const { companion } = chosen;
+  const companion = activeCompanion(ledger.companions, nowMs);
   const limit = withCompanionCapacity(marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id))), companion?.bonus);
   if (troops.slinger + troops.rider + troops.clubber > limit) return { ok: false, code: 'march_size', error: marchSizeError(limit) };
   const completed = ledger.inputs?.completedTechs ?? [];
   const heroes = ledger.heroes ?? {};
   const kind = isFortress(target) ? 'pvp' : 'pve';
   const info = rallyHeroInfo(heroIds, heroes, ledger.gear, completed, kind, undefined, target.icon);
-  const vipPct = isVolcanoGoal(target) ? volcanoBonusPct(ledger) : troopBonusPct(ledger);
-  const power = rallySquadPower(target, troops, { unitPower: averageUnitPower(ledger.troops.tiers, completed), heroBase: info.heroBase, vipPct: vipPct + companionAttackPct(companion?.bonus, 'dinos'), completed, tiers: ledger.troops.tiers, heroIds, heroes });
+  // An Vulkan, Nest und Höhle addieren sich die Fähigkeiten zu allen Zuschlägen, dort gehört der Begleiter dazu
+  const companionPct = companionAttackPct(companion?.bonus, isFortress(target) ? 'fortress' : 'dinos');
+  const basePct = isVolcanoGoal(target) ? volcanoBonusPct(ledger) : troopBonusPct(ledger);
+  const vipPct = isFortress(target) ? basePct + companionPct : basePct;
+  const power = rallySquadPower(target, troops, { unitPower: averageUnitPower(ledger.troops.tiers, completed), heroBase: info.heroBase, vipPct: basePct + companionPct, completed, tiers: ledger.troops.tiers, heroIds, heroes });
   return { ok: true, troops, power, heroIds, vipPct, lossFactor: squadLossFactor(ledger, heroIds, kind) * companionLossFactor(companion?.bonus), ...(companion ? { companion } : {}), ...info };
 }
 
