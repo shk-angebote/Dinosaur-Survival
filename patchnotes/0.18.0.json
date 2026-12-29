@@ -1,0 +1,12 @@
+{
+  "version": "0.18.0",
+  "kind": "patch",
+  "date": "2026-12-29",
+  "title": "Begleiter wirken dauerhaft",
+  "points": [
+    "Die besondere Stärke jedes Begleiters wirkt jetzt dauerhaft, zum Beispiel „Rudelführer“ beim Wolf. Bisher hielt sie nur eine Stunde.",
+    "Neu dazu: Jeder Begleiter hat eine Spezialfähigkeit, die du im Stall einsetzt. Sie wirkt eine Stunde lang und ist 8 Stunden nach dem Einsetzen wieder bereit.",
+    "Säbelzahntiger: +2 % Letalität. Wolf: +2 % Angriff. Bär: +2 % Verteidigung. Mammut: +2 % Marschgröße. Raptor: +3 % Marschtempo. Wildschwein: +3 % Sammelertrag.",
+    "Trupps, die schon unterwegs sind, behalten ihre alten Werte bis zur Heimkehr."
+  ]
+}

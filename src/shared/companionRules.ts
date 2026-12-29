@@ -35,7 +35,7 @@ export const isCompanionItem = (id: string): id is CompanionItem => (Object.valu
 export type CompanionStat = 'attack' | 'lethality' | 'defense' | 'health' | 'capacity' | 'march' | 'gather' | 'loot';
 export const COMPANION_STATS: readonly CompanionStat[] = ['attack', 'lethality', 'defense', 'health', 'capacity', 'march', 'gather', 'loot'];
 export type CompanionBonus = Partial<Record<CompanionStat, number>>;
-/** Mehr bringt ein Begleiter nie. Ohne Spezialfähigkeit ist bei 80 % davon Schluss, damit sie immer etwas bringt. */
+/** Mehr bringt ein Begleiter nie. Dauerhaft bleibt so viel Platz frei, dass seine Spezialfähigkeit immer voll dazukommt. */
 export const COMPANION_CAP: Readonly<Record<CompanionStat, number>> = {
   attack: 25, lethality: 30, defense: 25, health: 12, capacity: 12, march: 30, gather: 30, loot: 25,
 };
@@ -49,17 +49,19 @@ interface CompanionRule {
   base: CompanionBonus;
   /** Drei passive Fähigkeiten: Wert auf Rang 1, auf Rang 2 doppelt. */
   passives: readonly [CompanionStat, number][];
-  /** Spezialfähigkeit bei 0 Sternen; je Stern kommt ein Zehntel davon dazu. */
+  /** Besondere Stärke, wirkt dauerhaft. Wert bei 0 Sternen; je Stern kommt ein Zehntel davon dazu. */
+  trait: CompanionBonus;
+  /** Spezialfähigkeit: kommt nach dem Einsetzen eine Stunde lang dazu, fester Wert. */
   skill: CompanionBonus;
 }
 
 export const COMPANIONS: Readonly<Record<CompanionId, CompanionRule>> = {
-  boar: { rarity: 1, base: { gather: 12, health: 3 }, passives: [['gather', 1.5], ['capacity', 1], ['gather', 1.5]], skill: { gather: 5 } },
-  wolf: { rarity: 2, base: { attack: 9, lethality: 3 }, passives: [['attack', 1], ['march', 1.5], ['attack', 1.5]], skill: { attack: 5 } },
-  raptor: { rarity: 2, base: { march: 12, loot: 8 }, passives: [['march', 1.5], ['loot', 1.5], ['attack', 1]], skill: { march: 6, loot: 4 } },
-  bear: { rarity: 3, base: { defense: 11, health: 8 }, passives: [['defense', 1], ['health', 1], ['defense', 1.5]], skill: { defense: 5, health: 4 } },
-  mammoth: { rarity: 3, base: { capacity: 7, defense: 6 }, passives: [['capacity', 0.5], ['health', 1], ['capacity', 1]], skill: { capacity: 3, defense: 4 } },
-  sabertooth: { rarity: 4, base: { lethality: 14, attack: 8 }, passives: [['lethality', 1], ['attack', 1], ['lethality', 1.5]], skill: { lethality: 6, attack: 3 } },
+  boar: { rarity: 1, base: { gather: 12, health: 3 }, passives: [['gather', 1.5], ['capacity', 1], ['gather', 1.5]], trait: { gather: 5 }, skill: { gather: 3 } },
+  wolf: { rarity: 2, base: { attack: 9, lethality: 3 }, passives: [['attack', 1], ['march', 1.5], ['attack', 1.5]], trait: { attack: 5 }, skill: { attack: 2 } },
+  raptor: { rarity: 2, base: { march: 12, loot: 8 }, passives: [['march', 1.5], ['loot', 1.5], ['attack', 1]], trait: { march: 6, loot: 4 }, skill: { march: 3 } },
+  bear: { rarity: 3, base: { defense: 11, health: 8 }, passives: [['defense', 1], ['health', 1], ['defense', 1.5]], trait: { defense: 5, health: 4 }, skill: { defense: 2 } },
+  mammoth: { rarity: 3, base: { capacity: 7, defense: 6 }, passives: [['capacity', 0.5], ['health', 1], ['capacity', 1]], trait: { capacity: 3, defense: 4 }, skill: { capacity: 2 } },
+  sabertooth: { rarity: 4, base: { lethality: 14, attack: 8 }, passives: [['lethality', 1], ['attack', 1], ['lethality', 1.5]], trait: { lethality: 6, attack: 3 }, skill: { lethality: 2 } },
 };
 export const COMPANION_IDS = Object.keys(COMPANIONS) as CompanionId[];
 export const isCompanionId = (id: unknown): id is CompanionId => typeof id === 'string' && Object.hasOwn(COMPANIONS, id);
@@ -290,12 +292,11 @@ export function cleanCompanionMarch(raw: unknown): CompanionMarchDTO | undefined
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-const PLAIN_SHARE = 0.8;
-
-function capBonus(sum: CompanionBonus, share = 1): CompanionBonus {
+/** `reserve` bleibt unter der Obergrenze frei. */
+function capBonus(sum: CompanionBonus, reserve: CompanionBonus = {}): CompanionBonus {
   const out: CompanionBonus = {};
   for (const s of COMPANION_STATS) {
-    const v = round1(Math.max(0, Math.min(COMPANION_CAP[s] * share, Number(sum[s]) || 0)));
+    const v = round1(Math.max(0, Math.min(COMPANION_CAP[s] - (reserve[s] ?? 0), Number(sum[s]) || 0)));
     if (v > 0) out[s] = v;
   }
   return out;
@@ -305,8 +306,8 @@ function capBonus(sum: CompanionBonus, share = 1): CompanionBonus {
 export const growth = (level: number, stars: number): number =>
   0.2 + (0.5 * (level - 1)) / (COMPANION_MAX_LEVEL - 1) + (0.3 * stars) / COMPANION_MAX_STARS;
 
-export const skillBonus = (id: CompanionId, stars: number): CompanionBonus =>
-  Object.fromEntries(Object.entries(COMPANIONS[id].skill).map(([s, v]) => [s, round1(v * (1 + stars * 0.1))]));
+export const traitBonus = (id: CompanionId, stars: number): CompanionBonus =>
+  Object.fromEntries(Object.entries(COMPANIONS[id].trait).map(([s, v]) => [s, round1(v * (1 + stars * 0.1))]));
 
 /** Wirkung eines Begleiters, mit oder ohne Spezialfähigkeit, schon gedeckelt. */
 export function companionBonus(id: CompanionId, p: CompanionStateDTO, skill = false): CompanionBonus {
@@ -315,15 +316,16 @@ export function companionBonus(id: CompanionId, p: CompanionStateDTO, skill = fa
     for (const [s, v] of Object.entries(b)) sum[s as CompanionStat] = (sum[s as CompanionStat] ?? 0) + v * f;
   };
   add(COMPANIONS[id].base, growth(p.level, p.stars));
+  add(traitBonus(id, p.stars));
   COMPANIONS[id].passives.forEach(([stat, v], i) => add({ [stat]: v }, passiveRank(i, p.level)));
   for (const slot of COMPANION_SLOTS) {
     const g = p.gear[slot];
     if (g) add(gearBonus(id, slot, g));
   }
-  const plain = capBonus(sum, PLAIN_SHARE);
-  if (!skill) return plain;
-  for (const [s, v] of Object.entries(skillBonus(id, p.stars))) plain[s as CompanionStat] = (plain[s as CompanionStat] ?? 0) + v;
-  return capBonus(plain);
+  const lasting = capBonus(sum, COMPANIONS[id].skill);
+  if (!skill) return lasting;
+  for (const [s, v] of Object.entries(COMPANIONS[id].skill)) lasting[s as CompanionStat] = (lasting[s as CompanionStat] ?? 0) + v;
+  return capBonus(lasting);
 }
 
 /** Einmal eingesetzt wirkt die Spezialfähigkeit eine Stunde; nach 8 Stunden (ab dem Einsetzen) ist sie wieder bereit. */
@@ -345,9 +347,9 @@ const DINO_LETHALITY = 0.3;
 /** Zuschlag auf die Kampfkraft des Trupps in Prozent. Gegen Dinos und um Vulkan, Nest und Höhle zählt ein Teil der Letalität mit. */
 export const companionAttackPct = (b: CompanionBonus | undefined, versus: 'players' | 'dinos' | 'fortress'): number =>
   (b?.attack ?? 0) + (versus !== 'players' ? (b?.lethality ?? 0) * DINO_LETHALITY : 0);
-/** Anteil der eigenen Verluste, der übrig bleibt. Zusammen verhindern Verteidigung und Gesundheit höchstens 30 %. */
+/** Anteil der eigenen Verluste, der übrig bleibt. Zusammen verhindern Verteidigung und Gesundheit höchstens 34 %, so zählt auch beim voll ausgebauten Bären die Spezialfähigkeit noch. */
 export const companionLossFactor = (b: CompanionBonus | undefined): number =>
-  Math.max(0.7, (1 - (b?.defense ?? 0) / 100) * (1 - (b?.health ?? 0) / 100));
+  Math.max(0.66, (1 - (b?.defense ?? 0) / 100) * (1 - (b?.health ?? 0) / 100));
 /** Faktor auf die Verluste des Gegners. */
 export const companionLethality = (b: CompanionBonus | undefined): number => 1 + (b?.lethality ?? 0) / 100;
 export const withCompanionCapacity = (limit: number, b: CompanionBonus | undefined): number => Math.round(limit * (1 + (b?.capacity ?? 0) / 100));

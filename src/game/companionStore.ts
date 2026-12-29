@@ -34,8 +34,13 @@ export const OPEN_STABLE_EVENT = 'ashvale:stable';
 export const COMPANION_NAMES: Readonly<Record<CompanionId, string>> = {
   boar: 'Wildschwein', wolf: 'Wolf', raptor: 'Raptor', bear: 'Bär', mammoth: 'Mammut', sabertooth: 'Säbelzahntiger'
 };
-export const SKILL_NAMES: Readonly<Record<CompanionId, string>> = {
+/** Besondere Stärke, wirkt dauerhaft. */
+export const TRAIT_NAMES: Readonly<Record<CompanionId, string>> = {
   boar: 'Spürnase', wolf: 'Rudelführer', raptor: 'Schneller Jäger', bear: 'Unerschütterlicher Wächter', mammoth: 'Koloss', sabertooth: 'Tödlicher Jäger'
+};
+/** Spezialfähigkeit, wirkt nach dem Einsetzen eine Stunde. */
+export const SKILL_NAMES: Readonly<Record<CompanionId, string>> = {
+  boar: 'Wühlrausch', wolf: 'Heulen des Rudels', raptor: 'Blitzsprint', bear: 'Dickes Fell', mammoth: 'Ruf der Herde', sabertooth: 'Todesbiss'
 };
 export const STAT_NAMES: Readonly<Record<CompanionStat, string>> = {
   attack: 'Angriff', lethality: 'Letalität', defense: 'Verteidigung', health: 'Gesundheit', capacity: 'Marschgröße', march: 'Marschtempo', gather: 'Sammelertrag', loot: 'Jagdbeute'

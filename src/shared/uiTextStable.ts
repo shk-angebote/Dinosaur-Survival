@@ -20,6 +20,13 @@ Schneller Jäger|Swift hunter|Hızlı avcı|Chasseur rapide|Szybki łowca|Snelle
 Unerschütterlicher Wächter|Steadfast guardian|Sarsılmaz muhafız|Gardien inébranlable|Niezłomny strażnik|Onwrikbare wachter|굳건한 수호자|坚毅守卫
 Koloss|Colossus|Dev|Colosse|Kolos|Kolos|거상|巨兽
 Tödlicher Jäger|Deadly hunter|Ölümcül avcı|Chasseur mortel|Zabójczy łowca|Dodelijke jager|치명적인 사냥꾼|致命猎手
+Wühlrausch|Digging frenzy|Kazı çılgınlığı|Frénésie fouisseuse|Szał rycia|Graafroes|파헤치기 광란|狂掘
+Heulen des Rudels|Howl of the pack|Sürünün uluması|Hurlement de la meute|Wycie stada|Gehuil van de roedel|무리의 울음|狼群之嚎
+Blitzsprint|Lightning sprint|Yıldırım koşusu|Sprint éclair|Błyskawiczny sprint|Bliksemsprint|번개 질주|闪电冲刺
+Dickes Fell|Thick hide|Kalın post|Peau épaisse|Gruba skóra|Dikke huid|두꺼운 가죽|厚皮
+Ruf der Herde|Call of the herd|Sürünün çağrısı|Appel du troupeau|Zew stada|Roep van de kudde|무리의 부름|兽群召唤
+Todesbiss|Death bite|Ölüm ısırığı|Morsure mortelle|Śmiertelne ugryzienie|Doodsbeet|죽음의 이빨|致命撕咬
+Wirkt dauerhaft und ist oben schon mitgezählt.|Always active and already counted above.|Sürekli etkindir ve yukarıda zaten hesaba katılmıştır.|Toujours active et déjà comptée ci-dessus.|Działa stale i jest już wliczona powyżej.|Werkt altijd en is hierboven al meegeteld.|항상 적용되며 위 수치에 이미 포함되어 있습니다.|永久生效，已计入上方数值。
 Angriff|Attack|Saldırı|Attaque|Atak|Aanval|공격력|攻击
 Letalität|Lethality|Öldürücülük|Létalité|Zabójczość|Dodelijkheid|치명도|杀伤
 Verteidigung|Defence|Savunma|Défense|Obrona|Verdediging|방어력|防御
@@ -99,7 +106,6 @@ Bis zu {num} Stufen|Up to {num} levels|En fazla {num} seviye|Jusqu’à {num} ni
 Höhere Entwicklung|Advancement|Üst gelişim|Évolution supérieure|Wyższy rozwój|Verdere ontwikkeling|상위 성장|进阶
 Dieser Begleiter hat schon alle Sterne.|This companion already has all stars.|Bu yoldaşın tüm yıldızları var.|Ce compagnon a déjà toutes ses étoiles.|Ten towarzysz ma już wszystkie gwiazdki.|Deze metgezel heeft al alle sterren.|이 동료는 이미 모든 별을 가지고 있습니다.|这只伙伴已满星。
 Nächster Stern:|Next star:|Sonraki yıldız:|Étoile suivante :|Następna gwiazdka:|Volgende ster:|다음 별:|下一颗星：
-Auch die Spezialfähigkeit wird stärker.|The special skill gets stronger too.|Özel yetenek de güçlenir.|La compétence spéciale devient aussi plus forte.|Umiejętność specjalna też się wzmacnia.|Ook de speciale vaardigheid wordt sterker.|특수 능력도 강해집니다.|特殊技能也会变强。
 Stern {num} und {num2} gibt es ab Stall-Stufe {num3}.|Stars {num} and {num2} need stable level {num3}.|{num}. ve {num2}. yıldız için ahır seviyesi {num3} gerekir.|Les étoiles {num} et {num2} demandent le niveau {num3} de l’étable.|Gwiazdki {num} i {num2} wymagają poziomu {num3} stajni.|Ster {num} en {num2} zijn er vanaf stalniveau {num3}.|별 {num}, {num2}은 축사 {num3}레벨이 필요합니다.|第 {num}、{num2} 颗星需要兽栏 {num3} 级。
 Stern vergeben|Award star|Yıldız ver|Attribuer l’étoile|Przyznaj gwiazdkę|Ster toekennen|별 부여|授予星级
 Fell|Coat|Post|Pelage|Futro|Vacht|털|毛色

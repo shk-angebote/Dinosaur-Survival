@@ -24,7 +24,8 @@ Kein neues Kampfsystem, keine zeitlich begrenzten Begleiter (kommen mit einem ei
   ist legendär. Doppelte werden zu Fragmenten. Freischalten geht auch mit Fragmenten.
 - **Stufen** kosten Futter und ab Stufe 5 Trainingsmaterial, **Sterne** (0–5) Fragmente. Allgemeine Fragmente passen zu jedem.
 - **Drei passive Fähigkeiten:** ab Stufe 5, 10 und 20, stärker ab 15, 25 und 30.
-- **Spezialfähigkeit:** Der Spieler setzt sie im Stall ein. Sie wirkt eine Stunde für die Verteidigung und alle Trupps, die in
+- **Besondere Stärke** (seit 0.18.0, z. B. „Rudelführer“): wirkt dauerhaft, je Stern ein Zehntel mehr.
+- **Spezialfähigkeit** (seit 0.18.0 zusätzlich, fester Wert, z. B. „Todesbiss“ 2 % Letalität): Der Spieler setzt sie im Stall ein. Sie wirkt eine Stunde für die Verteidigung und alle Trupps, die in
   dieser Zeit losziehen. 8 Stunden nach dem Einsetzen ist sie wieder bereit.
 - **Ausrüstung:** 6 Plätze je Begleiter, fünf Farben, Verbesserungsstufen (4/8/12/16/20). Ab Stufe 10 und 20 ein Bonuswert, ab
   Violett ein zufälliger Zusatzwert, der sich neu auswürfeln lässt.

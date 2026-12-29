@@ -686,7 +686,7 @@ Alles läuft über `POST /api/v1/economy/command`. Der Server würfelt, zahlt au
 | `companion_star` | nächster Stern; Stern 4 und 5 ab Stall-Stufe 5 |
 | `companion_skin` | Fell: Aschefell ab 3, Glutfell ab 5 Sternen |
 | `companion_active` | Begleiter wählen; Wechseln kostet nichts. Der erste freigeschaltete ist von selbst gewählt |
-| `companion_skill` | Spezialfähigkeit des gewählten Begleiters einsetzen |
+| `companion_skill` | Spezialfähigkeit des gewählten Begleiters einsetzen (seit 0.18.0 ein kleiner Zuschlag auf Zeit, `skill`; die besondere Stärke `trait` wirkt dauerhaft) |
 | `companion_gear_craft`, `companion_gear_improve`, `companion_gear_reroll` | Ausrüstung herstellen und aufwerten, verbessern, Zusatzwert neu würfeln |
 
 Der gewählte Begleiter (`companions.active`) wirkt auf alle Märsche des Spielers und auf die Verteidigung seines Dorfs. Der

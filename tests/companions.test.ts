@@ -12,7 +12,7 @@ import { evaluateRallySquad } from '../src/server/rallyTroops.ts';
 import { settleReturns } from '../src/server/rallyReturns.ts';
 import { evaluateBuildingRequirements } from '../src/shared/buildingRequirements.ts';
 import { calcBuildingCost, maxLevelOf } from '../src/shared/buildingRules.ts';
-import { COMPANION_IDS, RECRUIT_PITY, SKILL_ACTIVE_MS, SKILL_COOLDOWN_MS, activeCompanion, sanitizeCompanions, utcDay } from '../src/shared/companionRules.ts';
+import { COMPANIONS, COMPANION_CAP, COMPANION_IDS, COMPANION_SLOTS, COMPANION_STATS, RECRUIT_PITY, companionBonus, SKILL_ACTIVE_MS, SKILL_COOLDOWN_MS, activeCompanion, sanitizeCompanions, utcDay } from '../src/shared/companionRules.ts';
 import { WORLD_RALLY_TARGETS } from '../src/shared/rallyEngine.ts';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
 
@@ -157,6 +157,22 @@ test('Spezialfähigkeit: nur für den gewählten, wirkt eine Stunde, nach 8 Stun
   assert.equal(activeCompanion(on.companions, at + SKILL_ACTIVE_MS)!.skill, false);
   assert.equal(ok(on, hunt(), at + 1000).ledger.world.hunts[0].companion.skill, true);
   ok(on, { type: 'companion_skill', companionId: 'raptor' }, at + SKILL_COOLDOWN_MS);
+});
+
+test('Dauerhaft und auf Zeit: Die besondere Stärke zählt immer, die Spezialfähigkeit kommt auch voll ausgebaut ganz dazu', () => {
+  const gear = Object.fromEntries(COMPANION_SLOTS.map((slot) => [slot, { tier: 5, level: 20 }]));
+  for (const id of COMPANION_IDS) {
+    for (const p of [{ unlocked: true }, { unlocked: true, level: 30, stars: 5, gear }]) {
+      const pet = sanitizeCompanions({ pets: { [id]: p } }).pets[id];
+      const [lasting, hour] = [companionBonus(id, pet), companionBonus(id, pet, true)];
+      for (const [stat, v] of Object.entries(COMPANIONS[id].trait)) assert.ok((lasting as any)[stat] >= Math.min(v, (COMPANION_CAP as any)[stat]), `${id} ${stat}`);
+      for (const stat of COMPANION_STATS) {
+        assert.ok(Math.abs((hour[stat] ?? 0) - (lasting[stat] ?? 0) - (COMPANIONS[id].skill[stat] ?? 0)) < 0.001, `${id} ${stat}`);
+        assert.ok((hour[stat] ?? 0) <= COMPANION_CAP[stat]);
+      }
+    }
+  }
+  assert.deepEqual(COMPANIONS.sabertooth.skill, { lethality: 2 });
 });
 
 test('Wählen: nur freigeschaltete; der erste freigeschaltete ist von selbst gewählt', () => {

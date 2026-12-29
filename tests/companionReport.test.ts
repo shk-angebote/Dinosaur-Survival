@@ -103,7 +103,7 @@ test('Anzeige: sechs Plätze mit Farbe und Stufe, leere sind leer; Untergeschobe
   const html = companionReportHtml({ ...companionReport(march('wolf', { collar: { tier: 2, level: 3 } })), skill: true });
   assert.match(html, /Halsband: Blau \+3/);
   assert.equal(html.match(/is-empty/g)?.length, 5);
-  assert.match(html, /Rudelführer/);
+  assert.match(html, /Heulen des Rudels/);
   const evil = '"><img src=x onerror=alert(1)>';
   assert.equal(companionReportHtml({ id: evil }), '');
   assert.equal(companionReportHtml(null), '');

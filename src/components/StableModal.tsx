@@ -14,6 +14,7 @@ import {
   pct,
   RARITY_COLORS,
   SKILL_NAMES,
+  TRAIT_NAMES,
   skillLeft,
   skillRest,
   SLOT_ICONS,
@@ -59,7 +60,7 @@ import {
   RECRUIT_ODDS,
   RECRUIT_PITY,
   skillActiveUntil,
-  skillBonus,
+  traitBonus,
   STAR_FRAGMENTS,
   UNLOCK_FRAGMENTS,
   utcDay,
@@ -275,9 +276,9 @@ const Training: React.FC<{ v: CompanionView; id: CompanionId; busy: boolean; fra
       </div>
       <div className="stall-card">
         <h4>{tm('Wirkung')}</h4>
-        <p className="stall-stats">{bonusParts(now).join(', ')}</p>
-        <h4>{tm(SKILL_NAMES[id])}</h4>
-        <p>{bonusParts(skillBonus(id, pet.stars)).join(', ')}. {tm('Spezialfähigkeit: wirkt 1 Stunde für die Verteidigung und alle Trupps, die du in dieser Zeit losschickst. 8 Stunden nach dem Einsetzen ist sie wieder bereit.')}</p>
+        <p className="stall-stats">{bonusParts(companionBonus(id, pet, active && live)).join(', ')}</p>
+        <h4>{tm(TRAIT_NAMES[id])}</h4>
+        <p>{bonusParts(traitBonus(id, pet.stars)).join(', ')}. {tm('Wirkt dauerhaft und ist oben schon mitgezählt.')}</p>
         <ul className="stall-passives">
           {COMPANIONS[id].passives.map(([stat, value], i) => {
             const rank = passiveRank(i, pet.level);
@@ -290,6 +291,8 @@ const Training: React.FC<{ v: CompanionView; id: CompanionId; busy: boolean; fra
             );
           })}
         </ul>
+        <h4>{tm(SKILL_NAMES[id])}</h4>
+        <p>{bonusParts(COMPANIONS[id].skill).join(', ')}. {tm('Spezialfähigkeit: wirkt 1 Stunde für die Verteidigung und alle Trupps, die du in dieser Zeit losschickst. 8 Stunden nach dem Einsetzen ist sie wieder bereit.')}</p>
       </div>
       <div className="stall-card">
         <h4>{tm('Training')}</h4>
@@ -308,7 +311,7 @@ const Training: React.FC<{ v: CompanionView; id: CompanionId; busy: boolean; fra
         <h4>{tm('Höhere Entwicklung')}</h4>
         {starCost === undefined ? <p>{tm('Dieser Begleiter hat schon alle Sterne.')}</p> : pet.stars >= companionStarCap(v.stableLevel) ? <p>{tm('Stern 4 und 5 gibt es ab Stall-Stufe 5.')}</p> : (
           <>
-            <p>{tm('Nächster Stern:')} {gain(now, companionBonus(id, { ...pet, stars: pet.stars + 1 }))}. {tm('Auch die Spezialfähigkeit wird stärker.')}</p>
+            <p>{tm('Nächster Stern:')} {gain(now, companionBonus(id, { ...pet, stars: pet.stars + 1 }))}</p>
             <span className="stall-cost"><span className={fragments < starCost ? 'is-short' : ''}>{tm('Fragmente')} <span className="mono">{num(fragments)} / {starCost}</span></span></span>
             <button type="button" className="btn-primary" disabled={busy || fragments < starCost} onClick={() => void run({ type: 'companion_star', companionId: id })}>{tm('Stern vergeben')}</button>
           </>

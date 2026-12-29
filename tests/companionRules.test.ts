@@ -58,7 +58,7 @@ test('Wirkung im Kampf', () => {
   assert.equal(companionAttackPct({ attack: 10, lethality: 10 }, 'dinos'), 13);
   assert.equal(companionAttackPct(undefined, 'dinos'), 0);
   assert.ok(Math.abs(companionLossFactor({ defense: 10, health: 10 }) - 0.81) < 1e-9);
-  assert.equal(companionLossFactor({ defense: 25, health: 20 }), 0.7);
+  assert.equal(companionLossFactor({ defense: 25, health: 20 }), 0.66);
   assert.equal(companionLossFactor(undefined), 1);
   assert.equal(withCompanionCapacity(1000, { capacity: 10 }), 1100);
   assert.equal(withCompanionSpeed(120, { march: 20 }), 100);
