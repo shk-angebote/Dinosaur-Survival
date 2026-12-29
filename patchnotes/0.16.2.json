@@ -1,0 +1,10 @@
+{
+  "version": "0.16.2",
+  "kind": "hotfix",
+  "date": "2026-12-29",
+  "title": "Weniger Abstürze auf dem Handy",
+  "points": [
+    "Die Bilder der 3D-Modelle brauchen deutlich weniger Speicher. Das soll Abstürze auf dem Handy verhindern, zum Beispiel beim Entsenden eines Trupps.",
+    "Das Spiel lädt etwas schneller."
+  ]
+}
