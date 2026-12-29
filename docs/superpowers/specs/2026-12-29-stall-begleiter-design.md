@@ -19,7 +19,7 @@ Damit die Auswahl nicht nervt, merkt sich das Spiel je Tätigkeit die letzte Wah
 ## Regeln
 - **Gebäude `stable`:** Stufe 1–5 bei Signalfeuer 15/17/19/21/23. Kosten und Bauzeit wie ein normales Gebäude dieser Stufe.
   1 Rekrutieren und Verwalten (Begleiter bis Stufe 5), 2 Training (bis 10), 3 Ausrüstung herstellen (bis Blau, Training 15),
-  4 Ausrüstung verbessern (bis Orange, Training 20), 5 alles (Rot, Training 30).
+  4 Ausrüstung verbessern (bis Orange, Training 20), 5 höhere Entwicklung (Rot, Training 30, Stern 4 und 5).
 - **Rekrutieren:** 1 Rekrutierungsschein je Versuch. Grün 50 %, Blau 33 %, Violett 14 %, Orange 3 %, spätestens der 50. Versuch
   ist legendär. Doppelte werden zu Fragmenten. Freischalten geht auch mit Fragmenten.
 - **Stufen** kosten Futter und ab Stufe 5 Trainingsmaterial, **Sterne** (0–5) Fragmente. Allgemeine Fragmente passen zu jedem.

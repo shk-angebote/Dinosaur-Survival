@@ -1337,7 +1337,8 @@ async function startServer() {
         const chunk = fireChunkById(result.ledger.world?.gathers?.find((g) => g.id === body.expeditionId)?.nodeId);
         if (chunk) broadcast({ type: 'world:fire_chunk', payload: chunk });
       }
-      res.status(result.response.ok ? 200 : 422).json(result.response);
+      const away = result.response.ok ? { companionsAway: [...awayCompanions(result.ledger, troopReservation(identity.uid))] } : {};
+      res.status(result.response.ok ? 200 : 422).json({ ...result.response, ...away });
     } catch (err) {
       console.error('[economy/command] Fehler:', err);
       res.status(500).json({ ok: false, error: 'Befehl fehlgeschlagen.' });

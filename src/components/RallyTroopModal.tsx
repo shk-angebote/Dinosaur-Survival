@@ -10,6 +10,9 @@ import { tm } from '../shared/mailI18n';
 import { formatRallyCountdown } from '../shared/rallyEngine';
 import { MAX_SQUAD_HEROES } from '../shared/combatPower';
 import { marchCapacity } from '../shared/marchSize';
+import { withCompanionCapacity } from '../shared/companionRules';
+import { isFortress } from '../shared/rallyPower';
+import { CompanionRow, useCompanion } from './CompanionRow';
 import {
   computeRallyTargetMatchup,
   RALLY_GATHER_PRESETS,
@@ -84,7 +87,10 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
   }, [open]);
   const toggleHero = (id: string) =>
     setHeroIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < MAX_SQUAD_HEROES ? [...prev, id] : prev));
-  const marchLimit = marchCapacity(heroIds, troopSnapshot.heroState, (id) => troopSnapshot.completedTechs.includes(id));
+  // Begleiter ziehen gegen Bosse und den Dodo mit, nicht gegen Vulkan, Dinonest und Höhlen
+  const companionUse = target && mode !== 'attack' && !isFortress(target) ? 'rally' : null;
+  const companion = useCompanion(companionUse);
+  const marchLimit = withCompanionCapacity(marchCapacity(heroIds, troopSnapshot.heroState, (id) => troopSnapshot.completedTechs.includes(id)), companion?.bonus);
 
   const remainingCapacity = useMemo(() => {
     // Eigener Anteil nach Marschgröße; insgesamt so viel, wie die Rallye noch fasst
@@ -196,7 +202,7 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
   const marchMs = bossMarchMs(village, target) / troopSnapshot.marchSpeed;
 
   // Dieselbe Rechnung wie im Kampf, mit Helden und ihren Fähigkeiten
-  const own = previewSquad(target, troops, heroIds, troopSnapshot);
+  const own = previewSquad(target, troops, heroIds, troopSnapshot, companion?.bonus);
   const projected = projectedRally(target, mode === 'join' ? rally : null, own);
   const powerRatio = projected.power / Math.max(1, target.power);
 
@@ -306,6 +312,8 @@ export const RallyTroopModal: React.FC<RallyTroopModalProps> = ({
               {travelMs > gatherLeftMs && <div className="mt-0.5 font-semibold">{t('boss.tooLate')}</div>}
             </div>
           )}
+
+          {companionUse && <CompanionRow use={companionUse} />}
 
           {/* Helden: bestimmen die Marschgröße, ihre Fähigkeiten helfen der Rally */}
           <div className="space-y-2">

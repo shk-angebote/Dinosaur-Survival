@@ -91,6 +91,7 @@ test('Freischalten, Training, Sterne und Fell: zahlen und Grenzen einhalten', ()
   for (let i = 0; i < 5; i++) r = ok(r.ledger, { type: 'companion_star', companionId: 'wolf' });
   assert.equal(cmd(r.ledger, { type: 'companion_star', companionId: 'wolf' }).response.code, 'max_stars');
   assert.equal(ok(r.ledger, { type: 'companion_skin', companionId: 'wolf', itemId: 'ember' }).ledger.companions.pets.wolf.skin, 'ember');
+  assert.equal(cmd(book(['wolf'], { stars: 3 }, { buildings: { bonfire: { level: 25, workers: 0 }, stable: { level: 4, workers: 0 } } }), { type: 'companion_star', companionId: 'wolf' }).response.code, 'stable_level');
   assert.equal(cmd(r.ledger, { type: 'companion_train', companionId: 'bear' }).response.code, 'invalid_companion');
 });
 

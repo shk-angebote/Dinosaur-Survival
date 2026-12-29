@@ -1,3 +1,5 @@
+import { withCompanionCapacity } from '../shared/companionRules';
+import { CompanionRow, useCompanion } from './CompanionRow';
 import { gameNow } from '../game/gameClock';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -387,7 +389,8 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
     else setFeedback({ kind: 'warn', text: tm(res.message || 'Der Server ist nicht erreichbar.', lang) });
   };
 
-  const marchLimit = marchCapacity(heroIds, troopSnapshot.heroState, (id) => troopSnapshot.completedTechs.includes(id));
+  const companion = useCompanion('pvp');
+  const marchLimit = withCompanionCapacity(marchCapacity(heroIds, troopSnapshot.heroState, (id) => troopSnapshot.completedTechs.includes(id)), companion?.bonus);
   const toggleHero = (id: string) =>
     setHeroIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < MAX_SQUAD_HEROES ? [...prev, id] : prev));
 
@@ -745,6 +748,8 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
                   {t('world.totalPower', { power: formatGermanNumber(selectedPower) }, `Truppkraft: ${formatGermanNumber(selectedPower)}`)}
                 </span>
               </div>
+
+              {marchComposer === 'attack' && <CompanionRow use="pvp" />}
 
               {marchComposer === 'attack' && (
                 <div className="space-y-1 text-[11px] text-stone-400">

@@ -1,0 +1,89 @@
+/* Der Stall und die Begleiter-Auswahl (StableModal.tsx, companionStore.ts). --rare = Farbe der Seltenheit. */
+.stall { height: 100%; }
+.stall-tabs { display: grid; grid-template-columns: 1fr 1fr; flex: none; }
+.stall-tabs button { min-height: 44px; border: 0; border-bottom: 2px solid rgba(255, 255, 255, 0.1); background: none; color: var(--text-secondary); font-weight: 700; cursor: pointer; }
+.stall-tabs button[aria-selected='true'] { border-color: var(--accent-amber); color: #fde9c8; }
+.stall-body { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+.stall-body > * { flex: none; }
+.stall-body p { margin: 0; font-size: 13px; line-height: 1.4; color: var(--text-secondary); }
+.stall-body h3, .stall-body h4 { margin: 0; }
+.stall-body h4 { font-size: 13px; font-weight: 800; color: #fde9c8; }
+
+.stall-strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.stall-face { position: relative; aspect-ratio: 1; padding: 0; overflow: hidden; border-radius: 10px; border: 2px solid; background: #2a1d14; cursor: pointer; opacity: 0.72; }
+.stall-face.is-on { opacity: 1; box-shadow: 0 0 0 2px #fde9c8; }
+.stall-face img { width: 100%; height: 100%; object-fit: cover; }
+.stall-face.is-locked img, .stall-portrait.is-locked img { filter: brightness(0.32) saturate(0.2); }
+.stall-face i { position: absolute; right: 1px; bottom: 0; padding: 0 3px; border-radius: 5px; background: rgba(0, 0, 0, 0.7); color: #fde9c8; font-size: 11px; font-style: normal; }
+
+/* Der Begleiter am Feuer, seine sechs Ausrüstungsplätze links und rechts */
+.stall-stage { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; gap: 8px; align-items: center; }
+.stall-slots { display: flex; flex-direction: column; gap: 8px; }
+.stall-slot { position: relative; width: 52px; height: 52px; padding: 0; display: grid; place-items: center; border-radius: 12px; border: 2px dashed rgba(217, 160, 102, 0.4); background: #20160f; color: #d9a066; cursor: pointer; }
+.stall-slot[style] { border-style: solid; }
+.stall-slot:disabled { opacity: 0.35; cursor: default; }
+.stall-slot.is-on { box-shadow: 0 0 0 2px #fde9c8; }
+.stall-slot svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.stall-slot span { position: absolute; right: 3px; bottom: 1px; font-size: 10px; color: #fde9c8; }
+.stall-portrait { height: 200px; padding: 0; overflow: hidden; border: 0; border-radius: 16px; cursor: pointer; background: radial-gradient(ellipse at 50% 88%, color-mix(in srgb, var(--rare) 42%, transparent), transparent 62%), #1c130d; }
+.stall-portrait img { width: 100%; height: 100%; object-fit: contain; }
+.stall-title { text-align: center; }
+.stall-title h3 { font-family: var(--font-display); font-size: 20px; color: #fde9c8; }
+.stall-title p { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.stall-title small { font-size: 11px; color: var(--text-muted); }
+.stall-stars { color: #fbbf24; letter-spacing: 1px; }
+.stall-stars i { color: rgba(255, 255, 255, 0.18); font-style: normal; }
+
+.stall-card { display: flex; flex-direction: column; gap: 7px; padding: 11px 12px; border-radius: 12px; background: #241a12; }
+.stall-body .stall-stats { color: #a7e3b4; font-weight: 600; }
+.stall-cost { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--text-secondary); }
+.stall-cost .mono { margin-left: 5px; color: #a7e3b4; }
+.stall-cost .is-short .mono { color: #f87171; }
+.stall-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stall-btn { min-height: 44px; padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(217, 160, 102, 0.5); background: #34251a; color: #fde9c8; font-size: 14px; font-weight: 700; cursor: pointer; }
+.stall-btn:disabled { opacity: 0.45; cursor: default; }
+.stall-passives { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; }
+.stall-passives li { display: flex; justify-content: space-between; gap: 10px; }
+.stall-passives li.is-locked { opacity: 0.55; }
+.stall-passives small { color: var(--text-muted); }
+.stall-skins { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stall-skins button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 10px; border: 1px solid rgba(217, 160, 102, 0.3); background: none; color: #fde9c8; font-size: 12px; cursor: pointer; }
+.stall-skins button.is-on { border-color: var(--accent-amber); }
+.stall-skins button:disabled:not(.is-on) { opacity: 0.45; cursor: default; }
+.stall-skins small { font-size: 10.5px; color: var(--text-muted); }
+
+.stall-body .stall-keeper { font-style: italic; color: #d6b48a; text-align: center; }
+.stall-found { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
+.stall-found div { display: flex; flex-direction: column; align-items: center; padding: 6px 4px; border-radius: 10px; border: 2px solid; background: #241a12; font-size: 12px; text-align: center; }
+.stall-found small { color: var(--text-secondary); }
+.stall-found small.is-new { color: #fbbf24; font-weight: 800; }
+.stall-odds { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.stall-odds caption { text-align: left; font-weight: 800; color: #fde9c8; padding-bottom: 3px; }
+.stall-odds th { text-align: left; font-weight: 700; padding: 2px 8px 2px 0; }
+.stall-odds td { color: var(--text-secondary); }
+.stall-odds td:last-child { text-align: right; }
+.stall-note { flex: none; margin: 0; padding: 0 12px; font-size: 13px; font-weight: 600; color: #a7e3b4; }
+.stall-note:not(:empty) { padding: 9px 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.stall-note.is-bad { color: #f87171; }
+
+/* Zeile "Begleiter" in den Trupp-Fenstern */
+.companion-row { display: flex; gap: 6px; }
+.companion-row button { border-radius: 12px; border: 1px solid rgba(217, 160, 102, 0.45); background: #2a1d14; color: #fde9c8; text-align: left; cursor: pointer; }
+.companion-pick { flex: 1; min-width: 0; min-height: 56px; padding: 5px 8px; display: flex; align-items: center; gap: 8px; }
+.companion-face { flex: none; width: 44px; height: 44px; object-fit: cover; border-radius: 9px; border: 2px solid; background: #1c130d; }
+.companion-face.is-empty { display: grid; place-items: center; border: 2px dashed rgba(217, 160, 102, 0.4); }
+.companion-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.companion-text b { font-size: 13px; }
+.companion-text i { font-style: normal; font-weight: 500; color: #c9bfb2; }
+.companion-text small, .companion-skill small { font-size: 11px; line-height: 1.3; color: #c9bfb2; }
+.companion-change { font-size: 11px; font-weight: 700; color: #fbbf24; }
+.companion-row .companion-skill { flex: 0 1 112px; padding: 5px 8px; display: flex; flex-direction: column; justify-content: center; }
+.companion-skill b { font-size: 11.5px; line-height: 1.2; }
+.companion-row .companion-skill.is-on { border-color: #fbbf24; background: #5a2f0c; }
+.companion-skill:disabled { opacity: 0.55; cursor: default; }
+.companion-list-backdrop { position: fixed; inset: 0; z-index: 100002; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.66); }
+.companion-list { width: min(360px, 100%); max-height: 100%; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 7px; border-radius: 16px; border: 1px solid rgba(245, 158, 11, 0.4); background: #17100b; color: #fde9c8; }
+.companion-list h3 { margin: 0 0 2px; font-size: 16px; font-weight: 800; }
+.companion-option { min-height: 52px; padding: 5px 10px; display: flex; align-items: center; gap: 10px; border-radius: 12px; border: 1px solid rgba(217, 160, 102, 0.25); background: #241a12; color: inherit; text-align: left; cursor: pointer; }
+.companion-option.is-on { border-color: #fbbf24; }
+.companion-option:disabled { opacity: 0.5; cursor: default; }

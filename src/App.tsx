@@ -18,6 +18,7 @@ import { SecondBuildQueueModal } from './components/SecondBuildQueueModal';
 import { VillageTrainingWidget } from './components/VillageTrainingWidget';
 import { VolcanoStatusWidget } from './components/VolcanoStatusWidget';
 import { RankingWidget } from './components/RankingWidget';
+import { StableModal } from './components/StableModal';
 import { WorldBossModal } from './components/WorldBossModal';
 import { WorldChatDrawer } from './components/WorldChatDrawer';
 import {
@@ -586,6 +587,7 @@ export default function App() {
         onClearTroops={handleClearVolcanoTroops}
       />
       <WorldBossModal started={started} />
+      <StableModal started={started} />
       <RankingWidget
         visible={
           started &&

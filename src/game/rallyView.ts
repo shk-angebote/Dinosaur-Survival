@@ -1,6 +1,7 @@
 /** Was das Rallye-Fenster zum Ausgang sagt. Reine Funktionen. */
 import type { RallyTroopSnapshot } from './gameRuntime';
 import { isCaveId } from '../shared/caveSpots.ts';
+import { companionAttackPct, type CompanionBonus } from '../shared/companionRules.ts';
 import { t } from '../shared/i18n.ts';
 import { sumRallyTroops, type RallyDTO, type RallyParticipantDTO, type RallyTargetDTO, type RallyTroopsDTO } from '../shared/rallyEngine.ts';
 import { rallyCombatPower, rallyHeroInfo, rallySkillPct } from '../shared/rallyHeroes.ts';
@@ -18,11 +19,12 @@ export const squadUnitPower = (target: RallyTargetDTO, snap: SquadSnapshot): Ral
 export const squadBonusPct = (target: RallyTargetDTO, snap: SquadSnapshot): number => (isVolcanoGoal(target) ? snap.volcanoPowerPct : snap.vipPowerPct);
 
 /** Der eigene Trupp, so wie ihn der Server nach dem Losschicken in die Rallye schreibt. */
-export function previewSquad(target: RallyTargetDTO, troops: RallyTroopsDTO, heroIds: string[], snap: SquadSnapshot): RallyParticipantDTO {
+export function previewSquad(target: RallyTargetDTO, troops: RallyTroopsDTO, heroIds: string[], snap: SquadSnapshot, companion?: CompanionBonus): RallyParticipantDTO {
   const info = rallyHeroInfo(heroIds, snap.heroState, undefined, snap.completedTechs, isFortress(target) ? 'pvp' : 'pve',
     (id) => snap.heroes.find((h) => h.id === id)?.power ?? 0, target.icon);
   const vipPct = squadBonusPct(target, snap);
-  const power = rallySquadPower(target, troops, { unitPower: snap.unitPower, heroBase: info.heroBase, vipPct, completed: snap.completedTechs, tiers: snap.troopTiers, heroIds, heroes: snap.heroState });
+  const pct = vipPct + companionAttackPct(companion, 'dinos');
+  const power = rallySquadPower(target, troops, { unitPower: snap.unitPower, heroBase: info.heroBase, vipPct: pct, completed: snap.completedTechs, tiers: snap.troopTiers, heroIds, heroes: snap.heroState });
   return { playerId: ME, name: '', troops, totalTroops: sumRallyTroops(troops), power, joinedAt: 0, claimed: false, vipPct, ...info };
 }
 

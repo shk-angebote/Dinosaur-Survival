@@ -99,6 +99,9 @@ export const COMPANION_MAX_STARS = 5;
 const LEVEL_CAP: readonly number[] = [0, 5, 10, 15, 20, 30];
 export const companionLevelCap = (stable: number): number => LEVEL_CAP[Math.max(0, Math.min(STABLE_MAX_LEVEL, Math.floor(stable)))];
 
+/** Höhere Entwicklung: Stern 4 und 5 gibt es erst mit dem voll ausgebauten Stall. */
+export const companionStarCap = (stable: number): number => (stable >= STABLE_MAX_LEVEL ? COMPANION_MAX_STARS : 3);
+
 /** Kosten von `level` auf die nächste Stufe. */
 export const companionLevelCost = (level: number): { food: number; kit: number } => ({
   food: Math.round(20 * Math.pow(1.12, level - 1)),
@@ -180,6 +183,9 @@ export function rollExtra(gear: CompanionStateDTO['gear'], rand: () => number): 
 export const COMPANION_SKINS = { natural: { stars: 0 }, ash: { stars: 3 }, ember: { stars: 5 } } as const;
 export type CompanionSkin = keyof typeof COMPANION_SKINS;
 export const isCompanionSkin = (v: unknown): v is CompanionSkin => typeof v === 'string' && Object.hasOwn(COMPANION_SKINS, v);
+
+/** Noch ohne eigenes Modell: Die Oberfläche nennt ihr Aussehen "vorläufig". Kommt ein Modell, hier streichen (companionModels.ts). */
+export const PLACEHOLDER_COMPANIONS: readonly CompanionId[] = ['wolf', 'bear', 'mammoth', 'boar'];
 
 // ---------------------------------------------------------------- Stand im Server-Buch
 

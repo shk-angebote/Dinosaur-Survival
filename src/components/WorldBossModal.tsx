@@ -4,12 +4,14 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { companionFields, companionSent } from '../game/companionStore';
 import { gameNow } from '../game/gameClock';
 import type { WorldBossViewDTO } from '../shared/apiTypes';
 import { formatCountdown } from '../shared/eventCalendar';
 import { getHeroDisplayName } from '../shared/i18n';
 import { getTroopDisplayMeta } from '../shared/i18nBuildingsAndUnits';
 import { tm } from '../shared/mailI18n';
+import { CompanionRow } from './CompanionRow';
 
 const TROOPS = ['slinger', 'clubman', 'dinorider'] as const;
 const num = (n: number) => Math.round(n).toLocaleString('de-DE');
@@ -55,7 +57,8 @@ export const WorldBossModal: React.FC<{ started: boolean }> = ({ started }) => {
   const attack = async () => {
     setBusy(true);
     setError(null);
-    const res = await window.DinoMultiplayer?.attackWorldBoss();
+    const res = await window.DinoMultiplayer?.attackWorldBoss(companionFields('boss'));
+    if (res?.ok) companionSent('boss');
     if (!res?.ok) setError(tm(res?.error ?? 'Angriff nicht möglich.'));
     await load();
     setBusy(false);
@@ -111,6 +114,7 @@ export const WorldBossModal: React.FC<{ started: boolean }> = ({ started }) => {
                   </p>
                 )
               )}
+              {view.unlocked && <CompanionRow use="boss" />}
               {away && <p className="wboss-line">{tm('Dein Trupp ist unterwegs:')} <span className="mono">{formatCountdown(away.arrivesAt - now)}</span></p>}
               <button type="button" className="btn-primary wboss-btn" disabled={busy || !view.unlocked || view.attacksLeft < 1 || squadSize < 1} onClick={() => void attack()}>
                 {tm('Angreifen')}

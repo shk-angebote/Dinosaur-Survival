@@ -7,7 +7,7 @@ import type { EconomyCommandRequest, EconomyLedgerDTO, RecruitResultDTO } from '
 import {
   COMPANIONS, COMPANION_ITEMS, COMPANION_MAX_LEVEL, COMPANION_MAX_STARS, COMPANION_SKINS, DUPLICATE_FRAGMENTS, EXTRA_FROM_TIER, GEAR_IMPROVE_STABLE,
   GEAR_LEVEL_CAP, GEAR_REROLL_COST, GEAR_TIER_COST, RECRUIT_PITY, SKILL_COOLDOWN_MS, STABLE_ID, STAR_FRAGMENTS, UNLOCK_FRAGMENTS,
-  companionBonus, companionLevelCap, companionLevelCost, dailyRation, gearLevelCost, gearTierCap, isCompanionId, isCompanionSkin, isCompanionSlot,
+  companionBonus, companionLevelCap, companionStarCap, companionLevelCost, dailyRation, gearLevelCost, gearTierCap, isCompanionId, isCompanionSkin, isCompanionSlot,
   rollCompanion, rollExtra, sanitizeCompanions, utcDay,
   type CompanionId, type CompanionMarchDTO, type CompanionsDTO, type GearTier, type Supply,
 } from '../shared/companionRules.ts';
@@ -183,6 +183,7 @@ export function runCompanionCommand(
 
   if (cmd.type === 'companion_star') {
     if (pet.stars >= COMPANION_MAX_STARS) return no('max_stars', 'Dieser Begleiter hat schon alle Sterne.');
+    if (pet.stars >= companionStarCap(stable)) return no('stable_level', 'Dafür muss der Stall eine höhere Stufe haben.');
     if (!payFragments(STAR_FRAGMENTS[pet.stars])) return no('no_fragments', 'Nicht genug Begleiterfragmente.');
     pet.stars += 1;
     return { ok: true };

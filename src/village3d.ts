@@ -21,6 +21,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { getSettlementSkinById, normalizeSettlementSkinId } from './shared/settlementSkins';
 import { createPaintedEffects, showPaintedColors, skinEffects } from './paintedEffects';
 import { registerPerfRenderer } from './perfOverlay';
+import { createCompanionFigure, type CompanionFigure } from './services/companionModels';
+import type { CompanionId, CompanionSkin } from './shared/companionRules';
 import { getBuildingEpicTierDisplayMeta } from './shared/i18nBuildingsAndUnits';
 
 export type BuildingId =
@@ -39,7 +41,8 @@ export type BuildingId =
   | 'graveyard'
   | 'marketplace'
   | 'warehouse'
-  | 'barricade';
+  | 'barricade'
+  | 'stable';
 
 export interface BuildingSnapshot {
   id: BuildingId;
@@ -76,6 +79,8 @@ export interface VillageSnapshot {
   weatherType: 'cold' | 'ash' | string;
   popTotal: number;
   activeSettlementSkin?: string;
+  /** Dorfwache aus dem Stall, steht neben dem Gebäude */
+  guard?: { id: CompanionId; skin: CompanionSkin } | null;
   buildings: BuildingSnapshot[];
 }
 
@@ -131,6 +136,7 @@ const BASE_LAYOUTS: Record<BuildingId, BuildingLayout> = {
   marketplace: { x: 14.6, z: -7.0, radius: 2.15, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
   infirmary: { x: -14.2, z: 12.2, radius: 2.15, hitHeight: 2.5, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
   graveyard: { x: 14.2, z: 12.0, radius: 2.15, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
+  stable: { x: 15.0, z: 2.4, radius: 2.2, hitHeight: 2.6, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
   barricade: { x: 0.0, z: 17.6, radius: 2.5, hitHeight: 2.9, labelOffsetY: 0.3, labelOffsetZ: 1.75 }
 };
 
@@ -1825,6 +1831,137 @@ function buildClubman(mats: SharedMaterials): {
   };
 }
 
+/**
+ * Der Stall: offener Unterstand mit Koppel, Stallmeister davor. Jede Stufe bringt etwas Sichtbares dazu:
+ * 2 Übungspfahl, 3 Werkbank, 4 Schleifstein, 5 goldenes Banner. Die Dorfwache steht in der Koppel.
+ */
+function buildStable(mats: SharedMaterials): {
+  group: THREE.Group;
+  update: (t: number, dt: number, snap: BuildingSnapshot | undefined, g: VillageSnapshot) => void;
+} {
+  const group = new THREE.Group();
+  addTerracePad(group, 4.9, 4.1, mats, true);
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = group) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+
+  // Unterstand hinten: Rückwand, Trennwände, Strohdach
+  add(new THREE.BoxGeometry(4.1, 1.25, 0.12), mats.wood, 0, 0.8, -1.62);
+  for (const x of [-2.0, -0.68, 0.68, 2.0]) {
+    add(new THREE.BoxGeometry(0.1, 0.95, 1.1), mats.wood, x, 0.64, -1.08);
+    add(new THREE.CylinderGeometry(0.075, 0.09, 1.55, 6), mats.woodDark, x, 0.92, -0.5);
+  }
+  const roof = add(new THREE.BoxGeometry(4.6, 0.16, 1.75), mats.thatch, 0, 1.78, -1.05);
+  roof.rotation.x = 0.2;
+  add(new THREE.CylinderGeometry(0.08, 0.08, 4.7, 6), mats.woodDark, 0, 2.02, -1.86).rotation.z = Math.PI / 2;
+  // Tierschädel über dem Eingang
+  add(new THREE.ConeGeometry(0.16, 0.4, 5), mats.bone, 0, 1.6, -0.14).rotation.x = Math.PI * 0.8;
+  for (const x of [-1, 1]) add(new THREE.ConeGeometry(0.045, 0.42, 5), mats.bone, x * 0.2, 1.78, -0.16).rotation.z = -x * 0.9;
+  // Stroh in den Boxen
+  for (const x of [-1.34, 0, 1.34]) add(new THREE.CylinderGeometry(0.48, 0.55, 0.12, 9), mats.thatch, x, 0.23, -1.05);
+
+  // Koppelzaun vorn, in der Mitte offen
+  const rail = (x1: number, z1: number, x2: number, z2: number) => {
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    for (const y of [0.42, 0.72]) {
+      const r = add(new THREE.CylinderGeometry(0.04, 0.045, len, 5), mats.wood, (x1 + x2) / 2, y, (z1 + z2) / 2);
+      r.rotation.set(Math.PI / 2, 0, -Math.atan2(x2 - x1, z2 - z1));
+    }
+    for (const u of [0, 0.5, 1]) add(new THREE.CylinderGeometry(0.06, 0.075, 0.95, 5), mats.woodDark, x1 + (x2 - x1) * u, 0.58, z1 + (z2 - z1) * u);
+  };
+  rail(-2.2, -0.5, -2.2, 1.8);
+  rail(2.2, -0.5, 2.2, 1.8);
+  rail(-2.2, 1.8, -0.75, 1.8);
+  rail(0.75, 1.8, 2.2, 1.8);
+
+  // Futtertrog und Heuballen
+  add(new THREE.BoxGeometry(0.95, 0.28, 0.4), mats.woodDark, -1.6, 0.32, 0.1);
+  add(new THREE.BoxGeometry(0.8, 0.1, 0.28), mats.amberGlow, -1.6, 0.45, 0.1).castShadow = false;
+  add(new THREE.CylinderGeometry(0.32, 0.32, 0.6, 9), mats.thatch, 1.78, 0.48, 0.0).rotation.z = Math.PI / 2;
+
+  // Stallmeister mit Stab
+  const keeper = new THREE.Group();
+  keeper.position.set(-1.35, 0.16, 1.15);
+  keeper.rotation.y = 0.35;
+  add(new THREE.ConeGeometry(0.27, 0.82, 7), mats.tunicA, 0, 0.42, 0, keeper);
+  add(new THREE.SphereGeometry(0.17, 8, 7), mats.skin, 0, 0.95, 0, keeper);
+  add(new THREE.SphereGeometry(0.19, 8, 7), mats.hide, 0, 1.02, -0.05, keeper);
+  add(new THREE.CylinderGeometry(0.028, 0.034, 1.4, 5), mats.woodDark, 0.32, 0.7, 0.08, keeper);
+  add(new THREE.OctahedronGeometry(0.09, 0), mats.amberGlow, 0.32, 1.45, 0.08, keeper);
+  group.add(keeper);
+
+  // Sichtbare Ausbauten je Stufe
+  const extras: THREE.Group[] = [];
+  const extra = (level: number, build: (g: THREE.Group) => void) => {
+    const g = new THREE.Group();
+    build(g);
+    g.visible = false;
+    group.add(g);
+    extras[level] = g;
+  };
+  extra(2, (g) => {
+    add(new THREE.CylinderGeometry(0.1, 0.12, 1.15, 7), mats.woodDark, 1.75, 0.72, 0.95, g);
+    add(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 8), mats.hide, 1.75, 0.95, 0.95, g);
+  });
+  extra(3, (g) => {
+    add(new THREE.BoxGeometry(0.85, 0.09, 0.46), mats.wood, -2.75, 0.62, 0.4, g);
+    for (const z of [0.24, 0.56]) add(new THREE.BoxGeometry(0.7, 0.5, 0.07), mats.woodDark, -2.75, 0.34, z, g);
+    add(new THREE.TorusGeometry(0.14, 0.035, 5, 12), mats.bronze, -2.85, 0.7, 0.4, g).rotation.x = Math.PI / 2;
+    add(new THREE.BoxGeometry(0.2, 0.06, 0.24), mats.hide, -2.5, 0.69, 0.4, g);
+  });
+  extra(4, (g) => {
+    add(new THREE.CylinderGeometry(0.32, 0.32, 0.12, 14), mats.stoneLight, 2.75, 0.62, 0.5, g).rotation.x = Math.PI / 2;
+    for (const z of [0.38, 0.62]) add(new THREE.BoxGeometry(0.09, 0.62, 0.05), mats.woodDark, 2.75, 0.36, z, g);
+  });
+  extra(5, (g) => {
+    for (const x of [-1, 1]) {
+      add(new THREE.CylinderGeometry(0.045, 0.055, 2.3, 6), mats.woodDark, x * 0.85, 1.2, 1.85, g);
+      add(new THREE.BoxGeometry(0.42, 0.75, 0.03), mats.awningGold, x * 1.08, 1.85, 1.85, g);
+      add(new THREE.OctahedronGeometry(0.11, 0), mats.bronze, x * 0.85, 2.42, 1.85, g);
+    }
+  });
+
+  // Dorfwache: wird erst geladen, wenn der Schnappschuss sie nennt
+  const spot = new THREE.Group();
+  spot.position.set(0.35, 0.16, 0.75);
+  spot.rotation.y = 0.25;
+  group.add(spot);
+  let shown = '';
+  let figure: CompanionFigure | null = null;
+  const showGuard = (guard: VillageSnapshot['guard']) => {
+    const key = guard ? `${guard.id}/${guard.skin}` : '';
+    if (key === shown) return;
+    shown = key;
+    if (figure) {
+      spot.remove(figure.group);
+      figure.dispose();
+      figure = null;
+    }
+    if (!guard) return;
+    void createCompanionFigure(guard.id, guard.skin).then((f) => {
+      if (!f) return;
+      if (shown !== key) return f.dispose();
+      figure = f;
+      spot.add(f.group);
+    });
+  };
+
+  return {
+    group,
+    update: (t, dt, snap, g) => {
+      const level = snap?.level ?? 0;
+      for (let lv = 2; lv <= 5; lv++) extras[lv].visible = level >= lv;
+      keeper.rotation.y = 0.35 + Math.sin(t * 0.4) * 0.25;
+      showGuard(g.guard);
+      figure?.update(t, dt);
+    }
+  };
+}
+
 function buildDinorider(mats: SharedMaterials): {
   group: THREE.Group;
   update: (t: number, dt: number, snap: BuildingSnapshot | undefined, g: VillageSnapshot) => void;
@@ -3246,6 +3383,7 @@ class Village3DController implements Village3DAPI {
       graveyard: () => buildGraveyard(mats),
       marketplace: () => buildMarketplace(mats),
       warehouse: () => buildWarehouse(mats),
+      stable: () => buildStable(mats),
       barricade: () => buildBarricade(mats)
     };
 

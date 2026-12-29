@@ -3,7 +3,9 @@
  * Countdowns rechnet jeder Browser aus den Zeitstempeln der Rally. Die Rückkehr bucht der Server von allein.
  */
 
+import { companionFields } from '../game/companionStore';
 import { gameNow } from '../game/gameClock';
+import { isFortress } from '../shared/rallyPower';
 import { clampInt, sanitizeId, sanitizeTribeName } from './firebaseClient';
 
 type Unsubscribe = () => void;
@@ -68,6 +70,9 @@ function parseTarget(raw: Record<string, unknown> | null | undefined): RallyTarg
     },
   };
 }
+
+/** Begleiter aus der Auswahl; der Server prüft ihn und schreibt ihn als `companion` in die Rallye. */
+const rallyCompanion = (target: RallyTargetDTO) => (isFortress(target) ? {} : companionFields('rally'));
 
 function parseParticipant(raw: Record<string, unknown>): RallyParticipantDTO {
   const troops = sanitizeRallyTroops(raw.troops as Partial<RallyTroopsDTO> | undefined);
@@ -400,6 +405,7 @@ export async function startAllianceRally(input: StartRallyInput): Promise<RallyA
     name: sanitizeTribeName(input.leaderName),
     heroIds: input.heroIds,
     heroNames: input.heroNames,
+    ...rallyCompanion(input.target),
     troops: cleanTroops,
     totalTroops,
     power: Math.max(1, Math.round(input.power || computeRallyTroopPower(cleanTroops))),
@@ -480,6 +486,7 @@ export async function joinAllianceRally(input: JoinRallyInput): Promise<RallyAct
     name: sanitizeTribeName(input.playerName),
     heroIds: input.heroIds,
     heroNames: input.heroNames,
+    ...rallyCompanion(input.rally.target),
     troops: cleanTroops,
     totalTroops: joinCount,
     power: Math.max(1, Math.round(input.power || computeRallyTroopPower(cleanTroops))),
