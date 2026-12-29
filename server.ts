@@ -208,6 +208,9 @@ import { isSettlementRallyTarget, SETTLEMENT_RALLY_BLOCKED } from './src/shared/
 import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
 import { createClientReportSink, sanitizeClientReport } from './src/server/clientReports';
+import { createPanelApi, PANEL_API_DEFAULT_PORT, panelApiToken } from './src/server/panelApi.ts';
+import { loadPatchNotes } from './src/server/patchnotes.ts';
+import { buildCalendar } from './src/shared/eventCalendar.ts';
 import { hourlyProduction } from './src/server/economyShadow.ts';
 import { sanitizeAvatar } from './src/shared/avatarRules.ts';
 import { chatAvatars, chatVipLevels } from './src/server/chatAuthors.ts';
@@ -5897,6 +5900,44 @@ export class ErrorOverlay extends HTMLElement {}
     }
   } else {
     console.log('[AdminAPI] Aus (ADMIN_API_TOKEN nicht gesetzt).');
+  }
+
+  // Lesezugang für die Verwaltungs-Webseite (panel/): eigener Port, eigener Schlüssel, nur auf 127.0.0.1
+  try {
+    const panelToken = panelApiToken(process.env, isProd, path.join(WORLD.dataDir, '.panel-key'));
+    if (!panelToken) {
+      console.log('[PanelAPI] Off (PANEL_API_TOKEN is not set).');
+    } else {
+      const version = loadPatchNotes('patchnotes').at(-1)?.version ?? '';
+      const panelServer = http.createServer(createPanelApi(panelToken, {
+        world: { id: WORLD.id, name: WORLD.name },
+        dataDir: WORLD.dataDir,
+        online: () => [...wss.clients].filter((c) => c.readyState === WebSocket.OPEN).length,
+        villages: () => worldStore.settlements.size,
+        alliances: () => worldStore.alliances.size,
+        lastSeen: () => Array.from(worldStore.playerSaves.values(), (s) => s.updatedAt),
+        phase: currentPhase,
+        startedAt: () => worldStore.bossWorld.startedAt,
+        events: (nowMs) =>
+          buildCalendar({
+            nowMs,
+            volcano: worldStore.volcanoState,
+            nextBossUnlockAt: bossPayload(nowMs).nextUnlockAt,
+            nextMarketResetAt: null,
+            fireRain: worldStore.fireRainWindow(nowMs),
+            caves: worldStore.cavesDTO(nowMs),
+            worldBoss: worldBoss.window(nowMs),
+            dodo: null,
+          }).map((e) => ({ id: e.id, title: e.title, live: e.status === 'live', at: e.at })),
+        version: () => version,
+        playerName: (uid) => worldStore.settlements.get(uid)?.tribeName,
+      }));
+      const panelPort = Number(process.env.PANEL_API_PORT || PANEL_API_DEFAULT_PORT);
+      panelServer.on('error', (err) => console.error('[PanelAPI] Error:', (err as Error).message));
+      panelServer.listen(panelPort, '127.0.0.1', () => console.log(`[PanelAPI] Listening on http://127.0.0.1:${panelPort}`));
+    }
+  } catch (err) {
+    console.error('[PanelAPI] Not started:', (err as Error).message);
   }
 }
 

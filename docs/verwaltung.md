@@ -1,0 +1,46 @@
+# Verwaltungs-Webseite (Stand 29.12.2026)
+
+Eigene Webseite für den Betreiber, getrennt vom Spiel (Masterplan, Abschnitt 17). **Etappe 1 ist fertig: anmelden und ansehen.**
+Spieler sperren, Geschenke, Events steuern und Zurücksetzen gibt es noch nicht. Live ist sie noch nicht eingerichtet.
+
+## Lokal starten (Windows)
+
+1. Spiel starten: `npm run dev` (Fenster offen lassen).
+2. In einem zweiten Fenster: `npm run panel`. Dort steht beim ersten Mal ein **Einrichtungscode**.
+3. `http://localhost:3010` öffnen, Einrichtungscode eingeben, den Schlüssel in eine Code-App am Handy eintragen (zum Beispiel Google Authenticator), Name und Passwort festlegen.
+
+**Passwort oder Handy verloren:** Verwaltung beenden, `data/panel/konten.json` löschen, neu starten. Dann gibt es einen neuen Einrichtungscode.
+
+## Seiten
+
+| Seite | Inhalt |
+|---|---|
+| Übersicht | je Welt: läuft sie, verbundene Geräte, aktive Spieler, Sicherung, Abstürze, nächste Events |
+| Meldungen | Abstürze und lange Verbindungsabbrüche der Geräte (`client-reports.log`), höchstens 50 je Welt |
+| Protokoll | die letzten 100 Anmeldungen und Aktionen |
+
+„Verbundene Geräte“ zählt offene Verbindungen. Wer zwei Fenster offen hat, zählt zweimal.
+
+## Aufbau
+
+- `panel/`: eigener Prozess mit Anmeldung (`auth.ts`), Webserver (`server.ts`) und Oberfläche (`public/`). Lauscht nur auf `127.0.0.1`.
+- `src/server/panelApi.ts`: Lesezugang jeder Welt, eigener Port, nur `127.0.0.1`, nur mit Schlüssel. Der Bot-Schlüssel `ADMIN_API_TOKEN` gilt dort nicht.
+- Daten in `data/panel/` (nicht in Git): `konten.json` (Passwort nur als Prüfwert, aber der Schlüssel der Code-App im Klartext, deshalb nie weitergeben) und `protokoll.log`.
+
+## Schutz
+
+- Passwort (mindestens 12 Zeichen) und Handy-Code, jeder Code gilt nur einmal.
+- Nach 5 Fehlversuchen 15 Minuten Pause für diese Adresse, dazu höchstens 20 Versuche je Minute insgesamt.
+- Abmeldung nach 30 Minuten ohne Bedienung, spätestens nach 12 Stunden und bei jedem Neustart der Verwaltung.
+
+## Einstellungen
+
+| Name | Wofür | Standard |
+|---|---|---|
+| `PANEL_API_TOKEN` | Schlüssel zwischen Welten und Verwaltung, mindestens 32 Zeichen. Live Pflicht, überall gleich. Fehlt er live, bleibt der Lesezugang aus | lokal automatisch in `data/.panel-key` |
+| `PANEL_API_PORT` | Port des Lesezugangs einer Welt (Welt 2 braucht einen anderen, zum Beispiel 3012) | 3011 |
+| `PANEL_WORLDS` | Welten der Verwaltung, zum Beispiel `Caldera 1=http://127.0.0.1:3011,Caldera 2=http://127.0.0.1:3012` | lokale Welt |
+| `PANEL_PORT` | Port der Webseite | 3010 |
+| `PANEL_DATA_DIR` | Ordner für Konto und Protokoll | `data/panel` |
+| `TRUST_PROXY` | 1, wenn Caddy davor steht | 0 |
+| `NODE_ENV` | `production` im Livebetrieb (Anmeldung nur über https) | leer |

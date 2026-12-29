@@ -1,0 +1,199 @@
+/**
+ * Verwaltungs-Webseite von Ashvale Tribes: eigener Prozess, getrennt vom Spiel. Etappe 1: Anmeldung und Übersicht.
+ * Der Browser spricht nur mit diesem Server; die Welten fragt er selbst über ihre interne Schnittstelle (src/server/panelApi.ts).
+ */
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import { getClientIp } from '../src/server/requestGuards.ts';
+import type { PanelOverviewDTO } from '../src/shared/panelTypes.ts';
+import { AccountStore, addressKey, base32, LoginGuard, matchTotp, PASSWORD_MIN, SESSION_MAX_MS, Sessions } from './auth.ts';
+
+export interface PanelLogEntry { at: number; who: string; action: string; ip: string }
+
+/** Protokoll aller Verwaltungs-Aktionen, eine Zeile je Eintrag; bei voller Datei bleibt eine ältere als .1 liegen. */
+export class PanelLog {
+  private readonly file: string;
+  constructor(dir: string, private readonly maxBytes = 2_000_000) {
+    fs.mkdirSync(dir, { recursive: true });
+    this.file = path.join(dir, 'protokoll.log');
+  }
+  add(entry: PanelLogEntry): void {
+    if (fs.existsSync(this.file) && fs.statSync(this.file).size >= this.maxBytes) fs.renameSync(this.file, `${this.file}.1`);
+    fs.appendFileSync(this.file, `${JSON.stringify(entry)}\n`, { mode: 0o600 });
+  }
+  latest(count: number): PanelLogEntry[] {
+    const lines = [`${this.file}.1`, this.file].flatMap((f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n') : []));
+    return lines.filter(Boolean).slice(-count).reverse().flatMap((l) => {
+      try { return [JSON.parse(l) as PanelLogEntry]; } catch { return []; }
+    });
+  }
+}
+
+export type WorldResult = { ok: true; overview: PanelOverviewDTO } | { ok: false; name: string };
+
+export async function fetchWorld(world: { name: string; url: string }, token: string): Promise<WorldResult> {
+  try {
+    const r = await fetch(`${world.url}/panel/v1/overview`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(4000) });
+    const body = (await r.json()) as { ok?: boolean; overview?: PanelOverviewDTO };
+    if (r.ok && body.ok && body.overview) return { ok: true, overview: body.overview };
+    console.warn(`[Panel] ${world.name}: Antwort ${r.status}`);
+  } catch (err) {
+    console.warn(`[Panel] ${world.name}: ${(err as Error).message}`);
+  }
+  return { ok: false, name: world.name };
+}
+
+/** `Caldera 1=http://127.0.0.1:3011,Caldera 2=http://127.0.0.1:3012`. Nur Adressen auf dem eigenen Rechner. */
+export function parsePanelWorlds(raw: string): { name: string; url: string }[] {
+  const worlds = raw.split(',').map((s) => s.trim()).filter(Boolean).map((part) => {
+    const at = part.indexOf('=');
+    const name = part.slice(0, at).trim();
+    const url = part.slice(at + 1).trim();
+    if (at < 1 || !/^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(url)) throw new Error(`PANEL_WORLDS ist ungültig: ${part}`);
+    return { name, url };
+  });
+  if (!worlds.length) throw new Error('PANEL_WORLDS ist leer.');
+  return worlds;
+}
+
+export interface PanelDeps {
+  dir: string;
+  /** Livebetrieb mit https: Cookie nur verschlüsselt. */
+  secure: boolean;
+  trustProxyHops: number;
+  worlds: () => Promise<WorldResult[]>;
+  now?: () => number;
+}
+
+const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
+const str = (v: unknown, max: number): string => (typeof v === 'string' && v.length <= max ? v : '');
+
+export function createPanel(deps: PanelDeps): { app: express.Express; setupCode: string | null } {
+  const now = deps.now ?? Date.now;
+  const accounts = new AccountStore(deps.dir);
+  const log = new PanelLog(deps.dir);
+  const sessions = new Sessions();
+  const guard = new LoginGuard();
+  const cookieName = deps.secure ? '__Host-ashvale-verwaltung' : 'ashvale-verwaltung';
+  // Solange es kein Konto gibt: Nur wer das Serverfenster sieht, kennt den Einrichtungscode.
+  let setupCode = accounts.empty ? crypto.randomBytes(8).toString('hex') : null;
+  const setupSecret = base32(crypto.randomBytes(20));
+
+  const cookieOf = (req: Request): string =>
+    (req.headers.cookie ?? '').split(';').map((c) => c.trim()).find((c) => c.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1) ?? '';
+  const setCookie = (res: Response, value: string, maxAgeMs: number) =>
+    res.setHeader('Set-Cookie', `${cookieName}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${Math.floor(maxAgeMs / 1000)}${deps.secure ? '; Secure' : ''}`);
+  const ipOf = (req: Request) => getClientIp(req, deps.trustProxyHops);
+  const fail = (res: Response, status: number, error: string) => void res.status(status).json({ ok: false, error });
+  const guarded = (fn: (req: Request, res: Response) => Promise<void>) => (req: Request, res: Response, next: NextFunction) => void fn(req, res).catch(next);
+  /** Bremse; true = Anfrage ist schon beantwortet. */
+  const blocked = (req: Request, res: Response): boolean => {
+    const wait = guard.attempt(addressKey(ipOf(req)), now());
+    if (!wait) return false;
+    fail(res, 429, `Zu viele Versuche. Bitte in ${Math.ceil(wait / 60_000)} Min. noch einmal.`);
+    return true;
+  };
+  const setupCodeFits = (given: unknown): boolean =>
+    setupCode !== null && crypto.timingSafeEqual(crypto.createHash('sha256').update(str(given, 100).trim()).digest(), crypto.createHash('sha256').update(setupCode).digest());
+  const signIn = (req: Request, res: Response, name: string, action: string) => {
+    guard.success(addressKey(ipOf(req)));
+    sessions.end(cookieOf(req));
+    log.add({ at: now(), who: name, action, ip: ipOf(req) });
+    setCookie(res, sessions.create(name, now()), SESSION_MAX_MS);
+    res.json({ ok: true, name });
+  };
+
+  const app = express();
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.setHeader('Cache-Control', 'no-store');
+    if (deps.secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+    next();
+  });
+
+  // Schreibende Anfragen nur von der eigenen Seite
+  app.use('/api', (req, res, next) => {
+    if (req.method === 'GET') return next();
+    let host = '';
+    try { host = new URL(String(req.headers.origin)).host; } catch { /* fehlt oder ungültig */ }
+    if (host !== req.headers.host || !req.is('application/json')) return fail(res, 403, 'Nicht erlaubt.');
+    next();
+  });
+  app.use('/api', express.json({ limit: '10kb' }));
+
+  app.get('/api/state', (req, res) => {
+    res.json({ ok: true, setup: accounts.empty, name: sessions.get(cookieOf(req), now(), false) });
+  });
+
+  app.post('/api/setup/start', (req, res) => {
+    if (!accounts.empty) return fail(res, 409, 'Die Verwaltung ist schon eingerichtet.');
+    if (blocked(req, res)) return;
+    if (!setupCodeFits(req.body?.setupCode)) return fail(res, 403, 'Der Einrichtungscode stimmt nicht. Er steht im Fenster, in dem die Verwaltung läuft.');
+    guard.success(addressKey(ipOf(req)));
+    res.json({ ok: true, secret: setupSecret });
+  });
+
+  app.post('/api/setup', guarded(async (req, res) => {
+    if (!accounts.empty) return fail(res, 409, 'Die Verwaltung ist schon eingerichtet.');
+    if (blocked(req, res)) return;
+    if (!setupCodeFits(req.body?.setupCode)) return fail(res, 403, 'Der Einrichtungscode stimmt nicht.');
+    const name = str(req.body?.name, 100).trim();
+    const password = str(req.body?.password, 200);
+    if (!/^[\p{L}\p{N} _.-]{2,24}$/u.test(name)) return fail(res, 400, 'Der Name braucht 2 bis 24 Buchstaben oder Ziffern.');
+    if (password.length < PASSWORD_MIN) return fail(res, 400, `Das Passwort braucht mindestens ${PASSWORD_MIN} Zeichen.`);
+    const counter = matchTotp(setupSecret, str(req.body?.code, 6), now());
+    if (counter === null) return fail(res, 400, 'Der Code aus der App stimmt nicht. Prüfe, ob die Uhr am Handy richtig geht.');
+    if (!(await accounts.createOwner(name, password, setupSecret, counter, now()))) return fail(res, 409, 'Die Verwaltung ist schon eingerichtet.');
+    setupCode = null;
+    signIn(req, res, name, 'Verwaltung eingerichtet');
+  }));
+
+  app.post('/api/login', guarded(async (req, res) => {
+    if (accounts.empty) return fail(res, 409, 'Die Verwaltung ist noch nicht eingerichtet.');
+    if (blocked(req, res)) return;
+    const name = await accounts.verify(str(req.body?.name, 100).trim(), str(req.body?.password, 200), str(req.body?.code, 6), now());
+    if (!name) {
+      log.add({ at: now(), who: '', action: 'Anmeldung fehlgeschlagen', ip: ipOf(req) });
+      return fail(res, 401, 'Name, Passwort oder Code stimmt nicht. Jeder Code gilt nur einmal.');
+    }
+    signIn(req, res, name, 'Angemeldet');
+  }));
+
+  // Ab hier nur mit Anmeldung. `x-auto` = automatische Aktualisierung, sie verlängert die Anmeldung nicht.
+  app.use('/api', (req, res, next) => {
+    const name = sessions.get(cookieOf(req), now(), req.headers['x-auto'] !== '1');
+    if (!name) return fail(res, 401, 'Bitte melde dich an.');
+    res.locals.name = name;
+    next();
+  });
+  app.post('/api/logout', (req, res) => {
+    sessions.end(cookieOf(req));
+    log.add({ at: now(), who: res.locals.name, action: 'Abgemeldet', ip: ipOf(req) });
+    setCookie(res, '', 0);
+    res.json({ ok: true });
+  });
+  app.get('/api/overview', guarded(async (_req, res) => {
+    res.json({ ok: true, worlds: await deps.worlds() });
+  }));
+  app.get('/api/log', (_req, res) => {
+    res.json({ ok: true, entries: log.latest(100) });
+  });
+  app.use('/api', (_req, res) => fail(res, 404, 'Gibt es nicht.'));
+
+  app.use(express.static(PUBLIC_DIR, { cacheControl: false, dotfiles: 'ignore' }));
+  app.use((_req, res) => void res.status(404).type('text').send('Seite nicht gefunden.'));
+  app.use((err: { status?: number; message?: string }, _req: Request, res: Response, _next: NextFunction) => {
+    const status = err.status && err.status < 500 ? err.status : 500;
+    if (status === 500) console.error('[Panel]', err.message);
+    fail(res, status, status === 500 ? 'Da ging etwas schief. Der Fehler steht im Serverfenster.' : 'Ungültige Anfrage.');
+  });
+  return { app, setupCode };
+}

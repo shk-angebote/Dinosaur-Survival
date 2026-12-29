@@ -1,0 +1,28 @@
+/** Start der Verwaltungs-Webseite: `npm run panel`. Anleitung: docs/verwaltung.md */
+import http from 'node:http';
+import path from 'node:path';
+import { MIN_PANEL_TOKEN_LENGTH, PANEL_API_DEFAULT_PORT, panelApiToken } from '../src/server/panelApi.ts';
+import { parseTrustProxyHops } from '../src/server/requestGuards.ts';
+import { createPanel, fetchWorld, parsePanelWorlds } from './server.ts';
+
+const isProd = process.env.NODE_ENV === 'production';
+const port = Number(process.env.PANEL_PORT || 3010);
+const worlds = parsePanelWorlds(process.env.PANEL_WORLDS || `Lokale Welt=http://127.0.0.1:${PANEL_API_DEFAULT_PORT}`);
+const token = panelApiToken(process.env, isProd, path.resolve('data', '.panel-key'));
+if (token.length < MIN_PANEL_TOKEN_LENGTH) throw new Error(`PANEL_API_TOKEN fehlt oder ist kürzer als ${MIN_PANEL_TOKEN_LENGTH} Zeichen.`);
+
+const { app, setupCode } = createPanel({
+  dir: path.resolve(process.env.PANEL_DATA_DIR || path.join('data', 'panel')),
+  secure: isProd,
+  trustProxyHops: parseTrustProxyHops(process.env.TRUST_PROXY),
+  worlds: () => Promise.all(worlds.map((w) => fetchWorld(w, token))),
+});
+const server = http.createServer(app);
+server.on('error', (err) => {
+  console.error('[Panel] Nicht gestartet:', err.message);
+  process.exit(1);
+});
+server.listen(port, '127.0.0.1', () => {
+  console.log(`[Panel] Verwaltung läuft auf http://localhost:${port}`);
+  if (setupCode) console.log(`[Panel] Noch kein Konto. Einrichtungscode: ${setupCode}`);
+});
