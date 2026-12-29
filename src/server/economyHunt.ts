@@ -16,7 +16,7 @@ import {
   DINO_HUNT_STAMINA_COST, MAX_HUNT_MARCHES, STAMINA_HARD_CAP, STAMINA_START, regenStamina, resolveHunt,
 } from '../shared/huntRules.ts';
 import { squadLossFactor } from './economyCombat.ts';
-import { companionLossFactor, huntSupply } from '../shared/companionRules.ts';
+import { boostSupply, companionLossFactor, huntSupply } from '../shared/companionRules.ts';
 import { addItems, spendSkill, stableSupply } from './economyCompanions.ts';
 import { cleanCompanion, cleanCounts, cleanGathers, isMarching, marchCount, prepareHuntSquad, type Reservation } from './economyGather.ts';
 import { cleanCaveState } from './economyCaves.ts';
@@ -129,7 +129,7 @@ export function startHunt(
     (resource) => dinoLoot + (companion?.bonus.loot ?? 0) / 100 + skillResourceBonus(heroIds, ledger.heroes, 'loot', resource));
   w.stamina -= DINO_HUNT_STAMINA_COST;
   spendSkill(ledger, companion, nowMs);
-  if (out.victory) addItems(out.items, stableSupply(ledger, huntSupply(level) as Record<string, number>));
+  if (out.victory) addItems(out.items, stableSupply(ledger, boostSupply(huntSupply(level), companion?.bonus.loot, rand) as Record<string, number>));
   const job: HuntJobDTO = {
     id: marchId, dinoId, speciesId: species.id, dinoLevel: level,
     heroIds, troops: squad.troops, ...(companion ? { companion } : {}),

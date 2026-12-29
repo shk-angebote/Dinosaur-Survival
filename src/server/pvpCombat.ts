@@ -33,13 +33,13 @@ export function pvpForce(ledger: EconomyLedgerDTO, troops: Troops, heroIds: stri
 }
 
 /** Wer zu Hause ist, verteidigt: freie Truppen, die 3 besten freien Helden und die Dorfwache aus dem Stall, auch bei abwesendem Spieler. */
-export function pvpDefender(ledger: EconomyLedgerDTO, reserved: Reservation, nowMs = Date.now()): PvpForce {
+export function pvpDefender(ledger: EconomyLedgerDTO, reserved: Reservation, nowMs = Date.now(), guardSkill = true): PvpForce {
   const home = homeTroops(ledger);
   const gone = awayTroops(ledger, reserved);
   const troops: Troops = { slinger: 0, clubman: 0, dinorider: 0 };
   // awayTroops zählt auch vorgemerkte Verluste, die der Browser noch nicht abgeholt hat
   for (const t of TROOP_TYPES) troops[t] = Math.max(0, home[t] - gone[t]);
-  return pvpForce(ledger, troops, bestSquadHeroIds(ledger.heroes ?? {}, ledger.gear, awayHeroes(ledger, reserved)), 'defense', guardCompanion(ledger, nowMs));
+  return pvpForce(ledger, troops, bestSquadHeroIds(ledger.heroes ?? {}, ledger.gear, awayHeroes(ledger, reserved)), 'defense', guardCompanion(ledger, nowMs, guardSkill));
 }
 
 export interface PvpResult {

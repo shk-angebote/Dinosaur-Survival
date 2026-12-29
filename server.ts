@@ -1214,6 +1214,7 @@ async function startServer() {
         'gear_reforge',
         'companion_ration',
         'companion_parcel',
+        'companion_exchange',
         'companion_recruit',
         'companion_unlock',
         'companion_train',

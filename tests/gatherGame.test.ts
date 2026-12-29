@@ -7,6 +7,7 @@ import { executeEconomyCommand } from '../src/server/economyCommands.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import { resolveNodeArrivals } from '../src/server/nodeArrivals.ts';
 import { sanitizeNodeWorld } from '../src/server/nodeWorld.ts';
+import { companionBonus, sanitizeCompanions } from '../src/shared/companionRules.ts';
 import type { EconomyLedgerDTO, GatherJobDTO } from '../src/shared/apiTypes.ts';
 import { isFireChunkId } from '../src/shared/fireRain.ts';
 import { gatherYieldBonus } from '../src/shared/gatherRules.ts';
@@ -196,7 +197,9 @@ test('Nicht zurückgerufen: Der Trupp kommt an, sammelt alles und läuft von der
   assert.deepEqual([p.state.worldMarches, p.state.resources.stone, p.sent], [[], 1340, ['gather_start', 'gather_collect']]);
 });
 
-test('Fenster der Sammelstelle: Der angezeigte Zuschlag ist genau der, den der Server gutschreibt', () => {
+test('Fenster der Sammelstelle: Der angezeigte Zuschlag ist genau der, den der Server gutschreibt, auch mit Begleiter', () => {
+  const companions = sanitizeCompanions({ pets: { boar: { unlocked: true, level: 30, stars: 5 } } });
+  const boar = companionBonus('boar', companions.pets.boar);
   const heroes = { krag: { unlocked: true, level: 1, stars: 1, skills: { pvp: [1, 1, 1], pve: [1, 1, 1] } }, zara: { unlocked: true, level: 1, stars: 1 } };
   const tiers = { slinger: { 1: 60, 7: 40 }, clubman: {}, dinorider: {} };
   const info = { id: NODE, name: 'Steinbruch', resource: 'stone', level: 7, capacity: 340, xPct: 40, yPct: 40, workersNeeded: 3 };
@@ -206,11 +209,12 @@ test('Fenster der Sammelstelle: Der angezeigte Zuschlag ist genau der, den der S
     getWorldNodeInfo: () => info, getWorldNodeState: () => ({ remaining: 340 }), getNodePos: () => ({ coordX: 480, coordY: 480 }), getActiveMarchForNode: () => null,
     getEnemyNodeOccupant: () => null, TROOP_TIER_MAP: {}, TROOP_TIER_DEFS: [{}], ensureTroopTiers: () => tiers, getMaxUnlockedTroopTier: () => 1,
     getAvailableTroopCount: (tk: string) => free[tk], getDeployedHeroIds: () => new Set(), getHeroPower: () => 1, getWorldMarchTravelSec: () => 60, getWorldGatherDurationSec: () => 100,
-    computeGatherSquadPower: () => ({ total: 1 }), WORLD_GRID_COLS: 1200, WORLD_GRID_ROWS: 1200,
+    computeGatherSquadPower: () => ({ total: 1 }), WORLD_GRID_COLS: 1200, WORLD_GRID_ROWS: 1200, currentBonus: () => boar,
   };
   const summary = new Function(...Object.keys(env), `${fn('getGatherYieldBonus')}${fn('getWorldNodeUnitAndResourceSummary')} return getWorldNodeUnitAndResourceSummary('${NODE}');`)(...Object.values(env));
-  // 40 von 100 Schleuderern passen zur Stufe 7: 0,4 × 29 %, dazu 12 % von Krag
-  assert.deepEqual([summary.expectedYield, summary.yieldBonusPct, summary.bonusYield], [340, 24, Math.round(340 * (0.4 * 0.29 + 0.12))]);
+  // 40 von 100 Schleuderern passen zur Stufe 7: 0,4 × 29 %, dazu 12 % von Krag und das Wildschwein
+  const bonus = 0.4 * 0.29 + 0.12 + boar.gather! / 100;
+  assert.deepEqual([summary.expectedYield, summary.yieldBonusPct, summary.bonusYield], [340, Math.round(bonus * 100), Math.round(340 * bonus)]);
 
   const nodes = sanitizeNodeWorld(undefined);
   const r: any = reconcileEconomy(undefined, {
@@ -218,7 +222,8 @@ test('Fenster der Sammelstelle: Der angezeigte Zuschlag ist genau der, den der S
     buildings: { bonfire: { level: 5, workers: 0 } }, economyInputs: structuredClone(NEUTRAL_INPUTS), sapphires: 0, inventory: {}, vipPoints: 0,
     heroes, troopTiers: tiers, stamina: 100, staminaRegenAt: T0, marketClaimAt: 0,
   } as never, [], UID, T0, { authoritative: true });
-  const command = { type: 'gather_start', expeditionId: 'g1', targetId: NODE, huntTroops: free, itemIds: ['krag', 'zara'], travelSec: 60 };
+  const command = { type: 'gather_start', expeditionId: 'g1', targetId: NODE, huntTroops: free, itemIds: ['krag', 'zara'], travelSec: 60, companionId: 'boar' };
+  r.ledger.companions = companions;
   const started = executeEconomyCommand(r.ledger, UID, command as never, {}, T0, sanitizeDinoWorld(undefined, T0), nodes);
   resolveNodeArrivals(nodes, T0 + 60 * SEC, [], () => 0.5, { get: () => started.ledger, put: () => {} });
   assert.equal(started.ledger.world!.gathers![0].amount, summary.expectedYield + summary.bonusYield);

@@ -35,7 +35,7 @@ export const SKILL_NAMES: Readonly<Record<CompanionId, string>> = {
   boar: 'Spürnase', wolf: 'Rudelführer', raptor: 'Schneller Jäger', bear: 'Unerschütterlicher Wächter', mammoth: 'Koloss', sabertooth: 'Tödlicher Jäger'
 };
 export const STAT_NAMES: Readonly<Record<CompanionStat, string>> = {
-  attack: 'Angriff', lethality: 'Letalität', defense: 'Verteidigung', health: 'Gesundheit', capacity: 'Marschgröße', march: 'Marschtempo', gather: 'Sammeltempo', loot: 'Jagdbeute'
+  attack: 'Angriff', lethality: 'Letalität', defense: 'Verteidigung', health: 'Gesundheit', capacity: 'Marschgröße', march: 'Marschtempo', gather: 'Sammelertrag', loot: 'Jagdbeute'
 };
 /** Kurzname auf der kleinen Kachel im Rucksack. */
 export const COMPANION_ITEM_SHORT: Readonly<Record<CompanionItem, string>> = {
@@ -161,9 +161,9 @@ export function companionSent(use: CompanionUse): void {
 
 export const pct = (n: number): string => `+${String(Math.round(n * 10) / 10).replace('.', ',')} %`;
 export const bonusParts = (b: CompanionBonus): string[] => COMPANION_STATS.filter((s) => b[s]).map((s) => `${tm(STAT_NAMES[s])} ${pct(b[s]!)}`);
-/** Ohne Werte, die bei dieser Unternehmung nichts bringen: Jagdbeute gibt es nur bei der Jagd, Sammeltempo nur beim Sammeln. */
+/** Ohne Werte, die bei dieser Unternehmung nichts bringen. Rallye und Weltboss haben feste Marschzeiten. */
 const usefulParts = (use: CompanionUse, b: CompanionBonus): string[] =>
-  bonusParts({ ...b, loot: use === 'hunt' ? b.loot : 0, gather: use === 'gather' ? b.gather : 0 });
+  bonusParts({ ...b, loot: use === 'hunt' ? b.loot : 0, gather: use === 'gather' ? b.gather : 0, march: use === 'rally' || use === 'boss' ? 0 : b.march });
 export const companionImage = (id: CompanionId, skin = 'natural'): string => `/assets/companions/${id}_${skin}.webp`;
 
 const clock = (ms: number): string => {
@@ -175,8 +175,8 @@ export const skillRest = (readyAt: number): string => clock(readyAt - gameNow())
 const face = (id: CompanionId, v: CompanionView) =>
   `<img class="companion-face" style="border-color:${RARITY_COLORS[COMPANIONS[id].rarity]}" src="${companionImage(id, v.companions.pets[id].skin)}" alt="" width="44" height="44">`;
 
-/** Zeile für die Trupp-Fenster; leer, solange es keinen Stall oder keinen Begleiter gibt. */
-export function companionRowHtml(use: CompanionUse): string {
+/** Zeile für die Trupp-Fenster; leer, solange es keinen Stall oder keinen Begleiter gibt. Ohne `loot` in den Höhlenkammern: Dort ist die Beute fest. */
+export function companionRowHtml(use: CompanionUse, loot = true): string {
   const v = companionView();
   if (v.stableLevel < 1 || !COMPANION_IDS.some((id) => v.companions.pets[id].unlocked)) return '';
   const c = currentCompanion(use, v);
@@ -189,7 +189,7 @@ export function companionRowHtml(use: CompanionUse): string {
         ${c ? face(c.id, v) : '<span class="companion-face is-empty">–</span>'}
         <span class="companion-text">
           <b>${tm(c ? COMPANION_NAMES[c.id] : none)}</b>
-          <small>${c ? usefulParts(use, c.bonus).join(', ') : tm('Begleiter wählen')}</small>
+          <small>${c ? usefulParts(use, loot ? c.bonus : { ...c.bonus, loot: 0 }).join(', ') : tm('Begleiter wählen')}</small>
         </span>
         <span class="companion-change">${tm('Ändern')}</span>
       </button>
@@ -229,7 +229,8 @@ function openList(use: CompanionUse): void {
   </div>`;
   wrap.addEventListener('click', (e) => {
     const option = (e.target as HTMLElement).closest<HTMLElement>('[data-companion-choose]');
-    if (option) setChoice(use, { ...choiceFor(use), pick: option.dataset.companionChoose as Choice['pick'] });
+    // Die Fähigkeit galt dem bisherigen Begleiter; der neue setzt seine nur ein, wenn man sie antippt
+    if (option) setChoice(use, { pick: option.dataset.companionChoose as Choice['pick'], skill: false });
     if (option || e.target === wrap) wrap.remove();
   });
   document.body.appendChild(wrap);

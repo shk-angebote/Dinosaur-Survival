@@ -25,7 +25,7 @@ Verteidigung|Defence|Savunma|Défense|Obrona|Verdediging|방어력|防御
 Gesundheit|Health|Sağlık|Santé|Zdrowie|Gezondheid|체력|生命
 Marschgröße|March size|Yürüyüş kapasitesi|Taille de marche|Wielkość marszu|Marsgrootte|행군 규모|行军规模
 Marschtempo|March speed|Yürüyüş hızı|Vitesse de marche|Tempo marszu|Marssnelheid|행군 속도|行军速度
-Sammeltempo|Gathering speed|Toplama hızı|Vitesse de collecte|Tempo zbierania|Verzamelsnelheid|채집 속도|采集速度
+Sammelertrag|Gathering yield|Toplama verimi|Rendement de collecte|Plon zbierania|Verzamelopbrengst|채집량|采集产量
 Jagdbeute|Hunting loot|Av ganimeti|Butin de chasse|Łupy z polowań|Jachtbuit|사냥 전리품|狩猎战利品
 Gewöhnlich|Common|Sıradan|Commun|Zwykły|Gewoon|일반|普通
 Selten|Rare|Nadir|Rare|Rzadki|Zeldzaam|희귀|稀有
@@ -77,7 +77,7 @@ Essenz|Essence|Öz|Essence|Esencja|Essentie|정수|精华
 Freischalten|Unlock|Kilidi aç|Débloquer|Odblokuj|Ontgrendelen|해제|解锁
 Neuer Begleiter!|New companion!|Yeni yoldaş!|Nouveau compagnon !|Nowy towarzysz!|Nieuwe metgezel!|새로운 동료!|新伙伴！
 Wirkung|Effect|Etki|Effet|Działanie|Effect|효과|效果
-Spezialfähigkeit für einen Zug, danach ruht sie {num} Stunden.|Special skill for one march, then it rests for {num} hours.|Tek yürüyüşlük özel yetenek, sonra {num} saat dinlenir.|Compétence spéciale pour une marche, puis {num} heures de repos.|Umiejętność specjalna na jeden marsz, potem {num} godz. odpoczynku.|Speciale vaardigheid voor één mars, daarna {num} uur rust.|행군 한 번에 쓰는 특수 능력, 이후 {num}시간 휴식.|仅用于一次行军的特殊技能，之后休息 {num} 小时。
+Spezialfähigkeit für einen Zug, danach ruht sie {num} Stunden, auch wenn der Trupp umkehrt.|Special skill for one march, then it rests for {num} hours, even if the squad turns back.|Tek yürüyüşlük özel yetenek, birlik geri dönse bile sonra {num} saat dinlenir.|Compétence spéciale pour une marche, puis {num} heures de repos, même si la troupe fait demi-tour.|Umiejętność specjalna na jeden marsz, potem {num} godz. odpoczynku, nawet gdy oddział zawróci.|Speciale vaardigheid voor één mars, daarna {num} uur rust, ook als de troep omkeert.|행군 한 번에 쓰는 특수 능력, 부대가 되돌아와도 이후 {num}시간 휴식.|仅用于一次行军的特殊技能，之后休息 {num} 小时，队伍折返也一样。
 ruht noch|resting for|dinleniyor:|repos encore|odpoczywa jeszcze|rust nog|휴식 중:|休息中：
 ab Stufe {num}|from level {num}|{num}. seviyeden itibaren|dès le niveau {num}|od poziomu {num}|vanaf niveau {num}|{num}레벨부터|{num} 级起
 doppelt ab Stufe {num}|doubled from level {num}|{num}. seviyede iki kat|doublé dès le niveau {num}|podwójnie od poziomu {num}|dubbel vanaf niveau {num}|{num}레벨부터 두 배|{num} 级起翻倍
@@ -118,7 +118,12 @@ Neu!|New!|Yeni!|Nouveau !|Nowość!|Nieuw!|신규!|新！
 {num} × rekrutieren|Recruit {num} ×|{num} × topla|Recruter {num} ×|Rekrutuj {num} ×|{num} × werven|{num}회 모집|招募 {num} 次
 Spätestens in {num} Versuchen kommt ein legendärer Begleiter.|A legendary companion comes within {num} tries at the latest.|En geç {num} denemede efsanevi bir yoldaş gelir.|Un compagnon légendaire arrive au plus tard dans {num} essais.|Legendarny towarzysz pojawi się najpóźniej po {num} próbach.|Uiterlijk na {num} pogingen komt er een legendarische metgezel.|늦어도 {num}회 안에 전설 동료가 나옵니다.|最多再招募 {num} 次必得传说伙伴。
 Chancen je Versuch|Odds per try|Deneme başına olasılık|Chances par essai|Szanse na próbę|Kansen per poging|회당 확률|每次概率
-Hast du einen Begleiter schon, bekommst du Fragmente für ihn.|If you already have a companion, you get fragments for it.|Yoldaş zaten sendeyse onun parçalarını alırsın.|Si tu as déjà le compagnon, tu reçois ses fragments.|Jeśli masz już towarzysza, dostajesz jego fragmenty.|Heb je een metgezel al, dan krijg je fragmenten voor hem.|이미 있는 동료라면 그 동료의 조각을 받습니다.|若已拥有该伙伴，则获得它的碎片。
+Hast du einen Begleiter schon, bekommst du Fragmente für ihn. Hat er alle Sterne, sind es allgemeine Fragmente.|If you already have a companion, you get fragments for it. If it has all stars, you get universal fragments.|Yoldaş zaten sendeyse onun parçalarını alırsın. Tüm yıldızları varsa genel parçalar gelir.|Si tu as déjà un compagnon, tu reçois ses fragments. S’il a toutes ses étoiles, ce sont des fragments universels.|Jeśli masz już towarzysza, dostajesz jego fragmenty. Gdy ma wszystkie gwiazdki, są to fragmenty uniwersalne.|Heb je een metgezel al, dan krijg je fragmenten voor hem. Heeft hij alle sterren, dan zijn het algemene fragmenten.|이미 있는 동료라면 그 동료의 조각을 받습니다. 별이 모두 찼다면 공용 조각을 받습니다.|已拥有的伙伴会转为其碎片。若已满星，则获得通用碎片。
++{num} allgemeine Fragmente|+{num} universal fragments|+{num} genel parça|+{num} fragments universels|Fragmenty uniwersalne: +{num}|+{num} algemene fragmenten|공용 조각 +{num}|通用碎片 +{num}
+Fragmente tauschen|Exchange fragments|Parça takası|Échanger des fragments|Wymiana fragmentów|Fragmenten ruilen|조각 교환|兑换碎片
+Tauschen|Exchange|Takas et|Échanger|Wymień|Ruilen|교환|兑换
+{num} allgemeine Fragmente gegen {num2} Trainingsmaterial.|{num} universal fragments for {num2} training gear.|{num} genel parça karşılığında {num2} eğitim malzemesi.|{num} fragments universels contre {num2} × matériel d’entraînement.|{num} fragmentów uniwersalnych za {num2} szt. sprzętu treningowego.|{num} algemene fragmenten voor {num2} trainingsmateriaal.|공용 조각 {num}개를 훈련 재료 {num2}개로 교환합니다.|{num} 个通用碎片兑换 {num2} 个训练材料。
+Boss-Rallyes zählen {num}-mal am Tag, wenn du mindestens {num2} Soldaten mitschickst.|Boss rallies count {num} times a day if you send at least {num2} soldiers.|Boss rallileri, en az {num2} asker gönderirsen günde {num} kez sayılır.|Les rallyes de boss comptent {num} fois par jour si tu envoies au moins {num2} soldats.|Rajdy na bossów liczą się {num} razy dziennie, jeśli wyślesz co najmniej {num2} żołnierzy.|Boss-rally’s tellen {num} keer per dag als je minstens {num2} soldaten meestuurt.|병사를 {num2}명 이상 보내면 보스 랠리는 하루 {num}회까지 인정됩니다.|派出至少 {num2} 名士兵时，首领集结每天计 {num} 次。
 Tagesration|Daily ration|Günlük tayın|Ration du jour|Racja dzienna|Dagrantsoen|일일 배급|每日口粮
 Heute schon geholt|Already claimed today|Bugün alındı|Déjà prise aujourd’hui|Dziś już odebrano|Vandaag al opgehaald|오늘 수령 완료|今日已领取
 Erhalten:|Received:|Alınan:|Reçu :|Otrzymano:|Ontvangen:|획득:|获得：

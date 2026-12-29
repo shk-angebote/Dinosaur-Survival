@@ -37,7 +37,7 @@ export const COMPANION_STATS: readonly CompanionStat[] = ['attack', 'lethality',
 export type CompanionBonus = Partial<Record<CompanionStat, number>>;
 /** Mehr bringt ein Begleiter nie. Ohne Spezialfähigkeit ist bei 80 % davon Schluss, damit sie immer etwas bringt. */
 export const COMPANION_CAP: Readonly<Record<CompanionStat, number>> = {
-  attack: 25, lethality: 30, defense: 25, health: 20, capacity: 15, march: 30, gather: 30, loot: 25,
+  attack: 25, lethality: 30, defense: 25, health: 12, capacity: 12, march: 30, gather: 30, loot: 25,
 };
 
 export type CompanionRarity = 1 | 2 | 3 | 4;
@@ -72,6 +72,10 @@ export const RECRUIT_ODDS: Readonly<Record<CompanionRarity, number>> = { 1: 50, 
 export const RECRUIT_PITY = 50;
 /** Fragmente, wenn man den Begleiter schon hat. */
 export const DUPLICATE_FRAGMENTS: Readonly<Record<CompanionRarity, number>> = { 1: 8, 2: 10, 3: 15, 4: 30 };
+/** Stattdessen allgemeine Fragmente, wenn er schon alle Sterne hat. */
+export const SURPLUS_FRAGMENTS: Readonly<Record<CompanionRarity, number>> = { 1: 4, 2: 5, 3: 8, 4: 15 };
+/** Tausch beim Stallmeister: überzählige allgemeine Fragmente gegen Trainingsmaterial. */
+export const FRAGMENT_EXCHANGE = { fragments: 10, kits: 2 } as const;
 /** Fragmente, mit denen man einen Begleiter ohne Glück freischaltet. */
 export const UNLOCK_FRAGMENTS: Readonly<Record<CompanionRarity, number>> = { 1: 30, 2: 45, 3: 70, 4: 120 };
 
@@ -153,7 +157,7 @@ export const GEAR_TIER_COST: Readonly<Record<GearTier, Materials>> = {
   5: { leather: 200, stone: 200, essence: 40 },
 };
 export const gearLevelCost = (level: number): Materials => ({ leather: 4 + 2 * level, stone: 4 + 2 * level, essence: level >= 9 ? 2 : 0 });
-export const GEAR_REROLL_COST: Materials = { leather: 0, stone: 0, essence: 5 };
+export const GEAR_REROLL_COST: Materials = { leather: 0, stone: 0, essence: 3 };
 
 export function gearStats(id: CompanionId, slot: CompanionSlot): readonly [CompanionStat, CompanionStat] {
   if (slot !== 'relic') return SLOT_STATS[slot];
@@ -207,6 +211,9 @@ export interface CompanionsDTO {
   guard?: CompanionId;
   /** Tag (Weltzeit), an dem die Tagesration zuletzt geholt wurde. */
   rationDay: number;
+  /** Boss-Rallyes mit Beute für den Stall: Tag (Weltzeit) und Anzahl. */
+  rallyDay?: number;
+  rallyWins?: number;
   /** Beute aus Boss-Rallyes, die beim Stallmeister auf Abholung wartet. */
   parcel?: Supply;
 }
@@ -250,7 +257,7 @@ export function sanitizeCompanions(raw: unknown): CompanionsDTO {
     const n = int(obj(r.parcel)[item], 0, 1_000_000);
     if (n > 0) parcel[item] = n;
   }
-  return { ...(Object.keys(parcel).length ? { parcel } : {}), pets, pity: int(r.pity, 0, RECRUIT_PITY - 1), rationDay: int(r.rationDay, 0, 1_000_000), ...(guard ? { guard } : {}) };
+  return { ...(Object.keys(parcel).length ? { parcel } : {}), pets, pity: int(r.pity, 0, RECRUIT_PITY - 1), rationDay: int(r.rationDay, 0, 1_000_000), ...(int(r.rallyDay, 0, 1_000_000) > 0 ? { rallyDay: int(r.rallyDay, 0, 1_000_000), rallyWins: int(r.rallyWins, 0, RALLY_SUPPLY_DAILY) } : {}), ...(guard ? { guard } : {}) };
 }
 
 /** Begleiter eines Trupps aus einem gespeicherten Stand; kaputte Einträge fallen weg. */
@@ -300,11 +307,15 @@ export function companionBonus(id: CompanionId, p: CompanionStateDTO, skill = fa
   return capBonus(plain);
 }
 
+/** Die Dorfwache setzt ihre Fähigkeit erst ein, wenn der Angreifer mindestens diesen Anteil der Verteidigungskraft mitbringt. */
+export const GUARD_SKILL_MIN_SHARE = 0.5;
 export const SKILL_COOLDOWN_MS = 8 * 60 * 60 * 1000;
 
-/** Zuschlag auf die Kampfkraft des Trupps in Prozent. Gegen Dinos zählt Letalität zur Hälfte mit. */
+/** So viel der Letalität zählt gegen Dinos als Angriff. */
+const DINO_LETHALITY = 0.3;
+/** Zuschlag auf die Kampfkraft des Trupps in Prozent. Gegen Dinos zählt ein Teil der Letalität mit. */
 export const companionAttackPct = (b: CompanionBonus | undefined, versus: 'players' | 'dinos'): number =>
-  (b?.attack ?? 0) + (versus === 'dinos' ? (b?.lethality ?? 0) / 2 : 0);
+  (b?.attack ?? 0) + (versus === 'dinos' ? (b?.lethality ?? 0) * DINO_LETHALITY : 0);
 /** Anteil der eigenen Verluste, der übrig bleibt. Zusammen verhindern Verteidigung und Gesundheit höchstens 30 %. */
 export const companionLossFactor = (b: CompanionBonus | undefined): number =>
   Math.max(0.7, (1 - (b?.defense ?? 0) / 100) * (1 - (b?.health ?? 0) / 100));
@@ -316,11 +327,11 @@ export const withCompanionSpeed = (sec: number, b: CompanionBonus | undefined): 
 /** Wofür ein Trupp losgeht: bestimmt den Vorschlag im Fenster. */
 export type CompanionUse = 'hunt' | 'gather' | 'pvp' | 'rally' | 'boss' | 'guard';
 const USE_WEIGHT: Readonly<Record<CompanionUse, CompanionBonus>> = {
-  hunt: { attack: 1, lethality: 0.5, loot: 0.8, march: 0.4 },
+  hunt: { attack: 1, lethality: DINO_LETHALITY, loot: 0.8, march: 0.4 },
   gather: { gather: 1, march: 0.3 },
-  pvp: { attack: 1, lethality: 0.8, defense: 0.4, health: 0.4, march: 0.2, capacity: 0.6 },
-  rally: { attack: 1, lethality: 0.5, capacity: 0.6, defense: 0.3, health: 0.3 },
-  boss: { attack: 1, lethality: 0.5, capacity: 0.8 },
+  pvp: { attack: 1, lethality: 0.8, defense: 0.4, health: 0.4, march: 0.2, capacity: 1.7 },
+  rally: { attack: 1, lethality: DINO_LETHALITY, capacity: 1.5, defense: 0.3, health: 0.3 },
+  boss: { attack: 1, lethality: DINO_LETHALITY, capacity: 1.5 },
   guard: { defense: 1, health: 0.7, lethality: 0.4 },
 };
 /** Der passendste der freien Begleiter. */
@@ -344,7 +355,7 @@ export type Supply = Partial<Record<CompanionItem, number>>;
 export const dailyRation = (stable: number): Supply => ({
   companionTicket: 1,
   companionFood: 40 + 20 * stable,
-  ...(stable >= 2 ? { companionKit: stable >= 4 ? 2 : 1 } : {}),
+  ...(stable >= 2 ? { companionKit: stable >= 5 ? 3 : stable >= 4 ? 2 : 1 } : {}),
   ...(stable >= 3 ? { companionLeather: 10 * (stable - 1), companionStone: 10 * (stable - 1) } : {}),
 });
 /** Zusätzlich zu den Belohnungen der Wochenziele, je Stufe. */
@@ -354,14 +365,19 @@ export const WEEKLY_SUPPLY: readonly Supply[] = [
   { companionTicket: 3, companionKit: 5, companionFragment: 15, companionEssence: 10 },
 ];
 /** Gewonnene Jagd: kostet Ausdauer, ist also von selbst begrenzt. */
-export const huntSupply = (dinoLevel: number): Supply => ({ companionFood: 4 + Math.floor(dinoLevel / 5), companionLeather: 2 + Math.floor(dinoLevel / 8) });
+export const huntSupply = (dinoLevel: number): Supply => ({ companionFood: 4 + Math.floor(dinoLevel / 5), companionLeather: 1 + Math.floor(dinoLevel / 5) });
 /** Geleerte Sammelstelle; wer nur einen Teil holt, bekommt anteilig weniger. */
 export const gatherSupply = (nodeLevel: number, share: number): Supply => {
   const stones = Math.floor((1 + nodeLevel) * Math.max(0, Math.min(1, share)));
   return stones > 0 ? { companionStone: stones } : {};
 };
 export const FIRE_CHUNK_SUPPLY: Supply = { companionEssence: 1 };
-/** Boss-Rallye gewonnen (Allianz). */
+/** Beute- und Sammelbonus eines Begleiters gelten auch für den Stall. Reste werden ausgewürfelt, sonst gingen sie bei kleinen Mengen verloren. */
+export const boostSupply = (s: Supply, pct: number | undefined, rand: () => number): Supply =>
+  pct ? Object.fromEntries(Object.entries(s).map(([id, n]) => [id, Math.floor(n * (1 + pct / 100) + rand())])) : s;
+/** Boss-Rallye gewonnen (Allianz). Ausdauer kostet sie nicht, deshalb nur mit echtem Trupp und wenige Male am Tag (Weltzeit). */
+export const RALLY_SUPPLY_DAILY = 5;
+export const RALLY_SUPPLY_MIN_TROOPS = 100;
 export const RALLY_SUPPLY: Supply = { companionLeather: 10, companionStone: 10, companionEssence: 2 };
 /** Dodo-Jagd: je zwei Schadensstufen ein Fragment. */
 export const dodoSupply = (tier: number): Supply => (tier > 0 ? { companionFragment: Math.min(10, Math.ceil(tier / 2)), companionTicket: 1 } : {});

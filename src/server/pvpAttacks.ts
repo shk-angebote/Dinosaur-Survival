@@ -10,13 +10,13 @@ import { PVP_DEFEAT_SHIELD_MS, PVP_SCOUT_COST, pvpTargetCheck } from '../shared/
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import type { MailEntry } from '../shared/mailboxStore.ts';
 import { creditLedger } from './allianceEconomy.ts';
-import { withCompanionCapacity, withCompanionSpeed, type CompanionId, type CompanionMarchDTO } from '../shared/companionRules.ts';
+import { GUARD_SKILL_MIN_SHARE, withCompanionCapacity, withCompanionSpeed, type CompanionId, type CompanionMarchDTO } from '../shared/companionRules.ts';
 import { chooseCompanion, spendSkill } from './economyCompanions.ts';
 import { homeTroops } from './economyCombat.ts';
 import { advanceLedger } from './economyCommands.ts';
 import { awayHeroes, awayTroops, marchCount, type Reservation } from './economyGather.ts';
 import { queueCasualties } from './economyTroops.ts';
-import { pvpDefender, pvpForce, resolvePvp } from './pvpCombat.ts';
+import { powerOf, pvpDefencePower, pvpDefender, pvpForce, resolvePvp } from './pvpCombat.ts';
 import { SHIELD_WARNING, dropShieldForAttack, effectiveShieldUntil, shieldRemainingMs } from '../shared/shieldRules.ts';
 import { pvpScoutDetail, pvpScoutAbortMail, pvpScoutMail } from './pvpScout.ts';
 import type { PvpBattle } from '../shared/pvpRanking.ts';
@@ -278,7 +278,10 @@ function arrive(ctx: PvpContext, a: PvpAttackDTO): boolean {
   const resources = { meat: 0, wood: 0, stone: 0, fur: 0 };
   for (const k of KEYS) resources[k] = Math.max(0, (now[k] || 0) - (open[k] || 0));
 
-  const defence = pvpDefender(def, ctx.reserved(a.defenderUid), at);
+  // Ein Scheinangriff mit ein paar Soldaten verbraucht die Spezialfähigkeit der Dorfwache nicht
+  const plain = pvpDefender(def, ctx.reserved(a.defenderUid), at, false);
+  const serious = powerOf(a.force) >= pvpDefencePower(plain, def.buildings.barricade?.level ?? 0) * GUARD_SKILL_MIN_SHARE;
+  const defence = serious ? pvpDefender(def, ctx.reserved(a.defenderUid), at) : plain;
   spendSkill(def, defence.companion, at);
   const result = resolvePvp({
     attacker: a.force,

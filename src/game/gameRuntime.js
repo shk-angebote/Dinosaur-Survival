@@ -6683,7 +6683,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
         /** Zuschlag auf die Beute (0.32 = 32 % mehr) durch Helden-Fähigkeiten und Soldaten, deren Stufe zur Stelle passt. Der Server rechnet mit derselben Regel. */
         function getGatherYieldBonus(info, heroIds, troops) {
-          return gatherYieldBonus(info, heroIds, troops, state.heroes, ensureTroopTiers());
+          return gatherYieldBonus(info, heroIds, troops, state.heroes, ensureTroopTiers()) + (currentBonus('gather')?.gather ?? 0) / 100;
         }
 
         /** Eigener Trupp auf dem Weg zu dieser Sammelstelle oder dort. Auf dem Heimweg ist sie wieder frei, vielleicht steht unter ihrer Kennung schon eine neue. */
@@ -19401,7 +19401,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const travelSec = getWorldMarchTravelSec({
             xPct: ((con.tileX + 0.5) / WORLD_GRID_COLS) * 100,
             yPct: ((con.tileY + 0.5) / WORLD_GRID_ROWS) * 100
-          });
+          }, [], 'gather', conDraft.attack ? 'pvp' : null);
           return `
             <div>
               <p class="sheet-section-title">Helden wählen (Max. 3)</p>
@@ -19813,7 +19813,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const parts = [
             delveDepthHtml(preview),
             delvePlanHtml(preview, getInfirmaryFreeBeds(), fmtDuration(seconds)),
-            huntPickerHtml(),
+            huntPickerHtml(false),
             delveSendHtml(preview, problem)
           ];
           document.getElementById('sheetTitle').textContent = view.card.title;
@@ -20812,7 +20812,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         /** Auswahl der Helden (höchstens einer je Klasse) und Soldaten für Jagd und Dino-Höhlen, gelesen aus huntDraft. */
-        function huntPickerHtml() {
+        function huntPickerHtml(loot = true) {
           const busyHeroes = getDeployedHeroIds();
           const roleSlots = ['Nahkampf', 'Tank', 'Fernkampf'].map((role) => {
             const hId = huntDraft.heroIds.find((id) => {
@@ -20856,7 +20856,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   .join('')}
               </div>
             </div>
-            ${companionRowHtml('hunt')}
+            ${companionRowHtml('hunt', loot)}
             <div>
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
                 <p class="sheet-section-title" style="margin:0;">Ausgebildete Soldaten (${fmtInt(totalSelectedSoldiers)} gewählt)</p>

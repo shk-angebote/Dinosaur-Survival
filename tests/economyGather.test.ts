@@ -12,6 +12,7 @@ import { sanitizeMail } from '../src/shared/mailSync.ts';
 import { sanitizeDinoWorld } from '../src/server/dinoWorld.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import { gatherCarryCapacity, gatherDurationSec, gatherSpeedMult, gatherTierBonus, gatherTierBonusPct, rollGatherBonus } from '../src/shared/gatherRules.ts';
+import { sanitizeCompanions } from '../src/shared/companionRules.ts';
 import { getVipRule } from '../src/shared/vipRules.ts';
 import * as BrowserModule from '../src/game/worldHuntAndCombat.js';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
@@ -578,4 +579,22 @@ test('Anbindung: Jeder Kampf um eine Stelle landet als Bericht in beiden Postfä
   const server = readFileSync(new URL('../server.ts', import.meta.url), 'utf8');
   assert.match(server, /worldStore\.settleNodeWorld\(nowMs, Math\.random, \(fight\) => \{\s+for \(const \{ uid, mail \} of gatherFightMails\(fight, fightParty\)\) mailboxes\.deliver\(uid, mail\);/);
   assert.match(server, /if \(prev && prev\.marchId === h\.marchId && prev\.squadPower === job\.squadPower\) return;/);
+});
+
+test('Wildschwein: mehr Ertrag; beim Rückruf bleiben die Geschliffenen Steine anteilig', () => {
+  const w = world('a', 'b');
+  for (const uid of ['a', 'b']) {
+    const l = w.books.get(uid)!;
+    l.buildings.stable = { level: 1, workers: 0 } as never;
+    l.companions = sanitizeCompanions({ pets: { boar: { unlocked: true, level: 30, stars: 5 } } });
+  }
+  assert.equal(w.cmd('a', start({ companionId: 'boar' })).ok, true);
+  const arrive = w.job('a', 'g1').arriveAt;
+  w.settle(arrive, () => 0.5);
+  const job = w.job('a', 'g1');
+  assert.ok((job.yieldMult ?? 1) >= 1.15);
+  const stones = job.items.companionStone;
+  assert.ok(stones >= 1);
+  assert.equal(w.cmd('a', recall(), job.gatherEndsAt - 1).ok, true);
+  assert.equal(w.job('a', 'g1').items.companionStone, Math.floor(stones * 0.999) || undefined);
 });

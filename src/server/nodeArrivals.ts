@@ -12,7 +12,7 @@ import { homeTravelSec, skillResourceBonus } from '../shared/heroSkills.ts';
 import { isFireChunkId } from '../shared/fireRain.ts';
 import { dropShieldForAttack } from '../shared/shieldRules.ts';
 import type { EconomyLedgerDTO, GatherJobDTO } from '../shared/apiTypes.ts';
-import { COMPANION_ITEMS, companionLethality, companionLossFactor, gatherSupply } from '../shared/companionRules.ts';
+import { boostSupply, COMPANION_ITEMS, companionLethality, companionLossFactor, gatherSupply } from '../shared/companionRules.ts';
 import { addItems, stableSupply } from './economyCompanions.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { getVipRule } from '../shared/vipRules.ts';
@@ -43,7 +43,7 @@ function sendHomeEmpty(ledger: EconomyLedgerDTO, job: GatherJobDTO, atMs: number
 }
 
 /** Trupp besetzt die Stelle: Menge reservieren, Sammelzeit und Rückkehr festlegen. */
-function occupy(node: WorldNodeDTO, nodes: NodeWorld, ledger: EconomyLedgerDTO, job: GatherJobDTO, atMs: number): void {
+function occupy(node: WorldNodeDTO, nodes: NodeWorld, ledger: EconomyLedgerDTO, job: GatherJobDTO, atMs: number, rand: () => number): void {
   const soldiers = TROOP_TYPES.reduce((a, t) => a + job.troops[t], 0);
   const want = Math.min(node.remaining, gatherCarryCapacity(node.capacity, job.heroIds.length, job.troops, ledger.inputs.completedTechs));
   if (want <= 0) return sendHomeEmpty(ledger, job, atMs);
@@ -56,7 +56,7 @@ function occupy(node: WorldNodeDTO, nodes: NodeWorld, ledger: EconomyLedgerDTO, 
   const yieldMult = 1 + gatherYieldBonus(job, job.heroIds, job.troops, ledger.heroes, ledger.troops?.tiers) + (job.companion?.bonus.gather ?? 0) / 100;
   if (yieldMult > 1) job.yieldMult = yieldMult;
   job.amount = Math.round(taken.taken * yieldMult);
-  addItems(job.items, stableSupply(ledger, gatherSupply(node.level, taken.taken / node.capacity) as Record<string, number>));
+  addItems(job.items, stableSupply(ledger, boostSupply(gatherSupply(node.level, taken.taken / node.capacity), job.companion?.bonus.gather, rand) as Record<string, number>));
   job.gatherEndsAt = gatherEndsAt;
   job.returnAt = gatherEndsAt + homeMs(ledger, job);
   job.resolved = true;
@@ -157,12 +157,15 @@ export function recallGather(
     job.gatherEndsAt = nowMs;
     job.returnAt = nowMs + Math.max(1500, nowMs - job.startedAt);
     job.resolved = true;
+    job.items = {};
   } else {
     if (nowMs >= job.gatherEndsAt) return { ok: false, code: 'too_late', error: 'Dieser Sammeltrupp lässt sich nicht mehr zurückrufen.' };
     const mine = node?.spawnVersion === job.nodeVersion && node.holder?.uid === uid && node.holder.marchId === job.id;
     job.xp = Math.floor(job.xp * breakOff(mine ? node : undefined, nodes, ledger, job, nowMs));
+    // Geschliffene Steine sind schon gesammelt wie der Rohstoff, breakOff hat sie gekürzt
+    const stones = job.items[COMPANION_ITEMS.stone];
+    job.items = stones ? { [COMPANION_ITEMS.stone]: stones } : {};
   }
-  job.items = {};
   job.recalled = true;
   return { ok: true, job };
 }
@@ -209,12 +212,12 @@ export function resolveNodeArrivals(
         const won = contest(node, nodes, d.arriveAt, rand, attacker, defender);
         ledgers.put(defender.uid, defLedger);
         if (won) {
-          occupy(node, nodes, ledger, job, d.arriveAt);
+          occupy(node, nodes, ledger, job, d.arriveAt, rand);
           if (node.holder) node.holder.uid = d.uid;
         }
         onFight?.({ node, atMs: d.arriveAt, attacker, defender });
       } else {
-        occupy(node, nodes, ledger, job, d.arriveAt);
+        occupy(node, nodes, ledger, job, d.arriveAt, rand);
         if (node.holder) node.holder.uid = d.uid;
       }
     }

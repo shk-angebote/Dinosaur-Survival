@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { startPvpAttack, tickPvp, pvpOverview, pvpReservation, type PvpContext } from '../src/server/pvpAttacks.ts';
 import { reconcileEconomy, sanitizeLedger } from '../src/server/economyAuthority.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
+import { COMPANION_IDS, sanitizeCompanions } from '../src/shared/companionRules.ts';
 import type { MailEntry } from '../src/shared/mailboxStore.ts';
 
 const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
@@ -189,4 +190,19 @@ test('Ein unterwegs neu aktivierter Ring erlischt, wenn der Trupp zuschlägt', (
   assert.equal(ledgers.get('a').shieldUntil, 0);
   assert.equal(ledgers.get('a').shieldLockUntil, T0 + 60_000 + 30 * 60_000);
   assert.ok(tick.shielded.includes('a'), 'die Karte wird für den Angreifer aktualisiert');
+});
+
+test('Begleiter: im Angriff gebunden; ein Scheinangriff verbraucht die Fähigkeit der Dorfwache nicht, ein echter schon', () => {
+  const { ctx, ledgers } = world({ atk: 300, def: 300 });
+  const pets = Object.fromEntries(COMPANION_IDS.map((id) => [id, { unlocked: true, level: 30, stars: 5 }]));
+  for (const uid of ['a', 'b']) ledgers.get(uid).companions = sanitizeCompanions({ pets, ...(uid === 'b' ? { guard: 'bear' } : {}) });
+  const go = (slinger: number, companionId: string, at = T0) =>
+    startPvpAttack(ctx, { attackerUid: 'a', targetUid: 'b', heroIds: [], troops: { slinger, clubman: 0, dinorider: 0 }, companionId }, at);
+  assert.equal(code(go(1, 'wolf')), 'ok');
+  assert.equal(code(go(1, 'wolf')), 'companion_away');
+  tickPvp(ctx, T0 + 60_000);
+  assert.equal(ledgers.get('b').companions.pets.bear.skillReadyAt, 0);
+  assert.equal(code(go(290, 'sabertooth', T0 + 61_000)), 'ok');
+  tickPvp(ctx, T0 + 200_000);
+  assert.ok(ledgers.get('b').companions.pets.bear.skillReadyAt > T0);
 });

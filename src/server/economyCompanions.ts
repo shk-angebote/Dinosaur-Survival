@@ -5,8 +5,8 @@
 import type { Reservation } from './economyGather.ts';
 import type { EconomyCommandRequest, EconomyLedgerDTO, RecruitResultDTO } from '../shared/apiTypes.ts';
 import {
-  COMPANIONS, COMPANION_ITEMS, COMPANION_MAX_LEVEL, COMPANION_MAX_STARS, COMPANION_SKINS, DUPLICATE_FRAGMENTS, EXTRA_FROM_TIER, GEAR_IMPROVE_STABLE,
-  GEAR_LEVEL_CAP, GEAR_REROLL_COST, GEAR_TIER_COST, RECRUIT_PITY, SKILL_COOLDOWN_MS, STABLE_ID, STAR_FRAGMENTS, UNLOCK_FRAGMENTS,
+  COMPANIONS, COMPANION_ITEMS, COMPANION_MAX_LEVEL, COMPANION_MAX_STARS, COMPANION_SKINS, DUPLICATE_FRAGMENTS, EXTRA_FROM_TIER, FRAGMENT_EXCHANGE, GEAR_IMPROVE_STABLE,
+  GEAR_LEVEL_CAP, GEAR_REROLL_COST, GEAR_TIER_COST, RALLY_SUPPLY, RALLY_SUPPLY_DAILY, RALLY_SUPPLY_MIN_TROOPS, RECRUIT_PITY, SKILL_COOLDOWN_MS, STABLE_ID, STAR_FRAGMENTS, SURPLUS_FRAGMENTS, UNLOCK_FRAGMENTS,
   companionBonus, companionLevelCap, companionStarCap, companionLevelCost, dailyRation, gearLevelCost, gearTierCap, isCompanionId, isCompanionSkin, isCompanionSlot,
   rollCompanion, rollExtra, sanitizeCompanions, utcDay,
   type CompanionId, type CompanionMarchDTO, type CompanionsDTO, type GearTier, type Supply,
@@ -69,12 +69,22 @@ export function spendSkill(ledger: EconomyLedgerDTO, companion: CompanionMarchDT
 }
 
 /** Begleiter, der das Dorf bewacht. Seine Spezialfähigkeit setzt er von selbst ein, sobald sie bereit ist. */
-export function guardCompanion(ledger: EconomyLedgerDTO, nowMs: number): CompanionMarchDTO | undefined {
+export function guardCompanion(ledger: EconomyLedgerDTO, nowMs: number, mayUseSkill = true): CompanionMarchDTO | undefined {
   const c = ledger.companions;
   if (!c?.guard) return undefined;
   const pet = c.pets[c.guard];
-  const skill = pet.skillReadyAt <= nowMs;
+  const skill = mayUseSkill && pet.skillReadyAt <= nowMs;
   return { id: c.guard, skill, bonus: companionBonus(c.guard, pet, skill) };
+}
+
+/** Beute einer gewonnenen Boss-Rallye: nur mit echtem Trupp und höchstens fünfmal am Tag. */
+export function addRallyParcel(ledger: EconomyLedgerDTO, soldiers: number, nowMs: number): void {
+  if (!hasStable(ledger) || soldiers < RALLY_SUPPLY_MIN_TROOPS) return;
+  const day = utcDay(nowMs);
+  const wins = ledger.companions?.rallyDay === day ? ledger.companions.rallyWins ?? 0 : 0;
+  if (wins >= RALLY_SUPPLY_DAILY) return;
+  addParcel(ledger, RALLY_SUPPLY);
+  ledger.companions = { ...ledger.companions!, rallyDay: day, rallyWins: wins + 1 };
 }
 
 type Done = { ok: true; recruits?: RecruitResultDTO[]; ration?: Record<string, number> };
@@ -117,6 +127,13 @@ export function runCompanionCommand(
     return { ok: true, ration };
   }
 
+  if (cmd.type === 'companion_exchange') {
+    if (!pay({ [I.fragment]: FRAGMENT_EXCHANGE.fragments })) return no('no_fragments', 'Nicht genug Begleiterfragmente.');
+    const ration = { [I.kit]: FRAGMENT_EXCHANGE.kits };
+    addItems(inv, ration);
+    return { ok: true, ration };
+  }
+
   if (cmd.type === 'companion_recruit') {
     const count = cmd.count === 10 ? 10 : 1;
     if (!pay({ [I.ticket]: count })) return no('no_ticket', 'Nicht genug Rekrutierungsscheine.');
@@ -126,10 +143,12 @@ export function runCompanionCommand(
       const { rarity } = COMPANIONS[id];
       c.pity = rarity === 4 ? 0 : Math.min(RECRUIT_PITY - 1, c.pity + 1);
       const pet = c.pets[id];
-      const fragments = pet.unlocked ? DUPLICATE_FRAGMENTS[rarity] : 0;
-      pet.fragments += fragments;
+      const common = pet.stars >= COMPANION_MAX_STARS;
+      const fragments = common ? SURPLUS_FRAGMENTS[rarity] : pet.unlocked ? DUPLICATE_FRAGMENTS[rarity] : 0;
+      if (common) inv[I.fragment] = have(I.fragment) + fragments;
+      else pet.fragments += fragments;
       pet.unlocked = true;
-      recruits.push({ id, fragments });
+      recruits.push({ id, fragments, ...(common ? { common } : {}) });
     }
     return { ok: true, recruits };
   }
@@ -186,6 +205,11 @@ export function runCompanionCommand(
     if (pet.stars >= companionStarCap(stable)) return no('stable_level', 'Dafür muss der Stall eine höhere Stufe haben.');
     if (!payFragments(STAR_FRAGMENTS[pet.stars])) return no('no_fragments', 'Nicht genug Begleiterfragmente.');
     pet.stars += 1;
+    if (pet.stars >= COMPANION_MAX_STARS) {
+      // Eigene Fragmente nützen nun nichts mehr: zwei werden ein allgemeines
+      inv[I.fragment] = have(I.fragment) + Math.floor(pet.fragments / 2);
+      pet.fragments = 0;
+    }
     return { ok: true };
   }
 

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   COMPANIONS, COMPANION_CAP, COMPANION_IDS, COMPANION_MAX_LEVEL, COMPANION_SLOTS, COMPANION_STATS, GEAR_LEVEL_CAP, RECRUIT_ODDS, RECRUIT_PITY,
   cleanCompanionMarch, companionAttackPct, companionBonus, companionLevelCap, companionLossFactor, gatherSupply, gearTierCap, passiveRank,
-  rollCompanion, rollExtra, sanitizeCompanions, suggestCompanion, withCompanionCapacity, withCompanionSpeed, type CompanionStateDTO, type CompanionId,
+  boostSupply, rollCompanion, rollExtra, sanitizeCompanions, suggestCompanion, withCompanionCapacity, withCompanionSpeed, type CompanionStateDTO, type CompanionId,
 } from '../src/shared/companionRules.ts';
 
 const seeded = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -55,7 +55,7 @@ test('Stall-Stufen geben Training und Farben frei, passive Fähigkeiten kommen m
 
 test('Wirkung im Kampf', () => {
   assert.equal(companionAttackPct({ attack: 10, lethality: 8 }, 'players'), 10);
-  assert.equal(companionAttackPct({ attack: 10, lethality: 8 }, 'dinos'), 14);
+  assert.equal(companionAttackPct({ attack: 10, lethality: 10 }, 'dinos'), 13);
   assert.equal(companionAttackPct(undefined, 'dinos'), 0);
   assert.ok(Math.abs(companionLossFactor({ defense: 10, health: 10 }) - 0.81) < 1e-9);
   assert.equal(companionLossFactor({ defense: 25, health: 20 }), 0.7);
@@ -91,4 +91,15 @@ test('Vorschlag passt zur Tätigkeit, Zusatzwert wechselt immer', () => {
 test('Wer kaum sammelt, bekommt keine Steine', () => {
   assert.deepEqual(gatherSupply(8, 0.01), {});
   assert.deepEqual(gatherSupply(8, 1), { companionStone: 9 });
+});
+
+test('Voll ausgebaut bleibt der Zuschlag gegen Dinos bei höchstens 30 %, der Bär braucht seine Fähigkeit auch auf Märschen', () => {
+  for (const id of COMPANION_IDS) assert.ok(companionAttackPct(companionBonus(id, full(id), true), 'dinos') <= 30, id);
+  assert.ok(companionLossFactor(companionBonus('bear', full('bear'), true)) < companionLossFactor(companionBonus('bear', full('bear'))));
+});
+
+test('Beute- und Sammelbonus wirken auch auf kleine Mengen Stallmaterial', () => {
+  assert.deepEqual(boostSupply({ companionLeather: 3 }, 18, () => 0), { companionLeather: 3 });
+  assert.deepEqual(boostSupply({ companionLeather: 3 }, 18, () => 0.5), { companionLeather: 4 });
+  assert.deepEqual(boostSupply({ companionLeather: 3 }, undefined, () => 0.9), { companionLeather: 3 });
 });

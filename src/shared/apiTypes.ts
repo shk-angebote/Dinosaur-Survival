@@ -508,6 +508,7 @@ export type EconomyCommandType =
   | 'delve_collect'
   | 'companion_ration'
   | 'companion_parcel'
+  | 'companion_exchange'
   | 'companion_recruit'
   | 'companion_unlock'
   | 'companion_train'
@@ -594,7 +595,7 @@ export interface CompletedBuildDTO {
 }
 
 /** Ergebnis eines Rekrutier-Versuchs. `fragments` > 0: Den Begleiter gab es schon. */
-export interface RecruitResultDTO { id: CompanionId; fragments: number }
+export interface RecruitResultDTO { id: CompanionId; fragments: number; /** Er hat schon alle Sterne: Es gab allgemeine Fragmente. */ common?: boolean }
 
 export interface EconomyCommandResponse {
   /** Stand des Stalls und welche Begleiter mit einem Trupp unterwegs sind. */

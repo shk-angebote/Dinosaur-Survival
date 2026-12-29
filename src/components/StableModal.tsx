@@ -39,7 +39,10 @@ import {
   GEAR_BONUS_LEVELS,
   GEAR_IMPROVE_STABLE,
   GEAR_LEVEL_CAP,
+  FRAGMENT_EXCHANGE,
   GEAR_REROLL_COST,
+  RALLY_SUPPLY_DAILY,
+  RALLY_SUPPLY_MIN_TROOPS,
   GEAR_TIER_COST,
   gearBonus,
   gearLevelCost,
@@ -58,6 +61,7 @@ import {
   type CompanionBonus,
   type CompanionId,
   type CompanionItem,
+  type CompanionRarity,
   type CompanionSkin,
   type CompanionSlot,
   type GearTier,
@@ -269,7 +273,7 @@ const Training: React.FC<{ v: CompanionView; id: CompanionId; busy: boolean; fra
         <h4>{tm('Wirkung')}</h4>
         <p className="stall-stats">{bonusParts(now).join(', ')}</p>
         <h4>{tm(SKILL_NAMES[id])}</h4>
-        <p>{bonusParts(skillBonus(id, pet.stars)).join(', ')}. {tm('Spezialfähigkeit für einen Zug, danach ruht sie 8 Stunden.')}{resting && ` ${tm('ruht noch')} ${skillRest(pet.skillReadyAt)}`}</p>
+        <p>{bonusParts(skillBonus(id, pet.stars)).join(', ')}. {tm('Spezialfähigkeit für einen Zug, danach ruht sie 8 Stunden, auch wenn der Trupp umkehrt.')}{resting && ` ${tm('ruht noch')} ${skillRest(pet.skillReadyAt)}`}</p>
         <ul className="stall-passives">
           {COMPANIONS[id].passives.map(([stat, value], i) => {
             const rank = passiveRank(i, pet.level);
@@ -376,6 +380,12 @@ const Gear: React.FC<{ v: CompanionView; id: CompanionId; slot: CompanionSlot; b
   );
 };
 
+/** Chance einer Seltenheit; teilen sich zwei Begleiter diese, steht auch die einzelne dabei: "33 % (2 × 16,5 %)". */
+const odds = (r: CompanionRarity): string => {
+  const n = COMPANION_IDS.filter((x) => COMPANIONS[x].rarity === r).length;
+  return n > 1 ? `${RECRUIT_ODDS[r]} % (${n} × ${(RECRUIT_ODDS[r] / n).toLocaleString(undefined, { maximumFractionDigits: 1 })} %)` : `${RECRUIT_ODDS[r]} %`;
+};
+
 const Recruit: React.FC<{ v: CompanionView; found: RecruitResultDTO[] | null; busy: boolean; run: Run }> = ({ v, found, busy, run }) => {
   const tickets = v.inventory.companionTicket || 0;
   const claimed = v.companions.rationDay >= utcDay(gameNow());
@@ -389,7 +399,7 @@ const Recruit: React.FC<{ v: CompanionView; found: RecruitResultDTO[] | null; bu
             <div key={i} style={{ borderColor: RARITY_COLORS[COMPANIONS[r.id].rarity] }}>
               <img src={companionImage(r.id)} alt="" width={64} height={64} />
               <b>{tm(COMPANION_NAMES[r.id])}</b>
-              <small className={r.fragments ? '' : 'is-new'}>{r.fragments ? tm(`+${r.fragments} Fragmente`) : tm('Neu!')}</small>
+              <small className={r.fragments ? '' : 'is-new'}>{r.fragments ? tm(r.common ? `+${r.fragments} allgemeine Fragmente` : `+${r.fragments} Fragmente`) : tm('Neu!')}</small>
             </div>
           ))}
         </div>
@@ -408,18 +418,26 @@ const Recruit: React.FC<{ v: CompanionView; found: RecruitResultDTO[] | null; bu
               <tr key={r}>
                 <th scope="row" style={{ color: RARITY_COLORS[r] }}>{tm(RARITY_NAMES[r])}</th>
                 <td>{COMPANION_IDS.filter((x) => COMPANIONS[x].rarity === r).map((x) => tm(COMPANION_NAMES[x])).join(', ')}</td>
-                <td className="mono">{RECRUIT_ODDS[r]} %</td>
+                <td className="mono">{odds(r)}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <p>{tm('Hast du einen Begleiter schon, bekommst du Fragmente für ihn.')}</p>
+        <p>{tm('Hast du einen Begleiter schon, bekommst du Fragmente für ihn. Hat er alle Sterne, sind es allgemeine Fragmente.')}</p>
       </div>
       <div className="stall-card">
         <h4>{tm('Tagesration')}</h4>
         <p>{supplyText(dailyRation(v.stableLevel))}</p>
         <button type="button" className="stall-btn" disabled={busy || claimed} onClick={() => void run({ type: 'companion_ration' })}>{tm(claimed ? 'Heute schon geholt' : 'Abholen')}</button>
       </div>
+      {v.stableLevel >= 2 && (
+        <div className="stall-card">
+          <h4>{tm('Fragmente tauschen')}</h4>
+          <p>{tm(`${FRAGMENT_EXCHANGE.fragments} allgemeine Fragmente gegen ${FRAGMENT_EXCHANGE.kits} Trainingsmaterial.`)}</p>
+          <Cost need={{ companionFragment: FRAGMENT_EXCHANGE.fragments }} have={v.inventory} />
+          <button type="button" className="stall-btn" disabled={busy || (v.inventory.companionFragment || 0) < FRAGMENT_EXCHANGE.fragments} onClick={() => void run({ type: 'companion_exchange' })}>{tm('Tauschen')}</button>
+        </div>
+      )}
       {parcel && (
         <div className="stall-card">
           <h4>{tm('Beute aus Boss-Rallyes')}</h4>
@@ -430,6 +448,7 @@ const Recruit: React.FC<{ v: CompanionView; found: RecruitResultDTO[] | null; bu
       <div className="stall-card">
         <h4>{tm('Woher kommt der Nachschub?')}</h4>
         <p>{tm('Scheine: Tagesration, Wochenziele, Dodo-Jagd, Weltboss. Futter und Leder: gewonnene Jagden. Steine: Sammelstellen. Essenz: Glutregen, Weltboss, Boss-Rallyes. Fragmente: Wochenziele, Dodo-Jagd, Weltboss.')}</p>
+        <p>{tm(`Boss-Rallyes zählen ${RALLY_SUPPLY_DAILY}-mal am Tag, wenn du mindestens ${RALLY_SUPPLY_MIN_TROOPS} Soldaten mitschickst.`)}</p>
       </div>
     </>
   );

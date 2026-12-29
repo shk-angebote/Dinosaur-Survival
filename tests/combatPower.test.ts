@@ -101,9 +101,9 @@ test('Dino-Höhlen: Die Vorschau im Browser rechnet für jede Kammer dieselbe Ka
       totals.add(server.total);
     }
   }
-  bonus = { attack: 10, lethality: 8, defense: 5 };
+  bonus = { attack: 10, lethality: 10, defense: 5 };
   const { species } = chamberAt(1);
-  assert.deepEqual(power(['rexar'], troops, species), huntSquadPower(['rexar'], troops, species, heroes, gear as any, 6 + 14, completed), 'Begleiter: Angriff und halbe Letalität');
+  assert.deepEqual(power(['rexar'], troops, species), huntSquadPower(['rexar'], troops, species, heroes, gear as any, 6 + 13, completed), 'Begleiter: Angriff und 30 % der Letalität');
   assert.ok(totals.size > 4, 'Die Helden-Art zählt gegen manche Bewohner mehr');
 });
 

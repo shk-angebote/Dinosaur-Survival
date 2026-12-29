@@ -14,8 +14,8 @@ import { marchCapacity } from '../shared/marchSize.ts';
 import { troopBonusPct } from '../shared/powerRules.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { queueCasualties } from './economyTroops.ts';
-import { COMPANION_ITEM_NAMES, companionAttackPct, companionLossFactor, worldBossSupply, type CompanionId, type CompanionItem, type CompanionMarchDTO } from '../shared/companionRules.ts';
-import { spendSkill, stableSupply } from './economyCompanions.ts';
+import { COMPANION_ITEM_NAMES, companionAttackPct, companionLossFactor, withCompanionCapacity, worldBossSupply, type CompanionBonus, type CompanionId, type CompanionItem, type CompanionMarchDTO } from '../shared/companionRules.ts';
+import { chooseCompanion, spendSkill, stableSupply } from './economyCompanions.ts';
 import { homeTroops } from './economyCombat.ts';
 import { awayHeroes, freeTroops } from './economyGather.ts';
 import { pickSquad, type PvpContext } from './pvpAttacks.ts';
@@ -99,10 +99,10 @@ export function fullStrength(ledger: EconomyLedgerDTO): number {
 }
 
 /** Der stärkste freie Trupp: beste 3 freie Helden und die stärksten freien Soldaten bis zur Marschgröße. */
-export function autoSquad(ledger: EconomyLedgerDTO, reserved: ReturnType<PvpContext['reserved']>): { heroIds: string[]; troops: TroopCounts } {
+export function autoSquad(ledger: EconomyLedgerDTO, reserved: ReturnType<PvpContext['reserved']>, companion?: CompanionBonus): { heroIds: string[]; troops: TroopCounts } {
   const heroIds = bestSquadHeroIds(ledger.heroes ?? {}, ledger.gear, awayHeroes(ledger, reserved));
   const free = freeTroops(ledger, reserved);
-  let room = marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id)));
+  let room = withCompanionCapacity(marchCapacity(heroIds, ledger.heroes ?? {}, (id) => Boolean(ledger.inputs?.completedTechs?.includes(id))), companion);
   const troops = zero();
   for (const t of ['dinorider', 'clubman', 'slinger'] as const) {
     troops[t] = Math.min(room, free[t]);
@@ -146,7 +146,9 @@ export function startWorldBossAttack(ctx: WorldBossContext, req: { uid: string; 
   if (bonfire(ledger) < WORLD_BOSS.minBonfire) return no('bonfire', `Dein Signalfeuer muss mindestens Stufe ${WORLD_BOSS.minBonfire} sein.`);
   if (attacksUsed(ctx.store, req.uid, state.startsAt) >= WORLD_BOSS.attacksPerPlayer) return no('no_attacks', 'Du hast alle deine Angriffe auf den Weltboss genutzt.');
   if (nowMs + ctx.marchMs > state.endsAt) return no('too_late', 'Zu spät: Dein Trupp käme erst nach dem Ende an.');
-  const wanted = req.heroIds === undefined && req.troops === undefined ? autoSquad(ledger, ctx.reserved(req.uid)) : req;
+  const chosen = chooseCompanion(ledger, req, ctx.reserved(req.uid), nowMs);
+  if (!chosen.ok) return chosen;
+  const wanted = req.heroIds === undefined && req.troops === undefined ? autoSquad(ledger, ctx.reserved(req.uid), chosen.companion?.bonus) : req;
   const picked = pickSquad(ctx, req.uid, ledger, { heroIds: wanted.heroIds, troops: wanted.troops, companionId: req.companionId, companionSkill: req.companionSkill }, nowMs);
   if (!picked.ok) return picked;
   let id = `wb_${nowMs}_${Math.floor(ctx.rand() * 1e9)}`;

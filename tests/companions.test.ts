@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reconcileEconomy, sanitizeLedger } from '../src/server/economyAuthority.ts';
 import { executeEconomyCommand } from '../src/server/economyCommands.ts';
-import { awayCompanions, chooseCompanion } from '../src/server/economyCompanions.ts';
+import { addRallyParcel, awayCompanions, chooseCompanion } from '../src/server/economyCompanions.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import { pvpDefender, pvpForce, resolvePvp } from '../src/server/pvpCombat.ts';
 import { evaluateRallySquad } from '../src/server/rallyTroops.ts';
@@ -189,11 +189,11 @@ test('Rallye: zieht gegen Bosse mit, nicht gegen Festungen', () => {
 test('Beute einer Boss-Rallye wartet beim Stallmeister und geht beim Abgleich nicht verloren', () => {
   let l = book();
   const none = { slinger: 0, rider: 0, clubber: 0 };
-  const troops = { slinger: 5, rider: 0, clubber: 0 };
+  const troops = { slinger: 100, rider: 0, clubber: 0 };
   const outcome = { surviving: troops, wounded: none, dead: none, loot: { meat: 1, wood: 0, stone: 0, fur: 0 } };
   const rally: any = {
     rallyId: 'r1', leaderId: UID, status: 'resolved', target: WORLD_RALLY_TARGETS[0], createdAt: T0, gatherEndsAt: T0, marchDurationMs: 1000, returnDurationMs: 1000,
-    participants: [{ playerId: UID, name: 'x', troops, totalTroops: 5, power: 1, reserved: true, claimed: false, joinedAt: T0 }],
+    participants: [{ playerId: UID, name: 'x', troops, totalTroops: 100, power: 1, reserved: true, claimed: false, joinedAt: T0 }],
     battleResult: { victory: true, totalRallyPower: 1, targetPower: 1, lossRate: 0, battleTimestamp: T0, returnEndsAt: T0, participantOutcomes: { [UID]: outcome } },
   };
   assert.ok(settleReturns(rally, T0 + 60_000, () => l, (_u, n) => { l = n; }));
@@ -204,4 +204,31 @@ test('Beute einer Boss-Rallye wartet beim Stallmeister und geht beim Abgleich ni
   const r = ok(synced.ledger, { type: 'companion_parcel' }, T0 + 62_000);
   assert.ok(r.ledger.inventory.companionEssence > before);
   assert.equal(cmd(r.ledger, { type: 'companion_parcel' }, T0 + 63_000).response.code, 'no_parcel');
+});
+
+test('Boss-Rallyes: Nachschub nur mit echtem Trupp und höchstens fünfmal am Tag', () => {
+  const l = book();
+  addRallyParcel(l, 99, T0);
+  assert.equal(l.companions!.parcel, undefined);
+  for (let i = 0; i < 9; i++) addRallyParcel(l, 100, T0 + i);
+  assert.equal(l.companions!.parcel!.companionLeather, 50);
+  assert.deepEqual(sanitizeCompanions(JSON.parse(JSON.stringify(l.companions))), l.companions, 'der Zähler übersteht das Speichern');
+  addRallyParcel(l, 100, T0 + 86_400_000);
+  assert.equal(l.companions!.parcel!.companionLeather, 60);
+});
+
+test('Hat ein Begleiter alle Sterne, werden Doppelte zu allgemeinen Fragmenten, und die lassen sich tauschen', () => {
+  const before = 500;
+  const r = ok(book(), { type: 'companion_recruit', count: 10 });
+  const got = r.response.recruits.reduce((a: number, x: any) => a + x.fragments, 0);
+  assert.ok(r.response.recruits.every((x: any) => x.common && x.fragments >= 4));
+  assert.equal(r.response.inventory.companionFragment, before + got);
+  const swap = ok(r.ledger, { type: 'companion_exchange' });
+  assert.equal(swap.response.inventory.companionFragment, before + got - 10);
+  assert.equal(swap.response.inventory.companionKit, 102);
+  assert.equal(cmd(book([], {}, { inventory: { companionFragment: 9 } }), { type: 'companion_exchange' }).response.code, 'no_fragments');
+  const last = book(['wolf'], { stars: 4, fragments: 111 });
+  const star = ok(last, { type: 'companion_star', companionId: 'wolf' });
+  assert.equal(star.ledger.companions.pets.wolf.fragments, 0);
+  assert.equal(star.ledger.inventory.companionFragment, before + 10, 'von 21 übrigen wird die Hälfte allgemein');
 });
