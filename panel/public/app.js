@@ -239,7 +239,7 @@ function askDialog(p, action, done) {
 function resetDialog(p, done) {
   const key = p.playerId || p.name;
   const dialog = h('dialog', {}, h('h2', {}, `${nameOf(p)}: Dorf zurücksetzen`),
-    h('p', { class: 'sub' }, 'Dorf, Rohstoffe, Truppen, Helden und Gegenstände sind dann weg, und der Spieler verlässt seine Allianz. Er behält sein Konto und seine Briefe und beginnt neu. Davor wird die Welt gesichert, zurückholen geht aber nur von Hand.'),
+    h('p', { class: 'sub' }, 'Dorf, Rohstoffe, Truppen, Helden und Gegenstände sind dann weg, und der Spieler verlässt seine Allianz. Er behält sein Konto und seine Briefe und beginnt neu. Davor wird die Welt gesichert.'),
     form('Dorf zurücksetzen', [
       h('label', {}, `Zum Bestätigen abtippen: ${key}`, h('input', { name: 'confirm', required: true, maxlength: 80, autocomplete: 'off', spellcheck: false })),
       h('label', {}, 'Grund (freiwillig)', h('input', { name: 'reason', maxlength: 200 }), h('span', {}, 'Der Grund steht nur im Protokoll.')),
@@ -561,19 +561,21 @@ async function announcePage() {
 // ---------- Welt zurücksetzen ----------
 async function resetPage() {
   const { worlds } = await call('overview');
+  const saved = await Promise.all(worlds.map(async (w, i) => (w.ok ? (await call(`world/backups?world=${i}`)).backups : [])));
   const status = h('p', { role: 'status' });
-  /** Nach dem Zurücksetzen: warten, bis die Welt mit einem neuen Beginn wieder da ist. */
-  const watch = async (i, name, before) => {
+  /** Danach: warten, bis die Welt neu gestartet ist. */
+  const watch = async (i, name, before, what) => {
     status.className = 'notice';
-    status.textContent = `${name} ist zurückgesetzt und startet neu. Lokal startest du die Welt selbst wieder, mit npm run dev.`;
+    status.textContent = `${name} ist ${what} und startet neu. Lokal startest du die Welt selbst wieder, mit npm run dev.`;
     while (status.isConnected) {
       await new Promise((r) => setTimeout(r, 3000));
       try {
         const { worlds: now } = await call('overview', null, true);
         const w = now[i];
-        if (!w.ok || w.overview.startedAt === before) continue;
+        if (!w.ok || w.overview.serverTimeMs - w.overview.upMs < before + 1000) continue;
         status.className = 'good';
-        status.textContent = `${name} läuft wieder, mit einer neuen Welt.`;
+        status.textContent = `${name} läuft wieder.`;
+        saved[i] = (await call(`world/backups?world=${i}`, null, true)).backups;
         list.replaceChildren(...now.map(box));
         return;
       } catch (err) {
@@ -587,7 +589,10 @@ async function resetPage() {
     return h('li', {},
       h('div', { class: 'line' }, h('strong', {}, o.world.name), h('span', { class: 'quiet' }, `Weltstart ${new Date(o.startedAt).toLocaleDateString('de-DE')}`)),
       h('p', { class: 'quiet' }, `${count(o.villages, 'Dorf', 'Dörfer')}, ${count(o.alliances, 'Allianz', 'Allianzen')}, ${count(o.activeDay, 'Spieler', 'Spieler')} in den letzten 24 Stunden`),
-      h('div', { class: 'acts' }, h('button', { class: 'small', onclick: () => worldResetDialog(i, o, () => watch(i, o.world.name, o.startedAt)) }, 'Welt zurücksetzen')));
+      h('div', { class: 'acts' }, h('button', { class: 'small', onclick: () => worldResetDialog(i, o, () => watch(i, o.world.name, o.serverTimeMs - o.upMs, 'zurückgesetzt')) }, 'Welt zurücksetzen')),
+      saved[i].length > 0 && h('details', {}, h('summary', {}, `Sicherungen (${saved[i].length})`),
+        h('ul', { class: 'trail' }, saved[i].map((b) => h('li', {}, h('div', { class: 'line' }, h('span', {}, `${when(b.atMs)}, ${backupName(b)}`),
+          h('button', { class: 'small', onclick: () => worldRestoreDialog(i, o, b, () => watch(i, o.world.name, o.serverTimeMs - o.upMs, 'zurückgeholt')) }, 'Zurückholen')))))));
   };
   const list = h('ul', { class: 'list' }, worlds.map(box));
   return [
@@ -597,17 +602,20 @@ async function resetPage() {
     list,
   ];
 }
-function worldResetDialog(i, o, done) {
-  const dialog = h('dialog', {}, h('h2', {}, `${o.world.name} zurücksetzen`),
-    h('p', { class: 'sub' }, `Weg sind ${count(o.villages, 'Dorf', 'Dörfer')}, alle Allianzen, Briefe, Chats, Ranglisten und geplanten Event-Änderungen. Es bleiben Anmeldungen, Sperren und Geschenkcodes. Davor wird die Welt gesichert, zurückholen geht aber nur von Hand.`),
-    form('Welt zurücksetzen', [
+const backupName = (b) => (b.label === 'welt' ? 'vor dem Zurücksetzen der Welt' : b.label === 'vorher' ? 'vor einem Zurückholen' : `vor dem Zurücksetzen von ${b.player}`);
+const worldRestoreDialog = (i, o, b, done) => worldDialog(i, o, 'zurückholen', `Alle Spieler landen auf dem Stand vom ${when(b.atMs)}. Was seitdem passiert ist, ist weg. Der Stand von heute wird vorher gesichert, du kannst ihn also wieder zurückholen.`, { backup: b.name }, done);
+const worldResetDialog = (i, o, done) => worldDialog(i, o, 'zurücksetzen', `Weg sind ${count(o.villages, 'Dorf', 'Dörfer')}, alle Allianzen, Briefe, Chats, Ranglisten und geplanten Event-Änderungen. Es bleiben Anmeldungen, Sperren und Geschenkcodes. Davor wird die Welt gesichert.`, {}, done);
+function worldDialog(i, o, verb, text, extra, done) {
+  const dialog = h('dialog', {}, h('h2', {}, `${o.world.name} ${verb}`),
+    h('p', { class: 'sub' }, text),
+    form(`Welt ${verb}`, [
       h('label', {}, `Zum Bestätigen abtippen: ${o.world.name}`, h('input', { name: 'confirm', required: true, maxlength: 80, autocomplete: 'off', spellcheck: 'false' })),
       !skipCode && field('Dein Passwort', 'password', { type: 'password', autocomplete: 'current-password' }),
       codeField(),
       h('label', {}, 'Grund (freiwillig)', h('input', { name: 'reason', maxlength: 200 }), h('span', {}, 'Der Grund steht nur im Protokoll.')),
     ].filter(Boolean), async (v, el) => {
       if (el.elements.code) el.elements.code.value = '';
-      await call('world/reset', { ...v, world: i });
+      await call('world/reset', { ...v, ...extra, world: i });
       dialog.close();
       done();
     }),

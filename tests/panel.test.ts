@@ -153,6 +153,11 @@ test('Webseite: einrichten, anmelden, abmelden und Schutz', async () => {
     assert.equal((await call('world/reset', { ...world, code: code() }, { cookie })).status, 200);
     assert.deepEqual(sent.at(-1), { route: 'world/reset', body: { confirm: 'Caldera Eins' } });
     assert.equal((await call('world/reset', { ...world, code: code() }, { cookie })).status, 400, 'jeder Code nur einmal');
+    // Zurückholen braucht dieselben Bestätigungen
+    nowMs += 30_000;
+    assert.equal((await call('world/reset', { ...world, backup: 'a.json' }, { cookie })).status, 400, 'ohne Code');
+    assert.equal((await call('world/reset', { ...world, backup: 'a.json', code: code() }, { cookie })).status, 200);
+    assert.deepEqual(sent.at(-1), { route: 'world/reset', body: { confirm: 'Caldera Eins', backup: 'a.json' } });
     assert.equal((await call('logout', {}, { cookie })).status, 200);
     assert.equal((await call('overview', undefined, { cookie })).status, 401);
 
@@ -162,7 +167,7 @@ test('Webseite: einrichten, anmelden, abmelden und Schutz', async () => {
     const again = await call('login', { ...login, code: code() });
     assert.equal(again.status, 200);
     const entries = (await call('log', undefined, { cookie: again.cookie.split(';')[0] })).json.entries;
-    assert.deepEqual(entries.map((e: any) => e.action), ['Angemeldet', 'Anmeldung fehlgeschlagen', 'Abgemeldet', 'Zurücksetzen der Welt fehlgeschlagen', 'Welt zurückgesetzt', 'Zurücksetzen der Welt fehlgeschlagen', 'Zurücksetzen der Welt fehlgeschlagen', 'Dorf zurückgesetzt', 'Geschenkcode angelegt', 'Post verschickt', 'Gesperrt, 1 Tag', 'Verwaltung eingerichtet']);
+    assert.deepEqual(entries.map((e: any) => e.action), ['Angemeldet', 'Anmeldung fehlgeschlagen', 'Abgemeldet', 'Welt zurückgeholt', 'Zurückholen der Welt fehlgeschlagen', 'Zurücksetzen der Welt fehlgeschlagen', 'Welt zurückgesetzt', 'Zurücksetzen der Welt fehlgeschlagen', 'Zurücksetzen der Welt fehlgeschlagen', 'Dorf zurückgesetzt', 'Geschenkcode angelegt', 'Post verschickt', 'Gesperrt, 1 Tag', 'Verwaltung eingerichtet']);
 
     nowMs += 120_000;
     const from = { 'x-forwarded-for': '203.0.113.9' };
@@ -224,7 +229,7 @@ test('Events: nur angemeldet, bekannte Aktionen, eine Welt, alles im Protokoll',
 const source = (dataDir: string): PanelWorldSource => ({
   world: { id: 'w1', name: 'Welt' }, dataDir, online: () => 0, villages: () => 3, alliances: () => 1,
   lastSeen: () => [T0 - 1000, T0 - 3 * 86_400_000, T0 - 30 * 86_400_000], phase: () => 1, startedAt: () => T0, events: () => [], version: () => '1.0.0',
-  playerName: (uid) => (uid === 'u1' ? 'Falken' : undefined), eventPlans: () => [], changeEvent: () => ({ ok: true }), resetWorld: () => {}, restart: () => {},
+  playerName: (uid) => (uid === 'u1' ? 'Falken' : undefined), eventPlans: () => [], changeEvent: () => ({ ok: true }), resetWorld: () => {}, restoreWorld: () => {}, restart: () => {},
 });
 
 const noPlayers: PanelPlayerSource = {

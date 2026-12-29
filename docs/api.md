@@ -89,7 +89,7 @@ Antwort:
 ### Zurückgesetztes Dorf (`village_reset`)
 Hat die Verwaltung ein Dorf zurückgesetzt, antwortet der Server auf jede angemeldete Anfrage dieses Dorfs mit `409 { code: 'village_reset', mark, started }`, bis das Gerät die Kennung `mark` im Kopf `X-Village-Reset` mitschickt (mehrere mit Komma, höchstens 10). `started: true` heißt: Das neue Dorf gibt es schon, das Gerät holt es, statt neu anzufangen. Ausgenommen sind `/world/migrate-guest`, `/client/report` und `/characters`. Regeln in `src/shared/villageReset.ts` und `src/server/villageReset.ts`.
 
-Wird die ganze Welt zurückgesetzt (`POST /panel/v1/world/reset`, nur intern), bekommt jeder Spieler mit Dorf dieselbe neue Kennung. Bis zum Neustart antwortet der Server mit `503 { code: 'restarting' }`. `worldStartedAt` in `GET /api/v1/world/state` und in `world:init` ist der Beginn der Welt: Ändert er sich, lädt eine offene Seite neu.
+Wird die ganze Welt zurückgesetzt (`POST /panel/v1/world/reset`, nur intern), bekommt jeder Spieler mit Dorf dieselbe neue Kennung. Dasselbe gilt, wenn eine Sicherung zurückgeholt wird (zusätzlich `backup` mit dem Dateinamen aus `GET /panel/v1/world/backups`). Bis zum Neustart antwortet der Server mit `503 { code: 'restarting' }`. `worldStartedAt` in `GET /api/v1/world/state` und in `world:init` ist der Beginn der Welt: Ändert er sich, lädt eine offene Seite neu.
 
 ### `GET /api/v1/player/save` *(Bearer erforderlich)*
 Lädt den dauerhaft auf dem Server gespeicherten Spielstand für die verifizierte UID.

@@ -82,6 +82,7 @@ const PROBLEM: Record<string, string> = {
   too_many_changes: 'Für dieses Event sind schon zu viele Änderungen geplant.',
   bad_confirm: 'Das stimmt nicht überein. Es wurde nichts zurückgesetzt.',
   backup_failed: 'Das Sichern oder Zurücksetzen hat nicht geklappt. Es ist alles wie vorher.',
+  restore_failed: 'Das Zurückholen hat nicht geklappt. Es ist alles wie vorher.',
   unknown_player: 'Diesen Spieler gibt es auf dieser Welt nicht mehr.',
   bad_duration: 'Diese Dauer geht nicht.',
   bad_amount: 'Eine der Mengen ist zu groß oder ungültig.',
@@ -302,11 +303,19 @@ export function createPanel(deps: PanelDeps): { app: express.Express; setupCode:
     if (!a.ok) return refuse(res, a);
     res.json({ ok: true });
   }));
-  /** Ganze Welt zurücksetzen: Name der Welt, dazu Passwort und ein neuer Handy-Code. Beim Teststart reicht der Name. */
+  app.get('/api/world/backups', guarded(async (req, res) => {
+    const world = worldOf(req.query.world, res);
+    if (world < 0) return;
+    const a = await deps.ask(world, 'world/backups');
+    if (!a.ok) return refuse(res, a);
+    res.json({ ok: true, backups: a.backups });
+  }));
+  /** Ganze Welt zurücksetzen oder (mit `backup`) eine Sicherung zurückholen: Name der Welt, dazu Passwort und ein neuer Handy-Code. Beim Teststart reicht der Name. */
   app.post('/api/world/reset', guarded(async (req, res) => {
     const world = worldOf(req.body?.world, res);
     if (world < 0) return;
     const confirm = str(req.body?.confirm, 80).trim();
+    const backup = req.body?.backup === undefined ? undefined : str(req.body.backup, 160);
     // Der Name kommt von der Welt selbst: Zeigt die Liste der Verwaltung auf die falsche Welt, fällt es hier auf
     const state = await deps.ask(world, 'overview');
     if (!state.ok) return refuse(res, state);
@@ -315,13 +324,13 @@ export function createPanel(deps: PanelDeps): { app: express.Express; setupCode:
     if (!skipCode) {
       if (blocked(req, res)) return;
       if (!(await accounts.verify(res.locals.name, str(req.body?.password, 200), str(req.body?.code, 6), now()))) {
-        log.add({ ...entry, at: now(), action: 'Zurücksetzen der Welt fehlgeschlagen', note: 'Passwort oder Code falsch' });
+        log.add({ ...entry, at: now(), action: `${backup === undefined ? 'Zurücksetzen' : 'Zurückholen'} der Welt fehlgeschlagen`, note: 'Passwort oder Code falsch' });
         return fail(res, 400, 'Passwort oder Code stimmt nicht. Jeder Code gilt nur einmal, warte also auf den nächsten.');
       }
       guard.success(addressKey(ipOf(req)));
     }
-    const a = await deps.ask(world, 'world/reset', { confirm });
-    if (a.ok || a.code === 'unreachable') log.add({ ...entry, at: now(), action: `Welt zurückgesetzt${a.ok ? '' : ' (keine Antwort der Welt)'}`, note: str(req.body?.reason, 200).trim() });
+    const a = await deps.ask(world, 'world/reset', { confirm, ...(backup === undefined ? {} : { backup }) });
+    if (a.ok || a.code === 'unreachable') log.add({ ...entry, at: now(), action: `${backup === undefined ? 'Welt zurückgesetzt' : 'Welt zurückgeholt'}${a.ok ? '' : ' (keine Antwort der Welt)'}`, note: [backup, str(req.body?.reason, 200).trim()].filter(Boolean).join(', ') });
     if (!a.ok) return refuse(res, a);
     res.json({ ok: true });
   }));

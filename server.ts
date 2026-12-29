@@ -211,7 +211,7 @@ import { EconomyShadowTracker, createFileLogSink } from './src/server/economySha
 import { createClientReportSink, sanitizeClientReport } from './src/server/clientReports';
 import { createPanelApi, PANEL_API_DEFAULT_PORT, panelApiToken } from './src/server/panelApi.ts';
 import { BANNED_CODE, Moderation } from './src/server/moderation.ts';
-import { resetWholeWorld, unseenReset, writeResetBackup } from './src/server/villageReset.ts';
+import { resetWholeWorld, restoreWholeWorld, unseenReset, writeResetBackup } from './src/server/villageReset.ts';
 import { RESET_CODE, RESET_HEADER } from './src/shared/villageReset.ts';
 import { loadPatchNotes } from './src/server/patchnotes.ts';
 import { buildCalendar } from './src/shared/eventCalendar.ts';
@@ -6002,8 +6002,13 @@ export class ErrorOverlay extends HTMLElement {}
           worldClosing = true;
           mailboxes.closed = true;
         },
+        restoreWorld: (name, nowMs) => {
+          restoreWholeWorld({ dataDir: WORLD.dataDir, name, snapshot: worldStore.snapshotText(), writeRestored: (raw) => worldStore.writeRestoredWorld(raw), nowMs });
+          worldClosing = true;
+          mailboxes.closed = true;
+        },
         restart: () => {
-          console.log('[PanelAPI] The world was reset. Stopping now, the next start loads the new world.');
+          console.log('[PanelAPI] The world was replaced. Stopping now, the next start loads it.');
           process.exit(0);
         },
         changeEvent: (kind, body, nowMs) => {

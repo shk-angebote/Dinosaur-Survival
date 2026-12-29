@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
+import { listResetBackups } from './villageReset.ts';
 import { announce, createCode, listCodes, penalize, resetVillage, searchPlayers, sendGift, sendGiftToAll, stopCode, type PanelPlayerSource, type PanelResult } from './panelPlayers.ts';
 import { BACKUP_NAME } from './worldPersistence.ts';
 import { EVENT_KINDS } from './eventPlan.ts';
@@ -98,19 +99,22 @@ export interface PanelWorldSource {
   eventPlans: (nowMs: number) => PanelEvent[];
   /** Sichert die Welt und ersetzt sie durch eine leere. */
   resetWorld: (nowMs: number) => void;
+  /** Sichert die Welt und ersetzt sie durch eine Sicherung aus `reset-sicherungen`. */
+  restoreWorld: (name: string, nowMs: number) => void;
   /** Beendet den Prozess, damit die neue Welt lädt. */
   restart: () => void;
   changeEvent: (kind: PanelEventKind, body: Record<string, unknown>, nowMs: number) => { ok: true } | { ok: false; code: string };
 }
 
-/** Zurücksetzen der Welt: Name der Welt abgetippt, `resetWorld` wirft, wenn nichts passiert ist. */
-export function resetWorldChecked(s: Pick<PanelWorldSource, 'world' | 'resetWorld'>, body: Record<string, unknown>, nowMs: number): PanelResult {
+/** Welt zurücksetzen oder (mit `backup`) zurückholen: Name der Welt abgetippt. Beides wirft, wenn nichts passiert ist. */
+export function resetWorldChecked(s: Pick<PanelWorldSource, 'world' | 'resetWorld' | 'restoreWorld'>, body: Record<string, unknown>, nowMs: number): PanelResult {
   if (typeof body.confirm !== 'string' || body.confirm.trim() !== s.world.name) return { ok: false, code: 'bad_confirm' };
   try {
-    s.resetWorld(nowMs);
+    if (body.backup === undefined) s.resetWorld(nowMs);
+    else s.restoreWorld(String(body.backup), nowMs);
   } catch (err) {
-    console.error('[PanelAPI] World reset failed, nothing changed:', (err as Error).message);
-    return { ok: false, code: 'backup_failed' };
+    console.error('[PanelAPI] World was not replaced, nothing changed:', (err as Error).message);
+    return { ok: false, code: body.backup === undefined ? 'backup_failed' : 'restore_failed' };
   }
   return { ok: true };
 }
@@ -176,6 +180,10 @@ export function createPanelApi(token: string, source: PanelWorldSource, players:
   post('/panel/v1/codes', createCode);
   post('/panel/v1/codes/stop', stopCode);
   post('/panel/v1/announce', announce);
+  app.get('/panel/v1/world/backups', (_req, res) => {
+    const backups = listResetBackups(source.dataDir).map((b) => ({ ...b, player: b.label.startsWith('dorf-') ? source.playerName(b.label.slice(5)) ?? b.label.slice(5) : '' }));
+    res.json({ ok: true, backups });
+  });
   post('/panel/v1/world/reset', (_src, body, nowMs) => resetWorldChecked(source, body, nowMs), source.restart);
   app.get('/panel/v1/events', (_req, res) => void res.json({ ok: true, serverTimeMs: now(), events: source.eventPlans(now()) }));
   post('/panel/v1/events', (_src, body, nowMs) => {

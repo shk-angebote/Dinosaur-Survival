@@ -7,7 +7,7 @@ import test from 'node:test';
 import { MailboxFiles } from '../src/server/mailboxFiles.ts';
 import { resetWorldChecked } from '../src/server/panelApi.ts';
 import { SqliteWorldPersistence } from '../src/server/sqlitePersistence.ts';
-import { RESET_BACKUP_DIR, loadResetMarks, resetWholeWorld, unseenReset, writeResetBackup } from '../src/server/villageReset.ts';
+import { RESET_BACKUP_DIR, listResetBackups, loadResetMarks, resetWholeWorld, restoreWholeWorld, unseenReset, writeResetBackup } from '../src/server/villageReset.ts';
 import { PersistentWorldStore } from '../src/server/worldStore.ts';
 import { CLEAN_START_RESET_VERSION } from '../src/shared/apiTypes.ts';
 import { addKnownReset, RESET_MARK } from '../src/shared/villageReset.ts';
@@ -140,13 +140,56 @@ test('Ganze Welt: Klappt das Schreiben nicht, bleibt alles wie vorher', () => {
   let saves = 0;
   const store = new PersistentWorldStore({ load: () => null, save: () => { if (++saves === 1) throw new Error('Platte voll'); }, snapshotNow: () => {} } as never);
   settle(store, ME, 200);
-  const s = { world: { id: 'w', name: 'Caldera 1' }, resetWorld: (nowMs: number) => void resetWholeWorld({ dataDir: dir, snapshot: store.snapshotText(), writeFresh: () => store.writeFreshWorld(nowMs), nowMs }) };
+  const s = { world: { id: 'w', name: 'Caldera 1' }, restoreWorld: () => { throw new Error('gibt es nicht'); }, resetWorld: (nowMs: number) => void resetWholeWorld({ dataDir: dir, snapshot: store.snapshotText(), writeFresh: () => store.writeFreshWorld(nowMs), nowMs }) };
   assert.deepEqual(resetWorldChecked(s, { confirm: 'Caldera 2' }, T0), { ok: false, code: 'bad_confirm' });
   assert.deepEqual(resetWorldChecked(s, {}, T0), { ok: false, code: 'bad_confirm' });
   assert.equal(saves, 0);
   assert.deepEqual(resetWorldChecked(s, { confirm: 'Caldera 1' }, T0), { ok: false, code: 'backup_failed' });
+  assert.deepEqual(resetWorldChecked(s, { confirm: 'Caldera 1', backup: 'x' }, T0), { ok: false, code: 'restore_failed' });
   assert.deepEqual([boxes.load(ME).entries.length, has(store, ME), store.resetMarks], [1, [true, true, true], {}]);
   store.schedulePersist();
   store.flushSync();
   assert.equal(saves, 2, 'die alte Welt speichert weiter');
+});
+
+test('Zurückholen: alter Stand samt Briefen, und jedes Gerät muss seinen Stand verwerfen', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'welt-'));
+  const box = (uid: string) => new MailboxFiles(path.join(dir, 'mail')).load(uid).entries.map((m) => m.id);
+  const world = (run: (store: PersistentWorldStore) => void) => {
+    const db = new SqliteWorldPersistence(dir);
+    const store = new PersistentWorldStore(db);
+    try { run(store); store.flushSync(); } finally { db.close(); }
+  };
+  let old = '';
+  world((store) => {
+    settle(store, ME, 200);
+    store.bossWorld.startedAt = 1000;
+    new MailboxFiles(path.join(dir, 'mail')).deliver(ME, mail as never);
+    old = resetWholeWorld({ dataDir: dir, snapshot: store.snapshotText(), writeFresh: () => store.writeFreshWorld(T0), nowMs: T0 });
+  });
+  let mark = '';
+  world((store) => {
+    mark = store.resetMarks[ME];
+    settle(store, ME, 300);
+    settle(store, 'neuling', 340);
+    new MailboxFiles(path.join(dir, 'mail')).deliver(ME, { ...mail, id: 'm2' } as never);
+    let nowMs = T0;
+    const restore = (name: string) => restoreWholeWorld({ dataDir: dir, name, snapshot: store.snapshotText(), writeRestored: (raw) => store.writeRestoredWorld(raw), nowMs: (nowMs += 1000) });
+    assert.throws(() => restore('../moderation.json'));
+    assert.throws(() => restore('2026-01-01T00-00-00-000Z-welt.json'));
+    fs.writeFileSync(path.join(dir, RESET_BACKUP_DIR, '2026-01-01T00-00-00-000Z-welt.json'), '{"resetVersion":"alt","settlements":[]}');
+    fs.mkdirSync(path.join(dir, RESET_BACKUP_DIR, '2026-01-01T00-00-00-000Z-welt-mail'));
+    assert.throws(() => restore('2026-01-01T00-00-00-000Z-welt.json'), /version/);
+    assert.deepEqual(box(ME), ['m2'], 'Briefe wieder da, wo sie waren');
+    restore(old);
+    assert.deepEqual(box(ME), ['m1']);
+  });
+  world((store) => {
+    assert.deepEqual([store.settlements.get(ME)?.tileX, store.settlements.size, store.bossWorld.startedAt], [200, 1, 1000]);
+    assert.notEqual(store.resetMarks[ME], mark, 'auch ein Gerät, das schon neu angefangen hat, wird abgewiesen');
+    assert.equal(store.resetMarks[ME], store.resetMarks.neuling, 'auch wer in der Sicherung fehlt');
+  });
+  const newest = listResetBackups(dir)[0];
+  assert.equal(newest.label, 'vorher');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, RESET_BACKUP_DIR, newest.name), 'utf8')).settlements.length, 2, 'der Stand von eben lässt sich auch zurückholen');
 });

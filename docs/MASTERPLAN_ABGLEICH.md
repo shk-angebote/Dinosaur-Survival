@@ -43,7 +43,7 @@ Ehrlich getrennt: **Fertig** · **Teilweise** · **Nicht vorhanden** · *nicht g
 
 - Weltboss-Event mit Schadensrangliste (9.1, 11.3) und PvP-Event (11.4).
 - Chat-Übersetzung und private Nachrichten (13).
-- Admin-Webseite (17): gebaut sind Anmeldung, Übersicht, Meldungen, Protokoll, Spieler sperren und stummschalten, Geschenke und Briefe an einen oder alle Spieler, Geschenkcodes, Ankündigungen, Events steuern, einzelne Dörfer und ganze Welten zurücksetzen (noch nicht live, siehe `docs/verwaltung.md`). Einen gesicherten Stand zurückholen geht nur von Hand.
+- Admin-Webseite (17): gebaut sind Anmeldung, Übersicht, Meldungen, Protokoll, Spieler sperren und stummschalten, Geschenke und Briefe an einen oder alle Spieler, Geschenkcodes, Ankündigungen, Events steuern, einzelne Dörfer und ganze Welten zurücksetzen und eine Sicherung zurückholen (noch nicht live, siehe `docs/verwaltung.md`).
 - Introsequenz (16).
 - Android, iOS, Steam (3): nur Browser.
 - Echte Bezahlung (15).

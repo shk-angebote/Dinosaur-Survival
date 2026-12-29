@@ -24,7 +24,7 @@ Live ist sie noch nicht eingerichtet.
 | Ankündigung | kurze Nachricht an alle, die gerade spielen |
 | Meldungen | Abstürze und lange Verbindungsabbrüche der Geräte (`client-reports.log`), höchstens 50 je Welt |
 | Protokoll | die letzten 100 Anmeldungen und Aktionen |
-| Zurücksetzen | eine ganze Welt neu beginnen lassen |
+| Zurücksetzen | eine ganze Welt neu beginnen lassen oder eine Sicherung zurückholen |
 
 „Verbundene Geräte“ zählt offene Verbindungen. Wer zwei Fenster offen hat, zählt zweimal.
 
@@ -56,15 +56,16 @@ Live ist sie noch nicht eingerichtet.
 
 ## Zurückholen
 
-**Nur von Hand, betrifft die ganze Welt:** Alle Spieler dieser Welt landen wieder auf dem Stand vor dem Zurücksetzen.
+Seite „Zurücksetzen“, bei der Welt „Sicherungen“ aufklappen und „Zurückholen“ drücken. Verlangt werden dieselben Bestätigungen wie beim Zurücksetzen.
 
-1. Welt anhalten und den Datenordner kopieren.
-2. Alle Dateien, die mit `world.db` beginnen, in einen anderen Ordner verschieben.
-3. Die gewünschte Datei aus `reset-sicherungen` in den Datenordner kopieren und in `world-state.json` umbenennen.
-4. Nur nach dem Zurücksetzen einer ganzen Welt: den Ordner `mail` wegschieben, den Ordner mit der Endung `-welt-mail` in den Datenordner kopieren und in `mail` umbenennen.
-5. Welt starten. Sie übernimmt den Stand in eine neue `world.db`.
+- Es betrifft **immer die ganze Welt**, auch wenn die Sicherung vom Zurücksetzen eines einzelnen Dorfs stammt: Alle Spieler landen wieder auf dem Stand von damals. Was seitdem passiert ist, ist weg.
+- Der Stand von heute wird vorher gesichert („vor einem Zurückholen“). Ein Irrtum lässt sich also auch zurücknehmen.
+- Briefe kommen mit zurück, wenn die ganze Welt zurückgesetzt war. Beim Zurücksetzen eines Dorfs waren sie nie weg, dann bleiben die von heute.
+- Sperren, Geschenkcodes und das Protokoll bleiben, wie sie heute sind.
+- Danach startet die Welt neu, lokal mit `npm run dev`. Wer das Spiel offen hat, sieht den Startbildschirm oder „Dein Dorf ist gerade woanders offen“. Mit „Lager fortsetzen“ oder „Hier weiterspielen“ kommt das alte Dorf.
+- Wer erst nach der Sicherung angefangen hat, beginnt noch einmal neu.
 
-Das Laden des Weltstands ist geprüft, das Zurückholen der Briefe noch nicht. Wie sich Geräte verhalten, auf denen schon das neue Dorf läuft, ist noch nicht geprobt.
+**Nicht von Hand Dateien austauschen:** Dabei behalten die Geräte ihren neuen Stand. Ein offenes Spiel hat das zurückgeholte Dorf in der Probe nach Sekunden auf die Rohstoffe des neuen Dorfs gesetzt. Nur der Knopf vergibt neue Kennungen, die das verhindern.
 
 ## Geschenke
 

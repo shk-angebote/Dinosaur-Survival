@@ -556,9 +556,6 @@ export class PersistentWorldStore {
    * neu starten. Es bleiben nur der Platz für Charakter 2 und die Kennungen, mit denen alte Spielstände abgewiesen werden.
    */
   writeFreshWorld(nowMs: number): void {
-    const mark = newResetMark();
-    const resetMarks = { ...this.resetMarks };
-    for (const uid of [...this.settlements.keys(), ...this.playerSaves.keys(), ...this.economyLedgers.keys()]) resetMarks[uid] = mark;
     const fresh: PersistedWorldSnapshot = {
       version: 4,
       resetVersion: CLEAN_START_RESET_VERSION,
@@ -568,10 +565,31 @@ export class PersistentWorldStore {
       playerSaves: {},
       bossWorld: { startedAt: nowMs, bosses: {} },
       characters: serializeCharacterBook(this.characters),
-      resetMarks,
     };
-    if (this.persistence.saveSnapshot) this.persistence.saveSnapshot(fresh as unknown as Record<string, unknown>);
-    else this.persistence.save(JSON.stringify(fresh));
+    this.replaceWorld(fresh);
+  }
+
+  /**
+   * Ersetzt den gespeicherten Weltstand durch eine Sicherung. Jedes Dorf bekommt eine neue Kennung: Sonst meldet ein Gerät, auf dem
+   * inzwischen ein neues Dorf läuft, dessen Zahlen, und der Server bucht den Unterschied als Ausgabe ab.
+   */
+  writeRestoredWorld(raw: string): void {
+    const snapshot = JSON.parse(raw) as PersistedWorldSnapshot;
+    if (snapshot.resetVersion !== CLEAN_START_RESET_VERSION || !Array.isArray(snapshot.settlements)) throw new Error('Backup does not fit this game version.');
+    this.replaceWorld(snapshot);
+  }
+
+  private replaceWorld(next: PersistedWorldSnapshot): void {
+    const mark = newResetMark();
+    const resetMarks = { ...loadResetMarks(next.resetMarks), ...this.resetMarks };
+    const known = [
+      this.settlements.keys(), this.playerSaves.keys(), this.economyLedgers.keys(), Object.keys(resetMarks),
+      next.settlements.map((s) => s.uid), Object.keys(next.playerSaves ?? {}), Object.keys(next.economyLedgers ?? {}),
+    ];
+    for (const uids of known) for (const uid of uids) resetMarks[uid] = mark;
+    const world = { ...next, resetMarks };
+    if (this.persistence.saveSnapshot) this.persistence.saveSnapshot(world as unknown as Record<string, unknown>);
+    else this.persistence.save(JSON.stringify(world));
     this.closed = true;
   }
 
