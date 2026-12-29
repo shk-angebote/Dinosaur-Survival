@@ -2,6 +2,7 @@
 const app = document.getElementById('app');
 const REFRESH_MS = 30_000;
 let user = null;
+let skipCode = false; // lokaler Teststart ohne Handy-Code
 let timer = 0;
 
 function h(tag, props = {}, ...kids) {
@@ -50,11 +51,11 @@ function span(ms) {
 // ---------- Anmeldung ----------
 function gate(title, intro, ...rest) {
   clearTimeout(timer);
-  app.replaceChildren(h('main', { class: 'gate' }, fire(), h('h1', {}, title), intro && h('p', { class: 'sub' }, intro), ...rest));
+  app.replaceChildren(h('main', { class: 'gate' }, fire(), h('h1', {}, title), intro ? h('p', { class: 'sub' }, intro) : '', ...rest.filter(Boolean)));
   app.querySelector('input')?.focus();
 }
 const field = (label, name, attrs = {}, hint) => h('label', {}, label, h('input', { name, required: true, ...attrs }), hint && h('span', {}, hint));
-const codeField = () => field('Code aus der Handy-App', 'code', { inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: 6 }, '6 Ziffern, alle 30 Sekunden neu');
+const codeField = () => !skipCode && field('Code aus der Handy-App', 'code', { inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', maxlength: 6 }, '6 Ziffern, alle 30 Sekunden neu');
 function form(button, fields, submit) {
   const note = h('p', { class: 'bad', role: 'alert' });
   const go = h('button', { class: 'go' }, button);
@@ -75,7 +76,7 @@ function showLogin(message) {
     field('Passwort', 'password', { type: 'password', autocomplete: 'current-password' }),
     codeField(),
   ], async (v, el) => {
-    el.elements.code.value = '';
+    if (el.elements.code) el.elements.code.value = '';
     user = (await call('login', v)).name;
     route();
   }));
@@ -87,8 +88,8 @@ function showSetup() {
 }
 function showSetupAccount(setupCode, secret) {
   const uri = `otpauth://totp/Ashvale%20Verwaltung?secret=${secret}&issuer=Ashvale`;
-  gate('Dein Konto', null,
-    h('ol', { class: 'steps' },
+  gate('Dein Konto', skipCode ? 'Teststart ohne Handy-Code. Dieses Konto gilt nur für den lokalen Test.' : null,
+    !skipCode && h('ol', { class: 'steps' },
       h('li', {}, 'Öffne am Handy eine Code-App, zum Beispiel Google Authenticator.'),
       h('li', {}, 'Wähle dort „Einrichtungsschlüssel eingeben“, nenne den Eintrag „Ashvale“ und tippe diesen Schlüssel ab:', h('code', { class: 'secret' }, secret.match(/.{1,4}/g).join(' ')), h('a', { href: uri }, 'Am Handy: direkt in der App öffnen')),
       h('li', {}, 'Lege hier Name und Passwort fest und gib den Code aus der App ein.')),
@@ -213,6 +214,7 @@ addEventListener('hashchange', route);
 try {
   const state = await call('state');
   user = state.name;
+  skipCode = state.skipCode;
   if (state.setup) showSetup();
   else if (user) route();
   else showLogin();

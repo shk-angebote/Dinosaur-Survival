@@ -64,6 +64,8 @@ export interface PanelDeps {
   /** Livebetrieb mit https: Cookie nur verschlüsselt. */
   secure: boolean;
   trustProxyHops: number;
+  /** Nur für den lokalen Test: Anmeldung ohne Handy-Code. Im Livebetrieb verboten. */
+  skipCode?: boolean;
   worlds: () => Promise<WorldResult[]>;
   now?: () => number;
 }
@@ -73,6 +75,8 @@ const str = (v: unknown, max: number): string => (typeof v === 'string' && v.len
 
 export function createPanel(deps: PanelDeps): { app: express.Express; setupCode: string | null } {
   const now = deps.now ?? Date.now;
+  const skipCode = deps.skipCode === true;
+  if (skipCode && (deps.secure || deps.trustProxyHops > 0)) throw new Error('Ohne Handy-Code geht es nur beim lokalen Test, nicht im Livebetrieb.');
   const accounts = new AccountStore(deps.dir);
   const log = new PanelLog(deps.dir);
   const sessions = new Sessions();
@@ -130,7 +134,7 @@ export function createPanel(deps: PanelDeps): { app: express.Express; setupCode:
   app.use('/api', express.json({ limit: '10kb' }));
 
   app.get('/api/state', (req, res) => {
-    res.json({ ok: true, setup: accounts.empty, name: sessions.get(cookieOf(req), now(), false) });
+    res.json({ ok: true, setup: accounts.empty, skipCode, name: sessions.get(cookieOf(req), now(), false) });
   });
 
   app.post('/api/setup/start', (req, res) => {
@@ -149,7 +153,7 @@ export function createPanel(deps: PanelDeps): { app: express.Express; setupCode:
     const password = str(req.body?.password, 200);
     if (!/^[\p{L}\p{N} _.-]{2,24}$/u.test(name)) return fail(res, 400, 'Der Name braucht 2 bis 24 Buchstaben oder Ziffern.');
     if (password.length < PASSWORD_MIN) return fail(res, 400, `Das Passwort braucht mindestens ${PASSWORD_MIN} Zeichen.`);
-    const counter = matchTotp(setupSecret, str(req.body?.code, 6), now());
+    const counter = skipCode ? 0 : matchTotp(setupSecret, str(req.body?.code, 6), now());
     if (counter === null) return fail(res, 400, 'Der Code aus der App stimmt nicht. Prüfe, ob die Uhr am Handy richtig geht.');
     if (!(await accounts.createOwner(name, password, setupSecret, counter, now()))) return fail(res, 409, 'Die Verwaltung ist schon eingerichtet.');
     setupCode = null;
@@ -159,7 +163,7 @@ export function createPanel(deps: PanelDeps): { app: express.Express; setupCode:
   app.post('/api/login', guarded(async (req, res) => {
     if (accounts.empty) return fail(res, 409, 'Die Verwaltung ist noch nicht eingerichtet.');
     if (blocked(req, res)) return;
-    const name = await accounts.verify(str(req.body?.name, 100).trim(), str(req.body?.password, 200), str(req.body?.code, 6), now());
+    const name = await accounts.verify(str(req.body?.name, 100).trim(), str(req.body?.password, 200), str(req.body?.code, 6), now(), skipCode);
     if (!name) {
       log.add({ at: now(), who: '', action: 'Anmeldung fehlgeschlagen', ip: ipOf(req) });
       return fail(res, 401, 'Name, Passwort oder Code stimmt nicht. Jeder Code gilt nur einmal.');

@@ -131,6 +131,22 @@ test('Webseite: einrichten, anmelden, abmelden und Schutz', async () => {
   }
 });
 
+test('Teststart ohne Handy-Code: nur lokal, Passwort bleibt Pflicht', async () => {
+  const worlds = async (): Promise<WorldResult[]> => [];
+  assert.throws(() => createPanel({ dir: tmp(), secure: true, trustProxyHops: 0, skipCode: true, worlds }));
+  assert.throws(() => createPanel({ dir: tmp(), secure: false, trustProxyHops: 1, skipCode: true, worlds }));
+  const { app, setupCode } = createPanel({ dir: tmp(), secure: false, trustProxyHops: 0, skipCode: true, worlds });
+  const { base, close } = await listen(app);
+  const post = async (p: string, body: unknown) => (await fetch(`${base}/api/${p}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: base }, body: JSON.stringify(body) })).status;
+  try {
+    assert.equal(await post('setup', { setupCode, name: 'Test', password: 'nur-ein-testwort' }), 200);
+    assert.equal(await post('login', { name: 'Test', password: 'falsch' }), 401);
+    assert.equal(await post('login', { name: 'Test', password: 'nur-ein-testwort' }), 200);
+  } finally {
+    close();
+  }
+});
+
 const source = (dataDir: string): PanelWorldSource => ({
   world: { id: 'w1', name: 'Welt' }, dataDir, online: () => 0, villages: () => 3, alliances: () => 1,
   lastSeen: () => [T0 - 1000, T0 - 3 * 86_400_000, T0 - 30 * 86_400_000], phase: () => 1, startedAt: () => T0, events: () => [], version: () => '1.0.0',

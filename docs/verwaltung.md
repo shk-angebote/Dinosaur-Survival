@@ -9,6 +9,8 @@ Spieler sperren, Geschenke, Events steuern und Zurücksetzen gibt es noch nicht.
 2. In einem zweiten Fenster: `npm run panel`. Dort steht beim ersten Mal ein **Einrichtungscode**.
 3. `http://localhost:3010` öffnen, Einrichtungscode eingeben, den Schlüssel in eine Code-App am Handy eintragen (zum Beispiel Google Authenticator), Name und Passwort festlegen.
 
+**Nur zum Testen ohne Handy-Code:** `npm run panel:test` statt `npm run panel`. Einrichtungscode, Name und Passwort braucht es weiterhin. Das Testkonto liegt getrennt in `data/panel-test`, im Livebetrieb startet dieser Modus nicht.
+
 **Passwort oder Handy verloren:** Verwaltung beenden, `data/panel/konten.json` löschen, neu starten. Dann gibt es einen neuen Einrichtungscode.
 
 ## Seiten

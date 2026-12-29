@@ -73,11 +73,12 @@ export class AccountStore {
     this.save();
     return true;
   }
-  /** Name des Kontos oder null. Rechnet auch bei falschem Namen, damit die Antwortzeit nichts verrät. */
-  async verify(name: string, password: string, code: string, nowMs: number): Promise<string | null> {
+  /** Name des Kontos oder null. `skipCode` nur für den lokalen Test. Rechnet auch bei falschem Namen, damit die Antwortzeit nichts verrät. */
+  async verify(name: string, password: string, code: string, nowMs: number, skipCode = false): Promise<string | null> {
     const account = this.accounts.find((a) => a.name.toLowerCase() === name.toLowerCase());
     const hash = await hashPassword(password, Buffer.from(account?.salt ?? '00'.repeat(16), 'hex'));
     if (!account || !crypto.timingSafeEqual(hash, Buffer.from(account.hash, 'hex'))) return null;
+    if (skipCode) return account.name;
     const counter = matchTotp(account.totp, code, nowMs, account.usedCounter);
     if (counter === null) return null;
     account.usedCounter = counter; // jeder Code gilt nur einmal
