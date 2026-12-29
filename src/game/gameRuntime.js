@@ -259,8 +259,8 @@ import heroBrakImg from '../assets/images/hero_brak_portrait_1795960813978.jpg';
 import heroKragImg from '../assets/images/hero_krag_portrait_1795960814573.jpg';
 import { currentMission } from '../shared/missionRules';
 import { huntWarningHtml } from './huntWarning';
-import { COMPANION_ITEM_NAMES, companionAttackPct, companionLossFactor, withCompanionCapacity, withCompanionSpeed } from '../shared/companionRules';
-import { COMPANION_ITEM_DESC, COMPANION_NAMES, COMPANIONS_EVENT, OPEN_STABLE_EVENT, companionFields, companionRowHtml, companionSent, companionsChanged, companionView, connectCompanions, currentBonus } from './companionStore';
+import { COMPANION_ITEM_NAMES, FIRE_CHUNK_SUPPLY, companionAttackPct, companionLossFactor, withCompanionCapacity, withCompanionSpeed } from '../shared/companionRules';
+import { COMPANION_ITEM_DESC, COMPANION_NAMES, COMPANIONS_EVENT, OPEN_STABLE_EVENT, companionFields, companionRowHtml, companionSent, companionsChanged, companionView, connectCompanions, currentBonus, stableSupplyList } from './companionStore';
 
 // Extrahierte Spiel-Engine aus dem ursprünglichen Monolithen — sauber eingebunden in die React/TypeScript-Struktur.
 let runtimeInitialized = false;
@@ -7962,7 +7962,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return {
             id: chunk.id,
             coords: `[X: ${Math.round((chunk.xPct / 100) * WORLD_GRID_COLS)}, Y: ${Math.round((chunk.yPct / 100) * WORLD_GRID_ROWS)}]`,
-            loot: fireLoot(calm.stoneNet * 60, fireAshLeft(state.fireRainTally, now), getInventoryItemDisplayName),
+            loot: fireLoot(calm.stoneNet * 60, fireAshLeft(state.fireRainTally, now), getInventoryItemDisplayName, stableSupplyList(FIRE_CHUNK_SUPPLY)),
             march: fmtDuration(getWorldMarchTravelSec(chunk, heroIds, 'gather', 'gather')),
             salvage: fmtDuration(FIRE_RAIN.salvageMs / 1000),
             left,

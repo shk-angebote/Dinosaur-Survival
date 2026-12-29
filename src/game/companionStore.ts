@@ -5,6 +5,7 @@
 import { tm } from '../shared/mailI18n';
 import {
   COMPANION_IDS,
+  COMPANION_ITEM_NAMES,
   COMPANION_STATS,
   COMPANIONS,
   companionBonus,
@@ -16,10 +17,12 @@ import {
   type CompanionItem,
   type CompanionsDTO,
   type CompanionStat,
-  type CompanionUse
+  type CompanionUse,
+  type Supply
 } from '../shared/companionRules';
 import type { EconomyCommandRequest, EconomyCommandResponse } from '../shared/apiTypes';
 import { gameNow } from './gameClock';
+import { lootList } from './lootList';
 
 export const COMPANIONS_EVENT = 'ashvale:companions';
 export const OPEN_STABLE_EVENT = 'ashvale:stable';
@@ -63,6 +66,10 @@ export const stableCommand = (command: Partial<EconomyCommandRequest>): Promise<
 export const companionsChanged = (): void => {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(COMPANIONS_EVENT));
 };
+
+/** Nachschub für den Stall als Text. Ohne Stall gibt es keinen, dann bleibt die Liste leer. */
+export const stableSupplyList = (supply: Supply): string[] =>
+  (source()?.stableLevel ?? 0) >= 1 ? lootList(supply as Record<string, number>, (id) => tm(COMPANION_ITEM_NAMES[id as CompanionItem])) : [];
 
 export interface CompanionView {
   companions: CompanionsDTO;
@@ -142,12 +149,17 @@ export const currentBonus = (use: CompanionUse | null | undefined): CompanionBon
 export function companionSent(use: CompanionUse): void {
   const c = choiceFor(use);
   if (c.skill) setChoice(use, { ...c, skill: false });
+  // Gleich nachfragen, wer jetzt unterwegs ist. Sonst steht der Begleiter bis zum nächsten Abgleich noch als frei da.
+  if (typeof window !== 'undefined') void window.DinoMultiplayer?.requestEconomySync?.();
 }
 
 // ---------------------------------------------------------------- Anzeige
 
 export const pct = (n: number): string => `+${String(Math.round(n * 10) / 10).replace('.', ',')} %`;
 export const bonusParts = (b: CompanionBonus): string[] => COMPANION_STATS.filter((s) => b[s]).map((s) => `${tm(STAT_NAMES[s])} ${pct(b[s]!)}`);
+/** Ohne Werte, die bei dieser Unternehmung nichts bringen: Jagdbeute gibt es nur bei der Jagd, Sammeltempo nur beim Sammeln. */
+const usefulParts = (use: CompanionUse, b: CompanionBonus): string[] =>
+  bonusParts({ ...b, loot: use === 'hunt' ? b.loot : 0, gather: use === 'gather' ? b.gather : 0 });
 export const companionImage = (id: CompanionId, skin = 'natural'): string => `/assets/companions/${id}_${skin}.webp`;
 
 const clock = (ms: number): string => {
@@ -173,7 +185,7 @@ export function companionRowHtml(use: CompanionUse): string {
         ${c ? face(c.id, v) : '<span class="companion-face is-empty">–</span>'}
         <span class="companion-text">
           <b>${tm(c ? COMPANION_NAMES[c.id] : none)}</b>
-          <small>${c ? bonusParts(c.bonus).join(', ') : tm('Begleiter wählen')}</small>
+          <small>${c ? usefulParts(use, c.bonus).join(', ') : tm('Begleiter wählen')}</small>
         </span>
         <span class="companion-change">${tm('Ändern')}</span>
       </button>
@@ -206,7 +218,7 @@ function openList(use: CompanionUse): void {
       .map((id) => {
         const off = !free.includes(id);
         const why = v.companions.guard === id ? 'Bewacht das Dorf' : 'Ist unterwegs';
-        return row(id, face(id, v) + text(`${tm(COMPANION_NAMES[id])} <i>${tm('St.')} ${v.companions.pets[id].level}</i>`, off ? tm(why) : bonusParts(companionBonus(id, v.companions.pets[id])).join(', ')), pick === id || (pick === 'auto' && now?.id === id), off);
+        return row(id, face(id, v) + text(`${tm(COMPANION_NAMES[id])} <i>${tm('St.')} ${v.companions.pets[id].level}</i>`, off ? tm(why) : usefulParts(use, companionBonus(id, v.companions.pets[id])).join(', ')), pick === id || (pick === 'auto' && now?.id === id), off);
       })
       .join('')}
     ${row('none', text(tm('Ohne Begleiter'), ''), pick === 'none')}

@@ -57,9 +57,9 @@ export interface FireLoot {
 }
 
 /** Was in einem Brocken steckt. Ist das Tageslimit für Vulkanasche erreicht, fehlt sie. */
-export function fireLoot(stonePerHour: number, ashLeft: number, nameOf: NameOf): FireLoot {
+export function fireLoot(stonePerHour: number, ashLeft: number, nameOf: NameOf, more: string[] = []): FireLoot {
   return {
-    sure: fireLootList(fireChunkStone(stonePerHour), FIRE_RAIN.items, nameOf),
+    sure: [...fireLootList(fireChunkStone(stonePerHour), FIRE_RAIN.items, nameOf), ...more],
     luck: Object.entries(FIRE_RAIN.chances)
       .filter(([id]) => id !== ASH_ITEM || ashLeft >= 1)
       .map(([id, chance]) => `${nameOf(id)} ${Math.round(chance * 100)} %`),

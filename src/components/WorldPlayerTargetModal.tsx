@@ -1,4 +1,4 @@
-import { withCompanionCapacity } from '../shared/companionRules';
+import { companionAttackPct, withCompanionCapacity } from '../shared/companionRules';
 import { CompanionRow, useCompanion } from './CompanionRow';
 import { gameNow } from '../game/gameClock';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -286,6 +286,8 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, shareMenuOpen, onClose]);
 
+  const companion = useCompanion('pvp');
+  const companionPct = marchComposer === 'attack' ? companionAttackPct(companion?.bonus, 'players') : 0;
   const distanceTiles = useMemo(() => {
     if (!target) return 0;
     return Math.round(
@@ -298,9 +300,9 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
     () =>
       computeRallyTroopPower(troops, {
         unitPower: troopSnapshot.unitPower,
-        bonusPct: troopSnapshot.vipPowerPct,
+        bonusPct: troopSnapshot.vipPowerPct + companionPct,
       }),
-    [troops, troopSnapshot.unitPower, troopSnapshot.vipPowerPct]
+    [troops, troopSnapshot.unitPower, troopSnapshot.vipPowerPct, companionPct]
   );
 
   if (!open || !target) return null;
@@ -389,7 +391,6 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
     else setFeedback({ kind: 'warn', text: tm(res.message || 'Der Server ist nicht erreichbar.', lang) });
   };
 
-  const companion = useCompanion('pvp');
   const marchLimit = withCompanionCapacity(marchCapacity(heroIds, troopSnapshot.heroState, (id) => troopSnapshot.completedTechs.includes(id)), companion?.bonus);
   const toggleHero = (id: string) =>
     setHeroIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < MAX_SQUAD_HEROES ? [...prev, id] : prev));
