@@ -1,0 +1,16 @@
+# Ablegen als /etc/systemd/system/ashvale-paket.service
+[Unit]
+Description=Ashvale Tribes Sicherungspaket (beide Welten)
+
+[Service]
+Type=oneshot
+User=ashvale
+Group=ashvale-sicherung
+SupplementaryGroups=ashvale
+ExecStart=/usr/bin/node --no-warnings /usr/local/lib/ashvale-sicherung/sicherung.mjs packen --welt1 /opt/ashvale/app/data --welt2 /opt/ashvale/data-w2 --ziel /var/backups/ashvale
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateNetwork=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/backups/ashvale

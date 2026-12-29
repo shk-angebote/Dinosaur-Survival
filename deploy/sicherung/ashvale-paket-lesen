@@ -1,0 +1,6 @@
+#!/bin/sh
+# Ablegen als /usr/local/bin/ashvale-paket-lesen. Der Sicherungs-Schlüssel darf nur diesen einen Befehl:
+# das neueste Paket ausgeben. Was der Aufrufer sonst mitschickt, wird nicht beachtet.
+f=$(ls -1 /var/backups/ashvale/ashvale-*.tar.gz 2>/dev/null | tail -n 1)
+[ -n "$f" ] || { echo "Noch kein Paket vorhanden" >&2; exit 1; }
+exec cat "$f"

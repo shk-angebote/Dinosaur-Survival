@@ -103,7 +103,7 @@ systemctl restart ashvale
 
 - **Neue Welt:** Der Server beginnt leer, und im Produktivbetrieb wird nur ein frischer Startstand übernommen. Dein lokaler
   Testfortschritt bleibt auf deinem PC.
-- **Sicherung:** `/opt/ashvale/app/data` ist die gesamte Spielwelt. Das Backup des Anbieters ersetzt keine eigene Kopie auf deinem PC.
+- **Sicherung:** `/opt/ashvale/app/data` (Welt 1) und `/opt/ashvale/data-w2` (Welt 2) sind die gesamte Spielwelt. Eine Kopie kommt täglich auf den PC, Ablauf und Wiederherstellung in `docs/sicherung.md`.
 - **Geheimnis:** `GAME_SESSION_SECRET` nicht ändern, sonst werden alle Gast-Konten ungültig.
 - **Vor fremden Spielern:** Die Welt liegt in einer Datei (höchstens 500 Spielstände), eine Datenbank ist noch offen
   (Aufgabe 5b). Gruppenangriffs-Truppen, Verluste und Marschzeiten prüft der Server noch nicht.
