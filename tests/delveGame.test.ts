@@ -13,7 +13,7 @@ import { CAVE_ENTRY, DELVE, clearedChambers, planDelve } from '../src/shared/din
 import { getHeroDisplayShortName } from '../src/shared/i18n.ts';
 import { lossFactor } from '../src/shared/researchTree.ts';
 import { skillLossFactor, skillMarchCut } from '../src/shared/heroSkills.ts';
-import { fn, line, source } from './fixtures/gameRuntime.ts';
+import { NO_COMPANION, fn, line, source } from './fixtures/gameRuntime.ts';
 
 const MIN = 60_000;
 const WEEK = Date.UTC(2027, 0, 1, 19);
@@ -90,7 +90,7 @@ function play(over: { caves?: CavesDTO; access?: string[] } = {}) {
   };
   const nothing = () => {};
   const env: Record<string, unknown> = {
-    ...CaveMarkup, ...CaveView, ...ChamberMarkup, ...ChamberView, ...DelveMarches, clearedChambers, lossFactor, skillLossFactor, skillMarchCut, cavePoint, DELVE,
+    ...NO_COMPANION, draftUse: () => 'hunt', ...CaveMarkup, ...CaveView, ...ChamberMarkup, ...ChamberView, ...DelveMarches, clearedChambers, lossFactor, skillLossFactor, skillMarchCut, cavePoint, DELVE,
     state, mpWorld, document, window: { DinoMultiplayer }, gameNow: () => clock.now,
     runServerCommand: (command: any, onResponse: (resp: any) => void) =>
       new Promise((resolve) => calls.push({ command, reply: async (resp) => { onResponse?.(resp); resolve(resp); await settled(); } })),

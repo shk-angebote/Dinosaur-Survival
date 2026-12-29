@@ -259,7 +259,7 @@ import heroBrakImg from '../assets/images/hero_brak_portrait_1795960813978.jpg';
 import heroKragImg from '../assets/images/hero_krag_portrait_1795960814573.jpg';
 import { currentMission } from '../shared/missionRules';
 import { huntWarningHtml } from './huntWarning';
-import { COMPANION_ITEM_NAMES, companionAttackPct, isCompanionItem, withCompanionCapacity, withCompanionSpeed } from '../shared/companionRules';
+import { COMPANION_ITEM_NAMES, companionAttackPct, companionLossFactor, withCompanionCapacity, withCompanionSpeed } from '../shared/companionRules';
 import { COMPANION_ITEM_DESC, COMPANION_NAMES, COMPANIONS_EVENT, OPEN_STABLE_EVENT, companionFields, companionRowHtml, companionSent, companionsChanged, companionView, connectCompanions, currentBonus } from './companionStore';
 
 // Extrahierte Spiel-Engine aus dem ursprünglichen Monolithen — sauber eingebunden in die React/TypeScript-Struktur.
@@ -19795,7 +19795,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             depth: openSheet.depth,
             troops,
             powerOf: (standing, species) => computeHuntSquadPower(heroIds, standing, species).total,
-            lossFactor: lossFactor(state.completedTechs) * skillLossFactor(heroIds, state.heroes, 'pve'),
+            lossFactor: lossFactor(state.completedTechs) * skillLossFactor(heroIds, state.heroes, 'pve') * companionLossFactor(currentBonus('hunt')),
             easy: Boolean(mpWorld.caves.easy),
             nameOf: getInventoryItemDisplayName
           });

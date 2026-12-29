@@ -10,7 +10,7 @@ import { fitTroops } from '../src/shared/marchSize.ts';
 import { MISSIONS } from '../src/shared/missionRules.ts';
 import { TROOP_RULES, type TroopType } from '../src/shared/troopRules.ts';
 import { isPointOpen } from '../src/shared/worldZones.ts';
-import { fn, source } from './fixtures/gameRuntime.ts';
+import { NO_COMPANION, fn, source } from './fixtures/gameRuntime.ts';
 
 const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
 const TROOPS: TroopType[] = ['slinger', 'clubman', 'dinorider'];
@@ -29,7 +29,7 @@ function play(troops: Partial<Record<TroopType, number>>, list: [string, number,
   };
   const seen: unknown[] = [];
   const env: Record<string, unknown> = {
-    state, gameNow: () => T0, WORLD_DINOS: dinos, WORLD_GRID_COLS: 1200, WORLD_GRID_ROWS: 1200, DINO_SPECIES, getDinoCombatPower, pickHuntTarget, fitTroops,
+    ...NO_COMPANION, state, gameNow: () => T0, WORLD_DINOS: dinos, WORLD_GRID_COLS: 1200, WORLD_GRID_ROWS: 1200, DINO_SPECIES, getDinoCombatPower, pickHuntTarget, fitTroops,
     isPointOpen, worldZones: { phase: 1 }, calcHuntSquadPower: (Battle as any).calcHuntSquadPower, getDinoSpecies: (Battle as any).getDinoSpecies,
     getWorldDinoDef: (id: string) => dinos.find((d) => d.id === id), HEROES_LIST: [], getHeroPower: () => 0, getTroopBonusPct: () => 0,
     TROOP_DEFS: Object.fromEntries(TROOPS.map((id) => [id, { id, powerPerUnit: TROOP_RULES[id].powerPerUnit }])),

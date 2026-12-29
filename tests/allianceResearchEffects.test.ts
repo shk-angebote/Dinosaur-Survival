@@ -22,6 +22,7 @@ import { BUILDING_RULES } from '../src/shared/buildingRules.ts';
 import { calculateEconomyRates } from '../src/shared/economySim.ts';
 import * as HealRules from '../src/shared/healRules.ts';
 import { setLanguage, t } from '../src/shared/i18n.ts';
+import { NO_COMPANION } from './fixtures/gameRuntime.ts';
 import type { MailEntry } from '../src/shared/mailboxStore.ts';
 import { playerPower } from '../src/shared/powerRules.ts';
 import { computeRallyTroopPower } from '../src/shared/rallyEngine.ts';
@@ -166,7 +167,7 @@ test('Browser: Vorschau mit Drillplatz und Kriegsrat zeigt dieselbe Zahl wie der
   const alliance = { skills: sk({ territory_barracks: 5, territory_volcano: 3, territory_infirmary: 5 }), ep: 0 };
   const l = ledger(allianceEconomyBonusFor(alliance));
   const env: Record<string, unknown> = {
-    allianceEconomyBonusFor, HealRules, getTotalInjuredTroops: () => 1500, calcGatherSquadPower: (BrowserModule as any).calcGatherSquadPower, calcInfirmaryCapacity,
+    ...NO_COMPANION, allianceEconomyBonusFor, HealRules, getTotalInjuredTroops: () => 1500, calcGatherSquadPower: (BrowserModule as any).calcGatherSquadPower, calcInfirmaryCapacity,
     getMyAllianceLive: () => alliance, getVipBonuses: () => ({ troopPowerPct: 0 }), isOwnFireLordSkinActive: () => false, isOwnTribeVolcanoRuler: () => true,
     FIRE_LORD_SKIN_LETHALITY_PCT: 1.5, HEROES_LIST: [], getHeroPower: () => 0,
     state: { heroes: {}, troopTiers: l.troops.tiers, completedTechs: [], buildings: { infirmary: { level: 3 } } },

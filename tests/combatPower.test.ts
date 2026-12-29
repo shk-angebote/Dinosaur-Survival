@@ -8,6 +8,7 @@ import { evaluateHuntSquad, homeTroops, buildExplorationSquad } from '../src/ser
 import { gearItemPower, heroPower, huntSquadPower, bestSquadHeroIds } from '../src/shared/combatPower.ts';
 import { gearPower } from '../src/shared/gearRules.ts';
 import { createInitialHeroState } from '../src/shared/heroRules.ts';
+import { companionAttackPct, type CompanionBonus } from '../src/shared/companionRules.ts';
 import { TROOP_RULES } from '../src/shared/troopRules.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
@@ -74,7 +75,7 @@ test('Dino-Höhlen: Die Vorschau im Browser rechnet für jede Kammer dieselbe Ka
     ...['fmtInt', 'getHeroStarTier', 'getHeroEffectiveStars', 'getGearItemLevel', 'computeGearDetailedStats', 'syncGearItemComputedStats', 'getHeroGearPower',
       'getHeroSkillTotalLevels', 'getHeroSkillPower', 'getHeroPower', 'computeHuntSquadPower'].map(fn),
   ].join('\n');
-  const build = new Function('state', 'calcHuntSquadPower', 'TROOP_RULES', 't', 'getTroopBonusPct', 'gearPower', `${code}; return computeHuntSquadPower;`);
+  const build = new Function('state', 'calcHuntSquadPower', 'TROOP_RULES', 't', 'getTroopBonusPct', 'gearPower', 'currentBonus', 'companionAttackPct', `${code}; return computeHuntSquadPower;`);
 
   const gear = {
     g1: { id: 'g1', slot: 'waffe', role: 'tank', rarity: 'gold', name: '', level: 41 },
@@ -88,7 +89,8 @@ test('Dino-Höhlen: Die Vorschau im Browser rechnet für jede Kammer dieselbe Ka
   const inBrowser = structuredClone(heroes);
   for (const h of Object.values<any>(inBrowser)) for (const slot of Object.keys(h.equipped ?? {})) h.equipped[slot] = h.equipped[slot] ? { ...(gear as any)[h.equipped[slot]] } : null;
   const completed = ['war_slinger_1', 'war_slinger_2', 'war_rider_1', 'war_heroes_1'];
-  const power = build({ heroes: inBrowser, completedTechs: completed }, (BrowserPower as any).calcHuntSquadPower, TROOP_RULES, String, () => 6, gearPower);
+  let bonus: CompanionBonus | undefined;
+  const power = build({ heroes: inBrowser, completedTechs: completed }, (BrowserPower as any).calcHuntSquadPower, TROOP_RULES, String, () => 6, gearPower, () => bonus, companionAttackPct);
   const troops = { slinger: 1234, clubman: 567, dinorider: 89 };
   const totals = new Set<number>();
   for (let n = 1; n <= CHAMBER_COUNT; n++) {
@@ -99,6 +101,9 @@ test('Dino-Höhlen: Die Vorschau im Browser rechnet für jede Kammer dieselbe Ka
       totals.add(server.total);
     }
   }
+  bonus = { attack: 10, lethality: 8, defense: 5 };
+  const { species } = chamberAt(1);
+  assert.deepEqual(power(['rexar'], troops, species), huntSquadPower(['rexar'], troops, species, heroes, gear as any, 6 + 14, completed), 'Begleiter: Angriff und halbe Letalität');
   assert.ok(totals.size > 4, 'Die Helden-Art zählt gegen manche Bewohner mehr');
 });
 
