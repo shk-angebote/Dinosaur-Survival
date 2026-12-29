@@ -17,6 +17,7 @@ import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import {
   findUidByPlayerId,
+  giftCodeActive,
   resolveGiftCodeForBot,
   trimPendingGifts,
   type GiftCodeRegistry,
@@ -96,7 +97,7 @@ export function createAdminApp(deps: AdminApiDeps): express.Express {
   app.get('/admin/v1/gift-codes', (_req, res) => {
     res.json({
       ok: true,
-      codes: deps.registry.list().map((c) => ({
+      codes: deps.registry.list().filter((c) => giftCodeActive(c, now())).map((c) => ({
         code: c.code,
         title: c.title,
         summary: c.summary,

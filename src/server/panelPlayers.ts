@@ -3,8 +3,9 @@ import type { EconomyLedgerDTO, PendingGiftDTO, ResourceKey } from '../shared/ap
 import { accountUidOf, isSecondCharacterUid } from '../shared/characterRules.ts';
 import { RESOURCE_KEYS } from '../shared/economyClaims.ts';
 import { ADMIN_GIFT_PREFIX, GIFT_LIMITS, GIFT_ITEMS } from '../shared/giftItems.ts';
-import type { PanelPlayer } from '../shared/panelTypes.ts';
-import { MAX_PENDING_GIFTS, trimPendingGifts } from './giftCodeRegistry.ts';
+import type { PanelGiftCode, PanelPlayer } from '../shared/panelTypes.ts';
+import type { MailEntry } from '../shared/mailboxStore.ts';
+import { giftCodeActive, type GiftCodeRegistry, MAX_PENDING_GIFTS, trimPendingGifts } from './giftCodeRegistry.ts';
 import { MAX_REASON, type Moderation } from './moderation.ts';
 
 const SHOWN = 50;
@@ -21,6 +22,10 @@ export interface PanelPlayerSource {
   disconnect: (accountUid: string) => void;
   ledger: (uid: string) => EconomyLedgerDTO | undefined;
   putLedger: (uid: string, ledger: EconomyLedgerDTO) => void;
+  /** Brief ins Postfach; dieselbe Kennung kommt nie zweimal an. */
+  mail: (uid: string, mail: MailEntry) => void;
+  codes: GiftCodeRegistry;
+  announce: (text: string, nowMs: number) => void;
 }
 
 const playerIdOf = (state: Record<string, unknown> | undefined) => (typeof state?.playerId === 'string' ? state.playerId.trim().toUpperCase().slice(0, 40) : '');
@@ -58,7 +63,7 @@ export function searchPlayers(src: PanelPlayerSource, query: string, nowMs: numb
   };
 }
 
-export type PanelResult = { ok: true } | { ok: false; code: string };
+export type PanelResult = { ok: true; sent?: number; skipped?: number } | { ok: false; code: string };
 const no = (code: string): PanelResult => ({ ok: false, code });
 const known = (src: PanelPlayerSource, uid: unknown): uid is string => typeof uid === 'string' && [...src.saves()].some((s) => s.uid === uid);
 
@@ -81,53 +86,114 @@ export function penalize(src: PanelPlayerSource, body: Record<string, unknown>, 
 
 const amount = (v: unknown, max: number): number | null => (Number.isInteger(v) && Number(v) >= 1 && Number(v) <= max ? Number(v) : null);
 
-/**
- * Geschenk ins Postfach. Der Server merkt es sich im Buch des Spielers und rechnet es beim nächsten Abgleich genau einmal dazu
- * (derselbe Weg wie Weltboss und Bot). `id` kommt von der Webseite, damit ein Doppelklick nicht zweimal schenkt.
- */
-export function sendGift(src: PanelPlayerSource, body: Record<string, unknown>, nowMs: number): PanelResult {
-  const { uid, id } = body;
-  if (!known(src, uid)) return no('unknown_player');
-  if (typeof id !== 'string' || !/^[A-Z0-9]{8,32}$/.test(id)) return no('bad_gift');
+type Rewards = PendingGiftDTO['rewards'];
+/** Prüft die gewählten Mengen. Ein Text ist der Fehlercode. */
+function parseRewards(body: Record<string, unknown>): Rewards | string {
   const resources: Partial<Record<ResourceKey, number>> = {};
   for (const [key, value] of Object.entries((body.resources ?? {}) as Record<string, unknown>)) {
     const n = amount(value, GIFT_LIMITS.resource);
-    if (!(RESOURCE_KEYS as readonly string[]).includes(key) || n === null) return no('bad_amount');
+    if (!(RESOURCE_KEYS as readonly string[]).includes(key) || n === null) return 'bad_amount';
     resources[key as ResourceKey] = n;
   }
-  let sapphires = 0;
-  if (body.sapphires) {
-    const n = amount(body.sapphires, GIFT_LIMITS.sapphires);
-    if (n === null) return no('bad_amount');
-    sapphires = n;
-  }
-  const items: PendingGiftDTO['rewards']['items'] = [];
+  const sapphires = body.sapphires ? amount(body.sapphires, GIFT_LIMITS.sapphires) : 0;
+  if (sapphires === null) return 'bad_amount';
+  const items: Rewards['items'] = [];
   for (const [itemId, value] of Object.entries((body.items ?? {}) as Record<string, unknown>)) {
     const item = GIFT_ITEMS.find((i) => i.id === itemId);
     const n = amount(value, GIFT_LIMITS.item);
-    if (!item || n === null) return no('bad_amount');
+    if (!item || n === null) return 'bad_amount';
     items.push({ id: item.id, label: item.name, quantity: n });
   }
-  if (!items.length && !sapphires && !Object.keys(resources).length) return no('empty_gift');
-  if (items.length > GIFT_LIMITS.kinds) return no('too_many_kinds');
+  return items.length > GIFT_LIMITS.kinds ? 'too_many_kinds' : { resources, sapphires, items };
+}
+const isEmpty = (r: Rewards) => !r.items.length && !r.sapphires && !Object.keys(r.resources).length;
+const messageOf = (body: Record<string, unknown>) => (typeof body.message === 'string' ? body.message.replace(/[^\S\n]+/g, ' ').trim().slice(0, GIFT_LIMITS.message) : '');
+const GREETING = 'Die Spielleitung hat dir etwas geschickt.';
 
+/** Brief oder Geschenk; die Kennung kommt von der Webseite, damit ein Doppelklick nicht zweimal schenkt. */
+function parseParcel(body: Record<string, unknown>): { id: string; rewards: Rewards; message: string } | string {
+  if (typeof body.id !== 'string' || !/^[A-Z0-9]{8,32}$/.test(body.id)) return 'bad_gift';
+  const rewards = parseRewards(body);
+  if (typeof rewards === 'string') return rewards;
+  const message = messageOf(body);
+  return isEmpty(rewards) && !message ? 'empty_gift' : { id: body.id, rewards, message };
+}
+
+/**
+ * Ohne Inhalt ein Brief, sonst ein Geschenk: Der Server merkt es sich im Buch des Spielers und rechnet es beim nächsten Abgleich
+ * genau einmal dazu (derselbe Weg wie Weltboss und Bot).
+ */
+function deliver(src: PanelPlayerSource, uid: string, parcel: { id: string; rewards: Rewards; message: string }, nowMs: number): PanelResult {
+  const { id, rewards, message } = parcel;
+  if (isEmpty(rewards)) {
+    src.mail(uid, {
+      id: `srv_leitung_${id}`, category: 'system', title: 'Nachricht der Spielleitung', sender: 'Spielleitung', summary: message.replace(/\s+/g, ' ').slice(0, 100),
+      body: message, createdAt: nowMs, read: false, starred: false, outcome: 'info',
+    });
+    return { ok: true };
+  }
   const ledger = src.ledger(uid);
   if (!ledger) return no('not_synced');
   const code = ADMIN_GIFT_PREFIX + id;
   const waiting = trimPendingGifts(ledger.pendingGifts ?? [], nowMs);
   if ((ledger.giftCodes ?? []).includes(code) || waiting.some((g) => g.code === code)) return { ok: true }; // schon verschickt
   if (waiting.length >= MAX_PENDING_GIFTS) return no('mailbox_full');
-  const message = typeof body.message === 'string' ? body.message.replace(/[^\S\n]+/g, ' ').trim().slice(0, GIFT_LIMITS.message) : '';
   const next = structuredClone(ledger);
-  next.pendingGifts = [...waiting, {
-    code,
-    title: 'Geschenk der Spielleitung',
-    summary: 'Die Spielleitung hat dir etwas geschickt.',
-    body: message || 'Die Spielleitung hat dir etwas geschickt.',
-    sender: 'Spielleitung',
-    rewards: { resources, sapphires, items },
-    grantedAt: nowMs,
-  }];
+  next.pendingGifts = [...waiting, { code, title: 'Geschenk der Spielleitung', summary: GREETING, body: message || GREETING, sender: 'Spielleitung', rewards: structuredClone(rewards), grantedAt: nowMs }];
   src.putLedger(uid, next);
+  return { ok: true };
+}
+
+export function sendGift(src: PanelPlayerSource, body: Record<string, unknown>, nowMs: number): PanelResult {
+  if (!known(src, body.uid)) return no('unknown_player');
+  const parcel = parseParcel(body);
+  return typeof parcel === 'string' ? no(parcel) : deliver(src, body.uid, parcel, nowMs);
+}
+
+/** An jedes Dorf der Welt, das es jetzt gibt. Wiederholen mit derselben Kennung schickt nur an die, die noch fehlen. */
+export function sendGiftToAll(src: PanelPlayerSource, body: Record<string, unknown>, nowMs: number): PanelResult {
+  const parcel = parseParcel(body);
+  if (typeof parcel === 'string') return no(parcel);
+  let sent = 0;
+  let skipped = 0;
+  for (const { uid } of [...src.saves()]) {
+    if (deliver(src, uid, parcel, nowMs).ok) sent++;
+    else skipped++;
+  }
+  return { ok: true, sent, skipped };
+}
+
+export function listCodes(src: PanelPlayerSource, nowMs: number): PanelGiftCode[] {
+  const uses = new Map<string, number>();
+  for (const { uid } of src.saves()) for (const c of src.ledger(uid)?.giftCodes ?? []) uses.set(c, (uses.get(c) ?? 0) + 1);
+  return src.codes.list().reverse().map((c) => ({
+    code: c.code, createdAt: c.createdAt, expiresAt: c.expiresAt ?? null, active: giftCodeActive(c, nowMs), uses: uses.get(c.code) ?? 0,
+    resources: c.resources ?? {}, sapphires: c.sapphires ?? 0, items: (c.items ?? []).map((i) => ({ label: i.label, quantity: i.quantity })),
+  }));
+}
+
+export function createCode(src: PanelPlayerSource, body: Record<string, unknown>, nowMs: number): PanelResult {
+  const rewards = parseRewards(body);
+  if (typeof rewards === 'string') return no(rewards);
+  if (isEmpty(rewards)) return no('empty_code');
+  const { days } = body;
+  if (days !== null && !(Number.isInteger(days) && Number(days) >= 1 && Number(days) <= 365)) return no('bad_duration');
+  const code = String(body.code ?? '').trim().toUpperCase();
+  // Dieser Namensraum gehört den Geschenken an einzelne Spieler
+  if (code.startsWith(ADMIN_GIFT_PREFIX)) return no('bad_code');
+  const made = src.codes.add({
+    code, title: `Geschenkcode eingelöst: ${code}`, summary: GREETING, body: messageOf(body) || `Dein Geschenkcode „${code}“ wurde erfolgreich bestätigt!`, sender: 'Spielleitung', ...rewards,
+  }, nowMs, days === null ? undefined : nowMs + Number(days) * 86_400_000);
+  return made.ok ? { ok: true } : no(made.reason === 'exists' ? 'code_exists' : made.reason === 'storage' ? 'server_error' : 'bad_code');
+}
+
+export function stopCode(src: PanelPlayerSource, body: Record<string, unknown>, nowMs: number): PanelResult {
+  return src.codes.stop(String(body.code ?? ''), nowMs) ? { ok: true } : no('unknown_code');
+}
+
+export function announce(src: PanelPlayerSource, body: Record<string, unknown>, nowMs: number): PanelResult {
+  const text = typeof body.text === 'string' ? body.text.replace(/\s+/g, ' ').trim() : '';
+  if (!text || text.length > GIFT_LIMITS.announcement) return no('bad_text');
+  src.announce(text, nowMs);
   return { ok: true };
 }

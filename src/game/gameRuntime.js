@@ -3411,7 +3411,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 claimedAt: Date.now()
               }
             });
-            if (String(g.code).startsWith(ADMIN_GIFT_PREFIX)) showToast('Geschenk der Spielleitung', 'ok');
+            if (String(g.code).startsWith(ADMIN_GIFT_PREFIX)) pendingNotices.push({ key: g.code, kind: 'fire', title: g.title, detail: g.summary, ms: 8000 });
             else showToast(`Geschenkcode „${g.code}“ erhalten! Beleg im Postfach (Tab „System“).`, 'ok');
             any = true;
           }
@@ -24622,7 +24622,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             </div>
           `;
 
-          const redeemedList = getRedeemedGiftCodesForPlayer(playerId, state.redeemedGiftCodes);
+          // Geschenke und Weltboss-Beute haben eigene Kennungen, die kein Spieler eingegeben hat
+          const redeemedList = getRedeemedGiftCodesForPlayer(playerId, state.redeemedGiftCodes).filter((c) => !c.startsWith(ADMIN_GIFT_PREFIX) && !c.startsWith('WELTBOSS-'));
           const feedbackHtml = giftFeedback
             ? `
               <div style="padding:9px 11px; border-radius:10px; font-size:12px; line-height:1.4; border:1px solid ${
@@ -27288,6 +27289,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 renderAllianceStructureSheet(openSheet.subTab || 'hq', openSheet.id);
               }
               renderWorldChatUI();
+            },
+            onAnnouncement: (id, text) => {
+              pendingNotices.push({ key: id, kind: 'fire', title: 'Nachricht der Spielleitung', detail: text, ms: 15000 });
             },
             onNodeContest: (contest, myUid) => {
               try {

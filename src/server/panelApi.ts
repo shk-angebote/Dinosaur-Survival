@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import { penalize, searchPlayers, sendGift, type PanelPlayerSource, type PanelResult } from './panelPlayers.ts';
+import { announce, createCode, listCodes, penalize, searchPlayers, sendGift, sendGiftToAll, stopCode, type PanelPlayerSource, type PanelResult } from './panelPlayers.ts';
 import { BACKUP_NAME } from './worldPersistence.ts';
 import type { PanelOverviewDTO, PanelReport } from '../shared/panelTypes.ts';
 
@@ -149,6 +149,11 @@ export function createPanelApi(token: string, source: PanelWorldSource, players:
     });
   post('/panel/v1/players/action', penalize);
   post('/panel/v1/gift', sendGift);
+  post('/panel/v1/gift-all', sendGiftToAll);
+  app.get('/panel/v1/codes', (_req, res) => void res.json({ ok: true, codes: listCodes(players, now()) }));
+  post('/panel/v1/codes', createCode);
+  post('/panel/v1/codes/stop', stopCode);
+  post('/panel/v1/announce', announce);
   app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     if (!err.status) console.error('[PanelAPI] Error:', err.message);
     res.status(err.status ?? 500).json({ ok: false, code: 'server_error' });

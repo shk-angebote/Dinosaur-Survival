@@ -7,6 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { AccountStore, addressKey, base32, IDLE_MS, LOCK_AFTER, LOCK_MS, LoginGuard, matchTotp, SESSION_MAX_MS, Sessions, totpCode } from '../panel/auth.ts';
 import { createPanel, parsePanelWorlds, type PanelAnswer, type WorldResult } from '../panel/server.ts';
+import { GiftCodeRegistry } from '../src/server/giftCodeRegistry.ts';
 import { Moderation } from '../src/server/moderation.ts';
 import type { PanelPlayerSource } from '../src/server/panelPlayers.ts';
 import { createPanelApi, deviceName, panelApiToken, readReports, type PanelWorldSource } from '../src/server/panelApi.ts';
@@ -129,6 +130,11 @@ test('Webseite: einrichten, anmelden, abmelden und Schutz', async () => {
     const [gift, ban] = (await call('log', undefined, { cookie })).json.entries;
     assert.deepEqual([ban.who, ban.action, ban.target, ban.note], ['Chef', 'Gesperrt, 1 Tag', 'Falken (GB-1111-2222) auf Caldera 1', 'Beleidigung']);
     assert.equal(gift.note, '5 Holz, 3 × Helden-XP');
+    for (const p of ['gift-all', 'codes', 'codes/stop', 'announce']) assert.equal((await call(p, { world: 'all' })).status, 401, p);
+    assert.equal((await call('codes', { world: 7, code: 'WINTER' }, { cookie })).status, 400);
+    const added = (await call('codes', { world: 'all', code: 'winter', days: 7, items: { heroXp: 2 } }, { cookie })).json;
+    assert.deepEqual(added.results.map((r: any) => [r.world, r.ok]), [['Caldera 1', true]]);
+    assert.equal(sent.at(-1).body.code, 'WINTER');
     assert.equal((await call('logout', {}, { cookie })).status, 200);
     assert.equal((await call('overview', undefined, { cookie })).status, 401);
 
@@ -138,7 +144,7 @@ test('Webseite: einrichten, anmelden, abmelden und Schutz', async () => {
     const again = await call('login', { ...login, code: code() });
     assert.equal(again.status, 200);
     const entries = (await call('log', undefined, { cookie: again.cookie.split(';')[0] })).json.entries;
-    assert.deepEqual(entries.map((e: any) => e.action), ['Angemeldet', 'Anmeldung fehlgeschlagen', 'Abgemeldet', 'Geschenk verschickt', 'Gesperrt, 1 Tag', 'Verwaltung eingerichtet']);
+    assert.deepEqual(entries.map((e: any) => e.action), ['Angemeldet', 'Anmeldung fehlgeschlagen', 'Abgemeldet', 'Geschenkcode angelegt', 'Post verschickt', 'Gesperrt, 1 Tag', 'Verwaltung eingerichtet']);
 
     nowMs += 120_000;
     const from = { 'x-forwarded-for': '203.0.113.9' };
@@ -174,7 +180,7 @@ const source = (dataDir: string): PanelWorldSource => ({
 
 const noPlayers: PanelPlayerSource = {
   saves: () => [], settlement: () => undefined, allianceTag: () => undefined, isOnline: () => false,
-  moderation: new Moderation(null), disconnect: () => {}, ledger: () => undefined, putLedger: () => {},
+  moderation: new Moderation(null), disconnect: () => {}, ledger: () => undefined, putLedger: () => {}, mail: () => {}, codes: new GiftCodeRegistry(null), announce: () => {},
 };
 
 test('Welt-Schnittstelle: nur mit Schlüssel, ohne interne Kennungen', async () => {

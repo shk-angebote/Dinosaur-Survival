@@ -31,7 +31,10 @@ export const PENDING_GIFT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 export interface StoredGiftCode extends GiftCodeDefinition {
   createdAt: number;
+  /** Ab dann nicht mehr einlösbar; fehlt = unbegrenzt gültig. */
+  expiresAt?: number;
 }
+export const giftCodeActive = (c: StoredGiftCode, nowMs: number): boolean => c.expiresAt === undefined || c.expiresAt > nowMs;
 
 export type GiftCodeValidation = { ok: true; def: GiftCodeDefinition } | { ok: false; error: string };
 
@@ -125,19 +128,31 @@ export class GiftCodeRegistry {
     this.load();
   }
 
-  get(code: string): StoredGiftCode | undefined {
-    return this.codes.get(normalizeGiftCode(code));
+  /** Nur gültige Codes, abgelaufene gibt es für Spieler und Bot nicht mehr. */
+  get(code: string, nowMs = Date.now()): StoredGiftCode | undefined {
+    const found = this.codes.get(normalizeGiftCode(code));
+    return found && giftCodeActive(found, nowMs) ? found : undefined;
   }
 
   list(): StoredGiftCode[] {
     return [...this.codes.values()].sort((a, b) => a.createdAt - b.createdAt);
   }
 
-  add(input: unknown, nowMs: number): AddGiftCodeResult {
+  /** Beendet einen Code sofort. Er bleibt gespeichert, damit derselbe Name nicht noch einmal vergeben wird. */
+  stop(code: string, nowMs: number): boolean {
+    const found = this.get(code, nowMs);
+    if (!found) return false;
+    this.codes.set(found.code, { ...found, expiresAt: nowMs });
+    if (this.save()) return true;
+    this.codes.set(found.code, found);
+    return false;
+  }
+
+  add(input: unknown, nowMs: number, expiresAt?: number): AddGiftCodeResult {
     const checked = validateGiftCodeInput(input);
     if (!checked.ok) return { ok: false, reason: 'invalid', error: checked.error };
     if (this.codes.has(checked.def.code)) return { ok: false, reason: 'exists', error: 'Diesen Code gibt es schon.' };
-    const stored: StoredGiftCode = { ...checked.def, createdAt: nowMs };
+    const stored: StoredGiftCode = { ...checked.def, createdAt: nowMs, ...(expiresAt === undefined ? {} : { expiresAt }) };
     this.codes.set(stored.code, stored);
     if (!this.save()) {
       this.codes.delete(stored.code);
@@ -153,7 +168,8 @@ export class GiftCodeRegistry {
       for (const [key, def] of Object.entries(parsed.codes ?? {})) {
         const checked = validateGiftCodeInput(def);
         if (checked.ok && checked.def.code === key) {
-          this.codes.set(key, { ...checked.def, createdAt: Number((def as StoredGiftCode).createdAt) || 0 });
+          const expiresAt = Number(def.expiresAt);
+          this.codes.set(key, { ...checked.def, createdAt: Number(def.createdAt) || 0, ...(expiresAt > 0 ? { expiresAt } : {}) });
         }
       }
     } catch (err) {

@@ -828,7 +828,7 @@ export interface WorldMarchDTO {
 import type { SharedReportPayload } from './mailboxStore';
 
 export type WorldChatChannel = 'world' | 'server_events';
-export type ServerEventCategory = 'volcano' | 'alliance' | 'world' | 'combat';
+export type ServerEventCategory = 'volcano' | 'alliance' | 'world' | 'combat' | 'announcement';
 
 export interface WorldChatMessageDTO {
   messageId: string;
@@ -1496,6 +1496,8 @@ export type RealtimeEvent =
   | { type: 'alliance:chat'; payload: AllianceChatMessageDTO }
   | { type: 'rally:update'; payload: RallyDTO }
   | { type: 'chat:message'; payload: WorldChatMessageDTO }
+  /** Nur an den Spieler selbst: Ein neuer Brief liegt auf dem Server. */
+  | { type: 'mailbox:new'; payload: Record<string, never> }
   | { type: 'world:presence'; payload: { onlinePlayers: number; serverTimeMs: number } };
 
 export type {

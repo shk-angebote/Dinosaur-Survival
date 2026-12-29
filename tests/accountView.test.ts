@@ -31,7 +31,7 @@ test('Alle Texte rund ums Konto sind übersetzt', () => {
   const texts = [
     ...(['foreign', 'elsewhere', 'banned', 'lost', 'connecting'] as const).flatMap((l) => { const v = serverLockView(l)!; return [v.title, v.text, ...v.buttons.map((b) => b.label)]; }),
     ...Object.values(SIGN_IN_PROBLEM_TEXT), 'Name gespeichert', 'Gesichert', 'Der Spielserver ist gerade nicht erreichbar.',
-    'Dein Konto ist gesperrt.', 'Du bist im Chat stummgeschaltet.', 'Geschenk der Spielleitung', 'Die Spielleitung hat dir etwas geschickt.', 'Spielleitung',
+    'Dein Konto ist gesperrt.', 'Du bist im Chat stummgeschaltet.', 'Geschenk der Spielleitung', 'Die Spielleitung hat dir etwas geschickt.', 'Spielleitung', 'Nachricht der Spielleitung', 'Geschenkcode eingelöst: WINTER', 'Dein Geschenkcode „WINTER“ wurde erfolgreich bestätigt!',
   ];
   for (const { code } of SUPPORTED_LANGUAGES) if (code !== 'de') for (const text of texts) assert.notEqual(tm(text, code), text, `${code}: ${text}`);
 });

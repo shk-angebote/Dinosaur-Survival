@@ -45,3 +45,15 @@ export interface PanelPlayer {
   ban: PanelPenalty | null;
   mute: PanelPenalty | null;
 }
+
+export interface PanelGiftCode {
+  code: string;
+  createdAt: number;
+  expiresAt: number | null;
+  active: boolean;
+  /** So viele Dörfer haben ihn eingelöst. */
+  uses: number;
+  resources: Record<string, number>;
+  sapphires: number;
+  items: { label: string; quantity: number }[];
+}

@@ -49,6 +49,8 @@ function getServerEventCategoryLabel(category?: ServerEventCategory): string {
       return 'Allianz';
     case 'combat':
       return 'Gefecht';
+    case 'announcement':
+      return 'Spielleitung';
     default:
       return 'Welt';
   }

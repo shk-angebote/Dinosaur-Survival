@@ -182,7 +182,7 @@ import { SWARM_INTERVAL_MS, swarmStrike, tickSwarms } from './src/server/swarms.
 import { queueSwarmCasualties } from './src/server/economyTroops.ts';
 import { WORLD_GRID_COLS, WORLD_GRID_ROWS } from './src/shared/gameConfig.ts';
 import { caveTarget, nestTarget } from './src/shared/volcanoRallyTarget.ts';
-import type { NestDTO } from './src/shared/apiTypes.ts';
+import type { NestDTO, ServerEventCategory } from './src/shared/apiTypes.ts';
 import { volcanoRallyTarget } from './src/server/volcanoRally.ts';
 import { assaultVolcano, refillVolcano } from './src/server/volcanoAssault.ts';
 import { nextBossUnlockAt } from './src/shared/bossRules.ts';
@@ -714,7 +714,7 @@ async function startServer() {
 
   function publishServerEvent(
     text: string,
-    eventCategory: 'volcano' | 'alliance' | 'world' | 'combat',
+    eventCategory: ServerEventCategory,
     nowMs = Date.now()
   ) {
     const clean = sanitizeText(text, 280);
@@ -5976,6 +5976,12 @@ export class ErrorOverlay extends HTMLElement {}
         disconnect: (account) => socketsOf(account).forEach((c) => c.close(4003, BANNED_CODE)),
         ledger: (uid) => worldStore.getEconomyLedger(uid),
         putLedger: (uid, ledger) => worldStore.setEconomyLedger(uid, ledger),
+        mail: (uid, mail) => {
+          mailboxes.deliverOnce(uid, mail);
+          sendToUid(uid, { type: 'mailbox:new', payload: {} });
+        },
+        codes: giftRegistry,
+        announce: (text, nowMs) => publishServerEvent(text, 'announcement', nowMs),
       }));
       const panelPort = Number(process.env.PANEL_API_PORT || PANEL_API_DEFAULT_PORT);
       panelServer.on('error', (err) => console.error('[PanelAPI] Error:', (err as Error).message));

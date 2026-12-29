@@ -184,6 +184,27 @@ async function worldPicker(onchange) {
   return h('label', {}, 'Welt', h('select', { onchange: (e) => { world = Number(e.target.value); onchange(); } },
     worlds.map((name, i) => h('option', { value: i, selected: i === world }, name))));
 }
+/** Auswahl für Aktionen, die auf mehreren Welten zugleich gehen. `.value` = Stelle oder 'all'. */
+async function worldsSelect() {
+  const { worlds } = await call('worlds');
+  return h('select', {}, worlds.length > 1 && h('option', { value: 'all' }, 'Alle Welten'), worlds.map((name, i) => h('option', { value: i }, name)));
+}
+const worldValue = (select) => (select.value === 'all' ? 'all' : Number(select.value));
+/** Ergebnis je Welt anzeigen; true = überall geklappt. */
+function showResults(note, results, done) {
+  const ok = results.every((r) => r.ok);
+  note.className = ok ? 'good' : 'bad';
+  note.textContent = results.map((r) => `${r.world}: ${r.ok ? done(r) : r.error}`).join(' ');
+  return ok;
+}
+function confirmDialog(title, text, button, run) {
+  const dialog = h('dialog', {}, h('h2', {}, title), h('p', { class: 'sub' }, text),
+    form(button, [], async () => { await run(); dialog.close(); }),
+    h('button', { class: 'plain', onclick: () => dialog.close() }, 'Abbrechen'));
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
 const players = (q) => call(`players?world=${world}&q=${encodeURIComponent(q)}`);
 const until = (p) => (p.until == null ? 'ohne Ende' : `bis ${when(p.until)}`);
 const nameOf = (p) => `${p.name || 'Ohne Namen'}${p.second ? ' (2. Charakter)' : ''}`;
@@ -261,6 +282,11 @@ async function playersPage() {
 
 const GROUPS = { heroes: 'Helden und Ausrüstung', boosts: 'Beschleuniger', travel: 'Marsch und Schutz', crates: 'Vorratskisten', stable: 'Stall', other: 'Sonstiges' };
 const giftId = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+const MODES = {
+  one: ['Ein Spieler', 'Ins Postfach schicken', 'Der Inhalt wird dem Spieler direkt gutgeschrieben, im Postfach liegt dazu ein Brief. Ohne Auswahl geht nur der Brief raus.'],
+  all: ['Alle Spieler', 'An alle schicken', 'Geht an jedes Dorf, das es jetzt gibt. Wer zwei Charaktere hat, bekommt es für beide. Wer später anfängt, bekommt nichts.'],
+  code: ['Geschenkcode', 'Code anlegen', 'Jedes Dorf kann den Code einmal im Spiel einlösen.'],
+};
 async function giftPage() {
   const { items, limits } = await call('items');
   const rows = [
@@ -268,28 +294,36 @@ async function giftPage() {
     { kind: 'sapphires', id: 'sapphires', name: 'Saphire', max: limits.sapphires, group: 'Rohstoffe und Saphire' },
     ...items.map((i) => ({ kind: 'items', id: i.id, name: i.name, max: limits.item, group: GROUPS[i.group] })),
   ];
+  let mode = 'one';
   let found = null;
   let id = giftId();
   const idInput = h('input', { value: giftFor ?? '', placeholder: 'GB-1234-5678', maxlength: 40, autocomplete: 'off', spellcheck: 'false' });
   giftFor = null;
   const who = h('div', { class: 'who', role: 'status' });
   const filter = h('input', { type: 'search', placeholder: 'Zum Beispiel Feuerring' });
-  const message = h('textarea', { rows: 3, maxlength: limits.message, placeholder: 'Die Spielleitung hat dir etwas geschickt.' });
+  const message = h('textarea', { rows: 3, maxlength: limits.message, placeholder: 'Zum Beispiel: Danke für eure Geduld!' });
+  const worlds = await worldsSelect();
+  const codeInput = h('input', { placeholder: 'Zum Beispiel FROHESNEUES', maxlength: 32, autocomplete: 'off', spellcheck: 'false' });
+  const days = h('select', {}, [['1', '1 Tag'], ['7', '7 Tage'], ['30', '30 Tage'], ['90', '90 Tage'], ['', 'Ohne Ende']].map(([v, l]) => h('option', { value: v, selected: v === '7' }, l)));
+  const intro = h('p', { class: 'sub' });
+  const codes = h('section', {});
   const chosen = h('p', {});
   const note = h('p', { role: 'status' });
   const send = h('button', { class: 'go', type: 'button' }, 'Ins Postfach schicken');
   const picked = () => rows.filter((r) => Number(r.input.value) > 0);
   const update = () => {
     const p = picked();
-    chosen.textContent = p.length ? p.map((r) => `${Number(r.input.value).toLocaleString('de-DE')} × ${r.name}`).join(', ') : 'Noch nichts ausgewählt.';
-    send.disabled = !found || !p.length;
+    const letter = mode !== 'code' && message.value.trim();
+    chosen.textContent = p.length ? p.map((r) => `${Number(r.input.value).toLocaleString('de-DE')} × ${r.name}`).join(', ') : letter ? 'Nur ein Brief, ohne Geschenk.' : 'Noch nichts ausgewählt.';
+    send.disabled = (mode === 'one' && !found) || (mode === 'code' && !codeInput.value.trim()) || (!p.length && !letter);
     for (const r of rows) r.el.classList.toggle('on', Number(r.input.value) > 0);
   };
   for (const r of rows) {
     r.input = h('input', { type: 'number', min: 0, max: r.max, step: 1, inputmode: 'numeric', placeholder: '0', oninput: () => { id = giftId(); update(); } });
     r.el = h('label', { class: 'item' }, h('span', {}, r.name), r.input);
   }
-  message.addEventListener('input', () => { id = giftId(); });
+  message.addEventListener('input', () => { id = giftId(); update(); });
+  codeInput.addEventListener('input', update);
   const pick = (p) => { found = p; id = giftId(); who.replaceChildren(h('p', { class: 'good' }, `Geht an ${nameOf(p)}, Signalfeuer ${p.bonfire}${p.alliance ? `, Allianz ${p.alliance}` : ''}.`)); update(); };
   let run = 0;
   const lookup = async () => {
@@ -323,40 +357,119 @@ async function giftPage() {
       x.el.hidden = x.rows.every((r) => r.el.hidden);
     }
   });
-  send.addEventListener('click', async () => {
-    const bad = picked().find((r) => !r.input.checkValidity());
-    if (bad) { note.className = 'bad'; note.textContent = `${bad.name}: höchstens ${bad.max.toLocaleString('de-DE')}, nur ganze Zahlen.`; return; }
-    const p = found;
+  const clear = () => {
+    for (const r of rows) r.input.value = '';
+    message.value = '';
+    codeInput.value = '';
+    id = giftId();
+  };
+  const loadCodes = async () => {
+    try {
+      const { worlds: all } = await call('codes');
+      codes.replaceChildren(h('h2', {}, 'Angelegte Codes'), ...all.map((w, i) => h('div', {},
+        all.length > 1 && h('h3', {}, w.name),
+        !w.ok ? h('p', { class: 'bad' }, 'Diese Welt antwortet nicht.')
+          : !w.codes.length ? h('p', { class: 'quiet' }, 'Noch keine Codes.')
+          : h('ul', { class: 'list tight' }, w.codes.map((c) => h('li', {},
+            h('div', { class: 'line' }, h('strong', {}, c.code), h('span', { class: c.active ? 'good' : 'quiet' }, c.active ? (c.expiresAt ? `Gültig bis ${when(c.expiresAt)}` : 'Gültig ohne Ende') : `Beendet ${when(c.expiresAt)}`)),
+            h('p', { class: 'quiet' }, [...rows.filter((r) => r.kind === 'resources' && c.resources[r.id]).map((r) => `${c.resources[r.id]} ${r.name}`), c.sapphires && `${c.sapphires} Saphire`, ...c.items.map((x) => `${x.quantity} × ${x.label}`)].filter(Boolean).join(', ')),
+            h('p', { class: 'quiet' }, `${count(c.uses, 'Mal', 'Mal')} eingelöst`),
+            c.active && h('div', { class: 'acts' }, h('button', { class: 'small', type: 'button', onclick: () => confirmDialog(`${c.code} beenden`, `Der Code gilt dann auf ${w.name} nicht mehr. Das lässt sich nicht zurücknehmen, auch der Name ist vergeben.`, 'Code beenden', async () => {
+              const { results } = await call('codes/stop', { world: i, code: c.code });
+              if (!results[0].ok) throw new Error(results[0].error);
+              loadCodes();
+            }) }, 'Beenden'))))))));
+    } catch (err) {
+      const text = h('p', {});
+      codes.replaceChildren(text);
+      problem(err, text);
+    }
+  };
+  const submit = async () => {
     const of = (kind) => Object.fromEntries(picked().filter((r) => r.kind === kind).map((r) => [r.id, Number(r.input.value)]));
+    const body = { id, resources: of('resources'), sapphires: of('sapphires').sapphires ?? 0, items: of('items'), message: message.value };
     send.disabled = true;
     note.className = 'quiet';
     note.textContent = 'Wird verschickt …';
     try {
-      await call('gift', { world, uid: p.uid, id, resources: of('resources'), sapphires: of('sapphires').sapphires ?? 0, items: of('items'), message: message.value });
-      for (const r of rows) r.input.value = '';
-      message.value = '';
-      id = giftId();
-      note.className = 'good';
-      note.textContent = `Verschickt an ${nameOf(p)}. ${p.online ? 'Es kommt in wenigen Sekunden an.' : 'Es kommt an, sobald der Spieler das nächste Mal spielt, spätestens in 30 Tagen.'}`;
+      if (mode === 'one') {
+        const p = found;
+        await call('gift', { world, uid: p.uid, ...body });
+        clear();
+        note.className = 'good';
+        note.textContent = `Verschickt an ${nameOf(p)}. ${p.online ? 'Es kommt in wenigen Sekunden an.' : 'Es kommt an, sobald der Spieler das nächste Mal spielt. Geschenke verfallen nach 30 Tagen.'}`;
+      } else if (mode === 'all') {
+        const { results } = await call('gift-all', { world: worldValue(worlds), ...body });
+        // Hat eine Welt nicht geantwortet, bleibt alles stehen: Nochmal schicken erreicht nur die, die noch fehlen
+        if (showResults(note, results, (r) => `an ${count(r.sent, 'Dorf', 'Dörfer')} verschickt${r.skipped ? `, ${r.skipped} ausgelassen (noch nie gespielt oder Geschenke voll)` : ''}.`)) clear();
+      } else {
+        const { results } = await call('codes', { world: worldValue(worlds), code: codeInput.value, days: days.value ? Number(days.value) : null, ...body });
+        if (showResults(note, results, () => 'Code angelegt.')) clear();
+        loadCodes();
+      }
     } catch (err) {
       problem(err, note);
     }
     update();
+  };
+  send.addEventListener('click', () => {
+    const bad = picked().find((r) => !r.input.checkValidity());
+    if (bad) { note.className = 'bad'; note.textContent = `${bad.name}: höchstens ${bad.max.toLocaleString('de-DE')}, nur ganze Zahlen.`; return; }
+    if (mode === 'all') confirmDialog('An alle schicken', `${chosen.textContent.replace(/\.$/, '')}. Das geht an jedes Dorf (${worlds.selectedOptions[0].textContent}) und lässt sich nicht zurückholen.`, 'An alle schicken', submit);
+    else submit();
   });
   const picker = await worldPicker(lookup);
   await lookup();
+  const onePart = [h('div', { class: 'tools' }, picker, h('label', {}, 'Spieler-ID', idInput)), who];
+  const manyPart = h('div', { class: 'tools' }, h('label', {}, 'Welt', worlds));
+  const codePart = h('div', { class: 'tools' }, h('label', {}, 'Code', codeInput), h('label', {}, 'Gültig', days));
+  const show = () => {
+    for (const el of onePart) el.hidden = mode !== 'one';
+    manyPart.hidden = mode === 'one';
+    codePart.hidden = codes.hidden = mode !== 'code';
+    intro.textContent = MODES[mode][2];
+    send.textContent = MODES[mode][1];
+    note.textContent = '';
+    id = giftId();
+    if (mode === 'code') loadCodes();
+    update();
+  };
+  const modes = h('fieldset', { class: 'modes' }, h('legend', {}, 'Für wen?'), Object.entries(MODES).map(([key, [title]]) =>
+    h('label', {}, h('input', { type: 'radio', name: 'mode', value: key, checked: key === mode, onchange: () => { mode = key; show(); } }), title)));
+  show();
   return [
-    h('h1', {}, 'Geschenk schicken'),
-    h('p', { class: 'sub' }, 'Der Inhalt wird dem Spieler direkt gutgeschrieben, im Postfach liegt dazu eine Nachricht.'),
-    h('div', { class: 'tools' }, picker, h('label', {}, 'Spieler-ID', idInput)), who,
+    h('h1', {}, 'Geschenke'), modes, intro, ...onePart, manyPart, codePart,
     h('div', { class: 'tools' }, h('label', {}, 'Gegenstand suchen', filter)),
     ...groups.map((x) => x.el),
     h('label', { class: 'message' }, 'Nachricht (freiwillig, wird nicht übersetzt)', message),
-    h('div', { class: 'send' }, chosen, send, note),
+    h('div', { class: 'send' }, chosen, send, note), codes,
   ];
 }
 
-const PAGES = { uebersicht: ['Übersicht', overviewPage], spieler: ['Spieler', playersPage, true], geschenke: ['Geschenke', giftPage, true], meldungen: ['Meldungen', reportsPage], protokoll: ['Protokoll', logPage] };
+async function announcePage() {
+  const { limits } = await call('items');
+  const worlds = await worldsSelect();
+  const text = h('textarea', { rows: 4, maxlength: limits.announcement, placeholder: 'Zum Beispiel: Heute um 18 Uhr ist das Spiel für 5 Minuten nicht erreichbar.' });
+  const left = h('span', { class: 'quiet' });
+  const note = h('p', { role: 'status' });
+  const send = h('button', { class: 'go', type: 'button' }, 'Ankündigen');
+  const update = () => { left.textContent = `Noch ${limits.announcement - text.value.length} Zeichen`; send.disabled = !text.value.trim(); };
+  text.addEventListener('input', update);
+  update();
+  send.addEventListener('click', () => confirmDialog('Ankündigen', `„${text.value.trim()}“ Das sehen sofort alle Spieler (${worlds.selectedOptions[0].textContent}).`, 'Ankündigen', async () => {
+    const { results } = await call('announce', { world: worldValue(worlds), text: text.value });
+    if (showResults(note, results, () => 'angekündigt.')) { text.value = ''; update(); }
+  }));
+  return [
+    h('h1', {}, 'Ankündigung'),
+    h('p', { class: 'sub' }, 'Wer gerade spielt, sieht sie als Einblendung. Für alle anderen steht sie im Chat unter „Server Ereignisse“, bis neuere Einträge sie verdrängen. Soll sie sicher jeden erreichen, schick zusätzlich unter „Geschenke“ einen Brief an alle.'),
+    h('div', { class: 'tools' }, h('label', {}, 'Welt', worlds)),
+    h('label', { class: 'message' }, 'Text (wird nicht übersetzt)', text, left),
+    h('div', { class: 'acts' }, send), note,
+  ];
+}
+
+const PAGES = { uebersicht: ['Übersicht', overviewPage], spieler: ['Spieler', playersPage, true], geschenke: ['Geschenke', giftPage, true], ankuendigung: ['Ankündigung', announcePage, true], meldungen: ['Meldungen', reportsPage], protokoll: ['Protokoll', logPage] };
 
 const current = () => (PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'uebersicht');
 function shell(id) {

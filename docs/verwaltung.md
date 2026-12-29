@@ -1,7 +1,7 @@
 # Verwaltungs-Webseite (Stand 29.12.2026)
 
-Eigene Webseite für den Betreiber, getrennt vom Spiel (Masterplan, Abschnitt 17). **Fertig sind: anmelden, ansehen, Spieler verwalten und Geschenke an einzelne Spieler schicken.**
-Geschenke an alle, Geschenkcodes, Ankündigungen, Events steuern und Zurücksetzen gibt es noch nicht. Live ist sie noch nicht eingerichtet.
+Eigene Webseite für den Betreiber, getrennt vom Spiel (Masterplan, Abschnitt 17). **Fertig sind: anmelden, ansehen, Spieler verwalten, Geschenke und Briefe verschicken, Geschenkcodes und Ankündigungen.**
+Events steuern und Zurücksetzen gibt es noch nicht. Live ist sie noch nicht eingerichtet.
 
 ## Lokal starten (Windows)
 
@@ -19,7 +19,8 @@ Geschenke an alle, Geschenkcodes, Ankündigungen, Events steuern und Zurücksetz
 |---|---|
 | Übersicht | je Welt: läuft sie, verbundene Geräte, aktive Spieler, Sicherung, Abstürze, nächste Events |
 | Spieler | nach Name oder Spieler-ID suchen, stummschalten, rauswerfen, sperren und beides wieder aufheben |
-| Geschenke | Spieler-ID eintragen, Rohstoffe, Saphire und Gegenstände auswählen, ins Postfach schicken |
+| Geschenke | an einen Spieler (Spieler-ID eintragen), an alle oder als Geschenkcode: Rohstoffe, Saphire und Gegenstände auswählen |
+| Ankündigung | kurze Nachricht an alle, die gerade spielen |
 | Meldungen | Abstürze und lange Verbindungsabbrüche der Geräte (`client-reports.log`), höchstens 50 je Welt |
 | Protokoll | die letzten 100 Anmeldungen und Aktionen |
 
@@ -38,13 +39,29 @@ Geschenke an alle, Geschenkcodes, Ankündigungen, Events steuern und Zurücksetz
 - Der Server schreibt den Inhalt beim nächsten Abgleich gut: Wer gerade spielt, hat ihn nach wenigen Sekunden, sonst beim nächsten Spielen. Im Postfach (Reiter „System“) liegt dazu eine Nachricht, abholen muss der Spieler nichts.
 - Nicht abgeholte Geschenke verfallen nach 30 Tagen. Höchstens 10 können für einen Spieler warten.
 - Höchstens 20 verschiedene Gegenstände auf einmal. Grenzen je Geschenk: 1.000.000 je Rohstoff, 100.000 Saphire, 100.000 je Gegenstand.
+- Nur eine Nachricht ohne Auswahl geht als Brief ins Postfach. Er verfällt nicht und erreicht auch Dörfer ohne Abgleich.
+- **An alle** geht an jedes Dorf, das es gerade gibt, auch an den zweiten Charakter und an Gesperrte. Ausgelassen werden Geschenke für Dörfer, die noch nie abgeglichen wurden oder bei denen schon 10 Geschenke warten. Die Anzahl steht danach auf der Seite. Zurückholen geht nicht.
+- Hat eine Welt nicht geantwortet, bleibt die Auswahl stehen. Noch einmal schicken erreicht dann nur die Dörfer, die noch fehlen. Das gilt, solange nichts geändert und die Seite nicht neu geladen wird.
 - Titel und Gegenstände erscheinen in der Sprache des Spielers, eine eigene Nachricht so, wie sie geschrieben wurde.
 - Die Liste steht in `src/shared/giftItems.ts`. Kommt ein neuer Gegenstand ins Spiel und fehlt dort, schlägt `tests/panelPlayers.test.ts` an.
+
+## Geschenkcodes
+
+- Jedes Dorf kann einen Code einmal einlösen (Profil, Einstellungen, Geschenkcodes). Laufzeit 1, 7, 30 oder 90 Tage oder ohne Ende.
+- Jede Welt hat ihre eigenen Codes (`gift-codes.json` im Datenordner). „Alle Welten“ legt ihn auf jeder Welt an, beendet wird er je Welt einzeln.
+- Ein beendeter Code bleibt in der Liste und sein Name bleibt vergeben, damit ihn niemand zweimal einlöst.
+- Die Codes des Discord-Bots stehen in derselben Liste. Beendete und abgelaufene kann auch der Bot nicht mehr vergeben.
+- Fest eingebaute Codes wie `BASALT2026` stehen nicht in der Liste und lassen sich hier nicht beenden.
+
+## Ankündigungen
+
+- Höchstens 240 Zeichen, nicht übersetzt. Wer spielt, sieht sie 15 Sekunden als Karte im Dorf oder auf der Weltkarte. Ist gerade ein Fenster offen, erscheint sie danach.
+- Außerdem steht sie im Chat unter „Server Ereignisse“, bis neuere Einträge sie verdrängen. Wer sie sicher lesen soll, bekommt besser einen Brief.
 
 ## Aufbau
 
 - `panel/`: eigener Prozess mit Anmeldung (`auth.ts`), Webserver (`server.ts`) und Oberfläche (`public/`). Lauscht nur auf `127.0.0.1`.
-- `src/server/panelApi.ts`: Zugang zu jeder Welt (Übersicht, Spieler, Geschenke, Logik in `panelPlayers.ts` und `moderation.ts`), eigener Port, nur `127.0.0.1`, nur mit Schlüssel. Der Bot-Schlüssel `ADMIN_API_TOKEN` gilt dort nicht.
+- `src/server/panelApi.ts`: Zugang zu jeder Welt (Übersicht, Spieler, Geschenke, Codes, Ankündigungen, Logik in `panelPlayers.ts` und `moderation.ts`), eigener Port, nur `127.0.0.1`, nur mit Schlüssel. Der Bot-Schlüssel `ADMIN_API_TOKEN` gilt dort nicht.
 - Daten in `data/panel/` (nicht in Git): `konten.json` (Passwort nur als Prüfwert, aber der Schlüssel der Code-App im Klartext, deshalb nie weitergeben) und `protokoll.log`.
 
 ## Schutz

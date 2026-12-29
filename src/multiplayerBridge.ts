@@ -257,6 +257,8 @@ export interface BridgeCallbacks {
   getCurrentLocalState?: () => Record<string, unknown> | null;
   /** Das Dorf im Browser gehört jetzt zu einem anderen Konto: Spieler-ID und Profilbild des alten vergessen. */
   onAccountChanged?: () => void;
+  /** Ankündigung der Spielleitung, während gespielt wird. */
+  onAnnouncement?: (id: string, text: string) => void;
   /** Profilbild des Kontos vom Server. */
   onAvatarLoaded?: (avatar: AvatarDTO | null) => void;
   /** Der Server bestimmt, wo das eigene Dorf steht. */
@@ -1304,6 +1306,9 @@ class DinoMultiplayerBridge {
     } else if (ev.type === 'chat:message') {
       this.chatMap.set(ev.payload.messageId, ev.payload);
       this.emitChat();
+      if (ev.payload.eventCategory === 'announcement') this.callbacks.onAnnouncement?.(ev.payload.messageId, ev.payload.text);
+    } else if (ev.type === 'mailbox:new') {
+      void this.syncMailbox();
     } else if (ev.type === 'world:presence') {
       this.onlinePlayers = Math.max(1, ev.payload.onlinePlayers || 1);
       this.serverOffsetMs = ev.payload.serverTimeMs - gameNow();

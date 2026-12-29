@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { sanitizePendingGifts } from '../src/server/giftCodeRegistry.ts';
+import { GiftCodeRegistry, sanitizePendingGifts } from '../src/server/giftCodeRegistry.ts';
 import { KICK_MS, Moderation } from '../src/server/moderation.ts';
-import { penalize, searchPlayers, sendGift, type PanelPlayerSource } from '../src/server/panelPlayers.ts';
+import { announce, createCode, listCodes, penalize, searchPlayers, sendGift, sendGiftToAll, stopCode, type PanelPlayerSource } from '../src/server/panelPlayers.ts';
 import { GIFT_ITEMS } from '../src/shared/giftItems.ts';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
 
@@ -20,13 +20,16 @@ function world() {
   ];
   const ledgers = new Map<string, EconomyLedgerDTO>([['u1', { pendingGifts: [], giftCodes: [] } as unknown as EconomyLedgerDTO]]);
   const kicked: string[] = [];
+  const mails: [string, string][] = [];
+  const said: string[] = [];
   const src: PanelPlayerSource = {
     saves: () => saves,
     settlement: (uid) => (uid === 'u1' ? { tribeName: 'Falken', bonfireLevel: 7, power: 900 } : undefined),
     allianceTag: () => undefined, isOnline: (a) => a === 'u1', moderation: new Moderation(null), disconnect: (a) => kicked.push(a),
     ledger: (uid) => ledgers.get(uid), putLedger: (uid, l) => ledgers.set(uid, l),
+    mail: (uid, m) => mails.push([uid, m.body]), codes: new GiftCodeRegistry(null), announce: (t) => said.push(t),
   };
-  return { src, ledgers, kicked };
+  return { src, ledgers, kicked, mails, said };
 }
 
 test('Suche: Name, Spieler-ID mit und ohne Striche, Kennung, leer = zuletzt aktive', () => {
@@ -95,6 +98,53 @@ test('Geschenk: Ablehnungen', () => {
   assert.equal(send({ uid: 'fremd', sapphires: 1 }), 'unknown_player');
   for (let i = 0; i < 10; i++) assert.equal(send({ id: `GESCHENK${i}`, sapphires: 1 }), undefined);
   assert.equal(send({ id: 'GESCHENK10', sapphires: 1 }), 'mailbox_full', 'das älteste darf nicht still verschwinden');
+});
+
+test('An alle: Geschenk nur mit Buch und nie doppelt, Brief an jedes Dorf', () => {
+  const { src, ledgers, mails } = world();
+  const gift = { id: 'ALLE12345678', sapphires: 5 };
+  assert.deepEqual(sendGiftToAll(src, gift, T0), { ok: true, sent: 1, skipped: 2 });
+  sendGiftToAll(src, gift, T0);
+  assert.equal(ledgers.get('u1')!.pendingGifts!.length, 1);
+  assert.deepEqual(sendGiftToAll(src, { id: 'BRIEF1234567', message: 'Hallo' }, T0), { ok: true, sent: 3, skipped: 0 });
+  assert.deepEqual(mails, [['u1', 'Hallo'], ['u1_c2', 'Hallo'], ['u2', 'Hallo']]);
+  assert.deepEqual(sendGiftToAll(src, { id: 'LEER12345678' }, T0), { ok: false, code: 'empty_gift' });
+});
+
+test('Geschenkcodes: anlegen, zählen, ablaufen, beenden', () => {
+  const { src, ledgers } = world();
+  const make = (over: Record<string, unknown>) => (createCode(src, { code: 'winter', days: 7, items: { heroXp: 2 }, ...over }, T0) as { code?: string }).code;
+  assert.equal(make({}), undefined);
+  assert.equal(make({}), 'code_exists');
+  for (const code of ['abc', 'mit leer', 'GRÜN', 'BASALT2026', 'ADMINTEST2026', 'SPIELLEITUNG-X']) assert.equal(make({ code }), 'bad_code', code);
+  assert.equal(make({ code: 'LEER', items: {} }), 'empty_code');
+  for (const days of [undefined, 0, 1.5, 999]) assert.equal(make({ code: 'DAUER', days }), 'bad_duration');
+  assert.equal(make({ code: 'EWIG', days: null }), undefined);
+  ledgers.get('u1')!.giftCodes = ['WINTER'];
+  assert.deepEqual(listCodes(src, T0).map((c) => [c.code, c.uses, c.active]).sort(), [['EWIG', 0, true], ['WINTER', 1, true]]);
+  assert.ok(src.codes.get('WINTER', T0 + 7 * 24 * HOUR - 1));
+  assert.equal(src.codes.get('WINTER', T0 + 7 * 24 * HOUR), undefined);
+  assert.deepEqual(stopCode(src, { code: 'EWIG' }, T0), { ok: true });
+  assert.equal(src.codes.get('EWIG', T0), undefined);
+  assert.deepEqual(stopCode(src, { code: 'EWIG' }, T0), { ok: false, code: 'unknown_code' });
+  assert.equal(make({ code: 'EWIG' }), 'code_exists', 'ein beendeter Name bleibt vergeben');
+});
+
+test('Geschenkcodes: Das Ende übersteht einen Neustart', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'codes-')), 'gift-codes.json');
+  const input = { title: 'T', summary: 'S', sapphires: 1 };
+  const reg = new GiftCodeRegistry(file);
+  reg.add({ ...input, code: 'KURZ' }, T0, T0 + HOUR);
+  reg.add({ ...input, code: 'LANG' }, T0);
+  const again = new GiftCodeRegistry(file);
+  assert.deepEqual([again.get('KURZ', T0)?.expiresAt, again.get('KURZ', T0 + HOUR), again.get('LANG', T0 + 1e12)?.code], [T0 + HOUR, undefined, 'LANG']);
+});
+
+test('Ankündigung: Länge und leere Texte', () => {
+  const { src, said } = world();
+  assert.deepEqual(announce(src, { text: '  Wartung\n um 18 Uhr ' }, T0), { ok: true });
+  for (const text of ['', '   ', 5, 'x'.repeat(241)]) assert.deepEqual(announce(src, { text }, T0), { ok: false, code: 'bad_text' });
+  assert.deepEqual(said, ['Wartung um 18 Uhr']);
 });
 
 test('Die Geschenkliste passt zum Rucksack im Spiel', () => {

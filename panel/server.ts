@@ -68,10 +68,15 @@ export async function askWorld(world: { name: string; url: string }, token: stri
 
 const PROBLEM: Record<string, string> = {
   unreachable: 'Die Welt hat nicht geantwortet. Schau erst nach, ob die Aktion schon gewirkt hat, bevor du sie wiederholst.',
+  empty_code: 'Ein Geschenkcode braucht mindestens eine Belohnung.',
+  bad_code: 'Der Code braucht 4 bis 32 Zeichen: Buchstaben ohne Umlaute, Ziffern, - und _. Eingebaute Codes wie BASALT2026 gehen nicht.',
+  code_exists: 'Diesen Code gibt es schon.',
+  unknown_code: 'Dieser Code ist schon beendet.',
+  bad_text: `Die Ankündigung braucht 1 bis ${GIFT_LIMITS.announcement} Zeichen.`,
   unknown_player: 'Diesen Spieler gibt es auf dieser Welt nicht mehr.',
   bad_duration: 'Diese Dauer geht nicht.',
   bad_amount: 'Eine der Mengen ist zu groß oder ungültig.',
-  empty_gift: 'Wähle mindestens eine Sache aus.',
+  empty_gift: 'Wähle mindestens eine Sache aus oder schreibe eine Nachricht.',
   too_many_kinds: `Höchstens ${GIFT_LIMITS.kinds} verschiedene Gegenstände auf einmal.`,
   not_synced: 'Dieser Spieler hat sein Dorf noch nicht betreten. Das Geschenk geht erst danach.',
   mailbox_full: 'Für diesen Spieler warten schon 10 Geschenke. Er muss sie erst im Spiel abholen.',
@@ -271,21 +276,68 @@ export function createPanel(deps: PanelDeps): { app: express.Express; setupCode:
     if (!a.ok) return refuse(res, a);
     res.json({ ok: true });
   }));
+  /** 'all' = alle Welten. Leer = schon mit Fehler beantwortet. */
+  const worldsOf = (raw: unknown, res: Response): number[] => {
+    if (raw === 'all') return deps.worldNames.map((_, i) => i);
+    const one = worldOf(raw, res);
+    return one < 0 ? [] : [one];
+  };
+  interface Chosen { resources?: Record<string, number>; sapphires?: number; items?: Record<string, number> }
+  const chosen = (body: Chosen | undefined) => ({ resources: body?.resources ?? {}, sapphires: body?.sapphires ?? 0, items: body?.items ?? {} });
+  const listText = ({ resources, sapphires, items }: Required<Chosen>, message: string): string => [
+    ...Object.entries(resources).map(([k, n]) => `${n} ${RESOURCE_NAME[k] ?? k}`),
+    ...(sapphires ? [`${sapphires} Saphire`] : []),
+    ...Object.entries(items).map(([k, n]) => `${n} × ${GIFT_ITEMS.find((i) => i.id === k)?.name ?? k}`),
+    ...(message ? [`„${message}“`] : []),
+  ].join(', ').slice(0, 1500);
+  /** Dieselbe Anfrage an eine oder alle Welten. Jede Welt antwortet für sich, das Ergebnis steht je Welt in der Antwort. */
+  const spread = async (req: Request, res: Response, route: string, body: unknown, action: string, target: string, note: string): Promise<void> => {
+    const list = worldsOf(req.body?.world, res);
+    if (!list.length) return;
+    const results = await Promise.all(list.map(async (world) => {
+      const a = await deps.ask(world, route, body);
+      if (a.ok || a.code === 'unreachable') {
+        const count = typeof a.sent === 'number' ? ` (${a.sent} Dörfer${a.skipped ? `, ${a.skipped} ausgelassen` : ''})` : '';
+        log.add({ at: now(), who: res.locals.name, action: `${action}${a.ok ? '' : ' (keine Antwort der Welt)'}`, target: `${target ? `${target} auf ` : ''}${deps.worldNames[world]}${count}`, note, ip: ipOf(req) });
+      }
+      return { world: deps.worldNames[world], ok: a.ok, error: a.ok ? undefined : PROBLEM[a.code ?? ''] ?? 'Das hat nicht geklappt.', sent: a.sent, skipped: a.skipped };
+    }));
+    res.json({ ok: true, results });
+  };
+  app.post('/api/gift-all', guarded(async (req, res) => {
+    const gift = chosen(req.body);
+    const message = str(req.body?.message, GIFT_LIMITS.message);
+    await spread(req, res, 'gift-all', { id: req.body?.id, ...gift, message }, 'An alle verschickt', '', listText(gift, message));
+  }));
+  app.get('/api/codes', guarded(async (_req, res) => {
+    const worlds = await Promise.all(deps.worldNames.map(async (name, i) => ({ name, ...(await deps.ask(i, 'codes')) })));
+    res.json({ ok: true, worlds });
+  }));
+  app.post('/api/codes', guarded(async (req, res) => {
+    const gift = chosen(req.body);
+    const message = str(req.body?.message, GIFT_LIMITS.message);
+    const code = str(req.body?.code, 40).trim().toUpperCase();
+    await spread(req, res, 'codes', { code, days: req.body?.days ?? null, ...gift, message }, 'Geschenkcode angelegt', code, listText(gift, message));
+  }));
+  app.post('/api/codes/stop', guarded(async (req, res) => {
+    const code = str(req.body?.code, 40);
+    await spread(req, res, 'codes/stop', { code }, 'Geschenkcode beendet', code, '');
+  }));
+  app.post('/api/announce', guarded(async (req, res) => {
+    const text = str(req.body?.text, 1000).trim();
+    await spread(req, res, 'announce', { text }, 'Ankündigung', '', text.slice(0, GIFT_LIMITS.announcement));
+  }));
   app.post('/api/gift', guarded(async (req, res) => {
     const world = worldOf(req.body?.world, res);
     if (world < 0) return;
     const uid = str(req.body?.uid, 160);
     const who = await target(world, uid);
     if (!who.ok) return refuse(res, who);
-    const { resources = {}, sapphires = 0, items = {} } = (req.body ?? {}) as { resources?: Record<string, number>; sapphires?: number; items?: Record<string, number> };
-    const a = await deps.ask(world, 'gift', { uid, id: req.body?.id, resources, sapphires, items, message: str(req.body?.message, GIFT_LIMITS.message) });
+    const gift = chosen(req.body);
+    const message = str(req.body?.message, GIFT_LIMITS.message);
+    const a = await deps.ask(world, 'gift', { uid, id: req.body?.id, ...gift, message });
     if (a.ok || a.code === 'unreachable') {
-      const parts = [
-        ...Object.entries(resources ?? {}).map(([k, n]) => `${n} ${RESOURCE_NAME[k] ?? k}`),
-        ...(sapphires ? [`${sapphires} Saphire`] : []),
-        ...Object.entries(items ?? {}).map(([k, n]) => `${n} × ${GIFT_ITEMS.find((i) => i.id === k)?.name ?? k}`),
-      ];
-      log.add({ at: now(), who: res.locals.name, action: `Geschenk verschickt${a.ok ? '' : ' (keine Antwort der Welt)'}`, target: `${who.name} (${who.playerId}) auf ${deps.worldNames[world]}`, note: parts.join(', ').slice(0, 1500), ip: ipOf(req) });
+      log.add({ at: now(), who: res.locals.name, action: `Post verschickt${a.ok ? '' : ' (keine Antwort der Welt)'}`, target: `${who.name} (${who.playerId}) auf ${deps.worldNames[world]}`, note: listText(gift, message), ip: ipOf(req) });
     }
     if (!a.ok) return refuse(res, a);
     res.json({ ok: true });

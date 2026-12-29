@@ -6,7 +6,7 @@ import { COMPANION_ITEM_NAMES } from './companionRules.ts';
 import { NEW_INVENTORY_ITEM_DEFS } from './giftCodeStore.ts';
 import { SHIELD_ITEMS } from './shieldRules.ts';
 
-export const GIFT_LIMITS = { resource: 1_000_000, sapphires: 100_000, item: 100_000, kinds: 20, message: 500 } as const;
+export const GIFT_LIMITS = { resource: 1_000_000, sapphires: 100_000, item: 100_000, kinds: 20, message: 500, announcement: 240 } as const;
 /** Kennung im Buch des Spielers, daran erkennt auch der Browser ein Geschenk der Spielleitung. */
 export const ADMIN_GIFT_PREFIX = 'SPIELLEITUNG-';
 
