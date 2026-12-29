@@ -547,6 +547,7 @@ export default function App() {
         onOpenVip={handleOpenVipFromDrawer}
         onOpenSpeedup={handleOpenSpeedupModal}
         onOpenSecondQueueUnlock={handleOpenSecondQueueModal}
+        onClaimWeekly={handleClaimWeekly}
       />
       <WelcomeCards started={started} bonfireLevel={leftDrawerQueues?.bonfireLevel} />
       <MissionBar

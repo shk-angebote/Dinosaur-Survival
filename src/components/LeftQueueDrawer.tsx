@@ -7,6 +7,10 @@ import type {
   TroopTrainingSnapshot,
 } from '../game/gameRuntime';
 import { useI18n } from '../shared/i18n';
+import { tm } from '../shared/mailI18n';
+import { useMultiplayer } from '../hooks/useMultiplayer';
+import type { WeeklyView } from '../shared/weeklyRules';
+import { WeeklyGoalsList } from './WeeklyGoalsList';
 
 interface LeftQueueDrawerProps {
   visible: boolean;
@@ -20,9 +24,10 @@ interface LeftQueueDrawerProps {
   onOpenVip: () => void;
   onOpenSpeedup: (kind: 'build' | 'research' | 'train' | 'heal', targetId?: string) => void;
   onOpenSecondQueueUnlock: () => void;
+  onClaimWeekly: (tier: number) => Promise<{ ok: boolean; error?: string }>;
 }
 
-type DrawerTab = 'settlement' | 'wilderness' | 'daily';
+type DrawerTab = 'settlement' | 'wilderness' | 'daily' | 'weekly';
 
 function formatCountdown(remainingMs: number): string {
   const totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
@@ -128,6 +133,7 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
   onOpenVip,
   onOpenSpeedup,
   onOpenSecondQueueUnlock,
+  onClaimWeekly,
 }) => {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState<boolean>(false);
@@ -139,6 +145,25 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
     const id = window.setInterval(() => setNowMs(gameNow()), 1000);
     return () => window.clearInterval(id);
   }, []);
+
+  // Wochenziele nur laden, solange die Leiste offen ist (alle 30 s)
+  const { fetchWeekly } = useMultiplayer();
+  const [weekly, setWeekly] = useState<WeeklyView | null>(null);
+  useEffect(() => {
+    if (!expanded) return;
+    let alive = true;
+    const load = () => {
+      void fetchWeekly().then((w) => {
+        if (alive && w) setWeekly(w);
+      });
+    };
+    load();
+    const id = window.setInterval(load, 30000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [expanded, fetchWeekly]);
 
   useEffect(() => {
     const updatePosition = () => {
@@ -252,8 +277,8 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
       {expanded && (
         <div className="pointer-events-auto relative flex items-center">
           <div className="w-[282px] sm:w-[298px] rounded-r-2xl border border-l-0 border-amber-500/40 bg-gradient-to-b from-[#1e1713]/96 via-[#15100d]/96 to-[#0e0b09]/96 p-2.5 text-stone-100 shadow-[10px_14px_38px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(254,243,199,0.14)] backdrop-blur-md">
-            {/* Obere 3 Tabs: Siedlung | Wildnis | Täglich */}
-            <div className="grid grid-cols-3 gap-1.5 mb-2.5">
+            {/* Obere 4 Tabs: Siedlung | Wildnis | Täglich | Woche */}
+            <div className="flex gap-1 mb-2.5 [&>button]:flex-auto [&>button]:px-1 [&>button]:text-[11px]">
               <button
                 type="button"
                 onClick={() => setActiveTab('settlement')}
@@ -330,7 +355,38 @@ export const LeftQueueDrawer: React.FC<LeftQueueDrawerProps> = ({
                   <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-red-500 shadow-[0_0_5px_rgba(239,68,68,0.9)]" />
                 )}
               </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('weekly')}
+                className={`relative rounded-lg border py-1.5 text-xs font-extrabold tracking-wide transition ${
+                  activeTab === 'weekly'
+                    ? 'border-amber-400/80 bg-gradient-to-b from-amber-500/35 via-orange-600/30 to-amber-900/50 text-amber-100 shadow-[inset_0_1px_0_rgba(254,243,199,0.3)]'
+                    : 'border-stone-700/70 bg-stone-900/75 text-stone-300 hover:border-amber-500/40 hover:text-amber-200'
+                }`}
+              >
+                {tm('Woche')}
+                {weekly?.tiers.some((tier) => tier.unlocked && !tier.claimed) && (
+                  <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-red-500 shadow-[0_0_5px_rgba(239,68,68,0.9)]" />
+                )}
+              </button>
             </div>
+
+            {activeTab === 'weekly' && (
+              <div className="max-h-[58vh] overflow-y-auto pr-0.5 text-xs">
+                {weekly && (
+                  <WeeklyGoalsList
+                    weekly={weekly}
+                    onClaim={async (tier) => {
+                      const r = await onClaimWeekly(tier);
+                      const w = await fetchWeekly();
+                      if (w) setWeekly(w);
+                      return r;
+                    }}
+                  />
+                )}
+              </div>
+            )}
 
             {/* TAB 1: SIEDLUNG */}
             {activeTab === 'settlement' && (

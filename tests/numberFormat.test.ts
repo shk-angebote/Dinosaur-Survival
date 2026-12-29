@@ -116,7 +116,7 @@ test('Eventkalender: Wochentag in der Sprache des Spiels, Datum und Uhrzeit übe
   try {
     for (const { code } of SUPPORTED_LANGUAGES) {
       setLanguage(code);
-      const html = renderToStaticMarkup(createElement(EventCalendarView, { entries: [{ id: 'x', kind: 'market', title: 'Marktplatz', status: 'upcoming', at }], nowMs: at - 1000 }));
+      const html = renderToStaticMarkup(createElement(EventCalendarView, { entries: [{ id: 'x', kind: 'market', title: 'Marktplatz', status: 'upcoming', at }], nowMs: at - 1000, input: { nowMs: at - 1000, volcano: null, nextBossUnlockAt: null, nextMarketResetAt: null, dodo: null } }));
       const when = html.match(/>([^<>]*28\.12\., 13:05[^<>]*)</)?.[1];
       assert.match(when ?? '', days[code], `${code}: ${when ?? html.slice(-400)}`);
     }

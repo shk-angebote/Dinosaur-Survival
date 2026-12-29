@@ -3,6 +3,16 @@
  * Je Zeile: de|en|tr|fr|pl|nl|ko|zh. {num} steht für Zahlen, andere Platzhalter für Namen.
  */
 const ROWS = `
+Vulkan-Kampf|Volcano battle|Volkan savaşı|Combat du volcan|Bitwa o wulkan|Vulkaanstrijd|화산 전투|火山之战
+Höhlenkampf|Cave battle|Mağara savaşı|Combat des cavernes|Bitwa o jaskinie|Grottenstrijd|동굴 전투|洞穴之战
+Weltboss beginnt|World boss starts|Dünya patronu başlıyor|Début du boss mondial|Start bossa świata|Wereldbaas begint|월드 보스 시작|世界首领开始
+Weltboss endet|World boss ends|Dünya patronu bitiyor|Fin du boss mondial|Koniec bossa świata|Wereldbaas eindigt|월드 보스 종료|世界首领结束
+Jeden Tag: Glutregen und Marktplatz-Reset|Every day: ember rain and market reset|Her gün: kor yağmuru ve pazar sıfırlaması|Chaque jour : pluie de braises et remise à zéro du marché|Codziennie: deszcz żaru i reset targu|Elke dag: gloedregen en marktreset|매일: 불씨 비와 시장 초기화|每天：余烬雨和市场重置
+An diesem Tag ist nichts geplant.|Nothing is planned for this day.|Bu gün için planlanan bir şey yok.|Rien n’est prévu ce jour-là.|Na ten dzień nic nie zaplanowano.|Op deze dag staat niets gepland.|이 날에는 예정된 일이 없습니다.|这一天没有安排。
+Demnächst|Coming up|Yakında|Bientôt|Wkrótce|Binnenkort|곧 시작|即将开始
+Woche|Week|Hafta|Semaine|Tydzień|Week|주간|本周
+Voriger Monat|Previous month|Önceki ay|Mois précédent|Poprzedni miesiąc|Vorige maand|이전 달|上个月
+Nächster Monat|Next month|Sonraki ay|Mois suivant|Następny miesiąc|Volgende maand|다음 달|下个月
 Der Weltboss ist gerade nicht da.|The world boss is not here right now.|Dünya patronu şu an burada değil.|Le boss mondial n’est pas là pour le moment.|Boss świata jest teraz nieobecny.|De wereldbaas is er nu niet.|지금은 월드 보스가 없습니다.|世界首领现在不在。
 Dein Signalfeuer muss mindestens Stufe {num} sein.|Your signal fire must be at least level {num}.|İşaret ateşin en az {num}. seviye olmalı.|Ton feu de signal doit être au moins au niveau {num}.|Twoje ognisko musi mieć co najmniej poziom {num}.|Je signaalvuur moet minstens niveau {num} zijn.|봉화대가 최소 {num}레벨이어야 합니다.|你的烽火台至少需要 {num} 级。
 Du hast alle deine Angriffe auf den Weltboss genutzt.|You have used all your attacks on the world boss.|Dünya patronuna tüm saldırı hakkını kullandın.|Tu as utilisé toutes tes attaques contre le boss mondial.|Wykorzystałeś wszystkie ataki na bossa świata.|Je hebt al je aanvallen op de wereldbaas gebruikt.|월드 보스 공격 횟수를 모두 사용했습니다.|你对世界首领的进攻次数已用完。

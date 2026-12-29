@@ -19,7 +19,7 @@ import { troopSliderMax } from '../shared/marchSize';
 import { emptySquadNoteKey } from './volcanoSquadNote';
 import { useTabSwipe } from '../hooks/useTabSwipe';
 import { EventCalendarView } from './EventCalendarView';
-import { buildCalendar, formatCountdown } from '../shared/eventCalendar';
+import { buildCalendar, formatCountdown, type CalendarInput } from '../shared/eventCalendar';
 import { dodoPhase } from '../shared/dodoEvent';
 import { worldBossWindow } from '../shared/worldBossRules';
 import { weekEndsAt, weekIndex, type WeeklyView } from '../shared/weeklyRules';
@@ -132,7 +132,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
     useMultiplayer();
   const { lang, t } = useI18n();
   const [open, setOpen] = useState(false);
-  const [activeEventTab, setActiveEventTab] = useState<EventTabId>('volcano');
+  const [activeEventTab, setActiveEventTab] = useState<EventTabId>('calendar');
   const [activeTab, setActiveTab] = useState<PanelTab>('control');
   const [nowMs, setNowMs] = useState<number>(() => gameNow());
   const [weekly, setWeekly] = useState<WeeklyView | null>(null);
@@ -404,9 +404,9 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
     [allianceNodes]
   );
 
-  const calendarEntries = useMemo(
+  const calendarInput = useMemo<CalendarInput>(
     () =>
-      buildCalendar({
+      ({
         nowMs,
         volcano: { phase: effective.phase, battleEndsAt: effective.battleEndsAt, nextBattleStartAt: effective.nextBattleStartAt },
         nextBossUnlockAt: nextBossUnlockAt ?? null,
@@ -420,10 +420,17 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
       }),
     [nowMs, effective, nextBossUnlockAt, fireRain, caves, myAlliance]
   );
+  const calendarEntries = useMemo(() => buildCalendar(calendarInput), [calendarInput]);
   const nextCalendarEntry = calendarEntries.find((e) => e.status !== 'ready' && e.at != null) ?? null;
 
   const eventTabs: SwipeableTabItem<EventTabId>[] = useMemo(
     () => [
+      {
+        id: 'calendar',
+        label: tm('Kalender'),
+        leading: <span className="events-tab-dot is-peace" aria-hidden="true" />,
+        trailing: <span className="events-tab-timer mono">{nextCalendarEntry && nextCalendarEntry.at != null ? formatCountdown(nextCalendarEntry.at - nowMs) : ''}</span>,
+      },
       {
         id: 'volcano',
         label: t('events.tab.volcano'),
@@ -451,12 +458,6 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
               : t('ev.buff.inactive')}
           </span>
         ),
-      },
-      {
-        id: 'calendar',
-        label: tm('Kalender'),
-        leading: <span className="events-tab-dot is-peace" aria-hidden="true" />,
-        trailing: <span className="events-tab-timer mono">{nextCalendarEntry && nextCalendarEntry.at != null ? formatCountdown(nextCalendarEntry.at - nowMs) : ''}</span>,
       },
       {
         id: 'territory',
@@ -636,6 +637,7 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
             {activeEventTab === 'calendar' ? (
               <EventCalendarView
                 entries={calendarEntries}
+                input={calendarInput}
                 nowMs={nowMs}
                 weekly={weekly}
                 onClaim={async (tier) => {
