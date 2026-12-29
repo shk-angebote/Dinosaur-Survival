@@ -1498,7 +1498,7 @@ export type SummonResultDTO =
   | { kind: 'resource'; resource: ResourceKey; amount: number };
 
 /** Ranglisten (GET /api/v1/rankings). */
-export const RANKING_KEYS = ['power', 'alliance', 'hero', 'heroTotal', 'exploration', 'bonfire'] as const;
+export const RANKING_KEYS = ['power', 'alliance', 'hero', 'heroTotal', 'exploration', 'bonfire', 'pvp'] as const;
 export type RankingKey = (typeof RANKING_KEYS)[number];
 
 export interface RankingEntryDTO {
@@ -1530,6 +1530,8 @@ export interface RankingsResponse {
   /** Profilbilder der angezeigten Spieler (Schlüssel = Kennung). */
   avatars: Record<string, AvatarDTO>;
   lists: Record<RankingKey, RankingListDTO>;
+  /** Die drei besten PvP-Spieler des Vormonats. */
+  pvpPrevious?: { season: string; top: { name: string; points: number }[] };
 }
 
 /** Freitagskampf um die Dino-Höhlen (docs/api.md). */

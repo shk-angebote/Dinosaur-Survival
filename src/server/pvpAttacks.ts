@@ -17,10 +17,13 @@ import { queueCasualties } from './economyTroops.ts';
 import { pvpDefender, pvpForce, resolvePvp } from './pvpCombat.ts';
 import { SHIELD_WARNING, dropShieldForAttack, effectiveShieldUntil, shieldRemainingMs } from '../shared/shieldRules.ts';
 import { pvpScoutDetail, pvpScoutAbortMail, pvpScoutMail } from './pvpScout.ts';
+import type { PvpBattle } from '../shared/pvpRanking.ts';
+import { playerPower } from '../shared/powerRules.ts';
 import { pvpAbortMail, pvpAttackerMail, pvpDefenderMail } from './pvpReports.ts';
 
 type Troops = { slinger: number; clubman: number; dinorider: number };
 const KEYS = ['meat', 'wood', 'stone', 'fur'] as const;
+const troopSum = (t: Troops) => TROOP_TYPES.reduce((s, k) => s + t[k], 0);
 
 export interface PvpContext {
   attacks: Map<string, PvpAttackDTO>;
@@ -38,6 +41,8 @@ export interface PvpContext {
   minBonfire?: number;
   /** Ankunft eines Angriffs auf ein Allianz-Bauwerk (structureAttacks.ts); ohne Eintrag werden solche Angriffe abgebrochen. */
   structureArrive?: (attack: PvpAttackDTO) => void;
+  /** Nach jedem Kampf um eine Siedlung, für die PvP-Rangliste. */
+  battle?: (b: PvpBattle) => void;
 }
 
 /** Truppen und Helden, die gerade auf einem Angriff sind. */
@@ -263,14 +268,25 @@ function arrive(ctx: PvpContext, a: PvpAttackDTO): boolean {
   const resources = { meat: 0, wood: 0, stone: 0, fur: 0 };
   for (const k of KEYS) resources[k] = Math.max(0, (now[k] || 0) - (open[k] || 0));
 
+  const defence = pvpDefender(def, ctx.reserved(a.defenderUid));
   const result = resolvePvp({
     attacker: a.force,
-    defender: pvpDefender(def, ctx.reserved(a.defenderUid)),
+    defender: defence,
     barricadeLevel: def.buildings.barricade?.level ?? 0,
     warehouseLevel: def.buildings.warehouse?.level ?? 0,
     resources,
     rand: () => ctx.rand(),
   });
+  const attackerLedger = ctx.ledger(a.attackerUid);
+  if (attackerLedger) {
+    const owned = troopSum(homeTroops(def));
+    const homeShare = owned > 0 ? troopSum(defence.troops) / owned : 0;
+    ctx.battle?.({
+      attackerUid: a.attackerUid, defenderUid: a.defenderUid, won: result.won,
+      attackerTotal: playerPower(attackerLedger).total, defenderTotal: playerPower(def).total,
+      squadPower: result.attackerPower, defencePower: result.defenderPower, defenderHomeShare: homeShare, nowMs: at,
+    });
+  }
   a.lost = result.attackerLost;
   a.fallen = result.attackerFallen;
   a.loot = result.loot;

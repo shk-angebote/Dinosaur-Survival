@@ -36,12 +36,18 @@ function toList(rows: Row[]): RankingListDTO {
   return { top: ranked.slice(0, RANKING_TOP), own: ranked.find((r) => r.self) ?? null, total: ranked.length };
 }
 
-export function buildRankings(input: { players: RankingPlayer[]; alliances: RankingAlliance[]; viewerUid: string }): Record<RankingKey, RankingListDTO> {
-  const { players, alliances, viewerUid } = input;
+export function buildRankings(input: {
+  players: RankingPlayer[];
+  alliances: RankingAlliance[];
+  viewerUid: string;
+  /** PvP-Punkte des laufenden Monats (pvpRanking.ts). */
+  pvpScores?: Record<string, number>;
+}): Record<RankingKey, RankingListDTO> {
+  const { players, alliances, viewerUid, pvpScores = {} } = input;
   const tagByUid = new Map<string, string>();
   for (const a of alliances) for (const uid of a.memberUids) tagByUid.set(uid, a.tag);
 
-  const rows: Record<RankingKey, Row[]> = { power: [], alliance: [], hero: [], heroTotal: [], exploration: [], bonfire: [] };
+  const rows: Record<RankingKey, Row[]> = { power: [], alliance: [], hero: [], heroTotal: [], exploration: [], bonfire: [], pvp: [] };
   const powerByUid = new Map<string, number>();
 
   for (const p of players) {
@@ -62,6 +68,7 @@ export function buildRankings(input: { players: RankingPlayer[]; alliances: Rank
     }
 
     rows.power.push({ ...base, value: power });
+    rows.pvp.push({ ...base, value: pvpScores[p.uid] ?? 0 });
     rows.hero.push({ ...base, value: best, heroId: bestId });
     rows.heroTotal.push({ ...base, value: sum });
     rows.exploration.push({ ...base, value: Math.max(0, Math.floor(Number(p.ledger.exploration?.highestCleared) || 0)) });

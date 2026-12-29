@@ -11,7 +11,7 @@ const holes = (text = '') => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).s
 const SAME_WORD = new Set([
   'pl:hud.morale', 'fr:nav.village', 'fr:nav.alliance', 'fr:profile.avatar', 'nl:drawer.training', 'nl:inventory.filter.type', 'fr:inventory.filter.rare', 'pl:inventory.type.amulet',
   'nl:inventory.type.amulet', 'fr:mailbox.title', 'fr:mailbox.tab.alliance', 'fr:chat.alliance', 'fr:alliance.title', 'fr:hd.tab.stats', 'fr:vip.chipProd', 'fr:ap.title', 'nl:ap.tab.rallies',
-  'fr:ap.rallies.Participants', 'fr:char.world.cardAlliance', 'pl:ranking.hud', 'fr:ranking.tab.exploration', 'fr:mail.tab.alliance', 'nl:power.stat.slingerAbbr', 'fr:ali.ov.distance', 'nl:ali.tree.statusFocus',
+  'fr:ap.rallies.Participants', 'fr:char.world.cardAlliance', 'pl:ranking.hud', 'fr:ranking.tab.exploration', 'fr:mail.tab.alliance', 'nl:power.stat.slingerAbbr', 'fr:ali.ov.distance', 'fr:ranking.value.points', 'nl:ali.tree.statusFocus',
 ]);
 
 test('Allianz-Fenster: Jeder Text steht in jeder Sprache', () => {

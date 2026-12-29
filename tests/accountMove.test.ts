@@ -114,7 +114,7 @@ test('Umzug mitten im Spiel: Nirgends in der Welt bleibt die alte Gast-Kennung z
   // Kommt ein neuer Bestand in die Weltdatei, gehört er auch in migrateOneUid (und in diesen Test)
   assert.deepEqual(Object.keys(JSON.parse(saved)).sort(), [
     'allianceChats', 'allianceNodes', 'alliances', 'avatars', 'bossWorld', 'caves', 'characters', 'chatHistory', 'dinoWorld', 'dynamicSpawns', 'economyLedgers', 'fireRain',
-    'joinRequests', 'marketPosts', 'nests', 'nodeWorld', 'playerSaves', 'pvpAttacks', 'rallies', 'resetVersion', 'savedAt', 'settlements', 'trades', 'version', 'volcanoState',
+    'joinRequests', 'marketPosts', 'nests', 'nodeWorld', 'playerSaves', 'pvpAttacks', 'pvpScores', 'rallies', 'resetVersion', 'savedAt', 'settlements', 'trades', 'version', 'volcanoState',
   ]);
   assert.ok(saved.includes(`"${GOOGLE}"`));
   assert.equal(saved.includes(GUEST), false, `noch da: …${saved.slice(Math.max(0, saved.indexOf(GUEST) - 120), saved.indexOf(GUEST) + 40)}`);

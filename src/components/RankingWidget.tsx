@@ -42,6 +42,7 @@ export const RankingWidget: React.FC<{ visible: boolean }> = ({ visible }) => {
   const formatValue = (key: RankingKey, entry: RankingEntryDTO) => {
     if (key === 'bonfire') return t('ranking.value.level', { n: entry.value });
     if (key === 'exploration') return t('ranking.value.stage', { n: entry.value });
+    if (key === 'pvp') return t('ranking.value.points', { n: entry.value });
     return entry.value.toLocaleString('de-DE');
   };
 
@@ -132,12 +133,21 @@ export const RankingWidget: React.FC<{ visible: boolean }> = ({ visible }) => {
               ) : !list ? (
                 <li className="rank-state">{t('ranking.loading')}</li>
               ) : list.top.length === 0 ? (
-                <li className="rank-state">{t('ranking.empty')}</li>
+                <li className="rank-state">{t(tab === 'pvp' ? 'ranking.pvpHint' : 'ranking.empty')}</li>
               ) : (
                 list.top.map((entry) => row(entry, 'li'))
               )}
             </ol>
             </div>
+
+            {tab === 'pvp' && !failed && data?.pvpPrevious && (
+              <p className="rank-previous">
+                {t('ranking.pvpPrevious')}{' '}
+                <span data-no-i18n>
+                  {data.pvpPrevious.top.map((e, i) => `${i + 1}. ${e.name} (${e.points})`).join(' · ')}
+                </span>
+              </p>
+            )}
 
             {list && !failed && (
               <div className="rank-own">
