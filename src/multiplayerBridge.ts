@@ -53,6 +53,8 @@ import {
   type EconomyCommandResponse,
   type EconomySyncRequest,
   type EconomySyncResponse,
+
+  WorldBossViewDTO,
 } from './shared/apiTypes';
 import {
   FIREBASE_DIAGNOSTIC_CONFIG,
@@ -138,6 +140,7 @@ import {
   postValidateBuild,
   postNestAttack,
   getPvpOverview,
+  fetchWorldBoss, postWorldBossAttack,
   postPvpAttack, postPvpScout, postStructureAttack, postCaveAttack,
   postVolcanoAttack,
   postVolcanoLord,
@@ -2472,6 +2475,29 @@ class DinoMultiplayerBridge {
     }
   }
 
+  /** Weltboss: Stand vom Server, null = nicht erreichbar. */
+  async getWorldBoss(): Promise<WorldBossViewDTO | null> {
+    const token = await this.getActiveBearerToken();
+    if (!token) return null;
+    try {
+      return await fetchWorldBoss(token);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Trupp zum Weltboss: Der Server stellt ihn zusammen und rechnet den Schaden. */
+  async attackWorldBoss(): Promise<{ ok: boolean; error?: string; code?: string }> {
+    await this.requestEconomySync();
+    const token = await this.getActiveBearerToken();
+    if (!token) return { ok: false };
+    try {
+      return await postWorldBossAttack(token);
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : undefined };
+    }
+  }
+
   /** Spähtrupp losschicken; der Server nimmt das Fleisch und schreibt den Bericht. */
   async scoutPlayer(targetUid: string, acceptShieldLoss = false): Promise<{ ok: boolean; error?: string; code?: string }> {
     await this.requestEconomySync();
@@ -3645,6 +3671,8 @@ const bridge = new DinoMultiplayerBridge();
 declare global {
   interface Window {
     DinoMultiplayer?: DinoMultiplayerBridge;
+    /** Vom Weltboss-Fenster gesetzt: Die Weltkarte zeigt den T-Rex nur, solange `open` gilt. */
+    AshvaleWorldBoss?: { open: boolean; enabled: boolean; startsAt: number; endsAt: number };
   }
 }
 

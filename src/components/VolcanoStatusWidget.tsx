@@ -21,6 +21,7 @@ import { useTabSwipe } from '../hooks/useTabSwipe';
 import { EventCalendarView } from './EventCalendarView';
 import { buildCalendar, formatCountdown } from '../shared/eventCalendar';
 import { dodoPhase } from '../shared/dodoEvent';
+import { worldBossWindow } from '../shared/worldBossRules';
 import { weekEndsAt, weekIndex, type WeeklyView } from '../shared/weeklyRules';
 import { getNextMarketResetTimestamp } from '../game/staminaAndResources';
 import { volcanoGuardianPower } from '../shared/volcanoGuardians';
@@ -414,6 +415,8 @@ export const VolcanoStatusWidget: React.FC<VolcanoStatusWidgetProps> = ({
         fireRain,
         caves,
         dodo: myAlliance ? dodoPhase(myAlliance, nowMs) : null,
+        // Zeiten vom Server, solange noch keine da sind die eigene Rechnung
+        worldBoss: window.AshvaleWorldBoss ? (window.AshvaleWorldBoss.enabled ? window.AshvaleWorldBoss : null) : worldBossWindow(nowMs),
       }),
     [nowMs, effective, nextBossUnlockAt, fireRain, caves, myAlliance]
   );

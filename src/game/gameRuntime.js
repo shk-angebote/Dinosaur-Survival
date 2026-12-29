@@ -41,6 +41,7 @@ import { fetchWorldZones, fetchWorldPreviewData } from '../services/gameApiClien
 import { buildPreviewPayload, fireChunkItems } from '../shared/worldPreview';
 import { FIRE_RAIN, isFireChunkId, visibleFireChunks } from '../shared/fireRain';
 import { HERO_SKILLS, skillIds, skillLossFactor, skillMarchCut } from '../shared/heroSkills';
+import { WORLD_BOSS } from '../shared/worldBossRules.ts';
 import { fireAshLeft, fireChunkProblem, fireChunksLeft, fireLoot, fireLootList, fireRainBar, freeFireChunks, nextFireChunk, smallestSquad } from './fireRainView';
 import { fireChunkSheetHtml, fireChunkWindowHtml } from './fireRainMarkup';
 import { CAVE_AREAS, cavePoint } from '../shared/caveSpots';
@@ -17872,6 +17873,11 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             dinos.push({ id: b.id, speciesId: b.sp.id, level: b.target.level, accent: '#ef4444', wx: b.wx, wy: b.wy, respawning: false, activeHunt: false, boss: true });
           }
 
+          // Weltboss: nur solange der Server ihn meldet (WorldBossModal.tsx)
+          if (window.AshvaleWorldBoss?.open) {
+            dinos.push({ id: 'worldboss', speciesId: 'tyrannosaurus', level: 25, accent: '#ef4444', wx: (WORLD_BOSS.xPct / 100) * WORLD_GRID_COLS, wy: (WORLD_BOSS.yPct / 100) * WORLD_GRID_ROWS, respawning: false, activeHunt: false, boss: true });
+          }
+
           const allianceStructures = [];
           for (const ali of mpWorld.alliances || []) {
             const col = ali.emblemColor || '#ea580c';
@@ -25184,7 +25190,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   selectWorldNodePreview(pick.id);
                 } else if (pick.kind === 'dino') {
                   clearWorldNodePreview();
-                  if (getBossViews().some((b) => b.id === String(pick.id))) openWorldBossSheet(pick.id);
+                  if (String(pick.id) === 'worldboss') window.dispatchEvent(new CustomEvent('ashvale:worldboss'));
+                  else if (getBossViews().some((b) => b.id === String(pick.id))) openWorldBossSheet(pick.id);
                   else openWorldDinoSheet(pick.id);
                 } else if (pick.kind === 'alliance_node') {
                   clearWorldNodePreview();

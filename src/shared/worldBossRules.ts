@@ -6,6 +6,9 @@ import { accountUidOf } from './characterRules.ts';
 
 export const WORLD_BOSS = {
   speciesId: 'tyrannosaurus',
+  /** Standort auf der Weltkarte (Prozent), im Startgebiet. */
+  xPct: 50,
+  yPct: 10,
   /** Fenster in Weltzeit: Samstag 12:00 bis Sonntag 20:00 (13 bis 21 Uhr deutscher Winterzeit). */
   startDay: 6,
   startHour: 12,

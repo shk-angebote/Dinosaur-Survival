@@ -13,7 +13,7 @@ interface EventCalendarViewProps {
   onClaim?: (tier: number) => Promise<{ ok: boolean; error?: string }>;
 }
 
-const ICON: Record<CalendarEntry['kind'], string> = { volcano: '🌋', boss: '🦖', market: '🛒', dodo: '🥚', week: '📅', fire_rain: '☄️', caves: '🦴' };
+const ICON: Record<CalendarEntry['kind'], string> = { volcano: '🌋', boss: '🦖', market: '🛒', dodo: '🥚', week: '📅', fire_rain: '☄️', caves: '🦴', worldboss: '🦖' };
 
 /** Wochentag in der Sprache des Spiels, Datum und Uhrzeit wie in allen anderen Fenstern. */
 const whenLabel = (ts: number): string => {
@@ -129,6 +129,11 @@ export const EventCalendarView: React.FC<EventCalendarViewProps> = ({ entries, n
               <span aria-hidden="true" style={{ fontSize: 22 }}>{ICON[e.kind]}</span>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: 'block', fontWeight: 700 }}>{tm(e.title)}</span>
+                {e.kind === 'worldboss' && (
+                  <button type="button" className="wboss-open" onClick={() => window.dispatchEvent(new CustomEvent('ashvale:worldboss'))}>
+                    {tm('Öffnen')}
+                  </button>
+                )}
                 {e.at != null && e.status !== 'live' && (
                   <span style={{ display: 'block', fontSize: 11, opacity: 0.7 }}>{whenLabel(e.at)}</span>
                 )}

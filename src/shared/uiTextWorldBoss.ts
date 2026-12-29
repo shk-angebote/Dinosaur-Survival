@@ -14,6 +14,23 @@ Der Weltboss ist fort. Die Besten: {name}|The world boss is gone. The best: {nam
 Der Weltboss ist fort. Niemand hat ihn angegriffen.|The world boss is gone. Nobody attacked it.|Dünya patronu gitti. Kimse saldırmadı.|Le boss mondial est parti. Personne ne l’a attaqué.|Boss świata odszedł. Nikt go nie zaatakował.|De wereldbaas is weg. Niemand heeft hem aangevallen.|월드 보스가 떠났습니다. 아무도 공격하지 않았습니다.|世界首领已离去。无人发起进攻。
 Der Weltboss ist erschienen! Greift ihn an, solange er da ist.|The world boss has appeared! Attack it while it is here.|Dünya patronu ortaya çıktı! Buradayken saldırın.|Le boss mondial est apparu ! Attaquez-le tant qu’il est là.|Pojawił się boss świata! Atakujcie, póki tu jest.|De wereldbaas is verschenen! Val aan zolang hij er is.|월드 보스가 나타났습니다! 있는 동안 공격하세요.|世界首领出现了！趁它还在快进攻。
 Weltboss|World boss|Dünya patronu|Boss mondial|Boss świata|Wereldbaas|월드 보스|世界首领
+Weltboss ist da|The world boss is here|Dünya patronu burada|Le boss mondial est là|Boss świata jest tutaj|De wereldbaas is er|월드 보스 등장 중|世界首领现身中
+Nächster Weltboss|Next world boss|Sonraki dünya patronu|Prochain boss mondial|Następny boss świata|Volgende wereldbaas|다음 월드 보스|下一次世界首领
+Öffnen|Open|Aç|Ouvrir|Otwórz|Openen|열기|打开
+Schließen|Close|Kapat|Fermer|Zamknij|Sluiten|닫기|关闭
+Der Weltboss ist gerade abgeschaltet.|The world boss is currently switched off.|Dünya patronu şu an kapalı.|Le boss mondial est désactivé pour le moment.|Boss świata jest obecnie wyłączony.|De wereldbaas staat nu uit.|월드 보스는 현재 꺼져 있습니다.|世界首领当前已关闭。
+Jedes Wochenende kämpfen alle gemeinsam gegen denselben T-Rex. Niemand fällt, ein Teil des Trupps kommt verwundet heim. Belohnungen kommen nach dem Ende per Post.|Every weekend everyone fights the same T-Rex together. Nobody dies, part of the squad comes home wounded. Rewards arrive by mail after the end.|Her hafta sonu herkes aynı T-Rex’e karşı birlikte savaşır. Kimse ölmez, birliğin bir kısmı yaralı döner. Ödüller bitince postayla gelir.|Chaque week-end, tout le monde affronte le même T-Rex. Personne ne meurt, une partie de l’escouade rentre blessée. Les récompenses arrivent par courrier à la fin.|W każdy weekend wszyscy walczą z tym samym T-Rexem. Nikt nie ginie, część oddziału wraca ranna. Nagrody przychodzą pocztą po zakończeniu.|Elk weekend vecht iedereen samen tegen dezelfde T-Rex. Niemand sneuvelt, een deel van de troep komt gewond thuis. Beloningen komen na afloop per post.|매 주말 모두가 같은 티렉스와 함께 싸웁니다. 아무도 죽지 않고 부대 일부만 부상을 입고 돌아옵니다. 보상은 종료 후 우편으로 옵니다.|每个周末所有人一起对抗同一头霸王龙。无人阵亡，部分队员受伤归来。奖励在结束后通过邮件发放。
+Lebenspunkte|Health|Can puanı|Points de vie|Punkty życia|Levenspunten|체력|生命值
+Besiegt!|Defeated!|Yenildi!|Vaincu !|Pokonany!|Verslagen!|처치!|已击败！
+Noch {num} Angriffe|{num} attacks left|{num} saldırı kaldı|Encore {num} attaques|Pozostałe ataki: {num}|Nog {num} aanvallen|남은 공격 {num}회|剩余进攻 {num} 次
+Dein Schaden: {num}|Your damage: {num}|Hasarın: {num}|Tes dégâts : {num}|Twoje obrażenia: {num}|Jouw schade: {num}|내 피해량: {num}|你的伤害：{num}
+Dein Trupp:|Your squad:|Birliğin:|Ton escouade :|Twój oddział:|Jouw troep:|내 부대:|你的队伍：
+niemand frei|nobody free|boşta kimse yok|personne de libre|brak wolnych|niemand vrij|대기 인원 없음|无人可派
+Dein Trupp ist unterwegs:|Your squad is on the way:|Birliğin yolda:|Ton escouade est en route :|Twój oddział jest w drodze:|Je troep is onderweg:|부대 이동 중:|队伍正在途中：
+Angreifen|Attack|Saldır|Attaquer|Atakuj|Aanvallen|공격|进攻
+Angriff nicht möglich.|Attack not possible.|Saldırı mümkün değil.|Attaque impossible.|Atak niemożliwy.|Aanval niet mogelijk.|공격할 수 없습니다.|无法进攻。
+Schadensliste|Damage list|Hasar listesi|Classement des dégâts|Lista obrażeń|Schadelijst|피해량 순위|伤害排行
+Noch hat niemand angegriffen.|Nobody has attacked yet.|Henüz kimse saldırmadı.|Personne n’a encore attaqué.|Nikt jeszcze nie atakował.|Nog niemand heeft aangevallen.|아직 아무도 공격하지 않았습니다.|尚无人进攻。
 Weltboss: Belohnung|World boss: reward|Dünya patronu: ödül|Boss mondial : récompense|Boss świata: nagroda|Wereldbaas: beloning|월드 보스: 보상|世界首领：奖励
 `;
 

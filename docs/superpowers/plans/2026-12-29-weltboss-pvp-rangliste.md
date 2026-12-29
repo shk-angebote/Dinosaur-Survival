@@ -16,5 +16,5 @@ Hochladen = `git push origin alpha-0.1`. **Kein Einspielen auf die Live-Welten o
 - [x] Etappe 2: PvP-Rangliste anzeigen (8 Sprachen)
 - [x] Etappe 3: Weltboss Regeln + Zahlen (Economy Designer)
 - [x] Etappe 4: Weltboss Server
-- [ ] Etappe 5: Weltboss Oberfläche, Kalender, 8 Sprachen
+- [x] Etappe 5: Weltboss Oberfläche, Kalender, 8 Sprachen
 - [ ] Etappe 6: Zwei-Spieler-Test, Patchnote 0.15.0, Doku, hochladen

@@ -750,6 +750,31 @@ export interface WorldSettlementDTO {
   shieldUntil?: number;
 }
 
+export interface WorldBossViewDTO {
+  ok: boolean;
+  serverTimeMs: number;
+  enabled: boolean;
+  open: boolean;
+  startsAt: number;
+  endsAt: number;
+  minBonfire: number;
+  unlocked: boolean;
+  attacksLeft: number;
+  marchMs: number;
+  /** Der Trupp, den der Server beim Angriff losschickt. */
+  squad: { heroIds: string[]; troops: { slinger: number; clubman: number; dinorider: number } } | null;
+  boss: {
+    startsAt: number;
+    hp: number;
+    total: number;
+    defeated: boolean;
+    damageLeft: number;
+    own: number;
+    ranking: { place: number; name: string; damage: number; own: boolean }[];
+  } | null;
+  marches: { id: string; arrivesAt: number; returnsAt: number; status: 'outbound' | 'returning'; damage?: number }[];
+}
+
 export interface WorldMarchDTO {
   marchId: string;
   uid: string;

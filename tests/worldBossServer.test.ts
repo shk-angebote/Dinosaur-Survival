@@ -141,3 +141,13 @@ test('Mitten im Fenster abgeschaltet: kein Angriff mehr; ein abgerechneter Boss 
   assert.equal(ctx.store.state!.settled, true);
   assert.equal(news.length, 1);
 });
+
+test('Läuft schon ein neues Fenster, wird der alte Boss zuerst abgerechnet', () => {
+  const { ctx, gifts } = world();
+  attack(ctx);
+  tickWorldBoss(ctx, SAT + 5 * MIN);
+  ctx.window = () => ({ open: true, startsAt: SAT + 10 * MIN, endsAt: END });
+  tickWorldBoss(ctx, SAT + 11 * MIN);
+  assert.equal(gifts.length, 1);
+  assert.equal(ctx.store.state!.startsAt, SAT + 10 * MIN);
+});

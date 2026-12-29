@@ -7,9 +7,11 @@
 import type { CavesDTO } from './apiTypes.ts';
 import type { FireRainWindow } from './fireRain.ts';
 
-export type CalendarKind = 'volcano' | 'boss' | 'market' | 'dodo' | 'week' | 'fire_rain' | 'caves';
+export type CalendarKind = 'volcano' | 'boss' | 'market' | 'dodo' | 'week' | 'fire_rain' | 'caves' | 'worldboss';
 
 export interface CalendarInput {
+  /** Fenster des Weltboss (worldBossRules.ts), ohne Angabe wenn abgeschaltet. */
+  worldBoss?: { open: boolean; startsAt: number; endsAt: number } | null;
   nowMs: number;
   /** Vulkan: Phase und Zeitpunkte (vom Server), oder null, wenn unbekannt. */
   volcano: { phase: 'battle' | 'peace'; battleEndsAt: number; nextBattleStartAt: number } | null;
@@ -67,6 +69,12 @@ export function buildCalendar(input: CalendarInput): CalendarEntry[] {
     out.push({ id: 'caves', kind: 'caves', title: 'Höhlenkampf läuft', status: 'live', at: caves.fight.endsAt });
   } else if (caves?.nextStartsAt && caves.nextStartsAt > nowMs) {
     out.push({ id: 'caves', kind: 'caves', title: 'Nächster Höhlenkampf', status: 'upcoming', at: caves.nextStartsAt });
+  }
+
+  const wb = input.worldBoss;
+  if (wb) {
+    if (wb.open) out.push({ id: 'worldboss', kind: 'worldboss', title: 'Weltboss ist da', status: 'live', at: wb.endsAt });
+    else out.push({ id: 'worldboss', kind: 'worldboss', title: 'Nächster Weltboss', status: 'upcoming', at: wb.startsAt });
   }
 
   if (input.nextBossUnlockAt != null && input.nextBossUnlockAt > nowMs) {

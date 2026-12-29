@@ -1,6 +1,6 @@
 import { getActiveSlot } from './characterSlot';
 import type { WorldZonesDTO } from '../shared/worldZones';
-import type { PvpOverviewDTO } from '../shared/apiTypes.ts';
+import type { PvpOverviewDTO, WorldBossViewDTO } from '../shared/apiTypes.ts';
 import type { MailEntry } from '../shared/mailboxStore';
 import type { MarketPostDTO } from '../shared/apiTypes.ts';
 import type {
@@ -1138,6 +1138,14 @@ export async function postCaveAttack(
   bearerToken: string
 ): Promise<{ ok: boolean; attack?: { attackId: string; arrivesAt: number; returnsAt: number; defenderName: string }; code?: string; error?: string }> {
   return fetchJson('/api/v1/world/caves/attack', { method: 'POST', body: JSON.stringify(payload) }, bearerToken);
+}
+
+export async function fetchWorldBoss(bearerToken: string): Promise<WorldBossViewDTO> {
+  return fetchJson('/api/v1/world/boss', { method: 'GET' }, bearerToken);
+}
+
+export async function postWorldBossAttack(bearerToken: string): Promise<WorldBossViewDTO & { error?: string; code?: string }> {
+  return fetchJson('/api/v1/world/boss/attack', { method: 'POST', body: '{}' }, bearerToken);
 }
 
 export async function postPvpScout(

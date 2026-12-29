@@ -196,7 +196,7 @@ import { PVP_MIN_BONFIRE } from './src/shared/pvpRules.ts';
 import { dropShieldForAttack, effectiveShieldUntil } from './src/shared/shieldRules.ts';
 import { WORLD_BOSS } from './src/shared/worldBossRules.ts';
 import { recordPvpBattle, scoresOfSeason } from './src/shared/pvpRanking.ts';
-import { startWorldBossAttack, tickWorldBoss, worldBossReservation, worldBossSwitch, worldBossView, type WorldBossContext } from './src/server/worldBoss.ts';
+import { startWorldBossAttack, tickWorldBoss, worldBossReservation, worldBossSwitch, worldBossView, type WorldBossAttack, type WorldBossContext } from './src/server/worldBoss.ts';
 import { pvpOverview, pvpReservation, startPvpAttack, startPvpScout, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
 import { removeDestroyedStructure } from './src/shared/structureSiege.ts';
 import { startStructureAttack, structureArrives, type StructureContext } from './src/server/structureAttacks.ts';
@@ -5107,9 +5107,34 @@ async function startServer() {
     marchMs: worldBoss.marchMs,
     rand: Math.random,
   };
+  /** Trupp auf der Karte: hin zum Weltboss oder zurück, für alle sichtbar. */
+  const publishWorldBossMarch = (a: WorldBossAttack, back: boolean) => {
+    const home = villagePoint(villageTile(a.uid));
+    const target = { xPct: WORLD_BOSS.xPct, yPct: WORLD_BOSS.yPct };
+    const [from, to] = back ? [target, home] : [home, target];
+    const march: WorldMarchDTO = {
+      marchId: back ? `${a.id}_back` : a.id,
+      uid: a.uid,
+      tribeName: worldStore.settlements.get(a.uid)?.tribeName || 'Unbekannter Stamm',
+      kind: 'attack',
+      fromX: from.xPct,
+      fromY: from.yPct,
+      toX: to.xPct,
+      toY: to.yPct,
+      targetLabel: 'Weltboss',
+      startedAt: back ? a.arrivesAt : a.startedAt,
+      endsAt: back ? a.returnsAt : a.arrivesAt,
+      status: 'active',
+    };
+    worldStore.upsertMarch(march);
+    broadcast({ type: 'world:march', payload: march });
+  };
   if (ECONOMY_AUTHORITY) {
     setInterval(() => {
-      if (tickWorldBoss(worldBossContext, Date.now()).changed) worldStore.schedulePersist();
+      const now = Date.now();
+      const tick = tickWorldBoss(worldBossContext, now);
+      if (tick.changed) worldStore.schedulePersist();
+      for (const a of tick.arrived) if (a.returnsAt > now) publishWorldBossMarch(a, true);
     }, 3000);
   }
 
@@ -5136,6 +5161,7 @@ async function startServer() {
     }
     const body = (req.body || {}) as { heroIds?: unknown; troops?: unknown };
     const result = startWorldBossAttack(worldBossContext, { uid: identity.uid, heroIds: body.heroIds, troops: body.troops }, nowMs);
+    if (result.ok) publishWorldBossMarch(result.attack, false);
     if (!result.ok) {
       res.status(409).json({ ok: false, code: result.code, error: result.error, serverTimeMs: nowMs });
       return;
