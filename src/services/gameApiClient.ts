@@ -95,6 +95,17 @@ export function resolveWebSocketUrl(): string {
 }
 
 /** Der Server hat die Anfrage wegen zu vieler Anfragen in kurzer Zeit abgelehnt (HTTP 429). */
+/** Der Server weist das Konto ab, weil die Spielleitung es gesperrt hat. */
+export interface BanInfo { until: number | null; reason: string }
+let onBanned: (ban: BanInfo) => void = () => {};
+export function setBanHandler(handler: (ban: BanInfo) => void): void {
+  onBanned = handler;
+}
+function noticeBan(status: number, data: unknown): void {
+  const d = data as { code?: unknown; until?: unknown; reason?: unknown } | null;
+  if (status === 403 && d?.code === 'banned') onBanned({ until: typeof d.until === 'number' ? d.until : null, reason: String(d.reason ?? '') });
+}
+
 export class ApiRateLimitError extends Error {
   retryAfterSec: number;
   constructor(retryAfterSec: number) {
@@ -126,6 +137,7 @@ async function fetchJson<T>(url: string, init?: RequestInit, bearerToken?: strin
       throw new Error(`API ${targetUrl} nicht erreichbar (${res.status}, kein JSON)`);
     }
     const data = (await res.json()) as T;
+    noticeBan(res.status, data);
     if (res.status === 429) {
       const retry = Number((data as { retryAfterSec?: unknown } | null)?.retryAfterSec);
       throw new ApiRateLimitError(Number.isFinite(retry) && retry > 0 ? Math.ceil(retry) : 30);
@@ -181,6 +193,7 @@ async function fetchStructuredJson<T extends ApiStructuredResult>(
           : `Serverfehler (${res.status})`,
       } as T;
     }
+    noticeBan(res.status, data);
     if (!res.ok && !data.error) {
       return {
         ...data,
@@ -465,7 +478,7 @@ export async function postChatMessage(
     sharedReport?: WorldChatMessageDTO['sharedReport'];
   },
   bearerToken: string
-): Promise<{ ok: boolean; message?: WorldChatMessageDTO; serverTimeMs: number }> {
+): Promise<{ ok: boolean; message?: WorldChatMessageDTO; error?: string; serverTimeMs: number }> {
   return fetchJson(
     '/api/v1/chat',
     {

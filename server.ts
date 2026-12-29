@@ -133,7 +133,7 @@ import {
   verifyGuestSessionToken,
 } from './src/server/firebaseTokenVerifier.ts';
 import { PersistentWorldStore } from './src/server/worldStore.ts';
-import { OWN_CHARACTER_TRADE, parseCharacterSlot, characterUid, isSameAccount, type CharacterSlot } from './src/shared/characterRules.ts';
+import { OWN_CHARACTER_TRADE, accountUidOf, parseCharacterSlot, characterUid, isSameAccount, type CharacterSlot } from './src/shared/characterRules.ts';
 import { createCharacter, listCharacters, resolveCharacterIdentity } from './src/server/characters.ts';
 import type { WorldDinoDTO } from './src/shared/worldDinos.ts';
 import { overlayLedgerOnState, saveForClient } from './src/server/saveOverlay.ts';
@@ -209,6 +209,7 @@ import type { WorldNodeDTO } from './src/shared/worldNodes.ts';
 import { EconomyShadowTracker, createFileLogSink } from './src/server/economyShadowTracker.ts';
 import { createClientReportSink, sanitizeClientReport } from './src/server/clientReports';
 import { createPanelApi, PANEL_API_DEFAULT_PORT, panelApiToken } from './src/server/panelApi.ts';
+import { BANNED_CODE, Moderation } from './src/server/moderation.ts';
 import { loadPatchNotes } from './src/server/patchnotes.ts';
 import { buildCalendar } from './src/shared/eventCalendar.ts';
 import { hourlyProduction } from './src/server/economyShadow.ts';
@@ -270,6 +271,7 @@ const clientReportLog = createClientReportSink(WORLD.dataDir);
 const mailboxes = new MailboxFiles(path.join(WORLD.dataDir, 'mail'));
 // Zur Laufzeit angelegte Geschenkcodes (z. B. vom Discord-Bot), getrennt von der Weltdatenbank
 const giftRegistry = new GiftCodeRegistry(path.join(WORLD.dataDir, 'gift-codes.json'));
+const moderation = new Moderation(path.join(WORLD.dataDir, 'moderation.json'));
 const economyShadow = new EconomyShadowTracker({ log: economyLog });
 // Feuerschalter für die Server-Wirtschaft (M2b): auf "false" setzen, dann protokolliert der Server nur und überschreibt nichts.
 const ECONOMY_AUTHORITY = process.env.ECONOMY_AUTHORITY !== 'false';
@@ -387,6 +389,18 @@ async function startServer() {
   app.use('/api/v1/alliances/construction', onlyPost(createRateLimiter({ windowMs: 60_000, max: 20, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) })));
   app.use('/api/v1/avatars/player', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/avatars/chat', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
+
+  // Gesperrte Konten: Jede angemeldete Anfrage wird abgewiesen, egal an welche Schnittstelle
+  const bannedReply = (ban: { until: number | null; reason: string }) => ({ ok: false, code: BANNED_CODE, error: 'Dein Konto ist gesperrt.', until: ban.until, reason: ban.reason });
+  app.use('/api/v1', (req, res, next) => {
+    if (!req.headers.authorization || !moderation.anyBan(Date.now())) return next();
+    void verifyAccountHeader(req.headers.authorization).then((account) => {
+      const ban = account && moderation.ban(account.uid, Date.now());
+      if (ban) res.status(403).json(bannedReply(ban));
+      else next();
+    }, next);
+  });
+  const MUTED = { ok: false, code: 'muted', error: 'Du bist im Chat stummgeschaltet.' };
 
   const server = http.createServer(app);
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
@@ -818,6 +832,10 @@ async function startServer() {
         if (parsed?.type === 'auth' && typeof parsed.token === 'string' && parsed.token.trim().length > 8) {
           const wsSlot = parseCharacterSlot((parsed as { slot?: unknown }).slot) ?? 1;
           const identity = await characterContext.run({ slot: wsSlot }, () => verifyBearerHeader(`Bearer ${parsed.token!.trim()}`));
+          if (identity && moderation.ban(identity.uid, Date.now())) {
+            ws.close(4003, BANNED_CODE);
+            return;
+          }
           if (identity && ws.readyState === WebSocket.OPEN) {
             socketUidMap.set(ws, identity.uid);
             const myAlliance = worldStore.getAllianceByUid(identity.uid);
@@ -1401,6 +1419,14 @@ async function startServer() {
       return;
     }
 
+    // Eine Sperre lässt sich nicht abschütteln, indem der Gast sich mit Google anmeldet
+    const guestBan = moderation.ban(guestIdentity.uid, Date.now());
+    if (guestBan) {
+      res.status(403).json(bannedReply(guestBan));
+      return;
+    }
+    moderation.move(guestIdentity.uid, identity.uid, Date.now());
+
     const guestVillage = worldStore.settlements.get(guestIdentity.uid);
     const migrated = worldStore.migrateGuestToVerifiedUid(guestIdentity.uid, identity.uid);
     if (migrated.move === 'keep') {
@@ -1694,6 +1720,10 @@ async function startServer() {
     const identity = await verifyBearerHeader(req.headers.authorization);
     if (!identity) {
       res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    if (moderation.mute(identity.uid, Date.now())) {
+      res.status(409).json(MUTED);
       return;
     }
     const body = (req.body || {}) as Partial<WorldChatMessageDTO>;
@@ -3285,6 +3315,10 @@ async function startServer() {
     const actor = alliance.members.find((m) => m.uid === identity.uid);
     if (!actor) {
       res.status(403).json({ ok: false, error: 'Kein Mitglied dieser Allianz.' });
+      return;
+    }
+    if (moderation.mute(identity.uid, Date.now())) {
+      res.status(409).json(MUTED);
       return;
     }
     const body = (req.body || {}) as {
@@ -5908,6 +5942,8 @@ export class ErrorOverlay extends HTMLElement {}
     if (!panelToken) {
       console.log('[PanelAPI] Off (PANEL_API_TOKEN is not set).');
     } else {
+      const socketsOf = (account: string) =>
+        [...wss.clients].filter((c) => c.readyState === WebSocket.OPEN && accountUidOf(socketUidMap.get(c) ?? '') === account);
       const version = loadPatchNotes('patchnotes').at(-1)?.version ?? '';
       const panelServer = http.createServer(createPanelApi(panelToken, {
         world: { id: WORLD.id, name: WORLD.name },
@@ -5931,6 +5967,15 @@ export class ErrorOverlay extends HTMLElement {}
           }).map((e) => ({ id: e.id, title: e.title, live: e.status === 'live', at: e.at })),
         version: () => version,
         playerName: (uid) => worldStore.settlements.get(uid)?.tribeName,
+      }, {
+        saves: () => worldStore.playerSaves.values(),
+        settlement: (uid) => worldStore.settlements.get(uid),
+        allianceTag: (uid) => worldStore.getAllianceByUid(uid)?.tag,
+        isOnline: (account) => socketsOf(account).length > 0,
+        moderation,
+        disconnect: (account) => socketsOf(account).forEach((c) => c.close(4003, BANNED_CODE)),
+        ledger: (uid) => worldStore.getEconomyLedger(uid),
+        putLedger: (uid, ledger) => worldStore.setEconomyLedger(uid, ledger),
       }));
       const panelPort = Number(process.env.PANEL_API_PORT || PANEL_API_DEFAULT_PORT);
       panelServer.on('error', (err) => console.error('[PanelAPI] Error:', (err as Error).message));

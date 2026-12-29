@@ -1,5 +1,5 @@
 /**
- * Interne Schnittstelle einer Welt für die Verwaltungs-Webseite (panel/). Etappe 1: nur lesen.
+ * Interne Schnittstelle einer Welt für die Verwaltungs-Webseite (panel/): Übersicht, Spieler, Geschenke.
  *
  * Eigener Port, nur auf 127.0.0.1, eigener Schlüssel. Der Schlüssel des Discord-Bots (adminApi.ts) gilt hier nicht.
  */
@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
+import { penalize, searchPlayers, sendGift, type PanelPlayerSource, type PanelResult } from './panelPlayers.ts';
 import { BACKUP_NAME } from './worldPersistence.ts';
 import type { PanelOverviewDTO, PanelReport } from '../shared/panelTypes.ts';
 
@@ -122,7 +123,7 @@ export function panelOverview(s: PanelWorldSource, nowMs: number, process: { upM
 
 const sha256 = (v: string) => crypto.createHash('sha256').update(v).digest();
 
-export function createPanelApi(token: string, source: PanelWorldSource, now: () => number = Date.now): express.Express {
+export function createPanelApi(token: string, source: PanelWorldSource, players: PanelPlayerSource, now: () => number = Date.now): express.Express {
   if (token.length < MIN_PANEL_TOKEN_LENGTH) throw new Error(`PANEL_API_TOKEN needs at least ${MIN_PANEL_TOKEN_LENGTH} characters.`);
   const expected = sha256(`Bearer ${token}`);
   const app = express();
@@ -137,6 +138,20 @@ export function createPanelApi(token: string, source: PanelWorldSource, now: () 
   app.get('/panel/v1/overview', (_req, res) => {
     const process_ = { upMs: Math.round(process.uptime() * 1000), memoryMb: Math.round(process.memoryUsage().rss / 1_048_576) };
     res.json({ ok: true, overview: panelOverview(source, now(), process_) });
+  });
+  app.get('/panel/v1/players', (req, res) => {
+    res.json({ ok: true, ...searchPlayers(players, typeof req.query.q === 'string' ? req.query.q.slice(0, 160) : '', now()) });
+  });
+  const post = (route: string, run: (src: PanelPlayerSource, body: Record<string, unknown>, nowMs: number) => PanelResult) =>
+    app.post(route, express.json({ limit: '20kb' }), (req, res) => {
+      const result = run(players, (req.body ?? {}) as Record<string, unknown>, now());
+      res.status(result.ok ? 200 : 400).json(result);
+    });
+  post('/panel/v1/players/action', penalize);
+  post('/panel/v1/gift', sendGift);
+  app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    if (!err.status) console.error('[PanelAPI] Error:', err.message);
+    res.status(err.status ?? 500).json({ ok: false, code: 'server_error' });
   });
   return app;
 }

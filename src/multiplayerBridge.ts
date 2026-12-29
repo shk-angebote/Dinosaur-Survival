@@ -148,6 +148,8 @@ import {
   postVolcanoLord,
   postVolcanoLordSkin,
   ApiRateLimitError,
+  setBanHandler,
+  type BanInfo,
   type SocketDebugEvent,
 } from './services/gameApiClient';
 import {
@@ -344,7 +346,7 @@ const VILLAGE_KEYS = [
 ];
 /** So oft wird der Umzug des Gast-Dorfs versucht, bevor es ohne ihn weitergeht. */
 const GUEST_MOVE_TRIES = 3;
-type SaveSyncResult = 'ready' | 'replaced' | 'wait' | 'failed' | 'foreign' | 'elsewhere';
+type SaveSyncResult = 'ready' | 'replaced' | 'wait' | 'failed' | 'foreign' | 'elsewhere' | 'banned';
 
 const readKey = (key: string): string | null => {
   try {
@@ -447,7 +449,9 @@ class DinoMultiplayerBridge {
   /** Der nächste Abgleich übernimmt das Dorf: Es gilt das Buch des Servers, nicht der Stand dieser Seite. */
   private takeOver = true;
   /** Für dieses Konto wird nichts gespeichert und nichts gemeldet, bis der Spieler sich entscheidet. */
-  private stopped: { reason: 'foreign' | 'elsewhere'; uid: string } | null = null;
+  private stopped: { reason: 'foreign' | 'elsewhere' | 'banned'; uid: string } | null = null;
+  /** Ende und Grund der Sperre für den Sperrbildschirm. */
+  banInfo: BanInfo | null = null;
   /** „Hier weiterspielen“: Der Server-Stand gilt auf jeden Fall. */
   private preferServer = false;
   private guestMove: { uid: string; tries: number; done: boolean } | null = null;
@@ -902,6 +906,7 @@ class DinoMultiplayerBridge {
           this.diagnostics.wsCloseCode = dbg.code ?? null;
           this.diagnostics.wsDetail = `Geschlossen (Code ${dbg.code ?? '?'}${dbg.reason ? `: ${dbg.reason}` : ''})`;
           diagStep(`ws close ${dbg.code ?? '?'}`);
+          if (dbg.code === 4003) void this.requestEconomySync(); // rausgeworfen: sofort nachfragen statt erst beim nächsten Abgleich
           this.pushLog('warn', 'WebSocket', `Verbindung geschlossen (Code ${dbg.code ?? '?'})`, dbg.reason || dbg.url);
         } else if (dbg.phase === 'error') {
           this.diagnostics.wsStatus = 'error';
@@ -910,6 +915,10 @@ class DinoMultiplayerBridge {
         }
       }
     );
+    setBanHandler((ban) => {
+      this.banInfo = ban;
+      this.stopFor('banned');
+    });
     this.bootstrapPromise = this.bootstrapServerState();
 
     // 2. Firebase Authentication abonnieren (Google-Konto, nur zur Anmeldung)
@@ -1401,7 +1410,7 @@ class DinoMultiplayerBridge {
   }
 
   /** Nichts mehr speichern oder melden, bis der Spieler sich entscheidet. */
-  private stopFor(reason: 'foreign' | 'elsewhere'): void {
+  private stopFor(reason: 'foreign' | 'elsewhere' | 'banned'): void {
     this.stopped = { reason, uid: this.getSession().uid };
     this.saveSyncedUid = null;
     if (this.saveTimer !== null) {
@@ -1987,6 +1996,8 @@ class DinoMultiplayerBridge {
             });
             this.emitChat();
             sent = true;
+          } else if (resp.error) {
+            return { ok: false, error: resp.error };
           }
         } catch (err) {
           if (err instanceof ApiRateLimitError) {
@@ -2309,7 +2320,7 @@ class DinoMultiplayerBridge {
       }
       // Erst muss feststehen, welcher Spielstand gilt: ein leerer Browser-Stand würde sonst als Ausgabe gebucht
       const synced = await this.ensureSaveSynced();
-      if (synced === 'wait' || synced === 'foreign' || synced === 'elsewhere') return;
+      if (synced === 'wait' || synced === 'foreign' || synced === 'elsewhere' || synced === 'banned') return;
       if (synced === 'failed') {
         this.noteEconomyFailure();
         return;

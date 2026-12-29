@@ -30,6 +30,14 @@ export function serverLockView(link: ServerLink, offlineAllowed = false): LockVi
       poll: false,
     };
   }
+  if (link === 'banned') {
+    return {
+      title: 'Du kannst gerade nicht spielen',
+      text: 'Die Spielleitung hat dein Konto gesperrt. Dein Dorf bleibt erhalten.',
+      buttons: [{ action: 'playHere', label: 'Erneut versuchen' }],
+      poll: false,
+    };
+  }
   if (link === 'ok' || offlineAllowed) return null;
   if (link === 'lost') {
     return {

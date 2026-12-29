@@ -29,3 +29,19 @@ export interface PanelOverviewDTO {
   lostDay: number;
   reports: PanelReport[];
 }
+
+export interface PanelPenalty { until: number | null; reason: string }
+export interface PanelPlayer {
+  uid: string;
+  playerId: string;
+  name: string;
+  bonfire: number;
+  power: number;
+  alliance: string;
+  lastSeen: number;
+  online: boolean;
+  /** Zweiter Charakter desselben Kontos. */
+  second: boolean;
+  ban: PanelPenalty | null;
+  mute: PanelPenalty | null;
+}

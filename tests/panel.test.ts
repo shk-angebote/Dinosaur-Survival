@@ -6,7 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { AccountStore, addressKey, base32, IDLE_MS, LOCK_AFTER, LOCK_MS, LoginGuard, matchTotp, SESSION_MAX_MS, Sessions, totpCode } from '../panel/auth.ts';
-import { createPanel, parsePanelWorlds, type WorldResult } from '../panel/server.ts';
+import { createPanel, parsePanelWorlds, type PanelAnswer, type WorldResult } from '../panel/server.ts';
+import { Moderation } from '../src/server/moderation.ts';
+import type { PanelPlayerSource } from '../src/server/panelPlayers.ts';
 import { createPanelApi, deviceName, panelApiToken, readReports, type PanelWorldSource } from '../src/server/panelApi.ts';
 
 const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
@@ -82,7 +84,12 @@ test('Webseite: einrichten, anmelden, abmelden und Schutz', async () => {
   let nowMs = T0;
   let asked = 0;
   const worlds = async (): Promise<WorldResult[]> => (asked++, [{ ok: false, name: 'Caldera 1' }]);
-  const { app, setupCode } = createPanel({ dir, secure: true, trustProxyHops: 1, worlds, now: () => nowMs });
+  const sent: any[] = [];
+  const ask = async (_w: number, route: string, body?: unknown): Promise<PanelAnswer> => {
+    if (body !== undefined) sent.push({ route, body });
+    return route === 'players?q=u1' ? { ok: true, players: [{ uid: 'u1', name: 'Falken', playerId: 'GB-1111-2222' }] } : route.startsWith('players?') ? { ok: true, players: [] } : { ok: true };
+  };
+  const { app, setupCode } = createPanel({ dir, secure: true, trustProxyHops: 1, worlds, worldNames: ['Caldera 1'], ask, now: () => nowMs });
   const { base, close } = await listen(app);
   const call = async (p: string, body?: unknown, over: Record<string, string> = {}) => {
     const r = await fetch(`${base}/api/${p}`, body === undefined ? { headers: over } : { method: 'POST', headers: { 'content-type': 'application/json', origin: base, ...over }, body: JSON.stringify(body) });
@@ -92,7 +99,7 @@ test('Webseite: einrichten, anmelden, abmelden und Schutz', async () => {
     const page = await fetch(`${base}/`);
     assert.equal(page.status, 200);
     assert.match(page.headers.get('content-security-policy')!, /default-src 'none'.*frame-ancestors 'none'/);
-    for (const p of ['overview', 'log']) assert.equal((await call(p)).status, 401);
+    for (const p of ['overview', 'log', 'players?world=0', 'items', 'worlds']) assert.equal((await call(p)).status, 401);
     assert.equal(asked, 0);
     assert.equal((await fetch(`${base}/..%2fauth.ts`)).status >= 400, true);
 
@@ -110,6 +117,18 @@ test('Webseite: einrichten, anmelden, abmelden und Schutz', async () => {
 
     const cookie = made.cookie.split(';')[0];
     assert.deepEqual((await call('overview', undefined, { cookie })).json.worlds, [{ ok: false, name: 'Caldera 1' }]);
+    const act = { world: 0, uid: 'u1', action: 'ban', minutes: 1440, reason: 'Beleidigung' };
+    assert.equal((await call('players/action', act)).status, 401, 'nur mit Anmeldung');
+    assert.equal((await call('gift', act)).status, 401);
+    assert.equal((await call('players/action', { ...act, world: 5 }, { cookie })).status, 400);
+    assert.equal((await call('players/action', { ...act, uid: 'fremd' }, { cookie })).status, 400);
+    assert.equal(sent.length, 0);
+    assert.equal((await call('players/action', act, { cookie })).status, 200);
+    assert.equal((await call('gift', { world: 0, uid: 'u1', id: 'ABCDEF123456', resources: { wood: 5 }, items: { heroXp: 3 } }, { cookie })).status, 200);
+    assert.deepEqual(sent.map((s) => s.route), ['players/action', 'gift']);
+    const [gift, ban] = (await call('log', undefined, { cookie })).json.entries;
+    assert.deepEqual([ban.who, ban.action, ban.target, ban.note], ['Chef', 'Gesperrt, 1 Tag', 'Falken (GB-1111-2222) auf Caldera 1', 'Beleidigung']);
+    assert.equal(gift.note, '5 Holz, 3 × Helden-XP');
     assert.equal((await call('logout', {}, { cookie })).status, 200);
     assert.equal((await call('overview', undefined, { cookie })).status, 401);
 
@@ -119,7 +138,7 @@ test('Webseite: einrichten, anmelden, abmelden und Schutz', async () => {
     const again = await call('login', { ...login, code: code() });
     assert.equal(again.status, 200);
     const entries = (await call('log', undefined, { cookie: again.cookie.split(';')[0] })).json.entries;
-    assert.deepEqual(entries.map((e: any) => e.action), ['Angemeldet', 'Anmeldung fehlgeschlagen', 'Abgemeldet', 'Verwaltung eingerichtet']);
+    assert.deepEqual(entries.map((e: any) => e.action), ['Angemeldet', 'Anmeldung fehlgeschlagen', 'Abgemeldet', 'Geschenk verschickt', 'Gesperrt, 1 Tag', 'Verwaltung eingerichtet']);
 
     nowMs += 120_000;
     const from = { 'x-forwarded-for': '203.0.113.9' };
@@ -133,9 +152,9 @@ test('Webseite: einrichten, anmelden, abmelden und Schutz', async () => {
 
 test('Teststart ohne Handy-Code: nur lokal, Passwort bleibt Pflicht', async () => {
   const worlds = async (): Promise<WorldResult[]> => [];
-  assert.throws(() => createPanel({ dir: tmp(), secure: true, trustProxyHops: 0, skipCode: true, worlds }));
-  assert.throws(() => createPanel({ dir: tmp(), secure: false, trustProxyHops: 1, skipCode: true, worlds }));
-  const { app, setupCode } = createPanel({ dir: tmp(), secure: false, trustProxyHops: 0, skipCode: true, worlds });
+  assert.throws(() => createPanel({ dir: tmp(), secure: true, trustProxyHops: 0, skipCode: true, worlds, worldNames: [], ask: async () => ({ ok: false }) }));
+  assert.throws(() => createPanel({ dir: tmp(), secure: false, trustProxyHops: 1, skipCode: true, worlds, worldNames: [], ask: async () => ({ ok: false }) }));
+  const { app, setupCode } = createPanel({ dir: tmp(), secure: false, trustProxyHops: 0, skipCode: true, worlds, worldNames: [], ask: async () => ({ ok: false }) });
   const { base, close } = await listen(app);
   const post = async (p: string, body: unknown) => (await fetch(`${base}/api/${p}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: base }, body: JSON.stringify(body) })).status;
   try {
@@ -153,6 +172,11 @@ const source = (dataDir: string): PanelWorldSource => ({
   playerName: (uid) => (uid === 'u1' ? 'Falken' : undefined),
 });
 
+const noPlayers: PanelPlayerSource = {
+  saves: () => [], settlement: () => undefined, allianceTag: () => undefined, isOnline: () => false,
+  moderation: new Moderation(null), disconnect: () => {}, ledger: () => undefined, putLedger: () => {},
+};
+
 test('Welt-Schnittstelle: nur mit Schlüssel, ohne interne Kennungen', async () => {
   const dir = tmp();
   fs.mkdirSync(path.join(dir, 'backups'));
@@ -161,9 +185,9 @@ test('Welt-Schnittstelle: nur mit Schlüssel, ohne interne Kennungen', async () 
     JSON.stringify({ at: new Date(T0 - 1000).toISOString(), uid: 'u1', agent: 'Mozilla/5.0 (iPhone; CPU)', kind: 'crash', note: 'x', trail: ['Jagd'], durationMs: 0 }),
     '{kaputt', JSON.stringify({ at: new Date(T0 - 2 * 86_400_000).toISOString(), uid: 'geheim-uid', kind: 'lost', durationMs: 5000 }),
   ].join('\n'));
-  assert.throws(() => createPanelApi('kurz', source(dir)));
+  assert.throws(() => createPanelApi('kurz', source(dir), noPlayers));
   const token = 'k'.repeat(40);
-  const { base, close } = await listen(createPanelApi(token, source(dir), () => T0));
+  const { base, close } = await listen(createPanelApi(token, source(dir), noPlayers, () => T0));
   try {
     assert.equal((await fetch(`${base}/panel/v1/overview`)).status, 401);
     assert.equal((await fetch(`${base}/panel/v1/overview`, { headers: { authorization: `Bearer ${'x'.repeat(40)}` } })).status, 401);

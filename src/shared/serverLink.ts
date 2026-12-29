@@ -1,9 +1,10 @@
 /**
  * Verbindung zum Spielserver, wie das Spiel sie sieht.
  * foreign = der Spielstand auf dem Gerät gehört zu einer anderen Anmeldung, elsewhere = das Dorf läuft an einer anderen Stelle.
- * In beiden Fällen wird nichts gespeichert und nichts gemeldet, bis der Spieler sich entscheidet.
+ * banned = die Spielleitung hat das Konto gesperrt.
+ * In allen drei Fällen wird nichts gespeichert und nichts gemeldet, bis der Spieler sich entscheidet.
  */
-export type ServerLink = 'connecting' | 'ok' | 'lost' | 'foreign' | 'elsewhere';
+export type ServerLink = 'connecting' | 'ok' | 'lost' | 'foreign' | 'elsewhere' | 'banned';
 
 /** So lange darf der Server schweigen, bevor das Spiel sperrt (kurze Funklöcher auf dem Handy). */
 export const LINK_LOST_AFTER_MS = 30_000;

@@ -171,10 +171,192 @@ async function logPage(auto) {
     h('p', { class: 'sub' }, 'Die letzten 100 Anmeldungen und Aktionen in dieser Verwaltung.'),
     h('ul', { class: 'list' }, entries.map((e) => h('li', {},
       h('div', { class: 'line' }, h('strong', { class: e.action.includes('fehlgeschlagen') ? 'bad' : '' }, e.action), h('time', { class: 'quiet' }, when(e.at))),
-      h('p', { class: 'quiet' }, `${e.who ? `${e.who}, ` : ''}Adresse ${e.ip}`)))),
+      e.target && h('p', {}, e.target), e.note && h('p', { class: 'quiet' }, e.note), h('p', { class: 'quiet' }, `${e.who ? `${e.who}, ` : ''}Adresse ${e.ip}`)))),
   ];
 }
-const PAGES = { uebersicht: ['Übersicht', overviewPage], meldungen: ['Meldungen', reportsPage], protokoll: ['Protokoll', logPage] };
+
+// ---------- Spieler und Geschenke ----------
+let world = 0; // gewählte Welt, bleibt beim Wechsel zwischen den Seiten
+let giftFor = null; // Spieler-ID, mit der die Geschenkseite öffnet
+async function worldPicker(onchange) {
+  const { worlds } = await call('worlds');
+  if (world >= worlds.length) world = 0;
+  return h('label', {}, 'Welt', h('select', { onchange: (e) => { world = Number(e.target.value); onchange(); } },
+    worlds.map((name, i) => h('option', { value: i, selected: i === world }, name))));
+}
+const players = (q) => call(`players?world=${world}&q=${encodeURIComponent(q)}`);
+const until = (p) => (p.until == null ? 'ohne Ende' : `bis ${when(p.until)}`);
+const nameOf = (p) => `${p.name || 'Ohne Namen'}${p.second ? ' (2. Charakter)' : ''}`;
+/** Fehler einer Aktion anzeigen; abgelaufene Anmeldung führt zur Anmeldung. */
+function problem(err, note) {
+  if (err instanceof Expired) showLogin(err.message);
+  else { note.className = 'bad'; note.textContent = err.message; }
+}
+
+const DURATIONS = [[60, '1 Stunde'], [1440, '1 Tag'], [4320, '3 Tage'], [10080, '7 Tage'], [43200, '30 Tage'], ['', 'Ohne Ende']];
+const ASK = {
+  ban: ['Sperren', 'Der Spieler fliegt sofort raus und kann auf dieser Welt nicht mehr spielen, mit keinem seiner Charaktere. Sein Dorf bleibt stehen.', true, 'Den Grund sieht der Spieler.'],
+  mute: ['Stummschalten', 'Der Spieler kann im Welt- und Allianzchat nichts mehr schreiben, sonst aber normal spielen.', true, 'Der Grund steht nur im Protokoll.'],
+  kick: ['Rauswerfen', 'Der Spieler fliegt raus und kann nach 5 Minuten wieder spielen.', false, 'Den Grund sieht der Spieler.'],
+};
+function askDialog(p, action, done) {
+  const [title, text, timed, hint] = ASK[action];
+  const dialog = h('dialog', {}, h('h2', {}, `${nameOf(p)}: ${title}`), h('p', { class: 'sub' }, text),
+    form(title, [
+      timed && h('label', {}, 'Dauer', h('select', { name: 'minutes' }, DURATIONS.map(([v, l]) => h('option', { value: v, selected: v === 1440 }, l)))),
+      h('label', {}, 'Grund (freiwillig)', h('input', { name: 'reason', maxlength: 200 }), h('span', {}, hint)),
+    ].filter(Boolean), async (v) => {
+      await call('players/action', { world, uid: p.uid, action, reason: v.reason, minutes: v.minutes ? Number(v.minutes) : null });
+      dialog.close();
+      done();
+    }),
+    h('button', { class: 'plain', onclick: () => dialog.close() }, 'Abbrechen'));
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+function playerRow(p, reload) {
+  const note = h('p', { role: 'status' });
+  const lift = (action, label) => h('button', { class: 'small', onclick: async () => {
+    try { await call('players/action', { world, uid: p.uid, action }); reload(); } catch (err) { problem(err, note); }
+  } }, label);
+  const ask = (action, label) => h('button', { class: 'small', onclick: () => askDialog(p, action, reload) }, label);
+  return h('li', {},
+    h('div', { class: 'line' }, h('strong', {}, nameOf(p)), h('span', { class: p.online ? 'good' : 'quiet' }, p.online ? 'Konto verbunden' : `Zuletzt da: ${when(p.lastSeen)}`)),
+    h('p', { class: 'quiet' }, [p.playerId || 'Keine Spieler-ID', p.bonfire ? `Signalfeuer ${p.bonfire}` : 'Noch kein Dorf', p.bonfire ? `Stärke ${p.power.toLocaleString('de-DE')}` : '', p.alliance ? `Allianz ${p.alliance}` : ''].filter(Boolean).join(', ')),
+    p.ban && h('p', { class: 'bad' }, `Gesperrt ${until(p.ban)}${p.ban.reason ? `: ${p.ban.reason}` : ''}`),
+    p.mute && h('p', { class: 'bad' }, `Stummgeschaltet ${until(p.mute)}${p.mute.reason ? `: ${p.mute.reason}` : ''}`),
+    h('div', { class: 'acts' },
+      p.playerId && h('button', { class: 'small', onclick: () => { giftFor = p.playerId; location.hash = 'geschenke'; } }, 'Geschenk schicken'),
+      p.mute ? lift('unmute', 'Stummschaltung aufheben') : ask('mute', 'Stummschalten'),
+      !p.ban && ask('kick', 'Rauswerfen'),
+      p.ban ? lift('unban', 'Sperre aufheben') : ask('ban', 'Sperren')),
+    note);
+}
+async function playersPage() {
+  const list = h('div', {});
+  const search = h('input', { type: 'search', placeholder: 'Name oder Spieler-ID', maxlength: 60 });
+  let run = 0;
+  const reload = async () => {
+    const mine = ++run;
+    const q = search.value.trim();
+    try {
+      const { players: found, total } = await players(q);
+      if (mine !== run) return;
+      const title = q ? count(total, 'Treffer', 'Treffer') : `${count(total, 'Spieler', 'Spieler')}, zuletzt aktive zuerst`;
+      list.replaceChildren(h('p', { class: 'sub', role: 'status' }, found.length < total ? `${title}. Zu sehen sind die ersten ${found.length}.` : `${title}.`), h('ul', { class: 'list' }, found.map((p) => playerRow(p, reload))));
+    } catch (err) {
+      if (mine !== run) return;
+      const note = h('p', { role: 'alert' });
+      list.replaceChildren(note);
+      problem(err, note);
+    }
+  };
+  let wait = 0;
+  search.addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(reload, 250); });
+  const picker = await worldPicker(reload);
+  await reload();
+  return [h('h1', {}, 'Spieler'), h('div', { class: 'tools' }, picker, h('label', {}, 'Suchen', search)), list];
+}
+
+const GROUPS = { heroes: 'Helden und Ausrüstung', boosts: 'Beschleuniger', travel: 'Marsch und Schutz', crates: 'Vorratskisten', stable: 'Stall', other: 'Sonstiges' };
+const giftId = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+async function giftPage() {
+  const { items, limits } = await call('items');
+  const rows = [
+    ...[['meat', 'Fleisch'], ['wood', 'Holz'], ['stone', 'Stein'], ['fur', 'Fell']].map(([id, name]) => ({ kind: 'resources', id, name, max: limits.resource, group: 'Rohstoffe und Saphire' })),
+    { kind: 'sapphires', id: 'sapphires', name: 'Saphire', max: limits.sapphires, group: 'Rohstoffe und Saphire' },
+    ...items.map((i) => ({ kind: 'items', id: i.id, name: i.name, max: limits.item, group: GROUPS[i.group] })),
+  ];
+  let found = null;
+  let id = giftId();
+  const idInput = h('input', { value: giftFor ?? '', placeholder: 'GB-1234-5678', maxlength: 40, autocomplete: 'off', spellcheck: 'false' });
+  giftFor = null;
+  const who = h('div', { class: 'who', role: 'status' });
+  const filter = h('input', { type: 'search', placeholder: 'Zum Beispiel Feuerring' });
+  const message = h('textarea', { rows: 3, maxlength: limits.message, placeholder: 'Die Spielleitung hat dir etwas geschickt.' });
+  const chosen = h('p', {});
+  const note = h('p', { role: 'status' });
+  const send = h('button', { class: 'go', type: 'button' }, 'Ins Postfach schicken');
+  const picked = () => rows.filter((r) => Number(r.input.value) > 0);
+  const update = () => {
+    const p = picked();
+    chosen.textContent = p.length ? p.map((r) => `${Number(r.input.value).toLocaleString('de-DE')} × ${r.name}`).join(', ') : 'Noch nichts ausgewählt.';
+    send.disabled = !found || !p.length;
+    for (const r of rows) r.el.classList.toggle('on', Number(r.input.value) > 0);
+  };
+  for (const r of rows) {
+    r.input = h('input', { type: 'number', min: 0, max: r.max, step: 1, inputmode: 'numeric', placeholder: '0', oninput: () => { id = giftId(); update(); } });
+    r.el = h('label', { class: 'item' }, h('span', {}, r.name), r.input);
+  }
+  message.addEventListener('input', () => { id = giftId(); });
+  const pick = (p) => { found = p; id = giftId(); who.replaceChildren(h('p', { class: 'good' }, `Geht an ${nameOf(p)}, Signalfeuer ${p.bonfire}${p.alliance ? `, Allianz ${p.alliance}` : ''}.`)); update(); };
+  let run = 0;
+  const lookup = async () => {
+    const mine = ++run;
+    found = null;
+    update();
+    const typed = idInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (typed.length < 3) return who.replaceChildren(h('p', { class: 'quiet' }, 'Die Spieler-ID steht im Spiel im Profil des Spielers.'));
+    try {
+      const { players: hits } = await players(idInput.value.trim());
+      if (mine !== run) return;
+      const exact = hits.filter((p) => p.playerId.replace(/[^A-Z0-9]/g, '') === typed);
+      if (exact.length === 1) return pick(exact[0]);
+      if (exact.length > 1) return who.replaceChildren(h('p', {}, 'Mehrere Dörfer haben diese ID. Wen meinst du?'), ...exact.map((p) => h('button', { class: 'small', type: 'button', onclick: () => pick(p) }, `${nameOf(p)}, Signalfeuer ${p.bonfire}`)));
+      who.replaceChildren(h('p', { class: 'bad' }, 'Kein Spieler mit dieser ID auf dieser Welt.'));
+    } catch (err) {
+      if (mine !== run) return;
+      const text = h('p', {});
+      who.replaceChildren(text);
+      problem(err, text);
+    }
+  };
+  let wait = 0;
+  idInput.addEventListener('input', () => { clearTimeout(wait); found = null; update(); wait = setTimeout(lookup, 300); });
+  const groups = [...new Set(rows.map((r) => r.group))].map((g) => ({ g, rows: rows.filter((r) => r.group === g) }));
+  for (const x of groups) x.el = h('section', {}, h('h2', {}, x.g), h('div', { class: 'items' }, x.rows.map((r) => r.el)));
+  filter.addEventListener('input', () => {
+    const q = filter.value.trim().toLowerCase();
+    for (const x of groups) {
+      for (const r of x.rows) r.el.hidden = !r.name.toLowerCase().includes(q);
+      x.el.hidden = x.rows.every((r) => r.el.hidden);
+    }
+  });
+  send.addEventListener('click', async () => {
+    const bad = picked().find((r) => !r.input.checkValidity());
+    if (bad) { note.className = 'bad'; note.textContent = `${bad.name}: höchstens ${bad.max.toLocaleString('de-DE')}, nur ganze Zahlen.`; return; }
+    const p = found;
+    const of = (kind) => Object.fromEntries(picked().filter((r) => r.kind === kind).map((r) => [r.id, Number(r.input.value)]));
+    send.disabled = true;
+    note.className = 'quiet';
+    note.textContent = 'Wird verschickt …';
+    try {
+      await call('gift', { world, uid: p.uid, id, resources: of('resources'), sapphires: of('sapphires').sapphires ?? 0, items: of('items'), message: message.value });
+      for (const r of rows) r.input.value = '';
+      message.value = '';
+      id = giftId();
+      note.className = 'good';
+      note.textContent = `Verschickt an ${nameOf(p)}. ${p.online ? 'Es kommt in wenigen Sekunden an.' : 'Es kommt an, sobald der Spieler das nächste Mal spielt, spätestens in 30 Tagen.'}`;
+    } catch (err) {
+      problem(err, note);
+    }
+    update();
+  });
+  const picker = await worldPicker(lookup);
+  await lookup();
+  return [
+    h('h1', {}, 'Geschenk schicken'),
+    h('p', { class: 'sub' }, 'Der Inhalt wird dem Spieler direkt gutgeschrieben, im Postfach liegt dazu eine Nachricht.'),
+    h('div', { class: 'tools' }, picker, h('label', {}, 'Spieler-ID', idInput)), who,
+    h('div', { class: 'tools' }, h('label', {}, 'Gegenstand suchen', filter)),
+    ...groups.map((x) => x.el),
+    h('label', { class: 'message' }, 'Nachricht (freiwillig, wird nicht übersetzt)', message),
+    h('div', { class: 'send' }, chosen, send, note),
+  ];
+}
+
+const PAGES = { uebersicht: ['Übersicht', overviewPage], spieler: ['Spieler', playersPage, true], geschenke: ['Geschenke', giftPage, true], meldungen: ['Meldungen', reportsPage], protokoll: ['Protokoll', logPage] };
 
 const current = () => (PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'uebersicht');
 function shell(id) {
@@ -184,6 +366,7 @@ function shell(id) {
       h('nav', { class: 'tabs' }, Object.entries(PAGES).map(([key, [title]]) => h('a', { href: `#${key}`, 'aria-current': key === id ? 'page' : null }, title))),
       h('button', { class: 'plain', onclick: async () => { try { await call('logout', {}); } catch { /* war schon abgemeldet */ } showLogin('Du bist abgemeldet.'); } }, 'Abmelden')),
     h('main', {}, h('p', { class: 'quiet' }, 'Lädt …')));
+  app.querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); // am Handy ist die Leiste breiter als der Bildschirm
 }
 async function load(id, auto) {
   clearTimeout(timer);
@@ -202,7 +385,8 @@ async function load(id, auto) {
     main.prepend(h('p', { class: 'notice load', role: 'alert' }, err.message));
   }
   clearTimeout(timer);
-  timer = setTimeout(() => load(id, true), REFRESH_MS);
+  // Seiten mit Eingaben nicht von selbst neu laden, sonst wären die Eingaben weg
+  if (!PAGES[id][2]) timer = setTimeout(() => load(id, true), REFRESH_MS);
 }
 function route() {
   if (!user) return;

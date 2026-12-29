@@ -43,7 +43,7 @@ Ehrlich getrennt: **Fertig** · **Teilweise** · **Nicht vorhanden** · *nicht g
 
 - Weltboss-Event mit Schadensrangliste (9.1, 11.3) und PvP-Event (11.4).
 - Chat-Übersetzung und private Nachrichten (13).
-- Admin-Webseite (17): Etappe 1 ist gebaut (Anmeldung, Übersicht, Meldungen, Protokoll, nur ansehen, noch nicht live, siehe `docs/verwaltung.md`). Spieler sperren, Events steuern und Welten zurücksetzen geht noch nur von Hand auf dem Server.
+- Admin-Webseite (17): gebaut sind Anmeldung, Übersicht, Meldungen, Protokoll, Spieler sperren und stummschalten, Geschenke an einzelne Spieler (noch nicht live, siehe `docs/verwaltung.md`). Geschenke an alle, Events steuern und Welten zurücksetzen geht noch nur von Hand auf dem Server.
 - Introsequenz (16).
 - Android, iOS, Steam (3): nur Browser.
 - Echte Bezahlung (15).

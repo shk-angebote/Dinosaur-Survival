@@ -55,6 +55,7 @@ import { escapeHtml as escapeHtmlMp } from './escapeHtml';
 import { createTapGuard, isDrag } from './tapGuard';
 import { isWelcomeDue } from './welcome';
 import { serverLockView } from './serverLockView';
+import { ADMIN_GIFT_PREFIX } from '../shared/giftItems.ts';
 import { watchPortraits } from './portraitFallback';
 import { catchUpEconomy } from '../shared/economyCatchUp';
 import { applyOnlineEconomyTick } from '../shared/economySim';
@@ -3410,7 +3411,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 claimedAt: Date.now()
               }
             });
-            showToast(`Geschenkcode „${g.code}“ erhalten! Beleg im Postfach (Tab „System“).`, 'ok');
+            if (String(g.code).startsWith(ADMIN_GIFT_PREFIX)) showToast('Geschenk der Spielleitung', 'ok');
+            else showToast(`Geschenkcode „${g.code}“ erhalten! Beleg im Postfach (Tab „System“).`, 'ok');
             any = true;
           }
           if (any) {
@@ -3564,11 +3566,15 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             });
           }
           // Nur bei einem Wechsel neu aufbauen, sonst übersetzt die Seite jede Sekunde von vorn
-          if (serverLockEl.dataset.view !== view.title) {
-            serverLockEl.dataset.view = view.title;
+          const ban = serverLinkState === 'banned' ? dm.banInfo : null;
+          const viewKey = `${view.title}|${ban ? `${ban.until}|${ban.reason}` : ''}`;
+          if (serverLockEl.dataset.view !== viewKey) {
+            serverLockEl.dataset.view = viewKey;
             serverLockEl.querySelector('#serverLockTitle').textContent = view.title;
             serverLockEl.querySelector('#serverLockText').textContent = view.text;
-            serverLockEl.querySelector('#serverLockNote').textContent = '';
+            serverLockEl.querySelector('#serverLockNote').textContent = ban
+              ? [ban.until ? `⏳ ${new Date(ban.until).toLocaleString(getLanguage(), { dateStyle: 'medium', timeStyle: 'short' })}` : '', ban.reason].filter(Boolean).join(' · ')
+              : '';
             serverLockEl.querySelector('#serverLockButtons').innerHTML = view.buttons
               .map(({ action, label }, i) => `<button type="button" data-lock-action="${action}" style="min-height:44px;padding:10px 22px;font-size:16px;border-radius:10px;cursor:pointer;${i === 0 ? 'border:0;background:#f59e0b;color:#1c1208' : 'border:1px solid #a8733a;background:#3a2716;color:#f5e9d4'}">${label}</button>`)
               .join('');

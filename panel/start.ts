@@ -3,7 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { MIN_PANEL_TOKEN_LENGTH, PANEL_API_DEFAULT_PORT, panelApiToken } from '../src/server/panelApi.ts';
 import { parseTrustProxyHops } from '../src/server/requestGuards.ts';
-import { createPanel, fetchWorld, parsePanelWorlds } from './server.ts';
+import { askWorld, createPanel, fetchWorld, parsePanelWorlds } from './server.ts';
 
 const isProd = process.env.NODE_ENV === 'production';
 // Teststart ohne Handy-Code: eigener Ordner, damit so ein Konto nie in die echte Verwaltung gerät
@@ -19,6 +19,8 @@ const { app, setupCode } = createPanel({
   skipCode,
   trustProxyHops: parseTrustProxyHops(process.env.TRUST_PROXY),
   worlds: () => Promise.all(worlds.map((w) => fetchWorld(w, token))),
+  worldNames: worlds.map((w) => w.name),
+  ask: (i, route, body) => askWorld(worlds[i], token, route, body),
 });
 const server = http.createServer(app);
 server.on('error', (err) => {

@@ -1,5 +1,5 @@
 /**
- * Verwaltungs-Webseite von Ashvale Tribes: eigener Prozess, getrennt vom Spiel. Etappe 1: Anmeldung und Übersicht.
+ * Verwaltungs-Webseite von Ashvale Tribes: eigener Prozess, getrennt vom Spiel. Anmeldung, Übersicht, Spieler und Geschenke.
  * Der Browser spricht nur mit diesem Server; die Welten fragt er selbst über ihre interne Schnittstelle (src/server/panelApi.ts).
  */
 import crypto from 'node:crypto';
@@ -9,9 +9,10 @@ import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { getClientIp } from '../src/server/requestGuards.ts';
 import type { PanelOverviewDTO } from '../src/shared/panelTypes.ts';
+import { GIFT_ITEMS, GIFT_LIMITS } from '../src/shared/giftItems.ts';
 import { AccountStore, addressKey, base32, LoginGuard, matchTotp, PASSWORD_MIN, SESSION_MAX_MS, Sessions } from './auth.ts';
 
-export interface PanelLogEntry { at: number; who: string; action: string; ip: string }
+export interface PanelLogEntry { at: number; who: string; action: string; ip: string; target?: string; note?: string }
 
 /** Protokoll aller Verwaltungs-Aktionen, eine Zeile je Eintrag; bei voller Datei bleibt eine ältere als .1 liegen. */
 export class PanelLog {
@@ -46,6 +47,39 @@ export async function fetchWorld(world: { name: string; url: string }, token: st
   return { ok: false, name: world.name };
 }
 
+export interface PanelAnswer { ok: boolean; code?: string; [key: string]: unknown }
+
+/** Eine Anfrage an die interne Schnittstelle einer Welt. */
+export async function askWorld(world: { name: string; url: string }, token: string, route: string, body?: unknown): Promise<PanelAnswer> {
+  try {
+    const r = await fetch(`${world.url}/panel/v1/${route}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(6000),
+    });
+    const answer = (await r.json()) as PanelAnswer;
+    return r.ok ? answer : { ...answer, ok: false };
+  } catch (err) {
+    console.warn(`[Panel] ${world.name}: ${(err as Error).message}`);
+    return { ok: false, code: 'unreachable' };
+  }
+}
+
+const PROBLEM: Record<string, string> = {
+  unreachable: 'Die Welt hat nicht geantwortet. Schau erst nach, ob die Aktion schon gewirkt hat, bevor du sie wiederholst.',
+  unknown_player: 'Diesen Spieler gibt es auf dieser Welt nicht mehr.',
+  bad_duration: 'Diese Dauer geht nicht.',
+  bad_amount: 'Eine der Mengen ist zu groß oder ungültig.',
+  empty_gift: 'Wähle mindestens eine Sache aus.',
+  too_many_kinds: `Höchstens ${GIFT_LIMITS.kinds} verschiedene Gegenstände auf einmal.`,
+  not_synced: 'Dieser Spieler hat sein Dorf noch nicht betreten. Das Geschenk geht erst danach.',
+  mailbox_full: 'Für diesen Spieler warten schon 10 Geschenke. Er muss sie erst im Spiel abholen.',
+};
+const ACTION_NAME: Record<string, string> = { ban: 'Gesperrt', unban: 'Sperre aufgehoben', kick: 'Rausgeworfen', mute: 'Stummgeschaltet', unmute: 'Stummschaltung aufgehoben' };
+const RESOURCE_NAME: Record<string, string> = { meat: 'Fleisch', wood: 'Holz', stone: 'Stein', fur: 'Fell' };
+const minutesText = (m: number): string => (m % 1440 === 0 ? m === 1440 ? '1 Tag' : `${m / 1440} Tage` : m % 60 === 0 ? `${m / 60} Std.` : `${m} Min.`);
+
 /** `Caldera 1=http://127.0.0.1:3011,Caldera 2=http://127.0.0.1:3012`. Nur Adressen auf dem eigenen Rechner. */
 export function parsePanelWorlds(raw: string): { name: string; url: string }[] {
   const worlds = raw.split(',').map((s) => s.trim()).filter(Boolean).map((part) => {
@@ -67,6 +101,9 @@ export interface PanelDeps {
   /** Nur für den lokalen Test: Anmeldung ohne Handy-Code. Im Livebetrieb verboten. */
   skipCode?: boolean;
   worlds: () => Promise<WorldResult[]>;
+  /** Namen der Welten in fester Reihenfolge; `ask` spricht die Welt über ihre Stelle in dieser Liste an. */
+  worldNames: string[];
+  ask: (world: number, route: string, body?: unknown) => Promise<PanelAnswer>;
   now?: () => number;
 }
 
@@ -186,6 +223,72 @@ export function createPanel(deps: PanelDeps): { app: express.Express; setupCode:
   });
   app.get('/api/overview', guarded(async (_req, res) => {
     res.json({ ok: true, worlds: await deps.worlds() });
+  }));
+  /** Stelle der Welt; -1 = schon mit Fehler beantwortet. */
+  const worldOf = (raw: unknown, res: Response): number => {
+    const i = typeof raw === 'number' ? raw : Number(str(raw, 3) || NaN);
+    if (Number.isInteger(i) && i >= 0 && i < deps.worldNames.length) return i;
+    fail(res, 400, 'Wähle eine Welt aus.');
+    return -1;
+  };
+  const refuse = (res: Response, a: PanelAnswer) => fail(res, a.code === 'unreachable' ? 502 : 400, PROBLEM[a.code ?? ''] ?? 'Das hat nicht geklappt.');
+  /** Wer gemeint ist, sagt die Welt und nicht der Browser: So stimmt der Name im Protokoll. */
+  const target = async (world: number, uid: string): Promise<{ ok: true; name: string; playerId: string } | { ok: false; code: string }> => {
+    const a = await deps.ask(world, `players?q=${encodeURIComponent(uid)}`);
+    if (!a.ok) return { ok: false, code: a.code ?? '' };
+    const p = ((a.players ?? []) as { uid: string; name: string; playerId: string }[]).find((x) => x.uid === uid);
+    return p ? { ok: true, name: p.name, playerId: p.playerId || 'ohne ID' } : { ok: false, code: 'unknown_player' };
+  };
+
+  app.get('/api/worlds', (_req, res) => {
+    res.json({ ok: true, worlds: deps.worldNames });
+  });
+  app.get('/api/items', (_req, res) => {
+    res.json({ ok: true, items: GIFT_ITEMS, limits: GIFT_LIMITS });
+  });
+  app.get('/api/players', guarded(async (req, res) => {
+    const world = worldOf(req.query.world, res);
+    if (world < 0) return;
+    const a = await deps.ask(world, `players?q=${encodeURIComponent(str(req.query.q, 60))}`);
+    if (!a.ok) return a.code === 'unreachable' ? fail(res, 502, `${deps.worldNames[world]} antwortet nicht.`) : refuse(res, a);
+    res.json({ ok: true, players: a.players, total: a.total });
+  }));
+  app.post('/api/players/action', guarded(async (req, res) => {
+    const { action, minutes } = req.body ?? {};
+    const world = worldOf(req.body?.world, res);
+    if (world < 0) return;
+    if (!Object.hasOwn(ACTION_NAME, String(action))) return fail(res, 400, 'Unbekannte Aktion.');
+    const uid = str(req.body?.uid, 160);
+    const reason = str(req.body?.reason, 200).trim();
+    const who = await target(world, uid);
+    if (!who.ok) return refuse(res, who);
+    const a = await deps.ask(world, 'players/action', { uid, action, minutes: minutes ?? null, reason });
+    // Auch ohne Antwort kann es gewirkt haben, deshalb steht es dann mit Hinweis im Protokoll
+    if (a.ok || a.code === 'unreachable') {
+      const length = action === 'ban' || action === 'mute' ? (minutes == null ? ', ohne Ende' : `, ${minutesText(Number(minutes))}`) : '';
+      log.add({ at: now(), who: res.locals.name, action: `${ACTION_NAME[action]}${length}${a.ok ? '' : ' (keine Antwort der Welt)'}`, target: `${who.name} (${who.playerId}) auf ${deps.worldNames[world]}`, note: reason, ip: ipOf(req) });
+    }
+    if (!a.ok) return refuse(res, a);
+    res.json({ ok: true });
+  }));
+  app.post('/api/gift', guarded(async (req, res) => {
+    const world = worldOf(req.body?.world, res);
+    if (world < 0) return;
+    const uid = str(req.body?.uid, 160);
+    const who = await target(world, uid);
+    if (!who.ok) return refuse(res, who);
+    const { resources = {}, sapphires = 0, items = {} } = (req.body ?? {}) as { resources?: Record<string, number>; sapphires?: number; items?: Record<string, number> };
+    const a = await deps.ask(world, 'gift', { uid, id: req.body?.id, resources, sapphires, items, message: str(req.body?.message, GIFT_LIMITS.message) });
+    if (a.ok || a.code === 'unreachable') {
+      const parts = [
+        ...Object.entries(resources ?? {}).map(([k, n]) => `${n} ${RESOURCE_NAME[k] ?? k}`),
+        ...(sapphires ? [`${sapphires} Saphire`] : []),
+        ...Object.entries(items ?? {}).map(([k, n]) => `${n} × ${GIFT_ITEMS.find((i) => i.id === k)?.name ?? k}`),
+      ];
+      log.add({ at: now(), who: res.locals.name, action: `Geschenk verschickt${a.ok ? '' : ' (keine Antwort der Welt)'}`, target: `${who.name} (${who.playerId}) auf ${deps.worldNames[world]}`, note: parts.join(', ').slice(0, 1500), ip: ipOf(req) });
+    }
+    if (!a.ok) return refuse(res, a);
+    res.json({ ok: true });
   }));
   app.get('/api/log', (_req, res) => {
     res.json({ ok: true, entries: log.latest(100) });

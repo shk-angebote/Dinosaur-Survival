@@ -84,3 +84,33 @@ summary { cursor: pointer; color: var(--dust); padding: 6px 0; }
   .tabs { order: 3; width: 100%; margin-left: -12px; }
   .top .plain { padding-right: 0; }
 }
+
+/* Spieler und Geschenke */
+[hidden] { display: none !important; }
+select, textarea, .tools input, .item input, dialog input { min-height: 44px; padding: 8px 12px; font: inherit; color: inherit; background: var(--earth); border: 1px solid #7a6a5a; border-radius: 6px; }
+.tools { display: flex; flex-wrap: wrap; gap: 14px 20px; margin-top: 24px; }
+.tools label, .message { display: grid; gap: 6px; }
+.tools label:has(input) { flex: 1 1 260px; max-width: 420px; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.small { min-height: 40px; padding: 0 14px; background: var(--hide); border: 1px solid var(--seam); border-radius: 6px; cursor: pointer; }
+.small:hover { border-color: var(--ember); }
+.who { margin-top: 10px; min-height: 24px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+main > section h2 { margin: 30px 0 12px; }
+.items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 2px 28px; }
+.item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--seam); }
+.item input { width: 112px; text-align: right; }
+.item.on span { color: var(--ember); }
+.message { margin-top: 30px; max-width: 60ch; }
+.send { position: sticky; bottom: 0; margin-top: 24px; padding: 14px 0; background: var(--earth); border-top: 1px solid var(--seam); display: grid; gap: 10px; justify-items: start; }
+.send > p:first-child { max-height: 4.6em; overflow: auto; }
+.send .go { padding: 0 28px; }
+dialog { width: min(440px, calc(100vw - 32px)); padding: 24px; color: var(--bone); background: var(--hide); border: 1px solid var(--seam); border-radius: 4px 18px 6px 14px; }
+dialog::backdrop { background: rgb(10 8 6 / .7); }
+dialog form, dialog label { display: grid; gap: 6px; }
+dialog form { gap: 16px; margin-top: 18px; }
+dialog label span { color: var(--dust); font-size: .92rem; }
+dialog > .plain { margin-top: 8px; padding: 0; }
+@media (max-width: 640px) {
+  .tabs { overflow-x: auto; scrollbar-width: none; }
+  .tabs a { flex: none; }
+}
