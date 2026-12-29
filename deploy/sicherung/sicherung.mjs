@@ -143,7 +143,20 @@ function holen({ server, schluessel, ordner }) {
   return ablegen(r.stdout, ordner);
 }
 
-function befehl([was, ...rest]) {
+/** Adresse des Wächters, der sich meldet, wenn tagelang keine Sicherung ankommt. Ohne Datei: aus. */
+export function adresseLesen(ordner) {
+  const datei = path.join(ordner, 'meldeadresse.txt');
+  return existsSync(datei) ? readFileSync(datei, 'utf8').trim() : '';
+}
+
+/** Meldet eine frische Sicherung. Klappt das nicht, bleibt die Sicherung trotzdem gültig. */
+export async function sicherungMelden({ ordner, veraltet, abruf = (url) => fetch(url, { signal: AbortSignal.timeout(10_000) }) }) {
+  const url = adresseLesen(ordner);
+  if (!url || veraltet) return '';
+  try { const r = await abruf(url); return r.ok ? '' : `Meldung nicht angenommen: ${r.status}`; } catch (e) { return `Meldung nicht angekommen: ${e.message}`; }
+}
+
+async function befehl([was, ...rest]) {
   const wert = (n) => { const i = rest.indexOf(`--${n}`); if (i < 0) throw new Error(`--${n} fehlt`); return rest[i + 1]; };
   if (was === 'packen') return console.log('Paket:', packen({ welten: { welt1: wert('welt1'), welt2: wert('welt2') }, ziel: wert('ziel') }));
   if (was === 'pruefen') return console.log(JSON.stringify(pruefen(rest[0]).welten));
@@ -156,9 +169,11 @@ function befehl([was, ...rest]) {
     const text = Object.entries(info.welten).map(([n, w]) => `${n}: ${w.players} Spieler, ${w.alliances} Allianzen`).join(' | ');
     zeile(`${veraltet ? 'ACHTUNG, Paket ist älter als 2 Tage' : 'OK'}  ${path.basename(datei)}  ${text}`);
     if (veraltet) process.exitCode = 1;
+    const hinweis = await sicherungMelden({ ordner, veraltet });
+    if (hinweis) zeile(`HINWEIS  ${hinweis}`);
   } catch (e) { zeile(`FEHLER  ${e.message}`); process.exitCode = 1; }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { befehl(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exitCode = 1; }
+  try { await befehl(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exitCode = 1; }
 }

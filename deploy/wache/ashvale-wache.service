@@ -1,0 +1,16 @@
+# Ablegen als /etc/systemd/system/ashvale-wache.service
+[Unit]
+Description=Ashvale Tribes Ausfallmeldung (prüft beide Welten)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=true
+EnvironmentFile=/etc/ashvale-wache.env
+ExecStart=/usr/bin/node /usr/local/lib/ashvale-wache/wache.mjs
+TimeoutStartSec=40
+LogLevelMax=warning
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true

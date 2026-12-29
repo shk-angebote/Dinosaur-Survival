@@ -13,7 +13,7 @@ Im schlimmsten Fall fehlt rund ein Tag, bei länger ausgeschaltetem PC entsprech
 
 ## Nachsehen, ob alles läuft
 
-`G:\Ashvale-Sicherung\protokoll.txt` öffnen. Die letzte Zeile muss mit „OK“ beginnen und von heute oder gestern sein. „FEHLER“ oder „ACHTUNG“ bitte melden. Eine automatische Nachricht gibt es noch nicht (Etappe 2, Ausfallmeldung).
+`G:\Ashvale-Sicherung\protokoll.txt` öffnen. Die letzte Zeile muss mit „OK“ beginnen und von heute oder gestern sein. „FEHLER“ oder „ACHTUNG“ bitte melden. Eine automatische Nachricht kommt über den Wächter „Sicherung“, siehe „Ausfallmeldung“.
 
 Sofort eine Sicherung abholen (PowerShell):
 
@@ -51,6 +51,21 @@ systemctl start ashvale ashvale-w2 && sleep 14 && systemctl start ashvale-bots
 ```
 
 Soll nur eine Welt zurück, nur deren Zeilen ausführen. Auf einem **neuen Server** zuerst `docs/hosting.md` abarbeiten und die Dateien aus `geheim` nach `/etc` legen.
+
+## Ausfallmeldung
+
+Zwei Wächter bei Healthchecks.io (kostenloses Konto des Auftraggebers) schicken eine E-Mail, wenn eine erwartete Meldung ausbleibt:
+
+| Wächter | Meldet sich, wenn | Einstellung dort |
+|---|---|---|
+| Ashvale Server | eine der beiden Welten oder der ganze Server etwa 6 Minuten nicht antwortet | Period 1 Minute, Grace 5 Minuten |
+| Ashvale Sicherung | 3 Tage lang keine gute Sicherung auf dem PC ankam | Period 1 Tag, Grace 2 Tage |
+
+- **Server:** `ashvale-wache.timer` prüft jede Minute beide Welten über die öffentliche Adresse und meldet nur dann „alles gut“, wenn beide richtig antworten. Vorlagen in `deploy/wache/`, Meldeadresse in `/etc/ashvale-wache.env`.
+- **PC:** Nach jeder guten Sicherung meldet das Abholprogramm an die Adresse in `G:\Ashvale-Sicherung\meldeadresse.txt`. Ohne diese Datei wird nichts gemeldet.
+- **Welche Welt ist es?** Auf dem Server: `journalctl -u ashvale-wache -n 20`.
+- **Längere geplante Pause:** vorher `systemctl stop ashvale-wache.timer` und den Wächter auf der Webseite mit „Pause“ anhalten, danach `systemctl start ashvale-wache.timer`.
+- Die Meldeadressen nie in Git: Wer sie kennt, kann „alles gut“ vortäuschen.
 
 ## Technik
 

@@ -1,0 +1,11 @@
+# Ablegen als /etc/systemd/system/ashvale-wache.timer
+[Unit]
+Description=Ashvale Tribes Ausfallmeldung jede Minute
+
+[Timer]
+OnBootSec=1min
+OnCalendar=*-*-* *:*:00
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
