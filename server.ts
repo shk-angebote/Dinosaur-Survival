@@ -212,6 +212,7 @@ import { hourlyProduction } from './src/server/economyShadow.ts';
 import { sanitizeAvatar } from './src/shared/avatarRules.ts';
 import { chatAvatars, chatVipLevels } from './src/server/chatAuthors.ts';
 import { volcanoDefenseMail } from './src/server/serverReports.ts';
+import { fightCompanions, mailCompanions } from './src/shared/companionReport.ts';
 import { gatherFightMails, type FightParty } from './src/server/gatherReports.ts';
 import { MailboxFiles } from './src/server/mailboxFiles.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
@@ -2112,7 +2113,7 @@ async function startServer() {
       for (const [uid, lost] of Object.entries(fight.defenderLost)) {
         const booked = bookCasualties(uid, `${battle.battleId}:d`, fight.won ? 'capacity' : 'infirmary', lost);
         if (uid === fight.defenderUid) battle.defenderBooked = booked;
-        mailboxes.deliver(uid, volcanoDefenseMail({ ...battle, defenderUid: uid, defenderWounded: lost }, Boolean(nest)));
+        mailboxes.deliver(uid, { ...volcanoDefenseMail({ ...battle, defenderUid: uid, defenderWounded: lost }, Boolean(nest)), ...mailCompanions(fight.companions, uid) });
       }
     }
 
@@ -2182,6 +2183,7 @@ async function startServer() {
         lossRate: fight?.attackerLossRate ?? 0,
         battleTimestamp: nowMs,
         returnEndsAt: nowMs,
+        ...(fight?.companions.length ? { companions: fight.companions } : {}),
         participantOutcomes: outcomes,
       },
     };
@@ -2464,10 +2466,11 @@ async function startServer() {
     };
 
     const casualtiesBooked = bookCasualties(identity.uid, `${battle.battleId}:a`, attackerWon ? 'capacity' : 'split', attackerLosses);
+    const companions = fightCompanions([mine], garrison);
     for (const [uid, lost] of Object.entries(defence.lost)) {
       const booked = bookCasualties(uid, `${battle.battleId}:d`, attackerWon ? 'capacity' : 'infirmary', lost);
       if (uid === defenderUid) battle.defenderBooked = booked;
-      if (uid !== identity.uid) mailboxes.deliver(uid, volcanoDefenseMail({ ...battle, defenderUid: uid, defenderWounded: lost }));
+      if (uid !== identity.uid) mailboxes.deliver(uid, { ...volcanoDefenseMail({ ...battle, defenderUid: uid, defenderWounded: lost }), ...mailCompanions(companions, uid) });
     }
 
     // Die Beute bucht der Server, der Browser zeigt sie nur an

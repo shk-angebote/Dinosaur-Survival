@@ -15,6 +15,7 @@ import { SHIELD_WARNING, dropShieldForAttack, shieldRemainingMs } from '../share
 import { volcanoSide, type VolcanoSide } from '../shared/volcanoControl.ts';
 import type { VolcanoContribution } from '../shared/volcanoGarrison.ts';
 import { assaultCave, type Cave, type CaveWorld } from './caves.ts';
+import { mailCompanions } from '../shared/companionReport.ts';
 import { caveAttackerMail, caveDefenderMail, caveRestMail, caveReturnMail } from './caveReports.ts';
 import { fortressLossFactor, garrisonContribution } from './economyCombat.ts';
 import { queueCasualties } from './economyTroops.ts';
@@ -185,7 +186,7 @@ export function enterCave(
   const attackerName = attackers.find((a) => a.uid === leaderUid)?.name ?? side.name;
   for (const [uid, lost] of Object.entries(fight.defenderLost)) {
     bookLosses(cc, uid, `${battleId}:d`, fight.won ? 'capacity' : 'infirmary', lost);
-    cc.mail(uid, caveDefenderMail(battleId, cave.name, attackerName, fight, lost, atMs));
+    cc.mail(uid, { ...caveDefenderMail(battleId, cave.name, attackerName, fight, lost, atMs), ...mailCompanions(fight.companions, uid) });
   }
   return { fight, home };
 }
@@ -206,7 +207,7 @@ function caveArrives(cc: CaveContext, a: PvpAttackDTO): boolean {
     Math.round(powerOf(force))
   );
   const { fight, home } = enterCave(cc, goal, [squad], uid, a.attackId, at);
-  if (fight) cc.mail(uid, caveAttackerMail(a.attackId, a.defenderName, fight, fight.attackerLost[uid], at));
+  if (fight) cc.mail(uid, { ...caveAttackerMail(a.attackId, a.defenderName, fight, fight.attackerLost[uid], at), ...mailCompanions(fight.companions, uid) });
   const rest = home.get(uid);
   if (!goesHome(rest)) {
     cc.attacks.delete(a.attackId);
@@ -242,7 +243,7 @@ function resolveCaveRally(cc: CaveContext, rally: RallyDTO): RallyDTO {
     fight = entered.fight;
     for (const { uid } of squads) {
       const rest = entered.home.get(uid);
-      if (fight) cc.mail(uid, caveAttackerMail(battleId, target.targetName, fight, fight.attackerLost[uid], at, true));
+      if (fight) cc.mail(uid, { ...caveAttackerMail(battleId, target.targetName, fight, fight.attackerLost[uid], at, true), ...mailCompanions(fight.companions, uid) });
       else if (goesHome(rest)) cc.mail(uid, caveRestMail(battleId, target.targetName, rest, at));
     }
   } else {
@@ -262,6 +263,7 @@ function resolveCaveRally(cc: CaveContext, rally: RallyDTO): RallyDTO {
       lossRate: fight?.attackerLossRate ?? 0,
       battleTimestamp: at,
       returnEndsAt: at,
+      ...(fight?.companions.length ? { companions: fight.companions } : {}),
       participantOutcomes,
     },
   };

@@ -6,6 +6,7 @@ const ROWS = `
 Der Stall|The Stable|Ahır|L’Étable|Stajnia|De Stal|축사|兽栏
 Stufe {num} von {num2}|Level {num} of {num2}|Seviye {num} / {num2}|Niveau {num} sur {num2}|Poziom {num} z {num2}|Niveau {num} van {num2}|{num}레벨 / 최대 {num2}레벨|等级 {num} / {num2}
 Begleiter|Companions|Yoldaşlar|Compagnons|Towarzysze|Metgezellen|동료|伙伴
+leer|empty|boş|vide|puste|leeg|비어 있음|空
 Rekrutieren|Recruit|Topla|Recruter|Rekrutuj|Werven|모집|招募
 Wildschwein|Wild boar|Yaban domuzu|Sanglier|Dzik|Wild zwijn|멧돼지|野猪
 Wolf|Wolf|Kurt|Loup|Wilk|Wolf|늑대|狼

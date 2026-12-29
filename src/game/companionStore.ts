@@ -7,6 +7,8 @@ import {
   activeCompanion,
   COMPANION_IDS,
   COMPANION_ITEM_NAMES,
+  COMPANION_MAX_STARS,
+  COMPANION_SLOTS,
   COMPANION_STATS,
   COMPANIONS,
   sanitizeCompanions,
@@ -16,10 +18,12 @@ import {
   type CompanionItem,
   type CompanionMarchDTO,
   type CompanionsDTO,
+  type CompanionSlot,
   type CompanionStat,
   type Supply
 } from '../shared/companionRules';
 import type { EconomyCommandRequest, EconomyCommandResponse } from '../shared/apiTypes';
+import { cleanCompanionReport } from '../shared/companionReport';
 import { gameNow } from './gameClock';
 import { lootList } from './lootList';
 
@@ -49,6 +53,17 @@ export const COMPANION_ITEM_DESC: Readonly<Record<CompanionItem, string>> = {
   companionLeather: 'Material für Begleiter-Ausrüstung. Fundort: gewonnene Jagden, Boss-Rallyes und Tagesration.',
   companionStone: 'Material für Begleiter-Ausrüstung. Fundort: Sammelstellen, Boss-Rallyes und Tagesration.',
   companionEssence: 'Seltenes Material für violette, orange und rote Ausrüstung. Fundort: Glutregen, Weltboss, Boss-Rallyes und Wochenziele.'
+};
+export const TIER_NAMES: readonly string[] = ['', 'Grün', 'Blau', 'Violett', 'Orange', 'Rot'];
+export const SLOT_NAMES: Readonly<Record<CompanionSlot, string>> = { collar: 'Halsband', chest: 'Brustschutz', legs: 'Beinschutz', head: 'Kopfpanzer', arms: 'Armschutz', relic: 'Relikt' };
+/** Einfache Strichzeichnungen je Ausrüstungsplatz. */
+export const SLOT_ICONS: Readonly<Record<CompanionSlot, string>> = {
+  collar: 'M5 8c0 7 14 7 14 0M12 13v3M10 18a2 2 0 1 0 4 0 2 2 0 0 0-4 0',
+  chest: 'M7 4l5 2 5-2 2 5-2 9-5 3-5-3-2-9 2-5ZM12 6v15',
+  legs: 'M8 3v8l-2 9h4l2-8 2 8h4l-2-9V3',
+  head: 'M4 14a8 8 0 0 1 16 0v3h-5l-3-3-3 3H4v-3ZM6 8 3 4M18 8l3-4',
+  arms: 'M7 3h6l1 9 4 3-3 6-7-4-1-14ZM8 8h5',
+  relic: 'M12 3l6 7-6 11-6-11 6-7ZM6 10h12'
 };
 export const RARITY_COLORS: readonly string[] = ['', '#4ade80', '#60a5fa', '#c084fc', '#fb923c', '#f87171'];
 
@@ -109,8 +124,32 @@ const clock = (ms: number): string => {
 export const skillRest = (readyAt: number): string => clock(readyAt - gameNow());
 export const skillLeft = (readyAt: number): string => clock(skillActiveUntil({ skillReadyAt: readyAt }) - gameNow());
 
-const face = (id: CompanionId, v: CompanionView) =>
-  `<img class="companion-face" style="border-color:${RARITY_COLORS[COMPANIONS[id].rarity]}" src="${companionImage(id, v.companions.pets[id].skin)}" alt="" width="44" height="44">`;
+const face = (id: CompanionId, skin: string) =>
+  `<img class="companion-face" style="border-color:${RARITY_COLORS[COMPANIONS[id].rarity]}" src="${companionImage(id, skin)}" alt="" width="44" height="44">`;
+
+/**
+ * Begleiter im Kampfbericht: Bild, Stufe, Sterne und die sechs Ausrüstungsplätze. Prüft die Daten selbst, weil geteilte
+ * Berichte von anderen Spielern kommen; im Text steht deshalb nichts, was nicht aus unseren eigenen Listen stammt.
+ */
+export function companionReportHtml(raw: unknown): string {
+  const c = cleanCompanionReport(raw);
+  if (!c) return '';
+  const slots = COMPANION_SLOTS.map((s) => {
+    const g = c.gear[s];
+    const label = `${tm(SLOT_NAMES[s])}: ${g ? `${tm(TIER_NAMES[g.tier])} +${g.level}` : tm('leer')}`;
+    return `<span class="companion-gear${g ? '' : ' is-empty'}"${g ? ` style="border-color:${RARITY_COLORS[g.tier]}"` : ''} role="img" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SLOT_ICONS[s]}"/></svg>${g ? `<i>+${g.level}</i>` : ''}</span>`;
+  }).join('');
+  return `
+    <div class="companion-report">
+      ${face(c.id, c.skin)}
+      <span class="companion-text">
+        <b>${tm(COMPANION_NAMES[c.id])}</b>
+        <small>${tm('St.')} ${c.level} <span class="companion-stars" role="img" aria-label="${c.stars}/${COMPANION_MAX_STARS}">${'★'.repeat(c.stars)}<i>${'★'.repeat(COMPANION_MAX_STARS - c.stars)}</i></span></small>
+        ${c.skill ? `<small class="companion-live">${tm(SKILL_NAMES[c.id])}</small>` : ''}
+      </span>
+      <span class="companion-gears">${slots}</span>
+    </div>`;
+}
 
 /** Zeile für die Trupp-Fenster; ein Tipp öffnet den Stall. Leer, solange es keinen Stall oder keinen Begleiter gibt. */
 export function companionRowHtml(use: CompanionUse): string {
@@ -120,7 +159,7 @@ export function companionRowHtml(use: CompanionUse): string {
   const skill = c?.skill ? `<small class="companion-live">${tm(SKILL_NAMES[c.id])}: ${tm('wirkt noch')} ${skillLeft(v.companions.pets[c.id].skillReadyAt)}</small>` : '';
   return `
     <button type="button" class="companion-row" data-companion-stable>
-      ${c ? face(c.id, v) : '<span class="companion-face is-empty">–</span>'}
+      ${c ? face(c.id, v.companions.pets[c.id].skin) : '<span class="companion-face is-empty">–</span>'}
       <span class="companion-text">
         <b>${tm(c ? COMPANION_NAMES[c.id] : 'Kein Begleiter gewählt')}</b>
         <small>${c ? usefulParts(use, c.bonus).join(', ') : tm('Wähle im Stall einen aus.')}</small>

@@ -16,8 +16,11 @@ import {
   SKILL_NAMES,
   skillLeft,
   skillRest,
+  SLOT_ICONS,
+  SLOT_NAMES,
   stableCommand,
   STAT_NAMES,
+  TIER_NAMES,
   type CompanionView,
 } from '../game/companionStore';
 import { gameNow } from '../game/gameClock';
@@ -72,18 +75,7 @@ import {
 import { tm } from '../shared/mailI18n';
 
 const RARITY_NAMES = ['', 'Gewöhnlich', 'Selten', 'Episch', 'Legendär'];
-const TIER_NAMES = ['', 'Grün', 'Blau', 'Violett', 'Orange', 'Rot'];
-const SLOT_NAMES: Record<CompanionSlot, string> = { collar: 'Halsband', chest: 'Brustschutz', legs: 'Beinschutz', head: 'Kopfpanzer', arms: 'Armschutz', relic: 'Relikt' };
 const SKIN_NAMES: Record<CompanionSkin, string> = { natural: 'Naturfell', ash: 'Aschefell', ember: 'Glutfell' };
-/** Einfache Strichzeichnungen je Ausrüstungsplatz. */
-const SLOT_ICONS: Record<CompanionSlot, string> = {
-  collar: 'M5 8c0 7 14 7 14 0M12 13v3M10 18a2 2 0 1 0 4 0 2 2 0 0 0-4 0',
-  chest: 'M7 4l5 2 5-2 2 5-2 9-5 3-5-3-2-9 2-5ZM12 6v15',
-  legs: 'M8 3v8l-2 9h4l2-8 2 8h4l-2-9V3',
-  head: 'M4 14a8 8 0 0 1 16 0v3h-5l-3-3-3 3H4v-3ZM6 8 3 4M18 8l3-4',
-  arms: 'M7 3h6l1 9 4 3-3 6-7-4-1-14ZM8 8h5',
-  relic: 'M12 3l6 7-6 11-6-11 6-7ZM6 10h12',
-};
 const num = (n: number) => Math.round(n).toLocaleString('de-DE');
 
 const Cost: React.FC<{ need: Partial<Record<CompanionItem, number>>; have: Record<string, number> }> = ({ need, have }) => (

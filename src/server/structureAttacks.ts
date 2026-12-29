@@ -5,7 +5,7 @@
  */
 import type { EconomyLedgerDTO, PvpAttackDTO } from '../shared/apiTypes.ts';
 import { dropShieldForAttack, SHIELD_WARNING, shieldRemainingMs } from '../shared/shieldRules.ts';
-import { activeCompanion, companionLethality } from '../shared/companionRules.ts';
+import { activeCompanion, companionLethality, type CompanionMarchDTO } from '../shared/companionRules.ts';
 import { garrisonInside, soldierCount, type ConstructionBuilder, type GarrisonOwner } from '../shared/allianceConstruction.ts';
 import { isAdjacentToAlliance, siegeCheck, splitLosses, structureHpNow, type StructureKind } from '../shared/structureSiege.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
@@ -13,6 +13,7 @@ import { queueCasualties } from './economyTroops.ts';
 import { pickSquad, type PvpContext, type StartPvpResult } from './pvpAttacks.ts';
 import { powerOf, pvpForce } from './pvpCombat.ts';
 import { resolveSiege, type SiegeResult } from './structureSiege.ts';
+import { fightCompanions, mailCompanions } from '../shared/companionReport.ts';
 import { siegeAbortMail, siegeAttackerMail, siegeDefenderMail, structureLabel } from './structureReports.ts';
 
 type Troops = { slinger: number; clubman: number; dinorider: number };
@@ -116,13 +117,13 @@ export function startStructureAttack(
 }
 
 /** Besatzung, die schon im Bauwerk ist (angekommen), mit Kampfkraft und Verlustfaktor aus dem Buch des jeweiligen Besitzers. */
-function squadsInside(ctx: PvpContext, view: StructureView, at: number): { squad: ConstructionBuilder; power: number; lossFactor: number }[] {
+function squadsInside(ctx: PvpContext, view: StructureView, at: number): { squad: ConstructionBuilder; power: number; lossFactor: number; companion?: CompanionMarchDTO }[] {
   return (view.owner.garrison ?? [])
     .filter((s) => s.arriveAt <= at)
     .map((squad) => {
       const ledger = ctx.ledger(squad.uid);
       const force = ledger?.troops ? pvpForce(ledger, { ...squad.troops }, squad.heroIds ?? [], 'defense', activeCompanion(ledger.companions, at)) : null;
-      return { squad, power: force ? powerOf(force) : 0, lossFactor: force?.lossFactor ?? 1 };
+      return { squad, power: force ? powerOf(force) : 0, lossFactor: force?.lossFactor ?? 1, companion: force?.companion };
     });
 }
 
@@ -176,9 +177,13 @@ export function structureArrives(ctx: PvpContext, sc: StructureContext, a: PvpAt
   if (result.destroyed) sc.destroy(view, at, byName);
   else sc.save(view, result.hpAfter, at);
 
-  ctx.mail(a.attackerUid, siegeAttackerMail(a, result));
+  const companions = fightCompanions(
+    [{ uid: a.attackerUid, name: a.attackerName, companion: a.force.companion }],
+    inside.map(({ squad: { uid, name }, companion }) => ({ uid, name, companion }))
+  );
+  ctx.mail(a.attackerUid, { ...siegeAttackerMail(a, result), ...mailCompanions(companions, a.attackerUid) });
   const owners = new Set(inside.map((s) => s.squad.uid));
-  for (const uid of owners) ctx.mail(uid, siegeDefenderMail(a, result, uid, woundedByPlayer.get(uid)));
+  for (const uid of owners) ctx.mail(uid, { ...siegeDefenderMail(a, result, uid, woundedByPlayer.get(uid)), ...mailCompanions(companions, uid) });
   sc.announce(view.allianceId, siegeAnnouncement(a, view, result), at);
 }
 

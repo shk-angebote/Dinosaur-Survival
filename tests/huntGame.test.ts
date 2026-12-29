@@ -9,6 +9,7 @@ import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import type { EconomyLedgerDTO, HuntJobDTO } from '../src/shared/apiTypes.ts';
 import { DINO_SPECIES, getDinoCombatPower } from '../src/shared/dinoRules.ts';
 import { HUNT_HOPELESS_RATIO, HUNT_SAFE_RATIO, huntWinChance, resolveHunt } from '../src/shared/huntRules.ts';
+import { companionReport } from '../src/shared/companionReport.ts';
 import { fn, line } from './fixtures/gameRuntime.ts';
 
 const T0 = Date.UTC(2027, 0, 10, 12, 0, 0);
@@ -60,7 +61,7 @@ function play({ beds = 1000 } = {}) {
   const dinoState = { level: dinos.dino_1.level, busy: false, respawnAt: 0 };
   const nothing = () => {};
   const env: Record<string, unknown> = {
-    state, gameNow: () => clock.now, isServerManaged: () => true, generateDinoBattleLog: (Battle as any).generateDinoBattleLog, getDinoCombatPower, huntWinChance,
+    state, companionReport, gameNow: () => clock.now, isServerManaged: () => true, generateDinoBattleLog: (Battle as any).generateDinoBattleLog, getDinoCombatPower, huntWinChance,
     // Der Server entscheidet sofort; bei langsamer Leitung kommt nur die Antwort später an
     runServerCommand: (command: any, onResponse: (resp: any) => void) => new Promise((resolve) => {
       sent.push(command.type);

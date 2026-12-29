@@ -260,7 +260,8 @@ import heroKragImg from '../assets/images/hero_krag_portrait_1795960814573.jpg';
 import { currentMission } from '../shared/missionRules';
 import { huntWarningHtml } from './huntWarning';
 import { COMPANION_ITEM_NAMES, FIRE_CHUNK_SUPPLY, companionAttackPct, companionLossFactor, withCompanionCapacity, withCompanionSpeed } from '../shared/companionRules';
-import { COMPANION_ITEM_DESC, COMPANION_ITEM_SHORT, COMPANION_NAMES, COMPANIONS_EVENT, OPEN_STABLE_EVENT, companionRowHtml, companionsChanged, companionView, connectCompanions, currentBonus, stableSupplyList } from './companionStore';
+import { companionReport } from '../shared/companionReport';
+import { COMPANION_ITEM_DESC, COMPANION_ITEM_SHORT, COMPANION_NAMES, COMPANIONS_EVENT, OPEN_STABLE_EVENT, companionReportHtml, companionRowHtml, companionsChanged, companionView, connectCompanions, currentBonus, stableSupplyList } from './companionStore';
 
 // Extrahierte Spiel-Engine aus dem ursprünglichen Monolithen — sauber eingebunden in die React/TypeScript-Struktur.
 let runtimeInitialized = false;
@@ -7340,7 +7341,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   losses: { ...job.losses },
                   resources: { ...job.resources },
                   items: { ...job.items },
-                  xp: job.xp
+                  xp: job.xp,
+                  companion: companionReport(job.companion)
                 }
               });
               applyServerEconomy(resp);
@@ -7612,6 +7614,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             battleLog.dinoHpMax = srv.dinoHpMax || battleLog.dinoHpMax;
             battleLog.serverAuthoritative = true;
           }
+          if (srv && srv.companion) battleLog.companion = srv.companion;
           if (!Array.isArray(state.huntLogs)) state.huntLogs = [];
           state.huntLogs.unshift(battleLog);
           if (state.huntLogs.length > 20) state.huntLogs.length = 20;
@@ -22884,6 +22887,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 </div>
               </div>
 
+              ${companionReportHtml(battle.companion)}
               <div class="battle-log-feed" id="battleLogFeed" aria-live="polite"></div>
               <div id="battleOutcomeSlot"></div>
 

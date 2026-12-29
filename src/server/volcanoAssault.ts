@@ -2,6 +2,7 @@
  * Kampf um den Vulkan mit mehreren Angreifern (Allianz-Rally, docs/vulkan.md). Gleiche Regeln wie beim Einzelangriff.
  */
 import type { WorldVolcanoStateDTO } from '../shared/apiTypes.ts';
+import { fightCompanions, type FightCompanion } from '../shared/companionReport.ts';
 import { takeHold, type VolcanoSide } from '../shared/volcanoControl.ts';
 import {
   applyGarrisonLosses, garrisonContributions, garrisonPowerOf, garrisonTroopsOf, mergeContribution, type VolcanoContribution,
@@ -33,6 +34,8 @@ export interface AssaultResult {
   defenderLossRate: number;
   attackerLost: Record<string, Troops>;
   defenderLost: Record<string, Troops>;
+  /** Begleiter beider Seiten für die Berichte. */
+  companions: FightCompanion[];
 }
 
 /** Was Vulkan und Dinonest gemeinsam haben. */
@@ -87,7 +90,7 @@ export function assaultVolcano<T extends Fortress = WorldVolcanoStateDTO>(
     rules.apply(v, defence.next);
   }
 
-  return { won, attackerPower, defenderPower, defenderUid, defenderName, attackerLossRate, defenderLossRate, attackerLost: attack.lost, defenderLost: defence.lost };
+  return { won, attackerPower, defenderPower, defenderUid, defenderName, attackerLossRate, defenderLossRate, attackerLost: attack.lost, defenderLost: defence.lost, companions: fightCompanions(attackers, garrison) };
 }
 
 /** Eigene Seite hält den Vulkan: auffüllen, so weit Platz ist. */

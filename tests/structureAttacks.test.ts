@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { sanitizeCompanions } from '../src/shared/companionRules.ts';
 import { pvpReservation, tickPvp, type PvpContext } from '../src/server/pvpAttacks.ts';
 import { startStructureAttack, structureArrives, type StructureContext, type StructureRef, type StructureView } from '../src/server/structureAttacks.ts';
 import { reconcileEconomy } from '../src/server/economyAuthority.ts';
@@ -352,4 +353,17 @@ test('Besatzung im Bauwerk: Forschung „Schildwall“ und Helden senken die Ver
   // „Schildwall“ Stufe 5: 20 % weniger
   const shield = lostOf((w) => { w.ledgers.get('c').inputs.completedTechs = [1, 2, 3, 4, 5].map((lv) => `war_losses_${lv}`); });
   near(shield('c'), shield('b') * 0.8);
+});
+
+test('Bericht: Angreifer und Besatzung sehen die Begleiter beider Seiten', () => {
+  const w = setup({ garrison: [squad('b', 60), squad('c', 40)] });
+  const pets = { wolf: { unlocked: true, level: 3 }, bear: { unlocked: true, level: 7, gear: { head: { tier: 1, level: 2 } } } };
+  w.ledgers.get('a').companions = sanitizeCompanions({ pets, active: 'wolf' });
+  w.ledgers.get('c').companions = sanitizeCompanions({ pets, active: 'bear' });
+  assert.ok(go(w).ok);
+  tickPvp(w.ctx, T0 + 60_000);
+  assert.deepEqual(w.log.mails.map(([uid]) => uid).sort(), ['a', 'b', 'c']);
+  for (const [, mail] of w.log.mails) {
+    assert.deepEqual(mail.companions!.map((c) => [c.side, c.name, c.id, c.level, c.gear]), [['attacker', 'Angreifer', 'wolf', 3, {}], ['defender', 'c', 'bear', 7, { head: { tier: 1, level: 2 } }]]);
+  }
 });

@@ -193,13 +193,22 @@ test('Ein unterwegs neu aktivierter Ring erlischt, wenn der Trupp zuschlägt', (
 });
 
 test('Begleiter: Derselbe zieht mit mehreren Angriffen mit; ein Angriff verbraucht keine Fähigkeit des Verteidigers', () => {
-  const { ctx, ledgers } = world({ atk: 300, def: 300 });
+  const { ctx, ledgers, mails } = world({ atk: 300, def: 300 });
   const pets = Object.fromEntries(COMPANION_IDS.map((id) => [id, { unlocked: true, level: 30, stars: 5 }]));
   for (const [uid, active] of [['a', 'wolf'], ['b', 'bear']]) ledgers.get(uid).companions = sanitizeCompanions({ pets, active });
+  ledgers.get('a').companions.pets.wolf.gear = { collar: { tier: 2, level: 3 } };
   const go = (slinger: number, at = T0) => startPvpAttack(ctx, { attackerUid: 'a', targetUid: 'b', heroIds: [], troops: { slinger, clubman: 0, dinorider: 0 } }, at);
   assert.equal(code(go(1)), 'ok');
   assert.equal(code(go(200, T0 + 1)), 'ok');
   assert.deepEqual([...ctx.attacks.values()].map((a: any) => a.force.companion?.id), ['wolf', 'wolf']);
+  // Unterwegs umgerüstet: Im Bericht steht, was mitgezogen ist
+  ledgers.get('a').companions.pets.wolf.gear = {};
+  mails.length = 0;
   tickPvp(ctx, T0 + 200_000);
   assert.equal(ledgers.get('b').companions.pets.bear.skillReadyAt, 0);
+  assert.equal(mails.length, 4);
+  for (const [, mail] of mails) {
+    assert.deepEqual(mail.companions!.map((c) => [c.side, c.name, c.id, c.level, c.stars, c.gear]), [['attacker', 'Angreifer', 'wolf', 30, 5, { collar: { tier: 2, level: 3 } }], ['defender', 'Opfer', 'bear', 30, 5, {}]]);
+    assert.equal('uid' in mail.companions![0], false);
+  }
 });

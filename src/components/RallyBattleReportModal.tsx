@@ -13,6 +13,8 @@ import {
   type RallyDTO,
 } from '../shared/rallyEngine';
 import { LOOT_LABELS } from '../shared/rallyReport';
+import { companionReport } from '../shared/companionReport';
+import { CompanionCard, FightCompanions } from './FightCompanions';
 
 const RESOURCE_KEYS: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
 
@@ -257,11 +259,14 @@ export const RallyBattleReportCard: React.FC<RallyBattleReportCardProps> = ({
                       <span className="text-amber-300">{pWounded}</span> ·{' '}
                       <span className="text-rose-400">{pDead}</span>
                     </div>
+                    {p.companion?.look && <CompanionCard companion={companionReport(p.companion)} />}
                   </div>
                 );
               })}
             </div>
           </div>
+          {/* Die eigenen stehen oben bei den Teilnehmern */}
+          <FightCompanions list={(br.companions ?? []).filter((c) => c.side === 'defender')} />
         </div>
 
         {/* Fußzeile */}

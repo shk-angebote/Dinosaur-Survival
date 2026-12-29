@@ -41,10 +41,12 @@ export function garrisonContribution(
   atVolcano = false,
   nowMs = Date.now()
 ): VolcanoContribution {
+  const companion = ledger?.heroes ? activeCompanion(ledger.companions, nowMs) : undefined;
   return {
     ...squad,
+    ...(companion ? { companion } : {}),
     ...(ledger?.heroes
-      ? { ...volcanoSquadParts(squad.heroIds, squad.troops, ledger.heroes, ledger.gear, ledger.inputs?.completedTechs, ledger.troops?.tiers), vipPct: (atVolcano ? volcanoBonusPct(ledger) : troopBonusPct(ledger)) + companionAttackPct(activeCompanion(ledger.companions, nowMs)?.bonus, 'fortress') }
+      ? { ...volcanoSquadParts(squad.heroIds, squad.troops, ledger.heroes, ledger.gear, ledger.inputs?.completedTechs, ledger.troops?.tiers), vipPct: (atVolcano ? volcanoBonusPct(ledger) : troopBonusPct(ledger)) + companionAttackPct(companion?.bonus, 'fortress') }
       : { heroBase: fallbackPower, troopBase: 0, pvpPct: 0, leadSkillPct: 0, leadHeroPower: 0, vipPct: 0 }),
   };
 }

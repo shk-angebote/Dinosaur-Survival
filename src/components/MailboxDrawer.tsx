@@ -23,6 +23,7 @@ import {
   type SharedReportPayload,
 } from '../shared/mailboxStore';
 import { MailboxCombatReportView } from './MailboxCombatReportView';
+import { FightCompanions } from './FightCompanions';
 import { MailboxScoutReportView } from './MailboxScoutReportView';
 import { useI18n } from '../shared/i18n';
 import { localizeMail, tm } from '../shared/mailI18n';
@@ -956,6 +957,12 @@ export const MailboxDrawer: React.FC<MailboxDrawerProps> = ({
                                     </span>
                                   </div>
                                 ))}
+                              </div>
+                            )}
+
+                            {selectedMail.companions && (
+                              <div className="mt-4">
+                                <FightCompanions list={selectedMail.companions} />
                               </div>
                             )}
 

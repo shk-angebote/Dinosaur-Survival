@@ -697,6 +697,12 @@ Kampfkraft einer Besatzung an Vulkan, Nest und Höhle: beim Einrücken). Dort z�
 Das Marschtempo steckt in `serverMarchSec` und im Tempo der Rallyes; der Weg zum Weltboss ist fest. Die Expeditionen aus dem
 Späher-Posten sind keine Märsche und bekommen nichts.
 
+Kampfberichte zeigen die Begleiter beider Seiten mit Stufe, Sternen und Ausrüstung (`src/shared/companionReport.ts`). Der Stand
+wird beim Losschicken im Trupp gespeichert (`CompanionMarchDTO.look`), passt also immer zur Wirkung im Kampf. Er steht in
+`combatDetail.attacker/defender.companion` (Sammelstelle) oder in `companions` am Brief (Siedlung, Bauwerk, Vulkan, Nest,
+Dino-Höhle, Rallye), dort höchstens 6 je Seite, der eigene zuerst. Bei der Dinojagd steht er im Kampf-Log. Angezeigt wird er
+von `companionReportHtml` und `FightCompanions.tsx`, die Daten werden vorher geprüft (geteilte Berichte).
+
 Die Spezialfähigkeit wirkt nach `companion_skill` eine Stunde und ist 8 Stunden nach dem Einsetzen wieder bereit
 (`skillReadyAt`). Boss-Rallyes legen höchstens fünfmal am Tag (UTC) und nur ab 100 eigenen Soldaten etwas ins Paket.
 

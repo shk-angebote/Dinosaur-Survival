@@ -114,6 +114,8 @@ export interface RallyBattleResultDTO {
   lossRate: number;
   battleTimestamp: number;
   returnEndsAt: number;
+  /** Vulkan, Nest, Dino-Höhle: Begleiter beider Seiten. Bei Bossen stehen sie nur bei den Teilnehmern. */
+  companions?: import('./companionReport.ts').FightCompanion[];
   participantOutcomes: Record<string, RallyParticipantOutcomeDTO>;
 }
 

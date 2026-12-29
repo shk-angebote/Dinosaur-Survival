@@ -50,3 +50,8 @@ braucht alle 6 Ziele und damit eine Allianz. Offen ohne Eile: Tagesgrenze für S
 ## Modelle
 Säbelzahntiger und Raptor nutzen die vorhandenen 3D-Modelle. Wolf, Bär, Mammut und Wildschwein bekommen einfache, im Code
 gebaute Platzhalter und sind im Spiel als „vorläufiges Modell“ gekennzeichnet.
+
+## Nachtrag 29.12.2026: Begleiter im Kampfbericht
+
+Berichte zeigen die Begleiter beider Seiten, auch den des Gegners (wie schon die Helden). Gezeigt wird der Stand beim
+Losschicken, bei der Dorfverteidigung der Stand im Kampf. Ältere Berichte haben keinen Begleiter und bleiben, wie sie waren.

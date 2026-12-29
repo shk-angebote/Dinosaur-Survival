@@ -6,6 +6,7 @@
  */
 
 import type { ResourceKey } from './apiTypes';
+import type { CompanionReport, MailCompanion } from './companionReport';
 import { getResourceDisplayLabel } from './i18n';
 
 export type MailCategory = 'combat' | 'scout' | 'gather' | 'alliance' | 'reward' | 'system';
@@ -107,6 +108,8 @@ export interface CombatSideSummary {
   heroes: MailHeroSummary[];
   troops: MailTroopBreakdown;
   statBonuses: MailUnitStatBonusRow[];
+  /** Begleiter mit seiner Ausrüstung; fehlt in Berichten vor 0.17.0. */
+  companion?: CompanionReport;
 }
 
 export interface CombatReportDetail {
@@ -138,6 +141,8 @@ export interface MailEntry {
   outcome?: 'victory' | 'defeat' | 'info';
   scoutDetail?: ScoutReportDetail;
   combatDetail?: CombatReportDetail;
+  /** Begleiter in Kampfberichten ohne `combatDetail`. */
+  companions?: MailCompanion[];
   /** Markiert austauschbare Test-/Beispiel-Einträge. */
   isSample?: boolean;
 }
@@ -162,6 +167,7 @@ export interface CreateMailEntryInput {
   outcome?: 'victory' | 'defeat' | 'info';
   scoutDetail?: ScoutReportDetail;
   combatDetail?: CombatReportDetail;
+  companions?: MailCompanion[];
   isSample?: boolean;
 }
 
@@ -385,6 +391,7 @@ function normalizeMailEntry(raw: MailEntry): MailEntry {
     outcome: raw.outcome,
     scoutDetail: raw.scoutDetail,
     combatDetail: raw.combatDetail,
+    companions: Array.isArray(raw.companions) ? raw.companions : undefined,
     isSample: Boolean(raw.isSample),
   };
 }
@@ -527,6 +534,7 @@ export function addMailEntry(input: CreateMailEntryInput): MailEntry {
     outcome: input.outcome,
     scoutDetail: input.scoutDetail,
     combatDetail: input.combatDetail,
+    companions: input.companions,
     isSample: Boolean(input.isSample),
   });
 

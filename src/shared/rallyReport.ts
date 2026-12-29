@@ -2,9 +2,10 @@
  * Bericht zur Rückkehr aus einer Rallye, mit den echten Zahlen aus dem Kampf.
  * Geschrieben wird er vom Server, nur ohne Server-Wirtschaft (Notschalter, Offline-Fassung) vom Browser.
  */
+import { fightCompanions, mailCompanions, type FightCompanion } from './companionReport.ts';
 import type { MailEntry, MailReportStat } from './mailboxStore.ts';
 import { sumRallyTroops, type RallyDTO, type RallyParticipantDTO, type RallyParticipantOutcomeDTO } from './rallyEngine.ts';
-import { participantReturnAt, powerSharePct, settledAtBattle } from './rallyJoin.ts';
+import { onTimeParticipants, participantReturnAt, powerSharePct, settledAtBattle } from './rallyJoin.ts';
 
 const num = (n: number) => Math.round(n).toLocaleString('de-DE');
 export const LOOT_LABELS: [string, string][] = [
@@ -21,6 +22,10 @@ function noFightReason(rally: RallyDTO, outcome: RallyParticipantOutcomeDTO): st
   return paragraphs(rally.target.type === 'volcano' ? 'Der Kampf war schon vorbei, als eure Rallye ankam.' : 'Der Boss war bei eurer Ankunft schon besiegt.', HOME);
 }
 
+/** Begleiter beider Seiten; ein Boss hat keinen. */
+export const rallyCompanions = (rally: RallyDTO): FightCompanion[] =>
+  rally.battleResult?.companions ?? fightCompanions(onTimeParticipants(rally).map(({ playerId: uid, name, companion }) => ({ uid, name, companion })), []);
+
 export function rallyReturnMail(rally: RallyDTO, p: RallyParticipantDTO, outcome: RallyParticipantOutcomeDTO): MailEntry {
   const { target, battleResult: fight } = rally;
   const mail = (title: string, body: string, result: MailEntry['outcome'], stats?: MailReportStat[]): MailEntry => ({
@@ -36,7 +41,8 @@ export function rallyReturnMail(rally: RallyDTO, p: RallyParticipantDTO, outcome
     combatRole: 'attacker',
     coordinates: { x: target.x, y: target.y, label: target.targetName },
     outcome: result,
-    ...(stats ? { stats } : {}),
+    // Nur Berichte über einen Kampf haben einen Ausgang mit Zahlen
+    ...(stats ? { stats, ...(fight?.reinforced ? {} : mailCompanions(rallyCompanions(rally), p.playerId)) } : {}),
   });
   const reason = noFightReason(rally, outcome);
   if (reason || !fight) return mail(`Rallye gegen „${target.targetName}“: kein Kampf`, reason ?? HOME, 'info');

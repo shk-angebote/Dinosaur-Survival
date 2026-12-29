@@ -2,6 +2,7 @@
  * Kampfberichte zu einer umkämpften Sammelstelle, einer für den Angreifer und einer für den Besetzer. Beide zeigen dieselben
  * Zahlen aus dem Server-Buch; nichts wird geschätzt oder erfunden. Übersetzt wird beim Anzeigen (src/shared/mailI18n.ts).
  */
+import { companionReport } from '../shared/companionReport.ts';
 import type { CombatSideSummary, MailEntry } from '../shared/mailboxStore.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { WORLD_GRID_COLS, WORLD_GRID_ROWS } from '../shared/worldDinos.ts';
@@ -25,6 +26,7 @@ function sideSummary({ ledger, job }: NodeFightSide, who: FightParty): CombatSid
   for (const t of TROOP_TYPES) sent[t] += c.lost[t];
   const squadTotal = sent.slinger + sent.clubman + sent.dinorider;
   const injured = c.lost.slinger + c.lost.clubman + c.lost.dinorider;
+  const companion = companionReport(job.companion);
   return {
     name: who.name,
     allianceTag: who.tag ?? null,
@@ -39,6 +41,7 @@ function sideSummary({ ledger, job }: NodeFightSide, who: FightParty): CombatSid
     heroes: mailHeroes(ledger, job.heroIds),
     troops: mailTroops(ledger, sent),
     statBonuses: [],
+    ...(companion ? { companion } : {}),
   };
 }
 

@@ -20,6 +20,7 @@ import { SHIELD_WARNING, dropShieldForAttack, effectiveShieldUntil, shieldRemain
 import { pvpScoutDetail, pvpScoutAbortMail, pvpScoutMail } from './pvpScout.ts';
 import type { PvpBattle } from '../shared/pvpRanking.ts';
 import { playerPower } from '../shared/powerRules.ts';
+import { fightCompanions, mailCompanions } from '../shared/companionReport.ts';
 import { pvpAbortMail, pvpAttackerMail, pvpDefenderMail } from './pvpReports.ts';
 
 type Troops = { slinger: number; clubman: number; dinorider: number };
@@ -305,8 +306,12 @@ function arrive(ctx: PvpContext, a: PvpAttackDTO): boolean {
   if (result.won) def.shieldUntil = Math.max(def.shieldUntil ?? 0, at + PVP_DEFEAT_SHIELD_MS);
   ctx.putLedger(a.defenderUid, def);
 
-  ctx.mail(a.attackerUid, pvpAttackerMail(a, result));
-  ctx.mail(a.defenderUid, pvpDefenderMail(a, result));
+  const companions = fightCompanions(
+    [{ uid: a.attackerUid, name: a.attackerName, companion: a.force.companion }],
+    [{ uid: a.defenderUid, name: a.defenderName, companion: defence.companion }]
+  );
+  ctx.mail(a.attackerUid, { ...pvpAttackerMail(a, result), ...mailCompanions(companions, a.attackerUid) });
+  ctx.mail(a.defenderUid, { ...pvpDefenderMail(a, result), ...mailCompanions(companions, a.defenderUid) });
   return result.won;
 }
 

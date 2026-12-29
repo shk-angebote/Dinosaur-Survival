@@ -218,7 +218,14 @@ export interface CompanionsDTO {
   parcel?: Supply;
 }
 /** Begleiter eines laufenden Trupps. Der Bonus steht seit dem Losschicken fest. */
-export interface CompanionMarchDTO { id: CompanionId; skill: boolean; bonus: CompanionBonus }
+export interface CompanionMarchDTO { id: CompanionId; skill: boolean; bonus: CompanionBonus; /** Für den Kampfbericht. */ look?: CompanionLook }
+/** Wie der Begleiter beim Losschicken aussah. Wirkung hat das keine mehr, die steht schon in `bonus`. */
+export interface CompanionLook {
+  level: number;
+  stars: number;
+  skin: CompanionSkin;
+  gear: Partial<Record<CompanionSlot, { tier: GearTier; level: number }>>;
+}
 
 const int = (v: unknown, min: number, max: number, fallback = min): number => {
   const n = Math.floor(Number(v));
@@ -261,10 +268,22 @@ export function sanitizeCompanions(raw: unknown): CompanionsDTO {
 }
 
 /** Begleiter eines Trupps aus einem gespeicherten Stand; kaputte Einträge fallen weg. */
+export function cleanCompanionLook(raw: unknown): CompanionLook {
+  const r = obj(raw);
+  const gear: CompanionLook['gear'] = {};
+  for (const slot of COMPANION_SLOTS) {
+    const g = obj(obj(r.gear)[slot]);
+    if (!(Number(g.tier) >= 1)) continue;
+    const tier = int(g.tier, 1, 5) as GearTier;
+    gear[slot] = { tier, level: int(g.level, 0, GEAR_LEVEL_CAP[tier]) };
+  }
+  return { level: int(r.level, 1, COMPANION_MAX_LEVEL), stars: int(r.stars, 0, COMPANION_MAX_STARS), skin: isCompanionSkin(r.skin) ? r.skin : 'natural', gear };
+}
+
 export function cleanCompanionMarch(raw: unknown): CompanionMarchDTO | undefined {
   const r = obj(raw);
   if (!isCompanionId(r.id)) return undefined;
-  return { id: r.id, skill: r.skill === true, bonus: capBonus(obj(r.bonus) as CompanionBonus) };
+  return { id: r.id, skill: r.skill === true, bonus: capBonus(obj(r.bonus) as CompanionBonus), ...(r.look ? { look: cleanCompanionLook(r.look) } : {}) };
 }
 
 // ---------------------------------------------------------------- Wirkung
@@ -318,7 +337,7 @@ export function activeCompanion(c: CompanionsDTO | undefined, nowMs: number): Co
   if (!c?.active) return undefined;
   const pet = c.pets[c.active];
   const skill = skillActiveUntil(pet) > nowMs;
-  return { id: c.active, skill, bonus: companionBonus(c.active, pet, skill) };
+  return { id: c.active, skill, bonus: companionBonus(c.active, pet, skill), look: cleanCompanionLook(pet) };
 }
 
 /** So viel der Letalität zählt als Angriff, wo sie keine Verluste verursacht: gegen Dinos und bei Vulkan, Dinonest und Dino-Höhle. */

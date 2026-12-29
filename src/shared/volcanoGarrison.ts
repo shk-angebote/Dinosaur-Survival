@@ -2,6 +2,8 @@
  * Besatzung des Vulkans je Spieler (docs/vulkan.md): Jeder behält seine Truppen und Helden.
  * Vom Eroberer zählen alle PvP-Fähigkeiten; von den 4 Mitstreitern mit den stärksten Startheldern je eine.
  */
+import type { CompanionMarchDTO } from './companionRules.ts';
+
 export const JOINER_SKILL_SLOTS = 4;
 
 type Troops = { slinger: number; clubman: number; dinorider: number };
@@ -22,6 +24,8 @@ export interface VolcanoContribution {
   leadSkillPct: number;
   leadHeroPower: number;
   vipPct: number;
+  /** Begleiter dieses Trupps, für den Kampfbericht; seine Wirkung steckt schon in `vipPct`. */
+  companion?: CompanionMarchDTO;
 }
 
 /** Mitstreiter, deren Startheld-Fähigkeit mitzählt. */
@@ -63,6 +67,9 @@ export function mergeContribution(list: readonly VolcanoContribution[], add: Vol
     leadHeroPower: lead.leadHeroPower,
     vipPct: add.vipPct,
   };
+  // Wie der Zuschlag gilt auch der Begleiter des neueren Trupps
+  if (add.companion) merged.companion = add.companion;
+  else delete merged.companion;
   return list.map((c) => (c === old ? merged : c));
 }
 

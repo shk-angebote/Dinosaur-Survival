@@ -75,3 +75,22 @@
 .companion-text small { font-size: 11px; line-height: 1.3; color: #c9bfb2; }
 .companion-text .companion-live { color: #fbbf24; }
 .companion-change { flex: none; font-size: 11px; font-weight: 700; color: #fbbf24; }
+
+/* Begleiter im Kampfbericht (companionReportHtml, FightCompanions.tsx) */
+.companion-card { width: 100%; }
+.companion-report { padding: 6px 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; border-radius: 10px; background: #2a1d14; color: #fde9c8; text-align: left; }
+.companion-report .companion-text { flex: 1 1 96px; }
+.companion-stars { color: #fbbf24; }
+.companion-stars i { color: rgba(255, 255, 255, 0.18); font-style: normal; }
+.companion-gears { flex: none; display: flex; gap: 4px; }
+.companion-gear { position: relative; width: 30px; height: 34px; padding-top: 3px; display: grid; justify-items: center; align-content: start; border-radius: 7px; border: 2px solid; background: #1c130d; color: #d9a066; }
+.companion-gear.is-empty { border: 2px dashed rgba(217, 160, 102, 0.3); opacity: 0.55; }
+.companion-gear svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.companion-gear i { font-size: 9.5px; line-height: 1; font-style: normal; font-weight: 700; color: #fde9c8; }
+.fight-companions { overflow: hidden; border-radius: 12px; border: 1px solid rgba(120, 113, 108, 0.5); background: #1a130e; }
+.fight-companions h4 { margin: 0; padding: 8px 12px; background: #2c1f16; color: #fde9c8; font-size: 13px; font-weight: 800; text-align: center; }
+.fight-companions > div { padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.fight-companions > div + div { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.fight-companions h5 { margin: 0; font-size: 11px; font-weight: 700; color: #fca5a5; }
+.fight-companions .is-defender h5 { color: #7dd3fc; }
+.fight-companion-owner { display: block; margin-bottom: 3px; font-size: 12px; font-weight: 700; color: #e7e0d6; overflow-wrap: anywhere; }

@@ -99,3 +99,13 @@ test('Alle Rallye-Fenster stehen in jeder Sprache', () => {
   left.delete('vs.');
   assert.deepEqual([...left], []);
 });
+
+test('Kampfbericht: jeder Teilnehmer mit seinem Begleiter, darunter die der Verteidiger', () => {
+  const gear = { collar: { tier: 2, level: 3 } };
+  const r = rally(NEST, { companions: [{ side: 'defender', uid: 'x', name: 'Gegner', id: 'bear', skill: false, level: 7, stars: 1, skin: 'natural', gear: {} }] });
+  const plain = html(report(r));
+  assert.match(plain, /Gegner[\s\S]*Bär/);
+  assert.doesNotMatch(plain, /Wolf/);
+  (r.participants[0] as any).companion = { id: 'wolf', skill: false, bonus: {}, look: { level: 5, stars: 2, skin: 'natural', gear } };
+  assert.match(html(report(r)), /Wolf[\s\S]*Halsband: Blau \+3[\s\S]*Bär/);
+});

@@ -8,6 +8,7 @@ import {
 import type { ResourceKey } from '../shared/apiTypes';
 import { getHeroDisplayMeta, getTroopDisplayMeta, useI18n } from '../shared/i18n';
 import { tm } from '../shared/mailI18n';
+import { FightCompanions } from './FightCompanions';
 
 export interface MailboxCombatReportViewProps {
   mail: MailEntry;
@@ -337,6 +338,13 @@ export const MailboxCombatReportView: React.FC<MailboxCombatReportViewProps> = (
           </div>
         </div>
       </div>
+
+      <FightCompanions
+        list={(['attacker', 'defender'] as const).flatMap((side) => {
+          const { companion, name } = detail[side];
+          return companion ? [{ ...companion, side, name }] : [];
+        })}
+      />
 
       {/* Block 3: Truppenkraft Vergleich (Balken + Einheitenkarten) */}
       <div className="overflow-hidden rounded-xl border border-stone-700/80 bg-[#1a130e]">
