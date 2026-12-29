@@ -1,0 +1,13 @@
+{
+  "version": "0.15.0",
+  "kind": "patch",
+  "date": "2026-12-29",
+  "title": "Weltboss und PvP-Rangliste",
+  "points": [
+    "Neu: Der Weltboss. Jedes Wochenende (Samstag 13 Uhr bis Sonntag 21 Uhr deutscher Winterzeit) kämpfen alle gemeinsam gegen einen T-Rex. Du findest ihn auf der Weltkarte und im Eventkalender.",
+    "Mitmachen kann jeder ab Signalfeuer Stufe 6, auch ohne Allianz. Du hast 3 Angriffe je Wochenende, dein bester freier Trupp zieht los.",
+    "Beim Weltboss fällt niemand: Ein kleiner Teil des Trupps kommt verwundet ins Krankenzelt.",
+    "Belohnungen kommen nach dem Ende per Post: für deinen Schaden, für die Platzierung, für die drei besten Allianzen und als Bonus, wenn der Boss fällt.",
+    "Neu: PvP-Rangliste. Gewonnene Kämpfe um Siedlungen bringen Punkte, die Liste beginnt jeden Monat neu. Sehr viel schwächere Gegner zählen nicht."
+  ]
+}

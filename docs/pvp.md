@@ -99,3 +99,16 @@ Etappen: 1 Regeln (fertig) · 2 Server (fertig) · 3 Oberfläche (fertig) · 4 Z
 ## Verluste des Verteidigers (Stand 19.12.2026)
 
 Gefunden im Zweispieler-Test: Selbst ein Angriff mit einem einzelnen Soldaten verwundete den Verteidiger (Mindestverlust von 6 %). Jetzt wird die Verlustquote des Verteidigers mit `min(1, Angreifer-Kraft / Verteidiger-Kraft)` multipliziert (`resolvePvp` in `pvpCombat.ts`). Gleich starke oder stärkere Angreifer wirken wie vorher; Vulkan-Kämpfe sind nicht betroffen.
+
+## PvP-Rangliste
+
+Monatsrangliste (Weltzeit) für Kämpfe um Siedlungen. Regeln und Zahlen: `src/shared/pvpRanking.ts`.
+
+- Gewonnener Angriff: 100 Punkte mal Stärkeverhältnis (Gegner / eigene Kampfkraft), höchstens 200.
+- Gewonnene Verteidigung: 60 Punkte mal Verhältnis, höchstens 120.
+- Gegner unter halber Kampfkraft: 0 Punkte.
+- Dasselbe Paar zählt höchstens einmal in 24 Stunden (in beide Richtungen), im Monat mit 100 %, 50 %, 25 %, danach nichts.
+- Höchstens 10 gewertete Siege je Spieler und Tag. Der eigene zweite Charakter zählt nie.
+- Angriff zählt nur, wenn mindestens 25 % der Soldaten des Verteidigers zu Hause waren; Verteidigung nur gegen
+  einen Angriff mit mindestens der halben Verteidigungsstärke.
+- Keine Belohnung. Die drei Besten des Vormonats bleiben sichtbar.
