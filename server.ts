@@ -194,6 +194,7 @@ import { caveEventTexts } from './src/server/caveReports.ts';
 import { caveAccess, openCaves } from './src/server/economyCaves.ts';
 import { PVP_MIN_BONFIRE } from './src/shared/pvpRules.ts';
 import { dropShieldForAttack, effectiveShieldUntil } from './src/shared/shieldRules.ts';
+import { recordPvpBattle, scoresOfSeason } from './src/shared/pvpRanking.ts';
 import { pvpOverview, pvpReservation, startPvpAttack, startPvpScout, tickPvp, type PvpContext } from './src/server/pvpAttacks.ts';
 import { removeDestroyedStructure } from './src/shared/structureSiege.ts';
 import { startStructureAttack, structureArrives, type StructureContext } from './src/server/structureAttacks.ts';
@@ -2497,8 +2498,14 @@ async function startServer() {
     const alliances = Array.from(worldStore.alliances.values())
       .filter((a) => normalizeAllianceServerId(a.serverId) === serverId)
       .map((a) => ({ id: a.allianceId, name: a.name, tag: a.tag, emblemSymbol: a.emblemSymbol, emblemColor: a.emblemColor, memberUids: a.members.map((m) => m.uid) }));
-    const lists = buildRankings({ players, alliances, viewerUid: identity.uid });
-    res.json({ ok: true, serverTimeMs: Date.now(), lists, avatars: rankingAvatars(lists, players) });
+    const pvp = scoresOfSeason(worldStore.pvpScores, Date.now());
+    const lists = buildRankings({ players, alliances, viewerUid: identity.uid, pvpScores: pvp.scores });
+    const names = new Map(players.map((p) => [p.uid, p.name]));
+    const pvpPrevious = pvp.previous && {
+      season: pvp.previous.season,
+      top: pvp.previous.top.map((e) => ({ name: names.get(e.uid) ?? '—', points: e.points })),
+    };
+    res.json({ ok: true, serverTimeMs: Date.now(), lists, avatars: rankingAvatars(lists, players), pvpPrevious });
   });
 
   // Eigenes Profilbild für andere sichtbar machen. null entfernt es; die Kennung kommt nur aus dem Token.
@@ -5025,6 +5032,9 @@ async function startServer() {
       serverMarchSec(worldStore.getEconomyLedger(uid), villageTile(uid), villagePoint(tile), volcanoSpeedPct(worldStore.volcanoState, uid, allianceIdOf(uid) ?? null)),
     mail: (uid, mail) => void mailboxes.deliver(uid, mail),
     rand: Math.random,
+    battle: (b) => {
+      worldStore.pvpScores = recordPvpBattle(worldStore.pvpScores, b);
+    },
   };
   /** Trupp auf der Karte: hin zum Ziel oder zurück nach Hause, für alle sichtbar. */
   const publishPvpMarch = (attack: PvpAttackDTO, back: boolean) => {
