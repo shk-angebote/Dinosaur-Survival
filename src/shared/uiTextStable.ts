@@ -69,6 +69,11 @@ ab {num} Sternen|from {num} stars|{num} yıldızdan itibaren|dès {num} étoiles
 Vorläufiges Aussehen|Provisional look|Geçici görünüm|Apparence provisoire|Wygląd tymczasowy|Voorlopig uiterlijk|임시 외형|临时外观
 Diesen Begleiter hast du noch nicht. Rekrutiere ihn, oder schalte ihn mit Fragmenten frei.|You do not have this companion yet. Recruit it, or unlock it with fragments.|Bu yoldaş henüz sende yok. Topla ya da parçalarla kilidini aç.|Tu n’as pas encore ce compagnon. Recrute-le ou débloque-le avec des fragments.|Nie masz jeszcze tego towarzysza. Zrekrutuj go lub odblokuj fragmentami.|Je hebt deze metgezel nog niet. Werf hem of ontgrendel hem met fragmenten.|아직 없는 동료입니다. 모집하거나 조각으로 해제하세요.|你还没有这只伙伴。可招募，或用碎片解锁。
 Fragmente|Fragments|Parçalar|Fragments|Fragmenty|Fragmenten|조각|碎片
+Schein|Ticket|Bilet|Ticket|Bilet|Ticket|모집권|招募券
+Futter|Feed|Yem|Nourriture|Karma|Voer|먹이|饲料
+Fragment|Fragment|Parça|Fragment|Fragment|Fragment|조각|碎片
+Schliffstein|Stone|Taş|Pierre|Kamień|Steen|석재|磨石
+Essenz|Essence|Öz|Essence|Esencja|Essentie|정수|精华
 Freischalten|Unlock|Kilidi aç|Débloquer|Odblokuj|Ontgrendelen|해제|解锁
 Neuer Begleiter!|New companion!|Yeni yoldaş!|Nouveau compagnon !|Nowy towarzysz!|Nieuwe metgezel!|새로운 동료!|新伙伴！
 Wirkung|Effect|Etki|Effet|Działanie|Effect|효과|效果

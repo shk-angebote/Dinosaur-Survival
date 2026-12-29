@@ -37,6 +37,10 @@ export const SKILL_NAMES: Readonly<Record<CompanionId, string>> = {
 export const STAT_NAMES: Readonly<Record<CompanionStat, string>> = {
   attack: 'Angriff', lethality: 'Letalität', defense: 'Verteidigung', health: 'Gesundheit', capacity: 'Marschgröße', march: 'Marschtempo', gather: 'Sammeltempo', loot: 'Jagdbeute'
 };
+/** Kurzname auf der kleinen Kachel im Rucksack. */
+export const COMPANION_ITEM_SHORT: Readonly<Record<CompanionItem, string>> = {
+  companionTicket: 'Schein', companionFood: 'Futter', companionKit: 'Training', companionFragment: 'Fragment', companionLeather: 'Leder', companionStone: 'Schliffstein', companionEssence: 'Essenz'
+};
 /** Wofür die Gegenstände da sind und woher sie kommen. */
 export const COMPANION_ITEM_DESC: Readonly<Record<CompanionItem, string>> = {
   companionTicket: 'Damit rekrutierst du im Stall einen zufälligen Begleiter. Fundort: Tagesration, Wochenziele, Dodo-Jagd und Weltboss.',

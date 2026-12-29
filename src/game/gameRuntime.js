@@ -260,7 +260,7 @@ import heroKragImg from '../assets/images/hero_krag_portrait_1795960814573.jpg';
 import { currentMission } from '../shared/missionRules';
 import { huntWarningHtml } from './huntWarning';
 import { COMPANION_ITEM_NAMES, FIRE_CHUNK_SUPPLY, companionAttackPct, companionLossFactor, withCompanionCapacity, withCompanionSpeed } from '../shared/companionRules';
-import { COMPANION_ITEM_DESC, COMPANION_NAMES, COMPANIONS_EVENT, OPEN_STABLE_EVENT, companionFields, companionRowHtml, companionSent, companionsChanged, companionView, connectCompanions, currentBonus, stableSupplyList } from './companionStore';
+import { COMPANION_ITEM_DESC, COMPANION_ITEM_SHORT, COMPANION_NAMES, COMPANIONS_EVENT, OPEN_STABLE_EVENT, companionFields, companionRowHtml, companionSent, companionsChanged, companionView, connectCompanions, currentBonus, stableSupplyList } from './companionStore';
 
 // Extrahierte Spiel-Engine aus dem ursprünglichen Monolithen — sauber eingebunden in die React/TypeScript-Struktur.
 let runtimeInitialized = false;
@@ -772,8 +772,10 @@ export function initGameRuntime(hooks = {}) {
             id,
             name,
             category: 'other',
-            accent: '#d9a066',
+            accent: '#fff0d6',
+            shortLabel: COMPANION_ITEM_SHORT[id],
             desc: COMPANION_ITEM_DESC[id],
+            tileTone: { companionTicket: 'gold', companionFragment: 'purple', companionEssence: 'purple', companionKit: 'blue' }[id] || 'green',
             actionType: 'goto_stable'
           })),
           {
@@ -14361,7 +14363,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 it.id === 'goldenBones' ||
                 it.id === 'heroXp' ||
                 it.id === 'gearChest' ||
-                it.id === 'nameToken'
+                it.id === 'nameToken' ||
+                (it.actionType === 'goto_stable' && ((state.buildings.stable?.level || 0) >= 1 || (inv[it.id] || 0) > 0))
             };
             const matcher = tabCategoryMap[invFilter] || (() => true);
             const items = INVENTORY_ITEMS.filter(matcher);
