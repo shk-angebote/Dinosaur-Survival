@@ -3,6 +3,7 @@
  * Reine Regeln und alle Zahlen (Vorschlag des Economy Designers, 29.12.2026). Server und Browser benutzen dieselben.
  */
 import { accountUidOf } from './characterRules.ts';
+import { speedupInTurn } from './playDrops.ts';
 
 export const WORLD_BOSS = {
   speciesId: 'tyrannosaurus',
@@ -42,6 +43,10 @@ export const WORLD_BOSS = {
     { upTo: 10, sapphires: 20, goldenBones: 1, speedups: 1 },
     { upTo: 50, sapphires: 10, goldenBones: 0, speedups: 1 },
   ],
+  /** Heldensplitter: je so viele Schadensstufen einer (höchstens Stufe 10). */
+  shards: { rare: 1, epic: 3, legendary: 5 },
+  /** Bis zu diesem Platz gibt es zusätzlich einen 24-Stunden-Beschleuniger. */
+  longSpeedupUpTo: 3,
   /** Unter so vielen Teilnehmern werden die Platzbelohnungen halbiert (aufgerundet). */
   halfPlacesBelow: 5,
   alliance: { fighters: 10, minFighters: 2, places: [{ sapphires: 30, goldenBones: 1 }, { sapphires: 20, goldenBones: 0 }, { sapphires: 10, goldenBones: 0 }] },
@@ -177,6 +182,20 @@ export function productionReward(
     return Math.min(WORLD_BOSS.maxResourceReward, Math.max(minEach, Math.round((h * minutes) / 60)));
   };
   return { meat: one(hourly.meat), wood: one(hourly.wood), stone: one(hourly.stone), fur: one(hourly.fur) };
+}
+
+/** Gegenstände eines Teilnehmers: Heldensplitter nach Schadensstufe, für die ersten drei Plätze ein 24-Stunden-Beschleuniger (Sorte wechselt je Woche). */
+export function worldBossItems(r: Pick<WorldBossReward, 'tier' | 'place' | 'goldenBones' | 'speedups'>, startsAt: number): Record<string, number> {
+  const { shards, longSpeedupUpTo } = WORLD_BOSS;
+  const all: Record<string, number> = {
+    goldenBones: r.goldenBones,
+    hero_shard_rare: Math.floor(r.tier / shards.rare),
+    hero_shard_epic: Math.floor(r.tier / shards.epic),
+    hero_shard_legendary: Math.floor(r.tier / shards.legendary),
+    speedup_general_1h: r.speedups,
+    ...(r.place > 0 && r.place <= longSpeedupUpTo ? { [speedupInTurn(Math.floor(startsAt / (7 * 86_400_000)), '24h')]: 1 } : {}),
+  };
+  return Object.fromEntries(Object.entries(all).filter(([, n]) => n > 0));
 }
 
 export interface WorldBossReward {

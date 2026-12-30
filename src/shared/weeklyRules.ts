@@ -4,6 +4,8 @@
  * Alle Zahlen stehen hier und lassen sich an einer Stelle anpassen.
  */
 
+import { speedupInTurn } from './playDrops.ts';
+
 export interface WeeklyGoalRule {
   id: 'hunts' | 'gathers' | 'builds' | 'troops' | 'expeditions' | 'rallies';
   /** Deutscher Anzeigetext (wird im Browser übersetzt). */
@@ -44,13 +46,16 @@ export interface WeeklyTierRule {
   minEach: number;
   sapphires: number;
   goldenBones: number;
+  items: Record<string, number>;
+  /** Dazu ein 8-Stunden-Beschleuniger, dessen Sorte jede Woche wechselt. */
+  weeklySpeedup?: boolean;
 }
 
 /** Belohnungsstufen (Zahlen nach Prüfung durch den Wirtschafts-Designer, 21.12.2026). */
 export const WEEKLY_TIERS: WeeklyTierRule[] = [
-  { points: 2, minutes: 30, minEach: 1500, sapphires: 0, goldenBones: 0 },
-  { points: 4, minutes: 60, minEach: 3000, sapphires: 20, goldenBones: 0 },
-  { points: 6, minutes: 120, minEach: 5000, sapphires: 40, goldenBones: 2 },
+  { points: 2, minutes: 30, minEach: 1500, sapphires: 0, goldenBones: 0, items: { vipToken100: 1, march_boost_25: 1 } },
+  { points: 4, minutes: 60, minEach: 3000, sapphires: 20, goldenBones: 0, items: { teleportItem: 1 }, weeklySpeedup: true },
+  { points: 6, minutes: 120, minEach: 5000, sapphires: 40, goldenBones: 2, items: { vipToken500: 1, march_boost_50: 1 } },
 ];
 
 /** Obergrenze je Rohstoff, falls die Produktion ungewöhnlich hoch ist. */
@@ -63,7 +68,7 @@ export interface WeeklyReward {
 }
 
 /** Belohnung einer Stufe, berechnet aus der Stundenproduktion. Ungültige Stufe: null. */
-export function weeklyReward(tierIndex: number, hourly: WeeklyResources): WeeklyReward | null {
+export function weeklyReward(tierIndex: number, hourly: WeeklyResources, week: number): WeeklyReward | null {
   if (!Number.isInteger(tierIndex) || tierIndex < 0 || tierIndex >= WEEKLY_TIERS.length) return null;
   const tier = WEEKLY_TIERS[tierIndex];
   const one = (perHour: number): number => {
@@ -73,7 +78,11 @@ export function weeklyReward(tierIndex: number, hourly: WeeklyResources): Weekly
   return {
     resources: { meat: one(hourly.meat), wood: one(hourly.wood), stone: one(hourly.stone), fur: one(hourly.fur) },
     sapphires: tier.sapphires,
-    items: tier.goldenBones > 0 ? { goldenBones: tier.goldenBones } : {},
+    items: {
+      ...(tier.goldenBones > 0 ? { goldenBones: tier.goldenBones } : {}),
+      ...tier.items,
+      ...(tier.weeklySpeedup ? { [speedupInTurn(week, '8h')]: 1 } : {}),
+    },
   };
 }
 
@@ -154,7 +163,7 @@ export function weeklyView(state: WeeklyState | undefined, nowMs: number, hourly
     points: t.points,
     unlocked: points >= t.points,
     claimed: claimed.includes(index),
-    reward: weeklyReward(index, hourly)!,
+    reward: weeklyReward(index, hourly, week)!,
   }));
   return { week, endsAt: weekEndsAt(week), goals, tiers, points };
 }

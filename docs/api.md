@@ -715,3 +715,16 @@ Die Spezialfähigkeit wirkt nach `companion_skill` eine Stunde und ist 8 Stunden
 ## Meldungen vom Gerät (`POST /api/v1/client/report`)
 
 Nur mit Anmeldung, höchstens 10 je Minute. Körper: `kind` (`crash` = die Seite ist abgestürzt, `lost` = der Server war länger als 30 Sekunden weg), `trail` (bis zu 40 letzte Schritte: angetippte Knöpfe ohne Beschriftung, Sichtbarkeit, Fehler), `note`, `durationMs`. Der Server kürzt alles und schreibt eine Zeile je Meldung in `data/client-reports.log` (ab 1 MB nach `.1` verschoben).
+
+## Zufallsfunde und Quellen aller Gegenstände (seit 0.22.0)
+
+Jeder Gegenstand aus `GIFT_ITEMS` muss ohne Shop erreichbar sein, `tests/playDrops.test.ts` prüft das. Ein neuer Gegenstand
+ohne Quelle lässt den Test scheitern.
+
+- **Jagd, Sammeln, Expeditionen:** Chancen und Tageslimit stehen in `PLAY_DROPS` (`src/shared/playDrops.ts`), gewürfelt wird auf
+  dem Server: bei der Jagd beim Losschicken (nur mit Sieg), beim Sammeln bei der Ankunft (anteilig zur geholten Menge), bei
+  Expeditionen beim Abholen. Der Zähler `playDrops` im Buch gilt je Tag (UTC) über alle drei Quellen zusammen.
+- **Erkundung:** feste Beute beim ersten Sieg jeder 5., 10. und 50. Stufe (`getExplorationStage`), nicht rückwirkend.
+- **Wochenziele:** `items` und `weeklySpeedup` in `WEEKLY_TIERS`. **Weltboss:** `worldBossItems`, Zahlen in `WORLD_BOSS`.
+- **Namens-Token:** einmalig ab Signalfeuer 5 (`NAME_TOKEN_GIFT`), beim Abgleich als Geschenk mit Brief. Der gemerkte Code in
+  `giftCodes` verhindert ein zweites Mal.

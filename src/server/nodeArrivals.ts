@@ -14,6 +14,7 @@ import { dropShieldForAttack } from '../shared/shieldRules.ts';
 import type { EconomyLedgerDTO, GatherJobDTO } from '../shared/apiTypes.ts';
 import { boostSupply, COMPANION_ITEMS, companionLethality, companionLossFactor, gatherSupply } from '../shared/companionRules.ts';
 import { addItems, stableSupply } from './economyCompanions.ts';
+import { addPlayDrop, gatherDrop } from '../shared/playDrops.ts';
 import { TROOP_TYPES } from '../shared/troopRules.ts';
 import { getVipRule } from '../shared/vipRules.ts';
 import { gatherCarryCapacity, gatherDurationSec, gatherSpeedMult, gatherYieldBonus } from '../shared/gatherRules.ts';
@@ -56,6 +57,7 @@ function occupy(node: WorldNodeDTO, nodes: NodeWorld, ledger: EconomyLedgerDTO, 
   const yieldMult = 1 + gatherYieldBonus(job, job.heroIds, job.troops, ledger.heroes, ledger.troops?.tiers) + (job.companion?.bonus.gather ?? 0) / 100;
   if (yieldMult > 1) job.yieldMult = yieldMult;
   job.amount = Math.round(taken.taken * yieldMult);
+  addPlayDrop(ledger, job.items, gatherDrop(node.level, taken.taken / node.capacity), atMs, rand);
   addItems(job.items, stableSupply(ledger, boostSupply(gatherSupply(node.level, taken.taken / node.capacity), job.companion?.bonus.gather, rand) as Record<string, number>));
   job.gatherEndsAt = gatherEndsAt;
   job.returnAt = gatherEndsAt + homeMs(ledger, job);

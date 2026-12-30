@@ -21,7 +21,7 @@ const FIELDS: Record<keyof EconomyLedgerDTO, 'bleibt' | 'wird verbucht' | 'setzt
   atMs: 'bleibt', resources: 'bleibt', ember: 'bleibt', morale: 'bleibt', pop: 'bleibt', buildings: 'bleibt', inputs: 'bleibt',
   usage: 'bleibt', seenClaimIds: 'bleibt', build: 'bleibt', sapphires: 'bleibt', inventory: 'bleibt', shieldUntil: 'bleibt', shieldLockUntil: 'bleibt', page: 'bleibt',
   vip: 'bleibt', daily: 'bleibt', research: 'bleibt', troops: 'bleibt', giftCodes: 'bleibt', shopPurchases: 'bleibt', expeditions: 'bleibt',
-  exploration: 'bleibt', ashDaily: 'bleibt', weekly: 'bleibt', heroCave: 'bleibt', world: 'bleibt', heroes: 'bleibt', gear: 'bleibt', companions: 'bleibt',
+  exploration: 'bleibt', ashDaily: 'bleibt', playDrops: 'bleibt', weekly: 'bleibt', heroCave: 'bleibt', world: 'bleibt', heroes: 'bleibt', gear: 'bleibt', companions: 'bleibt',
   pendingGifts: 'wird verbucht', pendingCredits: 'wird verbucht', pendingDebits: 'wird verbucht',
   fireLordSkin: 'setzt der Server beim Zugriff',
 };
@@ -29,7 +29,7 @@ const FIELDS: Record<keyof EconomyLedgerDTO, 'bleibt' | 'wird verbucht' | 'setzt
 const blob = () => ({
   resources: { meat: 1000, wood: 1000, stone: 1000, fur: 1000 }, ember: 80, morale: 100,
   pop: { total: 20, growthProgress: 0, injured: 0, injuryHealsAt: 0 },
-  buildings: { bonfire: { level: 5, workers: 0 } },
+  buildings: { bonfire: { level: 4, workers: 0 } },
   economyInputs: structuredClone(NEUTRAL_INPUTS), sapphires: 10, inventory: { bones: 1 }, vipPoints: 0,
   troopTiers: { slinger: { 1: 10 }, clubman: {}, dinorider: {} }, research: { completed: [], active: null }, completedTechs: [],
   heroes: { zara: { ...createInitialHeroState(), unlocked: true } }, equipmentBag: [], activeExpeditions: [],
@@ -46,7 +46,7 @@ function fullLedger(): EconomyLedgerDTO {
     daily: r.ledger.daily ?? { lastClaimDay: '2027-01-09', streak: 1, total: 1 },
     heroCave: r.ledger.heroCave ?? { freeAt: T0 },
     shieldUntil: T0 + 5_000_000, shieldLockUntil: T0 + 4_000_000, page: 'seite-im-test',
-    giftCodes: ['ALT1'], shopPurchases: { starter: 1 }, ashDaily: { day: Math.floor(T0 / 86_400_000), count: 15 },
+    giftCodes: ['ALT1'], shopPurchases: { starter: 1 }, ashDaily: { day: Math.floor(T0 / 86_400_000), count: 15 }, playDrops: { day: Math.floor(T0 / 86_400_000), speedups: 3, teleports: 1 },
     companions: sanitizeCompanions({ pity: 7, pets: { wolf: { unlocked: true, level: 4 } } }),
     weekly: { week: 1, counts: { hunt: 3 }, claimed: [0] },
   };
@@ -60,7 +60,7 @@ test('Kein Feld geht beim Abgleich verloren', () => {
     const r: any = reconcileEconomy(structuredClone(before), blob(), [], UID, T0 + 5000, { authoritative, claimsClosed: true });
     assert.ok(r.ok);
     for (const key of kept) assert.notEqual(r.ledger[key], undefined, `${key} ist nach dem Abgleich weg (authoritative: ${authoritative})`);
-    for (const key of ['ashDaily', 'giftCodes', 'shopPurchases', 'weekly', 'shieldUntil', 'shieldLockUntil'] as const) assert.deepEqual(r.ledger[key], before[key], key);
+    for (const key of ['ashDaily', 'playDrops', 'giftCodes', 'shopPurchases', 'weekly', 'shieldUntil', 'shieldLockUntil'] as const) assert.deepEqual(r.ledger[key], before[key], key);
   }
 });
 

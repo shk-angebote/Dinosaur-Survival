@@ -31,7 +31,7 @@ function play() {
     WORLD_GRID_COLS: 1200, WORLD_GRID_ROWS: 1200, MAX_LEVEL: 30, DINO_HUNT_STAMINA_COST: 25, HUNT_SAFE_RATIO, HUNT_HOPELESS_RATIO, huntDraft: { heroIds: [], troops: {} },
     initHuntDraft: nothing, renderSheet: () => game.renderWorldDinoSheet('dino_1'), cleanHuntDraft: nothing, huntPickerHtml: () => 'Truppauswahl', soldierCount: () => 100,
     computeHuntSquadPower: () => ({ total: 9_999_999 }), getWorldMarchTravelSec: () => 60, getMaxWorldMarches: () => 3, tickStaminaRegen: nothing, huntWarningHtml: () => '',
-    getVipBonuses: () => ({}), fmtNum: String, fmtClock: String, fmtDuration: String,
+    getVipBonuses: () => ({}), dropHintLine: () => '', huntDrop: nothing, fmtNum: String, fmtClock: String, fmtDuration: String,
   };
   const game: any = new Function(...Object.keys(env), CODE)(...Object.values(env));
   return {

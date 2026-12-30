@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { tm } from '../shared/mailI18n';
 import type { WeeklyView } from '../shared/weeklyRules';
 import { WEEKLY_SUPPLY } from '../shared/companionRules';
+import { getInventoryItemDisplay } from '../shared/i18n';
+import { lootList } from '../game/lootList';
 import { stableSupplyList } from '../game/companionStore';
 
 interface WeeklyGoalsListProps {
@@ -61,7 +63,7 @@ export const WeeklyGoalsList: React.FC<WeeklyGoalsListProps> = ({ weekly, onClai
               `${r.resources.stone.toLocaleString('de-DE')} ${tm('Stein')}`,
               `${r.resources.fur.toLocaleString('de-DE')} ${tm('Fell')}`,
               ...(r.sapphires ? [`${r.sapphires.toLocaleString('de-DE')} ${tm('Saphire')}`] : []),
-              ...(r.items.goldenBones ? [`${r.items.goldenBones} ${tm('Goldene Knochen')}`] : []),
+              ...lootList(r.items, (id) => getInventoryItemDisplay({ id }).name),
               ...stableSupplyList(WEEKLY_SUPPLY[t.index] ?? {}),
             ];
             return (

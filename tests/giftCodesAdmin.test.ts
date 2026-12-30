@@ -27,7 +27,7 @@ function blob(over: Record<string, unknown> = {}) {
     ember: 80,
     morale: 100,
     pop: { total: 5, growthProgress: 0, injured: 0, injuryHealsAt: 0 },
-    buildings: { bonfire: { level: 5, workers: 0 }, hut: { level: 2, workers: 0 } },
+    buildings: { bonfire: { level: 4, workers: 0 }, hut: { level: 2, workers: 0 } },
     economyInputs: structuredClone(NEUTRAL_INPUTS),
     sapphires: 10,
     inventory: { bones: 1 },

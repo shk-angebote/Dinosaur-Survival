@@ -6,6 +6,7 @@
  * (kein Zufall), damit Server und Client exakt dasselbe berechnen.
  */
 
+import { speedupInTurn, TELEPORT_ITEM } from './playDrops.ts';
 import { ASH_ITEM, idleAshPerHour } from './volcanicAsh.ts';
 import type { HeroRole, ResourceKey } from './apiTypes.ts';
 import { DINO_SPECIES_CONFIG } from './gameConfig.ts';
@@ -128,6 +129,13 @@ export function getExplorationStage(stageInput: number): ExplorationStageInfo {
   if (isBoss) {
     items.goldenBones = 1 + Math.floor(stage / 50);
     items.amethystSmall = 2 + Math.floor(stage / 20);
+    items[speedupInTurn(area - 1, '8h')] = 1;
+  } else if (stage % 5 === 0) {
+    items[speedupInTurn(area - 1, '1h')] = 1;
+  }
+  if (stage % 50 === 0) {
+    items[speedupInTurn(stage / 50 - 1, '24h')] = 1;
+    items[TELEPORT_ITEM] = 1;
   }
 
   return {

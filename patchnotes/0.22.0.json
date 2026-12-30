@@ -1,0 +1,14 @@
+{
+  "version": "0.22.0",
+  "kind": "patch",
+  "date": "2026-12-30",
+  "title": "Alle Gegenstände lassen sich erspielen",
+  "points": [
+    "Beim Jagen, Sammeln und auf Expeditionen findest du jetzt manchmal Beschleuniger aller Sorten (1, 8 und 24 Stunden) und Siedlungs-Teleports. Höchstens 3 Beschleuniger und 1 Teleport pro Tag.",
+    "Die Chancen stehen bei jeder Expedition, an der Sammelstelle, beim Dino und im Bestiarium. Längere Expeditionen und höhere Sammelstellen lohnen sich mehr.",
+    "Erkundung: Jede 5. Stufe bringt beim ersten Sieg einen Beschleuniger, jede 50. zusätzlich einen für 24 Stunden und einen Siedlungs-Teleport.",
+    "Wochenziele bringen zusätzlich VIP-Token, Marsch-Tempo, einen Siedlungs-Teleport und jede Woche einen anderen 8-Stunden-Beschleuniger.",
+    "Weltboss: Heldensplitter für alle, die genug Schaden machen, und ein 24-Stunden-Beschleuniger für die ersten drei Plätze.",
+    "Ab Signalfeuer 5 bekommst du einmalig ein Namens-Token, auch wenn dein Dorf schon weiter ist."
+  ]
+}

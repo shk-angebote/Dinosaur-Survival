@@ -91,7 +91,8 @@ import { addItems, runCompanionCommand, stableSupply } from './economyCompanions
 import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
 import { calcHealing, calcHerbal, graveyardRevivePerTotem, type HerbalId } from '../shared/healRules.ts';
 import { NEW_SPEEDUP_ITEM_DEFS } from '../shared/giftCodeStore.ts';
-import { weeklyBump, weeklyClaim, weeklyReward } from '../shared/weeklyRules.ts';
+import { addPlayDrop, expeditionDrop } from '../shared/playDrops.ts';
+import { weekIndex, weeklyBump, weeklyClaim, weeklyReward } from '../shared/weeklyRules.ts';
 import { hourlyProduction, projectEconomy, type ShadowInputs, type ShadowState } from './economyShadow.ts';
 
 const RESOURCE_KEYS: ResourceKey[] = ['meat', 'wood', 'stone', 'fur'];
@@ -1369,6 +1370,7 @@ function runEconomyCommand(
       ledger.ashDaily = ash.daily;
       items[ASH_ITEM] = ash.granted;
     }
+    addPlayDrop(ledger, items, expeditionDrop(job.targetId), nowMs, Math.random);
     if (ledger.inventory) {
       for (const [id, q] of Object.entries(items)) ledger.inventory[id] = (ledger.inventory[id] || 0) + q;
       if (job.heroXp) ledger.inventory.heroXp = (ledger.inventory.heroXp || 0) + job.heroXp;
@@ -1462,7 +1464,7 @@ function runEconomyCommand(
       { resources: ledger.resources, ember: ledger.ember, morale: ledger.morale, pop: ledger.pop, buildings: ledger.buildings },
       ledger.inputs
     );
-    const reward = weeklyReward(tier, hourly)!;
+    const reward = weeklyReward(tier, hourly, weekIndex(nowMs))!;
     for (const key of RESOURCE_KEYS) ledger.resources[key] += reward.resources[key];
     ledger.sapphires += reward.sapphires;
     addItems(reward.items, stableSupply(ledger, WEEKLY_SUPPLY[tier] as Record<string, number>));

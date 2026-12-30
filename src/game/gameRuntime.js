@@ -4,6 +4,7 @@ import { volcanoGuardianPower } from '../shared/volcanoGuardians';
 import { holdStandings } from '../shared/volcanoControl';
 import { FIRE_LORD_SKIN_LETHALITY_PCT, fireLordMarchSkin, fireLordSettlementSkin, isFireLordSkinActive } from '../shared/volcanoLord';
 import { ASH_ITEM, ASH_EXPEDITION_DAILY_CAP, expeditionAshHint } from '../shared/volcanicAsh';
+import { dropHint, expeditionDrop, gatherDrop, huntDrop } from '../shared/playDrops';
 import { SECOND_BUILD_QUEUE_DURATION_MS, SECOND_BUILD_QUEUE_SAPPHIRE_COST } from '../shared/buildingRules';
 import { caveTarget, nestTarget, volcanoTarget } from '../shared/volcanoRallyTarget';
 import { GEAR_MILESTONES, gearPower } from '../shared/gearRules';
@@ -10251,6 +10252,9 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
         }
 
+        /** Hinweis auf Zufallsfunde (playDrops.ts) in Jagd, Sammelstelle, Expedition und Bestiarium. */
+        const dropHintLine = (chance) => `<div class="exp-loot-line" style="color:#a5f3fc;">${dropHint(chance)}</div>`;
+
         /* --- Vulkanasche: zweiter Preis der Forschung, liegt im Rucksack --- */
         function expeditionAshLine(expeditionId) {
           const hint = expeditionAshHint(expeditionId);
@@ -16120,6 +16124,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 </div>
                 <div class="exp-loot-line">${lootPreview}</div>
                 ${expeditionAshLine(def.id)}
+                ${dropHintLine(expeditionDrop(def.id))}
                 <div class="exp-actions-row">
                   <span style="font-size:11.5px; color:var(--text-muted);">
                     ${def.scoutsNeeded} Späher · Risiko: <strong class="mono">${riskPct}%</strong> (${def.riskLabel})
@@ -16254,6 +16259,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                       )
                       .join('')}
                   </div>
+                  ${dropHintLine(huntDrop())}
                 </div>
                 <div class="exp-actions-row">
                   <span style="font-size:11px; color:var(--text-muted);">Gebiet: ${sp.habitat} · ${DINO_SPECIES.findIndex((x) => x.id === sp.id) < 4 ? 'Vorkommen: im Startgebiet und weiter innen' : 'Vorkommen: ab dem zweiten Gebiet (Phase 2)'}</span>
@@ -20953,6 +20959,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 )
                 .join('')}
             </div>
+            ${dropHintLine(huntDrop())}
           `;
 
           if (march) {
@@ -21389,6 +21396,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   }</span></div>
                 </div>
               </div>
+              ${dropHintLine(gatherDrop(info.level, plannedAmount / Math.max(1, info.capacity)))}
               <button class="btn-primary" data-wm-send="${info.id}" ${canSend ? '' : 'disabled'}>
                 ${
                   !hasSlot

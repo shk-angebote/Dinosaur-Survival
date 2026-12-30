@@ -66,13 +66,15 @@ import { WEEKLY_TIERS, weeklyReward, weeklyClaim } from '../src/shared/weeklyRul
 const HOURLY = { meat: 1000, wood: 4000, stone: 0, fur: 100 };
 
 test('Belohnung: Minuten der Stundenproduktion, mindestens der Festwert', () => {
-  const t1 = weeklyReward(0, HOURLY)!;
+  const t1 = weeklyReward(0, HOURLY, 0)!;
   assert.deepEqual(t1.resources, { meat: 1500, wood: 2000, stone: 1500, fur: 1500 });
   assert.equal(t1.sapphires, 0);
-  const t3 = weeklyReward(2, HOURLY)!;
+  const t3 = weeklyReward(2, HOURLY, 0)!;
   assert.deepEqual(t3.resources, { meat: 5000, wood: 8000, stone: 5000, fur: 5000 });
   assert.equal(t3.sapphires, 40);
-  assert.deepEqual(t3.items, { goldenBones: 2 });
+  assert.deepEqual(t3.items, { goldenBones: 2, vipToken500: 1, march_boost_50: 1 });
+  const kinds = new Set([0, 1, 2, 3, 4].map((w) => Object.keys(weeklyReward(1, HOURLY, w)!.items).join()));
+  assert.equal(kinds.size, 5, 'der Beschleuniger wechselt jede Woche');
 });
 
 test('Belohnung: Saphire 20/40, Knochen nur in Stufe 3, Punkte 2/4/6', () => {
@@ -82,14 +84,14 @@ test('Belohnung: Saphire 20/40, Knochen nur in Stufe 3, Punkte 2/4/6', () => {
 });
 
 test('Belohnung: unsinnige Produktion wird begrenzt, ungültige Stufe gibt nichts', () => {
-  const huge = weeklyReward(0, { meat: 1e12, wood: NaN, stone: -5, fur: Infinity })!;
+  const huge = weeklyReward(0, { meat: 1e12, wood: NaN, stone: -5, fur: Infinity }, 0)!;
   assert.ok(huge.resources.meat <= 200_000);
   assert.equal(huge.resources.wood, 1500);
   assert.equal(huge.resources.stone, 1500);
   assert.ok(Number.isFinite(huge.resources.fur));
-  assert.equal(weeklyReward(3, HOURLY), null);
-  assert.equal(weeklyReward(-1, HOURLY), null);
-  assert.equal(weeklyReward(0.5, HOURLY), null);
+  assert.equal(weeklyReward(3, HOURLY, 0), null);
+  assert.equal(weeklyReward(-1, HOURLY, 0), null);
+  assert.equal(weeklyReward(0.5, HOURLY, 0), null);
 });
 
 function pointsState(points: number) {

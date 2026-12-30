@@ -225,6 +225,8 @@ export interface EconomyLedgerDTO {
   exploration?: ExplorationStateDTO;
   /** Heute aus Expeditionen erhaltene Vulkanasche (Tageslimit). */
   ashDaily?: { day: number; count: number };
+  /** Heutige Zufallsfunde aus Jagd, Sammeln und Expeditionen (Tageslimit, siehe playDrops.ts). */
+  playDrops?: { day: number; speedups: number; teleports: number };
   /** Wochenziele: Zähler der laufenden Woche (siehe weeklyRules.ts). */
   weekly?: { week: number; counts: Record<string, number>; claimed?: number[] };
   /** Heldenhöhle (M5 Teil 3a): Zeitpunkt, ab dem der Gratis-Knochen wieder bereit ist. */

@@ -4,11 +4,12 @@
  */
 import type { EconomyLedgerDTO, PendingGiftDTO, WorldBossViewDTO } from '../shared/apiTypes.ts';
 import {
-  WORLD_BOSS, addWorldBossAttack, attackDamage, damageLeftForAccount, newWorldBoss, productionReward, woundedCount, worldBossRanking,
+  WORLD_BOSS, addWorldBossAttack, attackDamage, damageLeftForAccount, newWorldBoss, productionReward, woundedCount, worldBossItems, worldBossRanking,
   worldBossRewards, worldBossWindow, type WorldBossReward, type WorldBossState, type WorldBossWindow,
 } from '../shared/worldBossRules.ts';
 import { bestSquadHeroIds, huntSquadPower, type TroopCounts } from '../shared/combatPower.ts';
 import { DINO_SPECIES } from '../shared/dinoRules.ts';
+import { GIFT_ITEMS } from '../shared/giftItems.ts';
 import { calcInfirmaryCapacity } from '../shared/healRules.ts';
 import { marchCapacity } from '../shared/marchSize.ts';
 import { troopBonusPct } from '../shared/powerRules.ts';
@@ -200,11 +201,10 @@ function arrive(ctx: WorldBossContext, attack: WorldBossAttack): void {
   if (!before && state.defeatedAt) ctx.announce('Der Weltboss ist besiegt! Der Kampf um die Schadensliste läuft weiter.', attack.arrivesAt);
 }
 
-const giftItems = (r: WorldBossReward, supply: Record<string, number>) =>
+const giftItems = (r: WorldBossReward, startsAt: number, supply: Record<string, number>) =>
   [
     ...Object.entries(supply).map(([id, quantity]) => ({ id, label: COMPANION_ITEM_NAMES[id as CompanionItem], quantity })),
-    { id: 'goldenBones', label: 'Goldene Knochen', quantity: r.goldenBones },
-    { id: 'speedup_general_1h', label: 'Allgemein-Beschleuniger (1 Std.)', quantity: r.speedups },
+    ...Object.entries(worldBossItems(r, startsAt)).map(([id, quantity]) => ({ id, label: GIFT_ITEMS.find((g) => g.id === id)!.name, quantity })),
   ].filter((it) => it.quantity > 0);
 
 function settle(ctx: WorldBossContext, state: WorldBossState, nowMs: number): void {
@@ -214,7 +214,7 @@ function settle(ctx: WorldBossContext, state: WorldBossState, nowMs: number): vo
     const ledger = ctx.ledger(uid);
     if (!ledger) continue;
     const resources = productionReward(ctx.hourly(ledger), r.minutes, r.minEach);
-    const items = giftItems(r, stableSupply(ledger, worldBossSupply(r.tier, r.defeatBonus) as Record<string, number>));
+    const items = giftItems(r, state.startsAt, stableSupply(ledger, worldBossSupply(r.tier, r.defeatBonus) as Record<string, number>));
     if (!r.minutes && !r.sapphires && !items.length) continue;
     ctx.gift(uid, {
       code: `WELTBOSS-${state.startsAt.toString(36)}`.toUpperCase(),

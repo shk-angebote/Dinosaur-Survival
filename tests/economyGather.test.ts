@@ -598,3 +598,14 @@ test('Wildschwein: mehr Ertrag; beim Rückruf bleiben die Geschliffenen Steine a
   assert.equal(w.cmd('a', recall(), job.gatherEndsAt - 1).ok, true);
   assert.equal(w.job('a', 'g1').items.companionStone, Math.floor(stones * 0.999) || undefined);
 });
+
+test('Zufallsfunde: Teleport und Beschleuniger kommen mit dem Sammeltrupp nach Hause', () => {
+  const w = world('u');
+  assert.equal(w.cmd('u', start({ huntTroops: { slinger: 100 } })).ok, true);
+  w.settle(w.job('u', 'g1').arriveAt, () => 0);
+  const job = w.job('u', 'g1');
+  assert.deepEqual([job.items.teleportItem, job.items.speedup_build_24h], [1, 1]);
+  assert.deepEqual([w.books.get('u')!.playDrops!.speedups, w.books.get('u')!.playDrops!.teleports], [1, 1]);
+  w.cmd('u', { type: 'gather_collect', expeditionId: 'g1' }, job.returnAt);
+  assert.equal(w.books.get('u')!.inventory!.teleportItem, 1);
+});

@@ -34,6 +34,7 @@ import { ensureEquipped, adoptLateEquipment, extractHeroesReport, sanitizeHeroes
 import { adoptGearStats, extractGearReport, sanitizeGearRegistry } from './economyGear.ts';
 import { extractExpeditionReport, sanitizeExpeditionState } from './economyExpeditions.ts';
 import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
+import { NAME_TOKEN_GIFT, sanitizeDropTally } from '../shared/playDrops.ts';
 import { sanitizeCompanions } from '../shared/companionRules.ts';
 import { WEEKLY_GOALS, WEEKLY_TIERS, type WeeklyState } from '../shared/weeklyRules.ts';
 import { advanceLedger, sanitizeBuildState, sanitizeResearchState, type AdvanceResult } from './economyCommands.ts';
@@ -161,6 +162,17 @@ function ledgerFromSnapshot(snap: Snapshot, nowMs: number): EconomyLedgerDTO {
   };
 }
 
+/** Einmaliges Geschenk ab Signalfeuer 5. Der gemerkte Code verhindert ein zweites Mal. */
+const nameTokenGift = (nowMs: number): PendingGiftDTO => ({
+  code: NAME_TOKEN_GIFT.code,
+  title: 'Ein Name für deinen Stamm',
+  summary: 'Geschenk: 1 Namens-Token',
+  body: `Dein Signalfeuer hat Stufe ${NAME_TOKEN_GIFT.bonfire} erreicht. Mit dem Namens-Token kannst du deinen Anzeigenamen einmal kostenlos ändern (im Profil).`,
+  sender: 'Stammeswache',
+  rewards: { resources: {}, sapphires: 0, items: [{ id: 'nameToken', label: 'Namens-Token', quantity: 1 }] },
+  grantedAt: nowMs,
+});
+
 function ledgerToShadowState(ledger: EconomyLedgerDTO): ShadowState {
   return {
     resources: { ...ledger.resources },
@@ -228,6 +240,8 @@ export function sanitizeLedger(raw: unknown): EconomyLedgerDTO | null {
   if (r.expeditions && typeof r.expeditions === 'object') ledger.expeditions = sanitizeExpeditionState(r.expeditions);
   if (r.exploration && typeof r.exploration === 'object') ledger.exploration = sanitizeExplorationState(r.exploration, Date.now());
   if (r.ashDaily && Number(r.ashDaily.day) > 0 && Number(r.ashDaily.count) >= 0) ledger.ashDaily = { day: Math.floor(Number(r.ashDaily.day)), count: Math.floor(Number(r.ashDaily.count)) };
+  const drops = sanitizeDropTally(r.playDrops);
+  if (drops) ledger.playDrops = drops;
   if (r.heroCave && typeof r.heroCave === 'object') ledger.heroCave = sanitizeHeroCave((r.heroCave as { freeAt?: unknown }).freeAt, Date.now());
   if (r.world && typeof r.world === 'object') ledger.world = sanitizeWorld(r.world, Date.now());
   if (r.heroes && typeof r.heroes === 'object') ledger.heroes = sanitizeHeroes(r.heroes);
@@ -710,7 +724,10 @@ export function reconcileEconomy(
   const giftsDelivered: GiftRedeemDTO[] = [];
   const giftsLeft: PendingGiftDTO[] = [];
   let giftCodesNow = [...(adv?.ledger.giftCodes ?? prev.giftCodes ?? [])];
-  const pendingGiftsIn = adv?.ledger.pendingGifts ?? prev.pendingGifts ?? [];
+  const pendingGiftsIn = [...(adv?.ledger.pendingGifts ?? prev.pendingGifts ?? [])];
+  if (((adv?.ledger.buildings ?? snap.state.buildings).bonfire?.level ?? 0) >= NAME_TOKEN_GIFT.bonfire && !giftCodesNow.includes(NAME_TOKEN_GIFT.code) && options.authoritative && finalInv) {
+    pendingGiftsIn.push(nameTokenGift(nowMs));
+  }
   if (options.authoritative) {
     for (const g of pendingGiftsIn) {
       if (giftCodesNow.includes(g.code)) continue; // schon eingelöst: verwerfen, nie doppelt gutschreiben
@@ -798,6 +815,7 @@ export function reconcileEconomy(
     ...(finalExp ? { expeditions: structuredClone(finalExp) } : {}),
     ...(finalExpl ? { exploration: { ...finalExpl } } : {}),
     ...(prev.ashDaily ? { ashDaily: { ...prev.ashDaily } } : {}),
+    ...(prev.playDrops ? { playDrops: { ...prev.playDrops } } : {}),
     ...(finalCave ? { heroCave: { ...finalCave } } : {}),
     ...(finalWorld ? { world: structuredClone(finalWorld) } : {}),
     ...(finalHeroes ? { heroes: structuredClone(finalHeroes) } : {}),
