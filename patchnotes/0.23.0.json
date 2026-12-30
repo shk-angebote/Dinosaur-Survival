@@ -1,0 +1,13 @@
+{
+  "version": "0.23.0",
+  "kind": "patch",
+  "date": "2026-12-30",
+  "title": "Das Ashvale Wiki",
+  "points": [
+    "Neu: ein Wiki zum Nachschlagen. Du findest es im Spiel in deinem Profil oder direkt unter play.dinosurvival.dpdns.org/wiki.",
+    "Gebäude: Kosten, Bauzeit, Voraussetzungen und Wirkung jeder Stufe.",
+    "Items: Bei allen 55 Gegenständen steht, wo du sie bekommst und wie hoch die Chancen sind.",
+    "Dinos: Kampfkraft je Stufe, wie stark dein Trupp für einen Sieg ohne Verluste sein muss, und die Beute.",
+    "Helden, Forschung, Truppen und Events folgen. Das Wiki gibt es vorerst nur auf Deutsch."
+  ]
+}

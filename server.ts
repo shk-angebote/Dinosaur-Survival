@@ -114,6 +114,7 @@ import { allianceEconomyBonusFor } from './src/shared/allianceEconomy.ts';
 import { getPublicGameConfig } from './src/shared/gameConfig.ts';
 import { GiftCodeRegistry, trimPendingGifts } from './src/server/giftCodeRegistry.ts';
 import { createAdminApp } from './src/server/adminApi.ts';
+import { mountWiki } from './wiki/wiki.ts';
 import { injectWorldIntoHtml, parseWorldsRegistry, readWorldConfig } from './src/server/worldConfig.ts';
 import { DINO_SPECIES } from './src/shared/dinoRules.ts';
 import { evaluateHuntSquad } from './src/server/economyCombat.ts';
@@ -5874,6 +5875,9 @@ async function startServer() {
       error: `API-Endpunkt nicht gefunden (${req.method} ${req.originalUrl}).`,
     });
   });
+
+  // Spieler-Wiki: vor dem Spiel einhängen, das alle übrigen Adressen beantwortet
+  mountWiki(app, WORLD.basePath);
 
   // ==================== FRONTEND AUSLIEFERUNG (VITE DEV ODER PROD DIST) ====================
   if (!isProd) {

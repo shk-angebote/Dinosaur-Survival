@@ -18,6 +18,7 @@ import {
 } from '../shared/settlementSkins';
 import { IcyDragonPreview } from './IcyDragonPreview';
 import { SUPPORTED_LANGUAGES, type LanguageCode, useI18n } from '../shared/i18n';
+import { tm } from '../shared/mailI18n';
 
 interface PlayerProfileModalProps {
   open: boolean;
@@ -523,6 +524,16 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                 </button>
               </div>
             )}
+
+            <a
+              href="wiki"
+              target="_blank"
+              rel="noopener"
+              className="flex min-h-11 items-center justify-between gap-2 border-t border-stone-800/80 pt-2 text-xs font-bold text-amber-100 hover:text-amber-300"
+            >
+              <span>{tm('Wiki: Gebäude, Items und Dinos nachschlagen')}</span>
+              <span className="shrink-0 rounded-xl border border-amber-500/45 bg-stone-950/90 px-3 py-2">{tm('Öffnen')}</span>
+            </a>
 
             <div className="flex items-center justify-between gap-2 pt-2 border-t border-stone-800/80">
               <label
