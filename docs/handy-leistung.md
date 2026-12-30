@@ -10,7 +10,7 @@ Gemessen wurde am PC (Handy-Fenster 375×812, Pixeldichte 2), gegen den lokalen 
 | 3D-Modelle (`public/assets/models`) | 64 Dateien, zusammen 103 MB |
 | Ordner `public` gesamt | 143 MB |
 | Geladen beim Start des Dorfs (Entwicklungsmodus, ohne Code) | 19 Modelle = 13,7 MB, dazu rund 4 MB Bilder |
-| Größte Modelle | Eisdrache 12,8 MB (134.000 Dreiecke), Kaya 5,1 MB (30.000), Dino 4,5 MB, Palme 2,5 MB |
+| Größte Modelle | Eisdrache 12,8 MB (134.000 Dreiecke, seit 0.29.2 nur noch 1,8 MB und 24.500), Kaya 5,1 MB (30.000), Dino 4,5 MB, Palme 2,5 MB |
 | Heldenporträts | 10 Bilder, je 0,7 bis 0,9 MB (JPG) |
 | Zeichenfläche auf dem Handy-Fenster | 750×1380 Pixel (Pixeldichte auf höchstens 2 begrenzt) |
 | Texturen mit 2048×2048 Pixeln | 45 von 64 Modellen (keine mit 4096) |
@@ -31,7 +31,7 @@ Gemessen wurde am PC (Handy-Fenster 375×812, Pixeldichte 2), gegen den lokalen 
 2. **Texturen verkleinern** (größte Wirkung): Dorfgebäude und Palme von 2048 auf 1024 Pixel. Das spart 75 % Grafikspeicher und macht die Dateien deutlich kleiner. Erst ausprobieren, ob es noch gut aussieht.
 3. **Heldenporträts verkleinern**: von rund 0,8 MB auf rund 0,1 MB je Bild (WebP).
 4. **Handy-Qualitätsstufe**: auf kleinen Geräten Schatten aus und Pixeldichte 1,5, wenn die Messung es nötig macht.
-5. Später: Eisdrache (134.000 Dreiecke) vereinfachen, falls er im Spiel vorkommt.
+5. Eisdrache vereinfachen: erledigt mit 0.29.2 (31.12.2026).
 
 ## Messanzeige im Spiel (seit 19.12.2026)
 

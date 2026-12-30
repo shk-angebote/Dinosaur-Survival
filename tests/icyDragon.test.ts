@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { statSync } from 'node:fs';
 import * as THREE from 'three';
 import { dropStrayParts } from '../src/services/icyDragonModelLoader.ts';
 
@@ -28,4 +29,9 @@ test('Eisdrache: ohne verirrte Teile bleibt alles, ein leeres Modell stört nich
   dropStrayParts(root);
   assert.equal(root.children.length, 2);
   dropStrayParts(new THREE.Group());
+});
+
+test('Eisdrache: die Modelldatei bleibt klein genug fürs Handy (vorher 13,4 MB)', () => {
+  const { size } = statSync('public/assets/models/textures/icy_dragon.glb');
+  assert.ok(size < 3_000_000, `${size} Bytes`);
 });
