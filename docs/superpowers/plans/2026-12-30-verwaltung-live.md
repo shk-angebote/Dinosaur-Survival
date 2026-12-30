@@ -1,6 +1,6 @@
 # Plan: Verwaltung live einrichten
 
-Stand 30.12.2026. Etappe 1 ist erledigt, am Server ist noch nichts geändert. Bedienung: `docs/verwaltung.md`, Server: `docs/hosting.md`.
+Stand 30.12.2026. Etappe 1 und 2 sind erledigt (0.19.0 live auf beiden Welten), die Verwaltung ist noch aus. Bedienung: `docs/verwaltung.md`, Server: `docs/hosting.md`.
 
 **Ziel:** Die Verwaltung läuft unter `https://admin.dinosurvival.dpdns.org`, am PC und am Handy, für beide Welten. Zusätzliche Kosten: keine.
 
@@ -32,13 +32,13 @@ Stand 30.12.2026. Etappe 1 ist erledigt, am Server ist noch nichts geändert. Be
 - [x] Probe mit einer Kopie der echten Welten aus der täglichen Sicherung: Beide Welten starten mit dem neuen Stand, Zahl der Spieler und Allianzen bleibt gleich, alles in der Verwaltung sichtbar.
 - [x] `npm run lint`, `npm test`, `npm run build`, Commit.
 
-## Etappe 2: Spielstand einspielen (Freigabe nötig)
+## Etappe 2: Spielstand einspielen (erledigt am 30.12.2026)
 
 Beide Welten sind dabei kurz weg. Die Verwaltung bleibt noch aus.
 
-- [ ] Hochladen (`alpha-0.1`), beide Welten anhalten, Daten sichern und vergleichen, neuen Stand holen, bauen, starten. Ablauf wie bei den letzten Updates.
-- [ ] Neue `sicherung.mjs` einspielen, einmal packen und das Paket prüfen.
-- [ ] Prüfen: beide Welten antworten, Spielerzahl wie vorher, keine Fehler im Protokoll, keine ungewollten Neustarts.
+- [x] Hochladen (`alpha-0.1`), beide Welten anhalten, Daten sichern und vergleichen, neuen Stand holen, bauen, starten. Ablauf wie bei den letzten Updates.
+- [x] Neue `sicherung.mjs` einspielen, einmal packen und das Paket prüfen.
+- [x] Prüfen: beide Welten antworten, Spielerzahl wie vorher, keine Fehler im Protokoll, keine ungewollten Neustarts.
 
 **Zurück:** alten Stand `6b7a7f1` holen, bauen, starten. Die Datensicherung kommt nur zurück, wenn die Daten selbst beschädigt sind.
 
