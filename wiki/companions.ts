@@ -4,7 +4,7 @@ import {
   COMPANION_CAP, COMPANION_IDS, COMPANION_ITEMS as I, COMPANION_MAX_LEVEL, COMPANION_MAX_STARS, COMPANION_SKINS, COMPANION_SLOTS, COMPANION_STATS, COMPANIONS,
   companionAttackPct, companionBonus, companionLevelCap, companionLevelCost, companionLossFactor, companionStarCap, dailyRation, DUPLICATE_FRAGMENTS, FRAGMENT_EXCHANGE,
   GEAR_BONUS_LEVELS, GEAR_IMPROVE_STABLE, GEAR_LEVEL_CAP, GEAR_REROLL_COST, GEAR_TIER_COST, gearBonus, gearLevelCost, gearStats, gearTierCap, PASSIVE_IMPROVE, PASSIVE_UNLOCK,
-  PLACEHOLDER_COMPANIONS, RECRUIT_ODDS, RECRUIT_PITY, sanitizeCompanions, SKILL_ACTIVE_MS, SKILL_COOLDOWN_MS, STABLE_BONFIRE, STABLE_MAX_LEVEL, STAR_FRAGMENTS, traitBonus, UNLOCK_FRAGMENTS,
+  PLACEHOLDER_COMPANIONS, RECRUIT_ODDS, RECRUIT_PITY, sanitizeCompanions, SKILL_ACTIVE_MS, SKILL_COOLDOWN_MS, STABLE_BONFIRE, STABLE_MAX_LEVEL, STAR_PART_FRAGMENTS, traitBonus, UNLOCK_FRAGMENTS,
   type CompanionBonus, type CompanionId, type CompanionStat, type GearTier,
 } from '../src/shared/companionRules.ts';
 import { both, num, T, tr } from './i18n.ts';
@@ -91,7 +91,8 @@ ${kit.table(T`Was jede Stall-Stufe erlaubt`, [T`Stall-Stufe`, T`Signalfeuer`, T`
 <h2>${T`Stufen und Sterne`}</h2>
 <p>${T`Stufen kosten ${link(I.food)}, ab Stufe 6 auch ${link(I.kit)}.`}</p>
 ${kit.table(T`Futter und Trainingsmaterial`, [T`Stufe`, T`Futter für diese Stufe`, T`Material für diese Stufe`, T`Futter insgesamt`, T`Material insgesamt`], [2, 5, 10, 15, 20, 25, 30].map((l) => [String(l), num(xp[l - 2].food), num(xp[l - 2].kit), num(upTo(l, 'food')), num(upTo(l, 'kit'))]))}
-<p>${T`Sterne kosten Fragmente, vom ersten bis zum letzten: ${STAR_FRAGMENTS.join(', ')}. Mit ${COMPANION_SKINS.ash.stars} Sternen gibt es das Aschefell, mit ${COMPANION_SKINS.ember.stars} das Glutfell. Felle ändern nur das Aussehen.`}</p>
+<p>${T`Ein neuer Begleiter hat noch keinen Stern. Jeder Stern besteht aus fünf Teilen, und schon jedes Teil macht ihn stärker. Mit ${COMPANION_SKINS.ash.stars} Sternen gibt es das Aschefell, mit ${COMPANION_SKINS.ember.stars} das Glutfell. Felle ändern nur das Aussehen.`}</p>
+${kit.table(T`Fragmente je Stern`, [T`Stern`, T`Teil 1 bis 4, je`, T`Teil 5`, T`Zusammen`], STAR_PART_FRAGMENTS.map((parts, i) => [String(i + 1), num(parts[0]), num(parts[4]), num(parts.reduce((a, b) => a + b, 0))]))}
 <h2 id="ausruestung">${T`Ausrüstung`}</h2>
 <p>${T`Jeder Begleiter trägt bis zu sechs Teile. Ab Stall-Stufe ${minStable(gearTierCap, 1)} stellst du sie her und wertest sie Farbe für Farbe auf. Dafür brauchst du ${link(I.leather)}, ${link(I.stone, T`geschliffenen Stein`)} und ab Violett ${link(I.essence)}.`}</p>
 ${kit.table(T`Plätze`, [T`Platz`, T`Stärkt`, T`Bonuswert`], COMPANION_SLOTS.map((slot) => [tr(SLOT_NAMES[slot]), ...(slot === 'relic' ? [T`die beste Stärke des Begleiters`, T`seine zweitbeste Stärke`] : gearStats('wolf', slot).map((s) => tr(STAT_NAMES[s])))]))}

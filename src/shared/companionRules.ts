@@ -113,8 +113,26 @@ export const companionLevelCost = (level: number): { food: number; kit: number }
   food: Math.round(20 * Math.pow(1.12, level - 1)),
   kit: Math.floor(level / 5),
 });
-/** Fragmente für den nächsten Stern. */
-export const STAR_FRAGMENTS: readonly number[] = [15, 25, 40, 60, 90];
+/** Wie bei den Helden besteht jeder Stern aus fünf Teilen. Ein neuer Begleiter hat noch keinen Stern. */
+export const COMPANION_STAR_PARTS = 5;
+/** Fragmente je Teil: Zeile = Sterne, die man schon hat. */
+export const STAR_PART_FRAGMENTS: readonly (readonly number[])[] = [
+  [3, 3, 3, 3, 3],
+  [4, 4, 4, 4, 9],
+  [7, 7, 7, 7, 12],
+  [10, 10, 10, 10, 20],
+  [15, 15, 15, 15, 30],
+];
+type StarState = { stars: number; /** Fertige Teile des nächsten Sterns, 0 bis 4. */ starTier?: number };
+/** Sterne mit angefangenem Stern: 2 Sterne und 3 Teile sind 2,6. */
+export const companionStars = (p: StarState): number => p.stars + (p.starTier ?? 0) / COMPANION_STAR_PARTS;
+/** Fragmente für das nächste Teil; undefined, wenn alle Sterne da sind. */
+export const nextStarPartCost = (p: StarState): number | undefined => STAR_PART_FRAGMENTS[p.stars]?.[p.starTier ?? 0];
+/** Der Stand nach dem nächsten Teil. */
+export const withStarPart = (p: StarState): { stars: number; starTier: number } => {
+  const next = (p.starTier ?? 0) + 1;
+  return next < COMPANION_STAR_PARTS ? { stars: p.stars, starTier: next } : { stars: p.stars + 1, starTier: 0 };
+};
 
 export const PASSIVE_UNLOCK: readonly number[] = [5, 10, 20];
 export const PASSIVE_IMPROVE: readonly number[] = [15, 25, 30];
@@ -199,6 +217,8 @@ export interface CompanionStateDTO {
   unlocked: boolean;
   level: number;
   stars: number;
+  /** Fertige Teile des nächsten Sterns, 0 bis 4. */
+  starTier: number;
   fragments: number;
   gear: Partial<Record<CompanionSlot, CompanionGear>>;
   /** Spezialfähigkeit wieder bereit ab (Serverzeit). */
@@ -254,6 +274,7 @@ export function sanitizeCompanions(raw: unknown): CompanionsDTO {
       unlocked,
       level: unlocked ? int(p.level, 1, COMPANION_MAX_LEVEL) : 1,
       stars,
+      starTier: unlocked && stars < COMPANION_MAX_STARS ? int(p.starTier, 0, COMPANION_STAR_PARTS - 1) : 0,
       fragments: int(p.fragments, 0, 1_000_000),
       gear,
       skillReadyAt: int(p.skillReadyAt, 0, Number.MAX_SAFE_INTEGER),
@@ -315,8 +336,8 @@ export function companionBonus(id: CompanionId, p: CompanionStateDTO, skill = fa
   const add = (b: CompanionBonus, f = 1) => {
     for (const [s, v] of Object.entries(b)) sum[s as CompanionStat] = (sum[s as CompanionStat] ?? 0) + v * f;
   };
-  add(COMPANIONS[id].base, growth(p.level, p.stars));
-  add(traitBonus(id, p.stars));
+  add(COMPANIONS[id].base, growth(p.level, companionStars(p)));
+  add(traitBonus(id, companionStars(p)));
   COMPANIONS[id].passives.forEach(([stat, v], i) => add({ [stat]: v }, passiveRank(i, p.level)));
   for (const slot of COMPANION_SLOTS) {
     const g = p.gear[slot];
@@ -329,16 +350,16 @@ export function companionBonus(id: CompanionId, p: CompanionStateDTO, skill = fa
 }
 
 /**
- * Anteil der Begleiter an der Gesamt-KK und in den Ranglisten. Alle sechs voll ausgebaut: rund 3 Mio.
+ * Anteil der Begleiter an der Gesamt-KK und in den Ranglisten. Alle sechs voll ausgebaut: rund 60 Mio.
  * Nur für die Anzeige: Im Kampf wirkt weiter allein der gewählte Begleiter mit seinen Prozentwerten.
- * Stufe und Sterne zählen im Quadrat, mal Seltenheit; ein Teil zählt nach Farbe im Quadrat, voll verbessert doppelt.
+ * Stufe hoch drei und Sterne im Quadrat, mal Seltenheit; Ausrüstung nach Farbe hoch drei, voll verbessert doppelt.
  */
-export const COMPANION_POWER = { level: 150, star: 3600, gear: 550, rarity: { 1: 1, 2: 1.25, 3: 1.6, 4: 2.2 } as Readonly<Record<CompanionRarity, number>> } as const;
+export const COMPANION_POWER = { level: 100, star: 72_000, gear: 2200, rarity: { 1: 1, 2: 1.25, 3: 1.6, 4: 2.2 } as Readonly<Record<CompanionRarity, number>> } as const;
 
-export function companionPower(id: CompanionId, p: Pick<CompanionStateDTO, 'unlocked' | 'level' | 'stars' | 'gear'> | null | undefined): number {
+export function companionPower(id: CompanionId, p: Pick<CompanionStateDTO, 'unlocked' | 'level' | 'stars' | 'gear'> & StarState | null | undefined): number {
   if (!p?.unlocked) return 0;
-  const own = (COMPANION_POWER.level * p.level ** 2 + COMPANION_POWER.star * p.stars ** 2) * COMPANION_POWER.rarity[COMPANIONS[id].rarity];
-  const gear = Object.values(p.gear ?? {}).reduce((sum, g) => sum + COMPANION_POWER.gear * g.tier ** 2 * (1 + g.level / GEAR_LEVEL_CAP[5]), 0);
+  const own = (COMPANION_POWER.level * p.level ** 3 + COMPANION_POWER.star * companionStars(p) ** 2) * COMPANION_POWER.rarity[COMPANIONS[id].rarity];
+  const gear = Object.values(p.gear ?? {}).reduce((sum, g) => sum + COMPANION_POWER.gear * g.tier ** 3 * (1 + g.level / GEAR_LEVEL_CAP[5]), 0);
   return Math.round(own + gear);
 }
 

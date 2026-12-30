@@ -3,13 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   COMPANIONS, COMPANION_CAP, COMPANION_IDS, COMPANION_MAX_LEVEL, COMPANION_SLOTS, COMPANION_STATS, GEAR_LEVEL_CAP, RECRUIT_ODDS, RECRUIT_PITY,
-  cleanCompanionMarch, companionAttackPct, companionBonus, companionLevelCap, companionLossFactor, companionPower, companionsPower, gatherSupply, gearTierCap, passiveRank,
+  cleanCompanionMarch, companionAttackPct, companionBonus, companionLevelCap, companionLossFactor, companionPower, companionsPower, nextStarPartCost, withStarPart, gatherSupply, gearTierCap, passiveRank,
   boostSupply, rollCompanion, rollExtra, sanitizeCompanions, SKILL_ACTIVE_MS, SKILL_COOLDOWN_MS, activeCompanion, withCompanionCapacity, withCompanionSpeed, type CompanionStateDTO, type CompanionId,
 } from '../src/shared/companionRules.ts';
 
 const seeded = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 const full = (id: CompanionId): CompanionStateDTO => ({
-  unlocked: true, level: 30, stars: 5, fragments: 0, skillReadyAt: 0, skin: 'natural',
+  unlocked: true, level: 30, stars: 5, starTier: 0, fragments: 0, skillReadyAt: 0, skin: 'natural',
   gear: Object.fromEntries(COMPANION_SLOTS.map((s, i) => [s, { tier: 5, level: 20, ...(i ? {} : { extra: Object.keys(COMPANIONS[id].base)[0] }) }])),
 } as CompanionStateDTO);
 
@@ -44,6 +44,17 @@ test('Jede Stufe, jeder Stern und jedes Teil machen stärker', () => {
   assert.ok(sum(p) > 0);
   assert.ok(sum({ ...p, level: 10 }) > sum(p));
   assert.ok(sum({ ...p, stars: 1 }) > sum(p));
+  for (const id of COMPANION_IDS) {
+    let at = { ...full(id), stars: 0, starTier: 0, gear: {} };
+    for (let i = 0; i < 25; i++) {
+      const next = { ...at, ...withStarPart(at) };
+      assert.ok(companionPower(id, next) > companionPower(id, at), id);
+      for (const [s, v] of Object.entries(companionBonus(id, at))) assert.ok(companionBonus(id, next)[s as 'attack']! >= v, `${id} ${s}`);
+      at = next;
+    }
+    assert.equal(at.stars, 5);
+    assert.equal(nextStarPartCost(at), undefined);
+  }
   assert.ok(sum({ ...p, gear: { collar: { tier: 1, level: 0 } } }) > sum(p));
 });
 
@@ -67,13 +78,13 @@ test('Wirkung im Kampf', () => {
 test('Kaputte Stände werden bereinigt', () => {
   const c = sanitizeCompanions({
     pity: 999, active: 'wolf',
-    pets: { wolf: { unlocked: true, level: 99, stars: 9, fragments: -5, skin: 'ember', gear: { collar: { tier: 1, level: 50, extra: 'attack' }, x: {} } }, bear: { level: 20, stars: 4, gear: { collar: { tier: 5 } } }, drache: {} },
+    pets: { wolf: { unlocked: true, level: 99, stars: 9, starTier: 3, fragments: -5, skin: 'ember', gear: { collar: { tier: 1, level: 50, extra: 'attack' }, x: {} } }, bear: { level: 20, stars: 4, gear: { collar: { tier: 5 } } }, drache: {} },
   });
   assert.deepEqual(Object.keys(c.pets), COMPANION_IDS);
   assert.equal(c.pity, RECRUIT_PITY - 1);
   assert.equal(c.active, 'wolf');
-  assert.deepEqual(c.pets.wolf, { unlocked: true, level: 30, stars: 5, fragments: 0, gear: { collar: { tier: 1, level: GEAR_LEVEL_CAP[1] } }, skillReadyAt: 0, skin: 'ember' });
-  assert.deepEqual(c.pets.bear, { unlocked: false, level: 1, stars: 0, fragments: 0, gear: {}, skillReadyAt: 0, skin: 'natural' });
+  assert.deepEqual(c.pets.wolf, { unlocked: true, level: 30, stars: 5, starTier: 0, fragments: 0, gear: { collar: { tier: 1, level: GEAR_LEVEL_CAP[1] } }, skillReadyAt: 0, skin: 'ember' });
+  assert.deepEqual(c.pets.bear, { unlocked: false, level: 1, stars: 0, starTier: 0, fragments: 0, gear: {}, skillReadyAt: 0, skin: 'natural' });
   assert.equal(sanitizeCompanions({ active: 'bear' }).active, undefined);
   assert.deepEqual(sanitizeCompanions(sanitizeCompanions(c)), c);
   assert.equal(cleanCompanionMarch({ id: '__proto__' }), undefined);
@@ -114,10 +125,10 @@ test('Beute- und Sammelbonus wirken auch auf kleine Mengen Stallmaterial', () =>
 
 const petState = (level: number, stars: number, gear: object = {}) => sanitizeCompanions({ pets: { wolf: { unlocked: true, level, stars, gear } } }).pets.wolf;
 
-test('Begleiterkraft: alle voll ausgebaut rund 3 Mio., ein frischer bleibt klein, gesperrte zählen nicht', () => {
+test('Begleiterkraft: alle voll ausgebaut rund 60 Mio., ein frischer bleibt klein, gesperrte zählen nicht', () => {
   const gear = Object.fromEntries(COMPANION_SLOTS.map((s) => [s, { tier: 5, level: 20 }]));
   const full = sanitizeCompanions({ pets: Object.fromEntries(COMPANION_IDS.map((id) => [id, { unlocked: true, level: 30, stars: 5, gear }])) });
-  assert.ok(Math.abs(companionsPower(full) - 3_000_000) < 90_000, String(companionsPower(full)));
+  assert.ok(Math.abs(companionsPower(full) - 60_000_000) < 1_000_000, String(companionsPower(full)));
   assert.equal(companionsPower(full), COMPANION_IDS.reduce((s, id) => s + companionPower(id, full.pets[id]), 0));
   for (const id of COMPANION_IDS) assert.ok(companionPower(id, petState(1, 0)) < 500, id);
   assert.equal(companionPower('wolf', { ...petState(30, 5), unlocked: false }), 0);

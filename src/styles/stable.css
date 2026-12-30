@@ -31,8 +31,7 @@
 .stall-title h3 { font-family: var(--font-display); font-size: 20px; color: #fde9c8; }
 .stall-title p { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
 .stall-title small { font-size: 11px; color: var(--text-muted); }
-.stall-stars { color: #fbbf24; letter-spacing: 1px; }
-.stall-stars i { color: rgba(255, 255, 255, 0.18); font-style: normal; }
+.stall-stars { display: inline-flex; align-items: center; gap: 2px; }
 
 .stall-card { display: flex; flex-direction: column; gap: 7px; padding: 11px 12px; border-radius: 12px; background: #241a12; }
 .stall-body .stall-stats { color: #a7e3b4; font-weight: 600; }

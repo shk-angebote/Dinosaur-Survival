@@ -5,8 +5,8 @@
 import type { EconomyCommandRequest, EconomyLedgerDTO, RecruitResultDTO } from '../shared/apiTypes.ts';
 import {
   COMPANIONS, COMPANION_ITEMS, COMPANION_MAX_LEVEL, COMPANION_MAX_STARS, COMPANION_SKINS, DUPLICATE_FRAGMENTS, EXTRA_FROM_TIER, FRAGMENT_EXCHANGE, GEAR_IMPROVE_STABLE,
-  GEAR_LEVEL_CAP, GEAR_REROLL_COST, GEAR_TIER_COST, RALLY_SUPPLY, RALLY_SUPPLY_DAILY, RALLY_SUPPLY_MIN_TROOPS, RECRUIT_PITY, SKILL_COOLDOWN_MS, STABLE_ID, STAR_FRAGMENTS, SURPLUS_FRAGMENTS, UNLOCK_FRAGMENTS,
-  companionLevelCap, companionStarCap, companionLevelCost, dailyRation, gearLevelCost, gearTierCap, isCompanionId, isCompanionSkin, isCompanionSlot,
+  GEAR_LEVEL_CAP, GEAR_REROLL_COST, GEAR_TIER_COST, RALLY_SUPPLY, RALLY_SUPPLY_DAILY, RALLY_SUPPLY_MIN_TROOPS, RECRUIT_PITY, SKILL_COOLDOWN_MS, STABLE_ID, SURPLUS_FRAGMENTS, UNLOCK_FRAGMENTS,
+  companionLevelCap, companionStarCap, companionLevelCost, dailyRation, gearLevelCost, nextStarPartCost, withStarPart, gearTierCap, isCompanionId, isCompanionSkin, isCompanionSlot,
   rollCompanion, rollExtra, sanitizeCompanions, utcDay,
   type CompanionsDTO, type GearTier, type Supply,
 } from '../shared/companionRules.ts';
@@ -161,8 +161,8 @@ export function runCompanionCommand(
   if (cmd.type === 'companion_star') {
     if (pet.stars >= COMPANION_MAX_STARS) return no('max_stars', 'Dieser Begleiter hat schon alle Sterne.');
     if (pet.stars >= companionStarCap(stable)) return no('stable_level', 'Dafür muss der Stall eine höhere Stufe haben.');
-    if (!payFragments(STAR_FRAGMENTS[pet.stars])) return no('no_fragments', 'Nicht genug Begleiterfragmente.');
-    pet.stars += 1;
+    if (!payFragments(nextStarPartCost(pet)!)) return no('no_fragments', 'Nicht genug Begleiterfragmente.');
+    Object.assign(pet, withStarPart(pet));
     if (pet.stars >= COMPANION_MAX_STARS) {
       // Eigene Fragmente nützen nun nichts mehr: zwei werden ein allgemeines
       inv[I.fragment] = have(I.fragment) + Math.floor(pet.fragments / 2);

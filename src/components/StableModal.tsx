@@ -25,6 +25,7 @@ import {
   type CompanionView,
 } from '../game/companionStore';
 import { gameNow } from '../game/gameClock';
+import { renderHeroStarSVG } from '../game/heroStar';
 import type { EconomyCommandRequest, RecruitResultDTO } from '../shared/apiTypes';
 import {
   COMPANION_IDS,
@@ -40,6 +41,10 @@ import {
   companionLevelCost,
   companionPower,
   companionStarCap,
+  companionStars,
+  COMPANION_STAR_PARTS,
+  nextStarPartCost,
+  withStarPart,
   dailyRation,
   EXTRA_FROM_TIER,
   GEAR_BONUS_LEVELS,
@@ -62,7 +67,7 @@ import {
   RECRUIT_PITY,
   skillActiveUntil,
   traitBonus,
-  STAR_FRAGMENTS,
+  STAR_PART_FRAGMENTS,
   UNLOCK_FRAGMENTS,
   utcDay,
   type CompanionBonus,
@@ -71,9 +76,11 @@ import {
   type CompanionRarity,
   type CompanionSkin,
   type CompanionSlot,
+  type CompanionStateDTO,
   type GearTier,
   type Supply,
 } from '../shared/companionRules';
+import { t } from '../shared/i18n';
 import { tm } from '../shared/mailI18n';
 
 const RARITY_NAMES = ['', 'Gewöhnlich', 'Selten', 'Episch', 'Legendär'];
@@ -91,6 +98,13 @@ const Cost: React.FC<{ need: Partial<Record<CompanionItem, number>>; have: Recor
 );
 const supplyText = (s: Supply | Record<string, number>) =>
   Object.entries(s).filter(([, n]) => Number(n) > 0).map(([id, n]) => `${num(Number(n))} × ${tm(COMPANION_ITEM_NAMES[id as CompanionItem])}`).join(', ');
+
+const starNum = (pet: CompanionStateDTO) => companionStars(pet).toLocaleString('de-DE');
+/** Fünf Sterne aus je fünf Teilen, wie bei den Helden. */
+const Stars: React.FC<{ pet: CompanionStateDTO }> = ({ pet }) => (
+  <span className="stall-stars" role="img" aria-label={tm(`${starNum(pet)} Sterne`)}
+    dangerouslySetInnerHTML={{ __html: Array.from({ length: COMPANION_MAX_STARS }, (_, i) => renderHeroStarSVG(i < pet.stars ? COMPANION_STAR_PARTS : i === pet.stars ? pet.starTier : 0, 17)).join('') }} />
+);
 
 /** Was sich durch den nächsten Schritt ändert. */
 const gain = (from: CompanionBonus, to: CompanionBonus) =>
@@ -232,7 +246,7 @@ const Pets: React.FC<{ v: CompanionView; id: CompanionId; slot: CompanionSlot | 
         <p>
           <b style={{ color }}>{tm(RARITY_NAMES[rule.rarity])}</b>
           {pet.unlocked && <span className="mono">{`${tm('St.')} ${pet.level}/${COMPANION_MAX_LEVEL}`}</span>}
-          {pet.unlocked && <span className="stall-stars" aria-label={tm(`${pet.stars} Sterne`)}>{'★'.repeat(pet.stars)}<i>{'★'.repeat(COMPANION_MAX_STARS - pet.stars)}</i></span>}
+          {pet.unlocked && <Stars pet={pet} />}
           {pet.unlocked && <span className="mono">{tm(`KK ${num(companionPower(id, pet))}`)}</span>}
         </p>
         {PLACEHOLDER_COMPANIONS.includes(id) && <small>{tm('Vorläufiges Aussehen')}</small>}
@@ -260,7 +274,7 @@ const Training: React.FC<{ v: CompanionView; id: CompanionId; busy: boolean; fra
   const now = companionBonus(id, pet);
   const cost = companionLevelCost(pet.level);
   const canTrain = pet.level < cap && (v.inventory.companionFood || 0) >= cost.food && (v.inventory.companionKit || 0) >= cost.kit;
-  const starCost = STAR_FRAGMENTS[pet.stars];
+  const starCost = nextStarPartCost(pet);
   const active = v.companions.active === id;
   const resting = pet.skillReadyAt > gameNow();
   const live = skillActiveUntil(pet) > gameNow();
@@ -280,7 +294,7 @@ const Training: React.FC<{ v: CompanionView; id: CompanionId; busy: boolean; fra
         <h4>{tm('Wirkung')}</h4>
         <p className="stall-stats">{bonusParts(companionBonus(id, pet, active && live)).join(', ')}</p>
         <h4>{tm(TRAIT_NAMES[id])}</h4>
-        <p>{bonusParts(traitBonus(id, pet.stars)).join(', ')}. {tm('Wirkt dauerhaft und ist oben schon mitgezählt.')}</p>
+        <p>{bonusParts(traitBonus(id, companionStars(pet))).join(', ')}. {tm('Wirkt dauerhaft und ist oben schon mitgezählt.')}</p>
         <ul className="stall-passives">
           {COMPANIONS[id].passives.map(([stat, value], i) => {
             const rank = passiveRank(i, pet.level);
@@ -313,9 +327,23 @@ const Training: React.FC<{ v: CompanionView; id: CompanionId; busy: boolean; fra
         <h4>{tm('Höhere Entwicklung')}</h4>
         {starCost === undefined ? <p>{tm('Dieser Begleiter hat schon alle Sterne.')}</p> : pet.stars >= companionStarCap(v.stableLevel) ? <p>{tm('Stern 4 und 5 gibt es ab Stall-Stufe 5.')}</p> : (
           <>
-            <p>{tm('Nächster Stern:')} {gain(now, companionBonus(id, { ...pet, stars: pet.stars + 1 }))}</p>
+            <div>
+              <div className="hd-star-parts-head">
+                <span>{t('hd.starProgress', { star: pet.stars + 1, part: pet.starTier })}</span>
+                <span className="mono">★ {starNum(pet)}</span>
+              </div>
+              <div className="hd-star-parts-track">
+                {STAR_PART_FRAGMENTS[pet.stars].map((c, i) => (
+                  <div key={i} className={`hd-star-part-pill${i < pet.starTier ? ' is-done' : i === pet.starTier ? ' is-next' : ''}${i === COMPANION_STAR_PARTS - 1 ? ' is-final' : ''}`}>
+                    <span className="hd-star-part-idx">{i + 1}/{COMPANION_STAR_PARTS}</span>
+                    <span className="hd-star-part-cost mono">{i < pet.starTier ? '✓' : c}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <p>{tm('Nächstes Teil:')} {gain(now, companionBonus(id, { ...pet, ...withStarPart(pet) })) || tm('kleine Verbesserung')}</p>
             <span className="stall-cost"><span className={fragments < starCost ? 'is-short' : ''}>{tm('Fragmente')} <span className="mono">{num(fragments)} / {starCost}</span></span></span>
-            <button type="button" className="btn-primary" disabled={busy || fragments < starCost} onClick={() => void run({ type: 'companion_star', companionId: id })}>{tm('Stern vergeben')}</button>
+            <button type="button" className="btn-primary" disabled={busy || fragments < starCost} onClick={() => void run({ type: 'companion_star', companionId: id })}>{tm(pet.starTier === COMPANION_STAR_PARTS - 1 ? 'Stern vergeben' : 'Stern-Teil vergeben')}</button>
           </>
         )}
       </div>

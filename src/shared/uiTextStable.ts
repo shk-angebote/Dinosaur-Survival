@@ -105,7 +105,8 @@ Trainieren|Train|Eğit|Entraîner|Trenuj|Trainen|훈련하기|训练
 Bis zu {num} Stufen|Up to {num} levels|En fazla {num} seviye|Jusqu’à {num} niveaux|Do {num} poziomów|Tot {num} niveaus|최대 {num}레벨|最多 {num} 级
 Höhere Entwicklung|Advancement|Üst gelişim|Évolution supérieure|Wyższy rozwój|Verdere ontwikkeling|상위 성장|进阶
 Dieser Begleiter hat schon alle Sterne.|This companion already has all stars.|Bu yoldaşın tüm yıldızları var.|Ce compagnon a déjà toutes ses étoiles.|Ten towarzysz ma już wszystkie gwiazdki.|Deze metgezel heeft al alle sterren.|이 동료는 이미 모든 별을 가지고 있습니다.|这只伙伴已满星。
-Nächster Stern:|Next star:|Sonraki yıldız:|Étoile suivante :|Następna gwiazdka:|Volgende ster:|다음 별:|下一颗星：
+Nächstes Teil:|Next part:|Sonraki parça:|Partie suivante :|Następna część:|Volgend deel:|다음 부분:|下一部分：
+Stern-Teil vergeben|Award star part|Yıldız parçası ver|Attribuer une partie d’étoile|Przyznaj część gwiazdki|Sterdeel toekennen|별 조각 부여|授予星级部分
 Stern {num} und {num2} gibt es ab Stall-Stufe {num3}.|Stars {num} and {num2} need stable level {num3}.|{num}. ve {num2}. yıldız için ahır seviyesi {num3} gerekir.|Les étoiles {num} et {num2} demandent le niveau {num3} de l’étable.|Gwiazdki {num} i {num2} wymagają poziomu {num3} stajni.|Ster {num} en {num2} zijn er vanaf stalniveau {num3}.|별 {num}, {num2}은 축사 {num3}레벨이 필요합니다.|第 {num}、{num2} 颗星需要兽栏 {num3} 级。
 Stern vergeben|Award star|Yıldız ver|Attribuer l’étoile|Przyznaj gwiazdkę|Ster toekennen|별 부여|授予星级
 Fell|Coat|Post|Pelage|Futro|Vacht|털|毛色

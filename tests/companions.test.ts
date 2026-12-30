@@ -96,7 +96,15 @@ test('Freischalten, Training, Sterne und Fell: zahlen und Grenzen einhalten', ()
   const low = book(['wolf'], { level: 5 }, { buildings: { bonfire: { level: 25, workers: 0 }, stable: { level: 1, workers: 0 } } });
   assert.equal(cmd(low, { type: 'companion_train', companionId: 'wolf' }).response.code, 'stable_level');
   assert.equal(cmd(r.ledger, { type: 'companion_skin', companionId: 'wolf', itemId: 'ember' }).response.code, 'skin_locked');
-  for (let i = 0; i < 5; i++) r = ok(r.ledger, { type: 'companion_star', companionId: 'wolf' });
+  assert.deepEqual([r.ledger.companions.pets.wolf.stars, r.ledger.companions.pets.wolf.starTier], [0, 0], 'neu ohne Stern');
+  const had = r.ledger.inventory.companionFragment;
+  for (let i = 1; i <= 25; i++) {
+    r = ok(r.ledger, { type: 'companion_star', companionId: 'wolf' });
+    const { stars, starTier } = r.ledger.companions.pets.wolf;
+    assert.deepEqual([stars, starTier], [Math.floor(i / 5), i % 5]);
+    if (i === 5) assert.equal(had - r.ledger.inventory.companionFragment, 15, 'der erste Stern kostet so viel wie früher');
+  }
+  assert.equal(had - r.ledger.inventory.companionFragment, 230, 'alle fünf Sterne kosten so viel wie früher');
   assert.equal(cmd(r.ledger, { type: 'companion_star', companionId: 'wolf' }).response.code, 'max_stars');
   assert.equal(ok(r.ledger, { type: 'companion_skin', companionId: 'wolf', itemId: 'ember' }).ledger.companions.pets.wolf.skin, 'ember');
   assert.equal(cmd(book(['wolf'], { stars: 3 }, { buildings: { bonfire: { level: 25, workers: 0 }, stable: { level: 4, workers: 0 } } }), { type: 'companion_star', companionId: 'wolf' }).response.code, 'stable_level');
@@ -276,7 +284,7 @@ test('Hat ein Begleiter alle Sterne, werden Doppelte zu allgemeinen Fragmenten, 
   assert.equal(swap.response.inventory.companionFragment, before + got - 10);
   assert.equal(swap.response.inventory.companionKit, 102);
   assert.equal(cmd(book([], {}, { inventory: { companionFragment: 9 } }), { type: 'companion_exchange' }).response.code, 'no_fragments');
-  const last = book(['wolf'], { stars: 4, fragments: 111 });
+  const last = book(['wolf'], { stars: 4, starTier: 4, fragments: 51 });
   const star = ok(last, { type: 'companion_star', companionId: 'wolf' });
   assert.equal(star.ledger.companions.pets.wolf.fragments, 0);
   assert.equal(star.ledger.inventory.companionFragment, before + 10, 'von 21 übrigen wird die Hälfte allgemein');
