@@ -19301,6 +19301,62 @@
   color: #a8a29e;
 }
 
+.speedup-all-btn {
+  width: 100%;
+  min-height: 44px;
+  font-size: 13.5px;
+}
+
+.speedup-all-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(28, 22, 18, 0.92);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #f5efe6;
+}
+
+.speedup-all-ask p {
+  margin: 0;
+}
+
+.speedup-all-ask-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.speedup-all-label {
+  color: var(--text-secondary);
+}
+
+.speedup-all-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.speedup-all-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+}
+
+.speedup-all-ask .speedup-use-btn {
+  min-height: 42px;
+  font-size: 13px;
+}
+
+.speedup-use-btn.is-quiet {
+  border-color: rgba(120, 113, 108, 0.6);
+  background: rgba(41, 37, 36, 0.85);
+}
+
 /* ==================== LANGUAGE SELECTOR IN SETTINGS ==================== */
 .settings-lang-box {
   display: flex;

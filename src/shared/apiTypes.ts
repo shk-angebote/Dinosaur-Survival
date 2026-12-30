@@ -472,6 +472,7 @@ export type EconomyCommandType =
   | 'troop_heal_herbal'
   | 'troop_heal_speedup_item'
   | 'troop_heal_speedup_sapphires'
+  | 'speedup_all'
   | 'troop_revive'
   | 'teleport'
   | 'shield_buy'
@@ -533,6 +534,9 @@ export interface EconomyCommandRequest {
   tileX?: number;
   tileY?: number;
   buildingId?: string;
+  /** Nur speedup_all: Art des Vorgangs und ob auch allgemeine Beschleuniger verbraucht werden dürfen. */
+  speedupKind?: 'build' | 'research' | 'train' | 'heal';
+  allowGeneral?: boolean;
   /** Nur für build_speedup_item und open_crate. */
   itemId?: string;
   /** Nur für open_crate: Anzahl (1 bis Bestand). */
@@ -631,6 +635,8 @@ export interface EconomyCommandResponse {
   excessSec?: number;
   /** Bei Beschleunigern: kleinere Beschleuniger, die der Server für den Überschuss gutgeschrieben hat. */
   speedupRefunds?: { itemId: string; count: number }[];
+  /** Nur speedup_all: verbrauchte Beschleuniger. */
+  speedupsUsed?: { itemId: string; count: number }[];
   /** Bei open_crate: gutgeschriebene Rohstoffe. */
   crateGain?: Partial<Record<ResourceKey, number>>;
   crateCount?: number;

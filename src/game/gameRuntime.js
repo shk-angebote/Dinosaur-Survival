@@ -134,6 +134,7 @@ import {
   computeSpeedupExcessRefund,
   maxLevelOf,
 } from './villageBuildings';
+import { planSpeedups } from '../shared/speedupPlan';
 import { huntCounterPct } from '../shared/combatPower';
 import { resolveExplorationBattle } from '../shared/gameEngine';
 import {
@@ -4910,6 +4911,68 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           return refunds
             .map((r) => `${r.count}× ${r.shortLabel || r.name}`)
             .join(', ');
+        }
+
+        /** Welche Beschleuniger „Alle nötigen einsetzen“ verbraucht (Vorschau; der Server rechnet mit derselben Funktion). */
+        function planAllSpeedups(kind, job, allowGeneral) {
+          const stock = INVENTORY_ITEMS.filter((i) => i.actionType === 'speedup').map((i) => ({
+            id: i.id,
+            seconds: Number(i.seconds) || 0,
+            target: i.speedupTarget || 'general',
+            have: Math.max(0, Number(state.inventory?.[i.id] || 0))
+          }));
+          return planSpeedups(stock, kind, (job.endsAt - gameNow()) / 1000, allowGeneral);
+        }
+
+        /** Knopf gedrückt: Reichen die passenden nicht, zuerst nach den allgemeinen fragen. */
+        function useAllSpeedups(kind, targetId, answer = null) {
+          const active = resolveActiveSpeedupJob(kind, targetId);
+          if (!active || !active.job) {
+            closeCenterModal();
+            return;
+          }
+          const own = planAllSpeedups(kind, active.job, false);
+          const withGeneral = planAllSpeedups(kind, active.job, true);
+          if (!answer && !own.finishes && withGeneral.used.length > own.used.length) {
+            openSpeedupModal(kind, targetId, null, true);
+            return;
+          }
+          const allowGeneral = answer === 'general';
+          if (!isServerManaged()) {
+            // Offline-Entwicklung: einzeln anwenden, der letzte schließt ab und erstattet
+            for (const u of (allowGeneral ? withGeneral : own).used) {
+              for (let n = 0; n < u.count; n++) if (!applySpeedupItemToQueue(u.itemId, kind, targetId).ok) return;
+            }
+            if (resolveActiveSpeedupJob(kind, targetId)?.job === active.job) openSpeedupModal(kind, targetId);
+            else closeCenterModal();
+            return;
+          }
+          if (buildCommandBusy) return;
+          buildCommandBusy = true;
+          runServerCommand(
+            { type: 'speedup_all', speedupKind: kind, allowGeneral, buildingId: active.job.buildingId, troopType: kind === 'train' ? active.targetId : undefined },
+            (resp) => {
+              if (!resp.ok) return;
+              for (const u of resp.speedupsUsed || []) state.inventory[u.itemId] = Math.max(0, Number(state.inventory[u.itemId] || 0) - u.count);
+              applyServerEconomy(resp);
+              // Der Server hat die Erstattung schon gebucht (false = keine eigene Meldung)
+              for (const rf of resp.speedupRefunds || []) addInventoryItem(rf.itemId, rf.count, false);
+            }
+          )
+            .then((resp) => {
+              if (!resp.ok) {
+                SoundFX.play('error');
+                showToast(describeCommandError(resp), 'err');
+              }
+              if (activeSpeedupModal) {
+                // Läuft daneben noch ein anderer Ausbau, soll das Fenster nicht zu ihm springen
+                if (resp.ok && resolveActiveSpeedupJob(kind, targetId)?.targetId !== active.targetId) closeCenterModal();
+                else openSpeedupModal(kind, targetId, { ok: resp.ok, message: resp.ok ? 'Beschleunigt.' : describeCommandError(resp) });
+              }
+            })
+            .finally(() => {
+              buildCommandBusy = false;
+            });
         }
 
         function applySpeedupItemToQueue(itemId, kind, targetId = null) {
@@ -22223,7 +22286,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (fillEl) fillEl.style.width = `${pct.toFixed(1)}%`;
         }
 
-        function openSpeedupModal(kind, targetId = null, feedback = null) {
+        function openSpeedupModal(kind, targetId = null, feedback = null, ask = false) {
           const active = resolveActiveSpeedupJob(kind, targetId);
           if (!active || !active.job) {
             SoundFX.play('error');
@@ -22237,6 +22300,30 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const remSec = Math.max(0, Math.ceil((active.job.endsAt - now) / 1000));
           const pct = Math.min(100, Math.max(0, ((total - remSec) / total) * 100));
           const { categoryItems, generalItems } = getMatchingSpeedupDefinitions(INVENTORY_ITEMS, kind);
+
+          const ownPlan = planAllSpeedups(kind, active.job, false);
+          const fullPlan = planAllSpeedups(kind, active.job, true);
+          const renderUses = (used) =>
+            `<ul class="speedup-all-list">${used
+              .map((u) => `<li><span>${escapeHtmlMp(INVENTORY_ITEMS.find((i) => i.id === u.itemId)?.name || u.itemId)}</span><strong class="mono">${fmtNum(u.count)}×</strong></li>`)
+              .join('')}</ul>`;
+          const renderAsk = () => `
+              <div class="speedup-all-ask" role="alertdialog" aria-labelledby="speedupAskTitle">
+                <div class="speedup-all-ask-title" id="speedupAskTitle">Auch allgemeine Beschleuniger verwenden?</div>
+                <p>Deine passenden Beschleuniger reichen nicht aus.</p>
+                <p class="speedup-all-label">Wird verbraucht:</p>
+                ${renderUses(fullPlan.used)}
+                ${
+                  fullPlan.finishes
+                    ? '<p>Damit ist der Vorgang sofort fertig.</p>'
+                    : `<p><span>Auch das reicht nicht ganz. Danach bleiben noch:</span> <strong class="mono">${fmtClock(fullPlan.leftSec)}</strong></p>`
+                }
+                ${fullPlan.refunds.length ? '<p>Zu viel verbrauchte Zeit bekommst du als kleinere Beschleuniger zurück.</p>' : ''}
+                <button type="button" class="speedup-use-btn" data-use-all-speedups="general">Ja, auch allgemeine</button>
+                ${ownPlan.used.length ? '<button type="button" class="speedup-use-btn is-quiet" data-use-all-speedups="own">Nur passende einsetzen</button>' : ''}
+                <button type="button" class="speedup-use-btn is-quiet" data-use-all-speedups="cancel">Abbrechen</button>
+              </div>
+            `;
 
           const renderSpeedupRow = (it) => {
             const count = Math.max(0, Number(state.inventory?.[it.id] || 0));
@@ -22305,9 +22392,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   : ''
               }
 
+              ${ask ? '' : `<button type="button" class="speedup-use-btn speedup-all-btn" data-use-all-speedups="start" ${fullPlan.used.length ? '' : 'disabled'}>Alle nötigen einsetzen</button>`}
+
               <div class="speedup-modal-scroll">
+                ${ask ? renderAsk() : ''}
                 ${
-                  categoryItems.length > 0
+                  !ask && categoryItems.length > 0
                     ? `
                       <div>
                         <div class="speedup-group-title">${escapeHtmlMp(meta.categoryLabel)}</div>
@@ -22318,7 +22408,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     `
                     : ''
                 }
-                <div>
+                <div ${ask ? 'hidden' : ''}>
                   <div class="speedup-group-title">Allgemeine Beschleuniger</div>
                   <div class="speedup-item-list">
                     ${generalItems.map(renderSpeedupRow).join('')}
@@ -27030,6 +27120,14 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 showToast(res.message, 'warn');
               }
               openSettingsModal('giftcodes', { ok: res.ok, message: res.message });
+              return;
+            }
+            const allSpeedupsBtn = e.target.closest('[data-use-all-speedups]');
+            if (allSpeedupsBtn && activeSpeedupModal) {
+              const { kind, targetId } = activeSpeedupModal;
+              const step = allSpeedupsBtn.dataset.useAllSpeedups;
+              if (step === 'cancel') openSpeedupModal(kind, targetId);
+              else useAllSpeedups(kind, targetId, step === 'start' ? null : step);
               return;
             }
             const useSpeedupBtn = e.target.closest('[data-use-speedup-item]');

@@ -1,0 +1,13 @@
+{
+  "version": "0.27.0",
+  "kind": "patch",
+  "date": "2026-12-30",
+  "title": "Alle Beschleuniger auf einmal",
+  "points": [
+    "Neu im Beschleuniger-Fenster: Mit „Alle nötigen einsetzen“ wird ein Vorgang mit einem Tipp fertig, statt jeden Beschleuniger einzeln zu benutzen.",
+    "Das gilt für Ausbau, Forschung, Ausbildung und Heilung.",
+    "Zuerst werden immer die passenden Beschleuniger genommen, zum Beispiel Bau-Beschleuniger für einen Ausbau.",
+    "Reichen die nicht aus, fragt das Spiel, ob es auch allgemeine Beschleuniger nehmen darf. Vorher siehst du genau, was verbraucht wird.",
+    "Bleibt mehr als fünf Minuten zu viel übrig, bekommst du die Zeit als kleinere Beschleuniger zurück, wenn es passende gibt."
+  ]
+}

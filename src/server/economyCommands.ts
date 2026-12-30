@@ -10,6 +10,7 @@ import { researchBonus } from '../shared/researchTree.ts';
 import { SHIELD_ITEMS, SHIELD_WARNING, dropShieldForAttack, shieldRemainingMs } from '../shared/shieldRules.ts';
 import { ASH_ITEM, grantExpeditionAsh } from '../shared/volcanicAsh.ts';
 import { computeSpeedupExcessRefund } from '../shared/speedupRefund.ts';
+import { planSpeedups } from '../shared/speedupPlan.ts';
 import type {
   BuildJobDTO,
   BuildRewardDTO,
@@ -523,6 +524,35 @@ function runEconomyCommand(
     const jobs = [build.slot1, build.slot2].filter((j): j is BuildJobDTO => Boolean(j));
     return buildingId ? jobs.find((j) => j.buildingId === buildingId) : jobs.sort((a, b) => a.endsAt - b.endsAt)[0];
   };
+
+  // Alle nötigen Beschleuniger auf einmal: Der Server wählt sie selbst aus seinem Rucksack, der Browser sagt nur, ob allgemeine erlaubt sind
+  if (command.type === 'speedup_all') {
+    const kind = command.speedupKind;
+    const troopType = TROOP_TYPES.find((t) => t === command.troopType);
+    const job =
+      kind === 'build' ? findJob(command.buildingId)
+      : kind === 'research' ? ledger.research?.active
+      : kind === 'train' ? (troopType ? ledger.troops?.jobs[troopType] : undefined)
+      : kind === 'heal' ? ledger.troops?.heal
+      : undefined;
+    if (!kind || !job) return reject(ledger, completed, nowMs, 'no_job', 'Kein aktiver Vorgang zum Beschleunigen.');
+    const bag = ledger.inventory;
+    const plan = planSpeedups(
+      Object.entries(SPEEDUP_ITEMS).map(([id, d]) => ({ id, seconds: d.seconds, target: d.target, have: bag?.[id] ?? 0 })),
+      kind, (job.endsAt - nowMs) / 1000, command.allowGeneral === true
+    );
+    if (!bag || !plan.used.length) return reject(ledger, completed, nowMs, 'no_item', 'Dieser Beschleuniger ist nicht im Rucksack.');
+    for (const u of plan.used) {
+      bag[u.itemId] -= u.count;
+      job.endsAt -= SPEEDUP_ITEMS[u.itemId].seconds * 1000 * u.count;
+    }
+    for (const r of plan.refunds) bag[r.itemId] = (bag[r.itemId] || 0) + r.count;
+    const done = advanceLedger(ledger, uid, nowMs, true);
+    return {
+      ledger: done.ledger,
+      response: { ...snapshot(done.ledger, [...completed, ...done.completed], nowMs), speedupsUsed: plan.used, speedupRefunds: plan.refunds },
+    };
+  }
 
   if (command.type === 'build_speedup_item') {
     const def = typeof command.itemId === 'string' ? SPEEDUP_ITEMS[command.itemId] : undefined;

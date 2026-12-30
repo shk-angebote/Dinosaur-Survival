@@ -47,6 +47,17 @@ function wounded(over: Record<string, unknown> = {}, infLvl = 3, workers = 0): E
   return b.ledger;
 }
 
+test('Alle nötigen Beschleuniger auf einmal: Heilung wird fertig, der Überschuss kommt zurück', () => {
+  const l = wounded({ inventory: { speedup_heal_1h: 1, speedup5m: 3 } });
+  const s = cmd(l, { type: 'troop_heal_start', injured: { slinger: 30, clubman: 6 } });
+  assert.equal(s.response.ok, true, s.response.error);
+  const r = cmd(s.ledger, { type: 'speedup_all', speedupKind: 'heal' }, T0 + 2000);
+  assert.equal(r.response.ok, true, r.response.error);
+  assert.deepEqual(r.response.speedupsUsed, [{ itemId: 'speedup_heal_1h', count: 1 }]);
+  assert.ok(r.response.speedupRefunds.length > 0);
+  assert.equal(r.ledger.troops.heal, null);
+});
+
 test('Regeln: Kapazität stimmt mit dem Dorf-Code überein, Kosten und Dauer', () => {
   for (const l of [0, 1, 5, 25, 99]) assert.equal(calcInfirmaryCapacity(l), fromVillage(l), `Stufe ${l}`);
   const h = calcHealing(36, 3, 0);
