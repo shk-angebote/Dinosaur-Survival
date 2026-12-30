@@ -10,7 +10,7 @@ import { GEAR_MILESTONES, gearPower } from '../shared/gearRules';
 import { fitTroops, heroMarchCapacity, marchCapacity, maxMarchCapacity, rallyCapacity, troopSliderMax } from '../shared/marchSize';
 import { marchSpeedPct } from '../shared/marchRules';
 import { pvpBarricade } from '../shared/pvpRules';
-import { barricadeDefensePower } from '../shared/powerRules';
+import { buildingsPower } from '../shared/powerRules';
 import { HUD_ICONS, gameIcon } from './hudIcons';
 import { buildingActions } from './buildingActions';
 import { barracksTabs, upgradeSources } from './barracksView';
@@ -24046,17 +24046,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         function getPlayerCombatPowerBreakdown() {
-          let buildings = 0;
-          for (const id of BUILDING_ORDER) {
-            const b = state.buildings && state.buildings[id];
-            if (b && b.level > 0) {
-              if (id === 'barricade') {
-                buildings += barricadeDefensePower(b.level);
-              } else {
-                buildings += b.level * (id === 'bonfire' ? 180 : 65);
-              }
-            }
-          }
+          const buildings = buildingsPower(state.buildings);
           let heroes = 0;
           let heroGear = 0;
           for (const def of HEROES_LIST) {

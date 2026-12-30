@@ -1,8 +1,8 @@
 /**
  * Gesamte Kampfkraft eines Spielers ("KK" oben im Spiel), gerechnet aus dem Server-Buch.
- * Dieselbe Formel wie getPlayerCombatPowerBreakdown in gameRuntime.js, damit beide Zahlen gleich sind.
+ * Dieselbe Rechnung wie getPlayerCombatPowerBreakdown in gameRuntime.js, damit beide Zahlen gleich sind.
  */
-import { STABLE_BONFIRE } from './buildingRules.ts';
+import { BUILDING_RULES, STABLE_BONFIRE, maxLevelOf } from './buildingRules.ts';
 import { INITIAL_SETTLEMENT_POWER, type EconomyLedgerDTO } from './apiTypes.ts';
 import { gearItemPower, heroPower } from './combatPower.ts';
 import { GEAR_SLOT_KEYS } from './gearRules.ts';
@@ -27,21 +27,27 @@ export const troopBonusPct = (ledger: EconomyLedgerDTO): number =>
 /** An Zitadelle und Dinonestern kommt der Kriegsrat der Allianz dazu. */
 export const volcanoBonusPct = (ledger: EconomyLedgerDTO): number => troopBonusPct(ledger) + (ledger.inputs?.alliance?.volcanoPct ?? 0);
 
-/** Was die Barrikade zur angezeigten Kampfkraft beiträgt. Im Kampf ums Dorf zählt pvpBarricade (pvpRules.ts). */
-export const barricadeDefensePower = (level: number): number => (level > 0 ? 120 + (level - 1) * 95 : 0);
+/**
+ * Kampfkraft der Gebäude: `perLevel` × Stufe + `cubic` × Stufe³, mal Gewicht. Hohe Stufen zählen also viel mehr.
+ * Mit `cubic: 27` bringt ein voll ausgebautes Dorf rund 8 Mio. (Wunsch des Auftraggebers).
+ * Zählt nur für Anzeige, Ranglisten, PvP-Punkte und Beitrittsgrenzen. Im Kampf ums Dorf zählt pvpBarricade (pvpRules.ts).
+ */
+export const BUILDING_POWER = { perLevel: 65, cubic: 27, weight: { bonfire: 2.8, barricade: 1.5 } as Record<string, number> } as const;
 
-const BUILDING_POWER_IDS = [
-  'bonfire', 'lumber', 'quarry', 'hunter', 'hut', 'slinger', 'clubman', 'dinorider',
-  'hero_cave', 'workshop', 'scout', 'infirmary', 'graveyard', 'marketplace', 'warehouse', 'barricade', 'stable',
-];
+export function buildingPower(id: string, rawLevel: unknown): number {
+  if (!Object.hasOwn(BUILDING_RULES, id)) return 0;
+  const level = Math.min(maxLevelOf(id), Math.max(0, Math.floor(Number(rawLevel) || 0)));
+  if (level === 0) return 0;
+  // Der Stall hat nur 5 Stufen: Es zählt die Signalfeuer-Stufe, die er dafür braucht
+  const l = id === 'stable' ? STABLE_BONFIRE[level - 1] : level;
+  return Math.round((BUILDING_POWER.perLevel * l + BUILDING_POWER.cubic * l ** 3) * (BUILDING_POWER.weight[id] ?? 1));
+}
+
+export const buildingsPower = (buildings: Record<string, { level?: unknown } | null | undefined> | null | undefined): number =>
+  Object.entries(buildings ?? {}).reduce((sum, [id, b]) => sum + buildingPower(id, b?.level), 0);
 
 export function playerPower(ledger: EconomyLedgerDTO): PlayerPower {
-  let buildings = 0;
-  for (const id of BUILDING_POWER_IDS) {
-    const level = Math.max(0, Math.floor(Number(ledger.buildings?.[id]?.level) || 0));
-    if (level <= 0) continue;
-    buildings += id === 'barricade' ? barricadeDefensePower(level) : (id === 'stable' ? STABLE_BONFIRE[Math.min(STABLE_BONFIRE.length, level) - 1] : level) * (id === 'bonfire' ? 180 : 65);
-  }
+  const buildings = buildingsPower(ledger.buildings);
 
   let heroes = 0;
   let heroGear = 0;

@@ -1,0 +1,13 @@
+{
+  "version": "0.20.0",
+  "kind": "patch",
+  "date": "2026-12-30",
+  "title": "Gebäude zählen viel mehr zur Kampfkraft",
+  "points": [
+    "Deine Gebäude bringen jetzt deutlich mehr Kampfkraft. Je höher die Stufe, desto mehr zählt sie. Ein voll ausgebautes Dorf bringt rund 8 Millionen.",
+    "Am meisten zählt das Signalfeuer, die Barrikade etwas mehr als andere Gebäude.",
+    "Das gilt sofort für alle Dörfer. Die Plätze in den Ranglisten können sich dadurch verschieben.",
+    "In der PvP-Rangliste gelten gut ausgebaute Dörfer jetzt als stärkere Gegner.",
+    "Am Ausgang der Kämpfe ändert sich nichts. Dort zählen weiter Truppen, Helden und Boni."
+  ]
+}

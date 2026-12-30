@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { playerPower } from '../src/shared/powerRules.ts';
+import { buildingsPower, playerPower } from '../src/shared/powerRules.ts';
 import { buildRankings, type RankingPlayer } from '../src/server/rankings.ts';
 import { gearItemPower } from '../src/shared/combatPower.ts';
 import { getVipRule } from '../src/shared/vipRules.ts';
@@ -14,15 +14,16 @@ const ledger = (over: Record<string, unknown> = {}): EconomyLedgerDTO =>
   ({ buildings: {}, ...over }) as unknown as EconomyLedgerDTO;
 
 test('Kampfkraft rechnet wie die KK-Anzeige: Gebaeude, Barrikade, Truppenstufen, Forschung', () => {
+  const buildings = { bonfire: { level: 3, workers: 0 }, lumber: { level: 2, workers: 1 }, barricade: { level: 2, workers: 0 } };
   const p = playerPower(
     ledger({
-      buildings: { bonfire: { level: 3, workers: 0 }, lumber: { level: 2, workers: 1 }, barricade: { level: 2, workers: 0 } },
+      buildings,
       troops: { tiers: { slinger: { 1: 10, 2: 10 }, clubman: {}, dinorider: {} } },
       research: { active: null, completed: ['a', 'b'] },
     })
   );
   const vip = 1 + getVipRule(0).troopPowerPct / 100;
-  assert.equal(p.buildings, 3 * 180 + 2 * 65 + 215);
+  assert.equal(p.buildings, buildingsPower(buildings)); // Zahlen: tests/buildingPower.test.ts
   assert.equal(p.troops, Math.round((10 * 14 + 10 * 19) * vip));
   assert.equal(p.research, 280);
   assert.equal(p.total, p.buildings + p.troops + p.research);
@@ -92,7 +93,7 @@ test('Allianz-Kampfkraft ist die Summe der Mitglieder, eigene Allianz wird marki
     viewerUid: 'c',
   });
   const sum = playerPower(players[0].ledger).total + playerPower(players[1].ledger).total;
-  assert.deepEqual(r.alliance.top.map((e) => [e.id, e.value]), [['y', sum], ['x', 180]]);
+  assert.deepEqual(r.alliance.top.map((e) => [e.id, e.value]), [['y', sum], ['x', playerPower(players[2].ledger).total]]);
   assert.equal(r.alliance.own?.id, 'x');
   assert.equal(r.power.top.find((e) => e.id === 'a')?.tag, 'GR');
 });
