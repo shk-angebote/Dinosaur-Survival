@@ -25,7 +25,9 @@ test('Alle Links und Sprungziele stimmen, auch unter dem Pfad der zweiten Welt',
     for (const [, href] of html.matchAll(/(?:href|src|action)="([^"]+)"/g)) {
       assert.ok(href.startsWith('/w/2/') || href.startsWith('#'), `${path}: ${href}`);
       const target = href.split('#')[0].replace('/w/2/wiki', '') || '/';
-      if (href.startsWith('/w/2/wiki') && !/\.(css|js|json)$|^\/suche/.test(target)) assert.ok(wiki.pages.has(target), `${path} -> ${href}`);
+      if (href.startsWith('/w/2/wiki') && !/\.(css|js|json|webp)$|^\/suche/.test(target)) assert.ok(wiki.pages.has(target), `${path} -> ${href}`);
+      const [, anchor] = href.split('#');
+      if (anchor && !href.startsWith('#')) assert.ok(wiki.pages.get(target)?.includes(`id="${anchor}"`), `${path} -> ${href}`);
       if (href.startsWith('#')) assert.ok(html.includes(`id="${href.slice(1)}"`), `${path} -> ${href}`);
     }
     assert.doesNotMatch(html, /undefined|NaN|\[object|null</, path);

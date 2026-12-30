@@ -40,3 +40,8 @@ for (const form of document.querySelectorAll('.search')) {
   document.addEventListener('pointerdown', (e) => { if (!form.contains(e.target)) close(); });
   form.addEventListener('focusout', (e) => { if (e.relatedTarget && !form.contains(e.relatedTarget)) close(); });
 }
+
+// Handy: Die Bereiche lassen sich seitlich schieben, der aktuelle soll zu sehen sein
+const nav = document.querySelector('.top nav');
+const here = nav?.querySelector('[aria-current]');
+if (here) nav.scrollLeft = here.offsetLeft - nav.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2;

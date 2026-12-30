@@ -3,7 +3,7 @@
  * Je Zeile: de|en|tr|fr|pl|nl|ko|zh. {num} steht für Zahlen, andere Platzhalter für Namen.
  */
 const ROWS = `
-Wiki: Gebäude, Items und Dinos nachschlagen|Wiki: look up buildings, items and dinos (German)|Wiki: binalar, eşyalar ve dinolar (Almanca)|Wiki : bâtiments, objets et dinos (en allemand)|Wiki: budynki, przedmioty i dinozaury (po niemiecku)|Wiki: gebouwen, items en dino’s opzoeken (Duits)|위키: 건물, 아이템, 공룡 찾아보기 (독일어)|维基：查询建筑、道具和恐龙（德语）
+Wiki: Alles zum Nachschlagen|Wiki: look everything up (German)|Wiki: her şeyi burada bul (Almanca)|Wiki : toutes les infos du jeu (en allemand)|Wiki: wszystko o grze (po niemiecku)|Wiki: alles opzoeken (Duits)|위키: 게임 정보 찾아보기 (독일어)|维基：查询游戏资料（德语）
 Ungültiger Beschleuniger.|Invalid speed-up.|Geçersiz hızlandırıcı.|Accélérateur invalide.|Nieprawidłowe przyspieszenie.|Ongeldige versneller.|잘못된 가속 아이템입니다.|无效的加速道具。
 {name} ist nicht mehr vorrätig.|{name} is out of stock.|{name} tükendi.|{name} est épuisé.|{name}: brak w zapasie.|{name} is op.|{name} 재고가 없습니다.|{name}已用完。
 {name} passt nicht zu diesem Vorgang.|{name} cannot be used here.|{name} bu işleme uygun değil.|{name} ne convient pas ici.|{name} nie pasuje do tej czynności.|{name} past niet bij deze taak.|{name}은(는) 여기에 쓸 수 없습니다.|{name}不适用于此操作。

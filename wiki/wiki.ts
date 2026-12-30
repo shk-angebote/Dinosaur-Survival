@@ -8,6 +8,7 @@ import { BUILDING_UNLOCK_BONFIRE_LEVEL } from '../src/shared/buildingRequirement
 import { BUILDING_RULES, calcBuildingCost, calcBuildingDuration, FREE_FINISH_SEC, maxLevelOf } from '../src/shared/buildingRules.ts';
 import { DINO_SPECIES, getDinoCombatPower, type DinoSpeciesRule } from '../src/shared/dinoRules.ts';
 import { GIFT_ITEMS, type GiftGroup, type GiftItem } from '../src/shared/giftItems.ts';
+import { HERO_ROSTER } from '../src/shared/heroRules.ts';
 import { DINO_HUNT_STAMINA_COST, HUNT_SAFE_RATIO } from '../src/shared/huntRules.ts';
 import { getInventoryItemDisplay, getLanguage, setLanguage } from '../src/shared/i18n.ts';
 import { getBuildingDisplayMeta } from '../src/shared/i18nBuildingsAndUnits.ts';
@@ -15,7 +16,12 @@ import { getDinoSpeciesDisplayMeta } from '../src/shared/i18nWorldAndCombat.ts';
 import { buildingPower } from '../src/shared/powerRules.ts';
 import { DINO_SPECIES_WEIGHTS_BY_ZONE } from '../src/shared/worldDinos.ts';
 import { getDinoIconSVG } from '../src/game/worldHuntAndCombat.js';
+import { addResearch, addTroops } from './army.ts';
 import { BUILDING_FACTS, fmtTime, num } from './buildings.ts';
+import { addCompanions } from './companions.ts';
+import { addGear, addHeroes } from './heroes.ts';
+import { esc, slug, type Kit, type ListRow, type PageOptions } from './kit.ts';
+import { addPower, addVip } from './power.ts';
 import { itemSources, type Source, type SourceArea } from './sources.ts';
 
 const RES = { meat: 'Fleisch', wood: 'Holz', stone: 'Stein', fur: 'Fell' } as const;
@@ -24,6 +30,16 @@ const KEYS = Object.keys(RES) as Res[];
 
 const GROUPS: Record<GiftGroup, string> = {
   heroes: 'Helden und Ausrüstung', boosts: 'Beschleuniger', travel: 'Reisen und Schutz', crates: 'Vorratskisten', stable: 'Stall und Begleiter', other: 'Sonstiges',
+};
+const SECTIONS: [string, string][] = [
+  ['gebaeude', 'Gebäude'], ['items', 'Items'], ['dinos', 'Dinos'], ['helden', 'Helden'], ['ausruestung', 'Ausrüstung'],
+  ['forschung', 'Forschung'], ['truppen', 'Truppen'], ['begleiter', 'Begleiter'], ['vip', 'VIP'], ['kampfkraft', 'Kampfkraft'],
+];
+/** Gebäude und Item-Gruppen, zu denen es einen eigenen Bereich gibt. */
+const MORE: Record<string, string[]> = {
+  workshop: ['forschung'], slinger: ['truppen'], clubman: ['truppen'], dinorider: ['truppen'], hero_cave: ['helden'], stable: ['begleiter'], infirmary: ['truppen'],
+  heroXp: ['helden'], bones: ['helden'], goldenBones: ['helden'], pvpPaint: ['helden'], pvePaint: ['helden'], hero_shard_rare: ['helden'], hero_shard_epic: ['helden'], hero_shard_legendary: ['helden'],
+  gearChest: ['ausruestung'], amethystSmall: ['ausruestung'], amethystLarge: ['ausruestung'], dodoEssence: ['ausruestung'], volcanicAsh: ['forschung'], vipToken100: ['vip'], vipToken500: ['vip'],
 };
 const AREAS: SourceArea[] = ['Jagd', 'Sammeln', 'Expedition', 'Erkundung', 'Dorf', 'Belohnungen', 'Events', 'Allianz', 'Saphire', 'Shop'];
 
@@ -38,9 +54,6 @@ const STABLE_USES: Record<string, string> = {
   companionEssence: 'Für bessere Begleiter-Ausrüstung ab Violett und um ihren Zusatzwert neu auszuwürfeln.',
 };
 
-export const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const slug = (s: string): string =>
-  s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /** Für die Suche: „Holzfäller“, „holzfaeller“ und „HOLZFALLER“ sind dasselbe. */
 const fold = (s: string): string =>
   s.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/([aou])e/g, '$1').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -83,13 +96,13 @@ function build(basePath: string): Wiki {
 <ul class="hits" hidden></ul>
 </form>`;
 
-  const page = (o: { title: string; lead?: string; body: string; section?: string; crumbs?: [string, string][]; q?: string; bigSearch?: boolean; desc?: string }): string => `<!doctype html>
+  const page = (o: PageOptions): string => `<!doctype html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(o.title)}${o.title === 'Ashvale Wiki' ? '' : ' | Ashvale Wiki'}</title>
-<meta name="description" content="${esc(o.desc ?? o.lead ?? 'Nachschlagewerk für Ashvale Tribes: Gebäude, Items und Dinos.')}">
+<meta name="description" content="${esc(o.desc ?? o.lead ?? 'Nachschlagewerk für Ashvale Tribes: Gebäude, Items, Dinos, Helden, Forschung und mehr.')}">
 <meta name="theme-color" content="#1a1613">
 <link rel="icon" type="image/svg+xml" href="${basePath}/favicon.svg">
 <link rel="stylesheet" href="${root}/wiki.css">
@@ -99,7 +112,7 @@ function build(basePath: string): Wiki {
 <a class="skip" href="#inhalt">Zum Inhalt</a>
 <header class="top">
 <a class="brand" href="${root}"><img src="${basePath}/favicon.svg" alt="" width="30" height="30">Ashvale Wiki</a>
-<nav aria-label="Bereiche">${[['gebaeude', 'Gebäude'], ['items', 'Items'], ['dinos', 'Dinos']].map(([s, l]) => `<a href="${root}/${s}"${o.section === s ? ' aria-current="true"' : ''}>${l}</a>`).join('')}</nav>
+<nav aria-label="Bereiche">${SECTIONS.map(([s, l]) => `<a href="${root}/${s}"${o.section === s ? ' aria-current="true"' : ''}>${l}</a>`).join('')}</nav>
 <a class="play" href="${basePath}/">Zum Spiel</a>
 ${o.bigSearch ? '' : searchForm(o.q ?? '', false)}
 </header>
@@ -120,7 +133,7 @@ ${o.body}
 ${rows.map((r) => `<tr>${r.map((c, i) => (i === 0 ? `<th scope="row">${c}</th>` : `<td${i === textCol ? ' class="text"' : ''}>${c}</td>`)).join('')}</tr>`).join('\n')}
 </tbody></table></div>`;
 
-  const list = (rows: { url: string; title: string; info: string; icon?: string }[]): string =>
+  const list = (rows: ListRow[]): string =>
     `<ul class="list">${rows.map((r) => `<li><a href="${r.url}">${r.icon ?? ''}<span><b>${esc(r.title)}</b><small>${esc(r.info)}</small></span></a></li>`).join('')}</ul>`;
 
   const add = (path: string, html: string): void => {
@@ -131,6 +144,17 @@ ${rows.map((r) => `<tr>${r.map((c, i) => (i === 0 ? `<th scope="row">${c}</th>` 
     index.push({ title, kind, url, info, words: fold(`${title} ${kind} ${more}`) });
   };
   const path = (url: string): string => url.slice(root.length);
+
+  /** „Mehr dazu“ unter Gebäuden und Items, die zu einem eigenen Bereich gehören. */
+  const more = (id: string): string => (MORE[id] ?? []).map((s) => `<p>Mehr dazu: <a href="${root}/${s}">${SECTIONS.find(([k]) => k === s)![1]}</a></p>`).join('');
+  const kit: Kit = {
+    root, table, list, entry,
+    add: (url, o) => add(path(url), page(o)),
+    facts: (rows) => `<dl class="facts">${rows.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl>`,
+    notes: (rows) => `<ul class="notes">${rows.map((n) => `<li>${n}</li>`).join('')}</ul>`,
+    itemLink: (id, label) => { const i = items.find((x) => x.id === id)!; return `<a href="${i.url}">${esc(label ?? i.name)}</a>`; },
+    buildingLink: (id, label) => { const b = buildings.find((x) => x.id === id)!; return `<a href="${b.url}">${esc(label ?? b.meta.name)}</a>`; },
+  };
 
   // ------------------------------------------------------------ Gebäude
 
@@ -161,7 +185,8 @@ ${table(`${b.meta.name}: Kosten und Bauzeit`, ['Stufe', ...used.map((k) => RES[k
         ['Summe', ...total.map(num), fmtTime(time)],
       ])}
 <h2>Was jede Stufe bringt</h2>
-${table(`${b.meta.name}: Werte je Stufe`, ['Stufe', ...facts.columns.map((c) => c.head), 'Kampfkraft'], levels.map((l) => [String(l), ...facts.columns.map((c) => esc(c.at(l))), power(l)]), facts.columns.findIndex((c) => c.text) + 1 || -1)}`,
+${table(`${b.meta.name}: Werte je Stufe`, ['Stufe', ...facts.columns.map((c) => c.head), 'Kampfkraft'], levels.map((l) => [String(l), ...facts.columns.map((c) => esc(c.at(l))), power(l)]), facts.columns.findIndex((c) => c.text) + 1 || -1)}
+${more(b.id)}`,
     }));
   }
   add('/gebaeude', page({
@@ -180,7 +205,7 @@ ${table(`${b.meta.name}: Werte je Stufe`, ['Stufe', ...facts.columns.map((c) => 
     entry(i.name, 'Item', i.url, GROUPS[i.group], `${GROUPS[i.group]} woher bekommen`);
     add(path(i.url), page({
       title: i.name, lead: i.desc, section: 'items', crumbs: [['Items', `${root}/items`]],
-      body: `<h2>Hier bekommst du es</h2>\n<dl class="sources">${sourceList(all)}</dl>`,
+      body: `<h2>Hier bekommst du es</h2>\n<dl class="sources">${sourceList(all)}</dl>\n${i.group === 'stable' ? `<p>Mehr dazu: <a href="${root}/begleiter">Begleiter</a></p>` : more(i.id)}`,
     }));
   }
   const grouped = (Object.keys(GROUPS) as GiftGroup[]).map((g) => ({ g, rows: items.filter((i) => i.group === g) }));
@@ -222,17 +247,31 @@ ${table(`${d.meta.name}: Beute`, ['Beute', 'Chance', 'Menge'], d.lootTable.map((
   const dinoRows = dinos.map((d) => ({ url: d.url, title: d.meta.name, info: `Stufe ${d.levelRange.join(' bis ')}, ${inStart(d) ? 'ab dem Startgebiet' : 'innere Gebiete'}`, icon: icon(d, 40) }));
   add('/dinos', page({ title: 'Dinos', section: 'dinos', lead: 'Acht Arten leben auf der Weltkarte, vom schwächsten zum stärksten. Boss-Dinos sind hier noch nicht dabei.', body: list(dinoRows) }));
 
+  // ------------------------------------------------------------ Helden, Ausrüstung, Forschung, Truppen, Begleiter, VIP, Kampfkraft
+
+  const heroes = addHeroes(kit);
+  const gear = addGear(kit);
+  const research = addResearch(kit);
+  const troops = addTroops(kit);
+  const companions = addCompanions(kit);
+  addVip(kit);
+  addPower(kit);
+
   // ------------------------------------------------------------ Startseite und Suche
 
   const short = (rows: { url: string; title: string }[]): string => `<ul class="links">${rows.map((r) => `<li><a href="${r.url}">${esc(r.title)}</a></li>`).join('')}</ul>`;
   add('/', page({
     title: 'Ashvale Wiki', bigSearch: true,
-    lead: 'Was kostet der nächste Ausbau, wo gibt es welches Item, und wie stark muss dein Trupp sein? Hier steht es.',
+    lead: 'Was kostet der nächste Ausbau, welcher Held passt, und wie stark muss dein Trupp sein? Hier steht es.',
     body: `${searchForm('', true)}
 <img class="village" src="${basePath}/assets/images/settlement_default.webp" alt="" width="1024" height="1024">
 <div class="home">
 <section><h2><a href="${root}/gebaeude">Gebäude</a></h2>${short(buildings.map((b) => ({ url: b.url, title: b.meta.shortName })))}</section>
 <section><h2><a href="${root}/dinos">Dinos</a></h2>${short(dinos.map((d) => ({ url: d.url, title: d.meta.name })))}</section>
+${([['helden', heroes], ['ausruestung', gear], ['truppen', troops], ['begleiter', companions]] as const).map(([s, rows]) => `<section><h2><a href="${root}/${s}">${SECTIONS.find(([k]) => k === s)![1]}</a></h2>${short(rows)}</section>`).join('\n')}
+<section><h2><a href="${root}/vip">VIP</a></h2><p>Alle zehn Stufen, ihre Boni und woher die Punkte kommen.</p></section>
+<section><h2><a href="${root}/kampfkraft">Kampfkraft</a></h2><p>Woraus deine KK besteht und was am meisten bringt.</p></section>
+<section class="wide"><h2><a href="${root}/forschung">Forschung</a></h2>${short(research)}</section>
 <section class="wide"><h2><a href="${root}/items">Items</a></h2>${grouped.map(({ g, rows }) => `<h3>${GROUPS[g]}</h3>${short(rows.map((i) => ({ url: i.url, title: i.name })))}`).join('')}</section>
 </div>`,
   }));
@@ -244,9 +283,9 @@ ${table(`${d.meta.name}: Beute`, ['Beute', 'Chance', 'Menge'], d.lootTable.map((
     hits.sort((a, b) => rank(a) - rank(b));
     return page({
       title: 'Suche', q,
-      body: !words.length ? '<p>Gib oben ein, was du suchst, zum Beispiel ein Gebäude, ein Item oder einen Dino.</p>'
+      body: !words.length ? '<p>Gib oben ein, was du suchst, zum Beispiel ein Gebäude, ein Item oder einen Helden.</p>'
         : hits.length ? `<p>${hits.length === 1 ? 'Ein Treffer' : `${hits.length} Treffer`} für „${esc(q)}“</p>${list(hits.map((h) => ({ url: h.url, title: h.title, info: `${h.kind}, ${h.info}` })))}`
-          : `<p>Nichts gefunden für „${esc(q)}“. Versuch es mit einem kürzeren Wort oder schau in den Listen: <a href="${root}/gebaeude">Gebäude</a>, <a href="${root}/items">Items</a>, <a href="${root}/dinos">Dinos</a>.</p>`,
+          : `<p>Nichts gefunden für „${esc(q)}“. Versuch es mit einem kürzeren Wort oder schau in den Listen: ${SECTIONS.map(([s, l]) => `<a href="${root}/${s}">${l}</a>`).join(', ')}.</p>`,
     });
   };
   const notFound = (): string => page({ title: 'Diese Seite gibt es nicht', body: `<p>Such oben nach dem Begriff oder geh zur <a href="${root}">Startseite</a>.</p>` });
@@ -267,6 +306,11 @@ export function mountWiki(app: Express, basePath: string): void {
     wiki ??= createWiki(basePath);
     const path = req.path.slice('/wiki'.length).replace(/\/+$/, '') || '/';
     if (Object.hasOwn(FILES, path)) return send(res, FILES[path], fs.readFileSync(new URL(`./public${path}`, import.meta.url), 'utf8'));
+    const portrait = /^\/helden\/([a-z]+)\.webp$/.exec(path)?.[1];
+    if (portrait && Object.hasOwn(HERO_ROSTER, portrait)) {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      return res.type('image/webp').send(fs.readFileSync(new URL(`./public/helden/${portrait}.webp`, import.meta.url)));
+    }
     if (path === '/index.json') return send(res, 'application/json', JSON.stringify(wiki.index));
     if (path === '/suche') return send(res, 'text/html', wiki.search(typeof req.query.q === 'string' ? req.query.q.slice(0, 60) : ''));
     const html = wiki.pages.get(path);

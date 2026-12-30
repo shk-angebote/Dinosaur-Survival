@@ -531,7 +531,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
               rel="noopener"
               className="flex min-h-11 items-center justify-between gap-2 border-t border-stone-800/80 pt-2 text-xs font-bold text-amber-100 hover:text-amber-300"
             >
-              <span>{tm('Wiki: Gebäude, Items und Dinos nachschlagen')}</span>
+              <span>{tm('Wiki: Alles zum Nachschlagen')}</span>
               <span className="shrink-0 rounded-xl border border-amber-500/45 bg-stone-950/90 px-3 py-2">{tm('Öffnen')}</span>
             </a>
 

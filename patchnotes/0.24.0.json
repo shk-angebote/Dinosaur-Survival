@@ -1,0 +1,14 @@
+{
+  "version": "0.24.0",
+  "kind": "patch",
+  "date": "2026-12-30",
+  "title": "Wiki: Helden, Forschung und mehr",
+  "points": [
+    "Helden: Alle zehn Helden mit Bild, Fähigkeiten, Dorf-Bonus, Kampfkraft und den Kosten fürs Verbessern.",
+    "Ausrüstung: Chancen je Kiste, Kampfkraft je Stufe, Verstärken, Meisterschaft und Neu schmieden.",
+    "Forschung und Truppen: Kosten, Dauer und Voraussetzungen jeder Forschung, dazu alle Ränge der drei Truppenarten.",
+    "Begleiter: Werte je Stufe und Stern, Chancen beim Anwerben und was jede Stall-Stufe freischaltet.",
+    "VIP und Kampfkraft: alle VIP-Boni und woraus sich deine Kampfkraft zusammensetzt.",
+    "Das Wiki findest du in deinem Profil. Events, Allianz und Angriffe folgen, vorerst nur auf Deutsch."
+  ]
+}
