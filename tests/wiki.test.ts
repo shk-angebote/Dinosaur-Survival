@@ -5,7 +5,7 @@ import http from 'node:http';
 import express from 'express';
 import { createWiki, mountWiki } from '../wiki/wiki.ts';
 import { itemSources } from '../wiki/sources.ts';
-import { BUILDING_FACTS, fmtTime } from '../wiki/buildings.ts';
+import { buildingFacts, fmtTime } from '../wiki/buildings.ts';
 import { GIFT_ITEMS } from '../src/shared/giftItems.ts';
 import { BUILDING_RULES, calcBuildingCost } from '../src/shared/buildingRules.ts';
 import { DINO_SPECIES, getDinoCombatPower } from '../src/shared/dinoRules.ts';
@@ -17,14 +17,14 @@ const num = (n: number) => n.toLocaleString('de-DE');
 test('Für jedes Gebäude, jeden Gegenstand und jeden Dino gibt es genau eine Seite', () => {
   const count = (p: string) => [...wiki.pages.keys()].filter((k) => k.startsWith(p)).length;
   assert.deepEqual([count('/gebaeude/'), count('/items/'), count('/dinos/')], [Object.keys(BUILDING_RULES).length, GIFT_ITEMS.length, DINO_SPECIES.length]);
-  assert.deepEqual(Object.keys(BUILDING_FACTS).sort(), Object.keys(BUILDING_RULES).sort());
+  assert.deepEqual(Object.keys(buildingFacts()).sort(), Object.keys(BUILDING_RULES).sort());
 });
 
 test('Alle Links und Sprungziele stimmen, auch unter dem Pfad der zweiten Welt', () => {
   for (const [path, html] of wiki.pages) {
     for (const [, href] of html.matchAll(/(?:href|src|action)="([^"]+)"/g)) {
       assert.ok(href.startsWith('/w/2/') || href.startsWith('#'), `${path}: ${href}`);
-      const target = href.split('#')[0].replace('/w/2/wiki', '') || '/';
+      const target = href.split('#')[0].replace(/^\/w\/2\/wiki(\/(en|tr|fr|pl|nl|ko|zh)(?=\/|$))?/, '') || '/';
       if (href.startsWith('/w/2/wiki') && !/\.(css|js|json|webp)$|^\/suche/.test(target)) assert.ok(wiki.pages.has(target), `${path} -> ${href}`);
       const [, anchor] = href.split('#');
       if (anchor && !href.startsWith('#')) assert.ok(wiki.pages.get(target)?.includes(`id="${anchor}"`), `${path} -> ${href}`);

@@ -1,0 +1,14 @@
+{
+  "version": "0.26.0",
+  "kind": "patch",
+  "date": "2026-12-30",
+  "title": "Das Wiki spricht acht Sprachen",
+  "points": [
+    "Das ganze Wiki gibt es jetzt auch auf Englisch, Türkisch, Französisch, Polnisch, Niederländisch, Koreanisch und Chinesisch.",
+    "Der Wiki-Knopf in deinem Profil öffnet das Wiki in der Sprache, die du im Spiel eingestellt hast.",
+    "Oben im Wiki kannst du die Sprache wechseln und bleibst dabei auf derselben Seite.",
+    "Die Suche findet Begriffe in jeder Sprache, auch ohne Akzente.",
+    "Berichtigt: Im Türkischen stand im Namen der Heldin Sera und einer Forschung ein fremdes Wort.",
+    "Klingt etwas in deiner Sprache holprig? Sag uns Bescheid, dann bessern wir es aus."
+  ]
+}

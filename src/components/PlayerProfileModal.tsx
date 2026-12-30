@@ -526,7 +526,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
             )}
 
             <a
-              href="wiki"
+              href={lang === 'de' ? 'wiki' : `wiki/${lang}`}
               target="_blank"
               rel="noopener"
               className="flex min-h-11 items-center justify-between gap-2 border-t border-stone-800/80 pt-2 text-xs font-bold text-amber-100 hover:text-amber-300"
