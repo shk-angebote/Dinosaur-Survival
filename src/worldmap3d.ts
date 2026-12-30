@@ -1557,8 +1557,8 @@ function buildMarchIcyDragonModel(
   try {
     const group = new THREE.Group();
     const instance = createIcyDragonModelInstance(template, {
-      targetSize: 2.15,
-      hoverOffsetY: 0.18,
+      targetSize: 4.4,
+      hoverOffsetY: 0.7,
       timeScale: 1.0
     });
     group.add(instance.group);
@@ -1570,12 +1570,12 @@ function buildMarchIcyDragonModel(
       side: THREE.DoubleSide,
       depthWrite: false
     });
-    const auraRing = new THREE.Mesh(new THREE.RingGeometry(0.82, 1.08, 28), ringMat);
+    const auraRing = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.4, 32), ringMat);
     auraRing.rotation.x = -Math.PI / 2;
     auraRing.position.y = 0.06;
     group.add(auraRing);
 
-    addShadowDisc(group, Math.max(0.95, template.footprintRadius), mats);
+    addShadowDisc(group, 1.3, mats);
     return { group, mixer: instance.mixer };
   } catch {
     return null;

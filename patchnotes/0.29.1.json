@@ -1,0 +1,10 @@
+{
+  "version": "0.29.1",
+  "kind": "hotfix",
+  "date": "2026-12-31",
+  "title": "Der Eisdrache fliegt wieder",
+  "points": [
+    "Behoben: Die Vorschau des Marsch-Skins „Eisdrache“ war leer. Jetzt siehst du den Drachen mit schlagenden Flügeln.",
+    "Behoben: Auch auf der Weltkarte war der Eisdrache fast unsichtbar klein. Jetzt fliegt er gut sichtbar deinen Trupps voran."
+  ]
+}

@@ -202,6 +202,29 @@ function expandBoxByRenderedMeshes(root: THREE.Object3D, targetBox: THREE.Box3):
   });
 }
 
+/** So viel größer als der Körper darf ein Teil höchstens sein. */
+const STRAY_PART_FACTOR = 5;
+
+/**
+ * In der Modelldatei liegen Reste aus dem 3D-Programm: drei Teile, rund hundertmal so groß wie der Drache
+ * und weit weg von ihm. Sie bestimmten die Größe, der Drache selbst schrumpfte auf einen Punkt.
+ * Der Körper ist das Teil mit den meisten Punkten.
+ */
+export function dropStrayParts(root: THREE.Object3D): void {
+  const parts: { mesh: THREE.Mesh; points: number; size: number }[] = [];
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    const box = new THREE.Box3();
+    expandBoxByRenderedMeshes(obj, box);
+    const size = box.isEmpty() ? 0 : box.getSize(new THREE.Vector3()).length();
+    parts.push({ mesh: obj, points: obj.geometry?.attributes?.position?.count ?? 0, size });
+  });
+  if (parts.length < 2) return;
+  const body = parts.reduce((a, b) => (b.points > a.points ? b : a));
+  if (!(body.size > 0)) return;
+  for (const p of parts) if (p.size > body.size * STRAY_PART_FACTOR) p.mesh.removeFromParent();
+}
+
 function measureNormalizedDragonBox(
   root: THREE.Group,
   preferredClip: THREE.AnimationClip | null
@@ -281,6 +304,19 @@ function normalizeIcyDragonScene(
     });
 
     const preferredClip = selectPreferredDragonClip(animations);
+    if (preferredClip) {
+      // Erst in der Flughaltung stimmen die Größen der Teile
+      const mixer = new THREE.AnimationMixer(root);
+      mixer.clipAction(preferredClip).play();
+      mixer.setTime(0);
+      root.updateMatrixWorld(true);
+      dropStrayParts(root);
+      mixer.stopAllAction();
+      mixer.uncacheRoot(root);
+    } else {
+      root.updateMatrixWorld(true);
+      dropStrayParts(root);
+    }
     const box = measureNormalizedDragonBox(root, preferredClip);
 
     const size = new THREE.Vector3();
