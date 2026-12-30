@@ -23,7 +23,7 @@ import { VOLCANO_LOOT } from '../src/server/economyVolcano.ts';
 import { num } from './buildings.ts';
 
 export type SourceArea = 'Jagd' | 'Sammeln' | 'Expedition' | 'Erkundung' | 'Dorf' | 'Belohnungen' | 'Events' | 'Allianz' | 'Saphire' | 'Shop';
-export interface Source { area: SourceArea; text: string; /** Seite im Wiki. */ link?: string }
+export interface Source { area: SourceArea; text: string; /** Seite im Wiki: „dino:…“, „building:…“ oder „page:…“. */ link?: string }
 
 const range = (min: number, max: number): string => (min === max ? num(min) : `${num(min)} bis ${num(max)}`);
 const pct = (share: number): string => `${num(share * 100)} %`;
@@ -35,8 +35,8 @@ export function itemSources(): Map<string, Source[]> {
     const list = out.get(id) ?? out.set(id, []).get(id)!;
     if (!list.some((s) => s.text === text)) list.push({ area, text, ...(link ? { link } : {}) });
   };
-  const addAll = (items: Partial<Record<string, number>>, area: SourceArea, text: (n: number) => string): void => {
-    for (const [id, n] of Object.entries(items)) if (n) add(id, area, text(n));
+  const addAll = (items: Partial<Record<string, number>>, area: SourceArea, text: (n: number) => string, link?: string): void => {
+    for (const [id, n] of Object.entries(items)) if (n) add(id, area, text(n), link);
   };
 
   // Jagd
@@ -106,38 +106,38 @@ export function itemSources(): Map<string, Source[]> {
     const weeks = SPEEDUP_TARGETS.map((_, w) => weeklyReward(i, HOURLY, w)!.items);
     for (const id of new Set(weeks.flatMap((w) => Object.keys(w)))) {
       const n = Math.max(...weeks.map((w) => w[id] ?? 0));
-      add(id, 'Belohnungen', `${label}: ${num(n)}${weeks.every((w) => w[id]) ? '' : ', jede Woche eine andere Sorte'}`);
+      add(id, 'Belohnungen', `${label}: ${num(n)}${weeks.every((w) => w[id]) ? '' : ', jede Woche eine andere Sorte'}`, 'page:events/wochenziele');
     }
-    addAll(WEEKLY_SUPPLY[i] ?? {}, 'Belohnungen', (n) => `${label}: ${num(n)}, wenn du einen Stall hast`);
+    addAll(WEEKLY_SUPPLY[i] ?? {}, 'Belohnungen', (n) => `${label}: ${num(n)}, wenn du einen Stall hast`, 'page:events/wochenziele');
   });
   for (const d of DAILY_LOGIN_REWARD_RULES) for (const p of d.packages) add(p.itemId, 'Belohnungen', `Tägliche Login-Belohnung, Tag ${d.day}: ${num(p.count)}`);
 
   // Events
-  addAll(FIRE_RAIN.items, 'Events', (n) => `Glutregen: ${num(n)} je Brocken`);
-  addAll(FIRE_RAIN.chances, 'Events', (c) => `Glutregen: ${pct(c)} Chance je Brocken`);
-  addAll(FIRE_CHUNK_SUPPLY, 'Events', (n) => `Glutregen: ${num(n)} je Brocken, wenn du einen Stall hast`);
+  addAll(FIRE_RAIN.items, 'Events', (n) => `Glutregen: ${num(n)} je Brocken`, 'page:events/glutregen');
+  addAll(FIRE_RAIN.chances, 'Events', (c) => `Glutregen: ${pct(c)} Chance je Brocken`, 'page:events/glutregen');
+  addAll(FIRE_CHUNK_SUPPLY, 'Events', (n) => `Glutregen: ${num(n)} je Brocken, wenn du einen Stall hast`, 'page:events/glutregen');
   for (const cave of CAVE_SPOTS) {
     const rooms = new Map<string, number[]>();
     for (let n = 1; n <= 10; n++) for (const id of Object.keys(chamberLoot(cave.id, n))) (rooms.get(id) ?? rooms.set(id, []).get(id)!).push(n);
-    for (const [id, list] of rooms) add(id, 'Events', `${cave.name}: ${list.length === 1 ? 'Kammer' : 'Kammern'} ${list.join(', ')}`);
+    for (const [id, list] of rooms) add(id, 'Events', `${cave.name}: ${list.length === 1 ? 'Kammer' : 'Kammern'} ${list.join(', ')}`, 'page:events/dino-hoehlen');
   }
   const top = WORLD_BOSS.personal.maxTier;
   for (const id of ['hero_shard_rare', 'hero_shard_epic', 'hero_shard_legendary']) {
     const from = Array.from({ length: top }, (_, i) => i + 1).find((tier) => worldBossItems({ tier, place: 0, goldenBones: 0, speedups: 0 }, 0)[id]);
-    if (from) add(id, 'Events', `Weltboss: ab Schadensstufe ${from}`);
+    if (from) add(id, 'Events', `Weltboss: ab Schadensstufe ${from}`, 'page:events/weltboss');
   }
-  add('goldenBones', 'Events', 'Weltboss: je nach Schaden und Platz');
-  add('speedup_general_1h', 'Events', 'Weltboss: für gute Plätze');
-  for (const t of SPEEDUP_TARGETS) add(`speedup_${t}_24h`, 'Events', `Weltboss: Platz 1 bis ${WORLD_BOSS.longSpeedupUpTo}, jede Woche eine andere Sorte`);
-  for (const id of Object.keys(worldBossSupply(1, true))) add(id, 'Events', 'Weltboss: für jeden Teilnehmer mit Stall');
-  addAll(VOLCANO_LOOT.items, 'Events', (n) => `Gewonnener Angriff auf den Vulkan: ${num(n)}`);
+  add('goldenBones', 'Events', 'Weltboss: je nach Schaden und Platz', 'page:events/weltboss');
+  add('speedup_general_1h', 'Events', 'Weltboss: für gute Plätze', 'page:events/weltboss');
+  for (const t of SPEEDUP_TARGETS) add(`speedup_${t}_24h`, 'Events', `Weltboss: Platz 1 bis ${WORLD_BOSS.longSpeedupUpTo}, jede Woche eine andere Sorte`, 'page:events/weltboss');
+  for (const id of Object.keys(worldBossSupply(1, true))) add(id, 'Events', 'Weltboss: für jeden Teilnehmer mit Stall', 'page:events/weltboss');
+  addAll(VOLCANO_LOOT.items, 'Events', (n) => `Gewonnener Angriff auf den Vulkan: ${num(n)}`, 'page:events/vulkan');
 
   // Allianz
-  add('goldenBones', 'Allianz', `Dodo-Jagd: 1 je ${DODO_REWARD.goldenBones.tiersPerBone} Schadensstufen, höchstens ${DODO_REWARD.goldenBones.maxPerEvent}`);
-  add('dodoEssence', 'Allianz', `Dodo-Jagd: ${DODO_REWARD.runestones.perEffectiveTier} je Schadensstufe, höchstens ${DODO_REWARD.runestones.maxPerEvent}`);
-  add('heroXp', 'Allianz', `Dodo-Jagd: ${DODO_REWARD.perTier.heroXp} je Schadensstufe`);
-  for (const id of Object.keys(dodoSupply(1))) add(id, 'Allianz', 'Dodo-Jagd, wenn du einen Stall hast');
-  addAll(RALLY_SUPPLY, 'Allianz', (n) => `Gewonnene Rallye gegen einen Boss-Dino: ${num(n)}, wenn du einen Stall hast`);
+  add('goldenBones', 'Allianz', `Dodo-Jagd: 1 je ${DODO_REWARD.goldenBones.tiersPerBone} Schadensstufen, höchstens ${DODO_REWARD.goldenBones.maxPerEvent}`, 'page:events/dodo-jagd');
+  add('dodoEssence', 'Allianz', `Dodo-Jagd: ${DODO_REWARD.runestones.perEffectiveTier} je Schadensstufe, höchstens ${DODO_REWARD.runestones.maxPerEvent}`, 'page:events/dodo-jagd');
+  add('heroXp', 'Allianz', `Dodo-Jagd: ${DODO_REWARD.perTier.heroXp} je Schadensstufe`, 'page:events/dodo-jagd');
+  for (const id of Object.keys(dodoSupply(1))) add(id, 'Allianz', 'Dodo-Jagd, wenn du einen Stall hast', 'page:events/dodo-jagd');
+  addAll(RALLY_SUPPLY, 'Allianz', (n) => `Gewonnene Rallye gegen einen Boss-Dino: ${num(n)}, wenn du einen Stall hast`, 'page:events/boss-dinos');
 
   for (const [id, s] of Object.entries(SHIELD_ITEMS)) add(id, 'Saphire', `Für ${num(s.sapphires)} Saphire`);
   for (const pkg of OFFER_PACKAGES) for (const it of pkg.items ?? []) add(it.id, 'Shop', `Angebote: „${pkg.title}“`);

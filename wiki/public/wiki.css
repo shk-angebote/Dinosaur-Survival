@@ -101,6 +101,7 @@ footer { border-top: 1px solid var(--seam); padding: 18px var(--edge) 40px; colo
 footer p { max-width: 1080px; margin: 0 auto; padding: 0 var(--edge); }
 
 @media (min-width: 761px) {
+  .top nav { order: 1; width: 100%; margin-left: -12px; }
   .village ~ .home { margin-top: 6rem; }
   main:has(.village) > h1, main:has(.village) > .lead { max-width: 58%; }
 }

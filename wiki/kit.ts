@@ -23,3 +23,8 @@ export interface Kit {
 }
 
 export const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i + 1);
+
+export const RES: [string, string][] = [['meat', 'Fleisch'], ['wood', 'Holz'], ['stone', 'Stein'], ['fur', 'Fell']];
+/** „200 Fleisch, 400 Holz“: ausgeschrieben, ohne das, was es nicht gibt. */
+export const resText = (amounts: Partial<Record<string, number>>): string =>
+  RES.filter(([k]) => amounts[k]).map(([k, label]) => `${amounts[k]!.toLocaleString('de-DE')} ${label}`).join(', ');

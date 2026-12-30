@@ -14,10 +14,9 @@ import {
 } from '../src/shared/troopRules.ts';
 import { ASH_ITEM } from '../src/shared/volcanicAsh.ts';
 import { fmtTime, num } from './buildings.ts';
-import { esc, range, slug, type Kit } from './kit.ts';
+import { esc, range, RES, slug, type Kit } from './kit.ts';
 
 type Link = { url: string; title: string };
-const RES: [string, string][] = [['meat', 'Fleisch'], ['wood', 'Holz'], ['stone', 'Stein'], ['fur', 'Fell']];
 const TREES: Record<ResearchTreeId, string> = { economy: 'Wirtschaft', settlement: 'Siedlung', battle: 'Schlacht' };
 
 export function addResearch(kit: Kit): Link[] {

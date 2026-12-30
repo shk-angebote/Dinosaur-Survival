@@ -14,15 +14,19 @@ import { getInventoryItemDisplay, getLanguage, setLanguage } from '../src/shared
 import { getBuildingDisplayMeta } from '../src/shared/i18nBuildingsAndUnits.ts';
 import { getDinoSpeciesDisplayMeta } from '../src/shared/i18nWorldAndCombat.ts';
 import { buildingPower } from '../src/shared/powerRules.ts';
+import { SHIELD_ITEMS } from '../src/shared/shieldRules.ts';
 import { DINO_SPECIES_WEIGHTS_BY_ZONE } from '../src/shared/worldDinos.ts';
 import { getDinoIconSVG } from '../src/game/worldHuntAndCombat.js';
+import { addAlliance, addAttacks } from './alliance.ts';
 import { addResearch, addTroops } from './army.ts';
 import { BUILDING_FACTS, fmtTime, num } from './buildings.ts';
 import { addCompanions } from './companions.ts';
+import { addEvents } from './events.ts';
 import { addGear, addHeroes } from './heroes.ts';
 import { esc, slug, type Kit, type ListRow, type PageOptions } from './kit.ts';
 import { addPower, addVip } from './power.ts';
 import { itemSources, type Source, type SourceArea } from './sources.ts';
+import { addStart } from './start.ts';
 
 const RES = { meat: 'Fleisch', wood: 'Holz', stone: 'Stein', fur: 'Fell' } as const;
 type Res = keyof typeof RES;
@@ -32,14 +36,16 @@ const GROUPS: Record<GiftGroup, string> = {
   heroes: 'Helden und Ausrüstung', boosts: 'Beschleuniger', travel: 'Reisen und Schutz', crates: 'Vorratskisten', stable: 'Stall und Begleiter', other: 'Sonstiges',
 };
 const SECTIONS: [string, string][] = [
-  ['gebaeude', 'Gebäude'], ['items', 'Items'], ['dinos', 'Dinos'], ['helden', 'Helden'], ['ausruestung', 'Ausrüstung'],
+  ['start', 'Einstieg'], ['gebaeude', 'Gebäude'], ['items', 'Items'], ['dinos', 'Dinos'], ['helden', 'Helden'], ['ausruestung', 'Ausrüstung'],
   ['forschung', 'Forschung'], ['truppen', 'Truppen'], ['begleiter', 'Begleiter'], ['vip', 'VIP'], ['kampfkraft', 'Kampfkraft'],
+  ['events', 'Events'], ['allianz', 'Allianz'], ['angriffe', 'Angriffe'],
 ];
 /** Gebäude und Item-Gruppen, zu denen es einen eigenen Bereich gibt. */
 const MORE: Record<string, string[]> = {
-  workshop: ['forschung'], slinger: ['truppen'], clubman: ['truppen'], dinorider: ['truppen'], hero_cave: ['helden'], stable: ['begleiter'], infirmary: ['truppen'],
+  workshop: ['forschung'], slinger: ['truppen'], clubman: ['truppen'], dinorider: ['truppen'], hero_cave: ['helden'], stable: ['begleiter'], infirmary: ['truppen'], barricade: ['angriffe'], warehouse: ['angriffe'], bonfire: ['start'],
   heroXp: ['helden'], bones: ['helden'], goldenBones: ['helden'], pvpPaint: ['helden'], pvePaint: ['helden'], hero_shard_rare: ['helden'], hero_shard_epic: ['helden'], hero_shard_legendary: ['helden'],
   gearChest: ['ausruestung'], amethystSmall: ['ausruestung'], amethystLarge: ['ausruestung'], dodoEssence: ['ausruestung'], volcanicAsh: ['forschung'], vipToken100: ['vip'], vipToken500: ['vip'],
+  ...Object.fromEntries(Object.keys(SHIELD_ITEMS).map((id) => [id, ['angriffe']])),
 };
 const AREAS: SourceArea[] = ['Jagd', 'Sammeln', 'Expedition', 'Erkundung', 'Dorf', 'Belohnungen', 'Events', 'Allianz', 'Saphire', 'Shop'];
 
@@ -85,7 +91,7 @@ function build(basePath: string): Wiki {
 
   const linkOf = (key: string | undefined): string | undefined => {
     const [kind, id] = (key ?? '').split(':');
-    return kind === 'dino' ? dinos.find((d) => d.id === id)?.url : kind === 'building' ? buildings.find((b) => b.id === id)?.url : undefined;
+    return kind === 'dino' ? dinos.find((d) => d.id === id)?.url : kind === 'building' ? buildings.find((b) => b.id === id)?.url : kind === 'page' ? `${root}/${id}` : undefined;
   };
 
   // ------------------------------------------------------------ Bausteine
@@ -245,7 +251,7 @@ ${table(`${d.meta.name}: Beute`, ['Beute', 'Chance', 'Menge'], d.lootTable.map((
     }));
   }
   const dinoRows = dinos.map((d) => ({ url: d.url, title: d.meta.name, info: `Stufe ${d.levelRange.join(' bis ')}, ${inStart(d) ? 'ab dem Startgebiet' : 'innere Gebiete'}`, icon: icon(d, 40) }));
-  add('/dinos', page({ title: 'Dinos', section: 'dinos', lead: 'Acht Arten leben auf der Weltkarte, vom schwächsten zum stärksten. Boss-Dinos sind hier noch nicht dabei.', body: list(dinoRows) }));
+  add('/dinos', page({ title: 'Dinos', section: 'dinos', lead: 'Acht Arten leben auf der Weltkarte, vom schwächsten zum stärksten.', body: `${list(dinoRows)}\n<p>Dazu kommen fünf <a href="${root}/events/boss-dinos">Boss-Dinos</a>, die nur eine Allianz gemeinsam besiegt.</p>` }));
 
   // ------------------------------------------------------------ Helden, Ausrüstung, Forschung, Truppen, Begleiter, VIP, Kampfkraft
 
@@ -257,6 +263,13 @@ ${table(`${d.meta.name}: Beute`, ['Beute', 'Chance', 'Menge'], d.lootTable.map((
   addVip(kit);
   addPower(kit);
 
+  // ------------------------------------------------------------ Einstieg, Events, Allianz, Angriffe
+
+  addStart(kit);
+  const events = addEvents(kit);
+  const alliance = addAlliance(kit);
+  addAttacks(kit);
+
   // ------------------------------------------------------------ Startseite und Suche
 
   const short = (rows: { url: string; title: string }[]): string => `<ul class="links">${rows.map((r) => `<li><a href="${r.url}">${esc(r.title)}</a></li>`).join('')}</ul>`;
@@ -266,6 +279,10 @@ ${table(`${d.meta.name}: Beute`, ['Beute', 'Chance', 'Menge'], d.lootTable.map((
     body: `${searchForm('', true)}
 <img class="village" src="${basePath}/assets/images/settlement_default.webp" alt="" width="1024" height="1024">
 <div class="home">
+<section><h2><a href="${root}/start">Einstieg</a></h2><p>Neu hier? Die ersten Schritte, Tipps und die Gebiete der Weltkarte.</p></section>
+<section><h2><a href="${root}/events">Events</a></h2>${short(events)}</section>
+<section><h2><a href="${root}/allianz">Allianz</a></h2>${short(alliance.slice(1))}</section>
+<section><h2><a href="${root}/angriffe">Angriffe</a></h2><p>Angreifen, spähen und dein Dorf schützen.</p></section>
 <section><h2><a href="${root}/gebaeude">Gebäude</a></h2>${short(buildings.map((b) => ({ url: b.url, title: b.meta.shortName })))}</section>
 <section><h2><a href="${root}/dinos">Dinos</a></h2>${short(dinos.map((d) => ({ url: d.url, title: d.meta.name })))}</section>
 ${([['helden', heroes], ['ausruestung', gear], ['truppen', troops], ['begleiter', companions]] as const).map(([s, rows]) => `<section><h2><a href="${root}/${s}">${SECTIONS.find(([k]) => k === s)![1]}</a></h2>${short(rows)}</section>`).join('\n')}
