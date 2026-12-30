@@ -205,3 +205,36 @@ test('PvP: ein Dorf mit Bot-Namen, das nicht zu den eigenen Konten gehört, wird
   assert.equal(choosePvpTarget(me, list, new Map(), NOW, new Set(['andere'])), null);
   assert.equal(choosePvpTarget(me, list, new Map(), NOW, new Set(['fremd']))?.uid, 'fremd');
 });
+
+// ---- Ausbau: alle Gebäude, kein Stillstand
+import { MAX_BEHIND } from '../tools/bots/brain.ts';
+import { BUILDING_UNLOCK_BONFIRE_LEVEL } from '../src/shared/buildingRequirements.ts';
+import { maxLevelOf } from '../src/shared/buildingRules.ts';
+
+test('Ausbau: Jede Bot-Art kennt alle Gebäude (sonst bleibt sie stecken, wie bei der Werkstatt vor Signalfeuer 5)', () => {
+  for (const id of PERSONALITY_ORDER) assert.deepEqual(Object.keys(PERSONALITIES[id].buildWeights).sort(), Object.keys(BUILDING_RULES).sort(), id);
+});
+
+test('Ausbau: Mit genug Rohstoffen baut jeder Bot jedes Gebäude bis zur letzten Stufe, keines bleibt weit zurück', () => {
+  const rich = { meat: 1e12, wood: 1e12, stone: 1e12, fur: 1e12 };
+  for (const pid of PERSONALITY_ORDER) {
+    const levels: Record<string, number> = {};
+    for (;;) {
+      const pick = chooseBuild(view({ levels, resources: rich }), PERSONALITIES[pid]);
+      if (!pick) break;
+      if (pick === 'bonfire') {
+        for (const id of Object.keys(BUILDING_RULES)) {
+          if (id === 'stable' || (levels.bonfire ?? 0) < BUILDING_UNLOCK_BONFIRE_LEVEL[id]) continue;
+          assert.ok((levels.bonfire ?? 0) - (levels[id] ?? 0) <= MAX_BEHIND, `${pid}: ${id} ${levels[id] ?? 0} bei Feuer ${levels.bonfire}`);
+        }
+      }
+      levels[pick] = (levels[pick] ?? 0) + 1;
+    }
+    for (const id of Object.keys(BUILDING_RULES)) assert.equal(levels[id], maxLevelOf(id), `${pid}: ${id}`);
+  }
+});
+
+test('Ausbau: Der Stand der Bots vom 30.12.2026 (Signalfeuer 4, keine Werkstatt) geht weiter', () => {
+  const levels = { bonfire: 4, lumber: 4, quarry: 4, hunter: 4, hut: 4, infirmary: 4, warehouse: 4, hero_cave: 4, marketplace: 4, barricade: 4, dinorider: 4, graveyard: 4, scout: 4 };
+  for (const pid of PERSONALITY_ORDER) assert.equal(chooseBuild(view({ levels, resources: { meat: 1e6, wood: 1e6, stone: 1e6, fur: 6e5 } }), PERSONALITIES[pid]), 'workshop');
+});

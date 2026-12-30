@@ -13,7 +13,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { FREE_FINISH_SEC } from '../../src/shared/buildingRules.ts';
+import { BUILDING_RULES, FREE_FINISH_SEC } from '../../src/shared/buildingRules.ts';
 import { NEUTRAL_INPUTS, projectEconomy } from '../../src/server/economyShadow.ts';
 import {
   BOT_ALLIANCE_MIN_BONFIRE, PERSONALITIES, canStartMarch, choosePvpTarget, pvpSquad, PVP_COOLDOWN_MS, PVP_SAME_TARGET_MS, type MapSettlement, chooseGatherTarget, chooseHuntTarget, splitSquads, totalSoldiers, type MapDino, type MapNode, type TroopCounts, PERSONALITY_ORDER, BOT_PREFIX, botTribeName, chooseBuild, chooseDonation, chooseTraining, planWorkers,
@@ -79,7 +79,7 @@ async function http(pathname: string, token: string | null, body?: unknown): Pro
   return { status: res.status, json };
 }
 
-const BUILDING_IDS = ['bonfire', 'lumber', 'quarry', 'hunter', 'hut', 'slinger', 'clubman', 'dinorider', 'hero_cave', 'workshop', 'scout', 'infirmary', 'graveyard', 'marketplace', 'warehouse', 'barricade'];
+const BUILDING_IDS = Object.keys(BUILDING_RULES);
 
 // ------------------------------------------------------------ ein Bot
 

@@ -18,7 +18,7 @@ Datei `data/bots/STOP` anlegen (oder Strg+C): alle Bots hören sofort auf, ein N
 
 ## Persönlichkeiten
 
-Friedlich, Sammler, Angreifer (reihum). Sie unterscheiden sich in Bau-Vorlieben, Arbeiterverteilung, Anteil der Rohstoffe für Truppen und Spenden. Die Entscheidungslogik steht in `tools/bots/brain.ts` (Tests: `tests/botBrain.test.ts`), das Programm in `tools/bots/run.ts`.
+Friedlich, Sammler, Angreifer (reihum). Sie unterscheiden sich in Bau-Vorlieben, Arbeiterverteilung, Anteil der Rohstoffe für Truppen und Spenden. Alle drei bauen jedes Gebäude, auch Werkstatt und Stall. Kein Gebäude bleibt mehr als 3 Stufen hinter dem Signalfeuer zurück (`MAX_BEHIND`). **Kommt ein neues Gebäude ins Spiel, muss es in `buildWeights` aller drei Arten stehen:** Bis 30.12.2026 fehlte die Werkstatt, deshalb blieben alle Bots bei Signalfeuer 4 stehen. Ein Test prüft das. Die Entscheidungslogik steht in `tools/bots/brain.ts` (Tests: `tests/botBrain.test.ts`), das Programm in `tools/bots/run.ts`.
 
 ## Wichtig zu wissen
 
