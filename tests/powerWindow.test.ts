@@ -113,7 +113,7 @@ test('Heiltempo: mit Forschung und Allianz, wie im Krankenzelt gerechnet', () =>
 });
 
 const stats = {
-  powerBreakdown: { total: 1000, heroes: 400, heroGear: 100, buildings: 200, troops: 200, research: 100 },
+  powerBreakdown: { total: 1000, heroes: 400, heroGear: 60, companions: 40, buildings: 200, troops: 200, research: 100 },
   combatStats: { battlesWon: 3, battlesLost: 1, scoutAttempts: 2, scoutsSucceeded: 2 },
   percentagesAndLimits: { powerBonusPct: 17, lossCutPct: 9, villageDefensePct: 26, marchSpeedPct: 43, maxRallySize: 21_500, maxMarchSize: 4071, maxMarchCount: 5, maxBuildQueues: 2 },
   troopsAndHealing: { totalTroops: 17, troopsByType: { slinger: 10, clubman: 5, dinorider: 2 }, totalLosses: 0, fallenTroops: 0, injuredTroops: 0, infirmaryCapacity: 90, infirmaryLevel: 10, infirmaryWorkers: 4, healingSpeedPct: 275 },
@@ -124,7 +124,7 @@ test('Das Fenster zeigt sie, ohne erfundene Werte und in allen Sprachen', (t) =>
   const show = () => renderToStaticMarkup(createElement(PlayerPowerStatsModal, { open: true, stats, onClose: () => undefined } as any)).replace(/(?:<[^>]*>)+/g, ' | ');
   setLanguage('de');
   const german = show();
-  for (const value of ['Kampfkraft-Bonus | +17 %', 'Verluste im Kampf | −9 %', 'Verteidigung im Dorf | +26 %', 'Marschtempo | +43 %', '21.500', '4.071', '275 %', 'Krankenzelt Stufe 10']) {
+  for (const value of ['Kampfkraft-Bonus | +17 %', 'Verluste im Kampf | −9 %', 'Verteidigung im Dorf | +26 %', 'Marschtempo | +43 %', '21.500', '4.071', '275 %', 'Krankenzelt Stufe 10', '| Begleiter |']) {
     assert.ok(german.includes(value), `${value} fehlt: ${german}`);
   }
   assert.doesNotMatch(german, /Krit|Block|Tödlich|Truppengesundheit|NaN|undefined|power\./);

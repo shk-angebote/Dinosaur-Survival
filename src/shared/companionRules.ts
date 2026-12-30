@@ -328,6 +328,23 @@ export function companionBonus(id: CompanionId, p: CompanionStateDTO, skill = fa
   return capBonus(lasting);
 }
 
+/**
+ * Anteil der Begleiter an der Gesamt-KK und in den Ranglisten. Alle sechs voll ausgebaut: rund 3 Mio.
+ * Nur für die Anzeige: Im Kampf wirkt weiter allein der gewählte Begleiter mit seinen Prozentwerten.
+ * Stufe und Sterne zählen im Quadrat, mal Seltenheit; ein Teil zählt nach Farbe im Quadrat, voll verbessert doppelt.
+ */
+export const COMPANION_POWER = { level: 150, star: 3600, gear: 550, rarity: { 1: 1, 2: 1.25, 3: 1.6, 4: 2.2 } as Readonly<Record<CompanionRarity, number>> } as const;
+
+export function companionPower(id: CompanionId, p: Pick<CompanionStateDTO, 'unlocked' | 'level' | 'stars' | 'gear'> | null | undefined): number {
+  if (!p?.unlocked) return 0;
+  const own = (COMPANION_POWER.level * p.level ** 2 + COMPANION_POWER.star * p.stars ** 2) * COMPANION_POWER.rarity[COMPANIONS[id].rarity];
+  const gear = Object.values(p.gear ?? {}).reduce((sum, g) => sum + COMPANION_POWER.gear * g.tier ** 2 * (1 + g.level / GEAR_LEVEL_CAP[5]), 0);
+  return Math.round(own + gear);
+}
+
+export const companionsPower = (c: Pick<CompanionsDTO, 'pets'> | null | undefined): number =>
+  COMPANION_IDS.reduce((sum, id) => sum + companionPower(id, c?.pets?.[id]), 0);
+
 /** Einmal eingesetzt wirkt die Spezialfähigkeit eine Stunde; nach 8 Stunden (ab dem Einsetzen) ist sie wieder bereit. */
 export const SKILL_ACTIVE_MS = 60 * 60 * 1000;
 export const SKILL_COOLDOWN_MS = 8 * 60 * 60 * 1000;

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildingsPower, gearShare, heroShare, playerPower, researchPower } from '../src/shared/powerRules.ts';
 import { buildRankings, type RankingPlayer } from '../src/server/rankings.ts';
+import { companionPower, sanitizeCompanions } from '../src/shared/companionRules.ts';
 import { gearItemPower } from '../src/shared/combatPower.ts';
 import { getVipRule } from '../src/shared/vipRules.ts';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
@@ -65,7 +66,7 @@ const players = [
   player('c', { buildings: { bonfire: { level: 1, workers: 0 } } }),
 ];
 
-test('sechs Listen sind absteigend sortiert und nennen den eigenen Platz', () => {
+test('Listen sind absteigend sortiert und nennen den eigenen Platz', () => {
   const r = buildRankings({ players, alliances: [], viewerUid: 'c' });
   assert.deepEqual(r.bonfire.top.map((e) => e.id), ['b', 'a', 'c']);
   assert.deepEqual(r.exploration.top.map((e) => [e.id, e.value]), [['b', 7], ['a', 2]]);
@@ -81,6 +82,24 @@ test('staerkster Held und gesamte Heldenkraft sind verschiedene Listen', () => {
   assert.equal(r.heroTotal.top[0].id, 'b');
   assert.ok(r.heroTotal.top[0].value > r.hero.top[0].value);
   assert.equal(r.hero.top.some((e) => e.id === 'c'), false);
+});
+
+test('Begleiterkraft: stärkster einzelner und alle zusammen sind verschiedene Listen', () => {
+  const pets = (own: Record<string, object>) => ({ companions: sanitizeCompanions({ pets: Object.fromEntries(Object.entries(own).map(([id, p]) => [id, { unlocked: true, ...p }])) }) });
+  const owners = [
+    player('eins', pets({ wolf: { level: 20, stars: 2 } })),
+    player('viele', pets({ boar: { level: 15 }, wolf: { level: 15 }, raptor: { level: 15 }, bear: { level: 15 } })),
+    player('keine', { companions: sanitizeCompanions({ pets: { mammoth: { unlocked: false, level: 30, fragments: 40 } } }) }),
+    player('ohne', {}),
+  ];
+  const r = buildRankings({ players: owners, alliances: [], viewerUid: 'viele' });
+  assert.deepEqual(r.companion.top.map((e) => [e.id, e.companionId]), [['eins', 'wolf'], ['viele', 'bear']]);
+  assert.deepEqual(r.companionTotal.top.map((e) => e.id), ['viele', 'eins']);
+  assert.equal(r.companion.top[0].value, companionPower('wolf', owners[0].ledger.companions!.pets.wolf));
+  assert.equal(r.companionTotal.top[0].value, playerPower(owners[1].ledger).companions);
+  assert.equal(playerPower(owners[1].ledger).total, r.companionTotal.top[0].value, 'zählt zur Gesamt-KK');
+  assert.equal(r.companionTotal.own?.rank, 1);
+  assert.equal(r.companion.own?.rank, 2);
 });
 
 test('Allianz-Kampfkraft ist die Summe der Mitglieder, eigene Allianz wird markiert', () => {

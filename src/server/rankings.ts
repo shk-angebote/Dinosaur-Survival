@@ -2,6 +2,7 @@
  * Ranglisten (reine Funktionen). Alle Werte kommen aus dem Server-Buch, nie aus einer Anfrage.
  */
 import { RANKING_KEYS, type AvatarDTO, type EconomyLedgerDTO, type RankingEntryDTO, type RankingKey, type RankingListDTO } from '../shared/apiTypes.ts';
+import { COMPANION_IDS, companionPower, companionsPower, type CompanionId } from '../shared/companionRules.ts';
 import { heroPower } from '../shared/combatPower.ts';
 import { sanitizeEmblemSymbol } from '../shared/allianceConfig.ts';
 import { HERO_ROSTER } from '../shared/heroRules.ts';
@@ -47,7 +48,7 @@ export function buildRankings(input: {
   const tagByUid = new Map<string, string>();
   for (const a of alliances) for (const uid of a.memberUids) tagByUid.set(uid, a.tag);
 
-  const rows: Record<RankingKey, Row[]> = { power: [], alliance: [], hero: [], heroTotal: [], exploration: [], bonfire: [], pvp: [] };
+  const rows: Record<RankingKey, Row[]> = { power: [], alliance: [], hero: [], heroTotal: [], companion: [], companionTotal: [], exploration: [], bonfire: [], pvp: [] };
   const powerByUid = new Map<string, number>();
 
   for (const p of players) {
@@ -67,10 +68,22 @@ export function buildRankings(input: {
       }
     }
 
+    let bestPet: CompanionId | undefined;
+    let petPower = 0;
+    for (const id of COMPANION_IDS) {
+      const value = companionPower(id, p.ledger.companions?.pets?.[id]);
+      if (value > petPower) {
+        petPower = value;
+        bestPet = id;
+      }
+    }
+
     rows.power.push({ ...base, value: power });
     rows.pvp.push({ ...base, value: pvpScores[p.uid] ?? 0 });
     rows.hero.push({ ...base, value: best, heroId: bestId });
     rows.heroTotal.push({ ...base, value: sum });
+    rows.companion.push({ ...base, value: petPower, companionId: bestPet });
+    rows.companionTotal.push({ ...base, value: companionsPower(p.ledger.companions) });
     rows.exploration.push({ ...base, value: Math.max(0, Math.floor(Number(p.ledger.exploration?.highestCleared) || 0)) });
     rows.bonfire.push({ ...base, value: Math.max(0, Math.floor(Number(p.ledger.buildings?.bonfire?.level) || 0)) });
   }

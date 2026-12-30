@@ -4,6 +4,7 @@
  */
 import { BUILDING_RULES, STABLE_BONFIRE, maxLevelOf } from './buildingRules.ts';
 import { INITIAL_SETTLEMENT_POWER, type EconomyLedgerDTO } from './apiTypes.ts';
+import { companionsPower } from './companionRules.ts';
 import { gearItemPower, heroPower } from './combatPower.ts';
 import { GEAR_SLOT_KEYS } from './gearRules.ts';
 import { HERO_ROSTER } from './heroRules.ts';
@@ -17,6 +18,7 @@ export interface PlayerPower {
   buildings: number;
   heroes: number;
   heroGear: number;
+  companions: number;
   troops: number;
   research: number;
   total: number;
@@ -98,6 +100,7 @@ export function playerPower(ledger: EconomyLedgerDTO): PlayerPower {
   }
 
   const research = researchPower(ledger.research?.completed ?? ledger.inputs?.completedTechs);
-  const total = Math.max(INITIAL_SETTLEMENT_POWER, Math.round(buildings + heroes + heroGear + troops + research));
-  return { buildings, heroes, heroGear, troops, research, total };
+  const companions = companionsPower(ledger.companions);
+  const total = Math.max(INITIAL_SETTLEMENT_POWER, Math.round(buildings + heroes + heroGear + companions + troops + research));
+  return { buildings, heroes, heroGear, companions, troops, research, total };
 }

@@ -38,6 +38,7 @@ import {
   companionBonus,
   companionLevelCap,
   companionLevelCost,
+  companionPower,
   companionStarCap,
   dailyRation,
   EXTRA_FROM_TIER,
@@ -232,6 +233,7 @@ const Pets: React.FC<{ v: CompanionView; id: CompanionId; slot: CompanionSlot | 
           <b style={{ color }}>{tm(RARITY_NAMES[rule.rarity])}</b>
           {pet.unlocked && <span className="mono">{`${tm('St.')} ${pet.level}/${COMPANION_MAX_LEVEL}`}</span>}
           {pet.unlocked && <span className="stall-stars" aria-label={tm(`${pet.stars} Sterne`)}>{'★'.repeat(pet.stars)}<i>{'★'.repeat(COMPANION_MAX_STARS - pet.stars)}</i></span>}
+          {pet.unlocked && <span className="mono">{tm(`KK ${num(companionPower(id, pet))}`)}</span>}
         </p>
         {PLACEHOLDER_COMPANIONS.includes(id) && <small>{tm('Vorläufiges Aussehen')}</small>}
       </div>

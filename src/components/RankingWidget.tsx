@@ -1,11 +1,13 @@
 /**
  * Ranglisten-Knopf und Fenster. Zeigt nur an, was der Spielserver berechnet hat.
  */
+import { COMPANION_NAMES } from '../game/companionStore';
 import { HUD_ICONS } from '../game/hudIcons';
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { RANKING_KEYS, type RankingEntryDTO, type RankingKey, type RankingsResponse } from '../shared/apiTypes';
 import { getHeroDisplayName, useI18n } from '../shared/i18n';
+import { tm } from '../shared/mailI18n';
 import { useTabSwipe } from '../hooks/useTabSwipe';
 import { SwipeableTabStrip } from './SwipeableTabStrip';
 import { AllianceEmblem } from './alliance/AllianceEmblem';
@@ -62,6 +64,7 @@ export const RankingWidget: React.FC<{ visible: boolean }> = ({ visible }) => {
           {entry.tag ? `[${entry.tag}] ` : ''}
           <span data-no-i18n>{entry.name}</span>
           {tab === 'hero' && entry.heroId ? <small>{getHeroDisplayName({ id: entry.heroId, name: entry.heroId })}</small> : null}
+          {tab === 'companion' && entry.companionId ? <small>{tm(COMPANION_NAMES[entry.companionId])}</small> : null}
         </span>
         <span className="rank-value mono">{formatValue(tab, entry)}</span>
       </Tag>

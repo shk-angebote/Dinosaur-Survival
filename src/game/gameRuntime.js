@@ -262,7 +262,7 @@ import heroBrakImg from '../assets/images/hero_brak_portrait_1795960813978.jpg';
 import heroKragImg from '../assets/images/hero_krag_portrait_1795960814573.jpg';
 import { currentMission } from '../shared/missionRules';
 import { huntWarningHtml } from './huntWarning';
-import { COMPANION_ITEM_NAMES, FIRE_CHUNK_SUPPLY, companionAttackPct, companionLossFactor, withCompanionCapacity, withCompanionSpeed } from '../shared/companionRules';
+import { COMPANION_ITEM_NAMES, FIRE_CHUNK_SUPPLY, companionAttackPct, companionLossFactor, companionsPower, withCompanionCapacity, withCompanionSpeed } from '../shared/companionRules';
 import { companionReport } from '../shared/companionReport';
 import { COMPANION_ITEM_DESC, COMPANION_ITEM_SHORT, COMPANION_NAMES, COMPANIONS_EVENT, OPEN_STABLE_EVENT, companionReportHtml, companionRowHtml, companionsChanged, companionView, connectCompanions, currentBonus, stableSupplyList } from './companionStore';
 
@@ -24158,11 +24158,13 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
           const troops = getTroopTotalPower();
           const research = Array.isArray(state.completedTechs) ? researchPower(state.completedTechs) : 0;
-          const total = Math.max(100, Math.round(buildings + heroes + heroGear + troops + research));
+          const companions = companionsPower(state.companions);
+          const total = Math.max(100, Math.round(buildings + heroes + heroGear + companions + troops + research));
           return {
             buildings: Math.round(buildings),
             heroes: Math.round(heroes),
             heroGear: Math.round(heroGear),
+            companions,
             troops: Math.round(troops),
             research: Math.round(research),
             total
@@ -24185,7 +24187,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             powerEl.textContent = fmtPowerHud(breakdown.total);
           }
           if (powerBtn) {
-            powerBtn.title = `Kampfkraft & Statistiken öffnen: ${breakdown.total.toLocaleString('de-DE')} (Helden ${breakdown.heroes.toLocaleString('de-DE')} · Heldenausrüstung ${breakdown.heroGear.toLocaleString('de-DE')} · Gebäude ${breakdown.buildings.toLocaleString('de-DE')} · Truppen ${breakdown.troops.toLocaleString('de-DE')} · Forschung ${breakdown.research.toLocaleString('de-DE')})`;
+            powerBtn.title = `Kampfkraft & Statistiken öffnen: ${breakdown.total.toLocaleString('de-DE')} (Helden ${breakdown.heroes.toLocaleString('de-DE')} · Heldenausrüstung ${breakdown.heroGear.toLocaleString('de-DE')} · Gebäude ${breakdown.buildings.toLocaleString('de-DE')} · Truppen ${breakdown.troops.toLocaleString('de-DE')} · Forschung ${breakdown.research.toLocaleString('de-DE')} · Begleiter ${breakdown.companions.toLocaleString('de-DE')})`;
           }
 
           const tribeEl = document.getElementById('hud-tribe-name');

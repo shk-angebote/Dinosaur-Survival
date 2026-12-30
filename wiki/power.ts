@@ -1,6 +1,8 @@
 /** Wiki: VIP und Kampfkraft. Alle Zahlen kommen aus vipRules.ts und powerRules.ts. */
 import { gearPower, GEAR_MAX_LEVEL, GEAR_SLOT_KEYS } from '../src/shared/gearRules.ts';
+import { COMPANION_IDS, COMPANION_MAX_LEVEL, COMPANION_MAX_STARS, COMPANION_SLOTS, companionPower, companionsPower, GEAR_LEVEL_CAP, type CompanionsDTO, type CompanionStateDTO } from '../src/shared/companionRules.ts';
 import { heroPower } from '../src/shared/combatPower.ts';
+import { COMPANION_NAMES } from '../src/game/companionStore.ts';
 import { BUILDING_RULES, maxLevelOf } from '../src/shared/buildingRules.ts';
 import { createInitialHeroState, HERO_ROSTER, MAX_HERO_LEVEL, MAX_HERO_STARS, MAX_SKILL_LEVEL, type HeroStateDTO } from '../src/shared/heroRules.ts';
 import { getRarityDisplayLabel } from '../src/shared/i18n.ts';
@@ -10,7 +12,7 @@ import { RESEARCH_RULES } from '../src/shared/researchRules.ts';
 import { BASE_RESEARCH_IDS, RESEARCH_GREAT, RESEARCH_LINES } from '../src/shared/researchTree.ts';
 import { VIP_LEVEL_RULES, VIP_SAPPHIRE_PACKAGES, VIP_TOKEN_POINTS, vipDailyPoints, vipFillCost } from '../src/shared/vipRules.ts';
 import { fmtTime } from './buildings.ts';
-import { num, T } from './i18n.ts';
+import { num, T, tr } from './i18n.ts';
 import { esc, range, type Kit } from './kit.ts';
 
 export function addVip(kit: Kit): void {
@@ -45,11 +47,15 @@ export function addPower(kit: Kit): void {
   const heroIds = Object.keys(HERO_ROSTER);
   const own = (id: string, h: HeroStateDTO): number => heroPower(id, h, undefined);
   const fullGear = gearShare(GEAR_SLOT_KEYS.length * gearPower('gold', GEAR_MAX_LEVEL).power);
+  const pet = (level: number, stars: number, geared = false): Pick<CompanionStateDTO, 'unlocked' | 'level' | 'stars' | 'gear'> => ({
+    unlocked: true, level, stars, gear: geared ? Object.fromEntries(COMPANION_SLOTS.map((s) => [s, { tier: 5, level: GEAR_LEVEL_CAP[5] }])) : {},
+  });
   const full = {
     buildings: buildingsPower(Object.fromEntries(Object.keys(BUILDING_RULES).map((id) => [id, { level: maxLevelOf(id) }]))),
     heroes: heroIds.reduce((s, id) => s + heroShare(own(id, hero(MAX_HERO_LEVEL, MAX_HERO_STARS, MAX_SKILL_LEVEL))), 0),
     gear: heroIds.length * fullGear,
     research: researchPower(Object.keys(RESEARCH_RULES)),
+    companions: companionsPower({ pets: Object.fromEntries(COMPANION_IDS.map((id) => [id, pet(COMPANION_MAX_LEVEL, COMPANION_MAX_STARS, true)])) as CompanionsDTO['pets'] }),
   };
   const line = RESEARCH_LINES[0].key;
   const rarityHero = (r: string): string => heroIds.find((id) => HERO_ROSTER[id] === r)!;
@@ -64,6 +70,7 @@ ${kit.table(T`Teile der Kampfkraft`, [T`Teil`, T`Voll ausgebaut`, T`Was zählt`]
       [T`<a href="${kit.root}/helden">Helden</a>`, million(full.heroes), T`Stufe, Sterne und Fähigkeiten, starke Helden besonders`],
       [T`<a href="${kit.root}/ausruestung">Ausrüstung</a>`, million(full.gear), T`Nur Teile, die ein Held trägt`],
       [T`<a href="${kit.root}/forschung">Forschung</a>`, million(full.research), T`Jede fertige Forschung`],
+      [T`<a href="${kit.root}/begleiter">Begleiter</a>`, million(full.companions), T`Stufe, Sterne und Ausrüstung aller Begleiter, auch der nicht gewählten`],
       [T`<a href="${kit.root}/truppen">Soldaten</a>`, T`ohne Grenze`, T`Anzahl und Rang, dazu der Kampfkraft-Bonus aus VIP und Allianz`],
     ], 2)}
 <p>${T`Helden und Ausrüstung gelten für alle ${heroIds.length} Helden, auch für Kaya aus dem Shop.`}</p>
@@ -78,6 +85,11 @@ ${kit.table(T`Kampfkraft der Helden in der KK`, [T`Held`, T`Neu`, T`Stufe ${MAX_
 <p>${T`Vier mythische Teile auf Stufe ${GEAR_MAX_LEVEL} bringen je Held noch einmal ${num(fullGear)}.`}</p>
 <h2>${T`Forschung`}</h2>
 ${kit.table(T`Kampfkraft der Forschung`, [T`Stufe`, T`Kampfkraft`], [...range(5).map((n) => [String(n), num(techPower(`${line}_${n}`))]), [T`Große Forschung`, num(techPower(RESEARCH_GREAT[0].key))]])}
-<p>${T`Die ${BASE_RESEARCH_IDS.length} Grundforschungen vom Anfang zählen weniger: ${num(techPower(BASE_RESEARCH_IDS[0]))} bis ${num(Math.max(...BASE_RESEARCH_IDS.map(techPower)))}.`}</p>`,
+<p>${T`Die ${BASE_RESEARCH_IDS.length} Grundforschungen vom Anfang zählen weniger: ${num(techPower(BASE_RESEARCH_IDS[0]))} bis ${num(Math.max(...BASE_RESEARCH_IDS.map(techPower)))}.`}</p>
+<h2>${T`Begleiter`}</h2>
+${kit.table(T`Kampfkraft der Begleiter`, [T`Begleiter`, T`Neu`, T`Stufe ${COMPANION_MAX_LEVEL}`, T`Dazu ${COMPANION_MAX_STARS} Sterne`, T`Dazu volle Ausrüstung`], COMPANION_IDS.map((id) => [
+      tr(COMPANION_NAMES[id]), ...[pet(1, 0), pet(COMPANION_MAX_LEVEL, 0), pet(COMPANION_MAX_LEVEL, COMPANION_MAX_STARS), pet(COMPANION_MAX_LEVEL, COMPANION_MAX_STARS, true)].map((p) => num(companionPower(id, p))),
+    ]))}
+<p>${T`In einem Kampf hilft trotzdem nur der gewählte Begleiter.`}</p>`,
   });
 }

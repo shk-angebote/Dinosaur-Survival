@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as rules from '../src/shared/powerRules.ts';
+import { companionsPower, sanitizeCompanions } from '../src/shared/companionRules.ts';
 import { heroPower } from '../src/shared/combatPower.ts';
 import { GEAR_MAX_LEVEL, GEAR_SLOT_KEYS, gearPower } from '../src/shared/gearRules.ts';
 import { HERO_ROSTER, MAX_HERO_LEVEL } from '../src/shared/heroRules.ts';
@@ -53,14 +54,17 @@ test('Kämpfe bleiben unverändert: Die Kraft eines Helden selbst ändert sich n
 
 test('Die Anzeige im Spiel rechnet wie der Server', () => {
   const heroes = { kaya: { unlocked: true, own: 10_577, gear: 8_204 }, mira: { unlocked: true, own: 140, gear: 0 }, krag: { unlocked: false, own: 999, gear: 0 } };
-  const state = { buildings: { hut: { level: 5 } }, heroes, completedTechs: ['flint', 'war_rider_1'] };
+  const companions = sanitizeCompanions({ pets: { wolf: { unlocked: true, level: 12, stars: 2 }, bear: { unlocked: true, level: 3 } } });
+  const state = { companions, buildings: { hut: { level: 5 } }, heroes, completedTechs: ['flint', 'war_rider_1'] };
   const env = {
-    ...rules, state, HEROES_LIST: Object.keys(heroes).map((id) => ({ id })),
+    ...rules, companionsPower, state, HEROES_LIST: Object.keys(heroes).map((id) => ({ id })),
     getHeroPower: (_d: unknown, h: { own: number; gear: number }) => h.own + h.gear, getHeroGearPower: (h: { gear: number }) => h.gear, getTroopTotalPower: () => 1000,
   };
   const b = new Function(...Object.keys(env), `${fn('getPlayerCombatPowerBreakdown')} return getPlayerCombatPowerBreakdown();`)(...Object.values(env));
   assert.equal(b.heroes, heroShare(10_577) + heroShare(140));
   assert.equal(b.heroGear, gearShare(8_204));
   assert.equal(b.research, researchPower(state.completedTechs));
-  assert.equal(b.total, b.buildings + b.heroes + b.heroGear + b.troops + b.research);
+  assert.equal(b.companions, playerPower({ buildings: {}, companions } as never).companions);
+  assert.ok(b.companions > 0);
+  assert.equal(b.total, b.buildings + b.heroes + b.heroGear + b.companions + b.troops + b.research);
 });

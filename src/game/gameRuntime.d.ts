@@ -286,6 +286,7 @@ export interface PlayerPowerSourcesBreakdown {
   total: number;
   heroes: number;
   heroGear: number;
+  companions: number;
   buildings: number;
   troops: number;
   research: number;

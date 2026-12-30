@@ -1,0 +1,13 @@
+{
+  "version": "0.28.0",
+  "kind": "patch",
+  "date": "2026-12-30",
+  "title": "Begleiter zählen zur Kampfkraft",
+  "points": [
+    "Deine Begleiter bringen jetzt Kampfkraft. Es zählen Stufe, Sterne, Seltenheit und Ausrüstung, und zwar von allen Begleitern, nicht nur vom gewählten.",
+    "Neue Rangliste „Begleiterkraft“: Wer hat den stärksten Begleiter?",
+    "Neue Rangliste „Gesamte Begleiterkraft“: Wer hat zusammen die stärksten Begleiter?",
+    "Im Stall und im Kampfkraft-Fenster siehst du, wie viel deine Begleiter bringen.",
+    "Am Kampf ändert sich nichts: Dort hilft weiter nur der gewählte Begleiter mit seinen Boni."
+  ]
+}

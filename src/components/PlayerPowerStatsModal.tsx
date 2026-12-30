@@ -40,6 +40,12 @@ export const PlayerPowerStatsModal: React.FC<PlayerPowerStatsModalProps> = ({
       barColor: 'from-purple-500 to-fuchsia-500',
     },
     {
+      key: 'companions',
+      label: t('power.companions'),
+      value: powerBreakdown.companions,
+      barColor: 'from-lime-500 to-green-600',
+    },
+    {
       key: 'buildings',
       label: t('power.buildings'),
       value: powerBreakdown.buildings,

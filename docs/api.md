@@ -481,7 +481,7 @@ Im Marktplatz, Reiter „Handelsposten“. Offen ab Signalfeuer 6 (wie die Allia
 
 `GET /api/v1/rankings?serverId=…` (nur mit Anmeldung, höchstens 30 Anfragen pro Minute)
 
-Liefert sechs Listen (`power`, `alliance`, `hero`, `heroTotal`, `exploration`, `bonfire`), jeweils die besten 50 (`top`), den eigenen Eintrag (`own`, sonst `null`) und die Anzahl der Platzierten (`total`). Alle Werte rechnet der Server aus seinen Wirtschaftsbüchern, aus der Anfrage zählt nur die Server-Kennung (für die Allianzen). Die Kampfkraft entspricht der „KK“-Anzeige im Spiel (`src/shared/powerRules.ts`). Einträge mit Wert 0 werden nicht geführt. Bei Spielern, die nicht online sind, gilt der Stand ihres letzten Abgleichs.
+Liefert neun Listen (`power`, `alliance`, `hero`, `heroTotal`, `companion` = stärkster Begleiter mit `companionId`, `companionTotal` = alle Begleiter zusammen, `exploration`, `bonfire`, `pvp`), jeweils die besten 50 (`top`), den eigenen Eintrag (`own`, sonst `null`) und die Anzahl der Platzierten (`total`). Alle Werte rechnet der Server aus seinen Wirtschaftsbüchern, aus der Anfrage zählt nur die Server-Kennung (für die Allianzen). Die Kampfkraft entspricht der „KK“-Anzeige im Spiel (`src/shared/powerRules.ts`); der Anteil der Begleiter steht in `COMPANION_POWER` (`src/shared/companionRules.ts`). Einträge mit Wert 0 werden nicht geführt. Bei Spielern, die nicht online sind, gilt der Stand ihres letzten Abgleichs.
 
 Die Antwort enthält unter `avatars` die Profilbilder der angezeigten Spieler. Das eigene Bild meldet der Browser mit `POST /api/v1/player/avatar` (`{ avatar: {type:'hero', heroId} | {type:'upload', src} | null }`); eigene Bilder werden auf 96 Pixel verkleinert, höchstens 20.000 Zeichen, nur JPEG/PNG/WebP, keine Internetadressen.
 

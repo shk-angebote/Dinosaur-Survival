@@ -29,6 +29,8 @@ const ROWS: Record<string, Row> = {
   'ranking.tab.alliance': ['Allianz-Kraft', 'Alliance power', 'İttifak gücü', 'Puissance d’alliance', 'Siła sojuszu', 'Alliantiekracht', '동맹 전투력', '联盟战力'],
   'ranking.tab.hero': ['Heldenkraft', 'Best hero', 'En güçlü kahraman', 'Meilleur héros', 'Najlepszy bohater', 'Sterkste held', '최강 영웅', '最强英雄'],
   'ranking.tab.heroTotal': ['Alle Helden', 'All heroes', 'Tüm kahramanlar', 'Tous les héros', 'Wszyscy bohaterowie', 'Alle helden', '전체 영웅', '全部英雄'],
+  'ranking.tab.companion': ['Begleiterkraft', 'Best companion', 'En güçlü yoldaş', 'Meilleur compagnon', 'Najlepszy towarzysz', 'Sterkste metgezel', '최강 동료', '最强伙伴'],
+  'ranking.tab.companionTotal': ['Gesamte Begleiterkraft', 'All companions', 'Tüm yoldaşlar', 'Tous les compagnons', 'Wszyscy towarzysze', 'Alle metgezellen', '전체 동료', '全部伙伴'],
   'ranking.tab.exploration': ['Erkundung', 'Exploration', 'Keşif', 'Exploration', 'Eksploracja', 'Verkenning', '탐험', '探索'],
   'ranking.tab.bonfire': ['Signalfeuer', 'Signal fire', 'İşaret ateşi', 'Feu de signal', 'Ognisko', 'Signaalvuur', '봉화대', '烽火台'],
   'ranking.tab.pvp': ['PvP', 'PvP', 'PvP', 'JcJ', 'PvP', 'PvP', 'PvP', 'PvP'],

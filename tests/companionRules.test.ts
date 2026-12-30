@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   COMPANIONS, COMPANION_CAP, COMPANION_IDS, COMPANION_MAX_LEVEL, COMPANION_SLOTS, COMPANION_STATS, GEAR_LEVEL_CAP, RECRUIT_ODDS, RECRUIT_PITY,
-  cleanCompanionMarch, companionAttackPct, companionBonus, companionLevelCap, companionLossFactor, gatherSupply, gearTierCap, passiveRank,
+  cleanCompanionMarch, companionAttackPct, companionBonus, companionLevelCap, companionLossFactor, companionPower, companionsPower, gatherSupply, gearTierCap, passiveRank,
   boostSupply, rollCompanion, rollExtra, sanitizeCompanions, SKILL_ACTIVE_MS, SKILL_COOLDOWN_MS, activeCompanion, withCompanionCapacity, withCompanionSpeed, type CompanionStateDTO, type CompanionId,
 } from '../src/shared/companionRules.ts';
 
@@ -108,4 +108,28 @@ test('Beute- und Sammelbonus wirken auch auf kleine Mengen Stallmaterial', () =>
   assert.deepEqual(boostSupply({ companionLeather: 3 }, 18, () => 0), { companionLeather: 3 });
   assert.deepEqual(boostSupply({ companionLeather: 3 }, 18, () => 0.5), { companionLeather: 4 });
   assert.deepEqual(boostSupply({ companionLeather: 3 }, undefined, () => 0.9), { companionLeather: 3 });
+});
+
+// ---------------------------------------------------------------- Kampfkraft
+
+const petState = (level: number, stars: number, gear: object = {}) => sanitizeCompanions({ pets: { wolf: { unlocked: true, level, stars, gear } } }).pets.wolf;
+
+test('Begleiterkraft: alle voll ausgebaut rund 3 Mio., ein frischer bleibt klein, gesperrte zählen nicht', () => {
+  const gear = Object.fromEntries(COMPANION_SLOTS.map((s) => [s, { tier: 5, level: 20 }]));
+  const full = sanitizeCompanions({ pets: Object.fromEntries(COMPANION_IDS.map((id) => [id, { unlocked: true, level: 30, stars: 5, gear }])) });
+  assert.ok(Math.abs(companionsPower(full) - 3_000_000) < 90_000, String(companionsPower(full)));
+  assert.equal(companionsPower(full), COMPANION_IDS.reduce((s, id) => s + companionPower(id, full.pets[id]), 0));
+  for (const id of COMPANION_IDS) assert.ok(companionPower(id, petState(1, 0)) < 500, id);
+  assert.equal(companionPower('wolf', { ...petState(30, 5), unlocked: false }), 0);
+  assert.equal(companionsPower(undefined), 0);
+});
+
+test('Begleiterkraft: Stufe, Stern, Farbe, Verbesserung und Seltenheit zählen jeweils mehr', () => {
+  const kk = (...a: Parameters<typeof petState>) => companionPower('wolf', petState(...a));
+  for (let l = 1; l < 30; l++) assert.ok(kk(l + 1, 0) > kk(l, 0));
+  for (let s = 0; s < 5; s++) assert.ok(kk(10, s + 1) > kk(10, s));
+  for (const t of [1, 2, 3, 4]) assert.ok(kk(10, 0, { head: { tier: t + 1, level: 4 * t } }) > kk(10, 0, { head: { tier: t, level: 4 * t } }), 'Farbe ' + t);
+  assert.ok(kk(10, 0, { head: { tier: 1, level: 1 } }) > kk(10, 0, { head: { tier: 1, level: 0 } }));
+  assert.ok(companionPower('sabertooth', petState(10, 1)) > companionPower('bear', petState(10, 1)));
+  assert.ok(companionPower('bear', petState(10, 1)) > companionPower('boar', petState(10, 1)));
 });

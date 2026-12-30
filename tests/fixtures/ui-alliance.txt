@@ -344,7 +344,7 @@ Noch keine Kämpfe in diesem Server-Zyklus aufgezeichnet. Sei der erste Stamm, d
 👑 Eroberung: 5 besiegt 5
 🛡 Abgewehrt: 5 vs. 5
 Angriff KK 5 · Verteidigung KK 5 · Zyklus #5
-Kampfkraft & Statistiken öffnen: 5 (Helden 5 · Heldenausrüstung 5 · Gebäude 5 · Truppen 5 · Forschung 5)
+Kampfkraft & Statistiken öffnen: 5 (Helden 5 · Heldenausrüstung 5 · Gebäude 5 · Truppen 5 · Forschung 5 · Begleiter 5)
 Glutstamm
 Handel: 5
 🤝 Handel mit 5 beidseitig bestätigt: 5 5 ↔ 5 5.
