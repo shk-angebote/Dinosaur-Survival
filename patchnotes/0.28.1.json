@@ -1,0 +1,10 @@
+{
+  "version": "0.28.1",
+  "kind": "hotfix",
+  "date": "2026-12-30",
+  "title": "Begleiter-Sterne kosten mehr Fragmente",
+  "points": [
+    "Sterne für Begleiter kosten jetzt mehr Fragmente: 24, 60, 120, 200 und 300 für den ersten bis fünften Stern. Vorher waren sie viel schneller fertig als die Ausrüstung.",
+    "Deine Sterne und angefangenen Stern-Teile bleiben erhalten."
+  ]
+}

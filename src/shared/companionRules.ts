@@ -115,13 +115,13 @@ export const companionLevelCost = (level: number): { food: number; kit: number }
 });
 /** Wie bei den Helden besteht jeder Stern aus fünf Teilen. Ein neuer Begleiter hat noch keinen Stern. */
 export const COMPANION_STAR_PARTS = 5;
-/** Fragmente je Teil: Zeile = Sterne, die man schon hat. */
+/** Fragmente je Teil: Zeile = Sterne, die man schon hat. Zusammen 704 je Begleiter: Bei normal aktivem Spiel sind alle Sterne nach etwa viereinhalb Monaten fertig, die Ausrüstung nach gut zehn. */
 export const STAR_PART_FRAGMENTS: readonly (readonly number[])[] = [
-  [3, 3, 3, 3, 3],
-  [4, 4, 4, 4, 9],
-  [7, 7, 7, 7, 12],
+  [4, 4, 4, 4, 8],
   [10, 10, 10, 10, 20],
-  [15, 15, 15, 15, 30],
+  [20, 20, 20, 20, 40],
+  [35, 35, 35, 35, 60],
+  [50, 50, 50, 50, 100],
 ];
 type StarState = { stars: number; /** Fertige Teile des nächsten Sterns, 0 bis 4. */ starTier?: number };
 /** Sterne mit angefangenem Stern: 2 Sterne und 3 Teile sind 2,6. */
