@@ -1,7 +1,7 @@
 # Verwaltungs-Webseite (Stand 29.12.2026)
 
 Eigene Webseite für den Betreiber, getrennt vom Spiel (Masterplan, Abschnitt 17). **Fertig sind: anmelden, ansehen, Spieler verwalten, Geschenke und Briefe verschicken, Geschenkcodes, Ankündigungen, Events steuern und ein einzelnes Dorf oder eine ganze Welt zurücksetzen.**
-Live ist sie noch nicht eingerichtet.
+Live seit 30.12.2026 unter https://admin.dinosurvival.dpdns.org, Einrichtung und Betrieb in `docs/hosting.md`.
 
 ## Lokal starten (Windows)
 

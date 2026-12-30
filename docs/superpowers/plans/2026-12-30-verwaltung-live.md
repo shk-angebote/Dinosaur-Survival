@@ -1,6 +1,6 @@
 # Plan: Verwaltung live einrichten
 
-Stand 30.12.2026. Etappe 1 und 2 sind erledigt (0.19.0 live auf beiden Welten), die Verwaltung ist noch aus. Bedienung: `docs/verwaltung.md`, Server: `docs/hosting.md`.
+Stand 30.12.2026. Etappe 1 und 2 sind erledigt (0.19.0 live auf beiden Welten), die Verwaltung ist eingeschaltet, aber noch ohne Konto. Bedienung: `docs/verwaltung.md`, Server: `docs/hosting.md`.
 
 **Ziel:** Die Verwaltung läuft unter `https://admin.dinosurvival.dpdns.org`, am PC und am Handy, für beide Welten. Zusätzliche Kosten: keine.
 
@@ -42,13 +42,13 @@ Beide Welten sind dabei kurz weg. Die Verwaltung bleibt noch aus.
 
 **Zurück:** alten Stand `6b7a7f1` holen, bauen, starten. Die Datensicherung kommt nur zurück, wenn die Daten selbst beschädigt sind.
 
-## Etappe 3: Verwaltung einschalten (Freigabe nötig)
+## Etappe 3: Verwaltung einschalten (eingeschaltet am 30.12.2026, Konto fehlt noch)
 
-- [ ] **Auftraggeber:** bei DigitalPlat einen A-Eintrag `admin` auf `45.145.224.145` anlegen, wie damals `play`.
-- [ ] Schlüssel direkt auf dem Server erzeugen, nie anzeigen: gleich in `/etc/ashvale.env`, `/etc/ashvale-w2.env` und `/etc/ashvale-panel.env` (alle nur für root lesbar). Dazu `PANEL_API_PORT=3012` für Welt 2.
-- [ ] Beide Welten neu starten, Benutzer und Dienst anlegen, Dienst starten. Prüfen: 3010, 3011 und 3012 lauschen nur auf `127.0.0.1`.
-- [ ] Caddyfile sichern, Block ergänzen, mit `caddy validate` prüfen, neu laden. Das Spiel läuft dabei weiter.
-- [ ] Von außen prüfen: https gültig, ohne Anmeldung kommt nichts heraus, Ports 3010 bis 3012 zu.
+- [x] **Auftraggeber:** bei DigitalPlat einen A-Eintrag `admin` auf `45.145.224.145` anlegen, wie damals `play`.
+- [x] Schlüssel direkt auf dem Server erzeugen, nie anzeigen: gleich in `/etc/ashvale.env`, `/etc/ashvale-w2.env` und `/etc/ashvale-panel.env` (alle nur für root lesbar). Dazu `PANEL_API_PORT=3012` für Welt 2.
+- [x] Beide Welten neu starten, Benutzer und Dienst anlegen, Dienst starten. Prüfen: 3010, 3011 und 3012 lauschen nur auf `127.0.0.1`.
+- [x] Caddyfile sichern, Block ergänzen, mit `caddy validate` prüfen, neu laden. Das Spiel läuft dabei weiter.
+- [x] Von außen prüfen: https gültig, ohne Anmeldung kommt nichts heraus, Ports 3010 bis 3012 zu.
 - [ ] **Auftraggeber:** Einrichtungscode mit einem Befehl selbst vom Server lesen, Handy-Code einrichten, Name und Passwort festlegen. Bis dahin kann niemand ohne diesen Code ein Konto anlegen.
 
 **Zurück:** Caddy-Block entfernen, Dienst `ashvale-panel` ausschalten. Das Spiel merkt davon nichts.

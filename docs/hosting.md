@@ -148,7 +148,7 @@ Im Browser: Lager-Einstellungen → Abschnitt "Welten" (erscheint ab zwei Welten
 
 Einstellungen → Welten → "Ansehen", der 🌍-Knopf auf der Weltkarte oder weiter Herauszoomen öffnen die Weltenliste. Die Karte zeigt dann den öffentlichen Zustand der anderen Welt (`GET <Pfad>/api/v1/world/state` und `/world/zones`): Siedlungen, Allianz-Bauwerke, Vulkan, Gebiete, Dinos, Sammelstellen, Bosse, Märsche, alle 15 s neu. Alles ist nur lesbar. Ein Dorf antippen zeigt Profilbild (`GET /api/v1/avatars/player?uid=…`, mit Anmeldung), Kampfkraft und Allianz. Umwandlung: `src/shared/worldPreview.ts`, Oberfläche: `gameRuntime.js` (`enterWorldPreview`, `showPreviewPlayerCard`). Die Weltkarte (und damit die Ansicht) ist erst ab Signalfeuer Stufe 4 freigeschaltet.
 
-## Verwaltung (vorbereitet am 30.12.2026, noch nicht live)
+## Verwaltung (live seit 30.12.2026 unter admin.dinosurvival.dpdns.org)
 
 Eigener Dienst `ashvale-panel` (Port 3010, nur intern) unter eigener Adresse, Bedienung in `docs/verwaltung.md`. Vorlagen: `deploy/ashvale-panel.service`, `deploy/ashvale-panel.env.example`, `deploy/Caddyfile.verwaltung`.
 
