@@ -1,0 +1,12 @@
+{
+  "version": "0.19.0",
+  "kind": "patch",
+  "date": "2026-12-31",
+  "title": "Geschenke und Ankündigungen",
+  "points": [
+    "Die Spielleitung kann dir jetzt Geschenke und Briefe schicken. Der Inhalt kommt von selbst in dein Lager, im Postfach liegt dazu eine Nachricht.",
+    "Wichtige Ankündigungen erscheinen beim Spielen als Karte auf dem Bildschirm und danach im Chat unter „Server Ereignisse“.",
+    "Glutregen, Höhlenkampf, Vulkankampf und Weltboss können verschoben, abgesagt oder zusätzlich angesetzt werden. Der Kalender zeigt die neuen Zeiten.",
+    "Wer im Chat stört, kann stummgeschaltet oder gesperrt werden."
+  ]
+}

@@ -11,7 +11,7 @@ Live ist sie noch nicht eingerichtet.
 
 **Nur zum Testen ohne Handy-Code:** `npm run panel:test` statt `npm run panel`. Einrichtungscode, Name und Passwort braucht es weiterhin. Das Testkonto liegt getrennt in `data/panel-test`, im Livebetrieb startet dieser Modus nicht.
 
-**Passwort oder Handy verloren:** Verwaltung beenden, `data/panel/konten.json` löschen, neu starten. Dann gibt es einen neuen Einrichtungscode.
+**Passwort oder Handy verloren:** Verwaltung beenden, `data/panel/konten.json` löschen, neu starten. Dann gibt es einen neuen Einrichtungscode. Auf dem Server liegt die Datei woanders, siehe `docs/hosting.md`, Abschnitt „Verwaltung“.
 
 ## Seiten
 
@@ -26,7 +26,7 @@ Live ist sie noch nicht eingerichtet.
 | Protokoll | die letzten 100 Anmeldungen und Aktionen |
 | Zurücksetzen | eine ganze Welt neu beginnen lassen oder eine Sicherung zurückholen |
 
-„Verbundene Geräte“ zählt offene Verbindungen. Wer zwei Fenster offen hat, zählt zweimal.
+„Verbundene Geräte“ zählt offene Verbindungen. Wer zwei Fenster offen hat, zählt zweimal. Die Test-Bots in Welt 2 zählen als Dörfer, stehen aber nicht in der Spielerliste.
 
 ## Spieler sperren und stummschalten
 

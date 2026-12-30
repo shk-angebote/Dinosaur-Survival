@@ -1,0 +1,44 @@
+# Verwaltungs-Webseite. Ablegen als /etc/systemd/system/ashvale-panel.service (Anleitung: docs/hosting.md, Abschnitt "Verwaltung").
+# Eigener Benutzer: Spielserver und Bots kommen nicht an das Konto der Verwaltung, die Verwaltung nicht direkt an die Weltdateien.
+[Unit]
+Description=Ashvale Tribes Verwaltung
+After=network.target
+
+[Service]
+User=ashvale-panel
+WorkingDirectory=/opt/ashvale/app
+EnvironmentFile=/etc/ashvale-panel.env
+ExecStart=/usr/bin/node --import tsx panel/start.ts
+Restart=always
+RestartSec=5
+# Konto und Protokoll: /var/lib/ashvale-panel, nur für diesen Benutzer lesbar
+StateDirectory=ashvale-panel
+StateDirectoryMode=0700
+UMask=0077
+# Von /opt/ashvale ist nur das Programm zu sehen, ohne Welten und Sicherungen
+TemporaryFileSystem=/opt/ashvale:ro
+BindReadOnlyPaths=/opt/ashvale/app
+InaccessiblePaths=/opt/ashvale/app/data
+# Spricht nur mit dem eigenen Rechner (Caddy davor, Welten dahinter)
+IPAddressDeny=any
+IPAddressAllow=localhost
+# Härtung wie bei den Welten, das übrige System ist nur lesbar
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+
+[Install]
+WantedBy=multi-user.target

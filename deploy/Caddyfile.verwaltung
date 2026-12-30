@@ -1,0 +1,7 @@
+# Zusätzlicher Block für die Verwaltung: in /etc/caddy/Caddyfile unter dem Spiel anhängen, Adresse durch die eigene ersetzen.
+# Die Schutz-Kopfzeilen (Inhaltsrichtlinie, HTTPS-Pflicht, kein Einbetten) setzt die Verwaltung selbst.
+admin.example.org {
+	encode zstd gzip
+	header -Server
+	reverse_proxy 127.0.0.1:3010
+}

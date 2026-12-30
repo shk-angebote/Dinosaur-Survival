@@ -1,6 +1,6 @@
 # Plan: Verwaltung live einrichten
 
-Stand 30.12.2026. Noch nichts davon ist umgesetzt. Bedienung: `docs/verwaltung.md`, Server: `docs/hosting.md`.
+Stand 30.12.2026. Etappe 1 ist erledigt, am Server ist noch nichts geändert. Bedienung: `docs/verwaltung.md`, Server: `docs/hosting.md`.
 
 **Ziel:** Die Verwaltung läuft unter `https://admin.dinosurvival.dpdns.org`, am PC und am Handy, für beide Welten. Zusätzliche Kosten: keine.
 
@@ -22,15 +22,15 @@ Stand 30.12.2026. Noch nichts davon ist umgesetzt. Bedienung: `docs/verwaltung.m
 | Wo liegt das Konto? | `/var/lib/ashvale-panel` | getrennt von Spiel und Updates |
 | Konto in die tägliche Sicherung? | nein | der Handy-Schlüssel steht im Klartext darin. Geht es verloren, richtet man die Verwaltung neu ein. Spielstände sind nicht betroffen |
 
-## Etappe 1: Vorbereiten (nur lokal)
+## Etappe 1: Vorbereiten (nur lokal, erledigt am 30.12.2026)
 
-- [ ] `deploy/ashvale-panel.service`: Benutzer `ashvale-panel` (Gruppe `ashvale`, nur zum Lesen des Programms), `EnvironmentFile=/etc/ashvale-panel.env`, `ExecStart=/usr/bin/node --import tsx panel/start.ts`, `Restart=always`, Härtung wie bei den Welten, zusätzlich `ProtectSystem=strict`, `StateDirectory=ashvale-panel` (Rechte 700), `InaccessiblePaths` für beide Datenordner, Netz nur zum eigenen Rechner (`IPAddressDeny=any`, `IPAddressAllow=localhost`).
-- [ ] `deploy/ashvale-panel.env.example`: `NODE_ENV=production`, `TRUST_PROXY=1`, `PANEL_DATA_DIR=/var/lib/ashvale-panel`, `PANEL_WORLDS=Caldera 1=http://127.0.0.1:3011,Caldera 2=http://127.0.0.1:3012`, `PANEL_API_TOKEN` leer. Die Werte mit Leerzeichen in Anführungszeichen.
-- [ ] Caddy-Vorlage: eigener Block für die Adresse, nur `encode` und `reverse_proxy 127.0.0.1:3010`. Die Schutz-Kopfzeilen setzt die Verwaltung selbst.
-- [ ] `docs/hosting.md`: Einrichtung, Update mit drei Diensten statt zwei, Passwort oder Handy verloren (live: `/var/lib/ashvale-panel/konten.json`).
-- [ ] Patchnotiz 0.19.0 für das, was Spieler sehen: Geschenke und Briefe im Postfach, Ankündigungen.
-- [ ] Probe mit einer Kopie der echten Welten aus der täglichen Sicherung: Beide Welten starten mit dem neuen Stand, Zahl der Spieler und Allianzen bleibt gleich, alles in der Verwaltung sichtbar.
-- [ ] `npm run lint`, `npm test`, `npm run build`, Commit.
+- [x] `deploy/ashvale-panel.service`: Benutzer `ashvale-panel` (ohne Gruppe `ashvale`), `EnvironmentFile=/etc/ashvale-panel.env`, `ExecStart=/usr/bin/node --import tsx panel/start.ts`, `Restart=always`, Härtung wie bei den Welten, zusätzlich `ProtectSystem=strict`, `StateDirectory=ashvale-panel` (Rechte 700), vom Spielordner nur das Programm sichtbar, ohne Welten und Sicherungen, Netz nur zum eigenen Rechner (`IPAddressDeny=any`, `IPAddressAllow=localhost`).
+- [x] `deploy/ashvale-panel.env.example`: `NODE_ENV=production`, `TRUST_PROXY=1`, `PANEL_DATA_DIR=/var/lib/ashvale-panel`, `PANEL_WORLDS=Caldera 1=http://127.0.0.1:3011,Caldera 2=http://127.0.0.1:3012`, `PANEL_API_TOKEN` leer. Die Werte mit Leerzeichen in Anführungszeichen.
+- [x] Caddy-Vorlage: eigener Block für die Adresse, nur `encode` und `reverse_proxy 127.0.0.1:3010`. Die Schutz-Kopfzeilen setzt die Verwaltung selbst.
+- [x] `docs/hosting.md`: Einrichtung, Update mit drei Diensten statt zwei, Passwort oder Handy verloren (live: `/var/lib/ashvale-panel/konten.json`).
+- [x] Patchnotiz 0.19.0 für das, was Spieler sehen: Geschenke und Briefe im Postfach, Ankündigungen.
+- [x] Probe mit einer Kopie der echten Welten aus der täglichen Sicherung: Beide Welten starten mit dem neuen Stand, Zahl der Spieler und Allianzen bleibt gleich, alles in der Verwaltung sichtbar.
+- [x] `npm run lint`, `npm test`, `npm run build`, Commit.
 
 ## Etappe 2: Spielstand einspielen (Freigabe nötig)
 

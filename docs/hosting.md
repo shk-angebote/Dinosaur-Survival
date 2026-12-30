@@ -139,7 +139,7 @@ Eine zweite Welt einrichten (auf dem Server, nur mit Freigabe und nach einer Dat
 4. `systemctl daemon-reload && systemctl enable --now ashvale-w2`, Welt 1 neu starten.
 5. Prüfen: `https://<Adresse>/w/2/api/v1/world/info`.
 
-Update (nur mit Freigabe): `cd /opt/ashvale/app`, `systemctl stop ashvale ashvale-w2`, `cp -a data ../data-sicherung-$(date +%F-%H%M)` und `cp -a ../data-w2 ../data-w2-sicherung-$(date +%F-%H%M)`, `sudo -u ashvale git -c safe.directory=/opt/ashvale/app pull`, `sudo -u ashvale npm run build`, `systemctl start ashvale ashvale-w2`. Danach `/api/v1/world/info` und `/w/2/api/v1/world/info` prüfen. Alle Welten müssen gemeinsam neu gestartet werden. Jede Welt hat eigene Geschenkcodes (`DATA_DIR/gift-codes.json`).
+Update (nur mit Freigabe): `cd /opt/ashvale/app`, `systemctl stop ashvale ashvale-w2`, `cp -a data ../data-sicherung-$(date +%F-%H%M)` und `cp -a ../data-w2 ../data-w2-sicherung-$(date +%F-%H%M)`, `sudo -u ashvale git -c safe.directory=/opt/ashvale/app pull`, `sudo -u ashvale npm run build`, `systemctl start ashvale ashvale-w2`. Danach `/api/v1/world/info` und `/w/2/api/v1/world/info` prüfen. Alle Welten müssen gemeinsam neu gestartet werden. Jede Welt hat eigene Geschenkcodes (`DATA_DIR/gift-codes.json`). **Läuft die Verwaltung schon,** `ashvale-panel` mit anhalten und mit starten: Sie benutzt denselben Programmordner.
 
 Im Browser: Lager-Einstellungen → Abschnitt "Welten" (erscheint ab zwei Welten) mit Spielerzahl, Phase und der Zahl deiner Charaktere; "Betreten" öffnet die andere Welt. Spielstand, Postfach usw. liegen je Welt und Charakter getrennt im Browser (`@<Welt>`-Zusatz, siehe `src/services/characterSlot.ts`). Die Assets (`/assets/...`) liefert Welt 1 aus: Beim Update beide Welten gleichzeitig neu starten, sonst passt der Dateiname im Seitenkopf der laufenden Welt nicht mehr zum neuen Build.
 
@@ -147,3 +147,42 @@ Im Browser: Lager-Einstellungen → Abschnitt "Welten" (erscheint ab zwei Welten
 ### Ansehen-Modus (andere Welt nur anschauen)
 
 Einstellungen → Welten → "Ansehen", der 🌍-Knopf auf der Weltkarte oder weiter Herauszoomen öffnen die Weltenliste. Die Karte zeigt dann den öffentlichen Zustand der anderen Welt (`GET <Pfad>/api/v1/world/state` und `/world/zones`): Siedlungen, Allianz-Bauwerke, Vulkan, Gebiete, Dinos, Sammelstellen, Bosse, Märsche, alle 15 s neu. Alles ist nur lesbar. Ein Dorf antippen zeigt Profilbild (`GET /api/v1/avatars/player?uid=…`, mit Anmeldung), Kampfkraft und Allianz. Umwandlung: `src/shared/worldPreview.ts`, Oberfläche: `gameRuntime.js` (`enterWorldPreview`, `showPreviewPlayerCard`). Die Weltkarte (und damit die Ansicht) ist erst ab Signalfeuer Stufe 4 freigeschaltet.
+
+## Verwaltung (vorbereitet am 30.12.2026, noch nicht live)
+
+Eigener Dienst `ashvale-panel` (Port 3010, nur intern) unter eigener Adresse, Bedienung in `docs/verwaltung.md`. Vorlagen: `deploy/ashvale-panel.service`, `deploy/ashvale-panel.env.example`, `deploy/Caddyfile.verwaltung`.
+
+Der Dienst läuft als Benutzer `ashvale-panel`. Er sieht vom Spielordner nur das Programm, nicht die Weltdaten, und spricht nur mit dem eigenen Rechner. Konto und Protokoll liegen in `/var/lib/ashvale-panel` und sind nicht in der täglichen Sicherung.
+
+Einrichten (als root, nur mit Freigabe, nach einer Datensicherung und mit dem aktuellen Stand im Programmordner):
+
+1. DNS: A-Eintrag `admin` auf die Adresse des Servers.
+2. Einstellungen anlegen. Der Schlüssel wird dabei nicht angezeigt:
+
+```bash
+cd /opt/ashvale/app
+install -m 600 deploy/ashvale-panel.env.example /etc/ashvale-panel.env
+K=$(openssl rand -hex 32)
+sed -i "s/^PANEL_API_TOKEN=.*/PANEL_API_TOKEN=$K/" /etc/ashvale-panel.env
+printf '\nPANEL_API_TOKEN=%s\n' "$K" >> /etc/ashvale.env
+printf '\nPANEL_API_TOKEN=%s\nPANEL_API_PORT=3012\n' "$K" >> /etc/ashvale-w2.env
+unset K
+systemctl restart ashvale ashvale-w2
+```
+
+3. Dienst anlegen und starten:
+
+```bash
+useradd --system --no-create-home --shell /usr/sbin/nologin ashvale-panel
+cp deploy/ashvale-panel.service /etc/systemd/system/
+systemd-analyze verify /etc/systemd/system/ashvale-panel.service
+systemctl daemon-reload && systemctl enable --now ashvale-panel
+ss -ltn | grep -E ':(3010|3011|3012) '   # alle drei nur auf 127.0.0.1
+```
+
+4. Caddy: `cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.vor-verwaltung`, den Block aus `deploy/Caddyfile.verwaltung` mit der eigenen Adresse anhängen, `caddy validate --config /etc/caddy/Caddyfile`, `systemctl reload caddy`.
+5. Einrichtungscode lesen: `journalctl -u ashvale-panel -n 20 --no-pager`. Er gilt, bis das Konto angelegt ist, und wechselt bei jedem Neustart.
+
+**Passwort oder Handy verloren:** `systemctl stop ashvale-panel`, `rm /var/lib/ashvale-panel/konten.json`, `systemctl start ashvale-panel`, dann Schritt 5.
+
+**Ausschalten:** `systemctl disable --now ashvale-panel` und den Caddy-Block entfernen. Das Spiel läuft weiter. Ohne `PANEL_API_TOKEN` in den Einstellungen der Welten ist nach deren Neustart auch der Zugang zu den Welten aus.
