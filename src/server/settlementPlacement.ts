@@ -11,6 +11,9 @@ import type { AllianceDTO, WorldSettlementDTO } from '../shared/apiTypes.ts';
 
 /** Abstand zum Kartenrand für neue Dörfer. */
 const SPAWN_MARGIN = 30;
+/** Test-Bots einer Allianz: Abstand zum Dorf des Anführers in Feldern. Nah genug, um eine Rallye rechtzeitig zu erreichen. */
+export const BOT_NEAR_MIN = 20;
+export const BOT_NEAR_MAX = 90;
 
 export interface Tile { tileX: number; tileY: number }
 export interface AvoidPoint { gx: number; gy: number; minDist: number }
@@ -37,14 +40,21 @@ function onCave(tileX: number, tileY: number): boolean {
   return false;
 }
 
-/** Zufälliger freier Platz im Startgebiet, außerhalb aller fremden Allianzgebiete. */
-export function randomSpawnSpot(input: Surroundings & { avoid: AvoidPoint[]; rand: () => number }): Tile {
+/** Zufälliger freier Platz im Startgebiet, außerhalb aller fremden Allianzgebiete. Mit `near` zuerst in der Nähe dieses Dorfs. */
+export function randomSpawnSpot(input: Surroundings & { avoid: AvoidPoint[]; rand: () => number; near?: Tile }): Tile {
   const settlements = [...input.settlements];
   const alliances = [...input.alliances];
   const half = SETTLEMENT_FOOTPRINT_SIZE / 2;
   for (let attempt = 0; attempt < 500; attempt++) {
-    const tileX = SPAWN_MARGIN + Math.floor(input.rand() * (WORLD_GRID_COLS - 2 * SPAWN_MARGIN - 5));
-    const tileY = SPAWN_MARGIN + Math.floor(input.rand() * (WORLD_GRID_ROWS - 2 * SPAWN_MARGIN - 5));
+    let tileX = SPAWN_MARGIN + Math.floor(input.rand() * (WORLD_GRID_COLS - 2 * SPAWN_MARGIN - 5));
+    let tileY = SPAWN_MARGIN + Math.floor(input.rand() * (WORLD_GRID_ROWS - 2 * SPAWN_MARGIN - 5));
+    if (input.near && attempt < 250) {
+      const angle = input.rand() * 2 * Math.PI;
+      const away = BOT_NEAR_MIN + input.rand() * (BOT_NEAR_MAX - BOT_NEAR_MIN);
+      tileX = Math.round(input.near.tileX + Math.cos(angle) * away);
+      tileY = Math.round(input.near.tileY + Math.sin(angle) * away);
+      if (tileX < SPAWN_MARGIN || tileY < SPAWN_MARGIN || tileX > WORLD_GRID_COLS - SPAWN_MARGIN - 5 || tileY > WORLD_GRID_ROWS - SPAWN_MARGIN - 5) continue;
+    }
     if (zoneOfArea(tileX, tileY, SETTLEMENT_FOOTPRINT_SIZE) !== 'start') continue;
     if (!validateSettlementPlacement2x2(new Uint8Array(0), settlements, input.uid, tileX, tileY).valid) continue;
     if (inForeignTerritory(alliances, input.uid, tileX, tileY)) continue;
@@ -57,7 +67,7 @@ export function randomSpawnSpot(input: Surroundings & { avoid: AvoidPoint[]; ran
 
 /** Beim Anmelden eines Dorfs: Ein bestehendes bleibt stehen, ein neues oder zurückgesetztes bekommt Zufall. */
 export function settlementPosition(
-  input: Surroundings & { avoid: AvoidPoint[]; rand: () => number; existing?: WorldSettlementDTO; reset: boolean; phase: WorldPhase }
+  input: Surroundings & { avoid: AvoidPoint[]; rand: () => number; existing?: WorldSettlementDTO; reset: boolean; phase: WorldPhase; near?: Tile }
 ): Tile {
   const kept = input.existing;
   if (kept && !input.reset && !inFog(kept.tileX, kept.tileY, input.phase) && !onCave(kept.tileX, kept.tileY)) return { tileX: kept.tileX, tileY: kept.tileY };

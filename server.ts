@@ -1609,6 +1609,11 @@ async function startServer() {
       res.status(403).json({ ok: false, code: 'bot_limit', reason: 'Die Obergrenze für Test-Bots ist erreicht.', serverTimeMs: Date.now() });
       return;
     }
+    // Nur Test-Bots (mit Bot-Schlüssel) dürfen in die Nähe einer Allianz, damit sie deren Rallyes erreichen
+    const nearTag = (body as { nearAlliance?: unknown }).nearAlliance;
+    const nearAlliance = typeof nearTag === 'string' && isReservedBotName(tribeName) && botKeyValid(BOT_CONFIG, req.headers['x-bot-key'])
+      ? [...worldStore.alliances.values()].find((a) => a.tag.toLowerCase() === nearTag.toLowerCase())
+      : undefined;
     // Die Position bestimmt der Server, die Zahlen des Browsers zählen nicht
     const { tileX, tileY } = settlementPosition({
       uid: verifiedUid,
@@ -1619,6 +1624,7 @@ async function startServer() {
       existing: worldStore.settlements.get(verifiedUid),
       reset: isResetReq,
       phase: currentPhase(),
+      near: nearAlliance && worldStore.settlements.get(nearAlliance.leaderUid),
     });
 
     if (isResetReq) {

@@ -8,6 +8,7 @@
  * Sicherheit:
  *  - Fremde Server nur mit --allow-remote (ohne diesen Schalter laufen die Bots nur lokal).
  *  - Höchstens 20 Bots.
+ *  - Mit --alliance <Kürzel> treten alle dieser einen Allianz bei. Dann gibt es keine Angreifer-Bots.
  *  - Notaus: Datei data/bots/STOP anlegen (oder Strg+C). Alle Bots hören sofort auf.
  *  - Die Konten (Kennung, Anmeldeschlüssel) liegen in data/bots/ und gehören nicht in Git.
  */
@@ -19,6 +20,9 @@ import {
   BOT_ALLIANCE_MIN_BONFIRE, PERSONALITIES, canStartMarch, choosePvpTarget, pvpSquad, PVP_COOLDOWN_MS, PVP_SAME_TARGET_MS, type MapSettlement, chooseGatherTarget, chooseHuntTarget, splitSquads, totalSoldiers, type MapDino, type MapNode, type TroopCounts, PERSONALITY_ORDER, BOT_PREFIX, botTribeName, chooseBuild, chooseDonation, chooseTraining, planWorkers,
   type BotView, type Personality, type Resources,
 } from './brain.ts';
+import {
+  BUILD_SHARE, DONATE_EVERY_MS, RALLY_SHARE, REJOIN_AFTER_MS, boundTroops, chooseContribution, chooseDuty, chooseRally, chooseSkill, findAlliance, squadOf, toRallyTroops,
+} from './ally.ts';
 
 // ------------------------------------------------------------ Aufruf
 
@@ -39,6 +43,7 @@ const DATA_DIR = path.resolve('data', 'bots');
 const STOP_FILE = path.join(DATA_DIR, 'STOP');
 const DEV_START = FLAG('dev-start'); // nur lokal: Bots starten mit fertigem Ausbau (zum Testen von Sammeln, Jagd, PvP)
 const FIRST = Math.max(0, Math.floor(Number(arg('first', '0'))) || 0); // Namen/Persönlichkeiten ab diesem Index
+const ALLIANCE = arg('alliance', '').trim(); // Kürzel einer echten Allianz, der die Bots beitreten sollen
 const ACCOUNTS_FILE = path.join(DATA_DIR, `accounts-${SERVER.replace(/[^a-z0-9]+/gi, '_')}${DEV_START ? '-dev' : ''}.json`);
 
 if (!IS_LOCAL && !FLAG('allow-remote')) {
@@ -102,6 +107,10 @@ class Bot {
   private inAlliance = false;
   private nextAllianceTry = 0;
   private nextDonation = 0;
+  private donations = 0;
+  private nextHeal = 0;
+  private bound: { troops: TroopCounts; marches: number } = { troops: { slinger: 0, clubman: 0, dinorider: 0 }, marches: 0 }; // Trupps für die Allianz
+  private tile: { tileX: number; tileY: number } | null = null;
   private lastStatus = '';
   private world: { stamina: number; hunts: any[]; gathers: any[] } = { stamina: 0, hunts: [], gathers: [] };
   private village = { xPct: 50, yPct: 50 };
@@ -120,7 +129,7 @@ class Bot {
 
   constructor(readonly index: number, acct: Account, private readonly accounts: Record<string, Account>) {
     this.name = botTribeName(index);
-    this.personality = PERSONALITIES[PERSONALITY_ORDER[index % PERSONALITY_ORDER.length]];
+    this.personality = ALLIANCE ? PERSONALITIES[index % 2 ? 'gatherer' : 'peaceful'] : PERSONALITIES[PERSONALITY_ORDER[index % PERSONALITY_ORDER.length]];
     this.acct = acct;
   }
 
@@ -191,7 +200,7 @@ class Bot {
 
   private async initialize(): Promise<boolean> {
     if (!(await this.ensureToken())) return false;
-    const s = await http('/api/v1/world/settlement', this.acct.token, { tribeName: this.name });
+    const s = await http('/api/v1/world/settlement', this.acct.token, { tribeName: this.name, ...(ALLIANCE ? { nearAlliance: ALLIANCE } : {}) });
     if (!s.json?.ok) { log(this.name, `Dorf konnte nicht gegründet werden: ${s.json?.reason ?? s.json?.error ?? s.status}`); return false; }
     // Nach einem Neustart mit dem eigenen letzten Stand weiterspielen (nicht mit dem Startstand, sonst gälte der Unterschied als Ausgabe)
     if (DEV_START && !this.acct.saved) {
@@ -216,6 +225,7 @@ class Bot {
     this.accounts[String(this.index)] = this.acct;
     saveAccounts(this.accounts);
     const st = s.json.settlement ?? {};
+    if (typeof st.tileX === 'number') this.tile = { tileX: st.tileX, tileY: st.tileY };
     if (typeof st.tileX === 'number') this.village = { xPct: st.tileX / 12, yPct: st.tileY / 12 };
     log(this.name, `bereit (${this.personality.label}), Dorf @ ${st.tileX ?? '?'},${st.tileY ?? '?'}`);
     return true;
@@ -283,11 +293,13 @@ class Bot {
 
     // 6b. Märsche: Beute abholen, Sammeln und Jagen
     await this.heroStep();
+    // Allianz vor Sammeln: Sonst wären alle Soldaten schon unterwegs
+    if (ALLIANCE && this.bonfire >= BOT_ALLIANCE_MIN_BONFIRE) await this.memberStep();
     await this.marchStep();
     await this.pvpStep();
 
     // 7. Allianz (ab Signalfeuer 6) und Spenden
-    if (this.bonfire >= BOT_ALLIANCE_MIN_BONFIRE) await this.allianceStep();
+    if (!ALLIANCE && this.bonfire >= BOT_ALLIANCE_MIN_BONFIRE) await this.allianceStep();
 
     this.acct.saved = { resources: { ...this.resources }, ember: this.ember, morale: this.morale, pop: { ...this.pop }, levels: { ...this.levels }, tiers: structuredClone(this.tiers), inAlliance: this.inAlliance };
     this.accounts[String(this.index)] = this.acct;
@@ -302,7 +314,7 @@ class Bot {
     for (const k of Object.keys(free) as (keyof TroopCounts)[]) free[k] = Object.values(this.tiers[k] ?? {}).reduce((a, b) => a + (Number(b) || 0), 0);
     const nowMs = this.now();
     this.pvpAway = this.pvpAway.filter((a) => a.until > nowMs);
-    for (const j of [...this.world.hunts, ...this.world.gathers, ...this.pvpAway.map((a) => ({ troops: a.troops }))]) for (const k of Object.keys(free) as (keyof TroopCounts)[]) free[k] = Math.max(0, free[k] - (j.troops?.[k] ?? 0));
+    for (const j of [...this.world.hunts, ...this.world.gathers, ...this.pvpAway.map((a) => ({ troops: a.troops })), this.bound]) for (const k of Object.keys(free) as (keyof TroopCounts)[]) free[k] = Math.max(0, free[k] - (j.troops?.[k] ?? 0));
     return free;
   }
 
@@ -377,9 +389,11 @@ class Bot {
     const free = this.freeSoldiers();
     // Angreifer-Bots behalten die Hälfte ihrer Soldaten für Angriffe zu Hause
     if (this.personality.id === 'raider' && this.bonfire >= BOT_ALLIANCE_MIN_BONFIRE) for (const k of Object.keys(free) as (keyof TroopCounts)[]) free[k] = Math.floor(free[k] * 0.4);
+    // In einer echten Allianz bleibt mindestens ein Trupp für Bau und Rallye daheim
+    if (this.inAlliance && ALLIANCE) { const total = this.world.gathers.reduce((n, g) => n + totalSoldiers(g.troops ?? { slinger: 0, clubman: 0, dinorider: 0 }), 0); if (total * 2 >= totalSoldiers(free)) return; for (const k of Object.keys(free) as (keyof TroopCounts)[]) free[k] = Math.floor(free[k] * 0.3); }
     if (totalSoldiers(free) === 0) return;
     await this.refreshMap();
-    const out = this.world.hunts.length + this.world.gathers.length;
+    const out = this.world.hunts.length + this.world.gathers.length + this.bound.marches;
     const mine = new Set(this.world.gathers.map((g) => g.nodeId));
     const lockedNow = [...this.lockedUntil].filter(([, t]) => t > Date.now()).map(([k]) => k);
     const taken = new Set([...this.map.taken, ...mine, ...lockedNow]);
@@ -403,6 +417,81 @@ class Bot {
       if (r.ok) { log(this.name, `jagt ${huntTarget.speciesId} Stufe ${huntTarget.level}`); this.map.dinos = this.map.dinos.filter((d) => d.id !== huntTarget.id); }
       else if (!['busy', 'stamina', 'dino_busy', 'locked'].includes(r.code)) log(this.name, `Jagd abgelehnt: ${r.code ?? r.error}`);
     }
+  }
+
+  /** Mitglied einer echten Allianz (--alliance): beitreten, Rallye, Baustelle und Besatzung, spenden. */
+  private async memberStep(): Promise<void> {
+    const mine = await http('/api/v1/alliances/mine', this.acct.token);
+    if (!mine.json?.ok) return;
+    this.takeServerTime(mine.json);
+    const a = mine.json.alliance;
+    if (!a || a.tag.toLowerCase() !== ALLIANCE.toLowerCase()) {
+      if (this.inAlliance) { this.inAlliance = false; this.nextAllianceTry = Date.now() + REJOIN_AFTER_MS; log(this.name, 'ist nicht mehr in der Allianz'); }
+      // Nach dem Entfernen laufen die Trupps noch heim: bis zum nächsten Versuch gelten sie als unterwegs
+      if (Date.now() < this.nextAllianceTry) return;
+      this.bound = boundTroops(null, [], this.acct.uid, this.now());
+      if (!a) await this.joinTarget();
+      return;
+    }
+    this.inAlliance = true;
+    // Verwundete aus Rallyes heilen; ohne Verwundete oder Rohstoffe lehnt der Server einfach ab
+    if ((this.levels.infirmary ?? 0) > 0 && Date.now() >= this.nextHeal) {
+      this.nextHeal = Date.now() + 5 * 60_000;
+      const h = await this.command('troop_heal_start', { injured: { slinger: 20, clubman: 20, dinorider: 20 } });
+      if (h.ok) log(this.name, `heilt ${h.trainedCount} Verwundete`);
+    }
+    const list = await http('/api/v1/rallies', this.acct.token);
+    const rallies = list.json?.rallies ?? [];
+    this.bound = boundTroops(a, rallies, this.acct.uid, this.now());
+
+    const canMarch = () => canStartMarch(this.world.hunts.length + this.world.gathers.length + this.bound.marches, this.world.stamina, false);
+    const bind = (t: TroopCounts) => { for (const k of Object.keys(t) as (keyof TroopCounts)[]) this.bound.troops[k] += t[k]; };
+    const rally = this.tile && canMarch() ? chooseRally(rallies, this.acct.uid, this.tile, this.now()) : null;
+    if (rally) {
+      const squad = squadOf(this.freeSoldiers(), RALLY_SHARE, rally.max);
+      if (totalSoldiers(squad) > 0) {
+        const r = await http('/api/v1/rallies/join', this.acct.token, { rallyId: rally.rallyId, participant: { troops: toRallyTroops(squad), heroIds: [] } });
+        if (r.json?.ok) { bind(squad); log(this.name, `zieht bei der Rallye mit (${totalSoldiers(squad)} Soldaten)`); }
+        else log(this.name, `Rallye abgelehnt: ${r.json?.error ?? r.status}`);
+      }
+    }
+    const duty = chooseDuty(a, this.acct.uid, this.index, this.now());
+    if (duty?.do === 'recall') {
+      const r = await http('/api/v1/alliances/construction/recall', this.acct.token, { target: duty.target });
+      if (r.json?.ok) log(this.name, 'holt seine Besatzung zurück');
+    } else if (duty && canMarch()) {
+      const squad = squadOf(this.freeSoldiers(), BUILD_SHARE, duty.max);
+      if (totalSoldiers(squad) > 0) {
+        const r = await http('/api/v1/alliances/construction/send', this.acct.token, { target: duty.target, troops: squad, heroIds: [] });
+        if (r.json?.ok) { bind(squad); this.bound.marches++; log(this.name, `schickt ${totalSoldiers(squad)} Soldaten ${duty.target === 'site' ? 'zur Baustelle' : 'als Besatzung'}`); }
+        else log(this.name, `Trupp fürs Bauwerk abgelehnt: ${r.json?.error ?? r.status}`);
+      }
+    }
+
+    if (Date.now() < this.nextDonation) return;
+    // Abwechselnd in die Forschung und ins Lager
+    const skillId = this.donations % 2 === 0 ? chooseSkill(a) : null;
+    const gift = skillId ? chooseContribution(this.resources) : null;
+    this.donations++;
+    this.nextDonation = Date.now() + Math.round(DONATE_EVERY_MS * (0.8 + Math.random() * 0.4));
+    if (skillId && gift) {
+      const r = await http('/api/v1/alliances/skill/contribute', this.acct.token, { skillId, resource: gift.resource, packs: gift.packs });
+      const paid = Number(r.json?.charged?.[gift.resource]) || 0;
+      if (r.json?.ok) { this.resources = { ...this.resources, [gift.resource]: this.resources[gift.resource] - paid }; log(this.name, `spendet ${paid} ${gift.resource} in die Forschung`); }
+      else log(this.name, `Forschungsspende abgelehnt: ${r.json?.error ?? r.status}`);
+    } else await this.donateToWarehouse();
+  }
+
+  /** Offene Allianz: beitreten. Geschlossene: anfragen, der Anführer entscheidet. */
+  private async joinTarget(): Promise<void> {
+    this.nextAllianceTry = Date.now() + 10 * 60_000;
+    const list = await http(`/api/v1/alliances?q=${encodeURIComponent(ALLIANCE)}`, this.acct.token);
+    const goal = findAlliance(list.json?.alliances ?? [], ALLIANCE);
+    if (!goal) { log(this.name, `findet die Allianz [${ALLIANCE}] nicht`); return; }
+    const r = await http(goal.openJoin ? '/api/v1/alliances/join' : '/api/v1/alliances/requests/send', this.acct.token, { allianceId: goal.allianceId, tribeName: this.name, bonfireLevel: this.bonfire });
+    if (r.json?.ok && goal.openJoin) this.inAlliance = true;
+    if (r.json?.ok && !goal.openJoin) this.nextAllianceTry = Date.now() + 60 * 60_000; // nicht drängeln
+    log(this.name, r.json?.ok ? `${goal.openJoin ? 'tritt bei' : 'fragt an'}: [${goal.tag}] ${goal.name}` : `Beitritt abgelehnt: ${r.json?.error ?? r.status}`);
   }
 
   private async allianceStep(): Promise<void> {
@@ -429,8 +518,12 @@ class Bot {
       return;
     }
     if (nowMs < this.nextDonation) return;
-    const d = chooseDonation(this.resources, this.personality);
     this.nextDonation = nowMs + 90_000;
+    await this.donateToWarehouse();
+  }
+
+  private async donateToWarehouse(): Promise<void> {
+    const d = chooseDonation(this.resources, this.personality);
     if (!d) return;
     const r = await http('/api/v1/alliances/warehouse/donate', this.acct.token, { resource: d.resource, amount: d.amount });
     if (r.json?.ok) {
@@ -464,7 +557,7 @@ async function main(): Promise<void> {
     const acct = accounts[String(FIRST + i)] ?? { uid: '', token: '', expiresAtMs: 0, recoveryKey: '' };
     bots.push(new Bot(FIRST + i, acct, accounts));
   }
-  console.log(`Starte ${bots.length} Test-Bots auf ${SERVER} (Takt ${TICK_MS / 1000} s). Notaus: Datei ${path.relative(process.cwd(), STOP_FILE)} anlegen oder Strg+C.`);
+  console.log(`Starte ${bots.length} Test-Bots auf ${SERVER}${ALLIANCE ? `, Allianz [${ALLIANCE}]` : ''} (Takt ${TICK_MS / 1000} s). Notaus: Datei ${path.relative(process.cwd(), STOP_FILE)} anlegen oder Strg+C.`);
   for (const b of bots) console.log(`  ${b.name}  ${b.personality.label}`);
 
   let running = true;

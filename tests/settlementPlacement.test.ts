@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkTeleportTarget, inForeignTerritory, randomSpawnSpot, relocateFromFog, settlementPosition } from '../src/server/settlementPlacement.ts';
+import { BOT_NEAR_MAX, BOT_NEAR_MIN, checkTeleportTarget, inForeignTerritory, randomSpawnSpot, relocateFromFog, settlementPosition } from '../src/server/settlementPlacement.ts';
 import { getStaticWorldTileState, validateSettlementPlacement2x2 } from '../src/shared/gameEngine.ts';
 import { zoneOfArea } from '../src/shared/worldZones.ts';
 import type { AllianceDTO, WorldSettlementDTO } from '../src/shared/apiTypes.ts';
@@ -109,4 +109,20 @@ test('Dörfer im Nebel werden ins Startgebiet versetzt, andere bleiben, nichts �
 test('Ein Dorf, das beim Anmelden noch im Nebel steht, bekommt einen Platz im Startgebiet', () => {
   const spot = settlementPosition({ uid: UID, settlements: [], alliances: [], avoid: [], rand: rnd(7), phase: 1, existing: village(UID, 240, 950), reset: false });
   assert.equal(zoneOfArea(spot.tileX, spot.tileY, 6), 'start');
+});
+
+test('Test-Bots einer Allianz bekommen einen freien Platz in der Nähe des Anführers', () => {
+  const near = { tileX: 300, tileY: 150 };
+  const placed: WorldSettlementDTO[] = [village('chef', near.tileX, near.tileY)];
+  const rand = rnd(11);
+  for (let i = 0; i < 10; i++) {
+    const spot = randomSpawnSpot({ uid: `bot${i}`, settlements: placed, alliances: [], avoid: [], rand, near });
+    const away = Math.hypot(spot.tileX - near.tileX, spot.tileY - near.tileY);
+    assert.ok(away >= BOT_NEAR_MIN - 1 && away <= BOT_NEAR_MAX + 1, `Abstand ${away}`);
+    assert.equal(zoneOfArea(spot.tileX, spot.tileY, 2), 'start');
+    placed.push(village(`bot${i}`, spot.tileX, spot.tileY));
+  }
+  // Ein bestehendes Dorf zieht dadurch nicht um
+  const stay = settlementPosition({ uid: 'bot0', settlements: placed, alliances: [], avoid: [], rand, near, phase: 1, existing: village('bot0', 900, 150), reset: false });
+  assert.deepEqual(stay, { tileX: 900, tileY: 150 });
 });

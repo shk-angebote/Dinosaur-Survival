@@ -1,0 +1,35 @@
+# Test-Bots für Welt 1 in einer echten Allianz. Ablegen als /etc/systemd/system/ashvale-bots-w1.service
+# (Anleitung: docs/testbots.md, Abschnitt "Einsatz in Welt 1 für eine Allianz"). Nur starten, wenn BOT_API_KEY in /etc/ashvale.env gesetzt ist.
+[Unit]
+Description=Ashvale Tribes Test-Bots (Welt 1, Allianz ZOO)
+After=ashvale.service
+Wants=ashvale.service
+
+[Service]
+User=ashvale
+WorkingDirectory=/opt/ashvale/app
+# Enthält nur BOT_API_KEY=... (derselbe Wert wie in /etc/ashvale.env), Rechte 600
+EnvironmentFile=/etc/ashvale-bots-w1.env
+ExecStart=/usr/bin/npx tsx tools/bots/run.ts --server http://127.0.0.1:3000 --count 10 --tick 15 --alliance ZOO
+Restart=on-failure
+RestartSec=20
+# Härtung (Sicherheitsbericht): Systemordner nur lesbar, eigenes tmp, keine Rechteerweiterung, keine Kernel-Zugriffe.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+
+[Install]
+WantedBy=multi-user.target
