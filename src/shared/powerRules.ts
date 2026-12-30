@@ -7,6 +7,8 @@ import { INITIAL_SETTLEMENT_POWER, type EconomyLedgerDTO } from './apiTypes.ts';
 import { gearItemPower, heroPower } from './combatPower.ts';
 import { GEAR_SLOT_KEYS } from './gearRules.ts';
 import { HERO_ROSTER } from './heroRules.ts';
+import { RESEARCH_RULES } from './researchRules.ts';
+import { BASE_RESEARCH_IDS, RESEARCH_GREAT } from './researchTree.ts';
 import { TROOP_RULES, TROOP_TIER_RULES, TROOP_TYPES } from './troopRules.ts';
 import { getVipRule } from './vipRules.ts';
 import { FIRE_LORD_SKIN_LETHALITY_PCT } from './volcanoLord.ts';
@@ -46,6 +48,27 @@ export function buildingPower(id: string, rawLevel: unknown): number {
 export const buildingsPower = (buildings: Record<string, { level?: unknown } | null | undefined> | null | undefined): number =>
   Object.entries(buildings ?? {}).reduce((sum, [id, b]) => sum + buildingPower(id, b?.level), 0);
 
+/**
+ * Anteil von Helden, Ausrüstung und Forschung an der Gesamt-KK. Voll ausgebaut: Helden rund 5 Mio., Ausrüstung und
+ * Forschung je rund 3 Mio. Nur für die Gesamt-KK: Im Kampf zählen heroPower (combatPower.ts) und die Boni der Forschung.
+ */
+export const HERO_SHARE = { square: 0.006, gear: 2.6 } as const;
+/** Grundforschungen und Stufenforschungen: Wert × Stufe². */
+export const RESEARCH_POWER = { base: 200, line: 1900, great: 76_000 } as const;
+
+/** `own`: Kraft eines Helden ohne Ausrüstung. Starke Helden zählen viel mehr als frische. */
+export const heroShare = (own: number): number => Math.round(own + HERO_SHARE.square * own * own);
+export const gearShare = (gear: number): number => Math.round(gear * HERO_SHARE.gear);
+
+export function techPower(id: string): number {
+  if (!Object.hasOwn(RESEARCH_RULES, id)) return 0;
+  if (RESEARCH_GREAT.some((g) => g.key === id)) return RESEARCH_POWER.great;
+  return (BASE_RESEARCH_IDS.includes(id) ? RESEARCH_POWER.base : RESEARCH_POWER.line) * RESEARCH_RULES[id].tier ** 2;
+}
+
+export const researchPower = (completed: readonly string[] | null | undefined): number =>
+  [...new Set(completed ?? [])].reduce((sum, id) => sum + techPower(id), 0);
+
 export function playerPower(ledger: EconomyLedgerDTO): PlayerPower {
   const buildings = buildingsPower(ledger.buildings);
 
@@ -59,8 +82,8 @@ export function playerPower(ledger: EconomyLedgerDTO): PlayerPower {
       const itemId = h.equipped?.[slot];
       if (itemId) gear += gearItemPower(ledger.gear?.[itemId]);
     }
-    heroGear += gear;
-    heroes += Math.max(0, heroPower(id, h, ledger.gear) - gear);
+    heroGear += gearShare(gear);
+    heroes += heroShare(Math.max(0, heroPower(id, h, ledger.gear) - gear));
   }
 
   const bonusMult = 1 + troopBonusPct(ledger) / 100;
@@ -74,7 +97,7 @@ export function playerPower(ledger: EconomyLedgerDTO): PlayerPower {
     troops += Math.round(sum * bonusMult);
   }
 
-  const research = (ledger.research?.completed?.length ?? ledger.inputs?.completedTechs?.length ?? 0) * 140;
+  const research = researchPower(ledger.research?.completed ?? ledger.inputs?.completedTechs);
   const total = Math.max(INITIAL_SETTLEMENT_POWER, Math.round(buildings + heroes + heroGear + troops + research));
   return { buildings, heroes, heroGear, troops, research, total };
 }

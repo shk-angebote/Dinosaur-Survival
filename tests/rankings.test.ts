@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildingsPower, playerPower } from '../src/shared/powerRules.ts';
+import { buildingsPower, gearShare, heroShare, playerPower, researchPower } from '../src/shared/powerRules.ts';
 import { buildRankings, type RankingPlayer } from '../src/server/rankings.ts';
 import { gearItemPower } from '../src/shared/combatPower.ts';
 import { getVipRule } from '../src/shared/vipRules.ts';
@@ -19,13 +19,13 @@ test('Kampfkraft rechnet wie die KK-Anzeige: Gebaeude, Barrikade, Truppenstufen,
     ledger({
       buildings,
       troops: { tiers: { slinger: { 1: 10, 2: 10 }, clubman: {}, dinorider: {} } },
-      research: { active: null, completed: ['a', 'b'] },
+      research: { active: null, completed: ['flint', 'axes'] },
     })
   );
   const vip = 1 + getVipRule(0).troopPowerPct / 100;
   assert.equal(p.buildings, buildingsPower(buildings)); // Zahlen: tests/buildingPower.test.ts
   assert.equal(p.troops, Math.round((10 * 14 + 10 * 19) * vip));
-  assert.equal(p.research, 280);
+  assert.equal(p.research, researchPower(['flint', 'axes']));
   assert.equal(p.total, p.buildings + p.troops + p.research);
 });
 
@@ -40,9 +40,9 @@ test('Helden zaehlen samt Ausruestung, gesperrte nicht', () => {
       gear: { g1: item },
     })
   );
-  assert.equal(p.heroes, 460);
-  assert.equal(p.heroGear, gearItemPower(item));
-  assert.equal(p.total, 460 + gearItemPower(item));
+  assert.equal(p.heroes, heroShare(460)); // Zahlen: tests/heroResearchPower.test.ts
+  assert.equal(p.heroGear, gearShare(gearItemPower(item)));
+  assert.equal(p.total, p.heroes + p.heroGear);
 });
 
 test('Kampfkraft ist mindestens 100', () => {

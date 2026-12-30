@@ -1,0 +1,12 @@
+{
+  "version": "0.21.0",
+  "kind": "patch",
+  "date": "2026-12-30",
+  "title": "Helden und Forschung zählen mehr zur Kampfkraft",
+  "points": [
+    "Helden, ihre Ausrüstung und deine Forschung bringen jetzt deutlich mehr Gesamt-Kampfkraft.",
+    "Starke Helden zählen viel mehr als frische. Alle Helden voll ausgebaut bringen rund 5 Millionen, ihre Ausrüstung rund 3 Millionen.",
+    "Jede Stufe einer Forschung zählt mehr als die davor. Alles erforscht bringt rund 3 Millionen.",
+    "Die Kampfkraft auf der Heldenkarte bleibt gleich: Sie zeigt, wie stark der Held im Kampf ist. Am Ausgang der Kämpfe ändert sich nichts."
+  ]
+}

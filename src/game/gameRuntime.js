@@ -10,7 +10,7 @@ import { GEAR_MILESTONES, gearPower } from '../shared/gearRules';
 import { fitTroops, heroMarchCapacity, marchCapacity, maxMarchCapacity, rallyCapacity, troopSliderMax } from '../shared/marchSize';
 import { marchSpeedPct } from '../shared/marchRules';
 import { pvpBarricade } from '../shared/pvpRules';
-import { buildingsPower } from '../shared/powerRules';
+import { buildingsPower, gearShare, heroShare, researchPower } from '../shared/powerRules';
 import { HUD_ICONS, gameIcon } from './hudIcons';
 import { buildingActions } from './buildingActions';
 import { barracksTabs, upgradeSources } from './barracksView';
@@ -24054,12 +24054,12 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             if (hs && hs.unlocked) {
               const totalHeroPwr = getHeroPower(def, hs);
               const gearPwr = getHeroGearPower(hs);
-              heroGear += gearPwr;
-              heroes += Math.max(0, totalHeroPwr - gearPwr);
+              heroGear += gearShare(gearPwr);
+              heroes += heroShare(Math.max(0, totalHeroPwr - gearPwr));
             }
           }
           const troops = getTroopTotalPower();
-          const research = Array.isArray(state.completedTechs) ? state.completedTechs.length * 140 : 0;
+          const research = Array.isArray(state.completedTechs) ? researchPower(state.completedTechs) : 0;
           const total = Math.max(100, Math.round(buildings + heroes + heroGear + troops + research));
           return {
             buildings: Math.round(buildings),
