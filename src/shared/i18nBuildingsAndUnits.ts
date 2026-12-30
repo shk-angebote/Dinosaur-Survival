@@ -1400,7 +1400,7 @@ export const TECH_I18N: LangMap<Record<string, { name: string; effect: string; d
   },
   tr: {
     smoking: { name: 'Tütsüleme Sanatı', effect: 'Tüm köylülerin et tüketimi -%25', detail: 'Tütsülenmiş et uzun dayanır, stoklar daha uzun yeter.' },
-    tanning: { name: 'Kürk الدباغlığı', effect: 'Kor zayıfken soğuk cezası -%50', detail: 'Sıkı tabaklanmış postlar kulübeleri ve giysileri sıcak tutar.' },
+    tanning: { name: 'Kürk Tabaklama', effect: 'Kor zayıfken soğuk cezası -%50', detail: 'Sıkı tabaklanmış postlar kulübeleri ve giysileri sıcak tutar.' },
     flint: { name: 'Çakmaktaşı Kıvılcımı', effect: 'Avcılardan +%30 et ve post', detail: 'Keskin çakmaktaşı uçları her avı daha verimli kılar.' },
     axes: { name: 'Obsidyen Baltalar', effect: 'Oduncu kampından +%25 odun', detail: 'Ağır obsidyen baltalar ağaçları daha hızlı devirir.' },
     wedges: { name: 'Bazalt Kamalar', effect: 'Taş ocağından +%25 taş', detail: 'Sert kamalar bazalt blokları daha az güçle yarar.' },

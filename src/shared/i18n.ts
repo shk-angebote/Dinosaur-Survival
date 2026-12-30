@@ -2605,7 +2605,7 @@ const HERO_LOCALIZATION: LangMap<Record<string, HeroLocalizedEntry>> = {
       relicShort: 'Odun Stoğu',
     },
     sera: {
-      name: 'Kürk الدباغ Sera',
+      name: 'Kürk Tabakçısı Sera',
       short: 'Sera',
       lore: 'Kalın tarih öncesi postları fırtınaya dayanıklı kışlık giysilere dönüştürür.',
       relicName: 'Kış Kürkü Broşu',
