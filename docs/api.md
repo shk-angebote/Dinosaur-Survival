@@ -227,7 +227,7 @@ Alle Ereignisse folgen `{ "type": string, "payload": object }`:
 - Ledger `exploration { highestCleared, idleSince, battles, wins }`. Erster Bericht wird einmalig übernommen (Stufe auf 0–120 begrenzt, Zeitstempel in der Zukunft auf „jetzt"); danach kann der Browser nichts mehr setzen. Server-Logik in `src/server/economyExploration.ts`, Regeln und Kampf in `explorationConfig.ts` / `gameEngine.ts` (`resolveExplorationBattle`).
 - Befehle: `exploration_fight` (`squadPower`, `heroes`; die Stufe bestimmt der Server = `highestCleared + 1`; Sieg schaltet frei und schreibt die Erstbelohnung dem Buch gut; Antwort `explorationResult`, `explorationRewards`, `exploration`) und `exploration_claim_idle` (Idle-Beute nach Serverzeit, höchstens 12 Stunden, danach `idleSince = jetzt`). Fehlercodes: `no_exploration`, `no_squad`, `max_stage`, `no_loot`.
 - Der Browser bucht die Belohnung ohne Claim. Die alte zustandslose Schnittstelle `/api/v1/combat/exploration` bleibt bestehen (Server-Modus nutzt sie nicht mehr).
-- Grenze: Die Truppstärke (`squadPower`) und die Helden meldet der Browser noch selbst. Ein manipulierter Browser kann deshalb Stufen schneller bezwingen. Das schließt Aufgabe 10 (Kampfkraft aus Server-Daten). Stufenfortschritt, Erstbelohnungen und Idle-Beute sind aber nicht mehr fälschbar.
+- Grenze: Die Truppstärke (`squadPower`) und die Helden meldet der Browser noch selbst. Ein manipulierter Browser kann deshalb Stufen schneller bezwingen. Das schließt Aufgabe 10 (Kampfkraft aus Server-Daten; seit 0.19.1 zählt dabei auch der gewählte Begleiter, wie bei der Jagd). Stufenfortschritt, Erstbelohnungen und Idle-Beute sind aber nicht mehr fälschbar.
 
 ## Heldenhöhle (M5 Teil 3a)
 

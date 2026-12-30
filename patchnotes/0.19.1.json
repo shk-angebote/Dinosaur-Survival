@@ -1,0 +1,10 @@
+{
+  "version": "0.19.1",
+  "kind": "hotfix",
+  "date": "2026-12-30",
+  "title": "Begleiter kämpft in der Erkundung mit",
+  "points": [
+    "Dein gewählter Begleiter zählt jetzt auch in der Erkundung. Bisher war sein Bonus in der angezeigten Truppstärke enthalten, im Kampf fehlte er aber.",
+    "Die Anzeige „Dein Trupp“ stimmt dadurch mit der Stärke im Kampf überein."
+  ]
+}

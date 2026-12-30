@@ -4,6 +4,7 @@ import { executeEconomyCommand } from '../src/server/economyCommands.ts';
 import { reconcileEconomy, sanitizeLedger } from '../src/server/economyAuthority.ts';
 import { sanitizeExplorationState } from '../src/server/economyExploration.ts';
 import { calcExplorationIdle, getExplorationStage } from '../src/shared/explorationConfig.ts';
+import { activeCompanion, companionAttackPct } from '../src/shared/companionRules.ts';
 import { huntSquadPower } from '../src/shared/combatPower.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import type { EconomyLedgerDTO } from '../src/shared/apiTypes.ts';
@@ -125,4 +126,17 @@ test('Speichern/Laden übersteht', () => {
   const back = sanitizeLedger(JSON.parse(JSON.stringify(r.ledger)));
   assert.equal(back!.exploration!.highestCleared, 1);
   assert.deepEqual(sanitizeExplorationState(null, T0), { highestCleared: 0, idleSince: T0, battles: 0, wins: 0 });
+});
+
+test('Kampf: der gewählte Begleiter zählt mit wie bei der Jagd und wie in der Anzeige', () => {
+  const l = first({ troopTiers: { slinger: { 1: 1000 }, clubman: {}, dinorider: {} } });
+  const { speciesId, counterRole } = getExplorationStage(1);
+  const powerOf = (ledger: EconomyLedgerDTO) => cmd(ledger, { type: 'exploration_fight', squadPower: 1, heroes: [] }).response.explorationResult.squadPower;
+  const expected = (pct: number) => huntSquadPower([], { slinger: 1000 }, { id: speciesId, counterRole }, l.heroes!, l.gear, pct, [], l.troops!.tiers).total;
+  const pets = { sabertooth: { level: 25, stars: 5, gear: {} } };
+  const withPet = (active?: string) => ({ ...structuredClone(l), companions: { pets, ...(active ? { active } : {}) } }) as unknown as EconomyLedgerDTO;
+  const pct = companionAttackPct(activeCompanion(withPet('sabertooth').companions, T0 + 1000)?.bonus, 'dinos');
+  assert.ok(pct > 5, `Der Säbelzahntiger bringt Angriff (${pct})`);
+  assert.equal(powerOf(withPet('sabertooth')), expected(pct));
+  assert.equal(powerOf(withPet()), expected(0), 'nicht gewählt: kein Zuschlag');
 });

@@ -94,10 +94,12 @@ export function buildExplorationSquad(
   ledger: EconomyLedgerDTO,
   species: { id: string; counterRole: string } | null,
   troops: TroopCounts = homeTroops(ledger),
-  awayHeroIds?: Set<string>
+  awayHeroIds?: Set<string>,
+  /** Zuschlag des Begleiters in Prozent. */
+  companionPct = 0
 ) {
   if (!ledger.heroes || !ledger.troops) return null;
   const heroIds = bestSquadHeroIds(ledger.heroes, ledger.gear, awayHeroIds);
-  const power = huntSquadPower(heroIds, troops, species, ledger.heroes, ledger.gear, troopBonusPct(ledger), ledger.inputs?.completedTechs, ledger.troops.tiers);
+  const power = huntSquadPower(heroIds, troops, species, ledger.heroes, ledger.gear, troopBonusPct(ledger) + companionPct, ledger.inputs?.completedTechs, ledger.troops.tiers);
   return { heroIds, troops, power };
 }

@@ -86,7 +86,7 @@ import { HERO_ROLE, heroResearchBonus } from '../shared/heroRules.ts';
 import { GEAR_MAX_LEVEL, AMETHYST_LARGE_XP, AMETHYST_SMALL_XP, MAX_FODDER_PER_ACTION, gearFodderXp, gearMasteryDodoRequired, gearMasteryGoldRequired, gearReforgeRefund, simulateEnhance, GEAR_SLOT_KEYS, isGearSlot, GEAR_CHEST_UNLOCK_BONFIRE_LEVEL, MAX_CHESTS_PER_OPEN, MAX_GEAR_ITEMS, gearDismantleXp, rollGearItem, type GearItemDTO } from '../shared/gearRules.ts';
 import { MAX_HERO_LEVEL, MAX_HERO_STARS, MAX_SKILL_LEVEL, applyAscend, generalShardItem, heroLevelCost, heroMaxSkillLevel, heroRequiredShards, planAscend, skillUpgradeCost, HERO_ROSTER, createInitialHeroState, isPaidOnlyHero } from '../shared/heroRules.ts';
 import { completeExpeditions, sanitizeExpeditionState, scoutsOut } from './economyExpeditions.ts';
-import { WEEKLY_SUPPLY } from '../shared/companionRules.ts';
+import { WEEKLY_SUPPLY, activeCompanion, companionAttackPct } from '../shared/companionRules.ts';
 import { addItems, runCompanionCommand, stableSupply } from './economyCompanions.ts';
 import { sanitizeAllianceBonus, type AllianceEconomyBonus } from '../shared/allianceEconomy.ts';
 import { calcHealing, calcHerbal, graveyardRevivePerTotem, type HerbalId } from '../shared/healRules.ts';
@@ -1184,7 +1184,7 @@ function runEconomyCommand(
     const stage = ex.highestCleared + 1;
     // Aufgabe 10 A: Der Trupp und seine Kraft kommen aus dem Buch, nicht aus der Anfrage.
     const stageInfo = getExplorationStage(stage);
-    const squad = buildExplorationSquad(ledger, { id: stageInfo.speciesId, counterRole: stageInfo.counterRole }, freeTroops(ledger, ctx.reserved), awayHeroes(ledger, ctx.reserved));
+    const squad = buildExplorationSquad(ledger, { id: stageInfo.speciesId, counterRole: stageInfo.counterRole }, freeTroops(ledger, ctx.reserved), awayHeroes(ledger, ctx.reserved), companionAttackPct(activeCompanion(ledger.companions, nowMs)?.bonus, 'dinos'));
     if (!squad || squad.power.total < 1) return reject(ledger, completed, nowMs, 'no_squad', 'Kein Trupp verfügbar.');
     const clientHeroes = Array.isArray(command.heroes) ? command.heroes : [];
     const heroInputs = squad.heroIds.map((hid) => {
