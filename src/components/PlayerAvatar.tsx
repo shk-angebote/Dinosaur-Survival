@@ -14,7 +14,7 @@ import zaraImg from '../assets/images/hero_zara_portrait_1795960813354.jpg';
 import brakImg from '../assets/images/hero_brak_portrait_1795960813978.jpg';
 import kragImg from '../assets/images/hero_krag_portrait_1795960814573.jpg';
 
-const HERO_PORTRAITS: Record<string, string> = {
+export const HERO_PORTRAITS: Record<string, string> = {
   rexar: rexarImg,
   aurelia: aureliaImg,
   kaya: kayaImg,

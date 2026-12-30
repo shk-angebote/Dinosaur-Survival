@@ -485,6 +485,10 @@ Liefert neun Listen (`power`, `alliance`, `hero`, `heroTotal`, `companion` = st�
 
 Die Antwort enthält unter `avatars` die Profilbilder der angezeigten Spieler. Das eigene Bild meldet der Browser mit `POST /api/v1/player/avatar` (`{ avatar: {type:'hero', heroId} | {type:'upload', src} | null }`); eigene Bilder werden auf 96 Pixel verkleinert, höchstens 20.000 Zeichen, nur JPEG/PNG/WebP, keine Internetadressen.
 
+### Spielerprofil
+
+`GET /api/v1/profile?uid=…` (nur mit Anmeldung, 30 Anfragen pro Minute, ohne `uid` das eigene): Name, Kampfkraft, Signalfeuer, Allianz, Profilbild, Welt, gewählter Profilheld und gewählter Begleiter (`src/server/playerProfile.ts`). Vom Begleiter stehen nur Art und Fell darin; Stufe, Sterne und Ausrüstung gibt es nur durch Spähen oder im Kampfbericht. Die Spieler-ID anderer wird nicht ausgegeben. `404 unknown_player`, wenn es den Spieler in dieser Welt nicht gibt.
+
 Allianzen haben ein Wappen aus Symbol (`emblemSymbol`, Liste in `ALLIANCE_EMBLEM_SYMBOLS`) und Farbe (`emblemColor`). Beides wird beim Gründen und in den Einstellungen (nur R4/R5) gesetzt; unbekannte Werte werden zum Standard. In der Allianz-Rangliste steht es unter `emblem`.
 
 ## Postfach
@@ -691,6 +695,7 @@ Alles läuft über `POST /api/v1/economy/command`. Der Server würfelt, zahlt au
 | `companion_train` | Stufen (Futter, ab Stufe 5 auch Trainingsmaterial), ab Stall-Stufe 2 höher |
 | `companion_star` | nächstes Stern-Teil: Wie bei den Helden besteht ein Stern aus fünf Teilen (`starTier` 0 bis 4, Kosten `STAR_PART_FRAGMENTS`), neue Begleiter haben 0 Sterne; Stern 4 und 5 ab Stall-Stufe 5 |
 | `companion_skin` | Fell: Aschefell ab 3, Glutfell ab 5 Sternen |
+| `profile_hero` | Held im Profil wählen (`heroId`, nur freigeschaltete). Ohne Wahl zeigt das Profil den stärksten |
 | `companion_active` | Begleiter wählen; Wechseln kostet nichts. Der erste freigeschaltete ist von selbst gewählt |
 | `companion_skill` | Spezialfähigkeit des gewählten Begleiters einsetzen (seit 0.18.0 ein kleiner Zuschlag auf Zeit, `skill`; die besondere Stärke `trait` wirkt dauerhaft) |
 | `companion_gear_craft`, `companion_gear_improve`, `companion_gear_reroll` | Ausrüstung herstellen und aufwerten, verbessern, Zusatzwert neu würfeln |

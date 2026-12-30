@@ -8,9 +8,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import type { CompanionId, CompanionSkin } from '../shared/companionRules';
 
+const DEFAULT_POSE = 0.12;
 /** `height` = Schulterhöhe im Bild, alle Figuren stehen auf y = 0 und schauen nach +Z. */
-const MODELS: Partial<Record<CompanionId, { url: string; clip: string; height: number }>> = {
-  sabertooth: { url: '/assets/models/sabertooth.glb', clip: 'Run', height: 1.15 },
+const MODELS: Partial<Record<CompanionId, { url: string; clip: string; height: number; /** Ruhige Stelle der Laufbewegung (0 bis 1). */ pose?: number }>> = {
+  sabertooth: { url: '/assets/models/sabertooth.glb', clip: 'Run', height: 1.15, pose: 0.5 },
   raptor: { url: '/assets/models/raptor.glb', clip: 'Run', height: 1.4 },
 };
 
@@ -176,7 +177,17 @@ function loadTemplate(id: CompanionId): Promise<Template | null> {
       .then((gltf) => {
         const box = new THREE.Box3().setFromObject(gltf.scene);
         const scale = spec.height / Math.max(0.01, box.max.y - box.min.y);
-        return { scene: gltf.scene, clip: THREE.AnimationClip.findByName(gltf.animations, spec.clip) ?? gltf.animations[0] ?? null, scale, lift: -box.min.y * scale };
+        const clip = THREE.AnimationClip.findByName(gltf.animations, spec.clip) ?? gltf.animations[0] ?? null;
+        // Bodenhöhe an der gezeigten Haltung messen: in der Laufbewegung reichen die Pfoten tiefer als in der Ruhehaltung
+        const posed = SkeletonUtils.clone(gltf.scene);
+        if (clip) {
+          const mixer = new THREE.AnimationMixer(posed);
+          mixer.clipAction(clip).play();
+          mixer.setTime(clip.duration * (spec.pose ?? DEFAULT_POSE));
+        }
+        posed.updateMatrixWorld(true);
+        const ground = new THREE.Box3().setFromObject(posed, true).min.y;
+        return { scene: gltf.scene, clip, scale, lift: -ground * scale };
       })
       .catch(() => {
         templates.delete(id); // nächster Versuch lädt neu
@@ -226,7 +237,7 @@ export async function createCompanionFigure(id: CompanionId, skin: CompanionSkin
     update(_t, dt) {
       if (!mixer) return;
       phase += dt;
-      mixer.setTime((tpl.clip!.duration * (0.12 + 0.05 * Math.sin(phase * 1.3))) % tpl.clip!.duration);
+      mixer.setTime((tpl.clip!.duration * ((MODELS[id]!.pose ?? DEFAULT_POSE) + 0.05 * Math.sin(phase * 1.3))) % tpl.clip!.duration);
     },
     dispose() {
       mixer?.stopAllAction();

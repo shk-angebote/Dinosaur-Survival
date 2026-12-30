@@ -1,0 +1,15 @@
+{
+  "version": "0.29.0",
+  "kind": "patch",
+  "date": "2026-12-30",
+  "title": "Neues Spielerprofil mit Held und Begleiter",
+  "points": [
+    "Dein Profil ist neu aufgebaut: Oben steht dein Held in 3D, hinter ihm dein gewählter Begleiter mit seinem Fell.",
+    "Mit „Held wechseln“ bestimmst du, welcher deiner freigeschalteten Helden dein Profil zeigt.",
+    "Darunter siehst du Profilbild, Name, ID, Kampfkraft, Signalfeuer, Allianz und Welt auf einen Blick. Ein Tipp auf Bild oder Stift ändert Bild und Name.",
+    "Tippe auf der Weltkarte eine Siedlung an und dann auf die Lupe am Profilbild: So siehst du das Profil anderer Spieler. Stufe, Sterne und Ausrüstung ihres Begleiters bleiben geheim.",
+    "Neun Helden haben vorerst einfache 3D-Figuren, die später durch ausgearbeitete Modelle ersetzt werden. Kaya ist schon fertig.",
+    "Behoben: Der Säbelzahntiger stand mit den Pfoten im Boden.",
+    "Behoben: Wer Kayas 3D-Ansicht oder die Skins sehr oft öffnete, konnte ein schwarzes Dorf bekommen."
+  ]
+}

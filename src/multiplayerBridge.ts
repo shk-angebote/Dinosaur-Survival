@@ -18,6 +18,7 @@ import {
   INITIAL_SETTLEMENT_TILE_Y,
   type RankingsResponse,
   type AvatarDTO,
+  type PlayerProfileDTO,
   type AllianceChatMessageDTO,
   type AllianceDTO,
   type JoinRequestViewDTO,
@@ -138,6 +139,7 @@ import {
   postSettlement,
   fetchRankings,
   fetchChatAvatars,
+  fetchPlayerProfile,
   postAvatar,
   postMailboxSync,
   postSpawnRelocate,
@@ -1136,6 +1138,18 @@ class DinoMultiplayerBridge {
     try {
       const res = await fetchChatAvatars(token);
       return { avatars: res.avatars, vip: res.vip ?? {} };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Öffentliches Profil eines Spielers, ohne Kennung das eigene. null = gerade nicht erreichbar. */
+  async getPlayerProfile(uid?: string): Promise<PlayerProfileDTO | null> {
+    const token = await this.getAuthToken();
+    if (!token) return null;
+    try {
+      const res = await fetchPlayerProfile(uid, token);
+      return res.ok ? res.profile : null;
     } catch {
       return null;
     }

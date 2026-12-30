@@ -24381,7 +24381,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             name: hero.name,
             role: hero.role,
             rarity: hero.rarity,
-            portraitUrl: HERO_PORTRAIT_IMAGES[hero.id] || ''
+            portraitUrl: HERO_PORTRAIT_IMAGES[hero.id] || '',
+            unlocked: Boolean(state.heroes && state.heroes[hero.id] && state.heroes[hero.id].unlocked)
           })).filter((h) => Boolean(h.portraitUrl));
 
           // Truppen & Heilung

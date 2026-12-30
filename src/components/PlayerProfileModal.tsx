@@ -17,12 +17,19 @@ import {
   type SettlementSkinId,
 } from '../shared/settlementSkins';
 import { IcyDragonPreview } from './IcyDragonPreview';
-import { SUPPORTED_LANGUAGES, type LanguageCode, useI18n } from '../shared/i18n';
+import { companionView, currentCompanion, stableCommand } from '../game/companionStore';
+import type { PlayerProfileDTO } from '../shared/apiTypes';
+import { getHeroDisplayName, SUPPORTED_LANGUAGES, type LanguageCode, useI18n } from '../shared/i18n';
 import { tm } from '../shared/mailI18n';
+import { PlayerAvatar } from './PlayerAvatar';
+import { ProfileCard, ProfileStage } from './ProfileView';
+import { OPEN_RANKING_EVENT } from './RankingWidget';
 
 interface PlayerProfileModalProps {
   open: boolean;
   profile: PlayerProfileSnapshot | null;
+  power?: number;
+  onOpenPower: () => void;
   onClose: () => void;
   onUpdateAvatar: (avatar: ProfileAvatarUpdateInput) => NeighborActionResult;
   onChangeDisplayName: (
@@ -34,12 +41,14 @@ interface PlayerProfileModalProps {
   onOpenSettings?: () => void;
 }
 
-type ProfileModalTab = 'profile' | 'skins';
+type ProfilePage = 'main' | 'avatar' | 'name' | 'skins';
 type SkinSubTab = 'settlement' | 'march';
 
 export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   open,
   profile,
+  power,
+  onOpenPower,
   onClose,
   onUpdateAvatar,
   onChangeDisplayName,
@@ -48,11 +57,15 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   onOpenSettings,
 }) => {
   const { lang, setLanguage, t } = useI18n();
-  const [activeTab, setActiveTab] = useState<ProfileModalTab>('profile');
+  const [page, setPage] = useState<ProfilePage>('main');
+  /** Antwort des Servers: Profilheld, Allianz, Signalfeuer, Welt. */
+  const [server, setServer] = useState<PlayerProfileDTO | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [skinSubTab, setSkinSubTab] = useState<SkinSubTab>('settlement');
   const [nameDraft, setNameDraft] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<'token' | 'sapphires'>('token');
-  const [showPresetPicker, setShowPresetPicker] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<boolean>(false);
   const [brokenSkinImages, setBrokenSkinImages] = useState<Record<string, boolean>>({});
   const [feedback, setFeedback] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
@@ -68,13 +81,48 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   }, [open, profile?.displayName, profile?.nameTokens]);
 
   useEffect(() => {
-    if (!open) {
-      setActiveTab('profile');
-      setSkinSubTab('settlement');
-    }
+    setPage('main');
+    setSkinSubTab('settlement');
+    setPicking(false);
+    setServer(null);
+    setFailed(false);
+    if (!open) return;
+    let stale = false;
+    void Promise.resolve(window.DinoMultiplayer?.getPlayerProfile()).then((p) => {
+      if (stale) return;
+      if (p) setServer(p);
+      else setFailed(true);
+    });
+    return () => {
+      stale = true;
+    };
   }, [open]);
 
   if (!open || !profile) return null;
+
+  // Kampfkraft und Begleiter kennt der Browser aktueller als die Antwort beim Öffnen
+  const pet = currentCompanion();
+  const mine = server && {
+    ...server,
+    power: power ?? server.power,
+    companion: pet ? { id: pet.id, skin: companionView().companions.pets[pet.id].skin } : null,
+  };
+  const goTo = (next: ProfilePage) => {
+    setPage(next);
+    setPicking(false);
+    setFeedback(null);
+  };
+  const chooseHero = async (heroId: string) => {
+    if (heroId === server?.heroId) return setPicking(false);
+    setBusy(true);
+    setFeedback(null);
+    const res = await stableCommand({ type: 'profile_hero', heroId });
+    setBusy(false);
+    if (res.ok) {
+      setServer((old) => old && { ...old, heroId });
+      setPicking(false);
+    } else setFeedback({ tone: 'err', text: tm(res.error || 'Das Profil ist gerade nicht erreichbar.') });
+  };
 
   const activeSkinId = normalizeSettlementSkinId(profile.activeSettlementSkin);
   const activeSkinDef = getSettlementSkinById(activeSkinId);
@@ -176,98 +224,69 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
     setFeedback({ tone: res.ok ? 'ok' : 'err', text: res.message });
   };
 
+  const cast = { heroId: server?.heroId ?? null, companion: mine?.companion ?? null };
+  const unlocked = profile.heroPresets.filter((h) => h.unlocked);
+  const note = feedback && <p className={`prof-note${feedback.tone === 'ok' ? '' : ' is-bad'}`} role="status">{feedback.text}</p>;
+
   return (
-    <div
-      className="fixed inset-0 z-[1350] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3"
-      onClick={onClose}
-    >
-      <div
-        className="ui-window w-full max-w-md rounded-2xl border border-amber-500/35 bg-gradient-to-b from-[#1c1613] via-[#15110f] to-[#0f0c0a] text-stone-100 shadow-[0_24px_70px_rgba(0,0,0,0.85)] overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-amber-500/20 bg-gradient-to-r from-amber-950/50 via-stone-900/80 to-stone-950 px-4 py-3.5">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-400/90">
-              {t('profile.role')}
-            </div>
-            <h3 className="text-base font-extrabold tracking-tight text-amber-100">
-              {t('profile.title')}
-            </h3>
+    <div className="prof-backdrop" role="dialog" aria-modal="true" aria-label={t('profile.title')} onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="ui-window prof">
+        <header className="prof-head">
+          <div className="prof-title">
+            {page !== 'main' && (
+              <button type="button" className="prof-back" aria-label={tm('Zurück')} onClick={() => goTo('main')}>‹</button>
+            )}
+            <h3>{{ main: t('profile.title'), avatar: t('profile.avatar'), name: t('profile.rename.title'), skins: t('profile.tab.skins') }[page]}</h3>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="ui-close flex h-8 w-8 items-center justify-center rounded-lg border border-stone-700/80 bg-stone-900/80 text-stone-300 hover:border-amber-500/50 hover:text-white transition"
-            aria-label={t('profile.title')}
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Reiter-Leiste: Profil | Skins */}
-        <div
-          role="tablist"
-          aria-label="Profil-Bereiche"
-          className="grid grid-cols-2 border-b border-stone-800/90 bg-stone-950/85 px-4 pt-2 gap-2"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'profile'}
-            onClick={() => {
-              setActiveTab('profile');
-              setFeedback(null);
-            }}
-            className={`pb-2.5 text-xs font-bold uppercase tracking-wider border-b-2 transition ${
-              activeTab === 'profile'
-                ? 'border-amber-400 text-amber-200'
-                : 'border-transparent text-stone-400 hover:text-stone-200'
-            }`}
-          >
-            {t('profile.tab.profile')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'skins'}
-            onClick={() => {
-              setActiveTab('skins');
-              setFeedback(null);
-            }}
-            className={`pb-2.5 text-xs font-bold uppercase tracking-wider border-b-2 transition ${
-              activeTab === 'skins'
-                ? 'border-amber-400 text-amber-200'
-                : 'border-transparent text-stone-400 hover:text-stone-200'
-            }`}
-          >
-            {t('profile.tab.skins')}
-          </button>
-        </div>
-
-        <div className="max-h-[75vh] overflow-y-auto p-4 space-y-4">
-          {activeTab === 'profile' ? (
+          <button type="button" className="ui-close" aria-label={tm('Schließen')} onClick={onClose}>✕</button>
+        </header>
+        {page === 'main' ? (
+          <div className="prof-body">
+            <ProfileStage loading={!server && !failed} cast={cast}>
+              {picking ? (
+                <div className="prof-heroes" role="group" aria-label={tm('Held wechseln')}>
+                  {unlocked.map((h) => (
+                    <button key={h.id} type="button" disabled={busy} className={h.id === cast.heroId ? 'is-on' : ''} aria-pressed={h.id === cast.heroId} aria-label={getHeroDisplayName(h)} onClick={() => void chooseHero(h.id)}>
+                      <img src={h.portraitUrl} alt="" />
+                    </button>
+                  ))}
+                </div>
+              ) : server && unlocked.length > 1 ? (
+                <button type="button" className="prof-swap" onClick={() => setPicking(true)}>{tm('Held wechseln')}</button>
+              ) : null}
+            </ProfileStage>
+            <ProfileCard
+              avatar={profile.avatarUrl ? <img src={profile.avatarUrl} alt="" referrerPolicy="no-referrer" /> : <PlayerAvatar name={profile.displayName} />}
+              name={profile.displayName}
+              tag={profile.allianceTag}
+              data={mine}
+              playerId={profile.playerId}
+              copied={copiedId}
+              onCopy={() => void handleCopyPlayerId()}
+              onAvatar={() => goTo('avatar')}
+              onRename={() => goTo('name')}
+              onPower={onOpenPower}
+            />
+            {failed ? <p className="prof-note is-bad">{tm('Das Profil ist gerade nicht erreichbar.')}</p> : null}
+            {note}
+            <div className="prof-actions">
+              <button type="button" className="prof-btn" onClick={() => goTo('skins')}>{t('profile.tab.skins')}</button>
+              <button type="button" className="prof-btn" onClick={() => { onClose(); window.dispatchEvent(new Event(OPEN_RANKING_EVENT)); }}>{tm('Rangliste')}</button>
+              <button type="button" className="prof-btn" onClick={onOpenSettings}>{tm('Einstellungen')}</button>
+            </div>
+            <div className="prof-more">
+              <a href={lang === 'de' ? 'wiki' : `wiki/${lang}`} target="_blank" rel="noopener">Wiki</a>
+              <select id="profileLanguageSelect" aria-label={t('settings.language.label')} value={lang} onChange={(e) => setLanguage(e.target.value as LanguageCode)}>
+                {SUPPORTED_LANGUAGES.map((item) => (
+                  <option key={item.code} value={item.code}>{item.nativeName}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        ) : (
+        <div className="prof-body p-4 space-y-4">
+          {page === 'avatar' ? (
             <>
-          {/* 1. Unveränderliche PlayerID */}
-          <div className="rounded-xl border border-amber-500/25 bg-stone-950/80 px-3.5 py-2.5 flex items-center justify-between gap-2">
-            <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-                {t('profile.playerId')}
-              </div>
-              <div className="font-mono text-sm font-bold text-amber-300 tracking-wide">
-                {profile.playerId}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleCopyPlayerId}
-              className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/20 transition"
-            >
-              {copiedId ? t('profile.copied') : t('profile.copyId')}
-            </button>
-          </div>
-
-          {/* 2. Aktuelles Profilbild + Ändern / Hochladen / Löschen */}
           <div className="rounded-xl border border-stone-800 bg-stone-900/60 p-3.5 space-y-3">
             <div className="text-xs font-bold uppercase tracking-wider text-amber-300/90">
               {t('profile.avatar')}
@@ -333,13 +352,6 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setShowPresetPicker((prev) => !prev)}
-                    className="rounded-lg border border-amber-500/40 bg-amber-600/20 px-2.5 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-600/30 transition"
-                  >
-                    {showPresetPicker ? t('profile.avatar.close') : t('profile.avatar.change')}
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => fileInputRef.current?.click()}
                     className="rounded-lg border border-amber-500/35 bg-stone-800/80 px-2.5 py-1.5 text-xs font-semibold text-amber-100 hover:bg-stone-700/80 transition"
                   >
@@ -357,7 +369,6 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
               </div>
             </div>
 
-            {showPresetPicker && (
               <div className="pt-2 border-t border-stone-800/80 space-y-2">
                 <div className="text-[11px] font-medium text-stone-400">
                   {t('profile.avatar.pickHero')}
@@ -388,10 +399,11 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                   })}
                 </div>
               </div>
-            )}
           </div>
-
-          {/* 3. Anzeigename ändern (Kosten: 500 Saphire oder 1 Namens-Token) */}
+              {note}
+            </>
+          ) : page === 'name' ? (
+            <>
           <form
             onSubmit={handleConfirmNameChange}
             className="rounded-xl border border-stone-800 bg-stone-900/60 p-3.5 space-y-3"
@@ -473,89 +485,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                 : t('profile.rename.submitSapphires', { cost: profile.renameSapphireCost })}
             </button>
           </form>
-
-          {feedback && (
-            <div
-              className={`rounded-xl border px-3 py-2 text-xs font-medium ${
-                feedback.tone === 'ok'
-                  ? 'border-emerald-500/40 bg-emerald-950/50 text-emerald-200'
-                  : 'border-rose-500/40 bg-rose-950/50 text-rose-200'
-              }`}
-            >
-              {feedback.text}
-            </div>
-          )}
-
-          {/* 4. Zugang zu den Einstellungen + Direkte Sprachauswahl */}
-          <div className="rounded-xl border border-amber-500/25 bg-stone-900/70 p-3 space-y-2.5">
-            {onOpenSettings && (
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-500/35 bg-amber-950/50 text-amber-300">
-                    <svg
-                      width="18"
-                      height="18"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <circle cx="12" cy="12" r="3" />
-                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z" />
-                    </svg>
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-amber-100">
-                      {t('settings.title')}
-                    </div>
-                    <div className="text-[11px] text-stone-400">
-                      {t('settings.subtitle')}
-                    </div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={onOpenSettings}
-                  className="shrink-0 rounded-xl border border-amber-500/45 bg-gradient-to-b from-amber-700/40 to-amber-900/50 px-3 py-2 text-xs font-bold text-amber-100 hover:border-amber-400 hover:from-amber-600/50 hover:to-amber-800/60 transition"
-                >
-                  {t('settings.openBtn')}
-                </button>
-              </div>
-            )}
-
-            <a
-              href={lang === 'de' ? 'wiki' : `wiki/${lang}`}
-              target="_blank"
-              rel="noopener"
-              className="flex min-h-11 items-center justify-between gap-2 border-t border-stone-800/80 pt-2 text-xs font-bold text-amber-100 hover:text-amber-300"
-            >
-              <span>{tm('Wiki: Alles zum Nachschlagen')}</span>
-              <span className="shrink-0 rounded-xl border border-amber-500/45 bg-stone-950/90 px-3 py-2">{tm('Öffnen')}</span>
-            </a>
-
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-stone-800/80">
-              <label
-                htmlFor="profileLanguageSelect"
-                className="text-[11px] font-bold uppercase tracking-wider text-amber-300/90"
-              >
-                {t('settings.language.label')}
-              </label>
-              <select
-                id="profileLanguageSelect"
-                value={lang}
-                onChange={(e) => setLanguage(e.target.value as LanguageCode)}
-                className="rounded-lg border border-amber-500/45 bg-stone-950/90 px-2.5 py-1.5 text-xs font-bold text-amber-100 focus:border-amber-400 focus:outline-none"
-              >
-                {SUPPORTED_LANGUAGES.map((item) => (
-                  <option key={item.code} value={item.code} className="bg-stone-950 text-stone-100">
-                    {item.nativeName} ({item.code.toUpperCase()})
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+              {note}
             </>
           ) : (
             <div className="space-y-3.5">
@@ -940,6 +870,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );

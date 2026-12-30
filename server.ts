@@ -226,6 +226,7 @@ import { gatherFightMails, type FightParty } from './src/server/gatherReports.ts
 import { MailboxFiles } from './src/server/mailboxFiles.ts';
 import { reconcileEconomy } from './src/server/economyAuthority.ts';
 import { buildRankings, rankingAvatars, type RankingPlayer } from './src/server/rankings.ts';
+import { buildPlayerProfile } from './src/server/playerProfile.ts';
 import { executeEconomyCommand } from './src/server/economyCommands.ts';
 import { settleTradeLedgers } from './src/server/economyTrade.ts';
 import type { AllianceTradePostDTO } from './src/shared/apiTypes.ts';
@@ -393,6 +394,7 @@ async function startServer() {
   // Trupps an Bauwerken (entsenden, zurückrufen, ausweisen, abbrechen): höchstens 20 Anfragen pro Minute je Spieler
   app.use('/api/v1/alliances/construction', onlyPost(createRateLimiter({ windowMs: 60_000, max: 20, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) })));
   app.use('/api/v1/avatars/player', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
+  app.use('/api/v1/profile', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/avatars/chat', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
 
   // Gesperrte Konten: Jede angemeldete Anfrage wird abgewiesen, egal an welche Schnittstelle
@@ -1255,6 +1257,7 @@ async function startServer() {
         'hero_ascend',
         'hero_convert_shards',
         'hero_skill_up',
+        'profile_hero',
         'gear_open_chest',
         'gear_dismantle',
         'gear_equip',
@@ -1727,6 +1730,34 @@ async function startServer() {
     }
     const uid = typeof req.query.uid === 'string' ? req.query.uid.slice(0, 80) : '';
     res.json({ ok: true, avatar: uid && worldStore.settlements.has(uid) ? worldStore.getAvatar(uid) ?? null : null });
+  });
+
+  // Öffentliches Profil eines Spielers (Profilheld, gewählter Begleiter, Kampfkraft, Allianz)
+  app.get('/api/v1/profile', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Authentifizierung erforderlich.' });
+      return;
+    }
+    const uid = typeof req.query.uid === 'string' && req.query.uid ? req.query.uid.slice(0, 80) : identity.uid;
+    const settlement = worldStore.settlements.get(uid);
+    if (!settlement) {
+      res.status(404).json({ ok: false, code: 'unknown_player', error: 'Diesen Spieler gibt es hier nicht.' });
+      return;
+    }
+    res.json({
+      ok: true,
+      profile: buildPlayerProfile({
+        uid,
+        name: settlement.tribeName,
+        fallback: { power: settlement.power, bonfireLevel: settlement.bonfireLevel },
+        ledger: worldStore.getEconomyLedger(uid),
+        avatar: worldStore.getAvatar(uid),
+        alliance: worldStore.getAllianceByUid(uid),
+        world: WORLD.name,
+      }),
+    });
   });
 
   // Profilbilder zu den Chat-Nachrichten, die der Anfragende sehen darf (Allianzchat nur der eigene).

@@ -1,0 +1,56 @@
+/* Spielerprofil: Held in 3D, Karte, Knopfreihe (ProfileView.tsx, PlayerProfileModal.tsx, ForeignProfileModal.tsx) */
+.prof-backdrop { position: fixed; inset: 0; z-index: 1350; display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(0, 0, 0, 0.8); }
+.prof { display: flex; flex-direction: column; width: 100%; max-width: 440px; max-height: 100%; overflow: hidden; border: 1px solid; border-radius: 18px; color: #f5e9d6; }
+.prof-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 4px 6px 4px 14px; }
+.prof-head h3 { margin: 0; min-width: 0; overflow-wrap: anywhere; line-height: 1.2; font-size: 17px; }
+.prof-head .ui-close, .prof-back { flex: none; width: 44px; height: 44px; font-size: 16px; cursor: pointer; }
+.prof-back { border: 0; background: none; color: #ffe2b0; font-size: 24px; margin-left: -12px; }
+.prof-title { display: flex; align-items: center; min-width: 0; }
+.prof-body { flex: 1; min-height: 0; overflow-y: auto; }
+
+.prof-stage { position: relative; flex: none; height: clamp(210px, 46vh, 400px); overflow: hidden; background: radial-gradient(ellipse at 50% 74%, rgba(255, 150, 60, 0.6), transparent 56%), linear-gradient(180deg, #33222a 0%, #7a3d2a 56%, #2a1a14 100%); }
+.prof-scene { position: absolute; inset: 0; }
+.prof-painted { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.prof-hint { position: absolute; inset: auto 0 45%; margin: 0; text-align: center; font-size: 14px; color: #ffe2b0; text-shadow: 0 1px 4px #000; }
+.prof-swap { position: absolute; right: 10px; bottom: 10px; min-height: 44px; padding: 0 14px; border: 1px solid rgba(245, 170, 60, 0.6); border-radius: 12px; background: rgba(24, 15, 10, 0.78); color: #ffe2b0; font-size: 14px; font-weight: 700; cursor: pointer; }
+.prof-heroes { position: absolute; inset: auto 0 0; display: flex; gap: 8px; padding: 10px; overflow-x: auto; background: rgba(18, 11, 8, 0.86); }
+.prof-heroes button { flex: none; width: 56px; height: 56px; padding: 0; overflow: hidden; border: 2px solid rgba(245, 170, 60, 0.35); border-radius: 12px; background: none; cursor: pointer; }
+.prof-heroes button.is-on { border-color: #ffd27a; }
+.prof-heroes button:disabled { opacity: 0.6; }
+.prof-heroes img { width: 100%; height: 100%; object-fit: cover; }
+
+.prof-card { flex: none; padding: 12px 14px; }
+.prof-who { display: flex; gap: 12px; align-items: center; }
+.prof-face { position: relative; flex: none; width: 76px; height: 76px; padding: 0; border: 2px solid rgba(245, 170, 60, 0.6); border-radius: 16px; background: #20160f; }
+button.prof-face { cursor: pointer; }
+.prof-face > img, .prof-face .rank-avatar { display: grid; place-items: center; width: 100%; height: 100%; margin: 0; border: 0; border-radius: 13px; object-fit: cover; font-size: 34px; }
+.prof-face i { position: absolute; right: -6px; bottom: -6px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #f59e0b; color: #22130a; font-size: 13px; font-style: normal; }
+.prof-names { flex: 1; min-width: 0; }
+.prof-name, .prof-id, .prof-power { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.prof-name b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; color: #fff4e0; }
+.prof-id { justify-content: space-between; font-size: 12px; color: var(--text-secondary); }
+.prof-id span { min-width: 0; overflow-wrap: anywhere; }
+.prof-id em { font-style: normal; color: #fde9c8; }
+.prof-copy { flex: none; min-height: 32px; padding: 0 10px; border: 1px solid rgba(245, 170, 60, 0.35); border-radius: 9px; background: none; color: #ffd27a; font-size: 12px; font-weight: 700; cursor: pointer; }
+.prof-power span { font-size: 13px; color: var(--text-secondary); }
+.prof-power strong { margin-left: 4px; font-size: 18px; font-variant-numeric: tabular-nums; color: #ffd27a; }
+.prof-mini { flex: none; display: grid; place-items: center; width: 40px; height: 36px; padding: 0; border: 0; background: none; color: #ffd27a; font-size: 17px; cursor: pointer; }
+.prof-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; margin: 8px 0 0; }
+.prof-facts div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; padding: 6px 0; border-top: 1px solid rgba(255, 226, 180, 0.12); font-size: 13px; }
+.prof-facts dt { flex: none; color: var(--text-secondary); }
+.prof-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; text-align: right; font-weight: 700; }
+
+.prof-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0 14px 10px; }
+.prof-btn { min-height: 46px; padding: 4px 6px; border: 1px solid rgba(217, 160, 102, 0.55); border-radius: 12px; background: #34251a; color: #fde9c8; font-size: 13px; font-weight: 700; cursor: pointer; }
+.prof-more { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 14px 12px; font-size: 13px; }
+.prof-more a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; color: #ffd27a; text-decoration: underline; }
+.prof-more select { min-width: 0; min-height: 44px; padding: 0 8px; border: 1px solid rgba(245, 170, 60, 0.4); border-radius: 10px; background: #1a120d; color: #fde9c8; font-weight: 700; }
+.prof-note { margin: 0; padding: 0 14px 10px; font-size: 13px; color: #a7e3b4; }
+.prof-note.is-bad { color: #fca5a5; }
+.prof-failed { display: grid; gap: 14px; justify-items: center; padding: 60px 20px; text-align: center; }
+.prof-failed .prof-btn { padding: 4px 20px; }
+
+/* Lupe am Bild im Fenster einer fremden Siedlung */
+.prof-lens { position: relative; padding: 0; border: 0; background: none; cursor: pointer; }
+.prof-lens > .prof-face { display: block; width: 84px; height: 84px; }
+.prof-lens > i { position: absolute; left: -10px; bottom: -10px; display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid #22130a; border-radius: 50%; background: #f59e0b; color: #22130a; }

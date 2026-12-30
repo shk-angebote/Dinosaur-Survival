@@ -12,6 +12,8 @@ import { useTabSwipe } from '../hooks/useTabSwipe';
 import { SwipeableTabStrip } from './SwipeableTabStrip';
 import { AllianceEmblem } from './alliance/AllianceEmblem';
 import { PlayerAvatar } from './PlayerAvatar';
+/** Öffnet die Rangliste, z. B. aus dem Profil. */
+export const OPEN_RANKING_EVENT = 'ashvale:ranking';
 export const RankingWidget: React.FC<{ visible: boolean }> = ({ visible }) => {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -31,6 +33,12 @@ export const RankingWidget: React.FC<{ visible: boolean }> = ({ visible }) => {
     const res = await window.DinoMultiplayer?.getRankings();
     if (res?.ok) setData(res);
     else setFailed(true);
+  }, []);
+
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_RANKING_EVENT, show);
+    return () => window.removeEventListener(OPEN_RANKING_EVENT, show);
   }, []);
 
   useEffect(() => {

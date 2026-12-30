@@ -263,6 +263,7 @@ export interface HeroAvatarPresetDTO {
   role: string;
   rarity: string;
   portraitUrl: string;
+  unlocked: boolean;
 }
 
 export interface PlayerProfileSnapshot {

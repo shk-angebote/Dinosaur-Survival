@@ -515,6 +515,8 @@ export default function App() {
       <PlayerProfileModal
         open={profileModalOpen}
         profile={profileAndPowerData?.profile || null}
+        power={profileAndPowerData?.powerStats.powerBreakdown.total}
+        onOpenPower={handleOpenPowerStatsModal}
         onClose={() => setProfileModalOpen(false)}
         onUpdateAvatar={handleUpdateProfileAvatar}
         onChangeDisplayName={handleChangeDisplayName}

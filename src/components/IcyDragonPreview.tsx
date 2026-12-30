@@ -8,38 +8,12 @@ import {
   releaseIcyDragonModelInstance,
   type NormalizedIcyDragonTemplate,
 } from '../services/icyDragonModelLoader';
+import { isSoftwareWebGL } from '../services/heroModelViewer';
 
 interface IcyDragonPreviewProps {
   accentHex?: string;
   routeColor?: string;
   dashArray?: string;
-}
-
-function detectSoftwareWebGL(): boolean {
-  try {
-    const canvas = document.createElement('canvas');
-    const gl =
-      (canvas.getContext('webgl2') as WebGL2RenderingContext | null) ||
-      (canvas.getContext('webgl') as WebGLRenderingContext | null);
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    if (ext) {
-      const rendererName = String(
-        gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || ''
-      ).toLowerCase();
-      if (
-        rendererName.includes('swiftshader') ||
-        rendererName.includes('llvmpipe') ||
-        rendererName.includes('software') ||
-        rendererName.includes('mesa')
-      ) {
-        return true;
-      }
-    }
-    return false;
-  } catch {
-    return true;
-  }
 }
 
 export const IcyDragonPreview: React.FC<IcyDragonPreviewProps> = ({
@@ -83,6 +57,7 @@ export const IcyDragonPreview: React.FC<IcyDragonPreviewProps> = ({
       if (renderer) {
         try {
           renderer.dispose();
+          renderer.forceContextLoss();
           renderer.domElement?.remove();
         } catch {
           // Ignore
@@ -101,7 +76,7 @@ export const IcyDragonPreview: React.FC<IcyDragonPreviewProps> = ({
       cleanupThree();
 
       try {
-        const isSoftGl = detectSoftwareWebGL();
+        const isSoftGl = isSoftwareWebGL();
         renderer = new THREE.WebGLRenderer({
           antialias: !isSoftGl,
           alpha: true,

@@ -1120,6 +1120,14 @@ function runEconomyCommand(
     return { ledger, response: { ...snapshot(ledger, completed, nowMs), gearDrops: drops } };
   }
 
+  if (command.type === 'profile_hero') {
+    const heroId = typeof command.heroId === 'string' ? command.heroId : '';
+    if (!Object.hasOwn(HERO_ROSTER, heroId)) return reject(ledger, completed, nowMs, 'unknown_hero', 'Unbekannter Held.');
+    if (!ledger.heroes?.[heroId]?.unlocked) return reject(ledger, completed, nowMs, 'hero_locked', 'Held ist noch nicht freigeschaltet.');
+    ledger.profileHero = heroId;
+    return { ledger, response: snapshot(ledger, completed, nowMs) };
+  }
+
   if (command.type === 'hero_level_up' || command.type === 'hero_ascend' || command.type === 'hero_convert_shards' || command.type === 'hero_skill_up') {
     if (!ledger.heroes || !ledger.inventory) return reject(ledger, completed, nowMs, 'no_heroes', 'Helden sind noch nicht abgeglichen.');
     const heroId = typeof command.heroId === 'string' ? command.heroId : '';

@@ -21,7 +21,7 @@ const FIELDS: Record<keyof EconomyLedgerDTO, 'bleibt' | 'wird verbucht' | 'setzt
   atMs: 'bleibt', resources: 'bleibt', ember: 'bleibt', morale: 'bleibt', pop: 'bleibt', buildings: 'bleibt', inputs: 'bleibt',
   usage: 'bleibt', seenClaimIds: 'bleibt', build: 'bleibt', sapphires: 'bleibt', inventory: 'bleibt', shieldUntil: 'bleibt', shieldLockUntil: 'bleibt', page: 'bleibt',
   vip: 'bleibt', daily: 'bleibt', research: 'bleibt', troops: 'bleibt', giftCodes: 'bleibt', shopPurchases: 'bleibt', expeditions: 'bleibt',
-  exploration: 'bleibt', ashDaily: 'bleibt', playDrops: 'bleibt', weekly: 'bleibt', heroCave: 'bleibt', world: 'bleibt', heroes: 'bleibt', gear: 'bleibt', companions: 'bleibt',
+  exploration: 'bleibt', ashDaily: 'bleibt', playDrops: 'bleibt', weekly: 'bleibt', heroCave: 'bleibt', world: 'bleibt', heroes: 'bleibt', gear: 'bleibt', companions: 'bleibt', profileHero: 'bleibt',
   pendingGifts: 'wird verbucht', pendingCredits: 'wird verbucht', pendingDebits: 'wird verbucht',
   fireLordSkin: 'setzt der Server beim Zugriff',
 };
@@ -48,7 +48,7 @@ function fullLedger(): EconomyLedgerDTO {
     shieldUntil: T0 + 5_000_000, shieldLockUntil: T0 + 4_000_000, page: 'seite-im-test',
     giftCodes: ['ALT1'], shopPurchases: { starter: 1 }, ashDaily: { day: Math.floor(T0 / 86_400_000), count: 15 }, playDrops: { day: Math.floor(T0 / 86_400_000), speedups: 3, teleports: 1 },
     companions: sanitizeCompanions({ pity: 7, pets: { wolf: { unlocked: true, level: 4 } } }),
-    weekly: { week: 1, counts: { hunt: 3 }, claimed: [0] },
+    weekly: { week: 1, counts: { hunt: 3 }, claimed: [0] }, profileHero: 'zara',
   };
 }
 const kept = (Object.keys(FIELDS) as (keyof EconomyLedgerDTO)[]).filter((k) => FIELDS[k] === 'bleibt');

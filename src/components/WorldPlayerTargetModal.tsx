@@ -9,6 +9,10 @@ import {
 } from '../game/worldHuntAndCombat';
 import type { AllianceDTO } from '../shared/apiTypes';
 import { useI18n } from '../shared/i18n';
+import { ForeignProfileModal } from './ForeignProfileModal';
+import { PlayerAvatar } from './PlayerAvatar';
+import { MagnifierIcon } from './ProfileView';
+import type { AvatarDTO } from '../shared/apiTypes';
 import { tm } from '../shared/mailI18n';
 import { fitTroops, marchCapacity } from '../shared/marchSize';
 import { MAX_SQUAD_HEROES } from '../shared/combatPower';
@@ -238,6 +242,22 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
   );
   const [marchComposer, setMarchComposer] = useState<'reinforce' | 'attack' | null>(null);
   const [troops, setTroops] = useState<RallyTroopsDTO>({ slinger: 0, rider: 0, clubber: 0 });
+  const [avatar, setAvatar] = useState<AvatarDTO | null>(null);
+  const [showProfile, setShowProfile] = useState(false);
+
+  const targetUid = open ? target?.uid : undefined;
+  useEffect(() => {
+    setAvatar(null);
+    setShowProfile(false);
+    if (!targetUid) return;
+    let stale = false;
+    void window.DinoMultiplayer?.getPlayerProfile(targetUid).then((p) => {
+      if (!stale && p) setAvatar(p.avatar);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [targetUid]);
 
   useEffect(() => {
     if (!open || !target) return;
@@ -590,13 +610,20 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
           }}
         >
           <div className="flex flex-col items-center">
-            <TribalAvatarPortrait
-              seed={target.uid}
-              name={target.playerName}
-              bonfireLevel={target.bonfireLevel}
-              accentColor={target.allianceColor || (isAlly ? '#10b981' : '#ea580c')}
-              isAlly={isAlly}
-            />
+            <button type="button" className="prof-lens" aria-label={tm('Profil ansehen')} onClick={() => setShowProfile(true)}>
+              {avatar ? (
+                <span className="prof-face"><PlayerAvatar avatar={avatar} name={target.playerName} /></span>
+              ) : (
+                <TribalAvatarPortrait
+                  seed={target.uid}
+                  name={target.playerName}
+                  bonfireLevel={target.bonfireLevel}
+                  accentColor={target.allianceColor || (isAlly ? '#10b981' : '#ea580c')}
+                  isAlly={isAlly}
+                />
+              )}
+              <i><MagnifierIcon /></i>
+            </button>
 
             <div className="mt-3 flex w-full items-center justify-between text-xs text-stone-300">
               <span className="mono font-semibold text-amber-200 tabular-nums">
@@ -879,5 +906,10 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
     </div>
   );
 
-  return createPortal(modalContent, document.body);
+  return (
+    <>
+      {createPortal(modalContent, document.body)}
+      {showProfile ? <ForeignProfileModal uid={target.uid} name={target.playerName} onClose={() => setShowProfile(false)} /> : null}
+    </>
+  );
 };

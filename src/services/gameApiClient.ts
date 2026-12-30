@@ -8,6 +8,7 @@ import type { MarketPostDTO } from '../shared/apiTypes.ts';
 import type {
   RankingsResponse,
   AvatarDTO,
+  PlayerProfileDTO,
   AllianceChatMessageDTO,
   AllianceDTO,
   JoinRequestViewDTO,
@@ -451,6 +452,11 @@ export async function postExplorationBattle(
     method: 'POST',
     body: JSON.stringify(req),
   });
+}
+
+/** Öffentliches Profil eines Spielers, ohne Kennung das eigene. */
+export async function fetchPlayerProfile(uid: string | undefined, bearerToken: string): Promise<{ ok: boolean; profile: PlayerProfileDTO }> {
+  return fetchJson(`/api/v1/profile${uid ? `?uid=${encodeURIComponent(uid)}` : ''}`, { method: 'GET' }, bearerToken);
 }
 
 export async function postAvatar(avatar: AvatarDTO | null, bearerToken: string): Promise<{ ok: boolean }> {

@@ -34,29 +34,32 @@ let viewer: Viewer | null = null;
 let loading: string | null = null;
 const templates = new Map<string, { scene: THREE.Object3D; clips: THREE.AnimationClip[] }>();
 
-function isSoftwareWebGL(): boolean {
+/**
+ * Einmalige Prüfung, was das Gerät kann. Die Prüffläche wird sofort freigegeben: Browser erlauben nur wenige
+ * 3D-Flächen gleichzeitig und schalten sonst die älteste ab, also das Dorf.
+ */
+let probed: { ok: boolean; soft: boolean } | undefined;
+function probe(): { ok: boolean; soft: boolean } {
+  if (probed) return probed;
+  probed = { ok: false, soft: true };
   try {
     const c = document.createElement('canvas');
     const gl = (c.getContext('webgl2') || c.getContext('webgl')) as WebGLRenderingContext | null;
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '').toLowerCase() : '';
-    return /swiftshader|llvmpipe|software|mesa/.test(name);
+    if (gl) {
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '').toLowerCase() : '';
+      probed = { ok: true, soft: /swiftshader|llvmpipe|software|mesa/.test(name) };
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
   } catch {
-    return true;
+    // ohne 3D bleibt es beim gemalten Bild
   }
+  return probed;
 }
+export const isSoftwareWebGL = (): boolean => probe().soft;
+export const hasWebGL = (): boolean => probe().ok;
 
-function hasWebGL(): boolean {
-  try {
-    const c = document.createElement('canvas');
-    return Boolean(c.getContext('webgl2') || c.getContext('webgl'));
-  } catch {
-    return false;
-  }
-}
-
-async function loadTemplate(heroId: string) {
+export async function loadHeroTemplate(heroId: string) {
   const cached = templates.get(heroId);
   if (cached) return cached;
   const file = HERO_MODEL_FILES[heroId];
@@ -100,6 +103,7 @@ function disposeViewer() {
   v.mixer.stopAllAction();
   v.envTex?.dispose();
   v.renderer.dispose();
+  v.renderer.forceContextLoss();
   v.renderer.domElement.remove();
   v.host?.classList.remove('is-ready');
 }
@@ -218,7 +222,7 @@ export function syncHeroModelViewer(root: HTMLElement | null): void {
   disposeViewer();
   if (!HERO_MODEL_FILES[heroId] || loading === heroId) return;
   loading = heroId;
-  void loadTemplate(heroId).then((t) => {
+  void loadHeroTemplate(heroId).then((t) => {
     loading = null;
     const current = root.querySelector<HTMLElement>('[data-hero-3d]');
     if (!t || !current || current.getAttribute('data-hero-3d') !== heroId || !current.isConnected) return;

@@ -4,7 +4,7 @@ import type { PlannedEvents } from './eventCalendar.ts';
 import type { FireChunkDTO, FireRainDTO, FireRainTally } from './fireRain.ts';
 import type { HeroStateDTO } from "./heroRules.ts";
 import type { GearItemDTO } from "./gearRules.ts";
-import type { CompanionId, CompanionMarchDTO, CompanionsDTO } from './companionRules.ts';
+import type { CompanionId, CompanionMarchDTO, CompanionSkin, CompanionsDTO } from './companionRules.ts';
 import type { AllianceEconomyBonus } from './allianceEconomy.ts';
 /**
  * Einheitliche API-Verträge (v1) für Web-Client (React + Three.js),
@@ -239,6 +239,8 @@ export interface EconomyLedgerDTO {
   gear?: Record<string, GearItemDTO>;
   /** Stall: Begleiter. Entsteht nur auf dem Server, eine Meldung des Browsers wird nie übernommen. */
   companions?: CompanionsDTO;
+  /** Held im Vordergrund des Profils (Befehl profile_hero). Fehlt er, zeigt das Profil den stärksten. */
+  profileHero?: string;
   /** Gutschriften aus abgeschlossenem Spieler-Handel, die der Browser mit der nächsten Antwort einmalig bucht. */
   pendingCredits?: Partial<Record<ResourceKey, number>>;
   /** Geplünderte Rohstoffe: werden beim nächsten Abgleich abgezogen. */
@@ -500,6 +502,7 @@ export type EconomyCommandType =
   | 'hero_ascend'
   | 'hero_convert_shards'
   | 'hero_skill_up'
+  | 'profile_hero'
   | 'gear_open_chest'
   | 'gear_dismantle'
   | 'gear_equip'
@@ -1601,6 +1604,20 @@ export interface RankingListDTO {
 }
 
 export type AvatarDTO = { type: 'hero'; heroId: string } | { type: 'upload'; src: string };
+
+/** Profil, wie es jeder sehen darf (GET /api/v1/profile). Vom Begleiter nur Art und Fell. */
+export interface PlayerProfileDTO {
+  uid: string;
+  name: string;
+  power: number;
+  bonfireLevel: number;
+  alliance: { tag: string; name: string } | null;
+  avatar: AvatarDTO | null;
+  heroId: string | null;
+  companion: { id: CompanionId; skin: CompanionSkin } | null;
+  /** Name der Welt. */
+  world: string;
+}
 
 export interface RankingsResponse {
   ok: boolean;

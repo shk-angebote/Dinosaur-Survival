@@ -76,7 +76,7 @@ test('Ein neues Fenster beginnt oben, dasselbe Fenster behält beim Neuzeichnen 
 test('Auch in den alten Fenstern wird nur gekürzt, was Spieler geschrieben haben, dazu die Zahlen im Kopf', () => {
   const allowed = new Set([
     // Namen und Nachrichten von Spielern und Allianzen
-    'hud-tribe-name', 'mp-chat-preview-line', 'mp-world-row-name', 'ali-title', 'events-terr-rank-copy', 'rank-name',
+    'hud-tribe-name', 'mp-chat-preview-line', 'mp-world-row-name', 'ali-title', 'events-terr-rank-copy', 'rank-name', 'prof-name',
     // Zahlen in der Kopfleiste, dort ist die Breite fest
     'res-rate', 'hud-power-val',
     // Kurzname des Helden unter seinem Bild
