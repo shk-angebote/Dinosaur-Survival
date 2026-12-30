@@ -17,6 +17,8 @@
 
 .bldg-actions.visible {
   display: flex;
+  /* Auch die Lücken zwischen den Knöpfen gehören zur Leiste, sonst trifft man das Schild dahinter */
+  pointer-events: auto;
 }
 
 /* Knöpfe ploppen nacheinander auf */

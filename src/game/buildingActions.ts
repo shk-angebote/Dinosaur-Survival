@@ -75,3 +75,17 @@ export function placeActionBar(p: {
   if (y + p.barH > floor) y = Math.min(p.sy - p.labelH * 0.35 - gap - p.barH, floor - p.barH);
   return { x: Math.round(x), y: Math.round(Math.max(edge, y)) };
 }
+
+/** Liegt ein Namensschild (Mitte `sx`, 35 % über und 65 % unter `sy`) ganz oder zum Teil unter der Knopfleiste? */
+export function labelUnderBar(bar: { x: number; y: number; w: number; h: number }, label: { sx: number; sy: number; w: number; h: number }): boolean {
+  const top = label.sy - label.h * 0.35;
+  return label.sx + label.w / 2 > bar.x && label.sx - label.w / 2 < bar.x + bar.w && top + label.h > bar.y && top < bar.y + bar.h;
+}
+
+/**
+ * Welches Gebäude ein Tipp ins Dorfbild meint, wenn mehrere hintereinander liegen (vorderstes zuerst).
+ * Die Barrikade reicht über die ganze Dorfbreite und gewinnt deshalb nur, wenn sonst nichts getroffen ist.
+ */
+export function pickTapped<T extends string>(ids: T[]): T | null {
+  return ids.find((id) => id !== 'barricade') ?? ids[0] ?? null;
+}

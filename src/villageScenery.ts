@@ -41,11 +41,11 @@ export function scatterScenery(spots: GroundSpot[]): { trees: SceneryPlace[]; fe
   const ground = (x: number, z: number) =>
     outsideVolcano(x, z) &&
     Math.hypot(x, z) > 6 &&
-    !(z > 15.5 && z < 20 && Math.abs(x) < 20) &&
+    !(z > 19 && z < 24 && Math.abs(x) < 20) &&
     spots.every((s) => Math.hypot(x - s.x, z - s.z) > s.radius * 1.6) &&
     paths.every((p) => distanceToPath(x, z, p) > 1.2);
   return {
-    trees: fill(70, 56, (x, z) => outsideVolcano(x, z) && (Math.abs(x) >= 17.5 || z <= -16.5 || z >= 21), 0.75, 1.35),
+    trees: fill(70, 56, (x, z) => outsideVolcano(x, z) && (Math.abs(x) >= 17.5 || z <= -16.5 || z >= 25) && !(z > 19 && z < 24 && Math.abs(x) < 20.5), 0.75, 1.35),
     ferns: fill(150, 46, ground, 0.5, 1.1),
     boulders: fill(48, 46, ground, 0.18, 0.55),
   };
@@ -203,7 +203,7 @@ export function buildVillageScenery(spots: GroundSpot[], detailed: boolean): THR
   group.add(buildVolcano());
 
   const bone = new THREE.MeshStandardMaterial({ color: 0xd9ccae, roughness: 0.85 });
-  for (const [x, z, rot, s] of [[-18.5, 6, 0.5, 1.3], [18.8, -13, -2.4, 1.1], [5, -17.6, 2.9, 1.2], [11, 22.5, 0.2, 1]]) {
+  for (const [x, z, rot, s] of [[-18.5, 6, 0.5, 1.3], [18.8, -13, -2.4, 1.1], [5, -17.6, 2.9, 1.2], [11, 26.5, 0.2, 1]]) {
     const skeleton = buildSkeleton(bone);
     skeleton.position.set(x, 0, z);
     skeleton.rotation.y = rot;

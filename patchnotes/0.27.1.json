@@ -1,0 +1,12 @@
+{
+  "version": "0.27.1",
+  "kind": "hotfix",
+  "date": "2026-12-30",
+  "title": "Knöpfe im Dorf treffen richtig",
+  "points": [
+    "Behoben: Beim Tippen auf „Forschen“ wurde oft die Barrikade ausgewählt. Ein Tipp auf einen Knopf gilt jetzt nur noch diesem Knopf, bei allen Gebäuden.",
+    "Die Barrikade steht weiter unten, damit unter dem Schamanen-Zelt mehr Platz ist.",
+    "Namensschilder anderer Gebäude verschwinden, solange die Knopfleiste sie verdeckt.",
+    "Tippst du auf eine Stelle, an der ein Gebäude und die Barrikade hintereinander liegen, zählt das Gebäude."
+  ]
+}

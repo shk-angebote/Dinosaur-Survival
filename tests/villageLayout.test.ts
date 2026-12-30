@@ -22,6 +22,20 @@ test('Werkstatt steht mit Abstand zur Barrikade (kein Berühren der Torplattform
   assert.ok(abstand >= werkstatt.radius + 1.4 + 1.5, `Abstand ${abstand} ist zu klein`);
 });
 
+test('Barrikade steht so tief, dass die Knopfleiste der Gebäude davor Platz hat', () => {
+  const wall = layout('barricade');
+  for (const id of ['workshop', 'dinorider', 'scout', 'infirmary', 'graveyard']) {
+    assert.ok((wall.z - layout(id).z) * weite >= 11, `${id} steht zu nah an der Barrikade`);
+  }
+  const maxZ = Number(src.match(/maxZ: ([\d.]+) \* DORF_WEITE/)?.[1]);
+  assert.ok(maxZ >= wall.z, 'man kann bis zur Barrikade schieben');
+});
+
+test('Ein Tipp auf die Knopfleiste wählt nicht das Gebäude dahinter aus', () => {
+  assert.match(src, /closest\('\[data-building\], \.bldg-actions,[^']*button'\)/);
+  assert.match(src, /!wasMoved && !clickedButton/);
+});
+
 test('Werkstatt überlappt nicht mit Dino-Reiter und Späher', () => {
   const w = layout('workshop');
   for (const id of ['dinorider', 'scout']) {

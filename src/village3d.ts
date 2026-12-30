@@ -1,4 +1,4 @@
-import { placeActionBar, placeLabel } from './game/buildingActions';
+import { labelUnderBar, pickTapped, placeActionBar, placeLabel } from './game/buildingActions';
 import { isDrag } from './game/tapGuard';
 import * as THREE from 'three';
 import { buildGrassTufts, createGroundTexture, type GroundSpot } from './villageGround';
@@ -137,7 +137,7 @@ const BASE_LAYOUTS: Record<BuildingId, BuildingLayout> = {
   infirmary: { x: -14.2, z: 12.2, radius: 2.15, hitHeight: 2.5, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
   graveyard: { x: 14.2, z: 12.0, radius: 2.15, hitHeight: 2.7, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
   stable: { x: 15.0, z: 2.4, radius: 2.2, hitHeight: 2.6, labelOffsetY: 0.2, labelOffsetZ: 1.95 },
-  barricade: { x: 0.0, z: 17.6, radius: 2.5, hitHeight: 2.9, labelOffsetY: 0.3, labelOffsetZ: 1.75 }
+  barricade: { x: 0.0, z: 21.5, radius: 2.5, hitHeight: 2.9, labelOffsetY: 0.3, labelOffsetZ: 1.75 }
 };
 
 const BUILDING_IDS = Object.keys(BASE_LAYOUTS) as BuildingId[];
@@ -164,7 +164,7 @@ const PAINTED_VILLAGE_HEIGHT = 10; // Bildhöhe in der Szene (Breite rund 11)
 const PAINTED_GROUND_Y = 1030; // Bildzeile der Vorlage in der Mitte der Grundfläche
 const PAINTED_VILLAGE_LIFT = 4.5; // so weit rückt das Bild zur Kamera
 const FIXED_CAM_DIR = new THREE.Vector3(0.0, 1.08, 0.94).normalize();
-const PAN_BOUNDS = { minX: -15.5 * DORF_WEITE, maxX: 15.5 * DORF_WEITE, minZ: -14.5 * DORF_WEITE, maxZ: 18.8 * DORF_WEITE };
+const PAN_BOUNDS = { minX: -15.5 * DORF_WEITE, maxX: 15.5 * DORF_WEITE, minZ: -14.5 * DORF_WEITE, maxZ: 22 * DORF_WEITE };
 const ZOOM_BOUNDS = { min: 15.0, max: 50.0 };
 
 interface BuildingRig {
@@ -2959,9 +2959,9 @@ function buildVolcanicEnvironment(
     [19.2, -16.8, 4.4, 0.88, -0.55],
     [-20.2, 1.8, 4.0, 0.78, 1.15],
     [20.4, 2.4, 3.8, 0.75, -1.2],
-    [-16.8, 19.6, 5.2, 1.08, 0.25],
-    [2.2, 20.4, 5.6, 1.18, -0.15],
-    [17.4, 19.2, 4.8, 1.0, -0.38],
+    [-16.8, 24.6, 5.2, 1.08, 0.25],
+    [2.2, 25.2, 5.6, 1.18, -0.15],
+    [17.4, 24.4, 4.8, 1.0, -0.38],
     [-8.4, -19.4, 4.6, 0.85, 0.18],
     [8.8, -19.2, 4.4, 0.88, -0.22]
   ];
@@ -2975,7 +2975,9 @@ function buildVolcanicEnvironment(
   }
 
   // Felsen und tote Bäume am Rand dürfen in kein Gebäude ragen
-  const beruehrtGebaeude = (x: number, z: number, r: number) => spots.some((s) => Math.hypot(x - s.x, z - s.z) < s.radius + r);
+  const wallZ = BASE_LAYOUTS.barricade.z;
+  const beruehrtGebaeude = (x: number, z: number, r: number) =>
+    spots.some((s) => Math.hypot(x - s.x, z - s.z) < s.radius + r) || (Math.abs(x) < 20 && Math.abs(z - wallZ) < 1.6 + r);
 
   // Instanced jagged obsidian cliff rocks around perimeter
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
@@ -3136,6 +3138,8 @@ class Village3DController implements Village3DAPI {
   private labelLayerEl: HTMLElement | null = null;
   private onSelectBuilding: ((id: BuildingId) => void) | null = null;
   private selectedId: BuildingId | null = null;
+  /** Wo die Knopfleiste gerade steht (`null` = keine offen) */
+  private actionBarBox: { x: number; y: number; w: number; h: number } | null = null;
 
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene | null = null;
@@ -4100,8 +4104,9 @@ class Village3DController implements Village3DAPI {
           // ignore
         }
 
-        const clickedLabel = e.target instanceof Element && Boolean(e.target.closest('[data-building]'));
-        if (!wasMoved && !clickedLabel && !isHudTarget(e.target)) {
+        // Ein Tipp auf einen Knopf gilt nur dem Knopf, nicht auch dem Gebäude dahinter
+        const clickedButton = e.target instanceof Element && Boolean(e.target.closest('[data-building], .bldg-actions, .village-notify-bar, button'));
+        if (!wasMoved && !clickedButton && !isHudTarget(e.target)) {
           const hit = this.pickBuilding(e.clientX, e.clientY);
           if (hit && this.onSelectBuilding) {
             this.onSelectBuilding(hit);
@@ -4150,6 +4155,7 @@ class Village3DController implements Village3DAPI {
     _raycaster.setFromCamera(_pointer, this.camera);
     _raycaster.layers.set(1);
     const hits = _raycaster.intersectObjects(this.hitMeshes, false);
+    const ids: BuildingId[] = [];
     for (const hit of hits) {
       const id = hit.object.userData.buildingId as BuildingId | undefined;
       if (!id) continue;
@@ -4157,9 +4163,9 @@ class Village3DController implements Village3DAPI {
       if (bSnap && bSnap.isVisible === false) continue;
       const rig = this.rigs.get(id);
       if (rig && !rig.root.visible) continue;
-      return id;
+      ids.push(id);
     }
-    return null;
+    return pickTapped(ids);
   }
 
   private applyCameraTransform(): void {
@@ -4195,6 +4201,7 @@ class Village3DController implements Village3DAPI {
     const id = this.selectedId;
     const rig = id ? this.rigs.get(id) : null;
     const bar = id ? document.getElementById('bldgActions') : null;
+    this.actionBarBox = null;
     if (!id || !rig || !bar || !this.camera) return;
     _vec3.copy(rig.labelAnchor).project(this.camera);
     const labelH = this.labelEls.get(id)?.offsetHeight ?? 0;
@@ -4210,7 +4217,10 @@ class Village3DController implements Village3DAPI {
       reserveBottom
     });
     bar.style.visibility = pos && _vec3.z < 1 ? 'visible' : 'hidden';
-    if (pos) bar.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0)`;
+    if (pos) {
+      bar.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0)`;
+      this.actionBarBox = { x: pos.x, y: pos.y, w: bar.offsetWidth, h: bar.offsetHeight };
+    }
   }
 
   private updateLabelPositions(): void {
@@ -4242,7 +4252,11 @@ class Village3DController implements Village3DAPI {
       // Weit über der Leiste muss kein Schild gemessen werden (läuft in jedem Bild)
       const sy = !onScreen ? null : anchorY < floor - 100 ? anchorY : placeLabel({ sy: anchorY, labelH: btn.offsetHeight, floor });
 
-      if (sy === null) {
+      // Schilder anderer Gebäude unter der offenen Knopfleiste ausblenden, sonst tippt man daneben
+      const bar = this.actionBarBox;
+      const underBar = sy !== null && bar !== null && id !== this.selectedId && labelUnderBar(bar, { sx, sy, w: btn.offsetWidth, h: btn.offsetHeight });
+
+      if (sy === null || underBar) {
         btn.style.opacity = '0';
         btn.style.pointerEvents = 'none';
       } else {

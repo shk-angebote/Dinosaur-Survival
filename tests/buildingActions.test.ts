@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildingActions, placeActionBar, placeLabel } from '../src/game/buildingActions.ts';
+import { buildingActions, labelUnderBar, pickTapped, placeActionBar, placeLabel } from '../src/game/buildingActions.ts';
 import { HUD_ICONS } from '../src/game/hudIcons.ts';
 
 const keys = (b: Parameters<typeof buildingActions>[0]) => buildingActions(b).map((a) => a.view);
@@ -68,4 +68,21 @@ test('Ein Namensschild hinter der Chatleiste rückt bis an deren Oberkante hoch'
 
 test('Ein Schild, das ganz hinter der Chatleiste läge, wird ausgeblendet', () => {
   assert.equal(placeLabel({ labelH: 60, floor: 700, sy: 722 }), null);
+});
+
+test('Schilder unter der offenen Knopfleiste werden erkannt', () => {
+  const bar = { x: 45, y: 490, w: 300, h: 100 };
+  const label = { w: 120, h: 50 };
+  assert.equal(labelUnderBar(bar, { ...label, sx: 195, sy: 560 }), true, 'mitten darunter');
+  assert.equal(labelUnderBar(bar, { ...label, sx: 195, sy: 600 }), true, 'ragt von unten hinein');
+  assert.equal(labelUnderBar(bar, { ...label, sx: 195, sy: 610 }), false, 'knapp darunter');
+  assert.equal(labelUnderBar(bar, { ...label, sx: 195, sy: 455 }), false, 'darüber');
+  assert.equal(labelUnderBar(bar, { ...label, sx: 420, sy: 540 }), false, 'rechts daneben');
+});
+
+test('Die breite Barrikade gewinnt einen Tipp nur, wenn kein anderes Gebäude getroffen ist', () => {
+  assert.equal(pickTapped(['barricade', 'workshop']), 'workshop');
+  assert.equal(pickTapped(['scout', 'workshop']), 'scout');
+  assert.equal(pickTapped(['barricade']), 'barricade');
+  assert.equal(pickTapped([]), null);
 });
