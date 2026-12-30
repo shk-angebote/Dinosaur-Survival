@@ -274,3 +274,10 @@ test('Dodonest: Baustelle mit eigenem Aufwand, 10.000 Soldaten brauchen 36 Minut
   assert.equal(nest.kind, 'nest');
   assert.equal(nest.workTotal, 21_600_000);
 });
+
+test('Reservierung: jedes Bauwerk mit Besatzung bindet seine Trupps, auch das Dodonest', () => {
+  const garrison = [{ uid: 'a', name: 'A', troops: T(50), heroIds: ['rexar'], arriveAt: NOW }];
+  for (const alli of [{ hq: { garrison } }, { hq2: { garrison } }, { nest: { garrison } }, { totems: [{ garrison }] }]) {
+    assert.deepEqual(builderReservation([alli], 'a', NOW), { heroIds: ['rexar'], troops: T(50), marches: 1 }, Object.keys(alli)[0]);
+  }
+});

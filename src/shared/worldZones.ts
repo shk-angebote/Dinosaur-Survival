@@ -87,7 +87,7 @@ export type AllianceFieldCheck = { ok: true } | { ok: false; code: 'zone_closed'
 
 /**
  * Darf ein Allianzfeld mit Mittelpunkt (Feld x, y) jetzt gebaut werden? Zählt das innerste Gebiet, das es berührt.
- * Das normale HQ nur im Startgebiet, das zweite HQ nur im toten Land (2. Gebiet, mit Stufe 2 auch Kampfbereich), Totems nach „Totes Land“.
+ * Das normale HQ nur im Startgebiet, das zweite HQ nur im 2. Gebiet, Totems nach „Totes Land“.
  */
 export function checkAllianceField(centerX: number, centerY: number, deadLandLevel: number, phase: WorldPhase, kind: AllianceStructureKind = 'totem'): AllianceFieldCheck {
   const half = allianceFieldHalf(kind);

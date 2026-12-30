@@ -369,7 +369,7 @@ export const AllianceOverviewTab: React.FC<AllianceOverviewTabProps> = ({
           </div>
           <div className="alidash-struct-body">
             <p className="alidash-struct-desc">
-              {tm('Steht nur im toten Land (2. Gebiet, mit „Totes Land“ Stufe 2 auch im Kampfbereich). Von hier wachsen eure Totempfähle weiter. Braucht mehr Mitglieder und kostet das Dreifache.')}
+              {tm('Steht nur im 2. Gebiet. Von hier wachsen eure Totempfähle weiter. Braucht mehr Mitglieder und kostet das Dreifache.')}
             </p>
             {myAlliance.hq2 ? (
               <div className="ali-btn-group">

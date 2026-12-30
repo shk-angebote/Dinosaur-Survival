@@ -191,7 +191,7 @@ export const pruneReturns = (list: BuilderReturn[] | undefined, nowMs: number): 
 
 /** Helden und Soldaten eines Spielers, die an Baustellen, in Besatzungen oder auf dem Heimweg gebunden sind. Jeder Trupp zählt als ein Marsch. */
 export function builderReservation(
-  alliances: Iterable<{ construction?: ConstructionDTO | null; constructionReturns?: BuilderReturn[]; hq?: GarrisonOwner | null; hq2?: GarrisonOwner | null; totems?: GarrisonOwner[] }>,
+  alliances: Iterable<{ construction?: ConstructionDTO | null; constructionReturns?: BuilderReturn[]; hq?: GarrisonOwner | null; hq2?: GarrisonOwner | null; nest?: GarrisonOwner | null; totems?: GarrisonOwner[] }>,
   uid: string,
   nowMs: number,
 ): { heroIds: string[]; troops: BuilderTroops; marches?: number } {
@@ -206,7 +206,7 @@ export function builderReservation(
   };
   for (const a of alliances) {
     for (const b of a.construction?.builders ?? []) addSquad(b);
-    for (const owner of [a.hq, a.hq2, ...(a.totems ?? [])]) for (const b of owner?.garrison ?? []) addSquad(b);
+    for (const owner of [a.hq, a.hq2, a.nest, ...(a.totems ?? [])]) for (const b of owner?.garrison ?? []) addSquad(b);
     for (const r of a.constructionReturns ?? []) if (r.freeAt > nowMs) addSquad(r);
   }
   return { heroIds, troops, ...(marches ? { marches } : {}) };
