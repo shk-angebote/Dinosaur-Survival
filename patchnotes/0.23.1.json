@@ -1,0 +1,10 @@
+{
+  "version": "0.23.1",
+  "kind": "hotfix",
+  "date": "2026-12-30",
+  "title": "Richtige Angaben bei den Arbeitern",
+  "points": [
+    "Die Texte bei der Arbeiter-Zuweisung nennen jetzt die echten Werte: Feuerhüter 10 % weniger Holzverbrauch, Schamanen-Schüler 8 % schnellere Forschung, Kräuterheiler 15 % schnellere Heilung, Fährtenleser 6 % schnellere Expeditionen.",
+    "An der Wirkung der Arbeiter hat sich nichts geändert, nur die Texte waren falsch."
+  ]
+}

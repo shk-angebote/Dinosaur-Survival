@@ -31,7 +31,8 @@ test('Gebäudedefinitionen im Browser sind nach dem Umbau unverändert (Fingerab
       if (TEXT_KEYS.includes(key)) {
         // Anzeigetexte hängen von der Sprache des Geräts ab (Deutsch/Englisch), daher nur prüfen, dass Text da ist.
         assert.equal(typeof def[key], 'string', `${id}.${key} ist ein Text`);
-        assert.ok(def[key].length > 0, `${id}.${key} ist nicht leer`);
+        // Ohne Arbeitsplätze gibt es keinen Arbeiter-Text (workerTexts.test.ts)
+        if (key !== 'workerDesc' || def.hasWorkers) assert.ok(def[key].length > 0, `${id}.${key} ist nicht leer`);
       } else if (typeof def[key] === 'function') {
         const actual: number[] = [];
         for (let lvl = 0; lvl <= 26; lvl++) actual.push(Number(def[key](lvl).toPrecision(12)));

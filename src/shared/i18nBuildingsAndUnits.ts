@@ -30,7 +30,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Stammeszentrum & Wärmequelle',
       desc: 'Das schlagende Herz des Stammes. Verbrennt Holz für Wärme & Moral und bestimmt das Maximallevel aller anderen Gebäude.',
       workerLabel: 'Feuerhüter',
-      workerDesc: 'Jeder Feuerhüter senkt den Holzverbrauch des Signalfeuers um 12 %.',
+      workerDesc: 'Jeder Feuerhüter senkt den Holzverbrauch des Signalfeuers um 10 %.',
     },
     lumber: {
       name: 'Holzfäller-Camp',
@@ -62,7 +62,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Bevölkerungskapazität',
       desc: 'Mit Mammutfellen gedeckte Langhütten. Jede Ausbaustufe bietet Platz für neue Stammesmitglieder.',
       workerLabel: 'Bewohner',
-      workerDesc: 'Wohnhütten erhöhen das Bevölkerungslimit des gesamten Stammes.',
+      workerDesc: '',
     },
     slinger: {
       name: 'Steinschleuderer-Lager',
@@ -70,7 +70,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Fernkampf-Ausbildung (T1–T8)',
       desc: 'Bildet flinke Fernkämpfer von Stufe I bis Stufe VIII aus. Höhere Lager-Stufen schalten stärkere Truppenränge und das Aufwerten bestehender Krieger frei.',
       workerLabel: 'Ausbilder',
-      workerDesc: 'Beschleunigt die Ausbildung der Steinschleuderer um 15 % pro Ausbilder.',
+      workerDesc: '',
     },
     clubman: {
       name: 'Keulenschwinger-Arena',
@@ -78,7 +78,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Nahkampf-Ausbildung (T1–T8)',
       desc: 'Hier stählen sich wuchtige Nahkämpfer von Stufe I bis Stufe VIII. Höhere Arena-Stufen schalten neue Ränge und das Hochstufen niedrigerer Krieger frei.',
       workerLabel: 'Drillmeister',
-      workerDesc: 'Beschleunigt das Training der Keulenschwinger um 15 % pro Drillmeister.',
+      workerDesc: '',
     },
     dinorider: {
       name: 'Dinoreiter-Gehege',
@@ -86,7 +86,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Schwere Kavallerie (T1–T8)',
       desc: 'Zähmt wilde Raptoren, Stegosaurier und T-Rex-Bestien (Stufe I–VIII). Erlaubt Ausbildung und Beförderung von Dinoreitern.',
       workerLabel: 'Bestienmeister',
-      workerDesc: 'Zähmt Reitsaurier schneller (+15 % Ausbildungsgeschwindigkeit pro Meister).',
+      workerDesc: '',
     },
     stable: {
       name: 'Der Stall',
@@ -102,7 +102,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Helden-Altar & Beschwörung',
       desc: 'Mit leuchtenden Höhlenmalereien verzierter Felsdom. Hier rufst du Urzeit-Helden am Knochen- oder Glut-Altar herbei und brichst ihre Level-Grenzen.',
       workerLabel: 'Höhlenwächter',
-      workerDesc: 'Überwacht die heiligen Relikte der Stammeshelden.',
+      workerDesc: '',
     },
     workshop: {
       name: 'Werkstatt / Schamanen-Zelt',
@@ -110,7 +110,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Urzeit-Forschung & Totems',
       desc: 'Zwischen rauchenden Kräutern und Obsidian-Klingen werden neue Überlebens-, Werk- und Jagdtechniken erforscht.',
       workerLabel: 'Schamanen-Schüler',
-      workerDesc: 'Verkürzt die Forschungsdauer aller Urzeit-Technologien um 15 % pro Schüler.',
+      workerDesc: 'Jeder Schüler beschleunigt alle Forschungen um 8 %.',
     },
     scout: {
       name: 'Späher-Posten',
@@ -118,7 +118,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Aufklärung & Frühwarnung',
       desc: 'Hoch auf einem Basaltfelsen errichteter Ausguck. Entdeckt Rohstoffvorkommen und warnt vor nahenden Gefahren.',
       workerLabel: 'Fährtenleser',
-      workerDesc: 'Verbessert die Sichtweite und verringert das Risiko auf Expeditionen.',
+      workerDesc: 'Jeder Fährtenleser beschleunigt Expeditionen um 6 %.',
     },
     infirmary: {
       name: 'Krankenzelt',
@@ -126,7 +126,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Verwundeten-Heilung & Rettung',
       desc: 'Kräuterkundige Schamanen versorgen hier schwer verwundete Krieger nach Schlachten. Höhere Stufen erhöhen die Betten-Kapazität und das Heiltempo.',
       workerLabel: 'Kräuterheiler',
-      workerDesc: 'Jeder Heiler beschleunigt die Genesung verwundeter Truppen um 18 %.',
+      workerDesc: 'Jeder Heiler beschleunigt die Genesung verwundeter Truppen um 15 %.',
     },
     graveyard: {
       name: 'Friedhof',
@@ -134,7 +134,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Ahnen-Ruhestätte & Geister-Rückruf',
       desc: 'Heiliger Ahnenhain aus Basalt-Monolithen. Wenn das Krankenzelt überläuft, finden gefallene Krieger hier Ruhe – und ein Teil kann durch Ahnenrituale ins Leben zurückgerufen werden.',
       workerLabel: 'Ahnenhüter',
-      workerDesc: 'Jeder Ahnenhüter erhöht die Rückruf-Quote gefallener Krieger um +5 %.',
+      workerDesc: '',
     },
     marketplace: {
       name: 'Marktplatz',
@@ -142,7 +142,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Tauschhandel & Karawanen',
       desc: 'Geschäftiger Tauschplatz mit Fellzelten. Hier handeln wandernde Stämme Überschüsse gegen dringend benötigte Rohstoffe zu besseren Kursen.',
       workerLabel: 'Händler',
-      workerDesc: 'Jeder Händler verbessert den Tauschkurs auf dem Stammesmarkt um +6 %.',
+      workerDesc: '',
     },
     warehouse: {
       name: 'Lagerhaus',
@@ -150,7 +150,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Vorratsschutz & Plünderungssicherheit',
       desc: 'In den Basaltfels getriebene Vorratskammern. Erhöht die maximale Lagerkapazität und schützt einen großen Teil deiner Rohstoffe vor feindlichen Plünderungen.',
       workerLabel: 'Lagermeister',
-      workerDesc: 'Jeder Lagermeister erhöht den plünderungssicheren Tresor-Anteil um +8 %.',
+      workerDesc: '',
     },
     barricade: {
       name: 'Barrikade',
@@ -158,7 +158,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Siedlungsschutz & Verteidigungswall',
       desc: 'Spitze Mammutstoßzähne, Basaltblöcke und brennende Pechgräben. Verleiht allen verteidigenden Truppen der Siedlung einen massiven Verteidigungs- und Bollwerk-Bonus.',
       workerLabel: 'Torwächter',
-      workerDesc: 'Jeder Torwächter verstärkt den Mauer-Verteidigungsbonus um +10 %.',
+      workerDesc: '',
     },
   },
   en: {
@@ -168,7 +168,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Tribal Heart & Heat Source',
       desc: 'The beating heart of the tribe. Burns wood for warmth & morale and determines the maximum level of all other buildings.',
       workerLabel: 'Firekeepers',
-      workerDesc: 'Each Firekeeper reduces the Signal Fire wood consumption by 12%.',
+      workerDesc: 'Each Firekeeper reduces the Signal Fire wood consumption by 10%.',
     },
     lumber: {
       name: 'Lumberjack Camp',
@@ -200,7 +200,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Population Capacity',
       desc: 'Longhuts roofed with mammoth hides. Each upgrade level provides room for new tribe members.',
       workerLabel: 'Residents',
-      workerDesc: 'Dwelling huts increase the population limit of the entire tribe.',
+      workerDesc: '',
     },
     slinger: {
       name: 'Slinger Camp',
@@ -208,7 +208,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Ranged Training (T1–T8)',
       desc: 'Trains nimble ranged fighters from Tier I to Tier VIII. Higher camp levels unlock stronger troop tiers and promotion of existing warriors.',
       workerLabel: 'Instructors',
-      workerDesc: 'Speeds up Slinger training by 15% per instructor.',
+      workerDesc: '',
     },
     clubman: {
       name: 'Clubman Arena',
@@ -216,7 +216,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Melee Training (T1–T8)',
       desc: 'Heavy melee fighters harden themselves here from Tier I to Tier VIII. Higher arena levels unlock new tiers and promotion of lower-tier warriors.',
       workerLabel: 'Drillmasters',
-      workerDesc: 'Speeds up Clubman training by 15% per drillmaster.',
+      workerDesc: '',
     },
     dinorider: {
       name: 'Dino Rider Enclosure',
@@ -224,7 +224,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Heavy Cavalry (T1–T8)',
       desc: 'Tames wild Raptors, Stegosaurs, and T-Rex beasts (Tier I–VIII). Enables training and promotion of Dino Riders.',
       workerLabel: 'Beastmasters',
-      workerDesc: 'Tames mount dinosaurs faster (+15% training speed per master).',
+      workerDesc: '',
     },
     stable: {
       name: 'The Stable',
@@ -240,7 +240,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Hero Altar & Summoning',
       desc: 'A rock dome adorned with glowing cave paintings. Summon primeval heroes at the Bone or Ember Altar and break their level caps.',
       workerLabel: 'Cave Wardens',
-      workerDesc: 'Guards the sacred relics of the tribal heroes.',
+      workerDesc: '',
     },
     workshop: {
       name: 'Workshop / Shaman Tent',
@@ -248,7 +248,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Primeval Research & Totems',
       desc: 'Amid smoking herbs and obsidian blades, new survival, crafting, and hunting technologies are researched.',
       workerLabel: 'Shaman Acolytes',
-      workerDesc: 'Reduces research duration of all primeval technologies by 15% per acolyte.',
+      workerDesc: 'Each acolyte speeds up all research by 8%.',
     },
     scout: {
       name: 'Scout Post',
@@ -256,7 +256,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Recon & Early Warning',
       desc: 'Lookout built high atop a basalt crag. Discovers resource deposits and warns of approaching threats.',
       workerLabel: 'Pathfinders',
-      workerDesc: 'Improves sight range and reduces risk on expeditions.',
+      workerDesc: 'Each Pathfinder speeds up expeditions by 6%.',
     },
     infirmary: {
       name: 'Infirmary Tent',
@@ -264,7 +264,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Wounded Healing & Recovery',
       desc: 'Herbalist shamans tend to heavily wounded warriors after battle. Higher levels increase bed capacity and healing speed.',
       workerLabel: 'Herbal Healers',
-      workerDesc: 'Each healer speeds up recovery of wounded troops by 18%.',
+      workerDesc: 'Each healer speeds up recovery of wounded troops by 15%.',
     },
     graveyard: {
       name: 'Ancestral Graveyard',
@@ -272,7 +272,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Ancestral Rest & Spirit Recall',
       desc: 'Sacred ancestral grove of basalt monoliths. When the Infirmary overflows, fallen warriors rest here—and part of them can be recalled through ancestral rituals.',
       workerLabel: 'Ancestor Keepers',
-      workerDesc: 'Each Ancestor Keeper increases the revival rate of fallen warriors by +5%.',
+      workerDesc: '',
     },
     marketplace: {
       name: 'Marketplace',
@@ -280,7 +280,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Barter Trade & Caravans',
       desc: 'Bustling trading post with fur tents. Wandering tribes barter surplus goods for urgently needed resources at favorable rates.',
       workerLabel: 'Traders',
-      workerDesc: 'Each trader improves the barter exchange rate by +6%.',
+      workerDesc: '',
     },
     warehouse: {
       name: 'Warehouse',
@@ -288,7 +288,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Stock Protection & Plunder Vault',
       desc: 'Storage vaults carved deep into basalt rock. Increases max storage capacity and shields a large share of your resources from enemy raids.',
       workerLabel: 'Quartermasters',
-      workerDesc: 'Each quartermaster increases the plunder-proof vault share by +8%.',
+      workerDesc: '',
     },
     barricade: {
       name: 'Barricade',
@@ -296,7 +296,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Settlement Defense & Rampart',
       desc: 'Sharpened mammoth tusks, basalt blocks, and burning pitch trenches. Grants all defending settlement troops a massive defense and bulwark bonus.',
       workerLabel: 'Gate Wardens',
-      workerDesc: 'Each Gate Warden boosts the wall defense bonus by +10%.',
+      workerDesc: '',
     },
   },
   tr: {
@@ -306,7 +306,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Kabile Merkezi ve Isı Kaynağı',
       desc: 'Kabilenin atan kalbi. Isı ve moral için odun yakar ve diğer tüm binaların maksimum seviyesini belirler.',
       workerLabel: 'Ateş Muhafızları',
-      workerDesc: 'Her Ateş Muhafızı, İşaret Ateşinin odun tüketimini %12 azaltır.',
+      workerDesc: 'Her Ateş Muhafızı, İşaret Ateşinin odun tüketimini %10 azaltır.',
     },
     lumber: {
       name: 'Oduncu Kampı',
@@ -338,7 +338,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Nüfus Kapasitesi',
       desc: 'Mamut postlarıyla kaplı uzun kulübeler. Her yükseltme seviyesi yeni kabile üyeleri için yer sağlar.',
       workerLabel: 'Sakinler',
-      workerDesc: 'Yaşam kulübeleri tüm kabilenin nüfus sınırını artırır.',
+      workerDesc: '',
     },
     slinger: {
       name: 'Sapancı Kampı',
@@ -346,7 +346,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Menzilli Eğitim (T1–T8)',
       desc: 'Seviye I’den Seviye VIII’e kadar çevik menzilli savaşçılar eğitir. Yüksek kamp seviyeleri daha güçlü rütbelerin ve terfilerin kilidini açar.',
       workerLabel: 'Eğitmenler',
-      workerDesc: 'Eğitmen başına Sapancı eğitimini %15 hızlandırır.',
+      workerDesc: '',
     },
     clubman: {
       name: 'Topuzcu Arenası',
@@ -354,7 +354,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Yakın Dövüş Eğitimi (T1–T8)',
       desc: 'Ağır yakın dövüşçüler Seviye I’den VIII’e kadar burada çelikleşir. Yüksek arena seviyeleri yeni rütbeleri ve terfileri açar.',
       workerLabel: 'Talim Ustaları',
-      workerDesc: 'Talim ustası başına Topuzcu eğitimini %15 hızlandırır.',
+      workerDesc: '',
     },
     dinorider: {
       name: 'Dino Binicisi Ağılı',
@@ -362,7 +362,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Ağır Süvari (T1–T8)',
       desc: 'Vahşi Raptorları, Stegosaur’ları ve T-Rex canavarlarını (Seviye I–VIII) evcilleştirir. Dino Binicisi eğitimini ve terfisini sağlar.',
       workerLabel: 'Canavar Ustaları',
-      workerDesc: 'Binek dinozorları daha hızlı evcilleştirir (usta başına +%15 eğitim hızı).',
+      workerDesc: '',
     },
     stable: {
       name: 'Ahır',
@@ -378,7 +378,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Kahraman Sunağı ve Çağırma',
       desc: 'Parlayan mağara resimleriyle süslü kaya kubbe. Kemik veya Kor Sunağında tarih öncesi kahramanları çağırın ve seviye sınırlarını aşın.',
       workerLabel: 'Mağara Muhafızları',
-      workerDesc: 'Kabile kahramanlarının kutsal emanetlerini korur.',
+      workerDesc: '',
     },
     workshop: {
       name: 'Atölye / Şaman Çadırı',
@@ -386,7 +386,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Tarih Öncesi Araştırma ve Totemler',
       desc: 'Tüten otlar ve obsidyen bıçaklar arasında yeni hayatta kalma, zanaat ve av teknikleri araştırılır.',
       workerLabel: 'Şaman Çırakları',
-      workerDesc: 'Çırak başına tüm araştırmaların süresini %15 kısaltır.',
+      workerDesc: 'Her çırak tüm araştırmaları %8 hızlandırır.',
     },
     scout: {
       name: 'Gözcü Noktası',
@@ -394,7 +394,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Keşif ve Erken Uyarı',
       desc: 'Bir bazalt kayasının tepesine kurulmuş gözetleme kulesi. Kaynak yataklarını keşfeder ve yaklaşan tehlikelere karşı uyarır.',
       workerLabel: 'İz Sürücüler',
-      workerDesc: 'Görüş mesafesini artırır ve seferlerdeki riski azaltır.',
+      workerDesc: 'Her iz sürücü seferleri %6 hızlandırır.',
     },
     infirmary: {
       name: 'Revir Çadırı',
@@ -402,7 +402,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Yaralı İyileştirme ve Kurtarma',
       desc: 'Şifacı şamanlar savaştan sonra ağır yaralanan savaşçıları burada tedavi eder. Yüksek seviyeler yatak kapasitesini ve iyileşme hızını artırır.',
       workerLabel: 'Ot Şifacıları',
-      workerDesc: 'Her şifacı yaralı birliklerin iyileşmesini %18 hızlandırır.',
+      workerDesc: 'Her şifacı yaralı birliklerin iyileşmesini %15 hızlandırır.',
     },
     graveyard: {
       name: 'Mezarlık',
@@ -410,7 +410,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Atalar İstirahati ve Ruh Çağırma',
       desc: 'Bazalt monolitlerden oluşan kutsal atalar korusu. Revir dolduğunda düşen savaşçılar burada dinlenir ve bir kısmı atalar ritüeliyle geri çağrılabilir.',
       workerLabel: 'Ata Bekçileri',
-      workerDesc: 'Her Ata Bekçisi düşen savaşçıların geri çağrılma oranını +%5 artırır.',
+      workerDesc: '',
     },
     marketplace: {
       name: 'Pazar Yeri',
@@ -418,7 +418,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Takas Ticareti ve Kervanlar',
       desc: 'Kürk çadırlı hareketli takas alanı. Göçebe kabileler fazla malları acil ihtiyaç duyulan kaynaklarla daha iyi oranlarda takas eder.',
       workerLabel: 'Tüccarlar',
-      workerDesc: 'Her tüccar kabile pazarındaki takas oranını +%6 iyileştirir.',
+      workerDesc: '',
     },
     warehouse: {
       name: 'Ambar',
@@ -426,7 +426,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Stok Koruması ve Yağma Kasası',
       desc: 'Bazalt kayaya oyulmuş erzak odaları. Maksimum depolama kapasitesini artırır ve kaynaklarınızın büyük kısmını düşman yağmasından korur.',
       workerLabel: 'Ambar Ustaları',
-      workerDesc: 'Her ambar ustası yağmaya karşı korumalı kasa payını +%8 artırır.',
+      workerDesc: '',
     },
     barricade: {
       name: 'Barikat',
@@ -434,7 +434,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Yerleşim Koruması ve Savunma Suru',
       desc: 'Sivri mamut dişleri, bazalt bloklar ve yanan zift hendekleri. Yerleşimi savunan tüm birliklere devasa savunma ve siper bonusu verir.',
       workerLabel: 'Kapı Muhafızları',
-      workerDesc: 'Her Kapı Muhafızı sur savunma bonusunu +%10 güçlendirir.',
+      workerDesc: '',
     },
   },
   fr: {
@@ -444,7 +444,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Cœur du Clan & Source de Chaleur',
       desc: 'Le cœur battant de la tribu. Brûle du bois pour la chaleur et le moral, et détermine le niveau maximum de tous les autres bâtiments.',
       workerLabel: 'Gardiens du Feu',
-      workerDesc: 'Chaque Gardien du Feu réduit la consommation de bois du Feu de Signal de 12 %.',
+      workerDesc: 'Chaque Gardien du Feu réduit la consommation de bois du Feu de Signal de 10 %.',
     },
     lumber: {
       name: 'Camp de Bûcherons',
@@ -476,7 +476,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Capacité de Population',
       desc: 'Longues huttes couvertes de peaux de mammouth. Chaque niveau offre de la place pour de nouveaux membres du clan.',
       workerLabel: 'Habitants',
-      workerDesc: 'Les huttes augmentent la limite de population de toute la tribu.',
+      workerDesc: '',
     },
     slinger: {
       name: 'Camp de Frondeurs',
@@ -484,7 +484,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Entraînement à Distance (T1–T8)',
       desc: 'Forme des tireurs agiles du Rang I au Rang VIII. Les niveaux supérieurs débloquent des troupes plus fortes et la promotion des guerriers.',
       workerLabel: 'Instructeurs',
-      workerDesc: 'Accélère l’entraînement des Frondeurs de 15 % par instructeur.',
+      workerDesc: '',
     },
     clubman: {
       name: 'Arène de Massues',
@@ -492,7 +492,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Entraînement de Mêlée (T1–T8)',
       desc: 'Ici s’endurcissent les combattants de mêlée du Rang I au Rang VIII. Les niveaux supérieurs débloquent de nouveaux rangs et promotions.',
       workerLabel: 'Maîtres d’Armes',
-      workerDesc: 'Accélère l’entraînement des Porteurs de massue de 15 % par maître.',
+      workerDesc: '',
     },
     dinorider: {
       name: 'Enclos de Chevaucheurs',
@@ -500,7 +500,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Cavalerie Lourde (T1–T8)',
       desc: 'Dompte Raptors, Stégosaures et T-Rex sauvages (Rang I–VIII). Permet l’entraînement et la promotion des Chevaucheurs de dino.',
       workerLabel: 'Maîtres des Bêtes',
-      workerDesc: 'Dompte les dinosaures plus vite (+15 % de vitesse d’entraînement par maître).',
+      workerDesc: '',
     },
     stable: {
       name: 'L’Étable',
@@ -516,7 +516,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Autel des Héros & Invocation',
       desc: 'Dôme rocheux orné de peintures rupestres lumineuses. Invoquez des héros préhistoriques à l’Autel d’Os ou de Braise.',
       workerLabel: 'Gardiens de la Grotte',
-      workerDesc: 'Veille sur les reliques sacrées des héros du clan.',
+      workerDesc: '',
     },
     workshop: {
       name: 'Atelier / Tente du Chaman',
@@ -524,7 +524,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Recherche Préhistorique & Totems',
       desc: 'Entre herbes fumantes et lames d’obsidienne, de nouvelles techniques de survie, d’artisanat et de chasse sont étudiées.',
       workerLabel: 'Disciples Chamans',
-      workerDesc: 'Réduit la durée de recherche de toutes les technologies de 15 % par disciple.',
+      workerDesc: 'Chaque disciple accélère toutes les recherches de 8 %.',
     },
     scout: {
       name: 'Poste d’Éclaireurs',
@@ -532,7 +532,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Reconnaissance & Alerte',
       desc: 'Vigie dressée sur un piton de basalte. Découvre des gisements et avertit des menaces approchantes.',
       workerLabel: 'Pisteurs',
-      workerDesc: 'Améliore la portée de vue et réduit les risques en expédition.',
+      workerDesc: 'Chaque pisteur accélère les expéditions de 6 %.',
     },
     infirmary: {
       name: 'Tente d’Infirmerie',
@@ -540,7 +540,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Soin des Blessés & Sauvetage',
       desc: 'Les chamans herboristes soignent ici les guerriers gravement blessés. Les niveaux supérieurs augmentent les lits et la vitesse de soin.',
       workerLabel: 'Guérisseurs',
-      workerDesc: 'Chaque guérisseur accélère la guérison des troupes blessées de 18 %.',
+      workerDesc: 'Chaque guérisseur accélère la guérison des troupes blessées de 15 %.',
     },
     graveyard: {
       name: 'Cimetière Ancestral',
@@ -548,7 +548,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Repos des Ancêtres & Rappel',
       desc: 'Bosquet sacré de monolithes de basalte. Quand l’infirmerie déborde, les guerriers tombés reposent ici et peuvent être rappelés par rituel.',
       workerLabel: 'Gardiens des Ancêtres',
-      workerDesc: 'Chaque gardien augmente le taux de rappel des guerriers tombés de +5 %.',
+      workerDesc: '',
     },
     marketplace: {
       name: 'Place du Marché',
@@ -556,7 +556,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Troc & Caravanes',
       desc: 'Place d’échange animée aux tentes de fourrure. Les tribus nomades échangent leurs surplus contre des ressources essentielles.',
       workerLabel: 'Marchands',
-      workerDesc: 'Chaque marchand améliore le taux de troc du marché de +6 %.',
+      workerDesc: '',
     },
     warehouse: {
       name: 'Entrepôt',
@@ -564,7 +564,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Protection des Réserves',
       desc: 'Chambres fortes creusées dans le basalte. Augmente la capacité de stockage maximale et protège vos ressources des pillages.',
       workerLabel: 'Intendants',
-      workerDesc: 'Chaque intendant augmente la part protégée contre le pillage de +8 %.',
+      workerDesc: '',
     },
     barricade: {
       name: 'Barricade',
@@ -572,7 +572,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Défense du Village & Rempart',
       desc: 'Défenses de mammouth acérées, blocs de basalte et fossés de poix ardente. Confère un puissant bonus défensif à la garnison.',
       workerLabel: 'Gardiens des Portes',
-      workerDesc: 'Chaque gardien renforce le bonus défensif du mur de +10 %.',
+      workerDesc: '',
     },
   },
   pl: {
@@ -582,7 +582,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Serce Plemienia i Źródło Ciepła',
       desc: 'Bijące serce plemienia. Spala drewno dla ciepła i morale oraz wyznacza maksymalny poziom wszystkich innych budynków.',
       workerLabel: 'Strażnicy Ognia',
-      workerDesc: 'Każdy Strażnik Ognia zmniejsza zużycie drewna przez Ognisko o 12%.',
+      workerDesc: 'Każdy Strażnik Ognia zmniejsza zużycie drewna przez Ognisko o 10%.',
     },
     lumber: {
       name: 'Obóz Drwali',
@@ -614,7 +614,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Limit Populacji',
       desc: 'Długie chaty kryte skórami mamutów. Każdy poziom rozbudowy daje miejsce dla nowych członków plemienia.',
       workerLabel: 'Mieszkańcy',
-      workerDesc: 'Chaty mieszkalne zwiększają limit populacji całego plemienia.',
+      workerDesc: '',
     },
     slinger: {
       name: 'Obóz Procarzy',
@@ -622,7 +622,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Szkolenie Dystansowe (T1–T8)',
       desc: 'Szkoli zwinnych strzelców od Rangi I do VIII. Wyższe poziomy odblokowują silniejsze jednostki i awansowanie wojowników.',
       workerLabel: 'Instruktorzy',
-      workerDesc: 'Przyspiesza szkolenie Procarzy o 15% na instruktora.',
+      workerDesc: '',
     },
     clubman: {
       name: 'Arena Maczugarzy',
@@ -630,7 +630,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Szkolenie w Zwarciu (T1–T8)',
       desc: 'Tutaj hartują się ciężcy wojownicy od Rangi I do VIII. Wyższe poziomy areny odblokowują nowe rangi i awanse.',
       workerLabel: 'Mistrzowie Musztry',
-      workerDesc: 'Przyspiesza trening Maczugarzy o 15% na mistrza.',
+      workerDesc: '',
     },
     dinorider: {
       name: 'Zagroda Jeźdźców Dino',
@@ -638,7 +638,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Ciężka Kawaleria (T1–T8)',
       desc: 'Poskramia dzikie Raptory, Stegozaury i T-Rexy (Ranga I–VIII). Umożliwia szkolenie i awansowanie Jeźdźców Dinozaurów.',
       workerLabel: 'Poskramiacze Bestii',
-      workerDesc: 'Szybciej oswaja wierzchowce (+15% szybkości szkolenia na mistrza).',
+      workerDesc: '',
     },
     stable: {
       name: 'Stajnia',
@@ -654,7 +654,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Ołtarz Bohaterów i Przywołanie',
       desc: 'Skalna kopuła ozdobiona malowidłami. Przywołuj prehistorycznych bohaterów przy Ołtarzu Kości lub Żaru.',
       workerLabel: 'Strażnicy Jaskini',
-      workerDesc: 'Strzeże świętych relikwii bohaterów plemienia.',
+      workerDesc: '',
     },
     workshop: {
       name: 'Warsztat / Namiot Szamana',
@@ -662,7 +662,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Badania i Totemy',
       desc: 'Wśród dymiących ziół i obsydianowych ostrzy badane są nowe techniki przetrwania, rzemiosła i łowów.',
       workerLabel: 'Uczniowie Szamana',
-      workerDesc: 'Skraca czas badań wszystkich technologii o 15% na ucznia.',
+      workerDesc: 'Każdy uczeń przyspiesza wszystkie badania o 8%.',
     },
     scout: {
       name: 'Posterunek Zwiadowców',
@@ -670,7 +670,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Zwiad i Wczesne Ostrzeganie',
       desc: 'Strażnica wzniesiona wysoko na bazaltowej skale. Odkrywa złoża surowców i ostrzega przed zagrożeniami.',
       workerLabel: 'Tropiciele',
-      workerDesc: 'Zwiększa zasięg wzroku i zmniejsza ryzyko podczas wypraw.',
+      workerDesc: 'Każdy tropiciel przyspiesza wyprawy o 6%.',
     },
     infirmary: {
       name: 'Namiot Medyczny',
@@ -678,7 +678,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Leczenie Rannych i Ratunek',
       desc: 'Szamani zielarze opatrują tu ciężko rannych wojowników po bitwie. Wyższe poziomy zwiększają pojemność łóżek i tempo leczenia.',
       workerLabel: 'Zielarze',
-      workerDesc: 'Każdy zielarz przyspiesza powrót rannych do zdrowia o 18%.',
+      workerDesc: 'Każdy zielarz przyspiesza powrót rannych do zdrowia o 15%.',
     },
     graveyard: {
       name: 'Cmentarz Przodków',
@@ -686,7 +686,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Spoczynek Przodków i Przywołanie',
       desc: 'Święty gaj bazaltowych monolitów. Gdy lazaret jest pełny, polegli wojownicy spoczywają tutaj i mogą zostać przywołani rytuałem.',
       workerLabel: 'Strażnicy Przodków',
-      workerDesc: 'Każdy strażnik zwiększa szansę przywołania poległych o +5%.',
+      workerDesc: '',
     },
     marketplace: {
       name: 'Targowisko',
@@ -694,7 +694,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Handel Wymienny i Karawany',
       desc: 'Tętniący życiem plac handlowy. Wędrowne plemiona wymieniają tu nadwyżki na pilnie potrzebne surowce po lepszych kursach.',
       workerLabel: 'Kupcy',
-      workerDesc: 'Każdy kupiec poprawia kurs wymiany na targu o +6%.',
+      workerDesc: '',
     },
     warehouse: {
       name: 'Magazyn',
@@ -702,7 +702,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Ochrona Zapasów i Skarbiec',
       desc: 'Komory wykute w bazaltowej skale. Zwiększa maksymalną pojemność i chroni dużą część surowców przed grabieżą.',
       workerLabel: 'Magazynierzy',
-      workerDesc: 'Każdy magazynier zwiększa udział skarbca odpornego na grabież o +8%.',
+      workerDesc: '',
     },
     barricade: {
       name: 'Barykada',
@@ -710,7 +710,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Obrona Osady i Wał Obronny',
       desc: 'Zaostrzone ciosy mamutów, bloki bazaltu i płonące rowy ze smołą. Daje wszystkim obrońcom osady potężną premię do obrony.',
       workerLabel: 'Strażnicy Bramy',
-      workerDesc: 'Każdy Strażnik Bramy wzmacnia bonus obronny muru o +10%.',
+      workerDesc: '',
     },
   },
   nl: {
@@ -720,7 +720,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Stamcentrum & Warmtebron',
       desc: 'Het kloppende hart van de stam. Verbrandt hout voor warmte & moraal en bepaalt het maximale niveau van alle andere gebouwen.',
       workerLabel: 'Vuurhoeders',
-      workerDesc: 'Elke Vuurhoeder verlaagt het houtverbruik van het Signaalvuur met 12%.',
+      workerDesc: 'Elke Vuurhoeder verlaagt het houtverbruik van het Signaalvuur met 10%.',
     },
     lumber: {
       name: 'Houthakkerskamp',
@@ -752,7 +752,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Bevolkingscapaciteit',
       desc: 'Met mammoetvachten bedekte langhutten. Elk uitbreidingsniveau biedt ruimte aan nieuwe stamleden.',
       workerLabel: 'Bewoners',
-      workerDesc: 'Woonhutten verhogen de bevolkingslimiet van de gehele stam.',
+      workerDesc: '',
     },
     slinger: {
       name: 'Steenslingeraarskamp',
@@ -760,7 +760,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Afstandstraining (T1–T8)',
       desc: 'Traint behendige afstandsstrijders van Rang I tot VIII. Hogere kampniveaus ontgrendelen sterkere rangen en promotie van krijgers.',
       workerLabel: 'Instructeurs',
-      workerDesc: 'Versnelt de training van Steenslingeraars met 15% per instructeur.',
+      workerDesc: '',
     },
     clubman: {
       name: 'Knuppelvechters-Arena',
@@ -768,7 +768,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Nabijgevechtstraining (T1–T8)',
       desc: 'Hier harden zware nabijgevechtsstrijders zich van Rang I tot VIII. Hogere arenaniveaus ontgrendelen nieuwe rangen en promoties.',
       workerLabel: 'Drilmeesters',
-      workerDesc: 'Versnelt de training van Knuppelvechters met 15% per drilmeester.',
+      workerDesc: '',
     },
     dinorider: {
       name: 'Dinoruiter-Verblijf',
@@ -776,7 +776,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Zware Cavalerie (T1–T8)',
       desc: 'Temt wilde Raptors, Stegosauriërs en T-Rex-beesten (Rang I–VIII). Maakt training en promotie van Dinoruiters mogelijk.',
       workerLabel: 'Beestenmeesters',
-      workerDesc: 'Temt rijsauriërs sneller (+15% trainingssnelheid per meester).',
+      workerDesc: '',
     },
     stable: {
       name: 'De Stal',
@@ -792,7 +792,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Heldenaltaar & Oproeping',
       desc: 'Met gloeiende grotschilderingen versierde rotskoepel. Roep hier oerhelden op bij het Botten- of Gloedaltaar.',
       workerLabel: 'Grotwachters',
-      workerDesc: 'Bewaakt de heilige relieken van de stamhelden.',
+      workerDesc: '',
     },
     workshop: {
       name: 'Werkplaats / Sjamanentent',
@@ -800,7 +800,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Oeronderzoek & Totems',
       desc: 'Tussen rokende kruiden en obsidiaanklingen worden nieuwe overlevings-, ambachts- en jachttechnieken onderzocht.',
       workerLabel: 'Sjamanenleerlingen',
-      workerDesc: 'Verkort de onderzoeksduur van alle oertechnologieën met 15% per leerling.',
+      workerDesc: 'Elke leerling versnelt al het onderzoek met 8%.',
     },
     scout: {
       name: 'Verkennerspost',
@@ -808,7 +808,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Verkenning & Waarschuwing',
       desc: 'Hoog op een basaltrots gebouwde uitkijkpost. Ontdekt grondstofaders en waarschuwt voor naderend gevaar.',
       workerLabel: 'Spoorzoekers',
-      workerDesc: 'Verbetert het zichtbereik en verlaagt het risico op expedities.',
+      workerDesc: 'Elke spoorzoeker versnelt expedities met 6%.',
     },
     infirmary: {
       name: 'Ziekentent',
@@ -816,7 +816,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Wondgenezing & Redding',
       desc: 'Kruidkundige sjamanen verzorgen hier zwaargewonde krijgers na veldslagen. Hogere niveaus verhogen bedcapaciteit en genezingssnelheid.',
       workerLabel: 'Kruidengenezers',
-      workerDesc: 'Elke genezer versnelt het herstel van gewonde troepen met 18%.',
+      workerDesc: 'Elke genezer versnelt het herstel van gewonde troepen met 15%.',
     },
     graveyard: {
       name: 'Kerkhof',
@@ -824,7 +824,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Voorouderlijke Rustplaats & Terugroep',
       desc: 'Heilig voorouderlijk bos van basaltmonolieten. Als de ziekenboeg overloopt, rusten gevallen krijgers hier en kunnen deels worden teruggeroepen.',
       workerLabel: 'Voorouderhoeders',
-      workerDesc: 'Elke Voorouderhoeder verhoogt het terugroeppercentage van gevallen krijgers met +5%.',
+      workerDesc: '',
     },
     marketplace: {
       name: 'Marktplaats',
@@ -832,7 +832,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Ruilhandel & Karavanen',
       desc: 'Levendige ruilplaats met bonttenten. Rondtrekkende stammen ruilen hier overschotten tegen dringend benodigde grondstoffen.',
       workerLabel: 'Handelaren',
-      workerDesc: 'Elke handelaar verbetert de ruilkoers op de stammarkt met +6%.',
+      workerDesc: '',
     },
     warehouse: {
       name: 'Pakhuis',
@@ -840,7 +840,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Voorraadbescherming & Kluis',
       desc: 'In het basalt uitgehouwen voorraadkamers. Verhoogt de maximale opslagcapaciteit en beschermt grondstoffen tegen plundering.',
       workerLabel: 'Magazijnmeesters',
-      workerDesc: 'Elke magazijnmeester verhoogt het plunderingvrije kluisaandeel met +8%.',
+      workerDesc: '',
     },
     barricade: {
       name: 'Barricade',
@@ -848,7 +848,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: 'Nederzettingsbescherming & Wal',
       desc: 'Scherpe mammoetslagtanden, basaltblokken en brandende pekgrachten. Geeft alle verdedigende troepen een enorme verdedigingsbonus.',
       workerLabel: 'Poortwachters',
-      workerDesc: 'Elke Poortwachter versterkt de muurverdedigingsbonus met +10%.',
+      workerDesc: '',
     },
   },
   ko: {
@@ -858,7 +858,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '부족 중심지 & 열원',
       desc: '부족의 고동치는 심장입니다. 온기와 사기를 위해 목재를 태우며 다른 모든 건물의 최대 레벨을 결정합니다.',
       workerLabel: '불꽃지기',
-      workerDesc: '불꽃지기 1명당 봉화대의 목재 소모량이 12% 감소합니다.',
+      workerDesc: '불꽃지기 1명당 봉화대의 목재 소모량이 10% 감소합니다.',
     },
     lumber: {
       name: '벌목장',
@@ -890,7 +890,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '인구 수용량',
       desc: '매머드 가죽으로 지붕을 덮은 긴 오두막입니다. 업그레이드할 때마다 새로운 부족원을 수용할 공간이 늘어납니다.',
       workerLabel: '거주민',
-      workerDesc: '주거 오두막은 부족 전체의 인구 한도를 늘려줍니다.',
+      workerDesc: '',
     },
     slinger: {
       name: '투석병 훈련소',
@@ -898,7 +898,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '원거리 훈련 (T1–T8)',
       desc: '1티어부터 8티어까지 민첩한 원거리 전사를 양성합니다. 레벨이 오르면 상위 티어와 병종 승급이 해금됩니다.',
       workerLabel: '교관',
-      workerDesc: '교관 1명당 투석병 훈련 속도가 15% 빨라집니다.',
+      workerDesc: '',
     },
     clubman: {
       name: '곤봉병 투기장',
@@ -906,7 +906,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '근접 훈련 (T1–T8)',
       desc: '1티어부터 8티어까지 강력한 근접 전사를 단련합니다. 레벨이 오르면 상위 티어와 승급이 해금됩니다.',
       workerLabel: '훈련교관',
-      workerDesc: '훈련교관 1명당 곤봉병 훈련 속도가 15% 빨라집니다.',
+      workerDesc: '',
     },
     dinorider: {
       name: '공룡 기수 우리',
@@ -914,7 +914,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '중기병 (T1–T8)',
       desc: '야생 랩터, 스테고사우루스, 티라노사우루스(1~8티어)를 길들입니다. 공룡 기수 훈련 및 승급이 가능합니다.',
       workerLabel: '조련사',
-      workerDesc: '탑승 공룡을 더 빠르게 길들입니다 (조련사당 훈련 속도 +15%).',
+      workerDesc: '',
     },
     stable: {
       name: '우리',
@@ -930,7 +930,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '영웅 제단 & 소환',
       desc: '빛나는 동굴 벽화로 장식된 바위 돔입니다. 뼈 또는 잉걸불 제단에서 원시 영웅을 소환하고 레벨 한계를 돌파하세요.',
       workerLabel: '동굴 수호자',
-      workerDesc: '부족 영웅들의 신성한 유물을 수호합니다.',
+      workerDesc: '',
     },
     workshop: {
       name: '작업장 / 주술사 천막',
@@ -938,7 +938,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '원시 연구 & 토템',
       desc: '연기 나는 약초와 흑요석 칼날 사이에서 새로운 생존, 제작, 사냥 기술을 연구합니다.',
       workerLabel: '주술사 수련생',
-      workerDesc: '수련생 1명당 모든 원시 기술의 연구 시간이 15% 단축됩니다.',
+      workerDesc: '수련생 1명당 모든 연구 속도가 8% 빨라집니다.',
     },
     scout: {
       name: '정찰 초소',
@@ -946,7 +946,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '정찰 & 조기 경보',
       desc: '현무암 바위 꼭대기에 세운 망루입니다. 자원 매장지를 발견하고 다가오는 위협을 경고합니다.',
       workerLabel: '추적자',
-      workerDesc: '시야 범위를 넓히고 탐험 시 위험도를 낮춥니다.',
+      workerDesc: '추적자 1명당 원정 속도가 6% 빨라집니다.',
     },
     infirmary: {
       name: '치료 천막',
@@ -954,7 +954,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '부상병 치료 & 구호',
       desc: '약초 주술사들이 전투 후 중상을 입은 전사를 치료합니다. 레벨이 오르면 병상 수용량과 치료 속도가 증가합니다.',
       workerLabel: '약초 치유사',
-      workerDesc: '치유사 1명당 부상병 회복 속도가 18% 빨라집니다.',
+      workerDesc: '치유사 1명당 부상병 회복 속도가 15% 빨라집니다.',
     },
     graveyard: {
       name: '선조의 묘지',
@@ -962,7 +962,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '선조의 안식처 & 영혼 소환',
       desc: '현무암 거석으로 이루어진 신성한 숲입니다. 치료 천막이 가득 차면 전사자가 이곳에 잠들며, 선조 의식으로 일부를 되살릴 수 있습니다.',
       workerLabel: '선조 수호자',
-      workerDesc: '선조 수호자 1명당 전사자 소생 비율이 +5% 증가합니다.',
+      workerDesc: '',
     },
     marketplace: {
       name: '시장',
@@ -970,7 +970,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '물물교환 & 상단',
       desc: '모피 천막이 늘어선 활기찬 교역소입니다. 유목 부족들과 잉여 자원을 필요한 자원으로 유리한 비율에 교환합니다.',
       workerLabel: '상인',
-      workerDesc: '상인 1명당 시장 교환 효율이 +6% 향상됩니다.',
+      workerDesc: '',
     },
     warehouse: {
       name: '창고',
@@ -978,7 +978,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '비축물 보호 & 약탈 방지 금고',
       desc: '현무암 암반을 파서 만든 저장고입니다. 최대 저장 용량을 늘리고 적의 약탈로부터 자원의 상당 부분을 보호합니다.',
       workerLabel: '창고지기',
-      workerDesc: '창고지기 1명당 약탈 보호 금고 비율이 +8% 증가합니다.',
+      workerDesc: '',
     },
     barricade: {
       name: '바리케이드',
@@ -986,7 +986,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '정착지 방어 & 성벽',
       desc: '날카로운 매머드 상아, 현무암 블록, 불타는 역청 해자로 구성됩니다. 정착지를 방어하는 모든 부대에 강력한 방어 보너스를 부여합니다.',
       workerLabel: '성문 수비대',
-      workerDesc: '성문 수비대 1명당 성벽 방어 보너스가 +10% 강화됩니다.',
+      workerDesc: '',
     },
   },
   zh: {
@@ -996,7 +996,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '部落中心与热源',
       desc: '部落跳动的心脏。燃烧木材提供温暖与士气，并决定所有其他建筑的最高等级上限。',
       workerLabel: '守火人',
-      workerDesc: '每位守火人可使烽火台的木材消耗降低 12%。',
+      workerDesc: '每位守火人可使烽火台的木材消耗降低 10%。',
     },
     lumber: {
       name: '伐木营地',
@@ -1028,7 +1028,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '人口容量',
       desc: '覆盖着猛犸兽皮的长屋。每次升级都能为新族人提供更多居住空间。',
       workerLabel: '居民',
-      workerDesc: '居住长屋可提升整个部落的人口上限。',
+      workerDesc: '',
     },
     slinger: {
       name: '投石兵营地',
@@ -1036,7 +1036,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '远程训练 (T1–T8)',
       desc: '训练一阶至八阶敏捷远程战士。更高等级可解锁强力兵种阶位并晋升现有战士。',
       workerLabel: '教官',
-      workerDesc: '每位教官可使投石兵训练速度提升 15%。',
+      workerDesc: '',
     },
     clubman: {
       name: '巨棍兵竞技场',
@@ -1044,7 +1044,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '近战训练 (T1–T8)',
       desc: '一阶至八阶重型近战战士在此锤炼。更高竞技场等级可解锁新阶位与低阶战士晋升。',
       workerLabel: '训导官',
-      workerDesc: '每位训导官可使巨棍兵训练速度提升 15%。',
+      workerDesc: '',
     },
     dinorider: {
       name: '恐龙骑兵兽栏',
@@ -1052,7 +1052,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '重装骑兵 (T1–T8)',
       desc: '驯服野生迅猛龙、剑龙与霸王龙巨兽（一阶至八阶）。可训练并晋升恐龙骑兵。',
       workerLabel: '驯兽师',
-      workerDesc: '更快驯服坐骑恐龙（每位驯兽师使训练速度 +15%）。',
+      workerDesc: '',
     },
     stable: {
       name: '兽栏',
@@ -1068,7 +1068,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '英雄祭坛与召唤',
       desc: '饰有发光岩画的石窟穹顶。在骸骨或余烬祭坛召唤远古英雄，并突破他们的等级上限。',
       workerLabel: '洞窟守卫',
-      workerDesc: '守护部落英雄的神圣遗物。',
+      workerDesc: '',
     },
     workshop: {
       name: '工坊 / 萨满帐篷',
@@ -1076,7 +1076,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '远古研究与图腾',
       desc: '在缭绕草药与黑曜石刀刃之间，钻研全新的生存、工艺与狩猎技术。',
       workerLabel: '萨满学徒',
-      workerDesc: '每位学徒可使所有远古科技的研究时间缩短 15%。',
+      workerDesc: '每位学徒可使所有研究速度提升 8%。',
     },
     scout: {
       name: '斥候哨站',
@@ -1084,7 +1084,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '侦察与预警',
       desc: '建在玄武岩高崖上的瞭望哨。发现资源矿脉并预警逼近的威胁。',
       workerLabel: '寻踪者',
-      workerDesc: '扩大视野范围并降低远征风险。',
+      workerDesc: '每位寻踪者可使远征速度提升 6%。',
     },
     infirmary: {
       name: '医疗帐篷',
@@ -1092,7 +1092,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '伤兵治疗与救护',
       desc: '草药萨满在此救治战后重伤的战士。更高等级可提升床位容量与治疗速度。',
       workerLabel: '草药医者',
-      workerDesc: '每位医者可使伤兵恢复速度提升 18%。',
+      workerDesc: '每位医者可使伤兵恢复速度提升 15%。',
     },
     graveyard: {
       name: '先祖墓地',
@@ -1100,7 +1100,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '先祖安息与英灵召回',
       desc: '由玄武岩巨石组成的神圣林地。当医疗帐篷满员时，阵亡战士在此安息，可通过先祖仪式召回部分战士。',
       workerLabel: '守墓人',
-      workerDesc: '每位守墓人可使阵亡战士的召回比例提升 +5%。',
+      workerDesc: '',
     },
     marketplace: {
       name: '集市',
@@ -1108,7 +1108,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '易货贸易与商队',
       desc: '兽皮帐篷林立的繁华交易场。游牧部落在此以更优惠的汇率用富余物资换取急需资源。',
       workerLabel: '商人',
-      workerDesc: '每位商人可使部落集市的易货汇率提升 +6%。',
+      workerDesc: '',
     },
     warehouse: {
       name: '仓库',
@@ -1116,7 +1116,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '物资保护与防掠夺金库',
       desc: '开凿于玄武岩山体中的储藏室。提高最大存储容量，并保护大量资源免遭敌方掠夺。',
       workerLabel: '库管官',
-      workerDesc: '每位库管官可使防掠夺安全金库比例提升 +8%。',
+      workerDesc: '',
     },
     barricade: {
       name: '寨墙防线',
@@ -1124,7 +1124,7 @@ export const BUILDINGS_I18N: LangMap<Record<string, BuildingLocalizedEntry>> = {
       role: '部落防御与壁垒',
       desc: '尖锐猛犸象牙、玄武岩巨块与燃烧沥青壕沟。为所有驻防部落的部队提供巨额防御与壁垒加成。',
       workerLabel: '守门卫士',
-      workerDesc: '每位守门卫士可使城墙防御加成强化 +10%。',
+      workerDesc: '',
     },
   },
 };

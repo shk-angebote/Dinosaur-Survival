@@ -1,7 +1,6 @@
 /**
  * Gebäude im Wiki: kurze Erklärung und die Werte je Stufe. Die Zahlen kommen alle aus den Spielregeln,
- * nur die Erklärungen stehen hier. Die Anzeigetexte aus dem Spiel werden bewusst nicht übernommen,
- * weil dort einige Prozentwerte nicht zur Rechnung passen.
+ * nur die Erklärungen stehen hier. tests/workerTexts.test.ts prüft die Prozentwerte der Arbeiter.
  */
 import { BUILDING_RULES, STABLE_BONFIRE } from '../src/shared/buildingRules.ts';
 import { getBonfireSecondReq } from '../src/shared/buildingRequirements.ts';
