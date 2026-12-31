@@ -12,7 +12,7 @@
  "<a href=\"{0}/truppen\">Soldaten</a>": "<a href=\"{0}/truppen\">Soldiers</a>",
  "Ab Gebäudestufe": "From building level",
  "Ab Schaden": "From damage",
- "Ab Schadensstufe {0} zählt jede weitere nur noch zu {1}, ab Stufe {2} nur noch zu {3}. Je Event gibt es höchstens {4} × {5} und {6} × {7}.": "From damage tier {0}, each further one only counts for {1}, from tier {2} only for {3}. Per event you get at most {4} × {5} and {6} × {7}.",
+ "Ab Schadensstufe {0} zählt jede weitere nur noch zu {1}, ab Stufe {2} nur noch zu {3}, ab Stufe {4} nur noch zu {5}. Je Event gibt es höchstens {6} × {7} und {8} × {9}.": "From damage tier {0}, each further one only counts for {1}, from tier {2} only for {3}, from tier {4} only for {5}. Per event you get at most {6} × {7} and {8} × {9}.",
  "Ab Signalfeuer {0}": "From Signal Fire {0}",
  "Ab Signalfeuer {0} ist die {1} offen. Tritt früh einer bei, denn ihre Boni gelten für jedes Mitglied.": "From Signal Fire {0} this opens up: {1}. Join one early, because its bonuses apply to every member.",
  "Ab Signalfeuer {0}, für beide Seiten": "From Signal Fire {0}, for both sides",
@@ -184,7 +184,7 @@
  "Die Dinojagd bringt mehr ein.": "Dino hunts yield more.",
  "Die Gebiete der Weltkarte": "Areas of the world map",
  "Die Monatsrangliste": "The monthly ranking",
- "Die Rohstoffe gelten für Stufe {0}, jede Stufe darüber bringt 14 % davon mehr. Dazu kommen immer Splitter-Amethyste und Helden-XP.": "The resources apply to level {0}; each level above that adds 14 % of them. Shard Amethysts and hero XP always come on top.",
+ "Die Rohstoffe gelten für Stufe {0}. Höhere Stufen bringen mehr, auf Stufe {1} ist es {2}-mal so viel. Dazu kommen immer Splitter-Amethyste und Helden-XP.": "The resources apply to level {0}. Higher levels bring more: at level {1} it is {2} times as much. Shard Amethysts and hero XP always come on top.",
  "Die Rohstoffe richten sich nach deiner eigenen Produktion. Die Menge gibt es von jeder Sorte, mindestens aber die angegebene Zahl.": "The resources depend on your own production. You get the amount of each kind, but at least the number given.",
  "Die Ränge": "The ranks",
  "Die Sieger bekommen bis zur nächsten Schlacht mehr Rohstoffe aus ihren Gebäuden und schnellere Märsche. Wie viel, hängt von den Soldaten und Helden ab, die im Vulkan saßen. Es zählt der beste Stand während der Schlacht. Mehr als {0} % Rohstoffe und {1} % Marschtempo sind nicht möglich.": "Until the next battle, the winners get more resources from their buildings and faster marches. How much depends on the soldiers and heroes that were in the volcano. The best state during the battle counts. More than {0} % resources and {1} % march speed is not possible.",
@@ -803,5 +803,6 @@
  "Bei Märschen kommen Forschung und Begleiter noch in Prozent dazu.": "For marches, research and companions add a percentage on top.",
  "Soldaten je Marsch": "Soldiers per march",
  "Plätze je Rallye": "Places per rally",
- "Höchstens {0} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.": "At most {0} free bones per day. A new day starts at 00:00 world time."
+ "Höchstens {0} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.": "At most {0} free bones per day. A new day starts at 00:00 world time.",
+ "Jagd, Sammelstellen und Expeditionen geben zusammen höchstens {0} am Tag": "Hunting, gathering spots and expeditions give at most {0} per day in total"
 }

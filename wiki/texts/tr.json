@@ -12,7 +12,7 @@
  "<a href=\"{0}/truppen\">Soldaten</a>": "<a href=\"{0}/truppen\">Askerler</a>",
  "Ab Gebäudestufe": "Bina seviyesi",
  "Ab Schaden": "Gereken hasar",
- "Ab Schadensstufe {0} zählt jede weitere nur noch zu {1}, ab Stufe {2} nur noch zu {3}. Je Event gibt es höchstens {4} × {5} und {6} × {7}.": "{0}. hasar basamağından itibaren her basamak yalnızca {1}, {2}. basamaktan itibaren yalnızca {3} sayılır. Etkinlik başına en fazla {4} × {5} ve {6} × {7} verilir.",
+ "Ab Schadensstufe {0} zählt jede weitere nur noch zu {1}, ab Stufe {2} nur noch zu {3}, ab Stufe {4} nur noch zu {5}. Je Event gibt es höchstens {6} × {7} und {8} × {9}.": "{0}. hasar basamağından itibaren her basamak yalnızca {1}, {2}. basamaktan itibaren yalnızca {3}, {4}. basamaktan itibaren yalnızca {5} sayılır. Etkinlik başına en fazla {6} × {7} ve {8} × {9} verilir.",
  "Ab Signalfeuer {0}": "İşaret Ateşi {0} ile açılır",
  "Ab Signalfeuer {0} ist die {1} offen. Tritt früh einer bei, denn ihre Boni gelten für jedes Mitglied.": "İşaret Ateşi {0} ile şu açılır: {1}. Erken katıl, çünkü bonusları her üye için geçerlidir.",
  "Ab Signalfeuer {0}, für beide Seiten": "İşaret Ateşi {0} ile, iki taraf için de",
@@ -184,7 +184,7 @@
  "Die Dinojagd bringt mehr ein.": "Dino avı daha çok kazandırır.",
  "Die Gebiete der Weltkarte": "Dünya haritasının bölgeleri",
  "Die Monatsrangliste": "Aylık sıralama",
- "Die Rohstoffe gelten für Stufe {0}, jede Stufe darüber bringt 14 % davon mehr. Dazu kommen immer Splitter-Amethyste und Helden-XP.": "Kaynaklar {0}. seviye için geçerlidir, üzerindeki her seviye bunun 14 % kadarını ekler. Ayrıca her zaman Parça Ametist ve kahraman XP gelir.",
+ "Die Rohstoffe gelten für Stufe {0}. Höhere Stufen bringen mehr, auf Stufe {1} ist es {2}-mal so viel. Dazu kommen immer Splitter-Amethyste und Helden-XP.": "Kaynaklar {0}. seviye için geçerlidir. Daha yüksek seviyeler daha fazla verir, {1}. seviyede {2} katıdır. Ayrıca her zaman Parça Ametist ve kahraman XP gelir.",
  "Die Rohstoffe richten sich nach deiner eigenen Produktion. Die Menge gibt es von jeder Sorte, mindestens aber die angegebene Zahl.": "Kaynaklar kendi üretimine göredir. Miktar her türden verilir, en az da belirtilen sayı kadar.",
  "Die Ränge": "Rütbeler",
  "Die Sieger bekommen bis zur nächsten Schlacht mehr Rohstoffe aus ihren Gebäuden und schnellere Märsche. Wie viel, hängt von den Soldaten und Helden ab, die im Vulkan saßen. Es zählt der beste Stand während der Schlacht. Mehr als {0} % Rohstoffe und {1} % Marschtempo sind nicht möglich.": "Kazananlar sonraki savaşa kadar binalarından daha çok kaynak alır ve daha hızlı yürür. Ne kadar olacağı volkandaki asker ve kahramanlara bağlıdır. Savaş sırasındaki en iyi durum sayılır. {0} % kaynaktan ve {1} % yürüyüş hızından fazlası mümkün değildir.",
@@ -803,5 +803,6 @@
  "Bei Märschen kommen Forschung und Begleiter noch in Prozent dazu.": "Yürüyüşlerde araştırma ve yoldaşlar ayrıca yüzde olarak eklenir.",
  "Soldaten je Marsch": "Yürüyüş başına asker",
  "Plätze je Rallye": "Akın başına yer",
- "Höchstens {0} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.": "Günde en fazla {0} ücretsiz kemik. Yeni gün dünya saatiyle 00.00’da başlar."
+ "Höchstens {0} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.": "Günde en fazla {0} ücretsiz kemik. Yeni gün dünya saatiyle 00.00’da başlar.",
+ "Jagd, Sammelstellen und Expeditionen geben zusammen höchstens {0} am Tag": "Av, toplama yerleri ve keşifler birlikte günde en fazla {0} verir"
 }

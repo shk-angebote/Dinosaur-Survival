@@ -12,7 +12,7 @@
  "<a href=\"{0}/truppen\">Soldaten</a>": "<a href=\"{0}/truppen\">士兵</a>",
  "Ab Gebäudestufe": "所需建筑等级",
  "Ab Schaden": "所需伤害",
- "Ab Schadensstufe {0} zählt jede weitere nur noch zu {1}, ab Stufe {2} nur noch zu {3}. Je Event gibt es höchstens {4} × {5} und {6} × {7}.": "从第{0}档起，每档只按{1}计算，从第{2}档起只按{3}计算。每次活动最多获得{4} × {5}和{6} × {7}。",
+ "Ab Schadensstufe {0} zählt jede weitere nur noch zu {1}, ab Stufe {2} nur noch zu {3}, ab Stufe {4} nur noch zu {5}. Je Event gibt es höchstens {6} × {7} und {8} × {9}.": "从第{0}档起，每档只按{1}计算，从第{2}档起只按{3}计算，从第{4}档起只按{5}计算。每次活动最多获得{6} × {7}和{8} × {9}。",
  "Ab Signalfeuer {0}": "烽火台{0}级起",
  "Ab Signalfeuer {0} ist die {1} offen. Tritt früh einer bei, denn ihre Boni gelten für jedes Mitglied.": "烽火台{0}级起开放：{1}。尽早加入，因为加成对所有成员有效。",
  "Ab Signalfeuer {0}, für beide Seiten": "双方烽火台均达到{0}级",
@@ -184,7 +184,7 @@
  "Die Dinojagd bringt mehr ein.": "猎龙收获更多。",
  "Die Gebiete der Weltkarte": "世界地图区域",
  "Die Monatsrangliste": "月度排行榜",
- "Die Rohstoffe gelten für Stufe {0}, jede Stufe darüber bringt 14 % davon mehr. Dazu kommen immer Splitter-Amethyste und Helden-XP.": "资源以{0}级为准，每高一级增加14 %。此外总会获得碎裂紫水晶和英雄经验。",
+ "Die Rohstoffe gelten für Stufe {0}. Höhere Stufen bringen mehr, auf Stufe {1} ist es {2}-mal so viel. Dazu kommen immer Splitter-Amethyste und Helden-XP.": "资源以{0}级为准。等级越高越多，{1}级时为{2}倍。此外总会获得碎裂紫水晶和英雄经验。",
  "Die Rohstoffe richten sich nach deiner eigenen Produktion. Die Menge gibt es von jeder Sorte, mindestens aber die angegebene Zahl.": "资源取决于你自己的产量。每种资源都会获得相应数量，且不低于所列数值。",
  "Die Ränge": "阶级",
  "Die Sieger bekommen bis zur nächsten Schlacht mehr Rohstoffe aus ihren Gebäuden und schnellere Märsche. Wie viel, hängt von den Soldaten und Helden ab, die im Vulkan saßen. Es zählt der beste Stand während der Schlacht. Mehr als {0} % Rohstoffe und {1} % Marschtempo sind nicht möglich.": "在下次战斗之前，获胜者的建筑产出更多资源，行军也更快。幅度取决于火山中的士兵和英雄，以战斗期间的最佳状态计算。资源最多{0} %，行军速度最多{1} %。",
@@ -803,5 +803,6 @@
  "Bei Märschen kommen Forschung und Begleiter noch in Prozent dazu.": "行军规模还会按百分比叠加研究和伙伴加成。",
  "Soldaten je Marsch": "每次行军士兵",
  "Plätze je Rallye": "每次集结名额",
- "Höchstens {0} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.": "每天最多{0}根免费骨头。新的一天从世界时间0点开始。"
+ "Höchstens {0} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.": "每天最多{0}根免费骨头。新的一天从世界时间0点开始。",
+ "Jagd, Sammelstellen und Expeditionen geben zusammen höchstens {0} am Tag": "狩猎、采集点和远征合计每天最多{0}根"
 }

@@ -236,7 +236,7 @@ export const WORLD_RALLY_TARGETS: RallyTargetDTO[] = [
     x: 412,
     y: 785,
     level: 10,
-    rewardResources: { meat: 16_000, wood: 14_000, stone: 10_000, fur: 5_000 },
+    rewardResources: { meat: 21_500, wood: 18_500, stone: 13_500, fur: 6_500 },
   }),
   bossType({
     targetId: 'boss_obsidian_stego',
@@ -245,8 +245,8 @@ export const WORLD_RALLY_TARGETS: RallyTargetDTO[] = [
     icon: 'stegosaurus',
     x: 648,
     y: 842,
-    level: 15,
-    rewardResources: { meat: 32_000, wood: 28_000, stone: 20_000, fur: 10_000 },
+    level: 17,
+    rewardResources: { meat: 80_000, wood: 70_000, stone: 50_000, fur: 25_000 },
   }),
   bossType({
     targetId: 'boss_magma_ankylo',
@@ -255,8 +255,8 @@ export const WORLD_RALLY_TARGETS: RallyTargetDTO[] = [
     icon: 'ankylosaurus',
     x: 915,
     y: 342,
-    level: 20,
-    rewardResources: { meat: 56_000, wood: 49_000, stone: 35_000, fur: 17_500 },
+    level: 23,
+    rewardResources: { meat: 142_000, wood: 124_500, stone: 89_000, fur: 44_500 },
   }),
   bossType({
     targetId: 'titan_spino_caldera',
@@ -265,8 +265,8 @@ export const WORLD_RALLY_TARGETS: RallyTargetDTO[] = [
     icon: 'spinosaurus',
     x: 736,
     y: 238,
-    level: 25,
-    rewardResources: { meat: 88_000, wood: 77_000, stone: 55_000, fur: 27_500 },
+    level: 29,
+    rewardResources: { meat: 249_000, wood: 218_000, stone: 155_500, fur: 77_500 },
   }),
   bossType({
     targetId: 'titan_ash_rex',
@@ -275,8 +275,8 @@ export const WORLD_RALLY_TARGETS: RallyTargetDTO[] = [
     icon: 'tyrannosaurus',
     x: 600,
     y: 372,
-    level: 30,
-    rewardResources: { meat: 144_000, wood: 126_000, stone: 90_000, fur: 45_000 },
+    level: 36,
+    rewardResources: { meat: 533_500, wood: 466_500, stone: 333_000, fur: 167_000 },
   }),
 ];
 

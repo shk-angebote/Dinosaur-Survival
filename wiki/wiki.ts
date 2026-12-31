@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import type { Express, Response } from 'express';
 import { BUILDING_UNLOCK_BONFIRE_LEVEL } from '../src/shared/buildingRequirements.ts';
 import { BUILDING_RULES, calcBuildingCost, calcBuildingDuration, FREE_FINISH_SEC, maxLevelOf } from '../src/shared/buildingRules.ts';
-import { DINO_SPECIES, getDinoCombatPower, type DinoSpeciesRule } from '../src/shared/dinoRules.ts';
+import { DINO_SPECIES, dinoResourceFactor, getDinoCombatPower, type DinoSpeciesRule } from '../src/shared/dinoRules.ts';
 import { GIFT_ITEMS, type GiftGroup, type GiftItem } from '../src/shared/giftItems.ts';
 import { HERO_ROSTER } from '../src/shared/heroRules.ts';
 import { DINO_HUNT_STAMINA_COST, HUNT_SAFE_RATIO } from '../src/shared/huntRules.ts';
@@ -245,6 +245,10 @@ ${list(rows.map((i) => ({ url: i.url, title: i.name, info: areasOf(i) })))}`).jo
       const it = items.find((i) => i.id === l.itemKey);
       return it ? `<a href="${it.url}">${esc(it.name)}</a>` : esc(tr(l.label));
     };
+    const lootAmount = (l: DinoSpeciesRule['lootTable'][number]): string => {
+      const f = l.resKey ? dinoResourceFactor(d, from) : 1;
+      return l.min === l.max ? num(Math.round(l.min * f)) : span(num(Math.round(l.min * f)), num(Math.round(l.max * f)));
+    };
     add(path(d.url), {
       title: d.meta.name, lead: d.meta.desc, section: 'dinos', crumbs: [[T`Dinos`, `${root}/dinos`]],
       body: `<div class="dino">${icon(d, 150)}<dl class="facts">
@@ -258,8 +262,8 @@ ${list(rows.map((i) => ({ url: i.url, title: i.name, info: areasOf(i) })))}`).jo
 <p>${T`Ist dein Trupp mindestens so stark wie der Dino, gewinnst du sicher. Ist er ${num((HUNT_SAFE_RATIO - 1) * 100)} % stärker, verlierst du dabei keine Soldaten. Schwächere Trupps können mit Glück gewinnen, unter der Hälfte nie.`}</p>
 ${table(T`${d.meta.name}: Kampfkraft je Stufe`, [T`Stufe`, T`Kampfkraft des Dinos`, T`Sieg ohne Verluste ab`], levels.map((l) => { const p = getDinoCombatPower(d, l); return [String(l), num(p), num(Math.ceil(p * HUNT_SAFE_RATIO))]; }))}
 <h2>${T`Beute bei einem Sieg`}</h2>
-<p>${T`Die Rohstoffe gelten für Stufe ${from}, jede Stufe darüber bringt 14 % davon mehr. Dazu kommen immer Splitter-Amethyste und Helden-XP.`}</p>
-${table(T`${d.meta.name}: Beute`, [T`Beute`, T`Chance`, T`Menge`], d.lootTable.map((l) => [itemLink(l), `${num(l.chancePct)} %`, l.min === l.max ? num(l.min) : span(num(l.min), num(l.max))]))}`,
+<p>${T`Die Rohstoffe gelten für Stufe ${from}. Höhere Stufen bringen mehr, auf Stufe ${to} ist es ${num(Math.round((dinoResourceFactor(d, to) / dinoResourceFactor(d, from)) * 10) / 10)}-mal so viel. Dazu kommen immer Splitter-Amethyste und Helden-XP.`}</p>
+${table(T`${d.meta.name}: Beute`, [T`Beute`, T`Chance`, T`Menge`], d.lootTable.map((l) => [itemLink(l), `${num(l.chancePct)} %`, lootAmount(l)]))}`,
     });
   }
   const dinoRows = dinos.map((d) => ({ url: d.url, title: d.meta.name, info: `${T`Stufe ${d.levelRange[0]} bis ${d.levelRange[1]}`}, ${inStart(d) ? T`ab dem Startgebiet` : T`innere Gebiete`}`, icon: icon(d, 40) }));

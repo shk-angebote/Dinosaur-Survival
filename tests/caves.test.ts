@@ -351,7 +351,7 @@ test('Zeitplan im Weltstand: erst mit offenem 2. Gebiet, abgeschaltet gar nicht,
     assert.equal(test.endsAt - test.startsAt, 10 * MIN);
     assert.ok(test.startsAt <= now && now < test.endsAt);
     assert.equal(store.settleCaveWorld(now).events[0].type, 'start');
-    assert.equal(store.caves.caves.cave_west.garrisonPower, 544);
+    assert.equal(store.caves.caves.cave_west.garrisonPower, 3431);
     assert.equal(store.cavesDTO(now)?.easy, true, 'damit die Vorschau im Spiel mit denselben Kammern rechnet');
   });
 });

@@ -9,15 +9,15 @@ import { researchBonus } from './researchTree.ts';
 export function calcInfirmaryCapacity(level: number, completed: readonly string[] = [], allianceBedsPct = 0): number {
   const lvl = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Number(level) || 0)));
   if (lvl <= 0) return 0;
-  const base = Math.round(300 + (lvl - 1) * 220 + Math.pow(lvl, 1.75) * 55);
+  const base = Math.round(300 + (lvl - 1) * 220 + Math.pow(lvl, 1.75) * 55 + 1.4 * lvl ** 3);
   return Math.round(base * (1 + researchBonus((id) => completed.includes(id)).beds + Math.max(0, Math.min(50, Number(allianceBedsPct) || 0)) / 100));
 }
 
-export const HEAL_COST_PER_UNIT = { meat: 4, wood: 2 } as const;
+export const HEAL_COST_PER_UNIT = { meat: 2, wood: 1 } as const;
 
 /** Heiltempo als Faktor (1.5 = anderthalbmal so schnell). `allianceHealPct`: Allianz-Bonus in Prozent (höchstens 25). */
 export const healSpeedMult = (infirmaryLevel: number, workers: number, completed: readonly string[] = [], allianceHealPct = 0): number =>
-  1 + Math.max(0, infirmaryLevel - 1) * 0.1 + Math.max(0, workers || 0) * 0.15 + researchBonus((id) => completed.includes(id)).healSpeed + Math.max(0, Math.min(25, Number(allianceHealPct) || 0)) / 100;
+  Math.max(1, infirmaryLevel) ** 0.8 * (1 + Math.max(0, infirmaryLevel - 1) * 0.1 + Math.max(0, workers || 0) * 0.15 + researchBonus((id) => completed.includes(id)).healSpeed + Math.max(0, Math.min(25, Number(allianceHealPct) || 0)) / 100);
 
 /** `allianceBedsPct`: Allianz-Bonus auf die Betten in Prozent. */
 export function calcHealing(total: number, infirmaryLevel: number, workers: number, completed: readonly string[] = [], allianceHealPct = 0, allianceBedsPct = 0) {

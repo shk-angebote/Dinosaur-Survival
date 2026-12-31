@@ -61,9 +61,9 @@ test('Alle nötigen Beschleuniger auf einmal: Heilung wird fertig, der Überschu
 test('Regeln: Kapazität stimmt mit dem Dorf-Code überein, Kosten und Dauer', () => {
   for (const l of [0, 1, 5, 25, 99]) assert.equal(calcInfirmaryCapacity(l), fromVillage(l), `Stufe ${l}`);
   const h = calcHealing(36, 3, 0);
-  assert.deepEqual(h.cost, { meat: 144, wood: 72 });
-  assert.equal(h.durationSec, 1092);
-  assert.equal(calcInfirmaryCapacity(3), 1116);
+  assert.deepEqual(h.cost, { meat: 72, wood: 36 });
+  assert.equal(h.durationSec, 453);
+  assert.equal(calcInfirmaryCapacity(3), 1154);
   assert.equal(calcHealing(0, 3, 0).durationSec, 0);
   assert.ok(calcHealing(36, 3, 2).durationSec < h.durationSec, 'Arbeiter beschleunigen');
   assert.equal(calcHerbal(36, 100_000).cutMs, 25_000);

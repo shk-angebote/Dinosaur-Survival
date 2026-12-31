@@ -14,7 +14,7 @@ export const DODO_CONFIG = {
   /** Wartezeit nach dem Ende, bis die Allianz das Event wieder starten darf. */
   cooldownMs: 47 * 3_600_000,
   /** Kampfkraft des Dodos auf Stufe 1; jede Stufe darüber kommt gleich viel dazu. */
-  powerPerLevel: 3_000,
+  powerPerLevel: 15_000,
   /** Dodo-Stufe höchstens Nest-Stufe mal diesem Faktor. */
   maxLevelPerNestLevel: 2,
 } as const;
@@ -117,20 +117,20 @@ export function cleanDodoState(raw: unknown): DodoStateDTO | null {
 /** Belohnung nach Event-Ende. Alle Beträge sind Startwerte zum Anpassen. */
 export const DODO_REWARD = {
   /** Persönliche Stufe = Schaden geteilt durch diese Zahl, abgerundet. Nach oben unbegrenzt. */
-  stepDamage: 1000,
+  stepDamage: 5_000,
   /** Je erreichter Stufe (bei Dodo-Stufe 1). */
   perTier: { resources: { meat: 200, wood: 200, stone: 200, fur: 150 }, heroXp: 100 },
   /** Ab diesen Stufen zählt jede weitere Stufe nur noch zu diesem Anteil (gegen Inflation). Die Stufen selbst bleiben unbegrenzt. */
-  fade: [{ fromTier: 30, share: 0.5 }, { fromTier: 60, share: 0.25 }],
+  fade: [{ fromTier: 30, share: 0.5 }, { fromTier: 60, share: 0.25 }, { fromTier: 300, share: 0.1 }],
   /** Goldene Knochen: eine je 2 Stufen (aufgerundet), höchstens so viele pro Event. */
   goldenBones: { tiersPerBone: 2, maxPerEvent: 20 },
   /** Riesen-Dodo-Runensteine (Inventar-Gegenstand `dodoEssence`, für das Meister-Schmieden): je zählender Stufe so viele, höchstens so viele pro Event. */
-  runestones: { perEffectiveTier: 2, maxPerEvent: 150 },
+  runestones: { perEffectiveTier: 1.6, maxPerEvent: 150 },
   /** Je Dodo-Stufe über 1 so viel Prozent mehr persönliche Belohnung. */
   levelBonusPct: 25,
   alliance: {
     /** Alle Spieler zusammen müssen mindestens so viel Schaden machen. */
-    minTotalDamage: 5_000,
+    minTotalDamage: 25_000,
     /** Ins Allianz-Lager, mal Dodo-Stufe (begrenzt durch die Lagerkapazität). */
     resourcesPerLevel: { meat: 2_000, wood: 2_000, stone: 2_000, fur: 1_500 },
   },
@@ -143,7 +143,7 @@ const RES_KEYS = ['meat', 'wood', 'stone', 'fur'] as const;
 
 export const dodoTier = (damage: number) => Math.floor(Math.max(0, Number(damage) || 0) / DODO_REWARD.stepDamage);
 
-/** Zählende Stufen für Rohstoffe und Helden-XP: ab Stufe 30 zur Hälfte, ab Stufe 60 zu einem Viertel. */
+/** Zählende Stufen für Rohstoffe und Helden-XP: ab Stufe 30 zur Hälfte, ab Stufe 60 zu einem Viertel, ab Stufe 300 zu einem Zehntel. */
 export function dodoEffectiveTier(tier: number): number {
   let eff = 0;
   let from = 0;

@@ -12,7 +12,7 @@
  "<a href=\"{0}/truppen\">Soldaten</a>": "<a href=\"{0}/truppen\">병사</a>",
  "Ab Gebäudestufe": "필요 건물 레벨",
  "Ab Schaden": "필요 피해",
- "Ab Schadensstufe {0} zählt jede weitere nur noch zu {1}, ab Stufe {2} nur noch zu {3}. Je Event gibt es höchstens {4} × {5} und {6} × {7}.": "피해 {0}단계부터는 한 단계가 {1}만, {2}단계부터는 {3}만 인정됩니다. 이벤트당 최대 {4} × {5}, {6} × {7}까지 받습니다.",
+ "Ab Schadensstufe {0} zählt jede weitere nur noch zu {1}, ab Stufe {2} nur noch zu {3}, ab Stufe {4} nur noch zu {5}. Je Event gibt es höchstens {6} × {7} und {8} × {9}.": "피해 {0}단계부터는 한 단계가 {1}만, {2}단계부터는 {3}만, {4}단계부터는 {5}만 인정됩니다. 이벤트당 최대 {6} × {7}, {8} × {9}까지 받습니다.",
  "Ab Signalfeuer {0}": "봉화대 {0}레벨부터",
  "Ab Signalfeuer {0} ist die {1} offen. Tritt früh einer bei, denn ihre Boni gelten für jedes Mitglied.": "봉화대 {0}레벨부터 열립니다: {1}. 보너스가 모든 연맹원에게 적용되므로 일찍 가입하세요.",
  "Ab Signalfeuer {0}, für beide Seiten": "봉화대 {0}레벨부터, 양쪽 모두",
@@ -184,7 +184,7 @@
  "Die Dinojagd bringt mehr ein.": "공룡 사냥에서 더 많이 얻습니다.",
  "Die Gebiete der Weltkarte": "세계 지도의 지역",
  "Die Monatsrangliste": "월간 순위",
- "Die Rohstoffe gelten für Stufe {0}, jede Stufe darüber bringt 14 % davon mehr. Dazu kommen immer Splitter-Amethyste und Helden-XP.": "자원은 {0}레벨 기준이며, 그 위로 레벨마다 14 %씩 늘어납니다. 자수정 파편과 영웅 경험치는 항상 함께 나옵니다.",
+ "Die Rohstoffe gelten für Stufe {0}. Höhere Stufen bringen mehr, auf Stufe {1} ist es {2}-mal so viel. Dazu kommen immer Splitter-Amethyste und Helden-XP.": "자원은 {0}레벨 기준입니다. 레벨이 높을수록 더 많이 나오며, {1}레벨에서는 {2}배입니다. 자수정 파편과 영웅 경험치는 항상 함께 나옵니다.",
  "Die Rohstoffe richten sich nach deiner eigenen Produktion. Die Menge gibt es von jeder Sorte, mindestens aber die angegebene Zahl.": "자원은 내 생산량에 따라 정해집니다. 종류마다 그만큼 받으며, 최소한 적힌 수량은 받습니다.",
  "Die Ränge": "등급",
  "Die Sieger bekommen bis zur nächsten Schlacht mehr Rohstoffe aus ihren Gebäuden und schnellere Märsche. Wie viel, hängt von den Soldaten und Helden ab, die im Vulkan saßen. Es zählt der beste Stand während der Schlacht. Mehr als {0} % Rohstoffe und {1} % Marschtempo sind nicht möglich.": "승자는 다음 전투까지 건물에서 자원을 더 얻고 더 빨리 행군합니다. 크기는 화산에 있던 병사와 영웅에 따라 달라지며, 전투 중 가장 좋았던 상태로 계산합니다. 자원 {0} %, 행군 속도 {1} %를 넘을 수 없습니다.",
@@ -804,5 +804,6 @@
  "Bei Märschen kommen Forschung und Begleiter noch in Prozent dazu.": "행군에는 연구와 동료 효과가 백분율로 더해집니다.",
  "Soldaten je Marsch": "행군당 병사",
  "Plätze je Rallye": "집결당 정원",
- "Höchstens {0} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.": "무료 뼈는 하루 최대 {0}개입니다. 새로운 날은 세계 시간 0시에 시작됩니다."
+ "Höchstens {0} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.": "무료 뼈는 하루 최대 {0}개입니다. 새로운 날은 세계 시간 0시에 시작됩니다.",
+ "Jagd, Sammelstellen und Expeditionen geben zusammen höchstens {0} am Tag": "사냥, 채집지, 원정을 합쳐 하루 최대 {0}개"
 }

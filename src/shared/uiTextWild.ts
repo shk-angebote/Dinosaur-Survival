@@ -3,6 +3,7 @@
  * {num}, {num2} … stehen für Zahlen, andere Platzhalter für Namen.
  */
 const ROWS = `
+Goldene Knochen: höchstens {num} am Tag aus Jagd, Sammeln und Expeditionen|Golden bones: at most {num} per day from hunting, gathering and expeditions|Altın kemik: av, toplama ve keşiflerden günde en fazla {num}|Os dorés : au plus {num} par jour via la chasse, la récolte et les expéditions|Złote kości: najwyżej {num} dziennie z polowań, zbierania i wypraw|Gouden botten: hoogstens {num} per dag uit jacht, verzamelen en expedities|황금 뼈: 사냥, 채집, 원정에서 하루 최대 {num}개|黄金骨头：狩猎、采集和远征每天最多{num}根
 Zufallsfund: {num} % Beschleuniger · {num2} % Siedlungs-Teleport|Lucky find: {num}% speedup · {num2}% village teleport|Şanslı bulgu: %{num} hızlandırıcı · %{num2} köy ışınlaması|Trouvaille : {num} % accélérateur · {num2} % téléportation du village|Szczęśliwe znalezisko: {num}% przyspieszenie · {num2}% teleport osady|Gelukstreffer: {num}% versneller · {num2}% dorpsteleport|행운의 발견: 가속 아이템 {num}% · 마을 순간이동 {num2}%|幸运发现：加速道具{num}% · 村庄传送{num2}%
 Ein Name für deinen Stamm|A name for your tribe|Kabilen için bir isim|Un nom pour ta tribu|Imię dla twojego plemienia|Een naam voor je stam|부족을 위한 이름|给你的部落一个名字
 Geschenk: 1 Namens-Token|Gift: 1 name token|Hediye: 1 isim jetonu|Cadeau : 1 jeton de nom|Prezent: 1 żeton imienia|Geschenk: 1 naamtoken|선물: 이름 토큰 1개|礼物：1个改名令牌

@@ -1,4 +1,4 @@
-/** Kammern der Dino-Höhlen: Bewohner, Beute und die Rechnung Kammer für Kammer. Alle Zahlen stehen so im freigegebenen Entwurf. */
+/** Kammern der Dino-Höhlen: Bewohner, Beute und die Rechnung Kammer für Kammer. Beute wie im Entwurf, Stärken seit 0.32.0 passend zu den großen Märschen. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -15,8 +15,8 @@ const ALL = Array.from({ length: 10 }, (_, i) => i + 1);
 test('Zehn Kammern mit denselben Dinos und Stärken wie auf der Karte, 5 und 10 sind Schatzkammern', () => {
   assert.equal(CHAMBER_COUNT, 10);
   const table = [
-    ['velociraptor', 3, 54], ['velociraptor', 4, 80], ['velociraptor', 5, 111], ['dilophosaurus', 6, 160], ['dilophosaurus', 8, 262],
-    ['stegosaurus', 9, 345], ['stegosaurus', 11, 501], ['triceratops', 13, 738], ['triceratops', 16, 1107], ['ankylosaurus', 19, 1662],
+    ['velociraptor', 3, 90], ['velociraptor', 4, 206], ['velociraptor', 5, 343], ['dilophosaurus', 6, 570], ['dilophosaurus', 8, 1175],
+    ['stegosaurus', 9, 1702], ['stegosaurus', 11, 2898], ['triceratops', 13, 4881], ['triceratops', 16, 8643], ['ankylosaurus', 19, 14893],
   ];
   for (const n of ALL) {
     const { species, level, treasure } = chamberAt(n);
@@ -28,7 +28,7 @@ test('Zehn Kammern mit denselben Dinos und Stärken wie auf der Karte, 5 und 10 
 });
 
 test('Testschalter CAVE_EASY: ein Hundertstel der Stärke, wie bei den Wächtern', () => {
-  assert.deepEqual([chamberPower(1, true), chamberPower(10, true)], [544, Math.round(chamberPower(10) / 100)]);
+  assert.deepEqual([chamberPower(1, true), chamberPower(10, true)], [900, Math.round(chamberPower(10) / 100)]);
 });
 
 test('Beute jeder Kammer', () => {
@@ -98,14 +98,14 @@ const squad = (hero: number, troop: number, soldiers = 1_000_000) => ({
 });
 const percent = (chance: number) => Math.round(chance * 100);
 
-test('So weit kommen die Beispiel-Trupps aus dem Entwurf', () => {
+/** Volle Märsche nach zwei Ausbildungsrunden aller drei Kasernen, der Heldenanteil wie bei den Beispielen aus dem Entwurf. */
+test('So weit kommen die Beispiel-Trupps', () => {
   const samples: [string, number, number, number, number | null][] = [
-    ['Signalfeuer 6', 1281, 22152, 0, 0],
-    ['Signalfeuer 8', 66476 * 0.0917, 66476 * 0.9083, 1, 60],
-    ['Signalfeuer 10', 12986 * 1.21, 92353 * 1.21, 3, 50],
-    ['Signalfeuer 15', 43654 * 1.59, 194772 * 1.59, 6, 41],
-    ['Signalfeuer 20', 110146 * 1.97, 349566 * 1.97, 8, 59],
-    ['voll ausgebaut', 332863 * 2.02, 591438 * 2.02, 10, null],
+    ['Signalfeuer 6', 216_000 * 0.05, 216_000 * 0.95, 2, 14],
+    ['Signalfeuer 10', 882_000 * 0.12, 882_000 * 0.88, 4, 50],
+    ['Signalfeuer 15', 3_980_000 * 0.18, 3_980_000 * 0.82, 7, 63],
+    ['Signalfeuer 20', 10_200_000 * 0.24, 10_200_000 * 0.76, 9, 31],
+    ['voll ausgebaut', 32_000_000 * 0.36, 32_000_000 * 0.64, 10, null],
   ];
   for (const [name, hero, troop, safe, next] of samples) {
     const steps = planDelve({ from: 1, to: 10, ...squad(hero, troop) });
@@ -115,20 +115,20 @@ test('So weit kommen die Beispiel-Trupps aus dem Entwurf', () => {
 });
 
 test('Beispiel aus dem Fenster: Kammer 6 und 7 mit 4.400 Soldaten', () => {
-  const steps = planDelve({ from: 6, to: 7, ...squad(43654 * 1.59, 194772 * 1.59, 4400) });
-  assert.deepEqual(steps.map((s) => [s.chamber, Math.round(s.power / 1000), percent(s.chance)]), [[6, 345, 100], [7, 501, 41]]);
-  assert.equal(Math.round((4400 - steps[1].standing.slinger) / 10) * 10, 1190, 'etwa 1.190 Verwundete');
+  const steps = planDelve({ from: 6, to: 7, ...squad(383_000, 1_712_000, 4400) });
+  assert.deepEqual(steps.map((s) => [s.chamber, Math.round(s.power / 1000), percent(s.chance)]), [[6, 1702, 100], [7, 2898, 40]]);
+  assert.equal(Math.round((4400 - steps[1].standing.slinger) / 10) * 10, 1050, 'etwa 1.050 Verwundete');
 });
 
 test('Verwundete fehlen in der nächsten Kammer, die Helden kämpfen mit voller Kraft weiter', () => {
-  const steps = planDelve({ from: 1, to: 3, ...squad(50_000, 50_000, 10_000) });
-  assert.equal(steps[0].squadPower, 100_000);
+  const steps = planDelve({ from: 1, to: 3, ...squad(110_000, 110_000, 10_000) });
+  assert.equal(steps[0].squadPower, 220_000);
   assert.equal(steps[0].standing.slinger, 10_000, 'Kammer 1: deutlich stärker, niemand verwundet');
-  assert.equal(steps[1].squadPower, 100_000);
-  const hurt = Math.floor(10_000 * (1.35 - 100_000 / chamberPower(2)) * 0.32);
-  assert.ok(hurt > 300 && hurt < 400, String(hurt));
+  assert.equal(steps[1].squadPower, 220_000);
+  const hurt = Math.floor(10_000 * (1.35 - 220_000 / chamberPower(2)) * 0.32);
+  assert.ok(hurt > 800 && hurt < 1000, String(hurt));
   assert.equal(steps[1].standing.slinger, 10_000 - hurt);
-  assert.equal(steps[2].squadPower, 50_000 + 5 * (10_000 - hurt));
+  assert.equal(steps[2].squadPower, 110_000 + 11 * (10_000 - hurt));
   assert.ok(steps[2].standing.slinger < 10_000 - hurt);
 });
 
@@ -154,7 +154,7 @@ test('Jede Truppenart für sich, und die Rechnung kennt den Bewohner für den Ro
   const seen: string[] = [];
   const [step] = planDelve({
     from: 4, to: 6, troops: { slinger: 100, clubman: 0, dinorider: 1 }, lossFactor: 1,
-    powerOf: (_troops, species) => { seen.push(species.counterRole); return 160_000; },
+    powerOf: (_troops, species) => { seen.push(species.counterRole); return 570_000; },
   });
   assert.deepEqual(step.standing, { slinger: 89, clubman: 0, dinorider: 1 });
   assert.deepEqual(seen, ['Fernkampf', 'Fernkampf', 'Fernkampf']);
@@ -163,8 +163,8 @@ test('Jede Truppenart für sich, und die Rechnung kennt den Bewohner für den Ro
 });
 
 test('Leichter Testmodus: dieselbe Rechnung gegen ein Hundertstel der Stärke', () => {
-  const [step] = planDelve({ from: 1, to: 1, ...squad(0, 544, 40), easy: true });
-  assert.deepEqual([step.power, step.squadPower, step.chance], [544, 544, 1]);
+  const [step] = planDelve({ from: 1, to: 1, ...squad(0, 900, 40), easy: true });
+  assert.deepEqual([step.power, step.squadPower, step.chance], [900, 900, 1]);
 });
 
 test('Kammerstand: gilt nur für diese Höhle und nur bis zum nächsten Kampf', () => {

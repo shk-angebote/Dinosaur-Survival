@@ -53,11 +53,11 @@ test('Testkampf: 10 Minuten ab dem Serverstart, danach gilt wieder der Freitag',
   assert.equal(testCaveWindow(start, start + 10 * MIN), null);
 });
 
-test('Wächter: so stark wie ein Raptor der Stufe 3, mit dem Testschalter ein Hundertstel', () => {
-  const raptor = getDinoCombatPower(DINO_SPECIES.find((s) => s.id === 'velociraptor'), 3);
-  assert.equal(raptor, 54_379);
+test('Wächter: so stark wie ein Raptor der Stufe 5, mit dem Testschalter ein Hundertstel', () => {
+  const raptor = getDinoCombatPower(DINO_SPECIES.find((s) => s.id === 'velociraptor'), 5);
+  assert.equal(raptor, 343_063);
   assert.equal(caveGuardianPower(false), raptor);
-  assert.equal(caveGuardianPower(true), 544);
+  assert.equal(caveGuardianPower(true), 3431);
 });
 
 test('Grenze: eine Höhle, mit einer aus der Vorwoche zwei, nie mehr', () => {

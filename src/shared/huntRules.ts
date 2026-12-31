@@ -3,7 +3,7 @@
  * Die Zahlen sind 1:1 die bisherigen aus dem Browser (worldHuntAndCombat.js, staminaAndResources.js).
  */
 import type { ResourceKey } from './apiTypes.ts';
-import { getDinoCombatPower, type DinoSpeciesRule } from './dinoRules.ts';
+import { dinoResourceFactor, getDinoCombatPower, type DinoSpeciesRule } from './dinoRules.ts';
 import type { TroopType } from './troopRules.ts';
 
 export const MARKET_STAMINA_REWARD = 300;
@@ -119,7 +119,7 @@ export function resolveHunt(
   const items: Record<string, number> = {};
   let xp = 0;
   if (victory) {
-    const lvlScale = 1 + (dinoLevel - species.levelRange[0]) * 0.14;
+    const lvlScale = dinoResourceFactor(species, dinoLevel);
     for (const entry of species.lootTable) {
       if (rand() * 100 <= entry.chancePct) {
         const rawQty = entry.min + rand() * (entry.max - entry.min);

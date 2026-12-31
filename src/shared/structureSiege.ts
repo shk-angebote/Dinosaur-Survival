@@ -12,7 +12,7 @@ import { PVP_MIN_BONFIRE } from './pvpRules.ts';
 export type StructureKind = ConstructionKind;
 
 /** Anteil der Kampfkraft der überlebenden Angreifer, der als HP-Schaden ankommt. */
-export const SIEGE_DAMAGE_PER_POWER = 0.1;
+export const SIEGE_DAMAGE_PER_POWER = 0.015;
 
 export const structureHpMax = (kind: StructureKind): number => Math.round(CONSTRUCTION_WORK[kind] / 1000);
 

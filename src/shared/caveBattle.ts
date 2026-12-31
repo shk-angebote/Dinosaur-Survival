@@ -23,7 +23,7 @@ export const CAVE_BATTLE = {
   maxCaves: 1,
   maxCavesReigning: 2,
   /** Wächter: so stark wie dieser Dino auf der Karte. */
-  guardian: { name: 'Raptor-Rudel', species: 'velociraptor', level: 3 },
+  guardian: { name: 'Raptor-Rudel', species: 'velociraptor', level: 5 },
   /** Testschalter: Dauer bei CAVE_BATTLE=now, Teiler der Wächter bei CAVE_EASY=true. */
   testDurationMs: 10 * MIN_MS,
   easyDivisor: 100,

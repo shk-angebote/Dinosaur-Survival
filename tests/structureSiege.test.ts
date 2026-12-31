@@ -131,3 +131,7 @@ test('Dodonest: HP gleich Bauaufwand, angreifbar wie ein Totem-Feld, nach ZerstÃ
   assert.deepEqual(al.hq, { tileX: 1, tileY: 1 }); // HQ bleibt stehen
   assert.equal(structureLabel('nest'), 'Dodonest');
 });
+
+test('Ein voller Marsch bei Signalfeuer 15 (4 Mio.) macht 60.000 Schaden am Bauwerk', () => {
+  assert.equal(Math.round(4_000_000 * SIEGE_DAMAGE_PER_POWER), 60_000);
+});

@@ -89,7 +89,7 @@ test('Schatzkammern heißen auch so, mit Goldenen Knochen', () => {
 });
 
 test('Testschalter CAVE_EASY: Das Fenster nennt die kleine Kampfkraft', () => {
-  assert.match(board({ easy: true, chambers: {} }).next!.who, /Kampfkraft 544$/);
+  assert.match(board({ easy: true, chambers: {} }).next!.who, /Kampfkraft 900$/);
 });
 
 test('Alles geräumt: ein Satz statt der nächsten Kammer', () => {
@@ -138,9 +138,9 @@ test('Die Karte verrät eine Niederlage nicht vor der Umkehr', () => {
 
 /* ---------- Truppwahl mit Vorschau ---------- */
 
-/** Beispiel-Trupp „Signalfeuer 15“ aus dem Entwurf: 379.000 Kampfkraft, davon 69.000 von den Helden. */
-const HERO = 43_654 * 1.59;
-const TROOP = 194_772 * 1.59;
+/** Beispiel-Trupp: 2.095.000 Kampfkraft, davon 383.000 von den Helden. */
+const HERO = 383_000;
+const TROOP = 1_712_000;
 const preview = (over: Partial<Parameters<typeof delvePreview>[0]> & { soldiers?: number; strength?: number } = {}) => {
   const { soldiers = 4400, strength = 1, ...run } = over;
   const out = delvePreview({
@@ -152,16 +152,16 @@ const preview = (over: Partial<Parameters<typeof delvePreview>[0]> & { soldiers?
 };
 const rows = (p: ReturnType<typeof preview>) => p.rows.map((r) => `${r.chamber} ${r.chance}`);
 
-test('Beispiel aus dem Entwurf: Kammer 6 ist sicher, Kammer 7 zu 41 %, etwa 1.190 Verwundete', () => {
+test('Beispiel: Kammer 6 ist sicher, Kammer 7 zu 40 %, etwa 1.050 Verwundete', () => {
   const p = preview({ depth: 7 });
   assert.deepEqual(p.rows, [
     { chamber: 'Kammer 6', who: 'Basalt-Stegosaurus', power: de(chamberPower(6)), chance: 'sicher', tone: 'sure' },
-    { chamber: 'Kammer 7', who: 'Basalt-Stegosaurus', power: de(chamberPower(7)), chance: '41 %', tone: 'risky' },
+    { chamber: 'Kammer 7', who: 'Basalt-Stegosaurus', power: de(chamberPower(7)), chance: '40 %', tone: 'risky' },
   ]);
   assert.deepEqual([p.from, p.depth, plain(p.loot)], [6, 7, ['8× PvE-Malerei', '8× PvP-Malerei']]);
-  assert.equal(Math.round(p.wounded / 10) * 10, 1190);
-  assert.equal(p.squadPower, '379.097');
-  assert.deepEqual(p.outlook, { chance: '41 %', tone: 'risky' });
+  assert.equal(Math.round(p.wounded / 10) * 10, 1050);
+  assert.equal(p.squadPower, '2.095.000');
+  assert.deepEqual(p.outlook, { chance: '40 %', tone: 'risky' });
   assert.equal(p.risk, 'Scheitert der Trupp, kommt er ohne Beute und mit mindestens 1.100 Verwundeten zurück.');
 });
 
@@ -170,14 +170,14 @@ test('Vorgeschlagen ist die tiefste Kammer, die sicher ist, mindestens die näch
   assert.equal(depth({}), 6);
   assert.equal(depth({ cleared: 0 }), 6, 'auch über mehrere Kammern: Verwundete sind mitgerechnet');
   assert.equal(depth({ strength: 0.5 }), 6, 'nichts ist sicher: trotzdem die nächste');
-  assert.equal(depth({ strength: 6 }), CHAMBER_COUNT);
+  assert.equal(depth({ strength: 9 }), CHAMBER_COUNT);
   assert.equal(depth({ cleared: 9 }), 10);
   assert.equal(depth({ soldiers: 0, powerOf: () => 0 }), 6);
 });
 
 test('Mit − und + gewählt: Es bleibt dabei, aber nie über der nächsten Kammer oder unter Kammer 10', () => {
   const depth = (n: number, over: Parameters<typeof preview>[0] = {}) => preview({ depth: n, ...over }).depth;
-  assert.deepEqual([depth(8), depth(8, { strength: 6 }), depth(8, { strength: 0.1 })], [8, 8, 8]);
+  assert.deepEqual([depth(8), depth(8, { strength: 9 }), depth(8, { strength: 0.1 })], [8, 8, 8]);
   assert.deepEqual([depth(3), depth(99)], [6, 10]);
 });
 
@@ -185,7 +185,7 @@ test('Ein sicherer Zug nennt kein Risiko, ein aussichtsloser verspricht nichts',
   const safe = preview();
   assert.deepEqual([rows(safe), safe.outlook, safe.risk], [['Kammer 6 sicher'], { chance: 'sicher', tone: 'sure' }, '']);
   const hopeless = preview({ depth: 8 });
-  assert.deepEqual(rows(hopeless), ['Kammer 6 sicher', 'Kammer 7 41 %', 'Kammer 8 keine Chance']);
+  assert.deepEqual(rows(hopeless), ['Kammer 6 sicher', 'Kammer 7 40 %', 'Kammer 8 keine Chance']);
   assert.deepEqual([hopeless.rows[2].tone, hopeless.outlook], ['hopeless', { chance: 'keine Chance', tone: 'hopeless' }]);
 });
 
@@ -203,7 +203,7 @@ test('Aussicht über mehrere unsichere Kammern: Alle müssen gelingen', () => {
 
 test('Niederlage: mindestens jeder vierte Soldat, mit der Forschung „Schildwall“ weniger, von drei Soldaten keiner', () => {
   assert.match(preview({ depth: 7, lossFactor: 0.7 }).risk, /mindestens 770 Verwundeten/);
-  assert.deepEqual([preview({ depth: 7 }).wounded, preview({ depth: 7, lossFactor: 0.7 }).wounded], [1186, 831], 'auch auf dem Weg dorthin');
+  assert.deepEqual([preview({ depth: 7 }).wounded, preview({ depth: 7, lossFactor: 0.7 }).wounded], [1046, 733], 'auch auf dem Weg dorthin');
   assert.equal(preview({ soldiers: 3, powerOf: () => 1 }).risk, 'Scheitert der Trupp, kommt er ohne Beute zurück.');
 });
 

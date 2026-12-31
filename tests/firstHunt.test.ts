@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { huntSquadPower } from '../src/shared/combatPower.ts';
-import { DINO_SPECIES, getDinoCombatPower } from '../src/shared/dinoRules.ts';
+import { DINO_SPECIES, dinoResourceFactor, getDinoCombatPower } from '../src/shared/dinoRules.ts';
 import { pickHuntTarget, resolveHunt } from '../src/shared/huntRules.ts';
 import { MISSIONS, type MissionInput } from '../src/shared/missionRules.ts';
 
@@ -53,13 +53,19 @@ test('Compsognathus: eigene Stärken je Stufe (Entscheidung des Auftraggebers vo
   assert.deepEqual([1, 2, 3].map((level) => getDinoCombatPower(comp, level)), [300, 4000, 18000]);
 });
 
-test('Alle anderen Arten behalten ihre Stärke, auch auf Boss-Stufen', () => {
-  for (const s of DINO_SPECIES.filter((x) => x !== comp)) {
-    for (let level = 1; level <= 30; level++) {
-      const before = Math.round((480 + level * 310 + Math.pow(level, 2.15) * 85) * (s.powerFactor * 1.5) * 16);
-      assert.equal(getDinoCombatPower(s, level), before, `${s.id} Stufe ${level}`);
-    }
-  }
+test('Rohstoffbeute: beim Compsognathus wie immer, sonst wächst sie mit der Stufe', () => {
+  assert.deepEqual([1, 2, 3].map((level) => Math.round(dinoResourceFactor(comp, level) * 100) / 100), [1, 1.14, 1.28]);
+  assert.equal(dinoResourceFactor(species('velociraptor'), 3), 12);
+  assert.equal(dinoResourceFactor(species('tyrannosaurus'), 25), 142);
+});
+
+test('Jagd: Die Beute kommt mit dem Stufenfaktor an, Gegenstände wachsen nicht mit', () => {
+  const ankylo = species('ankylosaurus');
+  const none = { slinger: 0, clubman: 0, dinorider: 0 };
+  const loot = resolveHunt(ankylo, 19, 1e9, none, () => 0);
+  const entry = (key: string) => ankylo.lootTable.find((l) => l.resKey === key || l.itemKey === key)!;
+  assert.equal(loot.resources.meat, Math.round(entry('meat').min * 1.56 * 76));
+  assert.equal(loot.items.goldenBones, entry('goldenBones').min);
 });
 
 test('Mehr Stufe heißt immer mehr Stärke, und schon der schwächste Raptor ist stärker als jeder Compsognathus', () => {

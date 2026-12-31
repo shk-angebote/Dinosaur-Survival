@@ -14,9 +14,9 @@ Stand: mit dem Auftraggeber abgestimmt. **Etappe 1 bis 4 sind gebaut** (Besetzun
 ## Wächter
 
 - Zu Beginn jeder Schlacht halten neutrale Wächter den Vulkan und die vier Nester.
-  Sie sind so stark wie ein Dino der Karte: das Nest wie ein Stegosaurus Stufe 9 (345.215),
-  der Vulkan wie ein Ankylosaurus Stufe 15 (1.039.528). Zahlen in `src/shared/volcanoGuardians.ts`.
-- Zum Vergleich: Ein voller Trupp schafft um Signalfeuer 10 etwa 163.000, um Signalfeuer 15 etwa 619.000.
+  Sie sind so stark wie ein Dino der Karte: das Nest wie ein Stegosaurus Stufe 9 (1.701.778),
+  der Vulkan wie ein Ankylosaurus Stufe 15 (7.711.310). Zahlen in `src/shared/volcanoGuardians.ts`.
+- Zum Vergleich: Ein voller Marsch schafft mit gleich hoher Taverne um Signalfeuer 10 etwa 0,9 Mio., um Signalfeuer 15 etwa 4 Mio., um Signalfeuer 20 etwa 10 Mio.
   Ein Nest fällt also einem guten Einzeltrupp, der Vulkan in der Regel einer Rallye.
 - Angriffskraft zählt voll. Die alten Grenzen (250.000 allein, 2,5 Millionen als Rallye) sind seit dem 28.12.2026 weg,
   weil der Server die Kraft selbst rechnet.

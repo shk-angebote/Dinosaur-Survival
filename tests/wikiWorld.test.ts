@@ -57,7 +57,7 @@ test('Events: Stärken, Belohnungen und Ziele sind die des Spiels', () => {
     const t = WORLD_RALLY_TARGETS.find((x) => x.targetId === b.typeId)!;
     has('/events/boss-dinos', t.targetName, `>${num(t.power)}<`, `>${num(t.rewardResources.meat)}<`);
   }
-  const r = dodoPersonalReward(10_000, 1);
+  const r = dodoPersonalReward(50_000, 1);
   has('/events/dodo-jagd', `>${num(r.resources.meat!)}<`, `>${num(r.items.heroXp)}<`);
 });
 

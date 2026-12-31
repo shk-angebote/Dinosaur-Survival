@@ -125,11 +125,12 @@ const HOME = NOON + 100 * SEC; // plus eine Minute je Kammer
 
 /**
  * Spieler a3 (1.000 Schleuderer, 100 Ausdauer) und seine Westhöhle im leichten Testmodus.
- * Kammer 1 bis 7 sind dort 544, 798, 1.114, 1.599, 2.619, 3.452 und 5.007 stark, ein Schleuderer 14.
+ * Kammer 1 bis 7 sind dort 900, 2.057, 3.431, 5.697, 11.748, 17.018 und 28.981 stark, ein Schleuderer (Rang 7) 63.
  */
 function explorer(won?: string[]) {
   const f = afterFight(won);
   const book = f.ledgers.get('a3');
+  book.troops.tiers.slinger = { 7: 1000 };
   const access = (caveId = 'cave_west') => caveAccess({ ...f.cc, easy: true }, 'a3', caveId);
   /** 300 Schleuderer, 50 Sekunden Weg; `luck` ist der Wurf je Kammer. */
   const send = (depth: unknown, over: Record<string, unknown> = {}, nowMs = NOON, luck = 0.99, door: CaveAccess = access(), reserved?: Reservation) =>
@@ -157,7 +158,7 @@ test('Losschicken: Ergebnis, Zeiten und Kosten stehen fest, gebucht wird noch ni
   const { book, sent } = explorer();
   const job = sent(6);
   assert.deepEqual(job, {
-    id: 'd1', caveId: 'cave_west', fight: START, from: 1, to: 6, reached: 6, victory: true, heroIds: [], troops: men(300), wounded: men(12),
+    id: 'd1', caveId: 'cave_west', fight: START, from: 1, to: 6, reached: 6, victory: true, heroIds: [], troops: men(300), wounded: men(22),
     startedAt: NOON, arriveAt: NOON + 50 * SEC, leavesAt: NOON + 50 * SEC + 6 * MIN, returnAt: HOME + 6 * MIN,
   });
   assert.deepEqual(book.world.delves, [job]);
@@ -173,11 +174,11 @@ test('Heimholen: Beute, Fortschritt und Verwundete genau einmal, der nächste Tr
   assert.deepEqual(home(HOME + 6 * MIN).items, delveLoot('cave_west', 1, 6));
   assert.deepEqual(book.inventory, { pvePaint: 25, pvpPaint: 17, goldenBones: 1 });
   assert.deepEqual(book.world.chambers, { cave_west: { fight: START, cleared: 6 } });
-  assert.deepEqual(pending(), [['infirmary', 12]], 'alle ins Krankenzelt, niemand fällt');
+  assert.deepEqual(pending(), [['infirmary', 22]], 'alle ins Krankenzelt, niemand fällt');
   assert.deepEqual(book.world.delves, []);
   assert.equal(code(collectDelve(book, 'd1', HOME + 7 * MIN)), 'no_delve');
   assert.deepEqual([book.inventory.pvePaint, pending().length], [25, 1]);
-  const next = sent(7, { marchId: 'd2' }, HOME + 7 * MIN, 0.5);
+  const next = sent(7, { marchId: 'd2' }, HOME + 7 * MIN, 0.2);
   assert.deepEqual([next.from, next.reached, next.victory, next.leavesAt - next.arriveAt], [7, 7, true, MIN]);
   home(next.returnAt, 'd2');
   assert.deepEqual([book.inventory.pvpPaint, book.world.chambers.cave_west.cleared], [25, 7]);
@@ -195,7 +196,7 @@ test('Heimholen ohne Rucksack im Buch: Der Trupp wartet, statt seine Beute zu ve
 test('Scheitern: keine Beute und kein Fortschritt, früher Geräumtes bleibt, jeder vierte kommt verwundet heim', () => {
   const { book, sent, home, pending } = explorer();
   home(sent(2).returnAt);
-  const job = sent(8, { marchId: 'd2' }, HOME + 2 * MIN, 0.7); // Kammer 7 steht 61 zu 39
+  const job = sent(8, { marchId: 'd2' }, HOME + 2 * MIN, 0.7); // Kammer 7 steht 20 zu 80
   assert.deepEqual([job.from, job.to, job.reached, job.victory, job.wounded.slinger], [3, 8, 7, false, 75]);
   assert.equal(job.leavesAt - job.arriveAt, 5 * MIN, 'in der verlorenen Kammer kehrt er um');
   assert.deepEqual(home(job.returnAt, 'd2').items, {});
@@ -206,21 +207,28 @@ test('Scheitern: keine Beute und kein Fortschritt, früher Geräumtes bleibt, je
 });
 
 test('Scheitern: schon in der ersten Kammer, oder wenn es unterwegs mehr als jeden vierten getroffen hat', () => {
-  const weak = explorer().sent(3, { troops: men(10) }, NOON, 0);
-  assert.deepEqual([weak.reached, weak.victory, weak.wounded.slinger, weak.returnAt], [1, false, 2, HOME + MIN], 'ein Viertel so stark: auch mit Glück keine Chance');
-  const lucky = explorer().sent(3, { troops: men(39) }, NOON, 0);
-  assert.deepEqual([lucky.reached, lucky.victory, lucky.wounded.slinger], [3, false, 11], '4 in Kammer 1, 7 in Kammer 2, mehr als ein Viertel von 39');
+  const weak = explorer().sent(3, { troops: men(7) }, NOON, 0);
+  assert.deepEqual([weak.reached, weak.victory, weak.wounded.slinger, weak.returnAt], [1, false, 1, HOME + MIN], 'nicht halb so stark: auch mit Glück keine Chance');
+  const x = explorer();
+  x.book.world.chambers = { cave_west: { fight: START, cleared: 4 } };
+  const lucky = x.sent(7, { troops: men(187) }, NOON, 0);
+  assert.deepEqual([lucky.reached, lucky.victory, lucky.wounded.slinger], [7, false, 56], '20 in Kammer 5, 36 in Kammer 6, mehr als ein Viertel von 187');
 });
 
 test('Wie bei der Jagd: Die Forschung senkt die Verwundeten, die passende Heldenrolle bringt 4 %', () => {
   const x = explorer();
   x.book.inputs.completedTechs = ['war_losses_1', 'war_losses_2', 'war_losses_3', 'war_losses_4', 'war_losses_5'];
   assert.equal(x.sent(7, {}, NOON, 0.7).wounded.slinger, 60, '20 % weniger als 75');
-  // Ein Held (460) und ein Schleuderer (14) gegen 544: Tank 91 %, Fernkampf 87 % der Stärke
-  assert.equal(explorer().sent(1, { heroIds: ['rexar'], troops: men(1) }, NOON, 0.8).victory, true);
-  assert.equal(explorer().sent(1, { heroIds: ['aurelia'], troops: men(1) }, NOON, 0.8).victory, false);
+  // Ein Held (460) und 23 einfache Schleuderer (je 14) gegen 900: Tank 90 %, Fernkampf 87 % der Stärke
+  const beginner = () => {
+    const b = explorer();
+    b.book.troops.tiers.slinger = { 1: 1000 };
+    return b;
+  };
+  assert.equal(beginner().sent(1, { heroIds: ['rexar'], troops: men(23) }, NOON, 0.8).victory, true);
+  assert.equal(beginner().sent(1, { heroIds: ['aurelia'], troops: men(23) }, NOON, 0.8).victory, false);
   // Kayas Jagdinstinkt zählt gegen Raptoren mehr als die Rolle
-  assert.equal(explorer().sent(1, { heroIds: ['kaya'], troops: men(1) }, NOON, 0.8).victory, true);
+  assert.equal(beginner().sent(1, { heroIds: ['kaya'], troops: men(23) }, NOON, 0.8).victory, true);
 });
 
 test('Alle 10 Kammern geräumt: erst nach dem nächsten Kampf wieder', () => {

@@ -34,7 +34,7 @@ export const WORLD_BOSS = {
   damageRoll: [0.9, 1.1] as const,
   woundedShare: 0.05,
   woundedBedShare: 0.1,
-  personal: { base: 250, maxTier: 10, minutesPerTier: 15, minEachPerTier: 750, tiersPerBone: 2 },
+  personal: { base: 1000, maxTier: 10, minutesPerTier: 15, minEachPerTier: 750, tiersPerBone: 2 },
   /** Platz bis einschließlich `upTo`: Saphire, Goldene Knochen, Beschleuniger (1 h). */
   places: [
     { upTo: 1, sapphires: 60, goldenBones: 3, speedups: 3 },

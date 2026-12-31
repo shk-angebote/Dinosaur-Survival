@@ -216,7 +216,7 @@ ${kit.notes([
   // ------------------------------------------------------------ Dodo-Jagd
 
   const reward = DODO_REWARD;
-  const [half, quarter] = reward.fade;
+  const [half, quarter, tenth] = reward.fade;
   event('dodo-jagd', T`Dodo-Jagd`, T`Startet die Allianz selbst, danach ${num(DODO_CONFIG.cooldownMs / HOUR)} Stunden Pause`, T`Ein Event für die ganze Allianz: In 30 Minuten macht ihr dem Dodo so viel Schaden wie möglich.`, T`dodo dodonest allianz runenstein schaden`,
     `${kit.facts([
       [T`Start`, T`Anführer oder Vize-Anführer`], [T`Dauer`, minutes(DODO_CONFIG.durationMs)],
@@ -236,7 +236,7 @@ ${kit.table(T`Belohnung nach Schaden`, [T`Dein Schaden`, ...RES().map(([, l]) =>
       const r = dodoPersonalReward(damage, 1);
       return [num(damage), ...RES().map(([k]) => num(r.resources[k as 'meat'] ?? 0)), num(r.items.heroXp), num(r.items.goldenBones), num(r.items.dodoEssence)];
     }))}
-<p>${T`Ab Schadensstufe ${half.fromTier} zählt jede weitere nur noch zu ${pct(half.share)}, ab Stufe ${quarter.fromTier} nur noch zu ${pct(quarter.share)}. Je Event gibt es höchstens ${reward.goldenBones.maxPerEvent} × ${kit.itemLink('goldenBones')} und ${reward.runestones.maxPerEvent} × ${kit.itemLink('dodoEssence')}.`}</p>
+<p>${T`Ab Schadensstufe ${half.fromTier} zählt jede weitere nur noch zu ${pct(half.share)}, ab Stufe ${quarter.fromTier} nur noch zu ${pct(quarter.share)}, ab Stufe ${tenth.fromTier} nur noch zu ${pct(tenth.share)}. Je Event gibt es höchstens ${reward.goldenBones.maxPerEvent} × ${kit.itemLink('goldenBones')} und ${reward.runestones.maxPerEvent} × ${kit.itemLink('dodoEssence')}.`}</p>
 <h2>${T`Belohnung für die Allianz`}</h2>
 <p>${T`Ab ${num(reward.alliance.minTotalDamage)} Schaden aller zusammen kommen je Dodo-Stufe ${resText(reward.alliance.resourcesPerLevel)} ins Allianz-Lager, soweit Platz ist. Dazu gibt es ${num(ALLIANCE_EP_SOURCES.dodo.unitEp)} ${link('allianz#level', T`Allianz-EP`)}.`}</p>`);
 

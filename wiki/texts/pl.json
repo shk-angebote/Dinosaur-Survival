@@ -12,7 +12,7 @@
  "<a href=\"{0}/truppen\">Soldaten</a>": "<a href=\"{0}/truppen\">Żołnierze</a>",
  "Ab Gebäudestufe": "Od poziomu budynku",
  "Ab Schaden": "Od obrażeń",
- "Ab Schadensstufe {0} zählt jede weitere nur noch zu {1}, ab Stufe {2} nur noch zu {3}. Je Event gibt es höchstens {4} × {5} und {6} × {7}.": "Od progu {0} każdy kolejny liczy się tylko w {1}, od progu {2} tylko w {3}. Za wydarzenie dostajesz najwyżej {4} × {5} i {6} × {7}.",
+ "Ab Schadensstufe {0} zählt jede weitere nur noch zu {1}, ab Stufe {2} nur noch zu {3}, ab Stufe {4} nur noch zu {5}. Je Event gibt es höchstens {6} × {7} und {8} × {9}.": "Od progu {0} każdy kolejny liczy się tylko w {1}, od progu {2} tylko w {3}, od progu {4} tylko w {5}. Za wydarzenie dostajesz najwyżej {6} × {7} i {8} × {9}.",
  "Ab Signalfeuer {0}": "Od Ogniska {0}",
  "Ab Signalfeuer {0} ist die {1} offen. Tritt früh einer bei, denn ihre Boni gelten für jedes Mitglied.": "Od Ogniska {0} otwiera się: {1}. Dołącz wcześnie, bo premie działają dla każdego członka.",
  "Ab Signalfeuer {0}, für beide Seiten": "Od Ogniska {0}, dla obu stron",
@@ -184,7 +184,7 @@
  "Die Dinojagd bringt mehr ein.": "Polowania na dinozaury dają więcej.",
  "Die Gebiete der Weltkarte": "Obszary mapy świata",
  "Die Monatsrangliste": "Ranking miesięczny",
- "Die Rohstoffe gelten für Stufe {0}, jede Stufe darüber bringt 14 % davon mehr. Dazu kommen immer Splitter-Amethyste und Helden-XP.": "Surowce podane są dla poziomu {0}, każdy wyższy poziom dodaje 14 % tej ilości. Do tego zawsze dochodzą Odłamki Ametystu i PD bohatera.",
+ "Die Rohstoffe gelten für Stufe {0}. Höhere Stufen bringen mehr, auf Stufe {1} ist es {2}-mal so viel. Dazu kommen immer Splitter-Amethyste und Helden-XP.": "Surowce podane są dla poziomu {0}. Wyższe poziomy dają więcej: na poziomie {1} jest to {2} razy tyle. Do tego zawsze dochodzą Odłamki Ametystu i PD bohatera.",
  "Die Rohstoffe richten sich nach deiner eigenen Produktion. Die Menge gibt es von jeder Sorte, mindestens aber die angegebene Zahl.": "Surowce zależą od twojej własnej produkcji. Tę ilość dostajesz z każdego rodzaju, co najmniej jednak podaną liczbę.",
  "Die Ränge": "Rangi",
  "Die Sieger bekommen bis zur nächsten Schlacht mehr Rohstoffe aus ihren Gebäuden und schnellere Märsche. Wie viel, hängt von den Soldaten und Helden ab, die im Vulkan saßen. Es zählt der beste Stand während der Schlacht. Mehr als {0} % Rohstoffe und {1} % Marschtempo sind nicht möglich.": "Do następnej bitwy zwycięzcy dostają więcej surowców z budynków i szybciej maszerują. Wysokość zależy od żołnierzy i bohaterów, którzy byli na wulkanie. Liczy się najlepszy stan podczas bitwy. Więcej niż {0} % surowców i {1} % tempa marszu nie jest możliwe.",
@@ -803,5 +803,6 @@
  "Bei Märschen kommen Forschung und Begleiter noch in Prozent dazu.": "Przy marszach badania i towarzysze dodają jeszcze procent.",
  "Soldaten je Marsch": "Żołnierze na marsz",
  "Plätze je Rallye": "Miejsca na rajd",
- "Höchstens {0} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.": "Najwyżej {0} darmowych kości dziennie. Nowy dzień zaczyna się o 0:00 czasu świata."
+ "Höchstens {0} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.": "Najwyżej {0} darmowych kości dziennie. Nowy dzień zaczyna się o 0:00 czasu świata.",
+ "Jagd, Sammelstellen und Expeditionen geben zusammen höchstens {0} am Tag": "Polowania, miejsca zbierania i wyprawy dają łącznie najwyżej {0} dziennie"
 }

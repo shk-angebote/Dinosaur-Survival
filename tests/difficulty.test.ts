@@ -4,11 +4,12 @@ import { DINO_SPECIES, getDinoCombatPower } from '../src/shared/dinoRules.ts';
 import { getExplorationEnemyPower, getExplorationStage } from '../src/shared/explorationConfig.ts';
 import { EXPEDITION_RULES, rollExpeditionOutcome } from '../src/shared/expeditionRules.ts';
 
-test('Jagd-Dinos: Faktor 16, Raptor Stufe 6 liegt bei etwa 150.000 (Spieler mit Signalfeuer 6)', () => {
+test('Jagd-Dinos: Raptor Stufe 3 für Anfänger, T-Rex Stufe 25 für ausgebaute Spieler', () => {
   const by = (id: string) => DINO_SPECIES.find((s) => s.id === id)!;
-  assert.equal(getDinoCombatPower(by('velociraptor'), 3), 54379);
-  const p = getDinoCombatPower(by('velociraptor'), 6);
-  assert.ok(p > 145_000 && p < 155_000, String(p));
+  assert.equal(getDinoCombatPower(by('velociraptor'), 3), 90_000);
+  assert.equal(getDinoCombatPower(by('velociraptor'), 6), 531_752);
+  const top = getDinoCombatPower(by('tyrannosaurus'), 25);
+  assert.ok(top > 39_000_000 && top < 39_300_000, String(top));
 });
 
 test('Erkundungs-Gegner: 200 Stufen, Stufe 40 rund 150.000, Stufe 200 rund 8 Mio.', () => {

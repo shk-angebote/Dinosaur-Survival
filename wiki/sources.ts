@@ -48,6 +48,7 @@ export function itemSources(): Map<string, Source[]> {
   for (const id of Object.keys(huntSupply(1))) add(id, 'Jagd', T`Jede gewonnene Dinojagd, wenn du einen Stall hast`);
 
   // Sammeln
+  add('goldenBones', 'Jagd', T`Jagd, Sammelstellen und Expeditionen geben zusammen höchstens ${PLAY_DROPS.perDay.goldenBones} am Tag`);
   add('bones', 'Sammeln', T`Sammelstellen: 45 % Chance auf 1`);
   add('goldenBones', 'Sammeln', T`Sammelstellen ab Stufe 5: 18 % Chance auf 1`);
   for (const id of Object.keys(gatherSupply(1, 1))) add(id, 'Sammeln', T`Sammelstellen, wenn du einen Stall hast. Je höher die Stelle, desto mehr`);
@@ -134,7 +135,7 @@ export function itemSources(): Map<string, Source[]> {
 
   // Allianz
   add('goldenBones', 'Allianz', T`Dodo-Jagd: 1 je ${DODO_REWARD.goldenBones.tiersPerBone} Schadensstufen, höchstens ${DODO_REWARD.goldenBones.maxPerEvent}`, 'page:events/dodo-jagd');
-  add('dodoEssence', 'Allianz', T`Dodo-Jagd: ${DODO_REWARD.runestones.perEffectiveTier} je Schadensstufe, höchstens ${DODO_REWARD.runestones.maxPerEvent}`, 'page:events/dodo-jagd');
+  add('dodoEssence', 'Allianz', T`Dodo-Jagd: ${num(DODO_REWARD.runestones.perEffectiveTier)} je Schadensstufe, höchstens ${DODO_REWARD.runestones.maxPerEvent}`, 'page:events/dodo-jagd');
   add('heroXp', 'Allianz', T`Dodo-Jagd: ${DODO_REWARD.perTier.heroXp} je Schadensstufe`, 'page:events/dodo-jagd');
   for (const id of Object.keys(dodoSupply(1))) add(id, 'Allianz', T`Dodo-Jagd, wenn du einen Stall hast`, 'page:events/dodo-jagd');
   addAll(RALLY_SUPPLY, 'Allianz', (n) => T`Gewonnene Rallye gegen einen Boss-Dino: ${num(n)}, wenn du einen Stall hast`, 'page:events/boss-dinos');

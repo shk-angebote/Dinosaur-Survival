@@ -1,7 +1,7 @@
 /** Alle Gegenstände müssen durch Spielen erreichbar sein, Beschleuniger und Teleport auch durch Jagen, Sammeln und Expeditionen. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addPlayDrop, dropHint, expeditionDrop, gatherDrop, huntDrop, NAME_TOKEN_GIFT, PLAY_DROPS, SPEEDUP_TARGETS, TELEPORT_ITEM } from '../src/shared/playDrops.ts';
+import { addPlayDrop, dropHint, expeditionDrop, gatherDrop, goldenBoneHint, huntDrop, NAME_TOKEN_GIFT, PLAY_DROPS, sanitizeDropTally, SPEEDUP_TARGETS, TELEPORT_ITEM } from '../src/shared/playDrops.ts';
 import { GIFT_ITEMS } from '../src/shared/giftItems.ts';
 import { DINO_SPECIES } from '../src/shared/dinoRules.ts';
 import { EXPEDITION_RULES, rollExpeditionOutcome } from '../src/shared/expeditionRules.ts';
@@ -75,6 +75,26 @@ test('Tageslimit über alle Quellen, am nächsten Tag geht es weiter', () => {
   assert.deepEqual([sum(), items[TELEPORT_ITEM]], [PLAY_DROPS.perDay.speedups + 1, 2]);
 });
 
+test('Goldene Knochen: höchstens 8 am Tag aus Jagd, Sammeln und Expeditionen zusammen', () => {
+  const NONE = { speedup: 0, teleport: 0 };
+  let book: { playDrops?: any } = {};
+  const find = (goldenBones: number, at = T0) => {
+    const items: Record<string, number> = { goldenBones, bones: 3 };
+    addPlayDrop(book, items, NONE, at, () => 0.99);
+    assert.equal(items.bones, 3, 'andere Funde bleiben');
+    return items.goldenBones;
+  };
+  assert.deepEqual([2, 2, 2, 1].map((n) => find(n)), [2, 2, 2, 1]);
+  book = { playDrops: sanitizeDropTally(JSON.parse(JSON.stringify(book.playDrops))) };
+  assert.equal(find(2), 1, 'nur noch der Rest, auch nach einem Neustart');
+  assert.equal(find(1), undefined, 'danach keiner mehr');
+  assert.equal(find(2, T0 + DAY), 2, 'morgen geht es weiter');
+  const old = { playDrops: { day: Math.floor(T0 / DAY), speedups: 1, teleports: 0 } };
+  const items: Record<string, number> = { goldenBones: 1 };
+  addPlayDrop(old, items, NONE, T0, () => 0.99);
+  assert.equal(items.goldenBones, 1, 'alter Zähler ohne Knochen');
+});
+
 test('Chancen: längere Expeditionen lohnen mehr, wenig sammeln bringt fast nichts, Unbekanntes nichts', () => {
   const e = ['amber_river', 'raptor_nest', 'mammoth_grave', 'obsidian_crater'].map((id) => expeditionDrop(id).speedup);
   assert.deepEqual([...e].sort((a, b) => a - b), e);
@@ -125,9 +145,22 @@ test('Expedition und Jagd: Funde kommen im Rucksack an, das Tageslimit übersteh
   }
 });
 
+test('Goldene Knochen: Das Limit gilt auch beim Abholen einer Expedition', () => {
+  const run = (goldenBones: number) => {
+    const cmd = (book: any, c: object, at: number) => executeEconomyCommand(book, 'u', c as never, {}, at) as any;
+    const a = cmd(sync(undefined, blob(4), T0).ledger, { type: 'expedition_start', targetId: 'mammoth_grave' }, T0 + 1000);
+    assert.equal(a.response.ok, true, JSON.stringify(a.response.error));
+    a.ledger.playDrops = { day: Math.floor(T0 / DAY), speedups: 3, teleports: 1, goldenBones };
+    return cmd(a.ledger, { type: 'expedition_collect', expeditionId: a.ledger.expeditions.active[0].id }, T0 + 3 * 3_600_000).ledger.inventory.goldenBones ?? 0;
+  };
+  assert.deepEqual([run(7), run(8)], [1, 0]);
+});
+
 test('Anzeige: Hinweis mit den echten Chancen, übersetzt; jeder Gegenstand hat einen Namen', () => {
   assert.equal(dropHint(huntDrop()), 'Zufallsfund: 8 % Beschleuniger · 0,6 % Siedlungs-Teleport');
   for (const lang of ['en', 'tr', 'fr', 'pl', 'nl', 'ko', 'zh'] as const) assert.notEqual(tm(dropHint(huntDrop()), lang), dropHint(huntDrop()), lang);
+  assert.equal(goldenBoneHint(), 'Goldene Knochen: höchstens 8 am Tag aus Jagd, Sammeln und Expeditionen');
+  for (const lang of ['en', 'tr', 'fr', 'pl', 'nl', 'ko', 'zh'] as const) assert.notEqual(tm(goldenBoneHint(), lang), goldenBoneHint(), lang);
   for (const i of GIFT_ITEMS) assert.ok(getInventoryItemDisplay({ id: i.id }).name, i.id);
 });
 

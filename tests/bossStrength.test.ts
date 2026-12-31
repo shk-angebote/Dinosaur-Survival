@@ -33,7 +33,7 @@ test('Jeder Boss ist stärker als der stärkste normale Dino seiner Art und als 
 });
 
 /** Beispiel-Trupp eines Spielers: drei Helden und ein volles Dorf, die Soldaten je zu einem Drittel Stufe 1, zweithöchste und höchste. */
-function exampleSquad(target: RallyTargetDTO, p: { bonfire: number; heroLevel: number; stars: number; skill: number; perType: number; techs: number }) {
+function exampleSquad(target: RallyTargetDTO, p: { bonfire: number; heroLevel: number; stars: number; skill: number; perType: number; techs: number; tavern?: number }) {
   const heroIds = Object.keys(HERO_ROSTER).filter((id) => HERO_ROSTER[id] === 'epic').slice(0, 3);
   const skills = () => [p.skill, p.skill, p.skill];
   const heroes = Object.fromEntries(heroIds.map((id) => [id, { unlocked: true, level: p.heroLevel, stars: p.stars, starTier: 0, shards: 0, skills: { pvp: skills(), pve: skills() } }])) as any;
@@ -42,11 +42,12 @@ function exampleSquad(target: RallyTargetDTO, p: { bonfire: number; heroLevel: n
   const third = p.perType / 3;
   const tiers = () => ({ 1: third, [top - 1]: third, [top]: third });
   const ledger = {
+    buildings: { tavern: { level: p.tavern ?? 0 } },
     troops: { tiers: { slinger: tiers(), clubman: tiers(), dinorider: tiers() }, away: { slinger: {}, clubman: {}, dinorider: {} }, jobs: {} },
     vip: { points: 0 }, heroes, gear: {}, inputs: { completedTechs },
   } as any;
   const home = { slinger: p.perType, clubman: p.perType, dinorider: p.perType };
-  const troops = fitTroops(home, marchCapacity(heroIds, heroes, (id) => completedTechs.includes(id), 0));
+  const troops = fitTroops(home, marchCapacity(heroIds, heroes, (id) => completedTechs.includes(id), p.tavern ?? 0));
   const squad = evaluateRallySquad(ledger, { slinger: troops.slinger, rider: troops.dinorider, clubber: troops.clubman }, { heroIds: [], troops: { slinger: 0, clubman: 0, dinorider: 0 } }, target, heroIds);
   assert.ok(squad.ok);
   return { squad, tier: top - 1 };
@@ -74,4 +75,17 @@ test('Ein knapper Sieg lohnt sich: Die Beute deckt Heilung und Ersatz der Soldat
       assert.ok(sum(mine.loot) > cost * 2, `${target.targetName}, ${n} Spieler mit ${name}: Beute ${sum(mine.loot)}, Verluste kosten ${Math.round(cost)}`);
     }
   }
+});
+
+test('Mit Taverne und vollem Marsch passt zu jedem Ausbaustand ein Boss: allein zu stark, zu dritt machbar', () => {
+  const boss = (id: string) => WORLD_RALLY_TARGETS.find((t) => t.targetId === id)!;
+  /** Kraft eines einzelnen Trupps im Kampf, mit den Boni seiner Helden. */
+  const share = (target: RallyTargetDTO, p: Parameters<typeof exampleSquad>[1]) =>
+    evaluateRallyCombat({ rallyId: 'r', leaderId: 'p0', target, participants: [{ ...exampleSquad(target, p).squad, playerId: 'p0', name: '', totalTroops: 0, joinedAt: 0, claimed: false }] } as any, 1).battleResult.totalRallyPower / target.power;
+  const rows = {
+    sf10: share(boss('boss_alpha_raptor'), { bonfire: 10, heroLevel: 22, stars: 2, skill: 2, perType: 7200, techs: 2, tavern: 10 }),
+    sf15: share(boss('boss_obsidian_stego'), { bonfire: 15, heroLevel: 32, stars: 3, skill: 4, perType: 15_600, techs: 3, tavern: 15 }),
+    sf20: share(boss('boss_magma_ankylo'), { bonfire: 20, heroLevel: 45, stars: 4, skill: 5, perType: 27_900, techs: 4, tavern: 20 }),
+  };
+  for (const [name, part] of Object.entries(rows)) assert.ok(part > 1 / 3 && part < 0.8, `${name}: ${part.toFixed(2)} der Boss-Stärke`);
 });

@@ -171,8 +171,8 @@ export const WORLD_NODES = [
 ];
 
 // Dino-Arten und Dino-Stärke liegen jetzt in src/shared/dinoRules.ts (Browser und Server benutzen dieselben Werte).
-import { DINO_SPECIES, getDinoCombatPower } from '../shared/dinoRules';
-export { DINO_SPECIES, getDinoCombatPower };
+import { DINO_SPECIES, dinoLootSpan, dinoResourceFactor, getDinoCombatPower } from '../shared/dinoRules';
+export { DINO_SPECIES, dinoLootSpan, dinoResourceFactor, getDinoCombatPower };
 
 
 // 10 wilde Saurier-Standorte verschiedener Level (St. 1 bis 25) auf der Weltkarte

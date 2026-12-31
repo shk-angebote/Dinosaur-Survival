@@ -41,6 +41,7 @@ export const DINO_SPECIES: DinoSpeciesRule[] = [
     levelRange: [3, 6],
     accent: '#fb923c',
     powerFactor: 0.98,
+    powerByLevel: [90_000],
     counterRole: 'Tank',
     habitat: 'Raptor-Gelege & Lavagrat',
     desc: 'Intelligente Jäger mit sichelförmigen Krallen, die Beutetrupps gezielt einkreisen und flankieren.',
@@ -70,7 +71,7 @@ export const DINO_SPECIES: DinoSpeciesRule[] = [
       { label: 'Urzeit-Knochen', itemKey: 'bones', chancePct: 75, min: 1, max: 2 },
       { label: 'PvE-Malerei', itemKey: 'pvePaint', chancePct: 52, min: 2, max: 3 },
       { label: 'Ausrüstungskiste', itemKey: 'gearChest', chancePct: 28, min: 1, max: 1 },
-      { label: 'Goldener Knochen', itemKey: 'goldenBones', chancePct: 8, min: 1, max: 1 },
+      { label: 'Goldener Knochen', itemKey: 'goldenBones', chancePct: 6, min: 1, max: 1 },
       { label: 'Schamanen-Totem', itemKey: 'shamanTotem', chancePct: 18, min: 1, max: 1 }
     ]
   },
@@ -91,7 +92,7 @@ export const DINO_SPECIES: DinoSpeciesRule[] = [
       { label: 'Urzeit-Knochen', itemKey: 'bones', chancePct: 82, min: 2, max: 3 },
       { label: 'PvE-Malerei', itemKey: 'pvePaint', chancePct: 60, min: 2, max: 4 },
       { label: 'Ausrüstungskiste', itemKey: 'gearChest', chancePct: 35, min: 1, max: 1 },
-      { label: 'Goldener Knochen', itemKey: 'goldenBones', chancePct: 12, min: 1, max: 1 },
+      { label: 'Goldener Knochen', itemKey: 'goldenBones', chancePct: 8, min: 1, max: 1 },
       { label: 'Schamanen-Totem', itemKey: 'shamanTotem', chancePct: 25, min: 1, max: 1 }
     ]
   },
@@ -112,7 +113,7 @@ export const DINO_SPECIES: DinoSpeciesRule[] = [
       { label: 'Urzeit-Knochen', itemKey: 'bones', chancePct: 90, min: 2, max: 3 },
       { label: 'PvE-Malerei', itemKey: 'pvePaint', chancePct: 68, min: 3, max: 5 },
       { label: 'Ausrüstungskiste', itemKey: 'gearChest', chancePct: 42, min: 1, max: 2 },
-      { label: 'Goldener Knochen', itemKey: 'goldenBones', chancePct: 18, min: 1, max: 1 },
+      { label: 'Goldener Knochen', itemKey: 'goldenBones', chancePct: 12, min: 1, max: 1 },
       { label: 'Schamanen-Totem', itemKey: 'shamanTotem', chancePct: 32, min: 1, max: 1 }
     ]
   },
@@ -181,11 +182,24 @@ export const DINO_SPECIES: DinoSpeciesRule[] = [
   }
 ];
 
-/** Schwierigkeit der Jagd (Entscheidung des Auftraggebers, 18.12.2026: Faktor 16, damit ein Glutklauen-Raptor Stufe 6 etwa 150.000 Kampfkraft hat, was ein Spieler mit Signalfeuer 6 hat). Vorher 3. */
-export const DINO_STRENGTH_MULTIPLIER = 16;
+/** Schwierigkeit der Jagd, passend zu den großen Märschen (marchSize.ts). Über `LEVEL_EXPONENT` werden hohe Stufen zusätzlich stärker. */
+export const DINO_STRENGTH_MULTIPLIER = 13.6;
+const LEVEL_EXPONENT = 0.8;
 
 /** Stärke eines Dinos der Art auf der Stufe. */
 export function getDinoCombatPower(species: Pick<DinoSpeciesRule, 'powerFactor' | 'levelRange' | 'powerByLevel'> | null | undefined, level: number): number {
   if (!species) return 500;
-  return species.powerByLevel?.[level - species.levelRange[0]] ?? Math.round((480 + level * 310 + Math.pow(level, 2.15) * 85) * (species.powerFactor * 1.5) * DINO_STRENGTH_MULTIPLIER);
+  return species.powerByLevel?.[level - species.levelRange[0]]
+    ?? Math.round((480 + level * 310 + Math.pow(level, 2.15) * 85) * (species.powerFactor * 1.5) * DINO_STRENGTH_MULTIPLIER * Math.pow(level, LEVEL_EXPONENT));
+}
+
+/** Rohstoffbeute wächst mit der Stufe, weil auch die Trupps und ihre Heilkosten wachsen. Der Anfänger-Dino bleibt, wie er war. Gegenstände wachsen nicht mit. */
+export function dinoResourceFactor(species: Pick<DinoSpeciesRule, 'id' | 'levelRange'>, level: number): number {
+  return (1 + (level - species.levelRange[0]) * 0.14) * (species.id === 'compsognathus' ? 1 : 4 * level);
+}
+
+/** Spanne eines Beute-Eintrags von der niedrigsten bis zur höchsten Stufe der Art, für die Anzeige. */
+export function dinoLootSpan(species: Pick<DinoSpeciesRule, 'id' | 'levelRange'>, entry: DinoLootEntryRule): [number, number] {
+  const [from, to] = species.levelRange;
+  return entry.resKey ? [Math.round(entry.min * dinoResourceFactor(species, from)), Math.round(entry.max * dinoResourceFactor(species, to))] : [entry.min, entry.max];
 }

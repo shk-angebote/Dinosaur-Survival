@@ -56,22 +56,22 @@ test('Schaden, Verwundete, Stufen', () => {
   assert.equal(woundedCount(10_000, 2700, 2700), 270);
   assert.equal(woundedCount(10_000, 2700, 12), 12);
   assert.equal(woundedCount(10, 2700, 2700), 0);
-  assert.deepEqual([0, 249, 250, 500, 1000, 10 ** 9].map(personalTier), [0, 0, 1, 2, 3, 10]);
+  assert.deepEqual([0, 999, 1000, 2000, 4000, 10 ** 9].map(personalTier), [0, 0, 1, 2, 3, 10]);
   assert.deepEqual(productionReward({ meat: 4000, wood: 0, stone: 10 ** 9, fur: 100 }, 60, 750), { meat: 4000, wood: 750, stone: 200_000, fur: 750 });
   assert.equal(productionReward({ meat: 4000, wood: 0, stone: 0, fur: 0 }, 0, 0).meat, 0);
 });
 
 test('Belohnungen: Platz, Allianz und Sieg nur für den besten Charakter; wenige Teilnehmer halbieren', () => {
-  const s = newWorldBoss(SAT, [1000, 1000, 1000]);
-  hit(s, 'a', 600, 'X');
-  hit(s, 'a', 600, 'X');
-  hit(s, 'a_c2', 300, 'X');
-  hit(s, 'b', 500, 'X');
-  hit(s, 'c', 400, 'Y');
+  const s = newWorldBoss(SAT, [4000, 4000, 4000]);
+  hit(s, 'a', 2400, 'X');
+  hit(s, 'a', 2400, 'X');
+  hit(s, 'a_c2', 1200, 'X');
+  hit(s, 'b', 2000, 'X');
+  hit(s, 'c', 1600, 'Y');
   s.defeatedAt = SAT + HOUR;
   assert.deepEqual(worldBossRanking(s).map((e) => e.uid), ['a', 'b', 'c', 'a_c2']);
   const r = worldBossRewards(s);
-  // a: Stufe 3 (1200 Schaden), Platz 1 halbiert, Allianz 1, Sieg mit 2 Angriffen
+  // a: Stufe 3 (4800 Schaden), Platz 1 halbiert, Allianz 1, Sieg mit 2 Angriffen
   assert.equal(r.a.tier, 3);
   assert.equal(r.a.place, 1);
   assert.equal(r.a.alliancePlace, 1);

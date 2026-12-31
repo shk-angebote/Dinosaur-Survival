@@ -119,27 +119,27 @@ import { epForEvent } from '../src/shared/allianceLevel.ts';
 const wh = (n = 0) => ({ meat: n, wood: n, stone: n, fur: n });
 const active = (level: number, damage: Record<string, number>) => ({ level, lastStartAt: T0, endsAt: T0 + 30 * 60_000, damage, rallies: { a: 'r1' } });
 
-test('Stufen sind unbegrenzt: je 1000 Schaden eine Stufe, darunter keine', () => {
-  assert.equal(DODO_REWARD.stepDamage, 1000);
+test('Stufen sind unbegrenzt: je 5000 Schaden eine Stufe, darunter keine', () => {
+  assert.equal(DODO_REWARD.stepDamage, 5000);
   assert.equal(dodoTier(0), 0);
-  assert.equal(dodoTier(999), 0);
-  assert.equal(dodoTier(1000), 1);
-  assert.equal(dodoTier(1999), 1);
-  assert.equal(dodoTier(2000), 2);
-  assert.equal(dodoTier(1_234_567), 1234);
+  assert.equal(dodoTier(4999), 0);
+  assert.equal(dodoTier(5000), 1);
+  assert.equal(dodoTier(9999), 1);
+  assert.equal(dodoTier(10_000), 2);
+  assert.equal(dodoTier(6_170_000), 1234);
 });
 
 test('Persönliche Belohnung wächst mit der Stufe und mit der Dodo-Stufe, bleibt unter der Geschenk-Obergrenze', () => {
-  assert.equal(dodoPersonalReward(500, 1).tier, 0);
-  assert.deepEqual(dodoPersonalReward(500, 1).items, {});
-  const t1 = dodoPersonalReward(1000, 1);
-  const t2 = dodoPersonalReward(2000, 1);
-  const t10 = dodoPersonalReward(10_000, 1);
+  assert.equal(dodoPersonalReward(2_500, 1).tier, 0);
+  assert.deepEqual(dodoPersonalReward(2_500, 1).items, {});
+  const t1 = dodoPersonalReward(5_000, 1);
+  const t2 = dodoPersonalReward(10_000, 1);
+  const t10 = dodoPersonalReward(50_000, 1);
   assert.ok(t1.resources.meat! > 0 && t1.items.goldenBones! >= 1 && t1.items.heroXp! > 0);
   assert.equal(t2.resources.meat, t1.resources.meat! * 2);
   assert.equal(t10.resources.meat, t1.resources.meat! * 10);
-  assert.ok(dodoPersonalReward(1000, 5).resources.meat! > t1.resources.meat!);
-  const huge = dodoPersonalReward(10_000_000_000, 10);
+  assert.ok(dodoPersonalReward(5_000, 5).resources.meat! > t1.resources.meat!);
+  const huge = dodoPersonalReward(50_000_000_000, 10);
   for (const v of Object.values(huge.resources)) assert.ok(v! <= 1_000_000);
 });
 
@@ -149,23 +149,25 @@ test('Hohe Stufen zählen nur noch teilweise, Goldene Knochen sind pro Event beg
   assert.equal(dodoEffectiveTier(40), 35);
   assert.equal(dodoEffectiveTier(60), 45);
   assert.equal(dodoEffectiveTier(100), 55);
-  const t30 = dodoPersonalReward(30_000, 1);
-  const t60 = dodoPersonalReward(60_000, 1);
-  const t250 = dodoPersonalReward(250_000, 1);
+  assert.equal(dodoEffectiveTier(300), 105);
+  assert.equal(dodoEffectiveTier(400), 115);
+  const t30 = dodoPersonalReward(150_000, 1);
+  const t60 = dodoPersonalReward(300_000, 1);
+  const t250 = dodoPersonalReward(1_250_000, 1);
   assert.equal(t60.resources.meat, Math.floor(200 * 45));
   assert.ok(t60.resources.meat! < t30.resources.meat! * 2, 'zweite 30 Stufen bringen weniger');
-  assert.equal(dodoPersonalReward(1000, 1).items.goldenBones, 1);
-  assert.equal(dodoPersonalReward(3000, 1).items.goldenBones, 2);
+  assert.equal(dodoPersonalReward(5_000, 1).items.goldenBones, 1);
+  assert.equal(dodoPersonalReward(15_000, 1).items.goldenBones, 2);
   assert.equal(t30.items.goldenBones, 15);
   assert.equal(t250.items.goldenBones, 20, 'höchstens 20 Knochen');
-  assert.equal(dodoPersonalReward(250_000, 10).items.goldenBones, 20, 'Dodo-Stufe erhöht die Knochen nicht');
-  assert.equal(dodoTier(250_000), 250, 'Stufen bleiben unbegrenzt');
-  assert.equal(dodoPersonalReward(500, 1).items.dodoEssence, undefined);
-  assert.equal(dodoPersonalReward(8000, 1).items.dodoEssence, 16, 'Stufe 8: 2 je Stufe');
-  assert.equal(dodoPersonalReward(60_000, 1).items.dodoEssence, 90, 'Stufe 60 zählt wie 45');
-  assert.equal(dodoPersonalReward(100_000, 1).items.dodoEssence, 110, 'Stufe 100 zählt wie 55: 110');
-  assert.equal(t250.items.dodoEssence, 150, 'Stufe 250: Obergrenze 150');
-  assert.equal(dodoPersonalReward(10_000_000, 1).items.dodoEssence, 150, 'höchstens 150');
+  assert.equal(dodoPersonalReward(1_250_000, 10).items.goldenBones, 20, 'Dodo-Stufe erhöht die Knochen nicht');
+  assert.equal(dodoTier(1_250_000), 250, 'Stufen bleiben unbegrenzt');
+  assert.equal(dodoPersonalReward(2_500, 1).items.dodoEssence, undefined);
+  assert.equal(dodoPersonalReward(40_000, 1).items.dodoEssence, 12, 'Stufe 8: 1,6 je Stufe');
+  assert.equal(dodoPersonalReward(300_000, 1).items.dodoEssence, 72, 'Stufe 60 zählt wie 45');
+  assert.equal(dodoPersonalReward(500_000, 1).items.dodoEssence, 88, 'Stufe 100 zählt wie 55: 88');
+  assert.equal(t250.items.dodoEssence, 148, 'Stufe 250 zählt wie 92,5');
+  assert.equal(dodoPersonalReward(50_000_000, 1).items.dodoEssence, 150, 'höchstens 150');
 });
 
 test('Abrechnung erst nach dem Ende, nicht doppelt, erst wenn alle Rallyes ausgewertet sind', () => {
@@ -179,12 +181,12 @@ test('Abrechnung erst nach dem Ende, nicht doppelt, erst wenn alle Rallyes ausge
 });
 
 test('Abrechnung: Stufe je Spieler, Allianz-Belohnung ab Mindestschaden, Lager-Obergrenze, Dodo-Stufe steigt', () => {
-  const s = active(1, { a: 3500, b: 400, c: 2000 });
+  const s = active(1, { a: 17_500, b: 2000, c: 10_000 });
   const r = settleDodo(s, { level: 1 }, wh(100), 1000);
   assert.equal(r.players.a.tier, 3);
   assert.equal(r.players.c.tier, 2);
   assert.equal(r.players.b, undefined, 'ohne Stufe keine Belohnung');
-  assert.equal(r.total, 5900);
+  assert.equal(r.total, 29_500);
   assert.equal(r.allianceReached, true);
   // Lager hat 100, Kapazität 1000: höchstens 900 je Ressource
   assert.equal(r.allianceResources.meat, 900);
@@ -192,11 +194,11 @@ test('Abrechnung: Stufe je Spieler, Allianz-Belohnung ab Mindestschaden, Lager-O
   assert.ok(r.ep > 0);
   assert.equal(r.state.level, 2);
   assert.equal(r.state.settled, true);
-  assert.equal(r.state.damage.a, 3500, 'Schadensliste bleibt für die Anzeige');
+  assert.equal(r.state.damage.a, 17_500, 'Schadensliste bleibt für die Anzeige');
 });
 
 test('Abrechnung: zu wenig Gesamtschaden gibt keine Allianz-Belohnung und keinen Stufenanstieg; Stufe bleibt an Nest-Grenze', () => {
-  const low = settleDodo(active(1, { a: 1500 }), { level: 1 }, wh(0), 1_000_000);
+  const low = settleDodo(active(1, { a: 7500 }), { level: 1 }, wh(0), 1_000_000);
   assert.equal(low.allianceReached, false);
   assert.equal(low.ep, 0);
   assert.deepEqual(low.allianceResources, {});
@@ -220,7 +222,7 @@ test('Anzeige: Phase des Events (kein Nest, bereit, läuft, Wartezeit)', () => {
 });
 
 test('Anzeige: Rangliste sortiert nach Schaden, bei Gleichstand nach Name der Kennung, mit Stufe', () => {
-  const s = { ...startDodo({ nest: nest(), dodo: null }, T0), damage: { b: 2500, a: 2500, c: 100, d: 9000 } };
+  const s = { ...startDodo({ nest: nest(), dodo: null }, T0), damage: { b: 12_500, a: 12_500, c: 500, d: 45_000 } };
   const r = dodoRanking(s);
   assert.deepEqual(r.map((x) => x.uid), ['d', 'a', 'b', 'c']);
   assert.deepEqual(r.map((x) => x.rank), [1, 2, 3, 4]);
@@ -230,7 +232,7 @@ test('Anzeige: Rangliste sortiert nach Schaden, bei Gleichstand nach Name der Ke
 });
 
 test('Anzeige: nächste Stufe und fehlender Schaden', () => {
-  assert.deepEqual(dodoNextTier(0), { tier: 0, nextAt: 1000, missing: 1000 });
-  assert.deepEqual(dodoNextTier(1500), { tier: 1, nextAt: 2000, missing: 500 });
-  assert.deepEqual(dodoNextTier(2000), { tier: 2, nextAt: 3000, missing: 1000 });
+  assert.deepEqual(dodoNextTier(0), { tier: 0, nextAt: 5000, missing: 5000 });
+  assert.deepEqual(dodoNextTier(7500), { tier: 1, nextAt: 10_000, missing: 2500 });
+  assert.deepEqual(dodoNextTier(10_000), { tier: 2, nextAt: 15_000, missing: 5000 });
 });

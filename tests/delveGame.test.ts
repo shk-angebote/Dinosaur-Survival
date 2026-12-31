@@ -266,9 +266,9 @@ test('Testschalter CAVE_EASY: Die Kammern im Fenster sind so schwach wie auf dem
   const p = play({ access: ['cave_west'], caves: cavesOf({ easy: true }) });
   await p.game.refreshPvp();
   p.game.openCaveSheet('cave_west');
-  assert.match(p.body(), /Kampfkraft 544</);
+  assert.match(p.body(), /Kampfkraft 900</);
   p.tap('Trupp wählen');
-  assert.match(p.body(), /<td>544<\/td>/);
+  assert.match(p.body(), /<td>900<\/td>/);
 });
 
 test('Nach jedem Kampf fragt das Spiel neu, wer hinein darf, und zeigt bis dahin nichts Falsches', async () => {

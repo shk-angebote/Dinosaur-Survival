@@ -87,11 +87,11 @@ test('Signalfeuer: weniger Feuerholz bei Ruhe und im Sturm, auch auf dem Server'
 });
 
 test('Feldlazarett: mehr Betten im Krankenzelt, Browser und Server rechnen damit', () => {
-  assert.equal(calcInfirmaryCapacity(3), 1116);
-  assert.equal(calcInfirmaryCapacity(3, [], 10), 1228);
-  assert.equal(calcInfirmaryCapacity(3, [], 50), 1674);
-  assert.equal(calcInfirmaryCapacity(3, [], 9999), 1674, 'höchstens 50 %');
-  assert.equal(calcInfirmaryCapacity(3, [], undefined), 1116);
+  assert.equal(calcInfirmaryCapacity(3), 1154);
+  assert.equal(calcInfirmaryCapacity(3, [], 10), 1269);
+  assert.equal(calcInfirmaryCapacity(3, [], 50), 1731);
+  assert.equal(calcInfirmaryCapacity(3, [], 9999), 1731, 'höchstens 50 %');
+  assert.equal(calcInfirmaryCapacity(3, [], undefined), 1154);
   assert.equal(calcInfirmaryCapacity(0, [], 50), 0, 'ohne Krankenzelt keine Betten');
   assert.ok(calcHealing(1000, 3, 0, [], 0, 50).durationSec < calcHealing(1000, 3, 0, [], 0).durationSec, 'das Zelt ist nicht so voll');
 

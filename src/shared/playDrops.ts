@@ -1,5 +1,6 @@
 /**
  * Zufallsfunde beim normalen Spielen: Beschleuniger und Siedlungs-Teleport aus Jagd, Sammeln und Expeditionen.
+ * Hier gilt auch das Tageslimit für Goldene Knochen aus diesen drei Quellen.
  * Gewürfelt wird nur auf dem Server. HIER ANPASSEN: alle Chancen und Tageslimits.
  */
 export const SPEEDUP_TARGETS = ['build', 'research', 'train', 'heal', 'general'] as const;
@@ -28,7 +29,7 @@ export const PLAY_DROPS = {
   /** Dauer eines gefundenen Beschleunigers. */
   spans: { '24h': 0.04, '8h': 0.16 },
   /** Höchstens so viele Funde je Spieler und Tag (Weltzeit), alle Quellen zusammen. */
-  perDay: { speedups: 3, teleports: 1 },
+  perDay: { speedups: 3, teleports: 1, goldenBones: 8 },
 };
 
 const NOTHING: DropChance = { speedup: 0, teleport: 0 };
@@ -39,15 +40,15 @@ export const gatherDrop = (level: number, share: number): DropChance => {
   return { speedup: PLAY_DROPS.gatherPerLevel.speedup * f, teleport: PLAY_DROPS.gatherPerLevel.teleport * f };
 };
 
-export interface PlayDropTally { day: number; speedups: number; teleports: number }
+export interface PlayDropTally { day: number; speedups: number; teleports: number; goldenBones?: number }
 
 export function sanitizeDropTally(raw: unknown): PlayDropTally | undefined {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
   const n = (v: unknown) => Math.max(0, Math.min(1_000_000, Math.floor(Number(v)) || 0));
-  return r && n(r.day) > 0 ? { day: n(r.day), speedups: n(r.speedups), teleports: n(r.teleports) } : undefined;
+  return r && n(r.day) > 0 ? { day: n(r.day), speedups: n(r.speedups), teleports: n(r.teleports), goldenBones: n(r.goldenBones) } : undefined;
 }
 
-/** Würfelt die Funde einer Tätigkeit, legt sie zu `items` und zählt sie im Buch für das Tageslimit. */
+/** Kürzt Goldene Knochen auf den Rest des Tages, würfelt die Funde einer Tätigkeit, legt sie zu `items` und zählt sie im Buch für das Tageslimit. */
 export function addPlayDrop(book: { playDrops?: PlayDropTally }, items: Record<string, number>, chance: DropChance, nowMs: number, rand: () => number): void {
   const day = Math.floor(nowMs / 86_400_000);
   const tally = book.playDrops?.day === day ? { ...book.playDrops } : { day, speedups: 0, teleports: 0 };
@@ -62,7 +63,14 @@ export function addPlayDrop(book: { playDrops?: PlayDropTally }, items: Record<s
     add(TELEPORT_ITEM);
     tally.teleports += 1;
   }
-  if (tally.speedups || tally.teleports) book.playDrops = tally;
+  if (items.goldenBones) {
+    const found = tally.goldenBones ?? 0;
+    const granted = Math.min(items.goldenBones, Math.max(0, PLAY_DROPS.perDay.goldenBones - found));
+    if (granted) items.goldenBones = granted;
+    else delete items.goldenBones;
+    tally.goldenBones = found + granted;
+  }
+  if (tally.speedups || tally.teleports || tally.goldenBones) book.playDrops = tally;
 }
 
 /** Zeile für die Anzeige, z. B. „Zufallsfund: 8 % Beschleuniger · 0,6 % Siedlungs-Teleport“. */
@@ -70,6 +78,8 @@ export function dropHint(chance: DropChance): string {
   const pct = (x: number) => (Math.round(x * 1000) / 10).toLocaleString('de-DE');
   return `Zufallsfund: ${pct(chance.speedup)} % Beschleuniger · ${pct(chance.teleport)} % Siedlungs-Teleport`;
 }
+
+export const goldenBoneHint = (): string => `Goldene Knochen: höchstens ${PLAY_DROPS.perDay.goldenBones} am Tag aus Jagd, Sammeln und Expeditionen`;
 
 /** Ab diesem Signalfeuer liegt einmalig ein Namens-Token im Rucksack. */
 export const NAME_TOKEN_GIFT = { bonfire: 5, code: 'NAMENSGESCHENK' } as const;

@@ -12,7 +12,7 @@
  "<a href=\"{0}/truppen\">Soldaten</a>": "<a href=\"{0}/truppen\">Soldaten</a>",
  "Ab Gebäudestufe": "Vanaf gebouwniveau",
  "Ab Schaden": "Vanaf schade",
- "Ab Schadensstufe {0} zählt jede weitere nur noch zu {1}, ab Stufe {2} nur noch zu {3}. Je Event gibt es höchstens {4} × {5} und {6} × {7}.": "Vanaf schadetrap {0} telt elke volgende nog maar voor {1}, vanaf trap {2} nog voor {3}. Per evenement krijg je hoogstens {4} × {5} en {6} × {7}.",
+ "Ab Schadensstufe {0} zählt jede weitere nur noch zu {1}, ab Stufe {2} nur noch zu {3}, ab Stufe {4} nur noch zu {5}. Je Event gibt es höchstens {6} × {7} und {8} × {9}.": "Vanaf schadetrap {0} telt elke volgende nog maar voor {1}, vanaf trap {2} nog voor {3}, vanaf trap {4} nog voor {5}. Per evenement krijg je hoogstens {6} × {7} en {8} × {9}.",
  "Ab Signalfeuer {0}": "Vanaf Signaalvuur {0}",
  "Ab Signalfeuer {0} ist die {1} offen. Tritt früh einer bei, denn ihre Boni gelten für jedes Mitglied.": "Vanaf Signaalvuur {0} gaat dit open: {1}. Sluit je vroeg aan, want de bonussen gelden voor elk lid.",
  "Ab Signalfeuer {0}, für beide Seiten": "Vanaf Signaalvuur {0}, voor beide kanten",
@@ -184,7 +184,7 @@
  "Die Dinojagd bringt mehr ein.": "De dinojacht levert meer op.",
  "Die Gebiete der Weltkarte": "Gebieden van de wereldkaart",
  "Die Monatsrangliste": "De maandranglijst",
- "Die Rohstoffe gelten für Stufe {0}, jede Stufe darüber bringt 14 % davon mehr. Dazu kommen immer Splitter-Amethyste und Helden-XP.": "De grondstoffen gelden voor niveau {0}, elk niveau daarboven levert 14 % daarvan extra op. Daar komen altijd Scherf-Amethisten en helden-XP bij.",
+ "Die Rohstoffe gelten für Stufe {0}. Höhere Stufen bringen mehr, auf Stufe {1} ist es {2}-mal so viel. Dazu kommen immer Splitter-Amethyste und Helden-XP.": "De grondstoffen gelden voor niveau {0}. Hogere niveaus leveren meer op: op niveau {1} is het {2} keer zoveel. Daar komen altijd Scherf-Amethisten en helden-XP bij.",
  "Die Rohstoffe richten sich nach deiner eigenen Produktion. Die Menge gibt es von jeder Sorte, mindestens aber die angegebene Zahl.": "De grondstoffen hangen af van je eigen productie. Je krijgt de hoeveelheid van elke soort, maar minstens het genoemde aantal.",
  "Die Ränge": "De rangen",
  "Die Sieger bekommen bis zur nächsten Schlacht mehr Rohstoffe aus ihren Gebäuden und schnellere Märsche. Wie viel, hängt von den Soldaten und Helden ab, die im Vulkan saßen. Es zählt der beste Stand während der Schlacht. Mehr als {0} % Rohstoffe und {1} % Marschtempo sind nicht möglich.": "Tot de volgende strijd krijgen de winnaars meer grondstoffen uit hun gebouwen en marcheren ze sneller. Hoeveel hangt af van de soldaten en helden die in de vulkaan zaten. De beste stand tijdens de strijd telt. Meer dan {0} % grondstoffen en {1} % marssnelheid is niet mogelijk.",
@@ -803,5 +803,6 @@
  "Bei Märschen kommen Forschung und Begleiter noch in Prozent dazu.": "Bij marsen komen onderzoek en metgezellen er nog in procenten bij.",
  "Soldaten je Marsch": "Soldaten per mars",
  "Plätze je Rallye": "Plaatsen per rally",
- "Höchstens {0} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.": "Hoogstens {0} gratis botten per dag. De nieuwe dag begint om 0 uur wereldtijd."
+ "Höchstens {0} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.": "Hoogstens {0} gratis botten per dag. De nieuwe dag begint om 0 uur wereldtijd.",
+ "Jagd, Sammelstellen und Expeditionen geben zusammen höchstens {0} am Tag": "Jacht, verzamelplekken en expedities geven samen hoogstens {0} per dag"
 }

@@ -12,7 +12,7 @@
  "<a href=\"{0}/truppen\">Soldaten</a>": "<a href=\"{0}/truppen\">Soldats</a>",
  "Ab Gebäudestufe": "À partir du niveau",
  "Ab Schaden": "À partir de (dégâts)",
- "Ab Schadensstufe {0} zählt jede weitere nur noch zu {1}, ab Stufe {2} nur noch zu {3}. Je Event gibt es höchstens {4} × {5} und {6} × {7}.": "À partir du palier {0}, chaque palier ne compte plus que pour {1}, à partir du palier {2} pour {3}. Par événement, tu reçois au maximum {4} × {5} et {6} × {7}.",
+ "Ab Schadensstufe {0} zählt jede weitere nur noch zu {1}, ab Stufe {2} nur noch zu {3}, ab Stufe {4} nur noch zu {5}. Je Event gibt es höchstens {6} × {7} und {8} × {9}.": "À partir du palier {0}, chaque palier ne compte plus que pour {1}, à partir du palier {2} pour {3}, à partir du palier {4} pour {5}. Par événement, tu reçois au maximum {6} × {7} et {8} × {9}.",
  "Ab Signalfeuer {0}": "À partir du Feu de Signal {0}",
  "Ab Signalfeuer {0} ist die {1} offen. Tritt früh einer bei, denn ihre Boni gelten für jedes Mitglied.": "À partir du Feu de Signal {0}, ceci s’ouvre : {1}. Rejoins-en une tôt, car ses bonus valent pour chaque membre.",
  "Ab Signalfeuer {0}, für beide Seiten": "À partir du Feu de Signal {0}, des deux côtés",
@@ -184,7 +184,7 @@
  "Die Dinojagd bringt mehr ein.": "La chasse aux dinos rapporte plus.",
  "Die Gebiete der Weltkarte": "Zones de la carte du monde",
  "Die Monatsrangliste": "Le classement mensuel",
- "Die Rohstoffe gelten für Stufe {0}, jede Stufe darüber bringt 14 % davon mehr. Dazu kommen immer Splitter-Amethyste und Helden-XP.": "Les ressources valent pour le niveau {0} ; chaque niveau au-dessus en ajoute 14 %. S’y ajoutent toujours des Éclats d’Améthyste et de l’XP de héros.",
+ "Die Rohstoffe gelten für Stufe {0}. Höhere Stufen bringen mehr, auf Stufe {1} ist es {2}-mal so viel. Dazu kommen immer Splitter-Amethyste und Helden-XP.": "Les ressources valent pour le niveau {0}. Les niveaux supérieurs en donnent plus : au niveau {1}, c’est {2} fois plus. S’y ajoutent toujours des Éclats d’Améthyste et de l’XP de héros.",
  "Die Rohstoffe richten sich nach deiner eigenen Produktion. Die Menge gibt es von jeder Sorte, mindestens aber die angegebene Zahl.": "Les ressources dépendent de ta propre production. Tu reçois cette quantité de chaque sorte, mais au moins le nombre indiqué.",
  "Die Ränge": "Les rangs",
  "Die Sieger bekommen bis zur nächsten Schlacht mehr Rohstoffe aus ihren Gebäuden und schnellere Märsche. Wie viel, hängt von den Soldaten und Helden ab, die im Vulkan saßen. Es zählt der beste Stand während der Schlacht. Mehr als {0} % Rohstoffe und {1} % Marschtempo sind nicht möglich.": "Jusqu’au prochain combat, les vainqueurs reçoivent plus de ressources de leurs bâtiments et marchent plus vite. Tout dépend des soldats et des héros qui étaient au volcan. Le meilleur état pendant le combat compte. Plus de {0} % de ressources et {1} % de vitesse de marche n’est pas possible.",
@@ -803,5 +803,6 @@
  "Bei Märschen kommen Forschung und Begleiter noch in Prozent dazu.": "Pour les marches, la recherche et les compagnons ajoutent encore un pourcentage.",
  "Soldaten je Marsch": "Soldats par marche",
  "Plätze je Rallye": "Places par ralliement",
- "Höchstens {0} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.": "{0} os gratuits par jour au maximum. Le nouveau jour commence à 0 h, heure du monde."
+ "Höchstens {0} Gratis-Knochen am Tag. Der neue Tag beginnt um 0 Uhr Weltzeit.": "{0} os gratuits par jour au maximum. Le nouveau jour commence à 0 h, heure du monde.",
+ "Jagd, Sammelstellen und Expeditionen geben zusammen höchstens {0} am Tag": "La chasse, les lieux de récolte et les expéditions donnent ensemble au plus {0} par jour"
 }
