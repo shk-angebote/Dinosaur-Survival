@@ -20,7 +20,7 @@ export const ROULETTE = {
   /** So viele Fragmente braucht der Obsidianvulkan. Danach bringt Grün stattdessen `extraPoints`. */
   fragments: 200,
   extraPoints: 50,
-  /** Geplanter Preis des Marschskins (kommt mit den Skins). */
+  /** Preis des Marschskins in Herrscherpunkten. */
   marchSkin: 10_000,
 } as const;
 
@@ -41,6 +41,11 @@ export interface RouletteState {
   /** Eingelöste Waren in der Woche `week` (weekIndex). */
   week: number;
   bought: Record<string, number>;
+  /** Marschskin des Herrschers gekauft. */
+  ownsMarch?: true;
+  /** Gerade angelegt (siehe skinRules.ts). */
+  wearsVolcano?: true;
+  wearsMarch?: true;
 }
 /** Was der Browser bekommt: `off` = vom Betreiber abgeschaltet. */
 export type RouletteView = RouletteState & { off?: boolean };
@@ -95,5 +100,9 @@ export function sanitizeRoulette(raw: unknown): RouletteState | undefined {
   const bought: Record<string, number> = {};
   const src = r.bought && typeof r.bought === 'object' ? (r.bought as Record<string, unknown>) : {};
   for (const g of RULER_GOODS) if (int(src[g.item])) bought[g.item] = Math.min(g.limit, int(src[g.item]));
-  return { day: int(r.day), spins: int(r.spins), points: int(r.points), fragments: Math.min(ROULETTE.fragments, int(r.fragments)), week: int(r.week), bought };
+  const flag = (key: 'ownsMarch' | 'wearsVolcano' | 'wearsMarch') => (r[key] === true ? { [key]: true as const } : {});
+  return {
+    day: int(r.day), spins: int(r.spins), points: int(r.points), fragments: Math.min(ROULETTE.fragments, int(r.fragments)), week: int(r.week), bought,
+    ...flag('ownsMarch'), ...flag('wearsVolcano'), ...flag('wearsMarch'),
+  };
 }

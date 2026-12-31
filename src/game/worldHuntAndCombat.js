@@ -781,6 +781,7 @@ export function resolvePlayerSettlementTarget(settlement, { alliances = [], myAl
     allianceColor,
     isAlly,
     isSelf: Boolean(ownUid && String(ownUid) === uid),
+    aura: settlement.skin === 'obsidian_volcano',
   };
 }
 

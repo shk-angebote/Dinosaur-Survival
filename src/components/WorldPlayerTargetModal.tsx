@@ -673,6 +673,11 @@ export const WorldPlayerTargetModal: React.FC<WorldPlayerTargetModalProps> = ({
                 [X:{target.tileX} Y:{target.tileY}]
               </span>
             </div>
+            {target.aura && (
+              <div className="py-2.5" style={{ color: '#d9c2ff' }}>
+                Obsidianvulkan: 5 % schneller ausbilden, heilen und marschieren im Umkreis von 10 Feldern
+              </div>
+            )}
           </div>
 
           {/* Inline-Feedback (Bookmark / Share / Warnungen) */}

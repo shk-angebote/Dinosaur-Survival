@@ -5,6 +5,7 @@ import {
   ROULETTE, RULER_GOODS, addSpins, emptyRoulette, isRouletteColor, rouletteSpinsLeft, rouletteStakeable, rulerGoodLeft, spinRoulette,
   type RouletteSpin, type RouletteView,
 } from '../shared/rouletteRules.ts';
+import { SKIN_CHOICES, chooseSkin } from '../shared/skinRules.ts';
 import { getVipRule } from '../shared/vipRules.ts';
 import { weekIndex } from '../shared/weeklyRules.ts';
 
@@ -24,8 +25,26 @@ export const rouletteView = (ledger: EconomyLedgerDTO): RouletteView => ({
 /** Zufall, den niemand aus früheren Drehungen vorausberechnen kann. */
 const fairRandom = (): number => randomInt(2 ** 40) / 2 ** 40;
 
+/** Marschskin kaufen, verdiente Skins an- und ablegen. */
+function runSkinCommand(ledger: EconomyLedgerDTO, cmd: EconomyCommandRequest): Result {
+  const state = ledger.roulette ?? emptyRoulette();
+  if (cmd.type === 'ruler_skin_buy') {
+    if (state.ownsMarch) return no('owned', 'Dieser Skin gehört dir schon.');
+    if (state.points < ROULETTE.marchSkin) return no('ruler_points', 'Nicht genügend Herrscherpunkte.');
+    ledger.roulette = { ...state, points: state.points - ROULETTE.marchSkin, ownsMarch: true, wearsMarch: true };
+    return { ok: true };
+  }
+  const choice = SKIN_CHOICES.find((c) => c === cmd.targetId);
+  if (!choice) return no('invalid_offer', 'Unbekannter Skin.');
+  const next = chooseSkin(state, choice);
+  if (!next) return no('skin_locked', 'Dieser Skin ist noch nicht freigeschaltet.');
+  ledger.roulette = next;
+  return { ok: true };
+}
+
 /** Prüft erst alles und verändert das Buch dann. */
 export function runRouletteCommand(ledger: EconomyLedgerDTO, cmd: EconomyCommandRequest, nowMs: number, rand: () => number = fairRandom): Result {
+  if (cmd.type === 'ruler_skin_buy' || cmd.type === 'skin_select') return runSkinCommand(ledger, cmd);
   if (!ledger.vip) return no('no_vip', 'VIP-Konto noch nicht abgeglichen.');
   if (getVipRule(ledger.vip.points).level < ROULETTE.minVip) return no('vip_level', 'Deine VIP-Stufe reicht dafür noch nicht.');
   const count = Number(cmd.count ?? 1);

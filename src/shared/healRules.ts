@@ -4,6 +4,7 @@
  */
 import { MAX_LEVEL } from './buildingRules.ts';
 import { researchBonus } from './researchTree.ts';
+import { MAX_TIME_BONUS_PCT } from './troopRules.ts';
 
 /** Betten-Kapazität des Krankenzeltes. `allianceBedsPct`: Allianz-Bonus in Prozent (höchstens 50). */
 export function calcInfirmaryCapacity(level: number, completed: readonly string[] = [], allianceBedsPct = 0): number {
@@ -15,9 +16,9 @@ export function calcInfirmaryCapacity(level: number, completed: readonly string[
 
 export const HEAL_COST_PER_UNIT = { meat: 2, wood: 1 } as const;
 
-/** Heiltempo als Faktor (1.5 = anderthalbmal so schnell). `allianceHealPct`: Allianz-Bonus in Prozent (höchstens 25). */
+/** Heiltempo als Faktor (1.5 = anderthalbmal so schnell). `allianceHealPct`: Allianz-Bonus plus Obsidianvulkan in Prozent (höchstens 30). */
 export const healSpeedMult = (infirmaryLevel: number, workers: number, completed: readonly string[] = [], allianceHealPct = 0): number =>
-  Math.max(1, infirmaryLevel) ** 0.8 * (1 + Math.max(0, infirmaryLevel - 1) * 0.1 + Math.max(0, workers || 0) * 0.15 + researchBonus((id) => completed.includes(id)).healSpeed + Math.max(0, Math.min(25, Number(allianceHealPct) || 0)) / 100);
+  Math.max(1, infirmaryLevel) ** 0.8 * (1 + Math.max(0, infirmaryLevel - 1) * 0.1 + Math.max(0, workers || 0) * 0.15 + researchBonus((id) => completed.includes(id)).healSpeed + Math.max(0, Math.min(MAX_TIME_BONUS_PCT, Number(allianceHealPct) || 0)) / 100);
 
 /** `allianceBedsPct`: Allianz-Bonus auf die Betten in Prozent. */
 export function calcHealing(total: number, infirmaryLevel: number, workers: number, completed: readonly string[] = [], allianceHealPct = 0, allianceBedsPct = 0) {

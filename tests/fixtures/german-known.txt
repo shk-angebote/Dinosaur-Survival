@@ -158,6 +158,7 @@ Eigenständiges Forschungsgebäude der Siedlung: Öffne dieses Gebäude, um den 
 Ein Geschenkcode braucht mindestens eine Belohnung.
 Ein Titel fehlt.
 Ein festlich geschmückter Raptor trägt bei deinen Märschen sein Geschenk über die Weltkarte.
+Ein gepanzerter Lava-Tyrannosaurus führt deine Märsche über die Weltkarte. Alle Spieler sehen ihn.
 Ein gewaltiger Dreihorn-Koloss mit massivem Nackenschild, der feindliche Linien im vollen Ansturm durchbricht.
 Ein neuer Stammesbewohner ist am Signalfeuer eingetroffen!
 Eine Expedition ist zurückgekehrt! Beute wartet in der Wildnis.
@@ -199,6 +200,7 @@ Erzeugt einen Schild über 5% Max-LP für verbündete Nahkämpfer.
 Es ist bereits ein eigener Sturmtrupp auf dem Weg zur Vulkan-Zitadelle.
 Expedition zum Ziel „5“ aufgebrochen!
 Fehler in der Schattenrechnung: 5
+Festung aus schwarzem Vulkanglas. Alle Siedlungen im Umkreis von 10 Feldern bilden 5 % schneller aus, heilen 5 % schneller und marschieren 5 % schneller, auch deine eigene.
 Feuerhüter
 Flammen-Hüter
 Flinke Kleinsaurier, die in Schwärmen durch die warmen Ascheebenen streifen und unachtsame Vorräte plündern.

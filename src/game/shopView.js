@@ -8,6 +8,7 @@ import { SHIELD_ITEMS } from '../shared/shieldRules';
 import { VIP_SAPPHIRE_PACKAGES } from '../shared/vipRules';
 import { SAPPHIRE_GOODS, VIP_GOODS, vipDiscount, vipGoodLeft, vipShopEndsAt } from '../shared/shopGoods';
 import { ROULETTE, ROULETTE_FIELDS, ROULETTE_RESERVE, RULER_GOODS, rouletteSpinsLeft, rouletteStakeable, rulerGoodLeft } from '../shared/rouletteRules';
+import { OBSIDIAN_AURA, ownsObsidianVolcano } from '../shared/skinRules';
 import { traderFreeLeft, traderRefreshCost, traderUnit } from '../shared/traderRules';
 
 export const SHOP_TABS = [
@@ -148,7 +149,9 @@ const wheelSVG = (angle) => {
 };
 
 const BETS = [['red', 'Rot'], ['black', 'Schwarz'], ['green', 'Grün']];
-const skinRow = (icon, title, sub, share) => `<div class="shop-row">${gameIcon(icon, 'shop-row-icon')}<div class="shop-row-text"><strong>${title}</strong><span>${sub}</span><i class="shop-bar"><i style="width:${Math.min(100, Math.floor(share * 100))}%"></i></i></div><span class="shop-soon">Kommt bald</span></div>`;
+const skinRow = (icon, title, sub, share, button) => `<div class="shop-row">${gameIcon(icon, 'shop-row-icon')}<div class="shop-row-text"><strong>${title}</strong><span>${sub}</span><i class="shop-bar"><i style="width:${Math.min(100, Math.floor(share * 100))}%"></i></i></div>${button || ''}</div>`;
+const skinButton = (attr, label, busy) => `<button type="button" class="shop-row-button" ${attr} ${busy ? 'disabled' : ''}>${label}</button>`;
+const wearButton = (on, id, off, busy) => skinButton(`data-earned-skin="${on ? off : id}"`, on ? 'Ablegen' : 'Anlegen', busy);
 
 function rouletteHTML(ctx) {
   const s = ctx.roulette;
@@ -172,8 +175,9 @@ function rouletteHTML(ctx) {
   return `${wheel}
     <div class="shop-week"><span>Herrscherpunkte</span><strong class="mono roulette-points">${gameIcon('ruler')}${ctx.fmtInt(s.points)}</strong></div>
     <div class="shop-wares">${goods.join('')}</div>
-    ${skinRow('obsidian', 'Siedlungsskin Obsidianvulkan', `${s.fragments} von ${ROULETTE.fragments} Fragmenten`, s.fragments / ROULETTE.fragments)}
-    ${skinRow('ruler', 'Marschskin des Herrschers', `${ctx.fmtInt(ROULETTE.marchSkin)} Herrscherpunkte`, s.points / ROULETTE.marchSkin)}`;
+    ${skinRow('obsidian', 'Siedlungsskin Obsidianvulkan', `${s.fragments} von ${ROULETTE.fragments} Fragmenten`, s.fragments / ROULETTE.fragments, ownsObsidianVolcano(s) && wearButton(s.wearsVolcano, 'obsidian_volcano', 'settlement_off', ctx.busy))}
+    <p class="shop-note">Der Obsidianvulkan hilft allen Siedlungen im Umkreis von ${OBSIDIAN_AURA.radius} Feldern: Ausbildung, Heilung und Marsch ${OBSIDIAN_AURA.pct} % schneller. Mehrere Ringe zählen nicht mehrfach.</p>
+    ${skinRow('ruler', 'Obsidian-Tyrann des Herrschers', s.ownsMarch ? 'Marschskin freigeschaltet' : `${ctx.fmtInt(ROULETTE.marchSkin)} Herrscherpunkte`, s.ownsMarch ? 1 : s.points / ROULETTE.marchSkin, s.ownsMarch ? wearButton(s.wearsMarch, 'ruler_march', 'march_off', ctx.busy) : skinButton('data-ruler-skin-buy="1"', 'Kaufen', ctx.busy))}`;
 }
 
 export function buildShopHTML(ctx) {

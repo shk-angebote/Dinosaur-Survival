@@ -82,6 +82,9 @@ export function getTroopTrainingCost(troopType: TroopType, count: number, bLvl: 
 }
 
 /** `allianceTrainPct`: Allianz-Bonus auf das Ausbildungstempo in Prozent (höchstens 25). */
+/** Höchster Zeitbonus: Allianz 25 % plus Umkreis des Obsidianvulkans 5 %. */
+export const MAX_TIME_BONUS_PCT = 30;
+
 export function getTroopTrainingDurationSec(troopType: TroopType, count: number, bLvl: number, completed: readonly string[] = [], allianceTrainPct = 0): number {
   const def = TROOP_RULES[troopType];
   if (!def) return 30;
@@ -91,7 +94,7 @@ export function getTroopTrainingDurationSec(troopType: TroopType, count: number,
   const maxTier = getMaxUnlockedTroopTier(level);
   const tierTimeMult = 1 + (maxTier - 1) * 0.24;
   const levelSpeedDiv = 1 + (level - 1) * 0.04;
-  return Math.max(10, Math.round((qty * def.secPerUnit * tierTimeMult) / levelSpeedDiv / (1 + forResearch(completed).trainSpeed + Math.max(0, Math.min(25, Number(allianceTrainPct) || 0)) / 100)));
+  return Math.max(10, Math.round((qty * def.secPerUnit * tierTimeMult) / levelSpeedDiv / (1 + forResearch(completed).trainSpeed + Math.max(0, Math.min(MAX_TIME_BONUS_PCT, Number(allianceTrainPct) || 0)) / 100)));
 }
 
 export function getTroopUpgradeBatchLimit(troopType: TroopType, bLvl: number, completed: readonly string[] = []): number {

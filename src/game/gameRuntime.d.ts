@@ -32,6 +32,8 @@ export interface WorldPlayerTarget {
   allianceColor: string | null;
   isAlly: boolean;
   isSelf: boolean;
+  /** Trägt den Obsidianvulkan: Vorteil für alle im Umkreis. */
+  aura?: boolean;
 }
 
 export interface NeighborTradeRequest {
@@ -282,6 +284,8 @@ export interface PlayerProfileSnapshot {
   activeSettlementSkin: SettlementSkinId;
   activeMarchSkin: MarchSkinId;
   fireLordUnlocked: boolean;
+  /** Verdiente Skins aus dem Roulette, die einem gehören. */
+  earnedSkins: string[];
 }
 
 export interface PlayerPowerSourcesBreakdown {

@@ -1,6 +1,7 @@
 import type { BuilderReturn, ConstructionBuilder, ConstructionDTO } from './allianceConstruction.ts';
 import type { TraderOffer, TraderResource, TraderState } from './traderRules.ts';
 import type { VipShopState } from './shopGoods.ts';
+import type { EarnedSkins } from './skinRules.ts';
 import type { RouletteSpin, RouletteView } from './rouletteRules.ts';
 import type { HeroCaveState } from './heroCaveRules.ts';
 import type { VolcanoContribution } from './volcanoGarrison.ts';
@@ -500,6 +501,8 @@ export type EconomyCommandType =
   | 'vip_shop_buy'
   | 'roulette_spin'
   | 'ruler_shop_buy'
+  | 'ruler_skin_buy'
+  | 'skin_select'
   | 'support_bonfire'
   | 'gift_redeem'
   | 'expedition_start'
@@ -820,7 +823,8 @@ export const INITIAL_SETTLEMENT_POWER = 100;
 export const INITIAL_SETTLEMENT_TILE_X = 240;
 export const INITIAL_SETTLEMENT_TILE_Y = 940;
 
-export interface WorldSettlementDTO {
+/** `skin` und `marchSkin` füllt der Server aus dem Wirtschaftsbuch (skinRules.ts). */
+export interface WorldSettlementDTO extends EarnedSkins {
   uid: string;
   tribeName: string;
   bonfireLevel: number;

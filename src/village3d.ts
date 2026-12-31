@@ -22,6 +22,7 @@ import {
 } from './villageModels';
 import { VOLCANO, buildVillageScenery } from './villageScenery';
 import { getSettlementSkinById, normalizeSettlementSkinId } from './shared/settlementSkins';
+import { OBSIDIAN_MARK, loadObsidianTexture } from './obsidianAura';
 import { createPaintedEffects, showPaintedColors, skinEffects } from './paintedEffects';
 import { registerPerfRenderer } from './perfOverlay';
 import { createCompanionFigure, type CompanionFigure } from './services/companionModels';
@@ -3922,7 +3923,7 @@ class Village3DController implements Village3DAPI {
   private getOrLoadSettlementSkinTexture(imageUrl: string): THREE.Texture {
     let tex = this.settlementSkinTextures.get(imageUrl);
     if (!tex) {
-      tex = this.skinTextureLoader.load(imageUrl);
+      tex = imageUrl.endsWith(OBSIDIAN_MARK) ? loadObsidianTexture(imageUrl) : this.skinTextureLoader.load(imageUrl);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = this.maxAniso;
       tex.minFilter = THREE.LinearMipmapLinearFilter;

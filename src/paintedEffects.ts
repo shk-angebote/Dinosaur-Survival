@@ -45,7 +45,7 @@ export const LAVA_CITADEL_EFFECTS: PaintedEffects = {
 
 /** Effekte für einen Siedlungsskin; null, wenn das Bild keine hat. */
 export function skinEffects(skinId: string): { effects: PaintedEffects; crop: PaintedCrop } | null {
-  return skinId === 'lava_citadel' ? { effects: LAVA_CITADEL_EFFECTS, crop: LAVA_CITADEL_CROP } : null;
+  return skinId === 'lava_citadel' || skinId === 'obsidian_volcano' ? { effects: LAVA_CITADEL_EFFECTS, crop: LAVA_CITADEL_CROP } : null;
 }
 
 /** Gemälde in seinen eigenen Farben zeigen: Licht und Tonwertkurve der Szene würden es ausbleichen. */

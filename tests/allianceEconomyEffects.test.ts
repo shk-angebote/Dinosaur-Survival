@@ -53,24 +53,24 @@ test('Produktion: Holz/Stein und Fleisch/Fell steigen genau um ihren Prozentwert
   near(r.woodBurn, base.woodBurn);
 });
 
-test('Ausbildung: Allianz-Bonus verkürzt die Dauer, über 25 % zählt nicht mehr', () => {
+test('Ausbildung: Allianz-Bonus verkürzt die Dauer, über 30 % (Allianz 25, Obsidianvulkan 5) zählt nicht mehr', () => {
   const base = getTroopTrainingDurationSec('slinger', 20, 5, []);
   const with10 = getTroopTrainingDurationSec('slinger', 20, 5, [], 10);
   const with25 = getTroopTrainingDurationSec('slinger', 20, 5, [], 25);
   const with999 = getTroopTrainingDurationSec('slinger', 20, 5, [], 999);
   assert.ok(with10 < base && with25 < with10);
-  assert.equal(with999, with25);
+  assert.equal(with999, getTroopTrainingDurationSec('slinger', 20, 5, [], 30));
   assert.equal(getTroopTrainingDurationSec('slinger', 20, 5, [], -50), base);
   assert.ok(getTroopUpgradeDurationSec('slinger', 1, 3, 20, 5, [], 25) < getTroopUpgradeDurationSec('slinger', 1, 3, 20, 5, []));
 });
 
-test('Heilung: Allianz-Bonus verkürzt die Dauer, Kosten bleiben gleich, über 25 % zählt nicht mehr', () => {
+test('Heilung: Allianz-Bonus verkürzt die Dauer, Kosten bleiben gleich, über 30 % zählt nicht mehr', () => {
   const base = calcHealing(50, 5, 1, []);
   const with20 = calcHealing(50, 5, 1, [], 20);
   const with999 = calcHealing(50, 5, 1, [], 999);
   assert.ok(with20.durationSec < base.durationSec);
   assert.deepEqual(with20.cost, base.cost);
-  assert.equal(with999.durationSec, calcHealing(50, 5, 1, [], 25).durationSec);
+  assert.equal(with999.durationSec, calcHealing(50, 5, 1, [], 30).durationSec);
 });
 
 test('Server-Projektion: mit Allianz-Bonus liegt der Bestand nach einer Minute höher', () => {

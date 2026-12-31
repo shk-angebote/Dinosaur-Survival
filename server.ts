@@ -168,6 +168,7 @@ import { canJoinRally, canSeeRally, rallyStartAllianceId, ralliesForAlliance } f
 import { returnOutcome, settleReturns } from './src/server/rallyReturns.ts';
 import { canAddMarch,
   canProposeTrade, clampMarchTimes, createHitLimiter, createTtlMemo, limitSharedReport } from './src/server/abuseLimits.ts';
+import { obsidianAuraPct, wornSkins } from './src/shared/skinRules.ts';
 import { serverMarchSec, volcanoSpeedPct } from './src/server/marchTime.ts';
 import { rallyMarches } from './src/shared/rallyJoin.ts';
 import { INITIAL_SETTLEMENT_TILE_X, INITIAL_SETTLEMENT_TILE_Y } from './src/shared/apiTypes.ts';
@@ -1246,6 +1247,8 @@ async function startServer() {
       'vip_shop_buy',
       'roulette_spin',
       'ruler_shop_buy',
+      'ruler_skin_buy',
+      'skin_select',
       'support_bonfire',
         'gift_redeem',
         'expedition_start',
@@ -1322,7 +1325,7 @@ async function startServer() {
         }
       }
       // Marsch-Tempo und -Zeit bestimmt allein der Server (Dorfplatz, Ziel, Held, VIP, Forschung, Vulkan)
-      const volcanoMarchPct = volcanoSpeedPct(worldStore.volcanoState, identity.uid, worldStore.getAllianceByUid(identity.uid)?.allianceId ?? null);
+      const volcanoMarchPct = areaSpeedPct(identity.uid);
       const marchTarget =
         typeof body.targetId !== 'string' ? undefined
           : type === 'hunt_start' ? worldStore.dinoWorld[body.targetId.slice(0, 40)]
@@ -1346,6 +1349,7 @@ async function startServer() {
           heroResearchPct: Number(body.heroResearchPct) || 0,
           heroMarchPct: heroMarchPct(ledger.heroes),
           volcanoMarchPct,
+          auraPct: auraPctOf(identity.uid),
           allianceBonus: allianceEconomyBonusFor(worldStore.getAllianceByUid(identity.uid)),
           reserved: troopReservation(identity.uid),
           fireRain: worldStore.fireRain,
@@ -1375,7 +1379,7 @@ async function startServer() {
         syncRallyMarches(Date.now());
         shortenPublicMarch(identity.uid, String(body.expeditionId ?? '').slice(0, 120), MARCH_BOOSTS[String(body.itemId)] ?? 0);
       }
-      // Feuerring auf der Karte für alle aktualisieren (entzündet oder durch Angriff erloschen)
+      // Feuerring und Skin auf der Karte für alle aktualisieren
       if (result.response.ok) broadcastShield(identity.uid);
       if (type === 'teleport' && result.response.ok) {
         const settlement = worldStore.upsertSettlement({ ...worldStore.settlements.get(identity.uid)!, ...target, chunkKey: getChunkKey(target.tileX, target.tileY), updatedAt: Date.now() });
@@ -2161,7 +2165,8 @@ async function startServer() {
   function broadcastShield(uid: string) {
     const own = worldStore.settlements.get(uid);
     const until = effectiveShieldUntil(worldStore.getEconomyLedger(uid)?.shieldUntil, own);
-    if (!own || (own.shieldUntil ?? 0) === until) return;
+    const worn = wornSkins(worldStore.getEconomyLedger(uid)?.roulette);
+    if (!own || ((own.shieldUntil ?? 0) === until && own.skin === worn.skin && own.marchSkin === worn.marchSkin)) return;
     broadcast({ type: 'world:settlement', payload: worldStore.upsertSettlement(own) });
   }
 
@@ -3835,7 +3840,7 @@ async function startServer() {
   const buildSpeed = () => (process.env.NODE_ENV === 'production' ? 1 : Math.max(1, Number(process.env.ALLIANCE_BUILD_SPEED) || 1));
   const constructionTravelMs = (uid: string, c: { tileX: number; tileY: number }) =>
     Math.round(
-      serverMarchSec(worldStore.getEconomyLedger(uid), villageTile(uid), villagePoint({ tileX: c.tileX, tileY: c.tileY }), volcanoSpeedPct(worldStore.volcanoState, uid, allianceIdOf(uid) ?? null)) * 1000
+      serverMarchSec(worldStore.getEconomyLedger(uid), villageTile(uid), villagePoint({ tileX: c.tileX, tileY: c.tileY }), areaSpeedPct(uid)) * 1000
     );
   const addReturns = (alliance: AllianceDTO, list: BuilderReturn[], nowMs: number) => {
     if (list.length) alliance.constructionReturns = [...pruneReturns(alliance.constructionReturns, nowMs), ...list];
@@ -5122,6 +5127,11 @@ async function startServer() {
     const s = worldStore.settlements.get(uid);
     return { tileX: s?.tileX ?? INITIAL_SETTLEMENT_TILE_X, tileY: s?.tileY ?? INITIAL_SETTLEMENT_TILE_Y };
   };
+  /** Vorteil im Umkreis eines Obsidianvulkans, in Prozent. */
+  const auraPctOf = (uid: string) => obsidianAuraPct(villageTile(uid), worldStore.settlements.values());
+  /** Marschtempo, das am Ort und an der Allianz hängt: Vulkan-Herrschaft und Obsidianvulkan. */
+  const areaSpeedPct = (uid: string) =>
+    volcanoSpeedPct(worldStore.volcanoState, uid, worldStore.getAllianceByUid(uid)?.allianceId ?? null) + auraPctOf(uid) / 100;
   const troopReservation = (uid: string) =>
     [
       volcanoReservation(worldStore.volcanoState, uid),
@@ -5194,7 +5204,7 @@ async function startServer() {
     sameAlliance: (a, b) => Boolean(allianceIdOf(a)) && allianceIdOf(a) === allianceIdOf(b),
     reserved: troopReservation,
     travelSec: (uid, tile) =>
-      serverMarchSec(worldStore.getEconomyLedger(uid), villageTile(uid), villagePoint(tile), volcanoSpeedPct(worldStore.volcanoState, uid, allianceIdOf(uid) ?? null)),
+      serverMarchSec(worldStore.getEconomyLedger(uid), villageTile(uid), villagePoint(tile), areaSpeedPct(uid)),
     mail: (uid, mail) => void mailboxes.deliver(uid, mail),
     rand: Math.random,
     battle: (b) => {
@@ -5492,7 +5502,7 @@ async function startServer() {
   const marchSpeedFactor = (uid: string) => {
     const ledger = worldStore.getEconomyLedger(uid);
     const done = ledger?.inputs.completedTechs ?? [];
-    return (1 + researchBonus((id) => done.includes(id)).marchSpeed) * (1 + (activeCompanion(ledger?.companions, Date.now())?.bonus.march ?? 0) / 100);
+    return (1 + researchBonus((id) => done.includes(id)).marchSpeed + auraPctOf(uid) / 100) * (1 + (activeCompanion(ledger?.companions, Date.now())?.bonus.march ?? 0) / 100);
   };
 
   /** Helden-Angaben eines Teilnehmers aus dem geprüften Trupp; Namen nur zur Anzeige. */

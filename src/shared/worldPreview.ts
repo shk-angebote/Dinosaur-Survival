@@ -58,7 +58,8 @@ export function buildPreviewPayload(snap: PreviewSnapshot | null | undefined, zo
       wy: ty + FOOTPRINT_HALF,
       bonfireLevel: Math.max(1, num(raw.bonfireLevel) ?? 1),
       tribeName: str(raw.tribeName, '?'),
-      skinId: fireLordSettlementSkin(snap?.volcano as never, uid),
+      skinId: fireLordSettlementSkin(snap?.volcano as never, uid) ?? (raw.skin === 'obsidian_volcano' ? raw.skin : undefined),
+      aura: raw.skin === 'obsidian_volcano',
       shieldUntil: num(raw.shieldUntil) ?? 0,
     });
   }
@@ -117,6 +118,7 @@ export function buildPreviewPayload(snap: PreviewSnapshot | null | undefined, zo
   }
 
   const marches: NonNullable<WorldMapEntitiesPayload['marches']> = [];
+  const rulers = new Set((snap?.settlements ?? []).filter((x) => isObj(x) && x.marchSkin === 'ruler_march').map((x) => str((x as Record<string, unknown>).uid)));
   for (const m of snap?.marches ?? []) {
     if (!isObj(m) || m.status !== 'active') continue;
     const endsAt = num(m.endsAt);
@@ -132,7 +134,7 @@ export function buildPreviewPayload(snap: PreviewSnapshot | null | undefined, zo
       startedAt: num(m.startedAt) ?? now,
       endsAt,
       color: kind === 'swarm' ? '#a855f7' : kind === 'rally' ? '#f59e0b' : '#38bdf8',
-      marchSkinId: kind === 'swarm' ? 'red_dragon_swarm' : fireLordMarchSkin((snap?.volcano ?? null) as never, str(m.uid)),
+      marchSkinId: kind === 'swarm' ? 'red_dragon_swarm' : fireLordMarchSkin((snap?.volcano ?? null) as never, str(m.uid)) ?? (rulers.has(str(m.uid)) ? 'ruler_march' : undefined),
     });
   }
 

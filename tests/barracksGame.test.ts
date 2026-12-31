@@ -23,7 +23,7 @@ function barracks(away: number, over: Record<string, unknown> = {}) {
     state, TroopRules, upgradeSources, barracksTab: 'upgrade', upgradeFromTierDraft: {}, upgradeAmountDraft: {},
     TROOP_DEFS: { slinger: { name: 'Schleuderer' } }, TROOP_TIER_MAP: { 3: { title: 'Jäger' } },
     ensureTroopTiers: () => tiers, getMaxUnlockedTroopTier: TroopRules.getMaxUnlockedTroopTier, getTroopTierUnitPower: (_: string, t: number) => t * 10,
-    getAvailableTroopCount: (t: string) => calcAvailableTroopCount(state, t), getAllianceEconomyBonus: () => ({ trainingPct: 0 }), getActiveTraining: () => null,
+    getAvailableTroopCount: (t: string) => calcAvailableTroopCount(state, t), getAllianceEconomyBonus: () => ({ trainingPct: 0 }), getAuraPct: () => 0, getActiveTraining: () => null,
     canAfford: (cost: Record<string, number>) => Object.entries(cost).every(([k, v]) => (state.resources as Record<string, number>)[k] >= v),
     fmtNum: String, fmtDuration: String, gameIcon: () => '', renderBarracksCostRow: () => '',
   };

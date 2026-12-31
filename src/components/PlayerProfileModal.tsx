@@ -17,6 +17,7 @@ import {
   type SettlementSkinId,
 } from '../shared/settlementSkins';
 import { IcyDragonPreview } from './IcyDragonPreview';
+import { MarchCreaturePreview, ObsidianPreview } from './SkinPreviews';
 import { companionView, currentCompanion, stableCommand } from '../game/companionStore';
 import type { PlayerProfileDTO } from '../shared/apiTypes';
 import { getHeroDisplayName, SUPPORTED_LANGUAGES, type LanguageCode, useI18n } from '../shared/i18n';
@@ -551,7 +552,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                   <div className="space-y-3">
                     {SETTLEMENT_SKINS.map((skin) => {
                       const isActive = skin.id === activeSkinId;
-                      const isLocked = skin.id === 'lava_citadel' && !profile.fireLordUnlocked;
+                      const isLocked = (skin.id === 'lava_citadel' && !profile.fireLordUnlocked) || (skin.id === 'obsidian_volcano' && !profile.earnedSkins.includes(skin.id));
                       const showImage = Boolean(skin.imageUrl && !brokenSkinImages[skin.id]);
                       return (
                         <div
@@ -563,7 +564,12 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                           }`}
                         >
                           <div className="relative mb-3 flex h-44 w-full items-center justify-center overflow-hidden rounded-xl border border-stone-800/90 bg-[radial-gradient(circle_at_50%_46%,rgba(245,158,11,0.16),rgba(17,13,11,0.96)_72%)] p-2">
-                            {showImage && skin.imageUrl ? (
+                            {skin.id === 'obsidian_volcano' && skin.imageUrl ? (
+                              <ObsidianPreview
+                                imageUrl={skin.imageUrl}
+                                className={`h-full w-auto max-w-full object-contain ${isLocked ? 'opacity-60 grayscale' : ''}`}
+                              />
+                            ) : showImage && skin.imageUrl ? (
                               <img
                                 src={skin.imageUrl}
                                 alt={skin.name}
@@ -679,7 +685,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                   <div className="space-y-3">
                     {MARCH_SKINS.map((mSkin) => {
                       const isActive = mSkin.id === activeMarchSkinId;
-                      const isLocked = mSkin.id === 'fire_lord' && !profile.fireLordUnlocked;
+                      const isLocked = (mSkin.id === 'fire_lord' && !profile.fireLordUnlocked) || (mSkin.id === 'ruler_march' && !profile.earnedSkins.includes(mSkin.id));
                       const primaryCol = `#${mSkin.raptorPrimaryHex.toString(16).padStart(6, '0')}`;
                       const crestCol = `#${mSkin.raptorCrestHex.toString(16).padStart(6, '0')}`;
                       const routeCol = MARCH_LINE_COLORS.own;
@@ -707,6 +713,10 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                                 alt=""
                                 className="h-full w-full object-contain"
                               />
+                            </div>
+                          ) : mSkin.id === 'ruler_march' ? (
+                            <div className="relative mb-3 flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-amber-500/30 bg-[radial-gradient(circle_at_50%_50%,rgba(140,80,220,0.3),rgba(14,10,18,0.96)_76%)]">
+                              <MarchCreaturePreview id="ruler_march" className={`h-full w-full object-contain ${isLocked ? 'opacity-60 grayscale' : ''}`} />
                             </div>
                           ) : mSkin.id === 'icy_dragon' ? (
                             <div className="relative mb-3 flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-sky-500/30 bg-[radial-gradient(circle_at_50%_46%,rgba(56,189,248,0.2),rgba(10,16,26,0.96)_76%)]">

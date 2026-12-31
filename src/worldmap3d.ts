@@ -9,6 +9,7 @@ import {
   isMarchCreatureId,
   loadMarchCreature
 } from './services/marchCreatures';
+import { OBSIDIAN_MARK, animateObsidianAura, buildObsidianAura, loadObsidianTexture } from './obsidianAura';
 import { createPaintedEffects, showPaintedColors, skinEffects } from './paintedEffects';
 import { registerPerfRenderer } from './perfOverlay';
 import { type NestArt, NEST_ART_URL, createNestArtFactory, createPaintedArtFactory } from './worldNestArt';
@@ -80,6 +81,8 @@ export interface WorldMapSettlementItem {
   skinId?: string;
   /** Feuerwall um die Siedlung bis (Serverzeit, ms). */
   shieldUntil?: number;
+  /** Ring des Obsidianvulkans zeigen. */
+  aura?: boolean;
 }
 
 export interface WorldMapNodeItem {
@@ -1991,6 +1994,8 @@ class WorldMap3DController implements WorldMap3DAPI {
   private volcanoBannerMat: THREE.MeshStandardMaterial | null = null;
   private volcanoRingMat: THREE.MeshBasicMaterial | null = null;
   private volcanoShieldDome: THREE.Mesh | null = null;
+  /** Ringe der Obsidianvulkane. Eigene Objekte, weil Siedlungen beim Zoomen ihre Größe ändern, der Umkreis aber nicht. */
+  private readonly auraRings = new Map<string, THREE.Group>();
   private volcanoBattleBeam: THREE.Mesh | null = null;
   private volcanoHitMesh: THREE.Mesh | null = null;
   private caveHitMeshes: THREE.Mesh[] = [];
@@ -2116,7 +2121,8 @@ class WorldMap3DController implements WorldMap3DAPI {
       this.lastTime = performance.now();
 
       // Non-blocking preload of dinosaur models
-      for (const id of Object.keys(MARCH_CREATURES)) if (isMarchCreatureId(id)) void loadMarchCreature(id);
+      // Der Marschskin des Herrschers ist selten und groß, er lädt erst bei Bedarf
+      for (const id of Object.keys(MARCH_CREATURES)) if (isMarchCreatureId(id) && id !== 'ruler_march') void loadMarchCreature(id);
       for (const speciesId of Object.keys(OWN_DINO_MODELS)) {
         void loadOwnDinoTemplate(speciesId).then((tpl) => {
           if (tpl && this.initialized) {
@@ -3120,7 +3126,7 @@ class WorldMap3DController implements WorldMap3DAPI {
         if (useCustomSkin && skinDef.imageUrl) {
           let tex = this.settlementSkinTextures.get(skinDef.imageUrl);
           if (!tex) {
-            tex = this.skinTextureLoader.load(skinDef.imageUrl);
+            tex = skinDef.imageUrl.endsWith(OBSIDIAN_MARK) ? loadObsidianTexture(skinDef.imageUrl) : this.skinTextureLoader.load(skinDef.imageUrl);
             tex.colorSpace = THREE.SRGBColorSpace;
             tex.anisotropy = this.maxAniso;
             tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -3180,6 +3186,22 @@ class WorldMap3DController implements WorldMap3DAPI {
       }
       entry.shieldUntil = Number(s.shieldUntil) || 0;
       entry.root.position.set(s.wx - HALF_WORLD, 0, s.wy - HALF_WORLD);
+      let ring = this.auraRings.get(key);
+      if (s.aura && !ring) {
+        ring = buildObsidianAura();
+        scene.add(ring);
+        this.auraRings.set(key, ring);
+      }
+      if (ring) {
+        ring.visible = Boolean(s.aura);
+        ring.position.x = s.wx - HALF_WORLD;
+        ring.position.z = s.wy - HALF_WORLD;
+      }
+    }
+    for (const [key, ring] of this.auraRings) {
+      if (activeSettleKeys.has(key)) continue;
+      scene.remove(ring);
+      this.auraRings.delete(key);
     }
     for (const [key, entry] of this.settlementEntries.entries()) {
       if (!activeSettleKeys.has(key)) {
@@ -3732,6 +3754,7 @@ class WorldMap3DController implements WorldMap3DAPI {
     this.lastTime = now;
     const t = now * 0.001;
 
+    for (const ring of this.auraRings.values()) if (ring.visible) animateObsidianAura(ring, t);
     // Flickering bonfire flames, higher-tier Signalfeuer crowns & calm 2.5D skin idle motion on settlements
     let idx = 0;
     for (const entry of this.settlementEntries.values()) {

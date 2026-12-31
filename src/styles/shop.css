@@ -288,8 +288,18 @@
   color: #ffeeda;
   font-size: 13.5px;
 }
-.shop-row-text span,
-.shop-soon {
+.shop-row-button {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #f5aa3c;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #d9702a, #a8450f);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+.shop-row-text span {
   color: #cdb79a;
   font-size: 12px;
 }

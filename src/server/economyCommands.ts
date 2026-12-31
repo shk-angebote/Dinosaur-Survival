@@ -145,6 +145,8 @@ export interface CommandContext {
   allowTestShop?: boolean;
   heroMarchPct?: number;
   volcanoMarchPct?: number;
+  /** Vorteil im Umkreis eines Obsidianvulkans in Prozent; wird vom Server gesetzt, nie vom Browser. */
+  auraPct?: number;
   /** Besatzung im Vulkan; wird vom Server gesetzt, nie vom Browser. */
   reserved?: Reservation;
   /** Glutbrocken der gemeinsamen Welt; wird vom Server gesetzt, nie vom Browser. */
@@ -762,7 +764,7 @@ function runEconomyCommand(
       if (command.type === 'troop_train') {
         count = Math.min(wanted, getTroopMaxBatchSize(type, bLvl, techs));
         cost = getTroopTrainingCost(type, count, bLvl, techs);
-        const dur = getTroopTrainingDurationSec(type, count, bLvl, techs, allianceBonus.trainingPct);
+        const dur = getTroopTrainingDurationSec(type, count, bLvl, techs, allianceBonus.trainingPct + (ctx.auraPct ?? 0));
         job = { troopType: type, count, mode: 'train', toTier: maxTier, startedAt: nowMs, endsAt: nowMs + dur * 1000 };
       } else {
         if (maxTier <= 1) return reject(ledger, completed, nowMs, 'no_upgrade', `Aufwerten erst ab Kaserne Stufe ${TROOP_TIER_LEVELS[1]}.`);
@@ -775,7 +777,7 @@ function runEconomyCommand(
         if (atHome <= 0) return reject(ledger, completed, nowMs, 'troops_away', 'Diese Soldaten sind gerade unterwegs.');
         count = Math.min(wanted, inTier, atHome, getTroopUpgradeBatchLimit(type, bLvl, techs));
         cost = getTroopUpgradeCost(type, fromTier, maxTier, count, techs);
-        const dur = getTroopUpgradeDurationSec(type, fromTier, maxTier, count, bLvl, techs, allianceBonus.trainingPct);
+        const dur = getTroopUpgradeDurationSec(type, fromTier, maxTier, count, bLvl, techs, allianceBonus.trainingPct + (ctx.auraPct ?? 0));
         job = { troopType: type, count, mode: 'upgrade', fromTier, toTier: maxTier, startedAt: nowMs, endsAt: nowMs + dur * 1000 };
       }
       for (const [res, amt] of Object.entries(cost)) {
@@ -883,7 +885,7 @@ function runEconomyCommand(
       }
       if (total <= 0) return reject(ledger, completed, nowMs, 'no_wounded', 'Keine Verwundeten zum Heilen.');
       const { healingPct, bedsPct } = sanitizeAllianceBonus(ctx.allianceBonus);
-      const calc = calcHealing(total, infirmary.level, infirmary.workers, ledger.inputs.completedTechs, healingPct, bedsPct);
+      const calc = calcHealing(total, infirmary.level, infirmary.workers, ledger.inputs.completedTechs, healingPct + (ctx.auraPct ?? 0), bedsPct);
       for (const [res, amt] of Object.entries(calc.cost)) {
         if ((ledger.resources[res as ResourceKey] ?? 0) + COST_TOLERANCE < amt) {
           return reject(ledger, completed, nowMs, 'cost', 'Nicht genügend Ressourcen.');
@@ -1306,7 +1308,7 @@ function runEconomyCommand(
     return { ledger, response: { ...snapshot(ledger, completed, nowMs), ...r } };
   }
 
-  if (command.type === 'roulette_spin' || command.type === 'ruler_shop_buy') {
+  if (command.type === 'roulette_spin' || command.type === 'ruler_shop_buy' || command.type === 'ruler_skin_buy' || command.type === 'skin_select') {
     const r = runRouletteCommand(ledger, command, nowMs);
     if (r.ok === false) return reject(ledger, completed, nowMs, r.code, r.error);
     return { ledger, response: { ...snapshot(ledger, completed, nowMs), ...r } };

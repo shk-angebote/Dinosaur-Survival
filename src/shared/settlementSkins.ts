@@ -4,7 +4,7 @@ import {
   getSettlementSkinDisplayMeta,
 } from './i18n';
 
-export type SettlementSkinId = 'default' | 'waterfall_trex_fortress' | 'lava_citadel';
+export type SettlementSkinId = 'default' | 'waterfall_trex_fortress' | 'lava_citadel' | 'obsidian_volcano';
 
 export interface SettlementSkinDefinition {
   id: SettlementSkinId;
@@ -22,6 +22,17 @@ export const WATERFALL_TREX_SKIN_URL =
   '/assets/aistudio/ElevenLabs_Background_removal_ece6b787.png';
 
 export const SETTLEMENT_SKINS: readonly SettlementSkinDefinition[] = [
+  {
+    id: 'obsidian_volcano',
+    name: 'Obsidianvulkan',
+    subtitle: '200 Obsidian-Fragmente · Vorteil im Umkreis',
+    description:
+      'Festung aus schwarzem Vulkanglas. Alle Siedlungen im Umkreis von 10 Feldern bilden 5 % schneller aus, heilen 5 % schneller und marschieren 5 % schneller, auch deine eigene.',
+    // Vorläufig: das Bild der Lava-Zitadelle, umgefärbt (obsidianAura.ts)
+    imageUrl: '/assets/images/lava_citadel.webp#obsidian',
+    aspectRatio: 1520 / 1350,
+    unlockedForTesting: false,
+  },
   {
     id: 'lava_citadel',
     name: 'Lava-Zitadelle',
@@ -77,7 +88,7 @@ for (const skin of SETTLEMENT_SKINS) {
 }
 
 export function isValidSettlementSkinId(value: unknown): value is SettlementSkinId {
-  return value === 'default' || value === 'waterfall_trex_fortress' || value === 'lava_citadel';
+  return value === 'default' || value === 'waterfall_trex_fortress' || value === 'lava_citadel' || value === 'obsidian_volcano';
 }
 
 export function normalizeSettlementSkinId(value: unknown): SettlementSkinId {
@@ -95,6 +106,7 @@ export function getSettlementSkinById(id: unknown): SettlementSkinDefinition {
 export type MarchSkinId =
   | 'default'
   | 'fire_lord'
+  | 'ruler_march'
   | 'sabertooth_pack'
   | 'xmas_raptor'
   | 'icy_dragon'
@@ -120,6 +132,21 @@ export interface MarchSkinDefinition {
 export const DEFAULT_MARCH_SKIN_ID: MarchSkinId = 'default';
 
 export const MARCH_SKINS: readonly MarchSkinDefinition[] = [
+  {
+    id: 'ruler_march',
+    name: 'Obsidian-Tyrann des Herrschers',
+    subtitle: '10.000 Herrscherpunkte',
+    description:
+      'Ein gepanzerter Lava-Tyrannosaurus führt deine Märsche über die Weltkarte. Alle Spieler sehen ihn.',
+    lineDashArray: '14 5',
+    accentHex: '#b98cff',
+    raptorPrimaryHex: 0x2c2436,
+    raptorFlankHex: 0x54466a,
+    raptorCrestHex: 0xff7a2a,
+    trailRingHex: 0xb98cff,
+    unlockedForTesting: false,
+    has3dModel: true,
+  },
   {
     id: 'fire_lord',
     name: 'Magmadrache des Feuerfürsten',
@@ -264,6 +291,7 @@ export function isValidMarchSkinId(value: unknown): value is MarchSkinId {
   return (
     value === 'default' ||
     value === 'fire_lord' ||
+    value === 'ruler_march' ||
     value === 'icy_dragon' ||
     value === 'sabertooth_pack' ||
     value === 'xmas_raptor' ||

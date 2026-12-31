@@ -50,7 +50,7 @@ function fullLedger(): EconomyLedgerDTO {
     companions: sanitizeCompanions({ pity: 7, pets: { wolf: { unlocked: true, level: 4 } } }),
     trader: { roll: 3, until: T0 + 1000, day: Math.floor(T0 / 86_400_000), refreshes: 2, offers: [{ item: 'bones', n: 1, pay: 'sapphires', price: 60, sold: true }] },
     vipShop: { week: 2900, bought: { bones: 3 } },
-    roulette: { day: 5, spins: 7, points: 120, fragments: 3, week: 2900, bought: { gearChest: 2 } },
+    roulette: { day: 5, spins: 7, points: 120, fragments: 3, week: 2900, bought: { gearChest: 2 }, ownsMarch: true, wearsMarch: true },
     weekly: { week: 1, counts: { hunt: 3 }, claimed: [0] }, profileHero: 'zara',
     rallyAuto: { until: T0 + 1000, boss: true, dodo: false, maxSquads: 2, heroes: false, keepPct: 50 },
   };

@@ -40,6 +40,13 @@ export const SKINS_OFFERS_POWER_VIP_I18N: LangDict = {
     // Profile & Skins extras
     'profile.skins.freeAvailable': 'Frei verfügbar',
     'profile.skins.freeCost': 'Kostenlos',
+    'profile.skins.settlement.obsidianVolcano.name': "Obsidianvulkan",
+    'profile.skins.settlement.obsidianVolcano.subtitle': "200 Obsidian-Fragmente · Vorteil im Umkreis",
+    'profile.skins.settlement.obsidianVolcano.desc': "Festung aus schwarzem Vulkanglas. Alle Siedlungen im Umkreis von 10 Feldern bilden 5 % schneller aus, heilen 5 % schneller und marschieren 5 % schneller, auch deine eigene.",
+    'profile.skins.march.ruler_march.name': "Obsidian-Tyrann des Herrschers",
+    'profile.skins.march.ruler_march.subtitle': "10.000 Herrscherpunkte",
+    'profile.skins.march.ruler_march.badge': "Seltener Marschskin",
+    'profile.skins.march.ruler_march.desc': "Ein gepanzerter Lava-Tyrannosaurus führt deine Märsche über die Weltkarte. Alle Spieler sehen ihn.",
     'profile.skins.settlement.lavaCitadel.name': 'Lava-Zitadelle',
     'profile.skins.settlement.lavaCitadel.subtitle': 'Nur für den Feuerfürsten · fließende Lava',
     'profile.skins.settlement.lavaCitadel.desc': 'Gemalte Festung mit Flammen, fließender Lava und Rauch. Nur der amtierende Feuerfürst kann sie wählen; sie ersetzt sein Signalfeuer und seine Siedlung auf der Weltkarte.',
@@ -279,6 +286,13 @@ export const SKINS_OFFERS_POWER_VIP_I18N: LangDict = {
 
     'profile.skins.freeAvailable': 'Freely available',
     'profile.skins.freeCost': 'Free',
+    'profile.skins.settlement.obsidianVolcano.name': "Obsidian Volcano",
+    'profile.skins.settlement.obsidianVolcano.subtitle': "200 obsidian fragments · area bonus",
+    'profile.skins.settlement.obsidianVolcano.desc': "A fortress of black volcanic glass. All settlements within 10 tiles train 5% faster, heal 5% faster and march 5% faster, including your own.",
+    'profile.skins.march.ruler_march.name': "Obsidian Tyrant of the Ruler",
+    'profile.skins.march.ruler_march.subtitle': "10,000 ruler points",
+    'profile.skins.march.ruler_march.badge': "Rare march skin",
+    'profile.skins.march.ruler_march.desc': "An armoured lava tyrannosaurus leads your marches across the world map. All players can see it.",
     'profile.skins.settlement.lavaCitadel.name': 'Lava Citadel',
     'profile.skins.settlement.lavaCitadel.subtitle': 'Fire Lord only · flowing lava',
     'profile.skins.settlement.lavaCitadel.desc': 'A painted fortress with flames, flowing lava and smoke. Only the reigning Fire Lord can choose it; it replaces their signal fire and their settlement on the world map.',
@@ -515,6 +529,13 @@ export const SKINS_OFFERS_POWER_VIP_I18N: LangDict = {
 
     'profile.skins.freeAvailable': 'Ücretsiz kullanılabilir',
     'profile.skins.freeCost': 'Ücretsiz',
+    'profile.skins.settlement.obsidianVolcano.name': "Obsidyen Yanardağ",
+    'profile.skins.settlement.obsidianVolcano.subtitle': "200 obsidyen parçası · çevre bonusu",
+    'profile.skins.settlement.obsidianVolcano.desc': "Siyah volkanik camdan bir kale. 10 kare içindeki tüm yerleşimler %5 daha hızlı eğitir, %5 daha hızlı iyileştirir ve %5 daha hızlı yürür; seninki de dahil.",
+    'profile.skins.march.ruler_march.name': "Hükümdarın Obsidyen Tiranı",
+    'profile.skins.march.ruler_march.subtitle': "10.000 hükümdar puanı",
+    'profile.skins.march.ruler_march.badge': "Nadir yürüyüş görünümü",
+    'profile.skins.march.ruler_march.desc': "Zırhlı bir lav tyrannosaurusu yürüyüşlerine dünya haritasında öncülük eder. Tüm oyuncular onu görür.",
     'profile.skins.settlement.lavaCitadel.name': 'Lav Kalesi',
     'profile.skins.settlement.lavaCitadel.subtitle': 'Yalnızca Ateş Lordu · akan lav',
     'profile.skins.settlement.lavaCitadel.desc': 'Alevler, akan lav ve dumanla resimli bir kale. Yalnızca görevdeki Ateş Lordu seçebilir; işaret ateşinin ve dünya haritasındaki yerleşiminin yerini alır.',
@@ -751,6 +772,13 @@ export const SKINS_OFFERS_POWER_VIP_I18N: LangDict = {
 
     'profile.skins.freeAvailable': 'Disponible gratuitement',
     'profile.skins.freeCost': 'Gratuit',
+    'profile.skins.settlement.obsidianVolcano.name': "Volcan d’obsidienne",
+    'profile.skins.settlement.obsidianVolcano.subtitle': "200 fragments d’obsidienne · bonus de zone",
+    'profile.skins.settlement.obsidianVolcano.desc': "Une forteresse de verre volcanique noir. Tous les villages dans un rayon de 10 cases forment, soignent et marchent 5 % plus vite, y compris le tien.",
+    'profile.skins.march.ruler_march.name': "Tyran d’obsidienne du souverain",
+    'profile.skins.march.ruler_march.subtitle': "10 000 points de souverain",
+    'profile.skins.march.ruler_march.badge': "Apparence de marche rare",
+    'profile.skins.march.ruler_march.desc': "Un tyrannosaure de lave en armure mène tes marches sur la carte du monde. Tous les joueurs le voient.",
     'profile.skins.settlement.lavaCitadel.name': 'Citadelle de lave',
     'profile.skins.settlement.lavaCitadel.subtitle': 'Réservé au Seigneur du feu · lave coulante',
     'profile.skins.settlement.lavaCitadel.desc': 'Forteresse peinte avec flammes, lave coulante et fumée. Seul le Seigneur du feu en titre peut la choisir ; elle remplace son feu de signal et son village sur la carte du monde.',
@@ -987,6 +1015,13 @@ export const SKINS_OFFERS_POWER_VIP_I18N: LangDict = {
 
     'profile.skins.freeAvailable': 'Dostępne za darmo',
     'profile.skins.freeCost': 'Za darmo',
+    'profile.skins.settlement.obsidianVolcano.name': "Obsydianowy Wulkan",
+    'profile.skins.settlement.obsidianVolcano.subtitle': "200 odłamków obsydianu · premia obszarowa",
+    'profile.skins.settlement.obsidianVolcano.desc': "Twierdza z czarnego szkła wulkanicznego. Wszystkie osady w promieniu 10 pól szkolą, leczą i maszerują o 5% szybciej, także twoja.",
+    'profile.skins.march.ruler_march.name': "Obsydianowy Tyran władcy",
+    'profile.skins.march.ruler_march.subtitle': "10 000 punktów władcy",
+    'profile.skins.march.ruler_march.badge': "Rzadka skórka marszu",
+    'profile.skins.march.ruler_march.desc': "Opancerzony lawowy tyranozaur prowadzi twoje marsze po mapie świata. Widzą go wszyscy gracze.",
     'profile.skins.settlement.lavaCitadel.name': 'Cytadela Lawy',
     'profile.skins.settlement.lavaCitadel.subtitle': 'Tylko dla Władcy Ognia · płynąca lawa',
     'profile.skins.settlement.lavaCitadel.desc': 'Malowana twierdza z płomieniami, płynącą lawą i dymem. Może ją wybrać tylko panujący Władca Ognia; zastępuje jego ognisko sygnałowe i osadę na mapie świata.',
@@ -1223,6 +1258,13 @@ export const SKINS_OFFERS_POWER_VIP_I18N: LangDict = {
 
     'profile.skins.freeAvailable': 'Gratis beschikbaar',
     'profile.skins.freeCost': 'Gratis',
+    'profile.skins.settlement.obsidianVolcano.name': "Obsidiaanvulkaan",
+    'profile.skins.settlement.obsidianVolcano.subtitle': "200 obsidiaanfragmenten · gebiedsbonus",
+    'profile.skins.settlement.obsidianVolcano.desc': "Een vesting van zwart vulkaanglas. Alle nederzettingen binnen 10 velden trainen, genezen en marcheren 5% sneller, ook die van jou.",
+    'profile.skins.march.ruler_march.name': "Obsidiaantiran van de heerser",
+    'profile.skins.march.ruler_march.subtitle': "10.000 heerserspunten",
+    'profile.skins.march.ruler_march.badge': "Zeldzame mars-skin",
+    'profile.skins.march.ruler_march.desc': "Een gepantserde lava-tyrannosaurus leidt je marsen over de wereldkaart. Alle spelers zien hem.",
     'profile.skins.settlement.lavaCitadel.name': 'Lavacitadel',
     'profile.skins.settlement.lavaCitadel.subtitle': 'Alleen voor de Vuurheer · stromende lava',
     'profile.skins.settlement.lavaCitadel.desc': 'Geschilderde vesting met vlammen, stromende lava en rook. Alleen de regerende Vuurheer kan haar kiezen; ze vervangt zijn signaalvuur en zijn nederzetting op de wereldkaart.',
@@ -1459,6 +1501,13 @@ export const SKINS_OFFERS_POWER_VIP_I18N: LangDict = {
 
     'profile.skins.freeAvailable': '무료 사용 가능',
     'profile.skins.freeCost': '무료',
+    'profile.skins.settlement.obsidianVolcano.name': "흑요석 화산",
+    'profile.skins.settlement.obsidianVolcano.subtitle': "흑요석 조각 200개 · 주변 보너스",
+    'profile.skins.settlement.obsidianVolcano.desc': "검은 화산 유리로 만든 요새입니다. 10칸 이내의 모든 정착지가 훈련, 치료, 행군을 5% 더 빠르게 합니다. 내 정착지도 포함됩니다.",
+    'profile.skins.march.ruler_march.name': "지배자의 흑요석 폭군",
+    'profile.skins.march.ruler_march.subtitle': "지배자 포인트 10,000",
+    'profile.skins.march.ruler_march.badge': "희귀 행군 스킨",
+    'profile.skins.march.ruler_march.desc': "갑옷을 입은 용암 티라노사우루스가 세계 지도에서 행군을 이끕니다. 모든 플레이어가 볼 수 있습니다.",
     'profile.skins.settlement.lavaCitadel.name': '용암 성채',
     'profile.skins.settlement.lavaCitadel.subtitle': '화염 군주 전용 · 흐르는 용암',
     'profile.skins.settlement.lavaCitadel.desc': '불꽃, 흐르는 용암, 연기가 있는 그림 요새입니다. 현재 화염 군주만 선택할 수 있으며, 봉화대와 월드 맵의 정착지를 대체합니다.',
@@ -1695,6 +1744,13 @@ export const SKINS_OFFERS_POWER_VIP_I18N: LangDict = {
 
     'profile.skins.freeAvailable': '免费可用',
     'profile.skins.freeCost': '免费',
+    'profile.skins.settlement.obsidianVolcano.name': "黑曜石火山",
+    'profile.skins.settlement.obsidianVolcano.subtitle': "200个黑曜石碎片 · 范围加成",
+    'profile.skins.settlement.obsidianVolcano.desc': "由黑色火山玻璃筑成的要塞。10格范围内的所有定居点训练、治疗和行军速度均提高5%，包括你自己的。",
+    'profile.skins.march.ruler_march.name': "统治者的黑曜石暴君",
+    'profile.skins.march.ruler_march.subtitle': "10,000统治者点数",
+    'profile.skins.march.ruler_march.badge': "稀有行军皮肤",
+    'profile.skins.march.ruler_march.desc': "身披铠甲的熔岩霸王龙带领你的行军穿越世界地图。所有玩家都能看到。",
     'profile.skins.settlement.lavaCitadel.name': '熔岩堡垒',
     'profile.skins.settlement.lavaCitadel.subtitle': '仅限火焰领主 · 流淌熔岩',
     'profile.skins.settlement.lavaCitadel.desc': '带有火焰、流淌熔岩和烟雾的手绘要塞。只有在任的火焰领主可以选择；它会替换其烽火台和世界地图上的定居点。',
@@ -1910,6 +1966,8 @@ export function getSettlementSkinDisplayMeta(
       ? 'profile.skins.settlement.waterfall'
       : skinId === 'lava_citadel'
       ? 'profile.skins.settlement.lavaCitadel'
+      : skinId === 'obsidian_volcano'
+      ? 'profile.skins.settlement.obsidianVolcano'
       : 'profile.skins.settlement.default';
   return {
     name: dict[`${keyPrefix}.name`] || en[`${keyPrefix}.name`] || fallback.name,

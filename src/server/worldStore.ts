@@ -26,6 +26,7 @@ import { characterUid } from '../shared/characterRules.ts';
 import { readWorldConfig } from './worldConfig.ts';
 import { VOLCANO_BATTLE_DURATION_MS, VOLCANO_CYCLE_INTERVAL_MS, testVolcanoWindow } from '../shared/volcanoSchedule.ts';
 import { creditHold, volcanoWinner } from '../shared/volcanoControl.ts';
+import { wornSkins } from '../shared/skinRules.ts';
 import { isFireLordSkinActive, crownWinner } from '../shared/volcanoLord.ts';
 import { ensureBosses, sanitizeBossWorld, settleBosses, type BossWorld } from './bossWorld.ts';
 import { buildNodeExclusions, growNodeWorld, sanitizeNodeWorld, type NodeWorld } from './nodeWorld.ts';
@@ -678,10 +679,13 @@ export class PersistentWorldStore {
 
   /** Gibt die gespeicherte Fassung zurück: Nur dort steht der wirksame Feuerring, auch wenn er erloschen ist (0). */
   upsertSettlement(dto: WorldSettlementDTO): WorldSettlementDTO {
+    const worn = wornSkins(this.economyLedgers.get(dto.uid)?.roulette);
     const stored: WorldSettlementDTO = {
       ...dto,
       resetVersion: dto.resetVersion || CLEAN_START_RESET_VERSION,
       shieldUntil: effectiveShieldUntil(this.economyLedgers.get(dto.uid)?.shieldUntil, dto),
+      skin: worn.skin,
+      marchSkin: worn.marchSkin,
     };
     this.settlements.set(dto.uid, stored);
     this.schedulePersist();

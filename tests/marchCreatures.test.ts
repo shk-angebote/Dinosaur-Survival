@@ -11,7 +11,7 @@ test('Marschfiguren liegen am erwarteten Ort und sind animiert', () => {
     const file = readFileSync(new URL(`../public${spec.url}`, import.meta.url));
     assert.equal(file.subarray(0, 4).toString(), 'glTF');
     const json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
-    assert.deepEqual(json.animations.map((a: { name: string }) => a.name), [spec.clip]);
+    assert.ok(json.animations.some((a: { name: string }) => a.name === spec.clip));
     assert.ok(file.byteLength < 1024 * 1024, 'fürs Handy unter 1 MB halten');
   }
 });

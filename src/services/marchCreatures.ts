@@ -65,6 +65,14 @@ export const MARCH_CREATURES = {
     scale: 0.56,
     shadowRadius: 0.95,
     spots: [{ x: 0, y: 0, z: 0, size: 1 }]
+  },
+  // Vorläufig: der Boss-T-Rex als Marschskin des Herrschers
+  ruler_march: {
+    url: '/assets/models/trex_boss.glb',
+    clip: 'Run',
+    scale: 0.62,
+    shadowRadius: 1.2,
+    spots: [{ x: 0, y: 0, z: 0, size: 1 }]
   }
 } satisfies Record<string, MarchCreatureSpec>;
 

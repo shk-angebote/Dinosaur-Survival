@@ -32,6 +32,7 @@ import { SHIELD_ITEMS, shieldRemainingMs } from '../shared/shieldRules';
 import { getVipRule, VIP_SAPPHIRE_PACKAGES } from '../shared/vipRules';
 import { isTraderFresh, traderFreeLeft } from '../shared/traderRules';
 import { SHOP_MAX_COUNT, SAPPHIRE_GOODS, VIP_GOODS, vipGoodLeft, vipShopEndsAt } from '../shared/shopGoods';
+import { chooseSkin, obsidianAuraPct, ownsObsidianVolcano, wornSkins } from '../shared/skinRules';
 import { ROULETTE, RULER_GOODS, rulerGoodLeft } from '../shared/rouletteRules';
 import { buildShopHTML, shopClock, wheelAngleFor } from './shopView';
 import { rallyTroopDelta } from '../shared/rallyReturn';
@@ -2291,8 +2292,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         function getExpeditionDuration(expDef) {
           const trackers = state.buildings.scout.workers || 0;
           const heroBonus = getHeroBonuses();
-          const volcBuffs = getActiveVolcanoAllianceBuffs();
-          const volcSpeedBonus = volcBuffs.active ? volcBuffs.troopSpeedPct / 100 : 0;
+          const volcSpeedBonus = getAreaSpeedBonus();
           const vipMarchBonus = (getVipBonuses().marchSpeedPct || 0) / 100;
           let dur = expDef.duration / (1 + trackers * 0.06 + heroBonus.march + volcSpeedBonus + vipMarchBonus);
           if (hasTech('nets')) dur *= 0.8; // -20% Expeditionsdauer
@@ -5252,7 +5252,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
         function getTroopTrainingDurationSec(troopType, count, bLvl) {
           if (!TROOP_DEFS[troopType]) return 30;
-          return TroopRules.getTroopTrainingDurationSec(troopType, count, bLvl, state.completedTechs, getAllianceEconomyBonus().trainingPct);
+          return TroopRules.getTroopTrainingDurationSec(troopType, count, bLvl, state.completedTechs, getAllianceEconomyBonus().trainingPct + getAuraPct());
         }
 
         function getMaxAffordableTroopCount(troopType, bLvl) {
@@ -5349,7 +5349,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         }
 
         function getTroopUpgradeDurationSec(troopType, fromTier, toTier, count, bLvl) {
-          return TroopRules.getTroopUpgradeDurationSec(troopType, fromTier, toTier, count, bLvl, state.completedTechs, getAllianceEconomyBonus().trainingPct);
+          return TroopRules.getTroopUpgradeDurationSec(troopType, fromTier, toTier, count, bLvl, state.completedTechs, getAllianceEconomyBonus().trainingPct + getAuraPct());
         }
 
         function getMaxAffordableUpgradeCount(troopType, fromTier, bLvl) {
@@ -5665,7 +5665,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           const total = getTotalInjuredTroops();
           const bState = state.buildings.infirmary || { level: 0, workers: 0 };
           const { healingPct, bedsPct } = getAllianceEconomyBonus();
-          const calc = HealRules.calcHealing(total, bState.level, bState.workers || 0, state.completedTechs, healingPct, bedsPct);
+          const calc = HealRules.calcHealing(total, bState.level, bState.workers || 0, state.completedTechs, healingPct + getAuraPct(), bedsPct);
           return { total, troops: { slinger: inj.slinger || 0, clubman: inj.clubman || 0, dinorider: inj.dinorider || 0 }, cost: calc.cost, durationSec: calc.durationSec };
         }
 
@@ -6548,8 +6548,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         function getWorldMarchTravelSec(targetPos, heroIds = [], way = 'gather') {
           const homePos = getHomePos();
           const heroBonus = getHeroBonuses();
-          const volcBuffs = getActiveVolcanoAllianceBuffs();
-          const volcSpeedBonus = volcBuffs.active ? volcBuffs.troopSpeedPct / 100 : 0;
+          const volcSpeedBonus = getAreaSpeedBonus();
           const vipMarchBonus = (getVipBonuses().marchSpeedPct || 0) / 100;
           const sec = calcWorldMarchTravelSec({
             targetPos,
@@ -8241,13 +8240,44 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
         /** Gewählter Marschskin; der Feuerfürst-Skin liegt auf dem Server, danach gilt wieder die alte Wahl. */
         function getEffectiveMarchSkinId() {
-          return isOwnFireLordSkinActive() ? 'fire_lord' : normalizeMarchSkinId(state.activeMarchSkin);
+          const own = normalizeMarchSkinId(state.activeMarchSkin);
+          // 'ruler_march' zählt nur, wenn der Server es bestätigt
+          return isOwnFireLordSkinActive() ? 'fire_lord' : wornSkins(state.roulette).marchSkin || (own === 'ruler_march' ? 'default' : own);
         }
 
         /** Wie beim Marschskin: die Lava-Zitadelle liegt auf dem Server, sonst gilt die eigene Wahl. */
         function getEffectiveSettlementSkinId() {
           const own = normalizeSettlementSkinId(state.activeSettlementSkin);
-          return fireLordSettlementSkin(mpWorld.volcano, mpWorld.session ? mpWorld.session.uid : null) || (own === 'lava_citadel' ? 'default' : own);
+          return fireLordSettlementSkin(mpWorld.volcano, mpWorld.session ? mpWorld.session.uid : null) || wornSkins(state.roulette).skin || (own === 'lava_citadel' || own === 'obsidian_volcano' ? 'default' : own);
+        }
+
+        /** Vorteil im Umkreis eines Obsidianvulkans in Prozent, dieselbe Regel wie auf dem Server. */
+        function getAuraPct() {
+          const ownUid = mpWorld.session ? mpWorld.session.uid : null;
+          const own = (mpWorld.settlements || []).find((s) => s.uid === ownUid);
+          return own ? obsidianAuraPct(own, mpWorld.settlements) : 0;
+        }
+
+        /** Marschtempo, das am Ort und an der Allianz hängt: Vulkan-Herrschaft und Obsidianvulkan. */
+        function getAreaSpeedBonus() {
+          const buffs = getActiveVolcanoAllianceBuffs();
+          return ((buffs.active ? buffs.troopSpeedPct : 0) + getAuraPct()) / 100;
+        }
+
+        /** Verdiente Skins (Roulette) liegen auf dem Server: 'obsidian_volcano', 'ruler_march', 'settlement_off' oder 'march_off'. */
+        async function selectEarnedSkin(targetId) {
+          // Sofort zeigen, der Server hat das letzte Wort
+          const before = state.roulette;
+          state.roulette = (before && chooseSkin(before, targetId)) || before;
+          const resp = await runServerCommand({ type: 'skin_select', targetId }, (r) => applyServerEconomy(r));
+          if (!resp.ok) state.roulette = before;
+          if (!resp.ok) showToast(describeCommandError(resp), 'warn');
+          saveState({ localOnly: true });
+          renderAll();
+          renderVillageMap();
+          syncWorldMap3DEntities();
+          emitSnapshot();
+          return resp;
         }
 
         async function setFireLordSkin(active, kind = 'march') {
@@ -10579,6 +10609,30 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           }
           if (d.rouletteSpin) {
             void spinRouletteWheel(Number(d.rouletteSpin));
+            return;
+          }
+          if (d.earnedSkin) {
+            const resp = await selectEarnedSkin(d.earnedSkin);
+            shopNotice = resp.ok ? null : { ok: false, text: describeCommandError(resp) };
+            SoundFX.play(resp.ok ? 'complete' : 'error');
+            renderShopTab();
+            return;
+          }
+          if (d.rulerSkinBuy) {
+            if ((state.roulette?.points || 0) < ROULETTE.marchSkin) {
+              shopNotice = { ok: false, text: 'Nicht genügend Herrscherpunkte.' };
+              SoundFX.play('error');
+              renderShopTab();
+              return;
+            }
+            const sure = await showRingDialog(`Möchtest du dafür ${fmtInt(ROULETTE.marchSkin)} Herrscherpunkte ausgeben?`, [
+              { label: t('shield.cancel'), value: false },
+              { label: 'Kaufen', value: true, primary: true }
+            ]);
+            if (sure) {
+              await runShopCommand({ type: 'ruler_skin_buy' });
+              syncWorldMap3DEntities();
+            }
             return;
           }
           const ruler = RULER_GOODS.find((g) => g.item === d.rulerGood);
@@ -17828,6 +17882,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               bonfireLevel: state.buildings.bonfire.level,
               tribeName: (mpWorld.session && mpWorld.session.tribeName) || 'Meine Siedlung',
               skinId: getEffectiveSettlementSkinId(),
+              aura: Boolean(wornSkins(state.roulette).skin),
               shieldUntil: getOwnShieldUntil()
             }
           ];
@@ -17835,7 +17890,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           for (const pl of mpWorld.settlements || []) {
             if (ownUid && pl.uid === ownUid) continue;
             settlements.push({
-              skinId: fireLordSettlementSkin(mpWorld.volcano, pl.uid),
+              skinId: fireLordSettlementSkin(mpWorld.volcano, pl.uid) || pl.skin,
+              aura: pl.skin === 'obsidian_volcano',
               id: String(pl.uid),
               isOwn: false,
               wx: Number(pl.tileX) + footprintHalf,
@@ -17970,6 +18026,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
 
           // Aktive Märsche (nur solange der Trupp unterwegs ist) an die 3D-Weltkarte übergeben
           const marches3D = [];
+          const rulerMarchUids = new Set((mpWorld.settlements || []).filter((s) => s.marchSkin).map((s) => s.uid));
           const activeMarchSkinId = getEffectiveMarchSkinId();
           const activeMarchSkin = getMarchSkinById(activeMarchSkinId);
           for (const march of state.worldMarches || []) {
@@ -18008,7 +18065,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               endsAt: Number(om.endsAt || now + 10000),
               color: om.kind === 'swarm' ? '#a855f7' : om.kind === 'rally' ? '#f59e0b' : '#38bdf8',
               // Dinoschwärme aus den Nestern erscheinen als drei rote Drachen (worldmap3d.ts)
-              marchSkinId: om.kind === 'swarm' ? 'red_dragon_swarm' : fireLordMarchSkin(mpWorld.volcano, om.uid)
+              marchSkinId: om.kind === 'swarm' ? 'red_dragon_swarm' : fireLordMarchSkin(mpWorld.volcano, om.uid) || rulerMarchUids.has(om.uid) && 'ruler_march' || undefined
             });
           }
 
@@ -18035,7 +18092,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                 startedAt: Math.min(startedAt, now),
                 endsAt,
                 color: mine && activeMarchSkinId !== DEFAULT_MARCH_SKIN_ID ? activeMarchSkin.accentHex : mine ? '#fbbf24' : '#38bdf8',
-                marchSkinId: mine ? activeMarchSkinId : DEFAULT_MARCH_SKIN_ID
+                marchSkinId: mine ? activeMarchSkinId : rulerMarchUids.has(uid) ? 'ruler_march' : DEFAULT_MARCH_SKIN_ID
               });
             };
             const spot = (o) => ({ wx: Number(o.tileX) + 0.5, wy: Number(o.tileY) + 0.5 });
@@ -24263,7 +24320,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             villageDefensePct: pvpBarricade(buildings.barricade?.level).pct,
             marchSpeedPct: marchSpeedPct({
               hero: getHeroBonuses().march,
-              volcano: volcano.active ? volcano.troopSpeedPct / 100 : 0,
+              volcano: getAreaSpeedBonus(),
               vip: (getVipBonuses().marchSpeedPct || 0) / 100,
               nets: hasTech('nets'),
               research: researchBonus(hasTech).marchSpeed
@@ -24272,7 +24329,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             maxMarchSize: maxMarchCapacity(heroes, hasTech, tavernLevel(buildings)),
             maxMarchCount: getMaxWorldMarches(),
             maxBuildQueues: isSecondBuildQueueActive() ? 2 : 1,
-            healingSpeedPct: Math.round(100 * HealRules.healSpeedMult(infirmary.level, infirmary.workers, state.completedTechs, getAllianceEconomyBonus().healingPct))
+            healingSpeedPct: Math.round(100 * HealRules.healSpeedMult(infirmary.level, infirmary.workers, state.completedTechs, getAllianceEconomyBonus().healingPct + getAuraPct()))
           };
         }
 
@@ -24350,7 +24407,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               heroPresets,
               activeSettlementSkin: getEffectiveSettlementSkinId(),
               activeMarchSkin: getEffectiveMarchSkinId(),
-              fireLordUnlocked: isOwnTribeVolcanoRuler()
+              fireLordUnlocked: isOwnTribeVolcanoRuler(),
+              earnedSkins: [...(ownsObsidianVolcano(state.roulette) ? ['obsidian_volcano'] : []), ...(state.roulette?.ownsMarch ? ['ruler_march'] : [])]
             },
             powerStats: {
               powerBreakdown: breakdown,
@@ -29172,8 +29230,14 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (!isOwnTribeVolcanoRuler()) {
             return { ok: false, message: "Nur der Feuerfürst kann diesen Skin wählen." };
           }
+          if (wornSkins(state.roulette).skin) void selectEarnedSkin('settlement_off');
           void setFireLordSkin(true, 'settlement');
+        } else if (nextSkinId === 'obsidian_volcano') {
+          if (!ownsObsidianVolcano(state.roulette)) return { ok: false, message: 'Dieser Skin ist noch nicht freigeschaltet.' };
+          if (getEffectiveSettlementSkinId() === 'lava_citadel') void setFireLordSkin(false, 'settlement');
+          void selectEarnedSkin('obsidian_volcano');
         } else {
+          if (wornSkins(state.roulette).skin) void selectEarnedSkin('settlement_off');
           if (getEffectiveSettlementSkinId() === 'lava_citadel') void setFireLordSkin(false, 'settlement');
           state.activeSettlementSkin = nextSkinId;
         }
@@ -29207,8 +29271,14 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (!isOwnTribeVolcanoRuler()) {
             return { ok: false, message: "Nur der Feuerfürst kann diesen Skin wählen." };
           }
+          if (wornSkins(state.roulette).marchSkin) void selectEarnedSkin('march_off');
           void setFireLordSkin(true);
+        } else if (nextSkinId === 'ruler_march') {
+          if (!state.roulette?.ownsMarch) return { ok: false, message: 'Dieser Skin ist noch nicht freigeschaltet.' };
+          if (isOwnFireLordSkinActive()) void setFireLordSkin(false);
+          void selectEarnedSkin('ruler_march');
         } else {
+          if (wornSkins(state.roulette).marchSkin) void selectEarnedSkin('march_off');
           if (isOwnFireLordSkinActive()) void setFireLordSkin(false);
           state.activeMarchSkin = nextSkinId;
         }

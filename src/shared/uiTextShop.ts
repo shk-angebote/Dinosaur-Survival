@@ -3,6 +3,15 @@
  * Spalten: de | en | tr | fr | pl | nl | ko | zh. Muster mit {platzhalter}. Benutzt von mailI18n.ts (tm).
  */
 const ROWS = `
+Anlegen|Equip|Kuşan|Équiper|Załóż|Aandoen|착용|装备
+Ablegen|Take off|Çıkar|Retirer|Zdejmij|Afdoen|해제|卸下
+Marschskin freigeschaltet|March skin unlocked|Yürüyüş görünümü açıldı|Apparence de marche débloquée|Skórka marszu odblokowana|Marsskin vrijgespeeld|행군 스킨 획득 완료|行军皮肤已解锁
+Dieser Skin ist noch nicht freigeschaltet.|This skin isn’t unlocked yet.|Bu görünüm henüz açılmadı.|Cette apparence n’est pas encore débloquée.|Ta skórka nie jest jeszcze odblokowana.|Deze skin is nog niet vrijgespeeld.|아직 획득하지 않은 스킨입니다.|该皮肤尚未解锁。
+Dieser Skin gehört dir schon.|You already own this skin.|Bu görünüm zaten senin.|Tu possèdes déjà cette apparence.|Masz już tę skórkę.|Deze skin heb je al.|이미 보유한 스킨입니다.|你已拥有该皮肤。
+Möchtest du dafür {num} Herrscherpunkte ausgeben?|Do you want to spend {num} ruler points on this?|Bunun için {num} hükümdar puanı harcamak ister misin?|Veux-tu dépenser {num} points de souverain pour cela ?|Czy chcesz wydać na to {num} punktów władcy?|Wil je hier {num} heerserspunten aan uitgeven?|지배자 포인트 {num}을(를) 사용하시겠습니까?|要为此花费{num}统治者点数吗？
+Der Obsidianvulkan hilft allen Siedlungen im Umkreis von {num} Feldern: Ausbildung, Heilung und Marsch {num2} % schneller. Mehrere Ringe zählen nicht mehrfach.|The Obsidian Volcano helps every settlement within {num} tiles: training, healing and marches are {num2}% faster. Several rings don’t add up.|Obsidyen Yanardağ, {num} kare içindeki tüm yerleşimlere yardım eder: eğitim, iyileştirme ve yürüyüş %{num2} daha hızlı. Birden fazla halka toplanmaz.|Le Volcan d’obsidienne aide tous les villages dans un rayon de {num} cases : formation, soins et marche {num2} % plus rapides. Plusieurs cercles ne se cumulent pas.|Obsydianowy Wulkan pomaga wszystkim osadom w promieniu {num} pól: szkolenie, leczenie i marsz o {num2}% szybsze. Kilka kręgów się nie sumuje.|De Obsidiaanvulkaan helpt alle nederzettingen binnen {num} velden: training, genezing en mars {num2}% sneller. Meerdere ringen tellen niet op.|흑요석 화산은 {num}칸 이내의 모든 정착지를 돕습니다. 훈련, 치료, 행군이 {num2}% 빨라집니다. 여러 고리는 중첩되지 않습니다.|黑曜石火山帮助{num}格范围内的所有定居点：训练、治疗和行军速度提高{num2}%。多个光环不叠加。
+Obsidianvulkan: {num} % schneller ausbilden, heilen und marschieren im Umkreis von {num2} Feldern|Obsidian Volcano: train, heal and march {num}% faster within {num2} tiles|Obsidyen Yanardağ: {num2} kare içinde eğitim, iyileştirme ve yürüyüş %{num} daha hızlı|Volcan d’obsidienne : formation, soins et marche {num} % plus rapides dans un rayon de {num2} cases|Obsydianowy Wulkan: szkolenie, leczenie i marsz o {num}% szybsze w promieniu {num2} pól|Obsidiaanvulkaan: {num}% sneller trainen, genezen en marcheren binnen {num2} velden|흑요석 화산: {num2}칸 이내에서 훈련, 치료, 행군 {num}% 가속|黑曜石火山：{num2}格范围内训练、治疗和行军速度提高{num}%
+Obsidian-Tyrann des Herrschers|Obsidian Tyrant of the Ruler|Hükümdarın Obsidyen Tiranı|Tyran d’obsidienne du souverain|Obsydianowy Tyran władcy|Obsidiaantiran van de heerser|지배자의 흑요석 폭군|统治者的黑曜石暴君
 Roulette|Roulette|Rulet|Roulette|Ruletka|Roulette|룰렛|轮盘
 Einsetzbare VIP-Punkte|VIP points you can stake|Yatırılabilir VIP puanı|Points VIP à miser|Punkty VIP do postawienia|Inzetbare VIP-punten|걸 수 있는 VIP 포인트|可下注的VIP点数
 Drehungen heute|Spins today|Bugünkü çevirmeler|Tours aujourd’hui|Obroty dzisiaj|Draaien vandaag|오늘 남은 회전|今日剩余次数
@@ -24,8 +33,6 @@ So viele Drehungen hast du heute nicht mehr.|You don’t have that many spins le
 Das Roulette ist zurzeit geschlossen.|Roulette is closed at the moment.|Rulet şu anda kapalı.|La roulette est fermée pour le moment.|Ruletka jest obecnie zamknięta.|De roulette is op dit moment gesloten.|룰렛은 현재 닫혀 있습니다.|轮盘目前已关闭。
 Siedlungsskin Obsidianvulkan|Obsidian Volcano settlement skin|Obsidyen Yanardağ yerleşim görünümü|Apparence de village Volcan d’obsidienne|Skórka osady Obsydianowy Wulkan|Nederzettingsskin Obsidiaanvulkaan|흑요석 화산 정착지 스킨|黑曜石火山定居点皮肤
 {num} von {num2} Fragmenten|{num} of {num2} fragments|{num}/{num2} parça|{num} fragments sur {num2}|{num} z {num2} odłamków|{num} van {num2} fragmenten|조각 {num}/{num2}|碎片 {num}/{num2}
-Marschskin des Herrschers|Ruler’s march skin|Hükümdarın yürüyüş görünümü|Apparence de marche du souverain|Skórka marszu władcy|Marsskin van de heerser|지배자의 행군 스킨|统治者行军皮肤
-Kommt bald|Coming soon|Yakında|Bientôt|Wkrótce|Binnenkort|곧 출시|即将推出
 VIP-Laden|VIP shop|VIP dükkânı|Boutique VIP|Sklep VIP|VIP-winkel|VIP 상점|VIP商店
 Übrig: {num}|Left: {num}|Kalan: {num}|Reste : {num}|Zostało: {num}|Over: {num}|남음: {num}|剩余：{num}
 Ausverkauft|Sold out|Tükendi|Épuisé|Wyprzedane|Uitverkocht|품절|已售罄

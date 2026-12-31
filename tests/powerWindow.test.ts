@@ -43,7 +43,7 @@ function playerLedger(over: Record<string, unknown> = {}): EconomyLedgerDTO {
 }
 
 /** Der Abschnitt so, wie ihn das Spiel im Browser füllt. */
-function limitsOf(ledger: EconomyLedgerDTO, volcanoPct = 0) {
+function limitsOf(ledger: EconomyLedgerDTO, volcanoPct = 0, auraPct = 0) {
   const state = { buildings: ledger.buildings, heroes: ledger.heroes, completedTechs: ledger.inputs.completedTechs };
   const env: Record<string, unknown> = {
     tavernLevel,
@@ -52,13 +52,14 @@ function limitsOf(ledger: EconomyLedgerDTO, volcanoPct = 0) {
     getVipBonuses: () => getVipRule(ledger.vip?.points ?? 0),
     getAllianceEconomyBonus: () => ledger.inputs.alliance ?? NO_ALLIANCE_BONUS,
     getHeroBonuses: () => ({ march: heroMarchPct(ledger.heroes) }),
+    getAuraPct: () => auraPct,
     getActiveVolcanoAllianceBuffs: () => ({ active: volcanoPct > 0, troopSpeedPct: volcanoPct }),
     isOwnFireLordSkinActive: () => false,
     FIRE_LORD_SKIN_LETHALITY_PCT: 5,
     getMaxWorldMarches: () => 5,
     isSecondBuildQueueActive: () => true,
   };
-  return new Function(...Object.keys(env), `${fn('troopBonusParts')}\n${fn('getTroopBonusPct')}\n${fn('getPlayerLimits')}\nreturn getPlayerLimits();`)(...Object.values(env));
+  return new Function(...Object.keys(env), `${fn('getAreaSpeedBonus')}\n${fn('troopBonusParts')}\n${fn('getTroopBonusPct')}\n${fn('getPlayerLimits')}\nreturn getPlayerLimits();`)(...Object.values(env));
 }
 
 test('Kampfkraft-Bonus, Verluste und Dorfverteidigung sind die Werte aus dem Kampf', () => {
@@ -99,6 +100,9 @@ test('Marschtempo: so viel schneller läuft der Trupp auch auf dem Server', () =
     assert.ok(Math.abs((slow / fast - 1) * 100 - shown) <= 2, `${volcanoPct}: ${shown} statt ${(slow / fast - 1) * 100}`);
   }
   assert.ok(limitsOf(ledger, 20).marchSpeedPct > limitsOf(ledger).marchSpeedPct);
+  // Umkreis des Obsidianvulkans: so viel wie 5 % vom Vulkan, dazu schnellere Heilung
+  assert.equal(limitsOf(ledger, 0, 5).marchSpeedPct, limitsOf(ledger, 5).marchSpeedPct);
+  assert.ok(limitsOf(ledger, 0, 5).healingSpeedPct > limitsOf(ledger).healingSpeedPct);
 });
 
 test('Heiltempo: mit Forschung und Allianz, wie im Krankenzelt gerechnet', () => {
