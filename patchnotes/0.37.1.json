@@ -1,0 +1,10 @@
+{
+  "version": "0.37.1",
+  "kind": "hotfix",
+  "date": "2026-12-31",
+  "title": "Roulette zeigt jede Drehung",
+  "points": [
+    "Bei mehreren Drehungen auf einmal zeigt das Rad nur die letzte. Jetzt stehen alle Ergebnisse einzeln darunter, mit Farbe und Gewinn.",
+    "Obsidian-Fragmente gibt es weiterhin nur auf Grün."
+  ]
+}

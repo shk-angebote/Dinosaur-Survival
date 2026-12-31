@@ -138,6 +138,11 @@ test('Fenster: Reiter erst ab VIP 10, Zeiger trifft das gewürfelte Feld', () =>
   assert.doesNotMatch(rest, /data-roulette-spin/);
   const h = html({});
   assert.doesNotMatch(h, /undefined|NaN/);
+  // Jede Drehung einzeln: Fragment nur beim grünen Kreis, der Hinweis erst ab zwei Drehungen
+  const rows = html({ lastSpins: [{ field: 0, points: 0, fragments: 1 }, { field: 1, points: 10, fragments: 0 }, { field: 2, points: 0, fragments: 0 }] });
+  assert.match(rows, /Deine 3 Drehungen\. Das Rad zeigt nur die letzte\./);
+  assert.match(rows, /<span class="is-green"><svg[\s\S]*?<\/span><span class="is-red">\+10<\/span><span class="is-black"><\/span>/);
+  assert.doesNotMatch(html({ lastSpins: [{ field: 2, points: 0, fragments: 0 }] }), /roulette-hint/);
   assert.match(h, /data-roulette-spin="2" >/);
   assert.match(html({ vipPoints: ROULETTE_RESERVE + 60 }), /data-roulette-spin="2" disabled/);
   for (let field = 0, from = 0; field < 15; field++) {
@@ -145,5 +150,15 @@ test('Fenster: Reiter erst ab VIP 10, Zeiger trifft das gewürfelte Feld', () =>
     assert.ok(to - from >= 1440 && to - from < 1800);
     assert.ok(Math.abs(((to + field * 24) % 360 + 360) % 360) < 1e-6);
     from = to;
+  }
+});
+
+test('Fragmente nur auf Grün, auch bei vielen Drehungen', () => {
+  for (let field = 0; field < ROULETTE_FIELDS.length; field++) {
+    for (const bet of ['red', 'black', 'green'] as const) {
+      const spin = spinRoulette(bet, 0, () => (field + 0.5) / ROULETTE_FIELDS.length);
+      assert.equal(spin.field, field);
+      assert.equal(spin.fragments, ROULETTE_FIELDS[field] === 'green' ? 1 : 0);
+    }
   }
 });

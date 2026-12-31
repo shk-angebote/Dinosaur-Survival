@@ -14,6 +14,7 @@ Obsidianvulkan: {num} % schneller ausbilden, heilen und marschieren im Umkreis v
 Obsidian-Tyrann des Herrschers|Obsidian Tyrant of the Ruler|Hükümdarın Obsidyen Tiranı|Tyran d’obsidienne du souverain|Obsydianowy Tyran władcy|Obsidiaantiran van de heerser|지배자의 흑요석 폭군|统治者的黑曜石暴君
 Roulette|Roulette|Rulet|Roulette|Ruletka|Roulette|룰렛|轮盘
 Einsetzbare VIP-Punkte|VIP points you can stake|Yatırılabilir VIP puanı|Points VIP à miser|Punkty VIP do postawienia|Inzetbare VIP-punten|걸 수 있는 VIP 포인트|可下注的VIP点数
+Deine {num} Drehungen. Das Rad zeigt nur die letzte.|Your {num} spins. The wheel only shows the last one.|{num} çevirmen. Çark yalnızca sonuncuyu gösterir.|Tes {num} tours. La roue ne montre que le dernier.|Twoje {num} obrotów. Koło pokazuje tylko ostatni.|Je {num} draaien. Het rad toont alleen de laatste.|{num}번의 결과입니다. 룰렛은 마지막 결과만 보여 줍니다.|你的{num}次转动。轮盘只显示最后一次。
 Drehungen heute|Spins today|Bugünkü çevirmeler|Tours aujourd’hui|Obroty dzisiaj|Draaien vandaag|오늘 남은 회전|今日剩余次数
 Schwarz|Black|Siyah|Noir|Czarny|Zwart|검정|黑色
 Farbe wählen|Choose a colour|Renk seç|Choisir une couleur|Wybierz kolor|Kies een kleur|색 선택|选择颜色

@@ -162,7 +162,8 @@ function rouletteHTML(ctx) {
   const wheel = s.off ? '<p class="shop-note">Das Roulette ist zurzeit geschlossen.</p>' : `<div class="roulette-box">
       <div class="roulette-info"><span>Einsetzbare VIP-Punkte</span><b class="mono">${ctx.fmtInt(spare)}</b><span>Drehungen heute</span><b class="mono">${spins}/${ROULETTE.dailySpins}</b></div>
       ${wheelSVG(ctx.wheelAngle)}
-      <div class="roulette-last">${ctx.lastSpins.map((x) => `<i class="is-${ROULETTE_FIELDS[x.field]}"></i>`).join('')}</div>
+      ${ctx.lastSpins.length > 1 ? `<p class="roulette-hint">Deine ${ctx.lastSpins.length} Drehungen. Das Rad zeigt nur die letzte.</p>` : ''}
+      <div class="roulette-last">${ctx.lastSpins.map((x) => `<span class="is-${ROULETTE_FIELDS[x.field]}">${x.fragments ? gameIcon('obsidian') : x.points ? `+${x.points}` : ''}</span>`).join('')}</div>
       <div class="roulette-bets" role="group" aria-label="Farbe wählen">${BETS.map(([id, label]) => `<button type="button" class="is-${id}${ctx.bet === id ? ' is-picked' : ''}" aria-pressed="${ctx.bet === id}" data-roulette-bet="${id}"><span>${label}</span><b class="mono">${gameIcon('ruler')}${ROULETTE.win[id]}</b></button>`).join('')}</div>
       <div class="roulette-go">${spinButton(1)}${spinButton(Math.max(2, many))}</div>
     </div>

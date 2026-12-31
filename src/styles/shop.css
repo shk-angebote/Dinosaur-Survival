@@ -348,14 +348,32 @@
 }
 .roulette-last {
   display: flex;
-  gap: 5px;
-  min-height: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  max-width: 170px;
+  min-height: 30px;
 }
-.roulette-last i {
-  width: 12px;
-  height: 12px;
+.roulette-last span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
   border: 1px solid #f6d9a0;
   border-radius: 50%;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+.roulette-last svg {
+  width: 20px;
+  height: 20px;
+}
+.roulette-hint {
+  margin: 0;
+  color: #f3dcb8;
+  font-size: 13px;
+  text-align: center;
 }
 .roulette-last .is-red,
 .roulette-bets .is-red {
