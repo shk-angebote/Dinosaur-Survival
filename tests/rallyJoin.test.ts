@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isLateJoiner, onTimeParticipants, participantReturnAt, rallyMarches, settledAtBattle } from '../src/shared/rallyJoin.ts';
+import { canKickFromRally, isLateJoiner, kickFromRally, onTimeParticipants, participantReturnAt, rallyMarches, rallyMembers, settledAtBattle } from '../src/shared/rallyJoin.ts';
 import { canPlayerClaimRally, evaluateRallyCombat, WORLD_RALLY_TARGETS } from '../src/shared/rallyEngine.ts';
 import { cancelLoneRallies, ensureBosses, resolveBossRallies, sanitizeBossWorld } from '../src/server/bossWorld.ts';
 import { bossTarget } from '../src/shared/bossRules.ts';
@@ -94,4 +94,33 @@ test('Karte: Hinweg zum Starter, Zu-spät-Rückweg, Heimweg nach dem Kampf', () 
   const done = { ...r, status: 'resolved', battleResult: { returnEndsAt: T0 + 250_000, participantOutcomes: {} } } as any;
   assert.deepEqual(at(T0 + 260_000, done).map((m) => [m.uid, m.startedAt, m.endsAt]), [['nah', T0 + 250_000, T0 + 280_000]]);
   assert.deepEqual(at(T0 + 400_000, done), []);
+});
+
+test('Entfernen dürfen Starter, R4 und R5, nur solange die Rallye sammelt, und nie den Starter', () => {
+  const r = { ...rally(joiner('lea', 30_000), joiner('tom', 30_000)), leaderId: 'chef' } as RallyDTO;
+  const may = (actor: string, rank: number, target: string, now = T0 + 20_000, on = r) => canKickFromRally(on, actor, rank, target, now);
+  assert.deepEqual([may('chef', 1, 'lea'), may('vize', 4, 'lea'), may('boss', 5, 'lea'), may('tom', 4, 'lea')], [true, true, true, true]);
+  assert.deepEqual([may('tom', 3, 'lea'), may('boss', 5, 'chef'), may('chef', 5, 'chef'), may('tom', 4, 'tom'), may('chef', 5, 'fremd')], [false, false, false, false, false]);
+  assert.equal(may('chef', 5, 'lea', T0 + 60_000), false);
+  assert.equal(may('chef', 5, 'lea', T0 + 20_000, { ...r, status: 'marching' }), false);
+  assert.equal(may('chef', 5, 'lea', T0 + 20_000, kickFromRally(r, 'lea', T0 + 15_000)), false, 'schon entfernt');
+});
+
+test('Entfernt: Der Platz ist frei, der Trupp kämpft nicht mit und dreht dort um, wo er ist', () => {
+  const r = { ...rally(joiner('lea', 40_000)), leaderId: 'chef', currentTroopCount: 200 } as RallyDTO;
+  const out = kickFromRally(r, 'lea', T0 + 20_000); // 10 von 40 Sekunden gelaufen
+  assert.equal(out.currentTroopCount, 100);
+  assert.deepEqual([rallyMembers(out).length, onTimeParticipants(out).length], [1, 1]);
+  assert.equal(participantReturnAt(out, out.participants[1]), T0 + 30_000);
+  assert.equal(canPlayerClaimRally(out, 'lea', T0 + 29_999), false);
+  assert.equal(canPlayerClaimRally(out, 'lea', T0 + 30_000), true);
+  const [before] = rallyMarches([r], T0 + 20_000);
+  const marches = rallyMarches([out], T0 + 25_000);
+  assert.equal(marches.length, 1);
+  assert.match(marches[0].marchId, /_back$/);
+  assert.ok(Math.abs(marches[0].fromX - (before.fromX + (before.toX - before.fromX) / 4)) < 1e-9);
+  assert.equal(marches[0].toX, before.fromX);
+  // Wer schon da war, hat den ganzen Heimweg vor sich
+  assert.equal(participantReturnAt(r, kickFromRally(r, 'lea', T0 + 55_000).participants[1]), T0 + 95_000);
+  assert.equal(kickFromRally(out, 'lea', T0 + 22_000), out);
 });

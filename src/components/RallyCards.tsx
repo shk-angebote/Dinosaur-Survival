@@ -4,6 +4,7 @@ import { specialResult, squadFate } from '../game/rallyView';
 import { resourceListText } from '../shared/allianceConfig';
 import { useI18n } from '../shared/i18n';
 import { tm } from '../shared/mailI18n';
+import { rallyMembers } from '../shared/rallyJoin';
 import { canPlayerClaimRally, formatRallyCountdown, type RallyDTO, type RallyTargetDTO } from '../shared/rallyEngine';
 
 export function renderTargetIcon(icon: string, isTitan: boolean): React.ReactNode {
@@ -117,7 +118,7 @@ export const ResolvedRallyCard: React.FC<ResolvedRallyCardProps> = ({ rally, pla
           <div className="font-mono text-[11px] text-stone-400 tabular-nums">
             {t('hud.power.short')} {br.totalRallyPower.toLocaleString('de-DE')} vs.{' '}
             {br.targetPower.toLocaleString('de-DE')} ·{' '}
-            {t('ali.rally.lossRate', { loss: (br.lossRate * 100).toFixed(1).replace('.', ','), count: rally.participants.length })}
+            {t('ali.rally.lossRate', { loss: (br.lossRate * 100).toFixed(1).replace('.', ','), count: rallyMembers(rally).length })}
           </div>
         </div>
       </div>

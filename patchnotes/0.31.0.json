@@ -1,0 +1,11 @@
+{
+  "version": "0.31.0",
+  "kind": "patch",
+  "date": "2026-12-31",
+  "title": "Mitglieder aus Rallyes entfernen",
+  "points": [
+    "Wer eine Rallye startet, kann Mitglieder wieder daraus entfernen, solange sie sammelt. Das können auch alle R4 und R5 der Allianz.",
+    "Du findest es in der Rallye-Liste unter „Ansehen“ und im Allianz-Fenster unter „Rallies“ bei „Teilnehmer“.",
+    "Der entfernte Trupp läuft ohne Verluste nach Hause, und sein Platz in der Rallye ist sofort frei. Der Spieler bekommt eine Nachricht und kann derselben Rallye nicht noch einmal beitreten."
+  ]
+}

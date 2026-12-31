@@ -3,13 +3,15 @@ import { createPortal } from 'react-dom';
 import { useI18n } from '../shared/i18n';
 import { tm } from '../shared/mailI18n';
 import type { RallyDTO } from '../shared/rallyEngine';
+import { rallyMembers } from '../shared/rallyJoin';
 import { countedRallyJoiners, rallySkillPct } from '../shared/rallyHeroes';
 
 /** Wer mit welchen Helden dabei ist und welche Helden-Fähigkeiten der Rally helfen. */
 export const RallyBonusModal: React.FC<{ rally: RallyDTO | null; onClose: () => void }> = ({ rally, onClose }) => {
   const { t, lang } = useI18n();
   if (!rally) return null;
-  const counted = new Set(countedRallyJoiners(rally.participants, rally.leaderId).map((p) => p.playerId));
+  const members = rallyMembers(rally);
+  const counted = new Set(countedRallyJoiners(members, rally.leaderId).map((p) => p.playerId));
   const pct = (n: number) => `+${Math.round(n * 10) / 10}%`;
 
   return createPortal(
@@ -32,7 +34,7 @@ export const RallyBonusModal: React.FC<{ rally: RallyDTO | null; onClose: () => 
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            <span className="font-mono text-xl font-extrabold text-emerald-300">{pct(rallySkillPct(rally.participants, rally.leaderId))}</span>
+            <span className="font-mono text-xl font-extrabold text-emerald-300">{pct(rallySkillPct(members, rally.leaderId))}</span>
             <button type="button" onClick={onClose} className="ui-close rounded-lg border border-stone-700 bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-stone-300">
               {t('battle.closeBtn', undefined, 'Schließen')}
             </button>
@@ -43,7 +45,7 @@ export const RallyBonusModal: React.FC<{ rally: RallyDTO | null; onClose: () => 
           <p className="text-[11px] leading-relaxed text-stone-400">
             {tm('Vom Starter zählen alle Fähigkeiten, von den 4 Mitstreitern mit den stärksten Startheldern je eine.', lang)}
           </p>
-          {rally.participants.map((p) => {
+          {members.map((p) => {
             const leader = p.playerId === rally.leaderId;
             const bonus = leader ? p.skillPct ?? 0 : counted.has(p.playerId) ? p.leadSkillPct ?? 0 : 0;
             return (

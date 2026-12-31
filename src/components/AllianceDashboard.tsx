@@ -94,6 +94,7 @@ export interface AllianceDashboardProps {
     troops: RallyTroopsDTO;
   }) => Promise<{ ok: boolean; error?: string }>;
   onClaimRally: (rally: RallyDTO) => Promise<boolean>;
+  onKickFromRally: (rally: RallyDTO, uid: string) => Promise<string | undefined>;
 }
 
 type DashboardTab =
@@ -360,6 +361,7 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
   onStartRally,
   onJoinRally,
   onClaimRally,
+  onKickFromRally,
 }) => {
   const { t, lang } = useI18n();
   const {
@@ -2471,6 +2473,8 @@ export const AllianceDashboard: React.FC<AllianceDashboardProps> = ({
                     onStartRally={onStartRally}
                     onJoinRally={onJoinRally}
                     onClaimRally={onClaimRally}
+                    rank={myRank}
+                    onKick={onKickFromRally}
                   />
                 </div>
               )}

@@ -20,6 +20,7 @@ import {
   claimOwnRallyReturn,
   evaluateAndResolveRallyIfDue,
   joinAllianceRally,
+  kickFromAllianceRally,
   startAllianceRally,
   subscribeAllianceRallies,
 } from '../services/rallyService';
@@ -368,6 +369,18 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
     [playerId, playerName, getTroopSnapshot, reserveTroops, rollbackReservation]
   );
 
+  // Liefert den Grund, wenn es nicht geklappt hat; angezeigt wird er in der Teilnehmerliste
+  const kickMember = useCallback(async (rally: RallyDTO, uid: string): Promise<string | undefined> => {
+    setBusyId(`kick:${rally.rallyId}`);
+    try {
+      const res = await kickFromAllianceRally(rally.rallyId, uid, await bridge.getAuthToken().catch(() => null));
+      if (res.rally) setRallies((prev) => prev.map((item) => (item.rallyId === res.rally!.rallyId ? res.rally! : item)));
+      return res.error;
+    } finally {
+      setBusyId((cur) => (cur === `kick:${rally.rallyId}` ? null : cur));
+    }
+  }, []);
+
   const activeCount = useMemo(
     () =>
       rallies.filter(
@@ -389,6 +402,7 @@ export function useAllianceRallies(opts: UseAllianceRalliesOptions) {
     clearFeedback: () => setFeedback(null),
     startRally,
     joinRally,
+    kickMember,
     claimRally,
   };
 }

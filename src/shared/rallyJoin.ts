@@ -11,14 +11,41 @@ type Timed = Pick<RallyDTO, 'gatherEndsAt' | 'battleResult' | 'volcanoBooked'>;
 
 /** Ankunft beim Starter; Tempo-Items (`outCutMs`) verkürzen den Hinweg. */
 export const joinerArrivesAt = (p: RallyParticipantDTO) => p.joinedAt + (p.travelMs || 0) - (p.outCutMs || 0);
-const homeMs = (p: RallyParticipantDTO) => (p.travelMs || 0) - (p.backCutMs || 0);
+/** Zurückgelegter Teil des Wegs zum Starter: 1, außer er wurde unterwegs aus der Rallye entfernt. */
+function wayDone(p: RallyParticipantDTO): number {
+  const out = joinerArrivesAt(p) - p.joinedAt;
+  return p.kickedAt === undefined || out <= 0 ? 1 : Math.min(1, Math.max(0, (p.kickedAt - p.joinedAt) / out));
+}
+const homeMs = (p: RallyParticipantDTO) => Math.round((p.travelMs || 0) * wayDone(p)) - (p.backCutMs || 0);
+/** Wann jemand umkehrt, der nicht mitkämpft. */
+export const turnsBackAt = (p: RallyParticipantDTO): number => p.kickedAt ?? joinerArrivesAt(p);
 
+/** Kämpft nicht mit: zu spät beim Starter oder aus der Rallye entfernt. */
 export function isLateJoiner(rally: Pick<RallyDTO, 'gatherEndsAt'>, p: RallyParticipantDTO): boolean {
-  return Boolean(p.travelMs) && joinerArrivesAt(p) > rally.gatherEndsAt;
+  return p.kickedAt !== undefined || (Boolean(p.travelMs) && joinerArrivesAt(p) > rally.gatherEndsAt);
 }
 
 export function onTimeParticipants(rally: Pick<RallyDTO, 'gatherEndsAt' | 'participants'>): RallyParticipantDTO[] {
   return rally.participants.filter((p) => !isLateJoiner(rally, p));
+}
+
+/** Alle, die noch dazugehören, auch wer noch unterwegs ist. */
+export const rallyMembers = (rally: Pick<RallyDTO, 'participants'>): RallyParticipantDTO[] => rally.participants.filter((p) => p.kickedAt === undefined);
+
+/** Entfernen dürfen der Starter und jeder R4/R5 der Allianz, solange die Rallye sammelt. Der Starter selbst bleibt immer. */
+export function canKickFromRally(rally: RallyDTO, actorUid: string, actorRank: number, targetUid: string, nowMs: number): boolean {
+  return rally.status === 'gathering' && nowMs < rally.gatherEndsAt && targetUid !== rally.leaderId && targetUid !== actorUid &&
+    (actorUid === rally.leaderId || actorRank >= 4) && rallyMembers(rally).some((p) => p.playerId === targetUid);
+}
+
+export function kickFromRally(rally: RallyDTO, uid: string, nowMs: number): RallyDTO {
+  const gone = rallyMembers(rally).find((p) => p.playerId === uid);
+  if (!gone) return rally;
+  return {
+    ...rally,
+    currentTroopCount: Math.max(0, rally.currentTroopCount - gone.totalTroops),
+    participants: rally.participants.map((p) => (p === gone ? { ...p, kickedAt: nowMs } : p)),
+  };
 }
 
 /** Anteil an der Kampfkraft in Prozent, bezogen auf die Summe der Trupps: Den Bonus aus Fähigkeiten hat die Rallye als Ganzes. */
@@ -34,7 +61,7 @@ export function settledAtBattle(rally: Pick<RallyDTO, 'gatherEndsAt' | 'volcanoB
 
 /** Wann die Truppen dieses Teilnehmers wieder zu Hause sind; null, solange das Kampfergebnis fehlt. */
 export function participantReturnAt(rally: Timed, p: RallyParticipantDTO): number | null {
-  if (isLateJoiner(rally, p)) return joinerArrivesAt(p) + homeMs(p);
+  if (isLateJoiner(rally, p)) return turnsBackAt(p) + homeMs(p);
   return rally.battleResult ? rally.battleResult.returnEndsAt + (settledAtBattle(rally, p) ? 0 : homeMs(p)) : null;
 }
 
@@ -50,10 +77,12 @@ export function rallyMarches(rallies: Iterable<RallyDTO>, nowMs: number, tribeNa
       if (!p.travelMs || !p.from) continue;
       const home = { x: pct(p.from.tileX, WORLD_GRID_COLS), y: pct(p.from.tileY, WORLD_GRID_ROWS) };
       const meet = { x: pct(gather.tileX, WORLD_GRID_COLS), y: pct(gather.tileY, WORLD_GRID_ROWS) };
+      // Wer unterwegs entfernt wurde, dreht dort um, wo er gerade ist
+      const turn = { x: home.x + (meet.x - home.x) * wayDone(p), y: home.y + (meet.y - home.y) * wayDone(p) };
       const march = (leg: 'out' | 'back', startedAt: number) => {
         const endsAt = leg === 'out' ? joinerArrivesAt(p) : startedAt + homeMs(p);
         if (nowMs < startedAt || nowMs >= endsAt) return;
-        const [from, to] = leg === 'out' ? [home, meet] : [meet, home];
+        const [from, to] = leg === 'out' ? [home, meet] : [turn, home];
         out.push({
           marchId: `rj_${rally.rallyId}_${p.playerId}_${leg}`,
           uid: p.playerId,
@@ -69,8 +98,8 @@ export function rallyMarches(rallies: Iterable<RallyDTO>, nowMs: number, tribeNa
           status: 'active',
         });
       };
-      march('out', p.joinedAt);
-      if (isLateJoiner(rally, p)) march('back', joinerArrivesAt(p));
+      if (p.kickedAt === undefined) march('out', p.joinedAt);
+      if (isLateJoiner(rally, p)) march('back', turnsBackAt(p));
       else if (rally.battleResult && !settledAtBattle(rally, p)) march('back', rally.battleResult.returnEndsAt);
     }
   }

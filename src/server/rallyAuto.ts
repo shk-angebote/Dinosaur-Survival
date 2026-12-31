@@ -36,7 +36,7 @@ export const countAutoSquads = (rallies: Iterable<RallyDTO>, uid: string): numbe
 /** Läuft schon ein Trupp gegen denselben Boss? Nur die erste siegreiche Ankunft gewinnt, ein zweiter Weg wäre umsonst. */
 export const alreadyAfterBoss = (rallies: Iterable<RallyDTO>, rally: RallyDTO, uid: string): boolean =>
   [...rallies].some((r) => r.status !== 'resolved' && r.target.targetId === rally.target.targetId && r.bossSpawn === rally.bossSpawn &&
-    r.participants.some((p) => p.playerId === uid && !p.claimed));
+    r.participants.some((p) => p.playerId === uid && !p.claimed && p.kickedAt === undefined));
 
 /** Der Trupp nach den Einstellungen des Spielers, höchstens `room` Soldaten. `null`: Es ist keiner möglich. */
 export function autoSquad(ledger: EconomyLedgerDTO, reserved: Reservation, rally: RallyDTO, room: number, nowMs: number): AutoSquad | null {

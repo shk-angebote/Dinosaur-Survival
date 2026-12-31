@@ -1795,7 +1795,7 @@ export class PersistentWorldStore {
       if (r.leaderId === uid || !mine.length) continue;
       this.rallies.set(id, r.battleResult
         ? { ...r, participants: r.participants.map((p) => (p.playerId === uid ? { ...p, claimed: true } : p)) }
-        : { ...r, participants: r.participants.filter((p) => p.playerId !== uid), currentTroopCount: Math.max(0, r.currentTroopCount - mine.reduce((sum, p) => sum + p.totalTroops, 0)) });
+        : { ...r, participants: r.participants.filter((p) => p.playerId !== uid), currentTroopCount: Math.max(0, r.currentTroopCount - mine.reduce((sum, p) => sum + (p.kickedAt === undefined ? p.totalTroops : 0), 0)) });
       changedRallies.push(id);
     }
     const cancelledTrades: WorldTradeDTO[] = [];

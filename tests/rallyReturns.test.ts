@@ -5,6 +5,8 @@ import { awayTroops } from '../src/server/economyGather.ts';
 import { VOLCANO_LOOT } from '../src/server/economyVolcano.ts';
 import { returnOutcome, settleReturns } from '../src/server/rallyReturns.ts';
 import { boundRallies, rallyReservation } from '../src/server/rallyTroops.ts';
+import { kickFromRally } from '../src/shared/rallyJoin.ts';
+import { rallyKickMail } from '../src/shared/rallyReport.ts';
 import type { MailEntry } from '../src/shared/mailboxStore.ts';
 import type { RallyDTO } from '../src/shared/rallyEngine.ts';
 import { assertTranslated, ledger } from './fixtures/caveFight.ts';
@@ -225,4 +227,19 @@ test('Alle Berichte sind in allen Sprachen da', () => {
   ]) w.settle(rally, HOME + 999_999);
   assert.equal(w.mails.length, 11);
   for (const [, mail] of w.mails) for (const text of [mail.title, mail.sender, mail.summary, mail.body, ...(mail.stats ?? []).map((s) => s.label)]) assertTranslated(text);
+});
+
+test('Aus der Rallye entfernt: Die Soldaten sind nach dem Heimweg frei, ohne Verluste und ohne zweiten Bericht', () => {
+  const w = world();
+  const r = kickFromRally(bossRally({ status: 'gathering' }, undefined), 'max', T0 + 100_000);
+  const gathering = { ...r, battleResult: null } as RallyDTO;
+  assert.equal(w.settle(gathering, T0 + 139_999), null);
+  const done = w.settle(gathering, T0 + 140_000)!;
+  assert.deepEqual(boundRallies([done], 'max'), []);
+  assert.deepEqual(w.books.get('max'), ledger(100));
+  assert.deepEqual(w.mails, []);
+  // Die Nachricht kommt gleich beim Entfernen und in jeder Sprache
+  const mail = rallyKickMail(r, 'Zoo 7', T0 + 100_000);
+  assert.match(mail.body, /„Zoo 7“ hat deinen Trupp aus der Rallye entfernt/);
+  for (const text of [mail.title, ...mail.body.split('\n\n')]) assertTranslated(text);
 });

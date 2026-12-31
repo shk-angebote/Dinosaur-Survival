@@ -434,6 +434,10 @@ Den Platz bestimmt der Server (`src/server/settlementPlacement.ts`). `POST /worl
 
 Mitstreiter laufen erst vom eigenen Dorf zum Dorf des Starters (`rally.gatherTile`), Dauer wie zum Boss (`participants[].travelMs`). Wer vor `gatherEndsAt` ankommt, zieht mit und läuft nach dem Kampf vom Starter nach Hause. Wer später ankommt, kämpft nicht mit, bekommt nichts und verliert nichts; er ist nach Hin- und Rückweg wieder abholbar, auch ohne Kampfergebnis (`outcome.late`). Die Märsche stehen als `kind: "rally"` in den Weltmärschen und sind für alle sichtbar. Regeln: `src/shared/rallyJoin.ts`.
 
+### Mitglieder aus einer Rallye entfernen
+
+`POST /api/v1/rallies/kick` mit `{ rallyId, uid }`, höchstens 30 je Minute. Erlaubt für den Starter und jeden R4/R5 der Allianz, solange die Rallye sammelt; der Starter selbst bleibt immer (Regel `canKickFromRally` in `src/shared/rallyJoin.ts`). Sonst 403. Der Teilnehmer bleibt mit `kickedAt` in der Liste, zählt aber nirgends mehr mit: Sein Platz ist frei, er kämpft nicht mit und bekommt keine Beute. Der Trupp dreht um, wo er gerade ist, und ist ohne Verluste zu Hause. Ein neuer Beitritt zu derselben Rallye ist gesperrt, auch der automatische. Der Spieler bekommt sofort eine Nachricht ins Postfach (`rallyKickMail`), einen zweiten Bericht bei der Heimkehr gibt es nicht.
+
 ### Autobeitritt zu Rallyes
 
 Befehl `rally_auto` mit `rallyAuto: { on, boss, dodo, maxSquads, heroes, keepPct }` schaltet ihn für 8 Stunden ein (`on: true`) oder aus. Das Ende (`until`) setzt der Server; ohne gewählte Art: `no_kind`. Die Einstellungen stehen im Buch (`rallyAuto`) und kommen mit `/economy/sync` zurück.

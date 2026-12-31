@@ -12,6 +12,7 @@ import {
   sumRallyTroops,
   type RallyDTO,
 } from '../shared/rallyEngine';
+import { rallyMembers } from '../shared/rallyJoin';
 import { LOOT_LABELS } from '../shared/rallyReport';
 import { companionReport } from '../shared/companionReport';
 import { CompanionCard, FightCompanions } from './FightCompanions';
@@ -231,10 +232,10 @@ export const RallyBattleReportCard: React.FC<RallyBattleReportCardProps> = ({
           {/* Alle Allianz-Teilnehmer */}
           <div className="space-y-2">
             <div className="text-xs font-bold uppercase tracking-wider text-stone-400">
-              {t('rally.contributionsTitle', undefined, 'Beteiligte Allianz-Stämme')} ({rally.participants.length})
+              {t('rally.contributionsTitle', undefined, 'Beteiligte Allianz-Stämme')} ({rallyMembers(rally).length})
             </div>
             <div className="divide-y divide-stone-800/80 overflow-hidden rounded-xl border border-stone-800 bg-stone-950/60">
-              {rally.participants.map((p) => {
+              {rallyMembers(rally).map((p) => {
                 const oc = br.participantOutcomes[p.playerId];
                 const pWounded = oc ? sumRallyTroops(oc.wounded) : 0;
                 const pDead = oc ? sumRallyTroops(oc.dead) : 0;

@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { RallyList, gatheringRallies } from '../src/components/RallyList.tsx';
 import { RallyAutoForm } from '../src/components/RallyAutoModal.tsx';
 import { RALLY_AUTO_DEFAULT } from '../src/shared/rallyAuto.ts';
+import { RallyMembers } from '../src/components/RallyMembers.tsx';
 import { parseRallyDoc } from '../src/services/rallyService.ts';
 import { source } from './fixtures/gameRuntime.ts';
 import { setLanguage } from '../src/shared/i18n.ts';
@@ -24,7 +25,7 @@ const rally = (extra = {}): RallyDTO => ({
   participants: [member('lea', 'Lea')], ...extra,
 }) as RallyDTO;
 const html = (rallies: RallyDTO[], way?: number) =>
-  renderToStaticMarkup(createElement(RallyList, { rallies, playerId: 'ich', nowMs: NOW, travelMs: () => way, onJoin: () => {} }));
+  renderToStaticMarkup(createElement(RallyList, { rallies, playerId: 'ich', nowMs: NOW, travelMs: () => way, onJoin: () => {}, kick: { rank: 1, busyId: null, onKick: async () => undefined } }));
 
 test('Nur sammelnde Rallyes zählen, die nächste steht zuerst', () => {
   const list = [rally({ rallyId: 'spät' }), rally({ rallyId: 'früh', gatherEndsAt: NOW + 5000 }), rally({ rallyId: 'vorbei', gatherEndsAt: NOW }), rally({ rallyId: 'marsch', status: 'marching' })];
@@ -79,4 +80,19 @@ test('Spiel: Ein automatisch geschickter Trupp gilt als unterwegs, und zwar nur 
 test('Browser: Der Vermerk „automatisch“ übersteht das Einlesen vom Server', () => {
   const read = parseRallyDoc('r1', JSON.parse(JSON.stringify(rally({ participants: [member('ich', 'Ich', { auto: true, reserved: true }), member('lea', 'Lea')] }))));
   assert.deepEqual(read.participants.map((p) => p.auto), [true, undefined]);
+});
+
+test('Entfernen: Den Knopf sehen nur Starter, R4 und R5, und nicht beim Starter', () => {
+  const r = rally({ participants: [member('lea', 'Lea'), member('tom', 'Tom'), member('weg', 'Weg', { kickedAt: NOW - 1 })] });
+  const buttons = (playerId: string, rank: number) =>
+    renderToStaticMarkup(createElement(RallyMembers, { rally: r, playerId, nowMs: NOW, kick: { rank, busyId: null, onKick: async () => undefined } })).split('Aus der Rallye entfernen').length - 1;
+  assert.deepEqual([buttons('lea', 1), buttons('ich', 4), buttons('ich', 5), buttons('ich', 3), buttons('tom', 5)], [1, 1, 1, 0, 0]);
+});
+
+test('Wer entfernt wurde, sieht das statt des Beitreten-Knopfs, auch nach dem Einlesen vom Server', () => {
+  const r = rally({ participants: [member('lea', 'Lea'), member('ich', 'Ich', { kickedAt: NOW - 1 })] });
+  const view = html([parseRallyDoc('r1', JSON.parse(JSON.stringify(r)))]);
+  assert.match(view, /Du wurdest aus dieser Rallye entfernt/);
+  assert.doesNotMatch(view, />Beitreten<|Du bist dabei/);
+  assert.match(view, /<dt>Teilnehmer<\/dt><dd>1</);
 });

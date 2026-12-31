@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import bridge from '../multiplayerBridge';
 import { bossMarchMs, bossTarget } from '../shared/bossRules';
-import { isLateJoiner, joinerArrivesAt, onTimeParticipants } from '../shared/rallyJoin';
+import { isLateJoiner, joinerArrivesAt, onTimeParticipants, rallyMembers } from '../shared/rallyJoin';
 import { gameNow } from '../game/gameClock';
 import { rallyPowerNow, specialResult } from '../game/rallyView';
 import type { RallyTroopSnapshot } from '../game/gameRuntime';
@@ -16,6 +16,7 @@ import { RallyBattleReportModal } from './RallyBattleReportModal';
 import { renderTargetIcon, RallyTargetCard, ResolvedRallyCard } from './RallyCards';
 import { RallyAutoButton } from './RallyAutoModal';
 import { RallyJoinModal } from './RallyJoinModal';
+import { RallyMembers, type RallyKick } from './RallyMembers';
 import { RallyTroopModal } from './RallyTroopModal';
 import { RallyBonusModal } from './RallyBonusModal';
 import { useI18n as useLang } from '../shared/i18n';
@@ -45,6 +46,8 @@ export interface RallyPanelProps {
     heroNames?: string[];
   }) => Promise<{ ok: boolean; error?: string }>;
   onClaimRally: (rally: RallyDTO) => Promise<boolean>;
+  rank: number;
+  onKick: RallyKick['onKick'];
 }
 
 export const RallyPanel: React.FC<RallyPanelProps> = ({
@@ -59,6 +62,8 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
   onStartRally,
   onJoinRally,
   onClaimRally,
+  rank,
+  onKick,
 }) => {
   const { t } = useI18n();
   const [startTarget, setStartTarget] = useState<RallyTargetDTO | null>(null);
@@ -78,6 +83,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
 
   const troopSnap = getTroopSnapshot();
   const { lang } = useLang();
+  const [membersRallyId, setMembersRallyId] = useState<string | null>(null);
   const [bonusRallyId, setBonusRallyId] = useState<string | null>(null);
 
   const { activeRallies, resolvedRallies } = useMemo(() => {
@@ -206,6 +212,8 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
           <div className="space-y-3">
             {activeRallies.map((rally) => {
               const phase = getRallyVisualPhase(rally, nowMs);
+              const members = rallyMembers(rally);
+              const showMembers = phase === 'gathering' && membersRallyId === rally.rallyId;
               const isParticipant = rally.participants.some((p) => p.playerId === playerId);
               const fillPct = Math.min(
                 100,
@@ -291,7 +299,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                   <div className="mt-3 space-y-1">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-stone-400">
-                        {t('ali.rally.fillStatus', { count: rally.participants.length })}
+                        {t('ali.rally.fillStatus', { count: members.length })}
                       </span>
                       <span className="font-mono font-semibold text-stone-200 tabular-nums">
                         {rally.currentTroopCount.toLocaleString('de-DE')} /{' '}
@@ -309,10 +317,15 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                   {phase === 'gathering' && rally.bossSpawn !== undefined && onTimeParticipants(rally).length < 2 && (
                     <div className="mt-2 text-[11px] text-amber-300/90">{t('boss.needJoiner')}</div>
                   )}
+                  {showMembers && (
+                    <div className="mt-3">
+                      <RallyMembers rally={rally} playerId={playerId} nowMs={nowMs} kick={{ rank, busyId, onKick }} />
+                    </div>
+                  )}
                   {/* Teilnehmer-Kurzliste + Aktionen */}
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-stone-800/80 pt-3">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-400">
-                      {rally.participants.slice(0, 5).map((p) => (
+                      {members.slice(0, 5).map((p) => (
                         <span key={p.playerId} className="font-mono tabular-nums">
                           <span className="font-sans font-semibold text-stone-200" data-no-i18n>{p.name}</span> (
                           {p.totalTroops.toLocaleString('de-DE')})
@@ -325,16 +338,26 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                           ) : null}
                         </span>
                       ))}
-                      {rally.participants.length > 5 && (
+                      {members.length > 5 && (
                         <span>
                           {t('ali.rally.moreParticipants', {
-                            count: rally.participants.length - 5,
+                            count: members.length - 5,
                           })}
                         </span>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {phase === 'gathering' && (
+                        <button
+                          type="button"
+                          aria-expanded={showMembers}
+                          onClick={() => setMembersRallyId(showMembers ? null : rally.rallyId)}
+                          className="whitespace-nowrap rounded-lg border border-amber-500/40 bg-stone-900 px-3 py-1.5 text-xs font-bold text-amber-200 transition hover:border-amber-400"
+                        >
+                          {tm(showMembers ? 'Einklappen' : 'Teilnehmer', lang)}
+                        </button>
+                      )}
                       <button
                         type="button"
                         data-rally-bonus={rally.rallyId}
@@ -364,7 +387,7 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
                       )}
                       {me && phase === 'gathering' && (
                         <span className={`text-xs font-semibold ${isLateJoiner(rally, me) ? 'text-rose-300' : 'text-emerald-400'}`}>
-                          {isLateJoiner(rally, me) ? t('boss.late') : t('ali.rally.participatingBadge')}
+                          {me.kickedAt !== undefined ? tm('Du wurdest aus dieser Rallye entfernt.', lang) : isLateJoiner(rally, me) ? t('boss.late') : t('ali.rally.participatingBadge')}
                         </span>
                       )}
                     </div>

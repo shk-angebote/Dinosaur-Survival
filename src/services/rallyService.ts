@@ -94,6 +94,7 @@ function parseParticipant(raw: Record<string, unknown>): RallyParticipantDTO {
     ...(Number(raw.vipPct) > 0 ? { vipPct: Number(raw.vipPct) } : {}),
     ...(raw.reserved === true ? { reserved: true } : {}),
     ...(raw.auto === true ? { auto: true } : {}),
+    ...(Number(raw.kickedAt) > 0 ? { kickedAt: Number(raw.kickedAt) } : {}),
     ...(Number(raw.travelMs) > 0 ? { travelMs: Math.floor(Number(raw.travelMs)) } : {}),
     ...(Number(raw.outCutMs) > 0 ? { outCutMs: Math.floor(Number(raw.outCutMs)) } : {}),
     ...(Number(raw.backCutMs) > 0 ? { backCutMs: Math.floor(Number(raw.backCutMs)) } : {}),
@@ -455,6 +456,16 @@ export async function startAllianceRally(input: StartRallyInput): Promise<RallyA
  * Vorabprüfung: gameNow() < gatherEndsAt & currentTroopCount + joinCount <= maxTroopCapacity.
  * Meldet den Beitritt an den Server.
  */
+/** Ein Mitglied aus einer sammelnden Rallye entfernen (Starter, R4, R5). */
+export async function kickFromAllianceRally(rallyId: string, uid: string, authToken: string | null): Promise<{ ok: boolean; rally?: RallyDTO; error?: string }> {
+  try {
+    const res = await apiJson<{ ok: boolean; rally: RallyDTO }>('/api/v1/rallies/kick', { method: 'POST', token: authToken, body: { rallyId, uid } });
+    return { ok: true, rally: parseRallyDoc(res.rally.rallyId, res.rally as unknown as Record<string, unknown>) };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error && !err.message.includes('Failed to fetch') ? err.message : 'Server nicht erreichbar.' };
+  }
+}
+
 export async function joinAllianceRally(input: JoinRallyInput): Promise<RallyActionResult> {
   if (!(await confirmRingLoss(input.rally.target))) return { ok: false, error: '' };
   const { rally } = input;

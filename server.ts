@@ -180,7 +180,8 @@ import { checkTeleportTarget, relocateFromFog, settlementPosition } from './src/
 import { bossRallyTarget, cancelLoneRallies, resolveBossRallies, visibleBosses } from './src/server/bossWorld.ts';
 import { describeEvent, EVENT_KINDS, plannedForCalendar, plannedWorldBoss } from './src/server/eventPlan.ts';
 import { fireRainStartMessage, fireRainView } from './src/server/fireRain.ts';
-import { onTimeParticipants } from './src/shared/rallyJoin.ts';
+import { canKickFromRally, kickFromRally, onTimeParticipants } from './src/shared/rallyJoin.ts';
+import { rallyKickMail } from './src/shared/rallyReport.ts';
 import { assaultNest, currentGuardianPower, nestReservation, refillNest } from './src/server/nests.ts';
 import { SWARM_INTERVAL_MS, swarmStrike, tickSwarms } from './src/server/swarms.ts';
 import { queueSwarmCasualties } from './src/server/economyTroops.ts';
@@ -389,6 +390,7 @@ async function startServer() {
   app.use('/api/v1/world/caves', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/mailbox', createRateLimiter({ windowMs: 60_000, max: 60, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/world/boss', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
+  app.use('/api/v1/rallies/kick', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/rankings', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
   app.use('/api/v1/alliances/chat', chatLimiter);
   app.use('/api/v1/alliances/requests', createRateLimiter({ windowMs: 60_000, max: 30, keyFn: (req) => tokenOrIpKey(req, TRUST_PROXY_HOPS) }));
@@ -5865,7 +5867,8 @@ async function startServer() {
       }
     }
     if (rally.participants.some((p) => p.playerId === identity.uid)) {
-      res.status(409).json({ ok: false, error: 'Du bist dieser Rally bereits beigetreten.' });
+      const kicked = rally.participants.some((p) => p.playerId === identity.uid && p.kickedAt !== undefined);
+      res.status(409).json({ ok: false, error: kicked ? 'Du wurdest aus dieser Rallye entfernt.' : 'Du bist dieser Rally bereits beigetreten.' });
       return;
     }
     const cleanTroops = sanitizeRallyTroops(body.participant?.troops);
@@ -5890,6 +5893,33 @@ async function startServer() {
       heroNames: body.participant?.heroNames,
     }, nowMs);
     syncRallyMarches(nowMs);
+    res.json({ ok: true, rally: updated, serverTimeMs: nowMs });
+  });
+
+  // Aus einer sammelnden Rallye entfernen: Starter, R4 und R5. Der Trupp läuft ohne Verluste heim.
+  app.post('/api/v1/rallies/kick', async (req, res) => {
+    const identity = await verifyBearerHeader(req.headers.authorization);
+    if (!identity) {
+      res.status(401).json({ ok: false, error: 'Sitzungstoken erforderlich.' });
+      return;
+    }
+    const body = (req.body || {}) as { rallyId?: unknown; uid?: unknown };
+    const rally = typeof body.rallyId === 'string' ? worldStore.rallies.get(body.rallyId) : undefined;
+    const alliance = worldStore.getAllianceByUid(identity.uid);
+    const actor = alliance?.members.find((m) => m.uid === identity.uid);
+    if (!rally || !actor || !canJoinRally(rally, alliance?.allianceId)) {
+      res.status(404).json({ ok: false, error: 'Rally nicht gefunden.' });
+      return;
+    }
+    const nowMs = Date.now();
+    if (typeof body.uid !== 'string' || !canKickFromRally(rally, identity.uid, actor.rank, body.uid, nowMs)) {
+      res.status(403).json({ ok: false, error: 'Du kannst dieses Mitglied nicht aus der Rallye entfernen.' });
+      return;
+    }
+    const updated = kickFromRally(rally, body.uid, nowMs);
+    publishRally(updated);
+    syncRallyMarches(nowMs);
+    mailboxes.deliver(body.uid, rallyKickMail(updated, actor.tribeName, nowMs));
     res.json({ ok: true, rally: updated, serverTimeMs: nowMs });
   });
 

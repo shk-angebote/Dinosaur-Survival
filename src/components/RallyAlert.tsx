@@ -10,6 +10,7 @@ import { formatRallyCountdown, type RallyDTO } from '../shared/rallyEngine';
 import { RallyAutoButton } from './RallyAutoModal';
 import { RallyJoinModal, rallyTravelMs, type JoinRally } from './RallyJoinModal';
 import { RallyList, gatheringRallies } from './RallyList';
+import type { RallyKick } from './RallyMembers';
 
 export const RallyAlert: React.FC<{
   visible: boolean;
@@ -19,7 +20,9 @@ export const RallyAlert: React.FC<{
   busyId: string | null;
   getTroopSnapshot: () => RallyTroopSnapshot;
   onJoinRally: JoinRally;
-}> = ({ visible, rallies, playerId, nowMs, busyId, getTroopSnapshot, onJoinRally }) => {
+  rank: number;
+  onKick: RallyKick['onKick'];
+}> = ({ visible, rallies, playerId, nowMs, busyId, getTroopSnapshot, onJoinRally, rank, onKick }) => {
   const [open, setOpen] = useState(false);
   const [joining, setJoining] = useState<string | null>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -54,7 +57,7 @@ export const RallyAlert: React.FC<{
                 <button type="button" className="ui-close" aria-label={tm('Schließen')} onClick={() => setOpen(false)}>✕</button>
               </div>
               <div className="ra-body">
-                <RallyList rallies={gathering} playerId={playerId} nowMs={nowMs} travelMs={(r) => rallyTravelMs(r, snapshot.marchSpeed)} onJoin={(r) => setJoining(r.rallyId)} />
+                <RallyList rallies={gathering} playerId={playerId} nowMs={nowMs} travelMs={(r) => rallyTravelMs(r, snapshot.marchSpeed)} onJoin={(r) => setJoining(r.rallyId)} kick={{ rank, busyId, onKick }} />
               </div>
               <div className="ra-foot"><RallyAutoButton /></div>
             </section>

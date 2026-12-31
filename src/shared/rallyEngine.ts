@@ -73,6 +73,8 @@ export interface RallyParticipantDTO {
   claimed: boolean;
   /** Vom Server gesetzt: über den Autobeitritt dazugekommen. */
   auto?: boolean;
+  /** Vom Server gesetzt: aus der Rallye entfernt, der Trupp kehrt ab diesem Zeitpunkt um. */
+  kickedAt?: number;
 }
 
 export interface RallyParticipantOutcomeDTO {

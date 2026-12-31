@@ -638,6 +638,7 @@ export default function App() {
         onStartRally={rallyState.startRally}
         onJoinRally={rallyState.joinRally}
         onClaimRally={rallyState.claimRally}
+        onKickFromRally={rallyState.kickMember}
       />
       <RallyAlert
         visible={started && Boolean(myAlliance) && (activeTab === 'village' || activeTab === 'worldmap')}
@@ -647,6 +648,8 @@ export default function App() {
         busyId={rallyState.busyId}
         getTroopSnapshot={handleGetRallyTroopSnapshot}
         onJoinRally={rallyState.joinRally}
+        rank={myAlliance?.members.find((m) => m.uid === session.uid)?.rank ?? 1}
+        onKick={rallyState.kickMember}
       />
       <RallyTroopModal
         open={Boolean(mapRallyTarget && myAlliance)}

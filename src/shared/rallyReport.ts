@@ -26,6 +26,24 @@ function noFightReason(rally: RallyDTO, outcome: RallyParticipantOutcomeDTO): st
 export const rallyCompanions = (rally: RallyDTO): FightCompanion[] =>
   rally.battleResult?.companions ?? fightCompanions(onTimeParticipants(rally).map(({ playerId: uid, name, companion }) => ({ uid, name, companion })), []);
 
+/** Nachricht an ein Mitglied, das jemand aus der Rallye entfernt hat. */
+export function rallyKickMail(rally: RallyDTO, actorName: string, nowMs: number): MailEntry {
+  const { target } = rally;
+  return {
+    id: `srv_rally_${rally.rallyId}`,
+    category: 'combat',
+    title: `Rallye gegen „${target.targetName}“: entfernt`,
+    sender: 'Allianz-Kriegsrat',
+    summary: `Ziel: ${target.targetName}`,
+    body: paragraphs(`„${actorName}“ hat deinen Trupp aus der Rallye entfernt.`, 'Alle deine Soldaten kehren unverletzt nach Hause zurück.'),
+    createdAt: nowMs,
+    read: false,
+    starred: false,
+    coordinates: { x: target.x, y: target.y, label: target.targetName },
+    outcome: 'info',
+  };
+}
+
 export function rallyReturnMail(rally: RallyDTO, p: RallyParticipantDTO, outcome: RallyParticipantOutcomeDTO): MailEntry {
   const { target, battleResult: fight } = rally;
   const mail = (title: string, body: string, result: MailEntry['outcome'], stats?: MailReportStat[]): MailEntry => ({

@@ -71,3 +71,11 @@
 .ra-choice + .ra-text { margin-top: 8px; }
 .ra-foot .ra-late { margin: 0 0 8px; }
 .ra-two { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+
+/* Mitglieder entfernen: Starter, R4 und R5 */
+.ra-in.is-out { color: #ffab9c; font-size: 13px; }
+.ra-members { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ra-kick { min-height: 44px; padding: 0; border: 0; background: none; color: #ffab9c; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ra-member > .ra-ask { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.ra-ask p { grid-column: 1 / -1; margin: 0; line-height: 1.4; color: #f5e9d6; }
+.ra-btn.is-danger { border-color: #ff8a75; background: #7a2116; color: #fff1ec; }

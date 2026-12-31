@@ -45,7 +45,8 @@ export function settleReturns(
         if (rally.target.type !== 'dodo' && rally.battleResult?.victory && !outcome.late && !outcome.missed) addRallyParcel(ledger, p.totalTroops, nowMs);
         putLedger(p.playerId, ledger);
       }
-      if (!outcome.reported) mails.push({ uid: p.playerId, mail: rallyReturnMail(rally, p, outcome) });
+      // Wer entfernt wurde, hat seine Nachricht schon bekommen
+      if (!outcome.reported && p.kickedAt === undefined) mails.push({ uid: p.playerId, mail: rallyReturnMail(rally, p, outcome) });
     }
     return { ...p, claimed: true };
   });

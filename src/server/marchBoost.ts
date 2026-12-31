@@ -4,7 +4,7 @@
  * nicht für den gemeinsamen Marsch einer Rallye und nicht für den Vulkan.
  */
 import type { DelveJobDTO, GatherJobDTO, HuntJobDTO } from '../shared/apiTypes.ts';
-import { isLateJoiner, joinerArrivesAt, participantReturnAt } from '../shared/rallyJoin.ts';
+import { isLateJoiner, joinerArrivesAt, participantReturnAt, turnsBackAt } from '../shared/rallyJoin.ts';
 import type { RallyDTO } from '../shared/rallyEngine.ts';
 
 export const MARCH_BOOSTS: Record<string, number> = { march_boost_25: 0.25, march_boost_50: 0.5 };
@@ -48,12 +48,12 @@ export function boostRallyMarch(rally: RallyDTO, uid: string, marchId: string, n
   if (!p?.travelMs) return null;
   const prefix = `rj_${rally.rallyId}_${uid}_`;
   let changed: typeof p | null = null;
-  if (marchId === `${prefix}out`) {
+  if (marchId === `${prefix}out` && p.kickedAt === undefined) {
     const arrives = joinerArrivesAt(p);
     if (nowMs < arrives) changed = { ...p, outCutMs: (p.outCutMs || 0) + cutOf(arrives, nowMs, pct) };
   } else if (marchId === `${prefix}back`) {
     const end = participantReturnAt(rally, p);
-    const start = isLateJoiner(rally, p) ? joinerArrivesAt(p) : rally.battleResult?.returnEndsAt;
+    const start = isLateJoiner(rally, p) ? turnsBackAt(p) : rally.battleResult?.returnEndsAt;
     if (end !== null && start !== undefined && nowMs >= start && nowMs < end) {
       changed = { ...p, backCutMs: (p.backCutMs || 0) + cutOf(end, nowMs, pct) };
     }
