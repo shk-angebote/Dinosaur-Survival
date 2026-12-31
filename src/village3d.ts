@@ -4005,7 +4005,6 @@ class Village3DController implements Village3DAPI {
       if (!(target instanceof Element)) return false;
       return Boolean(
         target.closest('.village-status-strip') ||
-          target.closest('.village-queue-bar') ||
           target.closest('.village-center-btn') ||
           target.closest('.village-admin-bar')
       );
@@ -4188,15 +4187,11 @@ class Village3DController implements Village3DAPI {
     this.updateLabelPositions();
   }
 
-  /** Platz, den Bauleiste und Chat unten im Dorfbild belegen. */
+  /** Platz, den der Chat unten im Dorfbild belegt. */
   private bottomReserve(): number {
     const stage = this.mountEl!.getBoundingClientRect();
-    let reserve = 8;
-    for (const el of [document.querySelector('#villageQueueBar.visible'), document.querySelector('.mp-chat-preview-lines')]) {
-      const r = el?.getBoundingClientRect();
-      if (r && r.height > 0 && r.top < stage.bottom) reserve = Math.max(reserve, stage.bottom - r.top + 8);
-    }
-    return reserve;
+    const chat = document.querySelector('.mp-chat-preview-lines')?.getBoundingClientRect();
+    return chat && chat.height > 0 && chat.top < stage.bottom ? Math.max(8, stage.bottom - chat.top + 8) : 8;
   }
 
   /** Heftet die Knopfleiste an das angetippte Gebäude. */

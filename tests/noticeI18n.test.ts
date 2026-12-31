@@ -7,7 +7,7 @@ import { tm } from '../src/shared/mailI18n.ts';
 const NOTICES = [
   'Ausbildung abgeschlossen', 'Ausbau abgeschlossen', 'Forschung abgeschlossen', 'Heilung abgeschlossen',
   'Beschleuniger eingesetzt', 'Ausbildung gestartet', 'Ausbildung (T2)', 'Ausbildung (3 Kasernen)',
-  'Soldaten-Aufwertung (St. 1 → St. 3)', 'Baufortschritt (50%)', 'Fast fertig (80%)', 'Ausbau gestartet (Schleife 2)',
+  'Soldaten-Aufwertung (St. 1 → St. 3)',
   '+12 Clubmen einsatzbereit!', 'Sawmill erreicht Stufe 4!', 'Sawmill → St. 4 · Rückerstattung: 2× Speed', 'Fire · Rückerstattung: 2× Speed',
   'Fire abgeschlossen!', '+1.200 Clubmen · Rückerstattung: 2× Speed', '8 Einheiten genesen · Rückerstattung: 1× Speed', '8 Einheiten vollständig genesen!',
   'Sawmill → St. 4 um 5 Min. verkürzt', 'Clubmen (20×) um 1 Std. 5 Min. verkürzt', 'Krankenzelt (8 Verletzte) um 30 Sek. verkürzt',

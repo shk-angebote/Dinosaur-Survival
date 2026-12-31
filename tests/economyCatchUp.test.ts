@@ -244,7 +244,7 @@ test('Einbau: Vor jeder Meldung an den Server ist die verpasste Zeit nachgerechn
   const payload = src.slice(src.indexOf('getPayload() {'), src.indexOf('setLink(link, managed)'));
   const call = payload.indexOf('catchUpMissedTime(');
   assert.ok(call > 0 && call < payload.indexOf('resources: { ...state.resources }'));
-  const tick = src.slice(src.indexOf('function gameTick() {'), src.indexOf('Baufortschritt-Meilenstein'));
+  const tick = src.slice(src.indexOf('function gameTick() {'), src.indexOf('Fertige Bauten beider Bauschleifen'));
   assert.ok(tick.includes('catchUpMissedTime('));
   const reopen = src.slice(src.indexOf('function runOfflineSimulation('), src.indexOf('function gameTick() {'));
   assert.ok(reopen.includes('catchUpMissedTime('));

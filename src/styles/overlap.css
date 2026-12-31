@@ -3,12 +3,7 @@
  * Schwebende Knöpfe weichen Leisten aus, damit nichts Antippbares verdeckt wird.
  */
 
-/* Dorf: Bauwarteschlange (Gratis fertig / Saphire) bleibt frei */
-.phone-shell:has(#tab-village.active .village-queue-bar.visible) :is(.mail-fab, .village-center-btn) {
-  translate: 0 -60px;
-}
-
-/* Dorf: Meldungen (Bau fertig, Trupp zurück) stehen unter dem Kasten „Nächstes Ziel“, nicht dahinter */
+/* Dorf: Meldungen (Ausbildung fertig, Trupp zurück) stehen unter dem Kasten „Nächstes Ziel“, nicht dahinter */
 body:has(.mission-bar) .village-notify-bar {
   top: 88px;
 }

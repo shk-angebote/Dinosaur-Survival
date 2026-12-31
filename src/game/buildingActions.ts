@@ -53,7 +53,7 @@ export function placeLabel(p: { sy: number; labelH: number; floor: number }): nu
 
 /**
  * Wo die Knopfleiste steht: mittig unter dem Namensschild des Gebäudes (Punkt `sx`/`sy` im Dorfbild,
- * das Schild liegt mit 35 % darüber und 65 % darunter). Unten ist `reserveBottom` belegt (Chat, Bauleiste).
+ * das Schild liegt mit 35 % darüber und 65 % darunter). Unten ist `reserveBottom` belegt (Chat).
  * `null` = Gebäude ist aus dem Bild geschoben.
  */
 export function placeActionBar(p: {

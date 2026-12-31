@@ -34,7 +34,7 @@ button:not(:disabled):active {
 }
 
 /* Saphire: blau */
-:is(.dl-claim-btn, .sapphire-finish-btn, .sapphire-speedup-btn) {
+:is(.dl-claim-btn, .sapphire-speedup-btn) {
   background: linear-gradient(180deg, #17a2dc 0%, #0b7ab5 48%, #075078 100%);
   border-color: #7fd3f7;
   color: #f2fbff;
@@ -64,7 +64,7 @@ button:not(:disabled):active {
   .battle-watch-btn, .wm-cap-gather-btn, .wm-nip-btn-primary, .wm-fire-next, .hd-btn-primary, .hl-recruit-btn, .hl-alert-btn,
   .gm-main-cta, .gm-big-blue-btn, .vtr-upgrade-cta, .hd-ascend-sq-btn,
   .wm-tp-confirm-btn, .free-finish-btn,
-  .dl-claim-btn, .sapphire-finish-btn, .sapphire-speedup-btn, .btn-secondary, .volc-btn-secondary,
+  .dl-claim-btn, .sapphire-speedup-btn, .btn-secondary, .volc-btn-secondary,
   .ali-btn-subtle, .hd-btn-secondary, .battle-dismiss-btn, .wm-recall-btn, .btn-danger,
   .ali-btn-danger, .ali-btn-danger-sm, .mp-trade-cancel-btn, .close-btn, .step-btn) {
   transition: scale 0.08s ease-out, filter 0.12s ease-out, box-shadow 0.08s ease-out;
@@ -74,7 +74,7 @@ button:not(:disabled):active {
   .battle-watch-btn, .wm-cap-gather-btn, .wm-nip-btn-primary, .wm-fire-next, .hd-btn-primary, .hl-recruit-btn, .hl-alert-btn,
   .gm-main-cta, .gm-big-blue-btn, .vtr-upgrade-cta, .hd-ascend-sq-btn,
   .wm-tp-confirm-btn, .free-finish-btn,
-  .dl-claim-btn, .sapphire-finish-btn, .sapphire-speedup-btn, .btn-secondary, .volc-btn-secondary,
+  .dl-claim-btn, .sapphire-speedup-btn, .btn-secondary, .volc-btn-secondary,
   .ali-btn-subtle, .hd-btn-secondary, .battle-dismiss-btn, .wm-recall-btn, .btn-danger,
   .ali-btn-danger, .ali-btn-danger-sm, .mp-trade-cancel-btn, .close-btn, .step-btn):not(:disabled):active {
   scale: 0.95;
@@ -86,7 +86,7 @@ button:not(:disabled):active {
   .battle-watch-btn, .wm-cap-gather-btn, .wm-nip-btn-primary, .wm-fire-next, .hd-btn-primary, .hl-recruit-btn, .hl-alert-btn,
   .gm-main-cta, .gm-big-blue-btn, .vtr-upgrade-cta, .hd-ascend-sq-btn,
   .wm-tp-confirm-btn, .free-finish-btn,
-  .dl-claim-btn, .sapphire-finish-btn, .sapphire-speedup-btn, .btn-secondary, .volc-btn-secondary,
+  .dl-claim-btn, .sapphire-speedup-btn, .btn-secondary, .volc-btn-secondary,
   .ali-btn-subtle, .hd-btn-secondary, .btn-danger, .ali-btn-danger, .step-btn):disabled,
 .offers-buy-btn.is-disabled {
   background: #2a2622;

@@ -3494,14 +3494,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             const bName = BUILDINGS[c.buildingId] ? BUILDINGS[c.buildingId].name : c.buildingId;
             SoundFX.play('complete');
             showToast(`${bName} erreicht Stufe ${c.level}! (+1 Knochen, +Saphire)`, 'ok');
-            pushVillageNotice({
-              key: `build-done-${bName}`,
-              kind: 'build',
-              title: 'Ausbau abgeschlossen',
-              detail: `${bName} erreicht Stufe ${c.level}!`,
-              pct: 100,
-              done: true
-            });
           }
           if (completed.length > 0) {
             const newly = BUILDING_ORDER.filter(
@@ -5082,16 +5074,17 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                   ? `${done.name} (St. ${done.level}) fertiggestellt! Überschuss erstattet: ${refundSummary}`
                   : `${done.name} erreicht Stufe ${done.level}! (+1 Knochen, +Saphire)`;
                 showToast(toastMsg, 'ok');
-                pushVillageNotice({
-                  key: `build-done-${done.name}`,
-                  kind: 'build',
-                  title: 'Ausbau abgeschlossen',
-                  detail: refundSummary
-                    ? `${done.name} → St. ${done.level} · Rückerstattung: ${refundSummary}`
-                    : `${done.name} erreicht Stufe ${done.level}!`,
-                  pct: 100,
-                  done: true
-                });
+                // Der Bau selbst steht beim Pfeil links; nur die Rückerstattung zeigt sonst niemand
+                if (refundSummary) {
+                  pushVillageNotice({
+                    key: `build-done-${done.name}`,
+                    kind: 'build',
+                    title: 'Ausbau abgeschlossen',
+                    detail: `${done.name} → St. ${done.level} · Rückerstattung: ${refundSummary}`,
+                    pct: 100,
+                    done: true
+                  });
+                }
                 if (done.newlyUnlocked && done.newlyUnlocked.length > 0) {
                   showToast(`Neu im Dorf freigeschaltet: ${done.newlyUnlocked.join(', ')}!`, 'ok');
                 }
@@ -6507,14 +6500,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             if (done) {
               SoundFX.play('complete');
               showToast(`${done.name} mit ${cost} Saphiren sofort auf Stufe ${done.level} fertiggestellt!`, 'ok');
-              pushVillageNotice({
-                key: `build-done-${done.name}`,
-                kind: 'sapphire',
-                title: 'Ausbau abgeschlossen',
-                detail: `${done.name} erreicht Stufe ${done.level} (−${fmtInt(cost)} Saphire)`,
-                pct: 100,
-                done: true
-              });
               if (done.newlyUnlocked && done.newlyUnlocked.length > 0) {
                 showToast(`Neu im Dorf freigeschaltet: ${done.newlyUnlocked.join(', ')}!`, 'ok');
               }
@@ -10022,34 +10007,10 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             showToast('Verletzte Späher sind wieder einsatzbereit.', 'ok');
           }
 
-          // Baufortschritt-Meilenstein in der Dorf-Benachrichtigungsleiste (50% & 80%) für beide Bauschleifen
+          // Fertige Bauten beider Bauschleifen abschließen (der laufende Bau steht beim Pfeil links)
           for (const { slot, job } of getAllActiveBuilds()) {
             if (now < job.endsAt) {
-              const totalB = Math.max(1, (job.endsAt - job.startedAt) / 1000);
-              const remB = Math.max(0, (job.endsAt - now) / 1000);
-              const pctB = ((totalB - remB) / totalB) * 100;
-              const bDef = BUILDINGS[job.buildingId];
-              if (bDef) {
-                if (pctB >= 50 && pctB < 80 && !job._notified50) {
-                  job._notified50 = true;
-                  pushVillageNotice({
-                    key: `build-prog-${job.buildingId}`,
-                    kind: 'build',
-                    title: `Baufortschritt (${Math.round(pctB)}%)`,
-                    detail: `${bDef.shortName} → St. ${job.targetLevel} · noch ${fmtClock(remB)}`,
-                    pct: pctB
-                  });
-                } else if (pctB >= 80 && !job._notified80) {
-                  job._notified80 = true;
-                  pushVillageNotice({
-                    key: `build-prog-${job.buildingId}`,
-                    kind: 'build',
-                    title: `Fast fertig (${Math.round(pctB)}%)`,
-                    detail: `${bDef.shortName} → St. ${job.targetLevel} · noch ${fmtClock(remB)}`,
-                    pct: pctB
-                  });
-                }
-              }
+              continue;
             } else if (isServerManaged()) {
               // Der Server schließt ab: gleich abgleichen, die Antwort bringt Stufe und Belohnung
               requestServerSyncSoon();
@@ -10058,14 +10019,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
               if (done) {
                 SoundFX.play('complete');
                 showToast(`${done.name} erreicht Stufe ${done.level}! (+1 Knochen, +Saphire)`, 'ok');
-                pushVillageNotice({
-                  key: `build-done-${done.name}`,
-                  kind: 'build',
-                  title: 'Ausbau abgeschlossen',
-                  detail: `${done.name} erreicht Stufe ${done.level}!`,
-                  pct: 100,
-                  done: true
-                });
                 if (done.newlyUnlocked && done.newlyUnlocked.length > 0) {
                   showToast(`Neu im Dorf freigeschaltet: ${done.newlyUnlocked.join(', ')}!`, 'ok');
                 }
@@ -10217,13 +10170,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
                     `${BUILDINGS[buildingId].name} (Stufe ${targetLevelForNotice}) wird in Bauschleife ${slotNo} errichtet.`,
                     'ok'
                   );
-                  pushVillageNotice({
-                    key: `build-prog-${buildingId}`,
-                    kind: 'build',
-                    title: `Ausbau gestartet (Schleife ${slotNo})`,
-                    detail: `${BUILDINGS[buildingId].shortName} → St. ${targetLevelForNotice}`,
-                    pct: 5
-                  });
                 } else {
                   SoundFX.play('error');
                   showToast(describeCommandError(resp), 'err');
@@ -10253,13 +10199,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             `${BUILDINGS[buildingId].name} (Stufe ${evalReq.targetLevel}) wird in Bauschleife ${freeSlot} errichtet.`,
             'ok'
           );
-          pushVillageNotice({
-            key: `build-prog-${buildingId}`,
-            kind: 'build',
-            title: `Ausbau gestartet (Schleife ${freeSlot})`,
-            detail: `${BUILDINGS[buildingId].shortName} → St. ${evalReq.targetLevel} (${fmtDuration(dur)})`,
-            pct: 5
-          });
           renderAll();
           if (openSheet) renderSheet();
           if (typeof emitSnapshot === 'function') emitSnapshot();
@@ -10298,14 +10237,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (done) {
             SoundFX.play('complete');
             showToast(`${done.name} sofort auf Stufe ${done.level} fertiggestellt!`, 'ok');
-            pushVillageNotice({
-              key: `build-done-${done.name}`,
-              kind: 'build',
-              title: 'Ausbau abgeschlossen',
-              detail: `${done.name} erreicht Stufe ${done.level}!`,
-              pct: 100,
-              done: true
-            });
             if (done.newlyUnlocked && done.newlyUnlocked.length > 0) {
               showToast(`Neu im Dorf freigeschaltet: ${done.newlyUnlocked.join(', ')}!`, 'ok');
             }
@@ -11188,8 +11119,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           if (kkLabelEl) kkLabelEl.textContent = t('hud.power.short');
           const fireBtnSpan = document.querySelector('#btnVillageCenter span');
           if (fireBtnSpan) fireBtnSpan.textContent = t('hud.center.fire');
-          const freeFinishBtn = document.getElementById('btnQueueFreeFinish');
-          if (freeFinishBtn) freeFinishBtn.textContent = t('hud.build.freeFinish');
 
           // VIP-Anzeige oben direkt neben Moral
           const vipInfo = getVipInfo();
@@ -11473,69 +11402,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             });
           }
 
-          // Bau- oder Ausbildungs-Fortschrittsleiste am unteren Rand der Karte
-          const qBar = document.getElementById('villageQueueBar');
-          const freeBtn = document.getElementById('btnQueueFreeFinish');
-          const sapBtn = document.getElementById('btnQueueSapphireFinish');
-          const qNameEl = document.getElementById('queueBuildName');
-          const qTimeEl = document.getElementById('queueBuildTime');
-          const qFillEl = document.getElementById('queueBuildFill');
-          if (qBar && freeBtn && qNameEl && qTimeEl && qFillEl) {
-            const activeBuilds = getAllActiveBuilds().sort((a, b) => a.job.endsAt - b.job.endsAt);
-            if (activeBuilds.length > 0) {
-              const soonestBuild = activeBuilds[0];
-              const bDef = BUILDINGS[soonestBuild.job.buildingId];
-              const total = Math.max(1, (soonestBuild.job.endsAt - soonestBuild.job.startedAt) / 1000);
-              const rem = Math.max(0, (soonestBuild.job.endsAt - now) / 1000);
-              const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
-              const isFree = rem <= getFreeFinishSec();
-              qBar.classList.add('visible');
-              qNameEl.textContent =
-                activeBuilds.length > 1
-                  ? `Bau (2/2): ${bDef.shortName} → St. ${soonestBuild.job.targetLevel}`
-                  : `${bDef.shortName} → St. ${soonestBuild.job.targetLevel}`;
-              qTimeEl.textContent = fmtClock(rem);
-              qFillEl.style.width = `${pct.toFixed(1)}%`;
-              freeBtn.style.display = isFree ? 'inline-flex' : 'none';
-              freeBtn.dataset.freeBuildId = soonestBuild.job.buildingId;
-              if (sapBtn) {
-                if (isFree) {
-                  sapBtn.style.display = 'none';
-                } else {
-                  const cost = getSapphireInstantCost(rem);
-                  sapBtn.style.display = 'inline-flex';
-                  sapBtn.disabled = getSapphireBalance() < cost;
-                  sapBtn.dataset.queueSapTarget = `build:${soonestBuild.job.buildingId}`;
-                  sapBtn.innerHTML = `${SAPPHIRE_ICON_SVG}<span class="mono">${cost}</span>`;
-                }
-              }
-            } else if (hasAnyActiveTraining()) {
-              const allJobs = getAllActiveTrainings().sort((a, b) => a.endsAt - b.endsAt);
-              const soonest = allJobs[0];
-              const tDef = TROOP_DEFS[soonest.troopType];
-              const total = Math.max(1, (soonest.endsAt - soonest.startedAt) / 1000);
-              const rem = Math.max(0, (soonest.endsAt - now) / 1000);
-              const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
-              qBar.classList.add('visible');
-              qNameEl.textContent =
-                allJobs.length > 1
-                  ? `Ausbildung (${allJobs.length}/3): ${soonest.count}× ${tDef.name}`
-                  : `Ausbildung: ${soonest.count}× ${tDef.name}`;
-              qTimeEl.textContent = fmtClock(rem);
-              qFillEl.style.width = `${pct.toFixed(1)}%`;
-              freeBtn.style.display = 'none';
-              if (sapBtn) {
-                const cost = getSapphireInstantCost(rem);
-                sapBtn.style.display = 'inline-flex';
-                sapBtn.disabled = getSapphireBalance() < cost;
-                sapBtn.dataset.queueSapTarget = `train:${soonest.troopType}`;
-                sapBtn.innerHTML = `${SAPPHIRE_ICON_SVG}<span class="mono">${cost}</span>`;
-              }
-            } else {
-              qBar.classList.remove('visible');
-              if (sapBtn) sapBtn.style.display = 'none';
-            }
-          }
         }
 
         const HERO_PORTRAIT_IMAGES = {
@@ -24973,21 +24839,6 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
           updateVillageWorldNavButton(activeTab);
 
           // Signalfeuer-Modus wird jetzt ausschließlich über das Signalfeuer-Menü umgestellt
-          document.getElementById('btnQueueFreeFinish')?.addEventListener('click', (e) => {
-            const btn = e.currentTarget;
-            tryFreeFinishBuild(btn?.dataset?.freeBuildId || null);
-          });
-          document.getElementById('btnQueueSapphireFinish')?.addEventListener('click', (e) => {
-            const btn = e.currentTarget;
-            const target = btn && btn.dataset ? btn.dataset.queueSapTarget : '';
-            if (target === 'build') {
-              accelerateWithSapphires('build');
-            } else if (target && target.startsWith('build:')) {
-              accelerateWithSapphires('build', target.slice(6));
-            } else if (target && target.startsWith('train:')) {
-              accelerateWithSapphires('train', target.slice(6));
-            }
-          });
           document.getElementById('btnSettings')?.addEventListener('click', () => {
             SoundFX.play('tap');
             openSettingsModal();

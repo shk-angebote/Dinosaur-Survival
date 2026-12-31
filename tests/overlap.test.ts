@@ -11,8 +11,16 @@ test('Die Regeln gegen Überlappung werden zuletzt geladen', () => {
   assert.ok(index.indexOf('overlap.css') > index.indexOf('hud.css'));
 });
 
-test('Mit Bauwarteschlange rücken Postfach und Feuer-Knopf nach oben', () => {
-  assert.match(css(), /:has\(#tab-village\.active \.village-queue-bar\.visible\) :is\(\.mail-fab, \.village-center-btn\) \{ translate: 0 -\d+px/);
+test('Der laufende Bau steht nur beim Pfeil links: keine Bauleiste unten, keine Bau-Karten oben', () => {
+  const runtime = read('src/game/gameRuntime.js');
+  assert.doesNotMatch(read('src/game/gameShellMarkup.ts') + runtime, /villageQueueBar|btnQueue(Free|Sapphire)Finish/);
+  assert.doesNotMatch(runtime, /title: `(Ausbau gestartet|Baufortschritt|Fast fertig)/);
+  // Einzige Ausnahme: Beschleuniger zu viel eingesetzt, dann nennt die Karte die Rückerstattung
+  assert.equal(runtime.split("title: 'Ausbau abgeschlossen'").length - 1, 1);
+  // Gratis fertig und Saphire bleiben im Gebäudefenster, beide Bauschleifen in der Schublade
+  assert.match(runtime, /data-action="free-build"/);
+  assert.match(runtime, /data-sapphire-speedup="build:/);
+  assert.match(read('src/components/LeftQueueDrawer.tsx'), /onOpenSpeedup\('build', activeBuild2\.buildingId\)/);
 });
 
 test('Der Online-Knopf verdeckt keine Leisten und keine letzte Heldenkarte', () => {

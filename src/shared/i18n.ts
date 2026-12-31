@@ -92,7 +92,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'hud.mailbox': 'Postfach',
     'hud.center.fire': 'Feuer',
     'hud.build.running': 'Ausbau läuft',
-    'hud.build.freeFinish': 'Gratis fertig',
     'hud.new': 'NEU',
 
     'nav.village': 'Dorf',
@@ -334,7 +333,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'hud.mailbox': 'Mailbox',
     'hud.center.fire': 'Fire',
     'hud.build.running': 'Upgrading',
-    'hud.build.freeFinish': 'Free Finish',
     'hud.new': 'NEW',
 
     'nav.village': 'Village',
@@ -576,7 +574,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'hud.mailbox': 'Posta',
     'hud.center.fire': 'Ateş',
     'hud.build.running': 'İnşaat sürüyor',
-    'hud.build.freeFinish': 'Ücretsiz Bitir',
     'hud.new': 'YENİ',
 
     'nav.village': 'Köy',
@@ -818,7 +815,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'hud.mailbox': 'Courrier',
     'hud.center.fire': 'Feu',
     'hud.build.running': 'Construction',
-    'hud.build.freeFinish': 'Gratuit',
     'hud.new': 'NOUVEAU',
 
     'nav.village': 'Village',
@@ -1060,7 +1056,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'hud.mailbox': 'Poczta',
     'hud.center.fire': 'Ogień',
     'hud.build.running': 'Rozbudowa',
-    'hud.build.freeFinish': 'Darmowe',
     'hud.new': 'NOWE',
 
     'nav.village': 'Wioska',
@@ -1302,7 +1297,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'hud.mailbox': 'Postvak',
     'hud.center.fire': 'Vuur',
     'hud.build.running': 'Bouw bezig',
-    'hud.build.freeFinish': 'Gratis klaar',
     'hud.new': 'NIEUW',
 
     'nav.village': 'Dorp',
@@ -1544,7 +1538,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'hud.mailbox': '우편함',
     'hud.center.fire': '봉화대',
     'hud.build.running': '건설 중',
-    'hud.build.freeFinish': '무료 완료',
     'hud.new': '신규',
 
     'nav.village': '마을',
@@ -1786,7 +1779,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     'hud.mailbox': '邮件',
     'hud.center.fire': '烽火台',
     'hud.build.running': '建造中',
-    'hud.build.freeFinish': '免费完成',
     'hud.new': '新',
 
     'nav.village': '部落',
