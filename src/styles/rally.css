@@ -1,0 +1,51 @@
+/* Der Knopf steht links neben „Rangliste“: Unten lägen „Feuer“ und die Leiste der eigenen Trupps, rechts darunter Minimap und Zoom. */
+/* Rallye-Knopf in Dorf und Weltkarte, Liste der Rallyes und Autobeitritt (RallyAlert.tsx, RallyAutoModal.tsx) */
+.rally-fab { position: absolute; right: 70px; top: calc(var(--hud-h) + 122px); z-index: 42; display: grid; justify-items: center; gap: 1px; min-width: 56px; padding: 6px 6px 4px; border: 2px solid #ffb4a0; border-radius: 16px; background: linear-gradient(180deg, #d5422c, #8c1d14); color: #fff4e0; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55); cursor: pointer; }
+.rally-fab svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rally-fab i { position: absolute; top: -8px; right: -8px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border: 2px solid #22130a; border-radius: 10px; background: #ffd27a; color: #22130a; font-size: 12px; font-style: normal; font-weight: 800; }
+.rally-fab time { font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rally-fab.is-new { animation: rallyCall 1.6s ease-in-out infinite; }
+@keyframes rallyCall { 50% { box-shadow: 0 0 0 6px rgba(255, 110, 70, 0.4), 0 6px 16px rgba(0, 0, 0, 0.55); } }
+@media (prefers-reduced-motion: reduce) { .rally-fab.is-new { animation: none; } }
+/* Wie das Postfach: Fenster und Leisten auf der Karte und am Gebäude nicht verdecken */
+.phone-shell:has(.wm-node-info-popup.visible, .wm-teleport-bar.visible, .wm-empty-tile-bar.visible) .rally-fab,
+.phone-shell:has(#tab-village.active .bldg-actions.visible) .rally-fab { display: none; }
+
+.ra-backdrop { position: fixed; inset: 0; z-index: 1250; display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(0, 0, 0, 0.78); }
+.ra-backdrop.is-top { z-index: 1290; }
+.ra { display: flex; flex-direction: column; width: 100%; max-width: 440px; max-height: 100%; overflow: hidden; border: 1px solid; border-radius: 18px; color: #f5e9d6; }
+.ra-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 4px 6px 4px 14px; }
+.ra-head h3 { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 17px; line-height: 1.2; }
+.ra-head .ui-close { flex: none; width: 44px; height: 44px; font-size: 16px; cursor: pointer; }
+.ra-body { flex: 1; min-height: 0; display: grid; align-content: start; gap: 12px; padding: 12px; overflow-y: auto; }
+.ra-foot { flex: none; padding: 10px 12px 12px; border-top: 1px solid rgba(255, 226, 180, 0.14); }
+.ra-empty { margin: 0; padding: 28px 12px; text-align: center; color: var(--text-secondary); }
+
+.ra-card { padding: 12px; border: 1px solid rgba(255, 140, 100, 0.45); border-radius: 14px; background: #2a1812; }
+.ra-card header { display: flex; align-items: center; gap: 10px; }
+.ra-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #180d09; }
+.ra-goal { flex: 1; min-width: 0; }
+.ra-goal b { display: block; overflow-wrap: anywhere; font-size: 15px; line-height: 1.25; color: #fff4e0; }
+.ra-goal small { font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.ra-time { flex: none; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; color: #ffb27a; }
+.ra-card dl { margin: 10px 0 0; }
+.ra-card dl div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid rgba(255, 226, 180, 0.1); font-size: 13px; }
+.ra-card dt { color: var(--text-secondary); }
+.ra-card dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ra-card ul { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.ra-member { padding: 8px 10px; border-radius: 10px; background: #180d09; font-size: 13px; }
+.ra-member > div { display: flex; justify-content: space-between; gap: 10px; }
+.ra-member > div + div { margin-top: 2px; color: var(--text-secondary); }
+.ra-member b, .ra-member span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.ra-num, .ra-state { flex: none; font-variant-numeric: tabular-nums; }
+.ra-state { font-weight: 700; }
+.ra-state.is-good, .ra-in { color: #8fe0a2; }
+.ra-state.is-away { color: #9fd0ff; }
+.ra-state.is-bad, .ra-late { color: #ffb0a4; }
+.ra-late { margin: 8px 0 0; font-size: 13px; }
+.ra-card footer { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.ra-in { align-self: center; text-align: center; font-size: 14px; font-weight: 700; }
+.ra-btn { min-height: 46px; padding: 4px 10px; border: 1px solid rgba(217, 160, 102, 0.55); border-radius: 12px; background: #34251a; color: #fde9c8; font-size: 14px; font-weight: 700; cursor: pointer; }
+.ra-btn.is-main { border-color: #ffd27a; background: linear-gradient(180deg, #f8b13c, #dd7a17); color: #22130a; }
+.ra-btn.is-wide { width: 100%; }
+.ra-btn:disabled { opacity: 0.45; cursor: default; }

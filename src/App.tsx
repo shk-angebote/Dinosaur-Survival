@@ -13,6 +13,7 @@ import {
 } from './components/OffersShopWidget';
 import { PlayerPowerStatsModal } from './components/PlayerPowerStatsModal';
 import { PlayerProfileModal } from './components/PlayerProfileModal';
+import { RallyAlert } from './components/RallyAlert';
 import { RallyTroopModal } from './components/RallyTroopModal';
 import { SecondBuildQueueModal } from './components/SecondBuildQueueModal';
 import { VillageTrainingWidget } from './components/VillageTrainingWidget';
@@ -632,6 +633,15 @@ export default function App() {
         onStartRally={rallyState.startRally}
         onJoinRally={rallyState.joinRally}
         onClaimRally={rallyState.claimRally}
+      />
+      <RallyAlert
+        visible={started && Boolean(myAlliance) && (activeTab === 'village' || activeTab === 'worldmap')}
+        rallies={rallyState.rallies}
+        playerId={session.uid}
+        nowMs={rallyState.nowMs}
+        busyId={rallyState.busyId}
+        getTroopSnapshot={handleGetRallyTroopSnapshot}
+        onJoinRally={rallyState.joinRally}
       />
       <RallyTroopModal
         open={Boolean(mapRallyTarget && myAlliance)}

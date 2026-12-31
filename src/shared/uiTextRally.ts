@@ -45,6 +45,19 @@ KK: {num}|Power: {num}|Güç: {num}|PC : {num}|Moc: {num}|Kracht: {num}|전투�
 Allianz-Rally gegen {name} gestartet ({num} Truppen).|Alliance rally against {name} started ({num} troops).|{name} için ittifak seferi başladı ({num} asker).|Ralliement contre {name} lancé ({num} soldats).|Rozpoczęto rajd na {name} (żołnierze: {num}).|Alliantierally tegen {name} gestart ({num} troepen).|{name} 집결 공격을 시작했습니다 (병력 {num}).|对{name}的集结已发起（{num}名士兵）。
 Truppen & Beute aus „{name}“ sind eingebucht.|Troops & loot from “{name}” have been added.|“{name}” seferindeki askerler ve ganimet eklendi.|Troupes et butin de « {name} » enregistrés.|Wojska i łup z „{name}” zostały doliczone.|Troepen & buit uit “{name}” zijn bijgeschreven.|“{name}”의 병력과 전리품이 반영되었습니다.|“{name}”的部队与战利品已入账。
 Truppenbindung fehlgeschlagen.|The troops could not be assigned.|Askerler atanamadı.|Impossible d’engager les troupes.|Nie udało się przydzielić wojsk.|Troepen konden niet worden ingezet.|병력을 배정하지 못했습니다.|部队派遣失败。
+Rallyes der Allianz|Alliance rallies|İttifak akınları|Ralliements de l’alliance|Rajdy sojuszu|Alliantierally’s|동맹 집결|联盟集结
+Gerade sammelt keine Rallye.|No rally is gathering right now.|Şu anda toplanan akın yok.|Aucun ralliement n’est en cours de rassemblement.|Żaden rajd się teraz nie zbiera.|Er verzamelt nu geen rally.|지금 모집 중인 집결이 없습니다.|目前没有正在集合的集结。
+Starter:|Leader:|Başlatan:|Chef :|Przywódca:|Leider:|집결장:|发起者：
+Teilnehmer|Participants|Katılımcılar|Participants|Uczestnicy|Deelnemers|참가자|参与者
+Dein Weg zum Starter|Your way to the leader|Başlatana yolun|Ton trajet jusqu’au chef|Twoja droga do przywódcy|Jouw weg naar de leider|집결장까지 이동 시간|你前往发起者的路程
+Du würdest erst nach der Sammelzeit ankommen.|You would only arrive after the gathering time.|Ancak toplanma süresinden sonra varırsın.|Tu arriverais après le temps de rassemblement.|Dotrzesz dopiero po czasie zbiórki.|Je zou pas na de verzameltijd aankomen.|모집 시간이 끝난 뒤에야 도착합니다.|你会在集合时间结束后才到达。
+Kommt zu spät|Too late|Geç kalıyor|En retard|Spóźni się|Te laat|늦음|迟到
+Unterwegs|On the way|Yolda|En route|W drodze|Onderweg|이동 중|途中
+Angekommen|Arrived|Ulaştı|Arrivé|Na miejscu|Aangekomen|도착|已到达
+Einklappen|Collapse|Kapat|Replier|Zwiń|Inklappen|접기|收起
+Du bist dabei|You’re in|Katıldın|Tu participes|Bierzesz udział|Je doet mee|참가 중|你已加入
+Rallye ist voll|Rally is full|Akın dolu|Ralliement complet|Rajd jest pełny|Rally is vol|집결 정원 초과|集结已满
+Beitreten|Join|Katıl|Rejoindre|Dołącz|Meedoen|참가|加入
 `;
 
 export const RALLY_TEXT_ROWS: string[][] = ROWS.trim().split('\n').map((line) => line.split('|'));

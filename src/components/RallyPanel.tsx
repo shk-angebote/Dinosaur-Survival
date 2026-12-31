@@ -14,6 +14,7 @@ import {
 } from '../shared/rallyEngine';
 import { RallyBattleReportModal } from './RallyBattleReportModal';
 import { renderTargetIcon, RallyTargetCard, ResolvedRallyCard } from './RallyCards';
+import { RallyJoinModal } from './RallyJoinModal';
 import { RallyTroopModal } from './RallyTroopModal';
 import { RallyBonusModal } from './RallyBonusModal';
 import { useI18n as useLang } from '../shared/i18n';
@@ -415,21 +416,13 @@ export const RallyPanel: React.FC<RallyPanelProps> = ({
       />
 
       {/* Modal: Bestehender Rally beitreten */}
-      <RallyTroopModal
-        open={Boolean(joinTargetRally)}
-        mode="join"
-        target={joinTargetRally?.target || null}
+      <RallyJoinModal
         rally={joinTargetRally}
-        travelMs={joinTargetRally?.gatherTile ? bossMarchMs(myVillage, { x: joinTargetRally.gatherTile.tileX, y: joinTargetRally.gatherTile.tileY }) / troopSnap.marchSpeed : undefined}
-        gatherLeftMs={joinTargetRally ? Math.max(0, joinTargetRally.gatherEndsAt - nowMs) : 0}
+        nowMs={nowMs}
+        busyId={busyId}
         troopSnapshot={troopSnap}
-        busy={Boolean(joinTargetRally && busyId === `join:${joinTargetRally.rallyId}`)}
         onClose={() => setJoinTargetRally(null)}
-        onConfirmJoin={async (payload) => {
-          const res = await onJoinRally(payload);
-          if (!res.ok) return res.error;
-          setJoinTargetRally(null);
-        }}
+        onJoinRally={onJoinRally}
       />
 
       {/* Modal: Detaillierter Kampfbericht */}
