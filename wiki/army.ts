@@ -1,10 +1,11 @@
 /** Wiki: Forschung und Truppen. Alle Zahlen kommen aus den Spielregeln. */
+import { MAX_LEVEL } from '../src/shared/buildingRules.ts';
 import { calcHealing, HEAL_COST_PER_UNIT } from '../src/shared/healRules.ts';
 import { createInitialHeroState, HERO_ROSTER, MAX_HERO_LEVEL, MAX_HERO_STARS, type HeroRarity } from '../src/shared/heroRules.ts';
 import { getRarityDisplayLabel } from '../src/shared/i18n.ts';
 import { getTechDisplayMeta, getTroopDisplayMeta, getTroopTierDisplayMeta } from '../src/shared/i18nBuildingsAndUnits.ts';
 import { researchText } from '../src/shared/i18nResearch.ts';
-import { heroMarchCapacity, MARCH_BASE, RALLY_BASE } from '../src/shared/marchSize.ts';
+import { heroMarchCapacity, MARCH_BASE, maxMarchCapacity, RALLY_BASE, rallyCapacity } from '../src/shared/marchSize.ts';
 import { techPower } from '../src/shared/powerRules.ts';
 import { pvpCarry } from '../src/shared/pvpRules.ts';
 import { calcResearchDuration, RESEARCH_COMPLETION_REWARD, RESEARCH_RULES } from '../src/shared/researchRules.ts';
@@ -18,6 +19,9 @@ import { inLanguage, lang, num, span, T, tr, type WikiLanguage } from './i18n.ts
 import { esc, range, RES, slug, type Kit } from './kit.ts';
 
 type Link = { url: string; title: string };
+/** Alles auf Maximum: Taverne, Forschung und Helden, ohne Begleiter. */
+const FULL_MARCH = maxMarchCapacity(Object.fromEntries(Object.keys(HERO_ROSTER).map((id) => [id, { unlocked: true, level: MAX_HERO_LEVEL, stars: MAX_HERO_STARS }])), () => true, MAX_LEVEL);
+export const FULL_RALLY = rallyCapacity(() => true, MAX_LEVEL);
 const TREES: Record<ResearchTreeId, string> = { economy: 'Wirtschaft', settlement: 'Siedlung', battle: 'Schlacht' };
 
 export function addResearch(kit: Kit): Link[] {
@@ -126,7 +130,6 @@ ${kit.table(T`${t.title}: Aufwerten`, [T`Auf Rang`, ...res.map(([, l]) => l), T`
     const id = Object.keys(HERO_ROSTER).find((h) => HERO_ROSTER[h] === rarity)!;
     return num(heroMarchCapacity(id, { ...createInitialHeroState(), unlocked: true, level, stars }));
   };
-  const rally = RESEARCH_LINES.find((l) => l.effect === 'rally')!;
   kit.entry(T`Marschgröße`, T`Erklärung`, `${root}#marsch`, T`Wie viele Soldaten ein Trupp mitnimmt`, T`marschgroesse rallye rally trupp groesse`);
   kit.add(root, {
     title: T`Truppen`, section: 'truppen', lead: T`Drei Arten von Soldaten, jede mit acht Rängen und eigenem Lager.`,
@@ -137,7 +140,8 @@ ${kit.table(T`Kampfkraft je Soldat`, [T`Rang`, ...troops.map((t) => t.title)], t
 <h2 id="marsch">${T`Wie viele Soldaten ein Trupp mitnimmt`}</h2>
 <p>${T`Ein Trupp ohne Helden fasst ${num(MARCH_BASE)} Soldaten. Jeder mitgeschickte Held führt weitere, höchstens drei Helden zählen:`}</p>
 ${kit.table(T`Soldaten je Held`, [T`Seltenheit`, T`Neu`, T`Stufe ${MAX_HERO_LEVEL}`, T`Stufe ${MAX_HERO_LEVEL} mit ${MAX_HERO_STARS} Sternen`], (['rare', 'epic', 'legendary'] as const).map((r) => [getRarityDisplayLabel(r), led(r, 1, 1), led(r, MAX_HERO_LEVEL, 1), led(r, MAX_HERO_LEVEL, MAX_HERO_STARS)]))}
-<p>${T`Forschung und Begleiter mit Marschgröße erhöhen das noch. In eine Rallye passen ${num(RALLY_BASE)} Soldaten, voll erforscht ${num(RALLY_BASE + rally.perLevel * RESEARCH_LEVELS)}.`}</p>
+<p>${T`Dazu kommen die ${kit.buildingLink('tavern', T`Taverne`)}, Forschung und Begleiter mit Marschgröße. Voll ausgebaut nimmst du ohne Begleiter ${num(FULL_MARCH)} Soldaten mit.`}</p>
+<p>${T`In eine Rallye passen ${num(RALLY_BASE)} Soldaten. Taverne und Forschung des Starters erhöhen das auf bis zu ${num(FULL_RALLY)}.`}</p>
 <h2>${T`Verwundete`}</h2>
 <p>${T`Verwundete heilst du im ${kit.buildingLink('infirmary')}. Je Soldat kostet das ${HEAL_COST_PER_UNIT.meat} Fleisch und ${HEAL_COST_PER_UNIT.wood} Holz, egal welchen Rang er hat. ${N} Verwundete brauchen ohne Heiler auf Stufe 1 ungefähr ${num(calcHealing(N, 1, 0).durationSec / 60)} Minuten, auf Stufe 25 ungefähr ${num(calcHealing(N, 25, 0).durationSec / 60)}.`}</p>`,
   });

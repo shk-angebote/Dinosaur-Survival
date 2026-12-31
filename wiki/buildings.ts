@@ -80,7 +80,7 @@ export const buildingFacts = (): Record<string, BuildingFacts> => ({
   },
   infirmary: {
     does: T`Heilt verwundete Soldaten. Sind alle Betten voll, landen weitere Verwundete auf dem Friedhof.`,
-    notes: [T`Jeder Kräuterheiler macht die Heilung um 15 Prozentpunkte schneller, jede Ausbaustufe um 10.`, T`Betten und Tempo gelten ohne Forschung und Allianz-Bonus.`],
+    notes: [T`Jeder Kräuterheiler erhöht das Grundtempo um 15 Prozentpunkte. Jede Ausbaustufe macht die Heilung noch viel schneller, siehe Tabelle.`, T`Eine laufende Heilung kürzt du nur mit Beschleunigern oder Saphiren.`, T`Betten und Tempo gelten ohne Forschung und Allianz-Bonus.`],
     columns: [workers('infirmary'), { head: T`Betten`, at: (l) => num(calcInfirmaryCapacity(l)) }, { head: T`Heiltempo mit allen Heilern`, at: (l) => `${num(healSpeedMult(l, BUILDING_RULES.infirmary.maxWorkers!(l)) * 100)} %` }],
   },
   graveyard: { does: T`Bewahrt gefallene Soldaten auf. Mit einem Schamanen-Totem holst du einen Teil von ihnen zurück.`, notes: [], columns: [{ head: T`Wiederbelebte je Totem`, at: (l) => num(graveyardRevivePerTotem(l)) }] },

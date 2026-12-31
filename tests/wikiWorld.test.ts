@@ -18,8 +18,9 @@ import { SHIELD_ITEMS } from '../src/shared/shieldRules.ts';
 import { volcanoGuardianPower } from '../src/shared/volcanoGuardians.ts';
 import { WEEKLY_GOALS, WEEKLY_TIERS } from '../src/shared/weeklyRules.ts';
 import { WORLD_BOSS } from '../src/shared/worldBossRules.ts';
-import { FEATURE_UNLOCK_BONFIRE_LEVEL } from '../src/game/villageBuildings.js';
-import { ALLIANCE_FROM_BONFIRE } from '../wiki/start.ts';
+import { BUILDING_UNLOCK_BONFIRE_LEVEL, FEATURE_UNLOCK_BONFIRE_LEVEL } from '../src/game/villageBuildings.js';
+import { BOSS_GUIDE } from '../wiki/events.ts';
+import { ALLIANCE_FROM_BONFIRE, TAVERN_FROM_BONFIRE } from '../wiki/start.ts';
 
 const wiki = createWiki('/w/2');
 const num = (n: number) => n.toLocaleString('de-DE');
@@ -32,6 +33,7 @@ test('Einstieg: alle Schritte der Leiste „Nächstes Ziel“, in ihrer Reihenfo
   assert.ok(at.every((i) => i > 0));
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
   assert.equal(ALLIANCE_FROM_BONFIRE, FEATURE_UNLOCK_BONFIRE_LEVEL.alliance);
+  assert.equal(TAVERN_FROM_BONFIRE, BUILDING_UNLOCK_BONFIRE_LEVEL.tavern);
 });
 
 test('Jedes Event steht in der Übersicht und hat eine eigene Seite', () => {
@@ -94,4 +96,11 @@ test('Item-Quellen aus Events führen zur Event-Seite', () => {
   const missing = [...itemSources().values()].flat().filter((s) => s.area === 'Events' && !s.link);
   assert.deepEqual(missing, []);
   has('/items/vulkanasche', '/events/glutregen"');
+});
+
+test('Marsch und Rallye: Höchstwerte mit Taverne, Richtwert für jeden Boss, Autobeitritt', () => {
+  has('/truppen', '/gebaeude/taverne', '1.800.000');
+  has('/events/boss-dinos', '1.800.000', 'Autobeitritt', 'R4 und R5');
+  for (const t of WORLD_RALLY_TARGETS) assert.ok(BOSS_GUIDE[t.targetId], t.targetId);
+  has('/gebaeude/krankenzelt', 'nur mit Beschleunigern oder Saphiren');
 });

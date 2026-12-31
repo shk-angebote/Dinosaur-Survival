@@ -13,6 +13,7 @@ import { DINO_HUNT_STAMINA_COST } from '../src/shared/huntRules.ts';
 import { getHeroDisplayName } from '../src/shared/i18n.ts';
 import { getDinoSpeciesDisplayMeta } from '../src/shared/i18nWorldAndCombat.ts';
 import { RALLY_BASE } from '../src/shared/marchSize.ts';
+import { RALLY_AUTO_MS } from '../src/shared/rallyAuto.ts';
 import { WORLD_RALLY_TARGETS } from '../src/shared/rallyEngine.ts';
 import { VOLCANO_BUFF_CAPS, VOLCANO_GARRISON_TIERS, VOLCANO_HERO_BUFF_PROFILES } from '../src/shared/volcanoBuffs.ts';
 import { VOLCANO_GUARDIANS, volcanoGuardianPower } from '../src/shared/volcanoGuardians.ts';
@@ -25,6 +26,7 @@ import { WORLD_BOSS, worldBossItems } from '../src/shared/worldBossRules.ts';
 import { SECOND_ZONE_AFTER_DAYS } from '../src/shared/worldZones.ts';
 import { VOLCANO_LOOT } from '../src/server/economyVolcano.ts';
 import { SWARM_INTERVAL_MS, SWARM_SHARE } from '../src/server/swarms.ts';
+import { FULL_RALLY } from './army.ts';
 import { fmtTime } from './buildings.ts';
 import { both, num, T, tr } from './i18n.ts';
 import { esc, range, RES, resText, slug, type Kit, type ListRow } from './kit.ts';
@@ -37,6 +39,9 @@ const minutes = (ms: number): string => T`${num(ms / 60_000)} Minuten`;
 const pct = (share: number): string => `${num(share * 100)} %`;
 const summer = (): string => T`Alle Uhrzeiten gelten für die deutsche Winterzeit. In der Sommerzeit ist alles eine Stunde später.`;
 const dinoName = (id: string): string => getDinoSpeciesDisplayMeta(id).name;
+
+/** Richtwert: Signalfeuer, bei dem 2 bis 5 ähnlich starke Spieler den Boss schaffen (gerechnet für 0.32.0, tests/bossStrength.test.ts). Bei neuen Boss-Stärken anpassen. */
+export const BOSS_GUIDE: Record<string, number> = { boss_alpha_raptor: 10, boss_obsidian_stego: 15, boss_magma_ankylo: 20, titan_spino_caldera: 25, titan_ash_rex: 25 };
 
 export function addEvents(kit: Kit): ListRow[] {
   const root = `${kit.root}/events`;
@@ -195,8 +200,9 @@ ${kit.table(T`Bonus durch Helden im Vulkan`, [T`Held`, T`Rohstoffe`, T`Marschtem
   const bosses = BOSS_SCHEDULE.map((b) => ({ ...b, target: WORLD_RALLY_TARGETS.find((t) => t.targetId === b.typeId)! }));
   event('boss-dinos', T`Boss-Dinos`, T`Immer auf der Karte, nur mit einer Allianz-Rallye`, T`Fünf besonders starke Dinos, die du nur gemeinsam mit deiner Allianz besiegen kannst.`, T`rallye rally titan ${bosses.map((b) => tr(b.target.targetName)).join(' ')}`,
     `<h2>${T`Alle Bosse`}</h2>
-${kit.table(T`Boss-Dinos`, [T`Boss`, T`Stufe`, T`Kampfkraft`, T`Auf der Karte`, T`Ab Tag`], bosses.map((b) => [esc(tr(b.target.targetName)), String(b.target.level), num(b.target.power), num(b.count), num(b.unlockDay)]))}
+${kit.table(T`Boss-Dinos`, [T`Boss`, T`Stufe`, T`Kampfkraft`, T`Etwa ab Signalfeuer`, T`Auf der Karte`, T`Ab Tag`], bosses.map((b) => [esc(tr(b.target.targetName)), String(b.target.level), num(b.target.power), String(BOSS_GUIDE[b.typeId] ?? '–'), num(b.count), num(b.unlockDay)]))}
 <p>${T`„Ab Tag“ zählt ab dem Start der Welt. Ein besiegter Boss taucht nach ${minutes(BOSS_RESPAWN_MS)} an einer anderen Stelle wieder auf.`}</p>
+<p>${T`„Etwa ab Signalfeuer“ ist ein Richtwert für die ganze Gruppe. Allein ist der passende Boss zu stark, mit zwei bis fünf ähnlich starken Spielern ist er zu schaffen.`}</p>
 <h2>${T`Beute`}</h2>
 <p>${T`Das ist die Beute für die ganze Rallye. Sie wird danach aufgeteilt, wie stark der Trupp jedes Teilnehmers ist.`}</p>
 ${kit.table(T`Beute der Boss-Dinos`, [T`Boss`, ...RES().map(([, l]) => l)], bosses.map((b) => [esc(tr(b.target.targetName)), ...RES().map(([k]) => num(b.target.rewardResources[k as 'meat']))]))}
@@ -206,7 +212,10 @@ ${kit.notes([
       T`Ein Mitglied startet die Rallye und wählt, wie lange gesammelt wird: 1, 3 oder 5 Minuten.`,
       T`Die anderen treten bei. Ihre Trupps laufen erst zum Dorf des Starters. Wer nicht rechtzeitig ankommt, läuft wieder heim und bekommt nichts.`,
       T`Es müssen mindestens zwei mitmachen. Bleibt der Starter allein, findet kein Kampf statt.`,
-      T`In eine Rallye passen ohne Forschung ${num(RALLY_BASE)} Soldaten.`,
+      T`In eine Rallye passen ${num(RALLY_BASE)} Soldaten. Taverne und Forschung des Starters erhöhen das auf bis zu ${num(FULL_RALLY)}.`,
+      T`Mit dem Autobeitritt gehen deine Trupps ${num(RALLY_AUTO_MS / HOUR)} Stunden lang von allein zu Rallyes gegen Boss-Dinos und den Dodo, auch wenn das Spiel geschlossen ist. Du wählst, wie viele Trupps gehen, ob Helden mitgehen und wie viele Soldaten zu Hause bleiben.`,
+      T`Gegen Boss-Dinos geht ein Trupp nur dann automatisch mit, wenn die Rallye stark genug ist.`,
+      T`Der Starter und alle R4 und R5 können Mitglieder entfernen, solange gesammelt wird. Wer entfernt wurde, kommt ohne Verluste heim, kann dieser Rallye aber nicht noch einmal beitreten.`,
       T`Der gemeinsame Marsch dauert ${BOSS_MARCH_BASE_MS / 1000} Sekunden und dazu ${num(BOSS_MARCH_MS_PER_TILE / 1000)} Sekunden je Feld Entfernung.`,
       T`Vom Starter zählen alle passenden Fähigkeiten seiner drei Helden. Von den vier Mitstreitern mit den stärksten ersten Helden zählt je eine Fähigkeit.`,
       T`Greifen mehrere Rallyes denselben Boss an, bekommt ihn die erste, die siegt. Die anderen drehen ohne Kampf um.`,

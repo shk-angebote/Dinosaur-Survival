@@ -11,6 +11,8 @@ import { esc, type Kit } from './kit.ts';
 
 /** Ab dieser Stufe des Signalfeuers ist die Allianz im Spiel offen (villageBuildings.js, der Test vergleicht). */
 export const ALLIANCE_FROM_BONFIRE = 6;
+/** Ab dieser Stufe des Signalfeuers lässt sich die Taverne bauen (villageBuildings.js, der Test vergleicht). */
+export const TAVERN_FROM_BONFIRE = 5;
 
 export function addStart(kit: Kit): void {
   const url = `${kit.root}/start`;
@@ -37,6 +39,7 @@ ${kit.notes([
       T`Verteile deine Bewohner als Arbeiter. Ohne Arbeiter bringen Jagdhütte, Holzfäller und Steinbruch wenig.`,
       T`Sind höchstens ${FREE_FINISH_SEC} Sekunden Bauzeit übrig, stellst du kostenlos fertig. Mit ${link('vip', T`VIP`)} geht das früher.`,
       T`Schau vor jeder Jagd auf die Kampfkraft. Mit ${num((HUNT_SAFE_RATIO - 1) * 100)} % mehr als der Dino verlierst du keine Soldaten. Eine Jagd kostet ${DINO_HUNT_STAMINA_COST} Ausdauer.`,
+      T`Bau ab Signalfeuer ${TAVERN_FROM_BONFIRE} die ${kit.buildingLink('tavern', T`Taverne`)}. Mit ihr passen mehr Soldaten in deine Märsche. Für stärkere Dinos und Bosse brauchst du beides, Platz und genug Soldaten.`,
       T`Du kannst bis zu ${MAX_HUNT_MARCHES} Trupps gleichzeitig losschicken, zum Beispiel zum Jagen und zum Sammeln.`,
       T`Hol jeden Tag deine Login-Belohnung und schau nach den ${link('events/wochenziele', T`Wochenzielen`)}.`,
       T`Unter Signalfeuer ${PVP_MIN_BONFIRE} kann dich niemand angreifen. Lies vorher, wie du dich bei ${link('angriffe', T`Angriffen`)} schützt.`,
