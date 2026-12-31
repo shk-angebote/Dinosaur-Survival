@@ -9,6 +9,7 @@
  */
 import { idleAshPerHour } from '../shared/volcanicAsh';
 import { getDinoSpeciesDisplayMeta } from '../shared/i18nWorldAndCombat';
+import { strikeFactor } from '../shared/heroSkills';
 import { gameNow } from './gameClock';
 import {
   EXPLORATION_CLOSE_RATIO,
@@ -52,6 +53,7 @@ export function buildExplorationSquad({
   getHeroPower,
   deployedHeroIds,
   computeSquadPower,
+  bonusParts,
   stageInfo,
 }) {
   const unlocked = heroesList
@@ -74,9 +76,29 @@ export function buildExplorationSquad({
     heroes,
     heroPowers,
     power: power.total,
-    counterBonusPct: power.counterBonusPct,
+    rows: explorationPowerRows({ heroIds, heroPowers, heroes: state.heroes, speciesId: species?.id, power, parts: bonusParts }),
     counterMatched: heroes.some((h) => stageInfo && h.role === stageInfo.counterRole),
   };
+}
+
+/**
+ * Woraus die Kraft des Trupps über die einzelnen Helden hinaus entsteht, in der Reihenfolge der Rechnung:
+ * erst feste Kraft (`add`), dann Prozente (`pct`), die zusammengezählt auf alles gerechnet werden.
+ * `parts`: VIP, Feuerfürst-Skin, Allianz und Begleiter, zusammen `power.vipPowerPct`.
+ */
+export function explorationPowerRows({ heroIds, heroPowers, heroes, speciesId, power, parts }) {
+  const plain = heroPowers.reduce((a, p) => a + p, 0);
+  const strike = Math.round(heroIds.reduce((a, id, i) => a + heroPowers[i] * strikeFactor(id, heroes, 'pve', speciesId), 0)) - plain;
+  return [
+    { label: 'Fähigkeit gegen diesen Gegner', add: strike },
+    { label: 'Heldenforschung', add: power.heroBase - plain - strike },
+    { label: 'Wildnis-Fähigkeiten', pct: power.pveBonusPct },
+    { label: 'Begleiter', pct: parts.companion },
+    { label: 'Allianz', pct: parts.alliance },
+    { label: 'VIP', pct: parts.vip },
+    { label: 'Feuerfürst-Skin', pct: parts.lord },
+    { label: 'Konter-Bonus', pct: power.counterBonusPct },
+  ].filter((row) => (row.add ?? row.pct) > 0);
 }
 
 function esc(value) {
@@ -145,7 +167,7 @@ function lastResultHTML(last) {
 }
 
 /** Komplettes HTML des Reiters „Erkundung“. */
-export function buildExplorationTabHTML({ state, now, squad, busy, lastResult, resourceLabels, itemName, fmtNum }) {
+export function buildExplorationTabHTML({ state, now, squad, busy, lastResult, resourceLabels, itemName, fmtNum, fmtInt }) {
   const ex = state.exploration;
   const cleared = ex.highestCleared;
   const done = cleared >= EXPLORATION_MAX_STAGE;
@@ -190,8 +212,13 @@ export function buildExplorationTabHTML({ state, now, squad, busy, lastResult, r
 
       <div class="stat-box">
         <div class="queue-title"><span>Erkundungstrupp</span></div>
-        ${squad.heroes.length ? squad.heroes.map((h, i) => `<div class="bestiary-loot-row"><span style="color:var(--text-primary);">${esc(h.name)} (${esc(h.role)})</span><span class="mono">${fmtNum(squad.heroPowers[i])}</span></div>`).join('') : '<div class="bestiary-loot-row"><span>Kein freier Held</span></div>'}
-        <p class="card-effect" style="margin-top:6px;">${squad.counterMatched ? `Konter-Bonus +${squad.counterBonusPct}% – ein Held passt zum Gegner.` : `Mit einem ${esc(cur.counterRole)}-Helden im Trupp gibt es einen Konter-Bonus.`}</p>
+        ${squad.heroes.length ? squad.heroes.map((h, i) => `<div class="bestiary-loot-row"><span style="color:var(--text-primary);">${esc(h.name)} (${esc(h.role)})</span><span class="mono">${fmtInt(squad.heroPowers[i])}</span></div>`).join('') : '<div class="bestiary-loot-row"><span>Kein freier Held</span></div>'}
+        ${squad.heroes.length ? `
+        <div class="queue-title" style="margin-top:10px;"><span>Boni für den ganzen Trupp</span></div>
+        ${squad.rows.map((row) => `<div class="bestiary-loot-row"><span>${esc(row.label)}</span><span class="mono" style="color:#4ade80;">+${row.pct ? `${row.pct.toLocaleString('de-DE', { maximumFractionDigits: 1 })}%` : fmtInt(row.add)}</span></div>`).join('')}
+        <div class="bestiary-loot-row" style="border-color:#f59e0b88;"><strong style="color:var(--text-primary);">Gesamtkraft</strong><strong class="mono">${fmtInt(squad.power)}</strong></div>
+        <p class="card-effect" style="margin-top:6px;">Die Prozente werden zusammengezählt und erhöhen die Kraft aller Helden im Trupp.</p>` : ''}
+        ${squad.counterMatched ? '' : `<p class="card-effect" style="margin-top:6px;">Mit einem ${esc(cur.counterRole)}-Helden im Trupp gibt es einen Konter-Bonus.</p>`}
         <p class="card-effect" style="margin-top:6px;">Hier kämpfen nur Helden, je Klasse dein stärkster. Fähigkeiten, Forschung und Begleiter machen den Trupp stärker. Helden auf Märschen sind nicht verfügbar.</p>
       </div>`;
   }

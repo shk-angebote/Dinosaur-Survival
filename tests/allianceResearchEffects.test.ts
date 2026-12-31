@@ -172,7 +172,7 @@ test('Browser: Vorschau mit Drillplatz und Kriegsrat zeigt dieselbe Zahl wie der
     FIRE_LORD_SKIN_LETHALITY_PCT: 1.5, HEROES_LIST: [], getHeroPower: () => 0,
     state: { heroes: {}, troopTiers: l.troops.tiers, completedTechs: [], buildings: { infirmary: { level: 3 } } },
   };
-  const code = ['getAllianceEconomyBonus', 'getTroopBonusPct', 'getVolcanoBonusPct', 'computeGatherSquadPower', 'getInfirmaryCapacity', 'getHealingCostAndDuration'].map(fn).join('\n');
+  const code = ['getAllianceEconomyBonus', 'troopBonusParts', 'getTroopBonusPct', 'getVolcanoBonusPct', 'computeGatherSquadPower', 'getInfirmaryCapacity', 'getHealingCostAndDuration'].map(fn).join('\n');
   const game = new Function(...Object.keys(env), `${code}\nreturn { getTroopBonusPct, getVolcanoBonusPct, computeGatherSquadPower, getInfirmaryCapacity, getHealingCostAndDuration };`)(...Object.values(env));
   assert.equal(game.getTroopBonusPct(), 20);
   assert.equal(game.getVolcanoBonusPct(), 50);

@@ -94,10 +94,10 @@ test('Dino-Tipps nennen in 8 Sprachen die Heldenrolle, die wirklich hilft, und k
 test('Die Erkundung zeigt denselben Tipp wie das Jagdfenster', (t) => {
   t.after(() => setLanguage('de'));
   const state: any = { exploration: { season: 2, highestCleared: 34, idleSince: 0, battles: 0, wins: 0 } };
-  const squad = { heroIds: ['zara'], heroes: [], heroPowers: [], power: 10, counterBonusPct: 4, counterMatched: true };
+  const squad = { heroIds: ['zara'], heroes: [], heroPowers: [], rows: [], power: 10, counterMatched: true };
   for (const lang of LANGS) {
     setLanguage(lang);
-    const html = (Exploration as any).buildExplorationTabHTML({ state, now: 0, squad, busy: false, lastResult: null, resourceLabels: {}, itemName: String, fmtNum: String });
+    const html = (Exploration as any).buildExplorationTabHTML({ state, now: 0, squad, busy: false, lastResult: null, resourceLabels: {}, itemName: String, fmtNum: String, fmtInt: String });
     const tip = getDinoSpeciesDisplayMeta(getExplorationStage(35).speciesId).weaknessTip;
     assert.ok(html.includes(tip), `${lang}: ${tip}`);
   }

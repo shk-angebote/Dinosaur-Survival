@@ -8213,8 +8213,17 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
         const isOwnFireLordSkinActive = () => isFireLordSkinActive(mpWorld.volcano, mpWorld.session ? mpWorld.session.uid : null);
 
         /** VIP-Truppenkraft, Tödlichkeit des ausgewählten Feuerfürst-Skins und Drillplatz der Allianz (wie auf dem Server). */
+        function troopBonusParts() {
+          return {
+            vip: Number(getVipBonuses().troopPowerPct || 0),
+            lord: isOwnFireLordSkinActive() ? FIRE_LORD_SKIN_LETHALITY_PCT : 0,
+            alliance: getAllianceEconomyBonus().powerPct
+          };
+        }
+
         function getTroopBonusPct() {
-          return Number(getVipBonuses().troopPowerPct || 0) + (isOwnFireLordSkinActive() ? FIRE_LORD_SKIN_LETHALITY_PCT : 0) + getAllianceEconomyBonus().powerPct;
+          const parts = troopBonusParts();
+          return parts.vip + parts.lord + parts.alliance;
         }
 
         /** An Zitadelle und Dinonestern kommt der Kriegsrat der Allianz dazu. */
@@ -10363,6 +10372,7 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             getHeroPower,
             deployedHeroIds: getDeployedHeroIds(),
             computeSquadPower: computeHuntSquadPower,
+            bonusParts: { ...troopBonusParts(), companion: companionAttackPct(currentBonus(), 'dinos') },
             stageInfo
           });
         }
@@ -10373,7 +10383,8 @@ const allianceFieldSizeOf = (kind) => (kind === 'nest' ? 3 : kind === 'totem' ? 
             now: gameNow(),
             resourceLabels: RESOURCE_LABELS,
             itemName: getInventoryItemDisplayName,
-            fmtNum
+            fmtNum,
+            fmtInt
           };
         }
 

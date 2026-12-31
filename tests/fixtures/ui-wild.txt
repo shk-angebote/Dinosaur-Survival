@@ -103,7 +103,14 @@ Boss ·
 Kampf läuft…
 Stufe 5 angreifen
 Kein freier Held
-Konter-Bonus +5% – ein Held passt zum Gegner.
+Boni für den ganzen Trupp
+Fähigkeit gegen diesen Gegner
+Heldenforschung
+Wildnis-Fähigkeiten
+Feuerfürst-Skin
+Konter-Bonus
+Gesamtkraft
+Die Prozente werden zusammengezählt und erhöhen die Kraft aller Helden im Trupp.
 Mit einem 5-Helden im Trupp gibt es einen Konter-Bonus.
 Idle-Beute
 Sammelt sich automatisch an, auch wenn du nicht spielst.

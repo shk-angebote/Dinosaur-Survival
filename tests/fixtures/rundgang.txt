@@ -76,7 +76,14 @@ Urwald der Alten
 Zu schwach
 Angesammelt: 3 Std. 12 Min.
 Angesammelt: 12 Std. 0 Min. (Lager voll)
-Konter-Bonus +4% – ein Held passt zum Gegner.
+Boni für den ganzen Trupp
+Fähigkeit gegen diesen Gegner
+Heldenforschung
+Wildnis-Fähigkeiten
+Feuerfürst-Skin
+Konter-Bonus
+Gesamtkraft
+Die Prozente werden zusammengezählt und erhöhen die Kraft aller Helden im Trupp.
 1 Min
 3 Min
 5 Min

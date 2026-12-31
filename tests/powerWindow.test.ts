@@ -58,7 +58,7 @@ function limitsOf(ledger: EconomyLedgerDTO, volcanoPct = 0) {
     getMaxWorldMarches: () => 5,
     isSecondBuildQueueActive: () => true,
   };
-  return new Function(...Object.keys(env), `${fn('getTroopBonusPct')}\n${fn('getPlayerLimits')}\nreturn getPlayerLimits();`)(...Object.values(env));
+  return new Function(...Object.keys(env), `${fn('troopBonusParts')}\n${fn('getTroopBonusPct')}\n${fn('getPlayerLimits')}\nreturn getPlayerLimits();`)(...Object.values(env));
 }
 
 test('Kampfkraft-Bonus, Verluste und Dorfverteidigung sind die Werte aus dem Kampf', () => {

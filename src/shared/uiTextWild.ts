@@ -115,7 +115,14 @@ Boss · Stufe {num} · {name}|Boss · stage {num} · {name}|Boss · aşama {num}
 Kampf läuft…|Fighting…|Savaş sürüyor…|Combat en cours…|Trwa walka…|Gevecht bezig…|전투 중…|战斗中…
 Stufe {num} angreifen|Attack stage {num}|{num}. aşamaya saldır|Attaquer l’étape {num}|Atakuj etap {num}|Val fase {num} aan|{num}단계 공격|进攻第{num}关
 Kein freier Held|No free hero|Boş kahraman yok|Aucun héros libre|Brak wolnego bohatera|Geen vrije held|대기 영웅 없음|没有空闲英雄
-Konter-Bonus +{num}% – ein Held passt zum Gegner.|Counter bonus +{num}% – one hero matches the enemy.|Karşı bonusu +%{num} – bir kahraman düşmana uygun.|Bonus de contre +{num} % – un héros est adapté.|Premia kontry +{num}% – bohater pasuje do wroga.|Counterbonus +{num}% – een held past bij de vijand.|상성 보너스 +{num}% – 적에게 맞는 영웅이 있습니다.|克制加成+{num}% – 有英雄克制敌人。
+Boni für den ganzen Trupp|Bonuses for the whole squad|Tüm ekip için bonuslar|Bonus pour toute la troupe|Premie dla całego oddziału|Bonussen voor het hele team|부대 전체 보너스|全队加成
+Fähigkeit gegen diesen Gegner|Skill against this enemy|Bu düşmana karşı yetenek|Compétence contre cet ennemi|Umiejętność przeciw temu wrogowi|Vaardigheid tegen deze vijand|이 적에 대한 기술|针对此敌人的技能
+Heldenforschung|Hero research|Kahraman araştırması|Recherche des héros|Badania bohaterów|Heldenonderzoek|영웅 연구|英雄研究
+Wildnis-Fähigkeiten|Wilderness skills|Vahşi doğa yetenekleri|Compétences de nature|Umiejętności dziczy|Wildernisvaardigheden|야생 기술|荒野技能
+Feuerfürst-Skin|Fire Lord skin|Ateş Lordu görünümü|Skin Seigneur du feu|Skórka Władcy Ognia|Vuurheer-skin|화염 군주 스킨|火焰领主皮肤
+Konter-Bonus|Counter bonus|Karşı bonusu|Bonus de contre|Premia kontry|Counterbonus|상성 보너스|克制加成
+Gesamtkraft|Total power|Toplam güç|Puissance totale|Łączna moc|Totale kracht|총 전투력|总战力
+Die Prozente werden zusammengezählt und erhöhen die Kraft aller Helden im Trupp.|The percentages are added up and raise the power of all heroes in the squad.|Yüzdeler toplanır ve ekipteki tüm kahramanların gücünü artırır.|Les pourcentages s’additionnent et augmentent la puissance de tous les héros de la troupe.|Procenty sumują się i zwiększają moc wszystkich bohaterów w oddziale.|De percentages worden opgeteld en verhogen de kracht van alle helden in het team.|비율은 모두 합산되어 부대 내 모든 영웅의 전투력을 높입니다.|百分比相加后，提升队伍中所有英雄的战力。
 Mit einem {name}-Helden im Trupp gibt es einen Konter-Bonus.|A {name} hero in the squad gives a counter bonus.|Ekipte {name} kahramanı varsa karşı bonusu alırsın.|Un héros {name} dans la troupe donne un bonus de contre.|Bohater typu {name} daje premię kontry.|Een {name}-held in de groep geeft een counterbonus.|부대에 {name} 영웅이 있으면 상성 보너스를 받습니다.|队伍中有{name}英雄可获得克制加成。
 Idle-Beute|Idle loot|Bekleme ganimeti|Butin passif|Łup bierny|Idle-buit|방치 보상|挂机收益
 Sammelt sich automatisch an, auch wenn du nicht spielst.|Builds up automatically, even while you are away.|Sen oynamasan da kendiliğinden birikir.|S’accumule tout seul, même hors ligne.|Zbiera się samo, także gdy nie grasz.|Groeit vanzelf, ook als je niet speelt.|접속하지 않아도 자동으로 쌓입니다.|即使不在线也会自动累积。

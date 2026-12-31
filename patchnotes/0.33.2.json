@@ -1,0 +1,10 @@
+{
+  "version": "0.33.2",
+  "kind": "hotfix",
+  "date": "2026-12-31",
+  "title": "Erkundung: Woher kommt die Kraft?",
+  "points": [
+    "Das Erkundungsfenster zeigt jetzt jeden Bonus deines Trupps einzeln: Fähigkeiten, Heldenforschung, Begleiter, Allianz, VIP und Konter-Bonus.",
+    "Darunter steht die Gesamtkraft. An den Werten selbst ändert sich nichts."
+  ]
+}

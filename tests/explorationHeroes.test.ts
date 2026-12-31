@@ -1,13 +1,14 @@
 /** Erkundung nur mit Helden (0.33.0): Neustart bei Stufe 1, Brief mit der offenen Beute, und wie weit die heutigen Helden kommen. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeExplorationState } from '../src/game/exploration.js';
+import { buildExplorationSquad as browserSquad, buildExplorationTabHTML, normalizeExplorationState } from '../src/game/exploration.js';
 import { reconcileEconomy, sanitizeLedger } from '../src/server/economyAuthority.ts';
 import { buildExplorationSquad } from '../src/server/economyCombat.ts';
 import { EXPLORATION_RESTART_CODE, sanitizeExplorationState } from '../src/server/economyExploration.ts';
 import { NEUTRAL_INPUTS } from '../src/server/economyShadow.ts';
 import { calcExplorationIdle, EXPLORATION_MAX_STAGE, EXPLORATION_SEASON, explorationWinChance, getExplorationEnemyPower, getExplorationStage } from '../src/shared/explorationConfig.ts';
 import { GEAR_MAX_LEVEL, GEAR_SLOT_KEYS } from '../src/shared/gearRules.ts';
+import { heroPower, heroRoleLabel, huntSquadPower } from '../src/shared/combatPower.ts';
 import { HERO_ROSTER, MAX_HERO_LEVEL, MAX_HERO_STARS, MAX_SKILL_LEVEL } from '../src/shared/heroRules.ts';
 import { RESEARCH_GREAT, RESEARCH_LEVELS, RESEARCH_LINES } from '../src/shared/researchTree.ts';
 
@@ -91,4 +92,25 @@ test('Zu schwache Trupps gewinnen nie, auch nicht durch Wiederholen', () => {
   assert.ok(explorationWinChance(0.8) > 0.3);
   assert.equal(explorationWinChance(1), 1);
   assert.ok(getExplorationEnemyPower(2) > getExplorationEnemyPower(1));
+});
+
+test('Fenster: Die Aufstellung ergibt genau die angezeigte Gesamtkraft', () => {
+  const h = (level: number, n: number) => ({ unlocked: true, level, stars: 2, starTier: 0, shards: 0, skills: { pvp: [1, 1, 1], pve: [n, n, n] } });
+  const heroes: any = { kaya: h(39, 6), rexar: h(1, 2), aurelia: h(1, 1) };
+  const list = Object.keys(heroes).map((id) => ({ id, name: id, role: heroRoleLabel(id) }));
+  const parts = { vip: 15, lord: 0, alliance: 20, companion: 30.6 };
+  const techs = RESEARCH_LINES.flatMap((l) => Array.from({ length: RESEARCH_LEVELS }, (_, i) => `${l.key}_${i + 1}`));
+  const stage = getExplorationStage(81);
+  const squad: any = browserSquad({
+    state: { heroes }, heroesList: list, getHeroPower: (x: any, s: any) => heroPower(x.id, s, {}), deployedHeroIds: new Set(), bonusParts: parts, stageInfo: stage,
+    computeSquadPower: (ids: string[], t: any, sp: any) => huntSquadPower(ids, t, sp, heroes, {}, 65.6, techs),
+  } as any);
+  const sum = (key: string) => squad.rows.reduce((a: number, r: any) => a + (r[key] ?? 0), 0);
+  const base = squad.heroPowers.reduce((a: number, p: number) => a + p, 0) + sum('add');
+  assert.equal(Math.round(base * (1 + sum('pct') / 100)), squad.power);
+  assert.deepEqual(squad.rows.map((r: any) => r.label), ['Fähigkeit gegen diesen Gegner', 'Heldenforschung', 'Wildnis-Fähigkeiten', 'Begleiter', 'Allianz', 'VIP', 'Konter-Bonus']);
+  const html = (s: any) => (buildExplorationTabHTML as any)({ state: { exploration: { season: 2, highestCleared: 80, idleSince: 0 } }, now: 0, squad: s, busy: false, lastResult: null, resourceLabels: {}, itemName: String, fmtNum: String, fmtInt: String });
+  assert.match(html(squad), /Begleiter<\/span><span[^>]*>\+30,6%/);
+  assert.match(html(squad), new RegExp(`Gesamtkraft</strong><strong class="mono">${squad.power}<`));
+  assert.doesNotMatch(html({ ...squad, heroIds: [], heroes: [], heroPowers: [], rows: [], power: 0 }), /Gesamtkraft/, 'ohne Helden keine Aufstellung');
 });
